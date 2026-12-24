@@ -4,8 +4,10 @@ import { cookies } from "next/headers";
 import { Button } from "@/components/ui/Button";
 import { Page, PageSection } from "@/components/ui/Page";
 import { requireAdmin } from "@/lib/admin";
-import { toolHostEnabled } from "@/lib/hosts";
+import { folderSwitch } from "@/lib/folder-switch";
 import { homeForEveryone } from "@/lib/home-switch-server";
+import { toolHostEnabled } from "@/lib/hosts";
+import { storySwitch, tilesSwitch } from "@/lib/pages-here-server";
 import { SITE_ORIGIN } from "@/lib/seo";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
@@ -46,6 +48,33 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     link: "Open your exhbt",
     everyone: async () => (await themesSwitch()).on,
     here: () => tryingOut("themes"),
+  },
+  folder: {
+    name: "A folder of projects",
+    line: "Choose a folder. We sort it into projects, and you pick which to draft.",
+    stays: "It shows while you’re logged in. Drafts are saved for real, and each uses one from your plan.",
+    href: "/exhbts/new?start=folder",
+    link: "Start from a folder",
+    everyone: async () => (await folderSwitch()) !== "off",
+    here: () => tryingOut("folder"),
+  },
+  story: {
+    name: "Projects that tell a story",
+    line: "A project’s steps read as one line that runs into its graph. New drafts are written that way, and the editor has a Story switch for the rest.",
+    stays: "It shows while you’re logged in. A project you save as a story stays one, for your visitors too, after you turn this off.",
+    href: "/exhbts",
+    link: "Open your projects",
+    everyone: storySwitch,
+    here: () => tryingOut("story"),
+  },
+  tiles: {
+    name: "Tiles you shape, and a page for each job",
+    line: "Pull a project’s tile to any of four sizes. A new job link picks and sizes your projects for one advert.",
+    stays: "They show while you’re logged in and your exhbt is in one of the eight new themes. What you shape stays on your page, for your visitors too, after you turn this off.",
+    href: "/portfolio",
+    link: "Shape your exhbt",
+    everyone: tilesSwitch,
+    here: () => tryingOut("tiles"),
   },
 };
 

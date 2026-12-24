@@ -1,6 +1,7 @@
 // components/portfolio/home-ctx.ts  (types only: no "use client", no values, safe to import anywhere)
 import type { ReactNode } from "react";
 import type { SectionKey } from "@/lib/portfolio-layout";
+import type { WallEdit } from "./tiles/tile-ctx";
 
 /** A path into the editor's state (`BuilderState`): "profile.name", "arrangement.tiles.about.text", "arrangement.tiles.education.lines.1". */
 export type HomePath = string;
@@ -56,6 +57,8 @@ export type HomeEdit = {
   section(s: HomeSectionSlot, node: ReactNode): ReactNode;
   /** An exhbt with the owner's controls over its corner. `node` is the band, card or row as the page draws it. */
   tile(s: HomeTileSlot, node: ReactNode): ReactNode;
+  /** For a person whose projects are hung as a wall of tiles (decision 0050): each tile as its own item. `owner("work-end")` follows the last. Without it their work is drawn as it was before tiles, with `tile` round each project. */
+  wall?: Pick<WallEdit, "tile">;
   /** Drawn over a list of lines; takes no room. */
   lineTools(s: HomeLinesSlot): ReactNode;
   owner(where: HomeOwnerPlace): ReactNode;

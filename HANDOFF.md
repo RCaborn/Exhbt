@@ -127,6 +127,9 @@ Phase 2 (exhbts, the project editor, uploads and AI drafts, paid plans) is on th
 | **The start's switch** | `EXHBT_START`, a runtime variable on the Worker, never in `wrangler.jsonc` or `next.config.ts`: `quiet` or `on` (decision 0045) | Off: `/build` is 404 and nothing else changes. An admin can open it for themselves for a day, at `/admin/try` (decision 0054) |
 | **The new Home and public pages** | `EXHBT_HOME`, a runtime variable on the Worker: `on`, for everyone (decision 0051) | Off: every public page, Log in and Sign up are as they were. An admin can open them for themselves for a day, at `/admin/try` (decision 0054) |
 | **The new themes** | `EXHBT_THEMES`, a runtime variable on the Worker: `on`, for everyone (decision 0047) | Off. An admin can still turn them on for themselves, in their own browser, at `/admin/try` (decision 0054) |
+| **The folder import's switch** | `EXHBT_FOLDER`, a runtime variable on the Worker, never in `wrangler.jsonc` or `next.config.ts`: `quiet` or `on` (decision 0048) | Off: nothing anyone sees changes. An admin can turn it on for themselves, in their own browser, at `/admin/try` (decision 0054) |
+| **Projects as stories** | `EXHBT_STORY`, a runtime variable on the Worker: `on`, for everyone (decision 0053) | Off: no draft is asked for a story and no editor offers one. A project already saved as one is still drawn as one. An admin can turn it on for themselves at `/admin/try` (decision 0054) |
+| **Tiles, and a page for each job** | `EXHBT_TILES`, a runtime variable on the Worker: `on`, for everyone (decisions 0050 and 0049). Tiles need one of the new themes, so set `EXHBT_THEMES` first | Off: nothing anyone sees changes, and tiles somebody has already shaped are still drawn. An admin can turn it on for themselves at `/admin/try` (decision 0054) |
 
 `/api/health` reports these under `phase2`: each Stripe setting (present or not, never the value), whether the Stripe key and both price ids work, whether each price's amount, currency and interval match `PRICE_PENCE`, `PRICE_CURRENCY` and `BILLING_PERIODS` in `lib/entitlements.ts` (true or false only), and whether both buckets exist and are private. None of it changes the overall `ok` yet. Fold it in when payments are meant to be live.
 
@@ -139,6 +142,7 @@ Development pages for Phase 2 (all 404 in production and when Supabase is connec
 - **`/dev/editor?kind=page`**: stands in for `EXHBT_EDITOR` in this browser alone. `kind=classic` and `kind=default` (the variable not set) are the other settings, and an empty `kind=` clears it.
 - **`/dev/portfolio-kind?kind=page`**: stands in for `EXHBT_PORTFOLIO` in this browser alone, then opens `/portfolio`. `kind=steps` and `kind=default` are the other settings.
 - **`/dev/start?switch=quiet`**: stands in for `EXHBT_START` in this browser alone, then opens `/build`. `switch=on` and `switch=off` are the other settings.
+- **`/dev/folder?set=on`**: stands in for `EXHBT_FOLDER` in this browser alone. `set=quiet` and `set=off` are the other settings, and `next=` says where to go.
 - **`/dev/home?switch=on`**: stands in for `EXHBT_HOME` in this browser alone, then opens Home. `switch=off` is the other setting. **`/dev/front`** shows the new pages' shared parts on one page.
 - **`/dev/measure`**: `?events=<name>` reads the signed-in person's events back, `?seed=<tag>` adds publishers for the admin's N1 and N2, `?gate=<plan>&tag=<tag>` runs the after-publish step for a new person on a plan, `?race=<tag>` runs it twice at once for one person, `?claim=<tag>` makes ten simultaneous first-publish claims (development only, in-memory store).
 - **`/dev/admin?role=admin`**: makes the signed-in dev user an admin (`role=user` takes it back), for `/admin`, the admin's own editor switch and "Try what's next" at `/admin/try`.
@@ -173,6 +177,7 @@ Where Phase 2 lives:
 | Which editor a person gets | `lib/editor-kind.ts` (the rule and `DEFAULT_EDITOR`), `lib/editor-kind-server.ts`, `app/api/exhbts/editor/route.ts` (an admin's own choice) |
 | Adding a project: the two ways to start and the layouts | `app/(app)/exhbts/new/` (`Chooser.tsx`, `LayoutGallery.tsx`), `lib/add-exhbt.ts` |
 | Uploads and AI drafts | `app/(app)/exhbts/new/` (`DraftForm.tsx`, at `?start=draft`), `lib/uploads.ts`, `lib/files.ts`, `lib/ai/exhbt-draft.ts`, `lib/exhbt/verify.ts` |
+| A folder of projects into drafts (off) | `app/(app)/exhbts/new/folder/`, `lib/folder/` (decision 0048) |
 | The step builder, at `steps` (profile, look, projects, address) | `app/(app)/portfolio/` (decision 0016); its state and saving are also what the editor below uses |
 | The exhbt editor at `page` (the page itself, edited where it sits) | `components/portfolio-editor/` (decision 0031): `runtime.ts` (state, saving, Undo, sheets), `adapter.tsx` (what the page's slots draw), `bar/`, `sheets/`, `sections/`, `tiles/`, `phone/`, `css/` |
 | Which structure a person gets, the nav, where sign-in lands | `lib/portfolio-kind.ts` (the rule and `DEFAULT_PORTFOLIO`), `lib/portfolio-kind-server.ts`, `lib/landing.ts`, `components/site/app-nav.ts`, `app/api/portfolio/editor/route.ts` (an admin's own choice) |

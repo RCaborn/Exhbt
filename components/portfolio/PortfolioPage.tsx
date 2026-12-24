@@ -1,6 +1,7 @@
 import { safeHref } from "@/lib/exhbt/blocks";
 import type { PortfolioLayout } from "@/lib/portfolio-layout";
 import type { PortfolioProfile } from "@/lib/store";
+import type { Hang } from "@/lib/tiles/hang";
 
 /**
  * Who a portfolio belongs to, as its home page (`PortfolioHome`) shows them: the "You" step of the
@@ -17,6 +18,8 @@ export type PortfolioPerson = {
   photoUrl?: string | null;
   /** Checked https addresses, or null. The email is shown as text, never as a mailto. */
   links?: { linkedin?: string | null; github?: string | null; website?: string | null; email?: string | null };
+  /** How their projects are hung (decision 0050), for the ones the page shows. None: the page is drawn as it was before tiles. */
+  hang?: Hang;
 };
 
 /** The person from their stored profile. LinkedIn only while they have it switched on. */
@@ -24,7 +27,7 @@ export function personFrom(
   profile: Pick<PortfolioProfile, "username" | "headline" | "bio" | "linkedin" | "location" | "lookingFor" | "github" | "website" | "contactEmail">,
   displayName: string,
   photoUrl: string | null,
-  layout: Pick<PortfolioLayout, "header">,
+  layout: Pick<PortfolioLayout, "header" | "hang">,
 ): PortfolioPerson {
   return {
     username: profile.username,
@@ -40,5 +43,6 @@ export function personFrom(
       website: safeHref(profile.website ?? undefined),
       email: profile.contactEmail,
     },
+    ...(layout.hang ? { hang: layout.hang } : {}),
   };
 }

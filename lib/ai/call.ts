@@ -14,7 +14,7 @@ export type StructuredRequest = {
   messages: Anthropic.MessageParam[];
 };
 
-/** How long one call may take and how often it is tried again. Left out, the SDK's own (ten minutes, two more tries). */
+/** How long a call may take in all, every try together, in milliseconds, and how often it is tried again. Left out, the SDK's own (ten minutes a try, two more tries). */
 export type CallLimits = { timeout: number; maxRetries: number };
 
 export type StructuredResult<T> = { value: T; model: string; inputTokens: number; outputTokens: number };
@@ -40,11 +40,15 @@ export async function structuredCall<T>(opts: {
   onResponse?: (response: Anthropic.Message) => void;
 }): Promise<StructuredResult<T>> {
   const { feature, client, request, schema, repair, limits, onResponse } = opts;
+  // One deadline over every try, so a slow service can't take the limit three times over.
+  const deadline = limits && AbortSignal.timeout(limits.timeout);
   let response: Anthropic.Message;
   try {
-    response = await client.messages.create(request as unknown as Anthropic.MessageCreateParamsNonStreaming, limits);
+    response = await client.messages.create(request as unknown as Anthropic.MessageCreateParamsNonStreaming, limits && { maxRetries: limits.maxRetries, signal: deadline });
   } catch (e) {
-    // An APIError is the request itself failing: no connection, a timeout, or the API refusing it or failing. Nothing
+    // Looked at first, because the SDK's error for a call we stopped is one of its API errors too.
+    if (deadline?.aborted) throw new AIFailure(feature, "timed_out");
+    // An APIError is the request itself failing: no connection, the SDK's own timeout, or the API refusing it or failing. Nothing
     // was answered, which is what reason "service" means (neverAnswered in ./failure.ts).
     if (e instanceof Anthropic.APIError) throw new AIFailure(feature, "service", { status: e.status });
     // Anything else thrown here isn't the service: it is our own code or setup (the SDK refusing to send the request

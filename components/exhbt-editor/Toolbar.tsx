@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Ellipsis, GripVertical, Star, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis, GripVertical, Star, Trash2, UserRoundCheck, type LucideIcon } from "lucide-react";
 import { FORMAT_RULES, formatOf, type Format } from "@/lib/exhbt/formats";
 import { pageItems } from "@/lib/exhbt/layouts";
-import type { ExhbtDoc } from "@/lib/exhbt/blocks";
+import { FLOW_ID, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import type { ItemAs } from "@/lib/exhbt/layouts";
+import { useRuntime, type SheetName } from "./context";
 import { useBoard } from "./drag";
 import { mainColumn } from "./drag/engine";
 import { MoreActions } from "./draft-tools";
@@ -62,6 +63,9 @@ function wordsBox(el: HTMLElement): Box | null {
 
 const overlap = (a: Box, b: Box) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
 
+/** The editor's own parts, whose words aren't the section's. A story's sentences and turn are (flow/Story.tsx). */
+const NO_WORDS = '[data-edit-only]:not([data-edit-only="story"])';
+
 /**
  * A section's own words (a graph's title, legend, labels and values among them), where they are drawn: its toolbar never lies
  * over them. Word by word: a space at the end of a wrapped line hangs past the edge of its box (the fields keep their spaces),
@@ -73,7 +77,7 @@ function ownWords(frame: HTMLElement): Box[] {
   const range = document.createRange();
   for (let t = walker.nextNode(); t; t = walker.nextNode()) {
     const text = t.textContent ?? "";
-    if (!text.trim() || t.parentElement?.closest(".xe-tools, .sr-only, [hidden], [data-edit-only]")) continue;
+    if (!text.trim() || t.parentElement?.closest(`.xe-tools, .sr-only, [hidden], ${NO_WORDS}`)) continue;
     for (const word of text.matchAll(/\S+/g)) {
       range.setStart(t, word.index);
       range.setEnd(t, word.index + word[0].length);
@@ -82,7 +86,7 @@ function ownWords(frame: HTMLElement): Box[] {
   }
   // A text box keeps its words out of the page's text (a flowchart box's step, a link's description).
   for (const el of frame.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>(TEXT_BOXES)) {
-    if (el.closest(".xe-tools, [hidden], [data-edit-only]") || !el.getClientRects().length) continue;
+    if (el.closest(`.xe-tools, [hidden], ${NO_WORDS}`) || !el.getClientRects().length) continue;
     const b = boxWords(el);
     if (b) out.push(b);
   }
@@ -550,16 +554,30 @@ function usePlace(ref: React.RefObject<HTMLDivElement | null>) {
   useLayoutEffect(queuePlace);
 }
 
-/** One of the layout's own actions for a page item, as the toolbar draws it and the phone's bar (L's PhoneBar.tsx) does. */
-export type LayoutAction = { name: string; tool: "action"; pressed?: boolean; run(): void; icon?: React.ReactNode };
+/**
+ * One of the layout's own actions for a page item, as the toolbar draws it and the phone's bar (L's PhoneBar.tsx) does, each at
+ * its own size. It either changes the page (`run`) or opens a sheet (`sheet`), which only the bar that draws it can do.
+ */
+export type LayoutAction = { name: string; tool: "action"; pressed?: boolean; icon?: LucideIcon } & ({ run(): void; sheet?: undefined } | { sheet: SheetName });
+export const doAction = (a: LayoutAction, open: (sheet: SheetName) => void): void => (a.sheet ? open(a.sheet) : a.run());
+
+/**
+ * Whether the flowchart's tools offer "Mark your steps", for group work (decision 0048). `on` is the edit page's word for it
+ * (PageEditorProps' `marks`); a project with `checks` or a mark already offers it whatever that says. Two steps with words at
+ * least: with one there is nobody else's to tell it from.
+ */
+export const canMarkSteps = (d: ExhbtDoc, on = false): boolean =>
+  (on || Boolean(d.checks) || d.flow.some((s) => s.mine)) && d.flow.filter((s) => s.step.trim()).length > 1;
 
 /**
  * The layout's own actions for page item `id` (of `kind`) in layout `f`: "Make lead image" or "Make
  * key figure" while it is not the one, or Before and After on a before-and-after picture; none for
  * anything else. `as`, how the page draws the item, says whether it is the lead or key figure already
  * (the toolbar has it from its frame); without it the page's order says, worked out from `d`.
+ * `marks`: the flowchart also offers "Mark your steps" (canMarkSteps).
  */
-export function actionsFor(d: ExhbtDoc, id: string, kind: string, f: Format, store: Store, as?: ItemAs): LayoutAction[] {
+export function actionsFor(d: ExhbtDoc, id: string, kind: string, f: Format, store: Store, { as, marks }: { as?: ItemAs; marks?: boolean } = {}): LayoutAction[] {
+  if (kind === "flow" && marks) return [{ name: "Mark your steps", tool: "action", icon: UserRoundCheck, sheet: "steps" }];
   const first = FORMAT_RULES[f].first;
   const leads = (it: { kind: string }) => (first?.kinds as readonly string[] | undefined)?.includes(it.kind) ?? false;
   if (first && leads({ kind })) {
@@ -567,7 +585,7 @@ export function actionsFor(d: ExhbtDoc, id: string, kind: string, f: Format, sto
     if (already) return [];
     // The lead's place is read when the button is pressed: working out the page's items for every toolbar each time it draws (every frame's, at a drop) costs more than the press.
     const lead = () => pageItems(store.get()).findIndex(leads);
-    return [{ name: first.as === "lead" ? "Make lead image" : "Make key figure", tool: "action", icon: <Star aria-hidden size={15} strokeWidth={2.25} />, run: () => store.move(id, Math.max(0, lead())) }];
+    return [{ name: first.as === "lead" ? "Make lead image" : "Make key figure", tool: "action", icon: Star, run: () => store.move(id, Math.max(0, lead())) }];
   }
   if (f === "before-after" && kind === "image") {
     const s = d.sections.find((x) => x.id === id);
@@ -679,8 +697,10 @@ export function Toolbar() {
   const id = frame?.id ?? "";
   const label = useDoc((d) => labelOf(d, id));
   const f = useDoc((d) => formatOf(d));
+  const { env, uiApi } = useRuntime();
+  const marks = useDoc((d) => id === FLOW_ID && canMarkSteps(d, env.marks));
   // The layout's action depends on the page's order; read when the frame draws (it draws on every structural change).
-  const actions = frame ? actionsFor(store.get(), id, frame.kind, f, store, frame.as) : [];
+  const actions = frame ? actionsFor(store.get(), id, frame.kind, f, store, { as: frame.as, marks }) : [];
   const ref = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
   // The compact form's "More actions" (css/core.css: data-place="compact"): open, it shows the toolbar's other buttons under the
@@ -776,8 +796,8 @@ export function Toolbar() {
         <ArrowDown aria-hidden size={15} strokeWidth={2.25} />
       </Tool>
       {actions.map((a) => (
-        <Tool key={a.name} name={a.name} tool={a.tool} pressed={a.pressed} onClick={a.run}>
-          {a.icon ?? <span className="xe-tool-word">{a.name}</span>}
+        <Tool key={a.name} name={a.name} tool={a.tool} pressed={a.pressed} onClick={() => doAction(a, uiApi.open)}>
+          {a.icon ? <a.icon aria-hidden size={15} strokeWidth={2.25} /> : <span className="xe-tool-word">{a.name}</span>}
         </Tool>
       ))}
       {block && (

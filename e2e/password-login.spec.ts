@@ -460,8 +460,9 @@ test("Log out takes the account's roadmaps off this browser: one it owns goes to
 
 test("logged out, the API's answers say Log in, never Sign in", async ({ request }) => {
   const id = "00000000-0000-4000-8000-000000000000";
-  const answers: [path: string, method: "post" | "delete", words: string][] = [
-    ["/api/exhbts/draft", "post", "Log in to add a project."],
+  // The draft's refusals also say why in one word, which the folder import reads (decision 0048).
+  const answers: [path: string, method: "post" | "delete", words: string, why?: string][] = [
+    ["/api/exhbts/draft", "post", "Log in to add a project.", "session"],
     [`/api/exhbts/${id}/figure`, "post", "Log in first."],
     ["/api/exhbts/figure-pick", "post", "Log in first."],
     ["/api/files/transcribe", "post", "Log in to read files."],
@@ -469,10 +470,10 @@ test("logged out, the API's answers say Log in, never Sign in", async ({ request
     [`/api/files/${id}`, "delete", "Log in first."],
     [`/api/files/${id}/complete`, "post", "Log in first."],
   ];
-  for (const [path, method, words] of answers) {
+  for (const [path, method, words, why] of answers) {
     const res = method === "post" ? await request.post(path, { data: {} }) : await request.delete(path);
     expect(res.status(), path).toBe(401);
-    expect(await res.json(), path).toEqual({ error: words });
+    expect(await res.json(), path).toEqual(why ? { error: words, why } : { error: words });
   }
 });
 

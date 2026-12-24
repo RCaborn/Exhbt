@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/model";
 import { editorForEveryone } from "@/lib/editor-kind-server";
+import { folderSwitch } from "@/lib/folder-switch";
 import { googleLoginAnswer } from "@/lib/google-login-server";
 import { homeForEveryone } from "@/lib/home-switch-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
@@ -146,6 +147,9 @@ export async function GET(req: Request) {
   // Where the start at /build stands for everyone (lib/start-switch.ts): "off", "quiet" or "on". ?only=start answers at once.
   const start = await startForEveryone();
   if (only === "start") return NextResponse.json({ start }, { headers: { "Cache-Control": "no-store" } });
+  // The folder import's switch (lib/folder/switch.ts): EXHBT_FOLDER, else "off". ?only=folder answers at once.
+  const folder = await folderSwitch();
+  if (only === "folder") return NextResponse.json({ folder }, { headers: { "Cache-Control": "no-store" } });
   // The new Home and public pages, "on" or "off" for everyone (EXHBT_HOME, lib/home-switch.ts); never what an admin's pass
   // shows them. ?only=home answers at once.
   const home = await homeForEveryone();
@@ -174,7 +178,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, start, themes, home, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, start, themes, folder, home, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

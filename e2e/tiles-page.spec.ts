@@ -1,0 +1,307 @@
+import fs from "node:fs";
+import path from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { NEW_THEMES } from "../lib/every-theme";
+import { tilePage } from "./fixtures/tiles/pages";
+import { is } from "./graphs";
+
+/*
+ * A wall of project tiles as a visitor's page draws it (decision 0050): the four sizes in every new theme, from 320 to
+ * 1280 wide, with the line of a Full tile clear of every word, by mouse, touch and keys, with no script and on paper.
+ * The graphs and the line's meeting point are worked out without a page in e2e/tiles-draw.spec.ts. A page is drawn from
+ * what is stored, so the switch for sizing tiles (EXHBT_TILES) can be on or off.
+ *
+ * GOLDEN=write writes the golden copies: the wall's markup, with the graph engine's own drawings left out (it has golden
+ * copies of its own, and its next round changes every one), and where each tile stands. The places are compared in the
+ * agents' sandbox alone: GitHub's machines draw letters a fraction differently.
+ */
+
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const LOOKS = NEW_THEMES.map((t) => t.id);
+const WIDTHS = [320, 360, 390, 430, 600, 768, 820, 1024, 1280];
+const GOLDEN = path.join(__dirname, "golden", "tiles");
+
+const FOUR = { power: 4, galaxies: 3, cache: 2, pendulum: 1 } as const;
+const FULLS = { power: 4, birds: 4, act: 4, hands: 4 } as const;
+const TEN = { power: 4, galaxies: 3, planets: 2, rota: 1, signs: 3, act: 2, cache: 2, pendulum: 1, birds: 3, hands: 2 } as const;
+
+/** Stores a page and says where it is. Each test's person is its own, and the same on every run. */
+async function put(request: APIRequestContext, name: string, look: string, sizes: Record<string, 1 | 2 | 3 | 4>, more: Parameters<typeof tilePage>[3] = {}) {
+  const username = `tiles-${name}-${look}`;
+  const res = await request.post("/dev/portfolio-parity", { data: await tilePage(username, look, sizes, more) });
+  expect(res.status(), await res.text()).toBe(200);
+  return `/p/${username}`;
+}
+/** A page with no script, which is how each one arrives: every width is there from the server, so a new one needs no new visit. */
+async function still(browser: Browser, baseURL: string, more = {}) {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, reducedMotion: "reduce", viewport: { width: 390, height: 844 }, ...more });
+  return context.newPage();
+}
+// No frame is waited for: a page with its scripts off never calls one back. Measuring lays the page out.
+const settle = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+/** What is wrong with the wall as it stands, in words. Nothing, if it is right. Runs in the browser. */
+function faults(): string[] {
+  const out: string[] = [];
+  const box = (e: Element) => e.getBoundingClientRect();
+  const wide = document.documentElement.scrollWidth - innerWidth;
+  if (wide > 0) out.push(`the page is ${wide}px wider than the screen`);
+  const wall = document.querySelector(".hg")!;
+  const W = box(wall);
+  const slots = [...wall.querySelectorAll(":scope>li")].map(box);
+  // Every row is full: the tiles' own ground is the wall's, less the gaps between them.
+  // Paper's wall is scaled, and a gap is told without the scale.
+  const zoom = (wall as Element & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+  const gap = (parseFloat(getComputedStyle(wall).columnGap) || 0) * zoom;
+  const rowGap = (parseFloat(getComputedStyle(wall).rowGap) || 0) * zoom;
+  const ground = slots.reduce((sum, b) => sum + (b.width + gap) * (b.height + rowGap), 0);
+  const all = (W.width + gap) * (Math.max(...slots.map((b) => b.bottom)) - W.top + rowGap);
+  if (Math.abs(ground / all - 1) > 0.005) out.push(`the tiles cover ${((ground / all) * 100).toFixed(1)}% of the wall`);
+  for (const tile of wall.querySelectorAll<HTMLElement>(".hg-tile")) {
+    const T = box(tile);
+    const name = tile.querySelector(".hg-go")!.textContent;
+    const words = [...tile.querySelectorAll(".hg-n i,.hg-l,.hg-t,.hg-line,.st-s,.hg-steps li,blockquote,cite,mark")].filter((e) => box(e).width);
+    for (const e of words) {
+      const b = box(e);
+      if (b.right > T.right + 1 || b.bottom > T.bottom + 1 || b.left < T.left - 8 || (e.clientWidth && e.scrollWidth > e.clientWidth + 2)) out.push(`"${e.textContent}" is cut on "${name}"`);
+    }
+    const view = [...tile.querySelectorAll<HTMLElement>(".hg-view")].find((v) => v.offsetWidth);
+    const svg = view?.querySelector("svg");
+    const letters = svg ? [...svg.querySelectorAll("text")] : [];
+    const scale = svg?.getScreenCTM()?.a ?? 1;
+    for (const t of letters) {
+      const px = parseFloat(getComputedStyle(t).fontSize) * scale;
+      // Paper is held nearer: a wall is printed at four fifths.
+      if (px < (matchMedia("print").matches ? 9.4 : 11.9)) out.push(`"${t.textContent}" is ${px.toFixed(1)}px on "${name}"`);
+      if (box(t).right > T.right + 1 || box(t).left < T.left - 1) out.push(`"${t.textContent}" leaves "${name}"`);
+    }
+    // The line: its strokes, from the last bead to the graph.
+    const come = view?.querySelector(".st-come");
+    if (!come) continue;
+    if (box(come).width > T.width || box(come).left < T.left || box(come).right > T.right + 1) out.push(`the line's box is wider than "${name}"`);
+    const strokes: [number, number, number, number][] = [];
+    // What the line's own box holds above the graph's room is cut off there.
+    const top = box(tile.querySelector(".st-land")!).top;
+    for (const e of [...come.querySelectorAll("b"), tile.querySelector(".st-fall")]) {
+      if (!e || getComputedStyle(e).display === "none" || !box(e).width) continue;
+      const [r, s] = [box(e), getComputedStyle(e)];
+      const b = { left: r.left, right: r.right, bottom: r.bottom, top: e.matches(".st-fall") ? r.top : Math.max(r.top, top) };
+      if (s.borderLeftWidth !== "0px") strokes.push([b.left, b.top, b.left + 3, b.bottom]);
+      if (s.borderRightWidth !== "0px") strokes.push([b.right - 3, b.top, b.right, b.bottom]);
+      if (s.borderTopWidth !== "0px") strokes.push([b.left, r.top, b.right, r.top + 3]);
+      if (s.borderBottomWidth !== "0px") strokes.push([b.left, b.bottom - 3, b.right, b.bottom]);
+    }
+    if (!strokes.length) out.push(`"${name}" has no line into its graph`);
+    for (const e of [...words, ...letters]) {
+      const b = box(e);
+      const slack = b.height * (e.tagName === "text" ? 0.2 : 0.12);
+      if (strokes.some((k) => k[0] < b.right - 0.5 && k[2] > b.left + 0.5 && k[1] < b.bottom - slack && k[3] > b.top + slack)) out.push(`the line crosses "${e.textContent}" on "${name}"`);
+    }
+    // On a laptop, and on paper, the line turns under the words and up to the graph in one piece.
+    const [fall, corner] = [tile.querySelector(".st-fall")!, come.querySelector("b:nth-child(3)")!];
+    if (box(fall).width && box(corner).height) {
+      const short = box(corner).left - box(fall).right;
+      if (short > 0.5 || Math.abs(box(corner).bottom - box(fall).bottom) > 0.75) out.push(`the line under the words of "${name}" stops ${short.toFixed(1)}px before it turns up`);
+    }
+    // On a phone the line goes straight down from the last bead, with no step to the side.
+    const bead = [...tile.querySelectorAll(".st-bead")].at(-1);
+    if (bead && innerWidth < 600 && strokes.length) {
+      const off = strokes[0]![0] + 1.5 - (box(bead).left + box(bead).width / 2);
+      if (Math.abs(off) > 1) out.push(`the line steps ${off.toFixed(1)}px sideways after the last bead of "${name}"`);
+    }
+  }
+  return out;
+}
+
+/** The wall's markup with what the engine draws left out, and every id put in order of first appearance. */
+const markup = (page: Page) =>
+  page.locator(".hg").evaluate((wall) => {
+    const copy = wall.cloneNode(true) as Element;
+    copy.querySelectorAll(".hg-view,.gx-box,svg").forEach((e) => (e.innerHTML = ""));
+    copy.querySelectorAll(".hg-view,.hg-view *").forEach((e) => e.removeAttribute("style"));
+    copy.querySelectorAll("[aria-label]").forEach((e) => e.closest(".hg-fig") && e.setAttribute("aria-label", ""));
+    copy.querySelectorAll("[class]").forEach((e) => e.setAttribute("class", [...e.classList].sort().join(" ")));
+    let html = copy.outerHTML;
+    const ids = [...new Set(html.match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g))];
+    ids.forEach((id, i) => (html = html.replaceAll(id, `id-${i + 1}`)));
+    return html.replace(/></g, ">\n<") + "\n";
+  });
+const places = (page: Page) =>
+  page.locator(".hg").evaluate((wall) => {
+    const W = wall.getBoundingClientRect();
+    const half = (v: number) => Math.round(v * 2) / 2;
+    return [...wall.querySelectorAll(".hg-slot,.hg-n,.hg-l,.hg-t,.hg-line,.st-s,.hg-fig")].map((e) => {
+      const b = e.getBoundingClientRect();
+      return [e.classList[0]!, half(b.left - W.left), half(b.top - W.top), half(b.width), half(b.height)] as const;
+    });
+  });
+
+async function golden(page: Page, name: string) {
+  const got = { html: "", at: {} as Record<string, Awaited<ReturnType<typeof places>>> };
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await settle(page);
+    if (width === 1280) got.html = await markup(page);
+    got.at[width] = await places(page);
+  }
+  const [html, at] = [path.join(GOLDEN, `${name}.html`), path.join(GOLDEN, `${name}.places.json`)];
+  if (process.env.GOLDEN === "write") {
+    fs.mkdirSync(GOLDEN, { recursive: true });
+    fs.writeFileSync(html, got.html);
+    fs.writeFileSync(at, `{\n${Object.entries(got.at).map(([w, l]) => `"${w}": [\n${l.map((x) => JSON.stringify(x)).join(",\n")}\n]`).join(",\n")}\n}\n`);
+    return;
+  }
+  expect(got.html, `${name}: the markup`).toBe(fs.readFileSync(html, "utf8"));
+  if (process.env.CI) return;
+  const want = JSON.parse(fs.readFileSync(at, "utf8")) as typeof got.at;
+  for (const [w, list] of Object.entries(want)) {
+    const moved = list.flatMap((x, i) => (got.at[w]![i] && x.slice(1).every((v, k) => Math.abs((v as number) - (got.at[w]![i]!.slice(1)[k] as number)) <= 0.5) ? [] : [`${x} is now ${got.at[w]![i]}`]));
+    expect(moved, `${name} at ${w}`).toEqual([]);
+  }
+}
+
+test.describe("A wall of project tiles", () => {
+  test.slow();
+
+  for (const look of LOOKS)
+    test(`${look}: the four sizes at every width, no row with a hole and no word cut or crossed`, async ({ browser, baseURL, request }) => {
+      const page = await still(browser, baseURL!);
+      for (const [name, sizes] of [["four", FOUR], ["fulls", FULLS], ["ten", TEN]] as const) {
+        const url = await put(request, name, look, sizes);
+        await page.goto(url);
+        await settle(page);
+        for (const width of WIDTHS) {
+          await page.setViewportSize({ width, height: 844 });
+          await settle(page);
+          const wrong = await page.evaluate(faults);
+          is(`${name} at ${width}`, wrong.length === 0, wrong.join("\n"));
+        }
+      }
+      await page.context().close();
+    });
+
+  for (const [name, look, sizes] of [...LOOKS.map((l) => ["four", l, FOUR] as const), ["fulls", "exhbt2", FULLS] as const, ["ten", "exhbt2", TEN] as const])
+    test(`golden: ${name} in ${look}`, async ({ browser, baseURL, request }) => {
+      const page = await still(browser, baseURL!);
+      await page.goto(await put(request, `gold-${name}`, look, sizes));
+      await golden(page, `${name}-${look}`);
+      await page.context().close();
+    });
+
+  for (const look of LOOKS)
+    test(`${look}: axe finds nothing at 1280 or 390`, async ({ page, request }) => {
+      const url = await put(request, "ten", look, TEN);
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(url);
+        await settle(page);
+        const { violations } = await new AxeBuilder({ page }).include("[data-portfolio-home]").withTags(WCAG).analyze();
+        expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.any[0]?.message ?? ""}`).join(", ")}`), `at ${width}`).toEqual([]);
+      }
+    });
+
+  test("nothing on the wall moves once the page has arrived, while its scripts start and a hand comes over it", async ({ page, request, browserName }) => {
+    for (const look of ["exhbt2", "gallery"]) {
+      const url = await put(request, "ten", look, TEN);
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(url);
+        await settle(page);
+        const before = await places(page);
+        await expect(page.locator(".hg-fig[data-feels]").first()).toBeAttached();
+        expect(await places(page), `${look} at ${width}`).toEqual(before);
+        // The graph's readout comes and goes with nothing round it moving (a tile lifts whole under a mouse, in some looks).
+        await page.locator(".hg-fig[data-feels]").first().hover();
+        await expect(page.locator(".gx-tip[data-on]")).toBeAttached();
+        await page.mouse.move(0, 0);
+        await expect.poll(() => places(page), `${look} at ${width}, once the mouse has gone`).toEqual(before);
+        // Told by the browser itself, from the first paint on, for anything that moved inside the wall.
+        const shifts = browserName !== "chromium" ? 0 : await page.evaluate(
+          () =>
+            new Promise<number>((done) => {
+              let sum = 0;
+              new PerformanceObserver((l) => {
+                for (const e of l.getEntries() as (PerformanceEntry & { value: number; sources: { node: Node | null }[] })[]) if (e.sources.some((s) => (s.node instanceof Element ? s.node : s.node?.parentElement)?.closest(".hg"))) sum += e.value;
+              }).observe({ type: "layout-shift", buffered: true });
+              setTimeout(() => done(sum), 300);
+            }),
+        );
+        expect(shifts, `${look} at ${width}: the browser's own count`).toBeLessThan(0.01);
+      }
+    }
+  });
+
+  test("a mouse opens the project from anywhere on its tile, and the keys read its graph", async ({ page, request }) => {
+    const url = await put(request, "hand", "exhbt2", FOUR);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(url);
+    const tile = page.locator('.hg-tile[data-z="4"]');
+    const graph = tile.locator(".hg-fig[data-feels]");
+    await expect(graph).toBeAttached();
+    await graph.focus();
+    await page.keyboard.press("ArrowRight");
+    const tip = graph.locator(".gx-tip");
+    await expect(tip).toBeVisible();
+    const first = await tip.textContent();
+    await page.keyboard.press("ArrowRight");
+    await expect(tip).not.toHaveText(first!);
+    await expect(page).toHaveURL(new RegExp(`${url}$`));
+    await page.keyboard.press("Escape");
+    await expect(tip).toBeHidden();
+    await graph.click();
+    await expect(page).toHaveURL(/\/power$/);
+  });
+
+  test("a finger on a graph reads it, and a tap on the words opens the project", async ({ browser, baseURL, request }) => {
+    const url = await put(request, "touch", "exhbt2", FOUR);
+    const page = await (await browser.newContext({ baseURL, hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })).newPage();
+    await page.goto(url);
+    const tile = page.locator('.hg-tile[data-z="4"]');
+    const graph = tile.locator(".hg-fig[data-feels]");
+    await expect(graph).toBeAttached();
+    await graph.scrollIntoViewIfNeeded();
+    await expect(async () => {
+      await graph.tap();
+      await expect(graph.locator(".gx-tip")).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 20_000 });
+    await expect(page).toHaveURL(new RegExp(`${url}$`));
+    await tile.locator(".hg-n").tap();
+    await expect(page).toHaveURL(/\/power$/);
+    await page.context().close();
+  });
+
+  for (const look of LOOKS)
+    test(`${look}: on paper, four projects are one sheet, and no tile is printed off it`, async ({ page, request, browserName }) => {
+      test.skip(browserName !== "chromium", "only Chromium prints to a file");
+      const url = await put(request, "four", look, FOUR);
+      await page.goto(url);
+      await settle(page);
+      const pdf = await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
+      expect(pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)?.length).toBe(1);
+      await page.emulateMedia({ media: "print" });
+      // As wide as the sheet inside its margins, whichever way they are set.
+      await page.setViewportSize({ width: 794, height: 1123 });
+      expect(await page.evaluate(faults)).toEqual([]);
+      const inside = await page.locator(".hg-slot").evaluateAll((els) => els.map((e) => getComputedStyle(e).breakInside));
+      expect(new Set(inside)).toEqual(new Set(["avoid"]));
+    });
+
+  test("a page nobody has hung, and a page in an earlier look, have nothing of the wall", async ({ page, request }) => {
+    const root = () => page.locator("[data-portfolio-home]").evaluate((el) => el.outerHTML);
+    for (const look of ["exhbt", "night", "mono"]) {
+      const url = await put(request, "early", look, FOUR, { hung: false });
+      await page.goto(url);
+      await settle(page);
+      const plain = await root();
+      await put(request, "early", look, FOUR);
+      await page.goto(url);
+      await settle(page);
+      expect(await root(), `${look}: a stored hang changes nothing`).toBe(plain);
+      expect(plain).not.toMatch(/class="[^"]*\bhg\b/);
+    }
+    await page.goto(await put(request, "bare", "exhbt2", FOUR, { hung: false }));
+    await expect(page.locator(".hg")).toHaveCount(0);
+    await expect(page.locator('style[data-href*="exhbt-wall"]')).toHaveCount(0);
+  });
+});

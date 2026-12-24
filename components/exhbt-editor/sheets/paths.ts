@@ -3,10 +3,10 @@
 import type { FieldPath } from "@/components/portfolio/page-ctx";
 import { useUi, type SheetName } from "../context";
 
-/** The sheet an issue path lives in, when the page does not draw it: the card's summary and headline number, and the work. */
+/** The sheet an issue path lives in, when the page does not draw it: the card's summary, headline number and tile words, and the work. */
 export function sheetOf(path: string): Extract<SheetName, "card" | "work"> | null {
   const head = path.split(".")[0];
-  if (head === "summary" || head === "headline") return "card";
+  if (head === "summary" || head === "headline" || head === "result" || head === "line") return "card";
   if (head === "evidence") return "work";
   return null;
 }
@@ -28,7 +28,7 @@ export function useShowMe(): (path: FieldPath) => void {
       if (!sheet) return ui.jumpTo(path);
       ui.open(sheet);
       setTimeout(() => {
-        const el = document.getElementById(FIELD_OF[sheet]) ?? document.getElementById("evidence-label");
+        const el = document.querySelector<HTMLElement>(`dialog[data-sheet="${sheet}"] :is(#result, #line)[data-path="${path}"]`) ?? document.getElementById(FIELD_OF[sheet]) ?? document.getElementById("evidence-label");
         el?.focus();
       }, 50);
     }, 50);

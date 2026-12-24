@@ -204,23 +204,29 @@ export async function askForPick(candidates: Candidate[], signal?: AbortSignal):
 /** Picks, cuts out and uploads the figure. */
 export async function prepareFigure(candidates: Candidate[], signal: AbortSignal): Promise<FigureOutcome> {
   if (!candidates.length) return { status: "none" };
+  return cutFigure(await askForPick(candidates, signal), {}, signal);
+}
+
+/**
+ * The picked figure, cut out and uploaded. Apart from the asking, so a second try at a draft can use the first one's pick.
+ * `exhbtId` when the project exists already: the picture then belongs to it from the start. `sourceFileId`: the stored
+ * copy of the file it was picked from, when that was stored after the pick.
+ */
+export async function cutFigure(asked: AskResult, { exhbtId, sourceFileId }: { exhbtId?: string; sourceFileId?: string }, signal: AbortSignal): Promise<FigureOutcome> {
+  if (asked.status !== "picked") return { status: asked.status };
+  const { pick, candidate } = asked;
+  // A picture the person uploaded is already stored: it goes on as it is, described by what the AI read on it.
+  if (candidate.own) return { status: "ready", figure: { fileId: candidate.own.fileId, kind: "other", alt: pick.alt, caption: pick.caption } };
   let fileId: string | null = null;
   try {
-    const asked = await askForPick(candidates, signal);
-    if (asked.status === "failed") return { status: "failed" };
-    if (asked.status === "none") return { status: "none" };
-    const { pick, candidate } = asked;
-
-    // A picture the person uploaded is already stored: it goes on as it is, described by what the AI read on it.
-    if (candidate.own) return { status: "ready", figure: { fileId: candidate.own.fileId, kind: "other", alt: pick.alt, caption: pick.caption } };
-
     const { file, box } = await candidate.cut(pick.box);
     if (signal.aborted) return { status: "failed" };
-    fileId = await uploadForExhbt(file, "image");
+    fileId = await uploadForExhbt(file, "image", exhbtId);
     if (signal.aborted) {
       void removeFile(fileId);
       return { status: "failed" };
     }
+    const source = candidate.sourceFileId ?? sourceFileId;
     return {
       status: "ready",
       figure: {
@@ -230,7 +236,7 @@ export async function prepareFigure(candidates: Candidate[], signal: AbortSignal
         caption: pick.caption,
         picked: {
           from: candidate.from,
-          ...(candidate.sourceFileId ? { sourceFileId: candidate.sourceFileId } : {}),
+          ...(source ? { sourceFileId: source } : {}),
           ...(candidate.page ? { page: candidate.page } : {}),
           ...(candidate.media ? { media: candidate.media } : {}),
           ...(box ? { box } : {}),

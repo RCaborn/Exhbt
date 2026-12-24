@@ -69,6 +69,16 @@ export const LIMITS = {
   myRoleChars: 60,
   skills: { max: 6, wordsEach: 3, charsEach: 32 },
   flow: { min: 3, max: 6, stepWords: 8, detailWords: 6 },
+  /**
+   * A project drawn as a story (decision 0053): the student's own sentence about a step, what changed the work
+   * after a step and the sentence that came from, and the last box, which becomes what was found. With `story`
+   * off the last box keeps `flow.stepWords`. The characters are far past what the words need, in any language: they stop a
+   * page being filled with one endless word. `shortChars` is a step, its detail and the turn, `longChars` a sentence, and
+   * `textChars` the line under the title and the reflection.
+   */
+  story: { saidWords: 30, turnWords: 6, turnSaidWords: 30, findingWords: 14, shortChars: 160, longChars: 600, textChars: 4000 },
+  /** What a tile prints of a project (decision 0050): its result as the title, and the line under it. */
+  tile: { resultWords: 6, lineWords: 10, chars: 160 },
   findings: { min: 2, max: 4 },
   /** Graphs: up to 2, each one of a fixed set of kinds with its own caps (lib/exhbt/charts.ts, decision 0011). */
   charts: CHART_LIMITS,
@@ -134,7 +144,24 @@ export const RichTextSchema = z.array(RunSchema);
 export type Run = z.infer<typeof RunSchema>;
 export type RichText = z.infer<typeof RichTextSchema>;
 
-export const FlowStepSchema = z.object({ step: z.string(), detail: z.string().optional() });
+/** An optional string added after pages went live: a value of any other kind reads as none, so it can never stop a page being read. */
+const LaterText = z.string().optional().catch(undefined);
+
+/**
+ * A box of the flowchart. The last three are for a project drawn as a story (decision 0053): `said`, the
+ * student's own sentence about the step; `turn`, what changed the work after it, in a few words; `turnSaid`, the
+ * sentence the turn came from. They sit on the step, so they go with it when it moves, and they are kept
+ * whether or not the project is drawn as a story.
+ */
+export const FlowStepSchema = z.object({
+  step: z.string(),
+  detail: z.string().optional(),
+  /** Group work: the person marked this step as theirs (lib/exhbt/marks.ts, decision 0048). Only their tap sets it; the AI is never asked. */
+  mine: z.literal(true).optional().catch(undefined),
+  said: LaterText,
+  turn: LaterText,
+  turnSaid: LaterText,
+});
 
 /** A graph: before/after, bars, grouped or stacked bars, a line, scatter, big numbers or a small table (lib/exhbt/charts.ts). */
 export { ChartSchema };
@@ -285,6 +312,12 @@ const DocSchema = z.object({
   summary: z.string().optional(),
   /** The one number that sums it up, on job-link tiles and link previews (not on the page since decision 0022). Optional. */
   headline: z.object({ value: z.string(), label: z.string() }).optional(),
+  /** The result in a few words, a tile's title (decision 0050), e.g. "Bad guesses down by a third". Optional. */
+  result: LaterText,
+  /** The line under a tile's title (decision 0050). Optional. */
+  line: LaterText,
+  /** The page is drawn as a story: the steps, the turn and the finding on one line into the graph (decision 0053). Absent: drawn as it always was. */
+  story: z.literal(true).optional().catch(undefined),
   skills: z.array(z.string()),
   /**
    * The context line under the title: why the question matters. Its bold run is drawn as the
@@ -305,6 +338,13 @@ const DocSchema = z.object({
   evidence: EvidenceSchema.optional(),
   /** Numbers the AI wrote that weren't found in the uploaded material (lib/exhbt/verify.ts); the editor flags each one. */
   unverified: z.array(z.string()).optional(),
+  /**
+   * On an AI draft made under decision 0048 (getsChecks, lib/folder/switch.ts). Absent on older drafts and on work written
+   * by hand, which keep the older rules. `read`: nothing was listed to check, so the person has to say they have read it.
+   * `we`: some of its steps were marked as theirs, so the words need a look. `marked`: when the drafting page last saved
+   * the marks, so an editor opened before then can't wipe them (keepMarks, lib/exhbt/marks.ts). Never in the live copy (publicDoc).
+   */
+  checks: z.object({ read: z.literal(true).optional(), we: z.literal(true).optional(), marked: z.number().optional() }).optional().catch(undefined),
 });
 export type ExhbtDoc = z.infer<typeof DocSchema>;
 export type FlowStep = z.infer<typeof FlowStepSchema>;
@@ -508,6 +548,13 @@ export const boxFilled = (b: FlowStep): boolean => said(b.step) || said(b.detail
 /** The flowchart's boxes as a visitor sees them: the ones with words. With none, no flowchart is drawn at all. */
 export const filledFlow = (flow: FlowStep[]): FlowStep[] => flow.filter(boxFilled);
 
+/** Whether the page is drawn as a story (decision 0053): it was asked for, and its steps are on the page. */
+export const tellsStory = (d: Pick<ExhbtDoc, "story" | "flowOff" | "sections">): boolean => d.story === true && flowShown(d);
+/** The box that holds what was found, in a story: the last one with words, or -1 with none. */
+export const findingAt = (flow: FlowStep[]): number => flow.reduce((at, s, i) => (boxFilled(s) ? i : at), -1);
+/** The words a story adds to one step, in the order they are read. */
+export const storyTexts = (s: FlowStep): string[] => [s.said ?? "", s.turn ?? "", s.turnSaid ?? ""];
+
 /**
  * Whether a section has nothing to show a visitor. Nothing has to be filled in or removed (decision 0032):
  * a blank section stays in the working copy and the editor draws it with its placeholders, and the public
@@ -599,7 +646,9 @@ export function sectionTexts(s: Section): string[] {
  * name and role, what I'd do next, the link's label and description, the pull quote) and the
  * evidence label. Only image alt text and link addresses are left out: they aren't shown on the
  * page. A flowchart taken off the page (decision 0027) isn't counted, nor is a section with nothing
- * to show, nor any section's title (decision 0032; sectionTexts).
+ * to show, nor any section's title (decision 0032; sectionTexts). A story's own words count whether or
+ * not the visitor has opened them (decision 0053), and only while the page is drawn as one. A tile's title
+ * and line count as the summary does (decision 0050).
  */
 export function wordCount(d: ExhbtDoc): number {
   return [
@@ -611,8 +660,10 @@ export function wordCount(d: ExhbtDoc): number {
     ...d.skills,
     d.headline?.value ?? "",
     d.headline?.label ?? "",
+    d.result ?? "",
+    d.line ?? "",
     plain(d.gap),
-    ...(flowShown(d) ? d.flow.flatMap((s) => [s.step, s.detail ?? ""]) : []),
+    ...(flowShown(d) ? d.flow.flatMap((s) => [s.step, s.detail ?? "", ...(tellsStory(d) ? storyTexts(s) : [])]) : []),
     // A kind the layout doesn't draw is kept but not counted (decision 0024).
     ...shownSections(d).flatMap(({ s }) => sectionTexts(s)),
     d.evidence?.label ?? "",
@@ -731,6 +782,10 @@ export function validateForPublish(d: ExhbtDoc): Issue[] {
   need(doc.context.length <= L.contextChars, "context", `Keep "What it is" to ${L.contextChars} characters.`);
   need((doc.whereWhen ?? "").length <= L.whereWhenChars, "whereWhen", `Keep "Where and when" to ${L.whereWhenChars} characters.`);
   need((doc.myRole ?? "").length <= L.myRoleChars, "myRole", `Keep "My role" to ${L.myRoleChars} characters.`);
+  need(words(doc.result ?? "") <= L.tile.resultWords, "result", `Keep the result to ${L.tile.resultWords} words.`);
+  need(words(doc.line ?? "") <= L.tile.lineWords, "line", `Keep the line under it to ${L.tile.lineWords} words.`);
+  const room = (s: string | undefined, most: number, path: string) => need((s ?? "").length <= most, path, `Keep this to ${most} characters.`);
+  for (const k of ["result", "line"] as const) room(doc[k], L.tile.chars, k);
 
   need(doc.skills.length <= L.skills.max, "skills", `Up to ${L.skills.max} skills.`);
   doc.skills.forEach((s, i) => need(words(s) <= L.skills.wordsEach && s.length <= L.skills.charsEach, `skills.${i}`, "Keep each skill short."));
@@ -742,10 +797,24 @@ export function validateForPublish(d: ExhbtDoc): Issue[] {
   // A flowchart taken off the page (decision 0027) is kept, not checked. A box with no words is not drawn.
   if (flowShown(doc)) {
     need(doc.flow.length <= L.flow.max, "flow", `Up to ${L.flow.max} boxes in the flowchart.`);
+    const story = tellsStory(doc);
+    const finding = story ? findingAt(doc.flow) : -1;
     doc.flow.forEach((s, i) => {
-      need(words(s.step) <= L.flow.stepWords, `flow.${i}.step`, `Keep each box to ${L.flow.stepWords} words.`);
+      if (i === finding) need(words(s.step) <= L.story.findingWords, `flow.${i}.step`, `Keep what you found to ${L.story.findingWords} words.`);
+      else need(words(s.step) <= L.flow.stepWords, `flow.${i}.step`, `Keep each box to ${L.flow.stepWords} words.`);
       need(words(s.detail ?? "") <= L.flow.detailWords, `flow.${i}.detail`, `Keep the detail to ${L.flow.detailWords} words.`);
+      if (!story) return;
+      need(words(s.said ?? "") <= L.story.saidWords, `flow.${i}.said`, `Keep the sentence to ${L.story.saidWords} words.`);
+      need(words(s.turn ?? "") <= L.story.turnWords, `flow.${i}.turn`, `Keep the turn to ${L.story.turnWords} words.`);
+      need(words(s.turnSaid ?? "") <= L.story.turnSaidWords, `flow.${i}.turnSaid`, `Keep the turn's sentence to ${L.story.turnSaidWords} words.`);
+      for (const k of ["step", "detail", "turn"] as const) room(s[k], L.story.shortChars, `flow.${i}.${k}`);
+      for (const k of ["said", "turnSaid"] as const) room(s[k], L.story.longChars, `flow.${i}.${k}`);
     });
+    if (story) {
+      room(plain(doc.gap), L.story.textChars, "gap");
+      doc.sections.forEach((s, n) => s.kind === "reflection" && room(plain(s.text), L.story.textChars, `sections.${n}.text`));
+    }
+    need(!story || doc.flow.filter((s) => said(s.turn)).length <= 1, "flow", "A story turns once. Take one of the turns out.");
     titled(doc.flowTitle, "flowTitle");
   }
   titled(doc.refsTitle, "refsTitle");
@@ -830,6 +899,15 @@ export function suggestionsFor(d: ExhbtDoc): Issue[] {
   return out;
 }
 
+/** A box as it goes live: a story's words only on a page drawn as one, and none of them empty. The same box when there is nothing to leave out. */
+function publicStep(s: FlowStep, story: boolean): FlowStep {
+  const out = (["said", "turn", "turnSaid"] as const).filter((k) => k in s && !(story && said(s[k])));
+  if (out.length === 0) return s;
+  const next = { ...s };
+  for (const k of out) delete next[k];
+  return next;
+}
+
 /**
  * The copy employers see, made when an exhbt is published (lib/store.ts publishExhbt): the same
  * doc, except that a graph whose numbers are protected keeps only its index, never the figures
@@ -845,6 +923,9 @@ export function suggestionsFor(d: ExhbtDoc): Issue[] {
  * flowchart box with no words, an empty skill and a role with no name all stay in the working copy.
  * The marker and the order are never changed for that: a flowchart with no box left goes live with its
  * marker and `flow: []`, and the page draws no flowchart for it.
+ *
+ * A story's own words (decision 0053) go live only on a page drawn as one, and a tile's title or line only
+ * with words in it. A page with none of them goes live exactly as it did before they existed.
  */
 export function publicDoc(raw: ExhbtDoc): ExhbtDoc {
   const d = normaliseDoc(raw);
@@ -872,8 +953,14 @@ export function publicDoc(raw: ExhbtDoc): ExhbtDoc {
         return [s];
     }
   });
-  const next: ExhbtDoc = { ...d, flow: flowShown(d) ? filledFlow(d.flow) : [], sections };
+  const story = tellsStory(d);
+  const next: ExhbtDoc = { ...d, flow: flowShown(d) ? filledFlow(d.flow).map((s) => publicStep(s, story)) : [], sections };
+  if ("result" in next && !said(next.result)) delete next.result;
+  if ("line" in next && !said(next.line)) delete next.line;
   if (d.skills.some((s) => !said(s))) next.skills = d.skills.filter(said);
+  // What the person still has to check is theirs alone.
+  delete next.checks;
+  if (next.unverified?.length) next.unverified = [];
   return next;
 }
 

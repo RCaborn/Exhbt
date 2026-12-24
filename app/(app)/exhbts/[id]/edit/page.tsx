@@ -15,9 +15,11 @@ import { ENTITLEMENTS } from "@/lib/entitlements";
 import { imagesOf } from "@/lib/exhbt/blocks";
 import { isFigureNews, isLayoutReason } from "@/lib/exhbt/drafted";
 import { isFormat } from "@/lib/exhbt/formats";
+import { folderHere } from "@/lib/folder-here-server";
 import { isDraftHelperFile, loadAiVersion, loadDraftSource } from "@/lib/draft-tools";
 import { signedFileUrl } from "@/lib/files";
 import { parseHost, portfolioHost } from "@/lib/hosts";
+import { storyHere, tilesHere } from "@/lib/pages-here-server";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { canPublish, getPlan } from "@/lib/plan";
@@ -65,7 +67,7 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
   // Development only: the page fails on the server, for the route's error page (e2e/editor-classic.spec.ts).
   if (process.env.NODE_ENV !== "production" && query.crash === "server") throw new Error("The edit page was told to fail (?crash=server, development only).");
 
-  const [profile, plan, all] = await Promise.all([store.getPortfolioProfile(user.id), getPlan(user.id), store.listExhbts(user.id)]);
+  const [profile, plan, all, story, tiles] = await Promise.all([store.getPortfolioProfile(user.id), getPlan(user.id), store.listExhbts(user.id), storyHere(), tilesHere()]);
   const verdict = canPublish(plan, all, id);
   const { imageUrls, evidenceUrl } = await mediaFor(record.doc, user.id);
   // The stored reports picked figures came from, so they can be cropped again or swapped for
@@ -106,6 +108,8 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
     paymentsOpen: await paymentsOpen(),
     maxFileMb: ENTITLEMENTS[plan].uploadMbPerFile,
     liveFileIds: record.status === "published" && record.published ? fileIdsOf(record.published) : [],
+    // Only when a switch is on, so a page with both off is sent what it always was.
+    ...(story || tiles ? { offers: { story, tiles } } : {}),
   };
 
   // Which editor: the classic one when the address asks for it, or when the switch says so for this person
@@ -145,6 +149,8 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
         {...editorProps}
         // An admin's "Use the classic editor" is stored as their choice; everyone else's is for the visit.
         adminSwitch={admin}
+        // "Mark your steps", for group work, while the folder import is on (decision 0048).
+        marks={(await folderHere()) === "on"}
         // The look the person's public pages use (as app/(portfolio)/p/[username]/[slug]/layout.tsx gets it); with no username yet, the one their plan allows.
         theme={profile.username ? await portfolioLook(profile.username) : themeFor(profile, plan)}
         reportFiles={await reportFilesOf(user.id, record.id)}

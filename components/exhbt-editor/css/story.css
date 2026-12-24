@@ -1,0 +1,326 @@
+/* A project told as a story, on the editing page (decision 0053, flow/Story.tsx). The steps run down one line at every
+   width, as a visitor sees them, and what was found is the heading the line runs to. The loading view (StandIn.tsx) uses
+   the same classes, so nothing moves when the editor arrives. A look that draws its own flowchart (project-sheet.ts) is
+   not in a layer, so the rules it would win carry !important. Colours are the page's --xp-*, and the graph's own line. */
+@layer components {
+  .xe-flow[data-story] {
+    --xe-line: var(--g-strong, var(--xp-link));
+    /* The last box isn't filled here, so its hints are the page's own. */
+    --xp-flow-end-ink: var(--xp-ink);
+    --xp-flow-end-soft: var(--xp-muted);
+  }
+  .xe-flow[data-story] > ol,
+  .xe-flow[data-story] > ol > li {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+  .xe-flow[data-story] > ol > li {
+    position: relative;
+    flex: none !important;
+  }
+  /* The line, from this step's dot to the next one's. */
+  .xe-flow[data-story] > ol > li::after {
+    content: "" !important;
+    position: absolute !important;
+    top: 0.875rem !important;
+    bottom: -0.875rem !important;
+    left: 0.375rem !important;
+    width: 3px !important;
+    border: 0 !important;
+    background: var(--xe-line);
+    opacity: 1 !important;
+  }
+  .xe-flow[data-story] > ol > li:last-child::after {
+    display: none;
+  }
+  .xe-flow[data-story] .xp-flow-box {
+    position: relative;
+    height: auto !important;
+    padding: 0 2.75rem 0 1.875rem !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+    color: var(--xp-ink) !important;
+  }
+  .xe-flow[data-story] .xp-flow-box::before {
+    content: "" !important;
+    position: absolute !important;
+    z-index: 1;
+    top: 0.375rem !important;
+    left: 0 !important;
+    width: 0.9375rem !important;
+    height: 0.9375rem !important;
+    border-radius: 50% !important;
+    background: var(--xe-line) !important;
+  }
+  .xe-flow[data-story] .xp-flow-box > span:first-child {
+    font-size: 1.0625rem !important;
+    line-height: 1.6 !important;
+  }
+  .xe-flow[data-story] .xp-flow-box > .xp-flow-detail {
+    margin-top: 0 !important;
+    font-size: 0.9375rem !important;
+    line-height: 1.5 !important;
+    color: var(--xp-muted) !important;
+  }
+  /* A closed step with no detail shows its words alone, as a visitor sees it. */
+  .xe-flow[data-story] .xp-flow-box:has(> .xe-story > .xe-story-open:not([aria-expanded="true"])) > .xp-flow-detail:has([data-empty], [data-edit-only="placeholder"]):not(:focus-within) {
+    display: none !important;
+  }
+  /* What was found. */
+  .xe-flow[data-story] .xp-flow-box[data-last]::before {
+    top: 0.5625rem !important;
+  }
+  .xe-flow[data-story] .xp-flow-box[data-last] {
+    padding-bottom: 1.75rem !important;
+  }
+  .xe-flow[data-story] .xp-flow-box[data-last] > span:first-child {
+    font: var(--xp-title-weight) 1.375rem/1.35 var(--xp-title-font, var(--font-display)) !important;
+    letter-spacing: -0.02em;
+  }
+  /* The gap between two steps, which holds the "+". */
+  .xe-flow[data-story] .xp-flow-arrow {
+    height: 1.75rem;
+    padding: 0 !important;
+  }
+  .xe-flow[data-story] .xp-flow-arrow svg:not(.xe-flow-chip svg) {
+    display: none !important;
+  }
+  /* A look that hides the arrows (project-sheet.ts) hides the "+" drawn over them too. */
+  .xe-flow[data-story] .xp-flow-arrow .xe-flow-chip svg {
+    visibility: visible !important;
+  }
+  .xe-flow[data-story] .xe-flow-add {
+    left: 0.4375rem !important;
+  }
+  .xe-flow[data-story] .xe-flow-add[data-end] {
+    top: calc(100% - 0.75rem) !important;
+  }
+
+  /* The section's toolbar hangs 18px over the top edge, where the first step's arrow is. */
+  .xe-flow[data-story] {
+    padding-top: 1.5rem;
+  }
+
+  /* ---------- Boxes or Story ---------- */
+  .xe-story-switch {
+    padding-bottom: 0.5rem;
+  }
+  /* "Add a title" goes over the same corner: it sits after the switch. */
+  @media not all and (max-width: 47.99rem) and (pointer: coarse) {
+    .xe-frame:has(.xe-story-switch) .xe-title-add {
+      left: 8rem;
+    }
+  }
+  @media (pointer: coarse) and (min-width: 48rem) {
+    .xe-frame:has(.xe-story-switch) .xe-title-add {
+      left: 11.25rem;
+    }
+  }
+
+  /* On a phone "Add a title" and the section's grip are at the right of that edge and the "+" is at its left: the one chip
+     goes between them. On the narrowest, "Add a title" says "Title", so all four keep a thumb's room. */
+  @media (max-width: 47.99rem) and (pointer: coarse) {
+    [data-editor="page"] .xe-frame[data-kind="flow"] > .xe-story-switch {
+      right: auto;
+      left: 4.75rem;
+    }
+  }
+  @media (max-width: 22.5rem) and (pointer: coarse) {
+    [data-editor="page"] .xe-frame[data-kind="flow"]:has(.xe-story-switch) .xe-title-add {
+      right: 5.25rem;
+    }
+    .xe-frame:has(.xe-story-switch) .xe-title-add > .xe-chip {
+      gap: 0;
+      font-size: 0;
+    }
+    .xe-frame:has(.xe-story-switch) .xe-title-add > .xe-chip::after {
+      content: "Title";
+      margin-left: 0.25rem;
+      font-size: 0.8125rem;
+    }
+  }
+
+  /* ---------- An open step ---------- */
+  .xe-story {
+    display: block;
+  }
+  .xe-story-open {
+    position: absolute;
+    top: 0;
+    right: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+    color: var(--xp-muted);
+  }
+  .xe-story-open::before {
+    content: "";
+    position: absolute;
+    inset: -0.5rem;
+  }
+  /* There are words inside. */
+  .xe-story-open[data-full] {
+    color: var(--xp-ink);
+  }
+  .xe-story-open:hover {
+    background: var(--xp-card);
+    color: var(--xp-ink);
+  }
+  .xe-story-open:focus-visible {
+    outline: 2px solid var(--xp-link);
+    outline-offset: 2px;
+  }
+  .xe-story-open > svg {
+    pointer-events: none;
+  }
+  .xe-story-open[aria-expanded="true"] > svg {
+    transform: rotate(180deg);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .xe-story-open > svg {
+      transition: transform 180ms var(--ease-out, ease-out);
+    }
+  }
+  .xe-story-said,
+  .xe-turn-said {
+    display: block;
+    margin-top: 0.375rem;
+    font-size: 0.9375rem;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: 0;
+  }
+
+  /* ---------- Where it turned ---------- */
+  /* The line bends out to the words and back. The bend covers the straight line behind it with the page's own ground. */
+  .xe-turn {
+    position: relative;
+    display: block;
+    margin-top: 0.75rem;
+    padding: 0.375rem 0 0.375rem 1.125rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .xe-turn::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -1.5rem;
+    width: 2.125rem;
+    height: 2.4375rem;
+    border: 3px solid var(--xe-line);
+    border-left: 0;
+    border-radius: 0 999px 999px 0;
+    background: var(--xp-ground, var(--color-surface));
+  }
+  /* Not there yet: the bend is only promised. */
+  .xe-turn:not([data-turn])::before {
+    border-style: dashed;
+    border-width: 2px;
+    border-left: 0;
+    opacity: 0.55;
+  }
+  .xe-turn[data-dragging] {
+    z-index: 20;
+    border-radius: var(--xp-radius-box);
+    outline: 2px solid var(--xp-link);
+    background: var(--xp-ground, var(--color-surface));
+    box-shadow: var(--shadow-high);
+  }
+  .xe-turn-tools {
+    position: absolute;
+    top: 0.3125rem;
+    right: 0;
+    z-index: 16;
+    display: flex;
+    gap: 0.25rem;
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* Its words stop short of its tools. */
+  .xe-turn[data-turn] > .xe-turn-words {
+    display: block;
+    padding-right: 8.25rem;
+  }
+  .xe-turn:hover > .xe-turn-tools,
+  .xe-turn:focus-within > .xe-turn-tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .xe-turn-tools > .xe-flow-chip:disabled {
+    color: var(--xp-muted);
+    opacity: 0.55;
+    cursor: default;
+  }
+  /* While the turn is carried, only its landing line shows. */
+  .xe-flow[data-turn-drag] :is(.xe-flow-tools, .xe-flow-add) {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  @media (pointer: coarse) {
+    /* The section's buttons hang over the top edge, 22px of them on a tablet, where the first step's chevron takes its press. */
+    .xe-flow[data-story] {
+      padding-top: 2rem;
+    }
+    .xe-story-switch .xe-chip {
+      position: relative;
+    }
+    .xe-story-switch .xe-chip::before {
+      content: "";
+      position: absolute;
+      inset: -0.5rem 0;
+    }
+    /* A finger's own room. The step's grip stays on its top right corner, with the chevron beside it; its Remove is there
+       once the step is open, under the grip, so the dots and the line stay clear. The turn's four chips are 44px presses
+       in a row of their own under its words. */
+    .xe-flow[data-story] .xp-flow-box {
+      padding-right: 4.25rem !important;
+    }
+    .xe-story-open {
+      right: 2.375rem;
+    }
+    /* The chevron's press reaches into the gap below it, where only the "+" takes one. */
+    .xe-flow[data-story] .xp-flow-arrow {
+      pointer-events: none;
+    }
+    /* The box's tools lie over the whole box, and only its chips take a press: a box just touched counts as hovered, and
+       its tools would then lie over its own chevron. */
+    .xe-flow[data-story] .xe-flow-tools {
+      pointer-events: none !important;
+    }
+    .xe-story-said,
+    .xe-turn {
+      margin-right: -2.25rem;
+    }
+    .xe-flow[data-story] .xe-flow-tools > [data-flow-remove] {
+      top: 2.75rem;
+      right: 0;
+      left: auto;
+      transform: translate(50%, -50%);
+    }
+    .xe-flow[data-story] .xe-flow-tools > [data-flow-remove]::before {
+      inset: -0.5rem 0 -0.5rem -1rem;
+    }
+    .xe-flow[data-story] .xp-flow-box:has(> .xe-story > .xe-story-open:not([aria-expanded="true"])) > .xe-flow-tools > [data-flow-remove] {
+      display: none;
+    }
+    .xe-turn[data-turn] > .xe-turn-words {
+      padding-right: 0;
+    }
+    .xe-turn-tools {
+      position: relative;
+      top: auto;
+      right: auto;
+      gap: 1rem;
+      margin: 0.75rem 0 0.25rem 0.5rem;
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+}

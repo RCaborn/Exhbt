@@ -55,7 +55,7 @@ export function Full({ s, stage }: ScreenProps) {
         if (f.fileId) continue;
         await desk.load(f);
         const file = desk.paper(f.id)?.file;
-        if (file) stage.dispatch({ do: "stored", id: f.id, fileId: await storeFile(file, uploadTime(file.size)) });
+        if (file) stage.dispatch({ do: "stored", id: f.id, fileId: await storeFile(file, { signal: uploadTime(file.size) }) });
       }
       const ids = stage.get().files.flatMap((f) => (files.some((x) => x.id === f.id) && f.fileId ? [f.fileId] : []));
       const saved = await inTime(saveForLaterAction({ buildId: s.build.id, title: files[0]!.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "), fileIds: ids }), 20_000);

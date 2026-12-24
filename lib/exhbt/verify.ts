@@ -1,4 +1,4 @@
-import { plain, sectionTexts, type ContentSection, type ExhbtDoc } from "./blocks";
+import { plain, sectionTexts, storyTexts, tellsStory, type ContentSection, type ExhbtDoc } from "./blocks";
 import { chartTexts, chartValues } from "./charts";
 import { flowShown, isShown } from "./formats";
 import { materialWords, unmarked } from "./emphasis";
@@ -13,13 +13,13 @@ import { materialWords, unmarked } from "./emphasis";
  * A number the AI worked out itself (a percentage change, a total) is flagged on purpose.
  */
 
-/** Thousands with commas first, so "14,200" is one number but "1,25" is two. */
-const NUMBER = /(?<![\w.])[-+−–]?\s?[£$€]?\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s?%)?/g;
+/** Thousands with commas first, so "14,200" is one number but "1,25" is two. "r = .62" and "p<.001" have no nought before the point. */
+const NUMBER = /(?<![\w.])[-+−–]?\s?[£$€]?\s?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:\s?%)?/g;
 
 /** A number's value as a canonical string, or null if it isn't one. */
 export function normaliseNumber(raw: string): string | null {
   const digits = raw.replace(/[-+−–£$€%,\s]/g, "");
-  if (!/^\d+(?:\.\d+)?$/.test(digits)) return null;
+  if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(digits)) return null;
   const n = Number(digits);
   return Number.isFinite(n) ? String(n) : null;
 }
@@ -27,6 +27,11 @@ export function normaliseNumber(raw: string): string | null {
 /** Every number in a text, as written (trimmed). */
 export function numbersIn(text: string): string[] {
   return (text.match(NUMBER) ?? []).map((m) => m.trim());
+}
+
+/** Where each number in a text is, as written: `at` is its first character. */
+export function numberSpans(text: string): { at: number; raw: string }[] {
+  return [...text.matchAll(NUMBER)].map((m) => ({ at: m.index + m[0].length - m[0].trimStart().length, raw: m[0].trim() }));
 }
 
 /**
@@ -44,9 +49,11 @@ function docTexts(d: ExhbtDoc): string[] {
     d.summary ?? "",
     d.headline?.value ?? "",
     d.headline?.label ?? "",
+    d.result ?? "",
+    d.line ?? "",
     ...d.skills,
     plain(d.gap),
-    ...d.flow.flatMap((s) => [s.step, s.detail ?? ""]),
+    ...d.flow.flatMap((s) => [s.step, s.detail ?? "", ...storyTexts(s)]),
     ...d.sections.flatMap((s) => (s.kind === "graph" ? [...chartTexts(s.chart), ...chartValues(s.chart).map(String)] : s.kind === "image" ? [...sectionTexts(s), s.alt] : sectionTexts(s))),
   ];
 }
@@ -123,13 +130,17 @@ function sectionFields(s: ContentSection, p: string): [string, string[]][] {
  * The path of the first field on the page whose text holds the number `n` (compared by value, as
  * normaliseNumber does), for "Things to fix": "title", "skills.2", "flow.1.detail",
  * "sections.3.items.0", "sections.2.chart". Only fields the page draws: a flowchart taken off the
- * page, a section the layout keeps but doesn't draw, the summary and the headline have no place
+ * page, a section the layout keeps but doesn't draw, a story's words on a page not drawn as one,
+ * the summary, the headline and a tile's words have no place
  * to jump to. Null when no such field holds it (or `n` isn't a number).
  */
 export function pathOfNumber(doc: ExhbtDoc, n: string): string | null {
   const want = normaliseNumber(n);
-  if (want === null) return null;
-  const holds = (t: string) => numbersIn(t).some((m) => normaliseNumber(m) === want);
+  return want === null ? null : (numberPaths(doc).get(want) ?? null);
+}
+
+/** pathOfNumber for every number at once: each value on the page, and the first field that holds it. For a long list to check. */
+export function numberPaths(doc: ExhbtDoc): Map<string, string> {
   const fields: [string, string[]][] = [
     ["title", [doc.title]],
     ["context", [doc.context]],
@@ -141,9 +152,23 @@ export function pathOfNumber(doc: ExhbtDoc, n: string): string | null {
       ? doc.flow.flatMap((s, i): [string, string[]][] => [
           [`flow.${i}.step`, [s.step]],
           [`flow.${i}.detail`, [s.detail ?? ""]],
+          ...(tellsStory(doc)
+            ? ([
+                [`flow.${i}.said`, [s.said ?? ""]],
+                [`flow.${i}.turn`, [s.turn ?? ""]],
+                [`flow.${i}.turnSaid`, [s.turnSaid ?? ""]],
+              ] satisfies [string, string[]][])
+            : []),
         ])
       : []),
     ...doc.sections.flatMap((s, i) => (s.kind !== "flow" && isShown(doc, s) ? sectionFields(s, `sections.${i}`) : [])),
   ];
-  return fields.find(([, texts]) => texts.some(holds))?.[0] ?? null;
+  const out = new Map<string, string>();
+  for (const [path, texts] of fields) {
+    for (const n of texts.flatMap(numbersIn)) {
+      const v = normaliseNumber(n);
+      if (v !== null && !out.has(v)) out.set(v, path);
+    }
+  }
+  return out;
 }

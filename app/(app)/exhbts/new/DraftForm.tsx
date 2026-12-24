@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Circle, FileText, Loader2 } from "lucide-react";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { DOC_ACCEPT, countWords } from "@/lib/doc-readers";
 import { filesText, huntForFigure, sizeLabel, uploadSignals, whatWasRead, type IntakeItem, type Reading } from "@/lib/draft-intake";
 import { MIN_WORDS } from "@/lib/draft-limits";
+import { takeOver } from "@/lib/draft-handover";
+import type { DraftRefused } from "@/lib/draft-wire";
 import { useDraftIntake } from "@/lib/use-draft-intake";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
@@ -101,6 +103,16 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, []);
 
+  // Files the folder page couldn't make a project of, handed over for this form to ask about (decision 0048).
+  const handed = useRef(false);
+  useEffect(() => {
+    if (handed.current) return;
+    handed.current = true;
+    const files = takeOver();
+    if (files.length) void add(files);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
+
   const totalWords = words + countWords(notes);
   const canDraft = ready && !working && !busy && totalWords >= MIN_WORDS;
 
@@ -126,10 +138,10 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
           ...(into ? { into } : {}),
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string; upgradeTo?: Plan | null; format?: string; formatReason?: string };
+      const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string; why?: DraftRefused["why"]; upgradeTo?: Plan | null; format?: string; formatReason?: string };
       if (!res.ok || !data.id) {
-        // A plan limit (403/429) gets the upgrade offer; anything else is a plain error.
-        const limit = res.status === 403 || res.status === 429;
+        // A plan limit gets the upgrade offer. Anything else, the day's limit on failures too, is a plain error.
+        const limit = data.why === "used" || data.why === "room";
         setError({ message: data.error ?? "We couldn't draft your write-up just now. Try again in a moment.", limit, upgradeTo: data.upgradeTo ?? undefined });
         hunt.drop();
         setFigure("none");

@@ -2,7 +2,7 @@ import "server-only";
 import type { SessionUser } from "./auth";
 import { FAILURE_EVENT } from "./ai-failures";
 import { CONNECTION_LIMITS, connectionFull } from "./connection-limit";
-import { DRAFT_WINDOW_HOURS, draftVerdict } from "./drafting";
+import { DRAFT_WINDOW_HOURS, draftedToday, draftVerdict } from "./drafting";
 import { canClaimLink } from "./link-rules";
 import { getPlan, limitsFor, roomToStart } from "./plan";
 import type { DraftRoom, StartAccount } from "./start-types";
@@ -43,12 +43,13 @@ export async function startAccount(user: SessionUser): Promise<StartAccount> {
 }
 
 /**
- * Whether the draft they start now counts towards the connection's own limit: on Free, the first of the day. One that
- * failed after the AI answered stays counted, and Try again is the same person at the same work, so it doesn't take
- * the place of somebody else on the same Wi-Fi. Tries that come to nothing have a limit of their own (tooManyFailures).
+ * Whether the draft they start now counts towards the connection's own limit: on Free, an account's first of the day. So a
+ * folder of several projects counts once. One that failed after the AI answered stays counted, and Try again is the same
+ * person at the same work, so it doesn't take the place of somebody else on the same Wi-Fi. Tries that come to nothing
+ * have a limit of their own (tooManyFailures).
  */
 export const countsOnConnection = async (userId: string, free: boolean): Promise<boolean> =>
-  free && (await getStore().countRecentEvents(FAILURE_EVENT.exhbt_draft, userId, CONNECTION_LIMITS.draft_started.hours)) === 0;
+  free && !(await draftedToday(userId)) && (await getStore().countRecentEvents(FAILURE_EVENT.exhbt_draft, userId, CONNECTION_LIMITS.draft_started.hours)) === 0;
 
 /** Whether the AI can write a draft for them now, asked before a file is uploaded for it. */
 async function draftRoom(userId: string, free: boolean): Promise<DraftRoom> {

@@ -8,8 +8,9 @@ import { isActions, reached, ROOT, wayTo } from "./imports";
 
 /*
  * Trying a new part first (decision 0054): the rules themselves, run as they ship, and which files can reach the ones that
- * read an admin's choice. It opens no page. What an admin and a stranger see is e2e/try-first.spec.ts for the start, and
- * e2e/try-first-themes.spec.ts for the themes.
+ * read an admin's choice. It opens no page. What an admin and a stranger see is e2e/try-first.spec.ts for the start,
+ * e2e/try-first-themes.spec.ts for the themes, e2e/try-first-folder.spec.ts for the folder import and
+ * e2e/try-first-pages.spec.ts for stories and tiles.
  */
 
 test("only the parts' own words are parts", () => {
@@ -22,6 +23,8 @@ test.describe("A part tried while logged in", () => {
     for (const none of [undefined, null, "", ".", "...", "Themes", "THEMES", " themes", "themes ", "theme", "themes,themes", "th%65mes", "%", "%E0%A4%A", "__proto__", "constructor", "toString", "on", "1", "start", "a.".repeat(1000), "themes".repeat(1000)])
       expect(partsIn(none), JSON.stringify(none)?.slice(0, 40)).toEqual([]);
     for (const one of ["themes", "themes.themes", "themes.__proto__", ".themes.", "nothing.themes", "start.themes", `${"a.".repeat(1000)}themes`]) expect(partsIn(one), one.slice(0, 40)).toEqual(["themes"]);
+    // Two are read in the parts' own order, however they were written.
+    for (const both of ["themes.folder", "folder.themes", "folder.nothing.themes.folder"]) expect(partsIn(both), both).toEqual(["themes", "folder"]);
   });
 
   test("turning a part on or off leaves the others, and drops what isn't a part", () => {
@@ -119,7 +122,7 @@ test.describe("What can reach what", () => {
   });
 
   test("the start, its routes and the signed-in pages do, so the same walk sees what it is for", () => {
-    for (const p of ["app/(app)/admin/try/page.tsx", "app/(app)/portfolio/page.tsx", "app/(app)/account/billing/page.tsx"]) expect([...reached(p, "server").keys()], p).toContain(READS_THE_CHOICE);
+    for (const p of ["app/(app)/admin/try/page.tsx", "app/(app)/portfolio/page.tsx", "app/(app)/account/billing/page.tsx", "app/(app)/exhbts/new/page.tsx", "app/api/exhbts/draft/route.ts"]) expect([...reached(p, "server").keys()], p).toContain(READS_THE_CHOICE);
     for (const p of ["app/(start)/build/page.tsx", "app/api/build/state/route.ts", "app/api/build/link/route.ts", "app/api/build/event/route.ts"]) expect([...reached(p, "server").keys()], p).toContain(READS_THE_PASS);
     for (const p of ["app/(app)/login/page.tsx", "app/(app)/login/new/page.tsx"]) expect([...reached(p, "server").keys()], p).toContain(READS_HOMES_PASS);
   });

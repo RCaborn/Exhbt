@@ -1,19 +1,11 @@
-import { plain, words, type ExhbtDoc, type Issue } from "@/lib/exhbt/blocks";
+import { plain, storyTexts, tellsStory, words, type ExhbtDoc, type Issue } from "@/lib/exhbt/blocks";
 import { flowShown, FORMAT_COPY, formatOf, isShown, refsHeading } from "@/lib/exhbt/formats";
 import { sectionLabel, sectionWords } from "@/lib/exhbt/sections";
 
 /**
- * Pure helpers the editor and its server actions share: which card an issue belongs to,
- * when to show it, and the numbers the AI flagged.
+ * Pure helpers the editor and its server actions share: which card an issue belongs to, and
+ * when to show it. What is left to check on an AI draft is lib/exhbt/numbers.ts.
  */
-
-/** Numbers the AI draft couldn't find in the person's files (docs/phase-2.md section 6). Optional on the doc. */
-export const unverifiedOf = (doc: ExhbtDoc): string[] => (doc as { unverified?: string[] }).unverified ?? [];
-
-/** The doc with one flagged number confirmed ("That's right"), so it no longer blocks publishing. */
-export function confirmNumber(doc: ExhbtDoc, n: string): ExhbtDoc {
-  return { ...doc, unverified: unverifiedOf(doc).filter((u) => u !== n) } as ExhbtDoc;
-}
 
 /**
  * The editor's cards: the fixed core, one per section below the flowchart (`section-2` is the
@@ -25,7 +17,7 @@ export type CardKey = "header" | "gap" | "flow" | "evidence" | "sections" | "ove
 /** Which card an issue path ("flow.2.step", "sections.1.chart.title", "title") points at. */
 export function cardOf(path: string): CardKey {
   const [head = "", idx] = path.split(".");
-  if (["title", "context", "whereWhen", "myRole", "summary", "skills", "headline"].includes(head)) return "header";
+  if (["title", "context", "whereWhen", "myRole", "summary", "skills", "headline", "result", "line"].includes(head)) return "header";
   if (head === "sections") return idx !== undefined && /^\d+$/.test(idx) ? `section-${Number(idx)}` : "sections";
   if (["gap", "flow", "evidence"].includes(head)) return head as CardKey;
   // A title of the person's own (decision 0032) that is too long: the flowchart's, or the one over a list of links.
@@ -75,10 +67,10 @@ export const issuesIn = (issues: Issue[], card: CardKey) => issues.filter((i) =>
 export function cardWords(doc: ExhbtDoc): Partial<Record<CardKey, number>> {
   const sum = (xs: string[]) => xs.reduce((n, s) => n + words(s), 0);
   return {
-    header: sum([doc.title, doc.context, doc.whereWhen ?? "", doc.myRole ?? "", doc.summary ?? "", ...doc.skills, doc.headline?.value ?? "", doc.headline?.label ?? ""]),
+    header: sum([doc.title, doc.context, doc.whereWhen ?? "", doc.myRole ?? "", doc.summary ?? "", ...doc.skills, doc.headline?.value ?? "", doc.headline?.label ?? "", doc.result ?? "", doc.line ?? ""]),
     gap: words(plain(doc.gap)),
     // A flowchart taken off the page counts nothing, as in wordCount.
-    flow: flowShown(doc) ? sum(doc.flow.flatMap((s) => [s.step, s.detail ?? ""])) : 0,
+    flow: flowShown(doc) ? sum(doc.flow.flatMap((s) => [s.step, s.detail ?? "", ...(tellsStory(doc) ? storyTexts(s) : [])])) : 0,
     // A section the layout doesn't draw counts nothing (decision 0024), as in wordCount.
     ...Object.fromEntries(doc.sections.map((s, i) => [`section-${i}`, isShown(doc, s) ? sectionWords(s) : 0])),
     evidence: words(doc.evidence?.label ?? ""),
@@ -93,6 +85,8 @@ const LABELS: Record<string, string> = {
   summary: "One-sentence summary",
   skills: "Skills",
   headline: "Headline number",
+  result: "Your result, in a few words",
+  line: "The line under your result",
   gap: "Context",
   evidence: "The work",
   sections: "Sections",
