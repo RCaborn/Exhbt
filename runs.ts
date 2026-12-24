@@ -291,6 +291,22 @@ export function against(r: Run, text: string, paper?: Paper, on?: { i: number; j
   return null;
 }
 
+const TAKEN = "counts?|readings?|visits?|surveys?|audits?|samples?|dates?|times|points?|measurements?|months?|weeks?|days?|years?|quarters?|terms?|seasons?|sessions?|lessons?|rounds?|laps?|stages?|doses?|hours?";
+/**
+ * The line on how it was tested was written for the copied steps. "January against August" comes out of it where the rest
+ * is still a sentence, now that twelve months are drawn. A line that says there were two of them isn't true any more, and goes.
+ */
+export function testedOf(r: Run, copied: Copied, text: string): string {
+  const own = (l: string[]) => l.map((n) => { const w = lower(n), mo = monthOf(w), q = NUMBER.exec(w); return mo >= 0 && /^[a-z]+$/.test(w) ? `${w.slice(0, 3)}[a-z]*` : q && !squash(q[3]!) ? `(?:${q[1] ? `${rx(squash(q[1]))}s? ` : ""})?(?:${rx(q[2]!)}${ONES[val(q[2]!)] ? `|${ONES[val(q[2]!)]}` : ""})` : rx(w); }), t = squash(text), n = new Set(r.given.map((g) => g.j)).size, all = r.p.across.length;
+  for (const l of [copied.across.map((a) => a.name), copied.rows.map((q) => q.name)]) {
+    if (l.length !== n || n < 2) continue; const w = own(l), last = w.at(-1)!, pair = n === 2 ? `(?:${w[0]}${JOIN}${w[1]}|${w[1]}${JOIN}${w[0]})` : `${w.slice(0, -1).join(",? (?:and |then )?")},? (?:and|then|to) ${last}`, m = new RegExp(`(^|[,;] (?:${DONE} )?| )(?:(?:in|on|at|for|from|between|during|over) )?${pair}(?=[,;.]|$)`, "i").exec(t); if (!m) continue;
+    // "From April to March" is the whole run already.
+    const ends = [...r.given].map((g) => g.j), whole1 = Math.min(...ends) === 0 && Math.max(...ends) === all - 1; if (whole1 && / to /i.test(m[0])) continue; const rest = squash(`${t.slice(0, m.index)}${t.slice(m.index + m[0].length)}`).replace(/^[,;.]\s*/, "").replace(/\s*[,;]$/, ""); if (!rest) return ""; if (rest.split(" ").length > 2 && !(m[1] === " " && new RegExp(`\\b(?:${DONE}|[a-z]+ed|of|in|for|by|the)$`, "i").test(t.slice(0, m.index)))) return capital(rest);
+  }
+  const said = new RegExp(`\\b(?:only|just|both|${n}|${ONES[n] ?? n}) (?:(?!${TAKEN}\\b)[a-z-]+ )?(?:${TAKEN})\\b(?! (?:a|an|per|each|every|for each|in each)\\b)`, "i").exec(t); return said && n < all ? "" : t;
+}
+const DONE = "(?:both |all )?(?:measured|counted|weighed|timed|taken|read|tested|compared|recorded|surveyed|asked|sampled|logged|scored|done)", rx = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), JOIN = "(?:,? (?:against|versus|vs\\.?|and|to|with|or|then|compared (?:with|to)|before) (?:in |on |at )?)";
+
 /* ---------------- the whole of it ---------------- */
 
 /** The run the copied numbers are part of, or why there is none. */

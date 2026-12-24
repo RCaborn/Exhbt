@@ -18,7 +18,7 @@ import type { InFile } from "./read";
 import { about } from "./likeness";
 import { readAll, type Material } from "./read-all";
 import { PLOT_LIMITS, RecipeSchema } from "./recipe";
-import { against, runOf, type Run } from "./runs";
+import { against, runOf, testedOf, type Run } from "./runs";
 import { averaged } from "./draw/columns";
 import { Graph } from "./draw/scene";
 import { match } from "./draw/slice";
@@ -156,7 +156,7 @@ function wholeRun(p: Copied, r: Checked["recipe"], b: Behind | null, material: M
   const { run, why } = runOf(p, b, material, paper), no = (what: string) => { misses.push({ id: "run", what }); return undefined; }; if (!run) return no(`no run: ${why}`);
   // A title of code's own names what is drawn, so the whole run gets one of its own.
   const code = r.origin === "code", at = run.p.note ? spotOf(run.p) : null, words = (code ? null : against(run, run.p.title, paper)) ?? (at ? against(run, run.p.note!.text, paper, at) : null); if (words) return no(`the run isn't drawn: ${words}`);
-  const q = code ? { ...run.p, title: ownTitle(run.p, paper) } : run.p, g = plain(q, paper, { title: TOLD, note: TOLD, tested: TOLD }, run.given); if (code) { g.recipe.origin = "code"; g.recipe.misses = r.misses; }
+  const { tested: how, ...bare } = run.p, tested = how ? testedOf(run, p, how) : "", q: Copied = { ...bare, ...(tested ? { tested } : {}), ...(code ? { title: ownTitle(run.p, paper) } : {}) }, g = plain(q, paper, { title: TOLD, note: TOLD, tested: TOLD }, run.given); if (code) { g.recipe.origin = "code"; g.recipe.misses = r.misses; } if (how && !tested) misses.push({ id: "words", what: `tested: "${how}" says fewer steps than are drawn` });
   const flat = stands(spelt(g, q), misses, "the run"), whole = flat ? safe([], "the run's readings", () => over(run, q, g, material), null) : null; return (whole && stands(whole, [], "the run's readings")) || flat;
 }
 
