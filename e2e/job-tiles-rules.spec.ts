@@ -39,8 +39,9 @@ const kept = (picks: [string, string, string][], missing?: string) => tidyTiles(
 
 test.describe("What is asked", () => {
   // The whole request as it was before a page of tiles existed. A change to the prompt changes this on purpose, and nothing else should.
+  // The room for the answer is no part of what is asked, so it stands here as it was: it grew on 24 December 2026, when answers were cut off (decision 0029).
   test("a link without tiles asks exactly what it always asked", () => {
-    const hash = createHash("sha256").update(JSON.stringify(ai.jobMatchRequest(INPUT))).digest("hex").slice(0, 16);
+    const hash = createHash("sha256").update(JSON.stringify({ ...ai.jobMatchRequest(INPUT), max_tokens: 2000 })).digest("hex").slice(0, 16);
     expect(hash).toBe("f9176aecf969cf52");
     expect(JSON.stringify(ai.jobMatchRequest(INPUT))).not.toContain('"phrase"');
   });

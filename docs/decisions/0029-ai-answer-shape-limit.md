@@ -2,6 +2,7 @@ Status: accepted
 Date: 23 Nov 2026
 Numbered 0025 on `main` until release 2, which already had a 0025 (the key visual from the work).
 Amends: 0007 (the shape of the draft's answer; the stored exhbt doc is unchanged)
+Added to in place on 24 Dec 2026: "The job match ran out of room", after "Token room"
 Added to in place on 25 Nov 2026: "Emphasis inside the answer", at the end (the draft and the rewrite mark bold and italic inside the text they return, with no field added)
 Amended by: 0032 (a person may now format three of the fields the AI's emphasis is kept out of: a quote, a pull quote and a link's line; the AI still sets none there, and sets no titles)
 
@@ -49,17 +50,25 @@ When this was measured the draft had 38 fields with none nullable, and the API t
 - **The portfolio intro was cut off every time with sparse facts.** All three typical runs spent the whole 400 on thinking, so no intro came back. With few facts it thinks longer: up to 1,828 tokens since.
 - **The roadmap was cut off once in three with a heavy input** (a 20,000-character CV and a 15-skill job) at its 3,000; the others used up to 2,913.
 - **The project swap used 80% of its 1,000, and a header rewrite 71% of its 2,000.**
-- The rest fit with room: the figure pick at most 21% of its cap, the job match 15%, the project ideas 48%, and the draft 48% of its 16,000.
+- The rest fit with room: the figure pick at most 21% of its cap, the job match 15% (until its prompt grew: below), the project ideas 48%, and the draft 48% of its 16,000.
 
 Each cap is now at least three times the largest total measured, up to the SDK's ceiling for a call that doesn't stream (about 21,333 with SDK 1.6.0, `SDK_NONSTREAMING_MAX_TOKENS` in `lib/ai/model.ts`; above it the SDK refuses the call). The intro is 6,000, the roadmap 12,000, the project ideas 4,000 (a heavy run later used 1,173 of the old 1,500), the swap 3,000, the rewrites 5,000, and a scanned CV's read 21,000 (a 6-page scan used 6,891 of the old 8,000). The draft's 16,000 is about twice its largest (7,745): three times would pass the ceiling. A scanned report's read stays at 16,000 (a 12-page scan used 4,240); a longer one is cut off and the page tells the person only the first part was read. A cap is a ceiling, not a cost: a call is billed for the tokens it uses.
+
+### The job match ran out of room (24 Dec 2026)
+
+The job match had 2,000 tokens, set on 23 Nov when it used at most 300. On 22 Dec its prompt gained the rules that frame a bio to the job (decision 0042), and on 23 Dec the matches a page of tiles prints (0049). A longer prompt makes the model think for longer. Nobody measured it again until the paid check of 24 Dec, which cut off 6 of its 12 job matches: two of three with a long advert and no tiles, and four of six with tiles, one of them with an ordinary advert. Tiles had gone on for everyone fifty minutes earlier. The student was told "We couldn't pick your projects just now. Try again in a moment.", and after five tries was turned away for the day.
+
+The job match now has 12,000. Measured again the same evening, with only the calls that had changed, all 12 came back whole; the largest used 2,224. Three more caps were under three times their largest and went up: the project ideas to 6,000 (1,862 used), the swap to 4,000 (1,015) and a scanned report's read to 21,000, the ceiling (8,017). A scanned CV's read stays at that ceiling, a little under three times its largest (7,354).
+
+So: whenever a prompt changes, measure that call before it goes live. `ai-shapes.yml` takes the names of the calls to measure ("only"), and one or two calls cost a penny or two.
 
 ## How it is kept that way
 
 - `npm run probe:ai` sends every structured answer the app asks for, using each module's own `output_config`, with a one-line prompt and a tiny `max_tokens`. It fails if one is refused. It also checks "draft with planned growth", so a release can't take the draft over the limit unseen. `--explore` adds the measuring ladders above.
 - `.github/workflows/ai-shapes.yml` runs it, and only when a person starts that workflow by hand (Actions tab > "AI request shapes" > Run workflow). The draft eval, also started by hand, runs it first.
-- A second job in the same run does `npm run measure:ai`: 84 calls, about 15 US cents, now that it also reads scanned files (the workflow file's own header still gives the earlier 72 calls and 12 cents). It reads every answer the way the app does and fails if one couldn't be read (cut off, wrong shape, refused, a service error). A scanned file's read that is cut off is not a failure: the page tells the person only the first part was read.
+- A second job in the same run does `npm run measure:ai`: 102 calls, 26 US cents on 24 Dec 2026, or only the calls named in the run's "only" box. It reads every answer the way the app does and fails if one couldn't be read (cut off, wrong shape, refused, a service error). A scanned file's read that is cut off is not a failure: the page tells the person only the first part was read.
 - Nothing runs either check automatically: no push, no pull request, no deploy and no schedule. Automatic runs were switched off on 23 Nov 2026 at the owner's request (Rory), after test runs used up the key's monthly allowance. Before that the workflow was set to run the probe on every push or pull request that changed `lib/ai/`, the layout or graph lists, the probe or the lockfile, and both checks weekly, in case the API's limit moved. A hotfix branch also put the probe into CI's check job and before every deploy; those steps were taken out before the branch was merged, for the same reason, and the probe's `--warn-unchecked` option is what is left of them. Nothing now watches for the API's limit moving between runs.
-- Run the workflow before a release that changes anything under `lib/ai/` or a schema it uses, such as the layout and graph lists, and only with Rory's say-so, having told him the cost first: about 15 US cents a run, nearly all of it the second job.
+- Run the workflow before a release that changes anything under `lib/ai/` or a schema it uses, such as the layout and graph lists, and only with Rory's say-so, having said the cost first: about 26 US cents a whole run, nearly all of it the second job. Rory, 24 Dec 2026: "only use the api for the things that only the api can do!" So the key answers two questions and no others: does the real API accept each request, and does each answer fit. Prompts are tried out, and unseen projects judged, without it.
 - When you add a field to an AI answer, make it non-null and check the count `npm run probe:ai -- --dry` prints against the limit above; that makes no API call, and the probe itself runs before the release. If the draft has to grow past its room, cut fields before reaching for a second call or for unconstrained JSON.
 
 ## Failing softly and visibly
