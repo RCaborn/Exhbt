@@ -1,6 +1,8 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { CV_PROJECT_LINE, demoExhbts, demoNotes, demoOwner } from "../lib/exhbt";
 import { findingsOf, plain } from "../lib/exhbt/blocks";
+import { EXAMPLES, foundTitle } from "../lib/front/example-graphs";
+import { POWER } from "../lib/front/example-story";
 import { portfolioHost } from "../lib/hosts";
 
 /**
@@ -24,6 +26,9 @@ import { portfolioHost } from "../lib/hosts";
  *     copies' roots, carry none of it and hold none, and each sits inside an element that carries it;
  *  5. the server's HTML marks the same elements as the drawn page;
  *  6. the notes beside the pictures, which say what is made up, are outside data-nosnippet.
+ *
+ * The new pages (decision 0051) keep the same rules, with today's charts and with the graphs and the story that come with
+ * EXHBT_GRAPHS. They draw none of rule 4's pages. Pricing shows the example's address, so it is one of them.
  */
 
 /** The skill radar's title on Home (components/home/SkillsGapExample.tsx), written out here so no component is imported. */
@@ -52,6 +57,8 @@ const MADE_UP = [
       ]),
       CV_PROJECT_LINE,
       RADAR_TITLE,
+      ...EXAMPLES.map(foundTitle),
+      ...POWER.steps.flatMap((s) => [s.lead, ...(s.turn ? [s.turn.words] : [])]),
     ]
       .map((words) => words.trim())
       .filter(Boolean),
@@ -99,6 +106,20 @@ const PAGES: PageCase[] = [
     roots: ["article[data-exhbt-page]"],
     notes: ["The example below is one project from an exhbt. Alex McNeil is real, but the project, its numbers and its checks are made up, so there’s no file to open."],
   },
+];
+
+/** The line under every picture on the new pages (ExampleLine, components/front/Alex.tsx). */
+const EXAMPLE_LINE = "Example. Only the name and degree are real.";
+/** The new pages at their own addresses, then as they are with new graphs on, which only development draws. */
+const NEW_PAGES: PageCase[] = [
+  { path: "/", shows: [CV_PROJECT_LINE, foundTitle("power-demand"), POWER.steps[0]!.lead], roots: [], notes: [EXAMPLE_LINE] },
+  { path: "/what-is-an-exhbt", shows: [...EXAMPLES.map(foundTitle), POWER.title, POWER.steps[0]!.lead], roots: [], notes: [EXAMPLE_LINE] },
+  { path: "/how-to-read-an-exhbt", shows: [POWER.title, foundTitle("power-demand"), POWER.steps[0]!.lead], roots: [], notes: [EXAMPLE_LINE] },
+  { path: "/pricing", shows: [], roots: [], notes: [EXAMPLE_LINE] },
+  { path: "/dev/front/top", shows: [], roots: [], notes: [EXAMPLE_LINE] },
+  { path: "/dev/front/home", shows: [CV_PROJECT_LINE, foundTitle("power-demand"), POWER.steps[0]!.lead], roots: [], notes: [EXAMPLE_LINE] },
+  { path: "/dev/front/what", shows: [...EXAMPLES.map(foundTitle), POWER.title, POWER.steps[0]!.lead], roots: [], notes: [EXAMPLE_LINE] },
+  { path: "/dev/front/how", shows: [POWER.title, foundTitle("power-demand"), POWER.steps[0]!.lead], roots: [], notes: [EXAMPLE_LINE] },
 ];
 
 type Report = {
@@ -219,9 +240,11 @@ function expectRules(c: PageCase, where: string, r: Report) {
   ).toEqual([]);
 }
 
-for (const c of PAGES) {
-  test(`${c.path}: the example's own words are kept out of search snippets, and its notes are not`, async ({ page, request }) => {
+for (const [set, pages] of [["off", PAGES], ["on", NEW_PAGES]] as const) for (const c of pages) {
+  test(`${set === "on" ? "the new pages, " : ""}${c.path}: the example's own words are kept out of search snippets, and its notes are not`, async ({ page }) => {
     test.setTimeout(180_000);
+    const request = page.request;
+    for (const part of [`home?switch=${set}`, `start?switch=${set}`, `themes?set=${set}`, "portfolio-kind?kind=page"]) await request.get(`/dev/${part}`, { maxRedirects: 0 });
     const args = { madeUp: MADE_UP, notes: c.notes };
     await open(page, c.path);
     const drawn = await page.evaluate(audit, { ...args, html: null });

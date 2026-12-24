@@ -10,6 +10,7 @@ export type AIFeature =
   | "exhbt_draft"
   | "exhbt_rewrite"
   | "figure_pick"
+  | "graph"
   | "job_match"
   | "portfolio_intro"
   | "project_ideas"

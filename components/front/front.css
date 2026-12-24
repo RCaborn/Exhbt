@@ -325,6 +325,13 @@
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
+  /* A reader's own colours have a pair for this, and the ink of that pair can't be read without its paper. */
+  @media (forced-colors: active) {
+    .front mark {
+      background: Mark;
+      color: MarkText;
+    }
+  }
   @media (width >= 64rem) {
     .front-h1 {
       padding: 30px 0 44px;
@@ -851,7 +858,9 @@
     position: relative;
     height: 1.7em;
     font-style: normal;
-    background: linear-gradient(var(--color-line), var(--color-line)) 0 50% / 100% 1px no-repeat;
+    /* A faint line in the look's own ink, with a gap for each number: run on through one, it looks crossed out. */
+    --line: color-mix(in srgb, currentcolor 14%, transparent);
+    background: linear-gradient(to right, var(--line) calc(var(--x) - var(--x-reach)), transparent 0 calc(var(--y) + var(--y-reach)), var(--line) 0) 0 50% / 100% 1px no-repeat;
   }
   .front-chart-pair i::before {
     content: "";
@@ -897,6 +906,37 @@
     font-style: normal;
     font-weight: 600;
     text-align: right;
+  }
+  /* On the smallest phones, or in a reader's own large text, the numbers don't fit on either side of two dots. They stand in a row then, each after its dot, with the change behind them. */
+  @container (width < 17rem) {
+    .front-chart:not([data-plain]) .front-chart-pair {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 1em;
+    }
+    .front-chart:not([data-plain]) .front-chart-pair > span {
+      flex: 0 0 100%;
+      margin: 0;
+    }
+    .front-chart:not([data-plain]) .front-chart-pair i {
+      display: contents;
+    }
+    .front-chart:not([data-plain]) .front-chart-pair i::before {
+      content: none;
+    }
+    .front-chart:not([data-plain]) .front-chart-pair b {
+      position: static;
+      display: flex;
+      gap: 0.35em;
+      align-items: center;
+      line-height: 1.375;
+      translate: none;
+    }
+    .front-chart:not([data-plain]) .front-chart-pair b::after {
+      position: static;
+      order: -1;
+      margin: 0;
+    }
   }
   @container (width >= 27rem) {
     .front-chart:not([data-plain]) .front-chart-pair {
@@ -1170,14 +1210,14 @@
       margin-inline: -36px;
     }
     /* Clear of the card, on a small laptop too. */
-    .front-auth-behind :is(.front-alex, .front-auth-found p) {
+    .front-auth-behind .front-alex,
+    .front-auth-found > :not(.front-auth-cloud) {
       max-width: calc(100% - 470px);
     }
     .front-auth-found .front-chart {
-      max-width: calc(100% - 470px);
-      margin-top: 32px;
+      margin-block: 32px 12px;
     }
-    .front-auth-found p {
+    .front-auth-said {
       margin-bottom: 14px;
       font-family: var(--font-display);
       font-size: 2.625rem;

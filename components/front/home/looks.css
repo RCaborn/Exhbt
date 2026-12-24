@@ -501,7 +501,8 @@
       height: calc(22.5rem + 360px);
       border-radius: 32px;
     }
-    .front-look-page:has([data-plain]) {
+    /* Today's charts are shorter than the clouds. */
+    .front-look-page:has(.front-chart) {
       height: 40rem;
     }
     .front-dock {

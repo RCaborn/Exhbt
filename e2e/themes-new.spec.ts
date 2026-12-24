@@ -84,10 +84,10 @@ test.describe("Who gets which", () => {
 test.describe("The switch", () => {
   const live = (variable: string | undefined, from = "") => themesNow({ variable, from, production: true });
 
-  test("only \"on\" is on, and it ships with no day picked", () => {
+  test("only \"on\" is on, and the day is the one they started for everyone", () => {
     for (const said of [undefined, "", "off", "ON", "true", "1", "on "]) expect(live(said).on, String(said)).toBe(false);
     expect(live("on")).toEqual({ on: true, from: "" });
-    expect(THEMES_FROM).toBe("");
+    expect(THEMES_FROM).toBe("2026-12-24");
   });
 
   test("the development cookie stands in for the variable and the day, and never in production", () => {

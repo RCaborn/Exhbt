@@ -1,7 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
+import { liveParts } from "./e2e/live-vars";
 
 // E2E_PORT lets several suites run side by side (parallel agents, worktrees).
 const PORT = Number(process.env.E2E_PORT) || 3200;
+
+/**
+ * The parts that can be switched (decision 0054) are here what they are on the live site: wrangler.jsonc says, for the server
+ * and for the tests that ask. A test of what a part replaced switches it off in its own browser (e2e/as-it-was.ts). One given
+ * on the command line wins: EXHBT_HOME=off npx playwright test.
+ */
+for (const [part, set] of Object.entries(liveParts())) process.env[part] ??= set;
 
 /**
  * E2E_BUILT=1 (`npm run test:e2e:built`, and CI) tests a finished build of the site: `next build` with the tests' own settings
@@ -26,10 +34,11 @@ const BUILT = process.env.E2E_BUILT === "1" || process.env.npm_lifecycle_event =
  *    asked for, nothing moves when a look is chosen on Home or After is pressed on the radar (decision 0035), and the
  *    two in e2e/example-parts.spec.ts tagged @safari: the outline sits on the part pointed to through Home's zoom, and
  *    the example exhbt is whole in print, under reduced motion, with its end on the screen and once past (0036), the
- *    one in e2e/shell.spec.ts tagged @safari: the public bar's own links never move the page (0043), and the two in
+ *    one in e2e/shell.spec.ts tagged @safari: the public bar's own links never move the page (0043), the two in
  *    e2e/steady.spec.ts tagged @safari: once our typefaces are here, the letters that stood in for them are never used, and the
- *    roadmap's first question stays put as its scripts run.
- *  - `iphone`: Playwright's "iPhone 14" (390 by 664, a touch screen), on the touch project's specs.
+ *    roadmap's first question stays put as its scripts run, e2e/nudge.spec.ts: a page that has arrived is shown, and the start's
+ *    screens and the whole walk through it (0045), which every new student meets.
+ *  - `iphone`: Playwright's "iPhone 14" (390 by 664, a touch screen), on the touch project's specs, and the same two of the start.
  *  - `ipad`: Playwright's "iPad (gen 7)" (810 by 1080, a touch screen), on the tablet project's spec.
  * The first two also run e2e/*.webkit.ts: the tests of what only Safari does, which no other project's pattern matches.
  * Each test is its own shard unit there (fullyParallel, still one worker), so a long spec splits across shards.
@@ -50,9 +59,9 @@ const NOT_ON_WEBKIT: [name: RegExp, why: string][] = [
 const NOT_UNDER_SAFARI_FOCUS: [name: RegExp, why: string][] = [];
 const LEFT_OUT = [...NOT_ON_WEBKIT, ...(process.env.E2E_FOCUS === "safari" ? NOT_UNDER_SAFARI_FOCUS : [])].map(([name]) => name);
 const ONLY_WEBKIT = /[\\/][a-z-]+\.webkit\.ts$/;
-/** e2e/motion.spec.ts, example-parts.spec.ts, shell.spec.ts and steady.spec.ts on Safari's engine: only their tests tagged @safari (a test's tags end the title it is matched by). */
-const MOTION = /[\\/](motion|example-parts|shell|steady)\.spec\.ts$/;
-const MOTION_UNTAGGED = /(motion|example-parts|shell|steady)\.spec\.ts (?!.*@safari\b)/;
+/** e2e/motion.spec.ts, example-parts.spec.ts, shell.spec.ts, steady.spec.ts and nudge.spec.ts on Safari's engine: only their tests tagged @safari (a test's tags end the title it is matched by). */
+const MOTION = /[\\/](motion|example-parts|shell|steady|nudge)\.spec\.ts$/;
+const MOTION_UNTAGGED = /(motion|example-parts|shell|steady|nudge)\.spec\.ts (?!.*@safari\b)/;
 /*
  * The one-page portfolio editor's specs (decision 0031; docs/briefs/portfolio-first). Its phone specs (the editor's,
  * and the job links' phone case, e2e/portfolio-joblinks-phone.spec.ts) run only on the phones; its arranging spec
@@ -63,11 +72,13 @@ const MOTION_UNTAGGED = /(motion|example-parts|shell|steady)\.spec\.ts (?!.*@saf
 const PORTFOLIO_PHONE = /[\\/]portfolio-(joblinks-)?phone\.spec\.ts$/;
 const PORTFOLIO_TOUCH = /[\\/]portfolio-(arrange|phone|joblinks-phone|sheet-focus)\.spec\.ts$/; // and where the focus goes as a sheet closes, by touch
 const PORTFOLIO_SAFARI = /[\\/]portfolio-(core|arrange|bar|editor|sheet-focus|leaving|joblinks)\.spec\.ts$/; // and the focus, leaving and job links' specs: seven
+/** The start's screens, and the walk from a name to a page with a project on it (decision 0045): on `desktop`, `safari` and `iphone`. */
+const START = /[\\/]start-(screens|walk)\.spec\.ts$/;
 /** The ways into an account a new person meets (e2e/ways-in.spec.ts): on `desktop`, and by touch on `touch`, a phone's width. */
 const WAYS_IN = /[\\/]ways-in\.spec\.ts$/;
 const webkitProjects = [
-  { name: "safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine }, testMatch: [/[\\/]editor-[a-z-]+\.spec\.ts$/, /[\\/]your-way\.spec\.ts$/, /[\\/]phase2-draft-tools\.spec\.ts$/, PORTFOLIO_SAFARI, MOTION, ONLY_WEBKIT], testIgnore: /editor-(phone|tablet)\.spec\.ts/, grepInvert: [...LEFT_OUT, MOTION_UNTAGGED] },
-  { name: "iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, ONLY_WEBKIT], grepInvert: LEFT_OUT },
+  { name: "safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine }, testMatch: [/[\\/]editor-[a-z-]+\.spec\.ts$/, /[\\/]your-way\.spec\.ts$/, /[\\/]phase2-draft-tools\.spec\.ts$/, PORTFOLIO_SAFARI, MOTION, START, ONLY_WEBKIT], testIgnore: /editor-(phone|tablet)\.spec\.ts/, grepInvert: [...LEFT_OUT, MOTION_UNTAGGED] },
+  { name: "iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, START, ONLY_WEBKIT], grepInvert: LEFT_OUT },
   { name: "ipad", fullyParallel: true, use: { ...devices["iPad (gen 7)"], ...engine }, testMatch: /editor-tablet\.spec\.ts/, grepInvert: LEFT_OUT },
 ];
 

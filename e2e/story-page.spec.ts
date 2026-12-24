@@ -5,6 +5,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { plain, wordCount, words, LIMITS, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { NEW_THEMES } from "../lib/every-theme";
+import { dimWords } from "./contrast";
+import { fullFixture } from "./fixtures/portfolio-pages";
 import { inLayout, stories } from "./fixtures/story";
 import { is } from "./graphs";
 
@@ -62,7 +64,7 @@ function measure() {
   if (land && pieces.length) gaps.push(box(land).top - pieces.at(-1)!.bottom);
   // A bead sits level with the first line of its own words.
   const level = [...root.querySelectorAll(".st-bead")].map((e) => { const w = e.parentElement!.querySelector(".st-w")!, r = document.createRange(); r.selectNodeContents(w); const c = r.getClientRects()[0]!; return box(e).top + box(e).height / 2 - (c.top + c.height / 2); });
-  const bend = q<SVGSVGElement>(".st-bend"), bent = bend && { wide: px(bend.querySelector("path")!, "stroke-width") - n("--lw"), clear: box(q(".st-t .st-w")!).left - box(bend).right, words: box(q(".st-t .st-w")!).top + box(q(".st-t .st-w")!).height / 2 - (box(bend).top + box(bend).height / 2), foot: box(bend).bottom - (box(bend.closest(".st-turn")!).top + px(bend.closest(".st-turn")!, "top", "::before") + 1), left: box(bend).left - x };
+  const bend = q<SVGSVGElement>(".st-bend"), bent = bend && { wide: px(bend.querySelector("path")!, "stroke-width") - n("--lw"), clear: box(q(".st-t .st-w")!).left - box(bend).right, words: box(q(".st-t .st-w")!).top + box(q(".st-t .st-w")!).height / 2 - (box(bend).top + box(bend).height / 2), foot: box(bend).bottom - (box(bend.closest(".st-turn")!).top + px(bend.closest(".st-turn")!, "top", "::before") + 1), left: box(bend).left + px(bend, "padding-left") - x };
 
   // Where the line comes into the graph, in the drawing on show.
   const come = [...root.querySelectorAll<HTMLElement>(".st-come")].find((e) => seen(e) && box(e).width > 0);
@@ -143,6 +145,34 @@ for (const look of LOOKS)
     }
     await page.context().close();
   });
+
+test("no number or short name on a graph is broken over two lines, in an earlier look or a new one", async ({ page, request }) => {
+  const five = fullFixture("x", null).exhbts.map((e) => [e.key, { ...(e.doc as ExhbtDoc), story: true }] as const);
+  for (const look of ["exhbt", "night", "exhbt2", "gallery"]) {
+    await seed(request, look, Object.fromEntries(five));
+    for (const [key] of five)
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(at(look, key));
+        await fonts(page);
+        const broken = await page.evaluate(() => {
+          const out: string[] = [];
+          for (const figure of document.querySelectorAll(".st-in figure")) {
+            const words = document.createTreeWalker(figure, NodeFilter.SHOW_TEXT);
+            for (let n = words.nextNode(); n; n = words.nextNode()) {
+              const word = n.textContent!.trim();
+              if (!word || /\s/.test(word) || n.parentElement!.closest("style, .sr-only, .gx-sr") || !n.parentElement!.checkVisibility()) continue;
+              const r = document.createRange();
+              r.selectNodeContents(n);
+              if (new Set([...r.getClientRects()].filter((c) => c.width > 0).map((c) => Math.round(c.top))).size > 1) out.push(word);
+            }
+          }
+          return out;
+        });
+        expect(broken, `${look}, ${key} at ${width}`).toEqual([]);
+      }
+  }
+});
 
 test("the line is still on its number after the script draws the graph again", async ({ page, request }) => {
   test.setTimeout(180_000);
@@ -383,6 +413,40 @@ for (const look of LOOKS)
       const shut = await page.evaluate(() => [...document.querySelectorAll("[data-story] details")].flatMap((d) => [...d.children].filter((c) => c.tagName !== "SUMMARY" && c.getBoundingClientRect().height < 4).map((c) => c.textContent!.slice(0, 40))));
       is(`${slug}: every word open`, !shut.length, shut.join("; "));
       await page.emulateMedia({ media: null });
+    }
+    await page.context().close();
+  });
+
+test("every step is one size whether it opens or not, and what is under one is the size of the words round it", async ({ browser, request, baseURL }) => {
+  const page = await still(browser, baseURL!);
+  for (const look of ["exhbt2", "gallery", "classic"]) {
+    await seed(request, look);
+    for (const slug of ["act", "power"]) {
+      await page.goto(at(look, slug));
+      await openAll(page);
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        const type = await page.locator(".st .st-in").evaluate((r) => {
+          const css = (e: Element) => getComputedStyle(e), all = (s: string) => [...r.querySelectorAll(s)];
+          return { own: css(r).fontSize, steps: [...new Set(all(".st-s").map((e) => css(e).fontSize))], odd: all(".st-d > p, .st-next").filter((e) => css(e).fontSize !== css(e.parentElement!).fontSize || css(e).color !== css(e.parentElement!).color).map((e) => e.textContent!.slice(0, 30)) };
+        });
+        is(`${look} ${slug} at ${width}: one size of step, and nothing under one in another`, type.steps.length === 1 && !type.odd.length && ["17px", "18px"].includes(type.own), JSON.stringify(type));
+      }
+    }
+  }
+  await page.context().close();
+});
+
+for (const look of ["exhbt2", "night2", "gallery", "classic"])
+  test(`in a dark contrast theme every word can be read: ${look}`, async ({ browser, request, baseURL, browserName }) => {
+    test.skip(browserName !== "chromium", "only Chromium draws a page in a reader's own colours");
+    await seed(request, look);
+    const page = await still(browser, baseURL!, { forcedColors: "active", colorScheme: "dark" });
+    for (const slug of ["card", "act", "signs", "power"]) {
+      await page.goto(at(look, slug));
+      await openAll(page);
+      const { seen, dim } = await page.evaluate(dimWords, { at: "article[data-exhbt-page]", ground: "#000" });
+      is(`${slug}: every word reads`, seen > 30 && !dim.length, `${seen} seen. ${dim.join("; ")}`);
     }
     await page.context().close();
   });

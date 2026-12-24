@@ -2,13 +2,17 @@ import { createHmac } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { NEW_PAGES } from "../lib/home-switch";
 import { PASS_SECONDS, passFor, TRY_HOME_COOKIE } from "../lib/try-first";
+import { AS_IT_WAS } from "./as-it-was";
 import { expect, test, type APIRequestContext, type Page } from "./editor-test";
 import { buildAhead, uniqueEmail, warm } from "./helpers";
 
+// An admin's pass matters only while the new pages are off for everyone (decision 0054).
+test.use({ storageState: AS_IT_WAS });
+
 /*
  * Who gets the new Home and public pages (decision 0051), and what they stand in: the switch, a founder's pass, the header,
- * the menu and the foot. The rules with no page open are e2e/front-rules.spec.ts. The test server has no EXHBT_HOME, so it
- * is off for everyone.
+ * the menu and the foot. The rules with no page open are e2e/front-rules.spec.ts. It is off for
+ * everyone here (as-it-was.ts), as a pass means nothing once it is on.
  */
 
 const ADDRESSES = Object.keys(NEW_PAGES) as (keyof typeof NEW_PAGES)[];
@@ -22,7 +26,7 @@ const plain = (html: string) => html.replace(/<script\b[\s\S]*?<\/script>/g, "")
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(400_000);
-  await buildAhead(request, [...ADDRESSES, ...SIGN_IN, "/admin/try", "/dev/home", "/api/admin/try", "/api/health?only=home", "/nothing-here"]);
+  await buildAhead(request, [...ADDRESSES, ...SIGN_IN, "/admin/try", "/dev/home", "/dev/front/how", "/dev/front/what", "/api/admin/try", "/api/health?only=home", "/nothing-here"]);
   await request.get("/dev/home?switch=on", { maxRedirects: 0 });
   await warm(request, [...ADDRESSES, ...SIGN_IN]);
 });
@@ -145,6 +149,9 @@ test("no new page sends more script than today's", async ({ page }) => {
     await page.request.get("/dev/home?switch=on", { maxRedirects: 0 });
     weights[path] = [today, await weigh(path)];
   }
+  // The two reading pages with their project told as a story, which this server's own switches keep off their public addresses.
+  await page.request.get("/dev/home?switch=off", { maxRedirects: 0 });
+  for (const [told, path] of [["/dev/front/how", "/how-to-read-an-exhbt"], ["/dev/front/what", "/what-is-an-exhbt"]] as const) weights[told] = [weights[path]![0], await weigh(told)];
   console.log("script, today's and the new page's, in bytes", JSON.stringify(weights));
   for (const [path, [today, now]] of Object.entries(weights)) {
     expect(today, path).toBeGreaterThan(0);
@@ -258,6 +265,23 @@ test("the ads page leads to the start while its ways in are open, and asks for t
   await expect(page.locator("main form")).toHaveAttribute("action", /\/build$/);
   await expect(page.locator("main form").getByRole("button", { name: "Build your exhbt" })).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations.map((v) => v.id)).toEqual([]);
+  // "Build your own roadmap", at the foot of a person's page, leads here too, and that is what they get.
+  await page.goto("/start", { referer: "https://somebody.exhbt.co.uk/" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("What job do you want?");
+  await expect(page.locator("main form")).toHaveAttribute("action", /\/roadmap\/new$/);
+  await page.goto("/start", { referer: "https://www.google.com/" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make a website from your coursework.");
+});
+
+test("the demo's button is the site's one action, and leads to the start while its ways in are open", async ({ page }) => {
+  await page.request.get("/dev/start?switch=on", { maxRedirects: 0 });
+  await page.request.get("/dev/portfolio-kind?kind=page", { maxRedirects: 0 });
+  await page.goto("/demo/small-planets");
+  await expect(page.getByRole("link", { name: "Build your exhbt", exact: true }).first()).toHaveAttribute("href", "/build");
+  await expect(page.getByRole("link", { name: "Start your exhbt", exact: true })).toHaveCount(0);
+  await page.request.get("/dev/start?switch=off", { maxRedirects: 0 });
+  await page.goto("/demo/small-planets");
+  await expect(page.getByRole("link", { name: "Start your exhbt", exact: true }).first()).toHaveAttribute("href", "/portfolio");
 });
 
 test("the phone menu opens and closes by finger and by key, and works with no script", async ({ page, browser, baseURL }) => {

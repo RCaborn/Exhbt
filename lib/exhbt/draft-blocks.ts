@@ -53,6 +53,8 @@ export type AiVersion = {
    * lib/exhbt/numbers.ts). Missing from any other, and nothing is then said of where a number came from.
    */
   numbers?: NumberSource[];
+  /** The one question for the person when no graph could be drawn from their files (decision 0046). */
+  graphQuestion?: string;
 };
 
 export const emptyAiVersion = (): AiVersion => ({ blocks: {}, unverified: {} });
@@ -78,6 +80,7 @@ export function readAiVersion(raw: string | null): AiVersion {
       ...(graphs.success ? { graphs: graphs.data } : {}),
       ...(drafted.success ? { drafted: drafted.data } : {}),
       ...(numbers.success ? { numbers: numbers.data } : {}),
+      ...(typeof v.graphQuestion === "string" ? { graphQuestion: v.graphQuestion } : {}),
     };
   } catch {
     return emptyAiVersion();
@@ -200,6 +203,13 @@ export function graphsAsDrafted(doc: Pick<ExhbtDoc, "sections">, drafted: Chart[
   const drewIt = (chart: unknown) => (drafted ?? []).some((d) => sameChart(d, chart));
   return doc.sections.every((s) => s.kind !== "graph" || drewIt(s.chart));
 }
+
+/** Whether the exhbt is still the draft as the AI left it: every graph, and every part kept in the AI version. Nobody has typed in it. */
+export const asDrafted = (doc: ExhbtDoc, ai: Pick<AiVersion, "blocks" | "drafted"> | null): boolean =>
+  graphsAsDrafted(doc, ai?.drafted) && DRAFT_BLOCKS.every((k) => ai?.blocks[k] !== undefined && sameBlock(ai.blocks[k], blockValue(doc, k)));
+
+/** The AI version with its parts taken from a doc that code has made shorter since. */
+export const blocksOf = (doc: ExhbtDoc): AiVersion["blocks"] => Object.fromEntries(DRAFT_BLOCKS.map((k) => [k, structuredClone(blockValue(doc, k))]));
 
 /** Every block's AI version from a freshly drafted doc. */
 export function aiVersionOf(doc: ExhbtDoc, source: string, extraUnverified: string[] = []): AiVersion {

@@ -5,6 +5,7 @@ import { portfolioHost } from "../lib/hosts";
 import { canClaimUsername } from "../lib/plan-rules";
 import { portfolioHref } from "../lib/portfolio-links";
 import { PROFILE_LIMITS } from "../lib/portfolio-profile";
+import { asItWas } from "./as-it-was";
 import { waitForStepBuilder } from "./helpers";
 
 // The address and the profile, now in the portfolio builder (decision 0016): the username claim
@@ -134,6 +135,7 @@ test.describe("Address and profile", () => {
   });
 
   test("a free account can't claim an address; one it already has stays", async ({ page }) => {
+    await asItWas(page);
     expect(ENTITLEMENTS.free.publicPortfolio).toBe(false);
     expect(canClaimUsername("free")).toMatchObject({ ok: false, upgradeTo: "premium" });
     expect(canClaimUsername("premium").ok).toBe(true);
@@ -153,6 +155,17 @@ test.describe("Address and profile", () => {
     await page.goto("/dev/plan?plan=free&next=%2Fportfolio%3Fstep%3Dpublish");
     await expect(page.getByText(`Your address is ${portfolioHost(kept)}. It stays yours.`)).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+    // Account says what a visitor sees there until then, and nobody with an address is asked to choose one.
+    await page.goto("/account");
+    await expect(page.locator("[data-kept-address]")).toHaveText(`It’s kept for you. Visitors see “not found” there until you’re on ${PLAN_NAMES.premium} and publish a project.`);
+    await expect(page.getByText(`Someone else can then take the address ${portfolioHost(kept)}.`)).toBeVisible();
+    await page.goto("/account/billing");
+    await expect(page.getByText("This is your page at your address. Choose a plan below to publish it.")).toBeVisible();
+    await page.goto("/dev/plan?plan=premium&next=%2Faccount%2Fbilling%3Fstatus%3Dsuccess");
+    await expect(page.getByRole("status").filter({ hasText: `You're on ${PLAN_NAMES.premium}. Next: publish your projects.` })).toBeVisible();
+    await page.goto("/account");
+    await expect(page.getByText(portfolioHost(kept)).first()).toBeVisible();
+    await expect(page.locator("[data-kept-address]")).toHaveCount(0);
   });
 
   test("the availability check needs a signed-in user", async ({ request }) => {
@@ -164,6 +177,7 @@ test.describe("Address and profile", () => {
     await signIn(page, `${unique("a11y")}@example.com`);
     await claim(page, unique("a11y"));
     await expect(page.getByRole("button", { name: "Change username" })).toBeVisible();
+    await expect(page).toHaveTitle(/./); // sent a moment after the page itself
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
   });

@@ -8,7 +8,7 @@ import { buildAhead, warm } from "./helpers";
 /*
  * What is an exhbt? and How to read an exhbt, the new ones (decision 0051): their words, the line from the file to the step,
  * the notes, and where every link goes. Axe and the frame are e2e/front-pass.spec.ts's. The graphs go by EXHBT_GRAPHS, so
- * these run with it on and with it off.
+ * these run with it on and with it off. With EXHBT_STORY on too the project is told as its story: e2e/front-story.spec.ts.
  */
 
 const WHAT = "/what-is-an-exhbt", HOW = "/how-to-read-an-exhbt";
@@ -117,7 +117,7 @@ test("How to read an exhbt: the project with its notes, the ticks and what we do
     "We don’t grade the work, and nobody outside confirms the results.",
     "We don’t check who the author is. The name is the one the author gave us.",
     "Our AI may have drafted the words from the author’s files. The author confirms them.",
-    ...(JOB_LINKS_LIVE ? ["On a page made for your job, our AI usually writes the line about fit. The author can remove the project but can’t reword the line."] : []),
+    ...(JOB_LINKS_LIVE ? ["On a page made for your job, our AI usually matches the projects to your advert. The author can remove a match but can’t reword it."] : []),
   ]);
   await expect(page.locator(".front-rows a")).toHaveAttribute("href", "/demo");
   expect(await words(page)).toBeLessThanOrEqual(346);

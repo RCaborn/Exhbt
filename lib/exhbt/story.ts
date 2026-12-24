@@ -143,13 +143,17 @@ export function splitReflection(reflection: RichText, turn: string): { why: Rich
   return { why: [], next: reflection };
 }
 
-/** Where a first sentence ends, or 0 where it is the only one. An initial ("J. Smith") or a short form ("e.g.") doesn't end one. */
-function firstEnd(all: string): number {
-  for (const m of all.matchAll(/(?<![.!?])[.!?]+["\u201d\u2019')]*(?=\s+["\u201c\u2018'(]*[\p{Lu}\d])/gu)) {
-    const word = all.slice(Math.max(0, m.index - 12), m.index).match(/[\p{L}\d]*$/u)![0];
-    if (m[0][0] !== "." || !/^(\p{L}|vs|etc|approx|no|fig|dr|mr|mrs|ms|prof|st)$/iu.test(word)) return m.index + m[0].length;
-  }
-  return 0;
+/** Where each sentence but the last one ends. An initial ("J. Smith") or a short form ("e.g.") doesn't end one. */
+function ends(all: string): number[] {
+  return [...all.matchAll(/(?<![.!?])[.!?]+["\u201d\u2019')]*(?=\s+["\u201c\u2018'(]*[\p{Lu}\d])/gu)]
+    .filter((m) => m[0][0] !== "." || !/^(\p{L}|vs|etc|approx|no|fig|dr|mr|mrs|ms|prof|st)$/iu.test(all.slice(Math.max(0, m.index - 12), m.index).match(/[\p{L}\d]*$/u)![0]))
+    .map((m) => m.index + m[0].length);
+}
+
+/** The words without their last sentence, or null where there is only one. */
+export function withoutLastSentence(rt: RichText): RichText | null {
+  const at = ends(plain(rt)).at(-1);
+  return at ? slice(rt, 0, at) : null;
 }
 
 /**
@@ -158,7 +162,7 @@ function firstEnd(all: string): number {
  */
 export function openingOf(line: RichText): { lead: RichText; rest: RichText } {
   const all = plain(line);
-  const at = firstEnd(all);
+  const at = ends(all)[0];
   if (!at) return { lead: line, rest: [] };
   const lead = slice(line, 0, at);
   return lead.some((r) => r.href) ? { lead: line, rest: [] } : { lead, rest: slice(line, at, all.length) };

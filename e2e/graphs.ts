@@ -7,12 +7,14 @@ import { expect } from "@playwright/test";
 export const FIXTURES = join(process.cwd(), "e2e/fixtures/graphs");
 export const SAMPLES = join(FIXTURES, "samples");
 
-/** Twelve made-up student projects, one folder each: the files a person would send. */
-export const dirs = () => readdirSync(SAMPLES).sort();
-/** One project's files, ready for the reader. The one big table is kept zipped. */
-export const filesOf = (dir: string) =>
-  readdirSync(join(SAMPLES, dir)).map((f) => {
-    const b = readFileSync(join(SAMPLES, dir, f));
+/** Made-up student projects, one folder each: the files a person would send. Twelve in samples, thirty-six in more. */
+export const dirs = (from = SAMPLES) => readdirSync(from).sort();
+/** The number a project's folder starts with. */
+export const nameOf = (dir: string) => /^\d+/.exec(dir)?.[0] ?? dir;
+/** One project's files, ready for the reader. A big table is kept zipped. */
+export const filesOf = (dir: string, from = SAMPLES) =>
+  readdirSync(join(from, dir)).map((f) => {
+    const b = readFileSync(join(from, dir, f));
     return { name: f.replace(/\.gz$/, ""), bytes: new Uint8Array(f.endsWith(".gz") ? gunzipSync(b) : b) };
   });
 

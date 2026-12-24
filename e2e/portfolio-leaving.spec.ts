@@ -1,4 +1,5 @@
 import { devices, type Page, type Request, type Route } from "@playwright/test";
+import { asItWas } from "./as-it-was";
 import { FULL, fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { warm } from "./helpers";
 import { closePayments } from "./payments-closed";
@@ -434,6 +435,7 @@ test.describe("Words typed just before a link inside the app is followed", () =>
 
 test.describe("The bar's green Add an exhbt, on Free while payments aren't open (EditorBar.tsx, usePrimary)", () => {
   test("words typed just before it is pressed: they wait for the next page, go as the editor goes, and are there when the person comes back", async ({ page }) => {
+    await asItWas(page);
     await closePayments(page);
     await setKind(page, "page");
     const email = `pe-lv-baradd-${Math.random().toString(36).slice(2, 8)}@example.com`;

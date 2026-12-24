@@ -1,4 +1,4 @@
-Status: built, and switched off. Rory chose these from drawings on 22 Dec 2026. Switching them on, and the day new accounts start on them, wait for Rory and Alex.
+Status: on for everyone since 24 Dec 2026. Rory, that day: "Push those 7 live for all". Rory chose these from drawings on 22 Dec. Which plan opens which look has Rory's yes (23 Dec); Alex hasn't been asked yet.
 Date: 22 Dec 2026
 Amends: 0018 (the eight looks become "Earlier looks", and the order of the list no longer decides who has what) and 0034 (its rule against glass, blur and glow on a person's own page, for the eight new themes only).
 
@@ -24,7 +24,7 @@ Each has one colour. Three share a name with an earlier look, so their ids end i
 
 ## The switch
 
-`EXHBT_THEMES` is a runtime variable, like `EXHBT_PORTFOLIO` (decision 0031). `on` is on, and anything else is off. The rule is in `lib/themes-switch.ts`, beside `THEMES_FROM`, the start day. That is empty until the founders pick it, and while it is empty every account counts as an existing one.
+`EXHBT_THEMES` is a runtime variable, like `EXHBT_PORTFOLIO` (decision 0031). `on` is on, and anything else is off. On live it is `on`, from `vars` in `wrangler.jsonc`. The rule is in `lib/themes-switch.ts`, beside `THEMES_FROM`, the day they started: 24 Dec 2026. An account made on or after it is a new one, and is offered the new eight only.
 
 Off, everything is as it was, and the server refuses to save a new theme. A page that has one stored still draws it, so switching off never breaks a page. On, the plan list drops "in every colour", because the new themes come in one each.
 
@@ -32,7 +32,7 @@ With the switch off, someone who already has a new theme can still pick an earli
 
 `/universities` prints that plan list, so it is now drawn on each visit instead of when the site is built. That is a cost of a switch that works without a release, and it goes when the switch does.
 
-In development, `/dev/themes?set=on` turns it on for one browser, and `&from=2020-01-01` makes every account a new one.
+In development, `/dev/themes?set=on` turns it on for one browser with every account an existing one, and `&from=2020-01-01` makes every account a new one.
 
 ## The rule of 0034 this changes
 
@@ -42,7 +42,7 @@ In development, `/dev/themes?set=on` turns it on for one browser, and `&from=202
 
 `e2e/themes-new.spec.ts` checks each theme on screen and on paper: every pair the earlier looks answer for, then marks, notes, lines, axes, the focus ring, and words on glass over each colour that can lie behind it.
 
-One mark is let off, by name. The many in Exhbt's graphs are the brand's `#3dcc9f`, which is 2.03 to 1 on white where the guideline is 3. A darker green met it, and hid the finding in the crowd. So the finding is larger and darker than the many, its value is printed in ink, and the numbers are to be open to everyone as a table. A reader who asks for more contrast gets `#179274` and ink, and so does paper. Those pass with nobody let off.
+One mark is let off, by name. The many in Exhbt's graphs are the brand's `#3dcc9f`, which is 2.03 to 1 on white where the guideline is 3. A darker green met it, and hid the finding in the crowd. So the finding is larger and darker than the many, its value is printed in ink, and the numbers are to be open to everyone as a table. A reader who asks for more contrast gets `#179274` and ink, and so does paper. Those pass with nobody let off. In a reader's own contrast theme the marks, lines and axes are in that reader's colours, whatever the look (`e2e/contrast.spec.ts`).
 
 ## Where the values come from
 

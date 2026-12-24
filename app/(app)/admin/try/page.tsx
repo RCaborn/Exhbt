@@ -7,7 +7,7 @@ import { requireAdmin } from "@/lib/admin";
 import { folderSwitch } from "@/lib/folder-switch";
 import { homeForEveryone } from "@/lib/home-switch-server";
 import { toolHostEnabled } from "@/lib/hosts";
-import { storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { graphsSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { SITE_ORIGIN } from "@/lib/seo";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
@@ -76,6 +76,15 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     everyone: tilesSwitch,
     here: () => tryingOut("tiles"),
   },
+  graphs: {
+    name: "New graphs",
+    line: "Draft a project from your files and it gets a graph of your own readings. You say it’s right before anyone else sees it.",
+    stays: "It shows while you’re logged in. A graph you say is right stays on your page, for your visitors too, after you turn this off.",
+    href: "/exhbts/new?start=draft",
+    link: "Draft a project",
+    everyone: graphsSwitch,
+    here: () => tryingOut("graphs"),
+  },
 };
 
 /**
@@ -95,8 +104,8 @@ export default async function AdminTryPage() {
     }),
   );
   return (
-    <Page title="Try what’s next" lead={parts.every((p) => p.everyone) ? undefined : "Only you see these, in this browser."}>
-      {parts.map(({ part, name, line, stays, href, away, link, everyone, on }) => (
+    <Page title="Try what’s next" lead={parts.every((p) => p.everyone) ? undefined : parts.some((p) => p.everyone) ? "Only you see a part you turn on here, in this browser." : "Only you see these, in this browser."}>
+      {[...parts.filter((p) => !p.everyone), ...parts.filter((p) => p.everyone)].map(({ part, name, line, stays, href, away, link, everyone, on }) => (
         <PageSection key={part} id={`try-${part}`} title={name} lead={everyone ? line : `${line} ${stays}`}>
           {on && <p className="mb-3 font-semibold">{everyone ? "On for everyone" : "On in this browser"}</p>}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">

@@ -6,6 +6,7 @@ import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
 import { portfolioUrl } from "@/lib/hosts";
 import { pickableExhbts } from "@/lib/job-links";
+import { tilesHere } from "@/lib/pages-here-server";
 import { canMakeJobLinks, getPlan, limitsFor } from "@/lib/plan";
 import { getStore, type JobLink } from "@/lib/store";
 import { UpgradeNote } from "../job-links/UpgradeNote";
@@ -43,7 +44,7 @@ export async function JobLinksSection({ userId, compact = false }: { userId: str
         </div>
 
         {!e.jobLinks ? (
-          <UpgradeNote username={profile.username} reason={room.ok ? "" : room.reason} upgradeTo={room.ok ? undefined : room.upgradeTo} />
+          <UpgradeNote username={profile.username} reason={room.ok ? "" : room.reason} upgradeTo={room.ok ? undefined : room.upgradeTo} tiles={await tilesHere()} />
         ) : (
           // A card that lies in the page, as each link below is: the satin finish (decision 0034).
           <div className="mt-8 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">

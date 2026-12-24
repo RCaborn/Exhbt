@@ -24,6 +24,7 @@ import {
   TRIES_FOR_ACCOUNT,
 } from "../lib/login-limits";
 import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
+import { asItWas } from "./as-it-was";
 import { buildRoadmap, waitForResult } from "./helpers";
 
 /**
@@ -205,6 +206,19 @@ test("the email that Email me a link sends says Log in, never Sign in", () => {
   for (const words of [mail.subject, mail.html, mail.text]) expect(words).not.toMatch(/sign[ -]?in/i);
 });
 
+test("the start's own link says to open it in the browser that has the answers, and every other says any device", () => {
+  const to = { signInUrl: "https://app.exhbt.co.uk/auth/confirm?token_hash=x", privacyUrl: "https://www.exhbt.co.uk/legal/privacy" };
+  const start = signInEmail({ ...to, start: true });
+  for (const words of [start.html, start.text]) {
+    expect(words).toContain("in the browser you started in");
+    expect(words).not.toContain("any device");
+  }
+  for (const words of [signInEmail(to).html, signInEmail(to).text]) {
+    expect(words).toContain("works on any device");
+    expect(words).not.toContain("you started in");
+  }
+});
+
 /** An address's path and the `next` and `email` it carries, read back. */
 function parts(href: string | null) {
   const url = new URL(href ?? "", "http://localhost");
@@ -219,6 +233,7 @@ async function redirectOf(page: Page, path: string) {
 }
 
 test("a link that no longer works says so on Log in, in words true without a password, and offers a new link with next kept", async ({ page }) => {
+  await asItWas(page);
   // Where /auth/confirm sends a link from one of our emails that doesn't verify, with no session in the browser.
   await page.goto(`/login?${new URLSearchParams({ error: "link", next: "/exhbts/new" })}`);
   const notice = page.getByRole("alert").filter({ hasText: "That link has been used" });
@@ -408,6 +423,7 @@ test("logged in, Log in, Create an account and Email me a link show no form: eac
 });
 
 test("Log out on Account logs this browser out, and Log in shows its form again", async ({ page }) => {
+  await asItWas(page);
   // Log in never shows its form to someone logged in, so changing account starts with Log out.
   const email = uniqueEmail("out");
   await createAccount(page, email, "log-out-password");
@@ -607,6 +623,7 @@ test.describe("signing up from the roadmap gate", () => {
   });
 
   test("the email link asked for from there opens the roadmap in another browser", async ({ page, browser }) => {
+    await asItWas(page);
     const { path, role } = await atGate(page, "link");
     await page.goto(`/login/new?next=${encodeURIComponent(`${path}?view=projects`)}`);
     await page.waitForURL(/\/login\/new\?/);

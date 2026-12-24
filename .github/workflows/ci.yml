@@ -90,9 +90,19 @@ jobs:
 
   # The development server is what everyone works on, so a few specs still run there: the public pages and a roadmap, the
   # header and bar, and the portfolio editor. React mounts everything twice in development, which a finished build does not.
+  # Two servers: one that serves all three files runs short of memory and starts again in the middle of a test.
   e2e-dev:
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: pages
+            specs: e2e/phase1.spec.ts e2e/shell.spec.ts
+          - part: editor
+            specs: e2e/portfolio-core.spec.ts
+    name: e2e-dev (${{ matrix.part }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -101,10 +111,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: bash scripts/install-browser.sh chromium
-      - run: npm run test:e2e -- e2e/phase1.spec.ts e2e/shell.spec.ts e2e/portfolio-core.spec.ts --global-timeout=1200000
+      - run: npm run test:e2e -- ${{ matrix.specs }} --global-timeout=1200000
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-dev
+          name: playwright-report-dev-${{ matrix.part }}
           path: playwright-report/
           retention-days: 7

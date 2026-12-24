@@ -167,6 +167,9 @@ test.describe("Hosts", () => {
     expect(press(`${www}/pricing`, "/roadmap/new?role=analyst#cv")).toBe(`${app}/roadmap/new?role=analyst#cv`);
     expect(press(`${www}/pricing`, `${www}/account/billing`)).toBe(`${app}/account/billing`);
     expect(press(`${app}/login`, "/")).toBe(`${www}/`);
+    // The start, whose switch a browser can't read. www never has the page.
+    expect(press(`${www}/`, "/build")).toBe(`${app}/build`);
+    expect(press(`${app}/portfolio`, "/build")).toBeNull();
     // A page this host has, another site, and the hosts that serve everything.
     for (const [page, href] of [
       [`${www}/`, "/pricing"],

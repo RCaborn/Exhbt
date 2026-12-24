@@ -5,6 +5,7 @@ import { FORMAT_RULES, fromWorkOf, OFFERED_FORMATS } from "../lib/exhbt/formats"
 import { roomFor, sectionLabel, withKeyFigure, withWorkVisual } from "../lib/exhbt/sections";
 import { imageSize } from "../lib/figures/image-size";
 import { FIGURE, boxFromPixels, clampBox, fitCaption, mayHoldFigure, pixelsFromBox, withMargin } from "../lib/figures/rules";
+import { asItWas } from "./as-it-was";
 import { DRAFT_WITH_AI } from "./add-exhbt";
 import { buildAhead, NO_ONES_ID, uniqueEmail } from "./helpers";
 import { card, closeOpenSheet, openLayoutMenu, openPublishSheet, openThingsToFix, publish, removeSection, waitEditor, waitForSaved } from "./editor";
@@ -448,6 +449,7 @@ test.describe("Draft from a PDF with a chart", () => {
   });
 
   test("the chart is picked and takes the place of the drafted graph; publishing waits for the share tick", async ({ page }) => {
+    await asItWas(page);
     // Drafts, publishes and opens the live page: three pages compiled for the first time in dev.
     test.setTimeout(180_000);
     const username = `fig${Date.now().toString(36)}`;

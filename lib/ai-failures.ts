@@ -33,6 +33,7 @@ export const FAILURE_EVENT: Record<AIFeature, EventName> = {
   exhbt_draft: "exhbt_draft_failed",
   exhbt_rewrite: "exhbt_rewrite_failed",
   figure_pick: "figure_pick_failed",
+  graph: "graph_failed",
   job_match: "job_match_failed",
   portfolio_intro: "intro_failed",
   project_ideas: "ideas_failed",

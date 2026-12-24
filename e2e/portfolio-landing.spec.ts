@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appNav } from "../components/site/app-nav";
 import { landingAfterSignIn } from "../lib/landing";
+import { asItWas } from "./as-it-was";
 import { buildRoadmap, unlockProjects, waitForResult, waitForStepBuilder } from "./helpers";
 
 // Where someone lands after signing in, and the signed-in nav, under each setting of the portfolio switch
@@ -185,6 +186,7 @@ for (const { setting, logIn: logInTo, signUp, password, nav } of SETTINGS) {
     });
 
     test("sign-up lands where the setting says, and a next wins", async ({ page }) => {
+      await asItWas(page);
       await say(page, setting);
       await open(page, "/login/new");
       await expect(page.locator("form[data-ready=true]")).toBeAttached();

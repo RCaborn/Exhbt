@@ -6,7 +6,7 @@ import { START_COOKIE, startSwitchFor, type StartFacts, type StartSwitch } from 
 
 /**
  * What the start's switch (lib/start-switch.ts) goes by for everyone. EXHBT_START is read each time, so changing it in the
- * Cloudflare dashboard needs no build; it is not in wrangler.jsonc, whose vars are reset on every deploy.
+ * Cloudflare dashboard needs no build. That lasts until the next deploy, which sets it to what wrangler.jsonc says.
  */
 export async function startFacts(): Promise<StartFacts> {
   const production = process.env.NODE_ENV === "production";

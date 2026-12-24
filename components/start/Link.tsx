@@ -143,7 +143,7 @@ function saidOf(s: StartState, others: boolean, ideas: boolean, paymentsOpen: bo
   if (said === "unsure") return { state: "unsure", line: `We can\u2019t check that right now. Carry on and we\u2019ll check it ${s.who.signedIn ? "next" : "when you sign up"}.` };
   if (!said) return { state: "wait", line: "Checking" };
   const keeps = s.who.signedIn ? "" : "A free account keeps it for you. ";
-  const online = s.who.plan === PLAN_NAMES.free ? `Your page goes online with ${PLAN_NAMES.premium}${paymentsOpen ? "" : ", once payments open"}.` : "";
+  const online = s.who.plan === PLAN_NAMES.free ? `You need ${PLAN_NAMES.premium} to go online or change it${paymentsOpen ? "" : ", once payments open"}.` : "";
   return { state: "free", line: "Nobody has it yet.", more: keeps + online };
 }
 
@@ -214,8 +214,11 @@ export function Link(props: ScreenProps) {
     if (!stage.next()) takeLifted(stage);
   };
   const next = () => {
+    // After "later", this press is what takes the link. Only standing here again doesn't.
+    const was = stage.get();
+    if (was.noLink && was.link) stage.dispatch({ do: "link", link: was.link, typed: true });
     const now = stage.get();
-    const no = whyNot(now, new Date());
+    const no = whyNot({ ...now, noLink: false }, new Date());
     if (!no) return goOn();
     if (said.state === "wait") {
       want(now.link);
@@ -241,8 +244,6 @@ export function Link(props: ScreenProps) {
   useEffect(() => {
     if (!asking) return;
     const now = stage.get();
-    // They said "later" and have come back to it.
-    if (now.noLink) stage.dispatch({ do: "link", link: now.link, typed: now.linkTyped });
     const first = ideasFor(now, name).names[0];
     if (!now.link && !now.linkTyped && first) stage.dispatch({ do: "link", link: first }, addr());
     const c = (check.current = linkCheck(stage, name, { settled: () => settled.current(), heard: again }));

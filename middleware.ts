@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { APEX, appRootRedirectUrl, canonicalRedirectUrl, parseHost, toolHostEnabled, toolRedirectUrl } from "@/lib/hosts";
+import { APEX, appRootRedirectUrl, canonicalRedirectUrl, isPersonsPage, parseHost, toolHostEnabled, toolRedirectUrl } from "@/lib/hosts";
 import { adsPageAt, HOME_COOKIE, homeSwitchFor, isNewPath, newPageAt } from "@/lib/home-switch";
 import { PORTFOLIO_KIND_COOKIE, portfolioForEveryone } from "@/lib/portfolio-kind";
 import { isPhase2Enabled as phase2 } from "@/lib/site";
@@ -116,7 +116,7 @@ export async function middleware(req: NextRequest) {
       const to = req.nextUrl.clone();
       // startWaysIn (lib/start-everyone-server.ts), which reads the request in a way this file can't.
       const portfolio = portfolioForEveryone({ variable: process.env.EXHBT_PORTFOLIO, production: startFacts.production, devCookie: req.cookies.get(PORTFOLIO_KIND_COOKIE)?.value });
-      to.pathname = adsPageAt(newPage, startSwitchFor(startFacts) === "on" && portfolio === "page");
+      to.pathname = adsPageAt(newPage, startSwitchFor(startFacts) === "on" && portfolio === "page", isPersonsPage(req.headers.get("referer")));
       const res = NextResponse.rewrite(to);
       // One person's, so nothing between them and us may keep it for the next.
       if (!everyone) res.headers.set("Cache-Control", "private, no-store");

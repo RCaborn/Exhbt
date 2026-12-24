@@ -1,4 +1,4 @@
-Status: proposed. Built behind a switch that is off. Turning it on is Rory and Alex's decision.
+Status: on for everyone since 24 Dec 2026. Rory, that day: "Push those 7 live for all". What was still open then is at the end.
 Date: 23 Dec 2026
 Amends, while the switch isn't off: 0016 (its "An address is a paid feature": Free keeps one link) and 0031 (where a new account with nowhere to go lands). Uses the names in 0044.
 
@@ -10,7 +10,7 @@ It is one page, `/build`, for anyone, signed in or not.
 
 ## The switch has three places
 
-`EXHBT_START` is a runtime variable on the Worker, never in `wrangler.jsonc`, whose variables every deploy resets. The rule is `lib/start-switch.ts`.
+`EXHBT_START` is a runtime variable on the Worker. On live it is `on`, from `vars` in `wrangler.jsonc`. The rule is `lib/start-switch.ts`.
 
 - **Not set, or anything but the two words below.** `/build` and `/api/build/*` answer 404. No page, rule or legal line changes. An admin can still open it in their own browser for a day (0054).
 - **`quiet`.** `/build` works for anyone who has the address, and nothing links to it. The privacy and cookie pages say what it keeps, within a minute of the switch being turned. Free keeps one link.
@@ -83,6 +83,8 @@ Once an account has written the copy, the copy says so. Another account signing 
 
 Safari can refuse to keep a file as a file, so its bytes are kept with its name. When a browser keeps neither, the start keeps no part of the answers either: a copy that has lost its file is worse than none. The screens say to leave the tab open, Google isn't offered because it leaves the page, and the first tab carries on by itself once the emailed link has been opened in another.
 
+A browser is asked twice, two seconds apart, before that is believed, and nothing is taken out as the page is left. Safari stops reading a file the moment its page begins to leave, and that was once taken for a browser that keeps nothing: 6 of 540 visits left at that moment lost every answer, and none of 540 since. A file that wasn't kept in time is named on the page, to be added again.
+
 ## The link and the account
 
 The server is asked about the likeliest links as the screen opens, and again as a person types. When it can't answer, they carry on and the claim decides. "Make it mine" pressed while it is still asking goes on as soon as it knows.
@@ -129,11 +131,11 @@ When themes for new accounts arrive, the draft route calls `startPageOnNew(userI
 - `e2e/start-server.spec.ts`: a script asking for every name, one person with many accounts, two tabs, two people racing for one link, somebody else's `buildId`, and a state answer with no email in it.
 - `e2e/start-save.spec.ts`: a brand-new account reads its studies back, and nothing already on an account is written over.
 
-These run on the in-memory store. The Supabase half of `claimFirstUsername`, `latestEventWith` and `recentEventTimes` has not been run against a database.
+These run on the in-memory store. On 23 Dec 2026 the whole start was also walked twice on an empty database of its own, by the emailed link, and nothing went wrong.
 
-## Before it is on
+## Still open when it went on
 
-- Rory and Alex say yes to Free keeping one link.
-- Rory reads the new privacy and cookie lines. The two dates beside them in `lib/legal.ts` change to the day the switch first moves.
+- Free keeping one link has Rory's yes (23 and 24 Dec). Alex hasn't been asked yet.
+- Nobody but the people who wrote them has read the new privacy and cookie lines. Their date in `lib/legal.ts` is the day the switch moved.
 - Rory and Alex say whether a link is held for a while when its account is deleted. Today anyone can take it at once, and somebody may have sent it to an employer. Holding it needs a database change.
-- Someone runs the whole start on the preview site, with Google and with the emailed link.
+- Nobody has been through the start with a real Google account.

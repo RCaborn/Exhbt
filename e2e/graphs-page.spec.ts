@@ -181,7 +181,12 @@ test("the cloud of 5,000 is under 60 KB at its three widths together, and says h
     expect(bytes, shapes.join()).toBeLessThan(60 * 1024);
     expect([...said], "one count, true at every width").toHaveLength(1);
     const count = Number(/Each set shows (\d+) dots/.exec([...said][0]!)![1]);
-    for (const l of drawn) for (const m of l.svg.matchAll(/<path id="[^"]*" d="([^"]*)"/g)) expect(m[1]!.split("M").length - 1, "marks in one set").toBe(shapes[0] === "cross" && /v/.test(m[1]!) ? count * 2 : count);
+    for (const l of drawn) {
+      const sets = [...l.svg.matchAll(/<path id="[^"]*" d="([^"]*)"/g)].map((m) => (m[1]!.split("M").length - 1) / (shapes[0] === "cross" && /v/.test(m[1]!) ? 2 : 1));
+      // Where the two shades have shapes of their own, the strong set also stands in the soft shape for the steps before it.
+      expect(sets.filter((n) => n !== 1), "marks in each set").toEqual(shapes[0] === shapes[1] ? [count, count] : [count, count, count]);
+      expect(sets.filter((n) => n === 1), "one mark at the head of each tall line").toHaveLength(2);
+    }
   }
   const html = drawGraph(g.recipe, g.data, DEFAULT_THEME)!.html;
   expect(html).toContain("Each set shows 400 dots, chosen evenly.");

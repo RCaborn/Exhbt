@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { asItWas } from "./as-it-was";
 import { DRAFT_WITH_AI } from "./add-exhbt";
 import { devices, expect, pressFocuses, test, type Page } from "./editor-test";
 import { emptyDoc, plain, text, type ExhbtDoc, type RichText, type Section } from "../lib/exhbt/blocks";
@@ -622,7 +623,8 @@ test.describe("undo", () => {
     await openDrafted(page, "rewrite", "stand-in: layout research");
     const tools = frame(page, "flow").locator(":scope > .xe-tools");
     // The flowchart's toolbar lies over its section (its row on its edge, or the compact pair), so its words are checked whenever they change.
-    expect(["edge", "compact"]).toContain(await tools.getAttribute("data-place"));
+    // The toolbars are placed with the page's next frame, and Safari's engine took nearly two seconds to draw one on a new server's first page.
+    await expect(tools).toHaveAttribute("data-place", /^(edge|compact)$/);
     const checked = () => page.evaluate(() => (window as unknown as { __exhbtPlace: { checked: number } }).__exhbtPlace.checked);
     const before = await checked();
     // The AI's own More actions for the flowchart ("Method" in research), from the toolbar's More actions where it is the compact pair.
@@ -994,6 +996,7 @@ test.describe("axe", () => {
 });
 
 test("a drafted exhbt: More actions on each part the AI drafted, the page box for box with the visitor's, and axe", async ({ page }) => {
+  await asItWas(page);
   await openDrafted(page, "drafted");
   await waitLive(page);
   for (const block of ["header", "gap", "skills", "flow", "findings"]) await expect(page.getByTestId(`tools-${block}`), `tools-${block}`).toHaveCount(1);

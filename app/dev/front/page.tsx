@@ -6,7 +6,7 @@ import { Bars } from "@/components/front/Bars";
 import { ExampleGraph } from "@/components/front/ExampleGraph";
 import { Questions } from "@/components/front/Questions";
 import { Row, Rows } from "@/components/front/Rows";
-import { StoryPlace } from "@/components/front/StoryPlace";
+import { Steps } from "@/components/front/StoryPlace";
 import { EXAMPLES, foundTitle, type GraphKey } from "@/lib/front/example-graphs";
 import { themeById } from "@/lib/every-theme";
 import "@/components/front/front.css";
@@ -48,7 +48,7 @@ export default function FrontParts() {
         ))}
         {EXAMPLES.map((e) => (
           <section key={e} data-part={`story-${e}`} className="mt-16 max-w-2xl">
-            <StoryPlace project={e} question heading="h2" />
+            <Steps project={e} question heading="h2" />
           </section>
         ))}
         <section className="mt-16" data-part="questions">

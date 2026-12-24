@@ -49,6 +49,8 @@ export type EditorProps = {
   slug: string | null;
   /** Where live exhbts are: https://alex.exhbt.co.uk, or /p/alex in development. Null with no username yet. */
   liveBase: string | null;
+  /** The address kept for somebody whose plan has no public page (decision 0016), as maya.exhbt.co.uk. */
+  keptHost?: string;
   /** Hidden from the portfolio's home page by the person (decision 0014): still live at its own link. Absent means false. */
   hiddenOnPortfolio?: boolean;
   owner: Owner;

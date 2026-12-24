@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { getCurrentUser } from "@/lib/auth";
 import { loadAiVersion, loadDraftSource, saveAiVersion } from "@/lib/draft-tools";
+import { fitted } from "@/lib/ai/draft-fit";
 import { draftTargets } from "@/lib/ai/draft-targets";
 import { FIGURE_KINDS, FigureBoxSchema, normaliseDoc, type Section } from "@/lib/exhbt/blocks";
-import { graphsAsDrafted, mergeUnverified } from "@/lib/exhbt/draft-blocks";
+import { asDrafted, blocksOf, graphsAsDrafted, mergeUnverified } from "@/lib/exhbt/draft-blocks";
 import { formatOf, fromWorkOf } from "@/lib/exhbt/formats";
 import { withMoreImages, withWorkVisual } from "@/lib/exhbt/sections";
 import { checkedAgainst, sourcesOf, withNewNumbers, withSources } from "@/lib/exhbt/numbers";
@@ -131,6 +132,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     // Only those that went on are counted and attached here; the draft attached every uploaded file already.
     extra = own.filter((f) => next.sections.some((s) => s.kind === "image" && s.fileId === f));
   }
+  // The caption can take a draft past the page's words again. What the AI wrote then gives way once more, and only while nobody has typed in it.
+  const placed = next;
+  if (asDrafted(doc, ai)) next = fitted(next);
 
   // The caption is the AI's words on the page, so its numbers get the draft's check
   // (lib/exhbt/verify.ts): any not in the person's material is flagged in the editor to confirm.
@@ -146,13 +150,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!(await store.saveExhbtDraft(id, user.id, checked))) return fail("Project not found.", 404);
   // The graphs the figure took the place of are kept with the AI version, beside what is there, so the
   // editor can offer them back (decision 0026). Nothing reads them yet. A failure here loses nothing on the page.
-  if (result.removed.length || sources.length) {
+  if (result.removed.length || sources.length || next !== placed) {
     try {
       const { unread, ...latest } = await loadAiVersion(user.id, id);
       const numbers = withSources(latest.numbers, sources, notFound);
       const graphs = [...(latest.graphs ?? []), ...result.removed.map((s) => s.chart)];
       // One that couldn't be read just now is left as it is: saved over, the rest of it would be lost.
-      if (!unread) await saveAiVersion(user.id, id, { ...latest, ...(graphs.length ? { graphs } : {}), ...(numbers ? { numbers } : {}) });
+      if (!unread) await saveAiVersion(user.id, id, { ...latest, ...(next !== placed ? { blocks: blocksOf(next) } : {}), ...(graphs.length ? { graphs } : {}), ...(numbers ? { numbers } : {}) });
     } catch (e) {
       console.error("ai version graphs save failed", (e as Error).message);
     }

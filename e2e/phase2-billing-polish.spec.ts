@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import Stripe from "stripe";
 import { ENTITLEMENTS, JOB_LINKS_LIVE, ORIGINALITY_CHECK_LIVE, PLAN_NAMES, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
+import { asItWas } from "./as-it-was";
 import { ADD, DRAFT_WITH_AI } from "./add-exhbt";
 import { openPublishSheet, signInAs, startFromScratch } from "./editor";
 import { uniqueBytes } from "./unique-bytes";
@@ -99,6 +100,7 @@ test.describe("Upgrade at the point of need", () => {
 
 test.describe("Pricing with Phase 2 on", () => {
   test("three plans with prices from entitlements, Choose buttons, and nothing unbuilt in a plan's list", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/pricing");
     for (const tier of [PLAN_NAMES.free, PLAN_NAMES.premium, PLAN_NAMES.max]) {
       await expect(page.getByRole("heading", { level: 2, name: tier, exact: true })).toBeVisible();
@@ -125,6 +127,7 @@ test.describe("Pricing with Phase 2 on", () => {
   });
 
   test("the home page plan cards sell the paid plans too", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/");
     const section = page.locator("section", { has: page.getByRole("heading", { name: "Free to start" }) });
     for (const p of ["premium", "max"] as const) {

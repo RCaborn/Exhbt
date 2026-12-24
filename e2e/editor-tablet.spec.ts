@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "./editor-test";
 import { FORMAT_RULES } from "../lib/exhbt/formats";
 import { labelOf } from "../components/exhbt-editor/labels";
-import { atRest, coveredControls, docNow, field, finger, flowChipsNearWords, frame, grip, offered, openTiming, pageOrder, plusClashes, READY, settle, smallPresses, textbox, toolbarClashes, typeIn, undoLabel, waitLive } from "./page-editor";
+import { atRest, coveredControls, docNow, field, finger, flowChipsNearWords, frame, grip, gripBox, offered, openTiming, pageOrder, plusClashes, READY, settle, smallPresses, textbox, toolbarClashes, typeIn, undoLabel, waitLive } from "./page-editor";
 
 /*
  * The editor on a tablet (decision 0026, "The chrome"; docs/briefs/edit-on-page/r3-l-phone.md), on the
@@ -364,7 +364,7 @@ test("a 260ms press on a tile's grip, in its corner, picks the picture up where 
     await grip(page, id).evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(300);
     // The grip is in the tile's own top right corner.
-    const g = (await grip(page, id).boundingBox())!;
+    const g = await gripBox(page, id);
     const t = (await frame(page, id).boundingBox())!;
     expect(g.y).toBeGreaterThanOrEqual(t.y);
     expect(g.x + g.width).toBeLessThanOrEqual(t.x + t.width);

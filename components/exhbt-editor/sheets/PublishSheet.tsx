@@ -27,6 +27,7 @@ import { noteSaved } from "../pending";
 import { useNumberSources } from "../draft-tools";
 import { useDoc, useStore } from "../store";
 import { Sheet } from "../ui/Sheet";
+import { PublishGraphs } from "../figures/graph/PublishGraphs";
 import { setLive, useLive } from "./live";
 import { useShowMe } from "./paths";
 import "../css/sheets.css";
@@ -202,7 +203,7 @@ function PublishBody() {
     if (env.portfolioFirst) {
       return (
         <div className="xe-sheet-finish">
-          <FreeFinishSaved portfolioHref={portfolioAt} paymentsOpen={paymentsOpen} />
+          <FreeFinishSaved portfolioHref={portfolioAt} paymentsOpen={paymentsOpen} host={env.keptHost} />
         </div>
       );
     }
@@ -264,6 +265,7 @@ function PublishBody() {
       {(!base || (!published && !result?.ok)) && <WhereItGoes liveBase={base} hidden={hidden} className="text-graphite" />}
       {first && <FixLine count={issues.all.length} onShow={() => showMe(first.path as FieldPath)} />}
       <NumbersToCheck onLast={(box) => focusOn(box?.closest("dialog")?.querySelector<HTMLElement>("h2"))} />
+      <PublishGraphs first={!published && !live.publishedAt && !result?.ok} />
       {/* What the layout usually has and this page lacks (decision 0032): advice, said where the page is reviewed. It stops nothing. */}
       <Suggestions onPick={(path) => showMe(path)} />
       <label className="flex items-start gap-3">
@@ -333,7 +335,7 @@ function NumbersToCheck({ onLast }: { onLast?: (root: HTMLElement | null) => voi
  * bar says, "Saving…", and after a failed save "Not saved. Kept in this browser." and why, with Retry (or, after the
  * site was updated, the reload the bar asks for), so nobody is told their work is saved before it is.
  */
-function FreeFinishSaved({ portfolioHref, paymentsOpen }: { portfolioHref: string; paymentsOpen: boolean }) {
+function FreeFinishSaved({ portfolioHref, paymentsOpen, host }: { portfolioHref: string; paymentsOpen: boolean; host?: string }) {
   const { save: saveAtom } = useRuntime();
   const { status, flush } = useSave();
   useEffect(() => {
@@ -346,7 +348,7 @@ function FreeFinishSaved({ portfolioHref, paymentsOpen }: { portfolioHref: strin
     heading: !failed ? "Saving…" : stale ? STALE_EDITOR : `Not saved. Kept in this browser.${status.error ? ` ${status.error}` : ""}`,
     action: !failed ? undefined : stale ? { label: "Reload", run: () => window.location.reload() } : { label: "Retry", run: () => void flush(), danger: true },
   };
-  return <FinishPanel words={freeFinish({ portfolioHref, upgradeHref: "/account/billing", paymentsOpen })} save={save} />;
+  return <FinishPanel words={freeFinish({ portfolioHref, upgradeHref: "/account/billing", paymentsOpen, host })} save={save} />;
 }
 
 /**

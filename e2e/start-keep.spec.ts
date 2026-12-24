@@ -161,6 +161,14 @@ test("a browser that won't keep a File keeps its bytes, and one that keeps nothi
   expect(await putFile(page, "b")).toBe(false);
 });
 
+test("a File that can't be read, as Safari's can't once its page begins to leave, isn't taken for a browser that holds none", async ({ page }) => {
+  await open(page, null, () => {
+    Blob.prototype.arrayBuffer = () => Promise.reject(new DOMException("The operation was aborted.", "AbortError"));
+  });
+  expect(await page.evaluate(() => window.files.holdsFiles())).toBe(true);
+  expect(await putFile(page, "a")).toBe(false);
+});
+
 test("two tabs: the newer one stops the older, which writes nothing until Use this tab. Clearing one clears both", async ({ page, context }) => {
   await open(page);
   await write(page, "Priya");

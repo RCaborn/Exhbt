@@ -56,8 +56,8 @@ export function swapRequest(ctx: SwapContext) {
 
   return {
     model: AI_MODEL,
-    // A ceiling, not a cost (npm run measure:ai, 23 Nov 2026): a swap used up to 799 tokens, 80% of the old 1,000.
-    max_tokens: 3000,
+    // A ceiling, not a cost (npm run measure:ai, 24 Dec 2026): a swap used up to 1,015 tokens, most of them thinking.
+    max_tokens: 4000,
     output_config: SWAP_OUTPUT_CONFIG,
     system: SYSTEM,
     messages: [
@@ -149,9 +149,8 @@ export function ideasRequest(ctx: IdeasContext) {
   const skills = (roadmap.skillMap ?? []).map((s) => `${s.skill} (needed ${s.needed}, current ${s.current})`);
   return {
     model: AI_MODEL,
-    // A ceiling, not a cost (npm run measure:ai, 23 Nov 2026): one heavy run thought for 575 tokens
-    // and used 1,173 in all, 78% of the old 1,500.
-    max_tokens: 4000,
+    // A ceiling, not a cost (npm run measure:ai, 24 Dec 2026): one run thought for 1,300 tokens and used 1,862 in all.
+    max_tokens: 6000,
     output_config: IDEAS_OUTPUT_CONFIG,
     system: IDEAS_SYSTEM,
     messages: [

@@ -6,7 +6,7 @@ import { FootLinks } from "@/components/brand/FootLinks";
 import { Logo } from "@/components/brand/Logo";
 import type { JobEdit } from "@/components/portfolio/job-ctx";
 import { FOOT_LINK, ProjectCard } from "@/components/portfolio/PortfolioHome";
-import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
+import { lookAttrs, printStyle, themeStyle } from "@/components/portfolio/themeFonts";
 import { AUTO, PhraseSentence } from "@/components/portfolio/jobs/PhraseSentence";
 import type { DrawTile } from "@/components/portfolio/tiles/tile-ctx";
 import type { JobLinkItem, LoadedJobLink } from "@/lib/job-links";
@@ -64,10 +64,12 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
   const heading = [link.company, link.roleTitle].map((s) => s.trim()).filter(Boolean).join(" · "); // non-breaking space keeps the "·" on the company's line
   const intro = link.intro.split(/\n{2,}/).filter((p) => p.trim());
   const corners = theme.photo === "round" ? "rounded-full" : "rounded-[var(--pf-radius-lg)]";
+  const paper = printStyle(theme);
   const face = "size-20 @3xl:size-28";
 
   return (
     <div data-job-page {...lookAttrs(theme)} style={themeStyle(theme)} className="@container min-h-svh bg-[var(--pf-ground)] text-[color:var(--pf-ink)]">
+      {paper && <style>{paper}</style>}
       {matches.length > 0 && (
         <style href="exhbt-job-phrases" precedence="medium">
           {PHRASES}
@@ -126,7 +128,7 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
                       { id: it.id, index: i, count: items.length, title: it.project.title, className: "flex flex-col gap-3" },
                       <>
                         {/* Inert while editing: a press on the card reaches the editor's frame, not the link. */}
-                        <ProjectCard project={it.project} inert />
+                        <ProjectCard project={it.project} theme={theme} inert />
                         {about ? <Mentions match={it.match} /> : <Reason reason={it.reason} />}
                       </>,
                     )}
@@ -134,7 +136,7 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
                 ))
               : items.map((it) => (
                   <li key={it.id} data-card={it.id} className="flex flex-col gap-3">
-                    <ProjectCard project={it.project} />
+                    <ProjectCard project={it.project} theme={theme} />
                     {about && <Mentions match={it.match} />}
                     {!about && it.reason.trim() && (
                       <p data-reason className="px-1 text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">

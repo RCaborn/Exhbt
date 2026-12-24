@@ -70,6 +70,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const [profile, exhbts] = plan === "free" && open ? await Promise.all([store.getPortfolioProfile(user.id), store.listExhbts(user.id)]) : [null, []];
   const newThemes = (await themesHere()).on;
   const paidNow = status === "success" && (plan === "premium" || plan === "max");
+  // A link kept on Free (decision 0016) is theirs already, so nobody is asked to choose one twice.
+  const named = profile?.username ?? (paidNow ? (await store.getPortfolioProfile(user.id)).username : null);
 
   return (
     <Page title="Billing" back={{ href: "/account", label: "Account" }}>
@@ -91,7 +93,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </div>
       )}
       {paidNow ? (
-        <Notice status="success" title={`You're on ${PLAN_NAMES[plan]}. Next: choose your address, then publish.`} />
+        <Notice status="success" title={`You're on ${PLAN_NAMES[plan]}. Next: ${named ? "publish your projects" : "choose your address, then publish"}.`} />
       ) : (
         message && <Notice status={status === "success" ? "success" : status === "error" ? "error" : "info"} title={message} />
       )}
@@ -102,7 +104,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       )}
 
       {plan === "free" && open && (
-        <PageSection id="online" title="Put your exhbt online" lead="This is your page at the address you would get. Choose a plan below to publish it.">
+        <PageSection id="online" title="Put your exhbt online" lead={`This is your page at ${named ? "your address" : "the address you would get"}. Choose a plan below to publish it.`}>
           <PortfolioPreview
             host={portfolioHost(profile?.username || "name")}
             name={profile?.name ?? ""}
@@ -205,8 +207,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             </form>
           )}
           <p className="mt-6 text-sm text-graphite">
-            If you move to a smaller plan, nothing is deleted. Your exhbt shows your first projects in the order you
-            set, up to the new plan&rsquo;s limit, and the rest stay in your account to publish again if you upgrade.
+            If you move to a smaller plan, nothing is deleted. Your exhbt shows as many published projects as that plan
+            allows, in your order. On {PLAN_NAMES.free} it isn&rsquo;t public, so your address stops opening until
+            you&rsquo;re back on {PLAN_NAMES.premium} or {PLAN_NAMES.max}.
           </p>
         </PageSection>
       )}

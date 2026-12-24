@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { cleanStart, newStart, startReducer, whoOf, type KeptStart, type StartAction } from "../lib/start/state";
 import type { StartState } from "../lib/start-types";
-import { priceEach } from "../lib/entitlements";
+import { ENTITLEMENTS, PLAN_NAMES, priceEach } from "../lib/entitlements";
 import { makePdf } from "./doc-fixtures";
 import { uniqueEmail } from "./helpers";
 import { axe, connection, fits, go, heading, kept, open, openOn, PHONE, problem, ready, SIZES, switchOn, uniqueLink, wall } from "./start";
@@ -148,6 +148,15 @@ for (const [on, viewport] of SIZES) {
       await page.getByRole("button", { name: "Add your first project" }).click();
       await expect(page.getByRole("heading", { name: "Add one piece of work" })).toBeVisible();
     });
+
+    test("with nothing to add, their exhbt is still one press away, and the answers are finished with", async ({ page }) => {
+      await openOn(page, said("Alex McNeil", true));
+      await chooseLink(page, uniqueLink("seen"));
+      await expect(page.getByRole("heading", { name: "Your exhbt has a start, Alex" })).toBeVisible({ timeout: 60_000 });
+      await page.getByRole("button", { name: "See my exhbt" }).click();
+      await expect(page).toHaveURL(/\/portfolio$/, { timeout: 60_000 });
+      expect(await kept(page)).toBeNull();
+    });
   });
 }
 
@@ -276,12 +285,22 @@ test("somebody whose free draft is used is told before anything is sent", async 
   // The draft goes, and then the project it made.
   const res = await page.request.post("/api/exhbts/draft", { data: { text: WORDS.join(" "), buildId: crypto.randomUUID() } });
   expect(res.ok()).toBe(true);
-  const s = await state(page);
-  expect(s.draft.ok).toBe(false);
+  // The plan is full as well, so a file couldn't be kept for later: that is what they are told, not when a draft frees up.
+  expect((await state(page)).draft).toMatchObject({ ok: false, why: "room" });
   await openOn(page, said("Alex McNeil"));
   await expect(page.locator(".start-go")).toBeVisible();
-  await expect(page.locator("#start-q")).toHaveText(/You already have a project on Free|Your free draft|Add work later/);
+  await expect(page.locator("#start-q")).toHaveText(`You already have a project on ${PLAN_NAMES.free}`);
   await axe(page, "no draft left");
+});
+
+test("somebody whose plan is full is told how many projects it holds", async ({ page }) => {
+  const [name, n] = [uniqueLink("full"), ENTITLEMENTS.premium.exhbts];
+  await page.request.get(`/dev/portfolio?username=${name}&plan=premium&count=${n}`, { maxRedirects: 0 });
+  await page.request.get(`/auth/dev?email=${name}@example.com&next=/account`, { maxRedirects: 0 });
+  expect(await state(page)).toMatchObject({ projects: n, draft: { ok: false, why: "room" } });
+  await openOn(page, said("Alex McNeil"));
+  await expect(page.locator("#start-q")).toHaveText(`You already have ${n} projects on ${PLAN_NAMES.premium}`);
+  await expect(page.locator(".start-go")).toHaveText("Open my exhbt");
 });
 
 test("with the free draft used and room left, the file they had added is saved as a project to write up", async ({ page }) => {

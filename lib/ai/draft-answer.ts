@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { formatLimits, LIMITS, SCHEMA_VERSION, withHighlight, wordCount, words, type ExhbtDoc, type FlowStep, type Section } from "@/lib/exhbt/blocks";
+import { formatLimits, LIMITS, SCHEMA_VERSION, withHighlight, words, type ExhbtDoc, type FlowStep, type Section } from "@/lib/exhbt/blocks";
 import { CLASSIC_FORMATS, FORMATS, isFormat } from "@/lib/exhbt/formats";
 import { CLASSIC_REASONS, LAYOUT_REASONS } from "@/lib/exhbt/drafted";
 import { CHART_KINDS, hasData, type Chart } from "@/lib/exhbt/charts";
@@ -7,6 +7,7 @@ import { emphasisRuns, unmarked } from "@/lib/exhbt/emphasis";
 import { pullquoteFrom, referencesFrom, roleFrom, saidIn, sourcesFrom } from "@/lib/exhbt/references";
 import { claimSaid, sentenceSaid, turnSaid } from "@/lib/exhbt/said";
 import { draftTurn } from "@/lib/exhbt/story";
+import { fitted } from "./draft-fit";
 import { DRAFT_TARGETS, draftTargets } from "./draft-targets";
 
 /**
@@ -359,28 +360,6 @@ function storySteps(d: Draft, flow: FlowStep[], source: string): FlowStep[] {
 }
 
 /**
- * The page inside its words, so a new draft can be published: every word counts, opened or not (decision 0053). The
- * longest of the steps' sentences goes first, whole. Nothing else is touched, and no sentence is ever cut.
- */
-function withinWords(doc: ExhbtDoc): ExhbtDoc {
-  let out = doc;
-  while (wordCount(out) > LIMITS.totalWords) {
-    const longest = out.flow.reduce((at, s, i) => (words(s.said ?? "") > words(out.flow[at]?.said ?? "") ? i : at), -1);
-    if (longest < 0) return out;
-    out = {
-      ...out,
-      flow: out.flow.map((s, i) => {
-        if (i !== longest) return s;
-        const rest = { ...s };
-        delete rest.said;
-        return rest;
-      }),
-    };
-  }
-  return out;
-}
-
-/**
  * The model's strings as an ExhbtDoc, trimmed to the block counts. Nothing is cut to a number of
  * words: the AI is asked to write each part to its target (draftTargets, decision 0030), and only the
  * page's 200 words limit what can be published. Counts are clamped so the layout holds.
@@ -464,7 +443,7 @@ export function toDoc(answer: Draft, source: string): ExhbtDoc {
   // A tile's words, kept only where the material says them (decision 0050). The line isn't the result said twice.
   const result = claimSaid(source, d.result ?? "", L.tile.resultWords);
   const line = claimSaid(source, d.line ?? "", L.tile.lineWords);
-  return withinWords({
+  return fitted({
     schemaVersion: SCHEMA_VERSION,
     // Only when it isn't a case study, so a case-study draft is the same doc as before layouts.
     ...(f === "case-study" ? {} : { format: f }),

@@ -6,11 +6,14 @@ import { field, KEY, kept, open, PHONE, put, answers } from "./start";
 
 /*
  * Home under its first screen, and the ads page (decision 0051). The switches are this browser's own cookies, but the graphs'
- * is the server's variable, so what they change is looked at on /dev/front/home, which has them on.
+ * and the story's are the server's variables, so what they change is looked at on /dev/front/home, which has them on. How
+ * the story itself stands there is e2e/front-story.spec.ts's.
  */
 
 const LAPTOP = { width: 1440, height: 900 };
 const PARTS = "/dev/front/home";
+/** The graphs without the story: today's steps, over the winter. */
+const STEPS = `${PARTS}?story=off`;
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function switches(page: Page, on: { start?: boolean; themes?: boolean } = {}) {
@@ -93,7 +96,7 @@ for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320
             }
         }
         // Words that lie over a picture, or in one, keep clear of each other and inside it.
-        const groups: [string, string][] = [[".front-dates", "li, .front-dates-year, .front-dates-gap"], [".front-winter", ".front-winter-words > span, .front-winter-days > span"], [".front-plot", ":scope > span"], [".front-pane", ".front-pane-name b:first-child, .astryx-button"], [".front-look-who", ".front-look-round, .front-look-name"], [".front-look-top", "span"], [".front-example-bar", "p, a"]];
+        const groups: [string, string][] = [[".front-dates", "li, .front-dates-year, .front-dates-gap"], [".front-chart-pair", ":scope > span, b, em"], [".front-winter", ".front-winter-words > span, .front-winter-days > span"], [".front-plot", ":scope > span"], [".front-pane", ".front-pane-name b:first-child, .astryx-button"], [".front-look-who", ".front-look-round, .front-look-name"], [".front-look-top", "span"], [".front-example-bar", "p, a"]];
         for (const [where, what] of groups)
           for (const g of document.querySelectorAll(where)) {
             const all = [...g.querySelectorAll(what)].filter((e) => e.checkVisibility()).map((e) => ({ t: e.textContent!.trim(), r: box(e) }));
@@ -119,7 +122,7 @@ for (const [on, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as const
     test.use({ viewport, hasTouch: viewport === PHONE });
 
     test("the CV's line runs into the project's first step", async ({ page }) => {
-      await page.goto(PARTS);
+      await page.goto(STEPS);
       const at = await page.evaluate(() => {
         const box = (s: string) => {
           return document.querySelector(s)!.getBoundingClientRect();
@@ -140,9 +143,9 @@ for (const [on, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as const
     });
 
     test("what was found stands clear of its graph, with the graphs on or off", async ({ page }) => {
-      for (const path of ["/", PARTS]) {
+      for (const path of ["/", STEPS, PARTS]) {
         await page.goto(path);
-        const gap = await page.locator(".front-said .front-found").evaluate((h) => h.nextElementSibling!.getBoundingClientRect().top - h.getBoundingClientRect().bottom);
+        const gap = await page.locator(".front-said :is(.front-found, .st-f)").evaluate((h) => (document.querySelector(".front-said .front-winter") ?? h.nextElementSibling!).getBoundingClientRect().top - h.getBoundingClientRect().bottom);
         expect(gap, path).toBeGreaterThan(12);
       }
     });

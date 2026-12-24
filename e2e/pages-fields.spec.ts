@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
 import { createStore } from "../components/exhbt-editor/store-core";
 import { cardOf } from "../components/editor/model";
@@ -288,6 +289,10 @@ for (const which of STORES) {
       const id = await s.store.createExhbt(userId, emptyDoc());
       const tiles = process.env.EXHBT_TILES;
       process.env.EXHBT_TILES = "on";
+      // There is no request here, so no browser has said otherwise in a cookie (lib/pages-switch-server.ts asks for one).
+      const headers = createRequire(__filename)("next/headers") as { cookies: () => Promise<{ get: () => undefined }> };
+      const { cookies } = headers;
+      headers.cookies = async () => ({ get: () => undefined });
       try {
         const before = await s.store.getOwnPortfolioProfile(userId);
         await hangFirst(userId, id);
@@ -299,6 +304,7 @@ for (const which of STORES) {
         await hangFirst(userId, second);
         expect((await s.store.getOwnPortfolioProfile(userId)).layout.hang).toEqual({ size: { [id]: 4 }, shows: {} });
       } finally {
+        headers.cookies = cookies;
         if (tiles === undefined) delete process.env.EXHBT_TILES;
         else process.env.EXHBT_TILES = tiles;
       }
