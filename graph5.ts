@@ -213,8 +213,9 @@ const fills = (p: Copied): boolean => p.kind === "whole" && p.rows.every((r) => 
  */
 function whole(p: Copied, paper: Paper, material: Material, misses: Misses): { every?: Checked; plain?: Copied } | null {
   if (p.kind === "cloud" || p.kind === "dates" || p.kind === "lines") return null; const held = new Set([...p.across.map((a) => a.name), ...p.rows.map((r) => r.name)].map(low)), more = (parts: string[]) => p.kind !== "pairs" || parts.some((n) => !held.has(low(n)));
-  const w = safe(misses, "the whole", () => wholeOf(p, material), null), g = w ? safe(misses, "the whole", () => asWhole(p, w, material), null) : null; if (w && g && more(g.data?.cols.find((c) => c.name === g.recipe.x)?.levels ?? [])) return { every: g };
-  const q = safe(misses, "the whole", () => wholeIn(p, material), null), l = q ? led(q, p) : null; if (l && more(l.across.map((a) => a.name))) return { plain: l }; if (fills(p)) { const own = led(p, p); if (own) return { plain: own }; } return null;
+  const w = safe(misses, "the whole", () => wholeOf(p, material), null), g = w ? safe(misses, "the whole", () => asWhole(p, w, material), null) : null; if (w && g && (p.kind !== "shares" || p.rows.every((r) => w.wholes.length > 1 && (g.data?.cols.find((c) => c.name === g.recipe.by)?.levels ?? []).some((n) => low(n) === low(r.name)))) && more(g.data?.cols.find((c) => c.name === g.recipe.x)?.levels ?? [])) return { every: g };
+  /* "261 of 8,823" has its whole already: how-to posts' share of all the clicks is another thing. */ const apart = (names: string[]) => p.kind !== "shares" || p.rows.every((r) => names.some((n) => low(n) === low(r.name)));
+  const q = safe(misses, "the whole", () => wholeIn(p, material), null), l = q && apart(q.rows.map((r) => r.name)) ? led(q, p) : null; if (l && more(l.across.map((a) => a.name))) return { plain: l }; if (fills(p)) { const own = led(p, p); if (own) return { plain: own }; } return null;
 }
 
 /** Everything about one project's graph. `second` is the model's answer to the one follow-up, when there was one, and `looked` the second look's, when it was made. */

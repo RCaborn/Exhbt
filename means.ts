@@ -106,6 +106,7 @@ function sample(g: Checked, a: Around): string | null {
 
 /* ---------------- the check ---------------- */
 
+const askFor = (title: string): string => `Which columns of your files show \u201c${squash(title).replace(/[.]$/, "")}\u201d?`;
 /** Every rule the finished picture breaks. None, and it may go on the page. */
 export function means(g: Checked, a: Around = {}): Fault[] {
   const out: Fault[] = [], r = g.recipe, { p } = a, title = fill(r.title, r), add = (rule: Rule, what: string, ask?: string) => { out.push({ rule, what, ...(ask ? { ask } : {}) }); }, at = WIDTHS.map((w) => textOn(g, w)), wide = at.at(-1)!;
@@ -121,10 +122,10 @@ export function means(g: Checked, a: Around = {}): Fault[] {
   const e = exceptionIn(title), names = [...wide.all, ...Object.values(r.names), ...(r.note ? [fill(r.note, r)] : [])].join(" "); if (e && !has(names, e.words) && p && p.rows.length > 2) add("M5", `the title sets "${e.whole}" apart, and nothing on the picture is called that`, `Which ${p.rowIs || "one"} is \u201c${e.whole}\u201d?`);
   const f = p ? fieldOf(p) : null; if (p && f && p.kind !== "dates") { const seen = at.map((t) => letters(t.all.join(""))); for (const i of new Set(masked(f, title).ents.filter((q) => q.of === "row" && q.ks.length === 1).map((q) => q.ks[0]!))) { const n = letters(p.rows[i]!.name.replace(/\([^)]*\)/g, " ")), first = letters(p.rows[i]!.name.split(/\s+/).slice(0, 1).join("")); if (p.rows.length > 1 && p.kind !== "whole" && !seen.every((s) => s.includes(n) || first.length > 1 && s.includes(first))) add("M5", `the title names ${p.rows[i]!.name}, and it has no name on the picture`); } }
   // Code's own pick has a title of its own, so it's held to the one the answer gave.
-  const told = r.origin === "code" ? a.title ?? "" : title, subject = content(e && told === title ? title.slice(0, title.length - e.whole.length) : told), shown = content(`${names} ${wide.said.join(" ")} ${rowsOf(g).cols.flatMap((c) => c.levels ?? []).slice(0, 60).join(" ")}`); if (subject.length > 1 && r.form !== "dated" && !subject.some((w) => shown.some((x) => same(x, w)))) add("M5", `the title is about ${subject.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`);
-  if (a.file && a.file.y.length && a.title) { const on = r.y.map((y) => y.toLowerCase()), missing = a.file.y.filter((y) => !on.includes(y.toLowerCase())); if (missing.length === a.file.y.length && !a.file.y.some((y) => r.x?.toLowerCase() === y.toLowerCase())) add("M5", `${a.file.y.join(" and ")} was asked for, and the picture is of ${r.y.map((y) => r.names[y] ?? y).join(" and ")}`); }
+  const told = r.origin === "code" ? a.title ?? "" : title, subject = content(e && told === title ? title.slice(0, title.length - e.whole.length) : told), shown = content(`${names} ${wide.said.join(" ")} ${rowsOf(g).cols.flatMap((c) => c.levels ?? []).slice(0, 60).join(" ")}`); if (subject.length > 1 && r.form !== "dated" && !subject.some((w) => shown.some((x) => same(x, w)))) add("M5", `the title is about ${subject.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`, askFor(told));
+  if (a.file && a.file.y.length && a.title) { const on = r.y.map((y) => y.toLowerCase()), missing = a.file.y.filter((y) => !on.includes(y.toLowerCase())); if (missing.length === a.file.y.length && !a.file.y.some((y) => r.x?.toLowerCase() === y.toLowerCase())) add("M5", `${a.file.y.join(" and ")} was asked for, and the picture is of ${r.y.map((y) => r.names[y] ?? y).join(" and ")}`, askFor(a.title)); }
   // M7
-  const s = sample(g, a); if (s) add("M7", s);
+  const s = sample(g, a); if (s) add("M7", s, "Which numbers came out of it, one for each group? Copy them into a small table.");
   // M8
   if (p?.kind === "lines" && p.rows.length > 6) { const on = at.map((t) => { const all = letters(t.all.join("")); return p.rows.filter((q) => all.includes(letters(q.name))).length; }); if (Math.max(...on) > 6) add("M8", `${Math.max(...on)} names stand beside the lines`); }
   // M11
