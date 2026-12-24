@@ -43,7 +43,12 @@ function places(list: unknown[], file: string, problems: string[]): Found | null
   const areas = all.some((f) => obj(f.geometry) && /Polygon/.test(String(f.geometry.type)));
   // The place goes last, after what it is called, but inside the columns that are read.
   const put = own || cols.length <= READ_LIMITS.columns ? [...cols.slice(own ? 0 : where.length), ...(own ? [] : where)] : cols;
-  return tableOf(put, all.length, file, problems, areas && !own ? { notes: ["Each area's latitude and longitude are its middle."] } : {});
+  const lines = drawn(all.map((f) => f.geometry)); return tableOf(put, all.length, file, problems, { ...(lines.length ? { lines } : {}), ...(areas && !own ? { notes: ["Each area's latitude and longitude are its middle."] } : {}) });
+}
+/** Every line there is, an area's edge included, thinned evenly to what a drawing needs. */
+function drawn(shapes: unknown[]): number[][] {
+  const all: unknown[][] = [], take = (g: unknown, deep: number): void => { if (!obj(g) || deep > 4) return; if (g.type === "GeometryCollection" && Array.isArray(g.geometries)) { for (const q of g.geometries.slice(0, 50)) take(q, deep + 1); return; } const c = g.coordinates; if (!Array.isArray(c)) return; if (g.type === "LineString") all.push(c); else if (g.type === "MultiLineString" || g.type === "Polygon") all.push(...c.filter(Array.isArray)); else if (g.type === "MultiPolygon") for (const p of c) if (Array.isArray(p)) all.push(...p.filter(Array.isArray)); };
+  for (const g of shapes) take(g, 0); const most = [...all].sort((a, b) => b.length - a.length).slice(0, 2000), step = Math.max(1, Math.ceil(most.reduce((a, l) => a + l.length, 0) / 40_000)); return most.map((l) => l.filter((_, i) => i % step === 0 || i === l.length - 1).flatMap((p) => spot(p) ?? [])).filter((l) => l.length > 3);
 }
 type Spot = [number, number];
 const spot = (p: unknown): Spot | null => (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0] as number, p[1] as number] : null);
