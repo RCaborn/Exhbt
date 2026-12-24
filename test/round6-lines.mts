@@ -126,7 +126,11 @@ for (const [what, o, want] of [
 
 /* ---------------- 4. a share in the words, and a scale from zero ---------------- */
 /** The lowest number printed on the scale, or, where the numbers stand at their points, the start the page gives. */
-const from = (p: Pic): number => { const s = p.words.filter((q) => q.scale && q.x < p.w * 0.2 && q.y < p.h - 60).map((q) => Number(q.t.replace(/[^\d.\u2212-]/g, "").replace("\u2212", "-"))).filter((v) => !Number.isNaN(v)), said = /(?:scale|It) starts at (?:£)?([\d.,]+)/.exec(p.said.join(". "))?.[1]; return said ? Number(said.replace(/,/g, "")) : s.length > 2 ? Math.min(...s) : 0; };
+const from = (p: Pic): number => {
+  // The lowest row of small words is what runs along the bottom, and everything over it at the left is the scale.
+  const low = Math.max(...p.words.filter((q) => q.scale).map((q) => q.y)), s = p.words.filter((q) => q.scale && q.x < p.w * 0.2 && q.y < low - 4).map((q) => Number(q.t.replace(/[^\d.\u2212-]/g, "").replace("\u2212", "-"))).filter((v) => !Number.isNaN(v)), said = /(?:scale|It) starts at (?:\u00a3)?([\d.,]+)/.exec(p.said.join(". "))?.[1];
+  return said ? Number(said.replace(/,/g, "")) : p.said.some((t) => /starts above zero/.test(t)) ? Math.min(...s) : s.length > 2 ? Math.min(...s) : 0;
+};
 for (const [what, o] of [
   ["a share in numbers", { title: "Open jars lost 12% of their honey's water in a month", measure: "Water in the honey, g", rowIs: "jar", steps: ["0", "1", "2", "3", "4"], rows: { Sealed: "75 74.8 74.5 74.4 74.1", Open: "75 72.6 70.1 68.2 66" }, strong: ["Open"] }],
   ["a third", { title: "Hens laid a third less by December", measure: "Eggs a day", rowIs: "flock", steps: ["Aug", "Sep", "Oct", "Nov", "Dec"], across: "Month", rows: { "Red hens": "90 84 77 68 60", "White hens": "71 70 68 69 67" }, strong: ["Red hens"] }],
@@ -158,6 +162,16 @@ for (const [what, o, says] of [
 ] as [string, Case, RegExp][]) for (const p of both(await made(o))) {
   const n = Object.keys(o.rows).length, dashed = p.lines.filter((l) => l.dashed), said = p.said.filter((t) => says.test(t)).length + p.words.filter((q) => says.test(q.t)).length;
   is(`5 must: ${what}: each line is dashed over the gap and nowhere else, at ${p.w}`, dashed.length === n && dashed.every((l) => (l.d.match(/M/g) ?? []).length === 1), of(p)); is(`5 must: ${what}: the dashed stretch keeps its line's shade, at ${p.w}`, dashed.map((l) => l.shade).sort().join() === [...new Set(p.lines.filter((l) => !l.dashed).map((l) => l.shade))].sort().join() || n === 1, of(p)); is(`5 must: ${what}: the page says it once, at ${p.w}`, said === 1, of(p));
+}
+/** Where the steps stand, from the left, and how many of them have their name under them. */
+const stand = (p: Pic): number[] => [...new Set(p.dots.flatMap((d) => d.at.map((q) => Math.round(q[0]))))].sort((a, b) => a - b), named = (p: Pic): number => { const low = Math.max(...p.words.filter((q) => q.scale).map((q) => q.y)), row = p.words.filter((q) => q.scale && q.y > low - 24); return new Set(row.filter((q) => q.x > 0).map((q) => Math.round(q.x))).size; };
+{
+  // The stretch is as long as what is missing, as long as no step loses its name by it.
+  for (const p of both(await made(parish(["1650–79", "1680–99", "1730–59", "1760–89", "1790–1819"])))) { const x = stand(p), r = (x[2]! - x[1]!) / (x[1]! - x[0]!); is(`5 must: 55 years take about twice the room of 25, at ${p.w}`, r > 1.9 && r < 2.5, `${x} ${of(p)}`); }
+  const mills: Case = { title: "Mills on the river shut once the canal came", measure: "Mills at work", rowIs: "river", steps: ["1801 to 1810", "1811 to 1820", "1851 to 1860", "1861 to 1870", "1871 to 1880"], across: "Years", rows: { Mills: "24 26 17 11 6" } };
+  for (const p of both(await made(mills))) is(`5 must not: every step keeps its name under it, at ${p.w}`, named(p) === 5, `${named(p)} ${of(p)}`);
+  for (const p of both(await made(parish(["1650–79", "1680–99", "1700–59", "1760–89"])))) { const x = stand(p), d = x.slice(1).map((v, i) => v - x[i]!); is(`5 must not: ranges of other lengths that follow on stay evenly apart, at ${p.w}`, Math.max(...d) - Math.min(...d) <= 1, `${x} ${of(p)}`); }
+  for (const p of both(await made(parish(["1650–79", "1680–99", "1730–59", "1760–89"], { note: ["Book lost from 1700 to 1729", "Upton", "1730–59"] })))) is(`5 must not: the page doesn't say again what the note says, at ${p.w}`, /Book lost/.test(p.all) && p.lines.some((l) => l.dashed) && !p.said.some((t) => /between 1699/.test(t)), of(p));
 }
 for (const [what, o] of [
   ["ranges that follow on", parish(["1650–79", "1680–99", "1700–29", "1730–59"])],

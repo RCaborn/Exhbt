@@ -97,26 +97,35 @@ export const noZero = (name: string, unit = ""): boolean => /^°|°[CF]\b|^(?:de
 /* ---------------- steps that are times, with one missing ---------------- */
 
 type Span = { a: number; b: number; from: string; to: string };
+/** `next`: how much later than the end of one step the next one starts when nothing is missing, a year or a week, or nothing where they share it. */
+type Spans = { l: Span[]; next: 0 | 1; ages?: boolean };
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], DASH = "\\s?(?:-|\\u2013|\\u2014|to)\\s?";
 /**
- * The places along the bottom where one step ends and the next starts later than it should: between 1643 and 1660, between week 8 and week 13.
- * Every step has to be a stretch of whole years, months, weeks or ages, so that where one ends and the next begins is certain. Distances and
- * money run on between their numbers, and "2011\u201312, 2013\u201314" may be two years each or one school year, so both are left alone.
+ * What each step along the bottom covers, where every one is a stretch of whole years, months, weeks or ages, so that where one ends and the next
+ * begins is certain. Distances and money run on between their numbers, and those are left alone.
  */
-export function holes(steps: readonly string[], axis: string): { after: number; from: string; to: string }[] {
-  if (steps.length < 2) return []; const t = steps.map((s) => s.trim().replace(/\s+/g, " ")), read = (one: (s: string, i: number) => Span | null): Span[] | null => { const l = t.map(one); return l.every((x): x is Span => !!x) ? l : null; };
+function spans(steps: readonly string[], axis: string): Spans | null {
+  if (steps.length < 2) return null; const t = steps.map((s) => s.trim().replace(/\s+/g, " ")), read = (one: (s: string, i: number) => Span | null): Span[] | null => { const l = t.map(one); return l.every((x): x is Span => !!x) ? l : null; };
   // What the numbers count, from the steps' own words or the name of the axis: "Weeks 1–4", "Age band", "Time, weeks". A distance run in a week is no week.
   const last = t.length - 1, WHOLE = "(weeks?|days?|months?|terms?|lessons?|sessions?|ages?|aged)", counted = (new RegExp(`\\b${WHOLE}\\b`, "i").exec(t.join(" ")) ?? new RegExp(`^${WHOLE}\\b`, "i").exec(axis.trim()) ?? new RegExp(`[\\s,(]${WHOLE}\\)?$`, "i").exec(axis.trim()))?.[1]?.toLowerCase().replace(/^(?:aged|ages)$/, "age").replace(/s$/, "");
-  const cut = (l: Span[], next: number) => l.flatMap((s, i) => { const n = l[i + 1]; return n && n.a > s.b + next ? [{ after: i, from: s.to, to: n.from }] : []; }), rising = (l: Span[]) => l.every((s, i) => s.b >= s.a && (!i || s.a > l[i - 1]!.a));
+  const met = (l: Span[]) => (l.some((s, i) => i > 0 && s.a === l[i - 1]!.b) ? 0 : 1), rising = (l: Span[]) => l.every((s, i) => s.b >= s.a && (!i || s.a > l[i - 1]!.a));
   // "2019/20" is one school or tax year.
-  const school = read((s) => { const m = /^(?:FY ?)?(\d{4})\/(\d{2}|\d{4})$/i.exec(s); return m && Number(m[2]!.slice(-2)) === (Number(m[1]) + 1) % 100 ? { a: Number(m[1]), b: Number(m[1]), from: s, to: s } : null; }); if (school) return rising(school) ? cut(school, 1) : [];
+  const school = read((s) => { const m = /^(?:FY ?)?(\d{4})\/(\d{2}|\d{4})$/i.exec(s); return m && Number(m[2]!.slice(-2)) === (Number(m[1]) + 1) % 100 ? { a: Number(m[1]), b: Number(m[1]), from: s, to: s } : null; }); if (school) return rising(school) ? { l: school, next: 1 } : null;
   const year = (s: string) => Number(s) >= 1000 && Number(s) <= 2100, whole = (a: number, b: number, from = String(a), to = String(b)): Span => ({ a, b, from, to });
   const years = read((s, i) => { const m = new RegExp(`^(\\d{4})${DASH}(\\d{4}|\\d{2})$`, "i").exec(s), open = i === last ? /^(?:from |since )?(\d{4})(?: ?(?:\+|on|onwards?|and (?:after|later)))$/i.exec(s) ?? /^(?:from|since) (\d{4})$/i.exec(s) : null, early = !i ? /^(?:before|up to|until) (\d{4})$/i.exec(s) : null; if (open && year(open[1]!)) return whole(Number(open[1]), 9999); if (early && year(early[1]!)) return whole(0, Number(early[1]) - (/^before/i.test(s) ? 1 : 0)); if (!m || !year(m[1]!)) return null; const a = Number(m[1]), b = m[2]!.length === 2 ? Number(`${m[1]!.slice(0, 2)}${m[2]}`) : Number(m[2]); return year(String(b)) && b > a ? whole(a, b) : null; });
-  if (years) return rising(years) ? cut(years, years.some((s, i) => i > 0 && s.a === years[i - 1]!.b) ? 0 : 1) : [];
+  if (years) return rising(years) ? { l: years, next: met(years) } : null;
   // "Jan–Mar", "Oct–Dec".
   const month = (s: string) => MONTHS.indexOf(s.slice(0, 3).toLowerCase()), name = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?", parts = read((s) => { const m = new RegExp(`^${name}${DASH}${name}$`, "i").exec(s), a = m ? month(m[1]!) : -1, b = m ? month(m[2]!) : -1; return m && a >= 0 && b >= 0 ? whole(a, b < a ? b + 12 : b, NAMES[a], NAMES[b]) : null; });
-  if (parts) { const l = parts.map((s) => ({ ...s })); for (let i = 1; i < l.length; i++) while (l[i]!.a <= l[i - 1]!.a) { l[i]!.a += 12; l[i]!.b += 12; } return l.at(-1)!.b - l[0]!.a < 12 ? cut(l, 1) : []; }
+  if (parts) { const l = parts.map((s) => ({ ...s })); for (let i = 1; i < l.length; i++) while (l[i]!.a <= l[i - 1]!.a) { l[i]!.a += 12; l[i]!.b += 12; } return l.at(-1)!.b - l[0]!.a < 12 ? { l, next: 1 } : null; }
   // "Weeks 1–4", "18–24" under "Age". A number of anything that isn't counted in whole ones could go on between them.
-  if (!counted) return []; const label = counted === "age" ? "" : `${counted} `, nums = read((s, i) => { const m = new RegExp(`^(?:[a-z]+ )?(\\d{1,3})${DASH}(\\d{1,3})(?: ?[a-z]+)?$`, "i").exec(s), open = i === last ? /^(?:[a-z]+ )?(\d{1,3})(?: ?\+|(?: [a-z]+)? (?:and|or) (?:over|older|above|more|later|after))$/i.exec(s) : null, early = !i ? /^(?:under|below) (\d{1,3})$/i.exec(s) : null; return open ? whole(Number(open[1]), 9999, `${label}${open[1]}`) : early ? whole(0, Number(early[1]) - 1, "", `${label}${Number(early[1]) - 1}`) : m && Number(m[2]) > Number(m[1]) ? whole(Number(m[1]), Number(m[2]), `${label}${Number(m[1])}`, `${label}${Number(m[2])}`) : null; });
-  if (!nums || !rising(nums)) return []; return nums.some((s, i) => i > 0 && s.a === nums[i - 1]!.b) ? cut(nums, 0) : cut(nums, 1).map((h) => (counted === "age" ? { ...h, from: `the ages of ${h.from}` } : h));
+  if (!counted) return null; const label = counted === "age" ? "" : `${counted} `, nums = read((s, i) => { const m = new RegExp(`^(?:[a-z]+ )?(\\d{1,3})${DASH}(\\d{1,3})(?: ?[a-z]+)?$`, "i").exec(s), open = i === last ? /^(?:[a-z]+ )?(\d{1,3})(?: ?\+|(?: [a-z]+)? (?:and|or) (?:over|older|above|more|later|after))$/i.exec(s) : null, early = !i ? /^(?:under|below) (\d{1,3})$/i.exec(s) : null; return open ? whole(Number(open[1]), 9999, `${label}${open[1]}`) : early ? whole(0, Number(early[1]) - 1, "", `${label}${Number(early[1]) - 1}`) : m && Number(m[2]) > Number(m[1]) ? whole(Number(m[1]), Number(m[2]), `${label}${Number(m[1])}`, `${label}${Number(m[2])}`) : null; });
+  return nums && rising(nums) ? { l: nums, next: met(nums), ages: counted === "age" } : null;
+}
+/**
+ * The places along the bottom where one step ends and the next starts later than it should: between 1643 and 1660, between week 8 and week 13.
+ * `at` is the middle of each step's own time, where every one has an end, so that a missing one can take the room it would have had.
+ */
+export function holes(steps: readonly string[], axis: string): { list: { after: number; from: string; to: string }[]; at: number[] | null } {
+  const t = spans(steps, axis), list = t ? t.l.flatMap((s, i) => { const n = t.l[i + 1]; return n && n.a > s.b + t.next ? [{ after: i, from: t.ages && t.next ? `the ages of ${s.to}` : s.to, to: n.from }] : []; }) : [];
+  return { list, at: t && t.l.every((s) => s.a > 0 && s.b < 9999) ? t.l.map((s) => (s.a + s.b) / 2) : null };
 }
