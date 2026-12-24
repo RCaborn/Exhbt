@@ -183,6 +183,9 @@ for (const [what, o, says] of [
   ["weeks", parish(["Weeks 1–4", "Weeks 5–8", "Weeks 13–16", "Weeks 17–20"]), /between weeks? 8 and (?:week )?13\b/i],
   ["ages", parish(["18–24", "25–34", "45–54", "55–64"], { across: "Age", title: "Older people reported fewer farm fires" }), /between (?:ages |the ages of )?34 and 45\b/],
   ["quarters of a year", parish(["Jan–Mar", "Apr–Jun", "Oct–Dec"]), /between June? and Oct(?:ober)?\b/],
+  ["days of a month", parish(["1–7 May", "8–14 May", "22–28 May", "29 May–4 June"], { across: "Dates" }), /between 14 May and 22 May\b/],
+  ["school weeks, with a holiday between", parish(["6–10 May", "13–17 May", "3–7 June", "10–14 June"], { across: "Dates" }), /between 17 May and 3 June\b/],
+  ["quarters of two years", parish(["Jul–Sep 2023", "Oct–Dec 2023", "Apr–Jun 2024", "Jul–Sep 2024"], { across: "Quarter" }), /between December 2023 and April 2024\b/],
   ["a line on its own", parish(["1650–79", "1680–99", "1730–59", "1760–89"], { rows: { Upton: "31 26 18 11" }, strong: [] }), /between 1699 and 1730\b/],
 ] as [string, Case, RegExp][]) for (const p of both(await made(o))) {
   const n = Object.keys(o.rows).length, dashed = p.lines.filter((l) => l.dashed), said = p.said.filter((t) => says.test(t)).length + p.words.filter((q) => says.test(q.t)).length;
@@ -200,6 +203,9 @@ const stand = (p: Pic): number[] => [...new Set(p.dots.flatMap((d) => d.at.map((
 }
 for (const [what, o] of [
   ["ranges that follow on", parish(["1650–79", "1680–99", "1700–29", "1730–59"])],
+  ["weeks of a month that follow on", parish(["1–7 May", "8–14 May", "15–21 May", "22–28 May"], { across: "Dates" })],
+  ["school weeks, with no figures at a weekend", parish(["6–10 May", "13–17 May", "20–24 May"], { across: "Dates" })],
+  ["quarters that follow on over a new year", parish(["Jul–Sep 2023", "Oct–Dec 2023", "Jan–Mar 2024", "Apr–Jun 2024"], { across: "Quarter" })],
   ["ranges that share a year", parish(["1650–1700", "1700–1750", "1750–1800"])],
   ["distances", parish(["0–150 m", "200–550 m", "600–900 m"], { across: "Distance along the lane" })],
   ["money", parish(["£0 to £99", "£150 to £299", "£300 to £499"], { across: "Rent" })],

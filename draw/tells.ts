@@ -128,11 +128,11 @@ export const noZero = (name: string, unit = ""): boolean => /^°|°[CF]\b|^(?:de
 /* ---------------- steps that are times, with one missing ---------------- */
 
 type Span = { a: number; b: number; from: string; to: string };
-/** `next`: how much later than the end of one step the next one starts when nothing is missing, a year or a week, or nothing where they share it. */
-type Spans = { l: Span[]; next: 0 | 1; ages?: boolean };
+/** `next`: how much later than the end of one step the next one starts when nothing is missing: a year or a week, nothing where they share it, or three days over a weekend. */
+type Spans = { l: Span[]; next: number; ages?: boolean };
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], DASH = "\\s?(?:-|\\u2013|\\u2014|to)\\s?";
 /**
- * What each step along the bottom covers, where every one is a stretch of whole years, months, weeks or ages, so that where one ends and the next
+ * What each step along the bottom covers, where every one is a stretch of whole years, months, days, weeks or ages, so that where one ends and the next
  * begins is certain. Distances and money run on between their numbers, and those are left alone.
  */
 function spans(steps: readonly string[], axis: string): Spans | null {
@@ -145,9 +145,18 @@ function spans(steps: readonly string[], axis: string): Spans | null {
   const year = (s: string) => Number(s) >= 1000 && Number(s) <= 2100, whole = (a: number, b: number, from = String(a), to = String(b)): Span => ({ a, b, from, to });
   const years = read((s, i) => { const m = new RegExp(`^(\\d{4})${DASH}(\\d{4}|\\d{2})$`, "i").exec(s), open = i === last ? /^(?:from |since )?(\d{4})(?: ?(?:\+|on|onwards?|and (?:after|later)))$/i.exec(s) ?? /^(?:from|since) (\d{4})$/i.exec(s) : null, early = !i ? /^(?:before|up to|until) (\d{4})$/i.exec(s) : null; if (open && year(open[1]!)) return whole(Number(open[1]), 9999); if (early && year(early[1]!)) return whole(0, Number(early[1]) - (/^before/i.test(s) ? 1 : 0)); if (!m || !year(m[1]!)) return null; const a = Number(m[1]), b = m[2]!.length === 2 ? Number(`${m[1]!.slice(0, 2)}${m[2]}`) : Number(m[2]); return year(String(b)) && b > a ? whole(a, b) : null; });
   if (years) return rising(years) ? { l: years, next: met(years) } : null;
-  // "Jan–Mar", "Oct–Dec".
-  const month = (s: string) => MONTHS.indexOf(s.slice(0, 3).toLowerCase()), name = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?", parts = read((s) => { const m = new RegExp(`^${name}${DASH}${name}$`, "i").exec(s), a = m ? month(m[1]!) : -1, b = m ? month(m[2]!) : -1; return m && a >= 0 && b >= 0 ? whole(a, b < a ? b + 12 : b, NAMES[a], NAMES[b]) : null; });
-  if (parts) { const l = parts.map((s) => ({ ...s })); for (let i = 1; i < l.length; i++) while (l[i]!.a <= l[i - 1]!.a) { l[i]!.a += 12; l[i]!.b += 12; } return l.at(-1)!.b - l[0]!.a < 12 ? { l, next: 1 } : null; }
+  // "Jan–Mar", "Oct–Dec 2023", "1–7 May", "28 Apr–4 May 2024", "May 1–7": whole months or whole days, where one end may leave to the other what they share.
+  const month = (t: string) => MONTHS.indexOf(t.slice(0, 3).toLowerCase()), name = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?", nth = "(\\d{1,2})(?:st|nd|rd|th)?";
+  const end = (t: string) => { const m = new RegExp(`^(?:${nth}(?: ${name})?|${name}(?: ${nth})?)(?:,? (\\d{4}))?$`, "i").exec(t.trim()), d = m?.[1] ?? m?.[4], n = m?.[2] ?? m?.[3]; return m ? { d: d ? Number(d) : null, m: n ? month(n) : null, y: m[5] ? Number(m[5]) : null } : null; };
+  const both = t.map((s) => { const m = new RegExp(`^(.+?)${DASH}(.+)$`, "i").exec(s), a = m && end(m[1]!), b = m && end(m[2]!); if (!a || !b || (a.d === null) !== (b.d === null) || a.d === null && (a.m === null || b.m === null)) return null; const m1 = a.m ?? b.m, m2 = b.m ?? a.m; return m1 === null || m2 === null ? null : { d1: a.d, d2: b.d, m1, m2, y1: a.y ?? (b.y === null ? null : m1 > m2 ? b.y - 1 : b.y), y2: b.y ?? a.y }; }), dated = both.every((x): x is NonNullable<typeof x> => !!x) ? both : null;
+  if (dated && dated.every((x) => (x.d1 === null) === (dated[0]!.d1 === null) && (x.y1 === null) === (dated[0]!.y1 === null))) {
+    // Without a year, a February of 29 days is one of a leap year, and a step that would go back is in the next year.
+    const days = dated[0]!.d1 !== null, bare = dated[0]!.y1 === null, any = dated.some((x) => x.m1 === 1 && x.d1 === 29 || x.m2 === 1 && x.d2 === 29) ? 2004 : 2001, at = (y: number | null, m: number, d: number | null) => (days ? Date.UTC(y ?? any, m, d!) / 864e5 : (y ?? any) * 12 + m), said = (y: number | null, m: number, d: number | null) => `${days ? `${d} ` : ""}${NAMES[m]}${!days && y !== null ? ` ${y}` : ""}`, turn = days ? 365 : 12;
+    const l = dated.map((x): Span => ({ a: at(x.y1, x.m1, x.d1), b: at(x.y2, x.m2, x.d2), from: said(x.y1, x.m1, x.d1), to: said(x.y2, x.m2, x.d2) })); if (bare) for (const [i, s] of l.entries()) { while (i && s.a <= l[i - 1]!.a) { s.a += turn; s.b += turn; } if (s.b < s.a) s.b += turn; }
+    const first = l[0]!.a - 1; for (const s of l) { s.a -= first; s.b -= first; }
+    // A school or a working week leaves out its weekend every time, and nothing is missing there.
+    const least = Math.min(...l.slice(1).map((s, i) => s.a - l[i]!.b)); return rising(l) && (!bare || l.at(-1)!.b - l[0]!.a < turn) ? { l, next: days && least > 1 && least <= 3 ? least : 1 } : null;
+  }
   // "Weeks 1–4", "18–24" under "Age". A number of anything that isn't counted in whole ones could go on between them.
   if (!counted) return null; const label = counted === "age" ? "" : `${counted} `, nums = read((s, i) => { const m = new RegExp(`^(?:[a-z]+ )?(\\d{1,3})${DASH}(\\d{1,3})(?: ?[a-z]+)?$`, "i").exec(s), open = i === last ? /^(?:[a-z]+ )?(\d{1,3})(?: ?\+|(?: [a-z]+)? (?:and|or) (?:over|older|above|more|later|after))$/i.exec(s) : null, early = !i ? /^(?:under|below) (\d{1,3})$/i.exec(s) : null; return open ? whole(Number(open[1]), 9999, `${label}${open[1]}`) : early ? whole(0, Number(early[1]) - 1, "", `${label}${Number(early[1]) - 1}`) : m && Number(m[2]) > Number(m[1]) ? whole(Number(m[1]), Number(m[2]), `${label}${Number(m[1])}`, `${label}${Number(m[2])}`) : null; });
   return nums && rising(nums) ? { l: nums, next: met(nums), ages: counted === "age" } : null;
