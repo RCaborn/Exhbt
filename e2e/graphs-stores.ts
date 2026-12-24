@@ -145,7 +145,7 @@ export function on(which: Which) {
     const r = which === "supabase" ? tables.get("exhbts")?.find((q) => q.id === id) : undefined, e = which === "memory" ? storeModule.memorySnapshot()?.exhbts.get(id) : undefined;
     return { working: r ? r.blocks : e?.doc, published: r ? r.published_blocks : e?.published };
   };
-  return { ...graphs, ...uploads, ...files, ...team, ...tools, isGraphRowsFile: storeModule.isGraphRowsFile, store, kept, raw };
+  return { ...graphs, ...uploads, ...files, ...team, ...tools, isGraphRowsFile: storeModule.isGraphRowsFile, putCopies: storeModule.setStoredCopiesForDevelopment, store, kept, raw };
 }
 export type Server = ReturnType<typeof on>;
 

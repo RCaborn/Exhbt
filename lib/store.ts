@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { forgetDevPassword } from "./passwords";
 import type { Project, Roadmap, RoadmapInput } from "./ai/schemas";
 import { sweepIpHashes, updatesWithout, withoutKeys, type KeyedEvent } from "./event-keys";
-import { normaliseDoc, publicDoc, validateForPublish, type ExhbtDoc } from "./exhbt/blocks";
+import { liveDoc, normaliseDoc, publicDoc, validateForPublish, type ExhbtDoc } from "./exhbt/blocks";
 import { isProtected } from "./exhbt/charts";
 import { fileIdsIn, looksLikeFileId, rowsFilesIn, withoutFiles } from "./exhbt/doc-files";
 import { thingsLeft } from "./exhbt/numbers";
@@ -947,7 +947,7 @@ function supabaseStore(): Store {
   };
   const copiesOf = async (id: string, userId: string) => {
     const row = check(await db.from("exhbts").select("blocks, published_blocks").eq("id", id).eq("user_id", userId).maybeSingle()) as Pick<ExhbtRow, "blocks" | "published_blocks"> | null;
-    return row && { doc: normaliseDoc(row.blocks), published: row.published_blocks ? normaliseDoc(row.published_blocks) : null };
+    return row && { doc: normaliseDoc(row.blocks), published: row.published_blocks ? liveDoc(normaliseDoc(row.published_blocks)) : null };
   };
   const storedProfile = async (userId: string): Promise<StoredProfile> => {
     const row = check(
@@ -2398,13 +2398,14 @@ type ExhbtRow = {
 };
 /**
  * Both copies in the current shape: rows saved before sections (decision 0015) read as sections
- * here, so nothing after the store sees the old layout. The stored jsonb isn't changed.
+ * here, so nothing after the store sees the old layout. The stored jsonb isn't changed. The published copy is what a
+ * visitor may see, so a graph nobody has said is right never comes out in it (liveDoc).
  */
 const fromExhbtRow = (r: ExhbtRow): ExhbtRecord => ({
   id: r.id,
   userId: r.user_id,
   doc: normaliseDoc(r.blocks),
-  published: r.published_blocks ? normaliseDoc(r.published_blocks) : null,
+  published: r.published_blocks ? liveDoc(normaliseDoc(r.published_blocks)) : null,
   status: r.status === "published" ? "published" : "draft",
   slug: r.public_slug,
   position: r.position,
@@ -2421,7 +2422,7 @@ const fromExhbtRow = (r: ExhbtRow): ExhbtRecord => ({
 /** A copy of a stored exhbt with both copies in the current shape, as fromExhbtRow does for Supabase. */
 const readCopies = (e: ExhbtRecord): ExhbtRecord => {
   const c = structuredClone(e);
-  return { ...c, doc: normaliseDoc(c.doc), published: c.published ? normaliseDoc(c.published) : null };
+  return { ...c, doc: normaliseDoc(c.doc), published: c.published ? liveDoc(normaliseDoc(c.published)) : null };
 };
 
 /** `ipHash` is cleared once the roadmap is older than IP_HASH_KEEP_HOURS (clearOldIpHashes). */

@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Checked } from "../components/graphs/draw";
-import { emptyDoc, ExhbtDocSchema, GraphSectionSchema, normaliseDoc, publicDoc, text, validateForPublish, wordCount, type ExhbtDoc } from "../lib/exhbt/blocks";
+import { emptyDoc, ExhbtDocSchema, GraphSectionSchema, graphsLeft, normaliseDoc, publicDoc, suggestionsFor, text, validateForPublish, wordCount, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { chartIssues, chartTexts, chartValues, type Chart } from "../lib/exhbt/charts";
 import { fileIdsIn, withoutFiles } from "../lib/exhbt/doc-files";
 import { numbersIn, normaliseNumber } from "../lib/exhbt/verify";
-import { checkGraph, checkGraphs, graphSection, RECIPE_LIMITS, type GraphChecked } from "../lib/graph-check";
-import { docTooLong, sketchOf } from "../lib/graph-recipe";
+import { checkGraph, checkGraphs, graphSection, newGraphSection, RECIPE_LIMITS, recipeKept, type GraphChecked } from "../lib/graph-check";
+import { docTooLong, isSaid, sayRight, sketchOf, swapPair } from "../lib/graph-recipe";
 import { markOf, twinOf } from "../lib/graph-twin";
 import { bySimple, choose, readAll, settle } from "../lib/graphs";
 import type { PlotData } from "../lib/graphs/recipe";
@@ -79,15 +79,18 @@ test("a recipe this copy of the code can't read is dropped, and the plain chart 
 test("a field a later release added is still there after a save", async () => {
   const s = inside(good(await sample("03")));
   const recipe = { ...s.recipe!, blend: { of: ["a", 2] }, facts: s.recipe!.facts.map((f, i) => (i ? f : { ...f, sure: true })) };
-  const parsed = ExhbtDocSchema.parse(JSON.parse(JSON.stringify(project({ ...s, recipe })))) as ExhbtDoc;
+  const parsed = ExhbtDocSchema.parse(JSON.parse(JSON.stringify(project({ ...s, recipe })))) as ExhbtDoc, stored = asStored(parsed);
   // Retyped, so it is checked afresh, and read back in the database's key order.
   const typed = parsed.sections[0]!;
   if (typed.kind !== "graph") throw new Error("not a graph");
-  const saved = asStored(await checkGraphs({ ...parsed, sections: [{ ...typed, recipe: { ...typed.recipe!, title: "Less strength with more glass" } }] }, null, gone));
+  const saved = asStored(await checkGraphs({ ...parsed, sections: [{ ...typed, recipe: { ...typed.recipe!, title: "Less strength with more glass" } }] }, stored, gone));
   const out = normaliseDoc(saved).sections[0] as typeof s;
   expect(out.recipe).toMatchObject({ title: "Less strength with more glass", blend: { of: ["a", 2] } });
   expect(out.recipe!.facts[0]).toMatchObject({ sure: true });
   expect(out.chart.title).toBe("Less strength with more glass");
+  // Only the one that was there: with another value, or in a project that has none, nobody knows what it is.
+  for (const [sent, had] of [[{ ...recipe, blend: 3 }, stored], [recipe, null]] as const)
+    expect((await checkGraphs({ ...parsed, sections: [{ ...typed, recipe: { ...sent, title: "Glass" } as typeof s.recipe }] }, had, gone)).sections[0]).not.toHaveProperty("recipe");
 });
 
 test("every sample gets a plain twin that could be published, holding only the graph's own numbers", async () => {
@@ -107,11 +110,13 @@ test("every sample gets a plain twin that could be published, holding only the g
       [...g.recipe.facts, ...g.recipe.stated].flatMap((q) => [q.value, q.of, ...[q.text, q.say ?? ""].flatMap((t) => numbersIn(t).map((m) => Number(normaliseNumber(m))))]).filter((v) => v !== undefined).map((v) => Math.abs(v)),
     );
     known.add(g.recipe.thin?.of ?? g.data?.rows ?? 0);
+    // Or, for a part and its whole, the two counts as the rows have them.
+    if (c.kind === "groupedBar") for (const k of g.recipe.y) for (const v of g.data!.cols.find((q) => q.name === k)!.v!) known.add(Math.abs(v ?? 0));
     is(`${n} has no number of its own`, chartValues(c).every((v) => known.has(Math.abs(v))), `${own}\n${[...known].join(" ")}`);
     is(`${n} is short`, chartTexts(c).join(" ").split(/\s+/).filter(Boolean).length <= 32, own);
     is(`${n} is the same from its stored copy`, markOf(twinOf(asStored(g.recipe), asStored(g.data))) === markOf(asStored(c)));
   }
-  expect(new Set(seen)).toEqual(new Set(["beforeAfter", "bar", "numbers"]));
+  expect(new Set(seen)).toEqual(new Set(["beforeAfter", "bar", "groupedBar", "numbers"]));
 
   // A slope is never cut down to a plain amount, and groups measured differently never share a scale.
   const birds = await sample("04"), text4 = JSON.stringify(twinOf(birds.recipe, birds.data));
@@ -210,7 +215,9 @@ test("a graph's rows don't use up the length a project's words may have", async 
 test("saving keeps the chart and the recipe together, and never blocks", async () => {
   const s = inside(good(await sample("03"))), save = (section: unknown, stored: ExhbtDoc | null) => checkGraphs(ExhbtDocSchema.parse(project(section as typeof s)) as ExhbtDoc, stored, gone);
   const first = await save({ id: "graph-1", kind: "graph", chart: { kind: "bar", title: "Anything", rows: [] }, recipe: { ...s.recipe, sketch: undefined } }, null);
-  expect(first.sections[0]).toEqual(JSON.parse(JSON.stringify(s)));
+  // Nobody has said it is right yet, and nothing sent with it proves how many cubes there were.
+  const waiting = { ...JSON.parse(JSON.stringify(s)), said: "", ask: { questions: [], marked: ["45 cubes"] } };
+  expect(first.sections[0]).toEqual(waiting);
 
   // The same again, from the database's copy: the stored section is kept as it is.
   const stored = asStored(first), again = await save({ ...s, recipe: { ...s.recipe, sketch: undefined } }, stored);
@@ -228,7 +235,7 @@ test("saving keeps the chart and the recipe together, and never blocks", async (
   const mine = { ...s.chart, title: "My own title" };
   expect((await save({ ...s, chart: mine }, stored)).sections[0]).toEqual({ id: s.id, kind: "graph", chart: mine });
   // Undone, the graph is back.
-  expect((await save(s, project({ id: s.id, kind: "graph", chart: mine }))).sections[0]).toEqual(JSON.parse(JSON.stringify(s)));
+  expect((await save(s, project({ id: s.id, kind: "graph", chart: mine }))).sections[0]).toEqual(waiting);
 
   // A number that isn't true costs the recipe, and nothing else in the save.
   const recipe = structuredClone(s.recipe!);
@@ -285,4 +292,128 @@ test("a rows file is one of the project's files, and losing it costs the recipe 
   rows.cols[0]!.v = rows.cols[0]!.v!.map((v) => (v === null ? v : v * 2));
   expect((await checkGraphs(doc, null, async () => rows)).sections[0]).not.toHaveProperty("recipe");
   expect((await checkGraphs(doc, null, async () => c.rows)).sections[0]).toHaveProperty("recipe");
+});
+
+/** A project with a graph from the person's rows, and the same graph in the shape the stores hand back. */
+const pairOf = async () => {
+  const shown = good(await sample("03")), other = good(await sample("08"));
+  const ask = { questions: ["Is 40 the strength it had to reach?"], first: "Is 40 the strength it had to reach?", marked: ["45 cubes"], quotes: ["I made 45 cubes."] };
+  return { ask, other, section: { ...newGraphSection("graph-1", shown, { in: shown.rows! }, { ask, other: recipeKept(other, { in: other.rows! }) }) } };
+};
+const at = (d: ExhbtDoc) => d.sections.find((q) => q.kind === "graph") as ReturnType<typeof graphSection> | undefined;
+
+test("a new graph waits for the person's yes, and until then the project goes live as if it had never been made", async () => {
+  const { section } = await pairOf(), findings = { id: "findings", kind: "findings" as const, items: [text("Glass weakens it.")] };
+  const doc = project(findings, section), never = project(findings);
+  expect(isSaid(section)).toBe(false);
+  expect(JSON.stringify(publicDoc(doc))).toBe(JSON.stringify(publicDoc(never)));
+  expect(graphsLeft(doc)).toEqual([{ id: "graph-1", index: 1, title: section.chart.title }]);
+  // It holds nothing up, and it is nothing on the page.
+  expect(validateForPublish(doc)).toEqual([]);
+  expect(validateForPublish({ ...project(section), gap: [] }).map((q) => q.path)).toEqual(["gap"]);
+  expect(suggestionsFor(project(section))).toEqual(suggestionsFor(project()));
+
+  const yes = project(findings, sayRight(section)), live = at(publicDoc(yes))!;
+  expect(graphsLeft(yes)).toEqual([]);
+  expect(Object.keys(live).sort()).toEqual(["chart", "id", "kind", "recipe"]);
+  // Nothing of the other graph, the questions or the marked words, however it is written.
+  const out = JSON.stringify(publicDoc(yes));
+  for (const s of ["cafe_takings", "45 cubes.", "had to reach", "said", "ask", "\"other\""]) expect(out, s).not.toContain(s);
+  // One kept before anybody was asked counts as said, and so does a plain chart.
+  const before = inside(good(await sample("03")));
+  expect(isSaid(before)).toBe(true);
+  expect(at(publicDoc(project(before)))).toHaveProperty("recipe");
+  expect(isSaid({ })).toBe(true);
+});
+
+test("a change to the numbers, the rows or the words takes the yes away, and a change of looks doesn't", async () => {
+  const { section } = await pairOf(), said = sayRight(section), r = said.recipe!;
+  const changed = (change: (q: typeof r) => void) => {
+    const recipe = structuredClone(r);
+    change(recipe);
+    return isSaid({ ...said, recipe });
+  };
+  expect(changed(() => {})).toBe(true);
+  for (const [what, change] of Object.entries<(q: typeof r) => void>({
+    title: (q) => (q.title += " again"),
+    note: (q) => (q.note = "Another note"),
+    "where the note stands": (q) => (q.noteOn = "Glass % = 40"),
+    "a name": (q) => (q.names.row = "block"),
+    "a number": (q) => (q.facts[0]!.value += 1),
+    "a row": (q) => ((q.data as { in: PlotData }).in.cols.find((c) => c.v)!.v![0]! += 1),
+  })) expect(changed(change), what).toBe(false);
+  for (const [what, change] of Object.entries<(q: typeof r) => void>({
+    "the dark group": (q) => (q.strong = ""),
+    "the axis the other way up": (q) => (q.flip = true),
+    "the tile's drawing": (q) => delete q.sketch,
+    "how it was made": (q) => (q.misses = []),
+  })) expect(changed(change), what).toBe(true);
+  // Read back from the database, with its keys in another order.
+  expect(isSaid(asStored(said))).toBe(true);
+  // Undone, the yes is back by itself. The other of the pair has not been said to be right, and the first one still has.
+  const other = swapPair(said);
+  expect([isSaid(other), isSaid(swapPair(other))]).toEqual([false, true]);
+  expect(swapPair(other).recipe).toEqual(said.recipe);
+});
+
+test("a save keeps the pair, the questions and the yes, and checks the other graph as it checks the first", async () => {
+  const { section, ask, other } = await pairOf(), send = (s: typeof section) => ExhbtDocSchema.parse(JSON.parse(JSON.stringify(project(s)))) as ExhbtDoc;
+  const save = async (s: typeof section, stored: ExhbtDoc | null) => asStored(await checkGraphs(send(s), stored, gone));
+  const first = await save(section, null);
+  expect(at(first)).toEqual(JSON.parse(JSON.stringify(section)));
+  const yes = await save(sayRight(section), first);
+  expect(isSaid(at(yes)!)).toBe(true);
+  expect(at(yes)!.ask).toEqual(ask);
+  // A page left open from before the question sends none of it: the yes stands for the same graph, and for no other.
+  const bare = { id: section.id, kind: section.kind, chart: section.chart, recipe: section.recipe, twin: section.twin } as typeof section;
+  expect(isSaid(at(await save(bare, yes))!)).toBe(true);
+  expect(at(await save({ ...bare, recipe: { ...bare.recipe!, title: "Glass costs strength" } }, yes))!.said).toBe("");
+  // Kept before the question existed: still said when it is saved again, and asked about once its words change.
+  const old = asStored(project(bare));
+  expect(at(await save(bare, old))).not.toHaveProperty("said");
+  expect(at(await save({ ...bare, recipe: { ...bare.recipe!, title: "Glass costs strength" } }, old))!.said).toBe("");
+  expect(isSaid(at(await save({ ...bare, recipe: { ...bare.recipe!, strong: "" } }, old))!)).toBe(true);
+
+  // The other one shown instead: its own plain chart, and a yes of its own to give.
+  const swapped = at(await save(swapPair(at(yes)!) as typeof section, yes))!;
+  expect(swapped.chart).toEqual(asStored(other.chart));
+  expect(swapped.twin).toBe(markOf(swapped.chart));
+  expect(isSaid(swapped)).toBe(false);
+  expect(swapped.other).toEqual(at(yes)!.recipe);
+  // A lie in the other one costs that one alone.
+  const lied = structuredClone(section);
+  Object.assign(lied.other!.facts[0]!, { value: 60, text: "£60" });
+  expect(at(await save(lied, null))).not.toHaveProperty("other");
+  expect(at(await save(lied, null))).toHaveProperty("recipe");
+  // Questions that aren't in the right shape, or hold hidden characters, are left out, and the graph stays.
+  for (const odd of [{ questions: "Is it?" }, { questions: ["a", "b", "c", "d"], marked: [] }, { questions: ["Is\u202e it?"], marked: [] }]) {
+    const kept = at(await save({ ...section, ask: odd as unknown as typeof ask }, null))!;
+    expect(kept).toHaveProperty("recipe");
+    expect(JSON.stringify(kept.ask ?? "")).not.toContain("Is");
+  }
+});
+
+test("protecting the numbers takes the pair, the questions and the marked words away too", async () => {
+  const { section } = await pairOf(), s = sayRight(section), hidden = { ...s, chart: { ...s.chart, protect: "index" } as Chart };
+  for (const from of [hidden, { ...hidden, recipe: undefined, twin: undefined }]) {
+    const doc = await checkGraphs(project(from), project(s), gone), out = JSON.stringify(doc);
+    expect(Object.keys(at(doc)!).sort()).toEqual(["chart", "id", "kind"]);
+    for (const w of ["cafe_takings", "cube_results", "45 cubes", "reach", "Glass %"]) expect(out, w).not.toContain(w);
+  }
+  // Its index goes live, and nobody is asked about it.
+  expect(graphsLeft(project(hidden))).toEqual([]);
+  expect(at(publicDoc(project(hidden)))!.chart).toMatchObject({ protect: "index" });
+});
+
+test("two graphs at their largest, each with the other of its pair, are short enough to send", async () => {
+  const s = inside(good(await sample("03"))), heavy = { ...s.recipe!, later: "x".repeat(40_000) }, of = (...sections: unknown[]) => ({ ...project(), sections });
+  const full = { ...s, recipe: heavy, other: heavy, ask: { questions: [], marked: [], quotes: Array(12).fill("q".repeat(400)) } };
+  expect(docTooLong({ ...of(full, { ...full, id: "graph-2" }), gap: text("w".repeat(50_000)) })).toBe(false);
+  expect(docTooLong(of({ ...s, other: { ...heavy, later: "x".repeat(300_000) } }))).toBe(true);
+  // Both files of a pair are the project's, and losing one costs that graph alone.
+  const a = "0b8f3b4e-5c3a-4c39-9a55-0d0a4e0c1a11", b = "1b8f3b4e-5c3a-4c39-9a55-0d0a4e0c1a12", pair = project({ ...s, recipe: { ...s.recipe!, data: { file: a, rows: 30 } }, other: { ...s.recipe!, data: { file: b, rows: 30 } } });
+  expect(fileIdsIn(pair)).toEqual([a, b]);
+  expect(at(withoutFiles(pair, new Set([a])) as ExhbtDoc)).not.toHaveProperty("other");
+  expect(at(withoutFiles(pair, new Set([a])) as ExhbtDoc)).toHaveProperty("recipe");
+  expect(at(withoutFiles(pair, new Set([b])) as ExhbtDoc)).toEqual({ id: s.id, kind: "graph", chart: s.chart });
 });

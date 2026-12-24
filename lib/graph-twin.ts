@@ -3,18 +3,24 @@ import { plural } from "@/components/graphs/draw";
 import { conditions, dayOf, match, type Condition } from "@/components/graphs/draw/slice";
 import { cell, date, dateShow, number, unit } from "@/components/graphs/draw/text";
 import { CHART_LIMITS, type Chart } from "./exhbt/charts";
+import { PLOT_LIMITS } from "./graphs/limits";
+import { stats } from "./graphs/num";
+import { clock } from "./graphs/recheck";
 import type { Fact, PlotData, Recipe, Stated } from "./graphs/recipe";
-import { stableJson } from "./json";
+import { hashOf } from "./graph-recipe";
 
 /**
  * The plain twin of a graph drawn from rows (decision 0046): one of the app's own kinds of graph, built by code
  * from the numbers the recipe already holds, so that everything which reads `chart` goes on reading. The word
  * count, the number check, the classic editor, search and link pictures all use it, and it is what a page draws
- * when the recipe can't be. It never works out a number of its own: each value is one of the recipe's, as printed,
- * or, for a table of a few rows, a number as it stands in a row.
+ * when the recipe can't be. Each value is one of the recipe's, as printed, or a number
+ * the graph itself is drawn from: a row's own, a part of its whole, or the average of the rows at one step.
  *
  *   a table of a few rows     ->  its rows, as bars or a line (rowsAsTheyAre)
+ *   a part and its whole      ->  a share for each group, or the two counts side by side where the whole is small
+ *   a few dated events        ->  a table of them
  *   from A to B in the title  ->  a before and after
+ *   groups along a scale      ->  a line for each, through the averages of its rows
  *   two or more groups        ->  bars
  *   anything else             ->  two to four big numbers
  *
@@ -26,8 +32,12 @@ export function twinOf(recipe: Recipe, rows?: PlotData): Chart {
   const title = titleOf(g);
   const few = rowsAsTheyAre(g, title);
   if (few) return few;
+  const counted = sharesOf(g, title) ?? datesOf(g, title);
+  if (counted) return counted;
   const all = numbersOf(g);
   const groups = groupsOf(g, all);
+  const lines = recipe.small ? null : alongScale(g, title, all);
+  if (lines) return lines;
   const [a, b] = fromTo(recipe, groups);
   if (a && b)
     return {
@@ -45,6 +55,7 @@ export function twinOf(recipe: Recipe, rows?: PlotData): Chart {
     return {
       kind: "bar",
       title,
+      ...(groups[0]!.over ? { xTitle: groups[0]!.over } : {}),
       ...(what ? { yTitle: what } : {}),
       ...(groups[0]!.unit ? { unit: groups[0]!.unit } : {}),
       ...(at >= 0 ? { highlight: at } : {}),
@@ -68,11 +79,13 @@ export function twinOf(recipe: Recipe, rows?: PlotData): Chart {
 function rowsAsTheyAre(g: Graph, title: string): Chart | null {
   const r = g.r, by = g.col(r.by), x = g.col(r.x), y = g.col(r.y[0]);
   if (!r.small || !y || !isMeasure(y)) return null;
-  const V = g.val(y.name), rows = V.flatMap((v, i) => (v === null ? [] : [i])), marked = rowsMarked(g);
+  const V = valuesOf(g, y.name), rows = V.flatMap((v, i) => (v === null ? [] : [i])), marked = rowsMarked(g);
   const name = (i: number) => (by?.levels ? g.called(by.levels[by.v![i]!] ?? "", by.name) : g.label(i));
-  const axis = (key: "xTitle" | "yTitle", tries: string[]) => { const t = fits(tries); return t && !/^value$/i.test(t) ? { [key]: t } : {}; };
+  const axis = (key: "xTitle" | "yTitle", tries: string[]) => { const t = fits(tries); return t && !/^(?:value|name)$/i.test(t) ? { [key]: t } : {}; };
+  // The steps print without their unit, so the axis has it: "Pendulum length, cm".
+  const across = x ? [...(x.unit && !unitPrinted(x) && !x.levels!.some((l) => l.includes(x.unit!)) ? [`${short(g, x.name)}, ${x.unit}`] : []), short(g, x.name)] : [];
   // "£578m" isn't a unit a plain chart can print, so a scale in millions says so in its name.
-  const large = LARGE.test(y.unit ?? ""), scale = { ...axis("yTitle", large ? [`${short(g, y.name)}, ${y.unit}`, y.unit!] : [short(g, y.name)]), ...(y.unit && !large ? { unit: y.unit } : {}) };
+  const large = LARGE.test(y.unit ?? ""), scale = { ...axis("yTitle", large ? [`${short(g, y.name)}, ${y.unit}`, y.unit!] : [short(g, y.name)]), ...(y.unit && !large ? { unit: y.unit } : isClock(y) ? { unit: "min" } : {}) };
   const named = (labels: string[]) => labels.every((t) => t.trim() && t.length <= L.labelChars) && new Set(labels).size === labels.length;
   const bars = (at: number[], label: (i: number) => string, over: string[]): Chart | null => {
     const hit = at.findIndex((i) => marked.length === 1 && marked[0] === i), lim = L.bar.rows;
@@ -81,17 +94,17 @@ function rowsAsTheyAre(g: Graph, title: string): Chart | null {
   };
   const line = (at: number[]): Chart | null => {
     if (!x) return null;
-    const ys = r.y.slice(0, 2).map((n) => g.col(n)!).filter((c, k) => !k || (isMeasure(c) && c.unit === y.unit)), vs = ys.map((c) => g.val(c.name)), all = at.filter((i) => vs.every((v) => v[i] !== null));
+    const ys = r.y.slice(0, 2).map((n) => g.col(n)!).filter((c, k) => !k || (isMeasure(c) && c.unit === y.unit)), vs = ys.map((c) => valuesOf(g, c.name)), all = at.filter((i) => vs.every((v) => v[i] !== null));
     const series = ys.map((c) => cap(short(g, c.name))), labels = all.map((i) => cell(x, i)), lim = L.line.rows;
     if (all.length < lim.min || all.length > lim.max || !named(series) || !named(labels)) return null;
-    return { kind: "line", title, ...axis("xTitle", [short(g, x.name)]), ...(ys.length > 1 ? { ...(scale.unit ? { unit: scale.unit } : {}) } : scale), series, rows: all.map((i, j) => ({ label: labels[j]!, values: vs.map((v) => v[i]!) })) };
+    return { kind: "line", title, ...axis("xTitle", across), ...(ys.length > 1 ? { ...(scale.unit ? { unit: scale.unit } : {}) } : scale), series, rows: all.map((i, j) => ({ label: labels[j]!, values: vs.map((v) => v[i]!) })) };
   };
 
   if (r.small === "names") return bars(rows, name, [short(g, r.by)]);
   if (r.small === "pair") {
     const other = g.col(r.y[1]);
     if (!other || !isMeasure(other)) return null;
-    const W = g.val(other.name), both = rows.filter((i) => W[i] !== null), series = [y, other].map((c) => cap(short(g, c.name))), lim = L.groupedBar.rows;
+    const W = valuesOf(g, other.name), both = rows.filter((i) => W[i] !== null), series = [y, other].map((c) => cap(short(g, c.name))), lim = L.groupedBar.rows;
     if (both.length < lim.min || both.length > lim.max || !named(series) || !named(both.map(name))) return null;
     return { kind: "groupedBar", title, ...axis("xTitle", [short(g, r.by)]), ...(scale.unit ? { unit: scale.unit } : {}), ...(large ? { yTitle: y.unit! } : {}), highlight: 1, series, rows: both.map((i) => ({ label: name(i), values: [V[i]!, W[i]!] })) };
   }
@@ -106,14 +119,92 @@ function rowsAsTheyAre(g: Graph, title: string): Chart | null {
   const whole = (at: number[]) => things.every(({ k }) => at.every((i) => of(k, i) !== undefined));
   if (!named(things.map((t) => t.name)) || !named(steps.map((i) => cell(x, i)))) return null;
   if (things.length <= L.line.series.max && steps.length >= L.line.rows.min && steps.length <= L.line.rows.max && whole(steps))
-    return { kind: "line", title, ...axis("xTitle", [short(g, x.name)]), ...scale, ...(on >= 0 ? { highlight: on } : {}), series: things.map((t) => t.name), rows: steps.map((i) => ({ label: cell(x, i), values: things.map(({ k }) => of(k, i)!) })) };
+    return { kind: "line", title, ...axis("xTitle", across), ...scale, ...(on >= 0 ? { highlight: on } : {}), series: things.map((t) => t.name), rows: steps.map((i) => ({ label: cell(x, i), values: things.map(({ k }) => of(k, i)!) })) };
+  // More things than a plain chart has lines for, and the graph is about one of them: that one's line, under its own name.
+  if (on >= 0 && things.length > L.groupedBar.rows.max && steps.length >= L.line.rows.min && steps.length <= L.line.rows.max && steps.every((i) => of(things[on]!.k, i) !== undefined))
+    return { kind: "line", title, ...axis("xTitle", across), ...scale, highlight: 0, series: [things[on]!.name], rows: steps.map((i) => ({ label: cell(x, i), values: [of(things[on]!.k, i)!] })) };
   const ends = [steps[0]!, steps[steps.length - 1]!];
   if (steps.length > 1 && things.length <= L.groupedBar.rows.max && whole(ends))
-    return { kind: "groupedBar", title, ...axis("xTitle", [short(g, by.name)]), ...scale, highlight: 1, series: ends.map((i) => cell(x, i)), rows: things.map((t) => ({ label: t.name, values: ends.map((i) => of(t.k, i)!) })) };
+    return { kind: "groupedBar", title, ...axis("xTitle", [short(g, by.name)]), ...scale, highlight: 1, series: stepNames(g, x, ends.map((i) => cell(x, i))), rows: things.map((t) => ({ label: t.name, values: ends.map((i) => of(t.k, i)!) })) };
   return null;
 }
 const LARGE = /^£(?:m|k|bn)$/;
+type Col = PlotData["cols"][number];
+/** Whether the steps already print the column's unit: "1.2 m". */
+const unitPrinted = (c: Col) => !c.levels;
+/** A column of times kept as minutes and printed as "7:20.4". A plain chart has no clock, so it shows 7.34 min. */
+const isClock = (c: Col) => !!c.say?.some((t) => clock(t));
+const valuesOf = (g: Graph, name: string) => { const c = g.col(name)!, dp = isClock(c) ? 2 : Math.min(c.dp ?? 0, 8); return g.val(name).map((v) => (v === null ? v : Number(v.toFixed(dp)))); };
+
+/** Each group's part of its whole: a share where every whole is large enough for one, and otherwise the two counts beside each other ("5 of 6"). */
+function sharesOf(g: Graph, title: string): Chart | null {
+  const r = g.r, x = g.col(r.x), part = g.col(r.y[0]), whole = g.col(r.y[1]);
+  if (r.form !== "shares" || r.y.length !== 2 || r.by || !x?.levels || !part || !whole || !isMeasure(part) || !isMeasure(whole)) return null;
+  const P = g.val(part.name), W = g.val(whole.name), rows = x.levels.map((l, k) => {
+    const on = P.flatMap((p, i) => (x.v![i] === k && p !== null && W[i] !== null ? [i] : []));
+    return { label: cap(g.called(l, x.name)), a: on.reduce((n, i) => n + P[i]!, 0), b: on.reduce((n, i) => n + W[i]!, 0) };
+  }).filter((q) => q.b > 0);
+  const names = rows.map((q) => q.label), xTitle = fits([short(g, x.name)]), over = xTitle && !/^(?:value|name)$/i.test(xTitle) ? { xTitle } : {};
+  if (names.some((t) => !t.trim() || t.length > L.labelChars) || new Set(names).size < names.length || rows.some((q) => q.a < 0 || q.a > q.b)) return null;
+  const used = [...r.title.matchAll(/\{(F\d+)\}/g)].map((m) => g.fact(m[1])).filter((f): f is Fact => !!f), counted = used.length > 0 && used.every((f) => f.kind === "value" || f.kind === "count");
+  const series = [part, whole].map((c) => cap(short(g, c.name)));
+  if ((counted || rows.some((q) => q.b < PLOT_LIMITS.shareRows)) && rows.length <= L.groupedBar.rows.max && series.every((t) => t && t.length <= L.labelChars) && series[0] !== series[1])
+    return { kind: "groupedBar", title, ...over, highlight: 0, series, rows: rows.map((q) => ({ label: q.label, values: [q.a, q.b] })) };
+  if (rows.length < L.bar.rows.min || rows.length > L.bar.rows.max) return null;
+  const what = fits([`${short(g, part.name)}, share of ${low(short(g, whole.name))}`, `Share ${low(short(g, part.name))}`, short(g, part.name)]), shares = rows.map((q) => (100 * q.a) / q.b), dp = Math.max(...shares) < 10 ? 1 : 0;
+  // A share the recipe prints is shown to the same places.
+  const said = (k: number) => r.facts.find((f) => f.kind === "share" && Math.abs(f.value - shares[k]!) < 1e-6 && /%/.test(f.text));
+  const at = marksAt(g, x.name, rows.map((_, k) => k));
+  return { kind: "bar", title, ...over, ...(what ? { yTitle: what } : {}), unit: "%", ...(at >= 0 ? { highlight: at } : {}), rows: rows.map((q, k) => ({ label: q.label, value: read(said(k)?.text ?? "")?.value ?? Number(shares[k]!.toFixed(dp)) })) };
+}
+/** The one group the marked number is of, or -1. */
+const marksAt = (g: Graph, name: string, order: number[]): number => {
+  const v = g.col(name)?.v, on = new Set(rowsMarked(g).map((i) => v?.[i]));
+  return on.size === 1 ? order.indexOf([...on][0]!) : -1;
+};
+
+/** A few dated events with names of their own, as a table. A year is the write-up's own words, and never a big number. */
+function datesOf(g: Graph, title: string): Chart | null {
+  const r = g.r, x = g.col(r.x), names = g.data.cols.find((c) => c.type === "label" && c.text);
+  if (r.form !== "dated" || x?.type !== "date" || !names || g.n > L.table.rows.max) return null;
+  const rows = Array.from({ length: g.n }, (_, i) => [names.text![i] ?? "", x.say?.[i] || cell(x, i)]), columns = [cap(short(g, names.name)), "Date"];
+  return rows.flat().every((t) => t.trim() && t.length <= L.labelChars) && columns.every((t) => t && t.length <= L.labelChars) ? { kind: "table", title, columns, rows } : null;
+}
+
+/** Averages at each step of a scale, for each group where there are groups: a line for each. The recipe has some of them; the rows give the rest the same way. */
+function alongScale(g: Graph, title: string, all: Num[]): Chart | null {
+  const r = g.r, x = g.col(r.x), y = g.col(r.y[0]), by = r.by ? g.col(r.by) : undefined;
+  if (!x?.v || !y || !isMeasure(y) || (r.by && !by?.levels)) return null;
+  const own = all.filter((q) => ["mean", "median"].includes(q.kind) && q.col === y.name && q.conds.some((c) => (c.col || r.x) === x.name && c.op === "=") && q.conds.every((c) => c.op === "="));
+  if (own.length < 3) return null;
+  const kind = own[0]!.kind, X = x.levels ? x.v : g.val(x.name), V = g.val(y.name), steps = [...new Set(X.filter((v): v is number => v !== null))].sort((a, b) => a - b), lim = L.line;
+  const sets = by?.levels ? by.levels.map((l, k) => ({ k, name: cap(g.called(l, by.name)) })) : [{ k: -1, name: cap(short(g, y.name)) }];
+  if (steps.length < lim.rows.min) return null;
+  const dp = Math.max(...own.map((q) => (String(q.value).split(".")[1] ?? "").length));
+  const at = (k: number, v: number): number | null => {
+    const f = own.find((q) => q.kind === kind && ((m) => m?.some(Boolean) && m.every((on, i) => !on || (X[i] === v && (k < 0 || by!.v![i] === k))))(match(g.data, r.facts.find((p) => q.ids.includes(p.id))?.where)));
+    if (f) return f.value;
+    const vs = V.filter((q, i): q is number => q !== null && X[i] === v && (k < 0 || by!.v![i] === k)), s = stats(vs);
+    return s && Number(((kind === "mean" ? s.mean : s.median) * (1 + 1e-12)).toFixed(dp));
+  };
+  const label = (v: number) => cell(x, X.indexOf(v)), hot = marksAt(g, r.by ?? "", sets.map((q) => q.k)), names = [...steps.map(label), ...sets.map((q) => q.name)];
+  if (names.some((t) => !t.trim() || t.length > L.labelChars) || new Set(steps.map(label)).size < steps.length) return null;
+  const what = fits([own[0]!.what, own[0]!.plain]), base = { title, ...(what ? { yTitle: what } : {}), ...(own[0]!.unit ? { unit: own[0]!.unit } : {}) };
+  if (sets.length <= lim.series.max && steps.length <= lim.rows.max) {
+    const rows = steps.map((v) => ({ label: label(v), values: sets.map(({ k }) => at(k, v)) }));
+    if (rows.every((q) => q.values.every((v) => v !== null))) return { kind: "line", ...base, ...(fits([short(g, x.name)]) ? { xTitle: fits([short(g, x.name)]) } : {}), ...(hot >= 0 ? { highlight: hot } : {}), series: sets.map((q) => q.name), rows: rows as { label: string; values: number[] }[] };
+  }
+  // More groups than a line graph has lines for: where each began and where it ended.
+  const ends = [steps[0]!, steps.at(-1)!], rows = sets.map(({ k, name }) => ({ label: name, values: ends.map((v) => at(k, v)) }));
+  if (sets.length < 2 || sets.length > L.groupedBar.rows.max || rows.some((q) => q.values.some((v) => v === null))) return null;
+  return { kind: "groupedBar", ...base, ...(fits([short(g, r.by)]) ? { xTitle: fits([short(g, r.by)]) } : {}), highlight: 1, series: stepNames(g, x, ends.map(label)), rows: rows as { label: string; values: number[] }[] };
+}
 const isMeasure = (c: PlotData["cols"][number]) => !!c.v && !c.levels && c.type !== "date";
+/** Steps as the names of two sets of bars, where a number alone wouldn't say of what: "Hours under the lamp 80". */
+const stepNames = (g: Graph, x: Col, names: string[]): string[] => {
+  const full = names.map((t) => `${cap(short(g, x.name))} ${t}`);
+  return names.every((t) => /^[\d.,]+$/.test(t)) && full.every((t) => t.length <= L.labelChars) && !/^(?:value|name)$/i.test(short(g, x.name)) && x.type !== "date" && !names.every((t) => /^(?:1[5-9]|20)\d\d$/.test(t)) ? full : names;
+};
 /** The rows the picked-out number is read from: for a change, where it ends. */
 function rowsMarked(g: Graph): number[] {
   const r = g.r, f = g.fact(r.mark) ?? r.facts.find((q) => r.mark !== undefined && q.agrees === r.mark), at = f && (g.fact(f.parts?.[f.parts.length - 1]) ?? f);
@@ -123,15 +214,7 @@ function rowsMarked(g: Graph): number[] {
 }
 
 /** A chart's mark: the same for the same chart, whatever order its keys come back in. Kept beside the recipe as `twin`. */
-export function markOf(chart: Chart): string {
-  const s = stableJson(chart);
-  let a = 5381, b = 52711;
-  for (let i = 0; i < s.length; i++) {
-    a = (a * 33) ^ s.charCodeAt(i);
-    b = (b * 31) ^ s.charCodeAt(i);
-  }
-  return `${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
-}
+export const markOf = (chart: Chart): string => hashOf(chart);
 
 /**
  * The twin once its numbers are protected. A title that code or the model wrote with a figure or a row's name in it
@@ -185,7 +268,7 @@ const cap = (s: string) => (/^[a-z]([a-z]| |$)/.test(s) ? s[0]!.toUpperCase() + 
 /** The first of these that fits on a label. A label is never cut short, which could change what it says. */
 const fits = (tries: string[], most: number = L.labelChars): string | undefined => tries.map((t) => cap(t.replace(/\s+/g, " ").trim())).find((t) => t && t.length <= most);
 /** A column's display name with no unit after a comma, since the unit is printed with the value. */
-const short = (g: Graph, col: string | undefined) => g.name(col).replace(/,(?!\d)[^,]*$/, "").trim();
+const short = (g: Graph, col: string | undefined) => g.name(col).replace(/\s*\((?:average|median) [^)]*\)/g, "").replace(/,(?!\d)[^,]*$/, "").trim();
 
 function titleOf(g: Graph): string {
   const r = g.r, own = g.words(r.title).trim();
@@ -253,10 +336,14 @@ type Num = {
   /** Which rows: "Glass 40%". */
   where: string;
   conds: Condition[];
+  /** What runs across, where the group's label leaves it out: "600 to 900 m" of a distance. */
+  over?: string;
 };
 
 /** A printed number as a value and a unit: "£1,207.20", "−0.46 points", "15.7 mm". Null for a day, a name, or "5 of 6". */
 function read(text: string): { value: number; unit?: string; large?: string } | null {
+  const time = clock(text);
+  if (time) return { value: Number(time.is[0].toFixed(2)), unit: /\bh\b/.test(text) ? "h" : "min" };
   const m = /^([-−]?)\s?([£$€]?)([-−]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*(.*)$/.exec(text.trim());
   if (!m || /^(?:of\b|\/|-\d|[A-Z][a-z]{2}\b)/.test(m[6]!)) return null;
   const value = Number(m[4]!.replace(/,/g, "") + (m[5] ?? "")) * (m[1] || m[3] ? -1 : 1);
@@ -281,9 +368,9 @@ function numbersOf(g: Graph): Num[] {
     if (f && (f.kind === "rows" || (f.id === r.guide?.at && f.kind === "min" && !f.where))) continue;
     const said = s ?? f, v = said && (read(said.text) ?? { value: said.value, unit: undefined });
     if (!v || !Number.isFinite(v.value) || (f && g.col(f.cols[0])?.type === "date" && f.kind !== "count" && f.kind !== "tail")) continue;
-    const large = "large" in v ? v.large : undefined, u = large ? undefined : (v.unit ?? s?.unit ?? (f && read(f.text)?.unit)), base = { ids: [...new Set([id, ...(f ? [f.id] : [])])], value: v.value, ...(u ? { unit: u } : {}) };
+    const large = "large" in v ? v.large : undefined, u = large ? undefined : (v.unit ?? s?.unit ?? (f && read(f.text)?.unit)), base1 = { ids: [...new Set([id, ...(f ? [f.id] : [])])], value: v.value, ...(u ? { unit: u } : {}) }, scale = !f && r.guide?.at === id && !u ? g.col(r.guide.axis === "x" ? r.x : r.y[0])?.unit : undefined, base = scale && !LARGE.test(scale) ? { ...base1, unit: scale } : base1;
     if (!f) {
-      const name = `${r.names[id] ?? s!.name ?? ""}${large ? `, ${large}` : ""}`.replace(/^, /, "");
+      const name = `${r.names[id] ?? s!.name ?? (r.guide?.at === id ? r.guide.name : undefined) ?? ""}${large ? `, ${large}` : ""}`.replace(/^, /, "");
       out.push({ ...base, ...(s!.of !== undefined ? { of: s!.of } : {}), kind: "stated", what: name, plain: name, where: "", conds: [] });
       continue;
     }
@@ -321,13 +408,20 @@ function groupsOf(g: Graph, all: Num[]): Num[] {
     const key = [q.kind, q.col, q.unit ?? "", q.of ?? ""].join(" | ");
     (sets.get(key) ?? sets.set(key, []).get(key)!).push(q);
   }
+  // The same average of two columns, over the same rows.
+  const across = all.filter((q) => ["mean", "median"].includes(q.kind) && !q.conds.length && q.kind === all.find((p) => ["mean", "median"].includes(p.kind) && !p.conds.length)!.kind);
+  const cols = across.map((q) => ({ ...q, where: cap(q.plain), what: KIND[q.kind as Fact["kind"]]!, plain: KIND[q.kind as Fact["kind"]]! }));
+  if (g.r.small !== "pair" && cols.length > 1 && cols.length <= L.bar.rows.max && new Set(cols.map((q) => q.unit)).size === 1 && new Set(cols.map((q) => q.where)).size === cols.length && cols.every((q) => q.where && q.where.length <= L.labelChars) && !sets.size) return cols;
   const same = (a: Condition, b: Condition) => a.col === b.col && a.op === b.op && a.value === b.value;
   for (const set of sets.values()) {
     if (set.length < 2) continue;
     // A condition every group shares says what is measured, not which group it is.
     const own = set.map((q) => ({ q, conds: q.conds.filter((c) => !set.every((p) => p.conds.some((o) => same(o, c)))) }));
+    // Slices of one column that are too long to name in full leave its name to the axis: "600 to 900 m".
+    const one = new Set(own.flatMap(({ conds }) => conds.map((c) => c.col || g.r.x))), name = one.size === 1 ? short(g, [...one][0]) : "", bare = !!name && own.some(({ conds }) => sliceOf(g, conds).length > L.labelChars);
     const groups = own.flatMap(({ q, conds }): Num[] => {
-      const where = cap(sliceOf(g, conds));
+      const all1 = sliceOf(g, conds), where = cap((bare && all1.startsWith(`${name} `) ? all1.slice(name.length + 1) : all1).replace(/, 00:00\b/g, ""));
+      if (bare) q = { ...q, over: fits([cap(name)]) };
       return where && where.length <= L.labelChars ? [{ ...q, where, conds }] : [];
     });
     if (groups.length < 2 || new Set(groups.map((q) => q.where)).size < groups.length) continue;
@@ -349,13 +443,30 @@ function fromTo(r: Recipe, groups: Num[]): [Num, Num] | [] {
   return [a, b];
 }
 
+/** Both numbers of the rows a long table of pairs is about: those drawn strong, or the marked one, or the one the note stands by, or the widest gap. */
+function pairsAt(g: Graph): [number, string | undefined, string][] {
+  const r = g.r;
+  // A count of them, "6 of 7", says it better than any one row.
+  if (r.facts.some((f) => f.of !== undefined || (f.kind !== "value" && r.title.includes(`{${f.id}}`)))) return [];
+  const by = g.col(r.by), ys = r.y.slice(0, 2).map((n) => g.col(n));
+  if (r.small !== "pair" || !by?.levels || ys.length < 2 || ys.some((c) => !c || !isMeasure(c) || LARGE.test(c.unit ?? ""))) return [];
+  const vs = ys.map((c) => valuesOf(g, c!.name)), both = vs[0]!.flatMap((v, i) => (v !== null && vs[1]![i] !== null ? [i] : [])), name = (i: number) => cap(g.called(by.levels![by.v![i]!] ?? "", by.name));
+  const strong = both.filter((i) => r.strongs?.includes(by.levels![by.v![i]!]!)), at = rowsMarked(g), note = r.noteOn ? (match(g.data, r.noteOn) ?? []).flatMap((q, i) => (q ? [i] : [])) : [], gap = (i: number) => Math.abs(vs[0]![i]! - vs[1]![i]!);
+  const rows = strong.length ? strong.slice(0, 2) : at.length === 1 ? at : note.length === 1 ? note : [...both].sort((a, b) => gap(b) - gap(a)).slice(0, 1);
+  const out = rows.flatMap((i) => ys.map((c, k): [number, string | undefined, string] => [vs[k]![i]!, c!.unit ?? (isClock(c!) ? "min" : undefined), `${name(i)}, ${low(short(g, c!.name))}`]));
+  return out.every(([v, , label]) => v !== null && label.length <= L.labelChars) ? out : [];
+}
+
 function tilesOf(g: Graph, all: Num[]) {
   const tiles: { value: number; label: string; unit?: string }[] = [], lines = g.r.small === "run" ? g.col(g.r.by)?.levels?.length : undefined, rows = lines ?? g.r.thin?.of ?? g.n, row = plural(g.r.names.row ?? "row", rows);
   const add = (value: number, u: string | undefined, tries: string[]) => {
     const label = fits(tries.filter((t) => !tiles.some((o) => o.label === cap(t))));
     if (label && tiles.length < L.numbers.tiles.max) tiles.push({ value, label, ...(u ? { unit: u } : {}) });
   };
-  for (const q of all) {
+  // A table of more pairs than a plain chart holds: the row or two the graph points at, each with both its numbers.
+  for (const [value, u, label] of pairsAt(g)) add(value, u, [label]);
+  const named = all.filter((q) => q.kind !== "stated" || q.what);
+  for (const q of tiles.length ? all.filter((p) => p.kind !== "value" && p.kind !== "stated") : named.length > 1 ? named : all) {
     if (q.kind === "stated") add(q.value, q.unit, [q.what, "From the write-up", "Also from the write-up"]);
     else if (q.of !== undefined) add(q.value, q.unit, [`${q.where}, out of ${number(q.of)}`, `${q.plain}, out of ${number(q.of)}`, `Out of ${number(q.of)}`]);
     else {
