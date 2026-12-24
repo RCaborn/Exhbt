@@ -45,15 +45,15 @@ function namesSay(a: string, b: string): boolean {
 }
 
 /** What the write-up says was done to each row: "Each dog was tested twice", "a paired t-test", "on the same leg". */
-function toldTwice(p: Copied, text: string): boolean {
-  const is = p.rowIs.trim().toLowerCase(), one = is.split(" ").at(-1) ?? ""; if (!ONE.test(one) || p.rows.length < 4) return false;
+function toldTwice(p: Pick<Copied, "across" | "rowIs"> & { rows?: Copied["rows"] }, text: string): boolean {
+  const is = p.rowIs.trim().toLowerCase(), one = is.split(" ").at(-1) ?? ""; if (!ONE.test(one) || (p.rows ?? []).length < 4) return false;
   const names = p.across.map((x) => bare(x.name)); if (names.some((n) => stems(n).some((w) => stems(is).includes(w)))) return false;
   const who = `(?:${one.replace(/s$/, "")}|person|participant|volunteer|subject|one|of them)`, S = squash(text).split(/(?<=[.!?])\s+/);
   return S.some((s) => new RegExp(`\\beach (?:${who})\\b[^.]{0,40}\\b(?:twice|two (?:tests?|trials?|goes|tries|runs|visits|times|ways|conditions|readings)|both)\\b|\\b(?:the|on the|for the) same (?:${one}|leg|arm|hand|person|day's sample)\\b|\\b(?:one|a) (?:test|go|trial|run|visit) (?:with|in|for|under) each\\b|\\btwice, once\\b|\\bpaired\\b|\\bwithin-(?:subjects?|participants?)\\b|\\brepeated[- ]measures\\b|\\bcross-?over\\b|\\bagainst (?:itself|themselves|himself|herself)\\b`, "i").test(s) && !/\b(?:un|not )paired\b/i.test(s));
 }
 
 /** Whether the two numbers of each row are one thing measured twice. `text` is the write-up. */
-export function twice(p: Copied, text = ""): boolean {
+export function twice(p: Pick<Copied, "across" | "rowIs"> & { rows?: Copied["rows"] }, text = ""): boolean {
   if (p.across.length !== 2) return false; const [a, b] = p.across.map((x) => bare(x.name)) as [string, string];
   if (ASKED.test(p.rowIs.trim().split(" ").at(-1) ?? "") && (FOLK.test(a) || FOLK.test(b)) && !(/\b(?:before|after)\b/.test(a + " " + b))) return false;
   return namesSay(a, b) || toldTwice(p, text);

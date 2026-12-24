@@ -34,6 +34,8 @@ Take each line on its own. In "check", first find the numbers and sentences the 
 
 A line that opens "Seen in the graph alone:" asks something else about the title: has it a second half, after a comma, "and", "while", "but" or "so", that needs numbers <graph> doesn't hold, such as "and cost less" over rows of temperatures? Then it is "false", even though the write-up says it, and "better" is the title cut off before that half, with nothing else changed. In every other case it is "true": what was changed, what a number stands for, who took part, how it was tested, and a doubt such as "maybe by chance", needn't be in the graph.
 
+A line that opens "What the marks show:" describes the picture with its title covered. Would somebody who sees only those marks, their names and their numbers learn what the title says? It is "false" when a line joins two different things or two groups of people, when the marks show how much was collected and not what came out of it, or when the things the title compares don't stand side by side. In every other case it is "true". Leave "better" empty.
+
 In "wrong", when the answer is false, give the words that are wrong and what is right, in at most fifteen words. In "better", when the answer is false, give the line again with only the wrong part put right, in the student's plain words, at most twelve words, with no number that isn't in the material. Otherwise leave both empty.`;
 
 export const LookSchema = z.object({
@@ -49,7 +51,7 @@ export const LookSchema = z.object({
 });
 export type Look = z.infer<typeof LookSchema>;
 
-export type Part = "title" | "shown" | "note" | "tested" | "measure" | "across" | "limit" | "name" | "cell";
+export type Part = "title" | "shown" | "note" | "tested" | "measure" | "across" | "limit" | "name" | "cell" | "meant";
 /** A line of the message: which words of the graph it holds, and what was sent. `name` is the one of the graph's names it is about. */
 export type Line = { part: Part; text: string; name?: string };
 
@@ -60,7 +62,7 @@ export type Looked = Partial<Record<Exclude<Part, "name" | "cell">, Seen>> & { /
 const words1 = (s: unknown): string => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "");
 /** The opening words of a line, which aren't part of what is on the graph. */
 const OPENS: Record<Part, RegExp> = {
-  title: /^$/, shown: /^Seen in the graph alone:\s*/i, name: /^$/, cell: /^$/, note: /^Of [^:]*:\s*/i, tested: /^How it was tested:\s*/i, limit: /^[^:]*? is:\s*/i, across: /^.*? are:\s*/i,
+  title: /^$/, shown: /^Seen in the graph alone:\s*/i, meant: /^What the marks show:\s*/i, name: /^$/, cell: /^$/, note: /^Of [^:]*:\s*/i, tested: /^How it was tested:\s*/i, limit: /^[^:]*? is:\s*/i, across: /^.*? are:\s*/i,
   measure: /^(?:The (?:two )?numbers in (?:the graph|each row) are|In each row, the first number out of the second is|The date in each row is):\s*/i,
 };
 /** Reads the answer. A line it left out, or answered twice in two ways, counts as unsure; an answer that can't be read is null. */
@@ -84,7 +86,7 @@ export function graphText(p: Copied): string {
 }
 
 /** The lines the look is asked about. The first is always the title. A name code couldn't find in the files comes last, with what the files have there. */
-export function linesOf(p: Copied, doubt?: Doubt): Line[] {
+export function linesOf(p: Copied, doubt?: Doubt, /** What the marks stand for, from the picture itself (`marksOf` in means.ts). */ marks?: string): Line[] {
   const what = unit(p.measure, p.unit ?? tailSaid(p)), names = p.across.map((a) => a.name), some = names.length > 4 ? `The steps along the bottom, from "${names[0]}" to "${names[names.length - 1]}",` : names.join(", ");
   return [
     { part: "title", text: p.title },
@@ -98,11 +100,13 @@ export function linesOf(p: Copied, doubt?: Doubt): Line[] {
     ...(doubt?.unheard ?? []).slice(0, 2).map((n) => ({ part: "name" as const, name: n, text: `"${n}" is a fair name for something in the write-up` })),
     // Last, so that a look saved before this was asked is still read line by line.
     { part: "shown", text: `Seen in the graph alone: ${p.title}` },
+    // After it for the same reason. An older answer has nothing on this line, and counts as having no view of it.
+    ...(marks ? [{ part: "meant" as const, text: `What the marks show: ${marks} The title is: ${p.title}` }] : []),
   ];
 }
 
 const inert = (s: string): string => s.replace(/<(\/?)\s*(graph|write_up|lines|system|assistant|user|human)\b/gi, "\u2039$1$2");
 /** What the second look is sent. */
-export function lookOf(p: Copied, paper: Paper, doubt?: Doubt): { system: string; user: string; lines: Line[] } {
-  const lines = linesOf(p, doubt); return { system: LOOK_RULES, user: `<graph>\n${inert(graphText(p))}\n</graph>\n\n<write_up>\n${inert(paper.text)}\n</write_up>\n\n<lines>\n${lines.map((l, i) => `${i + 1}. ${inert(l.text.replace(/\s+/g, " "))}`).join("\n")}\n</lines>`, lines };
+export function lookOf(p: Copied, paper: Paper, doubt?: Doubt, marks?: string): { system: string; user: string; lines: Line[] } {
+  const lines = linesOf(p, doubt, marks); return { system: LOOK_RULES, user: `<graph>\n${inert(graphText(p))}\n</graph>\n\n<write_up>\n${inert(paper.text)}\n</write_up>\n\n<lines>\n${lines.map((l, i) => `${i + 1}. ${inert(l.text.replace(/\s+/g, " "))}`).join("\n")}\n</lines>`, lines };
 }
