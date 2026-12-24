@@ -9,7 +9,7 @@ A new part goes live switched off for everyone. Before it is switched on, Rory a
 An admin opens `/admin/try` ("Try what's next": Account, then Admin) and turns a part on. Nobody else sees any difference:
 
 - **Public pages never ask.** Home, Pricing, the universities page and people's own pages show what everyone gets. `e2e/try-first-rules.spec.ts` follows the imports and fails if one can reach a file that reads an admin's choice.
-- **`/api/health` says what everyone gets,** whoever asks. `start` and `folder` are `off`, `quiet` or `on`, and `themes`, `story` and `tiles` are `on` or `off`. The privacy page does the same.
+- **`/api/health` says what everyone gets,** whoever asks. `start` and `folder` are `off`, `quiet` or `on`, and `themes`, `story`, `tiles` and `home` are `on` or `off`. The privacy page does the same.
 
 ## A part tried while logged in
 

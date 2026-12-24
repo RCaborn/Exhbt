@@ -68,5 +68,6 @@ Newest last. Add a line here when you add a decision.
 - [0048](0048-folder-in-exhbt-out.md): A folder of projects becomes drafts you check
 - [0049](0049-a-page-for-each-job.md): A job link opens a page made for one advert
 - [0050](0050-tiles-you-shape.md): Projects stand on a page as tiles their owner sizes
+- [0051](0051-a-new-home.md): The new Home and public pages, behind a switch
 - [0053](0053-projects-that-tell-a-story.md): A project's steps run on one line into its graph
 - [0054](0054-founders-try-it-first.md): An admin tries a new part first, in their own browser

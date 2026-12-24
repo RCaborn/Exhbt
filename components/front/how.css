@@ -1,0 +1,172 @@
+/* How to read an exhbt (decision 0051): what this page has and no other. The shared sheet is components/front/front.css. */
+@layer components {
+  .front-read-lead {
+    padding-bottom: 26px;
+  }
+  .front-sheet.front-read {
+    padding: 26px 20px 28px;
+    border-radius: 24px;
+  }
+  .front-read .front-story-question {
+    margin-bottom: 0;
+  }
+  /* A note after each part (StoryPlace's `notes`). On a phone it stands in the project, and the line runs on past it. */
+  .front-note {
+    position: relative;
+    margin: 10px 0 22px;
+    padding: 10px 14px 11px;
+    border-radius: 12px;
+    background: var(--color-wash);
+    font-size: 0.9375rem;
+    line-height: 1.3125rem;
+    font-weight: 500;
+    text-wrap: pretty;
+  }
+  .front-steps + .front-note {
+    margin: 0 0 18px var(--front-gut);
+  }
+  .front-steps + .front-note::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: -18px;
+    left: calc(var(--front-line-at) - 2px - var(--front-gut));
+    width: 4px;
+    background: var(--color-jade);
+  }
+  .front-land + .front-note {
+    margin-bottom: 0;
+    margin-top: 18px;
+  }
+
+  .front-read-part {
+    padding-top: 72px;
+  }
+  .front-ticks {
+    margin-top: 22px;
+    border-top: 1px solid var(--color-line);
+  }
+  .front-ticks > div {
+    padding-block: 17px;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .front-ticks dt {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    font-family: var(--font-display);
+    font-size: 1.3125rem;
+    line-height: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+  .front-ticks svg {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin-top: 2px;
+  }
+  .front-ticks circle {
+    fill: var(--color-jade);
+  }
+  .front-ticks path {
+    fill: none;
+    stroke: var(--color-surface);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .front-ticks dd {
+    padding: 5px 0 0 33px;
+    color: var(--color-graphite);
+    text-wrap: pretty;
+  }
+  .front-read-part .front-vows {
+    margin-top: 22px;
+  }
+
+  @media (width >= 64rem) {
+    .front-read-lead {
+      padding-bottom: 36px;
+    }
+    /* The notes have the right of the sheet, each level with the foot of its part. */
+    .front-sheet.front-read {
+      padding: 48px 410px 52px 56px;
+      border-radius: 32px;
+    }
+    .front-read .front-story {
+      position: relative;
+    }
+    .front-read .front-story-question {
+      margin-bottom: 20px;
+      font-size: 2.625rem;
+      line-height: 2.75rem;
+    }
+    .front-story > .front-note {
+      position: absolute;
+      left: calc(100% + 40px);
+      width: 290px;
+      margin: 0;
+      padding: 14px 18px 15px;
+      translate: 0 -100%;
+      font-size: 1.0625rem;
+      line-height: 1.5625rem;
+    }
+    .front-steps + .front-note::before {
+      display: none;
+    }
+    .front-read-part {
+      padding-top: 120px;
+    }
+    .front-ticks {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 44px;
+      margin-top: 34px;
+      border-top: 0;
+    }
+    .front-ticks > div {
+      padding-block: 24px;
+      border-width: 1px 0 0;
+      border-top: 1px solid var(--color-line);
+    }
+    .front-ticks dt {
+      font-size: 1.5rem;
+      line-height: 1.8125rem;
+    }
+    .front-ticks svg {
+      margin-top: 3px;
+    }
+    .front-ticks dd {
+      font-size: 1.0625rem;
+      line-height: 1.625rem;
+    }
+  }
+  @media (forced-colors: active) {
+    .front-note {
+      border: 1px solid CanvasText;
+    }
+    .front-steps + .front-note::before,
+    .front-ticks circle {
+      fill: CanvasText;
+      background: CanvasText;
+    }
+    .front-ticks path {
+      stroke: Canvas;
+    }
+  }
+  @media print {
+    .front-read-part {
+      padding-top: 28px;
+    }
+    .front-note,
+    .front-ticks svg {
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+    .front-ticks > div {
+      break-inside: avoid;
+    }
+  }
+}
