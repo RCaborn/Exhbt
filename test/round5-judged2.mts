@@ -4,6 +4,7 @@ import { graphOf, lookAt, planOf } from "../graph5";
 import { countWords, figure } from "../draw/figure";
 import { fill } from "../draw/text";
 import { dayShown } from "../shown";
+import { textTables } from "../text-tables";
 import { clocked } from "../written";
 import { clockSaid } from "../times";
 
@@ -62,6 +63,8 @@ const order = (g: G | undefined | null, names: string[]) => texts(g).filter((t) 
   const H = ["Queue", "Before", "After"], R = [["Till 1", "9.1", "5.2"], ["Till 2", "8.4", "5.0"], ["Till 3", "7.9", "6.1"]], title = "One shared queue cut the wait at every till and saved money", prose = "One shared queue cut the wait at every till, and saved money too.", less = "One shared queue cut the wait at every till", m = { title, measure: "Mean wait, minutes" }, said = (d: D) => (d.plain ? fill(d.plain.recipe.title, d.plain.recipe) : "");
   const half = await pairs(H, R, m, prose, { shown: { answer: "false", wrong: "no money in the graph", better: less } }); is("the half that can't be seen goes", said(half) === less, said(half)); is("asked last, so older looks still fit", half.lines.at(-1)?.part === "shown" && half.lines[0]?.part === "title", half.lines);
   is("a title that can all be seen stands", said(await pairs(H, R, m, prose)) === title); const odd = await pairs(H, R, m, prose, { shown: { answer: "false", wrong: "", better: "Customers were happier with one queue" } }); is("words of the look's own aren't taken", said(odd) === title, said(odd));
+  const cause = "The wait fell at every till once one queue served them all", keep = await pairs(H, R, { ...m, title: cause }, cause, { shown: { answer: "false", wrong: "no date in the graph", better: "The wait fell at every till" } }); is("what was changed is never cut off", said(keep) === cause, said(keep));
+  const mended = "One shared queue nearly halved the wait at Till 1, and saved money", both = await pairs(H, R, { ...m, title: "One shared queue ended the wait at Till 1, and saved money" }, `${prose} One shared queue nearly halved the wait at Till 1.`, { title: { answer: "false", wrong: "people still waited", better: mended }, shown: { answer: "false", wrong: "", better: "One shared queue ended the wait at Till 1" } }); is("a title the look has mended isn't cut by what was said of the old one", !/ended the wait/.test(said(both)), said(both));
 }
 /* ---------------- the row the finding is about doesn't come last ---------------- */
 {
@@ -78,6 +81,13 @@ const order = (g: G | undefined | null, names: string[]) => texts(g).filter((t) 
 /* ---------------- one dot never hides the other ---------------- */
 {
   const g = (await pairs(["Shop", "2023", "2024"], [["North", "46.3", "46.4"], ["South", "30", "55"], ["East", "98", "98"], ["West", "20", "41"]], { title: "Two shops grew and two stood still", measure: "Customers an hour" })).plain, t = texts(g), w = [...html(g).matchAll(/class="gx-m[^"]*gx-soft[^"]*" style="--w:([\d.]+)px"/g)].map((m) => Number(m[1])); is("the first stands round the second", w.length > 1 && Math.max(...w) / Math.min(...w) > 1.5, w); is("an equal number is said of both", t.some((q) => /\bboth\b/.test(q)), t);
+}
+/* ---------------- a table from a PDF, one space between everything ---------------- */
+{
+  const read = (t: string) => textTables(t, "r.md").tables[0], lines = ["Table 2: Bees counted on each bed", "Visits Mean stay", "Longest", "stay", "Lavender 1 41 12.5 30.2", "Lavender 2 38 11.0 28.4", "Borage 55 9.7 21.3", "Mint 1 20 6.1 14.0", "Mint 2 23 7.4 15.8", "Sage 17 5.0 11.9", "The borage was the busiest bed."], t = read(lines.join("\n"));
+  is("a number that counts beds of one name is part of the name", t?.rows.map((r) => r[0]).join() === "Lavender 1,Lavender 2,Borage,Mint 1,Mint 2,Sage", t); is("no row is left out", t?.rows.length === 6 && !t.notes, t?.notes); is("and every row keeps its own numbers", t?.rows[2]?.join() === "Borage,55,9.7,21.3" && t.rows[1]?.join() === "Lavender 2,38,11.0,28.4", t?.rows); is("a heading over three lines names the columns", t?.head.join("|") === "|Visits|Mean stay|Longest stay", t?.head);
+  const torn = read(["Table 2: Bees counted on each bed", "Lavender 1 41 12.5 30.2", "Lavender 2 38 11.0 28.4", "Lavender 3 36 11.8", "Borage 55 9.7 21.3", "Sage 17 5.0 11.9"].join("\n")); is("a line that lost a number is left out by name", !torn?.rows.some((r) => /Lavender 3|^Lavender$/.test(r[0]!)) && !!torn?.notes?.some((q) => /Lavender 3/.test(q)), torn);
+  const real = read(["Table 3", "Cats 4 12.5 30.2", "Dogs 9 11.0 28.4", "Birds 9.7 21.3", "Fish 2 5.0 11.9"].join("\n")); is("numbers that count nothing stay numbers", !real?.rows.some((r) => /\d/.test(r[0]!)), real);
 }
 /* ---------------- a code is read as a number is ---------------- */
 { is("R7 isn't a word", countWords('<text class="gx-tn">R7</text><text class="gx-tn">P12</text>') === 0); is("a name is", countWords('<text class="gx-tn">Gym 2</text>') === 1, countWords('<text class="gx-tn">Gym 2</text>')); }

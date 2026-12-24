@@ -69,6 +69,8 @@ function shapeOf(t: string, most = 0): Fault | null {
 }
 /** What to ask the model about its title before the second look reads it: its shape, and words a reader wouldn't know. */
 export function shapeFault(p: Copied): Fault | null { const t = squash(p.title).replace(/\.$/, ""), stiff = UNSAID.exec(t)?.[0].trim(); return shapeOf(t) ?? (stiff ? { why: `"${stiff}" is a word nobody would say aloud`, ask: `Don't say "${stiff}" in your title.` } : null); }
+/** Where a second half begins: a comma, or a word that joins two findings. */
+const HALF = /^(?:[,;]\s|\s+(?:and|while|but|so|yet|whereas|although|though)\s)/i;
 /**
  * A title the second look has read. A true one stands. A false one gives way to the look's own mending of it, when that has
  * the shape of a title and every number in it can be traced. Where the look couldn't tell, or code can't trace a number
@@ -76,7 +78,8 @@ export function shapeFault(p: Copied): Fault | null { const t = squash(p.title).
  */
 function titleSeen(p: Copied, slots: Slots, seen: Seen, shown?: Seen): Titled {
   // "Won 48 of 50 and stayed under 2 seconds" over a graph with no seconds in it: true, and nobody can see it there. The look gives the title back without that half.
-  if (seen.answer !== "false" && shown?.answer === "false") { const less = squash(shown.better).replace(/\.$/, ""), had = wordsOf(`${p.title} ${p.measure} ${[...p.rows, ...p.across].map((x) => x.name).join(" ")}`), own = wordsOf(less).filter((w) => !w.small).every((w) => had.some((x) => sameWord(w, x) >= 0.9 || w.n !== undefined && w.n === x.n)); if (less && own && wordCount(less) < wordCount(p.title) && !shapeOf(less, KEPT) && !slots.tie(less).bad.length) { const t = titleSeen({ ...p, title: less }, slots, { ...seen, better: "" }); return { ...t, notes: [...t.notes, `title: ${shown.wrong || "part of it"} can't be seen in the graph`] }; } }
+  // Its second half needs what the graph doesn't hold: the title stops before it. Only a half goes, never "once the lids went on", and never the first.
+  if (seen.answer !== "false" && shown?.answer === "false") { const less = squash(shown.better).replace(/\.$/, ""), old = squash(p.title), rest = old.slice(less.length); if (less && old.toLowerCase().startsWith(less.toLowerCase()) && HALF.test(rest) && !shapeOf(less, KEPT) && !slots.tie(less).bad.length) { const t = titleSeen({ ...p, title: old.slice(0, less.length) }, slots, { ...seen, better: "" }); return { ...t, notes: [...t.notes, `title: ${shown.wrong || "part of it"} can't be seen in the graph`] }; } }
   const notes: string[] = [], was = squash(p.title).replace(/\.$/, ""), t = seen.answer === "false" ? squash(seen.better).replace(/\.$/, "") : was, bent = shapeOf(t, KEPT);
   if (bent) return { title: null, notes, fault: seen.answer === "false" ? { why: seen.wrong || "the second look says it isn't true", ask: "" } : bent };
   const tied = slots.tie(t); if (seen.answer === "false") { if (tied.bad.length) return { title: null, notes, fault: { why: `${seen.wrong || "the second look says it isn't true"}, and ${typedBad(tied.bad)} in what it says instead`, ask: "" } }; notes.push(`title put right: ${seen.wrong || was}`); }
