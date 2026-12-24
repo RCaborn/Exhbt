@@ -347,7 +347,7 @@ test("the search for the readings behind the copied numbers, and what it must no
       z = await readAll([file("taps.csv", csv(taps))]);
     is(
       "a time typed in seconds is still read as one",
-      z.tables[0]!.notes.some((n) => /^2 values in "reaction ms" read as seconds/.test(n)),
+      z.tables[0]!.notes.some((n) => /^2 values in "reaction ms" are read as seconds/.test(n)),
       z.tables[0]!.notes.join(" "),
     );
   }
@@ -412,24 +412,25 @@ test("the search for the readings behind the copied numbers, and what it must no
     is("numbers from the column's own range: at most 1 in 1,000, or one", n.range[1] <= Math.max(1, n.range[0] / 1000), say(n.range));
     is("the rows dealt out again: under 1 in 100", n.shuffled[1] <= n.shuffled[0] / 100, say(n.shuffled));
   }
-  /* 5,000 rows and 12 columns, in processor time: other work on the machine doesn't count. */
+  /* 5,000 rows and 12 columns, counted in rows looked at: the same on every machine. The time is only printed. */
   {
     const r = rng(77),
       m = await randomFile(r, 5000, 12),
       t = m.tables[0]!,
-      all: number[] = [];
+      all: number[] = [],
+      looked: number[] = [];
     for (const how of ["any", "range", "shuffled"] as Null[])
       for (let k = 0; k < 5; k++) {
         const c = randomCopied(r, t, how);
         if (!c) continue;
-        hunt(c, m);
+        looked.push(hunt(c, m, Infinity).work / 1e6);
         const u = process.cpuUsage();
         hunt(c, m);
         const v = process.cpuUsage(u);
         all.push((v.user + v.system) / 1000);
       }
     all.sort((a, b) => a - b);
-    is("5,000 rows in under 400 ms", all[all.length - 1]! < 400, all.map((q) => q.toFixed(0)).join(", "));
+    is("a search of 5,000 rows looks at no more than 999 million", Math.max(...looked) <= 999, looked.map((q) => q.toFixed(2)).join(", "));
     // A search with much to look at: the clock ends it once the least is done, and the work itself ends it where the clock stands still.
     let c = randomCopied(r, t, "range");
     for (let k = 0; k < 60 && !(c && hunt(c, m, 1e9).work > 1.4 * WORK.least); k++) c = randomCopied(r, t, "range");

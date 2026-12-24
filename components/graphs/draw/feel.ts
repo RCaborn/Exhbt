@@ -169,7 +169,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
         i.className = `gx-s-${q.shade}`;
         s.append(i);
       }
-      s.append(q.text);
+      s.append(typeset(q.text));
       tip.append(s);
     }
     // Beside the mark for a mouse; above it for a finger, which would cover anything lower.
@@ -201,7 +201,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   };
   const tell = (k: number) => {
     const r = laid.hits.read(k);
-    live.textContent = [r.title, ...r.rows.map((q) => q.text)].join(", ");
+    live.textContent = typeset([r.title, ...r.rows.map((q) => q.text)].join(", "));
   };
   const near = (X: number, Y: number, far = laid.hits.x.length < 40 ? 150 : 64) => {
     const { x, y, shade } = laid.hits;

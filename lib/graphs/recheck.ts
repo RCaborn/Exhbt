@@ -384,6 +384,11 @@ function worked(g: Graph, f: Fact, all: Fact[], said: Recipe["stated"] = []): nu
     case "min":
     case "max":
       return one(middle(rows, f.kind));
+    // What the rows of one group add up to.
+    case "sum": {
+      const v = isNumber(g, a) ? of(rows, a) : [];
+      return v.length ? [v.reduce((p, q) => p + q, 0)] : null;
+    }
     // One cell of a small table: its slice must leave exactly one row.
     case "value": {
       const v = isNumber(g, a) ? of(rows, a) : [];

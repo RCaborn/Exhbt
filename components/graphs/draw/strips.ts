@@ -1,6 +1,6 @@
-import { BIG, EDGE, fitRows, flank, fronted, held, lighter, noteLine, under, upright } from "./kit";
+import { BIG, cap, EDGE, fitRows, flank, fronted, held, lighter, noteLine, under, upright } from "./kit";
 import { pile, r1, radius } from "./marks";
-import { stepsOf } from "./order";
+import { folded, inTitle, stepsOf } from "./order";
 import type { Box } from "./place";
 import { footAxis, heart, order, tickSize } from "./plane";
 import { dateTicks, endTicks, logTicks, mean, median, nice, ownEnds, scale, ticks, undated, startsAt } from "./scale";
@@ -10,6 +10,9 @@ import { cell, dateShow, lettered, lineIs, number, reads, twoTimes, unit, wrap }
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const places2 = (t: string) => /\.(\d+)/.exec(t)?.[1].length ?? 0;
 type Row = { name: string; /** Which value of the group column it is. */ k: number; is: number[]; count: string };
+/** A title about how far things moved: the change itself is then what the picture has to show. */
+const MOVED =
+  /\b(?:rose|risen|ris(?:e|es|ing)|fell|fall(?:s|en|ing)?|grew|grow(?:s|n|th|ing)?|gain(?:s|ed|ing)?|los[st]|loses?|losing|drop(?:s|ped|ping)?|climb\w*|jump\w*|increas\w*|decreas\w*|declin\w*|improv\w*|reduc\w*|chang\w*|cut|shrank|shrunk|doubled?|halved?|as much as|(?:more|less) than|up|down)\b/i;
 
 /** `marks`, `nothing` with one measure, `tail` and `dated`: every row as a mark along one scale, a line of marks per group. */
 export function strips(s: Scene, g: Graph) {
@@ -41,12 +44,19 @@ export function strips(s: Scene, g: Graph) {
   const chosen = by ? null : g.chosen(),
     part = !!picked && group !== null && r.form !== "nothing" && rows.some((i) => of1(i) === group && !picked[i]),
     leads = by && !dated && !tail && !(picked && r.form !== "nothing" && group === null) ? g.leads() : null;
+  // Two towns, each before and after, stay side by side: before in the light shade, after in the dark one.
+  const here = by?.levels ? by.levels.flatMap((_, k) => (rows.some((i) => by.v![i] === k) ? [k] : [])) : [],
+    fold = r.form !== "marks" || log ? null : folded(here.map((k) => g.called(by!.levels![k]!))),
+    m2 = fold?.parts.length ?? 1,
+    twos = m2 === 2 && !part && (!picked || group !== null),
+    late = new Set(fold && twos ? fold.at.flatMap((q, j) => (j % 2 ? [here[q]!] : [])) : []);
   const strong = (i: number): boolean => {
+    if (late.size) return late.has(of1(i));
     if (chosen) return chosen.has(i);
     if (leads) return part && of1(i) === group ? !!picked![i] && (!leads.length || leads.includes(group!)) : leads.includes(of1(i));
     if (alike) return pair.includes(of1(i));
     if (picked) return !!picked[i];
-    return !!by && !dated && !tail && (group !== null ? of1(i) === group : (!!diff || r.form === "nothing") && of1(i) === last);
+    return !!by && !dated && !tail && (group !== null ? of1(i) === group : (!!diff || (r.form === "nothing" && by.levels!.length < 3)) && of1(i) === last);
   };
   const cut95 = tail && !picked ? [...vs].sort((a, b) => a - b)[Math.floor(vs.length * 0.95)] : Infinity;
   const hot = (i: number) => strong(i) || V[i]! > cut95;
@@ -57,7 +67,10 @@ export function strips(s: Scene, g: Graph) {
   const useMean = r.centre ? r.centre === "mean" : r.facts.some((f) => f.kind === "mean"),
     centre = useMean ? mean : median;
   // Things stand in the order of what the finding compares, unless the source has them so already. Steps of one scale keep their own order, and so do two groups: the usual one, then the other.
-  if (sets.length > 2 && !dated && !tail && !stepsOf(sets.map((q) => q.name))) {
+  if (fold) {
+    const to = fold.at.map((q) => sets[q]!);
+    sets.splice(0, sets.length, ...to);
+  } else if (sets.length > 2 && !dated && !tail && !stepsOf(sets.map((q) => q.name))) {
     const at = new Map(sets.map((q) => [q.k, centre(g.every(vn, q.k))])),
       v = sets.map((q) => at.get(q.k)!);
     if (!v.every((a, i) => !i || a >= v[i - 1]!)) sets.sort((p, q) => (g.r.flip ? -1 : 1) * (at.get(q.k)! - at.get(p.k)!) || p.k - q.k);
@@ -66,10 +79,16 @@ export function strips(s: Scene, g: Graph) {
   // A count is worth its ink only when the marks are too many to count at a glance.
   const own = sets.map((q) => g.every(vn, by?.levels ? q.k : null));
   for (const [k, q] of sets.entries()) q.count = own[k]!.length > 12 || new Set(own.map((o) => o.length)).size > 1 ? number(own[k]!.length) : "";
-  const bolder = (q: Row): "b" | "r" => (sets.length < 3 || !leads?.length || leads.includes(q.k) ? "b" : "r");
+  if (fold) for (const [k, q] of sets.entries()) if (fold.things[Math.floor(k / m2)]!.includes(`(${q.count})`)) q.count = "";
+  const shown = new Map(sets.map((q, k) => [q, fold ? cap(fold.parts[k % m2]!) : g.called(q.name)])),
+    bolder = (q: Row): "b" | "r" => (fold ? "r" : sets.length < 3 || !leads?.length || leads.includes(q.k) ? "b" : "r");
   const side = !s.phone && sets.length > 1 && s.words,
     countW = Math.max(...sets.map((q) => s.m(q.count, z, "r"))),
-    nameW = side ? Math.min(170, Math.max(...sets.map((q) => s.m(g.called(q.name), s.tag, bolder(q))))) + countW + 26 : 0;
+    nameW = side
+      ? Math.min(170, Math.max(...sets.map((q) => s.m(shown.get(q)!, s.tag, bolder(q))), ...(fold?.things ?? []).map((t) => s.m(t, s.tag, "b") - countW))) +
+        countW +
+        26
+      : 0;
 
   let lo = Math.min(...vs),
     hi = Math.max(...vs);
@@ -160,6 +179,41 @@ export function strips(s: Scene, g: Graph) {
     v === undefined || (ends && !ends[k]) ? "" : (told[k] && places2(told[k]!) === whole ? told[k]! : unit(number(v, whole), vc.unit)).replace(bare, ""),
   );
 
+  // How far each pair moved, from the numbers as they are printed: £2,340 less £2,094. Only where the title speaks of it and the two are an earlier and a later one.
+  const plain1 = (t: string) => Number(t.replace(/[^\d.\u2212-]/g, "").replace("\u2212", "-")),
+    moves = sets.map((_, k) => {
+      if (
+        !twos ||
+        !fold?.turn ||
+        k % 2 === 0 ||
+        !s.words ||
+        !MOVED.test(g.words(r.title)) ||
+        !printed[k] ||
+        !printed[k - 1] ||
+        /:/.test(printed[k]! + printed[k - 1]!)
+      )
+        return "";
+      const dp = Math.max(places2(printed[k]!), places2(printed[k - 1]!)),
+        v = Number((plain1(printed[k]!) - plain1(printed[k - 1]!)).toFixed(dp));
+      return !Number.isFinite(v)
+        ? ""
+        : v === 0
+          ? "no change"
+          : `${v > 0 ? "+" : "\u2212"}${vc.unit === "%" ? `${number(Math.abs(v), dp)} points` : unit(number(Math.abs(v), dp), vc.unit)}`;
+    }),
+    moved = moves.some(Boolean);
+  // A change stands past the later average, on the other side of the two, or on the line between them, whichever has the room.
+  const beside = (k: number, size: number, weight: "f" | "b") => {
+    const w = s.m(moves[k]!, size, weight) + 1,
+      a = x(middles[k - 1]!),
+      b = x(middles[k]!),
+      near = Math.min(a, b),
+      far = Math.max(a, b);
+    const past = far + 8 + w <= s.w - EDGE ? { x: far + 8, w, to: "start" as const } : null,
+      before = near - 8 - w >= (side ? left - 6 : 0) ? { x: near - 8, w, to: "end" as const } : null;
+    return (b >= a ? (past ?? before) : (before ?? past)) ?? (far - near >= w + 24 ? { x: (near + far) / 2, w, to: "middle" as const } : null);
+  };
+
   // Answers on a short scale stand one over the other, so an average near one of them would hide a whole column. It opens round them instead, and so do the others beside it.
   const back = 3,
     column = (k: number) => {
@@ -205,7 +259,7 @@ export function strips(s: Scene, g: Graph) {
     star = row0 >= 0 && printed[row0] && (!note?.big || same(row0)) ? row0 : -1;
   // One number is the large one, or two where the finding is about two rows. A note that brings its own number has it.
   const large = new Set<number>(
-    !mid || !s.words || (note?.big && star < 0) || (r.form === "nothing" && star < 0)
+    !mid || !s.words || moved || (note?.big && star < 0) || (r.form === "nothing" && star < 0)
       ? []
       : [...(leads?.length ? leads.map(rowOf) : []), ...(leads?.length ? [] : [star])].filter((k) => k >= 0 && !!printed[k]),
   );
@@ -242,11 +296,25 @@ export function strips(s: Scene, g: Graph) {
     head = lane >= 0 ? 0 : s.head;
   const guided = ((!side && sets.length > 1) || (s.phone && sets.length === 1)) && s.words && r.guide?.kind === "level" ? s.tag * LEAD + 9 : 0;
   let y = head + guided + (s.words && note && !dated ? 8 : 2) + tall * laneH + (named ? 10 : 0);
+  // The change is the finding, so it is the large number: of the one pair the plan names, or of them all. It has a band of its own between the two rows it joins.
+  const mainOf = moved && leads?.length ? new Set(leads.map((k) => Math.floor(rowOf(k) / 2))) : null,
+    wide = (k: number) => !mainOf || mainOf.has(Math.floor(k / 2)),
+    ample = sets.every((_, k) => !moves[k] || !wide(k) || !!beside(k, big, "f")),
+    moveSize = (k: number) => (wide(k) && ample ? big : s.tag),
+    heads = sets.map((_, k) => (fold && s.words && k % m2 === 0 ? wrap(cap(fold.things[k / m2]!), side ? nameW - 24 : s.w - EDGE, s.tag, "b", s.m) : [])),
+    bands: number[] = sets.map(() => 0);
   const base: number[] = [],
     tops: number[] = [],
-    nameOf = sets.map((q) => (s.words && q.name ? wrap(g.called(q.name), side ? nameW - countW - 24 : s.w - 60, s.tag, bolder(q), s.m) : [""]));
+    nameOf = sets.map((q) => (s.words && q.name ? wrap(shown.get(q)!, side ? nameW - countW - 24 : s.w - 60, s.tag, bolder(q), s.m) : [""]));
   sets.forEach((q, k) => {
-    const top = y;
+    if (fold && k && k % m2 === 0) y += s.phone ? 16 : 14;
+    if (moves[k]) {
+      bands[k] = y - 4;
+      y += moveSize(k) * LEAD - (side ? 2 : 0);
+    }
+    const above = y;
+    y += side ? (heads[k]!.length ? heads[k]!.length - 1 + (nameOf[k]!.length - 1) / 2 : 0) * line : heads[k]!.length * line + (heads[k]!.length ? 1 : 0);
+    const top = side ? above : y;
     y += !side && q.name ? line * nameOf[k]!.length + 4 : 0;
     y += mid && s.words ? over(k) + 9 + stub : up ? 4 : 0;
     base.push(y + reach[k]!);
@@ -284,6 +352,15 @@ export function strips(s: Scene, g: Graph) {
   const inset = !side && sets.length > 1 && g.lines().some((v) => v >= lo && v <= hi && Math.abs(x(v) - left) < 5) ? left + 9 : 0;
   if (s.words)
     sets.forEach((q, k) => {
+      if (heads[k]!.length)
+        s.write(
+          "groups",
+          heads[k]!.map((text) => ({ text, weight: "b" as const })),
+          inset,
+          side ? tops[k]! : tops[k]! - heads[k]!.length * line - 1,
+          "start",
+          { halo: true },
+        );
       if (!q.name) return;
       const w = bolder(q);
       const lines: Line[] = nameOf[k]!.map((text) => ({ text, weight: w }));
@@ -361,6 +438,27 @@ export function strips(s: Scene, g: Graph) {
         number1 = b;
       }
     });
+  // From one average down, along by as much as it moved, and to the other. The length and the number say the same.
+  sets.forEach((_, k) => {
+    if (!moves[k]) return;
+    const z1 = moveSize(k),
+      a = x(middles[k - 1]!),
+      b = x(middles[k]!),
+      yy = bands[k]! + (z1 * LEAD) / 2,
+      from = base[k - 1]! + (opened ? reach[k - 1]! + 2 + stub : reach[k - 1]! + 2),
+      on = wide(k) ? "strong" : "soft",
+      w1 = z1 === big ? ("f" as const) : ("b" as const),
+      w0 = s.m(moves[k]!, z1, w1) + 1,
+      put = beside(k, z1, w1) ?? { x: Math.max(w0 / 2, Math.min(s.w - EDGE - w0 / 2, (a + b) / 2)), w: w0, to: "middle" as const },
+      gap = put.to === "middle" ? (b >= a ? 1 : -1) * (put.w / 2 + 6) : 0;
+    s.line(
+      "finding",
+      `M${r1(a)} ${r1(from)}V${r1(yy)}${gap ? (Math.abs(b - a) > 2 * Math.abs(gap) ? `H${r1(put.x - gap)}M${r1(put.x + gap)} ${r1(yy)}` : `M${r1(b)} ${r1(yy)}`) : ""}H${r1(b)}v${r1(z1 * 0.42)}`,
+      `gx-run gx-s-${on}`,
+    );
+    s.room.line([Math.min(a, b), yy], [Math.max(a, b), yy], 2);
+    s.write("finding", [{ text: moves[k]!, size: z1, weight: w1 }], put.x, yy - z1 * 0.62, put.to, { halo: true });
+  });
   if (what >= 0) s.said.push(sets.length > 1 ? `${opened ? "Ticks" : "Tall ticks"} are ${kindly}s` : `The ${opened ? "" : "tall "}tick is the ${kindly}`);
   if (r.guide?.kind === "level" && s.words && aims.length) {
     const text = (show && r.guide.name) || g.limit() || g.value(r.guide.at)!.text;
@@ -387,7 +485,8 @@ export function strips(s: Scene, g: Graph) {
         { ...plot, x: 0, w: s.w - EDGE },
         { must: true, far: s.last ? 70 : 24, near: 5, prefer: [0, 1], pad: 4, say: fronted(sets[star]!.name ? g.called(sets[star]!.name) : "", said1) },
       );
-  } else if (note && star < 0) {
+  } else if (note && star < 0 && late.size && !noted) after = noteLine(g, note);
+  else if (note && star < 0) {
     const tip = noted && about.length ? undefined : g.tip(rows, vn),
       chosenRows = tip !== undefined ? [tip] : noted && about.length ? noted.rows.filter((i) => rows.includes(i)) : [],
       target = chosenRows.length ? chosenRows : H.length ? H : rows,
@@ -609,7 +708,18 @@ export function few(s: Scene, g: Graph, stacked = false): void {
   const marked = vals.findIndex((q) => q.id === r.mark),
     want = (r.strongs?.length ? r.strongs : r.strong ? [r.strong] : []).map((w) => w.toLowerCase()),
     named = vals.flatMap((q, k) => (want.includes(q.name.toLowerCase()) ? [k] : [])),
-    hots = new Set(named.length ? named : marked >= 0 ? [marked] : r.strong === "" ? [] : [vals.length - 1]);
+    hots = new Set(
+      named.length
+        ? named
+        : marked >= 0
+          ? [marked]
+          : r.strong === ""
+            ? []
+            : inTitle(
+                g,
+                vals.map((q) => q.name),
+              ),
+    );
   const ends = vals.flatMap((q) => [q.v.value - (q.v.pm ?? 0), q.v.value + (q.v.pm ?? 0)]);
   if (aim) ends.push(aim.value);
   // Counts out of the same whole are drawn against that whole.

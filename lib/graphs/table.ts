@@ -503,7 +503,9 @@ function fillFromPartner(t: Table) {
             filled++;
           }
         if (filled) {
-          t.notes.push(`${filled} blank ${filled === 1 ? "value" : "values"} in "${b.name}" worked out from "${a.name}", as every other row is.`);
+          t.notes.push(
+            `${filled} blank ${filled === 1 ? "value" : "values"} in "${b.name}" ${filled === 1 ? "is" : "are"} worked out from "${a.name}", as every other row is.`,
+          );
           break;
         }
       }
@@ -541,7 +543,7 @@ function orphanUnits(t: Table) {
     }
     if (done && done <= t.n * 0.1) {
       const big = { ms: "seconds", mm: "metres", g: "kilograms", mg: "grams", ml: "litres", N: "kilonewtons", mV: "volts", mA: "amps" }[c.unit]!;
-      t.notes.push(`${done} ${done === 1 ? "value" : "values"} in "${c.name}" read as ${big} and shown in ${c.unit}.`);
+      t.notes.push(`${done} ${done === 1 ? "value" : "values"} in "${c.name}" ${done === 1 ? "is" : "are"} read as ${big} and shown in ${c.unit}.`);
       const dps = Array.from(c.num!)
         .filter((v) => !Number.isNaN(v))
         .map((v) => (String(v).split(".")[1] ?? "").length)

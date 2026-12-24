@@ -196,7 +196,7 @@ test("tallies, tables on their side, rates and several tables on a sheet", async
         !behind(c(mean(w(1)), mean(w(2))), await readAll([text("weeks.csv", weeks), paper("Counted at the door.")])),
     );
   }
-  /* ---------------- speed: big files, in processor time as the other tests count it, so that a busy machine doesn't fail them ---------------- */
+  /* ---------------- speed: big files, counted in rows looked at, which is the same on every machine; the time is only printed ---------------- */
   if (!only) {
     const r = rng(77),
       two = (x: number, y: number, a = "North", b = "South", dp = 2) =>
@@ -226,8 +226,8 @@ test("tallies, tables on their side, rates and several tables on a sheet", async
       V = [1, 2, 3, 4, 5, 6, 7],
       tall = [2, 3, 4, 5].map((m) => lean(r, 1200, 7, m, 1.6)),
       sheets = Array.from({ length: 6 }, () => [some(r, 400, 20, 4, 1), some(r, 400, 23, 4, 1)]);
-    const BIG: Record<string, [Promise<InFile> | InFile, Copied, number]> = {
-      "5,000 rows, 12 columns": [text("river.csv", [head, ...all]), two(of(all, "North"), of(all, "South")), 5000],
+    const BIG: Record<string, [Promise<InFile> | InFile, Copied, number, /** The most it may look at, in millions of rows. */ number]> = {
+      "5,000 rows, 12 columns": [text("river.csv", [head, ...all]), two(of(all, "North"), of(all, "South")), 5000, 0.25],
       "three tables one under the other, 1,980 rows, 12 columns": [
         text(
           "river3.csv",
@@ -241,11 +241,13 @@ test("tallies, tables on their side, rates and several tables on a sheet", async
           dp: 2,
         }),
         1980,
+        0.18,
       ],
       "52 weeks across the top, 36 rows": [
         text("days.csv", [["Site", ...days], ...wide.map((v, k): Put[] => [`Site ${k + 1}`, ...v])]),
         two(mean(wide[0]!), mean(wide[5]!), "Site 1", "Site 6"),
         104,
+        0.01,
       ],
       "a tally of 4,800 people in four groups": [
         text("town survey.csv", [["Rating", "Ash", "Birch", "Cedar", "Oak"], ...V.map((v, i): Put[] => [v, ...tall.map((q) => q[i]!)])]),
@@ -257,6 +259,7 @@ test("tallies, tables on their side, rates and several tables on a sheet", async
           dp: 2,
         }),
         4800,
+        0.05,
       ],
       "12 tables on 6 sheets, 4,800 rows": [
         book(
@@ -271,9 +274,10 @@ test("tallies, tables on their side, rates and several tables on a sheet", async
         ),
         two(mean(sheets.flatMap((q) => q[0]!)), mean(sheets.flatMap((q) => q[1]!)), "North", "South", 2),
         4800,
+        0.07,
       ],
     };
-    for (const [name, [f, c, n]] of Object.entries(BIG)) {
+    for (const [name, [f, c, n, most]] of Object.entries(BIG)) {
       const m = await readAll([await f, paper("The flow was read at each site.")]),
         t = [0, 1, 2].map(() => {
           const fresh = { ...m },
@@ -282,9 +286,9 @@ test("tallies, tables on their side, rates and several tables on a sheet", async
             v = process.cpuUsage(u);
           return { ms: (v.user + v.system) / 1000, b };
         }),
-        ms = Math.max(...t.map((q) => q.ms));
+        looked = hunt(c, { ...m }, Infinity).work / 1e6;
       is(`speed: ${name}: found`, t[0]!.b?.n === n, JSON.stringify(t[0]!.b && { ...t[0]!.b, made: undefined })?.slice(0, 300) ?? "nothing");
-      is(`speed: ${name}: under 400 ms`, ms < 400, `${ms.toFixed(0)} ms`);
+      is(`speed: ${name}: no more than ${most} million rows looked at`, looked <= most, looked.toFixed(3));
     }
   }
 });

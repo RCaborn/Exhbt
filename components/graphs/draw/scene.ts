@@ -18,6 +18,7 @@ import {
   said,
   saysNumber,
   scaleName,
+  raised,
   unit,
   wrap,
   type Measure,
@@ -114,7 +115,10 @@ export class Graph {
     return this.headed(this.name(col), this.col(col)?.unit);
   }
   /** Words over a scale, with its unit unless they give it. */
-  headed(n0: string, u0?: string): string {
+  headed(n: string, u?: string): string {
+    return raised(this.unitSaid(n, u), true);
+  }
+  private unitSaid(n0: string, u0?: string): string {
     const n = scaleName(n0),
       u = u0 && /^(?:[Nn]umber|[Cc]ount|[Nn]o\.?|n|#)$/.test(u0) ? undefined : u0;
     if (!n) return u === "°" ? "" : (u ?? "");

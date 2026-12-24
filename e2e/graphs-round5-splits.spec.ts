@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { behind } from "../lib/graphs/behind";
+import { behind, hunt } from "../lib/graphs/behind";
 import { layout } from "../components/graphs/draw";
 import { figure } from "../components/graphs/draw/figure";
 import { deep } from "../lib/graphs/every";
@@ -943,6 +943,7 @@ test("every reading either side of a line somebody named, and no line nobody did
       off = (t: [string, number, number][]) => t.map(([g, a, b], i): [string, number, number] => [g, a + [37, -41, 29, -33][i]!, b]),
       slow: string[] = [];
     let worst = 0,
+      far = 0,
       drew = true;
     await run([log(600, 92).file, say(L.t, "came before midnight")], clock(L.t));
     for (const [what, t, how, c, found] of [
@@ -963,14 +964,16 @@ test("every reading either side of a line somebody named, and no line nobody did
       }
       const mid = ms.sort((x, y) => x - y)[1]!;
       worst = Math.max(worst, mid);
-      slow.push(`${what} ${Math.round(mid)} ms`);
+      const looked = hunt(c1, m, Infinity).work / 1e6;
+      far = Math.max(far, looked);
+      slow.push(`${what} ${Math.round(mid)} ms, ${looked.toFixed(2)} million rows looked at`);
       if (found !== !!b?.cut) {
         drew = false;
         slow.push(`(${found ? "not found" : "found by luck"})`);
       }
     }
     is("each search of 5,000 rows and 12 columns ends as it should", drew, slow.join("; "));
-    is("5,000 rows and 12 columns are searched in under 400 ms of processor time", worst < 400, `${Math.round(worst)} ms`);
+    is("a search of 5,000 rows and 12 columns looks at no more than 2 million", far <= 2, `${far.toFixed(2)} million, ${Math.round(worst)} ms`);
     const five = await run([L.file, say(L.t, "came before midnight")], clock(L.t)),
       P = five.d?.every ? [340, 720].map((w) => layout(five.d!.every!, w)) : [];
     is(

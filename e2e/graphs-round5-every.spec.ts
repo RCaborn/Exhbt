@@ -130,7 +130,9 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
     is(`${name}: draws, in 40 words or fewer`, [720, 340].every((px) => layout(g, px).svg.includes("<svg")) && seen(g) <= 40, `${seen(g)} words`);
     is(`${name}: stores and reads back`, JSON.stringify(RecipeSchema.parse(JSON.parse(JSON.stringify(r)))) === JSON.stringify(r));
     is(`${name}: every reading is there`, g.data!.rows === (r.form === "shares" || o.b!.each ? g.data!.rows : o.b!.n), `${g.data!.rows} drawn, ${o.b!.n} used`);
-    const rows = o.b!.each ? w.copied.rows.slice(-1) : w.copied.rows,
+    /* Nobody is picked out, so the row that holds every visit is the one drawn (round six). */ const rows = o.b!.each
+        ? w.copied.rows.slice(0, 1)
+        : w.copied.rows,
       cells = rows.flatMap((q) => q.cells.filter(Boolean).map((c, j) => ({ row: q.name, over: w.copied.across[j], c: c! }))),
       html = plain(text(g)).replace(/,/g, "");
     if (r.form !== "shares" && name !== "each row a statistic")
@@ -339,7 +341,7 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
       bands = await picture(u.files, u.copied);
     is(
       "several answers under one name: which",
-      (bands.every?.recipe.notes ?? [])[0] === '3 or more times counts "3 to 4 times" and "5 or more times".',
+      (bands.every?.recipe.notes ?? [])[0] === '"3 or more times" counts "3 to 4 times" and "5 or more times".',
       JSON.stringify(bands.every?.recipe.notes),
     );
     const f = WAYS["the class is the file"]!(rng(500)),
@@ -366,7 +368,8 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
     if (z.every) for (const q of [720, 340]) layout(z.every, q);
     is(
       "0 on a scale that goes up in tens: left off, and said",
-      z.show === "plain" && note(z) === 'Not drawn: the line for "No time at all", 0 \u00b5s. The scale goes up in tens, so it has nothing at 0 or below.',
+      z.show === "plain" &&
+        note(z) === 'Not drawn: the line for "No time at all", 0 \u00b5s. Each step up this scale is ten times the last, so it never reaches 0.',
       note(z),
     );
     is("and it takes no time", (t.user + t.system) / 1000 < 1500, `${(t.user + t.system) / 1000}`);

@@ -516,7 +516,11 @@ test("the sealed test's mends, held for good", async () => {
       "Food took a smaller share of spending as income rose. Barely any drop between the first two bands.",
     );
     is("a line that only falls is marked where it ends", marked(run) === 12.1, marked(run));
-    is("only that number is large", big(run.plain).length === 1 && /12\.1/.test(big(run.plain)[0]!), big(run.plain));
+    is(
+      "the two ends are large, and no other number",
+      big(run.plain).length === 2 && big(run.plain).some((t) => /20\.3/.test(t)) && big(run.plain).some((t) => /12\.1/.test(t)),
+      big(run.plain),
+    );
     is(
       "and the note still stands there",
       texts(run.plain).some((q) => /Barely any drop/.test(q)),

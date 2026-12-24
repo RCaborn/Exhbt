@@ -217,11 +217,13 @@ test("what the drawing shows for each kind of row", async () => {
           }
           const x = L.hits.x[j]!,
             y = L.hits.y[j]!,
+            /* Where the title is about the whole line, the note's point has its number over the note in ordinary weight. */ own =
+              a.kind === "lines" ? digits(a.rows.find((r) => r.name === a.note.on)?.values[a.across.indexOf(a.note.at)] ?? "") : "",
             whole = T.filter(
               (t, n) =>
                 n >= b.from - 2 &&
                 n < b.from &&
-                /gx-f|gx-b/.test(t.cls) &&
+                (/gx-f|gx-b/.test(t.cls) || (!!own && digits(t.t) === own)) &&
                 t.x < b.x + b.w + 12 &&
                 t.x + t.w > b.x - 12 &&
                 t.y < b.y + b.h + 12 &&
@@ -256,7 +258,7 @@ test("what the drawing shows for each kind of row", async () => {
     );
   }
 
-  /* 2. Two strong rows: both dark, both with their value large, and nobody else's row picked out. */
+  /* 2. Two strong rows: both dark, both with their value large, and nobody else's row picked out. Two strong lines are never the same shade: the first one is dark and the other light. */
   {
     const bad: string[] = [];
     for (const [id, vals] of [
@@ -276,7 +278,10 @@ test("what the drawing shows for each kind of row", async () => {
         if (vals[0] === vals[1] && big.filter((t) => t === digits(vals[0]!)).length < 2) bad.push(`${id} at ${w}: ${vals[0]} is large only once`);
         for (const n of a.strong) {
           const own = marks.filter((m) => m.t.includes(flat(n)));
-          if (!own.length || !own.some((m) => m.sh === "strong")) bad.push(`${id} at ${w}: ${n} isn't picked out`);
+          if (!own.length || !own.some((m) => m.sh === (a.kind === "lines" && n !== a.strong[0] ? "soft" : "strong")))
+            bad.push(`${id} at ${w}: ${n} isn't picked out`);
+          if (a.kind === "lines" && n !== a.strong[0] && own.some((m) => m.sh === "strong"))
+            bad.push(`${id} at ${w}: ${n} is the same shade as ${a.strong[0]}`);
         }
         // The second mark of every pair is in the strong shade, as its column's key says, so there the bar between them tells the rows apart.
         if (a.kind !== "pairs")
@@ -287,7 +292,7 @@ test("what the drawing shows for each kind of row", async () => {
     const d = at(G.d02!, 720),
       n = large(words(d));
     if (n.length < 2) bad.push(`d02: two averages large, not ${n.join(", ")}`);
-    is("2. two strong rows are both dark, with both values large", !bad.length, bad.slice(0, 6).join("\n     "));
+    is("2. two strong rows are both dark, two strong lines have a shade each, and both values are large", !bad.length, bad.slice(0, 6).join("\n     "));
   }
 
   /* 3. A limit on the scale along the bottom is an upright line at its own step, with its name at its head. */
@@ -487,7 +492,10 @@ test("what the drawing shows for each kind of row", async () => {
         T = words(L).map((t) => t.t),
         ticks1 = T.filter((t) => /^\d+%$/.test(t)).map((t) => parseFloat(t));
       for (const c of ["96 of 3,204", "71 of 6,480", "22 of 1,130", "4 of 5,012"]) if (!T.join(" ").includes(c)) bad.push(`s16 at ${w}: no "${c}"`);
-      if (!L.said.some((t) => /scale ends at [45]%/.test(t)) || Math.max(...ticks1) > 5)
+      /* The axis prints its own end, so no line under the graph says it a second time. */ if (
+        ![4, 5].includes(Math.max(...ticks1)) ||
+        L.said.some((t) => /scale ends/.test(t))
+      )
         bad.push(`s16 at ${w}: the scale runs to ${Math.max(...ticks1)}%: ${L.said.join(". ")}`);
       const each = at(G.s17!, w),
         open = (each.svg.match(/<circle class="gx-open"/g) ?? []).length;

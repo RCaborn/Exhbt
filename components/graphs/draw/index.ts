@@ -12,6 +12,7 @@ import { few, strips } from "./strips";
 import { isSided, sided } from "./sided";
 import { small } from "./small";
 import { shareCells, shares } from "./parts";
+import { grouped } from "./rows";
 import { calendar, time } from "./run";
 import { spreads } from "./curves";
 import { conditions, match } from "./slice";
@@ -176,7 +177,8 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
     said = s.said.filter((t) => must.test(t)),
     more = s.said.filter((t) => !must.test(t));
   if (r.thin && r.thin.shown < r.thin.of) said.push(`Showing ${number(r.thin.shown)} of ${number(r.thin.of)}, chosen evenly`);
-  for (const c of r.clamp ?? []) said.push(`${number(c.n)} past ${number(c.at)} sit on the edge`);
+  for (const c of r.clamp ?? [])
+    said.push(`${number(c.n)} ${c.n === 1 ? "value" : "values"} past ${number(c.at)} ${c.n === 1 ? "is" : "are"} drawn at the edge`);
   {
     const G = new Graph(r, data);
     if (saidTwice(G)) {
@@ -236,7 +238,7 @@ export function drawn(g: Checked): number {
   return n;
 }
 /** What is counted and what a mark is: "54 swimmers in 3 age bands, one mark for each age band." The page prints it and a screen reader hears the same. */
-export function counts(g: Checked, n: number, short = false, always = false): string {
+export function counts(g: Checked, n: number, short: boolean | "least" = false, always = false): string {
   const r = g.recipe;
   if (r.form === "few" || r.form === "shares" || !r.names.row) return "";
   const rows = (k: number) => (k === 1 ? r.names.row! : (r.names.rows ?? plural(r.names.row!, k))),
@@ -277,8 +279,9 @@ export function counts(g: Checked, n: number, short = false, always = false): st
               : `${many}, one mark${one1}.`;
     return t;
   }
+  // With no room for what a mark is, "300 seeds shown" still says what the number counts. Alone, "300 seeds" is a scrap. Where only some of the rows are drawn it isn't so, and another line says how many are.
   return short
-    ? `${many}.`
+    ? `${many}${short === "least" || r.holds || r.only || r.thin ? "" : " shown"}.`
     : r.form === "spreads"
       ? `${many}, all of them counted.`
       : r.form === "calendar"
@@ -391,6 +394,7 @@ const KINDS: Record<string, string> = {
   share: "Share",
   mean: "Average",
   median: "Median",
+  sum: "Total",
   p95: "95 in every 100 are under",
   min: "Smallest",
   max: "Largest",
@@ -453,9 +457,11 @@ function shareTable(G: Graph, cap: string, data: PlotData): string {
     `${number((100 * c.a) / c.b, 1)}%`,
   ]);
   // A share over a run of weeks isn't one of the rows above, so it has its own.
+  // Groups of rows have the names the picture gives them, and a place along the names that no line is drawn at is no reading.
+  const own = new Map((by ? null : grouped(G, r.x!, [...new Set(cells.map((c) => c.x))]))?.map((b) => [b.id, b.name]) ?? []);
   const facts = r.facts
-    .filter((f) => !few || !["share", "count", "rows"].includes(f.kind))
-    .map((f) => `<tr><th scope="row">${esc(factSaid(G, f, data))}</th><td colspan="${heads.length - 1}">${esc(f.text)}</td></tr>`);
+    .filter((f) => own.has(f.id) || ((!few || !["share", "count", "rows"].includes(f.kind)) && !(own.size && f.kind === "min" && f.cols[0] === r.x)))
+    .map((f) => `<tr><th scope="row">${esc(own.get(f.id) ?? factSaid(G, f, data))}</th><td colspan="${heads.length - 1}">${esc(f.text)}</td></tr>`);
   return `<table>${cap}<thead><tr>${heads.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${lines
     .map(
       (q) =>
@@ -496,9 +502,25 @@ function smallTable(G: Graph, cap: string): string {
   }
   const cols = [...new Set([r.by, r.x, ...r.y].filter((n): n is string => !!n))],
     named = !by && r.small === "points" && !!G.label(0);
+  // Where the rows stand in groups with a number of their own, each says which it is in, and the groups come after them.
+  const sets =
+    r.small === "names" && by?.v
+      ? grouped(
+          G,
+          r.by!,
+          by.v.map((v) => v ?? -1),
+        )
+      : null;
   return page(
-    [...(named ? [r.names.row ?? "Name"] : []), ...cols.map((n) => G.name(n))],
-    Array.from({ length: G.n }, (_, i) => [...(named ? [G.label(i)] : []), ...cols.map((n) => cell(n, i))]),
+    [...(named ? [r.names.row ?? "Name"] : []), ...cols.map((n) => G.name(n)), ...(sets ? ["Group"] : [])],
+    [
+      ...Array.from({ length: G.n }, (_, i) => [
+        ...(named ? [G.label(i)] : []),
+        ...cols.map((n) => cell(n, i)),
+        ...(sets ? [sets.find((b) => b.rows.includes(i))!.name] : []),
+      ]),
+      ...(sets ?? []).map((b) => [`${b.name}${b.word ? `, ${b.word}` : ""}`, b.text, ""]),
+    ],
   );
 }
 

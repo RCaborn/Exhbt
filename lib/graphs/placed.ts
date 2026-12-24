@@ -5,6 +5,7 @@ import { about, marksOf, runs, stems, type At } from "./claims";
 import { levelOf } from "./lines";
 import type { Said } from "./text";
 import { book, dayText } from "./num";
+import { heldBack } from "./sure";
 import { has, type Table } from "./table";
 import { many } from "./reader";
 
@@ -400,7 +401,7 @@ export function sinceThat(
     const tidy = head0
       .replace(/[\s,]+$/, "")
       .replace(/\b(?:(?:were|was|are|is) (?:all )?(?:sent|written|made|dated)|came?|comes?|happened|fell|falls?|took place)$/i, "date");
-    return make(off, on.a, `${tidy} from ${on.said} on`);
+    return make(off, on.a, `${tidy} from ${on.said} on${heldBack(rest)}`);
   }
   return { bad: `${past} of ${n} ${back ? "came before" : "came after"} it${off !== past ? `, and ${off} with the day itself` : ""}` };
 }

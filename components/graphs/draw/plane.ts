@@ -5,6 +5,7 @@ import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./ki
 import { match } from "./slice";
 import { fill, cell, dateShow, forEach, lineIs, number, unit, wrap } from "./text";
 import { levels as flat, mainStep } from "./levels";
+import { inTitle } from "./order";
 import { EACH, type Box } from "./place";
 
 export const tickSize = (s: Scene) => (s.phone ? 13 : 14);
@@ -32,7 +33,16 @@ export function leftAxis(s: Scene, y: Scale, ts: Tick[], left: number, right: nu
       top,
     );
 }
-export function footAxis(s: Scene, x: Scale, ts: Tick[], foot: number, left: number, right: number, name: string, o: { grid?: number; gap?: number } = {}) {
+export function footAxis(
+  s: Scene,
+  x: Scale,
+  ts: Tick[],
+  foot: number,
+  left: number,
+  right: number,
+  name: string,
+  o: { grid?: number; gap?: number; /** Filled with the numbers that had room. */ shown?: number[] } = {},
+) {
   const z = tickSize(s),
     gap = o.gap ?? 6;
   let reach = -Infinity;
@@ -45,6 +55,7 @@ export function footAxis(s: Scene, x: Scale, ts: Tick[], foot: number, left: num
     if (s.words && t.text && cx - w / 2 > reach + 9) {
       s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], cx, foot + gap + 7, "middle");
       reach = cx + w / 2;
+      o.shown?.push(t.v);
     }
   }
   if (s.words && name) {
@@ -129,6 +140,15 @@ export function plane(s: Scene, g: Graph) {
   const inGroup = (i: number) => (by && group !== null ? by.v![i] === group : false);
   const ringed = picked && by && group !== null && rows.some((i) => inGroup(i) && !picked[i]) ? rows.filter((i) => picked[i]) : null,
     L = g.leads();
+  // Of two groups the later is dark. Of three nobody is, unless the title calls it by name.
+  const late = !by?.levels
+    ? []
+    : by.levels.length < 3
+      ? [by.levels.length - 1]
+      : inTitle(
+          g,
+          by.levels.map((l) => g.called(l)),
+        );
   // More than a dozen are too many to ring: then only they are dark, the rest of their group keeps the usual shade, and the other groups step back.
   const slice = !!ringed && ringed.length > 12;
   const strong = (i: number) =>
@@ -141,7 +161,7 @@ export function plane(s: Scene, g: Graph) {
         : by && group !== null
           ? inGroup(i)
           : by && !picked
-            ? by.v![i] === by.levels!.length - 1
+            ? late.includes(by.v![i]!)
             : !!picked?.[i];
   const shade = (i: number): Exclude<Shade, "ink"> => (strong(i) ? "strong" : slice && !inGroup(i) ? "quiet" : "soft");
 
@@ -302,7 +322,7 @@ export function plane(s: Scene, g: Graph) {
       ? by.levels.map((name, k) => ({
           name,
           is: rows.filter((i) => by.v![i] === k),
-          shade: ((L ? L.includes(k) : k === group || (group === null && k === by.levels!.length - 1)) ? "strong" : "soft") as Shade,
+          shade: ((L ? L.includes(k) : k === group || (group === null && late.includes(k))) ? "strong" : "soft") as Shade,
         }))
       : [{ name: "", is: rows, shade: "ink" as Shade }];
     // A group with a line fitted through it already has its line.

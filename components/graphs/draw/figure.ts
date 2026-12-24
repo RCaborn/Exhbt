@@ -42,7 +42,13 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
         : "";
     })
     .join("");
-  const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${r.from.part ? `, ${r.from.part}` : ""}` : r.from.part ? `the ${r.from.part}` : "the write-up"}.`;
+  // "Table of daylight in the model" has no number, and "report.md, table of" is no place. A sheet whose name is a number says that it is a sheet.
+  const place = /^(?:table|figure) (?:of|for|showing|shows|with|to|on|by|in|from|below|above)$/i.test(r.from.part ?? "")
+    ? ""
+    : r.from.kind === "sheet" && r.from.part && !/\p{L}/u.test(r.from.part)
+      ? `sheet ${r.from.part}`
+      : r.from.part;
+  const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : place ? `the ${place}` : "the write-up"}.`;
   const spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map(stop);
   // Rows left out are said where they can be seen. Where the rows came from and how a column was worked out wait behind one press.
   const notes = (r.notes ?? []).filter((t) => !/^The line leaves out/.test(t)),
@@ -90,7 +96,9 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
       );
   const tests = [...new Set([r.tested ?? "", ...(chance ? [chance] : sentences(test))])].filter(Boolean),
     whatsOf = (all: readonly string[]) =>
-      all.some((t) => /^(?:Small dots|Dots) are the \d/.test(t)) ? [""] : [...new Set([each(g, n), each(g, n, true), ...(spare(g) ? [""] : [])])];
+      all.some((t) => /^(?:Small dots|Dots) are the \d/.test(t))
+        ? [""]
+        : [...new Set([each(g, n), each(g, n, true), each(g, n, "least"), ...(spare(g) ? [""] : [])])];
   let whats = whatsOf(spelt),
     least = whats.at(-1)!;
   let rest = total();
@@ -105,7 +113,10 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
     }
   }
   // The counts beside a column of percentages, and a note that says only what the page has already, wait for the press before a line about the scale does.
-  if ((r.form === "shares" || r.small || isSided(r)) && rest + countWords(least) > PLOT_LIMITS.seenWords) {
+  // Where a dozen of them would push the line about the test out of view altogether, and without them it stays, they wait too.
+  const stays = (now: number) => tests.some((t) => now - must + countWords(`${least} ${t}`) <= PLOT_LIMITS.seenWords),
+    crowd = r.form !== "shares" || !tests.length || stays(rest) ? 0 : (drawings[widths.length - 1]!.svg.match(/>\d[\d,]* of \d[\d,]*</g) ?? []).length;
+  if (((r.form === "shares" || r.small || isSided(r)) && rest + countWords(least) > PLOT_LIMITS.seenWords) || (crowd && stays(rest - crowd))) {
     const spare = drawings.splice(widths.length);
     drawings.length = 0;
     plots = widths.map((w) => at(g, w, "a", { brief: true })).join("");
@@ -135,7 +146,7 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
     seenTest = fit.t;
   if (!what && whats[0]) more.unshift(counts(g, n));
   // "64 students." over the graph and "64 students, 32 per group." under it are one thing said twice.
-  const n1 = /^<p class="gx-each">(\d[\d,]* [a-z][^.,<]*)\.<\/p>$/i.exec(what)?.[1]?.toLowerCase(),
+  const n1 = /^<p class="gx-each">(\d[\d,]* [a-z][^.,<]*?)(?: shown)?\.<\/p>$/i.exec(what)?.[1]?.toLowerCase(),
     over =
       n1 &&
       seenTest
@@ -230,7 +241,7 @@ const SEEN =
 const SUMS = /^(?:The|\d+) "(?:grand |sub ?)?(?:total|all|sum|overall)[^"]*" rows? /i;
 const stop = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 /** One short line on what a mark is, so nobody has to guess. */
-const each = (g: Checked, n: number, short = false): string => {
+const each = (g: Checked, n: number, short: boolean | "least" = false): string => {
   const t = counts(g, n, short);
   return t ? `<p class="gx-each">${esc(t)}</p>` : "";
 };

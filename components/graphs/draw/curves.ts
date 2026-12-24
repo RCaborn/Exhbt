@@ -1,5 +1,6 @@
 import { BIG, ends, fitRows, keyed, upright } from "./kit";
 import { paintOf, r1 } from "./marks";
+import { inTitle } from "./order";
 import { footAxis, seg, tickSize } from "./plane";
 import { logTicks, median, nice, scale, ticks } from "./scale";
 import { DOT, LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
@@ -119,9 +120,22 @@ export function spreads(s: Scene, g: Graph) {
     x = scale(lo, hi, left, right, log),
     last = sets.length - 1,
     mid = (j: number) => x(u(t(lo) + (j + 0.5) * step));
-  // The one or two the recipe names are strong, or the last of them where it doesn't say. Of two others the second is grey, so each name's mark is its line's.
+  // The one or two the recipe names are strong. Where it doesn't say, the later of two is, and of three the one the title calls by name. Of two others the second is grey, so each name's mark is its line's.
   const want = (r.strongs?.length ? r.strongs : r.strong !== undefined ? [r.strong] : null)?.map((w) => w.toLowerCase()),
-    on1 = sets.map((q, k) => (want ? [q.name, by?.levels?.[k], by ? undefined : r.y[k]].some((n) => !!n && want.includes(n.toLowerCase())) : k === last)),
+    own0 =
+      sets.length > 2
+        ? inTitle(
+            g,
+            sets.map((q) => q.name),
+          )
+        : [],
+    on1 = sets.map((q, k) =>
+      want
+        ? [q.name, by?.levels?.[k], by ? undefined : r.y[k]].some((n) => !!n && want.includes(n.toLowerCase()))
+        : sets.length < 3
+          ? k === last
+          : own0.includes(k),
+    ),
     rest = sets.map((_, k) => k).filter((k) => !on1[k]);
   const shade = (k: number): Exclude<Shade, "ink"> => (on1[k] ? "strong" : k === rest[1] ? "quiet" : "soft"),
     twin = sets.map((_, k) => sets.some((_, j) => j < k && shade(j) === shade(k))),

@@ -12,7 +12,7 @@ import type { Source } from "./recipe";
 import type { Spot } from "./stands";
 import { sentences } from "./text";
 import { meanings, Tracer, type Trace } from "./traced";
-import { measured } from "./measure";
+import { measured, wholeUnit } from "./measure";
 import { timesIn } from "./when";
 import { deniedWhole, follows, onlyNames, strange, turnedShares, vouch } from "./vouch";
 import { cellNumbers, clockOf, wordNumber, written, type Clock, type Written } from "./written";
@@ -492,7 +492,8 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
     else unsettled.ours ??= a[k];
   }
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null,
-    where = kind === "lines" ? points(across) : {};
+    where = kind === "lines" ? points(across) : {},
+    acrossUnit = (alongside ? wholeUnit(alongside) : undefined) ?? where.unit;
   const strong = [
     ...new Set(
       a.strong.flatMap((s) => {
@@ -538,7 +539,7 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
     ...(tail && tail !== unit ? { tail } : {}),
     across: across.map((name, j) => ({ name, ...(where.at ? { at: where.at[j]! } : {}) })),
     ...(alongside?.name ? { acrossName: alongside.name } : {}),
-    ...((alongside?.unit ?? alongside?.tail ?? where.unit) ? { acrossUnit: (alongside?.unit ?? alongside?.tail ?? where.unit)! } : {}),
+    ...(acrossUnit ? { acrossUnit } : {}),
     rows: names.map((name, i) => ({ name, cells: cells[i]! })),
     rowIs: q.turned ? "" : a.rowIs,
     rowsAre: q.turned ? "" : a.rowsAre || (a.rowIs ? plural(a.rowIs) : ""),

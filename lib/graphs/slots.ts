@@ -1,6 +1,6 @@
 import { fill, number } from "@/components/graphs/draw/text";
 import { cap, printed, type Laid, type Spot } from "./laid";
-import { measured, scaleOf, unitIn } from "./measure";
+import { afterNumber, measured, scaleOf, unitIn } from "./measure";
 import { book, normaliseUnit, squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
@@ -152,7 +152,7 @@ export class Slots {
       cols = [col, ...(g.recipe.small === "run" ? [g.recipe.x!] : []), g.by].slice(0, 3),
       whole = p.rows[s.i]!.cells[1]?.v ?? 0,
       value = share ? (100 * c.v) / whole : c.v,
-      text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : printed(c, this.unit(s.j).unit);
+      text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : printed(c, afterNumber(this.unit(s.j)));
     return this.add({ kind: share ? "share" : "value", cols, where, value, text, ...(say && say !== text ? { say } : {}), ...(share ? { of: whole } : {}) });
   }
   /** The fact for the average of a whole column, as the table prints it. */
@@ -232,7 +232,8 @@ export class Slots {
         p.kind === "dates"
           ? []
           : p.rows.flatMap((r, i) => r.cells.flatMap((c, j) => (c && (!this.only || this.only.some((q) => q.i === i && q.j === j)) ? [{ i, j, c }] : []))),
-      before = { f: this.facts.length, s: this.stated.length, u: this.used.length };
+      before = { f: this.facts.length, s: this.stated.length, u: this.used.length },
+      was = new Map<string, string>();
     let out = text;
     for (const w of [...written(text)].reverse()) {
       const word = inWords(w);
@@ -253,6 +254,7 @@ export class Slots {
           const t = `${out.slice(0, w.at)}{${id}}${out.slice(end)}`;
           if (fill(t, this) !== fill(out, this)) return false;
           out = t;
+          was.set(id, typed);
           return true;
         },
         of = this.kindOf(w, typed, after);
@@ -340,11 +342,15 @@ export class Slots {
       bad.push(w);
     }
     // Only what the words use is kept.
-    if (bad.length) {
+    if (!bad.length) this.keep(out, before);
+    else {
       this.facts.length = before.f;
       this.stated.length = before.s;
       this.used.length = before.u;
-    } else this.keep(out, before);
+      const there = (id: string) => this.facts.some((q) => q.id === id) || this.stated.some((q) => q.id === id);
+      // A caller may keep the words all the same, so a number whose slot has gone goes back as it was typed: "fell from 410 mg to under 360 mg" printed "fell from to under 360 mg".
+      out = out.replace(/\{([FS]\d+)\}/g, (all, id: string) => (there(id) ? all : (was.get(id) ?? all)));
+    }
     return { text: out, bad: bad.reverse() };
   }
   /** Drops the slots made on the way that the words didn't take. */

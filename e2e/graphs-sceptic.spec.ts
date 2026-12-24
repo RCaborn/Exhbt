@@ -190,10 +190,8 @@ test("fifty-six made-up projects: true titles are kept and false ones are refuse
     P("f3").seen,
   );
   is("a scale of whole people has whole ticks", / \| 15 \| /.test(P("e1").seen) && !/\d\.0\b/.test(P("e1").seen), P("e1").seen);
-  is(
-    "a plural doesn't start",
-    ["f2", "g9"].every((id) => /The scale starts at/.test(P(id).seen) && !/(?:Hives|Swimmers) starts/.test(P(id).seen)),
-  );
+  is("a plural doesn't start", /The scale starts at/.test(P("f2").seen) && ["f2", "g9"].every((id) => !/(?:Hives|Swimmers) starts/.test(P(id).seen)));
+  is("swimmers nearly halved: the scale is from zero, and nothing is said of where it starts", !/scale starts/i.test(P("g9").seen), P("g9").seen);
   function p6(id: string): string {
     return P(id).seen;
   }

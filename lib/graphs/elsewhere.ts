@@ -1,5 +1,5 @@
 import { wordsOf, type Word } from "./alike";
-import { scaleOf } from "./measure";
+import { scaleOf, shortUnit } from "./measure";
 import { book, isGap, normaliseUnit, squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
@@ -178,7 +178,7 @@ const TOOK = /\b(?:took|takes|lasted|waited|needed)\s+(?:(?:about|only|just|near
 export const along = (p: Copied, w: Written, after: string): boolean => {
   const u = p.acrossUnit,
     sign = w.unit ?? /^\s?(%|°[CF]?|[A-Za-z/]+)/.exec(after)?.[1];
-  return !!u && !!sign && normaliseUnit(sign) === normaliseUnit(u);
+  return !!u && !!sign && [u, shortUnit(u)!].some((x) => normaliseUnit(sign) === normaliseUnit(x));
 };
 
 /* ---------------- a rate over what isn't one ---------------- */

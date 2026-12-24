@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { apart, asks, behind } from "../lib/graphs/behind";
+import { apart, asks, behind, hunt } from "../lib/graphs/behind";
 import { deep } from "../lib/graphs/every";
 import { readAll, type Material } from "../lib/graphs/read-all";
 import { type Copied, type Kind } from "../lib/graphs/plan";
@@ -1552,7 +1552,7 @@ test("lengths of time, times of day, dates and bands", async () => {
         }),
       })),
     });
-    const took: [string, number][] = [];
+    const took: [string, number, number][] = [];
     for (const [name, c, as] of [
       ["96 averages by the hour", hours],
       ["lengths of time", lengths, "min"],
@@ -1571,10 +1571,11 @@ test("lengths of time, times of day, dates and bands", async () => {
           else is(`the big file, ${name}${how}: nothing`, !b || !!b.miss, said(b));
           return (z.user + z.system) / 1000;
         }).sort((x, y) => x - y);
-        took.push([name + how, ts[2]!]);
+        took.push([name + how, ts[2]!, hunt(q, m, Infinity).work / 1e6]);
       }
-    const worst = [...took].sort((x, y) => y[1] - x[1])[0]!;
-    is(`the slowest search takes ${worst[1].toFixed(0)} ms, under 400`, worst[1] < 400, worst.join(": "));
+    // Counted in rows looked at, which is the same on every machine: a clock reads more on a busy one.
+    const worst = [...took].sort((x, y) => y[2] - x[2])[0]!;
+    is(`the longest search looks at ${worst[2].toFixed(2)} million rows, no more than 20`, worst[2] <= 20, worst.join(": "));
   }
   void apart;
   void serial;

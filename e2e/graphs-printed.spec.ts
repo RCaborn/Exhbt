@@ -157,6 +157,8 @@ test("every number a graph prints is worked out again from its rows", async () =
         return pair ? [(100 * sum(v(a!))) / sum(v(b!))] : wholes().map((w) => (100 * n) / w);
       case "mean":
         return num(a) ? [mean(v(a!))] : null;
+      case "sum":
+        return num(a) ? [sum(v(a!))] : null;
       case "median":
         return num(a) ? [at(v(a!), 0.5)] : null;
       case "p95":

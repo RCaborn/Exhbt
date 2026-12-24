@@ -3,13 +3,13 @@ import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { cellKey, copied, unclocked, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "@/components/graphs/draw";
-import { ownTitle, spotOf, titled } from "./headline";
+import { again, ownTitle, spotOf, sureOf, titled } from "./headline";
 import { laid, lengthSaid, tailSaid } from "./laid";
 import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./look5";
-import { measured } from "./measure";
+import { measured, wholeUnit } from "./measure";
 import { Slots } from "./slots";
 import { fill } from "@/components/graphs/draw/text";
-import { deep, fromFile } from "./every";
+import { deep, fromFile, unseen } from "./every";
 import { mend } from "./mend";
 import { paperOf, planOf as sent, type Paper } from "./paper";
 import { plain, spoken } from "./plain";
@@ -262,7 +262,10 @@ function better(
     const r = safe<Read | null>(misses, "the answer", () => copied(second, paper, twice), null);
     if (r?.plan && r.doubt?.twice.length) reads.unshift({ a: second, r, first: false });
   }
-  return { best: reads.reduce<(typeof reads)[number] | null>((b, q) => (!b || faults(q.r) < faults(b.r) ? q : b), null), many: reads.length > 1 };
+  const best = reads.reduce<(typeof reads)[number] | null>((b, q) => (!b || faults(q.r) < faults(b.r) ? q : b), null),
+    one = reads.find((q) => q.first)?.r.plan;
+  if (best && !best.first && best.r.plan && one) best.r.plan = { ...best.r.plan, title: again(one, best.r.plan) };
+  return { best, many: reads.length > 1 };
 }
 
 /** What the look put right among the names: what the numbers are, what runs along the bottom, what the limit is. Each one is marked for the person, like any it couldn't bear out. */
@@ -286,8 +289,9 @@ function righted(p: Copied, paper: Paper, look: Looked, misses: Misses, marked: 
   if (p.acrossName && look.across?.answer === "false") {
     wrong("across", look.across);
     if (fits(look.across.better, 12)) {
-      const { name, unit } = measured(look.across.better);
-      q = { ...q, acrossName: name, acrossUnit: unit ?? undefined };
+      const own = measured(look.across.better),
+        unit = wholeUnit(own);
+      q = { ...q, acrossName: own.name, acrossUnit: unit };
       if (!unit) delete q.acrossUnit;
     }
     marked.push(q.acrossName!);
@@ -464,16 +468,27 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     if (r.misses.some((m) => m.id === "none")) return none([]);
     const f = r.misses.some((m) => m.id === "file") ? safe(misses, "the answer", () => mend(a), null) : null;
     if (!f?.file) return own();
-    const o = safe(
+    const sure = sureOf(f.title, f.tested, 0),
+      o = safe(
         misses,
         "the file's view",
-        () => fromFile(f.file!, { title: f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material),
+        () =>
+          fromFile(
+            f.file!,
+            { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) },
+            material,
+          ),
         null,
       ),
       g = o && stands(o.every, misses, "the file's view");
     if (o) misses.push(...o.misses);
     if (!o || !g) return own();
-    return { every: g, show: "every", questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
+    return {
+      every: g,
+      show: "every",
+      questions: [...(sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? [sure.asks] : []), ...o.questions].slice(0, PLOT_LIMITS.questions),
+      misses,
+    };
   }
   // The scale would be named for numbers that aren't on it.
   if (r.ask?.shape === "column") return own();
@@ -511,9 +526,17 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
   const untold = !!flat && !!every && rows!.recipe.origin !== "code" && fill(every.recipe.title, every.recipe) !== fill(flat.recipe.title, flat.recipe);
   if (untold) misses.push({ id: "show", what: "the title is true of the rows and not of every reading" });
+  // The numbers in the title are on the picture under it: where only the rows print them, the rows come first.
+  const lost = flat && every ? safe(misses, "the title's numbers", () => unseen(every, flat), null) : null;
+  if (lost) misses.push({ id: "show", what: `the title gives ${lost}, and only the rows print it` });
   const doubted =
     rows && rows.recipe.origin !== "code"
-      ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title, look?.shown).asks, undefined)
+      ? safe(
+          misses,
+          "the title's question",
+          () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title, look?.shown, look?.tested).asks,
+          undefined,
+        )
       : undefined;
   // A name the files don't have, and the look says is a fair one: nobody needs to be asked.
   const fair = new Set(
@@ -566,7 +589,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   return {
     ...(every ? { every } : {}),
     ...(flat ? { plain: flat } : {}),
-    show: every && ((d!.show === "every" && !untold) || !flat) ? "every" : "plain",
+    show: every && ((d!.show === "every" && !untold && !lost) || !flat) ? "every" : "plain",
     ...(b ? { behind: b } : {}),
     questions,
     ...(doubted && questions.includes(doubted) ? { first: doubted } : {}),

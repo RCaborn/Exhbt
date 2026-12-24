@@ -1,3 +1,4 @@
+import { rowsCalled } from "@/components/graphs/called";
 import { Graph } from "@/components/graphs/draw/scene";
 import { plural } from "@/components/graphs/draw";
 import { isSided } from "@/components/graphs/draw/sided";
@@ -304,6 +305,7 @@ const KIND: Partial<Record<Fact["kind"], string>> = {
   share: "Share",
   median: "Median",
   mean: "Average",
+  sum: "Total",
   min: "Smallest",
   max: "Largest",
   diff: "Difference in",
@@ -343,6 +345,8 @@ function sliceOf(g: Graph, cs: Condition[]): string {
 type Num = {
   /** The fact, and the stated number that says the same. */
   ids: string[];
+  /** The fact on its own: the graph may have a name for its rows. */
+  fact?: string;
   value: number;
   unit?: string;
   of?: number;
@@ -353,7 +357,7 @@ type Num = {
   what: string;
   /** The same with no kind in front: "Strength". */
   plain: string;
-  /** Which rows: "Glass 40%". */
+  /** Which rows: "Glass 40%", or what the graph calls them: "Team nursing, Apr to Sep". */
   where: string;
   conds: Condition[];
   /** What runs across, where the group's label leaves it out: "600 to 900 m" of a distance. */
@@ -400,11 +404,12 @@ function numbersOf(g: Graph): Num[] {
     out.push({
       ...base,
       ...(f.of !== undefined && f.kind !== "share" ? { of: f.of } : {}),
+      fact: f.id,
       kind: f.kind,
       col: f.cols[0],
       what: whatOf(g, f, plain),
       plain,
-      where: sliceOf(g, conds),
+      where: rowsCalled(g, f.id, conds, sliceOf(g, conds), L.labelChars),
       conds,
     });
   }
@@ -425,7 +430,7 @@ function whatOf(g: Graph, f: Fact, plain: string): string {
 function groupsOf(g: Graph, all: Num[]): Num[] {
   const sets = new Map<string, Num[]>();
   for (const q of all) {
-    if (!["mean", "median", "p95", "share", "count", "value"].includes(q.kind) || !q.conds.length) continue;
+    if (!["mean", "median", "sum", "p95", "share", "count", "value"].includes(q.kind) || !q.conds.length) continue;
     // Counts out of different totals can't stand side by side.
     const key = [q.kind, q.col, q.unit ?? "", q.of ?? ""].join(" | ");
     (sets.get(key) ?? sets.set(key, []).get(key)!).push(q);
@@ -442,7 +447,7 @@ function groupsOf(g: Graph, all: Num[]): Num[] {
     // Slices of one column that are too long to name in full leave its name to the axis: "600 to 900 m".
     const one = new Set(own.flatMap(({ conds }) => conds.map((c) => c.col || g.r.x))), name = one.size === 1 ? short(g, [...one][0]) : "", bare = !!name && own.some(({ conds }) => sliceOf(g, conds).length > L.labelChars);
     const groups = own.flatMap(({ q, conds }): Num[] => {
-      const all1 = sliceOf(g, conds), where = cap(bare && all1.startsWith(`${name} `) ? all1.slice(name.length + 1) : all1);
+      const all1 = sliceOf(g, conds), where = cap(rowsCalled(g, q.fact ?? "", conds, bare && all1.startsWith(`${name} `) ? all1.slice(name.length + 1) : all1, L.labelChars));
       if (bare) q = { ...q, over: fits([cap(name)]) };
       return where && where.length <= L.labelChars ? [{ ...q, where, conds }] : [];
     });

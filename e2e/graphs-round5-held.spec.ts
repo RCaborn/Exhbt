@@ -610,6 +610,6 @@ The heavier the load, the slower the turn.
       ["with nothing counted", three],
     ] as const)
       is(`the kitchen, ${n}: the scale is named Week and never Group`, /(?:^|\|)Week(?:\||$)/.test(q.words) && !/\bGroup\b/.test(q.words), q.words);
-    is("the kitchen: both weeks the title gives are picked out, and the one the note is on", one.dark >= 21, one.dark);
+    is("the kitchen: both weeks the title gives are picked out, and the one the note is on isn't", one.dark >= 14 && one.dark < 21, one.dark);
   }
 });

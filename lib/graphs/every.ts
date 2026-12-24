@@ -2,9 +2,10 @@ import { above, type Apart, apart, squared } from "./behind";
 import { settle, type Settled } from "./card";
 import { choose, finish, type Miss } from "./check";
 import type { View } from "./choose";
-import type { Checked } from "@/components/graphs/draw";
+import { layout, type Checked } from "@/components/graphs/draw";
 import { brief, fill } from "@/components/graphs/draw/text";
 import { laid, lengthText, moreBelow, tailSaid } from "./laid";
+import { afterNumber } from "./measure";
 import { partSaid } from "@/components/graphs/draw/parts";
 import { match } from "@/components/graphs/draw/slice";
 import { factsOf, whereOf, type Cond, type F } from "./facts";
@@ -43,8 +44,8 @@ export function every(copied: Copied, behind: Behind, material: Material): Check
  */
 export const CAN = { turn: true, days: true, names: true };
 
-/** The most groups with their averages printed, lines side by side, stretches with a level line, points along a scale, and cases drawn one by one; and the fewest pairs a cloud of them is worth. */
-export const MOST = { groups: 8, lines: 5, stretches: 4, points: 24, cases: 200, pairs: 20 } as const;
+/** The most groups with their averages printed, lines side by side, stretches with a level line, points along a scale, and cases drawn one by one, things drawn by name; and the fewest pairs a cloud of them is worth. */
+export const MOST = { groups: 8, lines: 5, stretches: 4, points: 24, cases: 200, pairs: 20, named: 30 } as const;
 
 /* ---------------- the table of readings, under the write-up's names ---------------- */
 
@@ -358,7 +359,7 @@ function twice(a: Ask): Built | null {
   };
 }
 
-/** What a filled dot counts, in the words the rows have over them: "Under 7 hours, of students" says what "Under 7 hours" leaves out. */
+/** What a filled dot counts, in the words the rows have over them: "Under 7 hours, % of students" says what "Under 7 hours" leaves out. */
 const over = (scale: string) => (scale.length <= 2 * PLOT_LIMITS.nameChars ? { names: { scale } } : {});
 /** "Visitors under 18", out of visitors, is "under 18" after its percentage. */
 const ofThem = (part: string, whole: string) => {
@@ -643,6 +644,105 @@ function weeks(a: Ask): Built | null {
   };
 }
 
+/** Names that tell a reader who is who: a word in each, and more between them than a number. "P01" to "P24" and "Site 1" to "Site 9" say nothing a dot doesn't. */
+const telling = (names: string[]) =>
+  names.every((n) => /[a-z]{2}/i.test(n) && n.trim().length <= 40) &&
+  new Set(names.map((n) => n.toLowerCase().replace(/\d+/g, "#").trim())).size === names.length;
+/** A few things with names of their own, in the groups the copied rows are made from: six schools with the scheme and six without. Each stands by name, and its group's own number is a line through it and the rest of its group. */
+function members(a: Ask): Built | null {
+  const S = a.s.t,
+    shares = a.c.kind === "shares",
+    kind = shares
+      ? a.b.stat === "share" && !a.b.yes && a.b.y.length === 2
+        ? ("share" as const)
+        : undefined
+      : a.b.stat === "total"
+        ? ("sum" as const)
+        : KIND[a.b.stat];
+  if (a.b.each || !kind || !["share", "mean", "median", "sum"].includes(kind) || (!shares && a.rows > 1 && a.names > 1)) return null;
+  const cells = a.s.cells.filter((x) => a.c.rows[x.i]!.cells[x.j] && (!shares || x.j === 1)),
+    idx = cells.flatMap((x) => x.rows),
+    at = cells.flatMap((x, k) => x.rows.map(() => k));
+  if (
+    cells.length < 2 ||
+    cells.length > MOST.stretches ||
+    idx.length > MOST.named ||
+    cells.some((x) => x.rows.length < 2 || (!shares && !x.y?.num)) ||
+    new Set(idx).size < idx.length
+  )
+    return null;
+  const who = S.cols.find((c) => (c.type === "label" || (c.levels && !c.num)) && telling(idx.map((i) => c.raw[i] ?? ""))),
+    names = cellNames(a, cells);
+  if (!who || !names) return null;
+  const each = idx.map((i) => who.raw[i]!.trim());
+  // Their names are words in view, and a picture has room for forty with its title.
+  const words = (t: string[]) =>
+    t
+      .join(" ")
+      .split(/\s+/)
+      .filter((w) => /[a-z]/i.test(w)).length;
+  if (words([...each, ...names, a.c.title, a.c.measure]) > PLOT_LIMITS.seenWords - 3) return null;
+  const W = called(a, heading(S, who), [...names, ...each]),
+    T = called(a, a.G, [W, ...names, ...each]),
+    where = names.map((_, k) => `${W} >= ${each[at.indexOf(k)]} and ${W} <= ${each[at.lastIndexOf(k)]}`),
+    stage = groupsOf(T, names, at, { ordered: true, made: "the write-up's own groups", spans: { on: W, where } }),
+    people = groupsOf(
+      W,
+      each,
+      idx.map((_, k) => k),
+    ),
+    steps = cells.map((_, k) => k),
+    facts = (cols: string[]) =>
+      cells.map((x, k) => ({
+        i: x.i,
+        j: shares ? 0 : x.j,
+        kind,
+        cols: [...cols, T],
+        conds: [{ col: T, op: "=" as const, value: names[k]! }],
+        n: x.rows.length,
+      }));
+  if (shares) {
+    const [p, w] = a.b.y.map((n) => S.cols.find((c) => c.name === n));
+    if (!p?.num || !w?.num) return null;
+    const P = called(a, a.c.across[0]!.name, [W, T, ...names]),
+      Q = called(a, a.c.across[1]!.name, [P, W, T, ...names]);
+    return {
+      t: tableOf(
+        S,
+        idx.length,
+        [
+          people,
+          numbers(
+            P,
+            idx.map((i) => p.num![i]!),
+            undefined,
+            0,
+          ),
+          numbers(
+            Q,
+            idx.map((i) => w.num![i]!),
+            undefined,
+            0,
+          ),
+          stage,
+        ],
+        a.row,
+      ),
+      v: view("shares", [P, Q], { x: W, stage: T }),
+      parts: [{ part: P, whole: Q }],
+      steps,
+      facts: facts([P, Q]),
+    };
+  }
+  const v = cells.flatMap((x) => x.rows.map((i) => x.y!.num![i]! * a.scale));
+  return {
+    t: tableOf(S, idx.length, [people, numbers(a.Y, v, a.unit, places(v, dpOf(a.c))), stage], a.row),
+    v: view("marks", [a.Y], { by: W, stage: T, small: "names" }),
+    steps,
+    facts: facts([a.Y]),
+  };
+}
+
 /** Steps that each multiply the last, over fifty times or more: 100, 1,000, 10,000. */
 function multiplies(at: number[]): boolean {
   const v = [...at].sort((a, b) => a - b),
@@ -738,11 +838,12 @@ function columns(a: Ask): Built | null {
   };
 }
 
-/** The copied row the finding is about, where each row is a part of the file: the one picked out, or the last. */
-const leading = (a: Ask) => {
-  const k = a.c.rows.findIndex((r) => r.name === a.c.strong[0]);
-  return k < 0 ? a.rows - 1 : k;
-};
+/** The copied row the finding is about, where each row is a part of the file. With none picked out it is the one that holds the most readings, so that as few as can be are left out: standing last is no reason. */
+function leading(a: Ask): number {
+  const k = a.c.rows.findIndex((r) => r.name === a.c.strong[0]),
+    n = a.c.rows.map((_, i) => a.s.cells.reduce((s, x) => s + (x.i === i ? x.rows.length : 0), 0));
+  return k < 0 ? n.indexOf(Math.max(...n)) : k;
+}
 
 /** What a rate is worked out from, by the file's own headings. */
 const totals = (S: Table, p: Col, w: Col) => `the total of "${heading(S, p)}" over the total of "${heading(S, w)}"`;
@@ -914,7 +1015,7 @@ export function deep(copied: Copied, behind: Behind, material: Material, rows?: 
       Y: "",
       G: cap(copied.rowIs || "Group"),
       scale: behind.scale ?? 1,
-      unit: copied.unit ?? (!copied.tail && (behind.scale ?? 1) === 1 && behind.y.length === 1 ? own?.unit : undefined),
+      unit: afterNumber(copied) ?? (!copied.tail && (behind.scale ?? 1) === 1 && behind.y.length === 1 ? own?.unit : undefined),
       ...rowsSaid(s, material, !!behind.cut),
     };
   const each = meanSaid(s.t, behind.y);
@@ -926,10 +1027,10 @@ export function deep(copied: Copied, behind: Behind, material: Material, rows?: 
   if (behind.bands) return no("no picture of every reading prints how much of a group falls in a band");
   const misses: Miss[] = [];
   let why = "no picture of every reading suits these numbers";
-  for (const make of [sides, spread, twice, cases, weeks, columns, along, groups, overs]) {
+  for (const make of [sides, spread, twice, cases, weeks, columns, along, members, groups, overs]) {
     const q = make(a);
     if (!q) continue;
-    if (q.t.n < FORM_RULES[q.v.form].rows[0]) {
+    if (q.t.n < (q.v.small ? 4 : FORM_RULES[q.v.form].rows[0])) {
       why = "too few readings for the picture";
       continue;
     }
@@ -1092,7 +1193,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
     g = o.graph;
   if (!g) return "the checks left nothing to draw";
   const r = g.recipe;
-  if (r.form !== q.v.form || r.small || r.x !== q.v.x || r.by !== q.v.by || r.y.join("|") !== q.v.y.join("|"))
+  if (r.form !== q.v.form || r.small !== q.v.small || r.x !== q.v.x || r.by !== q.v.by || r.y.join("|") !== q.v.y.join("|"))
     return `asked for ${q.v.form} and got ${r.small ?? r.form}`;
 
   // The words were held to the copied numbers when they were read. Here only the readings may still deny them: "every cube passed". Times can't deny what is said of shares.
@@ -1160,6 +1261,11 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
       if (named.length === 2 && !two1) r.strongs = named;
       r.strong = first1 ?? (lines ? own : undefined) ?? (two1 ? levels[1]! : "");
     }
+  } else {
+    const sets = q.t.cols.find((x) => x.name === q.v.by)?.levels ?? [],
+      own = c.strong.filter((n) => sets.includes(n));
+    if (own.length === 1) r.strong = own[0]!;
+    else if (own.length === 2 && sets.length > 2) r.strongs = own;
   }
   if (aside) r.note = `{${aside.id}} ${q.aside!.text}`;
   else if (gap) r.note = c.note ? pick.note : undefined;
@@ -1220,7 +1326,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   r.minis = [];
   if (a.holds && q.t.rowName === a.row) r.holds = a.holds;
   else delete r.holds;
-  const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t),
+  const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t, a.unit),
     notes = [
       ...a.s.t.notes.filter((n) => LAID.test(n)),
       ...workedOut(a.b, a.s.t, c, a.full[a.Y] ?? a.Y, a.thing),
@@ -1251,7 +1357,7 @@ function hidden(a: Ask, q: Built): string[] {
   if (!x || !y) return [];
   const spots = new Set(Array.from(x, (v, i) => `${v}|${y[i]}`)).size,
     n = q.t.n - spots;
-  return n ? [`${plainNumber(n, 0)} ${n === 1 ? `${a.row} stands` : `${many(a.row)} stand`} on another's dot.`] : [];
+  return n ? [`${plainNumber(n, 0)} ${n === 1 ? `${a.row} is` : `${many(a.row)} are`} hidden behind another with the same two numbers.`] : [];
 }
 /** Percentages in the words that are the copied counts' own shares: "from 24% to 67%" over 11 of 45 and 14 of 21. Which rows they are, and the decimals they are given to. */
 function rates(c: Copied): { dp: number; at: [string, number][] } | null {
@@ -1309,7 +1415,7 @@ const sliced = (conds: Cond[], t: Table, r: Recipe): string =>
   conds
     .map((x) => {
       const c = t.cols.find((z) => z.name === x.col);
-      return c?.spans && c.spans.on === r.x ? c.spans.where[c.levels!.indexOf(x.value)]! : whereOf([x]);
+      return c?.spans && (c.spans.on === r.x || c.spans.on === r.by) ? c.spans.where[c.levels!.indexOf(x.value)]! : whereOf([x]);
     })
     .join(" and ");
 /** The limit the write-up works to, on the scale it belongs to. A picture without that scale can't draw it, and says so: counted shares, or a limit of 0 on a scale that goes up in tens. */
@@ -1318,7 +1424,7 @@ function limited(r: Recipe, c: Copied): string {
     across = l.on === "across",
     strips = r.form === "marks",
     sign = /^\s*([£$€])/.exec(l.text)?.[1] ?? /(%)\s*$/.exec(l.text)?.[1],
-    unit = (across ? c.acrossUnit : c.unit) ?? sign,
+    unit = (across ? c.acrossUnit : afterNumber(c)) ?? sign,
     bare = l.text.replace(/[^\d.,]+$/, "").replace(/^[£$€]/, ""),
     name = cap(
       l.name
@@ -1329,9 +1435,9 @@ function limited(r: Recipe, c: Copied): string {
   if (!Number.isFinite(l.v) || !/\d/.test(bare)) return "";
   const axis = across || strips ? "x" : "y",
     tens = strips ? !!r.log?.length : !!r.log?.includes(axis),
-    not = `Not drawn: the line for "${name}", ${withUnit(bare, unit)}.`;
+    not = `Not drawn: the line for "${name}", ${withUnit(bare, unit ?? (c.unit && !across ? c.tail : undefined))}.`;
   if (r.guide || r.form === "shares" || r.form === "spreads" || (across && strips)) return not;
-  if (tens && l.v <= 0) return `${not} The scale goes up in tens, so it has nothing at 0 or below.`;
+  if (tens && l.v <= 0) return `${not} Each step up this scale is ten times the last, so it never reaches 0.`;
   const id = `S${1 + Math.max(0, ...r.stated.map((s) => Number(s.id.slice(1)) || 0))}`;
   r.stated.push({ id, text: bare, value: l.v, ...(unit ? { unit } : {}), quote: "" });
   r.guide = { kind: "level", at: id, axis, name: `${name} ${withUnit(bare, unit && /^[a-z]/i.test(unit) && !brief(unit) ? undefined : unit)}`.trim() };
@@ -1514,16 +1620,19 @@ function given(a: Ask, q: Built, mine: F[], data: Checked["data"], r: Recipe): s
           l = Math.floor(z);
         return l + 1 < v.length ? v[l]! + (z - l) * (v[l + 1]! - v[l]!) : v[l]!;
       },
+      sum = v.reduce((p, x) => p + x, 0),
       got =
-        f.kind === "mean"
-          ? v.reduce((p, x) => p + x, 0) / v.length
-          : f.kind === "median"
-            ? at(0.5)
-            : f.kind === "p95"
-              ? at(0.95)
-              : f.kind === "max"
-                ? v.at(-1)!
-                : v[0]!;
+        f.kind === "sum"
+          ? sum
+          : f.kind === "mean"
+            ? sum / v.length
+            : f.kind === "median"
+              ? at(0.5)
+              : f.kind === "p95"
+                ? at(0.95)
+                : f.kind === "max"
+                  ? v.at(-1)!
+                  : v[0]!;
     if (!(Math.abs(got - aim) <= half) && !cell.bound) return `the rows drawn give ${got} where the write-up gives ${cell.text}`;
   }
   return null;
@@ -1574,6 +1683,33 @@ function first(a: Ask, q: Built): { show: "every" | "plain"; why: string } {
   if (size < 0.3 && q.t.n > 400 && !nullWords(a.c.title))
     return { show: "plain", why: `the gap is ${size.toFixed(2)} of the readings' own spread, among ${q.t.n} of them` };
   return { show: "every", why: `the gap is ${size === Infinity ? "all" : size.toFixed(2)} of the readings' own spread` };
+}
+
+/** Every number in these words, as it is typed: "9.3" of "9.3%", "13:08", "1207" of "1,207 ms". */
+const typed = (words: string): string[] => (words.match(/\d[\d,]*(?:\.\d+)?(?::\d\d(?:\.\d+)?)*/g) ?? []).map((t) => t.replace(/,(?=\d{3})|,$/g, "")),
+  dpIn = (t: string) => t.split(".")[1]?.length ?? 0;
+/** The same number, or one that rounds to it: "296" in a title is the 295.8 on the picture. */
+const sameNumber = (said: string, drawn: string) =>
+  said === drawn || (!said.includes(":") && !drawn.includes(":") && dpIn(drawn) > dpIn(said) && Number(drawn).toFixed(dpIn(said)) === said);
+/** The words on a drawing at both of its sizes, without the numbers of its scales. */
+const onIt = (g: Checked): string[] =>
+  [340, 720].map((w) =>
+    (layout(g, w).svg.match(/<text\b[^>]*>[\s\S]*?<\/text>/g) ?? [])
+      .filter((t) => !/^[^>]*gx-tk/.test(t))
+      .map((t) => t.replace(/<[^>]+>/g, " "))
+      .join(" ; "),
+  );
+/**
+ * The first number in the title that the copied rows print and this picture doesn't, at one of its sizes: "from 9.3% to 3.3%" over twelve months, none of them
+ * 3.3%. A number neither of them prints, like the £10 of a deposit, decides nothing.
+ */
+export function unseen(every: Checked, flat: Checked): string | null {
+  const said = typed(fill(flat.recipe.title, flat.recipe));
+  if (!said.length) return null;
+  const h = layout(flat, 720).hits,
+    rows = h.x.flatMap((_, k) => typed(h.read(k).title)),
+    here = onIt(every).map(typed);
+  return said.find((t) => rows.some((n) => sameNumber(t, n)) && here.some((l) => !l.some((n) => sameNumber(t, n)))) ?? null;
 }
 
 /* ---------------- a view of one long file, where the model gave no rows ---------------- */

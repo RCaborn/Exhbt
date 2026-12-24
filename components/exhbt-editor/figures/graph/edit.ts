@@ -1,6 +1,7 @@
 import { conditions, match } from "@/components/graphs/draw/slice";
 import { Graph } from "@/components/graphs/draw/scene";
 import { date, number, plural, unit as withUnit } from "@/components/graphs/draw/text";
+import { rowsCalled } from "@/components/graphs/called";
 import { slicer } from "@/components/graphs/numbers";
 import type { SectionOf } from "@/lib/exhbt/blocks";
 import { askOf, checkGraph, recipeKept } from "@/lib/graph-check";
@@ -98,7 +99,8 @@ function rowSaid(r: Recipe, d: PlotData, where?: string): string {
 function madeOf(r: Recipe, d: PlotData, f: Fact): string {
   const G = new Graph(r, d), cs = conditions(f.where, d.cols.map((c) => c.name)) ?? [], within = cs.filter((c) => c.op === "=" && G.col(c.col)?.levels && !/: /.test(G.called(c.value, c.col))), rest = slicer(G)(cs.filter((c) => !within.includes(c)));
   const row = r.names.row ?? "row", rows = (n: number) => (n === 1 ? row : r.names.rows ?? plural(row, n)), n = match(d, f.where)?.filter(Boolean).length ?? 0, whole = !(r.thin && r.thin.of > r.thin.shown);
-  const on = `${within.length ? ` in ${within.map((c) => `“${G.called(c.value, c.col)}”`).join(" and ")}` : ""}${rest ? `, ${/^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.test(rest) ? rest : rest.charAt(0).toLowerCase() + rest.slice(1)}` : ""}`, these = `${whole ? `${number(n)} ${rows(n)}` : rows(2)}${on}`;
+  // The graph may have its own name for these rows: “Team nursing”, Apr to Sep.
+  const own = r.names[f.id], on = own ? ` in “${own}”${rowsCalled(G, f.id, cs, slicer(G)(cs)).slice(own.length)}` : `${within.length ? ` in ${within.map((c) => `“${G.called(c.value, c.col)}”`).join(" and ")}` : ""}${rest ? `, ${/^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.test(rest) ? rest : rest.charAt(0).toLowerCase() + rest.slice(1)}` : ""}`, these = `${whole ? `${number(n)} ${rows(n)}` : rows(2)}${on}`;
   const many = r.form !== "shares" && whole;
   switch (f.kind) {
     case "count":
@@ -110,9 +112,10 @@ function madeOf(r: Recipe, d: PlotData, f: Fact): string {
       return `95 in 100 were under this, of ${these}`;
     case "mean":
     case "median":
+    case "sum":
     case "min":
     case "max":
-      return `${{ mean: "Average", median: "Middle", min: "Smallest", max: "Largest" }[f.kind]} of ${these}${r.y.length > 1 ? `, ${nameOf(r, f.cols[0])}` : ""}`;
+      return `${{ mean: "Average", median: "Middle", sum: "Total", min: "Smallest", max: "Largest" }[f.kind]} of ${these}${r.y.length > 1 ? `, ${nameOf(r, f.cols[0])}` : ""}`;
     default:
       return `${KIND[f.kind] ?? "Worked out"}, ${nameOf(r, f.cols[0])}${on}`;
   }
@@ -350,6 +353,8 @@ function waysOf(f: Fact, r: Recipe): ((d: PlotData) => { value: number; of?: num
       const k = f.kind;
       return [(d) => { const s = stats(values(d)); return s && { value: s[k] }; }];
     }
+    case "sum":
+      return [(d) => ({ value: sum(d, f.cols[0], on(d)) })];
     case "rows":
       return [(d) => ({ value: d.rows })];
     case "count":

@@ -1,4 +1,5 @@
 import { isMonth, sameWord, wordsOf, type Word } from "./alike";
+import { shortUnit } from "./measure";
 import { book, squash } from "./num";
 import type { Copied } from "./plan";
 import { kindOf, type Kind } from "./ways";
@@ -315,7 +316,8 @@ export function masked(f: Field, raw: string): Masked {
         if (full < 0.95 && !digits && /\d\s$/.test(raw.slice(0, at)) && !own.some((w) => w.n !== undefined)) continue;
         if (digits && own.length > 1 && got.size < own.length) continue;
         // "The 40 N/mm² limit" isn't 40% glass.
-        if (digits && f.unit && f.unit !== f.p.acrossUnit && !squash(name).includes(f.unit) && raw.slice(end).trimStart().startsWith(f.unit)) continue;
+        if (digits && f.unit && f.unit !== shortUnit(f.p.acrossUnit) && !squash(name).includes(f.unit) && raw.slice(end).trimStart().startsWith(f.unit))
+          continue;
         if (
           ((digits ||
             (own.some((w) => w.n !== undefined) &&
@@ -391,7 +393,7 @@ export function masked(f: Field, raw: string): Masked {
 }
 /** "60" is the name, and "60°" or "60 degrees" is how it is said. */
 const unitAfter = (f: Field, name: string, after: string): boolean => {
-  const u = squash(name).replace(/^[\d.,\s]+/, "") || f.p.acrossUnit || "";
+  const u = squash(name).replace(/^[\d.,\s]+/, "") || shortUnit(f.p.acrossUnit) || "";
   return (!!u && after.trimStart().toLowerCase().startsWith(u.toLowerCase().slice(0, 3))) || (/^\s?(?:°|degrees)/.test(after) && u.startsWith("°"));
 };
 

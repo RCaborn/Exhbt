@@ -15,6 +15,7 @@ import type { Copied } from "./plan";
 import { PLOT_LIMITS } from "./recipe";
 import { Slots, typedBad } from "./slots";
 import { claimsCause, softened, uncompared, withoutNumber } from "./soft";
+import { alike, claimsGap, couldBeChance, heldBack, JOINTS, keeping, MAYBE, testCut } from "./sure";
 import { sentences } from "./text";
 
 /**
@@ -29,12 +30,45 @@ type Titled = {
   /** What was done to it to make it true. */ notes: string[];
   fault?: Fault;
   /** The one thing in it that nobody has borne out, as a question for the person. */ asks?: string;
+  /** The title in words, before its numbers were tied. */ said?: string;
 };
 const LINK = /https?:|www\.|\]\(|<[a-z/]|[{}]/i;
 
-/** The title with its numbers tied. Null when code has to write its own, and `fault` whenever the model should be asked. */
-export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? othersOf(p, paper) : [], seen?: Seen, shown?: Seen): Titled {
-  if (seen) return titleSeen(p, slots, seen, shown);
+/** The title with its numbers tied. Null when code has to write its own, and `fault` whenever the model should be asked. `how` is what the look made of the line about the test. */
+export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? othersOf(p, paper) : [], seen?: Seen, shown?: Seen, how?: Seen): Titled {
+  return asSure(seen ? titleSeen(p, slots, seen, shown, testSaid(p, how)) : titleRead(p, slots, paper, others), testSaid(p, how));
+}
+/** The line about the test as it stands after the look: nothing, where the look couldn't bear it out. */
+const testSaid = (p: Copied, how?: Seen): string => (how?.answer === "false" ? how.better : how?.answer === "unsure" ? "" : (p.tested ?? ""));
+/** A title is as sure as the write-up. Where the gap could be chance and the title doesn't say so, code says it for the student. Where three more words won't fit, the person is asked. */
+function asSure(t: Titled, tested: string): Titled {
+  if (!t.title || !t.said) return t;
+  const q = sureOf(t.said, tested);
+  if (!q) return t;
+  return q.asks
+    ? { ...t, notes: [...t.notes, "title: the write-up says the gap could be chance, and the title has no room to"], asks: t.asks ?? q.asks }
+    : {
+        ...t,
+        title: `${t.title}${MAYBE}`,
+        said: q.title,
+        ...(t.asks ? { asks: t.asks.replace(cap(t.said), cap(q.title)) } : {}),
+        notes: [...t.notes, "title: the write-up says the gap could be chance, so the title does too"],
+      };
+}
+/** The title with the doubt its write-up has, or what to ask the person where there is no room for it. Nothing where the title is as sure as it should be. `most` is how many words it may run to. */
+export function sureOf(title: string, tested: string, most = KEPT): { title: string; asks?: string } | null {
+  if (!couldBeChance(tested, title) || !claimsGap(title)) return null;
+  const sure = `${title.replace(/[.\s]+$/, "")}${MAYBE}`;
+  return shapeOf(sure, most)
+    ? { title, asks: `Your write-up says the gap could be chance. Is \u201c${cap(title)}\u201d still what you found?` }
+    : { title: sure };
+}
+/** What to ask the model where its title is surer than its own line about the test. */
+const sureFault = (p: Copied): Fault | null =>
+  couldBeChance(p.tested ?? "", p.title) && claimsGap(p.title)
+    ? { why: "the write-up says the gap could be chance, and the title doesn't", ask: "Your write-up says the gap could be chance. Say so in the title." }
+    : null;
+function titleRead(p: Copied, slots: Slots, paper: Paper | undefined, others: string[]): Titled {
   const notes: string[] = [],
     no = (why: string, ask: string): Titled => ({ title: null, notes, fault: { why, ask } });
   let t = squash(p.title).replace(/\.$/, "");
@@ -119,7 +153,8 @@ export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? 
         why: `nothing bears out "${loose.word}"`,
         ask: `Nothing in rows or the write-up says "${loose.word}". Give the finding in the write-up's own words.`,
       };
-    if (!why && !long) return { title: cap(tied.text), notes, ...(fault ? { fault } : {}), ...(un.length ? { asks: doubtAsked(cap(t), un[0]!) } : {}) };
+    if (!why && !long)
+      return { title: cap(tied.text), said: t, notes, ...(fault ? { fault } : {}), ...(un.length ? { asks: doubtAsked(cap(t), un[0]!) } : {}) };
     if (long && !why) return no(`it is ${size} words`, `Your title is ${size} words. Use at most ${PLOT_LIMITS.titleWords}.`);
     // A true title with one wrong number keeps its words, and is held against the rows again without it.
     fault ??= {
@@ -135,6 +170,10 @@ export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? 
 }
 /** A title the second look calls true may run this long: three lines on a phone, which beats code's own label for the graph. */
 const KEPT = 16;
+const fitsKept = (t: string): boolean => !shapeOf(t, KEPT);
+/** The title of a second answer, with the doubt the first one had: "Use at most 12 words" is no reason to lose "maybe by chance". */
+export const again = (first: Copied, second: Copied): string =>
+  alike(first.title, second.title) ? keeping(squash(first.title).replace(/\.$/, ""), second.title, second.tested, fitsKept) : second.title;
 /** What a title has to be whatever it says: a sentence, short enough, with no link in it. `most` words are taken as they come; without it, a title over the usual length has to stand on two lines of a phone. */
 function shapeOf(t: string, most = 0): Fault | null {
   if (!t) return { why: "there is none", ask: "Give a title that says the finding." };
@@ -150,9 +189,8 @@ function shapeOf(t: string, most = 0): Fault | null {
 export function shapeFault(p: Copied): Fault | null {
   const t = squash(p.title).replace(/\.$/, ""),
     stiff = UNSAID.exec(t)?.[0].trim();
-  return shapeOf(t) ?? (stiff ? { why: `"${stiff}" is a word nobody would say aloud`, ask: `Don't say "${stiff}" in your title.` } : null);
+  return shapeOf(t) ?? (stiff ? { why: `"${stiff}" is a word nobody would say aloud`, ask: `Don't say "${stiff}" in your title.` } : null) ?? sureFault(p);
 }
-const JOINTS = /[,;]\s|\s(?:and|while|but|so|yet|whereas|although|though)\s/gi;
 /** The first half two titles share: "The band gave back 77%, a spring 99%" and "The band gave back 77%, a spring 100%". */
 const agreed = (a: string, b: string): string => {
   let k = 0;
@@ -165,34 +203,41 @@ const HALF = /^(?:[,;]\s|\s+(?:and|while|but|so|yet|whereas|although|though)\s)/
 /**
  * A title the second look has read. A true one stands. A false one gives way to the look's own mending of it, when that has
  * the shape of a title and every number in it can be traced. Where the look couldn't tell, or code can't trace a number
- * ("19 of the 24 areas", which is two rows added up), the title stands and the person is asked.
+ * ("19 of the 24 areas", which is two rows added up), the title stands and the person is asked. Words that say how sure the
+ * finding is stay in all of these, whatever the look says of seeing them in the graph.
  */
-function titleSeen(p: Copied, slots: Slots, seen: Seen, shown?: Seen): Titled {
+function titleSeen(p: Copied, slots: Slots, seen: Seen, shown: Seen | undefined, tested: string): Titled {
   // "Won 48 of 50 and stayed under 2 seconds" over a graph with no seconds in it: true, and nobody can see it there. The look gives the title back without that half.
-  // Its second half needs what the graph doesn't hold: the title stops before it. Only a half goes, never "once the lids went on", and never the first.
+  // Its second half needs what the graph doesn't hold: the title stops before it. Only a half goes, never "once the lids went on", never the first, and never one that says "maybe by chance".
+  const notes: string[] = [],
+    was = squash(p.title).replace(/\.$/, "");
   if (seen.answer !== "false" && shown?.answer === "false") {
     const less = squash(shown.better).replace(/\.$/, ""),
-      old = squash(p.title),
-      rest = old.slice(less.length);
-    if (less && old.toLowerCase().startsWith(less.toLowerCase()) && HALF.test(rest) && !shapeOf(less, KEPT) && !slots.tie(less).bad.length) {
-      const t = titleSeen({ ...p, title: old.slice(0, less.length) }, slots, { ...seen, better: "" });
+      rest = was.slice(less.length),
+      cut = `${was.slice(0, less.length)}${heldBack(rest)}`;
+    if (less && was.toLowerCase().startsWith(less.toLowerCase()) && HALF.test(rest) && cut !== was && !shapeOf(cut, KEPT) && !slots.tie(cut).bad.length) {
+      const t = titleSeen({ ...p, title: cut }, slots, { ...seen, better: "" }, undefined, tested);
       return { ...t, notes: [...t.notes, `title: ${shown.wrong || "part of it"} can't be seen in the graph`] };
     }
   }
-  const notes: string[] = [],
-    was = squash(p.title).replace(/\.$/, ""),
-    t = seen.answer === "false" ? squash(seen.better).replace(/\.$/, "") : was,
+  const t = seen.answer === "false" ? keeping(was, squash(seen.better).replace(/\.$/, ""), tested, fitsKept) : was,
     bent = shapeOf(t, KEPT);
   if (bent) return { title: null, notes, fault: seen.answer === "false" ? { why: seen.wrong || "the second look says it isn't true", ask: "" } : bent };
   // "A spring 99%", and the look worked out 100% from numbers that were rounded. The student's figure is never swapped for one nobody wrote: the half both agree on stays. Where nothing but the figure differs, the title stands as it was and the person is asked.
   if (seen.answer === "false" && slots.unsaid(t).length && !slots.unsaid(was).length) {
-    const half = agreed(was, t),
+    const both = agreed(was, t),
+      half = both && `${both}${heldBack(was.slice(both.length))}`,
       short = half && !shapeOf(half, KEPT) ? slots.tie(half) : null;
-    if (short && !short.bad.length) return { title: cap(short.text), notes: [`title: ${seen.wrong || "its second half isn't sure"}`] };
+    if (short && !short.bad.length) return { title: cap(short.text), said: half, notes: [`title: ${seen.wrong || "its second half isn't sure"}`] };
     const own = slots.tie(was),
       bare = (x: string) => x.replace(/\d[\d.,]*/g, "#").toLowerCase();
     if (!own.bad.length && bare(was) === bare(t))
-      return { title: cap(own.text), notes: [`title: ${seen.wrong || "the second look says it isn't true"}`], asks: `Is this right: \u201c${cap(was)}\u201d?` };
+      return {
+        title: cap(own.text),
+        said: was,
+        notes: [`title: ${seen.wrong || "the second look says it isn't true"}`],
+        asks: `Is this right: \u201c${cap(was)}\u201d?`,
+      };
     return {
       title: null,
       notes,
@@ -216,7 +261,7 @@ function titleSeen(p: Copied, slots: Slots, seen: Seen, shown?: Seen): Titled {
     notes.push(`title put right: ${seen.wrong || was}`);
   }
   const loose = tied.bad.map((b) => b.text);
-  return { title: cap(tied.text), notes, ...(seen.answer === "unsure" || loose.length ? { asks: `Is this right: \u201c${cap(t)}\u201d?` } : {}) };
+  return { title: cap(tied.text), said: t, notes, ...(seen.answer === "unsure" || loose.length ? { asks: `Is this right: \u201c${cap(t)}\u201d?` } : {}) };
 }
 /** "Two of them, Rex and Nell, are deaf. I tested them anyway, but I left them out of the results": a row the write-up says it left out. */
 function setAside(name: string, paper?: Paper): boolean {
@@ -277,7 +322,7 @@ function stopsShort(p: Copied, t: string): { why: string; ask: string } | null {
 }
 /** What to ask the model about its title, or null when it can stand as it is. */
 export function titleFault(p: Copied, paper?: Paper): Fault | null {
-  return titled(p, new Slots(p, laid(p), paper), paper).fault ?? null;
+  return titled(p, new Slots(p, laid(p), paper), paper).fault ?? sureFault(p);
 }
 /** The rows and points that weren't copied, by name. A column nobody asked for ("Pupils") is only mentioned. */
 const missing = (p: Copied): string[] =>
@@ -366,11 +411,12 @@ export function testedLine(p: Copied, slots: Slots, paper?: Paper, seen?: Seen):
   if (LINK.test(t)) return no("it holds a link or markup");
   if (!fits(t)) {
     const cut = [...t.matchAll(/[,;]\s/g)]
-      .map((m) => t.slice(0, m.index))
-      .filter((s) => fits(s) && wordCount(s) > 3)
-      .at(-1);
-    if (!cut) return no(`it is ${wordCount(t)} words`);
-    t = cut;
+        .map((m) => t.slice(0, m.index))
+        .filter((s) => fits(s) && wordCount(s) > 3)
+        .at(-1),
+      kept = testCut(t, cut, fits);
+    if (!kept) return no(`it is ${wordCount(t)} words`);
+    t = kept;
   }
   const un = paper && !seen ? testUnproved(p, t, paper) : null;
   if (un) return no(`the write-up doesn't say "${un}"`);

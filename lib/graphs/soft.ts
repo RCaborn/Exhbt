@@ -1,5 +1,6 @@
 import type { Settled } from "./card";
 import { book } from "./num";
+import { cautious, heldBack, JOINTS } from "./sure";
 
 /**
  * A title may not say one thing made another happen when the write-up itself says nobody was compared,
@@ -138,6 +139,12 @@ export function softened(title: string, text = ""): string | null {
       : n;
   };
   const s = title.trim().replace(/\.$/, "");
+  // "Music made runners quicker, maybe by chance": the doubt is about all of it, so it stays at the end.
+  const doubt = [...s.matchAll(JOINTS)].map((m) => m.index).find((k) => heldBack(s.slice(k)) === s.slice(k));
+  if (doubt) {
+    const q = softened(s.slice(0, doubt), text);
+    return q && `${q}${s.slice(doubt)}`;
+  }
   const made =
     /^(.{3,40}?) (?:made|makes|helped|helps|let|got|caused|drove|pushed) ((?:our |the |my |their |all |most |[a-z]+ of )?(?:[a-z'-]+ )??[a-z'-]+?) (?:to )?((?:[a-z]+ ){0,1}?)([a-z]+)( (?:more|less|fewer|better|worse|longer|further|farther|faster|slower|higher|lower|earlier|later|sooner|harder|deeper|louder|quieter|taller|heavier|lighter)\b.*)$/i.exec(
       s,
@@ -167,17 +174,19 @@ export function softened(title: string, text = ""): string | null {
   if (did && ITSELF[did[2]!.toLowerCase()]) return `${who(did[3]!)} ${ITSELF[did[2]!.toLowerCase()]}${did[4] ?? ""} after ${low(did[1]!)}`;
   return null;
 }
-/** What still says that one thing did it, once the verbs that can be turned have been. */
-export const claimsCause = (title: string) =>
-  /\b(?:cuts?|reduce[ds]|lower(?:ed|s)|lift(?:ed|s)|raise[ds]|boost(?:ed|s)|increase[ds]|improve[ds]|slow(?:ed|s)|help(?:ed|s)|drove|drives|made|makes)\s+(?:(?:the|our|my|their|its|his|her|all|most|every|us|them|people)\b|[a-z]{3,}s\b)/i.exec(
-    title,
-  )?.[0] ?? null;
+/** What still says that one thing did it, once the verbs that can be turned have been. "May have made" says no such thing. */
+export const claimsCause = (title: string): string | null => {
+  const m = CAUSED.exec(title);
+  return m && !cautious(title.slice(0, m.index)) ? m[0] : null;
+};
+const CAUSED =
+  /\b(?:cuts?|reduce[ds]|lower(?:ed|s)|lift(?:ed|s)|raise[ds]|boost(?:ed|s)|increase[ds]|improve[ds]|slow(?:ed|s)|help(?:ed|s)|drove|drives|made|makes)\s+(?:(?:the|our|my|their|its|his|her|all|most|every|us|them|people)\b|[a-z]{3,}s\b)/i;
 
 const NUM = "(?:\\{[FS]\\d+\\}|[£$€]?\\d[\\d,]*(?:\\.\\d+)?%?)",
   PART = `,? ?(?:\\b(?:and|but)\\b )?(?:\\b(?:reaching|hitting|passing|topping|ending|peaking|averaging|scoring|finishing|landing|getting|with|to|at|by|from|of|for|on|in|over|under|above|below|past)\\b )+(?:(?:about|around|almost|nearly|just|only|over|under|up|down|to|a|an|the|its|average|total|mean|peak|high|low|top|record|all|some|more|less|than)\\b ?)*${NUM}(?: ?(?:%|°C|°F|[a-zA-Zµ²³/]{1,3}|percent|per cent|points?|minutes?|hours?|seconds?|days?|weeks?|years?|metres?|marks?|grams?|people)\\b)?(?: (?:a|an|per|each) [a-z]+)?`;
 /**
  * A title whose only fault is a number, without it: "Kiln B overtook Kiln A, reaching 388" is still true as
- * "Kiln B overtook Kiln A". Nothing comes back when the number is what the title is about.
+ * "Kiln B overtook Kiln A". Nothing comes back when the number is what the title is about, or when a doubt would go with it.
  */
 export function withoutNumber(title: string): string | null {
   const end = "(?=$|[,;:]| (?:after|when|once|while|in|on|with|by|to|and|but|for|than|as|at|from|during|since|until|over)\\b)",
@@ -197,6 +206,7 @@ export function withoutNumber(title: string): string | null {
   return num.test(s) ||
     s === title ||
     s.split(" ").length < 3 ||
+    (cautious(title) && !cautious(s)) ||
     /\b(?:to|at|by|from|of|for|and|but|with|than|the|a|an|was|were|is|are|had|has|gave|took|made|got|cost|measured|weighed|averaged|reached|scored|only|about|nearly|just|out)$/.test(
       s,
     )

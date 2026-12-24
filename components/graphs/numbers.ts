@@ -1,7 +1,9 @@
 import { sizeOf } from "@/lib/graphs/recheck";
 import type { Fact, Recipe } from "@/lib/graphs/recipe";
+import { rowsCalled } from "./called";
 import { rowsOf, type Checked } from "./draw";
 import { shareCells } from "./draw/parts";
+import { grouped } from "./draw/rows";
 import { mean, median } from "./draw/scale";
 import { Graph } from "./draw/scene";
 import { conditions, dayOf, type Condition } from "./draw/slice";
@@ -16,6 +18,7 @@ const KIND: Record<Fact["kind"], string> = {
   share: "Share",
   median: "Median",
   mean: "Average",
+  sum: "Total",
   min: "Smallest",
   max: "Largest",
   diff: "Difference",
@@ -90,8 +93,11 @@ export function numbers(g: Checked): string {
       by.levels.forEach((name, k) => rows.push([G.called(name, r.by), ...at.map((v) => { const i = x.findIndex((q, j) => q === v && by.v![j] === k); return i < 0 ? "" : cased(measured[0]!, i); })]));
     } else {
       const names = by ? [r.by!] : [], cols = [...names, ...(r.x && r.x !== r.by ? [r.x] : []), ...measured.filter((n) => n !== r.x)];
-      heads.push(...(r.small === "points" && !by && G.label(0) ? [r.names.row ?? "Name"] : []), ...cols.map(short));
-      for (let i = 0; i < data.rows; i++) rows.push([...(heads.length > cols.length ? [G.label(i)] : []), ...cols.map((n) => cased(n, i))]);
+      const own = r.small === "points" && !by && !!G.label(0);
+      // Where the rows stand in groups with a number of their own, each says which it is in.
+      const sets = r.small === "names" && by?.v ? grouped(G, r.by!, by.v.map((v) => v ?? -1)) : null;
+      heads.push(...(own ? [r.names.row ?? "Name"] : []), ...cols.map(short), ...(sets ? ["Group"] : []));
+      for (let i = 0; i < data.rows; i++) rows.push([...(own ? [G.label(i)] : []), ...cols.map((n) => cased(n, i)), ...(sets ? [sets.find((s) => s.rows.includes(i))?.name ?? ""] : [])]);
     }
   } else if (r.form === "shares" && measured.length === 2) {
     const [part, whole] = measured as [string, string], col = r.by ?? (G.col(r.x)?.levels ? r.x : undefined), by = G.col(col);
@@ -134,7 +140,7 @@ export function numbers(g: Checked): string {
     const whole = r.by ? cs.length === 1 && cs[0]!.col === r.by && cs[0]!.op === "=" : !cs.length;
     // Each group's own middle and ends are in the rows above.
     if (rows.length && whole && heads.length > 4 && ["median", "mean", "min", "max"].includes(f.kind) && measured.includes(f.cols[0]!)) return [];
-    const other = f.cols[0] !== undefined && f.cols[0] !== r.y[0] && !G.col(f.cols[0])?.levels && G.col(f.cols[0])?.type !== "date" && !cs.some((c) => c.col === f.cols[0]) ? short(f.cols[0]) : "", where = slice(cs) || (r.small ? between(f) : ""), named = !!r.small && !!G.col(cs[0]?.col)?.levels;
+    const other = f.cols[0] !== undefined && f.cols[0] !== r.y[0] && !G.col(f.cols[0])?.levels && G.col(f.cols[0])?.type !== "date" && !cs.some((c) => c.col === f.cols[0]) ? short(f.cols[0]) : "", where = rowsCalled(G, f.id, cs, slice(cs)) || (r.small ? between(f) : ""), named = !!r.small && !!G.col(cs[0]?.col)?.levels;
     return [[[other, other && !named ? low(where) : where].filter(Boolean).join(", ") || short(f.cols[0] ?? "") || "All", KIND[f.kind], `${f.text}${f.of ? ` of ${number(f.of)}` : ""}`]];
   });
   const stated = r.form === "few" ? r.y.map((id) => [r.names[id] ?? id, "Written in the project", `${G.value(id)?.text ?? ""}${r.stated.find((s) => s.id === id)?.pm ? ` ± ${r.stated.find((s) => s.id === id)!.pm}` : ""}`]) : [];

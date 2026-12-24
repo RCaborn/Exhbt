@@ -70,8 +70,8 @@ function own(t: Table, rows: Set<number>): string {
   return names.every(Boolean) && new Set(names).size === names.length ? single(w) || w : "";
 }
 const TIMED = /\b(?:time|day|week|month|year|hour|minute|second|date)s?\b/i;
-/** The part of the file these numbers are about, in words that follow what a row is: "93 readings from 2,400 s on". */
-export function onlySaid(b: Behind, t: Table): string | undefined {
+/** The part of the file these numbers are about, in words that follow what a row is: "93 readings from 2,400 s on". `unit` is the measure's, for a column that has none of its own. */
+export function onlySaid(b: Behind, t: Table, unit?: string): string | undefined {
   const cs = b.only
     ? conditions(
         b.only,
@@ -84,12 +84,8 @@ export function onlySaid(b: Behind, t: Table): string | undefined {
       const g = t.cols.find((q) => q.name === c.col);
       if (!g) return "";
       const n = low(heading(t, g)),
-        num =
-          g.type === "date"
-            ? dayText(Date.parse(c.value) / 864e5, g.grain ?? "day")
-            : bare(c.value)
-              ? withUnit(plainNumber(Number(c.value), (c.value.split(".")[1] ?? "").length), g.unit)
-              : spaced(c.value),
+        write = (u?: string) => withUnit(plainNumber(Number(c.value), (c.value.split(".")[1] ?? "").length), u),
+        num = g.type === "date" ? dayText(Date.parse(c.value) / 864e5, g.grain ?? "day") : bare(c.value) ? write(g.unit) : spaced(c.value),
         named = g.type !== "date" && bare(c.value) ? `${n} ${num}` : num,
         timed = g.type === "date" || g.type === "order" || TIMED.test(g.name);
       // "interpreter = no" is the visits without one.
@@ -99,7 +95,15 @@ export function onlySaid(b: Behind, t: Table): string | undefined {
       // A column of noughts and ones is a mark somebody made against a row, so its heading is quoted: 282 clips marked "New".
       if (c.op === "=" && /^[01]$/.test(c.value) && g.levels?.length === 2 && g.levels.every((l) => /^[01]$/.test(l)))
         return `${c.value === "1" ? "" : "not "}marked "${spaced(g.name)}"`;
-      if (c.op === "!=") return `without ${named}`;
+      // One reading by its size: "without the £980 basket", or "without the height of 97 cm". A run or a week is called by its number: "without run 3".
+      if (c.op === "!=") {
+        const u = g.unit ?? unit;
+        return !b.y.includes(g.name) || !bare(c.value)
+          ? `without ${named}`
+          : /^[£$€]$/.test(u ?? "")
+            ? `without the ${write(u)} ${n}`
+            : `without the ${n} of ${write(u)}`;
+      }
       if (c.op === "=") return bare(c.value) || g.type === "date" ? `at ${named}` : `for ${num}`;
       return timed && c.op === ">="
         ? `from ${num} on`
@@ -287,7 +291,7 @@ export function workedOut(b: Behind, t: Table, c: Copied, measure: string, thing
   else if (fold && ys.every((q) => !q.made)) out.push(`Each mark is the average of one ${fold[1]}'s ${fold[2]}.`);
   else
     for (const q of ys)
-      if (q.made && !b.cut) out.push(b.yes ? `${part} counts the ${many(who)} ${made(q).replace(/^yes /, "")}.` : `${cap(measure)} is ${made(q)}.`);
+      if (q.made && !b.cut) out.push(b.yes ? `"${part}" counts the ${many(who)} ${made(q).replace(/^yes /, "")}.` : `${cap(measure)} is ${made(q)}.`);
   // Several answers under one name, or one answer under another name.
   const y = ys[0],
     name = (s: string) =>
@@ -296,7 +300,7 @@ export function workedOut(b: Behind, t: Table, c: Copied, measure: string, thing
         .replace(/[^a-z0-9]+/g, " ")
         .trim();
   if (b.yes && y && !y.made && (b.yes.length > 1 || (!/^(?:y|yes|true|1)$/i.test(b.yes[0]!) && name(b.yes[0]!) !== name(part))))
-    out.push(`${part} counts ${listed(b.yes.map((l) => `"${l}"`))}${b.yes.length > 1 ? "" : ` under "${spaced(y.name).slice(0, 60)}"`}.`);
+    out.push(`"${part}" counts ${listed(b.yes.map((l) => `"${l}"`))}${b.yes.length > 1 ? "" : ` under "${spaced(y.name).slice(0, 60)}"`}.`);
   for (const q of [b.rows, b.across])
     if (q?.kind === "ranges") {
       const x = at(q.col);
