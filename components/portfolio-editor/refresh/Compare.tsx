@@ -1,7 +1,7 @@
 "use client";
 
 import "../css/refresh.css";
-import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type SyntheticEvent } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as Press, type ReactNode, type SyntheticEvent } from "react";
 import { ChevronLeft, ChevronRight, Eye, X } from "lucide-react";
 import { Dialog } from "@astryxdesign/core/Dialog";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -145,35 +145,37 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   useEffect(() => () => stopLine.current?.(), []);
 
   // The line is dragged by itself or by its pill. A press on the pill that didn't move is its buttons', and an upright drag is the browser's, to scroll with.
-  const drag = useRef<{ id: number; x: number; from: number; width: number; moved: boolean } | null>(null);
+  const holding = useRef<AbortController | null>(null);
   const dragged = useRef(false);
-  const onUp = (e: PointerEvent<HTMLElement>) => {
-    if (drag.current?.id !== e.pointerId) return;
-    dragged.current = drag.current.moved;
-    drag.current = null;
-    // The browser makes its click of the same press before this.
-    setTimeout(() => (dragged.current = false));
+  const hold = (e: Press<HTMLElement>) => {
+    if (holding.current || e.button !== 0) return;
+    stopLine.current?.();
+    const { currentTarget: handle, pointerId, clientX: x } = e;
+    const { clientWidth: width } = line.current!;
+    const from = at.current;
+    let moved = false;
+    const held = (holding.current = new AbortController());
+    // Heard by the window: a quick mouse is off the line before the line has heard of it.
+    const hear = (on: "pointermove" | "pointerup" | "pointercancel", then: (e: PointerEvent) => void) =>
+      addEventListener(on, (e) => e.pointerId === pointerId && then(e), { signal: held.signal });
+    const drop = () => {
+      held.abort();
+      holding.current = null;
+      dragged.current = moved;
+      // The browser makes its click of the same press before this.
+      setTimeout(() => (dragged.current = false));
+    };
+    hear("pointermove", (e) => {
+      const by = e.clientX - x;
+      if (!moved && Math.abs(by) < DRAG_FROM) return;
+      if (!moved) handle.setPointerCapture(pointerId);
+      moved = true;
+      put(from + (by / width) * 100);
+    });
+    hear("pointerup", drop);
+    hear("pointercancel", drop);
   };
-  const held = {
-    onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      if (drag.current || e.button !== 0) return;
-      stopLine.current?.();
-      drag.current = { id: e.pointerId, x: e.clientX, from: at.current, width: line.current!.clientWidth, moved: false };
-    },
-    onPointerMove: (e: PointerEvent<HTMLElement>) => {
-      const d = drag.current;
-      if (d?.id !== e.pointerId) return;
-      const by = e.clientX - d.x;
-      if (!d.moved) {
-        if (Math.abs(by) < DRAG_FROM) return;
-        d.moved = true;
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }
-      put(d.from + (by / d.width) * 100);
-    },
-    onPointerUp: onUp,
-    onPointerCancel: onUp,
-  };
+  useEffect(() => () => holding.current?.abort(), []);
   const send = (to: number) => () => {
     if (!dragged.current) void sweep(to);
   };
@@ -241,10 +243,10 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
         <section className="pe-try-view" tabIndex={0} aria-label={R.bothWays}>
           <div className="pe-try-over">
             <div ref={line} aria-hidden className="pe-try-moves">
-              <span className="pe-try-line" {...held} />
+              <span className="pe-try-line" onPointerDown={hold} />
             </div>
             <div ref={pill} className="pe-try-moves">
-              <div className="pe-try-pill glass-bar glass-behind glass-pill" {...held}>
+              <div className="pe-try-pill glass-bar glass-behind glass-pill" onPointerDown={hold}>
                 <input
                   ref={slider}
                   type="range"

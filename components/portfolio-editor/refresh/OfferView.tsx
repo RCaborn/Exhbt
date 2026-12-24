@@ -38,7 +38,7 @@ export function OfferView({ data, page, around, on }: OfferProps) {
   const [what, how] = R.offer(looks.length);
   return (
     <div className="pe-offer-row" style={{ backgroundColor: lookOf(newThemes, page.themeId, null).palette.ground }}>
-      <Card padding={0} className="pe-offer" role="region" aria-label={R.offerName} data-refresh-offer={on ? "" : undefined}>
+      <Card padding={0} className="pe-offer" role="region" aria-label={R.offerName}>
         <span className="pe-offer-fan">
           {fanOf(looks).map((t) => (
             <ThemeSwatch key={t.id} theme={t} id={on ? "pe-offer" : "pe-offer-still"} />

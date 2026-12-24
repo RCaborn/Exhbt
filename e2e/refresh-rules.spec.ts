@@ -20,6 +20,7 @@ import type { NewJobLink } from "../lib/store";
 import { THEMES_FROM } from "../lib/themes-switch";
 import { afterLater, afterUndo, afterUse, dayBefore, dayInWords, goBack, looksFor, offerNow, reachOf, today, updateFor, UPDATES, type Around, type OfferFacts, type Update } from "../lib/updates";
 import { STORES } from "./graphs-stores";
+import { reached, wayTo } from "./imports";
 import { realJsonbSizes } from "./jsonb";
 import { answerNext, jar, putNextBack, set, signIn, type Person } from "./signed-in";
 
@@ -882,4 +883,35 @@ test("an admin trying it in this browser has all of it while everyone else has n
   expect((await p.open()).refresh).toEqual(UPDATES[0]);
   jar.set("exhbt-try-own", "tiles");
   expect((await p.open()).refresh, "trying another part").toBeUndefined();
+});
+
+/* ---------- What a browser is sent of it ---------- */
+
+const OF_IT = /^(components\/portfolio-editor\/(refresh\/|css\/refresh)|lib\/(updates|refresh-switch)\.ts$)/;
+/** The files of it that `entry` brings a browser with it, each by the way it comes. */
+const bringsOfIt = (entry: string, where: "browser" | "server" = "browser") => {
+  const from = reached(entry, where);
+  return [...from.keys()].filter((f) => OF_IT.test(f)).map((f) => wayTo(from, f));
+};
+const EDITOR = "components/portfolio-editor";
+
+test("the editor brings the places it goes and a picture of the offer, and its loading view the picture alone", () => {
+  expect(bringsOfIt(`${EDITOR}/PortfolioEditor.tsx`).map((way) => way.split("/").at(-1)).sort()).toEqual(["editor.tsx", "here.ts", "offer-lazy.tsx"]);
+  expect(bringsOfIt(`${EDITOR}/PortfolioGate.tsx`).map((way) => way.split("/").at(-1))).toEqual(["offer-lazy.tsx"]);
+  // The same walk finds the rest behind those, so it can see what it is for.
+  expect(bringsOfIt(`${EDITOR}/refresh/editor.tsx`, "server").length).toBeGreaterThan(10);
+});
+
+test("the offer's own file brings nothing of the editor, and what it does is fetched without the view", () => {
+  const files = (entry: string) => [...reached(entry).keys()];
+  expect(files(`${EDITOR}/refresh/OfferView.tsx`).filter((f) => f.startsWith(`${EDITOR}/`)).sort()).toEqual(["home-props.ts", "refresh/OfferView.tsx", "refresh/words.ts"].map((f) => `${EDITOR}/${f}`));
+  expect(files(`${EDITOR}/refresh/parts.tsx`)).not.toContain(`${EDITOR}/refresh/Compare.tsx`);
+  expect(files(`${EDITOR}/refresh/Compare.tsx`)).toContain(`${EDITOR}/refresh/Compare.tsx`);
+});
+
+test("a visitor's page and a job's page have none of it, fetched or not", () => {
+  for (const page of ["app/(portfolio)/p/[username]/page.tsx", "app/(portfolio)/p/[username]/[slug]/page.tsx"]) {
+    expect(reached(page, "server").size, "the imports were followed").toBeGreaterThan(100);
+    expect(bringsOfIt(page, "server"), page).toEqual([]);
+  }
 });

@@ -81,7 +81,8 @@ test.describe("The offer", () => {
   });
 
   test("one thing at a time: it waits for the first steps, a look being tried, a visitor's view, a job's page and changes that weren't saved", async ({ page }) => {
-    const { userId } = await openRefresh(page, { ...withLinks("oneatatime"), look: "classic" }, { steps: true });
+    const f = withLinks("oneatatime");
+    const { userId } = await openRefresh(page, { ...f, look: "classic", person: { ...f.person, headline: "" } }, { steps: true });
     const steps = page.locator("[data-first-run]");
     await expect(steps).toBeVisible();
     await expect(card(page)).toHaveCount(0);
@@ -268,9 +269,9 @@ test.describe("Trying a new look on", () => {
     expect(await stateNow(page)).toEqual(was);
   });
 
-  test("words typed after Use are still there after Undo", async ({ page, request }) => {
+  test("words typed after Use, and a project hidden since, stay as they are after Undo", async ({ page, request }) => {
     const f = await earlierPage("typedsince");
-    await openRefresh(page, f);
+    const { ids } = await openRefresh(page, f);
     const was = await stateNow(page);
     await showMe(page);
     await use(page);
@@ -279,10 +280,12 @@ test.describe("Trying a new look on", () => {
     await textbox(page, "profile.headline").focus();
     await page.keyboard.press("End");
     await page.keyboard.type(", and tidy graphs");
+    await changeWith(page, { hide: [ids.rota!] }, "hid the rota");
     await undoOnTheMessage(page).click();
     await expect(said(page, BACK)).toBeVisible();
     const headline = `${was.profile.headline}, and tidy graphs`;
-    expect(await stateNow(page)).toEqual({ ...was, profile: { ...was.profile, headline } });
+    expect(await stateNow(page)).toEqual({ ...was, profile: { ...was.profile, headline }, arrangement: { ...was.arrangement, hidden: [ids.rota] } });
+    // It isn't the last thing they did, so it is a step of its own, on top of the one it leaves alone.
     expect(await undoLabel(page)).toBe("went back to Classic professional, Deep green");
     await waitSaved(page);
     const sent = await sentToVisitor(request, `/p/${f.username}`);
@@ -379,9 +382,16 @@ test.describe("Trying a new look on", () => {
     await page.mouse.move(432, 210, { steps: 8 });
     await page.mouse.up();
     await stands(30, "30% now, 70% Plate");
+    // A quick mouse is far off the line before the line has heard of it, over words that could be picked up.
+    await page.mouse.move(432, 700);
+    await page.mouse.down();
+    await page.mouse.move(864, 860);
+    await page.mouse.up();
+    await stands(60, "60% now, 40% Plate");
+    expect(await page.evaluate(() => String(getSelection()))).toBe("");
     // The name follows the look that is tried.
     await tryOn(page, "night2");
-    await expect(line(page)).toHaveAttribute("aria-valuetext", "30% now, 70% Night");
+    await expect(line(page)).toHaveAttribute("aria-valuetext", "60% now, 40% Night");
   });
 
   test("with less motion asked for, the line is there at once", async ({ page }) => {
@@ -406,13 +416,17 @@ test.describe("Trying a new look on", () => {
     await openRefresh(page, f);
     await showMe(page);
     const address = page.url();
-    for (const which of ["now", "new"] as const) {
-      // Its links and buttons that are in sight, clear of the pill and the dock.
-      const spots = await copy(page, which).evaluate((el, right) => {
-        const seen = (x: number, y: number) => (right ? x > innerWidth / 2 + 90 : x < innerWidth / 2 - 90) && x < innerWidth && y > 60 && y < innerHeight - 160;
-        return [...el.querySelectorAll("a, button")].map((a) => a.getBoundingClientRect()).map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })).filter((p) => seen(p.x, p.y));
-      }, which === "new");
-      expect(spots.length, `something in the ${which} copy looks as if it can be pressed`).toBeGreaterThan(0);
+    for (const [which, key] of [["now", "End"], ["new", "Home"]] as const) {
+      // All of the window shows this one. Its links and buttons that are in sight:
+      await line(page).press(key);
+      const spots = await copy(page, which).evaluate((el) => {
+        const over = [".pe-try-bar", ".pe-try-pill", ".pe-try-dock"].map((s) => document.querySelector(s)!.getBoundingClientRect());
+        return [...el.querySelectorAll("a, button")]
+          .map((a) => a.getBoundingClientRect())
+          .map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }))
+          .filter(({ x, y }) => x > 0 && x < innerWidth && y > 0 && y < innerHeight && !over.some((o) => x > o.left && x < o.right && y > o.top && y < o.bottom));
+      });
+      expect(spots.length, `something in the ${which} copy looks as if it can be pressed`).toBeGreaterThan(1);
       for (const { x, y } of spots) {
         await page.mouse.click(x, y);
         expect(page.url()).toBe(address);

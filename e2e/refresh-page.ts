@@ -41,14 +41,14 @@ export async function openRefresh(page: Page, fixture: PortfolioFixture, { query
 
 /* ---------- The offer ---------- */
 
-/** The offer, once it can be pressed: the loading view's has nothing to press. */
-export const offer = (page: Page): Locator => page.locator("[data-refresh-offer]");
+/** The offer, once it can be pressed. While the editor is on its way there is a picture of it, which assistive technology doesn't have. */
+export const offer = (page: Page): Locator => page.getByRole("region", { name: "Something new", exact: true });
 /** The offer as it is drawn, by the server, the loading view or the editor. */
 export const card = (page: Page): Locator => page.locator(".pe-offer");
 export const press = (within: Locator, name: string) => within.getByRole("button", { name, exact: true }).click();
 
-/** What the editor has said, on the screen. The same words are in a line for screen readers. */
-export const said = (page: Page, words: string): Locator => page.getByRole("region", { name: "Notifications" }).getByText(words, { exact: true });
+/** What the editor is saying, on the screen. The same words are in a line for screen readers. */
+export const said = (page: Page, words: string): Locator => page.getByRole("region", { name: "Notifications" }).getByText(words, { exact: true }).filter({ visible: true });
 
 /* ---------- The view a look is tried on in ---------- */
 
