@@ -92,6 +92,14 @@ test.describe("The road, no browser", () => {
     expect(hasWork(s)).toBe(false);
   });
 
+  test("a link put off is taken again only by what they do: our own suggestion leaves it put off, a letter typed doesn't", () => {
+    const later = run(at("link"), { do: "link", link: "priyashah" }, { do: "link-later" });
+    expect([later.step, later.noLink]).toEqual(["account", true]);
+    const again = run(later, { do: "back" }, { do: "link", link: "priya-shah" });
+    expect([again.step, again.link, again.noLink]).toEqual(["link", "priya-shah", true]);
+    expect(run(again, { do: "link", link: "priya", typed: true }).noLink).toBe(false);
+  });
+
   test("a quiet way on does nothing from another screen, so a slow second press can't skip one", () => {
     const s = at("link");
     expect(run(s, { do: "work-later" })).toBe(s);

@@ -261,6 +261,23 @@ test("the ads page leads to the start while its ways in are open, and asks for t
   await expect(page.locator("main form")).toHaveAttribute("action", /\/build$/);
   await expect(page.locator("main form").getByRole("button", { name: "Build your exhbt" })).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations.map((v) => v.id)).toEqual([]);
+  // "Build your own roadmap", at the foot of a person's page, leads here too, and that is what they get.
+  await page.goto("/start", { referer: "https://somebody.exhbt.co.uk/" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("What job do you want?");
+  await expect(page.locator("main form")).toHaveAttribute("action", /\/roadmap\/new$/);
+  await page.goto("/start", { referer: "https://www.google.com/" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make a website from your coursework.");
+});
+
+test("the demo's button is the site's one action, and leads to the start while its ways in are open", async ({ page }) => {
+  await page.request.get("/dev/start?switch=on", { maxRedirects: 0 });
+  await page.request.get("/dev/portfolio-kind?kind=page", { maxRedirects: 0 });
+  await page.goto("/demo/small-planets");
+  await expect(page.getByRole("link", { name: "Build your exhbt", exact: true }).first()).toHaveAttribute("href", "/build");
+  await expect(page.getByRole("link", { name: "Start your exhbt", exact: true })).toHaveCount(0);
+  await page.request.get("/dev/start?switch=off", { maxRedirects: 0 });
+  await page.goto("/demo/small-planets");
+  await expect(page.getByRole("link", { name: "Start your exhbt", exact: true }).first()).toHaveAttribute("href", "/portfolio");
 });
 
 test("the phone menu opens and closes by finger and by key, and works with no script", async ({ page, browser, baseURL }) => {

@@ -18,7 +18,8 @@ import { arrangedOf } from "./order";
  * sits in the page's flow (decision 0031, "What the editing page adds that takes room", 3 and 4):
  *  - "band": the look's own button, "Add an exhbt", in the vision's button row (the page draws the band
  *    and "Your best project goes here" itself), then, while the folder import is on (decision 0048), a
- *    quieter link to it: second, because the first-run strip puts the focus on the band's first link;
+ *    quieter link to it: second, because the first-run strip puts the focus on the band's first link.
+ *    Where they have a draft to publish, the button goes to it instead;
  *  - "work-end": the owner-only tiles (a draft, an exhbt over the plan's limit), the Add tile and the
  *    hidden row, as <li>s, the last children of the work's list;
  *  - "page-end": the same after the last section, when More of my work is off the page, with "Add a
@@ -55,8 +56,11 @@ export type OwnerViewProps = {
 };
 
 export function OwnerView(p: OwnerViewProps): ReactNode {
-  // With the plan full of drafts from a folder, the Add tile under them says so; the band doesn't say it too.
-  if (p.where === "band") return p.room.ok || !p.ownerOnly.some((e) => e.left) ? <VisionButton room={p.room} cta={p.cta} folder={p.folder} /> : null;
+  if (p.where === "band") {
+    // Drafts and nothing published: the next step is to finish one, not to add another.
+    const draft = p.ownerOnly.find((e) => e.why === "draft");
+    return draft ? <DraftFirst draft={draft} cta={p.cta} /> : <VisionButton room={p.room} cta={p.cta} folder={p.folder} />;
+  }
   const shape = p.treatment === "cards" ? "card" : "row";
   if (p.where === "work-end") return <Parts {...p} shape={shape} list={false} />;
   return (
@@ -91,6 +95,18 @@ export function OwnerPartsStill({ where, data, state }: { where: HomeOwnerPlace;
       noSections={s.arrangement.sections.length === 0}
       hung={Boolean(s.arrangement.hang)}
     />
+  );
+}
+
+/** Where a draft is edited: at what is left to check on it, if anything is. */
+const editOf = (e: OwnerOnlyExhbt) => `/exhbts/${e.id}/edit${e.left && draftState(e.left) !== "done" ? CHECK_HASH : ""}`;
+
+/** The look's own button in the vision, for somebody whose first project waits to be published. */
+function DraftFirst({ draft, cta }: { draft: OwnerOnlyExhbt; cta: PortfolioTheme["treatment"]["cta"] }): ReactNode {
+  return (
+    <Link href={editOf(draft)} data-owner="vision" aria-label={`${W.finish} ${draft.title}`} className={bandButtonClass(cta)}>
+      {W.finish}
+    </Link>
   );
 }
 
@@ -165,7 +181,7 @@ function OwnerTile({ exhbt: e, shape, index, n }: { exhbt: OwnerOnlyExhbt; shape
   const draft = e.why === "draft";
   const chip = <Chip>{draft ? W.draft : W.overLimit}</Chip>;
   const action = (
-    <Link href={`/exhbts/${e.id}/edit${e.left && draftState(e.left) !== "done" ? CHECK_HASH : ""}`} className={e.left ? `${ACCENT_LINK} pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center` : ACCENT_LINK}>
+    <Link href={editOf(e)} className={e.left ? `${ACCENT_LINK} pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center` : ACCENT_LINK}>
       {e.left ? draftLink(e.left) : draft ? W.finish : W.openIt}
     </Link>
   );

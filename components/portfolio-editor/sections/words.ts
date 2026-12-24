@@ -87,7 +87,8 @@ export const W = {
   /* ---------- What only the owner sees ---------- */
   ownerOnly: "Only you can see this",
   overLimit: "Over your plan's limit",
-  overLimitWhy: "It stays live at its link, but your plan shows fewer on your exhbt.",
+  // Its link is closed as well: visibleOnPortfolio (lib/plan-rules.ts) decides both.
+  overLimitWhy: "Your plan shows fewer, so its link doesn't open. Nothing is deleted.",
   finish: "Finish and publish",
   openIt: "Open",
   showShort: "Show",

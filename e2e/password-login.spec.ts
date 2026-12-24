@@ -205,6 +205,19 @@ test("the email that Email me a link sends says Log in, never Sign in", () => {
   for (const words of [mail.subject, mail.html, mail.text]) expect(words).not.toMatch(/sign[ -]?in/i);
 });
 
+test("the start's own link says to open it in the browser that has the answers, and every other says any device", () => {
+  const to = { signInUrl: "https://app.exhbt.co.uk/auth/confirm?token_hash=x", privacyUrl: "https://www.exhbt.co.uk/legal/privacy" };
+  const start = signInEmail({ ...to, start: true });
+  for (const words of [start.html, start.text]) {
+    expect(words).toContain("in the browser you started in");
+    expect(words).not.toContain("any device");
+  }
+  for (const words of [signInEmail(to).html, signInEmail(to).text]) {
+    expect(words).toContain("works on any device");
+    expect(words).not.toContain("you started in");
+  }
+});
+
 /** An address's path and the `next` and `email` it carries, read back. */
 function parts(href: string | null) {
   const url = new URL(href ?? "", "http://localhost");

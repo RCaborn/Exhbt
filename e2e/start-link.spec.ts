@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PLAN_NAMES } from "../lib/entitlements";
 import { backToBuild } from "../lib/start-types";
 import { answers, answersWith, axe, chips, connection, field, fits, go, heading, kept, LAPTOP, open, openOn, PHONE, problem, put, ready, said, SIZES, switchOn, uniqueLink, wall } from "./start";
 
@@ -52,7 +53,7 @@ for (const [on, viewport] of SIZES) {
       await expect(heading(page, `Pick your link, ${first}`)).toBeVisible();
       await expect(page).toHaveTitle(`Pick your link, ${first} · Exhbt`);
       await expect(said(page)).toContainText(FREE);
-      await expect(said(page)).toContainText("A free account keeps it for you. Your page goes online with Premium");
+      await expect(said(page)).toContainText(`A free account keeps it for you. You need ${PLAN_NAMES.premium} to go online or change it.`);
       await expect(field(page)).toHaveValue(/^[a-z0-9-]+$/);
       if (viewport === LAPTOP) await expect(field(page)).toBeFocused();
       else await expect(field(page)).not.toBeFocused();
@@ -226,6 +227,38 @@ test.describe("asking the server", () => {
     await expect(field(page)).toHaveValue("alexmcneil");
     await go(page).click();
     await expect(heading(page, "Keep alexmcneil.exhbt.co.uk")).toBeVisible();
+  });
+
+  test("a link put off stays put off through Back and Forward, until Make it mine is pressed", async ({ page }) => {
+    await server(page);
+    await openOn(page, answers());
+    await expect(said(page)).toContainText(FREE);
+    await page.getByRole("button", { name: "I’ll pick a link later" }).click();
+    await expect(heading(page, "Save your exhbt")).toBeVisible();
+    await page.goBack();
+    await expect(heading(page, "Pick your link, Alex")).toBeVisible();
+    await expect(said(page)).toContainText(FREE);
+    await page.goForward();
+    // Seen again and not taken: the account doesn't promise a link they put off.
+    await expect(heading(page, "Save your exhbt")).toBeVisible();
+    await expect(wall(page).locator(".start-address-pill")).toHaveCount(0);
+    await expect.poll(async () => (await kept(page))?.state).toMatchObject({ step: "account", noLink: true });
+    await page.goBack();
+    await go(page).click();
+    await expect(heading(page, "Keep alexmcneil.exhbt.co.uk")).toBeVisible();
+    await expect.poll(async () => (await kept(page))?.state).toMatchObject({ link: "alexmcneil", noLink: false });
+  });
+
+  test("what Free gives is three lines at most on most phones, and whole on the narrowest", async ({ page }) => {
+    await server(page);
+    await openOn(page, answers());
+    await expect(said(page)).toContainText(FREE);
+    const lines = () => said(page).evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
+    for (const [width, most] of [[390, 3], [360, 3], [320, 4]] as const) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect.poll(lines, { message: `at ${width}` }).toBeLessThanOrEqual(most);
+      await fits(page, `the link at ${width}`);
+    }
   });
 
   test("a link they typed stays when their name changes, and one we filled in is made again", async ({ page }) => {

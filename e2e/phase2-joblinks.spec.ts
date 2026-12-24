@@ -22,6 +22,12 @@ const DESCRIPTION =
 const GP = "Cutting missed GP appointments by changing when reminders are sent";
 const FOOTFALL = "Forecasting weekly footfall for a city-centre library";
 
+/** What axe finds once the page has its title, which Next sends a moment after the page itself. */
+async function axe(page: Page) {
+  await expect(page).toHaveTitle(/./);
+  return new AxeBuilder({ page }).withTags(WCAG).analyze();
+}
+
 test.describe("job link slugs", () => {
   test("clean: lower case, hyphens, at most 40 characters, numbered when taken", () => {
     expect(jobLinkSlug("Lloyds Banking Group", "clean", [])).toBe("lloyds-banking-group");
@@ -255,7 +261,7 @@ test.describe("job link pages", () => {
   test("Max: paste a description, check the picks, reorder, edit the intro, switch the address, turn off and on, delete", async ({ page }) => {
     test.slow(); // one long scenario; each page compiles on first visit in the dev server
     await signInAs(page, "jlmax", "max");
-    let { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    let { violations } = await axe(page);
     expect(violations.map((v) => `list ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
 
     await openNewForm(page);
@@ -278,7 +284,7 @@ test.describe("job link pages", () => {
     // The owner is told how the employer sees each reason, and that a reason can't be reworded (audit H16).
     await expect(page.getByText("labelled as written automatically by Exhbt. You can't reword a reason; if one is wrong, remove that pick.")).toBeVisible();
 
-    ({ violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze());
+    ({ violations } = await axe(page));
     expect(violations.map((v) => `edit ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
 
     // Reorder.
@@ -346,9 +352,14 @@ test.describe("job link pages", () => {
     await expect(page.getByTestId("upgrade-prompt")).toContainText("Links for each job come with Max.");
     await expect(page.getByRole("link", { name: /^Upgrade to Max/ })).toHaveAttribute("href", "/account/billing");
     await expect(page.getByRole("link", { name: "New job link" })).toHaveCount(0);
-    await page.goto("/job-links/new");
-    await expect(page.getByTestId("upgrade-prompt")).toContainText("Links for each job come with Max.");
-    await expect(page.getByLabel("Company", { exact: true })).toHaveCount(0);
+    // What the page the employer opens will print: the advert's own words on a page of tiles, our reason before them.
+    for (const [set, says] of [["tiles", "and the words in it that each one answers. You reorder them"], ["off", "each with a reason. You reorder them"]] as const) {
+      await page.request.get(`/dev/pages?set=${set}`, { maxRedirects: 0 });
+      await page.goto("/job-links/new");
+      await expect(page.getByTestId("upgrade-prompt")).toContainText("Links for each job come with Max.");
+      await expect(page.locator("main")).toContainText(`of your projects that fit it best, ${says}`);
+      await expect(page.getByLabel("Company", { exact: true })).toHaveCount(0);
+    }
   });
 
   test("a link that gives only a few lines asks for a paste; a readable one is shown to check", async ({ page }) => {
@@ -425,7 +436,7 @@ test.describe("the public job page", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(page).toHaveTitle("For Acme · Amara Okafor");
     await expect(page.locator("[data-exhbt-page]")).toHaveCount(0);
-    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    const { violations } = await axe(page);
     expect(violations.map((v) => `public ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
 
     // Opening a pick keeps the way back to the job page.

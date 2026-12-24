@@ -187,7 +187,7 @@ export function StripView({ facts, aim, aimPassed = false, current, narrow, size
           </Text>
         </div>
         <span className="pe-first-actions">
-          {current < steps.length - 1 && (
+          {current < steps.length - 1 && !facts.exhbt && (
             <Button size={size} onClick={press((h) => h.skip())}>
               {STRIP.skip}
             </Button>

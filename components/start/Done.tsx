@@ -93,7 +93,16 @@ export function Done({ s, look, stage }: ScreenProps) {
           count({ name: "build_next", to: "project" });
           stage.dispatch({ do: "go", step: "work", now: new Date() });
         }}
-        ways={[{ label: look.photo ? "Change your photo" : "Add a photo", onClick: pick }]}
+        ways={[
+          { label: look.photo ? "Change your photo" : "Add a photo", onClick: pick },
+          {
+            label: "See my exhbt",
+            onClick: () => {
+              count({ name: "build_next", to: "exhbt" });
+              stage.leave("/portfolio", false);
+            },
+          },
+        ]}
         problem={problem}
       >
         <p className="start-hint">{PRIVATE}</p>

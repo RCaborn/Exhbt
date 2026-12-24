@@ -96,7 +96,7 @@ for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320
             }
         }
         // Words that lie over a picture, or in one, keep clear of each other and inside it.
-        const groups: [string, string][] = [[".front-dates", "li, .front-dates-year, .front-dates-gap"], [".front-winter", ".front-winter-words > span, .front-winter-days > span"], [".front-plot", ":scope > span"], [".front-pane", ".front-pane-name b:first-child, .astryx-button"], [".front-look-who", ".front-look-round, .front-look-name"], [".front-look-top", "span"], [".front-example-bar", "p, a"]];
+        const groups: [string, string][] = [[".front-dates", "li, .front-dates-year, .front-dates-gap"], [".front-chart-pair", ":scope > span, b, em"], [".front-winter", ".front-winter-words > span, .front-winter-days > span"], [".front-plot", ":scope > span"], [".front-pane", ".front-pane-name b:first-child, .astryx-button"], [".front-look-who", ".front-look-round, .front-look-name"], [".front-look-top", "span"], [".front-example-bar", "p, a"]];
         for (const [where, what] of groups)
           for (const g of document.querySelectorAll(where)) {
             const all = [...g.querySelectorAll(what)].filter((e) => e.checkVisibility()).map((e) => ({ t: e.textContent!.trim(), r: box(e) }));
