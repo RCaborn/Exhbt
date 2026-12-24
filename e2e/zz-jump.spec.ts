@@ -343,6 +343,13 @@ for (const f of offered().filter((x) => x === "case-study")) {
     await page.addInitScript(() => {
       const w = window as unknown as { moves: unknown[]; mouse?: [number, number] }; w.moves = [];
       window.addEventListener("mousemove", (e) => { w.mouse = [e.clientX, e.clientY]; w.moves.push([Math.round(performance.now()), "MOUSE", e.clientX, e.clientY, String((e.target as Element).className).slice(0, 60)]); }, true);
+      const name = (n: Node | null): string => { if (!n) return "-"; if (n.nodeType === 3) return `"${(n.textContent ?? "").slice(0, 24)}"`; const e = n as Element; return `${e.tagName?.toLowerCase() ?? n.nodeName}${e.id ? `#${e.id}` : ""}.${String((e as HTMLElement).className?.toString?.() ?? "").slice(0, 60)}${[...(e.attributes ?? [])].filter((x) => x.name.startsWith("data-")).slice(0, 3).map((x) => `[${x.name}=${x.value.slice(0, 20)}]`).join("")}`; };
+      let h = 0;
+      new MutationObserver((list) => {
+        const now = document.documentElement.scrollHeight;
+        if (now !== h) { w.moves.push([Math.round(performance.now()), `HEIGHT ${h}>${now} y ${Math.round(scrollY)}`, list.slice(0, 14).map((m) => `${m.type}${m.attributeName ? `:${m.attributeName}` : ""} ${name(m.target)}${m.addedNodes.length ? ` +${[...m.addedNodes].slice(0, 3).map(name).join(",")}` : ""}${m.removedNodes.length ? ` -${[...m.removedNodes].slice(0, 3).map(name).join(",")}` : ""}`), list.length]); h = now; }
+      }).observe(document, { childList: true, attributes: true, subtree: true, characterData: true });
+      window.addEventListener("scroll", () => w.moves.push([Math.round(performance.now()), `SCROLL ${Math.round(scrollY)}`, document.documentElement.scrollHeight, innerHeight]), true);
       let last = "";
       const tick = () => {
         const out: Record<string, unknown> = { doc: document.documentElement?.scrollHeight ?? 0, y: Math.round(scrollY) };
@@ -367,6 +374,6 @@ for (const f of offered().filter((x) => x === "case-study")) {
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
     const under = await page.evaluate(([x, y]) => document.elementsFromPoint(x!, y!).slice(0, 3).map((e) => `${e.tagName}.${String((e as HTMLElement).className?.toString?.() ?? "").slice(0, 40)}`), [g.x + g.width / 2, g.y + g.height / 2]);
     await page.waitForTimeout(700);
-    console.log("HOVER", id, "ready", at, "grip measured", got, JSON.stringify(g), JSON.stringify(under), JSON.stringify(await page.evaluate((from) => (window as unknown as { moves: [number, ...unknown[]][] }).moves.filter((m) => m[0] > from), at)));
+    console.log("HOVER", id, "ready", at, "grip measured", got, JSON.stringify(g), JSON.stringify(under), JSON.stringify(await page.evaluate((from) => (window as unknown as { moves: [number, ...unknown[]][] }).moves.filter((m) => m[0] > from - 500), at)));
   });
 }
