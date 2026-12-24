@@ -5,6 +5,7 @@ import { figure } from "../draw/figure";
 import { layout } from "../draw";
 import { fill } from "../draw/text";
 import type { Drawn } from "../plan";
+import { unnamed } from "../scales";
 import { covered, faults } from "./clear";
 import { LOOKS } from "./looks";
 import { end, is as check } from "./ok";
@@ -71,6 +72,9 @@ const shown = (d: Drawn) => (d.show === "none" ? undefined : d[d.show]);
 }
 
 void layout; void fill;
+/* A code is asked about, and a plain word isn't, whether or not the write-up uses it. */
+for (const [h, n, asks] of [["hgs_max_kg", "Hgs highest", true], ["cmj_best_cm", "Cmj best", true], ["wait_min", "Wait", false], ["run_s", "Run", false], ["parcel_weight_kg", "Parcel weight", false]] as const) is(`${h} ${asks ? "needs a word" : "is plain enough"}`, !!unnamed({ cols: [{ name: h, num: new Float64Array(3), type: "number" }] } as never, [h], { [h]: n }, "None of these words is in the write-up.") === asks);
+
 /* ---- M5: two measures in two units stand one over the other ---- */
 {
   const wave = (i: number) => ((i * 7) % 5) - 2, N = 240, at = (i: number) => (i >= 60 && i < 90 ? 0 : i >= 210 ? 1 : 2), sound = Array.from({ length: N }, (_, i) => ([40, 55, 47][at(i)]! + wave(i))), warm = Array.from({ length: N }, (_, i) => ([21, 18, 20][at(i)]! + wave(i) / 10));

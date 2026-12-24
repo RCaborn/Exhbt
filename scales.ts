@@ -8,14 +8,17 @@ const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ""), pieces =
 /** A heading typed for a machine, or a code: "cmj_best_cm", "HRmax", "Sprint20", "PC1". */
 export const typedHeading = (h: string): boolean => /_|[a-z][A-Z]|[A-Za-z]\d|^[A-Z][A-Z0-9]{1,}$/.test(h.trim());
 /** Words any heading may have that a write-up needn't: they say which of several numbers it is. */
-const PLAIN = /^(?:mean|average|avg|median|total|max|maximum|min|minimum|best|count|number|time|date|day|days|week|month|year|value|score|rate|percent|pct|per|of|the|in|at|and|by|to|for|no|first|last|start|end|age|name|size|height|width|depth|length|distance|weight|mass|temp|temperature|speed|price|cost|share|index|before|after)$/i;
+const PLAIN = /^(?:mean|average|avg|median|total|max|maximum|min|minimum|highest|lowest|largest|smallest|biggest|longest|shortest|fastest|slowest|most|least|best|count|number|time|date|day|days|week|month|year|value|score|rate|percent|pct|per|of|the|in|at|and|by|to|for|no|first|last|start|end|age|name|size|height|width|depth|length|distance|weight|mass|temp|temperature|speed|price|cost|share|index|before|after)$/i;
 const heard = (w: string, text: string): boolean => new RegExp(`(?<![A-Za-z])${w.replace(/(?:ies|s)$/i, "")}`, "i").test(text);
 /** The parts of a heading that neither the write-up nor anyone's everyday words explain. */
 export const strange = (name: string, text: string): string[] => pieces(name).filter((w) => !PLAIN.test(w) && !heard(w, text) && !/^(?:cm|mm|km|kg|mg|ml|ms|hz|khz|db|kn|mpa|bpm|ppm|gbp)$/i.test(w));
 
 /** Only words like "max" and "best" are left once the strange ones go: nobody can tell what was measured. */
-const WHICH = /^(?:mean|average|avg|median|total|max|maximum|min|minimum|best|count|number|value|score|per|of|the|in|at|and|by|to|for|no|first|last|start|end|before|after|cm|mm|km|kg|mg|ml|ms|hz|khz|db|kn|mpa|bpm|ppm|gbp)$/i;
-const gone = (name: string, text: string): boolean => { const odd = strange(name, text); return odd.length > 0 && pieces(name).every((w) => odd.includes(w) || WHICH.test(w)); };
+const WHICH = /^(?:mean|average|avg|median|total|max|maximum|min|minimum|highest|lowest|largest|smallest|biggest|longest|shortest|fastest|slowest|most|least|best|count|number|value|score|per|of|the|in|at|and|by|to|for|no|first|last|start|end|before|after|cm|mm|km|kg|mg|ml|ms|hz|khz|db|kn|mpa|bpm|ppm|gbp)$/i;
+/** Letters nobody could read as a word: "hgs", "ssq", "vo". "Wait" is a word, whether or not the write-up uses it. */
+const SHORT = /^(?:age|air|arm|art|bag|bed|bid|bus|car|cup|day|dog|cat|dry|ear|egg|eye|fat|fee|gap|gas|hit|ice|jam|job|kit|lap|leg|lid|map|net|oil|pay|pop|run|sea|sun|tap|tax|tea|toe|top|van|war|wet|win)$/i;
+const code = (w: string): boolean => !/[aeiouy]/i.test(w) || (w.length < 4 && !SHORT.test(w));
+const gone = (name: string, text: string): boolean => { const odd = strange(name, text).filter(code); return odd.length > 0 && pieces(name).every((w) => odd.includes(w) || WHICH.test(w)); };
 
 const NTH = ["first", "second", "third", "fourth"], PART = /^(?:pca?|component|comp|dim|dimension)[ _.-]?([1-4])$/i;
 /** "The first component holds 52% of the variation and the second 13%": what PC1 and PC2 are, in the write-up's words. */
