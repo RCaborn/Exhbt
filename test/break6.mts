@@ -64,7 +64,7 @@ const FOUND: [string, () => boolean][] = [
   ["\"▼18%\" is a fall (S3)", () => share(p("S3 plain"), "\u221218%")],
   ["\"182 +/- 9\" is never printed \"182+\" (S4)", () => !p("S4 plain").on.some((w) => /\d\+/.test(w))],
   ["a table of averages with ±, times like 5h 12m or 1:39:05, or ratings like 4.1/5 gets a graph (S5, S6, S7, Q8)", () => ["S5", "S6", "S7", "Q8"].every((id) => pics.has(`${id} plain`))],
-  ["the row of 18/20 keeps its number whatever the next sentence says (S8)", () => !p("S8 plain").on.some((w) => /^No (?:figure|reading)/.test(w))],
+  ["marks typed 18/20 (90%) are read (S8: no graph, with the follow-up answered)", () => pics.has("S8 plain") && !p("S8 plain").on.some((w) => /^No (?:figure|reading)/.test(w))],
   ["6m 12s is never printed 6.20 (S9)", () => !p("S9 plain").on.some((w) => /^\d\.\d\d$/.test(w))],
   ["steps that rise by tens can all be told apart (Q1: 0, 1, 10, 100)", () => ["0", "1", "10", "100"].every((t) => p("Q1 plain").scale.includes(t))],
   ["the number printed large on a view of a long file is the finding's (P4: 44 of 240 past 15 minutes, P6: no bare 8)", () => !p("P4 every").on.includes("12 of 240") && !p("P6 every").on.includes("8")],

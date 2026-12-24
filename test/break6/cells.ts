@@ -1,5 +1,6 @@
 import { rowsOf, table, type Case } from "./kit";
 const md = (...l: string[]) => l.join("\n"), none = { text: "", on: "", at: "" };
+const marks = { finding: "Flashcards gave 18/20", kind: "dots", measure: "Mark out of 20", across: [], rows: rowsOf("Rereading | 12/20 (60%)", "Notes | 15/20 (75%)", "Flashcards | 18/20 (90%)"), rowIs: "method", rowsAre: "methods", strong: ["Flashcards"], title: "Flashcards gave the best mark", note: none, tested: "One test after each" };
 /** Numbers typed the ways people type them. */
 export default [
   { id: "S1", rule: "numbers as people type them", why: "Views in thousands one year and millions the next",
@@ -23,9 +24,9 @@ export default [
   { id: "S7", rule: "numbers as people type them", why: "Finish times with hours, minutes and seconds",
     files: { "README.md": md("# Who ran the half marathon fastest?", "", table("Runner | Finish time", "Amy | 1:48:20", "Bola | 1:39:05", "Cass | 2:02:41"), "", "Bola finished first.") },
     answer: { finding: "Bola finished in 1:39:05", kind: "dots", measure: "Finish time, hours, minutes and seconds", across: [], rows: rowsOf("Bola | 1:39:05", "Amy | 1:48:20", "Cass | 2:02:41"), rowIs: "runner", rowsAre: "runners", strong: ["Bola"], title: "Bola finished the half marathon first", note: none, tested: "Three runners in one race" } },
-  { id: "S8", rule: "numbers as people type them", why: "Marks as 18/20, and the sentence after the table names its last row beside another number",
-    files: { "README.md": md("# Which revision method works?", "", table("Method | Mark", "Rereading | 12/20", "Notes | 15/20", "Flashcards | 18/20"), "", "Flashcards came out best of the three.") },
-    answer: { finding: "Flashcards gave 18/20", kind: "dots", measure: "Mark out of 20", across: [], rows: rowsOf("Rereading | 12/20", "Notes | 15/20", "Flashcards | 18/20"), rowIs: "method", rowsAre: "methods", strong: ["Flashcards"], title: "Flashcards gave the best mark", note: none, tested: "One test after each" } },
+  { id: "S8", rule: "numbers as people type them", why: "Marks as 18/20 (90%): asked again, the model sends the same right rows, and there is still no graph",
+    files: { "README.md": md("# Which revision method works?", "", table("Method | Mark", "Rereading | 12/20 (60%)", "Notes | 15/20 (75%)", "Flashcards | 18/20 (90%)"), "", "I gave myself one test after each method.") },
+    answer: marks, second: marks },
   { id: "S9", rule: "numbers as people type them", why: "Race times typed 6m 12s come back as decimals of a minute",
     files: { "README.md": md("# Did intervals make us faster?", "", table("Runner | Week 1 | Week 8", "Amy | 6m 12s | 5m 41s", "Bola | 5m 58s | 5m 50s", "Cass | 6m 45s | 6m 02s"), "", "Cass got 43 seconds faster.") },
     answer: { finding: "Cass went from 6m 45s to 6m 02s", kind: "pairs", measure: "1,500 m time", across: ["Week 1", "Week 8"], rows: rowsOf("Amy | 6m 12s | 5m 41s", "Bola | 5m 58s | 5m 50s", "Cass | 6m 45s | 6m 02s"), rowIs: "runner", rowsAre: "runners", strong: ["Cass"], title: "Cass got fastest quickest", note: none, tested: "One timed race each" } },
