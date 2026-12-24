@@ -107,6 +107,46 @@ export function tellsOne(title: string, measure: string, v: readonly number[], o
   return LIMITED.test(title) || COUNTED.test(title) || MIDWAY.test(title) || (o.limit?.match(/\p{L}{4,}/gu) ?? []).some((w) => title.toLowerCase().includes(w.toLowerCase())) || onTheWay(title, steps) || onlyNames(title, [measure, ...(o.names ?? []), ...steps.slice(0, 1), ...steps.slice(-1)]) ? t : { ...t, run: true, way: 0 };
 }
 
+/* ---------------- the step a title is about ---------------- */
+
+const NOON = /^(?:12(?:[:.]00)?(?: ?(?:pm|noon|midday))|12[:.]00|noon|midday)$/i, MIDNIGHT = /^(?:0?0[:.]00|24[:.]00|12(?:[:.]00)? ?(?:am|midnight)|midnight)$/i, NTH = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"], esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** What one step is called where it is a word of another kind: "km1" is a kilometre. */
+const LONG: Record<string, string> = { km: "kilomet(?:re|er)", m: "met(?:re|er)", mi: "mile", hr: "hour", h: "hour", min: "minute", wk: "week", yr: "year" };
+/**
+ * The steps a title names by what the axis is called, by the clock or by their place: "at pH 7", "at a pH of 7", "at k = 5", "at noon", "the first
+ * kilometre", "ages 20 to 24". What a line starts from is named to say where it began, and is not what the title is about.
+ */
+export function stepsNamed(title: string, steps: readonly string[], axis: string): number[] {
+  const t = title.toLowerCase().replace(/[\u2013\u2014]/g, "-"), at = (re: string) => [...t.matchAll(new RegExp(re, "g"))].some((m) => !/\b(?:from|since|after|before|until|between|than|past|beyond) (?:(?:a|an|the|my|our) )?$/.test(t.slice(0, m.index)));
+  const name = axis.toLowerCase().replace(/[,(].*$/, "").trim(), own = /^[a-z]{1,2}$/.test(name) ? [name] : [], heads = steps.map((s) => /^([a-z]+)[\s.]*(?=\d)/i.exec(s.trim())?.[1]?.toLowerCase() ?? ""), stem = heads[0] && heads.every((h) => h === heads[0]) ? heads[0] : "", ages = /^(?:ages?|aged)\b/.test(name);
+  const words = [...new Set([stem, ...(name.split(/\s+/).length === 1 ? [name] : [])])].filter((w) => w && !/^(?:time|date|order|position)s?$/.test(w)).map((w) => LONG[w] ?? esc(w.replace(/s$/, "")));
+  return steps.flatMap((s, j) => {
+    const l = s.trim().toLowerCase().replace(/[\u2013\u2014]/g, "-"), n = l.replace(/^[a-z]+[\s.]*(?=\d)/, ""), range = /^(\d+) ?(?:-|to) ?(\d+)$/.exec(n), k = Number(n);
+    if (own.some((w) => /^-?\d/.test(n) && at(`(?<![a-z0-9])${w}(?: (?:of|is|was)|s)? ?(?:= ?)?${esc(n)}(?![\\d.,]*\\d)`))) return [j];
+    if (NOON.test(l) && at("\\b(?:noon|midday)\\b(?! and )") && !/\bafternoon\b/.test(l) || MIDNIGHT.test(l) && at("\\bmidnight\\b")) return [j];
+    if (range && (at(`\\b(?:${ages ? "ages?|aged" : words.join("|") || "-"})s? ${range[1]} ?(?:-|to) ?${range[2]}(?!\\d)`) || ages && at(`(?<!\\d)${range[1]} ?(?:-|to) ?${range[2]}[- ]year[- ]olds?\\b`))) return [j];
+    const place = !words.length ? "" : [Number.isInteger(k) && steps.every((o) => /\d$/.test(o)) ? NTH[k - 1] ?? "" : !stem ? "" : NTH[j] ?? "", j === steps.length - 1 ? "(?:(?:the|my|our|its|their|her|his) (?:very )?last|final)" : "", j === 0 ? "first" : ""].filter(Boolean).join("|");
+    return place && at(`\\b(?:${place}) (?:${words.join("|")})\\b`) ? [j] : [];
+  });
+}
+const RATE = /\b(?:speed|rate|pace|velocity|frequency|per)\b|\/(?:s|min|h|hr)\b/i, CLOCKED = /\b(?:times?|(?:milli)?seconds?|minutes?|hours?|duration|s|secs?|mins?|ms|hrs?)\b/i, FEWER = /\b(?:visit|people|person|passenger|customer|sale|order|trip|footfall|car|vehicle|loan|booking|journey|call|rider|user|noise|sound|decibel)|\bdB\b/i;
+/** What a superlative ranks, high and low, where the word alone doesn't say that it is the drawn measure: the hottest day is the top of a temperature and of nothing else. */
+const RANKED: [high: RegExp, low: RegExp, of: RegExp, not?: RegExp][] = [
+  [/\bslowest\b/i, /\b(?:fastest|quickest)\b/i, CLOCKED, RATE], [/\b(?:fastest|quickest)\b/i, /\bslowest\b/i, RATE], [/\blongest\b/i, /\bshortest\b/i, /\b(?:times?|lengths?|duration|distance|seconds?|minutes?|hours?|days?)\b/i, RATE], [/\b(?:hottest|warmest)\b/i, /\b(?:coldest|coolest)\b/i, /\btemp|\u00b0/i], [/\bwettest\b/i, /\bdriest\b/i, /\brain|\bmoisture/i],
+  [/\bheaviest\b/i, /\blightest\b/i, /\b(?:weight|mass|kg|g)\b/i], [/\btallest\b/i, /\bshortest\b/i, /\bheight/i], [/\b(?:dearest|most expensive)\b/i, /\b(?:cheapest|least expensive)\b/i, /\b(?:price|cost|fare|rent)/i], [/\bbusiest\b/i, /\bquietest\b/i, FEWER], [/\bloudest\b/i, /\bquietest\b/i, /\b(?:noise|sound|decibel|loudness)|\bdB\b/i]];
+const SUPER = /\b(?:highest|lowest|fewest|peak(?:s|ed)?|the (?:most|least)|(?:most|least)(?= (?:in|at|on|when|around|during|by|after|with|often|popular|common)\b|$)|best|worst|fastest|quickest|slowest|longest|shortest|hottest|warmest|coldest|coolest|wettest|driest|heaviest|lightest|tallest|dearest|cheapest|busiest|quietest|loudest|biggest|largest|smallest|strongest|weakest|steepest|sharpest)\b/i;
+/** "Not the fastest", "the second highest", "grew fastest", "the biggest drop", "the highest of the three", "the most accurate": something else than the top or the foot of this line. */
+const OTHER = /\b(?:not|never|no|neither|nearly|almost|second|third|next|\w+n['\u2019]t)\b|\b(?:gr[eo]w\w*|r[io]se\w*|f[ea]ll\w*|climb\w*|dropp?\w*|improv\w*|chang\w*|declin\w*)\b[^,;]*\b(?:fastest|quickest|slowest|most|least|sharpest|steepest)\b|\b(?:\w+est|most|least) (?:\w+ )?(?:rise|fall|drop|jump|change|growth|gain|loss|increase|decrease|decline)\b|\b(?:highest|lowest|most|least|best|worst) of (?:the|all|both|any)\b|\b(?:most|least) (?!expensive|popular|common)\w+(?:ate|ive|ful|al|ous|ant|ent|able|ible|ic|ing|ed|ult)\b/i;
+/**
+ * Where a title has a superlative: the step of the line's highest or lowest point, -1 where the words don't settle which that is, and null where they hold
+ * no superlative of a point at all. `v` are the line's numbers in order.
+ */
+export function topStep(title: string, measure: string, v: readonly (number | null)[]): number | null {
+  const t = title.replace(/\bat (?:the )?(?:least|most|best|worst)\b|\b(?:after|since|from|before|past|off)[ -](?:(?:its|the|their|a) )?(?:peak|highest|lowest)\b/gi, " ").trim(); if (!SUPER.test(t)) return null; if (OTHER.test(t)) return -1;
+  const ways = new Set<number>(); if (/\b(?:highest|peak(?:s|ed)?|most)\b(?! expensive)/i.test(t)) ways.add(1); if (/\b(?:lowest|fewest|least)\b(?! expensive)/i.test(t)) ways.add(-1); if (!ways.size) for (const [high, low, of, not] of RANKED) if (of.test(measure) && !not?.test(measure)) { if (high.test(t)) ways.add(1); if (low.test(t)) ways.add(-1); }
+  if (ways.size !== 1) return -1; const own = v.filter((x): x is number => x !== null), top = ways.has(1) ? Math.max(...own) : Math.min(...own); return own.filter((x) => x === top).length === 1 ? v.indexOf(top) : -1;
+}
+
 /* ---------------- a share of what there was ---------------- */
 
 const PARTS: [RegExp, number][] = [[/\bthree[- ]quarters\b/i, 3 / 4], [/\btwo[- ]thirds\b/i, 2 / 3], [/\bfour[- ]fifths\b/i, 4 / 5], [/\bthree[- ]fifths\b/i, 3 / 5], [/\btwo[- ]fifths\b/i, 2 / 5], [/\b(?:a|one)[- ]half\b|\bhalf\b/i, 1 / 2], [/\b(?:a|one)[- ]third\b/i, 1 / 3], [/\b(?:a|one)[- ]quarter\b/i, 1 / 4], [/\b(?:a|one)[- ]fifth\b/i, 1 / 5], [/\b(?:a|one)[- ]sixth\b/i, 1 / 6], [/\b(?:a|one)[- ]tenth\b/i, 1 / 10]];

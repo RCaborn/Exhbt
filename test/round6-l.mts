@@ -194,4 +194,55 @@ for (const [what, o, gap] of [
   ["a school year", { title: "Trips came back slowly", measure: "School trips", across: "School year", steps: ["2016/17", "2017/18", "2019/20", "2020/21"], rows: { Trips: "18 20 11 14" } }, true],
 ] as [string, Case, boolean][]) for (const p of all(await made(o))) { const t = p.said.join(" "); is(`6 ${gap ? "must" : "must"}: ${what}: ${gap ? "the gap is dashed and said" : "no gap is drawn or said"}, at ${p.w}`, /No figures between|is dashed/.test(t) === gap && p.lines.some((l) => l.dashed) === gap, `${t} ${of(p)}`); }
 
+/* ---------------- 7. the step the title names ---------------- */
+const lone = (title: string, measure: string, across: string, steps: string, values: string, over: Partial<Case> = {}): Case => ({ title, measure, across, steps: steps.split("|"), rows: { [measure.replace(/,.*/, "")]: values }, ...over });
+const HOURS = "09:00|10:00|11:00|12:00|13:00|14:00";
+for (const [what, o, k] of [
+  ["at pH 6", lone("Bread mould grew most at pH 6", "Mould cover, cm²", "pH", "4|5|6|7|8", "3 8 14 9 5"), 2],
+  ["at a pH of 5", lone("Catalase made foam at a pH of 5", "Foam height, mm", "pH", "3|4|5|6|7", "4 11 26 31 40"), 2],
+  ["at k = 3", lone("The model fitted well enough at k = 3", "Error", "k", "1|2|3|4|5", "40 22 9 8 7"), 2],
+  ["at noon", lone("The car park was full at noon", "Cars", "Time", HOURS, "21 40 66 80 78 71"), 3],
+  ["at midnight", lone("The street was still loud at midnight", "Noise, dB", "Time", "21:00|22:00|23:00|00:00|01:00", "66 64 63 61 48"), 3],
+  ["the first kilometre", lone("The first kilometre cost me nothing", "Pulse, beats a minute", "Split", "km1|km2|km3|km4|km5", "131 142 150 157 163"), 0],
+  ["the third lap", lone("My knee went on the third lap", "Lap time, s", "Lap", "1|2|3|4|5", "71 72 90 84 80"), 2],
+  ["ages 20 to 29", lone("Donors aged 20 to 29 gave plenty", "Donations", "Age", "10–19|20–29|30–39|40–49", "14 52 41 30"), 1],
+] as [string, Case, number][]) for (const p of all(await made(o))) is(`7 must: ${what}: that step is the one marked, at ${p.w}`, pickedAt(p) === String(k), `${pickedAt(p)} ${of(p)}`);
+for (const [what, o, k] of [
+  ["a number that is no step of a scale called pH", lone("Mould covered 50 cm² of bread by pH 7", "Mould cover, cm²", "pH", "4|5|6|7", "90 70 60 50"), "3"],
+  ["what it started from", lone("Pulse rose from the first kilometre on", "Pulse, beats a minute", "Split", "km1|km2|km3|km4|km5", "131 142 150 157 163"), "0,4"],
+  ["a word that only looks like the axis", lone("Kites flew higher all afternoon", "Height, m", "k", "1|2|3|4", "11 14 19 25"), "0,3"],
+  ["for the first time", lone("Bees came back for the first time", "Bees", "Year", "2019|2020|2021|2022", "2 5 9 16"), "0,3"],
+  ["after midnight", lone("The street went quiet after midnight", "Noise, dB", "Time", "22:00|23:00|00:00|01:00|02:00", "64 63 61 48 39"), "0,4"],
+  ["a week named in full, as before", lone("The seedlings caught up in week 3", "Height, mm", "Week", "1|2|3|4", "4 9 21 24"), "2"],
+] as [string, Case, string][]) for (const p of all(await made(o))) is(`7 must not: ${what}, at ${p.w}`, pickedAt(p) === k, `${pickedAt(p)} ${of(p)}`);
+
+/* ---------------- 8. a superlative on a line of its own ---------------- */
+const LAPS = "1|2|3|4|5|6";
+/** Both ends are told in one size and one weight, or not told, and no point is larger than its neighbours. */
+const calm = (p: Pic, a: string, b: string) => { const [m, n] = [num(p, a), num(p, b)]; return pickedAt(p) === "" && !p.words.some((q) => q.large && !q.scale && q.t !== p.title) && (!m && !n || !!m && !!n && m.z === n.z && m.bold === n.bold); };
+for (const [what, o, k] of [
+  ["the fastest of a time", lone("My fastest lap beat the school record", "Lap time, s", "Lap", LAPS, "74 71 68 70 73 75"), 2],
+  ["the slowest of a time", lone("The slowest lap came as the rain fell", "Lap time, s", "Lap", LAPS, "74 71 79 70 73 72"), 2],
+  ["the fastest of a speed", lone("The fastest run was with the wind", "Speed, m/s", "Run", LAPS, "4 6 9 7 5 5.5"), 2],
+  ["the lowest", lone("Pond oxygen was lowest under the ice", "Oxygen, mg/l", "Week", LAPS, "9 7 5 3 6 8"), 3],
+  ["a peak", lone("Sneezing peaked with the grass pollen", "Sneezes", "Week", LAPS, "3 8 21 14 9 5"), 2],
+  ["the busiest", lone("The busiest night had live music", "Customers", "Night", LAPS, "31 40 38 77 52 45"), 3],
+  ["the hottest", lone("The compost was hottest once it was turned", "Temperature, °C", "Day", LAPS, "18 31 44 61 50 39"), 3],
+] as [string, Case, number][]) for (const p of all(await made(o))) is(`8 must: ${what}: its own point is marked, at ${p.w}`, pickedAt(p) === String(k), `${pickedAt(p)} ${of(p)}`);
+for (const [what, o, a, b] of [
+  ["best", lone("My best lap was not on race day", "Lap time, s", "Lap", LAPS, "74 71 68 70 73 75"), "74 s", "75 s"],
+  ["grew fastest", lone("The bean grew fastest in full sun", "Height, cm", "Week", LAPS, "2 5 11 21 26 28"), "2 cm", "28 cm"],
+  ["the highest twice", lone("Sales were highest on market days", "Sales", "Day", LAPS, "30 41 62 40 62 35"), "30", "35"],
+  ["the hottest day, of sales", lone("Ices sold out on the hottest day", "Ices sold", "Day", LAPS, "30 41 62 40 55 35"), "30", "35"],
+  ["one it was not", lone("Not the quietest week for the neighbours", "Noise, dB", "Week", LAPS, "61 64 58 66 63 60"), "61 dB", "60 dB"],
+] as [string, Case, string, string][]) for (const p of all(await made(o))) is(`8 must: ${what} settles no point: nothing is marked and both ends are alike, at ${p.w}`, calm(p, a, b), `${pickedAt(p)} ${of(p)}`);
+for (const [what, o, k] of [
+  ["no superlative", lone("Visits swung with the weather", "Visits", "Week", LAPS, "31 44 28 50 36 41"), "5"],
+  ["a superlative and its step", lone("Pond oxygen was lowest in week 4", "Oxygen, mg/l", "Week", LAPS, "9 7 5 3 6 8"), "3"],
+  ["at least", lone("The kettle lost heat for at least an hour", "Temperature, °C", "Reading", LAPS, "95 81 70 62 55 50"), "0,5"],
+  ["most of them", lone("Most seeds had sprouted by the end", "Seeds up", "Day", LAPS, "0 2 9 15 18 19"), "0,5"],
+  ["after its peak", lone("Sneezing fell away after its peak", "Sneezes", "Week", LAPS, "3 8 21 14 9 5"), "5"],
+  ["words that end the same", lone("Interest in the forest walk grew", "Walkers", "Week", LAPS, "3 8 11 14 19 25"), "0,5"],
+] as [string, Case, string][]) for (const p of all(await made(o))) is(`8 must not: ${what}, at ${p.w}`, pickedAt(p) === k, `${pickedAt(p)} ${of(p)}`);
+
 end();
