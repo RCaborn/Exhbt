@@ -370,6 +370,21 @@ for (const which of STORES) {
       expect(p.stored().look).toBe("notebook");
     });
 
+    test("taking the note away lets no other look in: any but the one they had goes by the ordinary rules", async () => {
+      const p = await page({ look: "classic" });
+      const data = await p.open();
+      const used = use(data.builder.initial, "plate", data);
+      for (const refresh of [null, LATER]) {
+        await p.save(used);
+        expect(await p.save(arrange(used, { themeId: "mono", refresh }))).toMatchObject({ ok: true });
+        expect(p.stored().look).toBe("mono");
+      }
+      await p.save(used);
+      p.onPlan("free");
+      expect(await p.save(arrange(used, { themeId: "gallery", refresh: null }))).toMatchObject({ ok: false, upgradeTo: "max" });
+      expect(p.stored()).toMatchObject({ look: "plate", layout: { refresh: { from: "classic" } } });
+    });
+
     test("a plan that loses the look keeps the way back, and gets the look again with the plan", async () => {
       const p = await page({ look: "notebook", plan: "max" });
       const data = await p.open();

@@ -14,7 +14,7 @@ import { expect, fresh, openEditor, seed, setKind, settle, signIn, stateNow, tes
  * The test server has the switch off, so each browser here is told it is on.
  */
 test.skip(process.env.EXHBT_REFRESH === "on", "it tries the switch both ways");
-test.beforeAll(({ request }) => buildAhead(request, ["/dev/pages", "/dev/themes", "/portfolio", "/admin/try", "/api/health", "/legal/cookies"]));
+test.beforeAll(({ request }) => buildAhead(request, ["/dev/pages", "/dev/themes", "/portfolio", "/admin/try", "/api/health?only=refresh", "/legal/cookies"]));
 
 const OFFER = UPDATES[0];
 const tell = async (page: Page, ...paths: string[]) => {
