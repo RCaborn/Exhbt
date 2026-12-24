@@ -44,7 +44,7 @@ export function How({ told = frontStory() }: { told?: boolean }) {
     <div className="front-wrap front-page">
       <Title lines={["Read a project", "in a minute."]} />
       <p className="front-lead front-read-lead">Free, with no account.</p>
-      <div className="front-sheet front-read">
+      <div className="front-sheet front-read" data-nosnippet="">
         <StoryPlace told={told} whole heading="h2" notes={told ? NOTES : NOTES_NOW} />
       </div>
       <ExampleLine />
@@ -56,7 +56,7 @@ export function How({ told = frontStory() }: { told?: boolean }) {
         </h2>
         <dl className="front-ticks">
           {TICKS.map(({ name, means }) => (
-            <div key={name}>
+            <div key={name} data-nosnippet="">
               <dt>
                 <svg viewBox="0 0 22 22" aria-hidden focusable="false">
                   <circle cx="11" cy="11" r="11" />

@@ -33,17 +33,21 @@ export async function NameBlock({ title, as: Heading = "h2", note, graphs = fron
         </Heading>
         {start ? (
           <NameForm to={await actionHref()} action={ACTION} example={demoOwner.username} note={note}>
-            <p className="front-yours-line">{demoOwner.name}&rsquo;s graph. Yours goes here.</p>
+            <p className="front-yours-line">
+              <span data-nosnippet="">{demoOwner.name}&rsquo;s graph.</span> Yours goes here.
+            </p>
             <div className="front-yours-graph" aria-hidden>
               {graphs ? <PlanetCloud /> : <Bars of="small-planets" plain />}
             </div>
           </NameForm>
         ) : (
           <>
-            <p className="front-url" data-mine style={{ "--em": 9.4 } as React.CSSProperties}>
-              <b>{demoOwner.username}</b>
-              <span>.{APEX}</span>
-            </p>
+            <div data-nosnippet="">
+              <p className="front-url" data-mine style={{ "--em": 9.4 } as React.CSSProperties}>
+                <b>{demoOwner.username}</b>
+                <span>.{APEX}</span>
+              </p>
+            </div>
             <BuildButton size="xl" variant="ink" />
           </>
         )}

@@ -1,4 +1,4 @@
-Status: built, and switched off. Rory approved it from pressable drawings on 23 Dec 2026 ("Full approval"). Switching it on waits for Rory and Alex, who can use it on the live site first (0054).
+Status: on for everyone since 24 Dec 2026. Rory, that day: "Push those 7 live for all". Rory approved it from pressable drawings on 23 Dec ("Full approval").
 Date: 24 Dec 2026
 Amends: 0022 and 0027 (the steps, the findings and the first graph of a project saved as a story are drawn as one piece, and the facts follow them on a phone) and 0029 (what a draft is asked for).
 
@@ -52,7 +52,7 @@ Both editors have the fields. The new editor has a switch over the steps, Boxes 
 
 ## The switch
 
-`EXHBT_STORY` is a runtime variable. `on` is on, and anything else is off (`lib/story-switch.ts`). It decides what a new draft is asked for and what the editors offer. It never decides whether a stored story is shown, so turning it off breaks nobody's page. An admin can turn it on for themselves (0054).
+`EXHBT_STORY` is a runtime variable. `on` is on, and anything else is off (`lib/story-switch.ts`). On live it is `on`, from `vars` in `wrangler.jsonc`. It decides what a new draft is asked for and what the editors offer. It never decides whether a stored story is shown, so turning it off breaks nobody's page. An admin can turn it on for themselves (0054).
 
 ## Left as it was
 

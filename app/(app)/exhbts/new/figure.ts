@@ -182,14 +182,20 @@ export const candidatesOf = (sources: FigureSource[]): Candidate[] => withinCaps
  * a pick that didn't run.
  */
 export async function askForPick(candidates: Candidate[], signal?: AbortSignal): Promise<AskResult> {
-  const body = new FormData();
-  for (const [i, c] of candidates.entries()) {
-    body.append("label", c.label);
-    body.append("image", c.image, `image-${i + 1}.${c.image.type === "image/png" ? "png" : "jpg"}`);
-  }
+  const ask = () => {
+    const body = new FormData();
+    for (const [i, c] of candidates.entries()) {
+      body.append("label", c.label);
+      body.append("image", c.image, `image-${i + 1}.${c.image.type === "image/png" ? "png" : "jpg"}`);
+    }
+    return fetch("/api/exhbts/figure-pick", { method: "POST", body, signal });
+  };
   let res: Response;
   try {
-    res = await fetch("/api/exhbts/figure-pick", { method: "POST", body, signal });
+    res = await ask();
+    // Now and then Safari's engine sends a picture with nothing in it (one of our tests' walks in about 16). The route turns
+    // it away for its size and counts nothing. These are within the caps (withinCaps), so they are sent once more.
+    if (res.status === 413) res = await ask();
   } catch (e) {
     return { status: "failed", http: null, error: (e as Error)?.message ?? "The request didn't finish." };
   }

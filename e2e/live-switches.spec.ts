@@ -1,0 +1,95 @@
+import { expect, test, type Page } from "@playwright/test";
+import { NEW_THEMES } from "../lib/every-theme";
+import { NEW_PAGES } from "../lib/home-switch";
+import { legalUpdatedLabel } from "../lib/legal";
+import { liveParts } from "./live-vars";
+import { signUpToEditor } from "./portfolio-editor";
+
+/*
+ * What everyone gets on the live site: the parts wrangler.jsonc turns on, pinned here so that turning one on or off is done
+ * twice, and then a finished build with exactly those settings and none of development's (the second server in
+ * playwright.prod.config.ts). Every other spec turns a part on for its own browser.
+ */
+
+test("the live site has the start, the themes, the folder, stories, tiles and the new Home on, and new graphs off", () => {
+  expect(liveParts()).toEqual({ EXHBT_START: "on", EXHBT_THEMES: "on", EXHBT_FOLDER: "on", EXHBT_STORY: "on", EXHBT_TILES: "on", EXHBT_HOME: "on" });
+});
+
+test.describe("The site as everyone gets it, with nothing of development's", () => {
+  test.skip(!process.env.E2E_PROD, "only a production build has the live site's settings");
+
+  const faults: string[] = [];
+  test.beforeEach(({ page }) => {
+    faults.length = 0;
+    page.on("pageerror", (e) => faults.push(String(e)));
+  });
+  test.afterEach(() => expect(faults).toEqual([]));
+
+  const words = async (page: Page, path: string) => {
+    await page.goto(path);
+    return (await page.locator("main").innerText()).replace(/\s+/g, " ");
+  };
+
+  test("the health page says what is on", async ({ request }) => {
+    for (const [part, says] of Object.entries({ start: "on", themes: "on", folder: "on", story: "on", tiles: "on", home: "on", graphs: "off", portfolio: "page", editor: "page" })) {
+      expect(await (await request.get(`/api/health?only=${part}`)).json(), part).toEqual({ [part]: says });
+    }
+  });
+
+  test("a stranger gets the new pages, with today's charts and none of the new graphs", async ({ page, request }) => {
+    test.setTimeout(240_000);
+    for (const path of Object.keys(NEW_PAGES)) {
+      // Two of these are kept, and this server's copy was made by the build, which had none of the switches. It is made again
+      // within a minute. The live site keeps none: it draws each page as it is asked for.
+      await expect.poll(async () => /class=\\?"gx[-" ]/.test(await (await request.get(path)).text()), { timeout: 80_000, intervals: [2_000] }).toBe(false);
+      const res = await page.goto(path);
+      expect(res!.status(), path).toBe(200);
+      await expect(page.locator(".front"), path).toHaveCount(1);
+      await expect(page.getByRole("heading", { level: 1 }), path).toHaveCount(1);
+      // The engine's graphs and the story that runs into one wait for EXHBT_GRAPHS (lib/front/preview.ts).
+      await expect(page.locator("[class*='gx-']"), path).toHaveCount(0);
+      await expect(page.locator("[data-story]"), path).toHaveCount(0);
+      await expect(page.getByText("Essays too."), path).toHaveCount(0);
+    }
+    for (const path of ["/login", "/login/new"]) {
+      await page.goto(path);
+      await expect(page.locator(".front-card"), path).toBeVisible();
+    }
+    await page.goto("/");
+    await expect(page.getByRole("radiogroup", { name: "Look" }).getByRole("radio")).toHaveCount(NEW_THEMES.length);
+    await expect(page.locator(".front-steps li").first()).toBeVisible();
+    // The new pages' own addresses, and what development and the design lab have, aren't there.
+    for (const path of ["/new", "/new/pricing", "/dev/home?switch=off", "/dev/front/home", "/admin/try"]) {
+      expect([404, 307], path).toContain((await request.get(path, { maxRedirects: 0 })).status());
+    }
+  });
+
+  test("a name typed on Home opens the start with it", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("textbox", { name: "Your name" }).fill("Priya Shah");
+    await page.locator(".front-name").getByRole("button", { name: "Build your exhbt" }).click();
+    await expect(page.locator(".start[data-ready]")).toBeAttached({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/build\?step=[a-z-]+$/);
+    await expect(page.locator(".start")).toContainText("Priya Shah");
+  });
+
+  test("a new account's page starts on the new Exhbt, with the eight looks and no earlier ones, and can start from a folder", async ({ page }) => {
+    await signUpToEditor(page, "live");
+    await expect(page.locator("[data-theme]").first()).toHaveAttribute("data-theme", "exhbt2");
+    await page.getByRole("toolbar", { name: "Your exhbt" }).getByRole("button", { name: "Look" }).click();
+    const menu = page.locator("[data-themes-menu]");
+    await expect(menu.locator(".pe-theme")).toHaveCount(NEW_THEMES.length);
+    await expect(menu.locator(".pe-earlier")).toHaveCount(0);
+    await page.goto("/exhbts/new");
+    await expect(page.locator('[data-way="folder"]')).toBeVisible();
+    expect((await page.goto("/exhbts/new?start=folder"))!.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Start from a folder");
+  });
+
+  test("the privacy and cookie pages say what the start and the folder keep and send, from the day they went on", async ({ page }) => {
+    const privacy = await words(page, "/legal/privacy");
+    for (const line of ["If you start by building your exhbt: your name, the job or industry you want", "If you start from a folder, your browser sorts its files on your device.", "you check every one before you publish", `Last updated ${legalUpdatedLabel("privacy", true)}.`]) expect(privacy).toContain(line);
+    const cookies = await words(page, "/legal/cookies");
+    for (const line of ["keeps your answers and the files you chose in this browser for up to 7 days", `Last updated ${legalUpdatedLabel("cookies", true)}.`]) expect(cookies).toContain(line);
+  });
+});

@@ -28,8 +28,9 @@ const BUILT = process.env.E2E_BUILT === "1" || process.env.npm_lifecycle_event =
  *    the example exhbt is whole in print, under reduced motion, with its end on the screen and once past (0036), the
  *    one in e2e/shell.spec.ts tagged @safari: the public bar's own links never move the page (0043), the two in
  *    e2e/steady.spec.ts tagged @safari: once our typefaces are here, the letters that stood in for them are never used, and the
- *    roadmap's first question stays put as its scripts run, and e2e/nudge.spec.ts: a page that has arrived is shown.
- *  - `iphone`: Playwright's "iPhone 14" (390 by 664, a touch screen), on the touch project's specs.
+ *    roadmap's first question stays put as its scripts run, e2e/nudge.spec.ts: a page that has arrived is shown, and the start's
+ *    screens and the whole walk through it (0045), which every new student meets.
+ *  - `iphone`: Playwright's "iPhone 14" (390 by 664, a touch screen), on the touch project's specs, and the same two of the start.
  *  - `ipad`: Playwright's "iPad (gen 7)" (810 by 1080, a touch screen), on the tablet project's spec.
  * The first two also run e2e/*.webkit.ts: the tests of what only Safari does, which no other project's pattern matches.
  * Each test is its own shard unit there (fullyParallel, still one worker), so a long spec splits across shards.
@@ -63,11 +64,13 @@ const MOTION_UNTAGGED = /(motion|example-parts|shell|steady|nudge)\.spec\.ts (?!
 const PORTFOLIO_PHONE = /[\\/]portfolio-(joblinks-)?phone\.spec\.ts$/;
 const PORTFOLIO_TOUCH = /[\\/]portfolio-(arrange|phone|joblinks-phone|sheet-focus)\.spec\.ts$/; // and where the focus goes as a sheet closes, by touch
 const PORTFOLIO_SAFARI = /[\\/]portfolio-(core|arrange|bar|editor|sheet-focus|leaving|joblinks)\.spec\.ts$/; // and the focus, leaving and job links' specs: seven
+/** The start's screens, and the walk from a name to a page with a project on it (decision 0045): on `desktop`, `safari` and `iphone`. */
+const START = /[\\/]start-(screens|walk)\.spec\.ts$/;
 /** The ways into an account a new person meets (e2e/ways-in.spec.ts): on `desktop`, and by touch on `touch`, a phone's width. */
 const WAYS_IN = /[\\/]ways-in\.spec\.ts$/;
 const webkitProjects = [
-  { name: "safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine }, testMatch: [/[\\/]editor-[a-z-]+\.spec\.ts$/, /[\\/]your-way\.spec\.ts$/, /[\\/]phase2-draft-tools\.spec\.ts$/, PORTFOLIO_SAFARI, MOTION, ONLY_WEBKIT], testIgnore: /editor-(phone|tablet)\.spec\.ts/, grepInvert: [...LEFT_OUT, MOTION_UNTAGGED] },
-  { name: "iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, ONLY_WEBKIT], grepInvert: LEFT_OUT },
+  { name: "safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine }, testMatch: [/[\\/]editor-[a-z-]+\.spec\.ts$/, /[\\/]your-way\.spec\.ts$/, /[\\/]phase2-draft-tools\.spec\.ts$/, PORTFOLIO_SAFARI, MOTION, START, ONLY_WEBKIT], testIgnore: /editor-(phone|tablet)\.spec\.ts/, grepInvert: [...LEFT_OUT, MOTION_UNTAGGED] },
+  { name: "iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, START, ONLY_WEBKIT], grepInvert: LEFT_OUT },
   { name: "ipad", fullyParallel: true, use: { ...devices["iPad (gen 7)"], ...engine }, testMatch: /editor-tablet\.spec\.ts/, grepInvert: LEFT_OUT },
 ];
 

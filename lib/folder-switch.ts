@@ -7,7 +7,7 @@ export { getsChecks, type FolderSwitch } from "./folder/switch";
 
 /**
  * The folder import's switch on this request (lib/folder/switch.ts). EXHBT_FOLDER is read each time, so changing it in the
- * Cloudflare dashboard needs no build; it is not in wrangler.jsonc, whose vars are reset on every deploy.
+ * Cloudflare dashboard needs no build. That lasts until the next deploy, which sets it to what wrangler.jsonc says.
  */
 export async function folderSwitch(): Promise<FolderSwitch> {
   const production = process.env.NODE_ENV === "production";

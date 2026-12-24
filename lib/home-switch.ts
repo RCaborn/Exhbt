@@ -2,7 +2,7 @@
  * THE SWITCH for the new Home and public pages (decision 0051), and the addresses they stand at. This file is the rule and
  * nothing else: it reads no request, so the middleware can ask it and the tests run it as it ships (e2e/front-rules.spec.ts).
  *
- * The runtime variable EXHBT_HOME is "on", or anything else, which is off and is what ships.
+ * The runtime variable EXHBT_HOME is "on", or anything else, which is off. On live it is on, from wrangler.jsonc.
  *   off   every public page, Log in and Sign up are as they were.
  *   on    everyone gets the new ones, at the same addresses.
  * While it is off an admin can have them in one browser, with a pass (lib/try-first.ts, decision 0054).

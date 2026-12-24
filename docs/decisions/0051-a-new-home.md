@@ -1,10 +1,10 @@
-Status: being built, switched off.
+Status: on for everyone since 24 Dec 2026. Rory, that day: "Push those 7 live for all". New graphs weren't on then, so the pages show today's charts and the steps; Alex hadn't read the made-up lines in Alex's name.
 Date: 23 Dec 2026
 Amends: 0054 (a second part with a pass of its own), 0036 (the picture put together by scrolling, on the new Home).
 
 # The new Home and public pages, behind a switch
 
-Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to read an exhbt, For universities, the demo and `/start`. Log in and Sign up get a new frame round the same forms. The runtime variable `EXHBT_HOME` turns them on: `on`, or off. It needs `EXHBT_PHASE2` too.
+Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to read an exhbt, For universities, the demo and `/start`. Log in and Sign up get a new frame round the same forms. The runtime variable `EXHBT_HOME` turns them on: `on`, or off. On live it is `on`, from `vars` in `wrangler.jsonc`. It needs `EXHBT_PHASE2` too.
 
 **Off, nothing changes.** Today's pages are left as they are. The new ones are in a route group of their own, `app/(front)/new`, with their own layout and one stylesheet, `components/front/front.css`. The middleware answers a public address with its new page when the switch, or a founder's pass, says so. `NEW_PAGES` in `lib/home-switch.ts` is the list.
 

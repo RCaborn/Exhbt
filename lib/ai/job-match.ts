@@ -9,6 +9,7 @@ import { MAX_LISTING_CHARS } from "@/lib/jobs/listing-text";
 import { HOUSE_STYLE } from "./house-style";
 import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey, costUsd } from "./model";
 import { structuredCall } from "./call";
+import { plainerIfRefused } from "./plainer";
 
 /**
  * Picks the person's best-fitting published exhbts for one job (docs/phase-2.md section 8):
@@ -101,7 +102,11 @@ export function jobMatchRequest(input: JobMatchInput) {
   };
 }
 
-export async function matchExhbtsToJob(input: JobMatchInput): Promise<JobMatchResult> {
+/** With `tiles`, a page without matches if the service turns the longer request down (./plainer.ts). */
+export const matchExhbtsToJob = (input: JobMatchInput): Promise<JobMatchResult> =>
+  input.tiles ? plainerIfRefused(() => match(input), () => match({ ...input, tiles: false })) : match(input);
+
+async function match(input: JobMatchInput): Promise<JobMatchResult> {
   const description = input.description.slice(0, MAX_LISTING_CHARS);
   if (input.candidates.length === 0) return { picks: [], intro: "", model: "none", inputTokens: 0, outputTokens: 0, costUsd: 0 };
 
