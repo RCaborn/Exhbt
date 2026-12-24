@@ -70,6 +70,9 @@ const content = (s: string) => wordsOf(s).filter((w) => !w.small && w.n === unde
 const stepOf = (text: string, v: number): number => { const m = /\d[\d,]*(?:\.(\d+))?|\.(\d+)/.exec(text), typed = Number(m?.[0].replace(/,/g, "")), k = m && typed && v ? Math.abs(v) / typed : 1; return 10 ** -(m?.[1] ?? m?.[2] ?? "").length * (Number.isFinite(k) ? k : 1); };
 const unitsAgree = (said?: string, own?: string): boolean => { if (!said) return own !== "%"; if (!own) return said !== "%" && !/^[£$€]/.test(said); return normaliseUnit(said) === normaliseUnit(own); };
 
+/** What follows the number of a time of day: "6 pm", "5 to 7 pm", "6 in the evening". */
+const CLOCK = /^(?::\d\d)?\s?(?:[ap]\.?m\b|o['\u2019]clock|(?:to|and|until|-|\u2013)\s?\d{1,2}(?::\d\d)?\s?[ap]\.?m\b|(?:in the (?:early )?(?:morning|afternoon|evening)|at night)\b)/i;
+
 /** Words with their numbers tied: each one a `{F1}` that an edit works out again, or a `{S1}` the write-up gives as written. `loose` holds those that are neither: words with any of these can't stand. */
 export type Bound = { words: string; loose: string[] };
 /**
@@ -86,7 +89,7 @@ export class Ties {
   tie(words: string): Bound {
     const loose: string[] = []; let out = "", from = 0, of: number | undefined;
     for (const w of written(words)) {
-      const typed = words.slice(w.at, w.end), spelt = !/\d/.test(typed); if (w.at < from || spelt && Math.abs(w.v) < 2) continue; const put = (t: string) => { out += words.slice(from, w.at) + t; from = w.end; };
+      const typed = words.slice(w.at, w.end), spelt = !/\d/.test(typed); if (w.at < from || spelt && Math.abs(w.v) < 2 || w.v <= 24 && Number.isInteger(w.v) && CLOCK.test(words.slice(w.end))) continue; const put = (t: string) => { out += words.slice(from, w.at) + t; from = w.end; };
       // "Week 26" names a place in the picture, and the 5 of "3 of 5" came with the 3.
       const before = /([A-Za-z]+)\s$/.exec(words.slice(0, w.at))?.[1]?.toLowerCase(); if (before && this.vouched.some((f) => ` ${f.says.toLowerCase()} `.includes(` ${before} ${typed.toLowerCase()} `))) continue; if (of !== undefined && w.v === of && /\bof\s(?:the |all |its )?$/.test(words.slice(0, w.at))) { of = undefined; continue; }
       const step = spelt ? 1 : stepOf(typed, w.v), fits = this.vouched.filter((f) => unitsAgree(w.unit, f.unit) && Math.abs(Math.abs(f.value) - Math.abs(w.v)) <= Math.min(step * 0.5, /\d\.\d/.test(typed) ? Infinity : Math.max(Math.abs(w.v) * 0.12, 1e-9)) + 1e-9 && (w.v >= 0 || f.value < 0)), best = fits.map((f, k) => ({ f, k, n: this.near(words, w.at, w.end, f.says) })).sort((a, b) => b.n - a.n || a.k - b.k)[0]?.f;
