@@ -157,11 +157,12 @@ export function whole(s: Scene, g: Graph) {
     rows.forEach(({ w, segs, text, nm }, i) => {
       // In a tile each line has the same share of the height, and the names of the parts are left to the page.
       if (tile) y = (s.tall! / n) * (i + 0.5) - ((level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1) + 23 + thick / 2) / 2;
-      const base = y + (level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1), t = wide(text, big, "f"), mid = base + (phone ? 21 : 23), h = thick; if (nm.length) s.write("marks", nm.map((text) => ({ text, weight: "b" as const })), 0, level ? base - s.tag * 0.97 : y);
+      // Beside the first number stands what it is a share of, on a line or two.
+      const of = S.plain && new Set(rows.map((q) => q.w.all)).size > 1 ? `of ${amountSaid(g, w.all)}` : "", tell = [of, i ? "" : name].filter(Boolean).join(", "), from = at[i]! + wide(text, big, "f") + (phone ? 7 : 10), right = W - from, l = words && tell ? wrap(tell, right, s.tag, "r", s.m) : [], one = l.length === 1 && wide(l[0]!, s.tag) <= right, two = l.length === 2 && (level || nameW[i]! + 10 <= from) && l.every((q) => wide(q, s.tag) <= right);
+      const base = Math.max(y + (level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1), two && !tile ? y + s.tag * (0.97 + LEAD) : 0), mid = base + (phone ? 21 : 23), h = thick; if (nm.length) s.write("marks", nm.map((text) => ({ text, weight: "b" as const })), 0, level ? base - s.tag * 0.97 : y);
       s.write("finding", [{ text, size: big, weight: "f" }], at[i]!, base - big * 0.97);
-      // Beside the first of them, what it is a share of. A count says what it is out of in every line, unless the line under the title has.
-      const of = S.plain && new Set(rows.map((q) => q.w.all)).size > 1 ? `of ${amountSaid(g, w.all)}` : "", tell = [of, i ? "" : name].filter(Boolean).join(", "); if (tell && words) {
-        const from = at[i]! + t + (phone ? 7 : 10), right = W - from, l = wrap(tell, right, s.tag, "r", s.m), one = l.length === 1 && wide(l[0]!, s.tag) <= right, two = l.length === 2 && (level || nameW[i]! + 10 <= from) && l.every((q) => wide(q, s.tag) <= right), before = at[i]! - (level ? nameW[i]! + 14 : 0) - 10, lines = (q: string[]): Line[] => q.map((text) => ({ text, tone: "muted" }));
+      if (tell && words) {
+        const before = at[i]! - (level ? nameW[i]! + 14 : 0) - 10, lines = (q: string[]): Line[] => q.map((text) => ({ text, tone: "muted" }));
         if (one || two) s.write("finding", lines(l), from, base - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD); else if (wide(tell, s.tag) <= before) s.write("finding", lines([tell]), at[i]! - 10, base - s.tag * 0.97, "end"); else s.said.push(`Dark is ${tell}`);
       }
       bracket(segs, mid, h); strip(w, segs, mid, h);

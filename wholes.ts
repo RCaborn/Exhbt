@@ -89,7 +89,7 @@ export function wholeOf(p: Copied, material: Material): Whole | null {
             if (!ok || used.length !== (pn.length || 1) || given < (sure ? 2 : 3) || times !== 1 && given < 3 || new Set(used.flatMap((u) => u.levels)).size < used.flatMap((u) => u.levels).length) continue;
             // Two parts that are each other's rest are one, and it is "shares" that draws it.
             const here = part.levels!.filter((_, k) => ks.some((w) => g.sum[w * g.P + k]! > 0)); if (here.length < 3) continue;
-            found.push({ w: { table: t.id, by: by?.name ?? null, part: part.name, amount: amount?.name ?? null, parts: used.map((u) => u.levels), wholes, ...(turned ? { turned: true as const } : {}), as, ...(times !== 1 ? { times } : {}) }, score: (sure ? 10 : 0) + (as === "share" ? 3 : as === "count" ? 2 : 1) + (amount && new RegExp(`\\b${amount.name.replace(/[^\w]+/g, ".")}\\b`, "i").test(told) ? 1 : 0) + (by ? 1 : 0) });
+            found.push({ w: { table: t.id, by: by?.name ?? null, part: part.name, amount: amount?.name ?? null, parts: used.map((u) => u.levels), wholes, ...(turned ? { turned: true as const } : {}), as, ...(times !== 1 ? { times } : {}) }, score: (sure ? 10 : 0) + (as === "share" ? 3 : as === "count" ? 2 : 1) + (amount && new RegExp(`\\b${amount.name.replace(/[^\w]+/g, ".")}\\b`, "i").test(told) ? 1 : 0) + (by ? 1 : 0) + /* Counts and sums can be read both ways: the names that are only some of theirs are the parts, since it is their rest that is missing. */ (used.flatMap((u) => u.levels).length < here.length ? 0.5 : 0) + (turned ? 0 : 0.1) });
           }
         }
       }
@@ -193,7 +193,7 @@ export function wholeFile(file: Plan["file"], words: { title: string; note?: str
 const same = (a: string, b: string): boolean => low1(a).replace(/[*\u2020]+$/, "").trim() === low1(b).replace(/[*\u2020]+$/, "").trim();
 /** The copied rows filled up from the very table they were copied from, when its other columns (or rows) are the rest of the same whole. The parts that were copied become `lead`. Null when they aren't. */
 export function wholeIn(p0: Copied, material: Material): Copied | null {
-  if (["cloud", "dates", "whole"].includes(p0.kind)) return null; const out = p0.kind === "shares" && p0.across.length === 2, p: Copied = out ? { ...p0, across: p0.across.slice(0, 1), rows: p0.rows.map((r) => ({ ...r, cells: r.cells.slice(0, 1) })) } : p0;
+  if (["cloud", "dates", "whole"].includes(p0.kind) || !p0.rows.length) return null; const out = p0.kind === "shares" && p0.across.length === 2, p: Copied = out ? { ...p0, across: p0.across.slice(0, 1), rows: p0.rows.map((r) => ({ ...r, cells: r.cells.slice(0, 1) })) } : p0;
   if (p.rows.some((r) => r.cells.some((c) => c && (c.v < 0 || c.bound)))) return null; for (const g of material.grids ?? []) { const w = filled(p, g, material); if (w) return w; } return null;
 }
 function filled(p: Copied, g: Grid, material: Material): Copied | null {
