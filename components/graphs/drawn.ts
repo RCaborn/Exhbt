@@ -4,7 +4,7 @@ import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { layout, readLook, type Checked, type Laid, type Layer } from "./draw";
 import { figure } from "./draw/figure";
 import { sketch, type Sketch } from "./draw/sketch";
-import { esc, TICKS } from "./draw/text";
+import { esc, fewer } from "./draw/text";
 import { cleared, comes, edgesIn, markedIn, meetsIn, type Marked } from "./meets";
 import { numbers } from "./numbers";
 
@@ -16,7 +16,7 @@ import { numbers } from "./numbers";
  */
 
 /** The three widths the server draws. The stylesheet shows the widest that fits the graph's box. */
-const WIDTHS = [320, 520, 720] as const;
+const WIDTHS = [320, 520, 680] as const;
 const SIZES = ["phone", "mid", "wide"] as const;
 /** The preview's size, for a step in a project's story. */
 const SMALL = { w: 150, h: 100 } as const;
@@ -77,7 +77,7 @@ export const drawGraph = (recipe: unknown, rows: unknown, theme: PortfolioTheme)
   keep(`graph ${theme.id}`, recipe, rows, () => {
     const graph = checked(recipe, rows);
     if (!graph) return null;
-    const id = idOf(theme.id + JSON.stringify(graph)), { html, drawings } = figure(graph, WIDTHS, { id, look: lookOf(theme) });
+    const id = idOf(theme.id + JSON.stringify(graph)), { html, drawings } = figure(graph, WIDTHS, { id, look: lookOf(theme), live: true });
     return { id, html: finish(html, drawings.slice(0, WIDTHS.length), graph, id), graph };
   });
 
@@ -142,11 +142,13 @@ export const drawSketch = (recipe: unknown, rows?: unknown): Sketch | null => {
 
 /** What the page needs round the kit's figure: each width's own small print, room for the jump buttons, and the button that opens the numbers. */
 function finish(html: string, mains: Laid[], graph: Checked, id: string): string {
-  // `data-few` says the kit moved the line on what the ticks are behind the press, to keep to forty words.
-  const few = html.includes("<span data-said data-few>"), lines = mains.map((l) => l.said.filter((t) => !few || !TICKS.test(t)));
+  // `data-few` says how many of its lines the kit moved behind the press, to keep to forty words.
+  const few = /<span data-said data-few="(\d+)">/.exec(html)?.[1], lines = mains.map((l) => fewer(l.said, Number(few ?? 0)));
   const said = lines.map((l) => (l.length ? ` ${l.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ")}` : ""));
   // The kit prints the widest drawing's lines. A phone's drawing can show fewer marks, and has to say so.
-  if (new Set(said).size > 1) html = html.replace(/<span data-said(?: data-few)?>[\s\S]*?<\/span>/, () => `<span data-said${few ? " data-few" : ""}>${said.map((t, i) => `<span data-size="${SIZES[i]}">${esc(t)}</span>`).join("")}</span>`);
+  if (new Set(said).size > 1) html = html.replace(/<span data-said(?: data-few="\d+")?>[\s\S]*?<\/span>/, () => `<span data-said${few ? ` data-few="${few}"` : ""}>${said.map((t, i) => `<span data-size="${SIZES[i]}">${esc(t)}</span>`).join("")}</span>`);
+  // Each drawing keeps its own height where its box is a little narrower, as the script's will, so the two can change places in view (css.ts).
+  html = html.replace(/<svg class="gx"[^>]*? height="([\d.]+)"/g, (m, h) => `${m} style="--h:${h}px"`);
   // The script adds buttons that move a long run's window. Their row is here from the start, so nothing below it moves.
   const jumps = mains[0]?.zoom?.jumps;
   if (jumps) html = html.replace(/<div class="gx-minis"|\n<figcaption/, (m) => `<div class="gx-jumps" data-held>${jumps.map((j) => `<button type="button" tabindex="-1">${esc(j.name)}</button>`).join("")}</div>${m}`);

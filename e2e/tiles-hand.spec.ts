@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
+import { sayRight } from "../lib/graph-recipe";
 import { byCode, readAll, settle } from "../lib/graphs";
 import { jobPage } from "./fixtures/tiles/job";
 import { tileId, tilePage } from "./fixtures/tiles/pages";
@@ -348,7 +349,9 @@ test.describe("with a mouse", () => {
     const { section } = (await res.json()) as { section: { kind: string; recipe: { data: { file?: string } } } };
     const file = section.recipe.data.file!;
     expect(file).toBeTruthy();
-    for (const e of fixture.exhbts) if (e.key === "galaxies") (e.doc as { sections: { kind: string }[] }).sections = (e.doc as { sections: { kind: string }[] }).sections.map((s) => (s.kind === "graph" ? section : s));
+    // Nobody but its owner sees a graph before they have said it is right.
+    const said = sayRight(section as never);
+    for (const e of fixture.exhbts) if (e.key === "galaxies") (e.doc as { sections: { kind: string }[] }).sections = (e.doc as { sections: { kind: string }[] }).sections.map((s) => (s.kind === "graph" ? said : s));
     await seed(page, fixture);
 
     const asked = page.waitForResponse((r) => r.url().includes(file));

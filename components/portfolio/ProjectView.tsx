@@ -12,7 +12,7 @@ import { LayoutMain } from "@/components/portfolio/LayoutMain";
 import type { EditAdapter, PageCtx, ProjectDress } from "@/components/portfolio/page-ctx";
 import { PrintButton } from "@/components/portfolio/PrintButton";
 import { Button } from "@/components/ui/Button";
-import { filledFlow, tellsStory, type ExhbtDoc } from "@/lib/exhbt/blocks";
+import { filledFlow, liveDoc, tellsStory, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { FORMAT_COPY, FORMAT_RULES, formatOf } from "@/lib/exhbt/formats";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 
@@ -53,7 +53,7 @@ export type Owner = {
  * placeholders show, the skills and the work are the editor's, and nothing navigates.
  */
 export function ProjectView({
-  doc,
+  doc: given,
   owner,
   imageUrls = {},
   evidenceUrl,
@@ -111,6 +111,8 @@ export function ProjectView({
   dress?: ProjectDress;
 }) {
   const H = headingLevel;
+  // A graph the person hasn't said is right is for their editing page alone, so "See as a visitor" leaves it out as the live page does.
+  const doc = edit ? given : liveDoc(given);
   // Drawn as its story (decision 0053). The editing page draws the same project with its boxes, which are its fields.
   const story = !edit && !sectionsSlot && tellsStory(doc) && filledFlow(doc.flow).length > 0;
   const format = formatOf(doc);

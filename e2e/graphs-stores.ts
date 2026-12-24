@@ -25,7 +25,9 @@ function jsonb(v: unknown): unknown {
   return Object.fromEntries(keys.map((k) => [k, jsonb((v as Row)[k])]));
 }
 
+let events = 0;
 const DEFAULTS: Record<string, () => Row> = {
+  events: () => ({ id: ++events }),
   exhbts: () => ({ id: crypto.randomUUID(), status: "draft", public_slug: null, published_blocks: null, confirmed_at: null, published_at: null, updated_at: new Date().toISOString(), team_of: null, hidden_on_portfolio: false }),
   curated_links: () => ({ id: crypto.randomUUID(), status: "live", view_count: 0 }),
 };
@@ -43,8 +45,14 @@ class Query {
   upsert(v: Row) { return this.insert(v); }
   update(v: Row) { this.verb = "update"; this.values = v; return this; }
   delete() { this.verb = "delete"; return this; }
-  eq(c: string, v: unknown) { this.tests.push((r) => r[c] === v); return this; }
+  eq(c: string, v: unknown) {
+    // `props->>key` is one of a jsonb column's own fields, as text.
+    const [col = "", key] = c.split("->>");
+    this.tests.push((r) => (key === undefined ? r[c] === v : String((r[col] as Row | null)?.[key]) === v));
+    return this;
+  }
   is(c: string, v: unknown) { this.tests.push((r) => (r[c] ?? null) === v); return this; }
+  gte(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) >= v); return this; }
   gt(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) > v); return this; }
   in(c: string, vs: unknown[]) { this.tests.push((r) => vs.includes(r[c])); return this; }
   order(col: string, o?: { ascending?: boolean }) { this.by ??= { col, up: o?.ascending !== false }; return this; }
@@ -110,14 +118,18 @@ const storage = {
   }),
 };
 
-/** Answers a package with something else for the modules loaded from here on, in this process only. */
+/** Answers a package with something else for the modules loaded from here on, in this process only. Gives back a way to put the real one back. */
 function stand(name: string, exports: unknown) {
-  const id = require.resolve(name);
+  const id = require.resolve(name), was = require.cache[id];
   require.cache[id] = { id, filename: id, loaded: true, exports } as unknown as NodeModule;
+  return () => {
+    if (was) require.cache[id] = was;
+    else delete require.cache[id];
+  };
 }
 
 stand("server-only", {});
-stand("@supabase/supabase-js", { createClient: () => ({ from: (t: string) => new Query(t), storage, rpc: async () => ({ data: null, error: { message: "no rpc here" } }) }) });
+const putBack = stand("@supabase/supabase-js", { createClient: () => ({ from: (t: string) => new Query(t), storage, rpc: async () => ({ data: null, error: { message: "no rpc here" } }) }) });
 /* Loaded here and not imported, because an import would run before the two stand-ins above. */
 /* eslint-disable @typescript-eslint/no-require-imports */
 const storeModule = require("../lib/store") as typeof import("../lib/store");
@@ -127,6 +139,8 @@ const files = require("../lib/files") as typeof import("../lib/files");
 const team = require("../lib/team") as typeof import("../lib/team");
 const tools = require("../lib/draft-tools") as typeof import("../lib/draft-tools");
 /* eslint-enable @typescript-eslint/no-require-imports */
+// A spec that runs after this one in the same process gets the real client: password-login.spec.ts needs its AuthClient.
+putBack();
 
 export const STORES = ["memory", "supabase"] as const;
 export type Which = (typeof STORES)[number];
@@ -145,7 +159,7 @@ export function on(which: Which) {
     const r = which === "supabase" ? tables.get("exhbts")?.find((q) => q.id === id) : undefined, e = which === "memory" ? storeModule.memorySnapshot()?.exhbts.get(id) : undefined;
     return { working: r ? r.blocks : e?.doc, published: r ? r.published_blocks : e?.published };
   };
-  return { ...graphs, ...uploads, ...files, ...team, ...tools, isGraphRowsFile: storeModule.isGraphRowsFile, store, kept, raw };
+  return { ...graphs, ...uploads, ...files, ...team, ...tools, isGraphRowsFile: storeModule.isGraphRowsFile, putCopies: storeModule.setStoredCopiesForDevelopment, store, kept, raw };
 }
 export type Server = ReturnType<typeof on>;
 

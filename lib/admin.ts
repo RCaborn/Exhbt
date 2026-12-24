@@ -18,6 +18,7 @@ const FAILURE_ROWS: { feature: string; label: string; events: string[] }[] = [
   { feature: "portfolio_intro", label: "Intros", events: ["intro_failed"] },
   { feature: "job_match", label: "Job matches", events: ["job_match_failed"] },
   { feature: "figure_pick", label: "Figure picks", events: ["figure_pick_failed"] },
+  { feature: "graph", label: "Graphs", events: ["graph_failed"] },
   { feature: "file_read", label: "File reads (scans, photos and CVs)", events: ["file_read_failed", "cv_read_failed"] },
 ];
 
@@ -259,7 +260,7 @@ export async function adminOverview(range: Range, now = Date.now()): Promise<Ove
         // Priced call by call: a long prompt is priced higher (lib/ai/model.ts).
         costUsd: fs.reduce((n, f) => n + costUsd(f.inputTokens ?? 0, f.outputTokens ?? 0), 0),
       };
-    });
+    }).filter((r) => r.feature !== "graph" || r.failures > 0);
     const inputTokens = features.reduce((n, f) => n + f.inputTokens, 0);
     const outputTokens = features.reduce((n, f) => n + f.outputTokens, 0);
     return { total: features.reduce((n, f) => n + f.failures, 0), inputTokens, outputTokens, costUsd: features.reduce((n, f) => n + f.costUsd, 0), features };

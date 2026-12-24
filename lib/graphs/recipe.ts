@@ -405,6 +405,11 @@ export const PlotColumnSchema = z.object({
    */
   text: z.array(z.string()).optional(),
   v: z.array(z.number().nullable()).optional(),
+  /**
+   * How a value prints where the source writes it another way than `dp` would: "600+", "<0.1", "30.1" in a column of
+   * hundredths. "" for a row that prints as usual. Only on a table of copied rows, never on a long file.
+   */
+  say: z.array(z.string()).optional(),
 });
 export const PlotDataSchema = z.object({
   rows: z.number().int(),
@@ -492,18 +497,26 @@ export const RecipeSchema = z.object({
    * or "" when the title names none and no group is darker than another. Left out, the mark says which it is.
    */
   strong: z.string().optional(),
+  /** The one or two rows, lines or shares drawn strong, by name, when the finding is about two. Wins over `strong`. */
+  strongs: z.array(z.string()).max(2).optional(),
+  /** The row, or the point on it, that the note stands by, in the grammar of Fact.where. Left out, the note belongs to the mark. */
+  noteOn: z.string().optional(),
+  /** The value axis runs the other way up because less is more: a star's magnitude, a finishing place. The axis says so. */
+  flip: z.boolean().optional(),
   /**
    * Up to four facts (medians, means or shares) drawn as level lines over the stretch their slice
    * covers, with their values printed: before, after, after without the strike. Code's choice:
    * the facts of one kind about the same column whose slices split the across column.
    */
-  steps: z.array(z.string()).max(4).optional(),
+  steps: z.array(z.string()).max(8).optional(),
   /** The gap in the words is no bigger than the scatter could make by chance. The graph says so beside the number, unless the note already does. */
   unclear: z.boolean().optional(),
   /** Whether each group's tick is its median or its mean: the mean only when the write-up's own figures are means and they stand for the rows. Median when unset. */
   centre: z.enum(["median", "mean"]).optional(),
   /** Lines printed under the graph about the rows drawn: the slice they are ("Age at test = 28 d only"), rows left out and why, a unit put right. */
   notes: z.array(z.string()).optional(),
+  /** Why a reading is missing, in the write-up's words: "page torn, figures unreadable". It ends the line that says which one is. */
+  gap: z.string().max(80).optional(),
   /** Which part of the rows is drawn, when it isn't all of them, as the quiet line under the title says it: "at 14 days" in "18 plants at 14 days". */
   only: z.string().optional(),
   /** What a table of groups is made of, where the write-up says: "51 pupils". It goes before the count of rows. */

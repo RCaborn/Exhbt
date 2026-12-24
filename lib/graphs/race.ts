@@ -1,5 +1,6 @@
 import type { Settled } from "./card";
 import { colOf, type View } from "./choose";
+import { book } from "./num";
 import { has, type Table } from "./table";
 
 /**
@@ -40,7 +41,7 @@ export function linesIn(t: Table, v: View): { rows: Row[]; times: number[]; said
     times = [...said.keys()].sort((a, b) => a - b);
   return live.length > 1 && times.length > 1 ? { rows: live, times, said } : null;
 }
-const LONG: Record<string, string> = {
+const LONG = book({
   jan: "january",
   feb: "february",
   mar: "march",
@@ -53,7 +54,7 @@ const LONG: Record<string, string> = {
   oct: "october",
   nov: "november",
   dec: "december",
-};
+});
 const UP =
     /\b(?:rose|rises?|risen|rising|grew|grows?|grown|growing|climb(?:s|ed|ing)?|jump(?:s|ed)|increas(?:es|ed|ing)|(?:went|gone|going|goes|crept|edged) up|gain(?:s|ed)|warm(?:s|ed|ing)|heated|soared|doubled|trebled|tripled)\b/i,
   DOWN =

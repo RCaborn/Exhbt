@@ -4,7 +4,7 @@ import { colOf, holds, tableOf } from "./choose";
 import { about, marksOf, runs, stems, type At } from "./claims";
 import { levelOf } from "./lines";
 import type { Said } from "./text";
-import { dayText } from "./num";
+import { book, dayText } from "./num";
 import { has, type Table } from "./table";
 import { many } from "./reader";
 
@@ -310,7 +310,7 @@ const spells = (s: string): Spell[] =>
           said: `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][mo]} ${y}`,
         };
   });
-const COUNTS: Record<string, number> = {
+const COUNTS: Record<string, number> = book({
   one: 1,
   two: 2,
   three: 3,
@@ -324,7 +324,7 @@ const COUNTS: Record<string, number> = {
   eleven: 11,
   twelve: 12,
   twenty: 20,
-};
+});
 /** The row a title's event is, when the table gives it a date of its own. */
 export function eventRow(t: Table, xName: string, title: string): number {
   const label = t.cols.find((c) => c.type === "label" || (c.type === "group" && c.name !== xName)),

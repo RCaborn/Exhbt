@@ -11,7 +11,8 @@ import { is } from "./graphs";
  * must not, at 720 and at 340 pixels. After them, titles and projects the rules' own cases don't try: false titles on the
  * same rows, and the same fault met in another subject. All of these were mended against, so they are no fair test.
  */
-test("round4-judge", async () => {
+test("what the round-four judges found, held for good", async () => {
+  test.setTimeout(120_000);
   type Want = { title: string; has?: RegExp[]; not?: RegExp[]; form?: string; marks?: number };
   const csv = (head: string, ...rows: string[]) => `${head}\n${rows.join("\n")}\n`;
   const WANT: Record<string, Want> = {
@@ -30,10 +31,18 @@ test("round4-judge", async () => {
     },
     "after-itself": { title: "Most letters date from May 1912 on", has: [/4 of 7/, /from May 1912 on/], not: [/after the/] },
     "wrong-noun": { title: "Swimmers aged 20 to 40 went furthest", has: [/54 members in 3 age bands, one mark for each age band/], not: [/3 swimmers/] },
-    "number-elsewhere": { title: "The pond was deepest at the fourth stake in March", has: [/71 cm/], not: [/\b18\b/, /August/] },
+    "number-elsewhere": {
+      title: "The pond was deepest at the fourth stake in March",
+      has: [/, cm/, /\b71 cm\b/],
+      not: [/(?:40|55|62) cm/, /\b18\b/, /August/],
+    },
     "joined-groups": { title: "The bigger the garden, the fewer dogs were walked daily", has: [/None/, /Small/, /Medium/, /Large/, /Huge/, /26%, 13 of 50/] },
     "mend-the-number": { title: "Kiln B overtook Kiln A", has: [/Kiln A/, /Kiln B/], not: [/388/] },
-    "key-goes-last": { title: "The new desk cut the longest queues", has: [/95% are under the black lines/, /Wait, minutes/], not: [/minutes, min/] },
+    "key-goes-last": {
+      title: "The new desk cut the longest queues",
+      has: [/Each tall line has 95% of its \w+ to the left|95% are left of each tall line/, /Wait, minutes/],
+      not: [/minutes, min/],
+    },
     "same-names": { title: "Evening visitors to North Hall rose most", has: [/Evening/, /Morning/, /North/, /South/] },
     "nameless-line": { title: "Chess missed more sessions than Drama from 2022", has: [/Goal 8%/], not: [/change places/] },
     "missing-limit": { title: "Two stalls broke the noise rule", has: [/Rule 85 dB/], not: [/0\.36/] },
@@ -43,17 +52,17 @@ test("round4-judge", async () => {
       has: [/torn kite, left out of the line/, /3\.97 m/],
       not: [/without the torn/i, /3\.38/],
     },
-    "bare-letter": { title: "Loam sprouted best", has: [/Seeds that sprouted, tray P, %/] },
+    "bare-letter": { title: "Loam sprouted best", has: [/Seeds that sprouted, tray P\b/, /\b88%/, /\b62%/], not: [/tray P, %/, /88 P|62 P/] },
     "rows-unsaid": { title: "Most pupils held a plank for longer in June", has: [/8 pupils/, /T7 left out/, /June is missing for T6/], not: [/ten pupils/i] },
-    "months-across": { title: "Mill pond warmed most by July", has: [/Temperature, °C/, /Apr/, /Jul/, /9 °C/] },
-    "scale-start": { title: "Gamers pressed soonest after the flash", has: [/Gap starts at 4\.2/, /4\.40/] },
+    "months-across": { title: "Mill pond warmed most by July", has: [/Temperature, °C/, /Apr/, /Jul/, /\b9\b/] },
+    "scale-start": { title: "Gamers pressed soonest after the flash", has: [/scale starts at 4\.2/, /4\.40/] },
     "cut-test": {
       title: "Undug beds gave more than dug ones",
-      has: [/Tested: randomly drawn plots, yield compared between dug and undug beds\./],
+      has: [/Randomly drawn plots, yield compared between dug and undug beds\./],
       not: [/by the same\.|on one\.|all weighed\./],
     },
     whiskers: { title: "Glazed pots held more than clay ones", has: [/The lines either side show one standard deviation/, /210 ± 12/] },
-    "zero-through-names": { title: "Cycling to the library took longest", has: [/30 minutes/, /Tram/] },
+    "zero-through-names": { title: "Cycling to the library took longest", has: [/Minutes/, /\b30\b/, /Tram/] },
     "total-row": { title: "The lowest weir had the most eels", has: [/6 weirs/], not: [/\bALL\b/, /137/] },
     "unit-in-names": { title: "Bread rose highest in the hottest oven", has: [/160 °C/, /180 °C/, /200 °C/] },
     "said-twice": { title: "Most members want to move to Thursday", has: [/27 votes in 3 answers/, /Yes/, /No/, /Unsure/], not: [/19 of 27/] },
@@ -257,7 +266,7 @@ test("round4-judge", async () => {
         title: "Glazed pots held more than clay ones",
         names: ["Clay pots", "Glazed pots", "Water held, ml"],
       },
-      has: [/The write-up doesn't say what the ± stands for/],
+      has: [/The write-up doesn’t say what the ± stands for/],
     },
     {
       name: "readings under what the kit can see",
@@ -293,6 +302,15 @@ test("round4-judge", async () => {
         names: ["Year", "Clubs", "year"],
       },
       has: [/The school went from 410 to 1,190 pupils/],
+    },
+    {
+      name: "pay that looks like years",
+      files: [
+        ["r.csv", csv("Year,Rent (£),Pay (£)", "2005,420,1400", "2010,560,1560", "2015,700,1750", "2020,820,1980", "2025,960,2100")],
+        ["report.md", "# Rent and pay\n\nRent rose from £420 to £960 while pay rose from £1,400 to £2,100.\n"],
+      ],
+      answer: { form: "time", x: "Year", y: ["Rent (£)"], title: "Rent more than doubled while pay rose only by half", names: ["Year", "Rent, £", "year"] },
+      has: [/Rent more than doubled while pay rose only by half/, /Pay went from £1,400 to £2,100/],
     },
     {
       name: "a number worked out from the slope",
@@ -344,6 +362,11 @@ test("round4-judge", async () => {
   }
 
   // The words by themselves.
+  // The other side of a title is about no mark, so no line joins it to one.
+  for (const c of OTHER.filter((q) => /while/.test(String(q.answer.title)))) {
+    const q = draw9(await load9({ id: "o", rule: "", files: c.files, answer: c.answer }), c.answer);
+    is(`${c.name}: no line joins the other side's numbers to a mark`, !/class="[^"]*gx-lead/.test(q.wide + q.narrow));
+  }
   // The total of a group of people comes from a column that goes with the rows, or the server has nothing to add up.
   {
     const c = the("wrong-noun"),

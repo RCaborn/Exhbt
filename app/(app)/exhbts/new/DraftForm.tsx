@@ -7,6 +7,7 @@ import { FileInput } from "@astryxdesign/core/FileInput";
 import { DOC_ACCEPT, countWords } from "@/lib/doc-readers";
 import { filesText, huntForFigure, sizeLabel, uploadSignals, whatWasRead, type IntakeItem, type Reading } from "@/lib/draft-intake";
 import { MIN_WORDS } from "@/lib/draft-limits";
+import { huntForGraph } from "@/lib/graph-making";
 import { takeOver } from "@/lib/draft-handover";
 import type { DraftRefused } from "@/lib/draft-wire";
 import { useDraftIntake } from "@/lib/use-draft-intake";
@@ -55,7 +56,7 @@ const DRAFT_STEPS = [
  * `into`: a teammate's own exhbt to draft into instead of starting a new one, with `preload`,
  * the team project's files they were given.
  */
-export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number; into?: string; preload?: PreloadFile[] }) {
+export function DraftForm({ maxFileMb, into, preload = [], graphs = false }: { maxFileMb: number; into?: string; preload?: PreloadFile[]; /** Whether this person gets the new graphs (decision 0046): one is made from the files once the draft is stored. */ graphs?: boolean }) {
   const router = useRouter();
   const { items, held, readings, words, working, put, add, read, readOnServer, keepUnread, remove } = useDraftIntake({ maxFileMb });
   const [notes, setNotes] = useState("");
@@ -124,6 +125,8 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
     // The figure, picked beside the draft.
     const hunt = huntForFigure(items, held.current);
     setFigure(hunt.looking ? "working" : "none");
+    // The person's own readings, read beside it. The graph is made once there is a draft, and the editor doesn't wait for it.
+    const graph = graphs ? huntForGraph(items, notes) : null;
     const signals = await uploadSignals(items, held.current.pages);
     try {
       const res = await fetch("/api/exhbts/draft", {
@@ -144,6 +147,7 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
         const limit = data.why === "used" || data.why === "room";
         setError({ message: data.error ?? "We couldn't draft your write-up just now. Try again in a moment.", limit, upgradeTo: data.upgradeTo ?? undefined });
         hunt.drop();
+        graph?.drop();
         setFigure("none");
         setBusy(false);
         return;
@@ -151,6 +155,7 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
       const format = isFormat(data.format) ? data.format : "case-study";
       // The figure goes on before the editor opens, so the editor's first save already has it.
       const { news } = await hunt.settle(data.id, format);
+      graph?.settle(data.id, format);
       setFigure((f) => (f === "none" ? f : "done"));
       setDone(true);
       // The editor says, once, which layout was chosen and why, and what came of looking for a figure
@@ -162,6 +167,7 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
       setTimeout(() => router.push(`/exhbts/${data.id}/edit?${said.toString()}`), 600);
     } catch {
       hunt.drop();
+      graph?.drop();
       setFigure("none");
       setError({ message: "We couldn't reach the server. Check your connection and try again." });
       setBusy(false);

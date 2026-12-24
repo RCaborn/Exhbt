@@ -262,17 +262,17 @@ function counts(lines: string[], used: Set<number>, add: Add) {
 }
 
 function stacked(lines: string[], used: Set<number>, add: Add) {
+  const short = (l: string | undefined, k: number) =>
+    l !== undefined &&
+    !used.has(k) &&
+    l.trim().length > 0 &&
+    l.trim().length <= 45 &&
+    !/[a-z]{2}[.!?]$/.test(l.trim()) &&
+    !CAPTION.test(l) &&
+    !OTHER_CAPTION.test(l) &&
+    !/^#/.test(l.trim());
   let i = 0;
   while (i < lines.length) {
-    const short = (l: string | undefined, k: number) =>
-      l !== undefined &&
-      !used.has(k) &&
-      l.trim().length > 0 &&
-      l.trim().length <= 45 &&
-      !/[a-z]{2}[.!?]$/.test(l.trim()) &&
-      !CAPTION.test(l) &&
-      !OTHER_CAPTION.test(l) &&
-      !/^#/.test(l.trim());
     if (!short(lines[i], i)) {
       i++;
       continue;
@@ -287,18 +287,66 @@ function stacked(lines: string[], used: Set<number>, add: Add) {
     }
     i = j;
   }
+  apart(lines, used, short, add);
+}
+/**
+ * A table out of a Word file, or pasted from one: every cell is a paragraph, so a blank line stands after each, and an empty
+ * cell is a blank line more. A heading before the table or after it looks like a cell too, so up to two at either end may go.
+ */
+function apart(lines: string[], used: Set<number>, short: (l: string | undefined, k: number) => boolean, add: Add) {
+  for (let i = 0; i < lines.length; i++) {
+    if (!short(lines[i], i) || (lines[i + 1] ?? "x").trim()) continue;
+    const cells = [lines[i]!.trim()],
+      at = [i];
+    let k = i;
+    for (;;) {
+      if ((lines[k + 1] ?? "x").trim()) break;
+      const l = lines[k + 2];
+      if (short(l, k + 2)) {
+        cells.push(l!.trim());
+        at.push(k + 2);
+        k += 2;
+      } else if (l !== undefined && !l.trim() && !(lines[k + 3] ?? "x").trim() && short(lines[k + 4], k + 4)) {
+        cells.push("", lines[k + 4]!.trim());
+        at.push(k + 2, k + 4);
+        k += 4;
+      } else break;
+    }
+    let best: { head: string[]; rows: string[][]; score: number } | null = null,
+      from = 0,
+      to = 0;
+    if (cells.length >= 6)
+      for (let a = 0; a <= 2; a++)
+        for (let b = 0; b <= 2; b++) {
+          const out = [...cells.slice(0, a), ...(b ? cells.slice(-b) : [])];
+          if (out.some((c) => !c || isNumberish(c)) || cells.length - a - b < 6) continue;
+          const f = fold(cells.slice(a, cells.length - b), true);
+          if (f && f.score - 0.1 * (a + b) > (best?.score ?? 1.2)) {
+            best = { ...f, score: f.score - 0.1 * (a + b) };
+            from = a;
+            to = cells.length - b;
+          }
+        }
+    // "Contents" over "Page" is where things are.
+    if (best && !/^(?:page|pg|p)\b/i.test(best.head.at(-1)!)) {
+      for (let q = at[from]!; q <= at[to - 1]!; q++) used.add(q);
+      add(best.head, best.rows, at[from]!);
+    }
+    i = k;
+  }
 }
 /** The one way to fold a run of cells into even rows: every number column all numbers, the first column names or steps. */
-function fold(cells: string[]): { head: string[]; rows: string[][] } | null {
+function fold(cells: string[], whole1 = false): { head: string[]; rows: string[][]; score: number } | null {
   let best: { head: string[]; rows: string[][]; score: number } | null = null;
+  // Paragraphs with nothing over them are a list of contents or a title page as often as a table, so those need their headings.
   for (let k = 2; k <= 8; k++)
-    for (const off of [k, k - 1, 0]) {
+    for (const off of whole1 ? [k, k - 1] : [k, k - 1, 0]) {
       const head = off === k ? cells.slice(0, k) : off ? ["", ...cells.slice(0, k - 1)] : Array.from({ length: k }, (_, i) => (i ? `Column ${i + 1}` : ""));
       if (off && head.some((c) => c && isNumberish(c) && !/[a-z]{3}/i.test(c))) continue;
       const rest = cells.slice(off),
         whole = Math.floor(rest.length / k),
         over = rest.length % k;
-      if (whole < 2 || (over && !(over >= 2 && whole >= 2))) continue;
+      if (whole < 2 || (over && (whole1 || !(over >= 2 && whole >= 2)))) continue;
       const rows = Array.from({ length: whole }, (_, r) => rest.slice(r * k, r * k + k));
       if (over && !isNumberish(rest[whole * k]!)) rows.push([...rest.slice(whole * k), ...new Array<string>(k - over).fill("")]);
       else if (over) continue;
@@ -315,10 +363,13 @@ function fold(cells: string[]): { head: string[]; rows: string[][] } | null {
           e = col.filter(isLost).length;
         return n + e === col.length && n > (e ? 1 : 0) ? "number" : n === 0 ? "text" : "mixed";
       });
+      // "None", "1 or 2", "3 to 5", "6": steps with names, when all that stands beside them is numbers under a heading.
+      const steps = kinds[0] === "mixed" && off === k && kinds.slice(1).every((x) => x === "number");
+      if (steps) kinds[0] = "text";
       if (kinds.includes("mixed") || !kinds.slice(1).includes("number")) continue;
       const score =
         kinds.filter((x) => x === "number").length / k +
-        (kinds[0] === "text" ? 0.6 : 0) +
+        (steps ? 0.2 : kinds[0] === "text" ? 0.6 : 0) +
         (off === k ? 0.5 : off ? 0.35 : 0) +
         (new Set(full.map((r) => r[0])).size === full.length ? 0.4 : 0) -
         (over ? 0.3 : 0);
@@ -327,38 +378,130 @@ function fold(cells: string[]): { head: string[]; rows: string[][] } | null {
   return best && best.score > 1.2 ? best : null;
 }
 
-function named(lines: string[], used: Set<number>, add: Add) {
-  const row = /^(\S(?:.*?\S)??)((?:\s+(?:[-+−]?[£$€]?\d[\d.,]*%?|\([£$€]?\d[\d.,]*[mk]?\))){2,8})$/;
-  for (let i = 0; i < lines.length; i++) {
-    const rows: string[][] = [],
-      notes: string[] = [];
-    let j = i,
-      k = 0;
-    const read = (l?: string) => {
-      const m = l !== undefined && l.length <= 90 ? row.exec(l.trim()) : null;
-      return m ? { m, v: m[2]!.trim().split(/\s+/) } : null;
-    };
-    for (; j < lines.length && !used.has(j); j++) {
-      const got = read(lines[j]);
-      if (!got) break;
-      const { m, v } = got;
-      // One line with a number too few is left out by name. The rows under it still count.
-      if (k && v.length !== k) {
-        if (rows.length > 1 && read(lines[j + 1])?.v.length === k) {
-          notes.push(lost(m[1]!));
-          continue;
-        }
-        break;
+/** A cell by itself, and one with what belongs to it after it: "14 (82.4)", "3.2 \u00b1 0.4", "1.23 [0.98, 1.55]". */
+const LONE = "(?:[-+\u2212]?[\u00a3$\u20ac]?\\d[\\d.,]*%?|\\([\u00a3$\u20ac]?\\d[\\d.,]*[mk]?\\))",
+  MORE = "[-+\u2212]?\\d[\\d.,]*%?";
+const WITH = `[<>~\u2248\u2264\u2265]?[-+\u2212]?[\u00a3$\u20ac]?(?:\\d{1,3}(?::\\d\\d){1,2}|\\d[\\d.,]*)%?[*\u2020\u2021]{0,3}(?:\\s?(?:\u00b1|\\+\\/-)\\s?${MORE})?(?:\\s?[(\\[](?:(?:n|SD|SE)\\s?=?\\s?)?${MORE}(?:\\s?(?:[-\u2013,;]|to)\\s?${MORE})?[)\\]])?`;
+const lineOf = (cell: string, least: number) => new RegExp(`^(\\S(?:.*?\\S)??)((?:\\s+${cell}){${least},8})$`);
+const WAYS = [
+  { row: lineOf(LONE, 2), cell: new RegExp(LONE, "g") },
+  { row: lineOf(WITH, 1), cell: new RegExp(WITH, "g") },
+];
+/** The lines from here down that hold a name and the same count of cells. */
+function runOf(lines: string[], used: Set<number>, i: number, way: (typeof WAYS)[number]) {
+  const rows: string[][] = [],
+    at: number[] = [],
+    notes: string[] = [];
+  let j = i,
+    k = 0;
+  const read = (l?: string) => {
+    const m = l !== undefined && l.length <= 120 ? way.row.exec(l.trim()) : null;
+    return m ? { m, v: m[2]!.match(way.cell)! } : null;
+  };
+  for (; j < lines.length && !used.has(j); j++) {
+    const got = read(lines[j]);
+    if (!got) break;
+    const { m, v } = got;
+    // One line with a number too few is left out by name. The rows under it still count.
+    if (k && v.length !== k) {
+      if (rows.length > 1 && read(lines[j + 1])?.v.length === k) {
+        notes.push(lost(m[1]!));
+        continue;
       }
-      k = v.length;
-      rows.push([m[1]!, ...v]);
+      break;
     }
+    k = v.length;
+    rows.push([m[1]!, ...v]);
+    at.push(j);
+  }
+  // "Week 1", "Week 2": the number is part of the name.
+  if (k > 1 && rows.length > 2 && rows.every((r) => r[0] === rows[0]![0]) && new Set(rows.map((r) => r[1])).size === rows.length) {
+    rows.forEach((r) => r.splice(0, 2, `${r[0]} ${r[1]}`));
+    k--;
+  }
+  const more = counted(lines, used, i, way);
+  return more && more.rows.length > rows.length ? more : { rows, at, notes, j, k };
+}
+/** "Gym 1", "Gym 2", "Music streaming": where some lines hold one number more than the rest, and it counts the things that share a name, it is part of the name. */
+function counted(lines: string[], used: Set<number>, i: number, way: (typeof WAYS)[number]) {
+  const got: { name: string; v: string[]; at: number }[] = [],
+    notes: string[] = [];
+  let j = i,
+    lo = Infinity,
+    hi = 0;
+  for (; j < lines.length && !used.has(j); j++) {
+    const l = lines[j]!,
+      m = l.length <= 120 ? way.row.exec(l.trim()) : null;
+    if (!m) break;
+    const v = m[2]!.match(way.cell)!;
+    if (Math.max(hi, v.length) - Math.min(lo, v.length) > 1) break;
+    lo = Math.min(lo, v.length);
+    hi = Math.max(hi, v.length);
+    got.push({ name: m[1]!, v, at: j });
+  }
+  if (hi !== lo + 1) return null;
+  const long = got.filter((r) => r.v.length === hi),
+    sets = new Map<string, number[]>();
+  for (const r of long) {
+    if (!/^[1-9]\d?$/.test(r.v[0]!)) return null;
+    const key = r.name.toLowerCase(),
+      l = sets.get(key) ?? [];
+    if (l.includes(Number(r.v[0]))) return null;
+    sets.set(key, [...l, Number(r.v[0])]);
+  }
+  const run = [...sets.values()].filter((l) => l.length > 1);
+  if (
+    !run.length ||
+    !run.every((l) => {
+      const s = [...l].sort((a, b) => a - b);
+      return s.at(-1)! - s[0]! === s.length - 1;
+    })
+  )
+    return null;
+  // A shorter line that shares a counted name has lost a number of its own.
+  const whole = got.filter((r) => {
+    const torn = r.v.length === lo && sets.has(r.name.toLowerCase());
+    if (torn) notes.push(lost(`${r.name} ${r.v[0]}`));
+    return !torn;
+  });
+  return {
+    rows: whole.map((r) => (r.v.length === hi ? [`${r.name} ${r.v[0]}`, ...r.v.slice(1)] : [r.name, ...r.v])),
+    at: whole.map((r) => r.at),
+    notes,
+    j,
+    k: lo,
+  };
+}
+/** The names of the columns where they are spread over the lines between a caption and the first row: "Words Whole contract", "Cancellation", "clause". */
+function spread(lines: string[], used: Set<number>, i: number, k: number): { head: string[]; from: number } | null {
+  let at = i - 1;
+  while (at >= 0 && i - at <= 5 && !used.has(at) && !CAPTION.test(lines[at]!)) at--;
+  if (at < 0 || i - at > 5 || i - at < 3 || used.has(at)) return null;
+  const over = lines.slice(at + 1, i).map((l) => l.trim());
+  if (over.some((l) => !l || l.length > 60 || /[.:;,!?]$/.test(l) || /^#/.test(l))) return null;
+  const parts = over.join(" ").split(/\s+(?=[A-Z\u00c0-\u00de])/);
+  return parts.length === k + 1 ? { head: parts, from: at + 1 } : parts.length === k ? { head: ["", ...parts], from: at + 1 } : null;
+}
+
+function named(lines: string[], used: Set<number>, add: Add) {
+  for (let i = 0; i < lines.length; i++) {
+    // A share in brackets after a count is the count's own, where every row has it so. A loss stands in brackets in some rows and not in others.
+    const [lone, both] = WAYS.map((w) => runOf(lines, used, i, w)) as [ReturnType<typeof runOf>, ReturnType<typeof runOf>],
+      held = both.rows.filter((r) => r.slice(1).some((c) => /[(\[\u00b1]/.test(c))).length,
+      { rows, at, notes, j, k } =
+        (held > both.rows.length / 2 && both.rows.length >= lone.rows.length) || (both.k > 1 && both.rows.length > lone.rows.length) ? both : lone;
     // A sentence that ends in two numbers now and then isn't a table; three in a row with the same shape is.
-    if (rows.length < 3 || rows.some((r) => r[0]!.split(" ").length > 6)) {
+    if (rows.length < 3) continue;
+    const wordy = rows.findLastIndex((r) => r[0]!.split(" ").length > 6);
+    if (wordy >= 0) {
+      i = at[wordy]!;
       continue;
     }
     // Numbers in brackets all the way down a column are spreads, and stand beside a number. They are no column of losses.
-    if (Array.from({ length: k }, (_, c) => rows.every((r) => inBrackets(r[c + 1]!))).some(Boolean)) continue;
+    if (Array.from({ length: k }, (_, c) => rows.every((r) => inBrackets(r[c + 1]!))).some(Boolean)) {
+      i = j - 1;
+      continue;
+    }
     // "Stretch Pebbles Mean long axis (mm)": where one word each doesn't give every column its name, each capital starts one.
     const over = lines[i - 1] ?? "",
       words = over.trim().split(/\s+/),
@@ -373,9 +516,10 @@ function named(lines: string[], used: Set<number>, add: Add) {
         !/^#/.test(over.trim()) &&
         parts.every((p) => whenOf(p)),
       named = parts.length === k + 1 || brief;
-    const head = brief ? ["", ...parts] : named ? parts : ["", ...Array.from({ length: k }, (_, c) => `Column ${c + 2}`)];
-    for (let n = i - (named ? 1 : 0); n < j; n++) used.add(n);
-    add(head, rows, i - 1, undefined, notes);
+    const wide = named ? null : spread(lines, used, i, k),
+      head = brief ? ["", ...parts] : named ? parts : (wide?.head ?? ["", ...Array.from({ length: k }, (_, c) => `Column ${c + 2}`)]);
+    for (let n = wide?.from ?? i - (named ? 1 : 0); n < j; n++) used.add(n);
+    add(head, rows, (wide?.from ?? i) - 1, undefined, notes);
     i = j;
   }
 }

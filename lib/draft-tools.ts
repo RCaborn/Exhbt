@@ -53,13 +53,13 @@ async function getObject(file: StoredFile): Promise<string | null> {
  */
 export const isDraftHelperFile = (f: StoredFile) => isGraphRowsFile(f) || (f.kind === "source" && (nameOf(f) === SOURCE_NAME || nameOf(f) === AI_NAME));
 
-async function find(userId: string, exhbtId: string, name: string): Promise<StoredFile | undefined> {
-  return (await getStore().listFiles(userId, exhbtId)).find((f) => f.kind === "source" && nameOf(f) === name);
-}
+const every = async (userId: string, exhbtId: string, name: string): Promise<StoredFile[]> =>
+  (await getStore().listFiles(userId, exhbtId)).filter((f) => f.kind === "source" && nameOf(f) === name);
+const find = async (userId: string, exhbtId: string, name: string): Promise<StoredFile | undefined> => (await every(userId, exhbtId, name))[0];
 
 /** Writes (or replaces) one of the exhbt's private draft files. Replacing makes a new record, so sizes stay true. */
 async function write(userId: string, exhbtId: string, name: string, mime: string, body: string): Promise<void> {
-  const old = await find(userId, exhbtId, name);
+  const old = await every(userId, exhbtId, name);
   const bytes = bytesOf(body);
   const id = crypto.randomUUID();
   const file: StoredFile = { id, userId, bucket: "sources", path: `${userId}/${id}/${name}`, mime, bytes: bytes.length, kind: "source" };
@@ -70,7 +70,7 @@ async function write(userId: string, exhbtId: string, name: string, mime: string
     await getStore().deleteFile(id, userId);
     throw e;
   }
-  if (old) await deleteFile(userId, old.id);
+  for (const f of old) await deleteFile(userId, f.id);
 }
 
 export async function saveDraftSource(userId: string, exhbtId: string, text: string): Promise<void> {
@@ -104,4 +104,12 @@ export async function loadAiVersion(userId: string, exhbtId: string): Promise<Ai
   const f = await find(userId, exhbtId, AI_NAME);
   const raw = f ? await getObject(f) : null;
   return { ...readAiVersion(raw), ...(f && (raw === null || !isJsonObject(raw)) ? { unread: true as const } : {}) };
+}
+
+/** Keeps what to ask the person when no graph could be drawn (decision 0046). False when there is no AI version to keep it with, or it can't be read just now. */
+export async function keepGraphQuestion(userId: string, exhbtId: string, graphQuestion: string): Promise<boolean> {
+  const { unread, ...kept } = await loadAiVersion(userId, exhbtId);
+  if (unread || !(await find(userId, exhbtId, AI_NAME))) return false;
+  await saveAiVersion(userId, exhbtId, { ...kept, graphQuestion });
+  return true;
 }

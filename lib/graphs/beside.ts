@@ -3,7 +3,7 @@ import { grouped, marksOf, moves, stems, type At } from "./claims";
 import { colOf, tableOf } from "./choose";
 import { levelOf } from "./lines";
 import { has, numeric, type Col, type Table } from "./table";
-import { plainName } from "./num";
+import { book, plainName, plainNumber } from "./num";
 import { kindOf, waysOf } from "./ways";
 
 /**
@@ -11,7 +11,7 @@ import { kindOf, waysOf } from "./ways";
  * rows went one way or passed a limit, and a word about another column of the same table. Each is worked
  * out from the rows. `null` always means the rows can't say.
  */
-const NUM: Record<string, number> = {
+const NUM = book({
   no: 0,
   none: 0,
   one: 1,
@@ -30,7 +30,7 @@ const NUM: Record<string, number> = {
   thirty: 30,
   forty: 40,
   fifty: 50,
-};
+});
 const num = (w?: string) => (w === undefined ? undefined : (NUM[w.toLowerCase()] ?? (/^\d/.test(w) ? Number(w.replace(/,/g, "")) : undefined)));
 const rowsOf = (t: Table, ...cs: (Col | undefined)[]) =>
   Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] === 1 && cs.every((c) => !c || has(c, i)));
@@ -459,7 +459,7 @@ export function aside(
     if (times && (!(a > 0 && b > 0) || b > a !== times.w > 1 || !timesFit(p, times.at, times.w, b / a)))
       return { bad: `"${times.text}" doesn't match ${plainName(c.name).toLowerCase()}` };
     const rest = parts[1 - k]!.replace(/^(?:while|whereas|but|though|although)\s+/i, "").trim();
-    return rest.split(/\s+/).length >= 2 ? { rest, other: { col: c, from: c.raw[is[0]!]!.trim(), to: c.raw[is.at(-1)!]!.trim() } } : null;
+    return rest.split(/\s+/).length >= 2 ? { rest, other: { col: c, from: plainNumber(a, c.dp), to: plainNumber(b, c.dp) } } : null;
   }
   return null;
 }
