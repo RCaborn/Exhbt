@@ -1,4 +1,4 @@
-import { clump, pile, r1, radius } from "./marks";
+import { apart, clump, pile, r1, radius } from "./marks";
 import { datesOf, dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, type Tick, startsAt } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
 import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./kit";
@@ -120,7 +120,8 @@ export function plane(s: Scene, g: Graph) {
     const half = Math.min(...[...slots.keys()].sort((a, b) => a - b).map((v, k, a) => (k ? x(v) - x(a[k - 1]) : Infinity))) * 0.42;
     for (const [v, is] of slots) clump(is.map((i) => y(Y[i]!)), 2 * rad + 1, half).forEach((o, k) => px.set(is[k], x(v) + o));
   }
-  const at = (i: number): [number, number] => [px.get(i) ?? x(X[i]!), y(Y[i]!)];
+  const beside = new Map(columns ? [] : apart(rows.map((i) => [x(X[i]!), y(Y[i]!)] as const), 2 * rad + 1).map((o, k) => [rows[k]!, o] as const));
+  const at = (i: number): [number, number] => { const o = beside.get(i); return [(px.get(i) ?? x(X[i]!)) + (o?.[0] ?? 0), y(Y[i]!) + (o?.[1] ?? 0)]; };
   const hot = rows.filter(strong), rest = rows.filter((i) => !strong(i)), bold = rad * 1.25;
   // The average of the picked-out rows is drawn straight across them. Halos would cut that line into dashes.
   const few = hot.length <= 40, across = !!picked && (mark?.kind === "mean" || mark?.kind === "median") && mark.cols[0] === yn && rows.filter((i) => picked[i]).length > 3;

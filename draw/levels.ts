@@ -5,7 +5,7 @@ import { seg, tickSize } from "./plane";
 import type { Graph, Line, Scene } from "./scene";
 import { match } from "./slice";
 import type { Both } from "./tells";
-import { wrap } from "./text";
+import { own as ownName, wrap } from "./text";
 
 /** Which of the level lines the finding is: the marked number, or the stretch its note stands by. None when the note brings another number of its own. */
 export function mainStep(g: Graph, facts: readonly Fact[]): number {
@@ -32,7 +32,7 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
     for (const [p, q] of ends) s.room.line([p, y(f.value)], [q, y(f.value)], 1.5);
     // Its words stay over its own stretch, so nobody reads them against the wrong part.
     const boxes = [...ends].sort((a, b) => b[1] - b[0] - (a[1] - a[0])).filter(([p, q]) => q - p > 50).map(([p, q]) => ({ ...all, x: Math.max(all.x, p), w: Math.min(all.x + all.w, q) - Math.max(all.x, p) }));
-    done.push({ v: f.value, text: f.text, place: facts.length < 2 ? "" : !j ? "at the left" : j === facts.length - 1 ? "at the right" : facts.length === 3 ? "in the middle" : `${["", "second", "third", "fourth"][j] ?? `number ${j + 1}`} from the left`, name: several && f.cols ? short(g.name(f.cols[0])) : "", own: g.r.names[f.id] ?? "", main: j === main, pts, boxes: [...(boxes.length ? boxes : [all]), all] });
+    done.push({ v: f.value, text: f.text, place: facts.length < 2 ? "" : !j ? "at the left" : j === facts.length - 1 ? "at the right" : facts.length === 3 ? "in the middle" : `${["", "second", "third", "fourth"][j] ?? `number ${j + 1}`} from the left`, name: several && f.cols ? short(g.name(f.cols[0])) : "", own: ownName(g.r.names, f.id) ?? "", main: j === main, pts, boxes: [...(boxes.length ? boxes : [all]), all] });
   }
   const label = () => {
     if (margin && s.words) {

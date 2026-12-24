@@ -8,7 +8,7 @@ import { endTicks, mean, nice, ownEnds, scale, ticks, type Scale } from "./scale
 import { LEAD, type Graph, type Scene, type Shade } from "./scene";
 import { match } from "./slice";
 import type { Both } from "./tells";
-import { bared, brief, lettered, saysNumber, unit, unsigned, wrap, type Weight } from "./text";
+import { bared, brief, lettered, own, saysNumber, unit, unsigned, wrap, type Weight } from "./text";
 
 /**
  * Tables where each row is a thing with a name: one number a row ("names"), or two joined by a line ("pair").
@@ -244,8 +244,8 @@ export function grouped(g: Graph, col: string, at: readonly number[]): Block[] |
   const r = g.r, V = g.val(col), fs = (r.steps ?? []).flatMap((id) => g.fact(id) ?? []); if (fs.length < 2 || fs.length > 4 || at.length > GROUPED || new Set(at).size < at.length) return null;
   const sets = fs.map((f) => { const m = f.where ? match(g.data, f.where) : null, own = new Set(m?.flatMap((ok, i) => (ok && V[i] !== null ? [V[i]!] : [])) ?? []); return at.flatMap((v, k) => (own.has(v) ? [k] : [])); });
   if (sets.some((q) => q.length < 2) || sets.reduce((n, q) => n + q.length, 0) !== at.length || new Set(sets.flat()).size !== at.length) return null;
-  const say = (k: number) => { const c = g.col(col), v = at[k]!; return c?.levels ? g.called(c.levels[v]!, col) : `${v}`; }, names = fs.map((f, k) => r.names[f.id] ?? `${say(sets[k]![0]!)} to ${say(sets[k]!.at(-1)!)}`);
-  const one = fs.findIndex((f) => f.id === r.mark || !!r.strong && r.names[f.id] === r.strong), named = one >= 0 ? [one] : fs.length === 2 ? [1] : inTitle(g, names);
+  const say = (k: number) => { const c = g.col(col), v = at[k]!; return c?.levels ? g.called(c.levels[v]!, col) : `${v}`; }, names = fs.map((f, k) => own(r.names, f.id) ?? `${say(sets[k]![0]!)} to ${say(sets[k]!.at(-1)!)}`);
+  const one = fs.findIndex((f) => f.id === r.mark || !!r.strong && own(r.names, f.id) === r.strong), named = one >= 0 ? [one] : fs.length === 2 ? [1] : inTitle(g, names);
   return fs.map((f, k) => ({ id: f.id, name: names[k]!, at: f.value, text: f.say ?? f.text, word: f.kind === "mean" ? "average" : f.kind === "median" ? "middle one" : f.kind === "sum" ? "in all" : "", sum: f.kind === "sum", dark: named.includes(k), rows: sets[k]!, from: Math.min(...sets[k]!.map((i) => at[i]!)) })).sort((a, b) => a.from - b.from);
 }
 /**

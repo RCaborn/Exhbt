@@ -4,7 +4,7 @@ import { cap } from "./kit";
 import { isSided } from "./sided";
 import { doubtIn, once, saysChance } from "./doubt";
 import type { Marks } from "./look";
-import { COUNTED_READINGS, CUTS, esc, fewer, fill, number, sentences, typeset } from "./text";
+import { COUNTED_READINGS, CUTS, esc, fewer, fill, number, own, sentences, typeset } from "./text";
 
 /**
  * The whole graph as it stands on a page: the title that says the result, the drawing, any small
@@ -81,7 +81,7 @@ function parted(t: string, wide = 1): string {
 }
 /** Rows with a blank in a column the graph needs, in the write-up's words: "4 swimmers have no number under 50 m time". */
 function blanks(g: Checked, n: number): string {
-  const r = g.recipe, need = [...new Set([r.x, ...(r.form === "calendar" ? r.y.slice(0, 1) : r.y)])].flatMap((c) => rowsOf(g).cols.filter((q) => q.name === c && q.v?.some((v) => v === null))), name = need.map((c) => (r.names[c.name] || c.name).replace(/,(?!\d).*$/, "").trim());
+  const r = g.recipe, need = [...new Set([r.x, ...(r.form === "calendar" ? r.y.slice(0, 1) : r.y)])].flatMap((c) => rowsOf(g).cols.filter((q) => q.name === c && q.v?.some((v) => v === null))), name = need.map((c) => (own(r.names, c.name) || c.name).replace(/,(?!\d).*$/, "").trim());
   return `${number(n)} ${r.names.row ? (n > 1 && r.names.rows) || plural(r.names.row, n) : n === 1 ? "row" : "rows"} ${n === 1 ? "has" : "have"} no ${need.length && need.every((c) => c.type === "date") ? "date" : need.length && need.every((c) => c.levels) ? "answer" : "number"} under ${[...new Set(name)].join(" or ")}`;
 }
 /** What is told where it can be seen: any row a reader could look for and not find, and what a mark stands for. */

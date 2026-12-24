@@ -1,4 +1,4 @@
-import { date, day, month, number, places, type DateShow } from "./text";
+import { date, isDay, day, month, number, places, type DateShow } from "./text";
 
 export type Scale = { (v: number): number; back: (px: number) => number; lo: number; hi: number; log: boolean };
 
@@ -33,21 +33,24 @@ export function ticks(lo: number, hi: number, n: number, whole = false): Tick[] 
 export function startsAt(lo: number, ts: readonly Tick[], unit: (t: string) => string, scale1 = "The scale"): string {
   const t = ts.find((q) => Math.abs(q.v - lo) <= Math.abs(lo) * 1e-6); return t ? `${scale1} starts at ${unit(t.text)}, not zero` : `${scale1} starts above zero`;
 }
+/** The most marks a scale is given. Nobody reads more, and ends that were never meant, 0 or a number with 300 zeros, would fill the page's memory with them. */
+const MOST_TICKS = 100;
 export function logTicks(lo: number, hi: number, n: number): Tick[] {
+  if (!(lo > 0) || !Number.isFinite(hi)) return [];
   const all = (ks: number[]) => {
     const out: number[] = [];
-    for (let p = Math.floor(Math.log10(lo)); p <= Math.ceil(Math.log10(hi)); p++) for (const k of ks) { const v = k * 10 ** p; if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); }
+    const a = Math.floor(Math.log10(lo)), b = Math.ceil(Math.log10(hi)), by = Math.ceil((b - a + 1) / MOST_TICKS); for (let p = a; p <= b; p += by) for (const k of ks) { const v = k * 10 ** p; if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); }
     return out;
   };
   let vs = all([1, 2, 5]);
   if (vs.length > n) vs = all([1, 3]);
   if (vs.length > n) vs = all([1]);
   if (vs.length < 2) return ticks(lo, hi, n);
-  return vs.map((v) => ({ v, text: number(v, v < 1 ? places(v) : 0) }));
+  return vs.slice(0, MOST_TICKS).map((v) => ({ v, text: number(v, v < 1 ? places(v) : 0) }));
 }
 /** Powers of ten, from the one under the smallest value to the one over the largest, so each step up is ten times more. */
 export const decades = (lo: number, hi: number): [number, number] => { const a = Math.floor(Math.log10(lo) + 1e-9), b = Math.ceil(Math.log10(hi) - 1e-9); return [10 ** a, 10 ** Math.max(b, a + 1)]; };
-export function decadeTicks(lo: number, hi: number): Tick[] { const out: Tick[] = []; for (let p = Math.round(Math.log10(lo)); p <= Math.round(Math.log10(hi)); p++) out.push({ v: 10 ** p, text: number(10 ** p, p < 0 ? -p : 0) }); return out; }
+export function decadeTicks(lo: number, hi: number): Tick[] { const out: Tick[] = []; if (!(lo > 0) || !Number.isFinite(hi)) return out; const a = Math.round(Math.log10(lo)), b = Math.round(Math.log10(hi)); for (let p = a; p <= b; p += Math.ceil((b - a + 1) / MOST_TICKS)) out.push({ v: 10 ** p, text: number(10 ** p, p < 0 ? -p : 0) }); return out; }
 /** How many times more each step is than the last, when the steps multiply (16, 64, 256): 4 here, and 0 when they don't. */
 export function times(steps: readonly number[]): number { if (steps.length < 3 || steps[0]! <= 0) return 0; const k = steps[1]! / steps[0]!; return k >= 1.5 && steps.every((v, i) => !i || Math.abs(v / steps[i - 1]! / k - 1) < 0.02) ? k : 0; }
 /** Whether numbers are drawn by how many times more they are: every one above nothing, and the largest over 100 times the smallest. */
@@ -72,6 +75,7 @@ export function nice(lo: number, hi: number, n: number): [number, number] {
 
 /** Dates: the coarsest calendar step that gives about `n` ticks, each named once. */
 export function dateTicks(lo: number, hi: number, n: number, show: DateShow): Tick[] {
+  if (!isDay(lo - 400) && !isDay(lo + 400) || !isDay(hi - 400) && !isDay(hi + 400) || !(hi >= lo)) return [];
   const span = hi - lo, out: Tick[] = [], utc = (y: number, m: number, d = 1) => Date.UTC(y, m, d) / 864e5;
   const push = (v: number, text: string) => { if (v >= lo - 1e-9 && v <= hi + 1e-9) out.push({ v, text }); };
   if ((show === "time" || show === "moment") && span < 2) {

@@ -149,16 +149,16 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
   is("7. a scale where less is more is drawn upside down and says so", !bad.length, bad.join("\n     "));
 }
 
-/* 8. Shares: the count beside the percentage, a scale that ends near the largest, a dot for each one when the wholes are small. */
+/* 8. Shares: the count beside the percentage, a scale that ends near the largest, and no circle for each case where the wholes differ (12, 12 and 11 testers), since the longer row of circles would then be no larger share. */
 {
   const bad: string[] = [];
   for (const w of [340, 640, 720]) {
     const L = at(G.s16!, w), T = words(L).map((t) => t.t), ticks1 = T.filter((t) => /^\d+%$/.test(t)).map((t) => parseFloat(t)); for (const c of ["96 of 3,204", "71 of 6,480", "22 of 1,130", "4 of 5,012"]) if (!T.join(" ").includes(c)) bad.push(`s16 at ${w}: no "${c}"`);
     /* The axis prints its own end, so no line under the graph says it a second time. */ if (![4, 5].includes(Math.max(...ticks1)) || L.said.some((t) => /scale ends/.test(t))) bad.push(`s16 at ${w}: the scale runs to ${Math.max(...ticks1)}%: ${L.said.join(". ")}`);
-    const each = at(G.s17!, w), open = (each.svg.match(/<circle class="gx-open"/g) ?? []).length; if (each.hits.x.length !== 35 || open !== 17) bad.push(`s17 at ${w}: ${each.hits.x.length} dots, ${open} of them open, for 12, 12 and 11 testers`);
+    const each = at(G.s17!, w), open = (each.svg.match(/<circle class="gx-open"/g) ?? []).length; if (each.hits.x.length !== 3 || open !== 0) bad.push(`s17 at ${w}: ${each.hits.x.length} dots, ${open} of them open, for 12, 12 and 11 testers`);
     const t17 = acrossPage(words(each)); if (!/\b9 of 12\b/.test(t17) || !/\b3 of 12\b/.test(t17) || !/\b6 of 11\b/.test(t17)) bad.push(`s17 at ${w}: ${t17}`);
   }
-  is("8. shares print their counts, end their scale near the largest and show each one where there are 30 or fewer", !bad.length, bad.slice(0, 5).join("\n     "));
+  is("8. shares print their counts, end their scale near the largest and are drawn by their share where the wholes differ", !bad.length, bad.slice(0, 5).join("\n     "));
 }
 
 /* 9 is the sweep at the top. One more: the tightest words there are, at every step of a face's width. */
