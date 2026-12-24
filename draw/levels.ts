@@ -27,7 +27,7 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
     every.forEach((v, i) => { if (!on.has(v)) return; if (i && on.has(every[i - 1])) runs[runs.length - 1][1] = v; else runs.push([v, v]); });
     if (!runs.length) continue;
     const ends = over?.(f) ?? runs.map(([p, q]): [number, number] => [x(Math.max(span[0], p - half)), x(Math.min(span[1], q + half))]), d = ends.map(([p, q]) => `M${r1(p)} ${r1(y(f.value))}H${r1(q)}`).join("");
-    s.line("guides", d, "gx-level-back"); s.line("guides", d, "gx-level");
+    s.behind("guides", d, "gx-level");
     const pts = ends.flatMap(([p, q]) => seg([p, y(f.value)], [q, y(f.value)], Math.max(4, Math.round((q - p) / 9))));
     for (const [p, q] of ends) s.room.line([p, y(f.value)], [q, y(f.value)], 1.5);
     // Its words stay over its own stretch, so nobody reads them against the wrong part.

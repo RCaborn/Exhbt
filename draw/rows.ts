@@ -195,7 +195,7 @@ export function names(s: Scene, g: Graph) {
   s.marks("marks", "soft", pts.filter((_, j) => !hot.has(seen[j]!.i) && !T.tight.has(seen[j]!.k)), rad); if (T.tight.size) s.marks("marks", "soft", pts.filter((_, j) => T.tight.has(seen[j]!.k)), rad * CLOSE1); s.marks("finding", "strong", pts.filter((_, j) => hot.has(seen[j]!.i)), rad * 1.12, { halo: true });
   // Where the names stand over their rows, a line down through them would be in pieces: each row has its own short mark at nothing.
   if (even !== null && F.side) { /* The line of no difference is there already. */ } else if (zero !== undefined && F.side) upright(s, "ground", zero, F.top, F.foot, "gx-axis"); else if (zero !== undefined) s.line("ground", pts.map((p) => `M${r1(zero)} ${r1(p[1] - 7)}V${r1(p[1] + 7)}`).join(""), "gx-axis");
-  for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, limits.length ? "gx-guide" : "gx-mean");
+  for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, limits.length ? "gx-guide" : "gx-mean", true);
   s.h = Math.max(s.h, F.foot + 4, under1); if (words && !(on >= 0 && rows.includes(on))) under(s, words);
   s.hits = { x: pts.map((q) => q[0]), y: pts.map((q) => q[1]), shade: seen.map((q) => (hot.has(q.i) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot.has(seen[j]!.i)), read: (j) => ({ title: g.typed(yn, seen[j]!.i), rows: [{ text: called(seen[j]!.i) }] }) };
 }
@@ -261,7 +261,7 @@ export function pair(s: Scene, g: Graph) {
   // Each end keeps its shade in every row, or nobody can tell which way it went.
   const upon = (p: (typeof P)[number]) => !!p.a && !!p.b && Math.abs(p.a[0] - p.b[0]) < rad * 0.6; for (const t of [true, false]) for (const grey of [true, false]) { const mine = P.filter((p) => p.t === t && back(p.i) === grey), rad = F.rad * 0.94 * (t ? CLOSE1 : 1), o = grey ? { grey } : {}; s.marks("marks", "soft", mine.flatMap((p) => (p.a && upon(p) ? [p.a] : [])), rad * F.behind, o); s.marks("marks", "soft", mine.flatMap((p) => (p.a && !upon(p) ? [p.a] : [])), rad, o); s.marks("groups", "strong", mine.flatMap((p) => (p.b ? [p.b] : [])), rad * (grey ? 1 : 1.06), { halo: true, ...o }); }
   if (F.x.lo < 0 && F.x.hi > 0) upright(s, "ground", x(0), F.top, F.foot, "gx-axis");
-  for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, "gx-guide");
+  for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, "gx-guide", true);
   s.h = Math.max(s.h, F.foot + 4, under1); if (words && (on === undefined || noteAt === null || !rows.includes(on))) under(s, words);
   const H = P.flatMap((p) => [...(p.a ? [{ i: p.i, p: p.a, t: p.i < 0 ? as(avg![0]) : g.typed(an, p.i), w: wa, sh: (back(p.i) ? "quiet" : "soft") as Shade }] : []), ...(p.b ? [{ i: p.i, p: p.b, t: p.i < 0 ? as(avg![1]) : g.typed(bn, p.i), w: wb, sh: (back(p.i) ? "quiet" : "strong") as Shade }] : [])]);
   s.hits = { x: H.map((h) => h.p[0]), y: H.map((h) => h.p[1]), shade: H.map((h) => h.sh), steps: walk(H.length, (j) => strong(H[j]!.i)), read: (j) => ({ title: H[j]!.t, rows: [{ shade: H[j]!.sh, text: `${called(H[j]!.i)}, ${H[j]!.w.charAt(0).toLowerCase()}${H[j]!.w.slice(1)}` }] }) };
@@ -315,7 +315,7 @@ export function sides(s: Scene, g: Graph) {
     if (words && i === on && s.words && !s.tall) { const w = s.w - EDGE - left0, t = wrap(words, Math.min(w - 9, phone ? 230 : 300), tag, "r", s.m); y -= beside ? (phone ? 7 : 9) : 11; s.write("finding", t.map((text) => ({ text, tone: "muted" as const })), left + 9, y); y += t.length * tag * LEAD + (phone ? 15 : 18); done = true; }
   });
   s.line("ground", beside ? `M${r1(zero)} ${r1(top)}V${r1(y - (s.tall ? 0 : 8))}` : spotsAt.filter((q, k) => spotsAt.findIndex((p) => p.i === q.i) === k).map((q) => { const l = spotsAt.filter((p) => p.i === q.i); return `M${r1(zero)} ${r1(l[0]!.p[1] - 7)}V${r1(l.at(-1)!.p[1] + 7)}`; }).join(""), "gx-axis");
-  for (const v of limits) upright(s, "guides", x(v), top, y - (s.tall ? 0 : 8), "gx-guide");
+  for (const v of limits) upright(s, "guides", x(v), top, y - (s.tall ? 0 : 8), "gx-guide", true);
   for (const [all, base1] of [[fine, base * CLOSE1], [spotsAt, base]] as const) for (const g1 of [true, false]) { const mine = all.filter((q) => grey(q.i) === g1), o = g1 ? { grey: g1 } : {}; s.marks("marks", "soft", mine.flatMap((q) => (q.q.q === two ? [q.p] : [])), base1, o); s.marks("groups", "strong", mine.flatMap((q) => (q.q.q === one ? [q.p] : [])), base1 * (g1 ? 1 : 1.06), o); }
   spotsAt.push(...fine); spotsAt.sort((a, b) => a.p[1] - b.p[1]);
   for (const q of [one, two]) { const gone = rows.filter((i) => val(q, i) === null && val(q === one ? two : one, i) !== null); if (gone.length && s.words) s.said.push(`No ${q.w} ${missing(u, axis)} for ${listed(gone.map(called))}`); }
@@ -372,7 +372,7 @@ export function blocks(s: Scene, list: Block[], rows: { name: string; v: number;
   for (const v of o.marks) for (const e of ends1) upright(s, "ground", x(v.v), e.from, e.to, v.v === 0 ? "gx-axis" : "gx-grid");
   for (const want of [false, true]) { const d = zero === undefined ? "" : pts.map((p, i) => (dark.has(i) === want && Math.abs(p[0] - zero) > rad ? `M${r1(zero)} ${r1(p[1])}H${r1(p[0] + (p[0] > zero ? -rad : rad))}` : "")).join(""); if (d) s.line(want ? "groups" : "marks", d, `gx-hair gx-s-${want ? "strong" : "soft"}`); }
   s.marks("marks", "soft", pts.filter((_, i) => !dark.has(i)), rad); s.marks("groups", "strong", pts.filter((_, i) => dark.has(i)), rad * 1.06, { halo: true });
-  list.forEach((b, k) => !b.sum && s.line("finding", `M${r1(x(b.at))} ${r1(ends1[k]!.from)}V${r1(ends1[k]!.to)}`, "gx-mean"));
+  list.forEach((b, k) => !b.sum && s.behind("finding", `M${r1(x(b.at))} ${r1(ends1[k]!.from)}V${r1(ends1[k]!.to)}`, "gx-mean"));
   s.h = Math.max(s.h, footAxis(s, x, o.marks, y + 2, left, right, "", { gap: 0 }) + 4);
   const order1 = list.flatMap((b) => b.rows), of = (i: number) => list.find((b) => b.rows.includes(i))!;
   s.hits = { x: order1.map((i) => pts[i]![0]), y: order1.map((i) => pts[i]![1]), shade: order1.map((i) => (dark.has(i) ? "strong" : "soft")), steps: walk(n, (j) => dark.has(order1[j]!)), read: (j) => { const i = order1[j]!, r = rows[i]!, b = of(i); return { title: r.more ? `${r.text}, ${r.more}` : r.text, rows: [{ shade: b.dark ? "strong" : "soft", text: r.name }, { text: `${b.name}: ${b.text}${b.sum ? ` ${b.word}` : ""}` }] }; } };

@@ -106,7 +106,7 @@ function scaled(s: Scene, g: Graph, o: Parts, last: number, share: (c: Cell) => 
   s.marks("marks", "soft", seen.filter((q) => !strong(q.c)).map((q) => q.p), rad); s.marks(two ? "groups" : "finding", "strong", seen.filter((q) => strong(q.c)).map((q) => q.p), rad * 1.12, { halo: true });
   if (F.side) { upright(s, "ground", x(0), F.top, foot, "gx-axis"); for (const v of marks.slice(1)) upright(s, "ground", x(v), F.top, foot, "gx-grid"); }
   else s.line("ground", seen.map((q) => `M${r1(x(0))} ${r1(q.p[1] - 7)}V${r1(q.p[1] + 7)}`).join(""), "gx-axis");
-  for (const v of F.limits) upright(s, "guides", v, F.top, foot, "gx-guide");
+  for (const v of F.limits) upright(s, "guides", v, F.top, foot, "gx-guide", true);
   // The axis prints its own end. Only where that number has no room does a line under the graph say where the scale stops.
   const shown: number[] = []; s.h = Math.max(s.h, footAxis(s, x, marks.map((v) => ({ v, text: text(v) })), foot, F.left, F.right, "", { gap: 0, shown }) + 4); if (end < 100 && s.words && !shown.includes(marks.at(-1)!)) s.said.push(`The scale ends at ${text(end)}`);
   s.hits = { x: seen.map((q) => q.p[0]), y: seen.map((q) => q.p[1]), shade: seen.map((q) => (strong(q.c) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot(seen[j]!.c.x)),
