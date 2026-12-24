@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { chartsOf, findingsOf, imagesOf, plain, type Chart, type ExhbtDoc } from "./exhbt/blocks";
 import { flowShown, formatOf } from "./exhbt/formats";
 
@@ -32,6 +33,11 @@ export type HomeProject = {
   checked?: false;
   /** Its skills, for the looks whose top shows them (Notebook's rows, Mono's tags; decision 0018). */
   skills?: string[];
+  /**
+   * Its figure already drawn, in place of `figure`: the site's own example, whose graphs the graph engine draws on the
+   * server (/demo, decision 0051). No person's project has it, and without it a page draws exactly what it drew before.
+   */
+  drawn?: ReactNode;
 };
 
 /** The person's skills across the exhbts shown, most used first, then in order (for a look's hero). */

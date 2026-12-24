@@ -1,15 +1,19 @@
 /* The new Home and public pages (decision 0051): the drawing's sizes, spaces and rules, in the site's own tokens. One
-   sheet for the frame and the parts these pages share. What only one page has stands beside that page. Log in and Sign up
-   wear the same frame, so app/globals.css brings this in. Every class starts with front-. */
+   sheet for the frame and the parts these pages share. What only one page has stands beside that page. app/(front)/layout.tsx
+   brings it in, and AuthStyles for Log in and Sign up, so no other page is sent it. Every class starts with front-. */
 @layer components {
   /* ---- the frame ---- */
-  .front {
+  .front,
+  .front-auth {
     --front-wide: 1120px;
     --front-edge: 20px;
     --front-bar: 56px;
+  }
+  .front {
     position: relative;
     display: flex;
     flex-direction: column;
+    min-height: 100svh;
     background: var(--color-surface);
   }
   /* The ground starts at the top of the window and runs under the bar. */
@@ -19,6 +23,10 @@
     inset: 0 0 auto;
     height: min(900px, 100%);
     background: linear-gradient(180deg, color-mix(in srgb, var(--color-mint) 7%, var(--color-surface)), var(--color-surface));
+  }
+  .front[data-ground="mint"]::before {
+    height: 100%;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.18), transparent 60%), var(--color-mint);
   }
   .front-main {
     position: relative;
@@ -47,7 +55,8 @@
     }
   }
   @media (width >= 64rem) {
-    .front {
+    .front,
+    .front-auth {
       --front-edge: 32px;
       --front-bar: 94px;
     }
@@ -56,7 +65,8 @@
     }
   }
   @media (width >= 80rem) {
-    .front {
+    .front,
+    .front-auth {
       --front-edge: 56px;
     }
   }
@@ -74,6 +84,7 @@
     font-weight: 500;
   }
   .front-bar-logo {
+    display: flex;
     margin-right: auto;
     padding-block: 8px;
   }
@@ -127,6 +138,16 @@
   }
   .front-menu a:hover {
     background: rgb(14 15 18 / 0.05);
+  }
+  /* A browser from before popovers opens it while the button, or a link in it, has the focus. */
+  @supports not selector(:popover-open) {
+    .front-menu {
+      position: absolute;
+      display: none;
+    }
+    .front-bar:has(.front-bar-menu:focus, .front-menu :focus) .front-menu {
+      display: block;
+    }
   }
   /* A short window (a phone on its side, a page zoomed in) gives the bar no room, so it scrolls away. */
   @media screen and (height > 500px) {
@@ -191,11 +212,13 @@
     color: var(--color-on-ink);
     text-wrap: balance;
   }
+  .front-foot nav {
+    width: 100%;
+  }
   .front-foot ul {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0 20px;
-    width: 100%;
   }
   .front-foot a {
     display: inline-block;
@@ -217,6 +240,7 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
     color: var(--color-graphite);
+    background: var(--color-surface);
   }
   .front-small a {
     display: inline-block;
@@ -230,8 +254,10 @@
       grid-template-columns: 1fr auto;
       align-items: center;
     }
-    .front-foot ul {
+    .front-foot nav {
       grid-column: 1 / 3;
+    }
+    .front-foot ul {
       display: flex;
       flex-wrap: wrap;
       gap: 0 36px;
@@ -246,8 +272,13 @@
     line-height: 1;
     letter-spacing: -0.04em;
   }
-  .front-h1 > span {
+  .front-h1 span {
     display: block;
+  }
+  @media (width >= 64rem) {
+    .front-h1 span span {
+      display: inline;
+    }
   }
   .front-h1[data-size="home"] {
     padding-bottom: 20px;
@@ -507,11 +538,11 @@
     align-items: center;
     width: max-content;
     max-width: calc(100% - 20px);
-    height: 48px;
+    min-height: 48px;
     margin-inline: auto;
-    padding-inline: 22px;
-    border-radius: var(--radius-full);
-    white-space: nowrap;
+    padding: 6px 22px;
+    border-radius: 1.5rem;
+    text-align: center;
     font-family: var(--font-display);
     font-size: clamp(1.03125rem, 5.2vw, 1.28125rem);
     line-height: 1;
@@ -525,6 +556,7 @@
     color: var(--color-graphite);
   }
   .front-address b {
+    white-space: nowrap;
     font-weight: 600;
     color: var(--color-ink);
   }
@@ -540,8 +572,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 54px;
-    height: 54px;
+    width: 3.375rem;
+    height: 3.375rem;
     border-radius: 50%;
     background: var(--color-mint);
     box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 4.5px rgb(14 15 18 / 0.28);
@@ -580,8 +612,8 @@
     z-index: 1;
   }
   .front-sheet > .front-address + .front-alex {
-    min-height: 128px;
-    padding-top: 72px;
+    min-height: 8rem;
+    padding-top: 4.5rem;
   }
   /* Alex's projects on it: the first across, the others side by side on a laptop. */
   .front-tiles {
@@ -599,16 +631,17 @@
   }
   @media (width >= 64rem) {
     .front-address {
-      height: 60px;
+      min-height: 60px;
       padding-inline: 32px;
+      border-radius: 1.875rem;
       font-size: 1.6875rem;
     }
     .front-alex {
       gap: 20px;
     }
     .front-alex-round {
-      width: 76px;
-      height: 76px;
+      width: 4.75rem;
+      height: 4.75rem;
       font-size: 1.75rem;
     }
     .front-alex-name {
@@ -628,8 +661,8 @@
       top: 18px;
     }
     .front-sheet > .front-address + .front-alex {
-      min-height: 168px;
-      padding-top: 92px;
+      min-height: 10.5rem;
+      padding-top: 5.75rem;
     }
     .front-tiles {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -652,26 +685,43 @@
   }
 
   /* ---- a graph of the example ---- */
-  /* With its words, it is as wide as its box. Without them it is a picture, fitted to its box. */
+  /* It is drawn at two or three widths, and the box shows the widest that fits (ExampleGraph.tsx). With its words
+     it grows a little past the width it was drawn for. Without them it is a picture, fitted to its box. */
   .front-graph {
+    container-type: inline-size;
     min-width: 0;
   }
   .front-graph svg {
-    display: block;
-  }
-  .front-graph[data-plain] svg {
     width: 100%;
     height: auto;
   }
-  .front-graph [data-from="laptop"] {
+  .front-graph[data-plain="full"] :is(.gx-t, .gx-lead, .gx-tick) {
     display: none;
   }
-  @media (width >= 64rem) {
-    .front-graph [data-from="laptop"] {
+  .front-graph [data-from] {
+    display: none;
+  }
+  @container (width >= 480px) {
+    .front-graph [data-from="480"] {
       display: block;
     }
-    .front-graph [data-from="laptop"] ~ [data-from="phone"],
-    .front-graph [data-from="phone"]:has(~ [data-from="laptop"]) {
+    .front-graph [data-to="480"] {
+      display: none;
+    }
+  }
+  @container (width >= 700px) {
+    .front-graph [data-from="700"] {
+      display: block;
+    }
+    .front-graph [data-to="700"] {
+      display: none;
+    }
+  }
+  @container (width >= 1000px) {
+    .front-graph [data-from="1000"] {
+      display: block;
+    }
+    .front-graph [data-to="1000"] {
       display: none;
     }
   }
@@ -681,24 +731,158 @@
     line-height: 1.125rem;
     color: var(--g-muted, var(--color-graphite));
   }
-  /* Today's bars, as a picture with no words. */
-  .front-bars {
+
+  /* ---- today's graph of an example: thin bars, or two dots on a line ---- */
+  .front-chart {
+    --front-chart-bar: 14px;
+    --front-chart-gap: 16px;
+    container-type: inline-size;
     display: grid;
-    align-content: center;
-    gap: 9%;
-    width: 100%;
+    gap: var(--front-chart-gap);
+    font-size: 0.9375rem;
+    line-height: 1.33;
   }
-  .front-bars i {
-    display: block;
-    border-radius: 0 0.3em 0.3em 0;
+  .front-chart[data-plain] {
+    --front-chart-gap: 8%;
+    align-content: center;
+    height: 100%;
+  }
+  .front-chart-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px 10px;
+  }
+  .front-chart b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .front-chart-row i {
+    grid-column: 1 / 3;
+    width: var(--v);
+    height: var(--front-chart-bar);
+    border-radius: 0 4px 4px 0;
     background: var(--chart-soft, var(--color-mint));
   }
-  .front-bars i[data-on] {
+  .front-chart-row[data-on] i {
     background: var(--chart-strong, var(--color-jade));
+  }
+  .front-chart-title {
+    font-weight: 600;
+  }
+  .front-chart-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 18px;
+    margin-top: calc(3px - var(--front-chart-gap));
+    font-size: 0.88em;
+  }
+  .front-chart-key span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .front-chart-key span::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--chart-soft, var(--color-mint));
+  }
+  .front-chart-key span[data-on]::before {
+    background: var(--chart-strong, var(--color-jade));
+  }
+  .front-chart-pair {
+    display: grid;
+    grid-template-columns: 1fr 3.4em;
+    align-items: center;
+  }
+  .front-chart-pair + .front-chart-pair {
+    margin-top: calc(4px - var(--front-chart-gap));
+  }
+  .front-chart[data-plain] .front-chart-pair {
+    grid-template-columns: 1fr;
+  }
+  .front-chart[data-plain] .front-chart-pair + .front-chart-pair {
+    margin-top: 0;
+  }
+  .front-chart-pair > span {
+    grid-column: 1 / 3;
+    margin-bottom: -0.25em;
+    font-size: 0.92em;
+  }
+  .front-chart-pair i {
+    position: relative;
+    height: 1.7em;
+    font-style: normal;
+    background: linear-gradient(var(--color-line), var(--color-line)) 0 50% / 100% 1px no-repeat;
+  }
+  .front-chart-pair i::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: var(--x);
+    width: calc(var(--y) - var(--x));
+    height: 2px;
+    margin-top: -1px;
+    background: var(--chart-soft, var(--color-mint));
+  }
+  .front-chart-pair b {
+    position: absolute;
+    top: 50%;
+    left: var(--x);
+    translate: calc(-100% - 0.8em) -50%;
+    font-size: 0.88em;
+    line-height: 1;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .front-chart-pair b[data-on] {
+    left: var(--y);
+    translate: 0.8em -50%;
+  }
+  .front-chart-pair b::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -1.275em;
+    width: 0.95em;
+    height: 0.95em;
+    margin-top: -0.475em;
+    border-radius: 50%;
+    background: var(--chart-soft, var(--color-mint));
+  }
+  .front-chart-pair b[data-on]::after {
+    right: auto;
+    left: -1.275em;
+    background: var(--chart-strong, var(--color-jade));
+  }
+  .front-chart-pair em {
+    font-style: normal;
+    font-weight: 600;
+    text-align: right;
+  }
+  @container (width >= 27rem) {
+    .front-chart:not([data-plain]) .front-chart-pair {
+      grid-template-columns: 7.4em 1fr 3.4em;
+    }
+    .front-chart-pair > span {
+      grid-column: auto;
+      margin: 0;
+    }
+  }
+  @media (width >= 64rem) {
+    .front-chart {
+      --front-chart-bar: 16px;
+      font-size: 1rem;
+      line-height: 1.375;
+    }
   }
 
   /* ---- a project's steps, until its story is here ---- */
+  /* --front-gut is the room the line has beside the words, and --front-line-at the middle of the line in it. */
   .front-story {
+    --front-gut: 38px;
+    --front-line-at: 11px;
     min-width: 0;
   }
   .front-story-question {
@@ -708,36 +892,14 @@
     letter-spacing: -0.034em;
   }
   .front-steps {
-    position: relative;
     display: grid;
-    gap: 22px;
-    padding: 6px 0 26px 38px;
-  }
-  /* The line runs from the first step on to what was found. */
-  .front-steps::before {
-    content: "";
-    position: absolute;
-    inset: 16px auto 0 9px;
-    width: 4px;
-    border-radius: 2px;
-    background: var(--color-jade);
   }
   .front-steps li {
     position: relative;
+    padding: 0 0 22px var(--front-gut);
     font-size: 1.125rem;
     line-height: 1.5rem;
     font-weight: 600;
-  }
-  .front-steps li::before {
-    content: "";
-    position: absolute;
-    left: -35px;
-    top: 4px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    border: 3px solid var(--color-jade);
-    background: var(--color-surface);
   }
   .front-steps li span {
     display: block;
@@ -746,6 +908,49 @@
     font-weight: 400;
     color: var(--color-graphite);
   }
+  /* The line runs down from the first step's mark, past every other, and turns into the last bar under what was found. */
+  .front-steps li::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--front-line-at) - 2px);
+    width: 4px;
+    background: var(--color-jade);
+  }
+  .front-steps li:first-child::after {
+    top: 0.75rem;
+  }
+  .front-steps li::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    left: calc(var(--front-line-at) - 8px);
+    top: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 3px solid var(--color-jade);
+    background: var(--color-surface);
+  }
+  .front-land {
+    position: relative;
+    padding: 4px 0 0 var(--front-gut);
+  }
+  .front-land::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    bottom: calc(14px / 2 - 2px);
+    left: calc(var(--front-line-at) - 2px);
+    width: calc(var(--front-gut) - var(--front-line-at) + 2px);
+    border: solid var(--color-jade);
+    border-width: 0 0 4px 4px;
+    border-bottom-left-radius: 26px;
+  }
+  .front-land:has(.front-chart-pair)::before {
+    bottom: calc(1.7em * 0.9375 / 2 - 2px);
+  }
   .front-found {
     margin-bottom: 14px;
     font-size: 1.6875rem;
@@ -753,16 +958,15 @@
     letter-spacing: -0.034em;
   }
   @media (width >= 64rem) {
-    .front-steps {
-      gap: 28px;
-      padding-left: 46px;
+    .front-story {
+      --front-gut: 46px;
     }
     .front-steps li {
+      padding-bottom: 28px;
       font-size: 1.3125rem;
       line-height: 1.75rem;
     }
     .front-steps li::before {
-      left: -43px;
       top: 6px;
     }
     .front-steps li span {
@@ -773,6 +977,12 @@
     .front-found {
       font-size: 2.375rem;
       line-height: 2.5rem;
+    }
+    .front-land::before {
+      bottom: calc(16px / 2 - 2px);
+    }
+    .front-land:has(.front-chart-pair)::before {
+      bottom: calc(1.7em / 2 - 2px);
     }
   }
 
@@ -825,8 +1035,22 @@
     }
     .front-auth-found {
       display: block;
-      max-width: 560px;
       padding-top: 18px;
+    }
+    /* Clear of the card, on a small laptop too. */
+    .front-auth-behind :is(.front-alex, .front-auth-found p) {
+      max-width: calc(100% - 470px);
+    }
+    .front-auth-found .front-chart {
+      max-width: calc(100% - 470px);
+      margin-top: 32px;
+    }
+    /* The drawing keeps room over its marks for words that are left out here. */
+    .front-auth-found .front-graph {
+      margin-top: -44px;
+    }
+    .front-auth-found p {
+      margin-bottom: 14px;
       font-family: var(--font-display);
       font-size: 2.625rem;
       line-height: 2.875rem;
@@ -861,15 +1085,31 @@
     .front-bar-menu i,
     .front-bar-menu i::before,
     .front-qs summary i::before,
-    .front-qs summary i::after {
+    .front-qs summary i::after,
+    .front-steps li::after,
+    .front-chart i::before,
+    .front-chart-key span::before,
+    .front-chart-pair b::after {
       background: CanvasText;
+    }
+    /* Outlined and filled, where the two shades are lost. */
+    .front-chart-row i {
+      border: 1px solid CanvasText;
+      background: Canvas;
+    }
+    .front-chart-row[data-on] i,
+    .front-chart-key span[data-on]::before,
+    .front-chart-pair b[data-on]::after {
+      background: Highlight;
     }
   }
   @media print {
     .front {
       --front-edge: 0px;
+      min-height: 0;
     }
     .front::before,
+    .front-menu,
     .front-bar-links,
     .front-bar-in,
     .front-bar-menu,
@@ -931,7 +1171,8 @@
       break-inside: avoid;
     }
     .front-graph,
-    .front-bars,
+    .front-chart,
+    .front-steps,
     .front-alex-round {
       print-color-adjust: exact;
       -webkit-print-color-adjust: exact;

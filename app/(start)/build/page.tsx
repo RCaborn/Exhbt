@@ -7,6 +7,7 @@ import { canView } from "@/lib/access";
 import { fitAim } from "@/lib/aim";
 import { getCurrentUser, type SessionUser } from "@/lib/auth";
 import { googleLoginOffered } from "@/lib/google-login-server";
+import { GIVEN } from "@/lib/start/given";
 import { inAppBrowser } from "@/lib/start/in-app";
 import { KEEP_KEY } from "@/lib/start/keep";
 import { startAccount } from "@/lib/start-account";
@@ -29,9 +30,10 @@ export async function generateViewport(): Promise<Viewport> {
 
 /**
  * Runs before anything is drawn. A browser that holds a copy of the answers may open on another screen than the first,
- * so nothing shows until the page has read it. Should its script never arrive, the first screen shows after all.
+ * so nothing shows until the page has read it, or has read a name typed on Home (lib/start/given.ts). Should its script
+ * never arrive, the first screen shows after all.
  */
-const WAIT = `try{if(localStorage.getItem(${JSON.stringify(KEEP_KEY)})){var s=document.createElement("style");s.id="start-waits";s.textContent=".start{visibility:hidden}";document.head.appendChild(s);setTimeout(function(){s.remove()},8000)}}catch(e){}`;
+const WAIT = `try{if(location.hash.startsWith(${JSON.stringify(GIVEN)})||localStorage.getItem(${JSON.stringify(KEEP_KEY)})){var s=document.createElement("style");s.id="start-waits";s.textContent=".start{visibility:hidden}";document.head.appendChild(s);setTimeout(function(){s.remove()},8000)}}catch(e){}`;
 
 /**
  * The start (decision 0045), for anyone, signed in or not. It redirects nobody: what somebody has begun is in their
