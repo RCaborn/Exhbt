@@ -2,10 +2,11 @@
 
 ## Changed since the shapes
 
-No signature has changed. Three things behave differently, and only the third touches a form:
+No signature has changed. Four things behave differently:
 
 - An offer now reaches the model. `offers.ts` lists them as `O1 <file>: <says>`, three a table and eight a project at most, and none for a table code made itself. The answer names one in `file.form`, and `graphOf` draws it.
 - `fromCopied` is asked in the order of the list, before the plain rows are shown. The first graph that stands is taken.
+- `keeps` also empties each measured column in turn, as a person can in the editor. Your `facts`, `own`, `speak` and `table` must live through a picture with no rows. If `draw` can't, the page says there is nothing to draw.
 - `a.title` in `means(g, a)` is always the title standing on the graph, yours or theirs. A graph under a title of code's own has `origin: "code"`, and the student is asked what it shows.
 
 ## The short of it

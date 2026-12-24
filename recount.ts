@@ -41,7 +41,7 @@ function formAgain(g: Checked): Checked {
   return { ...g, recipe: { ...rest, origin: "code", title: t.words, ...(strongs.length ? { strongs } : {}), facts: ties.facts, stated: [] } };
 }
 export function recounted(g: Checked): Checked {
-  if (formOf(g.recipe.form)) return formAgain(g);
+  if (formOf(g.recipe.form)) try { return formAgain(g); } catch { return g; } // Every cell of a column emptied: the page says there is nothing to draw.
   const data = g.data ?? (g.recipe.data && "in" in g.recipe.data ? g.recipe.data.in : undefined); if (!data) return g; const names = data.cols.map((c) => c.name), col = (n?: string) => data.cols.find((c) => c.name === n);
   const cells = g.recipe.facts.map((f): Fact => {
     // A share of a whole, or what some of its parts come to, is added up again from the rows.
