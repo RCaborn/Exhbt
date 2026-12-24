@@ -27,6 +27,12 @@ export const TABLES: Record<string, Try> = {
   /* Stata, with its last heading empty */
   stata: { rows: [["price", "Coef.", "Std. Err.", "t", "P>|t|", "[95% Conf.", "Interval]"], ["bedrooms", 21.4, 5.9, 3.63, 0, 9.8, 33], ["garden", 8.2, 6.6, 1.24, 0.215, -4.8, 21.2], ["main_road", -17.9, 5.1, -3.51, 0.001, -27.9, -7.9], ["flood_zone", -30.6, 9.4, -3.26, 0.001, -49.1, -12.1], ["_cons", 142, 14, 10.1, 0, 114.4, 169.6]],
     report: "# What moves a house price\n\nBeing in a flood zone took £31,000 off the price (95% CI £12,000 to £49,000), more than a main road did.", title: "A flood zone took £31,000 off a house's price", strong: ["flood_zone"], measure: "Change in price, £ thousand" },
+  /* a review of 24 studies, whose names can't all be printed, one of them so small that it could be almost anything */
+  long: { rows: [["Author", "Year", "n", "SMD", "95% CI lower", "95% CI upper"], ...["Ames", "Birch", "Birch", "Chao", "Dunn", "Eze", "Faro", "Gale", "Hale", "Ito", "Jory", "Kerr", "Lunt", "Mori", "Nash", "Orme", "Pike", "Quin", "Rhee", "Shaw", "Toth", "Udall", "Vane", "West"].map((a, i) => { const n = i === 4 ? 9 : Math.round(20 + rnd() * rnd() * 400), se = 2 / Math.sqrt(n) * (i === 4 ? 2.6 : 1), v = -0.31 + bell() * se * 0.8 + bell() * 0.1; return [a, 1998 + i, n, v.toFixed(2), (v - 1.96 * se).toFixed(2), (v + 1.96 * se).toFixed(2)]; }), ["Overall", "", 3011, "-0.31", "-0.40", "-0.22"]],
+    report: "# Does gardening help low mood?\n\nAcross 24 studies gardening lowered depression scores by 0.31 standard deviations (95% CI 0.22 to 0.40).", title: "Across 24 studies, gardening lowered depression scores", measure: "Difference in depression score", rowIs: "study", rowsAre: "studies" },
+  /* plus or minus inside the cell, for shares in per cent, and two groups to each name */
+  poll: { rows: [["Question", "Group", "Said yes (95% CI)"], ["Closes on Sundays", "Traders", "31% ± 6"], ["Closes on Sundays", "Shoppers", "54% ± 4"], ["Car-free street", "Traders", "44% ± 6"], ["Car-free street", "Shoppers", "71% ± 4"]],
+    report: "# Two sides of the market\n\nI asked 260 traders and 610 shoppers. A car-free street had 71% of shoppers behind it and 44% of traders.", title: "71% of shoppers wanted a car-free street, and 44% of traders", strong: ["Car-free street, Shoppers", "Car-free street, Traders"], measure: "Said yes", rowIs: "answer", rowsAre: "answers" },
 };
 /** Tables that look a little like it and aren't. */
 export const NOT: Record<string, (string | number)[][]> = {
