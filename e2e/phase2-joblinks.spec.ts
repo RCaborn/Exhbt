@@ -357,7 +357,7 @@ test.describe("job link pages", () => {
       await page.request.get(`/dev/pages?set=${set}`, { maxRedirects: 0 });
       await page.goto("/job-links/new");
       await expect(page.getByTestId("upgrade-prompt")).toContainText("Links for each job come with Max.");
-      await expect(page.locator("main")).toContainText(`of your projects that fit it best, ${says}`);
+      await expect(page.getByRole("main")).toContainText(`of your projects that fit it best, ${says}`);
       await expect(page.getByLabel("Company", { exact: true })).toHaveCount(0);
     }
   });
