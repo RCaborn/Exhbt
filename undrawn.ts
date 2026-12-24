@@ -39,16 +39,18 @@ function own(t: Table, rows: Set<number>): string {
   const names = [...rows].map((i) => c.raw[i]?.trim().toLowerCase()); return names.every(Boolean) && new Set(names).size === names.length ? single(w) || w : "";
 }
 const TIMED = /\b(?:time|day|week|month|year|hour|minute|second|date)s?\b/i;
-/** The part of the file these numbers are about, in words that follow what a row is: "93 readings from 2,400 s on". */
-export function onlySaid(b: Behind, t: Table): string | undefined {
+/** The part of the file these numbers are about, in words that follow what a row is: "93 readings from 2,400 s on". `unit` is the measure's, for a column that has none of its own. */
+export function onlySaid(b: Behind, t: Table, unit?: string): string | undefined {
   const cs = b.only ? conditions(b.only, t.cols.map((c) => c.name)) : null; if (!cs?.length) return undefined;
   const out = cs.map((c) => {
-    const g = t.cols.find((q) => q.name === c.col); if (!g) return ""; const n = low(heading(t, g)), num = g.type === "date" ? dayText(Date.parse(c.value) / 864e5, g.grain ?? "day") : bare(c.value) ? withUnit(plainNumber(Number(c.value), (c.value.split(".")[1] ?? "").length), g.unit) : spaced(c.value), named = g.type !== "date" && bare(c.value) ? `${n} ${num}` : num, timed = g.type === "date" || g.type === "order" || TIMED.test(g.name);
+    const g = t.cols.find((q) => q.name === c.col); if (!g) return ""; const n = low(heading(t, g)), write = (u?: string) => withUnit(plainNumber(Number(c.value), (c.value.split(".")[1] ?? "").length), u), num = g.type === "date" ? dayText(Date.parse(c.value) / 864e5, g.grain ?? "day") : bare(c.value) ? write(g.unit) : spaced(c.value), named = g.type !== "date" && bare(c.value) ? `${n} ${num}` : num, timed = g.type === "date" || g.type === "order" || TIMED.test(g.name);
     // "interpreter = no" is the visits without one.
     const yes = /^(?:y|yes|true)$/i.test(c.value), no = /^(?:n|no|false)$/i.test(c.value); if (yes || no) return `${yes === (c.op === "=") ? "with" : "without"} ${n}`;
     // A column of noughts and ones is a mark somebody made against a row, so its heading is quoted: 282 clips marked "New".
     if (c.op === "=" && /^[01]$/.test(c.value) && g.levels?.length === 2 && g.levels.every((l) => /^[01]$/.test(l))) return `${c.value === "1" ? "" : "not "}marked "${spaced(g.name)}"`;
-    if (c.op === "!=") return `without ${named}`; if (c.op === "=") return bare(c.value) || g.type === "date" ? `at ${named}` : `for ${num}`;
+    // One reading by its size: "without the £1,204 basket", or "without the height of 97 cm". A run or a week is called by its number: "without run 3".
+    if (c.op === "!=") { const u = g.unit ?? unit; return !b.y.includes(g.name) || !bare(c.value) ? `without ${named}` : /^[£$€]$/.test(u ?? "") ? `without the ${write(u)} ${n}` : `without the ${n} of ${write(u)}`; }
+    if (c.op === "=") return bare(c.value) || g.type === "date" ? `at ${named}` : `for ${num}`;
     return timed && c.op === ">=" ? `from ${num} on` : timed && c.op === "<=" ? `up to ${num}` : `with ${n} ${({ "<": "under", "<=": "up to", ">": "over", ">=": "from" } as const)[c.op]} ${num}`;
   }).filter(Boolean);
   return out.length ? out.join(", ") : undefined;
@@ -102,9 +104,9 @@ export function workedOut(b: Behind, t: Table, c: Copied, measure: string, thing
   const avg = ys.map((q) => /^the average "(.+)" for each (.+?), (.+) and (.+)$/.exec(q.made ?? "")), fold = t.notes.map((n) => FOLDED.exec(n)).find(Boolean);
   if (avg.length && avg.every(Boolean)) out.push(`Each mark is one ${avg[0]![2]}'s average "${avg[0]![1]}", ${[...new Set(ys.map((q, k) => (/ after$/.test(q.name) ? avg[k]![4]! : avg[k]![3]!)))].join(" or ")}.`);
   else if (fold && ys.every((q) => !q.made)) out.push(`Each mark is the average of one ${fold[1]}'s ${fold[2]}.`);
-  else for (const q of ys) if (q.made && !b.cut) out.push(b.yes ? `${part} counts the ${many(who)} ${made(q).replace(/^yes /, "")}.` : `${cap(measure)} is ${made(q)}.`);
+  else for (const q of ys) if (q.made && !b.cut) out.push(b.yes ? `"${part}" counts the ${many(who)} ${made(q).replace(/^yes /, "")}.` : `${cap(measure)} is ${made(q)}.`);
   // Several answers under one name, or one answer under another name.
-  const y = ys[0], name = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); if (b.yes && y && !y.made && (b.yes.length > 1 || !/^(?:y|yes|true|1)$/i.test(b.yes[0]!) && name(b.yes[0]!) !== name(part))) out.push(`${part} counts ${listed(b.yes.map((l) => `"${l}"`))}${b.yes.length > 1 ? "" : ` under "${spaced(y.name).slice(0, 60)}"`}.`);
+  const y = ys[0], name = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); if (b.yes && y && !y.made && (b.yes.length > 1 || !/^(?:y|yes|true|1)$/i.test(b.yes[0]!) && name(b.yes[0]!) !== name(part))) out.push(`"${part}" counts ${listed(b.yes.map((l) => `"${l}"`))}${b.yes.length > 1 ? "" : ` under "${spaced(y.name).slice(0, 60)}"`}.`);
   for (const q of [b.rows, b.across]) if (q?.kind === "ranges") { const x = at(q.col); if (x?.made && !b.y.includes(q.col)) out.push(`${cap(c.acrossName && q === b.across ? c.acrossName : heading(t, x))} is ${made(x)}.`); }
   // A time that names the end of its stretch, or the nearest reading's place, says so: 07:00 is mostly the hour that starts then.
   for (const q of [b.rows, b.across]) if (q?.kind === "levels" && at(q.col)?.odds !== undefined) { if (/, (?:up to|before) each time$/.test(q.col)) out.push("Each time covers the readings up to it."); else if (/, to the nearest$/.test(q.col)) out.push("Each reading is counted at the nearest time."); }

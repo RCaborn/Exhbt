@@ -18,7 +18,9 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   // A small strip prints its ticks' numbers, so where there is room its title says what they are.
   const midOf = (k: number) => { const f = r.facts.find((q) => q.id === r.minis[k]?.fact), w = r.facts.find((q) => q.id === f?.parts?.[0])?.kind ?? f?.kind; return ["marks", "nothing"].includes(r.minis[k]!.form) && (w === "mean" || w === "median") ? `<span data-mid> (${w === "mean" ? "average" : "median"})</span>` : ""; };
   let minis = r.minis.map((m, k) => { const c = miniOf(g, k); return c ? `<div class="gx-mini"><h4>${esc(fill(m.title, r))}${midOf(k)}</h4><div class="gx-plot" data-mini="${k}" tabindex="0">${widths.map((w) => at(c, w < 480 ? w : (w - 30) / (r.minis.length > 1 ? 2 : 1), `m${k}`, {}, w < 480 ? "phone" : w < 640 ? "mid" : "wide")).join("")}</div></div>` : ""; }).join("");
-  const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${r.from.part ? `, ${r.from.part}` : ""}` : r.from.part ? `the ${r.from.part}` : "the write-up"}.`;
+  // "Table of daylight in the model" has no number, and "report.md, table of" is no place. A sheet called 2025 says that it is a sheet.
+  const place = /^(?:table|figure) (?:of|for|showing|shows|with|to|on|by|in|from|below|above)$/i.test(r.from.part ?? "") ? "" : r.from.kind === "sheet" && r.from.part && !/\p{L}/u.test(r.from.part) ? `sheet ${r.from.part}` : r.from.part;
+  const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : place ? `the ${place}` : "the write-up"}.`;
   const spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map(stop);
   // Rows left out are said where they can be seen. Where the rows came from and how a column was worked out wait behind one press.
   const notes = (r.notes ?? []).filter((t) => !/^The line leaves out/.test(t)), seen1 = notes.filter((t) => SEEN.test(t) && !/worked out/.test(t) && !SUMS.test(t)), wide = drawings[widths.length - 1];
@@ -28,17 +30,19 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   // A gap that could be chance is said in view whatever else has to go. The drawing says it itself where the recipe does (`unclear`).
   const test = (r.tested ?? "").replace(/^(?:We|I) tested /, ""), chance = r.unclear ? "" : test.split(/[;.]\s+/).at(-1)!.match(UNSURE)?.input ?? "", must = countWords(chance);
   const title = typeset(glue(fill(r.title, r))), last = (k: number) => k % widths.length === widths.length - 1, total = () => must + countWords(`${title} ${r.minis.map((m) => fill(m.title, r)).join(" ")} ${footed()} ${drawings.filter((_, k) => last(k)).map((d) => d.svg).join(" ")} How the data was read`);
-  const tests = [...new Set([r.tested ?? "", ...(chance ? [chance] : sentences(test))])].filter(Boolean), whatsOf = (all: readonly string[]) => (all.some((t) => /^(?:Small dots|Dots) are the \d/.test(t)) ? [""] : [...new Set([each(g, n), each(g, n, true), ...(spare(g) ? [""] : [])])]); let whats = whatsOf(spelt), least = whats.at(-1)!;
+  const tests = [...new Set([r.tested ?? "", ...(chance ? [chance] : sentences(test))])].filter(Boolean), whatsOf = (all: readonly string[]) => (all.some((t) => /^(?:Small dots|Dots) are the \d/.test(t)) ? [""] : [...new Set([each(g, n), each(g, n, true), each(g, n, "least"), ...(spare(g) ? [""] : [])])]); let whats = whatsOf(spelt), least = whats.at(-1)!;
   let rest = total(); const told = (minis.match(/data-mid/g) ?? []).length; if (told && rest + told + countWords(least) <= PLOT_LIMITS.seenWords) rest += told;
   else if (told) { const mids = [...minis.matchAll(/<span data-mid> \((\w+)\)<\/span>/g)].map((q) => q[1]); if (mids.length) { minis = minis.replace(/<span data-mid>.*?<\/span>/g, ""); more.splice(1, 0, `Ticks in the small graph${mids.length > 1 ? "s" : ""} are ${mids[0] === "average" ? "averages" : "medians"}.`); rest = total(); } }
   // The counts beside a column of percentages, and a note that says only what the page has already, wait for the press before a line about the scale does.
-  if ((r.form === "shares" || r.small || isSided(r)) && rest + countWords(least) > PLOT_LIMITS.seenWords) { const spare = drawings.splice(widths.length); drawings.length = 0; plots = widths.map((w) => at(g, w, "a", { brief: true })).join(""); drawings.push(...spare); brief = true; if (isSided(r)) more.push(...new Set(drawings[widths.length - 1]!.scene.asides)); rest = total(); }
+  // Where a dozen of them would push the line about the test out of view altogether, and without them it stays, they wait too.
+  const stays = (now: number) => tests.some((t) => now - must + countWords(`${least} ${t}`) <= PLOT_LIMITS.seenWords), crowd = r.form !== "shares" || !tests.length || stays(rest) ? 0 : (drawings[widths.length - 1]!.svg.match(/>\d[\d,]* of \d[\d,]*</g) ?? []).length;
+  if ((r.form === "shares" || r.small || isSided(r)) && rest + countWords(least) > PLOT_LIMITS.seenWords || crowd && stays(rest - crowd)) { const spare = drawings.splice(widths.length); drawings.length = 0; plots = widths.map((w) => at(g, w, "a", { brief: true })).join(""); drawings.push(...spare); brief = true; if (isSided(r)) more.push(...new Set(drawings[widths.length - 1]!.scene.asides)); rest = total(); }
   // What the marks mean is the last of these to go, so nobody is left with a thick line and no word on it.
   let few = 0; while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; const all = fewer(spelt, few); lines = all.join(" "); whats = whatsOf(all); least = whats.at(-1)!; rest = total(); }
   const kept1 = fewer(spelt, few); if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0; else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
   const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: "", w }))).find((q) => rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least }, what = fit.w, seenTest = fit.t; if (!what && whats[0]) more.unshift(counts(g, n));
   // "64 students." over the graph and "64 students, 32 per group." under it are one thing said twice.
-  const n1 = /^<p class="gx-each">(\d[\d,]* [a-z][^.,<]*)\.<\/p>$/i.exec(what)?.[1]?.toLowerCase(), over = n1 && seenTest.replace(/^(?:We|I) tested /, "").toLowerCase().startsWith(n1) ? "" : what;
+  const n1 = /^<p class="gx-each">(\d[\d,]* [a-z][^.,<]*?)(?: shown)?\.<\/p>$/i.exec(what)?.[1]?.toLowerCase(), over = n1 && seenTest.replace(/^(?:We|I) tested /, "").toLowerCase().startsWith(n1) ? "" : what;
   // What is in view isn't said again behind the press.
   const unsaid = seenTest === r.tested ? "" : seenTest === chance && chance ? test.slice(0, -chance.length) : seenTest && test.startsWith(seenTest) ? test.slice(seenTest.length) : test; if (/\w/.test(unsaid)) more.unshift(cap(unsaid.replace(/^[;.,\s]+|[;,\s]+$/g, "")));
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}${o.live ? " data-live" : ""}>
@@ -78,4 +82,4 @@ const SEEN = /(?:is|are|was|were)? left out|\bonly$|drawn at|^The \d+ include |\
 const SUMS = /^(?:The|\d+) "(?:grand |sub ?)?(?:total|all|sum|overall)[^"]*" rows? /i;
 const stop = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 /** One short line on what a mark is, so nobody has to guess. */
-const each = (g: Checked, n: number, short = false): string => { const t = counts(g, n, short); return t ? `<p class="gx-each">${esc(t)}</p>` : ""; };
+const each = (g: Checked, n: number, short: boolean | "least" = false): string => { const t = counts(g, n, short); return t ? `<p class="gx-each">${esc(t)}</p>` : ""; };

@@ -23,14 +23,14 @@ export function leftAxis(s: Scene, y: Scale, ts: Tick[], left: number, right: nu
   }
   if (s.words && name) s.write("ground", nameRows(s, name).map((text) => ({ text, size: z, tone: "muted" as const })), 0, top);
 }
-export function footAxis(s: Scene, x: Scale, ts: Tick[], foot: number, left: number, right: number, name: string, o: { grid?: number; gap?: number } = {}) {
+export function footAxis(s: Scene, x: Scale, ts: Tick[], foot: number, left: number, right: number, name: string, o: { grid?: number; gap?: number; /** Filled with the numbers that had room. */ shown?: number[] } = {}) {
   const z = tickSize(s), gap = o.gap ?? 6;
   let reach = -Infinity;
   for (const t of ts) {
     const at = x(t.v), w = s.m(t.text, z, "r"), cx = Math.max(w / 2, Math.min(s.w - w / 2, at));
     if (o.grid !== undefined) s.line("ground", `M${r1(at)} ${r1(o.grid)}V${r1(foot)}`, "gx-grid");
     s.line("ground", `M${r1(at)} ${r1(foot + gap)}v5`, "gx-tick");
-    if (s.words && t.text && cx - w / 2 > reach + 9) { s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], cx, foot + gap + 7, "middle"); reach = cx + w / 2; }
+    if (s.words && t.text && cx - w / 2 > reach + 9) { s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], cx, foot + gap + 7, "middle"); reach = cx + w / 2; o.shown?.push(t.v); }
   }
   if (s.words && name) { const n = wrap(name, right, z, "r", s.m); s.write("ground", n.map((text) => ({ text, size: z, tone: "muted" as const })), right, foot + gap + 7 + z * 1.4, "end"); return foot + gap + 7 + z * 1.4 + n.length * z * 1.24; }
   return foot + gap + 7 + z * 1.3;

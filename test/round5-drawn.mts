@@ -154,7 +154,7 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
   const bad: string[] = [];
   for (const w of [340, 640, 720]) {
     const L = at(G.s16!, w), T = words(L).map((t) => t.t), ticks1 = T.filter((t) => /^\d+%$/.test(t)).map((t) => parseFloat(t)); for (const c of ["96 of 3,204", "71 of 6,480", "22 of 1,130", "4 of 5,012"]) if (!T.join(" ").includes(c)) bad.push(`s16 at ${w}: no "${c}"`);
-    if (!L.said.some((t) => /scale ends at [45]%/.test(t)) || Math.max(...ticks1) > 5) bad.push(`s16 at ${w}: the scale runs to ${Math.max(...ticks1)}%: ${L.said.join(". ")}`);
+    /* The axis prints its own end, so no line under the graph says it a second time. */ if (![4, 5].includes(Math.max(...ticks1)) || L.said.some((t) => /scale ends/.test(t))) bad.push(`s16 at ${w}: the scale runs to ${Math.max(...ticks1)}%: ${L.said.join(". ")}`);
     const each = at(G.s17!, w), open = (each.svg.match(/<circle class="gx-open"/g) ?? []).length; if (each.hits.x.length !== 35 || open !== 17) bad.push(`s17 at ${w}: ${each.hits.x.length} dots, ${open} of them open, for 12, 12 and 11 testers`);
     const t17 = acrossPage(words(each)); if (!/\b9 of 12\b/.test(t17) || !/\b3 of 12\b/.test(t17) || !/\b6 of 11\b/.test(t17)) bad.push(`s17 at ${w}: ${t17}`);
   }

@@ -35,7 +35,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const lines = every.filter((l) => l.at.some((q) => q.v !== null)), many = lines.length > 1, col = (k: number) => every.find((l) => l.k === k)!.col, steps = [...new Set(every.flatMap((l) => l.at.map((q) => q.x)))].sort((a, b) => a - b), lvl = (i: number) => by?.v?.[i] ?? -1, lvlOf = (i: number) => every.find((l) => l.at.some((q) => q.i === i))!.k;
 
   // A line on its own is named by the title or by its scale. Where neither says it, the words behind the press do.
-  if (by?.levels?.length === 1) { const own = g.called(by.levels[0]!, by.name), seen = `${g.words(r.title)} ${g.name(r.y[0]!)} ${g.words(r.note)} ${r.tested ?? ""}`.toLowerCase(); if (!own.toLowerCase().split(/[^\p{L}\d]+/u).filter((w) => w.length > 2).every((w) => seen.includes(w.replace(/s$/, "")))) s.asides.push(`The line is ${own}`); }
+  if (by?.levels?.length === 1) { const own = g.called(by.levels[0]!, by.name), seen = `${g.words(r.title)} ${g.name(r.y[0]!)} ${g.words(r.note)} ${r.tested ?? ""}`.toLowerCase(); if (!own.toLowerCase().split(/[^\p{L}\d]+/u).filter((w) => w.length > 2).every((w) => seen.includes(w.replace(/s$/, "")))) s.asides.push(`The line is "${own}"`); }
 
   // Who is strong: the one or two the recipe names, or else whoever the marked number is about. Where two are compared the other is drawn in the lighter shade, and the rest are quiet.
   const chosen = by ? g.leads() : r.strongs?.length || r.strong !== undefined ? every.filter((l) => (r.strongs ?? [r.strong ?? ""]).some((w) => w && [l.name, l.col].some((n) => n.toLowerCase() === w.toLowerCase()))).map((l) => l.k) : null, told = chosen && (chosen.length || r.strong === "" || !r.strongs?.length) ? chosen.filter((k) => lines.some((l) => l.k === k)) : null;
