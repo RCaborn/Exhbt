@@ -325,6 +325,13 @@
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
+  /* A reader's own colours have a pair for this, and the ink of that pair can't be read without its paper. */
+  @media (forced-colors: active) {
+    .front mark {
+      background: Mark;
+      color: MarkText;
+    }
+  }
   @media (width >= 64rem) {
     .front-h1 {
       padding: 30px 0 44px;

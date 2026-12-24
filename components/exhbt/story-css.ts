@@ -30,6 +30,9 @@ export const STORY_CSS = `
 .st-part .st-d{padding:0 0 12px var(--gut)}
 .st-mine{display:inline-block;padding:0 .55em;font-size:.8125rem;font-weight:600;line-height:1.5;border-radius:var(--corner);background:var(--xp-highlight,var(--st-pen));color:var(--xp-highlight-ink,inherit)}
 
+/* The site's own sheet sets a size, a line and a colour on every paragraph. On a screen a story's are set by where they stand, as drawn. */
+@media screen{:where(.st:not([data-story=tile]) :is(.st-s,.st-d>p,.st-next),.st-why .st-d>p){font-size:inherit;line-height:inherit;color:inherit}}
+
 [data-story] summary{display:block;list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 [data-story] summary::-webkit-details-marker{display:none}
 [data-story] summary:focus-visible{outline:0;box-shadow:none}
@@ -46,7 +49,8 @@ export const STORY_CSS = `
 .st-turn::before{top:calc(var(--turn) - 1px)}
 [data-story] .st-t{display:flex;align-items:center}
 .st-t{position:relative;min-height:var(--turn);padding:0 0 0 var(--say);${HEAD};font-size:calc(1.375rem*var(--dk));line-height:1.18;letter-spacing:calc(${TRACK}*.7)}
-.st-bend{position:absolute;left:var(--x);top:0;height:var(--turn);width:auto;overflow:visible}
+/* Its box starts on a whole pixel, at the line's own edge, and the drawing half a line in. On a half the browser would round it, a step to one side. */
+.st-bend{position:absolute;left:calc(var(--x) - var(--lw)/2);top:0;height:var(--turn);width:auto;padding-left:calc(var(--lw)/2);overflow:visible}
 .st-bend path{fill:none;stroke:var(--line);stroke-width:var(--lw);vector-effect:non-scaling-stroke}
 .st-turn .st-d{padding:4px 0 14px var(--say)}
 
@@ -146,7 +150,8 @@ export const STORY_CSS = `
 @supports (interpolate-size:allow-keywords){[data-story]{interpolate-size:allow-keywords}[data-story] details::details-content{height:0;overflow:clip;transition:height .24s cubic-bezier(.2,.7,.2,1),content-visibility .24s allow-discrete}[data-story] details[open]::details-content{height:auto}}
 @media (prefers-reduced-motion:reduce){[data-story] *,[data-story] *::before,[data-story] *::after,[data-story] details::details-content{transition:none!important}}
 @media (prefers-contrast:more){.st-in{--line:var(--st-line-more)}}
-@media (forced-colors:active){.st-in{--line:CanvasText}.st-in :is(.st-bead,.st-part,.st-turn,.st-end,.st-end b,.st-come,.st-come b,.st-also,.st-next i,.st-next b,.st-fall,.st-bend){forced-color-adjust:none}}
+/* The line keeps its shape in the reader's own colours. Only what is drawn opts out: words inside anything that did would keep the look's ink, on black. */
+@media (forced-colors:active){.st-in{--line:CanvasText}.st-in :is(.st-bead,.st-end,.st-end b,.st-come,.st-come b,.st-next i,.st-next b,.st-fall,.st-bend),.st-in :is(.st-part,.st-turn,.st-also)::before{forced-color-adjust:none}.st-hl{background:Mark;color:MarkText}}
 
 @media print{
 [data-story] *,[data-story] *::before,[data-story] *::after,[data-story] details::details-content{transition:none!important}

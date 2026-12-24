@@ -8,7 +8,7 @@ import { newImageSection, newSection, roomFor } from "../lib/exhbt/sections";
 import { ALL_THEMES, PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { labelOf } from "../components/exhbt-editor/labels";
 import { HYSTERESIS, makePlan, orderWith, placeAt, pointFor, rowsInfo, type Box } from "../components/exhbt-editor/drag/plan";
-import { docNow, finger, frame, freshName, grip, offered, openDoc, openTiming, pageOrder, plusClashes, READY, SAMPLES, toolbarClashes, typeIn, waitLive, waitReady } from "./page-editor";
+import { docNow, finger, frame, freshName, grip, gripBox, offered, openDoc, openTiming, pageOrder, plusClashes, READY, SAMPLES, toolbarClashes, typeIn, waitLive, waitReady } from "./page-editor";
 import { expectHighShadow } from "./helpers";
 import { uniqueBytes } from "./unique-bytes";
 import { sampleDoc } from "./page-editor";
@@ -91,7 +91,7 @@ const styled = (page: Page) => page.locator(FRAMES).evaluateAll((els) => els.fil
 /** Presses the mouse on a section's grip and moves past the 6px threshold. Returns where the pointer is. */
 async function pickUp(page: Page, id: string) {
   await frame(page, id).hover();
-  const g = (await grip(page, id).boundingBox())!;
+  const g = await gripBox(page, id);
   const at = { x: g.x + g.width / 2, y: g.y + g.height / 2 };
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
@@ -753,7 +753,7 @@ test.describe("dragging with a mouse", () => {
       await frame(page, id).scrollIntoViewIfNeeded();
       const before = await drawn(page);
       await frame(page, id).hover();
-      const g = (await grip(page, id).boundingBox())!;
+      const g = await gripBox(page, id);
       await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
       await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
       await page.mouse.down();
@@ -1982,7 +1982,7 @@ test.describe("by touch", () => {
     // The grip sits above the section's corner: brought to the middle of the screen, clear of the top bar.
     await grip(page, id).evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(300);
-    const g = (await grip(page, id).boundingBox())!;
+    const g = await gripBox(page, id);
     const at = { x: g.x + g.width / 2, y: g.y + g.height / 2 };
     await touch.down(at.x, at.y);
     await touch.slide(at, { x: at.x, y: at.y + 120 }, 5);
@@ -1996,7 +1996,7 @@ test.describe("by touch", () => {
     // page scrolls itself under the finger, and the place read here would be old by the time the finger lifts.
     const lower = tiles[2]!;
     const way = async () => {
-      const from = (await grip(page, lower).boundingBox())!;
+      const from = await gripBox(page, lower);
       const above = (await frame(page, id).boundingBox())!;
       return [{ x: from.x + from.width / 2, y: from.y + from.height / 2 }, { x: above.x + above.width * 0.2, y: above.y + above.height * 0.3 }] as const;
     };

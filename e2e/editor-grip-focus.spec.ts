@@ -1,7 +1,7 @@
 import { expect, pressFocuses, safariFocus, test, type Locator, type Page } from "./editor-test";
 import { formatOf, FORMAT_RULES, type Format } from "../lib/exhbt/formats";
 import { pageItems, rowsFor, type Cell, type Row } from "../lib/exhbt/layouts";
-import { docNow, frame, freshName, grip, offered, openDoc, pageOrder, READY, sampleDoc, settle } from "./page-editor";
+import { docNow, frame, freshName, grip, gripBox, offered, openDoc, pageOrder, READY, sampleDoc, settle } from "./page-editor";
 
 /*
  * A grip keeps the focus through a drop and through a press with a mouse, under Safari's rule about the focus: a
@@ -63,7 +63,7 @@ async function inPair(page: Page): Promise<string> {
 /** The section's grip, onto the section first and then its grip, as a person goes: pressed and moved past the 6px threshold. */
 async function pickUp(page: Page, id: string) {
   await frame(page, id).hover();
-  const g = middle(await grip(page, id).boundingBox());
+  const g = middle(await gripBox(page, id));
   await page.mouse.move(g.x, g.y, { steps: 3 });
   await page.mouse.down();
   await page.mouse.move(g.x + 4, g.y + 8, { steps: 4 });
@@ -152,13 +152,13 @@ test.describe("a section's grip keeps the focus under Safari's rule, after a mou
 
       // At rest, a click on the grip, and a nudge under 6px: neither carries anything, and the grip keeps the focus.
       await frame(page, id).hover();
-      await press(page, middle(await grip(page, id).boundingBox()));
+      await press(page, middle(await gripBox(page, id)));
       await expect(lifting(page)).toHaveCount(0);
       await expect(grip(page, id)).toBeFocused();
       await away(page);
       expect(await shown(page, tools(id))).toBe("1/auto");
       await frame(page, id).hover();
-      await press(page, middle(await grip(page, id).boundingBox()), true);
+      await press(page, middle(await gripBox(page, id)), true);
       await expect(lifting(page)).toHaveCount(0);
       await expect(grip(page, id)).toBeFocused();
 
@@ -176,7 +176,7 @@ test.describe("a section's grip keeps the focus under Safari's rule, after a mou
 
       // After that drop, a click on the grip with no drag: it keeps the focus, and the toolbar with it.
       await frame(page, id).hover();
-      await press(page, middle(await grip(page, id).boundingBox()));
+      await press(page, middle(await gripBox(page, id)));
       await expect(lifting(page)).toHaveCount(0);
       await expect(grip(page, id)).toBeFocused();
       await away(page);
@@ -260,7 +260,7 @@ test.describe("where the browser focuses a pressed button, a grip pressed or dro
     await open(page, "case-study");
     const id = (await pageOrder(page)).at(-1)!;
     await frame(page, id).hover();
-    await press(page, middle(await grip(page, id).boundingBox()));
+    await press(page, middle(await gripBox(page, id)));
     await expect(grip(page, id)).toBeFocused();
     expect(await ringed(grip(page, id))).toBe(false);
     await carry(page, id, "top");

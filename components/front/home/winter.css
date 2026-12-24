@@ -10,6 +10,8 @@
   .front-winter {
     position: relative;
     margin: 0;
+    /* October to March, left to right, whichever way the page is read. */
+    direction: ltr;
   }
   /* The project's line runs behind the marks, and above whatever the graph stands on. */
   .front-winter-plot {
@@ -28,7 +30,9 @@
   .front-winter-plot[data-held] {
     cursor: grabbing;
   }
+  /* What is said of a day may cover the words beside the graph, and never the other way round. */
   .front-winter-plot[data-reads] {
+    z-index: 1;
     cursor: crosshair;
   }
   /* The two averages. The second is the end of the project's line: as thick as today's steps', or narrowed to the graph's own
@@ -118,12 +122,23 @@
     outline-offset: 5px;
   }
 
-  /* ---- one day, under a hand (WinterDay.tsx): its two marks ringed, the line between them, and its numbers ---- */
+  /* ---- one day, under a hand (WinterDay.tsx): its two marks ringed, the line between them, and its numbers ----
+     --at is how far along the winter the day is. Where the graph is narrow its numbers stand over it, clear of the marks and of
+     the finger, with a line up to them. They are as far along the figure as the day is along the winter, so they are always over
+     the day and never past either edge. */
   .front-winter-day {
     position: absolute;
     z-index: 2;
     inset: 0;
     pointer-events: none;
+  }
+  .front-winter-day::before {
+    content: "";
+    position: absolute;
+    top: -11px;
+    bottom: calc(var(--high) * 100% + 6px);
+    left: calc(var(--at) * 100% - 0.5px);
+    border-left: 1px solid var(--color-ink);
   }
   .front-winter-day > i {
     position: absolute;
@@ -148,19 +163,27 @@
     bottom: calc(var(--low) * 100%);
   }
   .front-winter-said {
+    --front-all: calc(100% + var(--front-side));
     position: absolute;
-    top: 4px;
-    left: 0;
+    bottom: calc(100% + 10px);
+    left: calc(var(--at) * var(--front-all));
     width: max-content;
-    padding: 8px 13px 9px;
+    max-width: var(--front-all);
+    translate: calc(var(--at) * -100%);
+    padding: 6px 13px 7px;
     border-radius: 12px;
     font-size: 0.875rem;
-    line-height: 1.3125rem;
+    line-height: 1.25rem;
+  }
+  /* A story is cut off above its title, where its line stops (story-css.ts). So a title over the graph leaves room for three lines. */
+  .front-story .st-land:has([data-reads]) .st-f {
+    min-height: calc(3.75rem + 4px);
   }
   .front-winter-said > * {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 16px;
+    gap: 0 16px;
   }
   .front-winter-said b {
     font-weight: 600;
@@ -245,10 +268,31 @@
     border-left: 1px solid var(--color-slate);
   }
 
+  /* Room for the numbers beside their day, on either side of it. On the left they may stand out over the project's line. */
+  @container front-story (width >= 27rem) {
+    .front-story .st-land:has([data-reads]) .st-f {
+      min-height: 0;
+    }
+    .front-winter-day::before {
+      display: none;
+    }
+    .front-winter-said {
+      top: 4px;
+      bottom: auto;
+      left: calc(var(--at) * 100% + 14px);
+      translate: none;
+      padding: 8px 13px 9px;
+      line-height: 1.3125rem;
+    }
+    .front-winter-said[data-side="left"] {
+      left: calc(var(--at) * 100% - 14px);
+      translate: -100%;
+    }
+  }
   @container front-story (width < 18rem) {
     .front-land,
     .front-winter {
-      --front-side: 4.625rem;
+      --front-side: 4.9375rem;
     }
     .front-winter-days span:nth-of-type(2) {
       display: none;
@@ -335,6 +379,11 @@
     }
     .front-winter-week {
       border: 2px solid Highlight;
+    }
+    /* The tip of the arrow is a border, and a clear border is drawn in these colours. */
+    .front-winter-words::after {
+      forced-color-adjust: none;
+      border-top-color: CanvasText;
     }
     .front-winter-said {
       border: 1px solid CanvasText;
