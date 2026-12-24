@@ -25,8 +25,9 @@ export const isActions = (file: string) => /^"use server"/m.test(readFileSync(pa
  *   "browser"  what a browser is sent at once: not what `import()` holds back, and nothing past a server action's file,
  *              which is a call to the server.
  *   "server"   what the server can run: both of those as well.
+ *   "build"    what the server's build must put with it: past an action's file, but not what `import()` holds back.
  */
-export function reached(entry: string, where: "browser" | "server" = "browser"): Map<string, string> {
+export function reached(entry: string, where: "browser" | "server" | "build" = "browser"): Map<string, string> {
   const from = new Map([[entry, ""]]);
   for (const file of from.keys()) {
     if (where === "browser" && isActions(file)) continue;

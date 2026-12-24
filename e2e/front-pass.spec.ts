@@ -22,7 +22,7 @@ const plain = (html: string) => html.replace(/<script\b[\s\S]*?<\/script>/g, "")
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(400_000);
-  await buildAhead(request, [...ADDRESSES, ...SIGN_IN, "/admin/try", "/dev/home", "/api/admin/try", "/api/health?only=home", "/nothing-here"]);
+  await buildAhead(request, [...ADDRESSES, ...SIGN_IN, "/admin/try", "/dev/home", "/dev/front/how", "/dev/front/what", "/api/admin/try", "/api/health?only=home", "/nothing-here"]);
   await request.get("/dev/home?switch=on", { maxRedirects: 0 });
   await warm(request, [...ADDRESSES, ...SIGN_IN]);
 });
@@ -145,6 +145,9 @@ test("no new page sends more script than today's", async ({ page }) => {
     await page.request.get("/dev/home?switch=on", { maxRedirects: 0 });
     weights[path] = [today, await weigh(path)];
   }
+  // The two reading pages with their project told as a story, which this server's own switches keep off their public addresses.
+  await page.request.get("/dev/home?switch=off", { maxRedirects: 0 });
+  for (const [told, path] of [["/dev/front/how", "/how-to-read-an-exhbt"], ["/dev/front/what", "/what-is-an-exhbt"]] as const) weights[told] = [weights[path]![0], await weigh(told)];
   console.log("script, today's and the new page's, in bytes", JSON.stringify(weights));
   for (const [path, [today, now]] of Object.entries(weights)) {
     expect(today, path).toBeGreaterThan(0);

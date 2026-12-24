@@ -13,10 +13,15 @@ const v = (name: string) => {
  * The readout and the handle are glass, by the site's one recipe (decision 0043): the same blur, -webkit- first or
  * the build drops the plain one, only where the browser has it, and solid for less transparency, more contrast and
  * forced colours. On paper they aren't there.
+ *
+ * Of the widths the server drew, the one nearest its box is shown, up to a quarter larger or a seventh smaller, so a
+ * box up to 864 px wide has a gap of 24 px at its side at most. The sizes are for drawings of 340, 520 and 720 px. A
+ * figure that `feel` will redraw (`live`) is shown at its own size until then: rows keep their height at any width, so
+ * the page under them stays where it is.
  */
 export const GRAPH_CSS = `
 .gx-figure{position:relative;margin:0;color:${v("--g-ink")};font-family:${v("--g-font")}}
-.gx-title{margin:0;font-family:${v("--g-font-figures")};font-weight:600;font-size:clamp(24px,4.6cqi,34px);line-height:1.08;letter-spacing:-.03em;text-wrap:balance}
+.gx-title{margin:0;font-family:${v("--g-font-figures")};font-weight:600;font-size:clamp(24px,4.6cqi,34px);line-height:1.08;letter-spacing:-.03em;text-wrap:balance}.gx-keep{white-space:nowrap}.gx-part-s{display:inline-block}
 .gx-each{margin:8px 0 0;font-size:16px;line-height:1.38;color:${v("--g-muted")};text-wrap:pretty}
 .gx-plot{position:relative;margin-top:20px;border-radius:${v("--g-radius")};outline-offset:6px;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
 .gx-plot:focus-visible{outline:2px solid ${v("--g-focus")}}
@@ -26,13 +31,17 @@ export const GRAPH_CSS = `
 .gx-mini .gx-plot{margin-top:12px}
 .gx-foot{margin-top:22px;padding-top:13px;border-top:1px solid ${v("--g-grid")};font-size:15px;line-height:1.42;color:${v("--g-muted")}}
 .gx-foot b{font-weight:600;color:${v("--g-ink")}}
-.gx-foot p{margin:0;text-wrap:pretty}.gx-foot p+p{margin-top:5px;font-size:14px}
+.gx-foot p{margin:0;text-wrap:pretty}.gx-foot p+p{margin-top:5px;font-size:14px}.gx-foot .gx-told:not(:has(span:not(:empty))){display:none}.gx-foot:not(:has([data-tested],p span:not(:empty))){padding-top:3px}
 .gx-more{margin-top:4px;font-size:14px}.gx-more summary{display:inline-block;padding:7px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}.gx-more summary:focus-visible{outline:2px solid ${v("--g-focus")};outline-offset:3px}.gx-more ul{margin:2px 0 0;padding-left:18px}.gx-more li+li{margin-top:3px}
 .gx-box{container-type:inline-size}
+@container (min-width:560px){.gx-part{display:inline-block}}
 @container (max-width:519px){.gx-minis{grid-template-columns:1fr;gap:26px}.gx-each,.gx-foot{font-size:15px}}
 .gx-plot>[data-size]:not(:only-child){display:none}.gx-plot>[data-size=wide]:not(:only-child){display:block}
-@container (max-width:719px){.gx-plot:has(>[data-size=mid])>[data-size=wide]{display:none}.gx-plot>[data-size=mid]:not(:only-child){display:block}}
-@container (max-width:519px){.gx-plot>[data-size]:not(:only-child){display:none}.gx-plot>[data-size=phone]:not(:only-child){display:block}}
+@container (max-width:624px){.gx-plot:has(>[data-size=mid])>[data-size=wide]{display:none}.gx-plot>[data-size=mid]:not(:only-child){display:block}}
+@container (max-width:449px){.gx-plot>[data-size]:not(:only-child){display:none}.gx-plot>[data-size=phone]:not(:only-child){display:block}}
+@container (max-width:519px){.gx-plot:not(:has(>[data-size=mid]))>[data-size]:not(:only-child){display:none}.gx-plot:not(:has(>[data-size=mid]))>[data-size=phone]:not(:only-child){display:block}}
+.gx-figure:not([data-live]) .gx-plot>[data-size=phone]:not(:only-child)>.gx{width:min(100%,425px)}.gx-figure:not([data-live]) .gx-plot>[data-size=mid]:not(:only-child)>.gx{width:min(100%,624px)}.gx-figure:not([data-live]) .gx-plot>[data-size=wide]:not(:only-child)>.gx{width:min(100%,864px)}
+@container (max-width:479px){[data-live] .gx-plot>[data-size]:not(:only-child){display:none}[data-live] .gx-plot>[data-size=phone]:not(:only-child){display:block}}
 .gx{display:block;max-width:100%;height:auto;overflow:visible;font-family:${v("--g-font")};-webkit-user-select:none;user-select:none}
 .gx-t{fill:${v("--g-ink")}}
 .gx-b{font-weight:600}
@@ -56,6 +65,7 @@ export const GRAPH_CSS = `
 .gx-span{stroke-width:calc(${v("--g-line")}*2.4);stroke-linecap:butt}
 .gx-level-back{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-line")}*2);opacity:.8}
 .gx-level{stroke-width:calc(${v("--g-line")}*1.25)}
+.gx-mean-back{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-line")}*2.5);stroke-linecap:butt;opacity:.9}
 .gx-mean,.gx-mid{stroke-width:calc(${v("--g-line")}*1.2);stroke-linecap:butt}
 .gx-lead{stroke-width:${v("--g-hair")}}
 .gx-gap{stroke-dasharray:3 4;stroke-width:calc(${v("--g-hair")}*1.2)}

@@ -8,7 +8,7 @@ import { buildAhead, warm } from "./helpers";
 /*
  * What is an exhbt? and How to read an exhbt, the new ones (decision 0051): their words, the line from the file to the step,
  * the notes, and where every link goes. Axe and the frame are e2e/front-pass.spec.ts's. The graphs go by EXHBT_GRAPHS, so
- * these run with it on and with it off.
+ * these run with it on and with it off. With EXHBT_STORY on too the project is told as its story: e2e/front-story.spec.ts.
  */
 
 const WHAT = "/what-is-an-exhbt", HOW = "/how-to-read-an-exhbt";

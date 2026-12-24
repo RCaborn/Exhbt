@@ -7,7 +7,7 @@ import { FORMAT_COPY, titleShown, type Format } from "@/lib/exhbt/formats";
 import type { PageItem } from "@/lib/exhbt/layouts";
 import { storyOf } from "@/lib/exhbt/story";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
-import { StoryLine } from "./StoryLine";
+import { Also, Next, Skills, StoryLine } from "./StoryLine";
 
 /**
  * The main column of a project that tells its story (decision 0053), below the context line: the steps on one line, what
@@ -79,21 +79,8 @@ export function Story({ doc, ctx, dress }: { doc: ExhbtDoc; ctx: PageCtx; dress?
             </>
           }
         >
-          {goes && (
-            <p className="st-next" data-part="next">
-              <i aria-hidden />
-              <b aria-hidden />
-              {nextTitle ? <strong>{nextTitle}</strong> : <span className="sr-only">{copy.reflection}: </span>}
-              <RichText value={story.next} />
-            </p>
-          )}
-          {skills.length > 0 && (
-            <ul aria-label={copy.skills} className="st-skills">
-              {skills.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ul>
-          )}
+          {goes && <Next said={story.next} title={nextTitle} word={copy.reflection} />}
+          {skills.length > 0 && <Skills skills={skills} label={copy.skills} />}
         </StoryLine>
       </div>
       {rest.length > 0 && <LayoutMain doc={doc} ctx={ctx} items={rest} follows />}
@@ -119,19 +106,4 @@ function alsoOf(s: SectionOf<"findings">, word: string, format: Format) {
       </ul>
     ),
   };
-}
-
-/** Everything else there is to read about the result, behind one press. */
-function Also({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <details className="st-also">
-      <summary>
-        <span className="st-w">
-          {label}
-          <i aria-hidden className="st-chev" />
-        </span>
-      </summary>
-      <div className="st-d">{children}</div>
-    </details>
-  );
 }

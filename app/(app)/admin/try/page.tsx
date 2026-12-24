@@ -7,7 +7,7 @@ import { requireAdmin } from "@/lib/admin";
 import { folderSwitch } from "@/lib/folder-switch";
 import { homeForEveryone } from "@/lib/home-switch-server";
 import { toolHostEnabled } from "@/lib/hosts";
-import { storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { graphsSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { SITE_ORIGIN } from "@/lib/seo";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
@@ -75,6 +75,15 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     link: "Shape your exhbt",
     everyone: tilesSwitch,
     here: () => tryingOut("tiles"),
+  },
+  graphs: {
+    name: "New graphs",
+    line: "Draft a project from your files and it gets a graph of your own readings. You say it’s right before anyone else sees it.",
+    stays: "It shows while you’re logged in. A graph you say is right stays on your page, for your visitors too, after you turn this off.",
+    href: "/exhbts/new?start=draft",
+    link: "Draft a project",
+    everyone: graphsSwitch,
+    here: () => tryingOut("graphs"),
   },
 };
 

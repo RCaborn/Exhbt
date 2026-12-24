@@ -1,0 +1,20 @@
+Bar,Print direction,width mm,thick mm,Max load (N),UTS (MPa),Strain at break %,Where it broke
+F1,Flat,10.05,4.03,1998.0,49.3,3.98,middle
+F2,Flat,10.03,4.05,1987.8,48.9,5.0,middle
+F3,Flat,10.03,4.02,2008.0,49.8,5.05,middle
+F4,Flat,10.02,4.01,1898.4,47.2,4.56,middle
+F5,Flat,9.98,4.01,1956.4,48.9,4.43,middle
+E1,On edge,9.97,4.1,1816.5,44.4,4.19,middle
+E2,On edge,10.07,4.0,1770.0,43.9,4.17,near grip
+E3,On edge,10.0,3.99,1702.0,42.7,3.91,middle
+E4,On edge,10.02,4.01,1866.4,46.5,4.19,middle
+E5,On edge,10.03,4.03,1656.3,41.0,3.59,middle
+U1,Upright,10.01,4.02,698.5,17.4,1.17,between layers
+U2,Upright,10.09,4.01,507.8,12.6,1.52,between layers
+U3,Upright,10.1,4.07,795.1,19.3,1.2,between layers
+U4,Upright,10.1,3.96,653.6,16.3,1.32,"between layers, near grip"
+U5,Upright,10.02,3.99,779.9,19.5,1.25,between layers
+
+mean Flat,,,,,48.8,4.6,sd 1.0
+mean On edge,,,,,43.7,4.01,sd 2.0
+mean Upright,,,,,17.0,1.29,sd 2.8

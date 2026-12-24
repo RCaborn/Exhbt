@@ -1,4 +1,5 @@
 import type { Settled } from "./card";
+import { book } from "./num";
 
 /**
  * A title may not say one thing made another happen when the write-up itself says nobody was compared,
@@ -21,7 +22,7 @@ export function uncompared(m: Settled): boolean {
   return q;
 }
 
-const PAST: Record<string, string> = {
+const PAST = book({
   grow: "grew",
   sleep: "slept",
   run: "ran",
@@ -92,10 +93,10 @@ const PAST: Record<string, string> = {
   skip: "skipped",
   nap: "napped",
   chat: "chatted",
-};
+});
 const past = (v: string) => PAST[v] ?? (/e$/.test(v) ? `${v}d` : /[^aeiou]y$/.test(v) ? `${v.slice(0, -1)}ied` : `${v}ed`);
 /** A verb done to something, and what the thing itself then did. */
-const ITSELF: Record<string, string> = {
+const ITSELF: Record<string, string> = book({
   cut: "fell",
   cuts: "fell",
   reduced: "fell",
@@ -121,8 +122,8 @@ const ITSELF: Record<string, string> = {
   halves: "halved",
   trebled: "trebled",
   shrank: "shrank",
-};
-const SUBJECT: Record<string, string> = { us: "we", me: "I", them: "they", him: "he", her: "she" };
+});
+const SUBJECT = book({ us: "we", me: "I", them: "they", him: "he", her: "she" });
 const LEAD = /^(?:The|Our|A|An|My|Their|His|Her|Your|Its|New|Old|One|Two|Three|[A-Z][a-z]+ing)\b/,
   cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const many = (n: string) => /^(?:we|they|you)$/i.test(n) || /(?:[^su]s|people|children|men|women|mice|leaves)$/i.test(n);

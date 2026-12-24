@@ -3,7 +3,7 @@ import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, 
 import type { Material } from "./read-all";
 import { creditOf, whereOf, type Cond, type F } from "./facts";
 import { bound, has, numeric, sayCol, type Col, type Table } from "./table";
-import { prettyUnit, plainName, plainNumber, squash, withUnit } from "./num";
+import { book, prettyUnit, plainName, plainNumber, squash, withUnit } from "./num";
 import { captionUnit } from "./units";
 import { farRow, lineWithout } from "./apart";
 import { fuller, withRange } from "./called";
@@ -487,7 +487,7 @@ import { cap } from "./simple";
 const NAMED =
   /^(?:jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|august|september|october|november|december|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
 const low = (s: string) => (/^[A-Z](?![A-Z\s]|$|\d)/.test(s) && !NAMED.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
-const WHOLE: Record<string, string> = {
+const WHOLE: Record<string, string> = book({
   d: "day",
   day: "day",
   days: "day",
@@ -510,7 +510,7 @@ const WHOLE: Record<string, string> = {
   yrs: "year",
   year: "year",
   years: "year",
-};
+});
 /** Which rows a slice keeps, as words that follow what a row is: "plants at 14 days", "visits for Site B". */
 export const onlyWords = (t: Table, only: Cond[]): string | undefined => {
   const out = only

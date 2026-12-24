@@ -5,6 +5,7 @@ import { useRef, type ReactNode } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import type { ExtraSlot } from "@/components/portfolio/page-ctx";
 import { chartValues, hasData, type Chart } from "@/lib/exhbt/charts";
+import { isSaid } from "@/lib/graph-recipe";
 import { useRuntime } from "../context";
 import { labelOf } from "../labels";
 import { useDoc } from "../store";
@@ -39,6 +40,11 @@ function GraphOver({ sectionId }: { sectionId: string }) {
     const s = d.sections.find((x) => x.id === sectionId);
     return s?.kind === "graph" && noNumbersYet(s.chart);
   });
+  // A graph made from the person's own files asks to be checked until they have said it is right (decision 0046).
+  const own = useDoc((d) => {
+    const s = d.sections.find((x) => x.id === sectionId);
+    return s?.kind !== "graph" ? "" : !isSaid(s) ? "Check this graph" : s.recipe ? "Edit graph" : "";
+  });
   const open = () => uiApi.open("chart", sectionId);
   return (
     // A press anywhere on the graph opens its figures; the button is the way in from the keyboard.
@@ -48,9 +54,9 @@ function GraphOver({ sectionId }: { sectionId: string }) {
           Add your numbers
         </span>
       )}
-      <button ref={chip} type="button" className="xe-fig-chip xe-fig-corner glass-clear glass-look glass-many" aria-label={`Edit figures: ${label}`}>
+      <button ref={chip} type="button" className="xe-fig-chip xe-fig-corner glass-clear glass-look glass-many" aria-label={`${own || "Edit figures"}: ${label}`}>
         <SlidersHorizontal aria-hidden size={13} strokeWidth={2.25} />
-        Edit figures
+        {own || "Edit figures"}
       </button>
     </span>
   );

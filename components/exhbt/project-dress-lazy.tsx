@@ -1,8 +1,9 @@
 "use client";
 
 import { lazy, Suspense, type ReactNode } from "react";
+import { Chart } from "@/components/charts/Chart";
 import type { ProjectDress } from "@/components/portfolio/page-ctx";
-import type { ExhbtDoc } from "@/lib/exhbt/blocks";
+import type { ExhbtDoc, SectionOf } from "@/lib/exhbt/blocks";
 import { isProtected, type Chart as ChartData } from "@/lib/exhbt/charts";
 import { rowsFileOf } from "@/lib/graph-recipe";
 import type { Recipe } from "@/lib/graphs/recipe";
@@ -19,51 +20,73 @@ const Part = lazy(async () => {
   };
 });
 
-/** The graph a story runs into, with the engine that draws it, fetched only for a project that has one. */
-const Line = lazy(async () => {
+type Drawn = { recipe: Recipe; theme: PortfolioTheme; plain: ReactNode };
+/** A project's graph from its own rows, with the engine that draws it, fetched only for a project that has one. */
+const OnCard = lazy(async () => {
+  const { Graph } = await import("@/components/graphs/Graph");
+  return { default: ({ recipe, theme, plain }: Drawn) => <Graph recipe={recipe} theme={theme} fallback={plain} /> };
+});
+/** The same at the end of a story's line. */
+const OnLine = lazy(async () => {
   const [{ LineGraph }, { drawLine }] = await Promise.all([import("@/components/graphs/Graph"), import("@/components/graphs/drawn")]);
   return {
-    default: function StoryLineGraph({ recipe, theme, after, plain }: { recipe: Recipe; theme: PortfolioTheme; after: (foot: ReactNode) => ReactNode; plain: ReactNode }) {
+    default: function StoryLineGraph({ recipe, theme, after, plain }: Drawn & { after: (foot: ReactNode) => ReactNode }) {
       return drawLine(recipe, undefined, theme) ? <LineGraph recipe={recipe} theme={theme} after={after} /> : <>{plain}{after(null)}</>;
     },
   };
 });
+/** The recipe of a graph that can be drawn here. One whose rows are in a file is its plain chart: the browser hasn't got them. */
+const drawable = (s?: SectionOf<"graph">) => (s?.recipe && !isProtected(s.chart) && !rowsFileOf(s.recipe) ? s.recipe : null);
 
 const made = new WeakMap<PortfolioTheme, ProjectDress>();
 
-/** `projectDress` for a page drawn in the browser (the editors): the same dress, and nothing more to load on an earlier look until a project tells its story. */
+/** `projectDress` for a page drawn in the browser (the editors): the same dress, and nothing more to load on an earlier look until a project has a graph of its own rows. */
 export function projectDressLazy(theme: PortfolioTheme): ProjectDress {
   let dress = made.get(theme);
   if (!dress) {
     dress = {
       theme,
-      line: ({ chart, recipe }, { after, plain }) =>
-        !recipe || isProtected(chart) || rowsFileOf(recipe)
-          ? null
-          : {
-              node: (
-                <Suspense fallback={<div className="min-h-64" />}>
-                  <Line recipe={recipe} theme={theme} after={after} plain={plain} />
-                </Suspense>
-              ),
-              edges: [],
-            },
+      chart: (data, s) => {
+        const recipe = drawable(s);
+        const plain = theme.parts ? (
+          <Suspense fallback={<div className="min-h-48" />}>
+            <Part theme={theme} data={data} />
+          </Suspense>
+        ) : (
+          <Chart data={data} />
+        );
+        return recipe ? (
+          <Suspense fallback={<div className="min-h-96" />}>
+            <OnCard recipe={recipe} theme={theme} plain={plain} />
+          </Suspense>
+        ) : (
+          plain
+        );
+      },
+      line: (s, { after, plain }) => {
+        const recipe = drawable(s);
+        return (
+          recipe && {
+            node: (
+              <Suspense fallback={<div className="min-h-64" />}>
+                <OnLine recipe={recipe} theme={theme} after={after} plain={plain} />
+              </Suspense>
+            ),
+            edges: [],
+          }
+        );
+      },
       ...(theme.parts && {
-      sheet: (
-        <Suspense fallback={null}>
-          <Part theme={theme} />
-        </Suspense>
-      ),
-      chart: (data) => (
-        <Suspense fallback={<div className="min-h-48" />}>
-          <Part theme={theme} data={data} />
-        </Suspense>
-      ),
-      result: (doc) => (
-        <Suspense fallback={null}>
-          <Part theme={theme} doc={doc} />
-        </Suspense>
-      ),
+        sheet: (
+          <Suspense fallback={null}>
+            <Part theme={theme} />
+          </Suspense>
+        ),
+        result: (doc) => (
+          <Suspense fallback={null}>
+            <Part theme={theme} doc={doc} />
+          </Suspense>
+        ),
       }),
     };
     made.set(theme, dress);

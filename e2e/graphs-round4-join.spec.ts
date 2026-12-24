@@ -39,7 +39,7 @@ test("fifty-two made-up projects: what each page counts, what is written large, 
   };
 
   /* ---------- the twenty-four ---------- */
-  /** What each page says it counts, and what is written large on it. */
+  /** What each page says it counts, and what is written large on it. Round 5: a short unit in letters stands beside the numbers printed large, and on the scale's name for the rest. */
   const WANT: Record<string, [RegExp | null, string[] | null]> = {
     ferries: [/^5 routes, one line each/, ["26"]],
     venues: [/^6 venues, one mark each/, []],
@@ -82,10 +82,14 @@ test("fifty-two made-up projects: what each page counts, what is written large, 
       );
     else is(`${c.id}: the true title is kept`, right.title === c.answer.title, `${right.title} | ${right.o.misses.map((q) => q.what).join(" / ")}`);
     is(`${c.id}: the false title is refused`, wrong.title !== c.wrong, wrong.title);
+    // Round 5: a count the page already makes plain isn't printed, so this is read from what a screen reader hears.
     if (says) {
-      const sub = right.page
-        .replace(/\s+/g, " ")
-        .slice(right.page.indexOf(right.title) + right.title.length)
+      const sub = (/aria-label="([^"]*)"/.exec(right.wide)?.[1] ?? "")
+        .replace(/&quot;/g, '"')
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .slice(right.title.length + 2)
         .trim();
       is(`${c.id}: what one mark is`, says.test(sub), sub.slice(0, 90));
     }
@@ -177,7 +181,7 @@ test("fifty-two made-up projects: what each page counts, what is written large, 
         ],
       ]),
       q = draw(m, { form: "time", x: "Month", y: ["Nursery", "Juniors"], title: "The nursery poured away less milk" });
-    is("or take it from the caption", /Milk poured away, %/.test(q.page.slice(q.title.length + 40)), q.page.slice(0, 160));
+    is("or take it from the caption", /Milk poured away, %/.test(q.page.slice(q.page.indexOf(q.title) + q.title.length)), q.page.slice(0, 160));
   }
   {
     const read = async (id: string) => {
@@ -290,7 +294,7 @@ test("fifty-two made-up projects: what each page counts, what is written large, 
   {
     const { m, a } = await with2("subtitles"),
       q = draw(m, a);
-    is("numbered people are a row each, and no line joins them", q.r?.small === "pair" && /10 people, one line each/.test(q.page));
+    is("numbered people are a row each, and no line joins them", q.r?.small === "pair" && /10 people, one line each/.test(q.wide));
   }
   {
     const { m, a } = await with2("cranes"),

@@ -26,7 +26,7 @@ import { cap, few, ownWords } from "./simple";
 import { levelOf, linesOf, namesLine } from "./lines";
 import { readable } from "./say";
 import { aboutWhich, bareSet, rowsBehind, shareNames } from "./halves";
-import { plainName, plainNumber, squash, withUnit } from "./num";
+import { book, plainName, plainNumber, squash, withUnit } from "./num";
 import { nullWords, tame, type Said } from "./text";
 import { clauses, guess, wrap } from "@/components/graphs/draw/text";
 import { found } from "./found";
@@ -64,7 +64,7 @@ export type Outcome = {
 };
 
 /** Quote marks and brackets a small model wraps round a whole value, taken off: `""` is empty and `"Site"` is Site. */
-const PAIRS: Record<string, string> = { '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019", "`": "`", "[": "]", "(": ")" };
+const PAIRS: Record<string, string> = book({ '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019", "`": "`", "[": "]", "(": ")" });
 export function bare(s: string): string {
   let t = s.trim();
   for (let k = 0; k < 4 && t.length > 1; k++) {
@@ -734,6 +734,11 @@ export function choose(m: Settled, raw?: unknown): Outcome {
 }
 /** Nothing the write-up says meets these columns, and they can be drawn all the same: the biggest of the shares is the one picked out, as it would be by eye. */
 function plainest(m: Settled, v: View): F | undefined {
+  // Two groups whose averages come out the same: that they do is what there is to see.
+  if (v.form === "marks" && v.by && !v.small) {
+    const l = visible(m, v);
+    return l.find((f) => f.kind === "diff" && f.over === v.by && f.unclear) ?? l.find((f) => f.kind === "mean" && f.conds.some((c) => c.col === v.by));
+  }
   if (v.form !== "shares") return undefined;
   const y = colOf(tableOf(m, v.table)!, v.y[0]),
     yes = y?.levels?.find((l) => /^yes$/i.test(l)) ?? y?.levels?.at(-1);
@@ -742,7 +747,7 @@ function plainest(m: Settled, v: View): F | undefined {
     .sort((a, b) => b.value - a.value)[0];
 }
 /** The words held against the view, then the view with the words that passed. Whatever the drawing had to become, each keeps its place as long as it is still true of it. */
-function finish(
+export function finish(
   m: Settled,
   pick: Pick,
   v: View,
@@ -1078,7 +1083,7 @@ function standsFor(m: Settled, t: Table, v: View, f: F): { why: string; f?: F } 
 /* ---------------- the words ---------------- */
 
 const LINK = /https?:|www\.|\b[\w.-]+@[\w-]+\.\w|<\/?\w|\]\(|\b[\w-]+\.(com|co|org|net|io|uk|ai)\b/i;
-const NUMBER_WORDS: Record<string, number> = {
+const NUMBER_WORDS = book({
   two: 2,
   three: 3,
   four: 4,
@@ -1096,7 +1101,7 @@ const NUMBER_WORDS: Record<string, number> = {
   fifty: 50,
   hundred: 100,
   thousand: 1000,
-};
+});
 export function numbersIn(s: string): Set<string> {
   const out = new Set<string>();
   for (const m of s.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+/g)) out.add(String(Number(m[0].replace(/,/g, ""))));

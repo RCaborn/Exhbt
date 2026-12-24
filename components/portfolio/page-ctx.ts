@@ -127,18 +127,21 @@ export type EditAdapter = {
 /** The graph a project's line of steps runs into, and the words along its edges, which a step then needn't say (decision 0053). */
 export type StoryGraph = { node: ReactNode; edges: readonly string[] };
 /**
- * What the look brings to the page. A new theme (decision 0047) has its stylesheet, its own drawing of a graph and the
- * result in its number; an earlier look has none of the three, and its page is what it was. Every look has `theme` and
- * `line`, which only a project that tells its story reads (decision 0053). Made by components/exhbt/project-dress.tsx.
+ * What the look brings to the page. A new theme (decision 0047) has its stylesheet, its own drawing of today's graphs and
+ * the result in its number; an earlier look has none of these, and its page is what it was. Every look has `theme`,
+ * `line`, which only a project that tells its story reads (decision 0053), and `chart`, which draws a graph section: from
+ * the person's own rows where it has them (decision 0046), and as today's graph where it doesn't. Made by
+ * components/exhbt/project-dress.tsx.
  */
 export type ProjectDress = {
   theme: PortfolioTheme;
   /** The graph drawn from its rows, or null when there is no such graph to draw. `after` is given what else there is to read about it, and `plain` stands in where it can't be drawn after all. */
   line: (s: SectionOf<"graph">, o: { after: (foot: ReactNode) => ReactNode; plain: ReactNode }) => StoryGraph | null;
   sheet?: ReactNode;
-  chart?: (data: Chart) => ReactNode;
+  /** A graph's card is given what to draw by this alone, so a finding never has two graphs. Without the section, today's graph. */
+  chart: (data: Chart, s?: SectionOf<"graph">) => ReactNode;
   result?: (doc: ExhbtDoc) => ReactNode;
 };
 
-/** What every page part is given. `edit` is absent on every public page, and `chart` on every look but a new theme. */
+/** What every page part is given. `edit` is absent on every public page, and `chart` where nothing dresses the page, such as the site's own examples. */
 export type PageCtx = { Sub: Sub; imageUrls: ImageUrls; format: Format; edit?: EditAdapter; chart?: ProjectDress["chart"] };

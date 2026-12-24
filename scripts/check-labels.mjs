@@ -34,7 +34,7 @@ const RETIRED = [
 /** file, phrase (lower case, must be in the hit's line), reason, the job that removes it. */
 const ALLOW = [
   { file: "lib/team.ts", phrase: "your own address", why: "means an email address, not a label", job: "none" },
-  { file: "app/(front)/new/what-is-an-exhbt/page.tsx", phrase: "at your own address.", why: "the new page's opening line, a sentence that says what an exhbt is and not a label (decision 0051)", job: "none" },
+  { file: "components/front/What.tsx", phrase: "at your own address.", why: "the new page's opening line, a sentence that says what an exhbt is and not a label (decision 0051)", job: "none" },
   { file: "components/front/home/NameBlock.tsx", phrase: "your own address.", why: "the last heading on the new Home until the start is on for everyone, as it was drawn, and not a label (decision 0051)", job: "none" },
 ];
 

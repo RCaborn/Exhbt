@@ -68,7 +68,7 @@ function reach(l: string): [number, number] | null {
   return [d[0]!, d[0]!];
 }
 /** Scales people answer on, from one end to the other. */
-const SCALES = [
+export const SCALES = [
   [
     "foundation year",
     "first year",

@@ -13,7 +13,7 @@ import { sign, verify } from "./signed";
  */
 
 /** The parts an admin tries while logged in. */
-export const OWN_PARTS = ["themes", "folder", "story", "tiles"] as const;
+export const OWN_PARTS = ["themes", "folder", "story", "tiles", "graphs"] as const;
 export type OwnPart = (typeof OWN_PARTS)[number];
 
 /** Every part that can be tried, in the page's order. The start and the new Home are for people with no account, so they have a way of their own (below). */
