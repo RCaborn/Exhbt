@@ -52,7 +52,10 @@ export function retyped(was: Words, now: string, caret: number): Typed {
   const tail = now.slice(caret), end0 = was.text.endsWith(tail) ? was.text.length - tail.length : null;
   // A change the caret doesn't explain (a spelling put right from a menu): the longest match from each end.
   let end = end0 ?? was.text.length, stop = end0 === null ? now.length : caret;
-  if (end0 === null) while (end > 0 && stop > 0 && was.text[end - 1] === now[stop - 1]) (end--, stop--);
+  while (end0 === null && end > 0 && stop > 0 && was.text[end - 1] === now[stop - 1]) {
+    end--;
+    stop--;
+  }
   let from = 0;
   while (from < end && from < stop && was.text[from] === now[from]) from++;
   let put = now.slice(from, stop).replace(/\s*\n\s*/g, " ");
@@ -60,7 +63,8 @@ export function retyped(was: Words, now: string, caret: number): Typed {
   const hit = end > from ? was.tied.filter((t) => t.from < end && from < t.to) : [];
   // Typed over: the old number would be gone and a loose one in its place, which is what a tied number is for.
   if (hit.length && put && /\d/.test(put) && !was.tied.every((t) => hit.includes(t) && end - from >= was.text.length)) return { words: was, caret: hit.at(-1)!.to, refused: true };
-  for (const t of hit) (from = Math.min(from, t.from)), (end = Math.max(end, t.to));
+  from = Math.min(from, ...hit.map((t) => t.from));
+  end = Math.max(end, ...hit.map((t) => t.to));
   const left = was.tied.filter((t) => !hit.includes(t));
   if (/^\p{L}/u.test(put) && left.some((t) => t.to === from)) put = ` ${put}`;
   if (/\p{L}$/u.test(put) && left.some((t) => t.from === end)) put = `${put} `;

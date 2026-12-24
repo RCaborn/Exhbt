@@ -22,10 +22,7 @@ async function put(request: APIRequestContext, look: string, docs: Record<string
   expect(r.ok(), await r.text()).toBe(true);
   return { home: `/p/${username}`, page: (key: string) => `/p/${username}/${key}` };
 }
-const plainOf = (id: string) => {
-  const { recipe: _, ...s } = sectionOf(id);
-  return s;
-};
+const plainOf = (id: string) => ({ ...sectionOf(id), recipe: undefined });
 const main = (page: Page) => page.locator(".graph .gx-plot[data-main]");
 const nothingPastTheEdge = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 

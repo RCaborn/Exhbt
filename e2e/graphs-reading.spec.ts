@@ -53,7 +53,7 @@ test("the small print is each drawing's own where they differ", () => {
 test("a card shows the graph's small drawing, and a project without one its chart", () => {
   const s = sectionOf("08"), figure = keyFigureOf(project(s));
   expect(figure).toMatchObject({ kind: "chart", chart: s.chart, sketch: { value: s.recipe!.sketch!.value } });
-  const { recipe: _, ...plain } = s;
+  const plain = { ...s, recipe: undefined };
   expect(keyFigureOf(project(plain))).toEqual({ kind: "chart", chart: s.chart });
   // Protected numbers are never sketched, whatever the project holds.
   expect(keyFigureOf(project({ ...s, chart: { ...s.chart, protect: "index" } as typeof s.chart }))).not.toHaveProperty("sketch");

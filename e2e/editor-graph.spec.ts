@@ -46,7 +46,7 @@ const open = async (page: Page, name: string) => {
   await expect(sheet(page).locator(".graph")).toBeVisible();
 };
 const part = async (page: Page, name: string) => {
-  const s = sheet(page).locator("summary", { hasText: name });
+  const s = sheet(page).locator("summary", { hasText: new RegExp(`^${name}$`) });
   await s.click();
   await expect(s.locator("..")).toHaveAttribute("open", "");
 };
@@ -98,7 +98,7 @@ test("the title is typed over but its numbers aren't, and one visit to it is one
   await title.evaluate((e: HTMLTextAreaElement) => e.setSelectionRange(8, 11));
   await page.keyboard.type("took");
   await expect(title).toHaveValue("Depth 6 took 48 of 50 games, more than any other depth");
-  await page.keyboard.press("End");
+  await page.keyboard.press("Control+End");
   await page.keyboard.type(" tried");
   await title.blur();
   await expect.poll(async () => (await now(page)).recipe!.title).toBe("Depth 6 took {F1} of {S1} games, more than any other depth tried");

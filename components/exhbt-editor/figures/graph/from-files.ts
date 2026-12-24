@@ -1,8 +1,8 @@
 import { byCode, FOUND_ASK, readAll, settle, TITLE_ASK, type Outcome } from "@/lib/graphs";
-import { compose, tableOf, colOf, type View } from "@/lib/graphs/choose";
+import { colOf, compose, type View } from "@/lib/graphs/choose";
 import type { InFile } from "@/lib/graphs/read";
 import type { PlotData, Recipe } from "@/lib/graphs/recipe";
-import { refigured, rowsOf, type GraphSection } from "./edit";
+import { lessOf, refigured, rowsOf, type GraphSection } from "./edit";
 import { checkGraph } from "@/lib/graph-check";
 
 /*
@@ -29,10 +29,8 @@ function same(m: ReturnType<typeof settle>, s: GraphSection): Choice | null {
     const view: View = { form: r.form, table: t.id, ...(r.x ? { x: r.x } : {}), y: r.y, ...(r.by ? { by: r.by } : {}), only: [], score: 0, ...(r.small ? { small: r.small } : {}) };
     const g = compose(m, view, { origin: "person", ids: m.ids });
     if (!g.data) continue;
-    const { data: _d, thin: _t, clamp: _c, notes: _n, only: _o, holds: _h, gap: _g, ...keep } = r;
-    void _d, void _t, void _c, void _n, void _o, void _h, void _g;
     const extra = Object.fromEntries((["thin", "clamp", "notes"] as const).flatMap((k) => (g.recipe[k] ? [[k, g.recipe[k]]] : [])));
-    const recipe = { ...refigured(keep as Recipe, was, g.data), ...extra, table: g.recipe.table, from: g.recipe.from };
+    const recipe = { ...refigured(lessOf(r, ["data", "thin", "clamp", "notes", "only", "holds", "gap"]), was, g.data), ...extra, table: g.recipe.table, from: g.recipe.from };
     if (checkGraph(recipe, g.data).ok) return { id: "same", name: "The same graph", recipe, rows: g.data };
   }
   return null;

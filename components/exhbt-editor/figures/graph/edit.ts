@@ -1,4 +1,3 @@
-import { Graph } from "@/components/graphs/draw/scene";
 import { conditions, match } from "@/components/graphs/draw/slice";
 import { date, number, unit as withUnit } from "@/components/graphs/draw/text";
 import type { SectionOf } from "@/lib/exhbt/blocks";
@@ -25,6 +24,8 @@ export type Made = { ok: true; section: GraphSection } | { ok: false; why: strin
 /** The rows kept inside the project, or none when they are in a file or there are none. */
 export const rowsOf = (r?: Recipe): PlotData | undefined => (r?.data && "in" in r.data ? r.data.in : undefined);
 const colOf = (d: PlotData | undefined, n?: string) => d?.cols.find((c) => c.name === n);
+/** The recipe without some of its fields. */
+export const lessOf = (r: Recipe, keys: readonly (keyof Recipe)[]): Recipe => Object.fromEntries(Object.entries(r).filter(([k]) => !(keys as readonly string[]).includes(k))) as Recipe;
 const nameOf = (r: Recipe, n = "") => r.names[n]?.trim() || n;
 
 /* ---------------- Checked, and put back in the project ---------------- */
@@ -159,8 +160,7 @@ export function pickedNow(r: Recipe, rows: PlotData | undefined = rowsOf(r)): st
 }
 /** The graph with these drawn darker: none, one or two. */
 export function pickOut(r: Recipe, names: readonly string[]): Recipe {
-  const { strong: _a, strongs: _b, ...rest } = r;
-  void _a, void _b;
+  const rest = lessOf(r, ["strong", "strongs"]);
   return names.length > 1 ? { ...rest, strongs: names.slice(0, 2) } : { ...rest, strong: names[0] ?? "" };
 }
 
@@ -174,8 +174,7 @@ export const lookName = (r: Recipe): string => LOOK[r.small ?? r.form]!;
 export function otherGraphs(s: GraphSection, rows: PlotData | undefined = rowsOf(s.recipe)): Other[] {
   const r = s.recipe;
   if (!r || !rows || r.form === "few" || r.form === "dated") return [];
-  const { small: _s, x: _x, by: _b, guide: _g, log: _l, flip: _f, window: _w, clamp: _c, steps: _t, ...rest } = r;
-  void _s, void _x, void _b, void _g, void _l, void _f, void _w, void _c, void _t;
+  const rest = lessOf(r, ["small", "x", "by", "guide", "log", "flip", "window", "clamp", "steps"]);
   const c = (n?: string) => colOf(rows, n), key = r.by ?? (c(r.x)?.levels || c(r.x)?.type === "date" ? r.x : undefined), across = r.x && r.x !== key ? r.x : undefined;
   const ys = r.y.filter((y) => c(y) && !c(y)!.levels), tries: Partial<Recipe>[] = [];
   const once = !!key && new Set(c(key)?.v).size === rows.rows;
@@ -195,7 +194,7 @@ export function otherGraphs(s: GraphSection, rows: PlotData | undefined = rowsOf
     if (seen.has(name)) continue;
     // As it stands, then without what belonged to the graph it was: a note's place, a line of averages, a picked-out row the other can't show.
     for (const drop of [[], ["noteOn"], ["noteOn", "strong", "strongs"]] as const) {
-      const recipe = Object.fromEntries(Object.entries({ ...rest, ...t, origin: "person" as const }).filter(([k]) => !(drop as readonly string[]).includes(k))) as Recipe;
+      const recipe = lessOf({ ...rest, ...t, origin: "person" }, drop);
       if (!remade(s, recipe, rows).ok) continue;
       seen.add(name);
       out.push({ id: `${t.form}-${t.small ?? ""}`, name, recipe });
@@ -348,22 +347,43 @@ const partly = (f: Fact, on: (d: PlotData, where?: string) => number[], pct: boo
   });
 const near = (a: number, b: number, t: string) => Math.abs(a - b) <= 10 ** -PLACES(t) * 0.51 + 1e-9 * Math.abs(b);
 
+/** The same words with another number in them, to as many places. */
+const retold = (t: string, v: number) => t.replace(/[-\u2212]?\d[\d,]*(?:\.\d+)?/, number(/[-\u2212]\d/.test(t) ? v : Math.abs(v), PLACES(t)));
+
+/** A length of time as the text beside it is written: "13:08", "07:13.8". */
+function clock(v: number, like: string): string {
+  const m = /^(\d+):\d\d(\.\d+)?$/.exec(like), places = m?.[2] ? m[2].length - 1 : 0;
+  if (!m || v < 0) return "";
+  const small = Math.round(v * 60 * 10 ** places) / 10 ** places, big = Math.floor(small / 60 + 1e-9);
+  return `${String(big).padStart(m[1]!.startsWith("0") ? m[1]!.length : 1, "0")}:${Math.max(0, small - big * 60).toFixed(places).padStart(places ? 3 + places : 2, "0")}`;
+}
+
 /**
  * The recipe with its numbers worked out again from changed rows. Each is counted the way that gave the old number from
  * the old rows. A number of the write-up's that the rows used to bear out stays as it was written, and the words now
  * say the one the rows give. What can't be counted again is left, and the check says so.
  */
 export function refigured(r: Recipe, was: PlotData, now: PlotData): Recipe {
+  // What the rows gave before and give now, unrounded, for the numbers counted straight from them.
+  const exact = new Map<string, [number, number]>();
   const base = r.facts.map((f): Fact => {
     if (f.kind === "value" || f.parts?.length || (f.kind === "share" && r.form === "shares" && r.y.length > 1)) return f;
     const way = waysOf(f, r).find((w) => { const v = w(was); return v && near(v.value, f.value, f.text) && (f.of === undefined || v.of === undefined || v.of === f.of); }), v = way?.(now), before = way?.(was);
+    if (v && before) exact.set(f.id, [before.value, v.value]);
     if (!v || !before || !Number.isFinite(v.value) || (Math.abs(v.value - before.value) < 1e-12 && (f.of === undefined || v.of === undefined || v.of === f.of))) return f;
-    const c = colOf(now, f.cols[0]), again = (t: string) => t.replace(/[-\u2212]?\d[\d,]*(?:\.\d+)?/, number(/[-\u2212]\d/.test(t) ? v.value : Math.abs(v.value), PLACES(t)));
-    if (/\d:\d/.test(f.text)) return { ...f, value: v.value };
+    const c = colOf(now, f.cols[0]), again = (t: string) => retold(t, v.value);
+    if (/\d:\d/.test(f.text)) return { ...f, value: v.value, ...(clock(before.value, f.text) === f.text ? { text: clock(v.value, f.text) } : {}), ...(f.say ? { say: f.say.replace(/\d+ min \d+ s/, clock(v.value, "0:00").replace(/(\d+):0?(\d+)/, "$1 min $2 s")) } : {}) };
     if (c?.type === "date" && (f.kind === "min" || f.kind === "max")) return { ...f, value: v.value, text: date(v.value, "day") };
     return { ...f, value: v.value, text: again(f.text), ...(f.say ? { say: again(f.say) } : {}), ...(f.of !== undefined && v.of !== undefined ? { of: v.of } : {}) };
   });
-  const next = recounted({ recipe: { ...r, facts: base }, data: now }).recipe;
+  const counted = recounted({ recipe: { ...r, facts: base }, data: now }).recipe;
+  // A difference is taken the way round it was: "14 ms slower" counts from the same end whatever the cells say.
+  const next = { ...counted, facts: counted.facts.map((f, i): Fact => {
+    const old = r.facts[i]!, [a, b] = f.kind === "diff" && f.parts?.length === 2 ? f.parts.map((id) => exact.get(id)) : [];
+    if (!a || !b || f.value === old.value) return f;
+    const value = (Math.sign(a[0] - b[0]) === Math.sign(old.value) ? 1 : -1) * (a[1] - b[1]);
+    return { ...f, value, text: retold(old.text, value), ...(old.say ? { say: retold(old.say, value) } : {}) };
+  }) };
   const moved = new Map<string, string>(), facts = next.facts.map((f, i) => {
     const old = r.facts[i]!;
     if (f.agrees === undefined || (f.text === old.text && f.value === old.value)) return f;
@@ -386,6 +406,3 @@ export function withRows(s: GraphSection, recipe: Recipe, now: PlotData): Made {
   const next = refigured(recipe, was, now), thin = next.thin ? { thin: { ...next.thin, shown: now.rows, of: now.rows } } : {};
   return remade(s, { ...next, ...thin, data: { in: now } }, now);
 }
-
-/** The group a graph draws darker, by the drawing's own rule: for a test to hold `pickedNow` to. */
-export const drawnStrong = (r: Recipe, d: PlotData): number[] | null => new Graph({ ...r, data: undefined }, d).leads();

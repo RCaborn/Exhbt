@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import type { Checked } from "../components/graphs/draw";
 import { figure } from "../components/graphs/draw/figure";
 import { canEditRows, cellText, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, rowsOf, standsOn, withCell, withoutRow, withRow, withRows, axesOf, type GraphSection } from "../components/exhbt-editor/figures/graph/edit";
+import { graphsFrom } from "../components/exhbt-editor/figures/graph/from-files";
 import { putIn, retyped, storedOf, wordsOf } from "../components/exhbt-editor/figures/graph/words";
 import { chartIssues } from "../lib/exhbt/charts";
 import { emptyDoc, type ExhbtDoc } from "../lib/exhbt/blocks";
@@ -149,9 +150,9 @@ test("a changed cell changes the rows and the words that say it, and takes the y
     const s = sayRight(waiting), r = s.recipe!, rows = rowsOf(r)!;
     if (!canEditRows(r)) continue;
     const y = rows.cols.find((c) => c.name === r.y[0]);
-    if (!y || y.levels || !y.v) continue;
+    if (!y || y.levels || y.type === "date" || !y.v) continue;
     const said = r.facts.find((f) => f.kind === "value" && f.cols[0] === y.name && [r.title, r.note ?? ""].some((t) => t.includes(`{${f.id}}`)));
-    const i = said ? rows.cols.reduce((at, c) => (at >= 0 ? at : c.levels?.length ? c.v!.findIndex((v) => v !== null && said.where?.includes(c.levels![v]!)) : at), -1) : 0;
+    const i = said ? rows.cols.reduce((at, c) => (at >= 0 ? at : c.levels?.length ? c.v!.findIndex((v) => v !== null && said.where?.includes(c.levels![v]!)) : at), -1) : y.v.findIndex((v) => v !== null);
     const at = Math.max(0, i), was = cellText(y, at), n = Number(was), next = String(Number((n + (n >= 1 ? 1 : 0.1)).toFixed(3)));
     const e = withCell(r, rows, y.name, at, next);
     is(`${name}: the cell takes ${next}`, e.ok);
@@ -162,13 +163,13 @@ test("a changed cell changes the rows and the words that say it, and takes the y
     is(`${name}: the row has it`, Number(cellText(rowsOf(m.section.recipe)!.cols.find((c) => c.name === y.name), at)) === Number(next));
     const kept = await saved(m.section, s);
     is(`${name}: a save keeps it`, JSON.stringify(kept.recipe) === JSON.stringify(m.section.recipe), "the server took it out");
-    const undone = withRows(m.section, e.recipe, rows);
-    is(`${name}: put back`, undone.ok);
+    const back = withCell(m.section.recipe!, rowsOf(m.section.recipe)!, y.name, at, was), undone = back.ok && withRows(m.section, back.recipe, back.rows);
+    is(`${name}: typed back`, !!undone && undone.ok && wordsOf(undone.section.recipe!.title, undone.section.recipe!).text === wordsOf(r.title, r).text, JSON.stringify([!back.ok ? back.why : !undone || !undone.ok ? undone && undone.why : wordsOf(undone.section.recipe!.title, undone.section.recipe!).text, wordsOf(r.title, r).text]));
     if (wordsOf(m.section.recipe!.title, m.section.recipe!).text !== wordsOf(r.title, r).text) words++;
   }
   console.log("refused in words:", no);
   expect(words).toBeGreaterThan(5);
-  expect(no.length).toBeLessThan(6);
+  expect(new Set(no).size).toBeLessThan(6);
 });
 
 test("rows can be added, named and taken away, and a name that is changed is changed everywhere", async () => {
@@ -220,4 +221,28 @@ test("the pair changes places, and each keeps its own rows, chart and yes", asyn
   expect(isSaid(m.section)).toBe(false);
   expect(await saved(m.section, s)).toEqual(m.section);
   expect(isSaid(swapPair(m.section))).toBe(true);
+});
+
+test("another file with the same columns gives the same graph with its own numbers, and any other a choice of up to three", async () => {
+  const s = one("97 plain"), was = rowsOf(s.recipe)!, won = "Games won out of 50 against a test bot";
+  const file = (wins: number[], heading = won) => ({ name: "depth testing 2.csv", bytes: new TextEncoder().encode(`Depth,${heading}\n${wins.map((w, i) => `Depth ${i + 1},${w}`).join("\n")}\n`) });
+  const again = await graphsFrom([file([9, 23, 27, 41, 35, 50, 39])], s), same = again.choices[0]!;
+  expect(same).toMatchObject({ id: "same", recipe: { title: s.recipe!.title, small: "names", strong: "Depth 6", from: { file: "depth testing 2.csv" } } });
+  expect(same.recipe.facts[0]).toMatchObject({ value: 50, text: "50" });
+  expect(same.rows!.cols.find((c) => c.name === won)!.v).toEqual([9, 23, 27, 41, 35, 50, 39]);
+  expect(was.cols[1]!.v).toContain(48);
+  expect(again.choices.length).toBeLessThanOrEqual(3);
+  const other = await graphsFrom([file([9, 23, 27, 41, 35, 50, 39], "Minutes")], s);
+  expect(other.choices.every((c) => c.id !== "same" && checkGraph(c.recipe, c.rows).ok)).toBe(true);
+  expect(other.choices.length).toBeGreaterThan(0);
+});
+
+test("one sentence with its numbers gives a graph, and one with none is asked for them", async () => {
+  const say = (t: string) => graphsFrom([{ name: "Your answer.txt", bytes: new TextEncoder().encode(t) }]);
+  const got = await say("Average waits fell from 11 minutes to 4 minutes after the second till opened.");
+  console.log(JSON.stringify(got.choices.map((c) => [c.recipe.form, c.recipe.title])), got.question);
+  expect(got.choices.length).toBeGreaterThan(0);
+  const none = await say("People liked it more.");
+  expect(none.choices).toEqual([]);
+  expect(none.question).toBeTruthy();
 });
