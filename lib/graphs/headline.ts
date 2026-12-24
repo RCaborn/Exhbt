@@ -1,7 +1,7 @@
 import { twoLines, UNSAID } from "./check";
 import { wordCount } from "./choose";
 import { denied, othersOf } from "./denies";
-import { doubtAsked, noteUnproved, quantified, testUnproved, unproved } from "./prove";
+import { doubtAsked, miscounted, noteUnproved, quantified, testUnproved, unproved, unread } from "./prove";
 import { elsewhere } from "./elsewhere";
 import { onlyCoded } from "./foot";
 import { cap, inside, laid, list, low, type Spot } from "./laid";
@@ -347,6 +347,8 @@ export function noted(p: Copied, slots: Slots, others: string[], paper?: Paper, 
   if (why) return no(why);
   const un = paper ? noteUnproved(p, t, paper, on) : null;
   if (un) return no(`nothing bears out "${un}"`);
+  const odd = paper?.looks ? unread(p, t, paper) : null;
+  if (odd) return no(`nobody read it again, and the source never says "${odd}"`);
   const tied = slots.tie(t, { at });
   if (!tied.bad.length) return { text: cap(tied.text) };
   const bad = typedBad(tied.bad),
@@ -372,6 +374,8 @@ export function testedLine(p: Copied, slots: Slots, paper?: Paper, seen?: Seen):
   }
   const un = paper && !seen ? testUnproved(p, t, paper) : null;
   if (un) return no(`the write-up doesn't say "${un}"`);
+  const odd = paper?.looks && !seen ? (unread(p, t, paper) ?? miscounted(p, t, paper)) : null;
+  if (odd) return no(`nobody read it again, and the source never says "${odd}"`);
   const tied = slots.apart(t);
   return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
 }
