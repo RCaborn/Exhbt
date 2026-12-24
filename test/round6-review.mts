@@ -1,11 +1,8 @@
 /**
  * Small made-up projects over many subjects, written by somebody who built none of round six, each one a place where a rule has to decide something hard.
  * Every case is drawn both ways at both widths: nothing may throw, and no word like "NaN" or "$1" may stand on a page.
- * Then come the 35 faults found with them, each with what a reader should meet now. On the engine before the five parts were joined (f370f5f) every one of the 35 fails.
+ * Then come the 35 faults found with them, each with what a reader should meet now. Every one of the 35 failed on the engine as it was when they were found.
  * A 36th was none: two lines that share the story (M2, a pay gap) are one light and one dark so that they can be told apart, with names and numbers printed alike.
- *
- *   tsx test/round6-review.mts               the test
- *   tsx test/review6/show.mts C1,R5          what a reader meets in those cases, word for word
  */
 import cells from "./review6/cells"; import circles2 from "./review6/circles2"; import dollar4 from "./review6/dollar4"; import dollar5 from "./review6/dollar5"; import first from "./review6/first"; import lines1 from "./review6/lines1"; import lines2 from "./review6/lines2"; import lines2b from "./review6/lines2b"; import more1 from "./review6/more1"; import more2 from "./review6/more2"; import more3 from "./review6/more3"; import more4 from "./review6/more4"; import more5 from "./review6/more5"; import rows1 from "./review6/rows1"; import rows2 from "./review6/rows2"; import words1 from "./review6/words1"; import words2 from "./review6/words2"; import words3 from "./review6/words3";
 import { over1, press, run, scaleOf, shades, title, under, words, type Case } from "./review6/kit"; import { end, is } from "./ok";
