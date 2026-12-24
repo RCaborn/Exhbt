@@ -1,57 +1,76 @@
 import { expect, test, type Page } from "@playwright/test";
-import { go, heading, kept, open, PHONE, ready, switchOn } from "./start";
+import { answers, KEY, kept, open, openOn, PHONE, ready, switchOn } from "./start";
+import { makePdf } from "./doc-fixtures";
+import { cleanStart, newStart, startReducer, whoOf, type StartAction } from "../lib/start/state";
 
-/* A probe, never to be committed: whether the answers are ever lost when the page is loaded again on a step that can't be stood on. */
+/* A probe, never to be committed: whether leaving while the start asks if this browser holds files takes the answers away. */
 test.beforeAll(({ request }) => ready(request));
 test.use({ viewport: PHONE });
-test.beforeEach(async ({ page }) => { test.setTimeout(120_000); await switchOn(page.context()); });
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(process.env.CI ? 900_000 : 60_000);
+  await switchOn(page.context());
+  await page.addInitScript((key) => {
+    const say = (what: string, more = "") => sessionStorage.setItem("zz", `${sessionStorage.getItem("zz") ?? ""}${Math.round(performance.now())} ${what} ${more}; `);
+    const copy = localStorage.getItem(key);
+    say("BEGINS", copy ? (/"step":"[a-z]+"/.exec(copy)?.[0] ?? "?") + (/"subject":"[^"]*"/.exec(copy)?.[0] ?? "") : "no copy");
+    const put = Storage.prototype.setItem, out = Storage.prototype.removeItem;
+    Storage.prototype.setItem = function (k: string, v: string) {
+      if (k === key) say("writes", /"subject":"[^"]*"/.exec(v)?.[0]);
+      return put.call(this, k, v);
+    };
+    Storage.prototype.removeItem = function (k: string) {
+      if (k === key) say("REMOVES");
+      return out.call(this, k);
+    };
+    addEventListener("pagehide", (e) => say("pagehide", String(e.persisted)));
+    const idb = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...a: Parameters<typeof idb>) {
+      const r = idb.apply(this, a);
+      say("asks");
+      r.addEventListener("success", () => say("asked"));
+      r.addEventListener("error", () => say("ask failed", String(r.error?.name)));
+      return r;
+    };
+  }, KEY);
+});
+const log = (page: Page) => page.evaluate(() => { const l = sessionStorage.getItem("zz"); sessionStorage.removeItem("zz"); return l; });
 
-const seen = (page: Page) =>
-  page.evaluate(() => ({ url: location.search, state: JSON.stringify(history.state)?.slice(0, 90), length: history.length, h1: document.querySelector("h1")?.textContent, name: document.querySelector<HTMLInputElement>("#start-name")?.value, kept: localStorage.getItem("exhbt-build-v1")?.slice(0, 260), here: sessionStorage.getItem("exhbt-build-here"), log: (window as unknown as { __log?: unknown[] }).__log }));
+const now = () => new Date();
+const atStudying = () => cleanStart(([{ do: "name", name: "Alex McNeil" }, { do: "next", now: now() }, { do: "heading", heading: "data" }, { do: "next", now: now() }] as StartAction[]).reduce(startReducer, newStart(whoOf(null), crypto.randomUUID())))!;
 
-for (let i = 0; i < 40; i++)
-  test(`lost ${i}`, async ({ page }) => {
-    await page.addInitScript(() => {
-      const log: unknown[] = ((window as unknown as { __log: unknown[] }).__log = []);
-      const at = () => Math.round(performance.now());
-      log.push(["begins", at(), location.search, localStorage.getItem("exhbt-build-v1")?.slice(0, 150) ?? null]);
-      const put = Storage.prototype.setItem, out = Storage.prototype.removeItem;
-      Storage.prototype.setItem = function (k: string, v: string) {
-        if (k === "exhbt-build-v1") log.push(["writes", at(), /"step":"[a-z]+"/.exec(v)?.[0]]);
-        return put.call(this, k, v);
+for (const kind of ["answers", "file"] as const)
+  for (let i = 0; i < 6; i++)
+    test(`${kind} ${i}`, async ({ page }) => {
+      let [gone, behind, n] = [0, 0, 0];
+      const begin = async () => {
+        await openOn(page, kind === "answers" ? atStudying() : answers("Alex McNeil"));
+        if (kind === "answers") {
+          await expect(page.locator("#start-subject")).toBeVisible();
+        } else {
+          await open(page, "/build?step=work");
+          await page.locator("input[data-pick=file]").setInputFiles({ name: "Waits.pdf", mimeType: "application/pdf", buffer: makePdf(["We timed how long people waited at the surgery on Mill Road for four weeks and logged 212 visits in a spreadsheet, then moved the booking desk and timed them again."]) });
+          await expect.poll(async () => (await kept(page))?.state.files.at(-1)?.status).toBe("ready");
+        }
       };
-      Storage.prototype.removeItem = function (k: string) {
-        if (k === "exhbt-build-v1") log.push(["removes", at()]);
-        return out.call(this, k);
-      };
-      addEventListener("popstate", () => log.push(["popstate", at(), location.search]));
-      addEventListener("pagehide", () => log.push(["pagehide", at()]));
+      await begin();
+      for (let k = 0; k < 45; k++) {
+        await log(page);
+        const at = 600 + ((k * 37 + i * 131) % 1500);
+        await page.waitForFunction((ms) => performance.now() > ms, at);
+        if (kind === "answers") await page.locator("#start-subject").fill(`Physics ${k}`);
+        await Promise.all([page.waitForEvent("load"), page.evaluate(() => location.assign("/build?step=link"))]);
+        await expect(page.locator(".start[data-ready]")).toBeAttached();
+        n++;
+        const copy = await kept(page);
+        const subject = copy?.state.study.subject;
+        if (!copy || (kind === "file" && !copy.state.files.length)) {
+          gone++;
+          console.log(`RACE ${kind} ${i}.${k} GONE | left at ${at} | ${await log(page)}`);
+          await begin();
+        } else if (kind === "answers" && subject !== `Physics ${k}`) {
+          behind++;
+          console.log(`RACE ${kind} ${i}.${k} BEHIND ${subject} | left at ${at} | ${await log(page)}`);
+        }
+      }
+      console.log(`RACE ${kind} ${i} | ${n} goes, ${gone} gone, ${behind} behind`);
     });
-    await open(page);
-    await page.locator("#start-name").fill("Alex McNeil");
-    await go(page).click();
-    await expect(heading(page, "Where are you heading?")).toBeVisible();
-    await page.locator("[data-choice=heading-data]").click();
-    await expect(page.getByRole("radio", { name: "Data", exact: true })).toBeChecked();
-    await go(page).click();
-    await expect(heading(page, "What are you studying?")).toBeVisible();
-    await page.locator("#start-subject").fill("Physics");
-    await page.getByRole("button", { name: "Back" }).click();
-    await expect(heading(page, "Where are you heading?")).toBeVisible();
-    await page.goBack();
-    await expect(page.locator("#start-name")).toHaveValue("Alex McNeil");
-    await page.goForward();
-    await page.goForward();
-    await expect(page.locator("#start-subject")).toHaveValue("Physics");
-    await expect.poll(async () => (await kept(page))?.state.step).toBe("studying");
-    await page.reload();
-    await expect(heading(page, "What are you studying?")).toBeVisible();
-    await page.getByRole("button", { name: "Back" }).click();
-    await expect(heading(page, "Where are you heading?")).toBeVisible();
-    const before = await seen(page);
-    await Promise.all([page.waitForEvent("load"), page.evaluate(() => location.assign("/build?step=link"))]);
-    const ok = await expect(page).toHaveURL(/step=heading$/, { timeout: 6_000 }).then(() => true, () => false);
-    const after = await seen(page);
-    console.log(`LOST ${i} | ${ok ? "ok" : "WRONG"} | ${ok ? after.h1 : `before ${JSON.stringify(before)} | after ${JSON.stringify(after)}`}`);
-    expect(ok).toBe(true);
-  });

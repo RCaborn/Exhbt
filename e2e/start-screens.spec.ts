@@ -157,6 +157,15 @@ for (const [on, viewport] of [["a phone", PHONE], ["a laptop", LAPTOP]] as const
   });
 }
 
+test.describe("with no script", () => {
+  test.use({ viewport: PHONE, javaScriptEnabled: false });
+
+  test("the page says what it needs", async ({ page }) => {
+    await page.goto("/build");
+    await expect(page.getByText("This page needs JavaScript. Turn it on in your browser, then open the page again.")).toBeVisible();
+  });
+});
+
 test.describe("moving about", () => {
   test.use({ viewport: PHONE });
 
