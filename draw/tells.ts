@@ -1,0 +1,122 @@
+import { sameWord, wordsOf, type Word } from "../alike";
+
+/**
+ * What the words of a graph of lines ask of its picture: which line the title names first, whether it tells how a line went
+ * from its start to its end, by what share the measure changed, and which steps are times with one missing between them.
+ * Only words and the drawn numbers are read, so the page can do it again when it redraws.
+ */
+
+/* ---------------- the line the title names first ---------------- */
+
+const alike = (a: Word, b: Word): boolean => (a.n !== undefined || b.n !== undefined ? a.n === b.n : sameWord(a, b) >= 0.85);
+/** Held against: "less than the netting", "compared with last year", "but not the Wick". What follows is no subject. */
+const AGAINST = /\b(?:than|against|versus|vs\.?|unlike|compared (?:with|to)|(?:instead|ahead) of|not)\s+(?:(?:to|in|on|at|for|by|with|the|a|an|our|my|its|their|those|other)\s+){0,3}$/i;
+/** Which of these lines the title names, each by a word that no other of them has: `first` is the one it names first, -1 where it names none, and `about` says of each whether it is more than what another is held against. Of two lines where only that one is named, the other is meant. */
+export function namedLines(title: string, names: readonly string[]): { first: number; about: boolean[] } {
+  const toks = [...title.matchAll(/\d[\d,]*(?:\.\d+)?|[\p{L}]+(?:['\u2019](?!s\b)[\p{L}]+)?/gu)].map((m) => ({ at: m.index, w: wordsOf(m[0]) })), W = names.map((n) => wordsOf(n).filter((w) => !w.small));
+  const at = W.map((mine, k): number[] => {
+    const own = mine.filter((w) => !W.some((l, j) => j !== k && l.some((q) => alike(q, w)))), word = mine.find((w) => w.n === undefined);
+    // "Day 1" is named by "day 1", and never by a 1 that counts something else.
+    const hit = toks.map((t, i) => own.some((w) => t.w.some((q) => alike(q, w)) && (w.n === undefined || !word || [toks[i - 1], toks[i + 1]].some((o) => o?.w.some((q) => alike(q, word))))));
+    // "The data book" is one mention, and stands where its first word does.
+    return toks.flatMap((t, i) => (hit[i] && !hit[i - 1] ? [t.at] : []));
+  });
+  const free = at.map((l) => l.find((i) => !AGAINST.test(title.slice(0, i))) ?? Infinity), first = Math.min(...free), about = free.map((i) => i < Infinity); if (first < Infinity) return { first: free.indexOf(first), about };
+  const rest = at.flatMap((l, k) => (l.length ? [] : [k])); return { first: names.length === 2 && rest.length === 1 ? rest[0]! : -1, about };
+}
+
+/* ---------------- how a line went ---------------- */
+
+const UP = /\b(?:rose|risen|ris(?:es?|ing)|increas(?:ed?|es|ing)|gr(?:ew|own|ows?|owing)|climb(?:ed|s|ing)?|widen(?:ed|s|ing)?|deepen(?:ed|s|ing)?|thicken(?:ed|s|ing)?|lengthen(?:ed|s|ing)?|swelled|swells|gain(?:ed|s|ing)|doubl(?:ed?|es|ing)|trebl(?:ed|es)|tripl(?:ed|es)|quadrupled|expand(?:ed|s)|soar(?:ed|s)|mounted|(?:built|builds|picked|filled|fills|crept|creeps|went|goes|going|gone) up|(?:is|are|was|were) up)\b/gi;
+const DOWN = /\b(?:fell|fall(?:s|en|ing)?|dropp(?:ed|ing)|drops?|decreas(?:ed?|es|ing)|declin(?:ed?|es|ing)|shr(?:ank|unk|inks?|inking)|narrow(?:ed|s|ing)|lost|los(?:es?|ing)|thin(?:ned|s|ning)|halv(?:ed|es|ing)|dwindl(?:ed|es)|sank|sinks|emptied|collaps(?:ed|es)|plung(?:ed|es)|slumped|slid|receded|ebbed|(?:tailed|died|dropped|wore) (?:off|away)|cut(?= (?:by|to|from|down)\b)|(?:went|goes|going|gone|came|comes) down|(?:is|are|was|were) down)\b/gi;
+/** It changed, and only the measure can say which way the number went. */
+const EITHER = /\b(?:chang(?:ed|es)|improv(?:ed|es|ing)|worsen(?:ed|s|ing)|cool(?:ed|s)|warm(?:ed|s)|heated|brighten(?:ed|s|ing)|dimm(?:ed|ing)|dims|fad(?:ed|es|ing)|slow(?:ed|s)(?: down)?|(?:sped|speeds?|speeded) up|quicken(?:ed|s)|soften(?:ed|s)|harden(?:ed|s)|weaken(?:ed|s)|strengthen(?:ed|s)|dried (?:up|out)|recover(?:ed|s)|caught up|c(?:a|o)mes? back|returned|disappeared|vanished|(?:stopped|stops|started|starts|began|begins|gave up|gives up|kept|keeps|quit) [a-z]+ing)\b/gi;
+const PAIRS = [/\b(?:bright|warm|heat|hott|quick|sped|speed|strong|strength|hard|recover|loud|deep|wett|thick|improv|bett)/i, /\b(?:fad|dim|dark|cool|cold|slow|weak|soft|quiet|shallow|dri|thin|worse)/i] as const;
+/** What one thing did to the measure. Between two lines that holds one against the other, so it only tells how a line on its own went. */
+const MADE: [RegExp, 1 | -1][] = [[/\b(?:raised|raises|boost(?:ed|s)|lifted|lifts)\b/gi, 1], [/\b(?:reduc(?:ed|es)|lower(?:ed|s)|cuts?)\b/gi, -1]];
+/** "Quieter", "less often", "more slowly". */
+const COMPARED = /\b(?:(?:more|less|fewer)(?=\s)|(?:small|low|high|bigg|larg|great|long|short|quiet|loud|light|heavi|round|smooth|rough|warm|cool|cold|hott|wett|dri|thick|thinn|wid|narrow|deep|shallow|tall|quick|fast|slow|soon|lat|earli|old|young|rich|poor|rar|common|clean|dirti|clear|light|dark|bright|steep|flatt|strong|weak|hard|soft|saf|near|clos|furth|farth|busi|empti|full|dens|cheap|dear|bett|wors|happi|calm|tid|sharp|bright|likeli)er|worse|better)\b/gi, OPENS = /^\s*(?:the\s+)?(?:more|less|fewer|[a-z]{2,}er)\s+[\p{L}]+/iu;
+const GOT = /\b(?:get(?:s|ting)?|got|becomes?|became|becoming|grew|grows?|growing|turn(?:ed|s))\s+(?:(?:even|much|slightly|steadily|gradually|slowly|a (?:little|bit|lot)|far|still|ever)\s+){0,2}$/i;
+/** The words that run along a line: "with depth", "as the town grew", "every week", "from west to east". */
+const ALONG = /\b(?:as (?:the |it |they |we |you |I |his |her |their |its |more |less )?[\p{L}]+|with (?:each|every|more|less|distance|depth|height|age|time|size|speed|heat|warmth|length|weight|practice|income|latitude|altitude)|(?:every|each) (?:\d+ |other )?[\p{L}\d]+|(?:day|week|month|year|term|hour|step|race|lap|night|season) (?:by|after|on) (?:day|week|month|year|term|hour|step|race|lap|night|season)|from \S[^,;]*? to|(?:over|through|throughout|across|during|along|up|down) (?:the|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+)|steadily|gradually|all (?:the way|day|week|month|year|term|summer|winter|spring|autumn)|the (?:further|farther|longer|more|deeper|higher|closer|nearer|older|hotter|colder))\b/iu;
+const POINT = /\b(?:peak(?:ed|s)?|spik(?:ed|es?)|topped out|bottomed out|broke even|breaks even|cross(?:ed|es)|pass(?:ed|es)|overt(?:ook|akes)|(?:went|goes) (?:over|under|past|below|above)|hit|record|(?!(?:for|mod|hon|pr|w|r|t|ch|arr|requ|int|gu|inv|ti|n|cr|qu|inter|manif|harv|prot|cont|cong|forec)est\b)[a-z]{2,}est\b|(?:the|at (?:its|their)) (?:most|least|best|worst))\b/i;
+export type Tale = { /** It tells how a line went along its steps. */ run: boolean; /** The way the number went, where the word says it: up or down. 0 where only the measure can say. */ way: 1 | -1 | 0; /** One way and then the other. */ turn: boolean; /** It is about one point of the line. */ point: boolean };
+/** Whether a title tells how a line went from its start to its end: "fell", "narrows with distance", "got quieter every week", "stopped avoiding". "Made day 1 longer" holds one line against another, and "peaked in June" is about a point. `names` are the lines' own, `measure` what the scale says. */
+export function tells(title: string, names: readonly string[] = [], measure = ""): Tale {
+  type Sign = { at: number; end: number; way: 1 | -1 | 0; w: string; /** A comparison: "quieter", "more slowly". */ than?: boolean }; const signs: Sign[] = [], add = (re: RegExp, way: 1 | -1 | 0) => { for (const m of title.matchAll(re)) signs.push({ at: m.index, end: m.index + m[0].length, way, w: m[0] }); }, after = (s: { end: number }) => title.slice(s.end), before = (s: { at: number }) => title.slice(0, s.at);
+  add(UP, 1); add(DOWN, -1); add(EITHER, 0); if (names.length < 2) for (const [re, way] of MADE) add(re, way);
+  for (let i = signs.length - 1; i >= 0; i--) { const s = signs[i]!;
+    // "The biggest drop", "a rise of 2", "fell asleep" and "the fading limit" are things, or something else that happened.
+    if (/^(?:rises?|falls?|drops?|gains?|loses?|fades?|cuts?|grow|climb|increases?|decreases?|declines?|change)$/i.test(s.w) && /(?:\b(?:the|a|an|its|each|every|this|that|no|biggest|largest|sharpest|small|big|sharp|only|to|didn['\u2019]t|not)\s+|\d\s+|°\w\s+)$/i.test(before(s)) || /^\s+(?:asleep|apart|ill|behind|short of|out of|in love|property|for it)\b/i.test(after(s)) || /^\w+ing$/i.test(s.w) && !/\b(?:is|are|was|were|been|kept|keeps|still|not|started|starts|began|begins|stopped|stops)\s+(?:[a-z]+ly\s+)?$/i.test(before(s))) signs.splice(i, 1); }
+  const own = names.flatMap(wordsOf), base = (w: string) => w.toLowerCase().replace(/i?er$/, ""), opened = OPENS.exec(title);
+  for (const m of title.matchAll(COMPARED)) {
+    const s = { at: m.index, end: m.index + m[0].length, w: m[0] }, w = m[0].toLowerCase(), got = GOT.test(before(s));
+    // "No longer", "two weeks later" and "less than the netting" say nothing of which way a line went.
+    if (/\b(?:no|any|sooner or)\s+$/i.test(before(s)) || /^(?:later|earlier|sooner)$/.test(w) && /\b(?:day|week|month|year|hour|minute|second|term|night)s?\s+$/i.test(before(s)) || /^[^,;]*?\bthan\b/i.test(after(s))) continue;
+    // "Longer rests" where the lines are a short rest and a long one holds one line against another.
+    if (names.length > 1 && own.some((q) => q.n === undefined && q.w.length > 2 && base(w).startsWith(q.w.slice(0, Math.max(3, q.w.length - 1))))) return { run: false, way: 0, turn: false, point: POINT.test(title) };
+    // "Longer alcohols gave out more heat": the comparison that opens a title is what runs along the bottom, and the next one is what came of it.
+    const opens = !!opened && s.at < opened[0].length && !got; if (opens || !(got || opened || names.length < 2 && ALONG.test(title))) continue;
+    signs.push({ ...s, than: true, way: /^\s+(?:[a-z]+(?:ed|ful|ous|ive|able|ible|ant|ent|ly|al|ic)\b|often\b)/i.test(after(s)) ? 0 : /^(?:more|higher|bigger|larger|greater)$/.test(w) ? 1 : /^(?:less|fewer|lower|smaller)$/.test(w) ? -1 : 0 });
+  }
+  // "Grew quieter" is the quieter, and "grew tallest" is about the end.
+  const l = signs.sort((a, b) => a.at - b.at || b.end - a.end).filter((s, i, a) => !(/^gr[eo]w/i.test(s.w) && a.some((o) => o.than && o.at > s.end && GOT.test(title.slice(s.at, o.at)))) && !(/^gr[eo]w/i.test(s.w) && /^\s+(?:the\s+)?[a-z]+(?:est|er than)\b/i.test(after(s))) && !a.slice(0, i).some((o) => s.at < o.end));
+  const first = l[0]; if (!first) return { run: false, way: 0, turn: false, point: POINT.test(title) };
+  const other = l.slice(1).find((s) => !/\b(?:as|while|whereas|when|with|but|though|although|once|if)\b/i.test(title.slice(first.end, s.at)) && (first.way * s.way < 0 || first.way === 0 && s.way === 0 && PAIRS.some((p, i) => p.test(first.w) && PAIRS[1 - i]!.test(s.w))));
+  // Where the scale is itself of a loss or a gain, "lost" says nothing of which way its number went.
+  const loss = /\b(?:los(?:s|t|ses)|fall|drop|decrease|reduction|gain(?:ed)?|rise|increase|change|difference)\b/i.test(measure);
+  return { run: true, way: loss ? 0 : first.way, turn: !!other, point: POINT.test(title) };
+}
+
+/* ---------------- a share of what there was ---------------- */
+
+const PARTS: [RegExp, number][] = [[/\bthree[- ]quarters\b/i, 3 / 4], [/\btwo[- ]thirds\b/i, 2 / 3], [/\bfour[- ]fifths\b/i, 4 / 5], [/\bthree[- ]fifths\b/i, 3 / 5], [/\btwo[- ]fifths\b/i, 2 / 5], [/\b(?:a|one)[- ]half\b|\bhalf\b/i, 1 / 2], [/\b(?:a|one)[- ]third\b/i, 1 / 3], [/\b(?:a|one)[- ]quarter\b/i, 1 / 4], [/\b(?:a|one)[- ]fifth\b/i, 1 / 5], [/\b(?:a|one)[- ]sixth\b/i, 1 / 6], [/\b(?:a|one)[- ]tenth\b/i, 1 / 10]];
+const TIMES: [RegExp, number][] = [[/\bhalv(?:ed|es|ing)\b/i, 1 / 2], [/\bdoubl(?:ed|es|ing)\b|\btwice (?:as|the)\b|\btwofold\b/i, 2], [/\b(?:trebl|tripl)(?:ed|es|ing)\b|\bthree times (?:as|the|more|higher|what|its)\b|\bthreefold\b/i, 3], [/\bquadrupl(?:ed|es|ing)\b|\bfour times (?:as|the|more|higher|what|its)\b|\bfourfold\b/i, 4], [/\bfive times (?:as|the|more|higher|what|its)\b|\bfivefold\b/i, 5], [/\bten times (?:as|the|more|higher|what|its)\b|\btenfold\b/i, 10]];
+/**
+ * By how many times the words say the drawn measure changed: 0.87 for "lost 13%", 0.5 for "halved", 2 for "doubled", with how near a number has to
+ * come to be meant. A share of people, or how often something was done, matches nothing that is drawn, and `shares` holds each against the lines.
+ */
+export function sharesSaid(text: string, percent = false, /** Hundredths that are a step or a limit, and no share of anything. */ steps: readonly number[] = []): { k: number; near: number }[] {
+  const out: { k: number; near: number }[] = [], both = (part: number, near: number) => { out.push({ k: 1 - part, near }, { k: 1 + part, near }, { k: part, near }); };
+  for (const [re, k] of TIMES) { const m = re.exec(text); if (!m) continue; out.push({ k, near: k * 0.16 }); if (/\b(?:more than|over|at least)\s+$/i.test(text.slice(0, m.index))) out.push({ k: k < 1 ? k * 0.75 : k * 1.25, near: k * 0.25 }); }
+  for (const [re, p] of PARTS) if (re.test(text)) both(p, Math.max(0.03, p * 0.14));
+  // On a scale that is itself in hundredths, "up 12%" may be points as well, and can't be told.
+  if (!percent) for (const m of text.matchAll(/(\d+(?:\.\d+)?)\s?(?:%|per ?cent\b)/gi)) { const v = Number(m[1]); if (v > 0 && v < 1000 && !steps.includes(v)) both(v / 100, m[1]!.includes(".") ? 0.0011 : 0.0061); }
+  return out;
+}
+/** Whether one of those shares is how far a drawn line went, or how far apart two of them stand at a step: the first number against the last, the largest or the smallest. */
+export function shares(said: readonly { k: number; near: number }[], lines: readonly (readonly { x: number; v: number }[])[]): boolean {
+  if (!said.length) return false; const pairs: [number, number][] = [];
+  for (const l of lines) { const v = l.map((q) => q.v); if (v.length < 2) continue; const a = v[0]!, b = v.at(-1)!, lo = Math.min(...v), hi = Math.max(...v); pairs.push([a, b], [a, lo], [a, hi], [hi, b], [lo, b]); }
+  for (const [i, l] of lines.entries()) for (const o of lines.slice(i + 1)) for (const x of [l.at(-1)?.x, l[0]?.x]) { const p = l.find((q) => q.x === x)?.v, q = o.find((r) => r.x === x)?.v; if (p !== undefined && q !== undefined) pairs.push([p, q], [q, p]); }
+  return pairs.some(([a, b]) => a > 0 && b > 0 && a !== b && said.some((s) => Math.abs(b / a - s.k) <= s.near));
+}
+/** Nothing on this scale is no amount of it: a temperature in °C, a year, a time of day, a pH. */
+export const noZero = (name: string, unit = ""): boolean => /^°|°[CF]\b|^(?:deg(?:rees?)? ?)?[CF]$/.test(unit.trim()) || /°[CF]\b|\bdegrees? (?:celsius|fahrenheit|c|f)\b|\btemperatures?\b(?!.*\b(?:rise|change|difference|gained|lost)\b)|\bp\.?H\b|^(?:(?:mean|median|average|typical) )?(?:year|date)\b|\b(?:year (?:of|when|in which|built|opened)|time of day|clock time|bedtime|start(?:ing)? time|finish(?:ing)? time|birth year|magnitude|decibels?|dB(?:A)?|rank|position|place)\b/i.test(name) || /^(?:dB|pH)/.test(unit.trim());
+
+/* ---------------- steps that are times, with one missing ---------------- */
+
+type Span = { a: number; b: number; from: string; to: string };
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], DASH = "\\s?(?:-|\\u2013|\\u2014|to)\\s?";
+/**
+ * The places along the bottom where one step ends and the next starts later than it should: between 1643 and 1660, between week 8 and week 13.
+ * Every step has to be a stretch of whole years, months, weeks or ages, so that where one ends and the next begins is certain. Distances and
+ * money run on between their numbers, and "2011\u201312, 2013\u201314" may be two years each or one school year, so both are left alone.
+ */
+export function holes(steps: readonly string[], axis: string): { after: number; from: string; to: string }[] {
+  if (steps.length < 2) return []; const t = steps.map((s) => s.trim().replace(/\s+/g, " ")), read = (one: (s: string, i: number) => Span | null): Span[] | null => { const l = t.map(one); return l.every((x): x is Span => !!x) ? l : null; };
+  // What the numbers count, from the steps' own words or the name of the axis: "Weeks 1–4", "Age band", "Time, weeks". A distance run in a week is no week.
+  const last = t.length - 1, WHOLE = "(weeks?|days?|months?|terms?|lessons?|sessions?|ages?|aged)", counted = (new RegExp(`\\b${WHOLE}\\b`, "i").exec(t.join(" ")) ?? new RegExp(`^${WHOLE}\\b`, "i").exec(axis.trim()) ?? new RegExp(`[\\s,(]${WHOLE}\\)?$`, "i").exec(axis.trim()))?.[1]?.toLowerCase().replace(/^(?:aged|ages)$/, "age").replace(/s$/, "");
+  const cut = (l: Span[], next: number) => l.flatMap((s, i) => { const n = l[i + 1]; return n && n.a > s.b + next ? [{ after: i, from: s.to, to: n.from }] : []; }), rising = (l: Span[]) => l.every((s, i) => s.b >= s.a && (!i || s.a > l[i - 1]!.a));
+  // "2019/20" is one school or tax year.
+  const school = read((s) => { const m = /^(?:FY ?)?(\d{4})\/(\d{2}|\d{4})$/i.exec(s); return m && Number(m[2]!.slice(-2)) === (Number(m[1]) + 1) % 100 ? { a: Number(m[1]), b: Number(m[1]), from: s, to: s } : null; }); if (school) return rising(school) ? cut(school, 1) : [];
+  const year = (s: string) => Number(s) >= 1000 && Number(s) <= 2100, whole = (a: number, b: number, from = String(a), to = String(b)): Span => ({ a, b, from, to });
+  const years = read((s, i) => { const m = new RegExp(`^(\\d{4})${DASH}(\\d{4}|\\d{2})$`, "i").exec(s), open = i === last ? /^(?:from |since )?(\d{4})(?: ?(?:\+|on|onwards?|and (?:after|later)))$/i.exec(s) ?? /^(?:from|since) (\d{4})$/i.exec(s) : null, early = !i ? /^(?:before|up to|until) (\d{4})$/i.exec(s) : null; if (open && year(open[1]!)) return whole(Number(open[1]), 9999); if (early && year(early[1]!)) return whole(0, Number(early[1]) - (/^before/i.test(s) ? 1 : 0)); if (!m || !year(m[1]!)) return null; const a = Number(m[1]), b = m[2]!.length === 2 ? Number(`${m[1]!.slice(0, 2)}${m[2]}`) : Number(m[2]); return year(String(b)) && b > a ? whole(a, b) : null; });
+  if (years) return rising(years) ? cut(years, years.some((s, i) => i > 0 && s.a === years[i - 1]!.b) ? 0 : 1) : [];
+  // "Jan–Mar", "Oct–Dec".
+  const month = (s: string) => MONTHS.indexOf(s.slice(0, 3).toLowerCase()), name = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?", parts = read((s) => { const m = new RegExp(`^${name}${DASH}${name}$`, "i").exec(s), a = m ? month(m[1]!) : -1, b = m ? month(m[2]!) : -1; return m && a >= 0 && b >= 0 ? whole(a, b < a ? b + 12 : b, NAMES[a], NAMES[b]) : null; });
+  if (parts) { const l = parts.map((s) => ({ ...s })); for (let i = 1; i < l.length; i++) while (l[i]!.a <= l[i - 1]!.a) { l[i]!.a += 12; l[i]!.b += 12; } return l.at(-1)!.b - l[0]!.a < 12 ? cut(l, 1) : []; }
+  // "Weeks 1–4", "18–24" under "Age". A number of anything that isn't counted in whole ones could go on between them.
+  if (!counted) return []; const label = counted === "age" ? "" : `${counted} `, nums = read((s, i) => { const m = new RegExp(`^(?:[a-z]+ )?(\\d{1,3})${DASH}(\\d{1,3})(?: ?[a-z]+)?$`, "i").exec(s), open = i === last ? /^(?:[a-z]+ )?(\d{1,3})(?: ?\+|(?: [a-z]+)? (?:and|or) (?:over|older|above|more|later|after))$/i.exec(s) : null, early = !i ? /^(?:under|below) (\d{1,3})$/i.exec(s) : null; return open ? whole(Number(open[1]), 9999, `${label}${open[1]}`) : early ? whole(0, Number(early[1]) - 1, "", `${label}${Number(early[1]) - 1}`) : m && Number(m[2]) > Number(m[1]) ? whole(Number(m[1]), Number(m[2]), `${label}${Number(m[1])}`, `${label}${Number(m[2])}`) : null; });
+  if (!nums || !rising(nums)) return []; return nums.some((s, i) => i > 0 && s.a === nums[i - 1]!.b) ? cut(nums, 0) : cut(nums, 1).map((h) => (counted === "age" ? { ...h, from: `the ages of ${h.from}` } : h));
+}

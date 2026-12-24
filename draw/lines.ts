@@ -8,6 +8,7 @@ import { frame, leftAxis, leftRoom, seg, tickSize } from "./plane";
 import { decades, decadeTicks, endTicks, mean, nice, ownEnds, scale, startsAt, ticks, dateTicks, times, wide, type Tick } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { match, valueOn } from "./slice";
+import { holes, namedLines, noZero, shares, sharesSaid, tells } from "./tells";
 import { asYears, bared, brief, date, dateShow, day, forEach, lettered, number, saysNumber, unit, unsigned, wrap, type Measure } from "./text";
 
 /**
@@ -43,7 +44,9 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const overall = !told?.length && many && !!by && r.facts.some((q) => q.kind === "mean" && q.where) && (f?.kind === "mean" || (ends(f) && g.fact(f!.parts![0])?.kind === "mean"));
   const named = f?.cols.includes(r.by ?? "") || by ? [...new Set(sets.map((q) => (q.length ? lvl(q[0]!) : -1)))].filter((k) => k >= 0) : [], noted = g.noted(), notedLine = noted ? every.find((l) => (noted.col ? l.col === noted.col : true) && l.at.some((q) => noted.rows.includes(q.i)))?.k : undefined;
   const lead = overall || !many ? -1 : by ? named.at(-1) ?? notedLine ?? -1 : r.strong === "" ? -1 : f && r.y.includes(f.cols[0]!) ? r.y.indexOf(f.cols[0]!) : notedLine ?? 1, leads = told ? told : lead >= 0 ? [lead] : [], second = leads.length !== 1 || !many ? -1 : r.steps && lines.length === 2 ? lines.find((l) => l.k !== leads[0])?.k ?? -1 : named.length === 2 ? named.find((k) => k !== leads[0])! : !by && !told ? 1 - leads[0]! : -1;
-  const alone = !!behind && !many, shade = (k: number): "strong" | "soft" | "quiet" => (!many ? "soft" : leads.includes(k) ? "strong" : k === second ? "soft" : overall || leads.length ? "quiet" : "soft");
+  // Two lines are never the same shade, so that each can be followed where they cross and matched to its name. Where nobody is picked out, or two are, the one the title names first is dark and the other light, both as heavy. Three or more that nobody is picked out of keep one shade as long as they stay apart. Where they cross or touch, the first one named is dark, the others the title is about are light, and the rest grey.
+  const level = overall || !many || leads.length === 1 ? [] : leads.length ? lines.filter((l) => leads.includes(l.k)) : lines, told2 = namedLines(g.words(r.title), level.map((l) => l.name)), met = level.length > 2 ? meetings(level) : [], front = level.length === 2 || met.some((n) => n > 0) ? level[told2.first]?.k ?? (level.some((l) => l.k === notedLine) ? notedLine : undefined) ?? leads[0] ?? level[met.length ? met.indexOf(Math.max(...met)) : 0]!.k : undefined, aside = (k: number) => level.length > 2 && told2.first >= 0 && !told2.about[level.findIndex((l) => l.k === k)];
+  const alone = !!behind && !many, shade = (k: number): "strong" | "soft" | "quiet" => (!many ? "soft" : front !== undefined && level.some((l) => l.k === k) ? (k === front ? "strong" : aside(k) ? "quiet" : "soft") : leads.includes(k) ? "strong" : k === second ? "soft" : overall || leads.length ? "quiet" : "soft");
 
   const full = lines.flatMap((l) => l.at.filter((q): q is Spot => q.v !== null)), spot = new Set<number>(overall ? [] : one(full, hotRows, f, g, sign)), noteRow = noted ? full.find((q) => noted.rows.includes(q.i))?.i : undefined; /* The title's own point is marked, and the note stands by another: that one reads as its neighbours do. */ const apart = noteRow !== undefined && spot.size > 0 && !spot.has(noteRow); if (noteRow !== undefined && !overall) spot.add(noteRow);
   // More steps are drawn than the write-up gave. The ones it gave are marked and have their number, and no other has.
@@ -199,6 +202,11 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   if (few && ((stands && ROOM.some(([up, down]) => draw(true, up, down, true))) || draw(true))) return; draw(false);
 }
 const ROOM = [[0, 0], [20, 0], [40, 0], [0, 34], [0, 56], [20, 56]] as const;
+/** How many of the others each line crosses, or comes so near that their dots lie on each other. */
+function meetings(lines: Ln[]): number[] {
+  const v = lines.map((l) => new Map(l.at.flatMap((q) => (q.v === null ? [] : [[q.x, q.v] as const])))), all = v.flatMap((m) => [...m.values()]), near = (Math.max(...all) - Math.min(...all)) * 0.02;
+  return lines.map((_, i) => lines.filter((_, j) => { if (i === j) return false; const d = [...v[i]!].filter(([x]) => v[j]!.has(x)).sort((a, b) => a[0] - b[0]).map(([x, a]) => a - v[j]!.get(x)!); return d.some((q, k) => Math.abs(q) <= near || k > 0 && q * d[k - 1]! < 0); }).length);
+}
 const rank = (sh: Shade) => (sh === "quiet" ? 0 : sh === "soft" ? 1 : 2);
 /** Above nothing at a high point and below it at a low one, against the points either side on its line. */
 const peak = (pts: { k: number; x: number; v: number }[], q: { k: number; x: number; v: number }) => { const l = pts.filter((p) => p.k === q.k).sort((a, b) => a.x - b.x), j = l.findIndex((p) => p.x === q.x), n = [l[j - 1], l[j + 1]].filter((p) => !!p); return n.length ? q.v - mean(n.map((p) => p!.v)) : 1; };
