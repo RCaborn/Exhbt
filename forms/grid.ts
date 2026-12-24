@@ -95,6 +95,7 @@ function pairs(t: Table, m: Material): { a: string; b: string; same: boolean }[]
 }
 const AGREES = /\b(?:dis)?agree|\b(?:dis)?satisfied|\bnever\b.*\balways\b|\balways\b.*\bnever\b/i, SENT = /timestamp|submit|respon|started|completed|modified|created/i;
 function offers(t: Table, m: Material): Offer[] {
+  if (t.turned) return []; // a square turned into lines is offered as the square
   const out: Offer[] = [], w = wide(t, m), name = namer(t); if (w) out.push({ form: "grid", table: t.id, parts: { name: name!.name }, set: { shape: "wide", kind: w.kind, same: w.same }, says: w.says }); if (w?.same) return out;
   const rows = kept(t), at = t.n >= 30 && HOURS.test(words(t, m)) ? t.cols.find((c) => !c.made && !SENT.test(c.name) && c.raw.length === t.n && rows.filter((i) => timeAt(c.raw[i]!) >= 0).length >= rows.length * 0.8 && c.type === "date") : undefined, day = t.cols.find((c) => !c.made && c.levels && c.levels.length > 3 && c.levels.every((l) => dayOf(l) >= 0)), hour = t.cols.find((c) => !c.made && /\b(?:hour|time|hr)\b/i.test(c.name) && c !== day && rows.filter((i) => hourOf(c.raw[i] ?? "") >= 0).length >= rows.length * 0.9);
   const thing = t.rowName && t.rowName !== "row" ? plural(low(t.rowName), 2) : "rows"; if (at && uneven(t, at.raw, rows)) out.push({ form: "grid", table: t.id, parts: { at: at.name }, set: { shape: "clock", kind: "count", clock: true }, says: `${thing} by weekday and hour of the day, a dot for each` });
