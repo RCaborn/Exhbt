@@ -16,6 +16,7 @@ import { plain } from "./plain";
 import type { Behind, Copied, Drawn } from "./plan";
 import type { InFile } from "./read";
 import { about } from "./likeness";
+import { normaliseUnit } from "./num";
 import { readAll, type Material } from "./read-all";
 import { PLOT_LIMITS, RecipeSchema } from "./recipe";
 import { against, runOf, testedOf, type Run } from "./runs";
@@ -117,6 +118,12 @@ function worded(p: Copied, g: Checked): Copied {
 /** A heading that names no measure: a number, a letter or two, a word that would do for anything. */
 const nameless = (name: string, shares: boolean): boolean => !/[A-Za-z\u00c0-\u024f]{3}/.test(name) || !shares && /^(?:values?|counts?|numbers?|totals?|figures?|n|col(?:umn)?\s*\d*|unnamed.*)$/i.test(name.trim());
 
+/** "0 m" and "160 m" say how far, not how loud. The unit in the name of a step was taken for the unit of the numbers under it, so they get back the one the answer gave them. */
+function ofTheStep(p: Copied, a: unknown): Copied {
+  if (!p.unit || p.kind === "cloud" || p.kind === "shares") return p; const own = measured(mend(a)?.measure ?? ""), at = (l: string[]) => l.length > 1 && l.every((n) => { const w = /^\D{0,14}?-?\d[\d.,]*\s*(\S{1,8})$/.exec(n.trim()); return !!w && normaliseUnit(w[1]!) === normaliseUnit(p.unit!); });
+  if (!own.unit || normaliseUnit(own.unit) === normaliseUnit(p.unit) || !at(p.across.map((x) => x.name)) && !at(p.rows.map((r) => r.name))) return p; const { tail: _t, ...rest } = p; return { ...rest, unit: own.unit, ...(own.tail ? { tail: own.tail } : {}) };
+}
+
 /* ---------------- the whole of it ---------------- */
 
 /** How many numbers given twice the look is asked about, at most. */
@@ -189,7 +196,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   // The scale would be named for numbers that aren't on it.
   if (r.ask?.shape === "column") return own();
   let p = gapped(r.plan, r.ask?.numbers ?? []); if (!p) { misses.push({ id: "shape", what: "Too many of the numbers aren't the source's." }); return own(); }
-  const look = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(p!, r.doubt)), null), marked: string[] = r.doubt?.ours ? [r.doubt.ours] : []; if (look) p = righted(p, look, misses, marked);
+  p = ofTheStep(p, a); const look = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(p!, r.doubt)), null), marked: string[] = r.doubt?.ours ? [r.doubt.ours] : []; if (look) p = righted(p, look, misses, marked);
   if (p.limit?.loose && look?.limit?.answer !== "true") { misses.push({ id: "limit", what: `The limit ${p.limit.text} isn't drawn: nothing in the source calls it a limit.` }); p = { ...p }; delete p.limit; }
 
   const b = safe(misses, "the search", () => behind(p!, material), null); if (b?.above) p = above(p);
