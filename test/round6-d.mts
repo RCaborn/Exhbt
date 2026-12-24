@@ -7,7 +7,7 @@ import { graphOf, planOf } from "../graph5";
 import type { Checked } from "../draw";
 import { countWords, figure } from "../draw/figure";
 import { counted } from "../draw/counted";
-import { fill, guess } from "../draw/text";
+import { fewer, fill, guess, middleIn } from "../draw/text";
 import { linesOf, wordsOf, type Word } from "./clear";
 import { dice, fact, made, num, order, recipe, rows, says } from "./made";
 import { KINDS, roll } from "./random";
@@ -244,6 +244,97 @@ const pots = (over: any, n = 20): Checked => ({ recipe: { v: 1, table: "T1", for
     is("4 must: a name with no pointer stands at its own line", own.every(({ q }) => "away" in q && q.away! <= 16), tell(own.filter(({ q }) => "away" in q && q.away! > 16)));
     // One line of words straight over its own line may still cross a pale one, as it did.
     const strays = pages.filter(({ q }) => "number" in q && q.number && !(q.at === "line" && q.lines === 1 && q.away! <= 8)); is("4 must not: a name by the number of another line", !strays.length, tell(strays)); }
+}
+
+/* ================ 5. "one dot each" is said only where a dot is one reading ================ */
+{
+  /** "3 waxes, one dot each.", "one dot for each wax", "One dot per wax.": each of them calls a dot one of something. A line for each pond promises no reading. */
+  const ONE = /\bone (?!line\b)[a-z]+ (?:each\b|for each\b|per\b)/i, MID = /\b(?:average|mean|median)s?\b/gi, hears = (p: ReturnType<typeof page>) => clean(/aria-label="([^"]*)"/.exec(p.drawings[0]!.svg)?.[1] ?? ""), heard = (g: Checked, w: number) => hears(page(g, w));
+  const tell = (g: Checked, w: number) => { const p = page(g, w); return [p.over, p.on, p.tested, p.told, p.press, hears(p)]; }, mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+  /** What stands over the picture, and that neither the page, the press nor a screen reader's words call one of its dots one reading. */
+  const over = (what: string, g: Checked | null | undefined, line: string, listens?: string) => { is(`5: ${what}: there is a picture`, !!g); if (g) both(`5 must: ${what}`, (w) => { const p = page(g, w), h = hears(p); return p.over === line && !ONE.test([p.shown, ...p.press, h].join(" | ")) && p.count <= 40 && (listens === undefined || h.endsWith(listens)); }, (w) => tell(g, w)); };
+  const still = (what: string, g: Checked | null | undefined, line: string) => { is(`5: ${what}: there is a picture`, !!g); if (g) both(`5 must not: ${what}`, (w) => page(g, w).over === line && heard(g, w).endsWith(line), (w) => tell(g, w)); };
+
+  /** Three waxes, five candles of each, burned till they went out. */
+  const WAX = ["Soy", "Beeswax", "Paraffin"], RUNS = [[7.8, 8.1, 8.3, 8.6, 8.2], [9.2, 9.5, 9.8, 9.9, 9.6], [6.6, 7.0, 7.3, 7.6, 7.0]], AVG = ["8.2", "9.6", "7.1"], LONGEST = "Beeswax candles burned longest, at 9.6 hours";
+  const candles = async (o: { runs?: number[][]; vals?: string[]; copied?: string[]; head?: string; caption?: string; after?: string; foot?: string; measure?: string; title?: string; tested?: string; sheet?: boolean } = {}) => {
+    const v = o.vals ?? AVG, title = o.title ?? LONGEST, head = o.head ?? "Burn time (hours)", files = [file("report.md", `# How long candles burn\n\nI lit candles of three waxes and timed each one till it went out.\n\n${o.sheet ? "" : `${o.caption ? `${o.caption}\n\n` : ""}| Wax | ${head} |\n|---|---|\n${WAX.map((w, i) => `| ${w} | ${v[i]} |`).join("\n")}\n\n`}${o.after ? `${o.after}\n\n` : ""}${title}.${o.tested ? ` ${o.tested}.` : ""}\n`)];
+    if (o.runs) files.push(file("burns.csv", `Wax,Candle,Burn time (hours)\n${WAX.flatMap((w, i) => o.runs![i]!.map((r, k) => `${w},${k + 1},${r}`)).join("\n")}\n`)); if (o.sheet) files.push(file("table.csv", `Wax,${head}\n${WAX.map((w, i) => `${w},${v[i]}`).join("\n")}\n${o.foot ?? ""}\n`));
+    return graph(files, { measure: o.measure ?? "Burn time, hours", rows: WAX.map((w, i) => ({ name: w, values: [(o.copied ?? v)[i]!] })), rowIs: "wax", rowsAre: "waxes", strong: ["Beeswax"], title, tested: o.tested ?? "" });
+  };
+  const PM = AVG.map((v, i) => `${v} \u00b1 0.${3 + i}`), EACH = "Each dot is an average.", HEARS = "3 waxes, each dot an average.";
+  // Our own sums say what the numbers are, whatever the table calls them.
+  { const d = await candles({ runs: RUNS }); over("three numbers that our sums show to be averages", d.plain, EACH, HEARS); still("the picture of every candle, where a dot is one", d.every, "15 readings, one dot each."); }
+  over("three that our sums show to be medians", (await candles({ runs: RUNS, vals: ["8.2", "9.6", "7.0"] })).plain, "Each dot is a median.", "3 waxes, each dot a median.");
+  over("typed with a \u00b1 as well", (await candles({ runs: RUNS, vals: PM })).plain, EACH, HEARS);
+  // With no readings to add up, the source's own words say it.
+  for (const [what, o] of [
+    ["the heading over them says mean", { head: "Mean burn time (hours)" }], ["the heading of a file does", { head: "mean_burn_time (hours)", sheet: true }],
+    ["the caption over numbers typed with a \u00b1", { vals: PM, caption: "Table 1. Mean of five candles, \u00b1 one standard deviation" }], ["a line of its own on the sheet", { vals: PM, sheet: true, foot: "mean \u00b1 SD of five candles" }],
+    ["the write-up, of every number typed so", { vals: PM, after: "Values are means \u00b1 one standard deviation." }], ["and with +/-", { vals: AVG.map((v) => `${v} +/- 0.3`), after: "Results are given as mean +/- SD." }],
+    ["the caption over a spread in brackets", { vals: AVG.map((v) => `${v} (0.3)`), copied: AVG, caption: "Table 1. Means (SD in brackets)" }],
+  ] as [string, Parameters<typeof candles>[0]][]) over(`${what}`, (await candles(o)).plain, EACH, HEARS);
+  // Typed with a ± and nothing says what it is: a slope has one too. So the page calls it nothing.
+  for (const [what, o] of [["typed with a \u00b1, and no word says more", { vals: PM }], ["the same where the answer left the \u00b1 off", { vals: PM, copied: AVG }]] as [string, Parameters<typeof candles>[0]][]) { const g = (await candles(o)).plain; over(what, g, "", "3 waxes."); if (g) both(`5 must: ${what}: nor is it called an average`, (w) => ![page(g, w).shown, ...page(g, w).press, heard(g, w)].join(" ").match(MID), (w) => tell(g, w)); }
+  // Said once: by the scale, by the title, or by the line about the test.
+  { const once = (what: string, g: Checked | null | undefined) => { over(what, g, ""); if (g) both(`5 must: ${what}: once in view, and not again behind the press`, (w) => page(g, w).shown.match(MID)?.length === 1 && !page(g, w).press.some((t) => /^Each dot/.test(t)), (w) => tell(g, w)); };
+    once("the scale\u2019s own name says it", (await candles({ runs: RUNS, head: "Mean burn time (hours)", measure: "Mean burn time, hours" })).plain); once("the title says it", (await candles({ runs: RUNS, title: `${LONGEST} on average` })).plain); once("the line about the test says it", (await candles({ runs: RUNS, tested: "Averages of five candles of each wax in a still room" })).plain); }
+
+  /** Six hives known by a code, so the page has to say what H1 to H6 are. Three combs from each. */
+  const HIVES = ["H1", "H2", "H3", "H4", "H5", "H6"], COMBS = HIVES.map((_, i) => [1.1, 1.3, 1.5].map((v, k) => v + ((i * 7) % 5) * [0.22, 0.2, 0.24][k]!)), POOR = "The best comb weighed nearly twice the poorest";
+  const hives = (o: { vals?: string[]; csv?: string; measure?: string; head?: string; title?: string; tested?: string } = {}) => { const v = o.vals ?? COMBS.map((c) => mean(c).toFixed(2)), title = o.title ?? POOR, m = o.measure ?? "Honey per comb, kg";
+    return graph([file("report.md", `# Honey\n\nI weighed the honey from one orchard.\n\n| Hive | ${o.head ?? m} |\n|---|---|\n${HIVES.map((h, i) => `| ${h} | ${v[i]} |`).join("\n")}\n\n${title}.${o.tested ? ` ${o.tested}.` : ""}\n`), ...(o.csv ? [file("combs.csv", o.csv)] : [])], { measure: m, rows: HIVES.map((h, i) => ({ name: h, values: [v[i]!] })), rowIs: "hive", rowsAre: "hives", title, tested: o.tested ?? "" }); };
+  const combs = (list: (i: number) => (number | string)[], head = "Honey (kg)") => `Hive,Comb,${head}\n${HIVES.flatMap((h, i) => list(i).map((c, k) => `${h},${k + 1},${c}`)).join("\n")}\n`, WEIGHED = combs((i) => COMBS[i]!.map((c) => c.toFixed(2)));
+  over("the count is needed, and says it", (await hives({ csv: WEIGHED })).plain, "6 hives, each dot an average.", "6 hives, each dot an average.");
+  over("the count is needed, and nothing says what a \u00b1 is", (await hives({ vals: COMBS.map((c) => `${mean(c).toFixed(2)} \u00b1 0.2`) })).plain, "6 hives shown.", "6 hives.");
+  over("the count is needed, and the scale has said it", (await hives({ csv: WEIGHED, measure: "Mean honey per comb, kg" })).plain, "6 hives shown.", "6 hives, each dot an average.");
+  { const mixed = await hives({ csv: combs((i) => COMBS[i]!.map((c) => c.toFixed(2)).slice(0, i === 2 ? 1 : 3)), vals: COMBS.map((c, i) => (i === 2 ? c[0]! : mean(c)).toFixed(2)) }); over("one hive gave one comb: some are averages and one isn\u2019t", mixed.plain, "6 hives shown.", "6 hives."); }
+  { const tested = "6 hives stood in one orchard all summer", g = (await hives({ csv: WEIGHED, tested })).plain; over("the line about the test has the count and can\u2019t lose it", g, EACH); if (g) both("5 must not: and that line is whole", (w) => page(g, w).tested === `${tested}.`, (w) => tell(g, w)); }
+  // One number for each thing, however it was come by, is still one dot each.
+  const SIX = "6 hives, one dot each."; still("one reading each", (await hives()).plain, SIX);
+  { const sum = COMBS.map((c) => c.map((v) => Number(v.toFixed(2)))), all = sum.map((c) => c.reduce((a, b) => a + b, 0).toFixed(2)); still("the total of three combs", (await hives({ csv: WEIGHED, vals: all, measure: "Honey from each, kg" })).plain, SIX); }
+  still("one number written on every row of its hive", (await hives({ csv: combs((i) => COMBS[i]!.map(() => mean(COMBS[i]!).toFixed(2))) })).plain, SIX);
+  { const capped = (i: number) => Array.from({ length: 20 }, (_, k) => (k < 6 + ((i * 7) % 11) ? 1 : 0)), share = (i: number) => mean(capped(i)).toFixed(2); still("a share, which is the average of noughts and ones", (await hives({ csv: combs(capped, "Capped"), vals: HIVES.map((_, i) => share(i)), measure: "Share of cells capped", title: "The best comb had most of its cells capped" })).plain, SIX); }
+  still("a scale that speaks of another average", (await hives({ vals: ["12", "31", "22", "17", "25", "9"], measure: "Days above the county average", title: "The best comb had a month of warm days" })).plain, SIX);
+  { const g = pots({ unclear: undefined, names: { row: "average", rows: "averages" }, holds: "20 pots" }); both("5 must not: averages that are called averages", (w) => page(g, w).over === "40 averages from 20 pots, one dot each.", (w) => tell(g, w)); }
+
+  /** Five depths, three dips at each, in two ponds. */
+  const DEEP = [0, 20, 40, 60, 80], COOLED = "The shaded pond cooled faster with depth", LONG = `${COOLED} than the open one did`;
+  const ponds = (o: { title?: string; tested?: string; note?: string; limit?: string } = {}) => { const title = o.title ?? COOLED, two: [string, number[]][] = [["Shaded pond", [19.4, 18.2, 16.1, 14.0, 12.6]], ["Open pond", [18.1, 17.6, 17.0, 16.4, 15.9]]];
+    return graph([file("report.md", `# Ponds\n\nI dipped a thermometer three times at each depth.\n\n| Depth (cm) | ${two.map((t) => t[0]).join(" | ")} |\n|---|---|---|\n${DEEP.map((q, i) => `| ${q} | ${two.map((t) => t[1][i]!.toFixed(1)).join(" | ")} |`).join("\n")}\n\n${title}.${o.tested ? ` ${o.tested}.` : ""}${o.note ? ` ${o.note}.` : ""}${o.limit ? ` ${o.limit}: 15 \u00b0C.` : ""}\n`), file("dips.csv", `Pond,Depth (cm),Dip,Warmth (\u00b0C)\n${two.flatMap(([n, l]) => l.flatMap((v, i) => [v - 0.3, v - 0.1, v + 0.4].map((q, k) => `${n},${DEEP[i]},${k + 1},${q.toFixed(1)}`))).join("\n")}\n`)],
+      { kind: "lines", measure: "Warmth, \u00b0C", across: DEEP.map(String), acrossName: "Depth, cm", rows: two.map(([n, l]) => ({ name: n, values: l.map((v) => v.toFixed(1)) })), rowIs: "pond", rowsAre: "ponds", strong: ["Shaded pond"], title, tested: o.tested ?? "", ...(o.note ? { note: { text: o.note, on: "Shaded pond", at: "40" } } : {}), ...(o.limit ? { limit: { value: "15", name: o.limit, on: "values" } } : {}) }); };
+  over("the points of two lines", (await ponds()).plain, "Each point is an average.", "2 ponds, one line each; each point is an average.");
+  // It is the first to give way, never the line about the test. Then it waits behind the press.
+  { const tested = "Three dips at each depth on one still morning", g = (await ponds({ tested })).plain; over("no room for it", g, ""); if (g) both("5 must: no room for it, so the line about the test stands and it waits behind the press", (w) => page(g, w).tested === `${tested}.` && page(g, w).press.includes("Each point is an average."), (w) => tell(g, w)); }
+
+  // Small dots for the readings and large ones for their averages: the line under the graph says which is which, whole, or the line over it says it in half the words.
+  { const SMALL = "Small dots are the 30 readings, large ones their averages.", BRIEF = "30 readings and their averages.", spring = "A spring comes in here", tested = "Three dips at each depth on one still morning";
+    const roomy = (await ponds()).every, tight = (await ponds({ title: LONG, note: spring, limit: "Coolest for newts" })).every, asked = (await ponds({ title: LONG, note: spring, limit: "Coolest for newts", tested })).every, full = (await ponds({ title: LONG, note: spring, limit: "Coolest the newts will breed in" })).every, past = (await ponds({ title: LONG, note: "A spring comes in at the side here", limit: "Coolest the newts will breed in" })).every;
+    is("5: small dots among large ones: all five pages are drawn", [roomy, tight, asked, full, past].every((g) => g?.recipe.form === "cloud"));
+    both("5 must not: with room the line under the graph says it, and nothing is said over it", (w) => page(roomy!, w).told.endsWith(SMALL) && page(roomy!, w).over === "" && !ONE.test(page(roomy!, w).shown + heard(roomy!, w)), (w) => tell(roomy!, w));
+    for (const [what, g, one] of [["a page with room for half that line", tight, "readings"], ["a line about the test that wants the room", asked, "dips"], ["a page that is full with it", full, "readings"]] as const) { const own = (t: string) => t.replace("readings", one); over(`small dots among large ones, ${what}`, g, own(BRIEF), own(BRIEF)); both(`5 must: ${what}: never half of it, and the whole waits behind the press`, (w) => !page(g!, w).told.includes("Small dots") && page(g!, w).press.includes(own(SMALL)), (w) => tell(g!, w)); }
+    const held = { ...tight!, recipe: { ...tight!.recipe, holds: "10 probes" } } as Checked; over("small dots among large ones, each probe read three times: the averages are the readings', not the probes'", held, "30 readings from 10 probes, and their averages.", "30 readings from 10 probes, and their averages.");
+    both("5 must: the line about the test waits, for without the other nobody knows what the large dots are", (w) => page(asked!, w).tested === "" && page(asked!, w).press.some((t) => t.startsWith(tested)), (w) => tell(asked!, w));
+    both("5 must: no room even for that, so the count alone", (w) => page(past!, w).over === "30 readings." && page(past!, w).press.includes(SMALL), (w) => tell(past!, w));
+    const cut = (t: string, few: number) => fewer(["The scale starts at 5 s, not zero.", t], few).join(" ");
+    is("5 must: the script that redraws the page leaves the same line out", cut("Small dots are single runs, large ones their medians.", 1) === "The scale starts at 5 s." && cut("Small dots are single runs, large ones their medians.", 0).endsWith("medians."), cut("Small dots are single runs, large ones their medians.", 1));
+    is("5 must not: dots that are readings, with bars for their averages, are still said shortly", cut("Dots are the 45 cubes, bars their averages.", 1) === "The scale starts at 5 s. Dots are the 45 cubes.", cut("Dots are the 45 cubes, bars their averages.", 1)); }
+
+  // The picture of every reading: each dot is one library's average of its months.
+  { const n = 18, lib = (i: number) => `Library ${"ABCDEFGHJKLMNPQRST"[i]}`, all = Array.from({ length: n }, (_, i) => Array.from({ length: 12 }, (_, k) => k + 1).flatMap((m) => ((i * 5 + m * 7) % 11 ? [{ m, v: Number((60 + ((i * 37) % 23) + (m > 6 && i % 2 ? 9 : 0) + ((i * 13 + m * 29) % 9) - 4 + m * 1.3).toFixed(1)) }] : []))), of = (k: number) => mean(all.filter((_, i) => i % 2 === k).map((l) => mean(l.filter((q) => q.m > 6).map((q) => q.v)))).toFixed(2), title = "Libraries open on Sundays lent more books from July";
+    const d = await graph([file("libraries.csv", `library,month,opens Sundays,loans a day\n${all.flatMap((l, i) => l.map((q) => `${lib(i)},2023-${String(q.m).padStart(2, "0")},${i % 2 ? "yes" : "no"},${q.v}`)).join("\n")}\n`), file("report.md", `# Sundays at the library\n\nNine of the 18 libraries began to open on Sundays on 1 July 2023. I took each library\u2019s average before 1 July and its average from then on.\n\n| Libraries | Loans a day from 1 July |\n|---|---|\n| Open on Sundays | ${of(1)} |\n| Closed on Sundays | ${of(0)} |\n\n${title}.\n`)],
+      { measure: "Loans a day from 1 July", rows: [{ name: "Open on Sundays", values: [of(1)] }, { name: "Closed on Sundays", values: [of(0)] }], rowIs: "library group", rowsAre: "library groups", strong: ["Open on Sundays"], title });
+    over("each dot is one library\u2019s average", d.every, "18 libraries, each dot an average.", "18 libraries, each dot an average."); }
+
+  // What a heading, a caption or a title calls the numbers.
+  for (const [t, want] of [["Mean firmness, N", "average"], ["Median wait, days", "median"], ["averaged over six slices", "average"], ["7-day rolling average", "average"], ["Weekly means", "average"], ["Means of three dips", "average"], ["Slower by 14 ms on average", "average"], ["Days above average", undefined], ["Distance from the mean", undefined], ["Points against the league average", undefined], ["Change from the 2019 average", undefined], ["Root mean square error", undefined], ["Greenwich Mean Time", undefined], ["Means of transport", undefined], ["Meaning", undefined], ["Firmness, N", undefined]] as const) is(`5 ${want ? "must" : "must not"}: \u201c${t}\u201d ${want ? `calls them ${want}s` : "calls them nothing"}`, middleIn(t) === want, middleIn(t));
+
+  // On frames of every kind: whatever a mark is known to be, nothing calls it one reading, nothing says twice that it is an average, and nothing else on the page gives way to that.
+  { const frames: [string, Checked][] = [...Object.entries(made()), ...KINDS.flatMap((k) => [1, 2, 3, 4].flatMap((n): [string, Checked][] => { const g = roll(k, n); return g ? [[`${k} ${n}`, g]] : []; }))], bad: string[] = [], line = (t: string) => t.replace(/^(?:Each|Large) .+ (?:is an average|is a median|are averages|are medians)\.$/, ""); let pages = 0, told = 0;
+    for (const [k, g] of frames) { if (/^(?:average|mean|median)s?$/i.test(g.recipe.names.row ?? "")) continue; for (const w of SIZES) { const a = page(g, w); for (const each of ["average", "median", "unsure"] as const) { const b = page({ ...g, recipe: { ...g.recipe, each } } as Checked, w), id = `${k}, ${each}, ${w}`, said = hears(b); pages++;
+      if (ONE.test([b.over, b.tested, b.told, ...b.press, said].join(" | "))) bad.push(`${id}: one reading: ${b.over} / ${said}`); if (/\b(?:is|dot|point) an? (?:average|median)\b/.test(b.over)) told++; if (each !== "unsure" && /each .+ an? (?:average|median)/i.test(b.over) && middleIn(b.tested)) bad.push(`${id}: said twice: ${b.over} / ${b.tested}`); if (/\bSmall [a-z, ]+ are [^,.]+\./.test(b.told)) bad.push(`${id}: half a line: ${b.told}`);
+      if (a.head !== b.head || a.on !== b.on || a.told !== b.told || b.count > Math.max(40, a.count)) bad.push(`${id}: something gave way: ${a.shown} -> ${b.shown}`); if (a.tested !== b.tested && !(line(b.over) === "" && b.over)) bad.push(`${id}: the line under it: ${a.over} / ${a.tested} -> ${b.over} / ${b.tested}`); } } }
+    is(`5 must: on ${pages} pages of every kind, ${told} of which say in view that a mark is an average`, pages > 500 && told > 60 && !bad.length, [pages, told, bad.length, bad.slice(0, 12)]); }
 }
 
 /* ================ 6. the picture that prints the title's number comes first ================ */

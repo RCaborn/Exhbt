@@ -4,7 +4,7 @@ import { fronted, noteWhole, saidTwice } from "./kit";
 import { stepsOf } from "./order";
 import { marksOf, readLook, type Look, type Marks } from "./look";
 import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
-import { cell, asYears, book, date, isDay, dateShow, esc, guess, number, own, plural, READINGS, saysNumber, unit, type Measure } from "./text";
+import { cell, asYears, book, date, isDay, dateShow, esc, guess, middleIn, number, own, plural, READINGS, saysNumber, unit, type Measure } from "./text";
 import { averaged } from "./columns";
 import { run } from "./lines";
 import { plane } from "./plane";
@@ -153,28 +153,40 @@ export function drawn(g: Checked): number {
   for (let i = 0; i < d.rows; i++) if (cols.every((v) => v[i] !== null)) n++;
   return n;
 }
-/** What is counted and what each is drawn as: "54 swimmers in 3 age bands, one dot for each age band." The page prints it and a screen reader hears the same. */
+/** What each mark is where it isn't one reading, and whether the title or the words over the numbers have said so. A row that is called an average says it itself. A screen reader hears the title and not the words over the numbers. */
+function middling(g: Checked, heard = false): { is?: "average" | "median" | "unsure"; said: boolean } {
+  const r = g.recipe, G = new Graph(r, rowsOf(g)); if (["few", "shares"].includes(r.form) || /^(?:averages?|means?|medians?)$/i.test(r.names.row ?? "")) return { said: true };
+  const over = [r.names.scale, r.only, ...r.y.map((n) => G.name(n))].map(middleIn).find(Boolean), /* "Short rests mean slow sprints" speaks of no average. */ told = G.words(r.title).replace(/(?<!^|\b(?:the|an?|its|their|our|in|on|and|by|with)\s)\bmeans?\b/gi, " ");
+  return { is: r.each ?? (r.small ? over : undefined), said: !heard && !!over || !!middleIn(told) };
+}
+/** What a mark is, on its own: "Each dot is an average." over dots that each stand for several readings, "Large dots are averages." among the readings they are of. Nothing where a mark is one reading, or where the page has said so. */
+export function markSaid(g: Checked, marks: Marks = marksOf([]), heard = false): string {
+  const m = middling(g, heard); return marks.large ? `Large ${marks.all} are ${marks.large}.` : m.is && m.is !== "unsure" && !m.said ? `Each ${g.recipe.small === "run" ? "point" : marks.one} is ${m.is === "median" ? "a median" : "an average"}.` : "";
+}
+/** What is counted and what each is drawn as: "54 swimmers in 3 age bands, one dot for each age band." The page prints it and a screen reader hears the same. "One dot each" is said only of dots that are each one reading: over averages the line says that they are, or no more than how many there are. */
 export function counts(g: Checked, n: number, short: boolean | "least" = false, always = false, marks: Marks = marksOf([])): string {
-  const r = g.recipe;
-  if (r.form === "few" || r.form === "shares" || !r.names.row) return "";
+  const r = g.recipe, /* A line from one number to another promises no reading, whatever its ends are. */ lined = r.small === "pair" || r.small === "run" && !!r.by, m = middling(g, always && !lined), is = markSaid(g, marks, always && !lined);
+  if (r.form === "few" || r.form === "shares") return ""; if (!r.names.row) return short || always ? "" : is;
   const rows = (k: number) => (k === 1 ? r.names.row! : r.names.rows ?? plural(r.names.row!, k)), of = Number(/^\d[\d,]*/.exec(r.holds ?? "")?.[0].replace(/,/g, "") ?? NaN);
   // "54 swimmers in 3 age bands", and "70 readings from 14 swatches" where each thing was measured more than once.
   const many = `${r.holds && !(of < n) ? `${r.holds} in ` : ""}${number(n)} ${rows(n)}${of < n ? ` from ${r.holds}` : ""}${r.only ? ` ${r.only}` : ""}`;
+  const /* "each dot an average" */ mid = is.replace(/^Each (.+) is (.+)\.$/, "each $1 $2"), shown = short === "least" || always || r.holds || r.only || r.thin ? "" : " shown";
   // In a table of a few rows a row is a name or a point, and in a wide one each thing is a line.
   if (r.small) { const lines = r.small === "run" && r.by ? rowsOf(g).cols.find((c) => c.name === r.by)?.levels?.length ?? 0 : 0; if (!always && r.small === "run" && r.by && lines < 2) return "";
     // The line is left out where it adds nothing. Where rows were left out it says how many are drawn. Otherwise it goes for a few rows, or up to a dozen when the page already says what they are, and the points of one line, whose steps are named under it.
     // It goes too when the title gives the number itself, "13 of 16 dogs", and when the rows are steps of one scale: nobody counts percentiles.
-    const things = lines || n, steps = (r.small === "names" || r.small === "pair") && !!stepsOf(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []); if (!always && spare(g) && (things < 4 || steps || (r.small !== "points" && saysNumber(new Graph(r, rowsOf(g)).words(r.title), things) && named(g)) || (r.small === "run" && !r.by && n <= 12) || (r.small !== "points" && things <= 12 && (named(g) || labelled(g))))) return "";
+    const things = lines || n, steps = (r.small === "names" || r.small === "pair") && !!stepsOf(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []); if (!always && spare(g) && (things < 4 || steps || (r.small !== "points" && saysNumber(new Graph(r, rowsOf(g)).words(r.title), things) && named(g)) || (r.small === "run" && !r.by && n <= 12) || (r.small !== "points" && things <= 12 && (named(g) || labelled(g))))) return short ? "" : is;
     const one1 = r.holds ? ` for each ${r.names.row}` : " each", by = (r.names[r.by ?? ""] ?? "").toLowerCase(), own = by.split(/\s+/).pop() === r.names.row.toLowerCase().split(/\s+/).pop() || !/^[a-z][a-z ]+$/.test(by) || /s$/.test(by);
+    if (!lined && m.is) return short || !is ? `${many}${shown}.` : `${many}, ${mid}.`;
     // The rows of a graph of lines are its points, so what they are is said with the lines they make up.
-    const t = lines && !own ? `${many}${by === "kind" ? "" : ","} ${by === "kind" ? `in ${number(lines)} lines` : `one line for each ${by}`}.` : lines ? `${number(lines)} ${rows(lines)}, one line each.` : r.small === "pair" ? `${many}, one line${one1}.` : r.small === "run" && r.y.length > 1 ? `${many}, ${marks.two}${one1}.` : `${many}, one ${marks.one}${one1}.`; return t; }
+    const t = lines && !own ? `${many}${by === "kind" ? "" : ","} ${by === "kind" ? `in ${number(lines)} lines` : `one line for each ${by}`}.` : lines ? `${number(lines)} ${rows(lines)}, one line each.` : r.small === "pair" ? `${many}, one line${one1}.` : r.small === "run" && r.y.length > 1 ? `${many}, ${marks.two}${one1}.` : `${many}, one ${marks.one}${one1}.`; return is && !short ? `${t.slice(0, -1)}; ${is.charAt(0).toLowerCase()}${is.slice(1)}` : t; }
   // Where only some of the rows are drawn, nothing is drawn for each of them: another line says how many are.
   const some = !!r.thin && r.thin.shown < r.thin.of;
   // With no room for what a mark is, "300 seeds shown" still says what the number counts. Alone, "300 seeds" is a scrap.
-  return short ? `${many}${short === "least" || r.holds || r.only || r.thin ? "" : " shown"}.` : r.form === "spreads" ? `${many}, all of them counted.` : some || n > 2000 ? `${many}.` : r.form === "calendar" ? `${many}, one line each.` : `${many}, ${r.form === "time" && !r.by && r.y.length > 1 ? marks.two : `one ${marks.one}`} each.`;
+  return short ? `${many}${shown}.` : r.form === "spreads" ? `${many}, all of them counted.` : marks.large ? /* "70 readings from 14 swatches, and their averages": the averages are the readings', and not the swatches'. */ `${many}${r.holds || r.only ? "," : ""} and their ${marks.large}.` : some || n > 2000 ? `${many}.` : r.form === "calendar" ? `${many}, one line each.` : is ? `${many}, ${mid}.` : m.is ? `${many}${shown}.` : `${many}, ${r.form === "time" && !r.by && r.y.length > 1 ? marks.two : `one ${marks.one}`} each.`;
 }
 /** Whether the count line of a small table says only what can be seen. Where rows were left out it is needed: it says how many are drawn. */
-export const spare = (g: Checked): boolean => { const r = g.recipe; return !!r.small && !r.holds && !r.only && !r.notes?.some((t) => /left out|\bmissing\b|\b(?:is|are)n't drawn|\bonly$/.test(t)); };
+export const spare = (g: Checked): boolean => { const r = g.recipe; return !!r.small && !r.holds && !r.only && !r.notes?.some((t) => /* What was typed after a number isn't a row. */ !/^Typed with a /.test(t) && /left out|\bmissing\b|\b(?:is|are)n't drawn|\bonly$/.test(t)); };
 /** Whether every row or line stands beside a name in words, so what one is can be read there. "H07" and "3" are codes, and leave the reader asking. */
 function labelled(g: Checked): boolean { const c = rowsOf(g).cols.find((q) => q.name === g.recipe.by), l = c?.levels?.filter((_, k) => c.v?.includes(k)); return !!l?.length && l.every((t) => /\p{L}{3}/u.test(t)); }
 /** Whether the title, a scale's name or the rows' own names already say what a row is: "ferries" in the title, "Room 12" for a room. */

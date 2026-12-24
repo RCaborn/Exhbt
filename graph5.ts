@@ -25,6 +25,7 @@ import { against, runOf, testedOf, type Run } from "./runs";
 import { averaged } from "./draw/columns";
 import { ownDoubt, warned } from "./trust";
 import { kept } from "./twin";
+import { middleOf } from "./undrawn";
 import { Graph } from "./draw/scene";
 import { match } from "./draw/slice";
 
@@ -180,7 +181,7 @@ function wholeRun(p: Copied, r: Checked["recipe"], b: Behind | null, material: M
   const { run, why } = runOf(p, b, material, paper), no = (what: string) => { misses.push({ id: "run", what }); return undefined; }; if (!run) return no(`no run: ${why}`);
   // A title of code's own names what is drawn, so the whole run gets one of its own.
   const code = r.origin === "code", at = run.p.note ? spotOf(run.p) : null, words = (code ? null : against(run, run.p.title, paper)) ?? (at ? against(run, run.p.note!.text, paper, at) : null); if (words) return no(`the run isn't drawn: ${words}`);
-  const { tested: how, ...bare } = run.p, tested = how ? testedOf(run, p, how) : "", q: Copied = { ...bare, ...(tested ? { tested } : {}), ...(code ? { title: ownTitle(run.p, paper) } : {}), /* A title of code's own names no line: the dark one is the one the first picture has. */ ...(code && p.strong.length !== 1 && r.strongs?.length === 2 && run.p.rows.length === 2 && run.p.rows.every((o) => r.strongs!.includes(o.name)) ? { strong: r.strongs } : {}) }, g = plain(q, paper, { title: TOLD, note: TOLD, tested: TOLD }, run.given); if (code) { g.recipe.origin = "code"; g.recipe.misses = r.misses; } if (how && !tested) misses.push({ id: "words", what: `tested: "${how}" says fewer steps than are drawn` });
+  const { tested: how, ...bare } = run.p, tested = how ? testedOf(run, p, how) : "", q: Copied = { ...bare, ...(tested ? { tested } : {}), ...(code ? { title: ownTitle(run.p, paper) } : {}), /* A title of code's own names no line: the dark one is the one the first picture has. */ ...(code && p.strong.length !== 1 && r.strongs?.length === 2 && run.p.rows.length === 2 && run.p.rows.every((o) => r.strongs!.includes(o.name)) ? { strong: r.strongs } : {}) }, g = plain(q, paper, { title: TOLD, note: TOLD, tested: TOLD }, run.given); const is = safe(misses, "the averages", () => middleOf(run.b, q, material), undefined); if (is) g.recipe.each = is; if (code) { g.recipe.origin = "code"; g.recipe.misses = r.misses; } if (how && !tested) misses.push({ id: "words", what: `tested: "${how}" says fewer steps than are drawn` });
   const flat = stands(spelt(g, q), misses, "the run"), whole = flat ? safe([], "the run's readings", () => over(run, q, g, material), null) : null; return (whole && stands(whole, [], "the run's readings")) || flat;
 }
 
@@ -218,7 +219,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
 
   if (!p.strong.length) { const l = safe(misses, "the row it is about", () => spoken(p!, look?.title?.answer === "false" ? look.title.better : p!.title), []); if (l?.length) p = { ...p, strong: l }; }
   const b = safe(misses, "the search", () => behind(p!, material), null); if (b?.above) p = above(p);
-  const rows = safe(misses, "the rows", () => plain(p!, paper, look), null), flat = stands(rows && spelt(rows, p), misses, "the rows"); if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
+  const rows = safe(misses, "the rows", () => plain(p!, paper, look), null), is = safe(misses, "the averages", () => middleOf(b, p!, material), undefined); if (rows && is) rows.recipe.each = is; const flat = stands(rows && spelt(rows, p), misses, "the rows"); if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
   const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every && spelt(d.every, p), misses, "every reading") : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
   // Two points of a run were copied and the file holds the whole of it: the lines are drawn first, and the copied rows stay behind them.
   const line = flat ? safe(misses, "the run", () => wholeRun(worded(p!, rows!), rows!.recipe, b, material, paper, misses), undefined) : undefined;

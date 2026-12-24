@@ -1,11 +1,11 @@
-import { counts, drawn, layout, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
+import { counts, drawn, layout, markSaid, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "../recipe";
 import { counted } from "./counted";
 import { cap } from "./kit";
 import { isSided } from "./sided";
 import { CAUTION, doubtIn, once, saysChance } from "./doubt";
 import type { Marks } from "./look";
-import { COUNTED_READINGS, CUTS, esc, fewer, fill, number, own, sentences, typeset } from "./text";
+import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, own, READINGS, sentences, typeset } from "./text";
 
 /**
  * The whole graph as it stands on a page: the title that says the result, the drawing, any small
@@ -43,7 +43,7 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   // A gap that could be chance is said in view whatever else has to go. Where the title says it, a sentence that only says it again waits behind the press.
   const scale = r.y.length === 1 ? [r.y[0], r.by, r.x].join(" ") : "", own1 = (r.tested ?? "").replace(/^(?:We|I) tested /, ""), { line: test, again } = once(own1, fill(r.title, r), scale), chance = saysChance(fill(r.title, r)) ? "" : doubtIn(test, fill(r.title, r), scale) || doubtIn(test), must = countWords(chance);
   const title = typeset(glue(fill(r.title, r))), last = (k: number) => k % widths.length === widths.length - 1, total = () => must + countWords(`${title} ${r.minis.map((m) => fill(m.title, r)).join(" ")} ${footed()} ${drawings.filter((_, k) => last(k)).map((d) => d.svg).join(" ")} How the data was read`);
-  const tests = [...new Set([again ? test : r.tested ?? "", ...(chance ? [chance] : sentences(test))])].filter(Boolean), whatsOf = (all: readonly string[]) => (all.some((t) => COUNTED_READINGS.test(t)) ? [""] : [...new Set([each(g, n, marks), each(g, n, marks, true), each(g, n, marks, "least"), ...(spare(g) ? [""] : [])])]); let whats = whatsOf(spelt), least = whats.at(-1)!;
+  const tests = [...new Set([again ? test : r.tested ?? "", ...(chance ? [chance] : sentences(test))])].filter(Boolean), /* A line under the graph has said which marks are readings and which their averages. */ sorted = (all: readonly string[]) => !!marks?.large && all.some((t) => READINGS.test(t)), whatsOf = (all: readonly string[]) => (all.some((t) => COUNTED_READINGS.test(t)) ? [""] : [...new Set([...(sorted(all) ? [] : [each(g, n, marks)]), each(g, n, marks, true), each(g, n, marks, "least"), ...(spare(g) ? [""] : [])])]); let whats = whatsOf(spelt), least = whats.at(-1)!;
   let rest = total(); const told = (minis.match(/data-mid/g) ?? []).length; if (told && rest + told + countWords(least) <= PLOT_LIMITS.seenWords) rest += told;
   else if (told) { const mids = [...minis.matchAll(/<span data-mid> \((\w+)\)<\/span>/g)].map((q) => q[1]); if (mids.length) { minis = minis.replace(/<span data-mid>.*?<\/span>/g, ""); more.splice(1, 0, `Ticks in the small graph${mids.length > 1 ? "s" : ""} are ${mids[0] === "average" ? "averages" : "medians"}.`); rest = total(); } }
   // The counts beside a column of percentages, and a note that says only what the page has already, wait for the press before a line about the scale does.
@@ -51,12 +51,16 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   const stays = (now: number) => tests.some((t) => now - must + countWords(`${least} ${t}`) <= PLOT_LIMITS.seenWords), crowd = r.form !== "shares" || !tests.length || stays(rest) ? 0 : (drawings[widths.length - 1]!.svg.match(/>\d[\d,]* of \d[\d,]*</g) ?? []).length;
   if ((r.form === "shares" || r.small || isSided(r)) && rest + countWords(least) > PLOT_LIMITS.seenWords || crowd && stays(rest - crowd)) { const spare = drawings.splice(widths.length); drawings.length = 0; plots = widths.map((w) => at(g, w, "a", { brief: true })).join(""); drawings.push(...spare); brief = true; if (isSided(r)) more.push(...new Set(drawings[widths.length - 1]!.scene.asides)); rest = total(); }
   // What the marks mean is the last of these to go, so nobody is left with a thick line and no word on it.
-  let few = 0; while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; const all = fewer(spelt, few, keeps); lines = all.join(" "); whats = whatsOf(all); least = whats.at(-1)!; rest = total(); }
+  // Among small dots for the readings and large ones for their averages, the line over the graph takes that on: "453 pots and their averages." It has room before a line about the scale does, and before the line about the test.
+  let few = 0; while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; const all = fewer(spelt, few, keeps); lines = all.join(" "); whats = whatsOf(all); least = marks?.large && few < CUTS ? whats[0]! : whats.at(-1)!; rest = total(); }
+  const both = marks?.large && few ? whats.slice(0, 1) : [], none = r.unclear ? chance : "";
   const kept1 = fewer(spelt, few, keeps); if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0; else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
-  const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: r.unclear ? chance : "", w }))).find((q) => rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least }, what = fit.w, seenTest = fit.t; if (!what && whats[0]) more.unshift(counts(g, n, false, false, marks));
+  // "Averages of six slices" under the graph has said it of every dot, so the line over it doesn't.
+  const mark = markSaid(g, marks), twice = (q: { t: string; w: string }) => !!mark && !marks?.large && !!middleIn(q.t) && !!middleIn(plain(q.w));
+  const fit = [both, whats].flatMap((ws) => [...tests.flatMap((t) => ws.map((w) => ({ t, w }))), ...ws.map((w) => ({ t: none, w }))]).find((q) => !twice(q) && rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least }, what = fit.w, seenTest = fit.t; if (mark && !marks?.large) { if (!middleIn(plain(what)) && !middleIn(seenTest)) more.unshift(what ? mark : counts(g, n, false, false, marks)); } else if (!what && whats[0]) more.unshift(counts(g, n, false, false, marks));
   // "64 students, one dot each." over the graph and "64 students, 32 per group." under it are one thing said twice.
   const each1 = plain(what), once1 = counted(each1, seenTest.replace(/^(?:We|I) tested /, ""), [r.names.row, r.names.rows].filter((t): t is string => !!t), [...Object.values(r.names), r.by ?? "", r.x ?? "", ...r.y, ...rowsOf(g).cols.filter((c) => c.name === r.by).flatMap((c) => c.levels ?? [])],
-    [fill(r.title, r), footed(), ...drawings.slice(0, widths.length).flatMap((d) => [...d.svg.matchAll(/<text\b(?![^>]*gx-tk)[^>]*>([\s\S]*?)<\/text>/g)].map((q) => plain(q[1]!)))]), over = once1.over === each1 ? what : once1.over ? `<p class="gx-each">${esc(once1.over)}</p>` : "", line = once1.test;
+    [fill(r.title, r), footed(), ...drawings.slice(0, widths.length).flatMap((d) => [...d.svg.matchAll(/<text\b(?![^>]*gx-tk)[^>]*>([\s\S]*?)<\/text>/g)].map((q) => plain(q[1]!)))], mark), over = once1.over === each1 ? what : once1.over ? `<p class="gx-each">${esc(once1.over)}</p>` : "", line = once1.test;
   // What is in view isn't said again behind the press.
   const unsaid = !seenTest ? [own1] : [seenTest === r.tested || seenTest === test ? "" : seenTest === chance && chance ? besides(test, chance) : test.startsWith(seenTest) ? test.slice(seenTest.length) : test, again]; more.unshift(...unsaid.filter((t) => /\w/.test(t)).map((t) => cap(t.replace(/^[;.,\s]+|[;,\s]+$/g, ""))));
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}${o.sums === false ? " data-bare" : ""}${o.noteless ? " data-noteless" : ""}${o.live ? " data-live" : ""}>

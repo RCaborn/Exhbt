@@ -120,6 +120,8 @@ export type Copied = {
   title: string;
   note?: { text: string; on: string; at?: string };
   tested?: string;
+  /** What the table they stand in calls every one of these numbers: "Mean firmness" over them, or "Mean of 5 bars, ± one standard deviation" over the whole of it where they are typed that way. */
+  middle?: "average" | "median";
   /** The table or the write-up most of the numbers came from. */
   from: Source;
   /** Rows and columns of that table that weren't copied, by name, totals and averages apart: "Rows not shown: Elm Grove". */

@@ -394,6 +394,8 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   // "12 months in 12 readings" says one thing twice: where a picture has a mark for each thing, its marks are the things.
   const alone = !!a.holds && Number(/^\d[\d,]*/.exec(a.holds)?.[0].replace(/,/g, "")) === g.data?.rows; if (alone && q.t.rowName === a.row) r.names.row = a.thing;
   if (a.holds && !alone && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t, a.unit), notes = [...a.s.t.notes.filter((n) => LAID.test(n)), ...workedOut(a.b, a.s.t, c, a.full[a.Y] ?? a.Y, a.thing), ...(q.notes ?? []), ...hidden(a, q), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, off ? 6 : 7); if (off) notes.unshift(off); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
+  // A mark for each shop's own average, or for a row the file calls a mean, is no one reading.
+  const own = meanSaid(a.s.t, a.b.y); if (own || notes.some((n) => /^Each mark is (?:one .+'s average "|the average of one )/.test(n))) r.each = own === "Median" ? "median" : "average"; else delete r.each;
   // Each reading is named the way the write-up writes its times: "17:17", and not 17.28 minutes.
   const times = clock && g.data && g.data.rows <= PLOT_LIMITS.inlineRows ? g.data.cols.find((x) => x.name === a.Y && !x.levels && x.v) : undefined, like = lengthText(c, c.rows.flatMap((x) => x.cells).find((x) => x)?.text ?? ""); if (times && clock) times.say = times.v!.map((v) => (v === null ? "" : clockSaid(v / 10 ** (times.dp ?? 0), clock, like)));
   const back = given(a, q, mine, g.data, r); if (back) return back;

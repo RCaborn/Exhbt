@@ -40,6 +40,8 @@ export function plain(p: Copied, paper?: Paper, look?: Looked | null, /** On a r
   if (!strong.length && p.average && recipe.small === "pair") { const [, b] = p.average.map((c, j) => slots.mean(j, { v: c!.v, text: lengthText(p, printed(c!, afterNumber(p))) })); recipe.mark = b!; }
   if (given) recipe.steps = given.map((s) => slots.fact(s));
   const line = limitLine(p, `${recipe.title} ${recipe.note ?? ""}`, slots); if (line.guide) recipe.guide = line.guide; if (line.said) said.push(line.said);
+  // "48.8 ± 1.0" is seldom one reading. Where the table calls them averages the page can say so, and otherwise it doesn't call them readings.
+  const each = p.middle ?? (p.rows.some((r) => r.cells.some((c) => c?.typed)) ? "unsure" : undefined); if (each) recipe.each = each;
   if (said.length) recipe.notes = [...new Set(said)]; recipe.facts = slots.facts; recipe.stated = slots.stated; recipe.misses = misses; if (misses.length) recipe.origin = own ? "code" : "ai-repaired"; return { recipe, data };
 }
 
