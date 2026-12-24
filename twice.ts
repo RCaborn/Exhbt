@@ -39,6 +39,8 @@ function namesSay(a: string, b: string): boolean {
   if (p && q && p !== q && (!folk || /^(?:before|after|pre|post)/.test(p) || /^(?:before|after|pre|post)/.test(q))) return true;
   if (/^(?:before|pre)\b/.test(a) && !folk || /^after\b/.test(b) && !folk) return true;
   if (folk) return false;
+  // "Old form" and "New form" are two versions of the one thing. "Old houses" and "New houses" are two lots of houses.
+  const one = (s: string) => /^(old|older|new|newer|current|existing|previous|original|updated|revised|redesigned) (?:the )?([a-z][a-z -]*[a-rt-z]|[a-z -]*ss)$/.exec(s), v = one(a), w = one(b); if (v && w && v[2] === w[2] && v[1] !== w[1]) return true;
   // "No radio" and "Radio on", "Cache off" and "Cache on", "Bare soil" is no "Soil with straw" unless a word is shared.
   const A = stems(a.replace(NOT, " ").replace(HAS, " ")), B = stems(b.replace(NOT, " ").replace(HAS, " ")), shared = A.some((w) => B.includes(w)) || A.length > 0 && !B.length || B.length > 0 && !A.length, na = NOT.test(a), nb = NOT.test(b);
   if (na !== nb && shared) return true; return /\badd(?:ed|ing)\b/.test(b) && na || /\badd(?:ed|ing)\b/.test(a) && nb;
@@ -49,7 +51,7 @@ function toldTwice(p: Pick<Copied, "across" | "rowIs"> & { rows?: Copied["rows"]
   const is = p.rowIs.trim().toLowerCase(), one = is.split(" ").at(-1) ?? ""; if (!ONE.test(one) || (p.rows ?? []).length < 4) return false;
   const names = p.across.map((x) => bare(x.name)); if (names.some((n) => stems(n).some((w) => stems(is).includes(w)))) return false;
   const who = `(?:${one.replace(/s$/, "")}|person|participant|volunteer|subject|one|of them)`, S = squash(text).split(/(?<=[.!?])\s+/);
-  return S.some((s) => new RegExp(`\\beach (?:${who})\\b[^.]{0,40}\\b(?:twice|two (?:tests?|trials?|goes|tries|runs|visits|times|ways|conditions|readings)|both)\\b|\\b(?:the|on the|for the) same (?:${one}|leg|arm|hand|person|day's sample)\\b|\\b(?:one|a) (?:test|go|trial|run|visit) (?:with|in|for|under) each\\b|\\btwice, once\\b|\\bpaired\\b|\\bwithin-(?:subjects?|participants?)\\b|\\brepeated[- ]measures\\b|\\bcross-?over\\b|\\bagainst (?:itself|themselves|himself|herself)\\b`, "i").test(s) && !/\b(?:un|not )paired\b/i.test(s));
+  return S.some((s) => new RegExp(`\\beach (?:${who})\\b[^.]{0,40}\\b(?:twice|two (?:tests?|trials?|goes|tries|runs|visits|times|ways|conditions|readings)|both)\\b|\\b(?:the|on the|for the) same (?:${one}|leg|arm|hand|person|day's sample)\\b|\\b(?:one|a) (?:test|go|trial|run|visit) (?:with|in|for|under) each\\b|\\b(?:${who}|people|all of them)s?\\b[^.]{0,30}\\btwice\\b(?!\\s+(?:as|the|a|that|more)\\b)|\\btwice, once\\b|\\bpaired\\b|\\bwithin-(?:subjects?|participants?)\\b|\\brepeated[- ]measures\\b|\\bcross-?over\\b|\\bagainst (?:itself|themselves|himself|herself)\\b`, "i").test(s) && !/\b(?:un|not )paired\b/i.test(s));
 }
 
 /** Whether the two numbers of each row are one thing measured twice. `text` is the write-up. */

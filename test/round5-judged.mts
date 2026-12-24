@@ -132,7 +132,7 @@ async function pairs(measure: string, across: [string, string], rows: [string, [
   is("before stands above after", t.indexOf("Before the offer") >= 0 && t.indexOf("Before the offer") < t.indexOf("After the offer"), t); is("and after is picked out", !!big && big !== small, [big, small]);
   const o = says(await dots("Eggs, a day", [["Barn one", ["5.5"]], ["Barn two", ["9.2"]], ["Barn three", ["7.1"]]], { title: "Barn two laid most" })); is("other rows still go from the most", o.indexOf("Barn two") < o.indexOf("Barn three") && o.indexOf("Barn three") < o.indexOf("Barn one"), o);
   const six = await pairs("Pupils", ["Hands up", "Name sticks"], [["No answers", ["11", "1"]], ["1 or 2 answers", ["7", "9"]], ["3 to 5 answers", ["4", "14"]], ["6 or more answers", ["6", "4"]]], { strong: ["No answers"], title: "Name sticks got the quiet pupils answering in six lessons" }), bold = [...new Set([...html(six).matchAll(/<text[^>]*class="[^"]*\bgx-(?:tb|tf|b)\b[^"]*"[^>]*>([\s\S]*?)<\/text>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim()))];
-  is("a count of lessons picks out no row", six?.recipe.strong === "No answers" && !six.recipe.strongs, [six?.recipe.strong, six?.recipe.strongs, bold]);
+  is("a count of lessons picks out no row", (six?.recipe.form === "whole" ? six.recipe.lead?.join() === "No answers" : six?.recipe.strong === "No answers") && !six?.recipe.strongs, [six?.recipe.strong, six?.recipe.strongs, bold]);
 }
 /* ---------------- a number given twice stands when the look finds it, and not otherwise ---------------- */
 {

@@ -20,7 +20,7 @@ import { twice } from "./twice";
 export type Rule = "M1" | "M2" | "M4" | "M5" | "M7" | "M8" | "M11";
 export type Fault = { rule: Rule; what: string; ask?: string };
 /** What the check may use beside the picture: the copied rows it was drawn from, or the view of a file that was asked for. */
-export type Around = { p?: Copied | null; file?: Plan["file"] | null; title?: string; finding?: string; text?: string };
+export type Around = { p?: Copied | null; file?: Plan["file"] | null; title?: string; finding?: string; measure?: string; text?: string };
 
 const WIDTHS = [340, 720], content = (s: string) => wordsOf(s).filter((w) => !w.small && w.n === undefined && !w.code && w.w.length > 2);
 const entity = (t: string): string => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;|\u00a0/g, " ").replace(/&amp;/g, "&");
@@ -91,15 +91,15 @@ export function onlyTitle(p: Copied): Copied | null {
 
 /* ---------------- M1 for a line of steps ---------------- */
 
-const ORDERED = /\b(?:start|begin\w*|end|finish|before|during|after|early|mid(?:dle|way|day)?|late|low\w*|medium|moderate|high\w*|small\w*|large\w*|light|heavy|mild|severe|none|never|rarely|sometimes|often|always|first|second|third|fourth|fifth|last|final|morning|afternoon|evening|night|breakfast|lunch|dinner|spring|summer|autumn|winter|mon\w*|tue\w*|wed\w*|thu\w*|fri\w*|sat\w*|sun\w*|primary|secondary|sixth|young\w*|old\w*|dry|damp|wet|cold|cool|warm|hot|poor\w*|rich\w*|near\w*|far\w*|top|bottom|upper|lower|half|agree|disagree|neutral|stage|phase|round|week|day|month|year|term)\b/i;
-/** Steps with no order in them: Maths, English and Science. The slope from one to the next would mean nothing. */
-const unordered = (names: string[], along: string): boolean => names.length > 2 && !names.some((n) => /\d/.test(n) || ORDERED.test(n) || isMonth(squash(n).toLowerCase().split(" ")[0]!) || !!parseDay(n)) && !stepsOf(names) && !/\b(?:time|week|day|month|year|date|hour|minute|term|age|dose|stage|depth|height|distance|size|level|step|order|temperature|from|along|into|grade|band)s?\b/i.test(along);
+const ORDERED = /\b(?:start|begin\w*|end|finish|before|during|after|early|mid(?:dle|way|day)?|late|low\w*|medium|moderate|high\w*|small\w*|large\w*|light|heavy|mild|severe|none|never|rarely|sometimes|often|always|first|second|third|fourth|fifth|last|final|morning|afternoon|evening|night|spring|summer|autumn|winter|mon\w*|tue\w*|wed\w*|thu\w*|fri\w*|sat\w*|sun\w*|primary|secondary|sixth|young\w*|old\w*|dry|damp|wet|cold|cool|warm|hot|near\w*|far\w*|top|bottom|upper|lower|agree|disagree|neutral)\b/i, SORTS = /\b(?:subject|topic|type|kind|sort|species|brand|make|country|county|town|city|school|gender|sex|category|activity|flavour|colour|genre|channel|shop|store|person|name)s?\b/i;
+/** Steps with no order in them: Maths, English and Science under "Subject". The slope from one to the next would mean nothing. Only names that say so themselves are sure; the rest is for the second look. */
+const unordered = (names: string[], along: string): boolean => names.length > 2 && SORTS.test(along) && !names.some((n) => /\d/.test(n) || ORDERED.test(n) || isMonth(squash(n).toLowerCase().split(/[^a-z]/)[0]!) || !!parseDay(n) || /^[A-Z]$/.test(n.trim())) && !stepsOf(names);
 
 /* ---------------- M7: a picture of the sample ---------------- */
 
 const SAMPLE = /^(?:the )?(?:number|count|total(?: number)?) of ([\p{L} -]+?)(?: (?:in|for|per|by|from) (?:each|every)\b.*)?$/iu, COUNTED = /\b(?:more|most|fewer|fewest|less|least|many|number|count\w*|half|twice|double|tripl\w*|only|majority|minority|rare\w*|common\w*|often|rose|fell|grew|dropped|share)\b|\d/i;
 function sample(g: Checked, a: Around): string | null {
-  const r = g.recipe, y = r.y.length === 1 ? r.names[r.y[0]!] ?? r.y[0]! : "", m = SAMPLE.exec(squash(y)); if (!m || !["marks", "few"].includes(r.form)) return null; const told = a.title ?? fill(r.title, r), noun = m[1]!;
+  const r = g.recipe, y = r.y.length === 1 ? r.names[r.y[0]!] ?? r.y[0]! : "", m = SAMPLE.exec(squash(y)); if (!m || !["marks", "few"].includes(r.form)) return null; const told = a.title ?? fill(r.title, r), noun = m[1]!; if (a.measure && has(a.measure, noun)) return null;
   // Counted, and the finding is of how many: "More bikes passed". A title that code wrote for want of one says only what the numbers are.
   if (r.origin === "code" ? !(a.title && COUNTED.test(a.title) && has(a.title, noun)) : !COUNTED.test(told) || !has(told, noun)) return `the picture counts the ${inside(noun)} that were collected, and the finding is what came out of them`; return null;
 }
@@ -116,13 +116,13 @@ export function means(g: Checked, a: Around = {}): Fault[] {
   // M4
   if (p && p.rows.length > 1 && ["dots", "pairs", "sides", "lines"].includes(p.kind) && r.mark && !r.steps) {
     const mark = r.facts.find((f) => f.id === r.mark), used = r.facts.filter((f) => r.title.includes(`{${f.id}}`) && f.kind === "value"), row = (f?: { where?: string }) => p.rows.findIndex((q) => f?.where?.split(" and ").some((c) => c.endsWith(` = ${q.name}`)));
-    if (mark?.kind === "value" && used.length && !used.some((f) => f.id === mark.id || row(f) === row(mark)) && row(mark) >= 0) add("M4", `${mark.text} is printed large for ${p.rows[row(mark)]!.name}, and the title gives ${used.map((f) => f.text).join(" and ")}`);
+    if (mark?.kind === "value" && used.length && used.every((f) => row(f) >= 0) && !used.some((f) => f.id === mark.id || row(f) === row(mark)) && row(mark) >= 0 && !r.strongs?.some((n) => used.some((f) => p.rows[row(f)]!.name === n))) add("M4", `${mark.text} is printed large for ${p.rows[row(mark)]!.name}, and the title gives ${used.map((f) => f.text).join(" and ")}`);
   }
   // M5: an exception, the rows the title names, and what it is about.
   const e = exceptionIn(title), names = [...wide.all, ...Object.values(r.names), ...(r.note ? [fill(r.note, r)] : [])].join(" "); if (e && !has(names, e.words) && p && p.rows.length > 2) add("M5", `the title sets "${e.whole}" apart, and nothing on the picture is called that`, `Which ${p.rowIs || "one"} is \u201c${e.whole}\u201d?`);
   const f = p ? fieldOf(p) : null; if (p && f && p.kind !== "dates") { const seen = at.map((t) => letters(t.all.join(""))); for (const i of new Set(masked(f, title).ents.filter((q) => q.of === "row" && q.ks.length === 1).map((q) => q.ks[0]!))) { const n = letters(p.rows[i]!.name.replace(/\([^)]*\)/g, " ")), first = letters(p.rows[i]!.name.split(/\s+/).slice(0, 1).join("")); if (p.rows.length > 1 && p.kind !== "whole" && !seen.every((s) => s.includes(n) || first.length > 1 && s.includes(first))) add("M5", `the title names ${p.rows[i]!.name}, and it has no name on the picture`); } }
-  // Code's own pick has a title of its own, so it's held to the one the answer gave.
-  const told = r.origin === "code" ? a.title ?? "" : title, subject = content(e && told === title ? title.slice(0, title.length - e.whole.length) : told), shown = content(`${names} ${wide.said.join(" ")} ${rowsOf(g).cols.flatMap((c) => c.levels ?? []).slice(0, 60).join(" ")}`); if (subject.length > 1 && r.form !== "dated" && !subject.some((w) => shown.some((x) => same(x, w)))) add("M5", `the title is about ${subject.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`, askFor(told));
+  // A view of a file, or code's own pick, was chosen by a column's name, so the words of the answer say whether it is the right one. Copied rows are held to the title number by number elsewhere.
+  if (!p && a.title) { const about = content(`${a.title} ${a.measure ?? ""}`), shown = content(`${names} ${wide.said.join(" ")} ${rowsOf(g).cols.flatMap((c) => c.levels ?? []).slice(0, 60).join(" ")}`.replace(title, " ")); if (about.length > 1 && !about.some((w) => shown.some((x) => same(x, w)))) add("M5", `the finding is about ${about.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`, askFor(a.title)); }
   if (a.file && a.file.y.length && a.title) { const on = r.y.map((y) => y.toLowerCase()), missing = a.file.y.filter((y) => !on.includes(y.toLowerCase())); if (missing.length === a.file.y.length && !a.file.y.some((y) => r.x?.toLowerCase() === y.toLowerCase())) add("M5", `${a.file.y.join(" and ")} was asked for, and the picture is of ${r.y.map((y) => r.names[y] ?? y).join(" and ")}`, askFor(a.title)); }
   // M7
   const s = sample(g, a); if (s) add("M7", s, "Which numbers came out of it, one for each group? Copy them into a small table.");
