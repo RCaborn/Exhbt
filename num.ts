@@ -78,6 +78,10 @@ export function headingUnit(name: string): { unit?: string; short: string } {
   if (whole && isUnit(whole[2]!)) return { unit: normaliseUnit(whole[2]!), short: whole[1]! };
   const slash = /^(.*\S)\s*\/\s*([^\s/]+(?:\/[^\s/]+)?)$/.exec(n);
   if (slash && isUnit(slash[2]!)) return { unit: normaliseUnit(slash[2]!), short: slash[1]! };
+  // "flow_ml_per_min" is in ml/min. "charcoal_per_cm3" is a count for each cubic centimetre, and "cm3" alone would be a volume.
+  const per = /^(?:(.*[^_])_)?([A-Za-zµ%£]+)_per_([A-Za-zµ]+[23]?)$/.exec(n);
+  if (per && per[1] && isUnit(`${per[2]}/${per[3]}`)) return { unit: normaliseUnit(`${per[2]}/${per[3]}`), short: per[1] };
+  if (per && isUnit(per[3]!)) return { short: `${n.slice(0, -per[3]!.length)}${per[3]!.replace(/2$/, "²").replace(/3$/, "³")}` };
   const under = /^(.*[^_])_([A-Za-zµ%£]+[23]?)$/.exec(n);
   if (under && isUnit(under[2]!)) return { unit: normaliseUnit(under[2]!), short: under[1]! };
   // "level_db", "temp_c": the unit in small letters, as a logger writes it.

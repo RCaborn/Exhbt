@@ -41,7 +41,11 @@ export function opening(grid: string[][], at?: readonly number[], join = ","): O
   }
   let h = c; while (h < top && !heads(h)) h++;
   // A list of settings two cells wide over a table two cells wide: a blank line parts them, and the longer one is the table.
-  if (wide === 2 && at && h === c) for (let j = c + 1; j < top; j++) if (at[j]! > at[j - 1]! + 1 && heads(j) && grid.length - j - 1 >= Math.max(6, j * 2) && grid.slice(c, j).some((r, k) => k > 0 && !reading(r[1]) || SETTING.test(r[0] ?? ""))) { h = j; break; }
+  // So does one under a machine's settings, whose lines are of every length.
+  if (at) for (let j = h + 1; j < top; j++) {
+    if (at[j]! <= at[j - 1]! + 1 || !heads(j)) continue; const block = grid.slice(c, j), after = grid.length - j - 1;
+    if (wide === 2 ? h === c && after >= Math.max(6, j * 2) && block.some((r, k) => k > 0 && !reading(r[1]) || SETTING.test(r[0] ?? "")) : after >= Math.max(20, j * 4) && new Set(block.map(filled)).size > 1) { h = j; break; }
+  }
   if (h >= top && !(h === top && heads(h))) return c ? { h: c, notes: said(c) } : null;
   // Two rows of headings, one right over the other, are headings both: a survey's codes over its questions.
   const apart = (i: number) => !!at && at[i] !== undefined && at[i - 1] !== undefined && at[i]! > at[i - 1]! + 1, sentence = (r: string[]) => r.slice(1).some((q) => /^\s+\S/.test(q)) || r.some((q) => /[:=]\s*\S/.test(q) || q.trim().split(/\s+/).length > 6);
