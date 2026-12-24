@@ -1,6 +1,6 @@
 import type { PlotData, Recipe, Shape } from "../recipe";
 import { PLOT_LIMITS } from "../recipe";
-import type { Look } from "./look";
+import { marksOf, type Look, type Marks } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, Room, type Box } from "./place";
 import { book, brief, date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, raised, unit, wrap, type Measure, type Weight } from "./text";
@@ -35,7 +35,7 @@ export class Graph {
   /** The title's own share or change stands beside the numbers it comes from. Not where the page has no words left for it. */
   sums = true;
   /** Every one of them this drawing was told to write, whether or not it found room for it. */
-  readonly hopes: string[] = [];
+  hopes: string[] = [];
   /** Labels print each number the short way; the table and the press read the recipe's own. */
   constructor(r: Recipe, readonly data: PlotData, /** Every row there is, when a small screen draws fewer: counts and averages are taken from here. */ readonly whole: PlotData = data) { this.n = data.rows; const short = <T extends { text: string; say?: string }>(q: T): T => (q.say ? { ...q, text: q.say } : q); this.r = { ...r, facts: r.facts.map(short), stated: r.stated.map(short) }; }
   col(name?: string) { return name ? this.data.cols.find((c) => c.name === name) : undefined; }
@@ -236,6 +236,8 @@ export class Scene {
   readonly sums: string[] = [];
   /** Those it was told to write, with the ones it has no room for. */
   hopes: readonly string[] = [];
+  /** The shapes its own rows are drawn with, so that the page can say what a mark is. */
+  readonly shapes = new Set<Shape>();
   h = 0;
   private uses = 0;
   readonly phone: boolean;
@@ -252,8 +254,10 @@ export class Scene {
    * One shade of marks. `on` is the layer it belongs to. When that is later than `marks`, a copy in
    * the soft shade stands in its place until then, so the same dots are on show from the first step.
    */
-  marks(on: Layer, shade: Exclude<Shade, "ink">, pts: [number, number][], r: number, o: { halo?: boolean; /** No copy of it stands in the steps before. */ sole?: boolean } = {}) {
-    if (!pts.length) return;
+  /** What its marks are called: "dot", or what the theme draws in place of one. */
+  marked(): Marks { return marksOf(this.shapes, this.look); }
+  marks(on: Layer, shade: Exclude<Shade, "ink">, pts: [number, number][], r: number, o: { halo?: boolean; /** No copy of it stands in the steps before. */ sole?: boolean; /** An average, and no row of its own. */ mean?: boolean } = {}) {
+    if (!pts.length) return; if (!o.sole && !o.mean) this.shapes.add(this.look[shade]);
     const put = (as: Exclude<Shade, "ink">, rad: number, halo: boolean) => {
       const shape: Shape = this.look[as], paint = paintOf(shape), id = `${this.id}p${this.uses++}`;
       this.defs.push(`<path id="${id}" d="${shapePath(shape, pts, rad)}"/>`);

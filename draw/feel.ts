@@ -126,7 +126,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const go1: [string, (e: never) => void][] = [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["pointerleave", leave], ["keydown", key], ["blur", blur]];
   for (const [n, f] of go1) el.addEventListener(n, f as EventListener);
 
-  el.setAttribute("role", "group"); el.setAttribute("aria-label", `${stop(typeset(fill(g.recipe.title, g.recipe)))} Arrow keys read each mark.`);
+  el.setAttribute("role", "group"); el.setAttribute("aria-label", `${stop(typeset(fill(g.recipe.title, g.recipe)))} Arrow keys read the graph point by point.`);
   el.replaceChildren(stage, over, tip, live);
   const watch = new ResizeObserver(draw); watch.observe(el); draw();
   return () => { watch.disconnect(); cancelAnimationFrame(glide); cancelAnimationFrame(ask); for (const [n, f] of go1) el.removeEventListener(n, f as EventListener); };

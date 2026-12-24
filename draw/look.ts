@@ -1,4 +1,5 @@
 import { SHAPES, THEME_VARS, type Shape } from "../recipe";
+import { plural } from "./text";
 
 /**
  * What the drawing needs to know about a theme before it can write a path: a dot's size, each
@@ -19,4 +20,14 @@ export function readLook(read: (name: string) => string | number | undefined = (
   };
   const shape = (n: string): Shape => ((SHAPES as readonly string[]).includes(text(n)) ? (text(n) as Shape) : "disc");
   return { dot: num("--g-dot"), soft: shape("--g-soft-shape"), strong: shape("--g-strong-shape"), quiet: shape("--g-quiet-shape"), wide: num("--g-wide"), halo: num("--g-halo") };
+}
+
+/** What a mark of each shape is called. Over a graph about pupils, "one mark each" would read as a grade. */
+const CALLED: Record<Shape, string> = { disc: "dot", ring: "circle", cross: "cross", saltire: "cross", diamond: "diamond", square: "square", stroke: "stroke", slash: "stroke", tri: "triangle", tridown: "triangle" };
+/** The words for a drawing's marks: each of them, two of them, and all of them. */
+export type Marks = { one: string; two: string; all: string };
+/** What marks of these shapes are called. A dot among circles is a circle filled in, and two shapes that aren't alike are both named. */
+export function marksOf(shapes: Iterable<Shape>, look: Pick<Look, "soft" | "strong"> = { soft: "disc", strong: "disc" }): Marks {
+  const words = (q: Iterable<Shape>) => { const w = [...new Set([...q].map((k) => CALLED[k]))]; return w.includes("circle") ? w.filter((k) => k !== "dot") : w; }, join = (w: string[], by: string) => (w.length > 1 ? `${w.slice(0, -1).join(", ")} ${by} ${w.at(-1)}` : w[0] ?? CALLED.disc), drawn = words(shapes), pair = words([look.soft, look.strong]);
+  return { one: join(drawn, "or"), two: pair.length > 1 ? `a ${pair[0]} and a ${pair[1]}` : `two ${plural(pair[0]!, 2)}`, all: join((drawn.length ? drawn : [CALLED.disc]).map((w) => plural(w, 2)), "and") };
 }
