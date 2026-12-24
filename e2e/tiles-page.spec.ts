@@ -285,6 +285,13 @@ test.describe("A wall of project tiles", () => {
       expect(await page.evaluate(faults)).toEqual([]);
       const inside = await page.locator(".hg-slot").evaluateAll((els) => els.map((e) => getComputedStyle(e).breakInside));
       expect(new Set(inside)).toEqual(new Set(["avoid"]));
+      const starts = await page.evaluate(() =>
+        [".nh-hero", ".hg-on", "[data-section=contact]"].map((s) => {
+          const el = document.querySelector(s)!;
+          return Math.round(el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft));
+        }),
+      );
+      expect(starts, "the name, the wall and what follows it start at one line").toEqual([starts[1], starts[1], starts[1]]);
     });
 
   test("a page nobody has hung, and a page in an earlier look, have nothing of the wall", async ({ page, request }) => {

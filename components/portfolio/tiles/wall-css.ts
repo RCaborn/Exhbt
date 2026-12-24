@@ -31,7 +31,7 @@ export const WALL_CSS = `
 /* The top of the page over a wall: one button, and the words about them beside the name where the theme leaves that side free. */
 .nh .nh-top .nh-btn{flex:none;min-height:44px;margin-top:0;padding-inline:17px;text-decoration:none;color:var(--pf-action-ink);font-size:15px}.nh .nh-top a.nh-btn:hover{color:var(--pf-action-ink)}
 @container (min-width:860px){.nh .nh-hero[data-hung]{padding-block:12px 34px}${SIDE} .nh-hero[data-hung=beside]{--w:calc((min(1200px,100cqi) - 28px)*.66 - var(--side));grid-template-columns:auto minmax(0,1fr) minmax(0,calc((100% - 56px)*.35))}${SIDE} .nh-hero[data-hung=beside]>.nh-bio{grid-area:1/3/3/4;margin-top:0;align-self:center;font-size:19px;line-height:1.45}:is([data-theme=drawing],[data-theme=ledger2]) .nh-hero[data-hung=beside]{grid-template-columns:minmax(0,1fr) auto minmax(0,calc((100% - 56px)*.35))}}
-.nh .hg-on+[data-section]{padding-top:64px}
+.nh .hg-on+[data-section]{padding-top:64px}.nh .nh-hero[data-hung] .nh-line{text-wrap:balance}
 .hg{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .hg,.tj-work{gap:max(1px,calc(var(--gs)*var(--u)));--u:clamp(.78px,calc(100cqi/${SLIM}),1.9px)}
 .hg-slot{--u:clamp(.78px,calc(100cqi/${SLIM}),1.9px);position:relative;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-column:span var(--sw)}
@@ -139,7 +139,7 @@ ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--p${z})}`).join("")
 @media (prefers-reduced-motion:no-preference){.hg-slot:not(:has(.hg-fig[data-feels]:active)):active>.hg-tile{scale:.988}.hg-tile{transition:scale .18s}}
 
 /* On paper: a laptop's wall on white, a little smaller, and no tile cut in two. What follows the wall stays close, so four projects, or a page for a job, are one sheet, and the links at the foot, which paper can't open, are left off. */
-@media print{.nh:has(.hg-on) .nh-end{display:none}.nh:has(.hg-tile) [data-section] h2{font-size:20px}.nh .hg-on+[data-section]{padding-block:10px 0}.nh .nh-hero:is([data-hung],.tj *){padding-block:0 10px}.nh-hero[data-hung] .nh-bio :is(p,b,strong){font-size:15px;line-height:1.4}
+@media print{.nh:has(.hg-on){--side:0px}.nh:has(.hg-on) .nh-end{display:none}.nh:has(.hg-tile) [data-section] h2{font-size:20px}.nh .hg-on+[data-section]{padding-block:10px 0}.nh .nh-hero:is([data-hung],.tj *){padding-block:0 10px}.nh-hero[data-hung] .nh-bio :is(p,b,strong){font-size:15px;line-height:1.4}
 [data-theme=plate] .nh .nh-hero:is([data-hung],.tj *){padding-top:12px}[data-theme=plate] .nh-hero:is([data-hung],.tj *) .nh-face{zoom:.62}[data-theme=gallery] .nh-hero:is([data-hung],.tj *){--size:min(66px,var(--cap-p),calc(var(--w)*.985/var(--long-p)))}[data-theme=gallery] .nh .nh-hero:is([data-hung],.tj *)>.nh-name{grid-area:1/1/2/-1;margin-top:0}[data-theme=gallery] .nh-hero:is([data-hung],.tj *)>.nh-face{grid-area:1/2;justify-self:end;zoom:.8}[data-theme=gallery] .nh .hg-on{margin-top:6px}
 ${SIDE} .nh-hero[data-hung=beside]{grid-template-columns:auto minmax(0,1fr) minmax(0,36%)}:is([data-theme=drawing],[data-theme=ledger2]) .nh-hero[data-hung=beside]{grid-template-columns:minmax(0,1fr) auto minmax(0,36%)}${SIDE} .nh-hero[data-hung=beside]>.nh-bio{grid-area:1/3/3/4;margin-top:0;align-self:center}
 .hg-tile[data-lay=wide]>.hg-fig[data-simple]{zoom:calc(1 + (var(--full,1) - 1)*.7)}
