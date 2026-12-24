@@ -8,6 +8,8 @@
 import { figure } from "../draw/figure";
 import { GRAPH_CSS } from "../draw/css";
 import { layout, type Checked, type Laid } from "../draw";
+import { shareCells } from "../draw/parts";
+import { Graph } from "../draw/scene";
 import { fill, guess } from "../draw/text";
 import { covered, faults, linesOf, smudged, wordsOf, type Word } from "./clear";
 import { LOOKS } from "./looks";
@@ -257,8 +259,10 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
   }
   is(`a scale where less is more is turned over in long runs and clouds too (${turned})`, turned > 20 && !flipped.length, flipped.slice(0, 5).join("\n     ")); is(`a date scale says its year, and a press on a timed reading says its day (${dated}, ${moments} timed)`, dated > 60 && moments > 5 && !undated.length, undated.slice(0, 5).join("\n     "));
   is(`no date lies under the handle of an opened window (${windows})`, windows > 5 && !under.length, under.slice(0, 5).join("\n     "));
-  for (let s = 1; s <= 16; s++) for (const w of [320, 340, 640, 720]) { const L = at(roll("small shares", s)!, w); for (const q of L.svg.matchAll(/<circle class="gx-open"[^>]* r="([\d.]+)"/g)) if (Number(q[1]) > 9) thick.push(`shares ${s} at ${w}: a dot ${2 * Number(q[1])} wide`); }
-  is("a person's dot in a share is never a blob", !thick.length, [...new Set(thick)].slice(0, 5).join("\n     "));
+  // Eighteen pixels across, and twenty-four on a wide page where twelve people or fewer in up to three rows are all there is.
+  const few = (s: number) => { const g = roll("small shares", s)!, c = shareCells(new Graph(g.recipe, g.data)); return c.length <= 3 && Math.max(...c.map((q) => q.b)) <= 12; }; let larger = 0;
+  for (let s = 1; s <= 16; s++) for (const w of [320, 340, 640, 720]) { const L = at(roll("small shares", s)!, w); if (few(s) && w >= 640) larger++; for (const q of L.svg.matchAll(/<circle class="gx-open"[^>]* r="([\d.]+)"/g)) if (Number(q[1]) > (few(s) && w >= 640 ? 12 : 9)) thick.push(`shares ${s} at ${w}: a dot ${2 * Number(q[1])} wide`); }
+  is(`a person's dot in a share is never a blob (${larger} drawings of a few people)`, !thick.length && larger > 0, [...new Set(thick)].slice(0, 5).join("\n     "));
 }
 
 /* ---------------- a gap, a jump and a name ---------------- */
