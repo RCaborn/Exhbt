@@ -1,0 +1,313 @@
+"use client";
+
+import "../../css/graph.css";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
+import { graphRows } from "@/app/(app)/exhbts/[id]/graph-actions";
+import { Graph, GraphStep } from "@/components/graphs/Graph";
+import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
+import { Button } from "@/components/ui/Button";
+import { chartIssues, protectModes, type Protect } from "@/lib/exhbt/charts";
+import { protectGraphs } from "@/lib/graph-check";
+import { isSaid, rowsFileOf, sayRight, swapPair } from "@/lib/graph-recipe";
+import type { PlotData, Recipe } from "@/lib/graphs/recipe";
+import { useEnv, useRuntime } from "../../context";
+import { labelOf } from "../../labels";
+import { useDoc, useSection, useStore } from "../../store";
+import { axesOf, canEditRows, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, rowsOf, standsOn, withCell, withoutRow, withRow, withRows, type GraphSection, type Made, type Stand } from "./edit";
+import { NewGraph } from "./NewGraph";
+import { RowsGrid } from "./RowsGrid";
+import { TiedField } from "./TiedField";
+import { useTyped } from "./typed";
+
+/*
+ * The sheet of a graph drawn from the person's own rows (decision 0046). It opens on the three things a person does
+ * first: read the graph, see each number it stands on beside the place it was copied from, and say it is right. What
+ * can be changed is under that, shut until it is wanted. Every change goes through the check the server makes
+ * (edit.ts), so nothing here can lose the graph as the project is saved, and each is one step of Undo.
+ */
+
+/** Numbers listed before "Show all": the ones the words say come first. */
+const LISTED = 5;
+
+/** The rows of a graph: the ones in the project, or the ones in its file once they have come. */
+function useRows(recipe: Recipe | undefined): { rows?: PlotData; state: "ready" | "coming" | "gone" } {
+  const { id } = useEnv(), file = rowsFileOf(recipe);
+  const [got, setGot] = useState<{ file: string; rows: PlotData | null } | null>(null);
+  useEffect(() => {
+    if (!file) return;
+    let off = false;
+    graphRows(id, file)
+      .catch(() => null)
+      .then((rows) => void (off || setGot({ file, rows })));
+    return () => void (off = true);
+  }, [id, file]);
+  if (!file) return { rows: rowsOf(recipe), state: "ready" };
+  if (got?.file !== file) return { state: "coming" };
+  return got.rows ? { rows: got.rows, state: "ready" } : { state: "gone" };
+}
+
+/** The recipe as the sheet draws it: the same graph is on the page behind, and two drawings can't share their ids. */
+const apart = (r: Recipe): Recipe => ({ ...r, misses: ["in the sheet"] });
+
+export default function GraphBody({ id }: { id: string }): ReactNode {
+  const store = useStore(), env = useEnv(), { uiApi } = useRuntime();
+  const s = useSection(id), label = useDoc((d) => labelOf(d, id)).toLowerCase(), undo = useDoc(() => store.undoLabel());
+  const section = s?.kind === "graph" && s.recipe ? s : null;
+  const { rows, state } = useRows(section?.recipe), other = useRows(section?.other);
+  const [why, setWhy] = useState("");
+  if (!section) return null;
+  const recipe = section.recipe!, waiting = !isSaid(section);
+
+  /** Makes a change to the section as it is now. Answers why not, or "". */
+  const change = (make: (now: GraphSection) => Made, name?: string): string => {
+    const now = store.get().sections.find((x) => x.id === id);
+    if (now?.kind !== "graph" || !now.recipe) return "This graph is no longer on the page.";
+    const m = make(now);
+    if (!m.ok) return m.why;
+    store.patch(id, () => m.section, name);
+    return "";
+  };
+  const words = (put: (r: Recipe) => Recipe, name?: string) => change((now) => remade(now, put(now.recipe!), rows), name);
+  const press = (make: (now: GraphSection) => Made, name: string) => setWhy(change(make, name));
+
+  if (state !== "ready") return <p role="status">{state === "coming" ? "Fetching the graph's rows." : "The graph's rows couldn't be fetched. Close this and try again."}</p>;
+  return (
+    <div className="xe-graph" data-graph-of={id}>
+      <div {...lookAttrs(env.theme)} style={themeStyle(env.theme)} className="xe-graph-look">
+        <Graph recipe={apart(recipe)} rows={rows} theme={env.theme} />
+      </div>
+      {section.other && other.state === "ready" && <Pair section={section} rows={rows} otherRows={other.rows} onSwap={() => press((now) => { const next = swapPair(now); return remade(next, next.recipe!, other.rows); }, `switch ${label}`)} />}
+      <RightOrNot
+        key={id}
+        section={section}
+        waiting={waiting}
+        list={standsOn(recipe, rows, section.ask?.quotes)}
+        onRight={() => {
+          store.patch(id, (x) => (x.kind === "graph" ? sayRight(x) : x), `say ${label} is right`);
+          uiApi.say("You've said this graph is right.");
+        }}
+      />
+      <div aria-live="polite">{why && <p className="text-error">{why}</p>}</div>
+      <div className="xe-graph-parts">
+        <Part name="Words">
+          <TiedField key={`${id} title`} label="Title" stored={recipe.title} recipe={recipe} max={160} send={(t, first) => words((r) => ({ ...r, title: t }), first ? `edit ${label}'s title` : undefined)} />
+          <TiedField key={`${id} note`} label="Note" stored={recipe.note ?? ""} recipe={recipe} max={120} send={(t, first) => words((r) => blank(r, "note", t), first ? `edit ${label}'s note` : undefined)} />
+          <TiedField key={`${id} tested`} label="How it was tested" stored={recipe.tested ?? ""} recipe={recipe} max={200} send={(t, first) => words((r) => blank(r, "tested", t), first ? `edit how ${label} was tested` : undefined)} />
+          {axesOf(recipe).map((a) => (
+            <Name key={a.col} label={a.label} name={a.name} send={(t, first) => words((r) => renamed(r, a.col, t), first ? `rename ${label}'s axis` : undefined)} />
+          ))}
+        </Part>
+        {pickable(recipe, rows).length > 0 && (
+          <Part name="Pick something out">
+            <PickOut names={pickable(recipe, rows)} picked={pickedNow(recipe, rows)} onPick={(names) => press((now) => remade(now, pickOut(now.recipe!, names), rows), `pick out on ${label}`)} />
+          </Part>
+        )}
+        <Others section={section} rows={rows} onPick={(r) => press((now) => remade(now, { ...r, title: now.recipe!.title }, rows), `change ${label}`)} />
+        <Part name="Numbers">
+          {canEditRows(recipe) ? (
+            <RowsGrid
+              recipe={recipe}
+              rows={rows!}
+              setCell={(col, i, t, first) =>
+                change((now) => {
+                  const e = withCell(now.recipe!, rowsOf(now.recipe)!, col, i, t);
+                  return e.ok ? withRows(now, e.recipe, e.rows) : e;
+                }, first ? `edit ${label}'s numbers` : undefined)
+              }
+              removeRow={(i) => press((now) => withRows(now, now.recipe!, withoutRow(rowsOf(now.recipe)!, i)), `remove a row from ${label}`)}
+              addRow={() => press((now) => withRows(now, now.recipe!, withRow(now.recipe!, rowsOf(now.recipe)!)), `add a row to ${label}`)}
+            />
+          ) : (
+            <p>{rows ? `These ${rows.rows.toLocaleString("en-GB")} rows are too many to edit here. Change them in ${recipe.from.file || "your file"}.` : "These numbers are from your write-up. Change them there."}</p>
+          )}
+          <NewGraph id={id} />
+        </Part>
+        <Hide section={section} onHide={(p) => press((now) => ({ ok: true, section: hidden(now, p) }), `protect ${label}'s numbers`)} />
+      </div>
+      <div className="xe-graph-end">
+        {undo?.includes(label) && (
+          <Button size="sm" label={`Undo: ${undo}`} onClick={() => uiApi.say(store.undo().words)}>
+            Undo
+          </Button>
+        )}
+        <Button variant="ink" size="sm" onClick={() => uiApi.close()}>
+          Done
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+const blank = (r: Recipe, key: "note" | "tested", t: string): Recipe => {
+  const { [key]: _was, ...rest } = r;
+  void _was;
+  return t ? { ...rest, [key]: t } : key === "note" ? { ...rest, noteOn: undefined } : rest;
+};
+
+/** One thing that can be changed, shut until it is wanted. */
+function Part({ name, children }: { name: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{name}</summary>
+      {open && <div className="xe-graph-part">{children}</div>}
+    </details>
+  );
+}
+
+/* ---------------- The three things first ---------------- */
+
+function RightOrNot({ section, waiting, list, onRight }: { section: GraphSection; waiting: boolean; list: Stand[]; onRight: () => void }) {
+  const [all, setAll] = useState(false), done = useRef<HTMLParagraphElement>(null), [said, setSaid] = useState(false);
+  const r = section.recipe!, ask = section.ask, place = placeOf(r.from);
+  // What the words say, and what couldn't be found, are never behind a button.
+  const first = list.filter((q, i) => q.said || q.lost || i < LISTED), shown = all || list.length - first.length < 3 ? list : first;
+  useEffect(() => {
+    if (said && !waiting) done.current?.focus();
+  }, [said, waiting]);
+  const questions = waiting ? [...new Set([ask?.first, ...(ask?.questions ?? [])].filter((q): q is string => !!q))] : [];
+  return (
+    <section aria-label="Where its numbers came from">
+      {questions.map((q) => (
+        <p key={q} className="xe-graph-ask">
+          {q}
+        </p>
+      ))}
+      <h3>{list.length ? "Where its numbers came from" : `Every reading is from ${place}`}</h3>
+      {shown.length > 0 && (
+        <ul className="xe-graph-list">
+          {shown.map((q) => (
+            <li key={q.id} data-lost={q.lost && waiting ? "" : undefined}>
+              <b>{q.text}</b>
+              <span>
+                {q.what && <span className="xe-graph-what">{q.what}</span>}
+                {q.from && <span className="xe-graph-from">{q.quoted ? <q>{q.from}</q> : q.lost && !waiting ? "You said this is right." : q.from}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {shown.length < list.length && (
+        <Button size="sm" onClick={() => setAll(true)}>
+          {`Show all ${list.length}`}
+        </Button>
+      )}
+      {waiting && !!ask?.marked.length && <p className="xe-graph-marked">Check these words: {ask.marked.filter((w, i, all) => !all.some((o, j) => j !== i && o.includes(w) && (o !== w || j < i))).map((w) => `“${w}”`).join(", ")}.</p>}
+      {waiting ? (
+        <div>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setSaid(true);
+              onRight();
+            }}
+          >
+            Looks right
+          </Button>
+        </div>
+      ) : (
+        section.said && (
+          <p ref={done} tabIndex={-1} className="xe-graph-done">
+            <Check aria-hidden size={16} strokeWidth={2.5} /> You said this is right.
+          </p>
+        )
+      )}
+    </section>
+  );
+}
+
+/* ---------------- What can be changed ---------------- */
+
+/** Every reading, or only the numbers they wrote, where the project has both. */
+function Pair({ section, rows, otherRows, onSwap }: { section: GraphSection; rows?: PlotData; otherRows?: PlotData; onSwap: () => void }) {
+  const name = useId(), every = (rows?.rows ?? 0) >= (otherRows?.rows ?? 0) && !section.recipe!.small;
+  return (
+    <fieldset className="xe-graph-pair">
+      <legend className="sr-only">What it shows</legend>
+      {[true, false].map((v) => (
+        <label key={String(v)}>
+          <input type="radio" name={name} checked={v === every} onChange={onSwap} />
+          <span>{v ? "Every reading" : "The numbers you wrote"}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function PickOut({ names, picked, onPick }: { names: string[]; picked: string[]; onPick: (names: string[]) => void }) {
+  const on = (n: string) => picked.some((p) => p.toLowerCase() === n.toLowerCase());
+  return (
+    <fieldset className="xe-graph-picks">
+      <legend>One or two, drawn darker</legend>
+      {names.map((n) => (
+        <label key={n}>
+          <input type="checkbox" checked={on(n)} disabled={!on(n) && picked.length >= 2} onChange={(e) => onPick(e.target.checked ? [...picked, n] : picked.filter((p) => p.toLowerCase() !== n.toLowerCase()))} />
+          <span>{n}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** The other ways the same columns can be drawn, each a small picture of these very rows. */
+function Others({ section, rows, onPick }: { section: GraphSection; rows?: PlotData; onPick: (r: Recipe) => void }) {
+  const { theme } = useEnv(), name = useId();
+  const others = useMemo(() => otherGraphs(section, rows), [section, rows]), recipe = section.recipe!;
+  if (!others.length) return null;
+  return (
+    <Part name="Another graph">
+      <fieldset className="xe-graph-others">
+        <legend className="sr-only">Which graph</legend>
+        {[{ id: "now", name: lookName(recipe), recipe }, ...others].map((o) => (
+          <label key={o.id}>
+            <input type="radio" name={name} checked={o.id === "now"} onChange={() => onPick(o.recipe)} />
+            <span {...lookAttrs(theme)} style={themeStyle(theme)} className="xe-graph-small">
+              <GraphStep recipe={apart(o.recipe)} rows={rows} theme={theme} upTo="finding" small />
+            </span>
+            <span>{o.name}</span>
+          </label>
+        ))}
+      </fieldset>
+    </Part>
+  );
+}
+
+function Name({ label, name, send }: { label: string; name: string; send: (t: string, first: boolean) => string }) {
+  const id = useId(), { value, why, type, leave } = useTyped(name, (a, b) => a === b, send);
+  return (
+    <div className="xe-graph-field">
+      <label htmlFor={id} className="label">
+        {label}
+      </label>
+      <input id={id} className="field" value={value} maxLength={40} aria-invalid={why ? true : undefined} aria-describedby={why ? `${id}-why` : undefined} onChange={(e) => type(e.target.value)} onBlur={leave} />
+      {why && (
+        <p id={`${id}-why`} role="alert" className="text-sm text-error">
+          {why}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The section with its numbers protected: a plain graph of changes or an index, and none of its rows. */
+const hidden = (s: GraphSection, protect: Protect): GraphSection => protectGraphs({ sections: [{ ...s, chart: { ...s.chart, protect } }] } as Parameters<typeof protectGraphs>[0]).sections[0] as GraphSection;
+
+function Hide({ section, onHide }: { section: GraphSection; onHide: (p: Protect) => void }) {
+  const ways = protectModes(section.chart.kind).filter((p) => !chartIssues({ ...section.chart, protect: p } as typeof section.chart, "chart").some((i) => i.path.endsWith(".protect")));
+  return (
+    <Part name="Protect the real numbers">
+      {ways.length ? (
+        <>
+          <p>Your page then has a plain graph of how far each value moved, and none of its rows.</p>
+          <div className="flex flex-wrap gap-2">
+            {ways.includes("change") && <Button size="sm" onClick={() => onHide("change")}>Show changes in %</Button>}
+            {ways.includes("index") && <Button size="sm" onClick={() => onHide("index")}>Show an index from 100</Button>}
+          </div>
+        </>
+      ) : (
+        <p>This graph can&apos;t hide its numbers. Another graph of them might.</p>
+      )}
+    </Part>
+  );
+}

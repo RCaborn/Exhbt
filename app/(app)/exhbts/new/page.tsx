@@ -12,6 +12,7 @@ import { ENTITLEMENTS } from "@/lib/entitlements";
 import { offeredIn } from "@/lib/exhbt/formats";
 import { signedFileUrl } from "@/lib/files";
 import { folderHere } from "@/lib/folder-here-server";
+import { graphsHere } from "@/lib/pages-here-server";
 import { canPublish, getPlan, roomToStart } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
@@ -129,7 +130,7 @@ async function DraftPage({ user, intoParam }: { user: SessionUser; intoParam?: s
             {v.left} of {v.perPeriod} AI {v.perPeriod === 1 ? "draft" : "drafts"} left · files up to {v.uploadMbPerFile} MB each
           </p>
           {v.ok ? (
-            <DraftForm maxFileMb={v.uploadMbPerFile} into={into} preload={preload} />
+            <DraftForm maxFileMb={v.uploadMbPerFile} into={into} preload={preload} {...((await graphsHere()) && { graphs: true })} />
           ) : (
             <UpgradePrompt reason={v.reason} upgradeTo={v.upgradeTo} tone="alert" className="mt-6" />
           )}
