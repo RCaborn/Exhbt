@@ -87,7 +87,7 @@ export class Graph {
     if (f && ["min", "max", "value"].includes(f.kind) && this.col(f.cols[0])?.v) { const V = this.val(f.cols[0]!), m = f.where ? match(this.data, f.where) : null; return at.some((i) => (!m || m[i]) && V[i] !== null && Math.abs(V[i]! - f.value) <= 1e-6 * Math.max(1, Math.abs(f.value))); }
     return !p || at.some((i) => p[i]);
   }
-  /** The title's own numbers that the picture prints nowhere and that come from two it does: "13% less" beside the second of them. `also` is what this drawing prints besides its note, its limit and its names. */
+  /** The title's own numbers that the picture prints nowhere and that come from two it does: "21% less" beside the second of them. `also` is what this drawing prints besides its note, its limit and its names. */
   worked(col: string, pairs: readonly Both[], also: readonly string[] = []): Worked[] {
     if (!this.sums) return []; const r = this.r, note = this.note(), names = [...[r.by, r.x].flatMap((n) => { const c = this.col(n); return c?.levels ? c.levels.map((l) => this.called(l, n)) : []; }), ...r.y.map((n) => this.name(n))];
     const all = worked(this.words(r.title), pairs, { name: `${this.title(col)} ${r.names.scale ?? ""}`.trim(), unit: this.col(col)?.unit, names: [...names, r.names.row ?? "", r.names.rows ?? ""], said: [note?.big ?? "", note?.text ?? "", r.guide ? this.limit() : "", ...names, ...also] });
@@ -235,7 +235,7 @@ export class Scene {
   want = 0;
   /** How many labels asked. */
   asks = 0;
-  /** The title's own shares and changes that stand beside the numbers they come from: "13% less". */
+  /** The title's own shares and changes that stand beside the numbers they come from: "21% less". */
   readonly sums: string[] = [];
   /** Those it was told to write, with the ones it has no room for. */
   hopes: readonly string[] = [];
@@ -253,12 +253,12 @@ export class Scene {
   add(layer: Layer, s: string) { this.parts[layer].push(s); }
   line(layer: Layer, d: string, cls: string) { this.add(layer, `<path class="gx-l ${cls}" d="${d}"/>`); }
 
+  /** What its marks are called: "dot", or what the theme draws in place of one. */
+  marked(): Marks { return marksOf(this.shapes, this.look); }
   /**
    * One shade of marks. `on` is the layer it belongs to. When that is later than `marks`, a copy in
    * the soft shade stands in its place until then, so the same dots are on show from the first step.
    */
-  /** What its marks are called: "dot", or what the theme draws in place of one. */
-  marked(): Marks { return marksOf(this.shapes, this.look); }
   marks(on: Layer, shade: Exclude<Shade, "ink">, pts: [number, number][], r: number, o: { halo?: boolean; /** No copy of it stands in the steps before. */ sole?: boolean; /** An average, and no row of its own. */ mean?: boolean } = {}) {
     if (!pts.length) return; if (!o.sole && !o.mean) this.shapes.add(this.look[shade]);
     const put = (as: Exclude<Shade, "ink">, rad: number, halo: boolean) => {

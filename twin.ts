@@ -1,7 +1,7 @@
 import { layout, type Checked } from "./draw";
 
 /**
- * Two pictures of one finding, the copied rows and every reading, can come out the same: fifty test runs are fifty circles,
+ * Two pictures of one finding, the copied rows and every reading, can come out the same: fifty seeds are fifty circles,
  * whether they were copied as "43 of 50" or counted in the file. A button from one to the other would give a reader nothing,
  * so there is one picture.
  */

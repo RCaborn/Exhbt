@@ -17,7 +17,7 @@ import { bared, brief, lettered, saysNumber, unit, unsigned, wrap, type Weight }
  * with every number still inside the picture, so nothing can sit on anything else at any width. A number always stands
  * outside its dot. The note opens a strip under its own row and stands beneath its own dot.
  */
-type Label = { text: string; size: number; weight: Weight; quiet?: boolean; /** What it stands for, smaller, after it: "11 of 45" after "24%". */ tail?: string; /** What the title makes of it, small, under it: "13% less". */ foot?: string };
+type Label = { text: string; size: number; weight: Weight; quiet?: boolean; /** What it stands for, smaller, after it: "9 of 45" after "20%". */ tail?: string; /** What the title makes of it, small, under it: "21% less". */ foot?: string };
 type Dot = { v: number; /** Which side of it its number stands. */ side: 1 | -1; label: Label };
 export type Row = { name: string; strong: boolean; dots: Dot[]; /** Said in place of a dot where the cell is blank. */ blank?: string; note?: { text: string; v: number } };
 type Sheet = { x: Scale; /** The scale leaves nothing out of the picture. */ cut: boolean; /** Whether the names stand beside their rows, and not over them. */ side: boolean; left: number; right: number; mid: number[]; top: number; foot: number; limits: number[] };
@@ -156,7 +156,7 @@ export function names(s: Scene, g: Graph) {
   s.hits = { x: pts.map((q) => q[0]), y: pts.map((q) => q[1]), shade: seen.map((q) => (hot.has(q.i) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot.has(seen[j]!.i)), read: (j) => ({ title: g.print(yn, seen[j]!.i), rows: [{ text: called(seen[j]!.i) }] }) };
 }
 
-/** "Gave back 77% of its energy", "halved", "twice as long": a title that gives one number as a share of the other is only seen on a scale that starts at nothing. */
+/** "Kept 64% of its heat", "halved", "twice as long": a title that gives one number as a share of the other is only seen on a scale that starts at nothing. */
 function shareSaid(title: string, l: [number, number][]): boolean {
   const near = (k: number, by: number) => l.some(([a, b]) => a > 0 && b > 0 && (Math.abs(b / a - k) <= by || Math.abs(a / b - k) <= by)); if ([...title.matchAll(/(\d+(?:\.\d+)?)\s?%/g)].some((m) => { const k = Number(m[1]) / 100; return k > 0.02 && k < 1 && (near(k, 0.012) || near(1 - k, 0.012)); })) return true;
   return /\b(?:half|halved|halves|halving|twice|doubled?|doubling)\b/i.test(title) && near(0.5, 0.07) || /\b(?:a third|three times|trebled|tripled)\b/i.test(title) && near(1 / 3, 0.05) || /\b(?:a quarter|four times|quadrupled)\b/i.test(title) && near(0.25, 0.04);
@@ -194,7 +194,7 @@ export function pair(s: Scene, g: Graph) {
   const [wa, wb] = tidy(short(g.name(an)), short(g.name(bn))), words = noteWords(g), spot = r.noteOn ? g.noted() : null, on = r.noteOn ? spot?.rows.find((i) => A[i] !== null || B[i] !== null) : [...hot][0], noteAt = on === undefined ? null : spot?.col === an && A[on] !== null ? A[on]! : B[on] ?? A[on]!;
   const own = sign > 0 ? ownEnds(axis, [...list.flatMap((i) => [av(i), bv(i)]).filter((v): v is number => v !== null), ...limits]) : null, shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name);
   const label = (i: number, col: string, big: boolean): Label => ({ text: i < 0 ? (bare && !(big && !s.mute && brief(u)) ? bared(as(avg![col === an ? 0 : 1]), u) : as(avg![col === an ? 0 : 1])) : g.print(col, i, bare && !(big && !s.mute && brief(u))), size: big ? BIG(s) : s.tag, weight: big ? "f" : "r", ...(back(i) ? { quiet: true } : {}) }), onA = (i: number) => first && !!told && hot.has(i), bigA = (i: number) => onA(i) || cells.has(`${i}|${an}`), bigB = (i: number) => i === AVG || hot.has(i) && !cells.size && !onA(i) || cells.has(`${i}|${bn}`);
-  // "Gave back 77% of its energy": the title's own number stands under the second of the two readings it comes from. In a table of many rows it is about the row picked out, and where another would do as well nobody can tell.
+  // "Kept 64% of its heat": the title's own number stands under the second of the two readings it comes from. In a table of many rows it is about the row picked out, and where another would do as well nobody can tell.
   const full = list.filter((i) => av(i) !== null && bv(i) !== null), mine = full.filter((i) => hot.has(i) || i === AVG || bigA(i) || bigB(i)), whens = whenOf([wa, wb]), sums = g.worked(bn, full.map((i): Both => ({ a: av(i)!, b: bv(i)!, ta: label(i, an, bigA(i)).text, tb: label(i, bn, bigB(i)).text, ...(whens ? {} : { either: true }), ...(bigA(i) === bigB(i) ? {} : { hot: bigB(i) ? "b" as const : "a" as const }), ...(mine.length ? mine.includes(i) : full.length < 3) ? {} : { aside: true } })), limits.length ? [] : [axis]), foot = (i: number, at: "a" | "b") => { const q = sums.find((q) => full[q.pair] === i && q.at === at); return q ? { foot: q.text } : {}; };
   const F = sheet(s, list.map((i, at): Row => {
     const a = av(i), b = bv(i), name = i < 0 ? "Average" : shown[at]!, strong = hot.has(i) || i === AVG, la1 = () => ({ ...label(i, an, bigA(i)), ...foot(i, "a") }), lb = () => ({ ...label(i, bn, bigB(i)), ...foot(i, "b") }); if (a === null && b === null) return { name, strong, dots: [], blank: `No ${missing(u, axis)}s` };
