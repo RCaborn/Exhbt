@@ -115,11 +115,18 @@ function pointsWrong(g: Graph): string | null {
 }
 /** A number prints in its own column's unit, and a limit is in the unit of the scale it is drawn on: a graph in ms never holds a number in s. */
 function otherUnits(g: Graph): string | null {
-  const r = g.r, end = (t: string) => /\d\s*([a-zA-Z\u00b5\u03bc\u00b0%][^\d]*)$/.exec(t.trim())?.[1]?.trim();
-  const other = (a?: string, b?: string) => { return !!a && !!b && a !== b && unitFactor(a, b) !== 1; };
+  const r = g.r;
+  // "£21k" is in £k, and "£12.4k" can be said of a column in £.
+  const end = (t: string) => {
+    const m = /([£$€]?)\d[\d,.]*\s*([a-zA-Z\u00b5\u03bc\u00b0%][^\d]*)?$/.exec(t.trim());
+    return m && (m[1] ?? "") + (m[2]?.trim() ?? "");
+  };
+  const other = (a?: string | null, b?: string) => !!a && !!b && a !== b && !(/^[£$€]$/.test(b) && a[0] === b) && unitFactor(a, b) !== 1;
+  // How far one percentage is from another is in points.
+  const points = (f: Fact, t: string, unit: string) => unit === "%" && f.kind === "diff" && /\bpoints?$/.test(t);
   for (const f of r.facts) {
     const c = g.col(f.cols[0]);
-    if (c?.unit && !["share", "percent", "count", "rows", "ratio", "link", "fit", "slope", "tail", "top"].includes(f.kind) && [f.text, f.say].some((t) => t && !clock(t) && other(end(t), c.unit))) return `${f.id} says ${f.text}, and its column is in ${c.unit}.`;
+    if (c?.unit && !["share", "percent", "count", "rows", "ratio", "link", "fit", "slope", "tail", "top"].includes(f.kind) && [f.text, f.say].some((t) => t && !clock(t) && !points(f, t, c.unit!) && other(end(t), c.unit))) return `${f.id} says ${f.text}, and its column is in ${c.unit}.`;
   }
   const s = r.guide?.kind === "level" && r.stated.find((q) => q.id === r.guide!.at), c = g.col(r.guide?.axis === "x" ? r.x : r.y[0]);
   return s && (other(s.unit, c?.unit) || other(end(s.text), c?.unit)) ? `The line at ${s.text} is in another unit than ${c!.unit}.` : null;

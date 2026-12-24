@@ -1,6 +1,6 @@
 import { readings, type Apart } from "./behind";
 import { conditions, type Condition } from "@/components/graphs/draw/slice";
-import { dayText, plainNumber, withUnit } from "./num";
+import { dayText, plainNumber, withUnit, plainName } from "./num";
 import type { Behind, Copied, Split } from "./plan";
 import type { Material } from "./read-all";
 import { countedAs, many, nightOf, single } from "./reader";
@@ -11,7 +11,7 @@ import { has, sayCol, type Col, type Table } from "./table";
  * them. A line of headings, a blank line and the file's own averages were never readings, so nobody is told they are missing.
  */
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1),
+const cap = (s: string) => (/^[a-z][A-Z]/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1)),
   low = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 const spaced = (s: string) => s.replace(/_+/g, " ").replace(/\s+/g, " ").trim(),
   bare = (s: string) => /^[-\u2212]?[\d.,]+\s*%?$/.test(s.trim());
@@ -33,16 +33,25 @@ export type Rows = {
 /** Whether a column holds an average for each row already, by how the reader made it. */
 const averaged = (t: Table, y: Col | null) => !!y && (/^the average "/.test(y.made ?? "") || (!y.made && t.notes.some((n) => FOLDED.test(n))));
 const FOLDED = /^One line for each (.+), the average of its (.+)\.$/;
-export function rowsSaid(s: Apart, m: Material): Rows {
+export function rowsSaid(s: Apart, m: Material, /** Every group's count is one the write-up gives. */ counted = false): Rows {
   // A table of one tank after another, day by day, names its lines: three tanks read for a week are 21 readings, not 21 tanks.
   const fits = (w: string) => !!w && !LINE.test(w),
     lines = !!s.t.turned && s.t.cols.some((c) => c.name === s.t.turned!.thing && (c.levels?.length ?? s.t.n) < s.t.n),
-    named = lines ? "" : s.t.rowName;
-  const all = readings(s),
     rows = new Set(s.cells.flatMap((c) => c.rows)),
+    /* Eleven swimmers timed in each of eight weeks are 88 readings, not 88 swimmers. Sessions numbered 1 to 3 for each player are sessions still. */ again =
+      s.t.cols.some((c) => {
+        const w = plainName(c.name).trim().toLowerCase();
+        if ((c.type !== "label" && c.type !== "group") || c.made || c.raw.length !== s.t.n || (single(w) || w) !== s.t.rowName.toLowerCase()) return false;
+        const n = [...rows].map((i) => c.raw[i]!.trim().toLowerCase()).filter(Boolean);
+        return n.some((x) => /[a-z]/.test(x)) && new Set(n).size <= n.length / 2;
+      }),
+    named = lines || again ? "" : s.t.rowName;
+  const all = readings(s),
     used = rows.size,
     kept = s.t.keep.reduce((a, k) => a + k, 0),
-    said = [all > used ? used : all, ...(all >= used ? [kept, s.t.n] : [])].map((n) => countedAs(n, m.sentences)).find(fits),
+    said =
+      [all > used ? used : all, ...(all >= used ? [kept, s.t.n] : [])].map((n) => countedAs(n, m.sentences)).find(fits) ??
+      (counted ? alike(s.cells.map((c) => countedAs(c.rows.length, m.sentences)).filter(fits)) : undefined),
     word = said ?? ((fits(named) ? named : "") || nightOf(s.t) || own(s.t, rows));
   // Measured more than once each, the marks are readings: 24 areas, before and after, are 48 of them.
   return all > used && word
@@ -50,6 +59,8 @@ export function rowsSaid(s: Apart, m: Material): Rows {
     : { row: word && all === used ? word : "reading", thing: word || "reading" };
 }
 
+/** The one word a list holds, however often: "166 hedgehog visits", "116 fox visits". */
+const alike = (l: string[]): string | undefined => (new Set(l).size === 1 ? l[0] : undefined);
 /** The heading over the names of the rows, where each has one of its own: under "Swatch", M1 to C3 are swatches. */
 function own(t: Table, rows: Set<number>): string {
   const c = t.cols.find((q) => q.type === "label"),
@@ -85,6 +96,9 @@ export function onlySaid(b: Behind, t: Table): string | undefined {
       const yes = /^(?:y|yes|true)$/i.test(c.value),
         no = /^(?:n|no|false)$/i.test(c.value);
       if (yes || no) return `${yes === (c.op === "=") ? "with" : "without"} ${n}`;
+      // A column of noughts and ones is a mark somebody made against a row, so its heading is quoted: 282 clips marked "New".
+      if (c.op === "=" && /^[01]$/.test(c.value) && g.levels?.length === 2 && g.levels.every((l) => /^[01]$/.test(l)))
+        return `${c.value === "1" ? "" : "not "}marked "${spaced(g.name)}"`;
       if (c.op === "!=") return `without ${named}`;
       if (c.op === "=") return bare(c.value) || g.type === "date" ? `at ${named}` : `for ${num}`;
       return timed && c.op === ">="
@@ -161,6 +175,8 @@ export function lostRows(b: Behind, s: Apart, c: Copied, thing: string, measure:
       sum(spaced(first).slice(0, 40), 1);
       continue;
     }
+    // A second line of headings has no name in it and not one number.
+    if (gap && label && !label.raw[i]?.trim() && !t.cols.some((q) => q.num && has(q, i))) continue;
     if (gap) {
       // The word the file has in place of the number, in the column itself or in one beside it: a pupil marked "abs" in spring has no gain.
       const word = [...gaps, ...t.cols.filter((q) => q.type === "number" && !q.made && !has(q, i))]
@@ -173,18 +189,23 @@ export function lostRows(b: Behind, s: Apart, c: Copied, thing: string, measure:
         continue;
       }
       if ((label && !label.raw[i]?.trim()) || cols.every((q) => !has(q, i))) continue;
-      const head = low(heading(t, gap)),
+      const head = low(heading(t, (gap.cut && t.cols.find((q) => q.name === gap.cut!.of)) || gap)),
         long = head.split(" ").length > 4,
         split = b.rows && "col" in b.rows && b.rows.col === gap.name ? c.rowIs : "";
       add(
-        `with no ${split || ((b.stat === "mean" || b.stat === "median") && b.y.includes(gap.name) && b.y.length === 1) ? split || measure : long ? "answer" : head}`,
+        `with no ${split || ((b.stat === "mean" || b.stat === "median") && b.y.includes(gap.name) && (b.y.length === 1 || splits.some((q) => q.kind === "columns" && q.cols.includes(gap.name)))) ? split || measure : long ? "answer" : head}`,
       );
       continue;
     }
     for (const q of splits) {
       if (q.kind !== "levels" && q.kind !== "ranges") continue;
       const g = t.cols.find((z) => z.name === q.col)!;
-      if (q.kind === "levels" && has(g, i) && q.levels.includes(g.levels![g.lv![i]!]!)) continue;
+      /* Weeks 1 and 10 of a column of numbers have no list of names to look in. */ if (
+        q.kind === "levels" &&
+        has(g, i) &&
+        (g.levels && g.lv ? q.levels.includes(g.levels[g.lv[i]!]!) : q.levels.some((l) => Number(l) === g.num?.[i]))
+      )
+        continue;
       const x = g.spans ? (t.cols.find((z) => z.name === g.spans!.on) ?? g) : g,
         v = spaced(
           x.levels && x.lv
@@ -264,7 +285,9 @@ export function workedOut(b: Behind, t: Table, c: Copied, measure: string, thing
       `Each mark is one ${avg[0]![2]}'s average "${avg[0]![1]}", ${[...new Set(ys.map((q, k) => (/ after$/.test(q.name) ? avg[k]![4]! : avg[k]![3]!)))].join(" or ")}.`,
     );
   else if (fold && ys.every((q) => !q.made)) out.push(`Each mark is the average of one ${fold[1]}'s ${fold[2]}.`);
-  else for (const q of ys) if (q.made) out.push(b.yes ? `${part} counts the ${many(who)} ${made(q).replace(/^yes /, "")}.` : `${cap(measure)} is ${made(q)}.`);
+  else
+    for (const q of ys)
+      if (q.made && !b.cut) out.push(b.yes ? `${part} counts the ${many(who)} ${made(q).replace(/^yes /, "")}.` : `${cap(measure)} is ${made(q)}.`);
   // Several answers under one name, or one answer under another name.
   const y = ys[0],
     name = (s: string) =>

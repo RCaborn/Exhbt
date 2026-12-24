@@ -7,6 +7,7 @@ import { book, squash } from "./num";
 import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, uncounted, unnumbered, wordsOf, type Stretch } from "./likeness";
 import { agreed, banded, CHANGE, changes, cycled, gathered, lettered, sideChanges, sorter, stacked, type Sorter } from "./reworked";
 import { inStretches, ownMeans, several, shapes } from "./shapes";
+import { linesSaid, splitCols, type Cut as Split1, type Line } from "./splits";
 import { clockIn, clockSaid, clockTables, clockWant, stretchedTimes, timeIn } from "./times";
 import type { Clock } from "./written";
 
@@ -78,6 +79,7 @@ type Pair = { a: Num; b: Num; w: number; said: number };
 type Frame = {
   t: Table;
   own: boolean;
+  /** The person's own table, with nothing added to it but the lines the words draw. */ bare?: boolean;
   w: number;
   /** A table laid out again for the search: only names that agree will do. */ strict?: boolean;
   sorters: Sorter[];
@@ -106,6 +108,8 @@ export type Hunt = {
   stopped: boolean;
 };
 
+/** The line a measured column was cut at, where it was made for one. */
+const cutOf = (t: Table | undefined, y: string[]): Split1 | undefined => t?.cols.find((c) => c.name === y[0])?.cut;
 const log = Math.log10,
   now = () => (typeof performance === "undefined" ? Date.now() : performance.now());
 function wantOf(c: Cell | null | undefined, clock?: Clock): Want | null {
@@ -139,6 +143,7 @@ type Hints = {
   share: boolean;
   rate: number;
   change: boolean;
+  /** The lines a share may be drawn at, from the words. */ lines: Line[];
 };
 const PRIOR: [Stat, number][] = [
   ["mean", 0.5],
@@ -208,6 +213,7 @@ function hintsOf(c: Copied, m: Material): Hints {
     share: share || shares,
     rate,
     change: CHANGE.test(`${c.measure} ${c.title}`),
+    lines: share || shares ? linesSaid(c, m.sentences) : [],
   };
 }
 /** How far an answer is what the part is called: "Expert" for "Expert parts", "Under 7 hours". */
@@ -286,7 +292,7 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
   const times = h.clock ? clockTables(m, h.clock, c, stacked) : null,
     plain = m.tables.filter((t) => t.n >= 4 && !t.summary && t.id !== m.events && t.id !== m.refs),
     usable = times ? [...plain.filter((t) => !times.wide.some((q) => q.id === t.id)), ...times.wide.filter((t) => t.n >= 4)] : plain,
-    out: { t: Table; own: boolean; w: number; strict?: boolean }[] = [],
+    out: { t: Table; own: boolean; bare?: boolean; w: number; strict?: boolean }[] = [],
     names = [c.rows.map((r) => r.name), c.across.map((a) => a.name)],
     shares = c.kind === "shares";
   const more = (t: Table, w: number, own: boolean, strict?: true) => {
@@ -302,9 +308,14 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
       ...names.flatMap((n) => stretchedTimes(t, n, `${c.acrossName ?? ""} ${c.rowIs ?? ""} ${c.measure} ${c.title}`, m.sentences)),
     ])
       if (![...t.cols, ...extra].some((o) => o.name.toLowerCase() === q.name.toLowerCase())) extra.push(q);
+    const mine = own && !extra.length && !times?.wide.includes(t),
+      cuts = h.lines.length
+        ? splitCols(t, h.lines).filter((q, i, l) => ![...t.cols, ...extra, ...l.slice(0, i)].some((o) => o.name.toLowerCase() === q.name.toLowerCase()))
+        : [];
     out.push({
-      t: extra.length ? { ...t, cols: [...t.cols, ...extra] } : t,
-      own: own && !extra.length && !times?.wide.includes(t),
+      t: extra.length || cuts.length ? { ...t, cols: [...t.cols, ...extra, ...cuts] } : t,
+      own: mine && !cuts.length,
+      ...(mine && cuts.length ? { bare: true } : {}),
       w,
       ...(strict ? { strict } : {}),
     });
@@ -333,7 +344,7 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
   for (const t of times?.long ?? []) more(t, t.from.kind === "doc-table" ? 0.3 : 1, false);
   if (h.change) for (const t of [...usable, ...stacks]) for (const q of changes(t)) more(q, 1, false);
   for (const { t, w } of shapes(m, c, h)) out.push({ t, own: false, w, strict: true });
-  return out.map(({ t, own, w, strict }): Frame => {
+  return out.map(({ t, own, bare, w, strict }): Frame => {
     const sorters = t.n > 60_000 ? [] : t.cols.map((q) => (q.type === "date" && q.grain === "time" ? null : sorter(t, q))).filter((q): q is Sorter => !!q);
     const nums = t.cols
       .filter((q) => q.num && (q.type === "number" || q.type === "group" || (q.type === "order" && !q.levels)) && !(t.turned && q.name !== t.turned.value))
@@ -355,7 +366,20 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
               sb = about(shares ? c.across[1]!.name : h.measure, b.c.name);
             pairs.push({ a, b, w: 10 ** (sa + sb), said: Math.max(sa, sb) });
           }
-    const f: Frame = { t, own, w, ...(strict ? { strict } : {}), sorters, nums, yes, pairs, cuts: [], base: new Map(), order: new Map() };
+    const f: Frame = {
+      t,
+      own,
+      ...(bare ? { bare } : {}),
+      w,
+      ...(strict ? { strict } : {}),
+      sorters,
+      nums,
+      yes,
+      pairs,
+      cuts: [],
+      base: new Map(),
+      order: new Map(),
+    };
     f.cuts = cutsOf(f, h, m.sentences);
     return f;
   });
@@ -399,6 +423,7 @@ function bandSaid(words: string, levels: string[], at: number[]): number {
 }
 /** The answers of a column that may count as yes: each on its own, all but one, and those above or below a line on a scale. */
 function yesOf(z: Sorter, h: Hints): Yes[] {
+  if (z.col.cut) return [{ z, at: [1], said: 1, w: z.col.cut.w }];
   const L = z.levels.length,
     all = z.levels.map((_, i) => i),
     out: Yes[] = [],
@@ -448,7 +473,7 @@ function cutsOf(f: Frame, h: Hints, all: Sentence[]): Cut[] {
   for (const s of f.sorters) {
     const q = s.col,
       L = s.levels.length;
-    if (L > 60 || q.odds) continue;
+    if (L > 60 || q.odds || q.cut) continue;
     const n = new Int32Array(L);
     for (let i = 0; i < t.n; i++) if (t.keep[i] && s.lv[i]! >= 0) n[s.lv[i]!]!++;
     const name = wordsOf(q.name),
@@ -458,9 +483,12 @@ function cutsOf(f: Frame, h: Hints, all: Sentence[]): Cut[] {
     s.levels.forEach((l, k) => {
       const v = s.nums ? quoted(q, s.nums[k]!) : l,
         W = wordsOf(l),
-        says = s.nums
-          ? sayCol && H.nums.includes(s.nums[k]!)
-          : W.words.length > 0 && W.words.every((w) => w.length > 1 && H.words.includes(w)) && W.nums.every((x) => H.nums.includes(x));
+        says =
+          h.lines.length && L === 2 && sayCol && /^(?:yes|y|true|1)$/i.test(l) && s.levels.some((x) => /^(?:no|n|false|0)$/i.test(x))
+            ? true
+            : s.nums
+              ? sayCol && H.nums.includes(s.nums[k]!)
+              : W.words.length > 0 && W.words.every((w) => w.length > 1 && H.words.includes(w)) && W.nums.every((x) => H.nums.includes(x));
       if (L <= 40 && n[k]! >= 4 && !(text && L > 12)) {
         const w = { w: 1, where: where(q, "=", v), k };
         cut.ways.push(w);
@@ -593,7 +621,7 @@ function axesOf(f: Frame, names: string[], what: string, unit: string | undefine
   if (stats) return [{ kind: "stats", w: 100, named: 1, k, stats }];
   for (const g of f.sorters) {
     const L = g.levels.length;
-    if (L < k || g.col.type === "other") continue;
+    if (L < k || g.col.type === "other" || g.col.cut) continue;
     const col = about(what, g.col.name),
       odds = g.col.odds ?? 1,
       n = g.col.odds
@@ -687,7 +715,7 @@ function axesOf(f: Frame, names: string[], what: string, unit: string | undefine
     }
   }
   // Each name a column of its own, the rest of the heading the same.
-  const yesNo = h.share ? f.sorters.filter((s) => s.levels.length === 2 && s.levels.some((l) => /^yes$/i.test(l))).map((s) => s.col) : [],
+  const yesNo = h.share ? f.sorters.filter((s) => s.levels.length === 2 && !s.col.cut && s.levels.some((l) => /^yes$/i.test(l))).map((s) => s.col) : [],
     cols = [...f.nums.map((x) => x.c), ...yesNo].filter((q, i, a) => a.indexOf(q) === i),
     kinds = new Map<string, { at: (Col | null)[]; s: number[] }>(),
     heads = new Map(cols.map((q) => [q, unnumbered(q.name)])),
@@ -950,8 +978,8 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
     sPair = shares ? 0.2 : stat("rate"),
     sCount = shares ? 0 : stat("count"),
     sum = (q: { w: number }[]) => q.reduce((a, x) => a + x.w, 0);
-  /** All that could be measured in this plan, as one weight. */
-  const mass = (p: Plan) => {
+  /** All that could be measured in this plan, as one weight. The lines the words draw are weighed on top of it: they pay for every try there is, and what the file answers by itself pays for none of theirs. */
+  const mass = (p: Plan, lines = false) => {
     const cols = p.r.kind === "columns" ? p.r.cols! : p.c.kind === "columns" ? p.c.cols! : null;
     if (cols) {
       const n = cols.map((q) => p.f.nums.find((x) => x.c === q)?.w ?? 0),
@@ -966,7 +994,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
       (partOf(p.c) ? partsWeight("across") : 0) +
       dull(p) *
         (sNum * nums +
-          sYes * sum(p.f.yes.filter((q) => !own.includes(q.z.col))) +
+          sYes * sum(p.f.yes.filter((q) => (lines || !q.z.col.cut) && !own.includes(q.z.col))) +
           sPair * sum(p.f.pairs.filter((q) => !own.includes(q.a.c) && !own.includes(q.b.c))) +
           sCount)
     );
@@ -1000,7 +1028,8 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
     const a = added.rows && partOf(p.r) ? p.r : added.across && partOf(p.c) ? p.c : null;
     return !a ? 1 : a.kind === "ranges" ? 0.02 : 0.2;
   };
-  let Z = 0;
+  let Z = 0,
+    ZL = 0;
   for (const f of F) {
     const rs = axesOf(
         f,
@@ -1027,18 +1056,21 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
         if (a && a === b) continue;
         if (r.kind === "none" && c.kind === "none" && !shares) continue;
         const p: Plan = { f, r, c, w: f.w * r.w * c.w },
-          m = p.w * mass(p);
-        if (m > 0) {
+          m = p.w * mass(p),
+          l = p.w * mass(p, true);
+        if (l > 0) {
           plans.push(p);
           Z += m;
+          ZL += l;
         }
       }
   }
-  for (const p of plans) p.w /= Z || 1;
+  for (const p of plans) p.w /= Z || ZL || 1;
+  const toll = Z ? log(ZL / Z) : 0;
   if (spy.plan)
-    for (const p of [...plans].sort((a, b) => b.w * mass(b) - a.w * mass(a)))
+    for (const p of [...plans].sort((a, b) => b.w * mass(b, true) - a.w * mass(a, true)))
       spy.plan(
-        p.w * mass(p),
+        p.w * mass(p, true),
         `${p.f.t.id} rows ${said(p.r)} across ${said(p.c)} | ${p.f.nums.map((m) => `${m.c.name} ${m.w.toFixed(1)}`).join(", ")}${
           p.f.yes.length
             ? ` | ${[...p.f.yes]
@@ -1082,7 +1114,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
       of,
       sure: Math.min(x.worth - x.cost, x.parts ?? Infinity) - (x.hit < of ? log(of) : 0),
       named,
-      ...(f.own ? {} : { made: f.t }),
+      ...(f.own || (f.bare && !cutOf(f.t, x.y)) ? {} : { made: f.t }),
       from: f.t.from.kind,
       ...rest,
     });
@@ -1175,6 +1207,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
       Mc = shares ? 2 : c.kind === "none" ? 1 : c.k,
       cost0 = -log(p.w),
       lm = log(mass(p)),
+      lmL = log(mass(p, true)),
       d0 = -log(dull(p)),
       freed = (ft: Fit) => (r.free ? chosen(R, Lr, ft.r) : 0) + (c.free ? chosen(C, Lc, ft.c) : 0);
     /** One way's own count or sum in each bucket, from the counts by bucket and answer. */
@@ -1517,7 +1550,9 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
             N0 = wholes.reduce((a, n) => a + n.reduce((x, v) => x + v, 0), 0);
           if (N0 < 8) continue;
           for (const y of cols ? [g[0]!] : g) {
-            const cost = c0 + d0 - log(sYes * (cols ? Math.max(...g.map((q) => q.w)) : y.w));
+            const line = !cols && !!y.z.col.cut,
+              own1 = d0 - log(sYes * (cols ? Math.max(...g.map((q) => q.w)) : y.w)),
+              cost = c0 + own1 + (line ? toll : 0);
             if (cost > top - need) continue;
             const parts = many.map((_, q) => {
                 const n = new Float64Array(K);
@@ -1547,7 +1582,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
                   yes,
                   words,
                   cost: cost + (addUp ? 1 : oneWhole ? 0.15 : 0.05),
-                  alone: cost - c0 + lm,
+                  alone: own1 + (line ? lmL : lm),
                   scales: [[1, 0]],
                   value: val,
                   key: (l, q) => `${l}|${q}`,
@@ -1712,7 +1747,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
   const jobs = plans
     .filter(hope)
     .flatMap((p) => {
-      const m = mass(p);
+      const m = mass(p, true);
       return p.f.cuts.map((cut) => ({ p, cut, w: p.w * m * Math.max(...cut.ways.map((q) => q.w)) }));
     })
     .sort((a, b) => b.w - a.w);
@@ -1732,14 +1767,16 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
   /* Ways that give every number back are one guess: their shares are added. */
   const full = done.all.filter((q) => q.hit === of),
     share = full.reduce((a, q) => a + 10 ** -q.cost, 0),
-    rank = (q: Found) => (q.hit < of ? -20 : 0) - q.cost + 0.5 * log(Math.max(1, q.readings / of)) + (q.from === "doc-table" ? -1 : 0);
+    rank = (q: Found) =>
+      (q.hit < of ? -20 : 0) - q.cost + 0.5 * log(Math.max(1, q.readings / of)) + (q.from === "doc-table" ? -1 : 0) + (cutOf(q.made, q.y) ? 1 : 0);
   // Two judges' columns go by pairs: gender_agreed with role_agreed, not with role_B.
   const kinship = (q: Found) => {
     const a = q.y.flatMap((y) => wordsOf(y).words),
       b = [q.rows, q.across].flatMap((s) => (s && "col" in s ? wordsOf(s.col).words : []));
     return a.some((w) => !small(w) && b.includes(w)) ? 0.2 : 0;
   };
-  for (const q of full) q.sure = Math.min(q.worth + log(share), q.parts === undefined ? Infinity : q.parts + q.cost + log(share));
+  for (const q of full)
+    q.sure = Math.min(q.worth + log(share), q.parts === undefined ? Infinity : q.parts + q.cost + log(share)) + (cutOf(q.made, q.y)?.plain ?? 0);
   done.all.sort((a, b) => rank(b) - rank(a));
   // Every one that could be right is worked out again the plain way, and heard beside the other numbers the write-up prints.
   const ok = (q: Found) => q.sure >= SURE && (of > 3 || q.named >= 0.45),
@@ -1756,7 +1793,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
     checked.push({ q, by: rank(q) + more + kinship(q) });
   }
   // Where a likelier way gives every number back too, but not surely enough, the less likely one is no surer: it is that one's rows with some left out.
-  const likeliest = Math.max(...checked.filter((x) => x.q.hit === of).map((x) => x.by));
+  const likeliest = Math.max(...checked.filter((x) => x.q.hit === of && (ok(x.q) || !cutOf(x.q.made, x.q.y))).map((x) => x.by));
   done.best = checked.filter((x) => ok(x.q) && (x.q.hit < of || x.by >= likeliest - 0.5)).sort((a, b) => b.by - a.by)[0]?.q ?? null;
   return end();
 
@@ -2327,11 +2364,13 @@ export function behind(copied: Copied, material: Material): Behind | null {
   if (!q) return null;
   const own = apart(q, up ? above(copied) : copied, material);
   if (own) q.n = readings(own);
-  const { table, y, yes, stat, rows, across, only, scale, n, hit, of, sure, both, ofYes, bands, whole, each, made, miss } = q;
+  const { table, y, yes, stat, rows, across, only, scale, n, hit, of, sure, both, ofYes, bands, whole, each, made, miss } = q,
+    cut = cutOf(made, y);
   return {
     table,
     y,
     ...(yes ? { yes } : {}),
+    ...(cut ? { cut } : {}),
     stat,
     ...(rows ? { rows } : {}),
     ...(across ? { across } : {}),

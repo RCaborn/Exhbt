@@ -537,6 +537,50 @@ test("the sealed test's mends, held for good", async () => {
     );
     is("a point the title names is the one that is marked", marked(told) === 15.2, marked(told));
   }
+  /* ---------------- steps that are amounts say what of ---------------- */
+  {
+    const words = (g: G | undefined | null) => html(g).replace(/<[^>]+>/g, " "),
+      line = async (steps: string[], name: string, v: string[], title: string) => {
+        const paper = await paperOf(
+          [name, "Share of spending on food"],
+          steps.map((x, k) => [x, `${v[k]}%`]),
+          title,
+        );
+        return looked(
+          paper,
+          {
+            ...base,
+            kind: "lines",
+            measure: "Share of spending on food, %",
+            across: steps,
+            acrossName: name,
+            rows: [{ name: "Food at home", values: v }],
+            title,
+          } as Parameters<typeof looked>[1],
+          {},
+        );
+      };
+    const v = ["20.3", "19.8", "18.3", "15.2"],
+      t = "Food took a smaller share of spending as income rose";
+    for (const [steps, name] of [
+      [["Under \u00a3300", "\u00a3300 to \u00a3499", "\u00a3500 to \u00a3749", "\u00a3750 and over"], "Weekly income"],
+      [["Under 25", "25 to 44", "45 to 64", "65 and over"], "Age of the buyer"],
+    ] as [string[], string][]) {
+      const g = await line(steps, name, v, t);
+      is(`${steps[0]}: the axis says ${name}`, words(g.plain).includes(name), words(g.plain).slice(0, 400));
+    }
+    {
+      const g = await line(["Under \u00a3300", "\u00a3300 to \u00a3499", "\u00a3500 to \u00a3749", "\u00a3750 and over"], "Weekly income, \u00a3", v, t);
+      is("the pound sign isn't said twice", /Weekly income(?!, \u00a3)/.test(words(g.plain)), words(g.plain).slice(0, 400));
+    }
+    for (const [steps, name] of [
+      [["Spring", "Summer", "Autumn", "Winter"], "Season of the year"],
+      [["2019", "2020", "2021", "2022"], "Year"],
+    ] as [string[], string][]) {
+      const g = await line(steps, name, v, "Food took a smaller share of spending over time");
+      is(`${steps[0]}: no name is needed`, !!g.plain && !words(g.plain).includes(name), words(g.plain).slice(0, 400));
+    }
+  }
   /* ---------------- the scale's name says each thing once ---------------- */
   {
     const J = ["January", "August"];

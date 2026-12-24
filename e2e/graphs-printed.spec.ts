@@ -359,7 +359,7 @@ test("every number a graph prints is worked out again from its rows", async () =
         `${got} for one, ${got * step} for ${step}`,
       );
     }
-    if (process.env.SHOW && open.length) console.log(name, "left open:", open.join(" ; "));
+
     return open.length;
   }
 

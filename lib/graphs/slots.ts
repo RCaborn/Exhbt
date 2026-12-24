@@ -116,6 +116,7 @@ export class Slots {
     private p: Copied,
     private g: Laid,
     private paper?: Paper,
+    /** The only cells the words can speak of: the copied ones, on a run with every step of the file in it. */ private only?: readonly Spot[],
   ) {
     this.f = fieldOf(p);
     this.source = paper ? material(paper) : null;
@@ -160,7 +161,7 @@ export class Slots {
    * is a drawn cell or a whole column added up keeps a fact of its own ("N1"), for the edit that changes it.
    */
   apart(text: string): { text: string; bad: Written[] } {
-    const own = new Slots(this.p, this.g);
+    const own = new Slots(this.p, this.g, undefined, this.only);
     own.source = this.source;
     const t = own.tie(text, { tested: true });
     if (t.bad.length) return t;
@@ -209,7 +210,10 @@ export class Slots {
     const { p, source } = this,
       m: Masked = this.f ? masked(this.f, text) : { raw: text, s: text, ents: [] },
       bad: Written[] = [],
-      cells = p.kind === "dates" ? [] : p.rows.flatMap((r, i) => r.cells.flatMap((c, j) => (c ? [{ i, j, c }] : []))),
+      cells =
+        p.kind === "dates"
+          ? []
+          : p.rows.flatMap((r, i) => r.cells.flatMap((c, j) => (c && (!this.only || this.only.some((q) => q.i === i && q.j === j)) ? [{ i, j, c }] : []))),
       before = { f: this.facts.length, s: this.stated.length, u: this.used.length };
     let out = text;
     for (const w of [...written(text)].reverse()) {

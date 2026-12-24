@@ -67,6 +67,8 @@ type Built = {
   times?: true;
   /** The slice that is drawn, where it isn't the whole match: one copied row of several. */
   part?: string;
+  /** A line the shares are taken at, in the units of the scale drawn, and what a day number is made from where the scale is a clock or dates. */
+  line?: { v: number; name: string; col: string; day?: { from: number; per: number; time: boolean } };
 };
 type Ask = {
   c: Copied;
@@ -358,6 +360,87 @@ function twice(a: Ask): Built | null {
 
 /** What a filled dot counts, in the words the rows have over them: "Under 7 hours, of students" says what "Under 7 hours" leaves out. */
 const over = (scale: string) => (scale.length <= 2 * PLOT_LIMITS.nameChars ? { names: { scale } } : {});
+/** "Visitors under 18", out of visitors, is "under 18" after its percentage. */
+const ofThem = (part: string, whole: string) => {
+  const p = part.trim(),
+    w =
+      whole
+        .toLowerCase()
+        .match(/[a-z'\u2019-]+/g)
+        ?.filter((q) => /^(?:people|children|men|women)$|[^s]s$/.test(q))
+        .pop() ?? "";
+  return w.length > 2 && p.toLowerCase().startsWith(`${w} `) ? p.slice(w.length + 1) : p;
+};
+/**
+ * A share whose line is a number or a time the words name: every reading on its own scale, a strip for each group, and the
+ * line through them all. The share is said on the side that counts. No average is drawn, because none was given.
+ */
+function sides(a: Ask): Built | null {
+  const S = a.s.t,
+    cut = a.b.cut,
+    num = cut && S.cols.find((c) => c.name === a.b.y[0])?.cut?.num,
+    of = cut && S.cols.find((c) => c.name === cut.of),
+    shares = a.c.kind === "shares";
+  if (!cut || !num || !of || a.b.stat !== "share" || a.b.ofYes || a.b.each) return null;
+  const cells = a.s.cells.filter((x) => (shares ? x.j === 1 : a.c.rows[x.i]!.cells[x.j])),
+    names = cellNames(a, cells),
+    n = cells.reduce((s, x) => s + x.rows.length, 0),
+    clock = cut.as === "clock",
+    days = cut.as === "date";
+  if (!names || cells.length > MOST.groups || (shares && cells.length < a.rows)) return null;
+  if (!shares && (a.unit !== "%" || a.scale !== 100 || cells.some((x) => x.rows.length < PLOT_LIMITS.shareRows))) return null;
+  // A clock is counted in minutes until it is drawn, and each day of dates is a whole number. A file in minutes is drawn in the hours the write-up speaks of.
+  const k = clock ? 60 : (cut.to?.by ?? 1),
+    head = heading(S, of),
+    unit = cut.to?.unit ?? cut.unit,
+    v = cells.flatMap((x) => x.rows.map((i) => Number((num[i]! * k).toFixed(4)))),
+    at = Number((cut.v * k).toFixed(4)),
+    Y = called(a, head, names),
+    G = called(a, a.G, [Y, ...names]),
+    one = cells.length < 2 && !a.c.rowIs;
+  const say = low(shares ? ofThem(a.c.across[0]!.name, a.c.across[1]!.name) : cut.say),
+    dp = clock || days ? places(v, 2) : cut.to ? places(v, 4) : places(v, Math.max(of.dp, 2));
+  // A bare number is named by its scale: "Age 18", "pH 7".
+  const name = !/^[-\u2212]?[\d.,]+$/.test(cut.name)
+    ? cut.name.replace(/, ([-\u2212]?[\d.,]*\d)$/, (_, n: string) => `, ${withUnit(n, unit)}`)
+    : head.split(" ").length < 3
+      ? `${head} ${cut.name}`
+      : withUnit(cut.name, unit);
+  // Where the counts take a reading on the line itself another way than the words do, the page says which.
+  const exact = cut.exact
+    ? [
+        `${/^[aeiou]/i.test(a.row) ? "An" : "A"} ${a.row} ${days ? "on" : "at exactly"} ${low(cut.name)} ${cut.exact === "in" ? "counts" : "doesn't count"} as "${say}" here.`,
+      ]
+    : [];
+  return {
+    t: tableOf(
+      S,
+      n,
+      [
+        groupsOf(
+          G,
+          names,
+          cells.flatMap((x, g) => x.rows.map(() => g)),
+          { ordered: !!stretches(names) },
+        ),
+        numbers(Y, v, clock || days ? undefined : unit, dp),
+      ],
+      a.row,
+    ),
+    v: view("marks", [Y], one ? {} : { by: G }),
+    notes: [...exact, ...(shares ? [] : blanks(a))],
+    names: { share: /^[£$€\d]/.test(say) ? `at ${say}` : say },
+    line: { v: at, name, col: Y, ...(clock ? { day: { from: TODAY, per: 1440, time: true } } : days ? { day: { from: 0, per: 1, time: false } } : {}) },
+    facts: cells.map((x, g) => ({
+      i: x.i,
+      j: shares ? 0 : x.j,
+      kind: "share" as const,
+      cols: one ? [Y] : [Y, G],
+      conds: [...(one ? [] : [{ col: G, op: "=" as const, value: names[g]! }]), { col: Y, op: cut.op, value: String(at) }],
+      n: x.rows.length,
+    })),
+  };
+}
 /** Part of a whole: each one a dot, filled or open. */
 function cases(a: Ask): Built | null {
   if (a.b.stat !== "share" || !a.b.yes) return null;
@@ -832,7 +915,7 @@ export function deep(copied: Copied, behind: Behind, material: Material, rows?: 
       G: cap(copied.rowIs || "Group"),
       scale: behind.scale ?? 1,
       unit: copied.unit ?? (!copied.tail && (behind.scale ?? 1) === 1 && behind.y.length === 1 ? own?.unit : undefined),
-      ...rowsSaid(s, material),
+      ...rowsSaid(s, material, !!behind.cut),
     };
   const each = meanSaid(s.t, behind.y);
   a.Y = called(a, each ? `${each} ${low(reading(copied.measure))}` : reading(copied.measure), [
@@ -843,7 +926,7 @@ export function deep(copied: Copied, behind: Behind, material: Material, rows?: 
   if (behind.bands) return no("no picture of every reading prints how much of a group falls in a band");
   const misses: Miss[] = [];
   let why = "no picture of every reading suits these numbers";
-  for (const make of [spread, twice, cases, weeks, columns, along, groups, overs]) {
+  for (const make of [sides, spread, twice, cases, weeks, columns, along, groups, overs]) {
     const q = make(a);
     if (!q) continue;
     if (q.t.n < FORM_RULES[q.v.form].rows[0]) {
@@ -892,35 +975,36 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
         .join("&")
         .toLowerCase();
   // The copied numbers, as the write-up prints them, in place of the same ones worked out here.
-  const mine = q.facts.map((f): F => {
-    const cell = c.rows[f.i]!.cells[f.j]!,
-      share = f.kind === "share" && c.kind === "shares",
-      whole = c.kind === "shares" ? c.rows[f.i]!.cells[1]?.v : undefined,
-      had = fs.find((x) => x.kind === f.kind && x.cols[0] === f.cols[0] && key(x.conds) === key(f.conds));
-    if (had && (share || f.kind === "count")) return had;
-    const value = share ? round((100 * cell.v) / whole!, 1) : cell.v,
-      text = share ? `${plainNumber(value, 1)}%` : clock ? cell.text : written(cell, f.kind === "count" ? undefined : a.unit);
-    if (had) return Object.assign(had, { value, text, n: f.n });
-    const x: F = {
-      id: "",
-      kind: f.kind,
-      table: id,
-      cols: [...new Set(f.cols)],
-      ...(f.conds.length ? { where: whereOf(f.conds) } : {}),
-      conds: f.conds,
-      value,
-      text,
-      ...(whole !== undefined ? { of: whole } : f.kind === "share" ? { of: f.n } : {}),
-      from: "all",
-      n: f.n,
-      ...(a.unit && !share && f.kind !== "count" ? { unit: a.unit } : {}),
-      meets: [],
-      pull: 1,
-      words: [low(a.Y), ...f.conds.map((z) => z.value)].join(", "),
-    };
-    fs.push(x);
-    return x;
-  });
+  const places1 = q.line && c.kind === "shares" ? percentPlaces(c, m) : 1,
+    mine = q.facts.map((f): F => {
+      const cell = c.rows[f.i]!.cells[f.j]!,
+        share = f.kind === "share" && c.kind === "shares",
+        whole = c.kind === "shares" ? c.rows[f.i]!.cells[1]?.v : undefined,
+        had = fs.find((x) => x.kind === f.kind && x.cols[0] === f.cols[0] && key(x.conds) === key(f.conds));
+      if (had && (share || f.kind === "count")) return had;
+      const value = share ? round((100 * cell.v) / whole!, q.line ? 4 : 1) : cell.v,
+        text = share ? `${plainNumber(value, places1)}%` : clock ? cell.text : written(cell, f.kind === "count" ? undefined : a.unit);
+      if (had) return Object.assign(had, { value, text, n: f.n });
+      const x: F = {
+        id: "",
+        kind: f.kind,
+        table: id,
+        cols: [...new Set(f.cols)],
+        ...(f.conds.length ? { where: whereOf(f.conds) } : {}),
+        conds: f.conds,
+        value,
+        text,
+        ...(whole !== undefined ? { of: whole } : f.kind === "share" ? { of: f.n } : {}),
+        from: "all",
+        n: f.n,
+        ...(a.unit && !share && f.kind !== "count" ? { unit: a.unit } : {}),
+        meets: [],
+        pull: 1,
+        words: [low(a.Y), ...f.conds.map((z) => z.value)].join(", "),
+      };
+      fs.push(x);
+      return x;
+    });
   // Where the words speak in percentages of the counts, the picture prints them too, and to the same places.
   const rate = q.v.form === "shares" && c.kind === "shares" ? rates(c) : null,
     shares = !rate
@@ -1011,11 +1095,11 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   if (r.form !== q.v.form || r.small || r.x !== q.v.x || r.by !== q.v.by || r.y.join("|") !== q.v.y.join("|"))
     return `asked for ${q.v.form} and got ${r.small ?? r.form}`;
 
-  // The words were held to the copied numbers when they were read. Here only the readings may still deny them: "every cube passed".
+  // The words were held to the copied numbers when they were read. Here only the readings may still deny them: "every cube passed". Times can't deny what is said of shares.
   const missed = (what: RegExp) => misses.slice(from).some((x) => what.test(x.what)),
     each1 = (words: string) => EACH.test(words.replace(LASTS, " ")) && !nullWords(words),
-    denied = missed(/^title:/) && each1(c.title),
-    denied1 = !!c.note && missed(/^note:/) && each1(c.note.text);
+    denied = !q.line && missed(/^title:/) && each1(c.title),
+    denied1 = !q.line && !!c.note && missed(/^note:/) && each1(c.note.text);
   if (missed(/^title:/) && !denied) {
     r.title = pick.title;
     r.origin = "ai-repaired";
@@ -1050,7 +1134,8 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
     return f.id;
   };
   // Percentages are printed where the number picked out is one.
-  const mark = aside ?? end ?? gap ?? (main && on !== one ? main : noted) ?? main ?? (q.v.form === "shares" && c.kind !== "shares" ? about : undefined);
+  const mark =
+    aside ?? end ?? gap ?? (main && on !== one ? main : noted) ?? main ?? (q.line ? mine[0] : q.v.form === "shares" && c.kind !== "shares" ? about : undefined);
   if (mark) r.mark = keepFact(mark);
   else delete r.mark;
   delete r.strong;
@@ -1126,7 +1211,8 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   if (q.times && !r.log?.includes("x")) r.log = ["x", ...(r.log ?? [])];
   delete r.guide;
   if (q.guide) r.guide = q.guide;
-  const off = c.limit ? limited(r, c) : "";
+  if (q.line) lined(r, q, mine, g.data);
+  const off = c.limit && !(q.line && c.limit.v === a.b.cut!.told) ? limited(r, c) : "";
   const names: Record<string, string> = { row: q.t.rowName };
   for (const x of q.t.cols) names[x.name] = a.full[x.name] ?? x.name;
   if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${tailSaid(c) === "24-hour clock" ? "24-hour clock" : c.tail}`;
@@ -1251,6 +1337,45 @@ function limited(r: Recipe, c: Copied): string {
   r.guide = { kind: "level", at: id, axis, name: `${name} ${withUnit(bare, unit && /^[a-z]/i.test(unit) && !brief(unit) ? undefined : unit)}`.trim() };
   return "";
 }
+/** The decimals a write-up gives its percentages to, where it gives any of these; whole ones where it gives none, unless two would then read alike. */
+function percentPlaces(c: Copied, m: Material): number {
+  const v = c.rows.flatMap((r) => (r.cells[0] && r.cells[1]?.v ? [(100 * r.cells[0].v) / r.cells[1].v] : [])),
+    said = [c.title, c.note?.text ?? "", c.tested ?? "", ...m.sentences.map((s) => s.text)].join(" ; "),
+    given = (d: number) => v.filter((x) => new RegExp(`(?<![\\d.,])${plainNumber(x, d).replace(".", "\\.")}\\s?(?:%|per ?cent\\b)`, "i").test(said)).length,
+    n = [0, 1, 2].map(given),
+    best = Math.max(...n);
+  if (best) return n.indexOf(best);
+  return new Set(v.map((x) => plainNumber(x, 0))).size < new Set(v.map((x) => plainNumber(x, 1))).size ? 1 : 0;
+}
+/** The line the shares are taken at, and its scale as a clock or as dates where it is one. Only the shares are kept beside it: anything else the checks brought was in minutes. */
+function lined(r: Recipe, q: Built, mine: F[], data: Checked["data"]): void {
+  const { v, name, col, day } = q.line!,
+    ids = new Set(mine.map((f) => f.id)),
+    own = (t: string) => t.replace(/\{(F\d+)\}/g, (all, id: string) => (ids.has(id) ? all : fill(all, r))),
+    on = (x: number) => (day ? day.from + x / day.per : x),
+    as = (x: string) => (!day ? x : day.time ? clockAs(on(Number(x))) : dayAs(Number(x)));
+  r.title = own(r.title);
+  if (r.note) r.note = own(r.note);
+  r.facts = mine.flatMap((f, k) => {
+    const x = r.facts.find((z) => z.id === f.id);
+    return x ? [{ ...x, where: whereOf(q.facts[k]!.conds.map((z) => (z.col === col ? { ...z, value: as(z.value) } : z))) }] : [];
+  });
+  delete r.centre;
+  delete r.steps;
+  delete r.log;
+  if (r.noteOn) r.noteOn = r.facts.find((x) => x.id === r.mark)?.where;
+  const id = `S${1 + Math.max(0, ...r.stated.map((s) => Number(s.id.slice(1)) || 0))}`;
+  r.stated.push({ id, text: name, value: on(v), quote: "" });
+  r.guide = { kind: "level", at: id, axis: "x", name };
+  const x = day && data?.cols.find((c) => c.name === col);
+  if (x) {
+    const f = 10 ** (x.dp ?? 0);
+    x.v = x.v!.map((n) => (n === null ? null : on(n / f)));
+    x.type = "date";
+    delete x.dp;
+    delete x.unit;
+  }
+}
 /** The plan the rows were laid out from, and the recipe they were given. */
 type Told = {
   p: Copied;
@@ -1360,6 +1485,14 @@ function given(a: Ask, q: Built, mine: F[], data: Checked["data"], r: Recipe): s
       time = clock && clockWant(cell, clock),
       aim = time ? time.v : cell.v,
       half = (time ? time.tol : 0.5 * 10 ** -cell.dp) + 10 ** -(col?.dp ?? 0) * 0.51 + 1e-9;
+    if (q.line) {
+      const whole = match(data, whereOf(f.conds.slice(0, -1)))?.filter(Boolean).length ?? 0,
+        part = on.filter(Boolean).length,
+        p = (100 * part) / whole,
+        ok = a.c.kind === "shares" ? part === cell.v && whole === a.c.rows[f.i]!.cells[1]!.v : Math.abs(p - cell.v) <= 0.5 * 10 ** -cell.dp + 1e-9;
+      if (!ok) return `${part} of ${whole} are drawn where the write-up gives ${cell.text}`;
+      continue;
+    }
     if (f.kind === "count") {
       const n = on.filter(Boolean).length;
       if (n !== cell.v) return `${n} are drawn where the write-up gives ${cell.text}`;
@@ -1400,6 +1533,7 @@ function given(a: Ask, q: Built, mine: F[], data: Checked["data"], r: Recipe): s
 
 /** A gap too small to see in the cloud it stands in is shown plain first, unless the finding is that there is no gap. */
 function first(a: Ask, q: Built): { show: "every" | "plain"; why: string } {
+  if (q.line) return { show: "every", why: "the line the shares are taken at is drawn through every reading" };
   // A finding about the slowest one in ten can't stand on a picture that marks only the middle.
   const bare =
     q.v.form !== "spreads"

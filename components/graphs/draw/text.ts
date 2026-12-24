@@ -402,6 +402,8 @@ export function saysNumber(words: string, v: number, text = ""): boolean {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "June", "July", "Aug", "Sept", "Oct", "Nov", "Dec"];
 export type DateShow = "year" | "quarter" | "month" | "day" | "moment" | "time";
+/** The day times of day stand on where no date goes with them: 1 January 2000, and the day after it for a night that runs past midnight. */
+export const NO_DAY = Date.UTC(2000, 0, 1) / 864e5;
 /** How fine a date column is, read from its values, so a column of years never prints a day. Readings taken within one day show their time, and readings over several show the day with it. */
 export function dateShow(v: readonly (number | null)[]): DateShow {
   let show: DateShow = "year";
@@ -415,7 +417,7 @@ export function dateShow(v: readonly (number | null)[]): DateShow {
           if (t < lo) lo = t;
           if (t > hi) hi = t;
         }
-      return Math.floor(lo + 1e-7) === Math.floor(hi + 1e-7) ? "time" : "moment";
+      return Math.floor(lo + 1e-7) === Math.floor(hi + 1e-7) || (lo >= NO_DAY && hi <= NO_DAY + 2) ? "time" : "moment";
     }
     const t = new Date(Math.round(d) * 864e5);
     if (t.getUTCDate() !== 1) show = "day";

@@ -3,7 +3,7 @@ import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { cellKey, copied, unclocked, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "@/components/graphs/draw";
-import { titled } from "./headline";
+import { ownTitle, spotOf, titled } from "./headline";
 import { laid, lengthSaid, tailSaid } from "./laid";
 import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./look5";
 import { measured } from "./measure";
@@ -13,11 +13,17 @@ import { deep, fromFile } from "./every";
 import { mend } from "./mend";
 import { paperOf, planOf as sent, type Paper } from "./paper";
 import { plain, spoken } from "./plain";
-import type { Copied, Drawn } from "./plan";
+import type { Behind, Copied, Drawn } from "./plan";
 import type { InFile } from "./read";
 import { about } from "./likeness";
+import { headingUnit, normaliseUnit, unitFactor } from "./num";
+import { written } from "./written";
 import { readAll, type Material } from "./read-all";
 import { PLOT_LIMITS, RecipeSchema } from "./recipe";
+import { against, runOf, testedOf, type Run } from "./runs";
+import { averaged } from "@/components/graphs/draw/columns";
+import { Graph } from "@/components/graphs/draw/scene";
+import { match } from "@/components/graphs/draw/slice";
 
 /**
  * Round five from end to end.
@@ -188,6 +194,49 @@ function worded(p: Copied, g: Checked): Copied {
 const nameless = (name: string, shares: boolean): boolean =>
   !/[A-Za-z\u00c0-\u024f]{3}/.test(name) || (!shares && /^(?:values?|counts?|numbers?|totals?|figures?|n|col(?:umn)?\s*\d*|unnamed.*)$/i.test(name.trim()));
 
+/**
+ * "0 m" and "160 m" say how far, not how loud. The unit in the name of a step was taken for the unit of the numbers under it, so they get back the one the
+ * answer gave them. One of them written with that unit, or a heading in it over them, and it is their own: a shadow of "12.1 cm" stays in cm, whatever the answer says.
+ */
+function ofTheStep(p: Copied, a: unknown, paper: Paper): Copied {
+  if (!p.unit || p.kind === "cloud" || p.kind === "shares") return p;
+  const own = measured(mend(a)?.measure ?? ""),
+    is = (u?: string) => !!u && normaliseUnit(u) === normaliseUnit(p.unit!);
+  const num = (t: string) => {
+      const w = /^\D{0,14}?(\d[\d.,]*)\s*(\S{1,8})?$/.exec(t.trim());
+      return w ? { v: Number(w[1]!.replace(/,/g, "")), u: w[2] } : null;
+    },
+    at = [p.across, p.rows].map((l) => l.map((x) => num(x.name))).find((l) => l.length > 1 && l.every((x) => is(x?.u)));
+  if (!own.unit || is(own.unit) || !at) return p;
+  const values = p.rows.flatMap((r) => r.cells.flatMap((c) => (c && !at.some((x) => x!.v === Math.abs(c.v)) ? [Math.abs(c.v)] : []))),
+    one = (v?: number) => v !== undefined && values.some((x) => Math.abs(x - Math.abs(v)) < 1e-9);
+  if (written(paper.text).some((w) => is(w.unit) && one(w.v))) return p;
+  for (const { cells } of [...paper.grids, ...paper.long])
+    for (const [r, row] of cells.entries())
+      for (const [c, x] of row.entries()) {
+        const n = num(x),
+          alone = row.filter((y) => y.trim()).length === 1;
+        if (
+          is(n?.u)
+            ? one(n!.v)
+            : is(headingUnit(x).unit ?? measured(x).unit) && cells.slice(r + 1).some((l) => (alone ? l : [l[c] ?? ""]).some((y) => one(num(y)?.v)))
+        )
+          return p;
+      }
+  // Two lengths, or two times: the answer's has to be somewhere in the material, or it is a slip.
+  const o = own.unit,
+    mine = (u?: string) => !!u && normaliseUnit(u) === normaliseUnit(o);
+  if (
+    unitFactor(p.unit, o) !== null &&
+    !written(paper.text).some((w) => mine(w.unit)) &&
+    ![...paper.grids, ...paper.long].some((g) => g.cells.some((l) => l.some((x) => mine(headingUnit(x).unit ?? measured(x).unit)))) &&
+    !(paper.text.match(/[([]\s*[^\s()[\]]{1,8}\s*[)\]]/g) ?? []).some((x) => mine(x.slice(1, -1).trim()))
+  )
+    return p;
+  const { tail: _t, ...rest } = p;
+  return { ...rest, unit: o, ...(own.tail ? { tail: own.tail } : {}) };
+}
+
 /* ---------------- the whole of it ---------------- */
 
 /** How many numbers given twice the look is asked about, at most. */
@@ -267,6 +316,78 @@ function righted(p: Copied, look: Looked, misses: Misses, marked: string[], name
     };
   }
   return q;
+}
+
+/** The words were read against the copied rows already, and against every step in runs.ts. */
+const TOLD: Seen = { answer: "true", wrong: "", better: "" };
+/** The same run over the readings its averages are of, where every step has several of them and the engine's own picture of them all holds. */
+function over(run: Run, q: Copied, flat: Checked, material: Material): Checked | null {
+  const b = run.b,
+    cells = q.rows.flatMap((r) => r.cells);
+  if (!b || !/^(?:mean|median)$/.test(b.stat) || cells.length > PLOT_LIMITS.facts || cells.some((c) => !c)) return null;
+  const d = deep(q, b, material, flat.recipe),
+    g = d.every,
+    r = g?.recipe;
+  if (
+    !g?.data ||
+    !r ||
+    d.show !== "every" ||
+    r.form !== "cloud" ||
+    r.small ||
+    fill(r.title, r) !== fill(flat.recipe.title, flat.recipe) ||
+    !!r.note !== !!flat.recipe.note
+  )
+    return null;
+  // The copied averages are the ones marked and printed. Each is found again by the line and the step its rows stand at.
+  const x = g.data.cols.find((c) => c.name === r.x),
+    by = g.data.cols.find((c) => c.name === r.by),
+    facts = r.facts.flatMap((f) => {
+      const i = f.kind === b.stat ? (match(g.data!, f.where)?.indexOf(true) ?? -1) : -1;
+      return i < 0 ? [] : [{ id: f.id, x: x?.v?.[i] ?? NaN, k: by?.levels?.[by.v?.[i] ?? -1] ?? "" }];
+    });
+  const steps = run.given.map((s) => {
+    const a = q.across[s.j]!,
+      at = (a.at ?? Number(a.name)) * 10 ** (x?.dp ?? 0),
+      own = facts.filter((f) => Math.abs(f.x - at) < 1e-6 && (!by || f.k.toLowerCase() === q.rows[s.i]!.name.toLowerCase()));
+    return own.length === 1 ? own[0]!.id : "";
+  });
+  if (steps.some((id) => !id)) return null;
+  const all: Checked = {
+    ...g,
+    recipe: {
+      ...r,
+      steps,
+      ...(flat.recipe.origin === "code" ? { origin: "code" as const, misses: flat.recipe.misses } : {}),
+      notes: [...new Set([...q.leftOut, ...(r.notes ?? [])])].slice(0, 8),
+    },
+  };
+  return averaged(new Graph(all.recipe, g.data)) ? all : null;
+}
+/** The whole run the copied numbers are two or more points of, or nothing where the file holds none, or where the title isn't true of all of it. */
+function wholeRun(p: Copied, r: Checked["recipe"], b: Behind | null, material: Material, paper: Paper, misses: Misses): Checked | undefined {
+  const { run, why } = runOf(p, b, material, paper),
+    no = (what: string) => {
+      misses.push({ id: "run", what });
+      return undefined;
+    };
+  if (!run) return no(`no run: ${why}`);
+  // A title of code's own names what is drawn, so the whole run gets one of its own.
+  const code = r.origin === "code",
+    at = run.p.note ? spotOf(run.p) : null,
+    words = (code ? null : against(run, run.p.title, paper)) ?? (at ? against(run, run.p.note!.text, paper, at) : null);
+  if (words) return no(`the run isn't drawn: ${words}`);
+  const { tested: how, ...bare } = run.p,
+    tested = how ? testedOf(run, p, how) : "",
+    q: Copied = { ...bare, ...(tested ? { tested } : {}), ...(code ? { title: ownTitle(run.p, paper) } : {}) },
+    g = plain(q, paper, { title: TOLD, note: TOLD, tested: TOLD }, run.given);
+  if (code) {
+    g.recipe.origin = "code";
+    g.recipe.misses = r.misses;
+  }
+  if (how && !tested) misses.push({ id: "words", what: `tested: "${how}" says fewer steps than are drawn` });
+  const flat = stands(spelt(g, q), misses, "the run"),
+    whole = flat ? safe([], "the run's readings", () => over(run, q, g, material), null) : null;
+  return (whole && stands(whole, [], "the run's readings")) || flat;
 }
 
 /** Everything about one project's graph. `second` is the model's answer to the one follow-up, when there was one, and `looked` the second look's, when it was made. */
@@ -356,6 +477,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     misses.push({ id: "shape", what: "Too many of the numbers aren't the source's." });
     return own();
   }
+  p = ofTheStep(p, a, paper);
   const look = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(p!, r.doubt)), null),
     marked: string[] = r.doubt?.ours ? [r.doubt.ours] : [];
   if (look) p = righted(p, look, misses, marked, r.doubt?.names);
@@ -377,6 +499,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null,
     every = d ? stands(d.every && spelt(d.every, p), misses, "every reading") : undefined;
   if (d) misses.push(...d.misses, { id: "show", what: d.why });
+  // Two points of a run were copied and the file holds the whole of it: the lines are drawn first, and the copied rows stay behind them.
+  const line = flat ? safe(misses, "the run", () => wholeRun(worded(p!, rows!), rows!.recipe, b, material, paper, misses), undefined) : undefined;
   if (!flat && !every) return own();
 
   // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
@@ -423,6 +547,17 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     ]
       .flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : []))
       .slice(0, PLOT_LIMITS.questions);
+  if (line)
+    return {
+      every: line,
+      plain: flat!,
+      show: "every",
+      ...(b ? { behind: b } : {}),
+      questions,
+      ...(doubted && questions.includes(doubted) ? { first: doubted } : {}),
+      ...(marked.length ? { marked: [...new Set(marked)] } : {}),
+      misses,
+    };
   return {
     ...(every ? { every } : {}),
     ...(flat ? { plain: flat } : {}),
