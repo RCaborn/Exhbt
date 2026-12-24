@@ -322,7 +322,7 @@ function gaps(lines: Ln[], steps: number[], lab: Labels, u: string | undefined, 
   return out.length > 4 ? [...out.slice(0, 3), `${out.length - 3} more lines have a ${word} missing`] : out;
 }
 /** The times that no step covers, said once, unless the title or the note has it already: "No figures between 1643 and 1660". */
-function lapsed(at: ReturnType<typeof holes>, words: string, word: string): string[] {
+function lapsed(at: ReturnType<typeof holes>["list"], words: string, word: string): string[] {
   const l = at.filter((h) => { const [a, b] = [h.from, h.to].map((t) => Number(/\d{4}/.exec(t)?.[0])); return !(/\b(?:gap|missing|nothing|no|not|lost|torn|blank|unrecorded)\b/i.test(words) && (words.match(/\b\d{4}\b/g) ?? []).some((t) => a! <= Number(t) && Number(t) <= b!)); });
   return !l.length ? [] : l.length > 2 ? [`No ${word}s where a line is dashed`] : [`No ${word}s ${l.map((h) => `between ${h.from} and ${h.to}`).join(", or ")}`];
 }

@@ -39,6 +39,12 @@ const COMPARED = /\b(?:(?:more|less|fewer)(?=\s)|(?:small|low|high|bigg|larg|gre
 const GOT = /\b(?:get(?:s|ting)?|got|becomes?|became|becoming|grew|grows?|growing|turn(?:ed|s))\s+(?:(?:even|much|slightly|steadily|gradually|slowly|a (?:little|bit|lot)|far|still|ever)\s+){0,2}$/i;
 /** The words that run along a line: "with depth", "as the town grew", "every week", "from west to east". */
 const ALONG = /\b(?:as (?:the |it |they |we |you |I |his |her |their |its |more |less )?[\p{L}]+|with (?:each|every|more|less|distance|depth|height|age|time|size|speed|heat|warmth|length|weight|practice|income|latitude|altitude)|(?:every|each) (?:\d+ |other )?[\p{L}\d]+|(?:day|week|month|year|term|hour|step|race|lap|night|season) (?:by|after|on) (?:day|week|month|year|term|hour|step|race|lap|night|season)|from \S[^,;]*? to|(?:over|through|throughout|across|during|along|up|down) (?:the|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+)|steadily|gradually|all (?:the way|day|week|month|year|term|summer|winter|spring|autumn)|the (?:further|farther|longer|more|deeper|higher|closer|nearer|older|hotter|colder))\b/iu;
+/** Steps that come one after another, in time or by count. */
+const STEP = "(?:second|minute|hour|day|night|morning|evening|weekend|week|fortnight|month|term|quarter|season|spring|summer|autumn|winter|year|decade|century|census|race|match|game|lap|round|session|lesson|stage|step|cycle|charge|wash|visit)";
+/** "Every month", "with each wall", "week by week": a step at a time, so what is compared is each step with the one before it. "Every dog barked less" and "less in every garden" are about dogs and gardens, and "every lap was slower with the pack on" holds two lines against each other lap by lap. */
+const STEPWISE = new RegExp(`(?<!\\b(?:in|at|on|for|to|from|of|by|near|under|over) )\\b(?:(?:every|each) (?:\\d+ |few )?${STEP}s?(?! (?:was|were|is|are|had|has|took|takes|ran|came|stayed|needed|gave|used)\\b)|(?:every|each|with (?:every|each)) (?:extra|passing|added|further) [\\p{L}]+|with (?:every|each) (?!of\\b)[\\p{L}]+|${STEP} (?:by|after|on) ${STEP})\\b`, "iu");
+/** "Every week was quieter than the last". */
+const THAN_LAST = /\bthan (?:(?:in|on|at) )?(?:the )?(?:last|previous|(?:one |[a-z]+ )before)\b/i;
 const POINT = /\b(?:peak(?:ed|s)?|spik(?:ed|es?)|topped out|bottomed out|broke even|breaks even|cross(?:ed|es)|pass(?:ed|es)|overt(?:ook|akes)|(?:went|goes) (?:over|under|past|below|above)|hit|record|(?!(?:for|mod|hon|pr|w|r|t|ch|arr|requ|int|gu|inv|ti|n|cr|qu|inter|manif|harv|prot|cont|cong|forec)est\b)[a-z]{2,}est\b|(?:the|at (?:its|their)) (?:most|least|best|worst))\b/i;
 export type Tale = { /** It tells how a line went along its steps. */ run: boolean; /** The way the number went, where the word says it: up or down. 0 where only the measure can say. */ way: 1 | -1 | 0; /** One way and then the other. */ turn: boolean; /** It is about one point of the line. */ point: boolean };
 /** Whether a title tells how a line went from its start to its end: "fell", "narrows with distance", "got quieter every week", "stopped avoiding". "Made day 1 longer" holds one line against another, and "peaked in June" is about a point. `names` are the lines' own, `measure` what the scale says. */
@@ -52,20 +58,21 @@ export function tells(title: string, names: readonly string[] = [], measure = ""
   for (const m of title.matchAll(COMPARED)) {
     const s = { at: m.index, end: m.index + m[0].length, w: m[0] }, w = m[0].toLowerCase(), got = GOT.test(before(s));
     // "No longer", "two weeks later" and "less than the netting" say nothing of which way a line went.
-    if (/\b(?:no|any|sooner or)\s+$/i.test(before(s)) || /^(?:later|earlier|sooner)$/.test(w) && /\b(?:day|week|month|year|hour|minute|second|term|night)s?\s+$/i.test(before(s)) || /^[^,;]*?\bthan\b/i.test(after(s))) continue;
+    if (/\b(?:no|any|sooner or)\s+$/i.test(before(s)) || /^(?:later|earlier|sooner)$/.test(w) && /\b(?:day|week|month|year|hour|minute|second|term|night)s?\s+$/i.test(before(s)) || /^[^,;]*?\bthan\b/i.test(after(s)) && !THAN_LAST.test(after(s))) continue;
     // "Longer rests" where the lines are a short rest and a long one holds one line against another.
     if (names.length > 1 && own.some((q) => q.n === undefined && q.w.length > 2 && base(w).startsWith(q.w.slice(0, Math.max(3, q.w.length - 1))))) return { run: false, way: 0, turn: false, point: POINT.test(title) };
-    // "Longer alcohols gave out more heat": the comparison that opens a title is what runs along the bottom, and the next one is what came of it.
-    const opens = !!opened && s.at < opened[0].length && !got; if (opens || !(got || opened || names.length < 2 && ALONG.test(title))) continue;
+    // "Longer alcohols gave out more heat": the comparison that opens a title is what runs along the bottom, and the next one is what came of it. "Fewer apprentices finished each decade" has no next one, and is itself how the line went.
+    const steps = STEPWISE.test(title) || THAN_LAST.test(after(s)), alone = steps && /^(?:more|less|fewer)$/.test(w) && [...title.matchAll(COMPARED)].length === 1, opens = !!opened && s.at < opened[0].length && !got && !alone; if (opens || !(got || opened || steps || names.length < 2 && ALONG.test(title))) continue;
     signs.push({ ...s, than: true, way: /^\s+(?:[a-z]+(?:ed|ful|ous|ive|able|ible|ant|ent|ly|al|ic)\b|often\b)/i.test(after(s)) ? 0 : /^(?:more|higher|bigger|larger|greater)$/.test(w) ? 1 : /^(?:less|fewer|lower|smaller)$/.test(w) ? -1 : 0 });
   }
   // "Grew quieter" is the quieter, and "grew tallest" is about the end.
   const l = signs.sort((a, b) => a.at - b.at || b.end - a.end).filter((s, i, a) => !(/^gr[eo]w/i.test(s.w) && a.some((o) => o.than && o.at > s.end && GOT.test(title.slice(s.at, o.at)))) && !(/^gr[eo]w/i.test(s.w) && /^\s+(?:the\s+)?[a-z]+(?:est|er than)\b/i.test(after(s))) && !a.slice(0, i).some((o) => s.at < o.end));
   const first = l[0]; if (!first) return { run: false, way: 0, turn: false, point: POINT.test(title) };
-  const other = l.slice(1).find((s) => !/\b(?:as|while|whereas|when|with|but|though|although|once|if)\b/i.test(title.slice(first.end, s.at)) && (first.way * s.way < 0 || first.way === 0 && s.way === 0 && PAIRS.some((p, i) => p.test(first.w) && PAIRS[1 - i]!.test(s.w))));
+  // "Lost more each week" is one change that grew, not a loss and then a gain, and only the measure can say which way its number went.
+  const more = (s: Sign) => !!s.than && s.way !== 0 && /^\s+(?:(?:even|much|far|slightly|[a-z]+ly)\s+)*$/i.test(title.slice(first.end, s.at)), other = l.slice(1).find((s) => !more(s) && !/\b(?:as|while|whereas|when|with|but|though|although|once|if)\b/i.test(title.slice(first.end, s.at)) && (first.way * s.way < 0 || first.way === 0 && s.way === 0 && PAIRS.some((p, i) => p.test(first.w) && PAIRS[1 - i]!.test(s.w))));
   // Where the scale is itself of a loss or a gain, "lost" says nothing of which way its number went.
   const loss = /\b(?:los(?:s|t|ses)|fall|drop|decrease|reduction|gain(?:ed)?|rise|increase|change|difference)\b/i.test(measure);
-  return { run: true, way: loss ? 0 : first.way, turn: !!other, point: POINT.test(title) };
+  return { run: true, way: loss || l.slice(1).some(more) ? 0 : first.way, turn: !!other, point: POINT.test(title) };
 }
 
 /* ---------------- a share of what there was ---------------- */
