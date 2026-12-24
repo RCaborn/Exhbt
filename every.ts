@@ -12,6 +12,8 @@ import { afterNumber } from "./measure";
 import { turnOf } from "./draw/order";
 import { partSaid } from "./draw/parts";
 import { leadLine } from "./draw/tells";
+import { spell } from "./reader";
+import { doubted, toldOf } from "./told";
 import { component, scaleNames, setApart, typedHeading, unnamed, type Called } from "./scales";
 import { match } from "./draw/slice";
 import { factsOf, whereOf, type Cond, type F } from "./facts";
@@ -548,7 +550,7 @@ const short = (s: string): boolean => wordCount(s) <= PLOT_LIMITS.testedWords;
 /** The model named a view of one file in place of rows: round four's checks hold it to the file, and draw it as they did. */
 export function fromFile(file: Plan["file"] & { groups?: { code: string; name: string }[] }, words: { title: string; note?: string; tested?: string } & Called, material: Material): { every: Checked | null; questions: string[]; misses: Miss[]; /** The one question that comes before any drawing: what a scale measures. */ asks?: string } {
   if (!file.table || !file.form) return { every: null, questions: [], misses: [] };
-  const m = relabelled(material, file.table, file.by, file.groups ?? []), said = m.sentences.map((q) => q.text).join(" "), t0 = m.tables.find((q) => q.id === file.table), names = t0 ? scaleNames(t0, file, words, said) : [], o = choose(settle(m), { form: file.form, table: file.table, x: file.x, y: file.y, by: file.by, mark: "", also: [], title: words.title, note: words.note ?? "", tested: short(words.tested ?? "") ? words.tested ?? "" : testCut(words.tested!, undefined, short) ?? words.tested!, line: "", names: t0 && [file.x, ...file.y].some((n) => typedHeading(n)) ? names : [] });
+  const m = relabelled(material, file.table, file.by, file.groups ?? []), said = m.sentences.map((q) => q.text).join(" "), t0 = m.tables.find((q) => q.id === file.table), names = t0 ? scaleNames(t0, file, words, said, (n) => cap(spell(sayCol(t0, n), m.sentences, t0.cols.find((c) => c.name === n)?.unit))) : [], o = choose(settle(m), { form: file.form, table: file.table, x: file.x, y: file.y, by: file.by, mark: "", also: [], title: words.title, note: words.note ?? "", tested: short(words.tested ?? "") ? words.tested ?? "" : testCut(words.tested!, undefined, short) ?? words.tested!, line: "", names: t0 && [file.x, ...file.y].some((n) => typedHeading(n)) ? names : [] });
   // Those checks take a title down where our own sum doubts its gap. The person is asked about that instead, so the title stands as it was typed.
   const g = o.graph, faults = o.misses.filter((q) => q.what.startsWith("title: ")), t = g && m.tables.find((q) => q.id === g.recipe.table), by = t?.cols.find((c) => c.name === g!.recipe.by);
   // A line under the graph calls a column what its scale does.
@@ -556,6 +558,8 @@ export function fromFile(file: Plan["file"] & { groups?: { code: string; name: s
   if (g && t) {
     const scales = [...(g.recipe.form === "cloud" || g.recipe.form === "time" ? [g.recipe.x ?? ""] : []), ...g.recipe.y]; for (const n of scales) { const c = component(n, said); if (c) g.recipe.names[n] = c; }
     const q = unnamed(t, scales, g.recipe.names, said); if (q) return { every: null, questions: [], misses: [...o.misses, { id: "words", what: `nothing says in words what "${q}" measures` }], asks: `What does \u201c${q}\u201d measure? A few words will do.` };
+    const pair = scales.length === 3 && g.recipe.form === "time" && !g.recipe.by ? g.recipe.y.map((n) => t.cols.find((c) => c.name === n)!) : [], run = t.cols.find((c) => c.name === g.recipe.x);
+    if (pair.length === 2 && run && (pair[0]!.unit ?? "") !== (pair[1]!.unit ?? "")) { const q = toldOf(t, run, pair, m.sentences, Math.max(0, ...g.recipe.facts.map((f) => Number(f.id.slice(1)) || 0))); delete g.recipe.window; delete g.recipe.steps; if (q) { g.recipe.facts = [...g.recipe.facts, ...q.facts]; g.recipe.steps = q.facts.map((f) => f.id); Object.assign(g.recipe.names, q.names); } const odd = doubted(pair, t.n, m.sentences); if (odd.length) g.recipe.notes = [...(g.recipe.notes ?? []), ...odd]; }
     if (by?.levels && g.recipe.form === "cloud" && !g.recipe.strong && !g.recipe.strongs?.length) { const one = setApart(words.title, by.levels); if (one) g.recipe.strong = one; }
   }
   if (!g || !t || !by?.levels || faults.length !== 1 || faults[0]!.what !== `title: ${LOOSE}`) return { every: g, questions: o.questions, misses: o.misses };

@@ -1,6 +1,6 @@
 import { measured } from "./measure";
 import { normaliseUnit, squash } from "./num";
-import { sayCol, type Table } from "./table";
+import type { Table } from "./table";
 
 /** What the answer calls the scales of a view of a file: its measure, the two names across a cloud, the words for the step. */
 export type Called = { measure?: string; across?: string[]; acrossName?: string };
@@ -29,11 +29,11 @@ export function component(heading: string, text: string): string | null {
  * The names for a file's own headings, in the order the view asks for its columns. A heading in plain words keeps its own; one typed for a machine takes the
  * answer's word for it where the units agree, and otherwise the write-up's. A heading nobody has a word for is given as it is, so the others keep their places.
  */
-export function scaleNames(t: Table, file: { form: string; x: string; y: string[]; by: string }, a: Called, text: string): string[] {
+export function scaleNames(t: Table, file: { form: string; x: string; y: string[]; by: string }, a: Called, text: string, /** How a heading is spelled out where nobody has a word for it. */ spelled: (name: string) => string): string[] {
   const col = (n: string) => t.cols.find((c) => flat(c.name) === flat(n)), across = (a.across ?? []).map((n) => measured(n)), unit = (u?: string) => (u ? normaliseUnit(u) : ""), agrees = (m: { unit?: string } | undefined, h: string) => { const c = col(h); return !!m && !!c && (!m.unit || !c.unit || unit(m.unit) === unit(c.unit)); };
   const asked = [file.x, ...file.y].filter((n) => n && !/^none$/i.test(n)), two = across.length === asked.length && across.length > 1 ? (asked.every((h, i) => agrees(across[i], h)) ? across : asked.length === 2 && asked.every((h, i) => agrees(across[1 - i], h)) ? [across[1]!, across[0]!] : null) : null;
   const one = file.y.length === 1 && file.form !== "cloud" && a.measure ? measured(a.measure) : null, along = file.form === "time" && a.acrossName ? measured(a.acrossName) : null, fair = (n: string) => (n.length <= 40 && !/_/.test(n) && !gone(n, text) ? n : "");
-  return asked.map((h, i) => { const c = col(h), as = c ? sayCol(t, c.name) : h; if (!typedHeading(h)) return as; return fair((two ? two[i]!.name : h === file.y[0] && one && c && agrees(one, h) ? one.name : h === file.x && along ? along.name : "").replace(/\s*\([^)]*\)$/, "")) || as; });
+  return asked.map((h, i) => { const c = col(h), as = c ? spelled(c.name) : h; if (!typedHeading(h)) return as; return fair((two ? two[i]!.name : h === file.y[0] && one && c && agrees(one, h) ? one.name : h === file.x && along ? along.name : "").replace(/\s*\([^)]*\)$/, "")) || as; });
 }
 
 /** The scale of a view that nobody has a word for: a code in the heading that neither the answer nor the write-up explains. */

@@ -85,7 +85,7 @@ export function headingUnit(name: string): { unit?: string; short: string } {
   const under = /^(.*[^_])_([A-Za-zµ%£]+[23]?)$/.exec(n);
   if (under && isUnit(under[2]!)) return { unit: normaliseUnit(under[2]!), short: under[1]! };
   // "level_db", "temp_c": the unit in small letters, as a logger writes it.
-  const low = under && book<string>({ db: "dB", hz: "Hz", khz: "kHz", mmhg: "mmHg", kwh: "kWh", kw: "kW", mpa: "MPa", ...(/temp/i.test(under[1]!) ? { c: "°C", degc: "°C", f: "°F" } : {}) })[under[2]!.toLowerCase()];
+  const low = under && book<string>({ db: "dB", hz: "Hz", khz: "kHz", mmhg: "mmHg", kwh: "kWh", kw: "kW", mpa: "MPa", ...(/power|watt/i.test(under[1]!) ? { w: "W" } : {}), ...(/temp/i.test(under[1]!) ? { c: "°C", degc: "°C", f: "°F" } : {}) })[under[2]!.toLowerCase()];
   if (low) return { unit: low, short: under![1]! };
   const bare = n.replace(/\([^)]*\)/g, " ");
   const words = squash(bare).split(" ");

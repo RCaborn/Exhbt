@@ -1,10 +1,12 @@
-/** What a graph's scales, keys and marks are called, and the numbers a table has that an answer left out: M3, M6, M9 and M10 of round seven. */
+/** What a graph's scales, keys and marks are called, and the numbers a table has that an answer left out: M3, M5, M6, M9 and M10 of round seven. */
 import { planOf } from "../paper";
 import { graphOf } from "../graph5";
 import { figure } from "../draw/figure";
 import { layout } from "../draw";
 import { fill } from "../draw/text";
 import type { Drawn } from "../plan";
+import { covered, faults } from "./clear";
+import { LOOKS } from "./looks";
 import { end, is as check } from "./ok";
 
 const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : (typeof got === "string" ? got : JSON.stringify(got) ?? String(got)).slice(0, 700));
@@ -69,4 +71,20 @@ const shown = (d: Drawn) => (d.show === "none" ? undefined : d[d.show]);
 }
 
 void layout; void fill;
+/* ---- M5: two measures in two units stand one over the other ---- */
+{
+  const wave = (i: number) => ((i * 7) % 5) - 2, N = 240, at = (i: number) => (i >= 60 && i < 90 ? 0 : i >= 210 ? 1 : 2), sound = Array.from({ length: N }, (_, i) => ([40, 55, 47][at(i)]! + wave(i))), warm = Array.from({ length: N }, (_, i) => ([21, 18, 20][at(i)]! + wave(i) / 10));
+  const log = `Logger: hall 2\n\nelapsed_min,sound_db,room_temp_c\n${sound.map((v, i) => `${i},${v},${warm[i]!.toFixed(1)}`).join("\n")}\n`;
+  const report = "The hall at night\n\nI logged sound and temperature for four hours. I compared the 30 minutes between 60 and 89 minutes with the rest. Between 60 and 89 minutes the sound averaged 40.0 dB and the temperature averaged 21.0 \u00b0C.\n";
+  const a = { measure: "Sound, dB, and room temperature, \u00b0C", acrossName: "Time since doors, min", title: "The hall was quietest when it was warmest", file: { table: "T1", form: "time", x: "elapsed_min", y: ["sound_db", "room_temp_c"], by: "" } };
+  const d = await draw({ "report.md": report, "hall.csv": log }, a), g = shown(d);
+  is("two units over one time are both drawn", g?.recipe.form === "time" && g.recipe.y.length === 2, [g?.recipe.y, d.misses]);
+  is("each has its own scale and name", /Sound, dB/.test(d.text) && /emp[a-z]*, \u00b0C/.test(d.text), d.text);
+  is("the stretch the write-up averages is named once, with both averages", (d.text.match(/60 to 89 minutes/g) ?? []).length === 1 && /40\.0 dB average/.test(d.text) && /21\.0 ?\u00b0C/.test(d.text), d.text);
+  const wrong1 = g ? LOOKS.flatMap((l) => [290, 320, 340, 390, 640, 720].flatMap((w) => { const L = layout(g, w, { look: l.look }); return [...faults(L, l.look.wide), ...covered(L, l.look.wide)].map((t) => `${l.name} at ${w}: ${t}`); })) : ["nothing"];
+  is("no word lies on another, on a line or past an edge, in every theme at six widths", !wrong1.length, wrong1);
+  const wrong = await draw({ "report.md": report.replace("40.0 dB", "44.0 dB").replace("21.0", "25.0"), "hall.csv": log }, a); is("an average the file doesn't give is not drawn, and with no number left the person is asked for the finding", wrong.questions.length === 1 && !/44\.0|25\.0/.test(wrong.text), [wrong.text, wrong.misses, wrong.questions, wrong.show]);
+  const same = await draw({ "report.md": report.replace("the temperature averaged", "the street averaged").replace("\u00b0C", "dB"), "hall.csv": log.replace("sound_db,room_temp_c", "hall_db,street_db") }, { ...a, measure: "Sound, dB", title: "The hall was quietest when the street was loudest", file: { ...a.file, y: ["hall_db", "street_db"] } }); is("two measures in one unit still share a scale", shown(same)?.recipe.form === "time" && !/60 to 89 minutes/.test(same.text), [same.text, same.misses, same.questions]);
+}
+
 end();

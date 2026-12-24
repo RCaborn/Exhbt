@@ -1,3 +1,4 @@
+import { apart, twoUnits } from "./apart";
 import { swing } from "./swing";
 import type { Fact, PlotData, Recipe } from "../recipe";
 import { PLOT_LIMITS } from "../recipe";
@@ -86,6 +87,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     if (r.small && r.form !== "few") small(s, G);
     else if (r.form === "few") few(s, G);
     else if (r.form === "cloud" || (r.form === "nothing" && r.x)) { const a = averaged(G); if (a) run(s, a.graph, a.behind); else plane(s, G); }
+    else if (twoUnits(G)) apart(s, G);
     else if (r.form === "time") time(s, G, o.window);
     else if (r.form === "calendar") calendar(s, G);
     else if (r.form === "shares") shares(s, G);
