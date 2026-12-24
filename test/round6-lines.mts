@@ -47,11 +47,9 @@ function shadeOf(p: Pic, name: string): string | undefined {
 /** The large dark dots: the ones the picture picks out. */
 const picked = (p: Pic): [number, number][] => { const w = Math.min(...p.dots.map((d) => d.w)); return p.dots.filter((d) => d.shade === "strong" && d.w > w + 0.5).flatMap((d) => d.at).sort((a, b) => a[0] - b[0]); };
 /** Every dot of the picture from left to right, for a line on its own. */
-const every = (p: Pic) => p.dots.flatMap((d) => d.at).sort((a, b) => a[0] - b[0]);
+const every = (p: Pic) => [...new Map(p.dots.flatMap((d) => d.at).map((q) => [q.join(), q])).values()].sort((a, b) => a[0] - b[0]);
 /** Which of a single line's points are picked out, counted from the left. */
 const pickedAt = (p: Pic): string => { const l = every(p); return picked(p).map((q) => l.findIndex((o) => o[0] === q[0] && o[1] === q[1])).join(","); };
-const clash = (p: Pic): string => { const b = p.words.map((q) => { const a = q.t.length * q.z * (q.large ? 0.5 : 0.47); return { t: q.t, a, x: q.x, y0: q.y - q.z * 0.72, y1: q.y + q.z * 0.12 }; }); void b; return ""; };
-void clash;
 
 /* ---------------- 1. two lines are never the same shade ---------------- */
 const YEARS = ["2016", "2018", "2020", "2022", "2024"];
@@ -110,7 +108,7 @@ for (const [what, o, at] of [
   ["six points, one small rise", { title: "Pupils spent less time on the bus each term", measure: "Time on the bus, min", rowIs: "route", steps: ["1", "2", "3", "4", "5", "6"], across: "Term", rows: { "Time on the bus": "47 44 45 38 33 29" }, note: ["Road closed for three weeks", "Time on the bus", "3"] }, 2],
   ["twelve points, one small dip", { title: "Loans climbed through the year", measure: "Books lent", rowIs: "library", steps: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], across: "Month", rows: { "Books lent": "204 221 240 251 266 281 290 254 322 341 356 371" }, note: ["Closed for a fortnight", "Books lent", "Aug"] }, 7],
   ["seven points, a flat stretch", { title: "The dune shrank from north to south", measure: "Dune height, m", rowIs: "dune", steps: ["A", "B", "C", "D", "E", "F", "G"], across: "Site", rows: { "Dune height": "6.2 5.5 5.7 4.4 3.3 2.6 1.8" }, note: ["Marram grass was planted here", "Dune height", "C"] }, 2],
-  ["nine points, one odd week", { title: "Wait times fell week by week", measure: "Wait, min", rowIs: "clinic", steps: ["1", "2", "3", "4", "5", "6", "7", "8", "9"], rows: { Wait: "52 50 46 41 43 36 30 27 21" }, note: ["Two nurses were off", "Wait", "5"] }, 4],
+  ["nine points, one odd week", { title: "Wait times fell over nine weeks", measure: "Wait, min", rowIs: "clinic", steps: ["1", "2", "3", "4", "5", "6", "7", "8", "9"], rows: { Wait: "52 50 46 41 43 36 30 27 21" }, note: ["Two nurses were off", "Wait", "5"] }, 4],
 ] as [string, Case, number][]) for (const p of both(await made(o))) {
   const v = Object.values(o.rows)[0]!.split(" "), n = v.length - 1, mine = num(p, v[at]!), ends = [num(p, v[0]!), num(p, v[n]!)], note = p.words.find((q) => o.note![0].startsWith(q.t) && q.t.length > 3);
   is(`3 must: ${what}: the two ends are the points picked out, at ${p.w}`, pickedAt(p) === `0,${n}`, `${pickedAt(p)} ${of(p)}`); is(`3 must: ${what}: the ends have the bold numbers, at ${p.w}`, ends.every((q) => !!q?.bold) && ends[0]!.z === ends[1]!.z, of(p));
@@ -122,6 +120,7 @@ for (const [what, o, want] of [
   ["up and then down, with the note at the turn", { title: "Pulse rose in the sprint and then fell", measure: "Pulse, beats a minute", rowIs: "runner", steps: ["0", "1", "2", "3", "4", "5"], across: "Minute", rows: { Pulse: "72 118 164 141 109 81" }, note: ["End of the sprint", "Pulse", "2"] }, "2"],
   ["the step the title names", { title: "Complaints fell after the new rota in week 4", measure: "Complaints", rowIs: "ward", steps: ["1", "2", "3", "4", "5", "6", "7"], rows: { Complaints: "31 33 30 29 18 14 11" }, note: ["New rota began", "Complaints", "4"] }, "3"],
   ["two steps the title gives numbers for", { title: "Sales rose from 40 to 95 while the fair was on", measure: "Sales", rowIs: "stall", steps: ["1", "2", "3", "4", "5", "6"], across: "Day", rows: { Sales: "22 40 71 95 61 30" } }, "1,3"],
+  ["the step the title names, where the note is about another", { title: "The stall broke even in week 5", measure: "Running total, £", rowIs: "stall", steps: ["1", "2", "3", "4", "5", "6", "7"], rows: { Total: "-310 -240 -290 -120 35 180 260" }, note: ["The van broke down", "Total", "3"] }, "4"],
   ["the only one over", { title: "Only week 5 went over the limit", measure: "Waste, kg", rowIs: "kitchen", steps: ["1", "2", "3", "4", "5", "6"], rows: { Waste: "21 24 22 27 41 25" }, note: ["Fridge broke down", "Waste", "5"] }, "4"],
 ] as [string, Case, string][]) for (const p of both(await made(o))) is(`3 must not: ${what} keeps the weight, at ${p.w}`, pickedAt(p) === want, `${pickedAt(p)} ${of(p)}`);
 
