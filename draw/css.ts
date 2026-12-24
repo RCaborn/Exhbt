@@ -56,6 +56,7 @@ export const GRAPH_CSS = `
 .gx-hair{stroke:var(--c);stroke-linecap:butt}.gx-faded{opacity:.62}
 .gx-guide{stroke-dasharray:${v("--g-guide-dash")};stroke-width:calc(${v("--g-hair")}*1.25)}
 .gx-guide-back{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-line")}*2.6)}
+.gx-fine{stroke:var(--c);stroke-width:var(--w);stroke-linecap:butt}
 .gx-dots{stroke-dasharray:1 4.5;stroke-linecap:round;stroke-width:${v("--g-line")}}
 .gx-run{stroke:var(--c);stroke-width:calc(${v("--g-line")}*1.15)}
 .gx-span{stroke-width:calc(${v("--g-line")}*2.4);stroke-linecap:butt}

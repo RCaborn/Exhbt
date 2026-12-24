@@ -3,6 +3,7 @@ import { PLOT_LIMITS } from "../recipe";
 import { counted } from "./counted";
 import { cap } from "./kit";
 import { isSided } from "./sided";
+import { formOf } from "../forms";
 import { CAUTION, doubtIn, once, saysChance } from "./doubt";
 import type { Marks } from "./look";
 import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, own, READINGS, sentences, typeset } from "./text";
@@ -23,7 +24,7 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
 /** Where a scale without numbers starts has to be seen, and so has a gap that could be chance: on a page with too many words the note waits behind the press before either does. */
 function noted(g: Checked, widths: readonly number[], o: Options): ReturnType<typeof page> { const all = page(g, widths, o); return !g.recipe.note || all.words <= PLOT_LIMITS.seenWords || !g.recipe.unclear && !all.drawings.slice(0, widths.length).some((d) => d.scene.keep.length) ? all : page(g, widths, { ...o, noteless: true }); }
 function page(g: Checked, widths: readonly number[], o: Options): { html: string; drawings: Laid[]; /** How many words are in view. */ words: number } {
-  const r = g.recipe, seen = drawn(g), blank = r.small ? 0 : rowsOf(g).rows - seen, n = r.thin?.of ?? seen, drawings: Laid[] = [], id = o.id ?? "g";
+  const r = g.recipe, seen = drawn(g), blank = r.small || formOf(r.form) ? 0 : rowsOf(g).rows - seen, n = r.thin?.of ?? seen, drawings: Laid[] = [], id = o.id ?? "g";
   const at = (c: Checked, w: number, key: string, extra: Options = {}, size = w < 480 ? "phone" : w < 640 ? "mid" : "wide") => { const l = layout(c, w, { ...o, ...extra, id: `${id}${key}${w}` }); drawings.push(l); return `<div data-size="${size}">${l.svg}</div>`; };
   let plots = widths.map((w) => at(g, w, "a")).join(""), brief = false; const said = [...(blank && r.form !== "few" ? [blanks(g, blank)] : []), ...(drawings.length ? drawings[drawings.length - 1].said : [])];
   // The widest drawing's lines stand under every size until the script writes each its own. Where no script will and only a narrower one had no place for the caution, they say it too.
@@ -49,7 +50,7 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   // The counts beside a column of percentages, and a note that says only what the page has already, wait for the press before a line about the scale does.
   // Where a dozen of them would push the line about the test out of view altogether, and without them it stays, they wait too.
   const stays = (now: number) => tests.some((t) => now - must + countWords(`${least} ${t}`) <= PLOT_LIMITS.seenWords), crowd = r.form !== "shares" || !tests.length || stays(rest) ? 0 : (drawings[widths.length - 1]!.svg.match(/>\d[\d,]* of \d[\d,]*</g) ?? []).length;
-  if ((r.form === "shares" || r.form === "whole" || r.small || isSided(r)) && rest + countWords(least) > PLOT_LIMITS.seenWords || crowd && stays(rest - crowd)) { const spare = drawings.splice(widths.length); drawings.length = 0; plots = widths.map((w) => at(g, w, "a", { brief: true })).join(""); drawings.push(...spare); brief = true; if (isSided(r)) more.push(...new Set(drawings[widths.length - 1]!.scene.asides)); rest = total(); }
+  if ((r.form === "shares" || r.form === "whole" || r.small || isSided(r) || formOf(r.form)) && rest + countWords(least) > PLOT_LIMITS.seenWords || crowd && stays(rest - crowd)) { const spare = drawings.splice(widths.length); drawings.length = 0; plots = widths.map((w) => at(g, w, "a", { brief: true })).join(""); drawings.push(...spare); brief = true; if (isSided(r)) more.push(...new Set(drawings[widths.length - 1]!.scene.asides)); rest = total(); }
   // What the marks mean is the last of these to go, so nobody is left with a thick line and no word on it.
   // Among small dots for the readings and large ones for their averages, the line over the graph takes that on: "453 pots and their averages." It has room before a line about the scale does, and before the line about the test.
   let few = 0; while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; const all = fewer(spelt, few, keeps); lines = all.join(" "); whats = whatsOf(all); least = marks?.large && few < CUTS ? whats[0]! : whats.at(-1)!; rest = total(); }

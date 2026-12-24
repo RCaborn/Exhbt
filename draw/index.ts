@@ -20,6 +20,7 @@ import { spreads } from "./curves";
 import { conditions, match } from "./slice";
 import { mean, median } from "./scale";
 import { whole, wholeCount, wholeSaid, wholeTable } from "./whole";
+import { formOf } from "../forms";
 
 export { LAYERS, type Layer, type Hits, type Readout, type Zoom } from "./scene";
 export { readLook, type Look } from "./look";
@@ -77,11 +78,12 @@ const COUNTS = ["spreads", "shares", "whole"];
 /** Works out where everything goes. Pure: same graph, width and look in, same drawing out, on a server or in a page. */
 export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   const { note: _note, noteOn: _on, ...unnoted } = g0.recipe, g: Checked = o.noteless && g0.recipe.note ? { ...g0, recipe: unnoted } : g0;
-  const phone = width < 480, cut = COUNTS.includes(g.recipe.form) ? g : thin(g, o.words === false ? PLOT_LIMITS.sketchMarks : phone ? PLOT_LIMITS.rowsPhone : PLOT_LIMITS.rows);
+  const phone = width < 480, own = formOf(g.recipe.form), cut = own || COUNTS.includes(g.recipe.form) ? g : thin(g, o.words === false ? PLOT_LIMITS.sketchMarks : phone ? PLOT_LIMITS.rowsPhone : PLOT_LIMITS.rows);
   const r = cut.recipe, look = o.look ?? readLook(), m = o.measure ?? guess(look.wide), data = rowsOf(cut);
   let keys = false;
   const at = (head: number, last: boolean, wide = width, tall = o.height) => {
     const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief; G.sums = o.sums !== false && o.words !== false; s.hopes = G.hopes; s.keys = keys; s.mute = !G.loud();
+    if (own) { if (!data.rows) { s.h = 1; s.said.push("There are no rows to draw"); } else if (tall) { own.tile(s, G); s.h = tall; } else own.draw(s, G); return s; }
     // Nothing to draw. The checks stop this before it gets here; a page still shouldn't break on it.
     if (r.form !== "few" && !drawable(r, data)) { s.h = 1; s.said.push("There are no rows to draw"); return s; }
     if (offScale(r, data, G)) { s.h = 1; s.said.push("The graph can\u2019t be drawn"); return s; }
@@ -114,14 +116,16 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   let s = settle(); if (s.wantKey) { keys = true; s = settle(); }
   if (o.height) s.h = o.height;
   // What changes how the picture is read stays in view. How the lines were made waits behind one press.
-  const must = /starts at|^The line across |^The (?:upright|dotted) line |^(?:Lines join|The line joins) |logarithmic|left out|chosen evenly|no rows|can\u2019t be drawn|starts above zero|^(?:The tall|Tall|Each tall) (?:tick|line)|^(?:Ticks are|The tick is) |^(?:The thick line|Thick lines) |^No |^The scale |^Each grid line |^Along the bottom, |^Press |have a (?:reading|figure) missing$/, now = (t: string) => must.test(t) || READINGS.test(t), said = s.said.filter(now), more = s.said.filter((t) => !now(t));
+  const must = /starts at|^The line across |^The (?:upright|dotted) line |^(?:Lines join|The line joins) |logarithmic|left out|chosen evenly|no rows|can\u2019t be drawn|starts above zero|^(?:The tall|Tall|Each tall) (?:tick|line)|^(?:Ticks are|The tick is) |^(?:The thick line|Thick lines) |^No |^The scale |^Each grid line |^Along the bottom, |^Press |have a (?:reading|figure) missing$/, now = (t: string) => (own ? s.keep.includes(t) || /^There are no rows/.test(t) : must.test(t) || READINGS.test(t)), said = s.said.filter(now), more = s.said.filter((t) => !now(t));
   if (r.thin && r.thin.shown < r.thin.of) said.push(`Showing ${number(r.thin.shown)} of ${number(r.thin.of)}, chosen evenly`);
   for (const c of r.clamp ?? []) said.push(`${number(c.n)} ${c.n === 1 ? "value" : "values"} past ${number(c.at)} ${c.n === 1 ? "is" : "are"} drawn at the edge`);
-  { const G = new Graph(r, data); if (saidTwice(G)) { const at = G.noted()?.rows[0], by = G.col(r.by); more.push(fronted(at !== undefined && by?.levels && by.v![at] !== null ? G.called(by.levels[by.v![at]!]!, r.by) : "", noteWhole(G))); } }
+  // A form that finds no place for the note leaves it to the press.
+  if (own) { const t = new Graph(r, data).words(r.note); if (t && !s.says(t.split(" ").slice(0, 2).join(" "))) more.push(fronted(r.noteOn ?? "", t)); }
+  else { const G = new Graph(r, data); if (saidTwice(G)) { const at = G.noted()?.rows[0], by = G.col(r.by); more.push(fronted(at !== undefined && by?.levels && by.v![at] !== null ? G.called(by.levels[by.v![at]!]!, r.by) : "", noteWhole(G))); } }
   if (g !== g0) { const G = new Graph(g0.recipe, rowsOf(g0)), at = G.noted()?.rows[0], xc = G.col(g0.recipe.x), by = G.col(g0.recipe.by); more.push(fronted([at !== undefined && by?.levels && by.levels.length > 1 && by.v![at] !== null ? G.called(by.levels[by.v![at]!]!, g0.recipe.by) : "", at !== undefined && xc ? cell(xc, at) : ""].filter(Boolean).join(", "), noteWhole(G, true))); }
   said.push(...s.below.filter((t) => /[a-z]{3}/i.test(t)).map((t) => t.charAt(0).toUpperCase() + t.slice(1)));
   // That a gap could be chance is in view at every size. Where the drawing had no place for the words they stand under it, and no other line there goes in before them.
-  const chance = new Graph(r, data).note()?.chance; if (chance && !s.says(chance)) { if (!said.some((t) => t.includes(chance))) said.push(chance); s.keep.push(...said.filter((t) => t.includes(chance))); }
+  const chance = own ? undefined : new Graph(r, data).note()?.chance; if (chance && !s.says(chance)) { if (!said.some((t) => t.includes(chance))) said.push(chance); s.keep.push(...said.filter((t) => t.includes(chance))); }
   return { svg: s.svg(o.upTo ?? "finding", speak(cut, s.marked())), width, height: s.h, hits: s.hits, zoom: s.zoom, said, more: [...more, ...s.asides], scene: s };
 }
 
@@ -146,7 +150,7 @@ export const draw = (g: Checked, width: number, o: Options = {}): string => layo
 
 /** What a screen reader hears first. */
 export function speak(g: Checked, marks?: Marks): string {
-  const r = g.recipe, G = new Graph(r, rowsOf(g)), n = r.thin?.of ?? drawn(g), said = counts(g, n, false, true, marks);
+  const r = g.recipe, G = new Graph(r, rowsOf(g)), own1 = formOf(r.form); if (own1) return `${G.words(r.title)}. ${own1.speak(G)}`; const n = r.thin?.of ?? drawn(g), said = counts(g, n, false, true, marks);
   if (r.form === "whole") return drawable(r, rowsOf(g)) ? `${G.words(r.title)}. ${wholeCount(G, false, marks?.one ?? "dot")} ${wholeSaid(G)}` : `${G.words(r.title)}.`;
   const cells = r.form === "shares" && drawable(r, rowsOf(g)) ? shareCells(G) : [], groups = new Set(cells.map((c) => c.x)).size, xc = G.col(r.x);
   // Shares are read out as they are printed: "Old window 1 of 6, New signs 5 of 6".
@@ -168,10 +172,12 @@ function middling(g: Checked, heard = false): { is?: "average" | "median" | "uns
 }
 /** What a mark is, on its own: "Each dot is an average." over dots that each stand for several readings, "Large dots are averages." among the readings they are of. Nothing where a mark is one reading, or where the page has said so. */
 export function markSaid(g: Checked, marks: Marks = marksOf([]), heard = false): string {
+  if (formOf(g.recipe.form)) return "";
   const m = middling(g, heard); return marks.large ? `Large ${marks.all} are ${marks.large}.` : m.is && m.is !== "unsure" && !m.said ? `Each ${g.recipe.small === "run" ? "point" : marks.one} is ${m.is === "median" ? "a median" : "an average"}.` : "";
 }
 /** What is counted and what each is drawn as: "54 swimmers in 3 age bands, one dot for each age band." The page prints it and a screen reader hears the same. "One dot each" is said only of dots that are each one reading: over averages the line says that they are, or no more than how many there are. */
 export function counts(g: Checked, n: number, short: boolean | "least" = false, always = false, marks: Marks = marksOf([])): string {
+  const own = formOf(g.recipe.form); if (own) return own.count(new Graph(g.recipe, rowsOf(g)), !!short);
   const r = g.recipe, /* A line from one number to another promises no reading, whatever its ends are. */ lined = r.small === "pair" || r.small === "run" && !!r.by, m = middling(g, always && !lined), is = markSaid(g, marks, always && !lined);
   if (r.form === "whole") return drawable(r, rowsOf(g)) ? wholeCount(new Graph(r, rowsOf(g)), !!short, marks.one) : "";
   if (r.form === "few" || r.form === "shares") return ""; if (!r.names.row) return short || always ? "" : is;
@@ -206,6 +212,7 @@ function named(g: Checked): boolean {
 /** The numbers behind the picture, for a screen reader: each group's count, middle and ends, then the picked-out rows. */
 export function table(g: Checked): string {
   const r = g.recipe, data = rowsOf(g), G = new Graph(r, data), cap = `<caption>${esc(G.words(r.title))}</caption>`;
+  const own1 = formOf(r.form); if (own1) { const t = own1.table(G); return `<table>${cap}<thead><tr>${t.heads.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${t.rows.map((q) => `<tr><th scope="row">${esc(q[0]!)}</th>${q.slice(1).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`; }
   if (r.form === "few") return `<table>${cap}<tbody>${r.y.map((id) => { const v = r.stated.find((q) => q.id === id) ?? G.value(id); return v ? `<tr><th scope="row">${esc(own(r.names, id) ?? id)}</th><td>${esc(v.text)}${v.pm ? ` ± ${v.pm}` : ""}</td></tr>` : ""; }).join("")}</tbody></table>`;
   if (r.small) return smallTable(G, cap);
   if (r.form === "shares") return shareTable(G, cap, data);

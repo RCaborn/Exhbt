@@ -43,6 +43,9 @@ import { z } from "zod/v4";
  */
 export const FORMS = ["marks", "time", "cloud", "calendar", "shares", "whole", "spreads", "nothing", "tail", "dated", "few"] as const;
 export type Form = (typeof FORMS)[number];
+/** The forms that are each a module of their own, found through forms/index.ts. The last six have no module yet, and a recipe that names one of them draws nothing. */
+export const MORE_FORMS = ["ranges", "stay", "spans", "grid", "scale", "curve", "places", "sift", "net", "clock", "build", "thirds", "field", "tree", "path"] as const;
+export type MoreForm = (typeof MORE_FORMS)[number];
 export const isForm = (v: unknown): v is Form => typeof v === "string" && (FORMS as readonly string[]).includes(v);
 
 /** The drawing code behind each form. `nothing` draws as strips with one measure and as a plane with two. */
@@ -232,6 +235,8 @@ export const FactSchema = z.object({
   from: z.enum(["all", "shown"]),
   /** Set when a number the material states has the same value to the precision stated: the id of that stated number. */
   agrees: z.string().optional(),
+  /** On a form of forms/: its own name for this number, by which it is worked out again after an edit. */
+  key: z.string().optional(),
 });
 export type Fact = z.infer<typeof FactSchema>;
 
@@ -319,6 +324,8 @@ export const PLOT_LIMITS = {
   fileBytes: 128_000,
   /** Columns kept: x, up to three y, the group and the row label. */
   columns: 6,
+  /** The same for a form of forms/, where a pressed mark says its whole record. */
+  partColumns: 14,
   /** Rows that keep their label (the highlighted set first). */
   labelledRows: 400,
   /** Facts kept with the project: the ones its words and marks use. */
@@ -461,7 +468,7 @@ export const PlotColumnSchema = z.object({
 });
 export const PlotDataSchema = z.object({
   rows: z.number().int(),
-  cols: z.array(PlotColumnSchema).max(PLOT_LIMITS.columns),
+  cols: z.array(PlotColumnSchema).max(PLOT_LIMITS.partColumns),
 });
 export type PlotData = z.infer<typeof PlotDataSchema>;
 
@@ -521,7 +528,9 @@ export const ORIGINS = ["ai", "ai-repaired", "code", "asked", "person"] as const
  */
 export const RecipeSchema = z.object({
   v: z.literal(1),
-  form: z.enum(FORMS),
+  form: z.enum([...FORMS, ...MORE_FORMS]),
+  /** What a form of forms/ keeps beside its columns, by its own names: which line means no difference, how sure a range is, how many were asked. */
+  set: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.string()), z.array(z.number())])).optional(),
   /**
    * A table of a few rows, where each row is a thing of its own, or a wide one turned round. "names": a
    * labelled dot a row. "pair": two dots a row, joined: one thing measured twice. "sides": two stems from

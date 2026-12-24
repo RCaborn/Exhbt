@@ -3,6 +3,7 @@ import { layout, rowsOf, thin, type Checked } from "./index";
 import { shapePath } from "./marks";
 import { Graph } from "./scene";
 import { esc } from "./text";
+import { formOf } from "../forms";
 
 export type Sketch = NonNullable<Recipe["sketch"]>;
 const BOX = 100;
@@ -13,6 +14,7 @@ const BOX = 100;
  * whole thing fits PLOT_LIMITS.sketchBytes.
  */
 export function sketch(g: Checked): Sketch {
+  if (formOf(g.recipe.form)) return ownSketch(g);
   let out: Sketch = { soft: "", strong: "", quiet: "", guide: "", value: "" };
   for (const cap of [PLOT_LIMITS.sketchMarks, 300, 220, 160, 110, 70]) {
     const spread = g.recipe.form === "spreads", sided = g.recipe.small === "sides", l = layout(spread ? g : thin(g, cap), 150, { words: false, height: 150 }), s = l.scene, k = BOX / Math.max(s.w, s.h), dx = (BOX - s.w * k) / 2, dy = (BOX - s.h * k) / 2;
@@ -46,4 +48,13 @@ function shift(d: string, k: number, dx: number, dy: number): string {
     out += c + n.map((v, i) => { const x = c === "H" || ((c === "M" || c === "L") && i % 2 === 0), y = c === "V" || ((c === "M" || c === "L") && i % 2 === 1); return Math.round((v * k + (x ? dx : y ? dy : 0)) * 10) / 10; }).join(" ");
   }
   return out;
+}
+
+/** The tile of a form of forms/, read off its own drawing: every line and dot by its shade. Lines are dropped evenly, the soft ones first, until it fits. */
+function ownSketch(g: Checked): Sketch {
+  const l = layout(g, 150, { words: false, height: 150 }), s = l.scene, k = BOX / Math.max(s.w, s.h), dx = (BOX - s.w * k) / 2, dy = (BOX - s.h * k) / 2, body = [...s.parts.ground, ...s.parts.marks, ...s.parts.groups, ...s.parts.guides, ...s.parts.finding].filter((p) => !p.startsWith('<g class="gx-till')).join(""), at = new Map(s.defs.map((d) => { const m = /id="([^"]*)" d="([^"]*)"/.exec(d)!; return [m[1]!, m[2]!]; }));
+  const all: Record<"soft" | "strong" | "quiet" | "guide", string[]> = { soft: [], strong: [], quiet: [], guide: [] }, put = (cls: string, d: string) => { const to = /gx-(?:s-)?strong\b/.test(cls) ? "strong" : /gx-(?:s-)?(?:soft|deep)\b/.test(cls) ? "soft" : /gx-(?:s-)?quiet\b/.test(cls) ? "quiet" : /gx-(?:grid|tick|frame)|back\b/.test(cls) ? null : "guide"; if (to) all[to].push(...(shift(d, k, dx, dy).match(/M[^M]*/g) ?? [])); };
+  for (const m of body.matchAll(/<path class="gx-l ([^"]*)"[^>]*? d="([^"]*)"/g)) put(m[1]!, m[2]!); for (const m of body.matchAll(/<use href="#([^"]*)" class="([^"]*)"/g)) if (!/gx-under/.test(m[2]!)) put(m[2]!, at.get(m[1]!) ?? "");
+  const size = () => Object.values(all).reduce((n, q) => n + q.join("").length, 0), most = PLOT_LIMITS.sketchBytes - 200; for (const one of ["quiet", "soft", "strong", "guide"] as const) { const over = size() - most; if (over <= 0) break; const q = all[one], own = q.join("").length, keep = Math.max(one === "guide" ? 0 : 12, Math.floor((q.length * Math.max(0, own - over)) / Math.max(1, own))); if (keep < q.length) all[one] = Array.from({ length: keep }, (_, i) => q[Math.floor(((i + 0.5) * q.length) / keep)]!); }
+  return { soft: all.soft.join(""), strong: all.strong.join(""), quiet: all.quiet.join(""), guide: all.guide.join(""), value: g.recipe.facts.find((f) => g.recipe.title.includes(`{${f.id}}`))?.text ?? "" };
 }
