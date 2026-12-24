@@ -49,9 +49,9 @@ function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
     if (h && from >= 0 && to >= from) { if (D.length) out.runs.push(...D.slice(0, 3).map((i) => ({ i, from, to }))); else out.col = Array.from({ length: to - from + 1 }, (_, k) => from + k); } else out.row = D.slice(0, 2); return turn(out, q0);
   }
   for (const k of keysIn(g)) { const [what, a, b] = k.split(/[:|]/), i = q.R.indexOf(a ?? ""), j = q.C.indexOf(b ?? ""); if (/^(?:share|n|v|of)$/.test(what!)) cell(i, j); else if (/^(?:row|with|part)$/.test(what!) && i >= 0) out.row.push(i); else if (/^(?:col|in)$/.test(what!) && q.C.includes(a!)) out.col.push(q.C.indexOf(a!)); else if (what === "right" && !a) out.right = true; }
-  const R = said(q.R, t), C = same(g) ? R : said(q.C, t);
+  const R = said(q.R, t), C = same(g) ? R : said(q.C, t), strongs = (g.r.strongs ?? []).map((n) => q.R.indexOf(n)).filter((i) => i >= 0);
   if (same(g)) {
-    if (kind(g) === "link") { if (R.length > 1) for (const b of R.slice(1, 4)) { const i = Math.max(R[0]!.k, b.k), j = Math.min(R[0]!.k, b.k); cell(i, j); } else if (R.length && !out.runs.length) out.row = out.col = [R[0]!.k]; return turn(out, q0); }
+    if (kind(g) === "link") { if (R.length > 1) for (const b of R.slice(1, 4)) { const i = Math.max(R[0]!.k, b.k), j = Math.min(R[0]!.k, b.k); cell(i, j); } else if (!out.runs.length && strongs.length === 2) cell(Math.max(...strongs), Math.min(...strongs)); else if (R.length && !out.runs.length) out.row = out.col = [R[0]!.k]; return turn(out, q0); }
     // "Hid was heard as heed" is one cell and never the other way about. "Hid and heed were mixed up" is the one of the two with more in it.
     if (!out.runs.length) for (let k = 0; k + 1 < R.length && out.runs.length < 2; k += 2) { const a = R[k]!.k, b = R[k + 1]!.k; if (a !== b) takenFor(t, q.R[b]!) || share(q, a, b) >= share(q, b, a) ? cell(a, b) : cell(b, a); }
     if (!out.runs.length && !out.row.length && R.length === 1) out.row = [R[0]!.k];
@@ -59,7 +59,7 @@ function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
     if (R.length && C.length && R.length * C.length <= 4) { for (const a of R) for (const b of C) cell(a.k, b.k); out.row = []; out.col = []; }
     else if (!out.row.length && !out.col.length) { if (R.length && R.length < q.R.length) out.row = R.slice(0, 2).map((r) => r.k); else if (C.length && C.length < q.C.length) out.col = C.slice(0, 2).map((c) => c.k); }
   }
-  if (!out.runs.length && !out.row.length && !out.col.length && !out.right) { const s = (g.r.strongs ?? []).map((n) => q.R.indexOf(n)).filter((i) => i >= 0); if (kind(g) === "link" && s.length === 2) cell(Math.max(...s), Math.min(...s)); else if (same(g) && s.length === 2) share(q, s[0]!, s[1]!) >= share(q, s[1]!, s[0]!) ? cell(s[0]!, s[1]!) : cell(s[1]!, s[0]!); else out.row = s.slice(0, 2); }
+  if (!out.runs.length && !out.row.length && !out.col.length && !out.right) { const s = strongs; if (same(g) && s.length === 2) share(q, s[0]!, s[1]!) >= share(q, s[1]!, s[0]!) ? cell(s[0]!, s[1]!) : cell(s[1]!, s[0]!); else out.row = s.slice(0, 2); }
   return turn(out, q0);
 }
 const hourAt = (n: string): number => (n === "midnight" ? 0 : n === "noon" ? 12 : hourOf(n.replace(/\u00a0/g, " ")));
