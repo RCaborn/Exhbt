@@ -338,7 +338,10 @@ function distinct(names: string[], T: Tracer): string[] {
 const TOP_NAME = /\b(?:(?:highest|maximum|max|top|best|most|lowest|minimum) (?:possible|available)|full marks|(?:maximum|max|top|highest) (?:score|marks?|points?|rating)|end of (?:the )?scale)\b/i;
 /** What a level others are judged by is called. */
 const LINE_NAME = /\b(?:limits?|targets?|ceilings?|floors?|thresholds?|cut-?offs?|guidelines?|minimum|maximum|min|max|pass mark|standards?|goals?|aims?|briefs?|specs?|specifications?|budgets?|benchmarks?|requirements?|recommend\w*|required|allowed|averages?|means?|medians?|typical|normal|usual|expected|accepted|rated|declared|label\w*|design|book|published|textbook|national|legal|safe|safety|trigger|baseline|chance|random|guess\w*)\b/i;
+const RATIO_CAPS = /\b(?:OR|HR|RR|IRR|aOR|aHR)s?\b/, RATIO = /\b(?:odds|risk|hazards?|(?:incidence |incident |mortality |event )?rate|prevalence)[- ]ratios?\b|\brelative risks?\b/i, LOGGED = /\b(?:log|ln)\b/i;
 function limitIn(a: Answer, paper: Paper, m: { unit?: string; tail?: string }, along: { unit?: string; tail?: string } | null, kind: Shaped["kind"], cells: (Cell | null)[][], miss: (id: Miss["id"], what: string) => void): Copied["limit"] {
+  // Odds, risk, hazard and rate ratios have their "no difference" at 1 by what they are: no write-up has to call it a limit.
+  if (kind !== "shares" && kind !== "cloud" && (RATIO.test(a.measure) || RATIO_CAPS.test(a.measure) && !/[A-Z]{3} [A-Z]{3}/.test(a.measure)) && !LOGGED.test(a.measure) && (!a.limit.value || Number(a.limit.value.trim()) === 1) && cells.flat().filter((c) => c && c.v > 0).length === cells.flat().filter(Boolean).length) return { v: 1, text: "1", name: "No difference", on: "values" };
   if (!a.limit.value) return undefined; const read = valueIn(a.limit.value, paper.grids.some((g) => g.comma), undefined, false), w = { ...read! }; if (!read) { miss("limit", `The limit "${a.limit.value}" isn't a number.`); return undefined; }
   // "(£2,150)" is a loss where the rows' own brackets are losses.
   if (w.held && w.v > 0 && cells.some((r) => r.some((c) => c && c.v < 0 && /^\(/.test(c.text)))) w.v = -w.v;

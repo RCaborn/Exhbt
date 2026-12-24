@@ -145,7 +145,9 @@ export function names(s: Scene, g: Graph) {
     const big = large.has(i); return { name: shown[at]!, strong: hot.has(i), dots: [{ v: V[i]!, side: V[i]! < 0 ? -1 : 1, label: { text: textOf(i), size: big ? BIG(s) : s.tag, weight: big ? "f" : hot.has(i) ? "b" : "r", ...foot(i) } }], ...(i === on && words ? { note: { text: lighter(words, g.print(yn, i, true)), v: V[i]! } } : {}) };
   }), { axis, limits: limits.length ? limits : mids.map((q) => q.value * sign), limit: line, loose: /^(?:number|share|total|count)\b/i.test(yn) || LEVEL.test(g.words(r.title)) ? 1 : 0.75, ...(own ? { span: own, reach: 4 } : {}) });
 
-  const { x, mid, rad } = F, zero = F.cut || own?.[0] ? undefined : x(0), seen = rows.flatMap((i, k) => (V[i] === null ? [] : [{ i, k }])), pts = seen.map((q): Pt => [x(V[q.i]!), mid[q.k]!]), of = (i?: number) => pts[seen.findIndex((q) => q.i === i)]; cutSaid(s, F);
+  // A ratio's nothing is 1: its hair goes from the line of no difference, to the right for more and to the left for less.
+  const even = r.guide?.kind === "level" && /^no difference\b/i.test(r.guide.name ?? "") && limits.length === 1 ? limits[0]! : null;
+  const { x, mid, rad } = F, zero = F.cut || own?.[0] ? undefined : x(even ?? 0), seen = rows.flatMap((i, k) => (V[i] === null ? [] : [{ i, k }])), pts = seen.map((q): Pt => [x(V[q.i]!), mid[q.k]!]), of = (i?: number) => pts[seen.findIndex((q) => q.i === i)]; cutSaid(s, F);
   // A hair from nothing says how much. Where the scale starts above nothing there is only a rule, so no length is there to be read.
   const stem = (want: boolean) => seen.map((q, j) => (hot.has(q.i) === want && Math.abs(pts[j]![0] - zero!) > rad ? `M${r1(zero!)} ${r1(pts[j]![1])}H${r1(pts[j]![0] - (pts[j]![0] >= zero! ? rad : -rad))}` : "")).join("");
   const under1 = own ? whole(s, F, own, mid) : 0; if (zero === undefined && !own) for (const y of mid) level(s, "ground", y, F.left - rad, F.right + rad, "gx-grid"); else if (zero !== undefined) { const soft = stem(false), strong = stem(true); if (soft) s.line("marks", soft, "gx-hair gx-s-soft"); if (strong) s.line("finding", strong, "gx-hair gx-s-strong"); }
@@ -154,7 +156,7 @@ export function names(s: Scene, g: Graph) {
   const p = of(main), past = g.value(f?.against)?.value ?? g.lines().at(-1); if (f?.kind === "past" && p && past !== undefined) s.line("finding", `M${r1(x(sign < 0 ? Math.abs(past) : past))} ${r1(p[1])}H${r1(p[0])}`, "gx-run gx-s-strong gx-span");
   s.marks("marks", "soft", pts.filter((_, j) => !hot.has(seen[j]!.i)), rad); s.marks("finding", "strong", pts.filter((_, j) => hot.has(seen[j]!.i)), rad * 1.12, { halo: true });
   // Where the names stand over their rows, a line down through them would be in pieces: each row has its own short mark at nothing.
-  if (zero !== undefined && F.side) upright(s, "ground", zero, F.top, F.foot, "gx-axis"); else if (zero !== undefined) s.line("ground", pts.map((p) => `M${r1(zero)} ${r1(p[1] - 7)}V${r1(p[1] + 7)}`).join(""), "gx-axis");
+  if (even !== null && F.side) { /* The line of no difference is there already. */ } else if (zero !== undefined && F.side) upright(s, "ground", zero, F.top, F.foot, "gx-axis"); else if (zero !== undefined) s.line("ground", pts.map((p) => `M${r1(zero)} ${r1(p[1] - 7)}V${r1(p[1] + 7)}`).join(""), "gx-axis");
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, limits.length ? "gx-guide" : "gx-mean");
   s.h = Math.max(s.h, F.foot + 4, under1); if (words && !(on >= 0 && rows.includes(on))) under(s, words);
   s.hits = { x: pts.map((q) => q[0]), y: pts.map((q) => q[1]), shade: seen.map((q) => (hot.has(q.i) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot.has(seen[j]!.i)), read: (j) => ({ title: g.typed(yn, seen[j]!.i), rows: [{ text: called(seen[j]!.i) }] }) };

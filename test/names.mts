@@ -1,0 +1,31 @@
+/** What a graph's scales, keys and marks are called, and the numbers a table has that an answer left out: M3, M6, M9 and M10 of round seven. */
+import { planOf } from "../paper";
+import { graphOf } from "../graph5";
+import { figure } from "../draw/figure";
+import { layout } from "../draw";
+import { fill } from "../draw/text";
+import type { Drawn } from "../plan";
+import { end, is as check } from "./ok";
+
+const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : (typeof got === "string" ? got : JSON.stringify(got) ?? String(got)).slice(0, 700));
+const enc = new TextEncoder(), none = { value: "", name: "", on: "" }, blank = { table: "", form: "", x: "", y: [], by: "" };
+type Said = Record<string, unknown>;
+const answer = (a: Said): Said => ({ finding: "", kind: "dots", measure: "", across: [], acrossName: "", rows: [], rowIs: "", rowsAre: "", strong: [], limit: none, title: "", note: { text: "", on: "", at: "" }, tested: "", file: blank, ...a });
+const rows = (l: [string, ...string[]][]) => l.map(([name, ...values]) => ({ name, values }));
+async function draw(files: Record<string, string>, a: Said): Promise<Drawn & { text: string }> {
+  const { paper } = await planOf(Object.entries(files).map(([name, t]) => ({ name, bytes: enc.encode(t) }))); paper.looks = true; const d = graphOf(paper.m, paper, answer(a)), g = d.show === "none" ? undefined : d[d.show];
+  return { ...d, text: g ? figure(g, [720]).html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<details[\s\S]*?<\/details>/g, "").replace(/<[^>]+>/g, " ").replace(/&#39;|&rsquo;/g, "'").replace(/\s+/g, " ") : "" };
+}
+const shown = (d: Drawn) => (d.show === "none" ? undefined : d[d.show]);
+
+/* ---- M10: a ratio has its line at 1 ---- */
+{
+  const report = "Who came back to choir?\n\nI asked 180 people who had left a choir whether they had come back. The odds of coming back were 3.1 times higher for people with a friend in it, with everything else held the same. People who drove were at 1.2 and people on night shifts at 0.4.\n\n| Factor | Odds ratio |\n|---|---|\n| Friend in the choir | 3.1 |\n| Drives | 1.2 |\n| Night shifts | 0.4 |\n";
+  const a = { kind: "dots", measure: "Odds ratio for coming back", rows: rows([["Friend in the choir", "3.1"], ["Drives", "1.2"], ["Night shifts", "0.4"]]), rowIs: "factor", rowsAre: "factors", strong: ["Friend in the choir"], title: "A friend in the choir tripled the odds of coming back" };
+  const d = await draw({ "report.md": report }, a), g = shown(d); is("odds ratios get their line at 1, though nobody asked for it", g?.recipe.guide?.kind === "level" && /no difference/i.test(g.recipe.guide.name ?? ""), [g?.recipe.guide, d.misses]); is("and it is named on the picture", /No difference/.test(d.text), d.text);
+  const e = await draw({ "report.md": report }, { ...a, limit: { value: "1", name: "Same odds either way", on: "values" } }); is("the answer's own line at 1 stands without the write-up", shown(e)?.recipe.guide?.kind === "level", e.misses);
+  const f = await draw({ "report.md": report.replace(/Odds ratio/g, "Score").replace(/odds/g, "chances") }, { ...a, measure: "Score for coming back", title: "A friend in the choir scored highest for coming back" }); is("a score has no such line", !shown(f)?.recipe.guide, shown(f)?.recipe.guide);
+}
+
+void layout; void fill;
+end();
