@@ -1,10 +1,12 @@
 import type { PlotData, Recipe, Shape } from "../recipe";
 import { PLOT_LIMITS } from "../recipe";
-import type { Look } from "./look";
+import { marksOf, type Look, type Marks } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, Room, type Box } from "./place";
 import { book, brief, date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, raised, unit, wrap, type Measure, type Weight } from "./text";
+import { doubtIn, onlyDoubt, saysChance } from "./doubt";
 import { conditions, match } from "./slice";
+import { worked, type Both, type Worked } from "./tells";
 import { wordsOf } from "../alike";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
@@ -31,6 +33,10 @@ export class Graph {
   readonly r: Recipe;
   /** Fewer words: what can wait for a press is left to it. Set where a page would pass its forty words. */
   brief = false;
+  /** The title's own share or change stands beside the numbers it comes from. Not where the page has no words left for it. */
+  sums = true;
+  /** Every one of them this drawing was told to write, whether or not it found room for it. */
+  hopes: string[] = [];
   /** Labels print each number the short way; the table and the press read the recipe's own. */
   constructor(r: Recipe, readonly data: PlotData, /** Every row there is, when a small screen draws fewer: counts and averages are taken from here. */ readonly whole: PlotData = data) { this.n = data.rows; const short = <T extends { text: string; say?: string }>(q: T): T => (q.say ? { ...q, text: q.say } : q); this.r = { ...r, facts: r.facts.map(short), stated: r.stated.map(short) }; }
   col(name?: string) { return name ? this.data.cols.find((c) => c.name === name) : undefined; }
@@ -68,7 +74,9 @@ export class Graph {
     }
     // With no number over it the note is a sentence of its own, and starts like one.
     if (!big && /^[a-z][a-z]+ /.test(text)) text = text.charAt(0).toUpperCase() + text.slice(1);
-    const chance = r.unclear && !/chance|\bluck|scatter|\bnot? (?:a |an )?(?:real |clear|significant|distinguish)|can['’]t (?:tell|be told)|too (?:small|close)|zero/i.test(this.words(all)) ? "A gap this size could be chance" : undefined;
+    // A note that says no more than "This gap could be chance" goes where the title or the line under the graph says so.
+    const told = doubtIn(r.tested); if (text && (saysChance(this.words(r.title)) || told) && onlyDoubt(text, this.words(r.title), true)) text = "";
+    const chance = r.unclear && !told && !/chance|\bluck|scatter|\bnot? (?:a |an )?(?:real |clear|significant|distinguish)|can['’]t (?:tell|be told)|too (?:small|close)|zero/i.test(this.words(all)) ? "A gap this size could be chance" : undefined;
     const apart = !big && !!r.note && !r.note.includes("{") && / went from \S+ to /.test(r.note);
     return big || text || chance ? { ...(big ? { big } : {}), ...(noun ? { noun: noun.trim() } : {}), ...(apart ? { apart } : {}), text, ...(chance ? { chance } : {}) } : null;
   }
@@ -78,6 +86,12 @@ export class Graph {
     // The smallest or largest is one row's number, and is never printed beside another's.
     if (f && ["min", "max", "value"].includes(f.kind) && this.col(f.cols[0])?.v) { const V = this.val(f.cols[0]!), m = f.where ? match(this.data, f.where) : null; return at.some((i) => (!m || m[i]) && V[i] !== null && Math.abs(V[i]! - f.value) <= 1e-6 * Math.max(1, Math.abs(f.value))); }
     return !p || at.some((i) => p[i]);
+  }
+  /** The title's own numbers that the picture prints nowhere and that come from two it does: "13% less" beside the second of them. `also` is what this drawing prints besides its note, its limit and its names. */
+  worked(col: string, pairs: readonly Both[], also: readonly string[] = []): Worked[] {
+    if (!this.sums) return []; const r = this.r, note = this.note(), names = [...[r.by, r.x].flatMap((n) => { const c = this.col(n); return c?.levels ? c.levels.map((l) => this.called(l, n)) : []; }), ...r.y.map((n) => this.name(n))];
+    const all = worked(this.words(r.title), pairs, { name: `${this.title(col)} ${r.names.scale ?? ""}`.trim(), unit: this.col(col)?.unit, names: [...names, r.names.row ?? "", r.names.rows ?? ""], said: [note?.big ?? "", note?.text ?? "", r.guide ? this.limit() : "", ...names, ...also] });
+    this.hopes.push(...all.map((q) => q.text)); return all;
   }
   fact(id?: string) { return this.r.facts.find((f) => f.id === id); }
   stated(id?: string) { return this.r.stated.find((s) => s.id === id); }
@@ -221,6 +235,12 @@ export class Scene {
   want = 0;
   /** How many labels asked. */
   asks = 0;
+  /** The title's own shares and changes that stand beside the numbers they come from: "13% less". */
+  readonly sums: string[] = [];
+  /** Those it was told to write, with the ones it has no room for. */
+  hopes: readonly string[] = [];
+  /** The shapes its own rows are drawn with, so that the page can say what a mark is. */
+  readonly shapes = new Set<Shape>();
   h = 0;
   private uses = 0;
   readonly phone: boolean;
@@ -237,8 +257,10 @@ export class Scene {
    * One shade of marks. `on` is the layer it belongs to. When that is later than `marks`, a copy in
    * the soft shade stands in its place until then, so the same dots are on show from the first step.
    */
-  marks(on: Layer, shade: Exclude<Shade, "ink">, pts: [number, number][], r: number, o: { halo?: boolean; /** No copy of it stands in the steps before. */ sole?: boolean } = {}) {
-    if (!pts.length) return;
+  /** What its marks are called: "dot", or what the theme draws in place of one. */
+  marked(): Marks { return marksOf(this.shapes, this.look); }
+  marks(on: Layer, shade: Exclude<Shade, "ink">, pts: [number, number][], r: number, o: { halo?: boolean; /** No copy of it stands in the steps before. */ sole?: boolean; /** An average, and no row of its own. */ mean?: boolean } = {}) {
+    if (!pts.length) return; if (!o.sole && !o.mean) this.shapes.add(this.look[shade]);
     const put = (as: Exclude<Shade, "ink">, rad: number, halo: boolean) => {
       const shape: Shape = this.look[as], paint = paintOf(shape), id = `${this.id}p${this.uses++}`;
       this.defs.push(`<path id="${id}" d="${shapePath(shape, pts, rad)}"/>`);
