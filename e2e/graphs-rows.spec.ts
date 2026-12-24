@@ -130,17 +130,17 @@ for (const which of STORES) {
       expect(live.kind).toBe("graph");
       expect(s.kept(id)).toBe(true);
 
-      // Three replaced files are kept for an undo. The oldest goes after that, record and bytes, and the live one never does.
+      // Eight unused files are kept: two graphs with their pairs, and an undo. The oldest goes after that, record and bytes, and the live one never does.
       const ids = [];
-      for (let i = 0; i < 5; i++) ids.push(fileOf(await put(s, who, "06")));
+      for (let i = 0; i < 10; i++) ids.push(fileOf(await put(s, who, "06")));
       const left = (await s.store.listFiles(who.userId, who.id)).map((f) => f.id);
       expect(left).toContain(id);
-      expect(left).toContain(ids[4]);
+      expect(left).toContain(ids[9]);
       expect(left).not.toContain(ids[0]);
       expect(s.kept(ids[0]!)).toBe(false);
-      expect(left.length).toBeLessThanOrEqual(5);
+      expect(left.length).toBeLessThanOrEqual(10);
       e = (await s.store.getExhbt(who.id))!;
-      expect(fileOf(graphIn(e.doc))).toBe(ids[4]);
+      expect(fileOf(graphIn(e.doc))).toBe(ids[9]);
     });
 
     test("protecting a graph's numbers deletes its rows, and nothing of them is left in either copy", async () => {
@@ -267,7 +267,7 @@ for (const which of STORES) {
       if (!more.ok) throw new Error(more.reason);
       await s.store.saveExhbtDraft(hide.id, hide.userId, sent(project(more.section)));
       await s.store.saveExhbtDraft(hide.id, hide.userId, sent(project({ ...more.section, chart: { ...more.section.chart, protect: "index" } as Chart })));
-      expect(Object.keys(graphIn((await s.store.getExhbt(hide.id))!.doc)).sort()).toEqual(["chart", "id", "kind"]);
+      expect(Object.keys(graphIn((await s.store.getExhbt(hide.id))!.doc)).sort()).toEqual(["chart", "id", "kind", "said", "twin"]);
       expect(s.kept(shownFile(more.section))).toBe(false);
       expect(await s.deleteExhbtWithFiles(who.userId, who.id)).toBe(true);
       expect(await s.store.listFiles(who.userId)).toEqual([]);
@@ -307,6 +307,54 @@ for (const which of STORES) {
       if (stored) stored.published_blocks = said;
       else s.putCopies(who.id, { doc: said, published: said });
       expect(Object.keys(graphIn(await live())).sort()).toEqual(["chart", "id", "kind", "recipe", "twin"]);
+    });
+
+    test("a waiting graph that loses its recipe leaves a chart that waits for the same yes", async () => {
+      const s = on(which), who = await start(s), g = await sample("06"), saved = await s.saveGraph(who.userId, who.id, "graph-1", g.recipe, g.data);
+      if (!saved.ok) throw new Error(saved.reason);
+      const save = async (q: Section) => {
+        await s.store.saveExhbtDraft(who.id, who.userId, sent(project(q)));
+        return graphIn((await s.store.getExhbt(who.id))!.doc);
+      };
+      const live = async () => {
+        await s.store.publishExhbt(who.id, who.userId, `waits-${person}`);
+        return graphIn((await s.store.getExhbt(who.id))!.published);
+      };
+      const { section } = saved, waiting = await save(section);
+      expect(isSaid(waiting)).toBe(false);
+      // Protect, which deletes the rows, then Undo.
+      const shut = await save({ ...section, chart: { ...section.chart, protect: "change" } } as Section);
+      expect([shut.recipe, shut.said]).toEqual([undefined, ""]);
+      const undone = await save(section);
+      expect([undone.recipe, undone.said]).toEqual([undefined, ""]);
+      expect(graphsLeft(project(undone))).toHaveLength(1);
+      expect(await live()).toBeUndefined();
+      // Taking the protection off by itself says nothing about the numbers either.
+      expect(isSaid(await save({ ...shut, chart: { ...shut.chart, protect: undefined } } as Section))).toBe(false);
+      // The yes, or the person's own hand on the chart, puts it on the page with nothing of the wait left on it.
+      await save(sayRight(undone));
+      expect(Object.keys((await live())!).sort()).toEqual(["chart", "id", "kind"]);
+      await save(undone);
+      expect(await live()).toBeUndefined();
+      const typed = await save({ ...undone, chart: { ...undone.chart, title: "My own title" } } as Section);
+      expect(Object.keys(typed).sort()).toEqual(["chart", "id", "kind"]);
+      expect((await live())!.chart.title).toBe("My own title");
+      // One a later release wrote, which this copy can't read, waits or doesn't as it did there.
+      const later = { ...section.recipe!, form: "ribbons" } as unknown as typeof section.recipe;
+      expect(graphIn(sent(project({ ...section, recipe: later })))).toMatchObject({ said: "" });
+      expect(graphIn(sent(project(sayRight({ ...section, recipe: later })))).said).toBeUndefined();
+    });
+
+    test("two long graphs with their pairs are both kept by the first save", async () => {
+      const s = on(which), who = await start(s), g = await sample("06"), made: Section[] = [];
+      for (const id of ["graph-1", "graph-2"]) {
+        const saved = await s.saveGraph(who.userId, who.id, id, g.recipe, g.data, { other: g.recipe, otherRows: g.data });
+        if (!saved.ok) throw new Error(saved.reason);
+        made.push(sayRight(saved.section));
+      }
+      await s.store.saveExhbtDraft(who.id, who.userId, sent(project(...made)));
+      const { sections } = (await s.store.getExhbt(who.id))!.doc;
+      for (const q of sections) if (q.kind === "graph") expect([!!q.recipe, !!q.other, isSaid(q)]).toEqual([true, true, true]);
     });
 
     test("one function gives a page what to draw", async () => {

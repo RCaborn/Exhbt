@@ -69,17 +69,26 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   let lines = spelt.join(" ");
   const footed = () => [blank && r.form !== "few" ? `${said[0]}.` : "", lines, ...inView].filter(Boolean).join(" ");
   // At most forty words are in view. A graph with more gives up, in turn: the end of the test line, what one mark is, the test line, and then what `fewer` takes from the lines under it.
+  // A gap that could be chance is said in view whatever else has to go. The drawing says it itself where the recipe does (`unclear`).
+  const test = (r.tested ?? "").replace(/^(?:We|I) tested /, ""),
+    chance = r.unclear
+      ? ""
+      : (test
+          .split(/[;.]\s+/)
+          .at(-1)!
+          .match(UNSURE)?.input ?? ""),
+    must = countWords(chance);
   const title = typeset(glue(fill(r.title, r))),
     last = (k: number) => k % widths.length === widths.length - 1,
     total = () =>
+      must +
       countWords(
         `${title} ${r.minis.map((m) => fill(m.title, r)).join(" ")} ${footed()} ${drawings
           .filter((_, k) => last(k))
           .map((d) => d.svg)
           .join(" ")} How the data was read`,
       );
-  const test = (r.tested ?? "").replace(/^(?:We|I) tested /, ""),
-    tests = [...new Set([r.tested ?? "", ...sentences(test)])].filter(Boolean),
+  const tests = [...new Set([r.tested ?? "", ...(chance ? [chance] : sentences(test))])].filter(Boolean),
     whatsOf = (all: readonly string[]) =>
       all.some((t) => /^(?:Small dots|Dots) are the \d/.test(t)) ? [""] : [...new Set([each(g, n), each(g, n, true), ...(spare(g) ? [""] : [])])];
   let whats = whatsOf(spelt),
@@ -121,7 +130,7 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   const fit = tests
       .flatMap((t) => whats.map((w) => ({ t, w })))
       .concat(whats.map((w) => ({ t: "", w })))
-      .find((q) => rest + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: "", w: least },
+      .find((q) => rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least },
     what = fit.w,
     seenTest = fit.t;
   if (!what && whats[0]) more.unshift(counts(g, n));
@@ -135,7 +144,16 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
         .startsWith(n1)
         ? ""
         : what;
-  if (r.tested && seenTest !== r.tested) more.unshift(cap(r.tested.replace(/^(?:We|I) tested /, "")));
+  // What is in view isn't said again behind the press.
+  const unsaid =
+    seenTest === r.tested
+      ? ""
+      : seenTest === chance && chance
+        ? test.slice(0, -chance.length)
+        : seenTest && test.startsWith(seenTest)
+          ? test.slice(seenTest.length)
+          : test;
+  if (/\w/.test(unsaid)) more.unshift(cap(unsaid.replace(/^[;.,\s]+|[;,\s]+$/g, "")));
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}${o.live ? " data-live" : ""}>
 <h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${over}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
@@ -143,6 +161,9 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
 <div class="gx-sr">${table(g)}</div></figure></div>`;
   return { html, drawings };
 }
+/** How a test that settled nothing is put. */
+const UNSURE =
+  /\b(?:could|may|might) (?:just |still |well |easily )?be (?:down to |due to |from )?(?:chance|luck)\b|\bnot (?:statistically )?significant\b|can(?:'|\u2019)t rule out (?:chance|luck)/i;
 /** Words in view: anything with a letter in it, but not a code such as R7, which is read as a number is. The numbers on a scale are left out, and so is the unit that ends a number, "335 ms": it is read as one thing. */
 export const countWords = (html: string) =>
   html

@@ -53,6 +53,8 @@ export type AiVersion = {
    * lib/exhbt/numbers.ts). Missing from any other, and nothing is then said of where a number came from.
    */
   numbers?: NumberSource[];
+  /** The one question for the person when no graph could be drawn from their files (decision 0046). */
+  graphQuestion?: string;
 };
 
 export const emptyAiVersion = (): AiVersion => ({ blocks: {}, unverified: {} });
@@ -78,6 +80,7 @@ export function readAiVersion(raw: string | null): AiVersion {
       ...(graphs.success ? { graphs: graphs.data } : {}),
       ...(drafted.success ? { drafted: drafted.data } : {}),
       ...(numbers.success ? { numbers: numbers.data } : {}),
+      ...(typeof v.graphQuestion === "string" ? { graphQuestion: v.graphQuestion } : {}),
     };
   } catch {
     return emptyAiVersion();

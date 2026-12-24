@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Page, PageSection } from "@/components/ui/Page";
 import { requireAdmin } from "@/lib/admin";
 import { folderSwitch } from "@/lib/folder-switch";
+import { graphsOn } from "@/lib/graphs-switch";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { storyOn } from "@/lib/story-switch";
 import { themesSwitch } from "@/lib/themes-switch-server";
@@ -62,6 +63,15 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     link: "Shape your exhbt",
     everyone: async () => tilesOn(),
     here: () => tryingOut("tiles"),
+  },
+  graphs: {
+    name: "New graphs",
+    line: "Draft a project from your files and it gets a graph of your own readings. You say it’s right before anyone else sees it.",
+    stays: "It shows while you’re logged in. A graph you say is right stays on your page, for your visitors too, after you turn this off.",
+    href: "/exhbts/new?start=draft",
+    link: "Draft a project",
+    everyone: async () => graphsOn(),
+    here: () => tryingOut("graphs"),
   },
 };
 

@@ -1,5 +1,5 @@
 import { wordsOf, type Word } from "./alike";
-import { headingUnit, normaliseUnit, squash, unitFactor } from "./num";
+import { headingUnit, isUnit, normaliseUnit, squash, unitFactor } from "./num";
 import type { Paper } from "./paper";
 import type { Cell } from "./plan";
 import { same } from "./said";
@@ -152,14 +152,14 @@ export function unitThere(tr: Trace[][], own: Map<Cell, string>, cells: (Cell | 
       all++;
       const p = t.hit.spot,
         up = p
-          ? [...p.heads, ...p.titles.slice(0, 1), ...(p.block ? [p.block] : [])].map((h) => headingUnit(h).unit ?? measured(h).unit).find(Boolean)
+          ? [...p.heads, ...p.titles.slice(0, 1), ...(p.block ? [p.block] : [])].map((h) => headingUnit(h).unit ?? measured(h).unit ?? opens(h)).find(Boolean)
           : undefined,
         u = own.get(c) ?? t.hit.w.unit ?? up;
       if (u) add(n, u);
     }
   const here = most(n, all);
   if (here) return here;
-  const col = column ? headingUnit(column).unit : undefined;
+  const col = column ? (headingUnit(column).unit ?? opens(column)) : undefined;
   if (col) return normaliseUnit(col);
   // "The 95th percentile fell from 1,207 ms to 296 ms": the write-up's words beside the numbers that are drawn. A round "5" is anybody's.
   const drawn = tr.flat().flatMap((t) => (t.hit && t.hit.w.text.replace(/\D/g, "").length > 2 ? [Math.abs(t.hit.w.v)] : [])),
@@ -179,13 +179,19 @@ export function unitThere(tr: Trace[][], own: Map<Cell, string>, cells: (Cell | 
 /** The answer's unit isn't the one beside the numbers: seconds over a column in ms. */
 export const otherUnit = (mine: string, there: string): boolean => {
   const a = normaliseUnit(mine),
-    b = normaliseUnit(there);
-  if (a === b) return false;
+    b = normaliseUnit(there),
+    known = (u: string) => isUnit(u) || /^(?:days?|weeks?|months?|years?)$/i.test(u);
+  if (a.toLowerCase() === b.toLowerCase() || a.replace(/s$/, "") === b.replace(/s$/, "")) return false;
   const f = unitFactor(b, a);
-  return f === null
-    ? /^(?:[£$€](?:k|m|bn)?|%|p|[munkµ]?s|min|h|days?|[munkµc]?m|km|[munkµ]?g|kg|[mc]?l|ml|°C|°F|K|[kM]?Pa|k?N|k?W|m?V|m?A|k?J|dB|k?Hz|mg\/l)$/.test(a) &&
-        /^(?:[£$€](?:k|m|bn)?|%|p|[munkµ]?s|min|h|days?|[munkµc]?m|km|[munkµ]?g|kg|[mc]?l|ml|°C|°F|K|[kM]?Pa|k?N|k?W|m?V|m?A|k?J|dB|k?Hz|mg\/l)$/.test(b)
-    : f !== 1;
+  return f === null ? known(a) && known(b) : f !== 1;
+};
+/** "Minutes waited", "Hours of sun": a heading that opens with its unit. */
+export const opens = (s: string): string | undefined => {
+  const w =
+    /^\s*(milliseconds|seconds|minutes|hours|days|weeks|months|years|millimetres|centimetres|metres|kilometres|grams|kilograms|pounds|pence|litres|millilitres)\b(?=\s+\S)/i.exec(
+      s,
+    )?.[1];
+  return w ? (unitIn(w)?.unit ?? w.toLowerCase()) : undefined;
 };
 
 /** Words that make a number a line to be held against. */

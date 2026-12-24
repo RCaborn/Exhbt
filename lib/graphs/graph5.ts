@@ -266,10 +266,12 @@ function better(
 }
 
 /** What the look put right among the names: what the numbers are, what runs along the bottom, what the limit is. Each one is marked for the person, like any it couldn't bear out. */
-function righted(p: Copied, look: Looked, misses: Misses, marked: string[], names: { name: string; there: string }[] = []): Copied {
+function righted(p: Copied, paper: Paper, look: Looked, misses: Misses, marked: string[], names: { name: string; there: string }[] = []): Copied {
   let q = p;
   const wrong = (what: string, s: Seen) => misses.push({ id: "words", what: `${what}: ${s.wrong || "the second look says it isn't true"}` }),
-    fits = (s: string, most: number) => !!s && s.split(" ").length <= most && s.length <= PLOT_LIMITS.nameChars * 2;
+    slots = new Slots(p, laid(p), paper),
+    /* A number nobody wrote is no mending. */ fits = (s: string, most: number) =>
+      !!s && s.split(" ").length <= most && s.length <= PLOT_LIMITS.nameChars * 2 && !slots.unsaid(s).length;
   if (look.measure?.answer === "false") {
     wrong("measure", look.measure);
     if (p.kind !== "cloud" && fits(look.measure.better, 14)) {
@@ -482,8 +484,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   }
   p = ofTheStep(p, a, paper);
   const look = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(p!, r.doubt)), null),
-    marked: string[] = r.doubt?.ours ? [r.doubt.ours] : [];
-  if (look) p = righted(p, look, misses, marked, r.doubt?.names);
+    marked: string[] = [...(r.doubt?.ours ? [r.doubt.ours] : []), ...(r.doubt?.loose ?? [])];
+  if (look) p = righted(p, paper, look, misses, marked, r.doubt?.names);
   if (p.limit?.loose && look?.limit?.answer !== "true") {
     misses.push({ id: "limit", what: `The limit ${p.limit.text} isn't drawn: nothing in the source calls it a limit.` });
     p = { ...p };

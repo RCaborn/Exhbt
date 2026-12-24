@@ -1,7 +1,8 @@
+import { layout } from "@/components/graphs/draw";
 import { sketch } from "@/components/graphs/draw/sketch";
 import { isProtected, type Chart } from "./exhbt/charts";
 import type { ExhbtDoc, SectionOf } from "./exhbt/blocks";
-import { GraphAskSchema, readRecipe, recipesIn, rightMark, rowsFileOf, withoutRecipe, type GraphAsk } from "./graph-recipe";
+import { GraphAskSchema, isSaid, plainLeft, readRecipe, recipesIn, rightMark, rowsFileOf, withoutRecipe, type GraphAsk } from "./graph-recipe";
 import { looseNumbers } from "./graph-words";
 import { markOf, protectedTwin, twinOf } from "./graph-twin";
 import { PLOT_LIMITS, PlotDataSchema, RecipeSchema, type PlotData, type Recipe } from "./graphs/recipe";
@@ -129,6 +130,8 @@ export function checkGraph(raw: unknown, rowsRaw?: unknown, { quotes, strict = f
     if (facts.size < bare.facts.length) bare.facts = bare.facts.filter((f) => facts.has(f.id));
     const used = kept && bare.form !== "few" ? onlyUsed(bare, kept) : undefined;
     const graph = { recipe: { ...read.graph.recipe, data: undefined }, data: used };
+    // Rows can pass every check and still leave nowhere to stand a mark.
+    if (/="[^"]*(?:NaN|Infinity)/.test(layout(graph, 320).svg)) return no("The graph can't be drawn.");
     return {
       ok: true,
       recipe: { ...bare, sketch: sketch(graph) },
@@ -178,7 +181,7 @@ const bareJson = (r: Recipe) => stableJson({ ...r, sketch: undefined });
 export function protectGraphs(doc: ExhbtDoc): ExhbtDoc {
   const at = (s: ExhbtDoc["sections"][number]) => s.kind === "graph" && !!(s.recipe || s.twin || s.other || s.ask || s.said !== undefined) && isProtected(s.chart);
   if (!doc.sections.some(at)) return doc;
-  return { ...doc, sections: doc.sections.map((s) => (s.kind === "graph" && at(s) ? withoutRecipe(s.recipe ? { ...s, chart: protectedTwin(s.chart, s.recipe) } : s) : s)) };
+  return { ...doc, sections: doc.sections.map((s) => (s.kind === "graph" && at(s) ? plainLeft(s, s.recipe ? protectedTwin(s.chart, s.recipe) : s.chart) : s)) };
 }
 
 /**
@@ -186,6 +189,7 @@ export function protectGraphs(doc: ExhbtDoc): ExhbtDoc {
  * recipe that doesn't hold up is taken out, its plain chart stays, and the rest of the save goes through.
  *
  *  - numbers protected: the recipe goes, so nothing of the rows is kept (protectGraphs);
+ *  - the recipe lost before anyone said the graph is right: its plain chart waits for the same yes (plainLeft);
  *  - the plain chart changed by hand since it was made (its mark no longer fits): the person's chart wins;
  *  - the same recipe as the one stored: the stored graph is kept, with nothing worked out again, so an autosave
  *    costs nothing;
@@ -204,7 +208,8 @@ export async function checkGraphs(
   rowsOf: (fileId: string) => Promise<unknown>,
 ): Promise<ExhbtDoc> {
   doc = protectGraphs(doc);
-  if (!doc.sections.some((s) => s.kind === "graph" && (s.recipe || s.twin))) return doc;
+  const looksAt = (s: SectionOf<"graph">) => !!(s.recipe || s.twin || s.said === "");
+  if (!doc.sections.some((s) => s.kind === "graph" && looksAt(s))) return doc;
   const before = (stored?.sections ?? []).flatMap((s) => (s.kind === "graph" && s.recipe ? [s] : []));
   const kept = new Map(before.flatMap((s) => recipesIn(s).flatMap((r) => (r.sketch ? [[bareJson(r), r] as const] : []))));
   /** The recipe checked, with its rows where they were, or null. */
@@ -217,16 +222,26 @@ export async function checkGraphs(
     console.error("graph recipe not kept", g.ok ? "its rows belong in a file" : g.why);
     return null;
   };
+  /** The yes a graph that was sent with none has: what the stored graph that says the same thing has, or nobody's. */
+  const saidOf = (r: Recipe) => {
+    const mark = rightMark(r), alike = before.find((b) => rightMark(b.recipe!) === mark);
+    return alike ? alike.said : "";
+  };
   const had = new Map((stored?.sections ?? []).flatMap((s) => (s.kind === "graph" && s.recipe?.sketch && s.twin ? [[bareJson(s.recipe), s] as const] : [])));
   const sections = await Promise.all(
     doc.sections.map(async (s) => {
-      if (s.kind !== "graph" || !(s.recipe || s.twin)) return s;
-      if (!s.recipe || (s.twin && s.twin !== markOf(s.chart))) return withoutRecipe(s);
+      if (s.kind !== "graph" || !looksAt(s)) return s;
+      if (!s.recipe) return plainLeft(s);
+      if (s.twin && s.twin !== markOf(s.chart)) return withoutRecipe(s);
       const same = had.get(bareJson(s.recipe)), fresh = same ? null : await check(s.recipe, s.ask?.quotes);
-      if (!same && !fresh) return withoutRecipe(s);
+      if (!same && !fresh) {
+        // The chart of a graph they had said is right is right still.
+        const known = before.some((b) => isSaid(b) && sameJson(b.chart, s.chart));
+        return known ? withoutRecipe(s) : plainLeft({ ...s, said: s.said ?? saidOf(s.recipe) });
+      }
       const base = same ?? graphSection(s.id, fresh!.g, fresh!.data);
       const known = s.other && kept.get(bareJson(s.other)), pair = !s.other || known ? null : await check(s.other, s.ask?.quotes), other = known ?? (pair && recipeKept(pair.g, pair.data));
-      const mark = rightMark(base.recipe!), alike = before.find((b) => rightMark(b.recipe!) === mark), said = s.said ?? (alike ? alike.said : "");
+      const said = s.said ?? saidOf(base.recipe!);
       const ask = s.ask || fresh?.g.look.length ? askOf(s.ask, fresh?.g.look) : same?.ask;
       return { id: s.id, kind: "graph" as const, chart: base.chart, recipe: base.recipe, twin: base.twin, ...(other ? { other } : {}), ...(said === undefined ? {} : { said }), ...(ask ? { ask } : {}) };
     }),

@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import { flowShown, FORMAT_LIMITS, FORMAT_RULES, FORMATS, formatOf, isFormat, isShown, shownSections, type Format, type Need } from "./formats";
 import { asChart, CHART_LIMITS, ChartSchema, chartIssues, chartTexts, isProtected, publicChart, untouchedChart, type Chart } from "./charts";
-import { GraphAskSchema, isSaid, publicRecipe, readRecipe, withoutOwn, withoutRecipe } from "../graph-recipe";
+import { GraphAskSchema, isSaid, publicRecipe, readRecipe, withoutOwn, withoutRecipe, type GraphExtras } from "../graph-recipe";
 import type { Recipe } from "../graphs/recipe";
 
 /**
@@ -208,7 +208,8 @@ export const FindingsSectionSchema = z.object({ id: SectionId, kind: z.literal("
  * The other three are the owner's alone, and publicDoc leaves them behind: `other` is the other graph of the pair
  * (every measurement, or the copied numbers), `said` is the mark of the graph the person said was right (isSaid,
  * lib/graph-recipe.ts), and `ask` is what the page asks about it. Until there is a yes, a visitor gets the project
- * as if the graph had never been made.
+ * as if the graph had never been made. A graph that loses its recipe while it waits leaves its chart waiting, with an
+ * empty `said` (plainLeft).
  */
 export const GraphSectionSchema = z.object({
   id: SectionId,
@@ -390,8 +391,12 @@ function withIds(sections: unknown[]): unknown[] {
     seen.add(id);
     const out: Record<string, unknown> = { ...s, id };
     if (out.kind === "graph" && isObject(out.chart)) out.chart = asChart(out.chart as Chart);
-    if (out.kind === "graph" && "recipe" in out && !readRecipe(out.recipe)) delete out.recipe;
-    if (out.kind === "graph" && !out.recipe) for (const k of ["twin", "other", "said", "ask"]) delete out[k];
+    if (out.kind === "graph" && "recipe" in out && !readRecipe(out.recipe)) {
+      if (!isSaid(out as GraphExtras)) out.said = "";
+      delete out.recipe;
+    }
+    // A chart left waiting for the person's yes keeps the two fields that say so.
+    if (out.kind === "graph" && !out.recipe) for (const k of out.said === "" ? ["other", "ask"] : ["twin", "other", "said", "ask"]) delete out[k];
     if (out.kind === "graph" && "other" in out && !readRecipe(out.other)) delete out.other;
     if (out.kind === "graph" && "said" in out && typeof out.said !== "string") out.said = "";
     if (out.kind === "graph" && "ask" in out && !GraphAskSchema.safeParse(out.ask).success) delete out.ask;
@@ -465,7 +470,7 @@ export const graphsLeft = (d: Pick<ExhbtDoc, "sections">): { id: string; index: 
  * publicDoc never writes either, so this is for a copy some other hand wrote. The same object comes back when it is clean.
  */
 export function liveDoc(d: ExhbtDoc): ExhbtDoc {
-  const sections = d.sections.flatMap((s): Section[] => (waits(s) ? [] : [s.kind === "graph" ? withoutOwn(s) : s]));
+  const sections = d.sections.flatMap((s): Section[] => (waits(s) ? [] : [s.kind !== "graph" ? s : isProtected(s.chart) ? withoutRecipe(s) : withoutOwn(s)]));
   return sections.length === d.sections.length && sections.every((s, i) => s === d.sections[i]) ? d : { ...d, sections };
 }
 

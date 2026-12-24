@@ -43,6 +43,7 @@ const WRITES = ["lib/ai/exhbt-draft.ts", "lib/ai/exhbt-rewrite.ts", "lib/ai/job-
 const COPIES = {
   "lib/ai/transcribe.ts": "copies a file's text word for word and adds nothing",
   "lib/ai/figure-pick.ts": "picks a figure and labels it: its caption may use only words and figures printed on the page. It writes alt text too, and was left out on purpose (decision 0041)",
+  "lib/ai/graph-plan.ts": "sends the graph engine's own rules word for word (decision 0046), as every test of them did. It copies numbers and writes a title and a note of a few words; the engine's rules say how, and the student says it's right before anyone else sees it",
 };
 
 /** file, rule, text, reason, the job that removes it. */
