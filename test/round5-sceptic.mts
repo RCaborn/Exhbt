@@ -3,6 +3,7 @@ import { linesOf } from "../look5";
 import { copied } from "../copied";
 import { otherUnit } from "../held";
 import { end, is } from "./ok";
+import { fill } from "../draw/text";
 /** What the last reviewers got past the checks: another number of the write-up as a row's value, the other table's rows, a unit nobody measured in, and a made-up number in the second look's own words. */
 type Row = [string, string];
 const T = (name: string, s: string) => ({ name, bytes: new TextEncoder().encode(s) });
@@ -38,7 +39,20 @@ for (const [head, said, unit] of [["Used (kWh)", "Energy used, Wh", "kWh"], ["Us
   const { paper } = await planOf([T("report.md", "I compared three things, and A had the least."), T("t.csv", `Thing,${head}\nA,2.4\nB,3.1\nC,5.2\n`)]); paper.looks = true; const d = graphOf(paper.m, paper, answer([["A", "2.4"], ["B", "3.1"], ["C", "5.2"]], { measure: said, title: "A had the least", strong: ["A"], rowIs: "thing", rowsAre: "things" })), got = values(d); is(`${head} called ${said}: in ${unit}`, got.unit === unit && !/hour|second/i.test(got.name), JSON.stringify(got));
 }
 {
-  const paper = await desks(), d = graphOf(paper.m, paper, answer(RIGHT, { measure: "Hours waited", title: "People waited 4 hours at the west desk" })), r = (d.show === "every" ? d.every : d.plain)?.recipe; is("a title that says hours over minutes isn't printed", !!r && !/hour/i.test(`${r.title} ${JSON.stringify(r.facts.map((f) => f.text))} ${JSON.stringify(r.names)}`), JSON.stringify([r?.title, r?.facts.map((f) => f.text), r?.names, d.questions]));
+  const paper = await desks(false), says = (o: Partial<Answer>) => { const d = graphOf(paper.m, paper, answer(RIGHT, o)), r = (d.show === "every" ? d.every : d.plain)?.recipe; return { t: r ? fill(r.title, r) : "", note: r?.note ? fill(r.note, r) : "", tested: r?.tested ? fill(r.tested, r) : "", asks: d.questions }; };
+  for (const [measure, title] of [["Hours waited", "People waited 4 hours at the west desk"], ["Minutes waited", "People waited 4 hours at the west desk"], ["Wait, seconds", "The west desk took 4 seconds"], ["Minutes waited", "The west desk took four hours"], ["Minutes waited", "The west desk took only 4 days"]] as const) { const q = says({ measure, title }); is(`"${title}" over minutes isn't printed, and the person is asked`, !!q.t && !/hour|second|day/i.test(q.t) && q.asks.length > 0, JSON.stringify(q)); }
+  for (const title of ["The west desk took 4 minutes", "The west desk took only 4 min", "The west desk took four minutes", "The west desk was quickest, at 4"]) { const q = says({ title }); is(`"${title}" stands`, q.t === title, JSON.stringify(q)); }
+  { const { paper } = await planOf([T("report.md", WORDS.replace("at 4 minutes", "at 3 minutes")), T("queues.csv", CSV.replace("West,4", "West,3"))]); paper.looks = false; const d = graphOf(paper.m, paper, answer([["West", "3"], ["East", "9"], ["Main", "12"]], { title: "The west desk took 3 hours" })), r = (d.show === "every" ? d.every : d.plain)?.recipe; is("three hours isn't three desks", !!r && !/hour/i.test(fill(r.title, r)), r && fill(r.title, r)); }
+  const told = await (async () => { const { paper } = await planOf([T("report.md", `${WORDS} The desk had opened 4 hours before.`), T("queues.csv", CSV)]); paper.looks = false; return paper; })(), g = graphOf(told.m, told, answer(RIGHT, { title: "The west desk opened 4 hours before" })), r = (g.show === "every" ? g.every : g.plain)?.recipe; is("hours the write-up does say are left alone", !g.misses.some((m) => /4 hours/.test(m.what)), JSON.stringify([r && fill(r.title, r), g.misses]));
+}
+
+/* ---------------- a note and a test line that nobody read a second time ---------------- */
+{
+  const paper = await desks(), r = (o: Partial<ReturnType<typeof answer>>) => { const d = graphOf(paper.m, paper, answer(RIGHT, o)), q = (d.show === "every" ? d.every : d.plain)!.recipe; return { note: q.note ? fill(q.note, q) : "", tested: q.tested ? fill(q.tested, q) : "" }; };
+  for (const text of ["closed for a fire drill", "short of staff", "next to the lift", "open for 2 hours", "busy in June"]) is(`a note nobody wrote isn't printed: "${text}"`, r({ note: { text, on: "Main", at: "" } }).note === "", r({ note: { text, on: "Main", at: "" } }).note);
+  for (const text of ["people waited longest here", "12 minutes at the main desk"]) is(`a note in the write-up's own words stands: "${text}"`, r({ note: { text, on: "Main", at: "" } }).note !== "", JSON.stringify(graphOf(paper.m, paper, answer(RIGHT, { note: { text, on: "Main", at: "" } })).misses));
+  for (const tested of ["30 desks timed over a year", "12 people timed the desks", "four weeks in March", "timed in May", "each desk timed for a year", "30 desks timed in March", "timed for 9 weeks"]) is(`a test line nobody wrote isn't printed: "${tested}"`, r({ tested }).tested === "", r({ tested }).tested);
+  for (const tested of ["30 people helped", "three desks timed for one week in March", "timed for one week", "one week in March, 30 people helped", "3 desks, one week"]) is(`one in the write-up's own words stands: "${tested}"`, r({ tested }).tested !== "", JSON.stringify(graphOf(paper.m, paper, answer(RIGHT, { tested })).misses));
 }
 
 /* ---------------- what the second look puts right ---------------- */
