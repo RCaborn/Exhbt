@@ -102,6 +102,26 @@ export const frame = (page: Page, id: string): Locator => page.locator(`${READY}
 
 /** A page item's grip. */
 export const grip = (page: Page, id: string): Locator => frame(page, id).locator("[data-grip]");
+/**
+ * Where a section's grip is, once it has come to rest. The toolbars are placed again on the frame after the page scrolls, and a
+ * hover can scroll it once more (Playwright's second try puts what it hovers at the foot of the window). A box read at once may
+ * be where the grip was a frame ago, with a graph there now, and a press on a graph opens its sheet.
+ */
+export const gripBox = (page: Page, id: string) =>
+  grip(page, id).evaluate(async (el) => {
+    const at = () => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    let was = at(), still = 0;
+    while (still < 2) {
+      await new Promise((done) => requestAnimationFrame(done));
+      const now = at();
+      still = now.x === was.x && now.y === was.y ? still + 1 : 0;
+      was = now;
+    }
+    return was;
+  });
 
 /**
  * Chooses every word of the field that has the cursor. With a keyboard that is Control+A, or Command+A on

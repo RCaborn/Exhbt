@@ -4,7 +4,7 @@ import type { F } from "./facts";
 import { has, type Table } from "./table";
 import { aside } from "./beside";
 import { count } from "./claims";
-import { plainName } from "./num";
+import { esc, plainName, plainNumber } from "./num";
 import { many } from "./reader";
 
 /**
@@ -42,7 +42,7 @@ export function overcounts(m: Settled, v: View, tested: string): string | null {
   const t: Table | undefined = tableOf(m, v.table);
   if (!t || t.holds || t.summary || t.turned || t.rowName === "row" || !["marks", "nothing", "cloud", "tail"].includes(v.form)) return null;
   const row = t.rowName.toLowerCase(),
-    said = new RegExp(`\\b(\\d[\\d,]*|[a-z]+(?:-[a-z]+)?) (?:[a-z]+ )?(?:${row}|${many(row)})\\b`, "i").exec(tested),
+    said = new RegExp(`\\b(\\d[\\d,]*|[a-z]+(?:-[a-z]+)?) (?:[a-z]+ )?(?:${esc(row)}|${esc(many(row))})\\b`, "i").exec(tested),
     n = said ? count(said[1]) : undefined;
   if (n === undefined) return null;
   const use = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i]),
@@ -104,7 +104,7 @@ function elsewhere(m: Settled, v: View, title: string): string | null {
             new RegExp(`(?<![\\d.,])${from.replace(/\W/g, "\\$&")}(?![\\d.]\\d|\\d).*(?<![\\d.,])${to.replace(/\W/g, "\\$&")}(?![\\d.]\\d|\\d)`).test(s.text),
         )
       )
-        return `${who.charAt(0).toUpperCase()}${who.slice(1)} went from ${from} to ${to}${c.unit ? "" : ` ${name}`}`;
+        return `${who.charAt(0).toUpperCase()}${who.slice(1)} went from ${plainNumber(c.num[is[0]!]!, c.dp)} to ${plainNumber(c.num[is.at(-1)!]!, c.dp)}${c.unit ? "" : ` ${name}`}`;
     }
   }
   return null;

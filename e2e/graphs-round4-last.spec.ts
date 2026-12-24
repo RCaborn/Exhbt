@@ -9,7 +9,7 @@ import { isLeast } from "../lib/graphs/text";
 import { is } from "./graphs";
 
 /** The last mends of round four: a row of units, a side question, what a fallen-back graph may carry, names that follow their column, and many names beside a narrow graph. */
-test("round4-last", async () => {
+test("the last mends of round four", async () => {
   const enc = (t: string) => new TextEncoder().encode(t);
   const read = async (report: string, csv?: string): Promise<Settled> =>
     settle(await readAll([...(csv ? [{ name: "data.csv", bytes: enc(csv) }] : []), { name: "report.md", bytes: enc(report) }]));
@@ -82,9 +82,10 @@ P9 Gravel pit far end,3.1,0.05,0.06,0.05,0.07,0.08,0.08
       ["P4 Quarry Lane bottom", "P9 Gravel pit far end", "P2 Church green east"].every((q) => laptop!.join(" ").includes(q)),
       laptop!.join(" / "),
     );
+    // Round 5: a code stands for a name only when no full name fits. On a phone all nine fit on two rows each.
     is(
-      "too narrow for nine names, each quiet line has its code",
-      ["P2", "P4", "P6", "P9"].every((c) => phone!.includes(c)),
+      "on a phone every pond still has its name whole",
+      ["P4 Quarry Lane bottom", "P9 Gravel pit far end", "P2 Church green east"].every((q) => phone!.join(" ").includes(q)),
       phone!.join(" / "),
     );
   }

@@ -1,0 +1,250 @@
+{
+ "stall": "Crumb Club",
+ "currency": "GBP",
+ "days": [
+  {
+   "date": "Thu 16 Jan",
+   "week": 1,
+   "takings": "£244"
+  },
+  {
+   "date": "Fri 17 Jan",
+   "week": 1,
+   "takings": "£322"
+  },
+  {
+   "date": "Sat 18 Jan",
+   "week": 1,
+   "takings": "£742"
+  },
+  {
+   "date": "Sun 19 Jan",
+   "week": 1,
+   "takings": "£343"
+  },
+  {
+   "date": "Thu 23 Jan",
+   "week": 2,
+   "takings": "£253"
+  },
+  {
+   "date": "Fri 24 Jan",
+   "week": 2,
+   "takings": "£355"
+  },
+  {
+   "date": "Sat 25 Jan",
+   "week": 2,
+   "takings": "£836"
+  },
+  {
+   "date": "Sun 26 Jan",
+   "week": 2,
+   "takings": "£400"
+  },
+  {
+   "date": "Thu 30 Jan",
+   "week": 3,
+   "takings": "£162"
+  },
+  {
+   "date": "Fri 31 Jan",
+   "week": 3,
+   "takings": "£207"
+  },
+  {
+   "date": "Sat 01 Feb",
+   "week": 3,
+   "takings": "£339",
+   "note": "street shut for gas works"
+  },
+  {
+   "date": "Sun 02 Feb",
+   "week": 3,
+   "takings": "£251"
+  },
+  {
+   "date": "Thu 06 Feb",
+   "week": 4,
+   "takings": "£149"
+  },
+  {
+   "date": "Fri 07 Feb",
+   "week": 4,
+   "takings": "£226"
+  },
+  {
+   "date": "Sat 08 Feb",
+   "week": 4,
+   "takings": "£492"
+  },
+  {
+   "date": "Sun 09 Feb",
+   "week": 4,
+   "takings": "closed",
+   "note": "closed, storm warning"
+  },
+  {
+   "date": "Thu 13 Feb",
+   "week": 5,
+   "takings": "£252"
+  },
+  {
+   "date": "Fri 14 Feb",
+   "week": 5,
+   "takings": "£355"
+  },
+  {
+   "date": "Sat 15 Feb",
+   "week": 5,
+   "takings": "£663"
+  },
+  {
+   "date": "Sun 16 Feb",
+   "week": 5,
+   "takings": "£362"
+  },
+  {
+   "date": "Thu 20 Feb",
+   "week": 6,
+   "takings": "£302"
+  },
+  {
+   "date": "Fri 21 Feb",
+   "week": 6,
+   "takings": "£385"
+  },
+  {
+   "date": "Sat 22 Feb",
+   "week": 6,
+   "takings": "£737"
+  },
+  {
+   "date": "Sun 23 Feb",
+   "week": 6,
+   "takings": "£425"
+  },
+  {
+   "date": "Thu 27 Feb",
+   "week": 7,
+   "takings": "£314"
+  },
+  {
+   "date": "Fri 28 Feb",
+   "week": 7,
+   "takings": "£450"
+  },
+  {
+   "date": "Sat 01 Mar",
+   "week": 7,
+   "takings": "£912"
+  },
+  {
+   "date": "Sun 02 Mar",
+   "week": 7,
+   "takings": "£448"
+  },
+  {
+   "date": "Thu 06 Mar",
+   "week": 8,
+   "takings": "£266"
+  },
+  {
+   "date": "Fri 07 Mar",
+   "week": 8,
+   "takings": "£357"
+  },
+  {
+   "date": "Sat 08 Mar",
+   "week": 8,
+   "takings": "£787"
+  },
+  {
+   "date": "Sun 09 Mar",
+   "week": 8,
+   "takings": "£420"
+  },
+  {
+   "date": "Thu 13 Mar",
+   "week": 9,
+   "takings": "£307"
+  },
+  {
+   "date": "Fri 14 Mar",
+   "week": 9,
+   "takings": "£461"
+  },
+  {
+   "date": "Sat 15 Mar",
+   "week": 9,
+   "takings": "£942"
+  },
+  {
+   "date": "Sun 16 Mar",
+   "week": 9,
+   "takings": "£484"
+  },
+  {
+   "date": "Thu 20 Mar",
+   "week": 10,
+   "takings": "£270"
+  },
+  {
+   "date": "Fri 21 Mar",
+   "week": 10,
+   "takings": "£306"
+  },
+  {
+   "date": "Sat 22 Mar",
+   "week": 10,
+   "takings": "£850"
+  },
+  {
+   "date": "Sun 23 Mar",
+   "week": 10,
+   "takings": "£328"
+  },
+  {
+   "date": "Thu 27 Mar",
+   "week": 11,
+   "takings": "£308"
+  },
+  {
+   "date": "Fri 28 Mar",
+   "week": 11,
+   "takings": "£444"
+  },
+  {
+   "date": "Sat 29 Mar",
+   "week": 11,
+   "takings": "£1,049",
+   "note": "rugby home game"
+  },
+  {
+   "date": "Sun 30 Mar",
+   "week": 11,
+   "takings": "£531"
+  },
+  {
+   "date": "Thu 03 Apr",
+   "week": 12,
+   "takings": "£334"
+  },
+  {
+   "date": "Fri 04 Apr",
+   "week": 12,
+   "takings": "£503"
+  },
+  {
+   "date": "Sat 05 Apr",
+   "week": 12,
+   "takings": "£1,035"
+  },
+  {
+   "date": "Sun 06 Apr",
+   "week": 12,
+   "takings": "£487"
+  }
+ ],
+ "exported": "14/04/2025"
+}

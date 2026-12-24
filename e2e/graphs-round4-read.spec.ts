@@ -42,6 +42,8 @@ test("nothing a student wrote is lost without a word, and each page says what on
   };
   const words = (html: string) => [...html.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)].map((q) => q[1]!.replace(/<[^>]+>/g, ""));
   const each = (page: string) => /(\d[\d,]* [^.]*?(?:each)\.)/.exec(page)?.[1] ?? "";
+  /** Round 5: a count the page already makes plain isn't printed, so it is read from what a screen reader hears. */
+  const heard = (wide: string) => each(/aria-label="([^"]*)"/.exec(wide)?.[1] ?? "");
   const T = (m: Settled, i = 0) => m.tables[i]!;
 
   /* ---------- a heading one name short ---------- */
@@ -58,7 +60,7 @@ test("nothing a student wrote is lost without a word, and each page says what on
     );
     is("the names column is named from the words over the table", t.cols[0]!.name === "Session", t.cols[0]!.name);
     const q = draw(m, { form: "time", x: "", y: ["May", "June", "July"], title: "The dawn session grew most" });
-    is("its page counts sessions", /^4 sessions, one line each/.test(each(q.page)), each(q.page));
+    is("its page counts sessions", /^4 sessions, one line each/.test(heard(q.wide)), heard(q.wide));
     is(
       "and prints the months",
       ["May", "Jun", "Jul"].every((w) => words(q.wide).some((v) => v.startsWith(w))),
@@ -299,8 +301,8 @@ test("nothing a student wrote is lost without a word, and each page says what on
       q = draw(m, { y: [a, b], title: "Every table waited less" });
     is(
       `${a} and ${b} are a line for each row`,
-      q.r?.small === "pair" && /^5 tables, one line each/.test(each(q.page)),
-      `${q.r?.form}/${q.r?.small} ${each(q.page)} ${JSON.stringify(q.o.misses)}`,
+      q.r?.small === "pair" && /^5 tables, one line each/.test(heard(q.wide)),
+      `${q.r?.form}/${q.r?.small} ${heard(q.wide)} ${JSON.stringify(q.o.misses)}`,
     );
   }
   {
@@ -408,8 +410,8 @@ test("nothing a student wrote is lost without a word, and each page says what on
       q = draw(m, { form: "time", x: "Quarter", y: ["Sales (£)"], by: "Stand", title: "Cakes sold most" });
     is(
       "a list with a row for each stand and quarter is a line for each stand",
-      q.r?.small === "run" && /^3 stands, one line each/.test(each(q.page)),
-      `${q.r?.form} ${each(q.page)}`,
+      q.r?.small === "run" && /^3 stands, one line each/.test(heard(q.wide)),
+      `${q.r?.form} ${heard(q.wide)}`,
     );
   }
   {

@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import { flowShown, FORMAT_LIMITS, FORMAT_RULES, FORMATS, formatOf, isFormat, isShown, shownSections, type Format, type Need } from "./formats";
 import { asChart, CHART_LIMITS, ChartSchema, chartIssues, chartTexts, isProtected, publicChart, untouchedChart, type Chart } from "./charts";
-import { publicRecipe, readRecipe, withoutRecipe } from "../graph-recipe";
+import { GraphAskSchema, isSaid, publicRecipe, readRecipe, withoutOwn, withoutRecipe, type GraphExtras } from "../graph-recipe";
 import type { Recipe } from "../graphs/recipe";
 
 /**
@@ -204,6 +204,12 @@ export const FindingsSectionSchema = z.object({ id: SectionId, kind: z.literal("
  * graph made that way. `chart` is then its plain twin, built by code from the same numbers (lib/graph-twin.ts), and
  * `twin` is that chart's mark: a chart that no longer matches it was changed by hand, and wins. A recipe this copy
  * of the code can't read is dropped and the chart draws.
+ *
+ * The other three are the owner's alone, and publicDoc leaves them behind: `other` is the other graph of the pair
+ * (every measurement, or the copied numbers), `said` is the mark of the graph the person said was right (isSaid,
+ * lib/graph-recipe.ts), and `ask` is what the page asks about it. Until there is a yes, a visitor gets the project
+ * as if the graph had never been made. A graph that loses its recipe while it waits leaves its chart waiting, with an
+ * empty `said` (plainLeft).
  */
 export const GraphSectionSchema = z.object({
   id: SectionId,
@@ -211,6 +217,9 @@ export const GraphSectionSchema = z.object({
   chart: ChartSchema,
   recipe: z.custom<Recipe>((v) => readRecipe(v) !== undefined).optional().catch(undefined),
   twin: z.string().optional().catch(undefined),
+  other: z.custom<Recipe>((v) => readRecipe(v) !== undefined).optional().catch(undefined),
+  said: z.string().max(40).optional().catch(""),
+  ask: GraphAskSchema.optional().catch(undefined),
 });
 /** Where a picked figure sits on its page: fractions of the page's width and height, from the top left. */
 export const FigureBoxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() });
@@ -382,8 +391,15 @@ function withIds(sections: unknown[]): unknown[] {
     seen.add(id);
     const out: Record<string, unknown> = { ...s, id };
     if (out.kind === "graph" && isObject(out.chart)) out.chart = asChart(out.chart as Chart);
-    if (out.kind === "graph" && "recipe" in out && !readRecipe(out.recipe)) delete out.recipe;
-    if (out.kind === "graph" && "twin" in out && !out.recipe) delete out.twin;
+    if (out.kind === "graph" && "recipe" in out && !readRecipe(out.recipe)) {
+      if (!isSaid(out as GraphExtras)) out.said = "";
+      delete out.recipe;
+    }
+    // A chart left waiting for the person's yes keeps the two fields that say so.
+    if (out.kind === "graph" && !out.recipe) for (const k of out.said === "" ? ["other", "ask"] : ["twin", "other", "said", "ask"]) delete out[k];
+    if (out.kind === "graph" && "other" in out && !readRecipe(out.other)) delete out.other;
+    if (out.kind === "graph" && "said" in out && typeof out.said !== "string") out.said = "";
+    if (out.kind === "graph" && "ask" in out && !GraphAskSchema.safeParse(out.ask).success) delete out.ask;
     // Formatting kept beside a plain string (decision 0032) is read only while it spells that string, and has some formatting in it.
     const beside = BESIDE[String(out.kind)];
     if (beside && beside[1] in out && !spells(out[beside[1]], out[beside[0]])) delete out[beside[1]];
@@ -444,6 +460,20 @@ export const sectionsOf = <K extends SectionKind>(d: Pick<ExhbtDoc, "sections">,
   d.sections.filter((s): s is SectionOf<K> => s.kind === kind);
 /** The findings bullets, or none when there's no findings section. */
 export const findingsOf = (d: Pick<ExhbtDoc, "sections">): RichText[] => sectionsOf(d, "findings")[0]?.items ?? [];
+/** Whether a section is a graph the person hasn't said is right yet. One whose numbers are protected is only its index, and nobody is asked about it. */
+const waits = (s: Section): boolean => s.kind === "graph" && !isProtected(s.chart) && !isSaid(s);
+/** The graphs waiting for the person's yes, with each one's place in the doc's sections. Publishing goes ahead without them, and names them. */
+export const graphsLeft = (d: Pick<ExhbtDoc, "sections">): { id: string; index: number; title: string }[] =>
+  d.sections.flatMap((s, index) => (s.kind === "graph" && waits(s) ? [{ id: s.id, index, title: s.chart.title }] : []));
+/**
+ * The published copy as it may leave a store: no graph that is still waiting, and nothing that is the owner's alone.
+ * publicDoc never writes either, so this is for a copy some other hand wrote. The same object comes back when it is clean.
+ */
+export function liveDoc(d: ExhbtDoc): ExhbtDoc {
+  const sections = d.sections.flatMap((s): Section[] => (waits(s) ? [] : [s.kind !== "graph" ? s : isProtected(s.chart) ? withoutRecipe(s) : withoutOwn(s)]));
+  return sections.length === d.sections.length && sections.every((s, i) => s === d.sections[i]) ? d : { ...d, sections };
+}
+
 /** Every graph, in page order. */
 export const chartsOf = (d: Pick<ExhbtDoc, "sections">): Chart[] => sectionsOf(d, "graph").map((s) => s.chart);
 /** Every image, in page order. */
@@ -792,7 +822,9 @@ export function validateForPublish(d: ExhbtDoc): Issue[] {
 
   httpsOnly(doc.gap, "gap");
   // A title alone is not a page. Reported at the context line, which is empty whenever this arises.
-  need(hasBody(doc), "gap", "Add something besides the title: a line of context here, or a section below.");
+  // A graph still waiting for the person's yes stays behind, so it holds nothing up and is nothing on the page.
+  const goes = liveDoc(doc);
+  need(hasBody(goes), "gap", "Add something besides the title: a line of context here, or a section below.");
 
   // A flowchart taken off the page (decision 0027) is kept, not checked. A box with no words is not drawn.
   if (flowShown(doc)) {
@@ -835,7 +867,7 @@ export function validateForPublish(d: ExhbtDoc): Issue[] {
         s.items.forEach((f, i) => httpsOnly(f, `${p}.items.${i}`));
         break;
       case "graph":
-        out.push(...chartIssues(s.chart, `${p}.chart`));
+        if (!waits(s)) out.push(...chartIssues(s.chart, `${p}.chart`));
         break;
       case "image":
         // A figure picked from their upload may not be theirs to share (decision 0017).
@@ -869,7 +901,7 @@ export function validateForPublish(d: ExhbtDoc): Issue[] {
 
   if (doc.evidence?.kind === "link") need(safeHref(doc.evidence.href) !== null, "evidence", "Use a full https:// link to the work.");
 
-  need(wordCount(doc) <= L.totalWords, "", `Keep the whole write-up to ${L.totalWords} words (it's ${wordCount(doc)}).`);
+  need(wordCount(goes) <= L.totalWords, "", `Keep the whole write-up to ${L.totalWords} words (it's ${wordCount(goes)}).`);
   return out;
 }
 
@@ -887,7 +919,7 @@ export function suggestionsFor(d: ExhbtDoc): Issue[] {
   const doc = parsed.data;
   const F = formatOf(doc);
   const L = formatLimits(F);
-  const drawn = (s: ContentSection) => !isBlank(s);
+  const drawn = (s: ContentSection) => !isBlank(s) && !waits(s);
   const out: Issue[] = FORMAT_RULES[F].needs.filter((n) => !needMet(doc, n, drawn)).map((n) => ({ path: n.need === "myRole" ? "myRole" : "sections", message: n.message }));
   const boxes = flowShown(doc) ? filledFlow(doc.flow).length : 0;
   if (boxes > 0 && boxes < L.flow.min) out.push({ path: "flow", message: `Most flowcharts have at least ${L.flow.min} boxes. Add another if it helps.` });
@@ -935,6 +967,8 @@ export function publicDoc(raw: ExhbtDoc): ExhbtDoc {
     if (!isShown(d, s) || isBlank(s)) return [];
     switch (s.kind) {
       case "graph": {
+        // Nobody has said this one is right: the page is the one it would be if the graph had never been made.
+        if (waits(s)) return [];
         // A graph whose numbers are protected is today's chart and nothing else: no row, row name or column goes live.
         const shown = { ...withoutRecipe(s), chart: publicChart(s.chart) };
         return [s.recipe && !isProtected(s.chart) ? { ...shown, recipe: publicRecipe(s.recipe) } : shown];

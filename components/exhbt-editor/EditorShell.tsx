@@ -29,6 +29,7 @@ import { createFiles, FilesContext, useFiles, useFilesController, useImageUrls, 
 import { ChartSheet } from "./figures/ChartSheet";
 import { DraftedGraph } from "./figures/DraftedGraph";
 import { FigureSheet } from "./figures/FigureSheet";
+import { GraphArriving } from "./figures/GraphArriving";
 import { focusNowhere, useFrameLetsGo } from "./focus";
 import { PageCtxContext } from "./Frame";
 import { CANVAS, LOOK_GROUND } from "./geometry";
@@ -267,6 +268,7 @@ function StatusLine() {
       <p role="status" className={`xe-status-line${files.status ? " glass-ink" : ""}`}>
         {files.status}
       </p>
+      <GraphArriving />
       {error && (
         <p role="alert" className="xe-status-error">
           {error}

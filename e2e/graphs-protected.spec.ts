@@ -3,8 +3,9 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { emptyDoc, normaliseDoc, text, validateForPublish, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { checkGraph, graphSection } from "../lib/graph-check";
+import { isSaid, sayRight } from "../lib/graph-recipe";
 import { choose, readAll, settle } from "../lib/graphs";
-import { graph, openFigures, publish, waitEditor } from "./editor";
+import { graph, publish, waitEditor } from "./editor";
 import { asShown } from "./fixtures/graphs/cases/shown";
 import { dirs, filesOf, FIXTURES } from "./graphs";
 
@@ -61,8 +62,11 @@ test("protected, a graph from someone's rows leaves none of them on the public p
   expect((await page.request.get(address)).status()).toBe(200);
 
   // Protected in the graph card, and published.
-  await openFigures(page, 1);
-  await graph(page, 1).getByLabel("Protect the real numbers").selectOption("index");
+  await page.getByRole("button", { name: "Edit graph: Graph 1" }).click();
+  const sheet = page.locator('dialog[data-sheet="chart"]');
+  await sheet.locator("summary", { hasText: "Protect the real numbers" }).click();
+  await sheet.getByRole("button", { name: "Show an index from 100" }).click();
+  await expect(graph(page, 1).getByLabel("Protect the real numbers")).toHaveValue("index");
   await publish(page, { changes: true });
 
   const copies = (await (await page.request.get(`/dev/parity?id=${id}`)).json()) as { working: unknown; published: unknown };
@@ -94,4 +98,57 @@ test("protected, a graph from someone's rows leaves none of them on the public p
   }
   // The rows that were kept in a file went when the graph was protected, so its address opens nothing.
   expect((await page.request.get(address)).status()).toBe(404);
+});
+
+test("published before the person has said the graph is right, the page is the one it would be without it", async ({ page }) => {
+  test.setTimeout(240_000);
+  const small = await sample("08"), other = await sample("03");
+  const base: ExhbtDoc = {
+    ...emptyDoc(),
+    title: "Did the stamp card help?",
+    gap: text("Takings were flat. Would a stamp card help?"),
+    sections: [{ id: "findings", kind: "findings", items: [text("Takings rose."), text("The two hot weeks were left out.")] }],
+  };
+  const username = `yes${Date.now()}`, email = `${username}@example.com`, asked = "Were the hot weeks right to leave out?";
+  const seed = async (slug: string, doc: ExhbtDoc, working = doc) => {
+    const res = await page.request.post("/dev/parity", { data: { username, slug, doc, working, plan: "premium" } });
+    expect(res.status(), await res.text()).toBe(200);
+    return ((await res.json()) as { id: string }).id;
+  };
+  const id = await seed("card", base);
+  await page.goto(`/auth/dev?email=${email}&next=/exhbts/${id}/edit`);
+  await waitEditor(page);
+  // With the switch off, only a project that has one of these graphs may be sent another.
+  const c = checkGraph(small.recipe, small.data);
+  if (!c.ok || !c.rows) throw new Error("the sample isn't kept");
+  const again = await seed("card", base, { ...base, sections: [...base.sections, graphSection("graph-1", c, { in: c.rows })] });
+  const res = await page.request.post(`/api/exhbts/${again}/graph`, { data: { sectionId: "graph-1", recipe: small.recipe, rows: small.data, other: other.recipe, otherRows: other.data, ask: { questions: [asked], marked: ["stamp card"] } } });
+  expect(res.status(), await res.text()).toBe(200);
+  const section = ((await res.json()) as { section: ExhbtDoc["sections"][number] }).section;
+  if (section.kind !== "graph") throw new Error("not a graph");
+  expect(isSaid(section)).toBe(false);
+  expect(section.other).toBeDefined();
+
+  const live = async (graph: typeof section) => {
+    const made = await seed("card", base, { ...base, sections: [...base.sections, graph] });
+    await page.goto(`/exhbts/${made}/edit`);
+    await waitEditor(page);
+    await publish(page, { changes: true });
+    const { published } = (await (await page.request.get(`/dev/parity?id=${made}`)).json()) as { published: ExhbtDoc };
+    const sent = [`/p/${username}/card`, `/p/${username}`].flatMap((path) => [page.request.get(path), page.request.get(path, { headers: { RSC: "1" } })]);
+    return { published, sent: (await Promise.all((await Promise.all(sent)).map((r) => r.text()))).join("\n") };
+  };
+  const secret = [asked, "cube_results", "\"said\"", "\"other\"", "\"ask\"", "\\\"said\\\"", "\\\"other\\\"", "\\\"ask\\\""];
+  const waiting = await live(section);
+  expect(normaliseDoc(waiting.published).sections.map((s) => s.kind)).toEqual(["findings"]);
+  for (const s of [...secret, "cafe_takings", section.chart.title]) expect(waiting.sent.includes(s), s).toBe(false);
+  await page.goto(`/p/${username}/card`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("figure")).toHaveCount(0);
+
+  const said = await live(sayRight(section));
+  expect(normaliseDoc(said.published).sections.map((s) => s.kind)).toEqual(["findings", "graph"]);
+  for (const s of secret) expect(said.sent.includes(s), s).toBe(false);
+  await page.goto(`/p/${username}/card`);
+  await expect(page.locator("figure")).toHaveCount(1);
 });

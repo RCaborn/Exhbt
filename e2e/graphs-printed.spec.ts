@@ -251,7 +251,8 @@ test("every number a graph prints is worked out again from its rows", async () =
     // 2. Every number printed, on a laptop and on a phone, each as its own page.
     for (const wide of [720, 340]) {
       const h = figure(g, [wide], { id: "p" }).html.split('<div class="gx-sr">')[0]!,
-        dots = sum([...new Set([...h.matchAll(/<path id="[^"]*" d="([^"]*)"/g)].map((q) => q[1]!))].map((q) => (q.match(/h\.01/g) ?? []).length));
+        marked = [...new Set([...h.matchAll(/<path id="[^"]*" d="([^"]*)"/g)].map((q) => q[1]!))].map((q) => (q.match(/h\.01/g) ?? []).length),
+        dots = [sum(marked), sum(marked.filter((n) => n > 1))]; // A lone mark may be the one that stands beside a set's name.
       const lines = [...h.matchAll(/<text class="([^"]*)"[^>]*>([\s\S]*?)<\/text>/g)].filter((q) => !/gx-tk/.test(q[1]!)).map((q) => plain(q[2]!)),
         rest = plain(h.replace(/<svg[\s\S]*?<\/svg>/g, " ").replace(/<ul>[\s\S]*?<\/ul>/g, " ")),
         more = [...h.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((q) => plain(q[1]!));
@@ -318,7 +319,9 @@ test("every number a graph prints is worked out again from its rows", async () =
               ((r.from.part ?? "").includes(text) ? "the source" : undefined) ??
               // How many of the rows are drawn is counted off the drawing.
               (/chosen evenly/.test(t) &&
-              (v === dots || (/of each set|Each set shows/.test(t) && v * (d!.cols.find((c) => c.name === r.by)?.levels?.length ?? r.y.length) === dots))
+              dots.some(
+                (n) => v === n || (/of each set|Each set shows/.test(t) && v * (d!.cols.find((c) => c.name === r.by)?.levels?.length ?? r.y.length) === n),
+              )
                 ? "marks counted"
                 : undefined) ??
               (new RegExp(`(?<![\\d.,])${text.replace(/[.+]/g, "\\$&")}(?![\\d])`).test(m.text) || m.tables.some((k) => k.notes.join(" ").includes(text))
@@ -356,7 +359,7 @@ test("every number a graph prints is worked out again from its rows", async () =
         `${got} for one, ${got * step} for ${step}`,
       );
     }
-    if (process.env.SHOW && open.length) console.log(name, "left open:", open.join(" ; "));
+
     return open.length;
   }
 

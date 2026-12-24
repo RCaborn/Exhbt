@@ -24,7 +24,8 @@ export function Nudge() {
     const answers = new PerformanceObserver((list) => {
       if (list.getEntries().some((e) => (e as PerformanceResourceTiming).initiatorType === "fetch")) again();
     });
-    answers.observe({ type: "resource" });
+    // Not `type: "resource"`: Safari 12 and Firefox 67 refuse it, and an error here would take the whole page down.
+    answers.observe({ entryTypes: ["resource"] });
     addEventListener("click", again, true);
     addEventListener("popstate", again);
     return () => {

@@ -3,7 +3,7 @@ import { about, grouped, moves, type At } from "./claims";
 import { colOf, tableOf } from "./choose";
 import { kindOf, waysOf } from "./ways";
 import { has, type Col, type Table } from "./table";
-import { plainName } from "./num";
+import { book, plainName } from "./num";
 import { whenIn } from "./rows";
 import { aboutWhich } from "./halves";
 import { timesFit, TIMES } from "./beside";
@@ -312,8 +312,8 @@ export function pairSays(m: Settled, s: string, at: At): string | true | null {
 
 /* ---------------- a few stated numbers, with no rows behind them ---------------- */
 
-const PART: Record<string, number> = { half: 50, third: 100 / 3, quarter: 25, fifth: 20, sixth: 100 / 6, tenth: 10 },
-  MANY: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const PART: Record<string, number> = book({ half: 50, third: 100 / 3, quarter: 25, fifth: 20, sixth: 100 / 6, tenth: 10 }),
+  MANY: Record<string, number> = book({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 });
 /** Which way past the number the words before it lean: "nearly", "more than", or neither. */
 const lean = (s: string) =>
   /\b(?:nearly|almost|just under|not quite|close to|under|less than)\s*(?:a\s+)?$/i.test(s)

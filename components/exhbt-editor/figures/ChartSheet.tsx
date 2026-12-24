@@ -1,14 +1,22 @@
 "use client";
 
 import "../css/figures.css";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ChartEditor } from "@/components/editor/ChartEditor";
 import { Button } from "@/components/ui/Button";
 import type { Chart } from "@/lib/exhbt/charts";
+import { useGraphNews } from "@/lib/graph-making";
+import { isSaid, retyped, sayRight } from "@/lib/graph-recipe";
 import { useIssues, useRuntime, useUiState } from "../context";
 import { labelOf } from "../labels";
 import { useDoc, useSection, useStore } from "../store";
 import { Sheet } from "../ui/Sheet";
+import { FOUND_QUESTION } from "./graph/words";
+
+/** The sheet of a graph drawn from the person's own rows (decision 0046), with what draws and checks one: fetched only for a project that has one. */
+const GraphBody = lazy(() => import("./graph/GraphBody"));
+/** The one question, where a graph was looked for in the person's files and there was none. */
+const NoGraph = lazy(() => import("./graph/NewGraph"));
 
 /*
  * A graph's figures (decision 0026, "What the page does not draw"): the existing ChartEditor, `bare`,
@@ -21,11 +29,20 @@ import { Sheet } from "../ui/Sheet";
  * is given the `data-path` of the issues about it (`sections.N.chart.title`, `….rows.2.label`,
  * `….rows.2`, `….rows`): G's jump finds the exact field in the open sheet, or the row or grid an
  * issue with no field of its own is about.
+ *
+ * A graph drawn from the person's own rows has another body (graph/GraphBody.tsx): its plain chart is only what older
+ * pages draw, and a change to that by hand would lose the rows.
  */
 export function ChartSheet(): ReactNode {
   // Named for the graph it is open on: "Edit figures: Graph 1", "Edit figures: Key figure".
   const id = useUiState((s) => (s.sheet?.name === "chart" ? (s.sheet.sectionId ?? "") : ""));
   const label = useDoc((d) => (id && d.sections.some((x) => x.id === id) ? labelOf(d, id) : ""));
+  const own = useDoc((d) => {
+    const s = d.sections.find((x) => x.id === id);
+    return s?.kind === "graph" && !!s.recipe;
+  });
+  // A plain chart left of a graph nobody had said is right is asked about too.
+  const waiting = useDoc((d) => d.sections.some((x) => x.id === id && x.kind === "graph" && !isSaid(x)));
   // The id is gone from the view by the time the sheet has shut, so it is kept for the focus to go back to the graph's chip.
   const last = useRef("");
   if (id) last.current = id;
@@ -34,8 +51,14 @@ export function ChartSheet(): ReactNode {
     return frame?.querySelector<HTMLElement>(".xe-fig-chip") ?? null;
   };
   return (
-    <Sheet name="chart" title={label ? `Edit figures: ${label}` : "Edit figures"} returnTo={chip}>
-      <ChartBody />
+    <Sheet name="chart" title={own || waiting ? `${waiting ? "Check" : "Edit"} ${label.toLowerCase()}` : label ? `Edit figures: ${label}` : "Edit figures"} returnTo={chip}>
+      {own ? (
+        <Suspense fallback={<p role="status">Opening the graph.</p>}>
+          <GraphBody key={id} id={id} />
+        </Suspense>
+      ) : (
+        <ChartBody />
+      )}
     </Sheet>
   );
 }
@@ -43,13 +66,16 @@ export function ChartSheet(): ReactNode {
 function ChartBody() {
   const id = useUiState((s) => (s.sheet?.name === "chart" ? (s.sheet.sectionId ?? "") : ""));
   const store = useStore();
-  const { uiApi } = useRuntime();
+  const { uiApi, env } = useRuntime();
   const issues = useIssues();
   const s = useSection(id);
+  // What the last look for a graph asked, in this tab or when the project was drafted (lib/graph-making.ts).
+  const news = useGraphNews(env.id);
+  const question = (news?.state === "none" ? news.question || FOUND_QUESTION : null) || env.draftTools?.aiVersion?.graphQuestion;
   const index = useDoc((d) => d.sections.findIndex((x) => x.id === id));
   const n = useDoc((d) => d.sections.filter((x) => x.kind === "graph").findIndex((x) => x.id === id));
   const root = useRef<HTMLDivElement>(null);
-  const chart = s?.kind === "graph" ? s.chart : null;
+  const chart = s?.kind === "graph" ? s.chart : null, waiting = s?.kind === "graph" && !isSaid(s);
   const base = `sections.${index}.chart`;
   const at = Math.max(0, n);
 
@@ -61,11 +87,30 @@ function ChartBody() {
   if (!chart) return <p className="text-graphite">This graph is no longer on the page.</p>;
   return (
     <div ref={root} className="xe-fig-chart" data-chart-of={id}>
-      <ChartEditor chart={chart} index={at} base={base} bare onChange={(c) => store.patch(id, (x) => (x.kind === "graph" ? { ...x, chart: c } : x))} issues={issues.shown} />
-      <div className="mt-6 flex justify-end">
+      {question && (
+        <Suspense fallback={null}>
+          <NoGraph id={id} question={question} />
+        </Suspense>
+      )}
+      <ChartEditor chart={chart} index={at} base={base} bare onChange={(c) => store.patch(id, (x) => (x.kind === "graph" ? retyped(x, c) : x))} issues={issues.shown} />
+      <div data-sheet-end className="mt-6 flex justify-end gap-2">
         <Button variant="ink" size="sm" onClick={() => uiApi.close()}>
           Done
         </Button>
+        {waiting && (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              // This button goes, so Done has the focus.
+              root.current?.querySelector<HTMLElement>("[data-sheet-end] button")?.focus();
+              store.patch(id, (x) => (x.kind === "graph" ? sayRight(x) : x), `say ${labelOf(store.get(), id).toLowerCase()} is right`);
+              uiApi.say("You've said this graph is right.");
+            }}
+          >
+            Looks right
+          </Button>
+        )}
       </div>
     </div>
   );

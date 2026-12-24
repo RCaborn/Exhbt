@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { checked } from "../components/graphs/drawn";
 import { barsOf, EXAMPLES, foundTitle, graphOf, type GraphKey } from "../lib/front/example-graphs";
-import { foundersPreview } from "../lib/front/preview";
+import { foundersPreview, frontGraphs, frontStory } from "../lib/front/preview";
 import { adsPageAt, homeSwitchFor, isHomeSwitch, isNewPath, newPageAt, NEW_PAGES } from "../lib/home-switch";
 import { sign } from "../lib/signed";
 import { isPassPart, PASS_SECONDS, passCookie, passFor, passGood, startPass, startPassGood, TRY_HOME_COOKIE, TRY_START_COOKIE } from "../lib/try-first";
@@ -42,11 +42,25 @@ test.describe("The founders' preview", () => {
     }
     expect(foundersPreview({ production: true, home: "on" })).toBe(false);
   });
+  test("a story there waits for the graphs too, because its line runs into one", () => {
+    const was = [process.env.EXHBT_STORY, process.env.EXHBT_GRAPHS];
+    const put = (name: string, value?: string) => (value === undefined ? delete process.env[name] : (process.env[name] = value));
+    try {
+      for (const [story, graphs, told] of [[undefined, undefined, false], ["on", undefined, false], [undefined, "on", false], ["On", "on", false], ["on", "off", false], ["on", "on", true]] as const) {
+        put("EXHBT_STORY", story);
+        put("EXHBT_GRAPHS", graphs);
+        expect([frontStory(), frontGraphs()], `${story} ${graphs}`).toEqual([told, graphs === "on"]);
+      }
+    } finally {
+      put("EXHBT_STORY", was[0]);
+      put("EXHBT_GRAPHS", was[1]);
+    }
+  });
   test("every part of the new pages asks it, so none is drawn half finished", () => {
     const files = ["app/(front)", "components/front"].flatMap((d) => readdirSync(path.join(ROOT, d), { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(d, f)));
     expect(files.length).toBeGreaterThan(30);
     const asks = (word: RegExp) => files.filter((f) => word.test(readFileSync(path.join(ROOT, f), "utf8")));
-    expect(asks(/graphs-switch"/)).toEqual([]);
+    expect(asks(/(graphs|story)-switch"/)).toEqual([]);
     expect(asks(/themes-switch-server"/)).toEqual(["components/front/looks.ts"]);
   });
 });

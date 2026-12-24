@@ -5,6 +5,10 @@ export const r1 = (v: number) => {
   return s === "-0" ? "0" : s;
 };
 
+/** Numbers one after another in as few letters as a path allows: ".8.8-.8.8" for "0.8 0.8 -0.8 0.8". */
+const few = (...v: number[]) =>
+  v.map((n) => r1(n).replace(/^(-?)0\./, "$1.")).reduce((a, n) => a + (n[0] === "-" || (n[0] === "." && /\.\d*$/.test(a)) ? "" : " ") + n);
+
 /** One path for a whole shade. `r` is the mark's radius in pixels; lines are centred on the point. */
 export function shapePath(shape: Shape, pts: readonly (readonly [number, number])[], r: number): string {
   const out: string[] = [],
@@ -13,13 +17,13 @@ export function shapePath(shape: Shape, pts: readonly (readonly [number, number]
   for (const [x, y] of pts) {
     if (shape === "disc" || shape === "ring" || shape === "square") out.push(`M${r1(x)} ${r1(y)}h.01`);
     else if (shape === "cross") out.push(`M${r1(x - t)} ${r1(y)}h${r1(2 * t)}M${r1(x)} ${r1(y - t)}v${r1(2 * t)}`);
-    else if (shape === "saltire") out.push(`M${r1(x - k)} ${r1(y - k)}l${r1(2 * k)} ${r1(2 * k)}M${r1(x + k)} ${r1(y - k)}l${r1(-2 * k)} ${r1(2 * k)}`);
+    else if (shape === "saltire") out.push(`M${r1(x - k)} ${r1(y - k)}l${few(2 * k, 2 * k)}M${r1(x + k)} ${r1(y - k)}l${few(-2 * k, 2 * k)}`);
     else if (shape === "stroke") out.push(`M${r1(x)} ${r1(y - t)}v${r1(2 * t)}`);
-    else if (shape === "slash") out.push(`M${r1(x - k * 0.7)} ${r1(y + t)}l${r1(1.4 * k)} ${r1(-2 * t)}`);
-    else if (shape === "diamond") out.push(`M${r1(x)} ${r1(y - t)}l${r1(t)} ${r1(t)} ${r1(-t)} ${r1(t)} ${r1(-t)} ${r1(-t)}z`);
+    else if (shape === "slash") out.push(`M${r1(x - k * 0.7)} ${r1(y + t)}l${few(1.4 * k, -2 * t)}`);
+    else if (shape === "diamond") out.push(`M${r1(x)} ${r1(y - t)}l${few(t, t, -t, t, -t, -t)}z`);
     else {
       const s = shape === "tri" ? 1 : -1;
-      out.push(`M${r1(x)} ${r1(y - s * t)}l${r1(t)} ${r1(s * 1.8 * t)}h${r1(-2 * t)}z`);
+      out.push(`M${r1(x)} ${r1(y - s * t)}l${few(t, s * 1.8 * t)}h${few(-2 * t)}z`);
     }
   }
   return out.join("");
@@ -63,6 +67,31 @@ export function pile(at: readonly number[], d: number, room: number, up = false)
     b.forEach((i, k) => {
       off[i] = up ? k * s : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * s;
     });
+  return off;
+}
+
+/**
+ * Readings beside each other in a column of their own. Thirty of them within a few pixels would be piled into a wide arch, and it was
+ * read as a shape the numbers have. There they lie in a short clump instead, no wider than it is tall or six marks, each still at its own
+ * height, spread by a fixed rule that draws no shape: the golden ratio's, which never sets two neighbours side by side. Readings with
+ * clear space between them are apart: another line's, or one slow run far above the rest.
+ */
+export function clump(at: readonly number[], d: number, room: number): number[] {
+  const off = pile(at, d, room),
+    by = at.map((_, i) => i).sort((a, b) => at[a]! - at[b]!);
+  let from = 0;
+  for (let k = 1; k <= by.length; k++) {
+    if (k < by.length && at[by[k]!]! - at[by[k - 1]!]! <= 1.6 * d) continue;
+    const run = by.slice(from, k),
+      half = Math.max(3 * d, 0.8 * (at[run.at(-1)!]! - at[run[0]!]!)),
+      most = Math.max(...run.map((i) => Math.abs(off[i]!)));
+    from = k;
+    // Wider than that, or pressed against the room there is, where a pile would be the same arch, only smaller.
+    if (most > half || (run.length > 6 && most > room * 0.9))
+      run.forEach((i, j) => {
+        off[i] = ((((j + 0.5) * 0.6180339887) % 1) * 2 - 1) * Math.min(half, room);
+      });
+  }
   return off;
 }
 

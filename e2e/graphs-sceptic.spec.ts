@@ -102,7 +102,11 @@ test("fifty-six made-up projects: true titles are kept and false ones are refuse
   }
   is("a step in sheets is said in sheets", /122 g for each sheet/.test(P("a5").seen) && !/for each step/.test(P("a5").seen), P("a5").seen.slice(0, 400));
   for (const id of ["d1", "c3", "f5", "g4"])
-    is(`${id}: the page says what its tall ticks are`, /Tall ticks are (?:averages|medians)/.test(P(id).seen), P(id).seen.slice(-300));
+    is(
+      `${id}: the page says what its tall ticks are, in one word beside the first number or a line under the graph`,
+      /(?:Tall ticks|Ticks) are (?:averages|medians)|\d[^|]{0,8}(?: \|)+ (?:average|median) \|/.test(P(id).seen),
+      P(id).seen.slice(0, 600),
+    );
   for (const id of ["a6", "e4", "f3"]) is(`${id}: a cut scale says so`, /scale starts above zero/i.test(P(id).seen), P(id).seen.slice(-300));
   for (const c of [...CASES4, ...CASES5, ...CASES6, ...CASES7])
     for (const o of [code(c.id), right(c.id)])

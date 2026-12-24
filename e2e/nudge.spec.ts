@@ -29,7 +29,24 @@ test("so does one whose page comes with a late answer from the server", { tag: "
   await expect(page.locator(words)).toHaveText("The new page", { timeout: 9000 });
 });
 
-test("with nobody to nudge it the page stays away until the next press, so the two tests above prove something", { tag: "@safari" }, async ({ page }) => {
+test("and in an older browser, which only takes a list of what to listen for", { tag: "@safari" }, async ({ page }) => {
+  await page.addInitScript(() => {
+    const listen = PerformanceObserver.prototype.observe;
+    PerformanceObserver.prototype.observe = function (what) {
+      if (!what?.entryTypes) throw new TypeError("no entryTypes, as Safari 12 says");
+      listen.call(this, what);
+    };
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.route("**/api/health?only=editor", async (route) => {
+    await new Promise((ok) => setTimeout(ok, 5000));
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "With an answer" }).click();
+  await expect(page.locator(words)).toHaveText("The new page", { timeout: 9000 });
+});
+
+test("with nobody to nudge it the page stays away until the next press, so the tests above prove something", { tag: "@safari" }, async ({ page }) => {
   await page.getByRole("button", { name: "After the last look" }).click();
   await page.waitForTimeout(6000);
   await expect(page.locator(words)).toHaveText("The old page");

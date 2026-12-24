@@ -126,7 +126,7 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
                       { id: it.id, index: i, count: items.length, title: it.project.title, className: "flex flex-col gap-3" },
                       <>
                         {/* Inert while editing: a press on the card reaches the editor's frame, not the link. */}
-                        <ProjectCard project={it.project} inert />
+                        <ProjectCard project={it.project} theme={theme} inert />
                         {about ? <Mentions match={it.match} /> : <Reason reason={it.reason} />}
                       </>,
                     )}
@@ -134,7 +134,7 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
                 ))
               : items.map((it) => (
                   <li key={it.id} data-card={it.id} className="flex flex-col gap-3">
-                    <ProjectCard project={it.project} />
+                    <ProjectCard project={it.project} theme={theme} />
                     {about && <Mentions match={it.match} />}
                     {!about && it.reason.trim() && (
                       <p data-reason className="px-1 text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">

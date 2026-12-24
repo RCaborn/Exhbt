@@ -1,18 +1,32 @@
 /* Home: one line of a CV, and the project it stands for (Said.tsx). The line leaves the CV at the project and becomes the
-   line of the story (.front-story, front.css): down past the heading on a phone, straight across on a laptop. */
+   project's own: down past the heading on a phone, straight across on a laptop. */
 @layer components {
   /* The site gives every paragraph its own face and colour. These take the picture's. */
   :where(.front-cv p) {
     font: inherit;
     color: inherit;
   }
+  /* --front-gut, --front-line-at and --front-lw are the project's line's: the room it has beside the words, its middle in that
+     room, and its thickness. First today's steps' (front.css), then a story's --gut, --x and --lw (story-css.ts), which it
+     has more of from 560 pixels of room. */
   .front-said {
     --front-gut: 38px;
     --front-line-at: 11px;
-    --front-line: 4px solid var(--color-jade);
-    --front-plot: 13.375rem;
-    --front-side: 5.125rem;
+    --front-lw: 4px;
+    --front-line: var(--front-lw) solid var(--color-jade);
     padding-top: 72px;
+  }
+  .front-said[data-told] {
+    --front-line-at: 9px;
+    --front-lw: 6px;
+    --front-line: var(--front-lw) solid var(--st-line);
+  }
+  @container front (width >= 600px) {
+    .front-said[data-told] {
+      --front-gut: 46px;
+      --front-line-at: 10.5px;
+      --front-lw: 7px;
+    }
   }
   /* A sheet of paper, and flat, because it isn't the work. */
   .front-cv {
@@ -58,10 +72,10 @@
   }
   .front-cv-line i {
     position: absolute;
-    top: calc(0.5625rem - 2px);
+    top: calc(0.5625rem - var(--front-lw) / 2);
     right: calc(100% + 3px);
     bottom: -31px;
-    width: calc(32px - var(--front-line-at) - 1px);
+    width: calc(29px - var(--front-line-at) + var(--front-lw) / 2);
     border-top: var(--front-line);
     border-left: var(--front-line);
     border-top-left-radius: 17px;
@@ -78,16 +92,15 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    left: calc(var(--front-line-at) - 2px);
+    left: calc(var(--front-line-at) - var(--front-lw) / 2);
     border-left: var(--front-line);
+  }
+  /* A story's line starts at the middle of its first bead. This one goes on to there. */
+  .front-said[data-told] .front-cv + .front-h2::before {
+    bottom: -22px;
   }
   .front-said-fact {
     padding: 8px 0 0 var(--front-gut);
-  }
-
-  /* ---- the winter: how far off each forecast was, day by day ---- */
-  .front-land:has(.front-winter)::before {
-    bottom: calc(1.875rem + var(--front-plot) * 0.26 - 2px);
   }
   /* What was found. The glass strip over it on Home has titles of the same class (feed.css), so this one says its own. */
   .front-said .front-land .front-found {
@@ -101,171 +114,11 @@
   .front-said .front-land:has(.front-winter) .front-found {
     margin-bottom: 26px;
   }
-  .front-winter {
-    position: relative;
-    margin: 0;
+  .front-said .st-land .front-winter {
+    margin-top: 26px;
   }
-  .front-winter-plot {
-    position: relative;
-    height: var(--front-plot);
-    margin-right: var(--front-side);
-    border-bottom: 1px solid var(--color-slate);
-    background: linear-gradient(var(--color-line), var(--color-line)) 0 0 / 100% 1px no-repeat;
-    user-select: none;
-    -webkit-user-select: none;
-    touch-action: pan-y;
-    cursor: ew-resize;
-  }
-  .front-winter-plot[data-held] {
-    cursor: grabbing;
-  }
-  /* The two averages. The second is the end of the line that began on the CV. */
-  .front-winter-plot::before,
-  .front-winter-plot::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: calc(var(--was) * 100% - 0.75px);
-    border-top: 1.5px solid var(--color-jade);
-  }
-  .front-winter-plot::after {
-    right: -5px;
-    bottom: calc(var(--now) * 100% - 2px);
-    border-top: var(--front-line);
-  }
-  .front-winter-plot svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    fill: none;
-    stroke-linecap: round;
-    stroke-width: 3.7px;
-  }
-  .front-winter-plot path {
-    vector-effect: non-scaling-stroke;
-  }
-  .front-winter-plot .front-winter-stem {
-    stroke: var(--front-many);
-    stroke-width: 1.1px;
-    opacity: 0.6;
-  }
-  .front-winter-was {
-    stroke: var(--front-many);
-  }
-  .front-winter-plot .front-winter-edge {
-    stroke: var(--color-surface);
-    stroke-width: 5.5px;
-  }
-  .front-winter-now {
-    stroke: var(--color-jade);
-  }
-  .front-winter-week {
-    position: absolute;
-    z-index: 2;
-    top: -4px;
-    bottom: 0;
-    border-radius: 7px;
-    box-shadow: 0 0 0 2px var(--color-ink);
-    background: color-mix(in srgb, var(--color-mint) 16%, transparent);
-  }
-  /* More to take hold of than there is to see. */
-  .front-winter-week::before {
-    content: "";
-    position: absolute;
-    inset: -14px -16px -30px;
-  }
-  .front-winter-week::after {
-    content: "";
-    position: absolute;
-    top: -9px;
-    left: calc(50% - 9px);
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--color-ink);
-    box-shadow: 0 0 0 3px var(--color-surface);
-  }
-  .front-winter-week:focus-visible {
-    outline-offset: 5px;
-  }
-  .front-winter-words {
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: calc(var(--front-side) - 14px);
-    height: var(--front-plot);
-    font-size: 0.875rem;
-    line-height: 1.0625rem;
-  }
-  .front-winter-words > span {
-    position: absolute;
-    left: 0;
-  }
-  .front-winter-words span span {
-    display: block;
-  }
-  .front-winter-words b {
-    display: block;
-    font-weight: 600;
-  }
-  .front-winter-words [data-at="top"] {
-    top: -9px;
-    color: var(--color-slate);
-  }
-  .front-winter-words [data-at="was"] {
-    bottom: calc(var(--now) * 100% + 34px);
-  }
-  .front-winter-words [data-at="less"] {
-    bottom: calc(var(--now) * 100% + 15px);
-    white-space: nowrap;
-    font-weight: 600;
-  }
-  .front-winter-words [data-at="now"] {
-    top: calc((1 - var(--now)) * 100% - 14px);
-  }
-  .front-winter-words [data-at="now"] b {
-    font-family: var(--font-display);
-    font-size: 1.4375rem;
-    line-height: 1.75rem;
-    letter-spacing: -0.03em;
-  }
-  /* From one average down to the other. */
-  .front-winter-words::before {
-    content: "";
-    position: absolute;
-    left: -9px;
-    bottom: calc(var(--now) * 100% + 3px);
-    height: calc((var(--was) - var(--now)) * 100% - 4px);
-    border-left: 2px solid var(--color-ink);
-  }
-  .front-winter-words::after {
-    content: "";
-    position: absolute;
-    left: -12.5px;
-    bottom: calc(var(--now) * 100% + 3px);
-    border: solid transparent;
-    border-width: 8px 4.5px 0;
-    border-top-color: var(--color-ink);
-  }
-  .front-winter-days {
-    position: relative;
-    display: flex;
-    justify-content: space-between;
-    height: 1.875rem;
-    margin-right: var(--front-side);
-    padding-top: 0.5rem;
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-    color: var(--color-slate);
-  }
-  .front-winter-days i {
-    position: absolute;
-    top: 0;
-    height: 5px;
-    border-left: 1px solid var(--color-slate);
+  .front-said .front-land:has(.front-winter)::before {
+    bottom: calc(1.875rem + var(--front-plot) * 0.26 - 2px);
   }
 
   /* ---- the week that is chosen ---- */
@@ -320,15 +173,6 @@
     color: var(--color-slate);
   }
 
-  @media (width < 22.5rem) {
-    .front-said {
-      --front-side: 4.625rem;
-    }
-    .front-winter-days span:nth-of-type(2) {
-      display: none;
-    }
-  }
-
   /* On a laptop the CV stands beside its project, and the first step is level with the line it came from. */
   @media (width >= 64rem) {
     .front-said .front-land .front-found {
@@ -338,20 +182,23 @@
     .front-said {
       --front-gut: 46px;
       --front-gap: clamp(48px, 8vw, 120px);
-      --front-plot: 16.25rem;
-      --front-side: 7.875rem;
       /* From the top of the sheet to the middle of the project's line. */
-      --front-level: calc(30px + 2.125rem + 18px + 1.3125rem + 8px + 0.6875rem);
+      --front-level: calc(30px + 2.125rem + 18px + 1.25rem + 1px + 7px + 0.6875rem);
       display: grid;
       grid-template: auto 1fr auto / minmax(0, 440px) minmax(0, 1fr);
       column-gap: var(--front-gap);
       padding-block: 140px 40px;
     }
+    /* The story always has the room for its larger size, so the line that meets it is always as thick. */
+    .front-said[data-told] {
+      --front-gap: clamp(48px, 20vw - 156px, 112px);
+      grid-template-columns: minmax(0, 440px) minmax(560px, 1fr);
+    }
     .front-cv + .front-h2 {
       grid-area: 1 / 2;
       padding: 0;
     }
-    .front-cv + .front-h2::before {
+    .front-said .front-cv + .front-h2::before {
       display: none;
     }
     .front-cv {
@@ -404,40 +251,16 @@
       grid-area: 2 / 2;
       padding-top: calc(30px + var(--front-level) - 0.75rem);
     }
+    /* The middle of a story's first step is half its row down. */
+    .front-said[data-told] .front-story {
+      padding-top: calc(30px + var(--front-level) - 24px);
+    }
     .front-said .front-steps li:first-child::after {
       top: 0.75rem;
     }
     .front-said-fact {
       grid-area: 3 / 2;
       padding-top: 14px;
-    }
-    .front-winter-plot svg {
-      stroke-width: 4.6px;
-    }
-    .front-winter-plot .front-winter-stem {
-      stroke-width: 1.3px;
-    }
-    .front-winter-plot .front-winter-edge {
-      stroke-width: 6.4px;
-    }
-    .front-winter-words {
-      width: calc(var(--front-side) - 18px);
-      font-size: 0.9375rem;
-      line-height: 1.25rem;
-    }
-    .front-winter-words [data-at="top"] span,
-    .front-winter-words [data-at="was"] span {
-      white-space: nowrap;
-    }
-    .front-winter-words [data-at="now"] {
-      top: calc((1 - var(--now)) * 100% - 16px);
-    }
-    .front-winter-words [data-at="now"] b {
-      font-size: 1.6875rem;
-      line-height: 2rem;
-    }
-    .front-winter-days {
-      font-size: 0.9375rem;
     }
     /* Under the CV, level with the graph it is cut from. */
     .front-week {
@@ -461,41 +284,7 @@
       height: 200px;
     }
   }
-
-  /* With large text the averages' names stand over the graph, one under another. */
   @container front ((width < 19rem) or ((width >= 1000px) and (width < 62rem))) {
-    .front-said {
-      --front-side: 0px;
-      --front-plot: 240px;
-    }
-    .front-winter {
-      display: flex;
-      flex-direction: column;
-    }
-    .front-winter-words {
-      position: static;
-      order: -1;
-      width: auto;
-      height: auto;
-      padding-bottom: 28px;
-      line-height: 1.3;
-    }
-    .front-winter-words::before,
-    .front-winter-words::after,
-    .front-winter-words [data-at="less"],
-    .front-winter-days span:nth-of-type(2) {
-      display: none;
-    }
-    .front-winter-words > span {
-      position: static;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 0 0.4em;
-    }
-    .front-winter-words [data-at="now"] span {
-      order: -1;
-    }
     .front-week dl {
       flex-wrap: wrap;
       gap: 0 28px;
@@ -506,27 +295,28 @@
     .front-cv {
       border: 1px solid CanvasText;
     }
-    .front-winter-plot,
     .front-week svg {
       forced-color-adjust: none;
-      --color-surface: Canvas;
       --color-ink: CanvasText;
       --color-jade: CanvasText;
       --front-many: GrayText;
-    }
-    .front-winter-week {
-      border: 2px solid Highlight;
     }
   }
   @media print {
     .front-said {
       padding-block: 28px 0;
     }
-    .front-winter-week {
-      display: none;
+    /* A story's line is thinner on paper (story-css.ts). */
+    .front-said[data-told] {
+      --front-gut: 34px;
+      --front-line-at: 6px;
+      --front-lw: 4px;
+      --front-line: var(--front-lw) solid var(--st-line-paper);
+    }
+    .front-said[data-told] .front-cv + .front-h2::before {
+      bottom: -13px;
     }
     .front-cv,
-    .front-winter,
     .front-week {
       break-inside: avoid;
       print-color-adjust: exact;
