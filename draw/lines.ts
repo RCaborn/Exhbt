@@ -165,7 +165,9 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     }
     level(upTo);
     // The numbers picked out, each at its own point.
-    if (!printed) for (const q of H.filter((h) => !ended(h)).sort((a, b) => Number(b.i === noteAt?.i) - Number(a.i === noteAt?.i)).slice(0, given ? 8 : 5)) {
+    // Two lines that start from the same number share it.
+    const shared = (q: (typeof pts)[number], j: number, l: (typeof pts)[number][]) => !given || !l.slice(0, j).some((o) => o.x === q.x && text(o, o.k) === text(q, q.k));
+    if (!printed) for (const q of H.filter((h) => !ended(h)).sort((a, b) => Number(b.i === noteAt?.i) - Number(a.i === noteAt?.i)).filter(shared).slice(0, given ? 8 : 5)) {
       const t = text(q, q.k), small2: Line = { text: t, size: s.tag, weight: "b" }, num: Line = given && leads.length && !leads.includes(q.k) ? small2 : { text: loud(q, q.k), size: big, weight: "f" }, mine = plainNote && q.i === noteAt?.i, light = mine ? lighter(words, t) : words, has = mine && light === words && saysNumber(words, q.v, t);
       if (mine) { const v = [s.phone ? 130 : 190, s.phone ? 180 : 270, s.phone ? 100 : 130].map((m) => [...(has ? [] : [num]), ...wrapN(m, light)]); if (beside(v, q, { ...near, far: (s.phone ? 70 : 110) + reach, prefer: away(q) })) { said = true; continue; } if (!s.last) { s.want = 20; s.asks++; } }
       const alone1 = (given && num !== small2 ? beside([[num]], q, { ...near, far: 14, prefer: away(q), others: rivals(q) }) ?? beside([[small2]], q, { ...near, far: 30, prefer: away(q), others: rivals(q) }) : null) ?? beside([[num]], q, { ...near, prefer: away(q), others: rivals(q) }) ?? (s.last ? s.callout("finding", [[num]], { x: q.p[0], y: q.p[1], r: ring }, box, { near: 4, far: 120, only: !!behind, prefer: away(q) }) : null);

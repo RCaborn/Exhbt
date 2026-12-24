@@ -92,7 +92,7 @@ function lined(p: Copied): Lined[] {
   if (p.kind === "dots" && R.length > 1) out.push({ names: [""], steps: R.map((r) => r.name), cell: (_, s) => R[s]!.cells[0] ?? null, down: true }); return out;
 }
 /** Every line of a run, before it is a plan: what each step is called, where it stands, and the numbers of each line. */
-type Lines = { labels: string[]; q: Along; head: string; /** The step each copied name is. */ at: number[]; v: (number | null)[][]; b?: Behind; total?: (number | null)[] };
+type Lines = { labels: string[]; q: Along; head: string; /** The heading that stands over the steps in the file, by itself. */ title: string; /** The step each copied name is. */ at: number[]; v: (number | null)[][]; b?: Behind; total?: (number | null)[] };
 
 /* ---------------- worked out from rows, as the search found ---------------- */
 
@@ -104,20 +104,20 @@ function columnsOn(t: Table, cols: string[]): Col[] {
   // "Sales, Jan" and "Orders, Jan" are two runs side by side.
   const own = new Set(mine.map((c) => over(c!))); return own.size === 1 ? all.filter((c) => own.has(over(c))) : [];
 }
-type Wider = { split: Split; labels: string[]; q: Along; head: string; made?: Table };
+type Wider = { split: Split; labels: string[]; q: Along; head: string; title: string; made?: Table };
 /** The split that holds the copied steps, with every step of the file in it. */
 function wider(t: Table, s: Split | undefined, names: string[], said: string, m: Material): Wider | null {
   if (!s || s.kind === "stats") return null;
-  if (s.kind === "columns") { const cols = columnsOn(t, s.cols), labels = cols.map(label), head = `${over(cols[0] ?? ({ name: "" } as Col))} ${said}`, q = along(labels, head); return q ? { split: { kind: "columns", cols: cols.map((c) => c.name) }, labels, q, head } : null; }
+  if (s.kind === "columns") { const cols = columnsOn(t, s.cols), labels = cols.map(label), head = `${over(cols[0] ?? ({ name: "" } as Col))} ${said}`, q = along(labels, head); return q ? { split: { kind: "columns", cols: cols.map((c) => c.name) }, labels, q, head, title: "" } : null; }
   const c = t.cols.find((x) => x.name === s.col); if (!c) return null;
   if (s.kind === "ranges") {
     // Each copied step is one value of a number column, or a month or a year of a date column.
-    if (!c.num) return null; const seen = [...new Set(Array.from(c.num).filter((v) => !Number.isNaN(v)))].sort((a, b) => a - b); if (c.type === "date") { const d = byDate(t, names), q = d ? along(d.c.levels!, said) : null; return d && q ? { split: { kind: "levels", col: d.c.name, levels: d.c.levels! }, labels: d.c.levels!, q, head: said, made: d.t } : null; }
-    if (s.ranges.some(([a, b]) => a !== b) || seen.length > STEPS[1]) return null; const labels = seen.map(String), head = `${c.name} ${said}`, q = along(labels, head); return q ? { split: { kind: "ranges", col: c.name, ranges: seen.map((v): [number, number] => [v, v]) }, labels, q, head } : null;
+    if (!c.num) return null; const seen = [...new Set(Array.from(c.num).filter((v) => !Number.isNaN(v)))].sort((a, b) => a - b); if (c.type === "date") { const d = byDate(t, names), q = d ? along(d.c.levels!, said) : null; return d && q ? { split: { kind: "levels", col: d.c.name, levels: d.c.levels! }, labels: d.c.levels!, q, head: said, title: "", made: d.t } : null; }
+    if (s.ranges.some(([a, b]) => a !== b) || seen.length > STEPS[1]) return null; const labels = seen.map(String), head = `${c.name} ${said}`, q = along(labels, head); return q ? { split: { kind: "ranges", col: c.name, ranges: seen.map((v): [number, number] => [v, v]) }, labels, q, head, title: c.name } : null;
   }
   // Weeks and months cut from a column of dates: every one the file runs over, cut the same way.
-  if (c.odds !== undefined) { for (const labels of further(t, c, names)) { const q = along(labels, said), more = q ? stretchedTimes({ ...t, cols: t.cols.filter((x) => x.odds === undefined) }, labels, said, m.sentences).find((x) => x.name === c.name) : undefined; if (q && more) return { split: { kind: "levels", col: c.name, levels: labels }, labels, q, head: said, made: { ...t, cols: t.cols.map((x) => (x === c ? more : x)) } }; } return null; }
-  const w = sorter(t, c); if (!w || w.levels.length > STEPS[1]) return null; const day = c.type === "date" && c.num, labels = day ? w.levels.map((l) => dayName(l, w.levels)) : w.levels, head = `${c.name} ${said}`, q = along(day ? w.levels : labels, head); return q ? { split: { kind: "levels", col: c.name, levels: w.levels }, labels, q, head } : null;
+  if (c.odds !== undefined) { for (const labels of further(names)) { const q = along(labels, said), more = q ? stretchedTimes({ ...t, cols: t.cols.filter((x) => x.odds === undefined) }, labels, said, m.sentences).find((x) => x.name === c.name) : undefined; if (q && more) return { split: { kind: "levels", col: c.name, levels: labels }, labels, q, head: said, title: "", made: { ...t, cols: t.cols.map((x) => (x === c ? more : x)) } }; } return null; }
+  const w = sorter(t, c); if (!w || w.levels.length > STEPS[1]) return null; const day = c.type === "date" && c.num, labels = day ? w.levels.map((l) => dayName(l, w.levels)) : w.levels, head = `${c.name} ${said}`, q = along(day ? w.levels : labels, head); return q ? { split: { kind: "levels", col: c.name, levels: w.levels }, labels, q, head, title: c.made ? "" : c.name } : null;
 }
 const dayName = (iso: string, all: string[]) => { const v = all.map((s) => parseDay(s)?.d ?? 0), show = dateShow(v), t = date(parseDay(iso)?.d ?? 0, show), y = new Set(v.map((d) => new Date(d * 864e5).getUTCFullYear())); return y.size === 1 && (show === "day" || show === "month") ? t.replace(/ \d{4}$/, "") : t; };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], ym = (d: number) => { const t = new Date(Math.floor(d) * 864e5); return t.getUTCFullYear() * 12 + t.getUTCMonth(); }, dayOf = (k: number) => Date.UTC(Math.floor(k / 12), k % 12, 1) / 864e5;
@@ -127,16 +127,21 @@ function byDate(t: Table, names: string[]): { t: Table; c: Col } | null {
   for (const c of t.cols) {
     if (c.type !== "date" || !c.num || c.made || c.grain !== "day" && c.grain !== "time") continue; let lo = Infinity, hi = -Infinity; for (const v of c.num) { if (v < lo) lo = v; if (v > hi) hi = v; } if (!(hi > lo)) continue; const a = Math.floor(ym(lo) / size), z = Math.floor(ym(hi) / size), n = z - a + 1, bare = names.some((s) => !/\d{4}/.test(s)); if (n < STEPS[0] || n > STEPS[1] || bare && n > 12 / size) continue;
     const years = Math.floor(ym(lo) / 12) !== Math.floor(ym(hi) / 12) && !bare, levels = Array.from({ length: n }, (_, i) => { const k = (a + i) * size, y = Math.floor(k / 12); return size === 12 ? String(y) : `${size === 1 ? MONTHS[k % 12] : `Q${(k % 12) / 3 + 1}`}${years ? ` ${y}` : ""}`; }), lv = Int16Array.from(c.num, (v) => (Number.isNaN(v) ? -1 : Math.floor(ym(v) / size) - a));
-    const made: Col = { ...c, name: `${plainName(c.name)}, by ${kind!.toLowerCase()}`, type: "order", num: undefined, grain: undefined, raw: Array.from(lv, (k) => (k < 0 ? "" : levels[k]!)), levels, lv, ordered: true, made: true } as Col; return { t: { ...t, cols: [...t.cols, made] }, c: made };
+    const made: Col = { ...c, name: `${plainName(c.name)}, by ${kind!.toLowerCase()}`, type: "order", num: undefined, grain: undefined, raw: Array.from(lv, (k) => (k < 0 ? "" : levels[k]!)), levels, lv, ordered: true, made: c.name }; return { t: { ...t, cols: [...t.cols, made] }, c: made };
   }
   return null;
 }
+/** The same table for a search about these steps alone: their rows, the numbers, and the columns of words the copied words have something to do with. */
+function cutTo(t: Table, c0: Col, on: number[], names: string[], words: string): Table {
+  const at = Array.from({ length: t.n }, (_, i) => i).filter((i) => on.includes(c0.lv![i]!)), w = ` ${lower(words).replace(/[^a-z0-9]+/g, " ")} `, told = (c: Col) => { const l = c.levels ?? [...new Set(c.raw.map(squash))]; return l.length <= 3 || (names.length > 1 && l.length <= 200 && (named(names, l)?.score ?? 0) >= 0.5) || l.some((s) => s.length > 2 && w.includes(` ${lower(s).replace(/[^a-z0-9]+/g, " ")} `)); };
+  return { ...t, n: at.length, left: [], keep: Uint8Array.from(at, (i) => t.keep[i]!), cols: t.cols.filter((c) => c === c0 || !c.made && c.type !== "date" && ((c.num && c.type !== "group") || told(c))).map((c) => ({ ...c, raw: c.raw.length ? at.map((i) => c.raw[i]!) : c.raw, ...(c.num ? { num: Float64Array.from(at, (i) => c.num![i]!) } : {}), ...(c.lv ? { lv: Int16Array.from(at, (i) => c.lv![i]!) } : {}) })) };
+}
 /** Every name that goes on from the copied ones, in the shape they were written in: "Week 1" to "Week 14", Jan to Dec. Longest first, since the last weeks may hold nothing. */
-function further(t: Table, c: Col, names: string[]): string[][] {
+function further(names: string[]): string[][] {
   const w = names.map(whenOf), kind = w[0]?.kind; if (w.some((q) => !q || q.kind !== kind)) { const n = names.map((s) => NUMBER.exec(squash(s))); if (n.some((q) => !q || lower(q[1]!) !== lower(n[0]![1]!) || lower(q[3]!) !== lower(n[0]![3]!))) return []; }
   if (kind === "Month") return [MONTHS]; if (kind === "Day") return [["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]]; if (kind === "Quarter") return [["Q1", "Q2", "Q3", "Q4"]];
   const n = names.map((s) => NUMBER.exec(squash(s))!); if (n.some((q) => !q || q[3]) || n.some((q) => !Number.isInteger(val(q[2]!)))) return []; const low = Math.min(...n.map((q) => val(q[2]!))), high = Math.max(...n.map((q) => val(q[2]!))), from = low === 0 ? 0 : 1, stem = n[0]![1]!.trim();
-  void t; void c; return Array.from({ length: Math.max(0, STEPS[1] - high) }, (_, i) => STEPS[1] - i).map((to) => Array.from({ length: to - from + 1 }, (_, i) => `${stem ? `${stem} ` : ""}${from + i}`));
+  return Array.from({ length: Math.max(0, STEPS[1] - high) }, (_, i) => STEPS[1] - i).map((to) => Array.from({ length: to - from + 1 }, (_, i) => `${stem ? `${stem} ` : ""}${from + i}`));
 }
 /** The run the search's own way gives, when every copied number comes back at its step. */
 function worked(p: Copied, L: Lined, b: Behind, m: Material, said: string): Lines | string {
@@ -147,7 +152,7 @@ function worked(p: Copied, L: Lined, b: Behind, m: Material, said: string): Line
   // Nobody counted anything in a week with no rows at all, and that isn't the same as none.
   if (b.stat === "count") for (const row of v) row.forEach((_, j) => { if (!used[j]) row[j] = null; });
   let total: Lines["total"]; if (b.stat === "total" || b.stat === "count") { const all: Behind = { ...wide }; delete all.rows; if (!whose || whose.kind === "levels" || whose.kind === "ranges") { const sum = apart(all, plan([""]), m); if (sum) total = w.labels.map((_, j) => { const c = sum.cells.find((x) => x.j === j); return c && c.rows.length ? c.v : null; }); } }
-  return { labels: w.labels, q: w.q, head: w.head, at, v, b: wide, ...(total ? { total } : {}) };
+  return { labels: w.labels, q: w.q, head: w.head, title: w.title, at, v, b: wide, ...(total ? { total } : {}) };
 }
 
 /* ---------------- cells as they stand ---------------- */
@@ -163,12 +168,12 @@ function lineOf(all: Line[], want: { at: number; c: Cell }[], near: (n: string) 
 }
 /** The run that stands in a table as it is: steps across the top, down the side, or a row for each reading with its step and its group. */
 function asItStands(p: Copied, L: Lined, m: Material, said: string): Lines | string {
-  const own = m.tables.filter((t) => !t.made && t.n <= 5000 && t.cols.length <= 120), tables = [...own, ...several(m).tables.filter((t) => t.n <= 5000 && !own.includes(t))], k = p.unit === "%" ? [1, 100] : [1], want = L.names.map((_, i) => L.steps.map((_, s) => L.cell(i, s))), out: (Lines & { rank: number })[] = [], word = `${p.measure} ${p.title}`; let why = "no table holds every copied number at its own step";
-  const from = (t: Table) => (t.from.file === p.from.file && t.from.kind === p.from.kind ? 2 : 0) + (t.from.part === p.from.part ? 1 : 0), put = (t: Table, labels: string[], q: Along, head: string, lines: Line[], sum?: (v: (number | null)[]) => (number | null)[]) => {
+  const fits = (t: Table) => t.n <= STEPS[1] * STEPS[1] && t.cols.length <= 120, own = m.tables.filter((t) => !t.made && fits(t)), tables = [...own, ...several(m).tables.filter((t) => fits(t) && !own.includes(t))], k = p.unit === "%" ? [1, 100] : [1], want = L.names.map((_, i) => L.steps.map((_, s) => L.cell(i, s))), out: (Lines & { rank: number })[] = [], word = `${p.measure} ${p.title}`; let why = "no table holds every copied number at its own step";
+  const from = (t: Table) => (t.from.file === p.from.file && t.from.kind === p.from.kind ? 2 : 0) + (t.from.part === p.from.part ? 1 : 0), put = (t: Table, labels: string[], q: Along, head: string, title: string, lines: Line[], adds = false) => {
     const at = L.steps.map((n) => stepOf(n, labels, q, head)); if (at.some((x) => x < 0) || new Set(at).size < at.length) return; for (const scale of k) {
       const all = scale === 1 ? lines : lines.map((l) => ({ ...l, v: l.v.map((x) => (x === null ? null : x * scale)) })), names = [...new Set(all.map((l) => l.name))], hit = L.names[0] ? named(L.names, names) : null, got = L.names.map((name, i) => lineOf(all, want[i]!.flatMap((c, s) => (c ? [{ at: at[s]!, c }] : [])), (n) => (name ? !!hit && hit.score >= 0.5 && names[hit.at[i]!] === n || lower(n) === lower(name) : all.length === 1 || n.length > 2 && lower(word).includes(lower(plainName(n))))));
       if (got.some((l) => !l) || new Set(got.map((l) => l!.key)).size < got.length) { why = got.some(Boolean) ? "not every copied number comes back" : why; continue; }
-      const v = got.map((l) => l!.v), total = sum ? sum(all.map(() => null)) : undefined; void total; const T = sum ? labels.map((_, j) => { const c = all.map((l) => l.v[j]).filter((x): x is number => x !== null && x !== undefined); return c.length ? c.reduce((a, x) => a + x, 0) : null; }) : undefined; out.push({ labels, q, head, at, v, ...(T ? { total: T } : {}), rank: from(t) }); return;
+      const v = got.map((l) => l!.v); const T = adds ? labels.map((_, j) => { const c = all.map((l) => l.v[j]).filter((x): x is number => x !== null && x !== undefined); return c.length ? c.reduce((a, x) => a + x, 0) : null; }) : undefined; out.push({ labels, q, head, title, at, v, ...(T ? { total: T } : {}), rank: from(t) }); return;
     }
   };
   const counts = !/%|\bper ?cent|\baverage|\bmean\b|\bmedian|\brate\b/i.test(`${p.measure} ${p.unit ?? ""} ${p.tail ?? ""}`), cell = (c: Col, i: number): number | null => (c.num && !Number.isNaN(c.num[i]!) ? c.num[i]! : null);
@@ -176,14 +181,14 @@ function asItStands(p: Copied, L: Lined, m: Material, said: string): Lines | str
     const rows = Array.from({ length: t.n }, (_, i) => i), numbers = t.cols.filter((c) => c.num && c.type !== "date" && !c.made), words = t.cols.filter((c) => !c.made && (!c.num || c.type === "group") && c.raw.length === t.n && (c.type === "label" || c.type === "group" || c.type === "other" || c.type === "order" && !!c.levels)).slice(0, 4);
     // Steps across the top, a line for each row.
     const sets = new Map<string, Col[]>(); for (const c of numbers) { const s = sortOf(label(c)); if (s) for (const key of [s, `${s}|${over(c)}`]) (sets.get(key) ?? sets.set(key, []).get(key)!).push(c); }
-    if (t.n <= 400) for (const cols of new Set([...sets.values()].filter((l) => l.length >= STEPS[0] && l.length <= STEPS[1]))) { const labels = cols.map(label), head = `${over(cols[0]!)} ${said}`, q = along(labels, head); if (!q) continue; for (const w of words.length ? words : [null]) put(t, labels, q, head, rows.map((i) => ({ name: w ? squash(w.raw[i]!) : "", v: cols.map((c) => cell(c, i)), key: String(i) })), counts ? (v) => v : undefined); }
+    if (t.n <= 400) for (const cols of new Set([...sets.values()].filter((l) => l.length >= STEPS[0] && l.length <= STEPS[1]))) { const labels = cols.map(label), head = `${over(cols[0]!)} ${said}`, q = along(labels, head); if (!q) continue; for (const w of words.length ? words : [null]) put(t, labels, q, head, "", rows.map((i) => ({ name: w ? squash(w.raw[i]!) : "", v: cols.map((c) => cell(c, i)), key: String(i) })), counts); }
     // Steps down the side, a line for each column of numbers.
     for (const c of t.cols.filter((x) => !x.made && x.raw.length === t.n && x.type !== "other")) {
       const raw = rows.map((i) => squash(c.raw[i]!)), full = rows.filter((i) => raw[i] && !isGap(raw[i]!)); if (full.length < STEPS[0]) continue; const day = c.type === "date" && c.num, head = `${c.name} ${said}`, name = (i: number) => (day ? new Date(Math.floor(c.num![i]!) * 864e5).toISOString().slice(0, 10) : raw[i]!), keys = new Set(full.map((i) => lower(name(i))));
-      if (keys.size < STEPS[0] || keys.size > STEPS[1]) continue; const first = new Map<string, number>(); for (const i of full) if (!first.has(lower(name(i)))) first.set(lower(name(i)), i); const iso = [...first.values()].map(name), q0 = along(day && c.grain && c.grain !== "day" && c.grain !== "time" ? iso.map((s) => s) : iso, head); if (!q0) continue; const to = iso.map((_, k1) => k1).sort((a, b) => q0.at[a]! - q0.at[b]!), labels = to.map((x) => (day ? dayName(iso[x]!, iso) : iso[x]!)), q: Along = { ...q0, at: to.map((x) => q0.at[x]!) }, where = new Map(to.map((x, j) => [lower(iso[x]!), j]));
-      const others = numbers.filter((x) => x !== c), fill = (l: number[], y: Col) => { const v = labels.map((): number | null => null); for (const i of l) v[where.get(lower(name(i)))!] = cell(y, i); return v; }; if (keys.size === full.length) { put(t, labels, q, head, others.map((y) => ({ name: plainName(y.name), v: fill(full, y), key: y.name }))); continue; }
+      if (keys.size < STEPS[0] || keys.size > STEPS[1]) continue; const first = new Map<string, number>(); for (const i of full) if (!first.has(lower(name(i)))) first.set(lower(name(i)), i); const iso = [...first.values()].map(name), q0 = along(iso, head); if (!q0) continue; const to = iso.map((_, k1) => k1).sort((a, b) => q0.at[a]! - q0.at[b]!), labels = to.map((x) => (day ? dayName(iso[x]!, iso) : iso[x]!)), q: Along = { ...q0, at: to.map((x) => q0.at[x]!) }, where = new Map(to.map((x, j) => [lower(iso[x]!), j]));
+      const others = numbers.filter((x) => x !== c), fill = (l: number[], y: Col) => { const v = labels.map((): number | null => null); for (const i of l) v[where.get(lower(name(i)))!] = cell(y, i); return v; }; if (keys.size === full.length) { put(t, labels, q, head, c.name, others.map((y) => ({ name: plainName(y.name), v: fill(full, y), key: y.name }))); continue; }
       // A row for each reading, with its step and whose it is: one reading for each of them, or it isn't a cell as it stands.
-      for (const w of words.filter((x) => x !== c)) { const by = new Map<string, number[]>(); for (const i of full) { const g = squash(w.raw[i]!); (by.get(g) ?? by.set(g, []).get(g)!).push(i); } if (by.size > 60 || [...by.values()].some((l) => new Set(l.map((i) => lower(name(i)))).size < l.length)) continue; for (const y of others.filter((x) => x !== w)) put(t, labels, q, head, [...by].map(([g, l]) => ({ name: g, v: fill(l, y), key: g })), counts ? (v) => v : undefined); }
+      for (const w of words.filter((x) => x !== c)) { const by = new Map<string, number[]>(); for (const i of full) { const g = squash(w.raw[i]!); (by.get(g) ?? by.set(g, []).get(g)!).push(i); } if (by.size > 60 || [...by.values()].some((l) => new Set(l.map((i) => lower(name(i)))).size < l.length)) continue; for (const y of others.filter((x) => x !== w)) put(t, labels, q, head, c.name, [...by].map(([g, l]) => ({ name: g, v: fill(l, y), key: g })), counts); }
     }
   }
   if (!out.length) return why; out.sort((a, b) => b.rank - a.rank); const best = out.filter((o) => o.rank === out[0]!.rank), told = (o: Lines) => o.v.map((l) => l.join()).join("|"); return best.some((o) => told(o) !== told(best[0]!)) ? "two runs would do as well as each other" : best[0]!;
@@ -201,29 +206,30 @@ function whole(l: Lines, m: Material): Set<number> {
 }
 const listed = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0] ?? "");
 /** What one step is called, for "the other ten months". */
-function stepWord(kind: string, head: string): string {
-  const k = kind.toLowerCase(); if (/^(?:month|day|week|year|quarter|term|session|round|lap|visit|stage|phase|wave|season|version|draft|iteration)$/.test(k)) return k; const w = lower(plainName(head.split(" ").slice(0, 3).join(" "))).split(/[^a-z]+/).find((x) => COUNT.test(x)); void w; return "point";
+function stepWord(kind: string, name: string): string {
+  const k = kind.toLowerCase(), w = lower(name).split(/[^a-z]+/).find((x) => COUNT.test(x)); if (/^(?:month|day|week|year|quarter|term|session|round|lap|visit|stage|phase|wave|season|version|draft|iteration)$/.test(k)) return k; return w && /^(?:day|week|month|year|quarter|term|session|lesson|round|lap|visit|stage|phase|wave|season|epoch|version|draft|attempt|cycle|chapter|step)s?$/.test(w) ? w.replace(/s$/, "") : k === "date" ? "date" : "point";
 }
 /** Which line is drawn strong. Two lines cross, so one of them always is: the one with the note, or the one the title names first. */
 function led(p: Copied, L: Lined, whose: string[]): string[] {
   const own = L.down ? [] : p.strong; if (own.length === 1 || whose.length !== 2) return own.length < whose.length ? own : []; const on = L.down ? p.note?.at : p.note?.on; if (on && whose.includes(on)) return [on];
-  const at = whose.map((w) => { const l = lower(p.title), k = lower(w).split(/[^\p{L}\d]+/u).filter((x) => x.length > 2).map((x) => l.indexOf(x.replace(/s$/, ""))).filter((x) => x >= 0); return k.length ? Math.min(...k) : Infinity; }); return [whose[at[1]! < at[0]! ? 1 : 0]!];
+  const f = fieldOf(p), e = f ? masked(f, p.title).ents.find((x) => x.of === (L.down ? "pt" : "row") && x.ks.length === 1) : undefined; return [whose[e?.ks[0] ?? 0] ?? whose[0]!];
 }
 function planned(p: Copied, L: Lined, l: Lines, m: Material): Run {
   const given = new Set(l.at), part = whole(l, m), sorted = l.labels.map((_, j) => j).filter((j) => given.has(j) || !part.has(j)).sort((a, b) => l.q.at[a]! - l.q.at[b]!), some = (j: number) => given.has(j) || l.v.some((r) => r[j] !== null && r[j] !== undefined), /* A step with nothing in it breaks the line. Before the first reading and after the last there is no line to break. */ order = sorted.slice(sorted.findIndex(some), sorted.findLastIndex(some) + 1), to = new Map(order.map((j, k) => [j, k]));
   // Months are written short, and a number stands alone under what it counts: "10", under "Week".
   const numbers = l.labels.map((s) => NUMBER.exec(squash(s))), bare = l.q.kind !== "Month" && l.q.kind !== "date" && l.q.kind !== "clock" && numbers.every((q) => q && !/\d/.test(q[3]!)), stem = bare ? squash(numbers[0]![1]!) : "", tail = bare ? squash(numbers[0]![3]!) : "", name = (j: number) => (bare ? numbers[j]![2]! : l.q.kind === "Month" ? whenOf(l.labels[j]!)?.said ?? l.labels[j]! : l.labels[j]!);
-  const title = L.down ? p.rowIs : "", heading = plainName(l.head.replace(/\s+/g, " ")), kindly = l.q.kind === "number" ? "" : l.q.kind, runName = p.acrossName && !L.down ? p.acrossName : stem && COUNT.test(stem.split(" ").at(-1)!) ? stem.charAt(0).toUpperCase() + stem.slice(1) : l.q.kind === "date" ? "Date" : l.q.kind === "clock" ? "Time of day" : kindly && kindly !== "Time" ? kindly : own(l.head, title) || heading.split(" ")[0] || "When";
-  const unit = tail || (!/\(/.test(runName) ? headingUnit(l.head).unit : undefined), at = order.map((j) => l.q.at[j]!), gaps = at.slice(1).map((v, i) => v - at[i]!), even = gaps.every((g) => Math.abs(g - gaps[0]!) < 1e-9), dp = Math.max(...L.names.flatMap((_, i) => L.steps.map((_, s) => L.cell(i, s)?.dp ?? 0)));
+  // The axis is called what the file calls it, or what the write-up does. Months, years and dates need no name.
+  const file = /^(?:column|col|unnamed|field) ?\d*$/i.test(l.title.trim()) ? "" : plainName(l.title).split(" / ").at(-1)!.trim(), mine = L.down ? p.rowIs : p.acrossName ?? "", stemmed = stem && COUNT.test(stem.split(" ").at(-1)!) ? stem : "", runName = capital(l.q.kind === "date" ? "Date" : l.q.kind === "clock" ? "Time of day" : stemmed || (file.split(" ").length < 6 ? file : "") || plainName(mine) || (l.q.kind === "number" || l.q.kind === "Time" ? "" : l.q.kind));
+  const ends = new Set(L.steps.map((s) => squash(NUMBER.exec(squash(s))?.[3] ?? ""))), typed = ends.size === 1 && isUnit([...ends][0]!) ? [...ends][0]! : undefined;
+  const unit = l.q.kind === "date" || l.q.kind === "clock" || l.q.kind === "Month" ? undefined : tail || headingUnit(l.title).unit || (L.down ? headingUnit(p.rowIs).unit : p.acrossUnit) || typed || undefined, at = order.map((j) => l.q.at[j]!), gaps = at.slice(1).map((v, i) => v - at[i]!), even = gaps.every((g) => Math.abs(g - gaps[0]!) < 1e-9), dp = Math.max(...L.names.flatMap((_, i) => L.steps.map((_, s) => L.cell(i, s)?.dp ?? 0)));
   const whose = L.names.map((n) => n || p.measure || "All"), rows = whose.map((n, i) => ({ name: n, cells: order.map((j): Cell | null => { const s = l.at.indexOf(j), had = s >= 0 ? L.cell(i, s) : null; if (had) return had; const v = l.v[i]![j]; return v === null || v === undefined ? null : { v: Number(v.toFixed(dp)), dp, text: number(v, dp) }; }) }));
   const spots = L.names.flatMap((_, i) => L.steps.flatMap((_, s) => (L.cell(i, s) ? [{ i, j: to.get(l.at[s]!)! }] : []))), { note, skipped: _s, others: _o, limit, ...rest } = p, across = order.map((j, k) => ({ name: name(j), ...(even ? {} : { at: at[k]! }) }));
-  const word = stepWord(l.q.kind, l.head), more = across.length - l.at.length, line = l.b ? `The other ${more} ${word}s are worked out from the ${p.from.kind === "doc-table" ? "table" : "file"} in the same way` : `The other ${more} ${word}s are read from the same table`, short = [...part].filter((j) => !given.has(j)).map(name);
+  const word = stepWord(l.q.kind, runName), more = across.length - l.at.length, line = l.b ? `The other ${more} ${word}s are worked out from the ${p.from.kind === "doc-table" ? "table" : "file"} in the same way` : `The other ${more} ${word}s are read from the same table`, short = [...part].filter((j) => !given.has(j)).map(name);
   const q: Copied = { ...rest, kind: "lines", across, acrossName: runName, ...(unit ? { acrossUnit: unit } : {}), rows, rowIs: L.down ? (L.names[0] ? p.acrossName ?? "" : "") : p.rowIs, rowsAre: L.down ? "" : p.rowsAre, strong: led(p, L, whose), ...(limit && limit.on === "values" ? { limit } : {}), leftOut: [...notSteps(p.leftOut, l), line, ...(short.length ? [`${listed(short)} ${short.length > 1 ? "aren't" : "isn't"} shown, since the file holds only part of ${short.length > 1 ? "them" : "it"}`] : [])] };
   if (note) { const s = L.steps.indexOf(L.down ? note.on : note.at ?? ""), i = L.down ? (note.at ? L.names.indexOf(note.at) : L.names.length === 1 ? 0 : -1) : L.names.indexOf(note.on), row = i < 0 && whose.length === 1 ? 0 : i, last = spots.filter((g) => g.i === row).at(-1); if (row >= 0) { const j = s >= 0 ? to.get(l.at[s]!)! : last?.j; q.note = { text: note.text, on: whose[row]!, ...(j !== undefined ? { at: across[j]!.name } : {}) }; } }
   return { p: q, given: spots, ...(l.b ? { b: l.b } : {}), ...(l.total ? { total: order.map((j) => l.total![j] ?? null) } : {}) };
 }
-/** The heading's own words, without those the write-up's names brought along. */
-const own = (head: string, more: string): string => { void more; const h = plainName(squash(head).split(/\s{2,}/)[0]!); return h.split(" ").length <= 4 ? h : h.split(" ").slice(0, 2).join(" "); };
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** "Not shown: 2016, 2017": those are drawn now. */
 function notSteps(said: string[], l: Lines): string[] {
   const step = (s: string) => l.labels.some((x) => lower(x) === lower(s)) || (stepOf(s, l.labels, l.q, l.head) >= 0), out: string[] = [];
@@ -291,7 +297,7 @@ export function runOf(p: Copied, b: Behind | null, m: Material, paper?: Paper): 
   for (const L of lined(p)) {
     if (L.names.length > LINES || L.steps.length < 2 || L.names.some((_, i) => L.steps.filter((_1, s) => L.cell(i, s)).length < 1)) continue; const head = `${said} ${L.down ? p.rowIs : ""} ${L.steps.map((s) => s.replace(/[^A-Za-z\s]/g, " ")).join(" ")} ${p.measure}`; if (!L.steps.some((s) => sortOf(s) || /\b(?:start|beginning|end|finish|first|last|baseline|\d|one|two|three|four|five|six|seven|eight|nine|ten)\b/i.test(s))) continue;
     // Where the search found no way, it tries again with the dates put into every month, quarter or year they run over: two months out of twelve are too few of the rows for it to look at by themselves.
-    const again = (): Lines | string => { for (const t of m.tables) { const d = t.made ? null : byDate(t, L.steps); if (!d) continue; const b1 = behind(p, { ...m, tables: [d.t] }); if (b1) return worked(p, L, { ...b1, made: b1.made ?? d.t }, m, head); } return ""; };
+    const again = (): Lines | string => { for (const t of m.tables) { const d = t.made ? null : byDate(t, L.steps); if (!d) continue; const q = along(d.c.levels!, head), at = q ? L.steps.map((n) => stepOf(n, d.c.levels!, q, head)) : [-1]; if (at.some((k) => k < 0)) continue; const b1 = behind(p, { ...m, tables: [cutTo(d.t, d.c, at, L.names.filter(Boolean), `${p.measure} ${p.rowIs} ${p.rowsAre} ${p.title} ${L.names.join(" ")}`)] }); if (b1) return worked(p, L, { ...b1, made: d.t }, m, head); } return ""; };
     for (const go of [() => (b ? worked(p, L, b, m, head) : ""), () => asItStands(p, L, m, head), () => (b ? "" : again())]) {
       const got = go(); if (typeof got === "string") { if (got) why = got; continue; }
       if (got.labels.length < STEPS[0] || got.labels.length < L.steps.length + 2) { why = "every step the file has was copied"; continue; } if (!L.names.every((_, i) => L.steps.every((_1, s) => { const c = L.cell(i, s), v = got.v[i]![got.at[s]!]; return !c || v !== null && v !== undefined && back(v, c); }))) { why = "not every copied number comes back"; continue; }
