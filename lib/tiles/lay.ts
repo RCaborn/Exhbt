@@ -123,44 +123,57 @@ const FIT: Record<Kind, readonly number[]> = {
   words: [0, 0.6, 0.35, 0.05, 1.3],
 };
 
-type Try = { i: number; cost: number; sizes: TileSize[]; last: string; flat: boolean; full: number };
+type Try = { i: number; cost: number; last: string; flat: boolean; full: number; from: Try | null };
 const like = (s: string) => [...s].sort().join("");
+/** What `deals` asks of each band, worked out once. Two bands of one make read as rows, and so do two in which every tile is as tall as the next (`flat`). */
+const DEALT = BANDS.map((b) => {
+  const deep = deepOf(b);
+  const sizes = [...b.of].map(Number) as TileSize[];
+  return { of: b.of, sizes, make: like(b.of), flat: b.tiles.every(([, , , h]) => h === deep), cost: b.cost * 1.5, thin: deep === 1 ? 0.6 : 0, full: sizes.filter((z) => z === 4).length };
+});
+const MAKE = new Map(DEALT.map((b) => [b.of, b.make]));
+/** The bands of an arrangement, joined: each one's sizes, in order. */
+const sizesAlong = (t: Try): TileSize[] => {
+  let s = "";
+  for (let q: Try | null = t; q; q = q.from) s = q.last + s;
+  return [...s].map(Number) as TileSize[];
+};
 
 /** Good arrangements for these projects in this order, best first, each unlike the ones before it. The first is what a new page gets; Rehang deals the next. */
 export function deals(kinds: readonly Kind[], many = 8): TileSize[][] {
   const n = kinds.length;
   const drawn = kinds.map((k) => k === "graph" || k === "picture" || k === "quote");
-  const done: Try[] = [];
-  let beam: Try[] = n ? [{ i: 0, cost: 0, sizes: [], last: "", flat: false, full: 0 }] : [];
+  const done: { cost: number; sizes: TileSize[] }[] = [];
+  let beam: Try[] = n ? [{ i: 0, cost: 0, last: "", flat: false, full: 0, from: null }] : [];
   while (beam.length) {
     const next: Try[] = [];
     for (const q of beam) {
-      for (const b of BANDS) {
-        const s = [...b.of].map(Number) as TileSize[];
-        if (q.i + s.length > n) continue;
-        const deep = deepOf(b);
-        // Two bands of one make read as rows, and so do two bands in which every tile is as tall as the next.
-        const flat = b.tiles.every(([, , , h]) => h === deep);
-        let cost = q.cost + b.cost * 1.5 + (like(b.of) === like(q.last) ? 1.2 : 0) + (flat && q.flat && q.last !== "4" ? 0.6 : 0) + (deep === 1 ? 0.6 : 0);
-        s.forEach((z, j) => {
+      const make = MAKE.get(q.last);
+      for (const b of DEALT) {
+        if (q.i + b.sizes.length > n) continue;
+        let cost = q.cost + b.cost + (b.make === make ? 1.2 : 0) + (b.flat && q.flat && q.last !== "4" ? 0.6 : 0) + b.thin;
+        for (let j = 0; j < b.sizes.length; j++) {
+          const z = b.sizes[j]!;
           const at = q.i + j;
           const place = z === 4 ? (at ? 0.9 + q.full * 0.6 : -1.6) : at === 0 && z < 3 ? 1.5 - 0.6 * (z - 1) : 0;
           cost += FIT[kinds[at]!][z]! + place;
-        });
-        const m: Try = { i: q.i + s.length, cost, sizes: [...q.sizes, ...s], last: b.of, flat, full: q.full + s.filter((z) => z === 4).length };
-        if (m.i === n) {
-          m.cost += (drawn.includes(true) && !m.sizes.some((z, i) => z > 2 && drawn[i]) ? 1.5 : 0) - 0.4 * new Set(m.sizes).size;
-          done.push(m);
-        } else next.push(m);
+        }
+        next.push({ i: q.i + b.sizes.length, cost, last: b.of, flat: b.flat, full: q.full + b.full, from: q });
       }
     }
     const by = new Map<number, Try[]>();
-    for (const m of next.sort((a, b) => a.cost - b.cost)) {
-      const g = by.get(m.i) ?? [];
-      if (g.length < 60) g.push(m);
-      by.set(m.i, g);
+    for (const m of next) {
+      const g = by.get(m.i);
+      if (g) g.push(m);
+      else by.set(m.i, [m]);
     }
-    beam = [...by.values()].flat();
+    for (const m of by.get(n) ?? []) {
+      const sizes = sizesAlong(m);
+      done.push({ sizes, cost: m.cost + ((drawn.includes(true) && !sizes.some((z, k) => z > 2 && drawn[k]) ? 1.5 : 0) - 0.4 * new Set(sizes).size) });
+    }
+    by.delete(n);
+    const best = [...by.values()].map((g) => g.sort((a, b) => a.cost - b.cost).slice(0, 60));
+    beam = best.sort((a, b) => a[0]!.cost - b[0]!.cost).flat();
   }
   const out: TileSize[][] = [];
   const top = done.sort((a, b) => a.cost - b.cost);

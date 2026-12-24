@@ -1,5 +1,6 @@
 import { boxFilled, filledFlow, findingAt, plain, text, type ExhbtDoc, type FlowStep, type RichText } from "./blocks";
 import { flowShown } from "./formats";
+import { someMarked } from "./marks";
 
 /**
  * A project told as a story (decision 0053): what its line of steps shows, and what opens at a press. Pure, so the
@@ -14,15 +15,18 @@ export const STEP_WORDS = 16;
 export type ShownTurn = { words: string; said: RichText };
 /**
  * One step. `lead` is always shown, `beside` follows it more quietly ("" for none), and `more` opens under it, with
- * nothing to press when it is empty. `at` is its place in the stored flow, for the editor.
+ * nothing to press when it is empty. `at` is its place in the stored flow, for the editor. `mine` is a step the person
+ * marked as theirs on group work (decision 0048), and is there only where some are marked and some aren't.
  */
-export type ShownStep = { at: number; lead: string; beside: string; more: string[]; turn?: ShownTurn };
+export type ShownStep = { at: number; lead: string; beside: string; more: string[]; mine?: true; turn?: ShownTurn };
 /** What was found, from the last box: the heading the line runs to, and what opens under it. */
-export type ShownFinding = { at: number; lead: string; more: string[] };
+export type ShownFinding = { at: number; lead: string; more: string[]; mine?: true };
 export type Story = { steps: ShownStep[]; finding: ShownFinding | null; next: RichText };
 
 const count = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
-const bare = (w: string) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, "");
+// A pattern that ends a word or a sentence starts only where its run of marks does (the look behind). Without that, a run of
+// n marks takes n times n steps, and one published page of them could hold the server for half a minute.
+const bare = (w: string) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|(?<![^\p{L}\p{N}%])[^\p{L}\p{N}%]+$/gu, "");
 const wordsOf = (s: string) => s.split(/[\s,]+/).map(bare).filter(Boolean);
 
 /** Does the graph's own axis print every word of this? "January to July" under a graph that runs from January to July. */
@@ -32,12 +36,20 @@ function printedBy(axis: readonly string[], detail: string): boolean {
   return said.length > 0 && said.every((w) => there.has(w));
 }
 
-/** The half that leads: the detail when it holds a number and the step doesn't, and the step's name then opens under it. */
+const TIES = new Set("a an the of in on at by to for from until till since during with without within before after up down over under about and or per than them it that this week month year day term january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec".split(" "));
+/**
+ * Does a detail say something by itself: a number, and what it counts? "5 winters, half-hourly" does. "up 4.6%", "on 3 July"
+ * and "for 26 weeks" only finish what their step says, so with the step's name shut away they would tell a reader nothing.
+ */
+const standsAlone = (detail: string): boolean =>
+  /\d/.test(detail) && !/^(in|on|at|by|to|for|from|until|till|since|during|with|within|before|after|up|down|of)\b/i.test(detail) && wordsOf(detail).some((w) => /\p{L}{2}/u.test(w) && !TIES.has(w) && !/^\d+(st|nd|rd|th)$/.test(w));
+
+/** The half that leads: the detail when it holds a number and stands alone, and the step doesn't hold one. The step's name then opens under it. */
 function halves(s: FlowStep): { lead: string; other: string; turned: boolean } {
   const name = s.step.trim();
   const detail = (s.detail ?? "").trim();
   if (!name) return { lead: detail, other: "", turned: false };
-  if (/\d/.test(detail) && !/\d/.test(name)) return { lead: detail, other: name, turned: true };
+  if (standsAlone(detail) && !/\d/.test(name)) return { lead: detail, other: name, turned: true };
   return { lead: name, other: detail, turned: false };
 }
 
@@ -46,7 +58,7 @@ function halves(s: FlowStep): { lead: string; other: string; turned: boolean } {
  * together stay within STEP_WORDS, else it opens under it. `axis` is what the graph the line runs into prints along
  * its edge, and is given only where that graph is drawn.
  */
-export function shownSteps(steps: readonly FlowStep[], axis: readonly string[] = []): Omit<ShownStep, "at" | "turn">[] {
+export function shownSteps(steps: readonly FlowStep[], axis: readonly string[] = []): Omit<ShownStep, "at" | "mine" | "turn">[] {
   const all = steps.map((s) => {
     const h = halves(s);
     return { ...h, soft: !h.turned && h.other && !printedBy(axis, h.other) ? h.other : "", said: (s.said ?? "").trim() };
@@ -65,16 +77,18 @@ const turnOf = (s: FlowStep | undefined): ShownTurn | null => (s?.turn?.trim() ?
 export function storyOf(flow: readonly FlowStep[], { axis = [], reflection = [] }: { axis?: readonly string[]; reflection?: RichText } = {}): Story {
   const last = findingAt([...flow]);
   const at = flow.map((_, i) => i).filter((i) => i < last && boxFilled(flow[i]!));
+  const some = someMarked(flow.filter(boxFilled));
+  const mine = (s: FlowStep) => (some && s.mine ? { mine: true as const } : {});
   const shown = shownSteps(at.map((i) => flow[i]!), axis);
   const steps: ShownStep[] = shown.map((s, k) => {
     const turn = turnOf(flow[at[k]!]);
-    return { at: at[k]!, ...s, ...(turn ? { turn } : {}) };
+    return { at: at[k]!, ...s, ...mine(flow[at[k]!]!), ...(turn ? { turn } : {}) };
   });
   if (last < 0) return { steps, finding: null, next: reflection };
 
   const box = flow[last]!;
   const h = halves(box);
-  const finding: ShownFinding = { at: last, lead: h.lead, more: [h.other, (box.said ?? "").trim()].filter(Boolean) };
+  const finding: ShownFinding = { at: last, lead: h.lead, more: [h.other, (box.said ?? "").trim()].filter(Boolean), ...mine(box) };
   const late = turnOf(box);
   const end = steps.at(-1);
   if (late && end && !end.turn) end.turn = late;
@@ -117,7 +131,7 @@ export function splitReflection(reflection: RichText, turn: string): { why: Rich
   const want = turn.trim().toLowerCase().replace(/^(an?|the) /, "");
   if (!want) return { why: [], next: reflection };
   let a = 0;
-  for (const m of [...all.matchAll(/[.!?]+(?=\s|$)|$/g)]) {
+  for (const m of [...all.matchAll(/(?<![.!?])[.!?]+(?=\s|$)|$/g)]) {
     const b = m.index + m[0].length;
     if (all.slice(a, b).toLowerCase().includes(want)) {
       const before = slice(reflection, 0, a);
@@ -131,8 +145,8 @@ export function splitReflection(reflection: RichText, turn: string): { why: Rich
 
 /** Where a first sentence ends, or 0 where it is the only one. An initial ("J. Smith") or a short form ("e.g.") doesn't end one. */
 function firstEnd(all: string): number {
-  for (const m of all.matchAll(/[.!?]+["\u201d\u2019')]*(?=\s+["\u201c\u2018'(]*[\p{Lu}\d])/gu)) {
-    const word = all.slice(0, m.index).match(/[\p{L}\d]*$/u)![0];
+  for (const m of all.matchAll(/(?<![.!?])[.!?]+["\u201d\u2019')]*(?=\s+["\u201c\u2018'(]*[\p{Lu}\d])/gu)) {
+    const word = all.slice(Math.max(0, m.index - 12), m.index).match(/[\p{L}\d]*$/u)![0];
     if (m[0][0] !== "." || !/^(\p{L}|vs|etc|approx|no|fig|dr|mr|mrs|ms|prof|st)$/iu.test(word)) return m.index + m[0].length;
   }
   return 0;
@@ -162,11 +176,11 @@ const without = (s: FlowStep): FlowStep => {
 /** Where the turn is, or -1. */
 export const turnAt = (flow: readonly FlowStep[]): number => flow.findIndex((s) => Boolean(s.turn?.trim()));
 
-/** The turn and its sentence, taken from one step to another. Every other word stays where it is. */
+/** The turn and its sentence, taken from one step to another. Whatever turn or sentence is there already takes its place, so no word is lost. */
 export function moveTurn(flow: readonly FlowStep[], from: number, to: number): FlowStep[] {
-  const { turn, turnSaid } = flow[from] ?? {};
-  if (!turn || from === to || !flow[to]) return [...flow];
-  return flow.map((s, i) => (i === from ? without(s) : i === to ? { ...without(s), turn, ...(turnSaid ? { turnSaid } : {}) } : s));
+  if (!flow[from]?.turn || from === to || !flow[to]) return [...flow];
+  const turned = (s: FlowStep, by: FlowStep): FlowStep => ({ ...without(s), ...(by.turn ? { turn: by.turn } : {}), ...(by.turnSaid ? { turnSaid: by.turnSaid } : {}) });
+  return flow.map((s, i) => (i === from ? turned(s, flow[to]!) : i === to ? turned(s, flow[from]!) : s));
 }
 
 /**

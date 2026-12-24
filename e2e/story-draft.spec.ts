@@ -123,6 +123,35 @@ test.describe("What the file says", () => {
     for (const [why, words] of Object.entries(no)) expect(claimSaid(FILE, words, 10), why).toBeNull();
   });
 
+  test("a result is refused where the rest of its sentence says who did it, takes some back, or holds the rest of a figure", () => {
+    const no: [string, string][] = [
+      ["Sales fell by half a point in March.", "Sales fell by half"],
+      ["I cut waiting by half an hour.", "Cut waiting by half"],
+      ["Sales rose by three per cent in May.", "Sales rose by three"],
+      ["Costs fell by a third of a percent.", "Costs fell by a third"],
+      ["We reached one in five customers.", "We reached one"],
+      ["My manager cut costs by 30%.", "Cut costs by 30%"],
+      ["Another team halved the error.", "Halved the error"],
+      ["Smith (2019) halved the error.", "Halved the error"],
+      ["They said I doubled sales.", "I doubled sales"],
+      ["The paper claims it halved the error.", "It halved the error"],
+      ["It halved the error, but I had leaked the test data.", "It halved the error"],
+      ["It halved the error only in the easy cases.", "It halved the error"],
+      ["I thought I had halved the error.", "Halved the error"],
+      ["The model beat the baseline by chance.", "The model beat the baseline"],
+    ];
+    for (const [file, words] of no) expect(claimSaid(file, words, 14), file).toBeNull();
+    const yes: [string, string][] = [
+      ["In May I cut waiting by half.", "Cut waiting by half"],
+      ["We have halved the error.", "Halved the error"],
+      ["Sales fell by half in March.", "Sales fell by half"],
+      ["The queue fell by 40% on Mondays.", "The queue fell by 40%"],
+      ["Over two weeks the speed rose by 12%.", "Speed rose by 12%"],
+      ["The heat-loss term cut the error from 4.1% to 2.6%.", "The heat-loss term cut the error"],
+    ];
+    for (const [file, words] of yes) expect(claimSaid(file, words, 14), file).toBe(words);
+  });
+
   test("a turn is a thing the file names, and names as true", () => {
     expect(turnSaid(FILE, "a mislabelled sensor", 6)).toBe("A mislabelled sensor");
     expect(turnSaid(FILE, "a power cut", 6)).toBeNull();

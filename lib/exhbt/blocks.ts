@@ -72,11 +72,13 @@ export const LIMITS = {
   /**
    * A project drawn as a story (decision 0053): the student's own sentence about a step, what changed the work
    * after a step and the sentence that came from, and the last box, which becomes what was found. With `story`
-   * off the last box keeps `flow.stepWords`.
+   * off the last box keeps `flow.stepWords`. The characters are far past what the words need, in any language: they stop a
+   * page being filled with one endless word. `shortChars` is a step, its detail and the turn, `longChars` a sentence, and
+   * `textChars` the line under the title and the reflection.
    */
-  story: { saidWords: 30, turnWords: 6, turnSaidWords: 30, findingWords: 14 },
+  story: { saidWords: 30, turnWords: 6, turnSaidWords: 30, findingWords: 14, shortChars: 160, longChars: 600, textChars: 4000 },
   /** What a tile prints of a project (decision 0050): its result as the title, and the line under it. */
-  tile: { resultWords: 6, lineWords: 10 },
+  tile: { resultWords: 6, lineWords: 10, chars: 160 },
   findings: { min: 2, max: 4 },
   /** Graphs: up to 2, each one of a fixed set of kinds with its own caps (lib/exhbt/charts.ts, decision 0011). */
   charts: CHART_LIMITS,
@@ -782,6 +784,8 @@ export function validateForPublish(d: ExhbtDoc): Issue[] {
   need((doc.myRole ?? "").length <= L.myRoleChars, "myRole", `Keep "My role" to ${L.myRoleChars} characters.`);
   need(words(doc.result ?? "") <= L.tile.resultWords, "result", `Keep the result to ${L.tile.resultWords} words.`);
   need(words(doc.line ?? "") <= L.tile.lineWords, "line", `Keep the line under it to ${L.tile.lineWords} words.`);
+  const room = (s: string | undefined, most: number, path: string) => need((s ?? "").length <= most, path, `Keep this to ${most} characters.`);
+  for (const k of ["result", "line"] as const) room(doc[k], L.tile.chars, k);
 
   need(doc.skills.length <= L.skills.max, "skills", `Up to ${L.skills.max} skills.`);
   doc.skills.forEach((s, i) => need(words(s) <= L.skills.wordsEach && s.length <= L.skills.charsEach, `skills.${i}`, "Keep each skill short."));
@@ -803,7 +807,13 @@ export function validateForPublish(d: ExhbtDoc): Issue[] {
       need(words(s.said ?? "") <= L.story.saidWords, `flow.${i}.said`, `Keep the sentence to ${L.story.saidWords} words.`);
       need(words(s.turn ?? "") <= L.story.turnWords, `flow.${i}.turn`, `Keep the turn to ${L.story.turnWords} words.`);
       need(words(s.turnSaid ?? "") <= L.story.turnSaidWords, `flow.${i}.turnSaid`, `Keep the turn's sentence to ${L.story.turnSaidWords} words.`);
+      for (const k of ["step", "detail", "turn"] as const) room(s[k], L.story.shortChars, `flow.${i}.${k}`);
+      for (const k of ["said", "turnSaid"] as const) room(s[k], L.story.longChars, `flow.${i}.${k}`);
     });
+    if (story) {
+      room(plain(doc.gap), L.story.textChars, "gap");
+      doc.sections.forEach((s, n) => s.kind === "reflection" && room(plain(s.text), L.story.textChars, `sections.${n}.text`));
+    }
     need(!story || doc.flow.filter((s) => said(s.turn)).length <= 1, "flow", "A story turns once. Take one of the turns out.");
     titled(doc.flowTitle, "flowTitle");
   }

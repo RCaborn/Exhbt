@@ -1,8 +1,8 @@
 import { Fragment, type CSSProperties } from "react";
 import { showsOf } from "@/lib/tiles/hang";
 import { bands, capFor, phone, showing, sizesOf } from "@/lib/tiles/lay";
-import { Soon } from "./Soon";
 import { Tile } from "./Tile";
+import { waits } from "./waits";
 import { WALL_CSS, wallCss } from "./wall-css";
 import type { TileProps, WallProps, WallSlot } from "./tile-ctx";
 
@@ -16,6 +16,7 @@ export function Wall({ tiles, hang, theme, label, heading = "h3", job, edit, dra
   const sizes = sizesOf([...byId.keys()], hang.size, Boolean(job), (id) => capFor(byId.get(id)!.has));
   const wide = bands(sizes);
   const slim = phone(sizes);
+  const Waits = waits.Tile ?? Tile;
   return (
     <>
       <style href="exhbt-wall" precedence="medium">
@@ -30,7 +31,7 @@ export function Wall({ tiles, hang, theme, label, heading = "h3", job, edit, dra
           const shows = showing(tile.has, size, showsOf(hang, id));
           const at = { wide: wide[index]!, phone: slim[index]! };
           const props: TileProps = { tile, size, ...at, shows, pair: job?.matches.find((m) => m.id === id), theme, heading, inert: Boolean(edit) };
-          const drawn = draw ? <Tile {...props} draw={draw} /> : <Soon {...props} />;
+          const drawn = draw ? <Tile {...props} draw={draw} /> : <Waits {...props} />;
           const { c, w, r, h } = at.wide;
           const style = { "--c": c, "--w": w, "--r": r, "--h": h, "--sw": at.phone.w } as CSSProperties;
           const slot: WallSlot = { id, index, count: tiles.length, title: tile.project.title, size, shows, ...at, className: "hg-slot", style };
