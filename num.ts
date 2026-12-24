@@ -18,9 +18,10 @@ const SIZED: Record<string, [string, number]> = book({
   "N/mm2": ["stress", 1], MPa: ["stress", 1], kPa: ["stress", 0.001],
   N: ["force", 1], kN: ["force", 1000],
   ml: ["volume", 0.001], mL: ["volume", 0.001], l: ["volume", 1], L: ["volume", 1],
+  Wh: ["energy", 1], kWh: ["energy", 1000], MWh: ["energy", 1e6], GWh: ["energy", 1e9], J: ["work", 1], kJ: ["work", 1000], W: ["power", 1], kW: ["power", 1000], MW: ["power", 1e6],
   mA: ["current", 0.001], A: ["current", 1], mV: ["volts", 0.001], V: ["volts", 1],
 });
-const PLAIN = ["%", "°C", "°", "deg", "degC", "K", "ppm", "ppb", "Hz", "kHz", "MHz", "J", "kJ", "W", "kW", "Pa", "m/s", "m/s2", "km/h", "mph", "kg/m3", "g/cm3", "mol", "mM", "bpm", "dB", "$", "€", "£/hr", "GBP/hr", "Wh", "kWh", "MWh", "MW", "kcal", "ml/kg/min", "mg/l", "mg/L", "g/l", "g/L", "lux", "wpm", "mmHg", "hPa", "°F", "rpm", "Nm", "s2/m", "s2", "m2", "m3", "mm2", "cm2", "cm3", "km2"];
+const PLAIN = ["%", "°C", "°", "deg", "degC", "K", "ppm", "ppb", "Hz", "kHz", "MHz", "Pa", "m/s", "m/s2", "km/h", "mph", "kg/m3", "g/cm3", "mol", "mM", "bpm", "dB", "$", "€", "£/hr", "GBP/hr", "kcal", "ml/kg/min", "mg/l", "mg/L", "g/l", "g/L", "lux", "wpm", "mmHg", "hPa", "°F", "rpm", "Nm", "s2/m", "s2", "m2", "m3", "mm2", "cm2", "cm3", "km2"];
 const KNOWN = new Set([...Object.keys(SIZED), ...PLAIN]);
 /** One letter is a unit only where a unit is written: in brackets, after a slash, or right after a number. */
 const LOOSE = new Set([...KNOWN].filter((u) => u.length > 1 || u === "%" || u === "£" || u === "°" || u === "$" || u === "€"));

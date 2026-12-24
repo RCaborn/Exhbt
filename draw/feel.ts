@@ -1,5 +1,5 @@
 import { layout, miniOf, readLook, type Checked, type Laid } from "./index";
-import { fewer, typeset, type Measure } from "./text";
+import { fewer, fill, typeset, type Measure } from "./text";
 
 /**
  * What makes a graph answer a hand. It redraws the graph at the page's exact width, then:
@@ -35,7 +35,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
 
   const put = () => {
     laid = layout(g, width, { look, measure, id, brief: root.hasAttribute("data-brief"), window: win, head: win && laid?.width === width ? laid.scene.head : undefined });
-    stage.innerHTML = laid.svg;
+    stage.innerHTML = laid.svg; words = null;
     if (main) { const s = root.querySelector("[data-said]"), few = Number(s?.getAttribute("data-few") ?? 0), seen = fewer(laid.said, few); if (s) s.textContent = seen.length ? ` ${typeset(seen.map(stop).join(" "))}` : "";
       // Words left to the press at this width, which the server's own widths had room for.
       const list = root.querySelector(".gx-more ul"); if (list) for (const t of laid.scene.asides.map((q) => typeset(stop(q)))) if (![...list.children].some((q) => q.textContent === t)) { const l = document.createElement("li"); l.textContent = t; list.append(l); } }
@@ -49,6 +49,9 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   };
   const draw = () => { const w = Math.floor(parseFloat(getComputedStyle(el).width)); if (!w || w === width) return; width = w; put(); hide(); };
 
+  /** Where the graph's own words stand, but for the numbers along its scales. */
+  let words: { x: number; y: number; w: number; h: number }[] | null = null;
+  const named = () => (words ??= (([o, all]) => all.map((t) => { const q = t.getBoundingClientRect(); return { x: q.x - o.x, y: q.y - o.y, w: q.width, h: q.height }; }))([el.getBoundingClientRect(), [...stage.querySelectorAll("text:not(.gx-tk)")]] as const));
   const hide = () => { on = -1; held = false; over.innerHTML = ""; tip.removeAttribute("data-on"); };
   const show = (k: number, touch: boolean) => {
     if (k < 0) return;
@@ -58,10 +61,15 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     const b = document.createElement("b"); b.textContent = typeset(r.title); tip.append(b);
     for (const q of r.rows) { const s = document.createElement("span"); if (q.shade) { const i = document.createElement("i"); i.className = `gx-s-${q.shade}`; s.append(i); } s.append(q.text); tip.append(s); }
     // Beside the mark for a mouse; above it for a finger, which would cover anything lower.
-    const w = tip.offsetWidth, t = tip.offsetHeight, H = laid.height, gap = touch ? 34 : 22, right = x + gap + w < width, left = x - gap - w > 0, up = y - gap - t > -40;
-    const side = !(touch && up) && (right || left), X = side ? (right ? x + gap : x - gap - w) : Math.max(0, Math.min(width - w, x - w / 2)), Y = side ? Math.max(0, Math.min(H - t, y - t / 2)) : up ? y - gap - t : y + gap;
+    const w = tip.offsetWidth, t = tip.offsetHeight, H = laid.height, gap = touch ? 34 : 22, fit = (v: number, most: number) => Math.max(0, Math.min(most, v));
+    // Each spot, then the same one slid along as far as its line still reaches the mark.
+    const beside = [y - t / 2, y - 14, y - t + 14].flatMap((Y) => [x + gap, x - gap - w].filter((X) => X >= 0 && X + w <= width).map((X) => ({ X, Y: fit(Y, H - t), side: true, up: false })));
+    const across = (Y: number, up: boolean) => [x - w / 2, x - 14, x - w + 14].map((X) => ({ X: fit(X, width - w), Y, side: false, up })), above = y - gap - t > -40 ? across(y - gap - t, true) : [];
+    const spots = [...(touch ? [...above, ...beside] : [...beside, ...above]), ...across(y + gap, false)];
+    // The first of these that hides none of the graph's own words, or the one that hides least.
+    const hides = (p: { X: number; Y: number }) => named().reduce((a, q) => a + Math.max(0, Math.min(p.X + w, q.x + q.w) - Math.max(p.X, q.x)) * Math.max(0, Math.min(p.Y + t, q.y + q.h) - Math.max(p.Y, q.y)), 0), { X, Y, side, up } = spots.map((p) => ({ ...p, hidden: hides(p) })).reduce((a, b) => (b.hidden < a.hidden ? b : a));
     tip.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; tip.setAttribute("data-on", "");
-    const ex = side ? (right ? X : X + w) : x, ey = side ? Math.max(Y + 12, Math.min(Y + t - 12, y)) : up ? Y + t : Y, d = Math.hypot(ex - x, ey - y) || 1;
+    const ex = side ? (X > x ? X : X + w) : x, ey = side ? Math.max(Y + 12, Math.min(Y + t - 12, y)) : up ? Y + t : Y, d = Math.hypot(ex - x, ey - y) || 1;
     over.innerHTML = `<g class="gx-s-${shade}"><circle class="gx-ring-back" cx="${x}" cy="${y}" r="8.5"/><circle class="gx-ring" cx="${x}" cy="${y}" r="8.5"/><circle cx="${x}" cy="${y}" r="4" style="fill:var(--c)"/><path class="gx-l gx-lead" d="M${x + ((ex - x) / d) * 9.5} ${y + ((ey - y) / d) * 9.5}L${ex} ${ey}"/></g>`;
   };
   const tell = (k: number) => { const r = laid.hits.read(k); live.textContent = [r.title, ...r.rows.map((q) => q.text)].join(", "); };
@@ -118,7 +126,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const go1: [string, (e: never) => void][] = [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["pointerleave", leave], ["keydown", key], ["blur", blur]];
   for (const [n, f] of go1) el.addEventListener(n, f as EventListener);
 
-  el.setAttribute("role", "group"); el.setAttribute("aria-label", "Graph. Arrow keys read each mark.");
+  el.setAttribute("role", "group"); el.setAttribute("aria-label", `${stop(typeset(fill(g.recipe.title, g.recipe)))} Arrow keys read each mark.`);
   el.replaceChildren(stage, over, tip, live);
   const watch = new ResizeObserver(draw); watch.observe(el); draw();
   return () => { watch.disconnect(); cancelAnimationFrame(glide); cancelAnimationFrame(ask); for (const [n, f] of go1) el.removeEventListener(n, f as EventListener); };
