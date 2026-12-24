@@ -4,6 +4,7 @@ import type { Plan } from "@/lib/entitlements";
 import { emptyDoc } from "@/lib/exhbt/blocks";
 import type { AiVersion } from "@/lib/exhbt/draft-blocks";
 import { devBlobs } from "@/lib/files";
+import { sayRight } from "@/lib/graph-recipe";
 import { saveGraph } from "@/lib/graph-store";
 import { usernameProblem } from "@/lib/hosts";
 import { getStore, isSupabaseConfigured, memorySnapshot, setPlanForDevelopment, setStoredCopiesForDevelopment } from "@/lib/store";
@@ -118,12 +119,12 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ working: e.doc, published: e.published, aiVersion: await loadAiVersion(e.userId, id) });
 }
 
-/** Each graph of the doc saved as the site saves it, in place. */
+/** Each graph of the doc saved as the site saves it, in place, with the person's yes. */
 async function keepRows(userId: string, id: string, doc: Obj) {
   for (const s of Array.isArray(doc.sections) ? (doc.sections as Obj[]) : []) {
     if (s.kind !== "graph" || !isObject(s.recipe) || !isObject(s.recipe.data)) continue;
     const { data, ...recipe } = s.recipe, saved = await saveGraph(userId, id, String(s.id), recipe, (data as Obj).in);
-    if (saved.ok) Object.assign(s, saved.section);
+    if (saved.ok) Object.assign(s, sayRight(saved.section));
   }
 }
 

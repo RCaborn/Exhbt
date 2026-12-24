@@ -49,7 +49,8 @@ test.describe("a graph from a person's own rows", () => {
         await page.goto(at.home);
         await expect(page.locator(".gs")).toHaveCount(1);
         await expect(page.locator(".gs svg")).toHaveAttribute("aria-label", /£447\.83/);
-        await expect(page.locator("[data-key-figure=chart]")).toHaveCount(2);
+        // Mono lists every project but the featured one as a line of text.
+        await expect(page.locator("[data-key-figure=chart]")).toHaveCount(look === "mono" ? 1 : 2);
         expect(await nothingPastTheEdge(page), `home ${width}`).toBe(true);
       }
       await page.goto(at.page("job"));
