@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 import { sameJson } from "../json";
-import { ChartSchema, emptyDoc, findingsOf, plain, type Chart, type ExhbtDoc, type FlowStep, type RichText } from "./blocks";
+import { ChartSchema, emptyDoc, findingsOf, plain, storyTexts, type Chart, type ExhbtDoc, type FlowStep, type RichText } from "./blocks";
 import { sameChart } from "./charts";
 import { someMarked } from "./marks";
 import { withNewNumbers, type NumberSource } from "./numbers";
@@ -27,8 +27,8 @@ export const BLOCK_NAMES: Record<DraftBlock, string> = {
 };
 
 export type BlockValues = {
-  /** whereWhen and summary are missing from AI versions kept before decision 0022; applyBlock then leaves the doc's own. */
-  header: { title: string; context: string; whereWhen?: string; summary?: string; headline?: { value: string; label: string } };
+  /** whereWhen and summary are missing from AI versions kept before decision 0022, and result and line from those before 0050; applyBlock then leaves the doc's own. */
+  header: { title: string; context: string; whereWhen?: string; summary?: string; headline?: { value: string; label: string }; result?: string; line?: string };
   gap: RichText;
   flow: FlowStep[];
   findings: RichText[];
@@ -94,6 +94,8 @@ export function blockValue(doc: ExhbtDoc, key: DraftBlock): BlockValue {
         ...(doc.whereWhen !== undefined ? { whereWhen: doc.whereWhen } : {}),
         ...(doc.summary !== undefined ? { summary: doc.summary } : {}),
         ...(doc.headline ? { headline: doc.headline } : {}),
+        ...(doc.result !== undefined ? { result: doc.result } : {}),
+        ...(doc.line !== undefined ? { line: doc.line } : {}),
       };
     case "gap":
       return doc.gap;
@@ -159,6 +161,8 @@ export function applyBlock(doc: ExhbtDoc, key: DraftBlock, value: BlockValue): E
         ...(v.whereWhen !== undefined ? { whereWhen: v.whereWhen } : {}),
         ...(v.summary !== undefined ? { summary: v.summary } : {}),
         ...(headline ? { headline } : {}),
+        ...(v.result !== undefined ? { result: v.result } : {}),
+        ...(v.line !== undefined ? { line: v.line } : {}),
       };
     }
     case "gap":
@@ -230,11 +234,11 @@ export function flagsForBlock(doc: ExhbtDoc, key: DraftBlock, source: string, ex
 function blockTexts(doc: ExhbtDoc, key: DraftBlock): string[] {
   switch (key) {
     case "header":
-      return [doc.title, doc.context, doc.whereWhen ?? "", doc.summary ?? "", doc.headline?.value ?? "", doc.headline?.label ?? ""];
+      return [doc.title, doc.context, doc.whereWhen ?? "", doc.summary ?? "", doc.headline?.value ?? "", doc.headline?.label ?? "", doc.result ?? "", doc.line ?? ""];
     case "gap":
       return [plain(doc.gap)];
     case "flow":
-      return doc.flow.flatMap((s) => [s.step, s.detail ?? ""]);
+      return doc.flow.flatMap((s) => [s.step, s.detail ?? "", ...storyTexts(s)]);
     case "findings":
       return findingsOf(doc).map(plain);
     case "skills":

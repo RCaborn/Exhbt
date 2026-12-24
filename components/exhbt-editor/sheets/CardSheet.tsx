@@ -5,7 +5,8 @@ import { FieldIssues } from "@/components/editor/FieldIssues";
 import { ExhbtTile } from "@/components/exhbt/ExhbtTile";
 import { exhbtSummary, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { tileFromDoc } from "@/lib/exhbt/headline";
-import { useIssues } from "../context";
+import { TILE } from "@/components/editor/tile-words";
+import { useEnv, useIssues } from "../context";
 import { useDoc, useStore } from "../store";
 import { Sheet } from "../ui/Sheet";
 import "../css/sheets.css";
@@ -15,6 +16,9 @@ import "../css/sheets.css";
  * and the headline number, which the page does not draw, beside the portfolio tile drawn from the doc
  * as it is typed. Typing, so no undo entry. A port of two fields from the classic editor's first card.
  * The summary has no word limit of its own; its words count towards the page's (decision 0030).
+ *
+ * First, where EXHBT_TILES is on or the project already has them: its tile's title and the line under it
+ * (decision 0050). Emptied, they leave nothing behind in the stored project.
  */
 export function CardSheet(): ReactNode {
   return (
@@ -32,6 +36,8 @@ function CardBody() {
   const doc = useDoc((d) => d);
   const summaryIssues = issues.at("summary");
   const summary = exhbtSummary(doc);
+  const env = useEnv();
+  const tile = env.offers?.tiles || doc.result !== undefined || doc.line !== undefined;
 
   function set(next: Partial<ExhbtDoc>) {
     store.patchDoc((d) => {
@@ -44,6 +50,27 @@ function CardBody() {
   return (
     <div className="xe-card-cols">
       <div className="xe-sheet-stack">
+        {tile &&
+          TILE.map(({ key, label, hint }) => (
+            <div key={key}>
+              <label htmlFor={key} className="label">
+                {label}
+              </label>
+              <p id={`${key}-hint`} className="hint mb-1">
+                {hint}
+              </p>
+              <input
+                id={key}
+                data-path={key}
+                className="field"
+                value={doc[key] ?? ""}
+                aria-invalid={issues.at(key).length > 0 || undefined}
+                aria-describedby={`${key}-hint ${key}-issues`}
+                onChange={(e) => set({ [key]: e.target.value || undefined })}
+              />
+              <FieldIssues id={`${key}-issues`} issues={issues.at(key)} />
+            </div>
+          ))}
         <div>
           <label htmlFor="summary" className="label">
             One-sentence summary

@@ -1,7 +1,7 @@
 "use client";
 
 import "../css/phone.css";
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS as Dnd } from "@dnd-kit/utilities";
@@ -11,9 +11,10 @@ import { Said } from "@/components/exhbt-editor/ui/Said";
 import { Button } from "@/components/ui/Button";
 import type { SectionKey } from "@/lib/portfolio-layout";
 import { usePortfolioApi, usePortfolioState, usePortfolioUndo, useRuntime } from "../runtime";
-import { moveSection } from "../sections/arrange";
+import { drawnSections, moveDrawn } from "../sections/arrange";
 import { announcementsFor, EASE, MOVE_MS, useDragSensors, useReducedMotion } from "../sections/drag";
-import { sectionName, W } from "../sections/words";
+import { drawnName, W } from "../sections/words";
+import { useWall } from "../tiles/arranged";
 import { Sheet } from "../ui/Sheet";
 
 /*
@@ -86,16 +87,19 @@ function DoneButton(): ReactNode {
 function ReorderList(): ReactNode {
   const api = usePortfolioApi();
   const rt = useRuntime();
-  const sections = usePortfolioState((s) => s.arrangement.sections);
+  const wall = useWall();
+  const all = usePortfolioState((s) => s.arrangement.sections);
+  const sections = useMemo(() => drawnSections(all, wall), [all, wall]);
+  const now = useCallback(() => drawnSections(rt.state.get().arrangement.sections, wall), [rt, wall]);
   const sensors = useDragSensors();
   const reduced = useReducedMotion();
   const announcements = useMemo(
     () =>
       announcementsFor(
-        () => rt.state.get().arrangement.sections,
-        (id) => sectionName(id as SectionKey),
+        now,
+        (id) => drawnName(id as SectionKey, wall),
       ),
-    [rt],
+    [now, wall],
   );
   const [said, setSaid] = useState({ text: "", n: 0 });
   const [region, setRegion] = useState<HTMLElement | null>(null);
@@ -105,15 +109,15 @@ function ReorderList(): ReactNode {
   const n = sections.length;
 
   const moveTo = (key: SectionKey, to: number) => {
-    const name = sectionName(key);
-    api.change((s) => moveSection(s, key, to), W.moved(name));
+    const name = drawnName(key, wall);
+    api.change((s) => moveDrawn(s, key, to, wall), W.moved(name));
     last.moved = key;
-    const at = rt.state.get().arrangement.sections.indexOf(key) + 1;
+    const at = now().indexOf(key) + 1;
     setSaid((s) => ({ text: W.saidMoved(name, at, n), n: s.n + 1 }));
   };
 
   const step = (key: SectionKey, by: -1 | 1) => {
-    const from = rt.state.get().arrangement.sections.indexOf(key);
+    const from = now().indexOf(key);
     const to = from + by;
     if (from < 0 || to < 0 || to >= n) return;
     refocus.current = { key, by };
@@ -122,7 +126,7 @@ function ReorderList(): ReactNode {
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
-    const to = rt.state.get().arrangement.sections.indexOf(over.id as SectionKey);
+    const to = now().indexOf(over.id as SectionKey);
     if (to >= 0) moveTo(active.id as SectionKey, to);
   };
 
@@ -156,7 +160,7 @@ function ReorderList(): ReactNode {
         <SortableContext items={sections} strategy={verticalListSortingStrategy}>
           <ul ref={list} className="pe-reorder-list" aria-label={REORDER.list}>
             {sections.map((key, i) => (
-              <Row key={key} sectionKey={key} first={i === 0} last={i === n - 1} reduced={reduced} onStep={step} />
+              <Row key={key} sectionKey={key} name={drawnName(key, wall)} first={i === 0} last={i === n - 1} reduced={reduced} onStep={step} />
             ))}
           </ul>
         </SortableContext>
@@ -165,8 +169,7 @@ function ReorderList(): ReactNode {
   );
 }
 
-function Row({ sectionKey, first, last: end, reduced, onStep }: { sectionKey: SectionKey; first: boolean; last: boolean; reduced: boolean; onStep(key: SectionKey, by: -1 | 1): void }): ReactNode {
-  const name = sectionName(sectionKey);
+function Row({ sectionKey, name, first, last: end, reduced, onStep }: { sectionKey: SectionKey; name: string; first: boolean; last: boolean; reduced: boolean; onStep(key: SectionKey, by: -1 | 1): void }): ReactNode {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: sectionKey,
     transition: reduced ? null : { duration: MOVE_MS, easing: EASE },
