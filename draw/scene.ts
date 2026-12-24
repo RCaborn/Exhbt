@@ -40,6 +40,8 @@ export class Graph {
   readonly r: Recipe;
   /** Fewer words: what can wait for a press is left to it. Set where a page would pass its forty words. */
   brief = false;
+  /** How many words too many the page has, for a long list to give up. */
+  over = 0;
   /** The title's own share or change stands beside the numbers it comes from. Not where the page has no words left for it. */
   sums = true;
   /** Every one of them this drawing was told to write, whether or not it found room for it. */
@@ -248,7 +250,7 @@ export class Scene {
   /** Words that say what the page has already, left to the press where the picture has no room for them. */
   readonly asides: string[] = [];
   /** For wholes: each part of each line, from where to where and how high up, for the small drawing kept with a project. */
-  readonly strips: { x0: number; x1: number; y: number; shade: Shade }[] = [];
+  readonly strips: { x0: number; x1: number; y: number; shade: Shade | "pale" }[] = [];
   hits: Hits = { x: [], y: [], shade: [], read: () => ({ title: "", rows: [] }), steps: [] };
   zoom?: Zoom;
   /** More headroom asked for by a label that didn't fit. */
@@ -281,19 +283,19 @@ export class Scene {
    * One shade of marks. `on` is the layer it belongs to. When that is later than `marks`, a copy in
    * the soft shade stands in its place until then, so the same dots are on show from the first step.
    */
-  marks(on: Layer, shade: Exclude<Shade, "ink">, pts: [number, number][], r: number, o: { halo?: boolean; /** No copy of it stands in the steps before. */ sole?: boolean; /** An average, and no row of its own. */ mean?: boolean } = {}) {
+  marks(on: Layer, shade: Exclude<Shade, "ink">, pts: [number, number][], r: number, o: { halo?: boolean; /** No copy of it stands in the steps before. */ sole?: boolean; /** An average, and no row of its own. */ mean?: boolean; /** A row the title doesn't name: its shape is kept and its shade is one of two greys, the darker for what would have been strong. */ grey?: boolean } = {}) {
     if (!pts.length) return; if (!o.sole && !o.mean) this.shapes.add(this.look[shade]);
     const put = (as: Exclude<Shade, "ink">, rad: number, halo: boolean) => {
-      const shape: Shape = this.look[as], paint = paintOf(shape), id = `${this.id}p${this.uses++}`;
+      const shape: Shape = this.look[as], paint = paintOf(shape), tone = !o.grey ? as : as === "strong" ? "quiet" : "pale", id = `${this.id}p${this.uses++}`;
       this.defs.push(`<path id="${id}" d="${shapePath(shape, pts, rad)}"/>`);
       const use = (cls: string, w: number) => `<use href="#${id}" class="${cls}" style="--w:${r1(w)}px"/>`;
       const width = paint === "dot" || paint === "block" || paint === "ring" ? 2 * rad : 0;
       const cap = paint === "block" ? "gx-block" : "gx-dot";
       let s = "";
       if (halo) s += use(`gx-m ${paint === "fill" ? "gx-fill " : ""}${cap} gx-under`, width ? width + 2.4 : 3.6);
-      if (paint === "fill") s += use(`gx-fill gx-${as}`, 0);
-      else if (paint === "line") s += use(`gx-m gx-${as}`, Math.max(1, rad * 0.62));
-      else s += use(`gx-m ${cap} gx-${as}`, width);
+      if (paint === "fill") s += use(`gx-fill gx-${tone}`, 0);
+      else if (paint === "line") s += use(`gx-m gx-${tone}`, Math.max(1, rad * 0.62));
+      else s += use(`gx-m ${cap} gx-${tone}`, width);
       if (paint === "ring") s += use(`gx-m ${cap} gx-under`, Math.max(0.6, width - 2.1));
       return s;
     };

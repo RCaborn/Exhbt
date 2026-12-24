@@ -23,7 +23,7 @@ export function sketch(g: Checked): Sketch {
     const draw = (want: RegExp | null) => lines.filter((m) => (want ? want.test(m[1]) : !(sided ? /gx-s-(strong|deep|soft)/ : /gx-s-(strong|deep)/).test(m[1]))).map((m) => shift(m[2], k, dx, dy)).join("");
     const dots = (shade: string) => (spread ? "" : shapePath("disc", at(shade), 1));
     // A whole keeps each of its parts as one short line: hundreds of dashes would be too much to store and too fine to see.
-    if (s.strips.length) { const n = (v: number) => Math.round(v * 10) / 10, part = (shade: string) => s.strips.filter((p) => p.shade === shade).map((p) => `M${n(p.x0 * k + dx)} ${n(p.y * k + dy)}h${n((p.x1 - p.x0) * k)}`).join(""); out = { soft: part("soft"), strong: part("strong"), quiet: "", guide: "", value: new Graph(g.recipe, rowsOf(g)).fact(g.recipe.mark)?.text ?? "" }; break; }
+    if (s.strips.length) { const n = (v: number) => Math.round(v * 10) / 10, part = (shade: string) => s.strips.filter((p) => p.shade === shade).map((p) => `M${n(p.x0 * k + dx)} ${n(p.y * k + dy)}h${n((p.x1 - p.x0) * k)}`).join(""); out = { soft: part("soft"), strong: part("strong"), /* Of a line the title leaves alone, only the part it is measured by. */ quiet: part("quiet"), guide: "", value: new Graph(g.recipe, rowsOf(g)).fact(g.recipe.mark)?.text ?? "" }; break; }
     out = { soft: dots("soft") + draw(sided ? /gx-s-(deep|soft)/ : /gx-s-deep/), strong: dots("strong") + draw(/gx-s-strong/), quiet: dots("quiet"), guide: draw(null), value: new Graph(g.recipe, rowsOf(g)).fact(g.recipe.mark)?.text ?? "" };
     if (out.soft.length + out.strong.length + out.quiet.length + out.guide.length <= PLOT_LIMITS.sketchBytes) break;
   }

@@ -44,7 +44,7 @@ export const GRAPH_CSS = `
 .gx-f{font-family:${v("--g-font-figures")};font-weight:600;letter-spacing:-.025em}
 .gx-mute{fill:${v("--g-muted")}}
 .gx-halo{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-halo")}*1.2);stroke-linejoin:round;paint-order:stroke}
-.gx-soft,.gx-s-soft{--c:${v("--g-soft")}}.gx-strong,.gx-s-strong{--c:${v("--g-strong")}}.gx-quiet,.gx-s-quiet{--c:${v("--g-quiet")}}.gx-ink,.gx-s-ink{--c:${v("--g-ink")}}
+.gx-soft,.gx-s-soft{--c:${v("--g-soft")}}.gx-strong,.gx-s-strong{--c:${v("--g-strong")}}.gx-quiet,.gx-s-quiet{--c:${v("--g-quiet")}}.gx-ink,.gx-s-ink{--c:${v("--g-ink")}}.gx-pale,.gx-s-pale{--c:color-mix(in oklab,${v("--g-quiet")} 66%,${v("--g-ground")})}
 .gx-s-deep{--c:color-mix(in oklab,${v("--g-soft")} 82%,${v("--g-strong")})}
 .gx-m{fill:none;stroke:var(--c);stroke-width:var(--w)}
 .gx-dot{stroke-linecap:round}.gx-block{stroke-linecap:square;stroke-width:calc(var(--w)*.86)}
