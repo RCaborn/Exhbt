@@ -9,7 +9,7 @@ import { Row, Rows } from "@/components/front/Rows";
 import { StoryPlace } from "@/components/front/StoryPlace";
 import { Title } from "@/components/front/Title";
 import { EXAMPLES, foundTitle } from "@/lib/front/example-graphs";
-import { graphsOn } from "@/lib/graphs-switch";
+import { frontGraphs } from "@/lib/front/preview";
 import { marketingMetadata } from "@/lib/seo";
 
 export const metadata = marketingMetadata("what-is-an-exhbt");
@@ -34,7 +34,7 @@ const KEY = [
 
 /** What is an exhbt? (decision 0051): Alex's page with all four projects on it, one project beside the file it came from, and what we promise. */
 export default function NewWhat() {
-  const graphs = graphsOn();
+  const graphs = frontGraphs();
   return (
     <Frame at="/what-is-an-exhbt">
       <div className="front-wrap front-page">

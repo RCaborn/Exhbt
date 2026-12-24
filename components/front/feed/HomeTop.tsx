@@ -5,7 +5,7 @@ import { CloudMarks } from "@/components/front/home/Clouds";
 import { Row, Rows } from "@/components/front/Rows";
 import { Title } from "@/components/front/Title";
 import { foundTitle } from "@/lib/front/example-graphs";
-import { graphsOn } from "@/lib/graphs-switch";
+import { frontGraphs } from "@/lib/front/preview";
 import { Cut, Feed } from "./Feed";
 import { Planets, Sessions } from "./Graphs";
 import { planetBook, sessionBook } from "./Sheet";
@@ -28,7 +28,7 @@ function Found() {
  * on the glass, and the row under it. Home only, once: it is that page's picture put together by scrolling (decision 0051).
  * `graphs` is the server's own switch unless a test says otherwise.
  */
-export function HomeTop({ graphs = graphsOn() }: { graphs?: boolean }) {
+export function HomeTop({ graphs = frontGraphs() }: { graphs?: boolean }) {
   return (
     <div className="front-wrap front-top" data-graphs={graphs || undefined}>
       <Title lines={["Turn coursework", ["into a page", "for employers."]]} size="home" />

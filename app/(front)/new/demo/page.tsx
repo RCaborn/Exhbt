@@ -10,7 +10,7 @@ import { SiteLink } from "@/components/site/SiteLink";
 import { demoExhbts, demoNotes, demoPortfolio } from "@/lib/exhbt";
 import { actionHref } from "@/lib/front/action";
 import { barsOf, EXAMPLES, foundTitle, type ExampleKey } from "@/lib/front/example-graphs";
-import { graphsOn } from "@/lib/graphs-switch";
+import { frontGraphs } from "@/lib/front/preview";
 import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { arrangeTiles } from "@/lib/portfolio-tiles";
@@ -32,7 +32,7 @@ function widthsIn(theme: PortfolioTheme, i: number): readonly (320 | 480 | 700 |
 function projectsIn(theme: PortfolioTheme): HomeProject[] {
   return (theme.parts ? THEMED : EXAMPLES).map((key, i) => {
     const { slug, doc } = demoExhbts.find((e) => e.slug === key)!;
-    const drawn: ReactNode = graphsOn() ? <ExampleGraph of={key} theme={theme} widths={widthsIn(theme, i)} /> : undefined;
+    const drawn: ReactNode = frontGraphs() ? <ExampleGraph of={key} theme={theme} widths={widthsIn(theme, i)} /> : undefined;
     return { ...homeProject(slug, doc, `/demo/${slug}`), title: foundTitle(key), summary: doc.context, figure: { kind: "chart", chart: barsOf(key) }, drawn };
   });
 }

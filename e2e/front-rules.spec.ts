@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { checked } from "../components/graphs/drawn";
 import { barsOf, EXAMPLES, foundTitle, graphOf, type GraphKey } from "../lib/front/example-graphs";
+import { foundersPreview } from "../lib/front/preview";
 import { adsPageAt, homeSwitchFor, isHomeSwitch, isNewPath, newPageAt, NEW_PAGES } from "../lib/home-switch";
 import { sign } from "../lib/signed";
 import { isPassPart, PASS_SECONDS, passCookie, passFor, passGood, startPass, startPassGood, TRY_HOME_COOKIE, TRY_START_COOKIE } from "../lib/try-first";
@@ -30,6 +31,23 @@ test.describe("The switch", () => {
     expect(homeSwitchFor({ ...dev, variable: "on", devCookie: "off" })).toBe("off");
     expect(homeSwitchFor({ ...dev, variable: "on", devCookie: "rubbish" })).toBe("on");
     for (const v of ["On", "", undefined, null, 1, "quiet"]) expect(isHomeSwitch(v)).toBe(false);
+  });
+});
+
+test.describe("The founders' preview", () => {
+  test("it is the live site until the new pages are on for everyone, and never a test server", () => {
+    for (const home of [undefined, "", "off", "On", "true"]) {
+      expect(foundersPreview({ production: true, home }), String(home)).toBe(true);
+      expect(foundersPreview({ production: false, home }), String(home)).toBe(false);
+    }
+    expect(foundersPreview({ production: true, home: "on" })).toBe(false);
+  });
+  test("every part of the new pages asks it, so none is drawn half finished", () => {
+    const files = ["app/(front)", "components/front"].flatMap((d) => readdirSync(path.join(ROOT, d), { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(d, f)));
+    expect(files.length).toBeGreaterThan(30);
+    const asks = (word: RegExp) => files.filter((f) => word.test(readFileSync(path.join(ROOT, f), "utf8")));
+    expect(asks(/graphs-switch"/)).toEqual([]);
+    expect(asks(/themes-switch-server"/)).toEqual(["components/front/looks.ts"]);
   });
 });
 

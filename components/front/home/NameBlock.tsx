@@ -3,7 +3,7 @@ import { BuildButton } from "@/components/front/Action";
 import { Bars } from "@/components/front/Bars";
 import { demoOwner } from "@/lib/exhbt";
 import { ACTION, actionHref } from "@/lib/front/action";
-import { graphsOn } from "@/lib/graphs-switch";
+import { frontGraphs } from "@/lib/front/preview";
 import { APEX } from "@/lib/hosts";
 import { startWaysIn } from "@/lib/start-everyone-server";
 import { PlanetCloud } from "./Clouds";
@@ -16,7 +16,7 @@ import "./own.css";
  * start's ways in are open there is nowhere for a name to go, so it is Alex's address and the button. With graphs on, the
  * page needs <CloudMarks /> before it.
  */
-export async function NameBlock({ title, as: Heading = "h2", note, graphs = graphsOn() }: { title: readonly string[]; as?: "h1" | "h2"; note?: ReactNode; graphs?: boolean }) {
+export async function NameBlock({ title, as: Heading = "h2", note, graphs = frontGraphs() }: { title: readonly string[]; as?: "h1" | "h2"; note?: ReactNode; graphs?: boolean }) {
   const start = await startWaysIn();
   return (
     <section className="front-own" data-start={start || undefined} data-page={Heading === "h1" || undefined} aria-labelledby="own">

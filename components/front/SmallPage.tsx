@@ -3,7 +3,7 @@ import { GRAPH_CSS } from "@/components/graphs/draw/css";
 import { demoOwner } from "@/lib/exhbt";
 import { EXAMPLES, foundTitle, type ExampleKey } from "@/lib/front/example-graphs";
 import { graphVars } from "@/lib/graph-vars";
-import { graphsOn } from "@/lib/graphs-switch";
+import { frontGraphs } from "@/lib/front/preview";
 import { contrastRatio, DEFAULT_THEME, type PortfolioTheme } from "@/lib/portfolio-themes";
 import { Bars } from "./Bars";
 import { draw } from "./ExampleGraph";
@@ -31,7 +31,7 @@ function symbolOf(of: ExampleKey) {
 
 /** The four graphs a page's SmallPages share. Put it on the page once, before them. */
 export function SmallGraphs() {
-  if (!graphsOn()) return null;
+  if (!frontGraphs()) return null;
   return (
     <>
       <style href="exhbt-graph-marks" precedence="medium">
@@ -60,7 +60,7 @@ export function SmallPage({ theme, order = EXAMPLES, className = "" }: { theme: 
   } as CSSProperties;
   const graph = (of: ExampleKey) => (
     <div className="front-mini-graph" data-of={CLOUDS.includes(of) ? "cloud" : "days"}>
-      {graphsOn() ? (
+      {frontGraphs() ? (
         <svg focusable="false">
           <use href={`#front-${of}`} />
         </svg>

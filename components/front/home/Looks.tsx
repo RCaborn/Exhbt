@@ -8,7 +8,7 @@ import { demoOwner } from "@/lib/exhbt";
 import { clouds } from "@/lib/front/cloud";
 import { foundTitle } from "@/lib/front/example-graphs";
 import { graphPairs, graphVars } from "@/lib/graph-vars";
-import { graphsOn } from "@/lib/graphs-switch";
+import { frontGraphs } from "@/lib/front/preview";
 import { APEX } from "@/lib/hosts";
 import { contrastRatio, type PortfolioTheme } from "@/lib/portfolio-themes";
 import { GalaxyCloud, PlanetCloud } from "./Clouds";
@@ -116,7 +116,7 @@ function Plain() {
  * radio buttons and the stylesheet does the dressing, so a press works before any script has loaded, or with none.
  * With graphs on, the page needs <CloudMarks galaxies /> before it.
  */
-export async function Looks({ graphs = graphsOn() }: { graphs?: boolean }) {
+export async function Looks({ graphs = frontGraphs() }: { graphs?: boolean }) {
   const looks = await eightLooks();
   const themes = looks[0]!.set === "new";
   const css = [

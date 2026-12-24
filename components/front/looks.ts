@@ -1,11 +1,19 @@
 import "server-only";
 import { THEMES_IN } from "@/lib/every-theme";
+import { foundersPreview } from "@/lib/front/preview";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
+import type { ThemesNow } from "@/lib/themes-switch";
 import { themesSwitch } from "@/lib/themes-switch-server";
+
+/** Where the new themes stand on these pages: on once everyone has them, and in the founders' preview. */
+export async function frontThemes(): Promise<ThemesNow> {
+  const now = await themesSwitch();
+  return foundersPreview() ? { ...now, on: true } : now;
+}
 
 /** The eight looks everyone can choose from now, for the pictures on Pricing and For universities. An earlier look is in its first colour. */
 export async function eightLooks(): Promise<readonly PortfolioTheme[]> {
-  const all = THEMES_IN[(await themesSwitch()).on ? "new" : "earlier"];
+  const all = THEMES_IN[(await frontThemes()).on ? "new" : "earlier"];
   return all.filter((t, i) => all.findIndex((o) => o.look === t.look) === i);
 }
 

@@ -6,7 +6,7 @@ import { WINTER_DAYS } from "@/lib/front/example-data";
 import { FIRST_WEEK, hoursOf, linesOf } from "@/lib/front/week";
 import { WINTER_HOURS } from "@/lib/front/winter-hours";
 import { graphVars } from "@/lib/graph-vars";
-import { graphsOn } from "@/lib/graphs-switch";
+import { frontGraphs } from "@/lib/front/preview";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 import { WeekStrip, Winter } from "./WinterWeek";
 import { WinterPlot } from "./WinterPlot";
@@ -20,7 +20,7 @@ const LINE = "Next-day forecasts of power demand.";
  * through the project's steps. With graphs on, the winter it forecast is under the steps, with a week to drag. `graphs` is
  * the switch, which only /dev/front/home says for itself.
  */
-export function Said({ graphs = graphsOn() }: { graphs?: boolean }) {
+export function Said({ graphs = frontGraphs() }: { graphs?: boolean }) {
   const g = graphVars(DEFAULT_THEME);
   const days = { from: WINTER_DAYS.from, calendar: WINTER_DAYS.calendar, heat: WINTER_DAYS.heat };
   const story = (

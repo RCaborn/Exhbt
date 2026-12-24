@@ -1,6 +1,6 @@
 import { ExampleGraph } from "./ExampleGraph";
 import { demoExhbts, demoOwner } from "@/lib/exhbt";
-import { graphsOn } from "@/lib/graphs-switch";
+import { frontGraphs } from "@/lib/front/preview";
 
 const { doc } = demoExhbts.find((e) => e.slug === "power-demand")!;
 /** Words of the report the project drew on. */
@@ -50,7 +50,7 @@ export function Report() {
           error.
         </p>
         {/* The figure is the graph engine's. Today's bars are another graph, and the caption would be wrong under them. */}
-        {graphsOn() && (
+        {frontGraphs() && (
           <>
             <b>Results</b>
             <div className="front-report-figure">

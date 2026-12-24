@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { BuildButton } from "@/components/front/Action";
 import { ExampleLine } from "@/components/front/Alex";
 import { Frame } from "@/components/front/Frame";
-import { planLooks } from "@/components/front/looks";
+import { frontThemes, planLooks } from "@/components/front/looks";
 import { FreeCover, MaxCover, PremiumCover } from "@/components/front/PlanCovers";
 import { Questions } from "@/components/front/Questions";
 import { Row, Rows } from "@/components/front/Rows";
@@ -15,7 +15,6 @@ import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { marketingMetadata, pricingDescription } from "@/lib/seo";
 import { startWaysIn } from "@/lib/start-everyone-server";
 import { paymentsOpen } from "@/lib/stripe";
-import { themesSwitch } from "@/lib/themes-switch-server";
 import "@/components/front/pricing.css";
 
 // Per request, as today's Pricing is: whether the plans can be bought is read at runtime.
@@ -39,7 +38,7 @@ const { premium, max } = PLAN_NAMES;
  * while the site is (lib/home-switch.ts).
  */
 export default async function NewPricing() {
-  const [sell, looks, themes, waysIn] = await Promise.all([paymentsOpen(), planLooks(), themesSwitch(), startWaysIn()]);
+  const [sell, looks, themes, waysIn] = await Promise.all([paymentsOpen(), planLooks(), frontThemes(), startWaysIn()]);
   const buy = (id: "premium" | "max") =>
     sell ? (
       <Button href="/account/billing" size="lg" variant={id === "premium" ? "primary" : "secondary"} className="w-full">

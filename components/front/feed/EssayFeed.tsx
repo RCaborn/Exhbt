@@ -1,4 +1,4 @@
-import { graphsOn } from "@/lib/graphs-switch";
+import { frontGraphs } from "@/lib/front/preview";
 import { Dates } from "./Dates";
 import { Cut, Feed } from "./Feed";
 import { essayDoc } from "./Sheet";
@@ -7,7 +7,7 @@ import { essayDoc } from "./Sheet";
  * "Essays too.": an essay goes in under the glass and its dates come out on a line. A hand moves this one, never the scroll.
  * Today's graphs have none for dates, so with graphs off there is nothing here.
  */
-export function EssayFeed({ graphs = graphsOn() }: { graphs?: boolean }) {
+export function EssayFeed({ graphs = frontGraphs() }: { graphs?: boolean }) {
   if (!graphs) return null;
   return (
     <section className="front-essay" aria-labelledby="front-essay">

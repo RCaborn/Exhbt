@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { foundTitle } from "@/lib/front/example-graphs";
-import { graphsOn } from "@/lib/graphs-switch";
+import { frontGraphs } from "@/lib/front/preview";
 import { AlexCard, Address } from "./Alex";
 import { AuthStyles } from "./AuthStyles";
 import { Bars } from "./Bars";
@@ -25,7 +25,7 @@ export function AuthFront({ title, children }: { title: string; children: ReactN
               <AlexCard />
               <div className="front-auth-found">
                 <p>{foundTitle("small-planets")}</p>
-                {graphsOn() ? (
+                {frontGraphs() ? (
                   <div className="front-auth-cloud">
                     <CloudMarks />
                     <PlanetCloud />

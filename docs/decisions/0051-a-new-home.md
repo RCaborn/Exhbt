@@ -16,6 +16,8 @@ Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to 
 
 **The example's graphs** are drawn on the server from the made-up rows in `lib/front/example-data.ts` while graphs are on (0046), and are today's bars while they are off. No drawing code is sent to the browser.
 
+**What a founder sees is the finished page.** On the live site, until `EXHBT_HOME` is on, only a pass opens these pages, and they have the engine's graphs and the eight new themes whatever `EXHBT_GRAPHS` and `EXHBT_THEMES` say (`lib/front/preview.ts`). Once it is on they follow those two switches, so no visitor is shown a graph or a look that students can't have yet. The name field and the button follow the start's own switch throughout, because they lead there.
+
 **Home's first screen feeds two files through a strip of glass** (`components/front/feed/`). Above the glass is Alex's page, below it the spreadsheet the page was made from. This changes 0036:
 
 - The one picture a page that is put together by scrolling is, on the new Home, this first screen and its planets project. The picture on What is an exhbt stays there. `scripts/check-motion.mjs` holds a list of the pictures (`PICTURES`): the stylesheet each lives in, the one file that may draw its frame and the pages it may be on. `feed.css` is the second stylesheet that may tie anything to the scroll.
