@@ -42,7 +42,7 @@ In development, `/dev/themes?set=on` turns it on for one browser, and `&from=202
 
 `e2e/themes-new.spec.ts` checks each theme on screen and on paper: every pair the earlier looks answer for, then marks, notes, lines, axes, the focus ring, and words on glass over each colour that can lie behind it.
 
-One mark is let off, by name. The many in Exhbt's graphs are the brand's `#3dcc9f`, which is 2.03 to 1 on white where the guideline is 3. A darker green met it, and hid the finding in the crowd. So the finding is larger and darker than the many, its value is printed in ink, and the numbers are to be open to everyone as a table. A reader who asks for more contrast gets `#179274` and ink, and so does paper. Those pass with nobody let off.
+One mark is let off, by name. The many in Exhbt's graphs are the brand's `#3dcc9f`, which is 2.03 to 1 on white where the guideline is 3. A darker green met it, and hid the finding in the crowd. So the finding is larger and darker than the many, its value is printed in ink, and the numbers are to be open to everyone as a table. A reader who asks for more contrast gets `#179274` and ink, and so does paper. Those pass with nobody let off. In a reader's own contrast theme the marks, lines and axes are in that reader's colours, whatever the look (`e2e/contrast.spec.ts`).
 
 ## Where the values come from
 

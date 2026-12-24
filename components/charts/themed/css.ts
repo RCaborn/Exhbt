@@ -125,7 +125,8 @@ ${at("wall", ".tc-axis i")}{background:none}${at("wall", ".tc-axis b")}{color:va
 .tc[data-axis=wall] thead th{border-bottom:3px solid var(--pf-rule)}
 .tc[data-axis=paper] .tc-table :is(th,td){padding-inline:10px;border:1px solid var(--pf-edge)}
 
-@media (forced-colors:active){.tc-stem,.tc-stack i,.tc-parts i,.tc-axis i,.tc-zero{forced-color-adjust:none}}
+/* A reader's own contrast theme: the marks and the axes in its colours. The words go into them by themselves. */
+@media (forced-colors:active){.tc{--pf-ink:CanvasText;--pf-heading:CanvasText;--pf-figure:Canvas;--pf-finding-colour:CanvasText;--pf-finding-core-colour:Canvas;--pf-finding-edge-colour:CanvasText;--pf-many-colour:GrayText;--pf-missed-colour:GrayText;--pf-axis-colour:color-mix(in srgb,CanvasText 60%,Canvas);--pf-edge:color-mix(in srgb,CanvasText 60%,Canvas);--pf-line:color-mix(in srgb,CanvasText 35%,Canvas)}.tc-stem,.tc-stack i,.tc-parts i,.tc-axis i,.tc-zero,.tc-grid i{forced-color-adjust:none}.tc-axis b{forced-color-adjust:auto}}
 @media print{.tc{--foot:20px}.tc>.sr-only{font-size:1px;line-height:1px}.tc-glow{display:none}.tc-draw{margin-top:8px}.tc figcaption{gap:3px}.tc-title{font-size:1.1rem}.tc-row{padding-block:1px}.tc-tall{height:1.7rem}.tc-change{bottom:calc(1px + .85rem)}.tc-axis b{font-size:.75rem}.tc-foot b{top:6px}.tc-field .tc-plot{height:36mm}.tc-field{padding:16px 12px 24px 40px}.tc-numbers{gap:10px 14px}.tc-number,[data-dress=huge] .tc-number{font-size:min(2.6rem,calc(100cqi/(var(--len)*.62)))}.tc-table :is(th,td){padding-block:3px}:is(.tc-val,.tc-over,.tc-end,.tc-name){text-shadow:none}}
 @media print{@container (max-width:27.99rem){.tc-behind+.tc-row{padding-top:6px}}}
 `.trim();

@@ -63,7 +63,7 @@ function measure() {
   if (land && pieces.length) gaps.push(box(land).top - pieces.at(-1)!.bottom);
   // A bead sits level with the first line of its own words.
   const level = [...root.querySelectorAll(".st-bead")].map((e) => { const w = e.parentElement!.querySelector(".st-w")!, r = document.createRange(); r.selectNodeContents(w); const c = r.getClientRects()[0]!; return box(e).top + box(e).height / 2 - (c.top + c.height / 2); });
-  const bend = q<SVGSVGElement>(".st-bend"), bent = bend && { wide: px(bend.querySelector("path")!, "stroke-width") - n("--lw"), clear: box(q(".st-t .st-w")!).left - box(bend).right, words: box(q(".st-t .st-w")!).top + box(q(".st-t .st-w")!).height / 2 - (box(bend).top + box(bend).height / 2), foot: box(bend).bottom - (box(bend.closest(".st-turn")!).top + px(bend.closest(".st-turn")!, "top", "::before") + 1), left: box(bend).left - x };
+  const bend = q<SVGSVGElement>(".st-bend"), bent = bend && { wide: px(bend.querySelector("path")!, "stroke-width") - n("--lw"), clear: box(q(".st-t .st-w")!).left - box(bend).right, words: box(q(".st-t .st-w")!).top + box(q(".st-t .st-w")!).height / 2 - (box(bend).top + box(bend).height / 2), foot: box(bend).bottom - (box(bend.closest(".st-turn")!).top + px(bend.closest(".st-turn")!, "top", "::before") + 1), left: box(bend).left + px(bend, "padding-left") - x };
 
   // Where the line comes into the graph, in the drawing on show.
   const come = [...root.querySelectorAll<HTMLElement>(".st-come")].find((e) => seen(e) && box(e).width > 0);
