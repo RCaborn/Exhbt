@@ -159,6 +159,8 @@ export type TableCard = {
   from: Source;
   rows: number;
   columns: ColumnCard[];
+  /** The lines the file opens with, over its headings, as they were typed. */
+  over?: string[];
   /** What code did on the way in, in plain words: a total row dropped, rows the write-up leaves out, seconds put into ms. Those that touch the rows drawn are printed under the graph (Recipe.notes). */
   notes: string[];
   /** The first rows as written, so the model sees what a row is. PLOT_LIMITS.cardSampleRows of them. */

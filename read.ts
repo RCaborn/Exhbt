@@ -4,6 +4,7 @@ import type { Held } from "./files/bytes";
 import type { Book, Sheet } from "./files/sheets";
 import { squash } from "./num";
 import { textTables } from "./text-tables";
+import { opening, OPENING } from "./preamble";
 import { dayShown, formatOf, numberShown } from "./shown";
 
 /**
@@ -23,6 +24,8 @@ export type RawTable = {
   more?: number;
   /** The words over the table in the document, or the graph's caption. */
   caption?: string;
+  /** The lines a file opens with, over its headings: the instrument, the method, a title. */
+  over?: string[];
   /** Lines of the table that couldn't be read, each in one sentence for "How the data was read". */
   notes?: string[];
   /** The unit the words over the table give all its numbers. */
@@ -116,7 +119,11 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
   const start = text.slice(0, 20_000).split(/\r?\n/).slice(0, 10);
   // Under a title every separator starts level, at none. The one most lines hold as often as the last does is then the file's.
   const score = (c: string) => { const n = start.filter(Boolean).map((l) => l.split(c).length - 1), last = n.at(-1) ?? 0; return Math.min(...n.slice(0, 5)) * 100 + (n[0] ?? 0) + (last ? n.filter((k) => k === last).length / 20 : 0); };
-  const delim = [",", ";", "\t", "|"].sort((a, b) => score(b) - score(a))[0]!;
+  const told = /^sep=(.)\r?\n/i.exec(text)?.[1]; if (told) text = text.slice(text.indexOf("\n") + 1);
+  let delim = [",", ";", "\t", "|"].sort((a, b) => score(b) - score(a))[0]!;
+  // A file that opens with more notes than that is told by its rows, further down.
+  const down = text.slice(0, 40_000).split(/\r?\n/).slice(10, OPENING + 20).filter((l) => l.trim()).slice(-12), most = (c: string) => { const n = down.map((l) => l.split(c).length - 1), last = n.at(-1) ?? 0; return last ? n.filter((k) => k === last).length + last / 100 : 0; };
+  if (told && ",;\t|".includes(told)) delim = told; else if (down.length >= 6 && start.every((l) => !l.includes(delim))) delim = [";", "\t", "|", ","].sort((a, b) => most(b) - most(a))[0]!; // "0;0,5" is two numbers
   const rows: string[][] = [], at: number[] = [];
   let row: string[] = [], from = 0, cells = 0, more = 0, line = 0;
   const n = text.length, d = delim.charCodeAt(0);
@@ -148,25 +155,26 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
   }
   if (row.length) endRow();
   if (rows.length) grids?.push({ name: file, from: { kind: "csv", file }, cells: rows.slice(0, GRID_ROWS).map((r) => r.map((c) => squash(c))), at: at.slice(0, GRID_ROWS), n: rows.length + more, ...(rows.length > GRID_ROWS && rows.length <= LAID_ROWS ? { rest: { cells: rows.slice(GRID_ROWS), at: at.slice(GRID_ROWS) } } : {}), ...(delim === ";" ? { comma: true } : {}) });
-  return headed(rows, { kind: "csv", file }, { comma: delim === ";", more });
+  return headed(rows, { kind: "csv", file }, { comma: delim === ";", more, at, join: delim });
 }
 
 /** Finds the heading in a grid: titles over it are skipped, and two rows of merged headings become one ("Bed / Width (m)"). */
-export function headed(grid: string[][], from: Source, o: { comma?: boolean; more?: number; merged?: (r: number, c: number) => string | undefined } = {}): RawTable[] {
+export function headed(grid: string[][], from: Source, o: { comma?: boolean; more?: number; merged?: (r: number, c: number) => string | undefined; /** Each row's own number in the file. */ at?: readonly number[]; join?: string } = {}): RawTable[] {
   const filled = (r: string[]) => r.filter((c) => c.trim()).length, width = Math.max(0, ...grid.slice(0, 200).map(filled));
   if (width < 1 || grid.length < 2) return [];
   let h = 0;
   // A heading may leave the column of names blank, or leave it out: ",2023,2024" or "2023,2024" over "Mill Lane,880,902".
   const named = (r?: string[]) => !!r && !!r[0]?.trim() && /[a-z]/i.test(r[0]) && !/^[~£$€]?\s*[-+−]?[\d.,]+\s*%?$/.test(r[0].trim());
   const short = (r: string[], next?: string[]) => width > 1 && filled(r) === width - 1 && named(next) && filled(next!) === width && (r.length > 1 && !r[0]!.trim() && r.slice(1, width).every((c) => c.trim()) || width > 2 && r.length === width - 1 && next!.length === width && next!.slice(1).every((c) => /\d/.test(c)) && !/\bname\b/i.test(r[0]!));
-  while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1 && !short(grid[h]!, grid[h + 1])) h++;
+  const o1 = opening(grid, o.at, o.join ?? ", "), over = o1?.notes.length ? { over: o1.notes.slice(0, OPENING) } : {}; if (o1) { h = o1.h; if (o1.head) grid = grid.map((r, i) => (i === h ? o1.head! : r)); }
+  else while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1 && !short(grid[h]!, grid[h + 1])) h++;
   if (grid[h]!.length === width - 1 && short(grid[h]!, grid[h + 1])) grid = grid.map((r, i) => (i === h ? ["", ...r] : r));
   const numeric = (r: string[]) => r.filter((c) => /^[~£$€]?\s*[-+−]?[\d.,]+\s*%?$/.test(c.trim())).length;
   // A file with no headings at all: the first row is already numbers like the rest.
   const first = grid[h]!, second = grid[h + 1];
   const yearsAcross = first.slice(1).every((c) => !c.trim() || /^(19|20)\d{2}$/.test(c.trim()));
   const bare = second && numeric(first) >= Math.max(1, filled(first) * 0.5) && !yearsAcross && numeric(second) >= numeric(first) * 0.8;
-  if (bare) return [{ from, head: first.map((_, i) => `Column ${i + 1}`), rows: grid.slice(h), comma: o.comma, ...(o.more ? { more: grid.length - h + o.more } : {}) }];
+  if (bare) return [{ from, head: first.map((_, i) => `Column ${i + 1}`), rows: grid.slice(h), comma: o.comma, ...over, ...(o.more ? { more: grid.length - h + o.more } : {}) }];
   const cells: string[][] = [spread(first, h)];
   let body = h + 1;
   // A second heading row: only where the first one has merged cells over it.
@@ -174,7 +182,7 @@ export function headed(grid: string[][], from: Source, o: { comma?: boolean; mor
   if (o.merged && first.some((_, i) => o.merged!(h, i) !== undefined) && grid[h + 1] && numeric(grid[h + 1]!) === 0) { cells.push(grid[h + 1]!); body = h + 2; }
   const cols = Math.min(READ_LIMITS.columns, Math.max(...grid.slice(h, h + 200).map((r) => r.length)));
   const head = Array.from({ length: cols }, (_, i) => { const parts = [...new Set(cells.map((r) => squash(r[i] ?? "")).filter(Boolean))]; return parts.join(" / "); });
-  return [{ from, head, rows: grid.slice(body), comma: o.comma, ...(o.more ? { more: grid.length - body + o.more } : {}) }];
+  return [{ from, head, rows: grid.slice(body), comma: o.comma, ...over, ...(o.more ? { more: grid.length - body + o.more } : {}) }];
 }
 
 /* ---------------- Excel ---------------- */
@@ -242,7 +250,7 @@ async function readSheets(f: InFile, out: ReadFile): Promise<Zip> {
 function laySheet(f: InFile, out: ReadFile, many: boolean, s: Sheet) {
   const { at, merges, more } = s, kept = s.rows.map((r, i) => ({ r, i })).filter((x) => x.r.some((c) => c.trim())), seen = s.shown ?? kept.slice(0, GRID_ROWS).map((x) => x.r);
   const merged = (k: number, c: number) => { const line = at[kept[k]!.i]!; const m = merges.find((q) => q.c1 > q.c0 && line === q.r0 && c >= q.c0 && c <= q.c1); return m ? squash(kept[k]!.r[m.c0] ?? "") : undefined; };
-  out.tables.push(...headed(kept.map((x) => x.r), { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, { merged, more }));
+  out.tables.push(...headed(kept.map((x) => x.r), { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, { merged, more, at: kept.map((x) => at[x.i]!) }));
   const line = new Map(kept.slice(0, GRID_ROWS).map((x, k) => [at[x.i]!, k])), ends = (a: number, b: number) => { const k = [...line].filter(([n]) => n >= a && n <= b).map(([, i]) => i); return k.length ? [Math.min(...k), Math.max(...k)] as const : null; };
   if (kept.length) out.grids!.push({ name: many ? `${f.name}, sheet "${s.name}"` : f.name, from: { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, cells: seen, at: kept.slice(0, GRID_ROWS).map((x) => at[x.i]!), n: kept.length + more, ...(kept.length > GRID_ROWS && kept.length <= LAID_ROWS ? { rest: { cells: kept.slice(GRID_ROWS).map((x) => x.r), at: kept.slice(GRID_ROWS).map((x) => at[x.i]!) } } : {}),
     merged: merges.slice(0, 200).flatMap((q) => { const r = ends(q.r0, q.r1); return r ? [{ r0: r[0], r1: r[1], c0: q.c0, c1: q.c1 }] : []; }) });

@@ -127,7 +127,7 @@ export function fits(t: Table, v: Pick2): string | null {
   if (ys.length < r.y.min || ys.length > r.y.max || (v.form === "dated" && ys.length)) return "too few or too many measures";
   if (ys.some((c) => !ok(c!, r.y.types))) return "a measure isn't numbers";
   if (new Set([v.x, ...v.y, v.by].filter(Boolean)).size !== [v.x, ...v.y, v.by].filter(Boolean).length) return "one column used twice";
-  if (ys.length > 1 && v.form !== "shares" && new Set(ys.map((c) => c!.unit ?? "")).size > 1) return "two units on one scale";
+  if (ys.length > 1 && v.form !== "shares" && /* Over one run they stand one over the other. */ !(v.form === "time" && ys.length === 2 && !v.by) && new Set(ys.map((c) => c!.unit ?? "")).size > 1) return "two units on one scale";
   if (v.form === "shares" && ys.length === 1 && !(ys[0]!.type === "group" && ys[0]!.levels!.length === 2)) return "a share needs its whole";
   if (v.form === "shares" && ys.length === 2) { const [a, b] = [ys[0]!, ys[1]!]; if (!a.num || !b.num) return "a share needs two counts"; for (let i = 0; i < t.n; i++) if (has(a, i) && has(b, i) && (a.num[i]! < 0 || a.num[i]! > b.num[i]!)) return "the part is more than the whole"; }
   if (by && (by.type !== "group" || !r.byLevels || by.levels!.length > r.byLevels[1])) return "that column can't split the rows";

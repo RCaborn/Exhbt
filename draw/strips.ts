@@ -130,7 +130,7 @@ export function strips(s: Scene, g: Graph) {
   // Rows from the top: a name, a printed middle, then the marks.
   const line = s.words ? s.tag * LEAD : 0, over = (k: number) => Math.max(line, large.has(k) ? big * LEAD : 0, k === star && said1 && s.m(said1, s.tag, "r") > (right - left) * 0.5 ? 2 * line : 0);
   // A short list of named moments has every name written, stepped up in lanes so none can touch.
-  const lanes = names0 ? stagger(rows.map((i) => ({ i, x: x(V[i]!), w: s.m(g.label(i), s.tag, hot(i) ? "b" : "r") + 2 })), s.w) : [], named = lanes.length > 0, tall = named ? Math.max(...lanes.map((q) => q.lane)) + 1 : 0, laneH = s.tag * LEAD + 7;
+  const lanes = names0 ? stagger(rows.map((i) => ({ i, x: x(V[i]!), w: Math.max(s.m(g.label(i), s.tag, hot(i) ? "b" : "r"), s.m(g.did(i), s.tag, "r")) + 2 })), s.w) : [], named = lanes.length > 0, tall = named ? Math.max(...lanes.map((q) => q.lane)) + 1 : 0, laneH = s.tag * LEAD + 7, /* What an event did stands under its name, so that lane is a line taller. */ laneY = (k: number) => Array.from({ length: Math.max(0, tall - 1 - k) }, (_, j) => tall - 1 - j).reduce((a, q) => a + laneH + (lanes.some((l) => l.lane === q && g.did(l.i)) ? s.tag * LEAD : 0), 0);
   // Room asked for by the note opens under the row it is about, or above the first.
   const twoRows = diff && !picked && !noted ? pair.map(rowOf).filter((k) => k >= 0) : [];
   const lane = !up && sets.length > 1 ? (star >= 0 ? star : twoRows.length === 2 ? Math.min(...twoRows) : noted && about.length ? rowOf(about[0]!) : group !== null ? rowOf(group) : -1) : -1, head = lane >= 0 ? 0 : s.head;
@@ -138,7 +138,7 @@ export function strips(s: Scene, g: Graph) {
   const lineAt = r.guide?.kind === "level" && s.words ? g.lines().filter((v) => v >= lo && v <= hi).map(x).at(-1) : undefined, lineSaid = lineAt === undefined ? "" : (show && r.guide!.name) || g.limit() || g.value(r.guide!.at)!.text;
   const hung = lineAt !== undefined && (tile || s.m(lineSaid, s.tag, "r") + 10 > Math.max(lineAt, s.w - EDGE - lineAt)) ? flag(s, lineSaid, lineAt) : null;
   const guided = (tile || (!side && sets.length > 1) || (s.phone && sets.length === 1)) && s.words && r.guide?.kind === "level" ? (hung?.h ?? s.tag * LEAD) + 9 : 0;
-  let y = head + guided + (s.words && note && !dated ? 8 : 2) + tall * laneH + (named ? 10 : 0);
+  let y = head + guided + (s.words && note && !dated ? 8 : 2) + (named ? laneY(-1) + 10 : 0);
   // The change is the finding, so it is the large number: of the one pair the plan names, or of them all. It has a band of its own between the two rows it joins.
   const mainOf = moved && leads?.length ? new Set(leads.map((k) => Math.floor(rowOf(k) / 2))) : null, wide = (k: number) => !mainOf || mainOf.has(Math.floor(k / 2)), ample = sets.every((_, k) => !moves[k] || !wide(k) || !!beside(k, big, "f")), moveSize = (k: number) => (wide(k) && ample ? big : s.tag), heads = sets.map((_, k) => (fold && s.words && k % m2 === 0 ? wrap(cap(fold.things[k / m2]!), side ? nameW - 24 : s.w - EDGE, s.tag, "b", s.m) : [])), bands: number[] = sets.map(() => 0);
   const base: number[] = [], tops: number[] = [], nameOf = sets.map((q) => (s.words && q.name ? wrap(shown.get(q)!, side ? nameW - countW - 24 : s.w - 60, s.tag, bolder(q), s.m) : [""]));
@@ -250,14 +250,14 @@ export function strips(s: Scene, g: Graph) {
   }
   // Names for the picked-out rows of a time line, then its first and last.
   if (named) for (const q of lanes) {
-    const [a, b] = at(q.i), ty = s.head + (tall - 1 - q.lane) * laneH, on = hot(q.i) ? "finding" : "marks";
+    const [a, b] = at(q.i), ty = s.head + laneY(q.lane), on = hot(q.i) ? "finding" : "marks";
     s.line(on, `M${r1(a)} ${r1(ty + 3)}V${r1(b - bold - 3)}`, "gx-lead");
-    s.write(on, [{ text: g.label(q.i), weight: hot(q.i) ? "b" : "r" }], a + (q.end ? -6 : 6), ty, q.end ? "end" : "start", { halo: true });
+    s.write(on, [{ text: g.label(q.i), weight: hot(q.i) ? "b" as const : "r" as const }, ...(g.did(q.i) ? [{ text: g.did(q.i) }] : [])], a + (q.end ? -6 : 6), ty, q.end ? "end" : "start", { halo: true });
   }
   else if (s.words && dated && g.label(rows[0])) {
     const o = [...rows].sort((a, b) => V[a]! - V[b]!), ends = [o[0], o[o.length - 1]], want = [...(H.length <= 10 ? H : []), ...ends.filter((i) => !H.includes(i))];
     // The picked-out ones are always named. The other two only where that covers nothing: a press names every one.
-    for (const i of want) { const [a, b] = at(i), t = g.label(i), main = H.includes(i); s.callout(main ? "finding" : "marks", [[t], wrap(t, 120, s.tag, main ? "b" : "r", s.m)].map((l) => l.map((text) => ({ text, weight: main ? "b" as const : "r" as const }))), { x: a, y: b, r: bold + 1 }, all, { far: 200, near: 6, prefer: [0, -1], others: rows.filter((o) => o !== i).map(at), ...(main ? { must: true, say: `${t}: ${cell(vc, i)}` } : { only: true }) }); }
+    for (const i of want) { const [a, b] = at(i), t = g.label(i), main = H.includes(i); s.callout(main ? "finding" : "marks", [[t], wrap(t, 120, s.tag, main ? "b" : "r", s.m)].map((l) => [...l.map((text) => ({ text, weight: main ? "b" as const : "r" as const })), ...(main && g.did(i) ? [{ text: g.did(i) }] : [])]), { x: a, y: b, r: bold + 1 }, all, { far: 200, near: 6, prefer: [0, -1], others: rows.filter((o) => o !== i).map(at), ...(main ? { must: true, say: `${t}: ${cell(vc, i)}${g.did(i) ? `. ${g.did(i)}` : ""}` } : { only: true }) }); }
   }
   // The zero line and the limit are drawn last, opened wherever words lie across them.
   if (!show && !log && lo < 0 && hi > 0) upright(s, "ground", x(0), head + 2, foot, "gx-axis");
@@ -265,7 +265,7 @@ export function strips(s: Scene, g: Graph) {
   s.h = Math.max(s.h, end + 2); under(s, after);
   const nm = short(g.name(vn)), extra = g.data.cols.filter((c) => c !== vc && c !== by && c.type !== "label" && c.v);
   s.hits = { x: rows.map((i) => at(i)[0]), y: rows.map((i) => at(i)[1]), shade: rows.map((i) => (hot(i) ? "strong" : "soft")), steps: order(rows, H.length && H.length < rows.length ? H : rows, vs, vs),
-    read: (k) => { const i = rows[k], t = g.label(i); return { title: t || cell(vc, i, nm), rows: [...(t ? [{ text: vc.type === "date" ? cell(vc, i) : `${nm} ${cell(vc, i)}` }] : vc.type === "date" ? [] : nm ? [{ text: nm }] : []), ...(by ? [{ shade: (hot(i) ? "strong" : "soft") as Shade, text: cell(by, i) }] : []), ...extra.slice(0, 2).map((c) => ({ text: `${short(g.name(c.name))} ${cell(c, i)}` }))] }; } };
+    read: (k) => { const i = rows[k], t = g.label(i); return { title: t || cell(vc, i, nm), rows: [...(t ? [{ text: vc.type === "date" ? cell(vc, i) : `${nm} ${cell(vc, i)}` }] : vc.type === "date" ? [] : nm ? [{ text: nm }] : []), ...(dated && g.did(i) ? [{ text: g.did(i) }] : []), ...(by ? [{ shade: (hot(i) ? "strong" : "soft") as Shade, text: cell(by, i) }] : []), ...extra.slice(0, 2).map((c) => ({ text: `${short(g.name(c.name))} ${cell(c, i)}` }))] }; } };
 }
 
 /** A short list of named moments on a phone: time runs down the page, so every name has a line to itself. */
@@ -273,7 +273,7 @@ function listed(s: Scene, g: Graph, rows: number[], V: (number | null)[]) {
   const o = [...rows].sort((a, b) => V[a]! - V[b]!), z = tickSize(s), picked = g.picked(), chosen = g.chosen(), hot = (i: number) => (chosen ? chosen.has(i) : !!picked?.[i]), show = dateShow(g.col(g.r.x)!.v!), line = s.tag * LEAD;
   const lo = V[o[0]]!, hi = V[o[o.length - 1]]!, ts = dateTicks(lo, hi, 6, show), left = Math.max(...ts.map((t) => s.m(t.text, z, "r"))) + 16, name = left + 46, R = 5, year = undated(lo, hi, ts, show), head = year ? z * LEAD + 6 : 0;
   // A long name takes a second line, and so more of the page.
-  const text = o.map((i) => fitRows(s, g.label(i), s.w - EDGE - name, hot(i) ? "b" : "r")), tall = text.map((t) => t.length * line + 6), top = 12 + head, high = Math.max(230, tall.reduce((a, b) => a + b, 0) * 1.12), y = scale(lo, hi, top, top + high);
+  const text = o.map((i) => fitRows(s, g.label(i), s.w - EDGE - name, hot(i) ? "b" : "r")), did = o.map((i) => (g.did(i) ? fitRows(s, g.did(i), s.w - EDGE - name, "r") : [])), tall = text.map((t, k) => (t.length + did[k]!.length) * line + 6), top = 12 + head, high = Math.max(230, tall.reduce((a, b) => a + b, 0) * 1.12), y = scale(lo, hi, top, top + high);
   s.line("ground", `M${r1(left)} ${r1(top - 6)}V${r1(top + high + 6)}`, "gx-axis"); if (year) s.write("ground", [{ text: year, size: z, tone: "muted" }], 0, 0);
   for (const t of ts) { s.line("ground", `M${r1(left - 5)} ${r1(y(t.v))}h5`, "gx-tick"); s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], left - 9, y(t.v) - z * 0.62, "end"); }
   // Names keep their order and at least a line apart, as near their marks as that allows.
@@ -281,11 +281,11 @@ function listed(s: Scene, g: Graph, rows: number[], V: (number | null)[]) {
   for (let k = 0; k < 60; k++) for (let i = 1; i < ny.length; i++) { const over = (tall[i]! + tall[i - 1]!) / 2 - (ny[i] - ny[i - 1]); if (over > 0) { ny[i - 1] -= over / 2; ny[i] += over / 2; } }
   const low = Math.min(0, ny[0] - tall[0]! / 2 - head); for (let i = 0; i < ny.length; i++) ny[i] -= low;
   for (let i = 1; i < ny.length; i++) ny[i] = Math.max(ny[i], ny[i - 1] + (tall[i]! + tall[i - 1]!) / 2);
-  o.forEach((i, k) => { const on = hot(i) ? "finding" : "marks"; s.line(on, `M${r1(left + 14 + R + 3)} ${r1(at[k])}L${r1(name - 7)} ${r1(ny[k])}`, "gx-lead"); s.write(on, text[k]!.map((t) => ({ text: t, weight: hot(i) ? "b" as const : "r" as const })), name, ny[k] - (text[k]!.length * line) / 2); });
+  o.forEach((i, k) => { const on = hot(i) ? "finding" : "marks"; s.line(on, `M${r1(left + 14 + R + 3)} ${r1(at[k])}L${r1(name - 7)} ${r1(ny[k])}`, "gx-lead"); s.write(on, [...text[k]!.map((t) => ({ text: t, weight: hot(i) ? "b" as const : "r" as const })), ...did[k]!.map((t) => ({ text: t }))], name, ny[k] - ((text[k]!.length + did[k]!.length) * line) / 2); });
   const pt = (i: number): [number, number] => [left + 14, y(V[i]!)];
   s.marks("marks", "soft", o.filter((i) => !hot(i)).map(pt), R * 0.9); s.marks("finding", "strong", o.filter(hot).map(pt), R, { halo: true });
   s.h = Math.max(top + high + 10, ny[ny.length - 1] + tall.at(-1)! / 2);
-  s.hits = { x: o.map((i) => pt(i)[0]), y: o.map((i) => pt(i)[1]), shade: o.map((i) => (hot(i) ? "strong" : "soft")), steps: o.map((_, k) => k), read: (k) => ({ title: g.label(o[k]), rows: [{ text: cell(g.col(g.r.x)!, o[k]) }] }) };
+  s.hits = { x: o.map((i) => pt(i)[0]), y: o.map((i) => pt(i)[1]), shade: o.map((i) => (hot(i) ? "strong" : "soft")), steps: o.map((_, k) => k), read: (k) => ({ title: g.label(o[k]), rows: [{ text: cell(g.col(g.r.x)!, o[k]) }, ...(g.did(o[k]) ? [{ text: g.did(o[k]) }] : [])] }) };
 }
 
 /** Names on stalks: each goes in the lowest lane where neither it nor its stalk touches another. Null when no order works. */

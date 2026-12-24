@@ -117,14 +117,15 @@ export function leadOf(p: Copied): string[] {
   const sum = (j: number) => p.rows.reduce((n, r) => n + (r.cells[j]?.v ?? 0), 0); return [here[here.map((_, j) => j).sort((a, b) => sum(b) - sum(a))[0] ?? 0]!];
 }
 function built(p: Copied): Laid {
-  const names = p.rows.map((r) => r.name), across = p.across.map((a) => a.name), cells = p.rows.map((r) => r.cells), at = (j: number) => cells.map((r) => r[j] ?? null), M = p.measure || "Value", tail = tailSaid(p), u = afterNumber(p), axis = tail ? `${M}, ${tail}` : M, who = cap(p.rowIs || "Name"), count = p.rowIs ? { row: p.rowIs, ...(p.rowsAre ? { rows: p.rowsAre } : {}) } : {}, flip = /^(?:star|place)$/.test(sortOf(p.unit ?? p.tail, M) ?? "") || moreBelow(p) ? { flip: true } : {};
+  const names = p.rows.map((r) => r.name), across = p.across.map((a) => a.name), cells = p.rows.map((r) => r.cells), at = (j: number) => cells.map((r) => r[j] ?? null), /* The line at 1 says so itself. */ M = (/^no difference$/i.test(p.limit?.name ?? "") ? squash(p.measure.replace(/[,;(]\s*(?:where )?(?:1|one)\s*(?:=|is|means|being|for)\s*(?:no|the same)\b[^,;)]*\)?/i, "")) : p.measure) || "Value", tail = tailSaid(p), u = afterNumber(p), axis = tail ? `${M}, ${tail}` : M, who = cap(p.rowIs || "Name"), count = p.rowIs ? { row: p.rowIs, ...(p.rowsAre ? { rows: p.rowsAre } : {}) } : {}, flip = /^(?:star|place)$/.test(sortOf(p.unit ?? p.tail, M) ?? "") || moreBelow(p) ? { flip: true } : {};
   const group = (name: string, levels = names): Column => ({ name, type: "group", levels, v: levels.map((_, i) => i) });
   const base = (r: Partial<Recipe> & Pick<Recipe, "form" | "y">): Recipe => ({ v: 1, table: "T1", title: "", minis: [], facts: [], stated: [], from: p.from, origin: "ai", misses: [], ...r, names: { ...count, ...(r.names ?? {}) } });
   // "£1.40" beside "39p": each number says its own unit, and the scale says the one it is in.
   const scaled = (c: Column[], name: string) => (u && c.every((q) => !q.unit) && !new RegExp(`(^|[^A-Za-z])${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z])`).test(name) ? `${name}, ${u}` : name);
   if (p.kind === "dates") {
     const [by, x] = callable([who, M], names) as [string, string];
-    return { recipe: base({ form: "dated", x, y: [], names: { [x]: M } }), data: { rows: names.length, cols: [{ name: by, type: "label", text: names }, { name: x, type: "date", v: at(0).map((c) => c?.v ?? null), say: at(0).map((c) => c?.text ?? "") }] }, where: (s) => `${by} = ${names[s.i]}`, col: () => x, by };
+    const kind = p.sorts ? callable(["What it did"], [...names, ...p.sorts, by, x])[0]! : "", did = p.rows.some((r) => r.did) ? [{ name: "What it did", type: "label" as const, text: p.rows.map((r) => r.did ?? "") }] : [];
+    return { recipe: base({ form: "dated", x, y: [], ...(kind ? { by: kind } : {}), names: { [x]: M } }), data: { rows: names.length, cols: [{ name: by, type: "label", text: names }, ...did, ...(p.sorts ? [{ name: kind, type: "group" as const, levels: [...p.sorts], v: p.rows.map((r) => r.sort ?? null) }] : []), { name: x, type: "date", v: at(0).map((c) => c?.v ?? null), say: at(0).map((c) => c?.text ?? "") }] }, where: (s) => `${by} = ${names[s.i]}`, col: () => x, by };
   }
   if (p.kind === "shares") {
     const [by, a, b] = callable([who, across[0] ?? "Part", across[1] ?? "Whole"], names) as [string, string, string];

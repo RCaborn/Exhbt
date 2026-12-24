@@ -34,7 +34,7 @@ export type Col = {
   cut?: Cut;
 };
 export type Left = { row: number; why: string; name: string };
-export type Table = { id: string; from: Source; /** The words over it in the document. */ caption?: string; n: number; cols: Col[]; /** Rows not used in any sum, by the person's own word. */ left: Left[]; keep: Uint8Array; notes: string[]; rowName: string; /** The write-up gives this many of them itself, so its word stands whatever anyone else calls a row. */ rowSaid?: boolean; /** What the rows hold, where each is a group: 51 pupils in 3 groups. */ holds?: { n: number; what: string }; confirm?: boolean; more?: number; made?: boolean; /** A wide table turned round: the columns that hold the thing, when, and the value. */ turned?: { thing: string; when: string; value: string }; /** The table that holds this one's columns turned round, which is the one to draw. */ turnedInto?: string; /** The table that holds one row for each place out of several here, for a before and an after. */ foldedInto?: string; /** A made table of a few rows that is drawn like any other few rows. */ few?: boolean; /** Which rows a made table was drawn from, in words that follow what a row is: "in the middle band". */ only?: string; /** One row for each answer, counted or added up from another table: how many rows stand behind it, and what they are. */ summary?: { of: number; rows: string; /** The column counted, and the table it is in. */ on?: string; from?: string } };
+export type Table = { id: string; from: Source; /** The words over it in the document. */ caption?: string; /** The lines its file opens with, over the headings. */ over?: string[]; n: number; cols: Col[]; /** Rows not used in any sum, by the person's own word. */ left: Left[]; keep: Uint8Array; notes: string[]; rowName: string; /** The write-up gives this many of them itself, so its word stands whatever anyone else calls a row. */ rowSaid?: boolean; /** What the rows hold, where each is a group: 51 pupils in 3 groups. */ holds?: { n: number; what: string }; confirm?: boolean; more?: number; made?: boolean; /** A wide table turned round: the columns that hold the thing, when, and the value. */ turned?: { thing: string; when: string; value: string }; /** The table that holds this one's columns turned round, which is the one to draw. */ turnedInto?: string; /** The table that holds one row for each place out of several here, for a before and an after. */ foldedInto?: string; /** A made table of a few rows that is drawn like any other few rows. */ few?: boolean; /** Which rows a made table was drawn from, in words that follow what a row is: "in the middle band". */ only?: string; /** One row for each answer, counted or added up from another table: how many rows stand behind it, and what they are. */ summary?: { of: number; rows: string; /** The column counted, and the table it is in. */ on?: string; from?: string } };
 
 const TOTAL = /^(grand |sub ?)?(total|totals|sum|overall|average|mean|median)s?\b[^a-z]*(\(.*\))?$/i;
 const ALL_OF = /^ALL\b(\s[A-Z]+)*$|^all (areas|sites|groups|regions|participants)$/i;
@@ -90,17 +90,17 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
     taken.add(name.toLowerCase());
     const col = typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss, raw.order?.[c]); if (raw.codes?.[c] && raw.codes[c] !== raw.head[c]) col.code = tame(raw.codes[c]!).slice(0, 64); if (raw.errors?.[c]) { col.errorOf = raw.errors[c]; col.type = "other"; } if (given?.[c] && col.type === "number") col.unit ??= given[c]; cols.push(col);
   }
-  const t: Table = { id, ...(raw.caption ? { caption: tame(raw.caption).slice(0, 120) } : {}), from: { ...raw.from, file: tame(raw.from.file).slice(0, 80) }, n, cols, left: [], keep: new Uint8Array(n).fill(1), notes, rowName: "row", confirm: raw.confirm, more: raw.more };
+  const t: Table = { id, ...(raw.caption ? { caption: tame(raw.caption).slice(0, 120) } : {}), ...(raw.over?.length ? { over: raw.over.map((q) => tame(q).slice(0, 240)) } : {}), from: { ...raw.from, file: tame(raw.from.file).slice(0, 80) }, n, cols, left: [], keep: new Uint8Array(n).fill(1), notes, rowName: "row", confirm: raw.confirm, more: raw.more };
   // "Within 24 hours" over a column of answers is no unit: the whole heading is its name.
   for (const c of cols) if (c.type === "group" && !c.num) { const full = squash(c.name.replace(/_/g, " ").replace(/\([^)]*\)/g, " ")); if (full && full !== plainName(c.name) && !full.includes("/") && /^(?:yes|no)$/i.test(c.levels?.[0] ?? "")) c.say = full; }
   // "All 8 visits / species" is "species" in a sentence, when no other column ends the same way.
   const last = (c: Col) => c.name.split(" / ").pop()!;
   for (const c of cols) if (c.name.includes(" / ") && last(c).length >= 4 && cols.filter((q) => last(q).toLowerCase() === last(c).toLowerCase()).length === 1) c.say = plainName(last(c));
   if (!cols.some((c) => c.num || c.type === "date" || c.type === "group")) return null;
-  readKeys(t, [raw.caption ?? "", ...alone.map((r) => r.find((c) => c.trim()) ?? "")], said);
+  readKeys(t, [raw.caption ?? "", ...(raw.over ?? []), ...alone.map((r) => r.find((c) => c.trim()) ?? "")], said);
   fillFromPartner(t);
   orphanUnits(t);
-  leaveOut(t, said, [raw.caption ?? "", ...(raw.notes ?? []), ...alone.map((r) => r.find((c) => c.trim()) ?? "")]);
+  leaveOut(t, said, [raw.caption ?? "", ...(raw.over ?? []), ...(raw.notes ?? []), ...alone.map((r) => r.find((c) => c.trim()) ?? "")]);
   const label = cols.find((c) => c.type === "label");
   t.rowName = label ? plainName(label.name).toLowerCase() : "row";
   return t;
@@ -277,7 +277,7 @@ function byValue(t: Table, said: Sentence[]): Map<number, string> {
       if (/\b(?:over|above|under|below|than|past|least|most|to|from|between|and|after|before|until|of|about|average|week|day|month|year)\s+$/i.test(s.text.slice(0, q.index))) continue;
       const v = Number(q[2]!.replace(/,/g, "")), rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => c.num![i] === v), unit = !!c.unit && normaliseUnit(q[3] || q[1] || "") === c.unit; if (rows.length !== 1) continue;
       const named = t.cols.some((g) => g.levels && !g.num && g.lv![rows[0]!]! >= 0 && new RegExp(`(?<![\\w])${g.levels[g.lv![rows[0]!]!]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i").test(s.text));
-      if (unit && (named || !t.cols.some((g) => g.type === "group" && !g.num)) || named && q[2]!.length > 1) out.set(rows[0]!, tame(s.text));
+      if (unit && (named || !t.cols.some((g) => g.type === "group" && !g.num) || /* "Ran 4.31 s, so I took her out": three figures and a unit that one row has. */ q[2]!.replace(/\D/g, "").length > 2 && saysOut(s.text.slice(q.index))) || named && q[2]!.length > 1) out.set(rows[0]!, tame(s.text));
     }
   }
   return out;

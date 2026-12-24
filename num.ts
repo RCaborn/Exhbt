@@ -78,10 +78,14 @@ export function headingUnit(name: string): { unit?: string; short: string } {
   if (whole && isUnit(whole[2]!)) return { unit: normaliseUnit(whole[2]!), short: whole[1]! };
   const slash = /^(.*\S)\s*\/\s*([^\s/]+(?:\/[^\s/]+)?)$/.exec(n);
   if (slash && isUnit(slash[2]!)) return { unit: normaliseUnit(slash[2]!), short: slash[1]! };
+  // "flow_ml_per_min" is in ml/min. "charcoal_per_cm3" is a count for each cubic centimetre, and "cm3" alone would be a volume.
+  const per = /^(?:(.*[^_])_)?([A-Za-zµ%£]+)_per_([A-Za-zµ]+[23]?)$/.exec(n);
+  if (per && per[1] && isUnit(`${per[2]}/${per[3]}`)) return { unit: normaliseUnit(`${per[2]}/${per[3]}`), short: per[1] };
+  if (per && isUnit(per[3]!)) return { short: `${n.slice(0, -per[3]!.length)}${per[3]!.replace(/2$/, "²").replace(/3$/, "³")}` };
   const under = /^(.*[^_])_([A-Za-zµ%£]+[23]?)$/.exec(n);
   if (under && isUnit(under[2]!)) return { unit: normaliseUnit(under[2]!), short: under[1]! };
   // "level_db", "temp_c": the unit in small letters, as a logger writes it.
-  const low = under && book<string>({ db: "dB", hz: "Hz", khz: "kHz", mmhg: "mmHg", kwh: "kWh", kw: "kW", mpa: "MPa", ...(/temp/i.test(under[1]!) ? { c: "°C", degc: "°C", f: "°F" } : {}) })[under[2]!.toLowerCase()];
+  const low = under && book<string>({ db: "dB", hz: "Hz", khz: "kHz", mmhg: "mmHg", kwh: "kWh", kw: "kW", mpa: "MPa", ...(/power|watt/i.test(under[1]!) ? { w: "W" } : {}), ...(/temp/i.test(under[1]!) ? { c: "°C", degc: "°C", f: "°F" } : {}) })[under[2]!.toLowerCase()];
   if (low) return { unit: low, short: under![1]! };
   const bare = n.replace(/\([^)]*\)/g, " ");
   const words = squash(bare).split(" ");

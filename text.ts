@@ -266,7 +266,7 @@ export function namesAfter(all: Sentence[]): Map<string, number> {
 
 /* ---------------- rows left out ---------------- */
 
-const LEFT = /\b(left (?:it|them|him|her|this|these|both|that one|all \d+|\S+(?: \S+)? itself)?\s?out|leave (?:it |them )?out|excluded?|removed|dropped (?:it|them)|threw (?:it|them) out|thrown out|struck (?:it |them )?(?:out|off)|disqualified|discarded|omitted|disregarded|not (?:been )?(?:included|used|counted)|ignored?)\b/i;
+const LEFT = /\b(left (?:it|them|him|her|this|these|both|that one|all \d+|\S+(?: \S+)? itself)?\s?out|leave (?:it |them )?out|excluded?|removed|dropped (?:it|them)|threw (?:it|them) out|thrown out|struck (?:it |them )?(?:out|off)|t(?:ook|aken?|aking) (?:it|them|him|her|this|these|that|both|that one|this one)\s?out|disqualified|discarded|omitted|disregarded|not (?:been )?(?:included|used|counted)|ignored?)\b/i;
 /** "Nobody was left out", "it was not removed": the words are there and nothing is gone. */
 const STAYS = /\b(?:not|never|nobody|nothing|none|no one|weren['\u2019]t|wasn['\u2019]t|isn['\u2019]t|didn['\u2019]t)\b(?: \w+){0,2} (?:left (?:\w+ )?out|leave (?:\w+ )?out|excluded?|removed|dropped|struck|disqualified|discarded|omitted|disregarded|ignored?)\b/i;
 export const saysOut = (s: string) => LEFT.test(s) && !STAYS.test(s);

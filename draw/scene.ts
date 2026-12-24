@@ -213,6 +213,8 @@ export class Graph {
   chosen(): Set<number> | null { const want = (this.r.strongs?.length ? this.r.strongs : this.r.strong ? [this.r.strong] : []).map((w) => w.toLowerCase()), hit = want.length ? Array.from({ length: this.n }, (_, i) => i).filter((i) => want.includes(this.label(i).toLowerCase())) : []; return hit.length ? new Set(hit) : null; }
   /** One row's label, when the person has switched row names on. */
   label(i: number) { return this.data.cols.find((c) => c.type === "label" && c.text)?.text?.[i] ?? ""; }
+  /** What a dated event did, in a few words. */
+  did(i: number) { return this.data.cols.filter((c) => c.type === "label" && c.text)[1]?.text?.[i] ?? ""; }
 }
 
 /** A spreadsheet's short heading for a run of time, as a word: "Wk no." is "Week". */

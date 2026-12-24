@@ -1,3 +1,5 @@
+import { apart, twoUnits } from "./apart";
+import { swing } from "./swing";
 import type { Fact, PlotData, Recipe } from "../recipe";
 import { PLOT_LIMITS } from "../recipe";
 import { fronted, noteWhole, saidTwice } from "./kit";
@@ -86,12 +88,14 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     if (r.small && r.form !== "few") small(s, G);
     else if (r.form === "few") few(s, G);
     else if (r.form === "cloud" || (r.form === "nothing" && r.x)) { const a = averaged(G); if (a) run(s, a.graph, a.behind); else plane(s, G); }
+    else if (twoUnits(G)) apart(s, G);
     else if (r.form === "time") time(s, G, o.window);
     else if (r.form === "calendar") calendar(s, G);
     else if (r.form === "shares") shares(s, G);
     else if (r.form === "whole") whole(s, G);
     else if (r.form === "spreads") spreads(s, G);
     else if (isSided(r)) sided(s, G);
+    else if (r.form === "dated" && r.by && G.col(r.by)?.levels?.length === 2 && G.label(0)) swing(s, G);
     else strips(s, G);
     return s;
   };
@@ -204,7 +208,7 @@ export function table(g: Checked): string {
 /** A timeline is its dates: each event with its own, first to last. A long one says how many there are, and its ends. */
 function dateTable(G: Graph, cap: string, data: PlotData): string {
   const r = G.r, c = G.col(r.x), v = c?.v ?? [], by = data.cols.find((q) => q.name === r.by), is = v.flatMap((d, i) => (d === null ? [] : [i])).sort((a, b) => v[a]! - v[b]! || a - b), show = dateShow(is.map((i) => v[i]!)), on = (i: number) => c?.say?.[i] || date(v[i]!, show), kind = (i: number) => { const k = by?.v?.[i]; return typeof k === "number" ? G.called(by!.levels?.[k] ?? "", r.by) : ""; };
-  const one = r.names.row ? r.names.row.charAt(0).toUpperCase() + r.names.row.slice(1) : "Row", row = (name: string, text: string) => `<tr><th scope="row">${esc(name)}</th><td>${esc(text)}</td></tr>`, lines = is.length <= 60 ? is.map((i, k) => row(G.label(i) || [kind(i), number(k + 1)].filter(Boolean).join(" "), on(i))) : [row(r.names.rows ?? "Rows", number(is.length)), row("First", on(is[0]!)), row("Last", on(is.at(-1)!))];
+  const one = r.names.row ? r.names.row.charAt(0).toUpperCase() + r.names.row.slice(1) : "Row", row = (name: string, text: string) => `<tr><th scope="row">${esc(name)}</th><td>${esc(text)}</td></tr>`, told = G.label(0) && (by || is.some((i) => G.did(i))), lines = is.length <= 60 ? is.map((i, k) => row(G.label(i) || [kind(i), number(k + 1)].filter(Boolean).join(" "), told ? [on(i), G.did(i) || kind(i)].filter(Boolean).join(", ") : on(i))) : [row(r.names.rows ?? "Rows", number(is.length)), row("First", on(is[0]!)), row("Last", on(is.at(-1)!))];
   return `<table>${cap}<thead><tr><th scope="col">${esc(one)}</th><th scope="col">${esc(G.name(r.x) || "Date")}</th></tr></thead><tbody>${lines.join("")}${r.facts.map((f) => row(factSaid(G, f, data), `${f.text}${f.of ? ` of ${number(f.of)}` : ""}`)).join("")}</tbody></table>`;
 }
 /** A few rows are the numbers: each is printed, and a wide table keeps its own shape. */
@@ -216,7 +220,7 @@ function factSaid(G: Graph, f: Fact, data: PlotData): string {
   // "Day" before "Day 2" says it twice, and a slope is so much for each so many.
   const head = (n: string, v: string) => (/^[ :]/.test(v.slice(n.length)) && v.toLowerCase().startsWith(n.toLowerCase()) ? "" : `${n} `), xu = f.kind === "slope" ? G.col(f.cols[1])?.unit : undefined, step = f.kind === "slope" && xu ? `for each ${f.step && f.step !== 1 ? `${number(f.step)}${/^[%°]$/.test(xu) ? "" : " "}` : ""}${xu}` : "";
   // "From 15 July 2024" is from its first minute, so midnight adds nothing. A time with no day keeps its own.
-  const day = (v: string, op: string) => (/^\d{4}-\d\d-\d\d$/.test(v) || (/T00:00Z$/.test(v) && /^(?:>=|<)$/.test(op) && !/^2000-01-0[12]/.test(v)) ? date(Date.parse(v) / 864e5, "day") : /T\d\d:\d\dZ$/.test(v) ? date(Date.parse(v) / 864e5, "time") : v), cs = conditions(f.where, data.cols.map((c) => c.name)), only = cs?.filter((c) => c.col).map((c) => (G.col(c.col)?.type === "date" ? `${{ ">=": "from ", ">": "after ", "<": "before ", "<=": "up to ", "=": "", "!=": "not " }[c.op]}${day(c.value, c.op)}` : `${c.op === "=" ? head(G.name(c.col), G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value) : `${G.name(c.col)} `}${OPS[c.op]}${G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value}${c.op === ">=" ? " or more" : ""}`));
+  const day = (v: string, op: string) => (/^\d{4}-\d\d-\d\d$/.test(v) || (/T00:00Z$/.test(v) && /^(?:>=|<)$/.test(op) && !/^2000-01-0[12]/.test(v)) ? date(Date.parse(v) / 864e5, "day") : /T\d\d:\d\dZ$/.test(v) ? date(Date.parse(v) / 864e5, "time") : v), cs = conditions(f.where, data.cols.map((c) => c.name)), only = twoUnits(G) && G.r.names[f.id] ? [G.r.names[f.id]!] : cs?.filter((c) => c.col).map((c) => (G.col(c.col)?.type === "date" ? `${{ ">=": "from ", ">": "after ", "<": "before ", "<=": "up to ", "=": "", "!=": "not " }[c.op]}${day(c.value, c.op)}` : `${c.op === "=" ? head(G.name(c.col), G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value) : `${G.name(c.col)} `}${OPS[c.op]}${G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value}${c.op === ">=" ? " or more" : ""}`));
   return [`${KINDS[f.kind] ?? "Value"}${f.cols[0] && !["rows", "count", "tail", "top", "link", "fit"].includes(f.kind) && !cs?.some((c) => c.col === f.cols[0]) ? `, ${G.name(f.cols[0])}` : ""}`, ...(step ? [step] : []), ...(only ?? [])].join(", ");
 }
 function shareTable(G: Graph, cap: string, data: PlotData): string {
