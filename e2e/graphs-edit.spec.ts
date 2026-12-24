@@ -4,8 +4,9 @@ import { expect, test } from "@playwright/test";
 import type { Checked } from "../components/graphs/draw";
 import { figure } from "../components/graphs/draw/figure";
 import { canEditRows, cellText, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, rowsOf, standsOn, withCell, withoutRow, withRow, withRows, axesOf, type GraphSection } from "../components/exhbt-editor/figures/graph/edit";
+import { FOUND_ASK } from "../lib/graphs";
 import { graphsFrom } from "../components/exhbt-editor/figures/graph/from-files";
-import { putIn, retyped, storedOf, wordsOf } from "../components/exhbt-editor/figures/graph/words";
+import { FOUND_QUESTION, putIn, retyped, storedOf, wordsOf } from "../components/exhbt-editor/figures/graph/words";
 import { chartIssues } from "../lib/exhbt/charts";
 import { emptyDoc, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { checkGraph, checkGraphs, newGraphSection } from "../lib/graph-check";
@@ -242,6 +243,7 @@ test("one sentence with its numbers gives a graph, and one with none is asked fo
   const got = await say("Average waits fell from 11 minutes to 4 minutes after the second till opened.");
   console.log(JSON.stringify(got.choices.map((c) => [c.recipe.form, c.recipe.title])), got.question);
   expect(got.choices.length).toBeGreaterThan(0);
+  expect(FOUND_QUESTION).toBe(FOUND_ASK);
   const none = await say("People liked it more.");
   expect(none.choices).toEqual([]);
   expect(none.question).toBeTruthy();

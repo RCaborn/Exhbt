@@ -40,16 +40,17 @@ const varsOf = (theme: PortfolioTheme) => {
 
 /**
  * A project's graph at card size on the person's page and a job link's page: the small drawing the server stored with the
- * recipe (`sketchOf`) under its finding. It has no axes, because the whole graph is one press away, and the sentence a screen reader gets is the plain chart's. It imports no part of the engine, so a page drawn in
- * the browser can use it. The marks are the sizes components/graphs/draw/sketch.ts gives a tile's.
- * A card that isn't told its theme takes the page's own graph shades.
+ * recipe (`sketchOf`) under its finding. It has no axes, because the whole graph is one press away, and the sentence a
+ * screen reader gets is the plain chart's. It imports no part of the engine, so a page drawn in the browser can use it. A
+ * card is wider than a tile, so its marks are two thirds of the size components/graphs/draw/sketch.ts gives a tile's. One
+ * that isn't told its theme takes the page's own graph shades.
  */
 export function SketchView({ sketch: s, chart, theme }: { sketch: Sketch; chart: Chart; theme?: PortfolioTheme }) {
-  const all = SHADES.flatMap((n) => s[n].match(DOT) ?? []).length, size = all <= 14 ? 6.4 : all <= 40 ? 4.2 : all <= 110 ? 3 : 2;
+  const all = SHADES.flatMap((n) => s[n].match(DOT) ?? []).length, size = all <= 14 ? 4 : all <= 40 ? 2.8 : all <= 110 ? 2 : 1.4;
   const marks = (n: (typeof SHADES)[number]) => {
     const dots = s[n].match(DOT) ?? [], line = s[n].replace(DOT, ""), c = { "--c": `var(--g-${n})` } as CSSProperties;
-    const wide = n !== "strong" ? size : dots.length <= 3 ? Math.max(6.4, size * 1.4) : size * 1.15;
-    return [line && <path key={`${n}-l`} d={line} style={c} strokeWidth={1.3} />, dots.length > 0 && <path key={n} d={dots.join("")} style={c} strokeWidth={Math.round(wide * 10) / 10} />];
+    const wide = n !== "strong" ? size : dots.length <= 3 ? Math.max(4.2, size * 1.4) : size * 1.15;
+    return [line && <path key={`${n}-l`} d={line} style={c} strokeWidth={0.9} />, dots.length > 0 && <path key={n} d={dots.join("")} style={c} strokeWidth={Math.round(wide * 10) / 10} />];
   };
   return (
     <figure className={theme ? "gs" : "gs gs-ground"} style={theme && varsOf(theme)}>

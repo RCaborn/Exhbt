@@ -5,7 +5,7 @@ import { emptyDoc, normaliseDoc, text, validateForPublish, type ExhbtDoc } from 
 import { checkGraph, graphSection } from "../lib/graph-check";
 import { isSaid, sayRight } from "../lib/graph-recipe";
 import { choose, readAll, settle } from "../lib/graphs";
-import { graph, openFigures, publish, waitEditor } from "./editor";
+import { graph, publish, waitEditor } from "./editor";
 import { asShown } from "./fixtures/graphs/cases/shown";
 import { dirs, filesOf, FIXTURES } from "./graphs";
 
@@ -62,8 +62,11 @@ test("protected, a graph from someone's rows leaves none of them on the public p
   expect((await page.request.get(address)).status()).toBe(200);
 
   // Protected in the graph card, and published.
-  await openFigures(page, 1);
-  await graph(page, 1).getByLabel("Protect the real numbers").selectOption("index");
+  await page.getByRole("button", { name: "Edit graph: Graph 1" }).click();
+  const sheet = page.locator('dialog[data-sheet="chart"]');
+  await sheet.locator("summary", { hasText: "Protect the real numbers" }).click();
+  await sheet.getByRole("button", { name: "Show an index from 100" }).click();
+  await expect(graph(page, 1).getByLabel("Protect the real numbers")).toHaveValue("index");
   await publish(page, { changes: true });
 
   const copies = (await (await page.request.get(`/dev/parity?id=${id}`)).json()) as { working: unknown; published: unknown };

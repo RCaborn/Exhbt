@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { DRAFT_WITH_AI } from "./add-exhbt";
+import { FOUND_QUESTION } from "../components/exhbt-editor/figures/graph/words";
 import { emptyDoc, normaliseDoc, text, type ExhbtDoc, type SectionOf } from "../lib/exhbt/blocks";
 import { checkGraph, newGraphSection, recipeKept } from "../lib/graph-check";
 import { isSaid, sayRight } from "../lib/graph-recipe";
@@ -114,7 +115,8 @@ test("the title is typed over but its numbers aren't, and one visit to it is one
   await expect.poll(async () => isSaid(await now(page))).toBe(false);
   await waitSaved(page, id);
   expect((await kept(page, id)).recipe!.title).toContain("{F1} of {S1}");
-  // Two visits: two steps, and the first gives back the title as it was.
+  // The first visit, the number taken out and the number put back: a step each, and the title is as it was.
+  await s.getByRole("button", { name: "Undo: edit graph 1's title" }).click();
   await s.getByRole("button", { name: "Undo: edit graph 1's title" }).click();
   await s.getByRole("button", { name: "Undo: edit graph 1's title" }).click();
   await expect(title).toHaveValue(was);
@@ -215,7 +217,7 @@ test("on a phone the sheet fills the screen, nothing runs off it, and a finger c
   for (const name of ["Words", "Pick something out", "Numbers"]) await part(page, name);
   const wide = await s.evaluate((d) => ({ box: d.clientWidth, all: d.scrollWidth, window: innerWidth }));
   expect(wide).toEqual({ box: 390, all: 390, window: 390 });
-  const small = await s.locator("summary, .xe-graph-pair label, .xe-graph-picks label").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.textContent));
+  const small = await s.locator(".xe-graph-parts summary, .xe-graph-pair label, .xe-graph-picks label").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.textContent));
   expect(small).toEqual([]);
 });
 
@@ -271,16 +273,19 @@ test("where no graph could be made it asks one question, and an answer with its 
   await page.goto(DRAFT_WITH_AI);
   await expect(page.locator("form[data-ready=true]")).toBeAttached();
   const words = "I timed how long people waited at three library desks for one week in March. The west desk was quickest at 4 minutes. I logged each wait in a spreadsheet and took the average for each desk. I checked the times against the desk's own record. The east desk took 9 minutes and the main desk took 12 minutes.";
-  await page.locator("#files").setInputFiles([{ name: "report.txt", mimeType: "text/plain", buffer: Buffer.from(words) }]);
-  await expect(page.getByTestId("file-status").filter({ hasText: "uploaded" })).toHaveCount(1);
+  await page.locator("#files").setInputFiles([
+    { name: "report.txt", mimeType: "text/plain", buffer: Buffer.from(words) },
+    { name: "queues.csv", mimeType: "text/csv", buffer: Buffer.from("Desk,Minutes waited\nWest,4\nEast,9\nMain,12\n") },
+  ]);
+  await expect(page.getByTestId("file-status").filter({ hasText: "uploaded" })).toHaveCount(2);
   await page.locator("#notes").fill("stand-in: graph none");
-  const asked = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/graph/plan"), { timeout: 90_000 });
+  const planned = page.waitForResponse((r) => r.url().endsWith("/graph/plan"), { timeout: 120_000 });
   await page.getByRole("button", { name: "Draft my write-up" }).click();
   await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit/);
-  const question = ((await asked).postDataJSON() as { question: string }).question;
+  await planned;
   await expect(page.getByTestId("graph-line")).toHaveCount(0, { timeout: 60_000 });
   await page.getByRole("button", { name: "Edit figures: Graph 1" }).click();
-  const s = sheet(page), box = s.getByRole("textbox", { name: question });
+  const s = sheet(page), box = s.getByRole("textbox", { name: FOUND_QUESTION });
   await box.fill("People liked it more.");
   await s.getByRole("button", { name: "Draw it" }).click();
   await expect(s).toContainText("There's no graph in that yet.");

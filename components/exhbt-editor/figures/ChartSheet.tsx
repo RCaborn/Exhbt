@@ -11,6 +11,7 @@ import { useIssues, useRuntime, useUiState } from "../context";
 import { labelOf } from "../labels";
 import { useDoc, useSection, useStore } from "../store";
 import { Sheet } from "../ui/Sheet";
+import { FOUND_QUESTION } from "./graph/words";
 
 /** The sheet of a graph drawn from the person's own rows (decision 0046), with what draws and checks one: fetched only for a project that has one. */
 const GraphBody = lazy(() => import("./graph/GraphBody"));
@@ -68,7 +69,7 @@ function ChartBody() {
   const s = useSection(id);
   // What the last look for a graph asked, in this tab or when the project was drafted (lib/graph-making.ts).
   const news = useGraphNews(env.id);
-  const question = (news?.state === "none" ? news.question : null) || env.draftTools?.aiVersion?.graphQuestion;
+  const question = (news?.state === "none" ? news.question || FOUND_QUESTION : null) || env.draftTools?.aiVersion?.graphQuestion;
   const index = useDoc((d) => d.sections.findIndex((x) => x.id === id));
   const n = useDoc((d) => d.sections.filter((x) => x.kind === "graph").findIndex((x) => x.id === id));
   const root = useRef<HTMLDivElement>(null);

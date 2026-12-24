@@ -52,7 +52,9 @@ test.describe("a graph from a person's own rows", () => {
         await expect(page.locator("[data-key-figure=chart]")).toHaveCount(2);
         expect(await nothingPastTheEdge(page), `home ${width}`).toBe(true);
       }
-      await page.goto(`${at.home}/for/job`);
+      await page.goto(at.page("job"));
+      await expect(page.getByText("Acme").first()).toBeVisible();
+      await expect(page.locator(".gs")).toHaveCount(1);
     });
 
   test("the script's drawing takes the server's place and nothing on the page moves", async ({ page, request }) => {

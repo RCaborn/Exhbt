@@ -83,3 +83,6 @@ export function putIn(was: Words, id: string, say: string, caret = was.text.leng
   const tied = [...was.tied.map((t) => (t.from >= at ? { ...t, from: t.from + by, to: t.to + by } : t)), { id, from, to }].sort((a, b) => a.from - b.from);
   return { words: { text: before + pad + say + gap + after, tied }, caret: to };
 }
+
+/** What is asked where no graph could be made and the engine had no question of its own: its FOUND_ASK (lib/graphs/graph5.ts), here so the sheet doesn't load the engine for one line. */
+export const FOUND_QUESTION = "What did you find, in one sentence with its number?";
