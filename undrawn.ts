@@ -1,9 +1,10 @@
-import { readings, type Apart } from "./behind";
+import { apart, readings, type Apart } from "./behind";
 import { conditions, type Condition } from "./draw/slice";
 import { dayText, plainNumber, withUnit, plainName } from "./num";
 import type { Behind, Copied, Split } from "./plan";
 import type { Material } from "./read-all";
 import { countedAs, many, nightOf, single } from "./reader";
+import type { Recipe } from "./recipe";
 import { has, sayCol, type Col, type Table } from "./table";
 
 /**
@@ -97,6 +98,12 @@ export function lostRows(b: Behind, s: Apart, c: Copied, thing: string, measure:
 /** A mean for each row in the file's own words: "Mean roundness", "avg_ms". Then the scale says so too, for each mark is one. */
 export function meanSaid(t: Table, y: string[]): string {
   const w = y.map((n) => /\b(?:(means?)|(averages?|avg|ave)|(medians?))\b/i.exec(spaced(t.cols.find((q) => q.name === n)?.name ?? ""))), k = (q: RegExpExecArray | null) => (!q ? "" : q[1] ? "Mean" : q[2] ? "Average" : "Median"); return w.length && w.every((q) => k(q) && k(q) === k(w[0]!)) ? k(w[0]!) : "";
+}
+/** What each copied number is of the file's own rows: the average of several readings or their median, by our own sums, or by the name of a column that holds them worked out already. "unsure" where some are averages and the rest one reading each. Nothing for readings, totals and shares, and nothing for one number written on every row. */
+export function middleOf(b: Behind | null | undefined, c: Copied, m: Material): Recipe["each"] {
+  const s = b && !b.miss ? apart(b, c, m) : null, own = s?.cells.filter((q) => q.y && c.rows[q.i]?.cells[q.j]) ?? []; if (!s || !own.length) return undefined; const is = new Set(own.map((q) => q.stat));
+  if (own.some((q) => q.rows.length > 1)) { const held = own.map((q) => new Set(q.rows.map((i) => q.y!.num?.[i]))), /* The average of noughts and ones is a share. */ share = held.every((h) => [...h].every((v) => v === 0 || v === 1)); return is.size > 1 || share || !(is.has("mean") || is.has("median")) || held.every((h) => h.size < 2) ? undefined : own.some((q) => q.rows.length < 2) ? "unsure" : is.has("mean") ? "average" : "median"; }
+  const said = meanSaid(s.t, [...new Set(own.map((q) => q.y!.name))]); return said === "Median" ? "median" : said || own.every((q) => averaged(s.t, q.y)) ? "average" : undefined;
 }
 /** How each mark was worked out, where the file doesn't hold it as it is drawn: an average of several, one reading less another, answers counted together, dates laid over a cycle. */
 export function workedOut(b: Behind, t: Table, c: Copied, measure: string, thing: string): string[] {

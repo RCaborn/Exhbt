@@ -142,7 +142,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     const hold = () => {
       if (geo.lo < 0 && geo.hi > 0 && !L.y) held(s, [left, y(0)], [right, y(0)], true); for (const v of flats) held(s, [left, v], [right, v], true); if (px !== null) held(s, [px, top - s.head], [px, foot], true);
       // Words lie on no line. A short line to a point may cross a quiet one where there is no other way to it.
-      for (const [a, b, quiet] of joins) held(s, a, b, quiet); for (const q of pts) { s.room.hold({ x: q.p[0] - rad, y: q.p[1] - rad, w: 2 * rad, h: 2 * rad }, "mark"); if (alone) held(s, [q.p[0] - bar, q.p[1]], [q.p[0] + bar, q.p[1]]); }
+      for (const [a, b, quiet] of joins) held(s, a, b, quiet); for (const q of pts) { s.room.hold({ x: q.p[0] - rad, y: q.p[1] - rad, w: 2 * rad, h: 2 * rad }, "mark"); if (alone) s.room.line([q.p[0] - bar, q.p[1]], [q.p[0] + bar, q.p[1]], 2, false, true); }
     };
     // A note about a line's last point stands under the line's own name, with its number, so that nothing floats among the lines. The names then take a wider column.
     const lastNote = !printed && !!words && many && s.words && !!noteAt && !s.phone && tags.some((t) => t.n && t.k === lineOf(noteAt.i).k) && lastOf(lineOf(noteAt.i)).i === noteAt.i, before = s.room.held.length; let under1 = false, twice = false;
@@ -168,7 +168,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     if (behind) {
       for (const v of steps) { const qs = behind.readings.filter((q) => q.x === v), off = spread1.get(v)!; qs.forEach((q, j) => { const p: Pt = [x(v) + off[j]!, y(q.v * sign)]; dots.push({ q, p }); s.room.dot(p[0], p[1], dark(q) ? 6 : 1); }); }
       for (const sh of ["quiet", "soft"] as const) s.marks("marks", sh, dots.filter((d) => !dark(d.q) && (many && shade(d.q.k) === "quiet") === (sh === "quiet")).map((d) => d.p), fine);
-      s.marks(many ? "groups" : "finding", "strong", dots.filter((d) => dark(d.q)).map((d) => d.p), fine * (many ? 1 : 1.12), { halo: !many }); /* The count stands in this line, unless there is more to say about it than a number. */ const of = r.thin || r.holds || r.only ? "single " : `the ${number(behind.readings.length)} `; const { all } = s.marked(); s.said.push(many ? `Small ${all} are ${of}${g.many()}, large ones their ${behind.word}` : `${cap(all)} are ${of}${g.many()}, bars their ${behind.word}`);
+      s.marks(many ? "groups" : "finding", "strong", dots.filter((d) => dark(d.q)).map((d) => d.p), fine * (many ? 1 : 1.12), { halo: !many }); /* The count stands in this line, unless there is more to say about it than a number. */ const of = r.thin || r.holds || r.only ? "single " : `the ${number(behind.readings.length)} `; const { all } = s.marked(); if (many) s.large = behind.word; s.said.push(many ? `Small ${all} are ${of}${g.many()}, large ones their ${behind.word}` : `${cap(all)} are ${of}${g.many()}, bars their ${behind.word}`);
     }
     for (const l of [...stretches].sort((a, b) => rank(shade(a.k)) - rank(shade(b.k)))) {
       const sh = shade(l.k), layer = many && sh === "strong" ? "groups" : "marks", d = l.runs.filter((p) => p.length > 1).map(path).join(""); if (d) s.line(alone ? "guides" : layer, d, alone ? "gx-run gx-ink" : `gx-run gx-s-${sh}`); if (l.over.length) s.line(alone ? "guides" : layer, l.over.map(path).join(""), `gx-run gx-gap ${alone ? "gx-ink" : `gx-s-${sh}`}`);

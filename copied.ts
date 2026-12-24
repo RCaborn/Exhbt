@@ -1,6 +1,7 @@
 import { Names, speaksOf, wordsOf } from "./alike";
 import { shapeFault, titleFault } from "./headline";
 import { headingAlong, headingOf, limitThere, opens, otherUnit, stepsCalled, telling, UNCALLED, unitThere, unknownName } from "./held";
+import { middleIn } from "./draw/text";
 import { marked } from "./laid";
 import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./leftout";
 import { mend, type Answer } from "./mend";
@@ -166,6 +167,7 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
   else if (kind !== "dots" && across.length > 1) { const to = doubt(across, "across", new Set()); across = across.map((n, j) => to.get(j) ?? n); }
   const names = distinct(rows.map((n, i) => called1.get(i) ?? n), T);
 
+  const middle = middleThere(T, tr, cells, paper.text);
   // What stands in the same table and wasn't copied.
   const left = leftOut(T, tables, kind, a), spoken = named(a.title, [...left.rows, ...(kind === "lines" ? left.points : [])], [...names, ...across]);
   if (spoken.length) { ask.title.push(...spoken); miss("title", `${listed(spoken)} is in the title and wasn't copied.`); }
@@ -206,11 +208,23 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
     kind, measure: called2 || cap(a.rowIs || "Value"), ...(unit ? { unit } : {}), ...(tail && tail !== unit ? { tail } : {}),
     across: across.map((name, j) => ({ name, ...(where.at ? { at: where.at[j]! } : {}) })), ...(alongside?.name ? { acrossName: alongside.name } : {}), ...(acrossUnit ? { acrossUnit } : {}),
     rows: names.map((name, i) => ({ name, cells: cells[i]! })), rowIs: q.turned ? "" : a.rowIs, rowsAre: q.turned ? "" : a.rowsAre || (a.rowIs ? plural(a.rowIs) : ""), strong, ...(limit ? { limit } : {}), title: cap(a.title),
-    ...(a.note.text ? { note: { text: a.note.text, on: turned >= 0 ? names[turned]! : on >= 0 ? names[on]! : names.length === 1 ? names[0]! : "", ...(at >= 0 && !q.turned ? { at: across[at]! } : {}) } } : {}), ...(a.tested ? { tested: a.tested } : {}), from: sourceOf(tr, paper), leftOut: left.said, ...(average ? { average } : {}), ...(beyond.length ? { others: beyond } : {}), ...(skipped.size ? { skipped: across.map((n) => skipped.get(n) ?? null) } : {}), ...(lead.length ? { lead } : {}),
+    ...(a.note.text ? { note: { text: a.note.text, on: turned >= 0 ? names[turned]! : on >= 0 ? names[on]! : names.length === 1 ? names[0]! : "", ...(at >= 0 && !q.turned ? { at: across[at]! } : {}) } } : {}), ...(a.tested ? { tested: a.tested } : {}), ...(middle ? { middle } : {}), from: sourceOf(tr, paper), leftOut: left.said, ...(average ? { average } : {}), ...(beyond.length ? { others: beyond } : {}), ...(skipped.size ? { skipped: across.map((n) => skipped.get(n) ?? null) } : {}), ...(lead.length ? { lead } : {}),
   };
   // A line may join two numbers only when they are one thing measured twice (twice.ts), whatever the answer calls them.
   if (kind === "pairs" && !twiceDone(out, paper.text)) out.kind = "sides";
   return done(out);
+}
+/** "mean ± SD": the words that say what the number typed before a ± is. */
+const WITH_SPREAD = String.raw`\b(?:means?|averages?|medians?)(?:\s+values?)?\s*[(,]?\s*(?:±|\+/-|(?:(?:with|and)\s+(?:(?:one|the|its|their)\s+)?)?(?:standard\s+(?:dev|err)|s\.?\s?[de]\.?(?:m\.?)?s?\b))`;
+const OF_TYPED = new RegExp(WITH_SPREAD, "i"), OF_ALL_TYPED = new RegExp(String.raw`\b(?:values?|results?|data|figures|numbers|readings|measurements|all)\b[^.;|]{0,30}\b(?:is|are|was|were|as)\b[^.;|]{0,24}?${WITH_SPREAD}`, "i");
+/** What the source calls every one of the copied numbers: "Mean firmness" over them, beside them or over their block. Of a number typed with its spread the caption says it too, "Mean of 5 bars, ± one standard deviation", or a line of its own on the sheet, "mean ± SD, n = 6", or the write-up, "Values are means ± one standard error". A caption alone may be about another of its columns. */
+function middleThere(T: Tracer, tr: Trace[][], cells: (Cell | null)[][], text: string): Copied["middle"] {
+  const all = OF_ALL_TYPED.exec(text)?.[0], lines = (g: number) => T.sheets[g]!.g.cells.flatMap((r) => { const f = r.filter((s) => s.trim()); return f.length === 1 && OF_TYPED.test(f[0]!) ? f : []; });
+  const is = cells.flatMap((r, i) => r.flatMap((c, j) => {
+    if (!c) return []; const p = tr[i]?.[j]?.hit?.spot, /* "512 (38)": what stands in brackets is a spread where the words say so. */ held = !c.typed && !!p && /\d\s*\(\s*\d[\d.,]*\s*\)/.test(p.raw), over = c.typed || held ? [...(p ? [...p.titles, ...T.sheets[p.g]!.place, ...lines(p.g)] : []), all].filter((s) => c.typed || OF_TYPED.test(s ?? "")) : [];
+    return [[...(p ? [...p.heads, p.side[0], p.block] : []), ...over].map((s) => middleIn(s?.replace(/_/g, " "))).find(Boolean)];
+  }));
+  return is.every((k) => k === is[0]) ? is[0] : undefined;
 }
 /** How many names the second look is asked about. */
 export const ASKED = 3;

@@ -2,7 +2,7 @@ import type { PlotData, Recipe, Shape } from "../recipe";
 import { PLOT_LIMITS } from "../recipe";
 import { marksOf, type Look, type Marks } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
-import { CLOSE, EACH, Room, type Box } from "./place";
+import { CLOSE, EACH, NUMBER, Room, type Box } from "./place";
 import { book, brief, date, dated, dateShow, esc, fill, forEach, lineIs, number, own, plural, said, saysNumber, scaleName, raised, sized, unit, wrap, type Measure, type Weight } from "./text";
 import { CAUTION, doubtIn, onlyDoubt, saidAlready, saysChance } from "./doubt";
 import { conditions, match } from "./slice";
@@ -22,6 +22,8 @@ export type Line = { text: string; size?: number; weight?: Weight; tone?: "ink" 
 /** The words joined to the finding: its number large, a few words, and the caution a gap inside the scatter carries. */
 export type Note = { big?: string; /** What the number counts, where that is part of `big`: "bird species" in "4 bird species". */ noun?: string; text: string; chance?: string; /** "Pay went from £1,400 to £2,100" beside a line of rent is about no mark, so no line joins it to one. */ apart?: boolean };
 export const LEAD = 1.24;
+/** Nothing is written closer than this to the right edge. */
+export const EDGE = 4;
 /**
  * The clear space between two pieces of writing that aren't one sentence, in heights of their letters. With no more between them than between two lines of one,
  * "77% of 1.32" and the note under it, "Missing energy is the loop", read as one. Where there is no room for it, the label goes.
@@ -259,6 +261,8 @@ export class Scene {
   hopes: readonly string[] = [];
   /** The shapes its own rows are drawn with, so that the page can say what a mark is. */
   readonly shapes = new Set<Shape>();
+  /** What its larger marks are, where they stand among the readings they are of: "averages", or "medians". */
+  large = "";
   h = 0;
   private uses = 0;
   readonly phone: boolean;
@@ -272,7 +276,7 @@ export class Scene {
   line(layer: Layer, d: string, cls: string) { this.add(layer, `<path class="gx-l ${cls}" d="${d}"/>`); }
 
   /** What its marks are called: "dot", or what the theme draws in place of one. */
-  marked(): Marks { return marksOf(this.shapes, this.look); }
+  marked(): Marks { return { ...marksOf(this.shapes, this.look), ...(this.large ? { large: this.large } : {}) }; }
   /**
    * One shade of marks. `on` is the layer it belongs to. When that is later than `marks`, a copy in
    * the soft shade stands in its place until then, so the same dots are on show from the first step.
@@ -358,7 +362,7 @@ export class Scene {
   /** Words to the left of their point end at it. Words over or under it hang from it: from their middle, or from the end that is nearer. */
   hang(b: Box, x: number): [number, "start" | "middle" | "end"] { const at = (x - b.x) / b.w; return at > 0.72 ? [b.x + b.w, "end"] : at > 0.28 ? [b.x + b.w / 2, "middle"] : [b.x, "start"]; }
   /** Puts words near a point with a hairline to it, or asks for more room, or leaves them for the line under the graph. */
-  callout(layer: Layer, variants: Line[][], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; /** Clear of every mark, or not at all. */ only?: boolean; /** One short name: it may stand as near to other marks as it can without touching. */ close?: boolean; pad?: number; say?: string; strict?: boolean | "guides"; others?: readonly (readonly [number, number])[] } = {}): Box | null {
+  callout(layer: Layer, variants: Line[][], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; /** Clear of every mark, or not at all. */ only?: boolean; /** One short name: it may stand as near to other marks as it can without touching. */ close?: boolean; pad?: number; say?: string; strict?: boolean | "guides"; /** What it costs to lie across a line of the grid. */ grid?: number; others?: readonly (readonly [number, number])[] } = {}): Box | null {
     if (variants[0]?.some((l) => l.apart)) o = { ...o, line: false };
     if (!this.words) return null;
     const sizes = variants.map((v) => this.size(v)), clean = this.room.place(sizes, to, within, { line: true, ...o, clean: o.close ? "close" : true });
@@ -379,15 +383,29 @@ export class Scene {
     const [x, anchor] = this.hang(spot, to.x); return this.write(layer, lines, x, spot.y, anchor, { halo: true });
   }
 
-  /** A line across the picture always has its name: along it, or beside it, or under the graph when neither has room. */
-  lineName(text: string, pts: [number, number][], within: Box): void {
-    if (!this.words || !text || !pts.length) return; const mid = pts[pts.length >> 1]!;
-    const full = this.room.marks > 900; // Among thousands of marks no place is clear of them all, and a name on its line is worth a few faint ones.
-    if (this.along("guides", [{ text }], pts, within, { end: "end", clean: true, apart: true }) ?? this.along("guides", [{ text }], pts, within, { gap: 12, clean: true, apart: true }) ?? (full ? this.along("guides", [{ text }], pts, within, { end: "end" }) : null)) return;
-    this.callout("guides", [[{ text }], wrap(text, 120, this.tag, "r", this.m).map((t) => ({ text: t }))], { x: mid[0], y: mid[1], r: 2 }, within, { must: true, only: !full, near: 10, far: 200, prefer: [0.8, 0.3], say: lineIs(text, "line across") });
+  /**
+   * A level line has its name at the line itself, over it or under it: on one line of words wherever along it that fits, or else on two. The short
+   * bar of an average that ends beside the words is a reason to look further along the line, and none to leave it: its own line is nearer.
+   * Only where no part of the line has room do the words stand off it, with a pointer to a part of the line that nothing else stands at. They keep
+   * clear of the grid there, whose name they would seem to be. With no place at all the line is named under the graph.
+   * With `first`, only a place for one line of words is looked for, and the answer is false when there is none.
+   */
+  lineName(text: string, pts: [number, number][], within: Box, gap = 5, first = false): boolean {
+    if (!this.words || !text || !pts.length) return true;
+    const one: Line[] = [{ text }], cut = wrap(text, this.m(text, this.tag, "r") - 1, this.tag, "r", this.m), two = cut.length === 2 ? cut.map((t): Line => ({ text: t })) : null, off = 12, y = pts.at(-1)![1], edge = this.w - EDGE;
+    // Words that end past the line's own end stand clear of a bar they would otherwise touch.
+    const wide = { ...within, w: Math.max(within.w, edge - within.x) }, long: [number, number][] = [...pts, [edge, y]], at = (lines: Line[], gap: number, apart: true | number, grid: 0 | 1 | 2, end: "end" | undefined = "end") => this.along("guides", lines, apart === true ? pts : long, apart === true ? within : wide, { gap, end, clean: true, apart, grid });
+    if (at(one, gap, true, 2) ?? at(one, off, true, 1, undefined) ?? at(one, gap, 2 * gap, 2) ?? at(one, off, 2 * off, 1)) return true; if (first) return false;
+    if (two && (at(two, gap, true, 0) ?? at(two, gap, 2 * gap, 0) ?? at(two, off, true, 0) ?? at(two, gap, true, 1))) return true;
+    // Among thousands of marks no place is clear of them all, and a name on its line is worth a few faint ones.
+    const full = this.room.marks > 900; if (full && this.along("guides", one, pts, within, { gap, end: "end" })) return true;
+    // The nearest place wins, whichever part of the line its pointer goes to. An end with wide space round it is worth a slightly longer one.
+    const forms = [one, wrap(text, 120, this.tag, "r", this.m).map((t): Line => ({ text: t }))], sizes = forms.map((v) => this.size(v)), o = { near: 10, far: 200, grid: 20 }, half = pts.length >> 1; let to = pts[half]!, cost = Infinity;
+    pts.forEach((p, i) => { if ((i - half) % 4 || !this.room.open(p[0], p[1], 14)) return; const q = this.room.place(sizes, { x: p[0], y: p[1], r: 2 }, within, { ...o, line: true, clean: true }), c = q ? q.cost + Math.abs(i - half) * 0.1 + (this.room.open(p[0], p[1], 24) ? 0 : 15) : Infinity; if (c < cost) { cost = c; to = p; } });
+    this.callout("guides", forms, { x: to[0], y: to[1], r: 2 }, within, { ...o, must: true, only: !full, say: lineIs(text, "line across") }); return true;
   }
   /** The best clear place for a few words along a line: over it or under it, wherever there are fewest marks. */
-  along(layer: Layer, lines: Line[], pts: [number, number][], within: Box, o: { side?: "over" | "under" | "both"; gap?: number; end?: "start" | "end"; clean?: boolean; /** Never where the words would run on into another level line. */ apart?: boolean } = {}): Box | null {
+  along(layer: Layer, lines: Line[], pts: [number, number][], within: Box, o: { side?: "over" | "under" | "both"; gap?: number; end?: "start" | "end"; clean?: boolean; /** Never where the words would run on into another level line. With a number, the short bar of an average may stand at least that far from them. */ apart?: boolean | number; /** How free the words are to lie across a line of the grid: 0 never, 1 not beside that line's own number, 2 anywhere, at a cost. */ grid?: 0 | 1 | 2 } = {}): Box | null {
     if (!this.words) return null;
     const s = this.size(lines), gap = o.gap ?? 5;
     let best: Box | null = null, cost = Infinity;
@@ -399,8 +417,8 @@ export class Scene {
         if (pts.some(([px, py]) => px > b.x - 2 && px < b.x + b.w + 2 && py > b.y - 2 && py < b.y + b.h + 2)) continue;
         const over = this.room.under({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 });
         if (o.clean && over && !this.room.clear(b)) continue;
-        const near = this.room.beside(b); if (near && o.apart) continue;
-        const c = over * 9 + (over && o.clean ? CLOSE : 0) + (o.end === "end" ? pts.length - i : o.end === "start" ? i : 0) * 0.35 + (side > 0 ? 1 : 0) + near * 1.5;
+        if (o.apart && this.room.beside(b, undefined, o.apart === true ? undefined : o.apart) || (o.grid ?? 2) < 2 && this.room.onGrid(b, o.grid ? 0 : 4, o.grid ? NUMBER : undefined)) continue; const near = this.room.beside(b);
+        const c = (o.grid !== undefined && this.room.onGrid(b) ? (this.room.onGrid(b, 0, NUMBER) ? 40 : 6) : 0) + over * 9 + (over && o.clean ? CLOSE : 0) + (o.end === "end" ? pts.length - i : o.end === "start" ? i : 0) * 0.35 + (side > 0 ? 1 : 0) + near * 1.5;
         if (c < cost) { cost = c; best = b; }
       }
     });

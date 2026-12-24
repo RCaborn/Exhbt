@@ -29,6 +29,7 @@ import { against, runOf, testedOf, type Run } from "./runs";
 import { averaged } from "./draw/columns";
 import { ownDoubt, warned } from "./trust";
 import { kept } from "./twin";
+import { middleOf } from "./undrawn";
 import { Graph } from "./draw/scene";
 import { match } from "./draw/slice";
 
@@ -194,7 +195,7 @@ function wholeRun(p: Copied, r: Checked["recipe"], b: Behind | null, material: M
   const { run, why } = runOf(p, b, material, paper), no = (what: string) => { misses.push({ id: "run", what }); return undefined; }; if (!run) return no(`no run: ${why}`);
   // A title of code's own names what is drawn, so the whole run gets one of its own.
   const code = r.origin === "code", at = run.p.note ? spotOf(run.p) : null, words = (code ? null : against(run, run.p.title, paper)) ?? (at ? against(run, run.p.note!.text, paper, at) : null); if (words) return no(`the run isn't drawn: ${words}`);
-  const { tested: how, ...bare } = run.p, tested = how ? testedOf(run, p, how) : "", q: Copied = { ...bare, ...(tested ? { tested } : {}), ...(code ? { title: ownTitle(run.p, paper) } : {}), /* A title of code's own names no line: the dark one is the one the first picture has. */ ...(code && p.strong.length !== 1 && r.strongs?.length === 2 && run.p.rows.length === 2 && run.p.rows.every((o) => r.strongs!.includes(o.name)) ? { strong: r.strongs } : {}) }, g = plain(q, paper, { title: TOLD, note: TOLD, tested: TOLD }, run.given); if (code) { g.recipe.origin = "code"; g.recipe.misses = r.misses; } if (how && !tested) misses.push({ id: "words", what: `tested: "${how}" says fewer steps than are drawn` });
+  const { tested: how, ...bare } = run.p, tested = how ? testedOf(run, p, how) : "", q: Copied = { ...bare, ...(tested ? { tested } : {}), ...(code ? { title: ownTitle(run.p, paper) } : {}), /* A title of code's own names no line: the dark one is the one the first picture has. */ ...(code && p.strong.length !== 1 && r.strongs?.length === 2 && run.p.rows.length === 2 && run.p.rows.every((o) => r.strongs!.includes(o.name)) ? { strong: r.strongs } : {}) }, g = plain(q, paper, { title: TOLD, note: TOLD, tested: TOLD }, run.given); const is = safe(misses, "the averages", () => middleOf(run.b, q, material), undefined); if (is) g.recipe.each = is; if (code) { g.recipe.origin = "code"; g.recipe.misses = r.misses; } if (how && !tested) misses.push({ id: "words", what: `tested: "${how}" says fewer steps than are drawn` });
   const flat = stands(spelt(g, q), misses, "the run", { ...door, p: q }), whole = flat ? safe([], "the run's readings", () => over(run, q, g, material), null) : null; return (whole && stands(whole, [], "the run's readings")) || flat;
 }
 
@@ -282,10 +283,10 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   if (p.limit?.loose && look?.limit?.answer !== "true") { misses.push({ id: "limit", what: `The limit ${p.limit.text} isn't drawn: nothing in the source calls it a limit.` }); p = { ...p }; delete p.limit; }
 
   if (!p.strong.length) { const l = safe(misses, "the row it is about", () => spoken(readAs(p!), look?.title?.answer === "false" ? look.title.better : p!.title), []); if (l?.length) p = { ...p, strong: l }; }
-  const b = safe(misses, "the search", () => behind(readAs(p!), material), null); if (b?.above) p = above(p);
+  const b = safe(misses, "the search", () => behind(readAs(p!), material), null); if (b?.above) p = above(p); const is = safe(misses, "the averages", () => middleOf(b, readAs(p!), material), undefined);
   // The whole of what the numbers are parts of comes first; then the rows as they were given, and then the same numbers in another form, or only those the title is about, until one of them means something.
   const parts = whole(p, paper, material, misses), w1 = parts?.every ? stands(parts.every, misses, "the whole", door) : undefined;
-  const drawRows = (q: Copied, what: string): { q: Copied; rows: Checked; flat?: Checked } | null => { const as = readAs(q), rows = safe(misses, what, () => plain(as, paper, look), null); if (!rows) return null; if (q.kind === "whole" && rows.recipe.form !== "whole") { misses.push({ id: "shape", what: `${what}: this whole can't be drawn` }); return null; } const flat = stands(plainNames(largeOf(spelt(sided(rows, q), as), q)), misses, what, { ...door, p: q, title: undefined }); return { q, rows, ...(flat ? { flat } : {}) }; };
+  const drawRows = (q: Copied, what: string): { q: Copied; rows: Checked; flat?: Checked } | null => { const as = readAs(q), rows = safe(misses, what, () => plain(as, paper, look), null); if (!rows) return null; if (is && rows.recipe.form !== "whole" && what !== "how many of them") rows.recipe.each = is; if (q.kind === "whole" && rows.recipe.form !== "whole") { misses.push({ id: "shape", what: `${what}: this whole can't be drawn` }); return null; } const flat = stands(plainNames(largeOf(spelt(sided(rows, q), as), q)), misses, what, { ...door, p: q, title: undefined }); return { q, rows, ...(flat ? { flat } : {}) }; };
   /** A few of the numbers can't be drawn under a title that was about more of them. */
   const same = (d: ReturnType<typeof drawRows>, what: string) => (d && what === "the title's numbers" && d.rows.recipe.origin === "code" ? (misses.push({ id: "means", what: `${what}: the title doesn't hold for these alone` }), null) : d);
   let got: ReturnType<typeof drawRows> = null; const forms: (() => [Copied | null, string])[] = [() => [parts?.plain ?? null, "the whole"], () => [p!.kind === "whole" ? null : p, "the rows"], () => [p!.kind === "pairs" ? { ...p!, kind: "sides" } : null, "two sides"], () => [tallied(p!), "how many of them"], () => [onlyTitle(p!), "the title's numbers"]], given = p;

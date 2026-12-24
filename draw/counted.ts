@@ -1,7 +1,7 @@
 import { SPOKEN } from "./text";
 /**
  * A count said once in view isn't said again. Over a graph stands "64 students, one dot each.", so the line about the test under it, "64 students, 32 per group; the gap could be chance",
- * says only the rest: "32 per group; the gap could be chance." Where that line can't lose its count, the one over the graph says what a dot is: "One dot per student."
+ * says only the rest: "32 per group; the gap could be chance." Where that line can't lose its count, the one over the graph says what a dot is: "One dot per student.", or "Each dot is an average."
  */
 const ONES = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" "), TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
 /** Any count from two up, in figures or in words: "64", "1,204", "sixteen", "forty-two". */
@@ -22,8 +22,8 @@ const PLACE = "in|on|at|over|across|from|during|through", AFTER = `(?:(?:${PLACE
 /** A clause that leans on the words before it can't lose them. */
 const LEANS = /\b(?:others?|the rest|them|they|those|it|its|their)\b/i;
 
-/** The line over a graph and the line about the test, with each count in one of them. `rows` is what one row and several are called, `names` what is written on the picture for its scale and its groups, and `view` every other sentence in view. */
-export function counted(over: string, test: string, rows: readonly string[], names: readonly string[], view: readonly string[]): { over: string; test: string } {
+/** The line over a graph and the line about the test, with each count in one of them. `rows` is what one row and several are called, `names` what is written on the picture for its scale and its groups, `view` every other sentence in view, and `mark` what a mark is where it isn't one reading. */
+export function counted(over: string, test: string, rows: readonly string[], names: readonly string[], view: readonly string[], mark = ""): { over: string; test: string } {
   const row = new Set(rows.flatMap(wordsOf).map(stem)), own = new Set([...row, ...names.flatMap(wordsOf).map(stem)]), inOver = countsIn(over, row), others = view.flatMap((t) => countsIn(t, row)), has = (l: readonly Count[], c: Count) => l.some((q) => q.n === c.n && q.of === c.of);
   // "64 students." and "62 students shown." say nothing else, so where the line about the test has the count, they go. "301 readings without thin cloud." says which.
   const bare = inOver.length === 1 && !over.includes(", ") && wordsOf(over).every((w) => w === "shown" || row.has(stem(w))), seen = bare ? others : [...inOver, ...others];
@@ -35,5 +35,5 @@ export function counted(over: string, test: string, rows: readonly string[], nam
   // "301 readings on 43 nights, folded onto one cycle", under "301 readings, one dot each."
   const m = new RegExp(`^(${N}) ((?:${W} )+?)(?=${AFTER})`, "iu").exec(line), of = m ? wordsOf(m[2]!) : []; if (m && has(seen, { n: value(m[1]!), of: stem(of[0]!) }) && of.every((w) => row.has(stem(w)))) { const left = line.slice(m[0].length); if (left.split(/\s+/).length > 2 && !LEANS.test(left.split(/[,;:.]/)[0]!)) line = left; }
   const again = !!inOver[0] && has([...countsIn(line, row), ...others], inOver[0]), one = new RegExp(`^${N} [^.,<]+, one (${W}) (?:each|for each [^.,<]+)\\.$`, "iu").exec(over);
-  return { over: !again ? over : bare ? "" : one && rows[0] ? `One ${one[1]} per ${rows[0]}.` : over, test: line };
+  return { over: !again ? over : bare ? "" : mark && /\b(?:average|median)s?\.$/.test(over) ? mark : one && rows[0] ? `One ${one[1]} per ${rows[0]}.` : over, test: line };
 }

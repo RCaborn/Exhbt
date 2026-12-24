@@ -69,11 +69,11 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     for (const m of mids) { s.line("groups", path(m.pts), `gx-run ${m.strong ? "gx-s-strong" : "gx-s-deep"}`); m.pts.forEach((q, j) => { if (j) s.room.line(m.pts[j - 1]!, q, 2); }); }
     s.said.push(`Lines join the ${centre === mean ? "averages" : "medians"}`);
   }
-  let nameLine: (() => void) | undefined;
+  let nameLine: ((first?: boolean) => boolean | void) | undefined;
   if (r.guide?.kind === "level") {
     const f = g.value(r.guide.at);
     if (f && r.guide.axis === "x") nameLine = moment(s, x(f.value), top - s.head, foot, r.guide.name ?? f.text, box);
-    else if (f) { const ls = g.lines().filter((v) => v >= lo && v <= hi), at = ls.at(-1); if (ls.length > 1) s.line("guides", path(seg([left, y(ls[0])], [right, y(ls[0])])), "gx-guide"); const d = at === undefined ? [] : seg([left, y(at)], [right, y(at)]); if (d.length) s.line("guides", path(d), "gx-guide"); if (d.length) { s.room.line(d[0]!, d.at(-1)!, 1, true); nameLine = () => s.lineName(r.guide!.name ?? f.text, d, box); } }
+    else if (f) { const ls = g.lines().filter((v) => v >= lo && v <= hi), at = ls.at(-1); if (ls.length > 1) s.line("guides", path(seg([left, y(ls[0])], [right, y(ls[0])])), "gx-guide"); const d = at === undefined ? [] : seg([left, y(at)], [right, y(at)]); if (d.length) s.line("guides", path(d), "gx-guide"); if (d.length) { s.room.line(d[0]!, d.at(-1)!, 1, true); nameLine = (first) => s.lineName(r.guide!.name ?? f.text, d, box, 5, first); } }
   }
 
   // Where the finding is one of the level lines, its own number is the large one and the note stands with it.
@@ -92,7 +92,8 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     if (H.length && H.length <= 3 && !gapped) for (const q of H) s.ring("finding", q.p[0], q.p[1], rad * 1.2 + 3.2);
     s.tell((m, small) => s.noteLines(note, m, small), max, gaps.length ? gaps.map((q) => ({ x: q[0], y: q[1], r: 3 })) : { x: c[0], y: c[1], r: 3 }, { ...box, y: top - s.head + 2, h: foot - top + s.head - 6 }, { say: noteLine(g, note) });
   }
-  nameLine?.(); label?.();
+  // A limit's name that has no place on one line of words waits for the averages' own: they have only their own stretch to stand at.
+  const waits = nameLine?.(true) === false; label?.(); if (waits) nameLine!();
   if (s.words && !windowed) {
     if (mids.length && !key) {
       // Each line is named where it ends, in the margin kept for it.
