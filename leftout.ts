@@ -53,6 +53,14 @@ export function stacked(t: Table): { thing: (p: Spot) => string; point: (p: Spot
   return thing && point && thing !== point ? { thing, point } : null;
 }
 type Other = { things: string[]; points: string[]; more: string[]; /** Things and points of the table that were copied. */ had: { things: number; points: number }; /** The other things' own numbers, in the columns that were copied. */ rest: { name: string; spots: Spot[] }[]; /** And the other steps'. */ steps: { name: string; spots: Spot[] }[] };
+/** The row or the column that the copied names were read from: "Cup, 0, 5, 10" over the numbers, "1994/95" beside them. It names what is drawn, so it is never left out of it. */
+function givesNames(T: Tracer, t: Table, which: "r" | "c", at: number): boolean {
+  const s = T.sheets[t.g]!, way = which === "r" ? "along" : "down", low = (x: string) => squash(x).toLowerCase(), l = t.used.filter((u) => (which === "r" ? at < u.p.r : at !== u.p.c)); if (l.length < t.used.length) return false;
+  const cell = (u: Used) => low(which === "r" ? s.cell(at, u.p.c) : s.cell(u.p.r, at)), is = (name: string, x: string) => !!x && (low(name) === x || ` ${low(name).replace(/[(),:]/g, " ")} `.includes(` ${x} `)), said = (dim: "i" | "j") => { const names = dim === "i" ? T.q.rows.map((r) => r.name) : T.q.across; return names.length > 1 && /* The same number twice may have been found at one of its two places. */ l.filter((u) => is(names[u[dim]] ?? "", cell(u))).length >= Math.max(2, l.length * 0.7); };
+  if (t.things === way && said("i") || t.points === way && said("j")) return true;
+  // Steps along the top of a table with no other heading, where one of them was copied: "Cup, 0, 5, 10, 20".
+  const n = which === "r" && l.every((u) => !u.p.heads.length) && s.cell(at, 0) && s.num[at]!.slice(1).every((w, c) => w.length || !s.cell(at, c + 1)) ? s.num[at]!.slice(1).flatMap((w) => (w.length ? [w[0]!.v] : [])) : []; return n.length > 2 && !s.num.slice(0, at).some((r) => r.some((w) => w.length)) && n.every((v, k) => !k || v > n[k - 1]!) && t.points !== "down";
+}
 /** The rest of a table: the other things, the other points, and what else was measured. */
 export function others(T: Tracer, t: Table): Other {
   const s = T.sheets[t.g]!, met = T.found.flat().flatMap((h) => (h[t.g]?.spot ? [h[t.g]!.spot!] : [])), rs = new Set([...t.used.map((u) => u.p), ...met].map((p) => p.r)), cs = new Set([...t.used.map((u) => u.p), ...met].map((p) => p.c)), sums = t.used.filter((u) => u.p.sum).length > t.used.length / 2, out: Other = { things: [], points: [], more: [], had: { things: 0, points: 0 }, rest: [], steps: [] };
@@ -63,7 +71,7 @@ export function others(T: Tracer, t: Table): Other {
   const lines = (which: "r" | "c") => {
     const mine = which === "r" ? rs : cs, cross = which === "r" ? cs : rs, by = new Map<number, Spot[]>();
     for (const p of s.spots) { const at = p[which]; if (mine.has(at) || !fair(p, which === "c") || (which === "r" ? s.nameRows : s.nameCols).includes(at)) continue; const k = which === "r" ? p.c : p.r; if (!cross.has(k) || !(which === "c" && told) && (units.get(which === "r" ? `c${k}` : `r${k}`) ?? "") !== (p.w[0]!.unit ?? "") || !(which === "r" ? heads.has(`${p.c}|${p.heads[0] ?? ""}`) : sides.has(`${p.r}|${p.side[0] ?? ""}`))) continue; const l = by.get(at); if (l) l.push(p); else by.set(at, [p]); }
-    return [...by.values()];
+    return [...by].filter(([at]) => !givesNames(T, t, which, at)).map(([, l]) => l);
   };
   const size = t.used.map((u) => Math.abs(u.p.w[0]!.v)).filter((v) => v > 0).sort((a, b) => a - b), mid = size[size.length >> 1] ?? 0, far = (l: Spot[]) => { const v = l.map((p) => Math.abs(p.w[0]!.v)).filter((x) => x > 0).sort((a, b) => a - b), m = v[v.length >> 1] ?? 0; return mid > 0 && m > 0 && size.at(-1)! < mid * 40 && (m > size.at(-1)! * 30 || m < size[0]! / 30); };
   const names = (which: "r" | "c") => naming(T, t, which);
