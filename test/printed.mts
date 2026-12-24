@@ -60,6 +60,7 @@ function again(r: Recipe, d: PlotData, f: Fact): number[] | null {
     case "count": case "tail": case "top": return pair ? [sum(v(a!))] : [n];
     case "share": return pair ? [(100 * sum(v(a!))) / sum(v(b!))] : wholes().map((w) => (100 * n) / w);
     case "mean": return num(a) ? [mean(v(a!))] : null;
+    case "sum": return num(a) ? [sum(v(a!))] : null;
     case "median": return num(a) ? [at(v(a!), 0.5)] : null;
     case "p95": return num(a) ? [at(v(a!), 0.95)] : null;
     case "min": return num(a) ? [Math.min(...v(a!))] : null;
