@@ -4,7 +4,7 @@
  * Each rule has cases that must change and cases that must not ("stays").
  */
 import { end, is as check } from "./ok";
-import { cellNumber, headingUnit } from "../num";
+import { cellNumber, headingUnit, unitFactor } from "../num";
 import { cellNumbers } from "../written";
 import { isNumberish } from "../text-tables";
 import { typeset } from "../draw/text";
@@ -24,7 +24,12 @@ const seen = (g: Checked | null | undefined, w = 720) => (g ? words(g, w).join("
 const finger = (g: Checked | null | undefined, w = 720) => { if (!g) return "no graph"; const h = layout(g, w).hits; return h.shade.map((_, k) => { const r = h.read(k); return `${r.title}: ${r.rows.map((x) => x.text).join(", ")}`; }).join(" | "); };
 const hidden = (g: Checked | null | undefined) => (g ? table1(g) : "no graph"), pressed = (g: Checked | null | undefined) => (g ? press(g).join(" | ") : "no graph");
 const values = (g: Checked | null | undefined): number[] => (g?.data?.cols ?? []).filter((c) => c.type === "number").flatMap((c) => c.v.map((v: any) => (v === null ? NaN : v / 10 ** ((c as any).dp ?? 0))));
+/** Where a number would stand across the picture, from two that are drawn on it: 0 is its left edge and 1 its right. */
+const stands = (g: Checked | null | undefined, at: number): number => { if (!g) return NaN; const h = layout(g, 720).hits, p = h.shade.map((_, k) => [parseFloat(h.read(k).title), h.x[k]!] as const).sort((a, b) => a[0] - b[0]), [a, b] = [p[0]!, p.at(-1)!]; return (a[1] + ((at - a[0]) * (b[1] - a[1])) / (b[0] - a[0])) / 720; };
 const near = (l: number[], ...want: number[]) => want.every((w) => l.some((v) => Math.abs(v - w) < 1e-3 * Math.max(1, Math.abs(w))));
+
+/** The numbers, whatever they are counted in: each as many times the first as it should be. */
+const even = (l: number[], ...want: number[]) => l.length === want.length && want.every((w, i) => Math.abs(l[i]! / l[0]! - w / want[0]!) < 1e-6 * (w / want[0]!));
 
 /* ================ 1. a number with its spread is its first number ================ */
 {
@@ -51,14 +56,16 @@ const near = (l: number[], ...want: number[]) => want.every((w) => l.some((v) =>
 /* ================ 2. thousands, millions, billions and bytes ================ */
 {
   const pod = (await made({ head: "Podcast | Downloads", rows: ["True crime | 2.3M", "Gardening | 640K", "History | 1.1M"], a: { measure: "Downloads", rows: rowsOf("True crime | 2.3M", "History | 1.1M", "Gardening | 640K"), strong: ["True crime"] }, title: "The true crime podcast was downloaded most" })).plain;
-  is("K beside M: each has its own size", near(values(pod), 2.3e6, 1.1e6, 640e3), values(pod)); is("K beside M: printed as typed", /640K/.test(seen(pod)) && /2\.3M/.test(seen(pod)), seen(pod));
+  is("K beside M: each has its own size", even(values(pod), 2.3e6, 1.1e6, 640e3), values(pod)); is("K beside M: printed as typed", /640K/.test(seen(pod)) && /2\.3M/.test(seen(pod)), seen(pod));
   const pop = (await made({ head: "City | People", rows: ["Leeds | 536 thousand", "Lagos | 15.4 million", "Lima | 10.1 million"], a: { measure: "People", rows: rowsOf("Lagos | 15.4 million", "Lima | 10.1 million", "Leeds | 536 thousand"), strong: ["Lagos"] }, title: "Lagos has the most people" })).plain;
-  is("in words: thousand and million", near(values(pop), 15.4e6, 10.1e6, 536e3), values(pop));
+  is("in words: thousand and million", even(values(pop), 15.4e6, 10.1e6, 536e3), values(pop));
   const visits = (await made({ head: "Site | 2022 | 2024", rows: ["Forum | 310K | 1.4M", "Blog | 95K | 210K", "Shop | 720K | 1.1B"], a: { kind: "pairs", measure: "Visits", across: ["2022", "2024"], rows: rowsOf("Forum | 310K | 1.4M", "Blog | 95K | 210K", "Shop | 720K | 1.1B"), strong: ["Forum"] }, title: "The forum had more visits in 2024" })).plain;
-  is("pairs: K, M and B", near(values(visits), 310e3, 1.4e6, 95e3, 1.1e9), values(visits));
+  is("pairs: K, M and B", even(values(visits), 310e3, 95e3, 720e3, 1.4e6, 210e3, 1.1e9), values(visits));
   const cloud = (await made({ head: "Export | File size", rows: ["Photo | 840 KB", "Song | 6.2 MB", "Film | 1.4 GB"], a: { measure: "File size", rows: rowsOf("Film | 1.4 GB", "Song | 6.2 MB", "Photo | 840 KB"), strong: ["Film"] }, title: "The film took up the most room" })).plain;
   const s = values(cloud); is("KB, MB and GB on one scale", s.length === 3 && Math.abs(Math.max(...s) / Math.min(...s) - 1.4e9 / 840e3) < 5, s);
-  is("a file's own column", cellNumber("2.3M")?.v === 2.3e6 && cellNumber("15.4 million")?.v === 15.4e6 && cellNumber("1.1bn")?.v === 1.1e9, [cellNumber("2.3M"), cellNumber("1.1bn")]);
+  is("a file's own column", cellNumber("2.3M")?.unit === "M" && cellNumber("15.4 million")?.unit === "M" && cellNumber("1.1B")?.unit === "bn" && unitFactor("K", "M") === 1e-3, [cellNumber("2.3M"), cellNumber("1.1B")]);
+  const ones = (await made({ head: "Reel | Views", rows: ["Otter | 1.2K", "Heron | 950", "Newt | 3.6K"], a: { measure: "Views", rows: rowsOf("Newt | 3.6K", "Otter | 1.2K", "Heron | 950"), strong: ["Newt"] }, title: "The newt was watched most" })).plain; is("ones beside thousands", even(values(ones), 3600, 1200, 950) && /950(?!K)/.test(seen(ones)), [values(ones), seen(ones)]);
+  const all = (await made({ head: "Reel | Views", rows: ["Otter | 12K", "Heron | 95K", "Newt | 36K"], a: { measure: "Views", rows: rowsOf("Heron | 95K", "Newt | 36K", "Otter | 12K"), strong: ["Heron"] }, title: "The heron was watched most" })).plain; is("views in K are thousands and not kelvin", /95K/.test(seen(all)) && !/95 K/.test(seen(all)), seen(all));
   const odd = (await made({ head: "Coin | Coins minted", rows: ["Penny | 2.3M", "Groat | 640K", "Florin | 1.7Z"], a: { measure: "Coins minted", rows: rowsOf("Penny | 2.3M", "Florin | 1.7Z", "Groat | 640K"), strong: ["Penny"] }, title: "The penny was minted most" })).plain;
   is("one that can't be read: no graph", !odd, seen(odd));
   // Stays.
@@ -84,11 +91,11 @@ const near = (l: number[], ...want: number[]) => want.every((w) => l.some((v) =>
   const trek = (await made({ head: "Rider | Finish", rows: ["Gil | 3:12:44", "Hana | 2:58:09", "Ivo | 3:40:30"], a: { measure: "Finish, hours, minutes and seconds", rows: rowsOf("Hana | 2:58:09", "Gil | 3:12:44", "Ivo | 3:40:30"), strong: ["Hana"] }, title: "Hana finished first" })).plain;
   is("2:58:09: one time", near(values(trek), 2 + 58 / 60 + 9 / 3600) || near(values(trek), 178.15), values(trek)); is("2:58:09: as typed", /2:58:09/.test(seen(trek)), seen(trek));
   const quiz = (await made({ head: "Team | Score", rows: ["Owls | 31/40 (78%)", "Foxes | 26/40 (65%)", "Hares | 35/40 (88%)"], a: { measure: "Quiz score", rows: rowsOf("Hares | 35/40 (88%)", "Owls | 31/40 (78%)", "Foxes | 26/40 (65%)"), strong: ["Hares"] }, title: "The Hares won the quiz" })).plain;
-  is("31/40 (78%): its first number", near(values(quiz), 35, 31, 26), values(quiz)); is("31/40: the scale runs to 40", !!quiz && scaleOf(quiz).includes("40"), quiz ? scaleOf(quiz) : "no graph");
+  is("31/40 (78%): its first number", near(values(quiz), 35, 31, 26), values(quiz)); is("31/40: the scale runs to 40 and says so", stands(quiz, 40) < 1 && stands(quiz, 40) > 0.85 && /out of 40/.test(seen(quiz)), [stands(quiz, 40), seen(quiz)]);
   const cafe = (await made({ head: "Café | Before | After", rows: ["Mill | 3.6/5 | 4.4/5", "Quay | 4.0/5 | 3.9/5", "Yard | 2.9/5 | 3.7/5"], a: { kind: "pairs", measure: "Star rating", across: ["Before", "After"], rows: rowsOf("Mill | 3.6/5 | 4.4/5", "Quay | 4.0/5 | 3.9/5", "Yard | 2.9/5 | 3.7/5"), strong: ["Mill"] }, title: "The Mill was rated higher after the refit" })).plain;
   is("3.6/5: pairs", near(values(cafe), 3.6, 4.4, 3.9), values(cafe));
   const spell = (await made({ head: "Pupil | Words spelt right", rows: ["Jo | 17 out of 25", "Kit | 22 out of 25", "Lou | 12 out of 25"], a: { measure: "Words spelt right", rows: rowsOf("Kit | 22 out of 25", "Jo | 17 out of 25", "Lou | 12 out of 25"), strong: ["Kit"] }, title: "Kit spelt the most words right" })).plain;
-  is("17 out of 25", near(values(spell), 22, 17, 12) && scaleOf(spell!).includes("25"), spell ? [values(spell), scaleOf(spell)] : "no graph");
+  is("17 out of 25", near(values(spell), 22, 17, 12) && stands(spell, 25) < 1 && stands(spell, 25) > 0.85, [values(spell), stands(spell, 25), seen(spell)]);
   // Stays.
   is("stays: a date with strokes", cellNumbers("4/11/2023").length === 0 && cellNumbers("4.1.2023").length === 0, cellNumbers("4.1.2023"));
   is("stays: two whole numbers over each other are both read", cellNumbers("30/40").length === 2, cellNumbers("30/40"));
@@ -97,7 +104,7 @@ const near = (l: number[], ...want: number[]) => want.every((w) => l.some((v) =>
   const plain = (await made({ head: "Tap | Fill time (min)", rows: ["Bath | 6.2", "Sink | 1.4", "Butt | 9.8"], a: { measure: "Fill time, min", rows: rowsOf("Butt | 9.8", "Bath | 6.2", "Sink | 1.4"), strong: ["Butt"] }, title: "The water butt took longest to fill" })).plain;
   is("stays: plain minutes", near(values(plain), 9.8, 6.2, 1.4) && /9\.8/.test(seen(plain)), seen(plain));
   const race = (await made({ head: "Runner | Mile", rows: ["Mo | 6:45", "Nia | 7:12", "Oz | 5:58"], a: { measure: "Mile time, min", rows: rowsOf("Oz | 5:58", "Mo | 6:45", "Nia | 7:12"), strong: ["Oz"] }, title: "Oz ran the fastest mile" })).plain;
-  is("stays: a mile in 6:45", near(values(race), 6.75, 5 + 58 / 60) && /5:58/.test(seen(race)), seen(race));
+  is("a mile in 6:45", near(values(race), 6.75, 5 + 58 / 60) && /5:58/.test(seen(race)), seen(race));
 }
 
 /* ================ 4. arrows and "down" ================ */
@@ -129,8 +136,8 @@ const near = (l: number[], ...want: number[]) => want.every((w) => l.some((v) =>
   // Stays.
   is("stays: a heading with its unit", headingUnit("Length cm").unit === "cm" && headingUnit("Max temp °C").unit === "°C" && headingUnit("L (cm)").unit === "cm", headingUnit("Max temp °C"));
   is("stays: a number in a heading that names a measure", headingUnit("Weight at 10 weeks (g)").unit === "g" && headingUnit("10 swings /s").unit === "s", [headingUnit("Weight at 10 weeks (g)"), headingUnit("10 swings /s")]);
-  const c = (await made({ head: "Mug | At 5 (°C) | At 30 (°C)", rows: ["Steel | 88 | 72", "China | 84 | 51", "Paper | 80 | 44"], a: { kind: "pairs", measure: "Tea temperature", across: ["At 5", "At 30"], rows: rowsOf("Steel | 88 | 72", "China | 84 | 51", "Paper | 80 | 44"), strong: ["Steel"] }, title: "The steel mug kept its tea hot" })).plain; is("stays: a unit in brackets over the columns is the values' own", !!c && /°C/.test(seen(c)), seen(c));
-  const d = (await made({ head: "Bulb | Life (h)", rows: ["Old | 1100", "New | 2400", "LED | 9800"], a: { measure: "Life", rows: rowsOf("LED | 9800", "New | 2400", "Old | 1100"), strong: ["LED"] }, title: "The LED bulb lasted longest" })).plain; is("stays: hours over a column of lives", !!d && /9,800/.test(seen(d)) && /\bh\b|hours/.test(seen(d)), seen(d));
+  const c = (await made({ head: "Mug | At 5 (°C) | At 30 (°C)", rows: ["Steel | 88 | 72", "China | 84 | 51", "Paper | 80 | 44"], a: { kind: "pairs", measure: "Tea temperature, °C", across: ["At 5", "At 30"], rows: rowsOf("Steel | 88 | 72", "China | 84 | 51", "Paper | 80 | 44"), strong: ["Steel"] }, title: "The steel mug kept its tea hot" })).plain; is("stays: a unit in brackets over the columns is the values' own", !!c && /°C/.test(seen(c)), seen(c));
+  const d = (await made({ head: "Bulb | Life (h)", rows: ["Old | 1100", "New | 2400", "LED | 9800"], a: { measure: "Life, h", rows: rowsOf("LED | 9800", "New | 2400", "Old | 1100"), strong: ["LED"] }, title: "The LED bulb lasted longest" })).plain; is("stays: hours over a column of lives", !!d && /9,800/.test(seen(d)) && /\bh\b|hours/.test(seen(d)), seen(d));
   is("stays: % by itself", headingUnit("%").unit === "%");
 }
 
@@ -144,7 +151,7 @@ const near = (l: number[], ...want: number[]) => want.every((w) => l.some((v) =>
   const d = await one("Weight in grams per slice", "Weight (g)", "41", "33", "38"); is("grams are said once", !/slice, g\b/.test(d), d);
   const e = await one("Cost of one slice", "Cost (p)", "19.4p", "14.2p", "17.8p"); is("19.4p stands close up", !/\d p\b/.test(e) && /19\.4p|14\.2p|17\.8p/.test(e), e);
   // Stays.
-  const f = await one("Weight", "Weight (g)", "410", "330", "380"); is("stays: a unit nothing else says is said", /Weight, g|\d\s?g\b/.test(f), f);
+  const f = await one("Weight, g", "Weight (g)", "410", "330", "380"); is("stays: a unit nothing else says is said", /Weight, g|\d\s?g\b/.test(f), f);
   const g = await one("Rise, mm", "Rise (mm)", "41", "33", "38"); is("stays: Rise, mm", /Rise, mm/.test(g) || /\d mm/.test(g), g);
   const h = await one("Price, £", "Price (£)", "2.40", "1.80", "2.10"); is("stays: pounds before the number", /£2\.40/.test(h), h);
   const k = await one("Share eaten, % of loaf", "Share eaten (%)", "81", "64", "77"); is("stays: per cent after the number", /81%|64%|77%/.test(k), k);

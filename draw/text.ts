@@ -165,6 +165,8 @@ export const fewer = (lines: readonly string[], few: number): string[] => lines.
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) => s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
 
+/** A size and no unit: thousands, millions, billions. A number typed another way beside them ("640K", "950") prints as it was typed. */
+export const sized = (u?: string): boolean => /^(?:k|M|bn)$/.test(u ?? "");
 export function unit(text: string, u?: string): string {
   if (!u) return text;
   if (/^£(?:m|k|bn)$/.test(u)) return `${text.startsWith("\u2212") ? "\u2212" : ""}£${text.replace("\u2212", "").replace("£", "").replace(/(m|k|bn)$/, "")}${u.slice(1)}`;
@@ -172,14 +174,14 @@ export function unit(text: string, u?: string): string {
   // "£20 per m²" and "3% a week".
   if (/^[£$€%] /.test(u)) return `${unit(text, u[0])}${u.slice(1)}`;
   // "60%" and an angle's "45°" are written close up. A temperature takes its space, as every other unit does: "60 °C".
-  if (/^(?:%|°$)/.test(u)) return text + u;
+  if (/^(?:%|°$|(?:p|M|bn)$)/.test(u)) return text + u; if (u === "k") return `${text}K`;
   return `${text} ${u}`;
 }
 
 /** Under the graph, for a line whose name found no room beside it: "Safe limit 50 (the upright line)". */
 export const lineIs = (name: string, line: "upright line" | "line across") => `${name.charAt(0).toUpperCase()}${name.slice(1)} (the ${line})`;
 /** Whether a unit is said once, on the scale's name, and not again at every number: letters are ("ms", "°C"), and a sign (%, £, an angle's °) stays with each number. */
-export const lettered = (u?: string): u is string => !!u && !/^[%£$€°]$|^£/.test(u);
+export const lettered = (u?: string): u is string => !!u && !/^[%£$€°kM]$|^bn$|^£/.test(u);
 /** A unit in letters short enough to stand beside the numbers that matter most: "335 ms". The rest have it on their scale. */
 export const brief = (u?: string): u is string => lettered(u) && u.length <= 7 && !/\s/.test(u);
 /** "31 weeks" as "31", beside a scale that has said weeks. */

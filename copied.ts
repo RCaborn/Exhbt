@@ -4,7 +4,7 @@ import { headingAlong, headingOf, limitThere, opens, otherUnit, telling, UNCALLE
 import { marked } from "./laid";
 import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./leftout";
 import { mend, type Answer } from "./mend";
-import { dayText, headingUnit, isGap, isUnit, normaliseUnit, parseDay, squash, unitFactor, type Grain } from "./num";
+import { dayText, headingUnit, isGap, isUnit, normaliseUnit, outOf, parseDay, sizeIn, sizeOf, squash, unitFactor, type Grain } from "./num";
 import type { Paper } from "./paper";
 import { promised } from "./promised";
 import { PLAN_LIMITS, type Cell, type Copied, type Kind, type Place } from "./plan";
@@ -166,12 +166,16 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
     if (add.length && line.every((x) => x !== undefined)) { const order = [...across.map((name, j) => ({ name, at: at[j]!, j })), ...add.map((x) => ({ name: x.s.name, at: x.at, j: -1, s: x.s }))].sort((x, y) => x.at - y.at) as { name: string; at: number; j: number; s?: { spots: Spot[] } }[]; if (new Set(order.map((o) => o.name.toLowerCase())).size === order.length) { for (const r of cells) r.splice(0, r.length, ...order.map((o) => (o.j < 0 ? null : r[o.j] ?? null))); for (const n of ask.numbers) if (n.j !== undefined) n.j = order.findIndex((o) => o.j === n.j); for (const o of order) if (o.s) skipped.set(o.name, line.map((x) => { const p = o.s!.spots.find((y) => y[cross] === x); return p ? cellIn(p.w[0]!, p, placeOf(T, p)) : null; })); across = order.map((o) => o.name); } }
   }
   const kept = cells.flat().filter(Boolean).length; if (kept < Math.max(1, given * 0.5) || kept < 2) { miss("shape", "Too few of the numbers are in the source."); return done(null); }
+  // A letter nobody can read among thousands and millions: whatever was drawn would have that one at the wrong size.
+  if (kind !== "cloud" && [...own.values()].some((u) => sizeOf(u))) { const odd = rows.flatMap((_, i) => values[i]!.flatMap((v, j) => (v && cells[i]?.[j] ? [tr[i]?.[j]?.hit?.spot?.raw ?? ""] : []))).find(unsized); if (odd) { miss("shape", `Nobody can say what ${odd} is worth beside the others.`); return done(null); } }
   // What was measured, in a word the source never uses: a heading over the numbers that says something takes its place. With none, the word is the answer's own, and the person says whether it is right.
   const invented = kind === "cloud" ? null : unknownName(m.name, paper, true); let called2 = m.name; if (invented) { const there = headingOf(tr, kind === "dots"), h = there && telling(there).length ? measured(there) : null; if (h) { miss("name", `Nothing in the source says "${invented}", which is what the measure is called: the table says ${h.name}.`); ask.measure = { word: invented, there: h.name }; called2 = h.name; } else unsettled.ours = m.name; }
+  // Marks typed "18/20" all the way down: the most there is belongs to the scale, unless the measure has it.
+  const tops = kind === "cloud" || kind === "shares" || clock ? [] : cells.flatMap((r, i) => r.flatMap((c, j) => { const t = c ? tr[i]?.[j]?.hit?.spot?.raw ?? "" : ""; return c ? [parseFloat(t) === Math.abs(c.v) ? outOf(t) : undefined] : []; })), top = tops.length > 1 && tops.every((x) => x === tops[0]) ? tops[0] : undefined; if (top && !new RegExp(`(?<![\\d.])${top}(?![\\d.])`).test(called2)) called2 = `${called2}, out of ${top}`;
   // The unit beside the numbers, or over them, is theirs, whatever the answer calls it.
   const first = m.unit ?? m.tail ? undefined : opens(m.name), beside = kind === "cloud" || kind === "shares" || clock ? null : unitThere(tr, own, cells, paper, a.file?.table ? a.file.x : undefined), wrongUnit = !!beside && !!(m.unit ?? m.tail ?? first) && otherUnit((m.unit ?? m.tail ?? first)!, beside); if (wrongUnit) miss("unit", `The answer is in ${m.unit ?? m.tail ?? first}, and the source has ${beside} there.`);
   if (wrongUnit && first) { const h = headingOf(tr, kind === "dots"); called2 = h && telling(h).length ? measured(h).name : "Time"; }
-  const unit = kind === "cloud" || kind === "shares" ? undefined : oneUnit(cells, own, wrongUnit ? beside! : m.unit ?? sameUnit(values, tr)), tail = wrongUnit ? undefined : m.tail;
+  const unit = kind === "cloud" || kind === "shares" ? undefined : oneUnit(cells, own, wrongUnit ? beside! : m.unit ?? sameUnit(values, tr), COUNTS.test(`${a.measure} ${tr.flat().flatMap((t) => t.hit?.spot?.heads ?? []).join(" ")}`)), tail = wrongUnit ? undefined : m.tail;
   const foreignAcross = a.acrossName ? unknownName(a.acrossName, paper, true) : null; if (foreignAcross) { const own = headingAlong(T, tables); if (own && telling(own).length) { miss("name", `Nothing in the source says "${foreignAcross}", which is what the scale along the bottom is called: the table has ${own}.`); ask.names.push({ name: a.acrossName, there: own }); a.acrossName = own; } else unsettled.ours ??= a.acrossName; }
   for (const k of ["rowIs", "rowsAre"] as const) { const f = a[k] ? unknownName(a[k], paper, true) : null; if (!f) continue; /* The table has its own word for them, so a word nobody wrote isn't used. */ if (telling(headingAlong(T, tables, "things") ?? "").length) a[k] = ""; else unsettled.ours ??= a[k]; }
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null, where = kind === "lines" ? points(across) : {}, acrossUnit = (alongside ? wholeUnit(alongside) : undefined) ?? where.unit;
@@ -269,13 +273,23 @@ function points(names: string[]): { at?: number[]; unit?: string } {
   const t = timesIn(names, isGap); return t && t.levels.length === names.length && [...t.lv].every((k, i) => k === i) ? { at: t.at } : {};
 }
 
+/** What is counted in thousands and never in kelvin. */
+const COUNTS = /\b(?:views?|visits?|visitors|streams?|plays|downloads?|followers|subscribers|users|likes|clicks|shares|listeners|readers|viewers|people|population|residents|members|sales|sold|steps|words|copies|votes|requests|records|rows|homes|jobs|tickets|orders|salary|wages?|pay|price|cost|budget|income|revenue|number|count|total)\b/i;
+/** A letter or a word after a number that might be its size, and that nobody here can read: "1.7T", "3 lakh". */
+const unsized = (t: string): boolean => { const w = /\d\s?([A-Za-z]{1,2}|lakhs?|crores?|trillions?|mio|mln|mil)$/.exec(squash(t))?.[1]; return !!w && w !== "k" && !sizeIn(w); };
 /** The one unit every number is written with, when the measure gives none. */
 function sameUnit(values: (Written | null)[][], tr: Trace[][]): string | undefined {
   const l = values.flatMap((r, i) => r.flatMap((v, j) => (v ? [tr[i]![j]!.hit?.w.unit ?? v.unit ?? ""] : []))), u = new Set(l); return u.size === 1 && l[0] && l[0].length <= 5 ? measured(`x, ${l[0]}`).unit : undefined;
 }
 /** Every number on one scale: the measure's unit, or the one most of them have. "39p" beside "£1.40" is worth 0.39, and prints as it was typed. */
-function oneUnit(cells: (Cell | null)[][], own: Map<Cell, string>, unit?: string): string | undefined {
-  const l = cells.flat().filter((c): c is Cell => !!c), u = l.map((c) => { const x = own.get(c); return x === "£" && /^£./.test(unit ?? "") ? undefined : x; }), kinds = [...new Set(u.filter((x): x is string => !!x))], many1 = (x: string) => u.filter((y) => y === x).length;
+function oneUnit(cells: (Cell | null)[][], own: Map<Cell, string>, unit?: string, counts = false): string | undefined {
+  const l = cells.flat().filter((c): c is Cell => !!c), sizes = l.map((c) => sizeOf(own.get(c)));
+  // "860K" beside "1.9M" beside "950": thousands, millions and ones on one scale. A K with nothing to say it counts is kelvin.
+  if (sizes.some(Boolean) && l.every((c, i) => sizes[i] || !own.has(c)) && (!unit || sizeOf(unit)) && (counts || l.some((c) => own.get(c) !== "K"))) {
+    const most = (x: number) => sizes.filter((y) => y === x).length, big = [...new Set(sizes.filter((x): x is number => !!x))].sort((a, b) => most(b) - most(a) || b - a)[0]!;
+    l.forEach((c, i) => { const f = (sizes[i] ?? 1) / big; if (f !== 1) { c.v = Number((c.v * f).toPrecision(12)); c.dp = Math.max(0, c.dp - Math.round(Math.log10(f))); } }); return big === 1e3 ? "k" : big === 1e6 ? "M" : "bn";
+  }
+  const u = l.map((c) => { const x = own.get(c); return x === "£" && /^£./.test(unit ?? "") ? undefined : x; }), kinds = [...new Set(u.filter((x): x is string => !!x))], many1 = (x: string) => u.filter((y) => y === x).length;
   if (!kinds.length || !unit && u.filter(Boolean).length < l.length / 2) return unit;
   // All in one unit, and the measure in another of its kind: the numbers' own.
   if (kinds.length === 1 && u.every(Boolean)) return !unit || unitFactor(kinds[0], unit) !== null ? unitFactor(kinds[0], unit) === 1 ? unit : kinds[0]!.length <= 5 ? kinds[0] : unit : unit;

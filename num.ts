@@ -143,6 +143,13 @@ export function cellNumber(raw: string, comma = false, loss = false): Cell | nul
   return { v, dp: Math.max(0, (m[6]?.length ?? 1) - 1 - Number(m[7] ?? 0)), unit, tail: word && (!unit || word === "B" && !m[6]) ? word : m[9] ? m[9] : undefined };
 }
 
+/** A column's cells on one scale, where some are typed in thousands or millions: "860K", "1.9M" and "950". One nobody can read ("1.7T") among them and none is a number: it would be drawn at the wrong size. `own` is the heading's unit. */
+export function oneSize(l: (Cell | null)[], own?: string): (Cell | null)[] {
+  const has = l.filter((c): c is Cell => !!c), size = (c: Cell) => sizeOf(c.unit) ?? (c.unit || c.tail && !/^\(/.test(c.tail) ? undefined : 1); if (own && !sizeOf(own) || !has.some((c) => c.unit === "M" || c.unit === "bn") && !(has.some((c) => c.unit === "K") && has.some((c) => size(c) === 1))) return l;
+  if (has.some((c) => !size(c))) return l.map(() => null); const n = (u: string) => has.filter((c) => c.unit === u).length, to = ["M", "bn", "K"].sort((a, b) => n(b) - n(a))[0]!, unit = to === "K" ? "k" : to;
+  return l.map((c) => { if (!c) return c; const f = size(c)! / sizeOf(to)!; return { ...c, unit, v: f === 1 ? c.v : Number((c.v * f).toPrecision(12)), dp: Math.max(0, c.dp - Math.round(Math.log10(f))) }; });
+}
+
 export function round(v: number, dp: number): number {
   const f = 10 ** dp;
   return Math.round((v + Math.sign(v) * 1e-9) * f) / f;

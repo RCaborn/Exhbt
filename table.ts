@@ -1,6 +1,6 @@
 import { PLOT_LIMITS, type ColumnType, type Source } from "./recipe";
 import type { RawTable } from "./read";
-import { cellNumber, headingUnit, inBrackets, isGap, normaliseUnit, parseDay, plainName, squash, stats, unitFactor, withUnit, type Cell, type Grain, isUnit } from "./num";
+import { cellNumber, headingUnit, inBrackets, isGap, normaliseUnit, oneSize, parseDay, plainName, squash, stats, unitFactor, withUnit, type Cell, type Grain, isUnit } from "./num";
 import { unitWords } from "./units";
 import { cellSaysOut, leftOut, saysOut, tame, type Sentence } from "./text";
 import { timesIn } from "./when";
@@ -137,7 +137,7 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   }
   // Numbers
   const all = cells.every((c) => isGap(c) || inBrackets(c));
-  const parsed: (Cell | null)[] = cells.map((c) => (isGap(c) ? null : cellNumber(c, comma, loss && !all))), ok = parsed.filter(Boolean).length;
+  const parsed: (Cell | null)[] = oneSize(cells.map((c) => (isGap(c) ? null : cellNumber(c, comma, loss && !all))), h.unit), ok = parsed.filter(Boolean).length;
   const tails = new Map<string, number>();
   for (const p of parsed) if (p?.tail && /^[a-z]/i.test(p.tail)) tails.set(p.tail.toLowerCase(), (tails.get(p.tail.toLowerCase()) ?? 0) + 1);
   // "7 d" and "28 days" are names of sets. Dozens of different numbers that all end in one word are readings in a unit nobody listed: "34 psi".
