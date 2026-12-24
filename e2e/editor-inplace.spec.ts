@@ -622,7 +622,7 @@ test.describe("undo", () => {
     await openDrafted(page, "rewrite", "stand-in: layout research");
     const tools = frame(page, "flow").locator(":scope > .xe-tools");
     // The flowchart's toolbar lies over its section (its row on its edge, or the compact pair), so its words are checked whenever they change.
-    // On a server's first pages it is there once the page's typefaces are: until then the words round it are shorter, and its row fits above.
+    // The toolbars are placed with the page's next frame, and Safari's engine took nearly two seconds to draw one on a new server's first page.
     await expect(tools).toHaveAttribute("data-place", /^(edge|compact)$/);
     const checked = () => page.evaluate(() => (window as unknown as { __exhbtPlace: { checked: number } }).__exhbtPlace.checked);
     const before = await checked();
