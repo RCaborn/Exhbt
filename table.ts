@@ -242,7 +242,7 @@ function fillFromPartner(t: Table) {
     for (let i = 0; i < t.n && same; i++) if (has(a, i) && has(b, i) && Math.abs(b.num![i]! - k * a.num![i]!) > tol) same = false;
     if (!same) continue;
     for (let i = 0; i < t.n; i++) if (!has(b, i) && has(a, i)) { b.num![i] = Number((k * a.num![i]!).toFixed(b.dp)); b.gaps--; filled++; }
-    if (filled) { t.notes.push(`${filled} blank ${filled === 1 ? "value" : "values"} in "${b.name}" worked out from "${a.name}", as every other row is.`); break; }
+    if (filled) { t.notes.push(`${filled} blank ${filled === 1 ? "value" : "values"} in "${b.name}" ${filled === 1 ? "is" : "are"} worked out from "${a.name}", as every other row is.`); break; }
   }
 }
 
@@ -255,7 +255,7 @@ function orphanUnits(t: Table) {
     let done = 0, most = 0, next = Infinity; for (const v of c.num!) { if (v > 0 && v < s.q1 / 100) most = Math.max(most, v); else if (v > 0) next = Math.min(next, v); }
     if (!most || next < most * 20 || t.cols.some((x) => { if (x === c || !x.num || x.made) return false; const lo = x.num.reduce((a, v) => (v < a ? v : a), Infinity); return x.num.every((v, i) => !(c.num![i]! > 0 && c.num![i]! < s.q1 / 100) || v === lo); })) continue;
     for (let i = 0; i < t.n; i++) { const v = c.num![i]!; if (v > 0 && v * 1000 >= s.min / 1000 && v < s.q1 / 100 && v * 1000 >= s.q1 * 0.4 && v * 1000 <= s.max * 1.5) { c.num![i] = Number((v * 1000).toPrecision(12)); done++; } }
-    if (done && done <= t.n * 0.1) { const big = { ms: "seconds", mm: "metres", g: "kilograms", mg: "grams", ml: "litres", N: "kilonewtons", mV: "volts", mA: "amps" }[c.unit]!; t.notes.push(`${done} ${done === 1 ? "value" : "values"} in "${c.name}" read as ${big} and shown in ${c.unit}.`); const dps = Array.from(c.num!).filter((v) => !Number.isNaN(v)).map((v) => (String(v).split(".")[1] ?? "").length).sort((a, b) => a - b); c.dp = dps[Math.floor(dps.length * 0.95)] ?? 0; }
+    if (done && done <= t.n * 0.1) { const big = { ms: "seconds", mm: "metres", g: "kilograms", mg: "grams", ml: "litres", N: "kilonewtons", mV: "volts", mA: "amps" }[c.unit]!; t.notes.push(`${done} ${done === 1 ? "value" : "values"} in "${c.name}" ${done === 1 ? "is" : "are"} read as ${big} and shown in ${c.unit}.`); const dps = Array.from(c.num!).filter((v) => !Number.isNaN(v)).map((v) => (String(v).split(".")[1] ?? "").length).sort((a, b) => a - b); c.dp = dps[Math.floor(dps.length * 0.95)] ?? 0; }
   }
 }
 

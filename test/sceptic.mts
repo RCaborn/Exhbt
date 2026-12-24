@@ -65,6 +65,7 @@ is("two numbers in one sentence are named for what they are of", /Phone app/.tes
 { const r = right("h3").graph!.recipe; is("a figure two rows share marks the row the title names", r.facts.some((f) => f.id === r.mark && /Eggs/.test(f.where ?? "")), JSON.stringify(r.facts.find((f) => f.id === r.mark))); }
 is("a unit in letters is said once over a long list of pairs", (P("f3").seen.split("How the data was read")[0]!.match(/wpm/g) ?? []).length === 1 && /122|72/.test(P("f3").seen), P("f3").seen);
 is("a scale of whole people has whole ticks", / \| 15 \| /.test(P("e1").seen) && !/\d\.0\b/.test(P("e1").seen), P("e1").seen);
-is("a plural doesn't start", ["f2", "g9"].every((id) => /The scale starts at/.test(P(id).seen) && !/(?:Hives|Swimmers) starts/.test(P(id).seen)));
+is("a plural doesn't start", /The scale starts at/.test(P("f2").seen) && ["f2", "g9"].every((id) => !/(?:Hives|Swimmers) starts/.test(P(id).seen)));
+is("swimmers nearly halved: the scale is from zero, and nothing is said of where it starts", !/scale starts/i.test(P("g9").seen), P("g9").seen);
 function p6(id: string): string { return P(id).seen; }
 end();

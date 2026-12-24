@@ -76,25 +76,25 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
     // Under the graph it opens with its row's name.
     if (b.y > Math.max(...L.hits.y) + 20 && flat(T.slice(Math.max(0, b.from - 3), b.to + 1).filter((t) => t.y > b.y - 40 && !/gx-tk/.test(t.cls)).map((t) => t.t).join(" ")).startsWith(flat(a.note.on))) { below++; return; }
     const i = markOf(L, a.note.on, ...(a.note.at ? [a.note.at] : [])), j = i >= 0 ? i : a.rows.length < 2 ? markOf(L, a.note.at) : markOf(L, a.note.on); if (j < 0) { bad.push(`${tag}: no mark says ${a.note.on}`); return; }
-    const x = L.hits.x[j]!, y = L.hits.y[j]!, whole = T.filter((t, n) => n >= b.from - 2 && n < b.from && /gx-f|gx-b/.test(t.cls) && t.x < b.x + b.w + 12 && t.x + t.w > b.x - 12 && t.y < b.y + b.h + 12 && t.y + t.h > b.y - 24).reduce((q, t) => ({ x: Math.min(q.x, t.x), y: Math.min(q.y, t.y), w: Math.max(q.x + q.w, t.x + t.w) - Math.min(q.x, t.x), h: Math.max(q.y + q.h, t.y + t.h) - Math.min(q.y, t.y) }), b as { x: number; y: number; w: number; h: number }), rowsForm = ["dots", "pairs", "shares"].includes(a.kind);
+    const x = L.hits.x[j]!, y = L.hits.y[j]!, /* Where the title is about the whole line, the note's point has its number over the note in ordinary weight. */ own = a.kind === "lines" ? digits(a.rows.find((r) => r.name === a.note.on)?.values[a.across.indexOf(a.note.at)] ?? "") : "", whole = T.filter((t, n) => n >= b.from - 2 && n < b.from && (/gx-f|gx-b/.test(t.cls) || (!!own && digits(t.t) === own)) && t.x < b.x + b.w + 12 && t.x + t.w > b.x - 12 && t.y < b.y + b.h + 12 && t.y + t.h > b.y - 24).reduce((q, t) => ({ x: Math.min(q.x, t.x), y: Math.min(q.y, t.y), w: Math.max(q.x + q.w, t.x + t.w) - Math.min(q.x, t.x), h: Math.max(q.y + q.h, t.y + t.h) - Math.min(q.y, t.y) }), b as { x: number; y: number; w: number; h: number }), rowsForm = ["dots", "pairs", "shares"].includes(a.kind);
     const joined = linesOf(L.svg).filter((q) => /gx-lead/.test(q.cls)).some((q) => q.at.some(([p, r, s, t1]) => (Math.hypot(p - x, r - y) < 16 && off(whole, s, t1) < 16) || (Math.hypot(s - x, t1 - y) < 16 && off(whole, p, r) < 16)));
     const near = rowsForm ? Math.abs(b.y - y) < 64 && Math.abs(b.y + b.h - y) < 96 : off(whole, x, y) < 26 || (a.kind === "lines" && b.x > x && off(b, x, y) < 200 && b.x + b.w > L.width - 190); if (near || joined) beside++; else bad.push(`${tag}: "${a.note.text}" is ${Math.round(off(whole, x, y))} from its point`);
   });
   is(`1. a note stands by its own point (${beside}), or under the graph with its row's name (${below})`, !bad.length && beside > 400, `${bad.length}: ${bad.slice(0, 8).join("\n     ")}`);
 }
 
-/* 2. Two strong rows: both dark, both with their value large, and nobody else's row picked out. */
+/* 2. Two strong rows: both dark, both with their value large, and nobody else's row picked out. Two strong lines are never the same shade: the first one is dark and the other light. */
 {
   const bad: string[] = [];
   for (const [id, vals] of [["s07", ["34", "33"]], ["s08", ["24.1", "17.9"]], ["s12", ["600+", "600+"]], ["s26", ["0", "0"]], ["s27", ["5", "6"]]] as [string, string[]][]) for (const w of [340, 720]) {
     const a = SMALL[id]!, L = at(G[id]!, w), T = words(L), big = large(T).map(digits), marks = L.hits.x.map((_, i) => ({ t: flat([L.hits.read(i).title, ...L.hits.read(i).rows.map((r) => r.text)].join(", ")), sh: L.hits.shade[i] }));
     for (const v of vals) if (!big.includes(digits(v))) bad.push(`${id} at ${w}: ${v} isn't large (${big.join(", ")})`); if (vals[0] === vals[1] && big.filter((t) => t === digits(vals[0]!)).length < 2) bad.push(`${id} at ${w}: ${vals[0]} is large only once`);
-    for (const n of a.strong) { const own = marks.filter((m) => m.t.includes(flat(n))); if (!own.length || !own.some((m) => m.sh === "strong")) bad.push(`${id} at ${w}: ${n} isn't picked out`); }
+    for (const n of a.strong) { const own = marks.filter((m) => m.t.includes(flat(n))); if (!own.length || !own.some((m) => m.sh === (a.kind === "lines" && n !== a.strong[0] ? "soft" : "strong"))) bad.push(`${id} at ${w}: ${n} isn't picked out`); if (a.kind === "lines" && n !== a.strong[0] && own.some((m) => m.sh === "strong")) bad.push(`${id} at ${w}: ${n} is the same shade as ${a.strong[0]}`); }
     // The second mark of every pair is in the strong shade, as its column's key says, so there the bar between them tells the rows apart.
     if (a.kind !== "pairs") for (const r of a.rows) if (!a.strong.includes(r.name) && r.name !== a.note.on && marks.some((m) => m.t.includes(flat(r.name)) && m.sh === "strong")) bad.push(`${id} at ${w}: ${r.name} is picked out and shouldn't be`);
   }
   const d = at(G.d02!, 720), n = large(words(d)); if (n.length < 2) bad.push(`d02: two averages large, not ${n.join(", ")}`);
-  is("2. two strong rows are both dark, with both values large", !bad.length, bad.slice(0, 6).join("\n     "));
+  is("2. two strong rows are both dark, two strong lines have a shade each, and both values are large", !bad.length, bad.slice(0, 6).join("\n     "));
 }
 
 /* 3. A limit on the scale along the bottom is an upright line at its own step, with its name at its head. */
@@ -154,7 +154,7 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
   const bad: string[] = [];
   for (const w of [340, 640, 720]) {
     const L = at(G.s16!, w), T = words(L).map((t) => t.t), ticks1 = T.filter((t) => /^\d+%$/.test(t)).map((t) => parseFloat(t)); for (const c of ["96 of 3,204", "71 of 6,480", "22 of 1,130", "4 of 5,012"]) if (!T.join(" ").includes(c)) bad.push(`s16 at ${w}: no "${c}"`);
-    if (!L.said.some((t) => /scale ends at [45]%/.test(t)) || Math.max(...ticks1) > 5) bad.push(`s16 at ${w}: the scale runs to ${Math.max(...ticks1)}%: ${L.said.join(". ")}`);
+    /* The axis prints its own end, so no line under the graph says it a second time. */ if (![4, 5].includes(Math.max(...ticks1)) || L.said.some((t) => /scale ends/.test(t))) bad.push(`s16 at ${w}: the scale runs to ${Math.max(...ticks1)}%: ${L.said.join(". ")}`);
     const each = at(G.s17!, w), open = (each.svg.match(/<circle class="gx-open"/g) ?? []).length; if (each.hits.x.length !== 35 || open !== 17) bad.push(`s17 at ${w}: ${each.hits.x.length} dots, ${open} of them open, for 12, 12 and 11 testers`);
     const t17 = acrossPage(words(each)); if (!/\b9 of 12\b/.test(t17) || !/\b3 of 12\b/.test(t17) || !/\b6 of 11\b/.test(t17)) bad.push(`s17 at ${w}: ${t17}`);
   }

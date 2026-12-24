@@ -5,6 +5,7 @@ import { about, marksOf, runs, stems, type At } from "./claims";
 import { levelOf } from "./lines";
 import type { Said } from "./text";
 import { book, dayText } from "./num";
+import { heldBack } from "./sure";
 import { has, type Table } from "./table";
 import { many } from "./reader";
 
@@ -111,6 +112,6 @@ export function sinceThat(m: Settled, t: Table, xName: string, title: string, fi
   const head0 = title.slice(0, hit.index), head = fill(head0), most = /\b(?:most|the majority|more than half)\b/i.test(head), num = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty)\b/i.exec(head.replace(WHEN, " ")), k = num ? COUNTS[num[1]!.toLowerCase()] ?? Number(num[1]) : undefined, all = /\b(?:all|every)\b/i.test(head), fits = (q: number) => (k !== undefined ? q === k : most ? q * 2 > n : all ? q === n : q > 0);
   const dates = S.map((q) => q.a).sort((a, b) => a - b), end = back ? on.a : dates.at(-1)!, make = (value: number, a: number, title2: string) => ({ value, of: n, from: back ? dates[0]! : a, to: back ? on!.a - (value === off ? 0 : 1) : end, title: title2, back, said: `${back ? "before" : value === past && !from ? "after" : "from"} ${on!.said}${back || (value === past && !from) ? "" : " on"}` });
   if (from ? fits(off) : fits(past) && !unsure) return make(from ? off : past, from ? on.a : dates.find((d) => d > on!.b) ?? on.b, title);
-  if (!from && !back && fits(off) && !unsure) { const tidy = head0.replace(/[\s,]+$/, "").replace(/\b(?:(?:were|was|are|is) (?:all )?(?:sent|written|made|dated)|came?|comes?|happened|fell|falls?|took place)$/i, "date"); return make(off, on.a, `${tidy} from ${on.said} on`); }
+  if (!from && !back && fits(off) && !unsure) { const tidy = head0.replace(/[\s,]+$/, "").replace(/\b(?:(?:were|was|are|is) (?:all )?(?:sent|written|made|dated)|came?|comes?|happened|fell|falls?|took place)$/i, "date"); return make(off, on.a, `${tidy} from ${on.said} on${heldBack(rest)}`); }
   return { bad: `${past} of ${n} ${back ? "came before" : "came after"} it${off !== past ? `, and ${off} with the day itself` : ""}` };
 }

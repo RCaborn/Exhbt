@@ -5,6 +5,7 @@ import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./ki
 import { match } from "./slice";
 import { fill, cell, dateShow, forEach, lineIs, number, unit, wrap } from "./text";
 import { levels as flat, mainStep } from "./levels";
+import { inTitle } from "./order";
 import { EACH, type Box } from "./place";
 
 export const tickSize = (s: Scene) => (s.phone ? 13 : 14);
@@ -23,14 +24,14 @@ export function leftAxis(s: Scene, y: Scale, ts: Tick[], left: number, right: nu
   }
   if (s.words && name) s.write("ground", nameRows(s, name).map((text) => ({ text, size: z, tone: "muted" as const })), 0, top);
 }
-export function footAxis(s: Scene, x: Scale, ts: Tick[], foot: number, left: number, right: number, name: string, o: { grid?: number; gap?: number } = {}) {
+export function footAxis(s: Scene, x: Scale, ts: Tick[], foot: number, left: number, right: number, name: string, o: { grid?: number; gap?: number; /** Filled with the numbers that had room. */ shown?: number[] } = {}) {
   const z = tickSize(s), gap = o.gap ?? 6;
   let reach = -Infinity;
   for (const t of ts) {
     const at = x(t.v), w = s.m(t.text, z, "r"), cx = Math.max(w / 2, Math.min(s.w - w / 2, at));
     if (o.grid !== undefined) s.line("ground", `M${r1(at)} ${r1(o.grid)}V${r1(foot)}`, "gx-grid");
     s.line("ground", `M${r1(at)} ${r1(foot + gap)}v5`, "gx-tick");
-    if (s.words && t.text && cx - w / 2 > reach + 9) { s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], cx, foot + gap + 7, "middle"); reach = cx + w / 2; }
+    if (s.words && t.text && cx - w / 2 > reach + 9) { s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], cx, foot + gap + 7, "middle"); reach = cx + w / 2; o.shown?.push(t.v); }
   }
   if (s.words && name) { const n = wrap(name, right, z, "r", s.m); s.write("ground", n.map((text) => ({ text, size: z, tone: "muted" as const })), right, foot + gap + 7 + z * 1.4, "end"); return foot + gap + 7 + z * 1.4 + n.length * z * 1.24; }
   return foot + gap + 7 + z * 1.3;
@@ -67,9 +68,11 @@ export function plane(s: Scene, g: Graph) {
   const mark = g.fact(r.mark), picked = g.picked(), group = by ? g.group(mark?.where) : null;
   const inGroup = (i: number) => (by && group !== null ? by.v![i] === group : false);
   const ringed = picked && by && group !== null && rows.some((i) => inGroup(i) && !picked[i]) ? rows.filter((i) => picked[i]) : null, L = g.leads();
+  // Of two groups the later is dark. Of three nobody is, unless the title calls it by name.
+  const late = !by?.levels ? [] : by.levels.length < 3 ? [by.levels.length - 1] : inTitle(g, by.levels.map((l) => g.called(l)));
   // More than a dozen are too many to ring: then only they are dark, the rest of their group keeps the usual shade, and the other groups step back.
   const slice = !!ringed && ringed.length > 12;
-  const strong = (i: number) => (slice ? picked![i]! : L ? (L.length ? L.includes(by!.v![i]!) : !!picked?.[i] && group === null) : by && group !== null ? inGroup(i) : by && !picked ? by.v![i] === (by.levels!.length - 1) : !!picked?.[i]);
+  const strong = (i: number) => (slice ? picked![i]! : L ? (L.length ? L.includes(by!.v![i]!) : !!picked?.[i] && group === null) : by && group !== null ? inGroup(i) : by && !picked ? late.includes(by.v![i]!) : !!picked?.[i]);
   const shade = (i: number): Exclude<Shade, "ink"> => (strong(i) ? "strong" : slice && !inGroup(i) ? "quiet" : "soft");
 
   /** The shade a group's name wears: that of most of its marks. */
@@ -133,7 +136,7 @@ export function plane(s: Scene, g: Graph) {
   const ends: { shade: Shade; name: string; pts: [number, number][] }[] = [];
   if (columns) {
     const mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean") ? "mean" : "median")) === "mean" ? mean : median, gap = Math.abs(x(xs[0] + (x1 - x0) / kinds) - x(xs[0])) * 0.3;
-    const sets = by?.levels ? by.levels.map((name, k) => ({ name, is: rows.filter((i) => by.v![i] === k), shade: ((L ? L.includes(k) : k === group || (group === null && k === by.levels!.length - 1)) ? "strong" : "soft") as Shade })) : [{ name: "", is: rows, shade: "ink" as Shade }];
+    const sets = by?.levels ? by.levels.map((name, k) => ({ name, is: rows.filter((i) => by.v![i] === k), shade: ((L ? L.includes(k) : k === group || (group === null && late.includes(k))) ? "strong" : "soft") as Shade })) : [{ name: "", is: rows, shade: "ink" as Shade }];
     // A group with a line fitted through it already has its line.
     const fit = r.guide?.kind === "fit" && by ? g.group(r.guide.where) : null;
     const cut = r.guide?.kind === "means" ? g.value(r.guide.at)?.value : r.guide?.kind === "level" && r.guide.axis === "x" ? levels : undefined;

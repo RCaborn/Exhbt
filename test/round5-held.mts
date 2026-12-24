@@ -165,6 +165,6 @@ The heavier the load, the slower the turn.
   const one = await seen(kitchen("I weighed the bins every night for five weeks.")), two = await seen(kitchen("I weighed the bins every night for five weeks.", "Week,Day,Waste (kg)", (i) => String(i + 1))), three = await seen(kitchen("I weighed the bins for the whole of the autumn term."));
   is("the kitchen: a row under Week and Night is a night, however long it went on", /"row":"night"/.test(one.words), one.words); is("the kitchen: and a day where the column says Day", /"row":"day"/.test(two.words), two.words); is("the kitchen: and a night where the write-up counts nothing", /"row":"night"/.test(three.words), three.words);
   for (const [n, q] of [["in words", one], ["in numbers", two], ["with nothing counted", three]] as const) is(`the kitchen, ${n}: the scale is named Week and never Group`, /(?:^|\|)Week(?:\||$)/.test(q.words) && !/\bGroup\b/.test(q.words), q.words);
-  is("the kitchen: both weeks the title gives are picked out, and the one the note is on", one.dark >= 21, one.dark);
+  is("the kitchen: both weeks the title gives are picked out, and the one the note is on isn't", one.dark >= 14 && one.dark < 21, one.dark);
 }
 end();

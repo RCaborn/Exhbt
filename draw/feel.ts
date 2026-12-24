@@ -59,7 +59,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     on = k;
     tip.replaceChildren();
     const b = document.createElement("b"); b.textContent = typeset(r.title); tip.append(b);
-    for (const q of r.rows) { const s = document.createElement("span"); if (q.shade) { const i = document.createElement("i"); i.className = `gx-s-${q.shade}`; s.append(i); } s.append(q.text); tip.append(s); }
+    for (const q of r.rows) { const s = document.createElement("span"); if (q.shade) { const i = document.createElement("i"); i.className = `gx-s-${q.shade}`; s.append(i); } s.append(typeset(q.text)); tip.append(s); }
     // Beside the mark for a mouse; above it for a finger, which would cover anything lower.
     const w = tip.offsetWidth, t = tip.offsetHeight, H = laid.height, gap = touch ? 34 : 22, fit = (v: number, most: number) => Math.max(0, Math.min(most, v));
     // Each spot, then the same one slid along as far as its line still reaches the mark.
@@ -72,7 +72,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     const ex = side ? (X > x ? X : X + w) : x, ey = side ? Math.max(Y + 12, Math.min(Y + t - 12, y)) : up ? Y + t : Y, d = Math.hypot(ex - x, ey - y) || 1;
     over.innerHTML = `<g class="gx-s-${shade}"><circle class="gx-ring-back" cx="${x}" cy="${y}" r="8.5"/><circle class="gx-ring" cx="${x}" cy="${y}" r="8.5"/><circle cx="${x}" cy="${y}" r="4" style="fill:var(--c)"/><path class="gx-l gx-lead" d="M${x + ((ex - x) / d) * 9.5} ${y + ((ey - y) / d) * 9.5}L${ex} ${ey}"/></g>`;
   };
-  const tell = (k: number) => { const r = laid.hits.read(k); live.textContent = [r.title, ...r.rows.map((q) => q.text)].join(", "); };
+  const tell = (k: number) => { const r = laid.hits.read(k); live.textContent = typeset([r.title, ...r.rows.map((q) => q.text)].join(", ")); };
   const near = (X: number, Y: number, far = laid.hits.x.length < 40 ? 150 : 64) => {
     const { x, y, shade } = laid.hits; let m = far * far, k = -1;
     // A picked-out mark wins a close call, so a finger finds the finding.

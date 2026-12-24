@@ -1,5 +1,6 @@
 import { BIG, ends, fitRows, keyed, upright } from "./kit";
 import { r1 } from "./marks";
+import { inTitle } from "./order";
 import { footAxis, seg, tickSize } from "./plane";
 import { logTicks, median, nice, scale, ticks } from "./scale";
 import { DOT, LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
@@ -51,8 +52,8 @@ export function spreads(s: Scene, g: Graph) {
   const share = sets.map((q) => { const n = new Array<number>(bins).fill(0); for (const v of q.v) n[Math.min(bins - 1, Math.max(0, Math.floor((t(v) - t(lo)) / step)))]!++; return n.map((c) => (100 * c) / q.v.length); });
   const most = Math.max(...share.flat()), counts = sets.map((q, k) => share[k]!.map((p) => Math.round((p * q.v.length) / 100)));
   const left = s.phone ? 6 : 8, right = s.w - left, high = s.tall ? s.tall * 0.62 : s.phone ? 190 : 260, x = scale(lo, hi, left, right, log), last = sets.length - 1, mid = (j: number) => x(u(t(lo) + (j + 0.5) * step));
-  // The one or two the recipe names are strong, or the last of them where it doesn't say. Of two others the second is grey, so each name's mark is its line's.
-  const want = (r.strongs?.length ? r.strongs : r.strong !== undefined ? [r.strong] : null)?.map((w) => w.toLowerCase()), on1 = sets.map((q, k) => (want ? [q.name, by?.levels?.[k], by ? undefined : r.y[k]].some((n) => !!n && want.includes(n.toLowerCase())) : k === last)), rest = sets.map((_, k) => k).filter((k) => !on1[k]);
+  // The one or two the recipe names are strong. Where it doesn't say, the later of two is, and of three the one the title calls by name. Of two others the second is grey, so each name's mark is its line's.
+  const want = (r.strongs?.length ? r.strongs : r.strong !== undefined ? [r.strong] : null)?.map((w) => w.toLowerCase()), own0 = sets.length > 2 ? inTitle(g, sets.map((q) => q.name)) : [], on1 = sets.map((q, k) => (want ? [q.name, by?.levels?.[k], by ? undefined : r.y[k]].some((n) => !!n && want.includes(n.toLowerCase())) : sets.length < 3 ? k === last : own0.includes(k))), rest = sets.map((_, k) => k).filter((k) => !on1[k]);
   const shade = (k: number): Exclude<Shade, "ink"> => (on1[k] ? "strong" : k === rest[1] ? "quiet" : "soft"), twin = sets.map((_, k) => sets.some((_, j) => j < k && shade(j) === shade(k))), unnamed: [Shade, string][] = [];
 
   // The marked values, one for each set. A mark that sets one against another stands for the numbers it is worked out from.

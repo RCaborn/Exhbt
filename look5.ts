@@ -32,7 +32,7 @@ Take each line on its own. In "check", first find the numbers and sentences the 
 
 "unsure": you can't tell from what you have.
 
-A line that opens "Seen in the graph alone:" asks something else about the title: has it a second half, after a comma, "and", "while", "but" or "so", that needs numbers <graph> doesn't hold, such as "and cost less" over rows of temperatures? Then it is "false", even though the write-up says it, and "better" is the title cut off before that half, with nothing else changed. In every other case it is "true": what was changed, what a number stands for, who took part and how it was tested needn't be in the graph.
+A line that opens "Seen in the graph alone:" asks something else about the title: has it a second half, after a comma, "and", "while", "but" or "so", that needs numbers <graph> doesn't hold, such as "and cost less" over rows of temperatures? Then it is "false", even though the write-up says it, and "better" is the title cut off before that half, with nothing else changed. In every other case it is "true": what was changed, what a number stands for, who took part, how it was tested, and a doubt such as "maybe by chance", needn't be in the graph.
 
 In "wrong", when the answer is false, give the words that are wrong and what is right, in at most fifteen words. In "better", when the answer is false, give the line again with only the wrong part put right, in the student's plain words, at most twelve words, with no number that isn't in the material. Otherwise leave both empty.`;
 
