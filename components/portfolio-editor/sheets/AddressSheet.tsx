@@ -36,6 +36,8 @@ const FREE = freeFinish({ portfolioHref: "/portfolio" });
 export const ADDRESS_WORDS = {
   title: "Your address",
   claim: `Your address is the link to your exhbt, like ${portfolioHost("name")}. You send it with applications and put it on your CV.`,
+  // Free keeps the first one it is given (lib/link-rules.ts).
+  once: (plan: string) => `On ${plan} you can’t change it later.`,
   share: "The link to your exhbt. Send it with applications and put it on your CV.",
   // Then the plan's reason, and the upgrade, or while payments aren't open that they aren't (UsernameForm's UpgradePrompt).
   blocked: (plan: string) =>
@@ -62,6 +64,7 @@ function AddressBody(): ReactNode {
   const { username, addressBlocked, viewHref, plan } = data.builder;
   const hide = usePortfolioState((s) => s.profile.hideFromSearch ?? false);
   const live = useListedLive();
+  const drafts = data.visitor.newestDraft !== null;
   const [changing, setChanging] = useState(false);
 
   if (addressBlocked) {
@@ -80,6 +83,7 @@ function AddressBody(): ReactNode {
       <div className="pe-sheet-body" data-address="claim">
         <Text type="body" className="pe-sheet-lead">
           {ADDRESS_WORDS.claim}
+          {!plan.isPublic && ` ${ADDRESS_WORDS.once(plan.name)}`}
         </Text>
         <UsernameForm current={null} />
         <Checklist />
@@ -104,7 +108,7 @@ function AddressBody(): ReactNode {
             portfolioHost(username)
           )}
         </Heading>
-        {live === 0 && <Banner status="info" title={ADDRESS_WORDS.notFound} description="Add a project and publish it, and your exhbt is online." />}
+        {live === 0 && <Banner status="info" title={ADDRESS_WORDS.notFound} description={drafts ? "Publish one and your exhbt is online." : "Add a project and publish it, and your exhbt is online."} />}
         <span className="pe-bar-end">
           {viewHref && <CopyAddress href={viewHref} />}
           <Button size="sm" aria-expanded={changing} aria-controls="pe-address-change" onClick={() => setChanging((c) => !c)}>
@@ -152,13 +156,14 @@ function CopyAddress({ href }: { href: string }): ReactNode {
 
 /** What is still to do before visitors can see the page, as the step builder's Publish step lists it. */
 function Checklist(): ReactNode {
-  const { username, plan } = usePortfolioData().builder;
+  const { visitor, builder } = usePortfolioData();
+  const { username, plan } = builder;
   const live = useListedLive();
   const online = Boolean(username) && plan.isPublic && live > 0;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const checks = [
     { done: Boolean(username), text: username ? `Your address is ${portfolioHost(username)}` : "Choose your address" },
-    { done: live > 0, text: live > 0 ? `${plural(live, "project is", "projects are")} on your exhbt` : "Add a project and publish it" },
+    { done: live > 0, text: live > 0 ? `${plural(live, "project is", "projects are")} on your exhbt` : visitor.newestDraft ? "Publish a project" : "Add a project and publish it" },
     { done: plan.isPublic, text: plan.isPublic ? "Your plan puts your exhbt online" : "Your exhbt goes public on a paid plan" },
   ];
   return (

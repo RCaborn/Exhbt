@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { go, heading, kept, open, PHONE, ready } from "./start";
+import { go, heading, kept, open, PHONE, ready, switchOn } from "./start";
 
 /* A probe, never to be committed: whether the answers are ever lost when the page is loaded again on a step that can't be stood on. */
 test.beforeAll(({ request }) => ready(request));
 test.use({ viewport: PHONE });
+test.beforeEach(async ({ page }) => { test.setTimeout(120_000); await switchOn(page.context()); });
 
 const seen = (page: Page) =>
   page.evaluate(() => ({ url: location.search, state: JSON.stringify(history.state)?.slice(0, 90), length: history.length, h1: document.querySelector("h1")?.textContent, name: document.querySelector<HTMLInputElement>("#start-name")?.value, kept: localStorage.getItem("exhbt-build-v1")?.slice(0, 260), here: sessionStorage.getItem("exhbt-build-here"), log: (window as unknown as { __log?: unknown[] }).__log }));

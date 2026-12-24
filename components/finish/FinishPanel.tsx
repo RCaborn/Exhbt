@@ -212,7 +212,7 @@ function FreePanel({ words, onClose, save }: { words: FreeFinish; onClose?: () =
           Only you can see it.
         </Text>
         <Text as="p" display="block" type="large" color="secondary">
-          {words.plan} puts it online at your address, like {words.exampleHost}, so anyone you send its link to can open it.
+          {words.plan} puts it online at {words.host ?? `your address, like ${words.exampleHost}`}, so anyone you send its link to can open it.
         </Text>
         {/* Payments aren't open (words.upgrade is null): no price, the fact instead, and the way back is the one button. */}
         {!words.upgrade && (

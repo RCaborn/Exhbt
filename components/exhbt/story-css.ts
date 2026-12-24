@@ -40,6 +40,8 @@ export const STORY_CSS = `
 .st-w{display:inline-block;text-wrap:balance;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .st-d{color:var(--pf-soft,var(--color-graphite));text-wrap:pretty}.st-d>p+p{margin-top:6px}.st-why .st-d{padding-top:6px}.st-why .st-w{text-wrap:pretty}
 .st-why :is(i,b){font-style:inherit}
+/* A graph's own words break where they do on any page: broken anywhere, a number at the end of its scale took two lines. */
+.st-in figure{overflow-wrap:break-word}
 .st-nb{white-space:nowrap}
 @container story (max-width:10rem){.st-nb{white-space:normal}}
 [data-story] .st-chev{display:inline-block;width:8px;height:8px;margin:0 4px 0 9px;vertical-align:.2em;border:solid var(--pf-faint,var(--color-slate));border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
