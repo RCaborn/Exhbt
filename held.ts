@@ -50,6 +50,11 @@ export function headingAlong(T: Tracer, tables: Table[], of: "points" | "things"
   const t = tables[0]; if (!t || t[of] !== "down") return null; const g = T.sheets[t.g]!.g, p = t.used[0]!.p, name = p.side[0], row = g.cells[p.r] ?? [], c = name ? row.findIndex((x) => squash(x) === squash(name)) : -1, head = p.heads[0]; if (c < 0 || !head) return null;
   for (let r = p.r - 1; r >= 0; r--) if (squash(g.cells[r]?.[p.c] ?? "") === squash(head)) { const h = squash(g.cells[r]![c] ?? ""); return /[A-Za-z]{2}/.test(h) && h.length < 60 ? h : null; } return null;
 }
+/** What the steps are called where the answer doesn't say: the heading of the column they stand in, or, where they are headings themselves, what the corner cell has after its stroke, "Minutes" of "Cup / minutes". A corner that names only the rows says nothing of the steps, and "km/h" is a unit. */
+export function stepsCalled(T: Tracer, tables: Table[]): string {
+  const own = headingAlong(T, tables); if (own) return own; const t = tables[0]; if (!t || t.points === "down" || !t.used[0]) return ""; const g = T.sheets[t.g]!.g, p = t.used[0].p, c = p.side[0] ? (g.cells[p.r] ?? []).findIndex((x) => squash(x) === squash(p.side[0]!)) : -1; if (c < 0 || !p.heads[0]) return "";
+  for (let r = p.r - 1; r >= 0; r--) if (squash(g.cells[r]?.[p.c] ?? "") === squash(p.heads[0])) { const m = /^([^/()]*[A-Za-z]{3}[^/()]*?)\s*\/\s*([A-Za-z]{4}[^/]*)$/.exec(squash(g.cells[r]![c] ?? "")); return m && !isUnit(m[1]!.trim().split(/\s+/).at(-1)!) ? m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1) : ""; } return "";
+}
 /** The unit written with the numbers, or over them, or on the file's own column, or beside the same numbers in the write-up. Null when they don't say, or don't agree. */
 export function unitThere(tr: Trace[][], own: Map<Cell, string>, cells: (Cell | null)[][], paper: Paper, column?: string): string | null {
   const most = (n: Map<string, number>, all: number): string | null => { const top = [...n].sort((a, b) => b[1] - a[1])[0]; return top && top[1] * 2 > all ? top[0] : null; }, plain = (u: string) => unitIn(u)?.unit ?? normaliseUnit(u), add = (n: Map<string, number>, u: string) => n.set(plain(u), (n.get(plain(u)) ?? 0) + 1);
