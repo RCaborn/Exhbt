@@ -1,5 +1,6 @@
 import { READ_LIMITS, type Source } from "./recipe";
-import { attr, elements, openZip, TooBig, xmlText } from "./zip";
+import { attr, elements, openZip, TooBig, xmlText, type Zip } from "./zip";
+import { Refused, type Held } from "./files/bytes";
 import { squash } from "./num";
 import { textTables } from "./text-tables";
 import { dayShown, formatOf, numberShown } from "./shown";
@@ -31,6 +32,10 @@ export type RawTable = {
   comma?: boolean;
   /** Read back out of a graph, so the person must be asked "Is this your graph?" */
   confirm?: boolean;
+  /** Each column's short name in the file, "Q7_3", where the heading is the question itself. */
+  codes?: (string | undefined)[];
+  /** The answers of a coded column in the file's own order, "Strongly disagree" to "Strongly agree". */
+  order?: (string[] | undefined)[];
 };
 /** The cells of a file as the person sees them, before a heading was looked for: what the model is sent (paper.ts), and where a number it copied is looked for (copied.ts). */
 export type Grid = {
@@ -69,9 +74,10 @@ export async function readFile(f: InFile): Promise<ReadFile> {
   const out: ReadFile = { name: f.name, tables: [], text: "", prose: "", problems: [], grids: [] };
   try {
     const e = ext(f.name);
-    if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "docx" && e !== "pdf") throw new TooBig(f.name);
+    if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "xlsm" && e !== "docx" && e !== "pdf" && e !== "pptx") throw new TooBig(f.name);
     if (e === "csv" || e === "tsv") out.tables.push(...readCsv(decode(f.bytes), f.name, out.grids));
-    else if (e === "xlsx" || e === "xlsm") await readSheets(f, out);
+    else if (e === "xlsx" || e === "xlsm") await readOffice(f, out, await readSheets(f, out));
+    else if (e === "pptx") await readOffice(f, out, await openZip(f.bytes));
     else if (e === "ipynb") readNotebook(decode(f.bytes), f.name, out);
     else if (e === "json") readJson(decode(f.bytes), f.name, out);
     else if (e === "pdf") await readPdf(f, out);
@@ -80,7 +86,7 @@ export async function readFile(f: InFile): Promise<ReadFile> {
     else out.text = decode(f.bytes);
   } catch (err) {
     out.tables = []; out.grids = [];
-    out.problems.push(err instanceof TooBig ? `${f.name} is too big to read here. Save the sheet you need as a CSV and add that.` : `We couldn't read ${f.name}.`);
+    out.problems.push(err instanceof Refused ? err.message.replace("%", () => f.name) : err instanceof TooBig ? `${f.name} is too big to read here. Save the sheet you need as a CSV and add that.` : `We couldn't read ${f.name}.`);
   }
   if (out.text) {
     const t = textTables(out.text, f.name); out.tables.push(...t.tables); out.prose = t.prose;
@@ -167,7 +173,24 @@ export function headed(grid: string[][], from: Source, o: { comma?: boolean; mor
 const colOf = (ref: string) => { let n = 0; for (const c of ref) { const k = c.charCodeAt(0) - 64; if (k < 1 || k > 26) break; n = n * 26 + k; } return n - 1; };
 const DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47]);
 
-async function readSheets(f: InFile, out: ReadFile) {
+/** The charts and slides of an Office file. Nothing that goes wrong in one takes away what was read before it. */
+async function readOffice(f: InFile, out: ReadFile, zip: Zip) {
+  if (!zip.names.some((n) => /^(?:word|ppt|xl)\/(?:charts|slides|embeddings)\//.test(n))) return;
+  const { readOffice: read } = await import("./files/office");
+  const got = await read(zip, f.name, out.tables, async (name, bytes) => { const inner: ReadFile = { name, tables: [], text: "", prose: "", problems: [], grids: [] }; try { await readSheets({ name, bytes }, inner); } catch { return []; } return inner.tables; });
+  if (got.text) out.text = got.text;
+  hold(out, "doc-table", got.slides); hold(out, "sheet", got.charts);
+}
+/** Tables another reader found, put beside the rest, with their cells as the person sees them. */
+function hold(out: ReadFile, kind: Source["kind"], held: Held) {
+  out.problems.push(...held.problems);
+  for (const t of held.tables) {
+    if (!t.rows.length) continue; const { part: whole, ...rest } = t, part = whole?.slice(0, 40), from: Source = { kind, file: out.name, ...(part ? { part } : {}) };
+    out.tables.push({ ...rest, from }); out.grids!.push({ name: part ? `${out.name}, ${part}` : out.name, from, cells: [t.head, ...t.rows.slice(0, GRID_ROWS - 1)], at: Array.from({ length: Math.min(GRID_ROWS, t.rows.length + 1) }, (_, k) => k + 1), n: (t.more ?? t.rows.length) + 1, ...(t.caption ? { caption: t.caption } : {}) });
+  }
+}
+
+async function readSheets(f: InFile, out: ReadFile): Promise<Zip> {
   const zip = await openZip(f.bytes);
   const shared: string[] = [];
   for (const si of elements(await zip.text("xl/sharedStrings.xml"), "si")) { let s = ""; for (const t of elements(si.body, "t")) s += xmlText(t.body); shared.push(s); }
@@ -209,6 +232,7 @@ async function readSheets(f: InFile, out: ReadFile) {
     if (kept.length) out.grids!.push({ name: open.length > 1 ? `${f.name}, sheet "${s.name}"` : f.name, from: { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, cells: seen, at: kept.slice(0, GRID_ROWS).map((x) => at[x.i]!), n: kept.length + more, ...(kept.length > GRID_ROWS && kept.length <= LAID_ROWS ? { rest: { cells: kept.slice(GRID_ROWS).map((x) => x.r), at: kept.slice(GRID_ROWS).map((x) => at[x.i]!) } } : {}),
       merged: merges.slice(0, 200).flatMap((q) => { const r = ends(q.r0, q.r1); return r ? [{ r0: r[0], r1: r[1], c0: q.c0, c1: q.c1 }] : []; }) });
   }
+  return zip;
 }
 
 function cellText(c: { attrs: string; body: string }, shared: string[], isDate: boolean[], from1904: boolean): string {
@@ -338,7 +362,7 @@ export function htmlTables(html: string): string[][][] {
 }
 
 async function readDocx(f: InFile, out: ReadFile) {
-  await openZip(f.bytes); // the caps on a zip, before anything opens it whole
+  const zip = await openZip(f.bytes); // the caps on a zip, before anything opens it whole
   const mammoth = await import("mammoth");
   const buf = f.bytes.buffer.slice(f.bytes.byteOffset, f.bytes.byteOffset + f.bytes.byteLength) as ArrayBuffer;
   // The browser build takes arrayBuffer, the Node build takes buffer; each ignores the other.
@@ -347,6 +371,7 @@ async function readDocx(f: InFile, out: ReadFile) {
   const html = (await mammoth.convertToHtml(input)).value;
   htmlTables(html).forEach((t, i) => out.tables.push(...headed(t, { kind: "doc-table", file: f.name, part: `table ${i + 1}` })));
   htmlGrids(html).forEach((t, i) => out.grids!.push({ name: `${f.name}, table ${i + 1}`, from: { kind: "doc-table", file: f.name, part: `table ${i + 1}` }, cells: t.cells, at: t.cells.map((_, k) => k + 1), n: t.cells.length, ...(t.merged.length ? { merged: t.merged } : {}) }));
+  await readOffice(f, out, zip);
 }
 
 /* ---------------- PDF ---------------- */

@@ -14,27 +14,30 @@ function entryCount(b: Uint8Array): number | null {
 
 export class TooBig extends Error {}
 
-export async function openZip(bytes: Uint8Array): Promise<{ names: string[]; text: (name: string, cap?: number) => Promise<string> }> {
+export type Zip = { names: string[]; text: (name: string, cap?: number) => Promise<string>; /** A part as it is, such as the sheet kept behind a chart. */ bytes: (name: string, cap?: number) => Promise<Uint8Array> };
+export async function openZip(bytes: Uint8Array): Promise<Zip> {
   const n = entryCount(bytes);
   if (n === null || n > READ_LIMITS.zipEntries) throw new TooBig("This file holds more parts than a real one does.");
   const zip = await JSZip.loadAsync(bytes);
+  const parts = (name: string, cap: number) => {
+    const e = zip.file(name);
+    if (!e) return Promise.resolve([]);
+    const said = (e as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize;
+    if (typeof said === "number" && said > cap) return Promise.reject(new TooBig(name));
+    return new Promise<Uint8Array[]>((resolve, reject) => {
+      const got: Uint8Array[] = [];
+      let size = 0, over = false;
+      const s = (e as unknown as { internalStream: (t: "uint8array") => { on: (e: string, f: (c: Uint8Array) => void) => void; pause: () => void; resume: () => void } }).internalStream("uint8array");
+      s.on("data", (c) => { if (over) return; size += c.length; if (size > cap) { over = true; s.pause(); reject(new TooBig(name)); return; } got.push(c); });
+      s.on("error", () => reject(new Error("unreadable")));
+      s.on("end", () => { if (!over) resolve(got); });
+      s.resume();
+    });
+  };
   return {
     names: Object.keys(zip.files),
-    text: async (name, cap = READ_LIMITS.sheetBytes) => {
-      const e = zip.file(name);
-      if (!e) return "";
-      const said = (e as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize;
-      if (typeof said === "number" && said > cap) throw new TooBig(name);
-      return new Promise<string>((resolve, reject) => {
-        const parts: Uint8Array[] = [];
-        let size = 0, over = false;
-        const s = (e as unknown as { internalStream: (t: "uint8array") => { on: (e: string, f: (c: Uint8Array) => void) => void; pause: () => void; resume: () => void } }).internalStream("uint8array");
-        s.on("data", (c) => { if (over) return; size += c.length; if (size > cap) { over = true; s.pause(); reject(new TooBig(name)); return; } parts.push(c); });
-        s.on("error", () => reject(new Error("unreadable")));
-        s.on("end", () => { if (over) return; const dec = new TextDecoder("utf-8"); let out = ""; for (const c of parts) out += dec.decode(c, { stream: true }); resolve(out + dec.decode()); });
-        s.resume();
-      });
-    },
+    text: async (name, cap = READ_LIMITS.sheetBytes) => { const dec = new TextDecoder("utf-8"); let out = ""; for (const c of await parts(name, cap)) out += dec.decode(c, { stream: true }); return out + dec.decode(); },
+    bytes: async (name, cap = READ_LIMITS.sheetBytes) => { const got = await parts(name, cap), out = new Uint8Array(got.reduce((a, c) => a + c.length, 0)); let at = 0; for (const c of got) { out.set(c, at); at += c.length; } return out; },
   };
 }
 
