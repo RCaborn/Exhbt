@@ -70,7 +70,7 @@ function column(name: string, cells: (Cell | null)[], unit?: string): Column {
 
 /** Names a slice can be written with: all different, none a word the recipe keeps for itself, none that a value is called too, and none that a value might hold after "and". */
 function callable(want: string[], values: string[]): string[] {
-  const out: string[] = [], held = values.map((v) => v.toLowerCase()); for (const w of want) { const base = squash(w).replace(/[=<>!]+/g, " ") || "Value"; let n = /^(?:row|rows|scale)$/.test(base) ? cap(base) : base; for (let k = 2; out.some((o) => o.toLowerCase() === n.toLowerCase()) || held.some((v) => v === n.toLowerCase() || v.includes(` and ${n.toLowerCase()}`)); k++) n = `${base} (${k})`; out.push(n); } return out;
+  const out: string[] = [], held = values.map((v) => v.toLowerCase()); for (const w of want) { const base = squash(w).replace(/[=<>!]+/g, " ") || "Value"; let n = /^(?:row|rows|scale|lead)$/.test(base) ? cap(base) : base; for (let k = 2; out.some((o) => o.toLowerCase() === n.toLowerCase()) || held.some((v) => v === n.toLowerCase() || v.includes(` and ${n.toLowerCase()}`)); k++) n = `${base} (${k})`; out.push(n); } return out;
 }
 /** "Pupils who gave no answer in six lessons": the measure's own words, where they say what is counted and of whom. Nothing where they don't, and the drawing puts the two names side by side. */
 function counted(p: Copied): string {
@@ -80,7 +80,7 @@ function counted(p: Copied): string {
 const LENGTH = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(\.\d{1,3})?$/, OCLOCK = /\bo'?clock\b|\btime of (?:day|night)|\b(?:sun|moon)(?:rise|set)\b|\b(?:bed|wak\w*|arriv\w*|start|finish) ?time/i;
 /** What the scale counts in, as a reader says it: 13:08 is minutes and seconds, 7:42 with an hour in it hours and minutes, and 22:41 a time of day. */
 export function tailSaid(p: Copied): string | undefined {
-  const c = p.rows.flatMap((r) => r.cells.flatMap((q) => (q ? [q.text.trim()] : []))); /* "5h 12m" at every number says what it is in. A line has a scale beside it, and that has to say. */ if (p.tail && c.length && (p.kind === "dots" || p.kind === "pairs") && c.every((t) => SPOKEN.test(t))) return undefined; if (!p.tail || !c.length || !c.every((t) => LENGTH.test(t))) return p.tail;
+  const c = p.rows.flatMap((r) => r.cells.flatMap((q) => (q ? [q.text.trim()] : []))); /* "5h 12m" at every number says what it is in. A line has a scale beside it, and that has to say. */ if (p.tail && c.length && (p.kind === "dots" || p.kind === "pairs" || p.kind === "sides") && c.every((t) => SPOKEN.test(t))) return undefined; if (!p.tail || !c.length || !c.every((t) => LENGTH.test(t))) return p.tail;
   /* "Finish time" over 1:39:05 is how long the race took: a clock shows no seconds. */ return OCLOCK.test(p.measure) && !c.some((t) => LENGTH.exec(t)![3]) ? "24-hour clock" : c.some((t) => LENGTH.exec(t)![3]) ? "hours, minutes and seconds" : p.tail === "hours" ? "hours and minutes" : "minutes and seconds";
 }
 /** "07:20.4" for a row of seven minutes reads as a time of day: a length loses its leading nought. A time of day keeps it. */
@@ -103,6 +103,17 @@ export function laid(p: Copied): Laid {
 }
 /** The unit a part or a whole says it is in: "Spent (£)" is £. "Under 7 hours" counts people and says none. */
 const amountIn = (head = ""): string | undefined => { const u = /(?:[([]\s*|,\s+)(?:in )?([^()[\],]{1,12}?)\s*[)\]]?$/.exec(head)?.[1] ?? ""; return isUnit(u) && normaliseUnit(u) !== "%" ? normaliseUnit(u) : undefined; };
+/** What the numbers count, where the measure's own words say: "Pupils by answers given", "Number of books". One of them, and more than one. */
+export function thingsIn(measure: string): [string, string] | null {
+  const w = /^(?:(?:the )?(?:number|count|total) of )?((?:[a-z-]+ )?(?:[a-z]+s|people|children|men|women))(?=$|,| \(| (?:by|who|that|which|in|with|at|per|giving|given|from|on|for|out|each|asked|taken|sent|sold|read|made)\b)/i.exec(squash(measure))?.[1]?.toLowerCase(); if (!w || /\b(?:shares?|hours?|minutes?|seconds?|marks|points|scores?|pounds|costs?|percentages?|litres?|metres?|results?|sales|earnings|its?|this|always|news|class|less)$/.test(w)) return null;
+  const one: Record<string, string> = { people: "person", children: "child", men: "man", women: "woman" }, last = w.split(" ").at(-1)!, s = one[last] ?? (/ies$/.test(last) ? last.replace(/ies$/, "y") : /(?:ch|sh|x|ss)es$/.test(last) ? last.slice(0, -2) : last.slice(0, -1)); return [w.replace(/\S+$/, s), w];
+}
+/** The parts a whole is told by: those the answer picked, else those its title names, else the largest of them. */
+export function leadOf(p: Copied): string[] {
+  const here = p.across.map((a) => a.name), given = [...(p.lead ?? []), ...p.strong].filter((n) => here.includes(n)); if (given.length) return [...new Set(p.lead?.some((n) => here.includes(n)) ? p.lead.filter((n) => here.includes(n)) : given)].slice(0, 8);
+  const told = here.filter((n) => new RegExp(`(?<![A-Za-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "i").test(p.title)); if (told.length && told.length < here.length) return told.slice(0, 8);
+  const sum = (j: number) => p.rows.reduce((n, r) => n + (r.cells[j]?.v ?? 0), 0); return [here[here.map((_, j) => j).sort((a, b) => sum(b) - sum(a))[0] ?? 0]!];
+}
 function built(p: Copied): Laid {
   const names = p.rows.map((r) => r.name), across = p.across.map((a) => a.name), cells = p.rows.map((r) => r.cells), at = (j: number) => cells.map((r) => r[j] ?? null), M = p.measure || "Value", tail = tailSaid(p), u = afterNumber(p), axis = tail ? `${M}, ${tail}` : M, who = cap(p.rowIs || "Name"), count = p.rowIs ? { row: p.rowIs, ...(p.rowsAre ? { rows: p.rowsAre } : {}) } : {}, flip = /^(?:star|place)$/.test(sortOf(p.unit ?? p.tail, M) ?? "") || moreBelow(p) ? { flip: true } : {};
   const group = (name: string, levels = names): Column => ({ name, type: "group", levels, v: levels.map((_, i) => i) });
@@ -126,11 +137,16 @@ function built(p: Copied): Laid {
     const [by, m] = callable([p.acrossName || "When", axis], across) as [string, string], c = column(m, cells[0]!, u);
     return { recipe: base({ form: "marks", small: "names", y: [m], by, names: { [by]: cap(p.acrossName || "When"), [m]: scaled([c], axis), row: "", rows: "" }, ...flip }), data: { rows: 2, cols: [group(by, across), c] }, where: (s) => `${by} = ${across[s.j]}`, col: () => m, by };
   }
-  if (p.kind === "pairs" || p.kind === "lines" && across.length === 2) {
+  // One row for each part of each whole. The rows are the wholes and `across` their parts.
+  if (p.kind === "whole") {
+    const [by, x, m] = callable([who, cap(p.acrossName || "Part"), axis], [...names, ...across]) as [string, string, string], rows = names.flatMap((_, i) => across.flatMap((_, j) => (cells[i]![j] ? [{ i, j }] : []))), c = column(m, rows.map((r) => cells[r.i]![r.j]!), u), of = thingsIn(M), scale = scaled([c], axis).replace(/,\s*(?:count|number|total)$/i, "");
+    return { recipe: base({ form: "whole", x, y: [m], by, lead: leadOf(p), names: { [by]: p.rowIs ? who : "", [x]: p.acrossName || "Part", [m]: scale, row: of?.[0] ?? "", rows: of?.[1] ?? "" } }), data: { rows: rows.length, cols: [{ ...group(by), v: rows.map((r) => r.i) }, { ...group(x, across), v: rows.map((r) => r.j) }, c] }, where: (s) => `${by} = ${names[s.i]} and ${x} = ${across[s.j]}`, col: () => m, by };
+  }
+  if (p.kind === "pairs" || p.kind === "sides" || p.kind === "lines" && across.length === 2) {
     const [by, a, b] = callable([who, across[0]!, across[1]!], names) as [string, string, string], one = [column(a, at(0), u), column(b, at(1), u)];
     // One scale, so one way of printing: where either side has pence, both say their own unit.
     const both = u && one.some((c) => !c.unit) ? one.map(({ unit: _, ...c }, j) => ({ ...c, say: at(j).map((x) => (x ? sayOf(x, null, u, true) : "")) })) : one;
-    return { recipe: base({ form: "marks", small: "pair", y: [a, b], by, names: { [by]: who, [a]: across[0]!, [b]: across[1]!, scale: scaled(both, axis) }, ...flip }), data: { rows: names.length, cols: [group(by), ...both] }, where: (s, alone) => `${by} = ${names[s.i]}${alone && cells[s.i]?.[s.j] ? ` and ${s.j ? b : a} = ${cells[s.i]![s.j]!.v}` : ""}`, col: (j) => (j ? b : a), by };
+    return { recipe: base({ form: "marks", small: p.kind === "sides" ? "sides" : "pair", y: [a, b], by, names: { [by]: who, [a]: across[0]!, [b]: across[1]!, scale: scaled(both, axis) }, ...flip }), data: { rows: names.length, cols: [group(by), ...both] }, where: (s, alone) => `${by} = ${names[s.i]}${alone && cells[s.i]?.[s.j] ? ` and ${s.j ? b : a} = ${cells[s.i]![s.j]!.v}` : ""}`, col: (j) => (j ? b : a), by };
   }
   if (p.kind === "lines" && across.length > 2) {
     const [by, x, m] = callable([who, p.acrossName || "When", axis], [...names, ...across]) as [string, string, string], rows = names.flatMap((_, i) => across.map((_, j) => ({ i, j }))), stand = p.across.map((a) => a.at), c = column(m, rows.map((r) => cells[r.i]![r.j] ?? null), u);

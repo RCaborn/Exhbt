@@ -48,7 +48,7 @@ export const GRAPH_CSS = `
 .gx-s-deep{--c:color-mix(in oklab,${v("--g-soft")} 82%,${v("--g-strong")})}
 .gx-m{fill:none;stroke:var(--c);stroke-width:var(--w)}
 .gx-dot{stroke-linecap:round}.gx-block{stroke-linecap:square;stroke-width:calc(var(--w)*.86)}
-.gx-fill{fill:var(--c)}.gx-under{--c:${v("--g-ground")};stroke:var(--c)}
+.gx-fill{fill:var(--c)}.gx-dash{fill:var(--c);stroke:var(--c);stroke-width:2.2px;stroke-linejoin:round}.gx-under{--c:${v("--g-ground")};stroke:var(--c)}
 .gx-l{fill:none;stroke:${v("--g-ink")};stroke-width:${v("--g-hair")};stroke-linecap:${v("--g-cap")};stroke-linejoin:round}
 .gx-grid{stroke:${v("--g-grid")}}
 .gx-tick,.gx-axis{stroke:${v("--g-faint")}}
