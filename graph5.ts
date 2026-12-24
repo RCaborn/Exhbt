@@ -3,7 +3,7 @@ import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { cellKey, copied, unclocked, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "./draw";
-import { titled } from "./headline";
+import { spotOf, titled } from "./headline";
 import { laid, lengthSaid, tailSaid } from "./laid";
 import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./look5";
 import { measured } from "./measure";
@@ -13,11 +13,12 @@ import { deep, fromFile } from "./every";
 import { mend } from "./mend";
 import { paperOf, planOf as sent, type Paper } from "./paper";
 import { plain } from "./plain";
-import type { Copied, Drawn } from "./plan";
+import type { Behind, Copied, Drawn } from "./plan";
 import type { InFile } from "./read";
 import { about } from "./likeness";
 import { readAll, type Material } from "./read-all";
 import { PLOT_LIMITS, RecipeSchema } from "./recipe";
+import { against, runOf } from "./runs";
 
 /**
  * Round five from end to end.
@@ -136,6 +137,15 @@ function righted(p: Copied, look: Looked, misses: Misses, marked: string[]): Cop
   return q;
 }
 
+/** The words were read against the copied rows already, and against every step in runs.ts. */
+const TOLD: Seen = { answer: "true", wrong: "", better: "" };
+/** The whole run the copied numbers are two or more points of, or nothing where the file holds none, or where the title isn't true of all of it. */
+function wholeRun(p: Copied, r: Checked["recipe"], b: Behind | null, material: Material, paper: Paper, misses: Misses): Checked | undefined {
+  const { run, why } = runOf(p, b, material, paper), no = (what: string) => { misses.push({ id: "run", what }); return undefined; }; if (!run) return no(`no run: ${why}`);
+  const at = run.p.note ? spotOf(run.p) : null, words = r.origin === "code" ? null : against(run, run.p.title, paper) ?? (at ? against(run, run.p.note!.text, paper, at) : null); if (words) return no(`the run isn't drawn: ${words}`);
+  const g = plain(run.p, paper, { ...(r.origin === "code" ? {} : { title: TOLD }), note: TOLD, tested: TOLD }, run.given); return stands(spelt(g, run.p), misses, "the run");
+}
+
 /** Everything about one project's graph. `second` is the model's answer to the one follow-up, when there was one, and `looked` the second look's, when it was made. */
 export function graphOf(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
   const misses: Misses = [], none = (questions: string[] = [FOUND_ASK]): Drawn => ({ show: "none", questions, misses });
@@ -171,6 +181,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   const b = safe(misses, "the search", () => behind(p!, material), null); if (b?.above) p = above(p);
   const rows = safe(misses, "the rows", () => plain(p!, paper, look), null), flat = stands(rows && spelt(rows, p), misses, "the rows"); if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
   const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every && spelt(d.every, p), misses, "every reading") : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
+  // Two points of a run were copied and the file holds the whole of it: the lines are drawn first, and the copied rows stay behind them.
+  const line = flat ? safe(misses, "the run", () => wholeRun(worded(p!, rows!), rows!.recipe, b, material, paper, misses), undefined) : undefined;
   if (!flat && !every) return own();
 
   // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
@@ -188,5 +200,6 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     // The rows are right and the title is code's own, so nobody has said yet what they show.
     ...(rows?.recipe.origin === "code" ? [{ at: "", q: TITLE_ASK }] : []),
   ].flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : [])).slice(0, PLOT_LIMITS.questions);
+  if (line) return { every: line, plain: flat!, show: "every", ...(b ? { behind: b } : {}), questions, ...(doubted && questions.includes(doubted) ? { first: doubted } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
   return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" && !untold || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, ...(doubted && questions.includes(doubted) ? { first: doubted } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
 }

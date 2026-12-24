@@ -42,10 +42,12 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const inTitle = r.facts.filter((q) => ["value", "min", "max"].includes(q.kind) && q.id !== f?.id && `${r.title} ${r.note ?? ""}`.includes(`{${q.id}}`) && (told || f?.kind === "value")).flatMap((q) => rowsOf(g, q)).slice(0, told ? 4 : f && r.title.includes(`{${f.id}}`) ? 1 : 2), sets = [...inTitle, ...rowsOf(g, f)], hotRows = new Set(sets.flat());
   const overall = !told?.length && many && !!by && r.facts.some((q) => q.kind === "mean" && q.where) && (f?.kind === "mean" || (ends(f) && g.fact(f!.parts![0])?.kind === "mean"));
   const named = f?.cols.includes(r.by ?? "") || by ? [...new Set(sets.map((q) => (q.length ? lvl(q[0]!) : -1)))].filter((k) => k >= 0) : [], noted = g.noted(), notedLine = noted ? every.find((l) => (noted.col ? l.col === noted.col : true) && l.at.some((q) => noted.rows.includes(q.i)))?.k : undefined;
-  const lead = overall || !many ? -1 : by ? named.at(-1) ?? notedLine ?? -1 : r.strong === "" ? -1 : f && r.y.includes(f.cols[0]!) ? r.y.indexOf(f.cols[0]!) : notedLine ?? 1, leads = told ? told : lead >= 0 ? [lead] : [], second = leads.length !== 1 || !many ? -1 : named.length === 2 ? named.find((k) => k !== leads[0])! : !by && !told ? 1 - leads[0]! : -1;
+  const lead = overall || !many ? -1 : by ? named.at(-1) ?? notedLine ?? -1 : r.strong === "" ? -1 : f && r.y.includes(f.cols[0]!) ? r.y.indexOf(f.cols[0]!) : notedLine ?? 1, leads = told ? told : lead >= 0 ? [lead] : [], second = leads.length !== 1 || !many ? -1 : r.steps && lines.length === 2 ? lines.find((l) => l.k !== leads[0])?.k ?? -1 : named.length === 2 ? named.find((k) => k !== leads[0])! : !by && !told ? 1 - leads[0]! : -1;
   const alone = !!behind && !many, shade = (k: number): "strong" | "soft" | "quiet" => (!many ? "soft" : leads.includes(k) ? "strong" : k === second ? "soft" : overall || leads.length ? "quiet" : "soft");
 
   const full = lines.flatMap((l) => l.at.filter((q): q is Spot => q.v !== null)), spot = new Set<number>(overall ? [] : one(full, hotRows, f, g, sign)), noteRow = noted ? full.find((q) => noted.rows.includes(q.i))?.i : undefined; if (noteRow !== undefined && !overall) spot.add(noteRow);
+  // More steps are drawn than the write-up gave. The ones it gave are marked and have their number, and no other has.
+  const given = r.steps && !behind ? new Set(r.steps.flatMap((id) => rowsOf(g, g.fact(id) ?? undefined).flat())) : null; if (given) for (const q of full) if (given.has(q.i)) spot.add(q.i);
   const flat = g.lines().map((v) => v * (sign < 0 ? Math.sign(v) || 1 : 1)), levels = r.guide?.axis === "x" ? [] : flat, across = r.guide?.kind === "level" && r.guide.axis === "x" ? place(g, xc, X, steps, flat.at(-1)) : null;
   const vals = [...full.map((q) => q.v), ...levels, ...(behind?.readings ?? []).map((q) => q.v * sign)], measured = full.filter((q) => !/^[<\u2264]/.test(g.col(col(lvlOf(q.i)))?.say?.[q.i] ?? "")).map((q) => q.v), /* Ten times more a step suits a line that itself climbs so far. Small groups under a large one are no reason to flatten the large one's fall. */ steep = lines.filter((l) => !leads.length || leads.includes(l.k)).some((l) => { const v = l.at.flatMap((q) => (q.v !== null && q.v > 0 ? [q.v] : [])); return v.length > 1 && Math.max(...v) > 30 * Math.min(...v); }), L = logs(g, steep && wide([...measured, ...levels]) || r.log ? vals : [1], xc.levels && !xc.at ? xc.levels.map((t) => Number(t.replace(/,/g, "")) || 0) : steps), mult = grows(g, xc.levels && !xc.at ? xc.levels.map((t) => Number(t.replace(/,/g, "")) || 0) : steps), logX = L.x && steps[0]! > 0 && (!xc.levels || !!xc.at);
   const own = L.y || r.flip || sign < 0 ? null : ownEnds(g.title(r.y[0]!), vals), below = !!r.flip && vals.every((v) => v <= 0), geo = own ? { lo: own[0], hi: own[1], cut: false, ticks: endTicks(own).filter((_, i, l) => l.length < 7 || !(i % 2)) } : shape(vals, L.y, s, !!r.flip && !below, !!r.flip && PLACES.test(g.name(r.y[0]!))), lab = labels(xc, steps, g);
@@ -58,7 +60,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const bareUnit = !!measure && lettered(y0.unit) && (!!by || r.y.length < 2 || g.col(r.y[1]!)?.unit === y0.unit), text = (q: Spot, k: number, spoken = false) => g.print(col(k), q.i, bareUnit && !spoken), /* A number printed large has its unit beside it. One no larger than its neighbours reads as they do. */ loud = (q: Spot, k: number) => text(q, k, brief(y0.unit) && !s.mute), lineOf = (i: number) => every.find((l) => l.at.some((q) => q.i === i))!;
   const words = noteWords(g), noteAt = overall ? undefined : full.find((q) => q.i === noteRow) ?? (r.noteOn ? undefined : full.filter((q) => spot.has(q.i)).at(-1));
   // "Stayed within the limit up to cost 11": the number at cost 11 is the proof, so it is printed there on the line the title is about.
-  if (!overall) for (const x of stepsSaid(g.words(r.title), lab, steps, g.name(r.x!), xc.unit).slice(0, 2)) for (const q of full) if (q.x === x && (!many || leads.includes(lvlOf(q.i)))) spot.add(q.i);
+  if (!overall && !given) for (const x of stepsSaid(g.words(r.title), lab, steps, g.name(r.x!), xc.unit).slice(0, 2)) for (const q of full) if (q.x === x && (!many || leads.includes(lvlOf(q.i)))) spot.add(q.i);
 
   /**
    * Draws it, or says it can't be drawn this way. `up` and `down` are extra room over and under the line for the note, and `noted1` asks
@@ -69,8 +71,8 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     const last = steps.at(-1)!, lastOf = (l: Ln) => l.at.filter((q): q is Spot => q.v !== null).at(-1)!, meanAt = overall && f ? (ends(f) ? f.parts!.map((id) => g.fact(id)!) : [f]).map((q) => ({ q, j: steps.findIndex((v) => match(g.data, q.where)?.some((m, i) => m && X[i] === v)), t: bareUnit && !(brief(y0.unit) && !s.mute) ? bared(q.text, y0.unit) : q.text.includes(y0.unit ?? "\u0000") || !y0.unit ? q.text : unit(q.text, y0.unit) })).filter((q) => q.j >= 0) : [];
     // A strong line's last number stands with its name. So does a marked number at a line's end.
     // Where nobody is picked out, two lines both have it, and where one is, the other has its own in the size of its name, so the gap between them can be read off. So do up to five lines of averages.
-    const level1 = many && !leads.length && !overall && !spot.size && lines.length < 6, small1 = (l: Ln) => (!overall && (lines.length === 2 || behind && lines.length < 6 && (leads.length || lines.length > 2)) ? text(lastOf(l), l.k) : undefined);
-    const endNumber = (l: Ln): string | undefined => { const q = lastOf(l); return told?.includes(l.k) || (level1 && lines.length === 2) || (spot.has(q.i) && q.x === last && (by || leads.includes(l.k))) ? loud(q, l.k) : undefined; };
+    const level1 = many && !leads.length && !overall && !spot.size && lines.length < 6, small1 = (l: Ln) => (!overall && !given && (lines.length === 2 || behind && lines.length < 6 && (leads.length || lines.length > 2)) ? text(lastOf(l), l.k) : undefined);
+    const endNumber = (l: Ln): string | undefined => { const q = lastOf(l); return !given && told?.includes(l.k) || (level1 && lines.length === 2) || (spot.has(q.i) && q.x === last && (by || leads.includes(l.k))) ? loud(q, l.k) : undefined; };
     const widest = s.phone ? Math.min(104, s.w * 0.3) : 170, bold = (k: number) => shade(k) !== "quiet" && !(behind && level1 && lines.length > 2);
     let tags: Tag[] = [], nameW = 0, limitName: string[] = [];
     if (endName) {
@@ -120,7 +122,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     if (geo.lo < 0 && geo.hi > 0 && !L.y) { const v = y(0); s.line("ground", `M${r1(left)} ${r1(v)}H${r1(right)}`, "gx-axis"); }
     if (geo.cut && below) s.said.push("The scale stops below zero"); if (geo.cut && !r.flip) s.said.push(startsAt(geo.lo, yt, (t) => unit(t, y0.unit)));
     timesSaid(s, L.y, !L.y && mult > 1 ? mult : 0, !!r.flip);
-    const end = stepAxis(s, x, lab, steps, foot, left, right, new Set(full.filter((q) => spot.has(q.i)).map((q) => q.x)));
+    const end = stepAxis(s, x, lab, steps, foot, left, right, new Set(full.filter((q) => spot.has(q.i)).map((q) => q.x)), !!given);
     hold();
     let upTo = right;
     // Readings at the same value step sideways in their own column, so every one shows.
@@ -140,7 +142,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     const mids = overall ? steps.map((v): Pt => [x(v), y(mean(full.filter((q) => q.x === v).map((q) => q.v)))]) : []; if (overall) { s.line("groups", path(mids), "gx-run gx-s-strong gx-span"); s.marks("groups", "strong", mids, rad * 1.1, { halo: true }); mids.forEach((b, j) => { if (j) held(s, mids[j - 1]!, b); }); }
     const H = pts.filter((q) => spot.has(q.i));
     if (f?.kind === "past" && H[0]) { const v = g.value(f.against)?.value; if (v !== undefined) s.line("finding", `M${r1(H[0].p[0])} ${r1(y(v * (sign < 0 ? Math.sign(v) || 1 : 1)))}V${r1(H[0].p[1])}`, "gx-run gx-s-strong gx-span"); }
-    if (!alone) s.marks("finding", "strong", H.map((q) => q.p), rad * 1.3, { halo: true });
+    if (!alone) for (const sh of given && leads.length ? (["quiet", "soft", "strong"] as const) : (["strong"] as const)) { const l = given && leads.length ? H.filter((q) => shade(q.k) === sh) : H; if (l.length) s.marks("finding", sh, l.map((q) => q.p), rad * 1.3, { halo: true }); }
     const hits = () => { const lead1 = leads[0] ?? (many ? -1 : lines[0]?.k ?? -1), first = pts.map((_, j) => j).sort((a, b) => Number(spot.has(pts[b]!.i)) - Number(spot.has(pts[a]!.i)) || Number(pts[b]!.k === lead1) - Number(pts[a]!.k === lead1) || pts[a]!.k - pts[b]!.k || pts[a]!.x - pts[b]!.x); s.hits = { x: [...pts.map((q) => q.p[0]), ...dots.map((d) => d.p[0])], y: [...pts.map((q) => q.p[1]), ...dots.map((d) => d.p[1])], shade: [...pts.map((q) => (spot.has(q.i) ? "strong" as const : shade(q.k))), ...dots.map((d) => (dark(d.q) ? "strong" as const : many ? shade(d.q.k) : "soft" as const))], steps: first, read: (j) => { const d = dots[j - pts.length]; if (d) return behind!.read(d.q.i, dark(d.q) ? "strong" : many ? shade(d.q.k) : "soft"); const q = pts[j]!, l = lines.find((v) => v.k === q.k)!, when = lab.all[steps.indexOf(q.x)]!; return { title: text(q, q.k, true), rows: [{ ...(many ? { shade: shade(q.k) as Shade } : {}), text: [behind ? cap(behind.word.replace(/s$/, "")) : "", l.name, xc.type === "date" || (xc.levels && !/^[\d.,]+$/.test(when)) ? when : `${short(g.name(r.x!))} ${unit(when, xc.unit && !short(g.name(r.x!)).toLowerCase().includes(xc.unit.toLowerCase()) && !lab.years ? xc.unit : undefined)}`].filter(Boolean).join(", ") }] }; } }; };
     const level = (upTo: number) => { for (const [j, v] of flats.entries()) s.line("guides", `M${r1(left)} ${r1(v)}H${r1(j === flats.length - 1 ? upTo : right)}`, "gx-guide"); };
     if (!s.words) { level(right); if (px !== null) s.line("guides", `M${r1(px)} ${r1(top)}V${r1(foot)}`, "gx-guide"); s.h = Math.max(s.h, end + 2); hits(); return true; }
@@ -163,10 +165,10 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     }
     level(upTo);
     // The numbers picked out, each at its own point.
-    if (!printed) for (const q of H.filter((h) => !ended(h)).sort((a, b) => Number(b.i === noteAt?.i) - Number(a.i === noteAt?.i)).slice(0, 5)) {
-      const t = text(q, q.k), num: Line = { text: loud(q, q.k), size: big, weight: "f" }, mine = plainNote && q.i === noteAt?.i, light = mine ? lighter(words, t) : words, has = mine && light === words && saysNumber(words, q.v, t);
+    if (!printed) for (const q of H.filter((h) => !ended(h)).sort((a, b) => Number(b.i === noteAt?.i) - Number(a.i === noteAt?.i)).slice(0, given ? 8 : 5)) {
+      const t = text(q, q.k), small2: Line = { text: t, size: s.tag, weight: "b" }, num: Line = given && leads.length && !leads.includes(q.k) ? small2 : { text: loud(q, q.k), size: big, weight: "f" }, mine = plainNote && q.i === noteAt?.i, light = mine ? lighter(words, t) : words, has = mine && light === words && saysNumber(words, q.v, t);
       if (mine) { const v = [s.phone ? 130 : 190, s.phone ? 180 : 270, s.phone ? 100 : 130].map((m) => [...(has ? [] : [num]), ...wrapN(m, light)]); if (beside(v, q, { ...near, far: (s.phone ? 70 : 110) + reach, prefer: away(q) })) { said = true; continue; } if (!s.last) { s.want = 20; s.asks++; } }
-      const alone1 = beside([[num]], q, { ...near, prefer: away(q), others: rivals(q) }) ?? (s.last ? s.callout("finding", [[num]], { x: q.p[0], y: q.p[1], r: ring }, box, { near: 4, far: 120, only: !!behind, prefer: away(q) }) : null);
+      const alone1 = (given && num !== small2 ? beside([[num]], q, { ...near, far: 14, prefer: away(q), others: rivals(q) }) ?? beside([[small2]], q, { ...near, far: 30, prefer: away(q), others: rivals(q) }) : null) ?? beside([[num]], q, { ...near, prefer: away(q), others: rivals(q) }) ?? (s.last ? s.callout("finding", [[num]], { x: q.p[0], y: q.p[1], r: ring }, box, { near: 4, far: 120, only: !!behind, prefer: away(q) }) : null);
       if (alone1 && mine && s.last && flank(s, alone1, big, light, left + 3, right)) said = true;
       if (!alone1) { if (!s.last) { s.want = 20; s.asks++; } else if (!(mine && has)) { const own = mine && !saidTwice(g); loose.push(`${lineOf(q.i).name ? `${lineOf(q.i).name}, ` : ""}${lab.say(q.x)}: ${text(q, q.k, true)}${own ? `. ${cap(light)}` : ""}`); if (own) said = true; } }
     }
@@ -190,7 +192,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     hits(); return true;
   };
   // The note stands with its point's own number where a little more room over or under the line lets it.
-  const few = s.words && !behind && !many && full.length <= (s.phone ? 8 : 11) && !L.y, stands = !!words && !!noteAt && !(r.noteOn && noteRow === undefined);
+  const few = s.words && !behind && !given && !many && full.length <= (s.phone ? 8 : 11) && !L.y, stands = !!words && !!noteAt && !(r.noteOn && noteRow === undefined);
   if (few && ((stands && ROOM.some(([up, down]) => draw(true, up, down, true))) || draw(true))) return; draw(false);
 }
 const ROOM = [[0, 0], [20, 0], [40, 0], [0, 34], [0, 56], [20, 56]] as const;
@@ -224,7 +226,7 @@ function labels(xc: NonNullable<ReturnType<Graph["col"]>>, steps: number[], g: G
   return { all: tidy, years: years || asYear, name: one || year || (show || asYear ? "" : bare || /[\d(]/.test(full) ? full : ""), say: (x) => { const t = raw[steps.indexOf(x)] ?? ""; return whenSaid(t, n, xc.unit); } };
 }
 /** The steps along the bottom, each under its own tick: all of them on one line or two where they fit. Else the last, the first and the ones the finding is about (`marked`) have theirs before any other, and every second, third or fourth between them where there is room. */
-function stepAxis(s: Scene, x: (v: number) => number, lab: Labels, steps: number[], foot: number, left: number, right: number, marked: ReadonlySet<number>): number {
+function stepAxis(s: Scene, x: (v: number) => number, lab: Labels, steps: number[], foot: number, left: number, right: number, marked: ReadonlySet<number>, /** The marked ones come before the last and the first. */ before = false): number {
   const z = tickSize(s), gap = 4, y = foot + gap + 7, w = (t: string) => s.m(t, z, "r");
   if (steps.length <= 30) s.line("ground", steps.map((v) => `M${r1(x(v))} ${r1(foot + gap)}v5`).join(""), "gx-tick");
   const at = (v: number, wide1: number) => Math.max(wide1 / 2, Math.min(s.w - EDGE - wide1 / 2, x(v))), fits = (ks: number[], rows: (k: number) => string[]) => { let reach = -Infinity; for (const k of ks) { const l = rows(k), m = Math.max(...l.map(w)), c = at(steps[k]!, m); if (c - m / 2 < reach + (/\S\s+\S/.test(l[0]!) ? 13 : 8)) return false; reach = c + m / 2; } return true; };
@@ -232,7 +234,7 @@ function stepAxis(s: Scene, x: (v: number) => number, lab: Labels, steps: number
   let ks: number[] = [], rows = (k: number) => [lab.all[k]!];
   if (s.words) {
     const spans = steps.length > 7 && lab.all.every((t) => /\d\s*(?:to|-|\u2013)\s*\d/.test(t)); if (fits(all, rows)) ks = all; else if (steps.length <= 12 && !spans && all.every((k) => cut(k).length <= (/\d.*\d/.test(lab.all[k]!) ? 2 : 3) && cut(k).every((t) => w(t) <= slot - 7)) && fits(all, cut)) { ks = all; rows = cut; }
-    else { const even = [2, 3, 4, 5, 6, 8, 10, 12, 20, 30, 50].map(each).find((q) => q.length > 1 && fits(q, rows)) ?? []; for (const i of [all.at(-1)!, all[0]!, ...all.filter((k) => marked.has(steps[k]!)), ...even]) if (!ks.includes(i)) { const more = [...ks, i].sort((a, b) => a - b); if (fits(more, rows)) ks = more; } }
+    else { const even = [2, 3, 4, 5, 6, 8, 10, 12, 20, 30, 50].map(each).find((q) => q.length > 1 && fits(q, rows)) ?? []; for (const i of [...(before ? all.filter((k) => marked.has(steps[k]!)) : []), all.at(-1)!, all[0]!, ...all.filter((k) => marked.has(steps[k]!)), ...even]) if (!ks.includes(i)) { const more = [...ks, i].sort((a, b) => a - b); if (fits(more, rows)) ks = more; } }
   }
   let low = y; for (const k of ks) { const l = rows(k), m = Math.max(...l.map(w)), c = at(steps[k]!, m); s.write("ground", l.map((text) => ({ text, size: z, tone: "muted" as const, tick: true })), c, y, "middle"); low = Math.max(low, y + l.length * z * LEAD); }
   if (s.words && lab.name) { const n = wrap(lab.name, s.w - EDGE, z, "r", s.m), wide1 = Math.max(...n.map(w)), end = Math.max(right, Math.min(s.w - EDGE, wide1)); s.write("ground", n.map((text) => ({ text, size: z, tone: "muted" as const })), end, low + 3, "end"); return low + 3 + n.length * z * LEAD; }
