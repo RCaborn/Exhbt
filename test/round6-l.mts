@@ -279,4 +279,21 @@ for (const [what, says, want] of [
   is(`11 ${says.some((t) => !/^\d{1,2}[ /]/.test(t)) && says.some((t) => /^\d{1,2} /.test(t)) ? "must" : "must not"}: ${what}`, says.every((_, i) => cell(col, i) === want[i]), says.map((_, i) => cell(col, i)).join(" | "));
 }
 
+/* ---------------- 9. steps that are each so many times the last ---------------- */
+const apart1 = (p: Pic) => { const x = [...new Set(dots(p).map((q) => Math.round(q[0])))].sort((a, b) => a - b), d = x.slice(1).map((v, i) => v - x[i]!); return { n: x.length, even: d.length > 0 && Math.max(...d) - Math.min(...d) <= 2 }; };
+for (const [what, o, says] of [
+  ["tens from nothing", lone("More feed grew more algae", "Algae, mg", "Feed, mg/l", "0|1|10|100", "2 5 9 17"), /each step after 1 is 10 times the last/],
+  ["tens from a tenth, and nothing", lone("Copper slowed the water fleas", "Heartbeats a minute", "Copper, mg/l", "0|0.1|1|10", "240 221 180 96"), /each step after 0\.1 is 10 times the last/],
+  ["doubles from nothing", lone("More salt meant fewer seeds up", "Seeds up", "Salt, g/l", "0|1|2|4|8|16|32", "20 20 19 16 11 5 1"), /each step after 1 doubles/],
+  ["fives from nothing", lone("Longer soaking softened the beans", "Force, N", "Soak, ml", "0|2|10|50|250", "40 36 28 19 12"), /each step after 2 is 5 times the last/],
+  ["doubles", lone("The code slowed as the list grew", "Run time, ms", "Rows", "1|2|4|8|16|32", "3 4 6 9 16 30"), /each step doubles/],
+] as [string, Case, RegExp][]) for (const p of all(await made(o))) { is(`9 must: ${what}: the steps stand evenly apart, at ${p.w}`, apart1(p).even && apart1(p).n === o.steps.length, of(p)); is(`9 must: ${what}: every step has its name, at ${p.w}`, o.steps.every((t) => p.words.some((q) => q.scale && q.t === t)), of(p)); is(`9 must: ${what}: the page says so, at ${p.w}`, says.test(p.said.join(" ")), `${p.said.join(" ")} ${of(p)}`); }
+for (const [what, o] of [
+  ["uneven days", lone("The mortar got harder", "Strength, MPa", "Days", "1|3|7|14|28", "4 9 15 20 24")],
+  ["1, 2, 4 and 8 have room as they are", lone("The dough rose for hours", "Height, cm", "Hours", "1|2|4|8", "4 6 9 11")],
+  ["nothing, then 1, 2 and 4", lone("More yeast made more froth", "Froth, cm", "Yeast, g", "0|1|2|4", "0 3 5 9")],
+  ["close steps that go up by adding", lone("Loans fell as fines rose", "Loans", "Fine, p", "0|5|10|100", "90 80 74 31")],
+  ["years", lone("The village shrank", "People", "Year", "1801|1811|1851|1901", "410 400 340 220")],
+] as [string, Case][]) for (const p of all(await made(o))) is(`9 must not: ${what}: the steps stay where their numbers put them, at ${p.w}`, !apart1(p).even && !/Along the bottom/.test(p.said.join(" ")), of(p));
+
 end();
