@@ -31,7 +31,7 @@ export const sizeOf = (u?: string): number | undefined => (u ? SIZES[u] : undefi
 /** "M" for "M" and "million", "bn" for "B", "bn" and "billion", "K" for "K" and "thousand". */
 export const sizeIn = (word: string): string | undefined => (/^(?:M|millions?)$/.test(word) ? "M" : /^(?:B|bn|billions?)$/i.test(word) && word !== "b" ? "bn" : /^(?:K|thousands?)$/.test(word) ? "K" : undefined);
 const PLAIN = ["%", "°C", "°", "deg", "degC", "K", "ppm", "ppb", "Hz", "kHz", "MHz", "Pa", "m/s", "m/s2", "km/h", "mph", "kg/m3", "g/cm3", "mol", "mM", "bpm", "dB", "$", "€", "£/hr", "GBP/hr", "kcal", "ml/kg/min", "mg/l", "mg/L", "g/l", "g/L", "lux", "wpm", "mmHg", "hPa", "°F", "rpm", "Nm", "s2/m", "s2", "m2", "m3", "mm2", "cm2", "cm3", "km2"];
-const KNOWN = new Set([...Object.keys(SIZED), ...PLAIN]);
+const KNOWN = new Set(["pM", "nM", "µM", "mM", "cm-1", ...Object.keys(SIZED), ...PLAIN]);
 /** One letter is a unit only where a unit is written: in brackets, after a slash, or right after a number. */
 const LOOSE = new Set([...KNOWN].filter((u) => u.length > 1 || u === "%" || u === "£" || u === "°" || u === "$" || u === "€"));
 
@@ -40,6 +40,8 @@ export function normaliseUnit(u: string): string {
   if (/^(percent|percentagepoints?|pct)$/i.test(t)) return "%";
   if (t === "degrees" || t === "deg" || t === "º") return "°";
   if (t === "degC" || t === "℃") return "°C";
+  if (t === "uM") return "µM";
+  if (t === "cm⁻1" || t === "cm⁻¹" || t === "1/cm") return "cm-1";
   if (t === "hrs") return "hr";
   if (/^(gbp|pounds?)$/i.test(t)) return "£";
   if (/^£(m|million|millions)$/i.test(t)) return "£m";
