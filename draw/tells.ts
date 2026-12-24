@@ -12,9 +12,11 @@ import { saysNumber, SPOKEN } from "./text";
 const alike = (a: Word, b: Word): boolean => (a.n !== undefined || b.n !== undefined ? a.n === b.n : sameWord(a, b) >= 0.85);
 /** Held against: "less than the netting", "compared with last year", "but not the Wick". What follows is no subject. */
 const AGAINST = /\b(?:than|against|versus|vs\.?|unlike|compared (?:with|to)|(?:instead|ahead) of|not)\s+(?:(?:to|in|on|at|for|by|with|the|a|an|our|my|its|their|those|other)\s+){0,3}$/i;
-/** Which of these lines the title names, each by a word that no other of them has: `first` is the one it names first, -1 where it names none, and `about` says of each whether it is more than what another is held against. Of two lines where only that one is named, the other is meant. */
-export function namedLines(title: string, names: readonly string[]): { first: number; about: boolean[] } {
-  const toks = [...title.matchAll(/\d[\d,]*(?:\.\d+)?|[\p{L}]+(?:['\u2019](?!s\b)[\p{L}]+)?/gu)].map((m) => ({ at: m.index, w: wordsOf(m[0]) })), W = names.map((n) => wordsOf(n).filter((w) => !w.small));
+/** "Other", "All others", "The rest", "Total": a row called that is named by nothing a title says, as "every other snack" and "all year" are about something else. */
+export const general = (name: string): boolean => /^(?:(?:the|all|both|of|and|others?|everything|everyone|else|rest|none|totals?)\b[\s,()/]*)+$/i.test(name.trim());
+/** Which of these lines the title names, each by a word that no other of them has: `first` is the one it names first, -1 where it names none, and `about` says of each whether it is more than what another is held against. Of two lines where only that one is named, the other is meant. `sure` are the ones the answer itself picks out: only of those may a word like "other" or "all" be the name. */
+export function namedLines(title: string, names: readonly string[], sure: readonly string[] = []): { first: number; about: boolean[] } {
+  const toks = [...title.matchAll(/\d[\d,]*(?:\.\d+)?|[\p{L}]+(?:['\u2019](?!s\b)[\p{L}]+)?/gu)].map((m) => ({ at: m.index, w: wordsOf(m[0]) })), W = names.map((n) => (general(n) && !sure.includes(n) ? [] : wordsOf(n).filter((w) => !w.small)));
   const at = W.map((mine, k): number[] => {
     const own = mine.filter((w) => !W.some((l, j) => j !== k && l.some((q) => alike(q, w)))), word = mine.find((w) => w.n === undefined);
     // "Day 1" is named by "day 1", and never by a 1 that counts something else.
@@ -23,7 +25,12 @@ export function namedLines(title: string, names: readonly string[]): { first: nu
     return toks.flatMap((t, i) => (hit[i] && !hit[i - 1] ? [t.at] : []));
   });
   const free = at.map((l) => l.find((i) => !AGAINST.test(title.slice(0, i))) ?? Infinity), first = Math.min(...free), about = free.map((i) => i < Infinity); if (first < Infinity) return { first: free.indexOf(first), about };
-  const rest = at.flatMap((l, k) => (l.length ? [] : [k])); return { first: names.length === 2 && rest.length === 1 ? rest[0]! : -1, about };
+  const rest = at.flatMap((l, k) => (l.length || general(names[k]!) && !sure.includes(names[k]!) ? [] : [k])); return { first: names.length === 2 && rest.length === 1 ? rest[0]! : -1, about };
+}
+
+/** Which of two lines the finding is about: the one the answer picks out, or, where it picks none or both, the one the title names first, or the one with the note. -1 where nothing says: then neither is the story. Both pictures of a project ask here, so they never pick different ones. */
+export function leadLine(title: string, names: readonly string[], strong: readonly string[], on?: string): number {
+  const own = names.flatMap((n, k) => (strong.includes(n) ? [k] : [])); if (own.length === 1) return own[0]!; const { first } = namedLines(title, names, strong); return first >= 0 ? first : on ? names.indexOf(on) : -1;
 }
 
 /* ---------------- how a line went ---------------- */
@@ -100,6 +107,46 @@ export function tellsOne(title: string, measure: string, v: readonly number[], o
   return LIMITED.test(title) || COUNTED.test(title) || MIDWAY.test(title) || (o.limit?.match(/\p{L}{4,}/gu) ?? []).some((w) => title.toLowerCase().includes(w.toLowerCase())) || onTheWay(title, steps) || onlyNames(title, [measure, ...(o.names ?? []), ...steps.slice(0, 1), ...steps.slice(-1)]) ? t : { ...t, run: true, way: 0 };
 }
 
+/* ---------------- the step a title is about ---------------- */
+
+const NOON = /^(?:12(?:[:.]00)?(?: ?(?:pm|noon|midday))|12[:.]00|noon|midday)$/i, MIDNIGHT = /^(?:0?0[:.]00|24[:.]00|12(?:[:.]00)? ?(?:am|midnight)|midnight)$/i, NTH = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"], esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** What one step is called where it is a word of another kind: "km1" is a kilometre. */
+const LONG: Record<string, string> = { km: "kilomet(?:re|er)", m: "met(?:re|er)", mi: "mile", hr: "hour", h: "hour", min: "minute", wk: "week", yr: "year" };
+/**
+ * The steps a title names by what the axis is called, by the clock or by their place: "at pH 7", "at a pH of 7", "at k = 5", "at noon", "the first
+ * kilometre", "ages 20 to 24". What a line starts from is named to say where it began, and is not what the title is about.
+ */
+export function stepsNamed(title: string, steps: readonly string[], axis: string): number[] {
+  const t = title.toLowerCase().replace(/[\u2013\u2014]/g, "-"), at = (re: string) => [...t.matchAll(new RegExp(re, "g"))].some((m) => !/\b(?:from|since|after|before|until|between|than|past|beyond) (?:(?:a|an|the|my|our) )?$/.test(t.slice(0, m.index)));
+  const name = axis.toLowerCase().replace(/[,(].*$/, "").trim(), own = /^[a-z]{1,2}$/.test(name) ? [name] : [], heads = steps.map((s) => /^([a-z]+)[\s.]*(?=\d)/i.exec(s.trim())?.[1]?.toLowerCase() ?? ""), stem = heads[0] && heads.every((h) => h === heads[0]) ? heads[0] : "", ages = /^(?:ages?|aged)\b/.test(name);
+  const words = [...new Set([stem, ...(name.split(/\s+/).length === 1 ? [name] : [])])].filter((w) => w && !/^(?:time|date|order|position)s?$/.test(w)).map((w) => LONG[w] ?? esc(w.replace(/s$/, "")));
+  return steps.flatMap((s, j) => {
+    const l = s.trim().toLowerCase().replace(/[\u2013\u2014]/g, "-"), n = l.replace(/^[a-z]+[\s.]*(?=\d)/, ""), range = /^(\d+) ?(?:-|to) ?(\d+)$/.exec(n), k = Number(n);
+    if (own.some((w) => /^-?\d/.test(n) && at(`(?<![a-z0-9])${w}(?: (?:of|is|was)|s)? ?(?:= ?)?${esc(n)}(?![\\d.,]*\\d)`))) return [j];
+    if (NOON.test(l) && at("\\b(?:noon|midday)\\b(?! and )") && !/\bafternoon\b/.test(l) || MIDNIGHT.test(l) && at("\\bmidnight\\b")) return [j];
+    if (range && (at(`\\b(?:${ages ? "ages?|aged" : words.join("|") || "-"})s? ${range[1]} ?(?:-|to) ?${range[2]}(?!\\d)`) || ages && at(`(?<!\\d)${range[1]} ?(?:-|to) ?${range[2]}[- ]year[- ]olds?\\b`))) return [j];
+    const place = !words.length ? "" : [Number.isInteger(k) && steps.every((o) => /\d$/.test(o)) ? NTH[k - 1] ?? "" : !stem ? "" : NTH[j] ?? "", j === steps.length - 1 ? "(?:(?:the|my|our|its|their|her|his) (?:very )?last|final)" : "", j === 0 ? "first" : ""].filter(Boolean).join("|");
+    return place && at(`\\b(?:${place}) (?:${words.join("|")})\\b`) ? [j] : [];
+  });
+}
+const RATE = /\b(?:speed|rate|pace|velocity|frequency|per)\b|\/(?:s|min|h|hr)\b/i, CLOCKED = /\b(?:times?|(?:milli)?seconds?|minutes?|hours?|duration|s|secs?|mins?|ms|hrs?)\b/i, FEWER = /\b(?:visit|people|person|passenger|customer|sale|order|trip|footfall|car|vehicle|loan|booking|journey|call|rider|user|noise|sound|decibel)|\bdB\b/i;
+/** What a superlative ranks, high and low, where the word alone doesn't say that it is the drawn measure: the hottest day is the top of a temperature and of nothing else. */
+const RANKED: [high: RegExp, low: RegExp, of: RegExp, not?: RegExp][] = [
+  [/\bslowest\b/i, /\b(?:fastest|quickest)\b/i, CLOCKED, RATE], [/\b(?:fastest|quickest)\b/i, /\bslowest\b/i, RATE], [/\blongest\b/i, /\bshortest\b/i, /\b(?:times?|lengths?|duration|distance|seconds?|minutes?|hours?|days?)\b/i, RATE], [/\b(?:hottest|warmest)\b/i, /\b(?:coldest|coolest)\b/i, /\btemp|\u00b0/i], [/\bwettest\b/i, /\bdriest\b/i, /\brain|\bmoisture/i],
+  [/\bheaviest\b/i, /\blightest\b/i, /\b(?:weight|mass|kg|g)\b/i], [/\btallest\b/i, /\bshortest\b/i, /\bheight/i], [/\b(?:dearest|most expensive)\b/i, /\b(?:cheapest|least expensive)\b/i, /\b(?:price|cost|fare|rent)/i], [/\bbusiest\b/i, /\bquietest\b/i, FEWER], [/\bloudest\b/i, /\bquietest\b/i, /\b(?:noise|sound|decibel|loudness)|\bdB\b/i]];
+const SUPER = /\b(?:highest|lowest|fewest|peak(?:s|ed)?|the (?:most|least)|(?:most|least)(?= (?:in|at|on|when|around|during|by|after|with|often|popular|common)\b|$)|best|worst|fastest|quickest|slowest|longest|shortest|hottest|warmest|coldest|coolest|wettest|driest|heaviest|lightest|tallest|dearest|cheapest|busiest|quietest|loudest|biggest|largest|smallest|strongest|weakest|steepest|sharpest)\b/i;
+/** "Not the fastest", "the second highest", "grew fastest", "the biggest drop", "the highest of the three", "the most accurate": something else than the top or the foot of this line. */
+const OTHER = /\b(?:not|never|no|neither|nearly|almost|second|third|next|\w+n['\u2019]t)\b|\b(?:gr[eo]w\w*|r[io]se\w*|f[ea]ll\w*|climb\w*|dropp?\w*|improv\w*|chang\w*|declin\w*)\b[^,;]*\b(?:fastest|quickest|slowest|most|least|sharpest|steepest)\b|\b(?:\w+est|most|least) (?:\w+ )?(?:rise|fall|drop|jump|change|growth|gain|loss|increase|decrease|decline)\b|\b(?:highest|lowest|most|least|best|worst) of (?:the|all|both|any)\b|\b(?:most|least) (?!expensive|popular|common)\w+(?:ate|ive|ful|al|ous|ant|ent|able|ible|ic|ing|ed|ult)\b/i;
+/**
+ * Where a title has a superlative: the step of the line's highest or lowest point, -1 where the words don't settle which that is, and null where they hold
+ * no superlative of a point at all. `v` are the line's numbers in order.
+ */
+export function topStep(title: string, measure: string, v: readonly (number | null)[]): number | null {
+  const t = title.replace(/\bat (?:the )?(?:least|most|best|worst)\b|\b(?:after|since|from|before|past|off)[ -](?:(?:its|the|their|a) )?(?:peak|highest|lowest)\b/gi, " ").trim(); if (!SUPER.test(t)) return null; if (OTHER.test(t)) return -1;
+  const ways = new Set<number>(); if (/\b(?:highest|peak(?:s|ed)?|most)\b(?! expensive)/i.test(t)) ways.add(1); if (/\b(?:lowest|fewest|least)\b(?! expensive)/i.test(t)) ways.add(-1); if (!ways.size) for (const [high, low, of, not] of RANKED) if (of.test(measure) && !not?.test(measure)) { if (high.test(t)) ways.add(1); if (low.test(t)) ways.add(-1); }
+  if (ways.size !== 1) return -1; const own = v.filter((x): x is number => x !== null), top = ways.has(1) ? Math.max(...own) : Math.min(...own); return own.filter((x) => x === top).length === 1 ? v.indexOf(top) : -1;
+}
+
 /* ---------------- a share of what there was ---------------- */
 
 const PARTS: [RegExp, number][] = [[/\bthree[- ]quarters\b/i, 3 / 4], [/\btwo[- ]thirds\b/i, 2 / 3], [/\bfour[- ]fifths\b/i, 4 / 5], [/\bthree[- ]fifths\b/i, 3 / 5], [/\btwo[- ]fifths\b/i, 2 / 5], [/\b(?:a|one)[- ]half\b|\bhalf\b/i, 1 / 2], [/\b(?:a|one)[- ]third\b/i, 1 / 3], [/\b(?:a|one)[- ]quarter\b/i, 1 / 4], [/\b(?:a|one)[- ]fifth\b/i, 1 / 5], [/\b(?:a|one)[- ]sixth\b/i, 1 / 6], [/\b(?:a|one)[- ]tenth\b/i, 1 / 10]];
@@ -127,6 +174,10 @@ export function shares(said: readonly { k: number; near: number }[], lines: read
   for (const [i, l] of lines.entries()) for (const o of lines.slice(i + 1)) for (const x of [l.at(-1)?.x, l[0]?.x]) { const p = l.find((q) => q.x === x)?.v, q = o.find((r) => r.x === x)?.v; if (p !== undefined && q !== undefined) pairs.push([p, q], [q, p]); }
   return pairs.some(([a, b]) => a > 0 && b > 0 && a !== b && said.some((s) => Math.abs(b / a - s.k) <= s.near));
 }
+/** A share of the number that shows on a scale from nothing: a third of it gone or more, or a third as much again. */
+export const large = (k: number): boolean => k < 0.673 || k > 1.327;
+/** Numbers told against a start that is called 100, "Rent, 2015 = 100". Its nothing is no amount of anything, and 100 is where everybody starts. */
+export const indexed = (name: string, lines: readonly (readonly number[])[], unit = ""): boolean => /\bind(?:ex(?! finger)|exed|ices)\b|=\s?100\b/i.test(name) || unit !== "%" && lines.length > 1 && lines.every((l) => l[0] === 100);
 /** Nothing on this scale is no amount of it: a temperature in °C, a year, a time of day, a pH. */
 export const noZero = (name: string, unit = ""): boolean => /^°|°[CF]\b|^(?:deg(?:rees?)? ?)?[CF]$/.test(unit.trim()) || /°[CF]\b|\bdegrees? (?:celsius|fahrenheit|c|f)\b|\btemperatures?\b(?!.*\b(?:rise|change|difference|gained|lost)\b)|\bp\.?H\b|^(?:(?:mean|median|average|typical) )?(?:year|date)\b|\b(?:year (?:of|when|in which|built|opened)|time of day|clock time|bedtime|start(?:ing)? time|finish(?:ing)? time|birth year|magnitude|decibels?|dB(?:A)?|rank|position|place)\b/i.test(name) || /^(?:dB|pH)/.test(unit.trim());
 
@@ -206,7 +257,7 @@ export function worked(title: string, pairs: readonly Both[], o: { /** What the 
 
 type Span = { a: number; b: number; from: string; to: string };
 /** `next`: how much later than the end of one step the next one starts when nothing is missing: a year or a week, nothing where they share it, or three days over a weekend. */
-type Spans = { l: Span[]; next: number; ages?: boolean };
+type Spans = { l: Span[]; next: number; ages?: boolean; /** After step `i` comes a holiday, and nothing is missing there. */ off?: (i: number) => boolean };
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], DASH = "\\s?(?:-|\\u2013|\\u2014|to)\\s?";
 /**
  * What each step along the bottom covers, where every one is a stretch of whole years, months, days, weeks or ages, so that where one ends and the next
@@ -222,6 +273,10 @@ function spans(steps: readonly string[], axis: string): Spans | null {
   const year = (s: string) => Number(s) >= 1000 && Number(s) <= 2100, whole = (a: number, b: number, from = String(a), to = String(b)): Span => ({ a, b, from, to });
   const years = read((s, i) => { const m = new RegExp(`^(\\d{4})${DASH}(\\d{4}|\\d{2})$`, "i").exec(s), open = i === last ? /^(?:from |since )?(\d{4})(?: ?(?:\+|on|onwards?|and (?:after|later)))$/i.exec(s) ?? /^(?:from|since) (\d{4})$/i.exec(s) : null, early = !i ? /^(?:before|up to|until) (\d{4})$/i.exec(s) : null; if (open && year(open[1]!)) return whole(Number(open[1]), 9999); if (early && year(early[1]!)) return whole(0, Number(early[1]) - (/^before/i.test(s) ? 1 : 0)); if (!m || !year(m[1]!)) return null; const a = Number(m[1]), b = m[2]!.length === 2 ? Number(`${m[1]!.slice(0, 2)}${m[2]}`) : Number(m[2]); return year(String(b)) && b > a ? whole(a, b) : null; });
   if (years) return rising(years) ? { l: years, next: met(years) } : null;
+  // "1970s, 1980s" and "Q1, Q2", "Q3 2022", "2022 Q3".
+  const tens = read((s) => { const m = /^(?:the )?(\d{3}0)s$/i.exec(s); return m && year(m[1]!) ? whole(Number(m[1]), Number(m[1]) + 9, `the ${m[1]}s`, `the ${m[1]}s`) : null; }); if (tens) return rising(tens) ? { l: tens, next: 1 } : null;
+  const fours = read((s) => { const m = /^Q([1-4])(?:,? (\d{4}))?$/i.exec(s) ?? /^(\d{4}),? Q([1-4])$/i.exec(s); if (!m) return null; const [q, y] = /^Q/i.test(s) ? [Number(m[1]), m[2] ? Number(m[2]) : 0] : [Number(m[2]), Number(m[1])]; return whole(y * 4 + q, y * 4 + q, s, s); });
+  if (fours) { const bare = t.every((s) => /^Q\d$/i.test(s)); if (bare) for (const [i, s] of fours.entries()) while (i && s.a <= fours[i - 1]!.a) { s.a += 4; s.b += 4; } if (!bare && !t.every((s) => /\d{4}/.test(s))) return null; const first = fours[0]!.a - 1; for (const s of fours) { s.a -= first; s.b -= first; } return rising(fours) && (!bare || fours.at(-1)!.b <= 4) ? { l: fours, next: 1 } : null; }
   // "Jan–Mar", "Oct–Dec 2023", "1–7 May", "28 Apr–4 May 2024", "May 1–7": whole months or whole days, where one end may leave to the other what they share.
   const month = (t: string) => MONTHS.indexOf(t.slice(0, 3).toLowerCase()), name = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?", nth = "(\\d{1,2})(?:st|nd|rd|th)?";
   const end = (t: string) => { const m = new RegExp(`^(?:${nth}(?: ${name})?|${name}(?: ${nth})?)(?:,? (\\d{4}))?$`, "i").exec(t.trim()), d = m?.[1] ?? m?.[4], n = m?.[2] ?? m?.[3]; return m ? { d: d ? Number(d) : null, m: n ? month(n) : null, y: m[5] ? Number(m[5]) : null } : null; };
@@ -232,7 +287,9 @@ function spans(steps: readonly string[], axis: string): Spans | null {
     const l = dated.map((x): Span => ({ a: at(x.y1, x.m1, x.d1), b: at(x.y2, x.m2, x.d2), from: said(x.y1, x.m1, x.d1), to: said(x.y2, x.m2, x.d2) })); if (bare) for (const [i, s] of l.entries()) { while (i && s.a <= l[i - 1]!.a) { s.a += turn; s.b += turn; } if (s.b < s.a) s.b += turn; }
     const first = l[0]!.a - 1; for (const s of l) { s.a -= first; s.b -= first; }
     // A school or a working week leaves out its weekend every time, and nothing is missing there.
-    const least = Math.min(...l.slice(1).map((s, i) => s.a - l[i]!.b)); return rising(l) && (!bare || l.at(-1)!.b - l[0]!.a < turn) ? { l, next: days && least > 1 && least <= 3 ? least : 1 } : null;
+    const least = Math.min(...l.slice(1).map((s, i) => s.a - l[i]!.b)); // School is shut in August, and for a week or two between half terms.
+    const long = l.map((s) => s.b - s.a + 1), off = (i: number) => { const [x, y] = [dated[i]!, dated[i + 1]!], gap = l[i + 1]!.a - l[i]!.b - 1; return y.m1 === 8 && (x.m2 === 6 || x.m2 === 5 && days) && gap <= (days ? 75 : 1) || days && gap <= 17 && [long[i]!, long[i + 1]!].every((n) => n >= 26 && n <= 64); };
+    return rising(l) && (!bare || l.at(-1)!.b - l[0]!.a < turn) ? { l, next: days && least > 1 && least <= 3 ? least : 1, off } : null;
   }
   // "Weeks 1–4", "18–24" under "Age". A number of anything that isn't counted in whole ones could go on between them.
   if (!counted) return null; const label = counted === "age" ? "" : `${counted} `, nums = read((s, i) => { const m = new RegExp(`^(?:[a-z]+ )?(\\d{1,3})${DASH}(\\d{1,3})(?: ?[a-z]+)?$`, "i").exec(s), open = i === last ? /^(?:[a-z]+ )?(\d{1,3})(?: ?\+|(?: [a-z]+)? (?:and|or) (?:over|older|above|more|later|after))$/i.exec(s) : null, early = !i ? /^(?:under|below) (\d{1,3})$/i.exec(s) : null; return open ? whole(Number(open[1]), 9999, `${label}${open[1]}`) : early ? whole(0, Number(early[1]) - 1, "", `${label}${Number(early[1]) - 1}`) : m && Number(m[2]) > Number(m[1]) ? whole(Number(m[1]), Number(m[2]), `${label}${Number(m[1])}`, `${label}${Number(m[2])}`) : null; });
@@ -240,9 +297,10 @@ function spans(steps: readonly string[], axis: string): Spans | null {
 }
 /**
  * The places along the bottom where one step ends and the next starts later than it should: between 1643 and 1660, between week 8 and week 13.
+ * Steps that are apart because someone chose them so leave no gap: one is told only where most of the steps join, or one does and one doesn't, and never for ages.
  * `at` is the middle of each step's own time, where every one has an end, so that a missing one can take the room it would have had.
  */
 export function holes(steps: readonly string[], axis: string): { list: { after: number; from: string; to: string }[]; at: number[] | null } {
-  const t = spans(steps, axis), list = t ? t.l.flatMap((s, i) => { const n = t.l[i + 1]; return n && n.a > s.b + t.next ? [{ after: i, from: t.ages && t.next ? `the ages of ${s.to}` : s.to, to: n.from }] : []; }) : [];
+  const t = spans(steps, axis), apart = t && !t.ages ? t.l.flatMap((s, i) => { const n = t.l[i + 1]; return n && n.a > s.b + Math.max(1, t.next) && !t.off?.(i) ? [{ after: i, from: s.to, to: n.from }] : []; }) : [], joined = steps.length - 1 - apart.length, list = joined > apart.length || joined === 1 && apart.length === 1 ? apart : [];
   return { list, at: t && t.l.every((s) => s.a > 0 && s.b < 9999) ? t.l.map((s) => (s.a + s.b) / 2) : null };
 }

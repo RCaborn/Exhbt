@@ -162,8 +162,8 @@ export const TICKS = new RegExp(`^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines
 const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
 /** How many steps the lines under a graph can be cut by. */
 export const CUTS = DROPS.length + 1;
-/** The lines under a graph with `few` steps taken out: first what the marks are, and that a scale goes up by times, are said shortly, then DROPS go, a kind at a time. The page and the script that redraws it both ask here. */
-export const fewer = (lines: readonly string[], few: number): string[] => lines.map((t) => (few > 0 ? t.replace(/^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/, (_, w: string, n: string) => `95% lie left of ${w.toLowerCase()} ${n}`).replace(/^The scale is logarithmic(?=\.?$)/, "Log scale").replace(/^(Each grid line is) 10 times the one (?:above|below)(?=\.?$)/, "$1 \u00d710").replace(THEIR, "$1").replace(/^(The (?:upright )?scale starts at .+), not zero(?=\.?$)/, "$1") : t)).filter((t) => !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, ""))));
+/** The lines under a graph with `few` steps taken out: first what the marks are, and that a scale goes up by times, are said shortly, then DROPS go, a kind at a time. The page and the script that redraws it both ask here. `keep` are the ones a drawing can't be read without, where a scale starts when the picture has no scale: they are said shortly and never go. */
+export const fewer = (lines: readonly string[], few: number, keep: readonly string[] = []): string[] => lines.map((t) => ({ t, stays: keep.some((k) => t.startsWith(k)) })).map(({ t, stays }) => ({ stays, t: few > 0 ? t.replace(/^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/, (_, w: string, n: string) => `95% lie left of ${w.toLowerCase()} ${n}`).replace(/^The scale is logarithmic(?=\.?$)/, "Log scale").replace(/^(Each grid line is) 10 times the one (?:above|below)(?=\.?$)/, "$1 \u00d710").replace(THEIR, "$1").replace(/^(The (?:upright )?scale starts at .+), not zero(?=\.?$)/, "$1") : t })).filter(({ t, stays }) => stays || !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, "")))).map((q) => q.t);
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) => s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
 
@@ -231,13 +231,17 @@ export function date(d: number, show: DateShow): string {
 export const cutAt = (d: number, on: readonly (number | null)[]): string => { const show = dateShow(on); return date(d, (show === "time" || show === "moment") && d % 1 === 0 && !(d >= NO_DAY && d <= NO_DAY + 2) ? "day" : show); };
 export const month = (m: number) => MONTHS[m];
 
+/** A date as finely as it was typed: "1902" and "March 2024" are not the first day of either. */
+export function dated(col: PlotData["cols"][number], i: number): string {
+  const said = col.say?.[i]?.trim() ?? "", show = dateShow(col.v ?? []), d = col.v![i]!; return show === "day" && (/^\d{4}$/.test(said) && said === date(d, "year") || new RegExp(`^${MONTHS[day(d).getUTCMonth()]!.slice(0, 3)}[a-z]*\\.? \\d{4}$`, "i").test(said) && said.endsWith(date(d, "year"))) ? said : date(d, show);
+}
 /** One cell as the file wrote it. */
 export function cell(col: PlotData["cols"][number], i: number, name?: string): string {
   if (col.levels) { const k = col.v?.[i]; return k === null || k === undefined ? "no value" : col.levels[k].replace(/_+/g, " "); }
   if (col.text) return col.text[i] ?? "";
   const raw = col.v?.[i];
   if (raw === null || raw === undefined) return "no value";
-  if (col.type === "date") return date(raw, dateShow(col.v ?? []));
+  if (col.type === "date") return dated(col, i);
   if (asYears(col, col.v ?? [])) return String(raw);
   const text = unit(number(raw / 10 ** (col.dp ?? 0), col.dp ?? 0), col.unit);
   return col.type === "order" && name ? `${name} ${text}` : text;

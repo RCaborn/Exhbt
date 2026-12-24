@@ -9,6 +9,7 @@ import { brief, fill } from "./draw/text";
 import { laid, lengthText, moreBelow, tailSaid } from "./laid";
 import { afterNumber } from "./measure";
 import { partSaid } from "./draw/parts";
+import { leadLine } from "./draw/tells";
 import { match } from "./draw/slice";
 import { factsOf, whereOf, type Cond, type F } from "./facts";
 import { kin, stretches, wordsOf } from "./likeness";
@@ -364,8 +365,8 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
     const levels = q.t.cols.find((x) => x.name === (q.v.by ?? (q.v.form === "shares" && !q.v.stage ? q.v.x : undefined)))?.levels, named = c.strong.flatMap((n) => { const f = row(n) >= 0 ? cell(row(n), last) : undefined, l = f?.conds.find((x) => levels?.includes(x.value))?.value; return l ? [l] : []; });
     // Lines over their readings: were they all alike, nobody could tell whose dot is whose. One stands out: the one the title names first, or the note's own, and of two lines always one.
     if (levels) {
-      const lines = q.v.form === "cloud", two1 = lines && levels.length === 2, own = noted?.conds.find((x) => levels.includes(x.value))?.value, at1 = (n: string) => { const k = c.title.toLowerCase().indexOf(n.toLowerCase()); return k < 0 ? 1e9 : k; }, first1 = two1 ? [...named].sort((x, y) => at1(x) - at1(y))[0] : own && named.includes(own) ? own : named[0];
-      if (named.length === 2 && !two1) r.strongs = named; r.strong = first1 ?? (lines ? own : undefined) ?? (two1 ? levels[1]! : "");
+      const lines = q.v.form === "cloud", two1 = lines && levels.length === 2, own = noted?.conds.find((x) => levels.includes(x.value))?.value, lead2 = two1 ? leadLine(c.title, c.rows.map((x) => x.name), c.strong, c.note?.on) : -1, levelOf = (i: number) => cell(i, last)?.conds.find((x) => levels.includes(x.value))?.value, both2 = two1 && lead2 < 0 ? [0, 1].flatMap((i) => levelOf(i) ?? []) : [], first1 = two1 ? (lead2 < 0 ? undefined : levelOf(lead2)) : own && named.includes(own) ? own : named[0];
+      /* Neither of two is the story, and neither is drawn as if it were. */ if (both2.length === 2) r.strongs = both2; else { if (named.length === 2 && !two1) r.strongs = named; r.strong = first1 ?? (lines ? own : undefined) ?? (two1 ? levels[1]! : ""); }
     }
   } else { const sets = q.t.cols.find((x) => x.name === q.v.by)?.levels ?? [], own = c.strong.filter((n) => sets.includes(n)); if (own.length === 1) r.strong = own[0]!; else if (own.length === 2 && sets.length > 2) r.strongs = own; }
   if (aside) r.note = `{${aside.id}} ${q.aside!.text}`; else if (gap) r.note = c.note ? pick.note : undefined; else if (c.note && !(noted ?? end)) delete r.note; else if (!c.note) delete r.note; if (r.note === undefined) delete r.note;

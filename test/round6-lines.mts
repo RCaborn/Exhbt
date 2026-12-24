@@ -157,15 +157,16 @@ const from = (p: Pic): number => {
   return said ? Number(said.replace(/,/g, "")) : p.said.some((t) => /starts above zero/.test(t)) ? Math.min(...s) : s.length > 2 ? Math.min(...s) : 0;
 };
 for (const [what, o] of [
-  ["a share in numbers", { title: "Open jars lost 12% of their honey's water in a month", measure: "Water in the honey, g", rowIs: "jar", steps: ["0", "1", "2", "3", "4"], rows: { Sealed: "75 74.8 74.5 74.4 74.1", Open: "75 72.6 70.1 68.2 66" }, strong: ["Open"] }],
   ["a third", { title: "Hens laid a third less by December", measure: "Eggs a day", rowIs: "flock", steps: ["Aug", "Sep", "Oct", "Nov", "Dec"], across: "Month", rows: { "Red hens": "90 84 77 68 60", "White hens": "71 70 68 69 67" }, strong: ["Red hens"] }],
   ["halved", { title: "Trips by car halved in five years", measure: "Trips by car", rowIs: "street", steps: YEARS, across: "Year", rows: { "Mill Street": "820 741 655 530 410", "Park Road": "760 755 770 748 751" }, strong: ["Mill Street"] }],
   ["doubled", { title: "The wet bed's worms doubled in six weeks", measure: "Worms in a spadeful", rowIs: "bed", steps: ["1", "2", "3", "4", "5", "6"], rows: { "Wet bed": "51 58 70 83 94 102", "Dry bed": "49 50 52 51 53 52" }, strong: ["Wet bed"] }],
-  ["a quarter, in the note", { title: "Lamp A faded faster than lamp B", measure: "Light, lux", rowIs: "lamp", steps: ["0", "100", "200", "300"], across: "Hours lit", rows: { "Lamp A": "400 371 334 300", "Lamp B": "398 392 389 381" }, strong: ["Lamp A"], note: ["Down by a quarter after 300 hours", "Lamp A", "300"] }],
-  ["a line on its own that fell by a fifth", { title: "Tyre pressure fell by a fifth in six weeks", measure: "Pressure, kPa", rowIs: "tyre", steps: ["0", "1", "2", "3", "4", "5", "6"], rows: { Pressure: "250 243 235 226 217 208 200" } }],
   ["40% up", { title: "Footfall went up 40% once the path was lit", measure: "People a night", rowIs: "path", steps: ["1", "2", "3", "4", "5"], rows: { "Lit path": "100 104 121 133 140", "Dark path": "98 97 99 96 98" }, strong: ["Lit path"] }],
 ] as [string, Case][]) for (const p of both(await made(o))) is(`4 must: ${what}: the scale is from zero, at ${p.w}`, from(p) === 0 && !p.said.some((t) => /starts/.test(t)), `${from(p)} ${of(p)}`);
 for (const [what, o] of [
+  // Round 6c: from nothing nobody could see a share this small, so the scale stays cut and the picture says so.
+  ["a share in numbers", { title: "Open jars lost 12% of their honey's water in a month", measure: "Water in the honey, g", rowIs: "jar", steps: ["0", "1", "2", "3", "4"], rows: { Sealed: "75 74.8 74.5 74.4 74.1", Open: "75 72.6 70.1 68.2 66" }, strong: ["Open"] }],
+  ["a quarter, in the note", { title: "Lamp A faded faster than lamp B", measure: "Light, lux", rowIs: "lamp", steps: ["0", "100", "200", "300"], across: "Hours lit", rows: { "Lamp A": "400 371 334 300", "Lamp B": "398 392 389 381" }, strong: ["Lamp A"], note: ["Down by a quarter after 300 hours", "Lamp A", "300"] }],
+  ["a line on its own that fell by a fifth", { title: "Tyre pressure fell by a fifth in six weeks", measure: "Pressure, kPa", rowIs: "tyre", steps: ["0", "1", "2", "3", "4", "5", "6"], rows: { Pressure: "250 243 235 226 217 208 200" } }],
   ["no share in the words", { title: "Open jars lost water faster than sealed ones", measure: "Water in the honey, g", rowIs: "jar", steps: ["0", "1", "2", "3", "4"], rows: { Sealed: "75 74.8 74.5 74.4 74.1", Open: "75 72.6 70.1 68.2 66" }, strong: ["Open"] }],
   ["degrees Celsius", { title: "The shed's temperature dropped by a third overnight", measure: "Temperature, °C", rowIs: "room", steps: ["1", "2", "3", "4"], across: "Hour", rows: { Shed: "18 16 14 12", House: "20 19.5 19 18.6" }, strong: ["Shed"] }],
   ["half of the people, and not half as much", { title: "Half the class typed faster every week", measure: "Words a minute", rowIs: "group", steps: ["1", "2", "3", "4", "5"], rows: { Drills: "41 43 46 48 50", "No drills": "42 42 43 43 44" }, strong: ["Drills"] }],
@@ -181,7 +182,6 @@ for (const [what, o, says] of [
   ["years, written in full", parish(["1801 to 1810", "1811 to 1820", "1831 to 1840", "1841 to 1850"]), /between 1820 and 1831\b/],
   ["school years", parish(["2015/16", "2016/17", "2017/18", "2020/21", "2021/22"]), /between 2017\/18 and 2020\/21/],
   ["weeks", parish(["Weeks 1–4", "Weeks 5–8", "Weeks 13–16", "Weeks 17–20"]), /between weeks? 8 and (?:week )?13\b/i],
-  ["ages", parish(["18–24", "25–34", "45–54", "55–64"], { across: "Age", title: "Older people reported fewer farm fires" }), /between (?:ages |the ages of )?34 and 45\b/],
   ["quarters of a year", parish(["Jan–Mar", "Apr–Jun", "Oct–Dec"]), /between June? and Oct(?:ober)?\b/],
   ["days of a month", parish(["1–7 May", "8–14 May", "22–28 May", "29 May–4 June"], { across: "Dates" }), /between 14 May and 22 May\b/],
   ["school weeks, with a holiday between", parish(["6–10 May", "13–17 May", "3–7 June", "10–14 June"], { across: "Dates" }), /between 17 May and 3 June\b/],
@@ -211,6 +211,8 @@ for (const [what, o] of [
   ["money", parish(["£0 to £99", "£150 to £299", "£300 to £499"], { across: "Rent" })],
   ["single years", parish(["1650", "1680", "1730", "1760"], { across: "Year" })],
   ["two years or one school year, nobody can say", parish(["2011–12", "2013–14", "2015–16"])],
+  // Ages are picked on purpose as often as not (ROUND6C, mend 6), so none is ever called missing.
+  ["ages picked apart", parish(["18–24", "25–34", "45–54", "55–64"], { across: "Age", title: "Older people reported fewer farm fires" })],
   ["an open last age", parish(["18–24", "25–34", "35–44", "45 and over"], { across: "Age", title: "Older people reported fewer farm fires" })],
   ["school years that follow on", parish(["2015/16", "2016/17", "2017/18", "2018/19"])],
 ] as [string, Case][]) for (const p of both(await made(o))) is(`5 must not: ${what}, at ${p.w}`, !p.lines.some((l) => l.dashed) && !/between|nothing/i.test(p.said.join(" ")), of(p));

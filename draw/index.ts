@@ -4,7 +4,7 @@ import { fronted, noteWhole, saidTwice } from "./kit";
 import { stepsOf } from "./order";
 import { marksOf, readLook, type Look, type Marks } from "./look";
 import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
-import { asYears, date, dateShow, esc, guess, number, plural, READINGS, saysNumber, unit, type Measure } from "./text";
+import { cell, asYears, date, dateShow, esc, guess, number, plural, READINGS, saysNumber, unit, type Measure } from "./text";
 import { averaged } from "./columns";
 import { run } from "./lines";
 import { plane } from "./plane";
@@ -43,6 +43,8 @@ export type Options = {
   brief?: boolean;
   /** False leaves out the title's own share or change, "21% less" beside the number it is told of, where the page has no words left for it. */
   sums?: boolean;
+  /** Leaves the note to the press, on a page with too many words in view to say as well where a scale with no numbers starts. */
+  noteless?: boolean;
   /** The page will run `feel` on this figure. Until then its drawing keeps its own size, so the page hardly moves when it is redrawn to fit. */
   live?: boolean;
 };
@@ -70,7 +72,8 @@ export function thin(g: Checked, cap: number): Checked {
 
 const COUNTS = ["spreads", "shares"];
 /** Works out where everything goes. Pure: same graph, width and look in, same drawing out, on a server or in a page. */
-export function layout(g: Checked, width: number, o: Options = {}): Laid {
+export function layout(g0: Checked, width: number, o: Options = {}): Laid {
+  const { note: _note, noteOn: _on, ...unnoted } = g0.recipe, g: Checked = o.noteless && g0.recipe.note ? { ...g0, recipe: unnoted } : g0;
   const phone = width < 480, cut = COUNTS.includes(g.recipe.form) ? g : thin(g, o.words === false ? PLOT_LIMITS.sketchMarks : phone ? PLOT_LIMITS.rowsPhone : PLOT_LIMITS.rows);
   const r = cut.recipe, look = o.look ?? readLook(), m = o.measure ?? guess(look.wide), data = rowsOf(cut);
   let keys = false;
@@ -108,6 +111,7 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
   if (r.thin && r.thin.shown < r.thin.of) said.push(`Showing ${number(r.thin.shown)} of ${number(r.thin.of)}, chosen evenly`);
   for (const c of r.clamp ?? []) said.push(`${number(c.n)} ${c.n === 1 ? "value" : "values"} past ${number(c.at)} ${c.n === 1 ? "is" : "are"} drawn at the edge`);
   { const G = new Graph(r, data); if (saidTwice(G)) { const at = G.noted()?.rows[0], by = G.col(r.by); more.push(fronted(at !== undefined && by?.levels && by.v![at] !== null ? G.called(by.levels[by.v![at]!]!, r.by) : "", noteWhole(G))); } }
+  if (g !== g0) { const G = new Graph(g0.recipe, rowsOf(g0)), at = G.noted()?.rows[0], xc = G.col(g0.recipe.x), by = G.col(g0.recipe.by); more.push(fronted([at !== undefined && by?.levels && by.levels.length > 1 && by.v![at] !== null ? G.called(by.levels[by.v![at]!]!, g0.recipe.by) : "", at !== undefined && xc ? cell(xc, at) : ""].filter(Boolean).join(", "), noteWhole(G))); }
   said.push(...s.below.filter((t) => /[a-z]{3}/i.test(t)).map((t) => t.charAt(0).toUpperCase() + t.slice(1)));
   return { svg: s.svg(o.upTo ?? "finding", speak(cut, s.marked())), width, height: s.h, hits: s.hits, zoom: s.zoom, said, more: [...more, ...s.asides], scene: s };
 }

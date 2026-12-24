@@ -1,6 +1,6 @@
 import { Names, speaksOf, wordsOf } from "./alike";
 import { shapeFault, titleFault } from "./headline";
-import { headingAlong, headingOf, limitThere, opens, otherUnit, telling, UNCALLED, unitThere, unknownName } from "./held";
+import { headingAlong, headingOf, limitThere, opens, otherUnit, stepsCalled, telling, UNCALLED, unitThere, unknownName } from "./held";
 import { marked } from "./laid";
 import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./leftout";
 import { mend, type Answer } from "./mend";
@@ -177,6 +177,7 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
   if (wrongUnit && first) { const h = headingOf(tr, kind === "dots"); called2 = h && telling(h).length ? measured(h).name : "Time"; }
   const unit = kind === "cloud" || kind === "shares" ? undefined : oneUnit(cells, own, wrongUnit ? beside! : m.unit ?? sameUnit(values, tr) ?? (!m.tail && !first && steps(tr) ? beside ?? undefined : undefined), COUNTS.test(`${a.measure} ${tr.flat().flatMap((t) => t.hit?.spot?.heads ?? []).join(" ")}`)), tail = wrongUnit ? undefined : m.tail;
   const foreignAcross = a.acrossName ? unknownName(a.acrossName, paper, true) : null; if (foreignAcross) { const own = headingAlong(T, tables); if (own && telling(own).length) { miss("name", `Nothing in the source says "${foreignAcross}", which is what the scale along the bottom is called: the table has ${own}.`); ask.names.push({ name: a.acrossName, there: own }); a.acrossName = own; } else unsettled.ours ??= a.acrossName; }
+  if (!a.acrossName && kind === "lines") a.acrossName = stepsCalled(T, tables);
   for (const k of ["rowIs", "rowsAre"] as const) { const f = a[k] ? unknownName(a[k], paper, true) : null; if (!f) continue; /* The table has its own word for them, so a word nobody wrote isn't used. */ if (telling(headingAlong(T, tables, "things") ?? "").length) a[k] = ""; else unsettled.ours ??= a[k]; }
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null, where = kind === "lines" ? points(across) : {}, acrossUnit = (alongside ? wholeUnit(alongside) : undefined) ?? where.unit;
   const strong = [...new Set(a.strong.flatMap((s) => { const k = match(s, names, rows); if (k < 0) miss("strong", `${s} isn't one of the rows.`); return k < 0 ? [] : [names[k]!]; }))].slice(0, 2);
