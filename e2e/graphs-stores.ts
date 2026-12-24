@@ -110,14 +110,18 @@ const storage = {
   }),
 };
 
-/** Answers a package with something else for the modules loaded from here on, in this process only. */
+/** Answers a package with something else for the modules loaded from here on, in this process only. Gives back a way to put the real one back. */
 function stand(name: string, exports: unknown) {
-  const id = require.resolve(name);
+  const id = require.resolve(name), was = require.cache[id];
   require.cache[id] = { id, filename: id, loaded: true, exports } as unknown as NodeModule;
+  return () => {
+    if (was) require.cache[id] = was;
+    else delete require.cache[id];
+  };
 }
 
 stand("server-only", {});
-stand("@supabase/supabase-js", { createClient: () => ({ from: (t: string) => new Query(t), storage, rpc: async () => ({ data: null, error: { message: "no rpc here" } }) }) });
+const putBack = stand("@supabase/supabase-js", { createClient: () => ({ from: (t: string) => new Query(t), storage, rpc: async () => ({ data: null, error: { message: "no rpc here" } }) }) });
 /* Loaded here and not imported, because an import would run before the two stand-ins above. */
 /* eslint-disable @typescript-eslint/no-require-imports */
 const storeModule = require("../lib/store") as typeof import("../lib/store");
@@ -127,6 +131,8 @@ const files = require("../lib/files") as typeof import("../lib/files");
 const team = require("../lib/team") as typeof import("../lib/team");
 const tools = require("../lib/draft-tools") as typeof import("../lib/draft-tools");
 /* eslint-enable @typescript-eslint/no-require-imports */
+// A spec that runs after this one in the same process gets the real client: password-login.spec.ts needs its AuthClient.
+putBack();
 
 export const STORES = ["memory", "supabase"] as const;
 export type Which = (typeof STORES)[number];
