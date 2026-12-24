@@ -169,7 +169,7 @@ function sides(a: Ask): Built | null {
   const k = clock ? 60 : cut.to?.by ?? 1, head = heading(S, of), unit = cut.to?.unit ?? cut.unit, v = cells.flatMap((x) => x.rows.map((i) => Number((num[i]! * k).toFixed(4)))), at = Number((cut.v * k).toFixed(4)), Y = called(a, head, names), G = called(a, a.G, [Y, ...names]), one = cells.length < 2 && !a.c.rowIs;
   const say = low(shares ? ofThem(a.c.across[0]!.name, a.c.across[1]!.name) : cut.say), dp = clock || days ? places(v, 2) : cut.to ? places(v, 4) : places(v, Math.max(of.dp, 2));
   // A bare number is named by its scale: "Age 18", "pH 7".
-  const name = !/^[-\u2212]?[\d.,]+$/.test(cut.name) ? cut.name : head.split(" ").length < 3 ? `${head} ${cut.name}` : withUnit(cut.name, unit);
+  const name = !/^[-\u2212]?[\d.,]+$/.test(cut.name) ? cut.name.replace(/, ([-\u2212]?[\d.,]*\d)$/, (_, n: string) => `, ${withUnit(n, unit)}`) : head.split(" ").length < 3 ? `${head} ${cut.name}` : withUnit(cut.name, unit);
   // Where the counts take a reading on the line itself another way than the words do, the page says which.
   const exact = cut.exact ? [`${/^[aeiou]/i.test(a.row) ? "An" : "A"} ${a.row} ${days ? "on" : "at exactly"} ${low(cut.name)} ${cut.exact === "in" ? "counts" : "doesn't count"} as "${say}" here.`] : [];
   return { t: tableOf(S, n, [groupsOf(G, names, cells.flatMap((x, g) => x.rows.map(() => g)), { ordered: !!stretches(names) }), numbers(Y, v, clock || days ? undefined : unit, dp)], a.row), v: view("marks", [Y], one ? {} : { by: G }), notes: [...exact, ...(shares ? [] : blanks(a))], names: { share: /^[£$€\d]/.test(say) ? `at ${say}` : say },

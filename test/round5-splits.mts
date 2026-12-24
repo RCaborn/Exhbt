@@ -12,7 +12,9 @@ import { behind } from "../behind";
 import { layout } from "../draw";
 import { figure } from "../draw/figure";
 import { deep } from "../every";
+import { graphOf, planOf } from "../graph5";
 import type { Copied } from "../plan";
+import { PlotDataSchema, RecipeSchema } from "../recipe";
 import { readAll } from "../read-all";
 import type { InFile } from "../read";
 import { linesIn } from "../splits";
@@ -59,6 +61,15 @@ for (const k of first) {
 {
   const wrong: string[] = []; let n = 0; for (const [id, g] of Object.entries(graphs)) for (const [i, look] of LOOKS.entries()) for (const w of i ? [340, 720] : [320, 340, 390, 480, 640, 720]) { const L = layout(g!, w, { look: look.look }); n++; for (const t of [...faults(L, look.look.wide), ...covered(L, look.look.wide)]) wrong.push(`${id} at ${w} in ${look.name}: ${t}`); }
   is(`in ${n} drawings at six widths and in every theme no words overlap, pass an edge, or lie under the line or over a strong mark`, !wrong.length, `${wrong.length}: ${wrong.slice(0, 8).join("\n     ")}`);
+}
+
+{
+  const lost: string[] = [], back: string[] = []; for (const [id, g] of Object.entries(graphs)) { const p = RecipeSchema.safeParse(JSON.parse(JSON.stringify(g!.recipe))), q = PlotDataSchema.safeParse(JSON.parse(JSON.stringify(g!.data))); if (!p.success || !q.success) lost.push(id); else if (figure({ recipe: p.data, data: q.data } as NonNullable<typeof g>, [340, 720]).html !== figure(g!, [340, 720]).html) back.push(id); }
+  is("a recipe with a line in it can be stored, and draws the same once it is read back", !lost.length && !back.length, `not stored: ${lost.join(", ")}; another drawing: ${back.join(", ")}`);
+  // From the model's answer to the page, with every check on.
+  const answer = (c: Copied, title = c.title) => ({ finding: title, kind: c.kind, measure: `${c.measure}${c.unit === "%" ? ", %" : ""}`, across: c.across.map((a) => a.name), acrossName: "", rows: c.rows.map((r) => ({ name: r.name, values: r.cells.map((q) => q!.text) })), rowIs: c.rowIs, rowsAre: c.rowsAre, strong: c.strong, limit: c.limit ? { value: c.limit.text, name: c.limit.name, on: c.limit.on } : { value: "", name: "", on: "" }, title, note: { at: "", on: "", text: "" }, tested: "", file: { table: "", form: "", x: "", y: [], by: "" } }), whole = async (k: Case, title?: string) => { const { paper } = await planOf(k.files); return graphOf(paper.m, paper, answer(k.c, title)); };
+  const other: string[] = []; for (const k of first) { const d = await whole(k); if (d.show !== "every" || !d.every?.recipe.names.share) other.push(`${k.id} ${d.show}`); } is("from the model's answer to the page, each shows its line first", !other.length, other.join(", "));
+  const seeds = first.find((k) => k.id === "seeds")!, false1 = await whole(seeds, "Every soaked seed was up by day 7"); is("a title that says every one of them was up isn't shown over 23 of 30", !/every/i.test(false1.every?.recipe.title ?? "every"), false1.every?.recipe.title);
 }
 
 /* ---------------- the same projects with other readings, and what to fool them with ---------------- */
@@ -138,12 +149,37 @@ const vague = (k: Case): { files: InFile[]; c: Copied } => { const [re, to] = k.
     if (k.c.kind !== "shares") continue; n++; const t = countsOf(k.c), p = t.map(([a, b]) => ((100 * a!) / b!).toFixed(b! < 100 ? 0 : 1)), part = k.c.across[0]!.name, c = percents({ measure: k.c.measure, title: k.c.title, rows: k.c.rows.map((r, i) => [r.name, [p[i]!]]), rowIs: k.c.rowIs });
     const x = await run([...k.files.filter((f) => !isReport(f)), report(`${k.c.rows.map((r, i) => `${r.name}: ${p[i]}% ${/^[A-Z]{2}|^pH/.test(part) ? part : part.charAt(0).toLowerCase() + part.slice(1)}`).join(". ")}.${k.id === "buses" ? " A bus is late when it is more than 3 minutes behind the timetable." : ""}`)], c); if (x.drawn && x.b!.cut!.of === k.want.of && x.b!.cut!.op === k.want.op) got++; else { if (x.line) other++; no.push(`${k.id} ${s}`); }
   }
+  // The words by a share come from the line itself here, so the share has to be of the side they name, wherever they are read.
+  let m = 0, wrong = 0; const bad: string[] = []; for (let s = 0; s < 2 * ROUNDS; s++) for (const k of await cases(s)) {
+    if (k.c.kind !== "shares") continue; const t = countsOf(k.c), pc = (a: number, b: number) => ((100 * a) / b).toFixed(b < 100 ? 0 : 1), part = k.c.across[0]!.name, whole = k.c.across[1]!.name, p = t.map(([a, b]) => pc(b! - a!, b!)); if (p.join() === t.map(([a, b]) => pc(a!, b!)).join()) continue;
+    for (const [how, c] of [["measure", { measure: k.c.measure, title: k.c.title }], ["title", { measure: `Share of ${whole.toLowerCase()}`, title: `${part}: ${k.c.title}` }], ["sentence", { measure: `Share of ${whole.toLowerCase()}`, title: k.c.title }]] as const) { m++; const x = await run([...k.files.filter((f) => !isReport(f)), report(`${k.c.rows.map((r, i) => `${r.name}: ${p[i]}% ${/^[A-Z]{2}|^pH/.test(part) ? part : part.charAt(0).toLowerCase() + part.slice(1)}`).join(". ")}.`)], percents({ ...c, rows: k.c.rows.map((r, i) => [r.name, [p[i]!]]), rowIs: k.c.rowIs })); if (x.drawn) { wrong++; bad.push(`${k.id} ${s} (${how}): ${p.join(" and ")} "${x.d?.every?.recipe.names.share}"`); } }
+  }
+  console.log(`   percentages of the other side of the line: ${wrong} of ${m} got through${bad.length ? ` (${bad.slice(0, 6).join("; ")})` : ""}`); is("percentages of the other side draw no line", !wrong, bad.join("; "));
   console.log(`   percentages alone: ${got} of ${n} found and drawn, ${other} with another line${no.length ? `; not ${no.join(", ")}` : ""}`); is("percentages alone draw the line the words name, or none", !other && got >= n / 2, `${got} of ${n}, ${other} wrong`);
 }
 { // Two percentages for each place, before and after.
   const r = rng(81), G = ["High Street", "Mill Lane", "Station Road"], P = ["Before", "After"], rows = Array.from({ length: 360 }, (_, i) => ({ g: G[i % 3]!, p: P[i < 180 ? 0 : 1]!, v: Math.round((i < 180 ? 31 : 27.5) + [0, 2, -1][i % 3]! + 4.2 * gauss(r)) })), pc = (g: string, p: string) => { const v = rows.filter((q) => q.g === g && q.p === p); return ((100 * v.filter((q) => q.v > 30).length) / v.length).toFixed(1); }, t = G.map((g): [string, string[]] => [g, P.map((p) => pc(g, p))]);
   const x = await run([T("speeds.csv", `Road,When,Speed (mph)\n${rows.map((q) => `${q.g},${q.p},${q.v}`).join("\n")}\n`), report(`${t.map(([g, [a, b]]) => `On ${g} ${a}% of drivers were over 30 mph before the cushions and ${b}% after`).join(". ")}.`)], percents({ measure: "Drivers over 30 mph", title: "Fewer drivers broke 30 mph after the cushions went in", rowIs: "road", across: P, rows: t }));
   is("percentages before and after, for three roads, are drawn at the line or left as they are", !!x.b?.cut && x.b.cut.v === 30 && (!!x.d?.every || !!x.d?.why), `${x.b?.y} ${x.d?.why}`); console.log(`   percentages before and after: ${x.drawn ? "drawn" : `not drawn, ${x.d?.why ?? "not found"}`}`);
+}
+
+{ // Percentages nobody worked out from this file, beside the right names.
+  let n = 0, luck = 0; const bad: string[] = []; for (let s = 0; s < 2 * ROUNDS; s++) for (const k of await cases(s)) {
+    if (k.c.kind !== "shares") continue; const t = countsOf(k.c), r = rng(4000 + 100 * s + k.id.charCodeAt(0) * 3 + k.id.length), part = k.c.across[0]!.name, pc = (a: number, b: number) => ((100 * a) / b).toFixed(b < 100 ? 0 : 1), real = t.map(([a, b]) => pc(a!, b!)).join();
+    for (let q = 0; q < 5; q++) { const p = t.map(([a, b]) => pc(Array.from({ length: b! }, () => (r() < a! / b! ? 1 : 0) as number).reduce((x, y) => x + y, 0), b!)); if (p.join() === real) continue; n++; const x = await run([...k.files.filter((f) => !isReport(f)), report(`${k.c.rows.map((z, i) => `${z.name}: ${p[i]}% ${part.charAt(0).toLowerCase() + part.slice(1)}`).join(". ")}.`)], percents({ measure: k.c.measure, title: k.c.title, rows: k.c.rows.map((z, i) => [z.name, [p[i]!]]), rowIs: k.c.rowIs })); if (x.drawn) { luck++; bad.push(`${k.id} ${s}: ${p.join(" and ")} for ${real}`); } }
+  }
+  console.log(`   percentages by luck, beside the right names and the right line: ${luck} of ${n} got through${bad.length ? ` (${bad.slice(0, 5).join("; ")})` : ""}`); is("percentages by luck draw no line", luck <= 0.01 * n, bad.join("; "));
+}
+
+/* ---------------- small groups, long names and many of them ---------------- */
+{
+  const of = async (G: string[], per: number[], mean: number[]) => { const r = rng(7 + G.length), rows = G.flatMap((g, k) => Array.from({ length: per[k]! }, () => ({ g, v: Number((mean[k]! + 3 * gauss(r)).toFixed(1)) }))), t = G.map((g): [string, number, number] => { const v = rows.filter((q) => q.g === g); return [g, v.filter((q) => q.v < 20).length, v.length]; }), x = await run([T("times.csv", `Runner,Club,Time (min)\n${rows.map((q, i) => `${i + 1},"${q.g}",${q.v}`).join("\n")}\n`), report(`${t.map(([g, a, b]) => `${g}: ${a} of ${b} runners took under 20 minutes`).join(". ")}.`)], parts({ part: "Under 20 minutes", whole: "Runners", measure: "Runners who took under 20 minutes", title: "The first club was the quickest", rowIs: "club", rows: t })); return { x, t, g: x.d?.every, words: x.d?.every ? wordsOf(layout(x.d.every, 720).svg, guess(1)).map((q) => q.t) : [] }; };
+  const tiny = await of(["Harriers", "Striders", "Juniors", "Veterans"], [8, 7, 9, 8], [18, 20, 21, 23]); is("in groups of under ten the count is said and no percentage", !!tiny.g && tiny.t.every(([, a, b]) => tiny.words.includes(`${a} of ${b}`)) && !tiny.words.some((w) => /%/.test(w)), tiny.words.join(" | "));
+  const long = await of(["The Harriers of the lower valley and the upper moor road", "Striders who train on Tuesday evenings only", "Juniors"], [30, 28, 31], [18, 20, 22]), eight = await of(["Alder", "Birch", "Cedar", "Damson", "Elm", "Fir", "Gorse", "Hazel"], Array(8).fill(20), [16, 17, 18, 19, 20, 21, 22, 23]), bad = [tiny, long, eight].flatMap(({ g }, k) => (g ? [290, 320, 340, 390, 480, 640, 720].flatMap((w) => { const L = layout(g, w); return [...faults(L), ...covered(L)].map((f) => `${k} at ${w}: ${f}`); }) : [`${k} isn't drawn`])); is("long names and eight groups fit at every width", !bad.length, bad.slice(0, 5).join("; "));
+  // A file's own column headed "share", with an average for each group and a target, is no share at a line.
+  const mean = await run([T("rent.csv", `home,region,share\n${Array.from({ length: 40 }, (_, i) => `${i + 1},${i % 2 ? "South" : "North"},${30 + (i % 2) * 8 + (i % 7)}`).join("\n")}\n`), report("The average share was 32.8 in the North and 41.0 in the South. The target was under 35.")], { kind: "dots", measure: "share", unit: "", across: [], rows: [["North", "32.8"], ["South", "41.0"]].map(([name, t]) => ({ name: name!, cells: [{ v: Number(t), dp: 1, text: t! }] })), rowIs: "region", rowsAre: "", strong: [], title: "The South has the higher share", limit: { v: 35, dp: 0, text: "35", name: "Target", on: "" } } as unknown as Copied); is("a column headed \"share\" is drawn as any other", !mean.line && !!mean.d?.every && !mean.d.every.recipe.facts.some((f) => f.kind === "share") && figure(mean.d.every, [340, 720]).html.length > 1000, `${mean.b?.y} ${mean.d?.why}`);
+  const page = long.g ? figure(long.g, [720]).html : "", press = /<details[\s\S]*<\/details>/.exec(page)?.[0] ?? "", seen = page.replace(press, "").replace(/<div class="gx-sr">[\s\S]*?<\/div>/g, " ").replace(/<desc[\s\S]*?<\/desc>|<title[\s\S]*?<\/title>| aria-label="[^"]*"/g, " ").replace(/<[^>]+>/g, " ");
+  is("where the page would hold too many words, the counts wait for the press", !!press && !/\d+ of \d+/.test(seen) && long.t.every(([, a, b]) => press.includes(`${a} of ${b}`)), `${seen.replace(/\s+/g, " ")} || ${press.replace(/<[^>]+>/g, " ")}`);
 }
 
 /* ---------------- files of all sorts, and shares taken at a line on one of their columns ---------------- */

@@ -9,7 +9,7 @@ import { averaged } from "./columns";
 import { run } from "./lines";
 import { plane } from "./plane";
 import { few, strips } from "./strips";
-import { sided } from "./sided";
+import { isSided, sided } from "./sided";
 import { small } from "./small";
 import { shareCells, shares } from "./parts";
 import { calendar, time } from "./run";
@@ -82,7 +82,7 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
     else if (r.form === "calendar") calendar(s, G);
     else if (r.form === "shares") shares(s, G);
     else if (r.form === "spreads") spreads(s, G);
-    else if (r.names.share) sided(s, G);
+    else if (isSided(r)) sided(s, G);
     else strips(s, G);
     return s;
   };

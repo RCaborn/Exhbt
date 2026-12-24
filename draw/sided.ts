@@ -1,3 +1,4 @@
+import type { Recipe } from "../recipe";
 import { EDGE, noteLine, saidTwice, under, upright } from "./kit";
 import { pile, r1, radius } from "./marks";
 import { stepsOf } from "./order";
@@ -9,6 +10,8 @@ import { cell, dateShow, number, unit, wrap } from "./text";
 
 /** Under this many, a share is said as "3 of 8" and never as a percentage. */
 const FEW = 10;
+/** Whether a graph is one of these: strips with a line across them, shares, and a name for the side that counts. A file's own column headed "share" has a name in the same place. */
+export const isSided = (r: Recipe): boolean => r.form === "marks" && r.guide?.kind === "level" && r.guide.axis === "x" && !!r.names.share && r.facts.some((f) => f.kind === "share");
 /**
  * Shares taken at a line along a scale: "64% before midnight". Every reading stands on its own scale, a strip for each
  * group, and those on the side that counts are strong in all of them. The line runs through every strip with its name over
@@ -25,7 +28,9 @@ export function sided(s: Scene, g: Graph): void {
 
   // What is said at each strip: the share on the side that counts, and the count it came from by the strip's name.
   const leads = g.leads(), lead = (q: Row) => (leads?.length ? leads.includes(q.k) : sets.length < 3), whole = (q: Row) => q.fact?.of, counted = (q: Row) => { const n = whole(q); return n === undefined ? "" : `${number(Math.round((q.fact!.value * n) / 100))} of ${number(n)}`; };
-  const share = (q: Row) => (!q.fact ? "" : (whole(q) ?? FEW) < FEW ? counted(q) : q.fact.text), count = (q: Row) => (!q.name || (whole(q) ?? FEW) < FEW ? "" : counted(q) || number(g.every(vn, by?.levels ? q.k : null).length)), size = (q: Row) => (lead(q) ? (s.phone ? 21 : 25) : s.tag + 1), weight = (q: Row) => (lead(q) ? "f" as const : "b" as const);
+  const share = (q: Row) => (!q.fact ? "" : (whole(q) ?? FEW) < FEW ? counted(q) : q.fact.text), count = (q: Row) => (!q.name || g.brief || (whole(q) ?? FEW) < FEW ? "" : counted(q) || number(g.every(vn, by?.levels ? q.k : null).length)), size = (q: Row) => (lead(q) ? (s.phone ? 21 : 25) : s.tag + 1), weight = (q: Row) => (lead(q) ? "f" as const : "b" as const);
+  // Where the page has too many words, the counts wait for the press.
+  if (g.brief && sets.some((q) => q.name && (whole(q) ?? 0) >= FEW)) s.asides.push(`${sets.filter((q) => q.name && counted(q)).map((q) => `${g.called(q.name)} ${counted(q)}`).join(", ")}.`);
   const first = sets.find((q) => q.fact), alone = sets.length === 1 && !sets[0]!.name && (whole(sets[0]!) ?? 0) >= FEW ? counted(sets[0]!) : "", words = [r.names.share ?? "", alone].filter(Boolean).join(", ");
 
   const side = !s.phone && sets.length > 1 && s.words, bold = (q: Row) => (sets.length < 3 || lead(q) ? "b" as const : "r" as const), countW = Math.max(...sets.map((q) => s.m(count(q), z, "r"))), nameW = side ? Math.min(170, Math.max(...sets.map((q) => s.m(g.called(q.name), s.tag, bold(q))))) + countW + 26 : 0;

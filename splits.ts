@@ -26,8 +26,6 @@ export type Line = {
   day?: { d: number; m: number; y?: number };
   /** Which side counts, where the words say, and whether they put the line itself on it. */
   side?: "under" | "over"; on?: boolean;
-  /** The words may be trusted for the side too: the part is called so. */
-  sure?: true;
   /** What the line is called on a picture, "5 minutes late", and what counts, "more than 5 minutes late". */
   name: string; say: string;
   /** How plainly it is said, 0 to 1. */
@@ -122,20 +120,20 @@ const PAST = /\b(?:over|above|past|beyond|exceed\w*|broke|breaking|breach\w*|spe
 const MEANS = /\b(?:count(?:ed|s|ing)?|class(?:ed|es|ified)?|call(?:ed|s)?|treat(?:ed|s)?|defin(?:e[ds]?|ing|ition)|means?|meant|record(?:ed|s)?|score[ds]?|mark(?:ed|s)?|took|taken|regard(?:ed)?|if|when(?:ever)?)\b/i;
 /** The lines the words of an answer and its write-up draw, most plainly said first. */
 export function linesSaid(c: Copied, all: Sentence[]): Line[] {
-  const shares = c.kind === "shares" && c.across.length === 2, part = shares ? c.across[0]!.name : "", out: Line[] = [], put = (h: Hit, said: number, near: string, sure = false) => {
-    const had = out.find((o) => o.as === h.as && o.v === h.v && (o.unit ?? h.unit) === (h.unit ?? o.unit)); if (!had) { out.push({ ...h, said, near, ...(sure && h.side ? { sure: true as const } : {}) }); return; }
+  const shares = c.kind === "shares" && c.across.length === 2, part = shares ? c.across[0]!.name : "", out: Line[] = [], put = (h: Hit, said: number, near: string) => {
+    const had = out.find((o) => o.as === h.as && o.v === h.v && (o.unit ?? h.unit) === (h.unit ?? o.unit)); if (!had) { out.push({ ...h, said, near }); return; }
     // The same line said again bears it out; the plainest saying gives its name and side.
     had.unit ??= h.unit; had.noun ??= h.noun; had.near += ` ; ${near}`; if (!had.side && h.side) { had.side = h.side; had.on = h.on; had.say = h.say; } };
-  const from = (text: string | undefined, said: number, sure = false, near = "") => { if (text) for (const h of linesIn(text)) put(h, said, `${text} ; ${near}`, sure); }, own = `${part} ; ${c.measure} ; ${c.title}`;
-  from(part, 1, true, c.measure); from([c.measure, c.unit === "%" ? "" : c.unit, c.tail].filter(Boolean).join(", "), 0.95, true); from(c.title, 0.85, false, own);
+  const from = (text: string | undefined, said: number, near = "") => { if (text) for (const h of linesIn(text)) put(h, said, `${text} ; ${near}`); }, own = `${part} ; ${c.measure} ; ${c.title}`;
+  from(part, 1, c.measure); from([c.measure, c.unit === "%" ? "" : c.unit, c.tail].filter(Boolean).join(", "), 0.95); from(c.title, 0.85, own);
   if (c.limit && Number.isFinite(c.limit.v)) { const text = figured(c.limit.text), n = new RegExp(NUM).exec(text), q = n ? after(text.slice(n.index + n[0].length)) : null, unit = n?.[1] || q?.unit, side = PAST.test(own) && !SHORT.test(own) ? "over" as const : SHORT.test(own) && !PAST.test(own) ? "under" as const : undefined, clock = hourOf(c.limit.text), bare = n ? `${n[1]}${n[2]}${q!.words}` : c.limit.text;
     if (clock !== null) put({ v: clock, as: "clock", ...(side ? { side, on: false } : {}), name: cap(c.limit.text), say: c.limit.text }, 0.85, `${c.limit.name} ; ${own}`); else put({ v: c.limit.v, as: "number", ...(unit ? { unit } : {}), ...(q?.noun ? { noun: q.noun } : {}), ...(side ? { side, on: false } : {}), name: c.limit.name && !c.limit.name.toLowerCase().includes(bare.toLowerCase()) ? `${cap(c.limit.name)}, ${bare}` : bare, say: bare }, 0.85, `${c.limit.name} ; ${own}`); }
-  from(c.note?.text, 0.7, false, own); from(c.tested, 0.6, false, own);
+  from(c.note?.text, 0.7, own); from(c.tested, 0.6, own);
   // The sentence that gives a count and its whole, or the percentage, and the one that says what the part's name means.
   const nums = (s: string) => new Set([...figured(s).matchAll(/(?<![\d.,])\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, "")))), said = wordsOf(part).words.filter((w) => w.length > 3);
   for (const s of all) {
     if (!/\d|midnight|noon|mid-?day/i.test(s.text) && !WORDED.test(s.text)) { WORDED.lastIndex = 0; continue; } WORDED.lastIndex = 0; const n = nums(s.text), gives = c.rows.some((r) => { const [a, b] = r.cells; return shares ? !!a && !!b && n.has(a.v) && n.has(b.v) : r.cells.some((q) => q && q.text.length > 1 && s.text.includes(q.text)); });
-    if (gives) from(s.text, 0.75, false, own); else if (said.length && said.every((w) => wordsOf(s.text).words.includes(w))) from(s.text, MEANS.test(s.text) ? 0.7 : 0.5, false, own);
+    if (gives) from(s.text, 0.75, own); else if (said.length && said.every((w) => wordsOf(s.text).words.includes(w))) from(s.text, MEANS.test(s.text) ? 0.7 : 0.5, own);
   }
   return out.sort((a, b) => b.said - a.said).slice(0, 8);
 }
@@ -192,8 +190,12 @@ const sided = (op: Cut["op"], as: Cut["as"], name: string) => (as === "number" ?
 function aged(t: Table, l: Line): Line { if (l.unit !== "s" || !/^\d{1,3}s$/.test(l.name) || t.cols.some((c) => !!PER_SECOND[c.unit ?? timeIn(c.name) ?? ""])) return l; const { unit, ...rest } = l; return { ...rest, name: l.name.slice(0, -1) }; }
 /** The most lines cut on one table. Each is a try, and each try costs. */
 const MOST = 10;
-/** Yes-or-no columns made at the lines the words draw, for the search alone. Each line's weight is dealt out among its columns, its sides and the readings on it. */
-export function splitCols(t: Table, lines: Line[], /** Percentages alone have no name for the part but the line's own words, so those have to be true of the side that counts. */ alone: boolean): Col[] {
+/**
+ * Yes-or-no columns made at the lines the words draw, for the search alone. Each line's weight is dealt out among its columns,
+ * its sides and the readings on it. Where the words say which side counts, the other side is never tried: the picture would put
+ * their words on the wrong readings.
+ */
+export function splitCols(t: Table, lines: Line[]): Col[] {
   if (t.n < 6) return []; const out: Col[] = [];
   for (const said of lines) {
     const l = aged(t, said), at = places(t, l).filter((p) => p.fit > 0.1), best = Math.max(0, ...at.map((p) => p.fit)), sum = at.reduce((s, p) => s + p.fit ** 2, 0); if (!at.length) continue;
@@ -201,10 +203,10 @@ export function splitCols(t: Table, lines: Line[], /** Percentages alone have no
       let lo = 0, on = 0, hi = 0; const e = 1e-9 * Math.max(1, Math.abs(p.v)); for (let i = 0; i < t.n; i++) { const x = p.num[i]!; if (x !== x) continue; if (Math.abs(x - p.v) <= e) on++; else if (x < p.v) lo++; else hi++; }
       if (!(lo + on) || !(hi + on) || !lo && !hi) continue; const w = 100 * (0.25 + 0.75 * l.said) * best * (p.fit ** 2 / sum);
       for (const side of ["under", "over"] as const) for (const inn of [true, false]) {
-        const s = !l.side ? 0.5 : l.side === side ? (l.sure || alone ? 1 : 0.8) : l.sure || alone ? 0 : 0.2, i = !on ? (inn === !!l.on ? 1 : 0) : l.side === side ? (inn === l.on ? 0.75 : 0.25) : 0.5, n = (side === "under" ? lo : hi) + (inn ? on : 0); if (!s || !i || !n || n === lo + on + hi) continue;
-        const op = `${side === "under" ? "<" : ">"}${inn ? "=" : ""}` as Cut["op"], yes = (x: number) => (Math.abs(x - p.v) <= e ? inn : side === "under" ? x < p.v : x > p.v), lv = Int16Array.from(p.num, (x) => (x !== x ? -1 : yes(x) ? 1 : 0)), base = plainName(p.c.name) || p.c.name, name = squash(`${base}, ${l.say.replace(/[<>=!{}]/g, " ")}${l.side && l.side !== side ? ", other side" : ""}${l.side === side && inn === l.on || !on ? "" : inn ? ", with it" : ", without it"}`);
+        const s = !l.side ? 0.5 : l.side === side ? 1 : 0, i = !on ? (inn === !!l.on ? 1 : 0) : l.side === side ? (inn === l.on ? 0.75 : 0.25) : 0.5, n = (side === "under" ? lo : hi) + (inn ? on : 0); if (!s || !i || !n || n === lo + on + hi) continue;
+        const op = `${side === "under" ? "<" : ">"}${inn ? "=" : ""}` as Cut["op"], yes = (x: number) => (Math.abs(x - p.v) <= e ? inn : side === "under" ? x < p.v : x > p.v), lv = Int16Array.from(p.num, (x) => (x !== x ? -1 : yes(x) ? 1 : 0)), base = plainName(p.c.name) || p.c.name, name = squash(`${base}, ${l.say.replace(/[<>=!{}]/g, " ")}${l.side === side && inn === l.on || !on ? "" : inn ? ", with it" : ", without it"}`);
         out.push({ name, short: name, type: "group", dp: 0, raw: p.c.raw, levels: ["No", "Yes"], lv, gaps: lv.filter((k) => k < 0).length, made: `"${p.c.name}" cut at a line the write-up names`,
-          cut: { of: p.c.name, as: p.as, op, v: p.v, told: l.v, ...(p.to ? { to: p.to } : {}), ...(p.unit ? { unit: p.unit } : {}), name: l.name, say: alone && !l.side ? sided(op, p.as, l.name) : l.say, ...(on && l.side === side && inn !== !!l.on ? { exact: inn ? "in" as const : "out" as const } : {}), num: p.num, w: w * s * i, plain: l.said >= 0.75 && p.fit >= 0.65 ? (l.said >= 0.85 ? 0.9 : 0.7) : l.said >= 0.7 && p.fit >= 0.65 ? 0.6 : l.said >= 0.5 && p.fit >= 0.5 ? 0.4 : 0 } });
+          cut: { of: p.c.name, as: p.as, op, v: p.v, told: l.v, ...(p.to ? { to: p.to } : {}), ...(p.unit ? { unit: p.unit } : {}), name: l.name, say: l.side ? l.say : sided(op, p.as, l.name), ...(on && l.side === side && inn !== !!l.on ? { exact: inn ? "in" as const : "out" as const } : {}), num: p.num, w: w * s * i, plain: l.said >= 0.75 && p.fit >= 0.65 ? (l.said >= 0.85 ? 0.9 : 0.7) : l.said >= 0.7 && p.fit >= 0.65 ? 0.6 : l.said >= 0.5 && p.fit >= 0.5 ? 0.4 : 0 } });
       }
     }
   }
