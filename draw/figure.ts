@@ -6,6 +6,7 @@ import { isSided } from "./sided";
 import { formOf } from "../forms";
 import { CAUTION, doubtIn, once, saysChance } from "./doubt";
 import type { Marks } from "./look";
+import { whiskerTold } from "./whisker";
 import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, own, READINGS, sentences, typeset } from "./text";
 
 /**
@@ -44,7 +45,7 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   // A gap that could be chance is said in view whatever else has to go. Where the title says it, a sentence that only says it again waits behind the press.
   const scale = r.y.length === 1 ? [r.y[0], r.by, r.x].join(" ") : "", own1 = (r.tested ?? "").replace(/^(?:We|I) tested /, ""), { line: test, again } = once(own1, fill(r.title, r), scale), chance = saysChance(fill(r.title, r)) ? "" : doubtIn(test, fill(r.title, r), scale) || doubtIn(test), must = countWords(chance);
   const title = typeset(glue(fill(r.title, r))), last = (k: number) => k % widths.length === widths.length - 1, total = () => must + countWords(`${title} ${r.minis.map((m) => fill(m.title, r)).join(" ")} ${footed()} ${drawings.filter((_, k) => last(k)).map((d) => d.svg).join(" ")} How the data was read`);
-  const tests = [...new Set([again ? test : r.tested ?? "", ...(chance ? [chance] : sentences(test))])].filter(Boolean), /* A line under the graph has said which marks are readings and which their averages. */ sorted = (all: readonly string[]) => !!marks?.large && all.some((t) => READINGS.test(t)), whatsOf = (all: readonly string[]) => (all.some((t) => COUNTED_READINGS.test(t)) ? [""] : [...new Set([...(sorted(all) ? [] : [each(g, n, marks)]), each(g, n, marks, true), each(g, n, marks, "least"), ...(spare(g) ? [""] : [])])]); let whats = whatsOf(spelt), least = whats.at(-1)!;
+  const tests = [...new Set([again ? test : r.tested ?? "", ...(chance ? [chance] : sentences(test))])].filter(Boolean), /* A line under the graph has said which marks are readings and which their averages. */ sorted = (all: readonly string[]) => !!marks?.large && all.some((t) => READINGS.test(t)), whatsOf = (all: readonly string[]) => (all.some((t) => COUNTED_READINGS.test(t)) ? [""] : [...new Set([...(sorted(all) ? [] : [each(g, n, marks)]), each(g, n, marks, true), each(g, n, marks, "least"), ...(spare(g) && !marks?.whisk ? [""] : [])])]); let whats = whatsOf(spelt), least = whats.at(-1)!;
   let rest = total(); const told = (minis.match(/data-mid/g) ?? []).length; if (told && rest + told + countWords(least) <= PLOT_LIMITS.seenWords) rest += told;
   else if (told) { const mids = [...minis.matchAll(/<span data-mid> \((\w+)\)<\/span>/g)].map((q) => q[1]); if (mids.length) { minis = minis.replace(/<span data-mid>.*?<\/span>/g, ""); more.splice(1, 0, `Ticks in the small graph${mids.length > 1 ? "s" : ""} are ${mids[0] === "average" ? "averages" : "medians"}.`); rest = total(); } }
   // The counts beside a column of percentages, and a note that says only what the page has already, wait for the press before a line about the scale does.
@@ -62,6 +63,7 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   // "64 students, one dot each." over the graph and "64 students, 32 per group." under it are one thing said twice.
   const each1 = plain(what), once1 = counted(each1, seenTest.replace(/^(?:We|I) tested /, ""), [r.names.row, r.names.rows].filter((t): t is string => !!t), [...Object.values(r.names), r.by ?? "", r.x ?? "", ...r.y, ...rowsOf(g).cols.filter((c) => c.name === r.by).flatMap((c) => c.levels ?? [])],
     [fill(r.title, r), footed(), ...drawings.slice(0, widths.length).flatMap((d) => [...d.svg.matchAll(/<text\b(?![^>]*gx-tk)[^>]*>([\s\S]*?)<\/text>/g)].map((q) => plain(q[1]!)))], mark), over = once1.over === each1 ? what : once1.over ? `<p class="gx-each">${esc(once1.over)}</p>` : "", line = once1.test;
+  const thin = marks?.whisk ? rowsOf(g).cols.find((c) => c.name === r.y[0])?.out : undefined; if (thin) more.unshift(whiskerTold(thin));
   // What is in view isn't said again behind the press.
   const unsaid = !seenTest ? [own1] : [seenTest === r.tested || seenTest === test ? "" : seenTest === chance && chance ? besides(test, chance) : test.startsWith(seenTest) ? test.slice(seenTest.length) : test, again]; more.unshift(...unsaid.filter((t) => /\w/.test(t)).map((t) => cap(t.replace(/^[;.,\s]+|[;,\s]+$/g, ""))));
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}${o.sums === false ? " data-bare" : ""}${o.noteless ? " data-noteless" : ""}${o.live ? " data-live" : ""}>

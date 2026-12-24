@@ -263,6 +263,8 @@ export class Scene {
   readonly shapes = new Set<Shape>();
   /** What its larger marks are, where they stand among the readings they are of: "averages", or "medians". */
   large = "";
+  /** Each average has its spread drawn through it, and the line under the title says so. */
+  whisk = false;
   h = 0;
   private uses = 0;
   readonly phone: boolean;
@@ -276,7 +278,7 @@ export class Scene {
   line(layer: Layer, d: string, cls: string) { this.add(layer, `<path class="gx-l ${cls}" d="${d}"/>`); }
 
   /** What its marks are called: "dot", or what the theme draws in place of one. */
-  marked(): Marks { return { ...marksOf(this.shapes, this.look), ...(this.large ? { large: this.large } : {}) }; }
+  marked(): Marks { return { ...marksOf(this.shapes, this.look), ...(this.large ? { large: this.large } : {}), ...(this.whisk ? { whisk: true as const } : {}) }; }
   /**
    * One shade of marks. `on` is the layer it belongs to. When that is later than `marks`, a copy in
    * the soft shade stands in its place until then, so the same dots are on show from the first step.

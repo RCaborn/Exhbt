@@ -62,8 +62,8 @@ export function printed(c: Cell, unit?: string): string { const t = sayOf(c, nul
 /** A stored value is a whole number, except where the decimals drawn can't hold it: 8:49 is 8.8167 minutes. */
 const whole = (x: number): number => { const r = Math.round(x); return Math.abs(r - x) < 1e-6 * Math.max(1, Math.abs(x)) ? r : Number(x.toPrecision(12)); };
 function column(name: string, cells: (Cell | null)[], unit?: string): Column {
-  const mixed = cells.some((c) => c && otherSize(c, unit)), dp = Math.min(6, Math.max(0, ...cells.map((c) => c?.dp ?? 0))), say = cells.map((c) => (c ? sayOf(c, dp, unit, mixed) : ""));
-  return { name, type: "number", dp, ...(unit && !mixed ? { unit } : {}), v: cells.map((c) => (c ? whole(c.v * 10 ** dp) : null)), ...(say.some(Boolean) ? { say } : {}), ...(cells.some((c) => c?.typed) ? { typed: cells.map((c) => c?.typed ?? "") } : {}) };
+  const one = cells.find((c) => c)?.out, mixed = cells.some((c) => c && otherSize(c, unit)), dp = Math.min(6, Math.max(0, ...cells.map((c) => c?.dp ?? 0))), say = cells.map((c) => (c ? sayOf(c, dp, unit, mixed) : ""));
+  return { name, type: "number", dp, ...(unit && !mixed ? { unit } : {}), v: cells.map((c) => (c ? whole(c.v * 10 ** dp) : null)), ...(say.some(Boolean) ? { say } : {}), ...(cells.some((c) => c?.typed) ? { typed: cells.map((c) => c?.typed ?? "") } : {}), ...(one && cells.every((c) => !c || c.out) ? { out: { kind: one.kind, ...(one.conf ? { conf: one.conf } : {}), below: cells.map((c) => c?.out?.below ?? null), above: cells.map((c) => c?.out?.above ?? null) } } : {}) };
 }
 
 /* ---------------- the columns of each kind ---------------- */

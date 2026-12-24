@@ -118,5 +118,5 @@ function reading(p: Copied): string[] { return p.rows.some((r) => r.cells.some((
 /** "Typed with a ±, which isn't drawn: Truss 182 ± 9 and Arch 134 ± 12". */
 function spreads(p: Copied): string[] {
   const l = p.rows.flatMap((r) => { const t = r.cells.flatMap((c) => (c?.typed ? [c.typed.replace(/\s?\+\s?\/?\s?[-\u2212\u2013]\s?/, " \u00b1 ")] : [])); return t.length ? [`${p.rows.length > 1 || p.kind === "dots" ? `${r.name} ` : ""}${list(t)}`] : []; }); if (!l.length) return [];
-  return [`Typed with a \u00b1, which isn't drawn: ${l.slice(0, 12).join("; ")}${l.length > 12 ? `; and ${l.length - 12} more` : ""}`];
+  return [`Typed with a \u00b1${p.rows.every((r) => r.cells.every((c) => !c || c.out)) ? "" : ", which isn't drawn"}: ${l.slice(0, 12).join("; ")}${l.length > 12 ? `; and ${l.length - 12} more` : ""}`];
 }

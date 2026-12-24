@@ -14,6 +14,7 @@ import type { Spot } from "./stands";
 import { sentences } from "./text";
 import { didOf, didThere, sortsOf } from "./dates";
 import { between, sharesOf } from "./between";
+import { spreadThere } from "./spread";
 import { meanings, Tracer, type Trace } from "./traced";
 import { measured, wholeUnit } from "./measure";
 import { timesIn } from "./when";
@@ -212,7 +213,7 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
   };
   // A line may join two numbers only when they are one thing measured twice (twice.ts), whatever the answer calls them.
   if (kind === "pairs" && !twiceDone(out, paper.text)) out.kind = "sides";
-  return done(out);
+  spreadThere(T.sheets, out, paper.text, paper.m.tables); return done(out);
 }
 /** "mean ± SD": the words that say what the number typed before a ± is. */
 const WITH_SPREAD = String.raw`\b(?:means?|averages?|medians?)(?:\s+values?)?\s*[(,]?\s*(?:±|\+/-|(?:(?:with|and)\s+(?:(?:one|the|its|their)\s+)?)?(?:standard\s+(?:dev|err)|s\.?\s?[de]\.?(?:m\.?)?s?\b))`;
