@@ -130,8 +130,11 @@ test.describe("a graph from a person's own rows", () => {
     await main(page).scrollIntoViewIfNeeded();
     await expect(page.locator(".graph [data-ready]")).toBeAttached();
     expect(files).toEqual([]);
-    // None of the 4,986 readings is in the page: neither in its words nor in what its scripts are sent.
-    expect(html).not.toMatch(/\\?"v\\?":\[/);
+    // None of the 4,986 readings is in what the page's scripts are sent. The development server also writes down what each part
+    // was made from ({"name":"Graph",…,"props":…}), which the finished site doesn't, so those lines are left out here.
+    const sent = html.replace(/"\]\)<\/script><script[^>]*>self\.__next_f\.push\(\[1,"/g, "").split("\\n").filter((l) => !/^\w*:?D?\{\\"name\\":/.test(l)).join("\n");
+    expect(sent).toContain("rowsUrl");
+    expect(sent.match(/.{0,200}\\"v\\":\[/)?.[0] ?? "").toBe("");
 
     const box = (await main(page).boundingBox())!;
     await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.6);

@@ -320,11 +320,13 @@ function righted(p: Copied, look: Looked, misses: Misses, marked: string[], name
 
 /** The words were read against the copied rows already, and against every step in runs.ts. */
 const TOLD: Seen = { answer: "true", wrong: "", better: "" };
+/** More readings to an average than this and the dots behind it run together into a block: at 80 the line is hard to find on a phone. */
+const THICK = 40;
 /** The same run over the readings its averages are of, where every step has several of them and the engine's own picture of them all holds. */
 function over(run: Run, q: Copied, flat: Checked, material: Material): Checked | null {
   const b = run.b,
     cells = q.rows.flatMap((r) => r.cells);
-  if (!b || !/^(?:mean|median)$/.test(b.stat) || cells.length > PLOT_LIMITS.facts || cells.some((c) => !c)) return null;
+  if (!b || !/^(?:mean|median)$/.test(b.stat) || cells.length > PLOT_LIMITS.facts || cells.some((c) => !c) || b.n > run.given.length * THICK) return null;
   const d = deep(q, b, material, flat.recipe),
     g = d.every,
     r = g?.recipe;
@@ -340,11 +342,12 @@ function over(run: Run, q: Copied, flat: Checked, material: Material): Checked |
     return null;
   // The copied averages are the ones marked and printed. Each is found again by the line and the step its rows stand at.
   const x = g.data.cols.find((c) => c.name === r.x),
-    by = g.data.cols.find((c) => c.name === r.by),
-    facts = r.facts.flatMap((f) => {
-      const i = f.kind === b.stat ? (match(g.data!, f.where)?.indexOf(true) ?? -1) : -1;
-      return i < 0 ? [] : [{ id: f.id, x: x?.v?.[i] ?? NaN, k: by?.levels?.[by.v?.[i] ?? -1] ?? "" }];
-    });
+    by = g.data.cols.find((c) => c.name === r.by);
+  if ((x?.v?.length ?? 0) > cells.length * THICK) return null;
+  const facts = r.facts.flatMap((f) => {
+    const i = f.kind === b.stat ? (match(g.data!, f.where)?.indexOf(true) ?? -1) : -1;
+    return i < 0 ? [] : [{ id: f.id, x: x?.v?.[i] ?? NaN, k: by?.levels?.[by.v?.[i] ?? -1] ?? "" }];
+  });
   const steps = run.given.map((s) => {
     const a = q.across[s.j]!,
       at = (a.at ?? Number(a.name)) * 10 ** (x?.dp ?? 0),

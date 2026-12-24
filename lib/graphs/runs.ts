@@ -856,8 +856,9 @@ function notSteps(said: string[], l: Lines): string[] {
 
 const STEP = "(?:month|week|day|year|quarter|term|session|lesson|round|lap|visit|stage|season|time|step|point|night|morning|weekend|hour|dose|reading)";
 const HIGH =
-    /\b(?:peak(?:s|ed|ing)?|highest|busiest|record|maximum|top(?:s|ped)?|high point|the most|most in|hottest|warmest|longest|largest|biggest|fullest|wettest|heaviest|strongest|tallest)\b/i,
-  LOW = /\b(?:lowest|least(?! \d)|fewest|quietest|minimum|trough|bottomed|low point|record low|smallest|shortest|coldest|emptiest|driest|weakest|lightest)\b/i,
+    /\b(?:peak(?:s|ed|ing)?|highest|busiest|record|maximum|top(?:s|ped)?|high point|the most|most in|hottest|warmest|longest|largest|biggest|fullest|wettest|heaviest|strongest|tallest|crest(?:s|ed|ing)?|(?:reach\w*|at|hit) (?:its|their) (?:height|apex|zenith)|unbeat\w+|unmatched|unrivalled)\b/i,
+  LOW =
+    /\b(?:lowest|least(?! \d)|fewest|quietest|minimum|trough|bottomed|low point|record low|smallest|shortest|coldest|emptiest|driest|weakest|lightest|(?:hits?|hitting|reach\w*) (?:rock )?bottom|rock bottom|nadir)\b/i,
   EITHER = /\b(?:best|worst|fastest|slowest|cheapest|dearest|quickest|[a-z]{3,}iest)\b/i;
 const NONE = /\b(?:stop(?:s|ped)?|none|nothing|nobody|no one|zero|vanish(?:es|ed)?|disappear(?:s|ed)?|dr(?:y|ies|ied) up|shuts?|ceased?)\b/i,
   LEVEL =
@@ -884,8 +885,10 @@ function members(s: string, p: Copied): boolean {
   return p.rows.some((q) => words(q.name).includes(one)) && !words(p.measure).includes(one);
 }
 const SETTLES = /\b(?:level(?:s|led|ling)? (?:off|out)|plateau\w*|flatten\w*|settl(?:e|es|ed|ing)|stall(?:ed|ing)|slow(?:s|ed|ing)? (?:down|after|from))\b/i,
-  SPIKE = /\b(?:spik(?:e|es|ed|ing)|surg(?:e|es|ed|ing)|jump(?:s|ed|ing)?|leap(?:s|t|ed)?|soar(?:s|ed|ing)?|shot up)\b/i,
-  SLUMP = /\b(?:dip(?:s|ped|ping)?|slump(?:s|ed|ing)?|plung(?:e|es|ed|ing)|crash(?:es|ed|ing)?|collaps(?:e|es|ed|ing)|plummet\w*)\b/i,
+  SPIKE =
+    /\b(?:spik(?:e|es|ed|ing)|surg(?:e|es|ed|ing)|jump(?:s|ed|ing)?|leap(?:s|t|ed)?|soar(?:s|ed|ing)?|shot up|rocket(?:s|ed|ing)?|boom(?:s|ed|ing)?|balloon(?:ed|ing)|explod(?:e|es|ed|ing)|took off|takes off)\b/i,
+  SLUMP =
+    /\b(?:dip(?:s|ped|ping)?|slump(?:s|ed|ing)?|plung(?:e|es|ed|ing)|crash(?:es|ed|ing)?|collaps(?:e|es|ed|ing)|plummet\w*|tumbl(?:e|es|ed|ing)|nosediv\w*|crater(?:ed|ing)|sank|sinks|sinking|slid|sliding)\b/i,
   RETURNS = /\b(?:recover(?:s|ed|ing|y)?|bounc(?:e|es|ed|ing) back|return(?:s|ed|ing)? to|back (?:to|up|down)|turn(?:s|ed|ing)? (?:round|around))\b/i,
   SINCE = /\bsince\b/i;
 const EVER = new RegExp(
@@ -972,6 +975,9 @@ export function against(r: Run, text: string, paper?: Paper, on?: { i: number; j
         .map((w) => w.replace(/e?s$/, "")),
     );
   let who: number[] = on ? [on.i] : [];
+  // Names are taken out of the title before its words are read, so with a row called "Bottom" nobody could see that the light "hit bottom".
+  if (things.has("bottom") && /\b(?:hits?|hitting|reach\w*) (?:rock )?bottom\b|\brock bottom\b/i.test(text))
+    return no("hit bottom", "can't be told from the name of a row");
   for (const c of clausesOf(m)) {
     if (c.rows.length) who = c.rows;
     const S = who.length ? who : all,
@@ -1002,7 +1008,7 @@ export function against(r: Run, text: string, paper?: Paper, on?: { i: number; j
               l = full(V.map((q) => q[j] ?? null));
             return V.length > 1 && v !== null && v !== undefined && ((way >= 0 && v >= Math.max(...l)) || (way <= 0 && v <= Math.min(...l)));
           },
-          peak = /peak|record|trough|bottom|point/i.test(w);
+          peak = /peak|record|trough|bottom|point|crest|height|apex|zenith|nadir|unbeat|unmatch|unrival/i.test(w);
         if (!S.every((i) => of(i).some((j) => end(i, j) || (!peak && RANKS.test(s) && led(i, j))))) return no(w, "isn't so over the whole run");
         if (
           !peak &&
@@ -1029,7 +1035,8 @@ export function against(r: Run, text: string, paper?: Paper, on?: { i: number; j
       [SLUMP, -1],
     ] as const)
       if ((w = hit(re))) {
-        const on1 = (i: number) => (K.length ? K : mine(i));
+        const after = /\b(?:after|from)\b/i.test(s) ? 1 : 0,
+          on1 = (i: number) => (K.length ? [...K, ...(after ? K.map((j) => j + 1) : [])] : mine(i));
         if (
           !S.every((i) =>
             on1(i).some((j) => {

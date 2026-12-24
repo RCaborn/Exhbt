@@ -830,6 +830,34 @@ test("the whole run is drawn where two of its points were copied, and nothing is
   /* ---------------- averages, over the readings they are of ---------------- */
 
   {
+    // Forty readings to an average can still be told apart. More of them run together into a block, so the line goes alone.
+    const r = rng(47),
+      W = [1, 2, 3, 4, 5, 6];
+    for (const [name, n, over] of [
+      ["means of forty sales", W.map(() => 40), 240],
+      ["means of forty-one sales", W.map(() => 41), 0],
+      ["means of five sales at both ends and two hundred between", W.map((w) => (w === 1 || w === 6 ? 5 : 200)), 0],
+    ] as const) {
+      const v = W.map((w, j) => Array.from({ length: n[j]! }, () => Math.round((12 + 4 * w + 2.5 * gauss(r)) * 100) / 100)),
+        av = v.map(mean);
+      await runs(
+        name,
+        [T("till.csv", csv([["Week", "Sale (\u00a3)"], ...v.flatMap((q, j) => q.map((x) => [W[j]!, x]))])), "I kept every sale for six weeks."],
+        {
+          kind: "dots",
+          measure: "Mean sale, \u00a3",
+          rows: [
+            ["Week 1", [dec(av[0]!, 2)]],
+            ["Week 6", [dec(av[5]!, 2)]],
+          ],
+          rowIs: "week",
+          title: "Sales were larger in week 6 than in week 1",
+        },
+        { steps: W.map(String), lines: [av], dp: 2, ...(over ? { over } : {}) },
+      );
+    }
+  }
+  {
     // One group alone and medians. Then what is drawn without its readings, since the engine has no line of averages over them: dates, months, and more averages than a recipe holds.
     const r = rng(31),
       W = Array.from({ length: 8 }, (_, i) => i + 1),
@@ -1377,6 +1405,12 @@ test("the whole run is drawn where two of its points were copied, and nothing is
     ["Jan", "Aug"],
     [
       ["Kiosk sales peak in August", true],
+      ["Kiosk sales reached their height in August", true],
+      ["Kiosk sales crest in August", true],
+      ["August was unbeatable for the kiosk", true],
+      ["Kiosk sales rocketed in August", true],
+      ["Kiosk sales tumbled after August", true],
+      ["Kiosk sales tumbled in August", false],
       ["Kiosk sales were highest in August", true],
       ["August was the busiest month for the kiosk", true],
       ["Kiosk sales doubled from January to August", true],
@@ -1406,12 +1440,26 @@ test("the whole run is drawn where two of its points were copied, and nothing is
     ["Jan", "Aug"],
     [
       ["Kiosk sales peak in August", false],
+      ["Kiosk sales reached their height in August", false],
+      ["Kiosk sales crest in August", false],
+      ["August was unbeatable for the kiosk", false],
+      ["Kiosk sales tumbled after August", false],
       ["Kiosk sales were highest in August", false],
       ["August was the busiest month for the kiosk", false],
       ["The kiosk hit a record in August", false],
       ["The kiosk had its best month in August", false],
       ["The kiosk sold more in August than in January", true],
       ["Kiosk sales doubled from January to August", true],
+    ],
+  );
+  await words(
+    "a pond, where the bottom is a place",
+    M,
+    { Bottom: SEP, Surface: FLAT },
+    ["Jan", "Aug"],
+    [
+      ["More light at the bottom of the pond in August than in January", true],
+      ["Light at the bottom hit bottom in January", false],
     ],
   );
   await words(
@@ -1434,6 +1482,8 @@ test("the whole run is drawn where two of its points were copied, and nothing is
     [
       ["School sales stop in August", true],
       ["School sales vanish in August while the kiosk peaks", true],
+      ["School sales hit rock bottom in August", true],
+      ["School sales sank in August", true],
       ["School sales were lowest in August", true],
       ["School sales stopped", true],
       ["The total stays level", false],
@@ -1452,6 +1502,7 @@ test("the whole run is drawn where two of its points were copied, and nothing is
     [
       ["School sales stop in August", false],
       ["School sales were lowest in August", false],
+      ["School sales hit bottom in August", false],
     ],
   );
   const Y9 = ["2015", "2016", "2017", "2018", "2019", "2020", "2021", "2022", "2023"],
