@@ -306,7 +306,8 @@ test("opening a step moves nothing above it, and with less motion nothing slides
   }
 });
 
-test("nothing jumps while a phone loads it", async ({ browser, request, baseURL }) => {
+test("nothing jumps while a phone loads it", async ({ browser, request, baseURL, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium can be slowed, and counts what moved");
   test.setTimeout(120_000);
   await seed(request, "exhbt2");
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), p = await context.newPage();
@@ -340,7 +341,8 @@ test("on group work the person's own steps say so", async ({ browser, request, b
 });
 
 for (const look of LOOKS)
-  test(`it prints on one sheet of A4 with everything open: ${look}`, async ({ browser, request, baseURL }) => {
+  test(`it prints on one sheet of A4 with everything open: ${look}`, async ({ browser, request, baseURL, browserName }) => {
+    test.skip(browserName !== "chromium", "only Chromium prints to a file");
     test.setTimeout(180_000);
     await seed(request, look);
     const page = await still(browser, baseURL!, { viewport: { width: 703, height: 1039 } });

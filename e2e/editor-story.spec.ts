@@ -66,6 +66,8 @@ const sideways = (page: Page) => page.evaluate(() => document.documentElement.sc
 
 test.describe("In the editor on the page", () => {
   test("Boxes and Story are two drawings of the same words, and Undo goes back", async ({ page }) => {
+    // A phone has the one button, Story, on or off ("On a phone", below).
+    await page.setViewportSize({ width: 1280, height: 800 });
     const id = await open(page, "stswitch", STORY);
     await expect(list(page)).toHaveAttribute("data-axis", "column");
     // The last box is called what it is.
