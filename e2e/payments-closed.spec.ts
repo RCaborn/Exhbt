@@ -602,7 +602,7 @@ test.describe("Billing and pricing", () => {
     // No page at an address nobody can have yet, no Upgrade, nothing to choose; the closed line once.
     await expect(page.getByRole("heading", { name: "Put your exhbt online" })).toHaveCount(0);
     await expect(page.getByTestId("portfolio-preview")).toHaveCount(0);
-    await expect(page.getByText("This is your page at the address you would get.")).toHaveCount(0);
+    await expect(page.getByText(/^This is your page at /)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Upgrade" })).toHaveCount(0);
     await expect(page.getByText("Choose a plan below")).toHaveCount(0);
     await expect(page.getByText(/^Payments aren['’]t open yet\.$/)).toHaveCount(1);
@@ -620,11 +620,11 @@ test.describe("Billing and pricing", () => {
     await back.click();
     await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
 
-    // With payments open, Billing on Free is as it was: the page at the address, Choose a plan below, Upgrade.
+    // With payments open, Billing on Free is as it was: the page at the address this person has, Choose a plan below, Upgrade.
     expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
     await page.goto("/account/billing");
     await expect(page.getByRole("heading", { level: 2, name: "Put your exhbt online" })).toBeVisible();
-    await expect(page.getByText("This is your page at the address you would get. Choose a plan below to publish it.")).toBeVisible();
+    await expect(page.getByText("This is your page at your address. Choose a plan below to publish it.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Upgrade" })).toBeVisible();
     await expect(page.getByRole("button", { name: `Choose ${PLAN_NAMES.premium}` })).toBeVisible();
     await expect(page.locator("[data-free-closed]")).toHaveCount(0);

@@ -153,6 +153,17 @@ test.describe("Address and profile", () => {
     await page.goto("/dev/plan?plan=free&next=%2Fportfolio%3Fstep%3Dpublish");
     await expect(page.getByText(`Your address is ${portfolioHost(kept)}. It stays yours.`)).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+    // Account says what a visitor sees there until then, and nobody with an address is asked to choose one.
+    await page.goto("/account");
+    await expect(page.locator("[data-kept-address]")).toHaveText(`It’s kept for you. Visitors see “not found” there until you’re on ${PLAN_NAMES.premium} and publish a project.`);
+    await expect(page.getByText(`Someone else can then take the address ${portfolioHost(kept)}.`)).toBeVisible();
+    await page.goto("/account/billing");
+    await expect(page.getByText("This is your page at your address. Choose a plan below to publish it.")).toBeVisible();
+    await page.goto("/dev/plan?plan=premium&next=%2Faccount%2Fbilling%3Fstatus%3Dsuccess");
+    await expect(page.getByRole("status").filter({ hasText: `You're on ${PLAN_NAMES.premium}. Next: publish your projects.` })).toBeVisible();
+    await page.goto("/account");
+    await expect(page.getByText(portfolioHost(kept)).first()).toBeVisible();
+    await expect(page.locator("[data-kept-address]")).toHaveCount(0);
   });
 
   test("the availability check needs a signed-in user", async ({ request }) => {

@@ -109,7 +109,7 @@ function Add({ screen, s, look, stage }: ScreenProps) {
   const rows = [...s.files].sort((a, b) => +(b.status === "scan") - +(a.status === "scan"));
   const shown = all || rows.length <= ROWS + 1 ? rows : rows.slice(0, ROWS);
   return (
-    <Panel q="Add one piece of work" go="Continue" busy={saving} onNext={() => stage.next()} problem={say} ways={[{ label: "Add another file", onClick: pick }]}>
+    <Panel q="Add one piece of work" go="Continue" busy={saving} onNext={() => stage.next()} problem={say} ways={[{ label: "Add another file", onClick: pick }, ...(usable(s).length ? [] : [later1])]}>
       <ul className="start-files">
         {shown.map((f) => (
           <FileRow key={f.id} f={f} desk={desk} signedIn={s.who.signedIn} />

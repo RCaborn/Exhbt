@@ -79,7 +79,9 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
   // portfolioHref gives the real address (alex.exhbt.co.uk) on any exhbt.co.uk host, www included, and /p/alex in development and previews.
   const reqHeaders = await headers();
   const onAppHost = parseHost(reqHeaders.get("host")).kind === "app";
-  const liveBase = profile.username ? portfolioHref(profile.username, reqHeaders.get("x-forwarded-host") ?? reqHeaders.get("host")) : null;
+  // An address kept on a plan with no public page opens for nobody, so nothing leads there.
+  const isPublic = ENTITLEMENTS[plan].publicPortfolio;
+  const liveBase = isPublic && profile.username ? portfolioHref(profile.username, reqHeaders.get("x-forwarded-host") ?? reqHeaders.get("host")) : null;
 
   // Rewrite and "Back to the AI version" need the source text kept from the draft.
   const hasSource = (await loadDraftSource(user.id, id)) !== null;
@@ -104,12 +106,13 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
     fileEvidenceUrl: record.doc.evidence?.kind === "file" ? evidenceUrl : null,
     planBlock: verdict.ok ? null : { reason: verdict.reason, upgradeTo: verdict.upgradeTo },
     updatedAt: record.updatedAt,
-    canGoLive: ENTITLEMENTS[plan].publicPortfolio,
+    canGoLive: isPublic,
+    ...(!isPublic && profile.username ? { keptHost: portfolioHost(profile.username) } : {}),
     paymentsOpen: await paymentsOpen(),
     maxFileMb: ENTITLEMENTS[plan].uploadMbPerFile,
     liveFileIds: record.status === "published" && record.published ? fileIdsOf(record.published) : [],
-    // Only when a switch is on, so a page with both off is sent what it always was.
-    ...(story || tiles ? { offers: { story, tiles } } : {}),
+    // Only when a switch is on, so a page with both off is sent what it always was. Only a new look has tiles (decision 0050).
+    ...(story || tiles ? { offers: { story, tiles: tiles && themeFor(profile, plan).set === "new" } } : {}),
   };
 
   // Which editor: the classic one when the address asks for it, or when the switch says so for this person

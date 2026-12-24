@@ -1,4 +1,4 @@
-Status: built, for the start (0045), the themes (0047), the folder import (0048), the stories (0053), the tiles with the pages for a job (0050 and 0049), the new Home (0051) and new graphs (0046).
+Status: built, for the start (0045), the themes (0047), the folder import (0048), the stories (0053), the tiles with the pages for a job (0050 and 0049), the new Home (0051) and new graphs (0046). All but new graphs have been on for everyone since 24 Dec 2026, and `/admin/try` says so beside each.
 Date: 23 Dec 2026
 Amends: 0021 (the admin panel only reads, apart from this page, and an admin's own Account page now links to it), 0045 (a second way `/build` can be open), 0047 (a second way the eight new themes can be on), 0048 (a second way the folder import can be on), 0046, 0049, 0050 and 0053 (a second way each can be on).
 

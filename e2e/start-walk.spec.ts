@@ -131,6 +131,6 @@ test("cut off in the middle of the build, it says so, carries on, and nothing el
   await expect(page.getByText("You’re offline. We’ll carry on when you’re back.").first()).toBeVisible({ timeout: 20_000 });
   await context.setOffline(false);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
-  // The browser writes a line of its own for each request that couldn't leave. Safari's, cut off, counts its own memory (blob:) too.
-  expect(heard.filter((line) => !/^Failed to load resource: (?:net::ERR_INTERNET_DISCONNECTED|WebKit encountered an internal error blob:)/.test(line))).toEqual([]);
+  // The browser writes a line of its own for each request that couldn't leave. Safari's words for it are the second, and cut off, it counts its own memory (blob:) too.
+  expect(heard.filter((line) => !/^Failed to load resource: (?:net::ERR_INTERNET_DISCONNECTED|WebKit encountered an internal error (?:blob:|http:\/\/localhost))/.test(line))).toEqual([]);
 });

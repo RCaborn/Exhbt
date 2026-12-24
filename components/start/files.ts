@@ -187,6 +187,13 @@ function createDesk(stage: Stage) {
 
   // ---- adding and removing ----
 
+  /** Tried once more before the browser is taken at its word: leaving the page cuts short what it was asked. */
+  async function keepAgain(those: { id: string; file: File }[]): Promise<void> {
+    await new Promise((r) => setTimeout(r, 2_000));
+    const kept = await Promise.all(those.filter(({ id }) => has(id)).map(({ id, file }) => putKept("files", id, file)));
+    if (kept.includes(false)) stage.look({ holds: false });
+  }
+
   /** Files or a folder, chosen or dropped. They are read one at a time, PDFs first, so the one that leads hangs first. */
   async function add(files: File[]): Promise<void> {
     if (!files.length) return;
@@ -211,7 +218,7 @@ function createDesk(stage: Stage) {
     tell();
     // Written before anything is read, so a refresh half way through loses nothing.
     const kept = await Promise.all(good.map(({ id, file }) => putKept("files", id, file)));
-    if (kept.includes(false)) stage.look({ holds: false });
+    if (kept.includes(false)) void keepAgain(good.filter((_, i) => !kept[i]));
     for (const { id, file } of good) if (has(id)) await readOne(id, file);
 
     // A few words aren't a piece of work beside others, and one project takes so many files.

@@ -6,6 +6,7 @@ import { expect, test, type APIRequestContext, type Browser, type Page } from "@
 import { plain, wordCount, words, LIMITS, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { NEW_THEMES } from "../lib/every-theme";
 import { dimWords } from "./contrast";
+import { fullFixture } from "./fixtures/portfolio-pages";
 import { inLayout, stories } from "./fixtures/story";
 import { is } from "./graphs";
 
@@ -144,6 +145,34 @@ for (const look of LOOKS)
     }
     await page.context().close();
   });
+
+test("no number or short name on a graph is broken over two lines, in an earlier look or a new one", async ({ page, request }) => {
+  const five = fullFixture("x", null).exhbts.map((e) => [e.key, { ...(e.doc as ExhbtDoc), story: true }] as const);
+  for (const look of ["exhbt", "night", "exhbt2", "gallery"]) {
+    await seed(request, look, Object.fromEntries(five));
+    for (const [key] of five)
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(at(look, key));
+        await fonts(page);
+        const broken = await page.evaluate(() => {
+          const out: string[] = [];
+          for (const figure of document.querySelectorAll(".st-in figure")) {
+            const words = document.createTreeWalker(figure, NodeFilter.SHOW_TEXT);
+            for (let n = words.nextNode(); n; n = words.nextNode()) {
+              const word = n.textContent!.trim();
+              if (!word || /\s/.test(word) || n.parentElement!.closest("style, .sr-only, .gx-sr") || !n.parentElement!.checkVisibility()) continue;
+              const r = document.createRange();
+              r.selectNodeContents(n);
+              if (new Set([...r.getClientRects()].filter((c) => c.width > 0).map((c) => Math.round(c.top))).size > 1) out.push(word);
+            }
+          }
+          return out;
+        });
+        expect(broken, `${look}, ${key} at ${width}`).toEqual([]);
+      }
+  }
+});
 
 test("the line is still on its number after the script draws the graph again", async ({ page, request }) => {
   test.setTimeout(180_000);

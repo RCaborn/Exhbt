@@ -106,6 +106,10 @@
   .xp-flow-box[data-last] .xe-inline:empty::before {
     color: var(--xp-flow-end-soft);
   }
+  /* A new look fills no box (project-sheet.ts), so the last one's placeholders are the page's own. */
+  [data-theme-set="new"] .xp-flow-box[data-last] {
+    --xp-flow-end-soft: var(--xp-muted);
+  }
   /* A box marked "Mine" lies on the look's highlight, the last one too (decision 0048): its placeholder takes the ink that passes there. */
   .xp-flow-box[data-mine] .xe-text::placeholder,
   .xp-flow-box[data-mine] .xe-inline:empty::before {
@@ -150,6 +154,8 @@
   }
   .xe-pm {
     position: relative;
+    /* As tall as its placeholder, so a press on any line of it puts the cursor in. */
+    min-height: 100%;
     white-space: pre-wrap;
     overflow-wrap: break-word;
   }

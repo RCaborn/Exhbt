@@ -189,7 +189,8 @@ export function appRootRedirectUrl(
 /**
  * For a link pressed in the browser: the address on our other host that the redirects above would send it to, or null
  * when this host has the page and Next can open it in place (components/site/SiteLink.tsx). It asks the redirects
- * themselves, so the two can't disagree. `here` is window.location.
+ * themselves, so the two can't disagree. `here` is window.location. The start's page counts whatever its switch says, which
+ * a browser can't know: www never has it, and nothing links to it until it is open.
  */
 export function otherHostUrl(here: { href: string; origin: string; hostname: string }, href: string): string | null {
   let to: URL;
@@ -200,7 +201,7 @@ export function otherHostUrl(here: { href: string; origin: string; hostname: str
   }
   if (to.origin !== here.origin) return null;
   const rest = `${to.search}${to.hash}`;
-  return toolRedirectUrl(here.hostname, to.pathname, rest, true) ?? appRootRedirectUrl(here.hostname, to.pathname, rest, true);
+  return toolRedirectUrl(here.hostname, to.pathname, rest, true, true) ?? appRootRedirectUrl(here.hostname, to.pathname, rest, true);
 }
 
 /**
@@ -233,4 +234,18 @@ export function parseHost(rawHost: string | null | undefined): HostKind {
   if (sub === "app") return { kind: "app" };
   if (sub.includes(".") || usernameProblem(sub)) return { kind: "unknown" };
   return { kind: "portfolio", username: sub };
+}
+
+/**
+ * Whether an address is on a person's own page: name.exhbt.co.uk, or /p/<name> where names have no address of their own
+ * (tests and development). A browser tells the next site no more than the address's front, which is enough for the first.
+ */
+export function isPersonsPage(address: string | null | undefined): boolean {
+  if (!address) return false;
+  try {
+    const url = new URL(address);
+    return parseHost(url.host).kind === "portfolio" || url.pathname.startsWith("/p/");
+  } catch {
+    return false;
+  }
 }

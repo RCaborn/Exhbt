@@ -950,6 +950,46 @@ test.describe("Suggest an intro", () => {
 });
 
 test.describe("The address sheet", () => {
+  test("on Free with an address kept for them, it says a paid plan puts the page online there, and offers no other", async ({ page }) => {
+    const f = fresh(fullFixture("x", null, "free"), "keptaddr");
+    await openEditor(page, f, { query: "?open=address" });
+    const sheet = page.locator('[data-sheet="address"]');
+    await expect(sheet.locator('[data-address="blocked"]')).toBeVisible();
+    await expect(sheet).toContainText(`On ${PLAN_NAMES.free} your exhbt is a preview only you can see. ${PLAN_NAMES.premium} puts it online at your address, so employers can see your projects.`);
+    await expect(sheet).not.toContainText("gives you your address");
+    await expect(sheet.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+  });
+
+  test("while the start is open somebody on Free claims one, and is told first that it can't be changed", async ({ page }) => {
+    await page.request.get("/dev/start?switch=on", { maxRedirects: 0 });
+    await newPerson(page, "claimonce");
+    await toolbar(page).getByRole("button", { name: "Claim your address", exact: true }).click();
+    const sheet = page.locator('[data-sheet="address"]');
+    await expect(sheet.locator('[data-address="claim"]')).toBeVisible();
+    await expect(sheet).toContainText(`On ${PLAN_NAMES.free} you can’t change it later.`);
+    // A plan that lets them change it doesn't say so.
+    await page.goto("/dev/plan?plan=premium&next=/portfolio?open=address");
+    await waitReady(page);
+    await expect(sheet.locator('[data-address="claim"]')).toBeVisible();
+    await expect(sheet).not.toContainText("change it later");
+  });
+
+  test("with a draft and nothing published, the band, Share and the guide all point to the draft, not to another project", async ({ page }) => {
+    const f = fresh(fullFixture("x", null, "premium"), "draftfirst");
+    const { ids } = await openEditor(page, { ...f, person: { name: "Maya Clarke" }, featured: null, exhbts: [{ ...f.exhbts[0]!, draft: true }], publishedAt: undefined });
+    const band = page.locator(`${READY} [data-owner="vision"]`);
+    await expect(band).toHaveText("Finish and publish");
+    await expect(band).toHaveAttribute("href", new RegExp(`^/exhbts/${ids.queue}/edit`));
+    const strip = page.locator(`${READY} [data-first-run]`);
+    await expect(strip).toBeVisible();
+    await expect(strip.getByRole("button", { name: "Skip to your first project" })).toHaveCount(0);
+    await toolbar(page).getByRole("button", { name: "Share", exact: true }).click();
+    const sheet = page.locator('[data-sheet="address"]');
+    await expect(sheet).toContainText("Publish one and your exhbt is online.");
+    await expect(sheet.getByTestId("publish-checklist")).toContainText("Publish a project");
+    await expect(sheet.getByTestId("publish-checklist")).not.toContainText("Add a project");
+  });
+
   test("on Free it says what a paid plan gives, with the upgrade", async ({ page }) => {
     await newPerson(page, "addr-free");
     await toolbar(page).getByRole("button", { name: "Claim your address" }).click();
@@ -1134,6 +1174,17 @@ test.describe("Job links and Team", () => {
     await expect(menu.locator('[data-job-links="upgrade"]')).toBeVisible();
     await expect(menu.getByTestId("upgrade-prompt")).toBeVisible();
     await expect(menu.getByRole("link", { name: "New job link" })).toHaveCount(0);
+  });
+
+  test("once Max is left its links are Off in the column, and nothing there is wider than it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const f = fresh({ ...fullFixture("x", null, "premium"), jobLinks: [{ slug: "northfield-analyst", company: "Northfield Foods", roleTitle: "Graduate Operations Analyst", picks: [{ exhbt: "queue", reason: "A timed trial." }] }] }, "jl-left");
+    await openEditor(page, f);
+    const column = page.locator(`${READY} .pe-rail`);
+    await expect(column).toContainText("Northfield Foods · Graduate Operations Analyst");
+    await expect(column.locator(".pe-joblink-state")).toHaveText("Off");
+    await expect(column.getByTestId("upgrade-prompt").getByRole("link", { name: /^Upgrade to / })).toBeVisible();
+    expect(await column.evaluate((c) => [c, ...c.querySelectorAll("a, p, span, li")].filter((e) => e.getBoundingClientRect().right > c.getBoundingClientRect().right + 0.5 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").map((e) => (e.textContent ?? "").slice(0, 40)))).toEqual([]);
   });
 
   test("?open= opens each part once the page is up, and leaves the address", async ({ page }) => {

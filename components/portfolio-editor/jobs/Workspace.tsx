@@ -76,7 +76,9 @@ function Picker(): ReactNode {
 
 /** Live or Off, as a dot and the word, and the views: one link's line. */
 function LinkState({ link }: { link: JobPage }): ReactNode {
-  const live = useJobLive()(link);
+  const { jobLinks, builder } = usePortfolioData();
+  // As the link's own bar has it (JobCanvas.tsx): on, on a plan that has them, at an address.
+  const live = useJobLive()(link) && jobLinks && Boolean(builder.username);
   return (
     <span className="pe-rail-meta">
       <span className="pe-joblink-state">

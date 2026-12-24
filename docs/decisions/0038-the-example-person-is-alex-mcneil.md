@@ -47,6 +47,8 @@ Nothing in `ProjectView` or `PortfolioHome` carries it, since they draw real peo
 
 What it does not do: it keeps words out of snippets and nothing more. The four pages stay indexed, and a search for the name can still find them. Google honours `data-nosnippet`; other search engines were not checked. `e2e/example-snippets.spec.ts` checks the four pages as drawn and in the server's HTML: the name is only inside it or in a note, the made-up exhbts' own words (their titles, summaries, opening lines, flowchart steps, findings, chart titles and reflections), the CV line and the radar's title only inside it, the notes outside it, and none of it inside the goldens' roots.
 
+The new pages (0051) keep the same rule. It is on the sheet that is Alex's page, the example's address, the project told in steps or as its story, the look beside its eight choices, the CV, the report, the glass strip's pictures, and each tick's row on the guide. The line under each picture, "Example. Only the name and degree are real.", may be quoted. The same test checks Home, What is an exhbt, the guide and Pricing as they are, and again with new graphs on.
+
 Neither Alex nor the founder asked for this. It was added on 20 Dec 2026, after the founder was told of it on 17 Dec 2026, in one commit of its own that changes nothing else, so reverting that commit takes it out and leaves the rest of the example as it is.
 
 ## What stays made up

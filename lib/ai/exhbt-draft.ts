@@ -11,6 +11,7 @@ import { EMPHASIS } from "@/lib/exhbt/emphasis";
 import { normaliseNumber, numbersIn } from "@/lib/exhbt/verify";
 import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey, costUsd } from "./model";
 import { AIFailure, structuredCall, type CallLimits } from "./call";
+import { plainerIfRefused } from "./plainer";
 import { HOUSE_STYLE } from "./house-style";
 import { keepStartAndEnd, LEFT_OUT_OF_MATERIAL, MAX_MATERIAL_CHARS } from "@/lib/material";
 
@@ -294,14 +295,17 @@ export async function draftExhbt(input: DraftInput, limits?: CallLimits): Promis
   }
 
   const layouts = input.layouts ?? "three";
-  const { value: draft, model, inputTokens, outputTokens } = await structuredCall({
-    feature: "exhbt_draft",
-    client: new Anthropic({ apiKey }),
-    request: draftRequest(input),
-    schema: draftSchema(layouts, input),
-    repair: (raw) => repairDraft(raw, layouts, input),
-    limits,
-  });
+  const ask = (i: DraftInput) =>
+    structuredCall({
+      feature: "exhbt_draft",
+      client: new Anthropic({ apiKey }),
+      request: draftRequest(i),
+      schema: draftSchema(layouts, i),
+      repair: (raw) => repairDraft(raw, layouts, i),
+      limits,
+    });
+  const { value: draft, model, inputTokens, outputTokens } =
+    input.story || input.tiles ? await plainerIfRefused(() => ask(input), () => ask({ ...input, story: false, tiles: false })) : await ask(input);
   const doc = toDoc(draft, materialText(input));
   return {
     doc,

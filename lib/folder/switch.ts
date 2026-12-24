@@ -6,7 +6,8 @@
  *    anything but the two words below gives, and no variable at all.
  *  - "quiet": the page works for anyone signed in who has its address. Nothing links to it. Drafts made there follow the
  *    new rules, and the privacy page says what is sent.
- *  - "on": the same, the ways in show, and every new AI draft follows the new rules.
+ *  - "on": the same, the ways in show, and every new AI draft follows the new rules. On live since 24 Dec 2026, from
+ *    wrangler.jsonc.
  */
 export type FolderSwitch = "off" | "quiet" | "on";
 

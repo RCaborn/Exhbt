@@ -58,7 +58,8 @@ async function draftRoom(userId: string, free: boolean): Promise<DraftRoom> {
     if (!(await countsOnConnection(userId, free)) || !(await connectionFull("draft_started"))) return { ok: true };
     return { ok: false, why: "connection", reason: `${DRAFTS_FROM_CONNECTION} Try again tomorrow.`, freeAt: null };
   }
-  if (verdict.status === 429) {
+  // With no place left either, a file can't be kept for later, so that is what they are told.
+  if (verdict.status === 429 && verdict.placesLeft > 0) {
     // The one whose going leaves room: with n used of a limit of k, the (n - k + 1)th oldest.
     const times = await getStore().recentEventTimes("exhbt_drafted", userId, DRAFT_WINDOW_HOURS);
     const oldest = times[times.length - verdict.perPeriod];
