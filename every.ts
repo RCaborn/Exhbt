@@ -5,6 +5,7 @@ import type { View } from "./choose";
 import type { Checked } from "./draw";
 import { brief, fill } from "./draw/text";
 import { laid, lengthText, moreBelow, tailSaid } from "./laid";
+import { afterNumber } from "./measure";
 import { partSaid } from "./draw/parts";
 import { match } from "./draw/slice";
 import { factsOf, whereOf, type Cond, type F } from "./facts";
@@ -153,7 +154,7 @@ function twice(a: Ask): Built | null {
     facts: [Y, X].map((n, k) => ({ i: [p, q][k]!.i, j: [p, q][k]!.j, kind: "mean" as const, cols: [n], conds: [], n: p.rows.length })) };
 }
 
-/** What a filled dot counts, in the words the rows have over them: "Under 7 hours, of students" says what "Under 7 hours" leaves out. */
+/** What a filled dot counts, in the words the rows have over them: "Under 7 hours, % of students" says what "Under 7 hours" leaves out. */
 const over = (scale: string) => (scale.length <= 2 * PLOT_LIMITS.nameChars ? { names: { scale } } : {});
 /** "Visitors under 18", out of visitors, is "under 18" after its percentage. */
 const ofThem = (part: string, whole: string) => { const p = part.trim(), w = whole.toLowerCase().match(/[a-z'\u2019-]+/g)?.filter((q) => /^(?:people|children|men|women)$|[^s]s$/.test(q)).pop() ?? ""; return w.length > 2 && p.toLowerCase().startsWith(`${w} `) ? p.slice(w.length + 1) : p; };
@@ -284,7 +285,7 @@ export function deep(copied: Copied, behind: Behind, material: Material, rows?: 
   const no = (why: string, misses: Miss[] = []): Deep => ({ every: null, show: "plain", why, misses });
   if (behind.miss) return no("one of the copied numbers doesn't come back"); copied = squared(behind.above ? above(copied) : copied);
   const s = apart(behind, copied, material); if (!s) return no("the rows can't be told apart again");
-  const own = s.cells.find((q) => q.y)?.y, a: Ask = { c: copied, b: behind, s, m: material, rows: copied.rows.length, names: copied.kind === "shares" ? 1 : Math.max(1, copied.across.length), full: book({}), Y: "", G: cap(copied.rowIs || "Group"), scale: behind.scale ?? 1, unit: copied.unit ?? (!copied.tail && (behind.scale ?? 1) === 1 && behind.y.length === 1 ? own?.unit : undefined), ...rowsSaid(s, material, !!behind.cut) };
+  const own = s.cells.find((q) => q.y)?.y, a: Ask = { c: copied, b: behind, s, m: material, rows: copied.rows.length, names: copied.kind === "shares" ? 1 : Math.max(1, copied.across.length), full: book({}), Y: "", G: cap(copied.rowIs || "Group"), scale: behind.scale ?? 1, unit: afterNumber(copied) ?? (!copied.tail && (behind.scale ?? 1) === 1 && behind.y.length === 1 ? own?.unit : undefined), ...rowsSaid(s, material, !!behind.cut) };
   const each = meanSaid(s.t, behind.y); a.Y = called(a, each ? `${each} ${low(reading(copied.measure))}` : reading(copied.measure), [...copied.rows.map((r) => r.name), ...copied.across.map((q) => q.name)]);
   // How a group is made up, band by band, is clearer as the write-up's own rows: no drawing of every reading prints a band's share yet.
   if (behind.bands) return no("no picture of every reading prints how much of a group falls in a band");
@@ -363,7 +364,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   if (turned(c) || moreBelow(c) && ["cloud", "time"].includes(q.v.form)) r.flip = true; else delete r.flip; if (q.times && !r.log?.includes("x")) r.log = ["x", ...(r.log ?? [])];
   delete r.guide; if (q.guide) r.guide = q.guide; if (q.line) lined(r, q, mine, g.data); const off = c.limit && !(q.line && c.limit.v === a.b.cut!.told) ? limited(r, c) : "";
   const names: Record<string, string> = { row: q.t.rowName }; for (const x of q.t.cols) names[x.name] = a.full[x.name] ?? x.name; if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${tailSaid(c) === "24-hour clock" ? "24-hour clock" : c.tail}`; r.names = { ...(r.names.scale ? { scale: r.names.scale } : {}), ...names, ...q.names, ...stages };
-  r.minis = []; if (a.holds && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t), notes = [...a.s.t.notes.filter((n) => LAID.test(n)), ...workedOut(a.b, a.s.t, c, a.full[a.Y] ?? a.Y, a.thing), ...(q.notes ?? []), ...hidden(a, q), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, off ? 6 : 7); if (off) notes.unshift(off); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
+  r.minis = []; if (a.holds && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t, a.unit), notes = [...a.s.t.notes.filter((n) => LAID.test(n)), ...workedOut(a.b, a.s.t, c, a.full[a.Y] ?? a.Y, a.thing), ...(q.notes ?? []), ...hidden(a, q), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, off ? 6 : 7); if (off) notes.unshift(off); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
   // Each reading is named the way the write-up writes its times: "17:17", and not 17.28 minutes.
   const times = clock && g.data && g.data.rows <= PLOT_LIMITS.inlineRows ? g.data.cols.find((x) => x.name === a.Y && !x.levels && x.v) : undefined, like = lengthText(c, c.rows.flatMap((x) => x.cells).find((x) => x)?.text ?? ""); if (times && clock) times.say = times.v!.map((v) => (v === null ? "" : clockSaid(v / 10 ** (times.dp ?? 0), clock, like)));
   const back = given(a, q, mine, g.data, r); if (back) return back;
@@ -372,7 +373,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
 /** Dots that stand exactly on another, where the picture doesn't set them side by side: 51 pupils with whole marks stand on 45 spots. */
 function hidden(a: Ask, q: Built): string[] {
   if (q.v.form !== "time" && q.guide?.kind !== "same") return []; const [x, y] = [q.v.x, q.v.y[0]].map((n) => q.t.cols.find((c) => c.name === n)?.num); if (!x || !y) return [];
-  const spots = new Set(Array.from(x, (v, i) => `${v}|${y[i]}`)).size, n = q.t.n - spots; return n ? [`${plainNumber(n, 0)} ${n === 1 ? `${a.row} stands` : `${many(a.row)} stand`} on another's dot.`] : [];
+  const spots = new Set(Array.from(x, (v, i) => `${v}|${y[i]}`)).size, n = q.t.n - spots; return n ? [`${plainNumber(n, 0)} ${n === 1 ? `${a.row} is` : `${many(a.row)} are`} hidden behind another with the same two numbers.`] : [];
 }
 /** Percentages in the words that are the copied counts' own shares: "from 24% to 67%" over 11 of 45 and 14 of 21. Which rows they are, and the decimals they are given to. */
 function rates(c: Copied): { dp: number; at: [string, number][] } | null {
@@ -388,8 +389,8 @@ function endOf(mine: F[], c: Copied, row: (n: string) => number): F | undefined 
 const sliced = (conds: Cond[], t: Table, r: Recipe): string => conds.map((x) => { const c = t.cols.find((z) => z.name === x.col); return c?.spans && c.spans.on === r.x ? c.spans.where[c.levels!.indexOf(x.value)]! : whereOf([x]); }).join(" and ");
 /** The limit the write-up works to, on the scale it belongs to. A picture without that scale can't draw it, and says so: counted shares, or a limit of 0 on a scale that goes up in tens. */
 function limited(r: Recipe, c: Copied): string {
-  const l = c.limit!, across = l.on === "across", strips = r.form === "marks", sign = /^\s*([£$€])/.exec(l.text)?.[1] ?? /(%)\s*$/.exec(l.text)?.[1], unit = (across ? c.acrossUnit : c.unit) ?? sign, bare = l.text.replace(/[^\d.,]+$/, "").replace(/^[£$€]/, ""), name = cap(l.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/,.*$/, "").trim() || "Limit"); if (!Number.isFinite(l.v) || !/\d/.test(bare)) return "";
-  const axis = across || strips ? "x" : "y", tens = strips ? !!r.log?.length : !!r.log?.includes(axis), not = `Not drawn: the line for "${name}", ${withUnit(bare, unit)}.`; if (r.guide || r.form === "shares" || r.form === "spreads" || across && strips) return not; if (tens && l.v <= 0) return `${not} The scale goes up in tens, so it has nothing at 0 or below.`;
+  const l = c.limit!, across = l.on === "across", strips = r.form === "marks", sign = /^\s*([£$€])/.exec(l.text)?.[1] ?? /(%)\s*$/.exec(l.text)?.[1], unit = (across ? c.acrossUnit : afterNumber(c)) ?? sign, bare = l.text.replace(/[^\d.,]+$/, "").replace(/^[£$€]/, ""), name = cap(l.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/,.*$/, "").trim() || "Limit"); if (!Number.isFinite(l.v) || !/\d/.test(bare)) return "";
+  const axis = across || strips ? "x" : "y", tens = strips ? !!r.log?.length : !!r.log?.includes(axis), not = `Not drawn: the line for "${name}", ${withUnit(bare, unit ?? (c.unit && !across ? c.tail : undefined))}.`; if (r.guide || r.form === "shares" || r.form === "spreads" || across && strips) return not; if (tens && l.v <= 0) return `${not} Each step up this scale is ten times the last, so it never reaches 0.`;
   const id = `S${1 + Math.max(0, ...r.stated.map((s) => Number(s.id.slice(1)) || 0))}`; r.stated.push({ id, text: bare, value: l.v, ...(unit ? { unit } : {}), quote: "" }); r.guide = { kind: "level", at: id, axis, name: `${name} ${withUnit(bare, unit && /^[a-z]/i.test(unit) && !brief(unit) ? undefined : unit)}`.trim() }; return "";
 }
 /** The decimals a write-up gives its percentages to, where it gives any of these; whole ones where it gives none, unless two would then read alike. */

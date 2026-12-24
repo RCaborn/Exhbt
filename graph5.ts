@@ -3,10 +3,10 @@ import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { cellKey, copied, unclocked, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "./draw";
-import { ownTitle, spotOf, titled } from "./headline";
+import { again, ownTitle, spotOf, sureOf, titled } from "./headline";
 import { laid, lengthSaid, tailSaid } from "./laid";
 import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./look5";
-import { measured } from "./measure";
+import { measured, wholeUnit } from "./measure";
 import { Slots } from "./slots";
 import { fill } from "./draw/text";
 import { deep, fromFile } from "./every";
@@ -143,7 +143,8 @@ function better(paper: Paper, answer: unknown, second: unknown, misses: Misses, 
   // A number that comes back the same after a second reading, and is in the source, may be right: code knows only that another name stands nearer. The look is asked.
   const [b, a] = reads, moved = (q?: { r: Read }) => (q?.r.ask?.numbers ?? []).filter((n) => n.moved).map(cellKey), twice = !strict && paper?.looks && a && b ? new Set(moved(b).filter((k) => moved(a).includes(k))) : null;
   if (twice?.size && twice.size <= HELD) { const r = safe<Read | null>(misses, "the answer", () => copied(second, paper, twice), null); if (r?.plan && r.doubt?.twice.length) reads.unshift({ a: second, r, first: false }); }
-  return { best: reads.reduce<(typeof reads)[number] | null>((b, q) => (!b || faults(q.r) < faults(b.r) ? q : b), null), many: reads.length > 1 };
+  const best = reads.reduce<(typeof reads)[number] | null>((b, q) => (!b || faults(q.r) < faults(b.r) ? q : b), null), one = reads.find((q) => q.first)?.r.plan; if (best && !best.first && best.r.plan && one) best.r.plan = { ...best.r.plan, title: again(one, best.r.plan) };
+  return { best, many: reads.length > 1 };
 }
 
 /** What the look put right among the names: what the numbers are, what runs along the bottom, what the limit is. Each one is marked for the person, like any it couldn't bear out. */
@@ -151,7 +152,7 @@ function righted(p: Copied, paper: Paper, look: Looked, misses: Misses, marked: 
   let q = p; const wrong = (what: string, s: Seen) => misses.push({ id: "words", what: `${what}: ${s.wrong || "the second look says it isn't true"}` }), slots = new Slots(p, laid(p), paper), /* A number nobody wrote is no mending. */ fits = (s: string, most: number) => !!s && s.split(" ").length <= most && s.length <= PLOT_LIMITS.nameChars * 2 && !slots.unsaid(s).length;
   if (look.measure?.answer === "false") { wrong("measure", look.measure); if (p.kind !== "cloud" && fits(look.measure.better, 14)) { const { name, unit, tail } = measured(look.measure.better), clock = tailSaid(p) !== p.tail; q = clock ? { ...q, measure: unclocked(name) } : { ...q, measure: name, unit: unit ?? undefined, tail: tail ?? undefined }; // 13:08 is minutes and seconds whatever the words say.
     if (!q.unit) delete q.unit; if (!q.tail) delete q.tail; } marked.push(q.measure); } else if (look.measure?.answer === "unsure") marked.push(p.measure);
-  if (p.acrossName && look.across?.answer === "false") { wrong("across", look.across); if (fits(look.across.better, 12)) { const { name, unit } = measured(look.across.better); q = { ...q, acrossName: name, acrossUnit: unit ?? undefined }; if (!unit) delete q.acrossUnit; } marked.push(q.acrossName!); } else if (p.acrossName && look.across?.answer === "unsure") marked.push(p.acrossName);
+  if (p.acrossName && look.across?.answer === "false") { wrong("across", look.across); if (fits(look.across.better, 12)) { const own = measured(look.across.better), unit = wholeUnit(own); q = { ...q, acrossName: own.name, acrossUnit: unit }; if (!unit) delete q.acrossUnit; } marked.push(q.acrossName!); } else if (p.acrossName && look.across?.answer === "unsure") marked.push(p.acrossName);
   if (p.limit && look.limit?.answer === "false") { wrong("limit", look.limit); if (fits(look.limit.better, 5) && !/\d/.test(look.limit.better)) { q = { ...q, limit: { ...p.limit, name: look.limit.better } }; marked.push(look.limit.better); } else { q = { ...q }; delete q.limit; } } else if (p.limit && look.limit?.answer === "unsure") marked.push(p.limit.name);
   // A row called something it isn't takes back the table's own name, without the code in front of it: "C no number given".
   for (const n of names) { const s = look.names?.find((x) => x.name === n.name)?.seen, own = n.there.replace(/^[B-Z]\s+(?=[a-z])/, ""), to = own.charAt(0).toUpperCase() + own.slice(1); if (s?.answer !== "false" || !to || q.rows.some((r) => r.name === to)) continue; wrong("name", s); const as = (x: string) => (x === n.name ? to : x); q = { ...q, rows: q.rows.map((r) => ({ ...r, name: as(r.name) })), strong: q.strong.map(as), ...(q.note ? { note: { ...q.note, on: as(q.note.on) } } : {}) }; }
@@ -203,8 +204,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   if (!r.plan) {
     if (r.misses.some((m) => m.id === "none")) return none([]);
     const f = r.misses.some((m) => m.id === "file") ? safe(misses, "the answer", () => mend(a), null) : null; if (!f?.file) return own();
-    const o = safe(misses, "the file's view", () => fromFile(f.file!, { title: f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), g = o && stands(o.every, misses, "the file's view"); if (o) misses.push(...o.misses); if (!o || !g) return own();
-    return { every: g, show: "every", questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
+    const sure = sureOf(f.title, f.tested, 0), o = safe(misses, "the file's view", () => fromFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), g = o && stands(o.every, misses, "the file's view"); if (o) misses.push(...o.misses); if (!o || !g) return own();
+    return { every: g, show: "every", questions: [...(sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? [sure.asks] : []), ...o.questions].slice(0, PLOT_LIMITS.questions), misses };
   }
   // The scale would be named for numbers that aren't on it.
   if (r.ask?.shape === "column") return own();
@@ -222,7 +223,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
 
   // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
   const untold = !!flat && !!every && rows!.recipe.origin !== "code" && fill(every.recipe.title, every.recipe) !== fill(flat.recipe.title, flat.recipe); if (untold) misses.push({ id: "show", what: "the title is true of the rows and not of every reading" });
-  const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title, look?.shown).asks, undefined) : undefined;
+  const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title, look?.shown, look?.tested).asks, undefined) : undefined;
   // A name the files don't have, and the look says is a fair one: nobody needs to be asked.
   const fair = new Set((look?.names ?? []).filter((n) => n.seen.answer === "true" || n.seen.answer === "false" && !p!.rows.some((q) => q.name === n.name)).map((n) => n.name)), seen = new Set<string>(), questions = [
     ...(r.ask?.numbers ?? []).map((w) => ({ at: where(w.row, w.at), q: wrongAsked(w) })),

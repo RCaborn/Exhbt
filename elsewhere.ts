@@ -1,5 +1,5 @@
 import { wordsOf, type Word } from "./alike";
-import { scaleOf } from "./measure";
+import { scaleOf, shortUnit } from "./measure";
 import { book, isGap, normaliseUnit, squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
@@ -52,7 +52,7 @@ const LEVEL = /\b(?:at|was|were|is|are|of|only|just|from|to|reached|hit|averaged
 const KEPT = /\b(?:stay(?:ed|s)?|was|were|is|are|kept|keeps?|remain(?:ed|s)?|reach(?:ed|es)?|went|got|rose|fell|held)\s+(?:just |well )?(?:above|below|over|under|at|around|near|between)\s+$/i, PAID = /\b(?:costs?|earn(?:ed|s)|made|raised|paid|spent|took|sold for|worth|charged)\s+(?:(?:about|only|just|nearly|over|under)\s+)?$/i;
 const TOOK = /\b(?:took|takes|lasted|waited|needed)\s+(?:(?:about|only|just|nearly|over|under|around)\s+)?$/i;
 /** On the scale along the bottom: "each 10 °C" over temperatures. */
-export const along = (p: Copied, w: Written, after: string): boolean => { const u = p.acrossUnit, sign = w.unit ?? /^\s?(%|°[CF]?|[A-Za-z/]+)/.exec(after)?.[1]; return !!u && !!sign && normaliseUnit(sign) === normaliseUnit(u); };
+export const along = (p: Copied, w: Written, after: string): boolean => { const u = p.acrossUnit, sign = w.unit ?? /^\s?(%|°[CF]?|[A-Za-z/]+)/.exec(after)?.[1]; return !!u && !!sign && [u, shortUnit(u)!].some((x) => normaliseUnit(sign) === normaliseUnit(x)); };
 
 /* ---------------- a rate over what isn't one ---------------- */
 

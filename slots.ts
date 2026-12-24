@@ -1,6 +1,6 @@
 import { fill, number } from "./draw/text";
 import { cap, printed, type Laid, type Spot } from "./laid";
-import { measured, scaleOf, unitIn } from "./measure";
+import { afterNumber, measured, scaleOf, unitIn } from "./measure";
 import { book, normaliseUnit, squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
@@ -68,7 +68,7 @@ export class Slots {
   /** The fact for one cell, made once. */
   fact(s: Spot, say?: string): string {
     const { p, g } = this, where = g.where(s), col = g.col(s.j), share = s.j < 0, had = this.facts.find((f) => f.where === where && f.cols[0] === col && (f.kind === "share") === share && (!say || (f.say ?? f.text) === say)); if (had) return had.id;
-    const c = p.rows[s.i]!.cells[Math.max(0, s.j)]!, cols = [col, ...(g.recipe.small === "run" ? [g.recipe.x!] : []), g.by].slice(0, 3), whole = p.rows[s.i]!.cells[1]?.v ?? 0, value = share ? (100 * c.v) / whole : c.v, text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : printed(c, this.unit(s.j).unit);
+    const c = p.rows[s.i]!.cells[Math.max(0, s.j)]!, cols = [col, ...(g.recipe.small === "run" ? [g.recipe.x!] : []), g.by].slice(0, 3), whole = p.rows[s.i]!.cells[1]?.v ?? 0, value = share ? (100 * c.v) / whole : c.v, text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : printed(c, afterNumber(this.unit(s.j)));
     return this.add({ kind: share ? "share" : "value", cols, where, value, text, ...(say && say !== text ? { say } : {}), ...(share ? { of: whole } : {}) });
   }
   /** The fact for the average of a whole column, as the table prints it. */
@@ -94,11 +94,11 @@ export class Slots {
 
   /** The words with each number tied to what it is. What the material doesn't hold comes back in `bad`. */
   tie(text: string, o: { at?: Spot | null; /** The line on how it was tested: its numbers are counts of people and weeks before they are readings. */ tested?: boolean } = {}): { text: string; bad: Written[] } {
-    const { p, source } = this, m: Masked = this.f ? masked(this.f, text) : { raw: text, s: text, ents: [] }, bad: Written[] = [], cells = p.kind === "dates" ? [] : p.rows.flatMap((r, i) => r.cells.flatMap((c, j) => (c && (!this.only || this.only.some((q) => q.i === i && q.j === j)) ? [{ i, j, c }] : []))), before = { f: this.facts.length, s: this.stated.length, u: this.used.length }; let out = text;
+    const { p, source } = this, m: Masked = this.f ? masked(this.f, text) : { raw: text, s: text, ents: [] }, bad: Written[] = [], cells = p.kind === "dates" ? [] : p.rows.flatMap((r, i) => r.cells.flatMap((c, j) => (c && (!this.only || this.only.some((q) => q.i === i && q.j === j)) ? [{ i, j, c }] : []))), before = { f: this.facts.length, s: this.stated.length, u: this.used.length }, was = new Map<string, string>(); let out = text;
     for (const w of [...written(text)].reverse()) {
       const word = inWords(w); if (word && w.v < 2 || m.ents.some((e) => e.at <= w.at && e.end > w.at) || !word && /[A-Za-z]$/.test(text.slice(0, w.at)) && !/[£$€]/.test(w.text)) continue;
       const end = endOf(text, w), typed = text.slice(w.at, end), after = text.slice(end), full = this.facts.length >= PLOT_LIMITS.facts, near = (of: "row" | "pt") => m.ents.filter((e) => e.of === of).sort((a, b) => dist(a, w) - dist(b, w)).flatMap((e) => e.ks), rows = near("row"), pts = near("pt");
-      const put = (id: string): boolean => { const t = `${out.slice(0, w.at)}{${id}}${out.slice(end)}`; if (fill(t, this) !== fill(out, this)) return false; out = t; return true; }, of = this.kindOf(w, typed, after);
+      const put = (id: string): boolean => { const t = `${out.slice(0, w.at)}{${id}}${out.slice(end)}`; if (fill(t, this) !== fill(out, this)) return false; out = t; was.set(id, typed); return true; }, of = this.kindOf(w, typed, after);
       // A percentage over a part and a whole is the share itself.
       const share = p.kind === "shares" && /%/.test(typed), hits: Spot[] = share ? p.rows.flatMap((r, i) => { const [a, b] = r.cells; return a && b?.v && Math.abs((100 * a.v) / b.v - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9 ? [{ i, j: -1 }] : []; }) : cells.filter((x) => { const k = this.times1(w, x.j); return k === 1 ? stands(w, x.c) && of(x) !== false : stands(w, { v: x.c.v * k, dp: x.c.dp + 9 }); }).map(({ i, j }) => ({ i, j })), stated = told(source, w, nextWord(after));
       // "4 hours" over 4 in a column of minutes, and nothing in the source says 4 hours: the number is a reading's, and its unit isn't. "On all four days" counts the days.
@@ -121,7 +121,12 @@ export class Slots {
       if (hits.length || this.counted(w, text, !o.tested) || this.spans(w, after, pts) || this.ratio(w, text, rows)) continue; const all = this.total(w, typed, !!o.tested, true); if (all && put(all)) continue; bad.push(w);
     }
     // Only what the words use is kept.
-    if (bad.length) { this.facts.length = before.f; this.stated.length = before.s; this.used.length = before.u; } else this.keep(out, before); return { text: out, bad: bad.reverse() };
+    if (!bad.length) this.keep(out, before); else {
+      this.facts.length = before.f; this.stated.length = before.s; this.used.length = before.u; const there = (id: string) => this.facts.some((q) => q.id === id) || this.stated.some((q) => q.id === id);
+      // A caller may keep the words all the same, so a number whose slot has gone goes back as it was typed: "fell from 410 mg to under 360 mg" printed "fell from to under 360 mg".
+      out = out.replace(/\{([FS]\d+)\}/g, (all, id: string) => (there(id) ? all : was.get(id) ?? all));
+    }
+    return { text: out, bad: bad.reverse() };
   }
   /** Drops the slots made on the way that the words didn't take. */
   private keep(text: string, from: { f: number; s: number }): void {

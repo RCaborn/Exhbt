@@ -53,7 +53,7 @@ const words = (g: NonNullable<ReturnType<typeof graphOf>["plain"]>) => figure(g,
 {
   const { paper } = await planOf([file("r.md", "Under hands up 11 of 28 pupils gave no answer in six lessons. Under name sticks 1 of 28 pupils gave no answer.")]), ask = (measure: string, across: [string, string]) => { const g = graphOf(paper.m, paper, { ...base, kind: "shares", measure, across, rows: [{ name: "Hands up", values: ["11", "28"] }, { name: "Name sticks", values: ["1", "28"] }], title: "Hands up left 11 of 28 silent; name sticks left one" }).plain; return g ? words(g) : ""; };
   is("whom and what, as the measure says it", /Pupils who gave no answer in six lessons/.test(ask("Pupils who gave no answer in six lessons, out of 28 pupils", ["No answer", "Pupils"])), ask("Pupils who gave no answer in six lessons, out of 28 pupils", ["No answer", "Pupils"]));
-  is("two names side by side where it doesn't", /No answer, of pupils/.test(ask("No answer", ["No answer", "Pupils"])), ask("No answer", ["No answer", "Pupils"]));
+  is("two names side by side where it doesn't", /No answer, out of all pupils/.test(ask("No answer", ["No answer", "Pupils"])), ask("No answer", ["No answer", "Pupils"]));
 }
 
 /* ---------------- code's own graph is of what was found, or there is none ---------------- */
