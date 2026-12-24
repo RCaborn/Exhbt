@@ -13,7 +13,7 @@ import { FONTS, PORTFOLIO_THEMES, themeAmong, variantsOf, type LookId, type Port
 import { onUnlisted } from "@/app/(app)/portfolio/steps";
 import { useShownLook } from "../home";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
-import { hungFirst } from "../tiles/first";
+import { wear } from "../tiles/first";
 
 /** The new themes' menu comes down only where they are offered (decision 0047). */
 const ThemesPanel = dynamic(() => import("./ThemesPanel").then((m) => m.ThemesPanel));
@@ -51,11 +51,8 @@ export function useWear(): (t: PortfolioTheme) => void {
   const unlisted = useUnlisted();
   const data = usePortfolioData();
   return (t) => {
-    api.change((s) => {
-      const worn = { ...s, arrangement: { ...s.arrangement, themeId: t.id } };
-      // A new theme hangs the projects as tiles, where they are offered and nothing is hung yet: one step for Undo with the look.
-      return t.parts ? hungFirst(worn, data) : worn;
-    }, unlisted ? undefined : `changed the look to ${lookName(t)}`);
+    // Any tiles it hangs are one step for Undo with the look.
+    api.change((s) => wear(s, t, data), unlisted ? undefined : `changed the look to ${lookName(t)}`);
     api.previewLook(null);
   };
 }

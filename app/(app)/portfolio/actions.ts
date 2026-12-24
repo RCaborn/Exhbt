@@ -10,6 +10,7 @@ import { canUseTheme, customisableExhbts, getPlan, LOOK_NOT_SAVED, NOT_A_LOOK } 
 import { CustomiseSchema, MAX_REQUEST_CHARS } from "@/lib/portfolio-customise";
 import { EXTRA_SECTIONS, layoutFromSections, sectionsOf, withAim, withHang } from "@/lib/portfolio-layout";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
+import { nextRefresh, withRefresh } from "@/lib/refresh-note";
 import { themeById, themeFor } from "@/lib/every-theme";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
@@ -97,7 +98,8 @@ const BuilderSchema = z.object({ profile: ProfileDraftSchema, arrangement: Custo
  * each once, any it missed on the end; extra tiles only on a plan that has them (saved ones are kept
  * where they were otherwise); the look only if the plan has it, and one they aren't offered is left out of the save with a note; sending back the look already
  * showing never overwrites a stored choice that is held after a downgrade. A save that sends no aim (a
- * tab opened before there was one) keeps the stored one, and so does one that sends no hang (decision 0050).
+ * tab opened before there was one) keeps the stored one, and so does one that sends no hang (decision 0050)
+ * or no refresh's note (decision 0055). Going back from a refresh puts back the look that was stored before it.
  */
 async function saveState(raw: unknown): Promise<BuilderSaveResult> {
   if (!isPhase2Enabled()) return { ok: false, error: OFF };
@@ -140,9 +142,14 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
   const keptHidden = exhbts.filter((e) => e.hiddenOnPortfolio && !candidateIds.has(e.id)).map((e) => e.id);
   const featured = input.featured && candidateIds.has(input.featured) && !hidden.includes(input.featured) ? input.featured : null;
 
-  let themeId: string | undefined;
+  const drawn = (look: string | null) => themeFor({ themeId: look }, plan).id;
+  const used = profile.refresh?.said === "used" ? profile.refresh : null;
+  let themeId: string | null | undefined;
   let note: string | undefined;
-  if (input.themeId !== themeFor(profile, plan).id) {
+  if (used && input.refresh !== undefined && input.refresh?.said !== "used" && input.themeId === drawn(used.from)) {
+    // Back from a refresh: the look they had, as it was stored, whichever set they are offered now. None chosen is none again.
+    themeId = used.from || null;
+  } else if (input.themeId !== drawn(profile.themeId)) {
     const theme = themeById(input.themeId);
     if (!theme) return { ok: false, error: NOT_A_LOOK };
     const sets = await themesOffered(profile.createdAt);
@@ -172,12 +179,14 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
     website: p.website,
     contactEmail: p.contactEmail || null,
     hideFromSearch: p.hideFromSearch,
-    ...(themeId ? { themeId } : {}),
+    ...(themeId !== undefined ? { themeId } : {}),
   });
+  const ids = exhbts.map((e) => e.id);
+  const next = drawn(themeId === undefined ? profile.themeId : themeId);
   await store.savePortfolioLayout(user.id, {
-    layout: withHang(
-      withAim(layoutFromSections(sections, tiles, input.header), nextAim(profile.aim, input.aim)),
-      nextHang(profile.layout.hang, input.hang, exhbts.map((e) => e.id)),
+    layout: withRefresh(
+      withHang(withAim(layoutFromSections(sections, tiles, input.header), nextAim(profile.aim, input.aim)), nextHang(profile.layout.hang, input.hang, ids)),
+      nextRefresh(input.refresh, { stored: profile.refresh, look: profile.themeId, next, drawn, ids }),
     ),
     featuredExhbtId: featured,
     hiddenIds: [...hidden, ...keptHidden],

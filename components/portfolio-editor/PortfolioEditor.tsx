@@ -165,6 +165,8 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
   let confirmed = loaded;
   /** Whether this visit knows of a wall on the page: one it loaded or has sent, until the server says it is gone. */
   let hung = Boolean(loaded.arrangement.hang);
+  /** The same, of what they answered to a refresh (lib/refresh-note.ts). */
+  let noted = Boolean(loaded.arrangement.refresh);
   /** Set once the editor has been taken off the page: from then on its state cannot change. */
   let gone = false;
   /** Set just after that, once the work of that moment is done (useBuilder's own send as the editor goes): see `save`. */
@@ -263,11 +265,15 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
           error: "The save was told to fail (?save=fail, development only).",
         };
       onItsWay++;
-      const { hang, ...rest } = state.arrangement;
+      const { hang, refresh } = state.arrangement;
       if (hang) hung = true;
-      // "None" takes a wall away, which is Undo's to say. A tab that never had one leaves out what it doesn't know: the
-      // person's first project may have been hung since (lib/tiles/first-hang.ts).
-      const r = await savePortfolioAction(hang === null && !hung ? { ...state, arrangement: rest } : state).finally(() => {
+      if (refresh) noted = true;
+      // "None" takes a wall away, or the refresh's note, which is Undo's to say. A tab that never had one leaves out what it
+      // doesn't know: the person's first project may have been hung since (lib/tiles/first-hang.ts), or a refresh answered elsewhere.
+      const arrangement = { ...state.arrangement };
+      if (hang === null && !hung) delete arrangement.hang;
+      if (refresh === null && !noted) delete arrangement.refresh;
+      const r = await savePortfolioAction({ ...state, arrangement }).finally(() => {
         onItsWay--;
       });
       if (!r.ok) return { ok: false, error: r.error };
@@ -275,6 +281,7 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
       noteSaved(state, r.savedAt);
       confirmed = state;
       if (hang === null) hung = false;
+      if (refresh === null) noted = false;
       return { ok: true, note: r.note };
     } catch (e) {
       // Anything else is thrown on to useBuilder, which says the server could not be reached.

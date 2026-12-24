@@ -16,6 +16,7 @@ import type { Plan } from "./entitlements";
 import { cleanPick, keptAfter, linkOfRanking, rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
 import type { PickExtras } from "./jobs/pick";
 import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
+import type { RefreshNote } from "./refresh-note";
 import { accountPlan, cleanQuery, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
 import { claimOnce } from "./claim-once";
@@ -130,11 +131,14 @@ export type PortfolioProfile = {
   layout: PublicLayout;
 };
 
-/** A profile as its owner's builder reads it: with the job or industry they told us they want ("" for none), which no one else sees (lib/aim.ts). */
-export type OwnPortfolioProfile = PortfolioProfile & { aim: string } & Joined;
+/**
+ * A profile as its owner's builder reads it: with the job or industry they told us they want ("" for none), which no one
+ * else sees (lib/aim.ts), and what they last answered when they were offered a refresh, if they have (lib/refresh-note.ts).
+ */
+export type OwnPortfolioProfile = PortfolioProfile & { aim: string; refresh?: RefreshNote } & Joined;
 /** When the account was made, for what a new account is offered (lib/themes-switch.ts). Null when nothing says. */
 type Joined = { createdAt: string | null };
-/** A profile as it is stored, the private aim still in its layout. */
+/** A profile as it is stored, the private aim and the refresh's note still in its layout. */
 type StoredProfile = Omit<PortfolioProfile, "layout"> & { layout: PortfolioLayout } & Joined;
 /** `shown`: the projects on their page, which is all a visitor's copy says of how they are hung. Read only for a page that has a hang. */
 const forAnyone = ({ createdAt, ...p }: StoredProfile, shown?: Iterable<string>): PortfolioProfile => {
@@ -142,9 +146,9 @@ const forAnyone = ({ createdAt, ...p }: StoredProfile, shown?: Iterable<string>)
   return { ...p, layout: publicLayout(p.layout, shown) };
 };
 const forOwner = (p: StoredProfile): OwnPortfolioProfile => {
-  const { hang } = p.layout;
+  const { hang, refresh } = p.layout;
   const open = forAnyone(p);
-  return { ...open, layout: hang ? { ...open.layout, hang } : open.layout, aim: p.layout.aim ?? "", createdAt: p.createdAt };
+  return { ...open, layout: hang ? { ...open.layout, hang } : open.layout, aim: p.layout.aim ?? "", ...(refresh ? { refresh } : {}), createdAt: p.createdAt };
 };
 
 /**

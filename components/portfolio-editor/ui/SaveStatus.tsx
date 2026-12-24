@@ -5,6 +5,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { Said } from "@/components/exhbt-editor/ui/Said";
 import { Button } from "@/components/ui/Button";
 import { EDITOR_NOT_SERVED } from "@/lib/job-link-edit";
+import { isLive } from "@/lib/updates";
 import { usePortfolioApi, usePortfolioData, usePortfolioSave, usePortfolioState, usePortfolioUi, useRuntime, type SaveView } from "../runtime";
 
 /** What the status says when the site was updated under this tab: its save action is gone (a deploy or a rollback since it was opened). */
@@ -85,11 +86,11 @@ export function SaveStatus(): ReactNode {
 }
 
 /**
- * Whether visitors can see the page as it saves: the plan has a public page, there is an address, and
+ * Whether visitors can see the page as it saves (`isLive`, lib/updates.ts): the plan has a public page, there is an address, and
  * at least one published exhbt is listed on it (not hidden). What the bar's chip calls "Live".
  */
 export function useLive(): boolean {
-  const data = usePortfolioData();
+  const { visitor, builder } = usePortfolioData();
   const hidden = usePortfolioState((s) => s.arrangement.hidden);
-  return data.visitor.publicPlan && Boolean(data.builder.username) && data.visitor.published.some((p) => !hidden.includes(p.id));
+  return isLive({ publicPlan: visitor.publicPlan, username: builder.username, published: visitor.published.map((p) => p.id), hidden });
 }

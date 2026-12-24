@@ -7,7 +7,7 @@ import { requireAdmin } from "@/lib/admin";
 import { folderSwitch } from "@/lib/folder-switch";
 import { homeForEveryone } from "@/lib/home-switch-server";
 import { toolHostEnabled } from "@/lib/hosts";
-import { graphsSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { graphsSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { SITE_ORIGIN } from "@/lib/seo";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
@@ -84,6 +84,15 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     link: "Draft a project",
     everyone: graphsSwitch,
     here: () => tryingOut("graphs"),
+  },
+  refresh: {
+    name: "A refresh for your page",
+    line: "When new looks come out, your exhbt offers them to you. You try one on your own page before anyone else sees it, and Undo puts the old one back.",
+    stays: "It shows while you’re logged in. A look you use stays on your page, for your visitors too, after you turn this off.",
+    href: "/portfolio?open=look",
+    link: "Try a new look",
+    everyone: refreshSwitch,
+    here: () => tryingOut("refresh"),
   },
 };
 

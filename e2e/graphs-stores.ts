@@ -55,6 +55,8 @@ class Query {
   gte(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) >= v); return this; }
   gt(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) > v); return this; }
   in(c: string, vs: unknown[]) { this.tests.push((r) => vs.includes(r[c])); return this; }
+  /** The one form the store uses: `not("id", "in", "(a,b)")`. */
+  not(c: string, _is: "in", list: string) { this.tests.push((r) => !list.slice(1, -1).split(",").includes(r[c] as string)); return this; }
   order(col: string, o?: { ascending?: boolean }) { this.by ??= { col, up: o?.ascending !== false }; return this; }
   limit(n: number) { this.most = n; return this; }
   range(from: number, to: number) { this.skip = from; this.most = to + 1 - from; return this; }
