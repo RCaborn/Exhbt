@@ -19,7 +19,7 @@ export function leftAxis(s: Scene, y: Scale, ts: Tick[], left: number, right: nu
   const z = tickSize(s);
   for (const t of ts) {
     const at = y(t.v);
-    if (o.grid) s.line("ground", `M${r1(left)} ${r1(at)}H${r1(right)}`, "gx-grid");
+    if (o.grid) { s.line("ground", `M${r1(left)} ${r1(at)}H${r1(right)}`, "gx-grid"); s.room.grids.push([left, right, at]); }
     if (s.words) s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], left - 8, at - z * 0.62, "end");
   }
   if (s.words && name) s.write("ground", nameRows(s, name).map((text) => ({ text, size: z, tone: "muted" as const })), 0, top);
@@ -147,7 +147,7 @@ export function plane(s: Scene, g: Graph) {
       pts.forEach(([a, b], k) => { d += k && !(cut !== undefined && vs[k - 1] < cut && vs[k] >= cut) ? `L${r1(a)} ${r1(b)}` : `M${r1(a)} ${r1(b)}`; });
       // Two groups take their own shades and a plain line; one group gets ink, with a bar at each average.
       if (fit === null || q.name !== by!.levels![fit]) s.line("guides", d, `gx-run ${q.shade === "ink" ? "gx-ink" : q.shade === "strong" ? "gx-s-strong" : "gx-s-deep"}`);
-      if (q.shade === "ink") { const bar = Math.min(gap, 10); for (const c of ["gx-mean-back", "gx-mid"]) s.line("guides", pts.map(([a, b]) => `M${r1(a - bar)} ${r1(b)}h${r1(2 * bar)}`).join(""), c); for (const [a, b] of pts) s.room.line([a - bar, b], [a + bar, b], 2); }
+      if (q.shade === "ink") { const bar = Math.min(gap, 10); for (const c of ["gx-mean-back", "gx-mid"]) s.line("guides", pts.map(([a, b]) => `M${r1(a - bar)} ${r1(b)}h${r1(2 * bar)}`).join(""), c); for (const [a, b] of pts) s.room.line([a - bar, b], [a + bar, b], 2, false, true); }
       pts.forEach((p, k) => { if (!k || (cut !== undefined && vs[k - 1] < cut && vs[k] >= cut)) return; s.room.line(pts[k - 1]!, p, 2); });
       ends.push({ shade: q.shade, name: q.name, pts });
       // "From 65 mm to 34 mm": an average the title gives is marked and printed where it stands on the line.
@@ -235,6 +235,7 @@ export function plane(s: Scene, g: Graph) {
       if (text) {
         if (r.guide.axis === "x") s.callout("guides", [[{ text }]], { x: guideLine[0][0], y: top + 10, r: 2 }, { ...all, y: top - s.head + 2 }, { line: false, near: 4, prefer: [1, 0], must: true, say: lineIs(text, "upright line") });
         else if (gives) s.callout("guides", [[{ text }, { text: gives, weight: "b" }]], { x: guideLine[guideLine.length >> 1]![0], y: guideLine[guideLine.length >> 1]![1], r: 3 }, all, { must: true, near: 14, far: 240, prefer: [0.7, 0.7] });
+        else if (r.guide.kind === "level") s.lineName(text, guideLine, all, 6);
         else s.along("guides", [{ text }], guideLine, all, { gap: 6, end: "end", clean: true }) ?? s.callout("guides", [[{ text }], wrap(text, 130, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: guideLine[guideLine.length >> 1]![0], y: guideLine[guideLine.length >> 1]![1], r: 2 }, all, { must: true, near: 14, far: 330, prefer: [0.3, 0.9] }); // Never over the marks: a halo would hide the very rows the picture is of.
       }
     }

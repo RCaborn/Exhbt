@@ -8,8 +8,8 @@ import type { Checked } from "../draw";
 import { countWords, figure } from "../draw/figure";
 import { counted } from "../draw/counted";
 import { fill, guess } from "../draw/text";
-import { wordsOf, type Word } from "./clear";
-import { dice, made } from "./made";
+import { linesOf, wordsOf, type Word } from "./clear";
+import { dice, fact, made, num, order, recipe, rows, says } from "./made";
 import { KINDS, roll } from "./random";
 
 const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 900));
@@ -188,6 +188,62 @@ const pots = (over: any, n = 20): Checked => ({ recipe: { v: 1, table: "T1", for
       const g = (await made3({ title: way === "rows" ? `Oak weighed ${Math.abs(ch)}% ${ch > 0 ? "more" : "less"} than ash` : `The oak block ${ch > 0 ? "gained" : "lost"} ${Math.abs(ch)}% ${ch > 0 ? "in weight" : "of its weight"}`, measure: "Weight of the block, g", rowIs: "block", strong: ["Oak"], rows, ...(steps ? { steps } : {}), ...(way === "line" || way === "lines" ? { across: "Week" } : {}), ...(D.next() < 0.8 ? { note: [pick(NOTES), pick(names), steps ? pick(steps) : ""] as [string, string, string] } : {}) })).plain; if (!g) continue;
       for (const w of ALL) { pages++; if (labels(g, w).length) drawn++; for (const c of close(g, w)) bad.push(`${i} ${way} at ${w}: ${c}`); } }
     is(`3 must: on ${drawn} of ${pages} pages with a share, none of them stands within a line\u2019s space of other words`, pages > 250 && drawn > pages * 0.7 && !bad.length, [pages, drawn, bad.length, bad.slice(0, 10)]); }
+}
+
+/* ================ 4. a limit's name sits at its own line ================ */
+{
+  type Seg = readonly [number, number, number, number]; const WIDE = [320, 340, 520, 680, 720] as const, seconds = (g: Checked, w: number) => page(g, w).drawings[0]!;
+  /** Level lines of one kind. A line drawn as a run of short pieces is one line. */
+  const level = (svg: string, cls: RegExp): Seg[] => linesOf(svg).filter((q) => cls.test(q.cls)).flatMap((q): Seg[] => { const f = q.at.filter((s) => Math.abs(s[1] - s[3]) < 0.6); return f.length > 4 && f.every((s) => Math.abs(s[1] - f[0]![1]) < 0.6) ? [[Math.min(...f.map((s) => Math.min(s[0], s[2]))), f[0]![1], Math.max(...f.map((s) => Math.max(s[0], s[2]))), f[0]![1]]] : [...f]; });
+  /** Where a limit's name stands at one size: how far from its own line, on how many lines of words, across which other level lines, and its pointer with what else stands where that ends. */
+  const named = (g: Checked, w: number) => {
+    const d = seconds(g, w), r = g.recipe, name = r.guide!.name!, val = [...r.stated, ...r.facts].find((f) => f.id === r.guide!.at)!.text, own = level(d.svg, /gx-guide\b/).filter((s) => s[2] - s[0] > 60).at(-1), T = wordsOf(d.svg, guess(1)).filter((q) => !/gx-tk/.test(q.cls)), under = `${page(g, w).tested} ${page(g, w).told}`.toLowerCase().includes(name.toLowerCase());
+    if (!own) return { at: "no line" as const, under };
+    let mine: Word[] = []; T.forEach((_, i) => { for (let n = 1; n <= 5 && !mine.length; n++) { const t = T.slice(i, i + n).map((q) => q.t).join(" ").toLowerCase(); if (t.startsWith(name.toLowerCase()) && t.includes(val.toLowerCase())) mine = T.slice(i, i + n); } });
+    if (!mine.length) return { at: under ? "under" as const : "gone" as const, under };
+    const x = Math.min(...mine.map((q) => q.x)), y = Math.min(...mine.map((q) => q.y)), b = { x, y, w: Math.max(...mine.map((q) => q.x + q.w)) - x, h: Math.max(...mine.map((q) => q.y + q.h)) - y }, line = own[1], away = Math.max(line - b.y - b.h, b.y - line);
+    const near = (px: number, py: number) => px > b.x - 9 && px < b.x + b.w + 9 && py > b.y - 9 && py < b.y + b.h + 9, lead = linesOf(d.svg).filter((q) => /gx-lead\b/.test(q.cls)).flatMap((q) => q.at).map((s): Seg => (near(s[0], s[1]) ? s : [s[2], s[3], s[0], s[1]])).find((s) => near(s[0], s[1]) && Math.abs(s[3] - line) < 5);
+    const others = [...level(d.svg, /gx-(?:grid|axis)\b/), ...level(d.svg, /gx-(?:mid|level)\b/)].filter((s) => Math.abs(s[1] - line) > 1), across = others.filter((s) => s[1] > b.y && s[1] < b.y + b.h && s[0] < b.x + b.w && s[2] > b.x).length, bars = level(d.svg, /gx-mid\b/), number = level(d.svg, /gx-(?:grid|axis)\b/).some((s) => Math.abs(s[1] - line) > 1 && s[1] > b.y && s[1] < b.y + b.h && s[2] > b.x && b.x - s[0] < 28);
+    const alone = lead ? Math.min(...d.hits.x.map((q, i) => Math.hypot(q - lead[2], d.hits.y[i]! - lead[3])), ...bars.map((s) => Math.hypot(Math.max(s[0] - lead[2], 0, lead[2] - s[2]), s[1] - lead[3]))) : Infinity;
+    return { at: lead ? "pointer" as const : "line" as const, under, away: Math.round(away), lines: mine.length, across, /** Over the start of another line, where that line's own number stands. */ number, alone: Math.round(alone), end: Math.round(own[2] - b.x - b.w), b, line, words: mine.map((q) => q.t).join(" / ") };
+  };
+  const at = (g: Checked, w: number) => { const q = named(g, w); return `${w}: ${q.at}${"words" in q ? ` ${q.words}, ${q.away} off${q.across ? `, across another line${q.number ? " by its number" : ""}` : ""}${q.at === "pointer" ? `, ${q.alone} from what else is there` : ""}` : ""}`; }, all = (g: Checked) => WIDE.map((w) => at(g, w));
+  /** Milk in a cool box: seven numbers of ice packs, each tried three times, and the warmth it must stay under. */
+  const cool = (limit: string, warm = [19.2, 12.8, 8.7, 6.6, 6.2, 6.4, 6.9], value = "7.5") => {
+    const title = `3 ice packs kept the milk under ${value} \u00b0C`, runs = warm.map((v, i) => [v - 0.3 - (i % 2) * 0.1, v + 0.1, v + 0.2 + (i % 2) * 0.1]);
+    return graph([file("report.md", `# Keeping milk cold\n\n${title}. ${limit}: ${value} \u00b0C.\n\n| Ice packs | Mean warmth, \u00b0C |\n|---|---|\n${warm.map((v, i) => `| ${i} | ${v.toFixed(1)} |`).join("\n")}\n\nEach number of packs was tried 3 times.\n`), file("runs.csv", `Ice packs,Warmth (\u00b0C)\n${runs.flatMap((v, i) => v.map((q) => `${i},${q.toFixed(1)}`)).join("\n")}\n`)],
+      { kind: "lines", measure: "Mean warmth, \u00b0C", across: warm.map((_, i) => String(i)), acrossName: "Ice packs", rows: [{ name: "Mean warmth", values: warm.map((v) => v.toFixed(1)) }], rowIs: "measure", rowsAre: "measures", limit: { value, name: limit, on: "values" }, title });
+  };
+  /** Twelve weeks of late buses, six before a new timetable and six after it, with the ceiling the council set between the two averages. */
+  const buses = (limit: string, late = [14.6, 9.1, 6, 7.1, 9.3, 8.3, 8.2, 4.7, 2.5, 6, 8.8, 2.3]): Checked => {
+    const D = rows(num("Late", late, 1), order("Week", late.map((_, i) => i + 1))), F = [fact(D, "F1", "mean", "Late", "Week <= 6", { dp: 1 }), fact(D, "F2", "mean", "Late", "Week >= 7", { dp: 1 })];
+    return { recipe: recipe({ form: "time", x: "Week", y: ["Late"], centre: "mean", title: "Fewer buses ran late under the new timetable", mark: "F2", steps: ["F1", "F2"], note: "The new timetable ran by day only", noteOn: "Week >= 7", guide: { kind: "level", at: "S1", axis: "y", name: limit }, stated: [says("S1", "6.5", 6.5)], names: { Late: "Late buses in every 1,000", Week: "Week", row: "week", F1: "Old timetable", F2: "New timetable" }, facts: F }), data: D };
+  };
+  // A name too long for one line of words on a phone. The bar of an average ends beside the only free part of its line.
+  for (const n of ["Limit in the food rules", "Highest the shop allows"]) { const d = await cool(n); is(`4: ${n}: both pictures are there`, !!d.plain && !!d.every, why(d));
+    for (const k of ["plain", "every"] as const) for (const w of WIDE) { const q = named(d[k]!, w); is(`4 must: ${n}, ${k}: straight over its own line or under it, with no pointer, ${w} wide`, q.at === "line" && q.away <= 8, at(d[k]!, w)); if (w > 500) is(`4 must not: ${n}, ${k}: on one line of words where there is room, ${w} wide`, q.at === "line" && q.lines === 1 && q.across === 0, at(d[k]!, w)); } }
+  // A short name has its place at the line's right-hand end, as it had.
+  { const d = await cool("Safe limit"); for (const k of ["plain", "every"] as const) both(`4 must not: a short name, ${k}: towards the right-hand end of its line, on one line of words`, (w) => { const q = named(d[k]!, w); return q.at === "line" && q.lines === 1 && q.away <= 8 && q.end < 60; }, (w) => [at(d[k]!, w), named(d[k]!, w)]); }
+  // Between two averages: the averages' own words have only their own stretch to stand at, so the limit's longer name goes round them.
+  { const two = buses("Most the council allows 6.5"), far = buses("Council\u2019s late-bus ceiling 6.5"), short = buses("Ceiling 6.5"), said = (g: Checked, w: number) => wordsOf(seconds(g, w).svg, guess(1)).filter((q) => /5\.4|9\.1|timetable|ran by day/.test(q.t)).map((q) => `${q.t} ${Math.round(q.x)},${Math.round(q.y)}`).join(" | ");
+    for (const w of [680, 720]) is(`4 must: between two averages, on two lines at its own line, ${w} wide`, named(two, w).at === "line", at(two, w));
+    for (const w of WIDE) { is(`4 must not: and the averages\u2019 own words don\u2019t move for it, ${w} wide`, said(two, w) === said(far, w), [said(two, w), said(far, w)]);
+      for (const g of [two, far, short]) { const q = named(g, w); if (q.at === "pointer") is(`4 must: with no room at the line, a pointer to a part of it where nothing else stands, and the words on no other line, ${w} wide`, q.alone >= 14 && !q.across, at(g, w)); else is(`4 must: at its own line, and not by the number of another, ${w} wide`, q.at === "line" && q.away <= 12 && !q.number, at(g, w)); } } }
+
+  // Made by the dozen: averages among their readings, falling, rising, humped and dipped, with a limit anywhere among them.
+  { const LIMS = ["Limit in the rules", "Safe limit", "Target", "Level the club promised in 2019", "Lowest pass mark for the frame", "Mean for the whole league"], pages: { id: string; q: ReturnType<typeof named> }[] = [];
+    for (let i = 1; i <= 48; i++) { const D = dice(i * 6151 + 5), n = D.int(4, 9), step = D.pick([1, 5, 10, 60]), shape = D.pick(["fall", "rise", "hump", "dip", "line"]), top = D.pick([1, 8, 40, 900]), each = D.pick([2, 3, 3, 5, 8]), dp = top < 5 ? 2 : top < 100 ? 1 : 0;
+      const mid = Array.from({ length: n }, (_, k) => { const t = k / (n - 1); return top * (shape === "fall" ? 0.3 + 0.7 * Math.exp(-3.2 * t) : shape === "rise" ? 1 - 0.7 * Math.exp(-3.2 * t) : shape === "hump" ? 0.35 + 0.6 * Math.sin(Math.PI * t) : shape === "dip" ? 0.95 - 0.6 * Math.sin(Math.PI * t) : 0.3 + 0.6 * t); }), sorted = [...mid].sort((a, b) => a - b), j = D.int(1, n - 1), lim = (sorted[j - 1]! + sorted[j]!) / 2, text = lim.toFixed(dp);
+      const data = rows(num("Hours", mid.flatMap((_, k) => Array.from({ length: each }, () => k * step)), 0), num("Bend", mid.flatMap((v) => Array.from({ length: each }, () => v + D.bell() * top * 0.02)), dp, "mm")), best = Math.max(0, mid.findIndex((v) => (shape === "fall" || shape === "dip" ? v < lim : v > lim)));
+      const g: Checked = { recipe: recipe({ form: "cloud", x: "Hours", y: ["Bend"], centre: "mean", title: "A longer soak brought the bend of the frame past the limit", mark: "F1", guide: { kind: "level", at: "S1", name: D.pick(LIMS) }, stated: [says("S1", text, Number(text), "mm")], facts: [fact(data, "F1", "mean", "Bend", `Hours = ${best * step}`, { dp, extra: ["Hours"] })], names: { row: "frame", Hours: "Hours of soaking", Bend: "Bend of the frame" } }), data };
+      for (const w of WIDE) pages.push({ id: `${i} at ${w}: ${at(g, w)}`, q: named(g, w) }); }
+    const led = pages.filter(({ q }) => q.at === "pointer"), own = pages.filter(({ q }) => q.at === "line"), tell = (l: typeof pages) => [l.length, l.map((p) => p.id).slice(0, 8)];
+    is("4 must: every limit is named, on the picture or under it", !pages.some(({ q }) => q.at === "gone"), tell(pages.filter(({ q }) => q.at === "gone")));
+    is(`4 must: of ${pages.length} pages, fewer than one in ten need a pointer`, led.length * 10 < pages.length && own.length * 10 > pages.length * 8.5, tell(led));
+    is("4 must: a pointer goes to a part of the line where nothing else stands", led.every(({ q }) => "alone" in q && q.alone! >= 12), tell(led.filter(({ q }) => "alone" in q && q.alone! < 12)));
+    is("4 must: a name with no pointer stands at its own line", own.every(({ q }) => "away" in q && q.away! <= 16), tell(own.filter(({ q }) => "away" in q && q.away! > 16)));
+    // One line of words straight over its own line may still cross a pale one, as it did.
+    const strays = pages.filter(({ q }) => "number" in q && q.number && !(q.at === "line" && q.lines === 1 && q.away! <= 8)); is("4 must not: a name by the number of another line", !strays.length, tell(strays)); }
 }
 
 /* ================ 6. the picture that prints the title's number comes first ================ */

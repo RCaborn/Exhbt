@@ -2,9 +2,10 @@ import type { Fact } from "../recipe";
 import { CAUTION } from "./doubt";
 import { r1 } from "./marks";
 import { KNOWN, type Box } from "./place";
-import { LEAD, type Graph, type Layer, type Line, type Note, type Scene, type Shade } from "./scene";
+import { EDGE, LEAD, type Graph, type Layer, type Line, type Note, type Scene, type Shade } from "./scene";
 import { match } from "./slice";
 import { book, wrap, type Weight } from "./text";
+export { EDGE };
 
 /** What the small tables' drawings share: sizes, upright lines that break for words, a name at the head of a line, and words under the graph. */
 export type Pt = [number, number];
@@ -15,8 +16,6 @@ export const R = (s: Scene) => (s.look.dot / 2) * (s.phone ? 4.4 : 5);
 /** The size of the number the title is about. Where the title doesn't speak of the marked point, its number is no larger than the rest. */
 export const BIG = (s: Scene) => (s.mute ? s.tag + 1 : s.phone ? 21 : 25);
 export const GAP = 8;
-/** Nothing is written closer than this to the right edge. */
-export const EDGE = 4;
 export const path = (p: readonly Pt[]) => p.map(([a, b], i) => `${i ? "L" : "M"}${r1(a)} ${r1(b)}`).join("");
 /** Keeps words off a line. */
 export const held = (s: Scene, a: Pt, b: Pt, guide = false) => s.room.line(a, b, 2, guide);

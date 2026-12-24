@@ -139,7 +139,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     const hold = () => {
       if (geo.lo < 0 && geo.hi > 0 && !L.y) held(s, [left, y(0)], [right, y(0)], true); for (const v of flats) held(s, [left, v], [right, v], true); if (px !== null) held(s, [px, top - s.head], [px, foot], true);
       // Words lie on no line. A short line to a point may cross a quiet one where there is no other way to it.
-      for (const [a, b, quiet] of joins) held(s, a, b, quiet); for (const q of pts) { s.room.hold({ x: q.p[0] - rad, y: q.p[1] - rad, w: 2 * rad, h: 2 * rad }, "mark"); if (alone) held(s, [q.p[0] - bar, q.p[1]], [q.p[0] + bar, q.p[1]]); }
+      for (const [a, b, quiet] of joins) held(s, a, b, quiet); for (const q of pts) { s.room.hold({ x: q.p[0] - rad, y: q.p[1] - rad, w: 2 * rad, h: 2 * rad }, "mark"); if (alone) s.room.line([q.p[0] - bar, q.p[1]], [q.p[0] + bar, q.p[1]], 2, false, true); }
     };
     // A note about a line's last point stands under the line's own name, with its number, so that nothing floats among the lines. The names then take a wider column.
     const lastNote = !printed && !!words && many && s.words && !!noteAt && !s.phone && tags.some((t) => t.n && t.k === lineOf(noteAt.i).k) && lastOf(lineOf(noteAt.i)).i === noteAt.i, before = s.room.held.length; let under1 = false, twice = false;
