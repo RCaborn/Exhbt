@@ -20,12 +20,12 @@ export const SETS: Set1[] = [
   { set: "d", from: [F6], answers: json("round5/sealed/answers-13.json"), looks: json("round5/sealed/looks-12.json") },
   { set: "e", from: [COVER], answers: { ...json("cover/a.json"), ...json("cover/b.json") }, looks: {} },
 ];
-export type Known = { id: string; nn: string; dir: string; paper: Paper; first: unknown; second?: unknown; look?: unknown; draw: () => Drawn };
+export type Known = { id: string; nn: string; dir: string; /** The folder it is in, and what the model is sent for it. */ from: string; system: string; user: string; paper: Paper; first: unknown; second?: unknown; look?: unknown; draw: () => Drawn };
 /** Every known plan, or those whose id (or set) is in `only`. */
 export async function* known(only: string[] = []): AsyncGenerator<Known> {
   for (const s of SETS) for (const from of s.from.map((f) => resolve(f)).filter(existsSync)) for (const dir of dirs(from)) {
     const nn = nameOf(dir), id = s.set + nn, given = s.answers[nn]; if (given === undefined || only.length && !only.includes(id) && !only.includes(s.set)) continue;
-    const { paper } = await planOf(filesOf(dir, from)); paper.looks = true; const [first, second] = Array.isArray(given) ? given : [given], look = s.looks[nn];
-    yield { id, nn, dir, paper, first, second, look, draw: () => graphOf(paper.m, paper, first, second, look) };
+    const { paper, system, user } = await planOf(filesOf(dir, from)); paper.looks = true; const [first, second] = Array.isArray(given) ? given : [given], look = s.looks[nn];
+    yield { id, nn, dir, from, system, user, paper, first, second, look, draw: () => graphOf(paper.m, paper, first, second, look) };
   }
 }

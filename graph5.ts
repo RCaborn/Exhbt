@@ -197,6 +197,8 @@ function wholeRun(p: Copied, r: Checked["recipe"], b: Behind | null, material: M
   const flat = stands(spelt(g, q), misses, "the run", { ...door, p: q }), whole = flat ? safe([], "the run's readings", () => over(run, q, g, material), null) : null; return (whole && stands(whole, [], "the run's readings")) || flat;
 }
 
+/** Kept in one place so that a test can put a stand-in where a whole is looked for. */
+export const WHOLES = { wholeOf, asWhole, wholeIn, wholeFile };
 /* ---------------- the whole behind the numbers ---------------- */
 
 const low = (s: string): string => s.trim().toLowerCase();
@@ -213,9 +215,9 @@ const fills = (p: Copied): boolean => p.kind === "whole" && p.rows.every((r) => 
  */
 function whole(p: Copied, paper: Paper, material: Material, misses: Misses): { every?: Checked; plain?: Copied } | null {
   if (p.kind === "cloud" || p.kind === "dates" || p.kind === "lines") return null; const held = new Set([...p.across.map((a) => a.name), ...p.rows.map((r) => r.name)].map(low)), more = (parts: string[]) => p.kind !== "pairs" || parts.some((n) => !held.has(low(n)));
-  const w = safe(misses, "the whole", () => wholeOf(p, material), null), g = w ? safe(misses, "the whole", () => asWhole(p, w, material), null) : null; if (w && g && (p.kind !== "shares" || p.rows.every((r) => w.wholes.length > 1 && (g.data?.cols.find((c) => c.name === g.recipe.by)?.levels ?? []).some((n) => low(n) === low(r.name)))) && more(g.data?.cols.find((c) => c.name === g.recipe.x)?.levels ?? [])) return { every: g };
+  const w = safe(misses, "the whole", () => WHOLES.wholeOf(p, material), null), g = w ? safe(misses, "the whole", () => WHOLES.asWhole(p, w, material), null) : null; if (w && g && (p.kind !== "shares" || p.rows.every((r) => w.wholes.length > 1 && (g.data?.cols.find((c) => c.name === g.recipe.by)?.levels ?? []).some((n) => low(n) === low(r.name)))) && more(g.data?.cols.find((c) => c.name === g.recipe.x)?.levels ?? [])) return { every: g };
   /* "261 of 8,823" has its whole already: how-to posts' share of all the clicks is another thing. */ const apart = (names: string[]) => p.kind !== "shares" || p.rows.every((r) => names.some((n) => low(n) === low(r.name)));
-  const q = safe(misses, "the whole", () => wholeIn(p, material), null), l = q && apart(q.rows.map((r) => r.name)) ? led(q, p) : null; if (l && more(l.across.map((a) => a.name))) return { plain: l }; if (fills(p)) { const own = led(p, p); if (own) return { plain: own }; } return null;
+  const q = safe(misses, "the whole", () => WHOLES.wholeIn(p, material), null), l = q && apart(q.rows.map((r) => r.name)) ? led(q, p) : null; if (l && more(l.across.map((a) => a.name))) return { plain: l }; if (fills(p)) { const own = led(p, p); if (own) return { plain: own }; } return null;
 }
 
 /** Everything about one project's graph. `second` is the model's answer to the one follow-up, when there was one, and `looked` the second look's, when it was made. */
@@ -246,7 +248,7 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   if (!r.plan) {
     if (r.misses.some((m) => m.id === "none")) return none([]);
     const f = r.misses.some((m) => m.id === "file") ? safe(misses, "the answer", () => mend(a), null) : null; if (!f?.file) return own();
-    const sure = sureOf(f.title, f.tested, 0, f) ?? (() => { const asks = doubtThere(f.title, f.tested, f, material.sentences); return asks ? { title: f.title, asks } : null; })(), parts = f.file.form === "whole" ? stands(safe(misses, "the file's whole", () => wholeFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}), strong: f.strong }, material), null), misses, "the file's whole", door) : undefined; if (parts) return { every: warned(parts, !!sure?.asks), show: "every", questions: sure?.asks ? [sure.asks] : [], ...(sure?.asks ? { first: sure.asks } : {}), misses };
+    const sure = sureOf(f.title, f.tested, 0, f) ?? (() => { const asks = doubtThere(f.title, f.tested, f, material.sentences); return asks ? { title: f.title, asks } : null; })(), parts = f.file.form === "whole" ? stands(safe(misses, "the file's whole", () => WHOLES.wholeFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}), strong: f.strong }, material), null), misses, "the file's whole", door) : undefined; if (parts) return { every: warned(parts, !!sure?.asks), show: "every", questions: sure?.asks ? [sure.asks] : [], ...(sure?.asks ? { first: sure.asks } : {}), misses };
     // Two measures asked for where one can be drawn: the one the title speaks of first is drawn alone.
     const spokenAt = (y: string) => { const n = heads(paper, f.file!.table, y).map((w) => wordsOf(f.title).findIndex((q) => sameWord(q, w) >= 0.85)).filter((i) => i >= 0); return n.length ? Math.min(...n) : 99; }, views = [f.file, ...(f.file.y.length > 1 ? [...f.file.y].sort((c, d) => spokenAt(c) - spokenAt(d)).map((y) => ({ ...f.file!, y: [y] })) : [])];
     let o: ReturnType<typeof fromFile> | null = null, g: Checked | undefined; for (const file of views) {

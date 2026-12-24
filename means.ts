@@ -80,11 +80,11 @@ export function tallied(p: Copied): Copied | null {
 /** Which of the names across the title is about: the one whose words it uses, or the one that holds its numbers. */
 function columnOf(p: Copied): number {
   const T = content(p.title), score = p.across.map((a) => { const w = content(a.name); return w.length ? w.filter((x) => T.some((t) => same(t, x))).length / w.length : 0; }), top = Math.max(...score), n = score.filter((s) => s === top).length; if (top > 0.4 && n === 1) return score.indexOf(top);
-  const nums = [...p.title.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, ""))), held = p.across.map((_, j) => nums.filter((v) => p.rows.some((r) => r.cells[j] && Math.abs(Math.abs(r.cells[j]!.v) - v) < 1e-9)).length), most = Math.max(...held); return most && held.filter((x) => x === most).length === 1 ? held.indexOf(most) : -1;
+  const nums = [...p.title.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, ""))).filter((v) => v !== p.limit?.v), held = p.across.map((_, j) => nums.filter((v) => p.rows.some((r) => r.cells[j] && Math.abs(Math.abs(r.cells[j]!.v) - v) < 1e-9)).length), most = Math.max(...held); return most && held.filter((x) => x === most).length === 1 ? held.indexOf(most) : -1;
 }
 /** Only the numbers the title is about, one for each thing: one topic's share on every channel. Null where nothing says which they are. */
 export function onlyTitle(p: Copied): Copied | null {
-  if (p.kind !== "pairs" && p.kind !== "sides" && p.kind !== "whole" && !(p.kind === "lines" && p.rows.length > 1)) return null; const j = columnOf(p); if (j < 0) return null; const rows = p.rows.filter((r) => r.cells[j]); if (rows.length < 2) return null;
+  if (p.kind !== "pairs" && p.kind !== "sides" && p.kind !== "whole" && !(p.kind === "lines" && p.rows.length > 1) || countsReadings(p)) return null; const j = columnOf(p); if (j < 0) return null; const rows = p.rows.filter((r) => r.cells[j]); if (rows.length < 2) return null;
   const name = p.across[j]!.name, { others: _o, skipped: _s, average: _a, acrossName: _n, acrossUnit: _u, lead: _l, note, ...rest } = p, measure = has(p.measure, name) ? p.measure : `${p.measure}, ${inside(name)}`;
   return { ...rest, kind: "dots", measure, across: [], rows: rows.map((r) => ({ name: r.name, cells: [r.cells[j]!] })), ...(note && (!note.at || note.at === name) && rows.some((r) => r.name === note.on) ? { note: { text: note.text, on: note.on } } : {}) };
 }
