@@ -465,6 +465,9 @@
     .front-look {
       --look-em: min(1rem, (100vw - 80px) / 19.4);
     }
+    .front-look-top {
+      gap: 4px;
+    }
     .front-dock {
       margin-top: -84px;
     }

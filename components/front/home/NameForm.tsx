@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { APEX } from "@/lib/hosts";
 import { addressPart, nameState } from "@/lib/link-suggest";
@@ -9,6 +9,9 @@ import { givenHash } from "@/lib/start/given";
 const MAX = 40;
 /** The example's address in ems, near enough until it is measured. Kept a hair wide, so it never runs over. */
 const WIDE = 9.3;
+
+/** There is one of these on a page. An id React makes comes out different in the browser for a part loaded by itself. */
+const id = "your-name";
 
 /** Its first letters, as an exhbt's round has them. */
 function lettersOf(name: string): string {
@@ -23,7 +26,6 @@ function lettersOf(name: string): string {
  * and `example` the address that is Alex's.
  */
 export function NameForm({ to, action, example, note, children }: { to: string; action: string; example: string; note?: ReactNode; children: ReactNode }) {
-  const id = useId();
   const field = useRef<HTMLInputElement>(null);
   const shown = useRef<HTMLParagraphElement>(null);
   const [typed, setTyped] = useState("");
