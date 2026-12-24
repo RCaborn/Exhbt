@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { plain, text, type FlowStep, type RichText } from "../lib/exhbt/blocks";
-import { draftTurn, moveTurn, shownSteps, splitReflection, stepLines, STEP_WORDS, storyOf, turnAt } from "../lib/exhbt/story";
+import { emptyDoc, plain, text, validateForPublish, type FlowStep, type RichText } from "../lib/exhbt/blocks";
+import { turnSaid } from "../lib/exhbt/said";
+import { draftTurn, moveTurn, openingOf, shownSteps, splitReflection, stepLines, STEP_WORDS, storyOf, turnAt } from "../lib/exhbt/story";
 import { sampleDocs } from "../lib/exhbt/sample";
+import { keptRuns } from "../lib/tiles/fit";
+import { tileOf } from "../lib/tiles/tile";
 
 // What a project's line of steps shows and what opens at a press (decision 0053). No page is opened.
 
@@ -104,6 +107,31 @@ test("code puts a drafted turn before the finding, and leaves one the student ha
   expect(moveTurn(placed, 0, 1)).toEqual([{ step: "a" }, { step: "b", turn: "mine" }, { step: "Found it" }]);
   expect(moveTurn([{ step: "a", turn: "t", turnSaid: "s" }, { step: "b", said: "keep" }], 0, 1)).toEqual([{ step: "a" }, { step: "b", said: "keep", turn: "t", turnSaid: "s" }]);
   for (const [from, to] of [[0, 9], [1, 0], [0, 0], [7, 0]] as const) expect(moveTurn(placed, from, to)).toEqual(placed);
+});
+
+test("a turn moved onto a step that has one, or only its sentence, takes its place", () => {
+  const two = [{ step: "a", turn: "First", turnSaid: "Mine one." }, { step: "b", turn: "Second", turnSaid: "Mine two." }, { step: "Found it" }];
+  expect(moveTurn(two, 0, 1)).toEqual([{ step: "a", turn: "Second", turnSaid: "Mine two." }, { step: "b", turn: "First", turnSaid: "Mine one." }, { step: "Found it" }]);
+  expect(moveTurn([{ step: "a", turn: "First" }, { step: "b", turnSaid: "Mine, with no turn." }], 0, 1)).toEqual([{ step: "a", turnSaid: "Mine, with no turn." }, { step: "b", turn: "First" }]);
+});
+
+test("a page filled with marks, letters or spaces is read at once, and one endless word can't be published", () => {
+  const n = 60_000;
+  for (const [name, fill] of Object.entries({ marks: "!", stops: ".", letters: "a", quotes: '."', dashes: "-", spaces: ". " })) {
+    const long = `Why? ${fill.repeat(n / fill.length)}a`;
+    const flow = [{ step: long, detail: long, said: long, turn: "x", turnSaid: "" }, { step: long, detail: `5 ${long}` }, { step: long }];
+    const doc = { ...emptyDoc(), title: "Marks", story: true as const, gap: text(long), result: long, line: long, flow, sections: [{ id: "next", kind: "reflection" as const, text: text(long) }] };
+    const from = performance.now();
+    storyOf(flow, { axis: [long], reflection: text(long) });
+    openingOf(text(long));
+    turnSaid(long, "a turn", 6);
+    const tile = tileOf({ title: "Marks", figure: { kind: "none" } } as never, doc);
+    for (const words of [tile.work.result, tile.work.line]) keptRuns(words);
+    // Half a second is a hundred times what it takes. Each mark tried from each other mark took six.
+    expect(performance.now() - from, name).toBeLessThan(500);
+    const refused = validateForPublish(doc).map((i) => i.path);
+    expect(refused, name).toEqual(expect.arrayContaining(["gap", "result", "line", "flow.0.step", "flow.0.detail", "flow.0.said", "sections.0.text"]));
+  }
 });
 
 test("no word of any sample project is lost: each is shown, or opens, or is on the axis it was given", () => {

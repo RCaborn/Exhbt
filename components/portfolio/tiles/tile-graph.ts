@@ -1,6 +1,7 @@
 import { layout, readLook, speak, thin, type Checked, type Laid, type Look } from "@/components/graphs/draw";
 import type { Box } from "@/components/graphs/draw/place";
 import { sketchSvg } from "@/components/graphs/draw/sketch";
+import { esc } from "@/components/graphs/draw/text";
 import { checked, Recent } from "@/components/graphs/drawn";
 import { cleared, markedIn, meetsIn, type Meets } from "@/components/graphs/meets";
 import { graphVars } from "@/lib/graph-vars";
@@ -38,11 +39,11 @@ const kept = new Recent<TileGraphic | null>(4_000_000);
 export function drawTile(p: GraphPlace): TileGraphic | null {
   const { graph: g, sketch, work } = p.tile;
   if (!g && !sketch) return null;
-  const key = JSON.stringify([p.theme.id, p.size, p.wide.w, p.wide.h, p.type, p.pair ?? null, work.line.length, g ?? sketch, sketch?.value]);
+  const key = JSON.stringify([p.theme.id, p.size, p.wide.w, p.wide.h, p.type, p.pair ?? null, p.only, work.line.length, g ?? sketch, sketch?.value]);
   return kept.get(key, () => drawn(p), (v) => JSON.stringify(v)?.length ?? 0);
 }
 
-function drawn({ tile, size, wide, theme, type, pair }: GraphPlace): TileGraphic | null {
+function drawn({ tile, size, wide, theme, type, pair, only }: GraphPlace): TileGraphic | null {
   const whole = tile.graph && checked(tile.graph.recipe, tile.graph.rows);
   const worded = size > 2;
   if (!whole) {
@@ -54,7 +55,7 @@ function drawn({ tile, size, wide, theme, type, pair }: GraphPlace): TileGraphic
   const g = fewer(whole, worded ? MARKS : BARE_MARKS);
   const room = roomOf(tile.work, { size, wide, phone: { w: 2 }, shows: "graph", pair }, theme.id, type);
   // Without words nothing in it is too small to read, so one drawing does for both phones and one for both laptops.
-  const views = VIEWS.filter((v) => worded || v.at === "s" || v.at === "xl").map((v) => view(g, theme, v.at, room[v.slim ? "phone" : "wide"], v.unit, worded));
+  const views = VIEWS.filter((v) => (worded ? !only || v.at === only : (v.at === "s" && (!only || only === "s" || only === "m")) || (v.at === "xl" && (!only || only === "l" || only === "xl")))).map((v) => view(g, theme, v.at, room[v.slim ? "phone" : "wide"], v.unit, worded));
   return { views, said: worded ? speak(whole) : "", data: worded && JSON.stringify(g).length <= DATA ? g : null };
 }
 
@@ -70,11 +71,13 @@ export const laidAgain = (g: Checked, look: Look, v: Pick<GraphView, "at" | "w" 
 function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, unit: number, worded: boolean): GraphView {
   const look = lookOf(theme);
   const id = `t${at}${idOf(theme.id + JSON.stringify(all.recipe) + room.w + room.h)}`;
-  const w = Math.round(room.w * unit);
-  const h = Math.round((room.h ?? room.w * PHONE) * unit);
+  // A line of dates is a thin thing with no words on it, so its marks are drawn twice the size.
+  const k = !worded && all.recipe.form === "dated" ? unit / 2 : unit;
+  const w = Math.round(room.w * k);
+  const h = Math.round((room.h ?? room.w * PHONE) * k);
   if (!worded) {
     const l = layout(all, w, { look, height: h, words: false, id });
-    return { at, svg: closer(l, w, h), w, h, meets: null };
+    return { at, svg: named(closer(l, w, h), l, all), w, h, meets: null };
   }
 
   const g = at === "s" || at === "m" ? fewer(all, SLIM_MARKS) : all;
@@ -115,6 +118,23 @@ function closer({ svg, hits }: Laid, w: number, h: number): string {
   const k = Math.max((x1 - x0) / (w * 0.8), (y1 - y0) / (h * 0.55), 0.4);
   const box = [(x0 + x1 - w * k) / 2, (y0 + y1 - h * k) / 2, w * k, h * k].map((n) => Math.round(n)).join(" ");
   return bare(svg, "xMidYMid meet").replace(/viewBox="[^"]*"/, `viewBox="${box}"`);
+}
+
+/**
+ * People drawn as circles, a row to each group: which row is which can't be told by looking, so a Medium tile keeps that
+ * graph's row names, over the rows, where every other graph's shape says enough without words.
+ */
+function named(svg: string, l: Laid, { recipe: r }: Checked): string {
+  const circle = r.form === "shares" && /class="gx-open"[^>]* r="([\d.]+)"/.exec(l.svg);
+  if (!circle) return svg;
+  const radius = Number(circle[1]);
+  const left = Math.min(...l.hits.x) - radius;
+  const words = new Map<string, number>();
+  l.hits.y.forEach((y, i) => {
+    const group = l.hits.read(i).rows[0]!.text;
+    if (!words.has(group)) words.set(group, y - radius - 8);
+  });
+  return svg.replace(/<\/svg>$/, `${[...words].map(([text, y]) => `<text class="gx-t gx-b" x="${left.toFixed(1)}" y="${y.toFixed(1)}" font-size="13">${esc(text)}</text>`).join("")}</svg>`);
 }
 
 /** How tall a graph with scales stands on a phone, as a share of its width. */

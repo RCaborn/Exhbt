@@ -17,7 +17,7 @@ const TRACK = "var(--pf-tracking,-.035em)";
 
 export const STORY_CSS = `
 .st{container:story/inline-size;min-width:0}
-.st-in{--line:var(--st-line);--x:9px;--lw:6px;--gut:38px;--bead:18px;--row:44px;--turn:60px;--say:56px;--r:26px;--lh:1.5;--nx:15px;--ring:20px;--f:clamp(1.4375rem,7.3cqi,1.6875rem);--mid:calc(10px + var(--f)*var(--dk)*.575);--corner:var(--pf-radius-button,999px);color:var(--pf-ink,var(--color-ink));font-size:1.0625rem;line-height:var(--lh);overflow-wrap:break-word}
+.st-in{--line:var(--st-line);--x:9px;--lw:6px;--gut:38px;--bead:18px;--row:44px;--turn:60px;--say:56px;--r:26px;--lh:1.5;--nx:15px;--ring:20px;--f:clamp(1.4375rem,7.3cqi,1.6875rem);--mid:calc(10px + var(--f)*var(--dk)*.575);--corner:var(--pf-radius-button,999px);color:var(--pf-ink,var(--color-ink));font-size:1.0625rem;line-height:var(--lh);overflow-wrap:anywhere}
 .st-name{margin-bottom:4px}
 .st-steps{list-style:none;margin:0;padding:0}
 .st-part,.st-turn{position:relative}
@@ -34,7 +34,7 @@ export const STORY_CSS = `
 [data-story] summary::-webkit-details-marker{display:none}
 [data-story] summary:focus-visible{outline:0}
 [data-story] summary:focus-visible .st-w{outline:2.5px solid var(--pf-focus,var(--pf-accent,var(--color-jade)));outline-offset:3px;border-radius:4px}
-.st-w{display:inline-block;text-wrap:balance}
+.st-w{display:inline-block;text-wrap:balance;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .st-d{color:var(--pf-soft,var(--color-graphite));text-wrap:pretty}.st-d>p+p{margin-top:6px}.st-why .st-d{padding-top:6px}.st-why .st-w{text-wrap:pretty}
 .st-why :is(i,b){font-style:inherit}
 .st-nb{white-space:nowrap}
@@ -96,6 +96,8 @@ export const STORY_CSS = `
 @container (min-width:296px){.graph[data-plate] .gx-plot[data-main]>[data-size=small]{display:none}.graph[data-plate] .gx-plot[data-main]>[data-size=phone]{display:block}}
 @container (min-width:456px){.graph[data-plate] .gx-plot[data-main]>[data-size=phone]{display:none}.graph[data-plate] .gx-plot[data-main]>[data-size=mid]{display:block}}
 @container (min-width:616px){.graph[data-plate] .gx-plot[data-main]>[data-size=mid]{display:none}.graph[data-plate] .gx-plot[data-main]>[data-size=wide]{display:block}}
+/* The levels go on from where the line comes in, so they are its colour. */
+.graph[data-line] .gx-level,.st .hg-fig .gx-level{--c:var(--g-strong)}
 .graph[data-line] .gx-foot{margin-top:14px;padding-top:12px}
 .graph[data-line] .gx-says{font-weight:600;margin:0}
 .graph[data-line] .gx-more p{margin:0}
@@ -152,18 +154,17 @@ export const STORY_CSS = `
 [data-story] .st-chev,.st .st-also>summary,.st .graph-see{display:none!important}
 .st .st-steps{margin-top:0}
 .st .st-in,.st .graph{--st-plate:none!important;--pad:0px!important}
-.st:has(.st-steps>:nth-child(5)){--st-paper:330px}
 .st .st-s{font-size:14.5px;padding:3px 0 2px var(--gut);line-height:20px}
 .st .st-part details{display:flow-root}.st .st-part summary{float:left;padding-right:14px}.st .st-part .st-d{padding:3px 0 2px;overflow:hidden;min-width:13em;line-height:19px}.st .st-d>p+p{margin-top:0}
 .st .st-t{font-size:calc(17px*var(--dk));padding-block:0}.st .st-turn .st-d{margin-top:-7px;padding-bottom:6px}
 .st .st-f{font-size:calc(var(--f)*var(--dk));padding-top:5px;line-height:1.15}.st .st-land,.st .st-land[data-long]{--mid:calc(5px + var(--f)*var(--dk)*.575)}.st .st-land[data-long] .st-f{font-size:calc(17px*var(--dk));line-height:22px}.st .st-land[data-long]{--mid:calc(5px + 11px)}
 .st .st-come>b:nth-child(3),.st .st-end>b:nth-child(3),.st .st-next>b,.st .st-also::before{left:calc(var(--x) - 1.5px)!important;width:0!important;background:none!important;border-left:3px dotted var(--line)}
 .st .st-come>b:nth-child(3){left:-1.5px!important}.st .st-also::before{left:calc(var(--x) - var(--gut) - 1.5px)!important}
-.st .graph[data-line] .gx-plot{margin-top:9px;max-width:var(--st-paper,400px)}
-.st .st-also .st-d{padding:4px 0 0}.st .st-also ul:not(.gx-more ul){columns:2;column-gap:20px}.st .st-also ul:has(>li:only-child){columns:1!important}.st .st-also ul:not(.gx-more ul)>li{border:0;padding:2px 0;break-inside:avoid}
+.st .graph[data-line] .gx-plot{margin-top:9px}
+.st .st-also .st-d{padding:4px 0 0}.st .graph[data-line] .gx-foot{display:none}.st .st-also ul:not(.gx-more ul)>li{border:0;padding:2px 0;break-inside:avoid}
 .st .graph[data-line] :is(.gx-foot,.gx-each,.gx-says,.gx-more){font-size:12px;line-height:16px;margin-top:2px;padding-top:0;border:0}
 .st-why .st-d{padding-top:0}
-.st .graph[data-line] .gx-minis{margin-top:8px;max-width:var(--st-paper,400px)}
+.st .graph[data-line] .gx-minis{margin-top:8px}
 .st .st-skills{margin-top:5px;font-size:12.5px}
 }
 `.trim();

@@ -1,4 +1,4 @@
-import { graphVars } from "@/lib/graph-vars";
+import { graphVars, plated } from "@/lib/graph-vars";
 import { recheck } from "@/lib/graphs/recheck";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { layout, readLook, type Checked, type Laid, type Layer } from "./draw";
@@ -93,12 +93,10 @@ export const drawStep = (recipe: unknown, rows: unknown, theme: PortfolioTheme, 
 
 /**
  * The widths it is drawn at under a project's steps, where a phone leaves it less room than a page does (decision 0053).
- * A look whose page is another colour than its graphs puts the drawing on a plate, and the plate's edges take 24 pixels of
- * each. components/exhbt/story-css.ts shows the widest that fits, by the same numbers.
+ * On a plate (`plated`), the plate's edges take 24 pixels of each. components/exhbt/story-css.ts shows the widest that fits, by the same numbers.
  */
 const LINE_SIZES = [["small", 256], ["phone", 320], ["mid", 480], ["wide", 640]] as const;
 const PLATE = 24;
-export const plated = ({ palette: p }: PortfolioTheme): boolean => p.ground.toLowerCase() !== p.figure.toLowerCase();
 
 export type DrawnLine = {
   id: string;

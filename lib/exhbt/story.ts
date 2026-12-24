@@ -24,7 +24,9 @@ export type ShownFinding = { at: number; lead: string; more: string[]; mine?: tr
 export type Story = { steps: ShownStep[]; finding: ShownFinding | null; next: RichText };
 
 const count = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
-const bare = (w: string) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, "");
+// A pattern that ends a word or a sentence starts only where its run of marks does (the look behind). Without that, a run of
+// n marks takes n times n steps, and one published page of them could hold the server for half a minute.
+const bare = (w: string) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|(?<![^\p{L}\p{N}%])[^\p{L}\p{N}%]+$/gu, "");
 const wordsOf = (s: string) => s.split(/[\s,]+/).map(bare).filter(Boolean);
 
 /** Does the graph's own axis print every word of this? "January to July" under a graph that runs from January to July. */
@@ -129,7 +131,7 @@ export function splitReflection(reflection: RichText, turn: string): { why: Rich
   const want = turn.trim().toLowerCase().replace(/^(an?|the) /, "");
   if (!want) return { why: [], next: reflection };
   let a = 0;
-  for (const m of [...all.matchAll(/[.!?]+(?=\s|$)|$/g)]) {
+  for (const m of [...all.matchAll(/(?<![.!?])[.!?]+(?=\s|$)|$/g)]) {
     const b = m.index + m[0].length;
     if (all.slice(a, b).toLowerCase().includes(want)) {
       const before = slice(reflection, 0, a);
@@ -143,8 +145,8 @@ export function splitReflection(reflection: RichText, turn: string): { why: Rich
 
 /** Where a first sentence ends, or 0 where it is the only one. An initial ("J. Smith") or a short form ("e.g.") doesn't end one. */
 function firstEnd(all: string): number {
-  for (const m of all.matchAll(/[.!?]+["\u201d\u2019')]*(?=\s+["\u201c\u2018'(]*[\p{Lu}\d])/gu)) {
-    const word = all.slice(0, m.index).match(/[\p{L}\d]*$/u)![0];
+  for (const m of all.matchAll(/(?<![.!?])[.!?]+["\u201d\u2019')]*(?=\s+["\u201c\u2018'(]*[\p{Lu}\d])/gu)) {
+    const word = all.slice(Math.max(0, m.index - 12), m.index).match(/[\p{L}\d]*$/u)![0];
     if (m[0][0] !== "." || !/^(\p{L}|vs|etc|approx|no|fig|dr|mr|mrs|ms|prof|st)$/iu.test(word)) return m.index + m[0].length;
   }
   return 0;
@@ -174,11 +176,11 @@ const without = (s: FlowStep): FlowStep => {
 /** Where the turn is, or -1. */
 export const turnAt = (flow: readonly FlowStep[]): number => flow.findIndex((s) => Boolean(s.turn?.trim()));
 
-/** The turn and its sentence, taken from one step to another. Every other word stays where it is. */
+/** The turn and its sentence, taken from one step to another. Whatever turn or sentence is there already takes its place, so no word is lost. */
 export function moveTurn(flow: readonly FlowStep[], from: number, to: number): FlowStep[] {
-  const { turn, turnSaid } = flow[from] ?? {};
-  if (!turn || from === to || !flow[to]) return [...flow];
-  return flow.map((s, i) => (i === from ? without(s) : i === to ? { ...without(s), turn, ...(turnSaid ? { turnSaid } : {}) } : s));
+  if (!flow[from]?.turn || from === to || !flow[to]) return [...flow];
+  const turned = (s: FlowStep, by: FlowStep): FlowStep => ({ ...without(s), ...(by.turn ? { turn: by.turn } : {}), ...(by.turnSaid ? { turnSaid: by.turnSaid } : {}) });
+  return flow.map((s, i) => (i === from ? turned(s, flow[to]!) : i === to ? turned(s, flow[from]!) : s));
 }
 
 /**

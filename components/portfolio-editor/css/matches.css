@@ -80,8 +80,4 @@
       grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
     }
   }
-  /* In a tile, `data-marked` is the step that answers the advert. It isn't the outline core.css draws for a moment round a title Fix goes to. */
-  [data-editor="portfolio"] .hg-tile [data-marked] {
-    outline: 0;
-  }
 }

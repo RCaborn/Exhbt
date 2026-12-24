@@ -29,6 +29,8 @@ export type Host = {
   retry(): void;
   /** A navigation the editor started is under way (leaving.ts): a save asked for until it is over waits for it. */
   navigating(to: Going): void;
+  /** A job link's picks as this visit sends them (startVisit's). */
+  picksOf: Runtime["picksOf"];
 };
 
 /** A field or anything else that takes the keyboard. */
@@ -364,5 +366,5 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     say(J.linkGoneSaid);
   }
 
-  return { state, jobs, ui, save, undo, said, lines, api, undoLast, adoptJobs, jobGone, retry: () => host.retry(), navigating: (to) => host.navigating(to) };
+  return { state, jobs, ui, save, undo, said, lines, api, undoLast, adoptJobs, jobGone, retry: () => host.retry(), navigating: (to) => host.navigating(to), picksOf: (id, d) => host.picksOf(id, d) };
 }

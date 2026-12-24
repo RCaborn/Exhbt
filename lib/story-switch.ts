@@ -1,7 +1,7 @@
 /**
  * THE SWITCH for projects that tell their story (decision 0053). The runtime variable EXHBT_STORY is "on" and a
  * new draft is written as a story, and the editors offer the drawing and its two boxes; unset, or set to
- * anything else, drafts, editors and pages are as they were. Not in wrangler.jsonc or next.config.ts, so nothing
+ * anything else, drafts, editors and pages are as they were (an admin can try it first: storyHere, lib/pages-here-server.ts). Not in wrangler.jsonc or next.config.ts, so nothing
  * is baked in at build: it is read on each request and changes without a deploy. Pinned by
  * e2e/pages-switches.spec.ts.
  *

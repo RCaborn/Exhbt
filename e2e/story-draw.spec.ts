@@ -7,7 +7,6 @@ import { STORY_CSS, STORY_PAGE_CSS } from "../components/exhbt/story-css";
 import { NEW_THEMES } from "../lib/every-theme";
 import { graphPairs, graphVars } from "../lib/graph-vars";
 import { byCode, readAll, settle } from "../lib/graphs";
-import type { Fact } from "../lib/graphs/recipe";
 import { plain } from "../lib/exhbt/blocks";
 import { openingOf } from "../lib/exhbt/story";
 import { ALL_THEMES, contrastRatio } from "../lib/portfolio-themes";
@@ -21,8 +20,6 @@ import { dirs, filesOf, is } from "./graphs";
 
 const LOOKS = [...NEW_THEMES, ...ALL_THEMES];
 const graphs = (async () => Promise.all(dirs().map(async (d) => ({ d, g: byCode(settle(await readAll(filesOf(d)))).graph! }))))();
-/** The number a graph's finding ended at: its own, or the later of the two it compares. */
-const landed = (facts: readonly Fact[], id: string, steps: readonly string[]) => facts.find((f) => f.id === steps[Math.max(...[id, ...(facts.find((f) => f.id === id)?.parts ?? [])].map((p) => steps.indexOf(p)))])!;
 
 test("the line stops at the height and place the rows give, at every width and in every look", async () => {
   test.setTimeout(240_000);
@@ -51,7 +48,10 @@ test("the line stops at the height and place the rows give, at every width and i
           // The scale read back from two of the numbers printed beside it, as a reader would.
           const lines = [...svg.matchAll(/<path class="gx-l gx-(?:grid|axis)" d="M(-?[\d.]+) (-?[\d.]+)H[\s\S]*?<text class="[^"]*gx-tk"[^>]*>([^<]*)</g)].map((t) => ({ y: Number(t[2]), v: Number(t[3]!.replace(/[,%£]/g, "")) }));
           const [lo, hi] = [lines[0]!, lines.at(-1)!];
-          const reads = lo.v + ((y - lo.y) / (hi.y - lo.y)) * (hi.v - lo.v), fact = landed(r.facts, r.mark!, r.steps);
+          const reads = lo.v + ((y - lo.y) / (hi.y - lo.y)) * (hi.v - lo.v);
+          // The drawing has a level for each of the recipe's, in its order, and the line meets the one furthest left.
+          const starts = [...svg.matchAll(/class="gx-l gx-level" d="M(-?[\d.]+) /g)].map((t) => Number(t[1])), fact = r.facts.find((f) => f.id === r.steps![starts.indexOf(Math.min(...starts))])!;
+          is(`${at}: across no stretch at another level`, x === Math.min(...starts));
           is(`${at}: at the height of ${fact.text}`, Math.abs(reads - Number(fact.value)) < Math.abs((hi.v - lo.v) / (hi.y - lo.y)) * 0.6 + 0.05, `reads ${reads.toFixed(2)}`);
           is(`${at}: where the graph's own line starts`, svg.includes(`class="gx-l gx-level" d="M${x} ${y}H`));
         } else if (r.form === "dated") is(`${at}: at the end of the line of time`, new RegExp(`gx-axis" d="M[\\d.]+ ${y}H${x}"`).test(svg) || /gx-axis" d="M[\d.]+ [\d.]+V/.test(svg));
@@ -65,7 +65,7 @@ test("a drawing that doesn't show the marked line gets none, rather than one at 
   const { g } = (await graphs).find((q) => q.d.startsWith("08"))!;
   const marked = markedIn(g.recipe), svg = drawLine(g.recipe, g.data, LOOKS[0]!)!.plot.match(/<svg[\s\S]*?<\/svg>/)![0];
   expect(meetsIn(svg, marked)).not.toBeNull();
-  // One level dragged out of view: which of the rest is the marked one can't be told.
+  // One level dragged out of view: which of the rest comes first can't be told.
   expect(meetsIn(svg.replace(/<path class="gx-l gx-level" d="[^"]*"\/>/, ""), marked)).toBeNull();
   expect(meetsIn(svg, { ...marked, level: -1 })).toBeNull();
   expect(meetsIn("", marked)).toBeNull();

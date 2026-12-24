@@ -29,7 +29,7 @@ export function feel(el: HTMLElement, data: Checked, views: readonly Pick<GraphV
   /** The drawing on show, what is in it, and how to get from its own pixels to the box's. */
   const now = () => {
     const shown = [...el.querySelectorAll<HTMLElement>(".hg-view")].find((v) => v.offsetWidth);
-    const v = views.find((q) => q.at === shown?.dataset.at);
+    const v = views.length === 1 ? views[0] : views.find((q) => q.at === shown?.dataset.at);
     const svg = shown?.querySelector("svg");
     const m = svg?.getScreenCTM();
     if (!v || !m) return null;

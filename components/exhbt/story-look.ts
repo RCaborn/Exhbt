@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
-import { graphPairs, graphVars } from "@/lib/graph-vars";
-import { plated } from "@/components/graphs/drawn";
+import { graphPairs, graphVars, plated } from "@/lib/graph-vars";
 import { contrastRatio, type PortfolioTheme } from "@/lib/portfolio-themes";
 
 /** Each new theme's heading face against Bricolage Grotesque, so a step's number and the finding look the same size in all of them. */

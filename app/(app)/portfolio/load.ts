@@ -16,6 +16,7 @@ import {
   visibleOnPortfolio,
 } from "@/lib/plan";
 import { knewOldNames } from "@/lib/new-names";
+import { tilesHere } from "@/lib/pages-here-server";
 import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import type { CustomiseState } from "@/lib/portfolio-customise";
 import { folderHere } from "@/lib/folder-here-server";
@@ -26,7 +27,6 @@ import { draftFromProfile } from "@/lib/portfolio-profile";
 import { NEW_DEFAULT_THEME, NEW_THEMES, themeById, themeFor, THEMES_IN } from "@/lib/every-theme";
 import { startOpen } from "@/lib/start-switch-server";
 import { startsOnNew, themesOffered } from "@/lib/themes-here-server";
-import { tilesOn } from "@/lib/tiles-switch";
 import { getStore, type ExhbtRecord, type JobLink, type JobLinkPick } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
@@ -239,7 +239,8 @@ export async function loadPortfolioData(
   // The exhbts the portfolio lists (any exhbt on Free, which can't publish, so there is something to arrange).
   const candidates = customisableExhbts(plan, exhbts);
   // What a wall draws of each project (decision 0050), for the editor: where tiles are offered, and wherever a page of them is already stored.
-  const tiled = editor && (tilesOn() || Boolean(profile.layout.hang) || links.some((l) => l.matched));
+  const offered = await tilesHere();
+  const tiled = editor && (offered || Boolean(profile.layout.hang) || links.some((l) => l.matched));
   const tiles = new Map<ExhbtDoc, Omit<TileProject, "project">>();
   // The page and what a visitor sees are often one copy: it is sent once.
   const tileFor = (home: HomeProject, doc: ExhbtDoc) => {
@@ -307,7 +308,7 @@ export async function loadPortfolioData(
     ) as CustomiseState["tiles"],
     aim: profile.aim,
     // Null where tiles are offered and there is none yet, so Undo of the first size has something to go back to (nextHang).
-    ...(profile.layout.hang || tilesOn() ? { hang: profile.layout.hang ?? null } : {}),
+    ...(profile.layout.hang || (editor && offered) ? { hang: profile.layout.hang ?? null } : {}),
   };
 
   const lookSets = await themesOffered(profile.createdAt);

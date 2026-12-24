@@ -13,6 +13,7 @@ import { homeCss, SHARED_CSS, WIDE } from "../themes/home-css";
 import { Hero } from "../themes/ThemedHome";
 import type { TileMatch, TileProject, WallTheme } from "../tiles/tile-ctx";
 import { Wall } from "../tiles/Wall";
+import { SIDE } from "../tiles/wall-css";
 import { AUTO, PhraseSentence } from "./PhraseSentence";
 
 /**
@@ -131,7 +132,7 @@ export function TiledJob({ data, startHref = "/start", pageUrl, embedded = false
         <footer inert={edit ? true : undefined} className="nh-w nh-end">
           <p>
             <Link href={base || "/"} className={FOOT_LINK}>
-              See all of {displayName}’s work
+              See all of {displayName.trim().split(/\s+/)[0]}’s work
             </Link>
             <span>
               Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
@@ -151,8 +152,6 @@ const wide = (css: string) => `@container (min-width:${WIDE}){${css}}`;
 /** A phone, and never paper: a sheet is as narrow, and has a laptop's wall on it (wall-css.ts). */
 const slim = (css: string) => `@media screen{@container (max-width:859.9px){${css}}}`;
 const t = (id: string) => `[data-theme=${id}]`;
-/** The themes whose name leaves the right of the page free on a laptop, where the job goes. */
-const BESIDE = `:is(${["exhbt2", "field", "drawing", "night2", "ledger2"].map(t).join(",")})`;
 /** The sentence's size, by theme: on a phone, then on a laptop. */
 const WANT: Record<NewThemeId, [string, string]> = {
   exhbt2: ["19px/1.6", "36px/1.42"],
@@ -167,8 +166,7 @@ const WANT: Record<NewThemeId, [string, string]> = {
 const HEAD = "font-stretch:var(--pf-display-stretch);color:var(--pf-heading)";
 
 const CSS = `
-.tj .nh-top{position:relative;flex-wrap:nowrap}.tj .nh-top .nh-btn{flex:none}
-.tj .nh-top .nh-btn{min-height:44px;margin-top:0;padding-inline:17px;text-decoration:none;color:var(--pf-action-ink);font-size:15px}.tj .nh-top a.nh-btn:hover{color:var(--pf-action-ink)}
+.tj .nh-top{position:relative;flex-wrap:nowrap}
 .tj .nh-hero{padding-block:8px 15px}.tj .nh-hero::before{bottom:0}
 .tj-for{width:100%;max-width:1200px;margin-inline:auto;padding:0 var(--side) 20px;font:var(--pf-title-weight) 22px/1.2 var(--font-display);${HEAD};letter-spacing:-.015em;overflow-wrap:break-word}.tj-for[data-long]{font-size:18.5px}.tj-for span{display:inline-block}
 .tj-open{padding-block:2px 24px}
@@ -185,15 +183,16 @@ ${wide(`.tj-want{text-wrap:balance}.tj-want mark{display:inline-block;max-width:
 .tj-open{padding-block:0 14px}.tj-words{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 40px;align-items:last baseline;padding-bottom:34px}.tj-bio{max-width:31em;font-size:19.5px}.tj-bio+.tj-auto{margin-top:0}.tj-auto:only-child{grid-column:1/-1}
 .tj-for{font-size:26px;padding-bottom:26px}.tj .nh-hero{padding-block:12px 34px}
 .tj-under:not([data-count="1"]){display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:40px;padding-top:72px}.tj-under:not([data-count="1"])>[data-section]{display:block;padding-block:0!important}
-${BESIDE} .tj-head{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(0,1fr);align-items:center;column-gap:28px;max-width:1200px;margin-inline:auto}${BESIDE} .tj-head .nh-hero{--w:calc((min(1200px,100cqi) - 28px)*.66 - var(--side));padding-right:0}${BESIDE} .tj-for{padding:0 var(--side) 20px 0}${BESIDE} .tj-for span{display:block}`)}
+${SIDE} .tj-head{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(0,1fr);align-items:center;column-gap:28px;max-width:1200px;margin-inline:auto}${SIDE} .tj-head .nh-hero{--w:calc((min(1200px,100cqi) - 28px)*.66 - var(--side));padding-right:0}${SIDE} .tj-for{padding:0 var(--side) 20px 0}${SIDE} .tj-for span{display:block}`)}
 ${Object.entries(WANT).map(([id, [phone, laptop]]) => `${t(id)} .tj{--want:${phone}}${wide(`${t(id)} .tj-want{--want:${laptop}}`)}`).join("\n")}
 ${t("plate")} .tj{--ask-w:500}${t("plate")} .tj-want mark{padding-inline:0;border-radius:0;font-style:italic;color:var(--pf-accent);background:linear-gradient(var(--pf-accent),var(--pf-accent)) 0 96%/100% 1.5px no-repeat}${t("plate")} :is(.tj-for,.tj-want,.tj-words){text-align:center}${t("plate")} .tj-words{justify-items:center;grid-template-columns:minmax(0,1fr)}${t("plate")} .tj-bio{font-family:var(--pf-font-second);font-style:italic;font-size:19px}${t("plate")} .nh-top .nh-btn{font-size:17px}${t("plate")} .tj .nh-hero{padding-top:22px}
 ${slim(`:is(${t("drawing")},${t("logbook")}) .tj .nh-top{font-size:13px}`)}
-${t("field")} .tj{--ask-r:999px;--ask-w:800}${t("field")} .tj-want mark{padding-inline:.55em}
+${t("field")} .tj .nh-hi{display:none}${t("field")} .tj{--ask-r:999px;--ask-w:800}${t("field")} .tj-want mark{padding-inline:.55em}
 ${t("night2")} .tj{--ask-r:4px}${t("night2")} .tj-want mark{padding-inline:.32em}${t("night2")} .tj-for{font-size:29px}
 ${t("ledger2")} .tj{--ask-r:2px}${t("ledger2")} .tj .nh-top::after{position:absolute;inset:auto var(--side) 0}${t("drawing")} .tj,${t("logbook")} .tj{--ask-r:0}${t("logbook")} .tj-for{padding-top:14px;font-size:18.5px;letter-spacing:-.05em}${t("logbook")} .tj-want{letter-spacing:-.05em}
 ${t("gallery")} .tj{--ask-r:0;--ask-w:700}${t("gallery")} .tj-want{font-weight:800}${t("gallery")} .tj-want mark{background:var(--pf-ink);color:#fff}${t("gallery")} .tj-for{font-weight:800;font-size:27px;line-height:1.05}
 ${wide(`${t("night2")} .tj-for{font-size:36px}${t("logbook")} .tj-for{font-size:21px}${t("gallery")} .tj-for{font-size:42px}${t("plate")} .tj-bio{font-size:21px}`)}
 
-@media print{.nh.tj{--side:0px}.tj .tj-wall>ol::before{content:none}.tj .nh-top .nh-btn,.tj .nh-end{display:none}.tj-open,.tj-words,.tj-under>*{break-inside:avoid}.tj-words{padding-bottom:22px}.tj-under{padding-top:10px}.tj-under:not([data-count="1"]){display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:26px}.tj-under>[data-section]{display:block!important;padding-block:8px!important}}
+/* Four projects for a job fit one sheet of A4: the job stands beside the name, and what is under the wall stands close. */
+@media print{.nh.tj{--side:0px}${SIDE} .tj-head{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:26px}${SIDE} .tj-for{padding:0;font-size:18px}.tj .nh-hero{padding-block:0 8px}.tj-open{padding-block:0 8px}.tj-want{--want:19px/1.5}.tj .tj-bio{font-size:15px;max-width:none}.tj-auto{font-size:12px}.tj-under :is(h2,dt,dd,li,p,a){line-height:1.35!important}.tj-under>[data-section] :is(li,dl>div){padding-block:5px!important}.tj-under>[data-section] :is(dl,ul){margin-top:6px!important}.tj .tj-wall>ol::before{content:none}.tj .nh-top .nh-btn,.tj .nh-end{display:none}.tj-open,.tj-words,.tj-under>*{break-inside:avoid}.tj-words{padding-bottom:12px}.tj-under{padding-top:6px}.tj-under:not([data-count="1"]){display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:26px}.tj-under>[data-section]{display:block!important;padding-block:4px!important}}
 `;

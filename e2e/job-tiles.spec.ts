@@ -188,7 +188,7 @@ test.describe("What an employer sees", () => {
     });
   }
 
-  test("on paper it is two A4 sheets at the most", async ({ page, browserName }) => {
+  test("on paper it is one A4 sheet", async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "only Chromium can write a PDF here");
     const { path } = await store(page, "paper");
     await page.goto(path);
@@ -203,7 +203,7 @@ test.describe("What an employer sees", () => {
     expect(first.width).toBeGreaterThan(600);
     await page.emulateMedia({ media: null });
     const pdf = (await page.pdf({ format: "A4", printBackground: true })).toString("latin1");
-    expect(pdf.match(/\/Type\s*\/Page\b(?!s)/g)!.length).toBeLessThanOrEqual(2);
+    expect(pdf.match(/\/Type\s*\/Page\b(?!s)/g)!.length).toBe(1);
   });
 });
 
@@ -218,7 +218,7 @@ test.describe("What the student checks before it goes out", () => {
     expect(order).toBeTruthy();
     await expect(page.locator("[data-job-bar]")).toContainText("Copy link turns it on.");
     // The step that answers the advert is marked in the look's own way, with no outline of the editor's round it.
-    await expect(page.locator(`${JOB_CANVAS} .hg-tile [data-marked]`).first()).toHaveCSS("outline-style", "none");
+    await expect(page.locator(`${JOB_CANVAS} .hg-tile [data-answers]`).first()).toHaveCSS("outline-style", "none");
     for (const [phrase, on] of [["next-day forecasts", true], ["machine learning", true], ["present to site teams", false], ["Python", false]] as const) await expect(box(page, phrase)).toBeChecked({ checked: on });
 
     await box(page, "present to site teams").check();

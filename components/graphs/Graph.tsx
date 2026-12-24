@@ -1,9 +1,9 @@
 import type { CSSProperties, ReactNode } from "react";
-import { graphPairs, graphVars } from "@/lib/graph-vars";
+import { graphPairs, graphVars, plated } from "@/lib/graph-vars";
 import { DEFAULT_THEME, type PortfolioTheme } from "@/lib/portfolio-themes";
 import { CSS } from "./css";
 import type { Layer } from "./draw";
-import { drawGraph, drawLine, drawStep, plated } from "./drawn";
+import { drawGraph, drawLine, drawStep } from "./drawn";
 import { GraphFeel } from "./GraphFeel";
 import { Meet } from "./Meet";
 

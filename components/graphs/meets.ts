@@ -1,11 +1,12 @@
 import type { Recipe } from "@/lib/graphs/recipe";
 
 /**
- * Where a project's own line comes into its graph (decision 0053): the start of the line the graph draws for what was
- * found, at the height the rows give. It is read off the finished drawing, so it can never say anything the drawing
+ * Where a project's own line comes into its graph (decision 0053): the start of the line the graph itself draws, at the
+ * height the rows give. It is read off the finished drawing, so it can never say anything the drawing
  * doesn't. The server reads it from what it sends, and the browser from what it redraws. Pure.
  *
- *   levels over time    the marked level, at its own start
+ *   levels over time    the first of them, at the graph's left edge. The levels carry on from there to the marked one, in
+ *                       the line's own colour (story-css.ts), so the line never crosses a stretch at a level that isn't its own
  *   dates               the line of time, to its end. In a list of dates, the first one picked out
  *   people as circles   the row that was found, to the last person counted
  *
@@ -67,7 +68,7 @@ export function meetsIn(svg: string, r: Marked): Meets | null {
   if (levels.length) {
     // With one of them out of view there is no telling which is which, and a line at the wrong height would be a lie.
     if (r.level < 0 || levels.length !== r.levels) return null;
-    const [x, y] = levels[r.level]! as [number, number];
+    const [x, y] = levels.reduce((a, b) => (b[0]! < a[0]! ? b : a)) as [number, number];
     return { x, y, w, h };
   }
 

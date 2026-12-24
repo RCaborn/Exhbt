@@ -272,13 +272,13 @@ test.describe("A wall of project tiles", () => {
   });
 
   for (const look of LOOKS)
-    test(`${look}: on paper, no tile is split or printed off the sheet`, async ({ page, request, browserName }) => {
+    test(`${look}: on paper, four projects are one sheet, and no tile is printed off it`, async ({ page, request, browserName }) => {
       test.skip(browserName !== "chromium", "only Chromium prints to a file");
       const url = await put(request, "four", look, FOUR);
       await page.goto(url);
       await settle(page);
       const pdf = await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
-      expect(pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)?.length).toBeLessThanOrEqual(2);
+      expect(pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)?.length).toBe(1);
       await page.emulateMedia({ media: "print" });
       // As wide as the sheet inside its margins, whichever way they are set.
       await page.setViewportSize({ width: 794, height: 1123 });

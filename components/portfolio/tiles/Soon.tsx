@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { again } from "@/components/exhbt-editor/again";
 import { Tile } from "./Tile";
-import type { DrawTile, TileProps } from "./tile-ctx";
+import type { DrawTile, TileProps, ViewName } from "./tile-ctx";
 import { waits } from "./waits";
 
 /** What draws a tile's graph, once its code has come. Every tile shares it, and one drawn after that has its graph at once. */
@@ -17,6 +17,32 @@ const fetchDrawer = () =>
       throw e;
     },
   ));
+
+/**
+ * Which of a graph's four drawings the wall on this page shows, by its width, as ./wall-css.ts has it. A tile drawn here
+ * has that one alone, so a tile that changes its size waits for one drawing and not for four.
+ */
+let on: ViewName | undefined;
+const heard = new Set<() => void>();
+const hear = (fn: () => void) => {
+  heard.add(fn);
+  return () => void heard.delete(fn);
+};
+const tell = (width: number) => {
+  const next = width < 520 ? "s" : width < 780 ? "m" : width < 1000 ? "l" : "xl";
+  if (!width || next === on) return;
+  on = next;
+  heard.forEach((fn) => fn());
+};
+let widths: ResizeObserver | undefined;
+/** Watches the wall on the page. An editor shows one at a time. */
+function watchWall(): void {
+  const wall = [...document.querySelectorAll<HTMLElement>(":is(.hg-on,.tj-work):has(.hg-tile)")].find((el) => el.offsetWidth);
+  if (!wall) return;
+  const css = getComputedStyle(wall);
+  tell(wall.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight));
+  (widths ??= new ResizeObserver((all) => all.forEach((e) => tell(e.contentRect.width)))).observe(wall);
+}
 
 /**
  * A tile on a page drawn in the browser (the editors). The code that draws a graph is fetched once a tile has one, so
@@ -33,7 +59,10 @@ export function Soon(props: TileProps) {
       on = false;
     };
   }, [needs, draw]);
-  return <Tile {...props} draw={draw} />;
+  useEffect(watchWall, []);
+  const only = useSyncExternalStore(hear, () => on, () => undefined);
+  const one = useMemo<DrawTile | undefined>(() => draw && ((at) => draw({ ...at, only })), [draw, only]);
+  return <Tile {...props} draw={one} />;
 }
 
 waits.Tile = Soon;
