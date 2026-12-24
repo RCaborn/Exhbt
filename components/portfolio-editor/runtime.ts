@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useMemo } from "react";
+import type { JobLinkPageEdit } from "@/app/(app)/job-links/actions";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import type { SaveStatus } from "@/app/(app)/portfolio/useBuilder";
@@ -134,6 +135,8 @@ export type Runtime = {
    * save asked for until that is over waits for it. To this page, only while a save is on its way.
    */
   navigating(to: Going): void;
+  /** This job link's draft as it is sent: only what this visit changed (picksToSend, jobs/drafts.ts). Call it as it goes. */
+  picksOf(id: string, draft: JobDraft): JobLinkPageEdit["picks"];
 };
 
 /** Where a navigation the editor sees goes: another page of the app, or this page, fetched afresh. */

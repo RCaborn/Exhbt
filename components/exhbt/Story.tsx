@@ -104,8 +104,8 @@ export function Story({ doc, ctx, dress }: { doc: ExhbtDoc; ctx: PageCtx; dress?
 /** The rest of the findings, and what the press that opens them says. */
 function alsoOf(s: SectionOf<"findings">, word: string, format: Format) {
   const said = s.items.filter(hasWords);
-  // The case study's and research's lists are findings. A layout that calls them something else keeps its own word, and so does a person.
-  const counted = format === "case-study" || format === "research";
+  // The last box was a finding too, so these are counted as more of them. A layout led by its pictures keeps its own word, and so does a person.
+  const counted = format === "case-study" || format === "research" || format === "essay";
   const label = titleShown(s.title, "") || (counted ? `${said.length} more ${said.length === 1 ? "finding" : "findings"}` : word);
   return {
     label,

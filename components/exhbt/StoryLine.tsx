@@ -53,7 +53,7 @@ export function StoryLine({ story, theme, label, size = "page", heading: Heading
               {steps.map((s) => (
                 <li key={s.at}>
                   <div className="st-part">
-                    <Opens className="st-s" before={<i className="st-bead" />} lead={s.lead} big={page} marked={marked === s.lead} beside={page ? s.beside : ""} more={page ? s.more : []} />
+                    <Opens className="st-s" before={<i className="st-bead" />} lead={s.lead} big={page} marked={marked === s.lead} beside={page ? s.beside : ""} more={page ? s.more : []} mine={page && s.mine} />
                   </div>
                   {page && s.turn && (
                     <div className="st-turn" data-turn>
@@ -75,7 +75,7 @@ export function StoryLine({ story, theme, label, size = "page", heading: Heading
                 <b />
               </i>
             )}
-            {page && finding && <Opens className="st-f" lead={finding.lead} more={finding.more} heading={Heading} />}
+            {page && finding && <Opens className="st-f" lead={finding.lead} more={finding.more} heading={Heading} mine={finding.mine} />}
             {graph}
           </div>
         )}
@@ -99,7 +99,7 @@ export function StoryContext({ line, className }: { line: RichTextValue; classNa
       </p>
     );
   const last = lead.at(-1)!;
-  const cut = last.t.lastIndexOf(" ") + 1;
+  const cut = last.t.length - tailOf(last.t.slice(last.t.lastIndexOf(" ") + 1)).length;
   return (
     <div data-story="context" className={`st-why ${className}`}>
       <details>
@@ -122,20 +122,35 @@ export function StoryContext({ line, className }: { line: RichTextValue; classNa
   );
 }
 
+/** What of a line's last word the mark that says a press shows more is kept with: all of it, or the end of one too long to be kept whole, or of a run of Chinese. */
+const tailOf = (word: string) => (word.length < WHOLE && !/[\u2e80-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(word) ? word : [...word].slice(-3).join(""));
+/** A word this long may break. */
+const WHOLE = 15;
+
 const count = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 /** A finding of more words than this is a sentence, and is set smaller. */
 const LONG = 14;
 
 /** A line that opens, or the same line with nothing to press. */
-export function Opens({ className, before, lead, beside = "", more, big = false, marked = false, heading: H }: { className: string; before?: ReactNode; lead: string; beside?: string; more: ReactNode[]; big?: boolean; marked?: boolean; heading?: "h2" | "h3" }) {
+export function Opens({ className, before, lead, beside = "", more, big = false, marked = false, mine = false, heading: H }: { className: string; before?: ReactNode; lead: string; beside?: string; more: ReactNode[]; big?: boolean; marked?: boolean; mine?: boolean; heading?: "h2" | "h3" }) {
   const opens = more.length > 0;
   const line = <Line text={lead} big={big} marked={marked} end={opens} />;
   const words = <span className="st-w">{line}</span>;
+  // Group work: real text after the words, so it is there on paper and to a screen reader (MineMark.tsx, decision 0048).
+  const own = mine && (
+    <>
+      {" "}
+      <span className="st-mine">Mine</span>
+    </>
+  );
   if (!opens)
     return H ? (
-      <H className={className}>{line}</H>
+      <>
+        <H className={className}>{line}</H>
+        {own}
+      </>
     ) : (
-      <p className={className} data-marked={marked || undefined}>
+      <p className={className} data-answers={marked || undefined}>
         {before}
         {words}
         {beside && (
@@ -144,13 +159,15 @@ export function Opens({ className, before, lead, beside = "", more, big = false,
             <span className="st-x">{beside}</span>
           </>
         )}
+        {own}
       </p>
     );
   return (
     <details>
-      <summary className={className} data-marked={marked || undefined}>
+      <summary className={className} data-answers={marked || undefined}>
         {before}
         {H ? <H>{words}</H> : words}
+        {own}
       </summary>
       <div className="st-d">
         {more.map((m, i) => (
@@ -166,17 +183,19 @@ const YEAR = /^(1[5-9]|20)\d\d[,.]?$/;
 /** A line of words: a step's first count is set larger, a short hyphenated word stays in one piece, and the mark that says a press shows more never wraps alone. */
 function Line({ text, big, marked, end }: { text: string; big: boolean; marked: boolean; end: boolean }) {
   const all = text.split(" ");
-  const at = big ? all.findIndex((w) => COUNTED.test(w) && !YEAR.test(w)) : -1;
+  const at = big ? all.findIndex((w) => w.length < WHOLE && COUNTED.test(w) && !YEAR.test(w)) : -1;
   const drawn = all.map((w, i) => {
     const word = i === at ? <b className="st-num">{w}</b> : w;
     const last = end && i === all.length - 1;
-    const whole = last || (i !== at && w.length < 15 && /\p{L}-\p{L}/u.test(w));
+    const whole = last || (i !== at && w.length < WHOLE && /\p{L}-\p{L}/u.test(w));
+    const tail = last && i !== at ? tailOf(w) : w;
     return (
       <span key={i}>
         {i > 0 && " "}
+        {tail !== w && w.slice(0, -tail.length)}
         {whole ? (
           <span className="st-nb">
-            {word}
+            {tail === w ? word : tail}
             {last && <i aria-hidden className="st-chev" />}
           </span>
         ) : (

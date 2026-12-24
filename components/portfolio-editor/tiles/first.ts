@@ -11,8 +11,7 @@ import { firstWall, pageWith } from "./shape";
 
 /** What a project has to show, before its tile is on the page. */
 export function hasOf(data: PortfolioData, id: string): readonly TileShows[] {
-  const tile = (of: readonly { id: string }[]) => (of.find((p) => p.id === id) as { tile?: { has: readonly TileShows[] } } | undefined)?.tile;
-  return (tile(data.builder.projects) ?? tile(data.visitor.published))?.has ?? ["words"];
+  return data.builder.projects.find((p) => p.id === id)?.tile?.has ?? ["words"];
 }
 
 /** Whether tiles are offered on this page and nothing is hung yet. Absent, they aren't offered (load.ts). */

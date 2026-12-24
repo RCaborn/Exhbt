@@ -58,8 +58,17 @@ function sameSection(key: SectionKey, a: SectionProps, b: SectionProps): boolean
         return false;
       case "projects":
       case "featuredId":
+        // A wall has every project in it, whichever of the two sections it stands in the place of.
+        if (a.person.hang && (key === "featured" || key === "work")) {
+          if (sameList(a.projects, b.projects)) continue;
+          return false;
+        }
         if (key === "featured" && featuredOf(a) === featuredOf(b)) continue;
         if (key === "work" && sameList(workProjects(a), workProjects(b))) continue;
+        if (key !== "featured" && key !== "work") continue;
+        return false;
+      // What a wall's tiles are drawn from.
+      case "wall":
         if (key !== "featured" && key !== "work") continue;
         return false;
       default:

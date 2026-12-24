@@ -46,6 +46,8 @@ export type OwnerViewProps = {
   hidden: { id: string; title: string }[];
   /** No section is left on the page. */
   noSections: boolean;
+  /** Their projects are a wall of tiles (decision 0050), whose list has twelve columns. */
+  hung?: boolean;
   /** Show, in the hidden row. Without it the row's buttons do nothing (the stand-in, which is inert). */
   onShow?: (id: string) => void;
   /** "Add a section", drawn at the page's end when no section is left. */
@@ -87,6 +89,7 @@ export function OwnerPartsStill({ where, data, state }: { where: HomeOwnerPlace;
       workCount={arranged.work.length}
       hidden={arranged.hidden.map((id) => ({ id, title: arranged.title(id) }))}
       noSections={s.arrangement.sections.length === 0}
+      hung={Boolean(s.arrangement.hang)}
     />
   );
 }
@@ -126,9 +129,17 @@ function AddSectionStill(): ReactNode {
 
 type Shaped = OwnerViewProps & { shape: "card" | "row"; list: boolean };
 
+/** Among a wall's tiles the owner's parts take half a row each, and on a phone a whole one. */
+const IN_A_WALL = ".hg>[data-owner]{grid-column:1/-1}@container wall (min-width:780px){.hg>[data-owner]:not([data-hidden-row]){grid-column:span 6}}";
+
 function Parts(p: Shaped): ReactNode {
   const items = (
     <>
+      {p.hung && !p.list && (
+        <style href="exhbt-wall-owner" precedence="medium">
+          {IN_A_WALL}
+        </style>
+      )}
       {p.ownerOnly.map((e, i) => (
         <OwnerTile key={e.id} exhbt={e} shape={p.shape} index={p.treatment === "index"} n={p.workCount + i} />
       ))}

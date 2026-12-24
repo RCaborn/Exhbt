@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { graphPairs, graphVars } from "@/lib/graph-vars";
+import { graphPairs, graphVars, plated } from "@/lib/graph-vars";
 import { DEFAULT_THEME, type PortfolioTheme } from "@/lib/portfolio-themes";
 import { CSS } from "./css";
 import type { Layer } from "./draw";
@@ -15,7 +15,7 @@ function Box({ theme, small, line, children }: { theme: PortfolioTheme; small?: 
   const { more, paper } = graphPairs(theme);
   const vars = { ...graphVars(theme), "--g-strong-more": more.strong, "--g-soft-more": more.soft, "--g-strong-paper": paper.strong, "--g-soft-paper": paper.soft } as CSSProperties;
   return (
-    <div className="graph" data-small={small || undefined} data-line={line || undefined} style={vars}>
+    <div className="graph" data-small={small || undefined} data-line={line || undefined} data-plate={(line && plated(theme)) || undefined} style={vars}>
       <style href="exhbt-graph" precedence="medium">
         {CSS}
       </style>

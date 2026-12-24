@@ -136,6 +136,8 @@ const BASELINE = {
   "components/portfolio-editor/css/core.css": { "@keyframes pe-mark": 1, animation: 1 },
   // The exhbt editor: a sheet slides in from its edge as it opens (it closes at once). The slide's start style
   // (@starting-style, one width out past the edge) and its transition are both counted.
+  // A story's step opened by a press: its arrow turns over. Still with less motion.
+  "components/exhbt-editor/css/story.css": { transition: 1 },
   "components/exhbt-editor/css/core.css": { transition: 1, "@starting-style": 1 },
   // The finish (decision 0033, the fourth): when a first publish goes live in the new exhbt editor with the portfolio
   // switch at `steps`, its ticks fill and the address settles. At `page` a first publish goes back to the portfolio
@@ -144,6 +146,8 @@ const BASELINE = {
   // A graph's zoom handle gives a little under the finger, never under reduced motion (decision 0046). One transition,
   // and the guard that takes it off.
   "components/graphs/draw/css.ts": { transition: 1 },
+  // A project's story: a step, the turn or the findings slide open when a person presses them, and their arrow turns over. Still with less motion.
+  "components/exhbt/story-css.ts": { transition: 2 },
   // The trust ticks' delays, with .tick-in above.
   "components/exhbt/TrustBadge.tsx": { "animationDelay:": 1 },
   // The example exhbt on Home and on What is an exhbt (decision 0036): its parts arrive whole and its marks draw as it
@@ -175,13 +179,23 @@ const BASELINE = {
   "components/portfolio-editor/tiles/TileFrame.tsx": { "transition:": 2 },
   // The exhbt editor's own drag: the parts slide aside, settle where they land, and the page scrolls to follow.
   "components/exhbt-editor/drag/engine.ts": { ".animate()": 1, ".style.transition =": 1, "smooth scrolling": 2 },
-  "components/exhbt-editor/flow/FlowList.tsx": { ".animate()": 1, "smooth scrolling": 1 },
+  "components/exhbt-editor/flow/FlowList.tsx": { ".animate()": 2, "smooth scrolling": 1 },
 
   // The portfolio editor scrolls to the part a person chose or was sent to.
   "components/portfolio-editor/Address.tsx": { "smooth scrolling": 2 },
   "components/portfolio-editor/VisitorView.tsx": { "smooth scrolling": 1 },
   "components/portfolio-editor/bar/strip.tsx": { "smooth scrolling": 1 },
   "components/portfolio-editor/runtime-core.ts": { "smooth scrolling": 1 },
+  // A wall of tiles shaped by hand (decision 0050), all only as a person drags or presses, and none of it under reduced motion (`calm`
+  // in glide.ts): a tile goes to its new place and opens out to its new size, a carried one lands in the place it was let go over, and the
+  // page brings a tile that was chosen, moved or sized to where it can be seen.
+  "components/portfolio-editor/tiles/glide.ts": { ".animate()": 3 },
+  "components/portfolio-editor/tiles/hand.ts": { ".animate()": 1, "smooth scrolling": 2 },
+  // The same wall on a person's page: a tile gives a little when it is pressed, and lifts under a mouse in the looks whose tiles stand off
+  // the page. Both are written only where motion is welcome.
+  "components/portfolio/tiles/wall-css.ts": { transition: 2 },
+  // A page for a job (decision 0049): a phrase of the advert that a person presses brings the page to the tile that shows it. It jumps there with less motion.
+  "components/portfolio/jobs/GoToTile.tsx": { "smooth scrolling": 1 },
 
   // Waiting, and only while the wait lasts: the waiting bar, a spinner on a busy button, the placeholder blocks.
   "app/(app)/exhbts/new/DraftForm.tsx": { "motion-safe:animate-spin": 1 },
