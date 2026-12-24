@@ -4,7 +4,7 @@ import { graphOf, planOf } from "../graph5";
 import { layout, type Checked } from "../draw";
 import { figure } from "../draw/figure";
 import { fill } from "../draw/text";
-import { holes } from "../draw/tells";
+import { holes } from "../draw/tells"; import { cell } from "../draw/text";
 
 const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : (typeof got === "string" ? got : JSON.stringify(got) ?? "").slice(0, 700));
 const file = (name: string, text: string) => ({ name, bytes: new TextEncoder().encode(text) }) as any;
@@ -244,5 +244,39 @@ for (const [what, o, k] of [
   ["after its peak", lone("Sneezing fell away after its peak", "Sneezes", "Week", LAPS, "3 8 21 14 9 5"), "5"],
   ["words that end the same", lone("Interest in the forest walk grew", "Walkers", "Week", LAPS, "3 8 11 14 19 25"), "0,5"],
 ] as [string, Case, string][]) for (const p of all(await made(o))) is(`8 must not: ${what}, at ${p.w}`, pickedAt(p) === k, `${pickedAt(p)} ${of(p)}`);
+
+/* ---------------- 12. two numbers at the start that would touch ---------------- */
+const starts = (rows: Record<string, string>, over: Partial<Case> = {}): Case => ({ title: `${Object.keys(rows)[1]} dropped further`, measure: "Score", rowIs: "group", across: "Round", steps: ["1", "2", "3", "4"], rows, strong: [Object.keys(rows)[1]!], ...over });
+const first3 = (o: Case) => Object.values(o.rows).map((v) => v.split(" ")[0]!), upper = (p: Pic, o: Case): boolean | null => { const [a, b] = first3(o), [m, n] = [num(p, a!), num(p, b!)]; return !m && !n ? null : !!m && !!n && (Number(a) > Number(b)) === m.y < n.y && Math.abs(m.y - n.y) > 6; };
+for (const [what, o] of [
+  ["the other line a little higher", starts({ Larch: "91.2 83.5 76.9 71", Pine: "90.8 74.1 61.3 51.2" })],
+  ["the other line a little lower", starts({ Larch: "60 58 57 55", Pine: "61 50 41 30" })],
+  ["counts", starts({ Morning: "412 400 391 380", Evening: "418 350 290 240" }, { measure: "Calls" })],
+  ["shares", starts({ Rural: "72 70 69 66", Urban: "73 64 52 41" }, { measure: "On time, %" })],
+  ["both rising", starts({ Clay: "11 14 16 18", Loam: "10.5 21 33 44" }, { title: "Loam grew more", measure: "Height, cm" })],
+] as [string, Case][]) for (const p of all(await made(o))) is(`12 must: ${what}: the higher stands above, or neither is told, at ${p.w}`, upper(p, o) !== false, of(p));
+// On a phone the steeper line runs through the only place for the lower number, so neither is printed there.
+for (const p of all(await made(starts({ Larch: "91.2 83.5 76.9 71", Pine: "90.8 74.1 61.3 51.2" })))) if (p.w > 500) is(`12 must: where there is room, both are told, at ${p.w}`, upper(p, starts({ Larch: "91.2 83.5 76.9 71", Pine: "90.8 74.1 61.3 51.2" })) === true, of(p));
+for (const [what, o, n] of [
+  ["far apart", starts({ Larch: "91 83 76 71", Pine: "60 45 32 21" }), 2],
+  ["the same number, told once", starts({ Larch: "90 83 76 71", Pine: "90 74 61 51" }), 1],
+  ["a line on its own", starts({ Pine: "90 74 61 51" }, { title: "Pine dropped all the way", strong: [] }), 1],
+  ["the two of them cross later", starts({ Larch: "40 45 52 60", Pine: "88 70 51 33" }), 2],
+] as [string, Case, number][]) for (const p of all(await made(o))) is(`12 must not: ${what}: ${n} still told at the start, at ${p.w}`, new Set(first3(o)).size === Object.keys(o.rows).length ? first3(o).filter((t) => num(p, t)).length >= Math.min(n, p.w > 500 ? n : 1) : p.words.filter((q) => !q.scale && q.t.startsWith(first3(o)[0]!)).length === 1, of(p));
+
+/* ---------------- 11. a date is read back as finely as it was typed ---------------- */
+for (const [what, says, want] of [
+  ["a year among days", ["1836", "4 May 1851", "1902"], ["1836", "4 May 1851", "1902"]],
+  ["a month among days", ["March 2024", "22 April 2024", "June 2024"], ["March 2024", "22 Apr 2024", "June 2024"]],
+  ["a short month", ["Sept 1911", "3 Oct 1911", "Dec 1912"], ["Sept 1911", "3 Oct 1911", "Dec 1912"]],
+  ["a year, a month and a day", ["1790", "Aug 1801", "12 Aug 1804"], ["1790", "Aug 1801", "12 Aug 1804"]],
+  ["the first of a month typed so", ["1 March 2024", "22 April 2024", "1 June 2024"], ["1 Mar 2024", "22 Apr 2024", "1 June 2024"]],
+  ["all of them years", ["1836", "1851", "1902"], ["1836", "1851", "1902"]],
+  ["all of them months", ["March 2024", "April 2024", "June 2024"], ["Mar 2024", "Apr 2024", "June 2024"]],
+  ["days typed as numbers", ["01/03/2024", "22/04/2024", "01/06/2024"], ["1 Mar 2024", "22 Apr 2024", "1 June 2024"]],
+] as [string, string[], string[]][]) {
+  const at = (t: string) => Date.parse(`${/^\d{4}$/.test(t) ? `1 Jan ${t}` : /^\d\d\//.test(t) ? t.split("/").reverse().join("-") : /^\d/.test(t) ? t : `1 ${t.replace("Sept ", "Sep ")}`} UTC`.replace(/^(\d{4}-\d\d-\d\d) UTC$/, "$1")) / 864e5, col = { name: "When", type: "date" as const, v: says.map(at), say: says };
+  is(`11 ${says.some((t) => !/^\d{1,2}[ /]/.test(t)) && says.some((t) => /^\d{1,2} /.test(t)) ? "must" : "must not"}: ${what}`, says.every((_, i) => cell(col, i) === want[i]), says.map((_, i) => cell(col, i)).join(" | "));
+}
 
 end();

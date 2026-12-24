@@ -3,7 +3,7 @@ import { PLOT_LIMITS } from "../recipe";
 import { marksOf, type Look, type Marks } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, Room, type Box } from "./place";
-import { book, brief, date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, raised, unit, wrap, type Measure, type Weight } from "./text";
+import { book, brief, date, dated, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, raised, unit, wrap, type Measure, type Weight } from "./text";
 import { doubtIn, onlyDoubt, saysChance } from "./doubt";
 import { conditions, match } from "./slice";
 import { worked, type Both, type Worked } from "./tells";
@@ -172,7 +172,7 @@ export class Graph {
   /** One value as it prints: the way the source writes it where the recipe kept that ("600+", "<0.1"), and with its unit unless the axis has said it. */
   print(name: string, i: number, bare = false): string {
     const c = this.col(name), v = c?.v?.[i]; if (!c || v === null || v === undefined) return "";
-    if (c.levels) return this.called(c.levels[v]!, name); if (c.type === "date") return date(v, dateShow(c.v!));
+    if (c.levels) return this.called(c.levels[v]!, name); if (c.type === "date") return dated(c, i);
     const t = c.say?.[i]?.trim() || number(v / 10 ** (c.dp ?? 0), c.dp ?? 0);
     return said(this.drops && this.r.y.includes(name) ? t.replace(/^([<>~\u2264\u2265]?\s?)[\u2212-]/, "$1") : t, bare ? undefined : c.unit);
   }

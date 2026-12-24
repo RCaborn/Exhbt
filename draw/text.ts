@@ -227,13 +227,17 @@ export function date(d: number, show: DateShow): string {
 export const cutAt = (d: number, on: readonly (number | null)[]): string => { const show = dateShow(on); return date(d, (show === "time" || show === "moment") && d % 1 === 0 && !(d >= NO_DAY && d <= NO_DAY + 2) ? "day" : show); };
 export const month = (m: number) => MONTHS[m];
 
+/** A date as finely as it was typed: "1902" and "March 2024" are not the first day of either. */
+export function dated(col: PlotData["cols"][number], i: number): string {
+  const said = col.say?.[i]?.trim() ?? "", show = dateShow(col.v ?? []), d = col.v![i]!; return show === "day" && (/^\d{4}$/.test(said) && said === date(d, "year") || new RegExp(`^${MONTHS[day(d).getUTCMonth()]!.slice(0, 3)}[a-z]*\\.? \\d{4}$`, "i").test(said) && said.endsWith(date(d, "year"))) ? said : date(d, show);
+}
 /** One cell as the file wrote it. */
 export function cell(col: PlotData["cols"][number], i: number, name?: string): string {
   if (col.levels) { const k = col.v?.[i]; return k === null || k === undefined ? "no value" : col.levels[k].replace(/_+/g, " "); }
   if (col.text) return col.text[i] ?? "";
   const raw = col.v?.[i];
   if (raw === null || raw === undefined) return "no value";
-  if (col.type === "date") return date(raw, dateShow(col.v ?? []));
+  if (col.type === "date") return dated(col, i);
   if (asYears(col, col.v ?? [])) return String(raw);
   const text = unit(number(raw / 10 ** (col.dp ?? 0), col.dp ?? 0), col.unit);
   return col.type === "order" && name ? `${name} ${text}` : text;
