@@ -1,4 +1,4 @@
-import { behind, hunt, spy } from "../behind";
+import { behind } from "../behind";
 import { layout } from "../draw";
 import { graphOf, planOf } from "../graph5";
 import type { Paper } from "../paper";
@@ -21,7 +21,7 @@ const answer = (g: Give) => ({ finding: "", kind: g.kind, measure: g.measure, ac
 const SEEN = { lines: Array.from({ length: 12 }, (_, i) => ({ line: i + 1, check: "", answer: "true", wrong: "", better: "" })) };
 type Seen = { d: Drawn; p: Copied | null; run: Run | null; why: string; paper: Paper };
 async function drawn(from: (InFile | string)[], g: Give, seen: unknown = SEEN): Promise<Seen> {
-  const files = from.map((f) => (typeof f === "string" ? told(f, g) : f)), { paper } = await planOf(files); paper.looks = true; const a = answer(g), p = copied(a, paper).plan ?? null, d = graphOf(paper.m, paper, a, undefined, seen), b = p ? behind(p, paper.m) : null, q = p ? runOf(p, b, paper.m, paper) : { run: null, why: "no plan" }; if (process.env.SPY && p && !b) { let z = 0; spy.plan = (w, say) => { if (z++ < 40) console.log("       try", w.toExponential(1), say.slice(0, 260)); }; hunt(p, paper.m); spy.plan = undefined; } if (process.env.DBG) console.log("     behind", JSON.stringify(b && { ...b, made: b.made?.id }).slice(0, 600)); return { d, p, run: q.run, why: q.why, paper };
+  const files = from.map((f) => (typeof f === "string" ? told(f, g) : f)), { paper } = await planOf(files); paper.looks = true; const a = answer(g), p = copied(a, paper).plan ?? null, d = graphOf(paper.m, paper, a, undefined, seen), b = p ? behind(p, paper.m) : null, q = p ? runOf(p, b, paper.m, paper) : { run: null, why: "no plan" }; if (process.env.DBG) console.log("     behind", JSON.stringify(b && { ...b, made: b.made?.id }).slice(0, 600)); return { d, p, run: q.run, why: q.why, paper };
 }
 /** The run is drawn, with these steps and these numbers, and only the copied ones are marked. */
 async function runs(name: string, files: (InFile | string)[], g: Give, want: { steps: string[]; lines: (number | null)[][]; dp?: number; at?: number[]; axis?: RegExp; says?: RegExp; /** So many readings stand behind the lines. */ over?: number }): Promise<Seen> {
@@ -220,6 +220,5 @@ await words("the middle of nine years", Y9, { Alnham: [90, 43, 44.5, 47, 50, 53,
   const g: Give = { kind: "pairs", measure: "Sales, £", across: ["Jan", "Aug"], rows: [["Kiosk", [String(V[0]), String(V[7])]], ["Deli", [String(V[0]! + 90), String(V[7]! + 91)]]], rowIs: "shop", rowsAre: "shops", title: "Both shops sold more in August than in January" }, text = csv([["Shop", ...M], ["Kiosk", ...V], ["Deli", ...V.map((v, j) => v + 90 + (j > 5 ? 1 : 0))]]), at = async (tested: string) => { const q = { ...g, tested }, s = await drawn([T("sales.csv", text), told("I added up the sales of two shops, January against August. Two months were enough.", q)], q); return { ok: isRun(s.d), said: s.d.every?.recipe.tested ?? "", log: s.d.misses.map((m) => m.what).join("; "), pair: s.d.plain?.recipe.tested ?? "" }; };
   const a = await at("Sales of two shops, January against August"), b = await at("Two months of sales, both shops"); is("the line under the whole run", a.ok && a.said === "Sales of two shops" && a.pair === "Sales of two shops, January against August", JSON.stringify(a)); is("a line that says two months goes, and the run stays", b.ok && !b.said && b.pair !== "" && /fewer steps than are drawn/.test(b.log), JSON.stringify(b)); }
 
-export type { Seen };
 if (process.env.OUT) { const { writeFileSync } = await import("node:fs"); writeFileSync(process.env.OUT, JSON.stringify(kept)); }
 end();
