@@ -9,6 +9,7 @@ import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
 import { Providers } from "./providers";
 import { ButtonLight } from "@/components/site/ButtonLight";
+import { Nudge } from "@/components/site/Nudge";
 import { PageViewBeacon } from "@/components/site/PageViewBeacon";
 import { HOME_TITLE } from "@/lib/seo";
 import { isPrivatePreview } from "@/lib/site";
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           )}
           {children}
           <ButtonLight />
+          <Nudge />
           <PageViewBeacon />
         </Providers>
       </body>
