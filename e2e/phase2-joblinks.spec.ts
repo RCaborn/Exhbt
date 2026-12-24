@@ -499,6 +499,17 @@ test.describe("the public job page", () => {
     // Same person, now on Premium: the link is still stored, but the plan no longer includes job links.
     await page.goto("/dev/plan?plan=premium&next=/job-links");
     expect((await page.goto(`${origin}/acme`))?.status()).toBe(404);
+    // Neither the list nor the link's own page calls it live.
+    await page.goto("/portfolio#job-links");
+    const list = page.getByRole("list", { name: /Your job links/ });
+    await expect(list).toContainText("Not open");
+    await expect(list).toContainText("Employers get “not found” on your plan.");
+    await expect(list.getByText("Live", { exact: true })).toHaveCount(0);
+    await list.getByRole("link", { name: "Edit Acme · Analyst" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Acme · Analyst" })).toBeVisible();
+    await expect(page.getByText("Not open", { exact: true })).toBeVisible();
+    await expect(page.getByText("Employers get “not found” on your plan.")).toBeVisible();
+    await expect(page.getByText("Live", { exact: true })).toHaveCount(0);
     await page.goto("/dev/plan?plan=max&next=/job-links");
     expect((await page.goto(`${origin}/acme`))?.status()).toBe(200);
   });

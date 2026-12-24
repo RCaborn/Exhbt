@@ -6,6 +6,7 @@ import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { HomePage } from "@/components/portfolio/themes/pages-lazy";
 import { Button } from "@/components/ui/Button";
+import { PLAN_NAMES } from "@/lib/entitlements";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { GROUND } from "./geometry";
 import { visitorHome, type Home } from "./home-props";
@@ -49,7 +50,7 @@ function NotOnline({ data, home }: { data: PortfolioData; home: Home }): ReactNo
         container="section"
         data-not-online="plan"
         title={`Only you can see this page on ${plan}`}
-        description={open ? "Visitors get “not found” for now. Your projects show here once you publish them." : `Visitors get “not found”. Projects you publish would show here. ${PAYMENTS_NOT_OPEN}`}
+        description={`Visitors get “not found” until you’re on ${PLAN_NAMES.premium} and publish a project.${open ? "" : ` ${PAYMENTS_NOT_OPEN}`}`}
         endContent={
           open ? (
             <Button href="/account/billing" size="sm">

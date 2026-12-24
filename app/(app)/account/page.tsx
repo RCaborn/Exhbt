@@ -62,14 +62,19 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           {/* The address stands alone, so it is a card that lies in the page: an Astryx Card, with the satin finish (decision 0034). */}
           <Card padding={5}>
             <p className="break-all">
-              <a href={portfolioHref(username, host)} className="link font-semibold">{portfolioHost(username)}</a>
+              {ENTITLEMENTS[plan].publicPortfolio ? (
+                <a href={portfolioHref(username, host)} className="link font-semibold">{portfolioHost(username)}</a>
+              ) : (
+                <span className="font-semibold">{portfolioHost(username)}</span>
+              )}
             </p>
-            <div className="mt-3">
-              <CopyLink href={portfolioHref(username, host)} size="sm" />
-            </div>
-            {!ENTITLEMENTS[plan].publicPortfolio && (
+            {ENTITLEMENTS[plan].publicPortfolio ? (
+              <div className="mt-3">
+                <CopyLink href={portfolioHref(username, host)} size="sm" />
+              </div>
+            ) : (
               <p className="mt-3 text-graphite" data-kept-address="">
-                It&rsquo;s kept for you. Visitors see &ldquo;not found&rdquo; there until you&rsquo;re on {PLAN_NAMES.premium} and publish a project.
+                It&rsquo;s reserved for you. Visitors see &ldquo;not found&rdquo; there until you&rsquo;re on {PLAN_NAMES.premium} and publish a project.
               </p>
             )}
           </Card>

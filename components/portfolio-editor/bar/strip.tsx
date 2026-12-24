@@ -104,11 +104,10 @@ export const STRIP = {
 };
 
 /**
- * Whether only the person can see their page, with no way to change that now: a plan with no public page (Free) while
- * nobody can pay (lib/stripe.ts paymentsOpen, read by page.tsx). The strip then says so, and nothing about employers or
- * links to send. Where the plan has a public page, or payments are open, its words are as they were.
+ * Whether only the person can see their page: a plan with no public page (Free), whether or not a plan can be bought now.
+ * The strip then says so, and nothing about employers or links to send.
  */
-export const onlyYouOf = (data: PortfolioData): boolean => !data.builder.plan.isPublic && data.paymentsOpen !== true;
+export const onlyYouOf = (data: PortfolioData): boolean => !data.builder.plan.isPublic;
 
 /** What the strip says of the job or industry. The editor keeps `asked` as it was when the page loaded (FirstRun.tsx). */
 export const stripAimOf = (data: PortfolioData, now: { told?: string; lookingFor: string }): StripAim => ({ asked: data.aimKnown === "", now: aimNow(data, now)?.aim ?? "" });
@@ -253,17 +252,19 @@ export function StripView({ facts, aim, aimPassed = false, current, narrow, size
 /** What someone who knew the old names is told, once (decision 0044, lib/new-names.ts). */
 export const NAMES = {
   title: "New names",
-  line: "Your whole page is now called your exhbt. What we called an exhbt is now a project. Your links still work.",
+  line: "Your whole page is now called your exhbt. What we called an exhbt is now a project.",
+  /** Said only where the plan opens their page: a reserved address never had a link that worked. */
+  links: "Your links still work.",
   close: "Close this note",
 };
 
 /** The note, in the strip's place until it is closed; steps still to do wait behind it. With no `close` it is the loading view's copy. */
-export function NamesView({ size, close }: { size: "sm" | "md"; close?: () => void }) {
+export function NamesView({ size, isPublic, close }: { size: "sm" | "md"; isPublic: boolean; close?: () => void }) {
   return (
     <section className="pe-first" aria-label={NAMES.title} data-names-note={close ? "" : undefined}>
       <div className="pe-first-head pe-first-note">
         <Text type="body" className="pe-first-lead">
-          {NAMES.line}
+          {isPublic ? `${NAMES.line} ${NAMES.links}` : NAMES.line}
         </Text>
         <IconButton label={NAMES.close} tooltip={NAMES.close} variant="ghost" size={size} icon={<X aria-hidden size={18} />} onClick={close} />
       </div>
@@ -283,7 +284,7 @@ export function StripStandIn({ data, state }: { data: PortfolioData; state: Buil
       <div aria-hidden inert className="pe-first-standin" data-first-run-stand-in="">
         {(["sm", "md"] as const).map((size) => (
           <div key={size} data-variant={`any-${size}`}>
-            <NamesView size={size} />
+            <NamesView size={size} isPublic={data.builder.plan.isPublic} />
           </div>
         ))}
       </div>

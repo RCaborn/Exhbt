@@ -51,9 +51,9 @@ for (const [on, viewport] of SIZES) {
     test("the account: what it keeps, an address that isn't one, the email, sending it again and using another", async ({ page }) => {
       const link = uniqueLink("al");
       await openOn(page, answersWith(link));
-      await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
+      await expect(heading(page, `Reserve ${link}.exhbt.co.uk`)).toBeVisible();
       await expect(page).toHaveURL(/step=make$/);
-      await expect(page.getByText("A free account keeps your link and your page.")).toBeVisible();
+      await expect(page.getByText("A free account reserves your link and keeps your page.")).toBeVisible();
       await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
       await expect(page.locator("[data-agree-line]")).toHaveText("If you already have an account, use the same email. By continuing you agree to the terms. The privacy policy says how we use your data.");
       for (const [name, href] of [["terms", "/legal/terms"], ["privacy policy", "/legal/privacy"]] as const) {
@@ -87,7 +87,7 @@ for (const [on, viewport] of SIZES) {
       await expect(email(page)).toHaveValue(to);
       await page.goForward();
       // Forward lands on the account, never on "we emailed you" without an email.
-      await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
+      await expect(heading(page, `Reserve ${link}.exhbt.co.uk`)).toBeVisible();
     });
 
     test("the emailed link in the same browser keeps the link and the answers, and the tab they left says so", async ({ page, context }) => {
@@ -134,7 +134,7 @@ for (const [on, viewport] of SIZES) {
       await expect(heading(other, "What’s your name?")).toBeVisible();
       // The browser they started in has its answers still.
       await page.reload();
-      await expect(heading(page, /^Keep /)).toBeVisible();
+      await expect(heading(page, /^Reserve /)).toBeVisible();
       await other.context().close();
     });
   });
@@ -172,12 +172,12 @@ test.describe("Google", () => {
     await openOn(page, answersWith(link));
     await page.getByRole("button", { name: "Continue with Google" }).click();
     await expect(problem(page)).toHaveText("Google sign-in didn’t work. Try again, or use your email.", { timeout: 60_000 });
-    await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
+    await expect(heading(page, `Reserve ${link}.exhbt.co.uk`)).toBeVisible();
     await expect(page).toHaveURL(/\/build\?step=make$/);
     await axe(page, "Google didn't work");
     // Said once.
     await page.reload();
-    await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
+    await expect(heading(page, `Reserve ${link}.exhbt.co.uk`)).toBeVisible();
     await expect(problem(page)).toHaveText("");
   });
 
@@ -221,31 +221,31 @@ test.describe("coming back", () => {
     await page.locator("#start-link").fill(link);
     await expect(page.locator("#start-link-said")).toContainText("Nobody has it yet.");
     await go(page).click();
-    await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
+    await expect(heading(page, `Reserve ${link}.exhbt.co.uk`)).toBeVisible();
     await page.reload();
-    await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
+    await expect(heading(page, `Reserve ${link}.exhbt.co.uk`)).toBeVisible();
     await expect(pill(page)).toHaveText(`${link}.exhbt.co.uk`);
     const to = uniqueEmail("start-back");
     await send(page, to);
     await page.goBack();
-    await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
+    await expect(heading(page, `Reserve ${link}.exhbt.co.uk`)).toBeVisible();
     await expect(email(page)).toHaveValue(to);
     await page.goBack();
     await expect(heading(page, "Pick your link, Alex")).toBeVisible();
     await expect(page.locator("#start-link")).toHaveValue(link);
     await page.goForward();
-    await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
+    await expect(heading(page, `Reserve ${link}.exhbt.co.uk`)).toBeVisible();
     await send(page, to);
     // The sheet's own Back is the same as the browser's.
     await page.getByRole("button", { name: "Back" }).click();
-    await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
+    await expect(heading(page, `Reserve ${link}.exhbt.co.uk`)).toBeVisible();
     await page.getByRole("button", { name: "Back" }).click();
     await expect(heading(page, "Pick your link, Alex")).toBeVisible();
     // After a refresh on the email screen the address has gone with the page, so it is asked for again.
     await go(page).click();
     await send(page, to);
     await page.reload();
-    await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
+    await expect(heading(page, `Reserve ${link}.exhbt.co.uk`)).toBeVisible();
     await expect(email(page)).toHaveValue("");
   });
 
@@ -255,7 +255,7 @@ test.describe("coming back", () => {
     await open(page);
     await expect(heading(page, "Welcome back, Alex")).toBeVisible();
     await go(page).click();
-    await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
+    await expect(heading(page, `Reserve ${link}.exhbt.co.uk`)).toBeVisible();
   });
 
   test("an account that has a link already keeps it, and says so once", async ({ page }) => {
@@ -398,7 +398,7 @@ test.describe("other ways of using it", () => {
   test("the keyboard alone", async ({ page }) => {
     await page.setViewportSize(LAPTOP);
     await openOn(page, answersWith(uniqueLink("al")));
-    await expect(heading(page, /^Keep /)).toBeVisible();
+    await expect(heading(page, /^Reserve /)).toBeVisible();
     await email(page).focus();
     await page.keyboard.type(uniqueEmail("start-keys"));
     await page.keyboard.press("Enter");

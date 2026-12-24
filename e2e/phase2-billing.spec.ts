@@ -27,7 +27,7 @@ const eventsOf = async (page: Page, name: string): Promise<{ props: Record<strin
   ((await (await page.request.get(`/dev/measure?events=${name}`)).json()) as { events: { props: Record<string, unknown> }[] }).events;
 
 /** A hand-built subscription event, so the webhook needs no call to Stripe's API. */
-function subscriptionEvent(type: string, userId: string, status: string) {
+function subscriptionEvent(type: string, userId: string, status: string, sub = "sub_test_billing") {
   const now = Math.floor(Date.now() / 1000);
   return JSON.stringify({
     id: `evt_${type}_${now}`,
@@ -36,7 +36,7 @@ function subscriptionEvent(type: string, userId: string, status: string) {
     created: now,
     data: {
       object: {
-        id: "sub_test_billing",
+        id: sub,
         object: "subscription",
         customer: "cus_test_billing",
         status,
@@ -140,7 +140,9 @@ test.describe("Billing (Phase 2)", () => {
 
   test("a signed subscription event sets the plan, and a deletion returns it to Free", async ({ page, request }) => {
     const userId = "dev-billing@example.com";
-    const updated = subscriptionEvent("customer.subscription.updated", userId, "active");
+    // Its own subscription each go: a cancelled one never comes back, so a second try needs another.
+    const sub = `sub_test_${Date.now()}`;
+    const updated = subscriptionEvent("customer.subscription.updated", userId, "active", sub);
     expect((await postSigned(request, updated)).status()).toBe(200);
     // Repeats are harmless.
     expect((await postSigned(request, updated)).status()).toBe(200);
@@ -163,7 +165,7 @@ test.describe("Billing (Phase 2)", () => {
     await expect(page.getByText(/Renews on/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Manage billing" })).toBeVisible();
 
-    expect((await postSigned(request, subscriptionEvent("customer.subscription.deleted", userId, "canceled"))).status()).toBe(200);
+    expect((await postSigned(request, subscriptionEvent("customer.subscription.deleted", userId, "canceled", sub))).status()).toBe(200);
     await page.reload();
     await expect(page.getByTestId("current-plan")).toHaveText("Free");
     await expect(page.getByRole("button", { name: "Choose Premium" })).toBeVisible();

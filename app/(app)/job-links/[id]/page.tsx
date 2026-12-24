@@ -13,6 +13,7 @@ import { isJobLinkId, pickableExhbts } from "@/lib/job-links";
 import { stepLines } from "@/lib/exhbt/story";
 import { ownMatches } from "@/lib/jobs/pick";
 import { INTRO_MAX_CHARS, INTRO_SAVE_WORDS } from "@/lib/jobs/limits";
+import { JOB_LINK_CLOSED, jobLinkState } from "@/lib/link-rules";
 import { getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -76,7 +77,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <h1 className="break-words">{name}</h1>
-          <span className={isLive ? "chip" : "chip bg-mist text-graphite"}>{isLive ? "Live" : "Off"}</span>
+          <span className={isLive && canEdit ? "chip" : "chip bg-mist text-graphite"}>{jobLinkState(isLive, canEdit)}</span>
         </div>
         <p className="mt-2 text-sm text-graphite">{link.viewCount === 1 ? "1 view" : `${link.viewCount.toLocaleString("en-GB")} views`}. Views are counted without cookies.</p>
 
@@ -126,6 +127,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
                 : "It's the clean style: anyone could find it by trying company names."}{" "}
               Search engines never list it.
             </p>
+            {!canEdit && <p className="mt-2 text-sm text-graphite">{JOB_LINK_CLOSED}</p>}
             {saved === "address" && (
               <p role="status" className="mt-2 text-sm font-semibold">
                 Address changed. The old one no longer works.

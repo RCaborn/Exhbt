@@ -1,10 +1,11 @@
 import { EssayFeed } from "@/components/front/feed/EssayFeed";
 import { Questions } from "@/components/front/Questions";
 import { Row, Rows } from "@/components/front/Rows";
-import { priceEach } from "@/lib/entitlements";
+import { PLAN_NAMES, priceEach } from "@/lib/entitlements";
 import { APEX } from "@/lib/hosts";
 import { paymentsOpen } from "@/lib/stripe";
 import { Looks } from "./Looks";
+import { FreeNote } from "./FreeNote";
 import { NameBlock } from "./NameBlock";
 import { Said } from "./Said";
 
@@ -27,7 +28,7 @@ export async function HomeRest() {
           <Questions items={open ? [...QUESTIONS, STOP] : QUESTIONS} />
         </div>
       </div>
-      <NameBlock title={["Put your", "name on it."]} />
+      <NameBlock title={["Put your", "name on it."]} note={<FreeNote open={open} />} />
     </>
   );
 }
@@ -35,7 +36,7 @@ export async function HomeRest() {
 const QUESTIONS = [
   { q: "Will the AI make things up?", a: "It’s told to use only what you gave it, and we flag any number we can’t find in your files. Nothing goes live until you’ve confirmed it’s accurate and your own." },
   { q: "Who can see my projects?", a: "Only you, until you publish one. Then it’s on your public exhbt, and you can ask search engines to leave it out." },
-  { q: "Is the address really mine?", a: `The name stays yours. It’s a name on ${APEX}, so there’s nothing to set up.` },
+  { q: "Is the address really mine?", a: `On ${PLAN_NAMES.free} it’s reserved for you, and nobody else can take it. Nothing opens at it until you’re on a paid plan. It’s a name on ${APEX}, so there’s nothing to set up.` },
 ];
 /** Asked once somebody can pay. */
 const STOP = { q: "What if I stop paying?", a: "Nothing is deleted. Your exhbt goes back to being private, and opens again when you’re back on a paid plan." };

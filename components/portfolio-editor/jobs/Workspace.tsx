@@ -116,7 +116,7 @@ function JobList({ inSheet = false }: { inSheet?: boolean }): ReactNode {
       <List density="compact" edge="flush">
         <ListItem
           label={J.portfolio}
-          description={J.portfolioWhat}
+          description={data.builder.plan.isPublic ? J.portfolioWhat : J.portfolioWhatPrivate}
           isSelected={job === null}
           onClick={() => choose(null, J.portfolio)}
           startContent={<House aria-hidden size={18} strokeWidth={2} />}

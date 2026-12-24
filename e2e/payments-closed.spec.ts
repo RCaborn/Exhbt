@@ -319,6 +319,7 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
     await expect(line).toHaveAttribute("data-not-online", "plan");
     await expect(line).toContainText(`Only you can see this page on ${PLAN_NAMES.free}`);
     await expect(line).toContainText(PAYMENTS_NOT_OPEN);
+    await expect(line).toContainText(`Visitors get “not found” until you’re on ${PLAN_NAMES.premium} and publish a project.`);
     await expect(line).not.toContainText(/for now|once it is online/);
     await expect(line.getByRole("link", { name: "See plans" })).toHaveCount(0);
     await expect(line.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
@@ -350,22 +351,26 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
     await expect(foot.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
   });
 
-  test("a new account's first-run strip says only they can see their page, and nothing about employers or a link to send, in the loading view too", async ({ page }) => {
-    await setKind(page, "page");
-    await closePayments(page);
-    await page.goto(`/auth/dev?email=${encodeURIComponent(freshEmail("closedstrip"))}&next=/portfolio`);
-    await waitPortfolioEditor(page);
-    const strip = page.locator(`${PORTFOLIO_READY} [data-first-run]`);
-    await expect(strip).toContainText(`On ${PLAN_NAMES.free} only you can see it.`);
-    await expect(strip).not.toContainText("employers will see");
-    await strip.getByRole("button", { name: "Skip to your first project" }).click();
-    await expect(strip).toContainText("It stays a draft that only you can see.");
-    await expect(strip).not.toContainText("link to send");
-    // The loading view, drawn on the server, has the same words, so nothing changes as the editor arrives.
-    const html = await (await page.request.get("/portfolio")).text();
-    expect(html).toContain("only you can see it");
-    expect(html).not.toContain("employers will see");
-  });
+  // True on Free whether or not a plan can be bought, so the words are the same.
+  for (const closed of [true, false]) {
+    test(`a new account's first-run strip says only they can see their page, and nothing about employers or a link to send, in the loading view too, with payments ${closed ? "closed" : "open"}`, async ({ page }) => {
+      await setKind(page, "page");
+      if (closed) await closePayments(page);
+      await page.goto(`/auth/dev?email=${encodeURIComponent(freshEmail(closed ? "closedstrip" : "openstrip"))}&next=/portfolio`);
+      await waitPortfolioEditor(page);
+      const strip = page.locator(`${PORTFOLIO_READY} [data-first-run]`);
+      await expect(strip).toContainText(`On ${PLAN_NAMES.free} only you can see it.`);
+      await expect(strip).not.toContainText("employers will see");
+      await expect(strip.getByRole("button", { name: "See it as an employer would" })).toHaveCount(0);
+      await strip.getByRole("button", { name: "Skip to your first project" }).click();
+      await expect(strip).toContainText("It stays a draft that only you can see.");
+      await expect(strip).not.toContainText("link to send");
+      // The loading view, drawn on the server, has the same words, so nothing changes as the editor arrives.
+      const html = await (await page.request.get("/portfolio")).text();
+      expect(html).toContain("only you can see it");
+      expect(html).not.toContain("employers will see");
+    });
+  }
 });
 
 test.describe("adding an exhbt and the list", () => {
@@ -604,7 +609,7 @@ test.describe("Billing and pricing", () => {
     // No page at an address nobody can have yet, no Upgrade, nothing to choose; the closed line once.
     await expect(page.getByRole("heading", { name: "Put your exhbt online" })).toHaveCount(0);
     await expect(page.getByTestId("portfolio-preview")).toHaveCount(0);
-    await expect(page.getByText(/^This is your page at /)).toHaveCount(0);
+    await expect(page.getByText(/publish your page (there|at an address)/)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Upgrade" })).toHaveCount(0);
     await expect(page.getByText("Choose a plan below")).toHaveCount(0);
     await expect(page.getByText(/^Payments aren['’]t open yet\.$/)).toHaveCount(1);
@@ -626,7 +631,7 @@ test.describe("Billing and pricing", () => {
     expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
     await page.goto("/account/billing");
     await expect(page.getByRole("heading", { level: 2, name: "Put your exhbt online" })).toBeVisible();
-    await expect(page.getByText("This is your page at your address. Choose a plan below to publish it.")).toBeVisible();
+    await expect(page.getByText("Your address is reserved for you. Choose a plan below to publish your page there.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Upgrade" })).toBeVisible();
     await expect(page.getByRole("button", { name: `Choose ${PLAN_NAMES.premium}` })).toBeVisible();
     await expect(page.locator("[data-free-closed]")).toHaveCount(0);

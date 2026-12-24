@@ -10,8 +10,8 @@ import { UsernameForm } from "./UsernameForm";
 import { Tick } from "@/components/ui/Tick";
 
 /**
- * Step 4, Publish and share: the address (a username, on a paid plan: canClaimUsername), the link to
- * copy, and a plain account of what visitors see now. Exhbts are published one at a time from the
+ * Step 4, Publish and share: the address (a username: canClaimLink), the link to copy where
+ * the plan opens it, and a plain account of what visitors see now. Exhbts are published one at a time from the
  * editor, where their checks run; this step says what's live and where to go for the rest.
  */
 export function StepPublish({
@@ -83,7 +83,7 @@ export function StepPublish({
         {!plan.isPublic && plan.publishNote && <UpgradePrompt className="mt-4" reason={plan.publishNote.reason} upgradeTo={plan.publishNote.upgradeTo} primary={false} />}
       </section>
 
-      {username && viewHref && (
+      {username && viewHref && plan.isPublic && (
         <section aria-labelledby="share-heading">
           <h3 id="share-heading" className="text-[1.0625rem] font-sans font-semibold tracking-normal">
             Share it
@@ -109,7 +109,7 @@ export function StepPublish({
         />
         <span>
           Hide my exhbt from search engines
-          <span className="block text-sm text-graphite">People with the link can still open it.</span>
+          {plan.isPublic && <span className="block text-sm text-graphite">People with the link can still open it.</span>}
         </span>
       </label>
     </div>

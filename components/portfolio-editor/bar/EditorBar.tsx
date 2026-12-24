@@ -31,8 +31,8 @@ import { ReorderSheet } from "../phone/ReorderSheet";
  * the arrow keys along it) in a frame exactly `--xe-topbar-h` tall that sticks to the top of the window
  * (css/core.css). In order: "Your portfolio" and the chip saying where the page stands; Look; Undo and
  * the save status; See as a visitor; Job links; the menu; and the one primary button, something the
- * person can finish (usePrimary): "Claim your address" until there is one, then "Share", where the plan
- * gives an address or one can be paid for; on Free while payments aren't open, the next building step,
+ * person can finish (usePrimary): "Claim your address" until there is one, then "Share", or "Your address"
+ * on Free, where it is reserved and nothing opens at it; on Free while payments aren't open, the next building step,
  * "Add an exhbt" while the plan has room, then "See as a visitor", with the address in the menu. From 48rem
  * to 67rem Look, Undo, See as a visitor and Job links are their icons alone (useSnug). Under 48rem they and
  * Team fold into the menu, keeping the heading, the status and the primary button. Under 34rem a change that isn't
@@ -61,6 +61,8 @@ export const BAR = {
   more: "More",
   claim: "Claim your address",
   share: "Share",
+  /** On a plan with no public page, where the address is reserved and nothing opens at it: the sheet's own title there. */
+  address: "Your address",
   reorder: "Reorder sections",
   guide: "Show the guide",
   steps: "Use the step builder",
@@ -69,8 +71,8 @@ export const BAR = {
 
 /**
  * What the one green button is (decision 0031, "The bar", amended 30 Nov 2026): something the person can finish now.
- *  - "address": "Claim your address", then "Share", where the plan gives an address (canClaimUsername, the loader's
- *    `addressBlocked`), or where it can be paid for: Free while payments are open.
+ *  - "address": "Claim your address", then "Share" ("Your address" on Free: addressLabel), where they can claim one
+ *    (canClaimLink, the loader's `addressBlocked`), or where a plan can be paid for: Free while payments are open.
  *  - Free while payments aren't open (lib/stripe.ts paymentsOpen, which page.tsx reads): no address can be had, so the
  *    next building step. "add" while the plan has room for another exhbt (canCreateExhbt, the loader's `addRoom`), then
  *    "visitor". The address sheet is then in the menu, where it says an address comes with Premium and that payments
@@ -83,6 +85,9 @@ export function usePrimary(): Primary {
   if (!builder.addressBlocked || paymentsOpen === true) return "address";
   return addRoom.ok ? "add" : "visitor";
 }
+
+/** The address's name on the green button and in the menu, one for both. */
+const addressLabel = ({ username, plan }: { username: string | null; plan: { isPublic: boolean } }): string => (!username ? BAR.claim : plan.isPublic ? BAR.share : BAR.address);
 
 export function EditorBar({ team, jobLinks }: { team: ReactNode; jobLinks: ReactNode }): ReactNode {
   const narrow = useNarrow();
@@ -236,13 +241,13 @@ function PrimaryButton({ shown }: { shown: boolean }): ReactNode {
 
 function AddressPrimary(): ReactNode {
   const api = usePortfolioApi();
-  const { username } = usePortfolioData().builder;
+  const { builder } = usePortfolioData();
   const open = usePortfolioUi((u) => u.sheet === "address");
   const size = useBarSize();
-  const label = username ? BAR.share : BAR.claim;
+  const label = addressLabel(builder);
   return (
     <Button variant="primary" className="glass-mint" size={size} label={label} aria-expanded={open} onClick={(e) => api.open("address", e.currentTarget as HTMLElement)}>
-      {username && <Link2 aria-hidden size={16} strokeWidth={2.25} />}
+      {label === BAR.share && <Link2 aria-hidden size={16} strokeWidth={2.25} />}
       {label}
     </Button>
   );
@@ -308,8 +313,8 @@ function MoreMenu({ green }: { green: boolean }): ReactNode {
           { label: BAR.jobLinks, icon: <BriefcaseBusiness aria-hidden size={16} />, onClick: () => openSheet("job-links") },
         ] satisfies DropdownMenuOption[])
       : []),
-    // The address, when the green button is the next building step (usePrimary): its sheet says why there is none yet.
-    ...(primary === "address" && green ? [] : [{ label: builder.username ? BAR.share : BAR.claim, onClick: () => openSheet("address") }]),
+    // The address, when the green button is the next building step (usePrimary): its sheet says where it stands.
+    ...(primary === "address" && green ? [] : [{ label: addressLabel(builder), onClick: () => openSheet("address") }]),
     { label: TEAM_WORDS.title, onClick: () => openSheet("team") },
     ...(coarse ? [{ label: BAR.reorder, onClick: () => openSheet("reorder") }] : []),
     { label: BAR.guide, onClick: () => askForGuide() },

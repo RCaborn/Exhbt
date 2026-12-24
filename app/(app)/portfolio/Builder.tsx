@@ -165,7 +165,7 @@ export function Builder(props: BuilderProps & Known) {
             <a href="#job-links" className="link text-sm font-semibold">
               Job links
             </a>
-            {viewHref && (
+            {viewHref && done.publish && (
               <a href={viewHref} className="link text-sm font-semibold">
                 View my exhbt
               </a>

@@ -5,7 +5,7 @@ Phase 1 is everything up to a student or graduate receiving their free roadmap, 
 The current shape is [docs/MAP.md](docs/MAP.md). Plan figures are `lib/entitlements.ts`. Hosts are `lib/hosts.ts`. In short:
 - Domain **exhbt.co.uk**. A person's whole page is their **exhbt**, and each piece of work on it is a **project**. The code still calls them `portfolio` and `exhbt` (`docs/MAP.md`).
 - Builder order: job, CV (skippable), situation with education & skills. The email is asked for at the gate before the project ideas (decision 0004).
-- The paid plans are Premium and Max (decision 0006). On the live site they're still waitlist-only; payments come with Phase 2 (below).
+- The paid plans are Premium and Max (decision 0006). They can be bought while Stripe is set up (`paymentsOpen()` in `lib/stripe.ts`). On Free an address is reserved and opens nothing (decision 0045).
 - Universities pay; employers are always free.
 - An exhbt is a subdomain of the apex (`lib/hosts.ts`). That split is decided and not routed yet.
 
