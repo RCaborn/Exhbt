@@ -15,8 +15,11 @@ import type { Copied } from "./plan";
 import { PLOT_LIMITS } from "./recipe";
 import { Slots, typedBad } from "./slots";
 import { claimsCause, softened, uncompared, withoutNumber } from "./soft";
-import { alike, claimsGap, couldBeChance, heldBack, JOINTS, keeping, MAYBE, testCut } from "./sure";
-import { sentences } from "./text";
+import { chancePart, onChance, rowsNamed, type About } from "./chance";
+import { onlyDoubt } from "./draw/doubt";
+import { alike, cautious, claimsGap, couldBeChance, doubted, hardlyChance, heldBack, JOINTS, keeping, testCut } from "./sure";
+import { written } from "./written";
+import { sentences, type Sentence } from "./text";
 
 /**
  * The words round the graph, held against it: the title, the note beside a point, and the line on how it was tested.
@@ -30,21 +33,37 @@ const LINK = /https?:|www\.|\]\(|<[a-z/]|[{}]/i;
 
 /** The title with its numbers tied. Null when code has to write its own, and `fault` whenever the model should be asked. `how` is what the look made of the line about the test. */
 export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? othersOf(p, paper) : [], seen?: Seen, shown?: Seen, how?: Seen): Titled {
-  return asSure(seen ? titleSeen(p, slots, seen, shown, testSaid(p, how)) : titleRead(p, slots, paper, others), testSaid(p, how));
+  return asSure(seen ? titleSeen(p, slots, seen, shown, testSaid(p, how)) : titleRead(p, slots, paper, others), testSaid(p, how), p, paper);
 }
 /** The line about the test as it stands after the look: nothing, where the look couldn't bear it out. */
 const testSaid = (p: Copied, how?: Seen): string => (how?.answer === "false" ? how.better : how?.answer === "unsure" ? "" : p.tested ?? "");
 /** A title is as sure as the write-up. Where the gap could be chance and the title doesn't say so, code says it for the student. Where three more words won't fit, the person is asked. */
-function asSure(t: Titled, tested: string): Titled {
-  if (!t.title || !t.said) return t; const q = sureOf(t.said, tested); if (!q) return t;
-  return q.asks ? { ...t, notes: [...t.notes, "title: the write-up says the gap could be chance, and the title has no room to"], asks: t.asks ?? q.asks } : { ...t, title: `${t.title}${MAYBE}`, said: q.title, ...(t.asks ? { asks: t.asks.replace(cap(t.said), cap(q.title)) } : {}), notes: [...t.notes, "title: the write-up says the gap could be chance, so the title does too"] };
+function asSure(t: Titled, tested: string, p: Copied, paper?: Paper): Titled {
+  if (!t.title || !t.said) return t; const q = sureOf(t.said, tested, KEPT, p); if (!q) { const ask = paper && !t.asks ? doubtThere(t.said, tested, p, paper.m.sentences) : undefined; return ask ? { ...t, asks: ask } : t; }
+  return q.asks ? { ...t, notes: [...t.notes, "title: the write-up says the gap could be chance, and the title has no room to"], asks: t.asks ?? q.asks } : { ...t, title: doubted(t.title), said: q.title, ...(t.asks ? { asks: t.asks.replace(cap(t.said), cap(q.title)) } : {}), notes: [...t.notes, "title: the write-up says the gap could be chance, so the title does too"] };
 }
 /** The title with the doubt its write-up has, or what to ask the person where there is no room for it. Nothing where the title is as sure as it should be. `most` is how many words it may run to. */
-export function sureOf(title: string, tested: string, most = KEPT): { title: string; asks?: string } | null {
-  if (!couldBeChance(tested, title) || !claimsGap(title)) return null; const sure = `${title.replace(/[.\s]+$/, "")}${MAYBE}`; return shapeOf(sure, most) ? { title, asks: `Your write-up says the gap could be chance. Is \u201c${cap(title)}\u201d still what you found?` } : { title: sure };
+export function sureOf(title: string, tested: string, most = KEPT, p?: About): { title: string; asks?: string } | null {
+  if (!couldBeChance(tested, title, p) || !claimsGap(title)) return null; const sure = doubted(title); return shapeOf(sure, most) ? { title, asks: chanceAsked(title) } : { title: sure };
+}
+const chanceAsked = (title: string): string => `Your write-up says the gap could be chance. Is \u201c${cap(title)}\u201d still what you found?`;
+/**
+ * The line about the test says nothing of chance, and the write-up does: "the difference wasn't significant (p = 0.31)". The person is asked.
+ * The sentence, or that and the one before it, has to be about the title's own rows, or share two words with it, and no other sentence may say that the same gap is hardly chance.
+ */
+export function doubtThere(title: string, tested: string, p: About, said: Sentence[]): string | undefined {
+  if (onChance(tested) || !claimsGap(title)) return undefined; const l = said.filter((s) => s.under !== "table"), names = (p.rows ?? []).map((r) => r.name), own = rowsNamed(title, names), mine = wordsOf(title).filter((w) => !w.small && w.n === undefined && w.w.length > 3);
+  const two = names.length === 2 && p.kind !== "pairs" && p.kind !== "lines", lead = (i: number) => own.has(i) || !!p.strong?.includes(names[i]!);
+  const near = l.filter((s, k) => {
+    if (/\b(?:future (?:study|studies|work|test)|next time|ideally)\b/i.test(s.text) || !onChance(s.text)) return false; const before = /^(?:the|this|that|these|it|they|but|so|with|a|an|no|p)\b/i.test(s.text) ? l[k - 1]?.text ?? "" : "";
+    // "Removal got worse. It could be chance": "it" is that one row.
+    const of = [before, s.text].map((x) => [...rowsNamed(x, names)]).filter((x) => x.length); if (!two && of.length && !of[0]!.some(lead)) return false;
+    const q = wordsOf(`${before} ${s.text}`); return of.flat().some(lead) || mine.filter((w) => q.some((x) => sameWord(w, x))).length > 1;
+  }).map((s) => s.text);
+  return near.some((s) => couldBeChance(s, title, p)) && !near.some((s) => hardlyChance(s, title, p)) ? chanceAsked(title) : undefined;
 }
 /** What to ask the model where its title is surer than its own line about the test. */
-const sureFault = (p: Copied): Fault | null => (couldBeChance(p.tested ?? "", p.title) && claimsGap(p.title) ? { why: "the write-up says the gap could be chance, and the title doesn't", ask: "Your write-up says the gap could be chance. Say so in the title." } : null);
+const sureFault = (p: Copied): Fault | null => (couldBeChance(p.tested ?? "", p.title, p) && claimsGap(p.title) ? { why: "the write-up says the gap could be chance, and the title doesn't", ask: "Your write-up says the gap could be chance. Say so in the title." } : null);
 function titleRead(p: Copied, slots: Slots, paper: Paper | undefined, others: string[]): Titled {
   const notes: string[] = [], no = (why: string, ask: string): Titled => ({ title: null, notes, fault: { why, ask } }); let t = squash(p.title).replace(/\.$/, "");
   if (!t) return no("there is none", "Give a title that says the finding."); if (LINK.test(t)) return no("it holds a link or markup", "Take the link out of your title.");
@@ -154,10 +173,19 @@ export function noted(p: Copied, slots: Slots, others: string[], paper?: Paper, 
 }
 /** The line on how it was tested, cut at a comma when it is too long. */
 export function testedLine(p: Copied, slots: Slots, paper?: Paper, seen?: Seen): Said {
+  const q = testedAs(p, slots, paper, seen), said = !q.text && q.miss && p.tested && (!seen || seen.answer === "true") ? chancePart(squash(p.tested).replace(/\.$/, "")) : ""; if (!said || said === squash(p.tested!).replace(/\.$/, "") || cautious(p.title) && onlyDoubt(said, p.title)) return q;
+  const less = testedAs({ ...p, tested: said }, slots, paper, seen); return less.text ? { ...less, miss: q.miss } : q;
+}
+/** The counts in a line that the file's own rows give: "24 in each group", "40 batteries". Never a length of time, which rows can't tell. */
+function sizesIn(t: string, paper: Paper): number[] {
+  const has = new Set(paper.m.tables.filter((x) => !x.made).flatMap((x) => { const on = Array.from({ length: x.n }, (_, i) => i).filter((i) => x.keep[i]); return [on.length, ...x.cols.flatMap((c) => (c.levels && c.lv && c.levels.length < 13 ? c.levels.map((_, k) => on.filter((i) => c.lv![i] === k).length) : []))]; }));
+  return written(t).filter((w) => !w.unit && w.v > 1 && has.has(w.v) && !/^[\s-]*(?:%|per ?cent|\w*(?:second|minute|hour|day|night|week|month|term|year)s?\b)/i.test(t.slice(w.end))).map((w) => w.v);
+}
+function testedAs(p: Copied, slots: Slots, paper?: Paper, seen?: Seen): Said {
   if (!p.tested) return {}; let t = squash(seen?.answer === "false" ? seen.better : p.tested).replace(/\.$/, ""); if (seen && (seen.answer === "unsure" || !t)) return { miss: `tested: ${seen.wrong || "the second look couldn't bear it out"}` }; const no = (why: string): Said => ({ miss: `tested: ${why}` }), fits = (s: string) => wordCount(s) <= PLOT_LIMITS.testedWords; if (LINK.test(t)) return no("it holds a link or markup");
   if (!fits(t)) { const cut = [...t.matchAll(/[,;]\s/g)].map((m) => t.slice(0, m.index)).filter((s) => fits(s) && wordCount(s) > 3).at(-1), kept = testCut(t, cut, fits); if (!kept) return no(`it is ${wordCount(t)} words`); t = kept; }
   const un = paper && !seen ? testUnproved(p, t, paper) : null; if (un) return no(`the write-up doesn't say "${un}"`); const odd = paper?.looks && !seen ? unread(p, t, paper) ?? miscounted(p, t, paper) : null; if (odd) return no(`nobody read it again, and the source never says "${odd}"`);
-  const tied = slots.apart(t); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
+  const tied = slots.apart(t, paper ? sizesIn(t, paper) : []); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
 }
 
 /** Code's own title says what is on the graph and claims nothing: "Time above 60 °C for each mug". */

@@ -1,8 +1,9 @@
 import { above, type Apart, apart, squared } from "./behind";
 import { settle, type Settled } from "./card";
+import { chancePart } from "./chance";
 import { choose, finish, TITLE_ASK, type Miss } from "./check";
-import { LOOSE } from "./claims";
-import type { View } from "./choose";
+import { count, LOOSE } from "./claims";
+import { wordCount, type View } from "./choose";
 import { layout, type Checked } from "./draw";
 import { brief, fill } from "./draw/text";
 import { laid, lengthText, moreBelow, tailSaid } from "./laid";
@@ -21,6 +22,7 @@ import { LASTS, nullWords } from "./text";
 import { LAID } from "./shapes";
 import { clockIn, clockSaid, clockWant, hoursIn } from "./times";
 import { believable } from "./trust";
+import { testCut } from "./sure";
 import { heading, listed, lostRows, meanSaid, onlySaid, rowsSaid, workedOut, type Rows } from "./undrawn";
 
 /**
@@ -352,6 +354,8 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   const missed = (what: RegExp) => misses.slice(from).some((x) => what.test(x.what)), each1 = (words: string) => EACH.test(words.replace(LASTS, " ")) && !nullWords(words), denied = !q.line && missed(/^title:/) && each1(c.title), denied1 = !q.line && !!c.note && missed(/^note:/) && each1(c.note.text);
   if (missed(/^title:/) && !denied) { r.title = pick.title; r.origin = "ai-repaired"; } if (c.note && missed(/^note:/) && !denied1) r.note = pick.note;
   if (told) { const over = (t: string, was: string) => { if (sameWords(fill(t, r), fill(was, told.rows))) return t; const had = r.stated.length, next = retold(was, told, q, c, mine, r); if (r.stated.length <= PLOT_LIMITS.facts) return next; r.stated.length = had; return t; }; if (!denied) r.title = over(r.title, told.rows.title); if (!denied1 && r.note && told.rows.note) r.note = over(r.note, told.rows.note); }
+  // The line on how it was tested passed those checks too. What the readings may still deny is a number: one that counts a group of the file's own rows stands.
+  const gone = c.tested && !r.tested ? misses.findIndex((x, k) => k >= from && /^tested: /.test(x.what)) : -1; if (gone >= 0) { const sizes = a.s.cells.map((x) => x.rows.length), line = stillTold(c.tested!, misses[gone]!.what, [...sizes, sizes.reduce((n, x) => n + x, 0), sizes.length]); if (line) r.tested = line; if (line === c.tested) misses.splice(gone, 1); }
   // The copied numbers are the ones marked, so what the checks picked out for themselves gives way to them.
   const use = (f: F): string => { if (!r.facts.some((x) => x.id === f.id)) r.facts.push({ id: f.id, kind: f.kind, table: f.table, cols: f.cols, ...(f.conds.length ? { where: sliced(f.conds, q.t, r) } : f.where ? { where: f.where } : {}), value: f.value, text: f.text, ...(f.of !== undefined ? { of: f.of } : {}), from: "all" }); return f.id; };
   // Percentages are printed where the number picked out is one.
@@ -391,6 +395,10 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   const times = clock && g.data && g.data.rows <= PLOT_LIMITS.inlineRows ? g.data.cols.find((x) => x.name === a.Y && !x.levels && x.v) : undefined, like = lengthText(c, c.rows.flatMap((x) => x.cells).find((x) => x)?.text ?? ""); if (times && clock) times.say = times.v!.map((v) => (v === null ? "" : clockSaid(v / 10 ** (times.dp ?? 0), clock, like)));
   const back = given(a, q, mine, g.data, r); if (back) return back;
   const ok = RecipeSchema.safeParse(JSON.parse(JSON.stringify(r))); return ok.success ? { recipe: ok.data, ...(g.data ? { data: g.data } : {}) } : `the recipe doesn't parse: ${ok.error.issues[0]?.path.join(".")} ${ok.error.issues[0]?.message}`;
+}
+/** What stands of a line on how it was tested, of which the checks found numbers nobody wrote: all of it where each of them counts a group in the file, and otherwise the part that speaks of chance. */
+function stillTold(tested: string, why: string, sizes: number[]): string {
+  const bad = /^tested: (.*) isn't in the material$/.exec(why)?.[1]?.split(", ").filter((n) => !sizes.includes(count(n.toLowerCase()) ?? parseFloat(n))); return bad && !bad.length ? tested : chancePart(tested, (s) => !bad?.some((n) => s.toLowerCase().includes(n.toLowerCase())));
 }
 /** Dots that stand exactly on another, where the picture doesn't set them side by side: 51 pupils with whole marks stand on 45 spots. */
 function hidden(a: Ask, q: Built): string[] {
@@ -519,10 +527,11 @@ function relabelled(m: Material, table: string, by: string, groups: { code: stri
   const old = new Map(g.levels.map((l, k) => [l.toLowerCase(), levels[k]!])), col: Col = { ...g, levels, raw: g.raw.map((r, i) => (g.lv![i]! < 0 ? r : levels[g.lv![i]!]!)) }, facts = m.facts.map((f) => { if (f.table !== table || !f.conds.some((x) => x.col === by)) return f; const conds = f.conds.map((x) => (x.col === by ? { ...x, value: old.get(x.value.toLowerCase()) ?? x.value } : x)); return { ...f, conds, where: whereOf(conds) }; });
   return { ...m, tables: m.tables.map((q) => (q === t ? { ...t, cols: t.cols.map((c) => (c === g ? col : c)) } : q)), facts };
 }
+const short = (s: string): boolean => wordCount(s) <= PLOT_LIMITS.testedWords;
 /** The model named a view of one file in place of rows: round four's checks hold it to the file, and draw it as they did. */
 export function fromFile(file: Plan["file"] & { groups?: { code: string; name: string }[] }, words: { title: string; note?: string; tested?: string }, material: Material): { every: Checked | null; questions: string[]; misses: Miss[] } {
   if (!file.table || !file.form) return { every: null, questions: [], misses: [] };
-  const m = relabelled(material, file.table, file.by, file.groups ?? []), o = choose(settle(m), { form: file.form, table: file.table, x: file.x, y: file.y, by: file.by, mark: "", also: [], title: words.title, note: words.note ?? "", tested: words.tested ?? "", line: "", names: [] });
+  const m = relabelled(material, file.table, file.by, file.groups ?? []), o = choose(settle(m), { form: file.form, table: file.table, x: file.x, y: file.y, by: file.by, mark: "", also: [], title: words.title, note: words.note ?? "", tested: short(words.tested ?? "") ? words.tested ?? "" : testCut(words.tested!, undefined, short) ?? words.tested!, line: "", names: [] });
   // Those checks take a title down where our own sum doubts its gap. The person is asked about that instead, so the title stands as it was typed.
   const g = o.graph, faults = o.misses.filter((q) => q.what.startsWith("title: ")), t = g && m.tables.find((q) => q.id === g.recipe.table), by = t?.cols.find((c) => c.name === g!.recipe.by); if (!g || !t || !by?.levels || faults.length !== 1 || faults[0]!.what !== `title: ${LOOSE}`) return { every: g, questions: o.questions, misses: o.misses };
   const { unclear: _, ...r } = g.recipe, rows = by.levels.map((_l, k) => Array.from({ length: t.n }, (_i, i) => i).filter((i) => t.keep[i] && by.lv![i] === k && r.y.every((n) => has(t.cols.find((c) => c.name === n)!, i)))).filter((l) => l.length), title = words.title.trim().replace(/\.$/, "");

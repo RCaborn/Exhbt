@@ -3,7 +3,7 @@ import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { cellKey, copied, unclocked, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "./draw";
-import { again, ownTitle, spotOf, sureOf, titled } from "./headline";
+import { again, doubtThere, ownTitle, spotOf, sureOf, titled } from "./headline";
 import { laid, lengthSaid, tailSaid } from "./laid";
 import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./look5";
 import { measured, wholeUnit } from "./measure";
@@ -206,7 +206,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   if (!r.plan) {
     if (r.misses.some((m) => m.id === "none")) return none([]);
     const f = r.misses.some((m) => m.id === "file") ? safe(misses, "the answer", () => mend(a), null) : null; if (!f?.file) return own();
-    const sure = sureOf(f.title, f.tested, 0), o = safe(misses, "the file's view", () => fromFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), g = o && stands(o.every, misses, "the file's view"); if (o) misses.push(...o.misses); if (!o || !g) return own();
+    const sure = sureOf(f.title, f.tested, 0, f) ?? (() => { const asks = doubtThere(f.title, f.tested, f, material.sentences); return asks ? { title: f.title, asks } : null; })(), o = safe(misses, "the file's view", () => fromFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), g = o && stands(o.every, misses, "the file's view"); if (o) misses.push(...o.misses); if (!o || !g) return own();
     const quiet = unargued(g), ask = (sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? sure.asks : undefined) ?? quiet.asks; return { every: quiet.g, show: "every", questions: [...(ask ? [ask] : []), ...o.questions].slice(0, PLOT_LIMITS.questions), ...(ask ? { first: ask } : {}), misses };
   }
   // The scale would be named for numbers that aren't on it.
@@ -229,7 +229,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   const lost = flat && every ? safe(misses, "the title's numbers", () => unseen(every, flat), null) : null; if (lost) misses.push({ id: "show", what: `the title gives ${lost}, and only the rows print it` });
   const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title, look?.shown, look?.tested).asks, undefined) : undefined;
   // Our own doubt is asked about, and never printed under a title that claims the gap. A title of code's own isn't what they found.
-  const top = line ?? every, quiet = top && unargued(top), ours = rows?.recipe.origin === "code" ? undefined : quiet?.asks, first = doubted ?? ours;
+  const top = line ?? every, quiet = top && unargued(top), ours = rows?.recipe.origin === "code" || /^Your write-up says the gap/.test(doubted ?? "") ? undefined : quiet?.asks, first = doubted ?? ours;
   // A name the files don't have, and the look says is a fair one: nobody needs to be asked.
   const fair = new Set((look?.names ?? []).filter((n) => n.seen.answer === "true" || n.seen.answer === "false" && !p!.rows.some((q) => q.name === n.name)).map((n) => n.name)), seen = new Set<string>(), questions = [
     ...(r.ask?.numbers ?? []).map((w) => ({ at: where(w.row, w.at), q: wrongAsked(w) })),

@@ -77,8 +77,8 @@ export class Slots {
    * The line on how it was tested, which the drawing prints as it stands, so its numbers are typed out again. One that
    * is a drawn cell or a whole column added up keeps a fact of its own ("N1"), for the edit that changes it.
    */
-  apart(text: string): { text: string; bad: Written[] } {
-    const own = new Slots(this.p, this.g, undefined, this.only); own.source = this.source; const t = own.tie(text, { tested: true }); if (t.bad.length) return t; const mine = own.facts.filter((f) => t.text.includes(`{${f.id}}`) && !f.parts && f.cols.length > 0).slice(0, Math.max(0, PLOT_LIMITS.facts - this.facts.length)); this.facts.push(...mine.map((f, k) => ({ ...f, id: `N${k + 1}` }))); return { text: fill(t.text, own), bad: [] };
+  apart(text: string, /** How many readings the file has in all, or in each group: nobody has to have written that down. */ sizes: number[] = []): { text: string; bad: Written[] } {
+    const own = new Slots(this.p, this.g, undefined, this.only); own.source = this.source && sizes.length ? { ...this.source, said: new Map([...sizes.map((v): [string, Told[]] => [key(v), [{ v, dp: 0, quote: "", next: "" }]]), ...this.source.said]) } : this.source; const t = own.tie(text, { tested: true }); if (t.bad.length) return t; const mine = own.facts.filter((f) => t.text.includes(`{${f.id}}`) && !f.parts && f.cols.length > 0).slice(0, Math.max(0, PLOT_LIMITS.facts - this.facts.length)); this.facts.push(...mine.map((f, k) => ({ ...f, id: `N${k + 1}` }))); return { text: fill(t.text, own), bad: [] };
   }
   /** The typed numbers in these words that nothing in the material says: code could work them out, but nobody wrote them. "100 g" doesn't say "100%". */
   unsaid(text: string): Written[] { return this.source ? written(text).filter((w) => !inWords(w) && (!told(this.source, w, "").length || PER.test(text.slice(w.at, w.end + 9)) && !this.percent(w))) : []; }

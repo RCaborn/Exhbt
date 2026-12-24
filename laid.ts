@@ -21,7 +21,7 @@ export type Laid = {
   col: (j: number) => string;
   by: string;
 };
-export const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+export const cap = (t: string): string => (/^p\s?[=<>\u2264\u2265]/.test(t) ? t : t.charAt(0).toUpperCase() + t.slice(1));
 export const low = (t: string): string => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 const EVERYDAY = /^(?:before|after|with|without|first|second|third|last|final|old|new|start|end|pre|post|control|baseline|yes|none|all|other|boys?|girls?|men|women|males?|females?|mornings?|afternoons?|evenings?|days?|weeks?|months?|years?|terms?|rounds?|runs?|under|over|less|more|both|rested|spring|summer|autumn|winter|school|half|big|small|hot|cold|warm|wet|dry|left|right|top|bottom|standard|average|mean|median|total|number|count|share|people|students|pupils)\b/i, DATED = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)\b/i;
 /** A name in the middle of a line: "before", and "January" and "Kingston" as they are. A word the write-up has in small letters is an everyday one. */
