@@ -68,7 +68,7 @@ export function lookAt(paper: Paper, answer: unknown, second?: unknown): { syste
 
 /** The picture of forms/ an answer took, by the code it was listed under. Its rows are never copied, so there is nothing to send back, and nothing in them for the second look to hold the words against. */
 function offerIn(answer: unknown, paper: Paper): { a: NonNullable<ReturnType<typeof mend>>; list: ReturnType<typeof named> } | null {
-  if (answer === undefined || !paper.offers?.length) return null; let a: ReturnType<typeof mend> = null; try { a = mend(answer); } catch { return null; } if (!a?.file || !isOffer(a.file.form) || a.kind === "none" && !a.bent.includes("kind was missing")) return null;
+  if (answer === undefined || !paper?.offers?.length) return null; let a: ReturnType<typeof mend> = null; try { a = mend(answer); } catch { return null; } if (!a?.file || !isOffer(a.file.form) || a.kind === "none" && !a.bent.includes("kind was missing")) return null;
   const list = named(a.file, paper.offers); return list.length ? { a, list } : null;
 }
 
