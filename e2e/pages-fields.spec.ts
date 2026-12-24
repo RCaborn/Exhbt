@@ -8,7 +8,7 @@ import { sampleDocs } from "../lib/exhbt/sample";
 import { keptAfter, linkOfRanking, nextJobPicks, pickAgain, rankingOf } from "../lib/job-link-edit";
 import { editExtras, publicPicks, readExtras } from "../lib/jobs/pick";
 import { CustomiseSchema } from "../lib/portfolio-customise";
-import { normaliseLayout, publicLayout, withHang } from "../lib/portfolio-layout";
+import { normaliseLayout, publicLayout, withAim, withHang } from "../lib/portfolio-layout";
 import type { JobLink, JobLinkPick } from "../lib/store";
 import { asStored, on, STORES, tables } from "./graphs-stores";
 
@@ -208,9 +208,22 @@ test("the editor sends a size taken away, puts a pick back whole, and sends an o
   const smaller = { ...draft, picks: [unsized, pick("b")] };
   expect(sameAsStored(draft, smaller)).toBe(false);
   expect(sameAsStored(draft, structuredClone(draft))).toBe(true);
-  expect(picksToSend(smaller, draft)[0]).toEqual({ exhbtId: "a", reason: "Uses SQL.", yes: false, size: null, shows: "number" });
+  // Only what this window changed is sent, and what was sent but never answered counts as not known.
+  expect(picksToSend(smaller, draft)).toEqual([{ exhbtId: "a", reason: "Uses SQL.", size: null }, pick("b")]);
+  expect(picksToSend(draft, draft)).toEqual([{ exhbtId: "a", reason: "Uses SQL." }, pick("b")]);
+  expect(picksToSend(draft, draft, smaller)[0]).toEqual({ exhbtId: "a", reason: "Uses SQL.", size: FULL.size });
   const old = { picks: [pick("b", { reason: "Why" })], intro: "" };
   expect(picksToSend(old, old)).toBe(old.picks);
+});
+
+test("a window left open can't put back a match the student cleared in another", () => {
+  const shown = { a: { steps: ["Cleaned the data"], skills: [] }, b: { steps: [], skills: [] } };
+  const matched = [pick("a", { asks: "clean data", by: "Cleaned the data" }), pick("b", { size: 3 })];
+  const open = { picks: matched, intro: "" };
+  const cleared = [{ ...matched[0]!, yes: false }, matched[1]!];
+  const after = nextJobPicks(cleared, {}, picksToSend({ ...open, intro: "Hello." }, open), new Set(["a", "b"]));
+  expect(after).toEqual({ ok: true, picks: cleared });
+  expect(publicPicks(cleared, shown).a).toEqual({});
 });
 
 test("a visitor is sent only the matches the page prints", () => {
@@ -262,6 +275,33 @@ for (const which of STORES) {
 
       const out = JSON.stringify(await s.store.exportUserData(userId));
       for (const words of ["clean data", "Cleaned the data", '"missing":"SQL"', '"yes":false']) expect(out).toContain(words);
+    });
+
+    test("a first project is hung with nothing else on the page changed, the private aim included", async () => {
+      const s = on(which);
+      const userId = `dev-pages${++person}@example.com`;
+      if (which === "supabase") tables.set("profiles", [{ id: userId, email: userId, username: null, portfolio_theme: "exhbt2" }]);
+      await s.store.updatePortfolioProfile(userId, { themeId: "exhbt2" } as never);
+      const layout = withAim(publicLayout(normaliseLayout({ v: 1, slots: ["work", "contact"], tiles: { education: { lines: ["Physics, Leeds, 2027"] } }, header: {} })), "Data analyst at a bank");
+      await s.store.savePortfolioLayout(userId, { layout, featuredExhbtId: null, hiddenIds: [], order: [] });
+      const { hangFirst } = await import("../lib/tiles/first-hang");
+      const id = await s.store.createExhbt(userId, emptyDoc());
+      const tiles = process.env.EXHBT_TILES;
+      process.env.EXHBT_TILES = "on";
+      try {
+        const before = await s.store.getOwnPortfolioProfile(userId);
+        await hangFirst(userId, id);
+        const after = await s.store.getOwnPortfolioProfile(userId);
+        expect(before.aim).toBe("Data analyst at a bank");
+        expect(after).toEqual({ ...before, layout: { ...before.layout, hang: { size: { [id]: 4 }, shows: {} } } });
+        // A second project leaves the first's size alone.
+        const second = await s.store.createExhbt(userId, emptyDoc());
+        await hangFirst(userId, second);
+        expect((await s.store.getOwnPortfolioProfile(userId)).layout.hang).toEqual({ size: { [id]: 4 }, shows: {} });
+      } finally {
+        if (tiles === undefined) delete process.env.EXHBT_TILES;
+        else process.env.EXHBT_TILES = tiles;
+      }
     });
 
     test("a page's hang is stored whole, and a visitor gets the live projects' part of it alone", async () => {

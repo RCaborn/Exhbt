@@ -690,7 +690,7 @@ export function Editor(
                 onChange={(flow) => update({ flow })}
                 issues={issues}
                 story={doc.story === true}
-                onStory={doc.story || props.offers?.story ? (on) => setDoc((d) => withKey(d, "story", on || undefined)) : undefined}
+                onStory={doc.story || props.initialDoc.story || props.offers?.story ? (on) => setDoc((d) => withKey(d, "story", on || undefined)) : undefined}
               />
               <FieldIssues id="flow-issues" issues={issuesAt(issues, "flow")} />
             </Card>

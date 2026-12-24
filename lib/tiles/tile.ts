@@ -53,11 +53,12 @@ export function tileOf(project: HomeProject, doc: ExhbtDoc): TileProject {
   };
 }
 
-/** The most words a quote can have and still be set large on a tile. A longer one stays on the project's own page. */
+/** The most a quote can hold and still be set large on a tile. A longer one stays on the project's own page. */
 const QUOTE_WORDS = 30;
+const QUOTE_CHARS = 300;
 function quoteOf(on: readonly ExhbtDoc["sections"][number][]): TileWork["quote"] {
   const s = on.find((q): q is SectionOf<"quote"> | SectionOf<"pullquote"> => (q.kind === "quote" || q.kind === "pullquote") && q.text.trim() !== "");
-  if (!s || words(s.text) > QUOTE_WORDS) return null;
+  if (!s || s.text.length > QUOTE_CHARS || words(s.text) > QUOTE_WORDS) return null;
   return { words: s.text.trim(), who: s.kind === "quote" ? attributionOf(s) : "" };
 }
 

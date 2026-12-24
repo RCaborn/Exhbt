@@ -38,7 +38,13 @@ export type TileProject = {
 };
 
 /** Where a tile's graph stands, which is all its drawing is worked out from. */
-export type GraphPlace = Pick<TileProps, "size" | "wide" | "theme"> & { tile: TileProject; type: TileType; pair?: TilePair | null };
+export type GraphPlace = Pick<TileProps, "size" | "wide" | "theme"> & {
+  tile: TileProject;
+  type: TileType;
+  pair?: TilePair | null;
+  /** The wall it is on now, where that is known: the one drawing it shows is made, and not the other three (./Soon.tsx). */
+  only?: ViewName;
+};
 /** Draws a tile's graph now (./tile-graph.ts). The server passes it; without it the browser fetches the drawing's code once a tile needs it. */
 export type DrawTile = (at: GraphPlace) => TileGraphic | null;
 /** One drawing of a graph: `at` says which wall it is for. Its size, and where the project's line comes into it, are in its own pixels. `tall`: the height it was laid out to, when it kept to one. */

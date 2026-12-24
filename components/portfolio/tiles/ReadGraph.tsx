@@ -20,14 +20,16 @@ export function ReadGraph({ said, data, views, className, style, children }: { s
     let stop: (() => void) | undefined;
     let gone = false;
     let asked = false;
+    let last: Event | undefined;
     const start = (e: Event) => {
+      if (e.type !== "focus") last = e; // what the hand did last while the code was on its way is what is answered
       if (asked) return;
       asked = true;
       import("./feel").then(
         ({ feel }) => {
           if (gone) return;
           off();
-          stop = feel(el, data, views, e);
+          stop = feel(el, data, views, last);
         },
         () => (asked = false),
       );
@@ -36,15 +38,20 @@ export function ReadGraph({ said, data, views, className, style, children }: { s
     const off = () => on.forEach((n) => el.removeEventListener(n, start));
     on.forEach((n) => el.addEventListener(n, start));
     // A press with a mouse opens the project, as it does anywhere else on the tile. A finger's press reads the graph.
+    // What pressed is asked of the press: the click Safari makes after a finger says it was a mouse.
+    let by = "";
+    const down = (e: PointerEvent) => (by = e.pointerType);
     const press = (e: MouseEvent) => {
-      if ((e as PointerEvent).pointerType !== "mouse") return;
+      if (by !== "mouse") return;
       const link = el.closest("article")?.querySelector<HTMLAnchorElement>("a[href]");
       link?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey }));
     };
+    el.addEventListener("pointerdown", down);
     el.addEventListener("click", press);
     return () => {
       gone = true;
       off();
+      el.removeEventListener("pointerdown", down);
       el.removeEventListener("click", press);
       stop?.();
     };

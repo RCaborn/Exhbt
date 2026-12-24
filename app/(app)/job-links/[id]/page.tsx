@@ -87,7 +87,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
           )}
 
           {link.matched && (
-            <div className="mt-8 overflow-hidden rounded-[20px]">
+            <div className="pe-matches-card mt-8 rounded-[20px] border border-line bg-surface py-1 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)]">
               <MatchAnswers
                 id={link.id}
                 matches={ownMatches(link.picks.filter((p) => byId.has(p.exhbtId)), shown)}

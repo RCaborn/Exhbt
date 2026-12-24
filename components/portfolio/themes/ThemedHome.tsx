@@ -51,7 +51,7 @@ export function ThemedHome(props: Props) {
   // Hung by size (decision 0050), all their projects are one wall, where the first of the two sections with projects in stands.
   const hung = Boolean(props.person.hang && props.projects.length > 0 && !props.thumbnail && (!edit || edit.wall));
   const wallAt = hung ? shown.find((k) => k === "featured" || k === "work") : undefined;
-  const work = wallAt ? "#work" : has("featured") ? "#best-work" : has("work") ? "#work" : null;
+  const work = has("featured") ? "#best-work" : has("work") ? "#work" : null;
   const paper = printStyle(theme);
   // The best piece and the rest are one run of tiles where one follows the other. While they are being arranged, each keeps an area of its own to be picked up by.
   const together = !hung && !edit && !frame && has("featured") && has("work") && shown.indexOf("work") === shown.indexOf("featured") + 1;
@@ -60,8 +60,8 @@ export function ThemedHome(props: Props) {
 
   const top = (
     <>
-      <TopBar props={props} about={has("about")} contact={has("contact")} />
-      <Hero {...props} work={work} />
+      <TopBar props={props} about={has("about")} contact={has("contact")} hung={hung} />
+      <Hero {...props} work={hung ? null : work} hung={hung} />
     </>
   );
 
@@ -112,8 +112,8 @@ export function ThemedHome(props: Props) {
   );
 }
 
-/** Their address, and the parts of the page further down. The button in the hero goes to the work. */
-function TopBar({ props: { person, edit }, about, contact }: { props: Props; about: boolean; contact: boolean }) {
+/** Their address, and the parts of the page further down. The button in the hero goes to the work, and over a wall of tiles, where there is none, the one here is the page's own. */
+function TopBar({ props: { person, edit }, about, contact, hung }: { props: Props; about: boolean; contact: boolean; hung: boolean }) {
   return (
     <nav aria-label="On this page" inert={edit ? true : undefined} className="nh-w nh-top">
       {person.username && <p>{portfolioHost(person.username)}</p>}
@@ -126,7 +126,9 @@ function TopBar({ props: { person, edit }, about, contact }: { props: Props; abo
           )}
           {contact && (
             <li>
-              <a href="#contact">Get in touch</a>
+              <a href="#contact" className={hung ? "nh-btn" : undefined}>
+                Get in touch
+              </a>
             </li>
           )}
         </ul>
@@ -140,8 +142,12 @@ function TopBar({ props: { person, edit }, about, contact }: { props: Props; abo
 const COUNTS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const projectsIn = (n: number) => `${COUNTS[n] ?? n} ${n === 1 ? "project" : "projects"}`;
 
-/** Their picture and their name; and in the hero of their own page the words, the line under them and the button. A job's page of tiles draws it too (../jobs/TiledJob.tsx). */
-export function Hero({ person, theme, edit, projects, work }: Props & { work: string | null }) {
+/**
+ * Their picture and their name; and in the hero of their own page the words, the line under them and the button. A job's
+ * page of tiles draws it too (../jobs/TiledJob.tsx). Over a wall (`hung`) there is no button and no count: the work is the
+ * next thing on the page, so a few words about them stand beside the name on a laptop (../tiles/wall-css.ts).
+ */
+export function Hero({ person, theme, edit, projects, work, hung = false }: Props & { work: string | null; hung?: boolean }) {
   const look = idOf(theme);
   const tracking = parseFloat(theme.type.tracking) || 0;
   const wall = theme.treatment.hero === "block" ? { phone: wallName(look, person.name, tracking, "phone"), wide: wallName(look, person.name, tracking, "wide") } : null;
@@ -161,6 +167,7 @@ export function Hero({ person, theme, edit, projects, work }: Props & { work: st
       className="nh-w nh-hero"
       style={fit as Vars}
       // On a phone a name this long has a line to itself, under the picture.
+      data-hung={hung ? (paras.join(" ").length + (headline?.length ?? 0) <= BESIDE ? "beside" : "") : undefined}
       data-stack={!wall && run.two > 7 ? "" : undefined}
       data-script={isLatin(person.name) ? undefined : "other"}
       data-crowded={!wall && crowded(drawn) ? "" : undefined}
@@ -190,7 +197,7 @@ export function Hero({ person, theme, edit, projects, work }: Props & { work: st
           {edit?.tools("intro")}
         </div>
       )}
-      <Status person={person} count={projects.length} edit={edit} />
+      <Status person={person} count={hung ? 0 : projects.length} edit={edit} />
       {work && (
         <a className="nh-btn" href={work} inert={edit ? true : undefined}>
           See the work
@@ -199,6 +206,9 @@ export function Hero({ person, theme, edit, projects, work }: Props & { work: st
     </header>
   );
 }
+
+/** The most letters about someone that still stand beside their name, in five lines or so. */
+const BESIDE = 240;
 
 /** How many projects, where they are and what they're looking for, on one quiet line. */
 function Status({ person, count, edit }: { person: HomeProps["person"]; count: number; edit?: HomeEdit }) {
