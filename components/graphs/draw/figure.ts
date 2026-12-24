@@ -1,6 +1,7 @@
 import { counts, drawn, layout, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "@/lib/graphs/limits";
 import { cap } from "./kit";
+import { isSided } from "./sided";
 import { CUTS, esc, fewer, fill, number, sentences, typeset } from "./text";
 
 /**
@@ -95,12 +96,13 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
     }
   }
   // The counts beside a column of percentages, and a note that says only what the page has already, wait for the press before a line about the scale does.
-  if ((r.form === "shares" || r.small) && rest + countWords(least) > PLOT_LIMITS.seenWords) {
+  if ((r.form === "shares" || r.small || isSided(r)) && rest + countWords(least) > PLOT_LIMITS.seenWords) {
     const spare = drawings.splice(widths.length);
     drawings.length = 0;
     plots = widths.map((w) => at(g, w, "a", { brief: true })).join("");
     drawings.push(...spare);
     brief = true;
+    if (isSided(r)) more.push(...new Set(drawings[widths.length - 1]!.scene.asides));
     rest = total();
   }
   // What the marks mean is the last of these to go, so nobody is left with a thick line and no word on it.

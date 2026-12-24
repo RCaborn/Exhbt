@@ -69,7 +69,7 @@ function partsOf(raw: string): Parts | null {
  * between them are hours and minutes or minutes and seconds: the heading says which, or the longer cells beside them, or
  * else the copied numbers do. A spreadsheet given 13:08 for thirteen minutes keeps thirteen hours, and is read as it was typed.
  */
-function lengths(raw: string[], name: string, as: Clock, fine: boolean): Float64Array | null {
+export function lengths(raw: string[], name: string, as: Clock, fine: boolean): Float64Array | null {
   const cells = raw.map((r) => (isGap(r) ? null : partsOf(r))),
     full = raw.filter((r) => !isGap(r)).length,
     got = cells.filter(Boolean).length;

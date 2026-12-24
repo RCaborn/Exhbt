@@ -3,7 +3,7 @@ import { behind, hunt, spy } from "../lib/graphs/behind";
 import { deep } from "../lib/graphs/every";
 import { type Copied } from "../lib/graphs/plan";
 import { readAll } from "../lib/graphs/read-all";
-import { blocksOf, shapes } from "../lib/graphs/shapes";
+import { blocksOf } from "../lib/graphs/shapes";
 import { type InFile } from "../lib/graphs/read";
 import { book, type Put } from "./fixtures/graphs/cases/book";
 import { is } from "./graphs";
@@ -56,7 +56,7 @@ test("tallies, tables on their side, rates and several tables on a sheet", async
           files = await q.files,
           m = await readAll(q.typed ? files : [...files, paper(q.say)]);
         if (SHOW && !k) {
-          for (const b of m.grids!.flatMap(blocksOf)) for (const { t, w } of shapes(m, q.copied, { share: true, rate: 1 })) spy.plan = (share, say) => {};
+          spy.plan = (share, say) => {};
           hunt(q.copied, m);
           spy.plan = undefined;
         }
@@ -66,8 +66,7 @@ test("tallies, tables on their side, rates and several tables on a sheet", async
         if (b) {
           found++;
           if (b.n === q.n) right++;
-          else if (DEBUG)
-            for (const z of hunt(q.copied, m).all.slice(0, 5)) if (b.n !== q.n) why.push(`n ${b.n} for ${q.n} from ${b.table} ${b.stat} ${b.y.join()}`);
+          else if (b.n !== q.n) why.push(`n ${b.n} for ${q.n} from ${b.table} ${b.stat} ${b.y.join()}`);
           const d = deep(q.copied, b, m);
           if (d.every) {
             drawn++;

@@ -77,7 +77,7 @@ export function averaged(g: Graph): { graph: Graph; behind: Behind } | null {
     ].map((c) => JSON.parse(JSON.stringify(c)) as PlotData["cols"][number]),
   };
   const graph = new Graph(
-    { ...r, form: "time", small: "run", steps: undefined, facts: r.facts.map((f) => (list.some((c) => c.f === f) ? { ...f, kind: "value" as const } : f)) },
+    { ...r, form: "time", small: "run", facts: r.facts.map((f) => (list.some((c) => c.f === f) ? { ...f, kind: "value" as const } : f)) },
     data,
   );
   graph.brief = g.brief;

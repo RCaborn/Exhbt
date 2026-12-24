@@ -21,6 +21,7 @@ import { cellSaysOut, leftOut, saysOut, tame, type Sentence } from "./text";
 import { timesIn } from "./when";
 import { namesColumn } from "./reader";
 import { readKeys } from "./key";
+import type { Cut } from "./splits";
 
 /** A table with its columns typed, its gaps found and the odd cells put right, each with a note saying so. */
 export type Col = {
@@ -50,6 +51,8 @@ export type Col = {
   odds?: number;
   /** A made yes/no column: the column and the value it tests. */
   tests?: { on: string; is: string; not: boolean };
+  /** A made yes/no column: which side of a line the write-up names each row stands, along another column's scale. */
+  cut?: Cut;
 };
 export type Left = { row: number; why: string; name: string };
 export type Table = {

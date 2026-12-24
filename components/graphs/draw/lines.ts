@@ -158,7 +158,16 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
               ? r.y.indexOf(f.cols[0]!)
               : (notedLine ?? 1),
     leads = told ? told : lead >= 0 ? [lead] : [],
-    second = leads.length !== 1 || !many ? -1 : named.length === 2 ? named.find((k) => k !== leads[0])! : !by && !told ? 1 - leads[0]! : -1;
+    second =
+      leads.length !== 1 || !many
+        ? -1
+        : r.steps && lines.length === 2
+          ? (lines.find((l) => l.k !== leads[0])?.k ?? -1)
+          : named.length === 2
+            ? named.find((k) => k !== leads[0])!
+            : !by && !told
+              ? 1 - leads[0]!
+              : -1;
   const alone = !!behind && !many,
     shade = (k: number): "strong" | "soft" | "quiet" =>
       !many ? "soft" : leads.includes(k) ? "strong" : k === second ? "soft" : overall || leads.length ? "quiet" : "soft";
@@ -169,6 +178,9 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   /* The title's own point is marked, and the note stands by another: that one reads as its neighbours do. */ const apart =
     noteRow !== undefined && spot.size > 0 && !spot.has(noteRow);
   if (noteRow !== undefined && !overall) spot.add(noteRow);
+  // More steps are drawn than the write-up gave. The ones it gave are marked and have their number, and no other has.
+  const given = r.steps ? new Set(r.steps.flatMap((id) => rowsOf(g, g.fact(id) ?? undefined).flat())) : null;
+  if (given) for (const q of full) if (given.has(q.i)) spot.add(q.i);
   const flat = g.lines().map((v) => v * (sign < 0 ? Math.sign(v) || 1 : 1)),
     levels = r.guide?.axis === "x" ? [] : flat,
     across = r.guide?.kind === "level" && r.guide.axis === "x" ? place(g, xc, X, steps, flat.at(-1)) : null;
@@ -227,7 +239,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const words = noteWords(g),
     noteAt = overall ? undefined : (full.find((q) => q.i === noteRow) ?? (r.noteOn ? undefined : full.filter((q) => spot.has(q.i)).at(-1)));
   // "Stayed within the limit up to cost 11": the number at cost 11 is the proof, so it is printed there on the line the title is about.
-  if (!overall)
+  if (!overall && !given)
     for (const x of stepsSaid(g.words(r.title), lab, steps, g.name(r.x!), xc.unit).slice(0, 2))
       for (const q of full) if (q.x === x && (!many || leads.includes(lvlOf(q.i)))) spot.add(q.i);
 
@@ -262,10 +274,12 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     // Where nobody is picked out, two lines both have it, and where one is, the other has its own in the size of its name, so the gap between them can be read off. So do up to five lines of averages.
     const level1 = many && !leads.length && !overall && !spot.size && lines.length < 6,
       small1 = (l: Ln) =>
-        !overall && (lines.length === 2 || (behind && lines.length < 6 && (leads.length || lines.length > 2))) ? text(lastOf(l), l.k) : undefined;
+        !overall && !given && (lines.length === 2 || (behind && lines.length < 6 && (leads.length || lines.length > 2))) ? text(lastOf(l), l.k) : undefined;
     const endNumber = (l: Ln): string | undefined => {
       const q = lastOf(l);
-      return told?.includes(l.k) || (level1 && lines.length === 2) || (spot.has(q.i) && q.x === last && (by || leads.includes(l.k))) ? loud(q, l.k) : undefined;
+      return (!given && told?.includes(l.k)) || (level1 && lines.length === 2) || (spot.has(q.i) && q.x === last && (by || leads.includes(l.k)))
+        ? loud(q, l.k)
+        : undefined;
     };
     const widest = s.phone ? Math.min(104, s.w * 0.3) : 170,
       bold = (k: number) => shade(k) !== "quiet" && !(behind && level1 && lines.length > 2);
@@ -455,7 +469,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     if (geo.cut && below) s.said.push("The scale stops below zero");
     if (geo.cut && !r.flip) s.said.push(startsAt(geo.lo, yt, (t) => unit(t, y0.unit)));
     timesSaid(s, L.y, !L.y && mult > 1 ? mult : 0, !!r.flip);
-    const end = stepAxis(s, x, lab, steps, foot, left, right, new Set(full.filter((q) => spot.has(q.i)).map((q) => q.x)));
+    const end = stepAxis(s, x, lab, steps, foot, left, right, new Set(full.filter((q) => spot.has(q.i)).map((q) => q.x)), !!given);
     hold();
     let upTo = right;
     // Readings at the same value step sideways in their own column, so every one shows.
@@ -541,13 +555,17 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
         s.line("finding", `M${r1(H[0].p[0])} ${r1(y(v * (sign < 0 ? Math.sign(v) || 1 : 1)))}V${r1(H[0].p[1])}`, "gx-run gx-s-strong gx-span");
     }
     if (!alone)
-      s.marks(
-        "finding",
-        "strong",
-        H.map((q) => q.p),
-        rad * 1.3,
-        { halo: true },
-      );
+      for (const sh of given && leads.length ? (["quiet", "soft", "strong"] as const) : (["strong"] as const)) {
+        const l = given && leads.length ? H.filter((q) => shade(q.k) === sh) : H;
+        if (l.length)
+          s.marks(
+            "finding",
+            sh,
+            l.map((q) => q.p),
+            rad * 1.3,
+            { halo: true },
+          );
+      }
     const hits = () => {
       const lead1 = leads[0] ?? (many ? -1 : (lines[0]?.k ?? -1)),
         first = pts
@@ -665,12 +683,17 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     }
     level(upTo);
     // The numbers picked out, each at its own point.
+    // Two lines that start from the same number share it.
+    const shared = (q: (typeof pts)[number], j: number, l: (typeof pts)[number][]) =>
+      !given || !l.slice(0, j).some((o) => o.x === q.x && text(o, o.k) === text(q, q.k));
     if (!printed)
       for (const q of H.filter((h) => !ended(h))
         .sort((a, b) => Number(b.i === noteAt?.i) - Number(a.i === noteAt?.i))
-        .slice(0, 5)) {
+        .filter(shared)
+        .slice(0, given ? 8 : 5)) {
         const t = text(q, q.k),
-          num: Line = { text: loud(q, q.k), size: big, weight: "f" },
+          small2: Line = { text: t, size: s.tag, weight: "b" },
+          num: Line = given && leads.length && !leads.includes(q.k) ? small2 : { text: loud(q, q.k), size: big, weight: "f" },
           mine = plainNote && q.i === noteAt?.i,
           light = mine ? lighter(words, t) : words,
           has = mine && light === words && saysNumber(words, q.v, t);
@@ -686,6 +709,10 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
           }
         }
         const alone1 =
+          (given && num !== small2
+            ? (beside([[num]], q, { ...near, far: 14, prefer: away(q), others: rivals(q) }) ??
+              beside([[small2]], q, { ...near, far: 30, prefer: away(q), others: rivals(q) }))
+            : null) ??
           beside([[num]], q, { ...near, prefer: away(q), others: rivals(q) }) ??
           (s.last ? s.callout("finding", [[num]], { x: q.p[0], y: q.p[1], r: ring }, box, { near: 4, far: 120, only: !!behind, prefer: away(q) }) : null);
         if (alone1 && mine && s.last && flank(s, alone1, big, light, left + 3, right)) said = true;
@@ -723,7 +750,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     writeNames();
     s.h = Math.max(s.h, low + 4);
     // The other averages of the line the finding is about, as long as every one of them finds a clear place.
-    if (behind) {
+    if (behind && !given) {
       const rest = pts.filter(
           (q) =>
             (!many || leads.includes(q.k) || (!leads.length && lines.length < 3)) &&
@@ -765,7 +792,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     return true;
   };
   // The note stands with its point's own number where a little more room over or under the line lets it.
-  const few = s.words && !behind && !many && full.length <= (s.phone ? 8 : 11) && !L.y,
+  const few = s.words && !behind && !given && !many && full.length <= (s.phone ? 8 : 11) && !L.y,
     stands = !!words && !!noteAt && !(r.noteOn && noteRow === undefined);
   if (few && ((stands && ROOM.some(([up, down]) => draw(true, up, down, true))) || draw(true))) return;
   draw(false);
@@ -835,6 +862,9 @@ function place(g: Graph, xc: NonNullable<ReturnType<Graph["col"]>>, X: (number |
 }
 
 type Labels = { all: string[]; name: string; years: boolean; say: (x: number) => string };
+/** A step that is an amount and doesn't say of what: "3 to 5", "Under £150", "£300 to £450", "65 and over". The axis then needs its name. */
+const AMOUNT =
+  /^(?:(?:under|over|up to|above|below|less than|more than|fewer than|at least|at most) )?[\u00a3$\u20ac]?\d[\d.,]*k?(?: ?(?:to|-|\u2013|and) ?[\u00a3$\u20ac]?\d[\d.,]*k?)?(?: (?:and|or) (?:over|more|above|under|less|fewer|older|younger))?\+?$/i;
 /** What stands under each step, and the name of what runs across, left out where the steps say it themselves (Jan, Feb; 2019, 2020). */
 function labels(xc: NonNullable<ReturnType<Graph["col"]>>, steps: number[], g: Graph): Labels {
   const n = short(g.name(g.r.x!)),
@@ -849,13 +879,22 @@ function labels(xc: NonNullable<ReturnType<Graph["col"]>>, steps: number[], g: G
   // "Week 1, Week 2" under a line called Week: the word is said once, at the right.
   const one = all.length > 1 && all.every((t) => /^\S+ \d+$/.test(t) && t.split(" ")[0] === all[0]!.split(" ")[0]) ? all[0]!.split(" ")[0]! : "",
     tidy = one ? all.map((t) => t.split(" ")[1]!) : all,
-    bare = tidy.some((t) => /^[-\u2212\d.,<>+\s]+$|^\d[\d.]* (?:to|-|\u2013) \d[\d.]*$/.test(t)),
+    bare = tidy.some((t) => /^[-\u2212\d.,<>+\s]+$/.test(t) || AMOUNT.test(t)),
     asYear = tidy.every((t) => /^(?:1[4-9]|20)\d\d$/.test(t)) && /^years?$/i.test(n),
     full = g.title(g.r.x!).replace(bare ? /$^/ : /^(?:month|year|date|day|week)s?\s*\((.+)\)$/i, "$1");
   return {
     all: tidy,
     years: years || asYear,
-    name: one || year || (show || asYear ? "" : bare || /[\d(]/.test(full) ? full : ""),
+    name:
+      one ||
+      year ||
+      (show || asYear
+        ? ""
+        : bare || /[\d(]/.test(full)
+          ? /* The steps have the pound sign already. */ full.replace(/, ([\u00a3$\u20ac])$/, (all, sign: string) =>
+              tidy.some((t) => t.includes(sign)) ? "" : all,
+            )
+          : ""),
     say: (x) => {
       const t = raw[steps.indexOf(x)] ?? "";
       return whenSaid(t, n, xc.unit);
@@ -872,6 +911,7 @@ function stepAxis(
   left: number,
   right: number,
   marked: ReadonlySet<number>,
+  /** The marked ones come before the last and the first. */ before = false,
 ): number {
   const z = tickSize(s),
     gap = 4,
@@ -909,7 +949,7 @@ function stepAxis(
       rows = cut;
     } else {
       const even = [2, 3, 4, 5, 6, 8, 10, 12, 20, 30, 50].map(each).find((q) => q.length > 1 && fits(q, rows)) ?? [];
-      for (const i of [all.at(-1)!, all[0]!, ...all.filter((k) => marked.has(steps[k]!)), ...even])
+      for (const i of [...(before ? all.filter((k) => marked.has(steps[k]!)) : []), all.at(-1)!, all[0]!, ...all.filter((k) => marked.has(steps[k]!)), ...even])
         if (!ks.includes(i)) {
           const more = [...ks, i].sort((a, b) => a - b);
           if (fits(more, rows)) ks = more;

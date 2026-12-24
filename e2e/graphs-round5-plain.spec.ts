@@ -293,12 +293,11 @@ test("the graph of the copied rows: every number and word on it comes from somew
     const own = ownTitle(o.read.plan, o.paper);
     is(`${o.id}: code's own title passes its own checks`, count(own) <= PLOT_LIMITS.titleWords && !/[?{}]/.test(own) && own.length > 3, own);
   }
-  for (const [k, [a, b]] of Object.entries(n))
-    is(
-      "the titles let through are the ones we know of",
-      passed.every((t) => MISSED.has(t)),
-      passed.filter((t) => !MISSED.has(t)).join(" | "),
-    );
+  is(
+    "the titles let through are the ones we know of",
+    passed.every((t) => MISSED.has(t)),
+    passed.filter((t) => !MISSED.has(t)).join(" | "),
+  );
 
   /* 3. The title is about what is drawn. ------------------------------------------------------------ */
 

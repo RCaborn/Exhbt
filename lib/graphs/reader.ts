@@ -82,7 +82,7 @@ export const many = (row: string) =>
       ? `${row}ren`
       : /[^aeiou]y$/.test(row)
         ? `${row.slice(0, -1)}ies`
-        : /(ch|sh|x|ss)$/.test(row)
+        : /(ch|sh|x|s)$/.test(row)
           ? `${row}es`
           : `${row}s`);
 
@@ -129,6 +129,10 @@ const ONE_OF = book({
   sheep: "sheep",
   fish: "fish",
   species: "species",
+  buses: "bus",
+  minibuses: "minibus",
+  viruses: "virus",
+  campuses: "campus",
 });
 export const single = (w: string): string => ONE_OF[w] ?? one(w);
 /** Words that are never what a row is: units, parts of a sum, and the words a sentence turns on. */

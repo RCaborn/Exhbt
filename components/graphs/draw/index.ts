@@ -9,6 +9,7 @@ import { averaged } from "./columns";
 import { run } from "./lines";
 import { plane } from "./plane";
 import { few, strips } from "./strips";
+import { isSided, sided } from "./sided";
 import { small } from "./small";
 import { shareCells, shares } from "./parts";
 import { calendar, time } from "./run";
@@ -138,6 +139,7 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
     else if (r.form === "calendar") calendar(s, G);
     else if (r.form === "shares") shares(s, G);
     else if (r.form === "spreads") spreads(s, G);
+    else if (isSided(r)) sided(s, G);
     else strips(s, G);
     return s;
   };
@@ -342,9 +344,10 @@ export function table(g: Checked): string {
     rows: string[] = [];
   for (const n of vn) {
     const c = G.col(n);
-    if (!c?.v || c.type === "date" || c.levels) continue;
+    if (!c?.v || c.levels) continue;
     const v = G.val(n),
-      f = (x: number, d = 0) => unit(number(x, (c.dp ?? 0) + d), c.unit);
+      show = c.type === "date" ? dateShow(c.v) : null,
+      f = (x: number, d = 0) => (show ? date(x, show) : unit(number(x, (c.dp ?? 0) + d), c.unit));
     groups.forEach((name, k) => {
       const q = v.filter((x, i): x is number => x !== null && (!by || by.v![i] === k));
       if (q.length)
@@ -411,7 +414,8 @@ function factSaid(G: Graph, f: Fact, data: PlotData): string {
   const head = (n: string, v: string) => (/^[ :]/.test(v.slice(n.length)) && v.toLowerCase().startsWith(n.toLowerCase()) ? "" : `${n} `),
     xu = f.kind === "slope" ? G.col(f.cols[1])?.unit : undefined,
     step = f.kind === "slope" && xu ? `for each ${f.step && f.step !== 1 ? `${number(f.step)}${/^[%°]$/.test(xu) ? "" : " "}` : ""}${xu}` : "";
-  const day = (v: string) => (/^\d{4}-\d\d-\d\d$/.test(v) ? date(Date.parse(v) / 864e5, "day") : v),
+  const day = (v: string) =>
+      /^\d{4}-\d\d-\d\d$/.test(v) ? date(Date.parse(v) / 864e5, "day") : /T\d\d:\d\dZ$/.test(v) ? date(Date.parse(v) / 864e5, "time") : v,
     cs = conditions(
       f.where,
       data.cols.map((c) => c.name),
