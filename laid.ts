@@ -1,6 +1,6 @@
 import { number, unit as withUnit } from "./draw/text";
 import { afterNumber, measured } from "./measure";
-import { squash } from "./num";
+import { isUnit, normaliseUnit, squash } from "./num";
 import type { Cell, Copied } from "./plan";
 import type { PlotData, Recipe } from "./recipe";
 import { sortOf } from "./said";
@@ -98,6 +98,8 @@ export function moreBelow(p: Copied): boolean {
 export function laid(p: Copied): Laid {
   const l = built(p); for (const c of l.data.cols) if (c.say) c.say = c.say.map((t) => (t ? lengthText(p, t) : t)); return l;
 }
+/** The unit a part or a whole says it is in: "Spent (£)" is £. "Under 7 hours" counts people and says none. */
+const amountIn = (head = ""): string | undefined => { const u = /(?:[([]\s*|,\s+)(?:in )?([^()[\],]{1,12}?)\s*[)\]]?$/.exec(head)?.[1] ?? ""; return isUnit(u) && normaliseUnit(u) !== "%" ? normaliseUnit(u) : undefined; };
 function built(p: Copied): Laid {
   const names = p.rows.map((r) => r.name), across = p.across.map((a) => a.name), cells = p.rows.map((r) => r.cells), at = (j: number) => cells.map((r) => r[j] ?? null), M = p.measure || "Value", tail = tailSaid(p), u = afterNumber(p), axis = tail ? `${M}, ${tail}` : M, who = cap(p.rowIs || "Name"), count = p.rowIs ? { row: p.rowIs, ...(p.rowsAre ? { rows: p.rowsAre } : {}) } : {}, flip = /^(?:star|place)$/.test(sortOf(p.unit ?? p.tail, M) ?? "") || moreBelow(p) ? { flip: true } : {};
   const group = (name: string, levels = names): Column => ({ name, type: "group", levels, v: levels.map((_, i) => i) });
@@ -110,7 +112,7 @@ function built(p: Copied): Laid {
   }
   if (p.kind === "shares") {
     const [by, a, b] = callable([who, across[0] ?? "Part", across[1] ?? "Whole"], names) as [string, string, string];
-    return { recipe: base({ form: "shares", x: by, y: [a, b], names: { [by]: who, [a]: across[0]!, [b]: across[1]!, ...(counted(p) ? { scale: counted(p) } : {}) } }), data: { rows: names.length, cols: [group(by), column(a, at(0)), column(b, at(1))] }, where: (s) => `${by} = ${names[s.i]}`, col: (j) => (j === 1 ? b : a), by };
+    return { recipe: base({ form: "shares", x: by, y: [a, b], names: { [by]: who, [a]: across[0]!, [b]: across[1]!, ...(counted(p) ? { scale: counted(p) } : {}) } }), data: { rows: names.length, cols: [group(by), column(a, at(0), amountIn(across[0]!)), column(b, at(1), amountIn(across[1]!))] }, where: (s) => `${by} = ${names[s.i]}`, col: (j) => (j === 1 ? b : a), by };
   }
   if (p.kind === "cloud") {
     const two = across.map((a) => measured(a)), [by, a, b] = callable([who, two[0]!.name, two[1]!.name], names) as [string, string, string], title = (k: number) => (two[k]!.tail ? `${two[k]!.name}, ${two[k]!.tail}` : two[k]!.name);

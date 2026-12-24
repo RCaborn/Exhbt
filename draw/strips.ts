@@ -12,6 +12,12 @@ const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const places2 = (t: string) => /\.(\d+)/.exec(t)?.[1].length ?? 0;
 type Row = { name: string; /** Which value of the group column it is. */ k: number; is: number[]; count: string };
 /** A title about how far things moved: the change itself is then what the picture has to show. */
+const near1 = (v: number, dp: number) => Number((v + Math.sign(v) * 1e-9).toFixed(dp));
+const TOLD = /(?:\b(?:by|gain(?:ed|s)?|los[et]s?|fell|rose|grew|dropped|climbed|added|up|down|cut|difference|gap|change|increase|decrease|drop|rise|fall)(?: (?:of|by|about|around|roughly|nearly|almost|just|over|an?|average))* [\u00a3$\u20ac]?)(\d[\d,]*(?:\.\d+)?)|[\u00a3$\u20ac]?(\d[\d,]*(?:\.\d+)?)(?: ?[a-z\u00b0%]+)? (?:points?|more|less|fewer|extra|[a-z]{2,}er)\b/gi;
+/** Words that give a change nearly as large as this one and not the same: how finely they give it where the readings round to theirs, or null where they don't. Nothing where no words speak of it. */
+export function changeSaid(words: string, raw: number, dp: number): number | null | undefined {
+  let out: number | null | undefined; for (const m of words.matchAll(TOLD)) { const t = (m[1] ?? m[2])!.replace(/,/g, ""), d = (t.split(".")[1] ?? "").length, x = Number(t); if (Math.abs(x - raw) > 1.5 * 10 ** -Math.min(d, dp) || near1(near1(raw, dp), Math.min(d, dp)) === x) continue; if (near1(raw, d) !== x) return null; out = d; } return out;
+}
 const MOVED = /\b(?:rose|risen|ris(?:e|es|ing)|fell|fall(?:s|en|ing)?|grew|grow(?:s|n|th|ing)?|gain(?:s|ed|ing)?|los[st]|loses?|losing|drop(?:s|ped|ping)?|climb\w*|jump\w*|increas\w*|decreas\w*|declin\w*|improv\w*|reduc\w*|chang\w*|cut|shrank|shrunk|doubled?|halved?|as much as|(?:more|less) than|up|down)\b/i;
 
 /** `marks`, `nothing` with one measure, `tail` and `dated`: every row as a mark along one scale, a line of marks per group. */
@@ -31,7 +37,9 @@ export function strips(s: Scene, g: Graph) {
   // Who is dark: the one or two the recipe names, or else whoever the marked number is about. A slice inside one group is dark by itself.
   const chosen = by ? null : g.chosen(), part = !!picked && group !== null && r.form !== "nothing" && rows.some((i) => of1(i) === group && !picked[i]), leads = by && !dated && !tail && !(picked && r.form !== "nothing" && group === null) ? g.leads() : null;
   // Two towns, each before and after, stay side by side: before in the light shade, after in the dark one.
-  const here = by?.levels ? by.levels.flatMap((_, k) => (rows.some((i) => by.v![i] === k) ? [k] : [])) : [], fold = r.form !== "marks" || log ? null : folded(here.map((k) => g.called(by!.levels![k]!))), m2 = fold?.parts.length ?? 1, twos = m2 === 2 && !part && (!picked || group !== null), late = new Set(fold && twos ? fold.at.flatMap((q, j) => (j % 2 ? [here[q]!] : [])) : []);
+  const here = by?.levels ? by.levels.flatMap((_, k) => (rows.some((i) => by.v![i] === k) ? [k] : [])) : [], fold = r.form !== "marks" || log ? null : folded(here.map((k) => g.called(by!.levels![k]!))), m2 = fold?.parts.length ?? 1, twos = m2 === 2 && !part && (!picked || group !== null), 
+    // Chalk and no chalk are two sorts: the group the recipe names is dark, or else, in each pair, the sort the title names, or the second of them.
+    calls = fold && twos && !fold.turn && !leads?.length ? inTitle(g, fold.parts) : [], after2 = calls.length === 1 ? calls[0]! : 1, late = new Set(fold && twos && (fold.turn || !leads?.length) ? fold.at.flatMap((q, j) => (j % 2 === after2 ? [here[q]!] : [])) : []);
   const strong = (i: number): boolean => {
     if (late.size) return late.has(of1(i));
     if (chosen) return chosen.has(i);
@@ -96,9 +104,9 @@ export function strips(s: Scene, g: Graph) {
   const bare = sets.length > 1 && lettered(vc.unit) ? new RegExp(`\\s?${vc.unit!.replace(/[^\w]/g, "\\$&")}$`) : /$^/;
   const printed = middles.map((v, k) => (v === undefined || tile || (ends && !ends[k]) ? "" : (told[k] && places2(told[k]!) === whole ? told[k]! : unit(number(v, whole), vc.unit)).replace(bare, "")));
 
-  // How far each pair moved, from the numbers as they are printed: £2,340 less £2,094. Only where the title speaks of it and the two are an earlier and a later one.
-  const plain1 = (t: string) => Number(t.replace(/[^\d.\u2212-]/g, "").replace("\u2212", "-")), moves = sets.map((_, k) => {
-    if (!twos || !fold?.turn || k % 2 === 0 || !says || !MOVED.test(g.words(r.title)) || !printed[k] || !printed[k - 1] || /:/.test(printed[k]! + printed[k - 1]!)) return ""; const dp = Math.max(places2(printed[k]!), places2(printed[k - 1]!)), v = Number((plain1(printed[k]!) - plain1(printed[k - 1]!)).toFixed(dp));
+  // How far each pair moved, worked out from the readings and rounded once. Where the words give another figure for it, theirs if the readings bear it out, and else none. Only where the title speaks of it and the two are an earlier and a later one.
+  const moves = sets.map((_, k) => {
+    if (!twos || !fold?.turn || k % 2 === 0 || !says || !MOVED.test(g.words(r.title)) || !printed[k] || !printed[k - 1] || /:/.test(printed[k]! + printed[k - 1]!)) return ""; const raw = middles[k]! - middles[k - 1]!, own1 = Math.max(places2(printed[k]!), places2(printed[k - 1]!)), told1 = changeSaid([g.words(r.title), g.words(r.note), r.tested ?? "", ...r.stated.map((q) => q.quote)].join(". "), Math.abs(raw), own1); if (told1 === null) return ""; const dp = told1 ?? own1, v = near1(raw, dp);
     return !Number.isFinite(v) ? "" : v === 0 ? "no change" : `${v > 0 ? "+" : "\u2212"}${vc.unit === "%" ? `${number(Math.abs(v), dp)} points` : unit(number(Math.abs(v), dp), vc.unit)}`; }), moved = moves.some(Boolean);
   // A change stands past the later average, on the other side of the two, or on the line between them, whichever has the room.
   const beside = (k: number, size: number, weight: "f" | "b") => {

@@ -28,9 +28,9 @@ const lines = (g: Checked, w: number, h: number) => {
 const TILES = [[510, 340], [640, 260], [440, 280], [360, 420]] as const;
 for (const [name, of, some] of [
   ["sixteen in two groups", [16, 16], [9, 4]],
-  ["fifty and forty-six", [50, 46], [31, 12]],
+  ["forty-eight in two groups", [48, 48], [31, 12]],
   ["three groups of twenty", [20, 20, 20], [17, 9, 3]],
-  ["thirty-one and twenty-nine", [31, 29], [20, 8]],
+  ["thirty-one in two groups", [31, 31], [20, 8]],
 ] as const) {
   const groups = of.map((_, i) => ["Autumn class", "Spring class", "Summer class"][i]!), g = shares(groups, [...of], [...some]);
   for (const [w, h] of TILES) {

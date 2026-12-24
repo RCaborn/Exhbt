@@ -7,6 +7,7 @@ import { layout, type Checked } from "./draw";
 import { brief, fill } from "./draw/text";
 import { laid, lengthText, moreBelow, tailSaid } from "./laid";
 import { afterNumber } from "./measure";
+import { turnOf } from "./draw/order";
 import { partSaid } from "./draw/parts";
 import { match } from "./draw/slice";
 import { factsOf, whereOf, type Cond, type F } from "./facts";
@@ -186,7 +187,7 @@ function cases(a: Ask): Built | null {
   const part = (i: number) => a.s.cells.find((z) => z.i === i && z.j === 0)!.rows, all = a.b.ofYes ? of.flatMap((x) => part(x.i)) : [], filled = of.map((x) => { if (!a.b.ofYes) return x.rows.map(yes); const own = new Set(part(x.i)); return all.map((i) => own.has(i)); }), n = filled.reduce((s, r) => s + r.length, 0);
   if (n > MOST.cases || of.some((x, k) => filled[k]!.length !== a.c.rows[x.i]!.cells[1]?.v)) return null;
   const names = a.c.rows.map((r) => r.name), P = called(a, a.c.across[0]!.name, names), G = called(a, a.G, [P, ...names]), side = filled.map((r) => [...r].sort((x, y) => Number(y) - Number(x)));
-  return { t: tableOf(S, n, [groupsOf(G, names, side.flatMap((r, g) => r.map(() => g))), groupsOf(P, ["No", "Yes"], side.flatMap((r) => r.map(Number)))], a.row), v: view("shares", [P], { x: G }), ...over(partSaid(a.c.across[0]!.name, a.c.across[1]?.name)),
+  return { t: tableOf(S, n, [groupsOf(G, names, side.flatMap((r, g) => r.map(() => g))), groupsOf(P, ["No", "Yes"], side.flatMap((r) => r.map(Number)))], a.row), v: view("shares", [P], { x: G }), ...over(partSaid(a.c.across[0]!.name, a.c.across[1]?.name, `${a.c.title}. ${a.c.tested}`)),
     facts: names.map((name, i) => ({ i, j: 0, kind: "count", cols: [P, G], conds: [{ col: G, op: "=", value: name }, { col: P, op: "=", value: "Yes" }], n: filled[i]!.length })) };
 }
 
@@ -340,7 +341,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   const S: Settled = settle({ ...work, facts: fs, said: m.said, sentences: m.sentences, text: m.text, problems: [] }), cell = (i: number, j: number) => { const k = q.facts.findIndex((f) => f.i === i && f.j === j); return k < 0 ? undefined : mine[k]; };
 
   // What is picked out: the note's own number, or the one row the finding is about.
-  const row = (n: string) => c.rows.findIndex((r) => r.name.toLowerCase() === n.trim().toLowerCase()), over = (n?: string) => (n ? c.across.findIndex((x) => x.name.toLowerCase() === n.trim().toLowerCase()) : -1), last = c.kind === "shares" ? 0 : a.names - 1, spreads = q.v.form === "spreads";
+  const row = (n: string) => c.rows.findIndex((r) => r.name.toLowerCase() === n.trim().toLowerCase()), over = (n?: string) => (n ? c.across.findIndex((x) => x.name.toLowerCase() === n.trim().toLowerCase()) : -1), /* Two sorts, "Flashcards" and "Rereading", and no two times: the one the title calls by name is what it says of a row. */ sorts = c.kind === "pairs" && c.across.length === 2 && !turnOf(c.across.map((x) => x.name)) ? c.across.map((x) => x.name) : [], told1 = sorts.flatMap((n, j) => (new RegExp(`(?<![\\w-])${n.replace(/\s*\([^)]*\)$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`, "i").test(c.title) ? [j] : [])), last = c.kind === "shares" ? 0 : told1.length === 1 ? told1[0]! : a.names - 1, spreads = q.v.form === "spreads";
   const on = c.note ? row(c.note.on) : -1, at = over(c.note?.at), noted = on >= 0 ? cell(on, at >= 0 ? at : last) : undefined, one = c.strong.length === 1 ? row(c.strong[0]!) : -1, main = one >= 0 ? cell(one, last) : undefined, two = q.v.form === "marks" && mine.length === 2 ? fs.find((f) => f.kind === "diff" && f.parts?.every((p) => mine.includes(p))) : undefined;
   const end = spreads ? endOf(mine, c, row) : undefined, about = end ?? gap ?? (main && on !== one ? main : noted) ?? main ?? two ?? mine.at(-1)!;
   const slots = (t: string) => slotted((rate?.at ?? []).reduce((w, [say, i]) => w.replace(new RegExp(`(?<![\\d.,])${say.replace(".", "\\.")}`), `{${shares[q.facts.findIndex((f) => f.i === i)]!.id}}`), t), mine, a.unit, !!clock);
@@ -357,7 +358,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   // Percentages are printed where the number picked out is one.
   const mark = aside ?? end ?? gap ?? (main && on !== one ? main : noted) ?? main ?? (q.line ? mine[0] : q.v.form === "shares" && c.kind !== "shares" ? about : undefined); if (mark) r.mark = use(mark); else delete r.mark; delete r.strong; delete r.strongs;
   if (!spreads) {
-    const levels = q.t.cols.find((x) => x.name === (q.v.by ?? (q.v.form === "shares" && !q.v.stage ? q.v.x : undefined)))?.levels, named = c.strong.flatMap((n) => { const f = row(n) >= 0 ? cell(row(n), last) : undefined, l = f?.conds.find((x) => levels?.includes(x.value))?.value; return l ? [l] : []; });
+    const levels = q.t.cols.find((x) => x.name === (q.v.by ?? (q.v.form === "shares" && !q.v.stage ? q.v.x : undefined)))?.levels, sort = sorts.length && c.rows.length < 3 && c.strong.length === 1 && row(c.strong[0]!) < 0 ? over(c.strong[0]) : -1, named = (sort >= 0 ? c.rows.map((r) => r.name) : c.strong).flatMap((n) => { const f = row(n) >= 0 ? cell(row(n), sort >= 0 ? sort : last) : undefined, l = f?.conds.find((x) => levels?.includes(x.value))?.value; return l ? [l] : []; });
     // Lines over their readings: were they all alike, nobody could tell whose dot is whose. One stands out: the one the title names first, or the note's own, and of two lines always one.
     if (levels) {
       const lines = q.v.form === "cloud", two1 = lines && levels.length === 2, own = noted?.conds.find((x) => levels.includes(x.value))?.value, at1 = (n: string) => { const k = c.title.toLowerCase().indexOf(n.toLowerCase()); return k < 0 ? 1e9 : k; }, first1 = two1 ? [...named].sort((x, y) => at1(x) - at1(y))[0] : own && named.includes(own) ? own : named[0];
