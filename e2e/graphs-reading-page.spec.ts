@@ -130,8 +130,8 @@ test.describe("a graph from a person's own rows", () => {
     await main(page).scrollIntoViewIfNeeded();
     await expect(page.locator(".graph [data-ready]")).toBeAttached();
     expect(files).toEqual([]);
-    // 4,986 readings are 60 KB on their own.
-    expect(html.length).toBeLessThan(260_000);
+    // None of the 4,986 readings is in the page: neither in its words nor in what its scripts are sent.
+    expect(html).not.toMatch(/\\?"v\\?":\[/);
 
     const box = (await main(page).boundingBox())!;
     await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.6);
