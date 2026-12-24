@@ -220,7 +220,7 @@ function tidy(a: string, b: string): [string, string] {
 /** The most rows drawn one under the other in their groups. */
 export const GROUPED = 30;
 /** Rows that stand together, and the number they come to between them. */
-export type Block = { name: string; at: number; text: string; /** What the number is, where it isn't the group's own share. */ word: string; /** A total has no place on the scale of its rows, so it has no line through them. */ sum: boolean; dark: boolean; /** Where its rows are among all of them. */ rows: number[]; from: number };
+export type Block = { /** The fact that gives its number. */ id: string; name: string; at: number; text: string; /** What the number is, where it isn't the group's own share. */ word: string; /** A total has no place on the scale of its rows, so it has no line through them. */ sum: boolean; dark: boolean; /** Where its rows are among all of them. */ rows: number[]; from: number };
 /**
  * The groups of rows the finding compares, where the recipe gives each a number of its own and every row is in one of them: twelve months in two halves.
  * Of two the later is dark, unless the finding is about the first. Of more, only one the plan, the mark or the title names. Null where the rows make no such groups.
@@ -231,7 +231,7 @@ export function grouped(g: Graph, col: string, at: readonly number[]): Block[] |
   if (sets.some((q) => q.length < 2) || sets.reduce((n, q) => n + q.length, 0) !== at.length || new Set(sets.flat()).size !== at.length) return null;
   const say = (k: number) => { const c = g.col(col), v = at[k]!; return c?.levels ? g.called(c.levels[v]!, col) : `${v}`; }, names = fs.map((f, k) => r.names[f.id] ?? `${say(sets[k]![0]!)} to ${say(sets[k]!.at(-1)!)}`);
   const one = fs.findIndex((f) => f.id === r.mark || !!r.strong && r.names[f.id] === r.strong), named = one >= 0 ? [one] : fs.length === 2 ? [1] : inTitle(g, names);
-  return fs.map((f, k) => ({ name: names[k]!, at: f.value, text: f.say ?? f.text, word: f.kind === "mean" ? "average" : f.kind === "median" ? "middle one" : f.kind === "sum" ? "in all" : "", sum: f.kind === "sum", dark: named.includes(k), rows: sets[k]!, from: Math.min(...sets[k]!.map((i) => at[i]!)) })).sort((a, b) => a.from - b.from);
+  return fs.map((f, k) => ({ id: f.id, name: names[k]!, at: f.value, text: f.say ?? f.text, word: f.kind === "mean" ? "average" : f.kind === "median" ? "middle one" : f.kind === "sum" ? "in all" : "", sum: f.kind === "sum", dark: named.includes(k), rows: sets[k]!, from: Math.min(...sets[k]!.map((i) => at[i]!)) })).sort((a, b) => a.from - b.from);
 }
 /**
  * Every row with its own number, in its group. The group's name stands over its rows and its number at the head of an upright line that runs through them and no others,
