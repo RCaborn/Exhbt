@@ -284,11 +284,14 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   const counted = (o: Cases) => { let k = 0; return graph([doc(o, `| ${o.by} | ${o.yes} | ${o.of} |\n|---|---|---|\n${o.rows.map(([n, a, b]) => `| ${n} | ${a} | ${b} |`).join("\n")}`), file("cases.csv", `No,${o.by},${o.head ?? o.yes}\n${o.rows.flatMap(([n, a, b]) => Array.from({ length: b }, (_, i) => `${++k},${n},${(i * 7) % b < a ? o.says?.[0] ?? "Yes" : o.says?.[1] ?? "No"}`)).join("\n")}\n`)], { kind: "shares", across: [o.yes, o.of], rows: o.rows.map(([name, a, b]) => ({ name, values: [String(a), String(b)] })), ...rest(o) }); };
   const marks = (g: Checked, w: number) => { const h = layout(g, w).hits; return h ? h.x.map((_, k) => `${h.read(k).title}, ${h.read(k).rows[0]?.text}`) : []; }, about = (d: Got) => ({ show: d.show, every: d.every && [d.every.recipe.form, marks(d.every, 720).length], plain: d.plain && [d.plain.recipe.form, marks(d.plain, 720).length], misses: d.misses.map((m) => m.what) });
   const loud = (g: Checked, w: number) => { const h = layout(g, w).hits; return h ? [...new Set(h.x.flatMap((_, k) => (h.shade?.[k] === "strong" ? [h.read(k).rows[0]!.text] : [])))].join(", ") : ""; };
-  /** One picture, with a mark for every case, and the title as it was typed. The file was read, so it is the picture made from it. */
+  /**
+   * One picture, and the title as it was typed. The file was read, so it is the picture made from it. Where every row is out of the same number each case is a
+   * mark. Rows of different lengths can't be compared by their circles, so there each row is one mark on a scale of shares.
+   */
   const one = (what: string, d: Got, o: Cases, strong?: string) => {
     is(`5 must: ${what}: the file's own cases are drawn`, !!d.every && !!d.behind, about(d));
     is(`5 must: ${what}: there is one picture`, !!d.every !== !!d.plain && (d.show === "every" ? !!d.every : !!d.plain), about(d)); const g = (d.every ?? d.plain)!; is(`5 must: ${what}: the title is as it was typed`, title(g) === o.title, title(g));
-    both(`5 must: ${what}: every case is a mark`, (w) => marks(g, w).length === o.rows.reduce((n, r) => n + r[2], 0), (w) => marks(g, w).length); if (strong !== undefined) both(`5 must: ${what}: the row it is about is picked out`, (w) => loud(g, w) === strong, (w) => loud(g, w));
+    const same = o.rows.every((r) => r[2] === o.rows[0]![2]); both(`5 must: ${what}: ${same ? "every case is a mark" : "each row is one mark"}`, (w) => marks(g, w).length === (same ? o.rows.reduce((n, r) => n + r[2], 0) : o.rows.length), (w) => marks(g, w).length); if (strong !== undefined) both(`5 must: ${what}: the row it is about is picked out`, (w) => loud(g, w) === strong, (w) => loud(g, w));
   };
   const two = (what: string, d: Got) => is(`5 must not: ${what}: both pictures stay`, !!d.every && !!d.plain && JSON.stringify(marks(d.every, 720)) !== JSON.stringify(marks(d.plain, 720)), about(d));
 

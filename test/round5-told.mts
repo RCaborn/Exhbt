@@ -21,7 +21,7 @@ const go = async (files: ReturnType<typeof T>[], a: Partial<typeof BASE>) => { c
   const files = [T("breaks.csv", `person,clubs a week,lunch\n${lines.join("\n")}\n`), T("report.md", `# Lunch and clubs\n\nI asked 112 pupils how many clubs they go to and how long they take over lunch.\n\n| Clubs a week | Under 7 minutes | Pupils |\n|---|---|---|\n${got.map((l) => `| ${l.join(" | ")} |`).join("\n")}\n`)];
   const a = { kind: "shares", measure: "Pupils who eat lunch in under 7 minutes", across: ["Under 7 minutes", "Pupils"], rows: r(got), rowIs: "clubs a week", rowsAre: "clubs a week", strong: ["Over 10"] };
   for (const [title, want] of [["Pupils in over 10 clubs were likeliest to eat in under 7 minutes", ""], ["Quick lunches rose with clubs: 15 of 20, up from 9 of 40", ""], ["Quick lunches rose with clubs: 15 of 20, up from 9", ""]] as const) {
-    const d = await go(files, { ...a, title }); is(`"${title}": every pupil is drawn`, !!d.every && d.every.recipe.form === "shares", JSON.stringify(d.misses)); is(`"${title}": and the title is the one that was given, on both`, words(d.every) === title && words(d.plain) === title && !want, `${words(d.every)} | ${words(d.plain)}`);
+    const d = await go(files, { ...a, title }); is(`"${title}": every pupil is drawn`, !!d.every && d.every.recipe.form === "shares", JSON.stringify(d.misses)); is(`"${title}": and the title is the one that was given, on every picture there is`, words(d.every) === title && (!d.plain || words(d.plain) === title) && !want, `${words(d.every)} | ${words(d.plain)}`);
   }
 }
 
