@@ -483,6 +483,7 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
       // after this document's newest save landed, with none on its way (pending.ts, behind): data read before a save of
       // ours landed would put the older picks back.
       const trusted = behind(owner, loadedAt) === "fresh";
+      console.log("ZZ adopt", loadedAt, behind(owner, loadedAt), JSON.stringify(Object.keys(server).map((id) => [id.slice(0, 4), id in now, now[id] === jobsConfirmed[id], sameAsStored(now[id]!, server[id]!), goneJobs.has(id)])));
       const take: JobDrafts = Object.fromEntries(
         Object.keys(server)
           .filter((id) => !(id in now) || (trusted && !goneJobs.has(id) && now[id] === jobsConfirmed[id] && !sameAsStored(now[id]!, server[id]!)))
@@ -596,6 +597,7 @@ export function PortfolioEditor({
   // link changed on its own page (/job-links/<id>) or in another tab, when nothing of the visit's is waiting for it: the
   // next change to it is then made to what the server has, and never saves the older picks over it, and nor does Undo,
   // which has none of that link's steps from before.
+  console.log("ZZ render", data.loadedAt);
   useEffect(() => visit.adoptJobs(jobDraftsOf(data.jobPages.links), data.loadedAt), [visit, data]);
   // Coming back to this tab after HIDDEN_MS or more away: a job link changed meanwhile on its own page or in another tab
   // is taken in only when the page's data comes again (above), so it is asked for. It is asked for once every save of

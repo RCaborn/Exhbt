@@ -10,6 +10,14 @@ test("other tab", async ({ page, context }, info) => {
   page.on("request", (r) => { if (/\/portfolio(\?|$)/.test(r.url())) log.push(`${at()} > ${r.method()} ${r.url().replace(/^.*?\d\//, "/")} ${r.resourceType()} prefetch=${r.headers()["next-router-prefetch"] ?? "-"} tree=${(r.headers()["next-router-state-tree"] ?? "").length}`); });
   page.on("requestfailed", (r) => { if (/\/portfolio(\?|$)/.test(r.url())) log.push(`${at()} x ${r.failure()?.errorText}`); });
   page.on("response", async (r) => { if (/\/portfolio(\?|$)/.test(r.url())) { const s = r.status(); const b = await r.text().catch(() => ""); log.push(`${at()} < ${s} ${b.length} bytes, loadedAt ${/"loadedAt":"([^"]+)"/.exec(b)?.[1] ?? "none"}`); } });
+  page.on("console", (m) => { if (m.text().startsWith("ZZ")) log.push(`${at()} ${m.text()}`); });
+  await page.addInitScript(() => {
+    for (const k of ["replaceState", "pushState"] as const) {
+      const was = history[k].bind(history);
+      history[k] = (d: unknown, t: string, u?: string | URL | null) => { console.log(`ZZ ${k} ${String(u ?? "")} ${(new Error().stack ?? "").split("\n").slice(1, 6).map((l) => l.replace(/https?:.*\/chunks\//, "")).join(" < ").slice(0, 300)}`); was(d, t, u); };
+    }
+    addEventListener("popstate", () => console.log("ZZ popstate"));
+  });
   await openEditor(page, withLinks(`zz${info.repeatEachIndex}`));
   await choosePage(page, NORTHFIELD);
   const id = (await shownJob(page))!;
