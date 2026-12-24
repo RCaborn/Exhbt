@@ -124,8 +124,9 @@ export const drawLine = (recipe: unknown, rows: unknown, theme: PortfolioTheme):
       return { size, svg, meets: meetsIn(svg, marked) };
     });
     const meets = drawings.every((d) => d.meets), part = (re: RegExp) => re.exec(html)?.[0] ?? "";
-    const title = part(/(?<=<h3 class="gx-title"[^>]*>)[\s\S]*?(?=<\/h3>)/);
-    const plot = `<div class="gx-box"><figure class="gx-figure" aria-label="${title}"><div class="gx-plot" data-main tabindex="0">${drawings
+    // The title says where it may break with markup of its own, which a label can't hold.
+    const title = part(/(?<=<h3 class="gx-title"[^>]*>)[\s\S]*?(?=<\/h3>)/), name = title.replace(/<[^>]*>/g, "");
+    const plot = `<div class="gx-box"><figure class="gx-figure" aria-label="${name}"><div class="gx-plot" data-main tabindex="0">${drawings
       .map((d) => `<div data-size="${d.size}">${meets ? comes(d.meets!) + cleared(d.svg, d.meets!) : d.svg}</div>`)
       .join("")}</div>${part(/<div class="gx-jumps"[\s\S]*?<\/div>/)}</figure></div>`;
     // Nothing in it is behind a second press.

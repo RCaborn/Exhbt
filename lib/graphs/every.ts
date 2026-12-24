@@ -1324,7 +1324,10 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${tailSaid(c) === "24-hour clock" ? "24-hour clock" : c.tail}`;
   r.names = { ...(r.names.scale ? { scale: r.names.scale } : {}), ...names, ...q.names, ...stages };
   r.minis = [];
-  if (a.holds && q.t.rowName === a.row) r.holds = a.holds;
+  // "12 months in 12 readings" says one thing twice: where a picture has a mark for each thing, its marks are the things.
+  const alone = !!a.holds && Number(/^\d[\d,]*/.exec(a.holds)?.[0].replace(/,/g, "")) === g.data?.rows;
+  if (alone && q.t.rowName === a.row) r.names.row = a.thing;
+  if (a.holds && !alone && q.t.rowName === a.row) r.holds = a.holds;
   else delete r.holds;
   const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t, a.unit),
     notes = [

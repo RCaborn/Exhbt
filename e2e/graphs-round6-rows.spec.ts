@@ -696,6 +696,43 @@ test("round6-rows", async () => {
           .filter((q) => /\d/.test(q.text))
           .slice(0, 5),
     );
+    {
+      // The same months read from a file: 14 late of 120 parcels is one month's reading, not two, so the graph is of 12 months and says no other count.
+      const csv = file("parcels.csv", ["month,late,parcels", ...months.map((m, i) => `${m},${A[i]},${B[i]}`)].join("\n")),
+        at = [
+          [0, 6],
+          [6, 12],
+        ].map(([i, j]) => [sum(A, i!, j!), sum(B, i!, j!)] as const),
+        said = at.map(([p, q]) => `${pc(p, q).toFixed(1)}%`);
+      const names2 = ["January to June", "July to December"],
+        g = await graph(
+          [
+            file(
+              "report.md",
+              `# Did the new van help?\n\nWe counted late parcels each month for a year. The new van came in July.\n\n| Period | Late | Parcels |\n|---|---|---|\n${names2.map((n, k) => `| ${n} | ${at[k]![0]} | ${at[k]![1]} |`).join("\n")}\n\nFrom January to June ${said[0]} of parcels were late. From July to December it was ${said[1]}.\n`,
+            ),
+            csv,
+          ],
+          {
+            kind: "shares",
+            rowIs: "period",
+            rowsAre: "periods",
+            measure: "Late parcels",
+            across: ["Late", "Parcels"],
+            rows: names2.map((name, k) => ({ name, values: at[k]!.map(String) })),
+            title: `Late parcels fell from ${said[0]} to ${said[1]} with the new van`,
+          },
+        );
+      is(
+        "twelve months from a file are drawn, each as one reading",
+        !!g.every &&
+          g.every.data!.rows === 12 &&
+          g.every.recipe.form === "shares" &&
+          g.every.recipe.names.row === "month" &&
+          g.every.recipe.holds === undefined,
+        [g.show, g.every?.recipe.form, g.every?.recipe.names, g.every?.recipe.holds, g.misses],
+      );
+    }
     is(
       "the hidden table gives each half's share under its own name",
       hidden(year()).includes(`Before the new van | ${F1.text}`) &&

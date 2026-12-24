@@ -21,6 +21,7 @@ A project with nothing but words stops at Medium.
 - **No word is cut.** `lib/tiles/fit.ts` sets the type from the letters, the tile's size and its shape. A long word is set smaller, and one with no spaces (a file's name, a web address, a Chinese title) breaks inside its tile.
 - **Every word is the person's own.** `lib/tiles/tile.ts` reads them from the published project. A sentence the AI wrote about why a project fits is never printed.
 - **Medium graphs have no words** but one kind. People drawn as circles keep the names of their rows, because nothing else says which row is which.
+- **A small table keeps every value and name** on Large and Full, the finding's among them, since a gap would fall on the row that matters most. Its rows close up to the tile's height before its words get smaller. Other graphs leave the finding to the tile's heading.
 - **The server draws it all**, at the size and shape it is shown, for four widths of wall. A visitor is sent the graph's code only when a hand touches a graph.
 - **Nothing moves as the letters arrive.** Drawing and Gallery set their words in a narrow face, so a narrowed Arial holds the place until it comes.
 

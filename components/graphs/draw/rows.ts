@@ -217,13 +217,19 @@ export function sheet(s: Scene, rows: Row[], o: Plan): Sheet {
 
   const mid: number[] = [],
     pitch = s.tall ? Math.max(16, (s.tall - y - 8) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27,
-    air = n <= 8 ? 15 : n <= 14 ? 12 : 9;
+    air =
+      n <= 8
+        ? 15
+        : n <= 14
+          ? 12
+          : 9; /** What a row keeps clear over and under its name. In a tile, which gives a height, rows may stand as close as lines of type, and a name on two lines a little apart from the next. */
+  const clear = (k: number) => (s.tall ? (k > 1 ? 2 : -0.5) : 5);
   rows.forEach((r, i) => {
     const tall = (names[i]!.length + (count[i] ? 1 : 0)) * tag * LEAD,
       big = s.words ? Math.max(0, ...r.dots.map((d) => size(d.label) * LEAD)) : 0,
       high = s.words ? Math.max(0, ...r.dots.map((d, j) => (spots[i]![j]!.over ? rad + 6 + size(d.label) * 0.97 : 0))) : 0,
       up = side
-        ? Math.max(pitch / 2, tall / 2 + 5, big / 2 + 2, high)
+        ? Math.max(pitch / 2, tall / 2 + clear(names[i]!.length), big / 2 + (big > tag * LEAD ? 2 : Math.min(2, clear(1))), high)
         : tall + 3 + Math.max(big / 2, rad + 3, r.dots.some((_, j) => spots[i]![j]!.under) ? high : 0),
       c = y + up;
     mid.push(c);
@@ -235,7 +241,11 @@ export function sheet(s: Scene, rows: Row[], o: Plan): Sheet {
         side ? c - tall / 2 : y,
       );
     if (s.words && r.blank) s.write("marks", [{ text: r.blank, tone: "muted" }], edge, c - tag * 0.62);
-    y = c + (side ? Math.max(pitch / 2, tall / 2 + 5, big / 2 + 2) : Math.max(big / 2, rad + 2) + air);
+    y =
+      c +
+      (side
+        ? Math.max(pitch / 2, tall / 2 + clear(names[i]!.length), big / 2 + (big > tag * LEAD ? 2 : Math.min(2, clear(1))))
+        : Math.max(big / 2, rad + 2) + air);
     if (!s.words) return;
     r.dots.forEach((d, j) => {
       const h = size(d.label),
@@ -968,7 +978,7 @@ export function blocks(
     } else y += pitch * 0.4;
     const from = y;
     for (const i of b.rows) {
-      const tall = Math.max(pitch, names[i]!.length * tag * LEAD + 3);
+      const tall = Math.max(pitch, names[i]!.length * tag * LEAD + (!s.tall ? 3 : names[i]!.length > 1 ? 2 : -1));
       mid[i] = y + tall / 2;
       if (s.words) {
         s.write(

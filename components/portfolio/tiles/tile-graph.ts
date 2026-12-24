@@ -12,7 +12,8 @@ import type { GraphPlace, GraphView, TileGraphic, ViewName } from "./tile-ctx";
 /**
  * A project's graph as a tile draws it (decision 0050), by the engine that draws it on the project's own page. Medium
  * is its shape and no words. Large and Full print both scales with their names, and the names of its groups and lines.
- * The finding's own note is left off: the tile's heading has just said it.
+ * The finding's own note is left off: the tile's heading has just said it. In a small table, where each value stands beside
+ * its mark, the finding's number stays: without it the row that matters most would be the one with a hole in it.
  *
  * It is worked out from the tile's place, for four widths of wall, so the server writes it into the page and nothing
  * moves after. Drawings are kept in memory while the server stays up. The browser's first load never imports this: the
@@ -26,7 +27,7 @@ const BARE_MARKS = 600;
 /** The most characters of rows a page carries so a hand can read them. */
 const DATA = 24_000;
 
-/** Which wall each drawing is for, and how many pixels one unit is there, so its words come out 12 to 17 pixels on every one of them. */
+/** Which wall each drawing is for, and how many pixels one unit is there, so its words come out 12 to 17 pixels on every one of them, and a long table's 10 at the least. */
 const VIEWS: readonly { at: ViewName; slim: boolean; unit: number }[] = [
   { at: "s", slim: true, unit: 0.82 },
   { at: "m", slim: true, unit: 1.35 },
@@ -52,7 +53,7 @@ function drawn({ tile, size, wide, theme, type, pair, only }: GraphPlace): TileG
     const svg = sketchSvg(tile.sketch);
     return { views: [{ at: "s", svg, w: 100, h: 100, meets: null }], said: "", data: null };
   }
-  const g = fewer(whole, worded ? MARKS : BARE_MARKS);
+  const g = unnoted(fewer(whole, worded ? MARKS : BARE_MARKS));
   const room = roomOf(tile.work, { size, wide, phone: { w: 2 }, shows: "graph", pair }, theme.id, type);
   // Without words nothing in it is too small to read, so one drawing does for both phones and one for both laptops.
   const views = VIEWS.filter((v) => (worded ? !only || v.at === only : (v.at === "s" && (!only || only === "s" || only === "m")) || (v.at === "xl" && (!only || only === "l" || only === "xl")))).map((v) => view(g, theme, v.at, room[v.slim ? "phone" : "wide"], v.unit, worded));
@@ -61,6 +62,10 @@ function drawn({ tile, size, wide, theme, type, pair, only }: GraphPlace): TileG
 
 /** A graph of how often each value came up counts every row, so it is always drawn from all of them. */
 const fewer = (g: Checked, cap: number) => (g.recipe.form === "spreads" || g.recipe.form === "shares" ? g : thin(g, cap));
+/** Whether a graph prints the value of each of its marks beside it. */
+const prints = ({ recipe: r }: Checked) => !!r.small || r.form === "shares";
+/** Such a graph is laid out without its note, so its rows close up and the number the note held stands by its own mark. */
+const unnoted = (g: Checked): Checked => (prints(g) ? { ...g, recipe: { ...g.recipe, note: undefined, noteOn: undefined, unclear: undefined } } : g);
 const lookOf = (theme: PortfolioTheme) => {
   const vars = graphVars(theme);
   return readLook((n) => vars[n as `--g-${string}`]);
@@ -72,13 +77,13 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
   const look = lookOf(theme);
   const id = `t${at}${idOf(theme.id + JSON.stringify(all.recipe) + room.w + room.h)}`;
   // With no words to keep small there is room for marks twice the size: at a Medium tile's width they would be a pixel wide and too faint.
-  // People drawn as circles fill their rows at any size, and their rows' names would only grow.
+  // People drawn as circles fill their rows at any size.
   const k = worded || all.recipe.form === "shares" ? unit : unit / 2;
   const w = Math.round(room.w * k);
   const h = Math.round((room.h ?? room.w * PHONE) * k);
   if (!worded) {
     const l = layout(all, w, { look, height: h, words: false, id });
-    return { at, svg: seen(named(closer(l, w, h), l, all), w / k, h / k, all.recipe.form === "spreads"), w, h, meets: null };
+    return { at, svg: seen(people(l, all, w / k, h / k) ?? closer(l, w, h), w / k, h / k, all.recipe.form === "spreads"), w, h, meets: null };
   }
 
   const g = at === "s" || at === "m" ? fewer(all, SLIM_MARKS) : all;
@@ -86,20 +91,34 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
     const meets = meetOf(l, g, high);
     return { at, svg: sized(cleared(quiet(l.svg, g), meets), l.width, high), w: l.width, h: high, meets };
   };
-  let high = h;
-  let l = layout(g, w, { look, height: h, id });
-  // A graph with a part that never gets shorter, such as a strip of dots under its curves, runs past the height it was given: it is given less.
-  let tall = h;
-  for (let go = 0; go < 5 && reachOf(l) > h * 1.01 && tall > h * 0.4; go++) {
-    tall = Math.round(tall - (reachOf(l) - h) * 1.3 - 2);
-    l = layout(g, w, { look, height: tall, id });
+  let high = h, first: GraphView | null = null;
+  // A long table's rows close up as far as their words let them. Where that isn't enough it is drawn a little larger than the tile and brought down to it.
+  for (const k of CLOSER) {
+    high = Math.round(h * k);
+    // A graph with a part that never gets shorter, such as a strip of dots under its curves, runs past the height it was given: it is given less.
+    let tall = high;
+    let l = layout(g, Math.round(w * k), { look, height: tall, id });
+    for (let go = 0; go < 5 && reachOf(l) > high * 1.01 && tall > high * 0.4; go++) {
+      tall = Math.round(tall - (reachOf(l) - high) * 1.3 - 2);
+      l = layout(g, Math.round(w * k), { look, height: tall, id });
+    }
+    const reach = reachOf(l);
+    if (reach <= high * 1.01 && reach >= high * (room.h === null ? 0.5 : 0.72)) {
+      const drawn = { ...ends(l), tall };
+      if (!l.said.some((t) => NAMELESS.test(t)) && !CUT.test(l.svg)) return drawn;
+      // A line nobody can name, or a name cut short, for want of a little room: a step or two larger, most find it.
+      first ??= drawn;
+      if (k > NAMING) break;
+    }
+    // Too short for the tile at its own size, it won't fill it any better drawn larger. On a phone it is as tall as it likes.
+    else if (first || room.h === null || reach < high) break;
   }
-  const reach = reachOf(l);
-  if (room.h !== null ? reach <= h * 1.01 && reach >= h * 0.72 : reach <= h * 1.01 && reach >= h * 0.5) return { ...ends(l), tall };
+  if (first) return first;
   // Others are as tall as their rows whatever they are given. A short one is drawn narrower and a tall one wider, so that fitted to the tile it fills it, with its words near their own size.
-  for (const k of room.h === null ? [1] : WIDTHS) {
-    l = layout(g, Math.round(w * k), { look, id });
+  let l = layout(g, Math.round(w * (room.h === null ? 1 : WIDTHS[0]!)), { look, id });
+  for (const k of room.h === null ? [] : WIDTHS.slice(1)) {
     if (l.height <= l.width * (h / w)) break;
+    l = layout(g, Math.round(w * k), { look, id });
   }
   high = Math.round(l.height);
   return ends(l);
@@ -123,21 +142,29 @@ function closer({ svg, hits }: Laid, w: number, h: number): string {
 
 /**
  * People drawn as circles, a row to each group: which row is which can't be told by looking, so a Medium tile keeps that
- * graph's row names, over the rows, where every other graph's shape says enough without words.
+ * graph's row names, over the rows, where every other graph's shape says enough without words. The circles come out as
+ * large as the tile lets them, and the names are the same size in every tile. Null for any other graph.
  */
-function named(svg: string, l: Laid, { recipe: r }: Checked): string {
-  const circle = r.form === "shares" && /class="gx-open"[^>]* r="([\d.]+)"/.exec(l.svg);
-  if (!circle) return svg;
-  const radius = Number(circle[1]);
-  const left = Math.min(...l.hits.x) - radius;
-  const words = new Map<string, number>();
-  l.hits.y.forEach((y, i) => {
-    const group = l.hits.read(i).rows[0]!.text;
-    if (!words.has(group)) words.set(group, y - radius - 8);
+function people({ svg, hits }: Laid, { recipe: r }: Checked, wide: number, high: number): string | null {
+  const circle = r.form === "shares" && /class="gx-open"[^>]* r="([\d.]+)"/.exec(svg);
+  if (!circle) return null;
+  const radius = Number(circle[1]) + 0.8;
+  const [left, right, top, foot] = [Math.min(...hits.x) - radius, Math.max(...hits.x) + radius, Math.min(...hits.y) - radius, Math.max(...hits.y) + radius];
+  // Pixels to one of the drawing's own units.
+  const px = Math.min((wide * 0.92) / (right - left), (high * 0.9 - NAME_ROOM) / (foot - top), 44 / (2 * radius));
+  const box = [left - (wide * 0.04) / px, (top + foot - (high + NAME_ROOM) / px) / 2, wide / px, high / px].map((n) => n.toFixed(1)).join(" ");
+  const names = new Map<string, number>();
+  hits.y.forEach((y, i) => {
+    const group = hits.read(i).rows[0]!.text;
+    if (!names.has(group)) names.set(group, y - radius - 7 / px);
   });
-  return svg.replace(/<\/svg>$/, `${[...words].map(([text, y]) => `<text class="gx-t gx-b" x="${left.toFixed(1)}" y="${y.toFixed(1)}" font-size="13">${esc(text)}</text>`).join("")}</svg>`);
+  const words = [...names].map(([text, y]) => `<text class="gx-t gx-b" x="${left.toFixed(1)}" y="${y.toFixed(1)}" font-size="${(NAME / px).toFixed(1)}">${esc(text)}</text>`);
+  return bare(svg, "xMidYMid meet").replace(/viewBox="[^"]*"/, `viewBox="${box}"`).replace(/<\/svg>$/, `${words.join("")}</svg>`);
 }
 
+/** The size of the names in a Medium tile, in pixels. */
+const NAME = 13;
+const NAME_ROOM = 20;
 /** The least a Medium tile's mark measures, in pixels, on the wall it is drawn for: the narrowest wall of all shrinks it by a fifth. */
 const SEEN = 2.4;
 /** The most dots a strip a few pixels high can hold and still be a strip of dots. */
@@ -172,6 +199,10 @@ function seen(svg: string, w: number, h: number, strips: boolean): string {
 /** How tall a graph with scales stands on a phone, as a share of its width. */
 const PHONE = 0.9;
 const WIDTHS = [0.62, 0.7, 0.8, 0.9, 1, 1.12, 1.25, 1.4];
+/** How much larger than the tile a drawing may be made, at the most, to be brought down to it. */
+const CLOSER = [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8];
+/** The most of that for the sake of a name, what the engine says of a line whose name it left out, and a name it cut short. */
+const NAMING = 1.35, NAMELESS = /\(the (?:upright line|line across)\)$/, CUT = /…<\/text>/;
 
 /** How far down a drawing its lowest mark or word is. */
 const reachOf = (l: Laid) => l.hits.y.reduce((n, y) => Math.max(n, y), l.scene.room.held.reduce((n, b) => Math.max(n, b.y + b.h), 0));
@@ -188,21 +219,26 @@ const idOf = (s: string) => {
  */
 const bare = (svg: string, fit = "xMinYMax meet") => svg.replace(/ role="img" aria-label="[^"]*"/, ` aria-hidden="true" preserveAspectRatio="${fit}"`).replace(/ width="[\d.]+" height="[\d.]+"/, "");
 
+/** "3.58 m", "£246", "1:18" and "19.0%": a number and its unit. */
+const isValue = (t: string) => /^[−+-]?\W?\d/.test(t.trim()) && t.trim().split(/\s+/).length < 4;
+
 /**
  * The same drawing without the finding's note. What stays is what a reader needs to read it: the scales and their names,
- * the names of the groups, and the name of the line that is drawn across it.
+ * the names of the groups, and the name and value of the line that is drawn across it.
  */
 export function quiet(svg: string, g: Checked): string {
-  // Dates have no scale to read but the years, so what the finding says of them stays.
-  if (g.recipe.form === "dated") return bare(svg);
-  const line = (g.recipe.guide?.name ?? "").trim().toLowerCase();
+  // Dates have no scale to read but the years, so what the finding says of them stays. A small table was drawn without its note.
+  if (g.recipe.form === "dated" || prints(g)) return bare(svg);
+  // As the drawing prints it: with its quote marks turned, and its signs written for a page.
+  const line = esc((g.recipe.guide?.name ?? "").trim()).toLowerCase();
   const names = (t: string) => {
-    const w = t.trim().toLowerCase().replace(/[\s\d.,%]+$/, "");
+    const w = t.trim().toLowerCase().replace(/,?\s*[−+-]?[£$€]?\d.*$/, "");
     return line !== "" && w !== "" && line.includes(w);
   };
   return bare(svg).replace(/<g data-layer="(guides|finding)">([\s\S]*?)<\/g>(?=<g data-layer|<\/svg>)/g, (_, layer: string, body: string) => {
     const less = body.replace(/(<path class="gx-l gx-lead"[^>]*\/>)?((?:<text class="[^"]*gx-halo[^"]*"[^>]*>[^<]*<\/text>)+)/g, (__, lead: string | undefined, texts: string) => {
-      const stay = [...texts.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].filter((m) => names(m[1]!));
+      let named = false;
+      const stay = [...texts.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].filter((m) => (named = names(m[1]!) || (named && isValue(m[1]!))));
       return stay.length ? (lead ?? "") + stay.map((m) => m[0]).join("") : "";
     });
     return `<g data-layer="${layer}">${less}</g>`;

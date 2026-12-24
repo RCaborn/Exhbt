@@ -430,7 +430,7 @@ test("the search for the readings behind the copied numbers, and what it must no
         all.push((v.user + v.system) / 1000);
       }
     all.sort((a, b) => a - b);
-    is("a search of 5,000 rows looks at no more than 999 million", Math.max(...looked) <= 999, looked.map((q) => q.toFixed(2)).join(", "));
+    is("a search of 5,000 rows looks at no more than 10 million", Math.max(...looked) <= 10, looked.map((q) => q.toFixed(2)).join(", "));
     // A search with much to look at: the clock ends it once the least is done, and the work itself ends it where the clock stands still.
     let c = randomCopied(r, t, "range");
     for (let k = 0; k < 60 && !(c && hunt(c, m, 1e9).work > 1.4 * WORK.least); k++) c = randomCopied(r, t, "range");

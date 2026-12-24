@@ -327,6 +327,9 @@ function scaled(s: Scene, g: Graph, o: Parts, last: number, share: (c: Cell) => 
   };
 }
 
+/** With no words, how much room is left over each group's circles, where the tile writes its name: in steps from circle to circle, and never less than a line of type at the size a tile is drawn before it is fitted. */
+const UNDER = 1.25,
+  NAMED = 32;
 /** A small whole drawn one by one: each case is a dot, filled if it counts and open if not. */
 function singly(s: Scene, g: Graph, o: Parts) {
   const r = g.r,
@@ -384,6 +387,17 @@ function singly(s: Scene, g: Graph, o: Parts) {
         least = Math.min(...fit.map(lone));
       return fit.find((k) => lone(k) === least) ?? Math.max(10, Math.min(50, Math.floor(w / (phone ? 11.5 : 12.5) / 5) * 5));
     };
+  // With no words the circles have the whole tile. Each group stands on one line where that leaves its circles large enough, and else in lines of the length that brings them out largest, with no one or two on a line of their own.
+  const fullest = (w: number, h: number) => {
+    const size1 = (k: number) => {
+        const n = rows.reduce((a, c) => a + Math.ceil(c.b / k), 0);
+        return Math.min(w / spanOf(k), h / (n + UNDER * rows.length), (h - NAMED * rows.length) / n);
+      },
+      best = [5, 10, 15, 20, 25, 30, 40, 50]
+        .filter((k) => k < most && rows.every((c) => c.b <= k || c.b % k === 0 || c.b % k > 2))
+        .reduce((a, k) => (size1(k) > size1(a) ? k : a), most);
+    return size1(most) >= 0.6 * size1(best) ? most : best;
+  };
   // A handful of people in two or three rows is the whole finding, so on a wide page each one is drawn larger.
   const side =
       !s.words ||
@@ -391,7 +405,7 @@ function singly(s: Scene, g: Graph, o: Parts) {
       (!lined && widest <= room && (s.w - nameW - endW) / Math.min(most, perOf(s.w - nameW - endW)) >= 17),
     left = side ? (s.words ? nameW : 0) : 0,
     avail = s.w - left - (lined && !side ? EDGE : endW),
-    per = Math.min(most, perOf(avail)),
+    per = Math.min(most, s.words || !s.tall ? perOf(avail) : fullest(avail, s.tall)),
     roomy = s.words && !phone && most <= 12 && rows.length <= 3,
     step = Math.min(phone ? 28 : roomy ? 40 : 30, avail / spanOf(per)),
     dot = Math.min(step * (roomy ? 0.3 : 0.32), roomy ? 12 : 9),
@@ -461,7 +475,7 @@ function singly(s: Scene, g: Graph, o: Parts) {
       base = over ? foot - tag * LEAD + tag * 0.97 - h * 0.97 : mid - h * 0.62;
     s.write(hot(c.x) ? "finding" : "marks", [{ text: large(c), size: h, weight: face(c) }], numX, base, "end");
     s.write("marks", [{ text: rest(c), tone: "muted" }], numX + 6, base + h * 0.97 - tag * 0.97);
-    y += high + (phone ? 12 : 14);
+    y += high + (s.words ? (phone ? 12 : 14) : Math.max(NAMED, step * UNDER));
     // Under the last dot that counts, or, where that has a line of dots below it, under the first dot of the last line.
     // Where the row runs on to a second line no one dot is what the words are about, so they stand under the row with no line to it.
     if (o.stands === c && o.note && s.words && n > 1) {
