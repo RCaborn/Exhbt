@@ -41,7 +41,7 @@ export function OfferView({ data, page, around, on }: OfferProps) {
       <Card padding={0} className="pe-offer" role="region" aria-label={R.offerName}>
         <span className="pe-offer-fan">
           {fanOf(looks).map((t) => (
-            <ThemeSwatch key={t.id} theme={t} id={on ? "pe-offer" : "pe-offer-still"} />
+            <ThemeSwatch key={t.id} theme={t} id={on ? "offer-live" : "offer-still"} />
           ))}
         </span>
         <p className="pe-offer-words">

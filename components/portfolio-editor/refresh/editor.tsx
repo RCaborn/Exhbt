@@ -16,7 +16,7 @@ import { fetchOffer, Waiting } from "./offer-lazy";
 
 const fetchParts = () => again(() => import("./parts"));
 const none = () => () => null;
-const OfferPart = dynamic(() => fetchParts().then((m) => m.Offer, none), { ssr: false, loading: Waiting });
+const OfferPart = dynamic(() => fetchParts().then((m) => m.Offer, none), { ssr: false, loading: () => <Waiting /> });
 const LinesPart = dynamic(() => fetchParts().then((m) => m.RefreshLines, none), { ssr: false, loading: () => null });
 
 /** The offer, under the bar (./Offer.tsx). */
