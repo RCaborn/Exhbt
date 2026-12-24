@@ -37,5 +37,20 @@ const shown = (d: Drawn) => (d.show === "none" ? undefined : d[d.show]);
   const d = await draw({ "report.md": report }, a), g = shown(d), v = g?.data?.cols.find((c) => c.type === "number")?.v; is("days between two dates are the table's own, one to a row", JSON.stringify(v) === "[0,9,16,16,7]", [v, d.misses]); is("and nobody is asked which number is right", !d.questions.some((q) => /Which number/.test(q)), d.questions);
 }
 
+/* ---- M9: a dated event that is picked out says what it did ---- */
+{
+  const essay = "Why did the town get its tramway in 1903? The harbour strike of May 1889 emptied the horse buses. In 1894 the council bought the power station, which gave it cheap current. A trial line opened in 1899. The Tramways Order passed in June 1901, and the first tram ran in 1903.\n", list = rows([["Harbour strike", "May 1889"], ["Council buys the power station", "1894"], ["Trial line opens", "1899"], ["Tramways Order", "June 1901"], ["First tram runs", "1903"]]);
+  const a = { kind: "dates", measure: "Date of each event", rows: list, rowIs: "event", rowsAre: "events", strong: ["Council buys the power station"], title: "Cheap power came years before the first tram" };
+  const told = await draw({ "essay.md": essay }, { ...a, rows: list.map((r) => (r.name.startsWith("Council") ? { ...r, values: ["1894", "gave it cheap current"] } : r)) }); is("the few words of the event are printed with it", /Gave it cheap current/.test(told.text), [told.text, told.misses]); is("and nothing is asked", !told.first, told.questions);
+  const bare = await draw({ "essay.md": essay }, a); is("with no such words the graph waits, and asks", /What did .*Council buys/.test(bare.first ?? ""), [bare.first, bare.questions]);
+  const made = await draw({ "essay.md": essay }, { ...a, rows: list.map((r) => (r.name.startsWith("Council") ? { ...r, values: ["1894", "bankrupted the gasworks"] } : r)) }); is("words the write-up hasn't got are left out", !/bankrupted/i.test(made.text) && !!made.first, made.text);
+  const named = await draw({ "essay.md": essay }, { ...a, title: "The power station made trams cheap; the Order made them legal" }); is("a title that says it is enough", /Made trams cheap/.test(named.text) && !named.first, [named.text, named.first]);
+}
+{
+  const law = "Seat belts and their rules\n\nI coded eight rules by whether each gave drivers more or less choice.\n\n| Year | Rule | Choice |\n|---|---|---|\n| 1931 | Road Code | Less |\n| 1944 | Blackout Order | More |\n| 1957 | Lamps Act | More |\n| 1968 | Belts Fitted Act | Less |\n| 1983 | Belts Worn Act | Less |\n| 1991 | Rear Belts Act | Less |\n| 2003 | Phones Act | Less |\n| 2006 | Child Seats Act | Less |\n", l = [["Road Code", "1931", "less"], ["Blackout Order", "1944", "more"], ["Lamps Act", "1957", "more"], ["Belts Fitted Act", "1968", "less"], ["Belts Worn Act", "1983", "less"], ["Rear Belts Act", "1991", "less"], ["Phones Act", "2003", "less"], ["Child Seats Act", "2006", "less"]];
+  const d = await draw({ "law.md": law }, { kind: "dates", measure: "Year of each rule", rows: l.map(([n, y, c]) => ({ name: `${n}, ${c}`, values: [y!] })), rowIs: "rule", rowsAre: "rules", strong: ["Belts Fitted Act, less"], title: "Every rule since 1968 has taken choice away" }), g = shown(d);
+  is("a word that ends every name is a sort, and no name keeps it", /More choice/.test(d.text) && /Less choice/.test(d.text) && !/, (?:more|less)\b/.test(d.text), d.text); const hits = g ? layout(g, 720).hits : null; is("all from that year on are the dark ones", hits?.shade?.filter((s) => s === "strong").length === 5, hits?.shade);
+}
+
 void layout; void fill;
 end();

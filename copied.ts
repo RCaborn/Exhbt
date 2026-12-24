@@ -11,6 +11,7 @@ import { PLAN_LIMITS, type Cell, type Copied, type Kind, type Place } from "./pl
 import type { Source } from "./recipe";
 import type { Spot } from "./stands";
 import { sentences } from "./text";
+import { didOf, didThere, sortsOf } from "./dates";
 import { between, sharesOf } from "./between";
 import { meanings, Tracer, type Trace } from "./traced";
 import { measured, wholeUnit } from "./measure";
@@ -388,7 +389,8 @@ function dayIn(raw: string): Day | null {
 const FINE: Record<Grain, number> = { year: 0, quarter: 1, month: 2, day: 3, time: 4 };
 const sameDay = (a: Day, b: Day): boolean => { const g = FINE[a.grain] <= FINE[b.grain] ? a.grain : b.grain; return dayText(a.d, g) === dayText(b.d, g); };
 /** Dated events: each date is looked for in the write-up and the tables, in words that speak of its event. */
-function dated(a: Answer, paper: Paper, miss: (id: Miss["id"], what: string) => void, ask: Ask, done: (p: Copied | null) => Read): Read {
+function dated(a0: Answer, paper: Paper, miss: (id: Miss["id"], what: string) => void, ask: Ask, done: (p: Copied | null) => Read): Read {
+  const two = sortsOf(a0.rows.map((r) => r.name), a0.measure, a0.title, paper.text, paper.grids), called = (n: string) => two?.names.get(n) ?? n, a: Answer = two ? { ...a0, rows: a0.rows.map((r) => ({ ...r, name: called(r.name) })), strong: a0.strong.map(called), note: { ...a0.note, on: called(a0.note.on) } } : a0;
   // "It became law on 19 May 1884": what it is stands in the sentences before.
   const at: { days: Day[]; text: string; round: string }[] = [...sentences(paper.text).map((s, i, all) => ({ text: s.text, round: [s.under, ...all.slice(Math.max(0, i - 3), i + 1).map((q) => q.text)].join(" ") })), ...paper.grids.flatMap((g) => g.cells.map((r) => ({ text: r.filter(Boolean).join(" | "), round: "" })))].map(({ text, round }) => ({ text, round, days: [...text.matchAll(DATE)].flatMap((m) => { const d = dayIn(m[0]); return d ? [d] : []; }) })).filter((x) => x.days.length);
   const names = a.rows.map((r) => r.name), got = a.rows.map((r, i): Cell | null => {
@@ -402,5 +404,6 @@ function dated(a: Answer, paper: Paper, miss: (id: Miss["id"], what: string) => 
   });
   const kept = got.filter(Boolean).length; if (kept < 3 || kept < a.rows.length * 0.5) { miss("shape", "Too few of the dates are in the source."); return done(null); }
   const on = a.note.text ? match(a.note.on, names, names) : -1, strong = [...new Set(a.strong.map((s) => match(s, names, names)).filter((k) => k >= 0).map((k) => names[k]!))].slice(0, 2);
-  return done({ kind: "dates", measure: a.measure || "Date", across: [], rows: names.map((name, i) => ({ name, cells: [got[i]!] })).filter((r) => r.cells[0]), rowIs: a.rowIs, rowsAre: a.rowsAre || (a.rowIs ? plural(a.rowIs) : ""), strong, title: cap(a.title), ...(a.note.text ? { note: { text: a.note.text, on: on >= 0 ? names[on]! : "" } } : {}), ...(a.tested ? { tested: a.tested } : {}), from: { kind: "typed", file: written1(paper) }, leftOut: [] });
+  const did = a.rows.map((r, i) => { const own = r.values.slice(1).find((v) => v && !dayIn(v)) ?? "", d = didOf(own, `${paper.text} ${a.title}`); if (d.why) miss("note", `${r.name}: ${d.why}.`); return d.did ?? (strong.includes(r.name) && !two ? didThere(r.name, got[i]?.text ?? "", names.filter((_, k) => k !== i), a.title) : undefined); }), untold = two ? [] : strong.filter((n) => got[names.indexOf(n)] && !did[names.indexOf(n)]);
+  return done({ kind: "dates", measure: a.measure || "Date", across: [], ...(two ? { sorts: two.sorts } : {}), ...(untold.length ? { untold } : {}), rows: names.map((name, i) => ({ name, cells: [got[i]!], ...(did[i] ? { did: did[i]! } : {}), ...(two ? { sort: two.of.get(name)! } : {}) })).filter((r) => r.cells[0]), rowIs: a.rowIs, rowsAre: a.rowsAre || (a.rowIs ? plural(a.rowIs) : ""), strong, title: cap(a.title), ...(a.note.text ? { note: { text: a.note.text, on: on >= 0 ? names[on]! : "" } } : {}), ...(a.tested ? { tested: a.tested } : {}), from: { kind: "typed", file: written1(paper) }, leftOut: [] });
 }

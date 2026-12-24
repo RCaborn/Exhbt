@@ -1,3 +1,4 @@
+import { swing } from "./swing";
 import type { Fact, PlotData, Recipe } from "../recipe";
 import { PLOT_LIMITS } from "../recipe";
 import { fronted, noteWhole, saidTwice } from "./kit";
@@ -90,6 +91,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     else if (r.form === "shares") shares(s, G);
     else if (r.form === "spreads") spreads(s, G);
     else if (isSided(r)) sided(s, G);
+    else if (r.form === "dated" && r.by && G.col(r.by)?.levels?.length === 2 && G.label(0)) swing(s, G);
     else strips(s, G);
     return s;
   };
@@ -199,7 +201,7 @@ export function table(g: Checked): string {
 /** A timeline is its dates: each event with its own, first to last. A long one says how many there are, and its ends. */
 function dateTable(G: Graph, cap: string, data: PlotData): string {
   const r = G.r, c = G.col(r.x), v = c?.v ?? [], by = data.cols.find((q) => q.name === r.by), is = v.flatMap((d, i) => (d === null ? [] : [i])).sort((a, b) => v[a]! - v[b]! || a - b), show = dateShow(is.map((i) => v[i]!)), on = (i: number) => c?.say?.[i] || date(v[i]!, show), kind = (i: number) => { const k = by?.v?.[i]; return typeof k === "number" ? G.called(by!.levels?.[k] ?? "", r.by) : ""; };
-  const one = r.names.row ? r.names.row.charAt(0).toUpperCase() + r.names.row.slice(1) : "Row", row = (name: string, text: string) => `<tr><th scope="row">${esc(name)}</th><td>${esc(text)}</td></tr>`, lines = is.length <= 60 ? is.map((i, k) => row(G.label(i) || [kind(i), number(k + 1)].filter(Boolean).join(" "), on(i))) : [row(r.names.rows ?? "Rows", number(is.length)), row("First", on(is[0]!)), row("Last", on(is.at(-1)!))];
+  const one = r.names.row ? r.names.row.charAt(0).toUpperCase() + r.names.row.slice(1) : "Row", row = (name: string, text: string) => `<tr><th scope="row">${esc(name)}</th><td>${esc(text)}</td></tr>`, told = G.label(0) && (by || is.some((i) => G.did(i))), lines = is.length <= 60 ? is.map((i, k) => row(G.label(i) || [kind(i), number(k + 1)].filter(Boolean).join(" "), told ? [on(i), G.did(i) || kind(i)].filter(Boolean).join(", ") : on(i))) : [row(r.names.rows ?? "Rows", number(is.length)), row("First", on(is[0]!)), row("Last", on(is.at(-1)!))];
   return `<table>${cap}<thead><tr><th scope="col">${esc(one)}</th><th scope="col">${esc(G.name(r.x) || "Date")}</th></tr></thead><tbody>${lines.join("")}${r.facts.map((f) => row(factSaid(G, f, data), `${f.text}${f.of ? ` of ${number(f.of)}` : ""}`)).join("")}</tbody></table>`;
 }
 /** A few rows are the numbers: each is printed, and a wide table keeps its own shape. */

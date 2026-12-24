@@ -111,7 +111,8 @@ function built(p: Copied): Laid {
   const scaled = (c: Column[], name: string) => (u && c.every((q) => !q.unit) && !new RegExp(`(^|[^A-Za-z])${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z])`).test(name) ? `${name}, ${u}` : name);
   if (p.kind === "dates") {
     const [by, x] = callable([who, M], names) as [string, string];
-    return { recipe: base({ form: "dated", x, y: [], names: { [x]: M } }), data: { rows: names.length, cols: [{ name: by, type: "label", text: names }, { name: x, type: "date", v: at(0).map((c) => c?.v ?? null), say: at(0).map((c) => c?.text ?? "") }] }, where: (s) => `${by} = ${names[s.i]}`, col: () => x, by };
+    const kind = p.sorts ? callable(["What it did"], [...names, ...p.sorts, by, x])[0]! : "", did = p.rows.some((r) => r.did) ? [{ name: "What it did", type: "label" as const, text: p.rows.map((r) => r.did ?? "") }] : [];
+    return { recipe: base({ form: "dated", x, y: [], ...(kind ? { by: kind } : {}), names: { [x]: M } }), data: { rows: names.length, cols: [{ name: by, type: "label", text: names }, ...did, ...(p.sorts ? [{ name: kind, type: "group" as const, levels: [...p.sorts], v: p.rows.map((r) => r.sort ?? null) }] : []), { name: x, type: "date", v: at(0).map((c) => c?.v ?? null), say: at(0).map((c) => c?.text ?? "") }] }, where: (s) => `${by} = ${names[s.i]}`, col: () => x, by };
   }
   if (p.kind === "shares") {
     const [by, a, b] = callable([who, across[0] ?? "Part", across[1] ?? "Whole"], names) as [string, string, string];

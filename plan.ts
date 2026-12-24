@@ -112,7 +112,12 @@ export type Copied = {
   across: { name: string; at?: number }[];
   acrossName?: string;
   acrossUnit?: string;
-  rows: { name: string; cells: (Cell | null)[] }[];
+  /** For dates, `did` is what the event did, in at most five words, and `sort` says which of `sorts` it is. */
+  rows: { name: string; cells: (Cell | null)[]; did?: string; sort?: 0 | 1 }[];
+  /** For dates of two sorts, "More protection" and "Less protection": the one that stands up first. */
+  sorts?: [string, string];
+  /** Dated events picked out with nothing said of what they did: the person is asked. */
+  untold?: string[];
   rowIs: string;
   rowsAre: string;
   strong: string[];

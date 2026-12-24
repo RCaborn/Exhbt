@@ -86,6 +86,7 @@ function gapped(p: Copied, wrong: Ask["numbers"]): Copied | null {
 
 const short = (s: string, most = 40): string => (s.length <= most ? s : `${s.slice(0, most - 1).replace(/[\s,;]+\S*$/, "")}\u2026`), where = (row: string, at?: string): string => `${short(row)}${at ? `, ${short(at, 24)}` : ""}`;
 const wrongAsked = (w: Ask["numbers"][number]): string => `Which number is right for ${where(w.row, w.at)}? We read ${short(w.text, 20)}, ${w.moved ? (w.under ? `which your files give for ${short(w.under)}` : "which your files give for something else") : "which isn't in your files"}.`;
+const didAsk = (names: string[]): string => `What did ${names.map((n) => `\u201c${short(n)}\u201d`).join(" and ")} change? A few words for ${names.length > 1 ? "each" : "it"} will do.`;
 /** The one question when nothing can be drawn. */
 export const FOUND_ASK = "What did you find, in one sentence with its number?";
 
@@ -230,7 +231,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   const lost = flat && every ? safe(misses, "the title's numbers", () => unseen(every, flat), null) : null; if (lost) misses.push({ id: "show", what: `the title gives ${lost}, and only the rows print it` });
   const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title, look?.shown, look?.tested).asks, undefined) : undefined;
   // Our own doubt is asked about. A title of code's own isn't what they found.
-  const top = line ?? every, ours = !top || rows?.recipe.origin === "code" || /^Your write-up says the gap/.test(doubted ?? "") ? undefined : ownDoubt(top), first = doubted ?? ours;
+  const top = line ?? every, /* A date alone says nothing of why it was picked out. */ did = p.untold?.length ? didAsk(p.untold) : undefined, ours = !top || rows?.recipe.origin === "code" || /^Your write-up says the gap/.test(doubted ?? "") ? undefined : ownDoubt(top), first = doubted ?? did ?? ours;
   // Until the title says it, both pictures do: our sum's doubt, the line's about the test, and one that only a sentence of the write-up has.
   const loose = !!top?.recipe.unclear || [top, flat].some((g) => { const t = g && fill(g.recipe.title, g.recipe), line = g?.recipe.tested ?? ""; return !!t && !!safe(misses, "the write-up's doubt", () => couldBeChance(line, t, p!) || !!doubtThere(t, line, p!, material.sentences), false); }), told1 = <T extends Checked | undefined>(g: T): T => (g && warned(g, loose)) as T;
   // A name the files don't have, and the look says is a fair one: nobody needs to be asked.
@@ -238,6 +239,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     ...(r.ask?.numbers ?? []).map((w) => ({ at: where(w.row, w.at), q: wrongAsked(w) })),
     // Nothing bears the title out, so the page waits for the person's word.
     ...(doubted ? [{ at: "", q: doubted }] : []),
+    ...(did ? [{ at: "what it did", q: did }] : []),
     ...(ours ? [{ at: doubted ? "the gap" : "", q: ours }] : []),
     ...(b?.miss ? [{ at: where(p.rows[b.miss.row]!.name, p.across.length > 1 ? p.across[b.miss.col]?.name : undefined), q: safe(misses, "the question", () => asks(b, p!, material), null) }] : []),
     ...(r.doubt?.differs ?? []).map((x) => ({ at: where(x.row, x.at), q: `Your write-up gives ${short(x.wrote, 20)} for ${where(x.row, x.at)}, and your table has ${short(x.there, 20)}. Which is right?` })),
