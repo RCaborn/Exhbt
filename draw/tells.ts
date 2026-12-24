@@ -12,9 +12,11 @@ import { saysNumber, SPOKEN } from "./text";
 const alike = (a: Word, b: Word): boolean => (a.n !== undefined || b.n !== undefined ? a.n === b.n : sameWord(a, b) >= 0.85);
 /** Held against: "less than the netting", "compared with last year", "but not the Wick". What follows is no subject. */
 const AGAINST = /\b(?:than|against|versus|vs\.?|unlike|compared (?:with|to)|(?:instead|ahead) of|not)\s+(?:(?:to|in|on|at|for|by|with|the|a|an|our|my|its|their|those|other)\s+){0,3}$/i;
-/** Which of these lines the title names, each by a word that no other of them has: `first` is the one it names first, -1 where it names none, and `about` says of each whether it is more than what another is held against. Of two lines where only that one is named, the other is meant. */
-export function namedLines(title: string, names: readonly string[]): { first: number; about: boolean[] } {
-  const toks = [...title.matchAll(/\d[\d,]*(?:\.\d+)?|[\p{L}]+(?:['\u2019](?!s\b)[\p{L}]+)?/gu)].map((m) => ({ at: m.index, w: wordsOf(m[0]) })), W = names.map((n) => wordsOf(n).filter((w) => !w.small));
+/** "Other", "All others", "The rest", "Total": a row called that is named by nothing a title says, as "every other snack" and "all year" are about something else. */
+export const general = (name: string): boolean => /^(?:(?:the|all|both|of|and|others?|everything|everyone|else|rest|none|totals?)\b[\s,()/]*)+$/i.test(name.trim());
+/** Which of these lines the title names, each by a word that no other of them has: `first` is the one it names first, -1 where it names none, and `about` says of each whether it is more than what another is held against. Of two lines where only that one is named, the other is meant. `sure` are the ones the answer itself picks out: only of those may a word like "other" or "all" be the name. */
+export function namedLines(title: string, names: readonly string[], sure: readonly string[] = []): { first: number; about: boolean[] } {
+  const toks = [...title.matchAll(/\d[\d,]*(?:\.\d+)?|[\p{L}]+(?:['\u2019](?!s\b)[\p{L}]+)?/gu)].map((m) => ({ at: m.index, w: wordsOf(m[0]) })), W = names.map((n) => (general(n) && !sure.includes(n) ? [] : wordsOf(n).filter((w) => !w.small)));
   const at = W.map((mine, k): number[] => {
     const own = mine.filter((w) => !W.some((l, j) => j !== k && l.some((q) => alike(q, w)))), word = mine.find((w) => w.n === undefined);
     // "Day 1" is named by "day 1", and never by a 1 that counts something else.
@@ -23,7 +25,12 @@ export function namedLines(title: string, names: readonly string[]): { first: nu
     return toks.flatMap((t, i) => (hit[i] && !hit[i - 1] ? [t.at] : []));
   });
   const free = at.map((l) => l.find((i) => !AGAINST.test(title.slice(0, i))) ?? Infinity), first = Math.min(...free), about = free.map((i) => i < Infinity); if (first < Infinity) return { first: free.indexOf(first), about };
-  const rest = at.flatMap((l, k) => (l.length ? [] : [k])); return { first: names.length === 2 && rest.length === 1 ? rest[0]! : -1, about };
+  const rest = at.flatMap((l, k) => (l.length || general(names[k]!) && !sure.includes(names[k]!) ? [] : [k])); return { first: names.length === 2 && rest.length === 1 ? rest[0]! : -1, about };
+}
+
+/** Which of two lines the finding is about: the one the answer picks out, or, where it picks none or both, the one the title names first, or the one with the note. -1 where nothing says: then neither is the story. Both pictures of a project ask here, so they never pick different ones. */
+export function leadLine(title: string, names: readonly string[], strong: readonly string[], on?: string): number {
+  const own = names.flatMap((n, k) => (strong.includes(n) ? [k] : [])); if (own.length === 1) return own[0]!; const { first } = namedLines(title, names, strong); return first >= 0 ? first : on ? names.indexOf(on) : -1;
 }
 
 /* ---------------- how a line went ---------------- */

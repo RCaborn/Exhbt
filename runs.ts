@@ -1,5 +1,6 @@
 import { apart, behind } from "./behind";
 import { denied, othersOf } from "./denies";
+import { leadLine } from "./draw/tells";
 import { date, dateShow, number } from "./draw/text";
 import { inUnit, named } from "./likeness";
 import { headingUnit, isGap, isUnit, monthOf, normaliseUnit, parseDay, plainName, squash } from "./num";
@@ -214,10 +215,9 @@ const listed = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} an
 function stepWord(kind: string, name: string): string {
   const k = kind.toLowerCase(), w = lower(name).split(/[^a-z]+/).find((x) => COUNT.test(x)); if (/^(?:month|day|week|year|quarter|half term|term|session|round|lap|visit|stage|phase|wave|season|version|draft|iteration)$/.test(k)) return k; return w && /^(?:day|week|month|year|quarter|term|session|lesson|round|lap|visit|stage|phase|wave|season|epoch|version|draft|attempt|cycle|chapter|step)s?$/.test(w) ? w.replace(/s$/, "") : k === "date" ? "date" : "point";
 }
-/** Which line is drawn strong. Two lines cross, so one of them always is: the one with the note, or the one the title names first. */
+/** Which line is drawn strong: the answer's own, the one the title names first, or the one with the note. Where nothing says, neither. */
 function led(p: Copied, L: Lined, whose: string[]): string[] {
-  const own = L.down ? [] : p.strong; if (own.length === 1 || whose.length !== 2) return own.length < whose.length ? own : []; const on = L.down ? p.note?.at : p.note?.on; if (on && whose.includes(on)) return [on];
-  const f = fieldOf(p), e = f ? masked(f, p.title).ents.find((x) => x.of === (L.down ? "pt" : "row") && x.ks.length === 1) : undefined; return [whose[e?.ks[0] ?? 0] ?? whose[0]!];
+  const own = L.down ? [] : p.strong; if (own.length === 1 || whose.length !== 2) return own.length < whose.length ? own : []; const k = leadLine(p.title, whose, own, L.down ? p.note?.at : p.note?.on); return k < 0 ? [] : [whose[k]!];
 }
 function planned(p: Copied, L: Lined, l: Lines, m: Material): Run {
   const given = new Set(l.at), part = whole(l, m), sorted = l.labels.map((_, j) => j).filter((j) => given.has(j) || !part.has(j)).sort((a, b) => l.q.at[a]! - l.q.at[b]!), some = (j: number) => given.has(j) || l.v.some((r) => r[j] !== null && r[j] !== undefined), /* A step with nothing in it breaks the line. Before the first reading and after the last there is no line to break. */ order = sorted.slice(sorted.findIndex(some), sorted.findLastIndex(some) + 1), to = new Map(order.map((j, k) => [j, k]));

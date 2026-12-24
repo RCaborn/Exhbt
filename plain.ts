@@ -2,7 +2,7 @@ import { alike, speaksOf } from "./alike";
 import { othersOf } from "./denies";
 import type { Checked } from "./draw";
 import { bared, unit as withUnit } from "./draw/text";
-import { tellsOne } from "./draw/tells";
+import { general, leadLine, tellsOne } from "./draw/tells";
 import { coded, footnotes } from "./foot";
 import { noted, ownTitle, spotOf, testedLine, titled } from "./headline";
 import { cap, inside, laid, lengthText, list, printed, type Spot } from "./laid";
@@ -27,10 +27,12 @@ export { recounted } from "./recount";
  */
 export function plain(p: Copied, paper?: Paper, look?: Looked | null, /** On a run with every step of the file in it, the cells that were copied: those are marked and printed, and no others. */ given?: Spot[]): Checked {
   const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper, given), head = titled(p, slots, paper, others, look?.title, look?.shown, look?.tested), named = [...slots.used], own = head.title === null, tried = noted(p, slots, others, paper, look?.note), note: typeof tried = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss, gap: tried.gap } : tried, tested = testedLine(p, slots, paper, look?.tested), said = [...p.leftOut, ...gaps(p, paper?.text), ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []), ...reading(p)];
-  const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)], /* Which rows the finding is about is known, whatever became of the title. */ strong = /* Two lines over a run may cross, so one of them always leads. */ given && p.rows.length === 2 ? [...p.strong] : strongOf(p, head.title ?? "") , past = strong.length ? null : onlyPast(p, head.title === null ? "" : p.title); if (past) strong.push(...past.names);
+  const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)], /* Which rows the finding is about is known, whatever became of the title. */ strong = given && p.rows.length === 2 ? [...p.strong] : strongOf(p, head.title ?? ""), past = strong.length ? null : onlyPast(p, head.title === null ? "" : p.title); if (past) strong.push(...past.names);
   recipe.title = head.title ?? ownTitle(p, paper); if (note.text) recipe.note = note.text; if (note.gap) recipe.gap = note.gap; if (tested.text) recipe.tested = tested.text;
   const at = note.text ? spotOf(p) : null; if (at) recipe.noteOn = g.where(at, true);
-  if (strong.length > 1) recipe.strongs = strong; else if (strong.length) recipe.strong = strong[0]!; else if (p.rows.length > 1) recipe.strong = "";
+  // On a graph of lines the first of them is the dark one: the answer's own, whoever else the title names, or else the title's. Of two lines where nothing picks one, neither is the story.
+  const of = p.rows.map((r) => r.name), two = strong.length > 1 ? strong : p.kind === "lines" && !strong.length && of.length === 2 && (p.strong.length === 1 || head.title === null || leadLine(p.title, of, p.strong, p.note?.on) < 0) ? of : null, first = two && p.kind === "lines" ? two[leadLine(p.title, two, p.strong, p.note?.on)] ?? two[0]! : null;
+  if (two) recipe.strongs = first ? [first, ...two.filter((n) => n !== first)] : two; else if (strong.length) recipe.strong = strong[0]!; else if (p.rows.length > 1) recipe.strong = "";
   // The one row the finding is about has its number picked out; on a line, at the point the note or the title speaks of.
   const row = strong.length === 1 ? p.rows.findIndex((r) => r.name === strong[0]) : p.rows.length === 1 ? 0 : at && !strong.length ? at.i : -1, told = (s: Spot) => !given || given.some((q) => q.i === s.i && q.j === s.j), mine = named.filter((s) => s.i === row), /* A note on the way down takes nothing from where the line ends up. */ past1 = p.kind === "lines" && p.rows.length === 1 && at && !mine.some((s) => s.j === at.j) && (mine.length || oneWay(p.rows[0]!.cells) || head.title !== null && toldWhole(p, p.title, !!recipe.flip, !!past)), /* "Broke even in week seven", with a note about week four: the title's step is the one picked out. */ step1 = p.kind === "lines" && p.rows.length === 1 && !mine.length && head.title !== null ? stepNamed(p, p.title) : null, lead = row < 0 || p.kind === "shares" || p.kind === "dates" ? null : step1 !== null && step1 !== at?.j && told({ i: 0, j: step1 }) ? { i: 0, j: step1 } : past1 ? mine.at(-1) ?? given?.findLast((s) => s.i === 0) ?? { i: 0, j: p.rows[0]!.cells.findLastIndex(Boolean) } : at && at.i === row && told(at) ? at : slots.used.findLast((s) => s.i === row && told(s)) ?? given?.findLast((s) => s.i === row) ?? { i: row, j: past ? past.j : p.rows[row]!.cells.findLastIndex(Boolean) };
   if (lead && p.rows[lead.i]!.cells[lead.j]) recipe.mark = slots.fact(lead);
@@ -56,7 +58,7 @@ function namedIn(p: Copied, text: string): string[] {
     // "Answering in six lessons" counts the lessons. It isn't the row called "6 or more answers".
     const next = /^\s+[A-Za-z]/.test(text.slice(e.end)) ? wordsOf(text.slice(e.end))[0] : undefined, whole = plain1(text.slice(e.at, e.end)), counts = !!next && !next.small && next.n === undefined && /^\d/.test(whole.at(-1) ?? "") && e.ks.every((k) => !wordsOf(p.rows[k]!.name).some((w) => w.w === next.w));
     const t = counts ? whole.slice(0, -1) : whole, before = wordsOf(text.slice(0, e.at)).at(-1), loose = !!before && !before.small && /[A-Za-z]\s+$/.test(text.slice(0, e.at));
-    for (const k of e.ks) { const n = plain1(p.rows[k]!.name), both = n.filter((w) => t.includes(w)); if (both.length > 1 || both.length && (both.includes(n[0]!) || n.length === 1 || !loose)) out.add(k); }
+    for (const k of e.ks) { if (general(p.rows[k]!.name) && !p.strong.includes(p.rows[k]!.name)) continue; const n = plain1(p.rows[k]!.name), both = n.filter((w) => t.includes(w)); if (both.length > 1 || both.length && (both.includes(n[0]!) || n.length === 1 || !loose)) out.add(k); }
   }
   return [...out].map((k) => p.rows[k]!.name);
 }

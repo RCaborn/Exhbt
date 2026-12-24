@@ -12,15 +12,17 @@ const none = { table: "", form: "", x: "", y: [], by: "", groups: [], mark: "" }
 
 /* ---------------- a small project, and its pictures as a reader sees them ---------------- */
 type Case = { title: string; measure: string; steps: string[]; across?: string; rowIs?: string; rows: Record<string, string>; strong?: string[]; note?: [text: string, on: string, at: string]; tested?: string; limit?: any; more?: string;
-  /** The steps the answer copied, by their places: the file has them all, so the second picture is a run. */ copied?: number[]; /** The table has a row for each line, and this in its corner. */ corner?: string; /** The answer has no name for the steps. */ unnamed?: boolean };
+  /** The steps the answer copied, by their places: the file has them all, so the second picture is a run. */ copied?: number[]; /** The file has eight readings behind every number, so the second picture is lines over their readings. */ readings?: boolean; /** The table has a row for each line, and this in its corner. */ corner?: string; /** The answer has no name for the steps. */ unnamed?: boolean };
 type Two = { plain: Checked; every?: Checked };
 async function made(o: Case): Promise<Two> {
   const rowIs = o.rowIs ?? "place", rows = Object.entries(o.rows).map(([name, v]) => ({ name, values: v.split(" ").map((x) => (x === "-" ? "" : x)) })), head = o.across ?? "Week", bar = (n: number) => `|${"---|".repeat(n)}`;
   const table = o.corner !== undefined ? `| ${[o.corner, ...o.steps].join(" | ")} |\n${bar(o.steps.length + 1)}\n${rows.map((r) => `| ${[r.name, ...r.values].join(" | ")} |`).join("\n")}` : `| ${[head, ...rows.map((r) => (rows.length > 1 ? r.name : o.measure))].join(" | ")} |\n${bar(rows.length + 1)}\n${o.steps.map((t, j) => `| ${[t, ...rows.map((r) => r.values[j])].join(" | ")} |`).join("\n")}`;
   const doc = `# What I found\n\n${o.more ?? "I took every number myself and checked each one twice."}\n\n${table}\n\nThe table gives ${o.measure} by ${head}, for each ${rowIs}.\n\n${o.title}.${o.note ? ` ${o.note[0]}.` : ""}${o.tested ? ` ${o.tested}.` : ""}\n`;
-  const { paper } = await planOf([file("report.md", doc)]), at = o.copied ?? o.steps.map((_, j) => j);
+  const at = o.copied ?? o.steps.map((_, j) => j), files = [file("report.md", o.copied ? doc.replace(table, `| ${[head, ...rows.map((r) => (rows.length > 1 ? r.name : o.measure))].join(" | ")} |\n${bar(rows.length + 1)}\n${at.map((j) => `| ${[o.steps[j], ...rows.map((r) => r.values[j])].join(" | ")} |`).join("\n")}`) : doc), ...(o.copied ? [file("notes.csv", [[head, ...rows.map((r) => (rows.length > 1 ? r.name : o.measure.replace(/,/g, "")))], ...o.steps.map((t, j) => [t, ...rows.map((r) => r.values[j]!)])].map((l) => l.join(",")).join("\n"))] : [])];
+  if (o.readings) files.push(file("readings.csv", [[head, rowIs, o.measure.replace(/,.*/, "")].join(","), ...o.steps.flatMap((t, j) => rows.flatMap((r) => [-3, -2, -1, 0, 0, 1, 2, 3].map((d) => [t, r.name, Number(r.values[j]) + d].join(","))))].join("\n")));
+  const { paper } = await planOf(files);
   const d = graphOf(paper.m, paper, { kind: "lines", rowIs, rowsAre: `${rowIs}s`, across: at.map((j) => o.steps[j]!), acrossName: o.unnamed ? "" : head, strong: o.strong ?? [], limit: o.limit ?? { value: "", name: "", on: "" }, note: o.note ? { text: o.note[0], on: o.note[1], at: o.note[2] } : { text: "", on: "", at: "" }, tested: o.tested ?? "", file: none, measure: o.measure, title: o.title, rows: rows.map((r) => ({ name: r.name, values: at.map((j) => r.values[j]!) })) });
-  if (!d.plain) throw new Error(`no graph: ${o.title} ${JSON.stringify({ ...d, plain: undefined }).slice(0, 900)}`); if (o.copied && !d.every) throw new Error(`no second picture: ${o.title} ${JSON.stringify(d.misses).slice(0, 600)}`); return { plain: d.plain, ...(d.every ? { every: d.every } : {}) };
+  if (!d.plain) throw new Error(`no graph: ${o.title} ${JSON.stringify({ ...d, plain: undefined }).slice(0, 900)}`); if ((o.copied || o.readings) && !d.every) throw new Error(`no second picture: ${o.title} ${JSON.stringify(d.misses).slice(0, 600)}`); return { plain: d.plain, ...(d.every ? { every: d.every } : {}) };
 }
 type Word = { t: string; x: number; y: number; z: number; bold: boolean; large: boolean; scale: boolean };
 type Pic = { title: string; words: Word[]; lines: { shade: string; dashed: boolean; pts: [number, number][] }[]; dots: { shade: string; w: number; at: [number, number][] }[]; said: string[]; w: number; h: number; view: string; hits: ReturnType<typeof layout>["hits"]; html: string };
@@ -34,12 +36,12 @@ function seen(g: Checked, w: number): Pic {
   return { title: fill(g.recipe.title, g.recipe), words, lines, dots, said: l.said, w, h: l.height, hits: l.hits, html, view: undone(html.replace(/<details[\s\S]*?<\/details>/g, " ").replace(/<div class="gx-sr">[\s\S]*$/, " ").replace(/aria-label="[^"]*"/g, "")) };
 }
 const both = (g: Checked): [Pic, Pic] => [seen(g, 720), seen(g, 340)], all = (t: Two): Pic[] => [t.plain, ...(t.every ? [t.every] : [])].flatMap(both);
-const of = (p: Pic) => `${p.w}: ${p.words.map((q) => `${q.t}${q.large ? "*" : q.bold ? "+" : ""}`).join(" | ")} || ${p.lines.map((l) => `${l.shade}${l.dashed ? "~" : ""}`).join(",")} || ${p.said.join("; ")}`;
+const of = (p: Pic) => `${p.w}: ${p.title} : ${p.words.map((q) => `${q.t}${q.large ? "*" : q.bold ? "+" : ""}`).join(" | ")} || ${p.lines.map((l) => `${l.shade}${l.dashed ? "~" : ""}`).join(",")} || ${p.said.join("; ")}`;
 const num = (p: Pic, t: string) => p.words.find((q) => !q.scale && (q.t === t || q.t.startsWith(`${t} `) || q.t === `${t}%`));
 /** What a press reads for the marks of one shade, each once. */
 const reads = (p: Pic, shade: string) => [...new Set(p.hits!.shade.flatMap((s, k) => { const h = p.hits!.read(k); return s === shade ? [`${h.title} ${h.rows.map((r) => r.text).join(", ")}`] : []; }))];
 /** The lines drawn dark, by name. */
-const dark = (p: Pic, names: string[]) => names.filter((n) => p.lines.some((l) => l.shade === "strong") && reads(p, "strong").some((t) => t.includes(n)));
+const dark = (p: Pic, names: string[]) => { const at = p.lines.filter((l) => l.shade === "strong").flatMap((l) => l.pts), own = p.hits!.x.flatMap((x, k) => (at.some((q) => Math.abs(q[0] - x) < 0.2 && Math.abs(q[1] - p.hits!.y[k]!) < 0.2) ? [p.hits!.read(k).rows.map((r) => r.text).join(", ")] : [])); return names.filter((n) => own.some((t) => t.includes(n) && own.filter((o) => o.includes(n)).length > own.length / 2)); };
 /** The lowest number of the upright scale, or where the page says it starts. */
 const from = (p: Pic): number => { const low = Math.max(...p.words.filter((q) => q.scale).map((q) => q.y)), s = p.words.filter((q) => q.scale && q.x < p.w * 0.2 && q.y < low - 4).map((q) => Number(q.t.replace(/[^\d.\u2212-]/g, "").replace("\u2212", "-"))).filter((v) => !Number.isNaN(v)), said = /(?:scale|It) starts at (?:\u00a3)?([\d.,]+)/.exec(p.said.join(". "))?.[1]; return said ? Number(said.replace(/,/g, "")) : p.said.some((t) => /starts above zero/.test(t)) ? 0.001 : s.length > 2 ? Math.min(...s) : 0; };
 /** How much of the picture's height its steepest line takes. */
@@ -93,5 +95,61 @@ for (const [what, o, has] of [
   ["a scale from zero says nothing", { title: "Pupils read less each year", measure: "Evenings with a book, %", rowIs: "pupils", across: "Year", steps: ["7", "8", "9", "10"], rows: { Reading: "41 33 21 9" }, note: ["New library", "Reading", "8"] }, /^(?!.*scale starts).*New library/i],
   ["two lines have their upright scale", { title: "Girls read more than boys in every year", measure: "Evenings with a book, %", rowIs: "group", across: "Year", steps: ["7", "8", "9", "10"], rows: { Girls: "44 43 39 34", Boys: "38 36 33 29" }, strong: ["Girls"] }, /Girls/],
 ] as [string, Case, RegExp][]) for (const p of all(await made(o))) is(`2 must not: ${what}, at ${p.w}`, has.test(p.view), p.view);
+
+/* ---------------- 3, 4 and 5. which line is the dark one ---------------- */
+const MONTHS = ["Sep", "Oct", "Nov", "Dec", "Jan"];
+/** The last number of each line, as large as the other's or not. */
+const alike2 = (p: Pic, a: string, b: string) => { const [m, n] = [num(p, a), num(p, b)]; return !!m && !!n && m.z === n.z && m.bold === n.bold; };
+for (const [what, o, want] of [
+  ["the title names the other one first", { title: "While the pool emptied, the climbing wall kept its members", measure: "Members", rowIs: "room", across: "Month", steps: MONTHS, rows: { Pool: "88 80 71 60 52", "Climbing wall": "84 83 85 84 83" }, strong: ["Climbing wall"] }, "Climbing wall"],
+  ["the title names only the other one", { title: "Without the ferry nobody lost a day's trade", measure: "Takings, £", rowIs: "route", across: "Month", steps: MONTHS, rows: { Ferry: "910 700 540 420 380", Bridge: "870 880 905 891 902" }, strong: ["Bridge"] }, "Bridge"],
+  ["the answer picks out neither, and the title names the second of them first", { title: "Rye overtook barley by the winter", measure: "Height, mm", rowIs: "seed", across: "Month", steps: MONTHS, rows: { Barley: "20 31 40 52 61", Rye: "14 28 44 60 77" } }, "Rye"],
+  ["three lines, and the title names another before it", { title: "As the hall emptied, the library filled up", measure: "People at noon", rowIs: "room", across: "Month", steps: MONTHS, rows: { Hall: "61 50 41 30 22", Library: "20 33 41 52 63", Annexe: "30 31 29 32 30" }, strong: ["Library"] }, "Library"],
+] as [string, Case, string][]) for (const p of all(await made(o))) is(`3 must: ${what}: ${want} is dark, at ${p.w}`, dark(p, Object.keys(o.rows)).join() === want, `${dark(p, Object.keys(o.rows))} ${of(p)}`);
+for (const [what, o, not] of [
+  ["\"every other\" is no row called Other", { title: "Buses beat every other way to school all winter", measure: "Pupils", rowIs: "way", across: "Month", steps: MONTHS, rows: { Other: "30 36 31 40 33", Buses: "38 41 44 47 52", Walking: "33 29 28 22 20" } }, "Other"],
+  ["\"all year\" is no row called All", { title: "Quiet rooms were used all year", measure: "Bookings", rowIs: "room", across: "Month", steps: MONTHS, rows: { All: "80 84 79 83 88", "Quiet rooms": "41 44 45 47 52" } }, "All"],
+  ["\"the rest of the week\" is no row called The rest", { title: "Fridays stayed busier than the rest of the week", measure: "Visits", rowIs: "day", across: "Month", steps: MONTHS, rows: { "The rest": "40 41 38 44 42", Fridays: "61 60 66 63 70" } }, "The rest"],
+  ["\"none\" is no row called None", { title: "Of the feeds, bone meal beat none", measure: "Height, cm", rowIs: "feed", across: "Month", steps: MONTHS, rows: { None: "10 15 21 26 33", "Bone meal": "10 14 20 24 31" } }, "None"],
+] as [string, Case, string][]) for (const p of all(await made(o))) is(`3 must: ${what}, at ${p.w}`, !dark(p, Object.keys(o.rows)).includes(not), `${dark(p, Object.keys(o.rows))} ${of(p)}`);
+for (const [what, o, want] of [
+  ["the answer names Other itself", { title: "Other snacks caught up with crisps", measure: "Sold", rowIs: "snack", across: "Month", steps: MONTHS, rows: { Crisps: "60 58 55 51 50", Other: "20 28 35 44 49" }, strong: ["Other"] }, "Other"],
+  ["the answer and the title agree", { title: "Oak shed its leaves before beech", measure: "Leaves left, %", rowIs: "tree", across: "Month", steps: MONTHS, rows: { Beech: "98 91 70 41 12", Oak: "96 80 44 15 3" }, strong: ["Oak"] }, "Oak"],
+  ["the answer names both, and the title one of them first", { title: "Oak shed its leaves before beech", measure: "Leaves left, %", rowIs: "tree", across: "Month", steps: MONTHS, rows: { Beech: "98 91 70 41 12", Oak: "96 80 44 15 3" }, strong: ["Beech", "Oak"] }, "Oak"],
+  ["every line but one: the one held against is not the dark one", { title: "Beads lost less than the shop's gel lost", measure: "Water lost, g", rowIs: "cover", across: "Month", steps: MONTHS, rows: { "Shop's gel": "3 7 12 18 25", Beads: "2 4 6 9 11" } }, "Beads"],
+] as [string, Case, string][]) for (const p of all(await made(o))) is(`3 must not: ${what}: ${want} is dark, at ${p.w}`, dark(p, Object.keys(o.rows)).join() === want, `${dark(p, Object.keys(o.rows))} ${of(p)}`);
+
+// Nothing picks one of two: two shades, both told alike, and the same line dark in both pictures.
+const run2 = (over: Partial<Case>): Case => ({ title: "The gap in height closed over the winter", measure: "Height, cm", rowIs: "group", across: "Month", steps: ["Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"], rows: { Peas: "31 36 40 46 51 55 62", Beans: "20 27 34 42 48 54 60" }, copied: [0, 3, 6], ...over });
+for (const [what, o, a, b] of [
+  ["a gap that closed", run2({}), "62", "60"],
+  ["rose as much in the one without", run2({ title: "Takings rose as much without a new sign", measure: "Takings, £", rows: { Marlow: "410 422 431 440 446 455 463", Esk: "402 409 419 431 440 447 452" } }), "£463", "£452"],
+  ["both of them slowed", run2({ title: "Two clocks lost time all winter", measure: "Minutes slow", rowIs: "clock", rows: { Tower: "1 3 4 6 9 11 14", Station: "2 3 5 7 8 10 12" } }), "14", "12"],
+  ["both the answer's", run2({ title: "Everybody read more by the spring", measure: "Books", rowIs: "class", rows: { "Class A": "4 5 7 8 11 12 15", "Class B": "3 5 6 9 10 13 14" }, strong: ["Class A", "Class B"] }), "15", "14"],
+] as [string, Case, string, string][]) {
+  const t = await made(o), names = Object.keys(o.rows), l = all(t); is(`4 must: ${what}: both pictures choose the same line`, new Set(l.map((p) => dark(p, names).join())).size === 1 && l.length === 4, l.map((p) => dark(p, names).join()).join(" / "));
+  for (const p of l) { const n = p.words.filter((q) => names.includes(q.t)); is(`4 must: ${what}: both numbers are alike, at ${p.w}`, alike2(p, a, b), of(p)); is(`4 must: ${what}: both names are alike, at ${p.w}`, n.length === 2 && n[0]!.bold === n[1]!.bold && n[0]!.z === n[1]!.z, of(p)); is(`4 must: ${what}: two shades and no grey, at ${p.w}`, new Set(p.lines.map((q) => q.shade)).size === 2 && !p.lines.some((q) => q.shade === "quiet"), of(p)); }
+}
+// The same with every reading behind the lines, where the second of two used to lead whatever was said.
+const five = (over: Partial<Case>): Case => ({ title: "The gap in height closed over the winter", measure: "Height, cm", rowIs: "group", across: "Week", steps: ["1", "2", "3", "4", "5"], rows: { Peas: "31 36 40 46 51", Beans: "20 27 34 42 48" }, readings: true, ...over });
+for (const [what, o, want] of [
+  ["a gap that closed", five({}), "Peas"],
+  ["rose as much in the one without", five({ title: "Takings rose as much without a new sign", measure: "Takings, £", rows: { Marlow: "410 422 431 440 446", Esk: "402 409 419 431 440" } }), "Marlow"],
+  ["two that slowed", five({ title: "Two clocks lost time all winter", measure: "Minutes slow", rowIs: "clock", rows: { Tower: "11 13 14 16 19", Station: "8 9 12 15 17" } }), "Tower"],
+  ["both read more", five({ title: "Everybody read more by the winter", measure: "Books read", rowIs: "class", rows: { "Class A": "14 15 17 18 21", "Class B": "12 14 15 18 19" } }), "Class A"],
+] as [string, Case, string][]) { const l = all(await made(o)); is(`4 must: ${what}, over its readings: the same line is dark in both pictures`, l.length === 4 && l.every((p) => dark(p, Object.keys(o.rows)).join() === want), l.map((p) => dark(p, Object.keys(o.rows)).join()).join(" / ")); for (const p of l) { const n = p.words.filter((q) => Object.keys(o.rows).includes(q.t)); is(`4 must: ${what}, over its readings: both are told alike, at ${p.w}`, n.length === 2 && n[0]!.bold === n[1]!.bold && n[0]!.z === n[1]!.z, of(p)); } }
+for (const [what, o, want] of [
+  ["the title names one", run2({ title: "Beans grew the most over the winter" }), "Beans"],
+  ["the answer names one", run2({ strong: ["Beans"] }), "Beans"],
+  ["the note is about one, and nothing else is", run2({ note: ["Cut back by frost", "Beans", "Dec"] }), "Beans"],
+  ["the title names both", run2({ title: "Beans grew more than peas did" }), "Beans"],
+] as [string, Case, string][]) { const l = all(await made(o)); for (const p of l) is(`4 must not: ${what}: ${want} is dark in both pictures, at ${p.w}`, dark(p, Object.keys(o.rows)).join() === want, `${dark(p, Object.keys(o.rows))} ${of(p)}`); }
+
+for (const [what, o, want] of [
+  ["the note is about the other", run2({ title: "Beans grew three times as tall", note: ["Peas were cut back by frost", "Peas", "Dec"], rows: { Peas: "31 36 40 46 51 55 62", Beans: "20 27 34 42 48 54 60" } }), "Beans"],
+  ["the answer names both of them", run2({ title: "Day trips sold best in the spring", measure: "Tickets", rowIs: "ticket", rows: { "Season tickets": "91 80 74 66 60 58 57", "Day trips": "12 15 20 28 39 52 71" }, strong: ["Season tickets", "Day trips"], note: ["Price went up", "Season tickets", "Dec"] }), "Day trips"],
+  ["the title names both, the note's one second", run2({ title: "Scones took over from flapjacks", measure: "Sold", rowIs: "cake", rows: { Flapjacks: "60 58 55 51 50 48 44", Scones: "61 64 65 68 70 77 86" }, note: ["Oats ran out", "Flapjacks", "Dec"] }), "Scones"],
+  ["the note is on the last step", run2({ title: "Bikes took over from boats in the spring", measure: "Hires", rowIs: "thing", rows: { Boats: "44 40 31 12 9 14 22", Bikes: "21 24 28 30 34 41 55" }, note: ["Two boats were being mended", "Boats", "Mar"] }), "Bikes"],
+] as [string, Case, string][]) for (const p of all(await made(o))) is(`5 must: ${what}: the title's line leads, at ${p.w}`, dark(p, Object.keys(o.rows)).join() === want, `${dark(p, Object.keys(o.rows))} ${of(p)}`);
 
 end();
