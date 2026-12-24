@@ -1,10 +1,13 @@
 import { set } from "./kit";
 import { line } from "./curve/line";
+import { plane } from "./curve/plane";
+import { roc } from "./curve/roc";
+import { fit } from "./curve/fit";
 import { tracks } from "./curve/tracks";
 import type { Kind } from "./curve/shared";
 import type { Form, Graph } from "./types";
 
-const KINDS: Record<string, Kind> = { tracks, line };
+const KINDS: Record<string, Kind> = { fit, roc, plane, tracks, line };
 const of = (g: Graph): Kind => KINDS[set(g, "kind", "line")] ?? line;
 
 /** One reading along another that runs on, and up to four of them on one clock or one depth. What they share, and which picture is which, is in curve/shared.ts. */
