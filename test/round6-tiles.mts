@@ -57,7 +57,9 @@ for (const n of [6, 9, 12, 16]) {
   is(`${n} rows on a page keep their own room`, own.least >= 17, own);
   is(`${n} rows in 260: never closer than lines of type`, low.least >= 15, low);
   is(`${n} rows in 260: no further apart than on a page`, low.least <= own.least + 1, { own, low });
-  if (n * own.least > 260) is(`${n} rows in 260: they close up`, low.tall < own.tall, { own: own.tall, low: low.tall });
+  // Room for a row's name, its dot and a little air is 17: closer than that they would touch.
+  if (n * 17 + 30 <= 260) is(`${n} rows in 260: all of them inside it`, low.tall <= 252, low.tall);
+  else is(`${n} rows in 260: as close as they may stand`, low.least <= 18, low);
   is(`${n} rows in 260: the same words as on the page`, low.sizes === own.sizes, { own: own.sizes, low: low.sizes });
 }
 is("a page's own drawing doesn't change when no height is given", layout(table(9), 520, { id: "r" }).svg === layout(table(9), 520, { id: "r", height: undefined }).svg);
