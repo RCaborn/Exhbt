@@ -80,6 +80,8 @@ export function TiedField({ label, stored, recipe, max, send }: { label: string;
               size="sm"
               label={`Put ${say.get(q)} in the ${label.toLowerCase()}`}
               onClick={() => {
+                // A step of its own for Undo, whether or not the press took the focus from the field: Safari gives a pressed button none.
+                leave();
                 const el = box.current, t = putIn(value, q, say.get(q)!, el && el.selectionEnd > 0 ? el.selectionEnd : undefined);
                 type(t.words);
                 caret.current = t.caret;

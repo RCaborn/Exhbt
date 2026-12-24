@@ -14,10 +14,12 @@ const AFTER = 400;
 export function useTyped<T>(stored: T, same: (a: T, b: T) => boolean, send: (v: T, first: boolean) => string) {
   const [draft, setDraft] = useState<{ v: T } | null>(null);
   const [why, setWhy] = useState("");
-  const now = useRef({ waiting: null as { v: T } | null, first: true, timer: 0 });
+  // `sent` is what the project took since this was last drawn. Until it is drawn again, `stored` is what was there before.
+  const now = useRef({ waiting: null as { v: T } | null, sent: null as { v: T } | null, first: true, timer: 0 });
   const latest = useRef(send);
   useEffect(() => {
     latest.current = send;
+    now.current.sent = null;
   });
 
   const flush = useCallback((): string => {
@@ -27,7 +29,10 @@ export function useTyped<T>(stored: T, same: (a: T, b: T) => boolean, send: (v: 
     const { v } = n.waiting;
     n.waiting = null;
     const no = latest.current(v, n.first);
-    if (!no) n.first = false;
+    if (!no) {
+      n.first = false;
+      n.sent = { v };
+    }
     return no;
   }, []);
 
@@ -46,7 +51,7 @@ export function useTyped<T>(stored: T, same: (a: T, b: T) => boolean, send: (v: 
     const n = now.current;
     setDraft({ v });
     clearTimeout(n.timer);
-    n.waiting = same(v, stored) ? null : { v };
+    n.waiting = same(v, n.sent ? n.sent.v : stored) ? null : { v };
     if (!n.waiting) return setWhy("");
     n.timer = window.setTimeout(() => setWhy(flush()), AFTER);
   };
