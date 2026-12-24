@@ -78,7 +78,7 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
   const h = Math.round((room.h ?? room.w * PHONE) * k);
   if (!worded) {
     const l = layout(all, w, { look, height: h, words: false, id });
-    return { at, svg: named(closer(l, w, h), l, all), w, h, meets: null };
+    return { at, svg: seen(named(closer(l, w, h), l, all), w / k, h / k, all.recipe.form === "spreads"), w, h, meets: null };
   }
 
   const g = at === "s" || at === "m" ? fewer(all, SLIM_MARKS) : all;
@@ -136,6 +136,37 @@ function named(svg: string, l: Laid, { recipe: r }: Checked): string {
     if (!words.has(group)) words.set(group, y - radius - 8);
   });
   return svg.replace(/<\/svg>$/, `${[...words].map(([text, y]) => `<text class="gx-t gx-b" x="${left.toFixed(1)}" y="${y.toFixed(1)}" font-size="13">${esc(text)}</text>`).join("")}</svg>`);
+}
+
+/** The least a Medium tile's mark measures, in pixels, on the wall it is drawn for: the narrowest wall of all shrinks it by a fifth. */
+const SEEN = 2.4;
+/** The most dots a strip a few pixels high can hold and still be a strip of dots. */
+const STRIP = 60;
+const USE = /<use href="#([^"]+)" class="([^"]*)" style="--w:([\d.]+)px"\/>/g;
+const SHAPES = /(<path id=")([^"]*)(" d=")([^"]*)/g;
+/**
+ * A drawing without words in marks that can be seen: its dots grow together until the smallest is wide enough. The strips
+ * of marks under a graph of how values spread are too small to have a shape: they become dots, no more of them than stay
+ * apart at that size.
+ */
+function seen(svg: string, w: number, h: number, strips: boolean): string {
+  const [width, height] = /viewBox="\S+ \S+ ([\d.]+) ([\d.]+)"/.exec(svg)!.slice(1).map(Number) as [number, number];
+  const px = Math.min(w / width, h / height);
+  // Every mark is written as where it starts and then its shape, so the first one of a kind tells the size of them all.
+  const across = new Map([...svg.matchAll(SHAPES)].map((m) => [m[2]!, Math.max(...(/^M\S+ [\d.-]+([hvl][^M]*)/.exec(m[4]!)?.[1]!.match(/[\d.]+/g) ?? ["0"]).map(Number))]));
+  const marks = [...svg.matchAll(USE)].filter((m) => !m[2]!.includes("gx-under"));
+  const grow = SEEN / (Math.min(...marks.map((m) => across.get(m[1]!)! + Number(m[3]))) * px);
+  if (!(grow > 1)) return svg;
+  if (strips) {
+    return svg
+      .replace(SHAPES, (_, open: string, id: string, then: string, d: string) => {
+        // A cross is two strokes, each with a start of its own.
+        const starts = (d.match(/M\S+ [\d.-]+/g) ?? []).filter((__, i) => i % (/^M[^M]*h[^M]*M[^M]*v/.test(d) ? 2 : 1) === 0);
+        return open + id + then + starts.filter((__, i) => i % Math.ceil(starts.length / STRIP) === 0).join("h.01") + "h.01";
+      })
+      .replace(USE, (_, id: string, kind: string) => (kind.includes("gx-under") ? "" : `<use href="#${id}" class="gx-m gx-dot ${kind.includes("gx-strong") ? "gx-strong" : "gx-soft"}" style="--w:${(SEEN / px).toFixed(1)}px"/>`));
+  }
+  return marks.every((m) => m[2]!.includes("gx-dot")) ? svg.replace(USE, (_, id: string, kind: string, size: string) => `<use href="#${id}" class="${kind}" style="--w:${(Number(size) * grow).toFixed(1)}px"/>`) : svg;
 }
 
 /** How tall a graph with scales stands on a phone, as a share of its width. */
