@@ -82,7 +82,7 @@ test("the editor opens at once, says a graph is being made, and the graph takes 
 
   // On a phone the bar has no room for Undo: it is in its menu.
   const bar = page.locator(`${READY} [data-topbar]`), undo = bar.getByRole("button", { name: "Undo: add the graph from your files" });
-  if (!(await undo.isVisible())) await page.getByRole("button", { name: "Menu" }).click();
+  if (!(await undo.isVisible())) await bar.getByRole("button", { name: "Menu" }).click();
   await undo.click();
   await waitForSaved(page);
   expect((await storedDoc(page, id)).sections.some((s) => s.kind === "graph" && s.recipe)).toBe(false);

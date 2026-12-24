@@ -46,7 +46,7 @@ The page holds the drawing and no rows. The touch script fetches the file the fi
 
 ## Drawings aren't kept
 
-`graphToDraw` in `lib/graph-store.ts` checks and draws a graph when a page asks for it. It keeps the result in memory while that server stays up, by recipe, rows and look.
+`components/graphs/drawn.ts` checks and draws a graph when a page asks for it. It keeps the result in memory while that server stays up, by recipe, rows and look.
 
 All 24 sample graphs were measured on 23 Dec 2026, each in a fresh process, four times, on a machine with four times more work than it has processors. The first drawing took 4 to 300 ms of processor time. For the twelve that Haiku chose it was 4 to 138 ms, and three of them went over 100 ms, two of those every time. The same graph in another look took 1 to 70 ms for those twelve. A repeat took less than 1 ms.
 
@@ -60,14 +60,16 @@ Nobody has timed it on the live servers. If a page there waits more than 100 ms,
 
 ## How it is drawn
 
-- Three drawings, at 320, 520 and 720px. The stylesheet shows the one that fits, so type and marks keep their size.
+- Three drawings, at 320, 520 and 680px. The stylesheet shows the one that fits. It keeps its height in a box a little narrower, so the script's own drawing can take its place without moving the page.
 - Five layers, always in this order: ground, marks, groups, guides, finding. A graph can be drawn up to any of them and nothing moves between one and the next. There is a small size, 150 by 100, with no words.
 - Seven mark shapes. Each look picks one for each shade. Today's looks all use the dot.
 - The strong and soft marks are at least 3:1 apart, and 3:1 from the ground. Exhbt's own mint and jade are the one exception: mint is 2.03:1 on white, and the two are 2.79:1 apart. On paper, and for a reader who asks for more contrast, that look takes a darker pair that passes. `e2e/graphs-page.spec.ts` measures every look.
 - A graph never shows more than 400 marks a set where thousands would overlap, and it says so. The largest sample has 4,986 rows, and its three drawings come to 52 KB before compression.
-- **See the numbers** opens the table a screen reader already has.
+- On a project's page it stands where the plain chart would, in every look (`components/exhbt/project-dress.tsx`). A finding never has both. A project with no recipe, or with protected numbers, keeps its plain chart.
+- On the person's page and a job link's page a card shows the small drawing kept in the recipe, under the finding (`components/graphs/SketchView.tsx`).
+- **See the numbers** opens the table a screen reader already has. Its last line says which columns of which file the readings are, by the names on the graph.
 - The readout and the handle are glass, by the recipe in decision 0043. The graph's stylesheet writes it out, because it goes where `app/globals.css` isn't, and `check:glass` holds it to the same rules: the blur, the solid ground before it and after it, and at least the strength of a bar.
-- The script for touch and keys loads when a graph is near the screen. It is 46 KB zipped, because it draws the graph again at the exact width. The graph is whole without it.
+- The script for touch and keys loads when a graph is near the screen. It is 92 KB zipped (24 Dec 2026), because it draws the graph again at the exact width. The graph is whole without it.
 
 ## What the trial showed
 
