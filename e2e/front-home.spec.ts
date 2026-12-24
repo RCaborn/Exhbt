@@ -70,10 +70,16 @@ for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320
       await expect.poll(() => sideways(page), `${path} sideways`).toBeLessThanOrEqual(0);
       const wrong = await page.evaluate(() => {
         const out: string[] = [];
+        // The box of the words that are drawn: a date's whole day and month is there for a screen reader alone.
         const box = (e: Element) => {
-          const r = document.createRange();
-          r.selectNodeContents(e);
-          return r.getBoundingClientRect();
+          const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), all: DOMRect[] = [];
+          for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+            const r = document.createRange();
+            r.selectNodeContents(n);
+            if (!n.parentElement!.closest(".sr-only")) all.push(...r.getClientRects());
+          }
+          const left = Math.min(...all.map((q) => q.left)), top = Math.min(...all.map((q) => q.top));
+          return new DOMRect(left, top, Math.max(...all.map((q) => q.right)) - left, Math.max(...all.map((q) => q.bottom)) - top);
         };
         // No word of these stands on two lines.
         for (const e of document.querySelectorAll(".front-main :is(h1, h2), .front-alex-name, .front-dates li")) {
@@ -98,9 +104,7 @@ for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320
             });
           }
         for (const b of document.querySelectorAll(".front-main .astryx-button")) {
-          const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), r = document.createRange(), edge = b.getBoundingClientRect();
-          r.selectNodeContents(walk.nextNode()!);
-          const words = r.getBoundingClientRect();
+          const words = box(b), edge = b.getBoundingClientRect();
           if (words.left < edge.left || words.right > edge.right || words.bottom > edge.bottom) out.push(`button: ${b.textContent}`);
         }
         return out;
