@@ -30,10 +30,10 @@ jobs:
   # Against a finished build of the site (E2E_BUILT, playwright.config.ts), as in ci.yml. One job, in groups: the desktop specs, the
   # phone's and the tablet's together, cut into four, and the same four again under Safari's rule about the focus. In these
   # projects each test is its own shard unit, so a long spec is split between groups, by the count of tests and not by their
-  # time. The first run of these four (23 Dec 2026) took 17 to 31 minutes each. Until that day there were fourteen, against
-  # development servers.
+  # time. The first run of these four (23 Dec 2026) took 17 to 31 minutes each, and a day later 13 to 43. Until then there were
+  # fourteen, against development servers.
   #
-  # A merge to main starts these eight and CI's nine, which is inside the 20 runners there are. A push to a branch with an open
+  # A merge to main starts these eight and CI's ten, which is inside the 20 runners there are. A push to a branch with an open
   # pull request starts CI twice (once for the push and once for the pull request), so cancel the push's run.
   e2e-webkit:
     name: e2e-webkit (${{ matrix.shard }}/4${{ matrix.focus && ', the focus rule' || '' }})
@@ -57,9 +57,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: bash scripts/install-browser.sh webkit
-      # It stops itself after 45 minutes, so a slow run still writes its report and its summary. The job's 75 leave room for a
+      # It stops itself after 60 minutes, so a slow run still writes its report and its summary. The job's 75 leave room for a
       # slow download of the browser as well.
-      - run: npx playwright test --project=safari --project=iphone --project=ipad --shard=${{ matrix.shard }}/4 --reporter=list,github,html,json --global-timeout=2700000
+      - run: npx playwright test --project=safari --project=iphone --project=ipad --shard=${{ matrix.shard }}/4 --reporter=list,github,html,json --global-timeout=3600000
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/webkit.json
           PLAYWRIGHT_HTML_OPEN: never
