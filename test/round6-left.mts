@@ -176,6 +176,9 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   once("it names the gap the title names", basil("The height lead of red light grew, maybe just by chance", "12 pots a lamp. The height lead could easily be chance"), "12 pots a lamp.", "The height lead could easily be chance.");
   once("\u201cwe tested\u201d", basil("Basil grew taller under red light, maybe only by chance", "We tested 24 pots on two shelves. This could just be chance"), "24 pots on two shelves.", "This could just be chance.");
   once("chance can\u2019t be ruled out", basil("Basil grew taller under red light, and it might be chance", "24 pots on two shelves. We can\u2019t rule out chance."), "24 pots on two shelves.", "We can\u2019t rule out chance.");
+  once("a coincidence, and the gap between them", basil("Basil grew taller under red light, but it may be a coincidence", "24 pots on two shelves. The gap between them could be chance alone."), "24 pots on two shelves.", "The gap between them could be chance alone.");
+  once("chance could explain it", basil("Basil grew taller under red light, though chance could explain it", "24 pots on two shelves. Chance could explain the gap."), "24 pots on two shelves.", "Chance could explain the gap.");
+  once("the gap by the name of what was measured", basil(MAYBE, "24 pots on two shelves. The difference in height could be down to random chance."), "24 pots on two shelves.", "The difference in height could be down to random chance.");
   // The words over and on the graph leave room for one of the two, and the doubt used to win it.
   { const g = made({ form: "marks", small: "names", by: "Bed", y: ["Weight"], strong: "Raked and mulched", title: "Beans weighed most in the bed that was raked and mulched, maybe by chance", tested: "48 bean rows, 8 in each bed. The gap could be chance." }, lev("Bed", ["Left bare", "Raked once", "Raked twice", "Old straw", "New straw", "Raked and mulched"]), num("Weight", [2, 5, 4, 6, 7, 12], { unit: "kg" })), v = view(g); is("3 must: with room for one of the two, how many there were is worth more than the doubt again", v.count <= 40 && v.times === 1 && v.tested === "48 bean rows, 8 in each bed.", { tested: v.tested, count: v.count, press: v.press }); }
   // The picture's own words, and a note that says no more than the doubt.
@@ -193,6 +196,8 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   stays("a doubt about something else", basil("Basil grew taller under red light, perhaps because of the heat", "The gap could be chance"), "The gap could be chance.");
   stays("luck is what the title is about", made({ form: "marks", small: "names", by: "Player", y: ["Wins"], title: "New players won by luck in 3 rounds of 10", tested: "The gap could be chance" }, lev("Player", ["New", "Old"]), num("Wins", [3, 7])), "The gap could be chance.");
   stays("chance is ruled out in the title", basil("Basil grew taller under red light, and it can hardly be chance", "24 pots; the gap could be chance"), "24 pots; the gap could be chance.");
+  stays("the title says chance could hardly explain it", basil("Basil grew taller under red light, and chance could hardly explain it", "24 pots; the gap could be chance"), "24 pots; the gap could be chance.");
+  stays("the gap in something else that was measured", basil(MAYBE, "24 pots. The gap in leaves could be chance"), "24 pots. The gap in leaves could be chance.");
   stays("a line with no doubt in it", basil(MAYBE, NOTE), `${NOTE}.`);
 }
 
@@ -254,6 +259,8 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
     asked(`the write-up says “${more}”`, await study({ ...sheet40, more }), mat);
   for (const p of ["t(38) = 2.3, p < 0.05", "p<.05", "P-value 0.03", "p = 2e-4", "t test, p \u2264 0.01"]) silent(`the line about the test says ${p}`, await study({ ...sheet40, strong: [], title: soft, tested: `40 people, ${p}` }));
   silent("pupils by number, in both", await study({ ...sheet40, strong: [], title: soft, head: "Pupil,Surface,Jump height (cm)", rows: plainRows.map((r, i) => [101 + (i % 20), ...r]) }));
+  silent("the same samples in both, twice over", await study({ ...sheet40, strong: [], title: soft, head: "Sample,Surface,Jump height (cm)", rows: plainRows.map((r, i) => [`S${(i % 10) + 1}`, ...r]) }));
+  asked("twenty goes on each, numbered from one", await study({ ...sheet40, head: "Trial,Surface,Jump height (cm)", rows: plainRows.map((r, i) => [(i % 20) + 1, ...r]) }), mat);
   silent("pupils by number, five jumps each", await study({ ...sheet40, strong: [], title: soft, head: "Pupil,Surface,Jump height (cm)", rows: plainRows.map((r, i) => [101 + Math.floor(i / 5), ...r]) }));
 
   // And where there is nothing to ask.

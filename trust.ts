@@ -21,7 +21,7 @@ import type { Sentence } from "./text";
 
 /** A heading that says when. */
 const WHEN = /^(?:\w+ )?(?:date|day|night|morning|afternoon|evening|week|month|term|season|quarter|year|hour|time|wk|yr)s?(?: (?:no\.?|number|tested|of \w+))?$/i;
-/** What numbers the goes themselves or the lines of a file, and names nothing that could be measured again. */
+/** What numbers the goes themselves or the lines of a file, and names nothing that could be measured again: unless a number comes round again inside a group. */
 const GOES = /^(?:row|line|entry|record|reading|value|sample|measurement|trial|test|run|rep|repeat|replicate|go|attempt|index|order)$/i;
 /** Numbers that stand for names: "Pupil no.", "ID". */
 const NUMBERED = /^(?:#|id|no|number|code|ref)\b|(?:\b|_)(?:id|no|number|code|ref)\.?$/i;
@@ -30,7 +30,7 @@ const NUMBERED = /^(?:#|id|no|number|code|ref)\b|(?:\b|_)(?:id|no|number|code|re
 
 /** "A future study could time each person twice" and "they weren't paired" say nothing of this study. */
 const WISH = /\b(?:future|next time|another (?:study|time)|could|would|should|might|ideally|needs?|needed|sample size|chance of)\b/i, NOT = /(?:\b(?:not|no|none|nobody|nor|neither|never|hardly|without|rather than|instead of)|n['\u2019]t)\b[^,;]{0,60}$/i;
-const meant = (before: string): boolean => !WISH.test(before) && !NOT.test(before);
+const meant = (said: string): boolean => { const before = said.slice(-240); return !WISH.test(before) && !NOT.test(before); };
 /** A design with a name, or words that say the same ones came back: "matched pairs", "their own controls", "once with and once without". */
 const DESIGN = /\bpaired (?:design|data|samples?|differences?|comparisons?|tests?|t\b)|\bmatched[- ]pairs?\b|\brepeated[- ]measures?\b|\bwithin[- ](?:subjects?|participants?)\b|\bsigned[- ]rank\b|\bcross-?over (?:design|study|trial|test)\b|\bcounter-?balanced\b|\bown controls?\b|\b(?:compared|matched|judged|measured|set)\b[^.;]{0,40}\b(?:with|to|against) (?:themselves|itself|(?:their|its) (?:own|first|second|old|new))\b|\b(?:swapped|switched) (?:them |us )?(?:over|round)\b(?! to)|\bthen (?:they |we |everyone )?(?:swapped|switched)\b|\border of the (?:two|three|four|conditions?)\b|\b(?:each|every)\b[^.;,]{1,40}\b(?:cut|split|sawn|divided|halved)(?: up)?(?: in(?:to)? (?:half|halves|two)\b(?! (?:groups|teams|sets)\b)|(?<=halved))|\b(?:once|one time) (?:with|without|on|off|in|at|before|after|using|by|under|for|to)\b[^.;]{1,40}\b(?:once|one time|another time)\b|\bonce\b[^.;]{1,40}\band once (?!more|again)/gi;
 const COUNT = "(?:\\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[a-z]+teen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:-[a-z]+)?)", FOLK = "(?:people|participants|volunteers|subjects|students|pupils|children|adults|friends|classmates|players|runners|swimmers|riders|drivers|cyclists|athletes|readers|listeners|testers|users|customers|shoppers|visitors|patients|members|workers|teachers|parents|dogs|cats|birds|horses|plants|seedlings|trees)";
@@ -56,7 +56,7 @@ function inBoth(s: string, names: { of: string[]; each: string[][] } = { of: [],
   return [...s.matchAll(ONES)].some((m) => {
     const end = m.index + m[0].length, rest = s.slice(end, end + 110), noun = /^ ([a-z]+)/i.exec(rest)?.[1]?.toLowerCase(), few = !!m[3], came = !!m[2]; if (m[1] && (NOTES.test(noun ?? "") || is(noun, [...names.of, ...names.each.flat()]))) return false;
     const sure = (at: number, said = "") => {
-      const mid = rest.slice(0, at), before = s.slice(0, m.index), clause = `${/[^.,;:]{0,40}$/.exec(before)?.[0] ?? ""} ${mid}`; if (!(DID.test(mid) || came && DID.test(before) || (few ? HAD_THEM.test(before) && DO.test(mid) : LED.test(before))) || /[;:]|\bthe same\b/i.test(mid) || APART.test(clause) || !meant(s.slice(0, end) + mid)) return false;
+      const mid = rest.slice(0, at), before = s.slice(Math.max(0, m.index - 240), m.index), clause = `${/[^.,;:]{0,40}$/.exec(before)?.[0] ?? ""} ${mid}`; if (!(DID.test(mid) || came && DID.test(before) || (few ? HAD_THEM.test(before) && DO.test(mid) : LED.test(before))) || /[;:]|\bthe same\b/i.test(mid) || APART.test(clause) || !meant(before + m[0] + mid)) return false;
       // "And both groups", "they were both": another thing is being said.
       if (/\b(?:and|but|so|while|as)\s*$/i.test(mid) || /^(?:both|each|every)/i.test(said) && /(?:,|\b(?:was|were|are|is|been))\s*$/i.test(mid) || few && /\bfrom\s*$/i.test(mid)) return false;
       // Watered twice, or checked twice and averaged, is still one reading of each.
@@ -92,7 +92,7 @@ function separate(t: Table, groups: number[][], used: string[], said: Sentence[]
   const cols = t.cols.filter((c) => !c.made && !used.includes(c.name)).map((c) => { const word = plainName(c.name).trim().toLowerCase(), each = tally(c); return { c, word: single(word) || word, each, n: sum(each.map(sum)) }; }).filter((q) => q.n >= rows.length * 0.8);
   // A number under "Time" may be how long something took. It says when only where it goes up down the file.
   const rises = (c: Col) => groups.every((g) => g.every((i, k) => !k || c.num![i]! >= c.num![g[k - 1]!]!)), when = (q: (typeof cols)[number]) => q.c.type === "date" || WHEN.test(q.word) && (q.c.type !== "number" || rises(q.c));
-  const names = cols.filter((q) => !when(q) && !GOES.test(q.word)), oneEach = names.some((q) => q.c.type === "label" && q.each.length >= q.n * 0.95);
+  const names = cols.filter((q) => !when(q) && !(GOES.test(q.word) && q.each.every((v) => v.every((k) => k < 2)))), oneEach = names.some((q) => q.c.type === "label" && q.each.length >= q.n * 0.95);
   // One reading at each step in time, or as many at each as at the next.
   if (!oneEach && cols.some((q) => when(q) && q.each.length > 2 && (q.n < q.each.length * 1.25 || q.each.every((v) => sum(v) === sum(q.each[0]!))))) return false;
   return !names.some(({ c, word, each, n }) => {
