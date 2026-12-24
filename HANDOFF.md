@@ -211,6 +211,7 @@ Visitors' pages are the same at both settings.
 ## Known limits and decisions
 
 - **Hosting plan:** Cloudflare's free Workers plan allows about 10 ms of CPU per request, and server rendering can exceed that. Budget for **Workers Paid ($5/month)**. CV parsing already happens in the browser to keep server work light.
+- **The size of the upload:** Cloudflare takes about 10 MB zipped, and a deploy past that fails. With the new graphs it is 7.8 MB (24 Dec 2026); the deploy's log gives it as "Total Upload". The readers of PDF and Word files, and the half of the graph engine that reads files, run only in a browser. A server file that imports one of them puts a second copy in the upload (`e2e/graphs-switch.spec.ts` holds the engine's half to that). About 1 MB of it is still the copy Next builds for the server from the browser's own components, which nothing runs there.
 - **Email links expire** (Supabase default: 1 hour). After that, the email tells people to open the roadmap URL and log in with their email, which works.
 - **Marketing consent** is an unticked opt-in at the project-ideas gate, stored as `pending_marketing_opt_in` on the roadmap and copied to the profile on sign-in. Every email has an unsubscribe link (`/api/email/unsubscribe`, signed token, also one-click). Have the privacy policy reviewed before sending any marketing.
 - **Fake emails are accepted** (the roadmap shows without verifying the address). That was a product decision; rate limits contain abuse.
