@@ -858,7 +858,9 @@
     position: relative;
     height: 1.7em;
     font-style: normal;
-    background: linear-gradient(var(--color-line), var(--color-line)) 0 50% / 100% 1px no-repeat;
+    /* A faint line in the look's own ink, with a gap for each number: run on through one, it looks crossed out. */
+    --line: color-mix(in srgb, currentcolor 14%, transparent);
+    background: linear-gradient(to right, var(--line) calc(var(--x) - var(--x-reach)), transparent 0 calc(var(--y) + var(--y-reach)), var(--line) 0) 0 50% / 100% 1px no-repeat;
   }
   .front-chart-pair i::before {
     content: "";
