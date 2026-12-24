@@ -41,10 +41,11 @@ export async function readSpss(bytes: Uint8Array, file: string): Promise<Held> {
     const at = slot++; bySlot.push(undefined);
     if (q.type === -1 || skip > at) continue;
     const short = say(q.name), all = Number(wide.get(short.toUpperCase()) ?? 0) || q.type;
+    if (q.type < 0 || q.type > 255 || all > 32_767) throw new Refused(CUT);
     // Text of more than 255 letters is kept as several columns of 252, one after another.
     const slots = all > 255 ? Math.floor(all / 252) * 32 + Math.ceil((all % 252) / 8) : Math.max(1, Math.ceil(q.type / 8));
     const v: Var = { name: long.get(short.toUpperCase()) || short, label: say(q.label), width: all, at, slots, form: (q.form >> 16) & 255, miss: [] };
-    if (all > 255) skip = at + slots;
+    if (at + slots > raw.length) throw new Refused(CUT); if (all > 255) skip = at + slots;
     if (q.type) v.miss = q.miss.map(say);
     else { const m = q.miss.map(f64); if (q.ranged < 0) { v.range = [m[0]!, m[1]!]; v.miss = m.slice(2); } else v.miss = m; }
     vars.push(v); bySlot[at] = v;

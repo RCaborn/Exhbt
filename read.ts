@@ -1,6 +1,7 @@
 import { READ_LIMITS, type Source } from "./recipe";
 import { attr, elements, openZip, TooBig, xmlText, type Zip } from "./zip";
 import { Refused, type Held } from "./files/bytes";
+import type { Book, Sheet } from "./files/sheets";
 import { squash } from "./num";
 import { textTables } from "./text-tables";
 import { dayShown, formatOf, numberShown } from "./shown";
@@ -79,13 +80,15 @@ export async function readFile(f: InFile): Promise<ReadFile> {
     else if (e === "xlsx" || e === "xlsm") await readOffice(f, out, await readSheets(f, out));
     else if (e === "pptx") await readOffice(f, out, await openZip(f.bytes));
     else if (e === "ipynb") readNotebook(decode(f.bytes), f.name, out);
-    else if (e === "json") readJson(decode(f.bytes), f.name, out);
+    else if (e === "json" || e === "geojson") await readJson(decode(f.bytes), f.name, out);
     else if (e === "pdf") await readPdf(f, out);
     else if (e === "docx") await readDocx(f, out);
     else if (e === "sav" || e === "zsav") hold(out, "csv", await (await import("./files/spss")).readSpss(f.bytes, f.name));
     else if (e === "dta") hold(out, "csv", (await import("./files/stata")).readStata(f.bytes, f.name));
     else if (e === "rds" || e === "rdata" || e === "rda") hold(out, "csv", await (await import("./files/r")).readR(f.bytes, f.name));
-    else if (e === "xls") out.problems.push(`${f.name} is an old Excel file. Save it as .xlsx or .csv and add it again.`);
+    else if (e === "mat") hold(out, "csv", await (await import("./files/matlab")).readMatlab(f.bytes, f.name));
+    else if (e === "ods") holdBook(f, out, await (await import("./files/ods")).readOds(f.bytes, f.name));
+    else if (e === "xls") await readOldExcel(f, out);
     else out.text = decode(f.bytes);
   } catch (err) {
     out.tables = []; out.grids = [];
@@ -228,14 +231,27 @@ async function readSheets(f: InFile, out: ReadFile): Promise<Zip> {
       if (keep && r.some((v) => v?.trim())) { seen.push(Array.from(look, (v) => squash(v ?? ""))); }
     }
     const merges = [...elements(xml, "mergeCell")].slice(0, 2000).map((m) => /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(attr(m.attrs, "ref") ?? "")).filter((m): m is RegExpExecArray => !!m).map((m) => ({ c0: colOf(m[1]!), r0: Number(m[2]), c1: colOf(m[3]!), r1: Number(m[4]) }));
-    const kept = grid.map((r, i) => ({ r, i })).filter((x) => x.r.some((c) => c.trim()));
-    const merged = (k: number, c: number) => { const line = at[kept[k]!.i]!; const m = merges.find((q) => q.c1 > q.c0 && line === q.r0 && c >= q.c0 && c <= q.c1); return m ? squash(kept[k]!.r[m.c0] ?? "") : undefined; };
-    out.tables.push(...headed(kept.map((x) => x.r), { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, { merged, more }));
-    const line = new Map(kept.slice(0, GRID_ROWS).map((x, k) => [at[x.i]!, k])), ends = (a: number, b: number) => { const k = [...line].filter(([n]) => n >= a && n <= b).map(([, i]) => i); return k.length ? [Math.min(...k), Math.max(...k)] as const : null; };
-    if (kept.length) out.grids!.push({ name: open.length > 1 ? `${f.name}, sheet "${s.name}"` : f.name, from: { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, cells: seen, at: kept.slice(0, GRID_ROWS).map((x) => at[x.i]!), n: kept.length + more, ...(kept.length > GRID_ROWS && kept.length <= LAID_ROWS ? { rest: { cells: kept.slice(GRID_ROWS).map((x) => x.r), at: kept.slice(GRID_ROWS).map((x) => at[x.i]!) } } : {}),
-      merged: merges.slice(0, 200).flatMap((q) => { const r = ends(q.r0, q.r1); return r ? [{ r0: r[0], r1: r[1], c0: q.c0, c1: q.c1 }] : []; }) });
+    laySheet(f, out, open.length > 1, { name: s.name, rows: grid, at, shown: seen, more, merges });
   }
   return zip;
+}
+/** One sheet's rows, whatever program wrote them: the tables looked for in it, and its cells as the person sees them. */
+function laySheet(f: InFile, out: ReadFile, many: boolean, s: Sheet) {
+  const { at, merges, more } = s, kept = s.rows.map((r, i) => ({ r, i })).filter((x) => x.r.some((c) => c.trim())), seen = s.shown ?? kept.slice(0, GRID_ROWS).map((x) => x.r);
+  const merged = (k: number, c: number) => { const line = at[kept[k]!.i]!; const m = merges.find((q) => q.c1 > q.c0 && line === q.r0 && c >= q.c0 && c <= q.c1); return m ? squash(kept[k]!.r[m.c0] ?? "") : undefined; };
+  out.tables.push(...headed(kept.map((x) => x.r), { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, { merged, more }));
+  const line = new Map(kept.slice(0, GRID_ROWS).map((x, k) => [at[x.i]!, k])), ends = (a: number, b: number) => { const k = [...line].filter(([n]) => n >= a && n <= b).map(([, i]) => i); return k.length ? [Math.min(...k), Math.max(...k)] as const : null; };
+  if (kept.length) out.grids!.push({ name: many ? `${f.name}, sheet "${s.name}"` : f.name, from: { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, cells: seen, at: kept.slice(0, GRID_ROWS).map((x) => at[x.i]!), n: kept.length + more, ...(kept.length > GRID_ROWS && kept.length <= LAID_ROWS ? { rest: { cells: kept.slice(GRID_ROWS).map((x) => x.r), at: kept.slice(GRID_ROWS).map((x) => at[x.i]!) } } : {}),
+    merged: merges.slice(0, 200).flatMap((q) => { const r = ends(q.r0, q.r1); return r ? [{ r0: r[0], r1: r[1], c0: q.c0, c1: q.c1 }] : []; }) });
+}
+function holdBook(f: InFile, out: ReadFile, b: Book) { out.problems.push(...b.problems); for (const s of b.sheets) laySheet(f, out, b.sheets.length > 1, s); }
+/** Many a file that ends in .xls is something else that Excel opens without a word: a web page's table, plain text from an instrument, or a newer workbook. */
+async function readOldExcel(f: InFile, out: ReadFile) {
+  const b = f.bytes; if (b[0] === 0xd0 && b[1] === 0xcf) return holdBook(f, out, (await import("./files/xls")).readXls(b, f.name));
+  if (b[0] === 0x50 && b[1] === 0x4b) return void (await readOffice(f, out, await readSheets(f, out)));
+  const text = decode(b); if (/<table\b/i.test(text)) { htmlTables(text.replace(/<(\/?)(table|tr|t[hd])\b/gi, (m) => m.toLowerCase())).forEach((t, i) => out.tables.push(...headed(t, { kind: "sheet", file: f.name, ...(i ? { part: `table ${i + 1}` } : {}) }))); return; }
+  if (!text.trim() || /^\s*<\?xml|[\u0000-\u0008]/.test(text.slice(0, 2000))) throw new Refused("% isn't an Excel file we can read. Save it as .xlsx or .csv and add it again.");
+  out.tables.push(...readCsv(text, f.name, out.grids));
 }
 
 function cellText(c: { attrs: string; body: string }, shared: string[], isDate: boolean[], from1904: boolean): string {
@@ -305,8 +321,9 @@ export function inColumns(lines: string[], at: number[]): string[][] {
 }
 
 /** Rows of a JSON list of flat records. */
-function readJson(json: string, file: string, out: ReadFile) {
-  const v = JSON.parse(json) as unknown; jsonGrids(v, file, out.grids!);
+async function readJson(json: string, file: string, out: ReadFile) {
+  const v = JSON.parse(json) as unknown, held = (await import("./files/json")).readShapes(v, file); if (held) { hold(out, "csv", held); return; }
+  jsonGrids(v, file, out.grids!);
   const list = Array.isArray(v) ? v : v && typeof v === "object" ? Object.values(v).find((x) => Array.isArray(x) && x.length > 2 && typeof x[0] === "object") : undefined;
   if (!Array.isArray(list)) return;
   const recs = list.slice(0, READ_LIMITS.rows).filter((r): r is Record<string, unknown> => !!r && typeof r === "object" && !Array.isArray(r));

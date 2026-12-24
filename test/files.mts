@@ -9,7 +9,7 @@ import { end, is as check } from "./ok";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "files");
 const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 900));
-const raw = (name: string): Uint8Array<ArrayBuffer> => new Uint8Array(readFileSync(join(HERE, name))), read = (name: string, bytes = raw(name)): Promise<ReadFile> => readFile({ name, bytes });
+const raw = (name: string): Uint8Array<ArrayBuffer> => new Uint8Array(readFileSync(join(HERE, name))), read = (name: string, bytes: Uint8Array = raw(name)): Promise<ReadFile> => readFile({ name, bytes });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b), part = (r: ReadFile, p: string) => r.tables.find((t) => t.from.part === p), col = (t: RawTable | undefined, head: string) => { const i = t?.head.indexOf(head) ?? -1; return i < 0 ? undefined : t!.rows.map((q) => q[i]); };
 /** A zip with some of its parts changed. */
 async function rezip(name: string, edit: (z: JSZip) => Promise<void> | void): Promise<Uint8Array<ArrayBuffer>> { const z = await JSZip.loadAsync(raw(name)); await edit(z); return new Uint8Array(await z.generateAsync({ type: "uint8array", compression: "DEFLATE" })); }
@@ -70,7 +70,7 @@ const LIKERT = ["Strongly disagree", "Disagree", "Neither", "Agree", "Strongly a
 {
   const all = await Promise.all(["survey.sav", "survey-packed.sav", "survey.zsav"].map((n) => read(n))), t = all[0]!.tables[0];
   is("SPSS: the question is the heading, and its short name is kept beside it", same(t?.head.slice(0, 5), ["ID", "Year of study", "I feel ready for placement", "I feel confident talking to patients", "Study time (hours)"]) && t!.codes?.[2] === "Q7_1" && t!.codes[3] === "Q7_2_confidence_talking", t?.head);
-  is("SPSS: coded answers are words, in the file's order", same(col(t, "I feel ready for placement")?.slice(0, 5), ["Agree", "Strongly agree", "Neither", "Agree", "Disagree"]) && same(t!.order?.[2], LIKERT) && same(t!.order[3], LIKERT), t?.order);
+  is("SPSS: coded answers are words, in the file's order", same(col(t, "I feel ready for placement")?.slice(0, 5), ["Agree", "Strongly agree", "Neither", "Agree", "Disagree"]) && same(t!.order?.[2], LIKERT) && same(t!.order?.[3], LIKERT), t?.order);
   is("SPSS: an answer marked as missing is a gap, and said", col(t, "I feel confident talking to patients")![5] === "" && t!.notes!.some((n) => /10 answers the file marks as missing, such as "Prefer not to say"/.test(n)), t?.notes);
   is("SPSS: a scale with words at its ends keeps its numbers", col(t, "Enjoyment")![6] === "7" && t!.notes!.some((n) => n.includes('runs from 1 ("Not at all") to 7 ("Very much")')), t?.notes);
   is("SPSS: dates, blanks and long text", col(t, "Started")![1] === "2024-09-02" && col(t, "Study time (hours)")![0] === "" && col(t, "Home town")![2] === "Bradford-on-Avon" && col(t, "Comment")![1] === "é" + "long words ".repeat(40).trim(), t?.rows[1]);
@@ -91,7 +91,7 @@ const LIKERT = ["Strongly disagree", "Disagree", "Neither", "Agree", "Strongly a
 {
   const t = (await read("plots.rds")).tables[0];
   is("R: factors, dates, times, yes and no, and gaps", same(t?.rows[4], ["5", "Compost", "Agree", "", "2024-03-05", "no", "Mill Lane", "2024-05-01T13:30:00"]) && t!.rows[1]![6] === "Café garden" && t!.rows[2]![5] === "" && t!.rows.length === 24, t?.rows[4]);
-  is("R: a factor's own order", same(t?.order?.[1], ["None", "Compost", "Liquid feed"]) && same(t!.order![2], ["Disagree", "Neither", "Agree"]), t?.order);
+  is("R: a factor's own order", same(t?.order?.[1], ["None", "Compost", "Liquid feed"]) && same(t?.order?.[2], ["Disagree", "Neither", "Agree"]), t?.order);
   for (const n of ["plots-v2.rds", "plots-plain.rds", "tibble.rds"]) is(`R: ${n} reads alike`, same((await read(n)).tables[0]?.rows, t?.rows));
   const w = await read("work.RData"), cars = part(w, "cars");
   is("R: a workspace gives every table in it and none of a model's workings", same(w.tables.map((q) => q.from.part), ["cars", "counts", "odds, first", "likert", "plots"]) && !w.problems.length, [w.tables.map((q) => q.from.part), w.problems]);
@@ -104,5 +104,69 @@ const LIKERT = ["Strongly disagree", "Disagree", "Neither", "Agree", "Strongly a
   is("R: an object that isn't a table", /has no data frame in it/.test((await read("numbers.rds")).problems[0] ?? ""), (await read("numbers.rds")).problems);
   const m = await readAll([{ name: "plots.rds", bytes: raw("plots.rds") }]), fed = m.tables[0]?.cols.find((c) => c.name === "treatment");
   is("R: a group called None stays a group, in its place", same(fed?.levels, ["None", "Compost", "Liquid feed"]) && fed!.gaps === 0, fed && { levels: fed.levels, gaps: fed.gaps });
+}
+
+/* ---- MATLAB, old Excel, OpenDocument and JSON ---- */
+{
+  const a = await read("decay.mat"), b = await read("decay-packed.mat"), s = await read("structs.mat"), t = a.tables[0];
+  is("MATLAB: vectors of one length stand side by side", same(t?.head, ["time_s", "voltage_V", "on"]) && t!.rows.length === 21 && same(t!.rows[1], ["0.5", "4.2324", "no"]) && a.tables.length === 1, t?.rows.slice(0, 2));
+  is("MATLAB: packed reads alike", same(b.tables, a.tables.map((q) => ({ ...q, from: { ...q.from, file: "decay-packed.mat" } }))));
+  is("MATLAB: a struct of columns", same(part(s, "results")?.head, ["subject", "group", "reaction_ms"]) && same(part(s, "results")!.rows[3], ["4", "Caffeine", "371"]) && part(s, "results")!.rows[5]![2] === "", part(s, "results"));
+  is("MATLAB: a list of structs", same(part(s, "trials")?.rows[1], ["2", "right", "0.51"]), part(s, "trials"));
+  is("MATLAB: what importdata makes", same(part(s, "imported.data")?.head, ["Day", "Temp (C)"]) && same(part(s, "imported.data")!.rows[1], ["2", "21.25"]), part(s, "imported.data"));
+  is("MATLAB: a matrix takes the names kept beside it", same(part(s, "grid")?.head, ["Low", "Mid", "High"]) && same(part(s, "grid")!.rows[3], ["9", "10", "11"]), part(s, "grid"));
+  is("MATLAB: 7.3 is refused by name", /^new\.mat is a version 7\.3 file/.test((await read("new.mat")).problems[0] ?? ""), (await read("new.mat")).problems);
+}
+{
+  const r = await read("rain.xls"), t = r.tables[0], two = r.tables[1], g = r.grids![0]!, lo = (await read("runs.xls")).tables[0], ods = (await read("runs.ods")).tables[0];
+  is("xls: joined headings over two rows", same(t?.head, ["Month", "Rain (mm) / Mill Lane", "Rain (mm) / Weir", "Days wet", "Checked"]) && t!.rows.length === 12, t?.head);
+  is("xls: dates, numbers, yes and no", same(t?.rows[1], ["2024-02-01", "43.5", "39", "0.129032258065", "yes"]), t?.rows[1]);
+  is("xls: its cells as the sheet shows them", g.cells[3]?.[3] === "13%" && g.name === 'rain.xls, sheet "Rainfall"', g.cells[3]);
+  is("xls: a hidden sheet is left out", r.tables.length === 2 && two?.from.part === "Notes & sums", r.tables.map((q) => q.from.part));
+  is("xls: words that break off and go on in the next record", two?.rows.length === 200 && two.rows.every((q, i) => q[0] === `Pupil ${String(i).padStart(3, "0")} \u2014 ${i % 2 ? "caf\u00e9" : "plain"} group with a long name` && Number(q[1]) === i / 4), two?.rows[150]);
+  is("xls: from LibreOffice, with a formula's last value", same(lo?.rows[1], ["2024-03-05", "5.5", "1899-12-30T00:26:30", "0.82", "11", "tired"]), lo?.rows[1]);
+  is("ods: from LibreOffice", same(ods?.rows[1], ["2024-03-05", "5.5", "00:26:30", "0.82", "11", "tired"]) && ods!.rows.length === 5, ods?.rows[1]);
+  const b = (await read("bakes.ods")).tables[0];
+  is("ods: joined headings, cells said twice, and a comment that isn't the cell", same(b?.head, ["Loaf", "Rise (cm) / One hour", "Rise (cm) / Two hours", "Oven (C)"]) && same(b!.rows, [["White", "4.5", "7.25", "220"], ["Rye", "3", "3", "220"], ["Spelt", "3.75", "6", "220"]]), b);
+  const page = await read("export.xls", new TextEncoder().encode("<html><TABLE><TR><TH>Day</TH><TH>Sales</TH></TR><TR><TD>Mon</TD><TD>12</TD></TR><TR><TD>Tue</TD><TD>15</TD></TR></TABLE></html>")), tabs = await read("meter.xls", new TextEncoder().encode("Time\tVolts\n0\t1.2\n1\t1.4\n2\t1.9\n")), newer = await read("really-new.xls", raw("charts.xlsx"));
+  is("xls: a web page's table under that name", same(page.tables[0]?.rows, [["Mon", "12"], ["Tue", "15"]]), page.tables); is("xls: tabs under that name", same(tabs.tables[0]?.head, ["Time", "Volts"]), tabs.tables); is("xls: a newer workbook under that name", newer.tables.length === 2, newer.problems);
+}
+{
+  const want = [["1", "2.1", "A"], ["2", "3.4", "B"], ["3", "5.2", "A"], ["4", "7.7", "B"], ["5", "9", "A"], ["6", "", "B"]];
+  for (const how of ["columns", "records", "split"]) { const t = (await read(`plants-${how}.json`)).tables[0]; is(`JSON: pandas, ${how}`, same(t?.head, ["week", "height_cm", "bed"]) && same(t!.rows, want), t); }
+  is("JSON: pandas, index", same((await read("plants-index.json")).tables[0]?.rows.map((r) => r.slice(1)), want));
+  is("JSON: lists of one length", same((await read("plants-lists.json")).tables[0]?.rows[3], ["4", "7.7"]));
+  const g = (await read("sites.geojson")).tables[0];
+  is("GeoJSON: a row for each place, and an area's middle", same(g?.head, ["name", "ph", "Latitude", "Longitude"]) && same(g!.rows, [["Pond", "6.8", "53.8008", "-1.5491"], ["Wood", "5.5", "53.81", "-1.59"], ["Moor", "4.9", "53.95", "-1.75"], ["Lost", "", "", ""]]), g);
+}
+
+/* ---- files that are cut short, that lie, or that are nonsense ---- */
+const BINARY = ["survey.sav", "survey-packed.sav", "survey.zsav", "survey-stata10.dta", "survey-stata13.dta", "plots-118.dta", "plots.rds", "plots-plain.rds", "work.RData", "decay.mat", "decay-packed.mat", "structs.mat", "rain.xls", "runs.xls", "runs.ods", "bakes.ods"];
+{
+  /** Nothing thrown, words for what went wrong, and an answer soon. */
+  const fair = (r: ReadFile, ms: number) => ms < 3000 && (r.tables.length > 0 || r.problems.length > 0) && r.tables.every((t) => t.rows.length <= 200_000 && t.head.length <= 60) && r.problems.every((p) => /[.!)]$/.test(p) && !/undefined|NaN|\[object|%$/.test(p));
+  let seed = 11; const next = (n: number) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+  for (const name of BINARY) {
+    const whole = raw(name); let bad = "", slow = 0;
+    const go = async (what: string, b: Uint8Array<ArrayBuffer>) => { const t0 = performance.now(); let r: ReadFile; try { r = await read(name, b); } catch (e) { bad ||= `${what}: threw ${(e as Error).message}`; return; } const ms = performance.now() - t0; slow = Math.max(slow, ms); if (!fair(r, ms)) bad ||= `${what}: ${ms.toFixed(0)} ms, ${r.tables.length} tables, ${r.problems.join(" ")}`; };
+    for (let k = 0; k < 24; k++) await go(`cut at ${k}/24`, whole.slice(0, Math.floor((whole.length * k) / 24)));
+    for (let k = 0; k < 160; k++) { const b = whole.slice(); const at = next(b.length); if (k % 2) b[at] = next(256); else b.fill(255, at, at + 4); await go(`changed at ${at}`, b); }
+    for (let k = 0; k < 60; k++) { const b = whole.slice(), at = next(Math.min(b.length - 4, 700)); new DataView(b.buffer).setUint32(at, [1_000_000_000, 0x7fffffff, 0xffffffff][k % 3]!, k % 2 === 0); await go(`a billion at ${at}`, b); }
+    is(`${name}: cut, spoilt or lying, it is answered in words and soon`, !bad, `${bad} (slowest ${slow.toFixed(0)} ms)`);
+  }
+}
+{
+  const set = (name: string, at: number, n: number) => { const b = raw(name); new DataView(b.buffer).setInt32(at, n, true); return b; };
+  const sav = await read("survey.sav", set("survey.sav", 80, 1_000_000_000)), packed = await read("survey-packed.sav", set("survey-packed.sav", 80, 1_000_000_000)), dta = await read("survey-stata10.dta", set("survey-stata10.dta", 6, 1_000_000_000));
+  for (const [n, r] of [["SPSS", sav], ["packed SPSS", packed], ["Stata", dta]] as const) is(`${n} that claims a billion rows is refused in words`, !r.tables.length && /stops part of the way through/.test(r.problems[0] ?? ""), r.problems);
+  const { gzipSync, deflateSync } = await import("node:zlib"), nought = Buffer.alloc(200_000_000);
+  const t0 = performance.now(), bomb = await read("bomb.rds", new Uint8Array(gzipSync(Buffer.concat([Buffer.from("X\n"), nought])))); is("R: 200 MB packed into 200 KB is refused", /too big to read here/.test(bomb.problems[0] ?? "") && performance.now() - t0 < 8000, bomb.problems);
+  const z = deflateSync(nought), head = Buffer.from(raw("decay-packed.mat").subarray(0, 128)), tag = Buffer.alloc(8); tag.writeUInt32LE(15, 0); tag.writeUInt32LE(z.length, 4); const mat = await read("bomb.mat", new Uint8Array(Buffer.concat([head, tag, z]))); is("MATLAB: the same", /too big to read here/.test(mat.problems[0] ?? ""), mat.problems);
+  // A list in a list in a list, ten thousand deep.
+  const deep = Buffer.alloc(14 + 80_000); deep.write("X\n", 0); deep.writeInt32BE(2, 2); for (let i = 0; i < 10_000; i++) { deep.writeInt32BE(19, 14 + i * 8); deep.writeInt32BE(1, 18 + i * 8); } const d = await read("deep.rds", new Uint8Array(deep)); is("R: lists ten thousand deep are refused", /packed too deeply/.test(d.problems[0] ?? ""), d.problems);
+  const ring = raw("runs.xls"), v = new DataView(ring.buffer), fat = (v.getUint32(76, true) + 1) * 512; for (let i = 0; i < 128; i++) v.setUint32(fat + i * 4, i ^ 1, true); is("xls: a chain that goes round in a ring", (await read("ring.xls", ring)).problems.length === 1);
+  const rows = await rezip("bakes.ods", async (q) => { q.file("content.xml", (await q.file("content.xml")!.async("string")).replace(/<table:table-row>/g, '<table:table-row table:number-rows-repeated="1000000000">')); }), many = await read("rows.ods", rows); is("ods: a row said a billion times over", (many.tables[0]?.rows.length ?? 0) <= 200_001, many.tables[0]?.rows.length);
+  const nest = await read("deep.json", new TextEncoder().encode("[".repeat(200_000) + "]".repeat(200_000))); is("JSON: brackets two hundred thousand deep", nest.tables.length === 0, nest.problems);
+  const empty = await Promise.all(["a.sav", "a.dta", "a.rds", "a.RData", "a.mat", "a.xls", "a.ods", "a.pptx", "a.json", "a.geojson"].map((n) => read(n, new Uint8Array(0)))); is("an empty file of each kind is answered in words", empty.every((r) => !r.tables.length && r.problems.length === 1), empty.map((r) => [r.name, r.problems]));
 }
 end();
