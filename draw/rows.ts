@@ -9,7 +9,7 @@ import { LEAD, type Graph, type Scene, type Shade } from "./scene";
 import { match } from "./slice";
 import type { Both } from "./tells";
 import { bared, brief, lettered, own, saysNumber, unit, unsigned, wrap, type Weight } from "./text";
-import { reachOf, whiskers, withSpread } from "./whisker";
+import { reachOf, shows, whiskers, withSpread } from "./whisker";
 
 /**
  * Tables where each row is a thing with a name: one number a row ("names"), or two joined by a line ("pair").
@@ -128,7 +128,7 @@ export function names(s: Scene, g: Graph) {
     blocks(s, sets, rows.map((i) => ({ name: called(i), v: raw[i]!, text: g.print(yn, i, unitless) })), { axis: unsigned(g.title(yn, true), c.unit), span: ends2, marks: given ? endTicks(given) : ticks(ends2[0], ends2[1], 4) }); under(s, r.note ? noteWords(g) : g.note()?.chance ?? ""); return;
   }
   // Each average's own spread, where the table gives it. A tile has no line under its title to say what it is, so there it waits.
-  const reach = s.words && !s.tall ? reachOf(g, yn, sign) : null;
+  const reach0 = s.words && !s.tall ? reachOf(g, yn, sign) : null, spans = reach0 ? rows.filter((i) => V[i] !== null).map(reach0) : [], most0 = Math.max(...spans.flat()), least0 = Math.min(...spans.flat()), wide0 = reach0 && spans.length ? (least0 > 0 && least0 > most0 * 0.75 ? most0 - least0 : Math.max(0, most0) - Math.min(0, least0)) : 1, reach = reach0 && shows(s, g, yn, spans, wide0 * 0.012) ? reach0 : null;
   // Whom the recipe draws strong, or else whom the marked number is about.
   const told = g.leads(), one = topRow(g, f, raw), two = !told && ends(f) ? rowsOf(g, f).map((q) => q[0]).filter((i): i is number => i !== undefined) : [], picked = !told && f && !["mean", "median"].includes(f.kind) ? g.picked() : null;
   const hot = new Set(told ? rows.filter((i) => told.includes(by.v![i]!)) : two.length === 2 ? two : one >= 0 ? [one] : picked ? rows.filter((i) => picked[i]) : []), main = told ? (hot.has(one) ? one : hot.size === 1 ? [...hot][0]! : -1) : two.length === 2 ? two[1]! : one, large = new Set(told ? hot : main >= 0 ? [main] : []); for (const i of [...hot]) if (V[i] !== null && !g.names(called(i), rows.map(called))) for (const k of rows) if (!hot.has(k) && V[k] === V[i]) { hot.add(k); if (large.has(i)) large.add(k); }

@@ -1,4 +1,5 @@
 import type { PlotData } from "../recipe";
+import { marksOf } from "./look";
 import { r1 } from "./marks";
 import type { Graph, Layer, Scene, Shade } from "./scene";
 import { number, unit } from "./text";
@@ -14,13 +15,18 @@ export function reachOf(g: Graph, name: string, sign = 1): ((i: number) => [numb
   const c = g.col(name), o = c?.out, v = g.val(name); if (!o || v.some((q, i) => q !== null && (o.below[i] == null || o.above[i] == null)) || !v.some((q, i) => q !== null && o.below[i]! + o.above[i]! > 0)) return null;
   return (i) => { const a = (v[i]! - o.below[i]!) * sign, b = (v[i]! + o.above[i]!) * sign; return a < b ? [a, b] : [b, a]; };
 }
-const range = (o: Out): string => (o.conf ? `a ${number(o.conf, o.conf % 1 ? 1 : 0)}% confidence range` : "a confidence range"), sure = (o: Out): string => (o.conf ? `where the true ${"@"} could be, ${number(o.conf, o.conf % 1 ? 1 : 0)}% sure` : `a confidence range, where the true ${"@"} could be`);
-/** What it is, in the writer's own term with its meaning beside it, and the term alone where there is less room. */
-const said = (o: Out, mid: string): [string, string] => ({ sd: [`reaches one standard deviation either way, how far readings usually lie from the ${mid}`, "one standard deviation either way"], se: [`reaches one standard error either way, about how far out the ${mid} could be`, "one standard error either way"], ci: [`is ${sure(o).replace("@", mid)}`, range(o)], pm: ["is the \u00b1 in the table", "the \u00b1 in the table"] } as Record<Out["kind"], [string, string]>)[o.kind];
-/** "Each dot is an average, and each thin line reaches one standard error either way, about how far out it could be.": what the line is, with what a mark is where that is said. */
-export function whiskerSaid(o: Out, before: string, brief: boolean, up = false, mid = "average"): string {
-  const own = /\b(?:is|dot|point|circle|cross|stroke|square|diamond|triangle|mark) an? (?:average|median)\.$/.test(before), t = said(o, own ? "it" : mid)[brief ? 1 : 0].replace(/\bthe (?:true )?it\b/, "it"), line = `thin${up ? " upright" : ""} line`;
-  return own ? `${before.slice(0, -1)}, ${brief ? `its ${line}` : `and each ${line}`} ${t}.` : `${before}${before ? " " : ""}Each ${line} ${!brief ? "" : /^(?:sd|se)$/.test(o.kind) ? "reaches " : "is "}${t}.`;
+const pc = (o: Out): string => (o.conf ? `${number(o.conf, o.conf % 1 ? 1 : 0)}% ` : ""), TERM: Partial<Record<Out["kind"], string>> = { sd: "one standard deviation", se: "one standard error" };
+/** "Each dot is an average, and each thin line reaches one standard error either way, about how far out it could be.": what the line is, with what a mark is where that is said. The writer's own term has its meaning beside it, and stands alone where there is less room. */
+export function whiskerSaid(o: Out, before: string, brief: boolean | "least", up = false, mid = "average"): string {
+  const own = /\b(?:is|dot|point|circle|cross|stroke|square|diamond|triangle|mark) an? (?:average|median)\.$/.test(before), it = own ? "it" : `the ${mid}`, true1 = own ? "it" : `the true ${mid}`, line = `thin${up ? " upright" : ""} line`, term = TERM[o.kind];
+  if (brief) return `Thin lines show ${term ? `${term}${brief === "least" ? "" : " either way"}` : o.kind === "ci" ? `${pc(o)}confidence ranges` : "the \u00b1 the project gives"}.`;
+  const does = term ? `reaches ${term} either way, ${o.kind === "sd" ? "the usual spread of the readings" : `about how far out ${it} could be`}` : o.kind === "ci" ? (o.conf ? `is where ${true1} could be, ${pc(o)}sure` : `is a confidence range, where ${true1} could be`) : "is the \u00b1 the project gives";
+  return own ? `${before.slice(0, -1)}, and each ${line} ${does}.` : `${before}${before ? " " : ""}Each ${line} ${does}.`;
+}
+/** Whether they can be seen: a spread shorter than its own dot, for most of the marks, is told behind the press and neither drawn nor named. `least` is how much of the scale a line has to cover to come out past its dot. */
+export function shows(s: Scene, g: Graph, name: string, spans: [number, number][], least: number): boolean {
+  const o = g.col(name)?.out; if (!o || spans.filter(([a, b]) => b - a > 2 * least).length * 2 >= spans.length) return true;
+  s.asides.push(`${o.kind === "pm" ? "The \u00b1 the project gives" : o.kind === "ci" ? `The ${pc(o)}confidence range` : o.kind === "sd" ? "One standard deviation" : "One standard error"} is shorter than most of the ${marksOf([s.look.soft, s.look.strong]).all}, so it isn't drawn`); return false;
 }
 /** What a reader who has never met one needs, behind the press. */
 export const whiskerTold = (o: Out): string => ({
