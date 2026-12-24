@@ -9,7 +9,7 @@ import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./
 import { measured } from "./measure";
 import { Slots } from "./slots";
 import { fill } from "./draw/text";
-import { deep, fromFile } from "./every";
+import { deep, fromFile, unseen } from "./every";
 import { mend } from "./mend";
 import { paperOf, planOf as sent, type Paper } from "./paper";
 import { plain, spoken } from "./plain";
@@ -222,6 +222,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
 
   // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
   const untold = !!flat && !!every && rows!.recipe.origin !== "code" && fill(every.recipe.title, every.recipe) !== fill(flat.recipe.title, flat.recipe); if (untold) misses.push({ id: "show", what: "the title is true of the rows and not of every reading" });
+  // The numbers in the title are on the picture under it: where only the rows print them, the rows come first.
+  const lost = flat && every ? safe(misses, "the title's numbers", () => unseen(every, flat), null) : null; if (lost) misses.push({ id: "show", what: `the title gives ${lost}, and only the rows print it` });
   const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title, look?.shown).asks, undefined) : undefined;
   // A name the files don't have, and the look says is a fair one: nobody needs to be asked.
   const fair = new Set((look?.names ?? []).filter((n) => n.seen.answer === "true" || n.seen.answer === "false" && !p!.rows.some((q) => q.name === n.name)).map((n) => n.name)), seen = new Set<string>(), questions = [
@@ -236,5 +238,5 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     ...(rows?.recipe.origin === "code" ? [{ at: "", q: TITLE_ASK }] : []),
   ].flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : [])).slice(0, PLOT_LIMITS.questions);
   if (line) return { every: line, plain: flat!, show: "every", ...(b ? { behind: b } : {}), questions, ...(doubted && questions.includes(doubted) ? { first: doubted } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
-  return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" && !untold || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, ...(doubted && questions.includes(doubted) ? { first: doubted } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
+  return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" && !untold && !lost || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, ...(doubted && questions.includes(doubted) ? { first: doubted } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
 }

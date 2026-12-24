@@ -2,7 +2,7 @@ import { above, type Apart, apart, squared } from "./behind";
 import { settle, type Settled } from "./card";
 import { choose, finish, type Miss } from "./check";
 import type { View } from "./choose";
-import type { Checked } from "./draw";
+import { layout, type Checked } from "./draw";
 import { brief, fill } from "./draw/text";
 import { laid, lengthText, moreBelow, tailSaid } from "./laid";
 import { partSaid } from "./draw/parts";
@@ -470,6 +470,21 @@ function first(a: Ask, q: Built): { show: "every" | "plain"; why: string } {
   let ss = 0, n = 0; for (const s of sets.values()) { const m = s.reduce((p, x) => p + x, 0) / s.length; for (const x of s) ss += (x - m) ** 2; n += s.length; } const sd = Math.sqrt(ss / Math.max(1, n)), size = sd ? gap / sd : Infinity;
   if (size < 0.3 && q.t.n > 400 && !nullWords(a.c.title)) return { show: "plain", why: `the gap is ${size.toFixed(2)} of the readings' own spread, among ${q.t.n} of them` };
   return { show: "every", why: `the gap is ${size === Infinity ? "all" : size.toFixed(2)} of the readings' own spread` };
+}
+
+/** Every number in these words, as it is typed: "9.3" of "9.3%", "13:08", "1207" of "1,207 ms". */
+const typed = (words: string): string[] => (words.match(/\d[\d,]*(?:\.\d+)?(?::\d\d(?:\.\d+)?)*/g) ?? []).map((t) => t.replace(/,(?=\d{3})|,$/g, "")), dpIn = (t: string) => t.split(".")[1]?.length ?? 0;
+/** The same number, or one that rounds to it: "296" in a title is the 295.8 on the picture. */
+const sameNumber = (said: string, drawn: string) => said === drawn || !said.includes(":") && !drawn.includes(":") && dpIn(drawn) > dpIn(said) && Number(drawn).toFixed(dpIn(said)) === said;
+/** The words on a drawing at both of its sizes, without the numbers of its scales. */
+const onIt = (g: Checked): string[] => [340, 720].map((w) => (layout(g, w).svg.match(/<text\b[^>]*>[\s\S]*?<\/text>/g) ?? []).filter((t) => !/^[^>]*gx-tk/.test(t)).map((t) => t.replace(/<[^>]+>/g, " ")).join(" ; "));
+/**
+ * The first number in the title that the copied rows print and this picture doesn't, at one of its sizes: "from 9.3% to 3.3%" over twelve months, none of them
+ * 3.3%. A number neither of them prints, like the £10 of a deposit, decides nothing.
+ */
+export function unseen(every: Checked, flat: Checked): string | null {
+  const said = typed(fill(flat.recipe.title, flat.recipe)); if (!said.length) return null; const h = layout(flat, 720).hits, rows = h.x.flatMap((_, k) => typed(h.read(k).title)), here = onIt(every).map(typed);
+  return said.find((t) => rows.some((n) => sameNumber(t, n)) && here.some((l) => !l.some((n) => sameNumber(t, n)))) ?? null;
 }
 
 /* ---------------- a view of one long file, where the model gave no rows ---------------- */

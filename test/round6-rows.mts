@@ -4,6 +4,7 @@
  */
 import { end, is as check } from "./ok";
 import { graphOf, planOf } from "../graph5";
+import { unseen } from "../every";
 import { layout, type Checked } from "../draw";
 import { countWords, figure } from "../draw/figure";
 import { fill } from "../draw/text";
@@ -86,6 +87,36 @@ const made = (recipe: any, ...cols: any[]): Checked => ({ recipe: rec({ ...recip
   const ask = (strong: string[]) => ({ kind: "pairs", rowIs: "visits counted", rowsAre: "visits counted", measure: "Mean minutes", across: ["Old form", "New form"], rows: [{ name: "All visits", values: [mean("old", true), mean("new", true)] }, { name: "Without a child", values: [mean("old", false), mean("new", false)] }], strong, title: "Visits were shorter on the new form either way" });
   const a = await graph([report, csv], ask([])), b = await graph([report, csv], ask(["Without a child"])), rows = (g?: Checked) => g?.data?.rows;
   is("nobody picked out: all sixty visits are drawn, and not the last row's own", rows(a.every) === n, [rows(a.every), a.misses]); is("the row the plan picks out is still the one drawn", rows(b.every) === visits.filter((q) => q.child === "no").length, [rows(b.every), b.misses]);
+}
+
+/* ================ 2. the numbers in the title are on the picture under it ================ */
+{
+  const two = (t: string, rows: [string, number, number][], over: any = {}) => made({ form: "shares", x: "Half", y: ["Late", "Parcels"], strong: "", title: t, ...over }, lev("Half", rows.map((r) => r[0])), num("Late", rows.map((r) => r[1])), num("Parcels", rows.map((r) => r[2])));
+  const stated = (...l: [string, string][]) => ({ stated: l.map(([id, text]) => ({ id, text, value: Number(text.replace(/[^\d.]/g, "")), quote: "" })) }), months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct"];
+  const late = (t: string, a: number[], b: number[], over: any = {}) => made({ form: "shares", x: "Month", y: ["Late", "Parcels"], strong: "", title: t, ...over }, lev("Month", months), num("Late", a), num("Parcels", b));
+  const A = [21, 19, 24, 17, 20, 9, 7, 11, 8, 12], B = [130, 122, 141, 118, 127, 133, 121, 138, 119, 144], sum = (v: number[], i: number, j: number) => v.slice(i, j).reduce((p, q) => p + q, 0), t = "Late parcels fell from {S1} to {S2}", given = stated(["S1", "15.8%"], ["S2", "7.2%"]), flat = two(t, [["January to May", sum(A, 0, 5), sum(B, 0, 5)], ["June to October", sum(A, 5, 10), sum(B, 5, 10)]], given);
+  is("ten months, none of them 15.8% or 7.2%: a number is missed", unseen(late(t, A, B, given), flat) === "15.8", unseen(late(t, A, B, given), flat));
+  is("one of the two happens to be a month's own: the other is missed", unseen(late(t, [79, ...A.slice(1)], [500, ...B.slice(1)], given), flat) === "7.2", unseen(late(t, [79, ...A.slice(1)], [500, ...B.slice(1)], given), flat));
+  const marks = (names: string[], at: number[][], over: any = {}) => made({ form: "marks", y: ["Time"], by: "Route", strong: "", centre: "mean", ...over }, lev("Route", names, at.flatMap((v, k) => v.map(() => k))), num("Time", at.flat(), { unit: "min" })), rows = (names: string[], v: number[], dp: number, over: any = {}) => made({ form: "marks", small: "names", y: ["Mean time"], by: "Route", strong: "", ...over }, lev("Route", names), num("Mean time", v.map((q) => Math.round(q * 10 ** dp)), { dp, unit: "min" }));
+  const hill = [31, 33, 36, 30, 34, 35], flatRoad = [24, 26, 23, 27, 25, 26], mean = (v: number[]) => v.reduce((p, q) => p + q, 0) / v.length, fact = (id: string, v: number, text: string, name: string) => ({ id, kind: "mean", table: "T1", cols: ["Time", "Route"], where: `Route = ${name}`, value: v, text, from: "all" });
+  const names = ["Hill road", "Canal path"], said = "The canal path took {S1} minutes and the hill road {S2}", n2 = stated(["S1", "25.2"], ["S2", "33.2"]), plainRows = rows(names, [mean(hill), mean(flatRoad)], 1, { title: said, ...n2 });
+  is("only one of two averages stands on the picture: the other is missed", unseen(marks(["Hill road"], [hill], { title: said, ...n2, facts: [fact("F1", mean(hill), "33.2 min", "Hill road")] }), plainRows) === "25.2", unseen(marks(["Hill road"], [hill], { title: said, ...n2 }), plainRows));
+  const thirty = { title: "Rides took {S1} minutes", ...stated(["S1", "30"]) }, loose = marks(["Canal path"], [[20, 30, 40, 20, 30, 40, 31, 33]], thirty); is("a number that is only on the scale is missed", unseen(loose, rows(names, [30, 25], 0, thirty)) === "30" && /gx-tk[^>]*>30</.test(drawn(loose, 720).svg), unseen(loose, rows(names, [30, 25], 0, thirty)));
+  // What must stay as it is.
+  is("both averages are printed: nothing is missed", unseen(marks(names, [hill, flatRoad], { title: said, ...n2, facts: [fact("F1", mean(hill), "33.2 min", "Hill road"), fact("F2", mean(flatRoad), "25.2 min", "Canal path")] }), plainRows) === null, unseen(marks(names, [hill, flatRoad], { title: said, ...n2 }), plainRows));
+  is("a title with no number in it misses nothing", unseen(late("Fewer parcels came late after May", A, B), two("Fewer parcels came late after May", [["January to May", 101, 638], ["June to October", 45, 655]])) === null);
+  is("a price that neither picture prints decides nothing", unseen(late("The {S1} locker came in June", A, B, stated(["S1", "£40"])), two("The {S1} locker came in June", [["January to May", 101, 638], ["June to October", 45, 655]], stated(["S1", "£40"]))) === null);
+  is("a title may round what the picture prints", unseen(marks(names, [hill, flatRoad], { title: "The hill road took {S1} minutes", ...stated(["S1", "33"]), facts: [fact("F1", mean(hill), "33.2 min", "Hill road")] }), rows(names, [33.2, 25.2], 1, { title: "The hill road took {S1} minutes", ...stated(["S1", "33"]) })) === null);
+  is("counts of a whole are read as they are printed", unseen(two("Late parcels fell from {S1} to {S2}", [["Old round", 37, 50], ["New round", 11, 50]], stated(["S1", "37"], ["S2", "11"])), two("Late parcels fell from {S1} to {S2}", [["Old round", 37, 50], ["New round", 11, 50]], stated(["S1", "37"], ["S2", "11"]))) === null);
+  is("a comma in a thousand makes no other number", unseen(marks(names, [hill.map((v) => v * 40), flatRoad.map((v) => v * 40)], { title: "The hill road took {S1} minutes", ...stated(["S1", "1327"]), facts: [fact("F1", 40 * mean(hill), "1,327 min", "Hill road")] }), rows(names, [1327, 1007], 0, { title: "The hill road took {S1} minutes", ...stated(["S1", "1327"]) })) === null);
+}
+{
+  // The same from a file: each row is a part of it, and the title gives the numbers of the row that isn't drawn.
+  const n = 60, visits = Array.from({ length: n }, (_, i) => ({ form: i % 2 ? "new" : "old", child: i % 5 === 0 ? "yes" : "no", min: 18 + ((i * 7) % 11) + (i % 2 ? 0 : 4) + (i % 5 === 0 ? 9 : 0) })), mean = (f: string, all: boolean) => { const v = visits.filter((q) => q.form === f && (all || q.child === "no")).map((q) => q.min); return (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1); };
+  const csv = file("visits.csv", ["visit,form,with_child,minutes", ...visits.map((q, i) => `${i + 1},${q.form},${q.child},${q.min}`)].join("\n")), report = file("report.md", `# Does the new form make visits shorter?\n\nI timed ${n} visits to the desk, in minutes.\n\n| Visits counted | Old form | New form |\n|---|---|---|\n| All visits | ${mean("old", true)} | ${mean("new", true)} |\n| Without a child | ${mean("old", false)} | ${mean("new", false)} |\n\nWithout a child, visits fell from ${mean("old", false)} to ${mean("new", false)} minutes.\n`);
+  const ask = (t: string, strong: string[] = []) => ({ kind: "pairs", rowIs: "visits counted", rowsAre: "visits counted", measure: "Mean minutes", across: ["Old form", "New form"], rows: [{ name: "All visits", values: [mean("old", true), mean("new", true)] }, { name: "Without a child", values: [mean("old", false), mean("new", false)] }], strong, title: t });
+  const a = await graph([report, csv], ask(`Visits fell from ${mean("old", false)} to ${mean("new", false)} minutes`, ["All visits"])), b = await graph([report, csv], ask(`Visits fell from ${mean("old", true)} to ${mean("new", true)} minutes`, ["All visits"])), c = await graph([report, csv], ask("Visits got shorter with the new form", ["All visits"]));
+  is("the title gives the numbers of the row that isn't drawn: the rows come first", a.show === "plain" && !!a.every, [a.show, title(a.every ?? a.plain), a.misses]); is("the title gives the numbers that are drawn: every reading comes first", b.show === "every", [b.show, b.misses]); is("a title without numbers: every reading comes first", c.show === "every", [c.show, c.misses]);
 }
 void figure; void countWords; void graph; void title; void light;
 end();
