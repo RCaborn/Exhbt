@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { KNOWN_FILE } from "../lib/ai/story-stand-in";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { TRY_OWN_COOKIE } from "../lib/try-first";
+import { AS_IT_WAS } from "./as-it-was";
 import { publish } from "./editor";
 import { buildAhead } from "./helpers";
 import { freshName, waitReady } from "./page-editor";
@@ -9,10 +10,11 @@ import { freshName, waitReady } from "./page-editor";
 /*
  * Trying the stories and the tiles first (decision 0054): an admin turns each on at /admin/try, in their own browser, while
  * it is off for everyone, and nobody else gets anything from the same cookie. The rule itself is
- * e2e/try-first-rules.spec.ts. /dev/admin stands in for the role. The test server has neither switch, so both are off.
+ * e2e/try-first-rules.spec.ts. /dev/admin stands in for the role. Both are off here (as-it-was.ts).
  */
 
-test.skip(process.env.EXHBT_STORY === "on" || process.env.EXHBT_TILES === "on", "it tries them while they are off for everyone");
+// An admin's own trying matters only while the two are off for everyone.
+test.use({ storageState: AS_IT_WAS });
 
 const admin = async (page: Page, on = true) => expect((await page.request.get(`/dev/admin?role=${on ? "admin" : "user"}`)).status()).toBe(200);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });

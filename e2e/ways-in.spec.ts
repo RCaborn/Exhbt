@@ -7,6 +7,7 @@ import { landingAfterSignIn } from "../lib/landing";
 import { EMAILS_TO_ADDRESS, LIMITS as LOG_IN_LIMITS } from "../lib/login-limits";
 import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
 import { chosenNext, chosenParam, ideaAnchor, isChosen } from "../lib/roadmap/chosen";
+import { asItWas } from "./as-it-was";
 import { waitEditor } from "./editor";
 import { buildRoadmap, NO_ONES_ID, uniqueEmail, waitForResult, waitForStepBuilder, warm } from "./helpers";
 import { READY } from "./page-editor";
@@ -219,6 +220,7 @@ test.describe("the addresses, built directly", () => {
 
 test.describe("Build your exhbt", () => {
   test("signed out it opens Create an account, Log in is a press away, and the new account lands on Add an exhbt", async ({ page, hasTouch }) => {
+    await asItWas(page);
     await page.goto("/");
     await press(page.getByRole("button", { name: "Build your exhbt" }), hasTouch);
     await atSignUp(page, "/exhbts/new", null);
@@ -658,6 +660,7 @@ test.describe("Check your email", () => {
 
 test.describe("Create an account, for an address that is already an account", () => {
   test("the answer offers Email me a link, with the address and the way back kept", async ({ page, hasTouch }) => {
+    await asItWas(page);
     // On the live site this is also an address given at a roadmap's gate: the roadmap email's link made it an account.
     const email = uniqueEmail("exists");
     await page.goto(signUpHref("/account"));
@@ -670,6 +673,7 @@ test.describe("Create an account, for an address that is already an account", ()
     await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
     await page.waitForLoadState("load");
     await page.context().clearCookies();
+    await asItWas(page);
 
     await page.goto(signUpHref("/exhbts/new", email));
     await atSignUp(page, "/exhbts/new", email);

@@ -3,12 +3,16 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { sign } from "../lib/signed";
 import { PASS_SECONDS, startPass, TRY_PARTS, TRY_START_COOKIE } from "../lib/try-first";
+import { AS_IT_WAS } from "./as-it-was";
 import { buildAhead, uniqueEmail } from "./helpers";
+
+// An admin's pass matters only while the start is off for everyone (decision 0054).
+test.use({ storageState: AS_IT_WAS });
 
 /*
  * Trying a new part first (decision 0054): an admin opens the start for their own browser at /admin/try while it is off
  * for everyone, then uses it logged out, as a new student would. The pass itself is e2e/try-first-rules.spec.ts. /dev/admin
- * stands in for the role, as in e2e/admin.spec.ts. The test server has no EXHBT_START, so the start is off.
+ * stands in for the role, as in e2e/admin.spec.ts. The start is off here (as-it-was.ts).
  */
 
 const admin = async (page: Page, on = true) => expect((await page.request.get(`/dev/admin?role=${on ? "admin" : "user"}`)).status()).toBe(200);

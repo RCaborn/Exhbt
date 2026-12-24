@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { asItWas } from "./as-it-was";
 import { expect, test, type Page } from "./editor-test";
 import { ENTITLEMENTS } from "../lib/entitlements";
 import { emptyDoc, text, type ExhbtDoc, type RichText } from "../lib/exhbt/blocks";
@@ -507,6 +508,7 @@ test.describe("An open rewrite form stays up and takes the press", () => {
 
     for (const where of ["the flowchart's toolbar in its own place, the compact card", "the flowchart's toolbar above its corner", "the context line's corner toolbar"] as const) {
       test(where, async ({ page }) => {
+        await asItWas(page);
         await draftAndOpen(page, "escape");
         const block = where.startsWith("the flowchart") ? "flow" : "gap";
         const tools = page.locator(`${READY} [data-kind="flow"] > .xe-tools`).first();

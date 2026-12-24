@@ -57,6 +57,7 @@ import {
   wordsIn,
   wordsOnBar,
 } from "./editor";
+import { asItWas } from "./as-it-was";
 import { READY } from "./page-editor";
 import { uniqueBytes } from "./unique-bytes";
 
@@ -269,6 +270,8 @@ test.describe("Sections in the editor", () => {
     // Every kind, the visitor's view, a publish and three pages on a cold dev server.
     test.setTimeout(240_000);
     const title = "Sections: every kind";
+    // Its home page, at the end, is the one with a featured project (decision 0016): the wall of tiles has none.
+    await asItWas(page);
     await signInAs(page, "sasha");
     await startWithCore(page, title);
 

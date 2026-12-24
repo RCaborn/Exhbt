@@ -5,6 +5,7 @@ import { ENTITLEMENTS, planFeatures } from "../lib/entitlements";
 import { canUseTheme } from "../lib/plan-rules";
 import { themeAllowance, themeById, themeFor } from "../lib/every-theme";
 import { ALL_THEMES, DEFAULT_THEME, LEGACY_IDS, PORTFOLIO_THEMES, themeAllowedOn, variantsOf } from "../lib/portfolio-themes";
+import { asItWas } from "./as-it-was";
 
 // Portfolio looks (decision 0018, Rory's spec pages 3 and 4): the eight looks, who gets which, the
 // ids saved before them, choosing one (and a colourway) in the builder, and how it shows on the
@@ -141,6 +142,7 @@ async function shown(page: Page, username: string) {
 
 test.describe("Portfolio looks (Phase 2)", () => {
   test("Premium: four looks open, four locked with the plan that opens them, and a choice shows on both pages", async ({ page }) => {
+    await asItWas(page);
     const username = `thp${stamp()}`;
     await openSettings(page, username, "premium");
 
@@ -173,6 +175,7 @@ test.describe("Portfolio looks (Phase 2)", () => {
   });
 
   test("the looks work from the keyboard", async ({ page }) => {
+    await asItWas(page);
     await openSettings(page, `thk${stamp()}`, "premium");
     await page.getByRole("radio", { name: /^Exhbt/ }).focus();
     await page.keyboard.press("ArrowDown");
@@ -182,6 +185,7 @@ test.describe("Portfolio looks (Phase 2)", () => {
   });
 
   test("Max can pick a Max-only look, and the faces and photo shape follow it", async ({ page }) => {
+    await asItWas(page);
     const username = `thm${stamp()}`;
     await openSettings(page, username, "max");
     await expect(page.locator("[data-theme-option][data-locked]")).toHaveCount(0);
@@ -201,6 +205,7 @@ test.describe("Portfolio looks (Phase 2)", () => {
   });
 
   test("a downgrade shows the default and keeps the choice; upgrading again restores it", async ({ page, request }) => {
+    await asItWas(page);
     const username = `thd${stamp()}`;
     const userId = `dev-${username}@example.com`;
 
@@ -228,6 +233,7 @@ test.describe("Portfolio looks (Phase 2)", () => {
   });
 
   test("a look the plan doesn't have is never saved, even after a wait and a reload", async ({ page }) => {
+    await asItWas(page);
     // The server check itself is canUseTheme in saveBuilderAction (covered by the rule tests above);
     // here the page must not send it.
     const username = `thr${stamp()}`;

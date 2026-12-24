@@ -1,6 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { AS_IT_WAS } from "./as-it-was";
 import { withoutFinish } from "./helpers";
+
+// The universities page before the new one (decision 0051).
+test.use({ storageState: AS_IT_WAS });
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 

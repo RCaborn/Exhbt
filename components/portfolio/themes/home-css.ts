@@ -102,7 +102,7 @@ ${T} .nh-hero::before{content:"";position:absolute;inset:0 var(--side) auto;heig
 ${T} .nh-face{margin-bottom:26px}${T} .nh-name{--room:var(--w)}
 ${T} .nh-bio{max-width:25em;font-family:var(--pf-font-second);font-style:italic;text-wrap:balance}${T} .nh-bio .nh-line{font-family:var(--pf-font-body);font-style:normal;font-weight:500}
 ${T} .nh-status{justify-content:center;gap:4px 0}${T} .nh-status span+span::before{content:"";display:inline-block;width:4px;height:4px;margin:0 18px 4px;border-radius:50%;background:var(--pf-accent)}
-@container (max-width:859.9px){${T} .nh-status:has(span:nth-child(3)){flex-direction:column;align-items:center}${T} .nh-status:has(span:nth-child(3)) span::before{display:none!important}}
+@container (max-width:859.9px){${T} .nh-status:has(span:nth-child(3)){flex-direction:column;align-items:center}${T} .nh-status:has(span:nth-child(3))>span::before{display:none!important}}
 ${T} .nh-btn{font-size:18px}
 ${T} .nh-tile{border-top:${RULE}}${T} .nh-text{font-family:var(--pf-font-second);font-style:italic}${T} .nh-f{color:var(--pf-accent)}${T} :is(.nh-title,.nh-text) .nh-f{color:var(--pf-accent)}${T} .nh-text .nh-f{font-style:normal}${T} .nh-bio .nh-f{color:inherit}${T} .nh-small{font-size:16px}
 ${wide(`${T} .nh-hero{padding-block:44px}${T} [data-words-wide=left]:not([data-plain]){grid-template-columns:230px minmax(0,1fr);align-items:start}${T} [data-lead] .nh-text{margin-top:12px}${REST(T)}${FIT(T)}`)}`,

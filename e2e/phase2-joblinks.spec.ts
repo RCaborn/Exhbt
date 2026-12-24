@@ -7,6 +7,7 @@ import { INTRO_WORDS, REASON_WORDS } from "../lib/jobs/limits";
 import { mockRank, sharedSkills, tidyMatch, type MatchCandidate } from "../lib/jobs/rank";
 import { jobLinkSlug, slugTaken, takenSlugs, JOB_LINK_SLUG_MAX, type SlugSource } from "../lib/slugs";
 import type { ExhbtRecord, JobLink, JobLinkPick } from "../lib/store";
+import { asItWas } from "./as-it-was";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
@@ -259,6 +260,7 @@ const picks = (page: Page) => page.getByRole("list", { name: "Picks, in order" }
 
 test.describe("job link pages", () => {
   test("Max: paste a description, check the picks, reorder, edit the intro, switch the address, turn off and on, delete", async ({ page }) => {
+    await asItWas(page);
     test.slow(); // one long scenario; each page compiles on first visit in the dev server
     await signInAs(page, "jlmax", "max");
     let { violations } = await axe(page);
@@ -408,6 +410,7 @@ async function makeLink(page: Page, company: string, role: string, style: "suffi
 
 test.describe("the public job page", () => {
   test("name.localhost/<slug> shows the job heading, intro and picks in order; ?for= gives the way back; it is noindex; off is a 404", async ({ page, baseURL }) => {
+    await asItWas(page);
     await signInAs(page, "jlpub", "max");
     const editor = await makeLink(page, "Acme", "Graduate Data Analyst", "clean");
     await expect(page.getByTestId("job-link-address")).toHaveText("jlpub.exhbt.co.uk/acme");
@@ -474,6 +477,7 @@ test.describe("the public job page", () => {
   });
 
   test("a job link and an exhbt never share a slug, and an unknown slug is a 404", async ({ page, baseURL }) => {
+    await asItWas(page);
     await signInAs(page, "jlslug", "max");
     // A company named like one of the person's exhbts: the link takes the next free address.
     await makeLink(page, "Library footfall", "Analyst", "clean");
@@ -487,6 +491,7 @@ test.describe("the public job page", () => {
   });
 
   test("a downgrade takes the public page down", async ({ page, baseURL }) => {
+    await asItWas(page);
     await signInAs(page, "jldown", "max");
     await makeLink(page, "Acme", "Analyst", "clean");
     const origin = on(baseURL, "jldown");

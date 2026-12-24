@@ -3,6 +3,7 @@ import type { Page, Route } from "@playwright/test";
 import { PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
+import { asItWas } from "./as-it-was";
 import { FULL, fullFixture } from "./fixtures/portfolio-pages";
 import { holdBack } from "./helpers";
 import { atRest, pressInPlace } from "./page-editor";
@@ -154,6 +155,7 @@ test.describe("The bar", () => {
   });
 
   test("at 700 Look, Undo, See as a visitor and Job links fold into the menu", async ({ page }) => {
+    await asItWas(page);
     await page.setViewportSize({ width: 700, height: 900 });
     await openEditor(page, fresh(FULL, "bar-narrow"));
     const t = toolbar(page);
@@ -194,6 +196,7 @@ test.describe("The bar", () => {
     });
 
   test("from an iPad held upright to a laptop nothing in the row is cut short, with an address or without one, and once there is something to undo", async ({ page }) => {
+    await asItWas(page);
     const fits = async (who: string) => {
       for (const width of [768, 820, 1024, 1071, 1072, 1133, 1279, 1280]) {
         await page.setViewportSize({ width, height: 1000 });
@@ -343,6 +346,7 @@ test.describe("The bar", () => {
 
 test.describe("The Look menu", () => {
   test("each open look applies at once, is saved, and Undo names it", async ({ page }) => {
+    await asItWas(page);
     await openEditor(page, fresh(FULL, "look-open"));
     await toolbar(page).getByRole("button", { name: "Look" }).click();
     const menu = page.locator("[data-look-menu]");
@@ -602,7 +606,8 @@ test.describe("On the page", () => {
       await page.setViewportSize({ width, height: 900 });
       await page.mouse.move(0, 0);
       await expect(tool.getByRole("button", { name: "Suggest an intro" })).toBeVisible();
-      expect(await onHeadline(), `empty intro at ${width}`).toBe(false);
+      // It is placed again a moment after the words or the window have changed.
+      await expect.poll(onHeadline, { message: `empty intro at ${width}` }).toBe(false);
     }
     // With words, it is above the intro, on the headline's line, so it is seen only while the intro is pointed at or edited.
     await call(page, "setAt", "profile.bio", "I study economics at Leeds and turn public data into charts people read.");
@@ -991,6 +996,7 @@ test.describe("The address sheet", () => {
   });
 
   test("on Free it says what a paid plan gives, with the upgrade", async ({ page }) => {
+    await asItWas(page);
     await newPerson(page, "addr-free");
     await toolbar(page).getByRole("button", { name: "Claim your address" }).click();
     const sheet = page.locator('[data-sheet="address"]');
@@ -1055,6 +1061,7 @@ test.describe("The address sheet", () => {
  */
 test.describe("The green button while payments aren't open", () => {
   test("on Free with room for an exhbt it is Add an exhbt; Claim your address is in the menu, and its sheet says an address comes with Premium and that payments aren't open yet", async ({ page }) => {
+    await asItWas(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await closePayments(page);
     await newPerson(page, "closed-add");
@@ -1126,6 +1133,7 @@ test.describe("The green button while payments aren't open", () => {
   });
 
   test("where an address can be had it stays Claim your address: on Free while payments are open, and on Premium while they aren't", async ({ page }) => {
+    await asItWas(page);
     // Free, payments open (the test server's own settings): an address can be paid for, so the green button offers it, with its price.
     await newPerson(page, "open-claim");
     await expect(bar(page).locator("[data-bar-primary]")).toHaveAttribute("data-bar-primary", "address");

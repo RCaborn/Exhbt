@@ -37,9 +37,9 @@ test.describe("The switch", () => {
 
 test.describe("The founders' preview", () => {
   test("it is the live site until the new pages are on for everyone, and never a test server", () => {
-    for (const home of [undefined, "", "off", "On", "true"]) {
-      expect(foundersPreview({ production: true, home }), String(home)).toBe(true);
-      expect(foundersPreview({ production: false, home }), String(home)).toBe(false);
+    for (const home of ["", "off", "On", "true"]) {
+      expect(foundersPreview({ production: true, home }), home).toBe(true);
+      expect(foundersPreview({ production: false, home }), home).toBe(false);
     }
     expect(foundersPreview({ production: true, home: "on" })).toBe(false);
   });

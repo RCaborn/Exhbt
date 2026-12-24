@@ -5,6 +5,7 @@ import { portfolioHost } from "../lib/hosts";
 import { canClaimUsername } from "../lib/plan-rules";
 import { portfolioHref } from "../lib/portfolio-links";
 import { PROFILE_LIMITS } from "../lib/portfolio-profile";
+import { asItWas } from "./as-it-was";
 import { waitForStepBuilder } from "./helpers";
 
 // The address and the profile, now in the portfolio builder (decision 0016): the username claim
@@ -134,6 +135,7 @@ test.describe("Address and profile", () => {
   });
 
   test("a free account can't claim an address; one it already has stays", async ({ page }) => {
+    await asItWas(page);
     expect(ENTITLEMENTS.free.publicPortfolio).toBe(false);
     expect(canClaimUsername("free")).toMatchObject({ ok: false, upgradeTo: "premium" });
     expect(canClaimUsername("premium").ok).toBe(true);
@@ -175,6 +177,7 @@ test.describe("Address and profile", () => {
     await signIn(page, `${unique("a11y")}@example.com`);
     await claim(page, unique("a11y"));
     await expect(page.getByRole("button", { name: "Change username" })).toBeVisible();
+    await expect(page).toHaveTitle(/./); // sent a moment after the page itself
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
   });

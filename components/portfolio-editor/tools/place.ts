@@ -58,6 +58,11 @@ function wordBoxes(root: Element, skip: Element, near: { top: number; bottom: nu
   for (const f of root.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>("textarea, input[type=text], input:not([type])")) {
     if (!skip.contains(f) && inBand(f.getBoundingClientRect())) out.push(...fieldLines(f));
   }
+  // An empty line among other words ("Looking for …") shows its hint, which is no text of the page's own: its box is the hint's.
+  for (const f of root.querySelectorAll(".xe-inline:empty")) {
+    if (skip.contains(f)) continue;
+    for (const b of f.getClientRects()) if (b.width > 0 && inBand(b)) out.push({ left: b.left, top: b.top, right: b.right, bottom: b.bottom });
+  }
   return out;
 }
 
