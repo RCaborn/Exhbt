@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe match reserved2"
+run-name: "probe match reserved3"
 on:
   workflow_dispatch:
 concurrency:
@@ -31,5 +31,5 @@ jobs:
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
-          
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop --repeat-each=4 e2e/portfolio-bar.spec.ts:488 e2e/portfolio-bar.spec.ts:579 e2e/portfolio-bar.spec.ts:1102 e2e/portfolio-core.spec.ts:325 e2e/portfolio-joblinks.spec.ts:472 e2e/start-account.spec.ts:277 e2e/new-names.spec.ts:35 e2e/payments-closed.spec.ts:274 --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
+          export E2E_BUILT=1
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/reserved-links.spec.ts e2e/reserved-rules.spec.ts e2e/portfolio-bar.spec.ts e2e/phase2-account.spec.ts e2e/payments-closed.spec.ts e2e/start-link.spec.ts e2e/start-numbers.spec.ts e2e/start-build.spec.ts e2e/start-server.spec.ts e2e/start-state.spec.ts e2e/front-home.spec.ts e2e/new-names.spec.ts e2e/portfolio-joblinks.spec.ts e2e/phase2-joblinks.spec.ts e2e/start-account.spec.ts e2e/start-quiet-wire.spec.ts e2e/start-walk.spec.ts e2e/front-pricing.spec.ts e2e/front-plans.spec.ts e2e/phase2-billing.spec.ts e2e/phase2-portfolio.spec.ts e2e/phase2-customiser.spec.ts e2e/phase2-teammates.spec.ts e2e/editor-new-student.spec.ts e2e/portfolio-core.spec.ts e2e/portfolio-sheet-focus.spec.ts e2e/og-signs.spec.ts e2e/seo.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
