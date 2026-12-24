@@ -1,9 +1,14 @@
 /**
- * The words on show under `at` that would be hard to read: less than 4.5 to 1 against what is behind them. `ground` is the
- * page's own colour, which in a contrast theme is the reader's (black, as Playwright draws a dark one). A graph's words are
- * part of its drawing, so they are left to the graph's own tests. Runs in the browser: page.evaluate(dimWords, { at: ".st", ground: "#000" }).
+ * What is on show under `at` and would be hard to see: words less than 4.5 to 1 against what is behind them, a graph's own
+ * too, and the bars, stems, dots and lines of a graph less than 3 to 1. `ground` is the page's own colour, which in a
+ * contrast theme is the reader's (black or white, as Playwright draws one). Runs in the browser:
+ * page.evaluate(dimWords, { at: ".st", ground: "#000" }).
  */
 export function dimWords({ at, ground }: { at: string; ground: string }) {
+  /** Marks that are boxes: a contrast theme takes the colour off any box that isn't in one of its own. */
+  const BOX = '[data-chart] span:is([style*="--chart-"], [class*="--chart-"]), .tc-stem, .tc-stack i, .tc-parts i';
+  /** Marks that are drawn, which it leaves as they are. */
+  const DRAWN = "svg .gx-m, [data-chart] svg :is(path, polyline, polygon, circle, rect):not(.tc-under, .tc-gap, .tc-ring, .tc-core, .tc-glow *)";
   const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
   /** How light these colours are, each painted over the one before. */
   const light = (colours: string[]) => {
@@ -15,16 +20,24 @@ export function dimWords({ at, ground }: { at: string; ground: string }) {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   const dim: string[] = [];
-  let seen = 0;
+  let seen = 0, marks = 0;
   for (const root of document.querySelectorAll(at))
     for (const e of root.querySelectorAll("*")) {
-      const own = [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
-      if (!own || e.closest("svg, style, script, .sr-only, details:not([open]) > :not(summary)") || !e.checkVisibility({ visibilityProperty: true })) continue;
+      const own = [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()), box = e.matches(BOX), drawn = e.matches(DRAWN), mark = box || drawn;
+      if ((!own && !mark) || e.closest("title, desc, style, script, .sr-only, .gx-sr, details:not([open]) > :not(summary)") || !e.checkVisibility({ visibilityProperty: true })) continue;
+      // An open ring shows by its edge, and a hatched part by its lines.
+      const css = getComputedStyle(e), paints = box ? [css.backgroundColor, css.backgroundImage.match(/rgba?\([^)]*\)/)?.[0]] : drawn ? [css.fill, css.stroke] : [e.closest("svg") ? css.fill : css.color];
       seen++;
-      const under: string[] = [ground];
-      for (let p: Element | null = e; p; p = p.parentElement) under.splice(1, 0, getComputedStyle(p).backgroundColor);
-      const [a, b] = [light([...under, getComputedStyle(e).color]), light(under)], ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      if (ratio < 4.5) dim.push(`${e.textContent!.trim().slice(0, 40)}: ${ratio.toFixed(1)}`);
+      if (mark) marks++;
+      // What is painted behind the middle of it.
+      const b = e.getBoundingClientRect(), [x, y] = [b.left + b.width / 2, b.top + b.height / 2], under: string[] = [];
+      for (let p: Element | null = box ? e.parentElement : e; p; p = p.parentElement) {
+        const c = p.getBoundingClientRect();
+        if (p === e || (c.left <= x && x <= c.right && c.top <= y && y <= c.bottom)) under.unshift(getComputedStyle(p).backgroundColor);
+      }
+      under.unshift(ground);
+      const back = light(under), ratio = Math.max(...paints.filter((c) => c && c !== "none").map((c) => light([...under, c!])).map((lit) => (Math.max(lit, back) + 0.05) / (Math.min(lit, back) + 0.05)));
+      if (ratio < (mark ? 3 : 4.5)) dim.push(`${mark ? `a mark, ${e.tagName.toLowerCase()}.${e.getAttribute("class") ?? ""}` : e.textContent!.trim().slice(0, 40)}: ${ratio.toFixed(1)}`);
     }
-  return { seen, dim };
+  return { seen, marks, dim };
 }
