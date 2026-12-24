@@ -120,6 +120,11 @@ async function never(name: string, files: (InFile | string)[], g: Give, why?: Re
 
 /* ---------------- averages, over the readings they are of ---------------- */
 
+{ // Forty readings to an average can still be told apart. More of them run together into a block, so the line goes alone.
+  const r = rng(47), W = [1, 2, 3, 4, 5, 6]; for (const [name, n, over] of [["means of forty sales", W.map(() => 40), 240], ["means of forty-one sales", W.map(() => 41), 0], ["means of five sales at both ends and two hundred between", W.map((w) => (w === 1 || w === 6 ? 5 : 200)), 0]] as const) {
+    const v = W.map((w, j) => Array.from({ length: n[j]! }, () => Math.round((12 + 4 * w + 2.5 * gauss(r)) * 100) / 100)), av = v.map(mean);
+    await runs(name, [T("till.csv", csv([["Week", "Sale (\u00a3)"], ...v.flatMap((q, j) => q.map((x) => [W[j]!, x]))])), "I kept every sale for six weeks."], { kind: "dots", measure: "Mean sale, \u00a3", rows: [["Week 1", [dec(av[0]!, 2)]], ["Week 6", [dec(av[5]!, 2)]]], rowIs: "week", title: "Sales were larger in week 6 than in week 1" }, { steps: W.map(String), lines: [av], dp: 2, ...(over ? { over } : {}) });
+  } }
 { // One group alone and medians. Then what is drawn without its readings, since the engine has no line of averages over them: dates, months, and more averages than a recipe holds.
   const r = rng(31), W = Array.from({ length: 8 }, (_, i) => i + 1), v = W.map((w) => Array.from({ length: 11 }, () => Math.round((30 - 1.7 * w + 2.4 * gauss(r)) * 10) / 10)), mid = v.map((q) => [...q].sort((a, b) => a - b)[5]!), av = v.map(mean), long = csv([["Swimmer", "Week", "Time (s)"], ...W.flatMap((w, i) => v[i]!.map((x, k) => [`S${k + 1}`, w, x]))]);
   const one = await runs("means of one squad", [T("swim.csv", long), "Eleven swimmers were timed every week."], { kind: "dots", measure: "Mean time for 50 m, s", rows: [["Week 1", [dec(av[0]!, 1)]], ["Week 8", [dec(av[7]!, 1)]]], rowIs: "week", title: "The squad swam faster in week 8 than in week 1" }, { steps: W.map(String), lines: [av], dp: 1, over: 88 });
