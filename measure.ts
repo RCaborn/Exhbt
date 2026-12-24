@@ -29,8 +29,8 @@ export function unitIn(piece: string): { unit?: string; tail?: string } | null {
 }
 const RATED = /^\S+\s+(?:(?:(?:in|for|on)\s+)?(?:per|an?|each|every)\s+\S|\/)/i, SIGN = /^(?:%|[£$€]\S*|p)$/;
 /**
- * What stands right after a number: its unit, or nothing where the scale goes on to say per what. "43.3 mg" beside a scale in "mg per 100 cm³" gives
- * half the unit, so the number stands bare and the scale says the whole. A sign stays with its number: "£2,340" beside "£ a week", and "12%".
+ * What stands right after a number: its unit, or nothing where the scale goes on to say per what. "61.2 mg" beside a scale in "mg per 100 g" gives
+ * half the unit, so the number stands bare and the scale says the whole. A sign stays with its number: "£161" beside "£ a week", and "12%".
  */
 export const afterNumber = (m: { unit?: string; tail?: string }): string | undefined => (m.unit && m.tail && RATED.test(m.tail) && !SIGN.test(m.unit) ? undefined : m.unit);
 /** The unit a scale says, whole: "mg per kg" and "£ per m²", and not the "mg" or the "£" it opens with. */

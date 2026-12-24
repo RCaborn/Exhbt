@@ -149,7 +149,7 @@ export function counts(g: Checked, n: number, short: boolean | "least" = false, 
     const one1 = r.holds ? ` for each ${r.names.row}` : " each", by = (r.names[r.by ?? ""] ?? "").toLowerCase(), own = by.split(/\s+/).pop() === r.names.row.toLowerCase().split(/\s+/).pop() || !/^[a-z][a-z ]+$/.test(by) || /s$/.test(by);
     // The rows of a graph of lines are its points, so what they are is said with the lines they make up.
     const t = lines && !own ? `${many}${by === "kind" ? "" : ","} ${by === "kind" ? `in ${number(lines)} lines` : `one line for each ${by}`}.` : lines ? `${number(lines)} ${rows(lines)}, one line each.` : r.small === "pair" ? `${many}, one line${one1}.` : r.small === "run" && r.y.length > 1 ? `${many}, two marks${one1}.` : `${many}, one mark${one1}.`; return t; }
-  // With no room for what a mark is, "651 sales shown" still says what the number counts. Alone, "651 sales" is a scrap. Where only some of the rows are drawn it isn't so, and another line says how many are.
+  // With no room for what a mark is, "300 seeds shown" still says what the number counts. Alone, "300 seeds" is a scrap. Where only some of the rows are drawn it isn't so, and another line says how many are.
   return short ? `${many}${short === "least" || r.holds || r.only || r.thin ? "" : " shown"}.` : r.form === "spreads" ? `${many}, all of them counted.` : r.form === "calendar" ? `${many}, one line each.` : n > 2000 ? `${many}.` : `${many}, ${r.form === "time" && !r.by && r.y.length > 1 ? "two marks" : "one mark"} each.`;
 }
 /** Whether the count line of a small table says only what can be seen. Where rows were left out it is needed: it says how many are drawn. */

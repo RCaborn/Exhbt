@@ -43,8 +43,8 @@ export const hardlyChance = (tested: string): boolean => HARDLY.test(tested) && 
 const GAP = "(?:gap|difference|rise|fall|drop|gain|lead|change|result|effect|increase|decrease|improvement|loss|finding|jump|shift|link|dip|saving|advantage)s?", OWN = "(?:the|this|that|these|those|a|any|both|our|its|their|my) (?:(?!(?:and|but|or|so)\\b)[\\w'\u2019-]+ ){0,4}?", WHOSE = new RegExp(`\\b${OWN}${GAP}\\b(?:(?!\\b${OWN}${GAP}\\b).)*$`, "i");
 const EMPTY = new RegExp(`^(?:${GAP}|the|this|that|these|those|a|an|any|all|both|each|every|our|its|it|their|my|is|was|are|were|of|in|on|at|to|for|from|by|with|and|or|between|size|so|such|small|big|here|there|seen|found|we|i|they|as|much|still)$`, "i");
 /**
- * The gap the title speaks of could be chance. "The balance gap could be chance" says nothing of a title about target
- * volumes, "the other gaps could be chance" sets the title's own apart, and a line that says both says neither.
+ * The gap the title speaks of could be chance. "The water gap could be chance" says nothing of a title about running
+ * times, "the other gaps could be chance" sets the title's own apart, and a line that says both says neither.
  */
 export function couldBeChance(tested: string, title?: string): boolean {
   const m = COULD.exec(tested); if (!m || hardlyChance(tested)) return false; if (title === undefined) return true;

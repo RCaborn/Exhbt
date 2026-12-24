@@ -18,7 +18,7 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   // A small strip prints its ticks' numbers, so where there is room its title says what they are.
   const midOf = (k: number) => { const f = r.facts.find((q) => q.id === r.minis[k]?.fact), w = r.facts.find((q) => q.id === f?.parts?.[0])?.kind ?? f?.kind; return ["marks", "nothing"].includes(r.minis[k]!.form) && (w === "mean" || w === "median") ? `<span data-mid> (${w === "mean" ? "average" : "median"})</span>` : ""; };
   let minis = r.minis.map((m, k) => { const c = miniOf(g, k); return c ? `<div class="gx-mini"><h4>${esc(fill(m.title, r))}${midOf(k)}</h4><div class="gx-plot" data-mini="${k}" tabindex="0">${widths.map((w) => at(c, w < 480 ? w : (w - 30) / (r.minis.length > 1 ? 2 : 1), `m${k}`, {}, w < 480 ? "phone" : w < 640 ? "mid" : "wide")).join("")}</div></div>` : ""; }).join("");
-  // "Table of daylight in the model" has no number, and "report.md, table of" is no place. A sheet called 2025 says that it is a sheet.
+  // "Table of daylight in the model" has no number, and "report.md, table of" is no place. A sheet whose name is a number says that it is a sheet.
   const place = /^(?:table|figure) (?:of|for|showing|shows|with|to|on|by|in|from|below|above)$/i.test(r.from.part ?? "") ? "" : r.from.kind === "sheet" && r.from.part && !/\p{L}/u.test(r.from.part) ? `sheet ${r.from.part}` : r.from.part;
   const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : place ? `the ${place}` : "the write-up"}.`;
   const spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map(stop);
