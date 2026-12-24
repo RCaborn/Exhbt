@@ -15,7 +15,7 @@ function looked(paper: Awaited<ReturnType<typeof planOf>>["paper"], answer: unkn
   paper.looks = true; const ask = lookAt(paper, answer); return graphOf(paper.m, paper, answer, undefined, ask ? { lines: ask.lines.map((_, i) => ({ line: i + 1, check: "", answer: "true", wrong: "", better: "" })) } : undefined).plain;
 }
 /** Every piece of writing on the picture, with its class. */
-const texts = (g: G | undefined | null, w = 720) => [...html(g, w).matchAll(/<text class="([^"]*)"[^>]*>(.*?)<\/text>/gs)].map((m) => ({ is: m[1]!, says: m[2]!.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim() })), says = (g: G | undefined | null, w = 720) => texts(g, w).map((t) => t.says);
+const texts = (g: G | undefined | null, w = 720) => [...html(g, w).matchAll(/<text class="([^"]*)"[^>]*>([\s\S]*?)<\/text>/g)].map((m) => ({ is: m[1]!, says: m[2]!.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim() })), says = (g: G | undefined | null, w = 720) => texts(g, w).map((t) => t.says);
 const table = (head: string[], rows: string[][]) => [head, head.map(() => "---"), ...rows].map((r) => `| ${r.join(" | ")} |`).join("\n");
 async function lines(head: string, across: string[], rows: [string, string[]][], more: Record<string, unknown> & { title: string }, prose = "") {
   const { paper } = await planOf([file("r.md", `${table([head, ...rows.map((r) => r[0])], across.map((a, k) => [a, ...rows.map((r) => r[1][k]!)]))}\n\n${prose || more.title}`)]);
@@ -130,7 +130,7 @@ async function pairs(measure: string, across: [string, string], rows: [string, [
   const g = await dots("Mean basket, \u00a3", [["Before the offer", ["29.28"]], ["After the offer", ["31.67"]]], { title: "The offer lifted baskets" }), t = says(g), big = texts(g).find((q) => /31\.67/.test(q.says))?.is, small = texts(g).find((q) => /29\.28/.test(q.says))?.is;
   is("before stands above after", t.indexOf("Before the offer") >= 0 && t.indexOf("Before the offer") < t.indexOf("After the offer"), t); is("and after is picked out", !!big && big !== small, [big, small]);
   const o = says(await dots("Eggs, a day", [["Barn one", ["5.5"]], ["Barn two", ["9.2"]], ["Barn three", ["7.1"]]], { title: "Barn two laid most" })); is("other rows still go from the most", o.indexOf("Barn two") < o.indexOf("Barn three") && o.indexOf("Barn three") < o.indexOf("Barn one"), o);
-  const six = await pairs("Pupils", ["Hands up", "Name sticks"], [["No answers", ["11", "1"]], ["1 or 2 answers", ["7", "9"]], ["3 to 5 answers", ["4", "14"]], ["6 or more answers", ["6", "4"]]], { strong: ["No answers"], title: "Name sticks got the quiet pupils answering in six lessons" }), bold = [...new Set([...html(six).matchAll(/<text[^>]*class="[^"]*\bgx-(?:tb|tf|b)\b[^"]*"[^>]*>(.*?)<\/text>/gs)].map((m) => m[1]!.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim()))];
+  const six = await pairs("Pupils", ["Hands up", "Name sticks"], [["No answers", ["11", "1"]], ["1 or 2 answers", ["7", "9"]], ["3 to 5 answers", ["4", "14"]], ["6 or more answers", ["6", "4"]]], { strong: ["No answers"], title: "Name sticks got the quiet pupils answering in six lessons" }), bold = [...new Set([...html(six).matchAll(/<text[^>]*class="[^"]*\bgx-(?:tb|tf|b)\b[^"]*"[^>]*>([\s\S]*?)<\/text>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim()))];
   is("a count of lessons picks out no row", six?.recipe.strong === "No answers" && !six.recipe.strongs, [six?.recipe.strong, six?.recipe.strongs, bold]);
 }
 /* ---------------- a number given twice stands when the look finds it, and not otherwise ---------------- */

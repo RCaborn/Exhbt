@@ -26,7 +26,7 @@ const LONGEST = 600;
 export function said(v: unknown): string {
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : ""; if (typeof v !== "string") return "";
   let s = decoded(decoded(v.slice(0, LONGEST))).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u2060\ufeff]/g, "").replace(/[\ud800-\udfff]/gu, ""); s = squash(s.replace(/<\/?(?:b|i|em|strong|sub|sup|br|p|span)\b[^>]*>/gi, " "));
-  for (let k = 0; k < 2; k++) { const q = /^(?:"(.*)"|'(.*)'|\u201c(.*)\u201d|\u2018(.*)\u2019|`(.*)`|\*\*(.*)\*\*|\\"(.*)\\")$/s.exec(s), t = q?.slice(1).find((x) => x !== undefined); if (t === undefined || new RegExp(`[${s[0]!.replace(/[\\*]/g, "\\$&")}]`).test(t)) break; s = t.trim(); }
+  for (let k = 0; k < 2; k++) { const q = /^(?:"([\s\S]*)"|'([\s\S]*)'|\u201c([\s\S]*)\u201d|\u2018([\s\S]*)\u2019|`([\s\S]*)`|\*\*([\s\S]*)\*\*|\\"([\s\S]*)\\")$/.exec(s), t = q?.slice(1).find((x) => x !== undefined); if (t === undefined || new RegExp(`[${s[0]!.replace(/[\\*]/g, "\\$&")}]`).test(t)) break; s = t.trim(); }
   return s;
 }
 const NOTHING = /^(?:none|n\/?a|null|undefined|nil|empty|not applicable|no (?:limit|note)|-+|[\u2013\u2014]|\[\]|\{\})$/i;

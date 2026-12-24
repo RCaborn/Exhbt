@@ -13,7 +13,7 @@ let ok = 0, bad = 0; const is = (what: string, good: boolean, got?: unknown) => 
 const file = (name: string, s: string) => ({ name, bytes: new TextEncoder().encode(s) });
 const base = { finding: "", acrossName: "", rowIs: "thing", rowsAre: "things", strong: [] as string[], limit: { value: "", name: "", on: "" }, note: { text: "", on: "", at: "" }, tested: "", file: { table: "", form: "", x: "", y: [], by: "" } };
 type D = ReturnType<typeof graphOf>; type G = NonNullable<D["plain"]>; type A = { answer?: string; wrong?: string; better?: string };
-const html = (g: G | undefined | null, w = 720) => (g ? figure(g, [w]).html : ""), texts = (g: G | undefined | null, w = 720) => [...html(g, w).matchAll(/<text class="([^"]*)"[^>]*>(.*?)<\/text>/gs)].map((m) => m[2]!.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim());
+const html = (g: G | undefined | null, w = 720) => (g ? figure(g, [w]).html : ""), texts = (g: G | undefined | null, w = 720) => [...html(g, w).matchAll(/<text class="([^"]*)"[^>]*>([\s\S]*?)<\/text>/g)].map((m) => m[2]!.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim());
 /** The graph after a second look that found every line true but those in `over`, by part. */
 function looked(paper: Awaited<ReturnType<typeof planOf>>["paper"], answer: unknown, over: Record<string, A> = {}): D & { lines: { part: string; text: string }[] } {
   paper.looks = true; const ask = lookAt(paper, answer); return { ...graphOf(paper.m, paper, answer, undefined, ask ? { lines: ask.lines.map((l, i) => ({ line: i + 1, check: "", answer: "true", wrong: "", better: "", ...(over[l.part] ?? {}) })) } : undefined), lines: ask?.lines ?? [] };
@@ -101,7 +101,7 @@ const order = (g: G | undefined | null, names: string[]) => texts(g).filter((t) 
 }
 /* ---------------- a note never takes the large number from the title ---------------- */
 {
-  const big = (g: G | undefined | null) => [...html(g).matchAll(/<text class="[^"]*"[^>]*font-size="(\d+)"[^>]*>(.*?)<\/text>/gs)].map((q) => ({ s: Number(q[1]), t: q[2]!.replace(/<[^>]+>/g, "") })).filter((q) => /\d/.test(q.t) && q.s > 19).map((q) => q.t);
+  const big = (g: G | undefined | null) => [...html(g).matchAll(/<text class="[^"]*"[^>]*font-size="(\d+)"[^>]*>([\s\S]*?)<\/text>/g)].map((q) => ({ s: Number(q[1]), t: q[2]!.replace(/<[^>]+>/g, "") })).filter((q) => /\d/.test(q.t) && q.s > 19).map((q) => q.t);
   const H = ["Ground", "Minutes to drain"], R = [["Path", "13.1"], ["Edge", "7.6"], ["Grass", "5.3"], ["Bracken", "1.5"]], note = { text: "One pour leaked", on: "Edge", at: "" };
   const one = await pairs(H, R, { kind: "dots", title: "Water drained slowest on the most walked ground", measure: "Time to drain, minutes", note }, "Water drained slowest on the most walked ground. One pour leaked at the edge."); is("the slowest is picked out", one.plain?.recipe.strong === "Path", one.plain?.recipe.strong); is("and the note keeps its own row", /Edge/.test(one.plain?.recipe.noteOn ?? ""), one.plain?.recipe.noteOn);
   const none = await pairs(H, R, { kind: "dots", title: "Ground that isn't the slowest still held water", measure: "Time to drain, minutes" }, "Ground that isn't the slowest still held water."); is("a slowest that is denied picks nobody", !none.plain?.recipe.strong, none.plain?.recipe.strong);
