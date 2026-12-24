@@ -17,6 +17,30 @@ test("other tab", async ({ page, context }, info) => {
       history[k] = (d: unknown, t: string, u?: string | URL | null) => { console.log(`ZZ ${k} ${String(u ?? "")} ${(new Error().stack ?? "").split("\n").slice(1, 6).map((l) => l.replace(/https?:.*\/chunks\//, "")).join(" < ").slice(0, 300)}`); was(d, t, u); };
     }
     addEventListener("popstate", () => console.log("ZZ popstate"));
+    const was = window.fetch.bind(window);
+    window.fetch = async (...a: Parameters<typeof fetch>) => {
+      const r = await was(...a);
+      if (!r.body || !(r.headers.get("content-type") ?? "").includes("text/x-component")) return r;
+      let n = 0;
+      let pieces = 0;
+      const words = new TextDecoder();
+      const body = r.body.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(c, k) {
+            n += c.byteLength;
+            pieces++;
+            const t = words.decode(c, { stream: true });
+            console.log(`ZZ piece ${pieces}: ${c.byteLength}, rows ${[...t.matchAll(/(?:^|\n)([0-9a-f]+):(\w?)/g)].map((m) => m[1] + m[2]).join(" ").slice(0, 200)} | ends ${JSON.stringify(t.slice(-50))}`);
+            k.enqueue(c);
+          },
+          flush() { console.log(`ZZ stream done after ${pieces} pieces, ${n}`); },
+        }),
+      );
+      const copy = new Response(body, { status: r.status, headers: r.headers });
+      Object.defineProperty(copy, "url", { value: r.url });
+      Object.defineProperty(copy, "redirected", { value: r.redirected });
+      return copy;
+    };
   });
   await openEditor(page, withLinks(`zz${info.repeatEachIndex}`));
   await choosePage(page, NORTHFIELD);
@@ -36,6 +60,14 @@ test("other tab", async ({ page, context }, info) => {
     document.addEventListener("click", (e) => setTimeout(() => w.__zz.push(`after click prevented=${e.defaultPrevented} at ${location.href}`), 0));
   });
   log.push(`${at()} press; visible=${await page.evaluate(() => document.visibilityState)} focus=${await page.evaluate(() => document.hasFocus())} href=${await link.getAttribute("href")} open=${await page.evaluate(() => document.querySelectorAll("[popover]:popover-open").length)}`);
+  const root = () =>
+    page.evaluate(() => {
+      const key = Object.keys(document).find((k) => k.startsWith("__reactContainer$"));
+      if (!key) return "no root";
+      const r = (document as unknown as Record<string, { stateNode: Record<string, unknown> }>)[key]!.stateNode;
+      return JSON.stringify({ pending: r.pendingLanes, suspended: r.suspendedLanes, pinged: r.pingedLanes, warm: r.warmLanes, expired: r.expiredLanes, callback: r.callbackNode ? "set" : null, priority: r.callbackPriority, cancel: Boolean(r.cancelPendingCommit), timeout: r.timeoutHandle });
+    });
+  log.push(`${at()} root before ${await root()}`);
   await link.click();
   let ok = false;
   for (let i = 0; i < 24 && !ok; i++) {
@@ -43,7 +75,10 @@ test("other tab", async ({ page, context }, info) => {
     ok = (await pickTitles(page)).length === 2;
   }
   log.push(`${at()} ${ok ? "TAKEN IN" : "NOT TAKEN IN"} ${JSON.stringify(await page.evaluate(() => (window as unknown as { __zz?: string[] }).__zz ?? ["a new document"]))}`);
+  log.push(`${at()} root after ${await root()}`);
   if (!ok) {
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 0)));
+    log.push(`${at()} root a moment later ${await root()}`);
     await link.click();
     await page.waitForTimeout(3000);
     log.push(`${at()} pressed again: ${(await pickTitles(page)).length}`);

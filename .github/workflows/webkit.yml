@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe folderlive zzother2"
+run-name: "probe folderlive zzother3"
 on:
   workflow_dispatch:
 concurrency:
@@ -40,4 +40,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           export E2E_WEBKIT=1
           export E2E_FOCUS=safari E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=any-safari e2e/zz-othertab.spec.ts --repeat-each=60 --retries=0 --shard=${{ matrix.shard }}/2 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=any-safari e2e/zz-othertab.spec.ts --repeat-each=120 --retries=0 --shard=${{ matrix.shard }}/2 --retries=0 --reporter=list --global-timeout=4800000
