@@ -73,7 +73,7 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
   const id = `t${at}${idOf(theme.id + JSON.stringify(all.recipe) + room.w + room.h)}`;
   // With no words to keep small there is room for marks twice the size: at a Medium tile's width they would be a pixel wide and too faint.
   // People drawn as circles fill their rows at any size, and their rows' names would only grow.
-  const k = worded || all.recipe.form === "shares" ? unit : unit / 2;
+  const k = worded || all.recipe.form === "shares" ? unit : unit;
   const w = Math.round(room.w * k);
   const h = Math.round((room.h ?? room.w * PHONE) * k);
   if (!worded) {
