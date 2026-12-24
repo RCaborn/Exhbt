@@ -3,6 +3,7 @@ import { Fragment, memo } from "react";
 import Link from "next/link";
 import { CircleCheck, CircleDashed } from "lucide-react";
 import { ThemedChart } from "@/components/charts/themed/ThemedChart";
+import { SketchView } from "@/components/graphs/SketchView";
 import { FootLinks } from "@/components/brand/FootLinks";
 import { Logo } from "@/components/brand/Logo";
 import { byFigures, resultOf } from "@/lib/figures";
@@ -436,7 +437,7 @@ const wallNumber = (theme: PortfolioTheme, number: string | null, title: string)
 function Picture({ project: { figure, imageUrl }, theme }: { project: HomeProject; theme: PortfolioTheme }) {
   switch (figure.kind) {
     case "chart":
-      return <ThemedChart data={figure.chart} theme={theme} />;
+      return figure.sketch ? <SketchView sketch={figure.sketch} chart={figure.chart} theme={theme} /> : <ThemedChart data={figure.chart} theme={theme} />;
     case "image":
       return imageUrl ? <img src={imageUrl} alt={figure.alt} /> : <p className="nh-text">{figure.alt}</p>;
     case "flow":

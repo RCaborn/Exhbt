@@ -27,6 +27,7 @@ import { noteSaved } from "../pending";
 import { useNumberSources } from "../draft-tools";
 import { useDoc, useStore } from "../store";
 import { Sheet } from "../ui/Sheet";
+import { PublishGraphs } from "../figures/graph/PublishGraphs";
 import { setLive, useLive } from "./live";
 import { useShowMe } from "./paths";
 import "../css/sheets.css";
@@ -264,6 +265,7 @@ function PublishBody() {
       {(!base || (!published && !result?.ok)) && <WhereItGoes liveBase={base} hidden={hidden} className="text-graphite" />}
       {first && <FixLine count={issues.all.length} onShow={() => showMe(first.path as FieldPath)} />}
       <NumbersToCheck onLast={(box) => focusOn(box?.closest("dialog")?.querySelector<HTMLElement>("h2"))} />
+      <PublishGraphs first={!published && !live.publishedAt && !result?.ok} />
       {/* What the layout usually has and this page lacks (decision 0032): advice, said where the page is reviewed. It stops nothing. */}
       <Suggestions onPick={(path) => showMe(path)} />
       <label className="flex items-start gap-3">

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { saveGraph } from "@/lib/graph-store";
-import { graphsOn } from "@/lib/graphs-switch";
+import { graphsHere } from "@/lib/pages-here-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 
@@ -15,7 +15,7 @@ const MOST = 320_000;
  * `{ section }`, which the next autosave stores. Nothing sent is believed: every number is worked out again here, and
  * a graph that doesn't agree with its rows is refused with a reason.
  *
- * Only while the switch is on, or for a project that already has one of these graphs.
+ * Only for a person who gets the new graphs (graphsHere), or for a project that already has one of these graphs.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -25,7 +25,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const exhbt = await getStore().getExhbt(id).catch(() => null);
   if (!exhbt || exhbt.userId !== user.id) return fail("Project not found.", 404);
-  if (!graphsOn() && ![exhbt.doc, exhbt.published].some((d) => d?.sections.some((s) => s.kind === "graph" && s.recipe))) return fail("Not found", 404);
+  if (!(await graphsHere()) && ![exhbt.doc, exhbt.published].some((d) => d?.sections.some((s) => s.kind === "graph" && s.recipe))) return fail("Not found", 404);
 
   if (Number(req.headers.get("content-length") ?? 0) > MOST * 2) return fail("The graph has too many rows to keep.", 413);
   const sent = await req.text();

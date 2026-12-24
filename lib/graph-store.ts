@@ -1,7 +1,7 @@
 import "server-only";
 import { drawGraph } from "@/components/graphs/drawn";
 import type { Checked } from "@/components/graphs/draw";
-import type { SectionOf } from "./exhbt/blocks";
+import type { ExhbtDoc, SectionOf } from "./exhbt/blocks";
 import { asChart, isProtected, type Chart } from "./exhbt/charts";
 import { signedFileUrl } from "./files";
 import { checkGraph, newGraphSection, recipeKept, type GraphChecked } from "./graph-check";
@@ -96,6 +96,27 @@ export async function rowsIn(file: string, exhbt: { id: string; userId: string }
   rowsRead.set(key, rows);
   if (rowsRead.size > 40) rowsRead.delete(rowsRead.keys().next().value!);
   return rows;
+}
+
+/**
+ * The rows of a project's graphs that keep them in a file of their own, by the file's id, for the page to draw them from
+ * and a reader's browser to fetch (projectDress, components/exhbt/project-dress.tsx). The address is a signed one that
+ * works for an hour. A file that can't be read is left out, and its graph is drawn as its plain chart. It never throws.
+ */
+export async function graphFiles(doc: Pick<ExhbtDoc, "sections">, exhbt: { id: string; userId: string }): Promise<Map<string, { rows: PlotData; url: string | null }>> {
+  const files = doc.sections.flatMap((s) => (s.kind === "graph" && !isProtected(s.chart) ? (rowsFileOf(s.recipe) ?? []) : []));
+  const read = await Promise.all(
+    files.map(async (file) => {
+      try {
+        const rows = await rowsIn(file, exhbt);
+        return rows ? [[file, { rows, url: await signedFileUrl(file, exhbt.userId) }] as const] : [];
+      } catch (e) {
+        console.error("graph rows not read", (e as Error).message);
+        return [];
+      }
+    }),
+  );
+  return new Map(read.flat());
 }
 
 /**

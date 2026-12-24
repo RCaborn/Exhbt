@@ -1,14 +1,18 @@
 "use client";
 
 import "../css/figures.css";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ChartEditor } from "@/components/editor/ChartEditor";
 import { Button } from "@/components/ui/Button";
 import type { Chart } from "@/lib/exhbt/charts";
+import { isSaid } from "@/lib/graph-recipe";
 import { useIssues, useRuntime, useUiState } from "../context";
 import { labelOf } from "../labels";
 import { useDoc, useSection, useStore } from "../store";
 import { Sheet } from "../ui/Sheet";
+
+/** The sheet of a graph drawn from the person's own rows (decision 0046), with what draws and checks one: fetched only for a project that has one. */
+const GraphBody = lazy(() => import("./graph/GraphBody"));
 
 /*
  * A graph's figures (decision 0026, "What the page does not draw"): the existing ChartEditor, `bare`,
@@ -21,11 +25,18 @@ import { Sheet } from "../ui/Sheet";
  * is given the `data-path` of the issues about it (`sections.N.chart.title`, `….rows.2.label`,
  * `….rows.2`, `….rows`): G's jump finds the exact field in the open sheet, or the row or grid an
  * issue with no field of its own is about.
+ *
+ * A graph drawn from the person's own rows has another body (graph/GraphBody.tsx): its plain chart is only what older
+ * pages draw, and a change to that by hand would lose the rows.
  */
 export function ChartSheet(): ReactNode {
   // Named for the graph it is open on: "Edit figures: Graph 1", "Edit figures: Key figure".
   const id = useUiState((s) => (s.sheet?.name === "chart" ? (s.sheet.sectionId ?? "") : ""));
   const label = useDoc((d) => (id && d.sections.some((x) => x.id === id) ? labelOf(d, id) : ""));
+  const kind = useDoc((d) => {
+    const s = d.sections.find((x) => x.id === id);
+    return s?.kind !== "graph" || !s.recipe ? "" : isSaid(s) ? "said" : "waiting";
+  });
   // The id is gone from the view by the time the sheet has shut, so it is kept for the focus to go back to the graph's chip.
   const last = useRef("");
   if (id) last.current = id;
@@ -34,8 +45,14 @@ export function ChartSheet(): ReactNode {
     return frame?.querySelector<HTMLElement>(".xe-fig-chip") ?? null;
   };
   return (
-    <Sheet name="chart" title={label ? `Edit figures: ${label}` : "Edit figures"} returnTo={chip}>
-      <ChartBody />
+    <Sheet name="chart" title={kind ? `${kind === "waiting" ? "Check" : "Edit"} ${label.toLowerCase()}` : label ? `Edit figures: ${label}` : "Edit figures"} returnTo={chip}>
+      {kind ? (
+        <Suspense fallback={<p role="status">Opening the graph.</p>}>
+          <GraphBody key={id} id={id} />
+        </Suspense>
+      ) : (
+        <ChartBody />
+      )}
     </Sheet>
   );
 }

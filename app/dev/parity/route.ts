@@ -4,6 +4,7 @@ import type { Plan } from "@/lib/entitlements";
 import { emptyDoc } from "@/lib/exhbt/blocks";
 import type { AiVersion } from "@/lib/exhbt/draft-blocks";
 import { devBlobs } from "@/lib/files";
+import { saveGraph } from "@/lib/graph-store";
 import { usernameProblem } from "@/lib/hosts";
 import { getStore, isSupabaseConfigured, memorySnapshot, setPlanForDevelopment, setStoredCopiesForDevelopment } from "@/lib/store";
 
@@ -13,7 +14,7 @@ import { getStore, isSupabaseConfigured, memorySnapshot, setPlanForDevelopment, 
  * compared (e2e/layout-parity.spec.ts); the editor tests seed docs with it too. It changes no
  * product code and must run unchanged on main's live commit: the live pages' "before" is drawn there.
  *
- * POST { username, slug, doc, working?, publishedAt?, plan?, extraFiles?, aiVersion? } stores a published exhbt
+ * POST { username, slug, doc, working?, publishedAt?, plan?, extraFiles?, aiVersion?, rowFiles? } stores a published exhbt
  * for the development user of that username (the dev sign-in user for `<username>@example.com`),
  * raw, not read into the current shape: `doc` is its published copy and `working` its working copy
  * (`doc` when absent). Any exhbt of theirs with that slug is replaced, and the new one goes first on
@@ -32,6 +33,9 @@ import { getStore, isSupabaseConfigured, memorySnapshot, setPlanForDevelopment, 
  *
  * `aiVersion`, when given, is saved as the exhbt's AI version (saveAiVersion, as a draft saves it),
  * so a test can seed one with graphs.
+ *
+ * `rowFiles: true` stores each graph's rows the way the site does when there are too many to keep in the project
+ * (saveGraph, lib/graph-store.ts): in a file of the project's, which the recipe then points at.
  *
  * GET ?id=<id> answers that exhbt's stored copies, untouched, and its AI version as loadAiVersion
  * reads it: { working, published, aiVersion }.
@@ -95,6 +99,7 @@ export async function POST(req: NextRequest) {
   // Made from an empty doc (the store reads a doc into the current shape), then both copies set exactly as given.
   const id = await store.createExhbt(userId, emptyDoc());
   await store.publishExhbt(id, userId, slug, { unchecked: true });
+  if (body.rowFiles === true) for (const copy of new Set([working, doc])) await keepRows(userId, id, copy);
   setStoredCopiesForDevelopment(id, { doc: working, published: doc });
   // The store has no method for the publish date: set on the stored record.
   const record = memorySnapshot()?.exhbts.get(id);
@@ -111,6 +116,15 @@ export async function GET(req: NextRequest) {
   const e = memorySnapshot()?.exhbts.get(id);
   if (!e) return new NextResponse("Not found", { status: 404 });
   return NextResponse.json({ working: e.doc, published: e.published, aiVersion: await loadAiVersion(e.userId, id) });
+}
+
+/** Each graph of the doc saved as the site saves it, in place. */
+async function keepRows(userId: string, id: string, doc: Obj) {
+  for (const s of Array.isArray(doc.sections) ? (doc.sections as Obj[]) : []) {
+    if (s.kind !== "graph" || !isObject(s.recipe) || !isObject(s.recipe.data)) continue;
+    const { data, ...recipe } = s.recipe, saved = await saveGraph(userId, id, String(s.id), recipe, (data as Obj).in);
+    if (saved.ok) Object.assign(s, saved.section);
+  }
 }
 
 /** The doc with each image pointed at its placeholder picture; `pictures` collects the pictures to store and their ids. */

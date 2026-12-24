@@ -1,7 +1,8 @@
 import { Graph } from "@/components/graphs/draw/scene";
 import { plural } from "@/components/graphs/draw";
+import { isSided } from "@/components/graphs/draw/sided";
 import { conditions, dayOf, match, type Condition } from "@/components/graphs/draw/slice";
-import { cell, date, dateShow, number, unit } from "@/components/graphs/draw/text";
+import { cell, cutAt, number, unit } from "@/components/graphs/draw/text";
 import { CHART_LIMITS, type Chart } from "./exhbt/charts";
 import { PLOT_LIMITS } from "./graphs/limits";
 import { stats } from "./graphs/num";
@@ -18,6 +19,7 @@ import { hashOf } from "./graph-recipe";
  *
  *   a table of a few rows     ->  its rows, as bars or a line (rowsAsTheyAre)
  *   a part and its whole      ->  a share for each group, or the two counts side by side where the whole is small
+ *   shares either side of a line  ->  the same, for the side the graph is about
  *   a few dated events        ->  a table of them
  *   from A to B in the title  ->  a before and after
  *   groups along a scale      ->  a line for each, through the averages of its rows
@@ -32,7 +34,7 @@ export function twinOf(recipe: Recipe, rows?: PlotData): Chart {
   const title = titleOf(g);
   const few = rowsAsTheyAre(g, title);
   if (few) return few;
-  const counted = sharesOf(g, title) ?? datesOf(g, title);
+  const counted = sharesOf(g, title) ?? splitOf(g, title) ?? datesOf(g, title);
   if (counted) return counted;
   const all = numbersOf(g);
   const groups = groupsOf(g, all);
@@ -156,6 +158,24 @@ function sharesOf(g: Graph, title: string): Chart | null {
   const said = (k: number) => r.facts.find((f) => f.kind === "share" && Math.abs(f.value - shares[k]!) < 1e-6 && /%/.test(f.text));
   const at = marksAt(g, x.name, rows.map((_, k) => k));
   return { kind: "bar", title, ...over, ...(what ? { yTitle: what } : {}), unit: "%", ...(at >= 0 ? { highlight: at } : {}), rows: rows.map((q, k) => ({ label: q.label, value: read(said(k)?.text ?? "")?.value ?? Number(shares[k]!.toFixed(dp)) })) };
+}
+/** Fewer readings than this, and a share is two counts: "3 of 8" (components/graphs/draw/sided.ts). */
+const FEW = 10;
+/** Shares taken at a line along a scale, "64% before midnight": a bar for each group's. One share alone is itself and what it is of. */
+function splitOf(g: Graph, title: string): Chart | null {
+  const r = g.r;
+  if (!isSided(r)) return null;
+  const names = g.data.cols.map((c) => c.name), side = cap(r.names.share!), whole = cap(plural(r.names.row ?? "reading", 2)), over = fits([r.by ? short(g, r.by) : ""]);
+  const rows = r.facts.filter((f) => f.kind === "share" && f.of).map((f) => {
+    const own = conditions(f.where, names)?.find((c) => c.col === r.by && c.op === "=");
+    return { id: f.id, label: own ? cap(g.called(own.value, r.by)) : "", value: read(f.text)?.value ?? Math.round(f.value), part: Math.round((f.value * f.of!) / 100), of: f.of! };
+  });
+  const few = rows.some((q) => q.of < FEW), series = [side, `${whole} in all`], at = rows.findIndex((q) => q.id === r.mark);
+  if (!rows.length || [side, ...(few || rows.length === 1 ? series : [])].some((t) => t.length > L.labelChars)) return null;
+  if (rows.length === 1) return { kind: "numbers", title, tiles: [{ value: few ? rows[0]!.part : rows[0]!.value, label: side, ...(few ? {} : { unit: "%" }) }, { value: rows[0]!.of, label: series[1]! }] };
+  if (rows.some((q) => !q.label || q.label.length > L.labelChars) || new Set(rows.map((q) => q.label)).size < rows.length) return null;
+  if (few) return rows.length > L.groupedBar.rows.max ? null : { kind: "groupedBar", title, ...(over ? { xTitle: over } : {}), highlight: 0, series, rows: rows.map((q) => ({ label: q.label, values: [q.part, q.of] })) };
+  return rows.length > L.bar.rows.max ? null : { kind: "bar", title, ...(over ? { xTitle: over } : {}), yTitle: side, unit: "%", ...(at >= 0 ? { highlight: at } : {}), rows: rows.map((q) => ({ label: q.label, value: q.value })) };
 }
 /** The one group the marked number is of, or -1. */
 const marksAt = (g: Graph, name: string, order: number[]): number => {
@@ -297,7 +317,7 @@ const KIND: Partial<Record<Fact["kind"], string>> = {
 };
 
 /** A day in a slice, as finely as its column is kept. A log by the minute is still cut at a day. */
-const dayAt = (v: string, on: (number | null)[]) => { const d = dayOf(v), show = dateShow(on); return date(d, show === "time" && d % 1 === 0 ? "day" : show); };
+const dayAt = (v: string, on: (number | null)[]) => cutAt(dayOf(v), on);
 
 /** A slice in words: "40% glass" stays "Glass 40%", "Week no. 11 to 18", "Before 3 Jul". Empty for every row. */
 function sliceOf(g: Graph, cs: Condition[]): string {
@@ -366,6 +386,8 @@ function numbersOf(g: Graph): Num[] {
     if (f && f.id !== id && taken.has(f.id)) continue;
     if (f) taken.add(f.id);
     if (f && (f.kind === "rows" || (f.id === r.guide?.at && f.kind === "min" && !f.where))) continue;
+    // A line at a time is kept as a count of days, which is nobody's number.
+    if (!f && id === r.guide?.at && g.col(r.guide.axis === "x" && !isSided(r) ? r.x : r.y[0])?.type === "date") continue;
     const said = s ?? f, v = said && (read(said.text) ?? { value: said.value, unit: undefined });
     if (!v || !Number.isFinite(v.value) || (f && g.col(f.cols[0])?.type === "date" && f.kind !== "count" && f.kind !== "tail")) continue;
     const large = "large" in v ? v.large : undefined, u = large ? undefined : (v.unit ?? s?.unit ?? (f && read(f.text)?.unit)), base1 = { ids: [...new Set([id, ...(f ? [f.id] : [])])], value: v.value, ...(u ? { unit: u } : {}) }, scale = !f && r.guide?.at === id && !u ? g.col(r.guide.axis === "x" ? r.x : r.y[0])?.unit : undefined, base = scale && !LARGE.test(scale) ? { ...base1, unit: scale } : base1;
@@ -420,7 +442,7 @@ function groupsOf(g: Graph, all: Num[]): Num[] {
     // Slices of one column that are too long to name in full leave its name to the axis: "600 to 900 m".
     const one = new Set(own.flatMap(({ conds }) => conds.map((c) => c.col || g.r.x))), name = one.size === 1 ? short(g, [...one][0]) : "", bare = !!name && own.some(({ conds }) => sliceOf(g, conds).length > L.labelChars);
     const groups = own.flatMap(({ q, conds }): Num[] => {
-      const all1 = sliceOf(g, conds), where = cap((bare && all1.startsWith(`${name} `) ? all1.slice(name.length + 1) : all1).replace(/, 00:00\b/g, ""));
+      const all1 = sliceOf(g, conds), where = cap(bare && all1.startsWith(`${name} `) ? all1.slice(name.length + 1) : all1);
       if (bare) q = { ...q, over: fits([cap(name)]) };
       return where && where.length <= L.labelChars ? [{ ...q, where, conds }] : [];
     });

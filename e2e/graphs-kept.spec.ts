@@ -6,10 +6,14 @@ import { figure } from "../components/graphs/draw/figure";
 import { chartIssues, type Chart } from "../lib/exhbt/charts";
 import { checkGraph } from "../lib/graph-check";
 import { looseNumbers, quotesFor } from "../lib/graph-words";
+import { readAll } from "../lib/graphs";
+import { behind } from "../lib/graphs/behind";
+import { deep } from "../lib/graphs/every";
 import { recheck } from "../lib/graphs/recheck";
+import { cases } from "./fixtures/graphs/cases/round5-split-files";
 import { FIXTURES, is } from "./graphs";
 
-// The server's own check against forty graphs the engine made from real write-ups (round five), one file for each
+// The server's own check against the graphs the engine made from real write-ups (round five), one file for each
 // kind of drawing and more. Every one is kept as it is and drawn as the engine drew it, and one with a false number,
 // two rows swapped, another unit or a field nobody knows is not. No page is opened.
 
@@ -193,4 +197,37 @@ test("a number typed into the words is found in the write-up, or named for the p
   expect(of(bread.recipe.title.replace("3%", "7%"))).toEqual(["7% psyllium"]);
   const swing = named("01 plain");
   expect(looseNumbers({ ...swing.recipe, title: "Day 4 swings were longer" }, swing.data, ["Each day had 4 lengths and 40 runs."]).map((q) => q.words)).toEqual(["4 swings"]);
+});
+
+test("a share either side of a line is held to where the line stands, which side it is of, and the words for both", async () => {
+  const night = named("93 every"), stated = (g: Checked) => g.recipe.stated[0]!, share = (g: Checked, i = 0) => g.recipe.facts[i]!;
+  expect(why(night)).toBe("");
+  // An hour later the line is not midnight, and called one o'clock it is not where the shares are cut.
+  expect(after(night, (g) => { stated(g).value += 1 / 24; })).toContain("prints as Midnight");
+  expect(after(night, (g) => { stated(g).value += 1 / 24; stated(g).text = "1 am"; })).toContain("line isn't where the shares are taken");
+  expect(after(night, (g) => { g.recipe.names.share = "after midnight"; })).toContain("shares are of the other side");
+  // A side said with a "not", or in a word of their own, is theirs to answer for.
+  for (const words of ["not after midnight", "early"]) expect(after(night, (g) => { g.recipe.names.share = words; }), words).toBe("");
+  expect(after(night, (g) => { Object.assign(share(g, 1), { where: share(g, 1).where!.replace("<", ">="), value: 70.6897, text: "71%" }); })).toContain("both sides of the line");
+  expect(after(night, (g) => { [share(g, 0).where, share(g, 1).where] = [share(g, 1).where, share(g, 0).where]; })).toContain("the rows don't give that");
+  expect(after(night, (g) => { const at = g.data!.cols.find((c) => c.type === "date")!; at.v = at.v!.map((v) => (v === null ? v : v + 1 / 24)); })).toContain("the rows don't give that");
+  const kept = checkGraph(night.recipe, night.data);
+  // A line at a time is kept as a count of days, and no reader is shown one.
+  expect(kept.ok && kept.chart).toEqual({ kind: "bar", title: "Hedgehogs came before midnight, foxes mostly after", xTitle: "Species", yTitle: "Before midnight", unit: "%", highlight: 0, rows: [{ label: "Hedgehog", value: 64 }, { label: "Fox", value: 29 }] });
+
+  // Fifteen made-up projects with a line at a number, a time or a date.
+  let n = 0;
+  for (const k of await cases()) {
+    const m = await readAll(k.files), g = deep(k.c, behind(k.c, m)!, m)?.every as Checked | undefined;
+    is(`${k.id} is drawn`, !!g);
+    if (!g) continue;
+    n++;
+    const c = checkGraph(g.recipe, g.data);
+    is(`${k.id} is kept`, c.ok, c.ok ? "" : c.why);
+    if (!c.ok) continue;
+    is(`${k.id} is drawn as it was`, drawn(g) === drawn({ recipe: { ...c.recipe, data: undefined }, data: c.rows } as Checked));
+    const shares = g.recipe.facts.filter((f) => f.kind === "share").map((f) => Math.round(f.value));
+    is(`${k.id} has the same shares in its plain chart`, chartIssues(c.chart, "chart").length === 0 && (c.chart.kind === "bar" ? c.chart.rows.map((r) => r.value).join() === shares.join() : c.chart.kind === "numbers" && c.chart.tiles[0]!.value === shares[0]), JSON.stringify(c.chart));
+  }
+  expect(n).toBe(15);
 });

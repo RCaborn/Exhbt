@@ -3,6 +3,7 @@ import { Fragment, memo } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronRight, CircleCheck, CircleDashed, MapPin } from "lucide-react";
 import { Chart } from "@/components/charts/Chart";
+import { SketchView } from "@/components/graphs/SketchView";
 import { FootLinks } from "@/components/brand/FootLinks";
 import { Logo } from "@/components/brand/Logo";
 import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
@@ -758,7 +759,7 @@ function Featured({
           <div
             className={`min-w-0 rounded-[var(--pf-radius-lg)] border-[length:var(--pf-edge-width)] border-[color:var(--pf-edge)] bg-[var(--pf-figure)] p-5 text-[color:var(--pf-ink)] @3xl:p-7 ${band === "bleed" ? "shadow-pack" : ""}`}
           >
-            <Figure project={p} large />
+            <Figure project={p} theme={theme} large />
           </div>
         )}
       </div>
@@ -856,7 +857,7 @@ function Work({ projects, more, theme, edit }: { projects: HomeProject[]; more: 
       <ul className="mt-6 grid gap-5 @2xl:grid-cols-2">
         {projects.map((p, i) => (
           <li key={p.id} data-card={p.id}>
-            {edit ? edit.tile({ id: p.id, where: "card", index: i, count: projects.length }, <ProjectCard project={p} inert />) : <ProjectCard project={p} />}
+            {edit ? edit.tile({ id: p.id, where: "card", index: i, count: projects.length }, <ProjectCard project={p} theme={theme} inert />) : <ProjectCard project={p} theme={theme} />}
           </li>
         ))}
         {end}
@@ -870,7 +871,7 @@ function Work({ projects, more, theme, edit }: { projects: HomeProject[]; more: 
  * Memoised on the exhbt, which the loader gives and typing never changes, so a key typed in the editor draws no card again.
  * `inert` while editing: a click on the card reaches the editor's frame, not the link.
  */
-export const ProjectCard = memo(function ProjectCard({ project: p, inert }: { project: HomeProject; inert?: boolean }) {
+export const ProjectCard = memo(function ProjectCard({ project: p, theme, inert }: { project: HomeProject; theme?: PortfolioTheme; inert?: boolean }) {
   const body = (
     <>
       {/* A graph sits on the look's figure ground (graphs never on a grey well, DESIGN.md); a picture or the steps on the well. */}
@@ -878,7 +879,7 @@ export const ProjectCard = memo(function ProjectCard({ project: p, inert }: { pr
         <div
           className={`flex min-h-48 items-center justify-center border-b border-[color:var(--pf-line)] p-5 ${p.figure.kind === "chart" ? "bg-[var(--pf-figure)]" : "bg-[var(--pf-well)]"}`}
         >
-          <Figure project={p} />
+          <Figure project={p} theme={theme} />
         </div>
       )}
       <div className="p-5">
@@ -1089,16 +1090,16 @@ function EmptySection({ sectionKey }: { sectionKey: SectionKey }) {
 export const hasFigure = (f: KeyFigure) => f.kind !== "flow" || f.steps.length > 0;
 
 /** The key figure: a graph as the exhbt page draws it, an image, or the steps of the process. Memoised on the exhbt, as the card is. */
-const Figure = memo(function Figure({ project: p, large = false }: { project: HomeProject; large?: boolean }) {
-  return <KeyFigureView figure={p.figure} imageUrl={p.imageUrl} large={large} />;
+const Figure = memo(function Figure({ project: p, theme, large = false }: { project: HomeProject; theme?: PortfolioTheme; large?: boolean }) {
+  return <KeyFigureView figure={p.figure} imageUrl={p.imageUrl} theme={theme} large={large} />;
 });
 
-const KeyFigureView = memo(function KeyFigureView({ figure, imageUrl, large }: { figure: KeyFigure; imageUrl?: string | null; large: boolean }) {
+const KeyFigureView = memo(function KeyFigureView({ figure, imageUrl, theme, large }: { figure: KeyFigure; imageUrl?: string | null; theme?: PortfolioTheme; large: boolean }) {
   switch (figure.kind) {
     case "chart":
       return (
         <div className="@container w-full min-w-0" data-key-figure="chart">
-          <Chart data={figure.chart} />
+          {figure.sketch ? <SketchView sketch={figure.sketch} chart={figure.chart} theme={theme} /> : <Chart data={figure.chart} />}
         </div>
       );
     case "image":

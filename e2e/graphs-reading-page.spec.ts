@@ -1,0 +1,141 @@
+import { AxeBuilder } from "@axe-core/playwright";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import type { ExhbtDoc } from "../lib/exhbt/blocks";
+import { project, sectionOf } from "./graphs-reading";
+
+/*
+ * A graph made from a person's own rows, as an employer meets it (decision 0046): on the project's page in place of the
+ * plain chart, on the person's page and a job link's page as its small drawing, on paper and with scripts off.
+ */
+
+const NEW = ["exhbt2", "plate", "field", "drawing", "night2", "ledger2", "logbook", "gallery"], EARLIER = ["exhbt", "mono"];
+
+async function put(request: APIRequestContext, look: string, docs: Record<string, ExhbtDoc>) {
+  const username = `read-${look}`;
+  const r = await request.post("/dev/portfolio-parity", {
+    data: {
+      username, look, plan: "max", person: { name: "Alex McNeil", headline: "Marketing student" }, featured: null,
+      exhbts: Object.entries(docs).map(([key, doc]) => ({ key, slug: key, doc })),
+      jobLinks: [{ slug: "job", company: "Acme", roleTitle: "Analyst", picks: Object.keys(docs).map((exhbt) => ({ exhbt, reason: "It fits." })) }],
+    },
+  });
+  expect(r.ok(), await r.text()).toBe(true);
+  return { home: `/p/${username}`, page: (key: string) => `/p/${username}/${key}` };
+}
+const plainOf = (id: string) => {
+  const { recipe: _, ...s } = sectionOf(id);
+  return s;
+};
+const main = (page: Page) => page.locator(".graph .gx-plot[data-main]");
+const nothingPastTheEdge = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+test.describe("a graph from a person's own rows", () => {
+  test.slow();
+
+  for (const look of [...NEW, ...EARLIER])
+    test(`${look}: it takes the plain chart's place on the project's page, and the small drawing the card's`, async ({ page, request }) => {
+      const at = await put(request, look, { card: project(sectionOf("08")), plain: project(plainOf("08")) });
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(at.page("card"));
+        const part = page.locator('[data-part="graph"]');
+        await expect(part).toHaveCount(1);
+        await expect(part.locator(".graph")).toHaveCount(1);
+        await expect(part.locator("figure")).toHaveCount(1);
+        await expect(main(page)).toBeVisible();
+        expect(await nothingPastTheEdge(page), `${width}`).toBe(true);
+
+        await page.goto(at.page("plain"));
+        await expect(page.locator('[data-part="graph"] figure')).toHaveCount(1);
+        await expect(page.locator(".graph")).toHaveCount(0);
+
+        await page.goto(at.home);
+        await expect(page.locator(".gs")).toHaveCount(1);
+        await expect(page.locator(".gs svg")).toHaveAttribute("aria-label", /£447\.83/);
+        await expect(page.locator("[data-key-figure=chart]")).toHaveCount(2);
+        expect(await nothingPastTheEdge(page), `home ${width}`).toBe(true);
+      }
+      await page.goto(`${at.home}/for/job`);
+    });
+
+  test("the script's drawing takes the server's place and nothing on the page moves", async ({ page, request }) => {
+    const at = await put(request, "exhbt2", { card: project(sectionOf("08")), cloud: project(sectionOf("03")) });
+    for (const width of [1280, 768, 390])
+      for (const key of ["card", "cloud"]) {
+        await page.setViewportSize({ width, height: 844 });
+        // The feel script is held until the page has been measured as it arrived.
+        await page.goto(at.page(key), { waitUntil: "commit" });
+        await main(page).waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const foot = () => page.evaluate(() => Math.round(document.querySelector("#site-footer,footer")!.getBoundingClientRect().top + scrollY));
+        const before = await foot();
+        await main(page).scrollIntoViewIfNeeded();
+        await expect(page.locator(".graph .gx-tip")).toBeAttached();
+        expect(Math.abs((await foot()) - before), `${key} at ${width}`).toBeLessThanOrEqual(1);
+        await expect(page.locator(".graph [data-said]")).toBeVisible();
+      }
+  });
+
+  test("See the numbers opens the table, which says where they were read from", async ({ page, request }) => {
+    const at = await put(request, "exhbt2", { card: project(sectionOf("08")) });
+    await page.goto(at.page("card"));
+    const see = page.getByRole("button", { name: "See the numbers" }), from = page.getByText("Date and daily takings come from cafe_takings_90days.csv.");
+    await expect(see).toBeVisible();
+    const box = () => from.evaluate((e) => e.getBoundingClientRect().width);
+    expect(await box()).toBeLessThanOrEqual(1);
+    await see.click();
+    expect(await box()).toBeGreaterThan(100);
+    const { violations } = await new AxeBuilder({ page }).include(".graph").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target)}`)).toEqual([]);
+    await page.getByRole("button", { name: "Hide the numbers" }).click();
+    expect(await box()).toBeLessThanOrEqual(1);
+  });
+
+  test("with no script the drawing, its words and its small print are all there", async ({ browser, request, baseURL }) => {
+    const at = await put(request, "exhbt2", { card: project(sectionOf("08")) });
+    for (const width of [1280, 390]) {
+      const page = await (await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width, height: 844 } })).newPage();
+      await page.goto(at.page("card"));
+      await expect(main(page).locator("svg:visible")).toHaveCount(1);
+      await expect(page.getByText("Before the card").locator("visible=true").first()).toBeVisible();
+      await expect(page.locator(".graph [data-said]")).toBeVisible();
+      await expect(page.getByRole("button", { name: "See the numbers" })).toHaveCount(0);
+      await page.context().close();
+    }
+  });
+
+  test("on paper it is one drawing in the darker pair, with no buttons", async ({ page, request }) => {
+    const at = await put(request, "night2", { card: project(sectionOf("08")) });
+    await page.goto(at.page("card"));
+    await main(page).waitFor();
+    await page.emulateMedia({ media: "print" });
+    await expect(main(page).locator("svg:visible")).toHaveCount(1);
+    await expect(page.locator(".graph-see")).toBeHidden();
+    const ink = await page.locator(".graph").evaluate((e) => getComputedStyle(e).getPropertyValue("--g-ground").trim());
+    expect(ink.toLowerCase()).toBe("#ffffff");
+  });
+
+  test("a graph with too many rows for the page fetches them the first time it is touched", async ({ page, request }) => {
+    const r = await request.post("/dev/parity", { data: { username: "read-rows", slug: "cache", plan: "max", rowFiles: true, doc: project(sectionOf("06")) } });
+    expect(r.ok(), await r.text()).toBe(true);
+    const { id, url } = (await r.json()) as { id: string; url: string };
+    const kept = (await (await request.get(`/dev/parity?id=${id}`)).json()) as { published: ExhbtDoc };
+    expect(JSON.stringify(kept.published)).toContain('"file":"');
+
+    const files: string[] = [];
+    page.on("request", (q) => /\/api\/files\/|\/dev\/files\//.test(q.url()) && files.push(q.url()));
+    const html = await (await request.get(url)).text();
+    await page.goto(url);
+    await expect(main(page)).toBeVisible();
+    await main(page).scrollIntoViewIfNeeded();
+    await expect(page.locator(".graph [data-ready]")).toBeAttached();
+    expect(files).toEqual([]);
+    // 4,986 readings are 60 KB on their own.
+    expect(html.length).toBeLessThan(260_000);
+
+    const box = (await main(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.6);
+    await expect(page.locator(".graph .gx-tip[data-on]")).toBeVisible();
+    expect(files).toHaveLength(1);
+  });
+});

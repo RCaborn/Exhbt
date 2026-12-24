@@ -1,4 +1,5 @@
 import { Graph } from "@/components/graphs/draw/scene";
+import { isSided } from "@/components/graphs/draw/sided";
 import { conditions, dayOf, match, type Condition } from "@/components/graphs/draw/slice";
 import { date } from "@/components/graphs/draw/text";
 import { fitLine, rankLink, stats, unitFactor } from "./num";
@@ -182,17 +183,35 @@ function misfit(r: Recipe, d: PlotData): string | null {
     const c = col(n);
     // Two measures against each other, where the one across is a time of day.
     if (c && n === r.x && r.form === "cloud" && (c.type === "date" || c.type === "order")) return true;
+    // Readings either side of a line on the clock: "64% before midnight".
+    if (c?.type === "date" && n === r.y[0] && isSided(r)) return true;
     return !!c && (types.includes(c.type) || (c.type === "group" && !c.levels && types.includes("number")));
   };
   if (r.x ? !suits(r.x, [...rule.x.types, ...(rule.x.max ? ["group"] : [])]) : rule.x.min) return "The column across doesn't suit the graph.";
   if (r.y.length < rule.y.min || r.y.length > Math.max(rule.y.max, 2) || r.y.some((n) => !suits(n, [...rule.y.types, "group"])))
     return "A measured column doesn't suit the graph.";
   if (r.by !== undefined && !col(r.by)?.levels) return "The groups aren't there.";
+  const off = isSided(r) ? offItsLine(r, d) : null;
+  if (off) return off;
   // "" is none darker than another.
   const lead = r.strong && (col(r.by ?? "") ?? (r.form === "shares" ? col(r.x ?? "") : undefined))?.levels;
   if (lead && !lead.some((l) => l.toLowerCase() === r.strong!.toLowerCase())) return `Nothing in the graph is called ${r.strong}.`;
   if (r.holds !== undefined && !holdsUp(r, d)) return `The graph says it is of ${r.holds}, and nothing with it gives that number.`;
   return null;
+}
+
+const LOWER = /\b(?:before|under|below|less|fewer|earlier|younger|shorter|within|up to|at most|until)\b/i, UPPER = /\b(?:after|over|above|more|later|longer|older|at least|past|beyond)\b/i;
+/** Shares either side of a line: the line stands where they are cut, they are all of one side, and "before midnight" is said of what is before it. */
+function offItsLine(r: Recipe, d: PlotData): string | null {
+  const names = d.cols.map((c) => c.name), dates = d.cols.find((c) => c.name === r.y[0])?.type === "date", said = r.names.share!;
+  const line = r.stated.find((q) => q.id === r.guide!.at) ?? r.facts.find((q) => q.id === r.guide!.at);
+  const cuts = r.facts.filter((f) => f.kind === "share").map((f) => (conditions(f.where, names) ?? []).filter((c) => c.col === r.y[0]));
+  if (!line || cuts.some((c) => c.length !== 1 || !(Math.abs((dates ? dayOf(c[0]!.value) : Number(c[0]!.value)) - line.value) < 1e-6))) return "The line isn't where the shares are taken.";
+  const sides = new Set(cuts.map((c) => c[0]!.op[0]));
+  if (sides.size > 1) return "The shares are of both sides of the line.";
+  // "Late" and "not before ten" don't say a side in a word that can be checked.
+  const lower = LOWER.test(said), upper = UPPER.test(said), plain = lower !== upper && !/\b(?:no|not|never)\b|n['\u2019]t\b/i.test(said);
+  return plain && !sides.has(lower ? "<" : ">") ? `The graph says ${said}, and its shares are of the other side.` : null;
 }
 
 /** Steps named by a number stand as far apart as their numbers say: 15.2, 25.1 and 34.8 °C, FY2020 to FY2024. */
@@ -255,9 +274,19 @@ function saysDay(g: Graph, f: Fact): boolean {
   return (["year", "quarter", "month", "day", "time"] as const).some((show) => plain(date(f.value, show)) === plain(f.text));
 }
 
+/** A time of day in words, in hours: midnight, noon, "9 am", "8.30pm". Null for anything else. */
+function hourOf(t: string): number | null {
+  if (/^\s*(?:midnight|noon|midday)\s*$/i.test(t)) return /midnight/i.test(t) ? 0 : 12;
+  const m = /^\s*(1[0-2]|0?[1-9])(?:[:.]([0-5]\d))?\s*([ap])\.?m\.?\s*$/i.exec(t);
+  return m && (Number(m[1]) % 12) + (m[3]!.toLowerCase() === "p" ? 12 : 0) + Number(m[2] ?? 0) / 60;
+}
+
 /** The number a person reads is the number kept, to the places it is printed at. A day or a name prints as itself. */
 function prints(q: { value: number; text: string; say?: string; of?: number }, less = false): boolean {
   return [q.text, q.say].every((t) => {
+    // On a clock, or on a scale of hours.
+    const hour = t === undefined ? null : hourOf(t);
+    if (hour !== null) return [(q.value % 1) * 24, q.value % 24].some((v) => Math.min(Math.abs(v - hour), 24 - Math.abs(v - hour)) < 1e-6);
     const time = t === undefined ? null : clock(t);
     if (time) return time.is.some((v) => Math.abs(v - q.value) <= (v === time.is[0] ? time.step : 60 * time.step) + 1e-9) || Math.abs((q.value % 1) * 24 - time.is[0]!) <= time.step + 1e-6;
     const m = t === undefined || /[A-Za-z]{3}\s*\d{4}|\d{4}-\d\d|^\d{1,2} [A-Z][a-z]{2}|Q\d/.test(t) ? null : /\d[\d,]*(?:\.(\d+))?/.exec(t);

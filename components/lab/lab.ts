@@ -39,6 +39,7 @@ export const LAB_PATH = "/lab/design";
 /** The lab's screens, in the order the bar lists them. */
 export const LAB_SCREENS = [
   { href: `${LAB_PATH}/themes`, label: "Themes", note: "The eight new themes, on a home page, a project and a job link." },
+  { href: `${LAB_PATH}/graphs`, label: "Graphs", note: "Twelve sample projects and eight small tables, in each theme." },
   { href: `${LAB_PATH}/home`, label: "Home", note: "The home page: the product in the first screen, and its story." },
   { href: `${LAB_PATH}/finish`, label: "Finish", note: "Publishing: the moment an exhbt goes live, and what a Free account sees." },
   { href: `${LAB_PATH}/app`, label: "App", note: "The frame every signed-in page shares, and a person's portfolio inside it." },

@@ -414,8 +414,13 @@ function factSaid(G: Graph, f: Fact, data: PlotData): string {
   const head = (n: string, v: string) => (/^[ :]/.test(v.slice(n.length)) && v.toLowerCase().startsWith(n.toLowerCase()) ? "" : `${n} `),
     xu = f.kind === "slope" ? G.col(f.cols[1])?.unit : undefined,
     step = f.kind === "slope" && xu ? `for each ${f.step && f.step !== 1 ? `${number(f.step)}${/^[%°]$/.test(xu) ? "" : " "}` : ""}${xu}` : "";
-  const day = (v: string) =>
-      /^\d{4}-\d\d-\d\d$/.test(v) ? date(Date.parse(v) / 864e5, "day") : /T\d\d:\d\dZ$/.test(v) ? date(Date.parse(v) / 864e5, "time") : v,
+  // "From 15 July 2024" is from its first minute, so midnight adds nothing. A time with no day keeps its own.
+  const day = (v: string, op: string) =>
+      /^\d{4}-\d\d-\d\d$/.test(v) || (/T00:00Z$/.test(v) && /^(?:>=|<)$/.test(op) && !/^2000-01-0[12]/.test(v))
+        ? date(Date.parse(v) / 864e5, "day")
+        : /T\d\d:\d\dZ$/.test(v)
+          ? date(Date.parse(v) / 864e5, "time")
+          : v,
     cs = conditions(
       f.where,
       data.cols.map((c) => c.name),
@@ -424,7 +429,7 @@ function factSaid(G: Graph, f: Fact, data: PlotData): string {
       ?.filter((c) => c.col)
       .map((c) =>
         G.col(c.col)?.type === "date"
-          ? `${{ ">=": "from ", ">": "after ", "<": "before ", "<=": "up to ", "=": "", "!=": "not " }[c.op]}${day(c.value)}`
+          ? `${{ ">=": "from ", ">": "after ", "<": "before ", "<=": "up to ", "=": "", "!=": "not " }[c.op]}${day(c.value, c.op)}`
           : `${c.op === "=" ? head(G.name(c.col), G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value) : `${G.name(c.col)} `}${OPS[c.op]}${G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value}${c.op === ">=" ? " or more" : ""}`,
       );
   return [
