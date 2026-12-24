@@ -236,6 +236,8 @@ export const LONG_UNIT: Record<string, string> = book({ min: "minutes", s: "seco
 export class Scene {
   readonly room: Room;
   readonly parts: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
+  /** Lines that lie behind every mark, each still shown with the step of the story it belongs to: an average runs behind its own readings. */
+  readonly under: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
   readonly defs: string[] = [];
   /** Words that found no clear place, printed under the graph. */
   readonly below: string[] = [];
@@ -275,6 +277,7 @@ export class Scene {
     this.room = new Room(w, 2000);
   }
   add(layer: Layer, s: string) { this.parts[layer].push(s); }
+  behind(layer: Layer, d: string, cls: string) { if (d) this.under[layer].push(`<path class="gx-l ${cls}" d="${d}"/>`); }
   line(layer: Layer, d: string, cls: string) { this.add(layer, `<path class="gx-l ${cls}" d="${d}"/>`); }
 
   /** What its marks are called: "dot", or what the theme draws in place of one. */
@@ -434,7 +437,7 @@ export class Scene {
   /** `box` fits the drawing, kept in proportion, into a set width and height: the tile and the small preview. */
   svg(at: Layer, label: string, box?: { w: number; h: number }): string {
     const last = LAYERS.indexOf(at);
-    const body = LAYERS.slice(0, last + 1).filter((l) => this.parts[l].length).map((l) => `<g data-layer="${l}">${this.parts[l].join("")}</g>`).join("");
+    const body = [this.parts, this.under, this.parts].flatMap((from, k) => LAYERS.slice(k === 2 ? 1 : 0, k ? last + 1 : 1).filter((l) => from[l].length).map((l) => `<g data-layer="${l}">${from[l].join("")}</g>`)).join("");
     return `<svg class="gx" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r1(this.w)} ${r1(this.h)}" width="${r1(box?.w ?? this.w)}" height="${r1(box?.h ?? this.h)}" data-at="${at}" role="img" aria-label="${esc(label)}">${this.defs.length ? `<defs>${this.defs.join("")}</defs>` : ""}${body}</svg>`;
   }
 }
