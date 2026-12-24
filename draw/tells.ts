@@ -163,14 +163,20 @@ function ways(title: string, f: Figure, known: (w: string) => boolean): Way[] {
   if (!LOOSE.test(after)) return []; if (to) return ["of", "less", "more"];
   const way = wayBefore(before); return way > 0 ? ["more"] : way < 0 ? ["less"] : new RegExp(`\\bby\\s+${NEARLY}$`, "i").test(before) ? ["less", "more"] : ["less", "more", "of"];
 }
-/** The figures in a title that are so much of the scale's own unit and are told as a change: "9 s slower", "cut £30 from", "rose 12 points". */
-function changes(title: string, unit: string): Figure[] {
+const LY: Record<string, string> = { hour: "hourly", day: "daily", night: "nightly", week: "weekly", month: "monthly", year: "yearly|annual" };
+/** What follows a figure and only says again what the scale says: "a month" where the scale is a cost a month, "points" where it counts in points. */
+function again(after: string, name: string, unit: string): { long: number; word: string } {
+  const m = /^\s+(?:(points?|marks?)\b)?/i.exec(after), word = !unit && m?.[1] && new RegExp(`\\b${m[1].replace(/s$/i, "")}s?\\b`, "i").test(name) ? ` ${m[1]}` : "", rest = after.slice(word.length), rate = /^\s+(?:an?|per|each|every)\s+([a-z]+)\b/i.exec(rest), w = rate?.[1]?.toLowerCase();
+  return { word, long: word.length + (w && new RegExp(`\\b(?:an?|per|each|every)\\s+${w}\\b${LY[w] ? `|\\b(?:${LY[w]})\\b` : ""}`, "i").test(name) ? rate![0].length : 0) };
+}
+/** The figures in a title that are so much of the scale's own unit and are told as a change: "9 s slower", "cut £30 from", "rose 12 points", and "saved £30 a month" where the scale is a cost a month. */
+function changes(title: string, unit: string, name = ""): Figure[] {
   const n = "(?<![\\d.,\u00a3$\u20ac])(\\d[\\d,]*(?:\\.\\d+)?)", money = /^[\u00a3$\u20ac]$/.test(unit), u = unit === "%" ? SPOKEN.points : SPOKEN[unit] ?? unit.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   const re = new RegExp(money ? `(?<![\\d.,])${unit === "$" ? "\\$" : unit}(\\d[\\d,]*(?:\\.\\d+)?)(?![\\d]|[.,]\\d|\\s?(?:k|m|bn|million|billion)\\b)` : u ? `${n}[\\s\u00a0-]?(?:${u})(?![\\w\u00b2\u00b3/])` : `${n}(?![\\d%]|[.,]\\d|\\s?(?:%|per ?cent|times|-fold))`, "gi");
   return [...title.matchAll(re)].flatMap((m) => {
-    const v = Number(m[1]!.replace(/,/g, "")), at = m.index, end = at + m[0].length, after = title.slice(end), before = title.slice(0, at), dp = (m[1]!.split(".")[1] ?? "").length;
-    const told = LOWER.test(after) || HIGHER.test(after) || COMPARES.test(after), by = new RegExp(`\\bby\\s+${NEARLY}$`, "i").test(before), did = !!unit && new RegExp(`(?:${[UP, DOWN, SHORT, ...MADE.map(([q]) => q), ADDS].map((q) => q.source).join("|")})\\s+(?:of\\s+)?${NEARLY}$`, "i").test(before);
-    return v > 0 && (told || (by || did) && LOOSE.test(after)) ? [{ at, end, said: m[0], v, near: 0.51 * 10 ** -dp }] : [];
+    const v = Number(m[1]!.replace(/,/g, "")), at = m.index, more = again(title.slice(at + m[0].length), name, unit), end = at + m[0].length + more.long, after = title.slice(end), before = title.slice(0, at), dp = (m[1]!.split(".")[1] ?? "").length;
+    const told = LOWER.test(after) || HIGHER.test(after) || COMPARES.test(after), by = new RegExp(`\\bby\\s+${NEARLY}$`, "i").test(before), did = !!(unit || more.word) && new RegExp(`(?:${[UP, DOWN, SHORT, ...MADE.map(([q]) => q), ADDS].map((q) => q.source).join("|")})\\s+(?:of\\s+)?${NEARLY}$`, "i").test(before);
+    return v > 0 && (told || (by || did) && (LOOSE.test(after) || /^\s+of\b/i.test(after))) ? [{ at, end, said: m[0] + more.word, v, near: 0.51 * 10 ** -dp }] : [];
   });
 }
 /**
@@ -192,7 +198,7 @@ export function worked(title: string, pairs: readonly Both[], o: { /** What the 
   const than = (f: Figure) => (way: Way, against: string) => (way === "of" ? `${f.said} of ${against}` : `${f.said} ${way === "less" && /^\s+fewer\b/i.test(title.slice(f.end)) ? "fewer" : way}`);
   if (!cent) for (const f of hundredths(title)) if (!printed(f, "\\s?(?:%|per ?cent)")) try1(f, ways(title, f, known), (way, from, to) => from > 0 && to > 0 && Math.abs(to / from - (way === "of" ? f.v / 100 : way === "more" ? 1 + f.v / 100 : 1 - f.v / 100)) <= f.near, than(f));
   if (!cent) for (const m of title.matchAll(/(?<![\d.,])(\d+(?:\.\d+)?) times(?=\s+(?:as|the|that|what|its|their|his|her|more|higher|larger|bigger|greater|[a-z]+er)\b)/gi)) { const v = Number(m[1]), f: Figure = { at: m.index, end: m.index + m[0].length, said: m[0], v, near: m[1]!.includes(".") ? 0.06 : 0.16 * v }; if (v > 1 && !printed(f, " times")) try1(f, ["of"], (_, from, to) => from > 0 && Math.abs(to / from - v) <= f.near, (_, against) => `${f.said} ${against}`); }
-  for (const f of changes(title, unit)) if (!printed(f, "")) { const all = ways(title, f, known).filter((w) => w !== "of"); try1(f, all, (way, from, to) => Math.abs((way === "more" ? to - from : from - to) - f.v) <= f.near, than(f)); }
+  for (const f of changes(title, unit, o.name)) if (!printed(f, "")) { const all = ways(title, f, known).filter((w) => w !== "of"); try1(f, all, (way, from, to) => Math.abs((way === "more" ? to - from : from - to) - f.v) <= f.near, than(f)); }
   return out;
 }
 
