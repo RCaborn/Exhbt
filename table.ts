@@ -61,6 +61,8 @@ function unitRow(row: string[], head: string[], rest: string[][]): (string | und
   return filled.length > 0 && rest.length > 2 && filled.every((i) => got[i] !== undefined) && filled.filter((i) => numbers(i) >= Math.min(3, rest.length * 0.5)).length >= filled.length * 0.7 ? got : null;
 }
 
+/** A mark that stands for "it was there". */
+const TICK = /^(?:x|\u2713|\u2714|\u2611|\u2705|\u2022|\u25cf|tick)\ufe0f?$/i;
 export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | null {
   const notes: string[] = [];
   let rows = raw.rows;
@@ -80,9 +82,12 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   const n = rows.length;
   if (n < 2) return null;
 
+  // "x" where a thing was there and nothing where it wasn't, in three columns or more: each is a column of yes and no.
+  const marks = raw.head.map((h, c) => { const full = rows.map((r) => (r[c] ?? "").trim()).filter(Boolean); return !!h?.trim() && full.length > 0 && full.every((x) => TICK.test(x) && x.toLowerCase() === full[0]!.toLowerCase()); }), crossed = marks.filter(Boolean).length > 2 && rows.some((r) => marks.some((k, c) => k && !(r[c] ?? "").trim())) ? marks : [];
+  if (crossed.length) notes.push("A mark in the file is read as yes and an empty cell as no.");
   const taken = new Set<string>(), cols: Col[] = [], loss = raw.loss ?? losses(raw, rows, said);
   for (let c = 0; c < width; c++) {
-    const cells = rows.map((r) => (r[c] ?? "").trim());
+    const cells = rows.map((r) => (r[c] ?? "").trim()).map((x) => (crossed[c] ? (x ? "Yes" : "No") : x));
     if (cells.every((x) => isGap(x))) { if (raw.head[c]?.trim()) notes.push(`${shortHead(tame(raw.head[c]!))} is missing: its column has no values.`); continue; }
     let name = shortHead(tame(raw.head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;
     if (name === "__proto__") name = "proto"; // the one name no object can hold
