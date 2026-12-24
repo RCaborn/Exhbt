@@ -53,7 +53,7 @@ for (const [on, viewport] of SIZES) {
       await expect(heading(page, `Pick your link, ${first}`)).toBeVisible();
       await expect(page).toHaveTitle(`Pick your link, ${first} · Exhbt`);
       await expect(said(page)).toContainText(FREE);
-      await expect(said(page)).toContainText(`A free account keeps it for you. You need ${PLAN_NAMES.premium} to go online or change it.`);
+      await expect(said(page)).toContainText(`A free account reserves it for you. You need ${PLAN_NAMES.premium} to go online or change it.`);
       await expect(field(page)).toHaveValue(/^[a-z0-9-]+$/);
       if (viewport === LAPTOP) await expect(field(page)).toBeFocused();
       else await expect(field(page)).not.toBeFocused();
@@ -68,7 +68,7 @@ for (const [on, viewport] of SIZES) {
       await expect(said(page)).toContainText(FREE);
       await expect(chips(page).filter({ hasText: new RegExp(`^${first}$`) })).toHaveCount(0);
       await go(page).click();
-      await expect(heading(page, `Keep ${first}.exhbt.co.uk`)).toBeVisible();
+      await expect(heading(page, `Reserve ${first}.exhbt.co.uk`)).toBeVisible();
       await expect(wall(page).locator(".start-address-pill")).toHaveText(`${first}.exhbt.co.uk`);
       await expect(page.locator(".start-flyer")).toHaveCount(0);
       await expect(page).toHaveURL(/step=make$/);
@@ -118,7 +118,7 @@ for (const [on, viewport] of SIZES) {
         await fits(page, link);
       }
       await go(page).click();
-      await expect(heading(page, "Keep your link")).toBeVisible();
+      await expect(heading(page, "Reserve your link")).toBeVisible();
       await fits(page, "the account with a long link");
       await axe(page, "the account with a long link");
     });
@@ -179,7 +179,7 @@ test.describe("asking the server", () => {
     await go(page).click();
     await page.waitForTimeout(500);
     s.go();
-    await expect(heading(page, "Keep alex-of-bath.exhbt.co.uk")).toBeVisible();
+    await expect(heading(page, "Reserve alex-of-bath.exhbt.co.uk")).toBeVisible();
   });
 
   test("when it can't be checked it says so and they carry on, and it is asked again when they are back online", async ({ page, context }) => {
@@ -189,7 +189,7 @@ test.describe("asking the server", () => {
     await expect(said(page)).toHaveText("We can’t check that right now. Carry on and we’ll check it when you sign up.");
     await axe(page, "the link, unchecked");
     await go(page).click();
-    await expect(heading(page, "Keep alexmcneil.exhbt.co.uk")).toBeVisible();
+    await expect(heading(page, "Reserve alexmcneil.exhbt.co.uk")).toBeVisible();
     await page.getByRole("button", { name: "Back" }).click();
     await expect(heading(page, "Pick your link, Alex")).toBeVisible();
     await context.setOffline(true);
@@ -226,7 +226,7 @@ test.describe("asking the server", () => {
     await expect(heading(page, "Pick your link, Alex")).toBeVisible();
     await expect(field(page)).toHaveValue("alexmcneil");
     await go(page).click();
-    await expect(heading(page, "Keep alexmcneil.exhbt.co.uk")).toBeVisible();
+    await expect(heading(page, "Reserve alexmcneil.exhbt.co.uk")).toBeVisible();
   });
 
   test("a link put off stays put off through Back and Forward, until Make it mine is pressed", async ({ page }) => {
@@ -245,7 +245,7 @@ test.describe("asking the server", () => {
     await expect.poll(async () => (await kept(page))?.state).toMatchObject({ step: "account", noLink: true });
     await page.goBack();
     await go(page).click();
-    await expect(heading(page, "Keep alexmcneil.exhbt.co.uk")).toBeVisible();
+    await expect(heading(page, "Reserve alexmcneil.exhbt.co.uk")).toBeVisible();
     await expect.poll(async () => (await kept(page))?.state).toMatchObject({ link: "alexmcneil", noLink: false });
   });
 
@@ -334,7 +334,7 @@ test.describe("other ways of using it", () => {
     expect(await field(page).evaluate((e) => (e as HTMLInputElement).selectionStart)).toBe(3);
     await expect(said(page)).toContainText(FREE);
     await page.keyboard.press("Enter");
-    await expect(heading(page, "Keep x-yalexmcneil-data.exhbt.co.uk").or(heading(page, "Keep your link"))).toBeFocused();
+    await expect(heading(page, "Reserve x-yalexmcneil-data.exhbt.co.uk").or(heading(page, "Reserve your link"))).toBeFocused();
   });
 
   test("less motion: the address is on the page at once and nothing flies", async ({ page }) => {

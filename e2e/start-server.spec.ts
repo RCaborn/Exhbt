@@ -147,7 +147,7 @@ test.describe("one link on Free", () => {
     expect(said.why).toBe("limit");
     // Another person on the same day isn't held by it, and somebody paying is told which it is, as before.
     const paid = await someone(baseURL!, { as: unique("paid"), plan: "premium" });
-    expect((await claim(paid, "admin")).error).toContain("reserved");
+    expect((await claim(paid, "admin")).error).toContain("isn’t available");
     expect((await claim(paid, held)).error).toContain("taken");
   });
 

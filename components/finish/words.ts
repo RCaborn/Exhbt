@@ -55,7 +55,7 @@ export type FreeFinish = {
   plan: string;
   /** An address as it would look, so "your address" means something to a person who has none. */
   exampleHost: string;
-  /** The address kept for them, if they have one. */
+  /** The address reserved for them, if they have one. */
   host?: string;
   /** The one green button. Null while payments aren't open (lib/stripe.ts paymentsOpen): nothing to buy, so no price. */
   upgrade: { label: string; href: string } | null;
