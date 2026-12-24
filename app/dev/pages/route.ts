@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { PAGES_COOKIE } from "@/lib/pages-here-server";
+import { PAGES_COOKIE } from "@/lib/pages-switch-server";
 import { isSupabaseConfigured } from "@/lib/store";
 
 export const dynamic = "force-dynamic";

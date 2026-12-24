@@ -4,7 +4,7 @@ import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/mode
 import { editorForEveryone } from "@/lib/editor-kind-server";
 import { folderSwitch } from "@/lib/folder-switch";
 import { googleLoginAnswer } from "@/lib/google-login-server";
-import { storySwitch, tilesSwitch } from "@/lib/pages-here-server";
+import { storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { priceAgreement, type PriceAgreement } from "@/lib/payments";
@@ -151,7 +151,7 @@ export async function GET(req: Request) {
   const folder = await folderSwitch();
   if (only === "folder") return NextResponse.json({ folder }, { headers: { "Cache-Control": "no-store" } });
   // Projects that tell a story, and tiles with the pages for a job: "on" or "off" for everyone (EXHBT_STORY and EXHBT_TILES,
-  // lib/pages-here-server.ts); never what an admin is trying. ?only=story and ?only=tiles answer at once.
+  // lib/pages-switch-server.ts); never what an admin is trying. ?only=story and ?only=tiles answer at once.
   const story = (await storySwitch()) ? "on" : "off";
   if (only === "story") return NextResponse.json({ story }, { headers: { "Cache-Control": "no-store" } });
   const tiles = (await tilesSwitch()) ? "on" : "off";
