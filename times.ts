@@ -37,7 +37,7 @@ function partsOf(raw: string): Parts | null {
  * between them are hours and minutes or minutes and seconds: the heading says which, or the longer cells beside them, or
  * else the copied numbers do. A spreadsheet given 13:08 for thirteen minutes keeps thirteen hours, and is read as it was typed.
  */
-function lengths(raw: string[], name: string, as: Clock, fine: boolean): Float64Array | null {
+export function lengths(raw: string[], name: string, as: Clock, fine: boolean): Float64Array | null {
   const cells = raw.map((r) => (isGap(r) ? null : partsOf(r))), full = raw.filter((r) => !isGap(r)).length, got = cells.filter(Boolean).length; if (got < 2 || got < full * 0.5 || !cells.some((q) => q?.at || q && /[a-z'\u2019\u2032]\s?\d/i.test(raw[cells.indexOf(q)]!))) return null;
   const threes = cells.filter((q) => q?.at?.length === 3), typed = threes.length > 0 && !fine && threes.every((q) => !q!.at![2]) && threes.some((q) => q!.at![0] > 0), three = threes.length > 0 && !typed, head = name.toLowerCase(), two: Clock = /\bm{1,2}:ss\b/.test(head) && !/h:mm/.test(head) ? "min" : /\bh{1,2}:mm\b(?!:)/.test(head) ? "h" : three ? "min" : as === "h" && !fine ? "h" : "min";
   return Float64Array.from(raw, (r, i) => { const q = cells[i]; if (!q) return squash(r) === "0" ? 0 : NaN; const m = q.min ?? (q.at!.length === 3 && !typed ? q.at![0] * 60 + q.at![1]! + q.at![2]! / 60 : two === "h" ? q.at![0] * 60 + q.at![1]! : q.at![0] + q.at![1]! / 60); return as === "h" ? m / 60 : m; });
