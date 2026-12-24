@@ -5,8 +5,8 @@ import { sign, verify } from "./signed";
  * browser, at /admin/try.
  *
  * This file is the rules and nothing else. It reads no request, so the tests run it exactly as it ships
- * (e2e/try-first-rules.spec.ts) and the middleware can ask it too. The request's side is lib/try-first-server.ts, and
- * lib/start-switch-server.ts for the start. Both are server only.
+ * (e2e/try-first-rules.spec.ts) and the middleware can ask it too. The request's side is lib/try-first-server.ts,
+ * lib/start-switch-server.ts for the start and lib/home-here-server.ts for the new Home. All three are server only.
  *
  * To add a part: its word in OWN_PARTS, its row on the page (app/(app)/admin/try/page.tsx), and a reader beside its own
  * switch that also asks `tryingOut` (as themesHere does, lib/themes-here-server.ts).
@@ -16,8 +16,8 @@ import { sign, verify } from "./signed";
 export const OWN_PARTS = ["themes", "folder", "story", "tiles"] as const;
 export type OwnPart = (typeof OWN_PARTS)[number];
 
-/** Every part that can be tried, in the page's order. The start is for people with no account, so it has a way of its own (below). */
-export const TRY_PARTS = ["start", ...OWN_PARTS] as const;
+/** Every part that can be tried, in the page's order. The start and the new Home are for people with no account, so they have a way of their own (below). */
+export const TRY_PARTS = ["start", "home", ...OWN_PARTS] as const;
 export type TryPart = (typeof TRY_PARTS)[number];
 
 export const isTryPart = (v: unknown): v is TryPart => (TRY_PARTS as readonly unknown[]).includes(v);
@@ -47,26 +47,35 @@ export async function triesOut(part: OwnPart, { own, admin }: { own: string | nu
   return partsIn(own).includes(part) && (await admin());
 }
 
-/* ---------------- The start, tried logged out ---------------- */
+/* ---------------- The parts tried logged out ---------------- */
 
 /**
- * The start is for people with no account, so an admin has to be able to try it logged out. What opens it is a pass: a
- * cookie only this server can sign, good for a day. It says nothing about who asked for it, and logging out doesn't end it.
+ * The start and the new Home are for people with no account, so an admin has to be able to try them logged out. What opens
+ * one is a pass: a cookie only this server can sign, good for a day. It says nothing about who asked for it, and logging out
+ * doesn't end it. Each part has a cookie and a word of its own, so one part's pass never opens the other.
  */
 export const TRY_START_COOKIE = "exhbt-try-start";
+export const TRY_HOME_COOKIE = "exhbt-try-home";
+const PASS_COOKIES = { start: TRY_START_COOKIE, home: TRY_HOME_COOKIE } as const;
+export type PassPart = keyof typeof PASS_COOKIES;
 export const PASS_SECONDS = 24 * 60 * 60;
 
+export const isPassPart = (part: TryPart): part is PassPart => part in PASS_COOKIES;
+
 /** The cookie as every place that sets it does. */
-export const passCookie = (value: string, maxAge = PASS_SECONDS) =>
-  ({ name: TRY_START_COOKIE, value, path: "/", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge }) as const;
+export const passCookie = (value: string, maxAge = PASS_SECONDS, part: PassPart = "start") =>
+  ({ name: PASS_COOKIES[part], value, path: "/", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge }) as const;
 
-/** A new pass, from now. */
-export const startPass = (now = Date.now()): Promise<string> => sign(`try-start.${Math.floor(now / 1000) + PASS_SECONDS}`);
+/** A new pass to one part, from now. */
+export const passFor = (part: PassPart, now = Date.now()): Promise<string> => sign(`try-${part}.${Math.floor(now / 1000) + PASS_SECONDS}`);
 
-/** Whether this is a pass of ours, and still good. With none there is nothing to work out. */
-export async function startPassGood(pass: string | null | undefined, now = Date.now()): Promise<boolean> {
+/** Whether this is a pass of ours to that part, and still good. With none there is nothing to work out. */
+export async function passGood(part: PassPart, pass: string | null | undefined, now = Date.now()): Promise<boolean> {
   if (!pass) return false;
   const said = await verify(pass).catch(() => null);
-  const until = /^try-start\.(\d{10})$/.exec(said ?? "")?.[1];
-  return until !== undefined && Number(until) * 1000 > now;
+  const [, word, until] = /^try-([a-z]+)\.(\d{10})$/.exec(said ?? "") ?? [];
+  return word === part && Number(until) * 1000 > now;
 }
+
+export const startPass = (now = Date.now()): Promise<string> => passFor("start", now);
+export const startPassGood = (pass: string | null | undefined, now = Date.now()): Promise<boolean> => passGood("start", pass, now);
