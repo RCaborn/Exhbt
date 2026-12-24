@@ -1,5 +1,6 @@
 import { EXHBTS_PER_JOB_LINK } from "./entitlements";
 import { INTRO_MAX_CHARS, INTRO_SAVE_WORDS } from "./jobs/limits";
+import { editExtras, hasExtras, readExtras, readPhrase, type PickEdit, type PickExtras } from "./jobs/pick";
 import type { JobLinkPick } from "./store";
 
 /*
@@ -10,8 +11,11 @@ import type { JobLinkPick } from "./store";
  * a pick's reason is the link's own and never one a request sends, and the intro is held to INTRO_MAX_CHARS.
  */
 
-/** One pick as a save asks for it: the exhbt alone. Its reason is the link's own (nextJobPicks), so none is read from the request. */
-export type WantedPick = { exhbtId: string };
+/**
+ * One pick as a save asks for it: the exhbt, and what the student may set on it (PickEdit). Its reason and its match are the
+ * link's own (nextJobPicks), so none is read from the request.
+ */
+export type WantedPick = { exhbtId: string } & PickEdit;
 
 export type PicksVerdict = { ok: true; picks: JobLinkPick[] } | { ok: false; error: string };
 
@@ -56,18 +60,73 @@ export function reasonsAfter(before: Readonly<Record<string, string>>, picks: re
   return out;
 }
 
+/** The match, answer, size and view a link keeps for exhbts it no longer shows, by id (JobLink's `kept`), as `reasonsAfter` keeps reasons. */
+type Kept = Readonly<Record<string, PickExtras>>;
+const ownOf = (kept: Kept | undefined, id: string): PickExtras => (kept && Object.prototype.hasOwnProperty.call(kept, id) ? kept[id]! : {});
+
+/**
+ * What a link keeps for the exhbts taken out of it, once its picks are `picks`: what it kept before and what the picks
+ * before had, for each that isn't picked now. A pick holds its own, so it is never here. Undefined when there is none,
+ * so a link without tiles stays as it was.
+ */
+export function keptAfter(before: { picks: readonly JobLinkPick[]; kept?: Kept }, picks: readonly JobLinkPick[]): Record<string, PickExtras> | undefined {
+  const now = new Set(picks.map((p) => p.exhbtId));
+  const all: [string, PickExtras][] = [...Object.entries(before.kept ?? {}), ...before.picks.map((p): [string, PickExtras] => [p.exhbtId, readExtras(p)])];
+  const out = all.filter(([id, x]) => !now.has(id) && hasExtras(x));
+  return out.length ? Object.fromEntries(out) : undefined;
+}
+
+/**
+ * An exhbt picked on a link again, or for the first time: with whatever that link has for it, and nothing from any other.
+ * `picks` are the link's as the editor loaded them, so one taken out and put back before a reload comes back whole too.
+ */
+export function pickAgain(link: { reasons: Readonly<Record<string, string>>; kept?: Kept; picks?: readonly JobLinkPick[] }, exhbtId: string): JobLinkPick {
+  const was = link.picks?.find((p) => p.exhbtId === exhbtId);
+  return { exhbtId, reason: keptReason(link.reasons, exhbtId), ...(was ? readExtras(was) : ownOf(link.kept, exhbtId)) };
+}
+
+/** A pick as a store keeps it: nothing on it that this code can't read. */
+export const cleanPick = (p: JobLinkPick): JobLinkPick => ({ exhbtId: p.exhbtId, reason: p.reason, ...readExtras(p) });
+
+/**
+ * The last entry of a `ranking`: the order the projects were matched in, on a link whose page is one of tiles (decision
+ * 0049), and what no project shows. It has no id, so code that reads the picks passes over it.
+ */
+type Last = { matched?: string[]; missing?: string };
+/** The most ids `matched` keeps, and the longest of them: more than any link is made with. */
+const readMatched = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 64).slice(0, EXHBTS_PER_JOB_LINK) : undefined);
+
 /**
  * A link's `ranking` as the Supabase store writes it (curated_links.ranking, jsonb): the picks in order, each with its
- * reason, then each reason the link keeps for an exhbt that is not picked. `exhbt_ids` holds the picks alone, in the
- * same order, so the database's own limit on them still holds, and a reader that looks up only the picks' reasons
- * (the code before the reasons were kept) still finds each one.
+ * reason and its extras, then what the link keeps for each exhbt that is not picked, then `matched` and `missing` when there is either.
+ * `exhbt_ids` holds the picks alone, in the same order, so the database's own limit on them still holds, and a reader
+ * that looks up only the picks' reasons (the code before the reasons were kept) still finds each one.
  */
-export function rankingOf(picks: readonly JobLinkPick[], reasons: Readonly<Record<string, string>>): JobLinkPick[] {
+export function rankingOf(picks: readonly JobLinkPick[], reasons: Readonly<Record<string, string>>, { kept, missing, matched }: { kept?: Kept; missing?: string; matched?: string[] } = {}): (JobLinkPick | Last)[] {
   const picked = new Set(picks.map((p) => p.exhbtId));
-  const kept = Object.entries(reasons)
-    .filter(([exhbtId, reason]) => typeof reason === "string" && reason !== "" && !picked.has(exhbtId))
-    .map(([exhbtId, reason]) => ({ exhbtId, reason }));
-  return [...picks.map((p) => ({ exhbtId: p.exhbtId, reason: p.reason })), ...kept];
+  const out = new Set([...Object.keys(reasons).filter((id) => keptReason(reasons, id) !== ""), ...Object.keys(kept ?? {})]);
+  const gone = readPhrase(missing);
+  const order = readMatched(matched);
+  return [
+    ...picks.map(cleanPick),
+    ...[...out].filter((id) => !picked.has(id)).map((id) => ({ exhbtId: id, reason: keptReason(reasons, id), ...readExtras(ownOf(kept, id)) })),
+    ...(gone || order ? [{ ...(order ? { matched: order } : {}), ...(gone ? { missing: gone } : {}) }] : []),
+  ];
+}
+
+/** A stored `ranking` read back against the picks the row holds: each pick whole, what is kept for the others, the order they were matched in, and what is missing. Reads a row of any age. */
+export function linkOfRanking(ids: readonly string[], ranking: unknown): { picks: JobLinkPick[]; kept?: Record<string, PickExtras>; matched?: string[]; missing?: string } {
+  const all = Array.isArray(ranking) ? ranking.filter((e): e is Record<string, unknown> => typeof e === "object" && e !== null) : [];
+  const byId = new Map(all.flatMap((e) => (typeof e.exhbtId === "string" ? [[e.exhbtId, e] as const] : [])));
+  const picks = ids.map((exhbtId): JobLinkPick => {
+    const reason = byId.get(exhbtId)?.reason;
+    return { exhbtId, reason: typeof reason === "string" ? reason : "", ...readExtras(byId.get(exhbtId)) };
+  });
+  const kept = keptAfter({ picks: [], kept: Object.fromEntries([...byId].map(([id, e]) => [id, readExtras(e)])) }, picks);
+  const last = all.filter((e) => !("exhbtId" in e));
+  const missing = readPhrase(last.find((e) => "missing" in e)?.missing);
+  const matched = readMatched(last.find((e) => "matched" in e)?.matched);
+  return { picks, ...(kept ? { kept } : {}), ...(matched ? { matched } : {}), ...(missing ? { missing } : {}) };
 }
 
 /** The reasons a stored `ranking` holds, by exhbt: each entry whose id and reason are strings and whose reason is not empty. Anything else is passed over. */
@@ -85,25 +144,26 @@ export function reasonsOfRanking(ranking: unknown): Record<string, string> {
  * link keeps the reason stored with it; one not on it must be live (`live`: the exhbts the portfolio shows, as
  * pickableExhbts gives them) and gets the reason the link has for it (`reasons`: a pick taken out and put back, by
  * Undo or from the menu), else none. A pick that is no longer live may stay where it is, as on the link's own page
- * (the public page leaves it out).
+ * (the public page leaves it out). Its match, answer, size and view come with it the same way (`kept`, for one that was
+ * taken out), changed only as the save asks: an answer, a size or a view set or taken away, never a match written.
  */
 export function nextJobPicks(
   stored: readonly JobLinkPick[],
   reasons: Readonly<Record<string, string>>,
   wanted: readonly WantedPick[],
   live: ReadonlySet<string>,
+  kept?: Kept,
 ): PicksVerdict {
-  const had = new Map(stored.map((p) => [p.exhbtId, p.reason]));
+  const had = new Map(stored.map((p) => [p.exhbtId, p]));
   const seen = new Set<string>();
   const picks: JobLinkPick[] = [];
   for (const w of wanted) {
     const id = String(w.exhbtId ?? "");
     if (seen.has(id)) return { ok: false, error: PICK_ERRORS.twice };
     seen.add(id);
-    const kept = had.get(id);
-    if (kept !== undefined) picks.push({ exhbtId: id, reason: kept });
-    else if (live.has(id)) picks.push({ exhbtId: id, reason: keptReason(reasons, id) });
-    else return { ok: false, error: PICK_ERRORS.notLive };
+    const pick = had.get(id) ?? (live.has(id) ? pickAgain({ reasons, kept }, id) : null);
+    if (!pick) return { ok: false, error: PICK_ERRORS.notLive };
+    picks.push({ exhbtId: id, reason: pick.reason, ...editExtras(readExtras(pick), w) });
   }
   if (picks.length > EXHBTS_PER_JOB_LINK) return { ok: false, error: PICK_ERRORS.tooMany };
   return { ok: true, picks };

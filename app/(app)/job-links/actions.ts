@@ -6,12 +6,14 @@ import { isAdmin } from "@/lib/admin";
 import { matchExhbtsToJob } from "@/lib/ai/job-match";
 import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
-import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
-import { cleanJobIntro, EDITOR_NOT_SERVED, jobIntroProblem, keptReason, nextJobPicks } from "@/lib/job-link-edit";
+import { EXHBTS_PER_JOB_LINK, PLAN_NAMES, type Plan } from "@/lib/entitlements";
+import { cleanJobIntro, EDITOR_NOT_SERVED, jobIntroProblem, nextJobPicks, pickAgain } from "@/lib/job-link-edit";
 import { isJobLinkId, pickableExhbts, toCandidate } from "@/lib/job-links";
 import { fetchListing, urlProblem, type ListingResult } from "@/lib/jobs/fetch-listing";
 import { MAX_LISTING_CHARS, listingTextProblem } from "@/lib/jobs/listing-text";
 import { INTRO_MAX_CHARS } from "@/lib/jobs/limits";
+import { editExtras, type PickEdit } from "@/lib/jobs/pick";
+import { tilesHere } from "@/lib/pages-here-server";
 import { canMakeJobLinks, getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -67,11 +69,16 @@ export type CreateJobLinkInput = {
   listingUrl?: string | null;
   slugStyle: SlugStyle;
 };
-export type CreateJobLinkResult = { ok: true; id: string } | { ok: false; error: string; upgrade?: boolean };
+/** `edit`: where to go next, when it isn't the link's own page. */
+export type CreateJobLinkResult = { ok: true; id: string; edit?: string } | { ok: false; error: string; upgrade?: boolean };
 
 const clean = (s: unknown, max: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
-/** Matches the description against their live exhbts and saves the link, switched on. */
+/**
+ * Matches the description against their live exhbts and saves the link, switched on. With tiles on (lib/pages-here-server.ts) the
+ * link's page is one of tiles, whose matches the student checks before it goes out: it is saved off, and Copy link turns it
+ * on (turnOnJobLink).
+ */
 export async function createJobLink(input: CreateJobLinkInput): Promise<CreateJobLinkResult> {
   const user = await signedIn("/job-links/new");
   const store = getStore();
@@ -95,9 +102,10 @@ export async function createJobLink(input: CreateJobLinkInput): Promise<CreateJo
   if (exhbts.length === 0) return { ok: false, error: "Publish a project first. A job link shows your live projects." };
 
   if (await tooManyFailures("job_match", { userId: user.id })) return { ok: false, error: TOO_MANY_FAILURES };
+  const tiles = await tilesHere();
   let match;
   try {
-    match = await matchExhbtsToJob({ company, roleTitle, description, candidates: exhbts.map(toCandidate) });
+    match = await matchExhbtsToJob({ company, roleTitle, description, candidates: exhbts.map((e) => toCandidate(e, tiles)), ...(tiles ? { tiles } : {}) });
   } catch (e) {
     await recordAIFailure("job_match", { userId: user.id }, e);
     return { ok: false, error: "We couldn't pick your projects just now. Try again in a moment." };
@@ -122,10 +130,12 @@ export async function createJobLink(input: CreateJobLinkInput): Promise<CreateJo
     picks: match.picks,
     listingText: description,
     listingUrl,
+    ...(tiles ? { status: "off" as const, matched: match.picks.map((p) => p.exhbtId), ...(match.missing ? { missing: match.missing } : {}) } : {}),
   });
   await store.logEvent("job_link_created", user.id, { slugStyle, picks: match.picks.length, fromUrl: Boolean(listingUrl) });
   revalidatePath("/job-links");
-  return { ok: true, id };
+  const page = tiles && (await portfolioKind(await isAdmin(user))) === "page";
+  return { ok: true, id, ...(page ? { edit: `/portfolio?job=${id}` } : {}) };
 }
 
 /** Moves a pick one place up (-1) or down (1). */
@@ -151,7 +161,8 @@ export async function removeJobLinkPick(id: string, exhbtId: string) {
 
 /**
  * Puts another live exhbt in a pick's place (from a form: `to`), or adds one when `from` is empty. It comes with the
- * reason this link had for it, if it was picked here before, else none; the pick it replaces keeps its reason too.
+ * reason this link had for it, and its match and its tile, if it was picked here before, else none; the pick it replaces
+ * keeps its own too.
  */
 export async function swapJobLinkPick(id: string, from: string | null, formData: FormData) {
   const { userId, link } = await ownLink(id);
@@ -159,7 +170,7 @@ export async function swapJobLinkPick(id: string, from: string | null, formData:
   const to = String(formData.get("to") ?? "");
   const live = new Set((await pickableExhbts(userId)).map((e) => e.id));
   if (!live.has(to) || link.picks.some((p) => p.exhbtId === to)) done(id);
-  const added: JobLinkPick = { exhbtId: to, reason: keptReason(link.reasons, to) };
+  const added: JobLinkPick = pickAgain(link, to);
   let picks: JobLinkPick[];
   if (from) picks = link.picks.map((p) => (p.exhbtId === from ? added : p));
   else if (link.picks.length < EXHBTS_PER_JOB_LINK) picks = [...link.picks, added];
@@ -190,15 +201,48 @@ export async function setJobLinkSlugStyle(id: string, style: SlugStyle) {
   done(id, "saved=address");
 }
 
+/** Whether this link may go live: a plan with job links, and room for one more live. */
+const mayTurnOn = async (userId: string) => canMakeJobLinks(await getPlan(userId), await getStore().countActiveJobLinks(userId));
+
 export async function setJobLinkStatus(id: string, status: "live" | "off") {
   const { userId, link } = await ownLink(id);
   const store = getStore();
   if (status === "live" && link.status !== "live") {
-    const verdict = canMakeJobLinks(await getPlan(userId), await store.countActiveJobLinks(userId));
+    const verdict = await mayTurnOn(userId);
     if (!verdict.ok) done(id, verdict.upgradeTo ? "error=plan" : "error=limit");
   }
   await store.updateJobLink(id, userId, { status: status === "live" ? "live" : "off" });
   done(id);
+}
+
+/** What turning a link on says when their plan has no room for one more. */
+const NO_ROOM = "You have as many live links as your plan allows. Turn another one off first.";
+export type TurnOnResult = JobLinkPageResult | { ok: false; error: string; upgradeTo: Plan };
+/**
+ * The editor's Copy link, on a link that is off: stores its page as the editor has it, so nothing goes out that the student
+ * has just cleared, then turns it on by the rule its own page's button has (mayTurnOn). It answers rather than redirecting,
+ * so the editor stays where it is, and revalidates nothing (saveJobLinkPage, below, whose checks come first).
+ */
+export async function turnOnJobLink(id: string, edit: JobLinkPageEdit): Promise<TurnOnResult> {
+  const saved = await saveJobLinkPage(id, edit);
+  if (!saved.ok) return saved;
+  const store = getStore();
+  const link = await store.getJobLink(id);
+  if (!link) return { ok: false, error: LINK_GONE, gone: true };
+  if (link.status !== "live") {
+    const verdict = await mayTurnOn(link.userId);
+    if (!verdict.ok) return verdict.upgradeTo ? { ok: false, error: verdict.reason, upgradeTo: verdict.upgradeTo } : { ok: false, error: NO_ROOM };
+    if (!(await store.updateJobLink(id, link.userId, { status: "live" }))) return { ok: false, error: LINK_GONE, gone: true };
+  }
+  return { ok: true, savedAt: new Date().toISOString() };
+}
+
+/** The student's answer to one match, from the link's own page: whether their project shows the advert's words. The page is read again where it stands. */
+export async function answerJobMatch(id: string, exhbtId: string, yes: boolean) {
+  const { userId, link } = await ownLink(id);
+  await requireJobLinks(userId, `/job-links/${id}`);
+  await getStore().updateJobLink(id, userId, { picks: link.picks.map((p) => (p.exhbtId === exhbtId ? { ...p, ...editExtras(p, { yes: yes === true }) } : p)) });
+  revalidatePath(`/job-links/${id}`);
 }
 
 export async function deleteJobLink(id: string) {
@@ -210,8 +254,12 @@ export async function deleteJobLink(id: string) {
   redirect("/portfolio#job-links");
 }
 
-/** The editor's draft of a link's page. Each pick comes with its reason, which the save never reads: the link's own is stored (nextJobPicks). */
-export type JobLinkPageEdit = { picks: { exhbtId: string; reason: string }[]; intro: string };
+/**
+ * The editor's draft of a link's page. Each pick comes with its reason, which the save never reads: the link's own is stored
+ * (nextJobPicks). It may also carry the student's answer to its match, its size and what its tile shows; one that isn't sent
+ * keeps what is stored, so an editor that knows nothing of tiles loses none of it, and null takes it away.
+ */
+export type JobLinkPageEdit = { picks: ({ exhbtId: string; reason: string } & PickEdit)[]; intro: string };
 /**
  * `savedAt` is the server's time once the link is stored: the editor's gate will not open on data loaded before it.
  * `gone`: the link is not there to save to (deleted, in another tab or on its own page, or never this person's), so the
@@ -262,12 +310,14 @@ export async function saveJobLinkPage(id: string, edit: JobLinkPageEdit): Promis
     return { ok: false, error: "That change could not be read. Reload the page and try again." };
   }
   const live = new Set((await pickableExhbts(user.id)).map((e) => e.id));
-  // Only each pick's exhbt is read: its reason is the link's own (nextJobPicks), whatever the request sends with it.
+  // Of each pick its exhbt, the answer to its match, its size and its view are read: its reason and its match are the link's
+  // own (nextJobPicks), whatever the request sends with it.
   const next = nextJobPicks(
     link.picks,
     link.reasons,
-    picks.map((p) => ({ exhbtId: String(p?.exhbtId ?? "") })),
+    picks.map((p) => ({ exhbtId: String(p?.exhbtId ?? ""), yes: p?.yes, size: p?.size, shows: p?.shows })),
     live,
+    link.kept,
   );
   if (!next.ok) return next;
   const problem = jobIntroProblem(edit.intro);

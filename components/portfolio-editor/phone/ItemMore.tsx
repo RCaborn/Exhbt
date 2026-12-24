@@ -4,7 +4,7 @@ import "../css/phone.css";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "@astryxdesign/core/IconButton";
-import { ArrowDown, ArrowUp, Eye, EyeOff, MoreHorizontal, SquareArrowOutUpRight, Star, StarOff, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, LayoutGrid, MoreHorizontal, Scaling, SquareArrowOutUpRight, Star, StarOff, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { usePortfolioApi, usePortfolioUi } from "../runtime";
 import { Sheet } from "../ui/Sheet";
@@ -27,7 +27,7 @@ import { useOfferUndo } from "./PhoneUndo";
  */
 
 export type ItemAction = {
-  id: "up" | "down" | "remove" | "star" | "unstar" | "hide" | "show" | "open";
+  id: "up" | "down" | "remove" | "star" | "unstar" | "hide" | "show" | "open" | "size" | "rehang";
   label: string;
   /** Why it is off, read out and shown. */ off?: string;
   run(): void;
@@ -49,6 +49,8 @@ const ICON: Record<ItemAction["id"], typeof ArrowUp> = {
   hide: EyeOff,
   show: Eye,
   open: SquareArrowOutUpRight,
+  size: Scaling,
+  rehang: LayoutGrid,
 };
 
 /** The actions that take their part off the page: the focus then goes to the next part's More. */
