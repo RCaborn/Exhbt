@@ -151,14 +151,27 @@ export async function typeIn(page, root, path, words, { wait = true } = {}) {
   if (await page.locator("header[data-topbar]").count()) { await page.waitForTimeout(1200); await expect(page.locator("header[data-topbar] .xe-save").first()).toHaveText("Saved", { timeout: 20_000 }); }
   else await expect(page.locator(`${root} [data-save]`).first()).toHaveAttribute("data-save", "saved", { timeout: 20_000 });
 }
-/** The publish sheet is open: while it says something is left to fix, press "Show me", fill in the field it leads to, and open the sheet again. */
-export async function mendThings(page, words) {
+/**
+ * The publish sheet, answered: each thing to fix is gone to with "Show me" and put right (a box is ticked, an empty field
+ * written in), every number is said to be right, the draft is said to be read, and the last box is ticked. Then `name`.
+ */
+export async function publishAll(page, name = "Publish", words = "Measured over six weeks in two practices.") {
   const pub = page.locator("dialog[data-sheet=publish]");
-  for (let i = 0; i < 5; i++) {
-    const show = pub.getByRole("button", { name: "Show me" }).first(); if (!(await show.isVisible().catch(() => false))) return;
-    await show.click(); await page.waitForTimeout(1000);
-    say(`Show me, ${i + 1}, puts the cursor in:`, await page.evaluate(() => { const e = document.activeElement; return { path: e?.closest("[data-path]")?.getAttribute("data-path") ?? null, tag: e?.tagName, label: e?.getAttribute("aria-label") ?? e?.getAttribute("placeholder") }; }));
-    await page.keyboard.type(words[i] ?? "Measured over six weeks in two practices."); await page.waitForTimeout(1200); await expect(page.locator("header[data-topbar] .xe-save").first()).toHaveText("Saved", { timeout: 20_000 });
-    await page.locator("header[data-topbar]").getByRole("button", { name: /^Review/ }).first().click(); await expect(pub).toBeVisible(); await page.waitForTimeout(400);
+  const reopen = async () => { await page.locator("header[data-topbar]").getByRole("button", { name: /^(Review|Publish)/ }).first().click(); await expect(pub).toBeVisible(); await page.waitForTimeout(400); };
+  if (!(await pub.isVisible().catch(() => false))) await reopen();
+  for (let i = 0; i < 14; i++) {
+    const text = (await pub.innerText()).replace(/\s+/g, " "); if (!/things? to fix before/.test(text)) break;
+    await pub.getByRole("button", { name: "Show me", exact: true }).first().click(); await page.waitForTimeout(1000);
+    const at = await page.evaluate(() => { const e = document.activeElement; return { path: e?.closest("[data-path]")?.getAttribute("data-path") ?? null, tag: e?.tagName, type: e?.getAttribute("type"), label: e?.getAttribute("aria-label") ?? e?.getAttribute("placeholder"), has: (e?.value ?? e?.textContent ?? "").slice(0, 60) }; });
+    say(`  to fix, ${i + 1}: the cursor goes to`, at);
+    if (at.type === "checkbox") await page.keyboard.press("Space"); else if (/TEXTAREA|INPUT/.test(at.tag ?? "") || at.tag === "DIV") { if (!at.has) await page.keyboard.type(words); else { say("  it has words already, so it is left:", at.has); break; } }
+    await page.waitForTimeout(1200); await expect(page.locator("header[data-topbar] .xe-save").first()).toHaveText("Saved", { timeout: 20_000 }); await reopen();
   }
+  let ticks = 0;
+  for (; ticks < 60; ticks++) { const ok = pub.locator("[data-check-row] .check-actions button").first(); if (!(await ok.isVisible().catch(() => false))) break; await ok.click(); await page.waitForTimeout(150); }
+  say("  numbers and lines answered:", ticks);
+  const agree = pub.getByLabel("This is my work, and the numbers are true"); await agree.check();
+  const press = pub.getByRole("button", { name, exact: true });
+  if (!(await press.isEnabled())) { fault("the button to publish can't be pressed:", (await pub.innerText()).replace(/\s+/g, " ").slice(0, 900)); return false; }
+  await press.click(); return true;
 }

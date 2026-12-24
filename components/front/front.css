@@ -907,6 +907,42 @@
     font-weight: 600;
     text-align: right;
   }
+  /* A reader's own text can be too big for numbers on either side of two dots. They stand in a row then, each after its dot. */
+  @container (width < 14rem) {
+    .front-chart:not([data-plain]) .front-chart-pair {
+      grid-template-columns: 1fr;
+    }
+    .front-chart:not([data-plain]) .front-chart-pair > span {
+      grid-column: auto;
+      margin: 0;
+    }
+    .front-chart:not([data-plain]) .front-chart-pair i {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 1em;
+      height: auto;
+      background: none;
+    }
+    .front-chart:not([data-plain]) .front-chart-pair i::before {
+      content: none;
+    }
+    .front-chart:not([data-plain]) .front-chart-pair b {
+      position: static;
+      display: flex;
+      gap: 0.35em;
+      align-items: center;
+      line-height: 1.375;
+      translate: none;
+    }
+    .front-chart:not([data-plain]) .front-chart-pair b::after {
+      position: static;
+      order: -1;
+      margin: 0;
+    }
+    .front-chart:not([data-plain]) .front-chart-pair em {
+      text-align: left;
+    }
+  }
   @container (width >= 27rem) {
     .front-chart:not([data-plain]) .front-chart-pair {
       grid-template-columns: 7.4em 1fr 3.4em;

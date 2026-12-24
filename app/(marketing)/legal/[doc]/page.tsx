@@ -6,6 +6,7 @@ import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } 
 import { marketingMetadata } from "@/lib/seo";
 import { KEEP_MS } from "@/lib/start/keep";
 import { folderSwitch, type FolderSwitch } from "@/lib/folder-switch";
+import { tilesSwitch } from "@/lib/pages-switch-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, priceEach } from "@/lib/entitlements";
 
@@ -36,7 +37,7 @@ const hashedWhen = (start: boolean) =>
  * `folder`: the folder import's switch (lib/folder/switch.ts, decision 0048). Not off, the privacy page says what it reads, sends
  * and keeps; "on", when every AI draft follows the new rules, it also says that every number waits to be checked.
  */
-const docsFor = (start: boolean, folder: FolderSwitch): Record<LegalKey, Doc> => ({
+const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean): Record<LegalKey, Doc> => ({
   privacy: {
     title: "Privacy policy",
     updated: legalUpdatedLabel("privacy", start),
@@ -244,9 +245,23 @@ const docsFor = (start: boolean, folder: FolderSwitch): Record<LegalKey, Doc> =>
         <p>
           When you make one, you paste a
           job description or a link to it. If you give a link, our server reads that web page. We send the
-          company, the role, the job description and, for each of your published projects, its title, context line, skills and findings to
-          Anthropic, which picks the best fits and writes a short reason for each and a draft note to the employer. We
-          keep the description and link with the job link so you can see what it was made from. A visit to the link
+          company, the role, the job description and, for each of your published projects,{" "}
+          {tiles ? (
+            <>
+              its title, context line, skills, steps and findings to Anthropic. It picks the best fits, the words in
+              the description that each one answers and the step that shows them, and one thing the description asks for
+              that none of them shows. It also writes a short reason for each and a draft note to the employer. We keep
+              its answer, the description and the link with the job link. The words it picked can show on the page the
+              employer opens.
+            </>
+          ) : (
+            <>
+              its title, context line, skills and findings to Anthropic, which picks the best fits and writes a short
+              reason for each and a draft note to the employer. We keep the description and link with the job link so
+              you can see what it was made from.
+            </>
+          )}{" "}
+          A visit to the link
           adds one to a view count, with no cookie and nothing recorded about the visitor. Search engines are told not
           to list job links.
         </p>
@@ -543,8 +558,8 @@ export async function generateMetadata({ params }: { params: Promise<{ doc: stri
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
   if (!isDoc(doc)) notFound();
-  const [start, folder] = await Promise.all([startForEveryone(), folderSwitch()]);
-  const d = docsFor(start !== "off", folder)[doc];
+  const [start, folder, tiles] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch()]);
+  const d = docsFor(start !== "off", folder, tiles)[doc];
   return (
     <>
       {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}

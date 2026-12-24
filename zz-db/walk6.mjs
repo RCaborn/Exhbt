@@ -1,7 +1,7 @@
 // The site with the seven parts on for everyone, on a real database: a new student from Home to a page of tiles with a job link; then a student from before.
 import { readFileSync, cpSync, utimesSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import { aiCalls, answers, APP, asks, chooseLink, complaints, done, email, expect, fault, finished, go, held, HOMEREADY, idOf, LAPTOP, log, logIn, mendThings, part, person, PHONE, pic, PROJREADY, q, rows, saw, say, server, typeIn, WWW } from "./kit.mjs";
+import { aiCalls, answers, APP, asks, chooseLink, complaints, done, email, expect, fault, finished, go, held, HOMEREADY, idOf, LAPTOP, log, logIn, part, person, PHONE, pic, PROJREADY, publishAll, q, rows, saw, say, server, typeIn, WWW } from "./kit.mjs";
 server("on");
 const N1 = "new-student@example.com", OLD = "old-student@example.com", NAME = "maya-walks-all";
 const same = (what, got, want) => (JSON.stringify(got) === JSON.stringify(want) ? say(`${what}: ${JSON.stringify(got)}`) : fault(what, "is", got, "and should be", want));
@@ -55,9 +55,8 @@ await part("each project read through, ticked and published", async () => {
   for (const x of ids()) {
     await lap.goto(`${APP}/exhbts/${x.id}/edit`); await expect(lap.locator(PROJREADY)).toBeAttached({ timeout: 45_000 }); await lap.waitForTimeout(900); await lap.locator("header[data-topbar]").getByRole("button", { name: /^(Review|Publish)/ }).first().click();
     const pub = lap.locator("dialog[data-sheet=publish]"); await expect(pub).toBeVisible(); say(`the sheet for “${x.title}”:`, (await pub.innerText()).replace(/\s+/g, " ").slice(0, 420));
-    for (let i = 0; i < 24; i++) { const ok = pub.getByRole("button", { name: /^(That's right|Right)/ }).first(); if (!(await ok.isVisible().catch(() => false))) break; await ok.click(); await lap.waitForTimeout(150); }
-    const agree = pub.getByLabel("This is my work, and the numbers are true"); await agree.check().catch(() => say("no box to tick")); const press = pub.getByRole("button", { name: "Publish", exact: true }); if (!(await press.isEnabled().catch(() => false))) { say("still to do:", (await pub.innerText()).replace(/\s+/g, " ").slice(0, 700)); await pic(lap, "b6-stuck-" + x.id.slice(0, 4)); continue; }
-    await press.click(); await lap.waitForURL(/\/portfolio\?at=/, { timeout: 45_000 }).catch(async () => { say("not sent on:", (await pub.innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 300)); await pic(lap, "b6-after-" + x.id.slice(0, 4)); }); await ready(lap).catch(() => {});
+    if (!(await publishAll(lap))) { await pic(lap, "b6-stuck-" + x.id.slice(0, 4)); continue; }
+    await lap.waitForURL(/\/portfolio\?at=/, { timeout: 45_000 }).catch(async () => { fault("not sent on:", (await pub.innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 900)); await pic(lap, "b6-after-" + x.id.slice(0, 4)); }); await ready(lap).catch(() => {});
   }
   say("the projects:", ids()); log("of publishing"); complaints(lap, "through publishing");
 }, lap);
@@ -94,7 +93,7 @@ await part("the account deleted: nothing of theirs is left", async () => {
 
 const old = await person("the student from before", LAPTOP);
 await part("a student from before today: their page keeps its look, and is offered the new ones", async () => {
-  await logIn(old, OLD, "/portfolio"); await ready(old); const id = idOf(OLD); q(`update profiles set created_at='2026-11-20 10:00:00+00', name='Sam Before', headline='Maths graduate', username='sam-before' where id='${id}'`); q(`update auth.users set created_at='2026-11-20 10:00:00+00' where id='${id}'`); q(`insert into subscriptions (user_id, plan, status, provider_subscription_id) values ('${id}','max','active','comp_old')`);
+  await logIn(old, OLD, "/portfolio"); say("a new account lands on", old.url().replace(APP, "").slice(0, 60)); await old.goto(APP + "/portfolio"); await ready(old); const id = idOf(OLD); q(`update profiles set created_at='2026-11-20 10:00:00+00', name='Sam Before', headline='Maths graduate', username='sam-before' where id='${id}'`); q(`update auth.users set created_at='2026-11-20 10:00:00+00' where id='${id}'`); q(`insert into subscriptions (user_id, plan, status, provider_subscription_id) values ('${id}','max','active','comp_old')`);
   await old.goto(APP + "/exhbts/new?start=blank"); await old.getByRole("button", { name: "Use the Case study layout" }).click(); await expect(old.locator(PROJREADY)).toBeAttached({ timeout: 45_000 }); await typeIn(old, PROJREADY, "title", "A project from November"); const x = old.url().match(/exhbts\/([0-9a-f-]{36})/)[1]; q(`update exhbts set created_at='2026-11-21 10:00:00+00' where id='${x}'`);
   await old.goto(APP + "/portfolio"); await ready(old); await old.waitForTimeout(1500); say("their look:", await theme(old), "stored:", layout(id).theme, "tiles on their page:", await old.locator("[data-wall-tile]").count()); await saw(old, "their exhbt", 700); await pic(old, "o1-before");
   await old.getByRole("toolbar", { name: "Your exhbt" }).getByRole("button", { name: "Look" }).click(); const menu = old.locator("[data-themes-menu]"); await expect(menu).toBeVisible(); say("Earlier looks:", await menu.locator(".pe-earlier [data-look-option]").count(), "open:", await menu.locator(".pe-earlier").getAttribute("open")); await pic(old, "o2-look");

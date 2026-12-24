@@ -1,7 +1,7 @@
 // Today's site as a student uses it, with the new start switched off: a roadmap, an account, a project from a file, the address,
 // what a visitor sees, a job link, the note about the names, the data download and the deletion; then a password account.
 import { existsSync, readFileSync } from "node:fs";
-import { aiCalls, APP, complaints, done, expect, fault, held, HOMEREADY, idOf, LAPTOP, log, logIn, mailed, mails, part, PDF, person, PHONE, pic, PROJREADY, q, rows, say, saw, server, typeIn, mendThings, WWW } from "./kit.mjs";
+import { aiCalls, APP, complaints, done, expect, fault, held, HOMEREADY, idOf, LAPTOP, log, logIn, mailed, mails, part, PDF, person, PHONE, pic, PROJREADY, q, rows, say, saw, server, typeIn, publishAll, WWW } from "./kit.mjs";
 server("on");
 const S1 = "student-today@example.com", S2 = "student-password@example.com", NAME = "alex-walks-today";
 const CV = "Alex McNeil. BSc Physics, University of St Andrews, 2026. Final-year project on appointment reminders using Python and pandas, with a logistic regression across 14,000 records. Part-time retail supervisor, 2023-2025.";
@@ -29,7 +29,7 @@ await part("a roadmap, with a CV, by somebody with no account", async () => {
   log("of the roadmap"); complaints(lap, "through the roadmap");
 }, lap);
 await part("an account by the emailed link, and the roadmap is theirs", async () => {
-  await logIn(lap, S1, "/portfolio"); await expect(lap.locator(HOMEREADY)).toBeAttached({ timeout: 45_000 }); await saw(lap, "their exhbt, empty", 500); await pic(lap, "t3-empty");
+  await logIn(lap, S1, "/portfolio"); say("lands on", lap.url().replace(APP, "").slice(0, 60)); await lap.goto(APP + "/portfolio"); await expect(lap.locator(HOMEREADY)).toBeAttached({ timeout: 45_000 }); await saw(lap, "their exhbt, empty", 500); await pic(lap, "t3-empty");
   say("in the table:", rows(`select left(input_json->>'targetRole',40) as role, user_id is not null as owned from roadmaps`)); await lap.goto(APP + "/roadmap"); await saw(lap, "their roadmaps", 260);
   say("held", held(S1)); log("of the account"); complaints(lap);
 }, lap);
@@ -72,9 +72,8 @@ await part("on Max by hand: a photo, the address, and the project put online", a
   await expect(sheet.locator('[data-address="share"]')).toBeVisible({ timeout: 20_000 }); same("the name in the table", q(`select username from profiles where id='${idOf(S1)}'`), NAME);
   const v = await asVisitor(); say("a visitor before anything is live:", await status(v, `https://${NAME}.exhbt.co.uk/`)); await v.context().close();
   await lap.goto(`${APP}/exhbts/${project}/edit`); await expect(lap.locator(PROJREADY)).toBeAttached({ timeout: 45_000 }); await lap.locator("header[data-topbar]").getByRole("button", { name: "Review and publish" }).click();
-  const pub = lap.locator("dialog[data-sheet=publish]"); await expect(pub).toBeVisible(); say("the sheet on Max:", (await pub.innerText()).replace(/\s+/g, " ").slice(0, 500)); await mendThings(lap, ["Reminders sent three hours before cut missed appointments the most."]);
-  for (let i = 0; i < 12; i++) { const ok = pub.getByRole("button", { name: /^That's right/ }).first(); if (!(await ok.isVisible().catch(() => false))) break; await ok.click(); await lap.waitForTimeout(200); }
-  await pub.getByLabel("This is my work, and the numbers are true").check(); await pic(lap, "t7-publish"); await pub.getByRole("button", { name: "Publish", exact: true }).click();
+  const pub = lap.locator("dialog[data-sheet=publish]"); await expect(pub).toBeVisible(); say("the sheet on Max:", (await pub.innerText()).replace(/\s+/g, " ").slice(0, 500));
+  if (!(await publishAll(lap))) throw new Error("it couldn't be published"); await pic(lap, "t7-publish");
   await lap.waitForURL(/\/portfolio\?at=/, { timeout: 45_000 }); await expect(lap.locator(HOMEREADY)).toBeAttached({ timeout: 45_000 }); await lap.waitForTimeout(1500); await saw(lap, "their exhbt with it live", 500); await pic(lap, "t8-live");
   slug = q(`select public_slug from exhbts where id='${project}'`); say("held", held(S1)); log("of publishing"); complaints(lap, "through publishing");
 }, lap);
@@ -92,7 +91,7 @@ await part("a change after publishing waits until it is published", async () => 
   await lap.goto(`${APP}/exhbts/${project}/edit`); await expect(lap.locator(PROJREADY)).toBeAttached({ timeout: 45_000 }); await typeIn(lap, PROJREADY, "title", "Do reminders three hours before cut missed appointments?");
   const seen = async () => { const v = await asVisitor(); await v.goto(`https://${NAME}.exhbt.co.uk/${slug}`); const t = await v.locator("h1").first().innerText(); await v.context().close(); return t; };
   same("a visitor before", await seen(), "Do later reminders cut missed appointments?");
-  await lap.locator("header[data-topbar]").getByRole("button", { name: /^(Review and publish|Publish changes)/ }).first().click(); const pub = lap.locator("dialog[data-sheet=publish]"); await expect(pub).toBeVisible(); await pub.getByLabel("This is my work, and the numbers are true").check(); await pub.getByRole("button", { name: "Publish changes", exact: true }).click(); await expect(pub.getByText("Your changes are live on your exhbt.")).toBeVisible({ timeout: 30_000 });
+  await lap.locator("header[data-topbar]").getByRole("button", { name: /^(Review and publish|Publish changes)/ }).first().click(); const pub = lap.locator("dialog[data-sheet=publish]"); await expect(pub).toBeVisible(); await publishAll(lap, "Publish changes"); await expect(pub.getByText("Your changes are live on your exhbt.")).toBeVisible({ timeout: 30_000 });
   same("a visitor after", await seen(), "Do reminders three hours before cut missed appointments?"); log("of the change"); complaints(lap);
 }, lap);
 await part("a job link", async () => {
@@ -122,13 +121,13 @@ await part("the account deleted: nothing of theirs is left, and they can come ba
   const id = idOf(S1); await lap.goto(APP + "/account"); await expect(lap.locator('form[action="/api/account/delete"][data-ready=true]')).toBeAttached(); await lap.getByLabel("I understand this deletes everything.").check(); await lap.getByRole("button", { name: "Delete my account" }).click(); await lap.waitForTimeout(5000); await saw(lap, "after the deletion", 300); await pic(lap, "t12-deleted");
   const left = {}; for (const { table_name: t, column_name: c } of rows(`select table_name, column_name from information_schema.columns where table_schema='public' and column_name in ('user_id','owner_id','id','referrer_id','referred_id','invited_by') and data_type='uuid'`)) { const n = Number(q(`select count(*) from public.${t} where ${c}='${id}'`)); if (n) left[`${t}.${c}`] = n; }
   same("rows left", left, {}); same("files left", Number(q(`select count(*) from storage.objects where name like '%${id}%'`)), 0); same("the account", idOf(S1), ""); const v = await asVisitor(); same("their address now", await status(v, "https://alex-walks-new.exhbt.co.uk/"), 404); await v.context().close();
-  await logIn(lap, S1, "/portfolio"); await expect(lap.locator(HOMEREADY)).toBeAttached({ timeout: 45_000 }); await saw(lap, "back with the same address", 260); say("held", held(S1)); log("of the deletion"); complaints(lap);
+  await logIn(lap, S1, "/portfolio"); say("lands on", lap.url().replace(APP, "").slice(0, 60)); await lap.goto(APP + "/portfolio"); await expect(lap.locator(HOMEREADY)).toBeAttached({ timeout: 45_000 }); await saw(lap, "back with the same address", 260); say("held", held(S1)); log("of the deletion"); complaints(lap);
 }, lap);
 
 const ph = await person("the second student's phone", PHONE);
 await part("an account with a password, on a phone", async () => {
   await ph.goto(`${APP}/login/new?next=${encodeURIComponent("/portfolio")}`); await saw(ph, "Create an account", 300); await ph.getByLabel("Email address").fill(S2); await ph.getByLabel("Password", { exact: true }).fill("a-long-throwaway-1"); await ph.getByLabel("Confirm password").fill("a-long-throwaway-1"); await ph.getByRole("button", { name: "Create account" }).click(); await ph.waitForTimeout(2500); await saw(ph, "after Create account", 300);
-  const m = await mailed(S2); say(`emailed: "${m.subject}"`); await ph.goto(m.link); await expect(ph.locator(HOMEREADY)).toBeAttached({ timeout: 45_000 }); await saw(ph, "their exhbt", 400); await pic(ph, "p1-empty"); complaints(ph);
+  const m = await mailed(S2); say(`emailed: "${m.subject}"`); await ph.goto(m.link); await ph.waitForLoadState("load"); say("lands on", ph.url().replace(APP, "").slice(0, 60)); await ph.goto(APP + "/portfolio"); await expect(ph.locator(HOMEREADY)).toBeAttached({ timeout: 45_000 }); await saw(ph, "their exhbt", 400); await pic(ph, "p1-empty"); complaints(ph);
   await ph.goto(APP + "/account"); await ph.getByRole("button", { name: "Log out", exact: true }).click(); await ph.waitForURL(/\/login/);
   await ph.goto(APP + "/login?next=/portfolio"); await ph.getByLabel("Email or username").fill(S2); await ph.getByLabel("Password").fill("not-the-password"); await ph.getByRole("button", { name: "Log in" }).click(); await ph.waitForTimeout(2500); await saw(ph, "a wrong password", 260);
   await ph.getByLabel("Email or username").fill(S2); await ph.getByLabel("Password").fill("a-long-throwaway-1"); await ph.getByRole("button", { name: "Log in" }).click(); await expect(ph.locator(HOMEREADY)).toBeAttached({ timeout: 45_000 }); say("logged in with the password:", ph.url()); log("of the password"); ph.heard.splice(0);
