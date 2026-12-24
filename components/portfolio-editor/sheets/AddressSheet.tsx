@@ -40,6 +40,8 @@ export const ADDRESS_WORDS = {
   // Then the plan's reason, and the upgrade, or while payments aren't open that they aren't (UsernameForm's UpgradePrompt).
   blocked: (plan: string) =>
     `On ${plan} your exhbt is a preview only you can see. ${FREE.plan} gives you your address, like ${FREE.exampleHost}, and lets you publish projects to it, so employers can see them.`,
+  // The same to somebody whose address is kept for them (decision 0016). The form names it.
+  kept: (plan: string) => `On ${plan} your exhbt is a preview only you can see. ${FREE.plan} puts it online at your address, so employers can see your projects.`,
   notFound: "Your address shows “not found” until you publish a project.",
 };
 
@@ -66,7 +68,7 @@ function AddressBody(): ReactNode {
     return (
       <div className="pe-sheet-body" data-address="blocked">
         <Text type="body" className="pe-sheet-lead">
-          {ADDRESS_WORDS.blocked(plan.name)}
+          {username ? ADDRESS_WORDS.kept(plan.name) : ADDRESS_WORDS.blocked(plan.name)}
         </Text>
         <UsernameForm current={username} blocked={addressBlocked} />
       </div>

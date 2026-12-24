@@ -215,7 +215,8 @@ function looksLine(n: number | "all", newThemes: boolean): string {
 }
 
 const SAVED_IDEAS_LINE = "A saved list of project ideas from every roadmap";
-const TILES_LINE = "Extra sections on your exhbt: about you, education, experience, a quote, your links";
+/** The two that Free can't add: EXTRA_SECTIONS (lib/portfolio-layout.ts). About you, education and links are everyone's. */
+const TILES_LINE = "Extra sections on your exhbt: experience and a quote";
 
 function jobLinksLine(): string {
   const line = `A custom link for every job, and we pick your ${EXHBTS_PER_JOB_LINK} best fits`;

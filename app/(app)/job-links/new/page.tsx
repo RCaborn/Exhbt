@@ -5,6 +5,7 @@ import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { pickableExhbts } from "@/lib/job-links";
 import { canMakeJobLinks, getPlan } from "@/lib/plan";
+import { tilesHere } from "@/lib/pages-here-server";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
@@ -61,7 +62,7 @@ export default async function NewJobLinkPage() {
         ) : (
           <>
             <h1 className="mt-3">New job link</h1>
-            <UpgradeNote username={profile.username} reason={room.reason} upgradeTo={room.upgradeTo} />
+            <UpgradeNote username={profile.username} reason={room.reason} upgradeTo={room.upgradeTo} tiles={await tilesHere()} />
           </>
         )}
       </div>
