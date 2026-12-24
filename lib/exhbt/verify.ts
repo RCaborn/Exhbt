@@ -1,4 +1,4 @@
-import { plain, sectionTexts, type ContentSection, type ExhbtDoc } from "./blocks";
+import { plain, sectionTexts, storyTexts, tellsStory, type ContentSection, type ExhbtDoc } from "./blocks";
 import { chartTexts, chartValues } from "./charts";
 import { flowShown, isShown } from "./formats";
 import { materialWords, unmarked } from "./emphasis";
@@ -49,9 +49,11 @@ function docTexts(d: ExhbtDoc): string[] {
     d.summary ?? "",
     d.headline?.value ?? "",
     d.headline?.label ?? "",
+    d.result ?? "",
+    d.line ?? "",
     ...d.skills,
     plain(d.gap),
-    ...d.flow.flatMap((s) => [s.step, s.detail ?? ""]),
+    ...d.flow.flatMap((s) => [s.step, s.detail ?? "", ...storyTexts(s)]),
     ...d.sections.flatMap((s) => (s.kind === "graph" ? [...chartTexts(s.chart), ...chartValues(s.chart).map(String)] : s.kind === "image" ? [...sectionTexts(s), s.alt] : sectionTexts(s))),
   ];
 }
@@ -128,7 +130,8 @@ function sectionFields(s: ContentSection, p: string): [string, string[]][] {
  * The path of the first field on the page whose text holds the number `n` (compared by value, as
  * normaliseNumber does), for "Things to fix": "title", "skills.2", "flow.1.detail",
  * "sections.3.items.0", "sections.2.chart". Only fields the page draws: a flowchart taken off the
- * page, a section the layout keeps but doesn't draw, the summary and the headline have no place
+ * page, a section the layout keeps but doesn't draw, a story's words on a page not drawn as one,
+ * the summary, the headline and a tile's words have no place
  * to jump to. Null when no such field holds it (or `n` isn't a number).
  */
 export function pathOfNumber(doc: ExhbtDoc, n: string): string | null {
@@ -149,6 +152,13 @@ export function numberPaths(doc: ExhbtDoc): Map<string, string> {
       ? doc.flow.flatMap((s, i): [string, string[]][] => [
           [`flow.${i}.step`, [s.step]],
           [`flow.${i}.detail`, [s.detail ?? ""]],
+          ...(tellsStory(doc)
+            ? ([
+                [`flow.${i}.said`, [s.said ?? ""]],
+                [`flow.${i}.turn`, [s.turn ?? ""]],
+                [`flow.${i}.turnSaid`, [s.turnSaid ?? ""]],
+              ] satisfies [string, string[]][])
+            : []),
         ])
       : []),
     ...doc.sections.flatMap((s, i) => (s.kind !== "flow" && isShown(doc, s) ? sectionFields(s, `sections.${i}`) : [])),

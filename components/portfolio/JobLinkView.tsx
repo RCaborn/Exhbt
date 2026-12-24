@@ -7,6 +7,8 @@ import { Logo } from "@/components/brand/Logo";
 import type { JobEdit } from "@/components/portfolio/job-ctx";
 import { FOOT_LINK, ProjectCard } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
+import { AUTO, PhraseSentence } from "@/components/portfolio/jobs/PhraseSentence";
+import type { DrawTile } from "@/components/portfolio/tiles/tile-ctx";
 import type { JobLinkItem, LoadedJobLink } from "@/lib/job-links";
 import { initialsOf } from "@/lib/portfolio-profile";
 
@@ -14,9 +16,9 @@ import { initialsOf } from "@/lib/portfolio-profile";
  * What the page is drawn from: everything `loadJobLink` gives that it reads, so the portfolio editor can draw
  * the same page in the browser from what it holds (a whole LoadedJobLink is one).
  */
-export type JobPageData = Pick<LoadedJobLink, "displayName" | "photoUrl" | "base" | "theme"> & {
+export type JobPageData = Pick<LoadedJobLink, "displayName" | "photoUrl" | "base" | "theme" | "about"> & {
   link: Pick<LoadedJobLink["link"], "company" | "roleTitle" | "intro">;
-  items: Pick<JobLinkItem, "id" | "reason" | "project">[];
+  items: Pick<JobLinkItem, "id" | "reason" | "project" | "size" | "shows" | "match" | "tile">[];
 };
 
 /** The intro's type: the page's paragraphs, and the editor's field in their place. */
@@ -32,6 +34,8 @@ export type JobPageProps = {
   embedded?: boolean;
   /** The portfolio editor's slots. No public page passes it. */
   edit?: JobEdit;
+  /** For a page of tiles drawn on the server (themes/pages.tsx): its graphs are then in the page as it arrives. */
+  draw?: DrawTile;
 };
 
 /**
@@ -54,7 +58,9 @@ export type JobPageProps = {
  */
 export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = false, edit }: JobPageProps) {
   const Main = embedded ? "div" : "main";
-  const { link, displayName, photoUrl, items, base, theme } = data;
+  const { link, displayName, photoUrl, items, base, theme, about } = data;
+  // A link made with tiles on (decision 0049): an earlier look has no wall, so its cards say what in the advert each shows.
+  const matches = about ? items.flatMap((it) => (it.match ? [{ id: it.id, ...it.match }] : [])) : [];
   const heading = [link.company, link.roleTitle].map((s) => s.trim()).filter(Boolean).join(" · "); // non-breaking space keeps the "·" on the company's line
   const intro = link.intro.split(/\n{2,}/).filter((p) => p.trim());
   const corners = theme.photo === "round" ? "rounded-full" : "rounded-[var(--pf-radius-lg)]";
@@ -62,6 +68,11 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
 
   return (
     <div data-job-page {...lookAttrs(theme)} style={themeStyle(theme)} className="@container min-h-svh bg-[var(--pf-ground)] text-[color:var(--pf-ink)]">
+      {matches.length > 0 && (
+        <style href="exhbt-job-phrases" precedence="medium">
+          {PHRASES}
+        </style>
+      )}
       <Main id={embedded ? undefined : "main"} className="mx-auto w-full max-w-[68rem] px-5 pt-8 pb-6 @3xl:px-10 @3xl:pt-12">
         <header className="grid items-center gap-x-8 gap-y-5 @3xl:grid-cols-[auto_minmax(0,1fr)]">
           {photoUrl ? (
@@ -80,6 +91,7 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
             <h1 className="mt-1 font-[family-name:var(--font-display)] text-[clamp(2rem,6.5cqw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.035em] break-words text-[color:var(--pf-ink)]">
               For {heading}
             </h1>
+            {matches.length > 0 && <PhraseSentence matches={matches} />}
             {edit ? (
               // The paragraphs are the field's, so each carries the gap `space-y-3` gives the page's (a margin above all but the first).
               <div data-intro className={`mt-5 ${INTRO_TYPE}`}>
@@ -93,6 +105,11 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
                   ))}
                 </div>
               )
+            )}
+            {matches.length > 0 && (
+              <p data-auto className="mt-3 text-[0.9375rem] text-[color:var(--pf-soft)]">
+                {AUTO}
+              </p>
             )}
           </div>
         </header>
@@ -110,7 +127,7 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
                       <>
                         {/* Inert while editing: a press on the card reaches the editor's frame, not the link. */}
                         <ProjectCard project={it.project} inert />
-                        <Reason reason={it.reason} />
+                        {about ? <Mentions match={it.match} /> : <Reason reason={it.reason} />}
                       </>,
                     )}
                   </Fragment>
@@ -118,7 +135,8 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
               : items.map((it) => (
                   <li key={it.id} data-card={it.id} className="flex flex-col gap-3">
                     <ProjectCard project={it.project} />
-                    {it.reason.trim() && (
+                    {about && <Mentions match={it.match} />}
+                    {!about && it.reason.trim() && (
                       <p data-reason className="px-1 text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">
                         <span className="font-semibold text-[color:var(--pf-ink)]">Why it fits</span> (written automatically by Exhbt):{" "}
                         {it.reason.trim()}
@@ -154,6 +172,23 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
     </div>
   );
 }
+
+/** Under a card on a link made with tiles on: the advert's phrase it shows, in a tile's own words (LEAD, lib/tiles/fit.ts, too heavy to load for them), and the step that shows it. */
+function Mentions({ match }: { match?: JobPageData["items"][number]["match"] }) {
+  if (!match) return null;
+  return (
+    <p data-mention className="px-1 text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">
+      Your advert mentions <mark>{match.asks}</mark>
+      {match.by && <span className="block font-semibold text-[color:var(--pf-ink)]">{match.by}</span>}
+    </p>
+  );
+}
+const PHRASES = `
+[data-job-page] mark{padding:.12em .4em .15em;border-radius:min(6px,var(--pf-radius));background:var(--pf-highlight);color:var(--pf-highlight-ink);font-weight:600;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+[data-job-page] .tj-want{margin-top:1rem;font:600 clamp(1.1875rem,2.6cqw,1.75rem)/1.6 var(--font-display);color:var(--pf-ink);text-wrap:balance}
+[data-job-page] .tj-want a:hover mark{text-decoration:underline;text-underline-offset:3px}
+[data-job-page] [data-lit]{border-radius:var(--pf-radius);outline:3px solid var(--pf-accent);outline-offset:4px}
+`;
 
 /** A pick's reason under its card, as the page draws it: only when it has one. */
 function Reason({ reason }: { reason: string }) {

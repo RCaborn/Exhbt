@@ -1,0 +1,83 @@
+/* The matches with an advert, for the student alone (jobs/MatchList.tsx): app chrome over the page, on Astryx's own
+   tokens. In the editor, and on a job link's own page, so nothing here is held to the editor's root. */
+@layer components {
+  .pe-matches {
+    container: pe-matches / inline-size;
+    padding: var(--spacing-1) var(--spacing-4);
+    background: var(--color-background-muted);
+    color: var(--color-text-primary);
+    font: var(--font-weight-normal) var(--font-size-base) / 1.35 var(--font-family-body);
+  }
+  /* On the link's own page it is a card among the others. */
+  .pe-matches-card .pe-matches {
+    background: none;
+  }
+  .pe-matches-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-2);
+    width: fit-content;
+    max-width: 100%;
+    min-height: 2.75rem;
+    margin-inline: auto;
+  }
+  p.pe-matches-line {
+    width: auto;
+  }
+  .pe-matches svg {
+    flex: none;
+  }
+  summary.pe-matches-line {
+    cursor: pointer;
+    list-style: none;
+  }
+  summary.pe-matches-line::-webkit-details-marker {
+    display: none;
+  }
+  .pe-matches[open] .pe-matches-chevron {
+    rotate: 180deg;
+  }
+  .pe-matches fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 var(--spacing-4);
+    border: 0;
+  }
+  .pe-matches legend {
+    margin-inline: 1.625rem auto; /* under the line's own first word */
+    padding: 0 0 var(--spacing-2);
+    color: var(--color-text-secondary);
+  }
+  .pe-matches-rows {
+    display: grid;
+    gap: var(--spacing-2) var(--spacing-6);
+    max-width: 70rem;
+    margin-inline: auto;
+  }
+  .pe-matches-rows > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .pe-matches-rows label {
+    font-weight: var(--font-weight-semibold);
+  }
+  /* Two and two on the link's own page and an upright iPad, and one row where there is room for it: never three and one over. */
+  @container pe-matches (width >= 34rem) {
+    .pe-matches legend {
+      margin-inline: auto;
+    }
+    .pe-matches-rows {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .pe-matches-rows[data-count="1"] {
+      grid-template-columns: fit-content(100%);
+      justify-content: center;
+    }
+  }
+  @container pe-matches (width >= 58rem) {
+    .pe-matches-rows:not([data-count="1"]) {
+      grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    }
+  }
+}

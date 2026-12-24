@@ -1,0 +1,53 @@
+Status: built, and switched off. Rory approved it from pressable drawings on 23 Dec 2026 ("Full approval"). Switching it on waits for Rory and Alex, who can use it on the live site first (0054).
+Date: 24 Dec 2026
+Amends: 0031 (tiles in the exhbt editor can be sized, and dragged by any part) and 0047 (what its tiles do once a person has shaped them).
+
+# Tiles you shape
+
+A person's projects stand on their page as a wall of tiles, each at the size they gave it.
+
+| Size | What it tells |
+|---|---|
+| Small | one number, or the title |
+| Medium | the result beside the graph's shape, a picture, a quote or a number |
+| Large | the result and its line, over a graph with both scales, which a hand can read |
+| Full | the number, the line, the steps, and the graph they run into (0053) |
+
+A project with nothing but words stops at Medium.
+
+## The rules
+
+- **The order is the person's.** `lib/tiles/lay.ts` finds places that fill every row for the sizes they chose, on a laptop and on a phone. A tile that makes room changes its shape and never its size.
+- **No word is cut.** `lib/tiles/fit.ts` sets the type from the letters, the tile's size and its shape. A long word is set smaller, and one with no spaces (a file's name, a web address, a Chinese title) breaks inside its tile.
+- **Every word is the person's own.** `lib/tiles/tile.ts` reads them from the published project. A sentence the AI wrote about why a project fits is never printed.
+- **Medium graphs have no words** but one kind. People drawn as circles keep the names of their rows, because nothing else says which row is which.
+- **The server draws it all**, at the size and shape it is shown, for four widths of wall. A visitor is sent the graph's code only when a hand touches a graph.
+- **Nothing moves as the letters arrive.** Drawing and Gallery set their words in a narrow face, so a narrowed Arial holds the place until it comes.
+
+A project with no graph from the engine shows today's chart. On a Full tile that chart is drawn larger, by how many rows it has.
+
+## The top of the page
+
+Over a wall, the page's first tile is what a visitor came for. So the count of projects and the button to the work are gone, and "Get in touch" is the page's one button. On a laptop a short bio stands beside the name in the five themes that leave that side free (`SIDE` in `components/portfolio/tiles/wall-css.ts`). In Exhbt the first tile starts 292 px down the page. It was 527.
+
+## Where it is kept
+
+`hang` in `profiles.portfolio_layout`: a size and a view for each project (`lib/tiles/hang.ts`). The order stays where it was. A page with no `hang` is drawn as it was before tiles, and so is a page in one of the earlier looks.
+
+A page is hung for the first time by something its owner presses: a new theme, "Change size", or making their first project, which is hung Full (`lib/tiles/first-hang.ts`). After that nothing changes a size but its owner.
+
+## Shaping it
+
+Press a tile and its tools come up: size, what it shows, earlier, later, More. Drag it, or pull its corner. A finger drags by the handle and scrolls everywhere else. Every one of these has a button and a key. One drag is one change and one Undo. "Rehang" deals other sizes for every project, and Undo puts the old ones back.
+
+The editor draws a tile's graph for the width of wall on the page and leaves out the other three, so a new size waits for one drawing. The public page still has all four, because the server can't know the width.
+
+## On paper
+
+Four projects print on one sheet of A4 in all eight themes. The links at the foot are left off, since paper can't open them.
+
+## The switch
+
+`EXHBT_TILES` is a runtime variable. `on` is on, and anything else is off (`lib/tiles-switch.ts`). It carries the pages for a job too (0049). It decides what is offered and never what is shown. Tiles need one of the eight new themes, so for a new account `EXHBT_THEMES` has to be on as well. An admin can turn either on for themselves (0054).
+
+Not tried yet: Safari itself, Firefox, a real phone, a printer, a screen reader and a real database.

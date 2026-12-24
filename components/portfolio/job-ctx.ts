@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import type { WallEdit } from "./tiles/tile-ctx";
 
 /*
  * The slots of a job link's page (JobLinkView.tsx) for the portfolio editor, which edits that page where it
@@ -20,4 +21,6 @@ export type JobEdit = {
   intro(s: JobIntroSlot): ReactNode;
   /** After the last pick, inside the list (as <li>s): what only the owner sees there. */
   owner(): ReactNode;
+  /** On a page of tiles (decision 0049), a tile as its own item, with its size and what it shows. Without it, `pick` draws it. */
+  wall?: Pick<WallEdit, "tile">;
 };
