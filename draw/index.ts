@@ -45,6 +45,8 @@ export type Options = {
   id?: string;
   /** Leaves to the press what the page has no words left for: the counts beside a column of percentages, and a note that says only what the page has already. */
   brief?: boolean;
+  /** How many words too many the page still has. A long list of rows gives up the names its title doesn't need, and says how many. */
+  over?: number;
   /** False leaves out the title's own share or change, "21% less" beside the number it is told of, where the page has no words left for it. */
   sums?: boolean;
   /** Leaves the note to the press, on a page with too many words in view to say as well where a scale with no numbers starts. */
@@ -82,7 +84,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   const r = cut.recipe, look = o.look ?? readLook(), m = o.measure ?? guess(look.wide), data = rowsOf(cut);
   let keys = false;
   const at = (head: number, last: boolean, wide = width, tall = o.height) => {
-    const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief; G.sums = o.sums !== false && o.words !== false; s.hopes = G.hopes; s.keys = keys; s.mute = !G.loud();
+    const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief; G.over = o.over ?? 0; G.sums = o.sums !== false && o.words !== false; s.hopes = G.hopes; s.keys = keys; s.mute = !G.loud();
     if (own) { if (!data.rows) { s.h = 1; s.said.push("There are no rows to draw"); } else if (tall) { own.tile(s, G); s.h = tall; } else own.draw(s, G); return s; }
     // Nothing to draw. The checks stop this before it gets here; a page still shouldn't break on it.
     if (r.form !== "few" && !drawable(r, data)) { s.h = 1; s.said.push("There are no rows to draw"); return s; }
