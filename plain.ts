@@ -1,10 +1,11 @@
 import { alike, speaksOf } from "./alike";
 import { othersOf } from "./denies";
 import type { Checked } from "./draw";
-import { unit as withUnit } from "./draw/text";
+import { bared, unit as withUnit } from "./draw/text";
 import { coded, footnotes } from "./foot";
 import { noted, ownTitle, spotOf, testedLine, titled } from "./headline";
 import { cap, inside, laid, lengthText, list, printed, type Spot } from "./laid";
+import { afterNumber, shortUnit } from "./measure";
 import { squash } from "./num";
 import type { Looked } from "./look5";
 import type { Paper } from "./paper";
@@ -33,7 +34,7 @@ export function plain(p: Copied, paper?: Paper, look?: Looked | null, /** On a r
   const row = strong.length === 1 ? p.rows.findIndex((r) => r.name === strong[0]) : p.rows.length === 1 ? 0 : at && !strong.length ? at.i : -1, told = (s: Spot) => !given || given.some((q) => q.i === s.i && q.j === s.j), mine = named.filter((s) => s.i === row), /* A note on the way down takes nothing from where the line ends up. */ past1 = p.kind === "lines" && p.rows.length === 1 && at && !mine.some((s) => s.j === at.j) && (mine.length || oneWay(p.rows[0]!.cells)), lead = row < 0 || p.kind === "shares" || p.kind === "dates" ? null : past1 ? mine.at(-1) ?? given?.findLast((s) => s.i === 0) ?? { i: 0, j: p.rows[0]!.cells.findLastIndex(Boolean) } : at && at.i === row && told(at) ? at : slots.used.findLast((s) => s.i === row && told(s)) ?? given?.findLast((s) => s.i === row) ?? { i: row, j: past ? past.j : p.rows[row]!.cells.findLastIndex(Boolean) };
   if (lead && p.rows[lead.i]!.cells[lead.j]) recipe.mark = slots.fact(lead);
   // Nobody is picked out, and the table gives the average of these very rows: that is the size of the finding.
-  if (!strong.length && p.average && recipe.small === "pair") { const [, b] = p.average.map((c, j) => slots.mean(j, { v: c!.v, text: lengthText(p, printed(c!, p.unit)) })); recipe.mark = b!; }
+  if (!strong.length && p.average && recipe.small === "pair") { const [, b] = p.average.map((c, j) => slots.mean(j, { v: c!.v, text: lengthText(p, printed(c!, afterNumber(p))) })); recipe.mark = b!; }
   if (given) recipe.steps = given.map((s) => slots.fact(s));
   const line = limitLine(p, `${recipe.title} ${recipe.note ?? ""}`, slots); if (line.guide) recipe.guide = line.guide; if (line.said) said.push(line.said);
   if (said.length) recipe.notes = [...new Set(said)]; recipe.facts = slots.facts; recipe.stated = slots.stated; recipe.misses = misses; if (misses.length) recipe.origin = own ? "code" : "ai-repaired"; return { recipe, data };
@@ -93,7 +94,7 @@ function limitLine(p: Copied, words: string, slots: Slots): { guide?: Recipe["gu
 }
 /** "(\u00a31,000)" prints as the rows' own losses do: "\u2212\u00a31,000". */
 const signed = (t: string, v: number): string => (v < 0 ? t.replace(/^\((.*)\)$/, "\u2212$1") : t);
-const limitText = (p: Copied): string => { const t = signed(squash(p.limit!.text), p.limit!.v), u = p.limit!.on === "across" ? p.acrossUnit : p.unit; return u && !t.includes(u) && /\d$/.test(t) ? withUnit(t, u) : t; };
+const limitText = (p: Copied): string => { const t = signed(squash(p.limit!.text), p.limit!.v), along = p.limit!.on === "across", u = along ? p.acrossUnit : afterNumber(p), half = along ? shortUnit(u) : p.unit; return u && !t.includes(u) && /\d$/.test(t) ? withUnit(t, u) : /* Half a unit beside the line goes, as it does beside the marks. */ half === u ? t : bared(t, half); };
 
 /* ---------------- what is said underneath ---------------- */
 

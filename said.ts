@@ -1,4 +1,5 @@
 import { isMonth, sameWord, wordsOf, type Word } from "./alike";
+import { shortUnit } from "./measure";
 import { book, squash } from "./num";
 import type { Copied } from "./plan";
 import { kindOf, type Kind } from "./ways";
@@ -100,7 +101,7 @@ export function masked(f: Field, raw: string): Masked {
         if (full < 0.95 && !digits && /\d\s$/.test(raw.slice(0, at)) && !own.some((w) => w.n !== undefined)) continue;
         if (digits && own.length > 1 && got.size < own.length) continue;
         // "The 40 N/mm² limit" isn't 40% glass.
-        if (digits && f.unit && f.unit !== f.p.acrossUnit && !squash(name).includes(f.unit) && raw.slice(end).trimStart().startsWith(f.unit)) continue;
+        if (digits && f.unit && f.unit !== shortUnit(f.p.acrossUnit) && !squash(name).includes(f.unit) && raw.slice(end).trimStart().startsWith(f.unit)) continue;
         if ((digits || own.some((w) => w.n !== undefined) && own.every((w) => w.n !== undefined && !w.code || w.w in SPAN) && [...got].every((w) => w.n !== undefined)) && !PLACED.test(raw.slice(0, at)) && !(/[a-z]{3}/i.test(name) ? wordsOf(raw.slice(end).split(/\s+/).slice(0, 3).join(" ")).some((q) => wordsOf(name).some((w) => w.n === undefined && !/^(?:to|and|or|under|over)$/.test(w.w) && w.w === q.w)) : /^\s?(?:%|°|[a-z]+\b)/.test(raw.slice(end))) || digits && /[£$€]\s?$|\b(?:to|than|of|by)\s+(?:about |just |only |nearly )?$/i.test(raw.slice(0, at)) && !unitAfter(f, name, raw.slice(end))) continue;
         found.push({ of, ks: [k], at, end, full, much: got.size });
       }
@@ -116,7 +117,7 @@ export function masked(f: Field, raw: string): Masked {
   return { raw, s: s + raw.slice(last), ents };
 }
 /** "60" is the name, and "60°" or "60 degrees" is how it is said. */
-const unitAfter = (f: Field, name: string, after: string): boolean => { const u = squash(name).replace(/^[\d.,\s]+/, "") || f.p.acrossUnit || ""; return !!u && after.trimStart().toLowerCase().startsWith(u.toLowerCase().slice(0, 3)) || /^\s?(?:°|degrees)/.test(after) && u.startsWith("°"); };
+const unitAfter = (f: Field, name: string, after: string): boolean => { const u = squash(name).replace(/^[\d.,\s]+/, "") || shortUnit(f.p.acrossUnit) || ""; return !!u && after.trimStart().toLowerCase().startsWith(u.toLowerCase().slice(0, 3)) || /^\s?(?:°|degrees)/.test(after) && u.startsWith("°"); };
 
 export type Clause = { s: string; at: number; rows: number[]; pts: number[]; /** Places in the clause's own count of letters. */ ents: Ent[]; /** It gives a reason and claims nothing of its own. */ why: boolean };
 const NEXT = /[;:!?.](?=\s)|,(?=\s)|\s(?=(?:but|while|whereas|and|then|yet|although|though|even though|because|since(?=\s+(?:the|it|they|we|there|he|she)\b)|so that|which|where)\s)/g;

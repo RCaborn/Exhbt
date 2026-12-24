@@ -18,14 +18,30 @@ export const guess = (wide: number): Measure => (text, size, weight) => {
   return (sum / 100) * size * wide * (weight === "f" ? 1.1 : 1.02);
 };
 
+/** After the 2 or the 3 of a unit comes no letter and no figure, but for "W/m2K", and it stands in no file's name: "run cm3.csv". */
+const ENDS = "(?!(?!K(?![\\p{L}\\p{N}]))[\\p{L}\\p{N}_]|[\\p{L}\\p{N}_ -]{0,40}\\.(?:csv|tsv|xlsx?|ods|txt|md|docx?|pdf|json|ipynb|png|jpe?g)\\b)";
+/** Nobody calls a thing "cm3" or "m^2". */
+const SURE = new RegExp(`(?<![\\p{L}_])((?:[n\u00b5\u03bcucmdkK]m|ft|yd)\\^?|(?:m|in|mi)\\^)([23])${ENDS}`, "gu"), PER_SECOND = new RegExp(`(?<=(?<![\\p{L}_])m/)(s\\^?)(2)${ENDS}`, "gu");
+/** "m2" by itself could be a name, so it needs a number, "per" or a stroke before it, an area or a volume, or something it is shared by: "m3/s". */
+const METRE = new RegExp(`(?:(?<=(?:\\d|(?<!\\p{L})(?:[Pp]er|[Ee]ach|[Ee]very)|[/\u00b7]|(?:[Aa]reas?|[Vv]olumes?|[Ss]pace|[Ff]ootprint|[Dd]ischarge|[Ff]low|[Ff]loor|[Ss]ize)[,:]?(?:\\sin)?)[\\s\u00a0]?[([]?)|(?<![\\p{L}_])(?=m[23]/(?!m\\d)\\p{L}))(m|in|mi)([23])${ENDS}`, "gu"), AT_END = /(?<=^|[,([]\s?(?:in\s)?|\sin\s)(m)([23])(?=$|[)\],])/g;
+/** Models m1, m2 and m3: with an m1 or an m4 beside it, "m2" is one of them. */
+const FAMILY = /(?<![\p{L}\p{N}_.])m[014-9](?![\p{L}\p{N}])/u, up = (_: string, u: string, n: string): string => u.replace("^", "") + (n === "2" ? "\u00b2" : "\u00b3");
+/**
+ * "cm3", "m2" and "km^2" as a printer sets them, with a raised 2 or 3, and only where they are printed: what is matched with the source stays as it was typed.
+ * Only these two, which every font we have holds, and only for a length, so CO2 and H2 stay. At the end of a scale's name (`scale`) an "m2" is always the unit.
+ */
+export function raised(s: string, scale = false): string {
+  if (!/(?:m|ft|yd|in|mi|\/s)\^?[23](?!\d)/.test(s)) return s; const t = s.replace(SURE, up).replace(PER_SECOND, up);
+  return FAMILY.test(t) ? t : (scale ? t.replace(AT_END, up) : t).replace(METRE, up);
+}
 /** What may follow a range of numbers without a space: "5-10mm", "9-5pm". Anything else in letters makes it a code. */
 const RANGE = /(?<![\w.,:/\u2013\u2212-])(\d[\d,]*(?:\.\d+)?)-(\d[\d,]*(?:\.\d+)?)(?![\d/:\u2013\u2212-]|[.,]\d|\.[a-z]|(?!(?:[mck]?m|[mk]?g|m?s|m?l|h|mins?|hrs?|[ap]m|th|k)\b)[A-Za-z_])/g;
 /**
  * Typed marks as a printer sets them, only where they are drawn: \u2019 and \u201c \u201d for straight ones, \u2212 before a number below nothing, and \u2013 between two numbers that make a range.
  * A date, a code, a phone number, a file's name, and feet and inches stay as they were typed.
  */
-export function typeset(s: string): string {
-  if (!/['"-]/.test(s)) return s;
+export function typeset(typed: string): string {
+  const s = raised(typed); if (!/['"-]/.test(s)) return s;
   return s.replace(/(^|[\s(\u00a3$\u20ac])-(?=[\d.,]*\d(?!(?:\d|[.,]\d))(?!(?!(?:[mck]?m|[mk]?g|m?s|m?l|h|k|C|F)\b)[A-Za-z_]))/g, "$1\u2212").replace(/(^|[\s([\u2013\u2014])"(\S(?:[^"]*\S)?)"/g, "$1\u201c$2\u201d").replace(/(^|[\s([\u2013\u2014])"(?=\S)/g, "$1\u201c").replace(/(?<=[\p{L}.,!?%)])"/gu, "\u201d")
     .replace(/(?<=\p{L})'(?=\p{L})|(?<=\d)'(?=s\b)/gu, "\u2019").replace(/(^|[\s([\u201c])'(\S(?:[^']*\S)?)'(?![\p{L}\d])/gu, "$1\u2018$2\u2019").replace(/(?<=[\p{L}.,!?])'/gu, "\u2019").replace(/(^|[\s(])'(?=\d\ds?\b)/g, "$1\u2019")
     .replace(RANGE, (all, a: string, b: string) => {
@@ -50,7 +66,9 @@ function listed(before: string, rest: string): boolean {
   for (const p of parts.slice(0, 5)) { const n = p.split(/\s+/), k = n.findIndex((w) => /^(?:and|or)$/i.test(w)); if (k >= 0 && k <= 4) return true; if (n.length > 4) return false; } return false;
 }
 const says = (t: string) => t.split(/\s+/).length > 3 && /\b(?:compar\w*|against|versus|vs|between|with|without|before|after|both|each|every|either|twice|times|per|in|at|on|for|from|by|over|under|than|and|or|to|until|as|[a-z]{2,}ed|read|taken|given|kept|sent|run|held|grown|drawn|put|cut|shown|made|met|seen|set)\b/i.test(t);
-export function wrap(text: string, max: number, size: number, weight: Weight, m: Measure): string[] {
+export function wrap(typed: string, max: number, size: number, weight: Weight, m: Measure): string[] {
+  // Before the lines are cut: an "m2" that opens one has lost the "per" that made it a unit.
+  const text = raised(typed);
   // "40 h" and "46 MPa" are one word: no line ends between a number and its unit.
   const words = text.trim().split(/\s+/).reduce<string[]>((out, w) => { const p = out.at(-1); if (p !== undefined && /\d[\d,.]*$/.test(p) && UNIT.test(w)) out[out.length - 1] = `${p} ${w}`; else out.push(w); return out; }, []);
   const fill = (limit: number) => {
@@ -83,7 +101,7 @@ const follows = (rest: string, u: string) => new RegExp(`^[\\s\u00a0-]*(?:${SPOK
  * count carries its whole ("5 of 6") unless the words already give one. A slot with no value stays out.
  */
 export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string {
-  return degrees(text.replace(/\{([FS]\d+)\}/g, (all, id: string, at: number) => {
+  return raised(degrees(text.replace(/\{([FS]\d+)\}/g, (all, id: string, at: number) => {
     const f = r.facts.find((q) => q.id === id), s = f ? undefined : r.stated.find((q) => q.id === id), v = f ?? s, rest = text.slice(at + all.length), before = text.slice(0, at);
     if (!v) return "";
     let t = v.say ?? v.text; const u = s ? s.unit : undefined, tail = s?.tail;
@@ -92,17 +110,17 @@ export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string 
     if (u && !t.includes(u)) t = unit(t, prettyUnit(u));
     const mine = u ?? (/^[^\d]*[\d,.]+\s?(\D+)$/.exec(t)?.[1]?.trim() || undefined);
     // Written out after the number, the unit is the writer's.
-    if (mine && !/^[£$€]/.test(mine) && follows(rest, mine)) t = t.slice(0, t.lastIndexOf(prettyUnit(mine))).trim();
+    if (mine && !/^[£$€]/.test(mine) && follows(rest, mine)) t = t.slice(0, Math.max(t.lastIndexOf(mine), t.lastIndexOf(prettyUnit(mine)))).trim();
     if (v.of !== undefined && !(f && f.kind !== "count" && f.kind !== "tail" && f.kind !== "top") && !/%$/.test(t)) {
       const whole = /^[\s\u00a0]*(?:[a-z-]+\s){0,3}?(?:out\s)?of\b/i.test(rest) || /\bof (?:the |all |my )?$/i.test(before) || (v.value === v.of && /\b(?:all|all of the|every one of the)\s$/i.test(before));
       if (!whole) t = `${t} of ${number(v.of)}`;
     }
     return t;
-  }).replace(/\s{2,}/g, " ").trim());
+  }).replace(/\s{2,}/g, " ").trim()));
 }
 /** "per 10,000 words" is said by any words that open the same way: "per 10,000", "for every 10,000 words". */
 const tailed = (rest: string, tail: string) => { const low = rest.toLowerCase().replace(/^[\s\u00a0-]+/, ""), t = tail.toLowerCase(), per = /^per (\S+)/.exec(t); return low.startsWith(t) || (!!per && (/^(?:per|for every|in every|out of every|for each)\b/.test(low) || low.slice(0, 40).includes(per[1]!))) || follows(rest, tail); };
-const prettyUnit = (u: string) => u.replace(/([a-z])2$/i, "$1²").replace(/([a-z])3$/i, "$1³").replace(/^s2\//, "s²/");
+const prettyUnit = (u: string) => raised(u, true).replace(/^s2\//, "s²/");
 
 const minus = (s: string) => s.replace(/-/g, "\u2212");
 export function number(v: number, dp = 0): string {
@@ -148,6 +166,8 @@ export function unit(text: string, u?: string): string {
   if (!u) return text;
   if (/^£(?:m|k|bn)$/.test(u)) return `${text.startsWith("\u2212") ? "\u2212" : ""}£${text.replace("\u2212", "").replace("£", "").replace(/(m|k|bn)$/, "")}${u.slice(1)}`;
   if (/^[£$€]$/.test(u)) return text.startsWith("\u2212") ? `\u2212${u}${text.slice(1)}` : u + text;
+  // "£20 per m²" and "3% a week".
+  if (/^[£$€%] /.test(u)) return `${unit(text, u[0])}${u.slice(1)}`;
   // "60%" and an angle's "45°" are written close up. A temperature takes its space, as every other unit does: "60 °C".
   if (/^(?:%|°$)/.test(u)) return text + u;
   return `${text} ${u}`;
