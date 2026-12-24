@@ -160,12 +160,14 @@ function righted(p: Copied, look: Looked, misses: Misses, marked: string[], name
 
 /** The words were read against the copied rows already, and against every step in runs.ts. */
 const TOLD: Seen = { answer: "true", wrong: "", better: "" };
+/** More readings to an average than this and the dots behind it run together into a block: at 80 the line is hard to find on a phone. */
+const THICK = 40;
 /** The same run over the readings its averages are of, where every step has several of them and the engine's own picture of them all holds. */
 function over(run: Run, q: Copied, flat: Checked, material: Material): Checked | null {
-  const b = run.b, cells = q.rows.flatMap((r) => r.cells); if (!b || !/^(?:mean|median)$/.test(b.stat) || cells.length > PLOT_LIMITS.facts || cells.some((c) => !c)) return null;
+  const b = run.b, cells = q.rows.flatMap((r) => r.cells); if (!b || !/^(?:mean|median)$/.test(b.stat) || cells.length > PLOT_LIMITS.facts || cells.some((c) => !c) || b.n > run.given.length * THICK) return null;
   const d = deep(q, b, material, flat.recipe), g = d.every, r = g?.recipe; if (!g?.data || !r || d.show !== "every" || r.form !== "cloud" || r.small || fill(r.title, r) !== fill(flat.recipe.title, flat.recipe) || !!r.note !== !!flat.recipe.note) return null;
   // The copied averages are the ones marked and printed. Each is found again by the line and the step its rows stand at.
-  const x = g.data.cols.find((c) => c.name === r.x), by = g.data.cols.find((c) => c.name === r.by), facts = r.facts.flatMap((f) => { const i = f.kind === b.stat ? match(g.data!, f.where)?.indexOf(true) ?? -1 : -1; return i < 0 ? [] : [{ id: f.id, x: x?.v?.[i] ?? NaN, k: by?.levels?.[by.v?.[i] ?? -1] ?? "" }]; });
+  const x = g.data.cols.find((c) => c.name === r.x), by = g.data.cols.find((c) => c.name === r.by); if ((x?.v?.length ?? 0) > cells.length * THICK) return null; const facts = r.facts.flatMap((f) => { const i = f.kind === b.stat ? match(g.data!, f.where)?.indexOf(true) ?? -1 : -1; return i < 0 ? [] : [{ id: f.id, x: x?.v?.[i] ?? NaN, k: by?.levels?.[by.v?.[i] ?? -1] ?? "" }]; });
   const steps = run.given.map((s) => { const a = q.across[s.j]!, at = (a.at ?? Number(a.name)) * 10 ** (x?.dp ?? 0), own = facts.filter((f) => Math.abs(f.x - at) < 1e-6 && (!by || f.k.toLowerCase() === q.rows[s.i]!.name.toLowerCase())); return own.length === 1 ? own[0]!.id : ""; }); if (steps.some((id) => !id)) return null;
   const all: Checked = { ...g, recipe: { ...r, steps, ...(flat.recipe.origin === "code" ? { origin: "code" as const, misses: flat.recipe.misses } : {}), notes: [...new Set([...q.leftOut, ...(r.notes ?? [])])].slice(0, 8) } }; return averaged(new Graph(all.recipe, g.data)) ? all : null;
 }
