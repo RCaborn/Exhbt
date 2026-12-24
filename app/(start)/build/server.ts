@@ -15,7 +15,6 @@ import { startOpen } from "@/lib/start-switch-server";
 import { backToBuild } from "@/lib/start-types";
 import { getStore } from "@/lib/store";
 import { startPageOnNew } from "@/lib/themes-here-server";
-import { hangFirst } from "@/lib/tiles/first-hang";
 import { TRY_START_COOKIE } from "@/lib/try-first";
 
 const OFF = "This isn’t available yet.";
@@ -128,7 +127,6 @@ export async function saveForLater(raw: unknown): Promise<{ ok: true; id: string
       await store.deleteExhbt(id, user.id);
       return { ok: false, error: after.reason };
     }
-    await hangFirst(user.id, id);
     // Only their own files that are in no project yet: the store looks.
     await store.attachFiles(user.id, id, fileIds);
     await store.logEvent("build_saved_for_later", user.id, { exhbtId: id, buildId });

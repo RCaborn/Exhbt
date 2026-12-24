@@ -19,7 +19,6 @@ import { folderHere } from "@/lib/folder-here-server";
 import { isDraftHelperFile, loadAiVersion, loadDraftSource } from "@/lib/draft-tools";
 import { signedFileUrl } from "@/lib/files";
 import { parseHost, portfolioHost } from "@/lib/hosts";
-import { storyHere, tilesHere } from "@/lib/pages-here-server";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { canPublish, getPlan } from "@/lib/plan";
@@ -67,7 +66,7 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
   // Development only: the page fails on the server, for the route's error page (e2e/editor-classic.spec.ts).
   if (process.env.NODE_ENV !== "production" && query.crash === "server") throw new Error("The edit page was told to fail (?crash=server, development only).");
 
-  const [profile, plan, all, story, tiles] = await Promise.all([store.getPortfolioProfile(user.id), getPlan(user.id), store.listExhbts(user.id), storyHere(), tilesHere()]);
+  const [profile, plan, all] = await Promise.all([store.getPortfolioProfile(user.id), getPlan(user.id), store.listExhbts(user.id)]);
   const verdict = canPublish(plan, all, id);
   const { imageUrls, evidenceUrl } = await mediaFor(record.doc, user.id);
   // The stored reports picked figures came from, so they can be cropped again or swapped for
@@ -108,8 +107,6 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
     paymentsOpen: await paymentsOpen(),
     maxFileMb: ENTITLEMENTS[plan].uploadMbPerFile,
     liveFileIds: record.status === "published" && record.published ? fileIdsOf(record.published) : [],
-    // Only when a switch is on, so a page with both off is sent what it always was.
-    ...(story || tiles ? { offers: { story, tiles } } : {}),
   };
 
   // Which editor: the classic one when the address asks for it, or when the switch says so for this person

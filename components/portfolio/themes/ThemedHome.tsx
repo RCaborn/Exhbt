@@ -18,8 +18,6 @@ import { featuredOf, FIELD, FOOT_LINK, hasFigure, introOf, lowerFirst, Section, 
 import { fontFamily, lookAttrs, printStyle, themeStyle } from "../themeFonts";
 import { homeCss, SHARED_CSS } from "./home-css";
 import { RoundPicture } from "./RoundPicture";
-import type { TileProject, WallTheme } from "../tiles/tile-ctx";
-import { Wall } from "../tiles/Wall";
 
 /**
  * A person's home page in one of the eight new themes (decision 0047): a top with their name, a round picture, a line
@@ -48,20 +46,17 @@ export function ThemedHome(props: Props) {
   const { theme, sections, mode = "public", frame, edit } = props;
   const shown = edit ? sections : sections.filter((k) => mode === "preview" || sectionHasContent(k, props));
   const has = (k: SectionKey) => shown.includes(k) && sectionHasContent(k, props);
-  // Hung by size (decision 0050), all their projects are one wall, where the first of the two sections with projects in stands.
-  const hung = Boolean(props.person.hang && props.projects.length > 0 && !props.thumbnail && (!edit || edit.wall));
-  const wallAt = hung ? shown.find((k) => k === "featured" || k === "work") : undefined;
   const work = has("featured") ? "#best-work" : has("work") ? "#work" : null;
   const paper = printStyle(theme);
   // The best piece and the rest are one run of tiles where one follows the other. While they are being arranged, each keeps an area of its own to be picked up by.
-  const together = !hung && !edit && !frame && has("featured") && has("work") && shown.indexOf("work") === shown.indexOf("featured") + 1;
+  const together = !edit && !frame && has("featured") && has("work") && shown.indexOf("work") === shown.indexOf("featured") + 1;
   const places = together ? arrangeTiles(varsOf(theme), 1 + workProjects(props).length) : null;
   const best = featuredOf(props);
 
   const top = (
     <>
-      <TopBar props={props} about={has("about")} contact={has("contact")} hung={hung} />
-      <Hero {...props} work={hung ? null : work} hung={hung} />
+      <TopBar props={props} about={has("about")} contact={has("contact")} />
+      <Hero {...props} work={work} />
     </>
   );
 
@@ -88,8 +83,7 @@ export function ThemedHome(props: Props) {
                   </div>
                 );
               }
-              if (hung && key !== wallAt && (key === "featured" || key === "work")) return null;
-              const node = key === wallAt ? <Hung key="wall" {...props} /> : <ThemedSection key={key} sectionKey={key} {...props} theme={theme} />;
+              const node = <ThemedSection key={key} sectionKey={key} {...props} theme={theme} />;
               if (edit) return <Fragment key={key}>{edit.section({ key, index, count: shown.length }, node)}</Fragment>;
               return frame ? <div key={key}>{frame(key, node)}</div> : node;
             })}
@@ -112,8 +106,8 @@ export function ThemedHome(props: Props) {
   );
 }
 
-/** Their address, and the parts of the page further down. The button in the hero goes to the work, and over a wall of tiles, where there is none, the one here is the page's own. */
-function TopBar({ props: { person, edit }, about, contact, hung }: { props: Props; about: boolean; contact: boolean; hung: boolean }) {
+/** Their address, and the parts of the page further down. The button in the hero goes to the work. */
+function TopBar({ props: { person, edit }, about, contact }: { props: Props; about: boolean; contact: boolean }) {
   return (
     <nav aria-label="On this page" inert={edit ? true : undefined} className="nh-w nh-top">
       {person.username && <p>{portfolioHost(person.username)}</p>}
@@ -126,9 +120,7 @@ function TopBar({ props: { person, edit }, about, contact, hung }: { props: Prop
           )}
           {contact && (
             <li>
-              <a href="#contact" className={hung ? "nh-btn" : undefined}>
-                Get in touch
-              </a>
+              <a href="#contact">Get in touch</a>
             </li>
           )}
         </ul>
@@ -142,12 +134,7 @@ function TopBar({ props: { person, edit }, about, contact, hung }: { props: Prop
 const COUNTS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const projectsIn = (n: number) => `${COUNTS[n] ?? n} ${n === 1 ? "project" : "projects"}`;
 
-/**
- * Their picture and their name; and in the hero of their own page the words, the line under them and the button. A job's
- * page of tiles draws it too (../jobs/TiledJob.tsx). Over a wall (`hung`) there is no button and no count: the work is the
- * next thing on the page, so a few words about them stand beside the name on a laptop (../tiles/wall-css.ts).
- */
-export function Hero({ person, theme, edit, projects, work, hung = false }: Props & { work: string | null; hung?: boolean }) {
+function Hero({ person, theme, edit, projects, work }: Props & { work: string | null }) {
   const look = idOf(theme);
   const tracking = parseFloat(theme.type.tracking) || 0;
   const wall = theme.treatment.hero === "block" ? { phone: wallName(look, person.name, tracking, "phone"), wide: wallName(look, person.name, tracking, "wide") } : null;
@@ -167,7 +154,6 @@ export function Hero({ person, theme, edit, projects, work, hung = false }: Prop
       className="nh-w nh-hero"
       style={fit as Vars}
       // On a phone a name this long has a line to itself, under the picture.
-      data-hung={hung ? (paras.join(" ").length + (headline?.length ?? 0) <= BESIDE ? "beside" : "") : undefined}
       data-stack={!wall && run.two > 7 ? "" : undefined}
       data-script={isLatin(person.name) ? undefined : "other"}
       data-crowded={!wall && crowded(drawn) ? "" : undefined}
@@ -197,7 +183,7 @@ export function Hero({ person, theme, edit, projects, work, hung = false }: Prop
           {edit?.tools("intro")}
         </div>
       )}
-      <Status person={person} count={hung ? 0 : projects.length} edit={edit} />
+      <Status person={person} count={projects.length} edit={edit} />
       {work && (
         <a className="nh-btn" href={work} inert={edit ? true : undefined}>
           See the work
@@ -206,9 +192,6 @@ export function Hero({ person, theme, edit, projects, work, hung = false }: Prop
     </header>
   );
 }
-
-/** The most letters about someone that still stand beside their name, in five lines or so. */
-const BESIDE = 240;
 
 /** How many projects, where they are and what they're looking for, on one quiet line. */
 function Status({ person, count, edit }: { person: HomeProps["person"]; count: number; edit?: HomeEdit }) {
@@ -284,25 +267,6 @@ function ThemedSection(props: Props & { sectionKey: SectionKey }) {
   }
   return <Section {...props} />;
 }
-
-/** All their projects as a wall of tiles, in their order. */
-function Hung({ person, theme, projects, wall, edit }: Props) {
-  return (
-    <section data-section="work" id="work" aria-labelledby="work-h" className="nh-w hg-on">
-      <h2 id="work-h" className="sr-only">
-        My work
-      </h2>
-      <Wall tiles={projects.map((project) => ({ ...plainTile(project), ...wall?.tiles[project.id], project }))} hang={person.hang!} theme={theme as WallTheme} label="My work" edit={edit?.wall && { tile: edit.wall.tile, owner: () => edit.owner("work-end") }} draw={wall?.draw} />
-    </section>
-  );
-}
-/** A project as a tile when no more is known of it than its card says. */
-const plainTile = (project: HomeProject): TileProject => ({
-  project,
-  work: { number: "", label: "", result: "", title: project.title, line: "", steps: [] },
-  has: [...(project.figure.kind === "chart" ? (["graph"] as const) : project.figure.kind === "image" && project.imageUrl ? (["picture"] as const) : []), "words"],
-  ...(project.figure.kind === "chart" ? { chart: project.figure.chart } : {}),
-});
 
 const placeVars = ({ phone, wide }: TilePlace) => ({ "--from": wide.from, "--span": wide.span, "--row": wide.row + 1, "--graph-p": phone.graph, "--graph-w": wide.graph }) as Vars;
 const placeAttrs = ({ phone, wide }: TilePlace) => ({

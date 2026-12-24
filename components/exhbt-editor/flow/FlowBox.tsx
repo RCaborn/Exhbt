@@ -10,7 +10,6 @@ import { useRuntime } from "../context";
 import { holdFocus, notePointer } from "../drag/grip";
 import { FLOW_BOX_STYLE } from "../drag/options";
 import { useStoreInternal } from "../store";
-import { StoryParts } from "./Story";
 
 /*
  * A flowchart box on the editing page (decision 0026): the <li> MethodFlow describes, which is the
@@ -72,17 +71,6 @@ export function FlowBox({ boxKey, className, children }: { boxKey: string; class
         {children}
       </li>
     </BoxContext>
-  );
-}
-
-/** What sits in a box after its two lines: what a story adds (Story.tsx, nothing otherwise), then its grip and Remove. */
-export function BoxInside({ index, count }: { index: number; count: number }) {
-  const box = useContext(BoxContext);
-  return (
-    <>
-      {box && <StoryParts index={index} count={count} boxKey={box.boxKey} />}
-      <BoxTools index={index} count={count} />
-    </>
   );
 }
 

@@ -28,27 +28,6 @@ export function moveSection(s: BuilderState, key: SectionKey, to: number): Build
 }
 
 /**
- * The sections as the page draws them. On a wall of tiles (decision 0050) the best piece and the rest are one area,
- * standing where the first of the two is, so the other has no place of its own.
- */
-export function drawnSections(sections: readonly SectionKey[], wall: boolean): SectionKey[] {
-  const first = sections.find((k) => k === "featured" || k === "work");
-  return sections.filter((k) => !wall || k === first || (k !== "featured" && k !== "work"));
-}
-
-/** Moves a section among the ones drawn. On a wall the two sections of projects go together. */
-export function moveDrawn(s: BuilderState, key: SectionKey, to: number, wall: boolean): BuilderState {
-  const { sections } = s.arrangement;
-  if (!wall) return moveSection(s, key, to);
-  const drawn = drawnSections(sections, true);
-  const from = drawn.indexOf(key);
-  if (from < 0 || to < 0 || to >= drawn.length || to === from) return s;
-  const under = sections.filter((k) => !drawn.includes(k));
-  const next = moved(drawn, from, to).flatMap((k) => (k === "featured" || k === "work" ? [k, ...under] : [k]));
-  return withA(s, { ...s.arrangement, sections: next });
-}
-
-/**
  * Takes a section off the page. Its words stay in the state, so Undo (or adding it again) brings them
  * back; a save drops them (layoutFromSections). The last section is never taken off: a stored layout with
  * no sections reads as the defaults (sectionsOf), so the page keeps at least one.

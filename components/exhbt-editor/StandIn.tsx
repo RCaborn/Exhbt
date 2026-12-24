@@ -1,6 +1,3 @@
-import "./css/flow.css";
-import "./css/story.css";
-import { ChevronDown } from "lucide-react";
 import { RichText } from "@/components/exhbt/RichText";
 import { ItemView } from "@/components/portfolio/LayoutMain";
 import type { EditAdapter, PageCtx } from "@/components/portfolio/page-ctx";
@@ -12,7 +9,6 @@ import type { ExhbtDoc, RichText as RichTextValue } from "@/lib/exhbt/blocks";
 import { FORMAT_COPY, formatOf } from "@/lib/exhbt/formats";
 import { pageItems, rowsFor, type Cell, type ItemAs } from "@/lib/exhbt/layouts";
 import type { PageEditorProps } from "./context";
-import { STORY } from "./flow/story-words";
 import { ADD_SKILL_BUTTON, ADD_SKILL_CHIP, CANVAS, DESCRIPTION_PLACEHOLDER, descriptionClass, LOOK_GROUND, MUTED, PILL, SKILLS_LIST, TOPBAR_H, workWords } from "./geometry";
 import { visitorParts } from "./visitor-parts";
 
@@ -59,27 +55,6 @@ function drawnAs(doc: ExhbtDoc): Map<string, ItemAs> {
   return out;
 }
 
-/** What a story adds to a closed step (flow/Story.tsx), inert: its chevron, and the turn's words with the room its tools take on a touch screen. */
-function StoryAtRest({ turn, said }: { turn?: string; said?: string }) {
-  return (
-    <span className="xe-story" data-edit-only="story" inert>
-      <span className="xe-story-open">
-        <ChevronDown aria-hidden size={18} strokeWidth={2.25} />
-      </span>
-      {(turn || said) && (
-        <span className="xe-turn" data-turn={turn ? "true" : undefined}>
-          <span className="xe-turn-words">{turn || placeholder(STORY.turn)}</span>
-          {turn && (
-            <span className="xe-turn-tools" style={{ visibility: "hidden" }}>
-              <span className="xe-flow-chip" />
-            </span>
-          )}
-        </span>
-      )}
-    </span>
-  );
-}
-
 /**
  * The adapter the loading view draws with: everything 0026 puts in the flow in the editor only
  * (EDIT_ONLY_IN_FLOW), inert; every other control left out. `ctx` is the context ProjectView gives
@@ -94,10 +69,9 @@ export function standInAdapter(doc: ExhbtDoc, base: Omit<PageCtx, "edit">): Edit
   const sections = new Map(doc.sections.map((s) => [s.id, s]));
   const as = drawnAs(doc);
   const copy = FORMAT_COPY[formatOf(doc)];
-  const story = doc.story === true;
 
   const adapter: EditAdapter = {
-    text: (o) => (o.value.trim() ? o.value : placeholder(story && o.path === `flow.${doc.flow.length - 1}.step` ? STORY.found : o.placeholder)),
+    text: (o) => (o.value.trim() ? o.value : placeholder(o.placeholder)),
     rich: (o) => {
       // Between quotation marks (a quote, a pull quote) the field draws the marks round its words; an empty one's placeholder carries them.
       const words = hasWords(o.value) ? <RichText value={o.value} highlight={o.highlight} /> : null;
@@ -141,21 +115,13 @@ export function standInAdapter(doc: ExhbtDoc, base: Omit<PageCtx, "edit">): Edit
     },
     list: () => null,
     flow: {
-      // A story's steps run down a line at every width (css/story.css), closed, with the turn where it is.
-      list: (o) =>
-        story ? (
-          <div className="xe-flow" data-axis="column" data-story="true">
-            {o.children}
-          </div>
-        ) : (
-          o.children
-        ),
+      list: (o) => o.children,
       box: (o) => (
         <li key={o.index} className={o.className}>
           {o.children}
         </li>
       ),
-      tools: (o) => (story ? <StoryAtRest turn={doc.flow[o.index]?.turn} said={doc.flow[o.index]?.turnSaid} /> : null),
+      tools: () => null,
       add: () => null,
     },
     // The read-only pills, then the "Add a skill" box the size of a pill: on an exhbt with no skills it is the block's placeholder.

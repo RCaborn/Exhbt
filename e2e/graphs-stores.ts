@@ -27,7 +27,6 @@ function jsonb(v: unknown): unknown {
 
 const DEFAULTS: Record<string, () => Row> = {
   exhbts: () => ({ id: crypto.randomUUID(), status: "draft", public_slug: null, published_blocks: null, confirmed_at: null, published_at: null, updated_at: new Date().toISOString(), team_of: null, hidden_on_portfolio: false }),
-  curated_links: () => ({ id: crypto.randomUUID(), status: "live", view_count: 0 }),
 };
 class Query {
   private verb: "select" | "insert" | "update" | "delete" = "select";
@@ -35,7 +34,6 @@ class Query {
   private tests: ((r: Row) => boolean)[] = [];
   private by: { col: string; up: boolean } | null = null;
   private most = Infinity;
-  private skip = 0;
   private one: "" | "maybe" | "must" = "";
   constructor(private readonly table: string) {}
   select() { return this; }
@@ -45,11 +43,9 @@ class Query {
   delete() { this.verb = "delete"; return this; }
   eq(c: string, v: unknown) { this.tests.push((r) => r[c] === v); return this; }
   is(c: string, v: unknown) { this.tests.push((r) => (r[c] ?? null) === v); return this; }
-  gt(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) > v); return this; }
   in(c: string, vs: unknown[]) { this.tests.push((r) => vs.includes(r[c])); return this; }
   order(col: string, o?: { ascending?: boolean }) { this.by ??= { col, up: o?.ascending !== false }; return this; }
   limit(n: number) { this.most = n; return this; }
-  range(from: number, to: number) { this.skip = from; this.most = to + 1 - from; return this; }
   maybeSingle() { this.one = "maybe"; return this; }
   single() { this.one = "must"; return this; }
   private run() {
@@ -69,7 +65,7 @@ class Query {
     }
     const { by } = this;
     if (by) hit = [...hit].sort((a, b) => (by.up ? 1 : -1) * (a[by.col]! < b[by.col]! ? -1 : a[by.col]! > b[by.col]! ? 1 : 0));
-    return hit.slice(this.skip, this.skip + this.most);
+    return hit.slice(0, this.most);
   }
   then(done: (r: { data: unknown; error: { message: string } | null; count: number }) => unknown, fail?: (e: unknown) => unknown) {
     return Promise.resolve()

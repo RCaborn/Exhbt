@@ -4,8 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { formatLimits, LIMITS, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { FORMAT_RULES, type Format } from "@/lib/exhbt/formats";
 import { checkedReason, type LayoutReason } from "@/lib/exhbt/drafted";
-import { DraftSchema, DraftSchemaSeven, draftSchema, leftOff, repairDraft, toDoc, type Draft, type DraftChart, type DraftExtras, type DraftLayouts } from "./draft-answer";
-import { knownStory } from "./story-stand-in";
+import { DraftSchema, DraftSchemaSeven, draftSchema, leftOff, repairDraft, toDoc, type Draft, type DraftChart, type DraftLayouts } from "./draft-answer";
 import { DRAFT_TARGETS, draftTargets } from "./draft-targets";
 import { EMPHASIS } from "@/lib/exhbt/emphasis";
 import { normaliseNumber, numbersIn } from "@/lib/exhbt/verify";
@@ -37,11 +36,6 @@ import { keepStartAndEnd, LEFT_OUT_OF_MATERIAL, MAX_MATERIAL_CHARS } from "@/lib
  *    DraftSchemaSeven: the same rules and fields, the layout rules of 0028 in its order, a note for
  *    each new layout, and the three parts they add (an essay's pull quote and sources, a build's
  *    links, an event's role), each kept only when the material holds it (toDoc in ./draft-answer.ts).
- *
- * Either can also be asked to tell the project as a story (`story`, behind EXHBT_STORY, decision 0053) and for a tile's
- * words (`tiles`, behind EXHBT_TILES, decision 0050). Each adds its rules at the end of the prompt and its fields to the
- * answer. Asked for neither, the request is the one sent before they existed, to the byte. No run against the real model
- * has checked them yet.
  */
 
 const L = LIMITS;
@@ -185,34 +179,10 @@ ${LAST}
 
 ${emphasisRules(MARKED, EACH, "the title, summary, context, whereWhen, skills, gap, gapHighlight, flow, charts, quote, references, pullquote, myRole or numbers")}`;
 
-const S = L.story;
-const T = L.tile;
-
-/** What a story asks for on top (decision 0053). Every word of it is copied from the material, and lib/exhbt/said.ts checks that it was. */
-const STORY_RULES = `Story. The page tells the project as a story: the steps, then what changed the work, then what was found. These rules add to the ones above, and win where they differ:
-- flow: the last step is what the work found, as the material states it, at most ${S.findingWords} words, e.g. "Average wait fell from 11 to 4 minutes". The steps before it are what the person did. Give a step a figure in "detail" where the material has one.
-- "said", in each step: one whole sentence of the person's own about that step, copied word for word from the material, at most ${S.saidWords} words. Choose the one that says why, or what it was like, and never one that repeats the step. Never write, shorten, join or reword a sentence. Empty when the material has none, and in the last step.
-- turn: what changed the work part way, such as a fault, a surprise or a change of mind, in ${S.turnWords} words or fewer copied in a row from the material, e.g. "a mislabelled sensor". It names the thing and doesn't explain it. Empty when the material tells of none, which is common: never make one of an ordinary step.
-- turnSaid: the whole sentence of the material the turn's words are in, copied word for word, at most ${S.turnSaidWords} words. Empty when there is no turn, or the sentence is longer.
-- All of these count towards the total. Short sentences are better than long ones, and an empty "said" is better than a dull one.
-- No marks (bold or italic) in said, turn or turnSaid.`;
-
-/** What a tile asks for on top (decision 0050). Copied from the material too, and checked the same way. */
-const TILE_RULES = `The project's tile. These two fields go on the person's page, where a recruiter reads them first:
-- result: the main result, in ${T.resultWords} words or fewer copied in a row from one sentence of the material, e.g. "wait fell from 11 to 4 minutes". It must be true read on its own. Never cut a figure from its unit or a range in two, and never leave out a word such as "not", "almost" or "up to" that changes it. Empty when the material states no result, or none in so few words.
-- line: what the result is about, in ${T.lineWords} words or fewer copied in a row from one sentence of the material, under the same rules. It adds to the result and doesn't repeat it. Empty when there is nothing to add.
-- No marks (bold or italic) in result or line.`;
-
-/** The prompt for a draft: the layouts' own, then a story's rules and a tile's where they were asked for. */
-const systemFor = (seven: boolean, { story, tiles }: DraftExtras): string => [seven ? SYSTEM_SEVEN : SYSTEM, ...(story ? [STORY_RULES] : []), ...(tiles ? [TILE_RULES] : [])].join("\n\n");
-
-export { DraftSchema, DraftSchemaSeven, toChart, toDoc, type DraftChart, type DraftExtras, type DraftLayouts } from "./draft-answer";
+export { DraftSchema, DraftSchemaSeven, toChart, toDoc, type DraftChart, type DraftLayouts } from "./draft-answer";
 /** What the draft call sends as output_config, for each kind of draft. Exported so scripts/probe-ai-shapes.ts checks the very shapes the app sends. */
 export const DRAFT_OUTPUT_CONFIG = { effort: "low" as const, format: zodOutputFormat(DraftSchema) };
 export const DRAFT_OUTPUT_CONFIG_SEVEN = { effort: "low" as const, format: zodOutputFormat(DraftSchemaSeven) };
-/** The same with a story's fields, a tile's, or both. Asked for neither, it is one of the two above. */
-export const draftOutputConfig = (layouts: DraftLayouts, extras: DraftExtras = {}) =>
-  extras.story || extras.tiles ? { effort: "low" as const, format: zodOutputFormat(draftSchema(layouts, extras)) } : layouts === "seven" ? DRAFT_OUTPUT_CONFIG_SEVEN : DRAFT_OUTPUT_CONFIG;
 
 export type DraftInput = {
   text: string;
@@ -226,10 +196,6 @@ export type DraftInput = {
    * Three when not said, so nothing drafts among seven without asking to.
    */
   layouts?: DraftLayouts;
-  /** Tell it as a story: the turn, its sentence and a sentence for each step (EXHBT_STORY, decision 0053). Not unless asked. */
-  story?: boolean;
-  /** Write a tile's words too: the result and the line under it (EXHBT_TILES, decision 0050). Not unless asked. */
-  tiles?: boolean;
 };
 export type DraftNumber = { value: string; sourceQuote: string };
 export type DraftResult = {
@@ -261,8 +227,8 @@ export function draftRequest(input: DraftInput) {
     // The model thinks before it answers: roughly 1,400 to 4,900 tokens on the eval fixtures,
     // and up to 5,800 tokens in all. At 4,000 most drafts were cut off mid-answer (decision 0029).
     max_tokens: 16000,
-    output_config: draftOutputConfig(seven ? "seven" : "three", input),
-    system: systemFor(seven, input),
+    output_config: seven ? DRAFT_OUTPUT_CONFIG_SEVEN : DRAFT_OUTPUT_CONFIG,
+    system: seven ? SYSTEM_SEVEN : SYSTEM,
     messages: [
       {
         role: "user" as const,
@@ -298,8 +264,8 @@ export async function draftExhbt(input: DraftInput, limits?: CallLimits): Promis
     feature: "exhbt_draft",
     client: new Anthropic({ apiKey }),
     request: draftRequest(input),
-    schema: draftSchema(layouts, input),
-    repair: (raw) => repairDraft(raw, layouts, input),
+    schema: draftSchema(layouts),
+    repair: (raw) => repairDraft(raw, layouts),
     limits,
   });
   const doc = toDoc(draft, materialText(input));
@@ -344,10 +310,6 @@ export async function draftExhbt(input: DraftInput, limits?: CallLimits): Promis
  * as the model may mark a key result. When the notes say "stand-in: bad emphasis", it writes marks the
  * rules refuse instead: a mark left open, a bold sentence with a pair inside it, and marks in fields that
  * take none (the title, the summary, a flowchart box). Each comes out as the plain words.
- *
- * Asked for a story or a tile's words, it writes none for a file it doesn't know, as the model is told to when the
- * material says nothing. For the one file it does know (./story-stand-in.ts) it answers with the whole project. With
- * "stand-in: invent" every sentence, the turn, the result and the line are made up, so each can be seen to be left off.
  */
 const STAND_IN_CUES: readonly [Format, RegExp][] = [
   ["research", /\bhypothes[ie]s\b/i],
@@ -372,11 +334,6 @@ const INVENTED = {
   source: "Invented, A. (2020) A book nobody cited",
   link: "https://example.com/not-in-the-material",
   role: "Director of everything",
-  said: "Everyone at the company was delighted with this step.",
-  turn: "A made-up setback",
-  turnSaid: "Then a made-up setback changed everything we had planned.",
-  result: "Sales rose by half",
-  line: "In a trial that never took place",
 };
 
 function mockDraft(input: DraftInput): DraftResult {
@@ -447,7 +404,6 @@ function mockDraft(input: DraftInput): DraftResult {
   const formatReason: LayoutReason = named ? "notes" : STAND_IN_REASON[format];
   // A question where the layout's title is one; elsewhere the plain name of the thing.
   const asQuestion = format === "case-study" || format === "research" || format === "essay";
-  const known = input.story || input.tiles ? knownStory(source, { ...input, invent }) : null;
   const draft: Draft = {
     format,
     formatReason,
@@ -468,7 +424,7 @@ function mockDraft(input: DraftInput): DraftResult {
       { step: marked("Read the material", "Read"), detail: "" },
       { step: "Drafted the blocks", detail: "" },
       { step: "Checked every number", detail: "" },
-    ].map((s) => (input.story ? { ...s, said: invent ? INVENTED.said : "" } : s)),
+    ],
     // One where the layout asks for one or more (a gallery, a build, an event); two where it asks for two. The second marks
     // one word in bold; with "stand-in: bad emphasis" the first has a mark left open and the second a bold sentence with a pair inside.
     findings: [bad ? `**${quote}` : quote, ...(formatLimits(format).findings.min < 2 ? [] : [bad ? "**This finding is a *placeholder*.**" : "This finding is a **placeholder**."])],
@@ -476,11 +432,7 @@ function mockDraft(input: DraftInput): DraftResult {
     quote: feedback ?? { text: "", name: "", role: "" },
     next,
     numbers,
-    // The fields a story and a tile add, only where the real answer would have them.
-    ...(input.story ? { turn: invent ? INVENTED.turn : "", turnSaid: invent ? INVENTED.turnSaid : "" } : {}),
-    ...(input.tiles ? { result: invent ? INVENTED.result : "", line: invent ? INVENTED.line : "" } : {}),
-    ...known,
   };
   const doc = toDoc(draft, materialText(input));
-  return { model: "mock", inputTokens: 0, outputTokens: 0, costUsd: 0, numbers: draft.numbers, doc, formatReason: checkedReason(doc, draft.formatReason, input), leftOff: leftOff(draft, doc) };
+  return { model: "mock", inputTokens: 0, outputTokens: 0, costUsd: 0, numbers, doc, formatReason: checkedReason(doc, formatReason, input), leftOff: leftOff(draft, doc) };
 }

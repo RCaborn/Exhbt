@@ -1,7 +1,6 @@
 import { callsThemTheJob, claimsFit, inventedFigures, wholeSentences } from "../ai/line-checks";
 import { EXHBTS_PER_JOB_LINK } from "../entitlements";
 import { INTRO_WORDS, REASON_WORDS } from "./limits";
-import { gapOf, pairsOf, shares, type Job } from "./phrase";
 
 /**
  * The rules around matching exhbts to a job (docs/phase-2.md section 8), kept pure so they can
@@ -17,14 +16,10 @@ export type MatchCandidate = {
   context: string;
   skills: string[];
   findings: string[];
-  /** Its steps, as its tile prints them (stepLines). Given only for a page of tiles (decision 0049). */
-  steps?: string[];
 };
 
-/** `asks` and `by`: for a page of tiles, the advert's phrase this project shows and the project's own step that shows it (lib/jobs/phrase.ts). */
-export type MatchPick = { exhbtId: string; reason: string; asks?: string; by?: string };
-/** `missing`: for a page of tiles, one thing the advert asks for that no project shows. */
-export type MatchResult = { picks: MatchPick[]; intro: string; missing?: string };
+export type MatchPick = { exhbtId: string; reason: string };
+export type MatchResult = { picks: MatchPick[]; intro: string };
 
 const norm = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9+#]+/g, " ").trim()} `;
 
@@ -145,45 +140,4 @@ export function tidyMatch(raw: MatchResult, description: string, candidates: Mat
   const picked = picks.map((p) => offered.get(p.exhbtId)!);
   const intro = checked(raw.intro, INTRO_WORDS, picked.map(wordsIn).join("\n"), picked.length);
   return { picks, intro: intro && !callsThemTheJob(intro, roleTitle) ? intro : plainIntro(description, picked) };
-}
-
-/* ---------- a page of tiles (decision 0049) ---------- */
-
-/** What the stand-in looks for in an advert when it says what no project shows. */
-const ASKED = ["SQL", "Python", "Excel", "Power BI", "Tableau", "machine learning", "statistics", "forecasting", "presentations", "report writing"];
-
-/** The stand-in's answer for a page of tiles: with each pick its first skill the advert names and the step that shares a word with it, and the first of ASKED no project shows. */
-export function mockTiles(description: string, candidates: MatchCandidate[], company = "", job: Job = {}): MatchResult {
-  const rank = mockRank(description, candidates, company);
-  const by = new Map(candidates.map((c) => [c.id, c]));
-  const picks = rank.picks.map((p) => {
-    const c = by.get(p.exhbtId)!;
-    const asks = sharedSkills(description, c)[0] ?? "";
-    return { ...p, asks, by: (asks && (c.steps ?? []).find((s) => shares(asks, [s]))) || "" };
-  });
-  const shown = shownBy(candidates);
-  return { ...rank, picks, missing: ASKED.find((a) => gapOf(description, a, shown, job)) ?? "" };
-}
-
-const shownBy = (candidates: readonly MatchCandidate[]) => Object.fromEntries(candidates.map((c) => [c.id, { steps: c.steps ?? [], skills: c.skills, title: c.title, finding: c.findings.join(" ") }]));
-
-/**
- * A page of tiles' match, made safe to store: the picks and the bio as `tidyMatch` leaves them, then each pick's phrase and
- * step held to the advert and to the project (pairsOf), and what is missing held to every project they have (gapOf). A phrase
- * that isn't in the advert, or a step that isn't the project's, never gets as far as the link.
- */
-export function tidyTiles(raw: MatchResult, description: string, candidates: MatchCandidate[], job: Job = {}): MatchResult {
-  const tidy = tidyMatch(raw, description, candidates, job.roleTitle);
-  const said = new Map(raw.picks.map((p) => [p.exhbtId, p]));
-  const shown = shownBy(candidates);
-  const pairs = pairsOf(description, tidy.picks.map(({ exhbtId: id }) => ({ id, asks: said.get(id)?.asks, by: said.get(id)?.by })), shown, job);
-  const missing = gapOf(description, raw.missing, shown, job);
-  return {
-    ...tidy,
-    picks: tidy.picks.map((p, i) => {
-      const { asks, by } = pairs[i]!;
-      return { exhbtId: p.exhbtId, reason: p.reason, ...(asks ? { asks, ...(by ? { by } : {}) } : {}) };
-    }),
-    ...(missing ? { missing } : {}),
-  };
 }

@@ -9,8 +9,7 @@ import { isActions, reached, ROOT, wayTo } from "./imports";
 /*
  * Trying a new part first (decision 0054): the rules themselves, run as they ship, and which files can reach the ones that
  * read an admin's choice. It opens no page. What an admin and a stranger see is e2e/try-first.spec.ts for the start,
- * e2e/try-first-themes.spec.ts for the themes, e2e/try-first-folder.spec.ts for the folder import and
- * e2e/try-first-pages.spec.ts for stories and tiles.
+ * e2e/try-first-themes.spec.ts for the themes and e2e/try-first-folder.spec.ts for the folder import.
  */
 
 test("only the parts' own words are parts", () => {

@@ -1,8 +1,7 @@
 import { z } from "zod/v4";
 import { AimSchema } from "./aim";
 import type { Plan } from "./entitlements";
-import { HangSchema, HeaderBitsSchema, SECTION_KEYS, TILE_KINDS, TilesSchema, type HeaderBits, type SectionKey, type Tiles } from "./portfolio-layout";
-import type { Hang } from "./tiles/hang";
+import { HeaderBitsSchema, SECTION_KEYS, TILE_KINDS, TilesSchema, type HeaderBits, type SectionKey, type Tiles } from "./portfolio-layout";
 
 /**
  * What the portfolio builder's arrangement (app/(app)/portfolio, the Projects and Look steps) sends to be saved, and what the
@@ -28,11 +27,6 @@ export type CustomiseState = {
   tiles: Tiles;
   /** The job or industry they told us here, "" for none (lib/aim.ts). Only they see it. Missing from a tab opened before it existed: the save then keeps the stored one. */
   aim?: string;
-  /**
-   * Each project's size and what its tile shows (decision 0050). Null: they have none, and the page is drawn as it was
-   * before tiles. Missing, from a tab opened before it existed or while tiles aren't offered: the save keeps the stored one.
-   */
-  hang?: Hang | null;
 };
 
 /** The most keys an order can hold: every exhbt a plan allows and every extra tile, with room to spare. */
@@ -48,7 +42,6 @@ export const CustomiseSchema = z.object({
   header: HeaderBitsSchema,
   tiles: TilesSchema,
   aim: AimSchema.optional(),
-  hang: HangSchema.nullable().optional(),
 });
 
 export type SaveResult = { ok: true; savedAt: string } | { ok: false; error: string; upgradeTo?: Plan };

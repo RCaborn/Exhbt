@@ -5,7 +5,6 @@ import type { HomeProps } from "@/components/portfolio/PortfolioHome";
 import { checkTiles } from "@/lib/portfolio-customise";
 import type { HomeProject } from "@/lib/portfolio-home";
 import { tileKindsShownBy } from "@/lib/portfolio-layout";
-import type { Hang } from "@/lib/tiles/hang";
 import { DEFAULT_THEME, themeAmong, type PortfolioTheme } from "@/lib/portfolio-themes";
 
 /*
@@ -16,7 +15,7 @@ import { DEFAULT_THEME, themeAmong, type PortfolioTheme } from "@/lib/portfolio-
  */
 
 /** What `PortfolioHome` is given, but its adapter. */
-export type Home = Pick<HomeProps, "person" | "projects" | "featuredId" | "sections" | "tiles" | "wall"> & { theme: PortfolioTheme };
+export type Home = Pick<HomeProps, "person" | "projects" | "featuredId" | "sections" | "tiles"> & { theme: PortfolioTheme };
 
 /** `order`, then any of `known` it does not hold yet (an exhbt made since the page was opened), as the server puts them on a save. */
 function inOrder(order: readonly string[], known: readonly string[]): string[] {
@@ -36,17 +35,6 @@ export function shownProjects(order: readonly string[], hidden: readonly string[
     .map((id) => byId.get(id)!);
 }
 
-/** The person with how their projects are hung (decision 0050), as the public page is given it. None: the page is drawn as it was before tiles. */
-export const hungPerson = <T extends Home["person"]>(person: T, hang: Hang | null | undefined): T => (hang ? { ...person, hang } : person);
-
-/** What a wall of tiles draws besides the projects, from what the loader gave: one object for as long as that is the same. */
-const walls = new WeakMap<object, NonNullable<HomeProps["wall"]> | undefined>();
-export function wallOf(listed: readonly { id: string; tile?: BuilderProject["tile"] }[]): Pick<Home, "wall"> {
-  if (!walls.has(listed)) walls.set(listed, listed.some((p) => p.tile) ? { tiles: Object.fromEntries(listed.flatMap((p) => (p.tile ? [[p.id, p.tile]] : []))) } : undefined);
-  const wall = walls.get(listed);
-  return wall ? { wall } : {};
-}
-
 /** The look the page is drawn in: one being previewed, else the saved one. `given` is the new themes this page was sent. */
 export const lookOf = (given: readonly PortfolioTheme[], themeId: string, previewing: string | null): PortfolioTheme => themeAmong(given, previewing) ?? themeAmong(given, themeId) ?? DEFAULT_THEME;
 
@@ -55,13 +43,12 @@ export function editingHome(state: BuilderState, data: PortfolioData, previewing
   const a = state.arrangement;
   const b = data.builder;
   return {
-    person: hungPerson(editingPerson(state.profile, b.username, b.photoUrl, a.header.linkedin), a.hang),
+    person: editingPerson(state.profile, b.username, b.photoUrl, a.header.linkedin),
     theme: lookOf(b.newThemes, a.themeId, previewing),
     projects: shownProjects(a.order, a.hidden, b.projects),
     featuredId: a.featured,
     sections: a.sections,
     tiles: a.tiles,
-    ...(a.hang ? wallOf(b.projects) : {}),
   };
 }
 
@@ -78,7 +65,7 @@ export function visitorHome(state: BuilderState, data: PortfolioData): Home {
   const off = new Set(a.hidden);
   const { clean } = checkTiles(a.tiles, tileKindsShownBy(a.sections));
   return {
-    person: hungPerson(personOf(state.profile, b.username, b.photoUrl, a.header.linkedin), a.hang),
+    person: personOf(state.profile, b.username, b.photoUrl, a.header.linkedin),
     theme: lookOf(b.newThemes, a.themeId, null),
     projects: inOrder(a.order, data.visitor.published.map((p) => p.id))
       .filter((id) => !off.has(id))
@@ -86,6 +73,5 @@ export function visitorHome(state: BuilderState, data: PortfolioData): Home {
     featuredId: a.featured && byId.has(a.featured) && !off.has(a.featured) ? a.featured : null,
     sections: a.sections,
     tiles: { ...a.tiles, ...clean },
-    ...(a.hang ? wallOf(data.visitor.published) : {}),
   };
 }

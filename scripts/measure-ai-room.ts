@@ -12,7 +12,7 @@
  *   npm run measure:ai -- --only draft,roadmap
  *   npm run measure:ai -- --dry        # no API calls: each request's cap and size
  *
- * Every form but --dry calls the real API and is paid for: 90 calls, about 16 US cents, for the
+ * Every form but --dry calls the real API and is paid for: 84 calls, about 15 US cents, for the
  * whole run. Nothing runs this script automatically: no push, pull request, deploy or schedule. It
  * is run by hand (.github/workflows/ai-shapes.yml, or here), with the owner's say-so, the cost
  * stated first (decision 0029).
@@ -41,7 +41,7 @@ import { draftRequest, materialText, MAX_MATERIAL_CHARS, type DraftInput } from 
 import { DraftSchema, repairDraft } from "@/lib/ai/draft-answer";
 import { rewriteRequest, SCHEMAS } from "@/lib/ai/exhbt-rewrite";
 import { AnswerSchema, figurePickRequest, repairAnswer, type PageImage } from "@/lib/ai/figure-pick";
-import { jobMatchRequest, MatchSchema, TilesMatchSchema } from "@/lib/ai/job-match";
+import { jobMatchRequest, MatchSchema } from "@/lib/ai/job-match";
 import { MAX_CV_CHARS, type IntroFacts } from "@/lib/ai/intro-facts";
 import { IntroSchema, introRequest } from "@/lib/ai/portfolio-intro";
 import { ideasRequest, IdeasSchema, swapRequest, SwapSchema } from "@/lib/ai/projects";
@@ -263,8 +263,6 @@ function candidates(n: number, full: boolean): MatchCandidate[] {
     full ? { ...c, skills: [...c.skills, ...moreSkills].slice(0, LIMITS.skills.max), findings: [...c.findings, ...moreFindings].slice(0, LIMITS.findings.max) } : c,
   );
 }
-const STEPS = ["Cleaned and linked the public records", "Chose the comparison group", "Ran the first model", "Checked it on a held-out year", "Asked two readers to check it", "Wrote it up for a policy team"];
-const withSteps = (list: MatchCandidate[], n: number): MatchCandidate[] => list.map((c) => ({ ...c, steps: STEPS.slice(0, n) }));
 const LISTING = `Graduate Policy Analyst, Department for Education (Analysis Directorate)
 
 About the role
@@ -361,9 +359,6 @@ async function cases(): Promise<Case[]> {
     { feature: "project swap", size: "heavy", request: () => swapRequest({ input: heavyRoadmapInput, roadmap: hRoad, replacing: project("A dashboard of school data", hRoad.gaps[2]!.skill), keeping: keeping(hRoad), note: "Use real government data, and something I can finish in my final term alongside exams.", round: 3 }), read: swap },
     { feature: "job match", size: "typical", request: () => jobMatchRequest({ company: "Department for Education", roleTitle: "Graduate Policy Analyst", description: LISTING, candidates: candidates(EXHBTS_PER_JOB_LINK, false) }), read: structured("job_match", MatchSchema) },
     { feature: "job match", size: "heavy", request: () => jobMatchRequest({ company: "Department for Education", roleTitle: "Graduate Policy Analyst", description: heavyListing(), candidates: candidates(ENTITLEMENTS.max.exhbts, true) }), read: structured("job_match", MatchSchema) },
-    // The same for a page of tiles (decision 0049), where EXHBT_TILES is on: each project with its steps, as many as an exhbt holds in the heavy one.
-    { feature: "job match: tiles", size: "typical", request: () => jobMatchRequest({ company: "Department for Education", roleTitle: "Graduate Policy Analyst", description: LISTING, candidates: withSteps(candidates(EXHBTS_PER_JOB_LINK, false), 4), tiles: true }), read: structured("job_match", TilesMatchSchema) },
-    { feature: "job match: tiles", size: "heavy", request: () => jobMatchRequest({ company: "Department for Education", roleTitle: "Graduate Policy Analyst", description: heavyListing(), candidates: withSteps(candidates(ENTITLEMENTS.max.exhbts, true), LIMITS.flow.max), tiles: true }), read: structured("job_match", TilesMatchSchema) },
     { feature: "portfolio intro", size: "typical", request: () => introRequest(introFacts(false), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
     { feature: "portfolio intro", size: "heavy", request: () => introRequest(introFacts(true), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
     { feature: "figure pick", size: "typical", request: () => figurePickRequest(pageImages(3)), read: structured("figure_pick", AnswerSchema, repairAnswer) },

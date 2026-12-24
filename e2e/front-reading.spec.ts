@@ -175,11 +175,12 @@ test("nothing goes sideways at five widths, nor with a reader's own text twice t
 });
 
 test("with scripts off both pages say it all, and the question opens", async ({ browser, page, baseURL }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false, baseURL, storageState: await page.context().storageState() });
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL, storageState: await page.context().storageState(), viewport: { width: 1440, height: 900 } });
   try {
     const still = await context.newPage();
     await still.goto(WHAT);
     await expect(still.locator(".front-tiles > section")).toHaveCount(4);
+    // The line from the file to the step is a laptop's: on a phone the two stand one under the other.
     await expect(still.locator(".front-thread i").first()).toBeVisible();
     await still.getByText("What happens to my files?", { exact: true }).click();
     await expect(still.getByText(/^They’re stored in your account/)).toBeVisible();

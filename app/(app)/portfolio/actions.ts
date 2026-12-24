@@ -8,13 +8,12 @@ import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { ENTITLEMENTS, type Plan } from "@/lib/entitlements";
 import { canUseTheme, customisableExhbts, getPlan, LOOK_NOT_SAVED, NOT_A_LOOK } from "@/lib/plan";
 import { CustomiseSchema, MAX_REQUEST_CHARS } from "@/lib/portfolio-customise";
-import { EXTRA_SECTIONS, layoutFromSections, sectionsOf, withAim, withHang } from "@/lib/portfolio-layout";
+import { EXTRA_SECTIONS, layoutFromSections, sectionsOf, withAim } from "@/lib/portfolio-layout";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
 import { themeById, themeFor } from "@/lib/every-theme";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { themesOffered } from "@/lib/themes-here-server";
-import { nextHang } from "@/lib/tiles/hang";
 import { deleteFile } from "@/lib/uploads";
 import { claimUsername, type UsernameState } from "./claim-username";
 import { suggestIntro, type IntroSuggestion } from "./suggest-intro";
@@ -97,7 +96,7 @@ const BuilderSchema = z.object({ profile: ProfileDraftSchema, arrangement: Custo
  * each once, any it missed on the end; extra tiles only on a plan that has them (saved ones are kept
  * where they were otherwise); the look only if the plan has it, and one they aren't offered is left out of the save with a note; sending back the look already
  * showing never overwrites a stored choice that is held after a downgrade. A save that sends no aim (a
- * tab opened before there was one) keeps the stored one, and so does one that sends no hang (decision 0050).
+ * tab opened before there was one) keeps the stored one.
  */
 async function saveState(raw: unknown): Promise<BuilderSaveResult> {
   if (!isPhase2Enabled()) return { ok: false, error: OFF };
@@ -175,10 +174,7 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
     ...(themeId ? { themeId } : {}),
   });
   await store.savePortfolioLayout(user.id, {
-    layout: withHang(
-      withAim(layoutFromSections(sections, tiles, input.header), nextAim(profile.aim, input.aim)),
-      nextHang(profile.layout.hang, input.hang, exhbts.map((e) => e.id)),
-    ),
+    layout: withAim(layoutFromSections(sections, tiles, input.header), nextAim(profile.aim, input.aim)),
     featuredExhbtId: featured,
     hiddenIds: [...hidden, ...keptHidden],
     order: positions,

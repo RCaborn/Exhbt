@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import type { FlowEdit } from "@/components/portfolio/page-ctx";
 import { useStoreInternal } from "../store";
-import { AddBox, BoxInside, FlowBox } from "./FlowBox";
+import { AddBox, BoxTools, FlowBox } from "./FlowBox";
 import { FlowList } from "./FlowList";
 
 /*
@@ -26,7 +26,7 @@ export function useFlowEdit(): FlowEdit {
           </FlowBox>
         );
       },
-      tools: (o) => <BoxInside index={o.index} count={o.count} />,
+      tools: (o) => <BoxTools index={o.index} count={o.count} />,
       add: (o) => <AddBox after={o.after} count={o.count} />,
     }),
     [store],

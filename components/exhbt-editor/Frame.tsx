@@ -5,7 +5,6 @@ import { ItemView } from "@/components/portfolio/LayoutMain";
 import type { FieldPath, ItemSlot, PageCtx } from "@/components/portfolio/page-ctx";
 import { FLOW_ID } from "@/lib/exhbt/blocks";
 import type { ItemAs, PageItem } from "@/lib/exhbt/layouts";
-import { StorySwitch } from "./flow/Story";
 import { useDoc, useRenderCount, useSection } from "./store";
 import { Toolbar } from "./Toolbar";
 
@@ -72,7 +71,6 @@ export const Frame = memo(function Frame({ id, kind, as, rowClass, index: place,
       <FrameContext value={info}>
         <FrameIndexContext value={index}>
           <Toolbar />
-          {kind === "flow" && <StorySwitch />}
           <FrameBody id={id} kind={kind} as={as} />
         </FrameIndexContext>
       </FrameContext>

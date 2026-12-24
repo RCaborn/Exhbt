@@ -23,7 +23,6 @@ import { ConfirmAction } from "./ConfirmAction";
 import { DeleteExhbt } from "./DeleteExhbt";
 import { FieldIssues } from "./FieldIssues";
 import { FlowEditor } from "./FlowEditor";
-import { TILE } from "./tile-words";
 import { Checklist, isBlank, stepsFor } from "./Checklist";
 import { IMAGE_ACCEPT, WORK_ACCEPT, checkFile, fileIdsOf, prepareImage, readSize, removeFile, UploadError, uploadForExhbt } from "./media";
 import { CheckRows, focusOn } from "./CheckRows";
@@ -80,12 +79,6 @@ export type EditorProps = {
    * once: the editor takes it off the address, so a reload doesn't say it again (decision 0025).
    */
   drafted?: Drafted;
-  /**
-   * What the editors offer beyond a project's own parts, read from the switches by the edit page: a story's drawing and
-   * boxes (EXHBT_STORY, decision 0053) and a tile's words (EXHBT_TILES, decision 0050). Absent: neither. Something
-   * already stored is shown and edited either way.
-   */
-  offers?: { story: boolean; tiles: boolean };
 };
 
 /** Where the list at the top jumps to for an issue: the card's heading, or the "Add a section" button for the sections as a whole. */
@@ -590,14 +583,6 @@ export function Editor(
                   multiline
                   placeholder="What you found, in one sentence. Shown on this project's card on your exhbt."
                 />
-                {/* The project's tile (decision 0050), where EXHBT_TILES is on or the project has the words already. */}
-                {(props.offers?.tiles || doc.result !== undefined || doc.line !== undefined) && (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {TILE.map(({ key, label, hint }) => (
-                      <TextInput key={key} id={key} label={label} hint={hint} value={doc[key] ?? ""} onChange={(v) => setDoc((d) => withKey(d, key, v || undefined))} issues={issuesAt(issues, key)} />
-                    ))}
-                  </div>
-                )}
                 <div className={`grid gap-4 ${showMyRole ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                   <TextInput id="context" label="What it is" value={doc.context} max={LIMITS.contextChars} onChange={(context) => update({ context })} issues={issuesAt(issues, "context")} placeholder="e.g. MSc Finance dissertation" />
                   <TextInput
@@ -685,13 +670,7 @@ export function Editor(
                   </Button>
                 </div>
               )}
-              <FlowEditor
-                steps={doc.flow}
-                onChange={(flow) => update({ flow })}
-                issues={issues}
-                story={doc.story === true}
-                onStory={doc.story || props.initialDoc.story || props.offers?.story ? (on) => setDoc((d) => withKey(d, "story", on || undefined)) : undefined}
-              />
+              <FlowEditor steps={doc.flow} onChange={(flow) => update({ flow })} issues={issues} />
               <FieldIssues id="flow-issues" issues={issuesAt(issues, "flow")} />
             </Card>
 
@@ -910,13 +889,6 @@ function WordBar({ total, target, limit }: { total: number; target: number; limi
 
 
 
-
-/** The doc with one of its optional keys set, or taken away. */
-function withKey<K extends "result" | "line" | "story">(d: ExhbtDoc, key: K, value: ExhbtDoc[K]): ExhbtDoc {
-  const next = { ...d, [key]: value };
-  if (value === undefined) delete next[key];
-  return next;
-}
 
 const headline = (value: string, label: string) => (value.trim() || label.trim() ? { value, label } : undefined);
 const evidence = (href: string, label: string): ExhbtDoc["evidence"] => (href.trim() || label.trim() ? { kind: "link", href: href.trim(), label } : undefined);

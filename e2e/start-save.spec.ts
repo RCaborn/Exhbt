@@ -35,12 +35,6 @@ test("only what is empty is filled in", () => {
   expect(startLayout(theirs, "Law", {}).layout.aim).toBe("Law");
 });
 
-test("the sizes of their tiles stay, whatever is filled in (decision 0050)", () => {
-  const hang = { size: { a: 4, b: 1 }, shows: { a: "number" } } as const;
-  const theirs = publicLayout(normaliseLayout({ v: 1, slots: ["work"], tiles: {}, header: {}, hang }), ["a", "b"]);
-  for (const said of [{ aim: "Law" }, { studyLine: STUDY }, {}]) expect(readBack(startLayout(theirs, "", answers(said)).layout).hang).toEqual(hang);
-});
-
 test("someone who took About you off their page gets it back with their studies, and it is said", () => {
   const without = storedAs({ v: 1, slots: ["featured", "contact"], tiles: {}, header: {} });
   expect(sectionsOf(without)).not.toContain("about");

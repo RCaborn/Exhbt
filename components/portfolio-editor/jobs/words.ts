@@ -31,8 +31,6 @@ export const J = {
   bar: (name: string) => `The link for ${name}`,
   copy: "Copy link",
   copied: "Link copied",
-  copiedOn: "Link on and copied",
-  notOn: "The link couldn’t be turned on. Check your connection and try again.",
   settings: "Link settings",
   settingsTip: "Its address, on or off, and delete",
   noAddress: "Claim your address to get this link",
@@ -41,22 +39,10 @@ export const J = {
     off: "Turned off: employers get “not found”.",
     plan: "Employers get “not found” on your plan.",
     empty: "Employers get “not found” until one of its projects is live.",
-    unsent: "Copy link turns it on.",
   },
   readOnly: `Changing job links comes with ${PLAN_NAMES.max}. You can still turn this one off or delete it in its settings.`,
   linkGone: "This job link has gone.",
   linkGoneSaid: "This job link has gone, so its last change was not saved.",
-
-  /* ---------- The matches with the advert, for the student alone (MatchList.tsx) ---------- */
-  matches: (n: number, missing?: string) => `${n === 0 ? (missing ? "" : "No matches found. ") : `Check ${n} ${n === 1 ? "match" : "matches"}. `}${missing ? `No project shows ${missing}. ` : ""}Only you see this.`,
-  tick: "Tick only what your work shows.",
-  aSkill: (t: string) => `A skill on “${t}”`,
-  ticked: (asks: string) => `ticked ${asks}`,
-  cleared: (asks: string) => `cleared ${asks}`,
-  advertsOrder: "Advert’s order",
-  advertsOrderTip: "Put back the order and sizes the advert gave",
-  putBack: "put back the advert’s order",
-  saidPutBack: "Back to the advert’s order and sizes. Your ticks stay.",
 
   /* ---------- A pick's toolbar ---------- */
   pickTools: (t: string) => `${t}: arrange`,

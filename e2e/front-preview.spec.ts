@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { NEW_THEMES } from "../lib/every-theme";
 import { NEW_PAGES } from "../lib/home-switch";
 import { passFor, TRY_HOME_COOKIE } from "../lib/try-first";
 
@@ -11,7 +12,6 @@ import { passFor, TRY_HOME_COOKIE } from "../lib/try-first";
 
 const ADDRESSES = Object.keys(NEW_PAGES) as (keyof typeof NEW_PAGES)[];
 const NEW = /class="front(?:-auth)?"/;
-const THEMES = ["Exhbt", "Plate", "Drawing", "Night", "Ledger", "Field", "Logbook", "Gallery"];
 
 test.describe("The new public pages before anyone else has them, with nothing of development's", () => {
   test.skip(!process.env.E2E_PROD, "only a production build is the live site");
@@ -50,11 +50,12 @@ test.describe("The new public pages before anyone else has them, with nothing of
     await expect(page.locator(".front-plot svg").first()).toBeAttached();
     await expect(page.getByRole("slider", { name: "Week of the winter" })).toBeVisible();
     const looks = page.getByRole("radiogroup", { name: "Look" }).getByRole("radio");
-    expect((await looks.evaluateAll((l) => l.map((r) => r.getAttribute("aria-label") ?? (r as HTMLInputElement).labels?.[0]?.textContent ?? ""))).map((n) => n.split(/,| [A-Z][a-z]+ plan/)[0]!.trim())).toEqual(THEMES);
+    await expect(looks).toHaveCount(NEW_THEMES.length);
+    for (const [i, theme] of NEW_THEMES.entries()) await expect(looks.nth(i)).toHaveAccessibleName(new RegExp(`^${theme.name}\\b`));
 
     // The example: every theme in the row, and a graph from the engine in the project.
     await page.goto("/demo");
-    await expect(page.getByRole("navigation", { name: "Look", exact: true }).getByRole("link")).toHaveCount(THEMES.length);
+    await expect(page.getByRole("navigation", { name: "Look", exact: true }).getByRole("link")).toHaveCount(NEW_THEMES.length);
     await expect(page.locator(".front svg [class*='gx-']").first()).toBeAttached();
 
     for (const path of ADDRESSES) {

@@ -119,8 +119,14 @@ test("the page behind the card is a picture: no reader meets it, no key reaches 
 
 test("the new header is over the card, the app's own is not there, and with the switch off it is as it was", async ({ page }) => {
   for (const path of ["/login", "/login/new"]) {
+    // On a phone the links are in the menu, so there is one button for it.
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
     await expect(page.locator(".front-bar")).toBeVisible();
+    await expect(page.locator(".astryx-app-shell-header")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Menu", exact: true })).toHaveCount(1);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator(".astryx-app-shell-header")).toBeHidden();
     await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(1);
     await expect(page.getByRole("link", { name: "Exhbt home" })).toHaveCount(1);
     await expect(page.getByRole("contentinfo")).toHaveCount(1);

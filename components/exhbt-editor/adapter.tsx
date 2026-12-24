@@ -14,7 +14,6 @@ import { GraphExtras } from "./figures/GraphExtras";
 import { ImageExtras } from "./figures/ImageExtras";
 import { LinkExtras } from "./figures/LinkExtras";
 import { useFlowEdit } from "./flow/FlowEdit";
-import { FlowWords } from "./flow/Story";
 import { Frame, useFieldPath, useFrame } from "./Frame";
 import { ADD_SKILL_BUTTON, ADD_SKILL_CHIP, PILL, SKILLS_LIST } from "./geometry";
 import { Insert } from "./Insert";
@@ -51,7 +50,7 @@ export function useAdapter(): EditAdapter {
   flowRef.current = flow;
   return useMemo<EditAdapter>(
     () => ({
-      text: (o) => (o.path.startsWith("flow.") ? <FlowWords {...o} /> : <InlineText {...o} />),
+      text: (o) => <InlineText {...o} />,
       rich: (o) => (CAPTION.test(o.path) ? <CaptionField {...o} /> : <RichField {...o} />),
       title: (o) => <TitleField {...o} />,
       item: (o) => <Frame {...o} />,

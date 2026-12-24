@@ -12,9 +12,6 @@ import { SECTION_NAMES, type SectionKey } from "@/lib/portfolio-layout";
 
 export const sectionName = (k: SectionKey): string => SECTION_NAMES[k];
 
-/** A section by its name; on a wall of tiles (decision 0050) every project is in the one area. */
-export const drawnName = (k: SectionKey, wall: boolean): string => (wall && (k === "featured" || k === "work") ? "My work" : sectionName(k));
-
 export const W = {
   /* ---------- A section's toolbar ---------- */
   sectionTools: (n: string) => `${n}: arrange`,

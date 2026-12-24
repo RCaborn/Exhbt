@@ -1,14 +1,8 @@
-import type { JobLinkPageEdit } from "@/app/(app)/job-links/actions";
 import type { JobPage, PortfolioData } from "@/app/(app)/portfolio/load";
 import type { JobPageData } from "@/components/portfolio/JobLinkView";
-import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
 import { EXHBTS_PER_JOB_LINK } from "@/lib/entitlements";
 import { cleanJobIntro, jobIntroProblem } from "@/lib/job-link-edit";
-import type { JobPageAbout } from "@/lib/job-links";
-import type { Shown } from "@/lib/jobs/phrase";
-import { publicPicks } from "@/lib/jobs/pick";
 import type { HomeProject } from "@/lib/portfolio-home";
-import type { JobLinkPick } from "@/lib/store";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import type { JobDraft, JobDrafts } from "../runtime";
 
@@ -26,30 +20,11 @@ export function jobDraftsOf(links: readonly JobPage[]): JobDrafts {
 
 /**
  * Whether two drafts of one job link's page are the same as the server stores them (app/(app)/job-links/actions.ts,
- * saveJobLinkPage): the same exhbts in the same order, each with the same answer, size and view, and the same intro once
- * tidied (cleanJobIntro). A pick's reason and its match are not compared: the server stores the link's own, never the ones
- * it is sent (nextJobPicks).
+ * saveJobLinkPage): the same exhbts in the same order, and the same intro once tidied (cleanJobIntro). A pick's reason
+ * is not compared: the server stores the link's own, never the one it is sent (nextJobPicks).
  */
 export function sameAsStored(a: JobDraft, b: JobDraft): boolean {
-  const same = (p: JobLinkPick, q: JobLinkPick) => p.exhbtId === q.exhbtId && EDITED.every((k) => p[k] === q[k]);
-  return a.picks.length === b.picks.length && a.picks.every((p, i) => same(p, b.picks[i]!)) && cleanJobIntro(a.intro) === cleanJobIntro(b.intro);
-}
-
-/** What the editor may set on a pick, beside its place. */
-const EDITED = ["yes", "size", "shows"] as const;
-/**
- * A draft's picks as they are sent. An answer, a size or a view goes only when it isn't what this window last knew the
- * server to have (`known`: what the server said it has, and what was sent and never answered), and as null only when it
- * was taken away here. What isn't sent stays as it is stored (editExtras), so a window left open can't put back a match
- * the student cleared in another. A pick this window hasn't sent before goes with what it has.
- */
-export function picksToSend(d: JobDraft, ...known: (JobDraft | undefined)[]): JobLinkPageEdit["picks"] {
-  if (!d.picks.some((p) => EDITED.some((k) => p[k] !== undefined)) && !known.some((k) => k?.picks.some((p) => EDITED.some((e) => p[e] !== undefined)))) return d.picks;
-  return d.picks.map((p) => {
-    const was = known.flatMap((k) => k?.picks.filter((q) => q.exhbtId === p.exhbtId) ?? []);
-    const changed = EDITED.filter((k) => (was.length ? was.some((q) => q[k] !== p[k]) : p[k] !== undefined));
-    return { exhbtId: p.exhbtId, reason: p.reason, ...Object.fromEntries(changed.map((k) => [k, p[k] ?? null])) };
-  });
+  return a.picks.length === b.picks.length && a.picks.every((p, i) => p.exhbtId === b.picks[i]!.exhbtId) && cleanJobIntro(a.intro) === cleanJobIntro(b.intro);
 }
 
 /** What stops the job links' pages being saved (an intro too long), or null: as `problemOf` does for the portfolio. */
@@ -80,44 +55,13 @@ export function removePick(d: JobDraft, id: string): JobDraft {
 }
 
 /**
- * The picks with a live exhbt added at the end, unless it is picked already or the page is full. `again` is the pick as
- * the link has it (pickAgain), which the server stores, so the page shows it whole at once.
+ * The picks with a live exhbt added at the end, unless it is picked already or the page is full. `reason` is the one
+ * the link has for it (keptReason), which the server stores, so the page shows it at once.
  */
-export function addPick(d: JobDraft, id: string, again: JobLinkPick = { exhbtId: id, reason: "" }): JobDraft {
+export function addPick(d: JobDraft, id: string, reason = ""): JobDraft {
   if (d.picks.some((p) => p.exhbtId === id) || d.picks.length >= EXHBTS_PER_JOB_LINK) return d;
-  return { ...d, picks: [...d.picks, again] };
+  return { ...d, picks: [...d.picks, { exhbtId: id, reason }] };
 }
-
-/** The picks with the student's answer to one match. */
-export const answerPick = (d: JobDraft, id: string, yes: boolean): JobDraft => (d.picks.some((p) => p.exhbtId === id && p.yes !== yes) ? { ...d, picks: d.picks.map((p) => (p.exhbtId === id ? { ...p, yes } : p)) } : d);
-
-/** The picks in the order they were matched to the advert, any picked since after them. */
-function asMatched(picks: readonly JobLinkPick[], matched: readonly string[]): JobLinkPick[] {
-  const at = (p: JobLinkPick) => (matched.includes(p.exhbtId) ? matched.indexOf(p.exhbtId) : matched.length);
-  return [...picks].sort((a, b) => at(a) - at(b));
-}
-/** Whether the student has changed what the advert gave: the order, a size, or what a tile shows. A pick taken out or added isn't one. */
-export const overruled = (d: JobDraft, matched: readonly string[] | undefined): boolean =>
-  Boolean(matched) && (d.picks.some((p) => p.size !== undefined || p.shows !== undefined) || asMatched(d.picks, matched!).some((p, i) => p !== d.picks[i]));
-/** The advert's order and sizes back. The answers to the matches stay. */
-export const advertsOrder = (d: JobDraft, matched: readonly string[]): JobDraft => ({
-  ...d,
-  picks: asMatched(d.picks, matched).map((p) => {
-    const next = { ...p };
-    delete next.size;
-    delete next.shows;
-    return next;
-  }),
-});
-
-/** Each live exhbt's steps and skills, which its matches are held to (pairsNow in lib/jobs/phrase.ts), as the public page's loader takes them. */
-export function shownOf(data: PortfolioData): Record<string, Shown> {
-  return Object.fromEntries(data.visitor.published.map((p) => [p.id, { steps: p.tile?.work.steps ?? [], skills: p.home.skills ?? [] }]));
-}
-
-/** What a page of tiles is drawn from besides the picks: each live exhbt's tile, what its matches are held to, and what the page says of the person (visitorHome). */
-export type Tiled = { tiles: Map<string, Omit<TileProject, "project">>; shown: Record<string, Shown>; about: JobPageAbout };
-export const tilesOf = (data: PortfolioData): Tiled["tiles"] => new Map(data.visitor.published.flatMap((p) => (p.tile ? [[p.id, p.tile] as const] : [])));
 
 /** Where a pick's card links: its page on the portfolio with `?for=<the link's address>`, as the public job page links it. */
 const forLink = (href: string | null, slug: string) => (href && href !== "#" ? `${href}?for=${encodeURIComponent(slug)}` : href);
@@ -131,36 +75,30 @@ export function liveExhbts(data: PortfolioData): Map<string, HomeProject> {
 }
 
 /** Each pick's card as last drawn, with what it was made from. */
-export type CardCache = Map<string, { home: HomeProject; href: string | null; project: HomeProject; tile?: TileProject }>;
+export type CardCache = Map<string, { home: HomeProject; href: string | null; project: HomeProject }>;
 
 /**
  * The page as JobLinkView draws it. `cards` keeps each pick's card from one draw to the next while the exhbt
  * and the link's address are the same, so a key typed in the intro draws no card again (the card is memoised).
  */
 export function jobPageOf(
-  link: Pick<JobPage, "company" | "roleTitle" | "slug" | "matched">,
+  link: Pick<JobPage, "company" | "roleTitle" | "slug">,
   draft: JobDraft,
   live: Map<string, HomeProject>,
   person: { name: string; username: string | null; photoUrl: string | null; base: string },
   theme: PortfolioTheme,
   cards: CardCache,
-  /** For a page of tiles (tiledOf). */
-  tiled?: Tiled,
 ): JobPageData {
-  // As the public page works them out: over the picks that are on the page (assemble in lib/job-links.ts).
-  const tiles = link.matched && tiled ? publicPicks(draft.picks.filter((p) => live.has(p.exhbtId)), tiled.shown) : {};
   const items = draft.picks.flatMap((p) => {
     const home = live.get(p.exhbtId);
     if (!home) return [];
     const href = forLink(home.href, link.slug);
     let card = cards.get(p.exhbtId);
     if (!card || card.home !== home || card.href !== href) {
-      const project = { ...home, href };
-      const tile = tiled?.tiles.get(p.exhbtId);
-      card = { home, href, project, ...(tile ? { tile: { ...tile, project } } : {}) };
+      card = { home, href, project: { ...home, href } };
       cards.set(p.exhbtId, card);
     }
-    return [{ id: p.exhbtId, reason: p.reason, project: card.project, ...(card.tile ? { tile: card.tile } : {}), ...tiles[p.exhbtId] }];
+    return [{ id: p.exhbtId, reason: p.reason, project: card.project }];
   });
   return {
     link: { company: link.company, roleTitle: link.roleTitle, intro: draft.intro },
@@ -168,7 +106,6 @@ export function jobPageOf(
     photoUrl: person.photoUrl,
     theme,
     items,
-    ...(link.matched && tiled ? { about: tiled.about } : {}),
     base: person.base,
   };
 }

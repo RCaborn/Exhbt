@@ -6,7 +6,6 @@ import { arrangeTiles, type TilePlace } from "@/lib/portfolio-tiles";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import type { NewThemeId } from "@/lib/portfolio-themes-new-types";
 import type { JobPageData, JobPageProps } from "../JobLinkView";
-import { TiledJob } from "../jobs/TiledJob";
 import { FOOT_LINK } from "../PortfolioHome";
 import { fontFamily, lookAttrs, printStyle, themeStyle } from "../themeFonts";
 import { homeCss, SHARED_CSS, WIDE } from "./home-css";
@@ -22,12 +21,7 @@ import { Tile } from "./ThemedHome";
 
 type Vars = React.CSSProperties;
 
-export function ThemedJob(props: JobPageProps) {
-  // A link made with tiles on has a page of its own kind (decision 0049).
-  return props.data.about ? <TiledJob {...props} /> : <PickedJob {...props} />;
-}
-
-function PickedJob({ data, startHref = "/start", pageUrl, embedded = false, edit }: JobPageProps) {
+export function ThemedJob({ data, startHref = "/start", pageUrl, embedded = false, edit }: JobPageProps) {
   const Main = embedded ? "div" : "main";
   const { link, displayName, photoUrl, items, base, theme } = data;
   const job = [link.company, link.roleTitle].map((s) => s.trim()).filter(Boolean).join(" · "); // non-breaking space keeps the "·" on the company's line

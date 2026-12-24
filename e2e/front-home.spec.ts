@@ -48,7 +48,14 @@ test("Home says what the drawing says, in its order, and its rows lead where the
   await expect(main.getByRole("link", { name: "Get a free roadmap for the job you want." })).toHaveAttribute("href", /\/roadmap\/new$/);
   await expect(main.getByRole("link", { name: "Universities can give it to every student." })).toHaveAttribute("href", /\/universities$/);
   const asked = ["Will the AI make things up?", "Who can see my projects?", "Is the address really mine?"];
-  expect((await main.locator(".front-qs summary").allTextContents()).map((s) => s.trim())).toEqual(asked);
+  expect((await main.locator(".front-qs summary").allTextContents()).map((s) => s.trim())).toEqual([...asked, "What if I stop paying?"]);
+  await main.getByText("What if I stop paying?").click();
+  await expect(main.getByText("Nothing is deleted. Your exhbt goes back to being private")).toBeVisible();
+  // While nobody can pay, nobody is told about stopping.
+  await page.request.get("/dev/payments?state=closed", { maxRedirects: 0 });
+  await page.goto("/");
+  await expect(main.getByRole("link", { name: "Free to build. See the plans." })).toBeVisible();
+  await expect(main.locator(".front-qs summary")).toHaveText(asked);
 });
 
 // Rem is what a reader's own text size changes, and the page has px of its own beside it.
@@ -63,10 +70,16 @@ for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320
       await expect.poll(() => sideways(page), `${path} sideways`).toBeLessThanOrEqual(0);
       const wrong = await page.evaluate(() => {
         const out: string[] = [];
+        // The box of the words that are drawn: a date's whole day and month is there for a screen reader alone.
         const box = (e: Element) => {
-          const r = document.createRange();
-          r.selectNodeContents(e);
-          return r.getBoundingClientRect();
+          const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), all: DOMRect[] = [];
+          for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+            const r = document.createRange();
+            r.selectNodeContents(n);
+            if (!n.parentElement!.closest(".sr-only")) all.push(...r.getClientRects());
+          }
+          const left = Math.min(...all.map((q) => q.left)), top = Math.min(...all.map((q) => q.top));
+          return new DOMRect(left, top, Math.max(...all.map((q) => q.right)) - left, Math.max(...all.map((q) => q.bottom)) - top);
         };
         // No word of these stands on two lines.
         for (const e of document.querySelectorAll(".front-main :is(h1, h2), .front-alex-name, .front-dates li")) {
@@ -90,7 +103,10 @@ for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320
               for (const b of all.slice(i + 1)) if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4) out.push(`${where} over: ${a.t} / ${b.t}`);
             });
           }
-        for (const b of document.querySelectorAll(".front-main .astryx-button")) if (box(b).left < b.getBoundingClientRect().left || box(b).right > b.getBoundingClientRect().right + 1) out.push(`button: ${b.textContent}`);
+        for (const b of document.querySelectorAll(".front-main .astryx-button")) {
+          const words = box(b), edge = b.getBoundingClientRect();
+          if (words.left < edge.left || words.right > edge.right || words.bottom > edge.bottom) out.push(`button: ${b.textContent}`);
+        }
         return out;
       });
       expect(wrong, path).toEqual([]);

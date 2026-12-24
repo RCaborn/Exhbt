@@ -25,6 +25,8 @@ Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to 
 - **A hand can pull the glass**: a mouse from anywhere on it, a finger on its short bar, the arrow keys, or a press on the file. A finger on the rest of the glass scrolls the page. The script (`hand.ts`) acts only while the glass is away from where the scroll would have it, and the next scroll puts it back. In a browser that can't tie a picture to the scroll, the same script follows the scroll.
 - **With less motion asked for** both pages are whole and the glass only carries the button. A hand can still pull it, with no glide. **With scripts off** the scroll still feeds the page, and the short bar isn't shown. **On paper** the pages are whole and there is no file and no glass.
 - **"Essays too."** is the same strip with an essay in it, and only a hand moves that one. Without a script its page is whole. While graphs are off it isn't there, because today's bars have no graph for dates.
+- **The button on that strip is solid mint**, and `glass-mint` (0043) isn't used for it. The strip lies half over a white sheet, where see-through mint came out pale, and it is the first screen's one action. It is Astryx's own primary button.
+- A hand can't take that glass out of the window or under the header, because the button is on it.
 - The files are pictures of files. Their words are drawn by the stylesheet, so a search engine, a screen reader and find-on-page pass over them.
 
 `/dev/front/top` draws both strips with the graphs on, or off at `?graphs=off`, for the tests.
@@ -35,5 +37,15 @@ Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to 
 - **The looks are radio buttons and a stylesheet**, so they change with no script. Their two graphs are one set of points for every width and every look (`lib/front/cloud.ts`), which the graph engine can't do: it draws a graph for one width and one look.
 - **The ads page is two files**: `new/start` asks for a job, and `new/start/own` takes over while the start's ways in are open (`adsPageAt` in `lib/home-switch.ts`, asked by the middleware). In one file, the page that asks for a job would send the name's script too.
 - **A name typed there goes to the start after the `#` of its address** (`lib/start/given.ts`). A browser never sends that part to a server, so the name isn't in a log, and it lasts when www sends the visitor on to the app's host. Until the button is pressed it is sent nowhere and kept nowhere. The start reads it once, takes it off its address and passes over the question. Answers somebody already had in that browser, or on their account, stay as they were.
+
+**Log in and Create an account have the new header**, over the same forms. The app's layout draws its own header round every page of the app and can't tell which page it is round, so the new frame's stylesheet hides that one while the new frame is there. The new header is inside the page's main part, so "Skip to content" leads to it and not past it. That goes when the old header does.
+
+**Large text.** The pages measure themselves in the reader's own type (`container: front` on `.front-main`), because a media query counts in the browser's 16 pixels whatever the reader set. Under 19rem, a phone with large text, the headings stop growing where their longest word fills the line, the file's name stands over the button, and the names in the winter graph stand over it. Under 62rem on a laptop the essay's dates go down the page as on a phone. `e2e/front-home.spec.ts` looks at twice the size on two phones and a laptop.
+
+**The cloud has two sizes.** Home's first screen has 6,360 of the 12,000 made-up test planets on a laptop, and 2,976 on a phone and everywhere else. The graph engine has two shades for a cloud's groups, so the planets both filters missed came out as if both had found them. On the demo and in the small pages they are left out. In Home's own cloud they are grey.
+
+**The small pages have faces of their own** (`components/front/miniFaces.ts`): seven files of 3 to 5 KB that hold the letters of Alex's name and titles. For universities would otherwise fetch the whole faces of eight looks.
+
+Measured on the development server on 24 Dec, zipped as gzip does: Home's document is 90 KB, Pricing's 78, For universities' 79, the demo's 150, and Log in's 29. For universities fetches 27 KB of small faces and Pricing 10.
 
 When everyone has them, move the new pages to the public addresses and take out the old ones, the switch and the pass.

@@ -2,11 +2,10 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
-import { findingsOf, formatLimits, LIMITS, type Limits, plain, tellsStory, text, withHighlight, type ExhbtDoc, type FlowStep } from "@/lib/exhbt/blocks";
+import { findingsOf, formatLimits, LIMITS, type Limits, plain, text, withHighlight, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { formatOf, type Format } from "@/lib/exhbt/formats";
 import { BLOCK_NAMES, type BlockValue, type BlockValues, type DraftBlock } from "@/lib/exhbt/draft-blocks";
 import { emphasisRuns, unmarked } from "@/lib/exhbt/emphasis";
-import { keepStory } from "@/lib/exhbt/story-keep";
 import { keepStartAndEnd, LEFT_OUT_OF_MATERIAL, MAX_MATERIAL_CHARS } from "@/lib/material";
 import { emphasisRules } from "./exhbt-draft";
 import { draftTargets } from "./draft-targets";
@@ -27,10 +26,8 @@ export const MAX_NOTE_CHARS = 200;
 /**
  * The rules for one rewrite. The counts and characters are the exhbt's layout's limits (decision 0024), and the words
  * are the AI's own targets for that layout (decision 0030); a gallery's title names the work, not a question.
- * `story`: the steps of a project told as a story (decision 0053), whose last step is what was found. The number of steps
- * is held then, because the person's own sentence sits under each (keepStory puts it back).
  */
-const systemFor = (format: Format, story: boolean) => {
+const systemFor = (format: Format) => {
   const L = formatLimits(format);
   const W = draftTargets(format);
   return `You rewrite one part of a "project": a short, checked write-up of a piece of work by a UK student or graduate, read by recruiters in about 30 seconds. A person's projects sit together on one page, which is called their exhbt.
@@ -48,7 +45,7 @@ ${HOUSE_STYLE}
 Limits for the part:
 - title: ${format === "gallery" ? "a plain name for the work, not a question" : 'the question the work set out to answer, as a question ending with "?"'}, at most ${L.titleChars} characters. summary: one sentence on what the work found, at most ${W.summaryWords} words. context: what the work is (e.g. "MSc Finance dissertation"), at most ${L.contextChars} characters, empty if the material doesn't say. whereWhen: where and when it was done (e.g. "University of St Andrews, August 2026"), at most ${L.whereWhenChars} characters, empty if the material doesn't say.
 - gap ${format === "gallery" ? "(the brief under the title): what the person was asked to do, and for whom" : format === "research" ? "(the background under the question): what was known, and what was not" : "(the context line under the question): the problem or question behind the work and who has it, as the material gives it"}, at most ${W.gapWords} words, at most 2 short sentences. gapHighlight: the words in gap that name ${format === "gallery" ? "the ask" : "the gap (what wasn't known or hadn't been tried)"}, copied exactly from gap, or empty.
-- flow (the process): ${L.flow.min} to ${L.flow.max} steps in order, each at most ${L.flow.stepWords} words; "detail" is an optional note of at most ${L.flow.detailWords} words, or null.${story ? ` The last step is what the work found, and may be up to ${L.story.findingWords} words. Keep the same number of steps as now, in the same order: the person's own sentence sits under each.` : ""}
+- flow (the process): ${L.flow.min} to ${L.flow.max} steps in order, each at most ${L.flow.stepWords} words; "detail" is an optional note of at most ${L.flow.detailWords} words, or null.
 - findings: ${L.findings.min} to ${L.findings.max} short bullets, each at most ${W.findingWords} words.
 - skills: up to ${L.skills.max} skills the material shows being used, each at most ${L.skills.wordsEach} words.
 
@@ -111,7 +108,7 @@ export function rewriteRequest(input: RewriteInput) {
     // thinking; a header rewrite reached 71% of the old 2,000.
     max_tokens: 5000,
     output_config: rewriteOutputConfig(input.block),
-    system: systemFor(formatOf(input.doc), input.block === "flow" && tellsStory(input.doc)),
+    system: systemFor(formatOf(input.doc)),
     messages: [
       {
         role: "user" as const,
@@ -126,13 +123,7 @@ export function rewriteRequest(input: RewriteInput) {
   };
 }
 
-/** One part, written again. A rewrite of the steps keeps the person's own sentences and turn on them (decision 0053). */
 export async function rewriteBlock(input: RewriteInput): Promise<RewriteResult> {
-  const result = await rewritten(input);
-  return input.block === "flow" ? { ...result, value: keepStory(input.doc.flow, result.value as FlowStep[]) } : result;
-}
-
-async function rewritten(input: RewriteInput): Promise<RewriteResult> {
   const apiKey = anthropicApiKey();
   if (!apiKey) {
     // Never hand real people placeholder text.

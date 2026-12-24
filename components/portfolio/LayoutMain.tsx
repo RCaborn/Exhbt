@@ -48,22 +48,10 @@ const firstItem = (row: Row): PageItem => {
 };
 
 /** The main column below the context line: the rows of rowsFor(pageItems(doc), format), drawn in order. */
-export function LayoutMain({
-  doc,
-  ctx,
-  items: given,
-  follows = false,
-}: {
-  doc: ExhbtDoc;
-  ctx: PageCtx;
-  /** Some of the page's items, in order, where a story has taken in the others (components/exhbt/Story.tsx). All of them without it. */
-  items?: PageItem[];
-  /** They come after something else in the column, so the first row takes a section's gap. */
-  follows?: boolean;
-}) {
+export function LayoutMain({ doc, ctx }: { doc: ExhbtDoc; ctx: PageCtx }) {
   const f = ctx.format;
   const edit = ctx.edit;
-  const all = given ?? (edit ? pageItems(doc) : readOnlyItems(doc, ctx.imageUrls));
+  const all = edit ? pageItems(doc) : readOnlyItems(doc, ctx.imageUrls);
   // A flowchart with no boxes is not drawn for a visitor (decision 0032), so the rows round it are laid out without it,
   // as a visitor's are; the editor draws it as a row of its own in its place, the "Add a box" placeholder, which nothing
   // pairs with. Taken out, the editing page is the visitor's. A flowchart with boxes, blank ones too, keeps its place in
@@ -221,7 +209,7 @@ export function LayoutMain({
           <Fragment key={keyOf(row)}>
             {flowHere && emptyFlowRow(r === 0)}
             {edit?.insert({ at })}
-            {drawRow(row, r === 0 && !follows)}
+            {drawRow(row, r === 0)}
           </Fragment>
         );
       })}

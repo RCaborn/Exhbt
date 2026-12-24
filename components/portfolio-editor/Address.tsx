@@ -15,7 +15,6 @@ import { usePortfolioData, useRuntime, type PortfolioSheet, type Runtime } from 
  * so a reload does not do it again. Unknown values are ignored and left where they are.
  *
  *   ?open=look|address|job-links|team|links   opens that menu, sheet or popover
- *   ?job=<job link id>                        shows that job link's page: where a new one goes once it is made
  *   ?at=<exhbt id>                            scrolls to that tile and marks it for two seconds; if the
  *                                             exhbt is live, a note at the foot of the window gives its link
  *   ?full=1                                   the Add tile gives the plan's reason in the alert tone
@@ -78,12 +77,6 @@ function act(rt: Runtime, data: PortfolioData, say: (id: string) => void): strin
   else if (step === "publish") open ??= "address";
   else if (step === "projects") whenDrawn(() => root()?.querySelector<HTMLElement>('[data-section="work"], [data-section="featured"]'), (el) => el.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" }));
   if (step === "you" || step === "look" || step === "publish" || step === "projects") done("step");
-
-  const job = q.get("job");
-  if (job && data.jobPages.links.some((l) => l.id === job)) {
-    rt.api.showJob(job);
-    done("job");
-  }
 
   const at = q.get("at");
   if (at) {

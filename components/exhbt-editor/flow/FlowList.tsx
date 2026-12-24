@@ -1,7 +1,6 @@
 "use client";
 
 import "../css/flow.css";
-import "../css/story.css";
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import {
@@ -24,15 +23,12 @@ import {
 import { horizontalListSortingStrategy, SortableContext, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
 import { marksShown, MineMark } from "@/components/exhbt/MineMark";
 import { useReducedMotion } from "@/components/ui/useReducedMotion";
-import { turnAt } from "@/lib/exhbt/story";
 import { useRuntime } from "../context";
 import { FLOW_BOX_STYLE } from "../drag/options";
 import { IssueNote, useFieldIssue } from "../fields/issues";
 import { useStoreInternal } from "../store";
 import { EASE, MOVE_MS } from "./FlowBox";
 import { lineAt, placeAt, within, type Span } from "./geometry";
-import { putTurn, TURN_ID, turnGrip, useStory } from "./Story";
-import { STORY } from "./story-words";
 
 /*
  * The flowchart's list on the editing page (decision 0026, "Dragging"): what MethodFlow's <ol> sits in.
@@ -52,9 +48,6 @@ import { STORY } from "./story-words";
  * were at pick-up, and another place must be nearer by 10px before it takes over, so it cannot flicker.
  * Mouse after 6px, touch after a 150ms press, the keyboard from the grip; every step is said in the
  * editor's one live region. Under reduced motion nothing animates.
- *
- * In a story (decision 0053, Story.tsx) the list is always a column, and the turn is carried the same way, from step to
- * step: it follows the pointer up and down, a line shows the step it would go after, and it never goes after what was found.
  */
 
 type Axis = "row" | "column";
@@ -76,9 +69,6 @@ type Plan = {
   /** Whether the pointer has left the box's own place yet (nothing is said until it has). */
   left: boolean;
 };
-
-/** What a turn's drag knows: the step it is on, the one it would go to, and where the turn would sit after each step it can go to. */
-type TurnPlan = { left?: true; from: number; target: number; spots: Span[]; steps: number[]; keys: string[]; wide: Span };
 
 /** What is drawn while a box is carried. */
 type View = {
@@ -110,9 +100,6 @@ export function FlowList({ children }: { children: ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const plan = useRef<Plan | null>(null);
-  const turnPlan = useRef<TurnPlan | null>(null);
-  const [turnLine, setTurnLine] = useState<View["line"]>(null);
-  const story = useStory();
   const [axis, setAxis] = useState<Axis>("column");
   const [look, setLook] = useState<Element | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -136,15 +123,6 @@ export function FlowList({ children }: { children: ReactNode }) {
   // flowchart's axis, so it never waits for dnd-kit to have measured the boxes (an arrow pressed at once).
   const byKey = useCallback<KeyboardCoordinateGetter>((event, { currentCoordinates }) => {
     const by = NEXT.has(event.code) ? 1 : BACK.has(event.code) ? -1 : 0;
-    const t = turnPlan.current;
-    if (t && by) {
-      event.preventDefault();
-      const cur = t.steps.indexOf(t.target);
-      const to = Math.max(0, Math.min(t.steps.length - 1, cur + by));
-      if (to === cur) return undefined;
-      t.target = t.steps[to]!;
-      return { x: currentCoordinates.x, y: currentCoordinates.y + t.spots[to]!.start - t.spots[cur]!.start };
-    }
     const p = plan.current;
     if (!by || !p) return undefined;
     event.preventDefault();
@@ -164,14 +142,6 @@ export function FlowList({ children }: { children: ReactNode }) {
 
   // The place: from the keys as they were moved, or from the pointer against the boxes as they were at pick-up.
   const detect = useCallback<CollisionDetection>(({ pointerCoordinates, collisionRect }) => {
-    const t = turnPlan.current;
-    if (t) {
-      if (pointerCoordinates) {
-        const at = placeAt(t.spots, pointerCoordinates.y + window.scrollY, t.steps.indexOf(t.target));
-        t.target = t.steps[at ?? t.steps.indexOf(t.target)]!;
-      }
-      return [{ id: t.keys[t.target]! }];
-    }
     const p = plan.current;
     if (!p) return [];
     if (p.mode === "pointer") {
@@ -197,67 +167,7 @@ export function FlowList({ children }: { children: ReactNode }) {
   const boxesNow = (list: readonly string[]) =>
     list.map((k) => wrap.current?.querySelector<HTMLElement>(`[data-flow-step="${CSS.escape(k)}"]`) ?? null);
 
-  /** The turn picked up. False when the thing picked up is a box. */
-  function turnStart(id: unknown): boolean {
-    if (id !== TURN_ID) return false;
-    const { flow } = store.get();
-    const from = turnAt(flow);
-    const list = [...store.flowKeys()];
-    const lis = boxesNow(list);
-    const piece = wrap.current?.querySelector(".xe-turn[data-dragging], .xe-turn[data-turn]")?.getBoundingClientRect();
-    if (from < 0 || !piece || lis.some((li) => !li)) return true;
-    // Every step but what was found, and none that has a turn of its own.
-    const steps = flow.flatMap((s, i) => (i === from || (i < flow.length - 1 && !s.turn) ? [i] : []));
-    const spots = steps.map((i) => {
-      const box = lis[i]!.querySelector(":scope > .xp-flow-box")!.getBoundingClientRect();
-      const end = box.bottom + window.scrollY - (i === from ? piece.height : 0);
-      return { start: end, end: end + piece.height };
-    });
-    turnPlan.current = { from, target: from, spots, steps, keys: list, wide: { start: piece.left + window.scrollX, end: piece.right + window.scrollX } };
-    const l = layer.current?.getBoundingClientRect();
-    origin.current = { x: (l?.left ?? 0) + window.scrollX, y: (l?.top ?? 0) + window.scrollY };
-    uiApi.say("Picked up the turn.");
-    return true;
-  }
-
-  function turnOver(): boolean {
-    const t = turnPlan.current;
-    if (!t) return false;
-    const spot = t.spots[t.steps.indexOf(t.target)]!;
-    setTurnLine(t.target === t.from ? null : { x: t.wide.start - origin.current.x, y: spot.start - LINE / 2 - origin.current.y, w: t.wide.end - t.wide.start, h: LINE });
-    // Over its own place at the start, "Picked up the turn" is still being said (a box does the same).
-    if (!t.left && t.target === t.from) return true;
-    t.left = true;
-    uiApi.say(`The turn would go after box ${t.target + 1}.`);
-    return true;
-  }
-
-  /** The turn let go, or put back: it goes from where it was drawn to its place, as a box does. */
-  function turnEnd(drop: boolean): boolean {
-    const t = turnPlan.current;
-    if (!t) return false;
-    turnPlan.current = null;
-    const piece = () => wrap.current?.querySelector<HTMLElement>(".xe-turn[data-turn]");
-    const was = piece()?.getBoundingClientRect();
-    let moved = false;
-    flushSync(() => {
-      setTurnLine(null);
-      if (drop) moved = putTurn(store, t.from, t.target);
-    });
-    uiApi.say(moved ? STORY.turnAfter(t.target + 1) : drop ? "Turn dropped where it was." : "Moving the turn cancelled. It's back where it was.");
-    // A frame later the drag has let go of it, so this is its place.
-    requestAnimationFrame(() => {
-      turnGrip()?.focus({ preventScroll: true });
-      const el = piece();
-      const now = el?.getBoundingClientRect();
-      if (!el || !was || !now || reducedNow() || Math.abs(was.top - now.top) < 0.5) return;
-      el.animate([{ transform: `translateY(${was.top - now.top}px)` }, { transform: "translateY(0px)" }], { duration: MOVE_MS, easing: EASE });
-    });
-    return true;
-  }
-
   function onDragStart({ active, activatorEvent }: DragStartEvent) {
-    if (turnStart(active.id)) return;
     const list = [...store.flowKeys()];
     const key = String(active.id);
     const from = list.indexOf(key);
@@ -288,7 +198,6 @@ export function FlowList({ children }: { children: ReactNode }) {
   }
 
   function onDragOver({ over }: DragOverEvent) {
-    if (turnOver()) return;
     const p = plan.current;
     if (!p) return;
     const to = over ? p.keys.indexOf(String(over.id)) : null;
@@ -333,7 +242,6 @@ export function FlowList({ children }: { children: ReactNode }) {
   }
 
   function onDragEnd({ over }: DragEndEvent) {
-    if (turnEnd(true)) return;
     const p = plan.current;
     plan.current = null;
     if (!p) return setView(null);
@@ -354,7 +262,6 @@ export function FlowList({ children }: { children: ReactNode }) {
   }
 
   function onDragCancel() {
-    if (turnEnd(false)) return;
     const p = plan.current;
     plan.current = null;
     if (p && style === "slide") settle(p, () => setView(null));
@@ -376,8 +283,6 @@ export function FlowList({ children }: { children: ReactNode }) {
       data-path="flow"
       tabIndex={-1}
       data-axis={axis}
-      data-story={story || undefined}
-      data-turn-drag={turnLine ? "" : undefined}
       data-flow-style={style}
       data-flow-drag={view?.mode}
       data-invalid={issue ? "" : undefined}
@@ -399,7 +304,6 @@ export function FlowList({ children }: { children: ReactNode }) {
         {look &&
           createPortal(
             <div ref={layer} className="xe-flow-layer" data-edit-only aria-hidden>
-              {turnLine && <div data-flow-line className="xe-flow-line" style={{ left: turnLine.x, top: turnLine.y, width: turnLine.w, height: turnLine.h }} />}
               {line && <div data-flow-line className="xe-flow-line" style={{ left: line.x, top: line.y, width: line.w, height: line.h }} />}
               {/* Line style only: in slide style the box itself is carried (an overlay, even an empty one, would hold it in place). */}
               {style === "line" && (

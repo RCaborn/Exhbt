@@ -1,21 +1,20 @@
 import type { CSSProperties, ReactNode } from "react";
-import { graphPairs, graphVars, plated } from "@/lib/graph-vars";
+import { graphPairs, graphVars } from "@/lib/graph-vars";
 import { DEFAULT_THEME, type PortfolioTheme } from "@/lib/portfolio-themes";
 import { CSS } from "./css";
 import type { Layer } from "./draw";
-import { drawGraph, drawLine, drawStep } from "./drawn";
+import { drawGraph, drawStep } from "./drawn";
 import { GraphFeel } from "./GraphFeel";
-import { Meet } from "./Meet";
 
 /** A recipe and its rows as they are stored. Both are checked again before anything is drawn. */
 type Source = { recipe: unknown; rows?: unknown; theme?: PortfolioTheme };
 
 /** The variables, and the stylesheet once a page however many graphs it has. */
-function Box({ theme, small, line, children }: { theme: PortfolioTheme; small?: boolean; line?: boolean; children: ReactNode }) {
+function Box({ theme, small, children }: { theme: PortfolioTheme; small?: boolean; children: ReactNode }) {
   const { more, paper } = graphPairs(theme);
   const vars = { ...graphVars(theme), "--g-strong-more": more.strong, "--g-soft-more": more.soft, "--g-strong-paper": paper.strong, "--g-soft-paper": paper.soft } as CSSProperties;
   return (
-    <div className="graph" data-small={small || undefined} data-line={line || undefined} data-plate={(line && plated(theme)) || undefined} style={vars}>
+    <div className="graph" data-small={small || undefined} style={vars}>
       <style href="exhbt-graph" precedence="medium">
         {CSS}
       </style>
@@ -38,27 +37,6 @@ export function Graph({ recipe, rows, theme = DEFAULT_THEME, fallback = null }: 
       <GraphFeel key={drawn.id} graph={drawn.graph}>
         <div dangerouslySetInnerHTML={{ __html: drawn.html }} />
       </GraphFeel>
-    </Box>
-  );
-}
-
-/**
- * The graph at the end of a project's line of steps (decision 0053): the drawing alone, with the line coming into it.
- * `after` is given the rest of the figure (its title, how it was tested, the numbers) and puts it behind a press. The
- * line itself is drawn by components/exhbt/story-css.ts, so this goes inside a StoryLine. Null when the recipe doesn't
- * agree with its rows.
- */
-export function LineGraph({ recipe, rows, theme = DEFAULT_THEME, after }: Source & { after?: (foot: ReactNode) => ReactNode }) {
-  const drawn = drawLine(recipe, rows, theme);
-  if (!drawn) return null;
-  return (
-    <Box theme={theme} line>
-      <Meet marked={drawn.meets ? drawn.marked : null}>
-        <GraphFeel key={drawn.id} graph={drawn.graph}>
-          <div dangerouslySetInnerHTML={{ __html: drawn.plot }} />
-          {after?.(<div dangerouslySetInnerHTML={{ __html: drawn.foot }} />)}
-        </GraphFeel>
-      </Meet>
     </Box>
   );
 }

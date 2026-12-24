@@ -23,9 +23,8 @@ import { forgetUnsaved, forgetUnsavedJobs, keepUnsaved, keepUnsavedJobs, type Ke
 import { watchLeaving } from "./leaving";
 import { Notices } from "./Notices";
 import { behind, FRESH_MS, hasPending, marginLeft, noteEditor, noteSaved, noteSavedAt, noteSending, registerSender, settledSaves } from "./pending";
-import { jobDraftsOf, jobsProblemOf, picksToSend, sameAsStored } from "./jobs/drafts";
+import { jobDraftsOf, jobsProblemOf, sameAsStored } from "./jobs/drafts";
 import { Workspace } from "./jobs/Workspace";
-import { useTileRows } from "./tiles/rows";
 import { JobCanvas } from "./jobs/JobCanvas";
 import {
   DataContext,
@@ -35,7 +34,6 @@ import {
   useRuntime,
   type PortfolioEditorApi,
   type Going,
-  type JobDraft,
   type JobDrafts,
   type PortfolioUi,
   type Runtime,
@@ -159,12 +157,10 @@ type Visit = {
 };
 
 function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts): Visit {
-  const host: Host = { change: () => {}, changeJobs: () => {}, retry: () => {}, navigating: (to) => navigating(to), picksOf: (id, d) => picksOf(id, d) };
+  const host: Host = { change: () => {}, changeJobs: () => {}, retry: () => {}, navigating: (to) => navigating(to) };
   const rt = createRuntime(loaded, host, loadedJobs);
   /** What the server has said it has, for this visit alone (pending.ts's notes are the document's, and a later visit's). */
   let confirmed = loaded;
-  /** Whether this visit knows of a wall on the page: one it loaded or has sent, until the server says it is gone. */
-  let hung = Boolean(loaded.arrangement.hang);
   /** Set once the editor has been taken off the page: from then on its state cannot change. */
   let gone = false;
   /** Set just after that, once the work of that moment is done (useBuilder's own send as the editor goes): see `save`. */
@@ -263,18 +259,13 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
           error: "The save was told to fail (?save=fail, development only).",
         };
       onItsWay++;
-      const { hang, ...rest } = state.arrangement;
-      if (hang) hung = true;
-      // "None" takes a wall away, which is Undo's to say. A tab that never had one leaves out what it doesn't know: the
-      // person's first project may have been hung since (lib/tiles/first-hang.ts).
-      const r = await savePortfolioAction(hang === null && !hung ? { ...state, arrangement: rest } : state).finally(() => {
+      const r = await savePortfolioAction(state).finally(() => {
         onItsWay--;
       });
       if (!r.ok) return { ok: false, error: r.error };
       // The server has it, as of its own clock: noted for the crash fallback and for the gate (pending.ts).
       noteSaved(state, r.savedAt);
       confirmed = state;
-      if (hang === null) hung = false;
       return { ok: true, note: r.note };
     } catch (e) {
       // Anything else is thrown on to useBuilder, which says the server could not be reached.
@@ -340,14 +331,6 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
 
   /** What the server has said it has of each job link's page, for this visit. */
   let jobsConfirmed = loadedJobs;
-  /** Each job link's draft as it was last sent, until the server says it has it: an answer that never came may still have been stored. */
-  const jobsSent = new Map<string, JobDraft>();
-  /** A draft's picks as this visit sends them (picksToSend). */
-  const picksOf = (id: string, d: JobDraft) => {
-    const picks = picksToSend(d, jobsConfirmed[id], jobsSent.get(id));
-    jobsSent.set(id, d);
-    return picks;
-  };
   /** Job links the server said are not there to save to (deleted since the page was loaded): never sent again. */
   const goneJobs = new Set<string>();
   /** Each job link's draft the server has not said it has. */
@@ -393,7 +376,7 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
       try {
         if (devParam("save") === "stale")
           throw Object.assign(new Error('Server Action "dev" was not found on the server. (?save=stale, development only)'), { name: "UnrecognizedActionError" });
-        r = await saveJobLinkPage(id, { picks: picksOf(id, d), intro: d.intro });
+        r = await saveJobLinkPage(id, { picks: d.picks, intro: d.intro });
       } catch (e) {
         if (!isStale(e)) throw e;
         console.error("The server has no such action: this page is older than the site.", e);
@@ -418,7 +401,6 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
       // The server's time of it, for the gate: after the browser's Back, data loaded before it is asked for again.
       noteSavedAt(r.savedAt);
       jobsConfirmed = { ...jobsConfirmed, [id]: d };
-      if (jobsSent.get(id) === d) jobsSent.delete(id);
     }
     return refused === null ? { ok: true } : { ok: false, error: refused };
   }
@@ -659,10 +641,9 @@ export function PortfolioEditor({
   // what the server has not said it has (leaving.ts).
   useEffect(() => watchLeaving(rt, visit.owner, visit.keepJobs), [rt, visit]);
 
-  const drawn = useTileRows(data);
   return (
     <RuntimeContext value={rt}>
-      <DataContext value={drawn}>
+      <DataContext value={data}>
         <Shell ready={ready} team={team} jobLinks={jobLinks} />
       </DataContext>
     </RuntimeContext>

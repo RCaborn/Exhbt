@@ -23,12 +23,6 @@ export function useArranged(): Arranged {
   return useMemo(() => arrangedOf({ order, hidden, featured, sections: hasBand ? ["featured"] : [] }, projects, plan.isPublic), [order, hidden, featured, hasBand, projects, plan.isPublic]);
 }
 
-/** Whether the page is a wall of tiles (decision 0050): something is hung, in a look that hangs tiles. */
-export function useWall(): boolean {
-  const hung = usePortfolioState((s) => Boolean(s.arrangement.hang));
-  return Boolean(useShownLook().parts) && hung;
-}
-
 /** How the look draws the work: "cards", or rows ("list", "index"). */
 export function useWorkTreatment(): "cards" | "list" | "index" {
   return useShownLook().treatment.work;

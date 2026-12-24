@@ -2,7 +2,6 @@ import { z } from "zod/v4";
 import { AimSchema, storedAim } from "./aim";
 import { normaliseLinkedin } from "./cv-contact";
 import { safeHref } from "./exhbt/blocks";
-import { hangFor, readHang, type Hang } from "./tiles/hang";
 
 /**
  * How a person has arranged their portfolio's at-a-glance page (docs/decisions/0014).
@@ -18,8 +17,6 @@ import { hangFor, readHang, type Hang } from "./tiles/hang";
  *           is in `slots`; removing it deletes its words.
  *   header  the two bits of the top band a person can switch off.
  *   aim     the job or industry they want (lib/aim.ts). Private: `publicLayout` takes it off, and no public page reads it.
- *   hang    each project's size and what its tile shows (lib/tiles/hang.ts, decision 0050). A visitor's page gets the
- *           projects it shows and no others (`publicLayout`).
  *
  * A missing, old or damaged value gives today's page: every project in order, no extra tiles, the
  * skills strip and the LinkedIn button showing (`normaliseLayout`).
@@ -157,33 +154,24 @@ export type HeaderBits = z.infer<typeof HeaderBitsSchema>;
 /** At most this many slots: every exhbt a plan allows, plus each extra tile, with room to spare. */
 const MAX_SLOTS = 40;
 
-/** A hang as it is sent and stored: read, never refused, so a size this code doesn't know costs no one their save (readHang). */
-export const HangSchema = z.custom<Hang>((v) => typeof v === "object" && v !== null && !Array.isArray(v)).transform((v) => readHang(v)!);
-
 export const PortfolioLayoutSchema = z.object({
   v: z.literal(1),
   slots: z.array(z.string()).max(MAX_SLOTS),
   tiles: TilesSchema,
   header: HeaderBitsSchema,
   aim: AimSchema.optional(),
-  hang: HangSchema.optional(),
 });
 export type PortfolioLayout = z.infer<typeof PortfolioLayoutSchema>;
 
-/**
- * The layout without the aim: what every page but the owner's builder reads. The type refuses a layout that still has it.
- * Its hang comes along only for the projects in `shown`, the ones a visitor can see on the page; with none given, not at all.
- */
+/** The layout without the aim: what every page but the owner's builder reads. The type refuses a layout that still has it. */
 export type PublicLayout = Omit<PortfolioLayout, "aim"> & { aim?: never };
-export function publicLayout(layout: PortfolioLayout, shown?: Iterable<string>): PublicLayout {
-  const { v, slots, tiles, header, hang } = layout;
-  return { v, slots, tiles, header, ...(hang && shown ? { hang: hangFor(hang, shown) } : {}) };
+export function publicLayout(layout: PortfolioLayout): PublicLayout {
+  const { v, slots, tiles, header } = layout;
+  return { v, slots, tiles, header };
 }
 
 /** The layout to store with this aim; "" stores none. */
 export const withAim = (layout: PublicLayout, aim: string): PortfolioLayout => (aim ? { ...layout, aim } : layout);
-/** The layout to store with this hang; undefined stores none. */
-export const withHang = (layout: PortfolioLayout, hang: Hang | undefined): PortfolioLayout => (hang ? { ...layout, hang } : layout);
 
 export const DEFAULT_HEADER: HeaderBits = { skills: true, linkedin: true };
 export const DEFAULT_LAYOUT: PublicLayout = { v: 1, slots: [], tiles: {}, header: DEFAULT_HEADER };
@@ -213,14 +201,12 @@ export function normaliseLayout(raw: unknown): PortfolioLayout {
   }
   const h = isObject(raw.header) ? raw.header : {};
   const aim = storedAim(raw.aim);
-  const hang = readHang(raw.hang);
   return {
     v: 1,
     slots,
     tiles,
     header: { skills: h.skills !== false, linkedin: h.linkedin !== false },
     ...(aim ? { aim } : {}),
-    ...(hang ? { hang } : {}),
   };
 }
 

@@ -63,9 +63,6 @@ function wordsBox(el: HTMLElement): Box | null {
 
 const overlap = (a: Box, b: Box) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
 
-/** The editor's own parts, whose words aren't the section's. A story's sentences and turn are (flow/Story.tsx). */
-const NO_WORDS = '[data-edit-only]:not([data-edit-only="story"])';
-
 /**
  * A section's own words (a graph's title, legend, labels and values among them), where they are drawn: its toolbar never lies
  * over them. Word by word: a space at the end of a wrapped line hangs past the edge of its box (the fields keep their spaces),
@@ -77,7 +74,7 @@ function ownWords(frame: HTMLElement): Box[] {
   const range = document.createRange();
   for (let t = walker.nextNode(); t; t = walker.nextNode()) {
     const text = t.textContent ?? "";
-    if (!text.trim() || t.parentElement?.closest(`.xe-tools, .sr-only, [hidden], ${NO_WORDS}`)) continue;
+    if (!text.trim() || t.parentElement?.closest(".xe-tools, .sr-only, [hidden], [data-edit-only]")) continue;
     for (const word of text.matchAll(/\S+/g)) {
       range.setStart(t, word.index);
       range.setEnd(t, word.index + word[0].length);
@@ -86,7 +83,7 @@ function ownWords(frame: HTMLElement): Box[] {
   }
   // A text box keeps its words out of the page's text (a flowchart box's step, a link's description).
   for (const el of frame.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>(TEXT_BOXES)) {
-    if (el.closest(`.xe-tools, [hidden], ${NO_WORDS}`) || !el.getClientRects().length) continue;
+    if (el.closest(".xe-tools, [hidden], [data-edit-only]") || !el.getClientRects().length) continue;
     const b = boxWords(el);
     if (b) out.push(b);
   }

@@ -68,9 +68,9 @@ export type GraphOnPage =
     }
   | { kind: "chart"; chart: Chart };
 
-/** A rows file, for a graph on a page or on a tile (lib/tiles/load.ts). Files read lately are kept, newest last. A rows file is never changed, so what was read stays true. At 128 KB each at most, about 5 MB. */
+/** Rows files read lately, newest last. A rows file is never changed, so what was read stays true. At 128 KB each at most, about 5 MB. */
 const rowsRead = new Map<string, PlotData>();
-export async function rowsIn(file: string, exhbt: { id: string; userId: string }): Promise<PlotData | null> {
+async function rowsIn(file: string, exhbt: { id: string; userId: string }): Promise<PlotData | null> {
   const key = `${exhbt.userId} ${exhbt.id} ${file}`, rows = rowsRead.get(key) ?? (await getStore().getGraphRows(file, exhbt.userId, exhbt.id));
   if (!rows) return null;
   rowsRead.delete(key);

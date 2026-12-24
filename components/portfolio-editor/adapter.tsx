@@ -3,7 +3,6 @@
 import { isValidElement, memo, useMemo, type ReactNode } from "react";
 import type { HomeEdit, HomeSectionSlot, HomeTileSlot } from "@/components/portfolio/home-ctx";
 import { featuredOf, workProjects, type HomeProps } from "@/components/portfolio/PortfolioHome";
-import type { WallEdit } from "@/components/portfolio/tiles/tile-ctx";
 import type { SectionKey } from "@/lib/portfolio-layout";
 import { ParasField } from "./fields/ParasField";
 import { TextField } from "./fields/TextField";
@@ -13,7 +12,6 @@ import { PhotoButton } from "./sheets/PhotoButton";
 import { LineTools } from "./tiles/LineTools";
 import { OwnerParts } from "./tiles/OwnerParts";
 import { TileFrame } from "./tiles/TileFrame";
-import { WallTile } from "./tiles/WallTile";
 import { PartTools } from "./tools/PartTools";
 
 /*
@@ -45,8 +43,6 @@ function sameSection(key: SectionKey, a: SectionProps, b: SectionProps): boolean
     switch (k) {
       // Only Get in touch draws the person: their links.
       case "person":
-        // And the work reads how it is hung.
-        if ((key === "featured" || key === "work") && a.person.hang !== b.person.hang) return false;
         if (key !== "contact" || sameLinks(a.person.links, b.person.links)) continue;
         return false;
       case "tiles":
@@ -58,17 +54,8 @@ function sameSection(key: SectionKey, a: SectionProps, b: SectionProps): boolean
         return false;
       case "projects":
       case "featuredId":
-        // A wall has every project in it, whichever of the two sections it stands in the place of.
-        if (a.person.hang && (key === "featured" || key === "work")) {
-          if (sameList(a.projects, b.projects)) continue;
-          return false;
-        }
         if (key === "featured" && featuredOf(a) === featuredOf(b)) continue;
         if (key === "work" && sameList(workProjects(a), workProjects(b))) continue;
-        if (key !== "featured" && key !== "work") continue;
-        return false;
-      // What a wall's tiles are drawn from.
-      case "wall":
         if (key !== "featured" && key !== "work") continue;
         return false;
       default:
@@ -127,15 +114,6 @@ function TileSlot({ node, ...s }: HomeTileSlot & { node: ReactNode }): ReactNode
   return <TileFrame {...s}>{node}</TileFrame>;
 }
 
-/** A tile of the wall the page is hung as (decision 0050): what is sized, moved and pulled. */
-const WALL: Pick<WallEdit, "tile"> = {
-  tile: (s, node) => (
-    <WallTile key={s.id} page={null} slot={s}>
-      {node}
-    </WallTile>
-  ),
-};
-
 /** The face with its button. Every hero draws exactly one, so its renders are the hero's. */
 function HeroPhoto({ face }: { face: ReactNode }): ReactNode {
   useRenderCount("hero");
@@ -144,7 +122,7 @@ function HeroPhoto({ face }: { face: ReactNode }): ReactNode {
 
 /** The adapter: one stable object for the editor's life. */
 export function useAdapter(): HomeEdit {
-  return useMemo<HomeEdit & { wall: typeof WALL }>(
+  return useMemo<HomeEdit>(
     () => ({
       text: (s) => <TextField {...s} />,
       paras: (s) => <ParasField {...s} />,
@@ -154,7 +132,6 @@ export function useAdapter(): HomeEdit {
       lineTools: (s) => <LineTools {...s} />,
       owner: (where) => <OwnerParts where={where} />,
       tools: (where) => <PartTools where={where} />,
-      wall: WALL,
     }),
     [],
   );

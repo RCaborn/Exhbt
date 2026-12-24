@@ -24,7 +24,6 @@ import { docTooLong } from "@/lib/graph-recipe";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { startPageOnNew } from "@/lib/themes-here-server";
-import { hangFirst } from "@/lib/tiles/first-hang";
 import { deleteExhbtWithFiles } from "@/lib/uploads";
 
 /**
@@ -97,7 +96,6 @@ export async function createFromScratch(form: FormData) {
     await store.deleteExhbt(id, user.id);
     redirect("/exhbts?full=1");
   }
-  await hangFirst(user.id, id);
   revalidatePath("/portfolio");
   redirect(`/exhbts/${id}/edit`);
 }
@@ -144,7 +142,6 @@ export async function createFromIdea(roadmapId: string, ideaId: string) {
   if (!canCreateExhbt(await getPlan(user.id), before).ok) redirect(back);
   await startPageOnNew(user.id);
   const id = await store.createExhbt(user.id, docFromIdea(idea));
-  await hangFirst(user.id, id);
   revalidatePath("/portfolio");
   redirect(await ideaLanding(user, id, before.length === 0));
 }
@@ -163,7 +160,6 @@ export async function createFromSavedIdea(savedId: string) {
   if (!canCreateExhbt(await getPlan(user.id), before).ok) redirect(back);
   await startPageOnNew(user.id);
   const id = await store.createExhbt(user.id, docFromIdea(idea));
-  await hangFirst(user.id, id);
   revalidatePath("/portfolio");
   redirect(await ideaLanding(user, id, before.length === 0));
 }
