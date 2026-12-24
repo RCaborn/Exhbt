@@ -157,7 +157,7 @@ export function names(s: Scene, g: Graph) {
   if (zero !== undefined && F.side) upright(s, "ground", zero, F.top, F.foot, "gx-axis"); else if (zero !== undefined) s.line("ground", pts.map((p) => `M${r1(zero)} ${r1(p[1] - 7)}V${r1(p[1] + 7)}`).join(""), "gx-axis");
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, limits.length ? "gx-guide" : "gx-mean");
   s.h = Math.max(s.h, F.foot + 4, under1); if (words && !(on >= 0 && rows.includes(on))) under(s, words);
-  s.hits = { x: pts.map((q) => q[0]), y: pts.map((q) => q[1]), shade: seen.map((q) => (hot.has(q.i) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot.has(seen[j]!.i)), read: (j) => ({ title: g.print(yn, seen[j]!.i), rows: [{ text: called(seen[j]!.i) }] }) };
+  s.hits = { x: pts.map((q) => q[0]), y: pts.map((q) => q[1]), shade: seen.map((q) => (hot.has(q.i) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot.has(seen[j]!.i)), read: (j) => ({ title: g.typed(yn, seen[j]!.i), rows: [{ text: called(seen[j]!.i) }] }) };
 }
 
 /** "Gave back 77% of its energy", "halved", "twice as long": a title that gives one number as a share of the other is only seen on a scale that starts at nothing. */
@@ -219,7 +219,7 @@ export function pair(s: Scene, g: Graph) {
   if (F.x.lo < 0 && F.x.hi > 0) upright(s, "ground", x(0), F.top, F.foot, "gx-axis");
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, "gx-guide");
   s.h = Math.max(s.h, F.foot + 4, under1); if (words && (on === undefined || noteAt === null || !rows.includes(on))) under(s, words);
-  const H = P.flatMap((p) => [...(p.a ? [{ i: p.i, p: p.a, t: p.i < 0 ? as(avg![0]) : g.print(an, p.i), w: wa, sh: "soft" as Shade }] : []), ...(p.b ? [{ i: p.i, p: p.b, t: p.i < 0 ? as(avg![1]) : g.print(bn, p.i), w: wb, sh: "strong" as Shade }] : [])]);
+  const H = P.flatMap((p) => [...(p.a ? [{ i: p.i, p: p.a, t: p.i < 0 ? as(avg![0]) : g.typed(an, p.i), w: wa, sh: "soft" as Shade }] : []), ...(p.b ? [{ i: p.i, p: p.b, t: p.i < 0 ? as(avg![1]) : g.typed(bn, p.i), w: wb, sh: "strong" as Shade }] : [])]);
   s.hits = { x: H.map((h) => h.p[0]), y: H.map((h) => h.p[1]), shade: H.map((h) => h.sh), steps: walk(H.length, (j) => strong(H[j]!.i)), read: (j) => ({ title: H[j]!.t, rows: [{ shade: H[j]!.sh, text: `${called(H[j]!.i)}, ${H[j]!.w.charAt(0).toLowerCase()}${H[j]!.w.slice(1)}` }] }) };
 }
 /** "Wait before" and "Wait after" become "Before" and "After" beside their dots: the shared words are in the title or the scale. */

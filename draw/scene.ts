@@ -176,6 +176,10 @@ export class Graph {
     const t = c.say?.[i]?.trim() || number(v / 10 ** (c.dp ?? 0), c.dp ?? 0);
     return said(this.drops && this.r.y.includes(name) ? t.replace(/^([<>~\u2264\u2265]?\s?)[\u2212-]/, "$1") : t, bare ? undefined : c.unit);
   }
+  /** The whole cell as it was typed, "21.4 ± 1.2 cm", where the picture prints only its first number: for a pressed mark and the hidden table. A number somebody has changed since has no spread. */
+  typed(name: string, i: number): string {
+    const c = this.col(name), t = c?.typed?.[i], v = c?.v?.[i], n = Number(/\d[\d,]*(?:\.\d+)?|\.\d+/.exec(t ?? "")?.[0].replace(/,/g, "")); return t && v !== null && v !== undefined && Math.abs(Math.abs(v) / 10 ** (c!.dp ?? 0) - n) < 1e-9 * Math.max(1, n) ? said(t.replace(/^-/, "\u2212").replace(/\+\s?\/?\s?[-\u2212\u2013]/, "\u00b1"), c!.unit) : this.print(name, i);
+  }
   /** The limit in words: its name, with its number unless the name gives it: "Design strength 40", "Formula angle 45, nearest setting", "Accepted value of g, 9.81", "Design strength (28 day) 40". */
   limit(): string {
     const d = this.r.guide, v = d?.kind === "level" ? this.value(d.at) : undefined; if (!d || !v) return d?.name ?? "";

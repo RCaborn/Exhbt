@@ -210,7 +210,7 @@ function shareTable(G: Graph, cap: string, data: PlotData): string {
 }
 function smallTable(G: Graph, cap: string): string {
   const r = G.r, by = G.col(r.by), x = r.x ? G.val(r.x) : [], line = (q: string[]) => `<tr><th scope="row">${esc(q[0]!)}</th>${q.slice(1).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`, page = (heads: string[], rows: string[][]) => `<table>${cap}<thead><tr>${heads.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(line).join("")}</tbody></table>`;
-  const cell = (n: string, i: number) => { const c = G.col(n)!; return asYears(c, c.v ?? []) && c.v?.[i] != null ? String(c.v[i]) : G.print(n, i); };
+  const cell = (n: string, i: number) => { const c = G.col(n)!; return asYears(c, c.v ?? []) && c.v?.[i] != null ? String(c.v[i]) : G.typed(n, i); };
   if (r.small === "run" && by?.levels) {
     const at = [...new Set(x.filter((v) => v !== null))].sort((a, b) => a! - b!);
     return page([G.name(r.by!), ...at.map((v) => cell(r.x!, x.indexOf(v)))], by.levels.map((l, k) => [G.called(l, r.by), ...at.map((v) => { const i = x.findIndex((q, j) => q === v && by.v![j] === k); return i < 0 ? "" : cell(r.y[0]!, i); })]));

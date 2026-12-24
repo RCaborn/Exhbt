@@ -96,6 +96,8 @@ export type Cell = {
   dp: number;
   /** As the source writes it, trimmed: "(1.8)", "600+", "<0.1", "£1,665". */
   text: string;
+  /** All of it, where the picture prints only its first number: "21.4 ± 1.2". The press and the hidden table have it. */
+  typed?: string;
   /** "600+" stands at 600 and prints as 600+; "<0.1" stands at 0.1 and prints as <0.1. */
   bound?: "+" | "<" | ">" | "~";
   place?: Place;

@@ -20,7 +20,13 @@ const SIZED: Record<string, [string, number]> = book({
   ml: ["volume", 0.001], mL: ["volume", 0.001], l: ["volume", 1], L: ["volume", 1],
   Wh: ["energy", 1], kWh: ["energy", 1000], MWh: ["energy", 1e6], GWh: ["energy", 1e9], J: ["work", 1], kJ: ["work", 1000], W: ["power", 1], kW: ["power", 1000], MW: ["power", 1e6],
   mA: ["current", 0.001], A: ["current", 1], mV: ["volts", 0.001], V: ["volts", 1],
+  KB: ["bytes", 1e3], MB: ["bytes", 1e6], GB: ["bytes", 1e9], TB: ["bytes", 1e12],
 });
+/** Thousands, millions and billions of whatever is counted, as letters after a number. "K" is kelvin until something beside it says it isn't, and "k" is a thousand for certain. */
+const SIZES: Record<string, number> = book({ k: 1e3, K: 1e3, M: 1e6, bn: 1e9 });
+export const sizeOf = (u?: string): number | undefined => (u ? SIZES[u] : undefined);
+/** "M" for "M" and "million", "bn" for "B", "bn" and "billion", "K" for "K" and "thousand". */
+export const sizeIn = (word: string): string | undefined => (/^(?:M|millions?)$/.test(word) ? "M" : /^(?:B|bn|billions?)$/i.test(word) && word !== "b" ? "bn" : /^(?:K|thousands?)$/.test(word) ? "K" : undefined);
 const PLAIN = ["%", "°C", "°", "deg", "degC", "K", "ppm", "ppb", "Hz", "kHz", "MHz", "Pa", "m/s", "m/s2", "km/h", "mph", "kg/m3", "g/cm3", "mol", "mM", "bpm", "dB", "$", "€", "£/hr", "GBP/hr", "kcal", "ml/kg/min", "mg/l", "mg/L", "g/l", "g/L", "lux", "wpm", "mmHg", "hPa", "°F", "rpm", "Nm", "s2/m", "s2", "m2", "m3", "mm2", "cm2", "cm3", "km2"];
 const KNOWN = new Set([...Object.keys(SIZED), ...PLAIN]);
 /** One letter is a unit only where a unit is written: in brackets, after a slash, or right after a number. */
@@ -49,6 +55,7 @@ export function unitFactor(from: string | undefined, to: string | undefined): nu
   if (!from || !to) return null;
   const a = normaliseUnit(from), b = normaliseUnit(to);
   if (a === b) return 1;
+  if (SIZES[a] && SIZES[b]) return SIZES[a]! / SIZES[b]!;
   const x = SIZED[a], y = SIZED[b];
   return x && y && x[0] === y[0] ? x[1] / y[1] : null;
 }
@@ -102,10 +109,24 @@ export type Cell = { v: number; dp: number; unit?: string; /** Words stuck to th
 const LOSS = /^([£$€])?\s*\(\s*([£$€])?\s*(\d{1,3}(?:,\d{3})+|\d+|(?=\.\d))(\.\d+)?\s*(%|k|m|bn)?\s*\)\s*(%|k|m|bn)?$/i;
 export const inBrackets = (s: string) => LOSS.test(s.trim());
 
+export const DOWNS = "\u25bc\u25be\u25bd\u2193\u2b07\u21e9";
+const NUM = "(?:[£$€]\\s?)?(?:\\d{1,3}(?:,\\d{3})+|\\d+)?(?:\\.\\d+)?(?<=\\d)", UNIT = "\\s?[A-Za-zµ°%²³/]{1,8}", DOWN = DOWNS, UP = "\u25b2\u25b4\u25b3\u2191\u2b06\u21e7";
+const SPREAD = new RegExp(`^(\\D{0,3}${NUM})(${UNIT})?\\s?(?:\u00b1|\\+\\s?/\\s?[-\u2212\u2013]|\\+[-\u2212\u2013])\\s?${NUM}(${UNIT})?((?:\\s?\\([^)]*\\))?)$`), WAY = new RegExp(`^(?:([${DOWN}${UP}])\\ufe0f?|(down|up)\\s)\\s*([-\u2212\u2013+]?\\s?${NUM}(?:${UNIT})?)$`, "i"), WAY2 = new RegExp(`^([-\u2212\u2013+]?\\s?${NUM}(?:${UNIT})?)\\s?([${DOWN}${UP}])\\ufe0f?$`);
+/** An average without the spread typed after it: "21.4 \u00b1 1.2 cm" as "21.4 cm". Null for a cell with none. */
+export function noSpread(s: string): string | null { const m = SPREAD.exec(s); return m ? `${m[1]}${m[2] ?? (m[3] ? ` ${m[3].trim()}` : "")}${m[4]}` : null; }
+/** "\u25bc18%" and "down 18%" as "\u221218%", "\u25b212%" as "12%". Null for a cell with no arrow. A minus typed with its arrow is one minus. */
+export function noArrow(s: string): string | null { const a = WAY.exec(s), b = a ? null : WAY2.exec(s); if (!a && !b) return null; if (a?.[2] && !/(?:\d|%|\bpoints?|\bpts|\bmarks?|\bpp|\bper ?cent)$/i.test(a[3]!) && !isUnit(/[^\d\s.,]+$/.exec(a[3]!)?.[0] ?? "") && !/^\D?[£$€][\d.,]+(?:k|m|bn)$/i.test(a[3]!)) return null; const down = a ? (a[1] ? DOWN.includes(a[1]) : /down/i.test(a[2]!)) : DOWN.includes(b![2]!), n = (a ? a[3]! : b![1]!).trim(); return down ? `\u2212${n.replace(/^[-\u2212\u2013+]\s?/, "")}` : n; }
+const ODD = [/^\d{1,3}:[0-5]\d(?::[0-5]\d)?(?:\.\d+)?$/, /^\d{1,3}\s?(?:h|m)[a-z]{0,6}\s?\d{1,2}(?:\.\d+)?\s?(?:(?:m|s)[a-z]{0,6})?(?:\s?\d{1,2}(?:\.\d+)?\s?s[a-z]{0,6})?$/i, new RegExp(`^${NUM}\\s?(?:thousand|million|billion)$`, "i")], MARK = /^(\d+(?:\.\d+)?)\s?(?:\/|out of)\s?(\d+)(?:\s?\(\s?\d+(?:\.\d+)?\s?%\s?\))?$/i;
+/** "4.1/5", "18/20 (90%)" and "15 out of 20": the most the mark could be. */
+export const outOf = (s: string): number | undefined => { const m = MARK.exec(s.trim()); return m && Number(m[1]) <= Number(m[2]) && Number(m[2]) > 1 && !/^0\d/.test(m[2]!) && !/^0\d/.test(m[1]!) ? Number(m[2]) : undefined; };
+/** A cell people read as one number, typed another way: a spread, an arrow, a time, a mark out of something, millions in words. */
+export const oddly = (raw: string): boolean => { const s = squash(raw); return s.length < 40 && /\d/.test(s) && (noSpread(s) !== null || noArrow(s) !== null || outOf(s) !== undefined || ODD.some((r) => r.test(s))); };
+
 /** A cell as a number, or null. `comma` reads "1,25" as one and a quarter, for files that separate cells with semicolons. `loss` reads a number that stands in brackets as below zero. */
 export function cellNumber(raw: string, comma = false, loss = false): Cell | null {
   let s = raw.trim();
   if (!s || s.length > 40 || !/\d/.test(s)) return null;
+  if (/[^\d.,\s]/.test(s)) s = noSpread(s) ?? noArrow(s) ?? s;
   const debt = LOSS.exec(s); if (debt) { if (!loss) return null; s = `-${debt[1] ?? debt[2] ?? ""}${debt[3] ?? ""}${debt[4] ?? ""}${debt[5] ?? debt[6] ?? ""}`; }
   if (comma && /^[-+−]?\d+,\d+$/.test(s)) s = s.replace(",", ".");
   const m = CELL.exec(s);
@@ -117,9 +138,9 @@ export function cellNumber(raw: string, comma = false, loss = false): Cell | nul
   if (/[-−–]/.test(m[2] ?? "") || /[-−–]/.test(m[4] ?? "")) v = -v;
   const word = (m[8] ?? "").trim();
   // "£1.3m" is in millions of pounds. It isn't pounds, nor metres.
-  const unit = m[3] ? (/^(?:k|m|bn|million|billion)$/i.test(word) ? normaliseUnit(`${m[3]}${word}`) : m[3]) : word && isUnit(word) ? normaliseUnit(word) : undefined;
+  const unit = m[3] ? (/^(?:k|m|bn|million|billion)$/i.test(word) ? normaliseUnit(`${m[3]}${word}`) : m[3]) : word && isUnit(word) ? normaliseUnit(word) : sizeIn(word);
   // "7 d" and "28 days" are names of sets, not readings in a unit we know; the column decides.
-  return { v, dp: Math.max(0, (m[6]?.length ?? 1) - 1 - Number(m[7] ?? 0)), unit, tail: word && !unit ? word : m[9] ? m[9] : undefined };
+  return { v, dp: Math.max(0, (m[6]?.length ?? 1) - 1 - Number(m[7] ?? 0)), unit, tail: word && (!unit || word === "B" && !m[6]) ? word : m[9] ? m[9] : undefined };
 }
 
 export function round(v: number, dp: number): number {
@@ -138,7 +159,7 @@ export function withUnit(text: string, unit?: string): string {
   if (unit === "£" || unit === "$" || unit === "€") return text.startsWith(MINUS) ? MINUS + unit + text.slice(1) : unit + text;
   if (/^£(?:m|k|bn)$/.test(unit)) return `${text.startsWith(MINUS) ? MINUS : ""}£${text.replace(MINUS, "").replace("£", "").replace(/(m|k|bn)$/, "")}${unit.slice(1)}`;
   if (unit === "£/hr") return `${text.startsWith(MINUS) ? MINUS + "£" + text.slice(1) : "£" + text} an hour`;
-  if (unit === "%" || unit === "°") return text + unit;
+  if (unit === "%" || unit === "°" || unit === "p" || SIZES[unit] && unit !== "K") return text + (unit === "k" ? "K" : unit);
   return `${text} ${prettyUnit(unit)}`;
 }
 /** Enough decimals for three figures, never more than the file's own plus one. */

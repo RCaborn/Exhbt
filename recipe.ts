@@ -450,6 +450,8 @@ export const PlotColumnSchema = z.object({
    * hundredths. "" for a row that prints as usual. Only on a table of copied rows, never on a long file.
    */
   say: z.array(z.string()).optional(),
+  /** The whole cell where the picture prints only its first number: "21.4 ± 1.2". "" for the rest. The hidden table and a pressed mark have it. */
+  typed: z.array(z.string()).optional(),
 });
 export const PlotDataSchema = z.object({
   rows: z.number().int(),

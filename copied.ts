@@ -123,7 +123,7 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
     let n = Math.abs(w.v); const alone = !!w.held && (!p || p.w.length === 1), /* In a sentence, brackets are an aside unless the answer has them too or the write-up says what they mean. */ low = w.v < 0 || alone && lossy(p) && (!!p || !!v && (v.v < 0 || !!v.held) || BRACKETS.test(paper.text)), text = /\d/.test(w.text) ? w.text : String(w.v);
     if (low) n = -n; else if (v && v.v < 0 && !w.held) { if (!p && place.quote && falls(place.quote, w)) n = -n; else miss("sign", `${v.text} has a minus sign in the answer and none in the source.`); }
     else if (!p && v && place.quote && /\bchange|\bdifference/i.test(a!.measure) && falls(place.quote, w)) n = -n;
-    const cell: Cell = { v: n, dp: w.dp, text: low || !alone ? text : text.replace(/[()]/g, ""), ...(w.bound ? { bound: w.bound } : {}), place }; if (w.unit) own.set(cell, w.unit); return cell;
+    const cell: Cell = { v: n, dp: w.dp, text: low || !alone ? text : text.replace(/[()]/g, ""), ...(w.bound ? { bound: w.bound } : {}), ...(w.typed ? { typed: w.typed } : {}), place }; if (w.unit) own.set(cell, w.unit); return cell;
   }
   // Names that aren't the ones beside their numbers. "Lowest starters" and "Highest starters" over 0 to 15 and 26 or more: the order says which is which.
   const called1 = new Map<number, string>(), off = wrongNames(T, tables, rows, paper, tr), doubts = off.filter((w) => w.from === "doubt"), way = doubts.length > 1 ? follows(doubts.map((w) => rows[w.i]!), doubts.map((w) => w.there)) : 0;
