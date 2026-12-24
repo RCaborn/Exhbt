@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Page, PageSection } from "@/components/ui/Page";
 import { requireAdmin } from "@/lib/admin";
 import { folderSwitch } from "@/lib/folder-switch";
-import { storySwitch, tilesSwitch } from "@/lib/pages-here-server";
+import { storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
 import { startPassGood, TRY_PARTS, TRY_START_COOKIE, type TryPart } from "@/lib/try-first";
