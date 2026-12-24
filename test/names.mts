@@ -80,7 +80,7 @@ void layout; void fill;
   const d = await draw({ "report.md": report, "hall.csv": log }, a), g = shown(d);
   is("two units over one time are both drawn", g?.recipe.form === "time" && g.recipe.y.length === 2, [g?.recipe.y, d.misses]);
   is("each has its own scale and name", /Sound, dB/.test(d.text) && /emp[a-z]*, \u00b0C/.test(d.text), d.text);
-  is("the stretch the write-up averages is named once, with both averages", (d.text.match(/60 to 89 minutes/g) ?? []).length === 1 && /40\.0 dB average/.test(d.text) && /21\.0 ?\u00b0C/.test(d.text), d.text);
+  is("the stretch the write-up averages is named once, with both averages", !!g && (layout(g, 720).svg.match(/60 to 89 minutes/g) ?? []).length === 1 && /40\.0 dB average/.test(d.text) && /21\.0 ?\u00b0C/.test(d.text), d.text);
   const wrong1 = g ? LOOKS.flatMap((l) => [290, 320, 340, 390, 640, 720].flatMap((w) => { const L = layout(g, w, { look: l.look }); return [...faults(L, l.look.wide), ...covered(L, l.look.wide)].map((t) => `${l.name} at ${w}: ${t}`); })) : ["nothing"];
   is("no word lies on another, on a line or past an edge, in every theme at six widths", !wrong1.length, wrong1);
   is("the hidden table names the stretch as the picture does", !!g && /60 to 89 minutes/.test(figure(g, [720]).html.match(/<table[\s\S]*?<\/table>/)?.[0] ?? ""));
