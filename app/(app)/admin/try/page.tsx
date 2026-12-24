@@ -7,7 +7,7 @@ import { requireAdmin } from "@/lib/admin";
 import { folderSwitch } from "@/lib/folder-switch";
 import { homeForEveryone } from "@/lib/home-switch-server";
 import { toolHostEnabled } from "@/lib/hosts";
-import { storySwitch, tilesSwitch } from "@/lib/pages-here-server";
+import { storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { SITE_ORIGIN } from "@/lib/seo";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
