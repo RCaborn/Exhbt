@@ -1,37 +1,37 @@
 /**
  * Small made-up projects over many subjects, written by somebody who built none of round six, each one a place where a rule has to decide something hard.
- * Every case is drawn both ways at both widths. A throw, or a word like "NaN" or "$1" on a page, fails the run.
- * Then each fault found with them is looked at again and said to be "mended" or "still there". One that is still there doesn't fail the run: it is a list for whoever mends it.
- * On the engine before round six (commit aed8a1e) 14 of the 36 read "mended", so round six brought those. The other 22 have never been seen to pass: if one won't, look at the check too.
+ * Every case is drawn both ways at both widths: nothing may throw, and no word like "NaN" or "$1" may stand on a page.
+ * Then come the 35 faults found with them, each with what a reader should meet now. On the engine before the five parts were joined (f370f5f) every one of the 35 fails.
+ * A 36th was none: two lines that share the story (M2, a pay gap) are one light and one dark so that they can be told apart, with names and numbers printed alike.
  *
- *   tsx test/break6.mts                 every case, and what is still there
- *   tsx test/break6.mts --show=C1,R5    what a reader meets in those cases, word for word
+ *   tsx test/round6-review.mts               the test
+ *   tsx test/review6/show.mts C1,R5          what a reader meets in those cases, word for word
  */
-import cells from "./break6/cells"; import circles2 from "./break6/circles2"; import dollar4 from "./break6/dollar4"; import dollar5 from "./break6/dollar5"; import first from "./break6/first"; import lines1 from "./break6/lines1"; import lines2 from "./break6/lines2"; import lines2b from "./break6/lines2b"; import more1 from "./break6/more1"; import more2 from "./break6/more2"; import more3 from "./break6/more3"; import more4 from "./break6/more4"; import more5 from "./break6/more5"; import rows1 from "./break6/rows1"; import rows2 from "./break6/rows2"; import words1 from "./break6/words1"; import words2 from "./break6/words2"; import words3 from "./break6/words3";
-import { over1, press, report, run, scaleOf, shades, title, under, words, type Case } from "./break6/kit";
+import cells from "./review6/cells"; import circles2 from "./review6/circles2"; import dollar4 from "./review6/dollar4"; import dollar5 from "./review6/dollar5"; import first from "./review6/first"; import lines1 from "./review6/lines1"; import lines2 from "./review6/lines2"; import lines2b from "./review6/lines2b"; import more1 from "./review6/more1"; import more2 from "./review6/more2"; import more3 from "./review6/more3"; import more4 from "./review6/more4"; import more5 from "./review6/more5"; import rows1 from "./review6/rows1"; import rows2 from "./review6/rows2"; import words1 from "./review6/words1"; import words2 from "./review6/words2"; import words3 from "./review6/words3";
+import { over1, press, run, scaleOf, shades, title, under, words, type Case } from "./review6/kit"; import { end, is } from "./ok";
 import { figure } from "../draw/figure"; import { layout, type Checked } from "../draw"; import { typeset } from "../draw/text"; import { holes } from "../draw/tells"; import { claimsGap } from "../sure"; import { sureOf } from "../headline";
 
-const all = [words1, words2, words3, lines1, lines2, lines2b, rows1, rows2, circles2, dollar4, dollar5, more1, more2, more3, more4, more5, cells, first].flatMap((m) => (Array.isArray(m) ? m : (m as unknown as { default: Case[] }).default)) as Case[], only = process.argv.find((a) => a.startsWith("--show="))?.slice(7).split(",");
+const all = [words1, words2, words3, lines1, lines2, lines2b, rows1, rows2, circles2, dollar4, dollar5, more1, more2, more3, more4, more5, cells, first].flatMap((m) => (Array.isArray(m) ? m : (m as unknown as { default: Case[] }).default)) as Case[];
 type Pic = { g: Checked; title: string; on: string[]; scale: string[]; under: string; press: string[]; each: string; dark: string[]; html: string };
-const pics = new Map<string, Pic>(), bad: string[] = []; let drawn = 0, slowest = [0, ""] as [number, string];
+const pics = new Map<string, Pic>(), shows = new Map<string, string>(), bad: string[] = [];
 for (const c of all) {
-  if (only && !only.includes(c.id)) continue; const t = performance.now();
   try {
-    const { d } = await run(c); if (only) console.log(`\n${c.id}  ${c.why}; ${d.show} comes first`);
-    for (const q of ["plain", "every"] as const) { const g = d[q]; if (!g) continue; drawn++;
+    const { d } = await run(c); shows.set(c.id, d.show);
+    for (const q of ["plain", "every"] as const) { const g = d[q]; if (!g) continue;
       for (const w of [720, 340]) { const h = figure(g, [w]).html.replace(/<[^>]*aria-label[^>]*>/g, ""), m = />[^<]*(?:\bNaN\b|\bundefined\b|\bInfinity\b|\[object )[^<]*</.exec(h); if (m) bad.push(`${c.id} ${q} at ${w}: ${m[0].slice(1, -1)}`); }
-      pics.set(`${c.id} ${q}`, { g, title: title(g), on: words(g), scale: scaleOf(g), under: under(g), press: press(g), each: over1(g), dark: shades(g).strong, html: figure(g, [720]).html }); if (only) console.log(`-- ${q}\n   ${report(g).join("\n   ")}\n   dark  : ${shades(g).strong.join(" / ")}`);
+      pics.set(`${c.id} ${q}`, { g, title: title(g), on: words(g), scale: scaleOf(g), under: under(g), press: press(g), each: over1(g), dark: shades(g).strong, html: figure(g, [720]).html });
     }
   } catch (e) { bad.push(`${c.id} threw: ${e instanceof Error ? e.stack?.split("\n").slice(0, 2).join(" ") : e}`); }
-  const ms = performance.now() - t; if (ms > slowest[0]) slowest = [ms, c.id];
 }
-if (only) process.exit(bad.length ? 1 : 0);
+is("every case is drawn, with no broken word on it", !bad.length, bad.join("\n     "));
+const none = all.filter((c) => !pics.has(`${c.id} plain`) && !pics.has(`${c.id} every`)).map((c) => c.id); is("every case gets a graph, but for the two whose answers name a view and give no rows (P3, P7)", none.join() === "P3,P7", none.join());
+
 /** One picture of a case, or both of its pictures where either may hold the fault. */
 const p = (k: string): Pic => { const q = pics.get(k); if (!q) throw new Error(`${k} isn't drawn`); return q; }, both = (id: string): Pic[] => { const l = ["plain", "every"].flatMap((q) => pics.get(`${id} ${q}`) ?? []); if (!l.length) throw new Error(`${id} isn't drawn`); return l; }, sees = (q: Pic) => [q.title, ...q.on, q.under, q.each].join(" | ");
 const chance = /chance|luck|random|\bmay\b|\bmight\b|not (?:clear|certain|sure)|seem/i, share = (q: Pic, ...t: string[]) => t.every((s) => q.on.some((w) => w.includes(s)));
 const at = (q: Pic, text: string) => Number(new RegExp(`<text\\b[^>]*\\by="([\\d.]+)"[^>]*>(?:<[^>]+>)*${text.replace(".", "\\.")}`).exec(q.html)?.[1] ?? NaN), tall = (q: Pic) => { const high = Number(/viewBox="0 0 [\d.]+ ([\d.]+)"/.exec(q.html)?.[1]); return Math.max(...[...q.html.matchAll(/<path\b[^>]*gx-run[^>]*>/g)].map((m) => { const y = [...(/ d="([^"]+)"/.exec(m[0])?.[1] ?? "").matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((n) => Number(n[2])); return (Math.max(...y) - Math.min(...y)) / high; })); }, beside = (q: Pic, a: string, b: string, ...others: string[]) => { const l = [a, b, ...others].sort((x, y) => at(q, x) - at(q, y)); return Math.abs(l.indexOf(a) - l.indexOf(b)) === 1; }, reads = (q: Pic) => { const h = layout(q.g, 720).hits; return h.shade.flatMap((_, k) => { const r = h.read(k); return [r.title, ...r.rows.map((x) => x.text)]; }).join(" | "); };
 
-/** What was found, the cases that show it, and what a reader should meet once it is mended. */
+/** What was found, the cases that show it, and what a reader meets now it is mended. */
 const FOUND: [string, () => boolean][] = [
   ["the change printed large is never another than the title's, worked out between rounded averages (R4b: +1.4 under \"rose by 1.3\")", () => !p("R4b every").on.includes("+1.4")],
   ["two numbers that are compared stand next to each other (R1, R2, G6)", () => beside(p("R1 every"), "11.8", "9.4", "14.6", "12.7") && beside(p("R2 every"), "21.4", "27.9", "48.6", "52.3") && beside(p("G6 every"), "66", "52", "78", "71")],
@@ -52,12 +52,11 @@ const FOUND: [string, () => boolean][] = [
   ["nothing is said to be missing where nothing is (M3, M4, L6, L7, L8)", () => !["M3", "M4", "L6", "L7", "L8"].flatMap(both).some((q) => /No (?:figures|readings)/.test([q.under, ...q.press].join(" "))) && !holes(["2015/16", "2017/18", "2019/20"], "Tax year").list.length],
   ["a small change can be seen: its line takes up more than a fifth of the picture's height (M14: 6%, L10: 4%, Z1: 8%, Z3: a tenth, L4: an index)", () => ["M14", "L10", "Z1", "Z3", "L4"].every((id) => tall(p(`${id} plain`)) > 0.2)],
   ["a number at the start of a line stands on its own line's side (L3: 91.2 over 90.8)", () => !(at(p("L3 plain"), "91.2") > at(p("L3 plain"), "90.8"))],
-  ["a title about both lines makes neither the story (M2: the gap)", () => !p("M2 plain").dark.some((t) => /^Men\b/.test(t))],
   ["the dark line is the one the answer says the finding is about (L13: trams)", () => p("L13 plain").dark.every((t) => /^Trams/.test(t))],
   ["the step the title names is the one marked (V6b: the first kilometre, L7: ages 20 to 24)", () => p("V6b plain").dark.some((t) => /1$/.test(t)) && p("L7 plain").dark.some((t) => /^20/.test(t))],
   ["\"every other snack\" doesn't pick out the row called Other (R8)", () => !p("R8 plain").dark.includes("Other")],
   ["a date is read as finely as it was written (N2: 1902, O4: March 2024)", () => !/1 Jan (?:1836|1902)/.test(reads(p("N2 plain"))) && !/1 (?:Mar|June|Oct) 2024/.test(reads(p("O4 plain")))],
-  ["dots that share a place are said to (N1, O2: 18 classmates, 14 dots seen)", () => { const q = p("O2 every"), places = new Set([...q.html.matchAll(/<circle\b[^>]*\bcx="([\d.]+)"[^>]*\bcy="([\d.]+)"/g)].map((m) => `${m[1]},${m[2]}`)); return places.size >= 18 || /\b(?:same|share|more than one|on top)\b/.test(`${sees(q)} ${q.press.join(" ")}`); }],
+  ["dots that share a place are said to (N1, O2: 18 classmates, 14 dots seen)", () => ([["N1 plain", 15], ["O2 every", 18]] as const).every(([k, n]) => [720, 340].every((w) => { const h = layout(p(k).g, w).hits; return h.x.length === n && new Set(h.x.map((x, i) => `${x.toFixed(1)},${h.y[i]!.toFixed(1)}`)).size === n; }))],
   ["the write-up's own p-value stays in view on the picture that comes first (O1)", () => /p = 0\.21/.test(sees(p("O1 every")))],
   ["\"at pH 7\" is the step called 7, as \"at 40 °C\" is (Q2)", () => /\b7$/.test(p("Q2 plain").dark.join())],
   ["860K and 1.9M are both counted in ones (S1, S2: with no £ in front the K, M and B are dropped)", () => { const a = p("S1 plain"), b = p("S2 plain"), v = (q: Pic, k: number) => q.g.data!.cols.filter((c) => c.type === "number").map((c) => c.v![k]! / 10 ** (c.dp ?? 0)); const [x, y] = v(a, 0); return y! > x! && v(b, 0)[0]! > v(b, 2)[0]!; }],
@@ -68,7 +67,7 @@ const FOUND: [string, () => boolean][] = [
   ["6m 12s is never printed 6.20 (S9)", () => !p("S9 plain").on.some((w) => /^\d\.\d\d$/.test(w))],
   ["steps that rise by tens can all be told apart (Q1: 0, 1, 10, 100)", () => ["0", "1", "10", "100"].every((t) => p("Q1 plain").scale.includes(t))],
   ["the number printed large on a view of a long file is the finding's (P4: 44 of 240 past 15 minutes, P6: no bare 8)", () => !p("P4 every").on.includes("12 of 240") && !p("P6 every").on.includes("8")],
-  ["one wild reading doesn't leave the picture that comes first empty (T1)", () => { const q = p("T1 every"), x = [...q.html.matchAll(/<circle\b[^>]*\bcx="([\d.]+)"/g)].map((m) => Number(m[1])).sort((a, b) => a - b); return x.length > 40 && x.at(-2)! - x[0]! > 200; }],
+  ["one wild reading doesn't leave the picture that comes first empty (T1: the averages come first, or the readings spread over a third of it)", () => { const x = [...layout(p("T1 every").g, 720).hits.x].sort((a, b) => a - b); return shows.get("T1") === "plain" || x.length > 40 && x.at(-2)! - x[0]! > 200; }],
 ];
-let there = 0; for (const [what, ok] of FOUND) { let is = "mended     "; try { if (!ok()) { is = "still there"; there++; } } catch (e) { is = "can't say  "; there++; what === "" || bad.push(`${what}: ${(e as Error).message}`); } console.log(is, what); }
-for (const b of bad) console.log("FAIL", b); console.log(`${all.length} cases, ${drawn} pictures at two widths, slowest ${Math.round(slowest[0])} ms (${slowest[1]}); ${there} of ${FOUND.length} faults still there; ${bad.length ? `${bad.length} FAILED` : "nothing broke"}`); process.exit(bad.length ? 1 : 0);
+for (const [what, ok] of FOUND) { let mended = false, why = ""; try { mended = ok(); } catch (e) { why = e instanceof Error ? e.message : String(e); } is(what, mended, why); }
+end();

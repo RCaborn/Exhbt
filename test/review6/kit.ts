@@ -1,5 +1,5 @@
 /**
- * A small made-up project from its write-up to both of its pictures, as a reader meets them. Shared by break6.mts and by the script that photographs the same cases.
+ * A small made-up project from its write-up to both of its pictures, as a reader meets them. Shared by round6-review.mts, by show.mts beside this file and by the script that photographs the same cases.
  * The answers are written by hand the way the model writes them (plan.ts), and the second look calls every line true unless a case says otherwise.
  */
 import { askAgain, graphOf, lookAt, planOf } from "../../graph5";
