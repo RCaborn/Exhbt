@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe match reserved3"
+run-name: "probe match match-prove"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 4)"
+    name: "probe (${{ matrix.shard }} of 2)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2,3,4]
+        shard: [1,2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,4 +32,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/reserved-links.spec.ts e2e/reserved-rules.spec.ts e2e/portfolio-bar.spec.ts e2e/phase2-account.spec.ts e2e/payments-closed.spec.ts e2e/start-link.spec.ts e2e/start-numbers.spec.ts e2e/start-build.spec.ts e2e/start-server.spec.ts e2e/start-state.spec.ts e2e/front-home.spec.ts e2e/new-names.spec.ts e2e/portfolio-joblinks.spec.ts e2e/phase2-joblinks.spec.ts e2e/start-account.spec.ts e2e/start-quiet-wire.spec.ts e2e/start-walk.spec.ts e2e/front-pricing.spec.ts e2e/front-plans.spec.ts e2e/phase2-billing.spec.ts e2e/phase2-portfolio.spec.ts e2e/phase2-customiser.spec.ts e2e/phase2-teammates.spec.ts e2e/editor-new-student.spec.ts e2e/portfolio-core.spec.ts e2e/portfolio-sheet-focus.spec.ts e2e/og-signs.spec.ts e2e/seo.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop --project=phone e2e/phase2-builder.spec.ts e2e/portfolio-phone.spec.ts e2e/finish.spec.ts e2e/portfolio-landing.spec.ts e2e/portfolio-arrange.spec.ts e2e/home.spec.ts e2e/ai-refused.spec.ts e2e/graphs-planning.spec.ts e2e/graphs-rows.spec.ts e2e/graphs-small-tables.spec.ts e2e/story-draft.spec.ts --shard=${{ matrix.shard }}/2 --retries=0 --reporter=list --global-timeout=4800000
