@@ -37,6 +37,15 @@ const recipe = (r: Partial<Recipe> & Pick<Recipe, "form" | "y" | "names" | "titl
 });
 
 type Drawn = { recipe: Recipe; rows: PlotData };
+
+/**
+ * The test planets that were found, by either filter. The engine has two shades for a cloud's groups, so a third group, the
+ * ones both filters missed, would be drawn as if both had found them. Home's own cloud (cloud.ts) has them, in grey.
+ */
+const FOUND = PLANETS.found.flatMap((f, i) => (f === 2 ? [] : [i]));
+const foundOf = (l: readonly number[]) => FOUND.map((i) => l[i]!);
+/** Every fifth of the ones both filters found is here, and all that only the per-star filter did. */
+const FOUND_OF = FOUND.reduce((n, i) => n + (PLANETS.found[i] === 0 ? 5 : 1), 0);
 const MAKE: Record<GraphKey, () => Drawn> = {
   "small-planets": () => ({
     recipe: recipe({
@@ -44,14 +53,14 @@ const MAKE: Record<GraphKey, () => Drawn> = {
       names: { Noise: "Star’s noise, parts per million", Size: "Size, Earths", Found: "Found by", row: "test planet" },
       title: foundTitle("small-planets"),
       facts: [{ id: "F1", kind: "count", table: "T1", cols: ["Found"], where: "Found = Per-star filter only", value: 720, text: "720", from: "all" }],
-      thin: { shown: PLANETS.size.length, of: PLANETS.of, how: "even" },
+      thin: { shown: FOUND.length, of: FOUND_OF, how: "even" },
     }),
     rows: {
-      rows: PLANETS.size.length,
+      rows: FOUND.length,
       cols: [
-        { name: "Noise", type: "number", dp: 1, v: PLANETS.noise },
-        { name: "Size", type: "number", dp: 3, v: PLANETS.size },
-        { name: "Found", type: "group", levels: ["Both filters", "Per-star filter only", "Neither"], v: PLANETS.found },
+        { name: "Noise", type: "number", dp: 1, v: foundOf(PLANETS.noise) },
+        { name: "Size", type: "number", dp: 3, v: foundOf(PLANETS.size) },
+        { name: "Found", type: "group", levels: ["Both filters", "Per-star filter only"], v: foundOf(PLANETS.found) },
       ],
     },
   }),

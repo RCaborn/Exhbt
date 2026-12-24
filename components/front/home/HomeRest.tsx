@@ -24,7 +24,7 @@ export async function HomeRest() {
         </Rows>
         <h2 className="sr-only">Questions</h2>
         <div className="front-asked">
-          <Questions items={QUESTIONS} />
+          <Questions items={open ? [...QUESTIONS, STOP] : QUESTIONS} />
         </div>
       </div>
       <NameBlock title={["Put your", "name on it."]} />
@@ -33,8 +33,9 @@ export async function HomeRest() {
 }
 
 const QUESTIONS = [
-  { q: "Will the AI make things up?", a: "It’s told to use only what you gave it, and it flags any number it can’t find in your files. Nothing goes live until you’ve confirmed it’s accurate and your own." },
+  { q: "Will the AI make things up?", a: "It’s told to use only what you gave it, and we flag any number we can’t find in your files. Nothing goes live until you’ve confirmed it’s accurate and your own." },
   { q: "Who can see my projects?", a: "Only you, until you publish one. Then it’s on your public exhbt, and you can ask search engines to leave it out." },
   { q: "Is the address really mine?", a: `The name stays yours. It’s a name on ${APEX}, so there’s nothing to set up.` },
-  { q: "What if I stop paying?", a: "Nothing is deleted. Your exhbt goes back to being private, and opens again when you’re back on a paid plan." },
 ];
+/** Asked once somebody can pay. */
+const STOP = { q: "What if I stop paying?", a: "Nothing is deleted. Your exhbt goes back to being private, and opens again when you’re back on a paid plan." };

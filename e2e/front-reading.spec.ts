@@ -117,7 +117,7 @@ test("How to read an exhbt: the project with its notes, the ticks and what we do
     "We don’t grade the work, and nobody outside confirms the results.",
     "We don’t check who the author is. The name is the one the author gave us.",
     "Our AI may have drafted the words from the author’s files. The author confirms them.",
-    ...(JOB_LINKS_LIVE ? ["On a page made for your job, we write the line about fit. The author can remove the project but can’t reword the line."] : []),
+    ...(JOB_LINKS_LIVE ? ["On a page made for your job, our AI usually writes the line about fit. The author can remove the project but can’t reword the line."] : []),
   ]);
   await expect(page.locator(".front-rows a")).toHaveAttribute("href", "/demo");
   expect(await words(page)).toBeLessThanOrEqual(346);

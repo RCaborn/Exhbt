@@ -42,16 +42,61 @@ test("Home says what the drawing says, in its order, and its rows lead where the
   await page.goto("/");
   const main = page.getByRole("main");
   const heads = await main.getByRole("heading", { level: 2 }).allTextContents();
-  const mine = ["A CV says it.", "An exhbt shows it.", "Eight themes. Press one.", "Questions", "Put your name on it."];
+  const mine = ["A CV says it.", "An exhbt shows it.", "Eight looks. Press one.", "Questions", "Put your name on it."];
   expect(heads.filter((h) => mine.includes(h))).toEqual(mine);
   await expect(main.getByRole("link", { name: "Free to build. £9 a year puts it online." })).toHaveAttribute("href", /\/pricing$/);
   await expect(main.getByRole("link", { name: "Get a free roadmap for the job you want." })).toHaveAttribute("href", /\/roadmap\/new$/);
   await expect(main.getByRole("link", { name: "Universities can give it to every student." })).toHaveAttribute("href", /\/universities$/);
-  const asked = ["Will the AI make things up?", "Who can see my projects?", "Is the address really mine?", "What if I stop paying?"];
+  const asked = ["Will the AI make things up?", "Who can see my projects?", "Is the address really mine?"];
   expect((await main.locator(".front-qs summary").allTextContents()).map((s) => s.trim())).toEqual(asked);
-  await main.getByText(asked[3]!).click();
-  await expect(main.getByText("Nothing is deleted. Your exhbt goes back to being private")).toBeVisible();
 });
+
+// Rem is what a reader's own text size changes, and the page has px of its own beside it.
+for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320, height: 640 }], ["a laptop", { width: 1280, height: 800 }]] as const) {
+  test(`with the text at twice its size on ${on}, nothing is cut, broken in two or laid over anything else`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    for (const path of ["/", "/dev/front/top", PARTS]) {
+      await page.goto(path);
+      await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+      await page.locator("[data-feed][data-ready], .front-looks").first().waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => sideways(page), `${path} sideways`).toBeLessThanOrEqual(0);
+      const wrong = await page.evaluate(() => {
+        const out: string[] = [];
+        const box = (e: Element) => {
+          const r = document.createRange();
+          r.selectNodeContents(e);
+          return r.getBoundingClientRect();
+        };
+        // No word of these stands on two lines.
+        for (const e of document.querySelectorAll(".front-main :is(h1, h2), .front-alex-name, .front-dates li")) {
+          const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+          for (let n = walk.nextNode(); n; n = walk.nextNode())
+            for (const m of (n.textContent ?? "").matchAll(/[\p{L}\p{N}]+/gu)) {
+              const r = document.createRange();
+              r.setStart(n, m.index);
+              r.setEnd(n, m.index + m[0].length);
+              if (!e.closest(".sr-only") && !n.parentElement!.closest(".sr-only") && new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1) out.push(`broken: ${m[0]}`);
+            }
+        }
+        // Words that lie over a picture, or in one, keep clear of each other and inside it.
+        const groups: [string, string][] = [[".front-dates", "li, .front-dates-year, .front-dates-gap"], [".front-winter", ".front-winter-words > span, .front-winter-days > span"], [".front-plot", ":scope > span"], [".front-pane", ".front-pane-name b:first-child, .astryx-button"], [".front-look-who", ".front-look-round, .front-look-name"], [".front-look-top", "span"]];
+        for (const [where, what] of groups)
+          for (const g of document.querySelectorAll(where)) {
+            const all = [...g.querySelectorAll(what)].filter((e) => e.checkVisibility()).map((e) => ({ t: e.textContent!.trim(), r: box(e) }));
+            const face = (g.closest(".front-feed, .front-look, .front-said") ?? g).getBoundingClientRect();
+            all.forEach((a, i) => {
+              if (a.r.left < face.left - 1 || a.r.right > face.right + 1) out.push(`${where} cut: ${a.t}`);
+              for (const b of all.slice(i + 1)) if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4) out.push(`${where} over: ${a.t} / ${b.t}`);
+            });
+          }
+        for (const b of document.querySelectorAll(".front-main .astryx-button")) if (box(b).left < b.getBoundingClientRect().left || box(b).right > b.getBoundingClientRect().right + 1) out.push(`button: ${b.textContent}`);
+        return out;
+      });
+      expect(wrong, path).toEqual([]);
+    }
+  });
+}
 
 for (const [on, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as const) {
   test.describe(`on ${on}`, () => {

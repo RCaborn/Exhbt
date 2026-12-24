@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { demoOwner } from "../lib/exhbt";
 import { clouds } from "../lib/front/cloud";
-import { PLANETS, WINTER_DAYS } from "../lib/front/example-data";
+import { PLANETS, PLANETS_MORE, WINTER_DAYS } from "../lib/front/example-data";
 import { FIRST_WEEK, hoursOf, linesOf, weekOf, weeksIn } from "../lib/front/week";
 import { WINTER_HOURS } from "../lib/front/winter-hours";
 import { nameState } from "../lib/link-suggest";
@@ -51,12 +51,17 @@ test.describe("The winter's week", () => {
 });
 
 test("the cloud has every planet in it once, inside its box", () => {
-  const { points } = clouds().planets;
+  const { points, fuller } = clouds().planets;
   const marks = (d: string) => d.match(/h0/g)!.length;
   expect(marks(points.many) + marks(points.manyMore)).toBe(PLANETS.found.filter((f) => f === 0).length);
   expect(marks(points.found)).toBe(PLANETS.found.filter((f) => f === 1).length);
   expect(marks(points.missed) + marks(points.missedMore)).toBe(PLANETS.found.filter((f) => f === 2).length);
-  for (const d of Object.values(points)) {
+  expect(marks(fuller.manyFuller) + marks(fuller.missedFuller)).toBe(PLANETS_MORE.found.length);
+  // All that only the per-star filter found are drawn already, so the fuller cloud has no more of them, and no planet twice.
+  expect(PLANETS_MORE.found).not.toContain(1);
+  const all = [PLANETS, PLANETS_MORE].flatMap((l) => l.size.map((s, i) => `${s} ${l.noise[i]}`));
+  expect(all.length - new Set(all).size).toBeLessThan(all.length / 100);
+  for (const d of [...Object.values(points), ...Object.values(fuller)]) {
     let [x, y] = [0, 0];
     for (const [, to, a, b] of d.matchAll(/([Mm])(-?\d+) ?(-?\d+)h0/g)) {
       [x, y] = to === "M" ? [Number(a), Number(b)] : [x + Number(a), y + Number(b)];

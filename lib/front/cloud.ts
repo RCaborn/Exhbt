@@ -1,4 +1,4 @@
-import { GALAXIES, PLANETS } from "./example-data";
+import { GALAXIES, PLANETS, PLANETS_MORE } from "./example-data";
 
 /**
  * Two of the example's graphs as points in a box of 1,000 by 600, for the pictures on Home that are stretched to their
@@ -46,10 +46,12 @@ const across = log(13.6, 445, 8, 992), up = log(0.965, 4.15, 598, 2);
 const share = (y: number) => Math.round(y / 0.06) / 100;
 
 function planets() {
-  const at = (kind: number) => PLANETS.size.flatMap((s, i) => (PLANETS.found[i] === kind ? [[across(PLANETS.noise[i]! / 10), up(s / 1000)] as const] : []));
+  const at = (kind: number, of: typeof PLANETS_MORE = PLANETS) => of.size.flatMap((s, i) => (of.found[i] === kind ? [[across(of.noise[i]! / 10), up(s / 1000)] as const] : []));
   const [both, bothMore] = halves(at(0)), [missed, missedMore] = halves(at(2));
   return {
     points: { many: dots(both), manyMore: dots(bothMore), missed: dots(missed), missedMore: dots(missedMore), found: dots(at(1)) },
+    /** The same cloud fuller, for where it is as wide as the page. */
+    fuller: { manyFuller: dots(at(0, PLANETS_MORE)), missedFuller: dots(at(2, PLANETS_MORE)) },
     line: `M${FINDS_HALF.map(([n, s]) => `${Math.round(across(n))} ${Math.round(up(s))}`).join("L")}`,
     /** Where a size is, from the top, in per cent. */
     ticks: [4, 3, 2, 1.5, 1].map((v) => ({ v: String(v), at: share(up(v)) })),

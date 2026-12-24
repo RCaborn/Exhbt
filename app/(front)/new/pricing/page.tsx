@@ -117,7 +117,7 @@ export default async function NewPricing() {
               : []),
             {
               q: "What if I move to a smaller plan?",
-              a: `Nothing is deleted. On ${PLAN_NAMES.free} your exhbt isn’t public, so your address stops opening until you’re back on ${premium} or ${max}.${
+              a: `Nothing is deleted. Your exhbt shows as many published projects as your new plan allows, in your order. On ${PLAN_NAMES.free} your exhbt isn’t public, so your address stops opening until you’re back on ${premium} or ${max}.${
                 JOB_LINKS_LIVE ? ` Job links stop opening when you leave ${max}, and open again if you come back.` : ""
               }`,
             },
