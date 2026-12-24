@@ -34,7 +34,7 @@ Added 24 Dec 2026, after every door and every screen was read against that:
 
 Why Free can have one at all:
 
-Decision 0016 made an address a paid feature. In the start a person chooses their link before they know what a plan is, so refusing it there would end the start on a bill. While the switch is `quiet` or `on`, someone on Free with no link can claim one. They can't change it until they are on a paid plan, and no page shows at it until they are on Premium or Max and publish a project, which is still paid. The rule is `canClaimLink` in `lib/link-rules.ts`, a file of its own, so `lib/plan-rules.ts` (which visitors' pages are built from) doesn't change.
+Decision 0016 made an address a paid feature. In the start a person chooses their link before they know what a plan is, so refusing it there would end the start on a bill. While the switch is `quiet` or `on`, someone on Free with no link can claim one. They can't change it until they are on a paid plan, and no page shows at it until they are on Premium or Max and have a project published, which is still paid. The rule is `canClaimLink` in `lib/link-rules.ts`, a file of its own, so `lib/plan-rules.ts` (which visitors' pages are built from) doesn't change.
 
 The check and the write are one step in the database (`claimFirstUsername`), so two tabs that ask for two names end with one.
 

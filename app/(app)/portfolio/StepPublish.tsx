@@ -28,7 +28,7 @@ export function StepPublish({
   viewHref: string | null;
   addressBlocked: { reason: string; upgradeTo?: Plan } | null;
   plan: BuilderPlan;
-  counts: { live: number; hidden: number; drafts: number };
+  counts: { published: number; live: number; hidden: number; drafts: number };
   hideFromSearch: boolean;
   setHideFromSearch: (on: boolean) => void;
   ready: boolean;
@@ -37,7 +37,7 @@ export function StepPublish({
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const checks = [
     { done: Boolean(username), text: username ? `Your address is ${portfolioHost(username)}` : "Choose your address" },
-    { done: counts.live > 0, text: counts.live > 0 ? `${plural(counts.live, "project is", "projects are")} on your exhbt` : "Add a project and publish it" },
+    { done: counts.published > 0, text: counts.published > 0 ? `${plural(counts.published, "project is", "projects are")} on your exhbt` : "Add a project and publish it" },
     { done: plan.isPublic, text: plan.isPublic ? "Your plan puts your exhbt online" : "Your exhbt goes public on a paid plan" },
   ];
 

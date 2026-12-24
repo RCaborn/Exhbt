@@ -157,7 +157,7 @@ test.describe("Address and profile", () => {
     await expect(page.getByRole("textbox", { name: "Username" })).toHaveCount(0);
     // Account says what a visitor sees there until then, and nobody with an address is asked to choose one.
     await page.goto("/account");
-    await expect(page.locator("[data-kept-address]")).toHaveText(`It’s reserved for you. Visitors see “not found” there until you’re on ${PLAN_NAMES.premium} and publish a project.`);
+    await expect(page.locator("[data-kept-address]")).toHaveText(`It’s reserved for you. Visitors see “not found” there until you’re on ${PLAN_NAMES.premium} with a project published.`);
     // The address is there to read, and not to press or to send.
     await expect(page.getByRole("region", { name: "Your exhbt’s address" })).toContainText(portfolioHost(kept));
     await expect(page.getByRole("link", { name: portfolioHost(kept) })).toHaveCount(0);

@@ -284,7 +284,7 @@ test.describe("job link pages", () => {
     await expect(picks(page).nth(1)).toContainText(GP);
     await expect(page.getByTestId("job-link-address")).toHaveText(/^jlmax\.exhbt\.co\.uk\/acme-[a-z0-9]{4}$/);
     // The owner is told how the employer sees each reason, and that a reason can't be reworded (audit H16).
-    await expect(page.getByText("labelled as written automatically by Exhbt. You can't reword a reason; if one is wrong, remove that pick.")).toBeVisible();
+    await expect(page.getByText("In the order the employer sees them. Employers see each reason under its project, labelled as written automatically by Exhbt. You can't reword a reason; if one is wrong, remove that pick.")).toBeVisible();
 
     ({ violations } = await axe(page));
     expect(violations.map((v) => `edit ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);

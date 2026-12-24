@@ -65,6 +65,8 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
   const unpicked = live.filter((e) => !link.picks.some((p) => p.exhbtId === e.id));
   const name = [link.company, link.roleTitle].filter(Boolean).join(" · ");
   const isLive = link.status === "live";
+  // On a plan with no job links nobody else sees the page (JOB_LINK_CLOSED).
+  const order = canEdit ? "In the order the employer sees them." : "In the order the employer would see them.";
   const shown = Object.fromEntries(live.map((e) => [e.id, { steps: stepLines(e.published!), skills: e.published!.skills }]));
 
   // The page's cards take the satin finish's ground and soft shadow from the theme (decision 0034). The picks inside
@@ -157,10 +159,10 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
           <section aria-labelledby="picks" className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
             <h2 id="picks" className="text-[1.375rem]">Your picks</h2>
             {link.matched ? (
-              <p className="mt-2 text-graphite">In the order the employer sees them.</p>
+              <p className="mt-2 text-graphite">{order}</p>
             ) : (
               <p className="mt-2 text-graphite">
-                In the order the employer sees them. Employers see each reason under its project, labelled as written automatically by
+                {order} {canEdit ? "Employers see" : "Employers would see"} each reason under its project, labelled as written automatically by
                 Exhbt. You can&apos;t reword a reason; if one is wrong, remove that pick.
               </p>
             )}
@@ -257,7 +259,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
 
           <section aria-labelledby="delete-h" className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
             <h2 id="delete-h" className="text-[1.375rem]">Delete</h2>
-            <p className="mt-2 text-graphite">The address stops working. Your projects stay as they are.</p>
+            <p className="mt-2 text-graphite">{canEdit && "The address stops working. "}Your projects stay as they are.</p>
             <div className="mt-3">
               <ConfirmAction
                 label="Delete link"

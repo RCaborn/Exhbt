@@ -74,7 +74,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               </div>
             ) : (
               <p className="mt-3 text-graphite" data-kept-address="">
-                It&rsquo;s reserved for you. Visitors see &ldquo;not found&rdquo; there until you&rsquo;re on {PLAN_NAMES.premium} and publish a project.
+                It&rsquo;s reserved for you. Visitors see &ldquo;not found&rdquo; there until you&rsquo;re on {PLAN_NAMES.premium} with a project published.
               </p>
             )}
           </Card>

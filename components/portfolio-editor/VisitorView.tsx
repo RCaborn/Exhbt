@@ -50,7 +50,7 @@ function NotOnline({ data, home }: { data: PortfolioData; home: Home }): ReactNo
         container="section"
         data-not-online="plan"
         title={`Only you can see this page on ${plan}`}
-        description={`Visitors get “not found” until you’re on ${PLAN_NAMES.premium} and publish a project.${open ? "" : ` ${PAYMENTS_NOT_OPEN}`}`}
+        description={`Visitors get “not found” until you’re on ${PLAN_NAMES.premium} with a project published.${open ? "" : ` ${PAYMENTS_NOT_OPEN}`}`}
         endContent={
           open ? (
             <Button href="/account/billing" size="sm">

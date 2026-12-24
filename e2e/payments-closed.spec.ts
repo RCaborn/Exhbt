@@ -319,7 +319,7 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
     await expect(line).toHaveAttribute("data-not-online", "plan");
     await expect(line).toContainText(`Only you can see this page on ${PLAN_NAMES.free}`);
     await expect(line).toContainText(PAYMENTS_NOT_OPEN);
-    await expect(line).toContainText(`Visitors get “not found” until you’re on ${PLAN_NAMES.premium} and publish a project.`);
+    await expect(line).toContainText(`Visitors get “not found” until you’re on ${PLAN_NAMES.premium} with a project published.`);
     await expect(line).not.toContainText(/for now|once it is online/);
     await expect(line.getByRole("link", { name: "See plans" })).toHaveCount(0);
     await expect(line.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");

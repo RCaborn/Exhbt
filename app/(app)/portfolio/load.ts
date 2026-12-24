@@ -256,7 +256,8 @@ export async function loadPortfolioData(
     candidates.map(async (e) => {
       const doc = isPublic && e.published ? e.published : e.doc;
       const home = await homeOf(e, doc, "#");
-      const live = isPublic && e.status === "published";
+      const published = e.status === "published";
+      const live = isPublic && published;
       // The one-page editor marks a draft "Draft" (components/portfolio-editor/tiles/order.ts, arrangedOf's `live`: published,
       // on a public plan), and our checks run at a publish: on the same fact, its band says they will, not that they have
       // (HomeProject's `checked`). Not for the step builder, whose preview draws what it always drew.
@@ -265,6 +266,7 @@ export async function loadPortfolioData(
         id: e.id,
         title: home.title,
         home,
+        published,
         live,
         left: leftOf(e),
         ...tileFor(home, doc),

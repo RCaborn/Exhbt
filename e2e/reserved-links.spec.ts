@@ -53,8 +53,22 @@ test.describe("on Free, with an address and published projects", () => {
     await expect(hidden).toContainText("Only you can see these. Show puts one back on your exhbt.");
     await expect(hidden).not.toContainText("link");
     await expect(page.locator(`${READY} [data-first-run]`)).not.toContainText(/employers will see|link to send/);
+    const tile = page.locator(`${READY} [data-tile-frame]`).first();
+    await tile.hover();
+    await tile.getByRole("button", { name: /^Hide / }).hover();
+    const tip = page.getByRole("tooltip").filter({ hasText: "Take it off your exhbt." });
+    await expect(tip).toBeVisible();
+    await expect(tip).not.toContainText("link");
     await toolbar(page).getByRole("button", { name: "See as a visitor", exact: true }).click();
-    await expect(page.locator("[data-canvas=visitor] [data-not-online]")).toContainText(`Visitors get “not found” until you’re on ${PLAN_NAMES.premium} and publish a project.`);
+    await expect(page.getByRole("status").filter({ hasText: "This is your exhbt as an employer would see it." })).toHaveCount(1);
+    await expect(page.locator("[data-canvas=visitor] [data-not-online]")).toContainText(`Visitors get “not found” until you’re on ${PLAN_NAMES.premium} with a project published.`);
+  });
+
+  test("the note about the new names doesn't say their links work", async ({ page }) => {
+    await openEditor(page, lapsed("resnames"), { query: "?names=1" });
+    const note = page.locator("[data-names-note]");
+    await expect(note).toContainText("What we called an exhbt is now a project.");
+    await expect(note).not.toContainText("link");
   });
 
   test("a job link in the editor is off, with nothing to copy, and its own page says it isn't open", async ({ page }) => {
@@ -70,14 +84,19 @@ test.describe("on Free, with an address and published projects", () => {
     await page.goto(`/job-links/${id}`);
     await expect(page.getByText("Not open", { exact: true })).toBeVisible();
     await expect(page.getByText(NOT_FOUND)).toBeVisible();
+    await expect(page.getByText("In the order the employer would see them. Employers would see each reason under its project")).toBeVisible();
+    await expect(page.getByText("Your projects stay as they are.")).toBeVisible();
+    await expect(page.getByText("The address stops working.")).toHaveCount(0);
     await offersNothing(page, f.username);
+    await page.goto(`/job-links/${id}/preview`);
+    await expect(page.getByText("Preview: this is what the employer would see.")).toBeVisible();
   });
 
   test("Account and Billing say the address is reserved", async ({ page }) => {
     const f = lapsed("resacct");
     await seed(page, f);
     await signIn(page, f.username, "/account");
-    await expect(page.locator("[data-kept-address]")).toHaveText(`It’s reserved for you. Visitors see “not found” there until you’re on ${PLAN_NAMES.premium} and publish a project.`);
+    await expect(page.locator("[data-kept-address]")).toHaveText(`It’s reserved for you. Visitors see “not found” there until you’re on ${PLAN_NAMES.premium} with a project published.`);
     await expect(page.getByText(portfolioHost(f.username), { exact: true })).toBeVisible();
     await offersNothing(page, f.username);
     await page.goto("/account/billing");
@@ -95,6 +114,11 @@ test.describe("on Free, with an address and published projects", () => {
     await expect(page.getByText(reservedFor(f.username))).toBeVisible();
     await expect(page.getByRole("heading", { name: "Share it" })).toHaveCount(0);
     await expect(page.getByText("People with the link can still open it.")).toHaveCount(0);
+    // What they published still counts as done, though Free opens none of it.
+    const shown = f.exhbts.filter((e) => !e.hidden && !e.draft).length;
+    expect(shown).toBeGreaterThan(1);
+    await expect(page.getByTestId("publish-checklist").locator("[data-done]").filter({ hasText: `${shown} projects are on your exhbt` })).toHaveCount(1);
+    await expect(page.getByTestId("publish-checklist")).not.toContainText("Add a project and publish it");
     const links = page.getByRole("list", { name: /Your job links/ });
     await expect(links.getByText("Not open", { exact: true })).toHaveCount(2);
     await expect(links.getByText(NOT_FOUND)).toHaveCount(2);

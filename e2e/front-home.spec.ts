@@ -64,6 +64,12 @@ test("Home says what the drawing says, in its order, and its rows lead where the
   await expect(main.getByRole("link", { name: "Free to build. See the plans." })).toBeVisible();
   await expect(main.locator(".front-own-note")).toHaveText("Free to build.");
   await expect(main.locator(".front-qs summary")).toHaveText(asked);
+  // With the start off, somebody on Free can't reserve an address, so Home doesn't say they can.
+  await switches(page, { start: false });
+  await page.goto("/");
+  await main.getByText("Is the address really mine?").click();
+  await expect(main.getByText("You choose it once you’re on a paid plan, and nobody else can take it. It’s a name on exhbt.co.uk, so there’s nothing to set up.")).toBeVisible();
+  await expect(main.getByText(/reserved for you/)).toHaveCount(0);
 });
 
 // Rem is what a reader's own text size changes, and the page has px of its own beside it.

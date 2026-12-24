@@ -123,6 +123,8 @@ export function Builder(props: BuilderProps & Known) {
   const person = personOf(state.profile, username, photoUrl, a.header.linkedin);
   const listed = new Set(projects.map((p) => p.id));
   const counts = {
+    // What they did, which a step's tick goes by on every plan. `live` below also needs a plan that opens the page.
+    published: projects.filter((p) => p.published && !a.hidden.includes(p.id)).length,
     live: projects.filter((p) => p.live && !a.hidden.includes(p.id)).length,
     hidden: a.hidden.filter((id) => listed.has(id)).length,
     drafts: drafts.filter((d) => !d.live).length,
@@ -130,7 +132,7 @@ export function Builder(props: BuilderProps & Known) {
   const done: Record<Step, boolean> = {
     you: Boolean(state.profile.name.trim() && (photoUrl || state.profile.bio.trim())),
     look: visited.has("look") || !isStartingLook(a.themeId),
-    projects: counts.live > 0,
+    projects: counts.published > 0,
     publish: Boolean(username) && plan.isPublic && counts.live > 0,
   };
 
