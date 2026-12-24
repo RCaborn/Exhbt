@@ -34,7 +34,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   let grip: HTMLButtonElement | null = null, bar: HTMLElement | null = null;
 
   const put = () => {
-    laid = layout(g, width, { look, measure, id, brief: root.hasAttribute("data-brief"), window: win, head: win && laid?.width === width ? laid.scene.head : undefined });
+    laid = layout(g, width, { look, measure, id, brief: root.hasAttribute("data-brief"), sums: !root.hasAttribute("data-bare"), window: win, head: win && laid?.width === width ? laid.scene.head : undefined });
     stage.innerHTML = laid.svg; words = null;
     if (main) { const s = root.querySelector("[data-said]"), few = Number(s?.getAttribute("data-few") ?? 0), seen = fewer(laid.said, few); if (s) s.textContent = seen.length ? ` ${typeset(seen.map(stop).join(" "))}` : "";
       // Words left to the press at this width, which the server's own widths had room for.

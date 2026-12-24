@@ -5,6 +5,7 @@ import type { Box } from "./place";
 import { footAxis, heart, order, tickSize } from "./plane";
 import { dateTicks, endTicks, logTicks, mean, median, nice, ownEnds, scale, ticks, undated, startsAt } from "./scale";
 import { LEAD, type Graph, type Line, type Note, type Scene, type Shade } from "./scene";
+import type { Both } from "./tells";
 import { cell, dateShow, lettered, lineIs, number, reads, twoTimes, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
@@ -167,7 +168,7 @@ export function strips(s: Scene, g: Graph) {
   // A tick with a number over it has to say what the number is: one word beside the first of them, or a line under the graph where there is no room for it.
   let what = mid && !slow && s.words ? printed.findIndex((t, k) => !!t && sets[k]!.is.length > 1) : -1; const kindly = useMean ? "average" : "median";
   // Each group's middle: an ink tick that opens round the marks, with its value printed over it.
-  const spots: Box[] = []; let number1: Box | undefined;
+  const spots: Box[] = [], over1: { k: number; b: Box; own: Box; size: number }[] = []; let number1: Box | undefined;
   if (mid) sets.forEach((q, k) => {
     const v = middles[k]; if (v === undefined || (q.is.length === 1 && !printed[k])) return;
     const text = large.has(k) && same(k) ? note!.big! : printed[k]!, px = x(v), h = opened ? reach[k]! + 2 + stub : text ? reach[k]! + 5 : reach[k]! * 0.6 + 3, size = large.has(k) ? big : s.tag, weight = large.has(k) ? "f" as const : "b" as const;
@@ -180,7 +181,7 @@ export function strips(s: Scene, g: Graph) {
     const aim = aims.find((q) => Math.abs(px - q) < w / 2 + 5), near = aim !== undefined ? (px >= aim ? aim + 6 + w / 2 : aim - 6 - w / 2) : px;
     const b = s.write(large.has(k) ? "finding" : "guides", [{ text, size, weight }], Math.max(w / 2, Math.min(s.w - EDGE - w / 2, near)), base[k]! - h - size * LEAD - 1, "middle", { halo: true }); let own1: Box = b;
     if (k === what) { const m = flank(s, b, size, kindly, side ? left - 14 : 0, s.w - EDGE, 1, true); if (m) { own1 = { x: Math.min(b.x, m.x), y: b.y, w: Math.max(b.x + b.w, m.x + m.w) - Math.min(b.x, m.x), h: b.h }; what = -2; } }
-    if (k === star) { spots.push(own1); number1 = b; }
+    if (k === star) { spots.push(own1); number1 = b; } over1.push({ k, b: own1, own: b, size });
   });
   // From one average down, along by as much as it moved, and to the other. The length and the number say the same.
   sets.forEach((_, k) => {
@@ -213,6 +214,12 @@ export function strips(s: Scene, g: Graph) {
       if (target.length <= 3 && !named) for (const i of target) { const [a, b] = at(i); s.ring("finding", a, b, bold + 3.2); s.room.hold({ x: a - bold - 4, y: b - bold - 4, w: 2 * bold + 8, h: 2 * bold + 8 }, "mark"); }
       if (named) after = noteLine(g, note); else s.tell((m, small) => s.noteLines(note, m, small), max, { x: c[0], y: c[1], r: target.length <= 3 ? bold + 4.5 : bold + 1 }, plot, { say: noteLine(g, note) });
     }
+  }
+  // "12% more" beside the second of two averages: the title's own number, once every other word has its place.
+  if (mid && s.words && have.length > 1) {
+    const inTwos = !!twos && !!fold, lead1 = leads?.length ? leads.map(rowOf) : star >= 0 ? [star] : [], both = inTwos ? sets.flatMap((_, k) => (k % 2 ? [[k - 1, k]] : [])) : sets.length === 2 ? [[0, 1]] : lead1.length === 1 ? sets.flatMap((_, k) => (k === lead1[0] ? [] : [[k, lead1[0]!]])) : [];
+    const duos = both.filter((q) => q.every((k) => !!printed[k!])) as [number, number][], big1 = (k: number) => large.has(k) || lead1.includes(k), said2 = g.worked(vn, duos.map(([a, b]): Both => ({ a: middles[a]!, b: middles[b]!, ta: printed[a]!, tb: printed[b]!, ...(inTwos && fold!.turn || !inTwos && sets.length > 2 ? {} : { either: true }), ...(big1(a) === big1(b) ? {} : { hot: big1(b) ? "b" as const : "a" as const }), ...(!inTwos && sets.length > 2 ? { which: true } : {}), ...(inTwos && duos.length > 1 && lead1.length && ![a, b].some((k) => lead1.includes(k)) ? { aside: true } : {}) })), moves);
+    for (const q of said2) { const k = duos[q.pair]![q.at === "a" ? 0 : 1], at1 = over1.find((o) => o.k === k); if (at1 && flank(s, at1.b, at1.size, q.text, side ? left - 14 : 0, s.w - EDGE, 1, true, at1.own)) s.sums.push(q.text); }
   }
   // Names for the picked-out rows of a time line, then its first and last.
   if (named) for (const q of lanes) {
