@@ -1091,6 +1091,7 @@ export const hasFigure = (f: KeyFigure) => f.kind !== "flow" || f.steps.length >
 
 /** The key figure: a graph as the exhbt page draws it, an image, or the steps of the process. Memoised on the exhbt, as the card is. */
 const Figure = memo(function Figure({ project: p, theme, large = false }: { project: HomeProject; theme?: PortfolioTheme; large?: boolean }) {
+  if (p.drawn) return <div className="w-full min-w-0" data-key-figure="chart">{p.drawn}</div>;
   return <KeyFigureView figure={p.figure} imageUrl={p.imageUrl} theme={theme} large={large} />;
 });
 

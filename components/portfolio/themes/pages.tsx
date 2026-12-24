@@ -3,6 +3,7 @@ import { tilesFor, withGraphs } from "@/lib/tiles/load";
 import { JobLinkView, type JobPageProps } from "../JobLinkView";
 import { PortfolioHome, type HomeProps } from "../PortfolioHome";
 import { drawTile } from "../tiles/tile-graph";
+import { HomeWithWall } from "./HomeWall";
 import { ThemedHome } from "./ThemedHome";
 import { ThemedJob } from "./ThemedJob";
 
@@ -21,7 +22,7 @@ export function HomePage(props: HomeProps & { theme: PortfolioTheme }) {
 }
 
 async function HungHome(props: HomeProps & { theme: PortfolioTheme }) {
-  return <ThemedHome {...props} wall={{ tiles: await tilesFor(props.projects), draw: drawTile }} />;
+  return <HomeWithWall {...props} wall={{ tiles: await tilesFor(props.projects), draw: drawTile }} />;
 }
 
 export function JobLinkPage(props: JobPageProps) {

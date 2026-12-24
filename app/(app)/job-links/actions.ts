@@ -75,7 +75,7 @@ export type CreateJobLinkResult = { ok: true; id: string; edit?: string } | { ok
 const clean = (s: unknown, max: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
 /**
- * Matches the description against their live exhbts and saves the link, switched on. With tiles on (lib/tiles-switch.ts) the
+ * Matches the description against their live exhbts and saves the link, switched on. With tiles on (lib/pages-here-server.ts) the
  * link's page is one of tiles, whose matches the student checks before it goes out: it is saved off, and Copy link turns it
  * on (turnOnJobLink).
  */

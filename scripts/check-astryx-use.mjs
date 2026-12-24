@@ -40,6 +40,9 @@ const BASELINE = {
   "app/(app)": 32,
   "app/(marketing)": 1,
   "components/editor": 30,
+  // The new Home and Pricing (decision 0051). The looks, the jobs and the cover are never drawn: their labels are the pictures,
+  // and they answer with no script. The name field keeps what was typed before the script came.
+  "components/front": 4,
   "components/home": 2,
   "components/roadmap": 1,
   // The file, folder and photo pickers of the start (decision 0045): never drawn, opened by an Astryx Button.

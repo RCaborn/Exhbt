@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { rowsOf } from "../components/graphs/draw";
 import type { TileProject, WallTheme } from "../components/portfolio/tiles/tile-ctx";
 import { drawTile } from "../components/portfolio/tiles/tile-graph";
 import { wallCss, WALL_CSS } from "../components/portfolio/tiles/wall-css";
@@ -82,8 +83,9 @@ test("the line comes into every graph at a point inside it, through no word, and
   expect(landed.dot).toBeGreaterThan(landed.bare);
 });
 
-test("Large and Full print their scales and leave the finding to the heading; Medium is the shape alone", async () => {
+test("Large and Full print their scales and leave the finding to the heading; Medium is the shape alone, but for the names of rows of people", async () => {
   test.setTimeout(300_000);
+  let named = 0;
   for (const { d, g } of await samples)
     for (const place of PLACES) {
       const drawn = drawAt(tileWith(g), THEMES[0]!, place)!;
@@ -93,7 +95,10 @@ test("Large and Full print their scales and leave the finding to the heading; Me
         const text = printed(v.svg).map((t) => t.text);
         is(`${at}, ${v.at}: one name for a screen reader, the tile's own`, !v.svg.includes("aria-label") && v.svg.includes('aria-hidden="true"'));
         if (place.size === 2) {
-          is(`${at}, ${v.at}: no words`, text.length === 0, text.join(" | "));
+          // Which row of circles is which can't be told by looking, so those rows keep their names, and nothing else does.
+          const names = g.recipe.form === "shares" && v.svg.includes('class="gx-open"') ? rowsOf(g).cols.find((c) => c.name === g.recipe.x)!.levels!.map((l) => g.recipe.names?.[l] ?? l) : [];
+          named += names.length;
+          is(`${at}, ${v.at}: no words${names.length ? " but its rows' names" : ""}`, text.join(" | ").toLowerCase() === names.join(" | ").toLowerCase(), text.join(" | "));
           const [w, h] = /viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/.exec(v.svg)!.slice(1).map(Number) as [number, number];
           is(`${at}, ${v.at}: a round mark stays round`, !v.svg.includes('"none"') || Math.abs(w / h / (v.w / v.h) - 1) < 0.13, `${w}x${h} in ${v.w}x${v.h}`);
         }
@@ -106,6 +111,7 @@ test("Large and Full print their scales and leave the finding to the heading; Me
       if (place.size > 2) is(`${at}: said to a screen reader`, drawn.said.length > 20);
       else is(`${at}: nothing said twice`, drawn.said === "" && drawn.data === null);
     }
+  expect(named).toBeGreaterThan(0);
 });
 
 test("a graph with two scales names both on a Large and a Full tile, on every wall", async () => {

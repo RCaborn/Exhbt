@@ -76,6 +76,19 @@ function faults(): string[] {
       if (px < (matchMedia("print").matches ? 9.4 : 11.9)) out.push(`"${t.textContent}" is ${px.toFixed(1)}px on "${name}"`);
       if (box(t).right > T.right + 1 || box(t).left < T.left - 1) out.push(`"${t.textContent}" leaves "${name}"`);
     }
+    // A Medium tile's graph has no words to be read by, so its smallest mark, shape and stroke together, must be seen: two pixels, less a hair.
+    if (tile.dataset.z === "2" && svg && !matchMedia("print").matches) {
+      const m = svg.getScreenCTM()!;
+      for (const use of svg.querySelectorAll("use:not(.gx-under)")) {
+        const one = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        one.setAttribute("d", /^M[^M]*/.exec(svg.querySelector(use.getAttribute("href")!)!.getAttribute("d")!)![0]);
+        svg.append(one);
+        const shape = one.getBBox();
+        one.remove();
+        const px = (Math.max(shape.width, shape.height) + parseFloat(getComputedStyle(use).strokeWidth)) * Math.min(Math.abs(m.a), Math.abs(m.d));
+        if (px < 1.85) out.push(`a mark on "${name}" is ${px.toFixed(1)}px across`);
+      }
+    }
     // The line: its strokes, from the last bead to the graph.
     const come = view?.querySelector(".st-come");
     if (!come) continue;
@@ -272,19 +285,26 @@ test.describe("A wall of project tiles", () => {
   });
 
   for (const look of LOOKS)
-    test(`${look}: on paper, no tile is split or printed off the sheet`, async ({ page, request, browserName }) => {
+    test(`${look}: on paper, four projects are one sheet, and no tile is printed off it`, async ({ page, request, browserName }) => {
       test.skip(browserName !== "chromium", "only Chromium prints to a file");
       const url = await put(request, "four", look, FOUR);
       await page.goto(url);
       await settle(page);
       const pdf = await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
-      expect(pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)?.length).toBeLessThanOrEqual(2);
+      expect(pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)?.length).toBe(1);
       await page.emulateMedia({ media: "print" });
       // As wide as the sheet inside its margins, whichever way they are set.
       await page.setViewportSize({ width: 794, height: 1123 });
       expect(await page.evaluate(faults)).toEqual([]);
       const inside = await page.locator(".hg-slot").evaluateAll((els) => els.map((e) => getComputedStyle(e).breakInside));
       expect(new Set(inside)).toEqual(new Set(["avoid"]));
+      const starts = await page.evaluate(() =>
+        [".nh-hero", ".hg-on", "[data-section=contact]"].map((s) => {
+          const el = document.querySelector(s)!;
+          return Math.round(el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft));
+        }),
+      );
+      expect(starts, "the name, the wall and what follows it start at one line").toEqual([starts[1], starts[1], starts[1]]);
     });
 
   test("a page nobody has hung, and a page in an earlier look, have nothing of the wall", async ({ page, request }) => {

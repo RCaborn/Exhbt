@@ -305,9 +305,6 @@ test("another file with the same columns keeps the words and works the numbers o
 
 test("where no graph could be made it asks one question, and an answer with its numbers gives a graph to choose", async ({ page }) => {
   test.slow();
-  page.on("console", (m) => { if (/graph/i.test(m.text())) console.log("SAID", m.text().slice(0, 200)); });
-  page.on("response", (r) => { if (/graph/.test(r.url()) && r.request().method() !== "GET") console.log("CALL", r.request().method(), r.status(), r.url().slice(-30)); });
-  page.on("load", () => console.log("LOAD", page.url()));
   await page.request.get(`/auth/dev?email=${freshName("graphnone")}@example.com&next=/account`, { maxRedirects: 0 });
   await page.request.get("/dev/plan?plan=premium&next=/account", { maxRedirects: 0 });
   await page.request.get("/dev/admin?role=admin");
@@ -325,13 +322,11 @@ test("where no graph could be made it asks one question, and an answer with its 
   await page.getByRole("button", { name: "Draft my write-up" }).click();
   await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit/);
   await planned;
+  await expect(page.locator('[data-editor="page"][data-ready="true"]')).toBeVisible();
   await expect(page.getByTestId("graph-line")).toHaveCount(0, { timeout: 60_000 });
   await page.getByRole("button", { name: "Edit figures: Graph 1" }).click();
   const s = sheet(page), box = s.getByRole("textbox", { name: FOUND_QUESTION });
-  await box.waitFor({ timeout: 15_000 }).catch(async () => {
-    console.log("LOST", page.url(), await page.evaluate(() => JSON.stringify({ sheets: [...document.querySelectorAll("dialog")].map((d) => [d.dataset.sheet, d.open, d.innerText.slice(0, 200)]), line: document.querySelector("[data-testid=graph-line]")?.textContent, ready: document.querySelector("[data-editor=page]")?.getAttribute("data-ready") })));
-  });
-  await box.fill("People liked it more.", { timeout: 5000 });
+  await box.fill("People liked it more.");
   await s.getByRole("button", { name: "Draw it" }).click();
   await expect(s).toContainText("There's no graph in that yet.");
   await box.fill("Average waits fell from 11 minutes to 4 minutes after the second till opened.");

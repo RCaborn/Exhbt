@@ -24,7 +24,7 @@ const only = "Add a graph, a picture or a quote to make this larger";
 
 export const H = {
   /* ---------- the tile ---------- */
-  tile: (name: string, z: TileSize, at: number, of: number) => `${name}. ${SIZE_NAMES[z]}, ${place(at, of)}`,
+  tile: (name: string, z: TileSize, at: number, of: number) => `${name}${/[.?!]$/.test(name) ? "" : "."} ${SIZE_NAMES[z]}, ${place(at, of)}`,
   tools: (name: string) => `Change ${name}`,
   grip: "Move. Press space, then the arrow keys",
   sizes: "Size",

@@ -68,7 +68,7 @@ The sort is often wrong, and the page has to sound that way.
 
 The first two rows flatter it, because the rules were written with those folders in view. The final rules have met no real folder. It does worst on folders of many small exercises, and on a dissertation spread over several folders. So the person can move, join, split and leave out files before anything is sent.
 
-Not tried: a real phone, Windows, Safari, a folder kept in OneDrive or iCloud, a real AI draft from a folder, and the database's side of holding one draft at a time. Nobody has timed a batch.
+Not tried: a real phone, Windows, Safari itself (its engine passes the tests), a folder kept in OneDrive or iCloud, a real AI draft from a folder, and the database's side of holding one draft at a time. Nobody has timed a batch.
 
 ## What waits
 
@@ -78,7 +78,5 @@ Before it is on:
 - A founder and a solicitor read the privacy page's new lines. `LEGAL_UPDATED.privacy` in `lib/legal.ts` moves to the day the switch first moves.
 - A short data protection assessment, and a line in a record of processing. A folder of group work holds other people's names.
 - Someone runs it on the preview site with a real folder and a real phone.
-
-When the themes are merged, the draft route has to call `startPageOnNew(userId)` just before `createExhbt`, as every other place that makes a person's first project does. It isn't in this tree yet.
 
 Later: an unfinished project's graph drawn hollow and its numbers boxed on the tile, as the picture has them, once the new graphs are in. Dates from inside Word and PowerPoint files, zip files, pictures and scans, and carrying on after the page is closed.

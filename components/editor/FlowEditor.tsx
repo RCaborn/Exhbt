@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, Plus, X } from "lucide-react";
 import { STORY } from "@/components/exhbt-editor/flow/story-words";
 import { Button } from "@/components/ui/Button";
@@ -71,9 +71,6 @@ export function FlowEditor({
           const detailIssues = issuesAt(issues, `flow.${i}.detail`);
           const saidIssues = story ? issuesAt(issues, `flow.${i}.said`) : [];
           const issueId = `flow-${i}-issues`;
-          const input = `w-full resize-none border-b border-dashed bg-transparent [field-sizing:content] ${last ? "border-white/30" : "border-field"} focus-visible:!outline-none focus-visible:!shadow-none ${
-            last ? "placeholder:text-on-ink" : "placeholder:text-slate"
-          }`;
           return (
             <li key={i} className="flex flex-col items-stretch lg:min-w-[13rem] lg:flex-1 lg:flex-row lg:items-center">
               <div
@@ -84,35 +81,35 @@ export function FlowEditor({
                 <span className={`font-mono text-[0.68rem] ${last ? "text-mint" : "text-slate"}`} aria-hidden>
                   {String(n).padStart(2, "0")}
                 </span>
-                <textarea
-                  rows={1}
+                <BoxText
+                  last={last}
                   id={`flow-box-${i}`}
                   aria-label={`Box ${n}`}
                   aria-describedby={stepIssues.length || detailIssues.length ? issueId : undefined}
                   aria-invalid={stepIssues.length > 0 || undefined}
                   value={s.step}
                   placeholder={last && story ? STORY.found : last ? "The result, e.g. Waits fell to four minutes" : i === 0 ? "e.g. Timed the queue for two weeks" : "e.g. Moved drinks to a second till"}
-                  onChange={(e) => set(i, { step: e.target.value.replace(/\n/g, " ") })}
-                  className={`${input} text-[0.86rem] leading-tight font-semibold`}
+                  onType={(step) => set(i, { step })}
+                  look="text-[0.86rem] leading-tight font-semibold"
                 />
-                <textarea
-                  rows={1}
+                <BoxText
+                  last={last}
                   aria-label={`Box ${n} detail`}
                   value={s.detail ?? ""}
                   placeholder="Detail (optional)"
-                  onChange={(e) => set(i, { detail: e.target.value.replace(/\n/g, " ") })}
-                  className={`${input} font-mono text-[0.75rem] leading-snug ${last ? "text-wash" : "text-graphite"}`}
+                  onType={(detail) => set(i, { detail })}
+                  look={`font-mono text-[0.75rem] leading-snug ${last ? "text-wash" : "text-graphite"}`}
                 />
                 {story && (
-                  <textarea
-                    rows={1}
+                  <BoxText
+                    last={last}
                     aria-label={STORY.saidLabel(n)}
                     aria-describedby={saidIssues.length ? issueId : undefined}
                     aria-invalid={saidIssues.length > 0 || undefined}
                     value={s.said ?? ""}
                     placeholder={last ? STORY.saidFound : STORY.said}
-                    onChange={(e) => set(i, { said: e.target.value.replace(/\n/g, " ") })}
-                    className={`${input} text-[0.8rem] leading-snug ${last ? "text-wash" : "text-graphite"}`}
+                    onType={(said) => set(i, { said })}
+                    look={`text-[0.8rem] leading-snug ${last ? "text-wash" : "text-graphite"}`}
                   />
                 )}
                 <FieldIssues id={issueId} issues={[...stepIssues, ...detailIssues, ...saidIssues]} onInk={last} />
@@ -155,6 +152,20 @@ export function FlowEditor({
       </p>
       {story && steps.length > 1 && <TurnFields steps={steps} onChange={onChange} set={set} issues={issues} />}
     </div>
+  );
+}
+
+/** What is typed in a box. It grows with its words and keeps them on one paragraph. The last box is ink. */
+function BoxText({ last, look, onType, ...field }: { last: boolean; look: string; onType: (words: string) => void } & Omit<ComponentProps<"textarea">, "onChange" | "className" | "rows">) {
+  return (
+    <textarea
+      rows={1}
+      {...field}
+      onChange={(e) => onType(e.target.value.replace(/\n/g, " "))}
+      className={`w-full resize-none border-b border-dashed bg-transparent [field-sizing:content] ${last ? "border-white/30" : "border-field"} focus-visible:!outline-none focus-visible:!shadow-none ${
+        last ? "placeholder:text-on-ink" : "placeholder:text-slate"
+      } ${look}`}
+    />
   );
 }
 
