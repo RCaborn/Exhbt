@@ -30,9 +30,9 @@ async function listen(page: Page) {
     long.observe({ entryTypes: ["longtask"] });
   });
 }
-for (const [how, wait] of [["at once", 0], ["at rest", 1], ["at once", 0], ["after a second", 1000], ["at once", 0]] as const)
-  test(`finger, ${how} ${Math.random().toString(36).slice(2, 5)}`, async ({ page }) => {
-    await openRefresh(page, await earlierPage(`rf-pr${wait}${Math.random().toString(36).slice(2, 5)}`));
+for (const [i, [how, wait]] of ([["at once", 0], ["at rest", 1], ["at once", 0], ["after a second", 1000], ["at once", 0]] as const).entries())
+  test(`finger ${i}, ${how}`, async ({ page }) => {
+    await openRefresh(page, await earlierPage(`rf-pr${i}`));
     await showMe(page);
     if (wait === 1) await atRest(page);
     else if (wait) await page.waitForTimeout(wait);
