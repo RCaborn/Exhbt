@@ -105,7 +105,7 @@ export function tellsOne(title: string, measure: string, v: readonly number[], o
 const PARTS: [RegExp, number][] = [[/\bthree[- ]quarters\b/i, 3 / 4], [/\btwo[- ]thirds\b/i, 2 / 3], [/\bfour[- ]fifths\b/i, 4 / 5], [/\bthree[- ]fifths\b/i, 3 / 5], [/\btwo[- ]fifths\b/i, 2 / 5], [/\b(?:a|one)[- ]half\b|\bhalf\b/i, 1 / 2], [/\b(?:a|one)[- ]third\b/i, 1 / 3], [/\b(?:a|one)[- ]quarter\b/i, 1 / 4], [/\b(?:a|one)[- ]fifth\b/i, 1 / 5], [/\b(?:a|one)[- ]sixth\b/i, 1 / 6], [/\b(?:a|one)[- ]tenth\b/i, 1 / 10]];
 const TIMES: [RegExp, number][] = [[/\bhalv(?:ed|es|ing)\b/i, 1 / 2], [/\bdoubl(?:ed|es|ing)\b|\btwice (?:as|the)\b|\btwofold\b/i, 2], [/\b(?:trebl|tripl)(?:ed|es|ing)\b|\bthree times (?:as|the|more|higher|what|its)\b|\bthreefold\b/i, 3], [/\bquadrupl(?:ed|es|ing)\b|\bfour times (?:as|the|more|higher|what|its)\b|\bfourfold\b/i, 4], [/\bfive times (?:as|the|more|higher|what|its)\b|\bfivefold\b/i, 5], [/\bten times (?:as|the|more|higher|what|its)\b|\btenfold\b/i, 10]];
 /**
- * By how many times the words say the drawn measure changed: 0.87 for "lost 13%", 0.5 for "halved", 2 for "doubled", with how near a number has to
+ * By how many times the words say the drawn measure changed: 0.79 for "lost 21%", 0.5 for "halved", 2 for "doubled", with how near a number has to
  * come to be meant. A share of people, or how often something was done, matches nothing that is drawn, and `shares` holds each against the lines.
  */
 export function sharesSaid(text: string, percent = false, /** Hundredths that are a step or a limit, and no share of anything. */ steps: readonly number[] = []): { k: number; near: number }[] {
@@ -118,7 +118,7 @@ export function sharesSaid(text: string, percent = false, /** Hundredths that ar
 }
 /** A number as it is typed, and how near another has to come to be the one that is meant. */
 type Figure = { at: number; end: number; said: string; v: number; near: number };
-/** "13%" and "4.6 per cent", each with its place in the words. */
+/** "21%" and "7.5 per cent", each with its place in the words. */
 const hundredths = (text: string): Figure[] => [...text.matchAll(/(\d+(?:\.\d+)?)\s?(?:%|per ?cent\b)/gi)].map((m) => ({ at: m.index, end: m.index + m[0].length, said: m[0], v: Number(m[1]), near: m[1]!.includes(".") ? 0.0011 : 0.0061 })).filter((f) => f.v > 0 && f.v < 1000);
 /** Whether one of those shares is how far a drawn line went, or how far apart two of them stand at a step: the first number against the last, the largest or the smallest. */
 export function shares(said: readonly { k: number; near: number }[], lines: readonly (readonly { x: number; v: number }[])[]): boolean {
@@ -134,16 +134,16 @@ export const noZero = (name: string, unit = ""): boolean => /^°|°[CF]\b|^(?:de
 
 /** Two numbers a picture prints, the second told against the first: the ends of a line, the two readings of a row, two averages, two rows. */
 export type Both = { a: number; b: number; /** As the picture prints them. */ ta: string; tb: string; /** Two things side by side, and no before and after: either may be told against the other. */ either?: boolean; /** The one of them that is picked out. */ hot?: "a" | "b"; /** There are more than these two to be told against, so it says which: "45% less than 40". */ which?: boolean; /** Drawn as well, but not what the title is about: where this one fits too, nobody can tell which is meant. */ aside?: boolean };
-export type Worked = { /** Which of the pairs the title's number comes from. */ pair: number; /** Which of its two numbers it is told of, and stands beside. */ at: "a" | "b"; /** "13% less", "77% of 1.32", "14 ms more". */ text: string };
+export type Worked = { /** Which of the pairs the title's number comes from. */ pair: number; /** Which of its two numbers it is told of, and stands beside. */ at: "a" | "b"; /** "21% less", "64% of 250", "9 s more". */ text: string };
 type Way = "less" | "more" | "of";
 /** "By nearly", "to only": what may stand between a word and its number. */
 const NEARLY = "(?:(?:a|an|another|about|around|nearly|almost|roughly|some|just|only|over|under|barely|an? extra|more than|less than|up to)\\s+)*";
-/** The number after the figure is smaller, or larger. "Fell 35% over the winter" and "ran 8% under the river" say neither. */
+/** The number after the figure is smaller, or larger. "Fell 35% over the winter" and "ran 9% under the river" say neither. */
 const ON = "(?:\\s*(?:[,;:.)!?]|$)|\\s+(?:on|from|against|with|after|before|in|by|at|when|once|since|this|last|over|overall|compared|than|and|but|while)\\b)", LOWER = new RegExp(`^\\s+(?:(?:less|fewer|lower|smaller|(?:drop|fall|cut|loss|decline|decrease|reduction|saving|dip)s?)\\b|(?:down|off)(?=${ON}))`, "i"), HIGHER = new RegExp(`^\\s+(?:(?:more|higher|larger|bigger|greater|extra|(?:rise|increase|jump|gain|growth|climb|lift|boost)s?)\\b|up(?=${ON}))`, "i");
 const COMPARES = new RegExp(`^\\s+(?:${COMPARED.source}|(?:gap|difference|change)\\b)`, "i");
-/** Nothing that is counted follows the figure: the words go on, or end. "20% sugar" is a kind of drink. */
+/** Nothing that is counted follows the figure: the words go on, or end. "15% sugar" is a kind of drink. */
 const LOOSE = /^(?:\s*[,;:.)!?\u2013\u2014]|\s*$|\s+(?:in|on|at|by|to|from|after|before|during|over|under|across|through|throughout|within|when|while|whereas|once|if|with|without|for|than|against|between|and|or|but|as|this|last|next|overall|again|further|left|back|so|still|compared|versus|vs|despite|because|since|until|which|apart|away|quite|on average)\b)/i;
-/** What was given up is what the second number is short of: "lost 13% of its". What was kept or given back is the second number itself. */
+/** What was given up is what the second number is short of: "lost 21% of its". What was kept or given back is the second number itself. */
 const SHORT = /\b(?:los(?:t|es?|ing)|shed(?:s|ding)?|cut(?:s|ting)?|sav(?:ed?|es|ing)|dropp?(?:ed|s|ing)?|wast(?:ed?|es|ing)|leak(?:ed|s|ing)?|miss(?:ed|es|ing)|spill(?:ed|s)|spilt|burn(?:ed|t|s)|used up|g(?:ave|ives?) up|knock(?:ed|s) off|t(?:ook|akes?) off|tak(?:en|ing) off|trimm(?:ed|ing)|trims|shav(?:ed|es|ing)|slash(?:ed|es|ing))\b/gi;
 const ADDS = /\b(?:add(?:ed|s|ing)?|lifts?|boosts?|more|higher|larger|bigger|greater|extra|upped)\b/gi, TAKES = /\b(?:less|fewer|lower|smaller|short(?:ened|ens))\b/gi;
 /** Which way the last word of change before the figure says its number went. */
@@ -163,18 +163,24 @@ function ways(title: string, f: Figure, known: (w: string) => boolean): Way[] {
   if (!LOOSE.test(after)) return []; if (to) return ["of", "less", "more"];
   const way = wayBefore(before); return way > 0 ? ["more"] : way < 0 ? ["less"] : new RegExp(`\\bby\\s+${NEARLY}$`, "i").test(before) ? ["less", "more"] : ["less", "more", "of"];
 }
-/** The figures in a title that are so much of the scale's own unit and are told as a change: "14 ms slower", "cut £21 from", "rose 12 points". */
-function changes(title: string, unit: string): Figure[] {
+const LY: Record<string, string> = { hour: "hourly", day: "daily", night: "nightly", week: "weekly", month: "monthly", year: "yearly|annual" };
+/** What follows a figure and only says again what the scale says: "a month" where the scale is a cost a month, "points" where it counts in points. */
+function again(after: string, name: string, unit: string): { long: number; word: string } {
+  const m = /^\s+(?:(points?|marks?)\b)?/i.exec(after), word = !unit && m?.[1] && new RegExp(`\\b${m[1].replace(/s$/i, "")}s?\\b`, "i").test(name) ? ` ${m[1]}` : "", rest = after.slice(word.length), rate = /^\s+(?:an?|per|each|every)\s+([a-z]+)\b/i.exec(rest), w = rate?.[1]?.toLowerCase();
+  return { word, long: word.length + (w && new RegExp(`\\b(?:an?|per|each|every)\\s+${w}\\b${LY[w] ? `|\\b(?:${LY[w]})\\b` : ""}`, "i").test(name) ? rate![0].length : 0) };
+}
+/** The figures in a title that are so much of the scale's own unit and are told as a change: "9 s slower", "cut £30 from", "rose 12 points", and "saved £30 a month" where the scale is a cost a month. */
+function changes(title: string, unit: string, name = ""): Figure[] {
   const n = "(?<![\\d.,\u00a3$\u20ac])(\\d[\\d,]*(?:\\.\\d+)?)", money = /^[\u00a3$\u20ac]$/.test(unit), u = unit === "%" ? SPOKEN.points : SPOKEN[unit] ?? unit.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   const re = new RegExp(money ? `(?<![\\d.,])${unit === "$" ? "\\$" : unit}(\\d[\\d,]*(?:\\.\\d+)?)(?![\\d]|[.,]\\d|\\s?(?:k|m|bn|million|billion)\\b)` : u ? `${n}[\\s\u00a0-]?(?:${u})(?![\\w\u00b2\u00b3/])` : `${n}(?![\\d%]|[.,]\\d|\\s?(?:%|per ?cent|times|-fold))`, "gi");
   return [...title.matchAll(re)].flatMap((m) => {
-    const v = Number(m[1]!.replace(/,/g, "")), at = m.index, end = at + m[0].length, after = title.slice(end), before = title.slice(0, at), dp = (m[1]!.split(".")[1] ?? "").length;
-    const told = LOWER.test(after) || HIGHER.test(after) || COMPARES.test(after), by = new RegExp(`\\bby\\s+${NEARLY}$`, "i").test(before), did = !!unit && new RegExp(`(?:${[UP, DOWN, SHORT, ...MADE.map(([q]) => q), ADDS].map((q) => q.source).join("|")})\\s+(?:of\\s+)?${NEARLY}$`, "i").test(before);
-    return v > 0 && (told || (by || did) && LOOSE.test(after)) ? [{ at, end, said: m[0], v, near: 0.51 * 10 ** -dp }] : [];
+    const v = Number(m[1]!.replace(/,/g, "")), at = m.index, more = again(title.slice(at + m[0].length), name, unit), end = at + m[0].length + more.long, after = title.slice(end), before = title.slice(0, at), dp = (m[1]!.split(".")[1] ?? "").length;
+    const told = LOWER.test(after) || HIGHER.test(after) || COMPARES.test(after), by = new RegExp(`\\bby\\s+${NEARLY}$`, "i").test(before), did = !!(unit || more.word) && new RegExp(`(?:${[UP, DOWN, SHORT, ...MADE.map(([q]) => q), ADDS].map((q) => q.source).join("|")})\\s+(?:of\\s+)?${NEARLY}$`, "i").test(before);
+    return v > 0 && (told || (by || did) && (LOOSE.test(after) || /^\s+of\b/i.test(after))) ? [{ at, end, said: m[0] + more.word, v, near: 0.51 * 10 ** -dp }] : [];
   });
 }
 /**
- * The title's own numbers that are printed nowhere on the picture and come from two that are: "lost 13%" where the first and the last of a line are 49.7 and 43.3.
+ * The title's own numbers that are printed nowhere on the picture and come from two that are: "lost 21%" where the first and the last of a line are 80 and 63.2.
  * Each says which pair it is, which of the two it is told of, and the words for it. Nothing where the title gives both numbers itself, where two different pairs
  * would fit, where nothing on the scale is no amount of it, or where the scale is itself in hundredths and "12%" could be points.
  */
@@ -192,7 +198,7 @@ export function worked(title: string, pairs: readonly Both[], o: { /** What the 
   const than = (f: Figure) => (way: Way, against: string) => (way === "of" ? `${f.said} of ${against}` : `${f.said} ${way === "less" && /^\s+fewer\b/i.test(title.slice(f.end)) ? "fewer" : way}`);
   if (!cent) for (const f of hundredths(title)) if (!printed(f, "\\s?(?:%|per ?cent)")) try1(f, ways(title, f, known), (way, from, to) => from > 0 && to > 0 && Math.abs(to / from - (way === "of" ? f.v / 100 : way === "more" ? 1 + f.v / 100 : 1 - f.v / 100)) <= f.near, than(f));
   if (!cent) for (const m of title.matchAll(/(?<![\d.,])(\d+(?:\.\d+)?) times(?=\s+(?:as|the|that|what|its|their|his|her|more|higher|larger|bigger|greater|[a-z]+er)\b)/gi)) { const v = Number(m[1]), f: Figure = { at: m.index, end: m.index + m[0].length, said: m[0], v, near: m[1]!.includes(".") ? 0.06 : 0.16 * v }; if (v > 1 && !printed(f, " times")) try1(f, ["of"], (_, from, to) => from > 0 && Math.abs(to / from - v) <= f.near, (_, against) => `${f.said} ${against}`); }
-  for (const f of changes(title, unit)) if (!printed(f, "")) { const all = ways(title, f, known).filter((w) => w !== "of"); try1(f, all, (way, from, to) => Math.abs((way === "more" ? to - from : from - to) - f.v) <= f.near, than(f)); }
+  for (const f of changes(title, unit, o.name)) if (!printed(f, "")) { const all = ways(title, f, known).filter((w) => w !== "of"); try1(f, all, (way, from, to) => Math.abs((way === "more" ? to - from : from - to) - f.v) <= f.near, than(f)); }
   return out;
 }
 

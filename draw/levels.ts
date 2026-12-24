@@ -41,7 +41,7 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
       for (let i = 1; i < e.length; i++) { const over = e[i - 1].y + e[i - 1].h + 6 - e[i].y; if (over > 0) { e[i - 1].y -= over * 0.6; e[i].y += over * 0.4; } }
       for (const q of e) s.write("guides", q.lines, margin, q.y); return;
     }
-    // "4.6% more" with the second of two averages: the title's own number, where both it comes from are printed here.
+    // "7.5% more" with the second of two averages: the title's own number, where both it comes from are printed here.
     const duos = several ? [] : done.flatMap((a, i) => done.slice(i + 1).map((b) => ({ a, b }))), sums = g.worked(g.r.y[0]!, duos.map(({ a, b }): Both => ({ a: a.v, b: b.v, ta: a.text, tb: b.text, either: true, ...(a.main === b.main ? {} : { hot: b.main ? "b" as const : "a" as const }), ...(done.length > 2 ? { which: true } : {}) })), done.map((q) => q.own)), sumOf = (q: (typeof done)[number]): Line[] => { const m = sums.find((k) => duos[k.pair]![k.at] === q); return m ? [{ text: m.text, tone: "muted" }] : []; };
     const roomy = all.w > 10 * s.room.marks, n = main >= 0 ? g.note() : null, words = n ? [n.text, n.chance].filter(Boolean).join(". ") : "";
     for (const q of [...done].sort((a, b) => Number(b.main) - Number(a.main))) {

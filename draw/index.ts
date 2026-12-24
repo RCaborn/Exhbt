@@ -41,7 +41,7 @@ export type Options = {
   id?: string;
   /** Leaves to the press what the page has no words left for: the counts beside a column of percentages, and a note that says only what the page has already. */
   brief?: boolean;
-  /** False leaves out the title's own share or change, "13% less" beside the number it is told of, where the page has no words left for it. */
+  /** False leaves out the title's own share or change, "21% less" beside the number it is told of, where the page has no words left for it. */
   sums?: boolean;
   /** The page will run `feel` on this figure. Until then its drawing keeps its own size, so the page hardly moves when it is redrawn to fit. */
   live?: boolean;

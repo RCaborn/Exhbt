@@ -23,6 +23,7 @@ import { PLOT_LIMITS, RecipeSchema } from "./recipe";
 import { against, runOf, testedOf, type Run } from "./runs";
 import { averaged } from "./draw/columns";
 import { unargued } from "./trust";
+import { kept } from "./twin";
 import { Graph } from "./draw/scene";
 import { match } from "./draw/slice";
 
@@ -243,5 +244,6 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     ...(rows?.recipe.origin === "code" ? [{ at: "", q: TITLE_ASK }] : []),
   ].flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : [])).slice(0, PLOT_LIMITS.questions);
   if (line) return { every: quiet!.g, plain: flat!, show: "every", ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
-  return { ...(quiet ? { every: quiet.g } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" && !untold && !lost || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
+  const show = every && (d!.show === "every" && !untold && !lost || !flat) ? "every" : "plain", { one, ...both } = kept(quiet?.g, flat ?? undefined, show); if (one) misses.push({ id: "show", what: "both pictures draw the same marks, so there is one" });
+  return { ...both, show, ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
 }
