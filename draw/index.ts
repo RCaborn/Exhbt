@@ -12,6 +12,7 @@ import { few, strips } from "./strips";
 import { isSided, sided } from "./sided";
 import { small } from "./small";
 import { shareCells, shares } from "./parts";
+import { grouped } from "./rows";
 import { calendar, time } from "./run";
 import { spreads } from "./curves";
 import { conditions, match } from "./slice";
@@ -183,7 +184,7 @@ function dateTable(G: Graph, cap: string, data: PlotData): string {
 }
 /** A few rows are the numbers: each is printed, and a wide table keeps its own shape. */
 /** A finding's row in the hidden table, in words: what was worked out, of what, in which rows. */
-const KINDS: Record<string, string> = { rows: "Rows", count: "Rows", share: "Share", mean: "Average", median: "Median", p95: "95 in every 100 are under", min: "Smallest", max: "Largest", value: "Value", diff: "Difference", change: "Change", percent: "Change", ratio: "Times as many", link: "How closely the two move together, from \u22121 to 1", slope: "Slope", fit: "How well the straight line fits, from 0 to 1", past: "How far from the line", tail: "Rows past the line", top: "Rows among the largest" };
+const KINDS: Record<string, string> = { rows: "Rows", count: "Rows", share: "Share", mean: "Average", median: "Median", sum: "Total", p95: "95 in every 100 are under", min: "Smallest", max: "Largest", value: "Value", diff: "Difference", change: "Change", percent: "Change", ratio: "Times as many", link: "How closely the two move together, from \u22121 to 1", slope: "Slope", fit: "How well the straight line fits, from 0 to 1", past: "How far from the line", tail: "Rows past the line", top: "Rows among the largest" };
 const OPS: Record<string, string> = { "=": "", "!=": "not ", "<": "under ", "<=": "up to ", ">": "over ", ">=": "" };
 function factSaid(G: Graph, f: Fact, data: PlotData): string {
   if (f.id === G.r.guide?.at && f.kind === "min") return `The line on the graph${G.r.guide!.name ? `, ${G.r.guide!.name.charAt(0).toLowerCase()}${G.r.guide!.name.slice(1)}` : ""}`;
@@ -198,7 +199,9 @@ function shareTable(G: Graph, cap: string, data: PlotData): string {
   const heads = [G.name(r.x!), ...(by?.levels ? [G.name(r.by!)] : []), r.y[1] ? G.name(r.y[0]!) : "Count", r.y[1] ? G.name(r.y[1]) : "Out of", "Share"];
   const lines = cells.map((c) => [xc.levels ? G.called(xc.levels[c.x]!, r.x) : xc.type === "date" ? date(c.x, dateShow(xc.v!)) : number(c.x, xc.dp ?? 0), ...(by?.levels ? [G.called(by.levels[c.k]!, r.by)] : []), number(c.a), number(c.b), `${number((100 * c.a) / c.b, 1)}%`]);
   // A share over a run of weeks isn't one of the rows above, so it has its own.
-  const facts = r.facts.filter((f) => !few || !["share", "count", "rows"].includes(f.kind)).map((f) => `<tr><th scope="row">${esc(factSaid(G, f, data))}</th><td colspan="${heads.length - 1}">${esc(f.text)}</td></tr>`);
+  // Groups of rows have the names the picture gives them, and a place along the names that no line is drawn at is no reading.
+  const own = new Map((by ? null : grouped(G, r.x!, [...new Set(cells.map((c) => c.x))]))?.map((b) => [b.id, b.name]) ?? []);
+  const facts = r.facts.filter((f) => own.has(f.id) || (!few || !["share", "count", "rows"].includes(f.kind)) && !(own.size && f.kind === "min" && f.cols[0] === r.x)).map((f) => `<tr><th scope="row">${esc(own.get(f.id) ?? factSaid(G, f, data))}</th><td colspan="${heads.length - 1}">${esc(f.text)}</td></tr>`);
   return `<table>${cap}<thead><tr>${heads.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${lines.map((q) => `<tr><th scope="row">${esc(q[0]!)}</th>${q.slice(1).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}${facts.join("")}</tbody></table>`;
 }
 function smallTable(G: Graph, cap: string): string {
@@ -209,7 +212,9 @@ function smallTable(G: Graph, cap: string): string {
     return page([G.name(r.by!), ...at.map((v) => cell(r.x!, x.indexOf(v)))], by.levels.map((l, k) => [G.called(l, r.by), ...at.map((v) => { const i = x.findIndex((q, j) => q === v && by.v![j] === k); return i < 0 ? "" : cell(r.y[0]!, i); })]));
   }
   const cols = [...new Set([r.by, r.x, ...r.y].filter((n): n is string => !!n))], named = !by && r.small === "points" && !!G.label(0);
-  return page([...(named ? [r.names.row ?? "Name"] : []), ...cols.map((n) => G.name(n))], Array.from({ length: G.n }, (_, i) => [...(named ? [G.label(i)] : []), ...cols.map((n) => cell(n, i))]));
+  // Where the rows stand in groups with a number of their own, each says which it is in, and the groups come after them.
+  const sets = r.small === "names" && by?.v ? grouped(G, r.by!, by.v.map((v) => v ?? -1)) : null;
+  return page([...(named ? [r.names.row ?? "Name"] : []), ...cols.map((n) => G.name(n)), ...(sets ? ["Group"] : [])], [...Array.from({ length: G.n }, (_, i) => [...(named ? [G.label(i)] : []), ...cols.map((n) => cell(n, i)), ...(sets ? [sets.find((b) => b.rows.includes(i))!.name] : [])]), ...(sets ?? []).map((b) => [`${b.name}${b.word ? `, ${b.word}` : ""}`, b.text, ""])]);
 }
 
 /** The recipe for a small graph beside the main one: one fact, on the same rows. */

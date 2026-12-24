@@ -1,9 +1,9 @@
 import { BIG, EDGE, fitRows, keyed, level, lighter, noteLine, noteWords, R, short, under, upright, type Pt } from "./kit";
 import { levels, mainStep } from "./levels";
 import { r1, radius } from "./marks";
-import { inOrder } from "./order";
+import { inOrder, inTitle } from "./order";
 import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, tickSize } from "./plane";
-import { sheet, stand, walk, type Row } from "./rows";
+import { blocks, grouped, sheet, stand, walk, type Row } from "./rows";
 import { datesOf, dateTicks, scale, ticks, undated } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { conditions, match, stretch } from "./slice";
@@ -40,13 +40,15 @@ export function shares(s: Scene, g: Graph) {
   // Two groups stand as the source has them, the one compared with first. More go by their share, unless their names are steps.
   const kinds = xc.levels && found.length > 2 ? inOrder(found.map((v) => xc.levels![v]!), (k) => share(cells.filter((c) => c.x === found[k]).at(-1)!)).map((k) => found[k]!) : found;
 
-  // Whom the recipe draws strong, or else whom the marked share is about.
-  const mark = g.fact(r.mark), both = joint(g), told = g.leads(r.x!), hotX = !both && !told && mark?.where ? stretch(g.data, mark.where, r.x!) : null, hot = (x: number) => (both ? both.at.has(x) : told ? told.includes(x) : hotX ? x >= hotX[0] && x <= hotX[1] : x === found.at(-1));
+  // Whom the recipe draws strong, or else whom the marked share is about, or else whom the title calls by name. With none of these nobody is picked out.
+  const mark = g.fact(r.mark), both = joint(g), told = g.leads(r.x!), hotX = !both && !told && mark?.where ? stretch(g.data, mark.where, r.x!) : null, own = both || told || hotX ? [] : inTitle(g, found.map(name)).map((k) => found[k]!), hot = (x: number) => (both ? both.at.has(x) : told ? told.includes(x) : hotX ? x >= hotX[0] && x <= hotX[1] : own.includes(x));
   const axis = r.names.scale ? r.names.scale : partSaid(g.name(r.y[0]), g.name(r.y[1])), plain = /^count$/i.test(short(g.name(r.y[0]))) ? "" : axis, note = noteWords(g), on = r.noteOn ? g.noted()?.rows ?? [] : [], hots = kinds.filter(hot), stands = r.noteOn ? cells.find((c) => on.includes(c.i) || (!!on.length && xc.v![on[0]!] === c.x)) : hots.length === 1 ? cells.filter((c) => c.x === hots[0]).at(-1) : undefined;
-  const cased = !r.y[1], single = Math.max(...cells.map((c) => c.b)) <= 30 || (cased && cells.reduce((n, c) => n + c.b, 0) <= 200), o = { cells, kinds, name, hot, axis: plain, note, stands };
+  const cased = !r.y[1], most = Math.max(...cells.map((c) => c.b)), single = most <= 30 || most <= EACH_ONE && cells.length < 4 || (cased && cells.reduce((n, c) => n + c.b, 0) <= 200), o = { cells, kinds, name, hot, axis: plain, note, stands };
   if (single) singly(s, g, o); else scaled(s, g, o, by?.levels ? last : -1, share);
   if (note && !stands) under(s, note); if (both) under(s, both.text);
 }
+/** The most cases in one of two or three rows that are each drawn: fifty test runs are fifty circles, all on one line or in lines of twenty-five or ten, with a little room after every fifth so that they can be counted by eye. */
+const EACH_ONE = 60;
 type Parts = { cells: Cell[]; kinds: number[]; name: (x: number) => string; hot: (x: number) => boolean; axis: string; note: string; /** The share the note is about. */ stands?: Cell };
 /** What a scale of shares is called: "Let in, % of decisions". "Students in group" is students, since every row is a group, and "Expert, % of expert parts" says it twice. */
 export function partSaid(name: string, of = ""): string { const part = short(name), whole = short(of).replace(/\s+(?:in|per|for|from) (?:(?:each|the|a|that|every) )?(?:group|row|category|total|all)$/i, "").trim(); return !whole ? part : whole.toLowerCase().includes(part.toLowerCase()) ? `Share of ${lower(whole)}` : `${upper(part.replace(TALLY, ""))}, % of ${wholeSaid(whole)}`; }
@@ -72,6 +74,8 @@ function scaled(s: Scene, g: Graph, o: Parts, last: number, share: (c: Cell) => 
   const counted = !given && (ids(r.title).filter((q) => g.fact(q)?.kind === "count").length > 1 || cells.some((c) => inWords(title, c))), few = (c: Cell) => c.b < PLOT_LIMITS.shareRows, two = last > 0;
   const say = (c: Cell, big: boolean) => ({ text: counted || few(c) ? count(c) : rate(c), ...(few(c) || g.brief ? {} : { tail: counted ? rate(c) : count(c) }), size: big ? BIG(s) : s.tag, weight: (big ? "f" : two ? "r" : "b") as Weight });
   const lined = g.lines().filter((v) => v > 0 && v <= 100), most = Math.max(top, ...lined), [end, step] = most < 25 ? ENDS.find((q) => q[0] >= most * 1.04) ?? [100, 50] : [100, 50], marks = Array.from({ length: Math.round(end / step) + 1 }, (_, i) => i * step), text = (v: number) => `${number(v, v % 1 ? places(step) : 0)}%`;
+  // Twelve months behind the two halves the finding compares: each half stands together, with its own share a line through its months.
+  const sets = two || cells.length > kinds.length ? null : grouped(g, r.x!, kinds); if (sets) return blocks(s, sets, kinds.map((v) => { const c = cells.find((q) => q.x === v)!; return { name: name(v), v: share(c), text: few(c) ? count(c) : rate(c), ...(few(c) ? {} : { more: count(c) }) }; }), { axis: o.axis, span: [0, end], marks: marks.map((v) => ({ v, text: text(v) })) });
   const F = sheet(s, kinds.map((x): Row => {
     const cs = cells.filter((c) => c.x === x).sort((p, q) => p.k - q.k), low = cs.length > 1 && share(cs[1]!) < share(cs[0]!) ? 1 : 0;
     return { name: name(x), strong: hot(x), dots: cs.map((c, j) => ({ v: share(c), side: cs.length > 1 && j === low ? -1 : 1, label: say(c, hot(x) && (!two || c.k === last)) })), ...(o.stands && cs.includes(o.stands) && o.note ? { note: { text: lighter(o.note, rate(o.stands)), v: share(o.stands) } } : {}) };
@@ -102,26 +106,29 @@ function singly(s: Scene, g: Graph, o: Parts) {
   // Only the rows picked out are printed large, unless there are so few that each is half of the finding.
   const rows = kinds.flatMap((x) => cells.filter((c) => c.x === x).sort((p, q) => p.k - q.k)), loud = (c: Cell) => rows.length < 4 || hot(c.x), size = (c: Cell) => (loud(c) ? big : tag), face = (c: Cell): Weight => (loud(c) ? "f" : "b"), bold = (c: Cell): Weight => (hot(c.x) ? "b" : "r");
   const numW = s.words ? Math.max(...rows.map((c) => s.m(large(c), size(c), face(c)))) : 0, endW = s.words ? numW + Math.max(...rows.map((c) => s.m(rest(c), tag, "r"))) + 6 + 14 + EDGE : 2, most = Math.max(...cells.map((c) => c.b));
+  // More than thirty in a row, and three rows at the most: all on one line where they fit, so that the filled parts compare as lengths do, and the names and the numbers go over the circles where these need the whole width.
+  const lined = most > 30 && most <= EACH_ONE && rows.length < 4, FIFTH = 0.45, /* From one circle to the next, at the least: each is then seven pixels across. */ LEAST = 11, spanOf = (k: number) => k + (lined ? (Math.ceil(k / 5) - 1) * FIFTH : 0);
   // Names stand beside their dots where that leaves the dots room enough to be counted, and over them where it doesn't.
   const room = s.w * (phone ? 0.32 : 0.36), widest = s.words ? Math.max(...rows.map((c) => s.m(whom(c), tag, bold(c)))) : 0, nameW = Math.min(widest, room) + (phone ? 14 : 24), perOf = (w: number) => {
+    if (lined) return w / spanOf(most) >= LEAST ? most : w / spanOf(25) >= LEAST ? 25 : 10;
     if (most <= 10 || most <= w / (phone ? 17 : 12.5)) return most;
     // Of the lengths that keep a row of dots to a few lines, the first that leaves no dot or two on a line of their own.
     const lone = (k: number) => rows.filter((c) => c.b > k && c.b % k > 0 && c.b % k < 3).length, fit = [10, 15, 20, 25, 30, 40, 50].filter((k) => k <= Math.max(10, w / (phone ? 11.5 : 12.5)) && Math.ceil(most / k) <= (most <= 30 ? (phone ? 2 : 1) : 4)), least = Math.min(...fit.map(lone));
     return fit.find((k) => lone(k) === least) ?? Math.max(10, Math.min(50, Math.floor(w / (phone ? 11.5 : 12.5) / 5) * 5));
   };
   // A handful of people in two or three rows is the whole finding, so on a wide page each one is drawn larger.
-  const side = !s.words || !phone || (widest <= room && (s.w - nameW - endW) / Math.min(most, perOf(s.w - nameW - endW)) >= 17), left = side ? (s.words ? nameW : 0) : 0, avail = s.w - left - endW, per = Math.min(most, perOf(avail)), roomy = s.words && !phone && most <= 12 && rows.length <= 3, step = Math.min(phone ? 28 : roomy ? 40 : 30, avail / per), dot = Math.min(step * (roomy ? 0.3 : 0.32), roomy ? 12 : 9), numX = left + per * step + 14 + numW;
+  const side = !s.words || (lined ? !phone && (s.w - nameW - endW) / spanOf(most) >= LEAST : !phone) || (!lined && widest <= room && (s.w - nameW - endW) / Math.min(most, perOf(s.w - nameW - endW)) >= 17), left = side ? (s.words ? nameW : 0) : 0, avail = s.w - left - (lined && !side ? EDGE : endW), per = Math.min(most, perOf(avail)), roomy = s.words && !phone && most <= 12 && rows.length <= 3, step = Math.min(phone ? 28 : roomy ? 40 : 30, avail / spanOf(per)), dot = Math.min(step * (roomy ? 0.3 : 0.32), roomy ? 12 : 9), numX = lined && !side ? s.w - endW + 14 + numW : left + spanOf(per) * step + 14 + numW;
   let y = s.head; const lines = s.words && o.axis ? wrap(pc ? o.axis : inCircles(o.axis), s.w - EDGE, tickSize(s), "r", s.m) : []; if (lines.length) { s.write("ground", lines.map((text) => ({ text, size: tickSize(s), tone: "muted" as const })), 0, y); y += lines.length * tickSize(s) * LEAD + (phone ? 10 : 14); }
   const hits = { x: [] as number[], y: [] as number[], shade: [] as Shade[], cell: [] as Cell[], full: [] as boolean[] };
   for (const c of rows) {
-    const nm = s.words ? fitRows(s, whom(c), side ? nameW - (phone ? 14 : 24) + 1 : s.w - EDGE, bold(c)) : [], tall = nm.length * tag * LEAD, n = Math.ceil(c.b / per), dots = n * step, high = Math.max(dots, s.words ? size(c) * 1.2 : 0, side ? tall : 0);
-    if (!side) { s.write("marks", nm.map((text) => ({ text, weight: bold(c) })), 0, y); y += tall + 7; }
+    const over = lined && !side, nm = s.words ? fitRows(s, whom(c), side ? nameW - (phone ? 14 : 24) + 1 : over ? s.w - endW : s.w - EDGE, bold(c)) : [], tall = nm.length * tag * LEAD, n = Math.ceil(c.b / per), dots = n * step, high = Math.max(dots, s.words && !over ? size(c) * 1.2 : 0, side ? tall : 0), head = over ? Math.max(tall, size(c) * 1.1) : tall, foot = y + head;
+    if (!side) { s.write("marks", nm.map((text) => ({ text, weight: bold(c) })), 0, over ? foot - tall : y); y += head + 7; }
     const mid = y + high / 2; if (side) s.write("marks", nm.map((text) => ({ text, weight: bold(c) })), 0, mid - tall / 2);
-    const at = Array.from({ length: c.b }, (_, i): Pt => [left + dot + 1 + (i % per) * step, mid - dots / 2 + step / 2 + Math.floor(i / per) * step]);
+    const at = Array.from({ length: c.b }, (_, i): Pt => [left + dot + 1 + ((i % per) + (lined ? Math.floor((i % per) / 5) * FIFTH : 0)) * step, mid - dots / 2 + step / 2 + Math.floor(i / per) * step]);
     at.forEach(([a, b], i) => { hits.x.push(a); hits.y.push(b); hits.shade.push(i < c.a ? (hot(c.x) ? "strong" : "soft") : "quiet"); hits.cell.push(c); hits.full.push(i < c.a); s.room.hold({ x: a - dot, y: b - dot, w: 2 * dot, h: 2 * dot }, "mark"); });
     s.add("marks", at.slice(c.a).map(([a, b]) => `<circle class="gx-open" cx="${r1(a)}" cy="${r1(b)}" r="${r1(dot - 0.8)}"/>`).join(""));
     s.marks(hot(c.x) ? "finding" : "marks", hot(c.x) ? "strong" : "soft", at.slice(0, c.a), dot);
-    const h = size(c), base = mid - h * 0.62; s.write(hot(c.x) ? "finding" : "marks", [{ text: large(c), size: h, weight: face(c) }], numX, base, "end"); s.write("marks", [{ text: rest(c), tone: "muted" }], numX + 6, base + h * 0.97 - tag * 0.97);
+    const h = size(c), base = over ? foot - tag * LEAD + tag * 0.97 - h * 0.97 : mid - h * 0.62; s.write(hot(c.x) ? "finding" : "marks", [{ text: large(c), size: h, weight: face(c) }], numX, base, "end"); s.write("marks", [{ text: rest(c), tone: "muted" }], numX + 6, base + h * 0.97 - tag * 0.97);
     y += high + (phone ? 12 : 14);
     // Under the last dot that counts, or, where that has a line of dots below it, under the first dot of the last line.
     // Where the row runs on to a second line no one dot is what the words are about, so they stand under the row with no line to it.
@@ -146,7 +153,7 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
   leftAxis(s, y, yt, left, right, title, 0, { grid: true }); frame(s, left, top, right, foot);
   const along = show ? dateTicks(lo, hi, s.phone ? 5 : 8, show) : ticks(lo, hi, s.phone ? 5 : 8, true).filter((t) => t.v >= lo), end = footAxis(s, x, along, foot, left, right, show ? datesOf(g.title(r.x!), undated(lo, hi, along, show)) : g.title(r.x!));
   // Of two series one is dark. One series is dark where the finding is: all of it, or the stretch or the step that is marked.
-  const picked = g.picked(), L = g.leads(), dark = (c: { k: number; i: number }) => (names.length > 1 ? (L ? L.includes(c.k) : c.k === names.length - 1) : picked ? !!picked[c.i] : !steps.length && r.strong !== ""), main = mainStep(g, steps);
+  const picked = g.picked(), L = g.leads(), dark = (c: { k: number; i: number }) => (names.length > 1 ? (L ? L.includes(c.k) : names.length === 2 && c.k === 1) : picked ? !!picked[c.i] : !steps.length && r.strong !== ""), main = mainStep(g, steps);
   const rad = radius(cells.length, s.look.dot, s.phone) * 1.1, at = cells.map((c): [number, number] => [x(c.x), y(share(c))]);
   if (names.length === 2) { const d: string[] = []; for (const v of new Set(xs)) { const p = cells.filter((c) => c.x === v); if (p.length === 2) { const a = y(share(p[0])), b = y(share(p[1])); for (let q = Math.min(a, b); q < Math.max(a, b); q += 8) s.room.dot(x(v), q); } if (p.length === 2) d.push(`M${r1(x(v))} ${r1(y(share(p[0])))}V${r1(y(share(p[1])))}`); } s.line("groups", d.join(""), "gx-hair gx-s-soft"); }
   at.forEach(([a, b], i) => { s.room.dot(a, b, 3); if (cells.length < 80) s.room.hold({ x: a - rad, y: b - rad, w: 2 * rad, h: 2 * rad }, "mark"); void i; });
