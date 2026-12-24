@@ -4,7 +4,7 @@ import { headingAlong, headingOf, limitThere, opens, otherUnit, telling, UNCALLE
 import { marked } from "./laid";
 import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./leftout";
 import { mend, type Answer } from "./mend";
-import { dayText, headingUnit, isGap, isUnit, normaliseUnit, outOf, parseDay, sizeIn, sizeOf, squash, unitFactor, type Grain } from "./num";
+import { dayText, headingUnit, isGap, isStep, isUnit, normaliseUnit, outOf, parseDay, sizeIn, sizeOf, squash, unitFactor, type Grain } from "./num";
 import type { Paper } from "./paper";
 import { promised } from "./promised";
 import { PLAN_LIMITS, type Cell, type Copied, type Kind, type Place } from "./plan";
@@ -173,9 +173,9 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
   // Marks typed "18/20" all the way down: the most there is belongs to the scale, unless the measure has it.
   const tops = kind === "cloud" || kind === "shares" || clock ? [] : cells.flatMap((r, i) => r.flatMap((c, j) => { const t = c ? tr[i]?.[j]?.hit?.spot?.raw ?? "" : ""; return c ? [parseFloat(t) === Math.abs(c.v) ? outOf(t) : undefined] : []; })), top = tops.length > 1 && tops.every((x) => x === tops[0]) ? tops[0] : undefined; if (top && !new RegExp(`(?<![\\d.])${top}(?![\\d.])`).test(called2)) called2 = `${called2}, out of ${top}`;
   // The unit beside the numbers, or over them, is theirs, whatever the answer calls it.
-  const first = m.unit ?? m.tail ? undefined : opens(m.name), beside = kind === "cloud" || kind === "shares" || clock ? null : unitThere(tr, own, cells, paper, a.file?.table ? a.file.x : undefined), wrongUnit = !!beside && !!(m.unit ?? m.tail ?? first) && otherUnit((m.unit ?? m.tail ?? first)!, beside); if (wrongUnit) miss("unit", `The answer is in ${m.unit ?? m.tail ?? first}, and the source has ${beside} there.`);
+  const first = m.unit ?? m.tail ? undefined : opens(m.name), beside = kind === "cloud" || kind === "shares" || clock ? null : unitThere(tr, own, cells, paper, a.file?.table ? a.file.x : undefined, cornerUnit(T, tr)), wrongUnit = !!beside && !!(m.unit ?? m.tail ?? first) && otherUnit((m.unit ?? m.tail ?? first)!, beside); if (wrongUnit) miss("unit", `The answer is in ${m.unit ?? m.tail ?? first}, and the source has ${beside} there.`);
   if (wrongUnit && first) { const h = headingOf(tr, kind === "dots"); called2 = h && telling(h).length ? measured(h).name : "Time"; }
-  const unit = kind === "cloud" || kind === "shares" ? undefined : oneUnit(cells, own, wrongUnit ? beside! : m.unit ?? sameUnit(values, tr), COUNTS.test(`${a.measure} ${tr.flat().flatMap((t) => t.hit?.spot?.heads ?? []).join(" ")}`)), tail = wrongUnit ? undefined : m.tail;
+  const unit = kind === "cloud" || kind === "shares" ? undefined : oneUnit(cells, own, wrongUnit ? beside! : m.unit ?? sameUnit(values, tr) ?? (!m.tail && !first && steps(tr) ? beside ?? undefined : undefined), COUNTS.test(`${a.measure} ${tr.flat().flatMap((t) => t.hit?.spot?.heads ?? []).join(" ")}`)), tail = wrongUnit ? undefined : m.tail;
   const foreignAcross = a.acrossName ? unknownName(a.acrossName, paper, true) : null; if (foreignAcross) { const own = headingAlong(T, tables); if (own && telling(own).length) { miss("name", `Nothing in the source says "${foreignAcross}", which is what the scale along the bottom is called: the table has ${own}.`); ask.names.push({ name: a.acrossName, there: own }); a.acrossName = own; } else unsettled.ours ??= a.acrossName; }
   for (const k of ["rowIs", "rowsAre"] as const) { const f = a[k] ? unknownName(a[k], paper, true) : null; if (!f) continue; /* The table has its own word for them, so a word nobody wrote isn't used. */ if (telling(headingAlong(T, tables, "things") ?? "").length) a[k] = ""; else unsettled.ours ??= a[k]; }
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null, where = kind === "lines" ? points(across) : {}, acrossUnit = (alongside ? wholeUnit(alongside) : undefined) ?? where.unit;
@@ -273,6 +273,12 @@ function points(names: string[]): { at?: number[]; unit?: string } {
   const t = timesIn(names, isGap); return t && t.levels.length === names.length && [...t.lv].every((k, i) => k === i) ? { at: t.at } : {};
 }
 
+/** Every number stands under a step with a unit of its own: "10 min", "20 °C". */
+const steps = (tr: Trace[][]): boolean => { const l = tr.flat().flatMap((t) => (t.hit?.spot ? [t.hit.spot.heads[0] ?? ""] : [])); return l.length > 1 && l.every(isStep); };
+/** The unit in the corner of such a table, "Temperature (°C)" over the names, where it isn't the steps' own. */
+function cornerUnit(T: Tracer, tr: Trace[][]): string | undefined {
+  const p = tr.flat().find((t) => t.hit?.spot)?.hit?.spot; if (!p || !steps(tr)) return undefined; const cells = T.sheets[p.g]!.g.cells, row = cells.slice(0, p.r).reverse().find((r) => squash(r[p.c] ?? "") === p.heads[0]), said = row?.slice(0, p.c).find((x) => x.trim()) ?? "", u = headingUnit(said).unit; return u && !new RegExp(`\\d\\s?${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`).test(p.heads[0]!) ? u : undefined;
+}
 /** What is counted in thousands and never in kelvin. */
 const COUNTS = /\b(?:views?|visits?|visitors|streams?|plays|downloads?|followers|subscribers|users|likes|clicks|shares|listeners|readers|viewers|people|population|residents|members|sales|sold|steps|words|copies|votes|requests|records|rows|homes|jobs|tickets|orders|salary|wages?|pay|price|cost|budget|income|revenue|number|count|total)\b/i;
 /** A letter or a word after a number that might be its size, and that nobody here can read: "1.7T", "3 lakh". */

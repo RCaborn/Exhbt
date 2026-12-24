@@ -60,9 +60,11 @@ export function unitFactor(from: string | undefined, to: string | undefined): nu
   return x && y && x[0] === y[0] ? x[1] / y[1] : null;
 }
 
+/** "10 min", "After 30 s", "20 \u00b0C": a step along the top with its own unit, which says nothing of the numbers under it. */
+export const isStep = (name: string): boolean => { const m = /^(?:(?:at|after|for|in|t\s?=)\s*)?[-\u2212<>~\u2248\u2264\u2265]?\s?\d[\d.,]*(?:\s?(?:-|\u2013|to)\s?\d[\d.,]*)?\s?([^\d\s.,()]\S*)$/i.exec(squash(name)); return !!m && (isUnit(m[1]!) || /^(?:days?|weeks?|months?|years?|wks?|metres?|miles?)$/i.test(m[1]!)); };
 /** The unit in a heading, and the heading without it: "L (cm)", "10 swings /s", "dur_ms", "Max temp °C", "Takings (£)". */
 export function headingUnit(name: string): { unit?: string; short: string } {
-  const n = squash(name);
+  const n = squash(name); if (isStep(n)) return { short: n };
   const inside = [...n.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)];
   for (const m of inside) {
     const first = (m[1] ?? m[2] ?? "").split(/[,;]/)[0]!.trim();
