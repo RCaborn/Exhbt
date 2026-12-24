@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
+import { AS_IT_WAS } from "./as-it-was";
+
+// Home before the new one (decision 0051).
+test.use({ storageState: AS_IT_WAS });
 
 /*
  * Movement that answers (decision 0035): Home's looks melt into each other and your shape on the skill radar travels,

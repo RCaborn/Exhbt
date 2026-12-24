@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
 import { TEAMMATES_PER_EXHBT } from "../lib/team-rules";
+import { asItWas } from "./as-it-was";
 import { ADD, DRAFT_WITH_AI, startBlank } from "./add-exhbt";
 import { closeSheet } from "./editor";
 import { READY } from "./page-editor";
@@ -86,6 +87,7 @@ async function acceptAs(page: Page, email: string, link: string, name: string) {
 
 test.describe("Inviting teammates", () => {
   test("invite by email, accept after signing in, and both see the teammate on the project", async ({ page, browser }) => {
+    await asItWas(page);
     test.setTimeout(240_000);
     const own = unique("own");
     const mate = `${unique("mate")}@example.com`;

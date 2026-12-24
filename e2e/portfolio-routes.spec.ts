@@ -1,3 +1,4 @@
+import { asItWas } from "./as-it-was";
 import { expect, test, type Page } from "./editor-test";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { openBankingDoc } from "../lib/exhbt/sample";
@@ -251,6 +252,7 @@ test.describe("redirects and back links", () => {
   }
 
   test("page: a job link's own page links back to the Job links menu", async ({ page }) => {
+    await asItWas(page);
     test.slow();
     await kind(page, "page");
     await signInAs(page, unique("jlb"), "max", "/job-links/new", 2);

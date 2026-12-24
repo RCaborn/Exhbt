@@ -1,4 +1,5 @@
 import { devices, type Locator, type Page } from "@playwright/test";
+import { asItWas } from "./as-it-was";
 import { FULL } from "./fixtures/portfolio-pages";
 import { closePayments } from "./payments-closed";
 import { READY, expect, fresh, openEditor, safariFocus, setKind, test, uiNow, waitReady } from "./portfolio-editor";
@@ -155,6 +156,7 @@ function everyOpener() {
     });
 
     test("Claim your address in the menu, on Free while payments aren't open: the focus comes back to More", async ({ page }) => {
+      await asItWas(page);
       await page.setViewportSize({ width: 1440, height: 900 });
       await closePayments(page);
       await newPerson(page, "closed-claim", "free");
@@ -219,6 +221,7 @@ function everyOpener() {
     }
 
     test("Claim your address in the menu, on Free while payments aren't open: the focus comes back to More", async ({ page }) => {
+      await asItWas(page);
       await closePayments(page);
       await newPerson(page, "closed-claim-ph", "free");
       await pressAndClose(page, CLAIM_IN_MENU, "Escape", true);

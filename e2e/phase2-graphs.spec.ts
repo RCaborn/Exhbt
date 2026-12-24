@@ -6,6 +6,7 @@ import { headlineFor } from "../lib/exhbt/headline";
 import { legacyGpDoc, sampleDocs } from "../lib/exhbt/sample";
 import { slugify } from "../lib/exhbt/slug";
 import { unverifiedNumbers } from "../lib/exhbt/verify";
+import { asItWas } from "./as-it-was";
 import { addGraph, addGraphSection, closeOpenSheet, graph, openAddSectionMenu, openFigures, openPublishSheet, menuItem, pickGraphKind, publish, signInAs, startWithBasics, waitEditor } from "./editor";
 import { READY } from "./page-editor";
 
@@ -274,7 +275,8 @@ test.describe("Graphs in the editor and on the page", () => {
     await publish(page, { changes: true });
     await page.goto(`/p/gina/${slugify(title)}`);
     await shows(page, "Revision and marks", ["Ana", "Ben"], /^Scatter graph of 3 points: Exam mark against Hours revised\.$/);
-    await expect(figure(page, "Revision and marks").getByText("(9, 74)", { exact: true })).toBeVisible();
+    // A new look prints the point's name and where it stands as one label.
+    await expect(figure(page, "Revision and marks").getByText(/^(Ben )?\(9, 74\)$/)).toBeVisible();
     await expect(page.getByRole("table", { name: "Revision and marks" }).getByRole("cell", { name: "61", exact: true })).toBeAttached();
     await shows(page, "Headline results", ["6.5%", "14,200"]);
     await expect(figure(page, "Headline results").getByText("from 7.9%", { exact: true })).toBeVisible();
@@ -351,6 +353,7 @@ test.describe("Graphs in the editor and on the page", () => {
   });
 
   test("a graph number the AI worked out is flagged; its own figures aren't", async ({ page }) => {
+    await asItWas(page);
     await signInAs(page, "gerri");
     const material = "Library footfall study. The library counted 1,240 visits in the first week and 1,580 visits in the second week, after the new opening hours began.";
 

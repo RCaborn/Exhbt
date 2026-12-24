@@ -1,7 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { TRY_OWN_COOKIE } from "../lib/try-first";
+import { AS_IT_WAS } from "./as-it-was";
 import { buildAhead, uniqueEmail } from "./helpers";
+
+// An admin's own trying matters only while the folder is off for everyone (decision 0054).
+test.use({ storageState: AS_IT_WAS });
 
 /*
  * Trying the folder import first (decision 0054): an admin turns it on at /admin/try, in their own browser, while it is off

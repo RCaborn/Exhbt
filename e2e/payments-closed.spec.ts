@@ -6,6 +6,7 @@ import { openBankingDoc } from "../lib/exhbt/sample";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { checkoutPriceProblem, isPlaceholderPrice, PAYMENTS_DEV_COOKIE, paymentsOpenFor, publicStripeReason, type PaymentSettings } from "../lib/payments";
 import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
+import { asItWas } from "./as-it-was";
 import { ADD, ADD_EXHBT, BUILD_IT_YOURSELF, DRAFT_WITH_AI, startBlank } from "./add-exhbt";
 import { signInAs } from "./editor";
 import { buildRoadmap, waitForResult } from "./helpers";
@@ -167,6 +168,7 @@ test.describe("the exhbt editor", () => {
   });
 
   test("at the portfolio switch, Claim your address on Free gives its reason and that payments aren't open, with no price", async ({ page }) => {
+    await asItWas(page);
     await setKind(page, "page");
     await closePayments(page);
     await page.goto(`/auth/dev?email=${encodeURIComponent(`${freshName("claimclosed")}@example.com`)}&next=/portfolio`);
@@ -642,6 +644,7 @@ test.describe("Billing and pricing", () => {
   });
 
   test("pricing: the plans and prices stay, each paid plan says payments aren't open, nothing goes to Billing, and Free offers to start", async ({ page }) => {
+    await asItWas(page);
     await closePayments(page);
     await page.goto("/pricing");
     for (const p of ["premium", "max"] as const) {
@@ -693,6 +696,7 @@ test.describe("Billing and pricing", () => {
   });
 
   test("pricing while payments are closed is the same logged in: Start free, never Back to your exhbts", async ({ page }) => {
+    await asItWas(page);
     // The page never asks who is reading: its header says Log in to everyone, and on www the app's session is never seen.
     const freeCardLinks = async () =>
       page
@@ -721,6 +725,7 @@ test.describe("Billing and pricing", () => {
   });
 
   test("the home page's plans: while payments are closed no Choose and nothing to Billing, each paid plan says so; open, they sell as before", async ({ page }) => {
+    await asItWas(page);
     await closePayments(page);
     await page.goto("/");
     const plans = page.locator('section[aria-labelledby="pricing"]');
@@ -743,6 +748,7 @@ test.describe("Billing and pricing", () => {
   });
 
   test("pricing: the waitlist version is unchanged, and payments open again sell as before", async ({ page }) => {
+    await asItWas(page);
     await closePayments(page);
     await page.goto("/pricing?preview=waitlist");
     await expect(page.getByText("Coming soon", { exact: true }).first()).toBeVisible();

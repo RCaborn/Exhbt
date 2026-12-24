@@ -3,6 +3,7 @@ import { APP_HOST, toolRedirectUrl } from "../lib/hosts";
 import { legalUpdatedLabel } from "../lib/legal";
 import { startSwitchFor, type StartFacts, type StartSwitch } from "../lib/start-switch";
 import { backToBuild } from "../lib/start-types";
+import { asItWas } from "./as-it-was";
 import { buildAhead, buildRoadmap, NO_ONES_ID, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
 
 /**
@@ -66,6 +67,7 @@ test.describe("what each place changes", () => {
   });
 
   test("off: /build and its routes aren't there, and no page says a word about it", async ({ page }) => {
+    await asItWas(page);
     const missing = async () => {
       expect((await page.request.get("/build")).status()).toBe(404);
       expect((await page.request.get("/api/build/state")).status()).toBe(404);

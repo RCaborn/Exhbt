@@ -189,6 +189,30 @@ test.describe("In the editor on the page", () => {
     await expect(opener(page, 1)).toBeFocused();
   });
 
+  test("+ adds a step to a story: between two with the turn left on its own step, and before what was found at the end; Undo takes each away", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const id = await open(page, "stadd", STORY);
+    const add = (name: string) => page.locator(READY).getByRole("button", { name, exact: true });
+    const steps = async () => (await docNow(page)).flow.map((s) => s.step);
+    const were = await steps();
+    await list(page).hover();
+    await add("Add a box after box 1").click();
+    await expect(field(page, "flow.1.step")).toBeFocused();
+    await page.keyboard.type("Asked the till staff");
+    await expect.poll(steps).toEqual([were[0], "Asked the till staff", ...were.slice(1)]);
+    expect(await turns(page)).toEqual(["", "", "The till broke", "", ""]);
+    // The last box is still what was found, so the new end is a step of its own under it.
+    await add("Add a box at the end").click();
+    await page.keyboard.type("Sales held steady");
+    await expect.poll(async () => (await steps()).length).toBe(were.length + 2);
+    await expect(add("Add a box at the end")).toHaveCount(0);
+    await waitSaved(page, id);
+    expect(publicDoc((await readStored(page, id)).working).flow.map((s) => s.step)).toEqual(await steps());
+    for (let left = 0; left < 8 && (await steps()).length > were.length; left++) await page.locator("#xe-undo").click();
+    expect(await steps()).toEqual(were);
+    expect(await turns(page)).toEqual(["", "The till broke", "", ""]);
+  });
+
   test("a turn goes with its step when the step is dragged", async ({ page }) => {
     await open(page, "stcarry", STORY);
     await page.locator(`${READY} [data-flow-grip="2"]`).focus();

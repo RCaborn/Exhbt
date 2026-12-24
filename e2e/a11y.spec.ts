@@ -16,17 +16,16 @@ const MISSING = "/no-such-page-a11y-check";
  * waits until no finite animation is running: a control that has just become ready fades in, and axe would measure its
  * text mid-fade (the builder's Continue fades in from half opacity as the form turns ready, and at the start of that
  * fade axe measures its label at 2.83:1). Endless ones (the bars that run while a roadmap or its ideas are written) are
- * not waited for: they carry no text to measure. Nor is one tied to the scroll inside [data-example-parts] (the example
- * exhbt on Home and on What is an exhbt, decision 0036): at the top of the page it waits for a scroll that never comes,
- * and what it holds back stays in the page for a screen reader (the same exhbt is scanned whole on /demo/small-planets,
- * and in e2e/example-parts.spec.ts). One tied to the scroll anywhere else is waited for, as before.
+ * not waited for: they carry no text to measure. Nor is one tied to the scroll inside [data-feed] (the files on Home that become
+ * a page as they pass the glass, decision 0051): at the top of the page it waits for a scroll that never comes, and what
+ * it holds back stays in the page for a screen reader. One tied to the scroll anywhere else is waited for, as before.
  */
 async function scanPage(page: Page) {
   await withoutFinish(page);
   await page.waitForFunction(
     () =>
       document.getAnimations().every((a) => {
-        const inPicture = a.timeline !== document.timeline && !!(a.effect as KeyframeEffect | null)?.target?.closest("[data-example-parts]");
+        const inPicture = a.timeline !== document.timeline && !!(a.effect as KeyframeEffect | null)?.target?.closest("[data-feed]");
         return a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity || inPicture;
       }),
     undefined,

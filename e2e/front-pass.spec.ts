@@ -2,8 +2,12 @@ import { createHmac } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { NEW_PAGES } from "../lib/home-switch";
 import { PASS_SECONDS, passFor, TRY_HOME_COOKIE } from "../lib/try-first";
+import { AS_IT_WAS } from "./as-it-was";
 import { expect, test, type APIRequestContext, type Page } from "./editor-test";
 import { buildAhead, uniqueEmail, warm } from "./helpers";
+
+// An admin's pass matters only while the new pages are off for everyone (decision 0054).
+test.use({ storageState: AS_IT_WAS });
 
 /*
  * Who gets the new Home and public pages (decision 0051), and what they stand in: the switch, a founder's pass, the header,

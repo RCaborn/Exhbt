@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { APP_HOST, MARKETING_HOST } from "../lib/hosts";
+import { asItWas } from "./as-it-was";
 
 /*
  * The live site keeps its information pages on www and the tool on app (docs/decisions/0001). A link from one to the
@@ -58,6 +59,7 @@ test.describe("links between www and the app", () => {
   });
 
   test("on www, a link in the text does too, and a page www has opens in place", async ({ page, baseURL }) => {
+    await asItWas(page);
     const asked = await atLiveAddresses(page, baseURL);
     await page.goto(`${WWW}/what-is-an-exhbt`, { waitUntil: "networkidle" });
     await page.evaluate(() => Object.assign(window, { samePage: true }));

@@ -1,5 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { AS_IT_WAS } from "./as-it-was";
+
+// Home before the new one (decision 0051), where this example of the radar is.
+test.use({ storageState: AS_IT_WAS });
 
 // The skill radar's own behaviour, on the home page example (fixed data, no AI): one radar, the
 // job always drawn, "you" switching between Now and After the projects, every axis marked.

@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { AS_IT_WAS, asItWas } from "./as-it-was";
 import { buildAhead } from "./helpers";
 import { settle } from "./page-editor";
 
@@ -97,6 +98,7 @@ test.describe("the frame", () => {
   });
 
   test("in the app the site header scrolls away with the page", async ({ page }) => {
+    await asItWas(page);
     await page.setViewportSize({ width: 1280, height: 500 });
     await page.goto("/login");
     // The page is short, so it is given room to scroll.
@@ -113,6 +115,7 @@ test.describe("the frame", () => {
     ["a phone", PHONE, { x: 0, y: 0, width: 390, height: 60 }, false, 27],
   ] as const)
     test(`on a marketing page the header stays in view as glass, on ${name}`, async ({ page }) => {
+      await asItWas(page);
       await page.setViewportSize(size);
       for (const path of ["/what-is-an-exhbt", "/pricing"]) {
         await page.goto(path);
@@ -129,6 +132,7 @@ test.describe("the frame", () => {
     });
 
   test("on the narrowest phones, and zoomed to 400%, the whole logo shows beside Menu and Account", async ({ page }) => {
+    await asItWas(page);
     await page.goto(`/auth/dev?email=narrow-${Math.random().toString(36).slice(2, 8)}@example.com&next=/account`);
     for (const path of ["/account", "/pricing"])
       for (const width of [320, 344, 360]) {
@@ -154,6 +158,7 @@ test.describe("the frame", () => {
   });
 
   test("the header that stays covers neither a heading jumped to nor what a keyboard reaches", async ({ page }) => {
+    await asItWas(page);
     for (const size of [{ width: 1440, height: 900 }, PHONE]) {
       await page.setViewportSize(size);
       for (const path of ["/#gaps-example", "/universities#contact", "/pricing#premium"]) {
@@ -187,6 +192,7 @@ test.describe("the frame", () => {
   });
 
   test("the focus going from one of the bar's own links to another leaves the page where it is", { tag: "@safari" }, async ({ page }) => {
+    await asItWas(page);
     await page.goto("/pricing");
     await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" }));
     await page.getByRole("banner").getByRole("link", { name: "Pricing" }).focus();
@@ -239,29 +245,32 @@ test.describe("the frame", () => {
 
 test.describe("the header on a phone, before and after scripts", () => {
   for (const who of ["signed out", "signed in"] as const) {
-    test(`${who}: the server's HTML has the logo and the Menu button, and no laptop row`, async ({ browser }) => {
-      const username = fresh("shellphone");
-      let cookies: Awaited<ReturnType<ReturnType<Page["context"]>["cookies"]>> = [];
-      if (who === "signed in") {
-        const { context } = await signedIn(browser, username);
-        cookies = await context.cookies();
-        await context.close();
-      }
-      const path = who === "signed in" ? "/account" : "/pricing";
-      const noScript = await browser.newContext({ viewport: PHONE, javaScriptEnabled: false });
-      await noScript.addCookies(cookies);
-      const bare = await noScript.newPage();
-      await bare.goto(path);
-      const html = await headerNow(bare);
-      expect(html).toMatchObject({ logo: true, menu: true, row: false });
-      await noScript.close();
+    test.describe("as it was", () => {
+      test.use({ storageState: AS_IT_WAS });
+      test(`${who}: the server's HTML has the logo and the Menu button, and no laptop row`, async ({ browser }) => {
+        const username = fresh("shellphone");
+        let cookies: Awaited<ReturnType<ReturnType<Page["context"]>["cookies"]>> = [];
+        if (who === "signed in") {
+          const { context } = await signedIn(browser, username);
+          cookies = await context.cookies();
+          await context.close();
+        }
+        const path = who === "signed in" ? "/account" : "/pricing";
+        const noScript = await browser.newContext({ viewport: PHONE, javaScriptEnabled: false });
+        await noScript.addCookies(cookies);
+        const bare = await noScript.newPage();
+        await bare.goto(path);
+        const html = await headerNow(bare);
+        expect(html).toMatchObject({ logo: true, menu: true, row: false });
+        await noScript.close();
 
-      const withScript = await browser.newContext({ viewport: PHONE });
-      await withScript.addCookies(cookies);
-      const page = await withScript.newPage();
-      await page.goto(path, { waitUntil: "networkidle" });
-      expect(await headerNow(page)).toEqual(html);
-      await withScript.close();
+        const withScript = await browser.newContext({ viewport: PHONE });
+        await withScript.addCookies(cookies);
+        const page = await withScript.newPage();
+        await page.goto(path, { waitUntil: "networkidle" });
+        expect(await headerNow(page)).toEqual(html);
+        await withScript.close();
+      });
     });
   }
 
