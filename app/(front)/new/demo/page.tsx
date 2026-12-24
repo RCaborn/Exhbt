@@ -4,8 +4,9 @@ import { ExampleGraph } from "@/components/front/ExampleGraph";
 import { Frame } from "@/components/front/Frame";
 import { eightLooks } from "@/components/front/looks";
 import { LookRow } from "@/components/front/LookRow";
-import { HomePage } from "@/components/portfolio/themes/pages";
+import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
+import { ThemedHome } from "@/components/portfolio/themes/ThemedHome";
 import { SiteLink } from "@/components/site/SiteLink";
 import { demoExhbts, demoNotes, demoPortfolio } from "@/lib/exhbt";
 import { actionHref } from "@/lib/front/action";
@@ -47,6 +48,8 @@ export default async function NewDemo({ searchParams }: { searchParams: Promise<
   // Two of the earlier looks list the work with no graphs, so there the first project has the band, as on today's page.
   const listed = !theme.parts && theme.treatment.work !== "cards";
   const attrs = lookAttrs(theme);
+  // Not HomePage (components/portfolio/themes/pages.tsx): it draws job pages and walls of tiles too, and would send their scripts here.
+  const HomePage = theme.parts ? ThemedHome : PortfolioHome;
   return (
     <Frame at="/demo">
       <aside aria-label="About this example" className="front-example-bar">
