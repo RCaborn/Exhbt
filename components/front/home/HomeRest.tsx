@@ -3,7 +3,7 @@ import { Questions } from "@/components/front/Questions";
 import { Row, Rows } from "@/components/front/Rows";
 import { PLAN_NAMES, priceEach } from "@/lib/entitlements";
 import { APEX } from "@/lib/hosts";
-import { startForEveryone } from "@/lib/start-everyone-server";
+import { saysReserved } from "@/lib/start-everyone-server";
 import { paymentsOpen } from "@/lib/stripe";
 import { Looks } from "./Looks";
 import { FreeNote } from "./FreeNote";
@@ -12,8 +12,8 @@ import { Said } from "./Said";
 
 /** Home under its first screen (feed/HomeTop.tsx, which brings the marks these graphs use). It brings its own widths, so it goes straight into the page's <Frame>. */
 export async function HomeRest() {
-  const [open, start] = await Promise.all([paymentsOpen(), startForEveryone()]);
-  const asked = questions(start !== "off");
+  const [open, reserves] = await Promise.all([paymentsOpen(), saysReserved()]);
+  const asked = questions(reserves);
   return (
     <>
       <Said />
@@ -35,7 +35,7 @@ export async function HomeRest() {
   );
 }
 
-/** `reserves`: the start's switch lets somebody on Free reserve an address, as Pricing's line for Free asks (decision 0045). */
+/** `reserves`: saysReserved, as Pricing's line for Free asks (decision 0045). */
 const questions = (reserves: boolean) => [
   { q: "Will the AI make things up?", a: "It’s told to use only what you gave it, and we flag any number we can’t find in your files. Nothing goes live until you’ve confirmed it’s accurate and your own." },
   { q: "Who can see my projects?", a: "Only you, until you publish one. Then it’s on your public exhbt, and you can ask search engines to leave it out." },

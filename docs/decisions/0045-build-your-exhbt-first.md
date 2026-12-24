@@ -13,8 +13,8 @@ It is one page, `/build`, for anyone, signed in or not.
 `EXHBT_START` is a runtime variable on the Worker. On live it is `on`, from `vars` in `wrangler.jsonc`. The rule is `lib/start-switch.ts`.
 
 - **Not set, or anything but the two words below.** `/build` and `/api/build/*` answer 404. No page, rule or legal line changes. An admin can still open it in their own browser for a day (0054).
-- **`quiet`.** `/build` works for anyone who has the address, and nothing links to it. The privacy and cookie pages say what it keeps, within a minute of the switch being turned. Free reserves one address.
-- **`on`.** The same, and the ways in lead there: Home's button, the roadmap's two buttons for someone with no project, and a new account with nowhere else to go. They also need the one-page editor to be everyone's (0031), because that is where the start ends.
+- **`quiet`.** `/build` works for anyone who has the address, and nothing links to it. The privacy and cookie pages say what it keeps, within a minute of the switch being turned. Free reserves one address. Home and Pricing stay as they were.
+- **`on`.** The same, and the ways in lead there: Home's button, the roadmap's two buttons for someone with no project, and a new account with nowhere else to go. Home and Pricing say that Free reserves an address. They also need the one-page editor to be everyone's (0031), because that is where the start ends.
 
 `/api/health` reports it as `start`; `?only=start` answers at once.
 

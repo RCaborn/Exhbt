@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { BILLING_PERIODS, JOB_LINKS_LIVE, PLAN_NAMES, planLines, priceEach, PRICES } from "@/lib/entitlements";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { marketingMetadata, pricingDescription } from "@/lib/seo";
-import { startForEveryone, startWaysIn } from "@/lib/start-everyone-server";
+import { saysReserved, startWaysIn } from "@/lib/start-everyone-server";
 import { paymentsOpen } from "@/lib/stripe";
 import "@/components/front/pricing.css";
 
@@ -38,7 +38,7 @@ const { premium, max } = PLAN_NAMES;
  * while the site is (lib/home-switch.ts).
  */
 export default async function NewPricing() {
-  const [sell, looks, themes, waysIn, start] = await Promise.all([paymentsOpen(), planLooks(), frontThemes(), startWaysIn(), startForEveryone()]);
+  const [sell, looks, themes, waysIn, reserves] = await Promise.all([paymentsOpen(), planLooks(), frontThemes(), startWaysIn(), saysReserved()]);
   const buy = (id: "premium" | "max") =>
     sell ? (
       <Button href="/account/billing" size="lg" variant={id === "premium" ? "primary" : "secondary"} className="w-full">
@@ -90,7 +90,7 @@ export default async function NewPricing() {
               </div>
               {action[id]}
               <ul className="front-plan-lines">
-                {planLines(id, { newThemes: themes.on, reserves: start !== "off" }).map((line) => (
+                {planLines(id, { newThemes: themes.on, reserves }).map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>

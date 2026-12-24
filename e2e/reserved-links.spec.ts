@@ -152,6 +152,8 @@ test("a stranger gets nothing at a reserved address, as at a name nobody has; on
   const theirs = await stranger.newPage();
   const words = async (username: string) => {
     await theirs.goto(baseURL!.replace("//localhost", `//${username}.localhost`));
+    // Its script draws the page, which can be a moment after it has loaded.
+    await expect(theirs.locator("body")).toContainText("not found");
     return theirs.locator("body").innerText();
   };
   const said = await words(f.username);
