@@ -217,13 +217,13 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
     return () => removeEventListener("popstate", gone);
   }, [api]);
 
-  // The dock lies over the foot of the pages, so they end that much higher.
-  const pages = useRef<HTMLDivElement>(null);
+  // The dock lies over the foot of the pages, so they end that much higher, and the pill keeps clear of it.
+  const frame = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const el = dock.current;
-    if (!el) return;
-    const size = new ResizeObserver(() => pages.current?.style.setProperty("--dock", `${el.offsetHeight}px`));
+    const [all, el] = [frame.current, dock.current];
+    if (!all || !el) return;
+    const size = new ResizeObserver(() => all.style.setProperty("--dock", `${all.clientHeight - el.offsetTop}px`));
     size.observe(el);
     return () => size.disconnect();
   }, []);
@@ -231,7 +231,7 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   if (!look) return null;
   return (
     <Dialog isOpen onOpenChange={(open) => !open && void keep()} variant="fullscreen" padding={0} className="pe-try-window" aria-label={R.trying} data-refresh-view="">
-      <div className="pe-try">
+      <div ref={frame} className="pe-try">
         <MediaTheme mode="dark">
           <div className="pe-try-bar">
             <Eye aria-hidden size={18} />
@@ -274,7 +274,7 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
               </div>
             </div>
           </div>
-          <div ref={pages} className="pe-try-pages">
+          <div className="pe-try-pages">
             <Copy home={mine} draw={draw} read />
             {/* The look's own ground, until its page is drawn on it. */}
             <div ref={cut} className="pe-try-cut" style={{ backgroundColor: look.palette.ground }}>

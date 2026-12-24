@@ -129,7 +129,7 @@ test("Not now says where it went, and it is there: behind the three dots, in Loo
   expect(await stateNow(page)).toEqual(was);
 });
 
-test("at 390 and at 320 nothing is wider than the window, a thumb can hit all of it, and the looks go along sideways", async ({ page }) => {
+test("at 390, at 320 and on its side nothing is out of the window or behind the dock, a thumb can hit all of it, and the looks go along", async ({ page }) => {
   await openRefresh(page, await earlierPage("rf-widths"));
   /** What is under 44px tall or wide of these, or reaches out of the window, by name. */
   const wrong = (sel: string, within = "body") =>
@@ -156,15 +156,34 @@ test("at 390 and at 320 nothing is wider than the window, a thumb can hit all of
     const row = view(page).locator(".pe-try-looks");
     expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth), `more looks than fit at ${width}`).toBeGreaterThan(20);
     expect(await row.evaluate((el) => Math.min(...[...el.children].filter((c) => c.matches("label")).map((c) => c.getBoundingClientRect().width))), "each look is as wide as a thumb").toBeGreaterThanOrEqual(43.5);
-    // The last of them is brought along to be seen.
-    await view(page).getByRole("radio", { name: "Gallery" }).focus();
-    await page.keyboard.press("Space");
-    await bothDrawn(page, "gallery");
-    await atRest(page);
-    await expect(row.locator('[data-try="gallery"]')).toBeInViewport({ ratio: 0.99 });
-    await view(page).getByRole("radio", { name: "Plate" }).focus();
-    await page.keyboard.press("Space");
-    await bothDrawn(page);
+    // A tap on what shows of a look at the row's edge brings the row along, so the look after it can be seen and tapped as well.
+    const { half, next, x, y } = await row.evaluate((el) => {
+      el.scrollTo({ left: 0, behavior: "instant" });
+      const edge = el.getBoundingClientRect().right;
+      const all = [...el.querySelectorAll<HTMLElement>("[data-try]")];
+      const at = all.findIndex((l) => l.getBoundingClientRect().right > edge + 1);
+      const r = all[at]!.getBoundingClientRect();
+      return { half: all[at]!.dataset.try!, next: all[at + 1]!.dataset.try!, x: (r.left + edge) / 2, y: r.top + 30 };
+    });
+    await expect(row.locator(`[data-try="${next}"]`)).not.toBeInViewport();
+    await page.touchscreen.tap(x, y);
+    await bothDrawn(page, half);
+    await expect(row.locator(`[data-try="${half}"]`)).toBeInViewport({ ratio: 0.99 });
+    await expect(row.locator(`[data-try="${next}"]`)).toBeInViewport({ ratio: 0.99 });
+  }
+  // On its side, and with a browser's own bars taking half a small phone: the pill stays clear of the dock, with some page to see.
+  for (const [width, height] of [
+    [667, 375],
+    [568, 320],
+    [320, 460],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await settle(page);
+    expect(await wrong(".pe-try-bar, .pe-try-bar button, .pe-try-pill, .pe-try-pill button, .pe-try-dock, .pe-try-does button"), `the view at ${width} by ${height}`).toEqual([]);
+    const [bar, pill, dock] = await view(page).evaluate((v) => [".pe-try-bar", ".pe-try-pill", ".pe-try-dock"].map((s) => v.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect));
+    expect(pill!.top - bar!.bottom, `the pill is clear of the bar at ${width} by ${height}`).toBeGreaterThan(8);
+    expect(dock!.top - pill!.bottom, `and of the dock at ${width} by ${height}`).toBeGreaterThan(8);
+    expect(dock!.bottom, `the dock is in the window at ${width} by ${height}`).toBeLessThanOrEqual(height);
   }
 });
 
@@ -172,10 +191,12 @@ test("axe finds nothing at 320, in any of its states", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await openRefresh(page, await earlierPage("rf-axe", "studio"));
   await withoutFinish(page);
+  // An iPhone's editor asks for no zoom, on purpose, and Safari lets a person zoom all the same (components/exhbt-editor/phone/noZoom.ts).
+  const asked = (await page.evaluate(() => /iPhone/.test(navigator.userAgent))) ? ["meta-viewport"] : [];
   const check = async (where: string, topLayer?: string) => {
     await atRest(page);
     const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
-    const { violations } = await (topLayer ? axe.disableRules(["color-contrast"]) : axe).analyze();
+    const { violations } = await axe.disableRules(topLayer ? [...asked, "color-contrast"] : asked).analyze();
     expect(inWords(violations), where).toEqual([]);
     // axe can't see the top layer (e2e/portfolio-bar.spec.ts), so there the contrast is measured on its own surface.
     if (topLayer) expect(await lowContrast(page, topLayer), `${where}: contrast`).toEqual([]);

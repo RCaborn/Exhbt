@@ -1,6 +1,6 @@
 @layer components {
   /* Trying a new look on (refresh/Compare.tsx): an ink bar, then the two pages, with the dock lying over them. `--dock` is
-     how tall the dock is. */
+     how far up the window the dock reaches. */
   /* It is as large as the window, so it has the window's corners. */
   .astryx-dialog.pe-try-window {
     --_dialog-radius: 0;
@@ -72,7 +72,7 @@
     overflow: clip;
   }
   .pe-try-page {
-    padding-bottom: calc(var(--dock, 0px) + var(--spacing-6));
+    padding-bottom: calc(var(--dock, 0px) + var(--spacing-3));
     /* The site's own (app/globals.css), as on a visitor's page. A dialog has another. */
     line-height: 1.55;
     pointer-events: none;
@@ -120,8 +120,9 @@
     visibility: hidden;
   }
   .pe-try-pill {
+    --rest: 43%;
     position: absolute;
-    top: 43%;
+    top: min(var(--rest), 100% - var(--dock, 0px) - 2.25rem); /* clear of the dock, however short the window */
     left: 0;
     translate: -50% -50%;
     display: grid;
@@ -136,7 +137,7 @@
   }
   @media (width >= 48rem) {
     .pe-try-pill {
-      top: 46%;
+      --rest: 46%;
     }
   }
   .pe-try-grip {
@@ -207,12 +208,17 @@
     border-radius: 0.625rem;
   }
   .pe-try-does {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--spacing-1) var(--spacing-2);
   }
+  /* Side by side, or one under the other where a reader's letters are too large for that. */
+  .pe-try-does > button {
+    flex: 1 1 8rem;
+  }
   .pe-try-does > p {
+    flex: 0 0 100%;
     grid-column: 1 / -1;
     margin: 0;
     font-size: 0.875rem;
@@ -220,7 +226,8 @@
     text-align: center;
     color: var(--color-graphite);
   }
-  @media (width >= 48rem) {
+  /* One row, on a phone on its side as well. */
+  @media (width >= 48rem), (width >= 34rem) and (height < 30rem) {
     .pe-try-dock {
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
@@ -235,7 +242,19 @@
       justify-self: center;
     }
     .pe-try-does {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       max-width: 17rem;
+    }
+  }
+  @media (width >= 34rem) and (height < 30rem) {
+    .pe-try-dock {
+      padding-block: var(--spacing-2);
+    }
+    .pe-try-looks .theme-swatch {
+      width: 2.5rem;
+      height: 3.0625rem;
+      margin-bottom: 0.25rem;
     }
   }
 

@@ -57,6 +57,15 @@
       row-gap: var(--spacing-2);
     }
   }
+  /* With a reader's large letters there is room on a phone for the words alone. */
+  @media (width < 17rem) {
+    .astryx-card.pe-offer {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .pe-offer-fan {
+      display: none;
+    }
+  }
   @media (width >= 48rem) {
     .astryx-card.pe-offer {
       grid-template-columns: auto auto auto;
