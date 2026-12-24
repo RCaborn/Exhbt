@@ -8,24 +8,31 @@ import type { Form, Graph, Mark, Material, Offer, Paper, Scene, Shade, Table, To
  * `set.steps` names each count and `set.at` says after which of them each way out leaves.
  */
 type Way = { k: number; name: string; at: number; n: number; rows: number[] };
+const STOPPED = /^stopped at /;
 type Sieve = { steps: string[]; left: number[]; ways: Way[]; stay: Way; total: number };
 function sieve(g: Graph): Sieve {
   const c = g.col("name"), at = set(g, "at", [] as number[]), steps = set(g, "steps", [] as string[]), N = g.val("n"), ways = (c?.levels ?? []).map((name, k): Way => ({ k, name, at: at[k] ?? 0, n: 0, rows: [] })); (c?.v ?? []).forEach((k, i) => { const w = k === null ? undefined : ways[k]; if (w) { w.n += Math.max(0, N[i] ?? 0); w.rows.push(i); } });
   const end = steps.length - 1, stay = ways.find((w) => w.at === end) ?? { k: -1, name: "", at: end, n: 0, rows: [] }, total = ways.reduce((n, w) => n + w.n, 0); return { steps, ways: ways.filter((w) => w !== stay), stay, total, left: steps.map((_, k) => ways.reduce((n, w) => n + (w.at >= k ? w.n : 0), 0)) };
 }
 const many = (g: Graph): string => g.r.names.rows || "records", one = (g: Graph): string => g.r.names.row || "record";
-/** Which way the title is about: those that stayed, unless it names a way out. */
-const about = (g: Graph, S: Sieve): Way[] => { const hot = new Set(dark(g).map((i) => word(g, "name", i))), named = S.ways.filter((w) => hot.has(w.name)); return named.length && !hot.has(S.stay.name) ? named : [S.stay]; };
+/** Which way the title is about: the one whose count it gives, or the one it names, and otherwise those that stayed. */
+function about(g: Graph, S: Sieve): Way[] {
+  const said = new Set(g.r.facts.filter((f) => g.r.title.includes(`{${f.id}}`)).map((f) => f.key ?? "")); if (said.has(`left:${S.left.length - 1}`) || said.has("share")) return [S.stay]; const told = S.ways.filter((w) => said.has(`out:${w.name}`) || said.has(`part:${w.name}`)); if (told.length) return told;
+  const hot = new Set(dark(g).map((i) => word(g, "name", i))), named = S.ways.filter((w) => hot.has(w.name) && !STOPPED.test(w.name)); return named.length && !hot.has(S.stay.name) ? named : [S.stay];
+}
 /** How many records one line stands for: 1 up to 600 of them. */
 const each = (total: number): number => (total <= 600 ? 1 : [2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1e3, 2e3, 2500, 5e3, 1e4, 2e4, 5e4, 1e5, 1e6, 1e7].find((k) => total / k <= 420) ?? Math.ceil(total / 400));
-const STOPPED = /^stopped at /, told = (w: Way): string => (STOPPED.test(w.name) ? "stopped here" : w.name);
+const told = (w: Way): string => (STOPPED.test(w.name) ? "stopped here" : w.name);
 
 type Bundle = { w: Way; m: number; /** From the top of its first line to the foot of its last. */ h: number; y0: number; /** The height of line i. */ y: (i: number) => number };
 /** The lines from top to bottom: those the title is about, then those that stayed, then each way out, the last to go nearest them. A hair of space after every ten keeps them lines, and countable. */
 function bundles(S: Sieve, k: number, pitch: number, top: number, hot: Way[] = [], wide = pitch): Bundle[] {
   let y = top, was: Way | null = null; return [S.stay, ...[...S.ways].sort((a, b) => b.at - a.at || Number(hot.includes(b)) - Number(hot.includes(a)) || b.n - a.n)].filter((w) => w.n > 0).map((w) => {
-    const m = Math.max(1, Math.round(w.n / k)), p = hot.includes(w) ? Math.max(pitch, Math.min(wide, 84 / m)) : pitch, ten = p < 2.4 ? Math.max(1.1, p * 0.9) : 0, at = (i: number) => (i + 0.5) * p + Math.floor(i / 10) * ten, h = at(m - 1) + p / 2; if (was) y += was.at === w.at ? pitch : Math.max(3, pitch); was = w; const y0 = y; y += h; return { w, m, h, y0, y: (i: number) => y0 + at(i) }; });
+    // Every line has the same place within its pixel, or a hundred of them would come out in stripes.
+    const m = Math.max(1, Math.round(w.n / k)), p = hot.includes(w) ? Math.max(pitch, Math.floor(Math.min(wide, 84 / m) * 2) / 2) : pitch, ten = p < 2.4 ? 1 : 0, at = (i: number) => i * p + Math.floor(i / 10) * ten + 0.25, h = Math.ceil(at(m - 1) + p * 0.75); if (was) y += was.at === w.at ? Math.ceil(pitch) : Math.max(3, Math.ceil(pitch)); was = w; const y0 = y; y += h; return { w, m, h, y0, y: (i: number) => y0 + at(i) };
+  });
 }
+const r2 = (v: number): number => Math.round(v * 100) / 100;
 const words = (t: string): number => t.split(/\s+/).filter((w) => /[a-z]/i.test(w)).length;
 
 export const sift: Form = {
@@ -49,8 +56,8 @@ export const sift: Form = {
   },
   facts(g) {
     const S = sieve(g), hot = about(g, S), K = S.left.length - 1, who = many(g), rest = S.total - S.stay.n, gone = S.left.slice(0, -1).map((v, k) => v - S.left[k + 1]!), order = [...S.ways.filter((w) => hot.includes(w)), ...S.ways.filter((w) => !hot.includes(w))], pc = (a: number, b: number) => (b ? (100 * a) / b : 0);
-    return [{ key: "left:0", value: S.left[0] ?? 0, dp: 0, says: `${who} ${S.steps[0]} started with found of all from` }, { key: `left:${K}`, value: S.stay.n, dp: 0, of: S.total, says: `${S.steps[K]} left stayed included kept made it only down to` }, ...S.left.slice(1, -1).map((v, k) => ({ key: `left:${k + 1}`, value: v, dp: 0, says: `${S.steps[k + 1]} were left` })),
-      ...order.map((w) => ({ key: `out:${w.name}`, value: w.n, dp: 0, says: `${w.name} went out left out dropped` })), ...gone.map((v, k) => ({ key: `gone:${k}`, value: v, dp: 0, of: S.left[k], says: `went after ${S.steps[k]} left out dropped excluded` })), { key: "gone", value: rest, dp: 0, of: S.total, says: "went in all left out dropped excluded altogether" },
+    return [{ key: "left:0", value: S.left[0] ?? 0, dp: 0, says: `${who} ${S.steps[0]} started with found of all from` }, { key: `left:${K}`, value: S.stay.n, dp: 0, says: `${S.steps[K]} left stayed included kept made it only down to` }, ...S.left.slice(1, -1).map((v, k) => ({ key: `left:${k + 1}`, value: v, dp: 0, says: `${S.steps[k + 1]} were left` })),
+      ...order.map((w) => ({ key: `out:${w.name}`, value: w.n, dp: 0, says: `${w.name} went out left out dropped` })), ...gone.map((v, k) => ({ key: `gone:${k}`, value: v, dp: 0, says: `went after ${S.steps[k]} left out dropped excluded` })), { key: "gone", value: rest, dp: 0, says: "went in all left out dropped excluded altogether" },
       { key: "share", value: pc(S.stay.n, S.total), dp: 1, unit: "%", says: `${S.steps[K]} left stayed share kept` }, { key: "lost", value: pc(rest, S.total), dp: 1, unit: "%", says: "went share left out dropped lost" }, ...S.left.slice(1, -1).map((v, k) => ({ key: `share:${k + 1}`, value: pc(v, S.total), dp: 1, unit: "%", says: `${S.steps[k + 1]} share` })), ...order.map((w) => ({ key: `part:${w.name}`, value: pc(w.n, S.left[w.at]!), dp: 1, unit: "%", says: `${w.name} share went` }))];
   },
   draw(s, g) { page(s, g); },
@@ -92,11 +99,11 @@ function build(q: Sifted | Odd | null, t: Table, given: Told, text: string, log:
 
 type Row = { b: Bundle; lines: string[]; h: number; /** How far apart its lines end. */ e: number };
 /** A name with fewer words, for a page that has none to spare. */
-const curt = (t: string): string => (t === "after duplicates" ? "unique" : t.replace(/^to (?=read\b)/, "").replace(/,(?!\d).*$/, "").replace(/\s*\([^)]*\)\s*$/, "").trim());
+const curt = (t: string): string => (t === "after duplicates" ? "unique" : t.replace(/,(?!\d).*$/, "").replace(/\s*\([^)]*\)\s*$/, "").trim());
 function page(s: Scene, g: Graph): void {
   const S = sieve(g), hot = about(g, S), k = each(S.total), K = S.left.length - 1, z = s.tag, W = s.w, ph = s.phone, big = ph ? 28 : 34, head = ph ? 18 : 22, n0 = S.total / k, pitch = [7, 6, 5, 4, 3, 2.5, 2, 1.5].find((p) => n0 * p <= (ph ? 330 : 400)) ?? 1;
   // Forty words are in view at most, and the title and the line under it have theirs. Names go to the ends first, then to the largest reasons, to the counts between and to the rest.
-  let room = 40 - 5 - words(titleOf(g)) - words(sift.count(g, g.brief)); const say = (t: string, less = curt(t)): string => { for (const q of g.brief ? [less] : [t, less]) if (words(q) <= room) { room -= words(q); return q; } return ""; };
+  let room = g.brief ? 40 - 5 - words(titleOf(g)) - words(sift.count(g, true)) : 999; const say = (t: string, less = curt(t)): string => { for (const q of g.brief ? [less] : [t, less]) if (words(q) <= room) { room -= words(q); return q; } return ""; };
   const lastName = say(S.steps[K]!), firstName = say(S.steps[0]!), order = [...S.ways].filter((w) => w.n > 0).sort((a, b) => Number(hot.includes(b)) - Number(hot.includes(a)) || b.at - a.at || b.n - a.n), label = new Map<Way, string>(), alone = (w: Way) => !S.ways.some((q) => q !== w && q.at === w.at && q.n > 0), later: Way[] = [], tag = (w: Way) => { const t = say(told(w)); if (t) label.set(w, t); else later.push(w); };
   const why = order.filter((w) => !alone(w) || hot.includes(w)), mid = new Map<number, string>(); for (const w of why.slice(0, 3)) tag(w); for (let i = K - 1; i > 0; i--) { const t = say(S.steps[i]!); if (t) mid.set(i, t); } for (const w of why.slice(3)) tag(w);
   for (const w of order) if (alone(w) && !hot.includes(w)) label.set(w, say(/^duplicates$/.test(w.name) && mid.has(w.at + 1) ? "out" : told(w), STOPPED.test(w.name) || /^out /.test(w.name) ? "out" : curt(told(w))) || say("out"));
@@ -106,27 +113,27 @@ function page(s: Scene, g: Graph): void {
   const listed = S.ways.filter((w) => w.at === K - 1 && w.n > 0).length > 1, listW = ph ? 128 : 200, fan = ph ? 54 : 130, span0 = Math.min(right - fan, listed ? W - listW - (ph ? 20 : 40) : Infinity), needs = S.left.slice(0, -1).map((v, i) => Math.max(s.m(number(v), head, "f"), i === K - 1 ? 0 : Math.max(0, ...name(i).split(" ").map((w) => s.m(w, z, "r")))) + 12);
   const spare = Math.max(0, span0 - needs.reduce((a, b) => a + b, 0)) / K, X = [0]; for (const n of needs) X.push(X.at(-1)! + n + spare); if (X.at(-1)! > right - 30) { const f = (right - 30) / X.at(-1)!; X.forEach((x, i) => { X[i] = x * f; }); }
   // The counts, over the lines.
-  const cells = S.left.slice(0, -1).map((v, i) => { const wide = (i === K - 1 ? right - X[i]! : X[i + 1]! - X[i]!) - 10; return { v, lines: fitRows(s, name(i), Math.max(wide, 30), "r", 3).filter((t) => s.m(t, z, "r") <= wide + 6) }; }), tallest = Math.max(...cells.map((c) => c.lines.length)), top = head * LEAD + tallest * z * LEAD + 8;
+  const cells = S.left.slice(0, -1).map((v, i) => { const wide = (i === K - 1 ? right - X[i]! : X[i + 1]! - X[i]!) - 10; return { v, lines: fitRows(s, name(i), Math.max(wide, 30), "r", 3).filter((t) => s.m(t, z, "r") <= wide + 6) }; }), tallest = Math.max(...cells.map((c) => c.lines.length)), top = Math.ceil(head * LEAD + tallest * z * LEAD + 8);
   cells.forEach((c, i) => s.write("groups", [{ text: number(c.v), size: head, weight: "f" }, ...c.lines.map((text) => ({ text, tone: "muted" as const }))], X[i]!, 0, "start", { halo: true }));
 
-  const B = bundles(S, k, pitch, top, hot, ph ? 3 : 3.6), last = B.at(-1)!, bottom = last.y0 + last.h, thin = Math.min(1.5, Math.max(0.45, pitch * 0.46)), wideOf = (b: Bundle) => Math.max(thin, Math.min(1.6, (b.h / b.m) * 0.46)), marks: Mark[] = [], line = (on: boolean, d: string, w: number) => { if (d) s.add(on ? "finding" : "marks", `<path class="gx-l gx-fine gx-s-${on ? "strong" : "soft"}" style="--w:${Math.round(w * 100) / 100}px" d="${d}"/>`); };
+  const B = bundles(S, k, pitch, top, hot, ph ? 3 : 3.6), last = B.at(-1)!, bottom = last.y0 + last.h, thin = Math.min(1.5, Math.max(0.5, pitch * 0.46)), wideOf = (b: Bundle) => Math.max(thin, Math.min(1.6, (b.h / b.m) * 0.46)), marks: Mark[] = [], line = (on: boolean, d: string, w: number) => { if (d) s.add(on ? "finding" : "marks", `<path class="gx-l gx-fine gx-s-${on ? "strong" : "soft"}" style="--w:${Math.round(w * 100) / 100}px" d="${d}"/>`); };
   const mark = (b: Bundle, i: number, x: number, y: number) => { if (k === 1 && b.w.rows.length === b.w.n) marks.push({ x, y, k: b.w.rows[i]!, shade: hot.includes(b.w) ? "strong" : "soft" }); else if (i === b.m >> 1) marks.push({ x, y, k: -1 - b.w.k, shade: hot.includes(b.w) ? "strong" : "soft" }); };
   // Those who stayed: together as far as the last step, then apart, each to be seen.
   const stay = B.find((b) => b.w === S.stay), endH = big * LEAD + endLines.length * z * LEAD; let floor = top; if (stay) {
-    const p = stay.h / stay.m, e = Math.max(p, Math.min(ph ? 5 : 6, 132 / stay.m)), on = hot.includes(S.stay), x1 = X[K]!, tall = Math.max(stay.m * e, endH), y0 = top + (tall - stay.m * e) / 2, c = (right - x1) * 0.5; let d = ""; for (let i = 0; i < stay.m; i++) { const y = r1(stay.y(i)), y1 = r1(y0 + (i + 0.5) * e); d += `M0 ${y}H${r1(x1 - 6)}M${r1(x1 - 6.3)} ${y}C${r1(x1 + c)} ${y} ${r1(right - c)} ${y1} ${r1(right)} ${y1}`; mark(stay, i, right, y0 + (i + 0.5) * e); }
+    const p = stay.h / stay.m, e = Math.max(p, Math.min(ph ? 5 : 6, 132 / stay.m)), on = hot.includes(S.stay), x1 = X[K]!, tall = Math.max(stay.m * e, endH), y0 = top + (tall - stay.m * e) / 2, c = (right - x1) * 0.5; let d = ""; for (let i = 0; i < stay.m; i++) { const y = r2(stay.y(i)), y1 = r1(y0 + (i + 0.5) * e); d += `M0 ${y}H${r1(x1 - 6)}M${r1(x1 - 6.3)} ${y}C${r1(x1 + c)} ${y} ${r1(right - c)} ${y1} ${r1(right)} ${y1}`; mark(stay, i, right, y0 + (i + 0.5) * e); }
     line(on, d, wideOf(stay)); floor = top + tall; s.room.hold({ x: 0, y: top, w: right, h: floor - top }, "mark"); beside(s, "finding", [{ text: number(S.stay.n), size: big, weight: "f" }, ...endLines.map((text) => ({ text, weight: "b" as const }))], W - EDGE, top + tall / 2, "end");
   } else { beside(s, "finding", [{ text: "0", size: big, weight: "f" }, ...endLines.map((text) => ({ text, weight: "b" as const }))], W - EDGE, top + endH / 2, "end"); floor = top + endH; }
   // Each step's ways out, the last one first: its words stand to the right of where the lines turn, under those of the steps after it.
-  let foot = bottom; const taken: { x: number; y: number; h: number; w: number }[] = [], clear = (x: number, y: number, w: number, h: number): number => { for (let go = 0; go < 9; go++) { const q = taken.find((b) => x < b.x + b.w + 8 && b.x < x + w + 8 && y < b.y + b.h + 6 && b.y < y + h + 6); if (!q) return y; y = q.y + q.h + 7; } return y; };
+  let foot = bottom; const taken: { x: number; y: number; h: number; w: number }[] = [{ x: X[K]!, y: top, w: W - X[K]!, h: floor - top }], clear = (x: number, y: number, w: number, h: number): number => { for (let go = 0; go < 9; go++) { const q = taken.find((b) => x < b.x + b.w + 8 && b.x < x + w + 8 && y < b.y + b.h + 6 && b.y < y + h + 6); if (!q) return y; y = q.y + q.h + 7; } return y; };
   for (let at = K - 1; at >= 0; at--) {
     const mine = B.filter((b) => b.w !== S.stay && b.w.at === at); if (!mine.length) continue; const x = X[at + 1]!, y0 = mine[0]!.y0, high = mine.at(-1)!.y0 + mine.at(-1)!.h - y0, free = at === K - 1 ? floor + 8 : 0;
     if (mine.length === 1) {
-      const b = mine[0]!, on = hot.includes(b.w), bend = ph ? 10 : 14, tail = Math.min(ph ? 22 : 30, 10 + high * 0.2); let d = ""; for (let i = 0; i < b.m; i++) { const y = b.y(i), e = x - ((i * 5) % 9) * 0.45; d += `M0 ${r1(y)}H${r1(e - bend)}Q${r1(e)} ${r1(y)} ${r1(e)} ${r1(y + bend)}V${r1(y + tail + ((i * 7) % 11))}`; mark(b, i, x, y + bend * 0.6); } line(on, d, wideOf(b)); foot = Math.max(foot, y0 + high + tail + 11); s.room.hold({ x: 0, y: y0, w: x + 2, h: high + tail + 11 }, "mark");
+      const b = mine[0]!, on = hot.includes(b.w), bend = ph ? 10 : 14, tail = Math.min(ph ? 22 : 30, 5 + high * 0.22), loose = Math.min(1, tail / 20); let d = ""; for (let i = 0; i < b.m; i++) { const y = b.y(i), e = x - ((i * 5) % 9) * 0.8; d += `M0 ${r2(y)}H${r1(e - bend)}Q${r1(e)} ${r2(y)} ${r1(e)} ${r1(y + bend)}V${r1(Math.max(y + bend + 1, y + tail + ((i * 7) % 11) * loose))}`; mark(b, i, x, y + bend * 0.6); } line(on, d, wideOf(b)); foot = Math.max(foot, y0 + high + tail + 11); s.room.hold({ x: 0, y: y0, w: x + 2, h: high + tail + 11 }, "mark"); taken.push({ x: x - 12, y: y0, w: 12, h: high + tail + 11 * loose });
       const wide = Math.min(W - EDGE - x - 14, ph ? 150 : 220), rows = fitRows(s, `${number(b.w.n)} ${label.get(b.w) ?? ""}`.trim(), wide, on ? "b" : "r", 3), size = s.size(rows.map((text) => ({ text, weight: on ? "b" : "r" }))), y = clear(x + 12, Math.max(y0 + high * 0.5 - size.h / 2, free, y0 + 4), size.w, size.h); beside(s, on ? "finding" : "groups", rows.map((text) => ({ text, ...(on ? { weight: "b" as const } : {}) })), x + 12, y + size.h / 2); taken.push({ x: x + 12, y, w: size.w, h: size.h }); foot = Math.max(foot, y + size.h + 4); continue;
     }
     // A bundle for each reason, set apart, with its number at its end.
     const reach = ph ? 24 : 52, xr = x + reach, numW = Math.max(...mine.map((b) => s.m(number(b.w.n), z, "b"))) + 6, wide = W - EDGE - xr - 8 - numW, list: Row[] = mine.map((b) => { const lines = fitRows(s, label.get(b.w) ?? "", wide, hot.includes(b.w) ? "b" : "r", 3), t = Math.max(1, lines.length) * z * LEAD, e = Math.max(b.h / b.m, Math.min(2.2, (t - 6) / b.m)); return { b, lines, e, h: Math.max(b.m * e, t) + 6 }; }), tall = list.reduce((n, q) => n + q.h, 0); let y = clear(x, Math.max(y0 + Math.min(18, high * 0.3), free), W - x, tall); taken.push({ x, y, w: W - x, h: tall });
-    for (const q of list) { const on = hot.includes(q.b.w), my = y + (q.h - 6) / 2; let d = ""; for (let i = 0; i < q.b.m; i++) { const a = q.b.y(i), e = my + (i + 0.5 - q.b.m / 2) * q.e, c = reach * 0.62, x0 = x - (ph ? 12 : 26); d += `M0 ${r1(a)}H${r1(x0)}M${r1(x0 - 0.4)} ${r1(a)}C${r1(x0 + c)} ${r1(a)} ${r1(xr - c)} ${r1(e)} ${r1(xr)} ${r1(e)}`; mark(q.b, i, xr, e); } line(on, d, wideOf(q.b));
+    for (const q of list) { const on = hot.includes(q.b.w), my = y + (q.h - 6) / 2; let d = ""; for (let i = 0; i < q.b.m; i++) { const a = q.b.y(i), e = my + (i + 0.5 - q.b.m / 2) * q.e, c = reach * 0.62, x0 = x - (ph ? 12 : 26); d += `M0 ${r2(a)}H${r1(x0)}M${r1(x0 - 0.4)} ${r2(a)}C${r1(x0 + c)} ${r2(a)} ${r1(xr - c)} ${r1(e)} ${r1(xr)} ${r1(e)}`; mark(q.b, i, xr, e); } line(on, d, wideOf(q.b));
       const words1 = q.lines.map((text) => ({ text, ...(on ? { weight: "b" as const } : {}) })), tH = Math.max(1, q.lines.length) * z * LEAD; s.write(on ? "finding" : "groups", [{ text: number(q.b.w.n), weight: "b" }], xr + numW, my - tH / 2, "end", { halo: true }); if (words1.length) beside(s, on ? "finding" : "groups", words1, xr + 6 + numW, my); y += q.h; }
     foot = Math.max(foot, y);
   }

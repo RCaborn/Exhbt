@@ -13,7 +13,7 @@ export type Sifted = { /** What each count is called, the first and the last inc
 export type Odd = { had: number; gone: number[]; says: number };
 export const isOdd = (q: Sifted | Odd | null): q is Odd => !!q && "says" in q;
 
-const OUT = /\b(?:duplicat\w*|exclu\w*|remov\w*|withdr[ae]w\w*|drop(?:ped|s)?|drop[- ]?outs?|lost|losing|reject\w*|ineligible|declin\w*|discard\w*|left out|threw out|ruled out|screened out|took out|turned (?:down|away)|refus\w*|cancel\w*|never|without|missing|unable|unusable|failed|fail|gave up|quit|couldn['\u2019]?t|could not|didn['\u2019]?t|did not|weren['\u2019]?t|were not|wasn['\u2019]?t|not|no|none|too (?:old|young|late|few)|no[- ]shows?|opted out|dismissed|sifted out|went no further|bounced|abandon\w*)\b/i;
+const OUT = /\b(?:duplicat\w*|exclu\w*|remov\w*|withdr[ae]w\w*|drop(?:ped|s)?|drop[- ]?outs?|lost|losing|reject\w*|ineligible|declin\w*|discard\w*|left out|threw out|ruled out|screened out|took out|turned (?:down|away)|refus\w*|cancel\w*|never|without|missing|unable|unusable|missed|said no|failed|fail|gave up|quit|couldn['\u2019]?t|could not|didn['\u2019]?t|did not|weren['\u2019]?t|were not|wasn['\u2019]?t|not|no|none|too (?:old|young|late|few)|no[- ]shows?|opted out|dismissed|sifted out|went no further|bounced|abandon\w*)\b/i;
 const STAY = /\b(?:left(?! out)|leaving|leaves|remain\w*|kept|stayed|included|met every|went into|made it|came (?:back|through)|finished|completed|final(?:ly)?|reached|got through|passed)\b/i;
 const REVIEW = /\b(?:duplicates?|abstracts?|full[\s_-]*texts?|screen(?:ed|ing)?)\b/i;
 const POS = /^(?:y|yes|true|1|in|incl(?:ude[ds]?)?|pass(?:ed)?|accept(?:ed)?|eligible|kept|keep|complete[d]?|attended|hired|offered|enrolled|randomi[sz]ed|consented|retained|reached|success(?:ful)?|done|converted|paid|continued|invited|shortlisted|through|x|\u2713|\u2714)$/i, NEG = /^(?:n|no|false|0|out|none|excl(?:ude[ds]?)?|reject(?:ed)?|fail(?:ed)?|ineligible|unsuccessful|declined|withdr[ae]wn?|dropped(?: out)?|lost(?: to follow[- ]?up)?|refused|did not attend|dna|absent|removed|missing)$/i;
@@ -33,18 +33,20 @@ export function logOf(t: Table, rowsAre = "rows"): Sifted | null {
     const I = new Set(P), out = all.filter((i) => !I.has(i)), empty = out.every((i) => !raw(c, i)); if (!empty && (BAD.test(c.name) || out.some((i) => passes(c, i)) || (1 - Q.length / P.length) ** out.length > 0.02)) return null; return Q;
   };
   let best: Stage[] = []; const walk = (P: number[], done: Stage[], from: number) => { if (done.length > best.length) best = done; for (let k = from; k < cols.length; k++) { const Q = step(P, cols[k]!, !done.length); if (Q) walk(Q, [...done, { c: cols[k]!, from: P, pass: Q }], k + 1); } }; walk(all, [], 0); if (best.length < 2 || best.length > 7) return null;
-  const review = best.filter((s) => REVIEW.test(say(t, s.c))).length > 1, used = new Set(best.map((s) => s.c)), last = best.at(-1)!, steps = [review ? "found" : `${rowsAre} at the start`], ways: Way[] = [];
+  const review = best.filter((s) => REVIEW.test(say(t, s.c))).length > 1, used = new Set(best.map((s) => s.c)), last = best.at(-1)!, steps = [review ? "found" : "at the start"], ways: Way[] = [];
   best.forEach((s, at) => {
     const name = say(t, s.c), I = new Set(s.pass), out = s.from.filter((i) => !I.has(i)), values = new Set(out.map((i) => raw(s.c, i).toLowerCase())), dup = /duplicat/i.test(name);
     // Its reasons stand in a column of their own, filled for those who went and for nobody else.
-    const why = t.cols.find((c) => !used.has(c) && !c.made && !c.num && s.pass.every((i) => !raw(c, i)) && out.filter((i) => raw(c, i)).length >= Math.max(2, out.length * 0.5) && new Set(out.map((i) => raw(c, i))).size <= 14), by = new Map<string, number[]>(), plain = dup ? "duplicates" : /title|abstract/i.test(name) ? `out on ${low(name)}` : BAD.test(name) ? low(name) : `stopped at ${steps[at]!}`;
-    for (const i of out) { const w = why && raw(why, i) || (values.size > 1 && raw(s.c, i) && !/^(?:no|n|0|false)$/i.test(raw(s.c, i)) && !(why && /^excl|^reject/i.test(raw(s.c, i))) ? raw(s.c, i) : ""), k = w ? low(w) : why && by.size ? "no reason given" : plain; by.set(k, [...(by.get(k) ?? []), i]); }
+    const why = t.cols.find((c) => !used.has(c) && !c.made && !c.num && s.pass.every((i) => !raw(c, i)) && out.filter((i) => raw(c, i)).length >= Math.max(2, out.length * 0.5) && new Set(out.map((i) => raw(c, i))).size <= 14), by = new Map<string, number[]>(), plain = dup ? "duplicates" : /title|abstract/i.test(name) ? `out on ${soft(name)}` : BAD.test(name) ? soft(name) : `stopped at ${steps[at]!}`;
+    for (const i of out) { const w = why && raw(why, i) || (values.size > 1 && raw(s.c, i) && !/^(?:no|n|0|false)$/i.test(raw(s.c, i)) && !(why && /^excl|^reject/i.test(raw(s.c, i))) ? raw(s.c, i) : ""), k = w ? soft(w) : why && by.size ? "no reason given" : plain; by.set(k, [...(by.get(k) ?? []), i]); }
     const list = [...by].sort((a, b) => b[1].length - a[1].length); if (list.length > 7) { const rest = list.splice(6); list.push([`${rest.length} other reasons`, rest.flatMap((q) => q[1])]); }
-    for (const [n, rows] of list) ways.push({ name: ways.some((w) => w.name === n) ? `${n}, at ${low(name)}` : n, at, n: rows.length, rows });
-    steps.push(dup ? "after duplicates" : /title|abstract/i.test(name) ? "to read in full" : review && s === last ? "in the review" : BAD.test(name) ? "still in" : /\b(?:incl|pass|accept|eligible)/i.test(raw(s.c, s.pass[0]!)) && !/(?:ed|n)$/i.test(name) ? `past ${low(name)}` : low(name));
+    for (const [n, rows] of list) ways.push({ name: ways.some((w) => w.name === n) ? `${n}, at ${soft(name)}` : n, at, n: rows.length, rows });
+    steps.push(dup ? "after duplicates" : /title|abstract/i.test(name) ? "to read in full" : review && s === last ? "in the review" : BAD.test(name) ? "still in" : /\b(?:incl|pass|accept|eligible)/i.test(raw(s.c, s.pass[0]!)) && !/(?:ed|n)$/i.test(name) ? `past ${soft(name)}` : soft(name));
   });
   ways.push({ name: steps.at(-1)!, at: best.length, n: last.pass.length, rows: last.pass }); return { steps: apart(steps), ways };
 }
+/** A month, a feast and a day keep their capital. */
+const soft = (w: string): string => (/^(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\b|^(?:mon|tues|wednes|thurs|fri|satur|sun)day|^(?:easter|christmas|autumn|spring) ?(?:term)?$/i.test(w) && /^[A-Z]/.test(w) ? w : low(w));
 const say = (t: Table, c: Col): string => squash(sayCol(t, c.name).replace(/_/g, " ")).replace(/^title abstract$/i, "title and abstract");
 /** No two counts are called the same. */
 const apart = (names: string[]): string[] => names.map((n, i) => (names.indexOf(n) < i ? `${n}, again` : n));
@@ -57,25 +59,26 @@ export function stagesOf(t: Table): Sifted | Odd | null {
   const nums = t.cols.filter((c) => !c.made && !!c.num && c.type !== "date" && c.unit !== "%" && !/%|per ?cent|share|rate/i.test(c.name) && rows.filter((i) => has(c, i)).length >= rows.length - 1 && rows.every((i) => !has(c, i) || c.num![i]! >= 0 && Number.isInteger(c.num![i]!))), whole = nums.find((c) => rows.every((i) => has(c, i))); if (!whole) return null;
   // Who went stands beside who was there: each count is the last less those.
   const V = rows.map((i) => whole.num![i]!), words = rows.map((i) => clean(name.raw[i]!)), gone = nums.find((c) => c !== whole && OUT.test(`${c.name} ${c.say ?? ""}`)) ?? nums.find((c) => c !== whole);
-  if (gone && !words.slice(1).some((w) => OUT.test(w))) { const G = rows.map((i) => (has(gone, i) ? gone.num![i]! : 0)), a = V.every((v, k) => !k || v === V[k - 1]! - G[k - 1]!), b = V.every((v, k) => !k || v === V[k - 1]! - G[k]!); if ((a || b) && G.filter(Boolean).length > 1) { const why = t.cols.find((c) => c !== name && !c.made && !c.num && /reason|why|because|note/i.test(c.name)), W = (k: number) => (why ? squash(why.raw[rows[a ? k : k + 1]!] ?? "") : ""), ways = V.slice(1).flatMap((v, k): Way[] => (V[k]! > v ? [{ name: W(k) && !isGap(W(k)) ? low(W(k)) : `stopped at ${words[k]!}`, at: k, n: V[k]! - v }] : [])); return settle(words, ways, V.at(-1)!); } if (OUT.test(`${gone.name} ${gone.say ?? ""}`) && V.every((v, k) => !k || v <= V[k - 1]!)) { const w = [0, 1].map((d) => V.findIndex((v, k) => k > 0 && v !== V[k - 1]! - G[k - 1 + d]!)), k = Math.max(...w); if (k > 0 && G.filter((g, i) => i && (V[i] === V[i - 1]! - g || V[i] === V[i - 1]! - G[i - 1]!)).length) return { had: V[k - 1]!, gone: [G[w[0] === k ? k - 1 : k]!], says: V[k]! }; } }
+  if (gone && !words.slice(1).some((w) => OUT.test(w))) { const G = rows.map((i) => (has(gone, i) ? gone.num![i]! : 0)), a = V.every((v, k) => !k || v === V[k - 1]! - G[k - 1]!), b = V.every((v, k) => !k || v === V[k - 1]! - G[k]!); if ((a || b) && G.filter(Boolean).length > 1) { const why = t.cols.find((c) => c !== name && !c.made && !c.num && /reason|why|because|note/i.test(c.name)), W = (k: number) => (why ? squash(why.raw[rows[a ? k : k + 1]!] ?? "") : ""), ways = V.slice(1).flatMap((v, k): Way[] => (V[k]! > v ? [{ name: W(k) && !isGap(W(k)) ? soft(W(k)) : `stopped at ${words[k]!}`, at: k, n: V[k]! - v }] : [])); return settle(words, ways, V.at(-1)!); } if (OUT.test(`${gone.name} ${gone.say ?? ""}`) && V.every((v, k) => !k || v <= V[k - 1]!)) { const w = [0, 1].map((d) => V.findIndex((v, k) => k > 0 && v !== V[k - 1]! - G[k - 1 + d]!)), k = Math.max(...w); if (k > 0 && G.filter((g, i) => i && (V[i] === V[i - 1]! - g || V[i] === V[i - 1]! - G[i - 1]!)).length) return { had: V[k - 1]!, gone: [G[w[0] === k ? k - 1 : k]!], says: V[k]! }; } }
   return walked(words, V, STAGE.test(`${name.name} ${name.say ?? ""} ${t.caption ?? ""} ${whole.name}`));
 }
-const clean = (w: string): string => low(squash(w).replace(/\s*\(n\s*=?\s*\)?$/i, "").replace(/[:.]$/, "").replace(/^\d+[.)]\s+/, ""));
+const clean = (w: string): string => soft(squash(w).replace(/\s*\(n\s*=?\s*\)?$/i, "").replace(/[:.]$/, "").replace(/^\d+[.)]\s+/, ""));
 /** Names and counts one under another, those who stayed and those who went mixed. `known`: the table says that these are stages. */
 function walked(words: string[], V: number[], known: boolean): Sifted | Odd | null {
-  let cur = V[0]!, sum = 0, sure = 0, loose = 0; const steps = [words[0]!], ways: Way[] = []; let pending: Way[] = [];
+  let cur = V[0]!, sure = 0, told = false, loose = 0; const steps = [words[0]!], ways: Way[] = [], way = (k: number): Way => ({ name: words[k]!, at: steps.length - 1, n: V[k]! });
+  // "Left out 48", and under it the reasons that come to 48: how many rows they are.
+  const parts = (k: number): number => { let n = 0, j = k + 1; while (j < V.length && n < V[k]!) n += V[j++]!; return n === V[k]! && j - k > 2 ? j - k - 1 : 0; };
+  // Those who went, as far as the count that is left once they are taken off. The sums settle which rows they are, whatever they are called.
+  const run = (k: number): { ways: Way[]; to: number } | null => { const L: Way[] = []; let sum = 0; for (let j = k; j < Math.min(V.length, k + 12);) { const n = parts(j); if (n) L.push(...Array.from({ length: n }, (_, i) => way(j + 1 + i))); else L.push(way(j)); sum += V[j]!; j += n + 1; if (sum > cur) return null; if (j < V.length && V[j] === cur - sum) return { ways: L, to: j }; } return null; };
   for (let k = 1; k < V.length; k++) {
-    const v = V[k]!, w = words[k]!; if (v > cur) return null;
-    if (OUT.test(w) && v !== cur - sum || OUT.test(w) && !pending.length) {
-      // "Left out 48", and under it the reasons that come to 48.
-      let n = 0, j = k + 1; while (j < V.length && n < v) n += V[j++]!; if (n === v && j - k > 2) { pending.push(...V.slice(k + 1, j).map((q, i) => ({ name: words[k + 1 + i]!, at: steps.length - 1, n: q }))); sum += v; k = j - 1; continue; }
-      pending.push({ name: w, at: steps.length - 1, n: v }); sum += v; if (sum > cur) return null; continue;
-    }
-    if (pending.length && v !== cur - sum) return sure ? { had: cur, gone: pending.map((p) => p.n), says: v } : null; if (!pending.length && v === cur) continue;
-    if (pending.length) sure++; else { pending = [{ name: `stopped at ${steps.at(-1)!}`, at: steps.length - 1, n: cur - v }]; loose++; }
-    ways.push(...pending); pending = []; sum = 0; steps.push(w); cur = v;
+    const r = run(k); if (r) { sure++; told ||= r.ways.some((w) => OUT.test(w.name)); ways.push(...r.ways); k = r.to; } else if (V[k]! > cur) return null; else if (V[k] === cur && !OUT.test(words[k]!)) continue; else if (OUT.test(words[k]!)) {
+      // The last of them went and nobody says how many that left. Or the count after them is another than it should be.
+      const L: Way[] = []; let j = k, sum = 0; while (j < V.length && OUT.test(words[j]!)) { const n = parts(j); if (n) L.push(...Array.from({ length: n }, (_, i) => way(j + 1 + i))); else L.push(way(j)); sum += V[j]!; j += n + 1; } if (sum > cur) return null; if (j < V.length) return sure ? { had: cur, gone: V.slice(k, j).length > 1 ? L.map((w) => w.n) : [V[k]!], says: V[j]! } : null; ways.push(...L); steps.push("left at the end"); cur -= sum; break;
+    } else { loose++; ways.push({ name: `stopped at ${steps.at(-1)!}`, at: steps.length - 1, n: cur - V[k]! }); }
+    steps.push(words[k]!); cur = V[k]!;
   }
-  if (pending.length) { ways.push(...pending); steps.push("left at the end"); cur -= sum; } if (steps.length < 3 || !sure && !known || loose && !known) return null; return settle(steps, ways, cur);
+  // Two sums that come out are no accident. One is, now and then, in any list that runs down.
+  if (steps.length < 3 || !known && (loose > 0 || sure < 2 && !(sure && told))) return null; return settle(steps, ways, cur);
 }
 function settle(steps: string[], ways: Way[], end: number): Sifted | null {
   // A count that nobody left before is the same people under another name.
@@ -113,20 +116,20 @@ export function proseOf(text: string, names: ReadonlyMap<number, string> = new M
     for (const outs of l.outs) for (const q of outs) { const o = T[q]!;
       // "I excluded 48. The reasons were": the rows after it that come to 48.
       let n = 0, j = q + 1; while (j < T.length && n < o.v && (T[j]!.row || T[j]!.s === T[q + 1]!.s)) n += T[j++]!.v; const parts = outs.length === 1 && n === o.v && j - q > 2 ? T.slice(q + 1, j) : null;
-      if (parts) for (const p of parts) ways.push({ name: names.get(p.v) ?? (p.row ? low(p.row) : reason(p)), at, n: p.v }); else ways.push({ name: names.get(o.v) ?? reason(o), at, n: o.v }); }
+      if (parts) for (const p of parts) ways.push({ name: names.get(p.v) ?? (p.row ? soft(p.row) : reason(p)), at, n: p.v }); else ways.push({ name: names.get(o.v) ?? reason(o), at, n: o.v }); }
   });
   heads.forEach((h, k) => { steps.push(names.get(h.v) ?? (review && k === 0 ? "found" : called(h, k === 0 ? "" : ways.filter((w) => w.at === k - 1).map((w) => w.name)[0] ?? "", k === heads.length - 1, review))); }); return settle(apart(steps), ways, heads.at(-1)!.v);
 }
 /** Why one lot went, in the words that stand by its number: "104 were duplicates", "I couldn't get hold of 5". */
 function reason(o: Token): string {
-  const L = o.s, a = o.at - o.from, before = L.slice(0, a), after = L.slice(o.end - o.from); if (/^\s*(?:were |was |are )?duplicat/i.test(after) || /duplicat[^,.;]*$/i.test(before)) return "duplicates"; const verb = /\b(couldn['\u2019]?t [a-z]+(?: [a-z]+){0,2}|could not [a-z]+(?: [a-z]+){0,2}|didn['\u2019]?t [a-z]+(?: [a-z]+)?|withdrew|dropped out|refused|declined)\s*$/i.exec(before)?.[1]; if (verb) return low(squash(verb)).replace(/ hold of$| of$/, "");
-  const said = /^\s*(?:[a-z]+\s)?((?:were|was|had|did(?:n['\u2019]?t)?|weren['\u2019]?t|had no|dropped|withdrew|moved|never|left|gave|lost|refused|declined|stopped|failed|cancelled)\b[^,.;:()]*)/i.exec(after)?.[1]; if (said) { const w = squash(said.replace(/^(?:were|was) (?=[a-z])/i, "").replace(/\s(?:and|but|which|so|because|as|when|before|after)\s.*$/i, "")).split(" ").slice(0, 6).join(" "); if (w) return low(w); }
-  const for1 = /^\s*(?:[a-z]+\s)?(?:for|because of|due to|as)\s([^,.;:()]+)/i.exec(after)?.[1]; if (for1) return low(squash(for1).split(" ").slice(0, 6).join(" ")); if (/\b(?:title|abstract)/i.test(before)) return "out on title and abstract"; return "left out";
+  const L = o.s, a = o.at - o.from, before = L.slice(0, a), after = L.slice(o.end - o.from).replace(/^\s+of (?:them|these|those)\b/i, ""); if (/^\s*(?:were |was |are )?duplicat/i.test(after) || /duplicat[^,.;]*$/i.test(before)) return "duplicates"; const verb = /\b(couldn['\u2019]?t [a-z]+(?: [a-z]+){0,2}|could not [a-z]+(?: [a-z]+){0,2}|didn['\u2019]?t [a-z]+(?: [a-z]+)?|withdrew|dropped out|refused|declined)\s*$/i.exec(before)?.[1]; if (verb) return soft(squash(verb)).replace(/ hold of$| of$/, "");
+  const said = /^\s*(?:[a-z]+\s)?((?:were|was|had|did not|did(?:n['\u2019]?t)?|weren['\u2019]?t|had no|dropped|withdrew|moved|never|said|missed|left|gave|lost|refused|declined|stopped|failed|cancelled)\b[^,.;:()]*)/i.exec(after)?.[1]; if (said) { const w = squash(said.replace(/^(?:were|was) (?=[a-z])/i, "").replace(/\s(?:and|but|which|so|because|as|when|before|after)\s.*$/i, "")).split(" ").slice(0, 6).join(" "); if (w) return soft(w); }
+  const for1 = /^\s*(?:[a-z]+\s)?(?:for|because of|due to|as)\s([^,.;:()]+)/i.exec(after)?.[1]; if (for1) return soft(squash(for1).split(" ").slice(0, 6).join(" ")); if (/\b(?:title|abstract)/i.test(before)) return "out on title and abstract"; return "left out";
 }
 /** What a count is of: "75 papers to read in full", or what had gone when it is told only as what was left. */
 function called(h: Token, gone: string, last: boolean, review: boolean): string {
-  const after = h.s.slice(h.end - h.from), m = /^\s+([a-z][^,.;:()|]*)/i.exec(after), words = m ? squash(m[1]!.replace(/\s(?:and|but|which|that|who|so|because|as|when|in total|altogether|i|we)\s.*$/i, "")).split(" ") : [];
-  const to = words.indexOf("to"); if (to > 0 && to < 3 && words.length - to >= 2) return words.slice(to, to + 5).join(" "); if (!gone) return "at the start"; if (review && last) return "in the review"; const met = words.findIndex((w) => /^(?:met|finished|completed|passed|came|stayed|went|got|reached|had|were|was)$/i.test(w)); if (met >= 0 && words.length - met >= 2) return words.slice(met, met + 4).join(" ").replace(/^(?:were|was) /, ""); if (last) return "left at the end"; return /^(?:left out|out )/.test(gone) ? "still in" : `after ${/^(?:duplicates|\w+s)$/.test(gone) ? gone : "that"}`;
+  const after = h.s.slice(h.end - h.from).replace(/^\s+(?:who|that|which|of (?:them|these|those))\b/i, ""), m = /^\s+([a-z][^,.;:()|]*)/i.exec(after), words = m ? squash(m[1]!.replace(/\s(?:and|but|which|that|who|so|because|as|when|in total|altogether|i|we)\s.*$/i, "")).split(" ") : [];
+  const met = words.findIndex((w) => /^(?:met|finished|completed|passed|came|stayed|went|got|reached|had|were|was|took|sent|returned|kept|joined)$/i.test(w)); if (gone && !(review && last) && met >= 0 && words.length - met >= 2) return words.slice(met, met + 6).join(" ").replace(/^(?:were|was) /, "").replace(/ (?:to|the|a|of|in|at|for|by)$/, ""); const to = words.indexOf("to"); if (to > 0 && to < 3 && words.length - to >= 2) return words.slice(to, to + 5).join(" "); if (!gone) return "at the start"; if (review && last) return "in the review"; if (last) return "left at the end"; return gone === "duplicates" ? "after duplicates" : "still in";
 }
 /** The one question that puts a chain right. */
 export const askOdd = (o: Odd): string => `You had ${number(o.had)} and ${o.gone.map((n) => number(n)).join(" and ")} went, which leaves ${number(o.had - o.gone.reduce((a, b) => a + b, 0))}. Your work says ${number(o.says)}. Which number is right?`;
