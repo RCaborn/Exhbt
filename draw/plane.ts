@@ -178,7 +178,7 @@ export function plane(s: Scene, g: Graph) {
   }
 
   if (joins) s.said.push(joins);
-  if (told.length) { s.marks("finding", "strong", told.map((q) => q.p), bold, { halo: true }); for (const q of told) s.callout("finding", [[{ text: q.t, size: s.phone ? 19 : 22, weight: "f" }]], { x: q.p[0], y: q.p[1], r: bold + 2 }, plot, { must: true, near: 6, far: 200, prefer: [q.p[0] < (left + right) / 2 ? 1 : -1, -1] }); }
+  if (told.length) { s.marks("finding", "strong", told.map((q) => q.p), bold, { halo: true, mean: true }); for (const q of told) s.callout("finding", [[{ text: q.t, size: s.phone ? 19 : 22, weight: "f" }]], { x: q.p[0], y: q.p[1], r: bold + 2 }, plot, { must: true, near: 6, far: 200, prefer: [q.p[0] < (left + right) / 2 ? 1 : -1, -1] }); }
   // Medians of a result of no difference: both lines and both values.
   if (none && by?.levels) {
     by.levels.slice(0, 2).forEach((name, k) => {

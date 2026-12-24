@@ -1,5 +1,6 @@
 import { BIG, ends, fitRows, keyed, upright } from "./kit";
 import { r1 } from "./marks";
+import { marksOf } from "./look";
 import { inTitle } from "./order";
 import { footAxis, seg, tickSize } from "./plane";
 import { logTicks, median, nice, scale, ticks } from "./scale";
@@ -105,7 +106,7 @@ export function spreads(s: Scene, g: Graph) {
   });
   // Every row, one fine dot each, scattered across its set's band so none hides another.
   const strip = s.phone ? 28 : 34; let ry = foot + 10;
-  const thin = (v: number[]) => { const cap = !s.words ? 220 : s.phone ? 900 : 2600; if (v.length > cap) s.said[0] = `The dots show ${number(cap)} of each set, chosen evenly`; return v.length <= cap ? v : v.filter((_, i) => Math.floor((i * cap) / v.length) !== Math.floor(((i - 1) * cap) / v.length)); };
+  const thin = (v: number[]) => { const cap = !s.words ? 220 : s.phone ? 900 : 2600; if (v.length > cap) s.said[0] = `${sets.every((q) => q.v.length > cap) ? "Each set shows" : "Sets show up to"} ${number(cap)} ${marksOf(sets.map((_, j) => s.look[shade(j)])).all}, chosen evenly`; return v.length <= cap ? v : v.filter((_, i) => Math.floor((i * cap) / v.length) !== Math.floor(((i - 1) * cap) / v.length)); };
   sets.forEach((q, k) => { s.marks(on1[k] ? "groups" : "marks", shade(k), thin(q.v).map((v, i): [number, number] => [x(v), ry + 2 + ((i * 0.61803) % 1) * (strip - 8)]), (s.look.dot / 2) * (q.v.length > 700 ? 0.55 : 0.9)); ry += strip; });
   const ts = log ? logTicks(lo, hi, s.phone ? 6 : 9) : ticks(lo, hi, s.phone ? 5 : 9);
   const end = footAxis(s, x, ts, ry, left, right, g.title(r.y[0]!), { gap: 1 });

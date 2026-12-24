@@ -151,14 +151,17 @@ export function plural(w: string, n: number): string {
   if (n === 1) return w; const of = /^(\S.*?)( (?:of|in|on|at|for|from|with|per) .+)$/.exec(w); if (of) return plural(of[1]!, n) + of[2]!;
   return oddPlural(w) ? oddPlural(w)! : /(s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /person$/.test(w) ? w.replace(/person$/, "people") : `${w}s`;
 }
+/** "Small dots are", "Dots are" and "Small crosses and diamonds are": the start of the line that says which marks are readings and which their averages. */
+const KIND = "(?:dots|circles|crosses|diamonds|squares|triangles|strokes)", SMALL = `(?:Small )?${KIND}(?:(?:, ${KIND})* and ${KIND})? are`;
+export const READINGS = new RegExp(`^${SMALL} `, "i"), COUNTED_READINGS = new RegExp(`^${SMALL} the \\d`, "i"), THEIR = new RegExp(`^(${SMALL} .+), (?:large ones|bars) their \\w+(?=\\.?$)`, "i");
 /** What the ticks and the tall lines are, each by what it marks and never by its colour, which is the theme's to choose: said under the graph where there is room, and one press away where there isn't. */
-export const TICKS = /^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:Ticks are|The tick is) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) |(?:Small dots|Dots) are )/;
+export const TICKS = new RegExp(`^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:Ticks are|The tick is) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) )|${READINGS.source}`, "i");
 /** What a full page gives up, in turn: which dots were kept, then where the scale starts, and what the marks mean last of all. */
 const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
 /** How many steps the lines under a graph can be cut by. */
 export const CUTS = DROPS.length + 1;
 /** The lines under a graph with `few` steps taken out: first what the marks are, and that a scale goes up by times, are said shortly, then DROPS go, a kind at a time. The page and the script that redraws it both ask here. */
-export const fewer = (lines: readonly string[], few: number): string[] => lines.map((t) => (few > 0 ? t.replace(/^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/, (_, w: string, n: string) => `95% lie left of ${w.toLowerCase()} ${n}`).replace(/^The scale is logarithmic(?=\.?$)/, "Log scale").replace(/^(Each grid line is) 10 times the one (?:above|below)(?=\.?$)/, "$1 \u00d710").replace(/^((?:Small dots|Dots) are .+), (?:large ones|bars) their \w+(?=\.?$)/, "$1").replace(/^(The (?:upright )?scale starts at .+), not zero(?=\.?$)/, "$1") : t)).filter((t) => !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, ""))));
+export const fewer = (lines: readonly string[], few: number): string[] => lines.map((t) => (few > 0 ? t.replace(/^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/, (_, w: string, n: string) => `95% lie left of ${w.toLowerCase()} ${n}`).replace(/^The scale is logarithmic(?=\.?$)/, "Log scale").replace(/^(Each grid line is) 10 times the one (?:above|below)(?=\.?$)/, "$1 \u00d710").replace(THEIR, "$1").replace(/^(The (?:upright )?scale starts at .+), not zero(?=\.?$)/, "$1") : t)).filter((t) => !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, ""))));
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) => s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
 

@@ -1,7 +1,7 @@
 import { fill, number } from "./draw/text";
 import { cap, printed, type Laid, type Spot } from "./laid";
 import { afterNumber, measured, scaleOf, unitIn } from "./measure";
-import { book, normaliseUnit, squash } from "./num";
+import { between, book, normaliseUnit, squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
 import { PLOT_LIMITS, type Fact, type Stated } from "./recipe";
@@ -56,9 +56,7 @@ const PER = /\d\s?(?:%|per ?cent)/i, inWords = (w: Written): boolean => !/\d/.te
 const endOf = (text: string, w: Written): number => { const x = /^\s?(?:%|°(?![CF]))/.exec(text.slice(w.end)); return /[%°]$/.test(text.slice(w.at, w.end)) || !x ? w.end : w.end + x[0].length; };
 const LIMIT = /\b(?:limit|target|threshold|goal|standard|guideline|aim|design|level)\b/i, GAP = /\b(?:by|gap|difference|apart|between|than|times|up|down|more|less|fewer|extra|sav(?:ed|es|ing|ings)|add(?:ed|s|ing)|took|takes|shaved|knocked|lost|gained|ahead|behind|margin|lead|[a-z]{2,}er)\b/i, JOIN = /^\s*(?:in|from|over|between|by|to|at|since|during|after|as|when|on|and|but|while|off|before|for|or|across|within|if|with|than|until|through|throughout)\b/i;
 /** Days in each, for the time between two dates. */
-const STEP: Record<string, number> = book({ year: 365.25, month: 30.44, week: 7, day: 1 }), year = (d: number) => new Date(d * 864e5).getUTCFullYear();
-/** From one date to another, in years as people count them, or in whole months, weeks or days. */
-export const between = (a: number, b: number, step: number): number => (step > 300 ? year(b) - year(a) : Math.round((b - a) / step));
+const STEP: Record<string, number> = book({ year: 365.25, month: 30.44, week: 7, day: 1 });
 
 type Worked = { a: Spot; b: Spot; kind: "diff" | "percent" | "ratio"; value: number; step: number };
 export class Slots {
@@ -68,7 +66,7 @@ export class Slots {
   /** The fact for one cell, made once. */
   fact(s: Spot, say?: string): string {
     const { p, g } = this, where = g.where(s), col = g.col(s.j), share = s.j < 0, had = this.facts.find((f) => f.where === where && f.cols[0] === col && (f.kind === "share") === share && (!say || (f.say ?? f.text) === say)); if (had) return had.id;
-    const c = p.rows[s.i]!.cells[Math.max(0, s.j)]!, cols = [col, ...(g.recipe.small === "run" ? [g.recipe.x!] : []), g.by].slice(0, 3), whole = p.rows[s.i]!.cells[1]?.v ?? 0, value = share ? (100 * c.v) / whole : c.v, text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : printed(c, afterNumber(this.unit(s.j)));
+    const c = p.rows[s.i]!.cells[Math.max(0, s.j)]!, cols = [col, ...(g.recipe.small === "run" ? [g.recipe.x!] : []), g.by].slice(0, 3), whole = p.rows[s.i]!.cells[1]?.v ?? 0, value = share ? (100 * c.v) / whole : c.v, text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : p.kind === "dates" ? c.text : printed(c, afterNumber(this.unit(s.j)));
     return this.add({ kind: share ? "share" : "value", cols, where, value, text, ...(say && say !== text ? { say } : {}), ...(share ? { of: whole } : {}) });
   }
   /** The fact for the average of a whole column, as the table prints it. */

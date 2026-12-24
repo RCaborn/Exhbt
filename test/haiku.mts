@@ -68,7 +68,7 @@ const WANT2: Record<string, Want2> = {
   "05": { origin: "ai-repaired", form: "nothing", title: "Youth employment rate change by rise area", mark: /rise area Yes against/, sees: [/>1\.3</, />0\.8</, /No change/], never: [/did not clearly change/], lost: /says it didn't change, and it went up/ },
   "06": { origin: "ai", form: "marks", title: "Cache made slowest requests 4.1 times faster", mark: /95th percentile/, sees: [/>1,207</, />296</, />2,493</], never: [/>48\.\d/, />999</] },
   "07": { origin: "ai", form: "shares", title: "Compliance rose from 58.9% to 81.3% after a reminder poster", mark: /Hands cleaned of Opportunities, Weeks 11-18|HH done of Opps seen, Weeks 11-18/, sees: [/>58.9%</, />81.3%</, />74.2%</] },
-  "08": { origin: "ai", form: "marks", title: "Without the heatwave, the card's 4.6% rise isn't a clear difference", mark: /percentage change: mean Takings, from 3 Jul, without/, sees: [/>£448</, />£469</, /could be chance/], never: [/>£583</] },
+  "08": { origin: "ai", form: "marks", title: "Without the heatwave, the card's 4.6% rise isn't a clear difference", mark: /percentage change: mean Takings, from 3 Jul, without/, sees: [/>£448</, />£469</], /* Its days follow each other, so our own sum on the gap can't be trusted, and nothing of chance is printed. */ never: [/>£583</, /could be chance/] },
   // The judge of round four: the five take in the fire itself, and only four came after it. So the title says from the fire on.
   "09": { origin: "ai-repaired", form: "dated", title: "5 of 9 school events bunched from the Ellery Mill fire on", mark: /where they bunch/, sees: [/9 events/] },
   "10": { origin: "ai-repaired", form: "shares", title: "The new panel: 5 of 6 found the hours within ten seconds", mark: /New signs/, sees: [/Old window/, /of 6/] },
@@ -349,7 +349,8 @@ const SMALL: [string, Partial<Pick>, (o: Outcome) => boolean][] = [
   ["03", { note: "{F1} the most glass; all of six passed" }, (o) => !/all of six/.test(o.graph!.recipe.note ?? "")],
   ["03", { note: "{F1} the most glass; three of six passed" }, (o) => !/three of six/.test(o.graph!.recipe.note ?? "")],
   ["08", { note: "a clear gain from the card" }, (o) => !/clear gain/.test(o.graph!.recipe.note ?? "")],
-  ["08", { note: "" }, (o) => o.graph!.recipe.unclear === true && /could be chance/.test(figure(o.graph!, { id: "u", widths: [720] }).html)],
+  // One day after another: whether that gap is chance can't be told from the scatter of single days, so the picture doesn't say.
+  ["08", { note: "" }, (o) => o.graph!.recipe.unclear !== true && !/could be chance/.test(figure(o.graph!, { id: "u", widths: [720] }).html)],
   ["07", { line: "Compliance doubles" }, (o) => o.graph!.recipe.guide?.name === "Poster goes up"],
   ["07", { line: "Week 11" }, (o) => o.graph!.recipe.guide?.name === "Poster goes up"],
   ["07", { line: "Aliens land" }, (o) => o.graph!.recipe.guide?.name === "Poster goes up"],

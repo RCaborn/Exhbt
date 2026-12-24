@@ -1,6 +1,7 @@
 import { above, type Apart, apart, squared } from "./behind";
 import { settle, type Settled } from "./card";
-import { choose, finish, type Miss } from "./check";
+import { choose, finish, TITLE_ASK, type Miss } from "./check";
+import { LOOSE } from "./claims";
 import type { View } from "./choose";
 import { layout, type Checked } from "./draw";
 import { brief, fill } from "./draw/text";
@@ -19,6 +20,7 @@ import { has, type Col, type Table } from "./table";
 import { LASTS, nullWords } from "./text";
 import { LAID } from "./shapes";
 import { clockIn, clockSaid, clockWant, hoursIn } from "./times";
+import { believable } from "./trust";
 import { heading, listed, lostRows, meanSaid, onlySaid, rowsSaid, workedOut, type Rows } from "./undrawn";
 
 /**
@@ -376,6 +378,9 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   if (q.steps) r.steps = q.steps.map((k) => { const f = mine[k]!, id = use(f), name = beyond(f.conds.find((x) => x.col === stage?.name)?.value ?? "", q.v.x ?? ""); if (!name) return id; stages[id] = name; if (CAN.names) return id; r.facts.push({ ...r.facts.find((x) => x.id === id)!, id: `${id}a`, text: `${name} ${f.text}` }); return `${id}a`; }); else delete r.steps;
   if (!["shares", "spreads"].includes(q.v.form) && (a.b.stat === "median" || a.b.stat === "mean" || a.b.stat === "rate")) r.centre = a.b.stat === "median" ? "median" : "mean";
   if (turned(c) || moreBelow(c) && ["cloud", "time"].includes(q.v.form)) r.flip = true; else delete r.flip; if (q.times && !r.log?.includes("x")) r.log = ["x", ...(r.log ?? [])];
+  // Whether every gap between these averages could be chance, by the rows of the file itself: the new table has lost whose each reading is.
+  const gaps = r.form === "marks" && !r.small ? fs.filter((f) => f.kind === "diff" && f.parts?.every((p) => mine.includes(p))) : [], cols = (s?: Split) => (!s || s.kind === "stats" ? [] : s.kind === "columns" ? s.cols : [s.col]);
+  if (gaps.length && gaps.every((f) => f.unclear) && believable(a.s.t, a.s.cells.map((x) => x.rows), { y: a.b.y, by: [...cols(a.b.rows), ...cols(a.b.across)] }, m.sentences, c.tested)) r.unclear = true; else delete r.unclear;
   delete r.guide; if (q.guide) r.guide = q.guide; if (q.line) lined(r, q, mine, g.data); const off = c.limit && !(q.line && c.limit.v === a.b.cut!.told) ? limited(r, c) : "";
   const names: Record<string, string> = { row: q.t.rowName }; for (const x of q.t.cols) names[x.name] = a.full[x.name] ?? x.name; if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${tailSaid(c) === "24-hour clock" ? "24-hour clock" : c.tail}`; r.names = { ...(r.names.scale ? { scale: r.names.scale } : {}), ...names, ...q.names, ...stages };
   r.minis = [];
@@ -517,6 +522,9 @@ function relabelled(m: Material, table: string, by: string, groups: { code: stri
 /** The model named a view of one file in place of rows: round four's checks hold it to the file, and draw it as they did. */
 export function fromFile(file: Plan["file"] & { groups?: { code: string; name: string }[] }, words: { title: string; note?: string; tested?: string }, material: Material): { every: Checked | null; questions: string[]; misses: Miss[] } {
   if (!file.table || !file.form) return { every: null, questions: [], misses: [] };
-  const o = choose(settle(relabelled(material, file.table, file.by, file.groups ?? [])), { form: file.form, table: file.table, x: file.x, y: file.y, by: file.by, mark: "", also: [], title: words.title, note: words.note ?? "", tested: words.tested ?? "", line: "", names: [] });
-  return { every: o.graph, questions: o.questions, misses: o.misses };
+  const m = relabelled(material, file.table, file.by, file.groups ?? []), o = choose(settle(m), { form: file.form, table: file.table, x: file.x, y: file.y, by: file.by, mark: "", also: [], title: words.title, note: words.note ?? "", tested: words.tested ?? "", line: "", names: [] });
+  // Those checks take a title down where our own sum doubts its gap. The person is asked about that instead, so the title stands as it was typed.
+  const g = o.graph, faults = o.misses.filter((q) => q.what.startsWith("title: ")), t = g && m.tables.find((q) => q.id === g.recipe.table), by = t?.cols.find((c) => c.name === g!.recipe.by); if (!g || !t || !by?.levels || faults.length !== 1 || faults[0]!.what !== `title: ${LOOSE}`) return { every: g, questions: o.questions, misses: o.misses };
+  const { unclear: _, ...r } = g.recipe, rows = by.levels.map((_l, k) => Array.from({ length: t.n }, (_i, i) => i).filter((i) => t.keep[i] && by.lv![i] === k && r.y.every((n) => has(t.cols.find((c) => c.name === n)!, i)))).filter((l) => l.length), title = words.title.trim().replace(/\.$/, "");
+  return { every: { ...g, recipe: { ...r, title: cap(title), origin: "ai-repaired", ...(believable(t, rows, { y: r.y, by: [by.name] }, m.sentences, words.tested) ? { unclear: true } : {}) } }, questions: o.questions.filter((q) => q !== TITLE_ASK), misses: o.misses };
 }

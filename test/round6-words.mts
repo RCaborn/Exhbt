@@ -230,12 +230,12 @@ const RAW = /(?<![A-Za-z_])(?:[mcdk]?m|ft)\^?[23](?![\d.])/;
   const many = async (n: number, title: string, tested: string) => { const l = pots(n), M = SOIL.map((k) => [k, mean(l, k)]), { paper } = await planOf([file("pots.csv", `pot,soil,height (cm)\n${l.map((q, i) => `P${i + 1},${q[0]},${q[1]}`).join("\n")}\n`), file("report.md", `We grew ${n} pots of beans in one greenhouse for four weeks, and every pot was watered by hand. There were five soils. The tallest plants grew in sharp sand and the shortest in garden clay.\n\n${table(["Soil", "Average height (cm)"], M)}`)]); return looked(paper, { ...base, kind: "dots", measure: "Average height, cm", rowIs: "soil", rowsAre: "soils", rows: M.map(([name, v]) => ({ name: name!, values: [v!] })), strong: ["Sharp sand"], title, tested }).every; };
   const LONG_T = "Beans grew tallest in sharp sand and shortest in garden clay";
   // One title and a test line that grows by a word at a time: each length asks for another form of the count.
-  const WAY = "One greenhouse for four weeks, every pot watered by hand, and five soils in all of it".split(" "), SAYS = /^150 pots(, one mark each| shown|)\.$/, seen: Record<string, number> = {}, wrong: string[] = [];
+  const WAY = "One greenhouse for four weeks, every pot watered by hand, and five soils in all of it".split(" "), SAYS = /^150 pots(, one dot each| shown|)\.$/, seen: Record<string, number> = {}, wrong: string[] = [];
   for (const t of [LONG_T, "Beans in sharp sand grew tallest"]) for (let k = 0; k <= 10; k++) {
     const line = WAY.slice(0, k).join(" ").replace(/,$/, ""), g = await many(150, t, line);
     for (const w of [720, 340]) { const over = part(html(g, w), /<p class="gx-each">([\s\S]*?)<\/p>/g)[0] ?? "", m = SAYS.exec(over), n = inView(g, w); seen[m?.[1] ?? "none"] = (seen[m?.[1] ?? "none"] ?? 0) + 1; if (n > 40 || (over && !m) || (m?.[1] === "" && n < 40) || (m?.[1] === " shown" && n < 39)) wrong.push(`${line} at ${w}: ${over}, ${n} words`); }
   }
-  is("how many there are, as fully as forty words allow", !wrong.length, wrong); is("with room, what a mark is; with less, how many are shown", (seen[", one mark each"] ?? 0) > 4 && (seen[" shown"] ?? 0) > 0, seen);
+  is("how many there are, as fully as forty words allow", !wrong.length, wrong); is("with room, what a mark is; with less, how many are shown", (seen[", one dot each"] ?? 0) > 4 && (seen[" shown"] ?? 0) > 0, seen);
   const twice = await many(150, "Beans in sharp sand grew tallest", "150 pots in one greenhouse for four weeks"); is("the count isn't said twice where the line under the graph opens with it", [720, 340].every((w) => !/150 pots shown|150 pots\./.test(whole2(twice, w)) && /150 pots in one greenhouse/.test(under(twice, w))), whole2(twice, 720).slice(0, 400));
 
   // Where only some of the readings are drawn, nothing says that all of them are.

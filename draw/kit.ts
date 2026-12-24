@@ -1,6 +1,6 @@
 import type { Fact } from "../recipe";
 import { r1 } from "./marks";
-import { EACH, type Box } from "./place";
+import { KNOWN, type Box } from "./place";
 import { LEAD, type Graph, type Layer, type Line, type Note, type Scene, type Shade } from "./scene";
 import { match } from "./slice";
 import { book, wrap, type Weight } from "./text";
@@ -59,9 +59,9 @@ export function level(s: Scene, layer: Layer, y: number, from: number, to: numbe
   let d = "", x = from; for (const b of on) { const gap = b.kind === "mark" ? 0 : 5; if (b.x - gap > x + (d || x > from ? CRUMB : 5)) d += `M${r1(x)} ${r1(y)}H${r1(b.x - gap)}`; x = Math.max(x, b.x + b.w + gap); }
   if (to > x + (x > from ? CRUMB : 4)) d += `M${r1(x)} ${r1(y)}H${r1(to)}`; if (d) s.line(layer, d, cls);
 }
-/** A name in at most `n` rows of words. What doesn't fit ends in "…", and the whole name is one press away. */
+/** A name in `n` rows of words, or in one more where that saves its end. What still doesn't fit ends in "…", and the whole name is one press away. */
 export function fitRows(s: Scene, text: string, max: number, weight: Weight, n = 2): string[] {
-  const l = wrap(text, max, s.tag, weight, s.m), wide = (t: string) => s.m(t, s.tag, weight) > max; if (l.length <= n && !l.some(wide)) return l;
+  const l = wrap(text, max, s.tag, weight, s.m), wide = (t: string) => s.m(t, s.tag, weight) > max; if (l.length <= n + 1 && !l.some(wide)) return l;
   const out: string[] = [""]; let cut = false;
   for (const w of text.trim().split(/\s+/)) { const t = `${out.at(-1)} ${w}`.trim(); if (!wide(t)) out[out.length - 1] = t; else if (out.length < n && out.at(-1)) out.push(w); else { cut = true; if (!out.at(-1)) out[out.length - 1] = w; else if (out.length < n) out.push(w); break; } }
   const last = out.length - 1; if (cut || wide(out[last]!)) { let t = out[last]!; while (t.length > 1 && wide(`${t}\u2026`)) t = /\s\S+$/.test(t) && t.length > 12 ? t.replace(/\s\S+$/, "") : t.slice(0, -1); out[last] = `${t.replace(/[,;:\s(]+$/, "")}\u2026`; }
@@ -85,11 +85,11 @@ export function flag(s: Scene, text: string, px: number, left = 0): { lines: Lin
   const l = wrap(text, s.w - left - EDGE, z, "r", s.m), wide = Math.max(...l.map((t) => s.m(t, z, "r"))) + 1; return { lines: lay(l), x: Math.max(left, Math.min(s.w - EDGE - wide, px - wide / 2)), anchor: "start", h: l.length * z * LEAD, over: true };
 }
 /** Each line is named where it ends. Names too close together are spread in the order of their lines, so no two leaders cross. Their places are held at once; what is returned writes them, after the numbers along the lines. */
-export type Tag = { name: string[]; n?: string; /** Its value in the size of its name, where no line is picked out. */ v?: string; y: number; from: Pt; /** The middle height of the line before its end: two that end together are named in the order they stood in. */ was?: number; sh: Shade; k: number; /** Words about the line's last point, under its name. */ note?: string[]; /** Told where a limit's level line has to stop, so that it can bend to its name beside the others' lines and cross none of them. */ stop?: (x: number) => void };
+export type Tag = { name: string[]; n?: string; /** Its value in the size of its name, where no line is picked out. */ v?: string; y: number; from: Pt; /** The middle height of the line before its end: two that end together are named in the order they stood in. */ was?: number; sh: Shade; k: number; /** What the title makes of its number, small, under its name: "13% less". */ sum?: string; /** Words about the line's last point, under its name. */ note?: string[]; /** Told where a limit's level line has to stop, so that it can bend to its name beside the others' lines and cross none of them. */ stop?: (x: number) => void };
 export function endNames(s: Scene, list: Tag[], o: { top: number; foot: number; right: number; rad: number; big: number; bold: (k: number) => boolean }, reach: (y: number) => void): () => void {
   // The values give way before a name does.
-  const tall = (q: Tag) => (q.name.length + (q.v ? 1 : 0) + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0); if (list.some((q) => q.v) && list.reduce((a, q) => a + tall(q), 0) > o.foot + 10 - o.top) list = list.map((q) => ({ ...q, v: undefined }));
-  let tags = list.map((q) => ({ ...q, h: (q.name.length + (q.v ? 1 : 0) + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0) })).sort((a, b) => Math.round(a.from[1]) - Math.round(b.from[1]) || (a.k === -2 ? 1 : 0) - (b.k === -2 ? 1 : 0) || (Math.abs(a.from[0] - b.from[0]) < 1 && a.k !== -2 && b.k !== -2 ? (a.was ?? a.from[1]) - (b.was ?? b.from[1]) : a.from[1] - b.from[1]));
+  const tall = (q: Tag) => (q.name.length + (q.v ? 1 : 0) + (q.sum ? 1 : 0) + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0), full = () => list.reduce((a, q) => a + tall(q), 0) > o.foot + 10 - o.top; if (list.some((q) => q.sum) && full()) list = list.map((q) => ({ ...q, sum: undefined })); if (list.some((q) => q.v) && full()) list = list.map((q) => ({ ...q, v: undefined }));
+  let tags = list.map((q) => ({ ...q, h: tall(q) })).sort((a, b) => Math.round(a.from[1]) - Math.round(b.from[1]) || (a.k === -2 ? 1 : 0) - (b.k === -2 ? 1 : 0) || (Math.abs(a.from[0] - b.from[0]) < 1 && a.k !== -2 && b.k !== -2 ? (a.was ?? a.from[1]) - (b.was ?? b.from[1]) : a.from[1] - b.from[1]));
   // Lines that end on one pixel have one place to be led from, so that names in the order the lines stood in before never cross their leaders.
   tags.forEach((q, j) => { const p = tags[j - 1]; if (p && p.k !== -2 && q.k !== -2 && Math.round(p.from[1]) === Math.round(q.from[1]) && Math.abs(p.from[0] - q.from[0]) < 1) q.from = p.from; }); // Words under a name may go below the foot, unless the last step's own name reaches into their margin.
   const wide = s.room.held.some((b) => b.kind === "label" && b.x + b.w > o.right + 5 && b.y > o.foot - 2 && b.y < o.foot + 40), last = o.foot + (tags.at(-1)?.note && !wide ? 48 : 10), room = last - o.top;
@@ -106,7 +106,8 @@ export function endNames(s: Scene, list: Tag[], o: { top: number; foot: number; 
     if (q.n) s.write("finding", [{ text: q.n, size: o.big, weight: "f" }], o.right + 9, q.y - q.h / 2 - 2, "start", { halo: true });
     if (q.v) s.write("groups", [{ text: q.v, weight: "b" as const, ...(q.sh === "quiet" ? { tone: "muted" as const } : {}) }], o.right + 9, q.y - q.h / 2, "start", { halo: true });
     s.write(limit ? "guides" : "groups", q.name.map((text) => ({ text, weight: limit || !o.bold(q.k) ? "r" as const : "b" as const, ...(q.sh === "quiet" ? { tone: "muted" as const } : {}) })), o.right + 9, q.y - q.h / 2 + (q.n ? o.big * 1.1 : 0) + (q.v ? s.tag * LEAD : 0), "start", { halo: true });
-    if (q.note) s.write("finding", q.note.map((text) => ({ text })), o.right + 9, q.y - q.h / 2 + (q.n ? o.big * 1.1 : 0) + q.name.length * s.tag * LEAD, "start", { halo: true });
+    const under1 = q.y - q.h / 2 + (q.n ? o.big * 1.1 : 0) + (q.v ? s.tag * LEAD : 0) + q.name.length * s.tag * LEAD; if (q.sum) { s.write("finding", [{ text: q.sum, tone: "muted" }], o.right + 9, under1, "start", { halo: true }); s.sums.push(q.sum); }
+    if (q.note) s.write("finding", q.note.map((text) => ({ text })), o.right + 9, under1 + (q.sum ? s.tag * LEAD : 0), "start", { halo: true });
   } };
 }
 /** Words under the graph, inside the picture, so each width carries its own. */
@@ -121,8 +122,8 @@ export function flank(s: Scene, num: Box, size: number, text: string, left: numb
     const room = Math.min(n === 1 ? 460 : 300, side > 0 ? right - num.x - num.w - gap : num.x - gap - left); if (n > most || room < 56) continue;
     const l = wrap(text, room, s.tag, "r", s.m); if (l.length > n || l.some((t) => s.m(t, s.tag, "r") > room)) continue;
     const lines: Line[] = l.map((t) => ({ text: t, ...(quiet ? { tone: "muted" as const } : {}) })), z = s.size(lines), b = { x: side > 0 ? num.x + num.w + gap : num.x - gap - z.w, y: foot - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD, w: z.w, h: z.h };
-    // Among few marks the clear place is known to the pixel. Among many it is judged by how full each small square is.
-    if (b.y < 0 || !s.room.free(b, 4, 2, own) || (s.room.marks > EACH && s.room.under({ x: b.x, y: b.y + 2, w: b.w, h: b.h - 6 })) || s.room.over({ x: b.x, y: b.y - 1, w: b.w, h: b.h + 3 })) continue;
+    // While every mark's place is known, the clear place is known to the pixel. Among a great many it is judged by how full each small square is.
+    if (b.y < 0 || !s.room.free(b, 4, 2, own) || (s.room.marks >= KNOWN && s.room.under({ x: b.x, y: b.y + 2, w: b.w, h: b.h - 6 })) || s.room.over({ x: b.x, y: b.y - 1, w: b.w, h: b.h + 3 }, KNOWN - 1)) continue;
     return s.write(quiet ? "guides" : "finding", lines, side > 0 ? b.x : num.x - gap, b.y, side > 0 ? "start" : "end", { halo: true });
   }
   return null;

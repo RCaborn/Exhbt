@@ -19,7 +19,7 @@ const WANT: Record<string, Want> = {
   "fall-is-good": { title: "Most rowers had a lower pulse after eight weeks", has: [/Smallest trusted change \u22124 bpm/], not: [/change 4 bpm/] },
   "named-for-another": { title: "Breakdowns cost the bakery loaves every hour", has: [/2\.1/, /With breakdowns/, /2\.7/, /No breakdowns/], not: [/Measured/] },
   "after-itself": { title: "Most letters date from May 1912 on", has: [/4 of 7/, /from May 1912 on/], not: [/after the/] },
-  "wrong-noun": { title: "Swimmers aged 20 to 40 went furthest", has: [/54 members in 3 age bands, one mark for each age band/], not: [/3 swimmers/] },
+  "wrong-noun": { title: "Swimmers aged 20 to 40 went furthest", has: [/54 members in 3 age bands, one dot for each age band/], not: [/3 swimmers/] },
   "number-elsewhere": { title: "The pond was deepest at the fourth stake in March", has: [/, cm/, /\b71 cm\b/], not: [/(?:40|55|62) cm/, /\b18\b/, /August/] },
   "joined-groups": { title: "The bigger the garden, the fewer dogs were walked daily", has: [/None/, /Small/, /Medium/, /Large/, /Huge/, /26%, 13 of 50/] },
   "mend-the-number": { title: "Kiln B overtook Kiln A", has: [/Kiln A/, /Kiln B/], not: [/388/] },

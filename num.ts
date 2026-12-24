@@ -6,6 +6,9 @@ export const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** A small dictionary that answers to its own words and no others. A plain object answers to "constructor" as well, and a racing team is one. */
 export const book = <T>(o: Record<string, T>): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, o);
 export const MINUS = "\u2212";
+const inYear = (d: number) => new Date(d * 864e5).getUTCFullYear();
+/** From one date to another, in years as people count them, or in whole months, weeks or days: `step` is how many days one has. */
+export const between = (a: number, b: number, step: number): number => (step > 300 ? inYear(b) - inYear(a) : Math.round((b - a) / step));
 
 /* ---------------- units ---------------- */
 

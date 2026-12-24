@@ -22,6 +22,7 @@ import { readAll, type Material } from "./read-all";
 import { PLOT_LIMITS, RecipeSchema } from "./recipe";
 import { against, runOf, testedOf, type Run } from "./runs";
 import { averaged } from "./draw/columns";
+import { unargued } from "./trust";
 import { Graph } from "./draw/scene";
 import { match } from "./draw/slice";
 
@@ -205,7 +206,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     if (r.misses.some((m) => m.id === "none")) return none([]);
     const f = r.misses.some((m) => m.id === "file") ? safe(misses, "the answer", () => mend(a), null) : null; if (!f?.file) return own();
     const sure = sureOf(f.title, f.tested, 0), o = safe(misses, "the file's view", () => fromFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), g = o && stands(o.every, misses, "the file's view"); if (o) misses.push(...o.misses); if (!o || !g) return own();
-    return { every: g, show: "every", questions: [...(sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? [sure.asks] : []), ...o.questions].slice(0, PLOT_LIMITS.questions), misses };
+    const quiet = unargued(g), ask = (sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? sure.asks : undefined) ?? quiet.asks; return { every: quiet.g, show: "every", questions: [...(ask ? [ask] : []), ...o.questions].slice(0, PLOT_LIMITS.questions), ...(ask ? { first: ask } : {}), misses };
   }
   // The scale would be named for numbers that aren't on it.
   if (r.ask?.shape === "column") return own();
@@ -226,11 +227,14 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   // The numbers in the title are on the picture under it: where only the rows print them, the rows come first.
   const lost = flat && every ? safe(misses, "the title's numbers", () => unseen(every, flat), null) : null; if (lost) misses.push({ id: "show", what: `the title gives ${lost}, and only the rows print it` });
   const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title, look?.shown, look?.tested).asks, undefined) : undefined;
+  // Our own doubt is asked about, and never printed under a title that claims the gap. A title of code's own isn't what they found.
+  const top = line ?? every, quiet = top && unargued(top), ours = rows?.recipe.origin === "code" ? undefined : quiet?.asks, first = doubted ?? ours;
   // A name the files don't have, and the look says is a fair one: nobody needs to be asked.
   const fair = new Set((look?.names ?? []).filter((n) => n.seen.answer === "true" || n.seen.answer === "false" && !p!.rows.some((q) => q.name === n.name)).map((n) => n.name)), seen = new Set<string>(), questions = [
     ...(r.ask?.numbers ?? []).map((w) => ({ at: where(w.row, w.at), q: wrongAsked(w) })),
     // Nothing bears the title out, so the page waits for the person's word.
     ...(doubted ? [{ at: "", q: doubted }] : []),
+    ...(ours ? [{ at: doubted ? "the gap" : "", q: ours }] : []),
     ...(b?.miss ? [{ at: where(p.rows[b.miss.row]!.name, p.across.length > 1 ? p.across[b.miss.col]?.name : undefined), q: safe(misses, "the question", () => asks(b, p!, material), null) }] : []),
     ...(r.doubt?.differs ?? []).map((x) => ({ at: where(x.row, x.at), q: `Your write-up gives ${short(x.wrote, 20)} for ${where(x.row, x.at)}, and your table has ${short(x.there, 20)}. Which is right?` })),
     ...(r.doubt?.unheard ?? []).filter((x) => !fair.has(x)).slice(0, 1).map((x) => ({ at: x, q: `We couldn\u2019t find \u201c${short(x)}\u201d in your work. What do you call it there?` })),
@@ -238,6 +242,6 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     // The rows are right and the title is code's own, so nobody has said yet what they show.
     ...(rows?.recipe.origin === "code" ? [{ at: "", q: TITLE_ASK }] : []),
   ].flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : [])).slice(0, PLOT_LIMITS.questions);
-  if (line) return { every: line, plain: flat!, show: "every", ...(b ? { behind: b } : {}), questions, ...(doubted && questions.includes(doubted) ? { first: doubted } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
-  return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" && !untold && !lost || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, ...(doubted && questions.includes(doubted) ? { first: doubted } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
+  if (line) return { every: quiet!.g, plain: flat!, show: "every", ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
+  return { ...(quiet ? { every: quiet.g } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" && !untold && !lost || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
 }
