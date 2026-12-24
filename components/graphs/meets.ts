@@ -1,11 +1,12 @@
 import type { Recipe } from "@/lib/graphs/recipe";
 
 /**
- * Where a project's own line comes into its graph (decision 0053): the start of the line the graph draws for what was
- * found, at the height the rows give. It is read off the finished drawing, so it can never say anything the drawing
+ * Where a project's own line comes into its graph (decision 0053): the start of the line the graph itself draws, at the
+ * height the rows give. It is read off the finished drawing, so it can never say anything the drawing
  * doesn't. The server reads it from what it sends, and the browser from what it redraws. Pure.
  *
- *   levels over time    the marked level, at its own start
+ *   levels over time    the first of them, at the graph's left edge. The levels carry on from there to the marked one, in
+ *                       the line's own colour (story-css.ts), so the line never crosses a stretch at a level that isn't its own
  *   dates               the line of time, to its end. In a list of dates, the first one picked out
  *   people as circles   the row that was found, to the last person counted
  *
@@ -34,6 +35,30 @@ export function markedIn(r: Pick<Recipe, "form" | "steps" | "mark" | "facts">): 
 const N = "(-?[\\d.]+)";
 const nums = (m: RegExpMatchArray | null) => (m ? m.slice(1).map(Number) : null);
 
+/**
+ * The middle of each mark in a path. A look's marks can be dots, blocks, diamonds, triangles or strokes: a dot is a point
+ * with no size, and any other is a shape round its middle. A triangle's sits a pixel off its row, so the empty circles
+ * beside it say where the row is.
+ */
+function middles(d: string): [number, number][] {
+  return d.split("M").slice(1).map((mark) => {
+    let x = 0, y = 0;
+    const xs: number[] = [], ys: number[] = [];
+    for (const [, c, args] of `M${mark}`.matchAll(/([MlhvLHV])([^a-zA-Z]*)/g)) {
+      const n = (args!.match(/-?\d*\.?\d+/g) ?? []).map(Number), to = c === c!.toUpperCase();
+      for (let i = 0; i < n.length; i += /[hv]/i.test(c!) ? 1 : 2) {
+        if (/h/i.test(c!)) x = to ? n[i]! : x + n[i]!;
+        else if (/v/i.test(c!)) y = to ? n[i]! : y + n[i]!;
+        else [x, y] = to ? [n[i]!, n[i + 1]!] : [x + n[i]!, y + n[i + 1]!];
+        xs.push(x);
+        ys.push(y);
+      }
+    }
+    const mid = (v: number[]) => Math.round((Math.min(...v) + Math.max(...v)) * 5) / 10;
+    return [mid(xs), mid(ys)];
+  });
+}
+
 export function meetsIn(svg: string, r: Marked): Meets | null {
   const size = nums(new RegExp(`viewBox="0 0 ${N} ${N}"`).exec(svg));
   if (!size) return null;
@@ -43,13 +68,16 @@ export function meetsIn(svg: string, r: Marked): Meets | null {
   if (levels.length) {
     // With one of them out of view there is no telling which is which, and a line at the wrong height would be a lie.
     if (r.level < 0 || levels.length !== r.levels) return null;
-    const [x, y] = levels[r.level]! as [number, number];
+    const [x, y] = levels.reduce((a, b) => (b[0]! < a[0]! ? b : a)) as [number, number];
     return { x, y, w, h };
   }
 
   // The marks the finding picks out: a <use> of a path of points.
   const strong = /<use href="#(\w+)" class="[^"]*\bgx-strong\b/.exec(svg)?.[1];
-  const points = strong ? [...(new RegExp(`<path id="${strong}" d="([^"]*)"`).exec(svg)?.[1] ?? "").matchAll(new RegExp(`M${N} ${N}h`, "g"))].map((m) => nums(m)! as [number, number]) : [];
+  const rows = [...svg.matchAll(new RegExp(`class="gx-open" cx="${N}" cy="${N}"`, "g"))].map((m) => Number(m[2]));
+  const points = strong
+    ? middles(new RegExp(`<path id="${strong}" d="([^"]*)"`).exec(svg)?.[1] ?? "").map(([x, y]): [number, number] => [x, rows.find((r) => Math.abs(r - y) < 3) ?? y])
+    : [];
 
   if (r.form === "dated") {
     const across = nums(new RegExp(`class="gx-l gx-axis" d="M${N} ${N}H${N}`).exec(svg));
@@ -68,6 +96,20 @@ export function meetsIn(svg: string, r: Marked): Meets | null {
   }
   return null;
 }
+
+/**
+ * How far a scale's own number has to move to be clear of the line, which passes over it on the way in: "600" stands beside
+ * its grid line, and a line at 583 would run through it. `y` is the foot of the number, in the drawing's own pixels.
+ */
+const TALL = 10, CLEAR = 4;
+export const nudge = (y: number, line: number): number => {
+  const up = line - CLEAR - y, down = line + CLEAR + TALL - y;
+  return up >= 0 || down <= 0 ? 0 : -up < down ? up : down;
+};
+const TICK = /(<text class="[^"]*\bgx-tk\b[^"]*" x="(-?[\d.]+)" y=")(-?[\d.]+)(?="[^>]*text-anchor="end")/g;
+/** The drawing with those numbers moved. */
+export const cleared = (svg: string, m: Meets): string =>
+  svg.replace(TICK, (all, head: string, x: string, y: string) => (Number(x) < m.x && nudge(Number(y), m.y) ? `${head}${+(Number(y) + nudge(Number(y), m.y)).toFixed(1)}` : all));
 
 /** The words along a drawing's edges, so a step doesn't say again what its graph prints. */
 export const edgesIn = (svg: string): string[] => [...svg.matchAll(/<text class="[^"]*\bgx-tk\b[^"]*"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]!);

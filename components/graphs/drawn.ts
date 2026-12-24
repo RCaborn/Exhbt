@@ -1,11 +1,11 @@
-import { graphVars } from "@/lib/graph-vars";
+import { graphVars, plated } from "@/lib/graph-vars";
 import { recheck } from "@/lib/graphs/recheck";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { layout, readLook, type Checked, type Laid, type Layer } from "./draw";
 import { figure } from "./draw/figure";
 import { sketch, type Sketch } from "./draw/sketch";
 import { esc, TICKS } from "./draw/text";
-import { comes, edgesIn, markedIn, meetsIn, type Marked } from "./meets";
+import { cleared, comes, edgesIn, markedIn, meetsIn, type Marked } from "./meets";
 import { numbers } from "./numbers";
 
 /**
@@ -91,8 +91,12 @@ export const drawStep = (recipe: unknown, rows: unknown, theme: PortfolioTheme, 
     return `<div class="gx-box"><div class="gx-plot">${WIDTHS.map((w, i) => `<div data-size="${SIZES[i]}">${layout(graph, w, { look, upTo, id: `${id}t${w}` }).svg}</div>`).join("")}</div></div>`;
   });
 
-/** The widths it is drawn at under a project's steps, where a phone leaves it less room than a page does (decision 0053). */
+/**
+ * The widths it is drawn at under a project's steps, where a phone leaves it less room than a page does (decision 0053).
+ * On a plate (`plated`), the plate's edges take 24 pixels of each. components/exhbt/story-css.ts shows the widest that fits, by the same numbers.
+ */
 const LINE_SIZES = [["small", 256], ["phone", 320], ["mid", 480], ["wide", 640]] as const;
+const PLATE = 24;
 
 export type DrawnLine = {
   id: string;
@@ -114,14 +118,15 @@ export const drawLine = (recipe: unknown, rows: unknown, theme: PortfolioTheme):
     const whole = drawGraph(recipe, rows, theme);
     if (!whole) return null;
     const { graph, html } = whole, look = lookOf(theme), id = `${whole.id}l`, marked = markedIn(graph.recipe);
-    const drawings = LINE_SIZES.map(([size, w]) => {
+    const drawings = LINE_SIZES.map(([size, full]) => {
+      const w = plated(theme) ? full - PLATE : full;
       const { svg } = layout(graph, w, { look, id: `${id}${w}` });
       return { size, svg, meets: meetsIn(svg, marked) };
     });
     const meets = drawings.every((d) => d.meets), part = (re: RegExp) => re.exec(html)?.[0] ?? "";
     const title = part(/(?<=<h3 class="gx-title"[^>]*>)[\s\S]*?(?=<\/h3>)/);
     const plot = `<div class="gx-box"><figure class="gx-figure" aria-label="${title}"><div class="gx-plot" data-main tabindex="0">${drawings
-      .map((d) => `<div data-size="${d.size}">${meets ? comes(d.meets!) : ""}${d.svg}</div>`)
+      .map((d) => `<div data-size="${d.size}">${meets ? comes(d.meets!) + cleared(d.svg, d.meets!) : d.svg}</div>`)
       .join("")}</div>${part(/<div class="gx-jumps"[\s\S]*?<\/div>/)}</figure></div>`;
     // Nothing in it is behind a second press.
     const caption = part(/<figcaption class="gx-foot">[\s\S]*?<\/figcaption>/).replace(/^<figcaption|<\/figcaption>$/g, (t) => (t[1] === "/" ? "</div>" : "<div")).replace(/<details class="gx-more"><summary>(.*?)<\/summary>([\s\S]*?)<\/details>/, '<div class="gx-more"><p>$1</p>$2</div>');

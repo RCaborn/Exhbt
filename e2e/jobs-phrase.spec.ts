@@ -75,6 +75,29 @@ const PHRASES: [name: string, said: string | null, want: string | null][] = [
   ["a pattern", "nois. data", null],
 ];
 
+/** One sentence of an advert each, and a phrase out of it that is turned down, done by others, taught, or a term of the job. */
+const NOT_ASKED: [advert: string, said: string][] = [
+  ["We are moving from SQL to Python.", "SQL"],
+  ["SQL is handled by our platform team.", "SQL"],
+  ["SQL? We gave that up in 2019.", "SQL"],
+  ["We gave up SQL in 2019.", "SQL"],
+  ["SQL would be a waste of your time here.", "SQL"],
+  ["We hate PowerPoint.", "PowerPoint"],
+  ["We\u2019ll teach you SQL.", "SQL"],
+  ["Training in SQL is given.", "SQL"],
+  ["You will learn SQL.", "SQL"],
+  ["Our competitors use machine learning.", "machine learning"],
+  ["Aged 18 or over", "Aged 18"],
+  ["Based in Leeds", "Leeds"],
+  ["Based in Leeds", "Based in Leeds"],
+  ["Closing date 3 May", "Closing date"],
+];
+for (const [advert, said] of NOT_ASKED) test(`not asked for: ${advert} ${said}`, () => expect(advertPhrase(advert, said)).toBeNull());
+
+test("what the same kind of sentence does ask for is still found", () => {
+  for (const [advert, said] of [["We are moving from SQL to Python.", "Python"], ["You will use machine learning and train models.", "machine learning"], ["Give talks to schools.", "talks to schools"]] as const) expect(advertPhrase(advert, said), advert).toBe(said);
+});
+
 for (const [name, said, want] of PHRASES) {
   test(`a phrase: ${name}`, () => {
     expect(advertPhrase(AD, said, JOB)).toBe(want);
