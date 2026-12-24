@@ -102,7 +102,7 @@ export const bitsOf = (s: string): string[] => s.split(/(?<= )/).flatMap((b) => 
 /** The same words in runs, for the page to print: `whole` is a hyphened word that must not break, so what is drawn is what was measured. */
 export const keptRuns = (s: string): { words: string; whole: boolean }[] =>
   s
-    .split(/(\S+-\S+)/)
+    .split(/((?<!\S)\S+-\S+)/)
     .filter(Boolean)
     .map((words) => ({ words, whole: /^\S+-\S+$/.test(words) && words.length < UNBROKEN }));
 

@@ -13,13 +13,13 @@ import { fetchListing, urlProblem, type ListingResult } from "@/lib/jobs/fetch-l
 import { MAX_LISTING_CHARS, listingTextProblem } from "@/lib/jobs/listing-text";
 import { INTRO_MAX_CHARS } from "@/lib/jobs/limits";
 import { editExtras, type PickEdit } from "@/lib/jobs/pick";
+import { tilesHere } from "@/lib/pages-here-server";
 import { canMakeJobLinks, getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { jobLinkSlug, takenSlugs, type SlugStyle } from "@/lib/slugs";
 import { getStore, type JobLink, type JobLinkPick } from "@/lib/store";
 import { recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-failures";
-import { tilesOn } from "@/lib/tiles-switch";
 
 /**
  * Everything that changes a job link, from /job-links, /job-links/new and the edit page.
@@ -75,7 +75,7 @@ export type CreateJobLinkResult = { ok: true; id: string; edit?: string } | { ok
 const clean = (s: unknown, max: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
 /**
- * Matches the description against their live exhbts and saves the link, switched on. With tiles on (lib/tiles-switch.ts) the
+ * Matches the description against their live exhbts and saves the link, switched on. With tiles on (lib/pages-here-server.ts) the
  * link's page is one of tiles, whose matches the student checks before it goes out: it is saved off, and Copy link turns it
  * on (turnOnJobLink).
  */
@@ -102,7 +102,7 @@ export async function createJobLink(input: CreateJobLinkInput): Promise<CreateJo
   if (exhbts.length === 0) return { ok: false, error: "Publish a project first. A job link shows your live projects." };
 
   if (await tooManyFailures("job_match", { userId: user.id })) return { ok: false, error: TOO_MANY_FAILURES };
-  const tiles = tilesOn();
+  const tiles = await tilesHere();
   let match;
   try {
     match = await matchExhbtsToJob({ company, roleTitle, description, candidates: exhbts.map((e) => toCandidate(e, tiles)), ...(tiles ? { tiles } : {}) });

@@ -52,3 +52,6 @@ export function graphPairs(t: PortfolioTheme): Record<"more" | "paper", { strong
   });
   return { more: pair(contrast), paper: pair(paper) };
 }
+
+/** A look whose page is another colour than its graphs puts the graph at the end of a story on a plate (decision 0053). */
+export const plated = ({ palette: p }: PortfolioTheme): boolean => p.ground.toLowerCase() !== p.figure.toLowerCase();

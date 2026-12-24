@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { editingPerson } from "@/app/(app)/portfolio/builder-state";
 import type { BuilderProject } from "@/app/(app)/portfolio/steps";
-import { hungPerson, lookOf, shownProjects, type Home } from "./home-props";
+import { hungPerson, lookOf, shownProjects, wallOf, type Home } from "./home-props";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { useAtom } from "@/components/exhbt-editor/atom";
 import { usePortfolioData, usePortfolioState, usePortfolioUi, useRuntime } from "./runtime";
@@ -43,5 +43,6 @@ export function useEditingHome(): Home {
   const person = useMemo(() => hungPerson(editingPerson(profile, username, photoUrl, a.header.linkedin), a.hang), [profile, username, photoUrl, a.header.linkedin, a.hang]);
   const projects = useMemo(() => shownProjects(order, a.hidden, listed), [order, a.hidden, listed]);
   const theme = useShownLook();
-  return useMemo(() => ({ person, theme, projects, featuredId: a.featured, sections: a.sections, tiles: a.tiles }), [person, theme, projects, a.featured, a.sections, a.tiles]);
+  const hung = Boolean(a.hang);
+  return useMemo(() => ({ person, theme, projects, featuredId: a.featured, sections: a.sections, tiles: a.tiles, ...(hung ? wallOf(listed) : {}) }), [person, theme, projects, a.featured, a.sections, a.tiles, hung, listed]);
 }

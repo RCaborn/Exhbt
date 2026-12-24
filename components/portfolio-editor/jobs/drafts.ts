@@ -38,12 +38,18 @@ export function sameAsStored(a: JobDraft, b: JobDraft): boolean {
 /** What the editor may set on a pick, beside its place. */
 const EDITED = ["yes", "size", "shows"] as const;
 /**
- * A draft's picks as they are sent. Once any pick here, or on the server (`stored`), has an answer, a size or a view, each
- * pick sends all three, null for one it hasn't got, so taking one away is saved too. Until then they go as they always did.
+ * A draft's picks as they are sent. An answer, a size or a view goes only when it isn't what this window last knew the
+ * server to have (`known`: what the server said it has, and what was sent and never answered), and as null only when it
+ * was taken away here. What isn't sent stays as it is stored (editExtras), so a window left open can't put back a match
+ * the student cleared in another. A pick this window hasn't sent before goes with what it has.
  */
-export function picksToSend(d: JobDraft, stored?: JobDraft): JobLinkPageEdit["picks"] {
-  if (![...d.picks, ...(stored?.picks ?? [])].some((p) => EDITED.some((k) => p[k] !== undefined))) return d.picks;
-  return d.picks.map((p) => ({ exhbtId: p.exhbtId, reason: p.reason, yes: p.yes ?? null, size: p.size ?? null, shows: p.shows ?? null }));
+export function picksToSend(d: JobDraft, ...known: (JobDraft | undefined)[]): JobLinkPageEdit["picks"] {
+  if (!d.picks.some((p) => EDITED.some((k) => p[k] !== undefined)) && !known.some((k) => k?.picks.some((p) => EDITED.some((e) => p[e] !== undefined)))) return d.picks;
+  return d.picks.map((p) => {
+    const was = known.flatMap((k) => k?.picks.filter((q) => q.exhbtId === p.exhbtId) ?? []);
+    const changed = EDITED.filter((k) => (was.length ? was.some((q) => q[k] !== p[k]) : p[k] !== undefined));
+    return { exhbtId: p.exhbtId, reason: p.reason, ...Object.fromEntries(changed.map((k) => [k, p[k] ?? null])) };
+  });
 }
 
 /** What stops the job links' pages being saved (an intro too long), or null: as `problemOf` does for the portfolio. */

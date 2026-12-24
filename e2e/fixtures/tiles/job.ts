@@ -23,6 +23,7 @@ export const MISSING = "SQL";
 export async function jobPage(username: string, look: string | null, { picks = PICKS, status, ...link }: { picks?: JobPick[]; status?: "off"; company?: string; roleTitle?: string; intro?: string; missing?: string } = {}): Promise<PortfolioFixture> {
   const page = await tilePage(username, look ?? "exhbt2", { power: 4, galaxies: 3, rota: 1, planets: 1 });
   const { person } = page;
+  const jobLinks = [{ ...JOB, intro: JOB_BIO, missing: MISSING, matched: ["power", "galaxies", "rota", "planets"], picks, ...(status ? { status } : {}), ...link }];
   return {
     ...page,
     look,
@@ -34,6 +35,6 @@ export async function jobPage(username: string, look: string | null, { picks = P
       tiles: { education: { lines: ["First-class degree in physics, University of St Andrews"], tools: "" }, experience: { lines: ["Volunteer, holiday sessions at a charity"] } },
       header: { skills: true, linkedin: true },
     },
-    jobLinks: [{ ...JOB, intro: JOB_BIO, missing: MISSING, matched: ["power", "galaxies", "rota", "planets"], picks, ...(status ? { status } : {}), ...link }] as PortfolioFixture["jobLinks"],
+    jobLinks,
   };
 }

@@ -7,7 +7,7 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { Toolbar } from "@astryxdesign/core/Toolbar";
 import { ArrowLeft, ArrowRight, ChartNoAxesColumn, EyeOff, GripVertical, Hash, Image, MoreHorizontal, Quote, SquareArrowOutUpRight, Type, Undo2, X } from "lucide-react";
 import { useAtom } from "@/components/exhbt-editor/atom";
-import type { TileProps, WallSlot } from "@/components/portfolio/tiles/tile-ctx";
+import type { TileProject, TileProps, WallSlot } from "@/components/portfolio/tiles/tile-ctx";
 import { Button } from "@/components/ui/Button";
 import type { TileShows, TileSize } from "@/lib/tiles/hang";
 import { capFor, showing } from "@/lib/tiles/lay";
@@ -41,11 +41,18 @@ function useSteady(child: ReactNode): ReactNode {
   const last = useRef<ReactElement<TileProps> | null>(null);
   if (!isValidElement<TileProps>(child)) return child;
   const was = last.current;
-  const alike = (k: keyof TileProps) => Object.is(was!.props[k], child.props[k]) || ((k === "wide" || k === "phone" || k === "pair") && JSON.stringify(was!.props[k]) === JSON.stringify(child.props[k]));
+  const alike = (k: keyof TileProps) => {
+    const [a, b] = [was!.props[k], child.props[k]];
+    if (Object.is(a, b)) return true;
+    // The wall makes these afresh each time: the project's by its parts, which are kept, and the places by value.
+    return k === "tile" ? sameParts(was!.props.tile, child.props.tile) : (k === "wide" || k === "phone" || k === "pair") && JSON.stringify(a) === JSON.stringify(b);
+  };
   if (was && was.type === child.type && ([...new Set([...Object.keys(was.props), ...Object.keys(child.props)])] as (keyof TileProps)[]).every(alike)) return was;
   last.current = child;
   return child;
 }
+
+const sameParts = (a: TileProject, b: TileProject) => ([...new Set([...Object.keys(a), ...Object.keys(b)])] as (keyof TileProject)[]).every((k) => Object.is(a[k], b[k]));
 
 function useMedia(query: string): boolean {
   return useSyncExternalStore(
@@ -130,7 +137,7 @@ export function WallTile({ page, slot, children }: { page: WallPage; slot: WallS
             onDragStart={(e) => e.preventDefault()}
             onClick={() => hand.pressed() && hand.choose(page, chosen ? null : id)}
           />
-          {chosen && <Shaping hand={hand} page={page} slot={slot} has={has ?? ["words"]} li={li} down={down} />}
+          {chosen && <Shaping hand={hand} page={page} slot={slot} has={has ?? ["words"]} down={down} />}
         </div>
         {page === null && !live(id) && (
           <span className="pe-chip" data-pe-chip="draft" title={W.draftTip}>
@@ -142,12 +149,13 @@ export function WallTile({ page, slot, children }: { page: WallPage; slot: WallS
   );
 }
 
-type ShapingProps = { hand: Hand; page: WallPage; slot: WallSlot; has: readonly TileShows[]; li: RefObject<HTMLLIElement | null>; down(part: "corner" | "grip"): (e: PointerEvent) => void };
+type ShapingProps = { hand: Hand; page: WallPage; slot: WallSlot; has: readonly TileShows[]; down(part: "corner" | "grip"): (e: PointerEvent) => void };
 
-function Shaping({ hand, page, slot, has, li, down }: ShapingProps): ReactNode {
+function Shaping({ hand, page, slot, has, down }: ShapingProps): ReactNode {
   const foot = useMedia(AT_FOOT);
   const coarse = useCoarse();
   const tools = useRef<HTMLDivElement>(null);
+  const bench = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState<{ tools: Over | null; handle: Over | null } | null>(null);
   const { size, wide, phone } = slot;
@@ -162,10 +170,17 @@ function Shaping({ hand, page, slot, has, li, down }: ShapingProps): ReactNode {
     return () => document.removeEventListener("click", away);
   }, [hand, page]);
 
+  // At the foot both are in the browser's top layer, the tile's tools over the tray. A tile that changes places is put back in the page, which closes them, so they are opened after every draw.
+  useLayoutEffect(() => {
+    onTop(bench.current);
+    onTop(tools.current);
+  });
+
   // The tools and the handle stand on the tile's top edge, where they cover no words.
   const spot = JSON.stringify([slot.index, size, wide, phone, slot.shows, foot, coarse]);
   useLayoutEffect(() => {
-    const el = li.current;
+    // By the tools' own place in the page: a tile that is drawn with its tools already up hasn't been handed over by React yet.
+    const el = tools.current?.closest<HTMLElement>("[data-wall-tile]");
     if (!el) return;
     const run = () => {
       const next = { tools: placeOver(el, foot ? null : tools.current), handle: placeOver(el, handle.current) };
@@ -175,26 +190,22 @@ function Shaping({ hand, page, slot, has, li, down }: ShapingProps): ReactNode {
     const watch = new ResizeObserver(run);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [li, spot, foot]);
+  }, [spot, foot]);
 
   return (
     <>
       <span aria-hidden data-wall-corner className="pe-wall-corner" onPointerDown={down("corner")} />
       {(coarse || foot) && <span aria-hidden data-wall-handle ref={handle} className="pe-wall-handle" style={at?.handle ? spotStyle(at.handle) : undefined} onPointerDown={down("grip")} />}
-      <Bench hand={hand} page={page} />
       <Tools hand={hand} page={page} slot={slot} has={has} foot={foot} coarse={coarse} at={at?.tools ?? null} of={tools} down={down("grip")} />
+      <Bench hand={hand} page={page} of={bench} />
     </>
   );
 }
 const spotStyle = (o: Over): CSSProperties => ({ left: `${o.x}px`, top: `${o.y}px` });
 
-/** At the foot, in the browser's top layer. A tile that changes places is put back in the page, which closes them, so they are opened after every draw. */
-function useOnTop(ref: RefObject<HTMLElement | null>, on: boolean): void {
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (on && el && typeof el.showPopover === "function" && !el.matches(":popover-open")) el.showPopover();
-  });
-}
+const onTop = (el: HTMLElement | null) => {
+  if (el?.popover && typeof el.showPopover === "function" && !el.matches(":popover-open")) el.showPopover();
+};
 
 const SEE: Record<TileShows, typeof Hash> = { graph: ChartNoAxesColumn, picture: Image, number: Hash, quote: Quote, words: Type };
 /** A size as a part of the wall: what of a square it fills. */
@@ -212,7 +223,6 @@ function Tools({ hand, page, slot, has, foot, coarse, at, of, down }: { hand: Ha
   const under = useUnderBar(of);
   const goTo = useGoTo();
   const api = usePortfolioApi();
-  useOnTop(of, foot);
   const cap = capFor(has);
   const Sees = SEE[slot.shows];
   const off = () => {
@@ -264,7 +274,7 @@ function Tools({ hand, page, slot, has, foot, coarse, at, of, down }: { hand: Ha
                 );
               })}
             </span>
-            <Button data-act="see" className="pe-wall-see" variant="ghost" size={coarse || foot ? "md" : "sm"} label={H.seeName(slot.shows)} title={H.seeName(slot.shows)} onClick={() => hand.see(page, id)}>
+            <Button data-act="see" className="pe-wall-see" variant="ghost" size={coarse || foot ? "md" : "sm"} label={H.seeName(slot.shows)} onClick={() => hand.see(page, id)}>
               {icon(Sees)} <span className="pe-wall-word">{H.see[slot.shows]}</span>
             </Button>
             <IconButton data-act="up" variant="ghost" label={H.earlier} tooltip={H.earlier} icon={icon(ArrowLeft)} onClick={() => hand.shift(page, id, -1)} />
@@ -294,18 +304,16 @@ function nextTile(id: string): string | null {
 }
 
 /** What is for the whole wall: other sizes for every project, the advert's own order on a page for a job, Undo and Done. Over it, for a moment, what the last press did. */
-function Bench({ hand, page }: { hand: Hand; page: WallPage }): ReactNode {
-  const ref = useRef<HTMLDivElement>(null);
-  useOnTop(ref, true);
+function Bench({ hand, page, of }: { hand: Hand; page: WallPage; of: RefObject<HTMLDivElement | null> }): ReactNode {
   const { label } = usePortfolioUndo();
   return (
-    <div ref={ref} popover="manual" data-wall-bench role="group" aria-label={H.bench} className="pe-wall-bench glass-bar glass-look">
+    <div ref={of} popover="manual" data-wall-bench role="group" aria-label={H.bench} className="pe-wall-bench glass-bar glass-look">
       <Said hand={hand} />
       <Button variant="ghost" size="sm" onClick={() => hand.rehang(page)}>
         {H.rehang}
       </Button>
       {page !== null && <Advert hand={hand} page={page} />}
-      <Button variant="ghost" size="sm" label={H.undoFor(label)} onClick={hand.undo}>
+      <Button variant="ghost" size="sm" label={H.undoFor(label)} aria-disabled={label ? undefined : true} onClick={hand.undo}>
         <Undo2 aria-hidden size={16} strokeWidth={2.25} />
         {H.undo}
       </Button>

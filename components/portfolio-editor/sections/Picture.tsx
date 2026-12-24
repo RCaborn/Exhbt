@@ -6,6 +6,7 @@ import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { HomePage } from "@/components/portfolio/themes/pages-lazy";
 import type { SectionKey } from "@/lib/portfolio-layout";
 import type { Home } from "../home";
+import { STILL_WALL } from "../tiles/still";
 
 /*
  * A picture of one section, for the copy lifted while it is dragged (decision 0026, "Dragging": it
@@ -26,6 +27,7 @@ const PICTURE: HomeEdit = {
   photo: (face) => face,
   section: (_s, node) => node,
   tile: (_s, node) => node,
+  wall: STILL_WALL,
   lineTools: () => null,
   owner: () => null,
   tools: () => null,

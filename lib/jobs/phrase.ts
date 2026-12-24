@@ -52,14 +52,14 @@ const NOT = /(?:\bnot|n't)\b(?!\s+(?:only|just|merely|need|require|want|expect|l
 const turned = (before: string): boolean => ((before.match(NO) ?? []).length + (before.slice(before.lastIndexOf(",") + 1).match(NOT) ?? []).length) % 2 === 1;
 /** After it: "SQL is not used here". Up to the next comma, so "clean data, and not much of it" still counts. */
 const NOT_AFTER = /^[^,;:]*?(?:\b(?:not|never|neither|no longer|cannot)\b|n't\b)(?!\s+(?:only|just|merely)\b)/i;
-/** Anywhere in the sentence, before or after: the advert is turning something down, or calling it optional. */
+/** Anywhere in the sentence, before or after: the advert is turning something down, calling it optional, saying who else does it, or offering to teach it. */
 const TURN =
-  /\b(?:rather than|instead of|in place of|away from|avoid(?:s|ed|ing)?|little|less|rarely|seldom|hardly|optional|bonus|a (?:\w+ )?plus|an? (?:\w+ )?advantage|nice[- ]to[- ]haves?|be nice|desirable|unlike|forget|exclud(?:es?|ed|ing)|except|apart from|other than|ignor(?:es?|ed|ing)|lack(?:s|ed|ing)?|used to (?:use|run|do|have|rely)|no longer|stop(?:s|ped|ping)? (?:using|doing|relying)|another team|someone else|elsewhere|tired of|sick of)\b/i;
-/** Just before it: "replace spreadsheets with SQL" turns down the spreadsheets and asks for SQL. */
-const DROPPED = /\b(?:replac(?:e|es|ed|ing)|retir(?:e|es|ed|ing)|drop(?:s|ped|ping)?|phas(?:e|ed|ing) out|mov(?:e|ed|ing) (?:off|on from))\s+(?:(?!(?:with|by|for|to)\b)\S+\s+){0,2}$/i;
+  /\b(?:rather than|instead of|in place of|away from|avoid(?:s|ed|ing)?|little|less|rarely|seldom|hardly|optional|bonus|a (?:\w+ )?plus|an? (?:\w+ )?advantage|nice[- ]to[- ]haves?|be nice|desirable|unlike|forget|exclud(?:es?|ed|ing)|except|apart from|other than|ignor(?:es?|ed|ing)|lack(?:s|ed|ing)?|used to (?:use|run|do|have|rely)|no longer|stop(?:s|ped|ping)? (?:using|doing|relying)|another team|someone else|elsewhere|tired of|sick of|hates?|dislikes?|waste of|g[ai]ven? (?:\w+ )?up|(?:handled|looked after|taken care of|run) by|competitors?|(?:teach|train) you|training (?:in|on)|(?:you will|you'll) learn)\b/i;
+/** Just before it: "replace spreadsheets with SQL" turns down the spreadsheets and asks for SQL, and "based in Leeds" is where the job is. */
+const DROPPED = /\b(?:replac(?:e|es|ed|ing)|retir(?:e|es|ed|ing)|drop(?:s|ped|ping)?|phas(?:e|ed|ing) out|mov(?:e|ed|ing) (?:off|on from|from)|based (?:in|at|near)|located (?:in|at|near))\s+(?:(?!(?:with|by|for|to)\b)\S+\s+){0,2}$/i;
 /** The person and the terms. No project shows a degree, years in a job, a right to work, a salary or a holiday. */
 const TERMS =
-  /\b(?:degrees?|ph\.?d|doctorate|masters|master's|msc|meng|bsc|beng|gcses?|a[- ]levels?|diplomas?|qualif\w+|certificat\w+|chartered|years|years'|months|per annum|a year|right to work|visas?|clearance|citizenship|licen[cs]es?|salar(?:y|ies)|living wage|pay|bonus(?:es)?|pension (?:scheme|contributions?)|holidays?|(?:annual|parental|maternity|paternity|sick) leave|benefits|perks|overtime|hours|part-time|full-time|(?:remote|hybrid|flexible|home) ?working|relocat\w+|disabilit\w+|disabled|applicants?|(?:commercial|relevant|previous|prior|work|industry|professional|proven|practical|hands-on|demonstrable|some) experience|experience (?:of|in|with|using|working))\b|[£$€]/i;
+  /\b(?:aged|based (?:in|at|near)|closing date|degrees?|ph\.?d|doctorate|masters|master's|msc|meng|bsc|beng|gcses?|a[- ]levels?|diplomas?|qualif\w+|certificat\w+|chartered|years|years'|months|per annum|a year|right to work|visas?|clearance|citizenship|licen[cs]es?|salar(?:y|ies)|living wage|pay|bonus(?:es)?|pension (?:scheme|contributions?)|holidays?|(?:annual|parental|maternity|paternity|sick) leave|benefits|perks|overtime|hours|part-time|full-time|(?:remote|hybrid|flexible|home) ?working|relocat\w+|disabilit\w+|disabled|applicants?|(?:commercial|relevant|previous|prior|work|industry|professional|proven|practical|hands-on|demonstrable|some) experience|experience (?:of|in|with|using|working))\b|[£$€]/i;
 /** The heading over a list speaks for every item in it: "Nice to have", "You won't need", "What we offer". */
 const HEADING = /:\s*$|^(?:essential|desirable|nice[- ]to[- ]have|bonus|optional|extras?|requirements?|responsibilities|key |skills|benefits|perks|what |about |you |your |the role|who |why |how |we |our |in return|not )/i;
 const OFFER = /\b(?:benefits|perks|we offer|we'll give|you(?:'ll| will)? get|in return|package|how to apply)\b/i;
@@ -137,6 +137,8 @@ export function advertPhrase(advert: string | null | undefined, said: string | n
     const before = plainQuotes(src.slice(from, a));
     const after = plainQuotes(src.slice(b, to));
     const over = headingOver(src, from);
+    // "SQL? We gave that up in 2019.": what the advert asks aloud, the next sentence answers.
+    if (src[to] === "?") continue;
     // "No SQL needed", "SQL is optional"; then under "Nice to have" or "What we offer".
     if (turned(before) || NOT_AFTER.test(after) || DROPPED.test(before) || TURN.test(plainQuotes(src.slice(from, to)))) continue;
     if (over && (TURN.test(over) || OFFER.test(over) || turned(`${over} `))) continue;
