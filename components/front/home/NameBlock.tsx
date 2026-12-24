@@ -37,7 +37,7 @@ export async function NameBlock({ title, as: Heading = "h2", note, graphs = fron
               <span data-nosnippet="">{demoOwner.name}&rsquo;s graph.</span> Yours goes here.
             </p>
             <div className="front-yours-graph" aria-hidden>
-              {graphs ? <PlanetCloud /> : <Bars of="small-planets" plain />}
+              {graphs ? <PlanetCloud /> : <Bars of="galaxy-distances" plain />}
             </div>
           </NameForm>
         ) : (

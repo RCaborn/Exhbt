@@ -3,7 +3,7 @@ import { NEW_THEMES } from "../lib/every-theme";
 import { NEW_PAGES } from "../lib/home-switch";
 import { legalUpdatedLabel } from "../lib/legal";
 import { liveParts } from "./live-vars";
-import { signUpToEditor } from "./portfolio-editor";
+import { HOME, signUpToEditor } from "./portfolio-editor";
 
 /*
  * What everyone gets on the live site: the parts wrangler.jsonc turns on, pinned here so that turning one on or off is done
@@ -27,7 +27,7 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
 
   const words = async (page: Page, path: string) => {
     await page.goto(path);
-    return (await page.locator("main").innerText()).replace(/\s+/g, " ");
+    return (await page.locator("#main").innerText()).replace(/\s+/g, " ");
   };
 
   test("the health page says what is on", async ({ request }) => {
@@ -75,7 +75,7 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
 
   test("a new account's page starts on the new Exhbt, with the eight looks and no earlier ones, and can start from a folder", async ({ page }) => {
     await signUpToEditor(page, "live");
-    await expect(page.locator("[data-theme]").first()).toHaveAttribute("data-theme", "exhbt2");
+    await expect(page.locator(HOME).first()).toHaveAttribute("data-theme", "exhbt2");
     await page.getByRole("toolbar", { name: "Your exhbt" }).getByRole("button", { name: "Look" }).click();
     const menu = page.locator("[data-themes-menu]");
     await expect(menu.locator(".pe-theme")).toHaveCount(NEW_THEMES.length);

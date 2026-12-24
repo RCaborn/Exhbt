@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { foundTitle } from "@/lib/front/example-graphs";
 import { frontGraphs } from "@/lib/front/preview";
-import { AlexCard, Address } from "./Alex";
+import { AlexCard, Address, ExampleLine } from "./Alex";
 import { AuthStyles } from "./AuthStyles";
 import { Bars } from "./Bars";
 import { FrontBar } from "./Frame";
@@ -10,7 +10,8 @@ import { CloudMarks, PlanetCloud } from "./home/Clouds";
 /**
  * The new frame of Log in and Sign up (decision 0051): the same form on a solid card, over a glimpse of Alex's page, under
  * the new header. The app's own header is round every page of the app, so the stylesheet hides it here (front.css). The
- * glimpse is decoration, so a screen reader passes it by. app/(app)/login/AuthFrame.tsx draws it while the page says `front`.
+ * glimpse is decoration, so a screen reader passes it by. On a laptop it holds a finding, and says that is an example.
+ * app/(app)/login/AuthFrame.tsx draws it while the page says `front`.
  */
 export function AuthFront({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -24,15 +25,16 @@ export function AuthFront({ title, children }: { title: string; children: ReactN
               <Address on="white" />
               <AlexCard />
               <div className="front-auth-found">
-                <p>{foundTitle("small-planets")}</p>
+                <p className="front-auth-said">{foundTitle("small-planets")}</p>
                 {frontGraphs() ? (
                   <div className="front-auth-cloud">
                     <CloudMarks />
                     <PlanetCloud />
                   </div>
                 ) : (
-                  <Bars of="small-planets" plain silent />
+                  <Bars of="small-planets" silent />
                 )}
+                <ExampleLine />
               </div>
             </div>
           </div>
