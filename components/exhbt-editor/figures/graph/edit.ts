@@ -1,0 +1,408 @@
+import { conditions, match } from "@/components/graphs/draw/slice";
+import { date, number, unit as withUnit } from "@/components/graphs/draw/text";
+import type { SectionOf } from "@/lib/exhbt/blocks";
+import { askOf, checkGraph, recipeKept } from "@/lib/graph-check";
+import { looseNumbers } from "@/lib/graph-words";
+import { rowsFileOf } from "@/lib/graph-recipe";
+import { markOf } from "@/lib/graph-twin";
+import { recounted } from "@/lib/graphs/recount";
+import { stats } from "@/lib/graphs/num";
+import { PLOT_LIMITS, type Fact, type PlotData, type Recipe, type Source, type Stated } from "@/lib/graphs/recipe";
+import { printed } from "./words";
+
+/*
+ * Every change a person can make to a graph drawn from their own rows, as one function each (decision 0046). None of
+ * them writes a drawing: a change gives a new recipe or new rows, `remade` puts it through the same check the server
+ * makes when the project is saved, and only what passes reaches the project. The server takes a recipe that fails out
+ * without a word, so a change it would refuse has to be refused here, where the person can see why. Pure: no page.
+ */
+
+type PlotColumn = PlotData["cols"][number];
+export type GraphSection = SectionOf<"graph">;
+export type Made = { ok: true; section: GraphSection } | { ok: false; why: string };
+
+/** The rows kept inside the project, or none when they are in a file or there are none. */
+export const rowsOf = (r?: Recipe): PlotData | undefined => (r?.data && "in" in r.data ? r.data.in : undefined);
+const colOf = (d: PlotData | undefined, n?: string) => d?.cols.find((c) => c.name === n);
+/** The recipe without some of its fields. */
+export const lessOf = (r: Recipe, keys: readonly (keyof Recipe)[]): Recipe => Object.fromEntries(Object.entries(r).filter(([k]) => !(keys as readonly string[]).includes(k))) as Recipe;
+const nameOf = (r: Recipe, n = "") => r.names[n]?.trim() || n;
+
+/* ---------------- Checked, and put back in the project ---------------- */
+
+/** What the check says, in words for the person whose graph it is. */
+function plainly(why: string): string {
+  if (/^Nothing in the graph is called|row that isn't there/.test(why)) return "The words point at a row that isn't in the numbers any more.";
+  if (/doesn't suit|no name|doesn't have a value|share a name/.test(why)) return "These numbers can't be drawn as this graph.";
+  if (/rows don't give|prints as|can't settle|doesn't hold|said of rows|past every row|says .*write-up says/.test(why)) return "A number in the words can't be worked out from these rows.";
+  if (/too much text|too long/.test(why)) return "That's too long for a graph.";
+  if (/too many rows/.test(why)) return "That's more rows than a graph keeps.";
+  if (/characters that can't be shown/.test(why)) return "That has a character that can't be shown.";
+  return "The graph can't be drawn that way.";
+}
+
+/**
+ * The section with this recipe and these rows, its plain chart and that chart's mark, or why not. `rows` is given for a
+ * graph whose rows are in a file; they stay there unless they are the ones changed (`fresh`).
+ */
+export function remade(s: GraphSection, recipe: Recipe, rows: PlotData | undefined = rowsOf(recipe), fresh = false): Made {
+  const { data, ...bare } = recipe, g = checkGraph(bare, rows, { quotes: s.ask?.quotes, had: [s.recipe, s.other] });
+  if (!g.ok) return { ok: false, why: plainly(g.why) };
+  const file = rowsFileOf(recipe);
+  if (!file && g.long) return { ok: false, why: "That's more rows than a project keeps. Put them in a file and use that." };
+  if (file && fresh) return { ok: false, why: "These rows are kept in a file. Change the file and use it again." };
+  const next = recipeKept(g, file ? data : g.rows && { in: g.rows });
+  // Words that were marked because nothing bore them out are marked for as long as that is so. The rest stay.
+  const had = s.recipe ? looseNumbers(s.recipe, rowsOf(s.recipe) ?? rows, s.ask?.quotes).map((q) => q.words) : [], now = new Set(g.look);
+  const ask = s.ask && { ...s.ask, marked: s.ask.marked.filter((w) => !had.includes(w) || now.has(w)) };
+  return { ok: true, section: { ...s, chart: g.chart, recipe: next, twin: markOf(g.chart), ...(ask || g.look.length ? { ask: askOf(ask, g.look) } : {}) } };
+}
+
+/* ---------------- What it stands on ---------------- */
+
+export type Stand = {
+  id: string;
+  /** The number as it prints on the graph. */
+  text: string;
+  /** What it is, in a few words. */
+  what: string;
+  /** Where it was copied from: "Table 2 in report.md, row 3%", or the sentence itself. */
+  from: string;
+  /** The sentence, when that is where it is from. */
+  quoted?: boolean;
+  /** Nothing the person gave has it. */
+  lost?: boolean;
+  /** Whether the words or the marked point say it. The rest are only drawn. */
+  said: boolean;
+};
+
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** "Table 1 in report.md", "Sheet1 in results.xlsx", "results.csv". */
+export function placeOf(from: Source): string {
+  const part = from.part?.trim() ?? "", file = from.file.trim();
+  if (!file) return "Typed in by you";
+  if (part) return `${from.kind === "sheet" ? part : upper(part)} in ${file}`;
+  return file;
+}
+
+const shown = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? date(Date.parse(v) / 864e5, "day") : v);
+/** A slice of the rows in words: "row 3%", "rows where Site is North". The rows are named and never counted: a graph may keep them in another order than the file. */
+function rowsSaid(r: Recipe, d: PlotData, where?: string): string {
+  const cs = conditions(where, d.cols.map((c) => c.name)) ?? [];
+  if (!cs.length) return "every row";
+  const n = match(d, where)?.filter(Boolean).length ?? 0, names = cs.every((c) => c.op === "=");
+  if (names && (r.small || r.form === "shares" || n === 1)) return `${n === 1 ? "row" : "rows"} ${cs.map((c) => shown(c.value)).join(", ")}`;
+  const word: Record<string, string> = { "=": "is", "!=": "isn't", "<": "is under", "<=": "is up to", ">": "is over", ">=": "is at least" };
+  return `rows where ${cs.map((c) => `${nameOf(r, c.col || r.x)} ${word[c.op]} ${shown(c.value)}`).join(" and ")}`;
+}
+const KIND: Partial<Record<Fact["kind"], string>> = { mean: "Average", median: "Middle value", min: "Smallest", max: "Largest", p95: "95 in 100 are under this", count: "Count", share: "Share", rows: "Rows", change: "Change from first to last", slope: "Slope of the line", fit: "How well the line fits", link: "How closely they go together", top: "Of the largest", tail: "Past the limit" };
+
+/** Every number the graph says, with where it was copied from: the ones in its words first, in the order they are read, then the rest it marks. For a few rows, every number drawn. */
+export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quotes: readonly string[] = []): Stand[] {
+  const place = placeOf(r.from), say = printed(r), out: Stand[] = [], cells = new Set<string>();
+  const facts = new Map(r.facts.map((f) => [f.id, f])), stated = new Map(r.stated.map((q) => [q.id, q]));
+  const add = (id: string, said: boolean) => {
+    if (out.some((q) => q.id === id)) return;
+    const f = facts.get(id), q = stated.get(id), text = say.get(id) ?? "";
+    if (q) return void out.push(fromWords(q, text, said, quotes));
+    if (!f) return;
+    const parts = (f.parts ?? []).map((p) => facts.get(p)).filter((p): p is Fact => !!p), what = nameOf(r, f.cols[0]);
+    if (parts.length) {
+      out.push({ id, text, what: `Worked out from ${parts.map((p) => p.say ?? p.text).join(" and ")}${f.against ? ` and ${say.get(f.against) ?? ""}` : ""}`, from: "", said });
+      parts.forEach((p) => add(p.id, said));
+      return;
+    }
+    if (!rows) return void out.push({ id, text, what, from: place, said });
+    if (f.where && f.kind === "value") cells.add(`${f.cols[0]} ${f.where}`);
+    const n = match(rows, f.where)?.filter(Boolean).length ?? 0;
+    const kind = f.kind === "value" ? "" : f.kind === "share" && f.of !== undefined ? `Share of ${number(f.of)}` : KIND[f.kind] ?? "Worked out";
+    const of = ["mean", "median", "p95"].includes(f.kind) && !(r.thin && r.thin.of > r.thin.shown) ? ` of ${n}` : "";
+    out.push({ id, text, what: kind ? `${kind}${of}, ${what}` : what, from: `${place}, ${rowsSaid(r, rows, f.where)}`, said });
+  };
+  for (const t of [r.title, r.note ?? "", r.tested ?? ""]) for (const m of t.matchAll(/\{([FSN]\d+)\}/g)) add(m[1]!, true);
+  if (r.mark) add(r.mark, true);
+  if (r.guide?.at) add(r.guide.at, true);
+  r.minis.forEach((m) => add(m.fact, true));
+  if (r.form === "few") r.y.forEach((id) => add(id, true));
+  (r.steps ?? []).forEach((id) => add(id, false));
+  // A few rows are all numbers somebody copied, so each is there to be looked at.
+  if (rows && (r.small || r.form === "shares") && rows.rows <= 60)
+    for (let i = 0; i < rows.rows; i++)
+      for (const y of r.y) {
+        const c = colOf(rows, y), v = cellText(c, i);
+        if (!c || !v || c.levels) continue;
+        const keys = [r.by, r.x].filter((k): k is string => !!k && k !== y), where = keys.map((k) => `${k} = ${cellText(colOf(rows, k), i)}`).join(" and ");
+        if (out.some((q) => { const f = facts.get(q.id); return f?.kind === "value" && f.cols[0] === y && match(rows, f.where)?.[i]; }) || cells.has(`${y} ${where}`)) continue;
+        out.push({ id: `${y}:${i}`, text: withUnit(c.say?.[i]?.trim() || (c.v && c.type !== "date" ? number(Number(v), c.dp ?? 0) : v), c.unit), what: nameOf(r, y), from: `${place}, row ${keys.map((k) => cellText(colOf(rows, k), i)).filter(Boolean).join(", ") || i + 1}`, said: false });
+      }
+  return out;
+}
+function fromWords(q: Stated, text: string, said: boolean, quotes: readonly string[]): Stand {
+  const bare = q.text.replace(/[^\d.]/g, ""), sentence = q.quote.replace(/^\s*(?:[-*\u2022]\s+)?/, "").trim() || (bare && quotes.find((s) => new RegExp(`(?<![\\d.])${bare.replace(/\./g, "\\.")}(?!\\.?\\d)`).test(s.replace(/,(?=\d{3})/g, "")))) || "";
+  return { id: q.id, text, what: q.name ?? "", from: sentence || "Not found in your files. Check it.", ...(sentence ? { quoted: true } : { lost: true }), said };
+}
+
+/* ---------------- Pick something out ---------------- */
+
+/** The rows, lines or shares that can be drawn darker, by name: none on a graph with one line or one group. */
+export function pickable(r: Recipe, rows: PlotData | undefined = rowsOf(r)): string[] {
+  const c = colOf(rows, r.by ?? (r.form === "shares" ? r.x : undefined));
+  const used = new Set(c?.v ?? []), names = (c?.levels ?? []).filter((_, i) => used.has(i));
+  return names.length > 1 && names.length <= 60 ? names : [];
+}
+/** What is drawn darker now. */
+export function pickedNow(r: Recipe, rows: PlotData | undefined = rowsOf(r)): string[] {
+  if (r.strongs?.length) return r.strongs;
+  if (r.strong !== undefined) return r.strong ? [r.strong] : [];
+  if (!rows || r.form === "few") return [];
+  const col = r.by ?? r.x, where = r.facts.find((f) => f.id === r.mark)?.where, on = conditions(where, rows.cols.map((c) => c.name))?.find((q) => q.col === col && q.op === "=");
+  return on ? pickable(r, rows).filter((n) => n.toLowerCase() === on.value.toLowerCase()) : [];
+}
+/** The graph with these drawn darker: none, one or two. */
+export function pickOut(r: Recipe, names: readonly string[]): Recipe {
+  const rest = lessOf(r, ["strong", "strongs"]);
+  return names.length > 1 ? { ...rest, strongs: names.slice(0, 2) } : { ...rest, strong: names[0] ?? "" };
+}
+
+/* ---------------- Another graph of the same rows ---------------- */
+
+export type Other = { id: string; name: string; recipe: Recipe };
+const LOOK: Record<string, string> = { names: "A dot for each", pair: "Two dots joined", run: "A line", points: "One against the other", marks: "Every reading", time: "A line", cloud: "One against the other", calendar: "By date", shares: "Shares", spreads: "Spread", nothing: "No difference", tail: "The extremes", dated: "Along a time line", few: "A few numbers" };
+export const lookName = (r: Recipe): string => LOOK[r.small ?? r.form]!;
+
+/** The other ways these same columns can be drawn. Each has been through the check, and none asks anything of a model. */
+export function otherGraphs(s: GraphSection, rows: PlotData | undefined = rowsOf(s.recipe)): Other[] {
+  const r = s.recipe;
+  if (!r || !rows || r.form === "few" || r.form === "dated") return [];
+  const rest = lessOf(r, ["small", "x", "by", "guide", "log", "flip", "window", "clamp", "steps"]);
+  const c = (n?: string) => colOf(rows, n), key = r.by ?? (c(r.x)?.levels || c(r.x)?.type === "date" ? r.x : undefined), across = r.x && r.x !== key ? r.x : undefined;
+  const ys = r.y.filter((y) => c(y) && !c(y)!.levels), tries: Partial<Recipe>[] = [];
+  const once = !!key && new Set(c(key)?.v).size === rows.rows;
+  if (r.small || once) {
+    const inOrder = c(key)?.type === "date" || c(key)?.type === "order" || !!c(key)?.levels?.every((l) => /\d/.test(l));
+    if (ys.length === 1 && key && once) tries.push({ form: "marks", small: "names", by: key, y: ys }, ...(inOrder ? [{ form: "time" as const, small: "run" as const, x: key, y: ys }] : []));
+    if (ys.length === 2 && key && once) tries.push({ form: "marks", small: "pair", by: key, y: ys }, { form: "cloud", small: "points", by: key, x: ys[0], y: [ys[1]!] }, ...(inOrder ? [{ form: "time" as const, small: "run" as const, x: key, y: ys }] : []));
+    if (r.small === "points" && key && c(r.x)?.unit === c(ys[0])?.unit) tries.push({ form: "marks", small: "pair", by: key, y: [r.x!, ys[0]!] });
+  } else {
+    const by = r.by ? { by: r.by } : {};
+    if (ys.length === 1) tries.push({ form: "marks", y: ys, ...by }, { form: "spreads", y: ys, ...by }, { form: "tail", y: ys, ...by });
+    if (ys.length === 1 && across) tries.push({ form: "cloud", x: across, y: ys, ...by }, { form: "time", x: across, y: ys, ...by });
+  }
+  const now = lookName(r), seen = new Set([now]), out: Other[] = [];
+  for (const t of tries) {
+    const name = LOOK[t.small ?? t.form!]!;
+    if (seen.has(name)) continue;
+    // As it stands, then without what belonged to the graph it was: a note's place, a line of averages, a picked-out row the other can't show.
+    for (const drop of [[], ["noteOn"], ["noteOn", "strong", "strongs"]] as const) {
+      const recipe = lessOf({ ...rest, ...t, origin: "person" }, drop);
+      if (!remade(s, recipe, rows).ok) continue;
+      seen.add(name);
+      out.push({ id: `${t.form}-${t.small ?? ""}`, name, recipe });
+      break;
+    }
+  }
+  return out;
+}
+
+/* ---------------- The axes ---------------- */
+
+export type Axis = { col: string; label: string; name: string };
+/** The names a person can change: what runs across, what is measured, and what the rows are called. */
+export function axesOf(r: Recipe): Axis[] {
+  if (r.form === "few") return [];
+  const say = (n: string | undefined, label: string) => (n ? [{ col: n, label, name: nameOf(r, n) }] : []);
+  return [...say(r.x, "Across"), ...r.y.flatMap((y, i) => say(y, r.y.length > 1 ? `Measured ${i + 1}` : "Measured")), ...say(r.by, "Rows")].filter((a, i, all) => all.findIndex((b) => b.col === a.col) === i);
+}
+/** An empty name goes back to the heading in the file. */
+export const renamed = (r: Recipe, col: string, name: string): Recipe => ({ ...r, names: { ...r.names, [col]: name.trim() || col } });
+
+/* ---------------- The rows ---------------- */
+
+/** A cell as the person reads and types it: a number with its decimals, a group's name, a day. "" for a gap. */
+export function cellText(c: PlotColumn | undefined, i: number): string {
+  if (!c) return "";
+  if (!c.v) return c.text?.[i] ?? "";
+  const v = c.v[i];
+  if (v === null || v === undefined) return "";
+  if (c.levels) return c.levels[v] ?? "";
+  if (c.type === "date") return new Date(v * 864e5).toISOString().slice(0, v % 1 ? 16 : 10).replace("T", " ");
+  return (v / 10 ** (c.dp ?? 0)).toFixed(c.dp ?? 0);
+}
+/** A typed number, or null when it isn't one. */
+export function typedNumber(t: string): number | null {
+  const s = t.trim().replace(/\u2212/g, "-").replace(/,(?=\d{3}(?:\D|$))/g, "").replace(/^([-+]?)[£$€]/, "$1").replace(/\s*%$/, "");
+  return /^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : null;
+}
+
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** The recipe with one name changed wherever it points at a row by it. */
+function pointed(r: Recipe, col: string, was: string, now: string): Recipe {
+  const at = new RegExp(`(${escaped(col)} (?:=|!=) )${escaped(was)}(?=$| and )`, "gi"), where = <T extends string | undefined>(w: T) => (w ? (w.replace(at, (_m, a: string) => a + now) as T) : w);
+  const one = (s: string) => (s.toLowerCase() === was.toLowerCase() ? now : s);
+  return {
+    ...r,
+    facts: r.facts.map((f) => (f.where ? { ...f, where: where(f.where) } : f)),
+    ...(r.noteOn ? { noteOn: r.noteOn.toLowerCase() === was.toLowerCase() ? now : where(r.noteOn) } : {}),
+    ...(r.strong ? { strong: one(r.strong) } : {}),
+    ...(r.strongs ? { strongs: r.strongs.map(one) } : {}),
+    ...(r.guide?.where ? { guide: { ...r.guide, where: where(r.guide.where) } } : {}),
+  };
+}
+
+export type Edited = { ok: true; recipe: Recipe; rows: PlotData } | { ok: false; why: string };
+const swapAt = <T,>(a: readonly T[], i: number, v: T): T[] => a.map((q, k) => (k === i ? v : q));
+
+/** One cell changed. A number may bring more decimals than its column has. A name of a row that is alone in its group is the group's new name. */
+export function withCell(r: Recipe, rows: PlotData, col: string, i: number, text: string): Edited {
+  const c = colOf(rows, col), t = text.trim();
+  if (!c) return { ok: false, why: "That column isn't there." };
+  const put = (next: PlotColumn): PlotData => ({ ...rows, cols: rows.cols.map((q) => (q.name === col ? next : q)) });
+  if (!c.v) return { ok: true, recipe: r, rows: put({ ...c, text: swapAt(c.text ?? [], i, t.slice(0, 40)) }) };
+  if (!t) return c.levels ? { ok: false, why: "A row needs its name." } : { ok: true, recipe: r, rows: put({ ...c, v: swapAt(c.v, i, null), ...(c.say ? { say: swapAt(c.say, i, "") } : {}) }) };
+  if (c.levels) {
+    const old = c.v[i], k = c.levels.findIndex((l) => l.toLowerCase() === t.toLowerCase()), alone = old !== null && old !== undefined && c.v.filter((v) => v === old).length === 1;
+    if (t.length > PLOT_LIMITS.nameChars) return { ok: false, why: "That name is too long." };
+    if (k >= 0 && k !== old) return alone && r.small ? { ok: false, why: `There's a row called ${c.levels[k]} already.` } : { ok: true, recipe: r, rows: tidy(put({ ...c, v: swapAt(c.v, i, k) })) };
+    if (alone || k === old) return { ok: true, recipe: pointed(r, col, c.levels[old!]!, t), rows: put({ ...c, levels: swapAt(c.levels, old!, t) }) };
+    return { ok: true, recipe: r, rows: tidy(put({ ...c, levels: [...c.levels, t], v: swapAt(c.v, i, c.levels.length), at: undefined })) };
+  }
+  const say = c.say ? { say: swapAt(c.say, i, "") } : {};
+  if (c.type === "date") {
+    const day = /^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?$/.test(t) ? Date.parse(`${t.replace(" ", "T")}${t.length > 10 ? ":00Z" : ""}`) / 864e5 : NaN;
+    return Number.isFinite(day) ? { ok: true, recipe: r, rows: put({ ...c, v: swapAt(c.v, i, day), ...say }) } : { ok: false, why: "Type a date as 2026-03-31." };
+  }
+  const n = typedNumber(t);
+  if (n === null) return { ok: false, why: "Type a number." };
+  const dp = Math.min(10, Math.max(c.dp ?? 0, /\.(\d+)/.exec(t)?.[1]!.length ?? 0)), up = 10 ** (dp - (c.dp ?? 0));
+  const v = swapAt(c.v.map((q) => (q === null ? null : Math.round(q * up))), i, Math.round(n * 10 ** dp));
+  return v.some((q) => q !== null && !Number.isSafeInteger(q)) ? { ok: false, why: "That number is too large." } : { ok: true, recipe: r, rows: put({ ...c, dp, v, ...say }) };
+}
+/** Names no row has are let go, unless they stand at places of their own along the axis. */
+function tidy(d: PlotData): PlotData {
+  return {
+    ...d,
+    cols: d.cols.map((c) => {
+      if (!c.levels || !c.v || c.at) return c;
+      const used = c.levels.map((_, k) => c.v!.includes(k));
+      if (used.every(Boolean)) return c;
+      const to = c.levels.map((_, k) => used.slice(0, k).filter(Boolean).length);
+      return { ...c, levels: c.levels.filter((_, k) => used[k]), v: c.v.map((v) => (v === null ? null : to[v]!)) };
+    }),
+  };
+}
+export const withoutRow = (rows: PlotData, i: number): PlotData => {
+  const cut = <T,>(a?: T[]) => a?.filter((_, k) => k !== i);
+  return tidy({ rows: rows.rows - 1, cols: rows.cols.map((c) => ({ ...c, ...(c.v ? { v: cut(c.v) } : {}), ...(c.text ? { text: cut(c.text) } : {}), ...(c.say ? { say: cut(c.say) } : {}) })) });
+};
+/** One more row at the end, as the last one reads, so there is something to type over. A row that has a name of its own gets a new one. */
+export function withRow(r: Recipe, rows: PlotData): PlotData {
+  const last = rows.rows - 1;
+  return {
+    rows: rows.rows + 1,
+    cols: rows.cols.map((c) => {
+      const more = { ...(c.text ? { text: [...c.text, ""] } : {}), ...(c.say ? { say: [...c.say, ""] } : {}) };
+      if (!c.v) return { ...c, ...more };
+      if (c.levels && new Set(c.v).size === c.v.length) {
+        let n = c.levels.length + 1;
+        while (c.levels.some((l) => l.toLowerCase() === `row ${n}`)) n++;
+        return { ...c, ...more, levels: [...c.levels, `Row ${n}`], v: [...c.v, c.levels.length], at: undefined };
+      }
+      return { ...c, ...more, v: [...c.v, c.levels || c.name === r.x || c.type === "date" ? c.v[last]! : r.y.includes(c.name) ? c.v[last]! : null] };
+    }),
+  };
+}
+
+const PLACES = (t: string) => /\.(\d+)/.exec(t)?.[1]!.length ?? 0;
+/** The ways a number can have been counted from its rows, so the way that gave the old one gives the new one. */
+function waysOf(f: Fact, r: Recipe): ((d: PlotData) => { value: number; of?: number } | null)[] {
+  const on = (d: PlotData, where = f.where) => match(d, where)?.flatMap((k, i) => (k ? [i] : [])) ?? [];
+  const values = (d: PlotData) => { const c = colOf(d, f.cols[0]); return c?.v && !c.levels ? on(d).flatMap((i) => (c.v![i] === null ? [] : [c.v![i]! / (c.type === "date" ? 1 : 10 ** (c.dp ?? 0))])) : []; };
+  const sum = (d: PlotData, n: string | undefined, is: number[]) => { const c = colOf(d, n); return c?.v ? is.reduce((a, i) => a + (c.v![i] ?? 0), 0) / 10 ** (c.dp ?? 0) : NaN; };
+  switch (f.kind) {
+    case "mean":
+    case "median":
+    case "min":
+    case "max":
+    case "p95": {
+      const k = f.kind;
+      return [(d) => { const s = stats(values(d)); return s && { value: s[k] }; }];
+    }
+    case "rows":
+      return [(d) => ({ value: d.rows })];
+    case "count":
+      return [(d) => ({ value: on(d).length, of: d.rows }), (d) => ({ value: sum(d, f.cols[0], on(d)) }), ...partly(f, on, false)];
+    case "share":
+      return [(d) => { const a = sum(d, r.y[0], on(d)), b = sum(d, r.y[1], on(d)); return b ? { value: (100 * a) / b, of: b } : null; }, ...partly(f, on, true)];
+    case "change":
+      return [(d) => { const x = colOf(d, r.x), v = colOf(d, f.cols[0]); if (!x?.v || !v?.v) return null; const is = on(d).filter((i) => x.v![i] !== null && v.v![i] !== null).sort((a, b) => x.v![a]! - x.v![b]!); return is.length > 1 ? { value: (v.v[is.at(-1)!]! - v.v[is[0]!]!) / 10 ** (v.dp ?? 0) } : null; }];
+    default:
+      return [];
+  }
+}
+/** Out of the rows that are left when one of its conditions is let go. */
+const partly = (f: Fact, on: (d: PlotData, where?: string) => number[], pct: boolean) =>
+  (f.where ?? "").split(" and ").map((_, k, all) => (d: PlotData) => {
+    const of = on(d, all.filter((_q, i) => i !== k).join(" and ")).length, n = on(d).length;
+    return of ? { value: pct ? (100 * n) / of : n, of } : null;
+  });
+const near = (a: number, b: number, t: string) => Math.abs(a - b) <= 10 ** -PLACES(t) * 0.51 + 1e-9 * Math.abs(b);
+
+/** The same words with another number in them, to as many places. */
+const retold = (t: string, v: number) => t.replace(/[-\u2212]?\d[\d,]*(?:\.\d+)?/, number(/[-\u2212]\d/.test(t) ? v : Math.abs(v), PLACES(t)));
+
+/** A length of time as the text beside it is written: "13:08", "07:13.8". */
+function clock(v: number, like: string): string {
+  const m = /^(\d+):\d\d(\.\d+)?$/.exec(like), places = m?.[2] ? m[2].length - 1 : 0;
+  if (!m || v < 0) return "";
+  const small = Math.round(v * 60 * 10 ** places) / 10 ** places, big = Math.floor(small / 60 + 1e-9);
+  return `${String(big).padStart(m[1]!.startsWith("0") ? m[1]!.length : 1, "0")}:${Math.max(0, small - big * 60).toFixed(places).padStart(places ? 3 + places : 2, "0")}`;
+}
+
+/**
+ * The recipe with its numbers worked out again from changed rows. Each is counted the way that gave the old number from
+ * the old rows. A number of the write-up's that the rows used to bear out stays as it was written, and the words now
+ * say the one the rows give. What can't be counted again is left, and the check says so.
+ */
+export function refigured(r: Recipe, was: PlotData, now: PlotData): Recipe {
+  // What the rows gave before and give now, unrounded, for the numbers counted straight from them.
+  const exact = new Map<string, [number, number]>();
+  const base = r.facts.map((f): Fact => {
+    if (f.kind === "value" || f.parts?.length || (f.kind === "share" && r.form === "shares" && r.y.length > 1)) return f;
+    const way = waysOf(f, r).find((w) => { const v = w(was); return v && near(v.value, f.value, f.text) && (f.of === undefined || v.of === undefined || v.of === f.of); }), v = way?.(now), before = way?.(was);
+    if (v && before) exact.set(f.id, [before.value, v.value]);
+    if (!v || !before || !Number.isFinite(v.value) || (Math.abs(v.value - before.value) < 1e-12 && (f.of === undefined || v.of === undefined || v.of === f.of))) return f;
+    const c = colOf(now, f.cols[0]), again = (t: string) => retold(t, v.value);
+    if (/\d:\d/.test(f.text)) return { ...f, value: v.value, ...(clock(before.value, f.text) === f.text ? { text: clock(v.value, f.text) } : {}), ...(f.say ? { say: f.say.replace(/\d+ min \d+ s/, clock(v.value, "0:00").replace(/(\d+):0?(\d+)/, "$1 min $2 s")) } : {}) };
+    if (c?.type === "date" && (f.kind === "min" || f.kind === "max")) return { ...f, value: v.value, text: date(v.value, "day") };
+    return { ...f, value: v.value, text: again(f.text), ...(f.say ? { say: again(f.say) } : {}), ...(f.of !== undefined && v.of !== undefined ? { of: v.of } : {}) };
+  });
+  const counted = recounted({ recipe: { ...r, facts: base }, data: now }).recipe;
+  // A difference is taken the way round it was: "14 ms slower" counts from the same end whatever the cells say.
+  const next = { ...counted, facts: counted.facts.map((f, i): Fact => {
+    const old = r.facts[i]!, [a, b] = f.kind === "diff" && f.parts?.length === 2 ? f.parts.map((id) => exact.get(id)) : [];
+    if (!a || !b || f.value === old.value) return f;
+    const value = (Math.sign(a[0] - b[0]) === Math.sign(old.value) ? 1 : -1) * (a[1] - b[1]);
+    return { ...f, value, text: retold(old.text, value), ...(old.say ? { say: retold(old.say, value) } : {}) };
+  }) };
+  const moved = new Map<string, string>(), facts = next.facts.map((f, i) => {
+    const old = r.facts[i]!;
+    if (f.agrees === undefined || (f.text === old.text && f.value === old.value)) return f;
+    moved.set(f.agrees, f.id);
+    const { agrees: _a, ...rest } = f;
+    void _a;
+    return rest;
+  });
+  const words = (t: string) => t.replace(/\{(S\d+)\}/g, (m, id: string) => (moved.has(id) ? `{${moved.get(id)}}` : m));
+  return { ...next, facts, title: words(next.title), ...(next.note ? { note: words(next.note) } : {}), ...(next.mark && moved.has(next.mark) ? { mark: moved.get(next.mark) } : {}) };
+}
+
+/** Whether the rows can be edited here: they are in the project, there are few enough, and none was left out of the drawing. */
+export const canEditRows = (r?: Recipe): boolean => !!rowsOf(r) && rowsOf(r)!.rows <= PLOT_LIMITS.inlineRows && !(r!.thin && r!.thin.of > r!.thin.shown);
+
+/** The section with its rows changed: every number that depends on them is worked out again. */
+export function withRows(s: GraphSection, recipe: Recipe, now: PlotData): Made {
+  const was = rowsOf(s.recipe);
+  if (!was || now.rows < 1) return { ok: false, why: "A graph needs at least one row." };
+  const next = refigured(recipe, was, now), thin = next.thin ? { thin: { ...next.thin, shown: now.rows, of: now.rows } } : {};
+  return remade(s, { ...next, ...thin, data: { in: now } }, now);
+}

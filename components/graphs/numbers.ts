@@ -1,5 +1,5 @@
 import { sizeOf } from "@/lib/graphs/recheck";
-import type { Fact } from "@/lib/graphs/recipe";
+import type { Fact, Recipe } from "@/lib/graphs/recipe";
 import { rowsOf, type Checked } from "./draw";
 import { shareCells } from "./draw/parts";
 import { mean, median } from "./draw/scale";
@@ -39,9 +39,9 @@ const low = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0]!.toLowerCase() + s.slic
 
 /** Where the readings behind the graph were: "Time for 10 swings and pendulum length come from pendulum_runs.csv." */
 function source(r: Recipe, cols: string[]): string {
-  const { kind, file, part } = r.from, names = [...new Set(cols)].map((c, i) => (i ? low(c) : c));
+  const { kind, file, part } = r.from, names = [...new Set(cols.map((c) => c.replace(/ \((?:average|median) [^)]*\)$/, "")))].map((c, i) => (i ? low(c) : c));
   if (kind === "typed" || (!file && !part) || !names.length) return "These numbers are in the write-up.";
-  const at = [part && kind === "sheet" ? `the ${part} ${/ and |, /.test(part) ? "sheets" : "sheet"}` : (part ?? ""), file].filter(Boolean).join(" of ");
+  const sheets = part?.split(/ and |, /) ?? [], at = [part && kind === "sheet" ? `the ${sheets.length > 1 ? "sheets" : "sheet"} ${sheets.map((s) => `“${s}”`).join(" and ")}` : part, file].filter(Boolean).join(" of ");
   return `${cap(names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!)} ${names.length > 1 ? "come" : "comes"} from ${at}.`;
 }
 
@@ -139,5 +139,5 @@ export function numbers(g: Checked): string {
     ...rows.map((q) => `<tr><th scope="row">${esc(cap(q[0]!))}</th>${q.slice(1).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`),
     ...[...stated, ...facts].map(([a, b, c]) => `<tr><th scope="row">${esc(cap(a!))}</th><td${wide > 1 ? ` colspan="${wide}"` : ""}>${esc(b!)}</td><td${all - wide > 1 ? ` colspan="${all - wide}"` : ""}>${esc(c!)}</td></tr>`),
   ];
-  return `<table><caption>${esc(G.words(r.title))}</caption><thead><tr>${heads.map((h) => `<th scope="col">${esc(cap(h))}</th>`).join("")}</tr></thead><tbody>${lines.slice(0, MOST).join("")}</tbody></table>${lines.length > MOST ? `<p>The first ${MOST} of ${lines.length} rows.</p>` : ""}<p>${esc(source(r, [...(r.x && !G.col(r.x)?.levels ? [r.x] : []), ...measured].map(short)))}</p>`;
+  return `<table><caption>${esc(G.words(r.title))}</caption><thead><tr>${heads.map((h) => `<th scope="col">${esc(cap(h))}</th>`).join("")}</tr></thead><tbody>${lines.slice(0, MOST).join("")}</tbody></table>${lines.length > MOST ? `<p>The first ${MOST} of ${lines.length} rows.</p>` : ""}<p>${esc(source(r, [...(r.x && !G.col(r.x)?.levels ? [r.x] : []), ...(measured.length ? measured : r.y)].map(short)))}</p>`;
 }

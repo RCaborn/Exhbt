@@ -1,7 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { PlotData } from "@/lib/graphs/recipe";
 import type { Checked } from "./draw";
+
+/** A graph's rows from the project's own file. */
+const rowsAt = async (url: string): Promise<PlotData> => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+};
+/** Does to the script's drawing what a hand did to the server's, on the plot it was over: what it touched has gone from the page by now. A finger's press comes back as a touch that moved, because the press itself is over. */
+const answer = (e: Event, plot?: HTMLElement) => {
+  if (e instanceof KeyboardEvent) plot?.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, shiftKey: e.shiftKey, bubbles: true, cancelable: true }));
+  else if (e instanceof PointerEvent) plot?.dispatchEvent(new PointerEvent("pointermove", { clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType, pointerId: e.pointerId, buttons: e.pointerType === "mouse" ? 0 : 1, bubbles: true }));
+};
 
 /**
  * Loads the script that lets a graph be touched (draw/feel.ts) once the graph is within a screen of the
@@ -12,8 +25,12 @@ import type { Checked } from "./draw";
  * width. In view it keeps to the width on show, and headroom it adds or drops comes out of the gap over the
  * plot. Where that gap is too small, the server's drawing goes back. Either way the exact width waits until the
  * graph is below the window or the window changes size.
+ *
+ * A graph with too many rows to go in the page has `rowsUrl` instead: the script and the rows are fetched the first time a
+ * reader touches it, and what the hand did last is then answered. With `rowsUrl` null there is nowhere to fetch them, so
+ * the graph stays a picture with its numbers under it.
  */
-export function GraphFeel({ graph, children }: { graph: Checked; children: ReactNode }) {
+export function GraphFeel({ graph, rowsUrl, children }: { graph: Checked; rowsUrl?: string | null; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
 
@@ -21,12 +38,13 @@ export function GraphFeel({ graph, children }: { graph: Checked; children: React
     const el = box.current!, sent = el.firstElementChild!;
     let stop: (() => void) | undefined, busy = false, gone = false;
     setReady(true);
+    if (rowsUrl === null) return;
 
     const plots = () => [...sent.querySelectorAll<HTMLElement>(".gx-plot")], below = () => el.getBoundingClientRect().top >= innerHeight;
     const start = async (moving = false) => {
       if (busy) return;
       busy = true;
-      const [{ feel }] = await Promise.all([import("./draw/feel"), document.fonts.ready]);
+      const [{ feel }, rows] = await Promise.all([import("./draw/feel"), rowsUrl && rowsAt(rowsUrl), document.fonts.ready]);
       busy = false;
       if (gone) return;
       const said = el.querySelector("[data-said]"), words = said?.innerHTML ?? "", html = sent.innerHTML, was = plots().map((p) => p.offsetHeight), pin = !moving && !below();
@@ -35,7 +53,7 @@ export function GraphFeel({ graph, children }: { graph: Checked; children: React
         if (shown) p.style.width = `${Math.min(shown.viewBox.baseVal.width, p.clientWidth)}px`;
       }
       sent.querySelector("[data-held]")?.remove();
-      stop = feel(el, graph);
+      stop = feel(el, rows ? { ...graph, data: rows } : graph);
       if (!pin) return;
       const gaps = plots().map((p, i) => parseFloat(getComputedStyle(p).marginTop) - (p.offsetHeight - was[i]!));
       if (gaps.every((g) => g >= 0)) return plots().forEach((p, i) => (p.style.marginTop = `${gaps[i]}px`));
@@ -52,7 +70,18 @@ export function GraphFeel({ graph, children }: { graph: Checked; children: React
       else if (reached) quietly(moving);
     };
 
-    let reached = false;
+    let reached = false, last: Event | undefined, on = -1;
+    const HANDS = ["pointerover", "pointerdown", "keydown"] as const;
+    const touched = (e: Event) => {
+      const plot = (e.target as Element).closest<HTMLElement>(".gx-plot");
+      if (!plot) return;
+      [last, on] = [e, plots().indexOf(plot)];
+      reached = true;
+      start().then(() => stop && last && (hands(false), answer(last, plots()[on]), (last = undefined)), () => (busy = false));
+    };
+    const hands = (on: boolean) => HANDS.forEach((n) => (on ? el.addEventListener(n, touched) : el.removeEventListener(n, touched)));
+    if (rowsUrl) hands(true);
+
     const near = new IntersectionObserver(
       (seen) => {
         if (!seen.some((s) => s.isIntersecting)) return;
@@ -62,7 +91,7 @@ export function GraphFeel({ graph, children }: { graph: Checked; children: React
       },
       { rootMargin: "100% 0px" },
     );
-    near.observe(el);
+    if (!rowsUrl) near.observe(el);
     const away = new IntersectionObserver(() => {
       if (below()) settle();
     });
@@ -75,12 +104,13 @@ export function GraphFeel({ graph, children }: { graph: Checked; children: React
     addEventListener("resize", size);
     return () => {
       gone = true;
+      hands(false);
       near.disconnect();
       away.disconnect();
       removeEventListener("resize", size);
       stop?.();
     };
-  }, [graph]);
+  }, [graph, rowsUrl]);
 
   const see = (e: React.MouseEvent) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>(".graph-see"), table = b?.nextElementSibling;

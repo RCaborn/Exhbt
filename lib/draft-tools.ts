@@ -105,3 +105,11 @@ export async function loadAiVersion(userId: string, exhbtId: string): Promise<Ai
   const raw = f ? await getObject(f) : null;
   return { ...readAiVersion(raw), ...(f && (raw === null || !isJsonObject(raw)) ? { unread: true as const } : {}) };
 }
+
+/** Keeps what to ask the person when no graph could be drawn (decision 0046). False when there is no AI version to keep it with, or it can't be read just now. */
+export async function keepGraphQuestion(userId: string, exhbtId: string, graphQuestion: string): Promise<boolean> {
+  const { unread, ...kept } = await loadAiVersion(userId, exhbtId);
+  if (unread || !(await find(userId, exhbtId, AI_NAME))) return false;
+  await saveAiVersion(userId, exhbtId, { ...kept, graphQuestion });
+  return true;
+}

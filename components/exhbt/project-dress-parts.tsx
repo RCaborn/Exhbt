@@ -1,6 +1,8 @@
 import { ThemedChart } from "@/components/charts/themed/ThemedChart";
 import type { ProjectDress } from "@/components/portfolio/page-ctx";
+import type { ReactNode } from "react";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
+import type { Chart } from "@/lib/exhbt/charts";
 import { shownSections } from "@/lib/exhbt/formats";
 import { countedBy, resultOf } from "@/lib/figures";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
@@ -12,7 +14,7 @@ import { projectSheet } from "./project-sheet";
  * drawn as it always was. A page drawn on the server takes these through project-dress.tsx, and an editor, which draws in
  * the browser, through project-dress-lazy.tsx.
  */
-export function dressParts(theme: PortfolioTheme): Required<Pick<ProjectDress, "sheet" | "chart" | "result">> | undefined {
+export function dressParts(theme: PortfolioTheme): Required<Pick<ProjectDress, "sheet" | "result">> & { chart: (data: Chart) => ReactNode } | undefined {
   const css = projectSheet(theme);
   if (css === null) return undefined;
   return {
