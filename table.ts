@@ -7,6 +7,7 @@ import { timesIn } from "./when";
 import { namesColumn } from "./reader";
 import { readKeys } from "./key";
 import type { Cut } from "./splits";
+import { holdsEnds } from "./forms/two-ends";
 
 /** A table with its columns typed, its gaps found and the odd cells put right, each with a note saying so. */
 export type Col = {
@@ -96,7 +97,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   // "All 8 visits / species" is "species" in a sentence, when no other column ends the same way.
   const last = (c: Col) => c.name.split(" / ").pop()!;
   for (const c of cols) if (c.name.includes(" / ") && last(c).length >= 4 && cols.filter((q) => last(q).toLowerCase() === last(c).toLowerCase()).length === 1) c.say = plainName(last(c));
-  if (!cols.some((c) => c.num || c.type === "date" || c.type === "group")) return null;
+  if (!cols.some((c) => c.num || c.type === "date" || c.type === "group") && !holdsEnds(cols)) return null;
   readKeys(t, [raw.caption ?? "", ...(raw.over ?? []), ...alone.map((r) => r.find((c) => c.trim()) ?? "")], said);
   fillFromPartner(t);
   orphanUnits(t);

@@ -22,7 +22,7 @@ export async function readAll(files: InFile[]): Promise<Material> {
   const raw = read.flatMap((r) => r.tables).map(gather).sort((a, b) => Number(a.from.kind === "doc-table") - Number(b.from.kind === "doc-table")), said = statedNumbers(all, raw.map((r) => mark(r, all))), tables: Table[] = [], from = new Map<Table, RawTable>();
   for (const r of raw) { if (tables.length >= READ_LIMITS.tables - 2) break; const t = toTable(r, `T${tables.length + 1}`, all); if (t) { tables.push(t); from.set(t, r); } }
   for (const t of tables) { giveUnits(t, from.get(t)!, said, all, (c, i) => keySaid(t, c, i)); finished(t, all); }
-  const kept = new Set(from.values()), unread = raw.filter((r) => !kept.has(r) && holdsTimes(r)).slice(0, 6);
+  const kept = new Set([...from].flatMap(([t, r]) => (t.cols.some((c) => c.num || c.lv) ? [r] : []))), unread = raw.filter((r) => !kept.has(r) && holdsTimes(r)).slice(0, 6);
   const refs = read.flatMap((r) => references(r.text)), data = tables.some((t) => t.from.kind !== "doc-table" || t.n >= 10);
   // Dates in the prose make a graph when there is nothing measured to draw.
   const w = derive(tables, all, said, data ? [] : refs, data ? [] : events(all));
