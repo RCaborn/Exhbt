@@ -37,7 +37,9 @@ const toHeading = async (page: Page, name = "Alex McNeil") => {
 };
 const toStudying = async (page: Page) => {
   await toHeading(page);
-  await page.getByRole("radio", { name: "Data", exact: true }).check({ force: true });
+  // The sheet is still on its way to its new size, so the press waits for the choice to stand still.
+  await page.locator("[data-choice=heading-data]").click();
+  await expect(page.getByRole("radio", { name: "Data", exact: true })).toBeChecked();
   await go(page).click();
   await expect(heading(page, "What are you studying?")).toBeVisible();
 };
