@@ -178,11 +178,11 @@ function RightOrNot({ section, waiting, list, onRight }: { section: GraphSection
       {shown.length > 0 && (
         <ul className="xe-graph-list">
           {shown.map((q) => (
-            <li key={q.id} data-lost={q.lost ? "" : undefined}>
+            <li key={q.id} data-lost={q.lost && waiting ? "" : undefined}>
               <b>{q.text}</b>
               <span>
                 {q.what && <span className="xe-graph-what">{q.what}</span>}
-                {q.from && <span className="xe-graph-from">{q.quoted ? <q>{q.from}</q> : q.from}</span>}
+                {q.from && <span className="xe-graph-from">{q.quoted ? <q>{q.from}</q> : q.lost && !waiting ? "You said this is right." : q.from}</span>}
               </span>
             </li>
           ))}
@@ -193,7 +193,7 @@ function RightOrNot({ section, waiting, list, onRight }: { section: GraphSection
           {`Show all ${list.length}`}
         </Button>
       )}
-      {waiting && !!ask?.marked.length && <p className="xe-graph-marked">Check these words: {ask.marked.join("; ")}.</p>}
+      {waiting && !!ask?.marked.length && <p className="xe-graph-marked">Check these words: {ask.marked.filter((w, i, all) => !all.some((o, j) => j !== i && o.includes(w) && (o !== w || j < i))).map((w) => `“${w}”`).join(", ")}.</p>}
       {waiting ? (
         <div>
           <Button

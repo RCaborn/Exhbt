@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { ExhbtDoc, SectionOf } from "../lib/exhbt/blocks";
+import { NEW_THEMES } from "../lib/every-theme";
 import { DRAFT_WITH_AI } from "./add-exhbt";
 import { buildAhead, NO_ONES_ID, uniqueEmail } from "./helpers";
 import { waitForSaved } from "./editor";
@@ -129,8 +130,8 @@ test("the lab draws every sample in every theme, on a laptop and a phone", async
   test.setTimeout(240_000);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const theme of [null, "plate"]) {
-      await page.goto(`/lab/design/graphs${theme ? `?theme=${theme}` : ""}`);
+    for (const { id: theme } of NEW_THEMES) {
+      await page.goto(`/lab/design/graphs?theme=${theme}`);
       await expect(page.locator("[data-graphs-lab] .graph")).toHaveCount(20);
       await expect(page.getByText("This one can’t be drawn.")).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} ${theme}`).toBeLessThanOrEqual(0);

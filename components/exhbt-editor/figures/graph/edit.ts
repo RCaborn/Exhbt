@@ -133,12 +133,12 @@ export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quot
         if (!c || !v || c.levels) continue;
         const keys = [r.by, r.x].filter((k): k is string => !!k && k !== y), where = keys.map((k) => `${k} = ${cellText(colOf(rows, k), i)}`).join(" and ");
         if (out.some((q) => { const f = facts.get(q.id); return f?.kind === "value" && f.cols[0] === y && match(rows, f.where)?.[i]; }) || cells.has(`${y} ${where}`)) continue;
-        out.push({ id: `${y}:${i}`, text: withUnit(c.say?.[i]?.trim() || v, c.unit), what: nameOf(r, y), from: `${place}, row ${keys.map((k) => cellText(colOf(rows, k), i)).filter(Boolean).join(", ") || i + 1}`, said: false });
+        out.push({ id: `${y}:${i}`, text: withUnit(c.say?.[i]?.trim() || (c.v && c.type !== "date" ? number(Number(v), c.dp ?? 0) : v), c.unit), what: nameOf(r, y), from: `${place}, row ${keys.map((k) => cellText(colOf(rows, k), i)).filter(Boolean).join(", ") || i + 1}`, said: false });
       }
   return out;
 }
 function fromWords(q: Stated, text: string, said: boolean, quotes: readonly string[]): Stand {
-  const bare = q.text.replace(/[^\d.]/g, ""), sentence = q.quote.trim() || (bare && quotes.find((s) => new RegExp(`(?<![\\d.])${bare.replace(/\./g, "\\.")}(?!\\.?\\d)`).test(s.replace(/,(?=\d{3})/g, "")))) || "";
+  const bare = q.text.replace(/[^\d.]/g, ""), sentence = q.quote.replace(/^\s*(?:[-*\u2022]\s+)?/, "").trim() || (bare && quotes.find((s) => new RegExp(`(?<![\\d.])${bare.replace(/\./g, "\\.")}(?!\\.?\\d)`).test(s.replace(/,(?=\d{3})/g, "")))) || "";
   return { id: q.id, text, what: q.name ?? "", from: sentence || "Not found in your files. Check it.", ...(sentence ? { quoted: true } : { lost: true }), said };
 }
 

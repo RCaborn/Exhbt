@@ -64,7 +64,7 @@ test.describe("a graph from a person's own rows", () => {
         await page.goto(at.page(key), { waitUntil: "commit" });
         await main(page).waitFor();
         await page.evaluate(() => document.fonts.ready);
-        const foot = () => page.evaluate(() => Math.round(document.querySelector("#site-footer,footer")!.getBoundingClientRect().top + scrollY));
+        const foot = () => page.evaluate(() => document.documentElement.scrollHeight);
         const before = await foot();
         await main(page).scrollIntoViewIfNeeded();
         await expect(page.locator(".graph .gx-tip")).toBeAttached();

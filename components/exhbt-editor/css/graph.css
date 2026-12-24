@@ -29,12 +29,15 @@
 
   /* ---------- Each number beside the place it was copied from ---------- */
   .xe-graph-list {
+    display: grid;
+    grid-template-columns: minmax(4.5rem, max-content) minmax(0, 1fr);
+    column-gap: 0.875rem;
     width: 100%;
   }
   .xe-graph-list li {
     display: grid;
-    grid-template-columns: minmax(4.5rem, max-content) minmax(0, 1fr);
-    gap: 0.875rem;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     padding: 0.625rem 0;
     border-top: 1px solid var(--color-line);
   }
