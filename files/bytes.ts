@@ -1,5 +1,6 @@
 import { squash } from "../num";
 import { READ_LIMITS } from "../recipe";
+import { Refused } from "../zip";
 
 /**
  * What the readers of other programs' files share: bytes read with a check on every step, unpacking
@@ -8,8 +9,7 @@ import { READ_LIMITS } from "../recipe";
  * to that length.
  */
 
-/** A file we can say something useful about. The message is what the student reads; % stands for the file's name. */
-export class Refused extends Error {}
+export { Refused };
 export const CUT = "% stops part of the way through. Copy it or download it again, then add it.";
 
 /** One table out of a file: the headings a person reads, and beside them the short names and the order of the answers. */
@@ -19,6 +19,8 @@ export type Found = {
   codes?: (string | undefined)[];
   /** The answers in the file's own order: "Strongly disagree" to "Strongly agree". */
   order?: (string[] | undefined)[];
+  /** For a column that holds a chart's error bars, the heading of the column they are on. */
+  errors?: (string | undefined)[];
 };
 export type Held = { tables: Found[]; problems: string[] };
 

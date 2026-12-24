@@ -10,7 +10,7 @@ import type { Cut } from "./splits";
 
 /** A table with its columns typed, its gaps found and the odd cells put right, each with a note saying so. */
 export type Col = {
-  name: string; short: string; /** The column's short name in the file, "Q7_3", where its heading is the question itself. */ code?: string; /** The name in a sentence, when it isn't the whole heading: the last part of a merged one. */ say?: string; type: ColumnType; unit?: string; dp: number;
+  name: string; short: string; /** The column's short name in the file, "Q7_3", where its heading is the question itself. */ code?: string; /** These are a chart's error bars, and this is the column they are on. They are no readings of their own, so nothing is worked out from them. */ errorOf?: string; /** The name in a sentence, when it isn't the whole heading: the last part of a merged one. */ say?: string; type: ColumnType; unit?: string; dp: number;
   /** The cells as written, trimmed. */
   raw: string[];
   /** Numbers, or days since 1970; NaN for a gap. For a group whose values are numbers, those numbers. */
@@ -88,7 +88,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
     if (name === "__proto__") name = "proto"; // the one name no object can hold
     for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
     taken.add(name.toLowerCase());
-    const col = typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss, raw.order?.[c]); if (raw.codes?.[c] && raw.codes[c] !== raw.head[c]) col.code = tame(raw.codes[c]!).slice(0, 64); if (given?.[c] && col.type === "number") col.unit ??= given[c]; cols.push(col);
+    const col = typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss, raw.order?.[c]); if (raw.codes?.[c] && raw.codes[c] !== raw.head[c]) col.code = tame(raw.codes[c]!).slice(0, 64); if (raw.errors?.[c]) { col.errorOf = raw.errors[c]; col.type = "other"; } if (given?.[c] && col.type === "number") col.unit ??= given[c]; cols.push(col);
   }
   const t: Table = { id, ...(raw.caption ? { caption: tame(raw.caption).slice(0, 120) } : {}), from: { ...raw.from, file: tame(raw.from.file).slice(0, 80) }, n, cols, left: [], keep: new Uint8Array(n).fill(1), notes, rowName: "row", confirm: raw.confirm, more: raw.more };
   // "Within 24 hours" over a column of answers is no unit: the whole heading is its name.
@@ -123,8 +123,10 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   const n = cells.length, h = headingUnit(squash(heading)), base = { name, short: h.short, unit: h.unit, raw: cells, dp: 0, gaps: 0 };
   const full = cells.filter((c) => !isGap(c)).length;
   const lostCell = (c: string, col: string) => { const q = `"${col}" has no date where the file says "${tame(c).slice(0, 24)}".`; if (!notes.includes(q)) notes.push(q); };
+  // "None, 5 min, 15 min" down the side of a chart: the group that got none is in the file's own list of names, so these are names.
+  const said0 = !!order?.some((q) => /^(none|nil)$/i.test(q)) && cells.some((c) => /^(none|nil)$/i.test(c));
   // Dates
-  if (full) {
+  if (full && !said0) {
     const shown = cells.filter((c) => !isGap(c)).slice(0, 400), dashed = shown.filter((c) => /[/.-]/.test(c));
     const mdy = dashed.some((c) => /^\d{1,2}[/.-](1[3-9]|2\d|3[01])[/.-]\d/.test(c)) && !dashed.some((c) => /^(1[3-9]|2\d|3[01])[/.-]\d{1,2}[/.-]\d/.test(c));
     // Four bare digits are a year only under a heading that says so. Pay from 1,400 to 2,100 has nearly all of its cells in the range of years.
@@ -146,7 +148,7 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   const tail = [...tails].sort((a, b) => b[1] - a[1])[0], own = !c0 && !!tail && tail[1] >= full * 0.9 && !/^(?:d|days?|wks?|weeks?|months?|yrs?|years?|am|pm|approx|est|ish|ca|or so|st|nd|rd|th)\b/i.test(tail[0]) && new Set(parsed.flatMap((p) => (p ? [p.v] : []))).size > 12 ? parsed.find((p) => p?.tail?.toLowerCase() === tail[0])!.tail : undefined;
   const wordy = !own && [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5;
   const only = parsed.filter((p, i) => !p && bound(cells[i]!)).length;
-  if (full && (mostly(ok, full, c0) || ok >= 3 && ok >= full * 0.5 && mostly(ok + only, full, c0)) && !wordy) {
+  if (full && !said0 && (mostly(ok, full, c0) || ok >= 3 && ok >= full * 0.5 && mostly(ok + only, full, c0)) && !wordy) {
     let unit = h.unit;
     if (!unit) { const u = new Map<string, number>(); for (const p of parsed) if (p?.unit) u.set(p.unit, (u.get(p.unit) ?? 0) + 1); const top = [...u].sort((a, b) => b[1] - a[1])[0]; if (top && top[1] > ok * 0.6) unit = normaliseUnit(top[0]); else if (own) unit = own; }
     const num = new Float64Array(n), dps: number[] = [];

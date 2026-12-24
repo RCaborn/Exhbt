@@ -6,14 +6,14 @@ import { Bytes, cell, clock, CUT, either, inflate, largest, moment, Refused, tab
  * stepped over and never run. Every data frame becomes a table, wherever in a list it sits.
  */
 type Val = { t: number; v?: Float64Array | Int32Array; s?: (string | null)[]; l?: Val[]; name?: string; tags?: string[]; a?: Map<string, Val> };
-const NIL: Val = { t: 0 }, NA = -2_147_483_648, DEEP = 200, MOST = 4_000_000;
+const NIL: Val = { t: 0 }, NA = -2_147_483_648, DEEP = 200, MOST = 4_000_000, SAVE = "In R, run write.csv() on the table you need and add that file.";
 
 export async function readR(bytes: Uint8Array, file: string): Promise<Held> {
   let b = bytes; const lead = (q: Uint8Array, n = 6) => new TextDecoder("latin1").decode(q.subarray(0, n));
   if (b[0] === 0x1f && b[1] === 0x8b) b = await inflate(b, "gzip");
-  else if (lead(b, 3) === "BZh" || lead(b).slice(1, 5) === "7zXZ") throw new Refused(`% is packed with ${lead(b, 3) === "BZh" ? "bzip2" : "xz"}, which can't be opened here. In R, run write.csv() on the table you need and add that file.`);
+  else if (lead(b, 3) === "BZh" || lead(b).slice(1, 5) === "7zXZ") throw new Refused(`% is packed with ${lead(b, 3) === "BZh" ? "bzip2" : "xz"}, which can't be opened here. ${SAVE}`);
   const work = /^RD[XA][23]\n/.test(lead(b)); if (work) b = b.subarray(5);
-  if (lead(b, 2) !== "X\n") throw new Refused("% isn't an R file we can read. In R, run write.csv() on the table you need and add that file.");
+  if (lead(b, 2) !== "X\n") throw new Refused(`% isn't an R file we can read. ${SAVE}`);
   const r = new Unpack(b.subarray(2)), problems: string[] = [], tables: Found[] = []; r.start();
   // A workspace is a chain of named objects. What was read before one we can't follow is kept.
   let odd = false; const top: [string, Val][] = [];
@@ -36,12 +36,12 @@ class Unpack {
   start() { const v = this.b.i32(); this.b.step(8); if (v === 3) this.b.step(this.b.u32()); else if (v !== 2) throw new Refused(CUT); }
   /** How many things follow. Each takes at least `each` bytes, so a count the file has no room for is a lie. */
   len(each: number) { const n = this.b.i32(); if (n < 0 || n * each > this.b.left) throw new Refused(CUT); return n; }
-  strings() { this.b.i32(); return Array.from({ length: this.len(4) }, () => this.item(1).name ?? ""); }
+  strings() { this.b.i32(); for (let n = this.len(4); n > 0; n--) this.item(1); }
   keep(v: Val) { this.refs.push(v); return v; }
   attrs(v: Val, deep: number): Val { const q = this.item(deep + 1); if (q.tags) v.a = new Map(q.tags.map((t, i) => [t, q.l![i]!])); return v; }
   item(deep: number): Val {
-    if (deep > DEEP || ++this.made > MOST) throw new Refused("% is packed too deeply to read here. In R, run write.csv() on the table you need and add that file.");
-    const b = this.b, f = b.i32(), t = f & 255, more = !!(f & 512);
+    if (deep > DEEP || ++this.made > MOST) throw new Refused(`% is packed too deeply to read here. ${SAVE}`);
+    const b = this.b, f = b.i32(), t = f & 255, end = (v: Val) => (f & 512 ? this.attrs(v, deep) : v);
     switch (t) {
       case 254: case 253: case 252: case 251: case 250: case 242: case 241: return NIL;
       case 255: return this.refs[(f >> 8) - 1 >= 0 ? (f >> 8) - 1 : b.i32() - 1] ?? NIL;
@@ -60,16 +60,16 @@ class Unpack {
       }
       case 7: case 8: b.step(b.u32()); return NIL;
       case 9: { const n = b.i32(); if (n === -1) return { t }; const q = b.take(n); return { t, name: either.decode(q) }; }
-      case 10: case 13: { const n = this.len(4), v = new Int32Array(n); for (let i = 0; i < n; i++) v[i] = b.i32(); return more ? this.attrs({ t, v }, deep) : { t, v }; }
-      case 14: { const n = this.len(8), v = new Float64Array(n); for (let i = 0; i < n; i++) v[i] = b.f64(); return more ? this.attrs({ t, v }, deep) : { t, v }; }
-      case 15: b.step(this.len(16) * 16); return more ? this.attrs({ t }, deep) : { t };
-      case 16: { const n = this.len(4), s = Array.from({ length: n }, () => { this.made--; return this.item(deep + 1).name ?? null; }); return more ? this.attrs({ t, s }, deep) : { t, s }; }
-      case 19: case 20: { const n = this.len(4), l: Val[] = []; for (let i = 0; i < n; i++) l.push(this.item(deep + 1)); return more ? this.attrs({ t: 19, l }, deep) : { t: 19, l }; }
-      case 21: { const reps = this.len(4); this.code(deep + 1, reps); return more ? this.attrs({ t }, deep) : { t }; }
-      case 22: { const e = this.keep({ t }); this.item(deep + 1); this.item(deep + 1); return more ? this.attrs(e, deep) : e; }
-      case 23: { const e = this.keep({ t }); return more ? this.attrs(e, deep) : e; }
-      case 24: b.step(b.u32()); return more ? this.attrs({ t }, deep) : { t };
-      case 25: return more ? this.attrs({ t }, deep) : { t };
+      case 10: case 13: { const n = this.len(4), v = new Int32Array(n); for (let i = 0; i < n; i++) v[i] = b.i32(); return end({ t, v }); }
+      case 14: { const n = this.len(8), v = new Float64Array(n); for (let i = 0; i < n; i++) v[i] = b.f64(); return end({ t, v }); }
+      case 15: b.step(this.len(16) * 16); return end({ t });
+      case 16: { const n = this.len(4), s = Array.from({ length: n }, () => { this.made--; return this.item(deep + 1).name ?? null; }); return end({ t, s }); }
+      case 19: case 20: { const n = this.len(4), l: Val[] = []; for (let i = 0; i < n; i++) l.push(this.item(deep + 1)); return end({ t: 19, l }); }
+      case 21: { const reps = this.len(4); this.code(deep + 1, reps); return end({ t }); }
+      case 22: { const e = this.keep({ t }); this.item(deep + 1); this.item(deep + 1); return end(e); }
+      case 23: { const e = this.keep({ t }); return end(e); }
+      case 24: b.step(b.u32()); return end({ t });
+      case 25: return end({ t });
       case 238: return this.short(deep);
     }
     throw new Refused(CUT);

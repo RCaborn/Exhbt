@@ -13,6 +13,8 @@ function entryCount(b: Uint8Array): number | null {
 }
 
 export class TooBig extends Error {}
+/** A file we can say something useful about. The message is what the student reads; % stands for the file's name. */
+export class Refused extends Error {}
 
 export type Zip = { names: string[]; text: (name: string, cap?: number) => Promise<string>; /** A part as it is, such as the sheet kept behind a chart. */ bytes: (name: string, cap?: number) => Promise<Uint8Array> };
 export async function openZip(bytes: Uint8Array): Promise<Zip> {

@@ -1,6 +1,6 @@
 import { READ_LIMITS, type Source } from "./recipe";
-import { attr, elements, openZip, TooBig, xmlText, type Zip } from "./zip";
-import { Refused, type Held } from "./files/bytes";
+import { attr, elements, openZip, Refused, TooBig, xmlText, type Zip } from "./zip";
+import type { Held } from "./files/bytes";
 import type { Book, Sheet } from "./files/sheets";
 import { squash } from "./num";
 import { textTables } from "./text-tables";
@@ -37,6 +37,8 @@ export type RawTable = {
   codes?: (string | undefined)[];
   /** The answers of a coded column in the file's own order, "Strongly disagree" to "Strongly agree". */
   order?: (string[] | undefined)[];
+  /** For a column that holds a chart's error bars, the heading of the column they are on. */
+  errors?: (string | undefined)[];
 };
 /** The cells of a file as the person sees them, before a heading was looked for: what the model is sent (paper.ts), and where a number it copied is looked for (copied.ts). */
 export type Grid = {
@@ -94,6 +96,7 @@ export async function readFile(f: InFile): Promise<ReadFile> {
     out.tables = []; out.grids = [];
     out.problems.push(err instanceof Refused ? err.message.replace("%", () => f.name) : err instanceof TooBig ? `${f.name} is too big to read here. Save the sheet you need as a CSV and add that.` : `We couldn't read ${f.name}.`);
   }
+  if (!out.tables.length && !out.problems.length && !out.text.trim() && /\.(?:z?sav|dta|rds|rda|rdata|mat|ods|xls|pptx|json|geojson)$/i.test(f.name)) out.problems.push(`We found no table in ${f.name}.`);
   if (out.text) {
     const t = textTables(out.text, f.name); out.tables.push(...t.tables); out.prose = t.prose;
     for (const q of t.tables) out.grids!.push({ name: `${f.name}, ${q.from.part}`, from: q.from, cells: [/* a heading the reader made up isn't the person's */ q.head.map((h) => (/^Column \d+$/.test(h) ? "" : h)), ...q.rows.slice(0, GRID_ROWS - 1)], at: Array.from({ length: Math.min(GRID_ROWS, q.rows.length + 1) }, (_, k) => k + 1), n: q.rows.length + 1, inText: true, ...(q.caption ? { caption: q.caption } : {}) });

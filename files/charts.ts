@@ -40,7 +40,7 @@ export function chartTable(source: string): Found | null {
     for (const s of elements(body, "ser")) {
       if (lines.length >= 60) break;
       const name = squash(xmlText(one(one(s.body, "tx")?.body ?? "", "v")?.body ?? "")), y = points(one(s.body, scatter ? "yVal" : "val")?.body ?? ""), at = one(s.body, scatter ? "xVal" : "cat")?.body ?? "";
-      if (!y.some(Boolean)) continue;
+      if (!y.some(Boolean)) { if (name && notes.length < 6) notes.push(`"${name.slice(0, 40)}" is in the chart, and the file holds no numbers for it.`); continue; }
       lines.push({ name, levels: scatter ? [] : levels(at, from), x: scatter ? points(at, from) : [], y, size: points(one(s.body, "bubbleSize")?.body ?? ""), bars: spreads(s.body, name, y.length, notes), across, up, scatter });
     }
   }
@@ -71,21 +71,25 @@ function laid(lines: Line[], title: string, notes: string[]): Found | null {
     // Lines measured at different places: a row for each point, with the line it is on beside it.
     const err = lines.some((l) => l.bars.length), size = lines.some((l) => l.size.some(Boolean)), up = l0.up || "Value", across = l0.across || "Across";
     const rows = lines.flatMap((l, k) => l.y.map((y, i) => [l.scatter ? l.x[i] ?? "" : l.levels.at(-1)?.[i] ?? "", y, ...(size ? [l.size[i] ?? ""] : []), ...(err ? [l.bars[0]?.cells[i] ?? ""] : []), ...(many ? [named(l, k)] : [])])).filter((r) => r[0] || r[1]);
-    return rows.length > 1 ? { head: [across, up === across ? `${up} (up)` : up, ...(size ? ["Size"] : []), ...(err ? ["Error"] : []), ...(many ? ["Set"] : [])], rows, ...extra } : null;
+    return rows.length > 1 ? { head: [across, up === across ? `${up} (up)` : up, ...(size ? ["Size"] : []), ...(err ? ["Error"] : []), ...(many ? ["Set"] : [])], rows, ...(err ? { errors: [undefined, undefined, ...(size ? [undefined] : []), up, ...(many ? [undefined] : [])] } : {}), ...extra } : null;
   }
   const n = Math.max(...lines.map((l) => l.y.length)), names = l0.scatter ? [first] : lines.reduce((a, l) => (l.levels.length > a.length || l.levels.at(-1)!.length > a.at(-1)!.length ? l.levels : a), l0.levels);
-  const cols: { head: string; cells: string[] }[] = names.map((cells, k) => ({ head: k === names.length - 1 ? l0.across : "", cells })); let left = "";
+  // Under the outer row of names stands no title of its own: years say what they are.
+  const outer = (c: string[]) => (c.every((q) => !q || /^(?:19|20)\d\d$/.test(q)) ? "Year" : "Group");
+  const cols: { head: string; cells: string[]; of?: string; names?: boolean }[] = names.map((cells, k) => ({ head: k < names.length - 1 ? outer(cells) : l0.across || (k ? "Name" : ""), cells, names: !l0.scatter })); let left = "";
   if (!l0.scatter && !names.some((c) => c.some(Boolean))) cols.splice(0, cols.length, { head: l0.across || "Number", cells: Array.from({ length: n }, (_, i) => String(i + 1)) });
   lines.forEach((l, k) => {
     const own = named(l, k), unit = headingUnit(l.up).unit, axis = l.up.replace(/\s*[([][^()[\]]*[)\]]\s*$/, "").trim();
     // "Yield (kg)" up the side and "Compost" for the line is one heading, "Yield / Compost (kg)". Where that is too long to read, the axis goes with the title.
     const both = `${axis} / ${own}${unit ? ` (${unit})` : ""}`, short = `${own}${unit && !headingUnit(own).unit ? ` (${unit})` : ""}`, head = !many ? l.up || own || title || "Value" : !l.up || own.toLowerCase() === l.up.toLowerCase() ? own : both.length <= 40 ? both : short;
     if (many && l.up && head === short) left ||= l.up;
-    cols.push({ head, cells: l.y }); for (const b of l.bars) cols.push({ head: many ? `${own} ${b.head}` : b.head.charAt(0).toUpperCase() + b.head.slice(1), cells: b.cells });
+    cols.push({ head, cells: l.y }); for (const b of l.bars) cols.push({ head: many ? `${own} ${b.head}` : b.head.charAt(0).toUpperCase() + b.head.slice(1), cells: b.cells, of: head });
     if (l.size.some(Boolean)) cols.push({ head: many ? `${own} size` : "Size", cells: l.size });
   });
   const rows = Array.from({ length: n }, (_, i) => cols.map((c) => c.cells[i] ?? "")).filter((r) => r.some(Boolean)), caption = [title, left].filter(Boolean).join(": ");
-  return rows.length > 1 ? { head: cols.map((c) => c.head), rows, ...extra, ...(caption ? { caption } : {}) } : null;
+  // The names keep the chart's own order, unless they are numbers or dates and have one already.
+  const order = cols.map((c) => { const q = c.names ? [...new Set(c.cells.filter(Boolean))] : []; return q.some((x) => /[a-z]/i.test(x)) ? q : undefined; }), errors = cols.map((c) => c.of);
+  return rows.length > 1 ? { head: cols.map((c) => c.head), rows, ...(order.some(Boolean) ? { order } : {}), ...(errors.some(Boolean) ? { errors } : {}), ...extra, ...(caption ? { caption } : {}) } : null;
 }
 
 /** The kinds Office added in 2016: box plots, histograms, waterfalls, funnels and treemaps. They keep the readings themselves. */

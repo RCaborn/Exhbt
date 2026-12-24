@@ -31,8 +31,10 @@ async function rezip(name: string, edit: (z: JSZip) => Promise<void> | void): Pr
 {
   const r = await read("report-charts.docx"), by = part(r, "chart 1"), run = part(r, "chart 2"), went = part(r, "chart 3"), under = part(r, "a sheet kept inside it");
   is("report: charts are counted down the page", by?.caption === "Visitors by season" && run?.caption === "Mean sprint time by warm-up", r.tables.map((t) => [t.from.part, t.caption]));
-  is("report: names in two rows under the axis", same(by?.rows, [["2023", "Spring", "120"], ["2023", "Summer", "340"], ["2024", "Spring", "150"], ["2024", "Summer", "410"]]), by);
+  is("report: names in two rows under the axis", same(by?.head, ["Year", "Name", "Visitors"]) && same(by?.rows, [["2023", "Spring", "120"], ["2023", "Summer", "340"], ["2024", "Spring", "150"], ["2024", "Summer", "410"]]), by);
   is("report: error bars are a column", same(run?.head, ["Warm-up", "Sprint time (s)", "Error"]) && same(run!.rows[2], ["15 min", "4.4", "0.15"]), run);
+  const m = await readAll([{ name: "report-charts.docx", bytes: raw("report-charts.docx") }]), w = m.tables.find((t) => t.from.part === "chart 2");
+  is("report: error bars are no readings, and a group called None is a name", w?.cols.find((c) => c.name === "Error")?.errorOf === "Sprint time (s)" && w.cols.find((c) => c.name === "Error")!.type === "other" && w.cols[0]!.type !== "number" && w.cols[0]!.raw[0] === "None" && w.cols[0]!.gaps === 0, w?.cols.map((c) => [c.name, c.type, c.errorOf, c.gaps]));
   is("report: dates and percentages as the chart shows them", same(went?.rows[1], ["2024-02-01", "84.5%", "90%"]) && went!.head[0] === "Month", went);
   is("report: the readings behind a chart of means", under?.rows.length === 12 && same(under.head, ["Runner", "Warm-up", "Sprint (s)"]), under);
   is("report: its words still come first", /Twelve runners/.test(r.text) && r.problems.length === 0, r.problems);
@@ -52,6 +54,8 @@ async function rezip(name: string, edit: (z: JSZip) => Promise<void> | void): Pr
 }
 {
   const chart = "ppt/charts/", first = (z: JSZip) => Object.keys(z.files).filter((n) => n.startsWith(chart) && n.endsWith(".xml") && !n.includes("rels")).sort()[0]!;
+  const gone = part(await read("deck.pptx", await rezip("deck.pptx", async (z) => { for (const n of Object.keys(z.files).filter((q) => /charts\/chart\d+\.xml$/.test(q))) { const x = await z.file(n)!.async("string"); if (x.includes("Basil")) z.file(n, x.replace(/<c:pt idx="\d+">\s*<c:v>[\d.]+<\/c:v>\s*<\/c:pt>/g, (m, at: number) => (at < x.indexOf("Mint") ? "" : m))); } })), "chart on slide 2");
+  is("a line with no numbers is said to have none", gone?.rows.length === 4 && gone.notes?.[0] === '"Basil" is in the chart, and the file holds no numbers for it.', gone);
   const lied = await read("deck.pptx", await rezip("deck.pptx", async (z) => { const n = first(z); z.file(n, (await z.file(n)!.async("string")).replace(/ptCount val="\d+"/g, 'ptCount val="4000000000"').replace(/idx="2"/g, 'idx="3999999999"')); }));
   is("a chart that claims four billion points", (lied.tables.find((t) => t.caption === "Yield by bed")?.rows.length ?? 0) <= 3, lied.tables.length);
   const open = await read("deck.pptx", await rezip("deck.pptx", (z) => { z.file(first(z), "<c:chartSpace><c:plotArea>" + "<c:barChart><c:ser><c:val><c:pt idx=\"0\">".repeat(80_000)); }));
