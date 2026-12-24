@@ -1,7 +1,9 @@
+import type { Form } from "./forms/types";
 import { isMonth, wordsOf } from "./alike";
 import { layout, rowsOf, type Checked } from "./draw";
 import { fill } from "./draw/text";
 import { stepsOf } from "./draw/order";
+import { formOf, read } from "./forms";
 import { cap, inside } from "./laid";
 import { parseDay, squash } from "./num";
 import type { Cell, Copied, Plan } from "./plan";
@@ -17,7 +19,7 @@ import { twice } from "./twice";
  * A fault here keeps a graph off the page, so each one has to be sure. Where code can't tell, the second look is asked
  * (`marksOf` writes its line), and where neither can, the graph stands.
  */
-export type Rule = "M1" | "M2" | "M4" | "M5" | "M7" | "M8" | "M11";
+export type Rule = "M1" | "M2" | "M3" | "M4" | "M5" | "M6" | "M7" | "M8" | "M9" | "M10" | "M11";
 export type Fault = { rule: Rule; what: string; ask?: string };
 /** What the check may use beside the picture: the copied rows it was drawn from, or the view of a file that was asked for. */
 export type Around = { p?: Copied | null; file?: Plan["file"] | null; title?: string; finding?: string; measure?: string; text?: string };
@@ -109,6 +111,7 @@ function sample(g: Checked, a: Around): string | null {
 const askFor = (title: string): string => `Which columns of your files show \u201c${squash(title).replace(/[.]$/, "")}\u201d?`;
 /** Every rule the finished picture breaks. None, and it may go on the page. */
 export function means(g: Checked, a: Around = {}): Fault[] {
+  const own = formOf(g.recipe.form); if (own) return ofForm(own, g, a);
   const out: Fault[] = [], r = g.recipe, { p } = a, title = fill(r.title, r), add = (rule: Rule, what: string, ask?: string) => { out.push({ rule, what, ...(ask ? { ask } : {}) }); }, at = WIDTHS.map((w) => textOn(g, w)), wide = at.at(-1)!;
   // M1
   if (r.small === "pair") { const two = r.y.map((y) => r.names[y] ?? y); if (p ? p.kind !== "pairs" : !twice({ across: two.map((name) => ({ name })), rowIs: r.names.row ?? "" })) add("M1", `a line joins ${two.join(" to ")}, which aren't one thing measured twice`); }
@@ -133,12 +136,19 @@ export function means(g: Checked, a: Around = {}): Fault[] {
   return out;
 }
 
+/** A form of forms/ answers for its own marks, under the title that stands on it. What every picture owes the finding is asked here: that it is about the same thing, by the file's own words and not by those the answer put on it. */
+function ofForm(f: Form, g: Checked, a: Around): Fault[] {
+  const q = read(g), now = fill(g.recipe.title, g.recipe), out = f.means(q, { ...a, title: now }); if (out.length || !a.title) return out; const theirs = (s: string) => !!a.measure && a.measure.startsWith(s);
+  const t = f.table(q), shown = content([f.count(q, false), ...[...Object.values(g.recipe.names), ...t.heads].filter((s) => !theirs(s)), ...t.rows.slice(0, 60).flat()].join(" ")), about = content(`${a.title} ${a.finding ?? ""}`); return about.length > 1 && !about.some((w) => shown.some((x) => same(x, w))) ? [{ rule: "M5", what: `the finding is about ${about.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`, ask: askFor(a.title) }] : [];
+}
+
 /* ---------------- what the marks mean, for the second look ---------------- */
 
 const and = (l: string[]): string => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0] ?? "");
 /** One plain account of the picture, without its title: what a row is, and what a mark, its length or its place stands for. Written from the recipe, never by the model. */
 export function marksOf(g: Checked, p?: Copied | null): string {
   const r = g.recipe, n = (c?: string) => (c ? r.names[c] ?? c : ""), d = rowsOf(g), by = d.cols.find((c) => c.name === r.by), lv = by?.levels ?? [], one = p?.rowIs || r.names.row || "", what = p?.measure ? `${p.measure}${p.unit ?? p.tail ? `, ${p.unit ?? p.tail}` : ""}` : and(r.y.map(n)), group = lv.length > 6 ? `each of ${lv.length} ${p?.rowsAre || r.names.rows || "things"}` : lv.length ? and(lv) : one || "each one", ys = r.y.map(n);
+  const f = formOf(r.form); if (f) return f.count(read(g), false);
   switch (r.small ?? r.form) {
     case "names": return `One dot for ${group}. How far right it stands is ${what}.`;
     case "pair": return `For ${group}, a line joins two dots: ${ys[0]} and ${ys[1]}. The dots' places are ${what}, and the line's length is how far it moved from the one to the other.`;
