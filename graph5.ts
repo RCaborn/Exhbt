@@ -16,7 +16,8 @@ import { plain, spoken } from "./plain";
 import type { Behind, Copied, Drawn } from "./plan";
 import type { InFile } from "./read";
 import { about } from "./likeness";
-import { normaliseUnit } from "./num";
+import { headingUnit, normaliseUnit, unitFactor } from "./num";
+import { written } from "./written";
 import { readAll, type Material } from "./read-all";
 import { PLOT_LIMITS, RecipeSchema } from "./recipe";
 import { against, runOf, testedOf, type Run } from "./runs";
@@ -118,10 +119,18 @@ function worded(p: Copied, g: Checked): Copied {
 /** A heading that names no measure: a number, a letter or two, a word that would do for anything. */
 const nameless = (name: string, shares: boolean): boolean => !/[A-Za-z\u00c0-\u024f]{3}/.test(name) || !shares && /^(?:values?|counts?|numbers?|totals?|figures?|n|col(?:umn)?\s*\d*|unnamed.*)$/i.test(name.trim());
 
-/** "0 m" and "160 m" say how far, not how loud. The unit in the name of a step was taken for the unit of the numbers under it, so they get back the one the answer gave them. */
-function ofTheStep(p: Copied, a: unknown): Copied {
-  if (!p.unit || p.kind === "cloud" || p.kind === "shares") return p; const own = measured(mend(a)?.measure ?? ""), at = (l: string[]) => l.length > 1 && l.every((n) => { const w = /^\D{0,14}?-?\d[\d.,]*\s*(\S{1,8})$/.exec(n.trim()); return !!w && normaliseUnit(w[1]!) === normaliseUnit(p.unit!); });
-  if (!own.unit || normaliseUnit(own.unit) === normaliseUnit(p.unit) || !at(p.across.map((x) => x.name)) && !at(p.rows.map((r) => r.name))) return p; const { tail: _t, ...rest } = p; return { ...rest, unit: own.unit, ...(own.tail ? { tail: own.tail } : {}) };
+/**
+ * "0 m" and "160 m" say how far, not how loud. The unit in the name of a step was taken for the unit of the numbers under it, so they get back the one the
+ * answer gave them. One of them written with that unit, or a heading in it over them, and it is their own: a shadow of "12.1 cm" stays in cm, whatever the answer says.
+ */
+function ofTheStep(p: Copied, a: unknown, paper: Paper): Copied {
+  if (!p.unit || p.kind === "cloud" || p.kind === "shares") return p; const own = measured(mend(a)?.measure ?? ""), is = (u?: string) => !!u && normaliseUnit(u) === normaliseUnit(p.unit!);
+  const num = (t: string) => { const w = /^\D{0,14}?(\d[\d.,]*)\s*(\S{1,8})?$/.exec(t.trim()); return w ? { v: Number(w[1]!.replace(/,/g, "")), u: w[2] } : null; }, at = [p.across, p.rows].map((l) => l.map((x) => num(x.name))).find((l) => l.length > 1 && l.every((x) => is(x?.u))); if (!own.unit || is(own.unit) || !at) return p;
+  const values = p.rows.flatMap((r) => r.cells.flatMap((c) => (c && !at.some((x) => x!.v === Math.abs(c.v)) ? [Math.abs(c.v)] : []))), one = (v?: number) => v !== undefined && values.some((x) => Math.abs(x - Math.abs(v)) < 1e-9); if (written(paper.text).some((w) => is(w.unit) && one(w.v))) return p;
+  for (const { cells } of [...paper.grids, ...paper.long]) for (const [r, row] of cells.entries()) for (const [c, x] of row.entries()) { const n = num(x), alone = row.filter((y) => y.trim()).length === 1; if (is(n?.u) ? one(n!.v) : is(headingUnit(x).unit ?? measured(x).unit) && cells.slice(r + 1).some((l) => (alone ? l : [l[c] ?? ""]).some((y) => one(num(y)?.v)))) return p; }
+  // Two lengths, or two times: the answer's has to be somewhere in the material, or it is a slip.
+  const o = own.unit, mine = (u?: string) => !!u && normaliseUnit(u) === normaliseUnit(o); if (unitFactor(p.unit, o) !== null && !written(paper.text).some((w) => mine(w.unit)) && ![...paper.grids, ...paper.long].some((g) => g.cells.some((l) => l.some((x) => mine(headingUnit(x).unit ?? measured(x).unit)))) && !(paper.text.match(/[([]\s*[^\s()[\]]{1,8}\s*[)\]]/g) ?? []).some((x) => mine(x.slice(1, -1).trim()))) return p;
+  const { tail: _t, ...rest } = p; return { ...rest, unit: o, ...(own.tail ? { tail: own.tail } : {}) };
 }
 
 /* ---------------- the whole of it ---------------- */
@@ -198,7 +207,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   // The scale would be named for numbers that aren't on it.
   if (r.ask?.shape === "column") return own();
   let p = gapped(r.plan, r.ask?.numbers ?? []); if (!p) { misses.push({ id: "shape", what: "Too many of the numbers aren't the source's." }); return own(); }
-  p = ofTheStep(p, a); const look = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(p!, r.doubt)), null), marked: string[] = r.doubt?.ours ? [r.doubt.ours] : []; if (look) p = righted(p, look, misses, marked, r.doubt?.names);
+  p = ofTheStep(p, a, paper); const look = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(p!, r.doubt)), null), marked: string[] = r.doubt?.ours ? [r.doubt.ours] : []; if (look) p = righted(p, look, misses, marked, r.doubt?.names);
   if (p.limit?.loose && look?.limit?.answer !== "true") { misses.push({ id: "limit", what: `The limit ${p.limit.text} isn't drawn: nothing in the source calls it a limit.` }); p = { ...p }; delete p.limit; }
 
   if (!p.strong.length) { const l = safe(misses, "the row it is about", () => spoken(p!, look?.title?.answer === "false" ? look.title.better : p!.title), []); if (l?.length) p = { ...p, strong: l }; }

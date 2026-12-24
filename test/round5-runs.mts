@@ -100,6 +100,24 @@ async function never(name: string, files: (InFile | string)[], g: Give, why?: Re
   await has("a score by hours", "Drink", ["0 h", "2 h", "4 h", "8 h", "24 h"], [["Tea", [41, 48, 55, 52, 43]], ["Water", [39, 41, 42, 44, 38]]], "Reaction score", undefined, "Tea scored more than water after 24 h");
   await has("a length by a length", "Lamp", ["10 cm", "20 cm", "30 cm", "40 cm", "50 cm"], [["Brass", [12.1, 24.3, 36.2, 48.8, 60.1]], ["Tin", [11.2, 22.4, 33.1, 44.6, 55.9]]], "Shadow, cm", "cm", "The brass lamp threw a longer shadow than the tin one at 50 cm"); }
 
+{ // The write-up's own small table has the steps over its numbers, so "0 m" stood over a noise. And a unit that is the numbers' own stays, whatever the answer calls it.
+  const lamps = "Lamp,10 cm,20 cm,30 cm,40 cm,50 cm\nBrass,12.1,24.3,36.2,48.8,60.1\nTin,11.2,22.4,33.1,44.6,55.9\n", noise = "Barrier,0 m,10 m,20 m,40 m,80 m\nHedge,71.3,62.4,58.9,51.1,44.6\nFence,70.8,66.2,63.7,59.9,56.3\n";
+  const lamp = (u: string) => `| lamp | 10 cm | 50 cm |\n|---|---|---|\n| Brass | 12.1${u} | 60.1${u} |\n| Tin | 11.2${u} | 55.9${u} |\n`, loud = "| barrier | 0 m | 80 m |\n|---|---|---|\n| Hedge | 71.3 | 44.6 |\n| Fence | 70.8 | 56.3 |\n";
+  const has = async (name: string, file: string, text: string, give: Partial<Give>, unit: string) => { const s = await drawn([T("x.csv", file), text], { kind: "pairs", ...give } as Give); is(`${name}: a run`, isRun(s.d), s.d.misses.map((m) => m.what).join("; ")); for (const [w, x] of [["the run", s.d.every], ["the pair", s.d.plain]] as const) { const u = x?.data?.cols.find((c) => c.name === x.recipe.y[0])?.unit; is(`${name}: ${w} is in ${unit}`, u === unit, String(u)); } };
+  const L = (measure: string): Partial<Give> => ({ measure, across: ["10 cm", "50 cm"], rows: [["Brass", ["12.1", "60.1"]], ["Tin", ["11.2", "55.9"]]], rowIs: "lamp", title: "The brass lamp threw a longer shadow than the tin one at 50 cm" }), N: Partial<Give> = { measure: "Noise, dB", across: ["0 m", "80 m"], rows: [["Hedge", ["71.3", "44.6"]], ["Fence", ["70.8", "56.3"]]], rowIs: "barrier", title: "Quieter behind the hedge than behind the fence at 80 m" };
+  await has("a shadow the write-up gives in cm, and the answer in m", lamps, "The brass lamp's shadow grew from 12.1 cm to 60.1 cm.\n\n" + lamp(""), L("Shadow, m"), "cm");
+  await has("cm in the table's cells", lamps, "The ends of it.\n\n" + lamp(" cm"), L("Shadow, m"), "cm");
+  await has("cm in a heading over them all", "Shadow length (cm),,,,,\n" + lamps, "The ends of it.\n\n" + lamp(""), L("Shadow, m"), "cm");
+  await has("m said by nobody but the answer", lamps, "The ends of it.\n\n" + lamp(""), L("Shadow, m"), "cm");
+  await has("cm both ways", lamps, "The ends of it.\n\n" + lamp(""), L("Shadow, cm"), "cm");
+  await has("dB in a sentence", noise, "It fell from 71.3 dB to 44.6 dB behind the hedge.\n\n" + loud, N, "dB");
+  await has("dB in the answer alone", noise, "The ends of it.\n\n" + loud, N, "dB");
+  await has("dB in a caption", noise, "Table 1. Noise (dB) at each distance\n\n" + loud, N, "dB");
+  await has("dB in a heading over them all", "Noise (dB),,,,,\n" + noise, "The ends of it.\n\n" + loud, N, "dB");
+  await has("metres down the side, under a heading of their own", "Distance (m),Hedge,Fence\n0,71.3,70.8\n10,62.4,66.2\n20,58.9,63.7\n40,51.1,59.9\n80,44.6,56.3\n", "The ends of it.\n\n" + loud, N, "dB");
+  await has("metres in another table", noise, `The ends of it.\n\n${loud}\n| barrier | Height (m) |\n|---|---|\n| Hedge | 1.8 |\n| Fence | 1.6 |\n`, N, "dB");
+  await has("heights in m the answer has in cm", "Post,0 m,10 m,20 m,40 m,80 m\nOak,71.3,62.4,58.9,51.1,44.6\nAsh,70.8,66.2,63.7,59.9,56.3\n", "The oak stood 71.3 m above the river.\n\n" + loud.replace("Hedge", "Oak").replace("Fence", "Ash").replace("barrier", "post"), { ...N, measure: "Height, cm", rows: [["Oak", ["71.3", "44.6"]], ["Ash", ["70.8", "56.3"]]], rowIs: "post", title: "The oak stood lower than the ash at 80 m" }, "m"); }
+
 /* ---------------- averages, over the readings they are of ---------------- */
 
 { // One group alone and medians. Then what is drawn without its readings, since the engine has no line of averages over them: dates, months, and more averages than a recipe holds.
