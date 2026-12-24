@@ -1,6 +1,7 @@
 import type { Checked } from "../draw";
 import { Graph } from "../draw/scene";
 import type { Recipe } from "../recipe";
+import { cases } from "./cases";
 import { curve } from "./curve";
 import { grid } from "./grid";
 import { net } from "./net";
@@ -13,7 +14,7 @@ import { stay } from "./stay";
 import type { Form } from "./types";
 
 /** Every form that is a module of its own. A new one is one more file and one more line here (its id is in MORE_FORMS already). The order is the order offers are made in. */
-export const LIST: readonly Form[] = [ranges, stay, spans, grid, scale, curve, places, sift, net];
+export const LIST: readonly Form[] = [ranges, stay, spans, grid, scale, curve, places, sift, net, cases];
 export const formOf = (id: Recipe["form"] | string | undefined): Form | undefined => LIST.find((f) => f.id === id);
 const EMPTY = { rows: 0, cols: [] };
 /** A finished graph as the forms read it. */

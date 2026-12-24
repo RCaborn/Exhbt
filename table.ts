@@ -291,12 +291,12 @@ function byValue(t: Table, said: Sentence[]): Map<number, string> {
 }
 /** The same for a value that stands far outside the rest, where one row has it: "I took out one reading of 5,000", "two were jokes (99,999 and 1,000,000)". So far out, it needs no unit and no name. */
 function farOff(t: Table, said: Sentence[]): Map<number, { why: string; col: string }> {
-  const out = new Map<number, { why: string; col: string }>(), at = said.flatMap((s, i) => (s.under !== "table" && saysDropped(s.text) ? [i] : [])); if (!at.length) return out;
+  /* "86 items for £1,204" is one row: it goes by whichever is further off. */ const best = new Map<number, number>(), out = new Map<number, { why: string; col: string }>(), at = said.flatMap((s, i) => (s.under !== "table" && saysDropped(s.text) ? [i] : [])); if (!at.length) return out;
   const told = [...new Set(at.flatMap((i) => [i, ...[i + 1, i + 2].filter((k) => said[k] && said[k]!.under === said[i]!.under && saysWhy(said[k]!.text))]))].map((i) => said[i]!);
   const asked = told.flatMap((s) => [...s.text.matchAll(/([£$€]?)(?<![\w.,/-])(\d[\d,]*(?:\.\d+)?)(?:\s?([a-zµ°%²³/]{1,6}))?(?![\w]|\.\d|[/-]\d)/gi)].flatMap((q) => (/\b(?:over|above|under|below|than|past|least|most|between|after|before|until|week|day|table|figure|n =)\s+$/i.test(s.text.slice(0, q.index)) || q[2]!.replace(/\D/g, "").length < 2 ? [] : [{ v: Number(q[2]!.replace(/,/g, "")), u: q[1] || q[3] || "", s }]))); if (!asked.length) return out;
   for (const c of t.cols) if (c.type === "number" && c.num) {
     const vs = Array.from(c.num).filter((v) => !Number.isNaN(v)), z = stats(vs); if (!z || z.n < 12) continue; const far = Math.max((z.q3 - z.q1) * 1.5, 1e-9);
-    for (const { v, u, s } of asked) { if (v <= z.q3 + far && v >= z.q1 - far || u && isUnit(u) && c.unit && normaliseUnit(u) !== c.unit) continue; const rows: number[] = []; for (let i = 0; i < t.n && rows.length < 2; i++) if (c.num[i] === v) rows.push(i); if (rows.length === 1 && !out.has(rows[0]!)) out.set(rows[0]!, { why: tame(s.text), col: c.name }); }
+    for (const { v, u, s } of asked) { if (v <= z.q3 + far && v >= z.q1 - far || u && isUnit(u) && c.unit && normaliseUnit(u) !== c.unit) continue; const rows: number[] = [], off = Math.abs(v - z.median) / far; for (let i = 0; i < t.n && rows.length < 2; i++) if (c.num[i] === v) rows.push(i); if (rows.length === 1 && off > (best.get(rows[0]!) ?? 0)) { best.set(rows[0]!, off); out.set(rows[0]!, { why: tame(s.text), col: c.name }); } }
   }
   return out;
 }

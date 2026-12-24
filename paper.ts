@@ -1,3 +1,5 @@
+import { sought, type Sought } from "./sought";
+import type { Copied } from "./plan";
 import { cardOf, cardText, settle, type Settled } from "./card";
 import type { F } from "./facts";
 import { PLAN_LIMITS, PLAN_RULES } from "./plan";
@@ -27,6 +29,8 @@ export type Paper = {
   cut: string[];
   /** A second look will read the words on the graph (look5.ts), so the follow-up asks only about the title's shape and never whether it is true. */
   looks?: boolean;
+  /** The readings behind copied numbers, for the forms (sought.ts). */
+  found?: (p: Copied) => Sought;
 };
 
 /** A closing tag typed into a file can't end the block it sits in. */
@@ -85,5 +89,5 @@ export function paperOf(from: Material | Settled): { system: string; user: strin
   for (const g of made.bare) { const some = { ...g, cells: g.cells.slice(0, 12), lines: undefined }, s = `${typed(some)}\n[… ${g.n - some.cells.length} more rows]`; if (size(list) + made.text.length + s.length <= PLAN_LIMITS.filesChars) { list.push({ g: some, s }); cut.push(`Only the first 12 rows of ${g.name} were sent.`); } else cut.push(`${g.name} wasn't sent.`); }
 
   const user = [`<write_up>\n${inert(words)}\n</write_up>`, ...(list.length ? [`<small_tables>\n${inert(list.map((q) => q.s).join("\n\n"))}\n</small_tables>`] : []), ...(made.text ? [`<long_files>\n${inert(made.text)}\n</long_files>`] : [])].join("\n\n");
-  return { system: PLAN_RULES, user, paper: { text: m.wrote ?? m.text, grids: all.filter((g) => g.inText || g.lines || g.n <= PLAN_LIMITS.typedRows), long: all.filter((g) => !g.inText && !g.lines && g.n > PLAN_LIMITS.typedRows), facts: made.facts, cards: made.text ? made.text.split("\n") : [], m, cut } };
+  return { system: PLAN_RULES, user, paper: { found: (p) => sought(p, m), text: m.wrote ?? m.text, grids: all.filter((g) => g.inText || g.lines || g.n <= PLAN_LIMITS.typedRows), long: all.filter((g) => !g.inText && !g.lines && g.n > PLAN_LIMITS.typedRows), facts: made.facts, cards: made.text ? made.text.split("\n") : [], m, cut } };
 }
