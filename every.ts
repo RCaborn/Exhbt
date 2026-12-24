@@ -156,7 +156,7 @@ function twice(a: Ask): Built | null {
 /** What a filled dot counts, in the words the rows have over them: "Under 7 hours, of students" says what "Under 7 hours" leaves out. */
 const over = (scale: string) => (scale.length <= 2 * PLOT_LIMITS.nameChars ? { names: { scale } } : {});
 /** "Visitors under 18", out of visitors, is "under 18" after its percentage. */
-const ofThem = (part: string, whole: string) => { const p = part.trim(), w = whole.trim().split(/\s+/).pop()!.toLowerCase(); return w.length > 2 && p.toLowerCase().startsWith(`${w} `) ? p.slice(w.length + 1) : p; };
+const ofThem = (part: string, whole: string) => { const p = part.trim(), w = whole.toLowerCase().match(/[a-z'\u2019-]+/g)?.filter((q) => /^(?:people|children|men|women)$|[^s]s$/.test(q)).pop() ?? ""; return w.length > 2 && p.toLowerCase().startsWith(`${w} `) ? p.slice(w.length + 1) : p; };
 /**
  * A share whose line is a number or a time the words name: every reading on its own scale, a strip for each group, and the
  * line through them all. The share is said on the side that counts. No average is drawn, because none was given.
@@ -170,7 +170,9 @@ function sides(a: Ask): Built | null {
   const say = low(shares ? ofThem(a.c.across[0]!.name, a.c.across[1]!.name) : cut.say), dp = clock || days ? places(v, 2) : cut.to ? places(v, 4) : places(v, Math.max(of.dp, 2));
   // A bare number is named by its scale: "Age 18", "pH 7".
   const name = !/^[-\u2212]?[\d.,]+$/.test(cut.name) ? cut.name : head.split(" ").length < 3 ? `${head} ${cut.name}` : withUnit(cut.name, unit);
-  return { t: tableOf(S, n, [groupsOf(G, names, cells.flatMap((x, g) => x.rows.map(() => g)), { ordered: !!stretches(names) }), numbers(Y, v, clock || days ? undefined : unit, dp)], a.row), v: view("marks", [Y], one ? {} : { by: G }), notes: shares ? [] : blanks(a), names: { share: /^[£$€\d]/.test(say) ? `at ${say}` : say },
+  // Where the counts take a reading on the line itself another way than the words do, the page says which.
+  const exact = cut.exact ? [`${/^[aeiou]/i.test(a.row) ? "An" : "A"} ${a.row} ${days ? "on" : "at exactly"} ${low(cut.name)} ${cut.exact === "in" ? "counts" : "doesn't count"} as "${say}" here.`] : [];
+  return { t: tableOf(S, n, [groupsOf(G, names, cells.flatMap((x, g) => x.rows.map(() => g)), { ordered: !!stretches(names) }), numbers(Y, v, clock || days ? undefined : unit, dp)], a.row), v: view("marks", [Y], one ? {} : { by: G }), notes: [...exact, ...(shares ? [] : blanks(a))], names: { share: /^[£$€\d]/.test(say) ? `at ${say}` : say },
     line: { v: at, name, col: Y, ...(clock ? { day: { from: TODAY, per: 1440, time: true } } : days ? { day: { from: 0, per: 1, time: false } } : {}) },
     facts: cells.map((x, g) => ({ i: x.i, j: shares ? 0 : x.j, kind: "share" as const, cols: one ? [Y] : [Y, G], conds: [...(one ? [] : [{ col: G, op: "=" as const, value: names[g]! }]), { col: Y, op: cut.op, value: String(at) }], n: x.rows.length })) };
 }

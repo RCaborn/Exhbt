@@ -80,8 +80,8 @@ function after(rest: string): { unit?: string; noun?: string; words: string; lef
   return { ...(unit ? { unit } : {}), ...(noun ? { noun } : {}), words, left };
 }
 const OVER = "(?:more|greater|higher|longer|later|older|bigger|larger|heavier|farther|further|taller|warmer|hotter|louder|wider|deeper) than|over|above|past|beyond|exceed(?:ed|s|ing)?|in excess of|after|>", OVER_ON = "at least|no less than|not less than|no fewer than|a minimum of|reach(?:ed|es|ing)?|scor(?:ed|ing) at least|\u2265|>=", UNDER = "(?:less|fewer|lower|shorter|younger|sooner|earlier|smaller|lighter|cheaper|cooler|colder|narrower|nearer|closer) than|under|below|before|inside|<", UNDER_ON = "within(?: the first)?|(?:in|during) the first|up to|at most|no more than|not more than|no longer than|no later than|a maximum of|until|\u2264|<=", EITHER = "(?:faster|quicker|slower|better|worse) than";
-const MORE = "(?:or|and) (?:more|over|above|older|later|longer|higher|greater|up|upwards|better|heavier|taller|after|warmer|hotter|faster|beyond)|plus|upwards|onwards|\\+", LESS = "(?:or|and) (?:less|under|below|fewer|younger|earlier|shorter|lower|sooner|before|lighter|smaller|cooler|colder|slower)", LIMIT = "(?:speed |time |age |legal |weight |safe )?(?:limit|pass ?mark|target|aim|threshold|cut-?off|standard|goal|guideline)";
-const start = "(?<![\\w-])";
+const MORE = "(?:or|and) (?:more|over|above|older|later|longer|higher|greater|up|upwards|better|heavier|taller|after|warmer|hotter|faster|beyond|further|farther|louder|wider|deeper|away)|plus|upwards|onwards|\\+", LESS = "(?:or|and) (?:less|under|below|fewer|younger|earlier|shorter|lower|sooner|before|lighter|smaller|cooler|colder|slower)", LIMIT = "(?:speed |time |age |legal |weight |safe )?(?:limit|pass ?mark|target|aim|threshold|cut-?off|standard|goal|guideline)";
+const start = "(?<![\\w-])", MONTHS = new RegExp(`^(?:${MONTH})$`, "i"), CLOCKED = /^\s?[ap]\.?m\b/i;
 /** Every line one piece of writing draws. */
 export function linesIn(text: string): Hit[] {
   const t = figured(text), out: Hit[] = [], add = (h: Hit) => { if (!out.some((o) => o.as === h.as && o.v === h.v && o.unit === h.unit && o.side === h.side)) out.push(h); };
@@ -102,8 +102,8 @@ export function linesIn(text: string): Hit[] {
   for (const m of t.matchAll(new RegExp(`${start}(before|by|by the end of|until|up to|within|after|since|from|past|beyond|under|over|above|below)\\s+(?:the\\s+)?${STEP}\\s+(\\d{1,4})(?![\\d.,:%]\\d|\\s?(?:to|-)\\s?\\d)(?:\\s+(onwards|or later))?`, "gi"))) { const way = m[1]!.toLowerCase(), side = /^(?:before|by|until|up to|within|under|below)/.test(way) ? "under" as const : "over" as const, word = m[2]!.toLowerCase(); add({ v: Number(m[3]), as: "number", unit: TIMED[word], noun: word.replace(/s$/, ""), side, on: !/^(?:before|after|past|beyond|under|over|above|below)$/.test(way), name: `${cap(word.replace(/s$/, ""))} ${m[3]}`, say: `${way} ${word} ${m[3]}` }); }
   /* A number, with the words before it. */
   for (const [words, side, on] of [[OVER, "over", false], [OVER_ON, "over", true], [UNDER, "under", false], [UNDER_ON, "under", true], [EITHER, undefined, false]] as const)
-    for (const m of t.matchAll(new RegExp(`(?:${/^[a-z(]/.test(words) ? start : ""}(${words}))\\s?-?(?:(?:the|a|an|our|my)\\s+)?(?:${LIMIT}\\s+(?:of\\s+)?)?(?:age(?:d)?\\s+)?${NUM}`, "gi"))) {
-      const way = m[1]!.toLowerCase(), v = Number(m[3]!.replace(/,/g, "")), q = after(t.slice(m.index + m[0].length)), unit = m[2] || q.unit; if (/^\s?(?:to|-)\s?\d/.test(q.left) || /^(?:st|nd|rd|th)\b/.test(q.left) || /\bbetween\b[^.;]{0,24}$/i.test(t.slice(0, m.index))) continue;
+    for (const m of t.matchAll(new RegExp(`(?:${/^[a-z(]/.test(words) ? start : ""}(?<!\\b(?:no|not) )(${words}))(?:-(?=\\d)|\\s*)(?:(?:the|a|an|our|my)\\s+)?(?:${LIMIT}\\s+(?:of\\s+)?)?(?:age(?:d)?\\s+)?${NUM}`, "gi"))) {
+      const way = m[1]!.toLowerCase(), v = Number(m[3]!.replace(/,/g, "")), q = after(t.slice(m.index + m[0].length)), unit = m[2] || q.unit; if (/^\s?(?:to|-)\s?\d/.test(q.left) || /^(?:st|nd|rd|th)\b/.test(q.left) || MONTHS.test(q.noun ?? "") || CLOCKED.test(t.slice(m.index + m[0].length)) || way === "over" && /^over the\s+\d/i.test(m[0]) && !!PER_SECOND[unit ?? ""] || /\bbetween\b[^.;]{0,24}$/i.test(t.slice(0, m.index))) continue;
       // "After 10" and "before 6" are times or steps nobody can place without their unit.
       if (/^(?:after|before|past|until|reach)/.test(way) && !unit && !q.noun) continue; const bare = `${m[2]}${m[3]}${q.words}`;
       add({ v, as: "number", ...(unit ? { unit } : {}), ...(q.noun ? { noun: q.noun } : {}), ...(side ? { side, on } : {}), name: bare, say: `${way} ${bare}` });
@@ -150,10 +150,16 @@ function fits(near: string, heading: string): number { const a = spoken(near), b
 
 /** Times of day as one stretch: the day begins after the longest time with nothing in it, so 01:00 comes after 23:00. Null for a column of anything else. */
 const DAYS = new WeakMap<Col, { num: Float64Array; from: number } | null>();
+/** "19.55" or "1955" under a heading that speaks of time, in every cell there is: a time typed without its colon. Of lengths or prices, four in ten would have more than 59 after the dot. */
+function dotted(c: Col, full: string[]): boolean {
+  if (c.type !== "number" && c.type !== "order" || full.length < 12 || !/\b(?:time|clock|when|at|hour|start|end|began|finish|arriv|depart|left|record|seen|sent)/i.test(plainName(c.name))) return false; const dot = full.filter((r) => /^(?:[01]?\d|2[0-3])\.[0-5]\d$/.test(r.trim())).length;
+  return dot >= full.length * 0.5 && full.every((r) => /^(?:[01]?\d|2[0-3])(?:\.[0-5]\d?)?$/.test(r.trim())) || full.every((r) => /^(?:[01]\d|2[0-3])[0-5]\d$/.test(r.trim()));
+}
+const undotted = (r: string): number => { const t = r.trim(), m = /^(\d\d)(\d\d)$/.exec(t) ?? /^(\d{1,2})(?:\.(\d\d?))?$/.exec(t); return m ? Number(m[1]) + Number((m[2] ?? "0").padEnd(2, "0")) / 60 : NaN; };
 function dayOf(c: Col): { num: Float64Array; from: number } | null {
-  const had = DAYS.get(c); if (had !== undefined) return had; let out: { num: Float64Array; from: number } | null = null; const full = c.raw.filter((r) => !isGap(r)), some = full.slice(0, 40);
-  if (some.length > 3 && some.filter((r) => hourOf(r) !== null).length >= some.length * 0.6) {
-    const v = Float64Array.from(c.raw, (r) => { const h = isGap(r) ? null : hourOf(r); return h === null ? NaN : h % 24; }), on = [...new Set(v)].filter((x) => x === x).sort((a, b) => a - b);
+  const had = DAYS.get(c); if (had !== undefined) return had; let out: { num: Float64Array; from: number } | null = null; const full = c.raw.filter((r) => !isGap(r)), some = full.slice(0, 40), bare = c.type === "number" || c.type === "order";
+  if (bare ? dotted(c, full) : some.length > 3 && some.filter((r) => hourOf(r) !== null).length >= some.length * 0.6) {
+    const v = Float64Array.from(c.raw, (r) => { const h = isGap(r) ? null : bare ? undotted(r) : hourOf(r); return h === null ? NaN : h % 24; }), on = [...new Set(v)].filter((x) => x === x).sort((a, b) => a - b);
     if (on.length > 3 && v.filter((x) => x === x).length >= full.length * 0.6) { let from = 0, gap = 24 - on.at(-1)! + on[0]!; for (let i = 1; i < on.length; i++) if (on[i]! - on[i - 1]! > gap + 1e-9) { gap = on[i]! - on[i - 1]!; from = on[i]!; } if (gap < 3) from = 0; out = { num: from ? v.map((x) => (x < from ? x + 24 : x)) : v, from }; }
   }
   DAYS.set(c, out); return out;
@@ -164,7 +170,7 @@ type Place = { c: Col; num: Float64Array; v: number; as: Cut["as"]; unit?: strin
 /** Every column of a table a line could stand on, with the line's value in the column's own unit. */
 function places(t: Table, l: Line): Place[] {
   const out: Place[] = [], cols = t.cols.filter((c) => !c.made && c.raw.length === t.n);
-  if (l.as === "clock") { const on = cols.flatMap((c) => { const d = c.type === "number" || c.type === "order" ? null : dayOf(c); return d ? [{ c, d }] : []; }); for (const { c, d } of on) out.push({ c, num: d.num, v: (l.v % 24) + (l.v % 24 < d.from ? 24 : 0), as: "clock", fit: on.length === 1 ? 1 : 0.4 + 0.6 * fits(l.near, c.name) }); return out; }
+  if (l.as === "clock") { const on = cols.flatMap((c) => { const d = dayOf(c); return d ? [{ c, d }] : []; }); for (const { c, d } of on) out.push({ c, num: d.num, v: (l.v % 24) + (l.v % 24 < d.from ? 24 : 0), as: "clock", fit: on.length === 1 ? 1 : 0.4 + 0.6 * fits(l.near, c.name) }); return out; }
   const dates = cols.filter((c) => c.type === "date" && c.num && c.grain !== "time");
   if (l.as === "date") { for (const c of dates) { let lo = Infinity, hi = -Infinity; for (const v of c.num!) { if (v < lo) lo = v; if (v > hi) hi = v; } const y0 = new Date(lo * 864e5).getUTCFullYear(), y1 = new Date(hi * 864e5).getUTCFullYear(); for (const y of l.day!.y ? [l.day!.y] : y1 - y0 < 3 ? Array.from({ length: y1 - y0 + 1 }, (_, i) => y0 + i) : []) { const v = dayNumber(y, l.day!.m, l.day!.d); if (v !== null && v >= lo && v <= hi) { out.push({ c, num: c.num!.map(Math.floor), v, as: "date", fit: dates.length === 1 ? 1 : 0.4 + 0.6 * fits(l.near, c.name) }); break; } } } return out; }
   if (l.as === "year") { for (const c of dates) if (c.grain === "year") out.push({ c, num: c.num!, v: dayNumber(l.v, 0, 1)!, as: "date", fit: 1 }); for (const c of cols) if (c.num && c.type !== "date" && /\byear|\bdate/i.test(c.name)) out.push({ c, num: c.num, v: l.v, as: "number", fit: 1 }); return out; }
@@ -182,13 +188,15 @@ function places(t: Table, l: Line): Place[] {
 
 /** "9 am", with everything before it counted, is "before 9 am". */
 const sided = (op: Cut["op"], as: Cut["as"], name: string) => (as === "number" ? { "<": `under ${name}`, "<=": `${name} or less`, ">": `over ${name}`, ">=": `${name} or more` } : { "<": `before ${name}`, "<=": `by ${name}`, ">": `after ${name}`, ">=": `from ${name} on` })[op];
+/** "Under 18s" are people, unless the file has a column of seconds. */
+function aged(t: Table, l: Line): Line { if (l.unit !== "s" || !/^\d{1,3}s$/.test(l.name) || t.cols.some((c) => !!PER_SECOND[c.unit ?? timeIn(c.name) ?? ""])) return l; const { unit, ...rest } = l; return { ...rest, name: l.name.slice(0, -1) }; }
 /** The most lines cut on one table. Each is a try, and each try costs. */
 const MOST = 10;
 /** Yes-or-no columns made at the lines the words draw, for the search alone. Each line's weight is dealt out among its columns, its sides and the readings on it. */
 export function splitCols(t: Table, lines: Line[], /** Percentages alone have no name for the part but the line's own words, so those have to be true of the side that counts. */ alone: boolean): Col[] {
   if (t.n < 6) return []; const out: Col[] = [];
-  for (const l of lines) {
-    const at = places(t, l).filter((p) => p.fit > 0.1), best = Math.max(0, ...at.map((p) => p.fit)), sum = at.reduce((s, p) => s + p.fit ** 2, 0); if (!at.length) continue;
+  for (const said of lines) {
+    const l = aged(t, said), at = places(t, l).filter((p) => p.fit > 0.1), best = Math.max(0, ...at.map((p) => p.fit)), sum = at.reduce((s, p) => s + p.fit ** 2, 0); if (!at.length) continue;
     for (const p of at) {
       let lo = 0, on = 0, hi = 0; const e = 1e-9 * Math.max(1, Math.abs(p.v)); for (let i = 0; i < t.n; i++) { const x = p.num[i]!; if (x !== x) continue; if (Math.abs(x - p.v) <= e) on++; else if (x < p.v) lo++; else hi++; }
       if (!(lo + on) || !(hi + on) || !lo && !hi) continue; const w = 100 * (0.25 + 0.75 * l.said) * best * (p.fit ** 2 / sum);

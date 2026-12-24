@@ -20,8 +20,8 @@ export function sided(s: Scene, g: Graph): void {
   const ins = facts.map((f) => match(g.data, f.where)), hot = (i: number) => ins.some((m) => !!m?.[i]), over = facts.some((f) => conditions(f.where, names)?.some((c) => c.col === vn && c.op[0] === ">")), vs = rows.map((i) => V[i]!);
   type Row = { name: string; k: number; is: number[]; fact?: (typeof facts)[number] };
   const sets: Row[] = by?.levels ? by.levels.map((name, k) => ({ name, k, is: rows.filter((i) => by.v![i] === k), fact: facts.find((f) => g.group(f.where) === k) })).filter((q) => q.is.length) : [{ name: "", k: -1, is: rows, fact: facts[0] }];
-  // More than two stand in the order of their shares, unless the source has them so already or they are steps of a scale.
-  if (sets.length > 2 && !stepsOf(sets.map((q) => q.name))) { const v = sets.map((q) => q.fact?.value ?? 0), runs = (up: number) => v.every((a, i) => !i || up * (a - v[i - 1]!) >= 0); if (!runs(1) && !runs(-1)) sets.sort((p, q) => (q.fact?.value ?? 0) - (p.fact?.value ?? 0) || p.k - q.k); }
+  // More than two stand in the order of their shares, unless the source has them so already, they are steps of a scale, or they go in pairs: "Mill Lane, before", "Mill Lane, after".
+  const pairs = new Set(sets.map((q) => q.name.replace(/, [^,]*$/, ""))).size < sets.length; if (sets.length > 2 && !pairs && !stepsOf(sets.map((q) => q.name))) { const v = sets.map((q) => q.fact?.value ?? 0), runs = (up: number) => v.every((a, i) => !i || up * (a - v[i - 1]!) >= 0); if (!runs(1) && !runs(-1)) sets.sort((p, q) => (q.fact?.value ?? 0) - (p.fact?.value ?? 0) || p.k - q.k); }
 
   // What is said at each strip: the share on the side that counts, and the count it came from by the strip's name.
   const leads = g.leads(), lead = (q: Row) => (leads?.length ? leads.includes(q.k) : sets.length < 3), whole = (q: Row) => q.fact?.of, counted = (q: Row) => { const n = whole(q); return n === undefined ? "" : `${number(Math.round((q.fact!.value * n) / 100))} of ${number(n)}`; };
