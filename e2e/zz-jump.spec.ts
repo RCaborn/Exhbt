@@ -338,25 +338,35 @@ const axe = async (page: Page, where: string) => {
  * ---------------------------------------------------------------------------------------------- */
 
 
-for (const f of offered()) {
-  test(`${f}: what changes height after the editor opens`, async ({ page }) => {
+for (const f of offered().filter((x) => x === "case-study")) {
+  test(`${f}: what moves when the mouse reaches the last section`, async ({ page }) => {
     await page.addInitScript(() => {
-      const w = window as unknown as { moves: unknown[] }; w.moves = [];
-      let last: Record<string, number> = {};
+      const w = window as unknown as { moves: unknown[]; mouse?: [number, number] }; w.moves = [];
+      window.addEventListener("mousemove", (e) => { w.mouse = [e.clientX, e.clientY]; w.moves.push([Math.round(performance.now()), "MOUSE", e.clientX, e.clientY, String((e.target as Element).className).slice(0, 60)]); }, true);
+      let last = "";
       const tick = () => {
-        const out: Record<string, number> = { doc: document.documentElement?.scrollHeight ?? 0 };
+        const out: Record<string, unknown> = { doc: document.documentElement?.scrollHeight ?? 0, y: Math.round(scrollY) };
         for (const e of document.querySelectorAll<HTMLElement>("[data-section-id]")) out[e.dataset.sectionId!] = e.offsetHeight;
-        const top = document.querySelector<HTMLElement>("[data-section-id]"); if (top) out.first = Math.round(top.getBoundingClientRect().top + scrollY);
-        const changed = Object.keys(out).filter((k) => out[k] !== last[k]);
-        if (changed.length) w.moves.push([Math.round(performance.now()), changed.map((k) => `${k} ${last[k] ?? "-"}>${out[k]}`).join(", "), [...document.fonts].filter((x) => x.status === "loaded").length, document.readyState, document.querySelector("[data-place]") ? "tools" : ""]);
-        last = out;
+        document.querySelectorAll<HTMLElement>("[data-place]").forEach((e, k) => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); out[`tool${k}`] = `${e.dataset.place ?? ""} ${Math.round(r.left)},${Math.round(r.top)} ${c.opacity} ${c.pointerEvents} ${e.closest<HTMLElement>("[data-section-id]")?.dataset.sectionId ?? ""}`; });
+        if (w.mouse) out.under = document.elementsFromPoint(w.mouse[0], w.mouse[1]).slice(0, 2).map((e) => `${e.tagName}.${String((e as HTMLElement).className?.toString?.() ?? "").slice(0, 40)}`).join(" / ");
+        const now = JSON.stringify(out);
+        if (now !== last) { const was = last ? JSON.parse(last) : {}; w.moves.push([Math.round(performance.now()), Object.keys({ ...was, ...out }).filter((k) => was[k] !== out[k]).map((k) => `${k}: ${was[k] ?? "-"} > ${out[k] ?? "-"}`).join("; ")]); }
+        last = now;
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
     await open(page, f);
-    const ready = await page.evaluate(() => Math.round(performance.now()));
-    await page.waitForTimeout(2500);
-    console.log("MOVES", f, "ready and settled at", ready, JSON.stringify(await page.evaluate(() => (window as unknown as { moves: unknown[] }).moves)));
+    const at = await page.evaluate(() => Math.round(performance.now()));
+    const order = await pageOrder(page), id = order[order.length - 1]!;
+    await frame(page, id).scrollIntoViewIfNeeded();
+    await drawn(page);
+    await frame(page, id).hover();
+    const g = (await grip(page, id).boundingBox())!;
+    const got = await page.evaluate(() => Math.round(performance.now()));
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    const under = await page.evaluate(([x, y]) => document.elementsFromPoint(x!, y!).slice(0, 3).map((e) => `${e.tagName}.${String((e as HTMLElement).className?.toString?.() ?? "").slice(0, 40)}`), [g.x + g.width / 2, g.y + g.height / 2]);
+    await page.waitForTimeout(700);
+    console.log("HOVER", id, "ready", at, "grip measured", got, JSON.stringify(g), JSON.stringify(under), JSON.stringify(await page.evaluate((from) => (window as unknown as { moves: [number, ...unknown[]][] }).moves.filter((m) => m[0] > from), at)));
   });
 }
