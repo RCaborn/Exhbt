@@ -44,6 +44,8 @@ async function openLook(page: Page) {
 test("a finger moves the line by its pill and by the line itself, and an upright drag on either scrolls both pages", async ({ page }) => {
   await openRefresh(page, await earlierPage("rf-finger"));
   await showMe(page);
+  // Astryx keeps a finger off a dialog until it has faded in, so a tap meant for the page behind does nothing to it.
+  await atRest(page);
   const hand = await finger(page);
   const { width } = page.viewportSize()!;
   const box = (await view(page).locator(".pe-try-pill").boundingBox())!;

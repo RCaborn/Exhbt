@@ -267,6 +267,8 @@ test.describe("Trying a new look on", () => {
     await page.reload();
     await waitReady(page);
     expect(await stateNow(page)).toEqual(was);
+    await settle(page);
+    await expect(card(page), "it isn't offered again in this browser").toHaveCount(0);
   });
 
   test("words typed after Use, and a project hidden since, stay as they are after Undo", async ({ page, request }) => {
