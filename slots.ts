@@ -8,6 +8,7 @@ import { PLOT_LIMITS, type Fact, type Stated } from "./recipe";
 import { dirs, fieldOf, masked, same, type Field, type Masked } from "./said";
 import { isSum } from "./stands";
 import { isMonth, wordsOf } from "./alike";
+import { opens, otherUnit } from "./held";
 import { written, type Written } from "./written";
 
 /**
@@ -15,19 +16,22 @@ import { written, type Written } from "./written";
  * rows changes the words too. One that two cells give when code works it out is code's own. One that nothing in the
  * material gives comes back as made up, whether it is typed in digits or said in words.
  */
-type Told = { v: number; dp: number; quote: string; /** The word after it: "12 players" isn't said by "twelve weeks". */ next: string };
+type Told = { v: number; dp: number; quote: string; /** The word after it: "12 players" isn't said by "twelve weeks". */ next: string; /** The unit written with it, or as the word after it. */ unit?: string };
 type Source = { said: Map<string, Told[]>; /** What the small tables count: their lines, the different names in a column, and whole columns added up. */ counts: Set<number> };
 const nextWord = (t: string): string => /^[\s-]*([a-z\u00b0%]+)/i.exec(t)?.[1]?.toLowerCase().replace(/s$/, "") ?? "", key = (v: number) => String(Math.round(Math.abs(v) * 1e6) / 1e6), made = new WeakMap<Paper, Source>();
+
+/** The unit that follows a number in words or in short: "4 hours", "a 4-hour wait", "296 ms". */
+const unitAfter = (t: string): string | undefined => { const u = /^[\s-]*([A-Za-z\u00b5\u00b0%]+(?:\/[A-Za-z]+)?)/.exec(t)?.[1], q = u ? unitIn(u) : null; return q?.unit ?? q?.tail; };
 
 /** Every number the person's material gives, with the sentence or the cell it stands in. */
 export function material(paper: Paper): Source {
   const had = made.get(paper); if (had) return had; const said: Source["said"] = new Map(), counts = new Set<number>(), all = [...paper.grids, ...paper.long];
-  const add = (w: Pick<Written, "v" | "dp">, quote: string, next = "") => { const k = key(w.v), l = said.get(k) ?? []; if (l.length < 12) said.set(k, [...l, { v: Math.abs(w.v), dp: w.dp, quote, next }]); };
-  for (const w of written(paper.text)) add(w, around(paper.text, w.at, w.end), nextWord(paper.text.slice(w.end, w.end + 30)));
+  const add = (w: Pick<Written, "v" | "dp"> & { unit?: string }, quote: string, next = "", unit = w.unit) => { const k = key(w.v), l = said.get(k) ?? []; if (l.length < 12) said.set(k, [...l, { v: Math.abs(w.v), dp: w.dp, quote, next, ...(unit ? { unit } : {}) }]); };
+  for (const w of written(paper.text)) { const after = paper.text.slice(w.end, w.end + 30); add(w, around(paper.text, w.at, w.end), nextWord(after), w.unit ?? unitAfter(after)); }
   for (const g of all) for (const r of g.cells) for (const c of r) if (/\d/.test(c) && c.length < 200) for (const w of written(c, g.comma)) add(w, c);
   for (const f of paper.facts) add({ v: f.value, dp: 0 }, f.text);
   // "Year 9", "7-hour", "2.5D": digits that aren't measurements still stand in the text.
-  for (const t of [paper.text, ...all.flatMap((g) => [g.name, ...g.cells.flat()])]) for (const m of t.matchAll(/\d[\d,]*(?:\.\d+)?/g)) { const v = Number(m[0].replace(/,/g, "")), end = m.index + m[0].length; if (!said.has(key(v))) add({ v, dp: m[0].split(".")[1]?.length ?? 0 }, around(t, m.index, end), nextWord(t.slice(end, end + 30))); }
+  for (const t of [paper.text, ...all.flatMap((g) => [g.name, ...g.cells.flat()])]) for (const m of t.matchAll(/\d[\d,]*(?:\.\d+)?/g)) { const v = Number(m[0].replace(/,/g, "")), end = m.index + m[0].length; if (!said.has(key(v))) add({ v, dp: m[0].split(".")[1]?.length ?? 0 }, around(t, m.index, end), nextWord(t.slice(end, end + 30)), unitAfter(t.slice(end, end + 30))); }
   for (const g of paper.grids) {
     const lines = g.cells.filter((r) => r.some(Boolean) && !isSum(r.slice(0, 1))), wide = Math.max(0, ...g.cells.map((r) => r.length)); counts.add(lines.length - 1);
     for (let j = 0; j < wide; j++) {
@@ -97,6 +101,8 @@ export class Slots {
       const put = (id: string): boolean => { const t = `${out.slice(0, w.at)}{${id}}${out.slice(end)}`; if (fill(t, this) !== fill(out, this)) return false; out = t; return true; }, of = this.kindOf(w, typed, after);
       // A percentage over a part and a whole is the share itself.
       const share = p.kind === "shares" && /%/.test(typed), hits: Spot[] = share ? p.rows.flatMap((r, i) => { const [a, b] = r.cells; return a && b?.v && Math.abs((100 * a.v) / b.v - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9 ? [{ i, j: -1 }] : []; }) : cells.filter((x) => { const k = this.times1(w, x.j); return k === 1 ? stands(w, x.c) && of(x) !== false : stands(w, { v: x.c.v * k, dp: x.c.dp + 9 }); }).map(({ i, j }) => ({ i, j })), stated = told(source, w, nextWord(after));
+      // "4 hours" over 4 in a column of minutes, and nothing in the source says 4 hours: the number is a reading's, and its unit isn't. "On all four days" counts the days.
+      if (this.misread(w, typed, after, cells, stated) && !this.spans(w, after, pts)) { bad.push(w); continue; }
       const part = p.kind === "shares" && !share ? this.ofWhole(text, w, rows) : null;
       const limit = p.limit && stands(w, { v: p.limit.v, dp: w.dp }) && !(hits.some((h) => h.i === rows[0]) && !LIMIT.test(after.slice(0, 24))), firm = p.strong.map((n) => p.rows.findIndex((r) => r.name === n)), rank = (l: number[], x: number) => (l.includes(x) ? l.indexOf(x) : 99);
       const pick = part ? part : o.at && hits.some((h) => h.i === o.at!.i && h.j === o.at!.j) ? o.at : hits.length < 2 ? hits[0] ?? null : hits.filter((h) => (rows.length ? rows.includes(h.i) : firm.includes(h.i)) && (!pts.length || pts.includes(h.j) || h.j < 0)).sort((a, b) => rank(rows, a.i) - rank(rows, b.i) || rank(firm, a.i) - rank(firm, b.i) || rank(pts, a.j) - rank(pts, b.j))[0] ?? null;
@@ -122,6 +128,13 @@ export class Slots {
     const held = (id: string) => text.includes(`{${id}}`) || this.facts.some((q) => q.parts?.includes(id) || q.against === id); while (this.facts.length > from.f && !held(this.facts.at(-1)!.id)) this.facts.pop(); while (this.stated.length > from.s && !held(this.stated.at(-1)!.id)) this.stated.pop();
   }
 
+  /** Whether a typed number is a reading of the graph with another unit put to it, one that nothing in the source gives it. */
+  private misread(w: Written, typed: string, after: string, cells: (Spot & { c: { v: number; dp: number } })[], stated: Told[]): boolean {
+    const { p } = this, mine = w.unit ?? unitAfter(`${inWords(w) ? "" : /[A-Za-z]+$/.exec(typed)?.[0] ?? ""}${after}`); if (!mine || p.kind === "shares") return false;
+    const next = wordsOf(after.slice(0, 40))[0], own = wordsOf([p.rowIs, p.rowsAre, p.acrossName ?? "", ...p.rows.map((r) => r.name), ...p.across.map((x) => x.name)].join(" ")); if (next && own.some((x) => same(x, next))) return false;
+    const at = cells.filter((x) => stands(w, x.c)); if (!at.length || !at.every((x) => { const own = this.unit(x.j), there = own.unit ?? own.tail ?? (p.kind === "cloud" ? undefined : opens(p.measure)); return !!there && otherUnit(mine, there); })) return false;
+    return !stated.some((s) => s.unit && !otherUnit(mine, s.unit));
+  }
   /** "£42k" over a column in £k is itself, and "£42,000" is 1,000 times what stands there. */
   private times1(w: Written, j: number): number { return scaleOf(w.unit, this.unit(j).unit); }
   /** Whether a typed number is a reading by its unit: true when it says the graph's, false when it says another ("6 weeks"), null when it says none. */

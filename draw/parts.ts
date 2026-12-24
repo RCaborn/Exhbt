@@ -103,7 +103,8 @@ function singly(s: Scene, g: Graph, o: Parts) {
     const lone = (k: number) => rows.filter((c) => c.b > k && c.b % k > 0 && c.b % k < 3).length, fit = [10, 15, 20, 25, 30, 40, 50].filter((k) => k <= Math.max(10, w / (phone ? 11.5 : 12.5)) && Math.ceil(most / k) <= (most <= 30 ? (phone ? 2 : 1) : 4)), least = Math.min(...fit.map(lone));
     return fit.find((k) => lone(k) === least) ?? Math.max(10, Math.min(50, Math.floor(w / (phone ? 11.5 : 12.5) / 5) * 5));
   };
-  const side = !s.words || !phone || (widest <= room && (s.w - nameW - endW) / Math.min(most, perOf(s.w - nameW - endW)) >= 17), left = side ? (s.words ? nameW : 0) : 0, avail = s.w - left - endW, per = Math.min(most, perOf(avail)), step = Math.min(phone ? 28 : 30, avail / per), dot = Math.min(step * 0.32, 9), numX = left + per * step + 14 + numW;
+  // A handful of people in two or three rows is the whole finding, so on a wide page each one is drawn larger.
+  const side = !s.words || !phone || (widest <= room && (s.w - nameW - endW) / Math.min(most, perOf(s.w - nameW - endW)) >= 17), left = side ? (s.words ? nameW : 0) : 0, avail = s.w - left - endW, per = Math.min(most, perOf(avail)), roomy = s.words && !phone && most <= 12 && rows.length <= 3, step = Math.min(phone ? 28 : roomy ? 40 : 30, avail / per), dot = Math.min(step * (roomy ? 0.3 : 0.32), roomy ? 12 : 9), numX = left + per * step + 14 + numW;
   let y = s.head; const lines = s.words && o.axis ? wrap(o.axis, s.w - EDGE, tickSize(s), "r", s.m) : []; if (lines.length) { s.write("ground", lines.map((text) => ({ text, size: tickSize(s), tone: "muted" as const })), 0, y); y += lines.length * tickSize(s) * LEAD + (phone ? 10 : 14); }
   const hits = { x: [] as number[], y: [] as number[], shade: [] as Shade[], cell: [] as Cell[], full: [] as boolean[] };
   for (const c of rows) {

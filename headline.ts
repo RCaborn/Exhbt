@@ -1,7 +1,7 @@
 import { twoLines, UNSAID } from "./check";
 import { wordCount } from "./choose";
 import { denied, othersOf } from "./denies";
-import { doubtAsked, noteUnproved, quantified, testUnproved, unproved } from "./prove";
+import { doubtAsked, miscounted, noteUnproved, quantified, testUnproved, unproved, unread } from "./prove";
 import { elsewhere } from "./elsewhere";
 import { onlyCoded } from "./foot";
 import { cap, inside, laid, list, low, type Spot } from "./laid";
@@ -129,14 +129,14 @@ export function noted(p: Copied, slots: Slots, others: string[], paper?: Paper, 
   // "Rose from 1.4% to 3.2%", between a 1.4% and a 3.2%: it says again what the picture says.
   const row = p.rows.find((r) => r.name === p.note!.on) ?? (p.rows.length === 1 ? p.rows[0] : undefined), here = [...t.matchAll(/[\d,]*\.?\d+/g)].map((m) => Number(m[0].replace(/,/g, "")));
   if (p.kind === "pairs" && row && here.length > 1 && here.every((n) => row.cells.some((c) => c && Math.abs(Math.abs(c.v) - n) < 1e-9)) && !t.replace(/[\d,.]+/g, " ").replace(/\b(?:rose|fell|grew|went|dropped|climbed|increased|decreased|risen|fallen|up|down|from|to|by|at|the|and|then|it)\b/gi, " ").replace(p.unit ?? "%", " ").replace(/[^A-Za-z]/g, "").replace(/^(?:s|m|g|p|kg|cm|mm|ms|min|hours|minutes|seconds|percent)+$/i, "")) return no("it only says again the two numbers beside it");
-  const at = spotOf(p); if (!at) { const j = p.across.findIndex((a) => a.name === p.note!.at); return seen && p.kind === "lines" && row && j >= 0 && !row.cells[j] && !/\d/.test(t) ? { gap: t } : no("it isn't about a point on the graph"); } if (seen) { const tied = slots.tie(t, { at }); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) }; } const on = { i: at.i, ...(p.across.length && p.note.at !== undefined ? { j: at.j } : {}), others }, why = denied(p, t, on); if (why) return no(why); const un = paper ? noteUnproved(p, t, paper, on) : null; if (un) return no(`nothing bears out "${un}"`);
+  const at = spotOf(p); if (!at) { const j = p.across.findIndex((a) => a.name === p.note!.at); return seen && p.kind === "lines" && row && j >= 0 && !row.cells[j] && !/\d/.test(t) ? { gap: t } : no("it isn't about a point on the graph"); } if (seen) { const tied = slots.tie(t, { at }); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) }; } const on = { i: at.i, ...(p.across.length && p.note.at !== undefined ? { j: at.j } : {}), others }, why = denied(p, t, on); if (why) return no(why); const un = paper ? noteUnproved(p, t, paper, on) : null; if (un) return no(`nothing bears out "${un}"`); const odd = paper?.looks ? unread(p, t, paper) : null; if (odd) return no(`nobody read it again, and the source never says "${odd}"`);
   const tied = slots.tie(t, { at }); if (!tied.bad.length) return { text: cap(tied.text) }; const bad = typedBad(tied.bad), bare = withoutNumber(t), again = bare && !denied(p, bare, on) ? slots.tie(bare, { at }) : null; return again && !again.bad.length ? { text: cap(again.text), miss: `number left out of the note: ${bad}` } : no(bad);
 }
 /** The line on how it was tested, cut at a comma when it is too long. */
 export function testedLine(p: Copied, slots: Slots, paper?: Paper, seen?: Seen): Said {
   if (!p.tested) return {}; let t = squash(seen?.answer === "false" ? seen.better : p.tested).replace(/\.$/, ""); if (seen && (seen.answer === "unsure" || !t)) return { miss: `tested: ${seen.wrong || "the second look couldn't bear it out"}` }; const no = (why: string): Said => ({ miss: `tested: ${why}` }), fits = (s: string) => wordCount(s) <= PLOT_LIMITS.testedWords; if (LINK.test(t)) return no("it holds a link or markup");
   if (!fits(t)) { const cut = [...t.matchAll(/[,;]\s/g)].map((m) => t.slice(0, m.index)).filter((s) => fits(s) && wordCount(s) > 3).at(-1); if (!cut) return no(`it is ${wordCount(t)} words`); t = cut; }
-  const un = paper && !seen ? testUnproved(p, t, paper) : null; if (un) return no(`the write-up doesn't say "${un}"`);
+  const un = paper && !seen ? testUnproved(p, t, paper) : null; if (un) return no(`the write-up doesn't say "${un}"`); const odd = paper?.looks && !seen ? unread(p, t, paper) ?? miscounted(p, t, paper) : null; if (odd) return no(`nobody read it again, and the source never says "${odd}"`);
   const tied = slots.apart(t); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
 }
 
