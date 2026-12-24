@@ -220,7 +220,7 @@ function cellText(c: { attrs: string; body: string }, shared: string[], isDate: 
   if (t === "str" || t === "d") return xmlText(v);
   const n = Number(v);
   if (!Number.isFinite(n)) return xmlText(v);
-  if (isDate[Number(attr(c.attrs, "s") ?? -1)] && n > 0 && n < 2_958_466) return new Date(Math.round((n + (from1904 ? 1462 : 0) - 25569) * 86_400_000)).toISOString().replace("T00:00:00.000Z", "").replace(/\.\d+Z$/, "");
+  if (isDate[Number(attr(c.attrs, "s") ?? -1)] && n > 0 && n < 2_958_466) return new Date(Math.round((n + (from1904 ? 1462 : 0) - 25569) * 86_400_000)).toISOString().replace("T00:00:00.000Z", "").replace(/\.(\d+)Z$/, (_, f: string) => /* 7:20.4 on a rowing machine keeps its tenth. The moment a form was sent doesn't need one. */ (n < 1 && Number(f) ? `.${f.replace(/0+$/, "")}` : ""));
   // 0.30000000000000004 is how Excel saves 0.3
   return String(Number(n.toPrecision(12)));
 }

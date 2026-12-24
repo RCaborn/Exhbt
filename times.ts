@@ -24,7 +24,7 @@ export function clockIn(c: Copied): Clock | undefined {
   return all.length && all.filter((t) => clocked(t, as)).length >= all.length * 0.6 ? as : undefined;
 }
 type Parts = { /** Two or three numbers between colons, or a time cell of a spreadsheet, as they stand. */ at?: [number, number, number?]; /** In minutes, where the units are written. */ min?: number };
-const COLONS = /^(\d{1,3}):([0-5]?\d)(?::([0-5]?\d))?(\.\d+)?$/, UNITS = /^(?:(\d{1,3})\s?(?:h|hrs?|hours?)\b\.?,?\s*(?:and\s)?)?(?:(\d{1,3}(?:\.\d+)?)\s?(?:m|mins?|minutes?)\b\.?,?\s*(?:and\s)?)?(?:(\d{1,3}(?:\.\d+)?)\s?(?:s|secs?|seconds?)\b\.?)?$/i, MARKS = /^(\d{1,3})\s?['\u2019\u2032]\s?(\d{1,2}(?:\.\d+)?)\s?(?:["\u201d\u2033]|'')?$/, SHEET = /^(1899|1900)-(\d\d)-(\d\d)(?:T(\d\d):(\d\d)(?::(\d\d))?)?$/;
+const COLONS = /^(\d{1,3}):([0-5]?\d)(?::([0-5]?\d))?(\.\d+)?$/, UNITS = /^(?:(\d{1,3})\s?(?:h|hrs?|hours?)\b\.?,?\s*(?:and\s)?)?(?:(\d{1,3}(?:\.\d+)?)\s?(?:m|mins?|minutes?)\b\.?,?\s*(?:and\s)?)?(?:(\d{1,3}(?:\.\d+)?)\s?(?:s|secs?|seconds?)\b\.?)?$/i, MARKS = /^(\d{1,3})\s?['\u2019\u2032]\s?(\d{1,2}(?:\.\d+)?)\s?(?:["\u201d\u2033]|'')?$/, SHEET = /^(1899|1900)-(\d\d)-(\d\d)(?:T(\d\d):(\d\d)(?::(\d\d(?:\.\d+)?))?)?$/;
 function partsOf(raw: string): Parts | null {
   const s = squash(raw); let m = COLONS.exec(s); if (m) return { at: m[3] !== undefined ? [Number(m[1]), Number(m[2]), Number(m[3]) + Number(m[4] ?? 0)] : [Number(m[1]), Number(m[2]) + Number(m[4] ?? 0)] };
   if ((m = SHEET.exec(s))) return { at: [Math.round((Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - Date.UTC(1899, 11, 30)) / 864e5) * 24 + Number(m[4] ?? 0), Number(m[5] ?? 0), Number(m[6] ?? 0)] };
@@ -91,8 +91,10 @@ export function clockWant(c: Cell, as: Clock): { v: number; w: number; tol: numb
 }
 /** A length of time written the way another is: 13.1333 minutes as "13:08" beside "07:38", and as "13m 8s" beside "7m 38s". */
 export function clockSaid(v: number, as: Clock, like: string): string {
-  const q = partsOf(like); if (!q) return String(v); const two = (n: number) => String(n).padStart(2, "0"), secs = q.at ? q.at.length === 3 || as === "min" : /s/i.test(like) || !/h/i.test(like), long = q.at ? q.at.length === 3 : /h/i.test(like) && /s/i.test(like), all = Math.round((as === "h" ? v * 60 : v) * (secs ? 60 : 1)), a = Math.floor(all / (long ? 3600 : 60)), b = Math.floor(all / (long ? 60 : 1)) % 60, c = all % 60, lead = /^0\d/.test(like) ? two(a) : String(a);
-  if (q.at) return long ? `${lead}:${two(b)}:${two(c)}` : `${lead}:${two(b)}`; let i = 0; const list = long ? [a, b, c] : [a, b]; return squash(like).replace(/\d+(?:\.\d+)?/g, (t) => { const n = list[i++] ?? 0; return t.length === 2 && t.startsWith("0") ? two(n) : String(n); });
+  const q = partsOf(like); if (!q) return String(v); const two = (n: number) => String(n).padStart(2, "0"), secs = q.at ? q.at.length === 3 || as === "min" : /s/i.test(like) || !/h/i.test(like), long = q.at ? q.at.length === 3 : /h/i.test(like) && /s/i.test(like);
+  // "7:20.4" has tenths, and so has every other beside it.
+  const f = /\.(\d+)\D*$/.exec(like)?.[1]?.length ?? 0, ten = 10 ** f, all = Math.round((as === "h" ? v * 60 : v) * (secs ? 60 : 1) * ten), whole = Math.floor(all / ten), tail = f ? `.${String(all % ten).padStart(f, "0")}` : "", a = Math.floor(whole / (long ? 3600 : 60)), b = Math.floor(whole / (long ? 60 : 1)) % 60, c = whole % 60, lead = /^0\d/.test(like) ? two(a) : String(a);
+  if (q.at) return `${long ? `${lead}:${two(b)}:${two(c)}` : `${lead}:${two(b)}`}${tail}`; let i = 0; const list = long ? [a, b, c] : [a, b]; return squash(like).replace(/\d+(?:\.\d+)?/g, (t) => { const n = list[i++] ?? 0; return `${/^0\d(?!\d)/.test(t) ? two(n) : n}${i === list.length ? tail : ""}`; });
 }
 
 /* ---------------- dates and times of day, in the stretches the names give ---------------- */

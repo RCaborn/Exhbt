@@ -67,6 +67,8 @@ export class Slots {
     const c = p.rows[s.i]!.cells[Math.max(0, s.j)]!, cols = [col, ...(g.recipe.small === "run" ? [g.recipe.x!] : []), g.by].slice(0, 3), whole = p.rows[s.i]!.cells[1]?.v ?? 0, value = share ? (100 * c.v) / whole : c.v, text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : printed(c, this.unit(s.j).unit);
     return this.add({ kind: share ? "share" : "value", cols, where, value, text, ...(say && say !== text ? { say } : {}), ...(share ? { of: whole } : {}) });
   }
+  /** The fact for the average of a whole column, as the table prints it. */
+  mean(j: number, c: { v: number; text: string }): string { const { g } = this, col = g.col(j), had = this.facts.find((f) => f.kind === "mean" && !f.where && f.cols[0] === col); return had ? had.id : this.add({ kind: "mean", cols: [col], value: c.v, text: c.text }); }
   private add(f: Omit<Fact, "id" | "table" | "from">): string { const id = `F${this.facts.length + 1}`; this.facts.push({ id, table: "T1", from: "all", ...f }); return id; }
   say(text: string, value: number, quote: string): string { const had = this.stated.find((s) => s.text === text && s.quote === quote); if (had) return had.id; const id = `S${this.stated.length + 1}`; this.stated.push({ id, text, value, quote }); return id; }
   /**

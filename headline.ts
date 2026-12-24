@@ -8,7 +8,7 @@ import { cap, inside, laid, list, low, type Spot } from "./laid";
 import { named } from "./leftout";
 import { measured } from "./measure";
 import { squash } from "./num";
-import { wordsOf } from "./alike";
+import { sameWord, wordsOf } from "./alike";
 import type { Seen } from "./look5";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
@@ -28,8 +28,8 @@ type Titled = { title: string | null; /** What was done to it to make it true. *
 const LINK = /https?:|www\.|\]\(|<[a-z/]|[{}]/i;
 
 /** The title with its numbers tied. Null when code has to write its own, and `fault` whenever the model should be asked. */
-export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? othersOf(p, paper) : [], seen?: Seen): Titled {
-  if (seen) return titleSeen(p, slots, seen);
+export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? othersOf(p, paper) : [], seen?: Seen, shown?: Seen): Titled {
+  if (seen) return titleSeen(p, slots, seen, shown);
   const notes: string[] = [], no = (why: string, ask: string): Titled => ({ title: null, notes, fault: { why, ask } }); let t = squash(p.title).replace(/\.$/, "");
   if (!t) return no("there is none", "Give a title that says the finding."); if (LINK.test(t)) return no("it holds a link or markup", "Take the link out of your title.");
   if (/\?/.test(t) || wordCount(t) < 3) return no("it is a question or a label", "Your title is a question or a label. Say the finding in a sentence.");
@@ -74,7 +74,9 @@ export function shapeFault(p: Copied): Fault | null { const t = squash(p.title).
  * the shape of a title and every number in it can be traced. Where the look couldn't tell, or code can't trace a number
  * ("19 of the 24 areas", which is two rows added up), the title stands and the person is asked.
  */
-function titleSeen(p: Copied, slots: Slots, seen: Seen): Titled {
+function titleSeen(p: Copied, slots: Slots, seen: Seen, shown?: Seen): Titled {
+  // "Won 48 of 50 and stayed under 2 seconds" over a graph with no seconds in it: true, and nobody can see it there. The look gives the title back without that half.
+  if (seen.answer !== "false" && shown?.answer === "false") { const less = squash(shown.better).replace(/\.$/, ""), had = wordsOf(`${p.title} ${p.measure} ${[...p.rows, ...p.across].map((x) => x.name).join(" ")}`), own = wordsOf(less).filter((w) => !w.small).every((w) => had.some((x) => sameWord(w, x) >= 0.9 || w.n !== undefined && w.n === x.n)); if (less && own && wordCount(less) < wordCount(p.title) && !shapeOf(less, KEPT) && !slots.tie(less).bad.length) { const t = titleSeen({ ...p, title: less }, slots, { ...seen, better: "" }); return { ...t, notes: [...t.notes, `title: ${shown.wrong || "part of it"} can't be seen in the graph`] }; } }
   const notes: string[] = [], was = squash(p.title).replace(/\.$/, ""), t = seen.answer === "false" ? squash(seen.better).replace(/\.$/, "") : was, bent = shapeOf(t, KEPT);
   if (bent) return { title: null, notes, fault: seen.answer === "false" ? { why: seen.wrong || "the second look says it isn't true", ask: "" } : bent };
   const tied = slots.tie(t); if (seen.answer === "false") { if (tied.bad.length) return { title: null, notes, fault: { why: `${seen.wrong || "the second look says it isn't true"}, and ${typedBad(tied.bad)} in what it says instead`, ask: "" } }; notes.push(`title put right: ${seen.wrong || was}`); }

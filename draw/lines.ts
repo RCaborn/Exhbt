@@ -51,7 +51,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const own = L.y || r.flip || sign < 0 ? null : ownEnds(g.title(r.y[0]!), vals), below = !!r.flip && vals.every((v) => v <= 0), geo = own ? { lo: own[0], hi: own[1], cut: false, ticks: endTicks(own).filter((_, i, l) => l.length < 7 || !(i % 2)) } : shape(vals, L.y, s, !!r.flip && !below, !!r.flip && PLACES.test(g.name(r.y[0]!))), lab = labels(xc, steps, g);
 
   // Where the numbers are typed 13:08, so are the scale's.
-  if (full.length && full.every((q) => /^\d{1,3}:[0-5]\d$/.test(g.col(col(lvlOf(q.i)))?.say?.[q.i] ?? ""))) geo.ticks = geo.ticks.map((t) => { const m = Math.round(t.v * 60); return { v: t.v, text: `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}` }; });
+  if (full.length && full.every((q) => /^\d{1,3}:[0-5]\d(?:\.\d+)?$/.test(g.col(col(lvlOf(q.i)))?.say?.[q.i] ?? ""))) geo.ticks = geo.ticks.map((t) => { const m = Math.round(t.v * 60); return { v: t.v, text: `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}` }; });
 
   // One line with few points prints each number at its point and needs no scale, as long as every number finds a clear place.
   const title = !by && r.y.length > 1 ? (r.names.scale ? (g.col(r.y[1]!)?.unit === y0.unit ? g.headed(r.names.scale, y0.unit) : r.names.scale) : g.col(r.y[1]!)?.unit === y0.unit ? y0.unit ?? "" : "") : g.title(r.y[0]!), measure0 = /^value$/i.test(title.replace(/,(?!\d).*$/, "")) ? y0.unit ?? "" : /* The page's title opens with these very words. */ title && g.words(r.title).toLowerCase().startsWith(title.toLowerCase()) ? "" : title, measure = s.words ? turned(g, measure0) : measure0;

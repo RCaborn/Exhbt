@@ -420,7 +420,7 @@ function unitShared(s: string, l: Written[]): Written[] {
 }
 /** The numbers of a sentence, with its times where those are what was copied. */
 function numbersIn(s: string, clock?: Clock): Written[] {
-  const all = unitShared(s, written(s)); if (!clock) return all; const times = [...s.matchAll(/(?<![\d:])\d{1,3}:[0-5]\d(?::[0-5]\d)?(?![\d:])|\b\d{1,3}\s?(?:h|m)[a-z]{0,6}\s?\d{1,2}\s?(?:m|s)[a-z]{0,6}\b|\b\d{1,3}\s?h(?:(?:ou)?rs?)?\s?[0-5]\d\b/gi)].flatMap((m) => { const w = clocked(m[0], clock); return w ? [{ ...w, at: m.index, end: m.index + m[0].length }] : []; });
+  const all = unitShared(s, written(s)); if (!clock) return all; const times = [...s.matchAll(/(?<![\d:])\d{1,3}:[0-5]\d(?::[0-5]\d)?(?:\.\d{1,3})?(?![\d:])|\b\d{1,3}\s?(?:h|m)[a-z]{0,6}\s?\d{1,2}(?:\.\d{1,3})?\s?(?:m|s)[a-z]{0,6}\b|\b\d{1,3}\s?h(?:(?:ou)?rs?)?\s?[0-5]\d\b/gi)].flatMap((m) => { const w = clocked(m[0], clock); return w ? [{ ...w, at: m.index, end: m.index + m[0].length }] : []; });
   return [...all.filter((w) => !times.some((t) => w.at < t.end && t.at < w.end)), ...times].sort((a, b) => a.at - b.at);
 }
 /** A table that ran together into one line: as many numbers as words. */
