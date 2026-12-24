@@ -1,4 +1,5 @@
 /** What the judges tripped on in the sealed test's ten graphs, each as a rule. Two were wrong through faults nobody had thought of: tenths of a second, and a share of something measured. */
+import { end, is as check } from "./ok";
 import { book } from "./book";
 import { graphOf, lookAt, planOf } from "../graph5";
 import { countWords, figure } from "../draw/figure";
@@ -9,7 +10,7 @@ import { tidied } from "../measure";
 import { clocked } from "../written";
 import { clockSaid } from "../times";
 
-let ok = 0, bad = 0; const is = (what: string, good: boolean, got?: unknown) => { if (good) ok++; else { bad++; console.log(`FAIL ${what}${got === undefined ? "" : `: ${JSON.stringify(got)}`}`); } };
+const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 600));
 const file = (name: string, s: string) => ({ name, bytes: new TextEncoder().encode(s) });
 const base = { finding: "", acrossName: "", rowIs: "thing", rowsAre: "things", strong: [] as string[], limit: { value: "", name: "", on: "" }, note: { text: "", on: "", at: "" }, tested: "", file: { table: "", form: "", x: "", y: [], by: "" } };
 type D = ReturnType<typeof graphOf>; type G = NonNullable<D["plain"]>; type A = { answer?: string; wrong?: string; better?: string };
@@ -122,4 +123,4 @@ const order = (g: G | undefined | null, names: string[]) => texts(g).filter((t) 
 }
 /* ---------------- a code is read as a number is ---------------- */
 { is("R7 isn't a word", countWords('<text class="gx-tn">R7</text><text class="gx-tn">P12</text>') === 0); is("a name is", countWords('<text class="gx-tn">Gym 2</text>') === 1, countWords('<text class="gx-tn">Gym 2</text>')); }
-console.log(`round5-judged2: ${ok} passed, ${bad} failed`); if (bad) process.exitCode = 1;
+end();

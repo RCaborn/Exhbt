@@ -1,10 +1,11 @@
 /** The second look: what is sent, how its answer is read, and what becomes of each of the graph's words. */
+import { end, is as check } from "./ok";
 import { graphOf, lookAt, planOf, askAgain } from "../graph5";
 import { fill } from "../draw/text";
 import { LOOK_RULES, linesOf, lookedAt, type Line } from "../look5";
 import { copied } from "../copied";
 
-let ok = 0, bad = 0; const is = (what: string, good: boolean, got?: unknown) => { if (good) ok++; else { bad++; console.log(`FAIL ${what}${got === undefined ? "" : `: ${JSON.stringify(got)}`}`); } };
+const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 600));
 const file = (name: string, s: string) => ({ name, bytes: new TextEncoder().encode(s) });
 const base = { finding: "", acrossName: "", rowIs: "van", rowsAre: "vans", strong: [] as string[], limit: { value: "", name: "", on: "" }, note: { text: "", on: "", at: "" }, tested: "", file: { table: "", form: "", x: "", y: [], by: "" } };
 const { paper } = await planOf([file("r.md", "We timed three vans on the same round, five mornings each. The mean time was 41 minutes for Blue, 58 minutes for Red and 47 minutes for Green. The depot wants every round done in 50 minutes.")]);
@@ -69,4 +70,4 @@ is("nothing is sent where nothing can be drawn", lookAt(paper, { ...answer, rows
 /* ---------------- names the files don't have ---------------- */
 { const { paper: q } = await planOf([file("t.csv", "code,minutes\nv1,41\nv2,58\nv3,47\n"), file("r.md", "We timed three vans. v1 took 41 minutes, v2 58 and v3 47.")]), named = { ...answer, limit: base.limit, note: base.note, tested: "", rows: [{ name: "Postlebury", values: ["41"] }, { name: "v2", values: ["58"] }, { name: "v3", values: ["47"] }], strong: [], title: "Red was slowest, at 58 minutes" }, r = copied(named, q), l = r.plan ? linesOf(r.plan, r.doubt) : []; const has = l.filter((x) => x.part === "name"); is("a name nobody can find is put to the look, or the plan has mended it", has.length > 0 || !r.plan?.rows.some((x) => x.name === "Postlebury"), { l, doubt: r.doubt }); }
 
-console.log(`round5-look: ${ok} passed, ${bad} failed`); if (bad) process.exit(1);
+end();

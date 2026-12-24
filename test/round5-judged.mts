@@ -1,11 +1,12 @@
 /** What two judges tripped on in the first fair test's ten graphs, each as a rule. The numbers were right; what was missing was what a stranger needs to read them. */
+import { end, is as check } from "./ok";
 import { graphOf, lookAt, planOf } from "../graph5";
 import { countWords, figure } from "../draw/figure";
 import { clump } from "../draw/marks";
 import { fewer } from "../draw/text";
 import { plainly } from "../mend";
 
-let ok = 0, bad = 0; const is = (what: string, good: boolean, got?: unknown) => { if (good) ok++; else { bad++; console.log(`FAIL ${what}${got === undefined ? "" : `: ${JSON.stringify(got)}`}`); } };
+const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 600));
 const file = (name: string, s: string) => ({ name, bytes: new TextEncoder().encode(s) });
 const base = { finding: "", acrossName: "", rowIs: "thing", rowsAre: "things", strong: [] as string[], limit: { value: "", name: "", on: "" }, note: { text: "", on: "", at: "" }, tested: "", file: { table: "", form: "", x: "", y: [], by: "" } };
 type G = NonNullable<ReturnType<typeof graphOf>["plain"]>;
@@ -140,4 +141,4 @@ async function pairs(measure: string, across: [string, string], rows: [string, [
   const a = { ...base, kind: "pairs", measure: "Average basket, \u00a3, excluding delivery", across: ["Before the offer", "After the offer"], rows: [{ name: "Average basket", values: ["29.28", "31.67"] }], title: "Baskets grew once delivery was free" }, ask = lookAt(paper, a, a), say = (word: string) => ({ lines: ask!.lines.map((l, i) => ({ line: i + 1, check: "", answer: l.part === "cell" ? word : "true", wrong: "", better: "" })) });
   const held = !!ask?.lines.some((l) => l.part === "cell"); if (held) { is("a number the look finds is drawn", /29\.28/.test(words(graphOf(paper.m, paper, a, a, say("true")).plain))); for (const w of ["false", "unsure"]) is(`one it finds ${w} is not`, !/Before the offer/.test(words(graphOf(paper.m, paper, a, a, say(w)).plain))); is("nor one nobody has read", !/Before the offer/.test(words(graphOf(paper.m, paper, a, a).plain))); is("nor one given once", !/Before the offer/.test(words(graphOf(paper.m, paper, a, undefined, say("true")).plain))); } else is("the number was refused to begin with", false, ask?.lines);
 }
-console.log(`round5-judged: ${ok} passed, ${bad} failed`); if (bad) process.exit(1);
+end();
