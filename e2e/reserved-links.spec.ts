@@ -53,7 +53,7 @@ test.describe("on Free, with an address and published projects", () => {
     await expect(hidden).toContainText("Only you can see these. Show puts one back on your exhbt.");
     await expect(hidden).not.toContainText("link");
     await expect(page.locator(`${READY} [data-first-run]`)).not.toContainText(/employers will see|link to send/);
-    const tile = page.locator(`${READY} [data-tile-frame]`).first();
+    const tile = page.locator(`${READY} [data-section-frame="work"] [data-tile-frame]`).first();
     await tile.hover();
     await tile.getByRole("button", { name: /^Hide / }).hover();
     const tip = page.getByRole("tooltip").filter({ hasText: "Take it off your exhbt." });
