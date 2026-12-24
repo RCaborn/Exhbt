@@ -8,6 +8,7 @@ import { AuthFrame } from "./AuthFrame";
 import { Notice } from "@/components/ui/Notice";
 import { getCurrentUser, safeNext } from "@/lib/auth";
 import { emailLinkHref } from "@/lib/auth-links";
+import { homeHere } from "@/lib/home-here-server";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -48,7 +49,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const create = `/login/new?next=${encodeURIComponent(next)}`;
   const failed = error === "link" || error === "google" || error === "busy" ? error : undefined;
   return (
-    <AuthFrame title="Log in" lead="Use your email and password, or we can email you a link.">
+    <AuthFrame front={await homeHere()} title="Log in" lead="Use your email and password, or we can email you a link.">
       {failed && (
         <Notice
           status="error"

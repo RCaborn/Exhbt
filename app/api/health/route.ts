@@ -4,6 +4,7 @@ import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/mode
 import { editorForEveryone } from "@/lib/editor-kind-server";
 import { folderSwitch } from "@/lib/folder-switch";
 import { googleLoginAnswer } from "@/lib/google-login-server";
+import { homeForEveryone } from "@/lib/home-switch-server";
 import { storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
@@ -156,6 +157,10 @@ export async function GET(req: Request) {
   if (only === "story") return NextResponse.json({ story }, { headers: { "Cache-Control": "no-store" } });
   const tiles = (await tilesSwitch()) ? "on" : "off";
   if (only === "tiles") return NextResponse.json({ tiles }, { headers: { "Cache-Control": "no-store" } });
+  // The new Home and public pages, "on" or "off" for everyone (EXHBT_HOME, lib/home-switch.ts); never what an admin's pass
+  // shows them. ?only=home answers at once.
+  const home = await homeForEveryone();
+  if (only === "home") return NextResponse.json({ home }, { headers: { "Cache-Control": "no-store" } });
   const settings: Record<string, boolean> = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
   // Read under either name (lib/ai/model.ts).
   settings[ANTHROPIC_API_KEYS_ENV] = Boolean(anthropicApiKey());
@@ -180,7 +185,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, start, themes, folder, story, tiles, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, start, themes, folder, story, tiles, home, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }
