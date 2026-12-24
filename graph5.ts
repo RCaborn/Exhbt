@@ -3,7 +3,7 @@ import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { cellKey, copied, unclocked, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "./draw";
-import { spotOf, titled } from "./headline";
+import { ownTitle, spotOf, titled } from "./headline";
 import { laid, lengthSaid, tailSaid } from "./laid";
 import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./look5";
 import { measured } from "./measure";
@@ -142,8 +142,9 @@ const TOLD: Seen = { answer: "true", wrong: "", better: "" };
 /** The whole run the copied numbers are two or more points of, or nothing where the file holds none, or where the title isn't true of all of it. */
 function wholeRun(p: Copied, r: Checked["recipe"], b: Behind | null, material: Material, paper: Paper, misses: Misses): Checked | undefined {
   const { run, why } = runOf(p, b, material, paper), no = (what: string) => { misses.push({ id: "run", what }); return undefined; }; if (!run) return no(`no run: ${why}`);
-  const at = run.p.note ? spotOf(run.p) : null, words = r.origin === "code" ? null : against(run, run.p.title, paper) ?? (at ? against(run, run.p.note!.text, paper, at) : null); if (words) return no(`the run isn't drawn: ${words}`);
-  const g = plain(run.p, paper, { ...(r.origin === "code" ? {} : { title: TOLD }), note: TOLD, tested: TOLD }, run.given); return stands(spelt(g, run.p), misses, "the run");
+  // A title of code's own names what is drawn, so the whole run gets one of its own.
+  const code = r.origin === "code", at = run.p.note ? spotOf(run.p) : null, words = (code ? null : against(run, run.p.title, paper)) ?? (at ? against(run, run.p.note!.text, paper, at) : null); if (words) return no(`the run isn't drawn: ${words}`);
+  const q = code ? { ...run.p, title: ownTitle(run.p, paper) } : run.p, g = plain(q, paper, { title: TOLD, note: TOLD, tested: TOLD }, run.given); if (code) { g.recipe.origin = "code"; g.recipe.misses = r.misses; } return stands(spelt(g, q), misses, "the run");
 }
 
 /** Everything about one project's graph. `second` is the model's answer to the one follow-up, when there was one, and `looked` the second look's, when it was made. */
