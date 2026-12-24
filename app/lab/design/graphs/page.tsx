@@ -1,10 +1,10 @@
 import Link from "next/link";
+import { FOUND_QUESTION } from "@/components/exhbt-editor/figures/graph/words";
 import { Graph } from "@/components/graphs/Graph";
 import made from "@/components/lab/graphs/samples.json";
 import { labGate, labMetadata } from "@/components/lab/server";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { NEW_DEFAULT_THEME, NEW_THEMES } from "@/lib/every-theme";
-import { FOUND_ASK } from "@/lib/graphs";
 
 export const generateMetadata = labMetadata("Graphs");
 
@@ -51,7 +51,7 @@ export default async function GraphsPage({ searchParams }: { searchParams: Promi
             {drawn(made.small)}
             <li className="min-w-0">
               <h3 className="mb-2 text-sm text-[color:var(--pf-soft)]">No graph yet</h3>
-              <p className={CARD}>{FOUND_ASK}</p>
+              <p className={CARD}>{FOUND_QUESTION}</p>
             </li>
           </ul>
         </div>
