@@ -152,4 +152,46 @@ for (const [what, o, want] of [
   ["the note is on the last step", run2({ title: "Bikes took over from boats in the spring", measure: "Hires", rowIs: "thing", rows: { Boats: "44 40 31 12 9 14 22", Bikes: "21 24 28 30 34 41 55" }, note: ["Two boats were being mended", "Boats", "Mar"] }), "Bikes"],
 ] as [string, Case, string][]) for (const p of all(await made(o))) is(`5 must: ${what}: the title's line leads, at ${p.w}`, dark(p, Object.keys(o.rows)).join() === want, `${dark(p, Object.keys(o.rows))} ${of(p)}`);
 
+/* ---------------- 6. a gap only where the other steps join ---------------- */
+for (const [what, steps, axis] of [
+  ["one school year in five", ["1996/97", "2001/02", "2006/07", "2011/12"], "School year"],
+  ["every other school year", ["2015/16", "2017/18", "2019/20"], "Tax year"],
+  ["one survey a decade and the last", ["1981–82", "1991–92", "2001–02", "2009–10"], "Season"],
+  ["decades typed two ways", ["1840-1850", "1851-1860", "1860-1870", "1871-1880"], "Years"],
+  ["August between terms", ["Sept–Dec", "Jan–Mar", "Apr–Jul", "Sept–Dec"].map((s, i) => `${s} ${i ? (i === 3 ? 2022 : 2022) : 2021}`), "Term"],
+  ["a summer term that ended in July", ["17 Apr–26 May 2023", "5 June–21 Jul 2023", "4 Sept–20 Oct 2023"], "Half term"],
+  ["a week off between half terms", ["4 Sept–20 Oct", "30 Oct–15 Dec"], "Half term"],
+  ["two half terms and Christmas", ["5 Sept 2022–21 Oct 2022", "31 Oct 2022–16 Dec 2022", "3 Jan 2023–10 Feb 2023", "20 Feb 2023–31 Mar 2023"], "Half term"],
+  ["ages chosen apart", ["8–9", "12–13", "16–17"], "Age"],
+  ["ages that mostly join", ["18–24", "25–34", "45–54", "55–64"], "Age"],
+  ["fortnights a month apart", ["Weeks 2–3", "Weeks 6–7", "Weeks 10–11"], "Weeks"],
+] as [string, string[], string][]) is(`6 must: ${what}: nothing is missing`, holes(steps, axis).list.length === 0, JSON.stringify(holes(steps, axis)));
+for (const [what, steps, axis, from, to] of [
+  ["decades", ["1970s", "1980s", "2000s"], "Decade", "the 1980s", "the 2000s"],
+  ["quarters", ["Q1", "Q2", "Q4"], "Quarter", "Q2", "Q4"],
+  ["quarters of two years", ["Q3 2021", "Q4 2021", "Q1 2022", "Q3 2022"], "Quarter", "Q1 2022", "Q3 2022"],
+  ["quarters, the year first", ["2021 Q3", "2021 Q4", "2022 Q2", "2022 Q3"], "Quarter", "2021 Q4", "2022 Q2"],
+] as [string, string[], string, string, string][]) { const l = holes(steps, axis).list; is(`6 must: ${what}: the missing one is said`, l.length === 1 && l[0]!.from === from && l[0]!.to === to, JSON.stringify(l)); }
+for (const [what, steps, axis, n] of [
+  ["a school year that really is missing", ["2016/17", "2017/18", "2019/20", "2020/21"], "School year", 1],
+  ["one that joins and one that doesn't", ["2016/17", "2017/18", "2019/20"], "School year", 1],
+  ["a tax year missing", ["2018/19", "2019/20", "2021/22", "2022/23", "2023/24"], "Tax year", 1],
+  ["years of a register", ["1700–24", "1725–49", "1765–89", "1790–1814"], "Years", 1],
+  ["weeks", ["Weeks 1–4", "Weeks 5–8", "Weeks 13–16"], "Weeks", 1],
+  ["a quarter written as months", ["Jan–Mar", "Apr–Jun", "Oct–Dec"], "Months", 1],
+  ["weeks of the calendar", ["6–10 May", "13–17 May", "3–7 June", "10–14 June"], "Week", 1],
+  ["all joined, quarters", ["Q1", "Q2", "Q3", "Q4"], "Quarter", 0],
+  ["all joined, decades", ["1970s", "1980s", "1990s"], "Decade", 0],
+  ["wars and the time between", ["1914–18", "1919–38", "1939–45"], "Years", 0],
+  ["working weeks", ["3–7 June", "10–14 June", "17–21 June"], "Week", 0],
+] as [string, string[], string, number][]) is(`6 must not: ${what}: ${n} missing, as before`, holes(steps, axis).list.length === n, JSON.stringify(holes(steps, axis)));
+// In the picture: the sentence and the dashes come and go together.
+for (const [what, o, gap] of [
+  ["one survey in five years", { title: "More homes had a second car", measure: "Homes with two cars", across: "Year", steps: ["1996/97", "2001/02", "2006/07", "2011/12"], rows: { Homes: "21 26 30 33" } }, false],
+  ["August", { title: "Library loans rose every term", measure: "Loans", across: "Term", steps: ["Sep–Dec 2021", "Jan–Mar 2022", "Apr–Jul 2022", "Sep–Dec 2022"], rows: { Loans: "210 240 255 290" } }, false],
+  ["decades", { title: "Allotments came back after 2000", measure: "Plots let", across: "Decade", steps: ["1960s", "1970s", "1980s", "2000s"], rows: { Plots: "88 71 60 93" } }, true],
+  ["quarters", { title: "Repairs fell through the year", measure: "Repairs", across: "Quarter", steps: ["Q1", "Q2", "Q4"], rows: { Repairs: "64 52 31" } }, true],
+  ["a school year", { title: "Trips came back slowly", measure: "School trips", across: "School year", steps: ["2016/17", "2017/18", "2019/20", "2020/21"], rows: { Trips: "18 20 11 14" } }, true],
+] as [string, Case, boolean][]) for (const p of all(await made(o))) { const t = p.said.join(" "); is(`6 ${gap ? "must" : "must"}: ${what}: ${gap ? "the gap is dashed and said" : "no gap is drawn or said"}, at ${p.w}`, /No figures between|is dashed/.test(t) === gap && p.lines.some((l) => l.dashed) === gap, `${t} ${of(p)}`); }
+
 end();

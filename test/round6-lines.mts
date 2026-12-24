@@ -182,7 +182,6 @@ for (const [what, o, says] of [
   ["years, written in full", parish(["1801 to 1810", "1811 to 1820", "1831 to 1840", "1841 to 1850"]), /between 1820 and 1831\b/],
   ["school years", parish(["2015/16", "2016/17", "2017/18", "2020/21", "2021/22"]), /between 2017\/18 and 2020\/21/],
   ["weeks", parish(["Weeks 1–4", "Weeks 5–8", "Weeks 13–16", "Weeks 17–20"]), /between weeks? 8 and (?:week )?13\b/i],
-  ["ages", parish(["18–24", "25–34", "45–54", "55–64"], { across: "Age", title: "Older people reported fewer farm fires" }), /between (?:ages |the ages of )?34 and 45\b/],
   ["quarters of a year", parish(["Jan–Mar", "Apr–Jun", "Oct–Dec"]), /between June? and Oct(?:ober)?\b/],
   ["days of a month", parish(["1–7 May", "8–14 May", "22–28 May", "29 May–4 June"], { across: "Dates" }), /between 14 May and 22 May\b/],
   ["school weeks, with a holiday between", parish(["6–10 May", "13–17 May", "3–7 June", "10–14 June"], { across: "Dates" }), /between 17 May and 3 June\b/],
@@ -212,6 +211,8 @@ for (const [what, o] of [
   ["money", parish(["£0 to £99", "£150 to £299", "£300 to £499"], { across: "Rent" })],
   ["single years", parish(["1650", "1680", "1730", "1760"], { across: "Year" })],
   ["two years or one school year, nobody can say", parish(["2011–12", "2013–14", "2015–16"])],
+  // Ages are picked on purpose as often as not (ROUND6C, mend 6), so none is ever called missing.
+  ["ages picked apart", parish(["18–24", "25–34", "45–54", "55–64"], { across: "Age", title: "Older people reported fewer farm fires" })],
   ["an open last age", parish(["18–24", "25–34", "35–44", "45 and over"], { across: "Age", title: "Older people reported fewer farm fires" })],
   ["school years that follow on", parish(["2015/16", "2016/17", "2017/18", "2018/19"])],
 ] as [string, Case][]) for (const p of both(await made(o))) is(`5 must not: ${what}, at ${p.w}`, !p.lines.some((l) => l.dashed) && !/between|nothing/i.test(p.said.join(" ")), of(p));
