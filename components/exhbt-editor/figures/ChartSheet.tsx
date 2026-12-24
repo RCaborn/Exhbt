@@ -5,6 +5,7 @@ import { lazy, Suspense, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ChartEditor } from "@/components/editor/ChartEditor";
 import { Button } from "@/components/ui/Button";
 import type { Chart } from "@/lib/exhbt/charts";
+import { useGraphNews } from "@/lib/graph-making";
 import { isSaid } from "@/lib/graph-recipe";
 import { useIssues, useRuntime, useUiState } from "../context";
 import { labelOf } from "../labels";
@@ -13,6 +14,8 @@ import { Sheet } from "../ui/Sheet";
 
 /** The sheet of a graph drawn from the person's own rows (decision 0046), with what draws and checks one: fetched only for a project that has one. */
 const GraphBody = lazy(() => import("./graph/GraphBody"));
+/** The one question, where a graph was looked for in the person's files and there was none. */
+const NoGraph = lazy(() => import("./graph/NewGraph"));
 
 /*
  * A graph's figures (decision 0026, "What the page does not draw"): the existing ChartEditor, `bare`,
@@ -60,9 +63,12 @@ export function ChartSheet(): ReactNode {
 function ChartBody() {
   const id = useUiState((s) => (s.sheet?.name === "chart" ? (s.sheet.sectionId ?? "") : ""));
   const store = useStore();
-  const { uiApi } = useRuntime();
+  const { uiApi, env } = useRuntime();
   const issues = useIssues();
   const s = useSection(id);
+  // What the last look for a graph asked, in this tab or when the project was drafted (lib/graph-making.ts).
+  const news = useGraphNews(env.id);
+  const question = (s?.kind === "graph" && s.ask?.questions[0]) || (news?.state === "none" ? news.question : null) || env.draftTools?.aiVersion?.graphQuestion;
   const index = useDoc((d) => d.sections.findIndex((x) => x.id === id));
   const n = useDoc((d) => d.sections.filter((x) => x.kind === "graph").findIndex((x) => x.id === id));
   const root = useRef<HTMLDivElement>(null);
@@ -78,6 +84,11 @@ function ChartBody() {
   if (!chart) return <p className="text-graphite">This graph is no longer on the page.</p>;
   return (
     <div ref={root} className="xe-fig-chart" data-chart-of={id}>
+      {question && (
+        <Suspense fallback={null}>
+          <NoGraph id={id} question={question} />
+        </Suspense>
+      )}
       <ChartEditor chart={chart} index={at} base={base} bare onChange={(c) => store.patch(id, (x) => (x.kind === "graph" ? { ...x, chart: c } : x))} issues={issues.shown} />
       <div className="mt-6 flex justify-end">
         <Button variant="ink" size="sm" onClick={() => uiApi.close()}>

@@ -15,6 +15,7 @@ import { useEnv, useRuntime } from "../../context";
 import { labelOf } from "../../labels";
 import { useDoc, useSection, useStore } from "../../store";
 import { axesOf, canEditRows, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, rowsOf, standsOn, withCell, withoutRow, withRow, withRows, type GraphSection, type Made, type Stand } from "./edit";
+import { NewGraph } from "./NewGraph";
 import { RowsGrid } from "./RowsGrid";
 import { TiedField } from "./TiedField";
 import { useTyped } from "./typed";
@@ -120,6 +121,7 @@ export default function GraphBody({ id }: { id: string }): ReactNode {
           ) : (
             <p>{rows ? `These ${rows.rows.toLocaleString("en-GB")} rows are too many to edit here. Change them in ${recipe.from.file || "your file"}.` : "These numbers are from your write-up. Change them there."}</p>
           )}
+          <NewGraph id={id} />
         </Part>
         <Hide section={section} onHide={(p) => press((now) => ({ ok: true, section: hidden(now, p) }), `protect ${label}'s numbers`)} />
       </div>
