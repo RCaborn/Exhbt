@@ -322,6 +322,7 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   ] as [string, Parts, string][]) await over(what, o, [o.names[1], o.names[0]], axis);
   for (const [what, o, axis] of [
     ["must not: the part first, and then a number of them all", { ...lids, names: ["Stayed shut", "Number of lids"], heads: ["Stayed shut", "Number of lids"] }, "Stayed shut, % of lids"],
+    ["must not: a part that only begins like a count", { ...typed, by: "Season", title: "Countryside walks were commonest at night", measure: "Walks", names: ["Countryside walks", "Walks"], heads: ["Countryside walks", "Walks"] }, "Countryside walks, % of walks"],
     ["must not: the part first, and then the total", { ...lids, title: "Thick card passed most often", measure: "Tests passed", names: ["Passed", "Total"], heads: ["Passed", "Total"] }, "Passed, % of the total"],
   ] as [string, Parts, string][]) await over(what, o, o.names, axis);
 }
