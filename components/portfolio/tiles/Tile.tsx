@@ -66,7 +66,7 @@ export function Tile({ tile, size, wide, phone, shows, pair, theme, heading: Hea
             const answers = parts.own && s === pair?.by;
             const kept = <Kept words={s} />;
             return (
-              <li key={i} data-marked={answers ? "" : undefined}>
+              <li key={i} data-answers={answers ? "" : undefined}>
                 {answers ? <mark>{kept}</mark> : kept}
               </li>
             );
@@ -86,7 +86,7 @@ export function Tile({ tile, size, wide, phone, shows, pair, theme, heading: Hea
       data-slim={slimOf(size, phone)}
       data-run={run ? "" : undefined}
       inert={inert || undefined}
-      style={varsOf(type)}
+      style={varsOf({ ...type, steps: line.length || undefined })}
     >
       {line.length > 0 ? (
         <>
@@ -210,8 +210,10 @@ function figureOf({ tile, size, shows, theme, waits, graphic, joined }: Pick<Til
     );
   }
   if (waits) return <div className="hg-fig" {...(size < 3 ? { "data-bare": "" } : { "data-scales": "", "data-waits": "" })} data-key-figure="chart" aria-hidden />;
+  // Beside a Full tile's steps there is far more room than today's chart takes, so it is drawn larger, by how many rows it has.
+  const full = size === 4 ? Math.round(Math.min(1.5, Math.max(1, 380 / (84 + 52 * (tile.work.bars ?? 4)))) * 100) / 100 : 1;
   return chart ? (
-    <div className="hg-fig" data-simple data-key-figure="chart">
+    <div className="hg-fig" data-simple data-key-figure="chart" style={full > 1 ? ({ "--full": full } as CSSProperties) : undefined}>
       <ThemedChart data={chart} theme={theme} />
     </div>
   ) : null;

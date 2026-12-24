@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { plain, text, type FlowStep, type RichText } from "../lib/exhbt/blocks";
-import { draftTurn, moveTurn, shownSteps, splitReflection, stepLines, STEP_WORDS, storyOf, turnAt } from "../lib/exhbt/story";
+import { emptyDoc, plain, text, validateForPublish, type FlowStep, type RichText } from "../lib/exhbt/blocks";
+import { turnSaid } from "../lib/exhbt/said";
+import { draftTurn, moveTurn, openingOf, shownSteps, splitReflection, stepLines, STEP_WORDS, storyOf, turnAt } from "../lib/exhbt/story";
 import { sampleDocs } from "../lib/exhbt/sample";
+import { keptRuns } from "../lib/tiles/fit";
+import { tileOf } from "../lib/tiles/tile";
 
 // What a project's line of steps shows and what opens at a press (decision 0053). No page is opened.
 
@@ -25,6 +28,12 @@ test("a number leads, and its step opens under it", () => {
   expect(finding).toEqual({ at: 4, lead: "Error down from 4.1% to 2.6%", more: [] });
 });
 
+test("a detail leads only when it says something without its step", () => {
+  const lead = (detail: string) => shownSteps([{ step: "Did the work", detail }])[0]!.lead;
+  for (const d of ["5 winters, half-hourly", "34-hour thermal lag", "26,304 hours", "88 days of takings", "7 days over 10%", "about 40 interviews", "208 sheets"]) expect(lead(d), d).toBe(d);
+  for (const d of ["up 4.6%", "on 3 July", "in week 11", "for 26 weeks", "2,337 of them", "2019 to 2024", "May 2025", "12.6%", "from 12 schools", "the 3rd"]) expect(lead(d), d).toBe("Did the work");
+});
+
 test("the graph's own axis says a detail once, and only when it says all of it", () => {
   const step = { step: "Tested on a held-out winter", detail: "from October to March" };
   expect(shownSteps([step], ["October", "March"])[0]).toEqual({ lead: step.step, beside: "", more: [] });
@@ -38,6 +47,16 @@ test(`details sit beside their steps while all of them hold ${STEP_WORDS} words,
   const steps = (n: number): FlowStep[] => Array.from({ length: n }, () => ({ step: "Three words here", detail: "one more", said: "What I said." }));
   expect(shownSteps(steps(3))).toEqual(Array(3).fill({ lead: "Three words here", beside: "one more", more: ["What I said."] }));
   expect(shownSteps(steps(4))).toEqual(Array(4).fill({ lead: "Three words here", beside: "", more: ["one more", "What I said."] }));
+});
+
+test("on group work the person's own steps are marked, and only where some are theirs and some aren't", () => {
+  const flow = (...mine: boolean[]): FlowStep[] => mine.map((m, i) => ({ step: `Step ${i}`, ...(m ? { mine: true as const } : {}) }));
+  const marks = (f: FlowStep[]) => { const s = storyOf(f); return [...s.steps, s.finding!].map((q) => q.mine ?? false); };
+  expect(marks(flow(true, false, true))).toEqual([true, false, true]);
+  expect(marks(flow(true, true, true))).toEqual([false, false, false]);
+  expect(marks(flow(false, false, false))).toEqual([false, false, false]);
+  // An empty box is no step, so it can't be the one that isn't theirs.
+  expect(marks([...flow(true, true), { step: " " }])).toEqual([false, false]);
 });
 
 test("a turn is drawn before what was found, never after it", () => {
@@ -88,6 +107,31 @@ test("code puts a drafted turn before the finding, and leaves one the student ha
   expect(moveTurn(placed, 0, 1)).toEqual([{ step: "a" }, { step: "b", turn: "mine" }, { step: "Found it" }]);
   expect(moveTurn([{ step: "a", turn: "t", turnSaid: "s" }, { step: "b", said: "keep" }], 0, 1)).toEqual([{ step: "a" }, { step: "b", said: "keep", turn: "t", turnSaid: "s" }]);
   for (const [from, to] of [[0, 9], [1, 0], [0, 0], [7, 0]] as const) expect(moveTurn(placed, from, to)).toEqual(placed);
+});
+
+test("a turn moved onto a step that has one, or only its sentence, takes its place", () => {
+  const two = [{ step: "a", turn: "First", turnSaid: "Mine one." }, { step: "b", turn: "Second", turnSaid: "Mine two." }, { step: "Found it" }];
+  expect(moveTurn(two, 0, 1)).toEqual([{ step: "a", turn: "Second", turnSaid: "Mine two." }, { step: "b", turn: "First", turnSaid: "Mine one." }, { step: "Found it" }]);
+  expect(moveTurn([{ step: "a", turn: "First" }, { step: "b", turnSaid: "Mine, with no turn." }], 0, 1)).toEqual([{ step: "a", turnSaid: "Mine, with no turn." }, { step: "b", turn: "First" }]);
+});
+
+test("a page filled with marks, letters or spaces is read at once, and one endless word can't be published", () => {
+  const n = 60_000;
+  for (const [name, fill] of Object.entries({ marks: "!", stops: ".", letters: "a", quotes: '."', dashes: "-", spaces: ". " })) {
+    const long = `Why? ${fill.repeat(n / fill.length)}a`;
+    const flow = [{ step: long, detail: long, said: long, turn: "x", turnSaid: "" }, { step: long, detail: `5 ${long}` }, { step: long }];
+    const doc = { ...emptyDoc(), title: "Marks", story: true as const, gap: text(long), result: long, line: long, flow, sections: [{ id: "next", kind: "reflection" as const, text: text(long) }] };
+    const from = performance.now();
+    storyOf(flow, { axis: [long], reflection: text(long) });
+    openingOf(text(long));
+    turnSaid(long, "a turn", 6);
+    const tile = tileOf({ title: "Marks", figure: { kind: "none" } } as never, doc);
+    for (const words of [tile.work.result, tile.work.line]) keptRuns(words);
+    // Half a second is a hundred times what it takes. Each mark tried from each other mark took six.
+    expect(performance.now() - from, name).toBeLessThan(500);
+    const refused = validateForPublish(doc).map((i) => i.path);
+    expect(refused, name).toEqual(expect.arrayContaining(["gap", "result", "line", "flow.0.step", "flow.0.detail", "flow.0.said", "sections.0.text"]));
+  }
 });
 
 test("no word of any sample project is lost: each is shown, or opens, or is on the axis it was given", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { comes, meetsIn, type Marked } from "./meets";
+import { comes, meetsIn, nudge, type Marked } from "./meets";
 
 /**
  * Keeps the end of a project's line on its graph when the script that answers a hand draws the graph again at the
@@ -17,7 +17,12 @@ export function Meet({ marked, children }: { marked: Marked | null; children: Re
       for (const svg of el.querySelectorAll<SVGSVGElement>(".gx-plot[data-main]>div>svg.gx")) {
         if (svg.previousElementSibling?.classList.contains("st-come")) continue;
         const m = meetsIn(svg.outerHTML, marked);
-        if (m) svg.insertAdjacentHTML("beforebegin", comes(m));
+        if (!m) continue;
+        svg.insertAdjacentHTML("beforebegin", comes(m));
+        for (const t of svg.querySelectorAll(".gx-tk[text-anchor=end]")) {
+          const y = Number(t.getAttribute("y")), by = Number(t.getAttribute("x")) < m.x ? nudge(y, m.y) : 0;
+          if (by) t.setAttribute("y", String(y + by));
+        }
       }
     };
     // Called before the browser next paints, so the line is never seen to come and go.

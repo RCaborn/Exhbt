@@ -4,7 +4,7 @@ import { memo, useRef, type ReactNode, type RefObject } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS as Dnd } from "@dnd-kit/utilities";
 import { IconButton } from "@astryxdesign/core/IconButton";
-import { ArrowDown, ArrowUp, EyeOff, GripVertical, LayoutGrid, Star, X } from "lucide-react";
+import { ArrowDown, ArrowUp, EyeOff, GripVertical, LayoutGrid, Scaling, Star, X } from "lucide-react";
 import { usePhone } from "@/components/exhbt-editor/phone/usePhone";
 import type { HomeSectionSlot } from "@/components/portfolio/home-ctx";
 import type { SectionKey } from "@/lib/portfolio-layout";
@@ -13,6 +13,7 @@ import { ItemMore, type ItemAction } from "../phone/ItemMore";
 import { usePortfolioApi, usePortfolioState, useRuntime } from "../runtime";
 import { TileBoard } from "../tiles/TileBoard";
 import { useArranged, useWall } from "../tiles/arranged";
+import { useSizes } from "../tiles/TileFrame";
 import { handOf } from "../tiles/hand";
 import { H } from "../tiles/hand-words";
 import { drawnSections, hideTile, moveDrawn, removeBlocked, removeSection, setStar } from "./arrange";
@@ -162,8 +163,12 @@ const Frame = memo(function SectionFrame({ sectionKey, index, count, children, a
   );
 
   const rehang = () => handOf(rt).rehang(null);
+  // The best piece's own tools are this area's, so where tiles are offered its first size is asked for here.
+  const sizes = useSizes();
+  const size = band && sizes ? () => sizes(band) : null;
   const actions: ItemAction[] = [
     ...(tiles ? [{ id: "rehang" as const, label: H.rehang, run: rehang }] : []),
+    ...(size ? [{ id: "size" as const, label: H.changeSize, run: size }] : []),
     { id: "up", label: W.sectionUp(name), off: first ? W.firstAlready(name) : undefined, run: () => move(-1, "up") },
     { id: "down", label: W.sectionDown(name), off: last ? W.lastAlready(name) : undefined, run: () => move(1, "down") },
     ...(band
@@ -189,6 +194,7 @@ const Frame = memo(function SectionFrame({ sectionKey, index, count, children, a
           <IconButton data-act="up" variant="ghost" label={W.sectionUp(name)} tooltip={first ? W.firstAlready(name) : W.sectionUp(name)} isDisabled={first} onClick={() => move(-1, "up")} icon={<ArrowUp aria-hidden size={16} strokeWidth={2} />} />
           <IconButton data-act="down" variant="ghost" label={W.sectionDown(name)} tooltip={last ? W.lastAlready(name) : W.sectionDown(name)} isDisabled={last} onClick={() => move(1, "down")} icon={<ArrowDown aria-hidden size={16} strokeWidth={2} />} />
           {tiles && <IconButton data-act="rehang" variant="ghost" label={H.rehang} tooltip={H.rehangTip} onClick={rehang} icon={<LayoutGrid aria-hidden size={16} strokeWidth={2} />} />}
+          {size && <IconButton data-act="size" variant="ghost" label={`${H.changeSize}: ${bandTitle}`} tooltip={H.changeSize} onClick={size} icon={<Scaling aria-hidden size={16} strokeWidth={2} />} />}
           {band && (
             <>
               <IconButton
