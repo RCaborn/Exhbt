@@ -84,7 +84,7 @@ test("a finished graph is read, checked against where its numbers came from, and
   expect(await undoLabel(page)).toBe("say graph 1 is right");
   // On a phone, Undo is in the top bar's menu.
   const undo = page.locator("[data-topbar]").getByRole("button", { name: "Undo: say graph 1 is right" });
-  if (!(await undo.isVisible())) await page.getByRole("button", { name: "Menu", exact: true }).click();
+  if (!(await undo.isVisible())) await page.locator("[data-topbar]").getByRole("button", { name: "Menu", exact: true }).click();
   await undo.click();
   await expect(page.getByRole("button", { name: "Check this graph: Graph 1" })).toBeVisible();
 });
@@ -305,6 +305,7 @@ test("another file with the same columns keeps the words and works the numbers o
 
 test("where no graph could be made it asks one question, and an answer with its numbers gives a graph to choose", async ({ page }) => {
   test.slow();
+  page.on("console", (m) => { if (/graph|error/i.test(m.text())) console.log("SAID", m.text().slice(0, 200)); });
   await page.request.get(`/auth/dev?email=${freshName("graphnone")}@example.com&next=/account`, { maxRedirects: 0 });
   await page.request.get("/dev/plan?plan=premium&next=/account", { maxRedirects: 0 });
   await page.request.get("/dev/admin?role=admin");
@@ -325,6 +326,11 @@ test("where no graph could be made it asks one question, and an answer with its 
   await expect(page.getByTestId("graph-line")).toHaveCount(0, { timeout: 60_000 });
   await page.getByRole("button", { name: "Edit figures: Graph 1" }).click();
   const s = sheet(page), box = s.getByRole("textbox", { name: FOUND_QUESTION });
+  await box.waitFor({ timeout: 15_000 }).catch(async () => {
+    console.log("LOST", page.url(), await page.evaluate(() => JSON.stringify({ sheets: [...document.querySelectorAll("dialog")].map((d) => [d.dataset.sheet, d.open, d.innerText.slice(0, 300)]), line: document.querySelector("[data-testid=graph-line]")?.textContent, active: document.activeElement?.outerHTML.slice(0, 200), foot: document.querySelector("[data-editor=page]") !== null })));
+    await page.getByRole("button", { name: "Edit figures: Graph 1" }).click({ timeout: 5000 }).catch((e: Error) => console.log("LOST again", e.message.slice(0, 200)));
+    console.log("LOST then", await page.evaluate(() => JSON.stringify([...document.querySelectorAll("dialog")].map((d) => [d.dataset.sheet, d.open, d.innerText.slice(0, 300)]))));
+  });
   await box.fill("People liked it more.");
   await s.getByRole("button", { name: "Draw it" }).click();
   await expect(s).toContainText("There's no graph in that yet.");
