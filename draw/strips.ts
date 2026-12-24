@@ -95,6 +95,12 @@ export function strips(s: Scene, g: Graph) {
   const plain1 = (t: string) => Number(t.replace(/[^\d.\u2212-]/g, "").replace("\u2212", "-")), moves = sets.map((_, k) => {
     if (!twos || !fold?.turn || k % 2 === 0 || !s.words || !MOVED.test(g.words(r.title)) || !printed[k] || !printed[k - 1] || /:/.test(printed[k]! + printed[k - 1]!)) return ""; const dp = Math.max(places2(printed[k]!), places2(printed[k - 1]!)), v = Number((plain1(printed[k]!) - plain1(printed[k - 1]!)).toFixed(dp));
     return !Number.isFinite(v) ? "" : v === 0 ? "no change" : `${v > 0 ? "+" : "\u2212"}${vc.unit === "%" ? `${number(Math.abs(v), dp)} points` : unit(number(Math.abs(v), dp), vc.unit)}`; }), moved = moves.some(Boolean);
+  // A change stands past the later average, on the other side of the two, or on the line between them, whichever has the room.
+  const beside = (k: number, size: number, weight: "f" | "b") => {
+    const w = s.m(moves[k]!, size, weight) + 1, a = x(middles[k - 1]!), b = x(middles[k]!), near = Math.min(a, b), far = Math.max(a, b);
+    const past = far + 8 + w <= s.w - EDGE ? { x: far + 8, w, to: "start" as const } : null, before = near - 8 - w >= (side ? left - 6 : 0) ? { x: near - 8, w, to: "end" as const } : null;
+    return (b >= a ? past ?? before : before ?? past) ?? (far - near >= w + 24 ? { x: (near + far) / 2, w, to: "middle" as const } : null);
+  };
 
   // Answers on a short scale stand one over the other, so an average near one of them would hide a whole column. It opens round them instead, and so do the others beside it.
   const back = 3, column = (k: number) => { const v = middles[k]; if (v === undefined) return false; const n = new Map<number, number>(); for (const i of sets[k]!.is) if (Math.abs(x(V[i]!) - x(v)) < bold + back) n.set(V[i]!, (n.get(V[i]!) ?? 0) + 1); return Math.max(0, ...n.values()) > 3; }, opened = mid && !up && sets.some((_, k) => column(k)), stub = opened ? 9 : 0;
@@ -118,11 +124,11 @@ export function strips(s: Scene, g: Graph) {
   const guided = ((!side && sets.length > 1) || (s.phone && sets.length === 1)) && s.words && r.guide?.kind === "level" ? s.tag * LEAD + 9 : 0;
   let y = head + guided + (s.words && note && !dated ? 8 : 2) + tall * laneH + (named ? 10 : 0);
   // The change is the finding, so it is the large number: of the one pair the plan names, or of them all. It has a band of its own between the two rows it joins.
-  const mainOf = moved && leads?.length ? new Set(leads.map((k) => Math.floor(rowOf(k) / 2))) : null, moveSize = (k: number) => (!mainOf || mainOf.has(Math.floor(k / 2)) ? big : s.tag), heads = sets.map((_, k) => (fold && s.words && k % m2 === 0 ? wrap(cap(fold.things[k / m2]!), side ? nameW - 24 : s.w - EDGE, s.tag, "b", s.m) : [])), bands: number[] = sets.map(() => 0);
+  const mainOf = moved && leads?.length ? new Set(leads.map((k) => Math.floor(rowOf(k) / 2))) : null, wide = (k: number) => !mainOf || mainOf.has(Math.floor(k / 2)), ample = sets.every((_, k) => !moves[k] || !wide(k) || !!beside(k, big, "f")), moveSize = (k: number) => (wide(k) && ample ? big : s.tag), heads = sets.map((_, k) => (fold && s.words && k % m2 === 0 ? wrap(cap(fold.things[k / m2]!), side ? nameW - 24 : s.w - EDGE, s.tag, "b", s.m) : [])), bands: number[] = sets.map(() => 0);
   const base: number[] = [], tops: number[] = [], nameOf = sets.map((q) => (s.words && q.name ? wrap(shown.get(q)!, side ? nameW - countW - 24 : s.w - 60, s.tag, bolder(q), s.m) : [""]));
   sets.forEach((q, k) => {
     if (fold && k && k % m2 === 0) y += s.phone ? 16 : 14; if (moves[k]) { bands[k] = y - 4; y += moveSize(k) * LEAD - (side ? 2 : 0); } const above = y;
-    y += side ? Math.max(0, heads[k]!.length - 1) * line : heads[k]!.length * line + (heads[k]!.length ? 1 : 0); const top = side ? above : y;
+    y += side ? (heads[k]!.length ? heads[k]!.length - 1 + (nameOf[k]!.length - 1) / 2 : 0) * line : heads[k]!.length * line + (heads[k]!.length ? 1 : 0); const top = side ? above : y;
     y += !side && q.name ? line * nameOf[k]!.length + 4 : 0;
     y += mid && s.words ? over(k) + 9 + stub : up ? 4 : 0;
     base.push(y + reach[k]!); tops.push(top);
@@ -178,9 +184,9 @@ export function strips(s: Scene, g: Graph) {
   });
   // From one average down, along by as much as it moved, and to the other. The length and the number say the same.
   sets.forEach((_, k) => {
-    if (!moves[k]) return; const z1 = moveSize(k), a = x(middles[k - 1]!), b = x(middles[k]!), yy = bands[k]! + (z1 * LEAD) / 2, from = base[k - 1]! + (opened ? reach[k - 1]! + 2 + stub : reach[k - 1]! + 2), on = z1 === big ? "strong" : "soft", w1 = z1 === big ? "f" as const : "b" as const, w = s.m(moves[k]!, z1, w1) + 1, right1 = b >= a ? Math.max(a, b) + 8 + w <= s.w - EDGE : Math.min(a, b) - 8 - w < left - 6;
-    s.line("finding", `M${r1(a)} ${r1(from)}V${r1(yy)}H${r1(b)}v${r1(z1 * 0.42)}`, `gx-run gx-s-${on}`); s.room.line([Math.min(a, b), yy], [Math.max(a, b), yy], 2);
-    s.write("finding", [{ text: moves[k]!, size: z1, weight: w1 }], right1 ? Math.max(a, b) + 8 : Math.min(a, b) - 8, yy - z1 * 0.62, right1 ? "start" : "end", { halo: true });
+    if (!moves[k]) return; const z1 = moveSize(k), a = x(middles[k - 1]!), b = x(middles[k]!), yy = bands[k]! + (z1 * LEAD) / 2, from = base[k - 1]! + (opened ? reach[k - 1]! + 2 + stub : reach[k - 1]! + 2), on = wide(k) ? "strong" : "soft", w1 = z1 === big ? "f" as const : "b" as const, w0 = s.m(moves[k]!, z1, w1) + 1, put = beside(k, z1, w1) ?? { x: Math.max(w0 / 2, Math.min(s.w - EDGE - w0 / 2, (a + b) / 2)), w: w0, to: "middle" as const }, gap = put.to === "middle" ? (b >= a ? 1 : -1) * (put.w / 2 + 6) : 0;
+    s.line("finding", `M${r1(a)} ${r1(from)}V${r1(yy)}${gap ? (Math.abs(b - a) > 2 * Math.abs(gap) ? `H${r1(put.x - gap)}M${r1(put.x + gap)} ${r1(yy)}` : `M${r1(b)} ${r1(yy)}`) : ""}H${r1(b)}v${r1(z1 * 0.42)}`, `gx-run gx-s-${on}`); s.room.line([Math.min(a, b), yy], [Math.max(a, b), yy], 2);
+    s.write("finding", [{ text: moves[k]!, size: z1, weight: w1 }], put.x, yy - z1 * 0.62, put.to, { halo: true });
   });
   if (what >= 0) s.said.push(sets.length > 1 ? `${opened ? "Ticks" : "Tall ticks"} are ${kindly}s` : `The ${opened ? "" : "tall "}tick is the ${kindly}`);
   if (r.guide?.kind === "level" && s.words && aims.length) {
