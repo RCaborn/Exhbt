@@ -206,6 +206,7 @@ test.describe("a day of the winter", () => {
   const day = (n: number, box: { x: number; width: number }) => box.x + ((n - 0.5) / 182) * box.width;
 
   test("a mouse reads it in passing, and a press holds it until a press elsewhere or Escape", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     for (const path of [HOW, WHAT]) {
       await page.goto(path);
       await expect(slider(page)).toBeVisible();
@@ -347,8 +348,21 @@ test("on paper everything is open, and no note speaks of an arrow or a touch", a
   await slider(page).focus();
   await page.keyboard.press("End");
   await expect(said(page)).toBeVisible();
-  await page.emulateMedia({ media: "print" });
-  for (const words of ["Matched demand to weather records", "Fitted a heat-loss term", "The Christmas fortnight was hardest: the calendar mattered more than the weather.", "Could modelling that delay beat a calendar-only forecast?"]) await expect(page.locator(".front-story").getByText(words)).toBeVisible();
+  // A shut fold is measured, because in Safari's engine Playwright calls all that is in one hidden, whatever the stylesheet says.
+  const tall = () => page.locator(".front-story").evaluate((e) => Math.round(e.getBoundingClientRect().height));
+  const fold = (open: boolean) => page.locator(".front-story details").evaluateAll((all, open) => all.forEach((d) => ((d as HTMLDetailsElement).open = open)), open);
+  const heights: Record<string, number[]> = {};
+  for (const media of ["screen", "print"] as const) {
+    await page.emulateMedia({ media, reducedMotion: "reduce" });
+    heights[media] = [];
+    for (const open of [true, false]) {
+      await fold(open);
+      heights[media].push(await tall());
+    }
+  }
+  expect(heights.screen![1]!, JSON.stringify(heights)).toBeLessThan(heights.screen![0]! - 60);
+  expect(heights.print![1]!, JSON.stringify(heights)).toBe(heights.print![0]!);
+  for (const words of ["Matched demand to weather records", "Fitted a heat-loss term", "The Christmas fortnight was hardest: the calendar mattered more than the weather.", "Could modelling that delay beat a calendar-only forecast?"]) expect(await page.locator(".front-story").getByText(words, { exact: true }).evaluate((e) => e.getBoundingClientRect().height), words).toBeGreaterThan(8);
   await expect(said(page)).toBeHidden();
   expect((await page.locator(".front-note").allInnerTexts()).map((t) => t.trim())).toEqual(["The question it set out to answer.", "What they did, in order.", "The main result. Here each mark is a day.", "What they’d do next, and the skills they used."]);
 });
