@@ -1,6 +1,6 @@
 import type { Fact } from "../recipe";
 import { BIG, cap, EDGE, ends, fitRows, flag, GAP, keyed, level, lighter, listed, missing, noteWords, R, rowsOf, short, topRow, under, upright, type Pt } from "./kit";
-import { r1 } from "./marks";
+import { behindOf, tallOf, r1 } from "./marks";
 import type { Box } from "./place";
 import { inOrder, inTitle, stepsOf, whenOf } from "./order";
 import { footAxis, tickSize } from "./plane";
@@ -20,12 +20,15 @@ import { bared, brief, lettered, saysNumber, unit, unsigned, wrap, type Weight }
 type Label = { text: string; size: number; weight: Weight; quiet?: boolean; /** What it stands for, smaller, after it: "11 of 45" after "24%". */ tail?: string; /** What the title makes of it, small, under it: "13% less". */ foot?: string };
 type Dot = { v: number; /** Which side of it its number stands. */ side: 1 | -1; label: Label };
 export type Row = { name: string; strong: boolean; dots: Dot[]; /** Said in place of a dot where the cell is blank. */ blank?: string; note?: { text: string; v: number } };
-type Sheet = { x: Scale; /** The scale leaves nothing out of the picture. */ cut: boolean; /** Whether the names stand beside their rows, and not over them. */ side: boolean; left: number; right: number; mid: number[]; top: number; foot: number; limits: number[] };
+type Sheet = { x: Scale; /** The scale leaves nothing out of the picture. */ cut: boolean; /** Whether the names stand beside their rows, and not over them. */ side: boolean; left: number; right: number; mid: number[]; top: number; foot: number; limits: number[]; /** Half the width of a mark, and how much larger a light one is under a dark one. */ rad: number; behind: number };
 type Plan = { axis: string; /** What the two dots are, over the rows. */ key?: [Shade, string][]; tail?: string; limits: number[]; limit: string; /** How near the smallest must come to the largest before the scale is cut. */ loose: number; small?: boolean; /** The scale's own ends, where it isn't the rows that settle them: 0 to 100%. */ span?: [number, number]; /** Half the width of the words at its far end. */ reach?: number; over?: boolean; bare?: boolean; /** The counts stand under the names, where beside the dots they would run past the end of the scale. */ below?: boolean; /** No line under a number. */ plain?: boolean };
 
 /** Lays the rows out and writes every word: the scale's name, the limit's, the rows' own, their numbers and the note. */
 export function sheet(s: Scene, rows: Row[], o: Plan): Sheet {
-  const tag = s.tag, z = tickSize(s), rad = R(s), all = [...rows.flatMap((r) => r.dots.map((d) => d.v)), ...o.limits], phone = s.phone, n = rows.length, bold = (r: Row): Weight => (r.strong ? "b" : "r");
+  const n = rows.length, phone = s.phone, close = s.tall ? Math.max(17, (s.tall - 56) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27;
+  // No mark reaches into the next row: a cross or a slanted stroke is half as tall again as a dot. The light one of a pair is drawn larger where the dark one lies on it, as far as the row lets it.
+  const rad = Math.min(R(s), (close - 2.5) / Math.max(tallOf(s.look.soft), tallOf(s.look.strong))), behind = Math.max(1.15, Math.min(behindOf(s.look.soft), (close - 1) / (tallOf(s.look.soft) * rad)));
+  const tag = s.tag, z = tickSize(s), all = [...rows.flatMap((r) => r.dots.map((d) => d.v)), ...o.limits], bold = (r: Row): Weight => (r.strong ? "b" : "r");
   // Names stand beside their rows, on two lines where one is long. On a phone long names stand over their rows, so the scale keeps the whole width.
   const room = s.w * (phone ? 0.32 : 0.36), most = s.words ? Math.max(...rows.map((r) => s.m(r.name, tag, bold(r)))) : 0, side = !s.words || !phone || (most <= room && !o.over);
   const count = rows.map((r) => (s.words && side && o.below ? r.dots.flatMap((d) => (d.label.tail ? [d.label.tail] : [])).join(", ") : ""));
@@ -78,7 +81,7 @@ export function sheet(s: Scene, rows: Row[], o: Plan): Sheet {
     if (r.dots.length) { const xs = r.dots.map((d) => x(d.v)); s.room.hold({ x: Math.min(...xs) - rad, y: c - rad, w: Math.max(...xs) - Math.min(...xs) + 2 * rad, h: 2 * rad }, "mark"); }
     if (r.note) y = Math.max(y, stand(s, r.note.text, [x(r.note.v), c], { x: edge, w: s.w - EDGE - edge }, big, rad, side && lo < 0 && hi > 0 ? [...upon, x(0)] : upon, c, under1) + (side ? pitch * 0.32 : air));
   });
-  return { x, cut, side, left, right, mid, top: head, foot: y, limits: o.limits.map((v) => x(v)) };
+  return { x, cut, side, left, right, mid, top: head, foot: y, limits: o.limits.map((v) => x(v)), rad, behind };
 }
 /** The note beneath its own dot, joined to it by a short upright line, and on the dot's own side of a limit where that fits. Returns where it ends. */
 export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: number }, big: number, rad: number, limits: number[], low = at[1], /** Lines that stand there already: it goes under any it would touch. */ held: readonly Box[] = []): number {
@@ -142,7 +145,7 @@ export function names(s: Scene, g: Graph) {
     const big = large.has(i); return { name: shown[at]!, strong: hot.has(i), dots: [{ v: V[i]!, side: V[i]! < 0 ? -1 : 1, label: { text: textOf(i), size: big ? BIG(s) : s.tag, weight: big ? "f" : hot.has(i) ? "b" : "r", ...foot(i) } }], ...(i === on && words ? { note: { text: lighter(words, g.print(yn, i, true)), v: V[i]! } } : {}) };
   }), { axis, limits: limits.length ? limits : mids.map((q) => q.value * sign), limit: line, loose: /^(?:number|share|total|count)\b/i.test(yn) || LEVEL.test(g.words(r.title)) ? 1 : 0.75, ...(own ? { span: own, reach: 4 } : {}) });
 
-  const { x, mid } = F, rad = R(s), zero = F.cut || own?.[0] ? undefined : x(0), seen = rows.flatMap((i, k) => (V[i] === null ? [] : [{ i, k }])), pts = seen.map((q): Pt => [x(V[q.i]!), mid[q.k]!]), of = (i?: number) => pts[seen.findIndex((q) => q.i === i)]; cutSaid(s, F);
+  const { x, mid, rad } = F, zero = F.cut || own?.[0] ? undefined : x(0), seen = rows.flatMap((i, k) => (V[i] === null ? [] : [{ i, k }])), pts = seen.map((q): Pt => [x(V[q.i]!), mid[q.k]!]), of = (i?: number) => pts[seen.findIndex((q) => q.i === i)]; cutSaid(s, F);
   // A hair from nothing says how much. Where the scale starts above nothing there is only a rule, so no length is there to be read.
   const stem = (want: boolean) => seen.map((q, j) => (hot.has(q.i) === want && Math.abs(pts[j]![0] - zero!) > rad ? `M${r1(zero!)} ${r1(pts[j]![1])}H${r1(pts[j]![0] - (pts[j]![0] >= zero! ? rad : -rad))}` : "")).join("");
   const under1 = own ? whole(s, F, own, mid) : 0; if (zero === undefined && !own) for (const y of mid) level(s, "ground", y, F.left - rad, F.right + rad, "gx-grid"); else if (zero !== undefined) { const soft = stem(false), strong = stem(true); if (soft) s.line("marks", soft, "gx-hair gx-s-soft"); if (strong) s.line("finding", strong, "gx-hair gx-s-strong"); }
@@ -205,14 +208,14 @@ export function pair(s: Scene, g: Graph) {
     return { name, strong, dots, ...(i === on && noteAt !== null && words ? { note: { text: lighter(words, g.print(noteAt === A[i] && spot?.col === an ? an : B[i] === null ? an : bn, i, true)), v: noteAt } } : {}) };
   }), { axis, key: [["soft", wa], ["strong", wb]], ...(once ? { tail: s.m(`${wa}${wb}Both in ${u}`, s.tag, "b") + 90 < s.w ? `Both in ${u}` : u } : {}), limits, limit: limits.length ? g.limit() : "", loose: (both.length < 4 ? LEVEL : SAME).test(g.words(r.title)) || shareSaid(g.words(r.title), both.map((i) => [A[i]!, B[i]!])) ? 1 : 0.3, ...(own ? { span: own, reach: 4 } : {}) });
 
-  const { x, mid } = F, rad = R(s) * 0.94, P = list.flatMap((i, k) => { const a = av(i), b = bv(i); return a === null && b === null ? [] : [{ i, a: a === null ? null : ([x(a), mid[k]!] as Pt), b: b === null ? null : ([x(b), mid[k]!] as Pt) }]; }); cutSaid(s, F);
+  const { x, mid } = F, rad = F.rad * 0.94, P = list.flatMap((i, k) => { const a = av(i), b = bv(i); return a === null && b === null ? [] : [{ i, a: a === null ? null : ([x(a), mid[k]!] as Pt), b: b === null ? null : ([x(b), mid[k]!] as Pt) }]; }); cutSaid(s, F);
   for (const [col, V, W, name] of [[an, A, B, wa], [bn, B, A, wb]] as const) { const gone = rows.filter((i) => V[i] === null && W[i] !== null); void col; if (gone.length && s.words) s.said.push(`No ${name} ${missing(u, axis)} for ${listed(gone.map(called))}`); }
   const under1 = own ? whole(s, F, own, mid) : 0; if (!own) for (const y of mid) level(s, "ground", y, F.left - rad, F.right + rad, "gx-grid");
   // From the edge of one dot to the edge of the other, so neither has a line across it.
   const bar = (want: (i: number) => boolean) => P.filter((p) => p.a && p.b && want(p.i) && Math.abs(p.a[0] - p.b[0]) > 2 * rad).map((p) => { const k = p.b![0] > p.a![0] ? rad : -rad; return `M${r1(p.a![0] + k)} ${r1(p.a![1])}H${r1(p.b![0] - k)}`; }).join(""), strong = (i: number) => hot.has(i) || i === AVG;
   for (const [d, cls, layer] of [[bar((i) => !back(i) && !strong(i)), "gx-run gx-s-soft", "marks"], [bar(back), "gx-run gx-s-quiet", "marks"], [bar((i) => strong(i) && !back(i)), "gx-run gx-s-strong gx-span", "finding"]] as const) if (d) s.line(layer, d, cls);
   // Each end keeps its shade in every row, or nobody can tell which way it went.
-  const upon = (p: (typeof P)[number]) => !!p.a && !!p.b && Math.abs(p.a[0] - p.b[0]) < rad * 0.6; s.marks("marks", "soft", P.flatMap((p) => (p.a && upon(p) ? [p.a] : [])), rad * 1.7); s.marks("marks", "soft", P.flatMap((p) => (p.a && !upon(p) ? [p.a] : [])), rad); s.marks("groups", "strong", P.flatMap((p) => (p.b && !back(p.i) ? [p.b] : [])), rad * 1.06, { halo: true }); s.marks("groups", "strong", P.flatMap((p) => (p.b && back(p.i) ? [p.b] : [])), rad, { halo: true });
+  const upon = (p: (typeof P)[number]) => !!p.a && !!p.b && Math.abs(p.a[0] - p.b[0]) < rad * 0.6; s.marks("marks", "soft", P.flatMap((p) => (p.a && upon(p) ? [p.a] : [])), rad * F.behind); s.marks("marks", "soft", P.flatMap((p) => (p.a && !upon(p) ? [p.a] : [])), rad); s.marks("groups", "strong", P.flatMap((p) => (p.b && !back(p.i) ? [p.b] : [])), rad * 1.06, { halo: true }); s.marks("groups", "strong", P.flatMap((p) => (p.b && back(p.i) ? [p.b] : [])), rad, { halo: true });
   if (F.x.lo < 0 && F.x.hi > 0) upright(s, "ground", x(0), F.top, F.foot, "gx-axis");
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, "gx-guide");
   s.h = Math.max(s.h, F.foot + 4, under1); if (words && (on === undefined || noteAt === null || !rows.includes(on))) under(s, words);

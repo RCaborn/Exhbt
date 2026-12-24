@@ -59,9 +59,9 @@ export function level(s: Scene, layer: Layer, y: number, from: number, to: numbe
   let d = "", x = from; for (const b of on) { const gap = b.kind === "mark" ? 0 : 5; if (b.x - gap > x + (d || x > from ? CRUMB : 5)) d += `M${r1(x)} ${r1(y)}H${r1(b.x - gap)}`; x = Math.max(x, b.x + b.w + gap); }
   if (to > x + (x > from ? CRUMB : 4)) d += `M${r1(x)} ${r1(y)}H${r1(to)}`; if (d) s.line(layer, d, cls);
 }
-/** A name in at most `n` rows of words. What doesn't fit ends in "…", and the whole name is one press away. */
+/** A name in `n` rows of words, or in one more where that saves its end. What still doesn't fit ends in "…", and the whole name is one press away. */
 export function fitRows(s: Scene, text: string, max: number, weight: Weight, n = 2): string[] {
-  const l = wrap(text, max, s.tag, weight, s.m), wide = (t: string) => s.m(t, s.tag, weight) > max; if (l.length <= n && !l.some(wide)) return l;
+  const l = wrap(text, max, s.tag, weight, s.m), wide = (t: string) => s.m(t, s.tag, weight) > max; if (l.length <= n + 1 && !l.some(wide)) return l;
   const out: string[] = [""]; let cut = false;
   for (const w of text.trim().split(/\s+/)) { const t = `${out.at(-1)} ${w}`.trim(); if (!wide(t)) out[out.length - 1] = t; else if (out.length < n && out.at(-1)) out.push(w); else { cut = true; if (!out.at(-1)) out[out.length - 1] = w; else if (out.length < n) out.push(w); break; } }
   const last = out.length - 1; if (cut || wide(out[last]!)) { let t = out[last]!; while (t.length > 1 && wide(`${t}\u2026`)) t = /\s\S+$/.test(t) && t.length > 12 ? t.replace(/\s\S+$/, "") : t.slice(0, -1); out[last] = `${t.replace(/[,;:\s(]+$/, "")}\u2026`; }

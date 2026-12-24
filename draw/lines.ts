@@ -2,7 +2,7 @@ import type { Fact } from "../recipe";
 import { BIG, cap, EDGE, endNames, ends, fitRows, flag, flank, fronted, held, lighter, listed, missing, noteWords, path, R, rowsOf, saidTwice, short, topRow, turned, under, upright, whenSaid, PLACES, type Pt, type Tag } from "./kit";
 import type { Behind, Reading } from "./columns";
 import { wordNumber } from "../written";
-import { clump, r1, radius } from "./marks";
+import { FEW, clump, r1, radius } from "./marks";
 import { cuts, hit, type Box } from "./place";
 import { frame, leftAxis, leftRoom, seg, tickSize } from "./plane";
 import { decades, decadeTicks, endTicks, mean, nice, ownEnds, scale, startsAt, ticks, dateTicks, times, wide, type Tick } from "./scale";
@@ -116,8 +116,10 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     const tagsH = tags.reduce((a, t) => a + (t.name.length + (t.v ? 1 : 0)) * s.tag * LEAD + (t.n ? big * 1.1 : 0) + 2, 0) + (limitName.length ? limitName.length * s.tag * LEAD + 2 : 0) + (col1 && words ? wrap(words, nameW - 12, s.tag, "r", s.m).length * s.tag * LEAD : 0), high = s.tall ? s.tall - top - (s.words ? 52 : 6) : Math.max(behind ? (s.phone ? 290 : 370) : many ? (s.phone ? 260 : 320) : s.phone ? 210 : 250, Math.min(tagsH - 16, s.phone ? 470 : 440)), foot = top + high + down * 0.6, y = r.flip ? scale(geo.lo, geo.hi, top, foot - down, L.y) : scale(geo.lo, geo.hi, foot - down, top, L.y);
     const rad = R(s) * (many ? (lines.length > 4 || steps.length > 14 ? 0.62 : 0.74) : steps.length > 16 ? 0.7 : 0.96), pts = lines.flatMap((l) => l.at.flatMap((q) => (q.v === null ? [] : [{ i: q.i, x: q.x, v: q.v, k: l.k, p: [x(q.x), y(q.v)] as Pt }]))), at1 = (i: number) => pts.find((q) => q.i === i)!;
 
-    // One line among its own readings has a short bar at each average. Words keep off it.
-    const sideways = steps.length > 1 ? Math.min(...steps.slice(1).map((v, j) => Math.abs(x(v) - x(steps[j]!)))) : 60, bar = Math.min(11, sideways * 0.24);
+    // One line among its own readings has a short bar at each average. Words keep off it. Where the readings are few enough to count they lie over the bar, and it reaches out past them on both sides.
+    const sideways = steps.length > 1 ? Math.min(...steps.slice(1).map((v, j) => Math.abs(x(v) - x(steps[j]!)))) : 60, fine = behind ? radius(behind.readings.length, s.look.dot, s.phone) : 0;
+    const spread1 = new Map(behind ? steps.map((v) => { const qs = behind.readings.filter((q) => q.x === v); return [v, clump(qs.map((q) => y(q.v * sign)), 2 * fine + 0.9, Math.min(sideways * 0.36, sidePad + 3))] as const; }) : []);
+    const counted = alone && !!behind && Math.max(...[...spread1.values()].map((q) => q.length)) <= FEW, bar = counted ? Math.min(sideways * 0.46, Math.max(11, ...[...spread1.values()].flat().map((q) => Math.abs(q) + fine + 3.5))) : Math.min(11, sideways * 0.24);
     // The stretches each line is drawn in: a blank step ends one. Over a time that no step covers, "1600\u201343" and then "1660\u201399", it is dashed.
     const stretches = lines.map((l) => { const out: Pt[][] = [], over: Pt[][] = []; let open: Pt[] = [], was = 0; for (const q of l.at) { if (q.v === null) { if (open.length) out.push(open); open = []; } else { const p: Pt = [x(q.x), y(q.v)], j = steps.indexOf(q.x); if (open.length && lapses.some((h) => was <= h.after && j > h.after)) { over.push([open.at(-1)!, p]); out.push(open); open = []; } open.push(p); was = j; } } if (open.length) out.push(open); return { k: l.k, runs: out, over }; });
     const flats = levels.filter((v) => v >= Math.min(geo.lo, geo.hi) - 1e-9 && v <= Math.max(geo.lo, geo.hi) + 1e-9).map(y), joins = stretches.flatMap((q) => [...q.runs, ...q.over].flatMap((p) => p.slice(1).map((b, j) => [p[j]!, b, shade(q.k) === "quiet"] as [Pt, Pt, boolean])));
@@ -156,9 +158,9 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     hold();
     let upTo = right;
     // Readings at the same value step sideways in their own column, so every one shows.
-    const marked = new Set(pts.filter((q) => spot.has(q.i)).map((q) => q.x)), dark = (q: Reading) => (many ? shade(q.k) === "strong" : marked.has(q.x)), dots: { q: Reading; p: Pt }[] = [], fine = behind ? radius(behind.readings.length, s.look.dot, s.phone) : 0;
+    const marked = new Set(pts.filter((q) => spot.has(q.i)).map((q) => q.x)), dark = (q: Reading) => (many ? shade(q.k) === "strong" : marked.has(q.x)), dots: { q: Reading; p: Pt }[] = [];
     if (behind) {
-      for (const v of steps) { const qs = behind.readings.filter((q) => q.x === v), off = clump(qs.map((q) => y(q.v * sign)), 2 * fine + 0.9, Math.min(sideways * 0.36, sidePad + 3)); qs.forEach((q, j) => { const p: Pt = [x(v) + off[j]!, y(q.v * sign)]; dots.push({ q, p }); s.room.dot(p[0], p[1], dark(q) ? 6 : 1); }); }
+      for (const v of steps) { const qs = behind.readings.filter((q) => q.x === v), off = spread1.get(v)!; qs.forEach((q, j) => { const p: Pt = [x(v) + off[j]!, y(q.v * sign)]; dots.push({ q, p }); s.room.dot(p[0], p[1], dark(q) ? 6 : 1); }); }
       for (const sh of ["quiet", "soft"] as const) s.marks("marks", sh, dots.filter((d) => !dark(d.q) && (many && shade(d.q.k) === "quiet") === (sh === "quiet")).map((d) => d.p), fine);
       s.marks(many ? "groups" : "finding", "strong", dots.filter((d) => dark(d.q)).map((d) => d.p), fine * (many ? 1 : 1.12), { halo: !many }); /* The count stands in this line, unless there is more to say about it than a number. */ const of = r.thin || r.holds || r.only ? "single " : `the ${number(behind.readings.length)} `; const { all } = s.marked(); s.said.push(many ? `Small ${all} are ${of}${g.many()}, large ones their ${behind.word}` : `${cap(all)} are ${of}${g.many()}, bars their ${behind.word}`);
     }
@@ -166,7 +168,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
       const sh = shade(l.k), layer = many && sh === "strong" ? "groups" : "marks", d = l.runs.filter((p) => p.length > 1).map(path).join(""); if (d) s.line(alone ? "guides" : layer, d, alone ? "gx-run gx-ink" : `gx-run gx-s-${sh}`); if (l.over.length) s.line(alone ? "guides" : layer, l.over.map(path).join(""), `gx-run gx-gap ${alone ? "gx-ink" : `gx-s-${sh}`}`);
       // One line among its own readings is ink. Two or more keep their shades and a larger mark.
       // Each average lies over its own readings, so the ones under the strong dots come with them.
-      if (alone) { for (const over of [false, true]) { const d = pts.filter((q) => (!!behind && marked.has(q.x)) === over).map((q) => `M${r1(q.p[0] - bar)} ${r1(q.p[1])}h${r1(2 * bar)}`).join(""); if (d) { s.line(over ? "finding" : "guides", d, "gx-mean-back"); s.line(over ? "finding" : "guides", d, "gx-mid"); } } continue; }
+      if (alone) { for (const over of [false, true]) { const d = pts.filter((q) => (!!behind && marked.has(q.x)) === over).map((q) => `M${r1(q.p[0] - bar)} ${r1(q.p[1])}h${r1(2 * bar)}`).join(""); if (d) { if (!counted) s.line(over ? "finding" : "guides", d, "gx-mean-back"); s.line(over ? "finding" : "guides", d, "gx-mid"); } if (counted) { const on = dots.filter((q) => marked.has(q.q.x) === over).map((q) => q.p); s.marks(over ? "finding" : "guides", over ? "strong" : "soft", on, fine * (over ? 1.12 : 1), { sole: true }); } } continue; }
       s.marks(layer, sh, pts.filter((q) => q.k === l.k && !strong1(q)).map((q) => q.p), sh === "quiet" ? rad * 0.8 : rad, { halo: sh === "strong" || !!behind, mean: !!behind });
     }
     const mids = overall ? steps.map((v): Pt => [x(v), y(mean(full.filter((q) => q.x === v).map((q) => q.v)))]) : []; if (overall) { s.line("groups", path(mids), "gx-run gx-s-strong gx-span"); s.marks("groups", "strong", mids, rad * 1.1, { halo: true, mean: true }); mids.forEach((b, j) => { if (j) held(s, mids[j - 1]!, b); }); }
@@ -352,7 +354,7 @@ export function fitNames(names: string[], limit: number, s: { tag: number; m: Me
   const parts = all.map((n) => n.split(/\s+/)), low = (w: string) => w.toLowerCase().replace(/[,;:]$/, ""), shared = (w: string) => all.length > 1 && parts.every((p) => p.some((q) => low(q) === low(w))) && !/^\d/.test(w);
   const cut = parts.map((p) => { const kept: string[] = []; p.forEach((w) => { if (!shared(w)) { kept.push(w); return; } if (/[,;:]$/.test(w) && kept.length) kept[kept.length - 1] = `${low(kept.at(-1)!) === kept.at(-1)!.toLowerCase() ? kept.at(-1)! : kept.at(-1)!.slice(0, -1)},`; }); const t = kept.join(" ").replace(/^[,;:\s]+|[,;:\s]+$/g, ""); return t && t.charAt(0).toUpperCase() + t.slice(1); });
   const good = cut.every((t) => t.length > 1) && new Set(cut.map((t) => t.toLowerCase())).size === all.length && !cut.some((t) => /^(?:of|in|on|at|the|a|an|and|for|with|to|by|from)$|\b(?:of|in|on|at|the|a|an|and|for|with|to|by|from)$/i.test(t)), use = good ? cut : all;
-  const fit = use.map((t) => { const l = lay(t); if (l.length <= 3) return l; const q = l.slice(0, 3); q[2] = `${q[2]!.replace(/[,;:]$/, "")}\u2026`; return q; });
+  const fit = use.map((t) => { const l = lay(t); if (l.length <= 4) return l; const q = l.slice(0, 3); q[2] = `${q[2]!.replace(/[,;:]$/, "")}\u2026`; return q; });
   // Cut to three rows, two names may still end up the same. Then every row of words is kept.
   const same = new Set(fit.map((l) => l.join(" ").toLowerCase())).size < use.length; all.forEach((n, i) => out.set(n, same ? lay(use[i]!) : fit[i]!)); return out;
 }
