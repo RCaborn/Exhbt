@@ -61,8 +61,11 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     const b = document.createElement("b"); b.textContent = typeset(r.title); tip.append(b);
     for (const q of r.rows) { const s = document.createElement("span"); if (q.shade) { const i = document.createElement("i"); i.className = `gx-s-${q.shade}`; s.append(i); } s.append(q.text); tip.append(s); }
     // Beside the mark for a mouse; above it for a finger, which would cover anything lower.
-    const w = tip.offsetWidth, t = tip.offsetHeight, H = laid.height, gap = touch ? 34 : 22, level = Math.max(0, Math.min(H - t, y - t / 2)), over1 = Math.max(0, Math.min(width - w, x - w / 2)), high = y - gap - t > -40;
-    const beside = [...(x + gap + w < width ? [{ X: x + gap, Y: level, side: true, up: false }] : []), ...(x - gap - w > 0 ? [{ X: x - gap - w, Y: level, side: true, up: false }] : [])], above = high ? [{ X: over1, Y: y - gap - t, side: false, up: true }] : [], spots = [...(touch ? [...above, ...beside] : [...beside, ...above]), { X: over1, Y: y + gap, side: false, up: false }];
+    const w = tip.offsetWidth, t = tip.offsetHeight, H = laid.height, gap = touch ? 34 : 22, fit = (v: number, most: number) => Math.max(0, Math.min(most, v));
+    // Each spot, then the same one slid along as far as its line still reaches the mark.
+    const beside = [y - t / 2, y - 14, y - t + 14].flatMap((Y) => [x + gap, x - gap - w].filter((X) => X >= 0 && X + w <= width).map((X) => ({ X, Y: fit(Y, H - t), side: true, up: false })));
+    const across = (Y: number, up: boolean) => [x - w / 2, x - 14, x - w + 14].map((X) => ({ X: fit(X, width - w), Y, side: false, up })), above = y - gap - t > -40 ? across(y - gap - t, true) : [];
+    const spots = [...(touch ? [...above, ...beside] : [...beside, ...above]), ...across(y + gap, false)];
     // The first of these that hides none of the graph's own words, or the one that hides least.
     const hides = (p: { X: number; Y: number }) => named().reduce((a, q) => a + Math.max(0, Math.min(p.X + w, q.x + q.w) - Math.max(p.X, q.x)) * Math.max(0, Math.min(p.Y + t, q.y + q.h) - Math.max(p.Y, q.y)), 0), { X, Y, side, up } = spots.map((p) => ({ ...p, hidden: hides(p) })).reduce((a, b) => (b.hidden < a.hidden ? b : a));
     tip.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; tip.setAttribute("data-on", "");
