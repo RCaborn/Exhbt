@@ -9,7 +9,7 @@ import { cellNumbers } from "../written";
 import { isNumberish } from "../text-tables";
 import { typeset } from "../draw/text";
 import { layout, type Checked } from "../draw";
-import { press, rowsOf, run, scaleOf, table, table1, words, type Out } from "./break6/kit";
+import { press, rowsOf, run, scaleOf, table, table1, words, type Out } from "./review6/kit";
 
 const show = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x) ?? String(x)).slice(0, 900);
 const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : show(got));
