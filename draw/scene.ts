@@ -4,7 +4,7 @@ import { marksOf, type Look, type Marks } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, Room, type Box } from "./place";
 import { book, brief, date, dated, dateShow, esc, fill, forEach, lineIs, number, own, plural, said, saysNumber, scaleName, raised, sized, unit, wrap, type Measure, type Weight } from "./text";
-import { doubtIn, onlyDoubt, saysChance } from "./doubt";
+import { CAUTION, doubtIn, onlyDoubt, saidAlready, saysChance } from "./doubt";
 import { conditions, match } from "./slice";
 import { worked, type Both, type Worked } from "./tells";
 import { wordsOf } from "../alike";
@@ -60,6 +60,8 @@ export class Graph {
   headed(n: string, u?: string, ruled = this.r.form !== "marks"): string { return raised(this.unitSaid(n, sized(u) ? (ruled ? { k: "thousands", M: "millions", bn: "billions" }[u!] : undefined) : u), true); }
   private unitSaid(n0: string, u0?: string): string { const n = scaleName(n0), u = u0 && /^(?:[Nn]umber|[Cc]ount|[Nn]o\.?|n|#)$/.test(u0) ? undefined : u0; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\b|^${LONG_UNIT[u]}\\b`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u === "p" ? "pence" : u}`; }
   words(t?: string) { return t ? fill(t, this.r) : ""; }
+  /** What the one scale measures and what it is measured of, to tell the title's own gap from another. */
+  scaleOf(): string { const r = this.r; return r.y.length === 1 ? [r.y[0], r.by, r.x].join(" ") : ""; }
   /** The note as it stands beside the mark. A marked number that no title, note or label prints is printed here. */
   note(): Note | null {
     const r = this.r, f = this.fact(r.mark), lead = /^\{([FS]\d+)\}[\s,:;]*(.*)$/.exec(r.note ?? ""), v = lead ? this.value(lead[1]) : undefined, all = `${r.title} ${r.note ?? ""}`;
@@ -75,8 +77,9 @@ export class Graph {
     // With no number over it the note is a sentence of its own, and starts like one.
     if (!big && /^[a-z][a-z]+ /.test(text)) text = text.charAt(0).toUpperCase() + text.slice(1);
     // A note that says no more than "This gap could be chance" goes where the title or the line under the graph says so.
-    const told = doubtIn(r.tested); if (text && (saysChance(this.words(r.title)) || told) && onlyDoubt(text, this.words(r.title), true)) text = "";
-    const chance = r.unclear && !told && !/chance|\bluck|scatter|\bnot? (?:a |an )?(?:real |clear|significant|distinguish)|can['’]t (?:tell|be told)|too (?:small|close)|zero/i.test(this.words(all)) ? "A gap this size could be chance" : undefined;
+    const title = this.words(r.title), told = doubtIn(r.tested, title, this.scaleOf()); if (text && (saysChance(title) || told) && onlyDoubt(text, title, true)) text = "";
+    // Our own doubt, or the write-up's: said here unless the words over the graph, beside the mark or under it have said it of this very gap.
+    const chance = r.unclear && !told && !saidAlready(title, this.words(r.note), this.scaleOf()) ? CAUTION : undefined;
     const apart = !big && !!r.note && !r.note.includes("{") && / went from \S+ to /.test(r.note);
     return big || text || chance ? { ...(big ? { big } : {}), ...(noun ? { noun: noun.trim() } : {}), ...(apart ? { apart } : {}), text, ...(chance ? { chance } : {}) } : null;
   }
@@ -393,6 +396,8 @@ export class Scene {
     return this.write(layer, lines, b.x, b.y, "start", { halo: true });
   }
 
+  /** Whether these words are written on the picture, on one line or over several. */
+  says(words: string): boolean { return LAYERS.some((l) => this.parts[l].filter((t) => t.startsWith("<text")).map((t) => t.replace(/<[^>]+>/g, "")).join(" ").toLowerCase().includes(esc(words).toLowerCase())); }
   /** `box` fits the drawing, kept in proportion, into a set width and height: the tile and the small preview. */
   svg(at: Layer, label: string, box?: { w: number; h: number }): string {
     const last = LAYERS.indexOf(at);

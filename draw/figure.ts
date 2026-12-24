@@ -2,7 +2,7 @@ import { counts, drawn, layout, miniOf, plural, rowsOf, spare, table, type Check
 import { PLOT_LIMITS } from "../recipe";
 import { cap } from "./kit";
 import { isSided } from "./sided";
-import { doubtIn, once, saysChance } from "./doubt";
+import { CAUTION, doubtIn, once, saysChance } from "./doubt";
 import type { Marks } from "./look";
 import { COUNTED_READINGS, CUTS, esc, fewer, fill, number, own, sentences, typeset } from "./text";
 
@@ -19,12 +19,14 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   // One that found no room here is counted too, as the page's own letters may find some.
   const long = (ts: readonly string[]) => countWords(ts.map((t) => `<text>${t}</text>`).join(" ")), bare = noted(g, widths, { ...o, sums: false }), best = bare.words + long(hopes) <= PLOT_LIMITS.seenWords && all.words - long(own.at(-1)!.scene.sums) >= bare.words ? all : bare; return { html: best.html, drawings: best.drawings };
 }
-/** Where a scale without numbers starts has to be seen, so on a page with too many words the note waits behind the press before that does. */
-function noted(g: Checked, widths: readonly number[], o: Options): ReturnType<typeof page> { const all = page(g, widths, o); return !g.recipe.note || all.words <= PLOT_LIMITS.seenWords || !all.drawings.slice(0, widths.length).some((d) => d.scene.keep.length) ? all : page(g, widths, { ...o, noteless: true }); }
+/** Where a scale without numbers starts has to be seen, and so has a gap that could be chance: on a page with too many words the note waits behind the press before either does. */
+function noted(g: Checked, widths: readonly number[], o: Options): ReturnType<typeof page> { const all = page(g, widths, o); return !g.recipe.note || all.words <= PLOT_LIMITS.seenWords || !g.recipe.unclear && !all.drawings.slice(0, widths.length).some((d) => d.scene.keep.length) ? all : page(g, widths, { ...o, noteless: true }); }
 function page(g: Checked, widths: readonly number[], o: Options): { html: string; drawings: Laid[]; /** How many words are in view. */ words: number } {
   const r = g.recipe, seen = drawn(g), blank = r.small ? 0 : rowsOf(g).rows - seen, n = r.thin?.of ?? seen, drawings: Laid[] = [], id = o.id ?? "g";
   const at = (c: Checked, w: number, key: string, extra: Options = {}, size = w < 480 ? "phone" : w < 640 ? "mid" : "wide") => { const l = layout(c, w, { ...o, ...extra, id: `${id}${key}${w}` }); drawings.push(l); return `<div data-size="${size}">${l.svg}</div>`; };
   let plots = widths.map((w) => at(g, w, "a")).join(""), brief = false; const said = [...(blank && r.form !== "few" ? [blanks(g, blank)] : []), ...(drawings.length ? drawings[drawings.length - 1].said : [])];
+  // The widest drawing's lines stand under every size until the script writes each its own. Where no script will and only a narrower one had no place for the caution, they say it too.
+  if (!o.live && drawings.some((d) => d.said.some((t) => t.includes(CAUTION))) && !said.some((t) => t.includes(CAUTION))) said.push(CAUTION);
   // A small strip prints its ticks' numbers, so where there is room its title says what they are.
   const midOf = (k: number) => { const f = r.facts.find((q) => q.id === r.minis[k]?.fact), w = r.facts.find((q) => q.id === f?.parts?.[0])?.kind ?? f?.kind; return ["marks", "nothing"].includes(r.minis[k]!.form) && (w === "mean" || w === "median") ? `<span data-mid> (${w === "mean" ? "average" : "median"})</span>` : ""; };
   let minis = r.minis.map((m, k) => { const c = miniOf(g, k); return c ? `<div class="gx-mini"><h4>${esc(fill(m.title, r))}${midOf(k)}</h4><div class="gx-plot" data-mini="${k}" tabindex="0">${widths.map((w) => at(c, w < 480 ? w : (w - 30) / (r.minis.length > 1 ? 2 : 1), `m${k}`, { sums: false }, w < 480 ? "phone" : w < 640 ? "mid" : "wide")).join("")}</div></div>` : ""; }).join("");
@@ -38,7 +40,7 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   const more = [from, ...new Set([...(wide?.more ?? []), ...drawings.slice(0, widths.length).flatMap((d) => d.scene.asides)]), ...notes.filter((t) => !seen1.includes(t)).map((t) => (SUMS.test(t) ? (/^\d/.test(t) ? "The file's own rows of totals aren't drawn." : "The file's own row of totals isn't drawn.") : t))]; const inView = [...new Set(seen1.map(curt).map(stop))]; let lines = spelt.join(" "); const footed = () => [blank && r.form !== "few" ? `${said[0]}.` : "", lines, ...inView].filter(Boolean).join(" ");
   // At most forty words are in view. A graph with more gives up, in turn: the end of the test line, what one mark is, the test line, and then what `fewer` takes from the lines under it.
   // A gap that could be chance is said in view whatever else has to go. Where the title says it, a sentence that only says it again waits behind the press.
-  const own1 = (r.tested ?? "").replace(/^(?:We|I) tested /, ""), { line: test, again } = once(own1, fill(r.title, r), r.y.length === 1 ? [r.y[0], r.by, r.x].join(" ") : ""), chance = saysChance(fill(r.title, r)) ? "" : doubtIn(test), must = countWords(chance);
+  const scale = r.y.length === 1 ? [r.y[0], r.by, r.x].join(" ") : "", own1 = (r.tested ?? "").replace(/^(?:We|I) tested /, ""), { line: test, again } = once(own1, fill(r.title, r), scale), chance = saysChance(fill(r.title, r)) ? "" : doubtIn(test, fill(r.title, r), scale) || doubtIn(test), must = countWords(chance);
   const title = typeset(glue(fill(r.title, r))), last = (k: number) => k % widths.length === widths.length - 1, total = () => must + countWords(`${title} ${r.minis.map((m) => fill(m.title, r)).join(" ")} ${footed()} ${drawings.filter((_, k) => last(k)).map((d) => d.svg).join(" ")} How the data was read`);
   const tests = [...new Set([again ? test : r.tested ?? "", ...(chance ? [chance] : sentences(test))])].filter(Boolean), whatsOf = (all: readonly string[]) => (all.some((t) => COUNTED_READINGS.test(t)) ? [""] : [...new Set([each(g, n, marks), each(g, n, marks, true), each(g, n, marks, "least"), ...(spare(g) ? [""] : [])])]); let whats = whatsOf(spelt), least = whats.at(-1)!;
   let rest = total(); const told = (minis.match(/data-mid/g) ?? []).length; if (told && rest + told + countWords(least) <= PLOT_LIMITS.seenWords) rest += told;
@@ -50,11 +52,11 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   // What the marks mean is the last of these to go, so nobody is left with a thick line and no word on it.
   let few = 0; while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; const all = fewer(spelt, few, keeps); lines = all.join(" "); whats = whatsOf(all); least = whats.at(-1)!; rest = total(); }
   const kept1 = fewer(spelt, few, keeps); if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0; else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
-  const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: "", w }))).find((q) => rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least }, what = fit.w, seenTest = fit.t; if (!what && whats[0]) more.unshift(counts(g, n, false, false, marks));
+  const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: r.unclear ? chance : "", w }))).find((q) => rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least }, what = fit.w, seenTest = fit.t; if (!what && whats[0]) more.unshift(counts(g, n, false, false, marks));
   // "64 students." over the graph and "64 students, 32 per group." under it are one thing said twice.
   const n1 = /^<p class="gx-each">(\d[\d,]* [a-z][^.,<]*?)(?: shown)?\.<\/p>$/i.exec(what)?.[1]?.toLowerCase(), over = n1 && seenTest.replace(/^(?:We|I) tested /, "").toLowerCase().startsWith(n1) ? "" : what;
   // What is in view isn't said again behind the press.
-  const unsaid = !seenTest ? [own1] : [seenTest === r.tested || seenTest === test ? "" : seenTest === chance && chance ? test.slice(0, -chance.length) : test.startsWith(seenTest) ? test.slice(seenTest.length) : test, again]; more.unshift(...unsaid.filter((t) => /\w/.test(t)).map((t) => cap(t.replace(/^[;.,\s]+|[;,\s]+$/g, ""))));
+  const unsaid = !seenTest ? [own1] : [seenTest === r.tested || seenTest === test ? "" : seenTest === chance && chance ? besides(test, chance) : test.startsWith(seenTest) ? test.slice(seenTest.length) : test, again]; more.unshift(...unsaid.filter((t) => /\w/.test(t)).map((t) => cap(t.replace(/^[;.,\s]+|[;,\s]+$/g, ""))));
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}${o.sums === false ? " data-bare" : ""}${o.noteless ? " data-noteless" : ""}${o.live ? " data-live" : ""}>
 <h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${over}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
@@ -62,6 +64,8 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
 <div class="gx-sr">${table(g)}</div></figure></div>`;
   return { html, drawings, words: rest - must + countWords(`${over} ${seenTest}`) };
 }
+/** The line about the test without one part of it, wherever in the line that stood. */
+const besides = (line: string, part: string): string => { const i = line.indexOf(part), a = line.slice(0, i).replace(/[;,\s]+$/, ""), b = line.slice(i + part.length).replace(/^[;.,\s]+/, ""); return a && b ? `${stop(a)} ${cap(b)}` : a || b; };
 /** Words in view: anything with a letter in it, but not a code such as R7, which is read as a number is. The numbers on a scale are left out, and so is the unit that ends a number, "335 ms": it is read as one thing. */
 export const countWords = (html: string) => html.replace(/(>[^<]*\d) [^\s<>\d]{1,7}(?=<\/(?:text|tspan)>)/g, "$1").replace(/<text class="[^"]*gx-tk[^"]*"[^>]*>[^<]*<\/text>/g, " ").replace(/<[^>]+>/g, " ").split(/\s+/).filter((w) => /[a-z]/i.test(w) && !/^[A-Z]{1,2}\d{1,3}$/.test(w)).length;
 /** Keeps a number with what it counts, "5 of 6" and "60 degrees", when a title wraps, and leaves no short word alone on the last line. */

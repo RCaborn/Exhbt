@@ -113,11 +113,14 @@ export function believable(t: Table, groups: number[][], cols: { y: string[]; by
   return !tests.some((q) => q.ok && (about(q.s) || tests.every((x) => x.ok))) && separate(t, groups, [...cols.y, ...cols.by], said);
 }
 
+/** Whether any part of a title claims a gap: "lifted tips by 8%, and nobody minded" does. */
+const claims = (title: string): boolean => claimsGap(title) || title.split(/,\s+and\s+/i).some(claimsGap);
 /**
- * A picture doesn't argue with the title over it. Where our own sum doubts a gap and the title claims it, the words come
- * off the picture and the person is asked, unless the write-up has the same doubt and they were asked about that.
+ * A title that claims a gap which could be chance never stands without those words in view. The doubt may be our own sum's or the write-up's, and it may have been
+ * found on either picture (`loose`), since both are of the one gap. The person is asked, and until their title says it each picture does, at every size.
  */
-export function unargued(g: Checked): { g: Checked; asks?: string } {
-  const { unclear, ...recipe } = g.recipe, title = fill(recipe.title, recipe); if (!unclear || !claimsGap(title)) return { g };
-  return { g: { ...g, recipe }, ...(couldBeChance(recipe.tested ?? "", title) ? {} : { asks: `Your numbers say this gap could be chance. Is \u201c${title}\u201d still what you found?` }) };
+export const warned = (g: Checked, loose: boolean): Checked => (g.recipe.unclear || !loose || !claims(fill(g.recipe.title, g.recipe)) ? g : { ...g, recipe: { ...g.recipe, unclear: true } });
+/** What the person is asked where our own sum doubts the gap their title claims. Nothing where the line about the test has the same doubt: they are asked about that. */
+export function ownDoubt(g: Checked): string | undefined {
+  const title = fill(g.recipe.title, g.recipe); return g.recipe.unclear && claimsGap(title) && !couldBeChance(g.recipe.tested ?? "", title) ? `Your numbers say this gap could be chance. Is \u201c${title}\u201d still what you found?` : undefined;
 }

@@ -1,4 +1,5 @@
 import type { Fact } from "../recipe";
+import { CAUTION } from "./doubt";
 import { r1 } from "./marks";
 import { KNOWN, type Box } from "./place";
 import { LEAD, type Graph, type Layer, type Line, type Note, type Scene, type Shade } from "./scene";
@@ -151,8 +152,8 @@ export function saidTwice(g: Graph): boolean {
 }
 /** The note as plain words: its number, what it says, and the caution about chance. */
 export function noteWords(g: Graph): string { return saidTwice(g) ? "" : noteWhole(g); }
-/** The same for the press, where a note that says nothing new still stands. */
-export function noteWhole(g: Graph): string { const n = g.note(); return n ? sentence(n) : ""; }
+/** The same for the press, where a note that says nothing new still stands. The caution about chance never goes there with it. */
+export function noteWhole(g: Graph, pressed = false): string { const n = g.note(); return n ? sentence(pressed ? { ...n, chance: undefined } : n) : ""; }
 /** "10.2 cm, the only one over the limit", "38 at the highest count", "4.1 s. Oak was wet". */
 const sentence = (n: Note): string => [n.big && n.text ? (soft(n.text) ? `${n.big}${/^[A-Z]/.test(n.text) ? "," : ""} ${n.text.charAt(0).toLowerCase()}${n.text.slice(1)}` : /^[A-Z]/.test(n.text) ? `${n.big}. ${n.text}` : `${n.big} ${n.text}`) : n.big ?? n.text, n.chance].filter(Boolean).join(". ");
 /** The finding as a line under a graph that has no room for it, with whose it is in front. */
@@ -163,8 +164,9 @@ export function noteLine(g: Graph, n: Note): string {
 const LEADS = /^(?:a|all|also|an|after|ahead|almost|around|at|back|before|below|behind|best|biggest|both|brightest|by|clear|closest|cool|down|each|every|faintest|far|fell|first|from|hardly|highest|in|it|its|just|largest|last|least|longest|lowest|middle|more|most|nearest|nearly|no|none|not|now|on|one|only|over|past|quickest|rose|same|second|shortest|slowest|smallest|still|the|their|then|these|this|two|under|up|well|with|within|worst|above|half|three|four|five|six|twice|double|once|nobody|nothing|everyone|some|most|many|few|fewer|less|never|always|often|about|roughly|exactly|slightly|much|even|broken|lost|new|old|better|slower|faster|higher|lower|longer|shorter|warmer|cooler|wetter|drier|too|very)$/i;
 /** Whether a note opens with a plain word, which can go on after a comma, and not with a name. */
 const soft = (note: string) => { const first = note.split(/[\s,]/)[0]!; return LEADS.test(first) || /^[A-Z][a-z]+(?:est|ed|ing)$/.test(first); };
-/** A note that couldn't stand by its point says whose it is: "Reading room: rose from 1.4% to 3.2%". One that names it already stays as it is. */
+/** A note that couldn't stand by its point says whose it is: "Reading room: rose from 1.4% to 3.2%". One that names it already stays as it is, and the caution about chance is of the title's gap and no one row's. */
 export function fronted(name: string, note: string): string {
+  if (note === CAUTION) return note;
   const key = name.toLowerCase().split(/[^a-z0-9%.]+/).filter((w) => w.length > 3 || /\d/.test(w)), low = note.toLowerCase(); if (!name || !note || low.includes(name.toLowerCase()) || key.some((w) => new RegExp(`(?<![a-z0-9.])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`).test(low))) return note;
   return `${name}${/[:.]\s/.test(note) ? "." : ":"} ${/[:.]\s/.test(note) || !soft(note) ? note : note.charAt(0).toLowerCase() + note.slice(1)}`;
 }

@@ -18,11 +18,12 @@ import type { InFile } from "./read";
 import { about } from "./likeness";
 import { headingUnit, normaliseUnit, unitFactor } from "./num";
 import { written } from "./written";
+import { couldBeChance } from "./sure";
 import { readAll, type Material } from "./read-all";
 import { PLOT_LIMITS, RecipeSchema } from "./recipe";
 import { against, runOf, testedOf, type Run } from "./runs";
 import { averaged } from "./draw/columns";
-import { unargued } from "./trust";
+import { ownDoubt, warned } from "./trust";
 import { kept } from "./twin";
 import { Graph } from "./draw/scene";
 import { match } from "./draw/slice";
@@ -207,7 +208,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     if (r.misses.some((m) => m.id === "none")) return none([]);
     const f = r.misses.some((m) => m.id === "file") ? safe(misses, "the answer", () => mend(a), null) : null; if (!f?.file) return own();
     const sure = sureOf(f.title, f.tested, 0, f) ?? (() => { const asks = doubtThere(f.title, f.tested, f, material.sentences); return asks ? { title: f.title, asks } : null; })(), o = safe(misses, "the file's view", () => fromFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), large = o?.every ? safe(misses, "the number printed large", () => saidLarge(o.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material), o.every) : null, g = o && stands(large, misses, "the file's view"); if (o) misses.push(...o.misses); if (!o || !g) return own();
-    const quiet = unargued(g), ask = (sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? sure.asks : undefined) ?? quiet.asks; return { every: quiet.g, show: "every", questions: [...(ask ? [ask] : []), ...o.questions].slice(0, PLOT_LIMITS.questions), ...(ask ? { first: ask } : {}), misses };
+    const ask = (sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? sure.asks : undefined) ?? ownDoubt(g); return { every: warned(g, !!sure?.asks), show: "every", questions: [...(ask ? [ask] : []), ...o.questions].slice(0, PLOT_LIMITS.questions), ...(ask ? { first: ask } : {}), misses };
   }
   // The scale would be named for numbers that aren't on it.
   if (r.ask?.shape === "column") return own();
@@ -228,8 +229,10 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   // The numbers in the title are on the picture under it: where only the rows print them, the rows come first.
   const lost = flat && every ? safe(misses, "the title's numbers", () => unseen(every, flat), null) : null; if (lost) misses.push({ id: "show", what: `the title gives ${lost}, and only the rows print it` });
   const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title, look?.shown, look?.tested).asks, undefined) : undefined;
-  // Our own doubt is asked about, and never printed under a title that claims the gap. A title of code's own isn't what they found.
-  const top = line ?? every, quiet = top && unargued(top), ours = rows?.recipe.origin === "code" || /^Your write-up says the gap/.test(doubted ?? "") ? undefined : quiet?.asks, first = doubted ?? ours;
+  // Our own doubt is asked about. A title of code's own isn't what they found.
+  const top = line ?? every, ours = !top || rows?.recipe.origin === "code" || /^Your write-up says the gap/.test(doubted ?? "") ? undefined : ownDoubt(top), first = doubted ?? ours;
+  // Until the title says it, both pictures do: our sum's doubt, the line's about the test, and one that only a sentence of the write-up has.
+  const loose = !!top?.recipe.unclear || [top, flat].some((g) => { const t = g && fill(g.recipe.title, g.recipe), line = g?.recipe.tested ?? ""; return !!t && !!safe(misses, "the write-up's doubt", () => couldBeChance(line, t, p!) || !!doubtThere(t, line, p!, material.sentences), false); }), told1 = <T extends Checked | undefined>(g: T): T => (g && warned(g, loose)) as T;
   // A name the files don't have, and the look says is a fair one: nobody needs to be asked.
   const fair = new Set((look?.names ?? []).filter((n) => n.seen.answer === "true" || n.seen.answer === "false" && !p!.rows.some((q) => q.name === n.name)).map((n) => n.name)), seen = new Set<string>(), questions = [
     ...(r.ask?.numbers ?? []).map((w) => ({ at: where(w.row, w.at), q: wrongAsked(w) })),
@@ -243,9 +246,9 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     // The rows are right and the title is code's own, so nobody has said yet what they show.
     ...(rows?.recipe.origin === "code" ? [{ at: "", q: TITLE_ASK }] : []),
   ].flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : [])).slice(0, PLOT_LIMITS.questions);
-  if (line) return { every: quiet!.g, plain: flat!, show: "every", ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
+  if (line) return { every: told1(line), plain: told1(flat!), show: "every", ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
   // Its gap is a hair on the scale, and the number the title gives for it stands on that picture alone: it stays first.
   const told = flat && every && d!.show !== "every" && !untold && !lost ? safe(misses, "the title's numbers", () => onlyHere(every, flat), null) : null; if (told) misses.push({ id: "show", what: `the title gives ${told}, and only the picture of every reading prints it` });
-  const show = every && (d!.show === "every" && !untold && !lost || !flat || told) ? "every" : "plain", { one, ...both } = kept(quiet?.g, flat ?? undefined, show); if (one) misses.push({ id: "show", what: "both pictures draw the same marks, so there is one" });
+  const show = every && (d!.show === "every" && !untold && !lost || !flat || told) ? "every" : "plain", { one, ...both } = kept(told1(every), told1(flat ?? undefined), show); if (one) misses.push({ id: "show", what: "both pictures draw the same marks, so there is one" });
   return { ...both, show, ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
 }

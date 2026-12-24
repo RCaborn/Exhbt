@@ -112,8 +112,10 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   if (r.thin && r.thin.shown < r.thin.of) said.push(`Showing ${number(r.thin.shown)} of ${number(r.thin.of)}, chosen evenly`);
   for (const c of r.clamp ?? []) said.push(`${number(c.n)} ${c.n === 1 ? "value" : "values"} past ${number(c.at)} ${c.n === 1 ? "is" : "are"} drawn at the edge`);
   { const G = new Graph(r, data); if (saidTwice(G)) { const at = G.noted()?.rows[0], by = G.col(r.by); more.push(fronted(at !== undefined && by?.levels && by.v![at] !== null ? G.called(by.levels[by.v![at]!]!, r.by) : "", noteWhole(G))); } }
-  if (g !== g0) { const G = new Graph(g0.recipe, rowsOf(g0)), at = G.noted()?.rows[0], xc = G.col(g0.recipe.x), by = G.col(g0.recipe.by); more.push(fronted([at !== undefined && by?.levels && by.levels.length > 1 && by.v![at] !== null ? G.called(by.levels[by.v![at]!]!, g0.recipe.by) : "", at !== undefined && xc ? cell(xc, at) : ""].filter(Boolean).join(", "), noteWhole(G))); }
+  if (g !== g0) { const G = new Graph(g0.recipe, rowsOf(g0)), at = G.noted()?.rows[0], xc = G.col(g0.recipe.x), by = G.col(g0.recipe.by); more.push(fronted([at !== undefined && by?.levels && by.levels.length > 1 && by.v![at] !== null ? G.called(by.levels[by.v![at]!]!, g0.recipe.by) : "", at !== undefined && xc ? cell(xc, at) : ""].filter(Boolean).join(", "), noteWhole(G, true))); }
   said.push(...s.below.filter((t) => /[a-z]{3}/i.test(t)).map((t) => t.charAt(0).toUpperCase() + t.slice(1)));
+  // That a gap could be chance is in view at every size. Where the drawing had no place for the words they stand under it, and no other line there goes in before them.
+  const chance = new Graph(r, data).note()?.chance; if (chance && !s.says(chance)) { if (!said.some((t) => t.includes(chance))) said.push(chance); s.keep.push(...said.filter((t) => t.includes(chance))); }
   return { svg: s.svg(o.upTo ?? "finding", speak(cut, s.marked())), width, height: s.h, hits: s.hits, zoom: s.zoom, said, more: [...more, ...s.asides], scene: s };
 }
 
