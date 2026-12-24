@@ -7,6 +7,7 @@ import { askToJoin, decideJoinRequest, markMine } from "@/lib/duplicates";
 import { isPhase2Enabled } from "@/lib/site";
 import { acceptInvite, cancelInvite, inviteTeammate, leaveTeam, makeOwnExhbt, removeTeammate, resendInvite } from "@/lib/team";
 import { startPageOnNew } from "@/lib/themes-here-server";
+import { hangFirst } from "@/lib/tiles/first-hang";
 
 /**
  * Every team action (decision 0013): invites, accepting, removing and leaving, a teammate's own
@@ -86,6 +87,7 @@ export async function makeOwnAction(rootId: string) {
   const res = await makeOwnExhbt(user.id, rootId, startPageOnNew);
   // Refused: the list shows the plan's reason and the upgrade offer beside the project.
   if (!res.ok) redirect(`/exhbts?full=1#team-projects`);
+  await hangFirst(user.id, res.id);
   redirect(`/exhbts/${res.id}/edit${res.skipped ? `?skipped=${res.skipped}` : ""}`);
 }
 

@@ -24,7 +24,7 @@ import { hasPending, marginLeft, noteSavedAt, noteSending, settledSaves } from "
 import { usePortfolioApi, usePortfolioData, usePortfolioJob, usePortfolioState, usePortfolioUi, useRuntime } from "../runtime";
 import { jobIntroPath } from "../runtime-core";
 import { WallTile } from "../tiles/WallTile";
-import { advertsOrder, answerPick, jobName, jobPageOf, liveExhbts, overruled, picksToSend, shownOf, tilesOf, type CardCache, type Tiled } from "./drafts";
+import { advertsOrder, answerPick, jobName, jobPageOf, liveExhbts, overruled, shownOf, tilesOf, type CardCache, type Tiled } from "./drafts";
 import { useJobLive } from "./live";
 import { MatchList } from "./MatchList";
 import { OwnerPicks } from "./OwnerPicks";
@@ -258,7 +258,7 @@ function CopyJobLink({ href, turnOn, onRefused }: { href: string; turnOn: JobPag
     setBusy(true);
     onRefused(null);
     try {
-      const run = turnOnJobLink(id, { picks: picksToSend(draft, link), intro: draft.intro });
+      const run = turnOnJobLink(id, { picks: rt.picksOf(id, draft), intro: draft.intro });
       noteSending(run);
       const r = await run;
       if (!r.ok) {

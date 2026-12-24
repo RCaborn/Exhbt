@@ -50,7 +50,7 @@ export const J = {
   /* ---------- The matches with the advert, for the student alone (MatchList.tsx) ---------- */
   matches: (n: number, missing?: string) => `${n === 0 ? (missing ? "" : "No matches found. ") : `Check ${n} ${n === 1 ? "match" : "matches"}. `}${missing ? `No project shows ${missing}. ` : ""}Only you see this.`,
   tick: "Tick only what your work shows.",
-  aSkill: (t: string) => `A skill on ${t}`,
+  aSkill: (t: string) => `A skill on “${t}”`,
   ticked: (asks: string) => `ticked ${asks}`,
   cleared: (asks: string) => `cleared ${asks}`,
   advertsOrder: "Advert’s order",

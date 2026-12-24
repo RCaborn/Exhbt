@@ -7,6 +7,7 @@ import { BAR_H, GROUND } from "./geometry";
 import { StripStandIn } from "./bar/strip";
 import { editingHome } from "./home-props";
 import { OwnerPartsStill } from "./tiles/OwnerView";
+import { STILL_WALL } from "./tiles/still";
 
 /*
  * The loading stand-in (decision 0031, "The switch": "The editor is drawn only in the browser, inside
@@ -53,6 +54,7 @@ export function standInAdapter(owner: HomeEdit["owner"] = () => null): HomeEdit 
     photo: (face) => face,
     section: (_s, node) => node,
     tile: (_s, node) => node,
+    wall: STILL_WALL,
     lineTools: () => null,
     owner,
     tools: () => null,
