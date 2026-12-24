@@ -53,6 +53,10 @@ const FLOATS = new Set([
   "components/portfolio-editor/css/arrange.css",
   // The row being dragged in the portfolio editor's phone reorder sheet (.pe-reorder-row), DESIGN.md's dragging rule.
   "components/portfolio-editor/css/phone.css",
+  // A tile of the wall while it is carried by hand (.pe-ghost) or lifted by a key ([data-away="keys"]), the same rule.
+  "components/portfolio-editor/css/wall.css",
+  // The story's turn while it is dragged to another step (.xe-turn[data-dragging]), the same rule.
+  "components/exhbt-editor/css/story.css",
 ]);
 
 /**

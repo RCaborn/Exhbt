@@ -13,7 +13,8 @@ import { withoutRecipe } from "./graph-recipe";
 import type { PlotData } from "./graphs/recipe";
 import { graphsOn } from "./graphs-switch";
 import type { Plan } from "./entitlements";
-import { rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
+import { cleanPick, keptAfter, linkOfRanking, rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
+import type { PickExtras } from "./jobs/pick";
 import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
 import { accountPlan, cleanQuery, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
@@ -135,11 +136,16 @@ export type OwnPortfolioProfile = PortfolioProfile & { aim: string } & Joined;
 type Joined = { createdAt: string | null };
 /** A profile as it is stored, the private aim still in its layout. */
 type StoredProfile = Omit<PortfolioProfile, "layout"> & { layout: PortfolioLayout } & Joined;
-const forAnyone = ({ createdAt, ...p }: StoredProfile): PortfolioProfile => {
+/** `shown`: the projects on their page, which is all a visitor's copy says of how they are hung. Read only for a page that has a hang. */
+const forAnyone = ({ createdAt, ...p }: StoredProfile, shown?: Iterable<string>): PortfolioProfile => {
   void createdAt; // Theirs alone: the owner's pages have it (forOwner).
-  return { ...p, layout: publicLayout(p.layout) };
+  return { ...p, layout: publicLayout(p.layout, shown) };
 };
-const forOwner = (p: StoredProfile): OwnPortfolioProfile => ({ ...forAnyone(p), aim: p.layout.aim ?? "", createdAt: p.createdAt });
+const forOwner = (p: StoredProfile): OwnPortfolioProfile => {
+  const { hang } = p.layout;
+  const open = forAnyone(p);
+  return { ...open, layout: hang ? { ...open.layout, hang } : open.layout, aim: p.layout.aim ?? "", createdAt: p.createdAt };
+};
 
 /**
  * An exhbt. `doc` is the working copy (always saved, may break limits); `published` is what
@@ -356,8 +362,11 @@ export const LIVE_SUBSCRIPTION_STATUSES = ["active", "trialing", "past_due"];
 
 export type WaitlistInterest = "premium" | "max" | "university";
 
-/** One exhbt picked for a job link, with the one-line reason it fits. */
-export type JobLinkPick = { exhbtId: string; reason: string };
+/**
+ * One exhbt picked for a job link, with the one-line reason it fits, which older pages print, and what a page made of
+ * tiles adds (decision 0049): the match with the advert, the student's answer to it, and the tile's size and view.
+ */
+export type JobLinkPick = { exhbtId: string; reason: string } & PickExtras;
 
 /**
  * A per-job link (curated_links; docs/phase-2.md section 8, decision 0008): a page on the
@@ -382,6 +391,16 @@ export type JobLink = {
    * `ranking`, after the picks.
    */
   reasons: Record<string, string>;
+  /** The match, answer, size and view kept for each exhbt taken out, as `reasons` keeps its reason (keptAfter). The owner's only. Absent when there is none. */
+  kept?: Record<string, PickExtras>;
+  /**
+   * The projects in the order they were matched to the advert, closest first, which "Advert's order" puts back. A link that
+   * has it is a page of tiles with the advert's own phrases (decision 0049); one without keeps the page it had, whatever the
+   * switch (lib/tiles-switch.ts) says. Written when the link is made and never changed. The owner's only.
+   */
+  matched?: string[];
+  /** One thing the advert asks for that no project of theirs shows. The owner's only: no visitor is ever sent it (assemble in lib/job-links.ts). Absent when there is none. */
+  missing?: string;
   listingText: string | null;
   listingUrl: string | null;
   status: "live" | "off";
@@ -389,8 +408,8 @@ export type JobLink = {
   createdAt: string;
 };
 
-/** A new link's reasons are its picks' own, so they are not given. */
-export type NewJobLink = Omit<JobLink, "id" | "status" | "viewCount" | "createdAt" | "reasons">;
+/** A new link's reasons are its picks' own, so they are not given, and it keeps nothing for others yet. It is live unless it says otherwise. */
+export type NewJobLink = Omit<JobLink, "id" | "status" | "viewCount" | "createdAt" | "reasons" | "kept"> & Partial<Pick<JobLink, "status">>;
 
 export type JobLinkChanges = Partial<
   Pick<JobLink, "company" | "roleTitle" | "slug" | "slugStyle" | "intro" | "picks" | "status" | "listingText" | "listingUrl">
@@ -1308,7 +1327,12 @@ function supabaseStore(): Store {
       return "free";
     },
     async getPortfolioProfile(userId) {
-      return forAnyone(await storedProfile(userId));
+      const p = await storedProfile(userId);
+      if (!p.layout.hang) return forAnyone(p);
+      const rows = check(
+        await db.from("exhbts").select("id").eq("user_id", userId).eq("status", "published").eq("hidden_on_portfolio", false),
+      ) as { id: string }[];
+      return forAnyone(p, rows.map((r) => r.id));
     },
     async getOwnPortfolioProfile(userId) {
       return forOwner(await storedProfile(userId));
@@ -1741,7 +1765,8 @@ function supabaseStore(): Store {
       ) as JobLinkRow | null;
       if (!cur) return false;
       // The row's reasons come along (JobLinkChanges has none), so a pick these changes take out keeps its reason in `ranking`.
-      const next = { ...fromJobLinkRow(cur), ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)) };
+      const was = fromJobLinkRow(cur);
+      const next = { ...was, ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)), kept: keptAfter(was, changes.picks ?? was.picks) };
       const rows = check(
         await db.from("curated_links").update(jobLinkColumns(next)).eq("id", id).eq("user_id", userId).select("id"),
       ) as { id: string }[];
@@ -2200,7 +2225,7 @@ type JobLinkRow = {
   slug_style: "clean" | "suffix";
   intro: string | null;
   exhbt_ids: string[] | null;
-  ranking: JobLinkPick[] | null;
+  ranking: unknown[] | null;
   job_listing_text: string | null;
   job_listing_url: string | null;
   status: "live" | "off";
@@ -2211,10 +2236,9 @@ const JOB_LINK_COLS =
   "id, user_id, company, role_title, collection_slug, slug_style, intro, exhbt_ids, ranking, job_listing_text, job_listing_url, status, view_count, created_at";
 
 const fromJobLinkRow = (r: JobLinkRow): JobLink => {
-  // `ranking` holds the picks with their reasons, then the reasons kept for exhbts taken out (rankingOf). exhbt_ids holds
+  // `ranking` holds the picks with their reasons, then what is kept for exhbts taken out (rankingOf). exhbt_ids holds
   // the picks alone, in the same order, for the database's own check on how many a link shows. A row written before the
   // reasons were kept has only the picks in `ranking`, so its reasons are its picks' own.
-  const reasons = new Map((r.ranking ?? []).map((p) => [p.exhbtId, p.reason]));
   return {
     id: r.id,
     userId: r.user_id,
@@ -2223,7 +2247,7 @@ const fromJobLinkRow = (r: JobLinkRow): JobLink => {
     slug: r.collection_slug ?? r.id,
     slugStyle: r.slug_style === "clean" ? "clean" : "suffix",
     intro: r.intro ?? "",
-    picks: (r.exhbt_ids ?? []).map((exhbtId) => ({ exhbtId, reason: reasons.get(exhbtId) ?? "" })),
+    ...linkOfRanking(r.exhbt_ids ?? [], r.ranking),
     reasons: reasonsOfRanking(r.ranking),
     listingText: r.job_listing_text,
     listingUrl: r.job_listing_url,
@@ -2238,7 +2262,7 @@ const fromJobLinkRow = (r: JobLinkRow): JobLink => {
  * this write (updateJobLink reads them from the row), so a pick taken out keeps its reason in `ranking`; a new link has
  * none but its picks' own.
  */
-function jobLinkColumns(l: Omit<NewJobLink, "userId"> & { status?: JobLink["status"]; reasons?: JobLink["reasons"] }) {
+function jobLinkColumns(l: Omit<NewJobLink, "userId"> & Partial<Pick<JobLink, "status" | "reasons" | "kept">>) {
   return {
     name: `${l.company} · ${l.roleTitle}`.slice(0, 250),
     company: l.company.slice(0, 120),
@@ -2247,7 +2271,7 @@ function jobLinkColumns(l: Omit<NewJobLink, "userId"> & { status?: JobLink["stat
     slug_style: l.slugStyle,
     intro: l.intro.slice(0, 400),
     exhbt_ids: l.picks.map((p) => p.exhbtId),
-    ranking: rankingOf(l.picks, l.reasons ?? {}),
+    ranking: rankingOf(l.picks, l.reasons ?? {}, l),
     job_listing_text: l.listingText,
     job_listing_url: l.listingUrl,
     ...(l.status ? { status: l.status } : {}),
@@ -2795,7 +2819,9 @@ function memoryStore(): Store {
       return sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status) ? sub.plan : "free";
     },
     async getPortfolioProfile(userId) {
-      return forAnyone(profile(userId));
+      const p = profile(userId);
+      const shown = p.layout.hang ? [...m.exhbts.values()].filter((e) => e.userId === userId && e.status === "published" && !e.hiddenOnPortfolio).map((e) => e.id) : undefined;
+      return forAnyone(p, shown);
     },
     async getOwnPortfolioProfile(userId) {
       return forOwner(profile(userId));
@@ -3029,7 +3055,7 @@ function memoryStore(): Store {
     /* job links */
     async createJobLink(l) {
       const id = crypto.randomUUID();
-      m.jobLinks.set(id, { ...structuredClone(l), reasons: reasonsAfter({}, l.picks), id, status: "live", viewCount: 0, createdAt: new Date().toISOString() });
+      m.jobLinks.set(id, { ...structuredClone(l), picks: l.picks.map(cleanPick), reasons: reasonsAfter({}, l.picks), id, status: l.status ?? "live", viewCount: 0, createdAt: new Date().toISOString() });
       return id;
     },
     async listJobLinks(userId) {
@@ -3051,8 +3077,12 @@ function memoryStore(): Store {
       if (!l || l.userId !== userId) return false;
       // The reasons before these changes, so a pick they take out keeps its reason (as the Supabase store keeps it in `ranking`).
       const before = memJobReasons(l);
+      const kept = keptAfter(l, changes.picks ?? l.picks);
       for (const [k, v] of Object.entries(changes)) if (v !== undefined) (l as Record<string, unknown>)[k] = structuredClone(v);
+      l.picks = l.picks.map(cleanPick);
       if (changes.picks) l.reasons = reasonsAfter(before, l.picks);
+      if (kept) l.kept = kept;
+      else delete l.kept;
       return true;
     },
     async deleteJobLink(id, userId) {

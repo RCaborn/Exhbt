@@ -1,19 +1,20 @@
 "use client";
 
 import "../css/arrange.css";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { closestCenter, DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { SectionKey } from "@/lib/portfolio-layout";
 import { useEditingHome } from "../home";
 import { usePortfolioApi, usePortfolioState, useRuntime } from "../runtime";
-import { moveSection } from "./arrange";
+import { useWall } from "../tiles/arranged";
+import { drawnSections, moveDrawn } from "./arrange";
 import { usePhone } from "@/components/exhbt-editor/phone/usePhone";
 import { useOfferUndo } from "../phone/PhoneUndo";
 import { announcementsFor, DraggingContext, EASE, MOVE_MS, useDragSensors, useReducedMotion } from "./drag";
 import { SectionPicture } from "./Picture";
-import { sectionName, W } from "./words";
+import { drawnName, W } from "./words";
 
 /*
  * What sits round the whole editing page for its sections to be dragged (brief F, step 2): dnd-kit's
@@ -23,7 +24,9 @@ import { sectionName, W } from "./words";
  * card never collides with a section.
  */
 export function ArrangeBoard({ children }: { children: ReactNode }): ReactNode {
-  const sections = usePortfolioState((s) => s.arrangement.sections);
+  const wall = useWall();
+  const all = usePortfolioState((s) => s.arrangement.sections);
+  const sections = useMemo(() => drawnSections(all, wall), [all, wall]);
   const api = usePortfolioApi();
   const rt = useRuntime();
   const sensors = useDragSensors();
@@ -32,7 +35,8 @@ export function ArrangeBoard({ children }: { children: ReactNode }): ReactNode {
   const reduced = useReducedMotion();
   const [active, setActive] = useState<SectionKey | null>(null);
   const dragging = useRef(false);
-  const announcements = useMemo(() => announcementsFor(() => rt.state.get().arrangement.sections, (id) => sectionName(id as SectionKey)), [rt]);
+  const now = useCallback(() => drawnSections(rt.state.get().arrangement.sections, wall), [rt, wall]);
+  const announcements = useMemo(() => announcementsFor(now, (id) => drawnName(id as SectionKey, wall)), [now, wall]);
 
   function onStart(e: DragStartEvent) {
     dragging.current = true;
@@ -43,8 +47,8 @@ export function ArrangeBoard({ children }: { children: ReactNode }): ReactNode {
     setActive(null);
     if (!over || a.id === over.id) return;
     const key = a.id as SectionKey;
-    const to = rt.state.get().arrangement.sections.indexOf(over.id as SectionKey);
-    const drop = () => api.change((s) => moveSection(s, key, to), W.moved(sectionName(key)));
+    const to = now().indexOf(over.id as SectionKey);
+    const drop = () => api.change((s) => moveDrawn(s, key, to, wall), W.moved(drawnName(key, wall)));
 
     // On a phone a drop gets the one-tap Undo the More sheet's moves get (phone/PhoneUndo.tsx): an
     // accidental drag is the main reason a phone needs one.

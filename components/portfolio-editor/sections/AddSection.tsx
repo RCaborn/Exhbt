@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Plus } from "lucide-react";
 import { Text } from "@astryxdesign/core/Text";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { EXTRA_SECTIONS, SECTION_HINTS, SECTION_KEYS, type SectionKey } from "@/lib/portfolio-layout";
 import { usePortfolioApi, usePortfolioData, usePortfolioState } from "../runtime";
+import { useWall } from "../tiles/arranged";
 import { addSection, withSectionWords } from "./arrange";
 import { sectionName, W } from "./words";
 
@@ -30,7 +31,10 @@ const FIRST_FIELD: Partial<Record<SectionKey, string>> = {
 
 export function AddSection({ inFlow = false }: { inFlow?: boolean }): ReactNode {
   const api = usePortfolioApi();
-  const sections = usePortfolioState((s) => s.arrangement.sections);
+  const on = usePortfolioState((s) => s.arrangement.sections);
+  // A wall of tiles has every project in it: the best piece has no section of its own to add.
+  const wall = useWall();
+  const sections = useMemo(() => (wall && on.includes("work") && !on.includes("featured") ? [...on, "featured" as const] : on), [on, wall]);
   const data = usePortfolioData();
   const plan = data.builder.plan;
   const open = data.paymentsOpen === true;

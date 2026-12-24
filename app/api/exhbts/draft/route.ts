@@ -21,6 +21,7 @@ import { aiNumbers, checkedAgainst, notFoundLeft, thingsLeft } from "@/lib/exhbt
 import { misquoted } from "@/lib/exhbt/verify";
 import { folderHere } from "@/lib/folder-here-server";
 import { getsChecks } from "@/lib/folder/switch";
+import { storyHere, tilesHere } from "@/lib/pages-here-server";
 import { getPlan } from "@/lib/plan";
 import { isPhase2Enabled } from "@/lib/site";
 import { countsOnConnection, DRAFTS_FROM_CONNECTION } from "@/lib/start-account";
@@ -29,6 +30,7 @@ import { startOpen } from "@/lib/start-switch-server";
 import { getStore } from "@/lib/store";
 import { canDraftInto } from "@/lib/team";
 import { startPageOnNew } from "@/lib/themes-here-server";
+import { hangFirst } from "@/lib/tiles/first-hang";
 
 /**
  * Drafts an exhbt from the person's material and saves it as a new draft exhbt
@@ -38,6 +40,7 @@ import { startPageOnNew } from "@/lib/themes-here-server";
  * upload (picture files, PDF pages, pages with pictures), so the AI can choose a layout; never the pages.
  * `formatReason` is why that layout: one of a fixed set of signals, said once in the editor (lib/exhbt/drafted.ts).
  * Which layouts it may choose follows the person's editor (lib/editor-kind-server.ts): seven in the new one, three in the classic one.
+ * It is written as a story where EXHBT_STORY is on, and given a tile's result and line where EXHBT_TILES is.
  *
  * For everyone, whatever the switches say:
  *  - every refusal is a DraftRefused (lib/draft-wire.ts): a sentence to show, and `why`;
@@ -76,6 +79,9 @@ type Asked = {
   /** The folder switch isn't off, so the answer says the title, the steps and how many numbers wait. */
   folder: boolean;
   checks: boolean;
+  /** The story and the tiles are on for this person, so the draft is asked for what each needs (decisions 0053, 0050). */
+  story: boolean;
+  tiles: boolean;
 };
 
 const fail = (error: string, status: number, why: DraftRefusal, extra: Pick<DraftRefused, "upgradeTo"> = {}) => NextResponse.json({ error, ...extra, why } satisfies DraftRefused, { status });
@@ -104,9 +110,9 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail(NOT_WHOLE, 400, "input");
   const body = parsed.data;
-  const [folder, start] = await Promise.all([folderHere(), startOpen()]);
+  const [folder, start, story, tiles] = await Promise.all([folderHere(), startOpen(), storyHere(), tilesHere()]);
   const from = folder !== "off" && body.from === "folder" ? "folder" : undefined;
-  const asked: Asked = { from, start: false, folder: folder !== "off", checks: getsChecks(folder, from) };
+  const asked: Asked = { from, start: false, folder: folder !== "off", checks: getsChecks(folder, from), story, tiles };
   const { buildId } = body;
   if (buildId === undefined || body.into || (folder === "off" && !start)) return draft(body, user, asked);
   if (!isBuildId(buildId)) return fail(NOT_WHOLE, 400, "input");
@@ -180,7 +186,10 @@ async function write(body: z.infer<typeof Body>, user: SessionUser, asked: Asked
   const layouts = (await editorKind(await isAdmin(user))) === "page" ? "seven" : "three";
   let result;
   try {
-    result = await draftExhbt({ text, notes, link, signals: body.signals, layouts }, asked.start ? START_CALL : DRAFT_CALL);
+    result = await draftExhbt(
+      { text, notes, link, signals: body.signals, layouts, story: asked.story, tiles: asked.tiles },
+      asked.start ? START_CALL : DRAFT_CALL,
+    );
   } catch (e) {
     // Recorded with its reason and tokens; it doesn't use up a draft.
     await recordAIFailure("exhbt_draft", { userId: user.id }, e);
@@ -244,6 +253,7 @@ async function write(body: z.infer<typeof Body>, user: SessionUser, asked: Asked
     if (now.ok) return fail("Two drafts were being written at once, so neither was kept. It didn't use up a draft: try again.", 409, "crossed");
     return overPlan(after);
   }
+  if (!target) await hangFirst(user.id, id);
   if (fileIds.length) await store.attachFiles(user.id, id, fileIds);
 
   // Keep the source text and the AI's version with the exhbt, for "Rewrite" and "Back to the AI version".

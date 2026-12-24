@@ -29,6 +29,8 @@ export type Host = {
   retry(): void;
   /** A navigation the editor started is under way (leaving.ts): a save asked for until it is over waits for it. */
   navigating(to: Going): void;
+  /** A job link's picks as this visit sends them (startVisit's). */
+  picksOf: Runtime["picksOf"];
 };
 
 /** A field or anything else that takes the keyboard. */
@@ -84,7 +86,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
   /** Each path's problem, the portfolio's and the job links', kept apart and shown together. */
   let pageIssues = issuesOf(initial);
   let jobIssues = jobIssuesOf(initialJobs);
-  const ui = atom<PortfolioUi>({ sheet: null, previewing: null, issues: { ...pageIssues, ...jobIssues }, visitor: false, full: false, marked: null, team: null, job: null, gone: [] });
+  const ui = atom<PortfolioUi>({ sheet: null, previewing: null, issues: { ...pageIssues, ...jobIssues }, visitor: false, full: false, marked: null, team: null, job: null, gone: [], on: {} });
   const setIssues = () => {
     const issues = { ...pageIssues, ...jobIssues };
     ui.set((u) => (sameIssues(u.issues, issues) ? u : { ...u, issues }));
@@ -322,6 +324,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
       if (ui.get().job === id) return;
       ui.set((u) => ({ ...u, job: id }));
     },
+    jobOn: (id, at) => ui.set((u) => ({ ...u, on: { ...u.on, [id]: at } })),
     changeJob,
   };
 
@@ -363,5 +366,5 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     say(J.linkGoneSaid);
   }
 
-  return { state, jobs, ui, save, undo, said, lines, api, undoLast, adoptJobs, jobGone, retry: () => host.retry(), navigating: (to) => host.navigating(to) };
+  return { state, jobs, ui, save, undo, said, lines, api, undoLast, adoptJobs, jobGone, retry: () => host.retry(), navigating: (to) => host.navigating(to), picksOf: (id, d) => host.picksOf(id, d) };
 }
