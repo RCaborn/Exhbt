@@ -124,7 +124,7 @@ export function names(s: Scene, g: Graph) {
   // Rows in groups that have a number of their own: six schools with the scheme and six without, each group's average a line through its own.
   const sets = grouped(g, r.by!, rows.map((i) => by.v![i]!)); if (sets && rows.every((i) => V[i] !== null)) {
     const unitless = lettered(c.unit) && !!unsigned(g.title(yn), c.unit), at = [...rows.map((i) => raw[i]!), ...sets.flatMap((q) => (q.sum ? [] : [q.at]))], least = Math.min(...at), most = Math.max(...at), given = ownEnds(g.title(yn), at), ends2 = given ?? (least >= 0 ? nice(least > most * 0.75 && least < most ? least : 0, most || 1, 4) : nice(least, Math.max(0, most), 4)); if (ends2[0] > 0 && !given && s.words) s.said.push("The scale starts above zero");
-    blocks(s, sets, rows.map((i) => ({ name: called(i), v: raw[i]!, text: g.print(yn, i, unitless) })), { axis: unsigned(g.title(yn), c.unit), span: ends2, marks: given ? endTicks(given) : ticks(ends2[0], ends2[1], 4) }); if (r.note) under(s, noteWords(g)); return;
+    blocks(s, sets, rows.map((i) => ({ name: called(i), v: raw[i]!, text: g.print(yn, i, unitless) })), { axis: unsigned(g.title(yn, true), c.unit), span: ends2, marks: given ? endTicks(given) : ticks(ends2[0], ends2[1], 4) }); if (r.note) under(s, noteWords(g)); return;
   }
   // Whom the recipe draws strong, or else whom the marked number is about.
   const told = g.leads(), one = topRow(g, f, raw), two = !told && ends(f) ? rowsOf(g, f).map((q) => q[0]).filter((i): i is number => i !== undefined) : [], picked = !told && f && !["mean", "median"].includes(f.kind) ? g.picked() : null;

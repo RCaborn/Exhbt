@@ -54,10 +54,10 @@ export class Graph {
   }
   name(col?: string) { return col ? headSaid(this.r.names[col] ?? col) : ""; }
   /** The unit is in the name already in "Rain, mm"; otherwise it follows a comma. A new name for "10 swings" still says 10 swings. */
-  title(col: string) { const n = this.name(col), c = this.col(col), many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined; return `${this.heading(col)}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`; }
-  private heading(col: string) { return this.headed(this.name(col), this.col(col)?.unit); }
-  /** Words over a scale, with its unit unless they give it. */
-  headed(n: string, u?: string): string { return raised(this.unitSaid(n, u), true); }
+  title(col: string, ruled = false) { const n = this.name(col), c = this.col(col), many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined; return `${this.heading(col, ruled || this.r.form !== "marks")}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`; }
+  private heading(col: string, ruled: boolean) { return this.headed(this.name(col), this.col(col)?.unit, ruled); }
+  /** Words over a scale, with its unit unless they give it. "640K" and "1.4M" at the dots say their own size, so only a scale with figures of its own (`ruled`) says "thousands". */
+  headed(n: string, u?: string, ruled = this.r.form !== "marks"): string { return raised(this.unitSaid(n, sized(u) ? (ruled ? { k: "thousands", M: "millions", bn: "billions" }[u!] : undefined) : u), true); }
   private unitSaid(n0: string, u0?: string): string { const n = scaleName(n0), u = u0 && /^(?:[Nn]umber|[Cc]ount|[Nn]o\.?|n|#)$/.test(u0) ? undefined : u0; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\b|^${LONG_UNIT[u]}\\b`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u === "p" ? "pence" : u}`; }
   words(t?: string) { return t ? fill(t, this.r) : ""; }
   /** The note as it stands beside the mark. A marked number that no title, note or label prints is printed here. */

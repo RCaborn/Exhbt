@@ -139,6 +139,10 @@ const even = (l: number[], ...want: number[]) => l.length === want.length && wan
   const c = (await made({ head: "Mug | At 5 (°C) | At 30 (°C)", rows: ["Steel | 88 | 72", "China | 84 | 51", "Paper | 80 | 44"], a: { kind: "pairs", measure: "Tea temperature, °C", across: ["At 5", "At 30"], rows: rowsOf("Steel | 88 | 72", "China | 84 | 51", "Paper | 80 | 44"), strong: ["Steel"] }, title: "The steel mug kept its tea hot" })).plain; is("stays: a unit in brackets over the columns is the values' own", !!c && /°C/.test(seen(c)), seen(c));
   const d = (await made({ head: "Bulb | Life (h)", rows: ["Old | 1100", "New | 2400", "LED | 9800"], a: { measure: "Life, h", rows: rowsOf("LED | 9800", "New | 2400", "Old | 1100"), strong: ["LED"] }, title: "The LED bulb lasted longest" })).plain; is("stays: hours over a column of lives", !!d && /9,800/.test(seen(d)) && /\bh\b|hours/.test(seen(d)), seen(d));
   is("stays: % by itself", headingUnit("%").unit === "%");
+  const deep = (await made({ head: "Soil dampness (%) | 5 cm | 15 cm | 30 cm", rows: ["Lawn | 14 | 22 | 31", "Border | 19 | 27 | 33"], a: { kind: "lines", measure: "Soil dampness", acrossName: "Depth", across: ["5 cm", "15 cm", "30 cm"], rows: rowsOf("Lawn | 14 | 22 | 31", "Border | 19 | 27 | 33"), strong: ["Lawn"], rowIs: "bed", rowsAre: "beds" }, title: "The lawn was driest near the top" })).plain;
+  is("depths over the columns: the numbers aren't in cm", !!deep && !/3[13] ?cm|dampness, cm/.test(seen(deep) + finger(deep)) && /3[13]%|dampness, %/.test(seen(deep)), seen(deep));
+  const warm = (await made({ head: "Seed | 5 °C | 15 °C | 25 °C", rows: ["Cress | 9 | 5 | 3", "Radish | 14 | 7 | 4"], a: { kind: "lines", measure: "Days to sprout", acrossName: "Room", across: ["5 °C", "15 °C", "25 °C"], rows: rowsOf("Cress | 9 | 5 | 3", "Radish | 14 | 7 | 4"), strong: ["Cress"], rowIs: "seed", rowsAre: "seeds" }, title: "Cress sprouted first in every room" })).plain;
+  is("rooms over the columns: days aren't degrees", !!warm && !/sprout, °C|\b(?:9|14|3|4) ?°C/.test(seen(warm) + finger(warm)), seen(warm));
 }
 
 /* ================ 6. a unit is said once ================ */
@@ -156,6 +160,13 @@ const even = (l: number[], ...want: number[]) => l.length === want.length && wan
   const h = await one("Price, £", "Price (£)", "2.40", "1.80", "2.10"); is("stays: pounds before the number", /£2\.40/.test(h), h);
   const k = await one("Share eaten, % of loaf", "Share eaten (%)", "81", "64", "77"); is("stays: per cent after the number", /81%|64%|77%/.test(k), k);
   const m = await one("Hours open and cost of heating", "Cost (£)", "41", "33", "38"); is("stays: another unit's word in the measure takes nothing off", /£41|£33/.test(m), m);
+  // A size is said once too, and a race time is no time of day.
+  const reels = (await made({ head: "Reel | Views", rows: ["Otter | 1.2M", "Heron | 640K", "Newt | 3.6M"], a: { measure: "Views", rows: rowsOf("Newt | 3.6M", "Otter | 1.2M", "Heron | 640K"), strong: ["Newt"] }, title: "The newt was watched most" })).plain;
+  is("no size over numbers that say their own", /(?:^|\| )Views(?: \||$)/.test(seen(reels)) && /640K/.test(seen(reels)), seen(reels));
+  const months = (await made({ head: "Month | Film | Song", rows: ["Jan | 95K | 1.1M", "Feb | 310K | 1.2M", "Mar | 640K | 1.3M", "Apr | 1.4M | 1.2M", "May | 2.2M | 1.5M"], a: { kind: "lines", measure: "Views", acrossName: "Month", across: ["Jan", "Feb", "Mar", "Apr", "May"], rows: rowsOf("Film | 95K | 310K | 640K | 1.4M | 2.2M", "Song | 1.1M | 1.2M | 1.3M | 1.2M | 1.5M"), strong: ["Film"] }, title: "The film passed the song" })).plain;
+  is("a scale of figures says what they count", /Views, millions/.test(seen(months)), seen(months));
+  const race = (await made({ head: "Runner | Finish time", rows: ["Ivy | 1:52:10", "Noor | 1:44:37", "Tom | 2:09:03"], a: { measure: "Finish time", rows: rowsOf("Noor | 1:44:37", "Ivy | 1:52:10", "Tom | 2:09:03"), strong: ["Noor"] }, title: "Noor finished first" })).plain;
+  is("a race time is no time of day", !!race && !/24-hour/.test(seen(race) + pressed(race)), seen(race));
 }
 
 /* ================ 7. powers ================ */
@@ -181,6 +192,14 @@ const even = (l: number[], ...want: number[]) => l.length === want.length && wan
   is("the column of steps isn't left out", !!temps && !/in the table: .*Oven setting/i.test(pressed(temps)), pressed(temps));
   const plots = (await made({ head: "Bed | 1 | 2 | 3 | 4", rows: ["Kale | 7 | 9 | 8 | 12", "Chard | 5 | 6 | 9 | 10"], a: { kind: "lines", measure: "Leaves picked", acrossName: "Week", across: ["1", "2", "3", "4"], rows: rowsOf("Kale | 7 | 9 | 8 | 12", "Chard | 5 | 6 | 9 | 10"), strong: ["Kale"], rowIs: "plant", rowsAre: "plants" }, title: "More kale was picked each week" })).plain;
   is("nor are the weeks along the top", !!plots && !/not shown|\bBed\b/i.test(pressed(plots)), pressed(plots));
+  const first = (await made({ head: "Boot | 0 | 10 | 20 | 40", rows: ["Leather | 2 | 9 | 21 | 44", "Rubber | 2 | 3 | 4 | 6", "Canvas | 2 | 30 | 52 | 71"], a: { kind: "pairs", measure: "Water in the boot, ml", across: ["0", "40"], rows: rowsOf("Leather | 2 | 44", "Rubber | 2 | 6", "Canvas | 2 | 71"), strong: ["Canvas"], rowIs: "boot", rowsAre: "boots" }, title: "The canvas boot let most water in" })).plain;
+  is("two of four steps, and the row of steps is no boot", !!first && !/Boots? not shown/i.test(pressed(first)), pressed(first));
+  const slash = (await made({ head: "Bean / days | 0 | 7 | 14 | 21", rows: ["Broad | 1 | 8 | 19 | 33", "Runner | 1 | 12 | 30 | 58", "French | 1 | 6 | 15 | 24"], a: { kind: "pairs", measure: "Height, cm", across: ["0", "21"], rows: rowsOf("Runner | 1 | 58", "Broad | 1 | 33", "French | 1 | 24"), strong: ["Runner"], rowIs: "bean", rowsAre: "beans" }, title: "The runner bean grew tallest" })).plain;
+  is("nor is it a bean when the corner says two things", !!slash && !/Beans? not shown/i.test(pressed(slash)), pressed(slash));
+  const survey = (await made({ head: "Season | Seats filled (%)", rows: ["1996/97 | 41", "2006/07 | 48", "2016/17 | 66", "2023/24 | 66"], a: { kind: "lines", measure: "Seats filled, %", acrossName: "Season", across: ["1996/97", "2006/07", "2016/17", "2023/24"], rows: rowsOf("Seats | 41 | 48 | 66 | 66") }, title: "The seats filled up, then stayed filled" })).plain;
+  is("a column of seasons that gives the steps isn't left out", !!survey && !/in the table: .*Season/i.test(pressed(survey)), pressed(survey));
+  const terms = (await made({ head: "School year | Books borrowed", rows: ["2011/12 | 310", "2015/16 | 420", "2019/20 | 420", "2023/24 | 690"], a: { kind: "lines", measure: "Books borrowed", acrossName: "School year", across: ["2011/12", "2015/16", "2019/20", "2023/24"], rows: rowsOf("Books | 310 | 420 | 420 | 690") }, title: "Borrowing doubled in twelve years" })).plain;
+  is("nor one of school years", !!terms && !/in the table: .*School year/i.test(pressed(terms)), pressed(terms));
   // Stays.
   const some = (await made({ head: "Boot | 0 | 10 | 20 | 40", rows: ["Leather | 2 | 9 | 21 | 44", "Rubber | 0 | 0 | 1 | 1", "Canvas | 8 | 30 | 52 | 71"], a: { kind: "lines", measure: "Water let in, ml", acrossName: "Minutes in the stream", across: ["0", "10", "20", "40"], rows: rowsOf("Leather | 2 | 9 | 21 | 44", "Rubber | 0 | 0 | 1 | 1"), strong: ["Leather"], rowIs: "boot", rowsAre: "boots" }, title: "The leather boot let water in" })).plain;
   is("stays: a boot that was left out is named", /not shown: Canvas/.test(pressed(some)), pressed(some));

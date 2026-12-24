@@ -81,7 +81,7 @@ const LENGTH = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(\.\d{1,3})?$/, OCLOCK = /\bo
 /** What the scale counts in, as a reader says it: 13:08 is minutes and seconds, 7:42 with an hour in it hours and minutes, and 22:41 a time of day. */
 export function tailSaid(p: Copied): string | undefined {
   const c = p.rows.flatMap((r) => r.cells.flatMap((q) => (q ? [q.text.trim()] : []))); /* "5h 12m" at every number says what it is in. A line has a scale beside it, and that has to say. */ if (p.tail && c.length && (p.kind === "dots" || p.kind === "pairs") && c.every((t) => SPOKEN.test(t))) return undefined; if (!p.tail || !c.length || !c.every((t) => LENGTH.test(t))) return p.tail;
-  return OCLOCK.test(p.measure) ? "24-hour clock" : c.some((t) => LENGTH.exec(t)![3]) ? "hours, minutes and seconds" : p.tail === "hours" ? "hours and minutes" : "minutes and seconds";
+  /* "Finish time" over 1:39:05 is how long the race took: a clock shows no seconds. */ return OCLOCK.test(p.measure) && !c.some((t) => LENGTH.exec(t)![3]) ? "24-hour clock" : c.some((t) => LENGTH.exec(t)![3]) ? "hours, minutes and seconds" : p.tail === "hours" ? "hours and minutes" : "minutes and seconds";
 }
 /** "07:20.4" for a row of seven minutes reads as a time of day: a length loses its leading nought. A time of day keeps it. */
 export function lengthText(p: Copied, text: string): string { return p.tail && tailSaid(p) !== p.tail && tailSaid(p) !== "24-hour clock" ? text.replace(/^0(?=\d:)/, "") : text; }
