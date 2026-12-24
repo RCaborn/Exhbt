@@ -71,3 +71,4 @@ Newest last. Add a line here when you add a decision.
 - [0051](0051-a-new-home.md): The new Home and public pages, behind a switch
 - [0053](0053-projects-that-tell-a-story.md): A project's steps run on one line into its graph
 - [0054](0054-founders-try-it-first.md): An admin tries a new part first, in their own browser
+- [0056](0056-a-draft-fits-the-page.md): A draft fits the page as it comes
