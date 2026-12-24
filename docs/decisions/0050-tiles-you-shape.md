@@ -22,6 +22,7 @@ A project with nothing but words stops at Medium.
 - **Every word is the person's own.** `lib/tiles/tile.ts` reads them from the published project. A sentence the AI wrote about why a project fits is never printed.
 - **Medium graphs have no words** but one kind. People drawn as circles keep the names of their rows, because nothing else says which row is which.
 - **The server draws it all**, at the size and shape it is shown, for four widths of wall. A visitor is sent the graph's code only when a hand touches a graph.
+- **Nothing moves as the letters arrive.** Drawing and Gallery set their words in a narrow face, so a narrowed Arial holds the place until it comes.
 
 A project with no graph from the engine shows today's chart. On a Full tile that chart is drawn larger, by how many rows it has.
 

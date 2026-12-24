@@ -7,10 +7,11 @@ import { HOME, READY, expect, fresh, inWords, openEditor, seed, setKind, signIn,
 
 // Shaping a wall of tiles by hand in the page editor (decision 0050; components/portfolio-editor/tiles/hand.ts and
 // WallTile.tsx): with a mouse, a finger and the keys. The rules with no page in them are e2e/tiles-shape.spec.ts's.
-// It needs the server's own switches, off everywhere until the parts go live:
-//   EXHBT_TILES=on EXHBT_THEMES=on
+// The server's own switches can be off: this browser is told they are on.
 
-test.skip(process.env.EXHBT_TILES !== "on" || process.env.EXHBT_THEMES !== "on", "tiles are switched off: run with EXHBT_TILES=on EXHBT_THEMES=on");
+test.beforeEach(async ({ page }) => {
+  for (const on of ["/dev/themes?set=on", "/dev/pages?set=tiles"]) expect((await page.request.get(on, { maxRedirects: 0 })).status()).toBe(307);
+});
 
 const LAPTOP = { viewport: { width: 1280, height: 800 } };
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
@@ -470,6 +471,9 @@ test.describe("with a finger", () => {
     test.skip(page.context().browser()?.browserType().name() !== "chromium", "only Chromium's processor can be slowed");
     const w = await openWall(page, "frames");
     await w.choose("galaxies");
+    // High on the screen, so the next tile is above the tray, where the finger can reach it.
+    await w.bring("galaxies");
+    await still(w.tile("galaxies"));
     const cdp = await page.context().newCDPSession(page);
     const h = await hand(page, "finger");
     const frames = async (name: string, act: () => Promise<unknown>) => {

@@ -9,8 +9,8 @@ import { boxes, coveredControls, differences, docNow, field, finger, focusedPath
 /*
  * Writing a project as a story (decision 0053) and its tile's two lines (0050), by hand, in both editors
  * (components/exhbt-editor/flow/Story.tsx, components/editor/FlowEditor.tsx). A project stored as a story is edited as one
- * whatever the switches say, so most of this runs with them off. What they offer, and what the AI is asked for, is checked
- * against the switch the run was started with. No real AI: the stand-in answers.
+ * whatever the switches say, so most of this runs with them off. What the AI is asked for is checked against the switch the
+ * run was started with, and what the editor offers with the switch off, then on. No real AI: the stand-in answers.
  */
 
 const PIXEL_7 = (({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }) => ({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }))(devices["Pixel 7"]);
@@ -91,7 +91,11 @@ test.describe("In the editor on the page", () => {
     await open(page, "stoffer", BOXES);
     await expect(page.locator(`${READY} .xe-story-switch`)).toHaveCount(STORY_ON ? 1 : 0);
     expect(await docNow(page)).toEqual(BOXES);
-    if (!STORY_ON) return;
+    if (!STORY_ON) {
+      await page.request.get("/dev/pages?set=story", { maxRedirects: 0 });
+      await page.reload();
+      await waitReady(page);
+    }
     await pick(page, "Story");
     // The last step opens by itself, so the two new boxes are seen once.
     await expect(field(page, "flow.2.said")).toBeVisible();

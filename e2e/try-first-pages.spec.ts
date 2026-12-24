@@ -52,6 +52,7 @@ test("an admin turns on stories, and a draft is told as one; turned off, that on
   await expect(page).toHaveURL(/\/admin\/try#try-story$/);
   await expect(page.getByRole("link", { name: "Open your projects" })).toBeVisible();
   expect(await cookie(page)).toBe("story");
+  expect(await (await page.request.get("/api/health?only=story")).json(), "what everyone gets").toEqual({ story: "off" });
   const mine = await draft(page);
   expect(mine).toMatchObject({ story: true });
   await page.goto("/admin/try");
