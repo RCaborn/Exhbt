@@ -153,7 +153,7 @@ function twice(a: Ask): Built | null {
     facts: [Y, X].map((n, k) => ({ i: [p, q][k]!.i, j: [p, q][k]!.j, kind: "mean" as const, cols: [n], conds: [], n: p.rows.length })) };
 }
 
-/** What a filled dot counts, in the words the rows have over them: "Under 7 hours, of students" says what "Under 7 hours" leaves out. */
+/** What a filled dot counts, in the words the rows have over them: "Under 7 hours, % of students" says what "Under 7 hours" leaves out. */
 const over = (scale: string) => (scale.length <= 2 * PLOT_LIMITS.nameChars ? { names: { scale } } : {});
 /** "Visitors under 18", out of visitors, is "under 18" after its percentage. */
 const ofThem = (part: string, whole: string) => { const p = part.trim(), w = whole.toLowerCase().match(/[a-z'\u2019-]+/g)?.filter((q) => /^(?:people|children|men|women)$|[^s]s$/.test(q)).pop() ?? ""; return w.length > 2 && p.toLowerCase().startsWith(`${w} `) ? p.slice(w.length + 1) : p; };
