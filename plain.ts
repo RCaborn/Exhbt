@@ -2,6 +2,7 @@ import { alike, speaksOf } from "./alike";
 import { othersOf } from "./denies";
 import type { Checked } from "./draw";
 import { bared, unit as withUnit } from "./draw/text";
+import { tellsOne } from "./draw/tells";
 import { coded, footnotes } from "./foot";
 import { noted, ownTitle, spotOf, testedLine, titled } from "./headline";
 import { cap, inside, laid, lengthText, list, printed, type Spot } from "./laid";
@@ -31,7 +32,7 @@ export function plain(p: Copied, paper?: Paper, look?: Looked | null, /** On a r
   const at = note.text ? spotOf(p) : null; if (at) recipe.noteOn = g.where(at, true);
   if (strong.length > 1) recipe.strongs = strong; else if (strong.length) recipe.strong = strong[0]!; else if (p.rows.length > 1) recipe.strong = "";
   // The one row the finding is about has its number picked out; on a line, at the point the note or the title speaks of.
-  const row = strong.length === 1 ? p.rows.findIndex((r) => r.name === strong[0]) : p.rows.length === 1 ? 0 : at && !strong.length ? at.i : -1, told = (s: Spot) => !given || given.some((q) => q.i === s.i && q.j === s.j), mine = named.filter((s) => s.i === row), /* A note on the way down takes nothing from where the line ends up. */ past1 = p.kind === "lines" && p.rows.length === 1 && at && !mine.some((s) => s.j === at.j) && (mine.length || oneWay(p.rows[0]!.cells)), lead = row < 0 || p.kind === "shares" || p.kind === "dates" ? null : past1 ? mine.at(-1) ?? given?.findLast((s) => s.i === 0) ?? { i: 0, j: p.rows[0]!.cells.findLastIndex(Boolean) } : at && at.i === row && told(at) ? at : slots.used.findLast((s) => s.i === row && told(s)) ?? given?.findLast((s) => s.i === row) ?? { i: row, j: past ? past.j : p.rows[row]!.cells.findLastIndex(Boolean) };
+  const row = strong.length === 1 ? p.rows.findIndex((r) => r.name === strong[0]) : p.rows.length === 1 ? 0 : at && !strong.length ? at.i : -1, told = (s: Spot) => !given || given.some((q) => q.i === s.i && q.j === s.j), mine = named.filter((s) => s.i === row), /* A note on the way down takes nothing from where the line ends up. */ past1 = p.kind === "lines" && p.rows.length === 1 && at && !mine.some((s) => s.j === at.j) && (mine.length || oneWay(p.rows[0]!.cells) || head.title !== null && toldWhole(p, p.title, !!recipe.flip, !!past)), /* "Broke even in week seven", with a note about week four: the title's step is the one picked out. */ step1 = p.kind === "lines" && p.rows.length === 1 && !mine.length && head.title !== null ? stepNamed(p, p.title) : null, lead = row < 0 || p.kind === "shares" || p.kind === "dates" ? null : step1 !== null && step1 !== at?.j && told({ i: 0, j: step1 }) ? { i: 0, j: step1 } : past1 ? mine.at(-1) ?? given?.findLast((s) => s.i === 0) ?? { i: 0, j: p.rows[0]!.cells.findLastIndex(Boolean) } : at && at.i === row && told(at) ? at : slots.used.findLast((s) => s.i === row && told(s)) ?? given?.findLast((s) => s.i === row) ?? { i: row, j: past ? past.j : p.rows[row]!.cells.findLastIndex(Boolean) };
   if (lead && p.rows[lead.i]!.cells[lead.j]) recipe.mark = slots.fact(lead);
   // Nobody is picked out, and the table gives the average of these very rows: that is the size of the finding.
   if (!strong.length && p.average && recipe.small === "pair") { const [, b] = p.average.map((c, j) => slots.mean(j, { v: c!.v, text: lengthText(p, printed(c!, afterNumber(p))) })); recipe.mark = b!; }
@@ -73,6 +74,13 @@ export function spoken(p: Copied, title: string): string[] {
 }
 /** A line that goes one way from its first point to its last. */
 const oneWay = (cells: Copied["rows"][number]["cells"]): boolean => { const v = cells.flatMap((c) => (c ? [c.v] : [])), way = Math.sign(v.at(-1)! - v[0]!); return v.length > 2 && way !== 0 && v.every((x, i) => !i || way * (x - v[i - 1]!) >= 0); };
+/** The one step on the way along a line that a title names in words: "in week seven", "in March". */
+function stepNamed(p: Copied, title: string): number | null { const f = fieldOf(p), l = f ? [...new Set(masked(f, title).ents.filter((e) => e.of === "pt" && e.ks.length === 1).map((e) => e.ks[0]!))].filter((j) => p.rows[0]!.cells[j]) : []; return l.length === 1 && l[0]! > 0 ? l[0]! : null; }
+/** "Lichen thins out with distance": the title tells how the line went from its start to its end, and the line did, whatever happened to it on the way. A title that names a step on the way is about that step. */
+function toldWhole(p: Copied, title: string, flip: boolean, past: boolean): boolean {
+  const v = p.rows[0]!.cells.flatMap((c) => (c ? [c.v] : [])), t = tellsOne(title, p.measure, v, { steps: p.across.map((x) => x.name), names: [p.acrossName ?? "", p.rows[0]!.name], limit: p.limit?.name, past }), way = Math.sign(v.at(-1)! - v[0]!) * (flip ? -1 : 1), f = fieldOf(p), end = p.across.length - 1;
+  return t.run && !t.turn && !t.point && way !== 0 && (!t.way || t.way === way) && !(f && masked(f, title).ents.some((e) => e.of === "pt" && e.ks.some((k) => k > 0 && k < end)));
+}
 /** "Only one of twelve reads as plain English", and one row is over the line drawn at 60: that is the row it speaks of. */
 function onlyPast(p: Copied, title: string): { names: string[]; j: number } | null {
   const l = p.limit, m = /\b(?:only|just)\s+(one|two|1|2)\b/i.exec(title), n = m ? (/one|1/i.test(m[1]!) ? 1 : 2) : 0; if (!n || !l || l.on !== "values" || !["pairs", "dots"].includes(p.kind) || p.rows.length < n + 2) return null;
