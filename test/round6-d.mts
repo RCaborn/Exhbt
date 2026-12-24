@@ -6,6 +6,7 @@ import { end, is as check } from "./ok";
 import { graphOf, planOf } from "../graph5";
 import type { Checked } from "../draw";
 import { countWords, figure } from "../draw/figure";
+import { counted } from "../draw/counted";
 import { fill } from "../draw/text";
 import { made } from "./made";
 import { KINDS, roll } from "./random";
@@ -30,6 +31,9 @@ function page(g: Checked, w: number) {
 const both = (what: string, good: (w: number) => boolean, got: (w: number) => unknown) => { for (const w of SIZES) is(`${what}, ${w} wide`, good(w), got(w)); };
 const title = (g?: Checked) => (g ? fill(g.recipe.title, g.recipe) : "");
 const why = (d: Drawn) => ({ show: d.show, plain: d.plain && page(d.plain, 720).shown, every: d.every && page(d.every, 720).shown, misses: d.misses, questions: d.questions });
+
+/** Basil under two lamps, `n` pots under each, a centimetre taller under the red one. */
+const pots = (over: any, n = 20): Checked => ({ recipe: { v: 1, table: "T1", form: "marks", y: ["Height"], by: "Lamp", centre: "mean", unclear: true, minis: [], facts: [], stated: [], from: { kind: "csv", file: "made.csv" }, origin: "ai", misses: [], title: "Basil grew taller under red light", ...over, names: { row: "pot", Height: "Height", Lamp: "Lamp", ...over.names } }, data: { rows: 2 * n, cols: [{ name: "Lamp", type: "group", levels: ["White", "Red"], v: Array.from({ length: 2 * n }, (_, i) => (i < n ? 0 : 1)) }, { name: "Height", type: "number", dp: 0, unit: "cm", v: Array.from({ length: 2 * n }, (_, i) => 20 + ((i * 7) % 11) + (i < n ? 0 : 1)) }] } }) as any;
 
 /* ================ 1. a title that claims a gap which could be chance never stands without those words ================ */
 {
@@ -72,7 +76,6 @@ const why = (d: Drawn) => ({ show: d.show, plain: d.plain && page(d.plain, 720).
   { const none1 = recipes.filter(([, g]) => { const { html, drawings } = figure({ ...g, recipe: { ...g.recipe, title: up, unclear: true } } as Checked, WIDE), foot = clean(/<figcaption[\s\S]*?(?=<details)/.exec(html)?.[0] ?? ""); return !foot.includes(DOUBT) && drawings.slice(0, 3).some((d) => !clean(d.svg).includes(DOUBT)); }).map(([k]) => k); is("1 must: a page of three sizes that no script will touch says it at each of them", !none1.length, none1); }
 
   // Only words that do say it take the caution's place.
-  const pots = (over: any): Checked => ({ recipe: { v: 1, table: "T1", form: "marks", y: ["Height"], by: "Lamp", centre: "mean", unclear: true, minis: [], facts: [], stated: [], from: { kind: "csv", file: "made.csv" }, origin: "ai", misses: [], names: { row: "pot", Height: "Height", Lamp: "Lamp" }, ...over }, data: { rows: 40, cols: [{ name: "Lamp", type: "group", levels: ["White", "Red"], v: Array.from({ length: 40 }, (_, i) => (i < 20 ? 0 : 1)) }, { name: "Height", type: "number", dp: 0, unit: "cm", v: Array.from({ length: 40 }, (_, i) => 20 + ((i * 7) % 11) + (i < 20 ? 0 : 1)) }] } }) as any;
   for (const t of ["Zero-waste pots grew taller under red light", "Red light gave basil a better chance of a tall start", "The lucky dip pots grew taller under red light", "Scatter-sown basil grew taller under red light", "Red light grew basil taller in pots too small to hold", "Basil grew taller under red light, but the leaves showed no clear change", "Pots with no clear label grew taller under red light", "Red light beat white by more than chance", "Basil grew taller under red light, not by luck alone"])
     both(`1 must: \u201c${t}\u201d doesn\u2019t say it, so the picture does`, (w) => times(pots({ title: t }), w) === 1, (w) => page(pots({ title: t }), w).shown);
   for (const t of ["Basil grew taller under red light, maybe by chance", "No clear gain from red light", "Basil grew taller under red light, but not significantly", "Basil grew taller under red light, but the gap was too small to tell", "Red light made no real difference to basil", "Red light did no better than chance"])
@@ -83,6 +86,49 @@ const why = (d: Drawn) => ({ show: d.show, plain: d.plain && page(d.plain, 720).
   // A doubt about another gap in the line about the test leaves this one unsaid.
   both("1 must: the line about the test doubts another gap", (w) => times(pots({ title: grew, tested: "40 pots; the watering gap could be chance" }), w) === 1, (w) => page(pots({ title: grew, tested: "40 pots; the watering gap could be chance" }), w).shown);
   both("1 must not: it doubts this one", (w) => !times(pots({ title: grew, tested: "40 pots; the gap could be chance. Each was watered by hand" }), w) && /the gap could be chance/i.test(page(pots({ title: grew, tested: "40 pots; the gap could be chance. Each was watered by hand" }), w).tested), (w) => page(pots({ title: grew, tested: "40 pots; the gap could be chance. Each was watered by hand" }), w).shown);
+}
+
+/* ================ 2. a count said once in view isn't said again ================ */
+{
+  const words = (g: Checked, w: number) => page(g, w).shown.replace(/ \| /g, " "), of = (tested: string, over: any = {}, n = 20) => pots({ unclear: undefined, tested, ...over }, n), DOTS = "40 pots, one dot each.";
+  /** What stands over the picture and what stands under it, at both sizes. */
+  const two = (what: string, g: Checked, over: string, under: string) => both(`2 ${what}`, (w) => { const p = page(g, w); return p.over === over && p.tested === under; }, (w) => { const p = page(g, w); return [p.over, p.on, p.tested, p.press]; });
+  { const g = of("40 pots, 20 under each lamp; the gap could be chance"); two("must: the pots are counted over the picture, so the line under it says only the rest", g, DOTS, "20 under each lamp; the gap could be chance.");
+    both("2 must: the count stands once in view, and isn\u2019t said again behind the press", (w) => words(g, w).match(/\b40\b/g)?.length === 1 && !page(g, w).press.some((t) => /\b40\b/.test(t)), (w) => [words(g, w), page(g, w).press]); }
+  two("must: a count in words is the same count", of("Forty pots; twenty under each lamp. Measured at day 21"), DOTS, "Twenty under each lamp. Measured at day 21.");
+  two("must: and so is a small one", of("Ten pots, five under each lamp. Measured at day 21", {}, 5), "10 pots, one dot each.", "Five under each lamp. Measured at day 21.");
+  two("must: what followed the count can open the line", of("40 pots on two shelves, turned every day"), DOTS, "On two shelves, turned every day.");
+  two("must: so can how they were treated", of("40 pots measured at noon for a week, turned every day"), DOTS, "Measured at noon for a week, turned every day.");
+  two("must: the count was all it said, so nothing stands under the picture", of("40 pots"), DOTS, "");
+  // The line under the picture can't always lose its count. Then the line over it says what a dot is.
+  two("must: a sentence that is about them keeps its count", of("40 pots stood on one shelf, turned every day"), "One dot per pot.", "40 pots stood on one shelf, turned every day.");
+  two("must: so does one that speaks of them again", of("40 pots, half of them turned every day"), "One dot per pot.", "40 pots, half of them turned every day.");
+  two("must: and one that says more than the count", of("40 pots of Genovese basil, 20 under each lamp"), "One dot per pot.", "40 pots of Genovese basil, 20 under each lamp.");
+  two("must: the title has the count", of("40 pots, turned every day", { title: "All 40 pots of basil lived, and red light gave the taller ones" }), "One dot per pot.", "Turned every day.");
+  // Nothing that is said once is lost.
+  two("must not: another count of another thing", of("Two seed trays, 15 weeks from sowing"), DOTS, "Two seed trays, 15 weeks from sowing.");
+  two("must not: the same number of something else", of("40 days in one greenhouse, turned every day"), DOTS, "40 days in one greenhouse, turned every day.");
+  two("must not: some of them", of("12 pots lost their label, and were sown again"), DOTS, "12 pots lost their label, and were sown again.");
+  two("must not: a height isn\u2019t a count", of("Sown together, against the 24 cm shops want", { title: "Red light took basil past the 24 cm shops want" }), DOTS, "Sown together, against the 24 cm shops want.");
+  { const f = (over: string, test: string, row = "reading", names: string[] = [], view: string[] = []) => counted(over, test, [row, `${row}s`], names, view);
+    const cases: [string, ReturnType<typeof f>, string, string][] = [
+      ["must: which readings they are stays over the picture", f("301 readings without thin cloud.", "301 readings on 43 nights, folded onto one cycle"), "301 readings without thin cloud.", "on 43 nights, folded onto one cycle"],
+      ["must: a line that is only the count gives way to the one that has it", f("301 readings.", "301 readings on 43 nights, folded onto one cycle"), "", "301 readings on 43 nights, folded onto one cycle"],
+      ["must: and so does one that says they are shown", f("62 students shown.", "62 students, desk against another room", "student"), "", "62 students, desk against another room"],
+      ["must: wherever in the line that stands", f("19 sites.", "190 pebbles at 19 sites, compared along the beach", "site"), "", "190 pebbles at 19 sites, compared along the beach"],
+      ["must: the line on what the marks are has it", f("", "45 cubes, nine for each mix, crushed at 28 days", "cube", [], ["Small dots are the 45 cubes, bars their averages."]), "", "nine for each mix, crushed at 28 days"],
+      ["must: each thing measured more than once", f("70 readings from 14 swatches.", "70 readings from 14 swatches, two weeks in a south window"), "70 readings from 14 swatches.", "two weeks in a south window"],
+      ["must: a line for each of the bands", f("54 swimmers in 3 age bands, one line for each age band.", "54 swimmers swam twice, with and without a pull buoy", "age band"), "One line per age band.", "54 swimmers swam twice, with and without a pull buoy"],
+      ["must not: the sizes of two groups aren\u2019t the count of them all", f("159 calls, one dot each.", "79 personal and 80 service calls, compared on speech rate", "call", ["Personal", "Service"]), "159 calls, one dot each.", "79 personal and 80 service calls, compared on speech rate"],
+      ["must not: a line about a part of them", f("24 areas, one dot each.", "10 rise areas against 14 others; the gap could be chance", "area"), "24 areas, one dot each.", "10 rise areas against 14 others; the gap could be chance"],
+      ["must not: what is left would lean on what went", f("30 bridges, one dot each.", "30 bridges; the others had no record", "bridge"), "One dot per bridge.", "30 bridges; the others had no record"],
+    ];
+    for (const [what, got, over, test] of cases) is(`2 ${what}`, got.over === over && got.test === test, got); }
+  // Through the whole engine, from a file to the page.
+  { const rows = Array.from({ length: 64 }, (_, i) => `S${i + 1},${i % 2 ? "Heavy tray" : "Light tray"},${1 + ((i * 5 + (i % 2)) % 7)}`), d = await graph([file("report.md", "# A heavier tray\n\nEach student held a tray and rated one sentence.\n\n| Tray | Average rating |\n|---|---|\n| Light tray | 3.97 |\n| Heavy tray | 4.06 |\n\nA heavier tray made no clear difference to the rating. 64 students, 32 per group.\n"), file("ratings.csv", `Student,Tray,Rating\n${rows.join("\n")}\n`)],
+      { measure: "Average rating", rows: [{ name: "Light tray", values: ["3.97"] }, { name: "Heavy tray", values: ["4.06"] }], rowIs: "tray", rowsAre: "trays", title: "A heavier tray made no clear difference to the rating", tested: "64 students, 32 per group; the gap could be chance" });
+    is("2: every rating is drawn", d.every?.recipe.form === "marks" && page(d.every, 720).over === "64 students, one dot each.", why(d)); if (d.every) both("2 must: the engine\u2019s own page says 64 once", (w) => words(d.every!, w).match(/\b64\b/g)?.length === 1 && page(d.every!, w).tested === "32 per group; the gap could be chance.", (w) => words(d.every!, w));
+    if (d.plain) both("2 must not: the picture of the two averages has the line whole", (w) => page(d.plain!, w).tested === "64 students, 32 per group; the gap could be chance.", (w) => words(d.plain!, w)); }
 }
 
 /* ================ 6. the picture that prints the title's number comes first ================ */

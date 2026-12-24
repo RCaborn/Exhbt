@@ -1,5 +1,6 @@
 import { counts, drawn, layout, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "../recipe";
+import { counted } from "./counted";
 import { cap } from "./kit";
 import { isSided } from "./sided";
 import { CAUTION, doubtIn, once, saysChance } from "./doubt";
@@ -53,17 +54,20 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   let few = 0; while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; const all = fewer(spelt, few, keeps); lines = all.join(" "); whats = whatsOf(all); least = whats.at(-1)!; rest = total(); }
   const kept1 = fewer(spelt, few, keeps); if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0; else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
   const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: r.unclear ? chance : "", w }))).find((q) => rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least }, what = fit.w, seenTest = fit.t; if (!what && whats[0]) more.unshift(counts(g, n, false, false, marks));
-  // "64 students." over the graph and "64 students, 32 per group." under it are one thing said twice.
-  const n1 = /^<p class="gx-each">(\d[\d,]* [a-z][^.,<]*?)(?: shown)?\.<\/p>$/i.exec(what)?.[1]?.toLowerCase(), over = n1 && seenTest.replace(/^(?:We|I) tested /, "").toLowerCase().startsWith(n1) ? "" : what;
+  // "64 students, one dot each." over the graph and "64 students, 32 per group." under it are one thing said twice.
+  const each1 = plain(what), once1 = counted(each1, seenTest.replace(/^(?:We|I) tested /, ""), [r.names.row, r.names.rows].filter((t): t is string => !!t), [...Object.values(r.names), r.by ?? "", r.x ?? "", ...r.y, ...rowsOf(g).cols.filter((c) => c.name === r.by).flatMap((c) => c.levels ?? [])],
+    [fill(r.title, r), footed(), ...drawings.slice(0, widths.length).flatMap((d) => [...d.svg.matchAll(/<text\b(?![^>]*gx-tk)[^>]*>([\s\S]*?)<\/text>/g)].map((q) => plain(q[1]!)))]), over = once1.over === each1 ? what : once1.over ? `<p class="gx-each">${esc(once1.over)}</p>` : "", line = once1.test;
   // What is in view isn't said again behind the press.
   const unsaid = !seenTest ? [own1] : [seenTest === r.tested || seenTest === test ? "" : seenTest === chance && chance ? besides(test, chance) : test.startsWith(seenTest) ? test.slice(seenTest.length) : test, again]; more.unshift(...unsaid.filter((t) => /\w/.test(t)).map((t) => cap(t.replace(/^[;.,\s]+|[;,\s]+$/g, ""))));
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}${o.sums === false ? " data-bare" : ""}${o.noteless ? " data-noteless" : ""}${o.live ? " data-live" : ""}>
 <h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${over}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
-<figcaption class="gx-foot">${seenTest ? `<p data-tested>${esc(stop(cap(seenTest.replace(/^(?:We|I) tested /, ""))))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
+<figcaption class="gx-foot">${line ? `<p data-tested>${esc(stop(cap(line)))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
 <div class="gx-sr">${table(g)}</div></figure></div>`;
-  return { html, drawings, words: rest - must + countWords(`${over} ${seenTest}`) };
+  return { html, drawings, words: rest - must + countWords(`${over} ${line}`) };
 }
+/** The words of a piece of the page, without its marks. */
+const plain = (html: string): string => html.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\u00a0/g, " ").trim();
 /** The line about the test without one part of it, wherever in the line that stood. */
 const besides = (line: string, part: string): string => { const i = line.indexOf(part), a = line.slice(0, i).replace(/[;,\s]+$/, ""), b = line.slice(i + part.length).replace(/^[;.,\s]+/, ""); return a && b ? `${stop(a)} ${cap(b)}` : a || b; };
 /** Words in view: anything with a letter in it, but not a code such as R7, which is read as a number is. The numbers on a scale are left out, and so is the unit that ends a number, "335 ms": it is read as one thing. */
