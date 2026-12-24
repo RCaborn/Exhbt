@@ -1,3 +1,4 @@
+import { plainWhole } from "./wholes";
 import { alike, speaksOf } from "./alike";
 import { othersOf } from "./denies";
 import type { Checked } from "./draw";
@@ -26,6 +27,7 @@ export { recounted } from "./recount";
  * Without the paper, a number in the words that isn't drawn can't be looked up, and is taken as made up.
  */
 export function plain(p: Copied, paper?: Paper, look?: Looked | null, /** On a run with every step of the file in it, the cells that were copied: those are marked and printed, and no others. */ given?: Spot[]): Checked {
+  if (p.kind === "whole") return plainWhole(p, paper, look);
   const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper, given), head = titled(p, slots, paper, others, look?.title, look?.shown, look?.tested), named = [...slots.used], own = head.title === null, tried = noted(p, slots, others, paper, look?.note), note: typeof tried = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss, gap: tried.gap } : tried, tested = testedLine(p, slots, paper, look?.tested), said = [...p.leftOut, ...gaps(p, paper?.text), ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []), ...reading(p)];
   const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)], /* Which rows the finding is about is known, whatever became of the title. */ strong = given && p.rows.length === 2 ? [...p.strong] : strongOf(p, head.title ?? ""), past = strong.length ? null : onlyPast(p, head.title === null ? "" : p.title); if (past) strong.push(...past.names);
   recipe.title = head.title ?? ownTitle(p, paper); if (note.text) recipe.note = note.text; if (note.gap) recipe.gap = note.gap; if (tested.text) recipe.tested = tested.text;

@@ -112,6 +112,8 @@ export function thingsIn(measure: string): [string, string] | null {
 export function leadOf(p: Copied): string[] {
   const here = p.across.map((a) => a.name), given = [...(p.lead ?? []), ...p.strong].filter((n) => here.includes(n)); if (given.length) return [...new Set(p.lead?.some((n) => here.includes(n)) ? p.lead.filter((n) => here.includes(n)) : given)].slice(0, 8);
   const told = here.filter((n) => new RegExp(`(?<![A-Za-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "i").test(p.title)); if (told.length && told.length < here.length) return told.slice(0, 8);
+  // "Cut silent pupils from 11 to 1": the part whose own numbers the title gives.
+  const said = here.map((_, j) => p.rows.filter((r) => { const c = r.cells[j]; return !!c && new RegExp(`(?<![\\d.,])${String(c.v).replace(".", "\\.")}(?![\\d]|[.,]\\d)`).test(p.title); }).length), top = Math.max(...said), one = said.filter((n) => n === top).length === 1 ? here[said.indexOf(top)] : undefined; if (one && top >= Math.min(2, p.rows.length)) return [one]; if (p.note && here.includes(p.note.on)) return [p.note.on];
   const sum = (j: number) => p.rows.reduce((n, r) => n + (r.cells[j]?.v ?? 0), 0); return [here[here.map((_, j) => j).sort((a, b) => sum(b) - sum(a))[0] ?? 0]!];
 }
 function built(p: Copied): Laid {

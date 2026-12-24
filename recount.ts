@@ -1,5 +1,7 @@
 import type { Checked } from "./draw";
 import { conditions, match } from "./draw/slice";
+import { Graph } from "./draw/scene";
+import { wholeAgain } from "./draw/whole";
 import { date, number, sized, unit as withUnit } from "./draw/text";
 import type { Fact, PlotData } from "./recipe";
 import { between } from "./num";
@@ -32,6 +34,8 @@ export function totalOf(data: PlotData, [name, by]: string[]): number | null {
 export function recounted(g: Checked): Checked {
   const data = g.data ?? (g.recipe.data && "in" in g.recipe.data ? g.recipe.data.in : undefined); if (!data) return g; const names = data.cols.map((c) => c.name), col = (n?: string) => data.cols.find((c) => c.name === n);
   const cells = g.recipe.facts.map((f): Fact => {
+    // A share of a whole, or what some of its parts come to, is added up again from the rows.
+    if (g.recipe.form === "whole" && !f.parts && ["share", "sum", "count"].includes(f.kind)) { const a = wholeAgain(new Graph(g.recipe, data), f.where, f.kind), value = a ? a.value * (f.step ?? 1) : f.value; return !a || near(value, f.value) ? f : { ...f, value, ...(f.kind === "share" ? { of: a.of } : {}), text: again(f.text, value), ...(f.say ? { say: again(f.say, value) } : {}) }; }
     if (f.kind !== "value" && f.kind !== "share" || !f.where || !conditions(f.where, names)) return f; const rows = match(data, f.where)?.flatMap((k, i) => (k ? [i] : [])) ?? [], c = col(f.cols[0]), i = rows[0]!, v = rows.length === 1 ? c?.v?.[i] : undefined; if (!c || v === null || v === undefined || c.levels) return f; if (c.type === "date") return v === f.value ? f : { ...f, value: v, text: c.say?.[i]?.trim() || date(v, "day") };
     const value = v / 10 ** (c.dp ?? 0);
     if (f.kind === "share") { const w = col(g.recipe.y[1]), whole = w?.v?.[i]; if (!whole) return f; const of = whole / 10 ** (w!.dp ?? 0), pct = (100 * value) / of; return near(pct, f.value) ? f : { ...f, value: pct, of, text: again(f.text, pct), ...(f.say ? { say: again(f.say, pct) } : {}) }; }
