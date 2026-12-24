@@ -1,6 +1,6 @@
 import { PLOT_LIMITS, type ColumnType, type Source } from "./recipe";
 import type { RawTable } from "./read";
-import { cellNumber, headingUnit, inBrackets, isGap, normaliseUnit, oneSize, parseDay, plainName, squash, stats, unitFactor, withUnit, type Cell, type Grain, isUnit } from "./num";
+import { cellNumber, headingUnit, inBrackets, isGap, normaliseUnit, oneSize, parseDay, plainName, plainNumber, squash, stats, unitFactor, withUnit, type Cell, type Grain, isUnit } from "./num";
 import { unitWords } from "./units";
 import { cellSaysOut, leftOut, saysDropped, saysOut, saysWhy, tame, type Sentence } from "./text";
 import { timesIn } from "./when";
@@ -309,16 +309,17 @@ function leaveOut(t: Table, said: Sentence[], under: string[]) {
   for (const q of notes) { const k = /^\s*([*\u2020\u2021]+)\s*\S/.exec(q)?.[1]; if (k && cellSaysOut(q) && !stars.has(k)) stars.set(k, tame(q.replace(/^\s*[*\u2020\u2021]+\s*/, ""))); }
   const every = said.find((s) => /\b(?:starred|asterisk\w*|marked (?:with )?(?:a |an )?(?:star|asterisk|\*))/i.test(s.text) && saysOut(s.text)); if (every && !stars.has("*")) stars.set("*", tame(every.text));
   const uses = t.cols.map((c) => [c, usedCol(c)] as const).filter((q) => q[1] !== 0), known = new Map<string, boolean>(), out = (c: string) => { let k = known.get(c); if (k === undefined) known.set(c, k = c.length > 1 && cellSaysOut(c)); return k; };
-  const far = farOff(t, said), value = new Map([...[...far].map(([i, q]) => [i, q.why] as const), ...byValue(t, said)]), clear = new Set<number>(); let cells = 0;
+  const far = farOff(t, said), value = byValue(t, said), clear = new Set<number>(); let cells = 0;
   for (let i = 0; i < t.n; i++) {
     const id = label?.raw[i], no = order?.raw[i], starred = !stars.size ? [] : nums.filter((c) => stars.has(STAR.exec(c.raw[i] ?? "")?.[1] ?? "")), row = !stars.size ? undefined : t.cols.find((c) => !c.num && stars.has(/([*\u2020\u2021]+)$/.exec(c.raw[i] ?? "")?.[1] ?? ""));
     // One reading of several in the row is marked: that reading goes and the rest of the row stays.
     if (starred.length && starred.length < nums.length && !row) { for (const c of starred) { c.num![i] = NaN; c.gaps++; cells++; } continue; }
     const beside = comments.find((c) => c !== label && out(c.raw[i] ?? "")), no2 = uses.find(([c, k]) => !isGap(c.raw[i] ?? "") && /^(?:yes?|true)$/i.test(c.raw[i]!) !== (k === 1))?.[0], mark = starred[0] ?? row;
     const by = beside ? tame(beside.raw[i]!) : no2 ? plainName(no2.name) : mark ? stars.get(/([*\u2020\u2021]+)$/.exec(mark.raw[i]!)![1]!)! : null;
-    const why = by ?? value.get(i) ?? (id && id.length > 1 && !/^\d+$/.test(id) ? leftOut(tame(id).replace(/\s?[*\u2020\u2021]+$/, ""), said) : no ? leftOut(`${plainName(order!.name).toLowerCase().replace(/\.$/, "")} ${no}`, said) : null);
-    if (by || value.has(i)) clear.add(i);
-    if (why) { t.left.push({ row: i, why: why.slice(0, 120), name: tame(id ?? (no ? `${plainName(order!.name)} ${no}` : "")).replace(/\s?[*\u2020\u2021]+$/, "").slice(0, 30), ...(far.has(i) ? { col: far.get(i)!.col } : {}) }); t.keep[i] = 0; }
+    // Its value alone is the last way to know a row. One the write-up names, or knows by its group as well, goes by that.
+    const whole = by ?? value.get(i) ?? (id && id.length > 1 && !/^\d+$/.test(id) ? leftOut(tame(id).replace(/\s?[*\u2020\u2021]+$/, ""), said) : no ? leftOut(`${plainName(order!.name).toLowerCase().replace(/\.$/, "")} ${no}`, said) : null);
+    const away = whole ? undefined : far.get(i), why = whole ?? away?.why; if (by || value.has(i) || away) clear.add(i);
+    if (why) { t.left.push({ row: i, why: why.slice(0, 240), name: tame(id ?? (no ? `${plainName(order!.name)} ${no}` : "")).replace(/\s?[*\u2020\u2021]+$/, "").slice(0, 30), ...(away ? { col: away.col } : {}) }); t.keep[i] = 0; }
   }
   // Marked in the table itself, up to half the rows may go. A sentence that seems to name more than a few is about something else.
   const loose = t.left.filter((l) => !clear.has(l.row)), drop = (q: Left[]) => { for (const l of q) t.keep[l.row] = 1; t.left = t.left.filter((l) => !q.includes(l)); };
@@ -327,8 +328,10 @@ function leaveOut(t: Table, said: Sentence[], under: string[]) {
   const by = t.left.length && t.left.every((l) => clear.has(l.row) && !value.has(l.row)) ? "file" : "write-up";
   if (cells) t.notes.push(`${cells === 1 ? "One reading" : `${cells} readings`} marked as not used ${cells === 1 ? "is" : "are"} left out.`);
   if (!t.left.length) return;
+  // Rows the write-up knows by their values are said by them: "53" and "213" down the side of a list mean nothing to a reader.
+  if (t.left.length <= 4 && t.left.every((l) => l.col)) { const v = t.left.map((l) => { const c = t.cols.find((q) => q.name === l.col)!, x = c.num![l.row]!; return { v: x, say: withUnit(plainNumber(x, Number.isInteger(x) ? 0 : c.dp), c.unit) }; }).sort((a, b) => a.v - b.v).map((q) => q.say); t.notes.push(v.length === 1 ? `The ${v[0]} reading is left out, as the ${by} says.` : `The readings ${v.slice(0, -1).join(", ")} and ${v.at(-1)} are left out, as the ${by} says.`); return; }
   // A row with a name goes by it. One with none goes by its reading and its group.
-  const called = t.left.map((l) => { if (l.name) return l.name; const c = nums.length === 1 ? nums[0]! : nums.find((q) => q.name === l.col), g = t.cols.find((q) => q.levels && !q.num && usedCol(q) === 0 && !q.raw.some(out)); return c && has(c, l.row) ? `The ${withUnit(String(c.num![l.row]).replace("-", "\u2212").replace(/^(\D?)(\d+)(\d{3})(?!\d)/, "$1$2,$3"), c.unit)} reading${g && g.lv![l.row]! >= 0 ? ` in ${g.levels![g.lv![l.row]!]}` : ""}` : ""; });
+  const called = t.left.map((l) => { if (l.name) return l.name; const c = nums.length === 1 ? nums[0]! : nums.find((q) => q.name === l.col), g = t.cols.find((q) => q.levels && !q.num && usedCol(q) === 0 && !q.raw.some(out)); return c && has(c, l.row) ? `The ${withUnit(String(c.num![l.row]).replace("-", "\u2212"), c.unit)} reading${g && g.lv![l.row]! >= 0 ? ` in ${g.levels![g.lv![l.row]!]}` : ""}` : ""; });
   if (called.length === 1 && !t.left[0]!.name && called[0]) { t.notes.push(`${called[0]} is left out, as the ${by} says.`); return; }
   t.notes.push(called.every(Boolean) && called.length <= 3 ? `${called.map((q, k) => (k && !t.left[k]!.name ? q.replace(/^The/, "the") : q)).join(called.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, called.length > 2 ? " and $1" : ", $1")} left out, as the ${by} says.` : `${t.left.length === 1 ? "One row" : `${t.left.length} rows`} left out, as the ${by} says.`);
 }

@@ -469,6 +469,8 @@ export const PlotColumnSchema = z.object({
 export const PlotDataSchema = z.object({
   rows: z.number().int(),
   cols: z.array(PlotColumnSchema).max(PLOT_LIMITS.partColumns),
+  /** Rows of the file that aren't drawn, each with what it held and why it was left out. Kept for the page to show; no picture reads it. */
+  out: z.array(z.object({ name: z.string(), value: z.string(), why: z.string() })).max(40).optional(),
 });
 export type PlotData = z.infer<typeof PlotDataSchema>;
 

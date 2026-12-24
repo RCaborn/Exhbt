@@ -208,6 +208,11 @@ const longYear = (y: string) => (y.length === 2 ? (Number(y) < 60 ? 2000 : 1900)
 
 export type Day = { d: number; grain: Grain };
 /** One date. `mdy` puts the month first in 03/04/2025; the column decides which it is (datesIn). */
+/** A day with the time that stands after it: hours, minutes, seconds and am or pm, from group `k` of the match. */
+function at(d: number | null, m: RegExpExecArray, k: number): Day | null {
+  if (d === null) return null; let h = Number(m[k] ?? 0); const half = m[k + 3]?.[0]?.toLowerCase(); if (half && h > 12 || h > 24 || Number(m[k + 1] ?? 0) > 59) return { d, grain: "day" }; if (half) h = (h % 12) + (half === "p" ? 12 : 0);
+  const t = (h * 3600 + Number(m[k + 1] ?? 0) * 60 + Number(m[k + 2] ?? 0)) / 86400; return { d: d + t, grain: t > 0 ? "time" : "day" };
+}
 export function parseDay(raw: string, mdy = false): Day | null {
   const s = raw.trim();
   let m: RegExpExecArray | null;
@@ -217,13 +222,14 @@ export function parseDay(raw: string, mdy = false): Day | null {
     const t = (Number(m[4] ?? 0) * 3600 + Number(m[5] ?? 0) * 60 + Number(m[6] ?? 0)) / 86400;
     return { d: d + t, grain: t > 0 ? "time" : "day" };
   }
-  if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$/.exec(s))) {
+  // "02/02/2026 13:25" and "3/2/26, 1:25 pm": what most loggers and spreadsheets write.
+  if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:(?:\s+|,\s*|T)(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?\s?([ap]\.?m\.?)?)?$/i.exec(s))) {
     const d = mdy ? dayNumber(longYear(m[3]!), Number(m[1]) - 1, Number(m[2])) : dayNumber(longYear(m[3]!), Number(m[2]) - 1, Number(m[1]));
-    return d === null ? null : { d, grain: "day" };
+    return at(d, m, 4);
   }
-  if ((m = new RegExp(`^(\\d{1,2})(?:st|nd|rd|th)?[ -](${MONTH})[ ,-]+(\\d{4}|\\d{2})$`, "i").exec(s))) {
+  if ((m = new RegExp(`^(\\d{1,2})(?:st|nd|rd|th)?[ -](${MONTH})[ ,-]+(\\d{4}|\\d{2})(?:(?:\\s+|,\\s*)(\\d{1,2}):(\\d{2})(?::(\\d{2}(?:\\.\\d+)?))?\\s?([ap]\\.?m\\.?)?)?$`, "i").exec(s))) {
     const d = dayNumber(longYear(m[3]!), monthOf(m[2]!), Number(m[1]));
-    return d === null ? null : { d, grain: "day" };
+    return at(d, m, 4);
   }
   if ((m = /^(\d{4})[ -]?Q([1-4])$/i.exec(s)) || (m = /^Q([1-4])[ -]?(\d{4})$/i.exec(s))) {
     const [y, q] = m[1]!.length === 4 ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
