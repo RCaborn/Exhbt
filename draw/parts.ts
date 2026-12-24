@@ -3,7 +3,7 @@ import { levels, mainStep } from "./levels";
 import { r1, radius } from "./marks";
 import { inOrder, inTitle } from "./order";
 import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, tickSize } from "./plane";
-import { sheet, stand, walk, type Row } from "./rows";
+import { blocks, grouped, sheet, stand, walk, type Row } from "./rows";
 import { datesOf, dateTicks, scale, ticks, undated } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { conditions, match, stretch } from "./slice";
@@ -67,6 +67,8 @@ function scaled(s: Scene, g: Graph, o: Parts, last: number, share: (c: Cell) => 
   const counted = !given && (ids(r.title).filter((q) => g.fact(q)?.kind === "count").length > 1 || cells.some((c) => inWords(title, c))), few = (c: Cell) => c.b < PLOT_LIMITS.shareRows, two = last > 0;
   const say = (c: Cell, big: boolean) => ({ text: counted || few(c) ? count(c) : rate(c), ...(few(c) || g.brief ? {} : { tail: counted ? rate(c) : count(c) }), size: big ? BIG(s) : s.tag, weight: (big ? "f" : two ? "r" : "b") as Weight });
   const lined = g.lines().filter((v) => v > 0 && v <= 100), most = Math.max(top, ...lined), [end, step] = most < 25 ? ENDS.find((q) => q[0] >= most * 1.04) ?? [100, 50] : [100, 50], marks = Array.from({ length: Math.round(end / step) + 1 }, (_, i) => i * step), text = (v: number) => `${number(v, v % 1 ? places(step) : 0)}%`;
+  // Twelve months behind the two halves the finding compares: each half stands together, with its own share a line through its months.
+  const sets = two || cells.length > kinds.length ? null : grouped(g, r.x!, kinds); if (sets) return blocks(s, sets, kinds.map((v) => { const c = cells.find((q) => q.x === v)!; return { name: name(v), v: share(c), text: few(c) ? count(c) : rate(c), ...(few(c) ? {} : { more: count(c) }) }; }), { axis: o.axis, span: [0, end], marks: marks.map((v) => ({ v, text: text(v) })) });
   const F = sheet(s, kinds.map((x): Row => {
     const cs = cells.filter((c) => c.x === x).sort((p, q) => p.k - q.k), low = cs.length > 1 && share(cs[1]!) < share(cs[0]!) ? 1 : 0;
     return { name: name(x), strong: hot(x), dots: cs.map((c, j) => ({ v: share(c), side: cs.length > 1 && j === low ? -1 : 1, label: say(c, hot(x) && (!two || c.k === last)) })), ...(o.stands && cs.includes(o.stands) && o.note ? { note: { text: lighter(o.note, rate(o.stands)), v: share(o.stands) } } : {}) };
