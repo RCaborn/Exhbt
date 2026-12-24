@@ -1,0 +1,36 @@
+/* A project of the example told on the new public pages (StoryPlace.tsx, decision 0051). The line, its steps and what opens
+   under them are the story's own stylesheet (components/exhbt/story-css.ts), which is in no layer, so what it says wins. */
+@layer components {
+  /* What stands in it is sized by the room the project has, which is not the window's: home/winter.css. */
+  .front-story {
+    container: front-story / inline-size;
+  }
+  .front-story .st-land .front-winter {
+    margin-top: 20px;
+  }
+  .front-story-question span {
+    white-space: nowrap;
+  }
+  @container front-story (width < 10rem) {
+    .front-story-question span {
+      white-space: normal;
+    }
+  }
+  /* Why the question matters, under it. */
+  .front-story-why {
+    margin-bottom: 14px;
+    color: var(--color-graphite);
+    font-size: 1.0625rem;
+    line-height: 1.5625rem;
+  }
+  .front-story-question:has(+ .front-story-why) {
+    margin-bottom: 10px;
+  }
+  @media (width >= 64rem) {
+    .front-story-why {
+      margin-bottom: 16px;
+      font-size: 1.1875rem;
+      line-height: 1.75rem;
+    }
+  }
+}

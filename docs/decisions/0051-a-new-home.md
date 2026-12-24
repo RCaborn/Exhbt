@@ -16,7 +16,7 @@ Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to 
 
 **The example's graphs** are drawn on the server from the made-up rows in `lib/front/example-data.ts` while graphs are on (0046), and are today's bars while they are off. No drawing code is sent to the browser.
 
-**What a founder sees is the finished page.** On the live site, until `EXHBT_HOME` is on, only a pass opens these pages, and they have the engine's graphs and the eight new themes whatever `EXHBT_GRAPHS` and `EXHBT_THEMES` say (`lib/front/preview.ts`). Once it is on they follow those two switches, so no visitor is shown a graph or a look that students can't have yet. The name field and the button follow the start's own switch throughout, because they lead there.
+**What a founder sees is the finished page.** On the live site, until `EXHBT_HOME` is on, only a pass opens these pages, and they have the engine's graphs, a project told as its story and the eight new themes whatever `EXHBT_GRAPHS`, `EXHBT_STORY` and `EXHBT_THEMES` say (`lib/front/preview.ts`). Once it is on they follow those switches, so no visitor is shown a graph, a story or a look that students can't have yet. The name field and the button follow the start's own switch throughout, because they lead there.
 
 **Home's first screen feeds two files through a strip of glass** (`components/front/feed/`). Above the glass is Alex's page, below it the spreadsheet the page was made from. This changes 0036:
 
@@ -31,12 +31,21 @@ Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to 
 
 `/dev/front/top` draws both strips with the graphs on, or off at `?graphs=off`, for the tests.
 
-**Home under its first screen** is `components/front/home/`: a line of a CV that runs into the project it stands for, Alex's page in eight looks, and a name typed and seen as an address. `/dev/front/home` draws these parts with the graphs on, for the tests. Three things there differ from the rest of the site, each on purpose:
+**Home under its first screen** is `components/front/home/`: a line of a CV that runs into the project it stands for, Alex's page in eight looks, and a name typed and seen as an address. `/dev/front/home` draws these parts with the graphs on, for the tests, and with `?story=off` or `?graphs=off` it draws what stands there until then. Three things there differ from the rest of the site, each on purpose:
 
 - **The week of the winter** is the one graph on these pages that can be dragged. The page is drawn with its first week. The other weeks' hours (`lib/front/winter-hours.ts`, made up) are asked for as the graph comes near, and the browser draws three lines from them.
 - **The looks are radio buttons and a stylesheet**, so they change with no script. Their two graphs are one set of points for every width and every look (`lib/front/cloud.ts`), which the graph engine can't do: it draws a graph for one width and one look.
 - **The ads page is two files**: `new/start` asks for a job, and `new/start/own` takes over while the start's ways in are open (`adsPageAt` in `lib/home-switch.ts`, asked by the middleware). In one file, the page that asks for a job would send the name's script too.
 - **A name typed there goes to the start after the `#` of its address** (`lib/start/given.ts`). A browser never sends that part to a server, so the name isn't in a log, and it lasts when www sends the visitor on to the app's host. Until the button is pressed it is sent nowhere and kept nowhere. The field is plain HTML and not Astryx's, because Astryx's would lose what somebody typed before the script came. The looks on Home, and the jobs and the cover on Pricing, are plain controls too, under pictures that are their labels, so they answer with no script. `npm run check:astryx` allows these four. The start reads it once, takes it off its address and passes over the question. Answers somebody already had in that browser, or on their account, stay as they were.
+
+**The forecasting project is told as its story (0053)** on Home, on What is an exhbt and on How to read an exhbt (`components/front/StoryPlace.tsx`). The parts are the ones that draw a student's own page.
+
+- On Home the line starts under the CV's line about the same project, so the CV runs into the work. On How to read an exhbt a note stands beside each part of the page.
+- It waits for both `EXHBT_STORY` and `EXHBT_GRAPHS` (`frontStory()`), because the line runs into the graph. Until then the steps and the bars of before are there.
+- **Its turn, "A clock-change bug", is made up** and is kept in `lib/front/example-story.ts`, not in the example project. Today's pages show that project too, and they stay as they are.
+- **The graph is one drawing for all three pages** (`WinterPlot.tsx`), sized by the story it stands in. The line ends in one of its two averages. The engine's own graph of these days has no average to end in.
+- On the two reading pages a mouse, a finger or the arrow keys name a day (`WinterDay.tsx`). Home has its week to drag.
+- The two reading pages are kept for a minute and can't read a cookie, so `/dev/front/how` and `/dev/front/what` draw them told, for the tests.
 
 **Log in and Create an account have the new header**, over the same forms. The app's layout draws its own header round every page of the app and can't tell which page it is round, so the new frame's stylesheet hides that one while the new frame is there. The new header is inside the page's main part, so "Skip to content" leads to it and not past it. That goes when the old header does.
 

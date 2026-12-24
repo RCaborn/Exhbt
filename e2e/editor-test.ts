@@ -67,11 +67,16 @@ export function safariFocus() {
     const first = e.target.closest(TAKES);
     if (!first || !first.matches(SHY) || first.closest("select")) return;
     e.preventDefault();
-    let next = first.parentElement?.closest<HTMLElement>(TAKES) ?? null;
-    while (next && next.matches(SHY)) next = next.parentElement?.closest<HTMLElement>(TAKES) ?? null;
-    // Without a scroll: a press moves the focus where it is, and never scrolls the page. Scrolled, the page moved under the
-    // pointer between the press and its release, and the click landed elsewhere (the layout menu at 390px, 25 Nov).
-    if (next) next.focus({ preventScroll: true });
-    else if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
+    const round = (at: Element) => at.parentElement?.closest<HTMLElement>(TAKES) ?? null;
+    for (let next = round(first); next; next = round(next)) {
+      if (next.matches(SHY)) continue;
+      // Without a scroll: a press moves the focus where it is, and never scrolls the page. Scrolled, the page moved under the
+      // pointer between the press and its release, and the click landed elsewhere (the layout menu at 390px, 25 Nov).
+      next.focus({ preventScroll: true });
+      // Behind an open sheet nothing takes the focus, so the search goes on. It used to stop there and leave the focus in the
+      // sheet's field, and a press on "Put in 48" looked as if it had come from inside the title (24 Dec).
+      if (document.activeElement === next) return;
+    }
+    if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
   });
 }

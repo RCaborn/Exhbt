@@ -1,0 +1,356 @@
+/* The example's winter, day by day (WinterPlot.tsx): how far off each forecast was, its words beside it, and a hand on it. It
+   stands under a project's steps, on Home and on the two pages that show one project, and takes its size from the room that
+   project has (.front-story, story.css). It is measured in the reader's own type, so large text makes all of it larger. */
+@layer components {
+  .front-land,
+  .front-winter {
+    --front-plot: 13.375rem;
+    --front-side: 5.125rem;
+  }
+  .front-winter {
+    position: relative;
+    margin: 0;
+  }
+  /* The project's line runs behind the marks, and above whatever the graph stands on. */
+  .front-winter-plot {
+    position: relative;
+    isolation: isolate;
+    height: var(--front-plot);
+    margin-right: var(--front-side);
+    border-bottom: 1px solid var(--color-slate);
+    background: linear-gradient(var(--color-line), var(--color-line)) 0 0 / 100% 1px no-repeat;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: pan-y;
+    cursor: ew-resize;
+  }
+  .front-winter-plot[data-held] {
+    cursor: grabbing;
+  }
+  .front-winter-plot[data-reads] {
+    cursor: crosshair;
+  }
+  /* The two averages. The second is the end of the project's line: as thick as today's steps', or narrowed to the graph's own
+     under a story, where it comes in behind the first days (story-css.ts). */
+  .front-winter-plot::before,
+  .front-winter-plot::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--was) * 100% - 0.75px);
+    border-top: 1.5px solid var(--color-jade);
+  }
+  .front-winter-plot::after {
+    right: -5px;
+    bottom: calc(var(--now) * 100% - 2px);
+    border-top-width: 4px;
+  }
+  .front-winter[data-told] .front-winter-plot::after {
+    bottom: calc(var(--now) * 100% - 1.25px);
+    border-top-width: 2.5px;
+  }
+  /* No dot where the line comes in, which would be read as a day. Below it, dots run on past the months. */
+  .front-winter .st-come::after {
+    display: none;
+  }
+  .front-winter .st-come > b:nth-child(3) {
+    --pad: 1.875rem;
+  }
+  .front-winter-plot svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke-linecap: round;
+    stroke-width: 3.7px;
+  }
+  .front-winter-plot path {
+    vector-effect: non-scaling-stroke;
+  }
+  .front-winter-plot .front-winter-stem {
+    stroke: var(--front-many);
+    stroke-width: 1.1px;
+    opacity: 0.6;
+  }
+  .front-winter-was {
+    stroke: var(--front-many);
+  }
+  .front-winter-plot .front-winter-edge {
+    stroke: var(--color-surface);
+    stroke-width: 5.5px;
+  }
+  .front-winter-now {
+    stroke: var(--color-jade);
+  }
+
+  /* ---- Home's week, to drag ---- */
+  .front-winter-week {
+    position: absolute;
+    z-index: 2;
+    top: -4px;
+    bottom: 0;
+    border-radius: 7px;
+    box-shadow: 0 0 0 2px var(--color-ink);
+    background: color-mix(in srgb, var(--color-mint) 16%, transparent);
+  }
+  /* More to take hold of than there is to see. */
+  .front-winter-week::before {
+    content: "";
+    position: absolute;
+    inset: -14px -16px -30px;
+  }
+  .front-winter-week::after {
+    content: "";
+    position: absolute;
+    top: -9px;
+    left: calc(50% - 9px);
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--color-ink);
+    box-shadow: 0 0 0 3px var(--color-surface);
+  }
+  .front-winter-week:focus-visible {
+    outline-offset: 5px;
+  }
+
+  /* ---- one day, under a hand (WinterDay.tsx): its two marks ringed, the line between them, and its numbers ---- */
+  .front-winter-day {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    pointer-events: none;
+  }
+  .front-winter-day > i {
+    position: absolute;
+    left: calc(var(--at) * 100%);
+  }
+  .front-winter-day > [data-mark="pole"] {
+    bottom: calc(var(--low) * 100%);
+    height: calc((var(--high) - var(--low)) * 100%);
+    margin-left: -1px;
+    border-left: 2px solid var(--color-ink);
+  }
+  .front-winter-day > :not([data-mark="pole"], div) {
+    bottom: calc(var(--high) * 100%);
+    width: 13px;
+    height: 13px;
+    margin: 0 0 -6.5px -6.5px;
+    border: 2px solid var(--color-ink);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-surface) 45%, transparent);
+  }
+  .front-winter-day > [data-mark="low"] {
+    bottom: calc(var(--low) * 100%);
+  }
+  .front-winter-said {
+    position: absolute;
+    top: 4px;
+    left: 0;
+    width: max-content;
+    padding: 8px 13px 9px;
+    border-radius: 12px;
+    font-size: 0.875rem;
+    line-height: 1.3125rem;
+  }
+  .front-winter-said > * {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .front-winter-said b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- its words ---- */
+  .front-winter-words {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: calc(var(--front-side) - 14px);
+    height: var(--front-plot);
+    font-size: 0.875rem;
+    line-height: 1.0625rem;
+  }
+  .front-winter-words > span {
+    position: absolute;
+    left: 0;
+  }
+  .front-winter-words span span {
+    display: block;
+  }
+  .front-winter-words b {
+    display: block;
+    font-weight: 600;
+  }
+  .front-winter-words [data-at="top"] {
+    top: -0.5625rem;
+    color: var(--color-slate);
+  }
+  .front-winter-words [data-at="was"] {
+    bottom: calc(var(--now) * 100% + 2.125rem);
+  }
+  .front-winter-words [data-at="less"] {
+    bottom: calc(var(--now) * 100% + 0.9375rem);
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  .front-winter-words [data-at="now"] {
+    top: calc((1 - var(--now)) * 100% - 0.875rem);
+  }
+  .front-winter-words [data-at="now"] b {
+    font-family: var(--font-display);
+    font-size: 1.4375rem;
+    line-height: 1.75rem;
+    letter-spacing: -0.03em;
+  }
+  /* From one average down to the other. */
+  .front-winter-words::before {
+    content: "";
+    position: absolute;
+    left: -9px;
+    bottom: calc(var(--now) * 100% + 3px);
+    height: calc((var(--was) - var(--now)) * 100% - 4px);
+    border-left: 2px solid var(--color-ink);
+  }
+  .front-winter-words::after {
+    content: "";
+    position: absolute;
+    left: -12.5px;
+    bottom: calc(var(--now) * 100% + 3px);
+    border: solid transparent;
+    border-width: 8px 4.5px 0;
+    border-top-color: var(--color-ink);
+  }
+  .front-winter-days {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    height: 1.875rem;
+    margin-right: var(--front-side);
+    padding-top: 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--color-slate);
+  }
+  .front-winter-days i {
+    position: absolute;
+    top: 0;
+    height: 5px;
+    border-left: 1px solid var(--color-slate);
+  }
+
+  @container front-story (width < 18rem) {
+    .front-land,
+    .front-winter {
+      --front-side: 4.625rem;
+    }
+    .front-winter-days span:nth-of-type(2) {
+      display: none;
+    }
+  }
+  /* A narrow phone, or a wider one with large text: the averages' names stand over the graph, one under another. */
+  @container front-story (width < 16rem) {
+    .front-land,
+    .front-winter {
+      --front-side: 0px;
+      --front-plot: 240px;
+    }
+    .front-winter {
+      display: flex;
+      flex-direction: column;
+    }
+    .front-winter-words {
+      position: static;
+      order: -1;
+      width: auto;
+      height: auto;
+      padding-bottom: 28px;
+      line-height: 1.3;
+    }
+    .front-winter-words::before,
+    .front-winter-words::after,
+    .front-winter-words [data-at="less"] {
+      display: none;
+    }
+    .front-winter-words > span {
+      position: static;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 0.4em;
+    }
+    .front-winter-words [data-at="now"] span {
+      order: -1;
+    }
+  }
+  @container front-story (width >= 32rem) {
+    .front-land,
+    .front-winter {
+      --front-plot: 16.25rem;
+      --front-side: 7.875rem;
+    }
+    .front-winter-plot svg {
+      stroke-width: 4.6px;
+    }
+    .front-winter-plot .front-winter-stem {
+      stroke-width: 1.3px;
+    }
+    .front-winter-plot .front-winter-edge {
+      stroke-width: 6.4px;
+    }
+    .front-winter-words {
+      width: calc(var(--front-side) - 18px);
+      font-size: 0.9375rem;
+      line-height: 1.25rem;
+    }
+    .front-winter-words [data-at="top"] span,
+    .front-winter-words [data-at="was"] span {
+      white-space: nowrap;
+    }
+    .front-winter-words [data-at="now"] {
+      top: calc((1 - var(--now)) * 100% - 1rem);
+    }
+    .front-winter-words [data-at="now"] b {
+      font-size: 1.6875rem;
+      line-height: 2rem;
+    }
+    .front-winter-days {
+      font-size: 0.9375rem;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .front-winter-plot {
+      forced-color-adjust: none;
+      --color-surface: Canvas;
+      --color-ink: CanvasText;
+      --color-jade: CanvasText;
+      --front-many: GrayText;
+    }
+    .front-winter-week {
+      border: 2px solid Highlight;
+    }
+    .front-winter-said {
+      border: 1px solid CanvasText;
+      background: Canvas;
+      color: CanvasText;
+    }
+  }
+  @media print {
+    .front-winter-week,
+    .front-winter-day {
+      display: none;
+    }
+    .front-winter {
+      break-inside: avoid;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+  }
+}
