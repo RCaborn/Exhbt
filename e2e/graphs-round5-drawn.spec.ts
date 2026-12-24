@@ -2,6 +2,8 @@ import { test } from "@playwright/test";
 import { figure } from "../components/graphs/draw/figure";
 import { GRAPH_CSS } from "../components/graphs/draw/css";
 import { layout, type Checked, type Laid } from "../components/graphs/draw";
+import { shareCells } from "../components/graphs/draw/parts";
+import { Graph } from "../components/graphs/draw/scene";
 import { fill, guess } from "../components/graphs/draw/text";
 import { covered, faults, linesOf, smudged, type Word, wordsOf } from "./fixtures/graphs/cases/clear";
 import { LOOKS } from "./fixtures/graphs/cases/looks";
@@ -863,13 +865,25 @@ test("what the drawing shows for each kind of row", async () => {
       undated.slice(0, 5).join("\n     "),
     );
     is(`no date lies under the handle of an opened window (${windows})`, windows > 5 && !under.length, under.slice(0, 5).join("\n     "));
+    // Eighteen pixels across, and twenty-four on a wide page where twelve people or fewer in up to three rows are all there is.
+    const few = (s: number) => {
+      const g = roll("small shares", s)!,
+        c = shareCells(new Graph(g.recipe, g.data!));
+      return c.length <= 3 && Math.max(...c.map((q) => q.b)) <= 12;
+    };
+    let larger = 0;
     for (let s = 1; s <= 16; s++)
       for (const w of [320, 340, 640, 720]) {
         const L = at(roll("small shares", s)!, w);
+        if (few(s) && w >= 640) larger++;
         for (const q of L.svg.matchAll(/<circle class="gx-open"[^>]* r="([\d.]+)"/g))
-          if (Number(q[1]) > 9) thick.push(`shares ${s} at ${w}: a dot ${2 * Number(q[1])} wide`);
+          if (Number(q[1]) > (few(s) && w >= 640 ? 12 : 9)) thick.push(`shares ${s} at ${w}: a dot ${2 * Number(q[1])} wide`);
       }
-    is("a person's dot in a share is never a blob", !thick.length, [...new Set(thick)].slice(0, 5).join("\n     "));
+    is(
+      `a person's dot in a share is never a blob (${larger} drawings of a few people)`,
+      !thick.length && larger > 0,
+      [...new Set(thick)].slice(0, 5).join("\n     "),
+    );
   }
 
   /* ---------------- a gap, a jump and a name ---------------- */
