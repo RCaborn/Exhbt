@@ -44,9 +44,8 @@ const PONDS_SAID = "# Phosphorus in nine ponds\n\nI sampled nine ponds once a mo
   is("the plain label says what was measured, and never another thing's word", /^Phosphorus at each pond|^Phosphorus (?:for|in) each pond/.test(a.title) && !/cumecs/i.test(a.title), a.title);
   is("the limit the write-up names is drawn", a.html.every((h) => /0\.5 mg\/l/.test(h)), a.why);
   const [laptop, phone] = a.html.map(words);
-  is("wide enough, every pond has its name whole", ["P4 Quarry Lane bottom", "P9 Gravel pit far end", "P2 Church green east"].every((q) => laptop!.join(" ").includes(q)), laptop!.join(" / "));
-  // Round 5: a code stands for a name only when no full name fits. On a phone all nine fit on two rows each.
-  is("on a phone every pond still has its name whole", ["P4 Quarry Lane bottom", "P9 Gravel pit far end", "P2 Church green east"].every((q) => phone!.join(" ").includes(q)), phone!.join(" / "));
+  // Round 7, M8: past six lines a heap of names is no help. The pond the finding is about has its name whole at both widths, and the rest are counted beside their lines.
+  for (const [at, t] of [["wide enough", laptop!], ["on a phone", phone!]] as const) { const all = t.join(" "), named = [...PONDS.matchAll(/^(P\d) /gm)].filter((q) => new RegExp(`\\b${q[1]!}\\b`).test(all)).length, more = Number(/and (\d+) more/.exec(all)?.[1]); is(`${at}, the pond over the limit has its name whole`, all.includes("P3 School (north side)"), t.join(" / ")); is(`${at}, no more than six ponds are named, and the rest are counted`, named >= 1 && named <= 6 && named + more === 9, `${named} and ${more}`); }
 }
 {
   const m = await read("# Shirts\n\nI asked which size people wore.\n", "Name,Sex,Size,Age\nJo,m,s,14\nSam,f,m,15\nAli,m,l,15\nBea,f,s,16\nCal,m,m,14\n");

@@ -106,8 +106,11 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     const widest = s.phone ? Math.min(104, s.w * 0.3) : 170, bold = (k: number) => shade(k) !== "quiet" && !(behind && level1 && lines.length > 2);
     let tags: Tag[] = [], nameW = 0, limitName: string[] = [];
     if (endName) {
-      const whole = fitNames(lines.map((l) => l.name), widest, s), codes = codesOf(lines.map((l) => l.name)), rowsNeeded = lines.reduce((n, l) => n + whole.get(l.name)!.length, 0) * s.tag * LEAD + lines.filter((l) => endNumber(l)).length * big * 1.1, short1 = rowsNeeded > (s.tall ? s.tall - 120 : s.phone ? 440 : 420) && codes;
-      const name = (l: Ln) => (short1 && !leads.includes(l.k) && l.k !== second ? [codes.get(l.name)!] : whole.get(l.name)!); tags = lines.map((l) => { const n = endNumber(l), v = n ? undefined : small1(l), sum = n || v ? sumAt({ i: lastOf(l).i, k: l.k }, false)[0]?.text : undefined; return { name: name(l), n, ...(v ? { v } : {}), ...(sum ? { sum } : {}), y: 0, from: [0, 0] as Pt, sh: shade(l.k), k: l.k }; });
+      // More names than six beside the lines and nobody can tell which is whose: those the finding is about are named, or the highest and the lowest where it is about none, and the rest are counted where they end.
+      const ended1 = [...lines].sort((a, b) => lastOf(b).v - lastOf(a).v), told4 = lines.filter((l) => leads.includes(l.k) || l.k === second || l.k === front || l.k === notedLine || about.includes(l)), kept = lines.length <= NAMED ? lines : told4.length && told4.length <= NAMED ? told4 : [ended1[0]!, ended1.at(-1)!], rest = ended1.filter((l) => !kept.includes(l)), midst = rest[Math.floor(rest.length / 2)];
+      const whole = fitNames(kept.map((l) => l.name), widest, s), codes = codesOf(kept.map((l) => l.name)), rowsNeeded = kept.reduce((n, l) => n + whole.get(l.name)!.length, 0) * s.tag * LEAD + kept.filter((l) => endNumber(l)).length * big * 1.1, short1 = rowsNeeded > (s.tall ? s.tall - 120 : s.phone ? 440 : 420) && codes;
+      const name = (l: Ln) => (short1 && !leads.includes(l.k) && l.k !== second ? [codes.get(l.name)!] : whole.get(l.name)!); tags = kept.map((l) => { const n = endNumber(l), v = n ? undefined : small1(l), sum = n || v ? sumAt({ i: lastOf(l).i, k: l.k }, false)[0]?.text : undefined; return { name: name(l), n, ...(v ? { v } : {}), ...(sum ? { sum } : {}), y: 0, from: [0, 0] as Pt, sh: shade(l.k), k: l.k }; });
+      if (midst) tags.push({ name: [`and ${number(rest.length)} more`], y: 0, from: [0, 0], sh: shade(midst.k), k: midst.k });
       if (overall) { const j = meanAt.findIndex((q) => steps[q.j] === last), sum = j < 0 ? undefined : sumAt({ i: -1 - j, k: -1 }, true)[0]?.text; tags.push({ name: ["Average"], n: meanAt[j]?.t, ...(sum ? { sum } : {}), y: 0, from: [0, 0], sh: "strong", k: -1 }); }
       if (levels.length && g.limit()) limitName = fitRows(s, g.limit(), widest, "r", 3);
       nameW = Math.max(...tags.flatMap((t) => [...t.name.map((q) => s.m(q, s.tag, "b")), t.n ? s.m(t.n, big, "f") : 0, t.v ? s.m(t.v, s.tag, "b") : 0, t.sum ? s.m(t.sum, s.tag, "r") : 0]), ...limitName.map((t) => s.m(t, s.tag, "r")), col1 - 12) + 12;
@@ -351,6 +354,8 @@ function lapsed(at: ReturnType<typeof holes>["list"], words: string, word: strin
   return !l.length ? [] : l.length > 2 ? [`No ${word}s where a line is dashed`] : [`No ${word}s ${l.map((h) => `between ${h.from} and ${h.to}`).join(", or ")}`];
 }
 /** Every name's own code, "R1" of "R1 Spring head", when each has one and no two are the same. */
+/** Names beside the lines, at most. */
+export const NAMED = 6;
 const codesOf = (names: string[]): Map<string, string> | null => { const got = names.map((n) => /^(?:[A-Za-z]{1,3}[ -]?\d{1,3}[a-z]?|\d{1,3}[a-z]?)(?=[ ,:(-])/.exec(n)?.[0]); return got.every(Boolean) && new Set(got).size === got.length ? new Map(names.map((n, i) => [n, got[i]!])) : null; };
 /**
  * The names of the lines, each in as few rows of words as it takes. Names that share a part drop it when the

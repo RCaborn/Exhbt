@@ -63,6 +63,8 @@ export function ownEnds(words: string, V: readonly number[]): [number, number] |
   const b = a ? null : /(?:\bout of|\(\s?\/|\s\/)\s?(\d{1,3})(?=\s*(?:$|[),.;]|points?\b|marks?\b|stars?\b))/i.exec(words), [lo, hi] = a ? [Number(a[1]), Number(a[2])] : b ? [0, Number(b[1])] : [0, 0];
   return hi >= 4 && hi <= 100 && V.length > 0 && V.every((v) => v >= lo && v <= hi) ? [lo, hi] : null;
 }
+/** A share of people or things is out of a hundred: 83 of 100 and 58 of 100 are seen as the parts they are, with the rest of the line faint behind them. Small shares keep the room they need. */
+export const shareEnds = (words: string, unit: string | undefined, V: readonly number[]): [number, number] | null => (unit === "%" && /^(?:the )?(?:share|percentage|proportion)\b/i.test(words.trim()) && V.length > 0 && Math.max(...V) >= 50 && V.every((v) => v >= 0 && v <= 100) ? [0, 100] : null);
 /** Every whole step of a short scale, and the ends and a few between them of a long one. */
 export const endTicks = ([lo, hi]: [number, number]): Tick[] => (hi - lo <= 10 ? Array.from({ length: hi - lo + 1 }, (_, i) => ({ v: lo + i, text: String(lo + i) })) : ticks(lo, hi, 5));
 

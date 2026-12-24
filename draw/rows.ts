@@ -4,7 +4,7 @@ import { behindOf, tallOf, r1 } from "./marks";
 import type { Box } from "./place";
 import { inOrder, inTitle, stepsOf, whenOf } from "./order";
 import { footAxis, tickSize } from "./plane";
-import { endTicks, mean, nice, ownEnds, scale, ticks, type Scale } from "./scale";
+import { endTicks, mean, nice, ownEnds, shareEnds, scale, ticks, type Scale } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade } from "./scene";
 import { match } from "./slice";
 import type { Both } from "./tells";
@@ -140,7 +140,7 @@ export function names(s: Scene, g: Graph) {
   // "45% less than the old one" beside two rows, or beside the one picked out of many: the title's own number stands under the one it is told of.
   const textOf = (i: number) => g.print(yn, i, bare && !(large.has(i) && !s.mute && brief(c.unit))), full = rows.filter((i) => V[i] !== null), held = full.filter((i) => hot.has(i)), both = full.length === 2 ? [full] : held.length === 2 ? [held] : held.length === 1 ? full.filter((i) => i !== held[0]).map((i) => [i, held[0]!]) : [], whens = full.length === 2 ? whenOf(full.map(called)) : null;
   const sums = g.worked(yn, both.map(([a, b]): Both => ({ a: V[a!]!, b: V[b!]!, ta: textOf(a!), tb: textOf(b!), ...(whens || full.length > 2 && held.length === 1 ? {} : { either: true }), ...(hot.has(a!) === hot.has(b!) ? {} : { hot: hot.has(b!) ? "b" as const : "a" as const }), ...(full.length > 2 ? { which: true } : {}) })), line ? [line] : []), foot = (i: number) => { const q = sums.find((q) => both[q.pair]![q.at === "a" ? 0 : 1] === i); return q ? { foot: q.text } : {}; };
-  const shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), own = sign > 0 ? ownEnds(axis, [...V.filter((v): v is number => v !== null), ...limits, ...mids.map((q) => q.value)]) : null, F = sheet(s, rows.map((i, at): Row => {
+  const shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), on0 = [...V.filter((v): v is number => v !== null), ...limits, ...mids.map((q) => q.value)], own = sign > 0 ? ownEnds(axis, on0) ?? shareEnds(axis, c.unit, on0) : null, F = sheet(s, rows.map((i, at): Row => {
     if (V[i] === null) return { name: shown[at]!, strong: hot.has(i), dots: [], blank: `No ${missing(c.unit, axis)}` };
     const big = large.has(i); return { name: shown[at]!, strong: hot.has(i), dots: [{ v: V[i]!, side: V[i]! < 0 ? -1 : 1, label: { text: textOf(i), size: big ? BIG(s) : s.tag, weight: big ? "f" : hot.has(i) ? "b" : "r", ...foot(i) } }], ...(i === on && words ? { note: { text: lighter(words, g.print(yn, i, true)), v: V[i]! } } : {}) };
   }), { axis, limits: limits.length ? limits : mids.map((q) => q.value * sign), limit: line, loose: /^(?:number|share|total|count)\b/i.test(yn) || LEVEL.test(g.words(r.title)) ? 1 : 0.75, ...(own ? { span: own, reach: 4 } : {}) });
