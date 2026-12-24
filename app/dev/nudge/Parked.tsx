@@ -13,7 +13,7 @@ function untold(here: Promise<unknown>) {
 
 const Words = ({ page }: { page: Promise<string> | null }) => <p data-words>{page ? use(page) : "The old page"}</p>;
 
-/** Each button asks for the new page, as a link does. It is ready soon after the press, with an answer from the server, or after Nudge's last look. */
+/** Each button asks for the new page, as a link does. It is ready soon after the press, with an answer from the server that has been read, as Next reads every one, or after Nudge's last look. */
 export function Parked() {
   const [page, setPage] = useState<Promise<string> | null>(null);
   const ask = (here: Promise<unknown>) => startTransition(() => setPage(untold(here)));
@@ -24,7 +24,7 @@ export function Parked() {
       <button type="button" onClick={() => ask(after(30))}>
         At once
       </button>{" "}
-      <button type="button" onClick={() => ask(fetch("/api/health?only=editor").then(() => after(30)))}>
+      <button type="button" onClick={() => ask(fetch("/api/health?only=editor").then((r) => r.text()).then(() => after(30)))}>
         With an answer
       </button>{" "}
       <button type="button" onClick={() => ask(after(4500))}>
