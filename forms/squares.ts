@@ -1,4 +1,4 @@
-import { answers, beside, cap, dots, fine, fitRows, inside, list, low, median, nice, number, plural, r1, say, set, span, titleOf, under, word, EDGE, LEAD } from "./kit";
+import { answers, cap, fine, fitRows, inside, list, low, number, plural, r1, say, set, titleOf, under, word } from "./kit";
 import type { Line } from "../draw/scene";
 import type { Form, Graph, Mark, Scene, Shade, Vouched } from "./types";
 
@@ -34,12 +34,12 @@ export const lead = (g: Graph): string[] => set(g, "about", [] as string[]).filt
 
 /* ---------------- how a square is filled ---------------- */
 
-export type Fill = { how: "dots"; step: number; across: number; down: number } | { how: "lines"; /** Where each fifth of the places ends. */ ends: number[] } | { how: "size"; from: number; most: number };
+export type Fill = { how: "dots"; step: number; /** The most dots in any square. */ most: number } | { how: "lines"; /** Where each fifth of the places ends. */ ends: number[] } | { how: "size"; from: number; most: number };
 const PHONE = 340, wide = (g: Graph) => set(g, "w", 8), tall = (g: Graph) => set(g, "h", 8);
 const gapAt = (cell: number) => (cell >= 60 ? 7 : cell >= 34 ? 4 : cell >= 22 ? 3 : 2);
 /** How wide and how tall a square is where the map has so much room. */
 function cellAt(g: Graph, w: number, h: number, phone: boolean): { cw: number; ch: number; gap: number } {
-  const W = wide(g), H = tall(g), gap = gapAt(w / W), cw = Math.min((w - gap * (W - 1)) / W, phone ? 62 : 98), ch = Math.min(cw * (cw >= 58 ? 0.86 : cw >= 30 ? 1.12 : 1), (h - gap * (H - 1)) / H); return { cw: Math.min(cw, ch * 1.24), ch, gap };
+  const W = wide(g), H = tall(g), gap = gapAt(w / W), cw = Math.min((w - gap * (W - 1)) / W, phone ? 62 : 98), ch = Math.min(cw * (cw >= 70 ? 0.86 : cw >= 58 ? 1 : cw >= 30 ? 1.12 : 1), (h - gap * (H - 1)) / H); return { cw: Math.min(cw, ch * 1.24), ch, gap };
 }
 const NICE = [1, 2, 5];
 /** The same for every width, since one line of words tells them all what a mark is: it is settled by the phone, which has the least room. */
@@ -48,49 +48,59 @@ export const fillOf = once((g: Graph): Fill => {
   if (cw < 15) return { how: "size", from: lo > 0 && hi < lo * 1.8 ? lo - (hi - lo) * 0.08 : 0, most: hi };
   if (lo < 0 || hi < lo * 1.6) { const by = [...vs].sort((a, b) => a - b); return { how: "lines", ends: [1, 2, 3, 4].map((k) => by[Math.min(by.length - 1, Math.ceil((k * by.length) / 5) - 1)]!) }; }
   const across = Math.max(3, Math.min(7, Math.round((cw - 5) / 4.7))), down = Math.max(3, Math.min(6, Math.floor((ch - 5) / 4.7))), room = across * down, whole = !per(g) && (g.col("v")?.dp ?? 0) === 0; let step = 1;
-  for (let e = -4; e < 12; e++) { const s = NICE.map((k) => k * 10 ** e).find((k) => Math.round(hi / k) <= room && (!whole && (!per(g) || hi < 6) || k >= 1)); if (s) { step = s; break; } } return { how: "dots", step, across, down: Math.max(3, Math.ceil(Math.round(hi / step) / across)) };
+  for (let e = -4; e < 12; e++) { const s = NICE.map((k) => k * 10 ** e).find((k) => Math.round(hi / k) <= room && (!whole && (!per(g) || hi < 6) || k >= 1)); if (s) { step = s; break; } } return { how: "dots", step, most: Math.max(6, Math.round(hi / step)) };
 });
 const count = (f: Fill & { how: "dots" | "lines" }, v: number) => (f.how === "dots" ? Math.max(0, Math.round(v / f.step)) : 1 + f.ends.filter((e) => v > e).length);
 
 /** The marks of one square, over its foot. */
-function fillSquare(s: Scene, f: Fill, q: Known, hi: number, b: { x: number; y: number; w: number; h: number }, into: { dots: [number, number][]; lines: string[]; sized: [number, number, number][] }): void {
-  const pad = b.w >= 58 ? 9 : b.w >= 30 ? 4.5 : 2.6;
+function fillSquare(f: Fill, q: Known, hi: number, b: { x: number; y: number; w: number; h: number }, head: number, into: { dots: [number, number][]; lines: string[]; sized: [number, number, number][] }): void {
+  const pad = padOf(b.w);
   if (f.how === "size") { const k = f.from ? 0.28 + 0.72 * ((q.v - f.from) / Math.max(1e-9, hi - f.from)) : Math.sqrt(Math.max(0, q.v) / hi); into.sized.push([b.x + b.w / 2, b.y + b.h / 2, Math.max(0.8, (Math.min(b.w, b.h) / 2 - 0.4) * k)]); return; }
-  if (f.how === "lines") { const n = count(f, q.v), room = b.h - pad * 2 - (b.w >= 58 ? 19 : 0), step = Math.min(6.4, room / 5); let d = ""; for (let k = 0; k < n; k++) d += `M${r1(b.x + pad)} ${r1(b.y + b.h - pad - k * step - 0.5)}H${r1(b.x + b.w - pad)}`; into.lines.push(d); return; }
-  const step = pitch(f, b, pad), r = step * 0.36; for (let k = 0, n = count(f, q.v); k < n; k++) into.dots.push([b.x + pad + r + (k % f.across) * step, b.y + b.h - pad - r - Math.floor(k / f.across) * step]);
+  if (f.how === "lines") { const n = count(f, q.v), step = Math.min(7, (b.h - pad * 2 - head) / 4.6); let d = ""; for (let k = 0; k < n; k++) d += `M${r1(b.x + pad)} ${r1(b.y + b.h - pad - k * step - 0.5)}H${r1(b.x + b.w - pad)}`; into.lines.push(d); return; }
+  const { across, step } = laid(f, b, head), r = step * 0.37; for (let k = 0, n = count(f, q.v); k < n; k++) into.dots.push([b.x + pad + r + (k % across) * step, b.y + b.h - pad - r - Math.floor(k / across) * step]);
 }
-const pitch = (f: Fill & { how: "dots" }, b: { w: number; h: number }, pad: number) => Math.min(9.4, (b.w - pad * 2) / (f.across - 0.28), (b.h - pad * 2 - (b.w >= 58 ? 17 : 0)) / (f.down - 0.28));
+const padOf = (w: number) => (w >= 58 ? 9 : w >= 30 ? 4.5 : 2.6);
+/** Dots as large as the fullest square has room for, in rows of five or ten where that costs little, since those can be counted at a glance. */
+function laid(f: Fill & { how: "dots" }, b: { w: number; h: number }, head: number): { across: number; step: number } {
+  const pad = padOf(b.w), at = (n: number) => Math.min(13, (b.w - pad * 2) / (n - 0.26), (b.h - pad * 2 - head) / (Math.ceil(f.most / n) - 0.26)), best = Array.from({ length: Math.min(24, f.most) }, (_, k) => k + 1).reduce((a, n) => (at(n) > at(a) + 0.01 ? n : a), 1), fair = [5, 10].find((n) => n <= f.most && at(n) >= at(best) * 0.86) ?? best; return { across: fair, step: at(fair) };
+}
 
 /* ---------------- the finding's own numbers ---------------- */
 
 type Item = { big: string; text: string; shade: "strong" | "soft" | "ring" };
 /** What stands beside the map in large figures: what the groups the title compares come to, or the place it names and the one at the other end. */
 export const finding = once((g: Graph): { over: string; items: Item[]; places: number[] } => {
-  const K = known(g), G = groupsOf(g), L = lead(g), hot = named(g), over = cap(measured(g)), picked = K.filter((q) => hot.includes(q.i));
+  const K = known(g), G = groupsOf(g), L = lead(g), hot = named(g), over = `${cap(measured(g))}${set(g, "when", "") ? `, ${set(g, "when", "")}` : ""}`, picked = K.filter((q) => hot.includes(q.i));
   if (L.length) {
     const rest = G.filter((n) => !L.includes(n)), of = (n: string) => K.filter((q) => q.group === n), items: Item[] = L.slice(0, 2).map((n) => ({ big: told(g, together(g, of(n))), text: inside(n), shade: "strong" }));
     if (rest.length === 1) items.push({ big: told(g, together(g, of(rest[0]!))), text: inside(rest[0]!), shade: "soft" }); else if (rest.length && L.length < 2) items.push({ big: told(g, together(g, K.filter((q) => q.group && !L.includes(q.group)))), text: "everywhere else", shade: "soft" });
     // A place the title or the answer picks out inside it all: a square of its own, and its number with the rest.
     if (items.length < 3 && picked.length) items.push({ big: told(g, picked[0]!.v), text: picked[0]!.name, shade: "ring" }); return { over, items, places: picked.slice(0, 1).map((q) => q.i) };
   }
+  const n = few(g), share = n ? shareOf(g, n) : null; if (n) { const T = topOnes(g, n); return { over, items: [{ big: share === null ? told(g, together(g, T)) : `${number(share, 0)}%`, text: share === null ? `average of the dark ${many1(g)}` : `in the dark ${many1(g)}`, shade: "strong" }, { big: told(g, T[0]!.v), text: T[0]!.name, shade: "strong" }], places: T.map((q) => q.i) }; }
   const by = [...K].sort((a, b) => b.v - a.v), top = by[0]!, foot = by.at(-1)!, one = picked.length ? picked.slice(0, 2) : [fewest(titleOf(g)) ? foot : top], items: Item[] = one.map((q) => ({ big: told(g, q.v), text: q.name, shade: "strong" })), other = one.length > 1 ? null : one[0]!.i === top.i ? foot : top; if (other) items.push({ big: told(g, other.v), text: other.name, shade: "soft" });
   return { over, items, places: [...one, ...(other ? [other] : [])].map((q) => q.i) };
 });
+/** "Three boroughs", "a handful of boroughs": how many places a title that names none of them speaks of, all at the top. */
+export const few = once((g: Graph): number => { const t = titleOf(g).toLowerCase(), m = new RegExp(`\\b(two|three|four|five|six|seven|eight|nine|ten|\\d{1,2}|(?:a )?few|(?:a )?handful of)\\s+(?:[a-z-]+\\s+)?(?:${many1(g)}|places|areas)\\b`).exec(t)?.[1]; if (!m || lead(g).length || named(g).length || fewest(t)) return 0; const n = /few/.test(m) ? 3 : /handful/.test(m) ? 5 : Number(m) || ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(m) + 2; return n < known(g).length / 2 ? n : 0; });
+const topOnes = (g: Graph, n: number): Known[] => [...known(g)].sort((a, b) => b.v - a.v).slice(0, n);
+/** The share of everything counted that is in the so many places with the most. Null where the numbers don't add up to anything. */
+const shareOf = (g: Graph, n: number): number | null => { const k = per(g); if (!k && !set(g, "adds", false)) return null; const of = (q: Known) => (k ? q.n! : q.v), all = known(g).reduce((a, q) => a + of(q), 0); return all ? (topOnes(g, n).reduce((a, q) => a + of(q), 0) / all) * 100 : null; };
 export const fewest = (t: string): boolean => /\b(?:fewest|lowest|least|smallest|worst off|shortest|bottom)\b/i.test(t) && !/\b(?:most|highest|largest|top|longest)\b/i.test(t);
 /** "Fountains mapped" is fountains, once it is said of so many people. */
 const thing = (g: Graph): string => { const n = g.name(per(g) ? "n" : "v"), m = /^(?:number of |no\.? of |total )?([a-z][a-z -]*s) (?:mapped|counted|recorded|reported|found|seen|open|built|registered)$|^(?:number of |no\.? of |total )([a-z][a-z -]*s)$/i.exec(n); return m ? cap(m[1] ?? m[2]!) : n; };
 /** "Fountains for every 100,000 people": what a square's number is. */
 export const measured = (g: Graph): string => { const k = per(g), n = thing(g); return k ? `${n} for every ${k === 1 ? "person" : `${number(k)} people`}` : n; };
 /** Which squares are dark: the groups the title is about, or the places it names, or the one at the end it speaks of. */
-export const darkOnes = once((g: Graph): Set<number> => { const L = lead(g); return new Set(L.length ? known(g).filter((q) => L.includes(q.group)).map((q) => q.i) : finding(g).places.slice(0, Math.max(1, named(g).length))); });
+export const darkOnes = once((g: Graph): Set<number> => { const L = lead(g); return new Set(L.length ? known(g).filter((q) => L.includes(q.group)).map((q) => q.i) : finding(g).places.slice(0, few(g) || Math.max(1, named(g).length))); });
 
 /* ---------------- drawing ---------------- */
 
 type Plan = { x: number; y: number; cw: number; ch: number; gap: number };
 const box = (p: Plan, q: Sq) => ({ x: p.x + q.x * (p.cw + p.gap), y: p.y + q.y * (p.ch + p.gap), w: p.cw, h: p.ch });
 /** The line round a set of squares, in the middle of the gaps between them, so that what lies together has one border. */
-function border(p: Plan, Q: readonly Sq[], air = p.gap / 2): string {
-  const on = new Set(Q.map((q) => `${q.x},${q.y}`)), X = (k: number) => r1(p.x + k * (p.cw + p.gap) - p.gap / 2), Y = (k: number) => r1(p.y + k * (p.ch + p.gap) - p.gap / 2), has = (x: number, y: number) => on.has(`${x},${y}`); void air;
+function border(p: Plan, Q: readonly Sq[]): string {
+  const on = new Set(Q.map((q) => `${q.x},${q.y}`)), X = (k: number) => r1(p.x + k * (p.cw + p.gap) - p.gap / 2), Y = (k: number) => r1(p.y + k * (p.ch + p.gap) - p.gap / 2), has = (x: number, y: number) => on.has(`${x},${y}`);
   // Edges side by side are joined into one stretch, so that the line has no breaks where two squares meet.
   let d = ""; const xs = Q.map((q) => q.x), ys = Q.map((q) => q.y); if (!Q.length) return d;
   for (let y = Math.min(...ys); y <= Math.max(...ys) + 1; y++) for (let x = Math.min(...xs), from = -1; x <= Math.max(...xs) + 1; x++) { const edge = has(x, y) !== has(x, y - 1); if (edge && from < 0) from = x; if (!edge && from >= 0) { d += `M${X(from)} ${Y(y)}H${X(x)}`; from = -1; } }
@@ -99,24 +109,28 @@ function border(p: Plan, Q: readonly Sq[], air = p.gap / 2): string {
 }
 /** The squares, their marks and the dark ones' border. Gives back where each can be pressed. */
 function paint(s: Scene, g: Graph, p: Plan, bare: boolean): Mark[] {
-  const Q = squares(g), K = known(g), f = fillOf(g), hot = darkOnes(g), L = lead(g), hi = Math.max(...K.map((q) => q.v)), ring = named(g), rx = p.cw >= 58 ? 7 : p.cw >= 30 ? 4 : 2, over = s.phone ? 620 : 700; void over;
+  const z = bare ? 0 : nameSize(s, g, p), head = z ? z + 6 : 0;
+  const Q = squares(g), K = known(g), f = fillOf(g), hot = darkOnes(g), L = lead(g), hi = Math.max(...K.map((q) => q.v)), ring = named(g), rx = p.cw >= 58 ? 7 : p.cw >= 30 ? 4 : 2;
   for (const q of Q) { const b = box(p, q); s.add("ground", `<rect class="gx-l gx-grid gx-under" x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${rx}"/>`); if (q.gone) fine(s, "ground", "quiet", q.gone === "left out" ? `M${r1(b.x + b.w * 0.2)} ${r1(b.y + b.h * 0.86)}L${r1(b.x + b.w * 0.8)} ${r1(b.y + b.h * (p.cw >= 58 ? 0.42 : 0.14))}` : "", 1); }
-  for (const shade of ["soft", "strong"] as const) { const into = { dots: [] as [number, number][], lines: [] as string[], sized: [] as [number, number, number][] }, layer = shade === "strong" ? "finding" as const : "marks" as const, first = K.find(() => true)!; for (const q of K) if (hot.has(q.i) === (shade === "strong")) fillSquare(s, f, q, hi, box(p, q), into);
-    if (into.dots.length && f.how === "dots") { const b = box(p, first), pad = b.w >= 58 ? 9 : b.w >= 30 ? 4.5 : 2.6; s.marks(layer, shade, into.dots, pitch(f, b, pad) * 0.36); } if (into.lines.length) fine(s, layer, shade, into.lines.join(""), p.cw >= 58 ? 2 : 1.4);
+  for (const shade of ["soft", "strong"] as const) { const into = { dots: [] as [number, number][], lines: [] as string[], sized: [] as [number, number, number][] }, layer = shade === "strong" ? "finding" as const : "marks" as const, first = K.find(() => true)!; for (const q of K) if (hot.has(q.i) === (shade === "strong")) fillSquare(f, q, hi, box(p, q), head, into);
+    if (into.dots.length && f.how === "dots") { s.marks(layer, shade, into.dots, laid(f, box(p, first), head).step * 0.37); } if (into.lines.length) fine(s, layer, shade, into.lines.join(""), p.cw >= 58 ? 2 : 1.4);
     const steps = new Map<number, [number, number][]>(); for (const [x, y, r] of into.sized) { const k = Math.round(r * 2) / 2 || 0.8; steps.set(k, [...(steps.get(k) ?? []), [x, y]]); } for (const [r, at] of steps) s.marks(layer, shade, at, r); }
   // One border round the group the title is about; a square of its own round each place it names.
   if (L.length) s.line("finding", border(p, Q.filter((q) => L.includes(q.group))), "gx-run gx-s-strong"); if (!bare || !L.length) for (const q of K.filter((k) => (L.length ? ring.slice(0, 1).includes(k.i) : hot.has(k.i)))) { const b = box(p, q), e = p.gap >= 6 ? 1 : 0.5; s.add("finding", `<rect class="gx-ring" x="${r1(b.x - e)}" y="${r1(b.y - e)}" width="${r1(b.w + 2 * e)}" height="${r1(b.h + 2 * e)}" rx="${rx + e}"/>`); }
   return K.map((q) => { const b = box(p, q); return { x: b.x + b.w / 2, y: b.y + b.h * (p.cw >= 58 ? 0.72 : 0.5), k: q.i, shade: hot.has(q.i) ? "strong" as const : "soft" as const }; });
 }
 /** The names in the squares, all of one size: whole, or short, or none when they would be too small to read. */
+const boldly = (g: Graph, q: Sq) => named(g)[0] === q.i || darkOnes(g).has(q.i) && !lead(g).length;
+const nameOf = (s: Scene, g: Graph, p: Plan, q: Sq) => (set(g, "coded", false) ? q.short : s.m(q.name, 13, boldly(g, q) ? "b" : "r") <= p.cw - 14 ? q.name : q.short);
+function nameSize(s: Scene, g: Graph, p: Plan): number { if (p.cw < 44) return 0; const z = Math.floor(Math.min(13, ...squares(g).map((q) => (13 * (p.cw - 14)) / s.m(nameOf(s, g, p, q), 13, boldly(g, q) ? "b" : "r"))) * 2) / 2; return z < 9.5 ? 0 : z; }
 function names(s: Scene, g: Graph, p: Plan): void {
-  if (p.cw < 44) return; const Q = squares(g), max = p.cw - 14, hot = darkOnes(g), ring = named(g), bold = (q: Sq) => ring[0] === q.i || hot.has(q.i) && !lead(g).length, whole = (q: Sq) => (set(g, "coded", false) ? q.short : s.m(q.name, 13, bold(q) ? "b" : "r") <= max ? q.name : q.short), fits = Math.min(13, ...Q.map((q) => (13 * max) / s.m(whole(q), 13, bold(q) ? "b" : "r"))), z = Math.floor(fits * 2) / 2; if (z < 9.5) return;
-  for (const q of Q) { const b = box(p, q), on = hot.has(q.i); s.write(on ? "finding" : "groups", [{ text: whole(q), size: z, tick: true, weight: bold(q) ? "b" : "r", ...(on ? {} : { tone: "muted" as const }) }], b.x + 7, b.y + 5, "start"); }
+  const z = nameSize(s, g, p), hot = darkOnes(g); if (z) for (const q of squares(g)) { const b = box(p, q), on = hot.has(q.i); s.write(on ? "finding" : "groups", [{ text: nameOf(s, g, p, q), size: z, tick: true, weight: boldly(g, q) ? "b" : "r", ...(on ? {} : { tone: "muted" as const }) }], b.x + 7, b.y + 5, "start"); }
 }
 
 export function drawSquares(s: Scene, form: Form, g: Graph): void {
   const F = finding(g), z = s.tag, big = s.phone ? 21 : 25, W = wide(g), H = tall(g), most = s.phone ? s.w - 4 : Math.min(s.w, 330), over: Line[] = fitRows(s, F.over, most, "r", 3).map((text) => ({ text }));
-  const lines = F.items.map((it): Line[] => { const strong = it.shade !== "soft"; return [{ text: it.big, size: big, weight: "f", ...(strong ? {} : { tone: "muted" as const }) }, ...fitRows(s, it.text, Math.max(76, (most - 26 * (F.items.length - 1)) / F.items.length), strong ? "b" : "r", 3).map((text) => ({ text, weight: strong ? "b" as const : "r" as const, ...(strong ? {} : { tone: "muted" as const }) }))]; });
+  const roomy = F.items.reduce((a, it) => a + Math.max(s.m(it.text, z, "b"), s.m(it.big, big, "f")) + 26, F.items.some((it) => it.shade === "ring") ? 19 : 0) - 26 <= most;
+  const lines = F.items.map((it): Line[] => { const strong = it.shade !== "soft"; return [{ text: it.big, size: big, weight: "f", ...(strong ? {} : { tone: "muted" as const }) }, ...fitRows(s, it.text, roomy ? most : Math.max(76, (most - 26 * (F.items.length - 1)) / F.items.length), strong ? "b" : "r", 3).map((text) => ({ text, weight: strong ? "b" as const : "r" as const, ...(strong ? {} : { tone: "muted" as const }) }))]; });
   const itemW = lines.map((l) => s.size(l).w), rowW = itemW.reduce((a, b) => a + b, 0) + 26 * (F.items.length - 1) + (F.items.some((it) => it.shade === "ring") ? 19 : 0), overH = s.size(over).h, blockW = Math.max(rowW, s.size(over).w), blockH = overH + 6 + Math.max(...lines.map((l) => s.size(l).h));
   const c = cellAt(g, s.w, s.phone ? 600 : 640, s.phone), mapW = W * (c.cw + c.gap) - c.gap, mapH = H * (c.ch + c.gap) - c.gap, Q = squares(g), taken = new Set(Q.map((q) => `${q.x},${q.y}`));
   // The numbers stand in the sea: at the foot of the map, right or left, where no square is, or beside a narrow map, or else under it.
@@ -132,10 +146,12 @@ export function tileSquares(s: Scene, form: Form, g: Graph): void {
   const H = s.tall ?? s.w * 0.75, W = wide(g), n = tall(g), gap = 2, cell = Math.min((s.w - 4 - gap * (W - 1)) / W, (H - 4 - gap * (n - 1)) / n), cw = Math.min((s.w - 4 - gap * (W - 1)) / W, cell * 1.25), w = W * (cw + gap) - gap, h = n * (cell + gap) - gap; s.h = H;
   answers(s, form, g, paint(s, g, { x: (s.w - w) / 2, y: (H - h) / 2, cw, ch: cell, gap }, true), [...darkOnes(g)]);
 }
+/** "The City of London" in a sentence. */
+const the = (n: string) => (/^(?:City of London|District of|Isles? of (?!Anglesey)|Vale of|United |Netherlands|Philippines|Bahamas|Maldives|Gambia|Marshall|Solomon|Comoros|Seychelles|Scottish Borders|Western Isles|(?:Central African|Czech|Dominican) Republic|North |South |East |West |Vatican)/.test(n) && !/^(?:North|South|East|West) (?!East$|West$|Midlands$)/.test(n) ? `the ${n}` : n);
 /** What the map leaves out, said in view. */
 export function gaps(g: Graph): string[] {
   const Q = squares(g), out = Q.filter((q) => q.gone === "left out").map((q) => q.name), none = Q.filter((q) => q.gone === "no figure").map((q) => q.name), many = String(g.r.names.rows ?? "places");
-  return [...(out.length ? [`${list(out.slice(0, 3))}${out.length > 3 ? ` and ${out.length - 3} more` : ""} left out.`] : []), ...(none.length ? [none.length <= 3 ? `No figure for ${list(none)}.` : `${number(none.length)} empty ${many} have no figure.`] : [])];
+  return [...(out.length ? [`${cap(list(out.slice(0, 3).map(the)))}${out.length > 3 ? ` and ${out.length - 3} more` : ""} ${out.length === 1 ? "is" : "are"} left out.`] : []), ...(none.length ? [none.length === 1 || none.length < 4 && list(none).length < 24 ? `No figure for ${list(none.map(the))}.` : `${number(none.length)} empty ${many} have no figure.`] : [])];
 }
 
 /* ---------------- in words ---------------- */
@@ -143,9 +159,9 @@ export function gaps(g: Graph): string[] {
 const one1 = (g: Graph) => String(g.r.names.row ?? "place"), many1 = (g: Graph) => String(g.r.names.rows ?? "places");
 /** "One dot is one fountain" where the measure is a plain plural, and otherwise the number a dot stands for. */
 export function countSquares(g: Graph, brief: boolean): string {
-  const f = fillOf(g), k = per(g), n = thing(g), plain1 = /^[a-z][a-z -]*[^s]s$/i.test(n) && !unitOf(g), every = k ? (k === 1 ? " a person" : ` ${brief ? "per" : "for every"} ${number(k)} people`) : "", each = brief ? `Squares are ${many1(g)}.` : `Each square is ${/^[aeiou]/i.test(one1(g)) ? "an" : "a"} ${one1(g)}.`;
-  if (f.how === "size") return `${each} A larger dot is ${more(g)}.`; if (f.how === "lines") return brief ? "One line is the lowest fifth, five the highest." : `${each} One line is the lowest fifth for ${low(measured(g))}, five the highest.`;
-  const dot = plain1 ? (f.step === 1 ? `one ${singular(low(n))}` : `${number(f.step, dps(f.step))} ${low(n)}`) : say(f.step, dps(f.step), unitOf(g)); return `${each} ${brief ? "A" : "One"} dot is ${dot}${every}${k > 1 && !brief ? " who live there" : ""}.`;
+  const f = fillOf(g), k = per(g), n = thing(g), plain1 = /^[a-z][a-z -]*[^s]s$|^[a-z]+[^s]s (?:with|in|on|at|built|per|who|that) /i.test(n) && !unitOf(g) && !(f.how === "dots" && f.step === 1 && / /.test(n) && !/s$/.test(n)), every = k ? (k === 1 ? " a person" : ` ${brief ? "per" : "for every"} ${number(k)} people`) : "", each = brief ? `Squares are ${many1(g)}.` : `Each square is ${/^[aeiou]/i.test(one1(g)) ? "an" : "a"} ${one1(g)}.`;
+  if (f.how === "size") return brief ? `${each} Larger dots are higher figures.` : `${each} A larger dot is ${more(g)}.`; if (f.how === "lines") return brief ? "One line is the lowest fifth, five the highest." : `${each} One line is the lowest fifth for ${low(measured(g))}, five the highest.`;
+  const dot = plain1 ? (f.step === 1 ? `one ${singular(low(n))}` : `${number(f.step, dps(f.step))} ${low(n)}`) : say(f.step, dps(f.step), unitOf(g)); return `${each} ${brief ? "A" : "One"} dot ${plain1 || unitOf(g) ? "is" : "stands for"} ${dot}${every}${k > 1 && !brief ? " who live there" : ""}.`;
 }
 const dps = (v: number) => (v >= 1 ? 0 : Math.ceil(-Math.log10(v))), singular = (t: string) => { const w = t.replace(/ies$/, "y").replace(/(?<=ch|sh|x|ss)es$/, "").replace(/s$/, ""); return plural(w, 2) === t ? w : t.replace(/s$/, ""); };
 /** Code's own title about the place at one end: what it had most of, with its number. */
@@ -160,6 +176,7 @@ export function factsSquares(g: Graph): Vouched[] {
   if (L.length === 1 && G.length > 2) out.push({ key: "rest", value: together(g, K.filter((q) => q.group && q.group !== L[0])), dp, unit, says: `${what} everywhere else, the rest, elsewhere` });
   if (G.length > 1 && G.length < 13) for (const a of L.length ? L : G) for (const b of G) if (a !== b && come.get(b)! > 0 && come.get(a)! > 0) { const x = come.get(a)! / come.get(b)!; out.push({ key: `times:${a}/${b}`, value: x, dp: 2, says: `times as many as ${a} ${b}` }, { key: `more:${a}/${b}`, value: Math.abs(come.get(a)! - come.get(b)!), dp, unit, says: `${x > 1 ? "more higher above" : "fewer lower below"} than gap difference ${a} ${b}` }, { key: `percent:${a}/${b}`, value: Math.abs(x - 1) * 100, dp: 0, unit: "%", says: `${x > 1 ? "more higher" : "fewer lower less"} than ${a} ${b}` }); }
   order.forEach((q) => out.push({ key: `at:${q.name}`, value: q.v, dp, unit, says: `${what} ${q.name}${q.i === by[0]!.i ? " most highest top" : q.i === by.at(-1)!.i ? " fewest lowest least" : ""}` }));
+  if (shareOf(g, 1) !== null) for (let n = 2; n <= Math.min(10, K.length / 2); n++) out.push({ key: `top:${n}`, value: shareOf(g, n)!, dp: 0, unit: "%", says: `of all in the ${n} ${many} with the most together` });
   if (by.length > 1 && by.at(-1)!.v > 0) out.push({ key: "span", value: by[0]!.v / by.at(-1)!.v, dp: 1, says: `times as many most fewest highest lowest ${by[0]!.name} ${by.at(-1)!.name}` });
   if (k) order.forEach((q) => out.push({ key: `n:${q.name}`, value: q.n!, dp: 0, says: `${low(g.name("n"))} counted in ${q.name}` }, { key: `people:${q.name}`, value: q.people!, dp: 0, says: `people residents population live in ${q.name}` })); if (k || set(g, "adds", false)) out.push({ key: "sum", value: squares(g).reduce((a, q) => a + (k ? (q.v === null ? 0 : q.n!) : q.v ?? 0), 0), dp: k ? 0 : dp, unit, says: `${low(g.name(k ? "n" : "v"))} in all altogether total` });
   const all = together(g, K); out.push({ key: "all", value: all, dp, unit, says: `${what} average overall whole ${set(g, "of", "")}` }, { key: "over", value: K.filter((q) => q.v > all).length, dp: 0, of: K.length, says: `${many} above over higher than average` }, { key: "places", value: K.length, dp: 0, says: `${many} in all every` }); if (k) out.push({ key: "per", value: k, dp: 0, says: "for every people residents per" });
@@ -175,4 +192,3 @@ export function tableSquares(g: Graph): { heads: string[]; rows: string[][] } {
 export function pressSquares(g: Graph, k: number): { title: string; rows: { shade?: Shade; text: string }[] } {
   const K = [...known(g)].sort((a, b) => b.v - a.v), at = K.findIndex((q) => q.i === k), q = K[at]!, m = per(g); return { title: q.name, rows: [{ shade: darkOnes(g).has(k) ? "strong" : "soft", text: `${measured(g)} ${told(g, q.v)}` }, ...(m ? [{ text: `${number(q.n!)} in all, among ${number(q.people!)} people` }] : []), { text: `${at ? `Number ${at + 1}` : "The highest"} of ${K.length}${q.group ? `, ${inside(q.group)}` : ""}` }] };
 }
-void beside; void dots; void median; void EDGE;
