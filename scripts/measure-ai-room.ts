@@ -12,7 +12,7 @@
  *   npm run measure:ai -- --only draft,roadmap
  *   npm run measure:ai -- --dry        # no API calls: each request's cap and size
  *
- * Every form but --dry calls the real API and is paid for: 90 calls, about 16 US cents, for the
+ * Every form but --dry calls the real API and is paid for: 102 calls, about 17 US cents, for the
  * whole run. Nothing runs this script automatically: no push, pull request, deploy or schedule. It
  * is run by hand (.github/workflows/ai-shapes.yml, or here), with the owner's say-so, the cost
  * stated first (decision 0029).
@@ -24,8 +24,9 @@
  * - at the app's maximum: the roadmap's every field (ROADMAP_INPUT_MAX), the draft's and the
  *   rewrite's material (MAX_MATERIAL_CHARS), the listing (MAX_LISTING_CHARS), 10 candidates
  *   (the Max plan's exhbts) each with LIMITS' most findings and skills, 30 page images
- *   (FIGURE.maxImages) and the intro's CV (MAX_CV_CHARS);
- * - not at the maximum: the 30 page images are 8 distinct pages used in turn; the heavy scans are
+ *   (FIGURE.maxImages), the intro's CV (MAX_CV_CHARS) and the write-up a graph's calls send
+ *   (lib/graph-wire.ts);
+ * - not at the maximum: a graph's tables and its follow-up; the 30 page images are 8 distinct pages used in turn; the heavy scans are
  *   a 6-page CV and a 12-page report, not the largest file a plan allows; and the intro's "heavy"
  *   case is every fact filled in, which the model answers quickly; its sparse case thinks longest.
  * Exits non-zero if any answer couldn't be read as the app reads it (cut off, wrong shape, refused,
@@ -41,6 +42,8 @@ import { draftRequest, materialText, MAX_MATERIAL_CHARS, type DraftInput } from 
 import { DraftSchema, repairDraft } from "@/lib/ai/draft-answer";
 import { rewriteRequest, SCHEMAS } from "@/lib/ai/exhbt-rewrite";
 import { AnswerSchema, figurePickRequest, repairAnswer, type PageImage } from "@/lib/ai/figure-pick";
+import { graphRequest } from "@/lib/ai/graph-plan";
+import { graphStandIn } from "@/lib/ai/graph-stand-in";
 import { jobMatchRequest, MatchSchema, TilesMatchSchema } from "@/lib/ai/job-match";
 import { MAX_CV_CHARS, type IntroFacts } from "@/lib/ai/intro-facts";
 import { IntroSchema, introRequest } from "@/lib/ai/portfolio-intro";
@@ -59,6 +62,10 @@ import type { JobProfile } from "@/lib/jobs";
 import type { MatchCandidate } from "@/lib/jobs/rank";
 import { MAX_LISTING_CHARS } from "@/lib/jobs/listing-text";
 import { FIGURE } from "@/lib/figures/rules";
+import { graphSteps } from "@/lib/graph-maker/steps";
+import { LookSchema } from "@/lib/graphs/look5";
+import { PlanSchema } from "@/lib/graphs/plan";
+import type { InFile } from "@/lib/graphs/read";
 import { imageSize } from "@/lib/figures/image-size";
 import { PLAN_SIZE } from "@/lib/store";
 
@@ -96,6 +103,16 @@ async function heaviestMaterial(): Promise<string> {
   while (all.length < MAX_MATERIAL_CHARS) all += `\n\n${texts.join("\n\n")}`;
   return all.slice(0, MAX_MATERIAL_CHARS);
 }
+
+/** What a graph's two calls send for some files, set out by the browser's own steps: the paper, and the words on the graph that the stand-in plans from it. */
+async function graphMaterial(files: InFile[]): Promise<{ paper: string; look: string }> {
+  const steps = graphSteps();
+  const paper = await steps.paper(files);
+  const look = paper && steps.look(await graphStandIn({ step: "plan", material: paper }));
+  if (!paper || !look) throw new Error(`No graph can be made of ${files.map((f) => f.name).join(", ")}.`);
+  return { paper, look };
+}
+const inFile = (name: string): InFile => ({ name, bytes: new Uint8Array(readFileSync(join(FIXTURES, name))) });
 
 const TYPICAL_CV = `Priya Shah
 Leeds | priya.shah@example.com
@@ -350,6 +367,10 @@ async function cases(): Promise<Case[]> {
   const draft = structured("exhbt_draft", DraftSchema, repairDraft);
   const ideas = structured("project_ideas", IdeasSchema, (raw) => repairIdeas(raw, PLAN_SIZE));
   const swap = structured("project_swap", SwapSchema, repairSwap);
+  const graph = await graphMaterial([inFile("07-results-only.csv"), inFile("07-results-only.notes.txt")]);
+  const heavyGraph = await graphMaterial([inFile("07-results-only.csv"), { name: "report.txt", bytes: new TextEncoder().encode(heavyText) }]);
+  const plan = structured("graph", PlanSchema as z.ZodType<unknown>);
+  const look = structured("graph", LookSchema as z.ZodType<unknown>);
   const out: Case[] = [
     { feature: "draft (control)", size: "typical", request: () => draftRequest(f01), read: draft },
     { feature: "draft (control)", size: "heavy", request: () => draftRequest(heavyDraft), read: draft },
@@ -368,6 +389,10 @@ async function cases(): Promise<Case[]> {
     { feature: "portfolio intro", size: "heavy", request: () => introRequest(introFacts(true), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
     { feature: "figure pick", size: "typical", request: () => figurePickRequest(pageImages(3)), read: structured("figure_pick", AnswerSchema, repairAnswer) },
     { feature: "figure pick", size: "heavy", request: () => figurePickRequest(pageImages(FIGURE.maxImages)), read: structured("figure_pick", AnswerSchema, repairAnswer) },
+    { feature: "graph: the plan", size: "typical", request: () => graphRequest({ step: "plan", material: graph.paper }), read: plan },
+    { feature: "graph: the plan", size: "heavy", request: () => graphRequest({ step: "plan", material: heavyGraph.paper }), read: plan },
+    { feature: "graph: the look", size: "typical", request: () => graphRequest({ step: "look", material: graph.look }), read: look },
+    { feature: "graph: the look", size: "heavy", request: () => graphRequest({ step: "look", material: heavyGraph.look }), read: look },
     { feature: "file read: cv", size: "typical", request: () => transcribeRequest(scan("cv-typical.jpg"), "image/jpeg", "cv"), read: { kind: "transcript" } },
     { feature: "file read: cv", size: "heavy", request: () => transcribeRequest(scan("cv-long.pdf"), "application/pdf", "cv"), read: { kind: "transcript" } },
     { feature: "file read: project", size: "typical", request: () => transcribeRequest(scan("project-page.jpg"), "image/jpeg", "project"), read: { kind: "transcript" } },
