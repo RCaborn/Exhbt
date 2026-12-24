@@ -91,7 +91,7 @@ test("where the line's last sentence holds the marked gap, the line is left whol
 test("a picture's caption doesn't take a fresh draft past its words, and a page somebody has typed in is left as it is", () => {
   const { material, doc } = drafted("costume");
   const ai = aiVersionOf(doc, material);
-  const put = (d: ExhbtDoc) => withWorkVisual(d, { fileId: "f1", kind: "photo", alt: "The finished costume on the second night.", caption: "The finished costume, wet through on the second night in June.", picked: { from: "evaluation.docx", shareOk: false } }).doc;
+  const put = (d: ExhbtDoc) => withWorkVisual(d, { fileId: "f1", kind: "other", alt: "The finished costume on the second night.", caption: "The finished costume, wet through on the second night in June.", picked: { from: "evaluation.docx", shareOk: false } }).doc;
   expect(wordCount(put(doc))).toBeGreaterThan(LIMITS.totalWords);
   // As the figure route does it (app/api/exhbts/[id]/figure/route.ts).
   expect(asDrafted(doc, ai)).toBe(true);
