@@ -79,3 +79,18 @@ export function inOrder(names: readonly string[], rank: (i: number) => number): 
  * is no reason. Where the title calls none of them by name, or all of them, nobody is picked out.
  */
 export function inTitle(g: Graph, names: readonly string[]): number[] { const all = [...names], at = all.flatMap((n, k) => (g.names(n, all) ? [k] : [])); return at.length < 3 && at.length < all.length ? at : []; }
+
+const FIRST = /^(?:the )?(?:old|first|then|start|without|no)\b/i, SECOND = /^(?:the )?(?:new|second|last|now|end|with)\b/i;
+/** Which of two names comes first in time, "before the move" or "2019" or "old form", and which after. Null where the names don't say. */
+export function turnOf(names: readonly string[]): [number, number] | null {
+  if (names.length !== 2) return null; const [a, b] = names as [string, string], w = whenOf(names) ?? stepsOf(names); if (w && w[0] !== w[1]) return w[0]! < w[1]! ? [0, 1] : [1, 0];
+  return FIRST.test(a) && SECOND.test(b) ? [0, 1] : FIRST.test(b) && SECOND.test(a) ? [1, 0] : null;
+}
+/** Groups that go together: "Leith, before", "Leith, after", "Crail, before", "Crail, after" are two towns, each at the same two times. */
+export type Folded = { /** The groups in the order they are drawn, each by its place in what was given. */ at: number[]; things: string[]; parts: string[]; /** The two parts are an earlier and a later one. */ turn: boolean };
+/** Null where the names aren't two or more things with the same two or more parts. The order given is kept, but what came before stands before what came after. */
+export function folded(names: readonly string[]): Folded | null {
+  const cut = names.map((n) => /^(.*\S),\s+([^,]+)$/.exec(n.trim())); if (names.length < 4 || cut.some((m) => !m)) return null; let A = cut.map((m) => m![1]!), B = cut.map((m) => m![2]!);
+  const own = (l: string[]) => [...new Set(l)]; if (own(A).length === 2 && turnOf(own(A)) && !turnOf(own(B))) [A, B] = [B, A]; const things = own(A), given = own(B), w = turnOf(given), parts = w ? w.map((k) => given[k]!) : given;
+  if (things.length < 2 || parts.length < 2 || things.length * parts.length !== names.length) return null; const at = things.flatMap((t) => parts.map((p) => A.findIndex((a, i) => a === t && B[i] === p))); return at.includes(-1) ? null : { at, things, parts, turn: !!w };
+}
