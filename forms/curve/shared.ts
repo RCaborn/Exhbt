@@ -32,9 +32,9 @@ export const agrees = (v: number, w: { v: number; dp: number }): boolean => Math
 export const alikeUnits = (a?: string, b?: string): boolean => !a || !b || normaliseUnit(a).toLowerCase() === normaliseUnit(b).toLowerCase() || normaliseUnit(b).toLowerCase().startsWith(normaliseUnit(a).toLowerCase());
 const SMALL = /^(?:the|a|an|of|per|in|and|for|by|to|no|cm\d?|mm|m|s|pct|bpm|w|kn|mpa|v|ma|nm|average|mean|value|reading|level|total)$/i;
 /** A column's own words, without its units: "heart_rate_bpm" is heart and rate. */
-export const ownWords = (c: Col): string[] => plainName(c.name).toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 2 && !SMALL.test(w));
+export const ownWords = (c: Col): string[] => plainName(c.name).replace(/[\u2080-\u2089]/g, (d) => String(d.charCodeAt(0) - 0x2080)).split(/[^\p{L}\d]+/u).filter((w) => (w.length > 2 && !/^\d+$/.test(w) || /^[a-z]+\d+$/i.test(w) || /^(?:pH|EC|DO)$/.test(w)) && !SMALL.test(w)).map((w) => w.toLowerCase());
 /** Whether a sentence speaks of a column: with every word of its name, or with its first where that one is long. */
-export const speaksOf = (s: string, c: Col): boolean => { const l = s.toLowerCase(), w = ownWords(c); return w.length > 0 && (w.every((q) => l.includes(q.slice(0, 6))) || w[0]!.length > 5 && l.includes(w[0]!.slice(0, 7))); };
+export const speaksOf = (s: string, c: Col): boolean => { const l = s.toLowerCase().replace(/[\u2080-\u2089]/g, (d) => String(d.charCodeAt(0) - 0x2080)), w = ownWords(c); return w.length > 0 && (w.every((q) => l.includes(q.slice(0, 6))) || w[0]!.length > 5 && l.includes(w[0]!.slice(0, 7))); };
 /** How often the write-up speaks of a column, so that the measures it is about come before the rest of the file's. */
 export const spoken = (c: Col, m: Material): number => m.sentences.reduce((n, q) => n + (speaksOf(q.text, c) ? 1 : 0), 0);
 export const FALSE = /\b(?:can(?:'|\u2019)?t (?:be right|have)|cannot be|not real|false|glitch\w*|spikes?|drop-?outs?|faulty|artefacts?|artifacts?|outliers?|ignored?|left (?:it |them |that )?out|remov\w+|exclud\w+|discard\w*|bad reading|put (?:it|that|this) down to|slipped|error reading)\b/i;
@@ -74,6 +74,9 @@ export function splitBy(t: Table, most = 20): { col: Col; sets: number[][] } | n
 /** The number columns a person measured, without the ones that only number the rows. */
 export const measures = (t: Table): Col[] => t.cols.filter((c) => !c.made && !!c.num && (c.type === "number" || c.type === "order" && !c.levels) && t.n - c.gaps >= 5 && !/^(?:id|no\.?|#|index|row|n|run|sample no\.?)$/i.test(plainName(c.name)));
 export { headed };
+
+/** A column called "Minutes" or "Days" is a clock, and its name is its unit. */
+export const clockUnit = (c: Col): string | undefined => c.unit ?? ({ seconds: "s", second: "s", secs: "s", minutes: "min", minute: "min", mins: "min", hours: "h", hour: "h", hrs: "h", days: "days" } as Record<string, string>)[plainName(c.name).toLowerCase()];
 
 /* ---------------- drawing ---------------- */
 

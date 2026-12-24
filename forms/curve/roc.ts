@@ -40,19 +40,20 @@ function curvesOf(g: Graph): Curve[] {
   res = res.filter((c) => c.at.length > 2); ROC.set(g, res); return res;
 }
 /** The curve the title is about: the one it names, or the one with the most under it. */
-const lead = (g: Graph): Curve => { const C = curvesOf(g), t = titleOf(g).toLowerCase(); return C.filter((c) => c.name.length > 1 && t.includes(c.name.toLowerCase())).sort((a, b) => b.name.length - a.name.length)[0] ?? C.reduce((a, b) => (b.auc > a.auc ? b : a)); };
+/** The curve the title is about: the one with the most of its own words there, so "adding age to the blood test" is the blood test and age. */
+const lead = (g: Graph): Curve => { const C = curvesOf(g), t = titleOf(g).toLowerCase(), own = (c: Curve) => c.name.toLowerCase().split(/[^\p{L}\d]+/u).filter((w) => w.length > 1 && !/^(?:and|the|with|alone|only|plus|of)$/.test(w)), n = (c: Curve) => { const w = own(c); return w.length && w.every((q) => t.includes(q)) ? w.length : 0; }; return [...C].sort((a, b) => n(b) - n(a) || b.auc - a.auc)[0]!; };
 type Cut = { v: number; dp: number; f: number; t: number; i: number; caught: number; cleared: number };
 /** What the test does at a cut-off: how many it catches at that reading or worse, and how many it rightly clears. */
 function cutsOf(g: Graph): Cut[] {
   const c = lead(g), sign = lowSide(g) ? -1 : 1, dp = g.col(people(g) ? "value" : "cut")?.dp ?? 0; return set<number[]>(g, "cuts", []).flatMap((v): Cut[] => { const at = people(g) ? c.at.filter((s) => s.cut !== null && sign * (s.cut - v) >= -1e-9).at(-1) : c.at.filter((s) => s.cut !== null).reduce<Step | undefined>((a, b) => (!a || Math.abs(b.cut! - v) < Math.abs(a.cut! - v) ? b : a), undefined); return at ? [{ v, dp: Math.min(dp, Number.isInteger(v) ? 0 : dp), f: at.f, t: at.t, i: at.i, caught: Math.round(at.t * c.pos), cleared: c.neg - Math.round(at.f * c.neg) }] : []; });
 }
-const pct = (v: number): string => say(v * 100, 0, "%"), unitV = (g: Graph) => g.col(people(g) ? "value" : "cut")?.unit, cutSaid = (g: Graph, q: Cut): string => say(q.v, q.dp, unitV(g)), whom = (g: Graph): string => set(g, "whom", "those it should");
+const pct = (v: number): string => say(v * 100, 0, "%"), unitV = (g: Graph) => g.col(people(g) ? "value" : "cut")?.unit, cutSaid = (g: Graph, q: Cut): string => say(q.v, q.dp, unitV(g)), whom = (g: Graph): string => set(g, "whom", "those it should catch");
 const ahead = (g: Graph): Cut | undefined => { const C = cutsOf(g), t = titleOf(g); return C.find((q) => new RegExp(`(?<![\\d.])${number(q.v, q.dp).replace(".", "\\.")}(?!\\d|\\.\\d)`).test(t)) ?? C[0]; };
 
 /* ---------------- offers ---------------- */
 
 /** The people the write-up is about catching, in its own words: "the people who fell". */
-const who = (m: Material): string => { for (const q of m.sentences) { const w = /\b(?:caught|catch(?:es)?|picks? (?:out|up)|found|flag(?:s|ged)?|detect(?:s|ed)?|spot(?:s|ted)?)\b[^.]{0,30}?\b((?:people|patients|those|customers|borrowers|students|women|men|children|cases|loans|machines|parts|messages|emails|adults|babies|animals|cows|dogs|plants)(?: who| that| with| which)? \w+(?: \w+)?)/i.exec(q.text); if (w && / (?:who|that|with|which) /.test(w[1]!)) return `the ${low(w[1]!).replace(/^those/, "ones").replace(/ (?:and|but|or|in|at|by|on|for|to|of|the)$/i, "")}`; } return "those it should"; };
+const who = (m: Material): string => { for (const q of m.sentences) { const w = /\b(?:caught|catch(?:es)?|picks? (?:out|up)|found|flag(?:s|ged)?|detect(?:s|ed)?|spot(?:s|ted)?)\b[^.]{0,30}?\b((?:people|patients|those|customers|borrowers|students|women|men|children|cases|loans|machines|parts|messages|emails|adults|babies|animals|cows|dogs|plants)(?: who| that| with| which)? \w+(?: \w+)?)/i.exec(q.text); if (w && / (?:who|that|with|which) /.test(w[1]!)) return `the ${low(w[1]!).replace(/^those/, "ones").replace(/ (?:and|but|or|in|at|by|on|for|to|of|the)$/i, "")}`; } return "those it should catch"; };
 
 export const roc: Kind = {
   offers(t, m) {
@@ -78,14 +79,14 @@ export const roc: Kind = {
   },
   draw(f, s, g) {
     const C = curvesOf(g), c = lead(g), cuts = cutsOf(g), a = ahead(g), z = s.tag, ts = tickSize(s), big = s.phone ? 21 : 25, yt = [0, 0.5, 1].map((v) => ({ v, text: pct(v) })), left = leftRoom(s, yt) + 2, side = s.w >= 620 && (C.length > 1 || cuts.length > 1 || c.pos > 0), W = Math.min(s.w - EDGE - left, side ? 440 : 520), top = z * LEAD + 14, H = Math.min(W, 440), foot = top + H, right = left + W, x = scale(0, 1, left, right), y = scale(0, 1, foot, top), marks: { x: number; y: number; k: number; shade: "strong" | "soft" }[] = [];
-    leftAxis(s, y, yt, left, right, `Caught, of ${whom(g)}`, 0); s.h = footAxis(s, x, yt, foot, left, right, "Wrongly flagged, of the rest");
+    leftAxis(s, y, yt, left, right, `Caught, of ${whom(g)}`, 0); s.h = footAxis(s, x, yt, foot, left, right, "Wrongly flagged");
     // A test that knows nothing catches as many of the one as of the other.
     s.line("guides", `M${r1(x(0))} ${r1(y(0))}L${r1(x(1))} ${r1(y(1))}`, "gx-guide"); for (let k = 0; k <= 40; k++) s.room.dot(x(k / 40), y(k / 40), 2);
     for (const q of [...C.filter((o) => o !== c), c]) { const on = q === c, pts = q.at.map((p): P => [x(p.f), y(p.t)]), d = joined(pts), shade = on ? "strong" as const : "soft" as const; fine(s, on ? "finding" : "marks", shade, d, on ? 2.6 : 1.7); for (let j = 1; j < pts.length; j++) s.room.line(pts[j - 1]!, pts[j]!, 2); if (people(g)) specks(s, "finding", shade, pts.slice(1), s.phone ? 2 : 2.5); q.at.forEach((p, j) => { if (p.i >= 0) marks.push({ x: pts[j]![0], y: pts[j]![1], k: p.i, shade }); }); }
     const plot = { x: left + 6, y: top - 2, w: W - 10, h: H - 6 }, put = (q: Cut) => { const on = q === a || q.v === a?.v, px = x(q.f), py = y(q.t); pin(s, "finding", px, py); const t1 = on ? told(s, pct(q.t), `caught at ${cutSaid(g, q)}`, true) : told(s, pct(q.t), `caught at ${cutSaid(g, q)}`, false); if (!s.callout("finding", t1, { x: px, y: py, r: 7 }, plot, { far: W * 0.5, near: 6, prefer: [0.8, 0.6], only: true })) under(s, `At ${cutSaid(g, q)} it caught ${pct(q.t)} and cleared ${pct(1 - q.f)}`); };
     if (a) put(a); for (const q of cuts) if (q.v !== a?.v) put(q);
     // Names by the curves, where there are several, and what the slant is.
-    if (C.length > 1) for (const q of [c, ...C.filter((o) => o !== c)]) s.lineName(`${q.name}, ${number(q.auc, 2)}`, q.at.map((p): P => [x(p.f), y(p.t)]), plot);
+    if (C.length > 1) names(s, C, c, x, y, { x: left + 4, y: top - 14, w: W, h: H + 10 });
     const say1 = [{ text: "A coin toss", size: ts, tone: "muted" as const }], sz = s.size(say1); for (const t of [0.72, 0.6, 0.82, 0.5, 0.4]) { const b = { x: x(t) + 10, y: y(t) + 6, w: sz.w, h: sz.h }; if (b.x + b.w < right && s.room.free(b, 2)) { s.write("guides", say1, b.x, b.y, "start"); break; } }
     if (side) seat(s, g, c, a, right + 40, top); answers(s, f, g, marks, a ? [a.i] : []);
   },
@@ -93,7 +94,7 @@ export const roc: Kind = {
     const C = curvesOf(g), c = lead(g), H = s.tall ?? s.w * 0.75, side = Math.min(H, s.w) - 16, x0 = (s.w - side) / 2, x = scale(0, 1, x0, x0 + side), y = scale(0, 1, 8 + side, 8), marks: { x: number; y: number; k: number; shade: "strong" | "soft" }[] = []; s.h = H; s.line("guides", `M${r1(x(0))} ${r1(y(0))}L${r1(x(1))} ${r1(y(1))}`, "gx-guide");
     for (const q of [...C.filter((o) => o !== c), c]) { const on = q === c, pts = q.at.map((p): P => [x(p.f), y(p.t)]); fine(s, on ? "finding" : "marks", on ? "strong" : "soft", joined(slim(pts, 0.8)), on ? 2.8 : 1.8); q.at.forEach((p, j) => { if (p.i >= 0 && j % Math.max(1, Math.floor(q.at.length / 60)) === 0) marks.push({ x: pts[j]![0], y: pts[j]![1], k: p.i, shade: on ? "strong" : "soft" }); }); } const a = ahead(g); if (a) pin(s, "finding", x(a.f), y(a.t), 4); answers(s, f, g, marks, []);
   },
-  count(g, brief) { const c = lead(g); return people(g) ? (brief ? `${number(c.pos + c.neg, 0)} ${g.r.names.rows ?? "records"}. Up is caught, right is wrongly flagged.` : `${number(c.pos + c.neg, 0)} ${g.r.names.rows ?? "records"}, slowest first. Each is a step up if caught, right if wrongly flagged.`.replace("slowest", set(g, "low", false) ? "lowest" : "highest")) : brief ? "Up is caught, right is wrongly flagged." : "Each curve is one test at every cut-off. Nearer the top left is better."; },
+  count(g, brief) { const c = lead(g), n = curvesOf(g).length, one = low(g.name("name")) || "test"; return people(g) ? `${number(c.pos + c.neg, 0)} ${g.r.names.rows ?? "records"}, tried at every cut-off.` : n > 1 ? `One curve for each ${one}${brief ? "." : ", at every cut-off."}` : "One test, at every cut-off."; },
   speak(g) { const C = curvesOf(g), cuts = cutsOf(g); return `The share caught against the share wrongly flagged, at every cut-off. ${C.map((c) => `${c.name ? `${c.name}: area` : "Area"} under the curve ${number(c.auc, 2)}`).join(", ")}, where a coin toss gives 0.50. ${cuts.map((q) => `At ${cutSaid(g, q)} it caught ${pct(q.t)} and cleared ${pct(1 - q.f)}`).join(". ")}${cuts.length ? "." : ""}`; },
   table(g) {
     const C = curvesOf(g), c = lead(g), cuts = cutsOf(g); if (C.length > 1) return { heads: [g.name("name"), "Area under the curve", ...[0.1, 0.2].map((v) => `Caught with ${pct(v)} wrongly flagged`)], rows: C.map((q) => [q.name, number(q.auc, 3), ...[0.1, 0.2].map((v) => pct(Math.max(...q.at.filter((p) => p.f <= v + 1e-9).map((p) => p.t))))]) };
@@ -104,6 +105,21 @@ export const roc: Kind = {
   means(g, a) { const C = curvesOf(g); if (!C.length) return [{ rule: "M7", what: "no curve to draw" }]; const c = lead(g), t = (a.title ?? titleOf(g)).toLowerCase(), top = C.reduce((p, q) => (q.auc > p.auc ? q : p)); return C.length > 1 && c !== top && /\b(?:best|better than|beat\w*|most)\b/.test(t) && t.includes(c.name.toLowerCase()) && t.indexOf(c.name.toLowerCase()) < t.search(/\b(?:best|better|beat\w*|most)\b/) ? [{ rule: "M11", what: `the title says ${c.name} did best, and ${top.name} did` }] : []; },
 };
 function dataOf(t: Table, v: Col, y: Yes) { const rows = kept(t).filter((i) => has(v, i) && (y.col.raw[i] ?? "") !== "" && has(y.col, i)).slice(0, 6000); return { rows: rows.length, cols: [column("value", rows.map((i) => v.num![i]!), v.dp, v.unit), column("hit", rows.map((i) => (y.col.raw[i] === y.yes ? 1 : 0)))] }; }
+/**
+ * Each curve's name and area. Over its own curve where the next leaves room, or on it with the curve stopping either side, or under it. Where the curves lie too close
+ * for that it stands in the empty corner below the slant, with a thin line to its curve.
+ */
+function names(s: Scene, C: readonly Curve[], c: Curve, x: (v: number) => number, y: (v: number) => number, plot: { x: number; y: number; w: number; h: number }): void {
+  const on = (q: Curve, f: number) => { const j = q.at.findIndex((p) => p.f >= f); if (j < 1) return q.at[0]!.t; const a = q.at[j - 1]!, b = q.at[j]!; return b.f === a.f ? b.t : a.t + ((f - a.f) / (b.f - a.f)) * (b.t - a.t); };
+  type B = { x: number; y: number; w: number; h: number }; const fs = Array.from({ length: 201 }, (_, k) => k / 200), lines = [...C.map((q) => ({ q: q as Curve | null, p: fs.map((f): P => [x(f), y(on(q, f))]) })), { q: null, p: fs.map((f): P => [x(f), y(f)]) }], put: B[] = [], clear = (b: B, but?: Curve) => b.x >= plot.x && b.y >= plot.y && b.x + b.w <= s.w - EDGE && b.y + b.h <= plot.y + plot.h && !lines.some((l) => l.q !== (but ?? undefined) && l.p.some(([a1, b1]) => a1 > b.x - 4 && a1 < b.x + b.w + 4 && b1 > b.y - 2 && b1 < b.y + b.h + 2)) && !put.some((o) => o.x < b.x + b.w + 8 && b.x < o.x + o.w + 8 && o.y < b.y + b.h + 3 && b.y < o.y + o.h + 3);
+  for (const q of [c, ...C.filter((o) => o !== c).sort((a, b) => b.auc - a.auc)]) {
+    const text = [{ text: `${q.name}, ${number(q.auc, 2)}`, weight: q === c ? "b" as const : "r" as const }], w = s.size(text), box = (px: number, py: number): B => ({ x: px, y: py, w: w.w, h: w.h }), at = Array.from({ length: 40 }, (_, k) => 0.05 + k * 0.022), near = [...at].sort((a, b) => Math.abs(a - 0.45) - Math.abs(b - 0.45));
+    let spot = at.map((f) => box(x(f) - w.w - 5, y(on(q, f)) - w.h - 4)).find((b) => clear(b)), cut = false; if (!spot) { spot = near.map((f) => box(x(f) - w.w / 2, y(on(q, f)) - w.h / 2)).find((b) => clear(b, q)); cut = !!spot; } spot ??= near.map((f) => box(x(f) + 6, y(on(q, f)) + 6)).find((b) => clear(b) && !lines.some((l) => l.q === null && l.p.some(([a1, b1]) => a1 < b.x + b.w && b1 < b.y)));
+    if (cut) s.add("finding", `<rect class="gx-under gx-fill" x="${r1(spot!.x - 4)}" y="${r1(spot!.y - 1)}" width="${r1(spot!.w + 8)}" height="${r1(spot!.h + 2)}" rx="3"/>`);
+    if (!spot) for (const f of [0.55, 0.5, 0.6, 0.45, 0.65, 0.4, 0.35, 0.3]) { const p: P = [x(f), y(on(q, f))], drop = [34, 50, 66, 84].find((d) => clear(box(p[0] + d + 4, p[1] + d - 4))); if (drop) { spot = box(p[0] + drop + 4, p[1] + drop - 4); s.line("groups", `M${r1(p[0] + 2)} ${r1(p[1] + 2)}L${r1(p[0] + drop)} ${r1(p[1] + drop)}`, "gx-lead"); break; } }
+    if (spot) { put.push(spot); s.write("finding", text, spot.x, spot.y, "start"); } else under(s, `Also drawn: ${q.name}, ${number(q.auc, 2)}`);
+  }
+}
 /** Beside the square, on a wide page: what the cut-off does to the people themselves, one mark for each. */
 function seat(s: Scene, g: Graph, c: Curve, a: Cut | undefined, x0: number, top: number): void {
   if (!a || !c.pos || c.pos + c.neg > 400) return; const w = s.w - EDGE - x0, z = s.tag; if (w < 130) return; let y = top;
