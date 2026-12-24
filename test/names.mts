@@ -52,5 +52,21 @@ const shown = (d: Drawn) => (d.show === "none" ? undefined : d[d.show]);
   is("a word that ends every name is a sort, and no name keeps it", /More choice/.test(d.text) && /Less choice/.test(d.text) && !/, (?:more|less)\b/.test(d.text), d.text); const hits = g ? layout(g, 720).hits : null; is("all from that year on are the dark ones", hits?.shade?.filter((s) => s === "strong").length === 5, hits?.shade);
 }
 
+/* ---- M6: no scale is called what a file calls its column ---- */
+{
+  const line = (i: number) => { const j = 21 + ((i * 7) % 23) + (i % 3) * 0.4, t = 4.1 - j * 0.02 + ((i * 5) % 7) * 0.02; return [`K${10 + i}`, j.toFixed(1), i === 17 ? "6.42" : t.toFixed(2)]; }, all = Array.from({ length: 80 }, (_, i) => line(i)), csv = (h: string) => `${h}\n${all.map((r) => r.join(",")).join("\n")}\n`;
+  const report = "Do rowers with a stronger grip start faster?\n\nI tested 80 rowers. Each squeezed a dial and then rowed a standing start. One rower caught a crab and took 6.42 s, so I took him out. The stronger the grip, the quicker the start.\n", view = (h: string[]) => ({ table: "T1", form: "cloud", x: h[1]!, y: [h[2]!], by: "" });
+  const h = "rower,hgs_max_kg,ssq10_best_s", a = { kind: "cloud", measure: "Grip strength, kg, and start time, s", across: ["Grip strength, kg", "Start time, s"], rowIs: "rower", rowsAre: "rowers", title: "Rowers with a stronger grip started faster", file: view(h.split(",")) };
+  const d = await draw({ "report.md": report, "tests.csv": csv(h) }, a); is("the answer's words name both scales", /Grip strength/.test(d.text) && /Start time/.test(d.text) && !/hgs|ssq/i.test(d.text), [d.text, d.misses]); is("the start he was taken out for isn't drawn", !!shown(d)?.data && !shown(d)!.data!.cols.some((c) => c.v?.includes(642)), shown(d)?.data?.rows);
+  const u = await draw({ "report.md": report, "tests.csv": csv(h) }, { ...a, across: ["Start time, s", "Grip strength, kg"] }), g = shown(u); is("given the wrong way round, their units put them right", g?.recipe.names[g.recipe.x ?? ""] === "Grip strength", g?.recipe.names);
+  const n = await draw({ "report.md": report, "tests.csv": csv(h) }, { ...a, across: [], measure: "" }); is("with no words for them nothing is drawn, and the person is asked", n.show === "none" && /What does .hgs_max_kg. measure/.test(n.questions[0] ?? ""), [n.show, n.questions, n.text]);
+  const w = await draw({ "report.md": report, "tests.csv": csv("rower,Grip strength (kg),Start time (s)") }, { ...a, across: ["Squeeze, kg", "Go, s"], file: view(["rower", "Grip strength (kg)", "Start time (s)"]) }); is("a heading in plain words keeps them", /Grip strength/.test(w.text) && !/Squeeze/.test(w.text), w.text);
+}
+{
+  const kinds = ["Ash", "Elm", "Oak"], csv = `leaf,tree,PC1,PC2\n${Array.from({ length: 90 }, (_, i) => `L${i},${kinds[i % 3]},${((i % 3 === 0 ? -2.5 : 1.2) + ((i * 7) % 11) / 8).toFixed(3)},${(((i * 5) % 13) / 5 - 1.2).toFixed(3)}`).join("\n")}\n`;
+  const d = await draw({ "report.md": "Leaf shapes\n\nI measured nine lengths on 90 leaves and used principal component analysis. The first component holds 61% of the variation and the second 17%. Ash stands apart from elm and oak.\n", "scores.csv": csv }, { kind: "cloud", measure: "Principal component scores", rowIs: "leaf", rowsAre: "leaves", title: "Nine lengths set ash apart from elm and oak", file: { table: "T1", form: "cloud", x: "PC1", y: ["PC2"], by: "tree" } });
+  is("a component is called what the write-up says of it", /First component, 61% of the variation/.test(d.text) && /Second component, 17% of the variation/.test(d.text) && !/PC\d/.test(d.text), [d.text, d.misses]); is("the group the title sets apart is the dark one", shown(d)?.recipe.strong === "Ash", shown(d)?.recipe.strong);
+}
+
 void layout; void fill;
 end();

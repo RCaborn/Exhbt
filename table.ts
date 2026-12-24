@@ -277,7 +277,7 @@ function byValue(t: Table, said: Sentence[]): Map<number, string> {
       if (/\b(?:over|above|under|below|than|past|least|most|to|from|between|and|after|before|until|of|about|average|week|day|month|year)\s+$/i.test(s.text.slice(0, q.index))) continue;
       const v = Number(q[2]!.replace(/,/g, "")), rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => c.num![i] === v), unit = !!c.unit && normaliseUnit(q[3] || q[1] || "") === c.unit; if (rows.length !== 1) continue;
       const named = t.cols.some((g) => g.levels && !g.num && g.lv![rows[0]!]! >= 0 && new RegExp(`(?<![\\w])${g.levels[g.lv![rows[0]!]!]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i").test(s.text));
-      if (unit && (named || !t.cols.some((g) => g.type === "group" && !g.num)) || named && q[2]!.length > 1) out.set(rows[0]!, tame(s.text));
+      if (unit && (named || !t.cols.some((g) => g.type === "group" && !g.num) || /* "Ran 4.31 s, so I took her out": three figures and a unit that one row has. */ q[2]!.replace(/\D/g, "").length > 2 && saysOut(s.text.slice(q.index))) || named && q[2]!.length > 1) out.set(rows[0]!, tame(s.text));
     }
   }
   return out;

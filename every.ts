@@ -12,15 +12,16 @@ import { afterNumber } from "./measure";
 import { turnOf } from "./draw/order";
 import { partSaid } from "./draw/parts";
 import { leadLine } from "./draw/tells";
+import { component, scaleNames, setApart, typedHeading, unnamed, type Called } from "./scales";
 import { match } from "./draw/slice";
 import { factsOf, whereOf, type Cond, type F } from "./facts";
 import { kin, stretches, wordsOf } from "./likeness";
-import { book, MONTH, plainNumber, round, unitFactor, withUnit } from "./num";
+import { book, MONTH, plainName, plainNumber, round, squash, unitFactor, withUnit } from "./num";
 import type { Behind, Cell, Copied, Plan, Split, Stat } from "./plan";
 import type { Material } from "./read-all";
 import { many } from "./reader";
 import { FORM_RULES, PLOT_LIMITS, RecipeSchema, type FactKind, type Pick, type Recipe } from "./recipe";
-import { has, type Col, type Table } from "./table";
+import { has, type Col, type Table, sayCol } from "./table";
 import { LASTS, nullWords } from "./text";
 import { LAID } from "./shapes";
 import { clockIn, clockSaid, clockWant, hoursIn } from "./times";
@@ -156,7 +157,7 @@ function spread(a: Ask): Built | null {
 function twice(a: Ask): Built | null {
   const [p, q] = a.s.cells; if (a.rows * a.names !== 2 || !a.b.both || a.b.stat !== "mean" || !p?.y?.num || !q?.y?.num || p.rows.length < MOST.pairs || p.rows.some((r, k) => r !== q.rows[k])) return null;
   const at = [p, q].map((c) => c.rows.map((r) => c.y!.num![r]! * a.scale)) as [number[], number[]], name = [p, q].map((c) => (a.names === 1 ? a.c.rows[c.i]!.name : a.c.across[c.j]!.name)), kinds = new Set(at[1]).size; if (kinds <= 24 && p.rows.length >= 2.5 * kinds) return null;
-  const mean = [p, q].map((c) => written(a.c.rows[c.i]!.cells[c.j]!, a.unit)), Y = called(a, name[0]!, []), X = called(a, name[1]!, [Y]), cols = [Y, X].map((n, k) => numbers(n, at[k]!, a.unit, places(at[k]!, dpOf(a.c)))), axis = (k: number) => `${name[k]} (average ${mean[k]})`;
+  const mean = [p, q].map((c) => written(a.c.rows[c.i]!.cells[c.j]!, a.unit)), Y = called(a, name[0]!, []), X = called(a, name[1]!, [Y]), cols = [Y, X].map((n, k) => numbers(n, at[k]!, a.unit, places(at[k]!, dpOf(a.c)))), /* Neither scale says what was timed: "Phone on desk, reaction time". */ what = squash(a.c.measure.replace(/^(?:mean|average|median)\s+/i, "")), full = (k: number) => (what && what.split(" ").length < 6 && !name[k]!.toLowerCase().includes(what.toLowerCase()) ? `${name[k]!}, ${what.charAt(0).toLowerCase()}${what.slice(1)}` : name[k]!), axis = (k: number) => `${full(k)} (average ${mean[k]})`;
   return { t: tableOf(a.s.t, p.rows.length, cols, a.thing), v: view("cloud", [Y], { x: X }), guide: { kind: "same" }, names: { [Y]: axis(0), [X]: axis(1), measure: a.Y },
     facts: [Y, X].map((n, k) => ({ i: [p, q][k]!.i, j: [p, q][k]!.j, kind: "mean" as const, cols: [n], conds: [], n: p.rows.length })) };
 }
@@ -545,11 +546,19 @@ function relabelled(m: Material, table: string, by: string, groups: { code: stri
 }
 const short = (s: string): boolean => wordCount(s) <= PLOT_LIMITS.testedWords;
 /** The model named a view of one file in place of rows: round four's checks hold it to the file, and draw it as they did. */
-export function fromFile(file: Plan["file"] & { groups?: { code: string; name: string }[] }, words: { title: string; note?: string; tested?: string }, material: Material): { every: Checked | null; questions: string[]; misses: Miss[] } {
+export function fromFile(file: Plan["file"] & { groups?: { code: string; name: string }[] }, words: { title: string; note?: string; tested?: string } & Called, material: Material): { every: Checked | null; questions: string[]; misses: Miss[]; /** The one question that comes before any drawing: what a scale measures. */ asks?: string } {
   if (!file.table || !file.form) return { every: null, questions: [], misses: [] };
-  const m = relabelled(material, file.table, file.by, file.groups ?? []), o = choose(settle(m), { form: file.form, table: file.table, x: file.x, y: file.y, by: file.by, mark: "", also: [], title: words.title, note: words.note ?? "", tested: short(words.tested ?? "") ? words.tested ?? "" : testCut(words.tested!, undefined, short) ?? words.tested!, line: "", names: [] });
+  const m = relabelled(material, file.table, file.by, file.groups ?? []), said = m.sentences.map((q) => q.text).join(" "), t0 = m.tables.find((q) => q.id === file.table), names = t0 ? scaleNames(t0, file, words, said) : [], o = choose(settle(m), { form: file.form, table: file.table, x: file.x, y: file.y, by: file.by, mark: "", also: [], title: words.title, note: words.note ?? "", tested: short(words.tested ?? "") ? words.tested ?? "" : testCut(words.tested!, undefined, short) ?? words.tested!, line: "", names: t0 && [file.x, ...file.y].some((n) => typedHeading(n)) ? names : [] });
   // Those checks take a title down where our own sum doubts its gap. The person is asked about that instead, so the title stands as it was typed.
-  const g = o.graph, faults = o.misses.filter((q) => q.what.startsWith("title: ")), t = g && m.tables.find((q) => q.id === g.recipe.table), by = t?.cols.find((c) => c.name === g!.recipe.by); if (!g || !t || !by?.levels || faults.length !== 1 || faults[0]!.what !== `title: ${LOOSE}`) return { every: g, questions: o.questions, misses: o.misses };
+  const g = o.graph, faults = o.misses.filter((q) => q.what.startsWith("title: ")), t = g && m.tables.find((q) => q.id === g.recipe.table), by = t?.cols.find((c) => c.name === g!.recipe.by);
+  // A line under the graph calls a column what its scale does.
+  if (g?.recipe.notes && t) for (const [i, n] of [file.x, ...file.y].filter((q) => q && !/^none$/i.test(q)).entries()) if (names[i] && t.cols.some((c) => c.name === n)) { const old = cap(plainName(n)), old2 = cap(sayCol(t, n)); g.recipe.notes = g.recipe.notes.map((q) => [old, old2].reduce((a, o) => a.split(o).join(names[i]!).split(low(o)).join(low(names[i]!)), q)); }
+  if (g && t) {
+    const scales = [...(g.recipe.form === "cloud" || g.recipe.form === "time" ? [g.recipe.x ?? ""] : []), ...g.recipe.y]; for (const n of scales) { const c = component(n, said); if (c) g.recipe.names[n] = c; }
+    const q = unnamed(t, scales, g.recipe.names, said); if (q) return { every: null, questions: [], misses: [...o.misses, { id: "words", what: `nothing says in words what "${q}" measures` }], asks: `What does \u201c${q}\u201d measure? A few words will do.` };
+    if (by?.levels && g.recipe.form === "cloud" && !g.recipe.strong && !g.recipe.strongs?.length) { const one = setApart(words.title, by.levels); if (one) g.recipe.strong = one; }
+  }
+  if (!g || !t || !by?.levels || faults.length !== 1 || faults[0]!.what !== `title: ${LOOSE}`) return { every: g, questions: o.questions, misses: o.misses };
   const { unclear: _, ...r } = g.recipe, rows = by.levels.map((_l, k) => Array.from({ length: t.n }, (_i, i) => i).filter((i) => t.keep[i] && by.lv![i] === k && r.y.every((n) => has(t.cols.find((c) => c.name === n)!, i)))).filter((l) => l.length), title = words.title.trim().replace(/\.$/, "");
   return { every: { ...g, recipe: { ...r, title: cap(title), origin: "ai-repaired", ...(believable(t, rows, { y: r.y, by: [by.name] }, m.sentences, words.tested) ? { unclear: true } : {}) } }, questions: o.questions.filter((q) => q !== TITLE_ASK), misses: o.misses };
 }
