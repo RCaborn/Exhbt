@@ -1,5 +1,6 @@
 import { alike } from "./alike";
 import type { Checked } from "./draw";
+import { stepsOf } from "./draw/order";
 import { conditions } from "./draw/slice";
 import { Graph } from "./draw/scene";
 import { number, plural, unit as withUnit } from "./draw/text";
@@ -63,12 +64,16 @@ function gridOf(t: Table, by: Col | null, part: Col, amount: Col | null) {
   for (let i = 0; i < t.n; i++) { if (!t.keep[i]) continue; const w = by ? by.lv![i]! : 0, p = part.lv![i]!, a = amount ? amount.num![i]! : 1; if (w < 0 || p < 0 || Number.isNaN(a)) continue; if (a < 0) return null; sum[w * P + p] += a; count[w * P + p]! += 1; }
   const all = Array.from({ length: W }, (_, w) => sum.slice(w * P, w * P + P).reduce((n, v) => n + v, 0)); return { P, sum, count, all };
 }
+/** Numbers that all stand round 100, as an index does: they add up to nothing. */
+const indexed = (g: { P: number; all: number[]; count: Float64Array }, ks: number[]): boolean => ks.length > 1 && ks.every((w) => { const n = g.count.slice(w * g.P, w * g.P + g.P).reduce((a, b) => a + b, 0); return n > 2 && Math.abs(g.all[w]! / n - 100) < 1; });
 /** A number comes back when it rounds to what was written. */
 const back = (v: number, c: Cell): boolean => Math.abs(v - c.v) <= 0.5 * 10 ** -c.dp + 1e-9 * Math.max(1, Math.abs(v));
 
 /** The whole behind the copied rows, when every number in them is the share, the sum or the count of those parts in a file. Null when no file gives them all back. */
 export function wholeOf(p: Copied, material: Material): Whole | null {
   if (["cloud", "dates", "whole"].includes(p.kind)) return null; const across = p.across.map((a) => a.name), J = Math.max(1, across.length), cells = p.rows.map((r) => Array.from({ length: J }, (_, j) => r.cells[j] ?? null)), given = cells.flat().filter((c) => c !== null).length; if (given < 2 || cells.flat().some((c) => c && (c.v < 0 || c.bound))) return null;
+  // Lines over three times or more say how something moved, and a row of wholes says it worse.
+  if (p.kind === "lines" && [across, p.rows.map((r) => r.name)].some((l) => l.length > 2 && stepsOf(l))) return null;
   const rows = p.rows.map((r) => r.name), pct = afterNumber(p) === "%" || /\bshare|percent|per cent|proportion\b/i.test(p.measure), found: { w: Whole; score: number }[] = [], told = `${p.title} ; ${p.measure}`;
   for (const t of material.tables) {
     const groups = t.cols.filter((c) => c.levels && c.lv && c.levels.length > 1 && !c.made), amounts: (Col | null)[] = [null, ...t.cols.filter((c) => c.num && c.type === "number" && !c.levels && !c.made && !c.errorOf)];
@@ -78,7 +83,7 @@ export function wholeOf(p: Copied, material: Material): Whole | null {
         const wn = turned ? across : rows, pn = turned ? rows : across; let wholes: string[]; if (by === null) { if (wn.length > 1) continue; wholes = [wn[0] ?? ""]; } else { if (!wn.length) continue; const l = wn.map((n) => levelOf(n, by.levels!)); if (l.some((q) => q === null) || new Set(l).size < l.length) continue; wholes = l as string[]; } if (by === null && !turned && rows.length === 1 && !across.length) continue;
         const named = pn.length ? pn.map((n) => saysParts(n, part.levels!)) : [namedIn(told, part.levels!)], ks = by ? wholes.map((w) => by.levels!.indexOf(w)) : [0];
         for (const amount of amounts) {
-          const g = gridOf(t, by, part, amount); if (!g || g.all.some((v, w) => ks.includes(w) && !v)) continue; const adds = !!amount && ADDS.test(`${amount.name} ${amount.unit ?? ""}`) && !STANDS.test(amount.name);
+          const g = gridOf(t, by, part, amount); if (!g || g.all.some((v, w) => ks.includes(w) && !v) || amount && by && indexed(g, ks)) continue; const adds = !!amount && ADDS.test(`${amount.name} ${amount.unit ?? ""}`) && !STANDS.test(amount.name);
           for (const as of ["share" as const, ...(amount ? (adds ? ["sum" as const] : []) : ["count" as const])]) for (const times of as === "sum" ? [1, 1 / 60, 1 / 3600, 1 / 1000] : as === "share" && !pct ? [0.01, 1] : [1]) {
             const val = (w: number, set: number[]) => { const a = set.reduce((n, k) => n + g.sum[ks[w]! * g.P + k]!, 0); return as === "share" ? (100 * a * times) / g.all[ks[w]!]! : a * times; }, cell = (w: number, k: number) => (turned ? cells[k]![w] : cells[w]![k]) ?? null, fits = (k: number, set: number[]) => wholes.every((_, w) => { const c = cell(w, k); return !c || back(val(w, set), c); });
             let sure = true; const used: Named[] = [], ok = Array.from({ length: pn.length || 1 }, (_, k) => k).every((k) => {
@@ -194,9 +199,9 @@ const same = (a: string, b: string): boolean => low1(a).replace(/[*\u2020]+$/, "
 /** The copied rows filled up from the very table they were copied from, when its other columns (or rows) are the rest of the same whole. The parts that were copied become `lead`. Null when they aren't. */
 export function wholeIn(p0: Copied, material: Material): Copied | null {
   if (["cloud", "dates", "whole"].includes(p0.kind) || !p0.rows.length) return null; const out = p0.kind === "shares" && p0.across.length === 2, p: Copied = out ? { ...p0, across: p0.across.slice(0, 1), rows: p0.rows.map((r) => ({ ...r, cells: r.cells.slice(0, 1) })) } : p0;
-  if (p.rows.some((r) => r.cells.some((c) => c && (c.v < 0 || c.bound)))) return null; for (const g of material.grids ?? []) { const w = filled(p, g, material); if (w) return w; } return null;
+  if (p.rows.some((r) => r.cells.some((c) => c && (c.v < 0 || c.bound)))) return null; for (const g of material.grids ?? []) { const w = filled(p, g, material, p0.kind === "shares"); if (w) return w; } return null;
 }
-function filled(p: Copied, g: Grid, material: Material): Copied | null {
+function filled(p: Copied, g: Grid, material: Material, rate: boolean): Copied | null {
   const cells = g.cells, wide = Math.max(0, ...cells.map((r) => r.length)), num = (r: number, c: number): Cell | null => { const t = squash(cells[r]?.[c] ?? ""); if (!/^[£$€<>~]?\s*\d/.test(t)) return null; const n = cellNumber(t, g.comma); return n ? { v: n.v, dp: n.dp, text: t } : null; };
   // Each copied row where its name stands, and each copied column where all of its numbers do.
   const nameCol = Array.from({ length: Math.min(3, wide) }, (_, c) => c).find((c) => p.rows.every((r) => cells.some((q) => same(q[c] ?? "", r.name)))); if (nameCol === undefined) return null; const J = Math.max(1, p.across.length);
@@ -213,7 +218,8 @@ function filled(p: Copied, g: Grid, material: Material): Copied | null {
     if (rest.length && rest.length + cols.length > 2 && rest.length + cols.length <= PARTS && at.length <= WHOLES && (pct ? at.every((r) => near100(sum(row(r)), row(r))) : said !== undefined)) {
       const use = [...cols, ...rest].sort((a, b) => a - b), named = (c: number) => (cols.includes(c) && p.across[cols.indexOf(c)]?.name) || title(c).replace(/\s*(?:\((?:%|[£$€]|n)\)|,\s*%|%)$/, "").trim(), names = use.map(named), mine = p.across.length ? p.across.map((a) => a.name) : cols.map(named); if (names.every(Boolean) && new Set(names.map(low1)).size === names.length) return { ...base, lead: leads(p, mine, names), across: names.map((name) => ({ name })), acrossName: /^(?:part|share|value|.*\d)?$/i.test(p.acrossName ?? "") ? "" : p.acrossName!, rows: p.rows.map((r, i) => ({ name: r.name, cells: use.map((c) => (cols.includes(c) ? r.cells[cols.indexOf(c)] ?? null : num(at[i]!, c))) })), leftOut: left(names) };
     }
-    // The rest of each column's whole stands in the column's other rows.
+    // The rest of each column's whole stands in the column's other rows. Rows that are each a count out of its own total are no parts of one another.
+    if (rate) continue;
     const total = body.filter((r) => TOTAL.test(squash(cells[r]![nameCol] ?? ""))), parts = body.filter((r) => !total.includes(r)), col = (c: number) => parts.map((r) => num(r, c)), text = `${material.wrote ?? material.text}`.replace(/(\d),(?=\d{3}\b)/g, "$1"), whole = (c: number) => col(c).every((q) => !q || q.v % 1 === 0), sums = cols.map((c) => sum(col(c)));
     const adds = pct ? cols.every((c) => near100(sum(col(c)), col(c))) : total.some((r) => cols.every((c) => { const t = num(r, c); return !!t && close(sum(col(c)), t.v, col(c)); })) || !STANDS.test(p.measure) && cols.every(whole) && (cols.length > 1 && new Set(sums).size === 1 && sums[0]! >= 10 || sums.every((v) => v >= 20 && new RegExp(`(?<![\\d.])${v}(?![\\d]|\\.\\d)`).test(text)));
     if (adds && parts.length > 2 && parts.length <= PARTS && cols.length <= WHOLES) {
