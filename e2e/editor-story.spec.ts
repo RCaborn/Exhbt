@@ -9,8 +9,8 @@ import { boxes, coveredControls, differences, docNow, field, finger, focusedPath
 /*
  * Writing a project as a story (decision 0053) and its tile's two lines (0050), by hand, in both editors
  * (components/exhbt-editor/flow/Story.tsx, components/editor/FlowEditor.tsx). A project stored as a story is edited as one
- * whatever the switches say, so most of this runs with them off. What they offer, and what the AI is asked for, is checked
- * against the switch the run was started with. No real AI: the stand-in answers.
+ * whatever the switches say, so most of this runs with them off. What the AI is asked for is checked against the switch the
+ * run was started with, and what the editor offers with the switch off, then on. No real AI: the stand-in answers.
  */
 
 const PIXEL_7 = (({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }) => ({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }))(devices["Pixel 7"]);
@@ -66,6 +66,8 @@ const sideways = (page: Page) => page.evaluate(() => document.documentElement.sc
 
 test.describe("In the editor on the page", () => {
   test("Boxes and Story are two drawings of the same words, and Undo goes back", async ({ page }) => {
+    // A phone has the one button, Story, on or off ("On a phone", below).
+    await page.setViewportSize({ width: 1280, height: 800 });
     const id = await open(page, "stswitch", STORY);
     await expect(list(page)).toHaveAttribute("data-axis", "column");
     // The last box is called what it is.
@@ -89,7 +91,11 @@ test.describe("In the editor on the page", () => {
     await open(page, "stoffer", BOXES);
     await expect(page.locator(`${READY} .xe-story-switch`)).toHaveCount(STORY_ON ? 1 : 0);
     expect(await docNow(page)).toEqual(BOXES);
-    if (!STORY_ON) return;
+    if (!STORY_ON) {
+      await page.request.get("/dev/pages?set=story", { maxRedirects: 0 });
+      await page.reload();
+      await waitReady(page);
+    }
     await pick(page, "Story");
     // The last step opens by itself, so the two new boxes are seen once.
     await expect(field(page, "flow.2.said")).toBeVisible();

@@ -7,10 +7,11 @@ import { HOME, READY, expect, fresh, inWords, openEditor, seed, setKind, signIn,
 
 // Shaping a wall of tiles by hand in the page editor (decision 0050; components/portfolio-editor/tiles/hand.ts and
 // WallTile.tsx): with a mouse, a finger and the keys. The rules with no page in them are e2e/tiles-shape.spec.ts's.
-// It needs the server's own switches, off everywhere until the parts go live:
-//   EXHBT_TILES=on EXHBT_THEMES=on
+// The server's own switches can be off: this browser is told they are on.
 
-test.skip(process.env.EXHBT_TILES !== "on" || process.env.EXHBT_THEMES !== "on", "tiles are switched off: run with EXHBT_TILES=on EXHBT_THEMES=on");
+test.beforeEach(async ({ page }) => {
+  for (const on of ["/dev/themes?set=on", "/dev/pages?set=tiles"]) expect((await page.request.get(on, { maxRedirects: 0 })).status()).toBe(307);
+});
 
 const LAPTOP = { viewport: { width: 1280, height: 800 } };
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
@@ -335,7 +336,8 @@ test.describe("with a mouse", () => {
 
   test("a graph with more rows than a project holds is drawn from its own file, once the editor is up", async ({ page }) => {
     const { username } = fresh({ username: "x" } as never, "rows");
-    const fixture = await tilePage(username, "exhbt2", SIZES);
+    // A copy, as this test puts another graph in one of its projects and the next tests are given the same projects.
+    const fixture = structuredClone(await tilePage(username, "exhbt2", SIZES));
     const { ids } = await openEditor(page, fixture);
     // 900 made-up readings: over the 400 that are kept inside a project.
     const csv = ["Real redshift,Guessed redshift", ...Array.from({ length: 900 }, (_, i) => `${(0.05 + i / 2000).toFixed(4)},${(0.05 + i / 2000 + Math.sin(i * 2.21) * 0.02).toFixed(4)}`)].join("\n");
@@ -469,6 +471,9 @@ test.describe("with a finger", () => {
     test.skip(page.context().browser()?.browserType().name() !== "chromium", "only Chromium's processor can be slowed");
     const w = await openWall(page, "frames");
     await w.choose("galaxies");
+    // High on the screen, so the next tile is above the tray, where the finger can reach it.
+    await w.bring("galaxies");
+    await still(w.tile("galaxies"));
     const cdp = await page.context().newCDPSession(page);
     const h = await hand(page, "finger");
     const frames = async (name: string, act: () => Promise<unknown>) => {

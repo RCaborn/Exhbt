@@ -306,7 +306,8 @@ test("opening a step moves nothing above it, and with less motion nothing slides
   }
 });
 
-test("nothing jumps while a phone loads it", async ({ browser, request, baseURL }) => {
+test("nothing jumps while a phone loads it", async ({ browser, request, baseURL, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium can be slowed, and counts what moved");
   test.setTimeout(120_000);
   await seed(request, "exhbt2");
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), p = await context.newPage();
@@ -340,7 +341,8 @@ test("on group work the person's own steps say so", async ({ browser, request, b
 });
 
 for (const look of LOOKS)
-  test(`it prints on one sheet of A4 with everything open: ${look}`, async ({ browser, request, baseURL }) => {
+  test(`it prints on one sheet of A4 with everything open: ${look}`, async ({ browser, request, baseURL, browserName }) => {
+    test.skip(browserName !== "chromium", "only Chromium prints to a file");
     test.setTimeout(180_000);
     await seed(request, look);
     const page = await still(browser, baseURL!, { viewport: { width: 703, height: 1039 } });
@@ -401,6 +403,61 @@ for (const look of NEW)
       }
     }
   });
+
+test("a file's name, a web address and words with no spaces stay inside the page and their tiles", async ({ browser, request, baseURL }) => {
+  test.setTimeout(400_000);
+  const F = "demand_half_hourly_2018_2023_final.csv", U = "https://github.com/example-student/heat-loss-forecast";
+  const base: ExhbtDoc = { ...(await all).bare!, story: true };
+  const docs: Record<string, ExhbtDoc> = {
+    file: { ...base, result: `Error down in ${F}`, line: `Made from ${F}`, flow: [{ step: `Cleaned ${F}`, said: "It took a week." }, { step: "Built baselines", turn: `Broken ${F}`, turnSaid: "I found it late." }, { step: `Error down for ${F}`, said: "I checked it twice." }] },
+    address: { ...base, gap: [{ t: `The work is at ${U}. It has five winters of data in it.` }], result: "Error cut", line: `At ${U}`, flow: [{ step: "Shared it", said: `It is all at ${U}` }, { step: "Error down" }] },
+    unspaced: { ...base, title: "熱損失模型能否改善電力需求預測", result: "預測誤差由百分之四點一降至百分之二點六", line: "以五個冬天的每半小時電力需求資料測試這個模型", flow: [{ step: "整理了五個冬天的每半小時電力需求資料與天氣紀錄", said: "花了一整個星期。" }, { step: "建立只用日曆的基準模型", turn: "時鐘調整造成的錯誤讓早期結果全部失準需要重做", turnSaid: "三月有一週差了一小時。" }, { step: "平均預測誤差由百分之四點一降至百分之二點六是最大的改善" }] },
+  };
+  /** Words past the edge of the screen, or of the tile they are on. */
+  const past = () => {
+    const out: string[] = [];
+    const w = document.createTreeWalker(document.querySelector("main, article")!, NodeFilter.SHOW_TEXT);
+    for (let t; (t = w.nextNode()); ) {
+      const e = t.parentElement!;
+      if (!t.textContent!.trim() || e.closest("style,script,.sr-only,.gx-sr") || !e.checkVisibility({ visibilityProperty: true })) continue;
+      const r = document.createRange();
+      r.selectNodeContents(t);
+      const T = e.closest(".hg-tile")?.getBoundingClientRect();
+      for (const c of r.getClientRects()) if (c.width > 1 && (c.right > (T?.right ?? innerWidth) + 0.5 || (T && c.bottom > T.bottom + 1))) out.push(t.textContent!.trim().slice(0, 30));
+    }
+    if (document.documentElement.scrollWidth > innerWidth) out.push("the page");
+    return [...new Set(out)];
+  };
+  const page = await still(browser, baseURL!);
+  for (const look of NEW) {
+    const put = async (hang: object | null) => {
+      const res = await request.post("/dev/portfolio-parity", { data: { username: `long-${look}`, plan: "max", look, person: { name: "Alex McNeil" }, exhbts: Object.entries(docs).map(([key, doc]) => ({ key, slug: key, doc })), featured: null, layout: hang && { hang } } });
+      expect(res.status(), await res.text()).toBe(200);
+      return Object.values(((await res.json()) as { ids: Record<string, string> }).ids);
+    };
+    const ids = await put(null);
+    const check = async (name: string) => {
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        await openAll(page);
+        const wrong = await page.evaluate(past);
+        is(`${look}, ${name} at ${width}`, !wrong.length, wrong.join("; "));
+      }
+    };
+    for (const slug of Object.keys(docs)) {
+      await page.goto(`/p/long-${look}/${slug}`);
+      await fonts(page);
+      await check(slug);
+    }
+    for (const z of [1, 2, 3, 4]) {
+      await put({ size: Object.fromEntries(ids.map((id) => [id, z])), shows: {} });
+      await page.goto(`/p/long-${look}`);
+      await fonts(page);
+      await check(`a wall of size ${z}`);
+    }
+  }
+  await page.context().close();
+});
 
 test("a long project stays inside the page's 200 words", async () => {
   for (const [slug, doc] of Object.entries(await all)) is(slug, wordCount(doc) <= LIMITS.totalWords, String(wordCount(doc)));
