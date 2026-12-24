@@ -114,7 +114,7 @@ test("the title is typed over but its numbers aren't, and one visit to it is one
   await title.evaluate((e: HTMLTextAreaElement) => (e.focus(), e.setSelectionRange(15, 15)));
   await page.keyboard.press("Backspace");
   await expect(title).toHaveValue("Depth 6 took  of 50 games, more than any other depth tried");
-  await s.getByRole("button", { name: "Put 48 in the title" }).click();
+  await s.getByRole("button", { name: "Put in 48, title" }).click();
   await expect(title).toHaveValue(/^Depth 6 took +48 of 50 games/);
   await title.blur();
   await expect.poll(async () => isSaid(await now(page))).toBe(false);

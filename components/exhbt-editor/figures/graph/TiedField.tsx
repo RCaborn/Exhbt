@@ -78,7 +78,8 @@ export function TiedField({ label, stored, recipe, max, send }: { label: string;
             <Button
               key={q}
               size="sm"
-              label={`Put ${say.get(q)} in the ${label.toLowerCase()}`}
+              // Starts with the words on the button, for somebody who presses it by saying them.
+              label={`Put in ${say.get(q)}, ${label.toLowerCase()}`}
               onClick={() => {
                 // A step of its own for Undo, whether or not the press took the focus from the field: Safari gives a pressed button none.
                 leave();
