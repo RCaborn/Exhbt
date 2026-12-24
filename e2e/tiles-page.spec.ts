@@ -76,11 +76,18 @@ function faults(): string[] {
       if (px < (matchMedia("print").matches ? 9.4 : 11.9)) out.push(`"${t.textContent}" is ${px.toFixed(1)}px on "${name}"`);
       if (box(t).right > T.right + 1 || box(t).left < T.left - 1) out.push(`"${t.textContent}" leaves "${name}"`);
     }
-    // A Medium tile's graph has no words to be read by, so its smallest mark must be seen: two pixels wide, less a hair.
+    // A Medium tile's graph has no words to be read by, so its smallest mark, shape and stroke together, must be seen: two pixels, less a hair.
     if (tile.dataset.z === "2" && svg && !matchMedia("print").matches) {
       const m = svg.getScreenCTM()!;
-      const dots = [...svg.querySelectorAll("use.gx-dot")].map((d) => parseFloat(getComputedStyle(d).strokeWidth) * Math.min(Math.abs(m.a), Math.abs(m.d)));
-      if (dots.length && Math.min(...dots) < 1.9) out.push(`a mark on "${name}" is ${Math.min(...dots).toFixed(1)}px wide`);
+      for (const use of svg.querySelectorAll("use:not(.gx-under)")) {
+        const one = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        one.setAttribute("d", /^M[^M]*/.exec(svg.querySelector(use.getAttribute("href")!)!.getAttribute("d")!)![0]);
+        svg.append(one);
+        const shape = one.getBBox();
+        one.remove();
+        const px = (Math.max(shape.width, shape.height) + parseFloat(getComputedStyle(use).strokeWidth)) * Math.min(Math.abs(m.a), Math.abs(m.d));
+        if (px < 1.85) out.push(`a mark on "${name}" is ${px.toFixed(1)}px across`);
+      }
     }
     // The line: its strokes, from the last bead to the graph.
     const come = view?.querySelector(".st-come");
