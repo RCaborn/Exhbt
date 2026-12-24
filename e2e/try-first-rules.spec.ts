@@ -107,22 +107,24 @@ test("what was signed before the signing moved to a file of its own still reads,
 });
 
 test.describe("What can reach what", () => {
-  /** The two files that read what this browser has turned on. */
+  /** The three files that read what this browser has turned on. */
   const READS_THE_PASS = "lib/start-switch-server.ts";
+  const READS_HOMES_PASS = "lib/home-here-server.ts";
   const READS_THE_CHOICE = "lib/try-first-server.ts";
   const filesIn = (dir: string) => (readdirSync(path.join(ROOT, dir), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(dir, f));
 
-  test("no public page reads either: it would have to be made again for every visitor", () => {
+  test("no public page reads any of them: it would have to be made again for every visitor", () => {
     // Everything but the signed-in pages, the start itself, the routes that serve them and the tests' own pages.
     const pages = [...filesIn("app").filter((f) => !/^app\/(\(app\)|\(start\)|api|auth|dev)\//.test(f)), "app/api/health/route.ts"];
-    for (const p of ["app/(marketing)/page.tsx", "app/(marketing)/pricing/page.tsx", "app/(portfolio)/p/[username]/page.tsx", "app/start/page.tsx", "app/not-found.tsx", "app/layout.tsx", "app/sitemap.ts"]) expect(pages).toContain(p);
-    const ways = pages.map((p) => reached(p, "server")).flatMap((from) => [READS_THE_PASS, READS_THE_CHOICE].filter((f) => from.has(f)).map((f) => wayTo(from, f)));
+    for (const p of ["app/(marketing)/page.tsx", "app/(marketing)/pricing/page.tsx", "app/(portfolio)/p/[username]/page.tsx", "app/start/page.tsx", "app/(front)/new/page.tsx", "app/(front)/new/start/page.tsx", "app/(front)/new/start/own/page.tsx", "app/not-found.tsx", "app/layout.tsx", "app/sitemap.ts"]) expect(pages).toContain(p);
+    const ways = pages.map((p) => reached(p, "server")).flatMap((from) => [READS_THE_PASS, READS_HOMES_PASS, READS_THE_CHOICE].filter((f) => from.has(f)).map((f) => wayTo(from, f)));
     expect(ways).toEqual([]);
   });
 
   test("the start, its routes and the signed-in pages do, so the same walk sees what it is for", () => {
     for (const p of ["app/(app)/admin/try/page.tsx", "app/(app)/portfolio/page.tsx", "app/(app)/account/billing/page.tsx", "app/(app)/exhbts/new/page.tsx", "app/api/exhbts/draft/route.ts"]) expect([...reached(p, "server").keys()], p).toContain(READS_THE_CHOICE);
     for (const p of ["app/(start)/build/page.tsx", "app/api/build/state/route.ts", "app/api/build/link/route.ts", "app/api/build/event/route.ts"]) expect([...reached(p, "server").keys()], p).toContain(READS_THE_PASS);
+    for (const p of ["app/(app)/login/page.tsx", "app/(app)/login/new/page.tsx"]) expect([...reached(p, "server").keys()], p).toContain(READS_HOMES_PASS);
   });
 
   test("the middleware reads it without the store, which it can't run", () => {

@@ -257,3 +257,14 @@ export function planFeatures(plan: "free" | "premium" | "max", { newThemes = fal
       ];
   }
 }
+
+/**
+ * The same lines for the new Pricing page (decision 0051). The address is the reader's own, in words, and Max says
+ * "Everything in Premium" and then only what it adds.
+ */
+export function planLines(plan: "free" | "premium" | "max", options: { newThemes?: boolean } = {}): string[] {
+  const own = (p: typeof plan) => planFeatures(p, options).map((line) => line.replace(` on ${portfolioHost("you")}`, " on your address"));
+  if (plan !== "max") return own(plan);
+  const premium = own("premium");
+  return [`Everything in ${PLAN_NAMES.premium}`, ...own("max").filter((line) => !premium.includes(line))];
+}

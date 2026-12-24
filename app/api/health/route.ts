@@ -4,7 +4,8 @@ import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/mode
 import { editorForEveryone } from "@/lib/editor-kind-server";
 import { folderSwitch } from "@/lib/folder-switch";
 import { googleLoginAnswer } from "@/lib/google-login-server";
-import { storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { homeForEveryone } from "@/lib/home-switch-server";
+import { graphsSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { priceAgreement, type PriceAgreement } from "@/lib/payments";
@@ -150,12 +151,19 @@ export async function GET(req: Request) {
   // The folder import's switch (lib/folder/switch.ts): EXHBT_FOLDER, else "off". ?only=folder answers at once.
   const folder = await folderSwitch();
   if (only === "folder") return NextResponse.json({ folder }, { headers: { "Cache-Control": "no-store" } });
-  // Projects that tell a story, and tiles with the pages for a job: "on" or "off" for everyone (EXHBT_STORY and EXHBT_TILES,
-  // lib/pages-switch-server.ts); never what an admin is trying. ?only=story and ?only=tiles answer at once.
+  // Projects that tell a story, tiles with the pages for a job, and new graphs: "on" or "off" for everyone (EXHBT_STORY,
+  // EXHBT_TILES and EXHBT_GRAPHS, lib/pages-switch-server.ts); never what an admin is trying. ?only=story, ?only=tiles and
+  // ?only=graphs answer at once.
   const story = (await storySwitch()) ? "on" : "off";
   if (only === "story") return NextResponse.json({ story }, { headers: { "Cache-Control": "no-store" } });
   const tiles = (await tilesSwitch()) ? "on" : "off";
   if (only === "tiles") return NextResponse.json({ tiles }, { headers: { "Cache-Control": "no-store" } });
+  const graphs = (await graphsSwitch()) ? "on" : "off";
+  if (only === "graphs") return NextResponse.json({ graphs }, { headers: { "Cache-Control": "no-store" } });
+  // The new Home and public pages, "on" or "off" for everyone (EXHBT_HOME, lib/home-switch.ts); never what an admin's pass
+  // shows them. ?only=home answers at once.
+  const home = await homeForEveryone();
+  if (only === "home") return NextResponse.json({ home }, { headers: { "Cache-Control": "no-store" } });
   const settings: Record<string, boolean> = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
   // Read under either name (lib/ai/model.ts).
   settings[ANTHROPIC_API_KEYS_ENV] = Boolean(anthropicApiKey());
@@ -180,7 +188,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, start, themes, folder, story, tiles, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, start, themes, folder, story, tiles, graphs, home, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

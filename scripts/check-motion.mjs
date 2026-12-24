@@ -42,31 +42,53 @@
 // Something new that moves needs a reason the Motion rule accepts (a person pointed at, pressed, chose, typed, dragged
 // or opened something, or is waiting), its own reduced-motion guard, and a line here saying what it is.
 //
-// Tied to the scroll (decision 0036): one picture a page, the example exhbt on Home and on What is an exhbt, is put
-// together as it is scrolled into view. Its rules live in SCROLL_FILE. There, each selector of a rule that moves
-// something must start at the picture's frame ([data-example-parts]) and step into it (a space or >, never ~ or +),
-// so the rule can reach nothing outside the picture. A :where() or :is() round a whole selector is looked inside, and
-// a rule nested in another is read by its own selector. Only PICTURE_FILE may put that attribute on an element: other
-// script may name it only in a selector, so no other element can be the frame. Anything tied to the scroll anywhere
-// else fails, whatever the list says (a timeline, a range or a timeline's scope in a stylesheet, a class or a script),
-// and so does drawing the picture (<ExamplePicture>) anywhere but once on each of PICTURE_PAGES.
+// Tied to the scroll (decision 0036): one picture a page is put together as it is scrolled. There are two such
+// pictures (PICTURES, below): the example exhbt on today's Home and What is an exhbt, and, on the new Home, the two
+// files that go in under a strip of glass and come out as a page (decision 0051). Each one's rules live in a stylesheet
+// of its own. There, each selector of a rule that moves something must start at the picture's frame
+// ([data-example-parts], .front-feed[data-feed="scroll"]) and step into it (a space or >, never ~ or +), so the rule
+// can reach nothing outside the picture. A :where() or :is() round a whole selector is looked inside, and a rule nested
+// in another is read by its own selector. Only one file may draw each frame: other script may name it only in a
+// selector, so no other element can be the frame. Anything tied to the scroll anywhere else fails, whatever the list
+// says (a timeline, a range or a timeline's scope in a stylesheet, a class or a script), and so does drawing a picture
+// anywhere but once on each of its pages.
 //
 // Run it with `npm run check:motion`. `--print` prints what every file moves now, in the list's own shape. To count
 // somewhere else: node scripts/check-motion.mjs <folder>... (the list is then not used).
 import { existsSync } from "node:fs";
 import { isLab, read, walk } from "./lib-walk.mjs";
 
-/** The only stylesheet that may tie an animation to the scroll, and what it holds. */
-const SCROLL_FILE = "components/home/example-parts.css";
 /** A kind of movement that is tied to the scroll. */
 const SCROLL_TIED = /animation-(?:timeline|range)|(?:view|scroll)-timeline|timeline-scope|animation(?:Timeline|Range)|(?:[Vv]iew|[Ss]croll)Timeline|timelineScope/;
-/** The picture's frame, where each selector of a moving rule in SCROLL_FILE starts, and the one file that draws it. */
-const PICTURE = /^\[data-example-parts(?:="[^"]*")?\]/;
-const PICTURE_FILE = "components/home/ExampleParts.tsx";
-/** The frame's attribute named in script anywhere but in a selector (`[data-example-parts]`), which only reads it. */
-const FRAME = /(?<![\w-]|\[\s*)data-example-parts\b|\bdataset\s*(?:\.\s*exampleParts\b|\[\s*["'`]exampleParts\b)/g;
-/** The pages that draw the picture, once each. No other file may draw it, so no page can have two. */
-const PICTURE_PAGES = ["app/(marketing)/page.tsx", "app/(marketing)/what-is-an-exhbt/page.tsx"];
+/**
+ * The pictures that are put together by scrolling. `css` is the one stylesheet that may do it, and `frame` is where each
+ * selector of a moving rule in it starts. `file` is the one file that draws the frame, `named` finds the frame's attribute
+ * in script anywhere but in a selector, which only reads it, and `says` is its name. `tag` draws the picture, once each on
+ * `pages` and nowhere else, so no page can have two.
+ */
+const PICTURES = [
+  {
+    css: "components/home/example-parts.css",
+    frame: /^\[data-example-parts(?:="[^"]*")?\]/,
+    file: "components/home/ExampleParts.tsx",
+    named: /(?<![\w-]|\[\s*)data-example-parts\b|\bdataset\s*(?:\.\s*exampleParts\b|\[\s*["'`]exampleParts\b)/g,
+    says: "[data-example-parts]",
+    tag: /<ExamplePicture\b/g,
+    pages: ["app/(marketing)/page.tsx", "app/(marketing)/what-is-an-exhbt/page.tsx"],
+  },
+  {
+    css: "components/front/feed/feed.css",
+    // A string's inside is blank in the code this reads, so the value is held to "scroll" by the rule that finds its text (unscoped).
+    frame: /^\.front-feed\[data-feed="[^"]*"\]/,
+    text: /^\.front-feed\[data-feed="scroll"\]/,
+    file: "components/front/feed/HomeTop.tsx",
+    named: /<Feed\b[^>]*?\bby=(?!["']hand["'])|(?<![\w-]|\[\s*)data-feed=["']scroll/g,
+    says: '.front-feed[data-feed="scroll"]',
+    tag: /<HomeTop\b/g,
+    // The second is the tests' own page, which the live site answers with a 404.
+    pages: ["app/(front)/new/page.tsx", "app/dev/front/top/page.tsx"],
+  },
+];
 
 /** What each file moves (16 Dec 2026), exactly: a change that adds or takes out a movement changes its count here. */
 const BASELINE = {
@@ -146,12 +168,20 @@ const BASELINE = {
   // A graph's zoom handle gives a little under the finger, never under reduced motion (decision 0046). One transition,
   // and the guard that takes it off.
   "components/graphs/draw/css.ts": { transition: 1 },
+  // The new Home and public pages (decision 0051): a row's arrow gives under a press, and a question's plus turns to a
+  // minus when it is opened. Both stop under reduced motion.
+  "components/front/front.css": { transition: 2 },
+  // Pricing: the glass over the Free page slides down when it is pressed, and Max's three pages change places. Both are
+  // instant under reduced motion.
+  "components/front/pricing.css": { transition: 2 },
+  // Home's eight looks: a swatch gives a little under a press, and only with no preference for less motion.
+  "components/front/home/looks.css": { transition: 1 },
   // A project's story: a step, the turn or the findings slide open when a person presses them, and their arrow turns over. Still with less motion.
   "components/exhbt/story-css.ts": { transition: 2 },
   // The trust ticks' delays, with .tick-in above.
   "components/exhbt/TrustBadge.tsx": { "animationDelay:": 1 },
   // The example exhbt on Home and on What is an exhbt (decision 0036): its parts arrive whole and its marks draw as it
-  // is scrolled into view. The one file that may tie an animation to the scroll (SCROLL_FILE below). Its fifth
+  // is scrolled into view. One of the two files that may tie an animation to the scroll (PICTURES, above). Its fifth
   // animation-range is Home's ticks, which draw lower on the screen than the other marks (decision 0038).
   "components/home/example-parts.css": {
     "@keyframes example-held": 1,
@@ -164,6 +194,24 @@ const BASELINE = {
     "animation-timeline": 9,
     "timeline-scope": 1,
     "view-timeline": 5,
+  },
+  // Home's two files that go in under a strip of glass and come out as Alex's page (decision 0051): the page's window, the
+  // page held still inside it, the file's top row, and the file's name on the glass, which turns at the second file. All
+  // tied to the scroll and nothing else, and only with no preference for less motion. Dragging the glass is a script's.
+  "components/front/feed/feed.css": {
+    "@keyframes front-feed-face": 1,
+    "@keyframes front-feed-page": 1,
+    "@keyframes front-feed-heads": 1,
+    "@keyframes front-feed-first": 1,
+    "@keyframes front-feed-second": 1,
+    animation: 3,
+    "animation-name": 2,
+    "animation-range": 3,
+    "animation-timeline": 3,
+    "timeline-scope": 1,
+    "view-timeline": 1,
+    "view-timeline-name": 1,
+    "view-timeline-inset": 1,
   },
 
   // Dragging: each sortable list's items make room (the sortable's transition, then the style that applies it).
@@ -513,9 +561,9 @@ function selectorsIn(list) {
  * Whether a selector can find only the picture's frame and what is inside it: it starts at the frame, and its first
  * step from there goes into the frame (a space or >), never on to what comes after it (~ or +). A :where() or :is()
  * round the whole selector, its bracket closing at the end, is looked inside: each selector in it must do the same.
- * (In SCROLL_FILE's code a string's inside is blank, so a bracket in an attribute's value never counts.)
+ * (In the code this reads a string's inside is blank, so a bracket in an attribute's value never counts.)
  */
-function inPicture(selector) {
+function inPicture(selector, frame) {
   const s = selector.trim();
   const wrap = /^:(?:where|is)\(/.exec(s);
   if (wrap) {
@@ -525,9 +573,9 @@ function inPicture(selector) {
       if (s[i] === "(") depth++;
       else if (s[i] === ")" && --depth === 0) close = i;
     }
-    return close === s.length - 1 && selectorsIn(s.slice(wrap[0].length, close)).every(inPicture);
+    return close === s.length - 1 && selectorsIn(s.slice(wrap[0].length, close)).every((q) => inPicture(q, frame));
   }
-  if (!PICTURE.test(s)) return false;
+  if (!frame.test(s)) return false;
   // The frame's own compound selector ends at the first space or combinator outside brackets and parentheses.
   let depth = 0;
   let i = 0;
@@ -541,10 +589,10 @@ function inPicture(selector) {
 }
 
 /**
- * In SCROLL_FILE, each movement that is not a @keyframes, with the selector of the rule it is in, when one of that
- * rule's selectors could find something outside the picture (inPicture).
+ * In a picture's stylesheet, each movement that is not a @keyframes, with the selector of the rule it is in, when one of
+ * that rule's selectors could find something outside the picture (inPicture).
  */
-function unscoped(file) {
+function unscoped({ css: file, frame, text: written }) {
   // The selector is tested in `code`, where a string's inside is blank, and quoted from `text`, as it is written.
   const { text, code } = parse(read(file), true);
   const at = [];
@@ -559,7 +607,7 @@ function unscoped(file) {
   for (let i = 0; i <= code.length && next < at.length; i++) {
     while (next < at.length && at[next] <= i) {
       const rule = [...open].reverse().find((s) => !s.code.startsWith("@"));
-      if (!rule || !selectorsIn(rule.code).every(inPicture)) out.push([rule?.text || "(outside any rule)", lineOf(code, at[next])]);
+      if (!rule || !selectorsIn(rule.code).every((q) => inPicture(q, frame)) || (written && !selectorsIn(rule.text).every((q) => written.test(q.trim())))) out.push([rule?.text || "(outside any rule)", lineOf(code, at[next])]);
       next++;
     }
     const c = code[i];
@@ -598,28 +646,34 @@ if (printing || custom) {
 
 const tied = [];
 for (const [file, kinds] of Object.entries(now)) {
-  if (file === SCROLL_FILE) continue;
+  if (PICTURES.some((p) => p.css === file)) continue;
   for (const kind of Object.keys(kinds)) if (SCROLL_TIED.test(kind)) tied.push(`  ${file}: ${kind} (line ${where[file][kind].join(", ")})`);
 }
-if (now[SCROLL_FILE]) {
-  for (const [rule, line] of unscoped(SCROLL_FILE)) {
-    tied.push(`  ${SCROLL_FILE}: line ${line} moves something, but its rule does not start each selector at the picture's frame and step into it: ${rule.replace(/\s+/g, " ")}`);
+for (const p of PICTURES) {
+  if (!now[p.css]) continue;
+  for (const [rule, line] of unscoped(p)) {
+    tied.push(`  ${p.css}: line ${line} moves something, but its rule does not start each selector at the picture's frame and step into it: ${rule.replace(/\s+/g, " ")}`);
   }
 }
 for (const root of roots) {
   for (const file of walk(root, skip, /\.(?:[cm]?js|jsx|ts|tsx|mdx)$/)) {
     const { text, code } = parse(read(file), false);
-    const n = (code.match(/<ExamplePicture\b/g) ?? []).length;
-    if (n > (PICTURE_PAGES.includes(file) ? 1 : 0)) tied.push(`  ${file}: draws the example picture ${n} ${n === 1 ? "time" : "times"}`);
-    if (file !== PICTURE_FILE) for (const m of text.matchAll(FRAME)) tied.push(`  ${file}: names the picture's frame, data-example-parts, outside a selector (line ${lineOf(text, m.index)})`);
+    for (const p of PICTURES) {
+      const n = (code.match(p.tag) ?? []).length;
+      if (n > (p.pages.includes(file) ? 1 : 0)) tied.push(`  ${file}: draws the picture of ${p.file} ${n} ${n === 1 ? "time" : "times"}`);
+      if (file !== p.file) for (const m of text.matchAll(p.named)) tied.push(`  ${file}: makes a picture's frame, ${p.says} (line ${lineOf(text, m.index)})`);
+    }
   }
 }
 if (tied.length) {
   console.error("Motion check failed: something is tied to the scroll outside the one picture a page (decision 0036).\n");
   for (const t of tied) console.error(t);
   console.error(
-    `\nOnly ${SCROLL_FILE} may tie an animation to the scroll, and only in rules whose every selector starts at the picture's frame ([data-example-parts]) and steps into it (a space or >).` +
-      `\nOnly ${PICTURE_FILE} may put that attribute on an element (other code may name it only in a selector), and the picture is drawn once on each of ${PICTURE_PAGES.join(" and ")}.`,
+    PICTURES.map(
+      (p) =>
+        `\nIn ${p.css}, every selector of a rule that moves something starts at the picture's frame (${p.says}) and steps into it (a space or >).` +
+        `\nOnly ${p.file} may draw that frame (other code may name it only in a selector), and the picture is drawn once on each of ${p.pages.join(" and ")}.`,
+    ).join("") + "\nNothing else may tie an animation to the scroll.",
   );
   process.exit(1);
 }

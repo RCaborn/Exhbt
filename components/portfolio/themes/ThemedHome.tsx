@@ -1,8 +1,9 @@
 /* eslint-disable @next/next/no-img-element -- signed Storage URLs change hourly; next/image would cache the wrong one. */
-import { Fragment, memo } from "react";
+import { Fragment, memo, type ComponentType } from "react";
 import Link from "next/link";
 import { CircleCheck, CircleDashed } from "lucide-react";
 import { ThemedChart } from "@/components/charts/themed/ThemedChart";
+import { SketchView } from "@/components/graphs/SketchView";
 import { FootLinks } from "@/components/brand/FootLinks";
 import { Logo } from "@/components/brand/Logo";
 import { byFigures, resultOf } from "@/lib/figures";
@@ -18,8 +19,6 @@ import { featuredOf, FIELD, FOOT_LINK, hasFigure, introOf, lowerFirst, Section, 
 import { fontFamily, lookAttrs, printStyle, themeStyle } from "../themeFonts";
 import { homeCss, SHARED_CSS } from "./home-css";
 import { RoundPicture } from "./RoundPicture";
-import type { TileProject, WallTheme } from "../tiles/tile-ctx";
-import { Wall } from "../tiles/Wall";
 
 /**
  * A person's home page in one of the eight new themes (decision 0047): a top with their name, a round picture, a line
@@ -44,12 +43,13 @@ const APART = new Set(["dimension", "double", "box"]);
 /** The one that prints the number of a title as large as the wall allows. */
 const HUGE = "huge";
 
-export function ThemedHome(props: Props) {
+/** `HomeWall` (./HomeWall.tsx) is handed in by whoever may hang projects by size: imported here, every page would be sent a tile's scripts. */
+export function ThemedHome({ HomeWall, ...props }: Props & { HomeWall?: ComponentType<Props> }) {
   const { theme, sections, mode = "public", frame, edit } = props;
   const shown = edit ? sections : sections.filter((k) => mode === "preview" || sectionHasContent(k, props));
   const has = (k: SectionKey) => shown.includes(k) && sectionHasContent(k, props);
   // Hung by size (decision 0050), all their projects are one wall, where the first of the two sections with projects in stands.
-  const hung = Boolean(props.person.hang && props.projects.length > 0 && !props.thumbnail && (!edit || edit.wall));
+  const hung = Boolean(HomeWall && props.person.hang && props.projects.length > 0 && !props.thumbnail && (!edit || edit.wall));
   const wallAt = hung ? shown.find((k) => k === "featured" || k === "work") : undefined;
   const work = has("featured") ? "#best-work" : has("work") ? "#work" : null;
   const paper = printStyle(theme);
@@ -89,7 +89,7 @@ export function ThemedHome(props: Props) {
                 );
               }
               if (hung && key !== wallAt && (key === "featured" || key === "work")) return null;
-              const node = key === wallAt ? <Hung key="wall" {...props} /> : <ThemedSection key={key} sectionKey={key} {...props} theme={theme} />;
+              const node = HomeWall && key === wallAt ? <HomeWall key="wall" {...props} /> : <ThemedSection key={key} sectionKey={key} {...props} theme={theme} />;
               if (edit) return <Fragment key={key}>{edit.section({ key, index, count: shown.length }, node)}</Fragment>;
               return frame ? <div key={key}>{frame(key, node)}</div> : node;
             })}
@@ -285,25 +285,6 @@ function ThemedSection(props: Props & { sectionKey: SectionKey }) {
   return <Section {...props} />;
 }
 
-/** All their projects as a wall of tiles, in their order. */
-function Hung({ person, theme, projects, wall, edit }: Props) {
-  return (
-    <section data-section="work" id="work" aria-labelledby="work-h" className="nh-w hg-on">
-      <h2 id="work-h" className="sr-only">
-        My work
-      </h2>
-      <Wall tiles={projects.map((project) => ({ ...plainTile(project), ...wall?.tiles[project.id], project }))} hang={person.hang!} theme={theme as WallTheme} label="My work" edit={edit?.wall && { tile: edit.wall.tile, owner: () => edit.owner("work-end") }} draw={wall?.draw} />
-    </section>
-  );
-}
-/** A project as a tile when no more is known of it than its card says. */
-const plainTile = (project: HomeProject): TileProject => ({
-  project,
-  work: { number: "", label: "", result: "", title: project.title, line: "", steps: [] },
-  has: [...(project.figure.kind === "chart" ? (["graph"] as const) : project.figure.kind === "image" && project.imageUrl ? (["picture"] as const) : []), "words"],
-  ...(project.figure.kind === "chart" ? { chart: project.figure.chart } : {}),
-});
-
 const placeVars = ({ phone, wide }: TilePlace) => ({ "--from": wide.from, "--span": wide.span, "--row": wide.row + 1, "--graph-p": phone.graph, "--graph-w": wide.graph }) as Vars;
 const placeAttrs = ({ phone, wide }: TilePlace) => ({
   "data-words": phone.words,
@@ -433,10 +414,11 @@ const wallNumber = (theme: PortfolioTheme, number: string | null, title: string)
   Math.max(1, ...[number ?? "", ...byFigures(title).flatMap((w) => (w.figure ? [w.text] : []))].map((n) => runs(idOf(theme), n, parseFloat(theme.type.tracking) || 0))).toFixed(2);
 
 /** The project's picture: its graph, its image or the steps of how it was done. */
-function Picture({ project: { figure, imageUrl }, theme }: { project: HomeProject; theme: PortfolioTheme }) {
+function Picture({ project: { figure, imageUrl, drawn }, theme }: { project: HomeProject; theme: PortfolioTheme }) {
+  if (drawn) return drawn;
   switch (figure.kind) {
     case "chart":
-      return <ThemedChart data={figure.chart} theme={theme} />;
+      return figure.sketch ? <SketchView sketch={figure.sketch} chart={figure.chart} theme={theme} /> : <ThemedChart data={figure.chart} theme={theme} />;
     case "image":
       return imageUrl ? <img src={imageUrl} alt={figure.alt} /> : <p className="nh-text">{figure.alt}</p>;
     case "flow":

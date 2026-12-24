@@ -1,5 +1,5 @@
 import type { ExhbtDoc } from "./blocks";
-import { rowsFileOf, withoutRecipe } from "../graph-recipe";
+import { plainLeft, recipesIn, rowsFileOf, withoutOther } from "../graph-recipe";
 
 /**
  * The stored files an exhbt doc points at: each image section's file, the rows a long graph is drawn from
@@ -14,15 +14,15 @@ export function fileIdsIn(doc: Pick<ExhbtDoc, "sections" | "evidence">): string[
   return [...new Set(ids)];
 }
 
-/** The rows files alone. */
+/** The rows files alone, the other graph of a pair's included. */
 export function rowsFilesIn(doc: Pick<ExhbtDoc, "sections"> | null | undefined): string[] {
-  return (doc?.sections ?? []).flatMap((s) => (s.kind === "graph" ? (rowsFileOf(s.recipe) ?? []) : []));
+  return (doc?.sections ?? []).flatMap((s) => (s.kind === "graph" ? recipesIn(s).flatMap((r) => rowsFileOf(r) ?? []) : []));
 }
 
 /**
  * The doc without any file the person doesn't own: an image section whose file isn't in `keep` is dropped, and so
  * is a file as the work. A graph whose rows aren't theirs keeps its section and its plain chart, and loses the
- * recipe. The same object comes back when nothing changes.
+ * recipe. The other graph of a pair goes on its own. The same object comes back when nothing changes.
  */
 export function withoutFiles<T extends Pick<ExhbtDoc, "sections" | "evidence">>(doc: T, keep: ReadonlySet<string>): T {
   const gone = (recipe: unknown) => {
@@ -31,7 +31,7 @@ export function withoutFiles<T extends Pick<ExhbtDoc, "sections" | "evidence">>(
   };
   const sections = doc.sections
     .filter((s) => s.kind !== "image" || keep.has(s.fileId))
-    .map((s) => (s.kind === "graph" && gone(s.recipe) ? withoutRecipe(s) : s));
+    .map((s) => (s.kind !== "graph" ? s : gone(s.recipe) ? plainLeft(s) : gone(s.other) ? withoutOther(s) : s));
   const evidenceGone = doc.evidence?.kind === "file" && !keep.has(doc.evidence.fileId);
   if (sections.length === doc.sections.length && sections.every((s, i) => s === doc.sections[i]) && !evidenceGone) return doc;
   const out = { ...doc, sections };

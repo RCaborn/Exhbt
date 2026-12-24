@@ -2,8 +2,8 @@ import type { F } from "./facts";
 import type { Settled } from "./card";
 import { colOf, tableOf, visible, type View } from "./choose";
 import { SPOKEN } from "@/components/graphs/draw/text";
-import { nullWords, type Said, type Sentence } from "./text";
-import { isPace, plainName } from "./num";
+import { LASTS, nullWords, type Said, type Sentence } from "./text";
+import { book, isPace, plainName } from "./num";
 import { has, type Col, type Table } from "./table";
 import { rowClaims } from "./rows";
 import { afterThat, misplaced } from "./placed";
@@ -99,7 +99,7 @@ export const stems = (s: string) =>
 const shared = (a: Set<string>, b: Set<string>) => [...a].filter((q) => b.has(q));
 const NOT =
   /\b(not|never|can['’]t|cannot|couldn['’]t|don['’]t|doesn['’]t|didn['’]t|isn['’]t|wasn['’]t|won['’]t|wouldn['’]t|careful|may|might|could|unless|if)\b/i;
-const N: Record<string, number> = {
+const N = book({
   one: 1,
   two: 2,
   three: 3,
@@ -117,7 +117,7 @@ const N: Record<string, number> = {
   forty: 40,
   fifty: 50,
   hundred: 100,
-};
+});
 export const count = (w?: string) => (w === undefined ? undefined : (N[w.toLowerCase()] ?? (/^\d/.test(w) ? Number(w.replace(/,/g, "")) : undefined)));
 
 /* ---------------- which side of a comparison a clause is about ---------------- */
@@ -715,10 +715,12 @@ const pole = (s: string) => {
 /** "None of six passed", "every cube beat it", "all but one": the count settles it, or the write-up says the same of the same count. */
 function every(q: Said2): string | null {
   const { m, at, facts } = q,
-    s = q.s.replace(
-      /\b(?:at|after|above|in) all\b|\ball (?:along|day|over|year|round|the way|right|together|in all|summer|winter|week)\b|\bno (?:clear|real|big|significant)\b|\bevery (?:single )?(?:second|minute|hour|day|night|morning|evening|week|month|term|year|time)\b/gi,
-      " ",
-    );
+    s = q.s
+      .replace(LASTS, " ")
+      .replace(
+        /\b(?:at|after|above|in) all\b|\ball (?:along|day|over|year|round|the way|right|together|in all|summer|winter|week)\b|\bno (?:clear|real|big|significant)\b|\bevery (?:single )?(?:second|minute|hour|day|night|morning|evening|week|month|term|year|time)\b/gi,
+        " ",
+      );
   const bar = /\b(?:every \w+|all) (?:but|except)\b/i.test(q.s) ? counted(m, q.s, at) : null;
   if (bar) return bar.ok ? null : `"${bar.text}" isn't what the rows count`;
   const hit = NONE.exec(s) ?? ALL.exec(s);
