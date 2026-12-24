@@ -177,6 +177,7 @@ export const FACT_KINDS = [
   "share", // that count as a percentage of its whole; always carries the whole
   "median",
   "mean",
+  "sum", // what the rows of one group add up to
   "min",
   "max",
   "diff", // one median or mean minus another (b − a)

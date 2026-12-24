@@ -163,6 +163,17 @@ const made = (recipe: any, ...cols: any[]): Checked => ({ recipe: rec({ ...recip
   both("eight depots behind two shares: both shares and every depot", (w) => g.show === "every" && [`${pc(A)}%`, `${pc(B)}%`, "Old scanner", "New scanner", ...depots].every((q) => words(g.every!, w).some((x) => x.text === q)) && dark(g.every!, w).length === 4, (w) => [g.show, g.every && seen(g.every, w), g.misses]);
 }
 
+{
+  // Totals of groups of rows: a total has no place on its rows' scale, so it stands beside the group's name and has no line.
+  const stalls = ["Bread", "Cheese", "Flowers", "Honey", "Candles", "Soap"], day = [212, 184, 96, 143, 77, 58], fair = [198, 260, 141, 205, 133, 119], add = (l: number[]) => l.reduce((a, b) => a + b, 0), all = [...day, ...fair], own = [...stalls, "Fudge", "Olives", "Plants", "Prints", "Scarves", "Tea"], gbp = (v: number) => `\u00a3${v.toLocaleString("en-GB")}`;
+  const csv = file("takings.csv", ["stall,market,takings", ...own.map((n, i) => `${n},${i < 6 ? "Weekday" : "Saturday"},${all[i]}`)].join("\n")), ask = (t: string) => ({ kind: "dots", rowIs: "market", rowsAre: "markets", measure: "Total takings, \u00a3", rows: [{ name: "Weekday market", values: [gbp(add(day))] }, { name: "Saturday market", values: [gbp(add(fair))] }], title: t });
+  const g = await graph([file("report.md", `# Is the Saturday market worth it?\n\nI wrote down what twelve stalls took at two markets, in pounds.\n\n| Market | Total takings |\n|---|---|\n| Weekday market | ${gbp(add(day))} |\n| Saturday market | ${gbp(add(fair))} |\n\nThe Saturday market took ${gbp(add(fair))} in total and the weekday market ${gbp(add(day))}.\n`), csv], ask(`The Saturday market took ${gbp(add(fair))}, and the weekday one ${gbp(add(day))}`));
+  both("two totals from a file: every stall by name, each market's total beside its name", (w) => !!g.every && own.every((n) => seen(g.every!, w).includes(n)) && [gbp(add(day)), gbp(add(fair))].every((t) => words(g.every!, w).some((q) => q.text === t)) && /in all/.test(seen(g.every!, w)), (w) => [g.show, g.every && seen(g.every, w), g.misses]);
+  both("a total has no line through its rows, and the later group is dark", (w) => !!g.every && !/gx-mean"/.test(drawn(g.every!, w).svg) && drawn(g.every!, w).hits.shade.join() === [...Array(6).fill("soft"), ...Array(6).fill("strong")].join(), (w) => g.every && drawn(g.every, w).hits.shade.join());
+  both("the scale is the stalls' own: it ends near the largest of them", (w) => { const t = [...drawn(g.every!, w).svg.matchAll(/<text[^>]*gx-tk[^>]*>([\s\S]*?)<\/text>/g)].map((m) => Number(clean(m[1]!).replace(/[^\d.]/g, ""))); return t.length > 1 && Math.max(...t) >= 260 && Math.max(...t) <= 400; }, (w) => [...drawn(g.every!, w).svg.matchAll(/<text[^>]*gx-tk[^>]*>([\s\S]*?)<\/text>/g)].map((m) => clean(m[1]!)));
+  both("and the picture has the title's numbers, so it comes first", () => g.show === "every" && !unseen(g.every!, g.plain!), () => [g.show, g.misses]);
+}
+
 /* ================ 4. pairs stay pairs ================ */
 {
   const mean = (v: number[]) => v.reduce((p, q) => p + q, 0) / v.length, spread = (m: number, k: number) => [-9, -5, -2, 0, 2, 5, 9].map((d) => m + d * k);

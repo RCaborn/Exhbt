@@ -217,7 +217,7 @@ function weeks(a: Ask): Built | null {
 const telling = (names: string[]) => names.every((n) => /[a-z]{2}/i.test(n) && n.trim().length <= 40) && new Set(names.map((n) => n.toLowerCase().replace(/\d+/g, "#").trim())).size === names.length;
 /** A few things with names of their own, in the groups the copied rows are made from: six schools with the scheme and six without. Each stands by name, and its group's own number is a line through it and the rest of its group. */
 function members(a: Ask): Built | null {
-  const S = a.s.t, shares = a.c.kind === "shares", kind = shares ? (a.b.stat === "share" && !a.b.yes && a.b.y.length === 2 ? "share" as const : undefined) : KIND[a.b.stat]; if (a.b.each || !kind || !["share", "mean", "median"].includes(kind) || !shares && a.rows > 1 && a.names > 1) return null;
+  const S = a.s.t, shares = a.c.kind === "shares", kind = shares ? (a.b.stat === "share" && !a.b.yes && a.b.y.length === 2 ? "share" as const : undefined) : a.b.stat === "total" ? "sum" as const : KIND[a.b.stat]; if (a.b.each || !kind || !["share", "mean", "median", "sum"].includes(kind) || !shares && a.rows > 1 && a.names > 1) return null;
   const cells = a.s.cells.filter((x) => a.c.rows[x.i]!.cells[x.j] && (!shares || x.j === 1)), idx = cells.flatMap((x) => x.rows), at = cells.flatMap((x, k) => x.rows.map(() => k)); if (cells.length < 2 || cells.length > MOST.stretches || idx.length > MOST.named || cells.some((x) => x.rows.length < 2 || !shares && !x.y?.num) || new Set(idx).size < idx.length) return null;
   const who = S.cols.find((c) => (c.type === "label" || c.levels && !c.num) && telling(idx.map((i) => c.raw[i] ?? ""))), names = cellNames(a, cells); if (!who || !names) return null; const each = idx.map((i) => who.raw[i]!.trim());
   // Their names are words in view, and a picture has room for forty with its title.
@@ -464,7 +464,7 @@ function given(a: Ask, q: Built, mine: F[], data: Checked["data"], r: Recipe): s
     if (f.kind === "count") { const n = on.filter(Boolean).length; if (n !== cell.v) return `${n} are drawn where the write-up gives ${cell.text}`; continue; }
     if (f.kind === "share" && a.c.kind !== "shares") { const of = match(data, whereOf(q.facts[k]!.conds.slice(0, 1)))?.filter(Boolean).length ?? 0, p = (100 * on.filter(Boolean).length) / of; if (!(Math.abs(p - cell.v) <= 0.5 * 10 ** -cell.dp + 1e-9)) return `${p}% are drawn where the write-up gives ${cell.text}`; continue; }
     if (f.kind === "share") { const sum = (n: string) => data.cols.find((c) => c.name === n)!.v!.reduce<number>((s, x, i) => s + (on[i] ? x ?? 0 : 0), 0); if (sum(r.y[0]!) !== cell.v || sum(r.y[1]!) !== a.c.rows[f.i]!.cells[1]!.v) return "the shares drawn add up to other counts"; continue; }
-    const at = (p: number) => { const z = (v.length - 1) * p, l = Math.floor(z); return l + 1 < v.length ? v[l]! + (z - l) * (v[l + 1]! - v[l]!) : v[l]!; }, got = f.kind === "mean" ? v.reduce((p, x) => p + x, 0) / v.length : f.kind === "median" ? at(0.5) : f.kind === "p95" ? at(0.95) : f.kind === "max" ? v.at(-1)! : v[0]!;
+    const at = (p: number) => { const z = (v.length - 1) * p, l = Math.floor(z); return l + 1 < v.length ? v[l]! + (z - l) * (v[l + 1]! - v[l]!) : v[l]!; }, sum = v.reduce((p, x) => p + x, 0), got = f.kind === "sum" ? sum : f.kind === "mean" ? sum / v.length : f.kind === "median" ? at(0.5) : f.kind === "p95" ? at(0.95) : f.kind === "max" ? v.at(-1)! : v[0]!;
     if (!(Math.abs(got - aim) <= half) && !cell.bound) return `the rows drawn give ${got} where the write-up gives ${cell.text}`;
   }
   return null;
