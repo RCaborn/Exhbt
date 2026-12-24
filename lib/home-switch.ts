@@ -50,6 +50,9 @@ export const NEW_PAGES = {
 
 export const newPageAt = (pathname: string): string | undefined => (Object.hasOwn(NEW_PAGES, pathname) ? NEW_PAGES[pathname as keyof typeof NEW_PAGES] : undefined);
 
+/** The ads page once the site's buttons lead to the start: a name to type, where NEW_PAGES' own asks for a job. */
+export const adsPageAt = (page: string, startWaysIn: boolean): string => (page === NEW_PAGES["/start"] && startWaysIn ? "/new/start/own" : page);
+
 /** Whether an address is a new page's own, however it is spelt: it answers as an address that isn't there. */
 export function isNewPath(pathname: string): boolean {
   let path = pathname;

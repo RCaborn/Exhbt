@@ -7,7 +7,7 @@ import { graphsOn } from "@/lib/graphs-switch";
 import { APEX } from "@/lib/hosts";
 import { startWaysIn } from "@/lib/start-everyone-server";
 import { PlanetCloud } from "./Clouds";
-import { NameFormApart } from "./NameFormApart";
+import { NameForm } from "./NameForm";
 import "./own.css";
 
 /**
@@ -32,12 +32,12 @@ export async function NameBlock({ title, as: Heading = "h2", note, graphs = grap
             : "Your own address."}
         </Heading>
         {start ? (
-          <NameFormApart to={await actionHref()} action={ACTION} example={demoOwner.username} note={note}>
+          <NameForm to={await actionHref()} action={ACTION} example={demoOwner.username} note={note}>
             <p className="front-yours-line">{demoOwner.name}&rsquo;s graph. Yours goes here.</p>
             <div className="front-yours-graph" aria-hidden>
               {graphs ? <PlanetCloud /> : <Bars of="small-planets" plain />}
             </div>
-          </NameFormApart>
+          </NameForm>
         ) : (
           <>
             <p className="front-url" data-mine style={{ "--em": 9.4 } as React.CSSProperties}>

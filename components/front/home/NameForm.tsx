@@ -10,7 +10,7 @@ const MAX = 40;
 /** The example's address in ems, near enough until it is measured. Kept a hair wide, so it never runs over. */
 const WIDE = 9.3;
 
-/** There is one of these on a page. An id React makes comes out different in the browser for a part loaded by itself. */
+/** There is one of these on a page. */
 const id = "your-name";
 
 /** Its first letters, as an exhbt's round has them. */

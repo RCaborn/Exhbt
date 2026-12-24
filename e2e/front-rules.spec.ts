@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { checked } from "../components/graphs/drawn";
 import { barsOf, EXAMPLES, foundTitle, graphOf, type GraphKey } from "../lib/front/example-graphs";
-import { homeSwitchFor, isHomeSwitch, isNewPath, newPageAt, NEW_PAGES } from "../lib/home-switch";
+import { adsPageAt, homeSwitchFor, isHomeSwitch, isNewPath, newPageAt, NEW_PAGES } from "../lib/home-switch";
 import { sign } from "../lib/signed";
 import { isPassPart, PASS_SECONDS, passCookie, passFor, passGood, startPass, startPassGood, TRY_HOME_COOKIE, TRY_START_COOKIE } from "../lib/try-first";
 import { reached, ROOT, wayTo } from "./imports";
@@ -47,13 +47,26 @@ test.describe("The addresses", () => {
     }
     for (const no of ["", "/demo/small-planets", "/pricing/", "/Pricing", "/login", "/legal/privacy", "/new", "/new/pricing", "__proto__", "constructor", "toString"]) expect(newPageAt(no), no).toBeUndefined();
   });
+  test("the ads page has a second page for when the start is open, drawn for each request, and no other address does", () => {
+    const own = adsPageAt(NEW_PAGES["/start"], true);
+    const file = `app/(front)${own}/page.tsx`;
+    const src = readFileSync(path.join(ROOT, file), "utf8");
+    expect(isNewPath(own)).toBe(true);
+    expect(src).toContain(`<Frame at="/start"`);
+    // Without this the build would draw it once, with the switches as they stood that day.
+    expect(src).toContain(`export const dynamic = "force-dynamic"`);
+    for (const page of Object.values(NEW_PAGES)) {
+      expect(adsPageAt(page, false)).toBe(page);
+      if (page !== NEW_PAGES["/start"]) expect(adsPageAt(page, true)).toBe(page);
+    }
+  });
   test("an address under /new is one however it is spelt, and no other is", () => {
     for (const yes of ["/new", "/new/", "/new/pricing", "/new/nothing", "/%6eew", "/n%65w/pricing", "/new%2Fpricing", "//new", "/%2Fnew"]) expect(isNewPath(yes), yes).toBe(true);
     for (const no of ["/", "/news", "/newer/pricing", "/login/new", "/roadmap/new", "/exhbts/new", "/%", "/New"]) expect(isNewPath(no), no).toBe(false);
   });
   test("nothing on a new page asks the browser which page it is on", () => {
     const pages = (readdirSync(path.join(ROOT, "app/(front)"), { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx")).map((f) => path.join("app/(front)", f));
-    expect(pages.length).toBe(8);
+    expect(pages.length).toBe(9);
     const asks = pages.flatMap((p) => [...reached(p, "server").keys()].filter((f) => /\busePathname\b/.test(readFileSync(path.join(ROOT, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, ""))).map((f) => wayTo(reached(p, "server"), f)));
     expect(asks).toEqual([]);
   });

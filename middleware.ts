@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { APEX, appRootRedirectUrl, canonicalRedirectUrl, parseHost, toolHostEnabled, toolRedirectUrl } from "@/lib/hosts";
-import { HOME_COOKIE, homeSwitchFor, isNewPath, newPageAt } from "@/lib/home-switch";
+import { adsPageAt, HOME_COOKIE, homeSwitchFor, isNewPath, newPageAt } from "@/lib/home-switch";
+import { PORTFOLIO_KIND_COOKIE, portfolioForEveryone } from "@/lib/portfolio-kind";
 import { isPhase2Enabled as phase2 } from "@/lib/site";
 import { START_COOKIE, startSwitchFor } from "@/lib/start-switch";
 import { passCookie, passGood, startPassGood, TRY_HOME_COOKIE, TRY_START_COOKIE } from "@/lib/try-first";
@@ -67,12 +68,15 @@ export async function middleware(req: NextRequest) {
   // An admin's pass to try the start (decision 0054): their cookie, or the one in the link they emailed themselves, which may open in another browser.
   const linkPass = pathname === "/build" ? req.nextUrl.searchParams.get("pass") : null;
   const passInLink = await startPassGood(linkPass);
+  const startFacts = {
+    variable: process.env.EXHBT_START,
+    production: process.env.NODE_ENV === "production",
+    phase2: phase2(),
+    devCookie: req.cookies.get(START_COOKIE)?.value,
+  };
   const startOpen =
     startSwitchFor({
-      variable: process.env.EXHBT_START,
-      production: process.env.NODE_ENV === "production",
-      phase2: phase2(),
-      devCookie: req.cookies.get(START_COOKIE)?.value,
+      ...startFacts,
       pass: passInLink || (await startPassGood(req.cookies.get(TRY_START_COOKIE)?.value)),
     }) !== "off";
   const tool = toolRedirectUrl(rawHost, pathname, req.nextUrl.search, toolHostEnabled(), startOpen);
@@ -110,7 +114,9 @@ export async function middleware(req: NextRequest) {
     const everyone = homeSwitchFor(facts) === "on";
     if (everyone || homeSwitchFor({ ...facts, pass: await passGood("home", req.cookies.get(TRY_HOME_COOKIE)?.value) }) === "on") {
       const to = req.nextUrl.clone();
-      to.pathname = newPage;
+      // startWaysIn (lib/start-everyone-server.ts), which reads the request in a way this file can't.
+      const portfolio = portfolioForEveryone({ variable: process.env.EXHBT_PORTFOLIO, production: startFacts.production, devCookie: req.cookies.get(PORTFOLIO_KIND_COOKIE)?.value });
+      to.pathname = adsPageAt(newPage, startSwitchFor(startFacts) === "on" && portfolio === "page");
       const res = NextResponse.rewrite(to);
       // One person's, so nothing between them and us may keep it for the next.
       if (!everyone) res.headers.set("Cache-Control", "private, no-store");
