@@ -36,7 +36,7 @@ export function hours(): [string, Cell[][], string] {
 /** A day and an hour already in columns of their own, and only daytime hours. */
 export function gym(): [string, Cell[][], string] {
   const r = rnd(31), D = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], rows: Cell[][] = [["Day", "Hour", "Machine"]]; for (let i = 0; i < 260; i++) { const d = pick(r, [9, 5, 5, 4, 3, 2, 2]), h = 7 + pick(r, [3, 2, 1, 1, 1, 2, 1, 1, 1, 2, 8, 10, 6, 3]); rows.push([D[d]!, h, ["rower", "bike", "rack"][pick(r, [1, 2, 3])]!]); }
-  return ["gym_taps.csv", rows, "# When the gym is full\n\nI logged 260 visits to three machines. Monday at 6 in the evening was the worst time to go."];
+  return ["gym_taps.csv", rows, "# When the gym is full\n\nI logged 260 visits to three machines. Monday at 5 in the evening was the worst time to go."];
 }
 /** Links between measures, each against each, with the upper half left empty as SPSS prints it. */
 export function links(): [string, Cell[][], string] {
