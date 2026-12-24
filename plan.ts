@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Checked } from "./draw";
 import type { Source } from "./recipe";
+import type { Cut } from "./splits";
 import type { Table } from "./table";
 
 /**
@@ -148,6 +149,8 @@ export type Behind = {
   /** The measured column; for `share` the yes/no column and what counts as yes, for `rate` the part and the whole. */
   y: string[];
   yes?: string[];
+  /** For a `share` whose line is a number or a time the write-up names: where on the person's own column it stands. */
+  cut?: Cut;
   stat: Stat;
   rows?: Split;
   across?: Split;

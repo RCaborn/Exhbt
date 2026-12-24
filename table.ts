@@ -6,6 +6,7 @@ import { cellSaysOut, leftOut, saysOut, tame, type Sentence } from "./text";
 import { timesIn } from "./when";
 import { namesColumn } from "./reader";
 import { readKeys } from "./key";
+import type { Cut } from "./splits";
 
 /** A table with its columns typed, its gaps found and the odd cells put right, each with a note saying so. */
 export type Col = {
@@ -29,6 +30,8 @@ export type Col = {
   odds?: number;
   /** A made yes/no column: the column and the value it tests. */
   tests?: { on: string; is: string; not: boolean };
+  /** A made yes/no column: which side of a line the write-up names each row stands, along another column's scale. */
+  cut?: Cut;
 };
 export type Left = { row: number; why: string; name: string };
 export type Table = { id: string; from: Source; /** The words over it in the document. */ caption?: string; n: number; cols: Col[]; /** Rows not used in any sum, by the person's own word. */ left: Left[]; keep: Uint8Array; notes: string[]; rowName: string; /** The write-up gives this many of them itself, so its word stands whatever anyone else calls a row. */ rowSaid?: boolean; /** What the rows hold, where each is a group: 51 pupils in 3 groups. */ holds?: { n: number; what: string }; confirm?: boolean; more?: number; made?: boolean; /** A wide table turned round: the columns that hold the thing, when, and the value. */ turned?: { thing: string; when: string; value: string }; /** The table that holds this one's columns turned round, which is the one to draw. */ turnedInto?: string; /** The table that holds one row for each place out of several here, for a before and an after. */ foldedInto?: string; /** A made table of a few rows that is drawn like any other few rows. */ few?: boolean; /** Which rows a made table was drawn from, in words that follow what a row is: "in the middle band". */ only?: string; /** One row for each answer, counted or added up from another table: how many rows stand behind it, and what they are. */ summary?: { of: number; rows: string; /** The column counted, and the table it is in. */ on?: string; from?: string } };
