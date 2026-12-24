@@ -77,10 +77,17 @@ export async function putKept<S extends KeptStore>(store: S, id: string, value: 
   }
 }
 
-/** Whether this browser will hold a file at all: a few bytes are written, read back and taken out. */
+/**
+ * Whether this browser will hold a file at all: a byte is written, read back and taken out. It is put as it would lie,
+ * and not read out of a File first: Safari stops reading one as its page begins to leave, which is no answer to this.
+ */
 export async function holdsFiles(): Promise<boolean> {
   const id = "try";
-  const held = (await putKept("files", id, new File(["1"], "try.txt"))) && (await getKept("files", id))?.size === 1;
+  const put = await within("readwrite", true, (tx) => {
+    tx.objectStore("files").put({ bytes: new ArrayBuffer(1), type: "", name: "try.txt" } satisfies Lying, id);
+    return done;
+  });
+  const held = !!put && (await getKept("files", id))?.size === 1;
   await dropKept(id);
   return held;
 }
