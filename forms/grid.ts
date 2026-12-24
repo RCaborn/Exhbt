@@ -1,7 +1,8 @@
-import { alongside, ASIDE, byClock, byLong, byPair, byWide, counted, dayOf, hourName, hourOf, levelsOf, listed, natural, said, single, stemOf, ticked, timeAt, TOTAL, wideCols, wordAt, type Cross, type Kind } from "./cross";
+import { monthAt, alongside, ASIDE, byClock, byLong, byPair, byWide, counted, dayOf, hourName, hourOf, levelsOf, listed, natural, said, single, stemOf, ticked, timeAt, TOTAL, wideCols, wordAt, type Cross, type Kind } from "./cross";
 import { answers, beside, cap, colOf, finish, fitRows, groups, has, kept, low, made, namer, number, numbers, plainDp, plural, r1, say, sayCol, set, short, squash, titleOf, word, EDGE, LEAD } from "./kit";
 import { tickSize } from "../draw/plane";
 import type { Fault, Form, Graph, Made, Mark, Material, Offer, Scene, Shade, Sheet, Table, Told, Vouched } from "./types";
+import type { Col } from "../table";
 
 /**
  * Two lists crossed: what was taken for what, themes by person, weekdays by hour, finds by house, how closely each measure goes with each other one, genes
@@ -39,6 +40,8 @@ function hoursIn(t: string): [number, number] | null {
 }
 /** The keys of the numbers the title gives: "share:hid|heed". */
 const keysIn = (g: Graph): string[] => g.r.facts.filter((f) => f.key && g.r.title.includes(`{${f.id}}`)).map((f) => f.key!);
+/** "Plastic was taken for glass": whether the title says that this name is what something was taken for. */
+const takenFor = (t: string, name: string): boolean => { const w = squash(name).split(" ")[0]!, stem = w.slice(0, Math.max(3, w.length - 2)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return new RegExp(`\\b(?:for|as|to be)\\s+(?:an?\\s+|the\\s+)?[\u201c\u2018"']?${stem}`, "i").test(t); };
 function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
   const q = q0.turned ? gridOf(g) : q0, t = titleOf(g), out: Focus = { runs: [], row: [], col: [], right: false }, cell = (i: number, j: number) => { if (i >= 0 && j >= 0 && !out.runs.some((r) => r.i === i && r.from <= j && r.to >= j)) out.runs.push({ i, from: j, to: j }); };
   if (clock(g)) {
@@ -49,14 +52,14 @@ function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
   const R = said(q.R, t), C = same(g) ? R : said(q.C, t);
   if (same(g)) {
     if (kind(g) === "link") { if (R.length > 1) for (const b of R.slice(1, 4)) { const i = Math.max(R[0]!.k, b.k), j = Math.min(R[0]!.k, b.k); cell(i, j); } else if (R.length && !out.runs.length) out.row = out.col = [R[0]!.k]; return turn(out, q0); }
-    // "Hid was heard as heed": of the two cells that pair has, the one with more in it.
-    if (!out.runs.length) for (let k = 0; k + 1 < R.length && out.runs.length < 2; k += 2) { const a = R[k]!.k, b = R[k + 1]!.k; if (a !== b) share(q, a, b) >= share(q, b, a) ? cell(a, b) : cell(b, a); }
+    // "Hid was heard as heed" is one cell and never the other way about. "Hid and heed were mixed up" is the one of the two with more in it.
+    if (!out.runs.length) for (let k = 0; k + 1 < R.length && out.runs.length < 2; k += 2) { const a = R[k]!.k, b = R[k + 1]!.k; if (a !== b) takenFor(t, q.R[b]!) || share(q, a, b) >= share(q, b, a) ? cell(a, b) : cell(b, a); }
     if (!out.runs.length && !out.row.length && R.length === 1) out.row = [R[0]!.k];
   } else if (!out.runs.length) {
     if (R.length && C.length && R.length * C.length <= 4) { for (const a of R) for (const b of C) cell(a.k, b.k); out.row = []; out.col = []; }
     else if (!out.row.length && !out.col.length) { if (R.length && R.length < q.R.length) out.row = R.slice(0, 2).map((r) => r.k); else if (C.length && C.length < q.C.length) out.col = C.slice(0, 2).map((c) => c.k); }
   }
-  if (!out.runs.length && !out.row.length && !out.col.length && !out.right) { const s = (g.r.strongs ?? []).map((n) => q.R.indexOf(n)).filter((i) => i >= 0); if (same(g) && s.length === 2) share(q, s[0]!, s[1]!) >= share(q, s[1]!, s[0]!) ? cell(s[0]!, s[1]!) : cell(s[1]!, s[0]!); else out.row = s.slice(0, 2); }
+  if (!out.runs.length && !out.row.length && !out.col.length && !out.right) { const s = (g.r.strongs ?? []).map((n) => q.R.indexOf(n)).filter((i) => i >= 0); if (kind(g) === "link" && s.length === 2) cell(Math.max(...s), Math.min(...s)); else if (same(g) && s.length === 2) share(q, s[0]!, s[1]!) >= share(q, s[1]!, s[0]!) ? cell(s[0]!, s[1]!) : cell(s[1]!, s[0]!); else out.row = s.slice(0, 2); }
   return turn(out, q0);
 }
 const hourAt = (n: string): number => (n === "midnight" ? 0 : n === "noon" ? 12 : hourOf(n.replace(/\u00a0/g, " ")));
@@ -72,15 +75,17 @@ const RUNS = /^(?:years?|weeks?|wk|days?|t|time|min(?:utes?)?|hours?|sessions?|v
 const wrote = (m: Material): string => m.wrote ?? m.text, words = (t: Table, m: Material): string => `${t.caption ?? ""} ${(t.over ?? []).join(" ")} ${wrote(m)}`;
 const sameList = (a: readonly string[], b: readonly string[]): boolean => { const B = b.map((x) => squash(x).toLowerCase()), hit = a.filter((x) => B.includes(squash(x).toLowerCase())).length; return a.length > 2 && b.length > 2 && hit >= 3 && hit >= 0.7 * Math.max(a.length, b.length); };
 
+/** The names down the side. A month by year has its years there. */
+const sideOf = (t: Table): Col | null => namer(t) ?? t.cols.find((c, k) => k === 0 && !c.made && c.type === "date" && c.grain === "year" && new Set(c.raw).size === t.n && c.raw.every((x) => /^\s*\d{4}\s*$/.test(x))) ?? null;
 /** A square of cells: the names down the side and more names along the top. */
 function wide(t: Table, m: Material): { kind: Kind; same: boolean; says: string } | null {
-  const name = namer(t), rows = kept(t); if (!name || rows.length < 3 || rows.length > 40) return null; const cs = wideCols(t, name), H = cs.map((c) => sayCol(t, c.name)), R = rows.map((i) => name.raw[i]!); if (cs.length < 3 || cs.length > 31) return null;
+  const name = sideOf(t), rows = kept(t); if (!name || rows.length < 3 || rows.length > 40) return null; const cs = wideCols(t, name), H = cs.map((c) => sayCol(t, c.name)), R = rows.map((i) => name.raw[i]!); if (cs.length < 3 || cs.length > 31) return null;
   if (cs.every((c) => ticked(c))) return { kind: "tick", same: false, says: `which ${low(sayCol(t, name.name))} had which of ${cs.length} things, a dot for each` };
   if (!cs.every((c) => !!c.num && c.type !== "date" && c.unit === cs[0]!.unit)) return null; const vs = cs.flatMap((c) => rows.flatMap((i) => (has(c, i) ? [c.num![i]!] : []))), whole = vs.every((v) => Number.isInteger(v) && v >= 0), square = sameList(R, H), about = words(t, m); if (vs.length < 6) return null;
   if (square && !whole && vs.every((v) => Math.abs(v) <= 1.0001) && rows.every((i) => { const c = cs.find((x) => squash(sayCol(t, x.name)).toLowerCase() === squash(name.raw[i]!).toLowerCase()); return !c || !has(c, i) || Math.abs(c.num![i]! - 1) < 0.001; })) return { kind: "link", same: true, says: `how closely each ${low(sayCol(t, name.name)) === "name" ? "measure" : low(sayCol(t, name.name))} goes with each other one` };
   if (square && whole) return { kind: "count", same: true, says: `which ${low(sayCol(t, name.name))} was taken for which, a dot for each` };
   const sums = t.cols.find((c) => c.num && /^(?:row |grand )?totals?$/i.test(c.name.trim())), adds = !!sums && rows.every((i) => !has(sums, i) || Math.abs(sums.num![i]! - cs.reduce((a, c) => a + (has(c, i) ? c.num![i]! : 0), 0)) < 0.51), stem = stemOf(H) ?? (H.every((h) => /^\D+\s?\d{1,2}$/.test(h)) && new Set(H.map((h) => h.replace(/\s?\d+$/, ""))).size <= H.length / 2 ? H[0]!.replace(/\s?\d+$/, "") : undefined), times = H.every((h) => RUNS.test(h.trim())), named = !!natural(H) && H.every((h) => dayOf(h) >= 0 || /^[A-Z][a-z]{2}/.test(h) && !/\d/.test(h));
-  if (times && !HEAT.test(about)) return null; const by = low(stem ?? (named ? (dayOf(H[0]!) >= 0 ? "weekday" : "month") : colsNoun(m, H) ? single(colsNoun(m, H)!) : "column"));
+  if (times && !HEAT.test(about) && !(adds && H.every((h) => /^year \d{1,2}$/i.test(h.trim())))) return null; /* Year 7 to Year 11 are classes at school */ const by = low(stem ?? (named ? (dayOf(H[0]!) >= 0 ? "weekday" : "month") : colsNoun(m, H) ? single(colsNoun(m, H)!) : "column"));
   if (whole && !cs[0]!.unit && (adds || !!stem || HEAT.test(about) || CODES.test(`${name.name} ${t.caption ?? ""}`) || dayOf(H[0]!) >= 0 && named)) { const t01 = vs.every((v) => v <= 1); return { kind: t01 ? "tick" : "count", same: false, says: `how many in each ${low(sayCol(t, name.name))} by ${by}, a dot for each` }; }
   return !whole && rows.length > 3 && (!!stem || named || HEAT.test(about)) ? { kind: "value", same: false, says: `the value for each ${low(sayCol(t, name.name))} in each ${by}, larger dots for more` } : null;
 }
@@ -96,7 +101,7 @@ function pairs(t: Table, m: Material): { a: string; b: string; same: boolean }[]
 const AGREES = /\b(?:dis)?agree|\b(?:dis)?satisfied|\bnever\b.*\balways\b|\balways\b.*\bnever\b/i, SENT = /timestamp|submit|respon|started|completed|modified|created/i;
 function offers(t: Table, m: Material): Offer[] {
   if (t.turned) return []; // a square turned into lines is offered as the square
-  const out: Offer[] = [], w = wide(t, m), name = namer(t); if (w) out.push({ form: "grid", table: t.id, parts: { name: name!.name }, set: { shape: "wide", kind: w.kind, same: w.same }, says: w.says }); if (w?.same) return out;
+  const out: Offer[] = [], w = wide(t, m), name = sideOf(t); if (w) out.push({ form: "grid", table: t.id, parts: { name: name!.name }, set: { shape: "wide", kind: w.kind, same: w.same }, says: w.says }); if (w?.same) return out;
   const rows = kept(t), at = t.n >= 30 && HOURS.test(words(t, m)) ? t.cols.find((c) => !c.made && !SENT.test(c.name) && c.raw.length === t.n && rows.filter((i) => timeAt(c.raw[i]!) >= 0).length >= rows.length * 0.8 && c.type === "date") : undefined, day = t.cols.find((c) => !c.made && c.levels && c.levels.length > 3 && c.levels.every((l) => dayOf(l) >= 0)), hour = t.cols.find((c) => !c.made && /\b(?:hour|time|hr)\b/i.test(c.name) && c !== day && rows.filter((i) => hourOf(c.raw[i] ?? "") >= 0).length >= rows.length * 0.9);
   const thing = t.rowName && t.rowName !== "row" ? plural(low(t.rowName), 2) : "rows"; if (at && uneven(t, at.raw, rows)) out.push({ form: "grid", table: t.id, parts: { at: at.name }, set: { shape: "clock", kind: "count", clock: true }, says: `${thing} by weekday and hour of the day, a dot for each` });
   else if (day && hour && t.n >= 30 && !numbers(t).some((c) => c !== hour && c.name !== hour.name && c.gaps === 0 && /\b(?:count|total|n|number)\b/i.test(c.name))) out.push({ form: "grid", table: t.id, parts: { name: day.name, across: hour.name }, set: { shape: "clock", kind: "count", clock: true }, says: `${thing} by weekday and hour of the day, a dot for each` });
@@ -117,7 +122,7 @@ function longOf(t: Table): { name: string; across: string; v: string } | null {
 function reorder(q: Cross, R: readonly string[], C: readonly string[]): Cross { return { ...q, R: [...R], C: [...C], cell: R.map((r) => C.map((c) => { const i = q.R.indexOf(r), j = q.C.indexOf(c); return i < 0 || j < 0 ? null : q.cell[i]![j]!; })) }; }
 function fromFile(o: Offer, told: Told, m: Material): Made {
   const t = m.tables.find((x) => x.id === o.table); if (!t) return { miss: "no such table" }; const S = o.set ?? {}, P = o.parts, text = wrote(m), col = (n?: string) => (n ? colOf(t, n) : undefined), K = S.kind as Kind, one = !!S.same, noun = low(told.rowsAre || (t.rowName && t.rowName !== "row" ? plural(t.rowName, 2) : "")); let q: Cross, order = "";
-  if (S.shape === "wide") { const name = col(P.name) ?? namer(t)!, cs = wideCols(t, name); q = byWide(t, name, cs, K); } else if (S.shape === "clock") q = byClock(t, col(P.at), col(P.name), col(P.across), noun || "rows"); else if (S.shape === "long") q = byLong(t, col(P.name)!, col(P.across)!, col(P.v)!); else q = byPair(t, col(P.name)!, col(P.across)!, noun || "rows");
+  if (S.shape === "wide") { const name = col(P.name) ?? sideOf(t)!, cs = wideCols(t, name); q = byWide(t, name, cs, K); } else if (S.shape === "clock") q = byClock(t, col(P.at), col(P.name), col(P.across), noun || "rows"); else if (S.shape === "long") q = byLong(t, col(P.name)!, col(P.across)!, col(P.v)!); else q = byPair(t, col(P.name)!, col(P.across)!, noun || "rows");
   if (q.R.length < 2 || q.C.length < 2) return { miss: "fewer than two rows or columns", ask: "Which two lists does your table cross?" };
   let flipped = false;
   // One list on both sides keeps one order on both: the write-up's own where it gives one, or like by like, so that whatever was mixed up lies along the diagonal.
@@ -257,7 +262,7 @@ function count(g: Graph, brief: boolean): string {
   if (K === "link") return brief ? "Bigger means a closer link; an open ring means opposite ways." : "The bigger the dot, the closer the link. A ring means one goes up as the other goes down.";
   if (K === "value") { const neg = g.val("v").some((v) => (v ?? 0) < 0), what = low(g.name("v")); return neg ? (brief ? "Bigger means further from zero; a ring is below it." : `The bigger the dot, the further the ${what} is from zero. A ring is below it.`) : brief ? `Bigger means more.` : `The bigger the dot, the higher the ${what}.`; }
   if (K === "tick") return brief || !g.r.set?.cols ? `A dot for each ${one === "column" ? "one that had it" : `${one} that had it`}.` : `${cap(number(q.C.length, 0))} ${c}. A dot for each ${one} that had it.`;
-  const dot = k > 1 ? `one dot for every ${number(k, 0)}` : "one dot each"; if (same(g)) return brief ? `${n} ${w}. The diagonal is right.` : `${n} ${w}, ${dot}. Those on the diagonal are right.`; return ones(g) || clock(g) ? `${n} ${w}, ${dot}.` : k > 1 ? `${cap(dot)}.` : CODES.test(`${g.name("name")} ${rowsAre(g)}`) ? "A dot for each time it came up." : `${n} in all, ${dot}.`;
+  const dot = k > 1 ? `one dot for every ${number(k, 0)}` : "one dot each"; if (same(g)) return brief ? `${n} ${w}. The diagonal is right.` : `${n} ${w}, ${dot}. Those on the diagonal are right.`; return ones(g) || clock(g) ? `${n} ${w}, ${dot}.` : k === 1 && CODES.test(`${g.name("name")} ${rowsAre(g)}`) ? "A dot for each time it came up." : `${n} in all, ${dot}.`;
 }
 /** A cell in words: "hid, heed: 31 of 88, 35%". */
 const cellSaid = (g: Graph, q: Grid, i: number, j: number): string => { const v = q.at[i]![j] ?? 0; return dots(g) ? (kind(g) === "tick" ? (v ? "yes" : "no") : same(g) ? `${number(v, 0)} of ${number(total(q.at[i]!), 0)}, ${Math.round(share(q, i, j))}%` : number(v, 0)) : q.at[i]![j] === null ? "none" : shown(g, v); };
@@ -271,6 +276,7 @@ const hourName1 = (n: string): string => { const h = hourAt(n) + 1; return h ===
 function table(g: Graph): Sheet {
   const q = gridOf(g), d = dots(g), taken = same(g) && d, K = kind(g); return { heads: [g.name("name") || cap(g.r.names.row ?? "Row"), ...q.C, ...(d ? [taken ? "Right" : "In how many", "All"] : [])], rows: q.R.map((r, i) => [r, ...q.C.map((_, j) => { const v = q.at[i]![j]; return v === null ? "" : K === "tick" ? (v ? "Yes" : "No") : taken && v ? `${number(v!, 0)} (${Math.round(share(q, i, j))}%)` : shown(g, v!); }), ...(d ? [taken ? `${Math.round(share(q, i, i))}%` : `${hits(q.at[i]!)} of ${q.C.length}`, number(total(q.at[i]!), 0)] : [])]) };
 }
+const FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 function own(g: Graph): string {
   const q = gridOf(g), K = kind(g), cells = q.R.flatMap((_, i) => q.C.map((_, j) => ({ i, j, v: q.at[i]![j] }))).filter((c): c is { i: number; j: number; v: number } => c.v !== null && c.v !== undefined), top = (f: (c: { i: number; j: number; v: number }) => number) => [...cells].sort((a, b) => f(b) - f(a) || a.i - b.i)[0]!, nm = (s: string) => short(s);
   if (K === "link") { const c = top((x) => Math.abs(x.v)); return `${nm(q.R[c.i]!)} and ${low(nm(q.C[c.j]!))} were linked most closely, at ${shown(g, c.v)}`; }
@@ -278,6 +284,8 @@ function own(g: Graph): string {
   if (same(g)) { const c = top((x) => (x.i === x.j ? -1 : share(q, x.i, x.j))); return `\u201c${nm(q.R[c.i]!)}\u201d was taken for \u201c${nm(q.C[c.j]!)}\u201d ${Math.round(share(q, c.i, c.j))}% of the time`; }
   if (clock(g)) { const c = top((x) => x.v); return `${q.R[c.i]} at ${q.C[c.j]} was the busiest hour, with ${number(c.v, 0)}`; }
   if (K === "tick" || CODES.test(g.name("name"))) { const w = q.R.map((_, i) => hits(q.at[i]!)), i = w.indexOf(Math.max(...w)); return `${nm(q.R[i]!)} came up in ${w[i]} of ${q.C.length}${g.r.set?.cols ? ` ${colsAre(g)}` : ""}`; }
+  // Rows that are years have no name to lead with, so the column that comes to the most does.
+  if (q.R.every((r) => /^\d+$/.test(r))) { const w = q.C.map((_, j) => total(column(q, j))), j = w.indexOf(Math.max(...w)); return `${FULL[monthAt(q.C[j]!)] ?? nm(q.C[j]!)} had ${number(w[j]!, 0)} of the ${number(total(w), 0)}`; }
   const c = top((x) => x.v); return `${nm(q.R[c.i]!)} with ${nm(q.C[c.j]!)} was the commonest pairing, ${number(c.v, 0)} of ${number(total(q.at.flat()), 0)}`;
 }
 const long1 = (F: Focus): boolean => F.runs[0]!.from === F.runs[0]!.to;
@@ -286,11 +294,12 @@ function means(g: Graph, title: string): Fault[] {
   if (!F.runs.length && !F.row.length && !F.col.length && !F.right && !same(g)) return [{ rule: "M5", what: "the title names no row, column or cell of the grid" }];
   // "Mostly taken for", "most often by car": the cell holds more than any other of its row.
   if (dots(g) && !clock(g) && F.runs.length === 1 && F.runs[0]!.from === F.runs[0]!.to && /\b(?:mostly|mainly|usually|most often|most of the time)\b/i.test(t)) { const r = F.runs[0]!; if (q.C.some((_, j) => (q.at[r.i]![j] ?? 0) > (q.at[r.i]![r.from] ?? 0))) return [{ rule: "M11", what: "the title says mostly, and another cell of the row holds more" }]; }
+  if (dots(g) && same(g) && F.runs.length === 1 && /\b(?:often|usually|regularly|kept)\b/i.test(t)) { const r = F.runs[0]!; if (r.i !== r.from && q.C.some((_, j) => j !== r.i && (q.at[r.i]![j] ?? 0) > (q.at[r.i]![r.from] ?? 0))) return [{ rule: "M11", what: "the title says often, and that name was taken for another more often still" }]; }
   if (K === "value" && top && F.row.length === 1 && !F.runs.length) { const mean = (r: (number | null)[]) => total(r) / Math.max(1, r.filter((v) => v !== null).length), f = [mean, (r: (number | null)[]) => Math.max(...r.map((v) => v ?? -Infinity))].map((h) => q.at.map(h)); if (!f.some((v) => v[F.row[0]!]! >= Math.max(...v) - 1e-9)) return [{ rule: "M11", what: "the title says the most and another row has more" }]; }
   // "The most" has to be the most by one way of counting or another.
   const best = (mine: number[], all: number[]) => mine.some((m) => (top ? m >= Math.max(...all) - 1e-9 : m <= Math.min(...all) + 1e-9)); if (top !== least && !/\b(?:almost|at (?:most|least)|most (?:of|people|were|had|were))\b/i.test(t) && dots(g)) {
     const say1 = [{ rule: "M11" as const, what: `the title says ${top ? "the most" : "the least"} and the grid doesn't` }];
-    if (F.row.length === 1 && !F.runs.length) { const f = [total, hits].map((h) => q.at.map(h)); if (!same(g) && !f.some((v) => best([v[F.row[0]!]!], v))) return say1; } if (F.col.length === 1 && !F.runs.length) { const f = [total, hits].map((h) => q.C.map((_, j) => h(column(q, j)))); if (!same(g) && !f.some((v) => best([v[F.col[0]!]!], v))) return say1; }
+    if (F.row.length === 1 && !F.runs.length) { const f = [total, hits].map((h) => q.at.map(h)); if (!same(g) && !f.some((v, k) => (k === 0 || new Set(v).size > 1) && best([v[F.row[0]!]!], v))) return say1; } if (F.col.length === 1 && !F.runs.length) { const f = [total, hits].map((h) => q.C.map((_, j) => h(column(q, j)))); if (!same(g) && !f.some((v, k) => (k === 0 || new Set(v).size > 1) && best([v[F.col[0]!]!], v))) return say1; }
     // The busiest time of a week is busier than any other stretch as long, on any day.
     if (clock(g) && F.runs.length === 1 && top) { const r = F.runs[0]!, long = r.to - r.from + 1, sum = (i: number, j: number) => total(q.at[i]!.slice(j, j + long)), mine = sum(r.i, r.from); if (q.R.some((_, i) => q.C.some((_, j) => j + long <= q.C.length && (i !== r.i || Math.abs(j - r.from) >= long) && sum(i, j) > mine))) return say1; }
     if (clock(g) && F.runs.length === 1 && long1(F) && top && q.R.some((_, i) => q.C.some((_, j) => (q.at[i]![j] ?? 0) > (q.at[F.runs[0]!.i]![F.runs[0]!.from] ?? 0)))) return say1;

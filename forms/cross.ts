@@ -19,7 +19,7 @@ export type Kind = "count" | "tick" | "value" | "link";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const dayOf = (s: string): number => { const m = /^(mon|tue|wed|thu|fri|sat|sun)(?:s|rs|nes|r|ur)?(?:days?)?\.?$/i.exec(s.trim()); return m ? DAYS.findIndex((d) => d.toLowerCase().startsWith(m[1]!.toLowerCase())) : -1; };
-const monthAt = (s: string): number => (/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?$/i.test(s.trim()) ? MONTHS.findIndex((d) => s.trim().toLowerCase().startsWith(d.toLowerCase())) : -1);
+export const monthAt = (s: string): number => (/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?$/i.test(s.trim()) ? MONTHS.findIndex((d) => s.trim().toLowerCase().startsWith(d.toLowerCase())) : -1);
 /** "6 am", "noon", "9 pm". */
 export const hourName = (h: number): string => (h === 0 || h === 24 ? "midnight" : h === 12 ? "noon" : `${h % 12 || 12}\u00a0${h < 12 ? "am" : "pm"}`);
 /** The hour in "18", "18:00", "6 pm", "18h", "0600", "9-10". -1 for anything else. */
