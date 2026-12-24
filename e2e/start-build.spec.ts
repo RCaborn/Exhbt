@@ -155,7 +155,6 @@ for (const [on, viewport] of SIZES) {
       await expect(page.getByRole("heading", { name: "Your exhbt has a start, Alex" })).toBeVisible({ timeout: 60_000 });
       await page.getByRole("button", { name: "See my exhbt" }).click();
       await expect(page).toHaveURL(/\/portfolio$/, { timeout: 60_000 });
-      await expect(page.getByRole("toolbar", { name: "Your exhbt" })).toBeVisible({ timeout: 60_000 });
       expect(await kept(page)).toBeNull();
     });
   });

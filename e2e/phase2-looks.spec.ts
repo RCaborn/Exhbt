@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { themeById } from "../lib/every-theme";
+import { withLinks } from "./fixtures/job-links";
 import { ALL_THEMES, contrastPairs, contrastRatio, FONTS, PORTFOLIO_THEMES, type FontKey, type PortfolioTheme } from "../lib/portfolio-themes";
 
 // The portfolio looks on the pages themselves (decision 0018): every look's colours checked from its
@@ -132,6 +133,23 @@ test.describe("Night, the dark look", () => {
     await expect(page.locator("article")).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(page.locator("article h1")).toHaveCSS("color", rgb("#0e0f12"));
     await expect(page.locator('[data-part="graph"]').first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  });
+
+  test("a page made for one job prints on paper too", async ({ page }) => {
+    const f = withLinks(`nightjob${Date.now().toString(36)}`);
+    const { username } = (await (await page.request.post("/dev/portfolio-parity", { data: { ...f, look: "night" } })).json()) as { username: string };
+    await page.goto(`/p/${username}/northfield-analyst`);
+    const job = page.locator("[data-job-page]");
+    await expect(job).toHaveAttribute("data-theme", "night");
+    await page.emulateMedia({ media: "print" });
+    await expect(job).toHaveCSS("background-color", /^(rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\))$/);
+    // No word is pale: each is at least 4.5 to 1 on the white of the sheet.
+    expect(
+      await job.evaluate((root) => {
+        const lum = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+        return [...root.querySelectorAll("h1, h2, h3, p, li, dt, dd")].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && !e.closest("a, svg, [data-flow]") && 1.05 / (lum(getComputedStyle(e).color) + 0.05) < 4.5).map((e) => e.textContent!.slice(0, 40));
+      }),
+    ).toEqual([]);
   });
 });
 

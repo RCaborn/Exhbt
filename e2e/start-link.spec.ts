@@ -249,18 +249,16 @@ test.describe("asking the server", () => {
     await expect.poll(async () => (await kept(page))?.state).toMatchObject({ link: "alexmcneil", noLink: false });
   });
 
-  test("what Free gives is three lines at most, on the narrowest phone", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 640 });
+  test("what Free gives is three lines at most on most phones, and whole on the narrowest", async ({ page }) => {
     await server(page);
     await openOn(page, answers());
     await expect(said(page)).toContainText(FREE);
-    const lines = () => said(page).evaluate((e) => {
-      const r = document.createRange();
-      r.selectNodeContents(e);
-      return new Set([...r.getClientRects()].filter((q) => q.width > 1 && q.height > 8).map((q) => Math.round(q.bottom))).size;
-    });
-    await expect.poll(lines).toBeLessThanOrEqual(4);
-    await fits(page, "the link on the narrowest phone");
+    const lines = () => said(page).evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
+    for (const [width, most] of [[390, 3], [360, 3], [320, 4]] as const) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect.poll(lines, { message: `at ${width}` }).toBeLessThanOrEqual(most);
+      await fits(page, `the link at ${width}`);
+    }
   });
 
   test("a link they typed stays when their name changes, and one we filled in is made again", async ({ page }) => {

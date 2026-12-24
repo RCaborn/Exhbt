@@ -162,7 +162,10 @@ test.describe("with no script", () => {
 
   test("the page says what it needs", async ({ page }) => {
     await page.goto("/build");
-    await expect(page.getByText("This page needs JavaScript. Turn it on in your browser, then open the page again.")).toBeVisible();
+    // Playwright leaves a <noscript> out of what it finds by its words.
+    const said = page.locator(".start noscript p");
+    await expect(said).toBeVisible();
+    await expect(said).toHaveText("This page needs JavaScript. Turn it on in your browser, then open the page again.");
   });
 });
 
