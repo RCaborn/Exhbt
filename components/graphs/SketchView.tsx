@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { chartSummary, type Chart } from "@/lib/exhbt/charts";
-import { graphPairs, graphVars } from "@/lib/graph-vars";
+import { graphPairs, graphVars, READER_VARS } from "@/lib/graph-vars";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import type { Sketch } from "./draw/sketch";
 
@@ -15,6 +15,7 @@ const CSS = `
 .gs path{fill:none;stroke:var(--c);stroke-linecap:round;stroke-linejoin:round}
 .gs figcaption{font-size:.9375rem;font-weight:600;line-height:1.3;color:var(--g-ink);text-wrap:balance;overflow-wrap:anywhere}
 @media (prefers-contrast:more){.gs{--g-strong:var(--g-strong-more)!important;--g-soft:var(--g-soft-more)!important}}
+@media (forced-colors:active){.gs{${READER_VARS}}}
 @media print{.gs{--g-strong:var(--g-strong-paper)!important;--g-soft:var(--g-soft-paper)!important;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}}`;
 
 /** The part of the 100 by 100 box the drawing stands in, with room for its widest mark: most graphs are wider than tall. */
