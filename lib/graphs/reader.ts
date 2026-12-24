@@ -2,9 +2,9 @@
 import { has, type Col, type Table } from "./table";
 import type { Sentence } from "./text";
 import { oddPlural } from "@/components/graphs/draw/text";
-import { plainName } from "./num";
+import { book, esc, plainName } from "./num";
 
-const SHORT: Record<string, string> = {
+const SHORT: Record<string, string> = book({
   wk: "week",
   wks: "weeks",
   dur: "duration",
@@ -24,7 +24,7 @@ const SHORT: Record<string, string> = {
   yrs: "years",
   hrs: "hours",
   mins: "minutes",
-};
+});
 const PEOPLE = /^(ppts?|pp|pps|participants?|subjects?|subj|respondents?|persons?)$/i;
 const same = (word: string, was: string) => (/^[A-Z]/.test(was) ? word.charAt(0).toUpperCase() + word.slice(1) : word);
 
@@ -116,23 +116,21 @@ export const inWords = (n: number): string =>
   !Number.isInteger(n) || n < 1 || n > 99 ? String(n) : n < 20 ? WORDS[n]! : `${TENS[Math.floor(n / 10)]}${n % 10 ? `-${WORDS[n % 10]}` : ""}`;
 const spelt = (n: number) => `(?:${n.toLocaleString("en-GB").replace(/,/g, ",?")}${n > 0 && n < 100 ? `|${inWords(n).replace("-", "[- ]?")}` : ""})`;
 /** One of a plural, or nothing when the word isn't one. */
-export const single = (w: string): string =>
-  (
-    ({
-      people: "person",
-      children: "child",
-      men: "man",
-      women: "woman",
-      mice: "mouse",
-      leaves: "leaf",
-      loaves: "loaf",
-      knives: "knife",
-      shelves: "shelf",
-      sheep: "sheep",
-      fish: "fish",
-      species: "species",
-    }) as Record<string, string>
-  )[w] ?? one(w);
+const ONE_OF = book({
+  people: "person",
+  children: "child",
+  men: "man",
+  women: "woman",
+  mice: "mouse",
+  leaves: "leaf",
+  loaves: "loaf",
+  knives: "knife",
+  shelves: "shelf",
+  sheep: "sheep",
+  fish: "fish",
+  species: "species",
+});
+export const single = (w: string): string => ONE_OF[w] ?? one(w);
 /** Words that are never what a row is: units, parts of a sum, and the words a sentence turns on. */
 const NOT_ROWS =
   /^(?:times?|percent|percents|points?|marks?|degrees?|seconds?|minutes?|hours?|metres?|centimetres?|millimetres?|kilometres?|grams?|kilos?|kilograms?|litres?|millilitres?|pounds?|pence|newtons?|volts?|amps?|watts?|joules?|decibels?|miles?|calories|words?|figures?|numbers?|results?|others?|ways?|things?|parts?|kinds?|types?|sorts?|halves|thirds|quarters|occasions?|stages?|steps?|levels?|sizes?|bands?|columns?|rows?|tables?|graphs?|cases?|lots?|sets?|was|has|is|this|as|its|less|across|plus|versus|various|always)$/;
@@ -153,6 +151,8 @@ const nounAfter = (rest: string): string => {
   }
   return "";
 };
+/** "Every night for five weeks" says how long it went on: its weeks aren't five of anything at each night. */
+const LASTED = /\b(?:for|over|during|across|through(?:out)?)\s+(?:the\s+(?:first|last|next|whole)?\s*|about\s+|around\s+|nearly\s+|almost\s+)?$/i;
 /** What the write-up counts this many of. "Five runs at each of four temperatures" is twenty runs. */
 export function countedAs(n: number, said: Sentence[], groups: number[] = []): string {
   const got = new Map<string, number>(),
@@ -169,8 +169,10 @@ export function countedAs(n: number, said: Sentence[], groups: number[] = []): s
         const a = new RegExp(`(?<![\\w.,-])${spelt(n / g)}(?=[ -]+[a-z])`, "gi");
         for (const m of s.text.matchAll(a)) {
           const rest = s.text.slice(m.index + m[0].length),
+            before = s.text.slice(0, m.index),
             w = nounAfter(rest);
-          if (w && (/^(?:\W+[a-z'-]+){1,5}?\W+(?:each|every)\b/i.test(rest) || /\b(?:each|every|per)\b[^.;]{0,30}$/i.test(s.text.slice(0, m.index)))) put(w, 1);
+          if (w && (/^(?:\W+[a-z'-]+){1,5}?\W+(?:each|every)\b/i.test(rest) || (/\b(?:each|every|per)\b[^.;]{0,30}$/i.test(before) && !LASTED.test(before))))
+            put(w, 1);
         }
       }
   }
@@ -210,6 +212,22 @@ export function canBeRow(t: Table, word: string, said: Sentence[]): boolean {
   );
 }
 
+/** Stretches of time from short to long: a week has nights in it. */
+const SPAN: Record<string, number> = { morning: 0, afternoon: 0, evening: 0, night: 0, day: 0, week: 1, month: 2, season: 3, term: 3, quarter: 3, year: 4 };
+/** What a row is under "Week" and "Night", where each night of each week has one: a night. Empty for any other table. */
+export function nightOf(t: Table): string {
+  const at = t.cols.flatMap((c) => {
+      const w = plainName(c.name).toLowerCase().trim().split(/\s+/).pop() ?? "",
+        k = single(w) || w;
+      return !c.made && k in SPAN ? [{ c, k }] : [];
+    }),
+    [a, b] = at;
+  if (at.length !== 2 || !a || !b || SPAN[a.k] === SPAN[b.k] || !repeats(t, a.c) || !repeats(t, b.c)) return "";
+  const cell = (c: Col, i: number) => (c.raw.length ? c.raw[i]!.trim().toLowerCase() : String(c.num ? c.num[i] : c.lv![i])),
+    rows = [...Array(t.n).keys()].filter((i) => t.keep[i] && has(a.c, i) && has(b.c, i));
+  return new Set(rows.map((i) => `${cell(a.c, i)}|${cell(b.c, i)}`)).size === rows.length ? (SPAN[a.k]! < SPAN[b.k]! ? a.k : b.k) : "";
+}
+
 /** A heading as what one row is: "Participant id" is a person. */
 export const nounOf = (name: string) => {
   const bare = name.replace(/\s+(id|no\.?|number|code|ref|name)$/i, "");
@@ -240,6 +258,8 @@ export function rowOf(t: Table, said: Sentence[]): string {
     }
   }
   if (t.rowName !== "row") return nounOf(t.rowName);
+  const night = nightOf(t);
+  if (night) return night;
   const first = t.cols[0];
   if (!first) return "row";
   const vs = [...Array(t.n).keys()].filter((i) => has(first, i)).map((i) => first.raw[i]!),
@@ -279,7 +299,7 @@ export function holdsOf(t: Table, said: Sentence[]): { n: number; what: string }
       return { n, what };
   }
   const re = new RegExp(
-    `(\\d[\\d,]*) ([a-z]{3,})(?: were| was)? (?:in|across|split into|split between|divided into|from) (?:the |these )?${spelt(t.n)} (?:${many(t.rowName)}|groups)\\b`,
+    `(\\d[\\d,]*) ([a-z]{3,})(?: were| was)? (?:in|across|split into|split between|divided into|from) (?:the |these )?${spelt(t.n)} (?:${esc(many(t.rowName))}|groups)\\b`,
     "i",
   );
   for (const s of said) {
@@ -330,7 +350,7 @@ export function rowNoun(t: Table, word: string, y: readonly string[], said: Sent
   const told = said.some(
       (s) =>
         s.under !== "table" &&
-        [...s.text.matchAll(new RegExp(`(\\d[\\d,]*|[a-z]+) (?:[a-z]+ )?${many(asked)}\\b`, "gi"))].some((m) => {
+        [...s.text.matchAll(new RegExp(`(\\d[\\d,]*|[a-z]+) (?:[a-z]+ )?${esc(many(asked))}\\b`, "gi"))].some((m) => {
           const k = Number(m[1]!.replace(/,/g, ""));
           return k > t.n;
         }),

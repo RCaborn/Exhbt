@@ -46,6 +46,8 @@ export type Col = {
   spans?: { on: string; where: string[] };
   /** A made column that joins another's levels: the other's name. */
   from?: string;
+  /** A made column for the search alone, one of several readings of the write-up's names: how likely this one is beside the others. */
+  odds?: number;
   /** A made yes/no column: the column and the value it tests. */
   tests?: { on: string; is: string; not: boolean };
 };
@@ -104,6 +106,8 @@ function shortHead(s: string): string {
   const cut = (bare || s).slice(0, max - 1);
   return `${(cut.includes(" ") ? cut.slice(0, cut.lastIndexOf(" ")) : cut).replace(/[\s,;:(/-]+$/, "").replace(/(?:\s+(?:a|an|the|of|to|in|on|at|as|and|or|for|with|is|are|you|your))+$/i, "")}\u2026`;
 }
+/** How a time or a date is typed, where a units row says so: "hh:mm", "mm:ss", "dd/mm/yy". */
+export const TYPED = /^(?:\[?h{1,2}\]?:m{1,2}(?::s{1,2})?(?: ?[ap]m)?|m{1,2}:s{1,2}(?:\.0+)?|d{1,2}[/. -]m{1,3}(?:[/. -]y{2,4})?|y{4}[/. -]m{2}[/. -]d{2})$/i;
 /** The row of units many people put under their headings, "", "km", "mg/l N", "mg/l N": it says what the columns are in, and is no reading. */
 function unitRow(row: string[], head: string[], rest: string[][]): (string | undefined)[] | null {
   const got = head.map((_, i) => {
@@ -112,17 +116,19 @@ function unitRow(row: string[], head: string[], rest: string[][]): (string | und
         .replace(/^[([](.*)[)\]]$/, "$1")
         .trim(),
       first = s.split(/\s+/)[0] ?? "";
-    return !s || (/\d/.test(s) && !/\^/.test(s))
-      ? undefined
-      : isUnit(s)
-        ? normaliseUnit(s)
-        : (unitWords(s) ?? (first.includes("/") && isUnit(first) ? normaliseUnit(first) : undefined));
+    return TYPED.test(s)
+      ? ""
+      : !s || (/\d/.test(s) && !/\^/.test(s))
+        ? undefined
+        : isUnit(s)
+          ? normaliseUnit(s)
+          : (unitWords(s) ?? (first.includes("/") && isUnit(first) ? normaliseUnit(first) : undefined));
   });
   const filled = head.map((_, i) => i).filter((i) => (row[i] ?? "").trim() && !(i === 0 && /^\(?units?\)?$/i.test(row[0]!.trim()))),
     numbers = (i: number) => rest.filter((r) => /^[<>~]?\s*[-\u2212]?[£$€]?\d/.test((r[i] ?? "").trim())).length;
   return filled.length > 0 &&
     rest.length > 2 &&
-    filled.every((i) => got[i]) &&
+    filled.every((i) => got[i] !== undefined) &&
     filled.filter((i) => numbers(i) >= Math.min(3, rest.length * 0.5)).length >= filled.length * 0.7
     ? got
     : null;
@@ -173,6 +179,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
       continue;
     }
     let name = shortHead(tame(raw.head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;
+    if (name === "__proto__") name = "proto"; // the one name no object can hold
     for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
     taken.add(name.toLowerCase());
     const col = typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss);
@@ -245,7 +252,8 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
     const shown = cells.filter((c) => !isGap(c)).slice(0, 400),
       dashed = shown.filter((c) => /[/.-]/.test(c));
     const mdy = dashed.some((c) => /^\d{1,2}[/.-](1[3-9]|2\d|3[01])[/.-]\d/.test(c)) && !dashed.some((c) => /^(1[3-9]|2\d|3[01])[/.-]\d{1,2}[/.-]\d/.test(c));
-    const years = shown.every((c) => /^(c\.?\s?)?(1[4-9]|20)\d\d$/.test(c)),
+    // Four bare digits are a year only under a heading that says so. Pay from 1,400 to 2,100 has nearly all of its cells in the range of years.
+    const years = shown.every((c) => /^(c\.?\s?)?(1[4-9]|20)\d\d$|^\d{1,5}(?:\.\d+)?$/.test(c)),
       days = shown.map((c) => parseDay(c, mdy));
     const dated = days.filter(Boolean).length,
       one = shown.length - dated === 1 && dated >= 3 && shown.every((c, i) => days[i] || !/^\d+(?:\.\d+)?$/.test(c));
@@ -271,7 +279,17 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
     ok = parsed.filter(Boolean).length;
   const tails = new Map<string, number>();
   for (const p of parsed) if (p?.tail && /^[a-z]/i.test(p.tail)) tails.set(p.tail.toLowerCase(), (tails.get(p.tail.toLowerCase()) ?? 0) + 1);
-  const wordy = [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5; // "7 d", "28 days": names of sets
+  // "7 d" and "28 days" are names of sets. Dozens of different numbers that all end in one word are readings in a unit nobody listed: "34 psi".
+  const tail = [...tails].sort((a, b) => b[1] - a[1])[0],
+    own =
+      !c0 &&
+      !!tail &&
+      tail[1] >= full * 0.9 &&
+      !/^(?:d|days?|wks?|weeks?|months?|yrs?|years?|am|pm|approx|est|ish|ca|or so|st|nd|rd|th)\b/i.test(tail[0]) &&
+      new Set(parsed.flatMap((p) => (p ? [p.v] : []))).size > 12
+        ? parsed.find((p) => p?.tail?.toLowerCase() === tail[0])!.tail
+        : undefined;
+  const wordy = !own && [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5;
   const only = parsed.filter((p, i) => !p && bound(cells[i]!)).length;
   if (full && (mostly(ok, full, c0) || (ok >= 3 && ok >= full * 0.5 && mostly(ok + only, full, c0))) && !wordy) {
     let unit = h.unit;
@@ -280,6 +298,7 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
       for (const p of parsed) if (p?.unit) u.set(p.unit, (u.get(p.unit) ?? 0) + 1);
       const top = [...u].sort((a, b) => b[1] - a[1])[0];
       if (top && top[1] > ok * 0.6) unit = normaliseUnit(top[0]);
+      else if (own) unit = own;
     }
     const num = new Float64Array(n),
       dps: number[] = [];
@@ -487,13 +506,29 @@ function fillFromPartner(t: Table) {
       }
 }
 
-/** A few cells a thousand times smaller than the rest, in a column of ms: they were typed in seconds. */
+/** A few cells a thousand times smaller than the rest, in a column of ms: they were typed in seconds. Nothing stands between those and the others, and they aren't where a scale begins: a seedling of 0.3 mm on day 0 is that small. */
 function orphanUnits(t: Table) {
   for (const c of t.cols) {
     if (c.type !== "number" || !c.unit || !["ms", "mm", "g", "mg", "ml", "N", "mV", "mA"].includes(c.unit)) continue;
     const s = stats(Array.from(c.num!).filter((v) => v > 0));
     if (!s || s.n < 12) continue;
-    let done = 0;
+    let done = 0,
+      most = 0,
+      next = Infinity;
+    for (const v of c.num!) {
+      if (v > 0 && v < s.q1 / 100) most = Math.max(most, v);
+      else if (v > 0) next = Math.min(next, v);
+    }
+    if (
+      !most ||
+      next < most * 20 ||
+      t.cols.some((x) => {
+        if (x === c || !x.num || x.made) return false;
+        const lo = x.num.reduce((a, v) => (v < a ? v : a), Infinity);
+        return x.num.every((v, i) => !(c.num![i]! > 0 && c.num![i]! < s.q1 / 100) || v === lo);
+      })
+    )
+      continue;
     for (let i = 0; i < t.n; i++) {
       const v = c.num![i]!;
       if (v > 0 && v * 1000 >= s.min / 1000 && v < s.q1 / 100 && v * 1000 >= s.q1 * 0.4 && v * 1000 <= s.max * 1.5) {

@@ -1,0 +1,12 @@
+Standard,Cycle 1 met,Cycle 1 out of,C1 %,Cycle 2 met,Cycle 2 out of,C2 %,
+Date + time of insertion recorded,30,40,75%,38,42,90%,
+Reason for cannula recorded,22,40,55%,22,42,52%,
+VIP score every shift,14,40,35%,31,42,74%,
+"Dressing clean, dry + intact",37,40,93%,39,42,93%,
+Flush signed for,31,40,78%,36,42,86%,
+Reviewed / out by 72 hrs,26,40,65%,37,42,88%,
+Removal documented,21,31,68%,20,35,57%,only ones already removed
+ALL STANDARDS,181,271,67%,223,287,78%,
+
+target = 90% (ward policy)
+"cycle 1 = 13-17 Jan, cycle 2 = 10-14 March"

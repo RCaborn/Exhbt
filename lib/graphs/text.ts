@@ -1,4 +1,4 @@
-import { squash, cellNumber, inBrackets, figures, isUnit, normaliseUnit, parseDay, dayNumber, monthOf, MONTH, type Grain } from "./num";
+import { book, squash, cellNumber, inBrackets, figures, isUnit, normaliseUnit, parseDay, dayNumber, monthOf, MONTH, type Grain } from "./num";
 import type { RawTable } from "./read";
 import { isNumberish } from "./text-tables";
 
@@ -106,7 +106,20 @@ const NUM =
   /(?<![\w.,/^–-]|\d[-–])([-+−–]\s?(?=[£$€.\d]))?([£$€])?(\d{1,3}(?:,\d{3})+(?!\d)|\d+)?(\.\d+)?(?=(\s?%|\s?per ?cent\b|\s(?:percentage )?points?\b|\s?(?:[A-Za-zµ°²³£][A-Za-zµ°²³/£]{0,8}))?)(?!\d)/g;
 const NOT_A_FINDING =
   /\b(fig(?:ure|\.)?|photo|table|tab\.|section|chapter|part|listing|experiment|appendix|eq(?:uation|\.)?|page|pp?\.|step|level|year|question)\s*$/i;
-const SPELT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const SPELT: Record<string, number> = book({
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+});
 
 /** The sentence before each one, so "Its wettest month was December" can be read as being about whoever came just before. */
 const FORMER = new WeakMap<Sentence, Sentence>();
@@ -345,8 +358,15 @@ const NULL =
   /\b(not (?:a )?clear|(?:no|not|didn['’]t|doesn['’]t|did not) clearly|no (?:clear|significant|measurable|real|detectable|obvious|convincing) |not (?:statistically )?(?:significant|distinguishable|different)|(?:also )?not distinguishable|didn['’]t (?:clearly )?(?:change|differ|move)|did not (?:clearly )?(?:change|differ|move)|no evidence|can['’]t tell|couldn['’]t (?:find|tell)|interval includes (?:zero|nothing|no)|hardly differ|almost the same|(?:includes|crosses|spans|straddles) zero|interval (?:holds|covers|contains) zero|could be (?:just )?(?:chance|luck)|too (?:small|close) to (?:call|tell|be sure))/i;
 export const saysNothing = (s: Said, all: Sentence[]) =>
   s.where.some((w) => NULL.test(w.text) || NULL.test(all[all.indexOf(w) + 1]?.text ?? "") || NULL.test(all[all.indexOf(w) - 1]?.text ?? ""));
+/** "Every 5.37 days", "for all 80 hours", "all summer": how often or how long, which says nothing about each thing. "All 12 plants" does. */
+export const LASTS =
+  /\b(?:every|each|all|any)\s+(?:(?:the|of the|single|other)\s+)?(?:(?:\d[\d.,]*|\{[FS]\d+\}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|few)[\s-]?(?:\u00b0\s?[CF]?|(?:degrees?|s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|days?|nights?|weeks?|months?|terms?|years?|decades?|mm|cm|m|km|metres?|miles?|kilometres?|kg|g|ml|l|litres?)\b)|(?:second|minute|hour|day|night|morning|evening|week|weekend|month|term|summer|winter|spring|autumn|season|year|time)\b)|\b(?:at|after|above|in) all\b|\ball (?:along|over|round|the way|right|together)\b/gi;
+/** "The phone did not lower recall": that nothing happened is the finding, and it is held against the readings as one. "Does not lower" is about every phone, so it isn't here. */
+const UNDONE =
+  /\b(?:did|has|have|had)(?:n['\u2019]?t| not)\s+(?:[a-z]+ly\s+)?(?:lower|raise|cut|slow|speed|change|affect|alter|improve|increase|reduce|boost|harm|hurt|help|hinder|worsen|shift|differ|make (?:a|any|much) difference)(?:e?d)?\b/i;
 export const nullWords = (t: string) =>
   NULL.test(t) ||
+  UNDONE.test(t) ||
   /\b(no|little|hardly any|barely any) (?:clear |real )?(?:difference|change|effect|link|sign)\b|\b(?:stayed|stays|remained|was|were|is|are|about|much|almost|exactly) (?:about |much |almost |exactly )?(?:the )?same\b|\bunchanged\b|\b(?:no odds|no (?:better|worse|faster|slower|bigger|taller|stronger|quicker) (?:\w+ )?than|equally (?:well|good|bad|fast|slow|strong|high|low|big)|(?:as|just as) (?:well|good|fast|strong|high|big) as|level with each other)\b|\bthe same (?:size|height|length|value|result|answer|number|slope|average|score)\b/i.test(
     t,
   );
@@ -492,7 +512,7 @@ export type Cut = {
 };
 const BEGAN =
   /\b(launch|went up|put up|introduc|start|began|begin|raised|rise|change|switched|installed|opened|came in|new |policy|intervention|baseline|before|after|marks|since)\w*/i;
-const NOUN: Record<string, string> = {
+const NOUN: Record<string, string> = book({
   wk: "week",
   wks: "week",
   weeks: "week",
@@ -509,7 +529,7 @@ const NOUN: Record<string, string> = {
   steps: "step",
   generation: "generation",
   epochs: "epoch",
-};
+});
 
 export function cutsIn(all: Sentence[], span: { from: number; to: number } | null): Cut[] {
   const out = new Map<string, Cut>();

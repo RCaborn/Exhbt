@@ -1,5 +1,5 @@
 import { layout, miniOf, readLook, type Checked, type Laid } from "./index";
-import { DROPS, type Measure } from "./text";
+import { fewer, typeset, type Measure } from "./text";
 
 /**
  * What makes a graph answer a hand. It redraws the graph at the page's exact width, then:
@@ -9,7 +9,8 @@ import { DROPS, type Measure } from "./text";
  * motion. A drag up or down a phone scrolls the page as usual.
  */
 const NS = "http://www.w3.org/2000/svg";
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+  stop = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 
 export function feel(root: HTMLElement, g: Checked) {
   const stops = [...root.querySelectorAll<HTMLElement>(".gx-plot")].map((el) => {
@@ -72,13 +73,29 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     bar: HTMLElement | null = null;
 
   const put = () => {
-    laid = layout(g, width, { look, measure, id, window: win, head: win && laid?.width === width ? laid.scene.head : undefined });
+    laid = layout(g, width, {
+      look,
+      measure,
+      id,
+      brief: root.hasAttribute("data-brief"),
+      window: win,
+      head: win && laid?.width === width ? laid.scene.head : undefined,
+    });
     stage.innerHTML = laid.svg;
     if (main) {
       const s = root.querySelector("[data-said]"),
         few = Number(s?.getAttribute("data-few") ?? 0),
-        seen = laid.said.filter((t) => !DROPS.slice(0, few).some((q) => q.test(t)));
-      if (s) s.textContent = seen.length ? ` ${seen.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ")}` : "";
+        seen = fewer(laid.said, few);
+      if (s) s.textContent = seen.length ? ` ${typeset(seen.map(stop).join(" "))}` : "";
+      // Words left to the press at this width, which the server's own widths had room for.
+      const list = root.querySelector(".gx-more ul");
+      if (list)
+        for (const t of laid.scene.asides.map((q) => typeset(stop(q))))
+          if (![...list.children].some((q) => q.textContent === t)) {
+            const l = document.createElement("li");
+            l.textContent = t;
+            list.append(l);
+          }
     }
     const z = laid.zoom;
     if (z) {
@@ -134,7 +151,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     on = k;
     tip.replaceChildren();
     const b = document.createElement("b");
-    b.textContent = r.title;
+    b.textContent = typeset(r.title);
     tip.append(b);
     for (const q of r.rows) {
       const s = document.createElement("span");

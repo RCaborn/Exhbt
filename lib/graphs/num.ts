@@ -1,12 +1,16 @@
 /** Numbers, units and dates as people type them. Pure: the readers, the facts and the checks share it. */
 
 export const squash = (s: string) => s.replace(/[\u00a0\s]+/g, " ").trim();
+/** A person's own words inside a search pattern: a column headed "*" or "[a" is no pattern. */
+export const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A small dictionary that answers to its own words and no others. A plain object answers to "constructor" as well, and a racing team is one. */
+export const book = <T,>(o: Record<string, T>): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, o);
 export const MINUS = "\u2212";
 
 /* ---------------- units ---------------- */
 
 /** Units with a size, by what they measure, so 1.24 s in a column of ms and 580 cm beside 5.8 m are understood. */
-const SIZED: Record<string, [string, number]> = {
+const SIZED: Record<string, [string, number]> = book({
   ms: ["time", 0.001],
   s: ["time", 1],
   sec: ["time", 1],
@@ -46,13 +50,14 @@ const SIZED: Record<string, [string, number]> = {
   N: ["force", 1],
   kN: ["force", 1000],
   ml: ["volume", 0.001],
+  mL: ["volume", 0.001],
   l: ["volume", 1],
   L: ["volume", 1],
   mA: ["current", 0.001],
   A: ["current", 1],
   mV: ["volts", 0.001],
   V: ["volts", 1],
-};
+});
 const PLAIN = [
   "%",
   "°C",
@@ -162,18 +167,16 @@ export function headingUnit(name: string): { unit?: string; short: string } {
   // "level_db", "temp_c": the unit in small letters, as a logger writes it.
   const low =
     under &&
-    (
-      {
-        db: "dB",
-        hz: "Hz",
-        khz: "kHz",
-        mmhg: "mmHg",
-        kwh: "kWh",
-        kw: "kW",
-        mpa: "MPa",
-        ...(/temp/i.test(under[1]!) ? { c: "°C", degc: "°C", f: "°F" } : {}),
-      } as Record<string, string>
-    )[under[2]!.toLowerCase()];
+    book<string>({
+      db: "dB",
+      hz: "Hz",
+      khz: "kHz",
+      mmhg: "mmHg",
+      kwh: "kWh",
+      kw: "kW",
+      mpa: "MPa",
+      ...(/temp/i.test(under[1]!) ? { c: "°C", degc: "°C", f: "°F" } : {}),
+    })[under[2]!.toLowerCase()];
   if (low) return { unit: low, short: under![1]! };
   const bare = n.replace(/\([^)]*\)/g, " ");
   const words = squash(bare).split(" ");

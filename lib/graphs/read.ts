@@ -2,6 +2,7 @@ import { READ_LIMITS, type Source } from "./recipe";
 import { attr, elements, openZip, TooBig, xmlText } from "./zip";
 import { squash } from "./num";
 import { textTables } from "./text-tables";
+import { dayShown, formatOf, numberShown } from "./shown";
 
 /**
  * Files to tables and text. Nothing is worked out here: cells stay the strings the file holds
@@ -31,23 +32,53 @@ export type RawTable = {
   /** Read back out of a graph, so the person must be asked "Is this your graph?" */
   confirm?: boolean;
 };
+/** The cells of a file as the person sees them, before a heading was looked for: what the model is sent (paper.ts), and where a number it copied is looked for (copied.ts). */
+export type Grid = {
+  /** What it is called: "mixes.csv", "book.xlsx, sheet "Week 1"", "areas.json, policy". */
+  name: string;
+  from: Source;
+  /** The first GRID_ROWS filled rows. */
+  cells: string[][];
+  /** Each row's own number in the file, counted from 1. */
+  at: number[];
+  /** Filled rows the file holds. */
+  n: number;
+  /** The filled rows after the first GRID_ROWS, where the file isn't long: several tables on one sheet can run past them. */
+  rest?: { cells: string[][]; at: number[] };
+  /** Cells joined into one, by place in `cells`: rows and columns from 0, both ends counted. */
+  merged?: Merge[];
+  /** What a notebook printed, line by line as it was printed; `cells` holds each line's words under one another. */
+  lines?: string[];
+  /** It stands in the words of the write-up, which are sent as they are. */
+  inText?: boolean;
+  /** The words over it in the document. */
+  caption?: string;
+  /** Its cells use a decimal comma. */
+  comma?: boolean;
+};
+export type Merge = { r0: number; c0: number; r1: number; c1: number };
+export const GRID_ROWS = 200;
+/** A sheet longer than this is one table of data. */
+const LAID_ROWS = 2000;
 export type ReadFile = {
   name: string;
   tables: RawTable[];
   /** The words as they came, for checking numbers against. */ text: string;
   /** The same without the lines that were tables. */ prose: string;
   problems: string[];
+  /** The file's cells untouched. */ grids?: Grid[];
+  /** A notebook's own notes, without what its code printed. */ wrote?: string;
 };
 export type InFile = { name: string; bytes: Uint8Array };
 
 const ext = (n: string) => n.toLowerCase().split(".").pop() ?? "";
 
 export async function readFile(f: InFile): Promise<ReadFile> {
-  const out: ReadFile = { name: f.name, tables: [], text: "", prose: "", problems: [] };
+  const out: ReadFile = { name: f.name, tables: [], text: "", prose: "", problems: [], grids: [] };
   try {
     const e = ext(f.name);
     if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "docx" && e !== "pdf") throw new TooBig(f.name);
-    if (e === "csv" || e === "tsv") out.tables.push(...readCsv(decode(f.bytes), f.name));
+    if (e === "csv" || e === "tsv") out.tables.push(...readCsv(decode(f.bytes), f.name, out.grids));
     else if (e === "xlsx" || e === "xlsm") await readSheets(f, out);
     else if (e === "ipynb") readNotebook(decode(f.bytes), f.name, out);
     else if (e === "json") readJson(decode(f.bytes), f.name, out);
@@ -57,6 +88,7 @@ export async function readFile(f: InFile): Promise<ReadFile> {
     else out.text = decode(f.bytes);
   } catch (err) {
     out.tables = [];
+    out.grids = [];
     out.problems.push(
       err instanceof TooBig ? `${f.name} is too big to read here. Save the sheet you need as a CSV and add that.` : `We couldn't read ${f.name}.`,
     );
@@ -65,6 +97,16 @@ export async function readFile(f: InFile): Promise<ReadFile> {
     const t = textTables(out.text, f.name);
     out.tables.push(...t.tables);
     out.prose = t.prose;
+    for (const q of t.tables)
+      out.grids!.push({
+        name: `${f.name}, ${q.from.part}`,
+        from: q.from,
+        cells: [/* a heading the reader made up isn't the person's */ q.head.map((h) => (/^Column \d+$/.test(h) ? "" : h)), ...q.rows.slice(0, GRID_ROWS - 1)],
+        at: Array.from({ length: Math.min(GRID_ROWS, q.rows.length + 1) }, (_, k) => k + 1),
+        n: q.rows.length + 1,
+        inText: true,
+        ...(q.caption ? { caption: q.caption } : {}),
+      });
   }
   return out;
 }
@@ -81,25 +123,29 @@ export function decode(b: Uint8Array): string {
 
 /* ---------------- CSV ---------------- */
 
-export function readCsv(text: string, file: string): RawTable[] {
+export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] {
   const start = text.slice(0, 20_000).split(/\r?\n/).slice(0, 10);
   const score = (c: string) => {
     const n = start.filter(Boolean).map((l) => l.split(c).length - 1);
     return Math.min(...n.slice(0, 5)) * 100 + (n[0] ?? 0);
   };
   const delim = [",", ";", "\t", "|"].sort((a, b) => score(b) - score(a))[0]!;
-  const rows: string[][] = [];
+  const rows: string[][] = [],
+    at: number[] = [];
   let row: string[] = [],
     from = 0,
     cells = 0,
-    more = 0;
+    more = 0,
+    line = 0;
   const n = text.length,
     d = delim.charCodeAt(0);
   const endRow = () => {
+    line++;
     if (row.some((c) => c.trim())) {
       if (rows.length <= READ_LIMITS.rows && cells < READ_LIMITS.cells) {
         rows.push(row);
         cells += row.length;
+        if (at.length <= LAID_ROWS) at.push(line);
       } else more++;
     }
     row = [];
@@ -150,6 +196,16 @@ export function readCsv(text: string, file: string): RawTable[] {
     endRow();
   }
   if (row.length) endRow();
+  if (rows.length)
+    grids?.push({
+      name: file,
+      from: { kind: "csv", file },
+      cells: rows.slice(0, GRID_ROWS).map((r) => r.map((c) => squash(c))),
+      at: at.slice(0, GRID_ROWS),
+      n: rows.length + more,
+      ...(rows.length > GRID_ROWS && rows.length <= LAID_ROWS ? { rest: { cells: rows.slice(GRID_ROWS), at: at.slice(GRID_ROWS) } } : {}),
+      ...(delim === ";" ? { comma: true } : {}),
+    });
   return headed(rows, { kind: "csv", file }, { comma: delim === ";", more });
 }
 
@@ -224,14 +280,18 @@ async function readSheets(f: InFile, out: ReadFile) {
   const styles = await zip.text("xl/styles.xml", 4_000_000),
     custom = new Set<number>();
   for (const m of elements(styles, "numFmt")) {
-    const code = (attr(m.attrs, "formatCode") ?? "").replace(/"[^"]*"|\[[^\]]*\]|\\./g, "");
-    if (/[dy]/i.test(code) || /m{3}|h/i.test(code)) custom.add(Number(attr(m.attrs, "numFmtId")));
+    const code = (attr(m.attrs, "formatCode") ?? "").replace(/"[^"]*"|\[(?!(?:h+|m+|s+)\])[^\]]*\]|\\./gi, "");
+    if (/[dy]/i.test(code) || /m{3}|h|m\]?:s|\[s/i.test(code)) custom.add(Number(attr(m.attrs, "numFmtId")));
   }
-  const isDate: boolean[] = [];
+  const isDate: boolean[] = [],
+    codes = new Map<number, string>(),
+    format: string[] = [];
+  for (const m of elements(styles, "numFmt")) codes.set(Number(attr(m.attrs, "numFmtId")), attr(m.attrs, "formatCode") ?? "");
   for (const x of elements(styles, "cellXfs"))
     for (const xf of elements(x.body, "xf")) {
       const id = Number(attr(xf.attrs, "numFmtId") ?? 0);
       isDate.push(DATE_FORMATS.has(id) || custom.has(id));
+      format.push(formatOf(id, codes));
     }
   const book = await zip.text("xl/workbook.xml", 4_000_000),
     from1904 = /<workbookPr[^>]*date1904="(1|true)"/.test(book);
@@ -257,7 +317,8 @@ async function readSheets(f: InFile, out: ReadFile) {
     }
     if (!xml) continue;
     const grid: string[][] = [],
-      at: number[] = [];
+      at: number[] = [],
+      seen: string[][] = [];
     let cells = 0,
       more = 0;
     for (const row of elements(xml, "row")) {
@@ -265,16 +326,22 @@ async function readSheets(f: InFile, out: ReadFile) {
         more++;
         continue;
       }
-      const r: string[] = [];
+      const r: string[] = [],
+        look: string[] = [],
+        keep = seen.length < GRID_ROWS;
       for (const c of elements(row.body, "c")) {
         const ref = attr(c.attrs, "r"),
           i = ref ? colOf(ref) : r.length;
         if (i < 0 || i >= READ_LIMITS.columns) continue;
         r[i] = cellText(c, shared, isDate, from1904);
         cells++;
+        if (keep) look[i] = cellShown(c, r[i]!, isDate, format);
       }
       grid.push(Array.from(r, (v) => v ?? ""));
       at.push(Number(attr(row.attrs, "r") ?? grid.length));
+      if (keep && r.some((v) => v?.trim())) {
+        seen.push(Array.from(look, (v) => squash(v ?? "")));
+      }
     }
     const merges = [...elements(xml, "mergeCell")]
       .slice(0, 2000)
@@ -294,6 +361,26 @@ async function readSheets(f: InFile, out: ReadFile) {
         { merged, more },
       ),
     );
+    const line = new Map(kept.slice(0, GRID_ROWS).map((x, k) => [at[x.i]!, k])),
+      ends = (a: number, b: number) => {
+        const k = [...line].filter(([n]) => n >= a && n <= b).map(([, i]) => i);
+        return k.length ? ([Math.min(...k), Math.max(...k)] as const) : null;
+      };
+    if (kept.length)
+      out.grids!.push({
+        name: open.length > 1 ? `${f.name}, sheet "${s.name}"` : f.name,
+        from: { kind: "sheet", file: f.name, part: s.name.slice(0, 40) },
+        cells: seen,
+        at: kept.slice(0, GRID_ROWS).map((x) => at[x.i]!),
+        n: kept.length + more,
+        ...(kept.length > GRID_ROWS && kept.length <= LAID_ROWS
+          ? { rest: { cells: kept.slice(GRID_ROWS).map((x) => x.r), at: kept.slice(GRID_ROWS).map((x) => at[x.i]!) } }
+          : {}),
+        merged: merges.slice(0, 200).flatMap((q) => {
+          const r = ends(q.r0, q.r1);
+          return r ? [{ r0: r[0], r1: r[1], c0: q.c0, c1: q.c1 }] : [];
+        }),
+      });
   }
 }
 
@@ -317,9 +404,21 @@ function cellText(c: { attrs: string; body: string }, shared: string[], isDate: 
     return new Date(Math.round((n + (from1904 ? 1462 : 0) - 25569) * 86_400_000))
       .toISOString()
       .replace("T00:00:00.000Z", "")
-      .replace(/\.\d+Z$/, "");
+      .replace(/\.(\d+)Z$/, (_, f: string) =>
+        /* 7:20.4 on a rowing machine keeps its tenth. The moment a form was sent doesn't need one. */ n < 1 && Number(f) ? `.${f.replace(/0+$/, "")}` : "",
+      );
   // 0.30000000000000004 is how Excel saves 0.3
   return String(Number(n.toPrecision(12)));
+}
+
+/** The same cell as the sheet shows it: a percentage as one, money with its sign, a date as it is written there. */
+function cellShown(c: { attrs: string; body: string }, text: string, isDate: boolean[], format: string[]): string {
+  const t = attr(c.attrs, "t");
+  if (!text || (t && t !== "n")) return text;
+  const s = Number(attr(c.attrs, "s") ?? -1);
+  if (isDate[s] && /^\d{4}-\d\d-\d\d/.test(text)) return dayShown(text, format[s] ?? "");
+  const n = Number(text);
+  return Number.isFinite(n) ? numberShown(n, format[s] ?? "") : text;
 }
 
 /* ---------------- notebooks, JSON, Word ---------------- */
@@ -329,22 +428,105 @@ const joined = (v: unknown): string => (Array.isArray(v) ? v.map((x) => String(x
 /** A notebook's words and what its cells printed, in order. Code is left out: it is neither data nor a finding. */
 function readNotebook(json: string, file: string, out: ReadFile) {
   const nb = JSON.parse(json) as { cells?: { cell_type?: string; source?: unknown; outputs?: { text?: unknown; data?: Record<string, unknown> }[] }[] };
-  const words: string[] = [];
+  const words: string[] = [],
+    notes: string[] = [],
+    printed: string[] = [];
   for (const c of (nb.cells ?? []).slice(0, 2000)) {
-    if (c.cell_type === "markdown") words.push(joined(c.source));
+    if (c.cell_type === "markdown") {
+      words.push(joined(c.source));
+      notes.push(joined(c.source));
+    }
     for (const o of c.outputs ?? []) {
       const html = joined(o.data?.["text/html"]),
         plain = joined(o.text) || joined(o.data?.["text/plain"]);
+      if (plain) printed.push(plain.slice(0, 200_000));
+      else if (html && html.length < 2_000_000) for (const t of htmlTables(html)) printed.push(t.map((r) => r.join("\t")).join("\n"));
       if (html && html.length < 2_000_000) for (const t of htmlTables(html)) out.tables.push(...headed(t, { kind: "notebook", file }));
       else if (plain) words.push(plain.slice(0, 200_000));
     }
   }
   out.text = words.join("\n\n");
+  out.wrote = notes.join("\n\n");
+  const lines = printed.flatMap((p) => [...p.split(/\r?\n/), ""]),
+    said = lines.map((l, i) => ({ l: l.replace(/\u00a0/g, " ").trimEnd(), i })).filter((x) => x.l.trim());
+  if (said.length) {
+    const some = said.slice(0, PRINTED_LINES);
+    out.grids!.push({
+      name: `${file}, printed results`,
+      from: { kind: "notebook", file },
+      cells: inColumns(
+        some.map((x) => x.l),
+        some.map((x) => x.i),
+      ),
+      at: some.map((x) => x.i + 1),
+      n: said.length,
+      lines: some.map((x) => x.l),
+    });
+  }
+}
+/** How much of what a notebook printed is kept: a table or two, never a page of a loop's progress. */
+export const PRINTED_LINES = 60;
+/** Printed lines as cells. Words two spaces apart, or a tab, are cells; a line with fewer than the lines around it is put under them by where each word stands. */
+export function inColumns(lines: string[], at: number[]): string[][] {
+  const cut = (l: string) =>
+      (l.includes("\t")
+        ? l.split("\t").map((t, i) => ({ t: t.trim(), a: i, b: i }))
+        : [...l.matchAll(/\S+(?:\s\S+)*/g)].flatMap((m) => {
+            // "/report    1199.6  295.2" has its spaces; "bus 12.4 13.1" has one between a name and its numbers.
+            const w = m[0],
+              tail = /^(.*?[A-Za-z)%:]\S*)((?:\s[-+]?[\d.,]+%?)+)$/.exec(w);
+            if (!tail)
+              return /^[-+\d.,%]+(?:\s[-+\d.,%]+)+$/.test(w)
+                ? [...w.matchAll(/\S+/g)].map((q) => ({ t: q[0], a: m.index + q.index, b: m.index + q.index + q[0].length }))
+                : [{ t: w, a: m.index, b: m.index + w.length }];
+            return [
+              { t: tail[1]!, a: m.index, b: m.index + tail[1]!.length },
+              ...[...tail[2]!.matchAll(/\S+/g)].map((q) => {
+                const a = m.index + tail[1]!.length + q.index;
+                return { t: q[0], a, b: a + q[0].length };
+              }),
+            ];
+          })
+      ).filter((c) => c.t),
+    rows = lines.map(cut),
+    out: string[][] = [];
+  for (let i = 0; i < rows.length; ) {
+    let j = i + 1;
+    while (j < rows.length && at[j]! - at[j - 1]! === 1) j++; // one stretch with no blank line in it
+    const block = rows.slice(i, j),
+      wide = block.reduce((a, r) => (r.length > a.length ? r : a), [] as (typeof rows)[number]),
+      like = block.filter((r) => r.length === wide.length);
+    for (const r of block) {
+      if (r.length === wide.length || lines[i]!.includes("\t")) {
+        out.push(r.map((c) => c.t));
+        continue;
+      }
+      const line = new Array<string>(wide.length).fill("");
+      let last = -1;
+      for (const c of r) {
+        const far = wide.map((_, k) => Math.min(...like.map((q) => Math.min(Math.abs(q[k]!.b - c.b), Math.abs(q[k]!.a - c.a)))));
+        let best = -1;
+        far.forEach((d, k) => {
+          if (k > last && (best < 0 || d < far[best]!)) best = k;
+        });
+        if (best < 0) {
+          line[line.length - 1] += ` ${c.t}`;
+          continue;
+        }
+        line[best] = c.t;
+        last = best;
+      }
+      out.push(line);
+    }
+    i = j;
+  }
+  return out;
 }
 
 /** Rows of a JSON list of flat records. */
 function readJson(json: string, file: string, out: ReadFile) {
   const v = JSON.parse(json) as unknown;
+  jsonGrids(v, file, out.grids!);
   const list = Array.isArray(v)
     ? v
     : v && typeof v === "object"
@@ -364,6 +546,85 @@ function readJson(json: string, file: string, out: ReadFile) {
         }),
       ),
     });
+}
+
+/** Every list of records in a JSON file and every set of single values, each as a small table under the name it has in the file. */
+function jsonGrids(v: unknown, file: string, out: Grid[]) {
+  const cell = (c: unknown): string =>
+    c === null || c === undefined
+      ? ""
+      : typeof c === "boolean"
+        ? c
+          ? "yes"
+          : "no"
+        : typeof c === "number"
+          ? String(Number(c.toFixed(6)) || c)
+          : typeof c === "object"
+            ? JSON.stringify(c).slice(0, 80)
+            : squash(String(c));
+  const add = (name: string, rows: string[][], n: number) => {
+    if (out.length < 12 && rows.length)
+      out.push({
+        name: `${file}${name}`,
+        from: { kind: "csv", file, ...(name ? { part: name.slice(2, 42) } : {}) },
+        cells: rows,
+        at: rows.map((_, i) => i + 1),
+        n,
+      });
+  };
+  const walk = (q: unknown, name: string, deep: number) => {
+    if (deep > 4 || !q || typeof q !== "object") return;
+    if (Array.isArray(q)) {
+      if (!q.length || !q.every((z) => !!z && typeof z === "object" && !Array.isArray(z))) {
+        if (q.length && q.every((z) => typeof z !== "object")) add(name, [q.slice(0, READ_LIMITS.columns).map(cell)], 1);
+        return;
+      }
+      const recs = q as Record<string, unknown>[],
+        keys = [...new Set(recs.slice(0, 200).flatMap((r) => Object.keys(r)))].slice(0, READ_LIMITS.columns);
+      add(name, [keys, ...recs.slice(0, GRID_ROWS - 1).map((r) => keys.map((k) => cell(r[k])))], recs.length + 1);
+      return;
+    }
+    const all = Object.entries(q as Record<string, unknown>).slice(0, 200),
+      flat = all.filter(([, x]) => !x || typeof x !== "object");
+    if (flat.length)
+      add(
+        name,
+        flat.map(([k, x]) => [k, cell(x)]),
+        flat.length,
+      );
+    for (const [k, x] of all) if (x && typeof x === "object") walk(x, `${name}, ${k}`, deep + 1);
+  };
+  walk(v, "", 0);
+}
+
+/** The tables of a page with every cell in its own column, however the heading's cells were joined. */
+function htmlGrids(html: string): { cells: string[][]; merged: Merge[] }[] {
+  const out: { cells: string[][]; merged: Merge[] }[] = [];
+  for (const t of elements(html, "table")) {
+    const cells: string[][] = [],
+      merged: Merge[] = [],
+      taken = new Set<string>();
+    let r = -1;
+    for (const row of elements(t.body, "tr")) {
+      if (++r >= GRID_ROWS) break;
+      const line: string[] = [];
+      let c = 0;
+      for (const m of row.body.matchAll(/<t[hd]\b([^>]*)>([\s\S]*?)<\/t[hd]>/g)) {
+        while (taken.has(`${r}|${c}`)) c++;
+        const w = Math.min(60, Math.max(1, Number(attr(m[1]!, "colspan")) || 1)),
+          h = Math.min(60, Math.max(1, Number(attr(m[1]!, "rowspan")) || 1));
+        line[c] = squash(xmlText(m[2]!.replace(/<[^>]{0,2000}>/g, " ")));
+        if (w > 1 || h > 1) {
+          merged.push({ r0: r, c0: c, r1: r + h - 1, c1: c + w - 1 });
+          for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) taken.add(`${r + i}|${c + j}`);
+        }
+        c += w;
+      }
+      cells.push(Array.from(line, (x) => x ?? ""));
+    }
+    if (cells.length > 1) out.push({ cells, merged });
+  }
+  return out.slice(0, 20);
 }
 
 export function htmlTables(html: string): string[][][] {
@@ -386,6 +647,16 @@ async function readDocx(f: InFile, out: ReadFile) {
   out.text = (await mammoth.extractRawText(input)).value;
   const html = (await mammoth.convertToHtml(input)).value;
   htmlTables(html).forEach((t, i) => out.tables.push(...headed(t, { kind: "doc-table", file: f.name, part: `table ${i + 1}` })));
+  htmlGrids(html).forEach((t, i) =>
+    out.grids!.push({
+      name: `${f.name}, table ${i + 1}`,
+      from: { kind: "doc-table", file: f.name, part: `table ${i + 1}` },
+      cells: t.cells,
+      at: t.cells.map((_, k) => k + 1),
+      n: t.cells.length,
+      ...(t.merged.length ? { merged: t.merged } : {}),
+    }),
+  );
 }
 
 /* ---------------- PDF ---------------- */

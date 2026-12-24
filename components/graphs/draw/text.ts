@@ -1,4 +1,6 @@
 import type { PlotData, Recipe } from "@/lib/graphs/recipe";
+/** A small dictionary that answers to its own words and no others: a racing team is a "constructor", and so is every plain object. */
+export const book = <T,>(o: Record<string, T>): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, o);
 
 export type Weight = "r" | "b" | "f"; // regular, bold, the figures face
 export type Measure = (text: string, size: number, weight: Weight) => number;
@@ -30,10 +32,38 @@ export const guess =
     return (sum / 100) * size * wide * (weight === "f" ? 1.1 : 1.02);
   };
 
-export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** What may follow a range of numbers without a space: "5-10mm", "9-5pm". Anything else in letters makes it a code. */
+const RANGE =
+  /(?<![\w.,:/\u2013\u2212-])(\d[\d,]*(?:\.\d+)?)-(\d[\d,]*(?:\.\d+)?)(?![\d/:\u2013\u2212-]|[.,]\d|\.[a-z]|(?!(?:[mck]?m|[mk]?g|m?s|m?l|h|mins?|hrs?|[ap]m|th|k)\b)[A-Za-z_])/g;
+/**
+ * Typed marks as a printer sets them, only where they are drawn: \u2019 and \u201c \u201d for straight ones, \u2212 before a number below nothing, and \u2013 between two numbers that make a range.
+ * A date, a code, a phone number, a file's name, and feet and inches stay as they were typed.
+ */
+export function typeset(s: string): string {
+  if (!/['"-]/.test(s)) return s;
+  return s
+    .replace(/(^|[\s(\u00a3$\u20ac])-(?=[\d.,]*\d(?!(?:\d|[.,]\d))(?!(?!(?:[mck]?m|[mk]?g|m?s|m?l|h|k|C|F)\b)[A-Za-z_]))/g, "$1\u2212")
+    .replace(/(^|[\s([\u2013\u2014])"(\S(?:[^"]*\S)?)"/g, "$1\u201c$2\u201d")
+    .replace(/(^|[\s([\u2013\u2014])"(?=\S)/g, "$1\u201c")
+    .replace(/(?<=[\p{L}.,!?%)])"/gu, "\u201d")
+    .replace(/(?<=\p{L})'(?=\p{L})|(?<=\d)'(?=s\b)/gu, "\u2019")
+    .replace(/(^|[\s([\u201c])'(\S(?:[^']*\S)?)'(?![\p{L}\d])/gu, "$1\u2018$2\u2019")
+    .replace(/(?<=[\p{L}.,!?])'/gu, "\u2019")
+    .replace(/(^|[\s(])'(?=\d\ds?\b)/g, "$1\u2019")
+    .replace(RANGE, (all, a: string, b: string) => {
+      const [x, y] = [a, b].map((t) => Number(t.replace(/,/g, ""))) as [number, number],
+        digits = (t: string) => t.replace(/\D/g, "").length,
+        year = /^(?:1[5-9]|20)\d\d$/.test(a) && /^\d\d$/.test(b);
+      // "2023-24" is two years, and "2023-10" may be October.
+      if (year) return y > 12 && y > x % 100 ? `${a}\u2013${b}` : all;
+      if (/^0\d/.test(a) || /^0\d/.test(b) || !(x < y) || (Math.max(digits(a), digits(b)) > 4 && !/[,.]/.test(a + b))) return all;
+      return `${a}\u2013${b}`;
+    });
+}
+export const esc = (s: string) => typeset(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Fewest lines that fit `max`, with the lines kept near the same length. */
-/** The shorter ways to say how it was tested, longest first: whole clauses from the front that still say what was done to what. "Randomly drawn plots" alone says neither. */
+/** The shorter ways to say how it was tested, longest first: whole phrases from the front that still say what was done to what. "Randomly drawn plots" alone says neither. A list is never cut in two, and nor is a test from what it was compared with. */
 export function clauses(s: string): string[] {
   const cuts = [...s.matchAll(/[;.,](?=\s)/g)].map((q) => q.index).reverse();
   return cuts
@@ -42,10 +72,26 @@ export function clauses(s: string): string[] {
       const rest = s.slice(cuts[i]!).replace(/^[;.,\s]+/, "");
       return (
         says(t) &&
+        !(s[cuts[i]!] === "," && (listed(t, rest) || /^(?:against|versus|vs|compared|relative|set)\b/i.test(rest))) &&
         !/^(?:but|except|not|only|without|all but|unless|although|though|and|or)\b/i.test(rest) &&
         !(/\b(?:both|either|between|from)\b[^,;]*$/i.test(t) && !/\b(?:both|either|between)\b[^,;]*\b(?:and|or)\b|\bfrom\b[^,;]*\bto\b/i.test(t))
       );
     });
+}
+/** Its whole sentences only: what a page may show of a line that is too long for it. */
+export const sentences = (s: string): string[] => clauses(s).filter((t) => /[;.]/.test(s[t.length]!));
+/** Whether a comma stands inside a list: number after number ("20, 40 and 60 s"), or short names up to an "and" ("inns, beer retailers and hotels"). */
+function listed(before: string, rest: string): boolean {
+  const parts = rest.split(/,\s+/),
+    last = before.split(/[,;]\s+/).at(-1)!;
+  if (/\d\S*(?:\s?[a-z%\u00b0]{1,3})?$/i.test(last) && /^[-\u2212\u00a3]?\d/.test(rest) && !/^\d[\d,.]*\s+[a-z]{4,}/i.test(rest)) return true;
+  for (const p of parts.slice(0, 5)) {
+    const n = p.split(/\s+/),
+      k = n.findIndex((w) => /^(?:and|or)$/i.test(w));
+    if (k >= 0 && k <= 4) return true;
+    if (n.length > 4) return false;
+  }
+  return false;
 }
 const says = (t: string) =>
   t.split(/\s+/).length > 3 &&
@@ -53,7 +99,16 @@ const says = (t: string) =>
     t,
   );
 export function wrap(text: string, max: number, size: number, weight: Weight, m: Measure): string[] {
-  const words = text.trim().split(/\s+/);
+  // "40 h" and "46 MPa" are one word: no line ends between a number and its unit.
+  const words = text
+    .trim()
+    .split(/\s+/)
+    .reduce<string[]>((out, w) => {
+      const p = out.at(-1);
+      if (p !== undefined && /\d[\d,.]*$/.test(p) && UNIT.test(w)) out[out.length - 1] = `${p} ${w}`;
+      else out.push(w);
+      return out;
+    }, []);
   const fill = (limit: number) => {
     const out: string[] = [];
     for (const w of words) {
@@ -75,8 +130,11 @@ export function wrap(text: string, max: number, size: number, weight: Weight, m:
   return fill(hi);
 }
 
+const UNIT =
+  /^(?:%|\u00b0[CF]?|[kmcn\u00b5]?(?:g|m|l|s|A|V|W|J|N|Pa|Hz|mol|cal)|min|mins|h|hrs?|secs?|[kM]Wh|[MG]Pa|dB|mph|ppm|ppb|rpm|[A-Za-z\u00b5]{1,4}\/[A-Za-z\d\u00b2\u00b3]{1,6})[,;:.)]*$/;
+
 /** How a unit is written in a sentence, so a number never prints it twice. */
-export const SPOKEN: Record<string, string> = {
+export const SPOKEN: Record<string, string> = book({
   ms: "ms|milliseconds?",
   s: "s|secs?|seconds?",
   min: "mins?|minutes?",
@@ -105,7 +163,7 @@ export const SPOKEN: Record<string, string> = {
   V: "V|volts?",
   ml: "ml|millilitres?",
   l: "l|litres?",
-};
+});
 const follows = (rest: string, u: string) =>
   new RegExp(
     `^[\\s\u00a0-]*(?:${
@@ -135,7 +193,7 @@ export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string 
         const u = s ? s.unit : undefined,
           tail = s?.tail;
         // The unit the write-up gives, as it writes it, unless the next words already say it.
-        if (tail && !t.includes(tail)) return said(rest, tail) ? t : `${t} ${tail}`;
+        if (tail && !t.includes(tail)) return tailed(rest, tail) ? t : `${t} ${tail}`;
         if (u && !t.includes(u)) t = unit(t, prettyUnit(u));
         const mine = u ?? (/^[^\d]*[\d,.]+\s?(\D+)$/.exec(t)?.[1]?.trim() || undefined);
         // Written out after the number, the unit is the writer's.
@@ -154,7 +212,7 @@ export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string 
   );
 }
 /** "per 10,000 words" is said by any words that open the same way: "per 10,000", "for every 10,000 words". */
-const said = (rest: string, tail: string) => {
+const tailed = (rest: string, tail: string) => {
   const low = rest.toLowerCase().replace(/^[\s\u00a0-]+/, ""),
     t = tail.toLowerCase(),
     per = /^per (\S+)/.exec(t);
@@ -191,7 +249,7 @@ export function reads(vs: number[], own: number): number {
 export const places = (step: number) => Math.max(0, Math.min(6, -Math.floor(Math.log10(Math.abs(step)) + 1e-9)));
 
 /** What a gradient is for, in words: " a metre", " for each 100 m", " for each 10 of what runs across". */
-const EACH: Record<string, string> = {
+const EACH: Record<string, string> = book({
   m: "a metre",
   cm: "a centimetre",
   mm: "a millimetre",
@@ -202,7 +260,7 @@ const EACH: Record<string, string> = {
   h: "an hour",
   min: "a minute",
   "°C": "a degree",
-};
+});
 /** One of what runs across, where its heading is a plain plural with no unit: "Sheets" gives "sheet". */
 export const oneOf = (name = "") => {
   const n = name.trim().toLowerCase();
@@ -225,11 +283,45 @@ export function forEach(step = 1, u?: string, spoken = false, name = ""): string
     : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}`;
 }
 
-/** What the ticks and the black lines are: said under the graph where there is room, and one press away where there isn't. */
+/** One word or a few for several things: "part of the house" is "parts of the house". */
+export function plural(w: string, n: number): string {
+  if (n === 1) return w;
+  const of = /^(\S.*?)( (?:of|in|on|at|for|from|with|per) .+)$/.exec(w);
+  if (of) return plural(of[1]!, n) + of[2]!;
+  return oddPlural(w)
+    ? oddPlural(w)!
+    : /(s|x|ch|sh)$/.test(w)
+      ? `${w}es`
+      : /[^aeiou]y$/.test(w)
+        ? `${w.slice(0, -1)}ies`
+        : /person$/.test(w)
+          ? w.replace(/person$/, "people")
+          : `${w}s`;
+}
+/** What the ticks and the tall lines are, each by what it marks and never by its colour, which is the theme's to choose: said under the graph where there is room, and one press away where there isn't. */
 export const TICKS =
-  /^(?:(?:The tall|Tall) ticks? |95% are under the black line|95 in every 100 are (?:faster than|under) the black line|The black lines? (?:are|is) |(?:The thick line|Thick lines) |Lines join )/;
+  /^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:Ticks are|The tick is) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) |(?:Small dots|Dots) are )/;
 /** What a full page gives up, in turn: which dots were kept, then where the scale starts, and what the marks mean last of all. */
-export const DROPS: readonly RegExp[] = [/chosen evenly$/, / starts (?:at|above) /, TICKS];
+const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
+/** How many steps the lines under a graph can be cut by. */
+export const CUTS = DROPS.length + 1;
+/** The lines under a graph with `few` steps taken out: first what the marks are, and that a scale goes up by times, are said shortly, then DROPS go, a kind at a time. The page and the script that redraws it both ask here. */
+export const fewer = (lines: readonly string[], few: number): string[] =>
+  lines
+    .map((t) =>
+      few > 0
+        ? t
+            .replace(
+              /^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/,
+              (_, w: string, n: string) => `95% are left of ${w.toLowerCase()} ${n}`,
+            )
+            .replace(/^The scale is logarithmic(?=\.?$)/, "Log scale")
+            .replace(/^(Each grid line is) 10 times the one (?:above|below)(?=\.?$)/, "$1 \u00d710")
+            .replace(/^((?:Small dots|Dots) are .+), (?:large ones|bars) their \w+(?=\.?$)/, "$1")
+            .replace(/^(The (?:upright )?scale starts at .+), not zero(?=\.?$)/, "$1")
+        : t,
+    )
+    .filter((t) => !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, ""))));
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) =>
   s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
@@ -247,14 +339,84 @@ export function unit(text: string, u?: string): string {
   return `${text} ${u}`;
 }
 
+/** Under the graph, for a line whose name found no room beside it: "Safe limit 50 (the upright line)". */
+export const lineIs = (name: string, line: "upright line" | "line across") => `${name.charAt(0).toUpperCase()}${name.slice(1)} (the ${line})`;
+/** Whether a unit is said once, on the scale's name, and not again at every number: letters are ("ms", "°C"), and a sign (%, £, an angle's °) stays with each number. */
+export const lettered = (u?: string): u is string => !!u && !/^[%£$€°]$|^£/.test(u);
+/** A unit in letters short enough to stand beside the numbers that matter most: "335 ms". The rest have it on their scale. */
+export const brief = (u?: string): u is string => lettered(u) && u.length <= 7 && !/\s/.test(u);
+/** "31 weeks" as "31", beside a scale that has said weeks. */
+export const bared = (t: string, u?: string) => (u && t.length > u.length && t.endsWith(u) ? t.slice(0, -u.length).trimEnd() : t);
+/** A scale's name without the sign that every number beside it has already: "Daylight factor, %" over 1.3% is "Daylight factor". "% of images correct" is a name and stays. */
+export const unsigned = (t: string, u?: string) =>
+  u && !lettered(u)
+    ? t.replace(/\s*(?:,\s*(?:in\s+)?|\((?:in\s+)?)?(?:%|£(?:k|m|bn)?|\$|€|°)\)?$/, (all, at: number) => (at && /^[\s]*[,(]/.test(all) ? "" : at ? all : ""))
+    : t;
+/** The name of a scale without what the picture has made needless: a minus stands where the source had brackets, and "number" or "count" at its end is no unit. */
+export const scaleName = (t: string) =>
+  t
+    .replace(/\s*\((?:(?:numbers|figures|values) in )?(?:brackets|parentheses) (?:mean|show|are|is|for|indicate)[^)]*\)/i, "")
+    .replace(/(?<=\w)\s*(?:,\s*(?:number|count|counts|no\.)|\((?:number|count|counts|no\.)\))$/i, "")
+    .trim();
+/** A number as its source writes it, with a unit it doesn't have yet. A sign stands before the pound: "<£0.10". */
+export function said(t: string, u?: string): string {
+  const m = /^([<>~\u2264\u2265]\s?)(.+)$/.exec(t);
+  return !u || t.includes(u) ? t : m && /^[£$€]/.test(u) ? m[1]! + unit(m[2]!, u) : unit(t, u);
+}
+const WORDS = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen",
+  "twenty",
+];
+/** Whether a few words give a number already, in figures or written out: "Eight week target" gives 8. */
+export function saysNumber(words: string, v: number, text = ""): boolean {
+  const bare = text.replace(/[^\d.,]/g, "").replace(/^[.,]+|[.,]+$/g, ""),
+    near = (n: number) => Math.abs(n - Math.abs(v)) < 1e-9 * Math.max(1, Math.abs(v));
+  return (
+    (!!bare && new RegExp(`(?<![\\d.,])${bare.replace(/\./g, "\\.")}(?![\\d]|[.,]\\d)`).test(words)) ||
+    [...words.matchAll(/\d[\d,]*(?:\.\d+)?/g)].some((q) => near(Number(q[0].replace(/,/g, "")))) ||
+    words
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .some((w) => WORDS.includes(w) && near(WORDS.indexOf(w)))
+  );
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "June", "July", "Aug", "Sept", "Oct", "Nov", "Dec"];
-export type DateShow = "year" | "quarter" | "month" | "day" | "time";
-/** How fine a date column is, read from its values, so a column of years never prints a day. */
+export type DateShow = "year" | "quarter" | "month" | "day" | "moment" | "time";
+/** How fine a date column is, read from its values, so a column of years never prints a day. Readings taken within one day show their time, and readings over several show the day with it. */
 export function dateShow(v: readonly (number | null)[]): DateShow {
   let show: DateShow = "year";
   for (const d of v) {
     if (d === null) continue;
-    if (Math.abs(d - Math.round(d)) > 1e-7) return "time";
+    if (Math.abs(d - Math.round(d)) > 1e-7) {
+      let lo = d,
+        hi = d;
+      for (const t of v)
+        if (t !== null) {
+          if (t < lo) lo = t;
+          if (t > hi) hi = t;
+        }
+      return Math.floor(lo + 1e-7) === Math.floor(hi + 1e-7) ? "time" : "moment";
+    }
     const t = new Date(Math.round(d) * 864e5);
     if (t.getUTCDate() !== 1) show = "day";
     else if (show !== "day" && t.getUTCMonth() % 3) show = "month";
@@ -262,7 +424,7 @@ export function dateShow(v: readonly (number | null)[]): DateShow {
   }
   return show;
 }
-export const day = (d: number) => new Date(Math.round(d * 864e5));
+export const day = (d: number) => new Date(Math.round(d * 86400) * 1e3);
 export function date(d: number, show: DateShow): string {
   const t = day(d),
     y = t.getUTCFullYear(),
@@ -271,7 +433,9 @@ export function date(d: number, show: DateShow): string {
   if (show === "quarter") return `${y} Q${Math.floor(m / 3) + 1}`;
   if (show === "month") return `${MONTHS[m]} ${y}`;
   if (show === "day") return `${t.getUTCDate()} ${MONTHS[m]} ${y}`;
-  return `${String(t.getUTCHours()).padStart(2, "0")}:${String(t.getUTCMinutes()).padStart(2, "0")}:${String(t.getUTCSeconds()).padStart(2, "0")}`;
+  const two = (k: number) => String(k).padStart(2, "0"),
+    clock = `${two(t.getUTCHours())}:${two(t.getUTCMinutes())}${t.getUTCSeconds() ? `:${two(t.getUTCSeconds())}` : ""}`;
+  return show === "time" ? clock : `${date(d, "day")}, ${clock}`;
 }
 export const month = (m: number) => MONTHS[m];
 
@@ -291,7 +455,7 @@ export function cell(col: PlotData["cols"][number], i: number, name?: string): s
 }
 export { minus };
 
-const ODD: Record<string, string> = {
+const ODD: Record<string, string> = book({
   leaf: "leaves",
   loaf: "loaves",
   shelf: "shelves",
@@ -313,7 +477,7 @@ const ODD: Record<string, string> = {
   fish: "fish",
   species: "species",
   series: "series",
-};
+});
 /** The plural of a word that doesn't just take an s, or nothing: "leaves", "women", "sheep". */
 export const oddPlural = (w: string): string | undefined => {
   const last = /[a-z]+$/i.exec(w)?.[0] ?? "",

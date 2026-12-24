@@ -66,6 +66,31 @@ export function pile(at: readonly number[], d: number, room: number, up = false)
   return off;
 }
 
+/**
+ * Readings beside each other in a column of their own. Thirty of them within a few pixels would be piled into a wide arch, and it was
+ * read as a shape the numbers have. There they lie in a short clump instead, no wider than it is tall or six marks, each still at its own
+ * height, spread by a fixed rule that draws no shape: the golden ratio's, which never sets two neighbours side by side. Readings with
+ * clear space between them are apart: another line's, or one slow run far above the rest.
+ */
+export function clump(at: readonly number[], d: number, room: number): number[] {
+  const off = pile(at, d, room),
+    by = at.map((_, i) => i).sort((a, b) => at[a]! - at[b]!);
+  let from = 0;
+  for (let k = 1; k <= by.length; k++) {
+    if (k < by.length && at[by[k]!]! - at[by[k - 1]!]! <= 1.6 * d) continue;
+    const run = by.slice(from, k),
+      half = Math.max(3 * d, 0.8 * (at[run.at(-1)!]! - at[run[0]!]!)),
+      most = Math.max(...run.map((i) => Math.abs(off[i]!)));
+    from = k;
+    // Wider than that, or pressed against the room there is, where a pile would be the same arch, only smaller.
+    if (most > half || (run.length > 6 && most > room * 0.9))
+      run.forEach((i, j) => {
+        off[i] = ((((j + 0.5) * 0.6180339887) % 1) * 2 - 1) * Math.min(half, room);
+      });
+  }
+  return off;
+}
+
 /** Radius by how many marks there are: a few rows are easy to see and touch, thousands stay fine. */
 export function radius(n: number, dot: number, phone: boolean): number {
   const k = n <= 14 ? 3.6 : n <= 40 ? 3 : n <= 110 ? 2.5 : n <= 240 ? 2.1 : n <= 700 ? 1.6 : n <= 2200 ? 1.2 : 1;

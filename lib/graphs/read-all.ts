@@ -3,13 +3,14 @@ import { isSmall, keySaid, nameCol, runCol } from "./small";
 import { giveUnits, overAll } from "./units";
 import { holdsOf, rowOf } from "./reader";
 import { READ_LIMITS } from "./recipe";
-import { readFile, type InFile, type RawTable } from "./read";
+import { readFile, type Grid, type InFile, type RawTable } from "./read";
 import { isNumberish } from "./text-tables";
 import { isGap } from "./num";
 import { losses, toTable, type Table } from "./table";
 import { derive, type Work } from "./derive";
 import { factsOf, type F } from "./facts";
 import { events, references, sentences, statedNumbers, withoutSources, type Said, type Sentence } from "./text";
+import { holdsTimes } from "./times";
 
 /** Everything the choice is made from: the tables, the words, and every number worked out or stated. */
 export type Material = Work & {
@@ -18,6 +19,9 @@ export type Material = Work & {
   sentences: Sentence[];
   /** The words as they came, for checking numbers against. */ text: string;
   problems: string[];
+  /** The cells of every file as the person sees them, for paper.ts and copied.ts. */ grids?: Grid[];
+  /** The write-up alone. A notebook's own notes stand in when there is no other. */ wrote?: string;
+  /** Tables of nothing but names and times, which have no number to draw. behind.ts looks in them when the copied numbers are times. */ unread?: RawTable[];
 };
 
 export async function readAll(files: InFile[]): Promise<Material> {
@@ -52,27 +56,48 @@ export async function readAll(files: InFile[]): Promise<Material> {
   }
   for (const t of tables) {
     giveUnits(t, from.get(t)!, said, all, (c, i) => keySaid(t, c, i));
-    t.rowName = rowOf(t, all);
-    const k = isSmall(t) && !nameCol(t) && !t.rowSaid ? runCol(t) : undefined;
-    if (k)
-      t.rowName =
-        k.type === "date"
-          ? k.grain === "time" || !k.grain
-            ? "day"
-            : k.grain
-          : k.type === "order"
-            ? plainName(k.name).toLowerCase().split(" ")[0]!
-            : "reading";
-    else if (isSmall(t) && !nameCol(t) && t.rowName === "row") t.rowName = "reading";
-    t.holds = holdsOf(t, all);
+    finished(t, all);
   }
+  const kept = new Set(from.values()),
+    unread = raw.filter((r) => !kept.has(r) && holdsTimes(r)).slice(0, 6);
   const refs = read.flatMap((r) => references(r.text)),
     data = tables.some((t) => t.from.kind !== "doc-table" || t.n >= 10);
   // Dates in the prose make a graph when there is nothing measured to draw.
   const w = derive(tables, all, said, data ? [] : refs, data ? [] : events(all));
-  return { ...w, facts: factsOf(w, said), said, sentences: all, text, problems: read.flatMap((r) => r.problems) };
+  const wrote =
+    read
+      .filter((r) => r.wrote === undefined)
+      .map((r) => r.text)
+      .filter((t) => t.trim())
+      .join("\n\n") ||
+    read
+      .map((r) => r.wrote ?? "")
+      .filter((t) => t.trim())
+      .join("\n\n");
+  return {
+    ...w,
+    facts: factsOf(w, said),
+    said,
+    sentences: all,
+    text,
+    problems: read.flatMap((r) => r.problems),
+    grids: read.flatMap((r) => r.grids ?? []),
+    wrote,
+    ...(unread.length ? { unread } : {}),
+  };
 }
 
+/** What one row of a table is called, and what holds for all of them. */
+export function finished(t: Table, all: Sentence[]): Table {
+  t.rowName = rowOf(t, all);
+  const k = isSmall(t) && !nameCol(t) && !t.rowSaid ? runCol(t) : undefined;
+  if (k)
+    t.rowName =
+      k.type === "date" ? (k.grain === "time" || !k.grain ? "day" : k.grain) : k.type === "order" ? plainName(k.name).toLowerCase().split(" ")[0]! : "reading";
+  else if (isSmall(t) && !nameCol(t) && t.rowName === "row") t.rowName = "reading";
+  t.holds = holdsOf(t, all);
+  return t;
+}
 /** What holds for the whole of a table: the unit over it, and whether a number in brackets is a loss. */
 function mark(r: RawTable, all: Sentence[]): RawTable {
   r.unit = overAll(r);
