@@ -62,9 +62,9 @@ export default [
     answer: { finding: "Boys and girls drifted apart in maths", kind: "lines", measure: "Average maths mark (%)", across: ["2019", "2020", "2021", "2022", "2023"], acrossName: "Year", rows: rowsOf("Girls | 68 | 67 | 66 | 64 | 63", "Boys | 67 | 68 | 69 | 70 | 71"), rowIs: "group", rowsAre: "Groups", strong: [], title: "Boys and girls drifted 8 points apart in maths", note: { text: "", on: "", at: "" }, tested: "One school, five year groups" },
   },
   {
-    id: "L13", rule: "lines: which is dark", why: "'less than the rest' and a line named second is the finding: 'Compared with buses, trams stayed on time'",
+    id: "L13", rule: "lines: which is dark", why: "The title names both lines, the other one first, and the answer says which is the finding",
     files: doc("# Trams or buses?", "", table("Month | Trams | Buses", "Sep | 96 | 91", "Oct | 95 | 88", "Nov | 96 | 82", "Dec | 95 | 74", "Jan | 96 | 71"), "", "Compared with buses, trams stayed on time all winter."),
-    answer: { finding: "Trams stayed on time while buses slipped", kind: "lines", measure: "On time (%)", across: ["Sep", "Oct", "Nov", "Dec", "Jan"], acrossName: "Month", rows: rowsOf("Trams | 96 | 95 | 96 | 95 | 96", "Buses | 91 | 88 | 82 | 74 | 71"), rowIs: "service", rowsAre: "Services", strong: [], title: "While buses slipped, trams stayed on time all winter", note: { text: "", on: "", at: "" }, tested: "200 departures a month" },
+    answer: { finding: "Trams stayed on time while buses slipped", kind: "lines", measure: "On time (%)", across: ["Sep", "Oct", "Nov", "Dec", "Jan"], acrossName: "Month", rows: rowsOf("Trams | 96 | 95 | 96 | 95 | 96", "Buses | 91 | 88 | 82 | 74 | 71"), rowIs: "service", rowsAre: "Services", strong: ["Trams"], title: "While buses slipped, trams stayed on time all winter", note: { text: "", on: "", at: "" }, tested: "200 departures a month" },
   },
   {
     id: "L14", rule: "lines: missing time", why: "Day-by-day dates with the weekends left out, one at a time",
