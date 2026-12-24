@@ -99,7 +99,8 @@ export function decode(b: Uint8Array): string {
 
 export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] {
   const start = text.slice(0, 20_000).split(/\r?\n/).slice(0, 10);
-  const score = (c: string) => { const n = start.filter(Boolean).map((l) => l.split(c).length - 1); return Math.min(...n.slice(0, 5)) * 100 + (n[0] ?? 0); };
+  // Under a title every separator starts level, at none. The one most lines hold as often as the last does is then the file's.
+  const score = (c: string) => { const n = start.filter(Boolean).map((l) => l.split(c).length - 1), last = n.at(-1) ?? 0; return Math.min(...n.slice(0, 5)) * 100 + (n[0] ?? 0) + (last ? n.filter((k) => k === last).length / 20 : 0); };
   const delim = [",", ";", "\t", "|"].sort((a, b) => score(b) - score(a))[0]!;
   const rows: string[][] = [], at: number[] = [];
   let row: string[] = [], from = 0, cells = 0, more = 0, line = 0;
