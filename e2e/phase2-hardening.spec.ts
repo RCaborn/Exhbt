@@ -211,6 +211,7 @@ test.describe("Privacy policy and terms", () => {
     // The same, for the parts they are trying first (app/api/admin/try/route.ts).
     await expect(page.getByText("New parts, team only (exhbt-try-own).")).toBeVisible();
     await expect(page.getByText("New parts, team only (exhbt-try-start).")).toBeVisible();
+    await expect(page.getByText("New parts, team only (exhbt-try-home).")).toBeVisible();
     // The portfolio's and job links' unsaved copies (components/portfolio-editor/keep.ts).
     await expect(page.getByText(/the exhbt editor \(with its job links\) keep a copy of your unsaved changes/)).toBeVisible();
   });

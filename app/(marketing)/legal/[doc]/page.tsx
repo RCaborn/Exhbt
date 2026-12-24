@@ -436,6 +436,10 @@ const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
             <strong>New parts, team only (exhbt-try-start).</strong> Set only for a member of the Exhbt team, so this
             browser can open a part of the site we are still testing. It lasts a day.
           </li>
+          <li>
+            <strong>New parts, team only (exhbt-try-home).</strong> Set only for a member of the Exhbt team, so this
+            browser can open the new public pages we are still testing. It lasts a day.
+          </li>
         </ul>
         <h2>Cloudflare&rsquo;s security cookie</h2>
         <p>

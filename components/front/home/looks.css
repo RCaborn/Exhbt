@@ -1,0 +1,681 @@
+/* The looks to press on Home (Looks.tsx): one page of Alex's, dressed by the variables of the look that is chosen. Those are
+   written by the page from each look's own data; what is here is the page, and what a theme does beyond its colours. */
+@layer components {
+  /* The site gives every paragraph its own face and colour. These take the picture's. */
+  :where(.front-look p) {
+    font: inherit;
+    color: inherit;
+  }
+  .front-looks {
+    padding-top: 84px;
+  }
+  .front-asked {
+    padding-top: 12px;
+  }
+  .front-wear {
+    position: relative;
+    margin-top: 24px;
+  }
+  /* A look moves the words and the graph inside the picture. The browser must not scroll the page to follow them, or the
+     dock would jump from under the finger that pressed it. */
+  .front-look-page {
+    overflow-anchor: none;
+    position: relative;
+    height: 570px;
+    overflow: hidden;
+    border-radius: 24px;
+    box-shadow: 0 0 0 1px rgb(14 15 18 / 0.1), 0 34px 60px -36px rgb(14 15 18 / 0.55);
+  }
+  .front-look {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    padding: 20px 20px 0;
+    background: var(--look-ground);
+    font: 400 0.9375rem / 1.3125rem var(--look-body);
+    color: var(--look-heading);
+    --look-graph: 176px;
+    --look-gut: 28px;
+    --look-em: 1rem;
+    --look-at: calc(var(--look-size, 1) * var(--look-em));
+  }
+  .front-look-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    font: 400 0.8125rem / 1.125rem var(--look-label);
+    color: var(--look-faint);
+  }
+  .front-look-top span {
+    white-space: nowrap;
+  }
+  .front-look-who {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0 14px;
+    margin-top: 30px;
+  }
+  .front-look-round {
+    display: grid;
+    place-items: center;
+    width: calc(var(--look-em) * 3.875);
+    height: calc(var(--look-em) * 3.875);
+    border-radius: var(--look-round);
+    background: var(--look-avatar);
+    box-shadow: var(--look-ring);
+    font: var(--look-weight) calc(var(--look-em) * 1.4375) / 1 var(--look-face);
+    font-stretch: var(--look-stretch);
+    color: var(--look-avatar-ink);
+  }
+  .front-look-name {
+    font: var(--look-weight) calc(var(--look-at) * 2.375) / 1 var(--look-face);
+    font-stretch: var(--look-stretch);
+    letter-spacing: var(--look-tracking);
+    text-transform: var(--look-case);
+    white-space: nowrap;
+  }
+  .front-look-line {
+    grid-column: 1 / -1;
+    margin-top: 16px;
+    font-size: 1rem;
+    line-height: 1.4375rem;
+    color: var(--look-soft);
+  }
+  .front-look-tiles {
+    display: grid;
+    gap: 18px;
+    margin-top: 22px;
+  }
+  .front-look-tiles > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 14px 14px 18px;
+    border-radius: var(--look-radius);
+    background: var(--look-card);
+    box-shadow: 0 0 0 1px var(--look-edge);
+    color: var(--look-ink);
+  }
+  .front-look-title {
+    order: 3;
+    margin-top: 14px;
+    font: var(--look-title, 600) calc(var(--look-at) * 1.375) / 1.14 var(--look-face);
+    font-stretch: var(--look-stretch);
+    letter-spacing: -0.022em;
+    color: var(--look-heading);
+  }
+  .front-look-title b {
+    font-weight: inherit;
+    color: var(--look-link);
+  }
+  .front-look-axis {
+    padding-bottom: 8px;
+    font: 400 0.8125rem / 1.125rem var(--look-label);
+    color: var(--look-soft);
+  }
+  .front-look-graph {
+    position: relative;
+    height: var(--look-graph);
+    margin-left: var(--look-gut);
+  }
+  .front-look-graph span {
+    position: absolute;
+    right: 0;
+    left: calc(-1 * var(--look-gut));
+    font: 400 0.8125rem / 1 var(--look-label);
+    white-space: nowrap;
+    color: var(--look-faint);
+    translate: 0 -50%;
+  }
+  .front-look-graph span::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: var(--look-gut);
+    border-top: var(--look-grid, 0 solid);
+  }
+
+  /* ---- today's looks, until the themes are switched on ---- */
+  .front-look[data-plain] {
+    padding: 34px 24px;
+  }
+  .front-look[data-plain] .front-look-round {
+    width: 72px;
+    height: 72px;
+    font-size: 1.5625rem;
+  }
+  .front-look[data-plain] .front-look-name {
+    margin-top: 18px;
+    font-size: calc(var(--look-at) * 2.5);
+    line-height: 1.05;
+  }
+  .front-look[data-plain] .front-look-line {
+    margin-top: 6px;
+    font-size: 0.9375rem;
+    line-height: 1.3125rem;
+  }
+  .front-look-card {
+    margin-top: 22px;
+    padding: 18px;
+    border-radius: var(--look-radius);
+    background: var(--look-card);
+    box-shadow: inset 0 0 0 1px var(--look-edge);
+    color: var(--look-ink);
+  }
+  .front-look-card .front-look-title {
+    margin: 0 0 12px;
+    font-weight: var(--look-weight);
+    letter-spacing: var(--look-tracking);
+    line-height: 1.18;
+    color: inherit;
+  }
+
+  /* ---- what each theme does beyond its colours and its face ---- */
+  .front-wear:has([value="exhbt2"]:checked) .front-look-title b {
+    background: linear-gradient(transparent 56%, var(--look-highlight) 56% 92%, transparent 92%);
+    color: var(--look-highlight-ink);
+  }
+  .front-wear:has([value="plate"]:checked) {
+    .front-look-top {
+      justify-content: center;
+      padding-bottom: 12px;
+      border-bottom: 3px double var(--look-rule);
+      font-style: italic;
+    }
+    .front-look-who {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      gap: 10px;
+      margin-top: 16px;
+      text-align: center;
+    }
+    .front-look-line {
+      margin-top: 0;
+      font-style: italic;
+    }
+    .front-look-tiles {
+      border-top: 1px solid var(--look-rule);
+    }
+    .front-look-tiles > div {
+      padding: 14px 0;
+      background: none;
+      box-shadow: none;
+    }
+    .front-look-axis {
+      font-style: italic;
+    }
+    .front-look-graph {
+      box-shadow: 0 0 0 1px var(--look-rule);
+    }
+    .front-cloud [data-mark="many"] {
+      opacity: 0.85;
+    }
+  }
+  .front-wear:has([value="field"]:checked) {
+    .front-look-tiles {
+      border-top: 3px dotted var(--look-edge);
+    }
+    .front-look-tiles > div {
+      padding: 16px 0;
+      background: none;
+      box-shadow: none;
+    }
+    .front-look-title {
+      order: -1;
+      margin: 0 0 6px;
+    }
+    .front-look-graph {
+      border: solid var(--look-soft);
+      border-width: 0 0 1.5px 1.5px;
+    }
+  }
+  .front-wear:has([value="drawing"]:checked) {
+    .front-look-who {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .front-look-round {
+      --k: linear-gradient(var(--look-link), var(--look-link));
+      order: 2;
+      background: var(--k) 50% 0 / 1px 9px no-repeat, var(--k) 50% 100% / 1px 9px no-repeat, var(--k) 0 50% / 9px 1px no-repeat, var(--k) 100% 50% / 9px 1px no-repeat, var(--look-avatar);
+    }
+    .front-look-name {
+      width: max-content;
+      padding-bottom: 7px;
+      border-bottom: 1.5px solid var(--look-heading);
+    }
+    .front-look-line {
+      order: 3;
+    }
+    .front-look-axis {
+      font-stretch: 84%;
+      font-weight: 560;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .front-look-tiles > div {
+      --k: linear-gradient(var(--look-heading), var(--look-heading));
+      background: var(--k) 0 0 / 13px 1px, var(--k) 0 0 / 1px 13px, var(--k) 100% 0 / 13px 1px, var(--k) 100% 0 / 1px 13px, var(--k) 0 100% / 13px 1px, var(--k) 0 100% / 1px 13px,
+        var(--k) 100% 100% / 13px 1px, var(--k) 100% 100% / 1px 13px, var(--look-card);
+      background-repeat: no-repeat;
+      box-shadow: none;
+    }
+    .front-look-graph {
+      border: solid var(--look-heading);
+      border-width: 0 0 1px 1px;
+    }
+  }
+  .front-wear:has([value="night2"]:checked) {
+    .front-look {
+      --look-grid: 1px dotted var(--look-edge);
+    }
+    .front-look-tiles > div {
+      padding: 16px 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: 0 -1px 0 var(--look-edge);
+    }
+    .front-cloud [data-mark="glow"] {
+      display: inline;
+    }
+    .front-cloud [data-mark="edge"] {
+      display: none;
+    }
+    .front-cloud [data-mark="many"] {
+      opacity: 0.85;
+    }
+  }
+  .front-wear:has([value="ledger2"]:checked) {
+    .front-look {
+      --look-grid: 1px solid var(--look-edge);
+    }
+    .front-look-who {
+      grid-template-columns: minmax(0, 1fr) auto;
+      margin-top: 12px;
+      padding-top: 20px;
+      border-top: 1.5px solid var(--look-rule);
+    }
+    .front-look-round {
+      order: 2;
+    }
+    .front-look-line {
+      order: 3;
+    }
+    .front-look-tiles > div {
+      padding: 14px 0;
+      background: none;
+      box-shadow: 0 -1.5px 0 var(--look-rule);
+    }
+    .front-look-title {
+      order: -1;
+      margin: 0 0 8px;
+    }
+  }
+  .front-wear:has([value="logbook"]:checked) {
+    .front-look {
+      --look-gut: 34px;
+    }
+    .front-look-who {
+      gap: 0 12px;
+      margin-top: 14px;
+      padding: 14px;
+      box-shadow: 0 0 0 1px var(--look-rule);
+    }
+    .front-look-name {
+      font-size: calc(var(--look-em) * 1.6875);
+    }
+    .front-look-line {
+      margin: 14px -14px 0;
+      padding: 12px 14px 0;
+      border-top: 1px solid var(--look-edge);
+    }
+    .front-look-tiles > div {
+      box-shadow: 0 0 0 1px var(--look-rule);
+    }
+    .front-look-title {
+      order: -1;
+      margin: -2px -14px 10px;
+      padding: 0 14px 12px;
+      border-bottom: 1px solid var(--look-edge);
+      font-size: 1.0625rem;
+    }
+    .front-look-graph {
+      border: solid var(--look-heading);
+      border-width: 0 0 1px 1px;
+      background: repeating-linear-gradient(90deg, var(--look-line) 0 1px, transparent 1px 13px), repeating-linear-gradient(var(--look-line) 0 1px, transparent 1px 13px);
+    }
+  }
+  .front-wear:has([value="gallery"]:checked) {
+    .front-look-who {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      margin-top: 22px;
+    }
+    .front-look-round {
+      order: 2;
+      width: calc(var(--look-em) * 5.25);
+      height: calc(var(--look-em) * 5.25);
+      font-size: calc(var(--look-em) * 2);
+    }
+    .front-look-line {
+      order: 3;
+    }
+    .front-look-name {
+      margin-left: -4px;
+      font-size: calc(var(--look-em) * 5.75);
+      line-height: 0.86;
+      white-space: normal;
+    }
+    .front-look-title {
+      order: -1;
+      margin: 0 0 12px;
+      font-size: 1.5625rem;
+    }
+    .front-look-title b {
+      color: inherit;
+    }
+  }
+
+  /* ---- the eight to press ---- */
+  .front-dock {
+    position: relative;
+    z-index: 2;
+    margin: -52px -6px 0;
+    padding: 10px 4px 6px;
+    border-radius: 26px;
+    --glass-round: 26px;
+  }
+  .front-dock p {
+    padding: 0 12px 4px;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+  }
+  .front-dock p b {
+    font-weight: 600;
+  }
+  /* The page shows the one that is chosen. */
+  .front-dock p > span {
+    display: none;
+    justify-content: space-between;
+  }
+  .front-dock [role="radiogroup"] {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(44px, 1fr));
+    justify-items: center;
+  }
+  .front-dock label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 48px;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .front-dock input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .front-dock i {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--dot-strong) 0 var(--dot-in, 6px), transparent calc(var(--dot-in, 6px) + 0.5px)),
+      radial-gradient(circle, var(--dot-soft) 0 var(--dot-out, 10.5px), transparent calc(var(--dot-out, 10.5px) + 0.5px)), var(--dot-ground);
+    box-shadow: inset 0 0 0 1px rgb(14 15 18 / 0.2);
+    pointer-events: none;
+  }
+  .front-dock i::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2.5px var(--color-ink);
+    opacity: 0;
+  }
+  .front-dock :checked + i::after {
+    opacity: 1;
+  }
+  .front-dock :focus-visible + i {
+    outline: 2.5px solid var(--focus-outline-color);
+    outline-offset: 7px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .front-dock i {
+      transition: scale 320ms cubic-bezier(0.3, 1.9, 0.5, 1);
+    }
+    .front-dock label:active i {
+      scale: 0.92;
+    }
+  }
+  .front-looks > .front-fact {
+    padding-top: 16px;
+  }
+  /* No room for eight in a row that a finger can hit. */
+  @media (width < 24.25rem) {
+    /* Nor for the name beside the round one at full size. */
+    .front-look {
+      --look-em: min(1rem, (100vw - 80px) / 19.4);
+    }
+    .front-look-top {
+      gap: 4px;
+    }
+    .front-dock {
+      margin-top: -84px;
+    }
+    .front-dock [role="radiogroup"] {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+
+  @media (width >= 64rem) {
+    .front-looks {
+      padding-top: 130px;
+    }
+    .front-wear {
+      margin-top: 34px;
+    }
+    .front-look-page {
+      height: 720px;
+      border-radius: 32px;
+    }
+    .front-look-page:has([data-plain]) {
+      height: 640px;
+    }
+    .front-dock {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      width: max-content;
+      margin: -62px auto 0;
+      padding: 10px 20px 10px 26px;
+      border-radius: 38px;
+      --glass-round: 38px;
+    }
+    .front-dock p {
+      min-width: 104px;
+      padding: 0;
+      font-size: 1rem;
+    }
+    .front-dock p > span {
+      flex-direction: column;
+    }
+    .front-dock p span span {
+      font-size: 0.875rem;
+    }
+    .front-dock [role="radiogroup"] {
+      grid-template-columns: repeat(8, 56px);
+      gap: 8px;
+    }
+    .front-dock label {
+      width: 56px;
+      height: 56px;
+    }
+    .front-dock i {
+      width: 44px;
+      height: 44px;
+      --dot-in: 8px;
+      --dot-out: 14px;
+    }
+    .front-look {
+      padding: 30px 44px 0;
+      font-size: 1.0625rem;
+      --look-graph: 276px;
+      --look-gut: 36px;
+    }
+    .front-look-top,
+    .front-look-axis,
+    .front-look-graph span {
+      font-size: 0.9375rem;
+    }
+    .front-look-who {
+      gap: 0 26px;
+    }
+    .front-look-round {
+      width: 98px;
+      height: 98px;
+      font-size: 2.25rem;
+    }
+    .front-look-name {
+      font-size: calc(var(--look-at) * 4.875);
+    }
+    .front-look-line {
+      margin-top: 18px;
+      font-size: 1.3125rem;
+      line-height: 1.75rem;
+    }
+    .front-look-tiles {
+      grid-template-columns: 7fr 5fr;
+      gap: 22px;
+      margin-top: 28px;
+    }
+    .front-look-tiles > div {
+      padding: 18px 22px 24px;
+    }
+    .front-look-title {
+      margin-top: 18px;
+      font-size: calc(var(--look-at) * 1.6875);
+    }
+    .front-look-axis {
+      padding-bottom: 10px;
+    }
+    .front-look[data-plain] {
+      padding: 64px 80px;
+    }
+    .front-look[data-plain] .front-look-name {
+      font-size: calc(var(--look-at) * 4.5);
+    }
+    .front-look[data-plain] .front-look-line {
+      font-size: 1.25rem;
+      line-height: 1.75rem;
+    }
+    .front-look-card {
+      margin-top: 34px;
+      padding: 26px;
+      font-size: 1rem;
+    }
+    .front-wear:has([value="plate"]:checked) {
+      .front-look-who {
+        grid-template-columns: auto auto;
+        justify-content: center;
+        gap: 0 24px;
+        margin-top: 22px;
+        text-align: left;
+      }
+      .front-look-line {
+        margin-top: 14px;
+        justify-self: center;
+      }
+      .front-look-tiles {
+        gap: 34px;
+      }
+      .front-look-tiles > div {
+        padding: 20px 0 0;
+      }
+    }
+    .front-wear:has([value="drawing"]:checked) .front-look-name {
+      padding-bottom: 12px;
+      font-size: 4.625rem;
+    }
+    .front-wear:has(:is([value="field"], [value="night2"]):checked) .front-look-tiles > div {
+      padding: 20px 0;
+    }
+    .front-wear:has([value="ledger2"]:checked) .front-look-tiles > div {
+      padding: 18px 0;
+    }
+    .front-wear:has([value="logbook"]:checked) {
+      .front-look {
+        --look-gut: 44px;
+      }
+      .front-look-name {
+        font-size: 3.375rem;
+      }
+      .front-look-who {
+        margin-top: 20px;
+        padding: 18px 22px;
+      }
+      .front-look-line {
+        margin: 18px -22px 0;
+        padding: 14px 22px 0;
+      }
+      .front-look-title {
+        margin: -2px -22px 14px;
+        padding: 0 22px 16px;
+        font-size: 1.25rem;
+      }
+      .front-look-round {
+        width: 78px;
+        height: 78px;
+      }
+    }
+    .front-wear:has([value="gallery"]:checked) {
+      .front-look-name {
+        font-size: 11rem;
+        line-height: 0.84;
+        white-space: nowrap;
+      }
+      .front-look-round {
+        width: 136px;
+        height: 136px;
+        font-size: 3.25rem;
+      }
+      .front-look-title {
+        font-size: 1.875rem;
+      }
+    }
+  }
+
+  @media (forced-colors: active) {
+    .front-look-page {
+      border: 1px solid CanvasText;
+    }
+    .front-dock i {
+      forced-color-adjust: none;
+    }
+    .front-dock i::after {
+      border: 2.5px solid Highlight;
+    }
+  }
+  @media print {
+    .front-looks {
+      padding-top: 28px;
+      break-inside: avoid;
+    }
+    .front-look-page {
+      height: 470px;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+    .front-dock {
+      display: none;
+    }
+  }
+}

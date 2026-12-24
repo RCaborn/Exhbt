@@ -1,0 +1,98 @@
+/* For universities alone (decision 0051): Alex's page in all eight looks, and the room round what follows. */
+@layer components {
+  .front-uni-ask {
+    padding-block: 26px 34px;
+  }
+  .front-uni-ask > * {
+    min-width: 180px;
+  }
+  .front-wall {
+    position: relative;
+    height: 430px;
+    margin-inline: calc(-1 * var(--front-edge));
+    overflow: hidden;
+    overflow: clip;
+    background: var(--color-mist);
+    box-shadow: inset 0 0 0 1px rgb(14 15 18 / 0.05);
+  }
+  /* Four across, wider than a phone, with every second column higher. */
+  .front-wall > div {
+    position: absolute;
+    top: 26px;
+    left: 50%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 22px 18px;
+    width: max(640px, 112%);
+    translate: -50% 0;
+  }
+  .front-wall > div > :nth-child(even) {
+    translate: 0 -46px;
+  }
+  .front-wall .front-mini-page {
+    min-height: 0;
+    padding-bottom: 1.6em;
+    border-radius: 1.5em;
+  }
+  .front-uni-lines .front-vows {
+    margin-top: 36px;
+  }
+  .front-uni-lines .front-rows {
+    margin-top: 0;
+    border-top: 0;
+  }
+  .front-uni-talk {
+    max-width: 560px;
+    padding-top: 70px;
+  }
+  .front-uni-talk h2 {
+    padding-bottom: 20px;
+  }
+  @media (width >= 40rem) {
+    .front-wall {
+      margin-inline: 0;
+      border-radius: 26px;
+    }
+  }
+  @media (width >= 64rem) {
+    .front-uni-ask {
+      padding-bottom: 44px;
+    }
+    .front-uni-ask > * {
+      min-width: 220px;
+    }
+    .front-wall {
+      height: 560px;
+      border-radius: 32px;
+    }
+    .front-wall > div {
+      top: 38px;
+      gap: 40px 26px;
+      width: calc(100% - 72px);
+    }
+    .front-wall > div > :nth-child(even) {
+      translate: 0 -90px;
+    }
+    .front-uni-lines .front-vows {
+      border-bottom: 1px solid var(--color-line);
+    }
+    .front-uni-talk {
+      max-width: 640px;
+      padding-top: 110px;
+    }
+    .front-uni-talk h2 {
+      padding-bottom: 28px;
+    }
+  }
+  @media (forced-colors: active) {
+    .front-wall {
+      border: 1px solid CanvasText;
+    }
+  }
+  @media print {
+    .front-uni-ask,
+    .front-uni-talk {
+      display: none;
+    }
+  }
+}
