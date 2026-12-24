@@ -30,7 +30,7 @@ const WARY = /\b(?:only|just|small|tiny|few|lean on|care|careful|caution|cautiou
 /** "From 24% to 67%" when the row after the second has 92%, and the write-up gives no reason to stop there. */
 export function short(p: Copied, paper: Paper): Fault | null {
   const m = /\bfrom\s+[\u00a3$\u20ac]?(\d[\d,]*(?:\.\d+)?)\s*[^\s\d]{0,12}(?:\s+[a-z%\u00b0]{1,12}){0,2}?\s+(?:up |down |just |only |over |nearly )?to\s+(?:about |over |nearly |just |only )?[\u00a3$\u20ac]?(\d[\d,]*(?:\.\d+)?)/i.exec(p.title); if (!m) return null; const [a, b] = [m[1]!, m[2]!].map((t) => t.replace(/,/g, "")) as [string, string];
-  const down = p.kind === "lines", names = down ? p.across.map((x) => x.name) : p.rows.map((r) => r.name); if (names.length < 3 || p.kind === "pairs" || p.kind === "cloud" || !down && !stepsOf(names)) return null;
+  const down = p.kind === "lines", names = down ? p.across.map((x) => x.name) : p.rows.map((r) => r.name); if (names.length < 3 || p.kind === "pairs" || p.kind === "sides" || p.kind === "whole" || p.kind === "cloud" || !down && !stepsOf(names)) return null;
   const lists = down ? p.rows.map((r) => r.cells.map((c) => c?.v)) : p.kind === "shares" ? [p.rows.map((r) => (r.cells[0] && r.cells[1]?.v ? (100 * r.cells[0].v) / r.cells[1].v : undefined)), p.rows.map((r) => r.cells[0]?.v)] : [p.rows.map((r) => r.cells[0]?.v)];
   for (const l of lists) {
     const at = (t: string) => l.flatMap((v, i) => (v !== undefined && ROUND(v, t) ? [i] : [])), [x, y] = [at(a), at(b)]; if (x.length !== 1 || y.length !== 1) continue; const [i, k] = [x[0]!, y[0]!], next = i === 0 && k > 0 ? k + 1 : i === l.length - 1 && k < i ? k - 1 : -1, v = l[next]; if (v === undefined) continue;

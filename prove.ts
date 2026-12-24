@@ -88,7 +88,7 @@ export function bySource(text: string, u: Unread, paper: Paper, f?: Field | null
 /** Every row's own numbers the other way round, one row at a time: "all four fell" is read when one that rose would deny it. */
 function broken(p: Copied, i: number): Copied {
   const all = p.rows.flatMap((r) => r.cells).flatMap((c) => (c ? [c.v] : [])), lo = Math.min(...all), hi = Math.max(...all);
-  return { ...p, rows: p.rows.map((r, k) => (k !== i ? r : { ...r, cells: p.kind === "pairs" || p.kind === "lines" ? [...r.cells].reverse() : p.kind === "shares" ? r.cells.map((c, j) => (c && j === 0 && r.cells[1] ? { ...c, v: r.cells[1]!.v - c.v } : c)) : r.cells.map((c) => (c ? { ...c, v: lo + hi - c.v } : c)) })) };
+  return { ...p, rows: p.rows.map((r, k) => (k !== i ? r : { ...r, cells: p.kind === "pairs" || p.kind === "sides" || p.kind === "lines" ? [...r.cells].reverse() : p.kind === "shares" ? r.cells.map((c, j) => (c && j === 0 && r.cells[1] ? { ...c, v: r.cells[1]!.v - c.v } : c)) : r.cells.map((c) => (c ? { ...c, v: lo + hi - c.v } : c)) })) };
 }
 export function wholeRead(p: Copied, text: string, on: On): boolean { return p.rows.some((_, i) => denied(broken(p, i), text, on) !== null); }
 

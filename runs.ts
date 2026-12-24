@@ -91,7 +91,7 @@ function back(v: number, c: Cell): boolean { const tol = 0.5 * 10 ** -c.dp * (1 
 /** The copied plan as lines: whose line each is, and which copied name goes with which of its numbers. */
 type Lined = { names: string[]; steps: string[]; cell: (i: number, s: number) => Cell | null; /** The steps are the copied rows. */ down: boolean };
 function lined(p: Copied): Lined[] {
-  const R = p.rows, A = p.across, out: Lined[] = []; if (p.kind === "pairs" || p.kind === "lines") { out.push({ names: R.map((r) => r.name), steps: A.map((a) => a.name), cell: (i, s) => R[i]!.cells[s] ?? null, down: false }); if (p.kind === "pairs" && R.length > 1) out.push({ names: A.map((a) => a.name), steps: R.map((r) => r.name), cell: (i, s) => R[s]!.cells[i] ?? null, down: true }); }
+  const R = p.rows, A = p.across, out: Lined[] = []; if (p.kind === "pairs" || p.kind === "sides" || p.kind === "lines") { out.push({ names: R.map((r) => r.name), steps: A.map((a) => a.name), cell: (i, s) => R[i]!.cells[s] ?? null, down: false }); if ((p.kind === "pairs" || p.kind === "sides") && R.length > 1) out.push({ names: A.map((a) => a.name), steps: R.map((r) => r.name), cell: (i, s) => R[s]!.cells[i] ?? null, down: true }); }
   if (p.kind === "dots" && R.length > 1) out.push({ names: [""], steps: R.map((r) => r.name), cell: (_, s) => R[s]!.cells[0] ?? null, down: true }); return out;
 }
 /** Every line of a run, before it is a plan: what each step is called, where it stands, and the numbers of each line. */

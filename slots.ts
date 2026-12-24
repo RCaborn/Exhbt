@@ -177,12 +177,12 @@ export class Slots {
   }
   /** "Food and the venue together cost £1,075". */
   private sumOf(text: string, w: Written, typed: string, rows: number[], pts: number[]): string | null {
-    const { p, g } = this, S = [...new Set(rows)], j = pts.length ? pts[0]! : 0; if (S.length !== 2 || !/\b(?:together|combined|between them|in all|in total|added up)\b/i.test(text) || p.kind !== "dots" && !(p.kind === "pairs" && new Set(pts).size === 1)) return null;
+    const { p, g } = this, S = [...new Set(rows)], j = pts.length ? pts[0]! : 0; if (S.length !== 2 || !/\b(?:together|combined|between them|in all|in total|added up)\b/i.test(text) || p.kind !== "dots" && !((p.kind === "pairs" || p.kind === "sides") && new Set(pts).size === 1)) return null;
     const [a, b] = S.sort((x, y) => x - y).map((i) => p.rows[i]!.cells[j]); if (!a || !b || Math.abs(Number(((a.v + b.v) * this.times1(w, j)).toFixed(w.dp)) - w.v) > 1e-9 * Math.max(1, w.v)) return null; const parts = S.map((i) => this.fact({ i, j })); return this.add({ kind: "count", cols: [g.col(j), g.by], value: a.v + b.v, text: typed, parts });
   }
   /** "Within 0.02 of the accepted 9.81": how far one reading stands from the line on the graph. */
   private past(text: string, w: Written, typed: string, rows: number[], pts: number[]): string | null {
-    const { p, g } = this, l = p.limit; if (!l || l.on !== "values" || !["dots", "lines", "pairs"].includes(p.kind) || !/\b(?:within|short of|over|under|above|below|past|off|from|of|beat\w*|missed)\b/i.test(text) || !(LIMIT.test(text) || written(text).some((x) => stands(x, { v: l.v, dp: x.dp })) || wordsOf(l.name).some((x) => !x.small && x.n === undefined && wordsOf(text).some((y) => same(x, y))))) return null;
+    const { p, g } = this, l = p.limit; if (!l || l.on !== "values" || !["dots", "lines", "pairs", "sides"].includes(p.kind) || !/\b(?:within|short of|over|under|above|below|past|off|from|of|beat\w*|missed)\b/i.test(text) || !(LIMIT.test(text) || written(text).some((x) => stands(x, { v: l.v, dp: x.dp })) || wordsOf(l.name).some((x) => !x.small && x.n === undefined && wordsOf(text).some((y) => same(x, y))))) return null;
     const S = rows.length ? [...new Set(rows)] : p.rows.length === 1 ? [0] : p.strong.map((n) => p.rows.findIndex((r) => r.name === n)).filter((i) => i >= 0), hits = S.flatMap((i) => p.rows[i]!.cells.flatMap((c, j) => (c && (!pts.length || pts.includes(j)) && w.v !== 0 && Number(Math.abs(c.v - l.v).toFixed(w.dp)) === Math.abs(w.v) ? [{ i, j }] : []))); if (new Set(hits.map((h) => h.i)).size !== 1) return null;
     const s = hits[0]!, part = this.fact(s), against = this.say(squash(l.text), l.v, told(this.source, { v: l.v, dp: 0, text: l.text, at: 0, end: 0 }, "")[0]?.quote ?? l.text); return this.add({ kind: "past", cols: [g.col(s.j), g.by], value: p.rows[s.i]!.cells[s.j]!.v - l.v, text: typed, parts: [part], against });
   }
