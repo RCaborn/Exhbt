@@ -2,7 +2,7 @@ import type { Fact } from "../recipe";
 import { BIG, cap, EDGE, endNames, ends, fitRows, flag, flank, fronted, held, lighter, listed, missing, noteWords, path, R, rowsOf, saidTwice, short, topRow, turned, under, upright, whenSaid, PLACES, type Pt, type Tag } from "./kit";
 import type { Behind, Reading } from "./columns";
 import { wordNumber } from "../written";
-import { FEW, clump, r1, radius } from "./marks";
+import { apart, FEW, clump, r1, radius } from "./marks";
 import { cuts, hit, type Box } from "./place";
 import { frame, leftAxis, leftRoom, seg, tickSize } from "./plane";
 import { decades, decadeTicks, endTicks, mean, nice, ownEnds, scale, startsAt, ticks, dateTicks, times, wide, type Tick } from "./scale";
@@ -376,7 +376,7 @@ export function points(s: Scene, g: Graph) {
   const y = r.flip ? scale(yl, yh, top, foot, ly) : scale(yl, yh, foot, top, ly); leftAxis(s, y, yt, left, right, "", 0, { grid: true }); if (titled.length) s.write("ground", titled.map((text) => ({ text, size: z, tone: "muted" as const })), 0, 0); frame(s, left, top, right, foot);
   if (yl > 0 && !ly && !r.flip) s.said.push(startsAt(yl, yt, (t) => unit(t, yc.unit), "The upright scale")); timesSaid(s, ly, !ly && lx ? 10 : 0, !!r.flip);
   if (yl < 0 && yh > 0) { s.line("ground", `M${r1(left)} ${r1(y(0))}H${r1(right)}`, "gx-axis"); held(s, [left, y(0)], [right, y(0)], true); } if (xl < 0 && xh > 0) { s.line("ground", `M${r1(x(0))} ${r1(top)}V${r1(foot)}`, "gx-axis"); held(s, [x(0), top], [x(0), foot], true); }
-  const end = pointAxis(s, x, xt, foot, right, g.title(xn)), box = { x: left + 3, y: stripY + strip, w: right - left - 3, h: foot - stripY - strip - 3 }, P = rows.map((i): Pt => [x(X[i]!), y(Y[i]!)]);
+  const end = pointAxis(s, x, xt, foot, right, g.title(xn)), box = { x: left + 3, y: stripY + strip, w: right - left - 3, h: foot - stripY - strip - 3 }, P0 = rows.map((i): Pt => [x(X[i]!), y(Y[i]!)]), beside = apart(P0, 2 * rad + 1), P = P0.map(([a, b], k): Pt => [a + beside[k]![0], b + beside[k]![1]]);
   for (const p of P) s.room.hold({ x: p[0] - rad, y: p[1] - rad, w: 2 * rad, h: 2 * rad }, "mark");
   for (const v of levels.map(y)) { s.line("guides", `M${r1(left)} ${r1(v)}H${r1(right)}`, "gx-guide"); held(s, [left, v], [right, v]); } for (const v of stand.map(x)) held(s, [v, top - s.head], [v, foot]);
   if (sign1) s.write("guides", sign1.lines, sign1.x, stripY, sign1.anchor);

@@ -1,5 +1,7 @@
 import type { PlotData, Recipe } from "../recipe";
 /** A small dictionary that answers to its own words and no others: a racing team is a "constructor", and so is every plain object. */
+/** What a book made by someone else holds under a name, and nothing for "constructor" or "toString" where it has no such entry of its own. */
+export const own = <T>(o: Readonly<Record<string, T>>, k: string): T | undefined => (Object.hasOwn(o, k) ? o[k] : undefined);
 export const book = <T>(o: Record<string, T>): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, o);
 
 export type Weight = "r" | "b" | "f"; // regular, bold, the figures face
@@ -124,7 +126,7 @@ const prettyUnit = (u: string) => raised(u, true).replace(/^s2\//, "s²/");
 
 const minus = (s: string) => s.replace(/-/g, "\u2212");
 export function number(v: number, dp = 0): string {
-  const s = Math.abs(v).toFixed(dp);
+  const s = Math.abs(v).toFixed(Math.max(0, Math.min(100, dp)));
   const [whole, part] = s.split(".");
   const grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+$)/g, ",") : whole;
   return (v < 0 && Number(s) !== 0 ? "\u2212" : "") + grouped + (part ? `.${part}` : "");
@@ -215,7 +217,10 @@ export function dateShow(v: readonly (number | null)[]): DateShow {
   return show;
 }
 export const day = (d: number) => new Date(Math.round(d * 86400) * 1e3);
+/** A day in the years 1 to 9999. Outside them a count of days is no date a file could have meant, and the calendar has no name for it. */
+export const dated = (d: number): boolean => d >= -719162 && d < 2932897;
 export function date(d: number, show: DateShow): string {
+  if (!dated(d)) return "no value";
   const t = day(d), y = t.getUTCFullYear(), m = t.getUTCMonth();
   if (show === "year") return String(y);
   if (show === "quarter") return `${y} Q${Math.floor(m / 3) + 1}`;

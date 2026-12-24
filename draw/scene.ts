@@ -3,7 +3,7 @@ import { PLOT_LIMITS } from "../recipe";
 import { marksOf, type Look, type Marks } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, Room, type Box } from "./place";
-import { book, brief, date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, raised, unit, wrap, type Measure, type Weight } from "./text";
+import { book, brief, date, dateShow, esc, fill, forEach, lineIs, number, own, plural, said, saysNumber, scaleName, raised, unit, wrap, type Measure, type Weight } from "./text";
 import { doubtIn, onlyDoubt, saysChance } from "./doubt";
 import { conditions, match } from "./slice";
 import { worked, type Both, type Worked } from "./tells";
@@ -52,7 +52,7 @@ export class Graph {
     const k = 10 ** (c.dp ?? 0);
     return c.levels || c.type === "date" ? c.v : c.v.map((v) => (v === null ? null : v / k));
   }
-  name(col?: string) { return col ? headSaid(this.r.names[col] ?? col) : ""; }
+  name(col?: string) { return col ? headSaid(own(this.r.names, col) ?? col) : ""; }
   /** The unit is in the name already in "Rain, mm"; otherwise it follows a comma. A new name for "10 swings" still says 10 swings. */
   title(col: string) { const n = this.name(col), c = this.col(col), many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined; return `${this.heading(col)}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`; }
   private heading(col: string) { return this.headed(this.name(col), this.col(col)?.unit); }

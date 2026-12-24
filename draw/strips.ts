@@ -6,7 +6,7 @@ import { footAxis, heart, order, tickSize } from "./plane";
 import { dateTicks, endTicks, logTicks, mean, median, nice, ownEnds, scale, ticks, undated, startsAt } from "./scale";
 import { LEAD, type Graph, type Line, type Note, type Scene, type Shade } from "./scene";
 import type { Both } from "./tells";
-import { cell, dateShow, lettered, lineIs, number, reads, twoTimes, unit, wrap } from "./text";
+import { cell, dateShow, lettered, lineIs, number, own as ownName, reads, twoTimes, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const places2 = (t: string) => /\.(\d+)/.exec(t)?.[1].length ?? 0;
@@ -308,7 +308,7 @@ function stagger(items: { i: number; x: number; w: number }[], width: number) {
 
 /** `few`: two to twelve stated numbers on one scale. */
 export function few(s: Scene, g: Graph, stacked = false): void {
-  const r = g.r, vals = r.y.map((id) => ({ id, v: g.value(id)!, name: r.names[id] ?? "" })).filter((q) => q.v), z = tickSize(s);
+  const r = g.r, vals = r.y.map((id) => ({ id, v: g.value(id)!, name: ownName(r.names, id) ?? "" })).filter((q) => q.v), z = tickSize(s);
   const u = (vals[0].v as { unit?: string }).unit, aim = r.guide?.kind === "level" ? g.value(r.guide.at) : undefined;
   const dp = Math.max(0, ...vals.map((q) => (q.v.text.match(/\.(\d+)/)?.[1].length ?? 0)));
   // "About two in three said yes" over a lone 40 can't be weighed up, so what the 40 is out of is said under it.

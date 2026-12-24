@@ -9,7 +9,7 @@ import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./
 import { measured, wholeUnit } from "./measure";
 import { Slots } from "./slots";
 import { fill } from "./draw/text";
-import { deep, fromFile, unseen } from "./every";
+import { deep, fromFile, saidLarge, unseen } from "./every";
 import { mend } from "./mend";
 import { paperOf, planOf as sent, type Paper } from "./paper";
 import { plain, spoken } from "./plain";
@@ -205,7 +205,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   if (!r.plan) {
     if (r.misses.some((m) => m.id === "none")) return none([]);
     const f = r.misses.some((m) => m.id === "file") ? safe(misses, "the answer", () => mend(a), null) : null; if (!f?.file) return own();
-    const sure = sureOf(f.title, f.tested, 0), o = safe(misses, "the file's view", () => fromFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), g = o && stands(o.every, misses, "the file's view"); if (o) misses.push(...o.misses); if (!o || !g) return own();
+    const sure = sureOf(f.title, f.tested, 0), o = safe(misses, "the file's view", () => fromFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), large = o?.every ? safe(misses, "the number printed large", () => saidLarge(o.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material), o.every) : null, g = o && stands(large, misses, "the file's view"); if (o) misses.push(...o.misses); if (!o || !g) return own();
     const quiet = unargued(g), ask = (sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? sure.asks : undefined) ?? quiet.asks; return { every: quiet.g, show: "every", questions: [...(ask ? [ask] : []), ...o.questions].slice(0, PLOT_LIMITS.questions), ...(ask ? { first: ask } : {}), misses };
   }
   // The scale would be named for numbers that aren't on it.
