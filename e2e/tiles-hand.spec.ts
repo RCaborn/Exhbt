@@ -471,6 +471,9 @@ test.describe("with a finger", () => {
     test.skip(page.context().browser()?.browserType().name() !== "chromium", "only Chromium's processor can be slowed");
     const w = await openWall(page, "frames");
     await w.choose("galaxies");
+    // High on the screen, so the next tile is above the tray, where the finger can reach it.
+    await w.bring("galaxies");
+    await still(w.tile("galaxies"));
     const cdp = await page.context().newCDPSession(page);
     const h = await hand(page, "finger");
     const frames = async (name: string, act: () => Promise<unknown>) => {
@@ -506,10 +509,8 @@ test.describe("with a finger", () => {
       await slide(page, h, from, { x: from.x - 24, y: from.y + 24 }, 6);
       await page.waitForTimeout(200);
     });
-console.log("DIAG", "lifted", JSON.stringify(from), await page.evaluate(() => ({ hand: document.documentElement.dataset.peHand, y: scrollY, ghost: !!document.querySelector(".pe-ghost"), g: JSON.stringify(document.querySelector(".pe-ghost")?.getBoundingClientRect()), tiles: [...document.querySelectorAll("[data-wall-tile]")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(); }).join(" | ") })));
     const before = await w.drawn();
     const over = middle(await box(w.tile("rota")));
-console.log("DIAG", "over", JSON.stringify(over), await page.evaluate(() => ({ hand: document.documentElement.dataset.peHand, y: scrollY, ghost: !!document.querySelector(".pe-ghost"), g: JSON.stringify(document.querySelector(".pe-ghost")?.getBoundingClientRect()), tiles: [...document.querySelectorAll("[data-wall-tile]")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(); }).join(" | ") })));
     over.y = Math.min(over.y, 690);
     const carried = await frames("carrying", async () => {
       await slide(page, h, { x: from.x - 24, y: from.y + 24 }, { x: 110, y: 330 }, 40);
@@ -517,7 +518,6 @@ console.log("DIAG", "over", JSON.stringify(over), await page.evaluate(() => ({ h
       await page.waitForTimeout(400);
       await slide(page, h, over, { x: over.x + 90, y: over.y - 60 }, 40);
     });
-console.log("DIAG", "carried", await page.evaluate(() => ({ hand: document.documentElement.dataset.peHand, y: scrollY, ghost: !!document.querySelector(".pe-ghost"), g: JSON.stringify(document.querySelector(".pe-ghost")?.getBoundingClientRect()), tiles: [...document.querySelectorAll("[data-wall-tile]")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(); }).join(" | ") })));
     // The others made room on the way.
     expect(await w.drawn()).not.toEqual(before);
     await frames("letting go", async () => {
