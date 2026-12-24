@@ -156,7 +156,9 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   for (const p of parsed) if (p?.tail && /^[a-z]/i.test(p.tail)) tails.set(p.tail.toLowerCase(), (tails.get(p.tail.toLowerCase()) ?? 0) + 1);
   // "7 d" and "28 days" are names of sets. Dozens of different numbers that all end in one word are readings in a unit nobody listed: "34 psi".
   const tail = [...tails].sort((a, b) => b[1] - a[1])[0], own = !c0 && !!tail && tail[1] >= full * 0.9 && !/^(?:d|days?|wks?|weeks?|months?|yrs?|years?|am|pm|approx|est|ish|ca|or so|st|nd|rd|th)\b/i.test(tail[0]) && new Set(parsed.flatMap((p) => (p ? [p.v] : []))).size > 12 ? parsed.find((p) => p?.tail?.toLowerCase() === tail[0])!.tail : undefined;
-  const wordy = !own && [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5;
+  // "4 - Agree" and "5 - Strongly agree" are the answers to a question, each written with its code. A number here always has the same words after it.
+  const worded = new Map<string, string>(), answers = full > 2 && cells.every((c) => { if (isGap(c)) return true; const q = /^\s*(\d{1,2})\s*[-\u2013\u2014:=.)]\s*([A-Za-z][A-Za-z' ]{3,40})$/.exec(c); if (!q) return false; const w = q[2]!.trim().toLowerCase(), had = worded.get(q[1]!); worded.set(q[1]!, had ?? w); return had === undefined || had === w; }) && worded.size > 1 && worded.size < 12 && new Set(worded.values()).size === worded.size;
+  const wordy = answers || !own && [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5;
   const only = parsed.filter((p, i) => !p && bound(cells[i]!)).length;
   if (full && !said0 && (mostly(ok, full, c0) || ok >= 3 && ok >= full * 0.5 && mostly(ok + only, full, c0)) && !wordy) {
     let unit = h.unit;
