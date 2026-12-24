@@ -89,7 +89,7 @@ test("a link that ran out and a Google log-in that failed say so on the card, wi
   }
 });
 
-test("the page behind the card is a picture: no reader meets it, no key reaches it and the card covers no word of it", async ({ page }) => {
+test("the page behind the card is a picture that says it is an example: no reader meets it, no key reaches it and the card covers no word of it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const path of ["/login", "/login/new"]) {
     await page.goto(path);
@@ -99,14 +99,19 @@ test("the page behind the card is a picture: no reader meets it, no key reaches 
     for (const width of [1440, 1100, 1024]) {
       await page.setViewportSize({ width, height: 900 });
       const edge = (await card(page).boundingBox())!.x;
-      const right = await behind.locator(".front-address, .front-alex, .front-auth-found p").evaluateAll((all) =>
+      // Alex is real and the finding isn't, so the line that says so is on the same picture, whole.
+      const note = (await behind.getByText("Example. Only the name and degree are real.", { exact: true }).boundingBox())!;
+      const sheet = (await behind.locator(".front-sheet").boundingBox())!;
+      expect(note.y + note.height, `${path} at ${width}`).toBeLessThanOrEqual(sheet.y + sheet.height);
+      const right = await behind.locator(".front-address, .front-alex, .front-auth-found p, .front-auth-found .front-chart-pair").evaluateAll((all) =>
         all.map((e) => {
           const r = document.createRange();
           r.selectNodeContents(e);
           return r.getBoundingClientRect().right;
         }),
       );
-      expect(right.length).toBe(3);
+      // The address, Alex, the finding, its graph's title, key and two rows, and the line under them.
+      expect(right.length).toBe(8);
       for (const x of right) expect(x, `${path} at ${width}`).toBeLessThan(edge);
     }
   }
