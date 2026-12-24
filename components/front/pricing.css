@@ -290,6 +290,12 @@
     }
   }
   /* On paper the page is out from under its glass. */
+  /* Large text on a laptop: the address and the job stay in their pill. */
+  @container front ((width >= 1000px) and (width < 62rem)) {
+    .front-shot-pill {
+      font-size: 0.65rem;
+    }
+  }
   @media print {
     .front-three,
     .front-cover {
