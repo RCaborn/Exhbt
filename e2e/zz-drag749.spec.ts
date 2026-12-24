@@ -335,6 +335,14 @@ const axe = async (page: Page, where: string) => {
 
 for (const f of offered().filter((x) => x === "case-study")) {
     test(`${f}: a click on a grip, or a nudge under 6px, is not a drag; a section's words can still be selected`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const w = window as unknown as { seen: unknown[] }; w.seen = [];
+        const say = (t: EventTarget | null) => t instanceof Element ? `${t.tagName.toLowerCase()}${t.getAttribute("data-path") ? `[${t.getAttribute("data-path")}]` : ""}${t.getAttribute("aria-label") ? `"${t.getAttribute("aria-label")}"` : ""}.${String(t.getAttribute("class") ?? "").slice(0, 40)}` : t === document ? "document" : String(t);
+        for (const type of ["pointerdown", "mousedown", "mousemove", "mouseup", "click", "selectstart", "focusin", "focusout", "dragstart", "pointercancel", "scroll"]) {
+          window.addEventListener(type, (e) => w.seen.push([Math.round(performance.now()), type, say(e.target), Math.round(scrollY), (e as MouseEvent).clientX ?? "", (e as MouseEvent).clientY ?? ""]), true);
+          if (type === "mousedown" || type === "selectstart") window.addEventListener(type, (e) => w.seen.push([Math.round(performance.now()), `${type}, at the end, prevented ${e.defaultPrevented}`]));
+        }
+      });
       await open(page, f);
       const order = await pageOrder(page);
       const id = order[order.length - 1]!;
@@ -352,15 +360,6 @@ for (const f of offered().filter((x) => x === "case-study")) {
       expect(await drawn(page)).toEqual(before);
       // Selecting a section's words by dragging across them selects them, and carries nothing: here, a flowchart box's.
       const words = page.locator(`${READY} [data-section-id="flow"] [data-path="flow.0.step"]`);
-      const watch = () => page.evaluate(() => {
-        const w = window as unknown as { seen: unknown[] }; w.seen = [];
-        const say = (t: EventTarget | null) => t instanceof Element ? `${t.tagName.toLowerCase()}${t.getAttribute("data-path") ? `[${t.getAttribute("data-path")}]` : ""}${t.getAttribute("aria-label") ? `"${t.getAttribute("aria-label")}"` : ""}.${String(t.getAttribute("class") ?? "").slice(0, 40)}` : t === document ? "document" : String(t);
-        for (const type of ["pointerdown", "mousedown", "mousemove", "mouseup", "click", "selectstart", "focusin", "focusout", "dragstart", "pointercancel", "scroll"]) {
-          window.addEventListener(type, (e) => w.seen.push([Math.round(performance.now()), type, say(e.target), Math.round(scrollY), (e as MouseEvent).clientX ?? "", (e as MouseEvent).clientY ?? ""]), true);
-          if (type === "mousedown" || type === "selectstart") window.addEventListener(type, (e) => w.seen.push([Math.round(performance.now()), `${type}, at the end, prevented ${e.defaultPrevented}`]));
-        }
-      });
-      await watch();
       await words.scrollIntoViewIfNeeded();
       const t = (await words.boundingBox())!;
       // Along the middle of its first line. The middle of the box is no line's when the words wrap onto two (the essay's first
@@ -372,7 +371,7 @@ for (const f of offered().filter((x) => x === "case-study")) {
       await page.mouse.up();
       await expect(lifting(page)).toHaveCount(0);
       const got = await page.evaluate(() => { const el = document.activeElement as HTMLTextAreaElement | null; return (el?.selectionEnd ?? 0) - (el?.selectionStart ?? 0) || window.getSelection()?.toString().length || 0; });
-      if (got <= 3) console.log("NOTHING CHOSEN", JSON.stringify({ t, y, now: await words.boundingBox(), at: await page.evaluate(([x, y]) => document.elementsFromPoint(x!, y!).slice(0, 5).map((e) => `${e.tagName} ${e.getAttribute("data-path") ?? ""} ${String(e.getAttribute("class") ?? "").slice(0, 50)}`), [t.x + 4, y]), end: await page.evaluate(([x, y]) => document.elementsFromPoint(x!, y!).slice(0, 5).map((e) => `${e.tagName} ${e.getAttribute("data-path") ?? ""} ${String(e.getAttribute("class") ?? "").slice(0, 50)}`), [t.x + t.width * 0.6, y]), active: await page.evaluate(() => { const e = document.activeElement as HTMLTextAreaElement | null; return [e?.tagName, e?.getAttribute("data-path"), e?.selectionStart, e?.selectionEnd, e?.value?.slice(0, 40)]; }), seen: await page.evaluate(() => (window as unknown as { seen: unknown[] }).seen) }));
+      if (got <= 3) console.log("NOTHING CHOSEN", JSON.stringify({ t, y, now: await words.boundingBox(), at: await page.evaluate(([x, y]) => document.elementsFromPoint(x!, y!).slice(0, 5).map((e) => `${e.tagName} ${e.getAttribute("data-path") ?? ""} ${String(e.getAttribute("class") ?? "").slice(0, 50)}`), [t.x + 4, y]), end: await page.evaluate(([x, y]) => document.elementsFromPoint(x!, y!).slice(0, 5).map((e) => `${e.tagName} ${e.getAttribute("data-path") ?? ""} ${String(e.getAttribute("class") ?? "").slice(0, 50)}`), [t.x + t.width * 0.6, y]), active: await page.evaluate(() => { const e = document.activeElement as HTMLTextAreaElement | null; return [e?.tagName, e?.getAttribute("data-path"), e?.selectionStart, e?.selectionEnd, e?.value?.slice(0, 40)]; }), seen: await page.evaluate(() => (window as unknown as { seen: unknown[] }).seen.slice(-70)), tools: await page.evaluate(() => [...document.querySelectorAll("[data-place]")].map((e) => [e.getAttribute("data-place"), JSON.stringify(e.getBoundingClientRect()), getComputedStyle(e).opacity, getComputedStyle(e).pointerEvents])) }));
       expect(await page.evaluate(() => {
         const el = document.activeElement as HTMLTextAreaElement | null;
         return (el?.selectionEnd ?? 0) - (el?.selectionStart ?? 0) || window.getSelection()?.toString().length || 0;
