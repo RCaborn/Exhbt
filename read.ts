@@ -82,6 +82,9 @@ export async function readFile(f: InFile): Promise<ReadFile> {
     else if (e === "json") readJson(decode(f.bytes), f.name, out);
     else if (e === "pdf") await readPdf(f, out);
     else if (e === "docx") await readDocx(f, out);
+    else if (e === "sav" || e === "zsav") hold(out, "csv", await (await import("./files/spss")).readSpss(f.bytes, f.name));
+    else if (e === "dta") hold(out, "csv", (await import("./files/stata")).readStata(f.bytes, f.name));
+    else if (e === "rds" || e === "rdata" || e === "rda") hold(out, "csv", await (await import("./files/r")).readR(f.bytes, f.name));
     else if (e === "xls") out.problems.push(`${f.name} is an old Excel file. Save it as .xlsx or .csv and add it again.`);
     else out.text = decode(f.bytes);
   } catch (err) {

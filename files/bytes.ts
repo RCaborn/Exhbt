@@ -22,10 +22,15 @@ export type Found = {
 };
 export type Held = { tables: Found[]; problems: string[] };
 
+export type Letters = { decode: (b: Uint8Array) => string };
+/** Text from before files said how their letters were kept: read as today's, and as Windows' where that can't be right. */
+const NOW = new TextDecoder("utf-8", { fatal: true }), THEN = new TextDecoder("windows-1252");
+export const either: Letters = { decode: (b) => { try { return NOW.decode(b); } catch { return THEN.decode(b); } } };
+
 /** Reads forward through bytes. Going past the end is a file cut short, never a wait or a guess. */
 export class Bytes {
   at = 0; v: DataView;
-  constructor(readonly b: Uint8Array, public le = true, readonly dec = new TextDecoder("utf-8")) { this.v = new DataView(b.buffer, b.byteOffset, b.byteLength); }
+  constructor(readonly b: Uint8Array, public le = true, readonly dec: Letters = new TextDecoder("utf-8")) { this.v = new DataView(b.buffer, b.byteOffset, b.byteLength); }
   get left() { return this.b.length - this.at; }
   /** Where the next n bytes start, once they are known to be there. */
   step(n: number): number { if (!(n >= 0) || n > this.left) throw new Refused(CUT); const a = this.at; this.at += n; return a; }
@@ -89,4 +94,14 @@ export function worded(labels: Map<number, string> | undefined, values: Iterable
   if (!labels?.size) return undefined;
   let any = false; for (const v of values) { if (Number.isNaN(v)) continue; any = true; if (!labels.has(v)) return undefined; }
   return any ? [...new Set([...labels].sort((a, b) => a[0] - b[0]).map((q) => q[1]))] : undefined;
+}
+/** A scale with words at some of its steps only: the numbers are drawn, and what the words said goes into "How the data was read". */
+export function endsSaid(name: string, labels: Map<number, string> | undefined, notes: string[]): void {
+  const q = [...(labels ?? [])].sort((a, b) => a[0] - b[0]); if (q.length < 2 || q.length > 4 || notes.length > 5) return;
+  notes.push(`"${squash(name).slice(0, 60)}" runs from ${q[0]![0]} ("${q[0]![1].slice(0, 40)}") to ${q.at(-1)![0]} ("${q.at(-1)![1].slice(0, 40)}").`);
+}
+/** A file may hold a whole term's tables. The engine draws from a few, so the largest are read and the rest are said to be there. */
+export function largest(tables: Found[], file: string, problems: string[], most = 6): Found[] {
+  if (tables.length <= most) return tables; const size = (t: Found) => t.rows.length * t.head.length, keep = new Set([...tables].sort((a, b) => size(b) - size(a)).slice(0, most));
+  problems.push(`${file} holds ${tables.length} tables. The ${most} largest were read.`); return tables.filter((t) => keep.has(t));
 }

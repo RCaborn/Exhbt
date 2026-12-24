@@ -1,5 +1,5 @@
 import { READ_LIMITS } from "../recipe";
-import { BIG, Bytes, cell, clock, CUT, inflate, moment, Refused, tableOf, worded, type Column, type Held } from "./bytes";
+import { BIG, Bytes, cell, clock, CUT, endsSaid, inflate, moment, Refused, tableOf, worded, type Column, type Held } from "./bytes";
 
 /** SPSS .sav and .zsav: labels for the columns, words for the coded answers, and answers the file marks as missing left as gaps. */
 type Var = { name: string; label: string; width: number; at: number; slots: number; form: number; miss: (number | string)[]; range?: [number, number]; labels?: Map<number, string>; words?: Map<string, string> };
@@ -72,16 +72,17 @@ export async function readSpss(bytes: Uint8Array, file: string): Promise<Held> {
     }
     n = Math.floor(o / size); data = out; if (said > n && n < limit) throw new Refused(CUT);
   }
-  const rows = Math.min(n, limit), dv = new DataView(data.buffer, data.byteOffset, data.byteLength); let missing = 0; const names = new Set<string>();
+  const rows = Math.min(n, limit), dv = new DataView(data.buffer, data.byteOffset, data.byteLength); let missing = 0; const scales: string[] = [], names = new Set<string>();
   const cols = wanted.map((v): Column => {
     const base = { name: v.label || v.name, code: v.name };
     if (v.width) return { ...base, ...(v.words?.size ? { order: [...new Set(v.words.values())] } : {}), at: (i) => { const a = i * size + v.at * 8; let s = ""; if (v.width > 255) for (let k = 0; k * 252 < v.width; k++) s += dec.decode(data.subarray(a + k * 256, a + k * 256 + Math.min(255, v.width - k * 252))); else s = dec.decode(data.subarray(a, a + v.width)); s = s.replace(/[\0\s]+$/, ""); return v.miss.includes(s) ? "" : v.words?.get(s) ?? s; } };
     const x = new Float64Array(rows);
     for (let i = 0; i < rows; i++) { const q = dv.getFloat64(i * size + v.at * 8, r.le); if (q === -Number.MAX_VALUE) x[i] = NaN; else if (v.miss.includes(q) || (v.range && q >= v.range[0] && q <= v.range[1])) { x[i] = NaN; missing++; if (v.labels?.get(q)) names.add(v.labels.get(q)!); } else x[i] = q; }
-    const order = worded(v.labels, x), f = v.form, date = [20, 22, 23, 24, 28, 29, 30, 38, 39, 41].includes(f), time = f === 21 || f === 25 || f === 40;
+    const real = v.labels && new Map([...v.labels].filter(([q]) => !v.miss.includes(q) && !(v.range && q >= v.range[0] && q <= v.range[1]))), order = worded(real, x), f = v.form, date = [20, 22, 23, 24, 28, 29, 30, 38, 39, 41].includes(f), time = f === 21 || f === 25 || f === 40;
+    if (!order) endsSaid(base.name, real, scales);
     return { ...base, ...(order ? { order } : {}), at: (i) => { const q = x[i]!; return Number.isNaN(q) ? "" : order ? v.labels!.get(q)! : date ? moment(FROM + q * 1000) : time ? clock(q) : f === 26 ? DAYS[q - 1] ?? cell(q) : f === 27 ? MONTHS[q - 1] ?? cell(q) : cell(q); } };
   });
-  const problems: string[] = [], notes = missing ? [`${missing.toLocaleString("en-GB")} ${missing === 1 ? "answer" : "answers"} the file marks as missing${names.size ? `, such as "${[...names][0]!.slice(0, 40)}",` : ""} ${missing === 1 ? "is left as a gap" : "are left as gaps"}.`] : [];
+  const problems: string[] = [], notes = [...scales, ...(missing ? [`${missing.toLocaleString("en-GB")} ${missing === 1 ? "answer" : "answers"} the file marks as missing${names.size ? `, such as "${[...names][0]!.slice(0, 40)}",` : ""} ${missing === 1 ? "is left as a gap" : "are left as gaps"}.`] : [])];
   const t = tableOf(cols, rows, file, problems, { notes }); if (said > rows) t.more = said;
   return { tables: [t], problems };
 }
