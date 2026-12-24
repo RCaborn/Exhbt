@@ -4,7 +4,7 @@ import { headingAlong, headingOf, limitThere, otherUnit, telling, UNCALLED, unit
 import { marked } from "./laid";
 import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./leftout";
 import { mend, type Answer } from "./mend";
-import { dayText, headingUnit, isGap, normaliseUnit, parseDay, squash, unitFactor, type Grain } from "./num";
+import { dayText, headingUnit, isGap, isUnit, normaliseUnit, parseDay, squash, unitFactor, type Grain } from "./num";
 import type { Paper } from "./paper";
 import { promised } from "./promised";
 import { PLAN_LIMITS, type Cell, type Copied, type Kind, type Place } from "./plan";
@@ -64,6 +64,11 @@ const listed = (names: string[], most = 6): string => { const l = marked(names),
 
 /** A measure without the words that say how its times are written: "Time to soak in (mm:ss)", "Finish, hours and minutes". */
 export const unclocked = (name: string): string => name.replace(/[\s,(]+(?:in )?(?:h:mm(?::ss)?|m{1,2}:ss|(?:hours?|mins?|minutes?)(?:(?:,| and|:)\s*(?:mins?|minutes?|secs?|seconds?)){0,2})\)?$/i, "");
+/** Whether the parts and the wholes were measured and not counted: they have a unit, or decimals. "12 of 40 minutes" is an amount too, and "12 of 40 people" isn't. */
+function amounts(values: (Written | null)[][], measure: string): boolean {
+  const all = values.flat().filter((v): v is Written => !!v), { unit, tail } = measured(measure); if (all.length < 3) return false;
+  return all.some((v) => v.dp > 0 && v.unit !== "%") || all.filter((v) => v.unit && v.unit !== "%").length * 2 > all.length || !!unit && unit !== "%" || !!tail && isUnit(tail);
+}
 /** Which cell of an answer a number is, as the follow-up names it. */
 export const cellKey = (n: { row: string; at?: string; text: string }): string => `${n.row}|${n.at ?? ""}|${n.text}`;
 /** `twice`: numbers given again after the source was read once more. Each is in the source, and code can't tell whose it is. */
@@ -119,13 +124,16 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
     const n = rows[w.i]!, own = bare(w.there), odd = w.from === "doubt" ? strange(n, w.there, paper) : null; if (w.from === "doubt" && way > 0) continue;
     if (odd && way >= 0) { miss("name", `${odd === n ? n : `${odd} in ${n}`} isn't in the source: the table calls it ${w.there}.`); called1.set(w.i, own); continue; }
     if (w.from === "doubt" && !way) { miss("unsure", `${n} isn't a name the source gives to ${w.there}, where its numbers stand.`); unsettled.names.push({ name: n, there: w.there }); called1.set(w.i, n); continue; }
+    // Words of the model's own, and a second look that can say whether they are fair ones.
+    if (paper.looks && w.from === "nowhere" && unsettled.names.length < ASKED) { miss("unsure", `${n} isn't in the source, where it is called ${w.there}.`); unsettled.names.push({ name: n, there: w.there }); called1.set(w.i, n); continue; }
     miss("name", w.from === "nowhere" ? `${n} isn't in the source: the table calls it ${w.there}.` : `${n} isn't the name beside its numbers: ${w.there} is.`); if (w.from !== "nowhere") ask.names.push({ name: n, there: w.there }); called1.set(w.i, own);
   }
   // Names that nothing beside their numbers vouches for, down the side and then across.
   const doubt = (l: string[], dim: "row" | "across", done: Set<number>): Map<number, string> => {
     const v = vouch(T, tables, tr, l, dim, done, paper, told[dim]), out = new Map<number, string>(), foreign = v.wrong.some((w) => w.foreign && !w.cut); if (v.unsure) miss("unsure", v.unsure); if (v.words) miss("unsure", `Nothing in the source says "${v.words.word}": ${listed(v.words.names)}.`);
     for (const w of v.wrong) {
-      const n = l[w.i]!; miss("name", w.foreign ? `${w.foreign === n ? n : `${w.foreign} in ${n}`} isn't in the source${w.cut ? ", so it's left off" : w.there ? `: the table calls it ${w.there}` : ""}.` : `${n} isn't the name beside its numbers: ${w.there} is.`);
+      const n = l[w.i]!; /* "No number given" for the slip a table calls "C no first question": whether that is a fair name is a question of meaning, and the look can be asked. */ if (paper.looks && dim === "row" && w.foreign && w.there && !w.cut && unsettled.names.length < ASKED) { miss("unsure", `${w.foreign} in ${n} isn't in the source, where it is called ${w.there}.`); unsettled.names.push({ name: n, there: w.there }); out.set(w.i, n); continue; }
+      miss("name", w.foreign ? `${w.foreign === n ? n : `${w.foreign} in ${n}`} isn't in the source${w.cut ? ", so it's left off" : w.there ? `: the table calls it ${w.there}` : ""}.` : `${n} isn't the name beside its numbers: ${w.there} is.`);
       if (!w.there || !w.foreign && !foreign) ask.names.push({ name: n, there: w.there }); if (w.there) out.set(w.i, bare(w.there)); else if (w.foreign) unsettled.unheard.push(n);
     }
     return out;
@@ -161,13 +169,27 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
   const limit = limitIn(a, paper, { ...m, ...(unit ? { unit } : {}) }, alongside, kind, cells, miss), on = a.note.text ? match(a.note.on, names, rows) : -1, at = a.note.at ? match(a.note.at, across, q.across) : -1, turned = q.turned && a.note.at ? match(a.note.at, names, rows) : -1;
   // The rows of the same table that weren't copied, with their numbers under the same headings.
   const col = tables[0] ? values[0]!.map((_, j) => { const n = new Map<number, number>(); for (const u of tables[0]!.used) if (u.j === j) n.set(u.p.c, (n.get(u.p.c) ?? 0) + 1); return [...n].sort((x, y) => y[1] - x[1])[0]?.[0]; }) : [], beyond = q.turned ? [] : left.rest.map((o) => ({ name: o.name, cells: col.map((c) => { const p = o.spots.find((x) => x.c === c); return p ? cellIn(p.w[0]!, p, placeOf(T, p)) : null; }) })).filter((o) => o.cells.some(Boolean));
+  // Twelve rowers, and the table's own "Mean" under them: the size of the finding, when it is the mean of the rows that are drawn.
+  const average = kind === "pairs" && !q.turned && names.length > 3 && tables[0] ? averageRow(T.sheets[tables[0].g]!.spots, col, cells, (p) => cellIn(p.w[0]!, p, placeOf(T, p)), clock) : null;
   if (a.note.text && on < 0 && turned < 0 && names.length > 1) miss("note", `The note is about ${a.note.on || "no row"}.`);
   return done({
     kind, measure: called2 || cap(a.rowIs || "Value"), ...(unit ? { unit } : {}), ...(tail && tail !== unit ? { tail } : {}),
     across: across.map((name, j) => ({ name, ...(where.at ? { at: where.at[j]! } : {}) })), ...(alongside?.name ? { acrossName: alongside.name } : {}), ...(alongside?.unit ?? alongside?.tail ?? where.unit ? { acrossUnit: (alongside?.unit ?? alongside?.tail ?? where.unit)! } : {}),
     rows: names.map((name, i) => ({ name, cells: cells[i]! })), rowIs: q.turned ? "" : a.rowIs, rowsAre: q.turned ? "" : a.rowsAre || (a.rowIs ? plural(a.rowIs) : ""), strong, ...(limit ? { limit } : {}), title: cap(a.title),
-    ...(a.note.text ? { note: { text: a.note.text, on: turned >= 0 ? names[turned]! : on >= 0 ? names[on]! : names.length === 1 ? names[0]! : "", ...(at >= 0 && !q.turned ? { at: across[at]! } : {}) } } : {}), ...(a.tested ? { tested: a.tested } : {}), from: sourceOf(tr, paper), leftOut: left.said, ...(beyond.length ? { others: beyond } : {}), ...(skipped.size ? { skipped: across.map((n) => skipped.get(n) ?? null) } : {}),
+    ...(a.note.text ? { note: { text: a.note.text, on: turned >= 0 ? names[turned]! : on >= 0 ? names[on]! : names.length === 1 ? names[0]! : "", ...(at >= 0 && !q.turned ? { at: across[at]! } : {}) } } : {}), ...(a.tested ? { tested: a.tested } : {}), from: sourceOf(tr, paper), leftOut: left.said, ...(average ? { average } : {}), ...(beyond.length ? { others: beyond } : {}), ...(skipped.size ? { skipped: across.map((n) => skipped.get(n) ?? null) } : {}),
   });
+}
+/** How many names the second look is asked about. */
+export const ASKED = 3;
+/** The row a table calls its mean, in every column that was copied, and only when it comes out as the mean of the copied rows. */
+function averageRow(spots: Spot[], col: (number | undefined)[], cells: (Cell | null)[][], cellOf: (p: Spot) => Cell, clock?: Clock): Cell[] | null {
+  const rows = [...new Set(spots.filter((p) => p.sum && /^(?:(?:overall|group|the) )?(?:means?|averages?|avg\.?)\b/i.test(p.side[0] ?? "") && !/\b(?:diff\w*|change|gap|sd|error)\b/i.test(p.side[0] ?? "")).map((p) => p.r))]; if (!col.length || cells.some((r) => r.some((c) => !c))) return null;
+  for (const r of rows) {
+    const l = col.map((c) => spots.find((p) => p.r === r && p.c === c && p.w.length === 1)); if (!l.every((p): p is Spot => !!p)) continue; const got = l.map(cellOf);
+    // A whole step of its last printed place, since the rows were rounded too.
+    const step = (c: Cell) => (clock ? 10 ** -(/\.(\d+)/.exec(c.text)?.[1]?.length ?? 0) / (clock === "h" && !/:.*:/.test(c.text) ? 60 : clock === "h" ? 3600 : 60) : 10 ** -c.dp); if (got.every((c, j) => Math.abs(cells.reduce((n, row) => n + row[j]!.v, 0) / cells.length - c.v) <= step(c) * 1.01)) return got;
+  }
+  return null;
 }
 const called = (row: string, at?: string) => (at ? `${row}, ${at}` : row);
 /** The write-up's own name, where a table in it gives one. */
@@ -192,6 +214,8 @@ function shaped(a: Answer, miss: (id: Miss["id"], what: string) => void, comma: 
   }
   let values = text.map((r) => Array.from({ length: Math.max(wide, across.length) }, (_, j) => valueIn(r[j] ?? "", comma, clock, pct || kind !== "shares" && /%|\bper ?cent/i.test(across[j] ?? ""))));
   if (kind === "shares" && values.some(([p, w]) => p?.unit === "%" && w && w.unit !== "%")) { say("the parts are percentages, so they were read as dots"); return { kind: "dots", rows, across: [], values: values.map((r) => [r[0]!]) }; }
+  // 1.02 J of 1.32 J counts nobody: drawn as people it would be "1 of 1". It is two amounts on one scale, the whole and then what is left of it.
+  if (kind === "shares" && wide === 2 && across.length === 2 && amounts(values, a.measure)) { say("the parts are amounts of something and no count, so they were read as pairs"); return { kind: "pairs", rows, across: [across[1]!, across[0]!], values: values.map((r) => [r[1] ?? null, r[0] ?? null]) }; }
   if (kind === "dots" && wide > 1) kind = wide === 2 ? "pairs" : "lines"; if ((kind === "pairs" || kind === "lines" || kind === "cloud" || kind === "shares") && wide === 1 && across.length < 2) { say(`${kind} with one number each were read as dots`); kind = "dots"; }
   if (kind === "dots") return { kind, rows, across: [], values: values.map((r) => [r[0] ?? null]) };
   if (across.length > wide && values.every((r) => r.slice(wide).every((v) => !v))) { across = across.slice(0, Math.max(wide, kind === "lines" ? across.length : 2)); }

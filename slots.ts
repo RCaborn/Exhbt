@@ -47,7 +47,7 @@ const stands = (w: { v: number; dp: number }, x: { v: number; dp: number }): boo
 /** Where the material gives a typed number, the place that says it of the same thing first. */
 function told(source: Source | null, w: Written, next: string): Told[] { if (!source) return []; const l = source.said.get(key(w.v)) ?? [...source.said.values()].flat().filter((x) => stands(w, x)); return [...l].sort((a, b) => Number(b.next === next) - Number(a.next === next)); }
 
-const inWords = (w: Written): boolean => !/\d/.test(w.text), dist = (e: { at: number; end: number }, w: { at: number; end: number }) => (e.end <= w.at ? (w.at - e.end) * 1.2 : e.at - w.end);
+const PER = /\d\s?(?:%|per ?cent)/i, inWords = (w: Written): boolean => !/\d/.test(w.text), dist = (e: { at: number; end: number }, w: { at: number; end: number }) => (e.end <= w.at ? (w.at - e.end) * 1.2 : e.at - w.end);
 /** Where a typed number ends with the sign that belongs to it: "75%", "45°". */
 const endOf = (text: string, w: Written): number => { const x = /^\s?(?:%|°(?![CF]))/.exec(text.slice(w.end)); return /[%°]$/.test(text.slice(w.at, w.end)) || !x ? w.end : w.end + x[0].length; };
 const LIMIT = /\b(?:limit|target|threshold|goal|standard|guideline|aim|design|level)\b/i, GAP = /\b(?:by|gap|difference|apart|between|than|times|up|down|more|less|fewer|extra|sav(?:ed|es|ing|ings)|add(?:ed|s|ing)|took|takes|shaved|knocked|lost|gained|ahead|behind|margin|lead|[a-z]{2,}er)\b/i, JOIN = /^\s*(?:in|from|over|between|by|to|at|since|during|after|as|when|on|and|but|while|off|before|for|or|across|within|if|with|than|until|through|throughout)\b/i;
@@ -59,7 +59,7 @@ export const between = (a: number, b: number, step: number): number => (step > 3
 type Worked = { a: Spot; b: Spot; kind: "diff" | "percent" | "ratio"; value: number; step: number };
 export class Slots {
   facts: Fact[] = []; stated: Stated[] = []; /** The cells the words speak of, in order. */ used: Spot[] = []; private f: Field | null; private source: Source | null;
-  constructor(private p: Copied, private g: Laid, paper?: Paper) { this.f = fieldOf(p); this.source = paper ? material(paper) : null; }
+  constructor(private p: Copied, private g: Laid, private paper?: Paper) { this.f = fieldOf(p); this.source = paper ? material(paper) : null; }
 
   /** The fact for one cell, made once. */
   fact(s: Spot, say?: string): string {
@@ -67,6 +67,8 @@ export class Slots {
     const c = p.rows[s.i]!.cells[Math.max(0, s.j)]!, cols = [col, ...(g.recipe.small === "run" ? [g.recipe.x!] : []), g.by].slice(0, 3), whole = p.rows[s.i]!.cells[1]?.v ?? 0, value = share ? (100 * c.v) / whole : c.v, text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : printed(c, this.unit(s.j).unit);
     return this.add({ kind: share ? "share" : "value", cols, where, value, text, ...(say && say !== text ? { say } : {}), ...(share ? { of: whole } : {}) });
   }
+  /** The fact for the average of a whole column, as the table prints it. */
+  mean(j: number, c: { v: number; text: string }): string { const { g } = this, col = g.col(j), had = this.facts.find((f) => f.kind === "mean" && !f.where && f.cols[0] === col); return had ? had.id : this.add({ kind: "mean", cols: [col], value: c.v, text: c.text }); }
   private add(f: Omit<Fact, "id" | "table" | "from">): string { const id = `F${this.facts.length + 1}`; this.facts.push({ id, table: "T1", from: "all", ...f }); return id; }
   say(text: string, value: number, quote: string): string { const had = this.stated.find((s) => s.text === text && s.quote === quote); if (had) return had.id; const id = `S${this.stated.length + 1}`; this.stated.push({ id, text, value, quote }); return id; }
   /**
@@ -75,6 +77,14 @@ export class Slots {
    */
   apart(text: string): { text: string; bad: Written[] } {
     const own = new Slots(this.p, this.g); own.source = this.source; const t = own.tie(text, { tested: true }); if (t.bad.length) return t; const mine = own.facts.filter((f) => t.text.includes(`{${f.id}}`) && !f.parts && f.cols.length > 0).slice(0, Math.max(0, PLOT_LIMITS.facts - this.facts.length)); this.facts.push(...mine.map((f, k) => ({ ...f, id: `N${k + 1}` }))); return { text: fill(t.text, own), bad: [] };
+  }
+  /** The typed numbers in these words that nothing in the material says: code could work them out, but nobody wrote them. "100 g" doesn't say "100%". */
+  unsaid(text: string): Written[] { return this.source ? written(text).filter((w) => !inWords(w) && (!told(this.source, w, "").length || PER.test(text.slice(w.at, w.end + 9)) && !this.percent(w))) : []; }
+  /** A percentage the person wrote, one in a column of percentages, or a share the graph prints itself. */
+  private percent(w: Written): boolean {
+    const n = Math.abs(w.v), near = (v: number) => Math.abs(v - n) <= 0.5 * 10 ** -w.dp + 1e-9; if (this.p.kind === "shares" && this.p.rows.some((r) => !!r.cells[0] && !!r.cells[1]?.v && near((100 * r.cells[0].v) / r.cells[1].v))) return true;
+    const text = this.paper?.text ?? "", grids = this.paper ? [...this.paper.grids, ...this.paper.long] : []; if (written(text).some((x) => stands(w, x) && PER.test(text.slice(x.at, x.end + 9)))) return true;
+    return grids.some((g) => g.cells.some((r, i) => r.some((c, j) => /\d/.test(c) && c.length < 200 && written(c, g.comma).some((x) => stands(w, x)) && (PER.test(c) || g.cells.slice(0, Math.min(i, 3)).some((h) => /%|per ?cent/i.test(h[j] ?? ""))))));
   }
   private unit(j: number): { unit?: string; tail?: string } { const { p } = this; return p.kind === "cloud" ? measured(p.across[Math.max(0, j)]!.name) : p.kind === "shares" ? {} : p; }
 

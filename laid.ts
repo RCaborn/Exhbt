@@ -34,7 +34,7 @@ export const list = (l: string[]): string => (l.length > 1 ? `${l.slice(0, -1).j
 
 /* ---------------- how a number prints ---------------- */
 
-const CLOCK = /\d+:\d\d(?::\d\d)?/, POWER = /^([\d.,]+)\s?(?:[eE]([-+]?)0*(\d+)|[×x*]\s?10\s?\^?\s?([-\u2212\u207b]?)([\d\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+))$/, HIGH = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079";
+const CLOCK = /\d+:\d\d(?::\d\d)?(?:\.\d{1,3})?/, POWER = /^([\d.,]+)\s?(?:[eE]([-+]?)0*(\d+)|[×x*]\s?10\s?\^?\s?([-\u2212\u207b]?)([\d\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+))$/, HIGH = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079";
 /** The number alone: no sign, no brackets, no bound, no word about how sure it is, and not the column's own unit. */
 function bareText(c: Cell, unit?: string): string {
   let t = squash(c.text).replace(/[()\u2212+<>~\u2264\u2265]/g, "").replace(/^-/, "").trim(); if (unit) t = t.replace(unit, "").trim();
@@ -74,16 +74,18 @@ function counted(p: Copied): string {
   const M = squash(p.measure), cut = /^(.+?),?\s+out of\s+(.+)$/i.exec(M), first = (cut?.[1] ?? M).replace(/,\s*(?:count|number|total|per ?cent(?:age)?|%|share|by\b.*|in each\b.*)$/i, "").replace(/,\s*(?:count|number|total|per ?cent(?:age)?|%|share|by\b.*)$/i, "").trim(), stems = (t: string) => wordsOf(t).filter((w) => !w.small && w.n === undefined && w.w.length > 3).map((w) => w.w.replace(/(?<!s)s$/, "")), mine = stems(first), [a, b] = p.across.map((x) => x.name.toLowerCase());
   return mine.length > 1 && first.length <= 70 && !(b ?? "").includes(a ?? "") && [...stems(cut?.[2] ?? ""), ...stems(b ?? "")].some((w) => mine.includes(w)) ? cap(first) : "";
 }
-const LENGTH = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$/, OCLOCK = /\bo'?clock\b|\btime of (?:day|night)|\b(?:sun|moon)(?:rise|set)\b|\b(?:bed|wak\w*|arriv\w*|start|finish) ?time/i;
+const LENGTH = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(\.\d{1,3})?$/, OCLOCK = /\bo'?clock\b|\btime of (?:day|night)|\b(?:sun|moon)(?:rise|set)\b|\b(?:bed|wak\w*|arriv\w*|start|finish) ?time/i;
 /** What the scale counts in, as a reader says it: 13:08 is minutes and seconds, 7:42 with an hour in it hours and minutes, and 22:41 a time of day. */
 export function tailSaid(p: Copied): string | undefined {
   const c = p.rows.flatMap((r) => r.cells.flatMap((q) => (q ? [q.text.trim()] : []))); if (!p.tail || !c.length || !c.every((t) => LENGTH.test(t))) return p.tail;
   return OCLOCK.test(p.measure) ? "24-hour clock" : c.some((t) => LENGTH.exec(t)![3]) ? "hours, minutes and seconds" : p.tail === "hours" ? "hours and minutes" : "minutes and seconds";
 }
+/** "07:20.4" for a row of seven minutes reads as a time of day: a length loses its leading nought. A time of day keeps it. */
+export function lengthText(p: Copied, text: string): string { return p.tail && tailSaid(p) !== p.tail && tailSaid(p) !== "24-hour clock" ? text.replace(/^0(?=\d:)/, "") : text; }
 /** "13:08" in a sentence could be a time of day, so a length is said out there: "13 min 8 s". Empty for anything else. */
 export function lengthSaid(p: Copied, text: string): string {
-  const m = LENGTH.exec(text.trim()), unit = tailSaid(p); if (!m || !unit || unit === p.tail || unit === "24-hour clock") return ""; const long = unit.startsWith("hours"), part = [m[1], m[2], m[3]].map((q) => Number(q ?? 0)), u = long ? ["h", "min", "s"] : ["min", "s"];
-  return u.flatMap((w, k) => (part[k] ? [`${part[k]}\u00a0${w}`] : [])).join("\u00a0") || `0\u00a0${u.at(-1)}`;
+  const m = LENGTH.exec(text.trim()), unit = tailSaid(p); if (!m || !unit || unit === p.tail || unit === "24-hour clock") return ""; const long = unit.startsWith("hours"), part = [m[1], m[2], m[3]].map((q) => Number(q ?? 0)), u = long ? ["h", "min", "s"] : ["min", "s"], last = m[3] !== undefined ? 2 : 1;
+  return u.flatMap((w, k) => (part[k] || k === last && m[4] ? [`${part[k]}${k === last ? m[4] ?? "" : ""}\u00a0${w}`] : [])).join("\u00a0") || `0\u00a0${u.at(-1)}`;
 }
 const MORE = /\b(?:more|most|greater|greatest|higher|highest|larger|largest|bigger|biggest|stronger|strongest|further|hotter|hottest)\b|\b(?:gave|giving|gives|given) (?:out|off)\b|\breleased?\b|\b(?:rose|risen|ris(?:es?|ing)|gr[eo]w(?:s|n|ing)?|increas\w*|climb\w*|w(?:ent|as) up)\b/i, LESS = /\b(?:less|least|lower|lowest|smaller|smallest|fewer|fewest|weaker|fell|fall|falls|falling|drop\w*|shrank|cold\w*|cool\w*|froze|frozen|nearer|closer)\b/i;
 /** Where below nothing is truly lower, or poorer: degrees, depths and money. */
@@ -94,6 +96,9 @@ export function moreBelow(p: Copied): boolean {
   const led = p.rows.filter((r) => p.strong.includes(r.name)); return (led.length ? led : p.rows).every((r) => { const v = r.cells.flatMap((c) => (c ? [c.v] : [])); return v.length > 1 && v.at(-1)! < v[0]!; });
 }
 export function laid(p: Copied): Laid {
+  const l = built(p); for (const c of l.data.cols) if (c.say) c.say = c.say.map((t) => (t ? lengthText(p, t) : t)); return l;
+}
+function built(p: Copied): Laid {
   const names = p.rows.map((r) => r.name), across = p.across.map((a) => a.name), cells = p.rows.map((r) => r.cells), at = (j: number) => cells.map((r) => r[j] ?? null), M = p.measure || "Value", tail = tailSaid(p), axis = tail ? `${M}, ${tail}` : M, who = cap(p.rowIs || "Name"), count = p.rowIs ? { row: p.rowIs, ...(p.rowsAre ? { rows: p.rowsAre } : {}) } : {}, flip = /^(?:star|place)$/.test(sortOf(p.unit ?? p.tail, M) ?? "") || moreBelow(p) ? { flip: true } : {};
   const group = (name: string, levels = names): Column => ({ name, type: "group", levels, v: levels.map((_, i) => i) });
   const base = (r: Partial<Recipe> & Pick<Recipe, "form" | "y">): Recipe => ({ v: 1, table: "T1", title: "", minis: [], facts: [], stated: [], from: p.from, origin: "ai", misses: [], ...r, names: { ...count, ...(r.names ?? {}) } });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cellKey, type Doubt } from "./copied";
+import { ASKED, cellKey, type Doubt } from "./copied";
 import { tailSaid } from "./laid";
 import { plainly } from "./mend";
 import type { Paper } from "./paper";
@@ -32,6 +32,8 @@ Take each line on its own. In "check", first find the numbers and sentences the 
 
 "unsure": you can't tell from what you have.
 
+A line that opens "Seen in the graph alone:" asks something else about the title: has it a second half, after a comma, "and", "while", "but" or "so", that needs numbers <graph> doesn't hold, such as "and cost less" over rows of temperatures? Then it is "false", even though the write-up says it, and "better" is the title cut off before that half, with nothing else changed. In every other case it is "true": what was changed, what a number stands for, who took part and how it was tested needn't be in the graph.
+
 In "wrong", when the answer is false, give the words that are wrong and what is right, in at most fifteen words. In "better", when the answer is false, give the line again with only the wrong part put right, in the student's plain words, at most twelve words, with no number that isn't in the material. Otherwise leave both empty.`;
 
 export const LookSchema = z.object({
@@ -47,7 +49,7 @@ export const LookSchema = z.object({
 });
 export type Look = z.infer<typeof LookSchema>;
 
-export type Part = "title" | "note" | "tested" | "measure" | "across" | "limit" | "name" | "cell";
+export type Part = "title" | "shown" | "note" | "tested" | "measure" | "across" | "limit" | "name" | "cell";
 /** A line of the message: which words of the graph it holds, and what was sent. `name` is the one of the graph's names it is about. */
 export type Line = { part: Part; text: string; name?: string };
 
@@ -58,7 +60,7 @@ export type Looked = Partial<Record<Exclude<Part, "name" | "cell">, Seen>> & { /
 const words1 = (s: unknown): string => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "");
 /** The opening words of a line, which aren't part of what is on the graph. */
 const OPENS: Record<Part, RegExp> = {
-  title: /^$/, name: /^$/, cell: /^$/, note: /^Of [^:]*:\s*/i, tested: /^How it was tested:\s*/i, limit: /^[^:]*? is:\s*/i, across: /^.*? are:\s*/i,
+  title: /^$/, shown: /^Seen in the graph alone:\s*/i, name: /^$/, cell: /^$/, note: /^Of [^:]*:\s*/i, tested: /^How it was tested:\s*/i, limit: /^[^:]*? is:\s*/i, across: /^.*? are:\s*/i,
   measure: /^(?:The (?:two )?numbers in (?:the graph|each row) are|In each row, the first number out of the second is|The date in each row is):\s*/i,
 };
 /** Reads the answer. A line it left out, or answered twice in two ways, counts as unsure; an answer that can't be read is null. */
@@ -67,7 +69,7 @@ export function lookedAt(raw: unknown, lines: Line[]): Looked | null {
   const list = Array.isArray(a) ? a : (a as { lines?: unknown } | null)?.lines; if (!Array.isArray(list)) return null; const out: Looked = {}; let read = 0;
   for (const [i, l] of lines.entries()) {
     const mine = list.filter((q): q is Record<string, unknown> => !!q && typeof q === "object" && Number((q as { line?: unknown }).line) === i + 1), said = [...new Set(mine.map((q) => words1(q.answer).toLowerCase()))], one = said.length === 1 && ["true", "false", "unsure"].includes(said[0]!) ? (said[0] as Seen["answer"]) : "unsure"; if (mine.length) read++;
-    const better = words1(mine[0]?.better).replace(OPENS[l.part], "").replace(/^["\u201c]+|["\u201d]+$/g, "").trim(); const seen: Seen = { answer: one, wrong: words1(mine[0]?.wrong), better: one === "false" ? plainly(better) : "" };
+    const better0 = words1(mine[0]?.better).replace(OPENS[l.part], "").replace(/^["\u201c]+|["\u201d]+$/g, "").trim(), better = l.part === "across" ? better0.charAt(0).toUpperCase() + better0.slice(1) : better0; const seen: Seen = { answer: one, wrong: words1(mine[0]?.wrong), better: one === "false" ? plainly(better) : "" };
     if (l.part === "name") (out.names ??= []).push({ name: l.name ?? "", seen }); else if (l.part === "cell") (out.cells ??= []).push({ name: l.name ?? "", seen }); else out[l.part] = seen;
   }
   return read ? out : null;
@@ -83,7 +85,7 @@ export function graphText(p: Copied): string {
 
 /** The lines the look is asked about. The first is always the title. A name code couldn't find in the files comes last, with what the files have there. */
 export function linesOf(p: Copied, doubt?: Doubt): Line[] {
-  const what = unit(p.measure, p.unit ?? tailSaid(p)), names = p.across.map((a) => a.name), some = names.length > 4 ? `${names.slice(0, 3).join(", ")} to ${names[names.length - 1]}` : names.join(", ");
+  const what = unit(p.measure, p.unit ?? tailSaid(p)), names = p.across.map((a) => a.name), some = names.length > 4 ? `The steps along the bottom, from "${names[0]}" to "${names[names.length - 1]}",` : names.join(", ");
   return [
     { part: "title", text: p.title },
     ...(p.note ? [{ part: "note" as const, text: `Of ${p.note.on}${p.note.at ? `, ${p.note.at}` : ""}: ${p.note.text}` }] : []),
@@ -91,9 +93,11 @@ export function linesOf(p: Copied, doubt?: Doubt): Line[] {
     { part: "measure", text: p.kind === "cloud" ? `The two numbers in each row are: ${names.join("; and ")}` : p.kind === "shares" ? `In each row, the first number out of the second is: ${what}` : p.kind === "dates" ? `The date in each row is: ${what}` : `The numbers in the graph are: ${what}` },
     ...(p.kind === "lines" && p.acrossName ? [{ part: "across" as const, text: `${some} are: ${unit(p.acrossName, p.acrossUnit)}` }] : []),
     ...(p.limit ? [{ part: "limit" as const, text: `${p.limit.text} is: ${p.limit.name}` }] : []),
-    ...(doubt?.names ?? []).slice(0, 3).map((n) => ({ part: "name" as const, name: n.name, text: `"${n.name}" is a fair name for what the files call "${n.there}"` })),
+    ...(doubt?.names ?? []).slice(0, ASKED).map((n) => ({ part: "name" as const, name: n.name, text: `"${n.name}" is a fair name for what the files call "${n.there}"` })),
     ...(doubt?.twice ?? []).map((n) => ({ part: "cell" as const, name: cellKey(n), text: `The write-up itself gives ${n.text} for this: ${what}; ${n.row}${n.at ? `, ${n.at}` : ""}` })),
     ...(doubt?.unheard ?? []).slice(0, 2).map((n) => ({ part: "name" as const, name: n, text: `"${n}" is a fair name for something in the write-up` })),
+    // Last, so that a look saved before this was asked is still read line by line.
+    { part: "shown", text: `Seen in the graph alone: ${p.title}` },
   ];
 }
 

@@ -25,7 +25,9 @@ export function recounted(g: Checked): Checked {
   });
   // What was worked out from two of them, or from a whole column, is worked out again.
   const facts = cells.map((f): Fact => {
-    const [a, b] = (f.parts ?? []).map((id) => cells.find((q) => q.id === id)), sum = f.kind === "count" && !f.where && !f.parts && f.cols.length === 1 ? col(f.cols[0]) : undefined;
+    const [a, b] = (f.parts ?? []).map((id) => cells.find((q) => q.id === id)), sum = f.kind === "count" && !f.where && !f.parts && f.cols.length === 1 ? col(f.cols[0]) : undefined, mid = f.kind === "mean" && !f.where && f.cols.length === 1 ? col(f.cols[0]) : undefined, some = (mid?.v ?? []).filter((v): v is number => v !== null);
+    // An average stands until a row changes, since the rows were rounded before it was.
+    if (mid && some.length) { const m = some.reduce((n, v) => n + v, 0) / some.length / 10 ** (mid.dp ?? 0), step = 10 ** -places(f.text); return Math.abs(m - f.value) <= step * 1.01 || /:/.test(f.text) && Math.abs(m - f.value) <= 0.02 ? f : { ...f, value: m, text: /:/.test(f.text) ? f.text : again(f.text, m, f.value) }; }
     const line = f.kind === "past" && a && !b ? g.recipe.stated.find((s) => s.id === f.against)?.value : undefined, value = line !== undefined ? a!.value - line : a && b ? (f.kind === "count" ? a.value + b.value : f.kind === "diff" ? (col(f.cols[0])?.type === "date" ? between(a.value, b.value, f.step ?? 1) : (b.value - a.value) * (f.step ?? 1)) : f.kind === "percent" ? (100 * (b.value - a.value)) / a.value : f.kind === "ratio" ? Math.max(a.value / b.value, b.value / a.value) : null) : sum?.v ? sum.v.reduce<number>((n, v) => n + (v ?? 0), 0) / 10 ** (sum.dp ?? 0) : null;
     return value === null || !Number.isFinite(value) || near(value, f.value) ? f : { ...f, value, text: again(f.text, value, f.value) };
   });

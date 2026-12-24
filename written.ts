@@ -83,7 +83,7 @@ export function written(raw: string, comma = false): Written[] {
   return out.sort((a, b) => a.at - b.at);
 }
 
-const CLOCK = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(\.\d+)?$/, SPOKEN = /^(\d{1,3})\s?(h|m)(?:(?:ou)?rs?|ins?|inutes?)?\s?(\d{1,2})\s?(m|s)(?:ins?|inutes?|ecs?|econds?)?$/i;
+const CLOCK = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(\.\d+)?$/, SPOKEN = /^(\d{1,3})\s?(h|m)(?:(?:ou)?rs?|ins?|inutes?)?\s?(\d{1,2}(?:\.\d{1,3})?)\s?(m|s)(?:ins?|inutes?|ecs?|econds?)?$/i;
 /** "7 h 42" says its minutes without a word for them. */
 const whole = (s: string) => (/^\d{1,3}\s?h(?:(?:ou)?rs?)?\s?[0-5]\d$/i.test(s) ? `${s} m` : s);
 /** "7:42" and "1h 20m" count minutes or hours, when the numbers copied are written that way. Nothing else in the file is read so: "14:05" is a time of day anywhere else. */
@@ -96,8 +96,9 @@ export function clockOf(values: string[], measure: string): Clock | undefined {
 }
 export function clocked(raw: string, as: Clock): Written | null {
   const s = squash(raw), m = CLOCK.exec(s), q = m ? null : SPOKEN.exec(whole(s)); if (!m && !q) return null; const long = m ? !!m[3] || as === "h" : q![2]!.toLowerCase() === "h";
-  const mins = m ? (long ? Number(m[1]) * 60 + Number(m[2]) + Number(m[3] ?? 0) / 60 : Number(m[1]) + (Number(m[2]) + Number(m[4] ?? 0)) / 60) : long ? Number(q![1]) * 60 + Number(q![3]) : Number(q![1]) + Number(q![3]) / 60;
-  return { v: Math.round((as === "h" ? mins / 60 : mins) * 1e4) / 1e4, dp: 2, text: s, at: 0, end: s.length };
+  const mins = m ? (long ? Number(m[1]) * 60 + Number(m[2]) + (Number(m[3] ?? 0) + (m[3] ? Number(m[4] ?? 0) : 0)) / 60 : Number(m[1]) + (Number(m[2]) + Number(m[4] ?? 0)) / 60) : long ? Number(q![1]) * 60 + Number(q![3]) : Number(q![1]) + Number(q![3]) / 60;
+  // A tenth of a second is a six-hundredth of a minute.
+  const fine = m?.[4] ? m[4].length - 1 : q?.[3]!.split(".")[1]?.length ?? 0; return { v: Math.round((as === "h" ? mins / 60 : mins) * (fine ? 1e7 : 1e4)) / (fine ? 1e7 : 1e4), dp: fine ? Math.min(6, 2 + fine + (as === "h" ? 2 : 0)) : 2, text: s, at: 0, end: s.length };
 }
 /** "3-4" and "10 to 12" stand between their ends, and print as they were typed. */
 export function between(raw: string): Written | null { const m = /^([£$€]?)(\d+(?:\.\d+)?)\s?([%£a-zA-Z]{0,3})\s?(?:-|\u2013|to)\s?[£$€]?(\d+(?:\.\d+)?)\s?([%a-zA-Z]{0,4})$/.exec(squash(raw)); if (!m || Number(m[4]) <= Number(m[2])) return null; const dp = Math.max(m[2]!.split(".")[1]?.length ?? 0, m[4]!.split(".")[1]?.length ?? 0) + 1; return { v: Math.round(((Number(m[2]) + Number(m[4])) / 2) * 1e6) / 1e6, dp, text: squash(raw), at: 0, end: raw.length }; }

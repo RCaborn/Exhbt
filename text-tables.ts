@@ -209,7 +209,27 @@ function runOf(lines: string[], used: Set<number>, i: number, way: (typeof WAYS)
   }
   // "Week 1", "Week 2": the number is part of the name.
   if (k > 1 && rows.length > 2 && rows.every((r) => r[0] === rows[0]![0]) && new Set(rows.map((r) => r[1])).size === rows.length) { rows.forEach((r) => r.splice(0, 2, `${r[0]} ${r[1]}`)); k--; }
-  return { rows, at, notes, j, k };
+  const more = counted(lines, used, i, way); return more && more.rows.length > rows.length ? more : { rows, at, notes, j, k };
+}
+/** "Gym 1", "Gym 2", "Music streaming": where some lines hold one number more than the rest, and it counts the things that share a name, it is part of the name. */
+function counted(lines: string[], used: Set<number>, i: number, way: (typeof WAYS)[number]) {
+  const got: { name: string; v: string[]; at: number }[] = [], notes: string[] = []; let j = i, lo = Infinity, hi = 0;
+  for (; j < lines.length && !used.has(j); j++) {
+    const l = lines[j]!, m = l.length <= 120 ? way.row.exec(l.trim()) : null; if (!m) break; const v = m[2]!.match(way.cell)!; if (Math.max(hi, v.length) - Math.min(lo, v.length) > 1) break;
+    lo = Math.min(lo, v.length); hi = Math.max(hi, v.length); got.push({ name: m[1]!, v, at: j });
+  }
+  if (hi !== lo + 1) return null; const long = got.filter((r) => r.v.length === hi), sets = new Map<string, number[]>();
+  for (const r of long) { if (!/^[1-9]\d?$/.test(r.v[0]!)) return null; const key = r.name.toLowerCase(), l = sets.get(key) ?? []; if (l.includes(Number(r.v[0]))) return null; sets.set(key, [...l, Number(r.v[0])]); }
+  const run = [...sets.values()].filter((l) => l.length > 1); if (!run.length || !run.every((l) => { const s = [...l].sort((a, b) => a - b); return s.at(-1)! - s[0]! === s.length - 1; })) return null;
+  // A shorter line that shares a counted name has lost a number of its own.
+  const whole = got.filter((r) => { const torn = r.v.length === lo && sets.has(r.name.toLowerCase()); if (torn) notes.push(lost(`${r.name} ${r.v[0]}`)); return !torn; });
+  return { rows: whole.map((r) => (r.v.length === hi ? [`${r.name} ${r.v[0]}`, ...r.v.slice(1)] : [r.name, ...r.v])), at: whole.map((r) => r.at), notes, j, k: lo };
+}
+/** The names of the columns where they are spread over the lines between a caption and the first row: "Words Whole contract", "Cancellation", "clause". */
+function spread(lines: string[], used: Set<number>, i: number, k: number): { head: string[]; from: number } | null {
+  let at = i - 1; while (at >= 0 && i - at <= 5 && !used.has(at) && !CAPTION.test(lines[at]!)) at--; if (at < 0 || i - at > 5 || i - at < 3 || used.has(at)) return null;
+  const over = lines.slice(at + 1, i).map((l) => l.trim()); if (over.some((l) => !l || l.length > 60 || /[.:;,!?]$/.test(l) || /^#/.test(l))) return null;
+  const parts = over.join(" ").split(/\s+(?=[A-Z\u00c0-\u00de])/); return parts.length === k + 1 ? { head: parts, from: at + 1 } : parts.length === k ? { head: ["", ...parts], from: at + 1 } : null;
 }
 
 function named(lines: string[], used: Set<number>, add: Add) {
@@ -224,9 +244,9 @@ function named(lines: string[], used: Set<number>, add: Add) {
     const over = lines[i - 1] ?? "", words = over.trim().split(/\s+/), caps = over.trim().split(/\s+(?=[A-Z])/), cut = over.includes("/") ? over.split(/\s*\/\s*/) : words;
     const parts = [cut, words].find((q) => q.length === k + 1) ?? (caps.length === k + 1 && over.length <= 90 && !/[.:;,!?]\s*$/.test(over) ? caps : cut);
     const brief = parts.length === k && !CAPTION.test(over) && !OTHER_CAPTION.test(over) && !/[.!?:,]$/.test(over.trim()) && !/^#/.test(over.trim()) && parts.every((p) => whenOf(p)), named = parts.length === k + 1 || brief;
-    const head = brief ? ["", ...parts] : named ? parts : ["", ...Array.from({ length: k }, (_, c) => `Column ${c + 2}`)];
-    for (let n = i - (named ? 1 : 0); n < j; n++) used.add(n);
-    add(head, rows, i - 1, undefined, notes);
+    const wide = named ? null : spread(lines, used, i, k), head = brief ? ["", ...parts] : named ? parts : wide?.head ?? ["", ...Array.from({ length: k }, (_, c) => `Column ${c + 2}`)];
+    for (let n = wide?.from ?? i - (named ? 1 : 0); n < j; n++) used.add(n);
+    add(head, rows, (wide?.from ?? i) - 1, undefined, notes);
     i = j;
   }
 }

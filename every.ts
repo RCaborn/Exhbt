@@ -4,7 +4,7 @@ import { choose, finish, type Miss } from "./check";
 import type { View } from "./choose";
 import type { Checked } from "./draw";
 import { brief, fill } from "./draw/text";
-import { laid, moreBelow, tailSaid } from "./laid";
+import { laid, lengthText, moreBelow, tailSaid } from "./laid";
 import { partSaid } from "./draw/parts";
 import { match } from "./draw/slice";
 import { factsOf, whereOf, type Cond, type F } from "./facts";
@@ -302,7 +302,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   // What is picked out: the note's own number, or the one row the finding is about.
   const row = (n: string) => c.rows.findIndex((r) => r.name.toLowerCase() === n.trim().toLowerCase()), over = (n?: string) => (n ? c.across.findIndex((x) => x.name.toLowerCase() === n.trim().toLowerCase()) : -1), last = c.kind === "shares" ? 0 : a.names - 1, spreads = q.v.form === "spreads";
   const on = c.note ? row(c.note.on) : -1, at = over(c.note?.at), noted = on >= 0 ? cell(on, at >= 0 ? at : last) : undefined, one = c.strong.length === 1 ? row(c.strong[0]!) : -1, main = one >= 0 ? cell(one, last) : undefined, two = q.v.form === "marks" && mine.length === 2 ? fs.find((f) => f.kind === "diff" && f.parts?.every((p) => mine.includes(p))) : undefined;
-  const end = spreads ? endOf(mine, c, row) : undefined, about = end ?? gap ?? noted ?? main ?? two ?? mine.at(-1)!;
+  const end = spreads ? endOf(mine, c, row) : undefined, about = end ?? gap ?? (main && on !== one ? main : noted) ?? main ?? two ?? mine.at(-1)!;
   const slots = (t: string) => slotted((rate?.at ?? []).reduce((w, [say, i]) => w.replace(new RegExp(`(?<![\\d.,])${say.replace(".", "\\.")}`), `{${shares[q.facts.findIndex((f) => f.i === i)]!.id}}`), t), mine, a.unit, !!clock);
   const pick: Pick = { form: q.v.form, table: id, x: q.v.x ?? "", y: q.v.y, by: q.v.by ?? "", mark: "", also: [], title: slots(c.title), note: c.note ? slots(c.note.text) : "", tested: c.tested ?? "", line: "", names: [] }, from = misses.length;
   const o = finish(S, pick, { ...q.v, mark: about }, about, undefined, [], misses, []), g = o.graph; if (!g) return "the checks left nothing to draw";
@@ -315,7 +315,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   // The copied numbers are the ones marked, so what the checks picked out for themselves gives way to them.
   const use = (f: F): string => { if (!r.facts.some((x) => x.id === f.id)) r.facts.push({ id: f.id, kind: f.kind, table: f.table, cols: f.cols, ...(f.conds.length ? { where: sliced(f.conds, q.t, r) } : f.where ? { where: f.where } : {}), value: f.value, text: f.text, ...(f.of !== undefined ? { of: f.of } : {}), from: "all" }); return f.id; };
   // Percentages are printed where the number picked out is one.
-  const mark = aside ?? end ?? gap ?? noted ?? main ?? (q.v.form === "shares" && c.kind !== "shares" ? about : undefined); if (mark) r.mark = use(mark); else delete r.mark; delete r.strong; delete r.strongs;
+  const mark = aside ?? end ?? gap ?? (main && on !== one ? main : noted) ?? main ?? (q.v.form === "shares" && c.kind !== "shares" ? about : undefined); if (mark) r.mark = use(mark); else delete r.mark; delete r.strong; delete r.strongs;
   if (!spreads) {
     const levels = q.t.cols.find((x) => x.name === (q.v.by ?? (q.v.form === "shares" && !q.v.stage ? q.v.x : undefined)))?.levels, named = c.strong.flatMap((n) => { const f = row(n) >= 0 ? cell(row(n), last) : undefined, l = f?.conds.find((x) => levels?.includes(x.value))?.value; return l ? [l] : []; });
     // Lines over their readings: were they all alike, nobody could tell whose dot is whose. One stands out: the one the title names first, or the note's own, and of two lines always one.
@@ -332,7 +332,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   const plainly = mine.filter((f) => f.kind !== "count" && !(f.kind === "share" && c.kind === "shares")); for (const f of plainly) { const x = r.facts.find((z) => z.id === f.id); if (!x) continue; x.text = f.text; const t = shorter(f, plainly, c.title); if (t) x.say = t; else delete x.say; }
   for (const [id, t] of told?.say ?? []) { const x = r.facts.find((z) => z.id === id); if (x && x.text !== t) x.say = t; }
   // The note stands by its own number, whichever row is drawn strong.
-  if (r.note && noted && mark === noted) r.noteOn = r.facts.find((x) => x.id === noted.id)?.where; if (!r.noteOn) delete r.noteOn;
+  if (r.note && noted && (mark === noted || mark === main)) r.noteOn = r.facts.find((x) => x.id === noted.id)?.where; if (!r.noteOn) delete r.noteOn;
   // Each stretch is named where its line stands, when its name says more than the scale does.
   const stage = q.t.cols.find((x) => x.name === q.v.stage), stages: Record<string, string> = {};
   if (q.steps) r.steps = q.steps.map((k) => { const f = mine[k]!, id = use(f), name = beyond(f.conds.find((x) => x.col === stage?.name)?.value ?? "", q.v.x ?? ""); if (!name) return id; stages[id] = name; if (CAN.names) return id; r.facts.push({ ...r.facts.find((x) => x.id === id)!, id: `${id}a`, text: `${name} ${f.text}` }); return `${id}a`; }); else delete r.steps;
@@ -342,7 +342,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   const names: Record<string, string> = { row: q.t.rowName }; for (const x of q.t.cols) names[x.name] = a.full[x.name] ?? x.name; if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${tailSaid(c) === "24-hour clock" ? "24-hour clock" : c.tail}`; r.names = { ...(r.names.scale ? { scale: r.names.scale } : {}), ...names, ...q.names, ...stages };
   r.minis = []; if (a.holds && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t), notes = [...a.s.t.notes.filter((n) => LAID.test(n)), ...workedOut(a.b, a.s.t, c, a.full[a.Y] ?? a.Y, a.thing), ...(q.notes ?? []), ...hidden(a, q), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, off ? 6 : 7); if (off) notes.unshift(off); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
   // Each reading is named the way the write-up writes its times: "17:17", and not 17.28 minutes.
-  const times = clock && g.data && g.data.rows <= PLOT_LIMITS.inlineRows ? g.data.cols.find((x) => x.name === a.Y && !x.levels && x.v) : undefined, like = c.rows.flatMap((x) => x.cells).find((x) => x)?.text ?? ""; if (times && clock) times.say = times.v!.map((v) => (v === null ? "" : clockSaid(v / 10 ** (times.dp ?? 0), clock, like)));
+  const times = clock && g.data && g.data.rows <= PLOT_LIMITS.inlineRows ? g.data.cols.find((x) => x.name === a.Y && !x.levels && x.v) : undefined, like = lengthText(c, c.rows.flatMap((x) => x.cells).find((x) => x)?.text ?? ""); if (times && clock) times.say = times.v!.map((v) => (v === null ? "" : clockSaid(v / 10 ** (times.dp ?? 0), clock, like)));
   const back = given(a, q, mine, g.data, r); if (back) return back;
   const ok = RecipeSchema.safeParse(JSON.parse(JSON.stringify(r))); return ok.success ? { recipe: ok.data, ...(g.data ? { data: g.data } : {}) } : `the recipe doesn't parse: ${ok.error.issues[0]?.path.join(".")} ${ok.error.issues[0]?.message}`;
 }

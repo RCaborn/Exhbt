@@ -102,6 +102,8 @@ export class Graph {
   loud(): boolean {
     const r = this.r, f = this.fact(r.mark), t = this.words(r.title); if (!f || !t || r.strong || r.strongs?.length) return true;
     if (/\b(?:[a-z]{2,}est|most|least|best|worst|only|peak\w*|top|except|overt\w+|first|last)\b/i.test(t)) return true;
+    // The note stands by another point, so this one was marked for the title: where the line ends up.
+    const on = r.noteOn ? this.noted()?.rows : undefined, mine = on?.length ? this.picked() : null; if (mine && !on!.some((i) => mine[i])) return true;
     const said = [...t.matchAll(/[\d,]*\.?\d+/g)].map((m) => ({ v: Number(m[0].replace(/,/g, "")), dp: (m[0].split(".")[1] ?? "").length, after: t.slice(m.index + m[0].length).trimStart().split(/[\s,;:]/)[0] ?? "" })), told = wordsOf(t), values = [f, ...(f.parts ?? []).flatMap((p) => { const q = this.fact(p); return q ? [q] : []; })].map((q) => Math.abs(q.value));
     if (values.some((v) => said.some((q) => q.v > 0 && Math.abs(Number(v.toFixed(Math.min(q.dp, 6))) - q.v) < 1e-9))) return true;
     const p = this.picked(); if (!p) return true; const rows = p.flatMap((x, i) => (x ? [i] : [])); let seen = 0;

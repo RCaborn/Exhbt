@@ -27,6 +27,17 @@ export function unitIn(piece: string): { unit?: string; tail?: string } | null {
   if (u) return /^\(/.test(q![2]!) ? { unit: u } : u.length <= 5 ? { unit: u, tail: p } : { tail: p };
   return /^[a-z]+s?\s+(?:per|an?|each|every)\s+[a-z]+/i.test(p) && p.split(" ").length < 7 ? { tail: p } : null;
 }
+const TRITE = /^(?:longer is slower|shorter is (?:faster|quicker)|higher is more|more is (?:more|higher)|lower is (?:less|fewer)|fewer is less|less is less)$/i, CLOCKED = /^(?:in )?(?:h{1,2}:mm(?::ss)?|m{1,2}:ss|(?:hours?|mins?|minutes?)\s?:\s?(?:mins?|minutes?|secs?|seconds?)(?:\s?:\s?(?:secs?|seconds?))?)$/i;
+/**
+ * The measure as it stands over the scale: one sentence, with nothing in it the graph says already. "Sales in January and
+ * August" under dots called January and August is sales, "longer is slower" tells nobody anything, and the way a time is
+ * typed goes last, where its unit is read.
+ */
+export function tidied(text: string, across: readonly string[]): string {
+  const first = /^(.{6,}?(?:[^\s.]{2,}|,\s\S))\.\s+[A-Z\u00c0-\u00de]/.exec(squash(text)), s = first && / /.test(first[1]!) ? first[1]! : squash(text), kept = pieces(s).filter((p, i) => !i || !TRITE.test(p)), clock = kept.findIndex((p, i) => i > 0 && CLOCKED.test(p)), l = clock > 0 ? [...kept.slice(0, clock), ...kept.slice(clock + 1), kept[clock]!] : kept, t = l.join(", ");
+  if (across.length !== 2 || across.some((a) => a.trim().length < 3)) return t; const [a, b] = across.map((x) => measured(x).name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), JOIN = "\\s*(?:,|and|or|against|versus|vs\\.?|to|/|&)\\s*(?:the\\s+)?";
+  const both = new RegExp(`[\\s,:;(\u2013-]+(?:(?:in|of|for|at|on|by|with|under|during|between|both|from|the)\\s+)*(?:${a}${JOIN}${b}|${b}${JOIN}${a})\\)?(?=$|,)`, "i"), less = t.replace(both, ""); return less !== t && /[A-Za-z]{3}/.test(less.split(",")[0]!) ? less : t;
+}
 /** Commas outside brackets part a measure from its unit. */
 function pieces(s: string): string[] { const out = [""]; let deep = 0; for (const [i, c] of [...s].entries()) { if (c === "(" || c === "[") deep++; if (c === ")" || c === "]") deep = Math.max(0, deep - 1); if (c === "," && !deep && /\s/.test(s[i + 1] ?? "")) out.push(""); else out[out.length - 1] += c; } return out.map(squash).filter(Boolean); }
 

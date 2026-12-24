@@ -12,7 +12,7 @@ import { fill } from "./draw/text";
 import { deep, fromFile } from "./every";
 import { mend } from "./mend";
 import { paperOf, planOf as sent, type Paper } from "./paper";
-import { plain } from "./plain";
+import { plain, spoken } from "./plain";
 import type { Copied, Drawn } from "./plan";
 import type { InFile } from "./read";
 import { about } from "./likeness";
@@ -101,7 +101,7 @@ function stands(g: Checked | null | undefined, misses: Misses, what: string): Ch
 /** A length of time in the title or the note, said out. On the marks and in the table it stays as it was typed. */
 function spelt(g: Checked, p: Copied): Checked {
   if (!p.tail) return g; const cells = new Set(p.rows.flatMap((r) => r.cells.flatMap((c) => (c ? [c.text.trim()] : [])))), r = g.recipe;
-  const out = <T extends { text: string; say?: string }>(q: T): T => { const t = q.say ? "" : lengthSaid(p, q.text); return t ? { ...q, say: t } : q; }, typed = (s: string) => s.replace(/(?<![\d:])\d{1,3}(?::[0-5]\d){1,2}(?![\d:])/g, (m) => (cells.has(m) && lengthSaid(p, m)) || m);
+  const out = <T extends { text: string; say?: string; kind?: string; where?: string }>(q: T): T => { /* The average of all the rows stands on the graph, beside times written 7:20.4. */ const t = q.say || q.kind === "mean" && !q.where ? "" : lengthSaid(p, q.text); return t ? { ...q, say: t } : q; }, typed = (s: string) => s.replace(/(?<![\d:])\d{1,3}(?::[0-5]\d){1,2}(?:\.\d{1,3})?(?![\d:])/g, (m) => (cells.has(m) && lengthSaid(p, m)) || m);
   return { ...g, recipe: { ...r, title: typed(r.title), ...(r.note ? { note: typed(r.note) } : {}), facts: r.facts.map(out), stated: r.stated.map(out) } };
 }
 /** The same plan with the words that got through the checks: every reading is drawn under the very title the rows were given. */
@@ -127,12 +127,14 @@ function better(paper: Paper, answer: unknown, second: unknown, misses: Misses, 
 }
 
 /** What the look put right among the names: what the numbers are, what runs along the bottom, what the limit is. Each one is marked for the person, like any it couldn't bear out. */
-function righted(p: Copied, look: Looked, misses: Misses, marked: string[]): Copied {
+function righted(p: Copied, look: Looked, misses: Misses, marked: string[], names: { name: string; there: string }[] = []): Copied {
   let q = p; const wrong = (what: string, s: Seen) => misses.push({ id: "words", what: `${what}: ${s.wrong || "the second look says it isn't true"}` }), fits = (s: string, most: number) => !!s && s.split(" ").length <= most && s.length <= PLOT_LIMITS.nameChars * 2;
   if (look.measure?.answer === "false") { wrong("measure", look.measure); if (p.kind !== "cloud" && fits(look.measure.better, 14)) { const { name, unit, tail } = measured(look.measure.better), clock = tailSaid(p) !== p.tail; q = clock ? { ...q, measure: unclocked(name) } : { ...q, measure: name, unit: unit ?? undefined, tail: tail ?? undefined }; // 13:08 is minutes and seconds whatever the words say.
     if (!q.unit) delete q.unit; if (!q.tail) delete q.tail; } marked.push(q.measure); } else if (look.measure?.answer === "unsure") marked.push(p.measure);
   if (p.acrossName && look.across?.answer === "false") { wrong("across", look.across); if (fits(look.across.better, 12)) { const { name, unit } = measured(look.across.better); q = { ...q, acrossName: name, acrossUnit: unit ?? undefined }; if (!unit) delete q.acrossUnit; } marked.push(q.acrossName!); } else if (p.acrossName && look.across?.answer === "unsure") marked.push(p.acrossName);
   if (p.limit && look.limit?.answer === "false") { wrong("limit", look.limit); if (fits(look.limit.better, 5) && !/\d/.test(look.limit.better)) { q = { ...q, limit: { ...p.limit, name: look.limit.better } }; marked.push(look.limit.better); } else { q = { ...q }; delete q.limit; } } else if (p.limit && look.limit?.answer === "unsure") marked.push(p.limit.name);
+  // A row called something it isn't takes back the table's own name, without the code in front of it: "C no number given".
+  for (const n of names) { const s = look.names?.find((x) => x.name === n.name)?.seen, own = n.there.replace(/^[B-Z]\s+(?=[a-z])/, ""), to = own.charAt(0).toUpperCase() + own.slice(1); if (s?.answer !== "false" || !to || q.rows.some((r) => r.name === to)) continue; wrong("name", s); const as = (x: string) => (x === n.name ? to : x); q = { ...q, rows: q.rows.map((r) => ({ ...r, name: as(r.name) })), strong: q.strong.map(as), ...(q.note ? { note: { ...q.note, on: as(q.note.on) } } : {}) }; }
   return q;
 }
 
@@ -165,9 +167,10 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   // The scale would be named for numbers that aren't on it.
   if (r.ask?.shape === "column") return own();
   let p = gapped(r.plan, r.ask?.numbers ?? []); if (!p) { misses.push({ id: "shape", what: "Too many of the numbers aren't the source's." }); return own(); }
-  const look = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(p!, r.doubt)), null), marked: string[] = r.doubt?.ours ? [r.doubt.ours] : []; if (look) p = righted(p, look, misses, marked);
+  const look = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(p!, r.doubt)), null), marked: string[] = r.doubt?.ours ? [r.doubt.ours] : []; if (look) p = righted(p, look, misses, marked, r.doubt?.names);
   if (p.limit?.loose && look?.limit?.answer !== "true") { misses.push({ id: "limit", what: `The limit ${p.limit.text} isn't drawn: nothing in the source calls it a limit.` }); p = { ...p }; delete p.limit; }
 
+  if (!p.strong.length) { const l = safe(misses, "the row it is about", () => spoken(p!, look?.title?.answer === "false" ? look.title.better : p!.title), []); if (l?.length) p = { ...p, strong: l }; }
   const b = safe(misses, "the search", () => behind(p!, material), null); if (b?.above) p = above(p);
   const rows = safe(misses, "the rows", () => plain(p!, paper, look), null), flat = stands(rows && spelt(rows, p), misses, "the rows"); if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
   const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every && spelt(d.every, p), misses, "every reading") : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
@@ -175,9 +178,9 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
 
   // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
   const untold = !!flat && !!every && rows!.recipe.origin !== "code" && fill(every.recipe.title, every.recipe) !== fill(flat.recipe.title, flat.recipe); if (untold) misses.push({ id: "show", what: "the title is true of the rows and not of every reading" });
-  const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title).asks, undefined) : undefined;
+  const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title, look?.shown).asks, undefined) : undefined;
   // A name the files don't have, and the look says is a fair one: nobody needs to be asked.
-  const fair = new Set((look?.names ?? []).filter((n) => n.seen.answer === "true").map((n) => n.name)), seen = new Set<string>(), questions = [
+  const fair = new Set((look?.names ?? []).filter((n) => n.seen.answer === "true" || n.seen.answer === "false" && !p!.rows.some((q) => q.name === n.name)).map((n) => n.name)), seen = new Set<string>(), questions = [
     ...(r.ask?.numbers ?? []).map((w) => ({ at: where(w.row, w.at), q: wrongAsked(w) })),
     // Nothing bears the title out, so the page waits for the person's word.
     ...(doubted ? [{ at: "", q: doubted }] : []),

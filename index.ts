@@ -4,8 +4,10 @@
  * Round five, where the model copies out the few numbers and code does the rest:
  *
  *   const { system, user, paper } = await planOf(files);    // what the model is sent (answered to PlanSchema)
+ *   paper.looks = true;                                       // a second look will read the words, so the follow-up asks about numbers only
  *   const more = askAgain(answer, paper);                     // the one follow-up, or null
- *   const drawn = graphOf(paper.m, paper, answer, second);    // { every, plain, show, questions, misses }
+ *   const look = lookAt(paper, answer, second);               // { system, user }, or null (answered to LookSchema)
+ *   const drawn = graphOf(paper.m, paper, answer, second, looked);    // { every, plain, show, questions, first, marked, misses }
  *
  * Round four, where the model points at a card. Code's own choice comes from here, and stands in when an answer can't be used:
  *
@@ -20,7 +22,8 @@ export { settle, cardOf, cardText, promptOf, SYSTEM_LINE, type Settled } from ".
 export { choose, byCode, bySimple, repairPick, found, TITLE_ASK, type Outcome, type Miss } from "./check";
 export { readFile, type InFile } from "./read";
 export { again, lost } from "./again";
-export { planOf, askAgain, graphOf, faults, FOUND_ASK } from "./graph5";
+export { planOf, askAgain, lookAt, graphOf, faults, FOUND_ASK } from "./graph5";
+export { LookSchema, LOOK_RULES, type Look } from "./look5";
 export { again5 } from "./again5";
 export { copied, type Read } from "./copied";
 export { plain, recounted } from "./plain";
