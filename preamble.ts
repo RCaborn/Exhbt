@@ -31,7 +31,7 @@ export function opening(grid: string[][], at?: readonly number[], join = ","): O
     const under = grid.slice(i + 1, i + 9).filter((q) => filled(q) * 2 >= wide); if (under.length < Math.min(2, grid.length - i - 1) || !under.length) return false;
     // The first row under them is one of the table's: readings, their units, or a row that says it has none.
     const next = grid[i + 1]!; if (filled(next) * 2 < wide || !next.some((q, j) => j < r.length && (reading(q) || !!q.trim() && isGap(q))) && !units(next) && !lost(next)) return false;
-    return !r.some((c) => reading(c) && !YEAR.test(c.trim())) && r.some((c, j) => (j > 0 || wide > 2) && /[a-z]/i.test(c) && !reading(c) && under.filter((q) => reading(q[j])).length >= under.length * 0.6) && !units(r);
+    return !r.some((c) => reading(c) && !YEAR.test(c.trim())) && r.some((c, j) => (j > 0 || wide > 2) && /[a-z]/i.test(c) && !reading(c) && under.filter((q) => reading(q[j])).length >= under.length * 0.6) && !(units(r) && (i === 0 || grid[i - 1]!.filter((q) => q.trim()).length >= k - 1 && !grid[i - 1]!.some(reading) && !(at && at[i]! > at[i - 1]! + 1)));
   };
   // Comment marks say it outright. Only the last such line can be the headings, and then the readings start right under it.
   let c = 0; while (c < top && marked(grid[c]!)) c++;
@@ -44,7 +44,7 @@ export function opening(grid: string[][], at?: readonly number[], join = ","): O
   // So does one under a machine's settings, whose lines are of every length.
   if (at) for (let j = h + 1; j < top; j++) {
     if (at[j]! <= at[j - 1]! + 1 || !heads(j)) continue; const block = grid.slice(c, j), after = grid.length - j - 1;
-    if (wide === 2 ? h === c && after >= Math.max(6, j * 2) && block.some((r, k) => k > 0 && !reading(r[1]) || SETTING.test(r[0] ?? "")) : after >= Math.max(20, j * 4) && new Set(block.map(filled)).size > 1) { h = j; break; }
+    if (wide === 2 ? (h === c || block.filter((r) => r.some(reading)).length * 2 <= block.length) && after >= Math.max(6, j * 2) && block.some((r, k) => k > 0 && !reading(r[1]) || SETTING.test(r[0] ?? "")) : after >= Math.max(20, j * 4) && new Set(block.map(filled)).size > 1) { h = j; break; }
   }
   if (h >= top && !(h === top && heads(h))) return c ? { h: c, notes: said(c) } : null;
   // Two rows of headings, one right over the other, are headings both: a survey's codes over its questions.
