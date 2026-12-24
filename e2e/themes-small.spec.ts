@@ -88,6 +88,11 @@ test.describe("In the app", () => {
           }),
         );
         expect(steps, `${t.id} at ${width}`).toEqual([true, true, true, true]);
+        // Night draws a line at the foot of each pick: one with no reason keeps its words clear of it.
+        if (t.id === "night2") {
+          const room = await job.locator("ol > li[data-card]").nth(2).evaluate((li) => li.getBoundingClientRect().bottom - li.querySelector(".nh-words")!.getBoundingClientRect().bottom);
+          expect(room, `at ${width}`).toBeGreaterThan(12);
+        }
       }
       const axe = await new AxeBuilder({ page }).include("[data-job-page]").analyze();
       expect(axe.violations.map((v) => `${t.id} ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
