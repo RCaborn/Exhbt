@@ -9,8 +9,7 @@ import { choosePage, expect, fresh, JOB_CANVAS, seed, setKind, signIn, test, und
 /*
  * A page for a job made of tiles (decision 0049): what an employer sees and is never sent, and how the student checks the
  * matches, turns the link on and puts the advert's order back. A link's page is one of tiles because of what is stored with
- * it, whatever the switch says, so all but the last test run with EXHBT_TILES on or off; the last checks what a new link is
- * made as, by the switch the run was started with. The rules with no page in them are job-tiles-rules.spec.ts's and
+ * it, whatever the switch says. The last two check what a new link is made as with tiles off, and with them on. The rules with no page in them are job-tiles-rules.spec.ts's and
  * jobs-phrase.spec.ts's, and sizing by hand is tiles-hand.spec.ts's. No real AI: the stand-in answers.
  */
 
@@ -320,41 +319,44 @@ test.describe("What the student checks before it goes out", () => {
   });
 });
 
-test("a new link: with tiles on it is off, matched and opens where it is checked; with tiles off it is what it always was", async ({ page }) => {
-  const f = await jobPage(nameOf("make"), "exhbt2");
-  f.jobLinks = [];
-  const s = await seed(page, f);
-  await setKind(page, "page");
-  await signIn(page, s.username);
-  await waitReady(page);
-  await page.goto("/job-links/new");
-  await expect(page.locator("form[data-ready=true]")).toBeAttached();
-  await page.getByLabel("Company", { exact: true }).fill("Skerrow Energy");
-  await page.getByLabel("Role title", { exact: true }).fill("Demand forecaster");
-  const advert =
-    "Skerrow Energy is hiring a demand forecaster to join a team of six. You will use forecasting to plan how much power the network needs on each day of the winter. " +
-    "Machine learning helps where a simpler model falls short, and you will explain which one you chose. The team writes SQL every day. " +
-    "You will visit sites, listen to the engineers who run them, and turn what they say into a plan that the whole company can follow.";
-  await page.getByLabel("Job description", { exact: true }).fill(advert);
-  await page.getByRole("radio", { name: /^Clean/ }).check();
-  await page.getByRole("button", { name: "Pick my projects" }).click();
-  const path = `/p/${s.username}/skerrow-energy`;
-  if (!TILES_ON) {
-    await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
-    await expect(page.locator("[data-pick-reason]").first()).toBeVisible();
-    await expect(list(page)).toHaveCount(0);
-    expect(await status(page, path)).toBe(200);
-    return;
-  }
-  await expect(page.locator(`${JOB_CANVAS} [data-job-page]`)).toBeVisible();
-  await expect(list(page)).toContainText(`No project shows ${MISSING}. Only you see this.`);
-  expect(await status(page, path)).toBe(404);
-  // Every phrase it offers is the advert's own.
-  const phrases = await list(page).locator("[data-match]").evaluateAll((l) => l.map((b) => (b.closest("label") ?? b.parentElement!.closest("div"))?.textContent ?? ""));
-  expect(phrases.length).toBeGreaterThan(0);
-  const said = await marks(page);
-  for (const phrase of said) expect(advert).toContain(phrase);
-  const { start, list: first } = opening(said.map((asks) => ({ asks })));
-  expect(start).toBe(OPENING);
-  await expect(page.locator(`${JOB_CANVAS} [data-advert]`)).toHaveText(`${OPENING} ${first.map((p) => p.asks).join(" and ")}.`);
-});
+for (const on of TILES_ON ? [true] : [false, true]) {
+  test(on ? "a new link with tiles on is off, matched, and opens where it is checked" : "a new link with tiles off is what it always was", async ({ page }) => {
+    if (!TILES_ON && on) await page.request.get("/dev/pages?set=tiles", { maxRedirects: 0 });
+    const f = await jobPage(nameOf(on ? "make" : "madeoff"), "exhbt2");
+    f.jobLinks = [];
+    const s = await seed(page, f);
+    await setKind(page, "page");
+    await signIn(page, s.username);
+    await waitReady(page);
+    await page.goto("/job-links/new");
+    await expect(page.locator("form[data-ready=true]")).toBeAttached();
+    await page.getByLabel("Company", { exact: true }).fill("Skerrow Energy");
+    await page.getByLabel("Role title", { exact: true }).fill("Demand forecaster");
+    const advert =
+      "Skerrow Energy is hiring a demand forecaster to join a team of six. You will use forecasting to plan how much power the network needs on each day of the winter. " +
+      "Machine learning helps where a simpler model falls short, and you will explain which one you chose. The team writes SQL every day. " +
+      "You will visit sites, listen to the engineers who run them, and turn what they say into a plan that the whole company can follow.";
+    await page.getByLabel("Job description", { exact: true }).fill(advert);
+    await page.getByRole("radio", { name: /^Clean/ }).check();
+    await page.getByRole("button", { name: "Pick my projects" }).click();
+    const path = `/p/${s.username}/skerrow-energy`;
+    if (!on) {
+      await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
+      await expect(page.locator("[data-pick-reason]").first()).toBeVisible();
+      await expect(list(page)).toHaveCount(0);
+      expect(await status(page, path)).toBe(200);
+      return;
+    }
+    await expect(page.locator(`${JOB_CANVAS} [data-job-page]`)).toBeVisible();
+    await expect(list(page)).toContainText(`No project shows ${MISSING}. Only you see this.`);
+    expect(await status(page, path)).toBe(404);
+    // Every phrase it offers is the advert's own.
+    const phrases = await list(page).locator("[data-match]").evaluateAll((l) => l.map((b) => (b.closest("label") ?? b.parentElement!.closest("div"))?.textContent ?? ""));
+    expect(phrases.length).toBeGreaterThan(0);
+    const said = await marks(page);
+    for (const phrase of said) expect(advert).toContain(phrase);
+    const { start, list: first } = opening(said.map((asks) => ({ asks })));
+    expect(start).toBe(OPENING);
+    await expect(page.locator(`${JOB_CANVAS} [data-advert]`)).toHaveText(`${OPENING} ${first.map((p) => p.asks).join(" and ")}.`);
+  });
+}
