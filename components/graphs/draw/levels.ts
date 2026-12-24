@@ -1,9 +1,10 @@
 import type { Fact } from "@/lib/graphs/recipe";
 import { BIG, cap, fronted, lighter, short } from "./kit";
 import { r1 } from "./marks";
-import { seg } from "./plane";
+import { seg, tickSize } from "./plane";
 import type { Graph, Line, Scene } from "./scene";
 import { match } from "./slice";
+import type { Both } from "./tells";
 import { wrap } from "./text";
 
 /** Which of the level lines the finding is: the marked number, or the stretch its note stands by. None when the note brings another number of its own. */
@@ -41,6 +42,7 @@ export function levels(
     every = [...new Set(X.filter((v): v is number => v !== null))].sort((a, b) => a - b),
     half = every.length > 1 ? 0.42 * Math.min(...every.slice(1).map((v, i) => v - every[i])) : 0;
   const done: {
+      v: number;
       text: string;
       name: string;
       /** What the write-up calls this stretch, where its scale doesn't say it. */ own: string;
@@ -72,6 +74,7 @@ export function levels(
       .filter(([p, q]) => q - p > 50)
       .map(([p, q]) => ({ ...all, x: Math.max(all.x, p), w: Math.min(all.x + all.w, q) - Math.max(all.x, p) }));
     done.push({
+      v: f.value,
       text: f.text,
       place:
         facts.length < 2
@@ -112,6 +115,27 @@ export function levels(
       for (const q of e) s.write("guides", q.lines, margin, q.y);
       return;
     }
+    // "4.6% more" with the second of two averages: the title's own number, where both it comes from are printed here.
+    const duos = several ? [] : done.flatMap((a, i) => done.slice(i + 1).map((b) => ({ a, b }))),
+      sums = g.worked(
+        g.r.y[0]!,
+        duos.map(
+          ({ a, b }): Both => ({
+            a: a.v,
+            b: b.v,
+            ta: a.text,
+            tb: b.text,
+            either: true,
+            ...(a.main === b.main ? {} : { hot: b.main ? ("b" as const) : ("a" as const) }),
+            ...(done.length > 2 ? { which: true } : {}),
+          }),
+        ),
+        done.map((q) => q.own),
+      ),
+      sumOf = (q: (typeof done)[number]): Line[] => {
+        const m = sums.find((k) => duos[k.pair]![k.at] === q);
+        return m ? [{ text: m.text, tone: "muted" }] : [];
+      };
     const roomy = all.w > 10 * s.room.marks,
       n = main >= 0 ? g.note() : null,
       words = n ? [n.text, n.chance].filter(Boolean).join(". ") : "";
@@ -131,27 +155,39 @@ export function levels(
         mid = q.pts[Math.floor(q.pts.length / 2)];
       if (!s.words) continue;
       // On the line where it is clear of every mark, or off the marks with a hairline to it.
-      const put = q.boxes.slice(0, -1).some((box) => {
-        const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1);
-        if (forms.some((lines) => s.along(layer, lines, own, box, { gap: 5, clean: true }))) return true;
-        const spots = own
-          .filter((_, i) => roomy || i % 2 === 0)
-          .map((p) => ({
-            p,
-            b: s.room.place(
-              forms.map((l) => s.size(l)),
-              { x: p[0], y: p[1], r: 2 },
-              box,
-              { near: 8, far: 200, line: true, clean: true, strict: "guides" },
-            ),
-          }))
-          .filter((k) => k.b);
-        if (!spots.length) return false;
-        // The hairline is short, upright where it can be, and passes between the marks where it can.
-        const far = (k: (typeof spots)[number]) => k.b!.long + 1.5 * Math.abs(k.b!.from[0] - k.p[0]) + 24 * s.room.met(...k.b!.from, ...k.b!.end),
-          best = spots.reduce((a, b) => (far(b) < far(a) ? b : a)).p;
-        return !!s.callout(layer, forms, { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: 200, strict: "guides" });
-      });
+      const sum = sumOf(q),
+        /* Over a short stretch it may be a size smaller, as the numbers along the scale are. */ full = sum.length
+          ? [s.tag, tickSize(s)].flatMap((size) => wide1.map((m) => [...base(m), ...sum.map((l) => ({ ...l, size })), ...more(m)]))
+          : [],
+        tryAt = (forms: Line[][]) =>
+          q.boxes.slice(0, -1).some((box) => {
+            const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1);
+            if (forms.some((lines) => s.along(layer, lines, own, box, { gap: 5, clean: true }))) return true;
+            const spots = own
+              .filter((_, i) => roomy || i % 2 === 0)
+              .map((p) => ({
+                p,
+                b: s.room.place(
+                  forms.map((l) => s.size(l)),
+                  { x: p[0], y: p[1], r: 2 },
+                  box,
+                  { near: 8, far: 200, line: true, clean: true, strict: "guides" },
+                ),
+              }))
+              .filter((k) => k.b);
+            if (!spots.length) return false;
+            // The hairline is short, upright where it can be, and passes between the marks where it can.
+            const far = (k: (typeof spots)[number]) => k.b!.long + 1.5 * Math.abs(k.b!.from[0] - k.p[0]) + 24 * s.room.met(...k.b!.from, ...k.b!.end),
+              best = spots.reduce((a, b) => (far(b) < far(a) ? b : a)).p;
+            return !!s.callout(layer, forms, { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: 200, strict: "guides" });
+          }),
+        told = !!full.length && tryAt(full),
+        put = told || tryAt(forms);
+      if (told) s.sums.push(sum[0]!.text);
+      else if (full.length && put && !s.last) {
+        s.want = 20;
+        s.asks++;
+      }
       if (!put && !s.last) {
         s.want = 20;
         s.asks++;

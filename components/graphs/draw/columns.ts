@@ -81,6 +81,8 @@ export function averaged(g: Graph): { graph: Graph; behind: Behind } | null {
     data,
   );
   graph.brief = g.brief;
+  graph.sums = g.sums;
+  graph.hopes = g.hopes;
   const X = g.val(r.x!),
     Y = g.val(yn),
     readings: Reading[] = [];

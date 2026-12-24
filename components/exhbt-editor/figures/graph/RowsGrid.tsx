@@ -38,7 +38,7 @@ export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe:
               <tr key={i}>
                 {cols.map((c) => (
                   <td key={c.name}>
-                    <Cell label={`Row ${i + 1}, ${name(c.name)}`} text={cellText(c, i)} number={!c.levels && c.type !== "date" && !!c.v} send={(t, first) => setCell(c.name, i, t, first)} />
+                    <Cell label={`Row ${i + 1}, ${name(c.name)}`} text={cellText(c, i)} number={!c.levels && c.type !== "date" && !!c.v} plain={!c.say} send={(t, first) => setCell(c.name, i, t, first)} />
                   </td>
                 ))}
                 <td>
@@ -73,11 +73,12 @@ export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe:
   );
 }
 
-function Cell({ label, text, number, send }: { label: string; text: string; number: boolean; send: (t: string, first: boolean) => string }) {
+/** `plain` is a column of bare numbers. One typed as "25:02" or "£1.2m" needs the letters and signs a phone's number keys leave out. */
+function Cell({ label, text, number, plain, send }: { label: string; text: string; number: boolean; plain: boolean; send: (t: string, first: boolean) => string }) {
   const { value, why, type, leave } = useTyped(text, (a, b) => a.trim() === b.trim(), send);
   return (
     <>
-      <input aria-label={label} inputMode={number ? "decimal" : undefined} className={`field ${number ? "font-mono" : ""}`} value={value} aria-invalid={why ? true : undefined} onChange={(e) => type(e.target.value)} onBlur={leave} />
+      <input aria-label={label} inputMode={number && plain ? "decimal" : undefined} className={`field ${number ? "font-mono" : ""}`} value={value} aria-invalid={why ? true : undefined} onChange={(e) => type(e.target.value)} onBlur={leave} />
       {why && (
         <span role="alert" className="mt-0.5 block text-xs text-error">
           {why}

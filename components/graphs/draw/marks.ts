@@ -32,6 +32,11 @@ export function shapePath(shape: Shape, pts: readonly (readonly [number, number]
 export const paintOf = (s: Shape): "dot" | "ring" | "block" | "line" | "fill" =>
   s === "disc" ? "dot" : s === "ring" ? "ring" : s === "square" ? "block" : s === "diamond" || s === "tri" || s === "tridown" ? "fill" : "line";
 
+/** How tall a mark stands, in its own radii, with the weight of its line. */
+export const tallOf = (s: Shape): number => (paintOf(s) === "line" ? 2.92 : paintOf(s) === "fill" ? 2.1 : 2);
+/** How much larger a light mark is drawn, at the most, where a dark one lies on it, so that both show. A stroke only grows longer. */
+export const behindOf = (s: Shape): number => (paintOf(s) === "line" ? 1.35 : 1.7);
+
 /**
  * Piles marks that would sit on top of each other. A mark never moves along its own scale: only
  * across it, by the least that clears its neighbours. Past `room` the pile is squeezed, never cut.
@@ -94,6 +99,9 @@ export function clump(at: readonly number[], d: number, room: number): number[] 
   }
   return off;
 }
+
+/** The most readings at one place that a reader counts one by one. None of so few is hidden under the bar of their average. */
+export const FEW = 14;
 
 /** Radius by how many marks there are: a few rows are easy to see and touch, thousands stay fine. */
 export function radius(n: number, dot: number, phone: boolean): number {

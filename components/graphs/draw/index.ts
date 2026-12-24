@@ -2,9 +2,9 @@ import type { Fact, PlotData, Recipe } from "@/lib/graphs/recipe";
 import { PLOT_LIMITS } from "@/lib/graphs/limits";
 import { fronted, noteWhole, saidTwice } from "./kit";
 import { stepsOf } from "./order";
-import { readLook, type Look } from "./look";
+import { marksOf, readLook, type Look, type Marks } from "./look";
 import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
-import { asYears, date, dateShow, esc, guess, number, plural, saysNumber, unit, type Measure } from "./text";
+import { asYears, date, dateShow, esc, guess, number, plural, READINGS, saysNumber, unit, type Measure } from "./text";
 import { averaged } from "./columns";
 import { run } from "./lines";
 import { plane } from "./plane";
@@ -41,6 +41,8 @@ export type Options = {
   id?: string;
   /** Leaves to the press what the page has no words left for: the counts beside a column of percentages, and a note that says only what the page has already. */
   brief?: boolean;
+  /** False leaves out the title's own share or change, "13% less" beside the number it is told of, where the page has no words left for it. */
+  sums?: boolean;
   /** The page will run `feel` on this figure. Until then its drawing keeps its own size, so the page hardly moves when it is redrawn to fit. */
   live?: boolean;
 };
@@ -122,6 +124,8 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
     const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall),
       G = new Graph(r, data, rowsOf(g));
     G.brief = !!o.brief;
+    G.sums = o.sums !== false && o.words !== false;
+    s.hopes = G.hopes;
     s.keys = keys;
     s.mute = !G.loud();
     // Nothing to draw. The checks stop this before it gets here; a page still shouldn't break on it.
@@ -152,7 +156,15 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
       k *= Math.min(1.5, Math.sqrt(s.h / (o.height * k)) * 1.04);
       s = at(0, true, width * k, o.height * k);
     }
-    return { svg: s.svg(o.upTo ?? "finding", speak(cut), { w: width, h: o.height }), width, height: o.height, hits: s.hits, said: s.said, more: [], scene: s };
+    return {
+      svg: s.svg(o.upTo ?? "finding", speak(cut, s.marked()), { w: width, h: o.height }),
+      width,
+      height: o.height,
+      hits: s.hits,
+      said: s.said,
+      more: [],
+      scene: s,
+    };
   }
   // A label with no clear place asks for headroom. If more of it doesn't help, the least that did is kept and the words go under the graph.
   const settle = (): Scene => {
@@ -173,9 +185,10 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
   if (o.height) s.h = o.height;
   // What changes how the picture is read stays in view. How the lines were made waits behind one press.
   const must =
-      /starts at|^The line across |^The (?:upright|dotted) line |^(?:Lines join|The line joins) |^(?:Small dots|Dots) are |logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall|Each tall) (?:tick|line)|^(?:Ticks are|The tick is) |^(?:The thick line|Thick lines) |^No |^The scale |^Each grid line |^Along the bottom, |^Press |have a (?:reading|figure) missing$/,
-    said = s.said.filter((t) => must.test(t)),
-    more = s.said.filter((t) => !must.test(t));
+      /starts at|^The line across |^The (?:upright|dotted) line |^(?:Lines join|The line joins) |logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall|Each tall) (?:tick|line)|^(?:Ticks are|The tick is) |^(?:The thick line|Thick lines) |^No |^The scale |^Each grid line |^Along the bottom, |^Press |have a (?:reading|figure) missing$/,
+    now = (t: string) => must.test(t) || READINGS.test(t),
+    said = s.said.filter(now),
+    more = s.said.filter((t) => !now(t));
   if (r.thin && r.thin.shown < r.thin.of) said.push(`Showing ${number(r.thin.shown)} of ${number(r.thin.of)}, chosen evenly`);
   for (const c of r.clamp ?? [])
     said.push(`${number(c.n)} ${c.n === 1 ? "value" : "values"} past ${number(c.at)} ${c.n === 1 ? "is" : "are"} drawn at the edge`);
@@ -188,7 +201,16 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
     }
   }
   said.push(...s.below.filter((t) => /[a-z]{3}/i.test(t)).map((t) => t.charAt(0).toUpperCase() + t.slice(1)));
-  return { svg: s.svg(o.upTo ?? "finding", speak(cut)), width, height: s.h, hits: s.hits, zoom: s.zoom, said, more: [...more, ...s.asides], scene: s };
+  return {
+    svg: s.svg(o.upTo ?? "finding", speak(cut, s.marked())),
+    width,
+    height: s.h,
+    hits: s.hits,
+    zoom: s.zoom,
+    said,
+    more: [...more, ...s.asides],
+    scene: s,
+  };
 }
 
 /** True when at least one row has a value in every column the drawing needs. */
@@ -203,11 +225,11 @@ function drawable(r: Recipe, d: PlotData): boolean {
 export const draw = (g: Checked, width: number, o: Options = {}): string => layout(g, width, o).svg;
 
 /** What a screen reader hears first. */
-export function speak(g: Checked): string {
+export function speak(g: Checked, marks?: Marks): string {
   const r = g.recipe,
     G = new Graph(r, rowsOf(g)),
     n = r.thin?.of ?? drawn(g),
-    said = counts(g, n, false, true);
+    said = counts(g, n, false, true, marks);
   const cells = r.form === "shares" && drawable(r, rowsOf(g)) ? shareCells(G) : [],
     groups = new Set(cells.map((c) => c.x)).size,
     xc = G.col(r.x);
@@ -237,8 +259,8 @@ export function drawn(g: Checked): number {
   for (let i = 0; i < d.rows; i++) if (cols.every((v) => v[i] !== null)) n++;
   return n;
 }
-/** What is counted and what a mark is: "54 swimmers in 3 age bands, one mark for each age band." The page prints it and a screen reader hears the same. */
-export function counts(g: Checked, n: number, short: boolean | "least" = false, always = false): string {
+/** What is counted and what each is drawn as: "54 swimmers in 3 age bands, one dot for each age band." The page prints it and a screen reader hears the same. */
+export function counts(g: Checked, n: number, short: boolean | "least" = false, always = false, marks: Marks = marksOf([])): string {
   const r = g.recipe;
   if (r.form === "few" || r.form === "shares" || !r.names.row) return "";
   const rows = (k: number) => (k === 1 ? r.names.row! : (r.names.rows ?? plural(r.names.row!, k))),
@@ -275,20 +297,22 @@ export function counts(g: Checked, n: number, short: boolean | "least" = false, 
           : r.small === "pair"
             ? `${many}, one line${one1}.`
             : r.small === "run" && r.y.length > 1
-              ? `${many}, two marks${one1}.`
-              : `${many}, one mark${one1}.`;
+              ? `${many}, ${marks.two}${one1}.`
+              : `${many}, one ${marks.one}${one1}.`;
     return t;
   }
-  // With no room for what a mark is, "300 seeds shown" still says what the number counts. Alone, "300 seeds" is a scrap. Where only some of the rows are drawn it isn't so, and another line says how many are.
+  // Where only some of the rows are drawn, nothing is drawn for each of them: another line says how many are.
+  const some = !!r.thin && r.thin.shown < r.thin.of;
+  // With no room for what a mark is, "300 seeds shown" still says what the number counts. Alone, "300 seeds" is a scrap.
   return short
     ? `${many}${short === "least" || r.holds || r.only || r.thin ? "" : " shown"}.`
     : r.form === "spreads"
       ? `${many}, all of them counted.`
-      : r.form === "calendar"
-        ? `${many}, one line each.`
-        : n > 2000
-          ? `${many}.`
-          : `${many}, ${r.form === "time" && !r.by && r.y.length > 1 ? "two marks" : "one mark"} each.`;
+      : some || n > 2000
+        ? `${many}.`
+        : r.form === "calendar"
+          ? `${many}, one line each.`
+          : `${many}, ${r.form === "time" && !r.by && r.y.length > 1 ? marks.two : `one ${marks.one}`} each.`;
 }
 /** Whether the count line of a small table says only what can be seen. Where rows were left out it is needed: it says how many are drawn. */
 export const spare = (g: Checked): boolean => {

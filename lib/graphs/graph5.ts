@@ -22,6 +22,7 @@ import { readAll, type Material } from "./read-all";
 import { PLOT_LIMITS, RecipeSchema } from "./recipe";
 import { against, runOf, testedOf, type Run } from "./runs";
 import { averaged } from "@/components/graphs/draw/columns";
+import { unargued } from "./trust";
 import { Graph } from "@/components/graphs/draw/scene";
 import { match } from "@/components/graphs/draw/slice";
 
@@ -483,10 +484,13 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
       g = o && stands(o.every, misses, "the file's view");
     if (o) misses.push(...o.misses);
     if (!o || !g) return own();
+    const quiet = unargued(g),
+      ask = (sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? sure.asks : undefined) ?? quiet.asks;
     return {
-      every: g,
+      every: quiet.g,
       show: "every",
-      questions: [...(sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? [sure.asks] : []), ...o.questions].slice(0, PLOT_LIMITS.questions),
+      questions: [...(ask ? [ask] : []), ...o.questions].slice(0, PLOT_LIMITS.questions),
+      ...(ask ? { first: ask } : {}),
       misses,
     };
   }
@@ -538,6 +542,11 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
           undefined,
         )
       : undefined;
+  // Our own doubt is asked about, and never printed under a title that claims the gap. A title of code's own isn't what they found.
+  const top = line ?? every,
+    quiet = top && unargued(top),
+    ours = rows?.recipe.origin === "code" ? undefined : quiet?.asks,
+    first = doubted ?? ours;
   // A name the files don't have, and the look says is a fair one: nobody needs to be asked.
   const fair = new Set(
       (look?.names ?? []).filter((n) => n.seen.answer === "true" || (n.seen.answer === "false" && !p!.rows.some((q) => q.name === n.name))).map((n) => n.name),
@@ -547,6 +556,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
       ...(r.ask?.numbers ?? []).map((w) => ({ at: where(w.row, w.at), q: wrongAsked(w) })),
       // Nothing bears the title out, so the page waits for the person's word.
       ...(doubted ? [{ at: "", q: doubted }] : []),
+      ...(ours ? [{ at: doubted ? "the gap" : "", q: ours }] : []),
       ...(b?.miss
         ? [
             {
@@ -577,22 +587,22 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
       .slice(0, PLOT_LIMITS.questions);
   if (line)
     return {
-      every: line,
+      every: quiet!.g,
       plain: flat!,
       show: "every",
       ...(b ? { behind: b } : {}),
       questions,
-      ...(doubted && questions.includes(doubted) ? { first: doubted } : {}),
+      ...(first && questions.includes(first) ? { first } : {}),
       ...(marked.length ? { marked: [...new Set(marked)] } : {}),
       misses,
     };
   return {
-    ...(every ? { every } : {}),
+    ...(quiet ? { every: quiet.g } : {}),
     ...(flat ? { plain: flat } : {}),
     show: every && ((d!.show === "every" && !untold && !lost) || !flat) ? "every" : "plain",
     ...(b ? { behind: b } : {}),
     questions,
-    ...(doubted && questions.includes(doubted) ? { first: doubted } : {}),
+    ...(first && questions.includes(first) ? { first } : {}),
     ...(marked.length ? { marked: [...new Set(marked)] } : {}),
     misses,
   };

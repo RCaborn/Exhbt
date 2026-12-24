@@ -1456,6 +1456,8 @@ function per(q: Said2, vals: Map<string, F | Said>): string | null {
   }
   return null;
 }
+/** The one fault that is our own doubt, and not something the rows or the write-up deny. */
+export const LOOSE = "claims a difference the scatter could make by itself";
 /** What a sentence claims, against what the marked fact shows. Returns the over-claim, or null. */
 /** pH runs the other way to its word: a lower number is more acid. Said of a column of pH, the word becomes the direction the numbers go. */
 const acid = (m: Settled, s: string, at: At): string => {
@@ -1607,7 +1609,7 @@ export function claim(m: Settled, said: string, at: At, facts: F[], saids: Said[
     // A difference inside the scatter may be stated with its number, since that is what the rows gave. It may not be claimed as a change, or as something done.
     const d = f.parts ? f : comparisons(m, at).filter((x) => x.kind === "diff" && x.table === f.table)[0],
       loose = f.parts ? !!f.unclear : f.kind !== "change" && !!d && unmoved(m, at!.v, f);
-    if (loose && !vals.size) return "claims a difference the scatter could make by itself";
+    if (loose && !vals.size) return LOOSE;
     if (loose && DOES.test(s.replace(/\{[^}]*\}/g, "{"))) return "says something did it, and the scatter could make the difference by itself";
   }
   return null;

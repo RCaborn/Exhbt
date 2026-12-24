@@ -78,6 +78,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
       measure,
       id,
       brief: root.hasAttribute("data-brief"),
+      sums: !root.hasAttribute("data-bare"),
       window: win,
       head: win && laid?.width === width ? laid.scene.head : undefined,
     });
@@ -362,7 +363,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   for (const [n, f] of go1) el.addEventListener(n, f as EventListener);
 
   el.setAttribute("role", "group");
-  el.setAttribute("aria-label", `${stop(typeset(fill(g.recipe.title, g.recipe)))} Arrow keys read each mark.`);
+  el.setAttribute("aria-label", `${stop(typeset(fill(g.recipe.title, g.recipe)))} Arrow keys read the graph point by point.`);
   el.replaceChildren(stage, over, tip, live);
   const watch = new ResizeObserver(draw);
   watch.observe(el);

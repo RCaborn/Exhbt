@@ -159,14 +159,16 @@ test("a changed cell changes the rows and the words that say it, and takes the y
     if (!y || y.levels || y.type === "date" || !y.v) continue;
     const said = r.facts.find((f) => f.kind === "value" && f.cols[0] === y.name && [r.title, r.note ?? ""].some((t) => t.includes(`{${f.id}}`)));
     const i = said ? rows.cols.reduce((at, c) => (at >= 0 ? at : c.levels?.length ? c.v!.findIndex((v) => v !== null && said.where?.includes(c.levels![v]!)) : at), -1) : y.v.findIndex((v) => v !== null);
-    const at = Math.max(0, i), was = cellText(y, at), n = Number(was), next = String(Number((n + (n >= 1 ? 1 : 0.1)).toFixed(3)));
+    const at = Math.max(0, i), was = cellText(y, at), next = was.replace(/\d+(?:\.\d+)?/, (q) => String(Number((Number(q) + (Number(q) >= 1 ? 1 : 0.1)).toFixed(3))));
     const e = withCell(r, rows, y.name, at, next);
     is(`${name}: the cell takes ${next}`, e.ok);
     if (!e.ok) continue;
     const m = withRows(s, e.recipe, e.rows);
     if (!m.ok) { no.push(`${name}: ${m.why}`); continue; }
     is(`${name}: the yes is gone`, !isSaid(m.section));
-    is(`${name}: the row has it`, Number(cellText(rowsOf(m.section.recipe)!.cols.find((c) => c.name === y.name), at)) === Number(next));
+    // A cell typed another way than its column prints, "25:02" or "<0.1", keeps the way it is typed.
+    const now = cellText(rowsOf(m.section.recipe)!.cols.find((c) => c.name === y.name), at);
+    is(`${name}: the row has it`, now === next || Number(now) === Number(next), `${now} for ${next}`);
     const kept = await saved(m.section, s);
     is(`${name}: a save keeps it`, JSON.stringify(kept.recipe) === JSON.stringify(m.section.recipe), "the server took it out");
     const back = withCell(m.section.recipe!, rowsOf(m.section.recipe)!, y.name, at, was), undone = back.ok && withRows(m.section, back.recipe, back.rows);

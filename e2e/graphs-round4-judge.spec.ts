@@ -30,7 +30,7 @@ test("what the round-four judges found, held for good", async () => {
       not: [/Measured/],
     },
     "after-itself": { title: "Most letters date from May 1912 on", has: [/4 of 7/, /from May 1912 on/], not: [/after the/] },
-    "wrong-noun": { title: "Swimmers aged 20 to 40 went furthest", has: [/54 members in 3 age bands, one mark for each age band/], not: [/3 swimmers/] },
+    "wrong-noun": { title: "Swimmers aged 20 to 40 went furthest", has: [/54 members in 3 age bands, one dot for each age band/], not: [/3 swimmers/] },
     "number-elsewhere": {
       title: "The pond was deepest at the fourth stake in March",
       has: [/, cm/, /\b71 cm\b/],

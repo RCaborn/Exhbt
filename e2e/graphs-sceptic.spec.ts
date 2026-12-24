@@ -165,7 +165,7 @@ test("fifty-six made-up projects: true titles are kept and false ones are refuse
       Y = c.find((q) => q.name === "Temperature (\u00b0C)")!,
       at = T.findIndex((t, i) => t! >= 19919 && Y.v![i]! / 10 ** (Y.dp ?? 0) === 32.1);
     is("a largest reading is in the close-up its number points into", at >= 0 && T[at]! >= w[0] && T[at]! <= w[1], JSON.stringify([w, T[at]]));
-    is("and the number is printed there", /32\.1/.test(P("d2").seen.split("one mark each")[1]!));
+    is("and the number is printed there", /32\.1/.test(P("d2").seen.split("one dot each")[1]!));
   }
   is(
     "counts in a title are the counts in the picture",

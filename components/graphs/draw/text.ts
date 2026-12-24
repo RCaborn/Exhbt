@@ -322,9 +322,17 @@ export function plural(w: string, n: number): string {
           ? w.replace(/person$/, "people")
           : `${w}s`;
 }
+/** "Small dots are", "Dots are" and "Small crosses and diamonds are": the start of the line that says which marks are readings and which their averages. */
+const KIND = "(?:dots|circles|crosses|diamonds|squares|triangles|strokes)",
+  SMALL = `(?:Small )?${KIND}(?:(?:, ${KIND})* and ${KIND})? are`;
+export const READINGS = new RegExp(`^${SMALL} `, "i"),
+  COUNTED_READINGS = new RegExp(`^${SMALL} the \\d`, "i"),
+  THEIR = new RegExp(`^(${SMALL} .+), (?:large ones|bars) their \\w+(?=\\.?$)`, "i");
 /** What the ticks and the tall lines are, each by what it marks and never by its colour, which is the theme's to choose: said under the graph where there is room, and one press away where there isn't. */
-export const TICKS =
-  /^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:Ticks are|The tick is) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) |(?:Small dots|Dots) are )/;
+export const TICKS = new RegExp(
+  `^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:Ticks are|The tick is) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) )|${READINGS.source}`,
+  "i",
+);
 /** What a full page gives up, in turn: which dots were kept, then where the scale starts, and what the marks mean last of all. */
 const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
 /** How many steps the lines under a graph can be cut by. */
@@ -341,7 +349,7 @@ export const fewer = (lines: readonly string[], few: number): string[] =>
             )
             .replace(/^The scale is logarithmic(?=\.?$)/, "Log scale")
             .replace(/^(Each grid line is) 10 times the one (?:above|below)(?=\.?$)/, "$1 \u00d710")
-            .replace(/^((?:Small dots|Dots) are .+), (?:large ones|bars) their \w+(?=\.?$)/, "$1")
+            .replace(THEIR, "$1")
             .replace(/^(The (?:upright )?scale starts at .+), not zero(?=\.?$)/, "$1")
         : t,
     )

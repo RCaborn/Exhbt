@@ -1,7 +1,7 @@
 import { fill, number } from "@/components/graphs/draw/text";
 import { cap, printed, type Laid, type Spot } from "./laid";
 import { afterNumber, measured, scaleOf, unitIn } from "./measure";
-import { book, normaliseUnit, squash } from "./num";
+import { between, book, normaliseUnit, squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
 import { PLOT_LIMITS, type Fact, type Stated } from "./recipe";
@@ -118,10 +118,7 @@ const LIMIT = /\b(?:limit|target|threshold|goal|standard|guideline|aim|design|le
   JOIN =
     /^\s*(?:in|from|over|between|by|to|at|since|during|after|as|when|on|and|but|while|off|before|for|or|across|within|if|with|than|until|through|throughout)\b/i;
 /** Days in each, for the time between two dates. */
-const STEP: Record<string, number> = book({ year: 365.25, month: 30.44, week: 7, day: 1 }),
-  year = (d: number) => new Date(d * 864e5).getUTCFullYear();
-/** From one date to another, in years as people count them, or in whole months, weeks or days. */
-export const between = (a: number, b: number, step: number): number => (step > 300 ? year(b) - year(a) : Math.round((b - a) / step));
+const STEP: Record<string, number> = book({ year: 365.25, month: 30.44, week: 7, day: 1 });
 
 type Worked = { a: Spot; b: Spot; kind: "diff" | "percent" | "ratio"; value: number; step: number };
 export class Slots {
@@ -152,7 +149,7 @@ export class Slots {
       cols = [col, ...(g.recipe.small === "run" ? [g.recipe.x!] : []), g.by].slice(0, 3),
       whole = p.rows[s.i]!.cells[1]?.v ?? 0,
       value = share ? (100 * c.v) / whole : c.v,
-      text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : printed(c, afterNumber(this.unit(s.j)));
+      text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : p.kind === "dates" ? c.text : printed(c, afterNumber(this.unit(s.j)));
     return this.add({ kind: share ? "share" : "value", cols, where, value, text, ...(say && say !== text ? { say } : {}), ...(share ? { of: whole } : {}) });
   }
   /** The fact for the average of a whole column, as the table prints it. */

@@ -1,5 +1,6 @@
 import { BIG, ends, fitRows, keyed, upright } from "./kit";
 import { paintOf, r1 } from "./marks";
+import { marksOf } from "./look";
 import { inTitle } from "./order";
 import { footAxis, seg, tickSize } from "./plane";
 import { logTicks, median, nice, scale, ticks } from "./scale";
@@ -307,7 +308,8 @@ export function spreads(s: Scene, g: Graph) {
   let ry = foot + 10;
   const thin = (v: number[]) => {
     const cap = !s.words ? 220 : [s.look.soft, s.look.strong].some((k) => ["line", "fill"].includes(paintOf(k))) ? 150 : 400;
-    if (v.length > cap) s.said[0] = `${sets.every((q) => q.v.length > cap) ? "Each set shows" : "Sets show up to"} ${number(cap)} dots, chosen evenly`;
+    if (v.length > cap)
+      s.said[0] = `${sets.every((q) => q.v.length > cap) ? "Each set shows" : "Sets show up to"} ${number(cap)} ${marksOf(sets.map((_, j) => s.look[shade(j)])).all}, chosen evenly`;
     return v.length <= cap ? v : v.filter((_, i) => Math.floor((i * cap) / v.length) !== Math.floor(((i - 1) * cap) / v.length));
   };
   sets.forEach((q, k) => {

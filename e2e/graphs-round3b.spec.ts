@@ -234,7 +234,7 @@ test("the glass, clear places for words, a title that says nothing changed, and 
       all.length > 0 &&
         all.every((q) => !/^(?:Status|Outcome): /.test(q.recipe.title)) &&
         all.every((q) => speak(q).endsWith(" Paper 24 of 40, Online 32 of 40.")),
-      all.map(speak).join(" | "),
+      all.map((q) => speak(q)).join(" | "),
     );
   }
 });

@@ -47,6 +47,7 @@ import { plusMinus } from "./called";
 import { allBut, aside, farRow } from "./apart";
 import { giver, notItsName, testsAnother, withoutIt, undrawn } from "./whose";
 import { bothSides, outOfSight, sidesOf } from "./sides";
+import { believable } from "./trust";
 
 /**
  * The model's answer, checked in the order recipe.ts lists. Each check passes, repairs, or hands
@@ -1601,16 +1602,31 @@ function simpleFrom(m: Settled, v: View): Graph | null {
   return s.length > 1 ? few(m, s.slice(0, 6)) : null;
 }
 /** The words print a gap, or both ends of one, that the scatter could make by itself. */
-function looseGap(m: Settled, words: string, mark?: F): boolean {
+function looseGap(m: Settled, words: string, mark?: F, tested = ""): boolean {
   const used = [...new Set(slotsOf(words))].map((id) => m.facts.find((f) => f.id === id)).filter((f): f is F => !!f),
     all = mark ? [...used, mark] : used;
-  if (all.some((f) => f.parts && f.unclear)) return true;
+  // Said only where the sum can be trusted, by the rows the two averages were worked out from.
+  const sound = (f: F) => {
+    const t = tableOf(m, f.table);
+    return (
+      !t ||
+      believable(
+        t,
+        f.parts!.map((p) => rowsIn(t, { y: [p.cols[0]!], only: p.conds })),
+        { y: f.cols, by: [...f.conds.map((q) => q.col), ...(f.over ? [f.over] : [])] },
+        m.sentences,
+        tested,
+      )
+    );
+  };
+  if (all.some((f) => f.parts && f.unclear && sound(f))) return true;
   return m.facts.some(
     (d) =>
       d.unclear &&
       d.parts &&
       d.kind === "diff" &&
-      d.parts.every((p) => used.some((f) => f === p || (f.table === p.table && f.kind === p.kind && f.cols[0] === p.cols[0] && f.where === p.where))),
+      d.parts.every((p) => used.some((f) => f === p || (f.table === p.table && f.kind === p.kind && f.cols[0] === p.cols[0] && f.where === p.where))) &&
+      sound(d),
   );
 }
 function done(m: Settled, g: Graph, misses: Miss[], questions: string[], unsure = false, mark?: F): Outcome {
@@ -1631,7 +1647,7 @@ function done(m: Settled, g: Graph, misses: Miss[], questions: string[], unsure 
     if (pm && !g.recipe.notes?.includes(pm)) g.recipe.notes = [...(g.recipe.notes ?? []), pm];
   }
   const seen = `${g.recipe.title} ${g.recipe.note ?? ""}`;
-  if (g.recipe.form !== "nothing" && looseGap(m, seen, mark ?? m.facts.find((f) => f.id === g.recipe.mark))) g.recipe.unclear = true;
+  if (g.recipe.form !== "nothing" && looseGap(m, seen, mark ?? m.facts.find((f) => f.id === g.recipe.mark), g.recipe.tested)) g.recipe.unclear = true;
   readable(
     g.recipe,
     m.tables.find((t) => t.id === g.recipe.table),

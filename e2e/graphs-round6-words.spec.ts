@@ -1502,7 +1502,7 @@ test("round6-words", async () => {
     const LONG_T = "Beans grew tallest in sharp sand and shortest in garden clay";
     // One title and a test line that grows by a word at a time: each length asks for another form of the count.
     const WAY = "One greenhouse for four weeks, every pot watered by hand, and five soils in all of it".split(" "),
-      SAYS = /^150 pots(, one mark each| shown|)\.$/,
+      SAYS = /^150 pots(, one dot each| shown|)\.$/,
       seen: Record<string, number> = {},
       wrong: string[] = [];
     for (const t of [LONG_T, "Beans in sharp sand grew tallest"])
@@ -1518,7 +1518,7 @@ test("round6-words", async () => {
         }
       }
     is("how many there are, as fully as forty words allow", !wrong.length, wrong);
-    is("with room, what a mark is; with less, how many are shown", (seen[", one mark each"] ?? 0) > 4 && (seen[" shown"] ?? 0) > 0, seen);
+    is("with room, what a mark is; with less, how many are shown", (seen[", one dot each"] ?? 0) > 4 && (seen[" shown"] ?? 0) > 0, seen);
     const twice = await many(150, "Beans in sharp sand grew tallest", "150 pots in one greenhouse for four weeks");
     is(
       "the count isn't said twice where the line under the graph opens with it",

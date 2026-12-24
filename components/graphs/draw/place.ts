@@ -63,7 +63,7 @@ const off = (x: number, y: number, [x1, y1, x2, y2]: readonly [number, number, n
 /** Up to this many marks can be told apart, so no joining line should run over one that isn't its own. */
 export const EACH = 120;
 /** Up to this many are known one by one, so a box can be held against each of them. Beyond it the grid has to do. */
-const KNOWN = 1200;
+export const KNOWN = 1200;
 /** What a place close to a mark costs over one with air all round it: it is only taken when there is no such place. */
 export const CLOSE = 45;
 /** Within this much of the end of a level line, words at its height look like its name. */
@@ -129,8 +129,8 @@ export class Room {
       : !this.under({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 });
   }
   /** Whether words in a box would lie over a mark, to the pixel, while there are few enough marks to tell apart. */
-  over(b: Box): boolean {
-    return this.each.length <= EACH && this.each.some(([x, y]) => x > b.x - 2 && x < b.x + b.w + 2 && y > b.y && y < b.y + b.h);
+  over(b: Box, most = EACH): boolean {
+    return this.each.length <= most && this.each.some(([x, y]) => x > b.x - 2 && x < b.x + b.w + 2 && y > b.y && y < b.y + b.h);
   }
   /** How far words run on towards a level line that starts or ends beside them at their own height, where they would read as that line's name. Nought for none. */
   beside(b: Box, flat: readonly Held[] = this.held): number {

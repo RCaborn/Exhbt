@@ -422,7 +422,7 @@ export function plane(s: Scene, g: Graph) {
       "strong",
       told.map((q) => q.p),
       bold,
-      { halo: true },
+      { halo: true, mean: true },
     );
     for (const q of told)
       s.callout("finding", [[{ text: q.t, size: s.phone ? 19 : 22, weight: "f" }]], { x: q.p[0], y: q.p[1], r: bold + 2 }, plot, {

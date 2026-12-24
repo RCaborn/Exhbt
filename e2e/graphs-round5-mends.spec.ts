@@ -103,7 +103,7 @@ test("the first judges' mends, held for good", async () => {
       rowIs: "space",
       strong: ["Cellar"],
     });
-    is("rows with names in words need no count", !/one mark/.test(words(rooms)), words(rooms));
+    is("rows with names in words need no count", !/one (?:dot|mark)/.test(words(rooms)), words(rooms));
     const codes = small({
       kind: "dots",
       measure: "Damp, %",
@@ -118,7 +118,7 @@ test("the first judges' mends, held for good", async () => {
       rowIs: "cellar",
       strong: ["K5"],
     });
-    is("rows with codes for names say what one is", /5 cellars, one mark each/.test(words(codes)), words(codes));
+    is("rows with codes for names say what one is", /5 cellars, one dot each/.test(words(codes)), words(codes));
     const all = Object.values(deep()),
       many = all.filter((g) => Number(/^\d+/.exec(g.recipe.holds ?? "")?.[0] ?? NaN) < drawn(g));
     for (const g of many)

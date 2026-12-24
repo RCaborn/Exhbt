@@ -6,6 +6,7 @@ import { slicer } from "@/components/graphs/numbers";
 import type { SectionOf } from "@/lib/exhbt/blocks";
 import { askOf, checkGraph, recipeKept } from "@/lib/graph-check";
 import { looseNumbers } from "@/lib/graph-words";
+import { readCell, wantsCell } from "@/lib/graph-cells";
 import { rowsFileOf } from "@/lib/graph-recipe";
 import { markOf } from "@/lib/graph-twin";
 import { recounted } from "@/lib/graphs/recount";
@@ -244,7 +245,7 @@ export const renamed = (r: Recipe, col: string, name: string): Recipe => ({ ...r
 
 /* ---------------- The rows ---------------- */
 
-/** A cell as the person reads and types it: a number with its decimals, a group's name, a day. "" for a gap. */
+/** A cell as the person reads and types it: a number with its decimals or the way they wrote it ("25:02"), a group's name, a day. "" for a gap. */
 export function cellText(c: PlotColumn | undefined, i: number): string {
   if (!c) return "";
   if (!c.v) return c.text?.[i] ?? "";
@@ -252,13 +253,16 @@ export function cellText(c: PlotColumn | undefined, i: number): string {
   if (v === null || v === undefined) return "";
   if (c.levels) return c.levels[v] ?? "";
   if (c.type === "date") return new Date(v * 864e5).toISOString().slice(0, v % 1 ? 16 : 10).replace("T", " ");
-  return (v / 10 ** (c.dp ?? 0)).toFixed(c.dp ?? 0);
+  return c.say?.[i]?.trim() || (v / 10 ** (c.dp ?? 0)).toFixed(c.dp ?? 0);
 }
 /** A typed number, or null when it isn't one. */
 export function typedNumber(t: string): number | null {
   const s = t.trim().replace(/\u2212/g, "-").replace(/,(?=\d{3}(?:\D|$))/g, "").replace(/^([-+]?)[£$€]/, "$1").replace(/\s*%$/, "");
   return /^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : null;
 }
+
+/** A kept value is a whole number, except where the decimals drawn can't hold it: 8:49 is 8.8167 minutes. */
+const whole = (x: number): number => (Math.abs(Math.round(x) - x) < 1e-6 * Math.max(1, Math.abs(x)) ? Math.round(x) : Number(x.toPrecision(12)));
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** The recipe with one name changed wherever it points at a row by it. */
@@ -292,16 +296,16 @@ export function withCell(r: Recipe, rows: PlotData, col: string, i: number, text
     if (alone || k === old) return { ok: true, recipe: pointed(r, col, c.levels[old!]!, t), rows: put({ ...c, levels: swapAt(c.levels, old!, t) }) };
     return { ok: true, recipe: r, rows: tidy(put({ ...c, levels: [...c.levels, t], v: swapAt(c.v, i, c.levels.length), at: undefined })) };
   }
-  const say = c.say ? { say: swapAt(c.say, i, "") } : {};
   if (c.type === "date") {
+    const say = c.say ? { say: swapAt(c.say, i, "") } : {};
     const day = /^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?$/.test(t) ? Date.parse(`${t.replace(" ", "T")}${t.length > 10 ? ":00Z" : ""}`) / 864e5 : NaN;
     return Number.isFinite(day) ? { ok: true, recipe: r, rows: put({ ...c, v: swapAt(c.v, i, day), ...say }) } : { ok: false, why: "Type a date as 2026-03-31." };
   }
-  const n = typedNumber(t);
-  if (n === null) return { ok: false, why: "Type a number." };
-  const dp = Math.min(10, Math.max(c.dp ?? 0, /\.(\d+)/.exec(t)?.[1]!.length ?? 0)), up = 10 ** (dp - (c.dp ?? 0));
-  const v = swapAt(c.v.map((q) => (q === null ? null : Math.round(q * up))), i, Math.round(n * 10 ** dp));
-  return v.some((q) => q !== null && !Number.isSafeInteger(q)) ? { ok: false, why: "That number is too large." } : { ok: true, recipe: r, rows: put({ ...c, dp, v, ...say }) };
+  const got = readCell(c, i, t, typedNumber(t));
+  if (!got) return { ok: false, why: wantsCell(c) };
+  const dp = got.say ? (c.dp ?? 0) : Math.min(10, Math.max(c.dp ?? 0, /\.(\d+)/.exec(t)?.[1]!.length ?? 0)), up = 10 ** (dp - (c.dp ?? 0));
+  const v = swapAt(c.v.map((q) => (q === null ? null : whole(q * up))), i, whole(got.n * 10 ** dp));
+  return v.some((q) => q !== null && Math.abs(q) > Number.MAX_SAFE_INTEGER) ? { ok: false, why: "That number is too large." } : { ok: true, recipe: r, rows: put({ ...c, dp, v, ...(c.say ? { say: swapAt(c.say, i, got.say ?? "") } : {}) }) };
 }
 /** Names no row has are let go, unless they stand at places of their own along the axis. */
 function tidy(d: PlotData): PlotData {
