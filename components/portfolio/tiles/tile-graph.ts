@@ -153,7 +153,7 @@ function seen(svg: string, w: number, h: number, strips: boolean): string {
   const [width, height] = /viewBox="\S+ \S+ ([\d.]+) ([\d.]+)"/.exec(svg)!.slice(1).map(Number) as [number, number];
   const px = Math.min(w / width, h / height);
   // Every mark is written as where it starts and then its shape, so the first one of a kind tells the size of them all.
-  const across = new Map([...svg.matchAll(SHAPES)].map((m) => [m[2]!, Math.max(...(/^M\S+ [\d.-]+([hvl][^M]*)/.exec(m[4]!)?.[1]!.match(/[\d.]+/g) ?? ["0"]).map(Number))]));
+  const across = new Map([...svg.matchAll(SHAPES)].map((m) => [m[2]!, Math.max(...(/^M\S+ [\d.-]+([hvl][^M]*)/.exec(m[4]!)?.[1]!.match(/\d*\.?\d+/g) ?? ["0"]).map(Number))]));
   const marks = [...svg.matchAll(USE)].filter((m) => !m[2]!.includes("gx-under"));
   const grow = SEEN / (Math.min(...marks.map((m) => across.get(m[1]!)! + Number(m[3]))) * px);
   if (!(grow > 1)) return svg;
