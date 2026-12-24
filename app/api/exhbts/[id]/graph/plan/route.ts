@@ -4,8 +4,8 @@ import { askForGraph, type GraphMessage } from "@/lib/ai/graph-plan";
 import { recordAIFailure } from "@/lib/ai-failures";
 import { getCurrentUser } from "@/lib/auth";
 import { keepGraphQuestion } from "@/lib/draft-tools";
-import { leaveGraphPlace, placeGone, takeGraphPlace } from "@/lib/graph-planning";
-import { ASK_CHARS, fitLook, fitPaper, GRAPH_STEPS, tidied, type GraphAnswered, type GraphRefusal, type GraphStep } from "@/lib/graph-wire";
+import { leaveGraphPlace, logGraphCall, placeGone, takeGraphPlace } from "@/lib/graph-planning";
+import { ANSWER_CHARS, ASK_CHARS, fitLook, fitPaper, GRAPH_STEPS, tidied, type GraphAnswered, type GraphRefusal } from "@/lib/graph-wire";
 import { PlanSchema } from "@/lib/graphs/plan";
 import { graphsHere } from "@/lib/pages-here-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -23,7 +23,7 @@ import { getStore } from "@/lib/store";
  */
 
 /** Characters of the body: the longest paper there is, an answer and room for the escapes. */
-const MOST = 160_000;
+const MOST = 100_000;
 const Body = z.object({ step: z.enum(GRAPH_STEPS), paper: z.string().optional(), look: z.string().optional(), answer: z.unknown().optional(), ask: z.string().max(ASK_CHARS).optional() });
 const Kept = z.object({ question: z.string().trim().min(1).max(300) });
 
@@ -62,10 +62,9 @@ function messageOf(raw: unknown): GraphMessage | null {
   if (!material) return null;
   if (step !== "again" || (answer === undefined && ask === undefined)) return { step, material };
   const first = PlanSchema.safeParse(answer);
-  return first.success && ask?.trim() ? { step, material, before: { answer: tidied(JSON.stringify(first.data)), ask: tidied(ask) } } : null;
+  const answered = first.success ? JSON.stringify(first.data) : "";
+  return answered && answered.length <= ANSWER_CHARS && ask?.trim() ? { step, material, before: { answer: tidied(answered), ask: tidied(ask) } } : null;
 }
-
-const LOGGED: Record<GraphStep, "graph_plan" | "graph_again" | "graph_look"> = { plan: "graph_plan", again: "graph_again", look: "graph_look" };
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await owner(params);
@@ -84,21 +83,24 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       return fail("ai");
     }
     const gone = await placeGone(me.userId, place);
-    // A cost that couldn't be written down is no reason to throw away the answer it paid for.
-    await getStore()
-      .logAICall({ userId: gone ? null : me.userId, step: LOGGED[message.step], model: result.model, inputTokens: result.inputTokens, outputTokens: result.outputTokens, costUsd: result.costUsd })
-      .catch((e) => console.error("graph call not logged", message.step, result.inputTokens, result.outputTokens, (e as Error).message));
+    await logGraphCall(gone ? null : me.userId, message.step, result);
     return gone ? fail("session") : NextResponse.json({ answer: result.value } satisfies GraphAnswered);
   } finally {
     await leaveGraphPlace(me.userId, place);
   }
 }
 
-/** Keeps the one question to ask when nothing could be drawn, with the AI's version of the project: `{ question }`. */
+/** Keeps the one question to ask when nothing could be drawn, with the AI's version of the project: `{ question }`. Once for each draft, after its plan. */
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await owner(params);
   if (me instanceof NextResponse) return me;
   const body = Kept.safeParse(await bodyOf(req));
   if (!body.success) return fail("input");
-  return NextResponse.json({ kept: await keepGraphQuestion(me.userId, me.id, body.data.question) });
+  const place = await takeGraphPlace(me.userId, me.id, "question");
+  if (typeof place === "string") return fail(place);
+  try {
+    return NextResponse.json({ kept: await keepGraphQuestion(me.userId, me.id, body.data.question) });
+  } finally {
+    await leaveGraphPlace(me.userId, place);
+  }
 }

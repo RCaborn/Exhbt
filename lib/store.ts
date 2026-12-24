@@ -9,7 +9,7 @@ import { fileIdsIn, looksLikeFileId, rowsFilesIn, withoutFiles } from "./exhbt/d
 import { thingsLeft } from "./exhbt/numbers";
 import { devBlobs } from "./files";
 import { checkGraphs, protectGraphs } from "./graph-check";
-import { withoutRecipe } from "./graph-recipe";
+import { plainLeft } from "./graph-recipe";
 import type { PlotData } from "./graphs/recipe";
 import { graphsOn } from "./graphs-switch";
 import type { Plan } from "./entitlements";
@@ -301,7 +301,7 @@ export type EventName =
   // One draft at a time for each person (takeDraftPlace, lib/drafting.ts): logged before the AI is asked, given back at
   // the end. One left behind belongs to a request that was cut off. props: claim.
   | "exhbt_draft_running"
-  // A graph for a draft (decision 0046, lib/graph-planning.ts): one of these for each of its three calls, with ipHash, the draft and
+  // A graph for a draft (decision 0046, lib/graph-planning.ts): one of these for each of its three calls, with turn, the draft and
   // the step it is spent on; and a row held while a call runs, as a draft holds one. Never anything of what was sent.
   | "graph_asked"
   | "graph_running"
@@ -868,9 +868,9 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
  * The keys in an event's props that point back to a person or to something of theirs (audit Z4): an IP hash (or the
  * user id or `roadmap:<id>` kept in its place), an exhbt, a file, a roadmap, a Stripe subscription (the plan
  * confirmation's events: plan_confirmation_emailed and plan_confirmation_failed) and a start's buildId, which the
- * person's browser keeps too. Deleting an account takes them out of its events, which stay for the counts with no user.
+ * person's browser keeps too, and a graph's turn (its project and draft, lib/graph-planning.ts). Deleting an account takes them out of its events, which stay for the counts with no user.
  */
-const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "buildId"] as const;
+const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "buildId", "turn"] as const;
 
 type EventRow = { id: number; name: string; props: Record<string, unknown> | null; created_at: string };
 
@@ -2355,8 +2355,11 @@ const publishable = (stored: ExhbtDoc): boolean => {
 
 const ROWS_NAME = "graph-rows.json";
 const ROWS_MIME = "application/json";
-/** How many rows files a project keeps that neither copy uses, so an undo in the editor still finds them. */
-const ROWS_SPARE = 3;
+/**
+ * How many rows files a project keeps that neither copy uses. Two long graphs with their pairs make four before the
+ * project is saved with them, and an undo in the editor may want four more.
+ */
+const ROWS_SPARE = 8;
 
 /** A long graph's rows, written by the app itself. No upload can pass for one: JSON isn't a type anyone can upload (storedType in lib/uploads.ts). */
 export const isGraphRowsFile = (f: StoredFile) => f.kind === "evidence" && f.mime === ROWS_MIME && f.path.endsWith(`/${ROWS_NAME}`);
@@ -2386,7 +2389,7 @@ const justProtected = (before: ExhbtDoc, after: ExhbtDoc) => after.sections.some
 const readsFirst = (doc: ExhbtDoc) => holdsRecipe(doc) || holdsProtected(doc);
 /** With the switch off for this person (NewGraphs), no recipe gets into a project that has none. One that has them can go on being edited. */
 const mayHoldRecipes = (doc: ExhbtDoc, opts: NewGraphs | undefined, ...stored: (ExhbtDoc | null)[]): ExhbtDoc =>
-  !holdsRecipe(doc) || opts?.graphs || graphsOn() || stored.some(holdsRecipe) ? doc : { ...doc, sections: doc.sections.map((s) => (s.kind === "graph" ? withoutRecipe(s) : s)) };
+  !holdsRecipe(doc) || opts?.graphs || graphsOn() || stored.some(holdsRecipe) ? doc : { ...doc, sections: doc.sections.map((s) => (s.kind === "graph" ? plainLeft(s) : s)) };
 
 const EXHBT_COLS = "id, user_id, blocks, published_blocks, status, public_slug, position, confirmed_at, published_at, updated_at, created_at, team_of, hidden_on_portfolio";
 type ExhbtRow = {

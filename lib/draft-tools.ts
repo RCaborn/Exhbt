@@ -53,13 +53,13 @@ async function getObject(file: StoredFile): Promise<string | null> {
  */
 export const isDraftHelperFile = (f: StoredFile) => isGraphRowsFile(f) || (f.kind === "source" && (nameOf(f) === SOURCE_NAME || nameOf(f) === AI_NAME));
 
-async function find(userId: string, exhbtId: string, name: string): Promise<StoredFile | undefined> {
-  return (await getStore().listFiles(userId, exhbtId)).find((f) => f.kind === "source" && nameOf(f) === name);
-}
+const every = async (userId: string, exhbtId: string, name: string): Promise<StoredFile[]> =>
+  (await getStore().listFiles(userId, exhbtId)).filter((f) => f.kind === "source" && nameOf(f) === name);
+const find = async (userId: string, exhbtId: string, name: string): Promise<StoredFile | undefined> => (await every(userId, exhbtId, name))[0];
 
 /** Writes (or replaces) one of the exhbt's private draft files. Replacing makes a new record, so sizes stay true. */
 async function write(userId: string, exhbtId: string, name: string, mime: string, body: string): Promise<void> {
-  const old = await find(userId, exhbtId, name);
+  const old = await every(userId, exhbtId, name);
   const bytes = bytesOf(body);
   const id = crypto.randomUUID();
   const file: StoredFile = { id, userId, bucket: "sources", path: `${userId}/${id}/${name}`, mime, bytes: bytes.length, kind: "source" };
@@ -70,7 +70,7 @@ async function write(userId: string, exhbtId: string, name: string, mime: string
     await getStore().deleteFile(id, userId);
     throw e;
   }
-  if (old) await deleteFile(userId, old.id);
+  for (const f of old) await deleteFile(userId, f.id);
 }
 
 export async function saveDraftSource(userId: string, exhbtId: string, text: string): Promise<void> {

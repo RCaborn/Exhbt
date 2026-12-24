@@ -25,7 +25,9 @@ function jsonb(v: unknown): unknown {
   return Object.fromEntries(keys.map((k) => [k, jsonb((v as Row)[k])]));
 }
 
+let events = 0;
 const DEFAULTS: Record<string, () => Row> = {
+  events: () => ({ id: ++events }),
   exhbts: () => ({ id: crypto.randomUUID(), status: "draft", public_slug: null, published_blocks: null, confirmed_at: null, published_at: null, updated_at: new Date().toISOString(), team_of: null, hidden_on_portfolio: false }),
   curated_links: () => ({ id: crypto.randomUUID(), status: "live", view_count: 0 }),
 };
@@ -43,8 +45,14 @@ class Query {
   upsert(v: Row) { return this.insert(v); }
   update(v: Row) { this.verb = "update"; this.values = v; return this; }
   delete() { this.verb = "delete"; return this; }
-  eq(c: string, v: unknown) { this.tests.push((r) => r[c] === v); return this; }
+  eq(c: string, v: unknown) {
+    // `props->>key` is one of a jsonb column's own fields, as text.
+    const [col = "", key] = c.split("->>");
+    this.tests.push((r) => (key === undefined ? r[c] === v : String((r[col] as Row | null)?.[key]) === v));
+    return this;
+  }
   is(c: string, v: unknown) { this.tests.push((r) => (r[c] ?? null) === v); return this; }
+  gte(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) >= v); return this; }
   gt(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) > v); return this; }
   in(c: string, vs: unknown[]) { this.tests.push((r) => vs.includes(r[c])); return this; }
   order(col: string, o?: { ascending?: boolean }) { this.by ??= { col, up: o?.ascending !== false }; return this; }

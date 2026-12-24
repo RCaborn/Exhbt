@@ -13,6 +13,7 @@
     font-size: 1rem;
   }
   .xe-graph-look {
+    position: relative;
     padding: 1.25rem;
     border: 1px solid var(--color-line);
     border-radius: 12px;
@@ -22,6 +23,19 @@
     display: grid;
     gap: 0.75rem;
     justify-items: start;
+  }
+  /* A line under a word that couldn't be matched to their files. */
+  .xe-graph-doubts i {
+    position: absolute;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--color-error);
+    pointer-events: none;
+  }
+  .xe-graph-doubts p {
+    margin-top: 1rem;
+    font-size: 0.9375rem;
+    line-height: 1.45;
   }
   .xe-graph-ask {
     font-weight: 600;
@@ -183,10 +197,26 @@
   .xe-graph-part > * {
     min-width: 0;
   }
+  /* Always in reach at the foot of the sheet, whatever is open above it. */
   .xe-graph-end {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
     gap: 0.5rem;
+    margin: 0 -1.25rem -1.25rem;
+    padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface);
+  }
+  .xe-graph-end .xe-graph-done {
+    margin-right: auto;
+  }
+  .xe-sheet:has(.xe-graph-end) {
+    scroll-padding-bottom: 5.5rem;
   }
 
   /* ---------- Words with chips in them: the textarea lies over the same words, drawn for the chips alone ---------- */

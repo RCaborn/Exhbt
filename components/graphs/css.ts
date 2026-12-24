@@ -7,11 +7,14 @@ const onPaper = (["--g-ground", "--g-ink", "--g-muted", "--g-faint", "--g-grid"]
 /**
  * The kit's stylesheet and what the page adds: the numbers button and its table, the small print each width needs, a
  * darker pair of shades on paper and for a reader who asks for more contrast, and on paper a white ground for a dark look
- * and how the data was read as one small paragraph. The drawings at the end of a story's line keep their own widths (LINE_SIZES
+ * and how the data was read as one small paragraph. Beside "What I found" a graph would be drawn at a phone's size, so there
+ * it takes the whole column, in every look. The title has the theme's own spacing, and a face with one weight is never thickened. The drawings at the end of a story's line keep their own widths (LINE_SIZES
  * in drawn.ts), because the line meets them at a point worked out for that size.
  */
 export const CSS = `${GRAPH_CSS}
-.graph{position:relative;min-width:0}
+.graph{position:relative;min-width:0;font-synthesis-weight:none}
+.graph .gx-title{letter-spacing:var(--pf-tracking,-.03em)}
+@media screen{[data-found]:has(.graph){grid-template-columns:minmax(0,1fr)}}
 .graph-see{display:block;min-height:44px;margin:6px 0 -8px;padding:0;border:0;background:none;color:var(--g-muted);font:500 14px/1.4 var(--pf-font-body,Inter,system-ui,sans-serif);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer;visibility:hidden}
 .graph [data-ready] .graph-see{visibility:visible}
 .graph-see:focus-visible{outline:2px solid var(--g-focus);outline-offset:3px}
@@ -20,7 +23,9 @@ export const CSS = `${GRAPH_CSS}
 .graph .gx-sr caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .graph .gx-sr th[scope=row]{min-width:9em}
 .graph .gx-sr :is(th,td){padding:8px 16px 8px 0;border-bottom:1px solid var(--g-grid);text-align:left;vertical-align:top;font-weight:400}
-.graph .gx-sr thead th{color:var(--g-muted)}
+.graph .gx-sr :is(thead,[data-head]) th{color:var(--g-muted)}
+.graph .gx-sr [data-head] th{padding-top:24px}
+.graph .gx-more summary{min-height:44px;align-content:center}
 .graph .gx-sr :focus-visible{outline:2px solid var(--g-focus)}
 .gx-jumps[data-held]{visibility:hidden}
 .gx-foot [data-size=phone],.gx-foot [data-size=mid]{display:none}

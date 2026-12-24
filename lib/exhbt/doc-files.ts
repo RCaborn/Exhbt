@@ -1,5 +1,5 @@
 import type { ExhbtDoc } from "./blocks";
-import { recipesIn, rowsFileOf, withoutOther, withoutRecipe } from "../graph-recipe";
+import { plainLeft, recipesIn, rowsFileOf, withoutOther } from "../graph-recipe";
 
 /**
  * The stored files an exhbt doc points at: each image section's file, the rows a long graph is drawn from
@@ -31,7 +31,7 @@ export function withoutFiles<T extends Pick<ExhbtDoc, "sections" | "evidence">>(
   };
   const sections = doc.sections
     .filter((s) => s.kind !== "image" || keep.has(s.fileId))
-    .map((s) => (s.kind !== "graph" ? s : gone(s.recipe) ? withoutRecipe(s) : gone(s.other) ? withoutOther(s) : s));
+    .map((s) => (s.kind !== "graph" ? s : gone(s.recipe) ? plainLeft(s) : gone(s.other) ? withoutOther(s) : s));
   const evidenceGone = doc.evidence?.kind === "file" && !keep.has(doc.evidence.fileId);
   if (sections.length === doc.sections.length && sections.every((s, i) => s === doc.sections[i]) && !evidenceGone) return doc;
   const out = { ...doc, sections };

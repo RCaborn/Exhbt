@@ -32,7 +32,8 @@ export function dressParts(theme: PortfolioTheme): Required<Pick<ProjectDress, "
 function Result({ doc }: { doc: ExhbtDoc }) {
   const summary = doc.summary?.trim() ?? "";
   const graph = shownSections(doc).find(({ s }) => s.kind === "graph")?.s;
-  const chart = graph?.kind === "graph" ? graph.chart : null;
+  // A graph of the person's own rows prints its number itself, with its own words, so it isn't told twice.
+  const chart = graph?.kind === "graph" && !graph.recipe ? graph.chart : null;
   // No title is given, so a number the title already says is still shown: it is the project's result.
   const said = resultOf({ title: "", summary });
   const number = said ?? resultOf({ title: "", summary: "", chart });

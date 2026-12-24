@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { emptyAiVersion } from "../lib/exhbt/draft-blocks";
+import { emptyDoc } from "../lib/exhbt/blocks";
 import { checkGraph } from "../lib/graph-check";
 import { graphSteps } from "../lib/graph-maker/steps";
 import { fitLook, fitPaper } from "../lib/graph-wire";
@@ -8,7 +10,7 @@ import { AI_MODEL } from "../lib/ai/model";
 import { LOOK_RULES } from "../lib/graphs/look5";
 import { PLAN_RULES } from "../lib/graphs/plan";
 import { filesOf, FIXTURES, SAMPLES } from "./graphs";
-import { on } from "./graphs-stores";
+import { on, STORES } from "./graphs-stores";
 
 // The road from a student's files to a graph with no page and no paid call (decision 0046): what may be sent, who may
 // send it, what the AI is asked, and what comes out for each way an answer can go wrong. The routes and the editor are
@@ -16,9 +18,10 @@ import { on } from "./graphs-stores";
 
 /* Server-only, a marker graphs-stores.ts answers as it loads, so these come after it. */
 /* eslint-disable @typescript-eslint/no-require-imports */
-const { store } = on("memory");
+on("memory");
 const ai = require("../lib/ai/graph-plan") as typeof import("../lib/ai/graph-plan");
 const { graphStandIn } = require("../lib/ai/graph-stand-in") as typeof import("../lib/ai/graph-stand-in");
+const tools = require("../lib/draft-tools") as typeof import("../lib/draft-tools");
 const places = require("../lib/graph-planning") as typeof import("../lib/graph-planning");
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -68,6 +71,30 @@ test.describe("What is sent", () => {
     expect(fitPaper(long)).toBe(long);
   });
 
+  test("marks repeated to slow it down are refused at once", () => {
+    const again = (a: string, b: string, n: number) => `${a}1${b.repeat(n)}x`;
+    const paper = again("<write_up>\n", "\n</write_up>\n\n<small_tables>\n\n</small_tables>\n\n<long_files>\n", 3_600), look = again("<graph>\n", "\n</graph>\n\n<write_up>\n\n</write_up>\n\n<lines>\n", 3_600);
+    for (const [fit, text] of [[fitPaper, paper], [fitLook, look]] as const) {
+      expect(text.length).toBeGreaterThan(150_000);
+      const from = performance.now();
+      expect(fit(text)).toBeNull();
+      expect(performance.now() - from).toBeLessThan(20);
+    }
+    // One of each mark and no more, however it is set out.
+    expect(fitPaper("<write_up>\n4 cats\n</write_up>\n\n<write_up>\n5 cats\n</write_up>")).toBeNull();
+    expect(fitPaper("<write_up>\n4 cats\n</write_up>\n\n<long_files>\n5 cats\n</long_files>")).toContain("5 cats");
+  });
+
+  test("a table's own columns of student numbers, phones and emails are left out, and its measurements stay", () => {
+    const rows = ["Student number\tMobile\tEmail\tScore", "21012345\t7700900124\tjo at uni.ac.uk\t61", "21012346\t020 7946 0123\tbo@uni.ac.uk\t72"];
+    const sent = fitPaper(`<write_up>\nRing 020 7946 0123 or write to jo at uni.ac.uk (ID: 21012345). The best had 72.\n</write_up>\n\n<small_tables>\nmarks.csv\n${rows.join("\n")}\n</small_tables>`)!;
+    expect(sent).not.toMatch(/2101234|7700|7946|uni\.ac/);
+    expect(sent).toContain("\t\t\t61\n\t\t\t72");
+    // Words that a study uses too: a kind of screen, a row's own code, and a population of ten digits.
+    const study = "<write_up>\nLoading took 0.0123456789 s at best.\n</write_up>\n\n<small_tables>\nspeeds.csv\nID\tMobile\tDesktop\tPeople\nP01\t3200\t1800\t7794798739\nP02\t2900\t1700\t7631091113\n</small_tables>";
+    expect(fitPaper(study)).toBe(study);
+  });
+
   test("a write-up with no number in it is never sent", async () => {
     expect(await graphSteps().paper([{ name: "Essay 2.txt", bytes: enc.encode("I read two novels and compared how they treat the sea.") }])).toBeNull();
   });
@@ -78,6 +105,21 @@ test.describe("What is sent", () => {
     for (const r of [plan, again, look]) expect([r.model, r.output_config.effort]).toEqual([AI_MODEL, "low"]);
     expect(again.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
   });
+});
+
+test("a call whose cost can't be written down still gives its answer", async () => {
+  on("supabase");
+  const error = console.error, said: unknown[][] = [];
+  console.error = (...all) => said.push(all);
+  try {
+    // The database can't hold this, so it refuses the row.
+    await places.logGraphCall(null, "plan", { model: "\0", inputTokens: 10, outputTokens: 5, costUsd: 0.1 });
+  } finally {
+    console.error = error;
+    on("memory");
+  }
+  expect(said).toHaveLength(1);
+  expect(said[0]!.slice(0, 4)).toEqual(["graph call not logged", "plan", 10, 5]);
 });
 
 test.describe("What comes out", () => {
@@ -129,10 +171,12 @@ test.describe("What comes out", () => {
   });
 });
 
-test.describe("Who may ask", () => {
+for (const which of STORES) test.describe(`Who may ask, ${which} store`, () => {
+  const { store } = on(which);
+  test.beforeEach(() => void on(which));
   const draft = async (user: string, id: string) => store.logEvent("exhbt_drafted", user, { exhbtId: id, claim: crypto.randomUUID() });
   const newIds = () => [crypto.randomUUID(), crypto.randomUUID()] as const;
-  const once = async (user: string, id: string, step: "plan" | "again" | "look") => {
+  const once = async (user: string, id: string, step: "plan" | "again" | "look" | "question") => {
     const place = await places.takeGraphPlace(user, id, step);
     if (typeof place === "string") return place;
     await places.leaveGraphPlace(user, place);
@@ -151,6 +195,31 @@ test.describe("Who may ask", () => {
     await new Promise((r) => setTimeout(r, 5));
     await draft(user, id);
     expect(await once(user, id, "plan")).toBe("yes");
+  });
+
+  test("what a draft has spent stays spent after the site clears its two-day-old hashes", async () => {
+    const [user, id] = newIds();
+    await draft(user, id);
+    expect(await once(user, id, "plan")).toBe("yes");
+    await new Promise((r) => setTimeout(r, 5));
+    if (which === "memory") await store.clearOldIpHashes(0);
+    expect(JSON.stringify(await store.latestEventWith("graph_asked", user, "exhbtId", id))).not.toContain("ipHash");
+    expect(await once(user, id, "plan")).toBe("used");
+  });
+
+  test("the question left over is kept once for each draft, after its plan, and one copy of it", async () => {
+    const user = `dev-asks-${which}@example.com`, id = await store.createExhbt(user, emptyDoc());
+    await draft(user, id);
+    expect(await once(user, id, "question")).toBe("used");
+    expect(await once(user, id, "plan")).toBe("yes");
+    expect(await once(user, id, "question")).toBe("yes");
+    expect(await once(user, id, "question")).toBe("used");
+    await tools.saveAiVersion(user, id, emptyAiVersion());
+    // Copies that a crowd of requests left behind go with the next one written.
+    await Promise.all(Array.from({ length: 5 }, () => tools.saveAiVersion(user, id, emptyAiVersion())));
+    await tools.keepGraphQuestion(user, id, "What did you find?");
+    expect((await store.listFiles(user, id)).length).toBe(1);
+    expect((await tools.loadAiVersion(user, id)).graphQuestion).toBe("What did you find?");
   });
 
   test("one call at a time, and of several at once never two", async () => {

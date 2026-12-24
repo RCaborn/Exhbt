@@ -40,10 +40,10 @@ function GraphOver({ sectionId }: { sectionId: string }) {
     const s = d.sections.find((x) => x.id === sectionId);
     return s?.kind === "graph" && noNumbersYet(s.chart);
   });
-  // A graph drawn from the person's own rows asks to be checked until they have said it is right (decision 0046).
+  // A graph made from the person's own files asks to be checked until they have said it is right (decision 0046).
   const own = useDoc((d) => {
     const s = d.sections.find((x) => x.id === sectionId);
-    return s?.kind !== "graph" || !s.recipe ? "" : isSaid(s) ? "Edit graph" : "Check this graph";
+    return s?.kind !== "graph" ? "" : !isSaid(s) ? "Check this graph" : s.recipe ? "Edit graph" : "";
   });
   const open = () => uiApi.open("chart", sectionId);
   return (

@@ -9,8 +9,6 @@ import { getStore } from "./store";
  * draft pays for one plan, one follow-up and one look, whatever came of them.
  */
 
-/** Longer than a row could have to live: the kept count looks back as far as a project does. */
-const EVER_HOURS = 24 * 365 * 10;
 /** A call that was cut off leaves its row behind for this long. */
 const RUNS_HOURS = (GRAPH_CALL_MS / 1000 + 15) / 3600;
 
@@ -23,17 +21,20 @@ const draftOf = async (userId: string, exhbtId: string): Promise<string | null> 
 };
 
 /**
- * Takes the person's one place and spends this step. Each row is written before it is counted, so of two requests at once
- * both may be told no and never both told yes. Give the place back with `leaveGraphPlace` however the call ends.
+ * Takes the person's one place and spends this step: one of the calls, or keeping the question that is left when nothing
+ * could be drawn. Only the holder of the place looks at what is spent and spends it, and a place is written before it is
+ * counted, so of two requests at once both may be told no and never both told yes. What is spent stays spent for as long as
+ * the project lives: it is kept in `turn`, which nothing clears but deleting the account. Give the place back with
+ * `leaveGraphPlace` however the call ends.
  */
-export async function takeGraphPlace(userId: string, exhbtId: string, step: GraphStep): Promise<GraphPlace | GraphRefusal> {
+export async function takeGraphPlace(userId: string, exhbtId: string, step: GraphStep | "question"): Promise<GraphPlace | GraphRefusal> {
   const store = getStore(), draft = await draftOf(userId, exhbtId);
   if (!draft) return "used";
-  const count = (s: GraphStep) => store.countRecentEvents("graph_asked", `${draft}:${s}`, EVER_HOURS);
-  if (await count(step)) return "used";
-  // A follow-up and a look only ever come after a plan.
-  if (step !== "plan" && !(await count("plan"))) return "used";
-  if (await tooManyFailures("graph", { userId })) return "failures";
+  const spent = async (s: string) => (await store.latestEventWith("graph_asked", userId, "turn", `${draft}:${s}`)) !== null;
+  /** Everything but the plan only ever comes after it. */
+  const free = async () => !(await spent(step)) && (step === "plan" || (await spent("plan")));
+  if (!(await free())) return "used";
+  if (step !== "question" && (await tooManyFailures("graph", { userId }))) return "failures";
 
   const claim = crypto.randomUUID();
   await store.logEvent("graph_running", userId, { claim });
@@ -42,11 +43,12 @@ export async function takeGraphPlace(userId: string, exhbtId: string, step: Grap
       await leaveGraphPlace(userId, { claim });
       return "running";
     }
-    await store.logEvent("graph_asked", userId, { ipHash: `${draft}:${step}`, exhbtId, step, claim });
-    if ((await count(step)) === 1) return { claim };
-    await store.returnEvent("graph_asked", userId, claim);
-    await leaveGraphPlace(userId, { claim });
-    return "used";
+    if (!(await free())) {
+      await leaveGraphPlace(userId, { claim });
+      return "used";
+    }
+    await store.logEvent("graph_asked", userId, { turn: `${draft}:${step}`, exhbtId, step, claim });
+    return { claim };
   } catch (e) {
     await leaveGraphPlace(userId, { claim }).catch(() => undefined);
     throw e;
@@ -57,3 +59,12 @@ export const leaveGraphPlace = (userId: string, { claim }: GraphPlace): Promise<
 
 /** Whether the account was deleted while the AI answered: deleting one takes the name off its rows. */
 export const placeGone = async (userId: string, { claim }: GraphPlace): Promise<boolean> => (await getStore().latestEventWith("graph_running", userId, "claim", claim)) === null;
+
+const LOGGED: Record<GraphStep, "graph_plan" | "graph_again" | "graph_look"> = { plan: "graph_plan", again: "graph_again", look: "graph_look" };
+
+/** What a call cost. A row that couldn't be written is no reason to throw away the answer it paid for, so it is said in the server's log and the person gets their graph. */
+export async function logGraphCall(userId: string | null, step: GraphStep, { model, inputTokens, outputTokens, costUsd }: { model: string; inputTokens: number; outputTokens: number; costUsd: number }): Promise<void> {
+  await getStore()
+    .logAICall({ userId, step: LOGGED[step], model, inputTokens, outputTokens, costUsd })
+    .catch((e) => console.error("graph call not logged", step, inputTokens, outputTokens, (e as Error).message));
+}

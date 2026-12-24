@@ -1,5 +1,7 @@
 import { conditions, match } from "@/components/graphs/draw/slice";
-import { date, number, unit as withUnit } from "@/components/graphs/draw/text";
+import { Graph } from "@/components/graphs/draw/scene";
+import { date, number, plural, unit as withUnit } from "@/components/graphs/draw/text";
+import { slicer } from "@/components/graphs/numbers";
 import type { SectionOf } from "@/lib/exhbt/blocks";
 import { askOf, checkGraph, recipeKept } from "@/lib/graph-check";
 import { looseNumbers } from "@/lib/graph-words";
@@ -86,16 +88,38 @@ export function placeOf(from: Source): string {
 }
 
 const shown = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? date(Date.parse(v) / 864e5, "day") : v);
-/** A slice of the rows in words: "row 3%", "rows where Site is North". The rows are named and never counted: a graph may keep them in another order than the file. */
-function rowsSaid(r: Recipe, d: PlotData, where?: string): string {
-  const cs = conditions(where, d.cols.map((c) => c.name)) ?? [];
-  if (!cs.length) return "every row";
-  const n = match(d, where)?.filter(Boolean).length ?? 0, names = cs.every((c) => c.op === "=");
-  if (names && (r.small || r.form === "shares" || n === 1)) return `${n === 1 ? "row" : "rows"} ${cs.map((c) => shown(c.value)).join(", ")}`;
-  const word: Record<string, string> = { "=": "is", "!=": "isn't", "<": "is under", "<=": "is up to", ">": "is over", ">=": "is at least" };
-  return `rows where ${cs.map((c) => `${nameOf(r, c.col || r.x)} ${word[c.op]} ${shown(c.value)}`).join(" and ")}`;
+/** The row a copied number is in, "row 3%", for a table of a few rows. */
+function rowSaid(r: Recipe, d: PlotData, where?: string): string {
+  const cs = conditions(where, d.cols.map((c) => c.name)) ?? [], n = match(d, where)?.filter(Boolean).length ?? 0;
+  if (!cs.length || !cs.every((c) => c.op === "=") || !(r.small || r.form === "shares" || n === 1)) return "";
+  return `, ${n === 1 ? "row" : "rows"} ${cs.map((c) => shown(c.value)).join(", ")}`;
 }
-const KIND: Partial<Record<Fact["kind"], string>> = { mean: "Average", median: "Middle value", min: "Smallest", max: "Largest", p95: "95 in 100 are under this", count: "Count", share: "Share", rows: "Rows", change: "Change from first to last", slope: "Slope of the line", fit: "How well the line fits", link: "How closely they go together", top: "Of the largest", tail: "Past the limit" };
+/** What a number worked out from many rows is: "Average of 43 days in “Before the card”", "107 of 166 clips in “Hedgehog”, before midnight". */
+function madeOf(r: Recipe, d: PlotData, f: Fact): string {
+  const G = new Graph(r, d), cs = conditions(f.where, d.cols.map((c) => c.name)) ?? [], within = cs.filter((c) => c.op === "=" && G.col(c.col)?.levels && !/: /.test(G.called(c.value, c.col))), rest = slicer(G)(cs.filter((c) => !within.includes(c)));
+  const row = r.names.row ?? "row", rows = (n: number) => (n === 1 ? row : r.names.rows ?? plural(row, n)), n = match(d, f.where)?.filter(Boolean).length ?? 0, whole = !(r.thin && r.thin.of > r.thin.shown);
+  const on = `${within.length ? ` in ${within.map((c) => `“${G.called(c.value, c.col)}”`).join(" and ")}` : ""}${rest ? `, ${/^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.test(rest) ? rest : rest.charAt(0).toLowerCase() + rest.slice(1)}` : ""}`, these = `${whole ? `${number(n)} ${rows(n)}` : rows(2)}${on}`;
+  const many = r.form !== "shares" && whole;
+  switch (f.kind) {
+    case "count":
+    case "rows":
+      return `${upper(rows(f.value))}${on}`;
+    case "share":
+      return f.of === undefined ? `Share of ${rows(2)}${on}` : many ? `${number(n)} of ${number(f.of)} ${rows(f.of)}${on}` : `Share of ${number(f.of)}${on}`;
+    case "p95":
+      return `95 in 100 were under this, of ${these}`;
+    case "mean":
+    case "median":
+    case "min":
+    case "max":
+      return `${{ mean: "Average", median: "Middle", min: "Smallest", max: "Largest" }[f.kind]} of ${these}${r.y.length > 1 ? `, ${nameOf(r, f.cols[0])}` : ""}`;
+    default:
+      return `${KIND[f.kind] ?? "Worked out"}, ${nameOf(r, f.cols[0])}${on}`;
+  }
+}
+const KIND: Partial<Record<Fact["kind"], string>> = { change: "Change from first to last", slope: "Slope of the line", fit: "How well the line fits", link: "How closely they go together", top: "Of the largest", tail: "Past the limit" };
+
+const clockOf = (t: string) => (/^midnight$/i.test(t) ? "00:00 on the clock" : /^\d/.test(t) ? "The time of day" : "12:00 on the clock");
 
 /** Every number the graph says, with where it was copied from: the ones in its words first, in the order they are read, then the rest it marks. For a few rows, every number drawn. */
 export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quotes: readonly string[] = []): Stand[] {
@@ -104,6 +128,8 @@ export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quot
   const add = (id: string, said: boolean) => {
     if (out.some((q) => q.id === id)) return;
     const f = facts.get(id), q = stated.get(id), text = say.get(id) ?? "";
+    // A time of day a line stands at is read off the clock, so it needs no sentence of theirs.
+    if (q && !q.quote && /^(?:midnight|midday|noon|\d\d:\d\d)$/i.test(q.text) && colOf(rows, r.guide?.axis === "x" ? r.x ?? r.y[0] : r.y[0])) return void out.push({ id, text, what: clockOf(q.text), from: place, said });
     if (q) return void out.push(fromWords(q, text, said, quotes));
     if (!f) return;
     const parts = (f.parts ?? []).map((p) => facts.get(p)).filter((p): p is Fact => !!p), what = nameOf(r, f.cols[0]);
@@ -114,10 +140,7 @@ export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quot
     }
     if (!rows) return void out.push({ id, text, what, from: place, said });
     if (f.where && f.kind === "value") cells.add(`${f.cols[0]} ${f.where}`);
-    const n = match(rows, f.where)?.filter(Boolean).length ?? 0;
-    const kind = f.kind === "value" ? "" : f.kind === "share" && f.of !== undefined ? `Share of ${number(f.of)}` : KIND[f.kind] ?? "Worked out";
-    const of = ["mean", "median", "p95"].includes(f.kind) && !(r.thin && r.thin.of > r.thin.shown) ? ` of ${n}` : "";
-    out.push({ id, text, what: kind ? `${kind}${of}, ${what}` : what, from: `${place}, ${rowsSaid(r, rows, f.where)}`, said });
+    out.push(f.kind === "value" ? { id, text, what, from: `${place}${rowSaid(r, rows, f.where)}`, said } : { id, text, what: madeOf(r, rows, f), from: place, said });
   };
   for (const t of [r.title, r.note ?? "", r.tested ?? ""]) for (const m of t.matchAll(/\{([FSN]\d+)\}/g)) add(m[1]!, true);
   if (r.mark) add(r.mark, true);

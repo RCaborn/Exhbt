@@ -6,7 +6,7 @@ import { ChartEditor } from "@/components/editor/ChartEditor";
 import { Button } from "@/components/ui/Button";
 import type { Chart } from "@/lib/exhbt/charts";
 import { useGraphNews } from "@/lib/graph-making";
-import { isSaid } from "@/lib/graph-recipe";
+import { isSaid, retyped, sayRight } from "@/lib/graph-recipe";
 import { useIssues, useRuntime, useUiState } from "../context";
 import { labelOf } from "../labels";
 import { useDoc, useSection, useStore } from "../store";
@@ -37,10 +37,12 @@ export function ChartSheet(): ReactNode {
   // Named for the graph it is open on: "Edit figures: Graph 1", "Edit figures: Key figure".
   const id = useUiState((s) => (s.sheet?.name === "chart" ? (s.sheet.sectionId ?? "") : ""));
   const label = useDoc((d) => (id && d.sections.some((x) => x.id === id) ? labelOf(d, id) : ""));
-  const kind = useDoc((d) => {
+  const own = useDoc((d) => {
     const s = d.sections.find((x) => x.id === id);
-    return s?.kind !== "graph" || !s.recipe ? "" : isSaid(s) ? "said" : "waiting";
+    return s?.kind === "graph" && !!s.recipe;
   });
+  // A plain chart left of a graph nobody had said is right is asked about too.
+  const waiting = useDoc((d) => d.sections.some((x) => x.id === id && x.kind === "graph" && !isSaid(x)));
   // The id is gone from the view by the time the sheet has shut, so it is kept for the focus to go back to the graph's chip.
   const last = useRef("");
   if (id) last.current = id;
@@ -49,8 +51,8 @@ export function ChartSheet(): ReactNode {
     return frame?.querySelector<HTMLElement>(".xe-fig-chip") ?? null;
   };
   return (
-    <Sheet name="chart" title={kind ? `${kind === "waiting" ? "Check" : "Edit"} ${label.toLowerCase()}` : label ? `Edit figures: ${label}` : "Edit figures"} returnTo={chip}>
-      {kind ? (
+    <Sheet name="chart" title={own || waiting ? `${waiting ? "Check" : "Edit"} ${label.toLowerCase()}` : label ? `Edit figures: ${label}` : "Edit figures"} returnTo={chip}>
+      {own ? (
         <Suspense fallback={<p role="status">Opening the graph.</p>}>
           <GraphBody key={id} id={id} />
         </Suspense>
@@ -73,7 +75,7 @@ function ChartBody() {
   const index = useDoc((d) => d.sections.findIndex((x) => x.id === id));
   const n = useDoc((d) => d.sections.filter((x) => x.kind === "graph").findIndex((x) => x.id === id));
   const root = useRef<HTMLDivElement>(null);
-  const chart = s?.kind === "graph" ? s.chart : null;
+  const chart = s?.kind === "graph" ? s.chart : null, waiting = s?.kind === "graph" && !isSaid(s);
   const base = `sections.${index}.chart`;
   const at = Math.max(0, n);
 
@@ -90,11 +92,25 @@ function ChartBody() {
           <NoGraph id={id} question={question} />
         </Suspense>
       )}
-      <ChartEditor chart={chart} index={at} base={base} bare onChange={(c) => store.patch(id, (x) => (x.kind === "graph" ? { ...x, chart: c } : x))} issues={issues.shown} />
-      <div className="mt-6 flex justify-end">
+      <ChartEditor chart={chart} index={at} base={base} bare onChange={(c) => store.patch(id, (x) => (x.kind === "graph" ? retyped(x, c) : x))} issues={issues.shown} />
+      <div data-sheet-end className="mt-6 flex justify-end gap-2">
         <Button variant="ink" size="sm" onClick={() => uiApi.close()}>
           Done
         </Button>
+        {waiting && (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              // This button goes, so Done has the focus.
+              root.current?.querySelector<HTMLElement>("[data-sheet-end] button")?.focus();
+              store.patch(id, (x) => (x.kind === "graph" ? sayRight(x) : x), `say ${labelOf(store.get(), id).toLowerCase()} is right`);
+              uiApi.say("You've said this graph is right.");
+            }}
+          >
+            Looks right
+          </Button>
+        )}
       </div>
     </div>
   );

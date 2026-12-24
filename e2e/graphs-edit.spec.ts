@@ -94,6 +94,11 @@ test("each number is beside the place it was copied from, and one that isn't the
     is(`${name} says where its rows are from`, placeOf(s.recipe!.from).length > 4);
     is(`${name} lists none twice`, new Set(list.map((q) => q.id)).size === list.length);
   }
+  // A time is said as the graph says it, and a share says what it is a share of.
+  const night = one("93 every"), hogs = standsOn(night.recipe!, rowsOf(night.recipe), night.ask?.quotes);
+  expect(hogs.find((q) => q.text === "64%")).toMatchObject({ what: "107 of 166 clips in “Hedgehog”, before 00:00", from: "camera_log.csv" });
+  expect(hogs.find((q) => q.text === "Midnight")).toMatchObject({ what: "00:00 on the clock" });
+  for (const { name, s } of all) is(`${name}: no code's own words`, standsOn(s.recipe!, rowsOf(s.recipe), s.ask?.quotes).every((q) => !/T\d\d:\d\d|_|undefined|NaN|\{/.test(`${q.text} ${q.what}`)), JSON.stringify(standsOn(s.recipe!, rowsOf(s.recipe)).map((q) => q.what)));
   const bread = standsOn(one("49 plain").recipe!);
   expect(bread.slice(0, 3)).toEqual([
     { id: "F2", text: "15.6 N", what: "Firmness on day 3", from: "Sheet1 in bread_results.xlsx, row 3%", said: true },

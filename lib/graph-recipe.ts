@@ -67,14 +67,28 @@ export const rightMark = (recipe: Recipe): string => hashOf({ ...recipe, ...LOOK
 /**
  * Whether the person has said this graph is right. `said` is the mark of the graph they said it about, so a change to the
  * numbers, the rows or the words takes the yes away by itself, and putting the change back brings it back. A graph with no
- * `said` was kept before the question was asked, and counts as said. So does a plain chart, which nobody is asked about.
+ * `said` was kept before the question was asked, and counts as said. So does a plain chart, unless it is what is left of a
+ * graph that was waiting: that keeps the empty `said`.
  */
-export const isSaid = (s: GraphExtras): boolean => !s.recipe || s.said === undefined || s.said === rightMark(s.recipe);
-/** The section with the person's yes to the graph it shows now. */
-export const sayRight = <T extends GraphExtras>(section: T): T => (section.recipe ? { ...section, said: rightMark(section.recipe) } : section);
+export const isSaid = (s: GraphExtras): boolean => s.said === undefined || (s.recipe ? s.said === rightMark(s.recipe) : s.said !== "");
+/** The section with the person's yes to the graph it shows now. A plain chart needs no mark of it. */
+export const sayRight = <T extends GraphExtras>(section: T): T => (section.recipe ? { ...section, said: rightMark(section.recipe) } : withoutRecipe(section));
 /** The section with the other graph of the pair on show, and the one that was on show kept as the other. The plain chart follows when the project is saved. */
 export const swapPair = <T extends GraphExtras>(section: T): T =>
   section.recipe && section.other ? { ...section, recipe: section.other, other: section.recipe, said: section.said ?? rightMark(section.recipe) } : section;
+
+/** The mark of a plain chart, whether or not its numbers are protected: protecting one says nothing about whether it is right. */
+const plainMark = (chart: object): string => hashOf({ ...chart, protect: undefined });
+/**
+ * A graph section that has lost its recipe: the plain chart alone. If nobody had said the graph is right, the chart waits for
+ * the same yes (`said` is empty) until they give it, or change the chart by hand, which `twin` shows.
+ */
+export function plainLeft<C extends object, T extends GraphExtras & { chart: C }>(s: T, chart: C = s.chart): T {
+  const bare = { ...withoutRecipe(s), chart };
+  return isSaid(s) || (!s.recipe && s.twin && s.twin !== plainMark(s.chart)) ? bare : { ...bare, twin: plainMark(chart), said: "" };
+}
+/** The section with the plain chart as the person has just typed it. Theirs is the last word, so a chart that waited waits no more; protecting its numbers changes nothing it says. */
+export const retyped = <C extends object, T extends GraphExtras & { chart: C }>(s: T, chart: C): T => (plainMark(chart) === plainMark(s.chart) ? { ...s, chart } : { ...withoutRecipe(s), chart });
 
 /** The recipes a graph section holds: the one it shows, and the other of the pair. */
 export const recipesIn = (section: GraphExtras): Recipe[] => [section.recipe, section.other].filter((r): r is Recipe => !!r);

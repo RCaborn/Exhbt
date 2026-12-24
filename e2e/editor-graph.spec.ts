@@ -6,7 +6,7 @@ import { DRAFT_WITH_AI } from "./add-exhbt";
 import { FOUND_QUESTION } from "../components/exhbt-editor/figures/graph/words";
 import { emptyDoc, normaliseDoc, text, type ExhbtDoc, type SectionOf } from "../lib/exhbt/blocks";
 import { checkGraph, newGraphSection, recipeKept } from "../lib/graph-check";
-import { isSaid, sayRight } from "../lib/graph-recipe";
+import { isSaid, plainLeft, sayRight } from "../lib/graph-recipe";
 import type { PlotData, Recipe } from "../lib/graphs/recipe";
 import { noteSaving, waitForSave } from "./editor-classic-helpers";
 import { expect, pressFocuses, test } from "./editor-test";
@@ -65,7 +65,9 @@ test("a finished graph is read, checked against where its numbers came from, and
   await expect(rows).toHaveCount(6);
   expect((await new AxeBuilder({ page }).withTags(WCAG).include('dialog[data-sheet="chart"]').analyze()).violations).toEqual([]);
 
+  // The button is in reach before anything is scrolled, with Done beside it.
   const right = s.getByRole("button", { name: "Looks right" });
+  await expect(right).toBeInViewport({ ratio: 1 });
   await right.focus();
   await page.keyboard.press("Enter");
   await expect(right).toHaveCount(0);
@@ -208,12 +210,45 @@ test("before the first publish the person is told who can read the rows, and an 
   await expect(sheet(page).locator("summary", { hasText: "Protect the real numbers" })).toBeVisible();
 });
 
+test("a graph that has lost its rows before anyone checked it asks for the same yes", async ({ page }) => {
+  const { id } = await openDoc(page, freshName("graphleft"), docOf(plainLeft(graphOf("49"))));
+  await page.getByRole("button", { name: "Check this graph: Graph 1" }).click();
+  const s = sheet(page);
+  await expect(s.getByRole("heading", { level: 2 })).toHaveText("Check graph 1");
+  await s.getByRole("button", { name: "Looks right" }).click();
+  await expect(s.getByRole("button", { name: "Looks right" })).toHaveCount(0);
+  await expect(s.getByRole("button", { name: "Done", exact: true })).toBeFocused();
+  await expect(s.getByRole("heading", { level: 2 })).toHaveText("Edit figures: Graph 1");
+  expect(isSaid(await now(page))).toBe(true);
+  await waitSaved(page, id);
+  expect(isSaid(await kept(page, id))).toBe(true);
+});
+
+test("a word that couldn't be matched to the files is underlined on the graph, and is dropped once it is typed over", async ({ page }) => {
+  await openDoc(page, freshName("graphdoubt"), docOf(graphOf("22")));
+  await open(page, "Check this graph: Graph 1");
+  const s = sheet(page), lines = s.locator(".xe-graph-doubts i");
+  // The axis says the seconds, so the graph has the number alone.
+  await expect(s).toContainText("We couldn't match “3.17 s” to your files.");
+  await expect(lines).toHaveCount(1);
+  const under = await lines.evaluate((i) => {
+    const a = i.getBoundingClientRect(), all = [...i.closest(".xe-graph-look")!.querySelectorAll<HTMLElement>(".graph :is(text, tspan, b, span)")].filter((e) => e.textContent!.trim() === "3.17" && e.getBoundingClientRect().width > 1);
+    return all.some((e) => { const b = e.getBoundingClientRect(); return Math.abs(a.left - b.left) < 6 && Math.abs(a.top - b.bottom) < 8; });
+  });
+  expect(under).toBe(true);
+  // A word nothing on the graph says is not asked about.
+  await page.evaluate(() => window.__exhbtEditor!.patchDoc((d) => ({ ...d, sections: d.sections.map((x) => (x.kind === "graph" ? { ...x, ask: { ...x.ask!, marked: ["nowhere to be seen"] } } : x)) })));
+  await expect(lines).toHaveCount(0);
+  await expect(s).not.toContainText("We couldn't match");
+});
+
 test("on a phone the sheet fills the screen, nothing runs off it, and a finger can press everything", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openDoc(page, freshName("graphphone"), docOf(graphOf("11")));
   await page.getByRole("button", { name: "Check this graph: Graph 1" }).click();
   const s = sheet(page);
   await expect(s.locator(".graph")).toBeVisible();
+  await expect(s.getByRole("button", { name: "Looks right" })).toBeInViewport({ ratio: 1 });
   for (const name of ["Words", "Pick something out", "Numbers"]) await part(page, name);
   const wide = await s.evaluate((d) => ({ box: d.clientWidth, all: d.scrollWidth, window: innerWidth }));
   expect(wide).toEqual({ box: 390, all: 390, window: 390 });

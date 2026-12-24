@@ -37,6 +37,24 @@ const dayAt = (v: string, on: (number | null)[]) => cutAt(dayOf(v), on);
 const cap = (s: string) => (/^[a-z]([a-z]| |$)/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const low = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0]!.toLowerCase() + s.slice(1) : s);
 
+/** A column as the graph calls it, without its unit. */
+const shortly = (G: Graph, n: string) => G.name(n).replace(/,(?!\d)[^,]*$/, "");
+/** A slice in the graph's own words: "Cache", "Week no. 11 to 18", "before 3 Jul". */
+export const slicer = (G: Graph) => (cs: Condition[]): string => {
+  const out: string[] = [];
+  for (const col of new Set(cs.map((c) => c.col || G.r.x!))) {
+    const c = G.col(col), mine = cs.filter((q) => (q.col || G.r.x) === col), dates = c?.type === "date";
+    const say = (v: string) => (dates ? dayAt(v, c!.v!) : c?.levels ? G.called(v, col) : v), of = (op: string) => mine.find((q) => q.op === op)?.value;
+    const from = of(">=") ?? of(">"), to = of("<=") ?? of("<"), name = dates || c?.levels ? "" : `${shortly(G, col)} `, end = (v: string) => (dates || c?.levels ? say(v) : unit(v, c?.unit));
+    if (of("=") !== undefined) out.push(`${name}${end(of("=")!)}`);
+    if (of("!=") !== undefined) out.push(`without ${low(name)}${end(of("!=")!)}`);
+    if (from !== undefined && to !== undefined) out.push(`${name}${say(from)} to ${end(to)}`);
+    else if (from !== undefined) out.push(`${name}${of(">=") === undefined ? "over" : "from"} ${end(from)}`);
+    else if (to !== undefined) out.push(`${name}${of("<=") === undefined ? (dates ? "before" : "under") : "up to"} ${end(to)}`);
+  }
+  return out.join(", ");
+};
+
 /** Where the readings behind the graph were: "Time for 10 swings and pendulum length come from pendulum_runs.csv." */
 function source(r: Recipe, cols: string[]): string {
   const { kind, file, part } = r.from, names = [...new Set(cols.map((c) => c.replace(/ \((?:average|median) [^)]*\)$/, "")))].map((c, i) => (i ? low(c) : c));
@@ -48,10 +66,10 @@ function source(r: Recipe, cols: string[]): string {
 /**
  * The graph's numbers as a table: each group's count, middle and ends, then the numbers the words use. One
  * table serves a screen reader and the "See the numbers" button, so the names in it are the ones on the graph,
- * never a column's own.
+ * never a column's own. The two parts hold different things, so each has its own headings.
  */
 export function numbers(g: Checked): string {
-  const r = g.recipe, data = rowsOf(g), G = new Graph(r, data), short = (n: string) => G.name(n).replace(/,(?!\d)[^,]*$/, "");
+  const r = g.recipe, data = rowsOf(g), G = new Graph(r, data), short = (n: string) => shortly(G, n);
   const rows: string[][] = [], heads: string[] = [], measured = r.y.filter((n) => { const c = G.col(n); return c?.v && !c.levels && c.type !== "date"; });
   const cell = (n: string, v: number, more = 0) => { const c = G.col(n)!; return unit(number(v, (c.dp ?? 0) + (/[£$€]/.test(c.unit ?? "") ? 0 : more)), c.unit); };
 
@@ -97,21 +115,7 @@ export function numbers(g: Checked): string {
     });
   } else heads.push("Group", "What it is", "Value");
 
-  /** A slice in the graph's own words: "Cache", "Week no. 11 to 18", "before 3 Jul". */
-  const slice = (cs: Condition[]) => {
-    const out: string[] = [];
-    for (const col of new Set(cs.map((c) => c.col || r.x!))) {
-      const c = G.col(col), mine = cs.filter((q) => (q.col || r.x) === col), dates = c?.type === "date";
-      const say = (v: string) => (dates ? dayAt(v, c!.v!) : c?.levels ? G.called(v, col) : v), of = (op: string) => mine.find((q) => q.op === op)?.value;
-      const from = of(">=") ?? of(">"), to = of("<=") ?? of("<"), name = dates || c?.levels ? "" : `${short(col)} `, end = (v: string) => (dates || c?.levels ? say(v) : unit(v, c?.unit));
-      if (of("=") !== undefined) out.push(`${name}${end(of("=")!)}`);
-      if (of("!=") !== undefined) out.push(`without ${low(name)}${end(of("!=")!)}`);
-      if (from !== undefined && to !== undefined) out.push(`${name}${say(from)} to ${end(to)}`);
-      else if (from !== undefined) out.push(`${name}${of(">=") === undefined ? "over" : "from"} ${end(from)}`);
-      else if (to !== undefined) out.push(`${name}${of("<=") === undefined ? (dates ? "before" : "under") : "up to"} ${end(to)}`);
-    }
-    return out.join(", ");
-  };
+  const slice = slicer(G);
   /** A gap in a small table is between two of its cells, so it says which: "Bryn, Lap 1 to Lap 6". */
   const between = (f: Fact) => {
     const [a, b] = (f.parts ?? []).map((id) => conditions(r.facts.find((q) => q.id === id)?.where, data.cols.map((c) => c.name)) ?? []), same = (p: Condition, q: Condition) => p.col === q.col && p.op === q.op && p.value === q.value;
@@ -135,9 +139,10 @@ export function numbers(g: Checked): string {
   });
   const stated = r.form === "few" ? r.y.map((id) => [r.names[id] ?? id, "Written in the project", `${G.value(id)?.text ?? ""}${r.stated.find((s) => s.id === id)?.pm ? ` ± ${r.stated.find((s) => s.id === id)!.pm}` : ""}`]) : [];
 
-  const all = heads.length - 1, wide = Math.floor(all / 2), lines = [
+  const all = heads.length - 1, wide = Math.floor(all / 2), across = (n: number) => (n > 1 ? ` colspan="${n}"` : ""), marked = [...stated, ...facts];
+  const lines = [
     ...rows.map((q) => `<tr><th scope="row">${esc(cap(q[0]!))}</th>${q.slice(1).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`),
-    ...[...stated, ...facts].map(([a, b, c]) => `<tr><th scope="row">${esc(cap(a!))}</th><td${wide > 1 ? ` colspan="${wide}"` : ""}>${esc(b!)}</td><td${all - wide > 1 ? ` colspan="${all - wide}"` : ""}>${esc(c!)}</td></tr>`),
+    ...marked.map(([a, b, c], i) => `${rows.length && !i ? `<tr data-head><th scope="col">Group</th><th scope="col"${across(wide)}>What it is</th><th scope="col"${across(all - wide)}>Value</th></tr>` : ""}<tr><th scope="row">${esc(cap(a!))}</th><td${across(wide)}>${esc(b!)}</td><td${across(all - wide)}>${esc(c!)}</td></tr>`),
   ];
   return `<table><caption>${esc(G.words(r.title))}</caption><thead><tr>${heads.map((h) => `<th scope="col">${esc(cap(h))}</th>`).join("")}</tr></thead><tbody>${lines.slice(0, MOST).join("")}</tbody></table>${lines.length > MOST ? `<p>The first ${MOST} of ${lines.length} rows.</p>` : ""}<p>${esc(source(r, [...(r.x && !G.col(r.x)?.levels ? [r.x] : []), ...(measured.length ? measured : r.y)].map(short)))}</p>`;
 }

@@ -14,6 +14,7 @@ import type { PlotData, Recipe } from "@/lib/graphs/recipe";
 import { useEnv, useRuntime } from "../../context";
 import { labelOf } from "../../labels";
 import { useDoc, useSection, useStore } from "../../store";
+import { Doubts } from "./Doubts";
 import { axesOf, canEditRows, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, rowsOf, standsOn, withCell, withoutRow, withRow, withRows, type GraphSection, type Made, type Stand } from "./edit";
 import { NewGraph } from "./NewGraph";
 import { RowsGrid } from "./RowsGrid";
@@ -56,8 +57,14 @@ export default function GraphBody({ id }: { id: string }): ReactNode {
   const section = s?.kind === "graph" && s.recipe ? s : null;
   const { rows, state } = useRows(section?.recipe), other = useRows(section?.other);
   const [why, setWhy] = useState("");
+  // The button goes once it is pressed, so the focus goes to what it says instead.
+  const done = useRef<HTMLParagraphElement>(null), toDone = useRef(false), waiting = !!section && !isSaid(section);
+  useEffect(() => {
+    if (toDone.current && !waiting) done.current?.focus({ preventScroll: true });
+    toDone.current = false;
+  }, [waiting]);
   if (!section) return null;
-  const recipe = section.recipe!, waiting = !isSaid(section);
+  const recipe = section.recipe!;
 
   /** Makes a change to the section as it is now. Answers why not, or "". */
   const change = (make: (now: GraphSection) => Made, name?: string): string => {
@@ -76,6 +83,7 @@ export default function GraphBody({ id }: { id: string }): ReactNode {
     <div className="xe-graph" data-graph-of={id}>
       <div {...lookAttrs(env.theme)} style={themeStyle(env.theme)} className="xe-graph-look">
         <Graph recipe={apart(recipe)} rows={rows} theme={env.theme} />
+        {waiting && <Doubts words={section.ask?.marked ?? []} />}
       </div>
       {section.other && other.state === "ready" && <Pair section={section} rows={rows} otherRows={other.rows} onSwap={() => press((now) => { const next = swapPair(now); return remade(next, next.recipe!, other.rows); }, `switch ${label}`)} />}
       <RightOrNot
@@ -83,10 +91,6 @@ export default function GraphBody({ id }: { id: string }): ReactNode {
         section={section}
         waiting={waiting}
         list={standsOn(recipe, rows, section.ask?.quotes)}
-        onRight={() => {
-          store.patch(id, (x) => (x.kind === "graph" ? sayRight(x) : x), `say ${label} is right`);
-          uiApi.say("You've said this graph is right.");
-        }}
       />
       <div aria-live="polite">{why && <p className="text-error">{why}</p>}</div>
       <div className="xe-graph-parts">
@@ -126,14 +130,32 @@ export default function GraphBody({ id }: { id: string }): ReactNode {
         <Hide section={section} onHide={(p) => press((now) => ({ ok: true, section: hidden(now, p) }), `protect ${label}'s numbers`)} />
       </div>
       <div className="xe-graph-end">
+        {!waiting && section.said && (
+          <p ref={done} tabIndex={-1} className="xe-graph-done">
+            <Check aria-hidden size={16} strokeWidth={2.5} /> You said this is right.
+          </p>
+        )}
         {undo?.includes(label) && (
           <Button size="sm" label={`Undo: ${undo}`} onClick={() => uiApi.say(store.undo().words)}>
             Undo
           </Button>
         )}
-        <Button variant="ink" size="sm" onClick={() => uiApi.close()}>
+        <Button variant={waiting ? undefined : "ink"} size="sm" onClick={() => uiApi.close()}>
           Done
         </Button>
+        {waiting && (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              toDone.current = true;
+              store.patch(id, (x) => (x.kind === "graph" ? sayRight(x) : x), `say ${label} is right`);
+              uiApi.say("You've said this graph is right.");
+            }}
+          >
+            Looks right
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -158,14 +180,11 @@ function Part({ name, children }: { name: string; children: ReactNode }) {
 
 /* ---------------- The three things first ---------------- */
 
-function RightOrNot({ section, waiting, list, onRight }: { section: GraphSection; waiting: boolean; list: Stand[]; onRight: () => void }) {
-  const [all, setAll] = useState(false), done = useRef<HTMLParagraphElement>(null), [said, setSaid] = useState(false);
+function RightOrNot({ section, waiting, list }: { section: GraphSection; waiting: boolean; list: Stand[] }) {
+  const [all, setAll] = useState(false);
   const r = section.recipe!, ask = section.ask, place = placeOf(r.from);
   // What the words say, and what couldn't be found, are never behind a button.
   const first = list.filter((q, i) => q.said || q.lost || i < LISTED), shown = all || list.length - first.length < 3 ? list : first;
-  useEffect(() => {
-    if (said && !waiting) done.current?.focus();
-  }, [said, waiting]);
   const questions = waiting ? [...new Set([ask?.first, ...(ask?.questions ?? [])].filter((q): q is string => !!q))] : [];
   return (
     <section aria-label="Where its numbers came from">
@@ -192,26 +211,6 @@ function RightOrNot({ section, waiting, list, onRight }: { section: GraphSection
         <Button size="sm" onClick={() => setAll(true)}>
           {`Show all ${list.length}`}
         </Button>
-      )}
-      {waiting && !!ask?.marked.length && <p className="xe-graph-marked">Check these words: {ask.marked.filter((w, i, all) => !all.some((o, j) => j !== i && o.includes(w) && (o !== w || j < i))).map((w) => `“${w}”`).join(", ")}.</p>}
-      {waiting ? (
-        <div>
-          <Button
-            variant="primary"
-            onClick={() => {
-              setSaid(true);
-              onRight();
-            }}
-          >
-            Looks right
-          </Button>
-        </div>
-      ) : (
-        section.said && (
-          <p ref={done} tabIndex={-1} className="xe-graph-done">
-            <Check aria-hidden size={16} strokeWidth={2.5} /> You said this is right.
-          </p>
-        )
       )}
     </section>
   );
