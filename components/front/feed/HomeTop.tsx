@@ -32,7 +32,7 @@ export function HomeTop({ graphs = graphsOn() }: { graphs?: boolean }) {
   return (
     <div className="front-wrap front-top" data-graphs={graphs || undefined}>
       <Title lines={["Turn coursework", ["into a page", "for employers."]]} size="home" />
-      <Feed by="scroll" turns="Turn the spreadsheet into the page" names={[PLANETS, SESSIONS]} action={<BuildButton size="lg" className="glass-mint" />}>
+      <Feed by="scroll" turns="Turn the spreadsheet into the page" names={[PLANETS, SESSIONS]} action={<BuildButton size="lg" />}>
         <Cut file={{ name: PLANETS, html: planetBook.sheet, heads: planetBook.heads }} label="The page made from the first spreadsheet">
           <Address on="white" />
           <AlexCard />
@@ -57,7 +57,7 @@ export function HomeTop({ graphs = graphsOn() }: { graphs?: boolean }) {
           )}
         </Cut>
       </Feed>
-      {graphs && <CloudMarks galaxies />}
+      {graphs && <CloudMarks galaxies fuller />}
       <ExampleLine />
       <Rows lone>
         <Row href="/how-to-read-an-exhbt">Employers read it free, with no account.</Row>

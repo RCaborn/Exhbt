@@ -88,6 +88,14 @@
       padding-inline: 15px;
     }
   }
+  /* Large text on a phone: the button's words stay in it. */
+  @container front (width < 19rem) {
+    .front-own .astryx-button {
+      max-width: 100%;
+      padding-inline: min(1.75rem, 7vw);
+      font-size: min(1.1rem, 7.6vw);
+    }
+  }
   .front-name-line {
     min-height: 1.375rem;
     margin-top: 12px;

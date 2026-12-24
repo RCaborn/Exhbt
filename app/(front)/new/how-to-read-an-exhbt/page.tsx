@@ -29,7 +29,7 @@ const NOT_CHECKED = [
   "We don’t check who the author is. The name is the one the author gave us.",
   "Our AI may have drafted the words from the author’s files. The author confirms them.",
   // The page for a job is on sale or it isn't (lib/entitlements.ts), as on today's page.
-  ...(JOB_LINKS_LIVE ? ["On a page made for your job, we write the line about fit. The author can remove the project but can’t reword the line."] : []),
+  ...(JOB_LINKS_LIVE ? ["On a page made for your job, our AI usually writes the line about fit. The author can remove the project but can’t reword the line."] : []),
 ];
 
 /** How to read an exhbt (decision 0051): one project with a note beside each part, what the ticks mean and what we don't check. */

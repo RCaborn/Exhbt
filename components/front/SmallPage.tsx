@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
 import { GRAPH_CSS } from "@/components/graphs/draw/css";
-import { headingFamily } from "@/components/portfolio/themeFonts";
 import { demoOwner } from "@/lib/exhbt";
 import { EXAMPLES, foundTitle, type ExampleKey } from "@/lib/front/example-graphs";
 import { graphVars } from "@/lib/graph-vars";
@@ -8,6 +7,7 @@ import { graphsOn } from "@/lib/graphs-switch";
 import { contrastRatio, DEFAULT_THEME, type PortfolioTheme } from "@/lib/portfolio-themes";
 import { Bars } from "./Bars";
 import { draw } from "./ExampleGraph";
+import { miniFamily } from "./miniFaces";
 import "./small-page.css";
 
 const CLOUDS: readonly ExampleKey[] = ["small-planets", "galaxy-distances"];
@@ -54,7 +54,7 @@ export function SmallPage({ theme, order = EXAMPLES, className = "" }: { theme: 
   const look = {
     "--mini-ground": p.ground, "--mini-ink": p.heading, "--mini-soft": p.soft, "--mini-line": p.line, "--mini-figure": p.figure,
     "--mini-avatar": p.avatar, "--mini-avatar-ink": p.avatarInk, "--mini-ring": v?.["--pf-photo-ring"], "--mini-round": theme.photo === "square" ? "0" : "50%",
-    "--mini-face": headingFamily(theme), "--mini-weight": theme.type.displayWeight, "--mini-size": SIZE[theme.type.display],
+    "--mini-face": miniFamily(theme), "--mini-weight": theme.type.displayWeight, "--mini-size": SIZE[theme.type.display],
     "--mini-stretch": v?.["--pf-display-stretch"], "--mini-case": v?.["--pf-name-case"],
     "--g-ground": g["--g-ground"], "--g-soft": g["--g-soft"], "--g-strong": g["--g-strong"], "--g-quiet": g["--g-quiet"],
   } as CSSProperties;

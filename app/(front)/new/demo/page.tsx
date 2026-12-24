@@ -8,13 +8,13 @@ import { HomePage } from "@/components/portfolio/themes/pages";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { SiteLink } from "@/components/site/SiteLink";
 import { demoExhbts, demoNotes, demoPortfolio } from "@/lib/exhbt";
+import { actionHref } from "@/lib/front/action";
 import { barsOf, EXAMPLES, foundTitle, type ExampleKey } from "@/lib/front/example-graphs";
 import { graphsOn } from "@/lib/graphs-switch";
 import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { arrangeTiles } from "@/lib/portfolio-tiles";
 import { marketingMetadata, marketingUrl } from "@/lib/seo";
-import { startWaysIn } from "@/lib/start-everyone-server";
 
 export const metadata = marketingMetadata("demo");
 
@@ -42,7 +42,7 @@ function projectsIn(theme: PortfolioTheme): HomeProject[] {
  * look the address asks for (?look=night), and the row of looks. A look nobody is offered now, or none, is the first.
  */
 export default async function NewDemo({ searchParams }: { searchParams: Promise<{ look?: string | string[] }> }) {
-  const [{ look }, looks, start] = await Promise.all([searchParams, eightLooks(), startWaysIn()]);
+  const [{ look }, looks, action] = await Promise.all([searchParams, eightLooks(), actionHref()]);
   const theme = looks.find((t) => t.id === look) ?? looks[0]!;
   // Two of the earlier looks list the work with no graphs, so there the first project has the band, as on today's page.
   const listed = !theme.parts && theme.treatment.work !== "cards";
@@ -53,7 +53,7 @@ export default async function NewDemo({ searchParams }: { searchParams: Promise<
         <p>
           Example exhbt. Alex McNeil and the physics degree are real. Everything else is made up to show what an employer sees. The address is only an example.
         </p>
-        <SiteLink href={start ? "/build" : "/roadmap/new"}>Get your own</SiteLink>
+        <SiteLink href={action}>Get your own</SiteLink>
       </aside>
       <div className="front-example">
         <LookRow looks={looks} chosen={theme} overDark={"data-dark" in attrs} />

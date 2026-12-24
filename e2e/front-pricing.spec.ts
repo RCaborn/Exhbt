@@ -79,7 +79,7 @@ test("while nobody can pay, the page says so where the buttons were and offers n
   // The prices stay, and so do the other two questions.
   await expect(plan(page, "Premium").locator(".front-plan-name p")).toHaveText(priceEach("premium")!);
   await page.getByText("What if I move to a smaller plan?").click();
-  await expect(page.getByText("Nothing is deleted. On Free your exhbt isn’t public")).toBeVisible();
+  await expect(page.getByText("Nothing is deleted. Your exhbt shows as many published projects as your new plan allows, in your order. On Free your exhbt isn’t public")).toBeVisible();
   await expect(page.locator(".front-qs details")).toHaveCount(2);
 });
 

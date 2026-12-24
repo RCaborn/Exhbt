@@ -302,9 +302,12 @@ test("the browser finds nothing to complain of on the shared parts, or on Log in
   await page.request.get("/dev/home?switch=on", { maxRedirects: 0 });
   await page.goto("/dev/front");
   await expect(page.locator("details").first()).toBeVisible();
+  // Safari calls it an error when a page is left while it still fetches the pages behind its links.
+  await page.waitForLoadState("networkidle");
   for (const path of SIGN_IN) {
     await page.goto(path);
     await expect(page.locator(".front-card form[data-ready=true]")).toBeVisible();
+    await page.waitForLoadState("networkidle");
     // Pressed empty, the form answers, so the page is alive.
     await page.locator(".front-card form button[type=submit]").last().click();
     await expect(page.locator(".front-card :is([role=alert], [aria-invalid=true])").first()).toBeVisible();

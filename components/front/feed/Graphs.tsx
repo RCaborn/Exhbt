@@ -38,7 +38,7 @@ const Key = ({ of }: { of: readonly (readonly [kind: string, name: string])[] })
   </ul>
 );
 
-/** The test planets: found by both filters, by the per-star filter alone, and by neither. The page needs <CloudMarks /> before it. */
+/** The test planets: found by both filters, by the per-star filter alone, and by neither. The page needs <CloudMarks fuller /> before it. */
 export function Planets() {
   const { ticks } = clouds().planets;
   const only = PLANETS.found.filter((f) => f === 1).length;
@@ -49,7 +49,7 @@ export function Planets() {
         label={`${PLANETS.of.toLocaleString("en-GB")} test planets by size and by how noisy their star is. ${only} were found only by the per-star filter.`}
         ends={["Quiet stars", "Active stars"]}
       >
-        <PlanetCloud />
+        <PlanetCloud fuller />
         <span style={at(four + 1.5)}>4 times Earth</span>
         <span style={at(ticks.find((t) => t.v === "2")?.at ?? 50)}>Twice Earth</span>
         <span style={at(four + 1.5)} data-end="">

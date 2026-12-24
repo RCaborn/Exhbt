@@ -1,10 +1,12 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { ENTITLEMENTS, planFeatures, planLines, PLAN_NAMES } from "../lib/entitlements";
+import { demoOwner } from "../lib/exhbt";
+import { EXAMPLES, foundTitle } from "../lib/front/example-graphs";
 import { reached, ROOT, wayTo } from "./imports";
 
-/* What the new Pricing says each plan includes, and what its pages may be made of (decision 0051). It opens no page. */
+/* What the new Pricing says each plan includes, and what its pages may be made of (decision 0051). It opens no page of the site. */
 
 const swapped = (line: string) => line.replace(/ on you\.\S+$/, " on your address");
 const PLANS = ["free", "premium", "max"] as const;
@@ -31,6 +33,29 @@ test("no plan's figure is typed on Pricing or For universities", () => {
   for (const file of ["app/(front)/new/pricing/page.tsx", "app/(front)/new/universities/page.tsx"]) {
     const code = readFileSync(path.join(ROOT, file), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
     expect(code.match(/£\d|\b\d+ (?:projects?|roadmaps?|looks?)\b/g), file).toBeNull();
+  }
+});
+
+test("the small pictures' faces have every letter that is set in them", async ({ page }) => {
+  const said = [...demoOwner.name, ...demoOwner.name.toUpperCase(), ...EXAMPLES.map(foundTitle).join("")].filter((c, i, all) => all.indexOf(c) === i && c.trim());
+  const dir = path.join(ROOT, "components/front/fonts");
+  const files = readdirSync(dir).filter((f) => f.endsWith(".woff2"));
+  expect(files).toHaveLength(7);
+  for (const f of files) {
+    // A letter the file lacks is drawn in the fallback, at the width it has there.
+    const lacks = await page.evaluate(
+      async ({ data, said }) => {
+        const face = await new FontFace("mini", `url(data:font/woff2;base64,${data})`).load();
+        document.fonts.add(face);
+        const c = document.createElement("canvas").getContext("2d")!;
+        const wide = (font: string, s: string) => ((c.font = `100px ${font}`), c.measureText(s).width);
+        const out = said.filter((s) => wide("mini, serif", s) === wide("serif", s) && wide("mini, monospace", s) === wide("monospace", s));
+        document.fonts.delete(face);
+        return out;
+      },
+      { data: readFileSync(path.join(dir, f)).toString("base64"), said },
+    );
+    expect(lacks, f).toEqual([]);
   }
 });
 
