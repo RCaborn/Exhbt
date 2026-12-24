@@ -9,7 +9,7 @@ import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./
 import { measured, wholeUnit } from "./measure";
 import { Slots } from "./slots";
 import { fill } from "./draw/text";
-import { deep, fromFile, saidLarge, unseen } from "./every";
+import { deep, fromFile, saidLarge, onlyHere, unseen } from "./every";
 import { mend } from "./mend";
 import { paperOf, planOf as sent, type Paper } from "./paper";
 import { plain, spoken } from "./plain";
@@ -244,6 +244,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     ...(rows?.recipe.origin === "code" ? [{ at: "", q: TITLE_ASK }] : []),
   ].flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : [])).slice(0, PLOT_LIMITS.questions);
   if (line) return { every: quiet!.g, plain: flat!, show: "every", ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
-  const show = every && (d!.show === "every" && !untold && !lost || !flat) ? "every" : "plain", { one, ...both } = kept(quiet?.g, flat ?? undefined, show); if (one) misses.push({ id: "show", what: "both pictures draw the same marks, so there is one" });
+  // Its gap is a hair on the scale, and the number the title gives for it stands on that picture alone: it stays first.
+  const told = flat && every && d!.show !== "every" && !untold && !lost ? safe(misses, "the title's numbers", () => onlyHere(every, flat), null) : null; if (told) misses.push({ id: "show", what: `the title gives ${told}, and only the picture of every reading prints it` });
+  const show = every && (d!.show === "every" && !untold && !lost || !flat || told) ? "every" : "plain", { one, ...both } = kept(quiet?.g, flat ?? undefined, show); if (one) misses.push({ id: "show", what: "both pictures draw the same marks, so there is one" });
   return { ...both, show, ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
 }

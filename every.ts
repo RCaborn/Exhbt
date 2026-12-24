@@ -5,6 +5,7 @@ import { choose, finish, TITLE_ASK, type Miss } from "./check";
 import { count, LOOSE } from "./claims";
 import { wordCount, type View } from "./choose";
 import { layout, type Checked } from "./draw";
+import { figure } from "./draw/figure";
 import { brief, fill, number } from "./draw/text";
 import { laid, lengthText, moreBelow, tailSaid } from "./laid";
 import { afterNumber } from "./measure";
@@ -514,15 +515,23 @@ function first(a: Ask, q: Built, tens = false): { show: "every" | "plain"; why: 
 const typed = (words: string): string[] => (words.match(/\d[\d,]*(?:\.\d+)?(?::\d\d(?:\.\d+)?)*/g) ?? []).map((t) => t.replace(/,(?=\d{3})|,$/g, "")), dpIn = (t: string) => t.split(".")[1]?.length ?? 0;
 /** The same number, or one that rounds to it: "296" in a title is the 295.8 on the picture. */
 const sameNumber = (said: string, drawn: string) => said === drawn || !said.includes(":") && !drawn.includes(":") && dpIn(drawn) > dpIn(said) && Number(drawn).toFixed(dpIn(said)) === said;
-/** The words on a drawing at both of its sizes, without the numbers of its scales. */
-const onIt = (g: Checked): string[] => [340, 720].map((w) => (layout(g, w).svg.match(/<text\b[^>]*>[\s\S]*?<\/text>/g) ?? []).filter((t) => !/^[^>]*gx-tk/.test(t)).map((t) => t.replace(/<[^>]+>/g, " ")).join(" ; "));
+/** The numbers on a drawing at both of its sizes as its page shows them, which may have given some up, without those of its scales. It is asked more than once of the same picture, and drawn once. */
+const onIt = (g: Checked): string[][] => { const had = drawnOnce.get(g); if (had) return had; const l = figure(g, [340, 720]).drawings.slice(0, 2).map((d) => typed((d.svg.match(/<text\b[^>]*>[\s\S]*?<\/text>/g) ?? []).filter((t) => !/^[^>]*gx-tk/.test(t)).map((t) => t.replace(/<[^>]+>/g, " ")).join(" ; "))); drawnOnce.set(g, l); return l; }, drawnOnce = new WeakMap<Checked, string[][]>();
 /**
  * The first number in the title that the copied rows print and this picture doesn't, at one of its sizes: "from 9.3% to 3.3%" over twelve months, none of them
  * 3.3%. A number neither of them prints, like the £10 of a deposit, decides nothing.
  */
 export function unseen(every: Checked, flat: Checked): string | null {
-  const said = typed(fill(flat.recipe.title, flat.recipe)); if (!said.length) return null; const h = layout(flat, 720).hits, rows = h.x.flatMap((_, k) => typed(h.read(k).title)), here = onIt(every).map(typed);
-  return said.find((t) => rows.some((n) => sameNumber(t, n)) && here.some((l) => !l.some((n) => sameNumber(t, n)))) ?? null;
+  const said = typed(fill(flat.recipe.title, flat.recipe)); if (!said.length) return null; const h = layout(flat, 720).hits, rows = h.x.flatMap((_, k) => typed(h.read(k).title));
+  return said.find((t) => rows.some((n) => sameNumber(t, n)) && onIt(every).some((l) => !l.some((n) => sameNumber(t, n)))) ?? null;
+}
+/**
+ * The other way about: the first number in the title that this picture prints and the copied rows don't at either size, like the "4.6% more" worked out between two
+ * averages. The wide drawing decides, as a phone's own letters may still find room for what isn't on the narrow one here.
+ */
+export function onlyHere(every: Checked, flat: Checked): string | null {
+  const said = typed(fill(every.recipe.title, every.recipe));
+  return said.find((t) => onIt(every).at(-1)!.some((n) => sameNumber(t, n)) && !onIt(flat).some((l) => l.some((n) => sameNumber(t, n)))) ?? null;
 }
 
 /* ---------------- a view of one long file, where the model gave no rows ---------------- */
@@ -550,7 +559,7 @@ export function fromFile(file: Plan["file"] & { groups?: { code: string; name: s
  */
 export function saidLarge(g: Checked, words: string, limit: { value: string; name: string; on: string } | undefined, m: Material): Checked {
   const r = g.recipe, f = r.facts.find((x) => x.id === r.mark), edge = typed(limit?.value ?? "")[0], /* "More than 10 minutes" doesn't say that 10 of them were. */ said = typed(words).filter((x) => !(f && ["tail", "count"].includes(f.kind) && x === edge)), held = (t: string) => typed(t).some((x) => said.some((q) => sameNumber(q, x))), t = m.tables.find((q) => q.id === r.table), col = t?.cols.find((c) => c.name === r.y[0]);
-  if (!f || r.small || held(f.say ?? f.text) || held(f.text) || ["ratio", "percent"].includes(f.kind) && /\b(?:halv|half|twice|doubl|tripl|treb|times)/i.test(words) || !onIt(g).some((q) => typed(q).includes(typed(f.say ?? f.text)[0] ?? ""))) return g;
+  if (!f || r.small || held(f.say ?? f.text) || held(f.text) || ["ratio", "percent"].includes(f.kind) && /\b(?:halv|half|twice|doubl|tripl|treb|times)/i.test(words) || !onIt(g).some((q) => q.includes(typed(f.say ?? f.text)[0] ?? ""))) return g;
   const used = `${r.title} ${r.note ?? ""} ${r.tested ?? ""}`, rest = r.facts.filter((x) => x !== f || used.includes(`{${f.id}}`)), { mark: _, ...bare } = r;
   const read = /^\s*[\u00a3$\u20ac]?\s*(-?[\d,]*\.?\d+)\s*(.*?)\s*$/.exec(limit?.value ?? ""), v = read ? Number(read[1]!.replace(/,/g, "")) : NaN, there = Number.isFinite(v) && m.sentences.some((s) => typed(s.text).some((x) => Number(x) === v)), mine = !read?.[2] || unitFactor(read[2], col?.unit) === 1;
   if (limit?.on === "values" && there && mine && col?.num && t && ["tail", "marks"].includes(r.form) && !r.by && !r.only && r.y.length === 1 && !r.guide && !r.log?.length) {
