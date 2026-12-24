@@ -1,5 +1,5 @@
 import type { RawTable } from "./read";
-import { inBrackets, isGap, squash } from "./num";
+import { inBrackets, isGap, oddly, squash } from "./num";
 import { whenOf } from "./when";
 import { unitWords } from "./units";
 
@@ -14,7 +14,7 @@ import { unitWords } from "./units";
  *  G  a whole table on one line, its headings each ending at a unit: "Load (N) Stretch (mm) 0 0 1 4.2 2 8.1"
  * Anything that doesn't repeat evenly is left as prose: a wrong table is worse than none.
  */
-export const isNumberish = (s: string) => /^[~<>≈]?\s*[-+−–]?\s*[£$€]?\s*[-+−–]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?\s*(%|°C?|[a-zA-Zµ/²³]{1,5})?(\s*\([^)]*\))?\s?[*\u2020\u2021]*$/.test(s.trim()) && /\d/.test(s.replace(/\([^)]*\)/g, "")) || inBrackets(s);
+export const isNumberish = (s: string) => /^[~<>≈]?\s*[-+−–]?\s*[£$€]?\s*[-+−–]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?\s*(%|°C?|[a-zA-Zµ/²³]{1,5})?(\s*\([^)]*\))?\s?[*\u2020\u2021]*$/.test(s.trim()) && /\d/.test(s.replace(/\([^)]*\)/g, "")) || inBrackets(s) || oddly(s);
 /** What people write where a reading is missing. */
 export const isLost = (s: string) => isGap(s) || /^\(?(?:lost|missing|closed|shut|broken|spoilt|spoiled|void|absent|ill|away|unclear|illegible|no (?:data|reading|record|sample)|not (?:measured|recorded|taken|done|known|read|open)|n\.?[dkr]\.?|tbc|x)\)?\.?$/i.test(s.trim());
 const CAPTION = /^\s*(table|tab\.|listing)\s*[\dA-Z]+(?:\.\d+)?\b[:.]?\s*/i;

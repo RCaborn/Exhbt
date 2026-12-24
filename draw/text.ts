@@ -20,19 +20,21 @@ export const guess = (wide: number): Measure => (text, size, weight) => {
 
 /** After the 2 or the 3 of a unit comes no letter and no figure, but for "W/m2K", and it stands in no file's name: "run cm3.csv". */
 const ENDS = "(?!(?!K(?![\\p{L}\\p{N}]))[\\p{L}\\p{N}_]|[\\p{L}\\p{N}_ -]{0,40}\\.(?:csv|tsv|xlsx?|ods|txt|md|docx?|pdf|json|ipynb|png|jpe?g)\\b)";
-/** Nobody calls a thing "cm3" or "m^2". */
-const SURE = new RegExp(`(?<![\\p{L}_])((?:[n\u00b5\u03bcucmdkK]m|ft|yd)\\^?|(?:m|in|mi)\\^)([23])${ENDS}`, "gu"), PER_SECOND = new RegExp(`(?<=(?<![\\p{L}_])m/)(s\\^?)(2)${ENDS}`, "gu");
-/** "m2" by itself could be a name, so it needs a number, "per" or a stroke before it, an area or a volume, or something it is shared by: "m3/s". */
-const METRE = new RegExp(`(?:(?<=(?:\\d|(?<!\\p{L})(?:[Pp]er|[Ee]ach|[Ee]very)|[/\u00b7]|(?:[Aa]reas?|[Vv]olumes?|[Ss]pace|[Ff]ootprint|[Dd]ischarge|[Ff]low|[Ff]loor|[Ss]ize)[,:]?(?:\\sin)?)[\\s\u00a0]?[([]?)|(?<![\\p{L}_])(?=m[23]/(?!m\\d)\\p{L}))(m|in|mi)([23])${ENDS}`, "gu"), AT_END = /(?<=^|[,([]\s?(?:in\s)?|\sin\s)(m)([23])(?=$|[)\],])/g;
-/** Models m1, m2 and m3: with an m1 or an m4 beside it, "m2" is one of them. */
-const FAMILY = /(?<![\p{L}\p{N}_.])m[014-9](?![\p{L}\p{N}])/u, up = (_: string, u: string, n: string): string => u.replace("^", "") + (n === "2" ? "\u00b2" : "\u00b3");
+const LONG = "(?:[n\u00b5\u03bcucmdkK]?m|ft|yd|in|mi)", PER_SECOND = new RegExp(`(?<=(?<![\\p{L}_])m/)(s\\^?)(2)${ENDS}`, "gu");
+/** "km2" by itself could be the second kilometre and "m2" a name, so it needs a number, "per" or a stroke before it, an area or a volume, a stroke or "per" after it, or a caret of its own: "cm^3". */
+const LENGTH = new RegExp(`(?:(?<=(?:(?:(?<![\\p{L}\\p{N}_.])|(?<=\\d\\s?[x\u00d7]\\s?))[\\d.,]*\\d|(?<!\\p{L})(?:[Pp]er|[Ee]ach|[Ee]very|[Aa]nd|[Hh]ow many)|[/\u00b7]|(?:[Aa]reas?|[Vv]olumes?|[Ss]pace|[Ff]ootprint|[Dd]ischarge|[Ff]low|[Ff]loor|[Ss]ize|[Cc]apacity)[,:]?(?:\\sin)?)[\\s\u00a0]?[([]?)|(?<![\\p{L}_])(?=${LONG}\\^|${LONG}[23](?:/(?!${LONG}\\d)\\p{L}|\\sper\\s)))(${LONG}\\^?)([23])${ENDS}`, "gu"), AT_END = new RegExp(`(?<=[([]\\s?(?:in\\s)?)(${LONG})([23])(?=[)\\],])`, "gu"), LAST = new RegExp(`(?<=^|,\\s?(?:in\\s)?|\\sin\\s)(${LONG})([23])(?=$|[)\\],])`, "gu");
+/** Models m1, m2 and m3, and the kilometres km1, km2 and km3: with a 1 or a 4 beside it, "km2" is one of them. */
+const FAMILY = new RegExp(`(?<![\\p{L}\\p{N}_.])(${LONG})[014-9](?![\\p{L}\\p{N}])`, "gu"), up = (_: string, u: string, n: string): string => u.replace("^", "") + (n === "2" ? "\u00b2" : "\u00b3");
+/** "cm3 s-1", "mol dm-3": no font of ours holds every raised figure, so a unit with a power below nothing stays whole, as it was typed. */
+const BELOW = /(?<![\p{L}\p{N}_])(?:(?:[kcmdn\u00b5MG]?(?:mol|m|g|s|l|L|J|W|N|Pa|K|V|A|C)|\u00b0C|h|min|day|yr)\^?[-\u2212]?\d?[\s\u00a0\u00b7.]){1,4}[kcmdn\u00b5MG]?(?:mol|m|g|s|l|L|J|W|N|Pa|K|V|A|C|h|min|day|yr)\^?[-\u2212]\d(?:[\s\u00a0\u00b7.][kcmdn\u00b5MG]?(?:mol|m|g|s|l|L|J|W|N|Pa|K|V|A|C)\^?[-\u2212]?\d)*(?![\p{L}\p{N}])/gu;
 /**
  * "cm3", "m2" and "km^2" as a printer sets them, with a raised 2 or 3, and only where they are printed: what is matched with the source stays as it was typed.
  * Only these two, which every font we have holds, and only for a length, so CO2 and H2 stay. At the end of a scale's name (`scale`) an "m2" is always the unit.
  */
 export function raised(s: string, scale = false): string {
-  if (!/(?:m|ft|yd|in|mi|\/s)\^?[23](?!\d)/.test(s)) return s; const t = s.replace(SURE, up).replace(PER_SECOND, up);
-  return FAMILY.test(t) ? t : (scale ? t.replace(AT_END, up) : t).replace(METRE, up);
+  if (!/(?:m|ft|yd|in|mi|\/s)\^?[23](?!\d)/.test(s)) return s; const kin = new Set([...s.matchAll(FAMILY)].map((m) => m[1]!)), lift = (all: string, u: string, n: string): string => (kin.has(u) ? all : up(all, u, n));
+  const one = (t: string): string => { const q = t.replace(PER_SECOND, up).replace(AT_END, lift); return (scale ? q.replace(LAST, lift) : q).replace(LENGTH, lift); }; let out = "", at = 0;
+  for (const m of s.matchAll(BELOW)) { out += one(s.slice(at, m.index)) + m[0]; at = m.index + m[0].length; } return out + one(s.slice(at));
 }
 /** What may follow a range of numbers without a space: "5-10mm", "9-5pm". Anything else in letters makes it a code. */
 const RANGE = /(?<![\w.,:/\u2013\u2212-])(\d[\d,]*(?:\.\d+)?)-(\d[\d,]*(?:\.\d+)?)(?![\d/:\u2013\u2212-]|[.,]\d|\.[a-z]|(?!(?:[mck]?m|[mk]?g|m?s|m?l|h|mins?|hrs?|[ap]m|th|k)\b)[A-Za-z_])/g;
@@ -165,6 +167,8 @@ export const fewer = (lines: readonly string[], few: number): string[] => lines.
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) => s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
 
+/** A size and no unit: thousands, millions, billions. A number typed another way beside them ("640K", "950") prints as it was typed. */
+export const sized = (u?: string): boolean => /^(?:k|M|bn)$/.test(u ?? "");
 export function unit(text: string, u?: string): string {
   if (!u) return text;
   if (/^£(?:m|k|bn)$/.test(u)) return `${text.startsWith("\u2212") ? "\u2212" : ""}£${text.replace("\u2212", "").replace("£", "").replace(/(m|k|bn)$/, "")}${u.slice(1)}`;
@@ -172,14 +176,14 @@ export function unit(text: string, u?: string): string {
   // "£20 per m²" and "3% a week".
   if (/^[£$€%] /.test(u)) return `${unit(text, u[0])}${u.slice(1)}`;
   // "60%" and an angle's "45°" are written close up. A temperature takes its space, as every other unit does: "60 °C".
-  if (/^(?:%|°$)/.test(u)) return text + u;
+  if (/^(?:%|°$|(?:p|M|bn)$)/.test(u)) return text + u; if (u === "k") return `${text}K`;
   return `${text} ${u}`;
 }
 
 /** Under the graph, for a line whose name found no room beside it: "Safe limit 50 (the upright line)". */
 export const lineIs = (name: string, line: "upright line" | "line across") => `${name.charAt(0).toUpperCase()}${name.slice(1)} (the ${line})`;
 /** Whether a unit is said once, on the scale's name, and not again at every number: letters are ("ms", "°C"), and a sign (%, £, an angle's °) stays with each number. */
-export const lettered = (u?: string): u is string => !!u && !/^[%£$€°]$|^£/.test(u);
+export const lettered = (u?: string): u is string => !!u && !/^[%£$€°kM]$|^bn$|^£/.test(u);
 /** A unit in letters short enough to stand beside the numbers that matter most: "335 ms". The rest have it on their scale. */
 export const brief = (u?: string): u is string => lettered(u) && u.length <= 7 && !/\s/.test(u);
 /** "31 weeks" as "31", beside a scale that has said weeks. */

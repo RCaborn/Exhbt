@@ -1,6 +1,6 @@
 import type { Checked } from "./draw";
 import { conditions, match } from "./draw/slice";
-import { date, number, unit as withUnit } from "./draw/text";
+import { date, number, sized, unit as withUnit } from "./draw/text";
 import type { Fact, PlotData } from "./recipe";
 import { between } from "./num";
 import { wordNumber } from "./written";
@@ -35,7 +35,7 @@ export function recounted(g: Checked): Checked {
     if (f.kind !== "value" && f.kind !== "share" || !f.where || !conditions(f.where, names)) return f; const rows = match(data, f.where)?.flatMap((k, i) => (k ? [i] : [])) ?? [], c = col(f.cols[0]), i = rows[0]!, v = rows.length === 1 ? c?.v?.[i] : undefined; if (!c || v === null || v === undefined || c.levels) return f; if (c.type === "date") return v === f.value ? f : { ...f, value: v, text: c.say?.[i]?.trim() || date(v, "day") };
     const value = v / 10 ** (c.dp ?? 0);
     if (f.kind === "share") { const w = col(g.recipe.y[1]), whole = w?.v?.[i]; if (!whole) return f; const of = whole / 10 ** (w!.dp ?? 0), pct = (100 * value) / of; return near(pct, f.value) ? f : { ...f, value: pct, of, text: again(f.text, pct), ...(f.say ? { say: again(f.say, pct) } : {}) }; }
-    if (near(value, f.value)) return f; const t = c.say?.[i]?.trim() || number(value, c.dp ?? 0), text = c.unit && !t.includes(c.unit) ? withUnit(t, c.unit) : t; return { ...f, value, text, ...(f.say ? { say: lengthAgain(f.say, f.text, text) ?? again(f.say, value, f.value) } : {}) };
+    if (near(value, f.value)) return f; const t = c.say?.[i]?.trim() || number(value, c.dp ?? 0), text = c.unit && !(c.say?.[i] && sized(c.unit)) && !t.includes(c.unit) ? withUnit(t, c.unit) : t; return { ...f, value, text, ...(f.say ? { say: lengthAgain(f.say, f.text, text) ?? again(f.say, value, f.value) } : {}) };
   });
   // What was worked out from two of them, or from a whole column, is worked out again.
   const facts = cells.map((f): Fact => {

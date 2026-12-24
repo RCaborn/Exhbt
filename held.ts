@@ -1,5 +1,5 @@
 import { wordsOf, type Word } from "./alike";
-import { headingUnit, isUnit, normaliseUnit, squash, unitFactor } from "./num";
+import { headingUnit, isStep, isUnit, normaliseUnit, squash, unitFactor } from "./num";
 import type { Paper } from "./paper";
 import type { Cell } from "./plan";
 import { same } from "./said";
@@ -51,15 +51,15 @@ export function headingAlong(T: Tracer, tables: Table[], of: "points" | "things"
   for (let r = p.r - 1; r >= 0; r--) if (squash(g.cells[r]?.[p.c] ?? "") === squash(head)) { const h = squash(g.cells[r]![c] ?? ""); return /[A-Za-z]{2}/.test(h) && h.length < 60 ? h : null; } return null;
 }
 /** The unit written with the numbers, or over them, or on the file's own column, or beside the same numbers in the write-up. Null when they don't say, or don't agree. */
-export function unitThere(tr: Trace[][], own: Map<Cell, string>, cells: (Cell | null)[][], paper: Paper, column?: string): string | null {
+export function unitThere(tr: Trace[][], own: Map<Cell, string>, cells: (Cell | null)[][], paper: Paper, column?: string, /** The unit in the corner of a table with steps along its top. */ corner?: string): string | null {
   const most = (n: Map<string, number>, all: number): string | null => { const top = [...n].sort((a, b) => b[1] - a[1])[0]; return top && top[1] * 2 > all ? top[0] : null; }, plain = (u: string) => unitIn(u)?.unit ?? normaliseUnit(u), add = (n: Map<string, number>, u: string) => n.set(plain(u), (n.get(plain(u)) ?? 0) + 1);
   const n = new Map<string, number>(); let all = 0;
-  for (const [i, r] of tr.entries()) for (const [j, t] of r.entries()) { const c = cells[i]![j]; if (!c || !t.hit) continue; all++; const p = t.hit.spot, up = p ? [...p.heads, ...p.titles.slice(0, 1), ...(p.block ? [p.block] : [])].map((h) => headingUnit(h).unit ?? measured(h).unit ?? opens(h)).find(Boolean) : undefined, u = own.get(c) ?? t.hit.w.unit ?? up; if (u) add(n, u); }
+  for (const [i, r] of tr.entries()) for (const [j, t] of r.entries()) { const c = cells[i]![j]; if (!c || !t.hit) continue; all++; const p = t.hit.spot, up = p ? [...p.heads, ...p.titles.slice(0, 1), ...(p.block ? [p.block] : [])].map((h) => headingUnit(h).unit ?? measured(h).unit ?? opens(h)).find(Boolean) ?? (p.heads[0] && isStep(p.heads[0]) ? corner : undefined) : undefined, u = own.get(c) ?? t.hit.w.unit ?? up; if (u) add(n, u); }
   const here = most(n, all); if (here) return here; const col = column ? headingUnit(column).unit ?? opens(column) : undefined; if (col) return normaliseUnit(col);
   // "The 95th percentile fell from 1,207 ms to 296 ms": the write-up's words beside the numbers that are drawn. A round "5" is anybody's.
   const drawn = tr.flat().flatMap((t) => (t.hit && t.hit.w.text.replace(/\D/g, "").length > 2 ? [Math.abs(t.hit.w.v)] : [])), m = new Map<string, number>(); let found = 0;
   for (const w of written(paper.text)) if (w.unit && w.text.replace(/\D/g, "").length > 2 && drawn.some((v) => Math.abs(v - Math.abs(w.v)) < 1e-9 || w.dp < 1 && Math.abs(w.v) > 99 && Math.round(v) === Math.abs(w.v))) { found++; add(m, w.unit); }
-  return found > 1 ? most(m, found) : null;
+  /* Under steps the headings can't say, so one sentence with one of the numbers in it is enough. */ return found > (tr.flat().some((t) => t.hit?.spot?.heads[0] && isStep(t.hit.spot.heads[0])) ? 0 : 1) ? most(m, found) : null;
 }
 /** The answer's unit isn't the one beside the numbers: seconds over a column in ms. */
 export const otherUnit = (mine: string, there: string): boolean => { const a = normaliseUnit(mine), b = normaliseUnit(there), known = (u: string) => isUnit(u) || /^(?:days?|weeks?|months?|years?)$/i.test(u); if (a.toLowerCase() === b.toLowerCase() || a.replace(/s$/, "") === b.replace(/s$/, "")) return false; const f = unitFactor(b, a); return f === null ? known(a) && known(b) : f !== 1; };

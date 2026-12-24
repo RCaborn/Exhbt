@@ -124,7 +124,7 @@ export function names(s: Scene, g: Graph) {
   // Rows in groups that have a number of their own: six schools with the scheme and six without, each group's average a line through its own.
   const sets = grouped(g, r.by!, rows.map((i) => by.v![i]!)); if (sets && rows.every((i) => V[i] !== null)) {
     const unitless = lettered(c.unit) && !!unsigned(g.title(yn), c.unit), at = [...rows.map((i) => raw[i]!), ...sets.flatMap((q) => (q.sum ? [] : [q.at]))], least = Math.min(...at), most = Math.max(...at), given = ownEnds(g.title(yn), at), ends2 = given ?? (least >= 0 ? nice(least > most * 0.75 && least < most ? least : 0, most || 1, 4) : nice(least, Math.max(0, most), 4)); if (ends2[0] > 0 && !given && s.words) s.said.push("The scale starts above zero");
-    blocks(s, sets, rows.map((i) => ({ name: called(i), v: raw[i]!, text: g.print(yn, i, unitless) })), { axis: unsigned(g.title(yn), c.unit), span: ends2, marks: given ? endTicks(given) : ticks(ends2[0], ends2[1], 4) }); if (r.note) under(s, noteWords(g)); return;
+    blocks(s, sets, rows.map((i) => ({ name: called(i), v: raw[i]!, text: g.print(yn, i, unitless) })), { axis: unsigned(g.title(yn, true), c.unit), span: ends2, marks: given ? endTicks(given) : ticks(ends2[0], ends2[1], 4) }); if (r.note) under(s, noteWords(g)); return;
   }
   // Whom the recipe draws strong, or else whom the marked number is about.
   const told = g.leads(), one = topRow(g, f, raw), two = !told && ends(f) ? rowsOf(g, f).map((q) => q[0]).filter((i): i is number => i !== undefined) : [], picked = !told && f && !["mean", "median"].includes(f.kind) ? g.picked() : null;
@@ -157,7 +157,7 @@ export function names(s: Scene, g: Graph) {
   if (zero !== undefined && F.side) upright(s, "ground", zero, F.top, F.foot, "gx-axis"); else if (zero !== undefined) s.line("ground", pts.map((p) => `M${r1(zero)} ${r1(p[1] - 7)}V${r1(p[1] + 7)}`).join(""), "gx-axis");
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, limits.length ? "gx-guide" : "gx-mean");
   s.h = Math.max(s.h, F.foot + 4, under1); if (words && !(on >= 0 && rows.includes(on))) under(s, words);
-  s.hits = { x: pts.map((q) => q[0]), y: pts.map((q) => q[1]), shade: seen.map((q) => (hot.has(q.i) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot.has(seen[j]!.i)), read: (j) => ({ title: g.print(yn, seen[j]!.i), rows: [{ text: called(seen[j]!.i) }] }) };
+  s.hits = { x: pts.map((q) => q[0]), y: pts.map((q) => q[1]), shade: seen.map((q) => (hot.has(q.i) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot.has(seen[j]!.i)), read: (j) => ({ title: g.typed(yn, seen[j]!.i), rows: [{ text: called(seen[j]!.i) }] }) };
 }
 
 /** "Kept 64% of its heat", "halved", "twice as long": a title that gives one number as a share of the other is only seen on a scale that starts at nothing. */
@@ -219,7 +219,7 @@ export function pair(s: Scene, g: Graph) {
   if (F.x.lo < 0 && F.x.hi > 0) upright(s, "ground", x(0), F.top, F.foot, "gx-axis");
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, "gx-guide");
   s.h = Math.max(s.h, F.foot + 4, under1); if (words && (on === undefined || noteAt === null || !rows.includes(on))) under(s, words);
-  const H = P.flatMap((p) => [...(p.a ? [{ i: p.i, p: p.a, t: p.i < 0 ? as(avg![0]) : g.print(an, p.i), w: wa, sh: "soft" as Shade }] : []), ...(p.b ? [{ i: p.i, p: p.b, t: p.i < 0 ? as(avg![1]) : g.print(bn, p.i), w: wb, sh: "strong" as Shade }] : [])]);
+  const H = P.flatMap((p) => [...(p.a ? [{ i: p.i, p: p.a, t: p.i < 0 ? as(avg![0]) : g.typed(an, p.i), w: wa, sh: "soft" as Shade }] : []), ...(p.b ? [{ i: p.i, p: p.b, t: p.i < 0 ? as(avg![1]) : g.typed(bn, p.i), w: wb, sh: "strong" as Shade }] : [])]);
   s.hits = { x: H.map((h) => h.p[0]), y: H.map((h) => h.p[1]), shade: H.map((h) => h.sh), steps: walk(H.length, (j) => strong(H[j]!.i)), read: (j) => ({ title: H[j]!.t, rows: [{ shade: H[j]!.sh, text: `${called(H[j]!.i)}, ${H[j]!.w.charAt(0).toLowerCase()}${H[j]!.w.slice(1)}` }] }) };
 }
 /** "Wait before" and "Wait after" become "Before" and "After" beside their dots: the shared words are in the title or the scale. */

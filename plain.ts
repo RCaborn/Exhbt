@@ -108,4 +108,9 @@ const limitText = (p: Copied): string => { const t = signed(squash(p.limit!.text
 
 /** A share with no part or no whole isn't drawn, and the drawing has nowhere to say so. */
 function gaps(p: Copied, text?: string): string[] { if (p.kind !== "shares") return []; return [0, 1].flatMap((j) => { const l = p.rows.filter((r) => !r.cells[j]).map((r) => r.name); return l.length ? [`No ${inside(p.across[j]!.name, text)} for ${list(l)}`] : []; }); }
-function reading(p: Copied): string[] { return p.rows.some((r) => r.cells.some((c) => c && c.v < 0 && /^[£$€]?\s?\(/.test(c.text))) ? ["Numbers in brackets are below zero"] : []; }
+function reading(p: Copied): string[] { return p.rows.some((r) => r.cells.some((c) => c && c.v < 0 && /^[£$€]?\s?\(/.test(c.text))) ? ["Numbers in brackets are below zero", ...spreads(p)] : spreads(p); }
+/** "Typed with a ±, which isn't drawn: Truss 182 ± 9 and Arch 134 ± 12". */
+function spreads(p: Copied): string[] {
+  const l = p.rows.flatMap((r) => { const t = r.cells.flatMap((c) => (c?.typed ? [c.typed.replace(/\s?\+\s?\/?\s?[-\u2212\u2013]\s?/, " \u00b1 ")] : [])); return t.length ? [`${p.rows.length > 1 || p.kind === "dots" ? `${r.name} ` : ""}${list(t)}`] : []; }); if (!l.length) return [];
+  return [`Typed with a \u00b1, which isn't drawn: ${l.slice(0, 12).join("; ")}${l.length > 12 ? `; and ${l.length - 12} more` : ""}`];
+}

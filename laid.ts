@@ -1,4 +1,4 @@
-import { number, unit as withUnit } from "./draw/text";
+import { number, sized, unit as withUnit } from "./draw/text";
 import { afterNumber, measured } from "./measure";
 import { squash } from "./num";
 import type { Cell, Copied } from "./plan";
@@ -35,6 +35,8 @@ export const list = (l: string[]): string => (l.length > 1 ? `${l.slice(0, -1).j
 /* ---------------- how a number prints ---------------- */
 
 const CLOCK = /\d+:\d\d(?::\d\d)?(?:\.\d{1,3})?/, POWER = /^([\d.,]+)\s?(?:[eE]([-+]?)0*(\d+)|[×x*]\s?10\s?\^?\s?([-\u2212\u207b]?)([\d\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+))$/, HIGH = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079";
+/** "6m 12s" and "5 hours 12 minutes" print as they were typed. */
+const SPOKEN = /^\d{1,3}\s?(?:h|m)[a-z]{0,6}\s?\d{1,2}(?:\.\d+)?\s?(?:(?:m|s)[a-z]{0,6})?(?:\s?\d{1,2}(?:\.\d+)?\s?s[a-z]{0,6})?$/i;
 /** The number alone: no sign, no brackets, no bound, no word about how sure it is, and not the column's own unit. */
 function bareText(c: Cell, unit?: string): string {
   let t = squash(c.text).replace(/[()\u2212+<>~\u2264\u2265]/g, "").replace(/^-/, "").trim(); if (unit) t = t.replace(unit, "").trim();
@@ -45,22 +47,23 @@ function powerOf(t: string): string | null {
   const m = POWER.exec(t); if (!m) return null; const digits = [...(m[3] ?? m[5]!)].map((d) => (HIGH.includes(d) ? d : HIGH[Number(d)]!)).join(""); return `${m[1]} × 10${m[2] === "-" || m[4] ? "\u207b" : ""}${digits}`;
 }
 /** Units that belong to another size of the same thing: pence beside pounds, thousands beside pounds. */
-const otherSize = (c: Cell, unit?: string): boolean => { if (!unit || CLOCK.test(c.text)) return false; const t = bareText(c, unit); return /[A-Za-z£$€%°]/.test(t) && !powerOf(t); };
+const otherSize = (c: Cell, unit?: string): boolean => { if (!unit || sized(unit) || CLOCK.test(c.text)) return false; const t = bareText(c, unit); return /[A-Za-z£$€%°]/.test(t) && !powerOf(t); };
 /** How a cell prints where that isn't what its column would print: "600+", "<0.1", "7:42", "39p", "3.0" in a column of hundredths. With no `dp`, how it prints in any case. */
 export function sayOf(c: Cell, dp: number | null, unit?: string, whole = false): string {
   const clock = CLOCK.exec(c.text)?.[0], other = otherSize(c, unit), power = powerOf(bareText(c, unit)), minus = c.v < 0 ? "\u2212" : "", b = c.bound ?? "";
+  const typed = SPOKEN.test(c.text.trim()) ? squash(c.text) : sized(unit) ? squash(c.text).replace(/^[-\u2212]/, "") : ""; if (typed) return dp !== null && typed === withUnit(number(c.v, dp), unit) ? "" : `${minus}${typed}`;
   let t = clock ?? power ?? (other ? bareText(c) : number(Math.abs(c.v), c.dp)); if (whole && unit && !other && !clock) t = withUnit(t, unit);
   // A sign that stands before the number would come after the "<": "<£5".
   if (b && b !== "+" && unit && /^[£$€]/.test(unit) && !t.includes(unit)) t = withUnit(t, unit);
   t = b === "+" ? `${minus}${t}+` : `${minus}${b}${t}`; return dp !== null && t === number(c.v, dp) ? "" : t;
 }
 /** A cell in full, as a sentence prints it: "£447.83", "48.8 MPa", "600+". */
-export function printed(c: Cell, unit?: string): string { const t = sayOf(c, null, unit); return unit && !otherSize(c, unit) && !t.includes(unit) ? withUnit(t, unit) : t; }
+export function printed(c: Cell, unit?: string): string { const t = sayOf(c, null, unit); return unit && !sized(unit) && !otherSize(c, unit) && !t.includes(unit) ? withUnit(t, unit) : t; }
 /** A stored value is a whole number, except where the decimals drawn can't hold it: 8:49 is 8.8167 minutes. */
 const whole = (x: number): number => { const r = Math.round(x); return Math.abs(r - x) < 1e-6 * Math.max(1, Math.abs(x)) ? r : Number(x.toPrecision(12)); };
 function column(name: string, cells: (Cell | null)[], unit?: string): Column {
   const mixed = cells.some((c) => c && otherSize(c, unit)), dp = Math.min(6, Math.max(0, ...cells.map((c) => c?.dp ?? 0))), say = cells.map((c) => (c ? sayOf(c, dp, unit, mixed) : ""));
-  return { name, type: "number", dp, ...(unit && !mixed ? { unit } : {}), v: cells.map((c) => (c ? whole(c.v * 10 ** dp) : null)), ...(say.some(Boolean) ? { say } : {}) };
+  return { name, type: "number", dp, ...(unit && !mixed ? { unit } : {}), v: cells.map((c) => (c ? whole(c.v * 10 ** dp) : null)), ...(say.some(Boolean) ? { say } : {}), ...(cells.some((c) => c?.typed) ? { typed: cells.map((c) => c?.typed ?? "") } : {}) };
 }
 
 /* ---------------- the columns of each kind ---------------- */
@@ -77,8 +80,8 @@ function counted(p: Copied): string {
 const LENGTH = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(\.\d{1,3})?$/, OCLOCK = /\bo'?clock\b|\btime of (?:day|night)|\b(?:sun|moon)(?:rise|set)\b|\b(?:bed|wak\w*|arriv\w*|start|finish) ?time/i;
 /** What the scale counts in, as a reader says it: 13:08 is minutes and seconds, 7:42 with an hour in it hours and minutes, and 22:41 a time of day. */
 export function tailSaid(p: Copied): string | undefined {
-  const c = p.rows.flatMap((r) => r.cells.flatMap((q) => (q ? [q.text.trim()] : []))); if (!p.tail || !c.length || !c.every((t) => LENGTH.test(t))) return p.tail;
-  return OCLOCK.test(p.measure) ? "24-hour clock" : c.some((t) => LENGTH.exec(t)![3]) ? "hours, minutes and seconds" : p.tail === "hours" ? "hours and minutes" : "minutes and seconds";
+  const c = p.rows.flatMap((r) => r.cells.flatMap((q) => (q ? [q.text.trim()] : []))); /* "5h 12m" at every number says what it is in. A line has a scale beside it, and that has to say. */ if (p.tail && c.length && (p.kind === "dots" || p.kind === "pairs") && c.every((t) => SPOKEN.test(t))) return undefined; if (!p.tail || !c.length || !c.every((t) => LENGTH.test(t))) return p.tail;
+  /* "Finish time" over 1:39:05 is how long the race took: a clock shows no seconds. */ return OCLOCK.test(p.measure) && !c.some((t) => LENGTH.exec(t)![3]) ? "24-hour clock" : c.some((t) => LENGTH.exec(t)![3]) ? "hours, minutes and seconds" : p.tail === "hours" ? "hours and minutes" : "minutes and seconds";
 }
 /** "07:20.4" for a row of seven minutes reads as a time of day: a length loses its leading nought. A time of day keeps it. */
 export function lengthText(p: Copied, text: string): string { return p.tail && tailSaid(p) !== p.tail && tailSaid(p) !== "24-hour clock" ? text.replace(/^0(?=\d:)/, "") : text; }

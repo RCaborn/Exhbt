@@ -3,7 +3,7 @@ import { PLOT_LIMITS } from "../recipe";
 import { marksOf, type Look, type Marks } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, Room, type Box } from "./place";
-import { book, brief, date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, raised, unit, wrap, type Measure, type Weight } from "./text";
+import { book, brief, date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, raised, sized, unit, wrap, type Measure, type Weight } from "./text";
 import { doubtIn, onlyDoubt, saysChance } from "./doubt";
 import { conditions, match } from "./slice";
 import { worked, type Both, type Worked } from "./tells";
@@ -54,11 +54,11 @@ export class Graph {
   }
   name(col?: string) { return col ? headSaid(this.r.names[col] ?? col) : ""; }
   /** The unit is in the name already in "Rain, mm"; otherwise it follows a comma. A new name for "10 swings" still says 10 swings. */
-  title(col: string) { const n = this.name(col), c = this.col(col), many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined; return `${this.heading(col)}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`; }
-  private heading(col: string) { return this.headed(this.name(col), this.col(col)?.unit); }
-  /** Words over a scale, with its unit unless they give it. */
-  headed(n: string, u?: string): string { return raised(this.unitSaid(n, u), true); }
-  private unitSaid(n0: string, u0?: string): string { const n = scaleName(n0), u = u0 && /^(?:[Nn]umber|[Cc]ount|[Nn]o\.?|n|#)$/.test(u0) ? undefined : u0; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\)?$|^${LONG_UNIT[u]}\\b`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`; }
+  title(col: string, ruled = false) { const n = this.name(col), c = this.col(col), many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined; return `${this.heading(col, ruled || this.r.form !== "marks")}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`; }
+  private heading(col: string, ruled: boolean) { return this.headed(this.name(col), this.col(col)?.unit, ruled); }
+  /** Words over a scale, with its unit unless they give it. "640K" and "1.4M" at the dots say their own size, so only a scale with figures of its own (`ruled`) says "thousands". */
+  headed(n: string, u?: string, ruled = this.r.form !== "marks"): string { return raised(this.unitSaid(n, sized(u) ? (ruled ? { k: "thousands", M: "millions", bn: "billions" }[u!] : undefined) : u), true); }
+  private unitSaid(n0: string, u0?: string): string { const n = scaleName(n0), u = u0 && /^(?:[Nn]umber|[Cc]ount|[Nn]o\.?|n|#)$/.test(u0) ? undefined : u0; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\b|^${LONG_UNIT[u]}\\b`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u === "p" ? "pence" : u}`; }
   words(t?: string) { return t ? fill(t, this.r) : ""; }
   /** The note as it stands beside the mark. A marked number that no title, note or label prints is printed here. */
   note(): Note | null {
@@ -173,8 +173,12 @@ export class Graph {
   print(name: string, i: number, bare = false): string {
     const c = this.col(name), v = c?.v?.[i]; if (!c || v === null || v === undefined) return "";
     if (c.levels) return this.called(c.levels[v]!, name); if (c.type === "date") return date(v, dateShow(c.v!));
-    const t = c.say?.[i]?.trim() || number(v / 10 ** (c.dp ?? 0), c.dp ?? 0);
+    if (c.say?.[i] && sized(c.unit)) return c.say[i]!; const t = c.say?.[i]?.trim() || number(v / 10 ** (c.dp ?? 0), c.dp ?? 0);
     return said(this.drops && this.r.y.includes(name) ? t.replace(/^([<>~\u2264\u2265]?\s?)[\u2212-]/, "$1") : t, bare ? undefined : c.unit);
+  }
+  /** The whole cell as it was typed, "21.4 ± 1.2 cm", where the picture prints only its first number: for a pressed mark and the hidden table. A number somebody has changed since has no spread. */
+  typed(name: string, i: number): string {
+    const c = this.col(name), t = c?.typed?.[i], v = c?.v?.[i], n = Number(/\d[\d,]*(?:\.\d+)?|\.\d+/.exec(t ?? "")?.[0].replace(/,/g, "")); return t && v !== null && v !== undefined && Math.abs(Math.abs(v) / 10 ** (c!.dp ?? 0) - n) < 1e-9 * Math.max(1, n) ? said(t.replace(/^-/, "\u2212").replace(/\+\s?\/?\s?[-\u2212\u2013]/, "\u00b1"), c!.unit) : this.print(name, i);
   }
   /** The limit in words: its name, with its number unless the name gives it: "Design strength 40", "Formula angle 45, nearest setting", "Accepted value of g, 9.81", "Design strength (28 day) 40". */
   limit(): string {
