@@ -251,16 +251,18 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
     const sure = sureOf(f.title, f.tested, 0, f) ?? (() => { const asks = doubtThere(f.title, f.tested, f, material.sentences); return asks ? { title: f.title, asks } : null; })(), parts = f.file.form === "whole" ? stands(safe(misses, "the file's whole", () => WHOLES.wholeFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}), strong: f.strong }, material), null), misses, "the file's whole", door) : undefined; if (parts) return { every: warned(parts, !!sure?.asks), show: "every", questions: sure?.asks ? [sure.asks] : [], ...(sure?.asks ? { first: sure.asks } : {}), misses };
     // Two measures asked for where one can be drawn: the one the title speaks of first is drawn alone.
     const spokenAt = (y: string) => { const n = heads(paper, f.file!.table, y).map((w) => wordsOf(f.title).findIndex((q) => sameWord(q, w) >= 0.85)).filter((i) => i >= 0); return n.length ? Math.min(...n) : 99; }, views = [f.file, ...(f.file.y.length > 1 ? [...f.file.y].sort((c, d) => spokenAt(c) - spokenAt(d)).map((y) => ({ ...f.file!, y: [y] })) : [])];
-    let o: ReturnType<typeof fromFile> | null = null, g: Checked | undefined; for (const file of views) {
-      const one = safe(misses, "the file's view", () => fromFile(file, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), large = one?.every ? safe(misses, "the number printed large", () => saidLarge(one.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material), one.every) : null, stood = one && stands(large && sided(large), misses, "the file's view", { ...door, file, title: f.title, finding: f.finding });
+    const told = { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}), measure: f.measure, across: f.across, acrossName: f.acrossName };
+    let o: (ReturnType<typeof fromFile> & { /** What has to be known before it can be drawn at all. */ asks?: string }) | null = null, g: Checked | undefined; for (const file of views) {
+      const one = safe(misses, "the file's view", () => fromFile(file, told, material), null), large = one?.every ? safe(misses, "the number printed large", () => saidLarge(one.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material), one.every) : null, stood = one && stands(large && sided(large), misses, "the file's view", { ...door, file, title: f.title, finding: f.finding });
       if (one && (!o || stood)) o = one; if (stood) { g = stood; break; }
     }
-    if (o) misses.push(...o.misses); if (!o || !g) return own();
+    if (o) misses.push(...o.misses); if (o?.asks && !g) return none([o.asks]); if (!o || !g) return own();
     const ask = (sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? sure.asks : undefined) ?? ownDoubt(g); return { every: warned(g, !!sure?.asks), show: "every", questions: [...(ask ? [ask] : []), ...o.questions].slice(0, PLOT_LIMITS.questions), ...(ask ? { first: ask } : {}), misses };
   }
   // The scale would be named for numbers that aren't on it.
   if (r.ask?.shape === "column") return own();
   let p = gapped(r.plan, r.ask?.numbers ?? []); if (!p) { misses.push({ id: "shape", what: "Too many of the numbers aren't the source's." }); return own(); }
+  if (p.kind === "sides" && mend(a)?.kind === "pairs") misses.push({ id: "sides", what: `${p.across.map((q) => q.name).join(" and ")} aren't one thing measured twice, so no line joins them.` });
   p = ofTheStep(p, a, paper); const look = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(p!, r.doubt, "marks")), null), marked: string[] = [...(r.doubt?.ours ? [r.doubt.ours] : []), ...(r.doubt?.loose ?? [])]; if (look) p = righted(p, paper, look, misses, marked, r.doubt?.names);
   if (look?.meant) seen0.meant = look.meant; p = exceptNamed(p, text);
   if (p.limit?.loose && look?.limit?.answer !== "true") { misses.push({ id: "limit", what: `The limit ${p.limit.text} isn't drawn: nothing in the source calls it a limit.` }); p = { ...p }; delete p.limit; }

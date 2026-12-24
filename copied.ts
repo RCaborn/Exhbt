@@ -183,7 +183,7 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
   if (!a.acrossName && kind === "lines") a.acrossName = stepsCalled(T, tables);
   for (const k of ["rowIs", "rowsAre"] as const) { const f = a[k] ? unknownName(a[k], paper, true) : null; if (!f) continue; /* The table has its own word for them, so a word nobody wrote isn't used. */ if (telling(headingAlong(T, tables, "things") ?? "").length) a[k] = ""; else unsettled.ours ??= a[k]; }
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null, where = kind === "lines" ? points(across) : {}, acrossUnit = (alongside ? wholeUnit(alongside) : undefined) ?? where.unit;
-  const parts = kind === "whole", lead = parts ? [...new Set(a.strong.flatMap((s) => { const k = match(s, across, q.across); return k < 0 ? [] : [across[k]!]; }))].slice(0, 8) : [], strong = [...new Set(a.strong.flatMap((s) => { const k = match(s, names, rows); if (k < 0 && !(parts && match(s, across, q.across) >= 0)) miss("strong", `${s} isn't one of the rows.`); return k < 0 ? [] : [names[k]!]; }))].slice(0, 2);
+  const divided = kind === "whole", lead = divided ? [...new Set(a.strong.flatMap((s) => { const k = match(s, across, q.across); return k < 0 ? [] : [across[k]!]; }))].slice(0, 8) : [], strong = [...new Set(a.strong.flatMap((s) => { const k = match(s, names, rows); if (k < 0 && !(divided && match(s, across, q.across) >= 0)) miss("strong", `${s} isn't one of the rows.`); return k < 0 ? [] : [names[k]!]; }))].slice(0, 2);
   const limit = limitIn(a, paper, { ...m, ...(unit ? { unit } : {}) }, alongside, kind, cells, miss), on = a.note.text ? match(a.note.on, names, rows) : -1, at = a.note.at ? match(a.note.at, across, q.across) : -1, turned = q.turned && a.note.at ? match(a.note.at, names, rows) : -1;
   // The rows of the same table that weren't copied, with their numbers under the same headings.
   const col = tables[0] ? values[0]!.map((_, j) => { const n = new Map<number, number>(); for (const u of tables[0]!.used) if (u.j === j) n.set(u.p.c, (n.get(u.p.c) ?? 0) + 1); return [...n].sort((x, y) => y[1] - x[1])[0]?.[0]; }) : [], beyond = q.turned ? [] : left.rest.map((o) => ({ name: o.name, cells: col.map((c) => { const p = o.spots.find((x) => x.c === c); return p ? cellIn(p.w[0]!, p, placeOf(T, p)) : null; }) })).filter((o) => o.cells.some(Boolean));
@@ -197,7 +197,7 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
     ...(a.note.text ? { note: { text: a.note.text, on: turned >= 0 ? names[turned]! : on >= 0 ? names[on]! : names.length === 1 ? names[0]! : "", ...(at >= 0 && !q.turned ? { at: across[at]! } : {}) } } : {}), ...(a.tested ? { tested: a.tested } : {}), from: sourceOf(tr, paper), leftOut: left.said, ...(average ? { average } : {}), ...(beyond.length ? { others: beyond } : {}), ...(skipped.size ? { skipped: across.map((n) => skipped.get(n) ?? null) } : {}), ...(lead.length ? { lead } : {}),
   };
   // A line may join two numbers only when they are one thing measured twice (twice.ts), whatever the answer calls them.
-  if (kind === "pairs" && !twiceDone(out, paper.text)) { out.kind = "sides"; miss("bent", `${listed(across)} aren't one thing measured twice, so no line joins them.`); }
+  if (kind === "pairs" && !twiceDone(out, paper.text)) out.kind = "sides";
   return done(out);
 }
 /** How many names the second look is asked about. */
