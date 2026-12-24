@@ -151,4 +151,40 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   keeps("rows that are marks themselves", joggers({ names: { row: "mark" } }), "40 marks, one dot each."); { const g = joggers({ title: "Every mark above 60 came from the hill club" }), p = page(g); is("2 must not: a title keeps its own words", p.head === "Every mark above 60 came from the hill club", p.head); }
 }
 
+/* ================ 3. a doubt is said once ================ */
+{
+  /** The words of the title, on the picture and round it that say it could all be chance. */
+  const LUCKY = /\b(?:chance|luck|fluke|coincidence)\b/gi, NOTE = "Basil was watered by hand every morning";
+  const basil = (title: string, tested: string, over: any = {}) => made({ form: "marks", small: "names", by: "Lamp", y: ["Height"], strong: "Red", title, tested, ...over }, lev("Lamp", ["White", "Red"]), num("Height", [14, 17], { unit: "cm" }));
+  const view = (g: Checked) => { const p = page(g); return { ...p, on: seen(g, 720), times: `${p.head} ${seen(g, 720)} ${p.over} ${p.under}`.match(LUCKY)?.length ?? 0 }; }, MAYBE = "Basil grew taller under red light, maybe by chance";
+  /** The title has the doubt. `left` is what stays of the line under the graph, and `gone` waits behind the press. */
+  const once = (what: string, g: Checked, left: string, gone: string) => { const v = view(g); is(`3 must: ${what}: said once in view`, v.times === 1, [v.head, v.on, v.under]); is(`3 must: ${what}: under the graph stands "${left}"`, v.tested === left, v.tested); is(`3 must: ${what}: the rest waits behind the press`, v.press.includes(gone), v.press); }, stays = (what: string, g: Checked, line: string) => { const v = view(g); is(`3 must not: ${what}`, v.tested === line, { under: v.under, press: v.press }); };
+  once("the line says nothing else", basil(MAYBE, "The gap could be chance"), "", "The gap could be chance.");
+  once("luck, and how many there were", basil("Basil grew 3 cm taller under red light, but it could be luck", "24 pots on two shelves. The gap could be down to luck."), "24 pots on two shelves.", "The gap could be down to luck.");
+  once("how many there were, in the same sentence", basil(MAYBE, "24 pots on two shelves; the gap could be chance"), "24 pots on two shelves.", "The gap could be chance.");
+  once("the doubt stands between two other things", basil(MAYBE, "24 pots on two shelves; the gap could be chance. Each was measured twice"), "24 pots on two shelves. Each was measured twice.", "The gap could be chance.");
+  once("the doubt comes first in the line", basil("Basil grew taller under red light, perhaps by chance", "The difference might well be chance. 24 pots on two shelves"), "24 pots on two shelves.", "The difference might well be chance.");
+  once("it names the gap the title names", basil("The height lead of red light grew, maybe just by chance", "12 pots a lamp. The height lead could easily be chance"), "12 pots a lamp.", "The height lead could easily be chance.");
+  once("\u201cwe tested\u201d", basil("Basil grew taller under red light, maybe only by chance", "We tested 24 pots on two shelves. This could just be chance"), "24 pots on two shelves.", "This could just be chance.");
+  once("chance can\u2019t be ruled out", basil("Basil grew taller under red light, and it might be chance", "24 pots on two shelves. We can\u2019t rule out chance."), "24 pots on two shelves.", "We can\u2019t rule out chance.");
+  // The words over and on the graph leave room for one of the two, and the doubt used to win it.
+  { const g = made({ form: "marks", small: "names", by: "Bed", y: ["Weight"], strong: "Raked and mulched", title: "Beans weighed most in the bed that was raked and mulched, maybe by chance", tested: "48 bean rows, 8 in each bed. The gap could be chance." }, lev("Bed", ["Left bare", "Raked once", "Raked twice", "Old straw", "New straw", "Raked and mulched"]), num("Weight", [2, 5, 4, 6, 7, 12], { unit: "kg" })), v = view(g); is("3 must: with room for one of the two, how many there were is worth more than the doubt again", v.count <= 40 && v.times === 1 && v.tested === "48 bean rows, 8 in each bed.", { tested: v.tested, count: v.count, press: v.press }); }
+  // The picture's own words, and a note that says no more than the doubt.
+  const two = (over: any) => { const h = Array.from({ length: 40 }, (_, i) => 20 + ((i * 7) % 11) + (i < 20 ? 0 : 1)); return made({ form: "marks", y: ["Height"], by: "Lamp", centre: "mean", unclear: true, title: "Lamps made no difference to basil", facts: [], names: { row: "pot" }, ...over }, lev("Lamp", ["White", "Red"], h.map((_, i) => (i < 20 ? 0 : 1))), num("Height", h, { unit: "cm" })); };
+  { const v = view(two({ tested: "40 pots, 20 a lamp; the gap could be chance" })); is("3 must: the line about the test says it, so the picture\u2019s own words don\u2019t", v.times === 1 && v.tested === "40 pots, 20 a lamp; the gap could be chance.", [v.on, v.under]); const n = view(two({ tested: "40 pots, 20 a lamp" })); is("3 must not: where nothing else says it, the picture does", n.times === 1 && /A gap this size/.test(n.on), [n.on, n.under]); }
+  { const at = (title: string, text: string) => view(basil(title, "24 pots on two shelves", { note: text, facts: [], mark: undefined })); const v = at(MAYBE, "This gap could be chance"); is("3 must: a note on the picture that says only the doubt again", v.times === 1, [v.head, v.on, v.press]); const n = at(MAYBE, "Could be the heat of the lamp"); is("3 must not: a note with a reason of its own", /heat of the lamp/.test(n.on), n.on); }
+
+  stays("a title with no doubt in it", basil("Basil grew taller under red light", "24 pots; the gap could be chance"), "24 pots; the gap could be chance.");
+  stays("a test and its number", basil(MAYBE, "The gap could be chance on a t test, p = 0.31"), "The gap could be chance on a t test, p = 0.31.");
+  stays("a test and what it found, in one sentence", basil(MAYBE, "T test on 24 pots; the gap could be chance"), "T test on 24 pots; the gap could be chance.");
+  stays("how likely it is", basil(MAYBE, "24 pots. A gap this big comes up by chance one time in four"), "24 pots. A gap this big comes up by chance one time in four.");
+  stays("another gap", basil(MAYBE, "24 pots. The watering gap could be chance"), "24 pots. The watering gap could be chance.");
+  stays("a test with its name in a sentence of its own", basil(MAYBE, "Welch\u2019s t test. The gap could be chance"), "Welch\u2019s t test. The gap could be chance.");
+  stays("a title that says it isn\u2019t clear, and not why", basil("No clear gain from red light", "The gap could be chance"), "The gap could be chance.");
+  stays("a doubt about something else", basil("Basil grew taller under red light, perhaps because of the heat", "The gap could be chance"), "The gap could be chance.");
+  stays("luck is what the title is about", made({ form: "marks", small: "names", by: "Player", y: ["Wins"], title: "New players won by luck in 3 rounds of 10", tested: "The gap could be chance" }, lev("Player", ["New", "Old"]), num("Wins", [3, 7])), "The gap could be chance.");
+  stays("chance is ruled out in the title", basil("Basil grew taller under red light, and it can hardly be chance", "24 pots; the gap could be chance"), "24 pots; the gap could be chance.");
+  stays("a line with no doubt in it", basil(MAYBE, NOTE), `${NOTE}.`);
+}
+
 end();

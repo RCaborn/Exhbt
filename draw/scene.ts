@@ -4,6 +4,7 @@ import { marksOf, type Look, type Marks } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, Room, type Box } from "./place";
 import { book, brief, date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, raised, unit, wrap, type Measure, type Weight } from "./text";
+import { doubtIn, onlyDoubt, saysChance } from "./doubt";
 import { conditions, match } from "./slice";
 import { worked, type Both, type Worked } from "./tells";
 import { wordsOf } from "../alike";
@@ -73,7 +74,9 @@ export class Graph {
     }
     // With no number over it the note is a sentence of its own, and starts like one.
     if (!big && /^[a-z][a-z]+ /.test(text)) text = text.charAt(0).toUpperCase() + text.slice(1);
-    const chance = r.unclear && !/chance|\bluck|scatter|\bnot? (?:a |an )?(?:real |clear|significant|distinguish)|can['’]t (?:tell|be told)|too (?:small|close)|zero/i.test(this.words(all)) ? "A gap this size could be chance" : undefined;
+    // A note that says no more than "This gap could be chance" goes where the title or the line under the graph says so.
+    const told = doubtIn(r.tested); if (text && (saysChance(this.words(r.title)) || told) && onlyDoubt(text, this.words(r.title), true)) text = "";
+    const chance = r.unclear && !told && !/chance|\bluck|scatter|\bnot? (?:a |an )?(?:real |clear|significant|distinguish)|can['’]t (?:tell|be told)|too (?:small|close)|zero/i.test(this.words(all)) ? "A gap this size could be chance" : undefined;
     const apart = !big && !!r.note && !r.note.includes("{") && / went from \S+ to /.test(r.note);
     return big || text || chance ? { ...(big ? { big } : {}), ...(noun ? { noun: noun.trim() } : {}), ...(apart ? { apart } : {}), text, ...(chance ? { chance } : {}) } : null;
   }
