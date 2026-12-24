@@ -547,7 +547,7 @@ export function saidLarge(g: Checked, words: string, limit: { value: string; nam
     const rows = Array.from({ length: t.n }, (_x, i) => i).filter((i) => t.keep[i] && has(col, i)), over = rows.filter((i) => col.num![i]! > v).length, below = rows.filter((i) => col.num![i]! < v).length, down = !said.includes(String(over)) && (said.includes(String(below)) || /\b(?:under|below|less than|fewer than|short of|missed)\b/i.test(words)), n = down ? below : over;
     if (n > 0 && n < rows.length) {
       const id = `F${1 + Math.max(0, ...r.facts.map((x) => Number(x.id.slice(1)) || 0))}`, sid = `S${1 + Math.max(0, ...r.stated.map((x) => Number(x.id.slice(1)) || 0))}`, text = read![1]!;
-      return { ...g, recipe: { ...r, mark: id, facts: [...rest, { id, kind: "tail", table: r.table, cols: [col.name], where: whereOf([{ col: col.name, op: down ? "<" : ">", value: String(v) }]), value: n, text: number(n), of: rows.length, from: "all" }], stated: [...r.stated, { id: sid, text, value: v, ...(col.unit ? { unit: col.unit } : {}), quote: "" }], guide: { kind: "level", at: sid, axis: "x", name: cap(limit.name.trim()) || "Limit" } } };
+      return { ...g, recipe: { ...r, mark: id, facts: [...rest, { id, kind: "tail", table: r.table, cols: [col.name], where: whereOf([{ col: col.name, op: down ? "<" : ">", value: String(v) }]), value: n, text: number(n), of: rows.length, from: "all" }], stated: [...r.stated, { id: sid, text, value: v, ...(col.unit ? { unit: col.unit } : {}), quote: "" }], guide: { kind: "level", at: sid, axis: "x", name: `${cap(limit.name.trim()) || "Limit"} ${withUnit(text, col.unit)}` } } };
     }
   }
   // Another number of the same picture that the words do give stands in its place.
