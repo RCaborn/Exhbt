@@ -2,17 +2,20 @@ import type { Shape } from "../recipe";
 
 export const r1 = (v: number) => { const s = (Math.round(v * 10) / 10).toString(); return s === "-0" ? "0" : s; };
 
+/** Numbers one after another in as few letters as a path allows: ".8.8-.8.8" for "0.8 0.8 -0.8 0.8". */
+const few = (...v: number[]) => v.map((n) => r1(n).replace(/^(-?)0\./, "$1.")).reduce((a, n) => a + (n[0] === "-" || (n[0] === "." && /\.\d*$/.test(a)) ? "" : " ") + n);
+
 /** One path for a whole shade. `r` is the mark's radius in pixels; lines are centred on the point. */
 export function shapePath(shape: Shape, pts: readonly (readonly [number, number])[], r: number): string {
   const out: string[] = [], k = r * 0.78, t = r * 1.15;
   for (const [x, y] of pts) {
     if (shape === "disc" || shape === "ring" || shape === "square") out.push(`M${r1(x)} ${r1(y)}h.01`);
     else if (shape === "cross") out.push(`M${r1(x - t)} ${r1(y)}h${r1(2 * t)}M${r1(x)} ${r1(y - t)}v${r1(2 * t)}`);
-    else if (shape === "saltire") out.push(`M${r1(x - k)} ${r1(y - k)}l${r1(2 * k)} ${r1(2 * k)}M${r1(x + k)} ${r1(y - k)}l${r1(-2 * k)} ${r1(2 * k)}`);
+    else if (shape === "saltire") out.push(`M${r1(x - k)} ${r1(y - k)}l${few(2 * k, 2 * k)}M${r1(x + k)} ${r1(y - k)}l${few(-2 * k, 2 * k)}`);
     else if (shape === "stroke") out.push(`M${r1(x)} ${r1(y - t)}v${r1(2 * t)}`);
-    else if (shape === "slash") out.push(`M${r1(x - k * 0.7)} ${r1(y + t)}l${r1(1.4 * k)} ${r1(-2 * t)}`);
-    else if (shape === "diamond") out.push(`M${r1(x)} ${r1(y - t)}l${r1(t)} ${r1(t)} ${r1(-t)} ${r1(t)} ${r1(-t)} ${r1(-t)}z`);
-    else { const s = shape === "tri" ? 1 : -1; out.push(`M${r1(x)} ${r1(y - s * t)}l${r1(t)} ${r1(s * 1.8 * t)}h${r1(-2 * t)}z`); }
+    else if (shape === "slash") out.push(`M${r1(x - k * 0.7)} ${r1(y + t)}l${few(1.4 * k, -2 * t)}`);
+    else if (shape === "diamond") out.push(`M${r1(x)} ${r1(y - t)}l${few(t, t, -t, t, -t, -t)}z`);
+    else { const s = shape === "tri" ? 1 : -1; out.push(`M${r1(x)} ${r1(y - s * t)}l${few(t, s * 1.8 * t)}h${few(-2 * t)}z`); }
   }
   return out.join("");
 }

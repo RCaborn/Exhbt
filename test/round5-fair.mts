@@ -1,11 +1,12 @@
 /** What the first fair test on twelve unseen projects (81 to 92) showed to be wrong, each as a rule. */
+import { end, is as check } from "./ok";
 import { askAgain, graphOf, planOf } from "../graph5";
 import { figure } from "../draw/figure";
 import { ownEnds } from "../draw/scale";
 import { fill } from "../draw/text";
 import { textTables } from "../text-tables";
 
-let ok = 0, bad = 0; const is = (what: string, good: boolean, got?: unknown) => { if (good) ok++; else { bad++; console.log(`FAIL ${what}${got === undefined ? "" : `: ${JSON.stringify(got)}`}`); } };
+const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 600));
 const file = (name: string, s: string) => ({ name, bytes: new TextEncoder().encode(s) });
 const base = { finding: "", acrossName: "", rowIs: "thing", rowsAre: "things", strong: [] as string[], limit: { value: "", name: "", on: "" }, note: { text: "", on: "", at: "" }, tested: "", file: { table: "", form: "", x: "", y: [], by: "" } };
 const words = (g: NonNullable<ReturnType<typeof graphOf>["plain"]>) => figure(g, [720]).html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -60,4 +61,4 @@ const words = (g: NonNullable<ReturnType<typeof graphOf>["plain"]>) => figure(g,
   const rows = Array.from({ length: 40 }, (_, i) => `${i + 1},${3 + (i % 3)},${(20 + (i * 7) % 30).toFixed(2)}`).join("\n"), { paper } = await planOf([file("orders.csv", `Order,Items,Basket (\u00a3)\n${rows}`), file("r.md", "Most orders had 4 items. The offer cost about \u00a3212 net, because the postage outweighed the extra spend.")]);
   const off = graphOf(paper.m, paper, { ...base, kind: "shares", finding: "The offer cost about \u00a3212 net, because the postage outweighed the extra spend.", measure: "Net cost of the offer", across: ["a", "b"], rows: [], title: "Free delivery cost more than it earned" }); is("nothing is drawn of something else", !off.plain && !off.every || (off.every ?? off.plain)!.recipe.y.every((y) => /Basket/.test(y)), (off.every ?? off.plain)?.recipe && fill((off.every ?? off.plain)!.recipe.title, (off.every ?? off.plain)!.recipe));
 }
-console.log(`round5-fair: ${ok} passed, ${bad} failed`); if (bad) process.exit(1);
+end();

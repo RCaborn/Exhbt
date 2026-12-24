@@ -1,7 +1,8 @@
 /** Tables that come out of a Word file: every cell is a paragraph of its own, with a blank line after it. What looks like one and isn't stays words. */
+import { end, is as check } from "./ok";
 import { textTables } from "../text-tables";
 
-let ok = 0, bad = 0; const is = (what: string, good: boolean, got?: unknown) => { if (good) ok++; else { bad++; console.log(`FAIL ${what}${got === undefined ? "" : `: ${JSON.stringify(got)}`}`); } };
+const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 600));
 /** What Word's text looks like once it is taken out: a paragraph, two line ends, and an empty cell is an empty paragraph. */
 const word = (...cells: string[]) => cells.map((c) => `${c}\n\n`).join("");
 const read = (s: string) => textTables(s, "r.docx").tables.map((t) => ({ head: t.head, rows: t.rows })), same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -49,4 +50,4 @@ for (const [what, s] of Object.entries({
   "a list of what was used": word("Beaker", "2", "Thermometer", "Clamp stand", "Spirit burner", "4", "Matches", "Balance"),
   "numbered points": word("1. Ask the ward", "2. Count the falls", "3. Ask again", "4. Write it up", "5. Show the staff", "6. Leave it a month"),
 })) { const t = read(`${s}${SAID}\n`); is(`${what} is no table`, !t.length, t); }
-console.log(`round5-word: ${ok} passed, ${bad} failed`); if (bad) process.exit(1);
+end();

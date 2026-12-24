@@ -71,6 +71,6 @@ for (const [gap, title, stands] of [[0, "A window seat did not lower recall", tr
 /* ---------------- a timeline, read aloud ---------------- */
 {
   const list = [["Notice posted", "4 March 1921"], ["Gates shut", "11 April 1921"], ["Relief kitchen opened", "2 May 1921"], ["Union signed", "30 June 1921"]], d = await go([T("essay.md", "# The Colne lock-out\n\nThe masters posted the notice on 4 March 1921. The mill gates were shut on 11 April 1921, and the relief kitchen opened on 2 May 1921. The union signed on 30 June 1921, which ended it.\n")], { kind: "dates", measure: "Dates in 1921", rows: r(list), rowIs: "event", rowsAre: "events", strong: ["Gates shut"], title: "The gates stayed shut from April until the end of June" });
-  const table = /<table>.*?<\/table>/s.exec(d.plain ? figure(d.plain, [720], { id: "t" }).html : "")?.[0] ?? ""; is("each event stands in the table with its own date", list.every(([a, b]) => table.includes(`>${a}</th><td>${b}</td>`)), table.slice(0, 500)); is("under names that say what they are", /<th scope="col">Event<\/th>/.test(table) && !/Median|Average/.test(table), table.slice(0, 200));
+  const table = /<table>[\s\S]*?<\/table>/.exec(d.plain ? figure(d.plain, [720], { id: "t" }).html : "")?.[0] ?? ""; is("each event stands in the table with its own date", list.every(([a, b]) => table.includes(`>${a}</th><td>${b}</td>`)), table.slice(0, 500)); is("under names that say what they are", /<th scope="col">Event<\/th>/.test(table) && !/Median|Average/.test(table), table.slice(0, 200));
 }
 end();

@@ -9,6 +9,7 @@ import { averaged } from "./columns";
 import { run } from "./lines";
 import { plane } from "./plane";
 import { few, strips } from "./strips";
+import { isSided, sided } from "./sided";
 import { small } from "./small";
 import { shareCells, shares } from "./parts";
 import { calendar, time } from "./run";
@@ -81,6 +82,7 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
     else if (r.form === "calendar") calendar(s, G);
     else if (r.form === "shares") shares(s, G);
     else if (r.form === "spreads") spreads(s, G);
+    else if (isSided(r)) sided(s, G);
     else strips(s, G);
     return s;
   };
@@ -167,7 +169,7 @@ export function table(g: Checked): string {
   if (r.form === "shares") return shareTable(G, cap, data);
   if (r.form === "dated") return dateTable(G, cap, data);
   const vn = r.y, by = data.cols.find((c) => c.name === r.by), groups = by?.levels ?? ["All"], rows: string[] = [];
-  for (const n of vn) { const c = G.col(n); if (!c?.v || c.type === "date" || c.levels) continue; const v = G.val(n), f = (x: number, d = 0) => unit(number(x, (c.dp ?? 0) + d), c.unit); groups.forEach((name, k) => { const q = v.filter((x, i): x is number => x !== null && (!by || by.v![i] === k)); if (q.length) rows.push(`<tr><th scope="row">${esc(vn.length > 1 ? `${G.name(n)}, ${by ? G.called(name, r.by) : name}` : by ? G.called(name, r.by) : name)}</th><td>${number(q.length)}</td><td>${esc(f(median(q)))}</td><td>${esc(f(mean(q), 1))}</td><td>${esc(f(Math.min(...q)))}</td><td>${esc(f(Math.max(...q)))}</td></tr>`); }); }
+  for (const n of vn) { const c = G.col(n); if (!c?.v || c.levels) continue; const v = G.val(n), show = c.type === "date" ? dateShow(c.v) : null, f = (x: number, d = 0) => (show ? date(x, show) : unit(number(x, (c.dp ?? 0) + d), c.unit)); groups.forEach((name, k) => { const q = v.filter((x, i): x is number => x !== null && (!by || by.v![i] === k)); if (q.length) rows.push(`<tr><th scope="row">${esc(vn.length > 1 ? `${G.name(n)}, ${by ? G.called(name, r.by) : name}` : by ? G.called(name, r.by) : name)}</th><td>${number(q.length)}</td><td>${esc(f(median(q)))}</td><td>${esc(f(mean(q), 1))}</td><td>${esc(f(Math.min(...q)))}</td><td>${esc(f(Math.max(...q)))}</td></tr>`); }); }
   const facts = r.facts.map((f) => `<tr><th scope="row">${esc(factSaid(G, f, data))}</th><td colspan="5">${esc(f.text)}${f.of ? ` of ${number(f.of)}` : ""}</td></tr>`);
   return `<table>${cap}<thead><tr><th scope="col">Group</th><th scope="col">Rows</th><th scope="col">Median</th><th scope="col">Average</th><th scope="col">Smallest</th><th scope="col">Largest</th></tr></thead><tbody>${rows.join("")}${facts.join("")}</tbody></table>`;
 }
@@ -186,7 +188,7 @@ function factSaid(G: Graph, f: Fact, data: PlotData): string {
   if (f.id === G.r.guide?.at && f.kind === "min") return `The line on the graph${G.r.guide!.name ? `, ${G.r.guide!.name.charAt(0).toLowerCase()}${G.r.guide!.name.slice(1)}` : ""}`;
   // "Day" before "Day 2" says it twice, and a slope is so much for each so many.
   const head = (n: string, v: string) => (/^[ :]/.test(v.slice(n.length)) && v.toLowerCase().startsWith(n.toLowerCase()) ? "" : `${n} `), xu = f.kind === "slope" ? G.col(f.cols[1])?.unit : undefined, step = f.kind === "slope" && xu ? `for each ${f.step && f.step !== 1 ? `${number(f.step)}${/^[%°]$/.test(xu) ? "" : " "}` : ""}${xu}` : "";
-  const day = (v: string) => (/^\d{4}-\d\d-\d\d$/.test(v) ? date(Date.parse(v) / 864e5, "day") : v), cs = conditions(f.where, data.cols.map((c) => c.name)), only = cs?.filter((c) => c.col).map((c) => (G.col(c.col)?.type === "date" ? `${{ ">=": "from ", ">": "after ", "<": "before ", "<=": "up to ", "=": "", "!=": "not " }[c.op]}${day(c.value)}` : `${c.op === "=" ? head(G.name(c.col), G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value) : `${G.name(c.col)} `}${OPS[c.op]}${G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value}${c.op === ">=" ? " or more" : ""}`));
+  const day = (v: string) => (/^\d{4}-\d\d-\d\d$/.test(v) ? date(Date.parse(v) / 864e5, "day") : /T\d\d:\d\dZ$/.test(v) ? date(Date.parse(v) / 864e5, "time") : v), cs = conditions(f.where, data.cols.map((c) => c.name)), only = cs?.filter((c) => c.col).map((c) => (G.col(c.col)?.type === "date" ? `${{ ">=": "from ", ">": "after ", "<": "before ", "<=": "up to ", "=": "", "!=": "not " }[c.op]}${day(c.value)}` : `${c.op === "=" ? head(G.name(c.col), G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value) : `${G.name(c.col)} `}${OPS[c.op]}${G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value}${c.op === ">=" ? " or more" : ""}`));
   return [`${KINDS[f.kind] ?? "Value"}${f.cols[0] && !["rows", "count", "tail", "top", "link", "fit"].includes(f.kind) && !cs?.some((c) => c.col === f.cols[0]) ? `, ${G.name(f.cols[0])}` : ""}`, ...(step ? [step] : []), ...(only ?? [])].join(", ");
 }
 function shareTable(G: Graph, cap: string, data: PlotData): string {

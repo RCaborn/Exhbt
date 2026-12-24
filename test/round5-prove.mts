@@ -2,11 +2,12 @@
  * A title is borne out by the rows or by the write-up, or it isn't used without a word: what they go against goes back,
  * and what nobody says goes back once and then is asked about. Made-up work, none of it among the samples.
  */
+import { end, is as check } from "./ok";
 import { graphOf, planOf, askAgain } from "../graph5";
 import { fill } from "../draw/text";
 import type { InFile } from "../read";
 
-let n = 0, bad = 0; const is = (what: string, ok: boolean, more = "") => { n++; if (!ok) { bad++; console.log(`FAIL ${what}\n     ${more}`); } };
+const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 600));
 const T = (name: string, text: string): InFile => ({ name, bytes: new TextEncoder().encode(text) }) as unknown as InFile;
 type Case = { name: string; text: string; a: Record<string, unknown>; /** Borne out: it stands and nothing is asked. */ yes: string[]; /** The rows or the write-up go against it: code's own title stands. */ no: string[]; /** Nobody says so: it stands with a question. */ ask: string[]; tested?: [string, boolean][]; notes?: [string, string, string | undefined, boolean][] };
 const base = { finding: "", strong: [], note: { text: "", on: "", at: "" }, tested: "", file: null, limit: null, leftOut: [] };
@@ -50,4 +51,4 @@ for (const c of CASES) {
   for (const [t, keep] of c.tested ?? []) { const { d } = run({ tested: t }); is(`${c.name}: the test line "${t}" is ${keep ? "kept" : "left off"}`, (say(d, "tested") === t) === keep, JSON.stringify([say(d, "tested"), d.misses.map((m) => m.what)])); }
   for (const [text, on, at, keep] of c.notes ?? []) { const { d } = run({ note: { text, on, at: at ?? "" } }); is(`${c.name}: the note "${text}" is ${keep ? "kept" : "left off"}`, (say(d, "note") === text) === keep, JSON.stringify([say(d, "note"), d.misses.map((m) => m.what)])); }
 }
-console.log(`${n - bad} passed, ${bad} failed`); if (bad) process.exit(1);
+end();

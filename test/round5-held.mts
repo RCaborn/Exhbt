@@ -1,11 +1,12 @@
 /** What the numbers are called, held to the source: the measure, the unit, the limit and the names. Made-up projects of our own. */
+import { end, is as check } from "./ok";
 import { askAgain, graphOf, planOf } from "../graph5";
 import { copied } from "../copied";
 import { layout } from "../draw";
 import { guess } from "../draw/text";
 import { wordsOf } from "./clear";
 import { LOOKS } from "./looks";
-let ok = 0, bad = 0; const is = (what: string, v: boolean, saw?: unknown) => { if (v) ok++; else { bad++; console.log(`FAIL ${what}${saw === undefined ? "" : `: ${JSON.stringify(saw)?.slice(0, 300)}`}`); } };
+const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 600));
 const file = (name: string, text: string) => ({ name, bytes: new TextEncoder().encode(text) }) as any;
 const none = { table: "", form: "", x: "", y: [], by: "", groups: [], mark: "" };
 const answer = (a: any) => ({ kind: "dots", rowIs: "", rowsAre: "", across: [], acrossName: "", strong: [], limit: { value: "", name: "", on: "" }, note: { text: "", on: "", at: "" }, tested: "", file: none, ...a });
@@ -166,4 +167,4 @@ The heavier the load, the slower the turn.
   for (const [n, q] of [["in words", one], ["in numbers", two], ["with nothing counted", three]] as const) is(`the kitchen, ${n}: the scale is named Week and never Group`, /(?:^|\|)Week(?:\||$)/.test(q.words) && !/\bGroup\b/.test(q.words), q.words);
   is("the kitchen: both weeks the title gives are picked out, and the one the note is on", one.dark >= 21, one.dark);
 }
-console.log(`${ok} passed, ${bad} failed`); if (bad) process.exit(1);
+end();

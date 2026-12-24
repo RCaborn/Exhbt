@@ -4,7 +4,7 @@ import type { Checked } from "./draw";
 import { unit as withUnit } from "./draw/text";
 import { coded, footnotes } from "./foot";
 import { noted, ownTitle, spotOf, testedLine, titled } from "./headline";
-import { cap, inside, laid, lengthText, list, printed } from "./laid";
+import { cap, inside, laid, lengthText, list, printed, type Spot } from "./laid";
 import { squash } from "./num";
 import type { Looked } from "./look5";
 import type { Paper } from "./paper";
@@ -23,17 +23,18 @@ export { recounted } from "./recount";
  *
  * Without the paper, a number in the words that isn't drawn can't be looked up, and is taken as made up.
  */
-export function plain(p: Copied, paper?: Paper, look?: Looked | null): Checked {
-  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper), head = titled(p, slots, paper, others, look?.title, look?.shown), named = [...slots.used], own = head.title === null, tried = noted(p, slots, others, paper, look?.note), note: typeof tried = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss, gap: tried.gap } : tried, tested = testedLine(p, slots, paper, look?.tested), said = [...p.leftOut, ...gaps(p, paper?.text), ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []), ...reading(p)];
-  const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)], /* Which rows the finding is about is known, whatever became of the title. */ strong = strongOf(p, head.title ?? "") , past = strong.length ? null : onlyPast(p, head.title === null ? "" : p.title); if (past) strong.push(...past.names);
+export function plain(p: Copied, paper?: Paper, look?: Looked | null, /** On a run with every step of the file in it, the cells that were copied: those are marked and printed, and no others. */ given?: Spot[]): Checked {
+  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper, given), head = titled(p, slots, paper, others, look?.title, look?.shown), named = [...slots.used], own = head.title === null, tried = noted(p, slots, others, paper, look?.note), note: typeof tried = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss, gap: tried.gap } : tried, tested = testedLine(p, slots, paper, look?.tested), said = [...p.leftOut, ...gaps(p, paper?.text), ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []), ...reading(p)];
+  const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)], /* Which rows the finding is about is known, whatever became of the title. */ strong = /* Two lines over a run may cross, so one of them always leads. */ given && p.rows.length === 2 ? [...p.strong] : strongOf(p, head.title ?? "") , past = strong.length ? null : onlyPast(p, head.title === null ? "" : p.title); if (past) strong.push(...past.names);
   recipe.title = head.title ?? ownTitle(p, paper); if (note.text) recipe.note = note.text; if (note.gap) recipe.gap = note.gap; if (tested.text) recipe.tested = tested.text;
   const at = note.text ? spotOf(p) : null; if (at) recipe.noteOn = g.where(at, true);
   if (strong.length > 1) recipe.strongs = strong; else if (strong.length) recipe.strong = strong[0]!; else if (p.rows.length > 1) recipe.strong = "";
   // The one row the finding is about has its number picked out; on a line, at the point the note or the title speaks of.
-  const row = strong.length === 1 ? p.rows.findIndex((r) => r.name === strong[0]) : p.rows.length === 1 ? 0 : at && !strong.length ? at.i : -1, mine = named.filter((s) => s.i === row), /* A note on the way down takes nothing from where the line ends up. */ past1 = p.kind === "lines" && p.rows.length === 1 && at && !mine.some((s) => s.j === at.j) && (mine.length || oneWay(p.rows[0]!.cells)), lead = row < 0 || p.kind === "shares" || p.kind === "dates" ? null : past1 ? mine.at(-1) ?? { i: 0, j: p.rows[0]!.cells.findLastIndex(Boolean) } : at && at.i === row ? at : slots.used.findLast((s) => s.i === row) ?? { i: row, j: past ? past.j : p.rows[row]!.cells.findLastIndex(Boolean) };
+  const row = strong.length === 1 ? p.rows.findIndex((r) => r.name === strong[0]) : p.rows.length === 1 ? 0 : at && !strong.length ? at.i : -1, told = (s: Spot) => !given || given.some((q) => q.i === s.i && q.j === s.j), mine = named.filter((s) => s.i === row), /* A note on the way down takes nothing from where the line ends up. */ past1 = p.kind === "lines" && p.rows.length === 1 && at && !mine.some((s) => s.j === at.j) && (mine.length || oneWay(p.rows[0]!.cells)), lead = row < 0 || p.kind === "shares" || p.kind === "dates" ? null : past1 ? mine.at(-1) ?? given?.findLast((s) => s.i === 0) ?? { i: 0, j: p.rows[0]!.cells.findLastIndex(Boolean) } : at && at.i === row && told(at) ? at : slots.used.findLast((s) => s.i === row && told(s)) ?? given?.findLast((s) => s.i === row) ?? { i: row, j: past ? past.j : p.rows[row]!.cells.findLastIndex(Boolean) };
   if (lead && p.rows[lead.i]!.cells[lead.j]) recipe.mark = slots.fact(lead);
   // Nobody is picked out, and the table gives the average of these very rows: that is the size of the finding.
   if (!strong.length && p.average && recipe.small === "pair") { const [, b] = p.average.map((c, j) => slots.mean(j, { v: c!.v, text: lengthText(p, printed(c!, p.unit)) })); recipe.mark = b!; }
+  if (given) recipe.steps = given.map((s) => slots.fact(s));
   const line = limitLine(p, `${recipe.title} ${recipe.note ?? ""}`, slots); if (line.guide) recipe.guide = line.guide; if (line.said) said.push(line.said);
   if (said.length) recipe.notes = [...new Set(said)]; recipe.facts = slots.facts; recipe.stated = slots.stated; recipe.misses = misses; if (misses.length) recipe.origin = own ? "code" : "ai-repaired"; return { recipe, data };
 }

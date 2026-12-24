@@ -1,4 +1,5 @@
 /** What the judges tripped on in the sealed test's ten graphs, each as a rule. Two were wrong through faults nobody had thought of: tenths of a second, and a share of something measured. */
+import { end, is as check } from "./ok";
 import { book } from "./book";
 import { graphOf, lookAt, planOf } from "../graph5";
 import { countWords, figure } from "../draw/figure";
@@ -9,11 +10,11 @@ import { tidied } from "../measure";
 import { clocked } from "../written";
 import { clockSaid } from "../times";
 
-let ok = 0, bad = 0; const is = (what: string, good: boolean, got?: unknown) => { if (good) ok++; else { bad++; console.log(`FAIL ${what}${got === undefined ? "" : `: ${JSON.stringify(got)}`}`); } };
+const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 600));
 const file = (name: string, s: string) => ({ name, bytes: new TextEncoder().encode(s) });
 const base = { finding: "", acrossName: "", rowIs: "thing", rowsAre: "things", strong: [] as string[], limit: { value: "", name: "", on: "" }, note: { text: "", on: "", at: "" }, tested: "", file: { table: "", form: "", x: "", y: [], by: "" } };
 type D = ReturnType<typeof graphOf>; type G = NonNullable<D["plain"]>; type A = { answer?: string; wrong?: string; better?: string };
-const html = (g: G | undefined | null, w = 720) => (g ? figure(g, [w]).html : ""), texts = (g: G | undefined | null, w = 720) => [...html(g, w).matchAll(/<text class="([^"]*)"[^>]*>(.*?)<\/text>/gs)].map((m) => m[2]!.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim());
+const html = (g: G | undefined | null, w = 720) => (g ? figure(g, [w]).html : ""), texts = (g: G | undefined | null, w = 720) => [...html(g, w).matchAll(/<text class="([^"]*)"[^>]*>([\s\S]*?)<\/text>/g)].map((m) => m[2]!.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim());
 /** The graph after a second look that found every line true but those in `over`, by part. */
 function looked(paper: Awaited<ReturnType<typeof planOf>>["paper"], answer: unknown, over: Record<string, A> = {}): D & { lines: { part: string; text: string }[] } {
   paper.looks = true; const ask = lookAt(paper, answer); return { ...graphOf(paper.m, paper, answer, undefined, ask ? { lines: ask.lines.map((l, i) => ({ line: i + 1, check: "", answer: "true", wrong: "", better: "", ...(over[l.part] ?? {}) })) } : undefined), lines: ask?.lines ?? [] };
@@ -101,7 +102,7 @@ const order = (g: G | undefined | null, names: string[]) => texts(g).filter((t) 
 }
 /* ---------------- a note never takes the large number from the title ---------------- */
 {
-  const big = (g: G | undefined | null) => [...html(g).matchAll(/<text class="[^"]*"[^>]*font-size="(\d+)"[^>]*>(.*?)<\/text>/gs)].map((q) => ({ s: Number(q[1]), t: q[2]!.replace(/<[^>]+>/g, "") })).filter((q) => /\d/.test(q.t) && q.s > 19).map((q) => q.t);
+  const big = (g: G | undefined | null) => [...html(g).matchAll(/<text class="[^"]*"[^>]*font-size="(\d+)"[^>]*>([\s\S]*?)<\/text>/g)].map((q) => ({ s: Number(q[1]), t: q[2]!.replace(/<[^>]+>/g, "") })).filter((q) => /\d/.test(q.t) && q.s > 19).map((q) => q.t);
   const H = ["Ground", "Minutes to drain"], R = [["Path", "13.1"], ["Edge", "7.6"], ["Grass", "5.3"], ["Bracken", "1.5"]], note = { text: "One pour leaked", on: "Edge", at: "" };
   const one = await pairs(H, R, { kind: "dots", title: "Water drained slowest on the most walked ground", measure: "Time to drain, minutes", note }, "Water drained slowest on the most walked ground. One pour leaked at the edge."); is("the slowest is picked out", one.plain?.recipe.strong === "Path", one.plain?.recipe.strong); is("and the note keeps its own row", /Edge/.test(one.plain?.recipe.noteOn ?? ""), one.plain?.recipe.noteOn);
   const none = await pairs(H, R, { kind: "dots", title: "Ground that isn't the slowest still held water", measure: "Time to drain, minutes" }, "Ground that isn't the slowest still held water."); is("a slowest that is denied picks nobody", !none.plain?.recipe.strong, none.plain?.recipe.strong);
@@ -114,6 +115,14 @@ const order = (g: G | undefined | null, names: string[]) => texts(g).filter((t) 
   const wave = await line(["20.3", "25.8", "18.3", "15.2", "17.1"], "The share of food moved about as income rose", "The highest of the five", "The share of food moved about as income rose. The highest of the five was at 300 to 499."); is("on a line that goes both ways the note's point is still marked", marked(wave) === 25.8, marked(wave));
   const told = await line(["20.3", "19.8", "18.3", "15.2", "12.1"], "Food took 15.2% of spending in the 750 to 999 band", "Barely any drop here", "Food took 15.2% of spending in the 750 to 999 band. Barely any drop between the first two bands."); is("a point the title names is the one that is marked", marked(told) === 15.2, marked(told));
 }
+/* ---------------- steps that are amounts say what of ---------------- */
+{
+  const words = (g: G | undefined | null) => html(g).replace(/<[^>]+>/g, " "), line = async (steps: string[], name: string, v: string[], title: string) => { const paper = await paperOf([name, "Share of spending on food"], steps.map((x, k) => [x, `${v[k]}%`]), title); return looked(paper, { ...base, kind: "lines", measure: "Share of spending on food, %", across: steps, acrossName: name, rows: [{ name: "Food at home", values: v }], title } as Parameters<typeof looked>[1], {}); };
+  const v = ["20.3", "19.8", "18.3", "15.2"], t = "Food took a smaller share of spending as income rose";
+  for (const [steps, name] of [[["Under \u00a3300", "\u00a3300 to \u00a3499", "\u00a3500 to \u00a3749", "\u00a3750 and over"], "Weekly income"], [["Under 25", "25 to 44", "45 to 64", "65 and over"], "Age of the buyer"]] as [string[], string][]) { const g = await line(steps, name, v, t); is(`${steps[0]}: the axis says ${name}`, words(g.plain).includes(name), words(g.plain).slice(0, 400)); }
+  { const g = await line(["Under \u00a3300", "\u00a3300 to \u00a3499", "\u00a3500 to \u00a3749", "\u00a3750 and over"], "Weekly income, \u00a3", v, t); is("the pound sign isn't said twice", /Weekly income(?!, \u00a3)/.test(words(g.plain)), words(g.plain).slice(0, 400)); }
+  for (const [steps, name] of [[["Spring", "Summer", "Autumn", "Winter"], "Season of the year"], [["2019", "2020", "2021", "2022"], "Year"]] as [string[], string][]) { const g = await line(steps, name, v, "Food took a smaller share of spending over time"); is(`${steps[0]}: no name is needed`, !!g.plain && !words(g.plain).includes(name), words(g.plain).slice(0, 400)); }
+}
 /* ---------------- the scale's name says each thing once ---------------- */
 {
   const J = ["January", "August"];
@@ -122,4 +131,4 @@ const order = (g: G | undefined | null, names: string[]) => texts(g).filter((t) 
 }
 /* ---------------- a code is read as a number is ---------------- */
 { is("R7 isn't a word", countWords('<text class="gx-tn">R7</text><text class="gx-tn">P12</text>') === 0); is("a name is", countWords('<text class="gx-tn">Gym 2</text>') === 1, countWords('<text class="gx-tn">Gym 2</text>')); }
-console.log(`round5-judged2: ${ok} passed, ${bad} failed`); if (bad) process.exitCode = 1;
+end();

@@ -25,7 +25,7 @@ export function spell(name: string, said: Sentence[], unit?: string): string {
 }
 const one = (w: string) => (/ies$/.test(w) ? `${w.slice(0, -3)}y` : /(ches|shes|xes|sses)$/.test(w) ? w.slice(0, -2) : /[^su]s$/.test(w) ? w.slice(0, -1) : "");
 /** More than one of them. */
-export const many = (row: string) => oddPlural(row) ?? (row === "person" ? "people" : /(child)$/.test(row) ? `${row}ren` : /[^aeiou]y$/.test(row) ? `${row.slice(0, -1)}ies` : /(ch|sh|x|ss)$/.test(row) ? `${row}es` : `${row}s`);
+export const many = (row: string) => oddPlural(row) ?? (row === "person" ? "people" : /(child)$/.test(row) ? `${row}ren` : /[^aeiou]y$/.test(row) ? `${row.slice(0, -1)}ies` : /(ch|sh|x|s)$/.test(row) ? `${row}es` : `${row}s`);
 
 /* ---------------- how many, in the write-up's own words ---------------- */
 
@@ -34,7 +34,7 @@ const WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight
 export const inWords = (n: number): string => (!Number.isInteger(n) || n < 1 || n > 99 ? String(n) : n < 20 ? WORDS[n]! : `${TENS[Math.floor(n / 10)]}${n % 10 ? `-${WORDS[n % 10]}` : ""}`);
 const spelt = (n: number) => `(?:${n.toLocaleString("en-GB").replace(/,/g, ",?")}${n > 0 && n < 100 ? `|${inWords(n).replace("-", "[- ]?")}` : ""})`;
 /** One of a plural, or nothing when the word isn't one. */
-const ONE_OF = book({ people: "person", children: "child", men: "man", women: "woman", mice: "mouse", leaves: "leaf", loaves: "loaf", knives: "knife", shelves: "shelf", sheep: "sheep", fish: "fish", species: "species" });
+const ONE_OF = book({ people: "person", children: "child", men: "man", women: "woman", mice: "mouse", leaves: "leaf", loaves: "loaf", knives: "knife", shelves: "shelf", sheep: "sheep", fish: "fish", species: "species", buses: "bus", minibuses: "minibus", viruses: "virus", campuses: "campus" });
 export const single = (w: string): string => ONE_OF[w] ?? one(w);
 /** Words that are never what a row is: units, parts of a sum, and the words a sentence turns on. */
 const NOT_ROWS = /^(?:times?|percent|percents|points?|marks?|degrees?|seconds?|minutes?|hours?|metres?|centimetres?|millimetres?|kilometres?|grams?|kilos?|kilograms?|litres?|millilitres?|pounds?|pence|newtons?|volts?|amps?|watts?|joules?|decibels?|miles?|calories|words?|figures?|numbers?|results?|others?|ways?|things?|parts?|kinds?|types?|sorts?|halves|thirds|quarters|occasions?|stages?|steps?|levels?|sizes?|bands?|columns?|rows?|tables?|graphs?|cases?|lots?|sets?|was|has|is|this|as|its|less|across|plus|versus|various|always)$/;

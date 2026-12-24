@@ -59,7 +59,7 @@ export const between = (a: number, b: number, step: number): number => (step > 3
 type Worked = { a: Spot; b: Spot; kind: "diff" | "percent" | "ratio"; value: number; step: number };
 export class Slots {
   facts: Fact[] = []; stated: Stated[] = []; /** The cells the words speak of, in order. */ used: Spot[] = []; private f: Field | null; private source: Source | null;
-  constructor(private p: Copied, private g: Laid, private paper?: Paper) { this.f = fieldOf(p); this.source = paper ? material(paper) : null; }
+  constructor(private p: Copied, private g: Laid, private paper?: Paper, /** The only cells the words can speak of: the copied ones, on a run with every step of the file in it. */ private only?: readonly Spot[]) { this.f = fieldOf(p); this.source = paper ? material(paper) : null; }
 
   /** The fact for one cell, made once. */
   fact(s: Spot, say?: string): string {
@@ -76,7 +76,7 @@ export class Slots {
    * is a drawn cell or a whole column added up keeps a fact of its own ("N1"), for the edit that changes it.
    */
   apart(text: string): { text: string; bad: Written[] } {
-    const own = new Slots(this.p, this.g); own.source = this.source; const t = own.tie(text, { tested: true }); if (t.bad.length) return t; const mine = own.facts.filter((f) => t.text.includes(`{${f.id}}`) && !f.parts && f.cols.length > 0).slice(0, Math.max(0, PLOT_LIMITS.facts - this.facts.length)); this.facts.push(...mine.map((f, k) => ({ ...f, id: `N${k + 1}` }))); return { text: fill(t.text, own), bad: [] };
+    const own = new Slots(this.p, this.g, undefined, this.only); own.source = this.source; const t = own.tie(text, { tested: true }); if (t.bad.length) return t; const mine = own.facts.filter((f) => t.text.includes(`{${f.id}}`) && !f.parts && f.cols.length > 0).slice(0, Math.max(0, PLOT_LIMITS.facts - this.facts.length)); this.facts.push(...mine.map((f, k) => ({ ...f, id: `N${k + 1}` }))); return { text: fill(t.text, own), bad: [] };
   }
   /** The typed numbers in these words that nothing in the material says: code could work them out, but nobody wrote them. "100 g" doesn't say "100%". */
   unsaid(text: string): Written[] { return this.source ? written(text).filter((w) => !inWords(w) && (!told(this.source, w, "").length || PER.test(text.slice(w.at, w.end + 9)) && !this.percent(w))) : []; }
@@ -90,7 +90,7 @@ export class Slots {
 
   /** The words with each number tied to what it is. What the material doesn't hold comes back in `bad`. */
   tie(text: string, o: { at?: Spot | null; /** The line on how it was tested: its numbers are counts of people and weeks before they are readings. */ tested?: boolean } = {}): { text: string; bad: Written[] } {
-    const { p, source } = this, m: Masked = this.f ? masked(this.f, text) : { raw: text, s: text, ents: [] }, bad: Written[] = [], cells = p.kind === "dates" ? [] : p.rows.flatMap((r, i) => r.cells.flatMap((c, j) => (c ? [{ i, j, c }] : []))), before = { f: this.facts.length, s: this.stated.length, u: this.used.length }; let out = text;
+    const { p, source } = this, m: Masked = this.f ? masked(this.f, text) : { raw: text, s: text, ents: [] }, bad: Written[] = [], cells = p.kind === "dates" ? [] : p.rows.flatMap((r, i) => r.cells.flatMap((c, j) => (c && (!this.only || this.only.some((q) => q.i === i && q.j === j)) ? [{ i, j, c }] : []))), before = { f: this.facts.length, s: this.stated.length, u: this.used.length }; let out = text;
     for (const w of [...written(text)].reverse()) {
       const word = inWords(w); if (word && w.v < 2 || m.ents.some((e) => e.at <= w.at && e.end > w.at) || !word && /[A-Za-z]$/.test(text.slice(0, w.at)) && !/[£$€]/.test(w.text)) continue;
       const end = endOf(text, w), typed = text.slice(w.at, end), after = text.slice(end), full = this.facts.length >= PLOT_LIMITS.facts, near = (of: "row" | "pt") => m.ents.filter((e) => e.of === of).sort((a, b) => dist(a, w) - dist(b, w)).flatMap((e) => e.ks), rows = near("row"), pts = near("pt");

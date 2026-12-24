@@ -1,9 +1,10 @@
 /** What the first pictures of every reading showed when they were looked at: a rating off its own scale, an average that hid its own dots, a name said twice, a limit's name read as another line's. */
+import { end, is as check } from "./ok";
 import { graphOf, lookAt, planOf } from "../graph5";
 import { figure } from "../draw/figure";
 import { Room } from "../draw/place";
 
-let ok = 0, bad = 0; const is = (what: string, good: boolean, got?: unknown) => { if (good) ok++; else { bad++; console.log(`FAIL ${what}${got === undefined ? "" : `: ${JSON.stringify(got)}`}`); } };
+const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 600));
 const file = (name: string, s: string) => ({ name, bytes: new TextEncoder().encode(s) });
 const base = { finding: "", acrossName: "", rowIs: "thing", rowsAre: "things", across: [] as string[], strong: [] as string[], limit: { value: "", name: "", on: "" }, note: { text: "", on: "", at: "" }, tested: "", file: { table: "", form: "", x: "", y: [], by: "" } };
 type Files = ReturnType<typeof file>[];
@@ -13,7 +14,7 @@ async function every(files: Files, answer: Record<string, unknown>, not: Record<
   return { g: graphOf(paper.m, paper, answer, undefined, look).every, asked: ask?.lines.map((l) => `${l.part}: ${l.text}`) ?? [] };
 }
 type G = NonNullable<Awaited<ReturnType<typeof every>>["g"]>;
-const html = (g: G | undefined | null, w = 720) => (g ? figure(g, [w]).html : ""), texts = (g: G | undefined | null, w = 720) => [...html(g, w).matchAll(/<text class="([^"]*)"[^>]*>(.*?)<\/text>/gs)].map((m) => ({ is: m[1]!, says: m[2]!.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim() })), axis = (g: G | undefined | null, w = 720) => texts(g, w).filter((t) => /gx-tk/.test(t.is)).map((t) => t.says);
+const html = (g: G | undefined | null, w = 720) => (g ? figure(g, [w]).html : ""), texts = (g: G | undefined | null, w = 720) => [...html(g, w).matchAll(/<text class="([^"]*)"[^>]*>([\s\S]*?)<\/text>/g)].map((m) => ({ is: m[1]!, says: m[2]!.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim() })), axis = (g: G | undefined | null, w = 720) => texts(g, w).filter((t) => /gx-tk/.test(t.is)).map((t) => t.says);
 const tick = (g: G | undefined | null, w = 720) => [...html(g, w).matchAll(/<path class="[^"]*gx-mean(?: [^"]*)?"[^>]* d="([^"]+)"/g)].map((m) => m[1]!), seen = (g: G | undefined | null, w = 720) => html(g, w).split('<div class="gx-sr">')[0]!.replace(/<details[\s\S]*?<\/details>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 
@@ -74,4 +75,4 @@ const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
   is("the two stretches the wrong way round are not found", !(await list("Month", M, ["April to September", "October to March"], b, a)));
 }
 
-console.log(`round5-seen: ${ok} passed, ${bad} failed`); if (bad) process.exitCode = 1;
+end();
