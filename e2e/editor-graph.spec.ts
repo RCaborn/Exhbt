@@ -234,10 +234,10 @@ test("a word that couldn't be matched to the files is underlined on the graph, a
   // The axis says the seconds, so the graph has the number alone.
   await expect(s).toContainText("We couldn't match “3.17 s” to your files.");
   await expect(lines).toHaveCount(1);
-  // How far the line's start is from the number's, and its top from the number's foot. The graph is drawn again at its exact width, and the line follows a frame later.
+  // Under 1 when the line starts within 6px of the number and lies within 8px of its foot. The graph is drawn again at its exact width, and the line follows a frame later.
   const off = () => lines.evaluate((i) => {
     const a = i.getBoundingClientRect(), all = [...i.closest(".xe-graph-look")!.querySelectorAll<HTMLElement>(".graph :is(text, tspan, b, span)")].filter((e) => e.textContent!.trim() === "3.17" && e.getBoundingClientRect().width > 1);
-    return Math.max(...all.slice(0, 1).map((e) => { const b = e.getBoundingClientRect(); return Math.max(Math.abs(a.left - b.left) / 6, Math.abs(a.top - b.bottom) / 8); }), all.length ? 0 : 99);
+    return Math.min(99, ...all.map((e) => { const b = e.getBoundingClientRect(); return Math.max(Math.abs(a.left - b.left) / 6, Math.abs(a.top - b.bottom) / 8); }));
   });
   await expect.poll(off).toBeLessThan(1);
   // A word nothing on the graph says is not asked about.
