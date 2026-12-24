@@ -19,7 +19,7 @@ const AI = (check: string) => `The model is told to use only facts you supplied.
 const TODAY = "We then check every number in a draft against your material and flag any we can’t find, so you can check or remove it before you publish.";
 const EVERY = "We then look in your material for every number it writes in digits. We show you where each one came from, or say we couldn’t find it, and you check every one before you publish.";
 
-test.beforeAll(({ request }) => buildAhead(request, ["/dev/folder", "/legal/privacy", "/legal/terms", "/legal/cookies"]));
+test.beforeAll(({ request }) => buildAhead(request, ["/dev/folder", "/dev/pages", "/legal/privacy", "/legal/terms", "/legal/cookies"]));
 
 /** Every line of the page as it is read, spaces as one. */
 async function lines(page: Page, set: string, doc: string): Promise<string[]> {
@@ -48,4 +48,21 @@ test("off as today; quiet adds the folder's three paragraphs; on, that every num
   // The date moves on the day the switch is turned, by hand (lib/legal.ts).
   expect(on.join("\n")).toContain(`Last updated ${legalUpdatedLabel("privacy")}`);
   for (const doc of ["terms", "cookies"]) expect(await lines(page, "on", doc)).toEqual(await lines(page, "off", doc));
+});
+
+/** What a job link sends to the AI and keeps: with tiles off as it always was, with tiles on what lib/ai/job-match.ts sends then. */
+const JOB = {
+  off: "for each of your published projects, its title, context line, skills and findings to Anthropic, which picks the best fits and writes a short reason for each and a draft note to the employer. We keep the description and link with the job link so you can see what it was made from. A visit to the link",
+  on: "for each of your published projects, its title, context line, skills, steps and findings to Anthropic. It picks the best fits, the words in the description that each one answers and the step that shows them, and one thing the description asks for that none of them shows. It also writes a short reason for each and a draft note to the employer. We keep its answer, the description and the link with the job link. The words it picked can show on the page the employer opens. A visit to the link",
+};
+test("a job link's paragraph says what is sent and kept: the steps too, and the words it picks, once pages for a job are made of tiles", async ({ page }) => {
+  const at = async (set: string) => {
+    await page.request.get(`/dev/pages?set=${set}`, { maxRedirects: 0 });
+    return lines(page, "off", "privacy");
+  };
+  const off = await at("off");
+  const on = await at("tiles");
+  expect(off.filter((l) => l.includes(JOB.off))).toHaveLength(1);
+  expect(on.filter((l) => l.includes(JOB.on))).toHaveLength(1);
+  expect(on, "nothing else has changed").toEqual(off.map((l) => l.replace(JOB.off, JOB.on)));
 });
