@@ -1132,7 +1132,7 @@ test.describe("The green button while payments aren't open", () => {
     await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toBeVisible();
     await t.getByRole("button", { name: "More", exact: true }).click();
     const menu = page.getByRole("menu");
-    for (const name of ["Undo", "Look", "Job links", "Share", "Team projects"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    for (const name of ["Undo", "Look", "Job links", "Your address", "Team projects"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: /See as a visitor|Back to editing/ })).toHaveCount(0);
   });
 
