@@ -125,10 +125,12 @@
     justify-items: start;
   }
   .xe-graph .xe-graph-others label {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     padding: 0.5rem;
   }
   .xe-graph-small {
+    grid-column: 1 / -1;
     order: -1;
     width: 100%;
     padding: 0.375rem;
@@ -204,7 +206,7 @@
   .xe-graph-chips mark {
     border-radius: 4px;
     background: var(--color-wash);
-    box-shadow: 0 0 0 2px var(--color-wash), 0 0 0 3px var(--color-jade);
+    box-shadow: 0 0 0 1px var(--color-wash), 0 0 0 2px var(--color-jade);
     color: transparent;
   }
   .xe-graph-tied textarea {

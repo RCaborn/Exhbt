@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
+import { DRAFT_WITH_AI } from "./add-exhbt";
 import { emptyDoc, normaliseDoc, text, type ExhbtDoc, type SectionOf } from "../lib/exhbt/blocks";
 import { checkGraph, newGraphSection, recipeKept } from "../lib/graph-check";
 import { isSaid, sayRight } from "../lib/graph-recipe";
@@ -239,4 +240,58 @@ test("the classic editor keeps the rows, the pair, the yes and the questions thr
     expect(mine.chart.title).toBe("My own title");
     expect(Object.keys(mine).sort()).toEqual(["chart", "id", "kind"]);
   }
+});
+
+test("another file with the same columns keeps the words and works the numbers out again, in one step", async ({ page }) => {
+  const { id } = await openDoc(page, freshName("graphfile"), docOf(sayRight(graphOf("97"))));
+  await open(page, "Edit graph: Graph 1");
+  const s = sheet(page);
+  await part(page, "Numbers");
+  const csv = `Depth,Games won out of 50 against a test bot\n${[9, 23, 27, 41, 35, 49, 39].map((w, i) => `Depth ${i + 1},${w}`).join("\n")}\n`;
+  await s.getByLabel("A file with your numbers").setInputFiles({ name: "second run.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await s.getByRole("button", { name: "Use this graph: The same graph" }).click();
+  await expect(s.locator(".xe-graph-look")).toContainText("Depth 6 won 49 of 50 games");
+  await expect(s).toContainText("second run.csv");
+  expect(isSaid(await now(page))).toBe(false);
+  await waitSaved(page, id);
+  expect((await kept(page, id)).recipe!.from).toMatchObject({ file: "second run.csv" });
+  await s.getByRole("button", { name: /^Undo: use another file/ }).click();
+  await expect(s.locator(".xe-graph-look")).toContainText("Depth 6 won 48 of 50 games");
+  // A picture of nothing: it says so, and the graph stays.
+  await s.getByLabel("A file with your numbers").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("No numbers here.") });
+  await expect(s).toContainText("No graph could be made from that file.");
+});
+
+test("where no graph could be made it asks one question, and an answer with its numbers gives a graph to choose", async ({ page }) => {
+  test.slow();
+  await page.request.get(`/auth/dev?email=${freshName("graphnone")}@example.com&next=/account`, { maxRedirects: 0 });
+  await page.request.get("/dev/plan?plan=premium&next=/account", { maxRedirects: 0 });
+  await page.request.get("/dev/admin?role=admin");
+  await page.request.post("/api/admin/try", { form: { part: "graphs", on: "1" }, maxRedirects: 0 });
+  await page.goto(DRAFT_WITH_AI);
+  await expect(page.locator("form[data-ready=true]")).toBeAttached();
+  const words = "I timed how long people waited at three library desks for one week in March. The west desk was quickest at 4 minutes. I logged each wait in a spreadsheet and took the average for each desk. I checked the times against the desk's own record. The east desk took 9 minutes and the main desk took 12 minutes.";
+  await page.locator("#files").setInputFiles([{ name: "report.txt", mimeType: "text/plain", buffer: Buffer.from(words) }]);
+  await expect(page.getByTestId("file-status").filter({ hasText: "uploaded" })).toHaveCount(1);
+  await page.locator("#notes").fill("stand-in: graph none");
+  const asked = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/graph/plan"), { timeout: 90_000 });
+  await page.getByRole("button", { name: "Draft my write-up" }).click();
+  await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit/);
+  const question = ((await asked).postDataJSON() as { question: string }).question;
+  await expect(page.getByTestId("graph-line")).toHaveCount(0, { timeout: 60_000 });
+  await page.getByRole("button", { name: "Edit figures: Graph 1" }).click();
+  const s = sheet(page), box = s.getByRole("textbox", { name: question });
+  await box.fill("People liked it more.");
+  await s.getByRole("button", { name: "Draw it" }).click();
+  await expect(s).toContainText("There's no graph in that yet.");
+  await box.fill("Average waits fell from 11 minutes to 4 minutes after the second till opened.");
+  await s.getByRole("button", { name: "Draw it" }).click();
+  const choices = s.getByRole("list", { name: "Graphs to choose from" }).getByRole("listitem");
+  await expect(choices.first()).toBeVisible();
+  expect(await choices.count()).toBeLessThanOrEqual(3);
+  expect((await new AxeBuilder({ page }).include(".xe-graph-new").withTags(WCAG).analyze()).violations).toEqual([]);
+  await choices.first().getByRole("button", { name: /^Use this graph/ }).click();
+  await expect(s.getByRole("heading", { level: 2 })).toHaveText("Check graph 1");
+  await expect(s.locator(".xe-graph-look")).toContainText("11");
+  await expect(s.getByRole("button", { name: "Looks right" })).toBeVisible();
 });

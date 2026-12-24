@@ -68,7 +68,7 @@ function ChartBody() {
   const s = useSection(id);
   // What the last look for a graph asked, in this tab or when the project was drafted (lib/graph-making.ts).
   const news = useGraphNews(env.id);
-  const question = (s?.kind === "graph" && s.ask?.questions[0]) || (news?.state === "none" ? news.question : null) || env.draftTools?.aiVersion?.graphQuestion;
+  const question = (news?.state === "none" ? news.question : null) || env.draftTools?.aiVersion?.graphQuestion;
   const index = useDoc((d) => d.sections.findIndex((x) => x.id === id));
   const n = useDoc((d) => d.sections.filter((x) => x.kind === "graph").findIndex((x) => x.id === id));
   const root = useRef<HTMLDivElement>(null);
