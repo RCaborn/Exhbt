@@ -60,7 +60,7 @@ test.describe("on Free, with an address and published projects", () => {
     await expect(tip).toBeVisible();
     await expect(tip).not.toContainText("link");
     await toolbar(page).getByRole("button", { name: "See as a visitor", exact: true }).click();
-    await expect(page.getByRole("status").filter({ hasText: "This is your exhbt as an employer would see it." })).toHaveCount(1);
+    await expect(page.locator(`${READY} > [aria-live="polite"][data-said]`)).toHaveText("This is your exhbt as an employer would see it.");
     await expect(page.locator("[data-canvas=visitor] [data-not-online]")).toContainText(`Visitors get “not found” until you’re on ${PLAN_NAMES.premium} with a project published.`);
   });
 
