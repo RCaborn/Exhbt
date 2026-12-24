@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe homestory story-b"
+run-name: "probe homestory story-p"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 4)"
+    name: "probe (${{ matrix.shard }} of 1)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2,3,4]
+        shard: [1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,5 +31,5 @@ jobs:
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
-          export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test e2e/front-example-rules.spec.ts e2e/front-example.spec.ts e2e/front-feed-rules.spec.ts e2e/front-feed.spec.ts e2e/front-home-rules.spec.ts e2e/front-home.spec.ts e2e/front-pass.spec.ts e2e/front-plans.spec.ts e2e/front-preview.spec.ts e2e/front-pricing.spec.ts e2e/front-reading.spec.ts e2e/front-rules.spec.ts e2e/front-sign-in.spec.ts e2e/front-story.spec.ts e2e/front-universities.spec.ts e2e/story-draft.spec.ts e2e/story-draw.spec.ts e2e/story-page.spec.ts e2e/start-quiet-wire.spec.ts e2e/try-first-rules.spec.ts e2e/marketing.spec.ts e2e/seo.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
+          
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test -c playwright.prod.config.ts --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
