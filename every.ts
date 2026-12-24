@@ -235,8 +235,8 @@ function columns(a: Ask): Built | null {
     facts: cells.filter((q) => a.c.rows[q.i]!.cells[q.j]).map((q) => ({ i: q.i, j: q.j, kind, cols: [a.Y, ...(lines > 1 ? [G] : []), X], conds: [...(lines > 1 ? [{ col: G, op: "=" as const, value: names[q.i]! }] : []), { col: X, op: "=" as const, value: grain === "time" ? clockAs(spot(q)) : grain ? dayAs(spot(q)) : String(spot(q)) }], n: q.rows.length })) };
 }
 
-/** The copied row the finding is about, where each row is a part of the file: the one picked out, or the last. */
-const leading = (a: Ask) => { const k = a.c.rows.findIndex((r) => r.name === a.c.strong[0]); return k < 0 ? a.rows - 1 : k; };
+/** The copied row the finding is about, where each row is a part of the file. With none picked out it is the one that holds the most readings, so that as few as can be are left out: standing last is no reason. */
+function leading(a: Ask): number { const k = a.c.rows.findIndex((r) => r.name === a.c.strong[0]), n = a.c.rows.map((_, i) => a.s.cells.reduce((s, x) => s + (x.i === i ? x.rows.length : 0), 0)); return k < 0 ? n.indexOf(Math.max(...n)) : k; }
 
 /** What a rate is worked out from, by the file's own headings. */
 const totals = (S: Table, p: Col, w: Col) => `the total of "${heading(S, p)}" over the total of "${heading(S, w)}"`;
@@ -346,7 +346,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
       const lines = q.v.form === "cloud", two1 = lines && levels.length === 2, own = noted?.conds.find((x) => levels.includes(x.value))?.value, at1 = (n: string) => { const k = c.title.toLowerCase().indexOf(n.toLowerCase()); return k < 0 ? 1e9 : k; }, first1 = two1 ? [...named].sort((x, y) => at1(x) - at1(y))[0] : own && named.includes(own) ? own : named[0];
       if (named.length === 2 && !two1) r.strongs = named; r.strong = first1 ?? (lines ? own : undefined) ?? (two1 ? levels[1]! : "");
     }
-  }
+  } else { const sets = q.t.cols.find((x) => x.name === q.v.by)?.levels ?? [], own = c.strong.filter((n) => sets.includes(n)); if (own.length === 1) r.strong = own[0]!; else if (own.length === 2 && sets.length > 2) r.strongs = own; }
   if (aside) r.note = `{${aside.id}} ${q.aside!.text}`; else if (gap) r.note = c.note ? pick.note : undefined; else if (c.note && !(noted ?? end)) delete r.note; else if (!c.note) delete r.note; if (r.note === undefined) delete r.note;
   // What the words name comes first, then as many of the copied numbers as a recipe holds.
   for (const [, x] of `${r.title} ${r.note ?? ""}`.matchAll(/\{(F\d+)\}/g)) { const f = fs.find((z) => z.id === x); if (f) use(f); }

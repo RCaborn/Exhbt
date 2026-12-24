@@ -1,6 +1,6 @@
 import { BIG, EDGE, fitRows, flank, fronted, held, lighter, noteLine, under, upright } from "./kit";
 import { pile, r1, radius } from "./marks";
-import { stepsOf } from "./order";
+import { inTitle, stepsOf } from "./order";
 import type { Box } from "./place";
 import { footAxis, heart, order, tickSize } from "./plane";
 import { dateTicks, endTicks, logTicks, mean, median, nice, ownEnds, scale, ticks, undated, startsAt } from "./scale";
@@ -29,7 +29,7 @@ export function strips(s: Scene, g: Graph) {
     if (chosen) return chosen.has(i);
     if (leads) return part && of1(i) === group ? !!picked![i] && (!leads.length || leads.includes(group!)) : leads.includes(of1(i));
     if (alike) return pair.includes(of1(i)); if (picked) return !!picked[i];
-    return !!by && !dated && !tail && (group !== null ? of1(i) === group : (!!diff || r.form === "nothing") && of1(i) === last);
+    return !!by && !dated && !tail && (group !== null ? of1(i) === group : (!!diff || r.form === "nothing" && by.levels!.length < 3) && of1(i) === last);
   };
   const cut95 = tail && !picked ? [...vs].sort((a, b) => a - b)[Math.floor(vs.length * 0.95)] : Infinity;
   const hot = (i: number) => strong(i) || V[i]! > cut95;
@@ -252,7 +252,7 @@ export function few(s: Scene, g: Graph, stacked = false): void {
   // "About two in three said yes" over a lone 40 can't be weighed up, so what the 40 is out of is said under it.
   const outOf = vals.length === 1 && vals[0].name ? (vals[0].v as { of?: number }).of : undefined;
   if (vals.length === 1) return one(s, g, vals[0].v.text, outOf && !vals[0].v.text.includes(String(outOf)) && !vals[0].name.includes(String(outOf)) ? `${vals[0].name}, out of ${number(outOf)}` : vals[0].name);
-  const marked = vals.findIndex((q) => q.id === r.mark), want = (r.strongs?.length ? r.strongs : r.strong ? [r.strong] : []).map((w) => w.toLowerCase()), named = vals.flatMap((q, k) => (want.includes(q.name.toLowerCase()) ? [k] : [])), hots = new Set(named.length ? named : marked >= 0 ? [marked] : r.strong === "" ? [] : [vals.length - 1]);
+  const marked = vals.findIndex((q) => q.id === r.mark), want = (r.strongs?.length ? r.strongs : r.strong ? [r.strong] : []).map((w) => w.toLowerCase()), named = vals.flatMap((q, k) => (want.includes(q.name.toLowerCase()) ? [k] : [])), hots = new Set(named.length ? named : marked >= 0 ? [marked] : r.strong === "" ? [] : inTitle(g, vals.map((q) => q.name)));
   const ends = vals.flatMap((q) => [q.v.value - (q.v.pm ?? 0), q.v.value + (q.v.pm ?? 0)]);
   if (aim) ends.push(aim.value);
   // Counts out of the same whole are drawn against that whole.

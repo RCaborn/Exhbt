@@ -1,3 +1,4 @@
+import type { Graph } from "./scene";
 import { book } from "./text";
 /**
  * The order rows stand in. Names that are steps of one scale keep it: 0%, 1%, 2%; 20 s, 40 s, 60 s; p50 to p99;
@@ -72,3 +73,9 @@ export function inOrder(names: readonly string[], rank: (i: number) => number): 
   if (at.every((v, i) => !i || v > at[i - 1]!) || at.every((v, i) => !i || v < at[i - 1]!)) return all;
   return all.sort((a, b) => at[a]! - at[b]!);
 }
+
+/**
+ * Who is dark where the plan names nobody and no number is marked: the one or two the title calls by a word of their own. Standing last
+ * is no reason. Where the title calls none of them by name, or all of them, nobody is picked out.
+ */
+export function inTitle(g: Graph, names: readonly string[]): number[] { const all = [...names], at = all.flatMap((n, k) => (g.names(n, all) ? [k] : [])); return at.length < 3 && at.length < all.length ? at : []; }

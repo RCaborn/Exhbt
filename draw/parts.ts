@@ -1,7 +1,7 @@
 import { BIG, EDGE, fitRows, keyed, level, lighter, noteLine, noteWords, R, short, under, upright, type Pt } from "./kit";
 import { levels, mainStep } from "./levels";
 import { r1, radius } from "./marks";
-import { inOrder } from "./order";
+import { inOrder, inTitle } from "./order";
 import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, tickSize } from "./plane";
 import { sheet, stand, walk, type Row } from "./rows";
 import { datesOf, dateTicks, scale, ticks, undated } from "./scale";
@@ -40,8 +40,8 @@ export function shares(s: Scene, g: Graph) {
   // Two groups stand as the source has them, the one compared with first. More go by their share, unless their names are steps.
   const kinds = xc.levels && found.length > 2 ? inOrder(found.map((v) => xc.levels![v]!), (k) => share(cells.filter((c) => c.x === found[k]).at(-1)!)).map((k) => found[k]!) : found;
 
-  // Whom the recipe draws strong, or else whom the marked share is about.
-  const mark = g.fact(r.mark), both = joint(g), told = g.leads(r.x!), hotX = !both && !told && mark?.where ? stretch(g.data, mark.where, r.x!) : null, hot = (x: number) => (both ? both.at.has(x) : told ? told.includes(x) : hotX ? x >= hotX[0] && x <= hotX[1] : x === found.at(-1));
+  // Whom the recipe draws strong, or else whom the marked share is about, or else whom the title calls by name. With none of these nobody is picked out.
+  const mark = g.fact(r.mark), both = joint(g), told = g.leads(r.x!), hotX = !both && !told && mark?.where ? stretch(g.data, mark.where, r.x!) : null, own = both || told || hotX ? [] : inTitle(g, found.map(name)).map((k) => found[k]!), hot = (x: number) => (both ? both.at.has(x) : told ? told.includes(x) : hotX ? x >= hotX[0] && x <= hotX[1] : own.includes(x));
   const axis = r.names.scale ? r.names.scale : partSaid(g.name(r.y[0]), g.name(r.y[1])), plain = /^count$/i.test(short(g.name(r.y[0]))) ? "" : axis, note = noteWords(g), on = r.noteOn ? g.noted()?.rows ?? [] : [], hots = kinds.filter(hot), stands = r.noteOn ? cells.find((c) => on.includes(c.i) || (!!on.length && xc.v![on[0]!] === c.x)) : hots.length === 1 ? cells.filter((c) => c.x === hots[0]).at(-1) : undefined;
   const cased = !r.y[1], single = Math.max(...cells.map((c) => c.b)) <= 30 || (cased && cells.reduce((n, c) => n + c.b, 0) <= 200), o = { cells, kinds, name, hot, axis: plain, note, stands };
   if (single) singly(s, g, o); else scaled(s, g, o, by?.levels ? last : -1, share);
@@ -140,7 +140,7 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
   leftAxis(s, y, yt, left, right, title, 0, { grid: true }); frame(s, left, top, right, foot);
   const along = show ? dateTicks(lo, hi, s.phone ? 5 : 8, show) : ticks(lo, hi, s.phone ? 5 : 8, true).filter((t) => t.v >= lo), end = footAxis(s, x, along, foot, left, right, show ? datesOf(g.title(r.x!), undated(lo, hi, along, show)) : g.title(r.x!));
   // Of two series one is dark. One series is dark where the finding is: all of it, or the stretch or the step that is marked.
-  const picked = g.picked(), L = g.leads(), dark = (c: { k: number; i: number }) => (names.length > 1 ? (L ? L.includes(c.k) : c.k === names.length - 1) : picked ? !!picked[c.i] : !steps.length && r.strong !== ""), main = mainStep(g, steps);
+  const picked = g.picked(), L = g.leads(), dark = (c: { k: number; i: number }) => (names.length > 1 ? (L ? L.includes(c.k) : names.length === 2 && c.k === 1) : picked ? !!picked[c.i] : !steps.length && r.strong !== ""), main = mainStep(g, steps);
   const rad = radius(cells.length, s.look.dot, s.phone) * 1.1, at = cells.map((c): [number, number] => [x(c.x), y(share(c))]);
   if (names.length === 2) { const d: string[] = []; for (const v of new Set(xs)) { const p = cells.filter((c) => c.x === v); if (p.length === 2) { const a = y(share(p[0])), b = y(share(p[1])); for (let q = Math.min(a, b); q < Math.max(a, b); q += 8) s.room.dot(x(v), q); } if (p.length === 2) d.push(`M${r1(x(v))} ${r1(y(share(p[0])))}V${r1(y(share(p[1])))}`); } s.line("groups", d.join(""), "gx-hair gx-s-soft"); }
   at.forEach(([a, b], i) => { s.room.dot(a, b, 3); if (cells.length < 80) s.room.hold({ x: a - rad, y: b - rad, w: 2 * rad, h: 2 * rad }, "mark"); void i; });
