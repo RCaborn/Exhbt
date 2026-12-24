@@ -39,11 +39,12 @@ export function exceptionIn(title: string): { words: string; whole: string } | n
   const t = squash(title).replace(/[.!]$/, ""), m = EXCEPT.exec(t) ?? ALL_BUT.exec(t); if (!m) return null; const whole = m[1]!.replace(/[,;].*$/, "").trim(), words = whole.replace(/^(?:the|a|an|its|their|our|my|for|in|at|on)\s+/i, "").replace(/\s+ones?$/i, "").trim();
   return !words || !content(words).length || /^(?:one|two|three|four|five|six|a few|few|some|\d+)\b/i.test(words) || words.split(" ").length > 5 ? null : { words, whole };
 }
+const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const has = (text: string, words: string): boolean => { const t = wordsOf(text); return content(words).every((w) => t.some((x) => same(x, w))); };
 /** The row the write-up says it of: the one a sentence names beside those words, or the one the finding is about. */
 function setApart(p: Copied, words: string, text: string): { i: number; quote: string } | null {
-  const S = squash(text).split(/(?<=[.!?])\s+/), named = p.rows.map((r) => S.filter((s) => has(s, words) && has(s, r.name) && new RegExp(`(?<![\\p{L}\\d])${r.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\d])`, "iu").test(s))), hit = named.flatMap((l, i) => (l.length ? [i] : [])), strong = p.rows.findIndex((r) => r.name === p.strong[0]);
-  const i = p.strong.length === 1 && hit.includes(strong) ? strong : hit.length === 1 ? hit[0]! : -1; return i < 0 ? null : { i, quote: named[i]!.find((s) => s.toLowerCase().startsWith(p.rows[i]!.name.toLowerCase())) ?? named[i]![0]! };
+  const S = squash(text).split(/(?<=[.!?])\s+/), named = p.rows.map((r) => S.filter((s) => has(s, words) && has(s, r.name) && new RegExp(`(?<![\\p{L}\\d])${escaped(r.name)}(?![\\p{L}\\d])`, "iu").test(s))), hit = named.flatMap((l, i) => (l.length ? [i] : [])), strong = p.rows.findIndex((r) => r.name === p.strong[0]);
+  const i = p.strong.length === 1 && hit.includes(strong) ? strong : hit.length === 1 ? hit[0]! : -1; return i < 0 ? null : { i, quote: named[i]!.find((s) => new RegExp(`${escaped(p.rows[i]!.name)}\\s+(?:was|were|is|had|has|got)\\s`, "i").test(s)) ?? named[i]![0]! };
 }
 /**
  * "Wider hedges had more birds, except the flailed one", over dots called H01 to H12. The dot it speaks of gets the words the write-up has for
@@ -51,7 +52,7 @@ function setApart(p: Copied, words: string, text: string): { i: number; quote: s
  */
 export function exceptNamed(p: Copied, text: string): Copied {
   const e = exceptionIn(p.title); if (!e || p.kind === "dates" || p.kind === "whole" || p.rows.length < 3) return p; if (p.rows.some((r) => has(r.name, e.words)) || p.across.some((a) => has(a.name, e.words)) || p.note?.text && has(p.note.text, e.words)) return p;
-  const at = setApart(p, e.words, text); if (!at) return p; const name = p.rows[at.i]!.name, rest = at.quote.toLowerCase().startsWith(name.toLowerCase()) ? /^\s*(?:was|were|is|had been|has been|got)\s+(.+)$/i.exec(at.quote.slice(name.length).replace(/[.!?]$/, "")) : null, cut = rest?.[1]!.split(/,|;|\s[-\u2013\u2014]\s|\s\(|\s(?:and|but|so|because|which|when|while|before|after)\s/)[0]!.trim() ?? "";
+  const at = setApart(p, e.words, text); if (!at) return p; const name = p.rows[at.i]!.name, rest = new RegExp(`(?:^|[^\\p{L}\\d])${escaped(name)}\\s+(?:was|were|is|had been|has been|got)\\s+(.+)$`, "iu").exec(at.quote.replace(/[.!?]$/, "")), cut = rest?.[1]!.split(/,|;|\s[-\u2013\u2014]\s|\s\(|\s(?:and|but|so|because|which|when|while|before|after)\s/)[0]!.trim() ?? "";
   const said = cut && has(cut, e.words) && cut.split(" ").length <= 7 && !/\{|\}/.test(cut) ? cut : `the ${e.words}${/\bones?$/i.test(e.whole) && p.rowIs && !has(e.words, p.rowIs) ? ` ${p.rowIs.toLowerCase()}` : ""}`;
   return { ...p, note: { text: cap(inside(said, text)), on: name, ...(p.kind === "pairs" || p.kind === "sides" ? { at: p.across.at(-1)!.name } : p.kind === "lines" ? { at: p.across.filter((_, j) => p.rows[at.i]!.cells[j]).at(-1)?.name } : {}) } };
 }
@@ -119,7 +120,8 @@ export function means(g: Checked, a: Around = {}): Fault[] {
   // M5: an exception, the rows the title names, and what it is about.
   const e = exceptionIn(title), names = [...wide.all, ...Object.values(r.names), ...(r.note ? [fill(r.note, r)] : [])].join(" "); if (e && !has(names, e.words) && p && p.rows.length > 2) add("M5", `the title sets "${e.whole}" apart, and nothing on the picture is called that`, `Which ${p.rowIs || "one"} is \u201c${e.whole}\u201d?`);
   const f = p ? fieldOf(p) : null; if (p && f && p.kind !== "dates") { const seen = at.map((t) => letters(t.all.join(""))); for (const i of new Set(masked(f, title).ents.filter((q) => q.of === "row" && q.ks.length === 1).map((q) => q.ks[0]!))) { const n = letters(p.rows[i]!.name.replace(/\([^)]*\)/g, " ")), first = letters(p.rows[i]!.name.split(/\s+/).slice(0, 1).join("")); if (p.rows.length > 1 && p.kind !== "whole" && !seen.every((s) => s.includes(n) || first.length > 1 && s.includes(first))) add("M5", `the title names ${p.rows[i]!.name}, and it has no name on the picture`); } }
-  const subject = content(e ? title.slice(0, title.length - e.whole.length) : title), shown = content(`${names} ${wide.said.join(" ")} ${rowsOf(g).cols.flatMap((c) => c.levels ?? []).slice(0, 60).join(" ")}`); if (r.origin !== "code" && subject.length > 1 && r.form !== "dated" && !subject.some((w) => shown.some((x) => same(x, w)))) add("M5", `the title is about ${subject.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`);
+  // Code's own pick has a title of its own, so it's held to the one the answer gave.
+  const told = r.origin === "code" ? a.title ?? "" : title, subject = content(e && told === title ? title.slice(0, title.length - e.whole.length) : told), shown = content(`${names} ${wide.said.join(" ")} ${rowsOf(g).cols.flatMap((c) => c.levels ?? []).slice(0, 60).join(" ")}`); if (subject.length > 1 && r.form !== "dated" && !subject.some((w) => shown.some((x) => same(x, w)))) add("M5", `the title is about ${subject.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`);
   if (a.file && a.file.y.length && a.title) { const on = r.y.map((y) => y.toLowerCase()), missing = a.file.y.filter((y) => !on.includes(y.toLowerCase())); if (missing.length === a.file.y.length && !a.file.y.some((y) => r.x?.toLowerCase() === y.toLowerCase())) add("M5", `${a.file.y.join(" and ")} was asked for, and the picture is of ${r.y.map((y) => r.names[y] ?? y).join(" and ")}`); }
   // M7
   const s = sample(g, a); if (s) add("M7", s);

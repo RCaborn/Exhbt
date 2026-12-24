@@ -18,6 +18,7 @@ import type { Behind, Copied, Drawn } from "./plan";
 import type { InFile } from "./read";
 import { about } from "./likeness";
 import { headingUnit, normaliseUnit, unitFactor } from "./num";
+import { sameWord, wordsOf, type Word } from "./alike";
 import { asWhole, wholeFile, wholeIn, wholeOf } from "./wholes";
 import { twice } from "./twice";
 import { written } from "./written";
@@ -101,17 +102,19 @@ function storable<T>(v: T): T {
   if (typeof v === "string") return v.replace(ODD, "") as T; if (Array.isArray(v)) return v.map((x) => (typeof x === "number" || x === null ? x : storable(x))) as T;
   return v && typeof v === "object" ? (Object.fromEntries(Object.entries(v).map(([k, x]) => [k.replace(ODD, ""), storable(x)])) as T) : v;
 }
-type Door = Around & { /** The picture the second look refused. */ skip?: string; failed?: boolean; faults?: Fault[] };
+/** The words a column is known by: its heading, its unit apart. */
+const heads = (paper: Paper, table: string, y: string): Word[] => wordsOf(paper.m.tables.find((t) => t.id === table)?.cols.find((c) => c.name.toLowerCase() === y.toLowerCase())?.name ?? y).filter((w) => !w.small && w.w.length > 2);
+type Door = Around & { /** The picture the second look refused. */ skip?: string; /** What has been refused so far, shared by every picture of one answer. */ kept: { failed: boolean; faults: Fault[] } };
 const keyOf = (g: Checked): string => `${g.recipe.form}/${g.recipe.small ?? ""}`;
 /** Two numbers a row that aren't one thing measured twice stand as two sides from nothing, whoever chose to join them. */
 const sided = (g: Checked, p?: Copied | null): Checked => { const r = g.recipe; return r.small === "pair" && (p ? p.kind === "sides" : !twice({ across: r.y.map((y) => ({ name: r.names[y] ?? y })), rowIs: r.names.row ?? "" })) ? { ...g, recipe: { ...r, small: "sides" } } : g; };
 /** The graph as it will be stored and drawn, or null when it can't be. */
 function stands(g: Checked | null | undefined, misses: Misses, what: string, /** What the picture is drawn from, and the last door: it has to mean something too. */ door?: Door): Checked | undefined {
-  if (!g) return undefined; if (door?.skip && door.skip === keyOf(g)) { misses.push({ id: "means", what: `${what}: the second look says these marks don't show it` }); door.failed = true; return undefined; }
+  if (!g) return undefined; if (door?.skip && door.skip === keyOf(g)) { misses.push({ id: "means", what: `${what}: the second look says these marks don't show it` }); door.kept.failed = true; return undefined; }
   return safe(misses, what, () => {
     const ok = RecipeSchema.safeParse(g.recipe); if (!ok.success) { misses.push({ id: "shape", what: `${what}: ${ok.error.issues[0]?.path.join(".")} ${ok.error.issues[0]?.message}` }); return undefined; }
     for (const w of WIDTHS) if (layout(g, w).said.some((t) => /^There are no rows to draw/.test(t))) { misses.push({ id: "shape", what: `${what}: there is nothing to draw` }); return undefined; }
-    const faults = door ? means(g, door) : []; if (faults.length) { misses.push(...faults.map((f) => ({ id: "means", what: `${what}: ${f.rule}: ${f.what}` }))); door!.failed = true; (door!.faults ??= []).push(...faults); return undefined; }
+    const faults = door ? means(g, door) : []; if (faults.length) { misses.push(...faults.map((f) => ({ id: "means", what: `${what}: ${f.rule}: ${f.what}` }))); door!.kept.failed = true; door!.kept.faults.push(...faults); return undefined; }
     return /\\u(?:0000|d[89a-f])/i.test(JSON.stringify([g.recipe, g.data?.cols.map((c) => [c.name, c.levels, c.text])])) ? storable(g) : g;
   }, undefined);
 }
@@ -219,7 +222,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   const next = drawnOnce(material, paper, answer, second, looked, {}, keyOf(g)); next.misses.unshift({ id: "means", what: `M11: ${seen.meant.wrong || "the marks don't show what the title says"}` }); return next;
 }
 function drawnOnce(material: Material, paper: Paper, answer: unknown, second: unknown, looked: unknown, seen0: { meant?: Seen }, skip?: string): Drawn {
-  const text = paper.text, door: Door = { text, ...(skip ? { skip } : {}) }, misses: Misses = [], none = (questions: string[] = [door.faults?.find((f) => f.ask)?.ask ?? FOUND_ASK]): Drawn => ({ show: "none", questions, misses }), told0 = () => { for (const a of [second, answer]) { const q = a === undefined ? null : safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null); if (q?.title) return { title: q.title, finding: q.finding }; } return {}; };
+  const text = paper.text, door: Door = { text, kept: { failed: false, faults: [] }, ...(skip ? { skip } : {}) }, misses: Misses = [], none = (questions: string[] = [door.kept.faults.find((f) => f.ask)?.ask ?? FOUND_ASK]): Drawn => ({ show: "none", questions, misses }), told0 = () => { for (const a of [second, answer]) { const q = a === undefined ? null : safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null); if (q?.title) return { title: q.title, finding: q.finding }; } return {}; };
   /** Code's own choice, when a number the write-up says it found comes back from a table. */
   const own = (): Drawn => {
     const o = safe(misses, "code's own choice", () => byCode(paper.m), null), g = o && !o.unsure ? stands(o.graph && sided(o.graph), misses, "code's own graph", { ...door, ...told0() }) : undefined; if (!o || !g) return none();
@@ -241,7 +244,13 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
     if (r.misses.some((m) => m.id === "none")) return none([]);
     const f = r.misses.some((m) => m.id === "file") ? safe(misses, "the answer", () => mend(a), null) : null; if (!f?.file) return own();
     const sure = sureOf(f.title, f.tested, 0, f) ?? (() => { const asks = doubtThere(f.title, f.tested, f, material.sentences); return asks ? { title: f.title, asks } : null; })(), parts = f.file.form === "whole" ? stands(safe(misses, "the file's whole", () => wholeFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}), strong: f.strong }, material), null), misses, "the file's whole", door) : undefined; if (parts) return { every: warned(parts, !!sure?.asks), show: "every", questions: sure?.asks ? [sure.asks] : [], ...(sure?.asks ? { first: sure.asks } : {}), misses };
-    const o = safe(misses, "the file's view", () => fromFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), large = o?.every ? safe(misses, "the number printed large", () => saidLarge(o.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material), o.every) : null, g = o && stands(large && sided(large), misses, "the file's view", { ...door, file: f.file, title: f.title, finding: f.finding }); if (o) misses.push(...o.misses); if (!o || !g) return own();
+    // Two measures asked for where one can be drawn: the one the title speaks of first is drawn alone.
+    const spokenAt = (y: string) => { const n = heads(paper, f.file!.table, y).map((w) => wordsOf(f.title).findIndex((q) => sameWord(q, w) >= 0.85)).filter((i) => i >= 0); return n.length ? Math.min(...n) : 99; }, views = [f.file, ...(f.file.y.length > 1 ? [...f.file.y].sort((c, d) => spokenAt(c) - spokenAt(d)).map((y) => ({ ...f.file!, y: [y] })) : [])];
+    let o: ReturnType<typeof fromFile> | null = null, g: Checked | undefined; for (const file of views) {
+      const one = safe(misses, "the file's view", () => fromFile(file, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), large = one?.every ? safe(misses, "the number printed large", () => saidLarge(one.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material), one.every) : null, stood = one && stands(large && sided(large), misses, "the file's view", { ...door, file, title: f.title, finding: f.finding });
+      if (one && (!o || stood)) o = one; if (stood) { g = stood; break; }
+    }
+    if (o) misses.push(...o.misses); if (!o || !g) return own();
     const ask = (sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? sure.asks : undefined) ?? ownDoubt(g); return { every: warned(g, !!sure?.asks), show: "every", questions: [...(ask ? [ask] : []), ...o.questions].slice(0, PLOT_LIMITS.questions), ...(ask ? { first: ask } : {}), misses };
   }
   // The scale would be named for numbers that aren't on it.
@@ -256,11 +265,13 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   // The whole of what the numbers are parts of comes first; then the rows as they were given, and then the same numbers in another form, or only those the title is about, until one of them means something.
   const parts = whole(p, paper, material, misses), w1 = parts?.every ? stands(parts.every, misses, "the whole", door) : undefined;
   const drawRows = (q: Copied, what: string): { q: Copied; rows: Checked; flat?: Checked } | null => { const as = readAs(q), rows = safe(misses, what, () => plain(as, paper, look), null); if (!rows) return null; if (q.kind === "whole" && rows.recipe.form !== "whole") { misses.push({ id: "shape", what: `${what}: this whole can't be drawn` }); return null; } const flat = stands(spelt(sided(rows, q), as), misses, what, { ...door, p: q, title: undefined }); return { q, rows, ...(flat ? { flat } : {}) }; };
+  /** A few of the numbers can't be drawn under a title that was about more of them. */
+  const same = (d: ReturnType<typeof drawRows>, what: string) => (d && what === "the title's numbers" && d.rows.recipe.origin === "code" ? (misses.push({ id: "means", what: `${what}: the title doesn't hold for these alone` }), null) : d);
   let got: ReturnType<typeof drawRows> = null; const forms: (() => [Copied | null, string])[] = [() => [parts?.plain ?? null, "the whole"], () => [p!.kind === "whole" ? null : p, "the rows"], () => [p!.kind === "pairs" ? { ...p!, kind: "sides" } : null, "two sides"], () => [tallied(p!), "how many of them"], () => [onlyTitle(p!), "the title's numbers"]], given = p;
-  for (const form of forms) { const had = door.failed; door.failed = false; const [q, what] = safe<[Copied | null, string]>(misses, "the next form", form, [null, ""]), one = q ? drawRows(q, what) : null; if (one && (!got || one.flat)) got = one; const meant = !door.failed; door.failed = had || !meant; if (one?.flat || one && meant && what === "the rows") break; }
+  for (const form of forms) { const had = door.kept.failed; door.kept.failed = false; const [q, what] = safe<[Copied | null, string]>(misses, "the next form", form, [null, ""]), one = q ? same(drawRows(q, what), what) : null; if (one && (!got || one.flat)) got = one; const meant = !door.kept.failed; door.kept.failed = had || !meant; if (one?.flat || one && meant && what === "the rows") break; }
   const rows = got?.rows ?? null, flat = got?.flat, wholeFlat = !!flat && got!.q.kind === "whole"; if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
   p = readAs(p.kind === "whole" && got ? got.q : p);
-  const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every && spelt(d.every, p), misses, "every reading", { ...door, title: undefined }) : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
+  const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every && spelt(sided(d.every, given.kind === "sides" ? given : undefined), p), misses, "every reading", { ...door, title: undefined }) : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
   // Two points of a run were copied and the file holds the whole of it: the lines are drawn first, and the copied rows stay behind them.
   const line = w1 ?? (flat && !wholeFlat && got!.q.kind === given.kind ? safe(misses, "the run", () => wholeRun(worded(p!, rows!), rows!.recipe, b, material, paper, misses, door), undefined) : undefined);
   if (!flat && !every && !line) return own();
