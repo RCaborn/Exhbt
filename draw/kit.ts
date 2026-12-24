@@ -8,7 +8,7 @@ import { book, wrap, type Weight } from "./text";
 /** What the small tables' drawings share: sizes, upright lines that break for words, a name at the head of a line, and words under the graph. */
 export type Pt = [number, number];
 export const short = (t: string) => t.replace(/,(?!\d).*$/, "").replace(/\s*\([^)]*\)\s*$/, "").trim();
-export const cap = (t: string) => (/^[a-z][A-Z]/.test(t) ? t : t.charAt(0).toUpperCase() + t.slice(1));
+export const cap = (t: string) => (/^(?:[a-z][A-Z]|p\s?[=<>\u2264\u2265])/.test(t) ? t : t.charAt(0).toUpperCase() + t.slice(1));
 /** A mark's radius, the size of a number picked out, and the clear space between a mark and its number. */
 export const R = (s: Scene) => (s.look.dot / 2) * (s.phone ? 4.4 : 5);
 /** The size of the number the title is about. Where the title doesn't speak of the marked point, its number is no larger than the rest. */
