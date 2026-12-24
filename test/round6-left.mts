@@ -308,6 +308,13 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
     ["must: all correct, out of the papers", { ...typed, by: "Class", title: "The night class got the most papers right", measure: "Papers with every answer right", names: ["All correct", "Papers"], heads: ["All correct", "Papers"] }, "Papers with every answer right"],
     ["must: the empty ones, out of the nests", { ...typed, by: "Visit", title: "Nests were empty most often at night", measure: "Empty nests", names: ["The empty ones", "Nests"], say: (n, a, b) => `On my ${n} visits I looked in ${b} nests and ${a} were empty.` }, "Empty nests"],
     ["must: cases of a fault, out of the tests", { ...typed, title: "The fault showed most often at night", measure: "Cases of the fault", names: ["Cases", "Tests"], heads: ["Cases", "Tests"] }, "Cases, % of tests"],
+    // A word that would do for either name tells nothing, and "12 of the 310 words were misprints" says of the 12 what follows the 310.
+    ["must: cases of a fault, told in sentences", { ...typed, title: "The fault showed most often at night", measure: "Cases of the fault", names: ["Cases", "Tests"], say: (n, a, b) => `On the ${n} shift ${b} tests gave ${a} cases.` }, "Cases, % of tests"],
+    ["must: rides, out of the people who ride", { ...typed, by: "Time", title: "Rides were commonest at night", measure: "Rides", names: ["Rides", "Riders"], say: (n, a, b) => `${b} people ride: ${a} in the ${n}.` }, "Rides, % of riders"],
+    ["must: slips, as so many of the words", { ...typed, names: ["Misprints", "Words checked"], say: (n, a, b) => `On the ${n} shift ${a} of the ${b} words were misprints.` }, "Misprints, % of words checked"],
+    ["must: the ones who said yes, as so many out of the people", { ...typed, by: "Time", title: "More people said yes at night", measure: "People who said yes", names: ["Said yes", "People asked"], say: (n, a, b) => `In the ${n}, ${a} out of ${b} people said yes.` }, "People who said yes"],
+    ["must: pupils with a bike, as so many of the pupils", { ...typed, by: "Class", title: "The night class had the most bikes", measure: "Pupils with a bike", names: ["Pupils with a bike", "The class"], say: (n, a, b) => `In the ${n} class ${a} of the ${b} pupils have a bike.` }, "Pupils with a bike, % of the class"],
+    ["must: players, as so many of the members", { ...typed, by: "Time", title: "Players came most often at night", measure: "Members who play", names: ["Players", "Members"], say: (n, a, b) => `In the ${n} ${a} of the ${b} members were players.` }, "Members who play"],
   ] as [string, Parts, string][]) await over(what, o, o.names, axis);
 
   // Names that are mixed up are still put right, whatever they are called, and names that are right still stand.
@@ -319,12 +326,34 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
     ["must not: the total, over the shut ones", { ...lids, names: ["Total", "Shut"], heads: ["Closed lids", "Lids tried"] }, "Shut, % of the total"],
     ["must not: everyone, over the ones who came back", { ...typed, title: "People came back most often at night", measure: "People who came back", names: ["Everyone", "Came back"], say: (n, a, b) => `${b} people came in the ${n} and ${a} of them came back.` }, "Came back, % of everyone"],
     ["must not: all the seeds, over the sprouted ones", { ...lids, title: "Seeds under thick card sprouted most often", measure: "Seeds that sprouted", names: ["All seeds", "Sprouted"], heads: ["Came up", "Sown"] }, "Seeds that sprouted"],
+    // "All lids" beside "Closed lids": the name that says it is all of them is the whole.
+    ["must not: all the lids, over the closed lids", { ...lids, names: ["All lids", "Closed lids"], heads: ["Shut", "Tried"] }, "Closed lids, % of all lids"],
+    ["must not: all the lids, over the lids", { ...lids, names: ["All lids", "Lids"], heads: ["Shut", "Tried"] }, "Share of all lids"],
+    ["must not: every visit, over the paid ones", { ...typed, by: "Time", title: "Night visits were paid for most often", measure: "Visits paid for", names: ["Total visits", "Paid visits"], heads: ["With a ticket", "Through the gate"] }, "Visits paid for"],
+    ["must not: all the calls, over the answered ones", { ...typed, by: "Time", title: "Calls were answered most often at night", measure: "Calls that were answered", names: ["All calls", "The answered ones"], heads: ["Picked up", "Made"] }, "Calls that were answered"],
+    ["must not: a number of lids, as so many of the lids", { ...lids, names: ["Number of lids", "Stayed shut"], say: (n, a, b) => `${a} of the ${b} ${n} lids stayed shut.` }, "Stayed shut, % of lids"],
+    ["must not: the class, over the pupils with a bike", { ...typed, by: "Class", title: "The night class had the most bikes", measure: "Pupils with a bike", names: ["The class", "Pupils with a bike"], say: (n, a, b) => `In the ${n} class ${a} of the ${b} pupils have a bike.` }, "Pupils with a bike, % of the class"],
   ] as [string, Parts, string][]) await over(what, o, [o.names[1], o.names[0]], axis);
   for (const [what, o, axis] of [
     ["must not: the part first, and then a number of them all", { ...lids, names: ["Stayed shut", "Number of lids"], heads: ["Stayed shut", "Number of lids"] }, "Stayed shut, % of lids"],
     ["must not: a part that only begins like a count", { ...typed, by: "Season", title: "Countryside walks were commonest at night", measure: "Walks", names: ["Countryside walks", "Walks"], heads: ["Countryside walks", "Walks"] }, "Countryside walks, % of walks"],
     ["must not: the part first, and then the total", { ...lids, title: "Thick card passed most often", measure: "Tests passed", names: ["Passed", "Total"], heads: ["Passed", "Total"] }, "Passed, % of the total"],
   ] as [string, Parts, string][]) await over(what, o, o.names, axis);
+
+  // However a share is told, names that are right are never taken for mixed-up ones.
+  const pct = (a: number, b: number) => `${Math.round((a / b) * 100)}%`, ways: ((n: string, a: number, b: number, them: string, did: string, how: string) => string)[] = [
+    (n, a, b, them, did) => `In the ${n} ${a} of the ${b} ${them} ${did}.`, (n, a, b, them, did) => `In the ${n}, ${a} out of ${b} ${them} ${did}.`, (n, a, b, them, did) => `In the ${n} ${a} (${pct(a, b)}) of the ${b} ${them} ${did}.`,
+    (n, a, b, them, did) => `Of the ${b} ${them} in the ${n}, ${a} ${did}.`, (n, a, b, them, did) => `Of ${b} ${them} in the ${n}, ${a} (${pct(a, b)}) ${did}.`, (n, a, b, them, did, how) => `In the ${n} ${b} ${them} were ${how} and ${a} of them ${did}.`,
+    (n, a, b, them, did, how) => `In the ${n} I ${how} ${b} ${them}. ${a} ${did}.`, (n, a, b, them, did) => `In the ${n} ${a} ${did}, out of ${b} ${them}.`, (n, a, b, them, did, how) => `In the ${n} ${a} of the ${b} ${them} ${did} when ${how}.`,
+  ];
+  for (const [names, measure, them, did, how] of [
+    [["Pupils with a bike", "The class"], "Pupils with a bike", "pupils", "have a bike", "asked"], [["Walk to school", "Pupils"], "Pupils who walk to school", "pupils", "walk to school", "asked"], [["Said yes", "People asked"], "People who said yes", "people", "said yes", "asked"],
+    [["Misprints", "Words checked"], "Misprints", "words", "were misprints", "checked"], [["Number of misprints", "Words"], "Misprints", "words", "were misprints", "checked"], [["Leaked", "Pipes tested"], "Pipes that leaked", "pipes", "leaked", "tested"],
+    [["Total cracked", "Eggs packed"], "Eggs that cracked", "eggs", "cracked", "packed"], [["Stayed shut", "Number of lids"], "Lids that stayed shut", "lids", "stayed shut", "tried"], [["Players", "Members"], "Members who play", "members", "were players", "asked"],
+  ] as [[string, string], string, string, string, string][]) {
+    const wrong: string[] = []; for (const [i, way] of ways.entries()) { const d = await parts({ ...typed, by: "Time", title: "Night had the most", measure, names, say: (n, a, b) => way(n, a, b, them, did, how) }); if (d.misses.some((m) => /is the name of the whole/.test(m.what))) wrong.push(`${i}: ${way("night", 77, 305, them, did, how)}`); }
+    is(`6 must: \u201c${names[0]}\u201d and \u201c${names[1]}\u201d stay where they are, told nine ways`, !wrong.length, wrong);
+  }
 }
 
 /* ================ 6b. only some of the rows are drawn ================ */
