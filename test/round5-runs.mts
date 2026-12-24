@@ -108,7 +108,8 @@ async function never(name: string, files: (InFile | string)[], g: Give, why?: Re
   await has("a shadow the write-up gives in cm, and the answer in m", lamps, "The brass lamp's shadow grew from 12.1 cm to 60.1 cm.\n\n" + lamp(""), L("Shadow, m"), "cm");
   await has("cm in the table's cells", lamps, "The ends of it.\n\n" + lamp(" cm"), L("Shadow, m"), "cm");
   await has("cm in a heading over them all", "Shadow length (cm),,,,,\n" + lamps, "The ends of it.\n\n" + lamp(""), L("Shadow, m"), "cm");
-  await has("m said by nobody but the answer", lamps, "The ends of it.\n\n" + lamp(""), L("Shadow, m"), "cm");
+  // "10 cm" over a column is how far off the lamp stood, and says nothing of its shadow, so the answer's own word is the only one there is (round 6: it used to be cm by accident).
+  await has("m said by nobody but the answer", lamps, "The ends of it.\n\n" + lamp(""), L("Shadow, m"), "m");
   await has("cm both ways", lamps, "The ends of it.\n\n" + lamp(""), L("Shadow, cm"), "cm");
   await has("dB in a sentence", noise, "It fell from 71.3 dB to 44.6 dB behind the hedge.\n\n" + loud, N, "dB");
   await has("dB in the answer alone", noise, "The ends of it.\n\n" + loud, N, "dB");

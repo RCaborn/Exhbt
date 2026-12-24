@@ -59,7 +59,7 @@ export function unitThere(tr: Trace[][], own: Map<Cell, string>, cells: (Cell | 
   // "The 95th percentile fell from 1,207 ms to 296 ms": the write-up's words beside the numbers that are drawn. A round "5" is anybody's.
   const drawn = tr.flat().flatMap((t) => (t.hit && t.hit.w.text.replace(/\D/g, "").length > 2 ? [Math.abs(t.hit.w.v)] : [])), m = new Map<string, number>(); let found = 0;
   for (const w of written(paper.text)) if (w.unit && w.text.replace(/\D/g, "").length > 2 && drawn.some((v) => Math.abs(v - Math.abs(w.v)) < 1e-9 || w.dp < 1 && Math.abs(w.v) > 99 && Math.round(v) === Math.abs(w.v))) { found++; add(m, w.unit); }
-  return found > 1 ? most(m, found) : null;
+  /* Under steps the headings can't say, so one sentence with one of the numbers in it is enough. */ return found > (tr.flat().some((t) => t.hit?.spot?.heads[0] && isStep(t.hit.spot.heads[0])) ? 0 : 1) ? most(m, found) : null;
 }
 /** The answer's unit isn't the one beside the numbers: seconds over a column in ms. */
 export const otherUnit = (mine: string, there: string): boolean => { const a = normaliseUnit(mine), b = normaliseUnit(there), known = (u: string) => isUnit(u) || /^(?:days?|weeks?|months?|years?)$/i.test(u); if (a.toLowerCase() === b.toLowerCase() || a.replace(/s$/, "") === b.replace(/s$/, "")) return false; const f = unitFactor(b, a); return f === null ? known(a) && known(b) : f !== 1; };

@@ -277,7 +277,12 @@ function points(names: string[]): { at?: number[]; unit?: string } {
 const steps = (tr: Trace[][]): boolean => { const l = tr.flat().flatMap((t) => (t.hit?.spot ? [t.hit.spot.heads[0] ?? ""] : [])); return l.length > 1 && l.every(isStep); };
 /** The unit in the corner of such a table, "Temperature (°C)" over the names, where it isn't the steps' own. */
 function cornerUnit(T: Tracer, tr: Trace[][]): string | undefined {
-  const p = tr.flat().find((t) => t.hit?.spot)?.hit?.spot; if (!p || !steps(tr)) return undefined; const cells = T.sheets[p.g]!.g.cells, row = cells.slice(0, p.r).reverse().find((r) => squash(r[p.c] ?? "") === p.heads[0]), said = row?.slice(0, p.c).find((x) => x.trim()) ?? "", u = headingUnit(said).unit; return u && !new RegExp(`\\d\\s?${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`).test(p.heads[0]!) ? u : undefined;
+  const p = tr.flat().find((t) => t.hit?.spot)?.hit?.spot; if (!p || !steps(tr)) return undefined; const cells = T.sheets[p.g]!.g.cells, row = cells.slice(0, p.r).reverse().find((r) => squash(r[p.c] ?? "") === p.heads[0]), said = row?.slice(0, p.c).find((x) => x.trim()) ?? "", u = headingUnit(said).unit; return u && !new RegExp(`\\d\\s?${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`).test(p.heads[0]!) ? u : titleUnit(T);
+}
+/** "Shadow length (cm)" on a line of its own, over the whole of a table that has these numbers. */
+function titleUnit(T: Tracer): string | undefined {
+  const l = T.found.flat().flatMap((q) => q.flatMap((h) => { const p = h?.spot; if (!p || h.not) return []; const u = T.sheets[p.g]!.g.cells.slice(0, p.r).filter((r) => r.length > 1 && r.filter((c) => c.trim()).length === 1).map((r) => headingUnit(r.find((c) => c.trim())!).unit).find(Boolean); return u ? [u] : []; }));
+  return l.length > 1 && new Set(l).size === 1 ? l[0] : undefined;
 }
 /** What is counted in thousands and never in kelvin. */
 const COUNTS = /\b(?:views?|visits?|visitors|streams?|plays|downloads?|followers|subscribers|users|likes|clicks|shares|listeners|readers|viewers|people|population|residents|members|sales|sold|steps|words|copies|votes|requests|records|rows|homes|jobs|tickets|orders|salary|wages?|pay|price|cost|budget|income|revenue|number|count|total)\b/i;
