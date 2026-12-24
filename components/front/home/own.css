@@ -226,7 +226,8 @@
     flex-direction: column;
   }
   .front-own[data-page] .front-h2 {
-    font-size: clamp(2.375rem, 11.6vw, 3.5rem);
+    /* With large text, no larger than its longest word has room for. */
+    font-size: clamp(min(2.375rem, 14vw), 11.6vw, 3.5rem);
     line-height: 0.99;
     letter-spacing: -0.04em;
   }

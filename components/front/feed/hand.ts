@@ -19,7 +19,7 @@ export function hand(grip: HTMLElement): () => void {
   const less = matchMedia("(prefers-reduced-motion: reduce)");
   /** How far a hand has the glass from where it rests. */
   let pull = 0;
-  let held = false, y0 = 0, was = 0, wide = 0, frame = 0, glide = 0, y = scrollY;
+  let held = false, y0 = 0, was = 0, low = 0, high = 0, stop = 0, wide = 0, frame = 0, glide = 0, y = scrollY;
   let top = 0, tall = 0, ph = 0, rest = 0, hold = 0, row = 0, byItself = false;
 
   const base = () => (scrolls ? within(scrollY + hold - top, rest, tall - ph / 2) : rest);
@@ -103,12 +103,15 @@ export function hand(grip: HTMLElement): () => void {
     if (e.button || t.closest("a, button") || (e.pointerType !== "mouse" && !t.closest(".front-pane-hold"))) return;
     cancelAnimationFrame(glide);
     [held, y0, was] = [true, e.clientY, pull];
+    // On Home the button is on it, so a hand can't take it out of the window or under the header.
+    const own = top + base() - scrollY, bar = document.querySelector(".front-bar")?.getBoundingClientRect().bottom ?? 0;
+    [low, high] = scrolls ? [Math.min(was, Math.max(0, bar) + 8 - own), Math.max(was, innerHeight - ph - 16 - own)] : [-Infinity, Infinity];
     pane.setPointerCapture(e.pointerId);
     pane.toggleAttribute("data-held", true);
   });
   on(pane, "pointermove", (e) => {
     if (!held) return;
-    pull = was + e.clientY - y0;
+    pull = within(was + e.clientY - y0, low, high);
     draw();
   });
   for (const name of ["pointerup", "pointercancel"] as const)
@@ -140,7 +143,14 @@ export function hand(grip: HTMLElement): () => void {
   addEventListener(
     "scroll",
     () => {
-      if (!scrolls || (!pull && byItself && document.activeElement !== grip)) return void (y = scrollY);
+      if (!scrolls) return;
+      if (!pull && byItself && document.activeElement !== grip) {
+        y = scrollY;
+        // The stylesheet has it. The slider only says where it came to rest.
+        clearTimeout(stop);
+        stop = window.setTimeout(draw, 150);
+        return;
+      }
       frame ||= requestAnimationFrame(() => {
         frame = 0;
         const by = Math.abs(scrollY - y);
@@ -161,6 +171,7 @@ export function hand(grip: HTMLElement): () => void {
   return () => {
     off.abort();
     watch.disconnect();
+    clearTimeout(stop);
     cancelAnimationFrame(frame);
     cancelAnimationFrame(glide);
   };

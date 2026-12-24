@@ -132,7 +132,7 @@ export async function Looks({ graphs = graphsOn() }: { graphs?: boolean }) {
   return (
     <section className="front-wrap front-looks" aria-labelledby="looks">
       <h2 className="front-h2" id="looks">
-        Eight {themes ? "themes" : "looks"}. Press one.
+        Eight looks. Press one.
       </h2>
       <style dangerouslySetInnerHTML={{ __html: css }} />
       <div className="front-wear" id={ID}>

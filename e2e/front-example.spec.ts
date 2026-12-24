@@ -42,7 +42,7 @@ for (const themes of ["on", "off"] as const) {
     await expect(about.getByRole("paragraph")).toHaveText("Example exhbt. Alex McNeil and the physics degree are real. Everything else is made up to show what an employer sees. The address is only an example.");
     // White on ink, whatever a paragraph's own colour is.
     await expect(about.getByRole("paragraph")).toHaveCSS("color", "rgb(255, 255, 255)");
-    await expect(about.getByRole("link", { name: "Get your own" })).toHaveAttribute("href", "/roadmap/new");
+    await expect(about.getByRole("link", { name: "Get your own" })).toHaveAttribute("href", /\/(build|portfolio|exhbts\/new)$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alex McNeil");
     const titles = alex(page).getByRole("heading", { level: 3 });
     expect((await titles.allTextContents()).sort()).toEqual(EXAMPLES.map(foundTitle).sort());

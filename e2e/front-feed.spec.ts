@@ -182,6 +182,26 @@ test("a mouse drags the glass from anywhere on it, a scroll takes it back, and a
   await expect(page.locator('[data-feed="scroll"]').getByRole("link", { name: "Build your exhbt" })).toBeVisible();
 });
 
+test("a hand can't take the glass out of the window or under the header, and the slider says where a scroll left it", async ({ page }) => {
+  await page.setViewportSize(LAPTOP);
+  await page.goto(TOP);
+  await ready(page);
+  await scrollTo(page, 300);
+  const from = await read(page), slider = page.locator('[data-feed="scroll"]').getByRole("slider");
+  await expect.poll(async () => Number(await slider.getAttribute("aria-valuenow"))).toBeGreaterThan(20);
+  await page.mouse.move(520, from.paneTop + 40);
+  await page.mouse.down();
+  const pane = page.locator('[data-feed="scroll"] [data-pane]');
+  await page.mouse.move(520, LAPTOP.height - 1, { steps: 6 });
+  let box = (await pane.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(LAPTOP.height - 15);
+  await page.mouse.move(520, 1, { steps: 6 });
+  box = (await pane.boundingBox())!;
+  const bar = (await page.locator(".front-bar").boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  await page.mouse.up();
+});
+
 test.describe("under a finger", () => {
   test.use({ viewport: PHONE, hasTouch: true });
 

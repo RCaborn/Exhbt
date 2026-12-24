@@ -28,7 +28,10 @@
     height: 100%;
     background: linear-gradient(180deg, rgb(255 255 255 / 0.18), transparent 60%), var(--color-mint);
   }
+  /* It is measured in the reader's own type: under 19rem is a phone with large text, and a laptop's window under 62rem is the
+     same there. A media query can't tell, because it counts in the browser's own 16px. */
   .front-main {
+    container: front / inline-size;
     position: relative;
     min-width: 0;
     overflow-wrap: break-word;
@@ -93,6 +96,8 @@
   }
   .front-bar-in {
     padding-block: 11px;
+    /* Large text on a small phone leaves the menu its room. */
+    font-size: min(0.9375rem, 6vw);
     white-space: nowrap;
   }
   .front-bar-menu {
@@ -357,6 +362,22 @@
       font-size: clamp(3.25rem, 5.6vw, 4.75rem);
     }
   }
+  /* Large text on a phone: as large as the longest word has room for, so none is broken in two. */
+  @container front (width < 19rem) {
+    .front-h1,
+    .front-h1[data-size] {
+      font-size: min(2.0625rem, 14vw);
+    }
+    .front-h2 {
+      font-size: min(2.25rem, 14vw);
+    }
+    /* A button's words stay in it. */
+    .front-main .astryx-button {
+      max-width: 100%;
+      padding-inline: min(1.75rem, 6vw);
+      font-size: min(1rem, 6.4vw);
+    }
+  }
 
   /* ---- rows that are links ---- */
   .front-rows {
@@ -419,6 +440,13 @@
     .front-rows svg {
       width: 40px;
       height: 40px;
+    }
+  }
+
+  @container front (width < 19rem) {
+    .front-rows a {
+      font-size: min(1.5rem, 11vw);
+      line-height: 1.15;
     }
   }
 
@@ -596,6 +624,15 @@
     line-height: 1.125rem;
     color: var(--color-slate);
     text-wrap: balance;
+  }
+  @container front (width < 19rem) {
+    .front-alex {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .front-alex-name {
+      font-size: min(1.4375rem, 11vw);
+    }
   }
   .front-sheet {
     position: relative;
@@ -986,7 +1023,98 @@
     }
   }
 
+  /* ---- a cloud of marks stretched to its box (home/Clouds.tsx). Dots are strokes of no length with round ends, so they stay round ---- */
+  .front-cloud-marks {
+    position: absolute;
+  }
+  .front-cloud {
+    --cloud-many: var(--front-many, #3dcc9f);
+    --cloud-found: var(--color-jade);
+    --cloud-missed: #c6c9cd;
+    --cloud-ground: var(--color-surface);
+    --cloud-ink: var(--color-ink);
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke-linecap: round;
+  }
+  .front-cloud [data-mark="many"] {
+    stroke: var(--look-many, var(--cloud-many));
+    stroke-width: var(--look-many-size, 2.4px);
+  }
+  .front-cloud [data-mark="found"] {
+    stroke: var(--look-found, var(--cloud-found));
+    stroke-width: var(--look-found-size, 4.1px);
+  }
+  .front-cloud [data-mark="missed"] {
+    stroke: var(--look-missed, var(--cloud-missed));
+    stroke-width: var(--look-missed-size, 1.6px);
+  }
+  .front-cloud [data-mark="edge"] {
+    stroke: var(--look-figure, var(--cloud-ground));
+    stroke-width: calc(var(--look-found-size, 4.1px) + 1.3px);
+  }
+  .front-cloud [data-mark="glow"] {
+    display: none;
+    stroke: var(--look-found);
+    stroke-width: 12px;
+    opacity: 0.13;
+  }
+  .front-cloud [data-mark="line"] {
+    stroke: var(--look-ink, var(--cloud-ink));
+    stroke-width: 1.7px;
+  }
+  .front-cloud [data-mark="under"] {
+    stroke: var(--look-figure, var(--cloud-ground));
+    stroke-width: 4.6px;
+  }
+  .front-cloud[data-thin] [data-mark="many"] {
+    stroke-width: 1.5px;
+  }
+  .front-cloud[data-thin] [data-mark="found"] {
+    stroke-width: 1.9px;
+  }
+  /* A look with a shape of its own: the dots give way to it. */
+  .front-cloud [data-shaped] use {
+    display: none;
+  }
+  .front-cloud path[data-solid] {
+    stroke: none;
+  }
+  .front-cloud [data-mark="many"] path[data-solid] {
+    fill: var(--look-many);
+  }
+  .front-cloud [data-mark="found"] path[data-solid] {
+    fill: var(--look-found);
+  }
+  @media (width < 64rem) {
+    .front-cloud :is([data-more], [data-fuller]) {
+      display: none;
+    }
+  }
+  @media (forced-colors: active) {
+    .front-cloud {
+      forced-color-adjust: none;
+      --look-many: GrayText;
+      --look-found: CanvasText;
+      --look-missed: GrayText;
+      --look-figure: Canvas;
+      --look-ink: CanvasText;
+    }
+  }
+  @media print {
+    .front-cloud {
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+  }
+
   /* ---- Log in and Sign up: a solid card over a glimpse of Alex's page ---- */
+  .site-shell:has(.front-auth) .astryx-app-shell-header {
+    display: none;
+  }
   .front-auth {
     position: relative;
     display: flow-root;
@@ -1037,6 +1165,10 @@
       display: block;
       padding-top: 18px;
     }
+    .front-auth-cloud {
+      height: 350px;
+      margin-inline: -36px;
+    }
     /* Clear of the card, on a small laptop too. */
     .front-auth-behind :is(.front-alex, .front-auth-found p) {
       max-width: calc(100% - 470px);
@@ -1044,10 +1176,6 @@
     .front-auth-found .front-chart {
       max-width: calc(100% - 470px);
       margin-top: 32px;
-    }
-    /* The drawing keeps room over its marks for words that are left out here. */
-    .front-auth-found .front-graph {
-      margin-top: -44px;
     }
     .front-auth-found p {
       margin-bottom: 14px;

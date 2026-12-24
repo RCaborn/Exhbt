@@ -117,7 +117,7 @@ test("How to read an exhbt: the project with its notes, the ticks and what we do
     "We don’t grade the work, and nobody outside confirms the results.",
     "We don’t check who the author is. The name is the one the author gave us.",
     "Our AI may have drafted the words from the author’s files. The author confirms them.",
-    ...(JOB_LINKS_LIVE ? ["On a page made for your job, we write the line about fit. The author can remove the project but can’t reword the line."] : []),
+    ...(JOB_LINKS_LIVE ? ["On a page made for your job, our AI usually writes the line about fit. The author can remove the project but can’t reword the line."] : []),
   ]);
   await expect(page.locator(".front-rows a")).toHaveAttribute("href", "/demo");
   expect(await words(page)).toBeLessThanOrEqual(346);
@@ -175,11 +175,12 @@ test("nothing goes sideways at five widths, nor with a reader's own text twice t
 });
 
 test("with scripts off both pages say it all, and the question opens", async ({ browser, page, baseURL }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false, baseURL, storageState: await page.context().storageState() });
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL, storageState: await page.context().storageState(), viewport: { width: 1440, height: 900 } });
   try {
     const still = await context.newPage();
     await still.goto(WHAT);
     await expect(still.locator(".front-tiles > section")).toHaveCount(4);
+    // The line from the file to the step is a laptop's: on a phone the two stand one under the other.
     await expect(still.locator(".front-thread i").first()).toBeVisible();
     await still.getByText("What happens to my files?", { exact: true }).click();
     await expect(still.getByText(/^They’re stored in your account/)).toBeVisible();

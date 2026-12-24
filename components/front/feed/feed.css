@@ -36,6 +36,8 @@
     --rest: 14.25rem;
     /* How much of a graph with no more to come lies over the glass at rest. */
     --most: 1;
+    /* Where an essay's dates have their line. */
+    --line: 3.25rem;
     position: relative;
   }
   .front-top:not([data-graphs]) .front-feed {
@@ -578,7 +580,6 @@
     box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-mint) 62%, transparent);
   }
   .front-dates {
-    --line: 3.25rem;
     position: relative;
     flex: 1;
     margin-top: 1.5rem;
@@ -890,7 +891,9 @@
       font-size: 1.1875rem;
       line-height: 1.4375rem;
     }
-
+  }
+  /* An essay's dates on a laptop. With large text they stay down the page, as on a phone. */
+  @container front (width >= 62rem) {
     /* The line lies across, the years over it and the names hanging from it. */
     .front-dates {
       flex: none;
@@ -967,7 +970,7 @@
     }
   }
   /* A narrow laptop: the empty years' name keeps to the date it starts from. */
-  @media (64rem <= width < 76rem) {
+  @container front (62rem <= width < 76rem) {
     .front-dates li {
       font-size: 0.9375rem;
     }
@@ -1007,6 +1010,66 @@
     }
     .front-feed[data-feed="scroll"] .front-cut:first-child .front-found {
       padding-top: 12px;
+    }
+  }
+
+  /* ---- large text on a phone ---- */
+  @container front (width < 19rem) {
+    .front-top .front-h1[data-size="home"] {
+      font-size: min(2.0625rem, 15vw);
+    }
+    .front-feed,
+    .front-feed[data-feed="hand"] {
+      --pad: min(1.5rem, 6vw);
+      --line: min(2.5rem, 15vw);
+    }
+    .front-feed[data-feed="scroll"] {
+      --pane: 5.75rem;
+    }
+    .front-feed[data-feed] .front-found {
+      font-size: min(1.8125rem, 10.5vw);
+      line-height: 1.08;
+    }
+    /* The name stands over the button. */
+    .front-feed[data-feed="scroll"] .front-pane {
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 12px;
+    }
+    .front-pane .astryx-button {
+      max-width: 100%;
+      padding-inline: 0.75rem;
+      font-size: min(1rem, 7.6vw);
+    }
+    .front-plot > span {
+      font-size: min(0.8125rem, 5vw);
+      line-height: 1.15;
+    }
+    .front-plot > span[data-end] {
+      max-width: 9em;
+      margin-top: 0;
+      text-align: right;
+      white-space: normal;
+    }
+    .front-file[data-kind="sheet"] {
+      font-size: min(0.84375rem, 3.6vw);
+    }
+    .front-file[data-kind="sheet"] > :first-child,
+    .front-file-heads > div {
+      grid-template-columns: 4em 0.6fr 0.7fr 1.25fr 1.35fr;
+    }
+    .front-file i {
+      padding: 0 6px;
+    }
+    .front-dates :is(.front-dates-year, .front-dates-gap) {
+      font-size: min(0.8125rem, 5vw);
+    }
+    .front-dates li {
+      font-size: min(0.9375rem, 5.4vw);
+    }
+    .front-dates li[data-loud] {
+      font-size: min(1.1875rem, 5.8vw);
     }
   }
 
