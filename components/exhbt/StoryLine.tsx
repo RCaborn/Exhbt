@@ -27,6 +27,8 @@ export type StoryLineProps = {
   heading?: "h2" | "h3";
   /** What stands over the steps in the same column: a tile's heading and its line. */
   above?: ReactNode;
+  /** What stands under them, before what was found. It draws its own piece of the line. */
+  below?: ReactNode;
   graph?: ReactNode;
   /** A page for a job: the step that answers the advert, by its words. The look's highlighter goes over it. */
   marked?: string;
@@ -36,7 +38,7 @@ export type StoryLineProps = {
   children?: ReactNode;
 };
 
-export function StoryLine({ story, theme, label, size = "page", heading: Heading = "h2", above, graph, marked, goes, children }: StoryLineProps) {
+export function StoryLine({ story, theme, label, size = "page", heading: Heading = "h2", above, below, graph, marked, goes, children }: StoryLineProps) {
   const { steps, finding } = story;
   const page = size === "page";
   const lands = graph || (page && finding);
@@ -64,6 +66,7 @@ export function StoryLine({ story, theme, label, size = "page", heading: Heading
               ))}
             </ol>
           )}
+          {below}
           {!page && steps.length > 0 && <div aria-hidden className="st-fall" />}
         </div>
         {lands && (
@@ -83,6 +86,44 @@ export function StoryLine({ story, theme, label, size = "page", heading: Heading
       </div>
       {page && <StoryHand />}
     </div>
+  );
+}
+
+/** Everything else there is to read about the result, behind one press. It goes in `graph`, after the drawing. */
+export function Also({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="st-also">
+      <summary>
+        <span className="st-w">
+          {label}
+          <i aria-hidden className="st-chev" />
+        </span>
+      </summary>
+      <div className="st-d">{children}</div>
+    </details>
+  );
+}
+
+/** What comes next, where the dotted line ends. `title` is the person's own, and `word` is what a screen reader hears without one. */
+export function Next({ said, title, word }: { said: RichTextValue; title?: string; word: string }) {
+  return (
+    <p className="st-next" data-part="next">
+      <i aria-hidden />
+      <b aria-hidden />
+      {title ? <strong>{title}</strong> : <span className="sr-only">{word}: </span>}
+      <RichText value={said} />
+    </p>
+  );
+}
+
+/** The skills, in a line. */
+export function Skills({ skills, label }: { skills: readonly string[]; label: string }) {
+  return (
+    <ul aria-label={label} className="st-skills">
+      {skills.map((s) => (
+        <li key={s}>{s}</li>
+      ))}
+    </ul>
   );
 }
 

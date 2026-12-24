@@ -144,7 +144,10 @@ test("one written by hand, an older draft and a live one with changes waiting lo
       await expect(tile.getByRole("link")).toHaveText("Finish and publish");
       await expect(tile.locator(CARD)).toHaveCount(0);
     }
-    markup.push((await page.locator(`${READY} [data-section="work"]`).innerHTML()).replace(/ (?:id|aria-[a-z]+|for)="[^"]*"/g, ""));
+    const html = (await page.locator(`${READY} [data-section="work"]`).innerHTML()).replace(/ (?:id|aria-[a-z]+|for)="[^"]*"/g, "");
+    // React numbers the ids it makes as it draws, so a page it began twice has higher ones. Each becomes its place in the order they come.
+    const made = [...new Set(html.match(/_r_[0-9a-z]+_/g) ?? [])];
+    markup.push(html.replace(/_r_[0-9a-z]+_/g, (id) => `useid-${made.indexOf(id) + 1}`));
   }
   expect(markup[1]).toBe(markup[0]);
 });

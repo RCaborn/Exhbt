@@ -86,6 +86,8 @@ test("before the account only the link and the visit are sent, and nothing they 
   // The made-up address has the time in it, so it is taken out before the numbers are looked for.
   const all = decodeURIComponent(bodies.join("\n")).replaceAll(to, "their address");
   expect(all).toContain('"names":["');
-  for (const theirs of ["Marmalade", "Leeds", "2024", SECRET, "212", "Zebedee Quillfeather"]) expect(all, theirs).not.toContain(theirs);
+  for (const theirs of ["Marmalade", "Leeds", SECRET, "Zebedee Quillfeather"]) expect(all, theirs).not.toContain(theirs);
+  // A number is theirs where it stands alone. An id made at random may have the same digits in it.
+  for (const theirs of ["2024", "212"]) expect(all, theirs).not.toMatch(new RegExp(`(?<![\\w-])${theirs}(?![\\w-])`));
   expect(bodies.filter((b) => b.includes(to))).toHaveLength(1);
 });

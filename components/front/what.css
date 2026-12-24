@@ -87,6 +87,10 @@
     color: var(--color-ink);
     background: linear-gradient(transparent 54%, color-mix(in srgb, var(--color-mint) 42%, transparent) 54% 92%, transparent 92%);
   }
+  /* In a story the step has the look's own highlighter (StoryLine's `marked`), and its bead a ring of the same. */
+  .front-pair [data-answers] .st-bead {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-mint) 62%, var(--color-surface));
+  }
   .front-thread {
     display: none;
   }
@@ -156,13 +160,17 @@
       .front-report-page .front-report-said {
         anchor-name: --front-said;
       }
-      .front-pair .front-steps li:nth-child(3) {
+      .front-pair :is(.front-steps li:nth-child(3), [data-answers] .st-bead) {
         anchor-name: --front-step;
       }
       .front-thread {
         --front-mark: 14px;
         --front-turn: 16px;
         display: contents;
+      }
+      /* A story's bead is the mark itself, 18 pixels across, with its ring to clear. */
+      .front-pair:has([data-answers]) .front-thread {
+        --front-mark: 9px;
       }
       .front-thread i {
         position: absolute;

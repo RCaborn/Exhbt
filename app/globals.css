@@ -1044,6 +1044,19 @@
     /* Figures (the font-mono class: tabular numbers) in the look's body face. */
     --font-mono: var(--pf-font-body);
   }
+  /* A contrast theme takes every colour off a box that isn't one of its own, so a graph would lose its bars. These are. */
+  @media (forced-colors: active) {
+    [data-chart] {
+      --chart-strong: CanvasText;
+      --chart-soft: GrayText;
+      --chart-1: CanvasText;
+      --chart-2: Highlight;
+      --chart-3: LinkText;
+      --chart-4: GrayText;
+      --chart-link: GrayText;
+      --chart-ground: Canvas;
+    }
+  }
   /* The brand's initials tile keeps its ink edge, and Mono outlines it like every other box. */
   [data-look="exhbt"],
   [data-look="mono"] {

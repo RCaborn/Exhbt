@@ -1,0 +1,88 @@
+import type { ReactNode } from "react";
+import { JOB_LINKS_LIVE } from "@/lib/entitlements";
+import { demoExhbts } from "@/lib/exhbt";
+import { frontStory } from "@/lib/front/preview";
+import { ExampleLine } from "./Alex";
+import { Row, Rows } from "./Rows";
+import { StoryPlace } from "./StoryPlace";
+import { Title } from "./Title";
+import "./how.css";
+
+/** What stands beside each part of the project told as its story: the question, the steps, what was found, what's next. */
+const NOTES: ReactNode[] = [
+  "The question it set out to answer.",
+  <>
+    What they did, in order. <span className="print:hidden">An arrow opens a little more.</span>
+  </>,
+  <>
+    The main result. Each day has two marks, one for each forecast. <span className="front-note-touch">Touch a day to read them.</span>
+  </>,
+  "What they’d do next, and the skills they used.",
+];
+/** The same beside today's steps and bars. */
+const NOTES_NOW = ["The question it set out to answer.", "What they did, in order.", "The main result, with every value printed."];
+
+const { checkedOn } = demoExhbts.find((e) => e.slug === "power-demand")!;
+/** What each tick on a project says and no more: lib/exhbt/verify.ts and validateForPublish (lib/exhbt/blocks.ts) are what is checked. */
+const TICKS = [
+  { name: "Confirmed by Alex", means: "Alex ticked “This is my work, and the numbers are true”." },
+  { name: "Source attached", means: "There’s a file or a link to open. We don’t check what’s in it." },
+  { name: `Checked by exhbt, ${checkedOn}`, means: "That day it kept to our length limits, no number was left flagged, and Alex had confirmed it." },
+];
+
+const NOT_CHECKED = [
+  "We don’t grade the work, and nobody outside confirms the results.",
+  "We don’t check who the author is. The name is the one the author gave us.",
+  "Our AI may have drafted the words from the author’s files. The author confirms them.",
+  // The page for a job is on sale or it isn't (lib/entitlements.ts), as on today's page.
+  ...(JOB_LINKS_LIVE ? ["On a page made for your job, our AI usually writes the line about fit. The author can remove the project but can’t reword the line."] : []),
+];
+
+/** How to read an exhbt (decision 0051): one project with a note beside each part, what the ticks mean and what we don't check. `told` is the switch, which only /dev/front/how says for itself. */
+export function How({ told = frontStory() }: { told?: boolean }) {
+  return (
+    <div className="front-wrap front-page">
+      <Title lines={["Read a project", "in a minute."]} />
+      <p className="front-lead front-read-lead">Free, with no account.</p>
+      <div className="front-sheet front-read">
+        <StoryPlace told={told} whole heading="h2" notes={told ? NOTES : NOTES_NOW} />
+      </div>
+      <ExampleLine />
+
+      {/* Every "Checked by exhbt" on the site leads here (CHECKS_GUIDE in components/brand/Seal.tsx). */}
+      <section id="checks" aria-labelledby="checks-h" className="front-read-part">
+        <h2 id="checks-h" className="front-h2">
+          What the ticks mean
+        </h2>
+        <dl className="front-ticks">
+          {TICKS.map(({ name, means }) => (
+            <div key={name}>
+              <dt>
+                <svg viewBox="0 0 22 22" aria-hidden focusable="false">
+                  <circle cx="11" cy="11" r="11" />
+                  <path d="m6.4 11.4 3.1 3.1 6.1-6.6" />
+                </svg>
+                {name}
+              </dt>
+              <dd>{means}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section aria-labelledby="not-checked" className="front-read-part">
+        <h2 id="not-checked" className="front-h2">
+          What we don’t check
+        </h2>
+        <ul className="front-vows">
+          {NOT_CHECKED.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </section>
+      <Rows>
+        <Row href="/demo">Open the example</Row>
+      </Rows>
+    </div>
+  );
+}

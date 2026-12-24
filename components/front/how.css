@@ -38,7 +38,35 @@
     margin-bottom: 0;
     margin-top: 18px;
   }
+  /* In a story the notes stand in its own column, and the measures are the line's own (--x, --lw and --gut, story-css.ts). */
+  .st-words > .front-note {
+    margin: 0 0 18px var(--gut);
+  }
+  .st-words > .front-note::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: -18px;
+    left: calc(var(--x) - var(--lw) / 2 - var(--gut));
+    width: var(--lw);
+    background: var(--line);
+  }
+  .st-also > .front-note {
+    margin: 0;
+  }
+  .st-also:has(> .front-note) {
+    padding-block: 8px 14px;
+  }
+  .st-in > .front-note {
+    margin: 14px 0 -4px var(--gut);
+  }
 
+  /* The graph answers a touch once its script is here (home/WinterDay.tsx), and never on paper. */
+  @media print, (scripting: none) {
+    .front-note-touch {
+      display: none;
+    }
+  }
   .front-read-part {
     padding-top: 72px;
   }
@@ -103,7 +131,10 @@
       font-size: 2.625rem;
       line-height: 2.75rem;
     }
-    .front-story > .front-note {
+    .front-read .front-story-question:has(~ .front-story-why) {
+      margin-bottom: 12px;
+    }
+    .front-story .front-note {
       position: absolute;
       left: calc(100% + 40px);
       width: 290px;
@@ -113,8 +144,21 @@
       font-size: 1.0625rem;
       line-height: 1.5625rem;
     }
-    .front-steps + .front-note::before {
+    /* The question has room under it, which its note doesn't. */
+    .front-story-question:has(~ .front-story-why) + .front-note {
+      translate: 0 calc(-100% - 12px);
+    }
+    .front-steps + .front-note::before,
+    .st-words > .front-note::before {
       display: none;
+    }
+    .st-also:has(> .front-note) {
+      padding-block: 0;
+    }
+    /* The last one is level with the skills, the end of the part it speaks of. */
+    .st-in > .front-note {
+      bottom: 0;
+      translate: none;
     }
     .front-read-part {
       padding-top: 120px;
@@ -144,8 +188,9 @@
     }
   }
   @media (forced-colors: active) {
+    /* An outline, which takes no room: a border would push the note's own piece of the line a step to one side. */
     .front-note {
-      border: 1px solid CanvasText;
+      outline: 1px solid CanvasText;
     }
     .front-steps + .front-note::before,
     .front-ticks circle {

@@ -143,7 +143,7 @@ Development pages for Phase 2 (all 404 in production and when Supabase is connec
 - **`/dev/portfolio-kind?kind=page`**: stands in for `EXHBT_PORTFOLIO` in this browser alone, then opens `/portfolio`. `kind=steps` and `kind=default` are the other settings.
 - **`/dev/start?switch=quiet`**: stands in for `EXHBT_START` in this browser alone, then opens `/build`. `switch=on` and `switch=off` are the other settings.
 - **`/dev/folder?set=on`**: stands in for `EXHBT_FOLDER` in this browser alone. `set=quiet` and `set=off` are the other settings, and `next=` says where to go.
-- **`/dev/home?switch=on`**: stands in for `EXHBT_HOME` in this browser alone, then opens Home. `switch=off` is the other setting. **`/dev/front`** shows the new pages' shared parts on one page.
+- **`/dev/home?switch=on`**: stands in for `EXHBT_HOME` in this browser alone, then opens Home. `switch=off` is the other setting. **`/dev/front`** shows the new pages' shared parts on one page. **`/dev/front/home`** draws Home under its first screen (`?story=off`, `?graphs=off`), and **`/dev/front/how`** and **`/dev/front/what`** draw the two reading pages with their project told as a story, whatever the switches say.
 - **`/dev/measure`**: `?events=<name>` reads the signed-in person's events back, `?seed=<tag>` adds publishers for the admin's N1 and N2, `?gate=<plan>&tag=<tag>` runs the after-publish step for a new person on a plan, `?race=<tag>` runs it twice at once for one person, `?claim=<tag>` makes ten simultaneous first-publish claims (development only, in-memory store).
 - **`/dev/admin?role=admin`**: makes the signed-in dev user an admin (`role=user` takes it back), for `/admin`, the admin's own editor switch and "Try what's next" at `/admin/try`.
 

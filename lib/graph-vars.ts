@@ -53,5 +53,12 @@ export function graphPairs(t: PortfolioTheme): Record<"more" | "paper", { strong
   return { more: pair(contrast), paper: pair(paper) };
 }
 
+/**
+ * The same names in a reader's own contrast theme, whatever the look. A browser puts its words and boxes in the reader's
+ * colours by itself and leaves a drawing alone, so without these a graph keeps the look's ink on the reader's black page.
+ */
+export const READER_VARS =
+  "--g-ground:Canvas!important;--g-ink:CanvasText!important;--g-muted:CanvasText!important;--g-faint:CanvasText!important;--g-grid:color-mix(in srgb,CanvasText 35%,Canvas)!important;--g-frame:color-mix(in srgb,CanvasText 60%,Canvas)!important;--g-strong:CanvasText!important;--g-soft:GrayText!important;--g-quiet:color-mix(in srgb,GrayText 75%,Canvas)!important";
+
 /** A look whose page is another colour than its graphs puts the graph at the end of a story on a plate (decision 0053). */
 export const plated = ({ palette: p }: PortfolioTheme): boolean => p.ground.toLowerCase() !== p.figure.toLowerCase();
