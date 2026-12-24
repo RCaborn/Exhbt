@@ -10,9 +10,8 @@ const rowsAt = async (url: string): Promise<PlotData> => {
   if (!r.ok) throw new Error(String(r.status));
   return r.json();
 };
-/** Does to the script's drawing what a hand did to the server's. A finger's press comes back as a touch that moved, because the press itself is over. */
-const answer = (e: Event) => {
-  const plot = (e.target as Element).closest<HTMLElement>(".gx-plot") ?? document.querySelector<HTMLElement>(".gx-plot:focus");
+/** Does to the script's drawing what a hand did to the server's, on the plot it was over: what it touched has gone from the page by now. A finger's press comes back as a touch that moved, because the press itself is over. */
+const answer = (e: Event, plot?: HTMLElement) => {
   if (e instanceof KeyboardEvent) plot?.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, shiftKey: e.shiftKey, bubbles: true, cancelable: true }));
   else if (e instanceof PointerEvent) plot?.dispatchEvent(new PointerEvent("pointermove", { clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType, pointerId: e.pointerId, buttons: e.pointerType === "mouse" ? 0 : 1, bubbles: true }));
 };
@@ -71,13 +70,14 @@ export function GraphFeel({ graph, rowsUrl, children }: { graph: Checked; rowsUr
       else if (reached) quietly(moving);
     };
 
-    let reached = false, last: Event | undefined;
+    let reached = false, last: Event | undefined, on = -1;
     const HANDS = ["pointerover", "pointerdown", "keydown"] as const;
     const touched = (e: Event) => {
-      if (!(e.target as Element).closest(".gx-plot")) return;
-      last = e;
+      const plot = (e.target as Element).closest<HTMLElement>(".gx-plot");
+      if (!plot) return;
+      [last, on] = [e, plots().indexOf(plot)];
       reached = true;
-      start().then(() => stop && last && (hands(false), answer(last), (last = undefined)), () => (busy = false));
+      start().then(() => stop && last && (hands(false), answer(last, plots()[on]), (last = undefined)), () => (busy = false));
     };
     const hands = (on: boolean) => HANDS.forEach((n) => (on ? el.addEventListener(n, touched) : el.removeEventListener(n, touched)));
     if (rowsUrl) hands(true);

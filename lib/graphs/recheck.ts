@@ -103,9 +103,14 @@ export function recheck(recipe: unknown, rows?: unknown): Rechecked {
   return { ok: true, graph: { recipe: spare.size ? { ...r, facts: r.facts.filter((f) => !spare.has(f.id)) } : r, data }, unread, look };
 }
 
-/** Whether the words round a number say it is a fall or a smaller amount, so it is printed without its minus: "fell 1.8%", "43% softer than control". */
-const LESS = /\b(?:fell|falls?|falling|fallen|drop(?:s|ped)?|lost|loss|loses|cut|cuts|down|less|fewer|lower|under|below|short|shorter|shrank|shrinks?|declined?|reduced|sank|slid|slipped|slowed|saved|\w{3,}er than)\b/i;
-const fallsBy = (r: Recipe, id: string) => [r.title, r.note ?? "", ...(r.minis ?? []).map((m) => m.title)].some((t) => t.includes(`{${id}}`) && LESS.test(t));
+/**
+ * Whether the words round a number say which way it goes, so it is printed without its minus: "fell 1.8%", "0.12 s
+ * faster", "43% softer than control". "A gap of 3 points" goes neither way, unless the words also say it rose.
+ */
+const LESS = /\b(?:fell|falls?|falling|fallen|drop(?:s|ped)?|lost|loss|loses|cut|cuts|down|off|less|fewer|lower|under|below|short|shorter|shrank|shrinks?|declined?|reduced|sank|slid|slipped|slowed|saved|shaved|knocked|faster|quicker|sooner|earlier|slower|smaller|lighter|cheaper|cooler|colder|quieter|weaker|younger|\w{3,}er than)\b/i,
+  EVEN = /\b(?:gaps?|differ(?:ed|s|ences?|ent)?|apart|margin|lead|ahead|behind|separated?|changed?|shift(?:ed)?)\b/i,
+  MORE = /\b(?:rose|rises?|risen|rising|up|gain(?:s|ed)?|grew|grown?|growth|climb(?:s|ed)?|increased?|more|higher|greater|longer|bigger|larger|above|extra|added)\b/i;
+const fallsBy = (r: Recipe, id: string) => [r.title, r.note ?? "", ...(r.minis ?? []).map((m) => m.title)].some((t) => t.includes(`{${id}}`) && (LESS.test(t) || (EVEN.test(t) && !MORE.test(t))));
 
 /** The rows a recipe points at by name are there: the ones drawn strong, and the one the note stands by. */
 function pointsWrong(g: Graph): string | null {
