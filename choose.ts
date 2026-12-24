@@ -52,6 +52,7 @@ const SHOWN: Record<Form, Partial<Record<F["kind"], number>>> = {
   time: { value: 1, past: 1, mean: 1, median: 1, diff: 1, percent: 1, count: 0.5, min: 0.5, max: 0.6 },
   cloud: { value: 0.8, past: 0.8, slope: 1, link: 1, fit: 0.7, change: 1, mean: 0.8, median: 0.4, min: 0.5, max: 0.4 },
   shares: { share: 1, count: 1, diff: 1 },
+  whole: { share: 1, count: 0.8, diff: 1 },
   spreads: { p95: 1, ratio: 1, percent: 1, median: 0.8, mean: 0.2, max: 0.3 },
   tail: { tail: 1, p95: 0.8, max: 0.8 },
   calendar: { max: 0.8, mean: 0.6, count: 0.6 },

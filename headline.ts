@@ -200,6 +200,8 @@ export function ownTitle(p: Copied, paper?: Paper): string {
     shares: () => [...(wordCount(all) > 1 ? [one && !says(one).test(all) ? `${cap(all)}, by ${one}` : "", cap(all), M] : []), `${cap(a!)} out of ${low(b!)}${each}`, `${cap(a!)} out of ${low(b!)}`],
     cloud: () => [`${cap(head(a!))} and ${name(head(b!))}${each}`, `${cap(head(a!))} and ${name(head(b!))}`],
     pairs: () => [`${M}${each}, ${both([a!, b!])}`, `${M}, ${both([a!, b!])}`, `${M}${each}`],
+    sides: () => tries.pairs(),
+    whole: () => [`${M}${each}`],
     lines: () => [x && !twice ? `${M} by ${x}` : "", `${M}, ${name(a!)} to ${name(p.across.at(-1)!.name)}`],
     dots: () => [p.rows.length === 2 ? `${M}, ${both(p.rows.map((r) => r.name))}` : "", `${M}${each}`],
   };

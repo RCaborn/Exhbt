@@ -19,7 +19,7 @@ import type { Table } from "./table";
 
 /* 1. What the model answers ------------------------------------------------------------------- */
 
-export const KINDS = ["dots", "pairs", "lines", "shares", "cloud", "dates", "none"] as const;
+export const KINDS = ["dots", "pairs", "sides", "whole", "lines", "shares", "cloud", "dates", "none"] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** Empty means none, as everywhere: "" for a string, [] for a list. Its own call: it is too many fields to ride with the draft (decision 0029). */
@@ -29,7 +29,7 @@ export const PlanSchema = z.object({
   kind: z.enum(KINDS),
   /** What the numbers are, with their unit: "Time above 60 °C, minutes". */
   measure: z.string(),
-  /** The names over the numbers. Lines: every point along the bottom. Pairs: the two names. Shares: the part and the whole. Cloud: the two measures. */
+  /** The names over the numbers. Lines: every point along the bottom. Pairs and sides: the two names. Whole: every part, in its own order. Shares: the part and the whole. Cloud: the two measures. */
   across: z.array(z.string()),
   /** For lines: what runs along the bottom, with its unit. */
   acrossName: z.string(),
@@ -38,7 +38,7 @@ export const PlanSchema = z.object({
   /** "mug" and "mugs". */
   rowIs: z.string(),
   rowsAre: z.string(),
-  /** The names of the one or two rows the finding is about; [] when it is about all of them. */
+  /** The names of the one or two rows the finding is about; [] when it is about all of them. For a whole, the names of the parts it is about. */
   strong: z.array(z.string()),
   limit: z.object({ value: z.string(), name: z.string(), /** On the scale of the values, or on the one along the bottom. */ on: z.string() }),
   title: z.string(),
@@ -116,6 +116,8 @@ export type Copied = {
   rowIs: string;
   rowsAre: string;
   strong: string[];
+  /** For a whole: the parts the finding is about, by their names in `across`. Never empty. */
+  lead?: string[];
   limit?: { v: number; text: string; name: string; on: "values" | "across"; /** The number is in the source, and nothing there names it as a limit in words code knows: it is drawn only where the second look bears it out. */ loose?: true };
   title: string;
   note?: { text: string; on: string; at?: string };

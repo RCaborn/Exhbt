@@ -4,7 +4,7 @@ import { z } from "zod/v4";
  * The graph engine's contract (DESIGN.md beside this file's folder explains the choices).
  *
  * Five things are defined here and nowhere else:
- *  1. the ten forms and what data each needs (FORMS, FORM_RULES);
+ *  1. the eleven forms and what data each needs (FORMS, FORM_RULES);
  *  2. the data card code writes for the model (Card), with its named facts;
  *  3. the model's answer (PickSchema) and the words that ask for it (PICK_RULES);
  *  4. what is stored with a project (RecipeSchema, PlotDataSchema) and its caps (PLOT_LIMITS);
@@ -41,7 +41,7 @@ import { z } from "zod/v4";
  * A graph read back out of a PDF is not a form: it is a table like any other, with
  * `from.kind = "pdf-figure"`, and it takes whichever form suits it.
  */
-export const FORMS = ["marks", "time", "cloud", "calendar", "shares", "spreads", "nothing", "tail", "dated", "few"] as const;
+export const FORMS = ["marks", "time", "cloud", "calendar", "shares", "whole", "spreads", "nothing", "tail", "dated", "few"] as const;
 export type Form = (typeof FORMS)[number];
 export const isForm = (v: unknown): v is Form => typeof v === "string" && (FORMS as readonly string[]).includes(v);
 
@@ -58,6 +58,7 @@ export const DRAWER_OF: Record<Form, Drawer | "strips-or-plane"> = {
   time: "run",
   calendar: "run",
   shares: "parts",
+  whole: "parts",
   spreads: "curves",
 };
 
@@ -107,6 +108,7 @@ export const FORM_RULES: Record<Form, FormRule> = {
   cloud: { x: { types: ["number"], min: 1, max: 1 }, y: { types: ["number"], min: 1, max: 1 }, byLevels: [1, 3], rows: [10, 6000], small: "marks" },
   calendar: { x: { types: ["date"], min: 1, max: 1 }, y: { types: ["number"], min: 1, max: 2 }, byLevels: [1, 2], rows: [14, 800], small: "dated" },
   shares: { x: { types: ["group", "order", "number"], min: 1, max: 1 }, y: { types: ["number", "group"], min: 1, max: 2 }, byLevels: [1, 2], rows: [2, 20000], small: "few" },
+  whole: { x: { types: ["group", "order"], min: 1, max: 1 }, y: { types: ["number"], min: 0, max: 1 }, byLevels: [1, 12], rows: [2, 20000], small: null },
   spreads: { x: { types: [], min: 0, max: 0 }, y: { types: ["number"], min: 1, max: 3 }, byLevels: [1, 3], rows: [80, 20000], small: "marks" },
   nothing: { x: { types: ["number"], min: 0, max: 1 }, y: { types: ["number"], min: 1, max: 1 }, byLevels: [1, 8], rows: [12, 6000], small: "marks" },
   tail: { x: { types: [], min: 0, max: 0 }, y: { types: ["number"], min: 1, max: 1 }, byLevels: [1, 2], rows: [50, 20000], small: "marks" },
@@ -520,11 +522,12 @@ export const RecipeSchema = z.object({
   form: z.enum(FORMS),
   /**
    * A table of a few rows, where each row is a thing of its own, or a wide one turned round. "names": a
-   * labelled dot a row. "pair": two dots a row, joined. "run": every point with the line through them,
-   * and with `by` a line for each thing. "points": the points, named. `form` stays the nearest of the ten,
+   * labelled dot a row. "pair": two dots a row, joined: one thing measured twice. "sides": two stems from
+   * nothing in each row, for two groups or two different things. "run": every point with the line through them,
+   * and with `by` a line for each thing. "points": the points, named. `form` stays the nearest of the eleven,
    * so a page that doesn't know this field still draws.
    */
-  small: z.enum(["names", "pair", "run", "points"]).optional(),
+  small: z.enum(["names", "pair", "sides", "run", "points"]).optional(),
   table: z.string(),
   x: z.string().optional(),
   y: z.array(z.string()),
@@ -543,6 +546,8 @@ export const RecipeSchema = z.object({
   strong: z.string().optional(),
   /** The one or two rows, lines or shares drawn strong, by name, when the finding is about two. Wins over `strong`. */
   strongs: z.array(z.string()).max(2).optional(),
+  /** For a whole: the parts of it the finding is about, levels of `x`. They stand first and dark, and what they come to together is the number printed large. */
+  lead: z.array(z.string()).max(8).optional(),
   /** The row, or the point on it, that the note stands by, in the grammar of Fact.where. Left out, the note belongs to the mark. */
   noteOn: z.string().optional(),
   /** The value axis runs the other way up because less is more: a star's magnitude, a finishing place. The axis says so. */
