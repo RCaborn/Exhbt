@@ -66,4 +66,5 @@ Newest last. Add a line here when you add a decision.
 - [0046](0046-graphs-from-the-persons-own-data.md): A graph is drawn from the person's own rows
 - [0047](0047-eight-themes.md): Eight new themes, behind a switch
 - [0048](0048-folder-in-exhbt-out.md): A folder of projects becomes drafts you check
+- [0051](0051-a-new-home.md): The new Home and public pages, behind a switch
 - [0054](0054-founders-try-it-first.md): An admin tries a new part first, in their own browser

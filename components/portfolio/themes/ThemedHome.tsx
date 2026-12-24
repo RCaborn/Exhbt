@@ -397,7 +397,8 @@ const wallNumber = (theme: PortfolioTheme, number: string | null, title: string)
   Math.max(1, ...[number ?? "", ...byFigures(title).flatMap((w) => (w.figure ? [w.text] : []))].map((n) => runs(idOf(theme), n, parseFloat(theme.type.tracking) || 0))).toFixed(2);
 
 /** The project's picture: its graph, its image or the steps of how it was done. */
-function Picture({ project: { figure, imageUrl }, theme }: { project: HomeProject; theme: PortfolioTheme }) {
+function Picture({ project: { figure, imageUrl, drawn }, theme }: { project: HomeProject; theme: PortfolioTheme }) {
+  if (drawn) return drawn;
   switch (figure.kind) {
     case "chart":
       return <ThemedChart data={figure.chart} theme={theme} />;

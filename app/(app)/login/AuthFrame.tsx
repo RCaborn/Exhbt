@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
+import { AuthFront } from "@/components/front/AuthFront";
 
 /**
  * The frame of the sign-up and log-in pages (decision 0033, Astryx's login-card shape): one heading, one line, the form,
@@ -9,8 +10,12 @@ import { Text } from "@astryxdesign/core/Text";
  *
  * The frame lies on the satin finish's hero ground (decision 0034), across the window: a little mint in white at the top,
  * plain white by the form's foot, read from the theme's token. Nothing on it is lighter than slate (4.71:1 at its deepest).
+ *
+ * With `front` the same form stands in the new frame instead (decision 0051), which has no line under its heading. Log in
+ * and Create an account pass it while the new Home is on for this browser (lib/home-here-server.ts).
  */
-export function AuthFrame({ title, lead, picture = true, children }: { title: string; lead?: ReactNode; picture?: boolean; children: ReactNode }) {
+export function AuthFrame({ title, lead, picture = true, front = false, children }: { title: string; lead?: ReactNode; picture?: boolean; front?: boolean; children: ReactNode }) {
+  if (front) return <AuthFront title={title}>{children}</AuthFront>;
   return (
     <div className="[background-image:var(--exhbt-finish-ground)]">
       <div className={`mx-auto grid max-w-[64rem] gap-16 px-4 pt-12 pb-20 sm:px-8 lg:pt-20 ${picture ? "lg:grid-cols-[minmax(0,26rem)_1fr]" : "lg:grid-cols-[minmax(0,26rem)]"}`}>
