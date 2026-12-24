@@ -1,4 +1,4 @@
-Status: being built, behind a switch that is off (`EXHBT_REFRESH`). The rules, what a page keeps and what the server says are in. What a person sees and presses comes next.
+Status: built, behind a switch that is off (`EXHBT_REFRESH`). An admin can try it at `/admin/try` (0054).
 Date: 24 Dec 2026
 Amends: 0047 (someone whose page is in an earlier look is offered a new one) and 0054 (one more part an admin can try first).
 
@@ -30,6 +30,24 @@ Someone whose page is in an earlier look, with a project on it, a new look in th
 The offer waits while the first steps, the note about the new names (0044) or "Your last changes were not saved" is showing, and while they try a look on (`offerNow`). It never shows in the visitor's view, on a job link's page or in the step builder.
 
 "New looks" in the Look menu is for everyone who has the switch on, whatever look they are in.
+
+## What it looks like
+
+**The offer** is one card under the bar, on the page's own ground, with small pictures of three looks from their plan. Its buttons are "Show me" and "Not now". The server draws it, so it is there before the editor is, and nothing moves when the editor arrives.
+
+**"Show me" opens their own page twice, with a line between the two copies.** What they have is on the left of the line and the new look is on the right. Both are drawn as a visitor would get them, and they scroll as one. The line starts in the middle. A finger, a mouse or the arrow keys move it, and a press on either name sends it to that side. The bar at the top says "Only you can see this yet", and the looks from their plan are along the foot with "Keep mine" and "Use Plate".
+
+- The copy on the right is the page as Use would save it, tiles and all (`wear` in `components/portfolio-editor/tiles/first.ts`).
+- Nothing in either copy can be pressed or reached with Tab. A screen reader reads the left one and never meets the other.
+- "Keep mine", the cross, Escape and the browser's Back all close it. The page stays as it is, and the offer counts as answered.
+- An upright drag on the line still scrolls the pages.
+- With less motion asked for, the line goes to where it is sent at once.
+
+**A message says what happened,** with Undo on it.
+
+**The Look menu has two lines.** "New looks" opens the same two copies. "Your page before 24 December" is there once a page has been refreshed, with "Go back to it". On a phone they are in the Look sheet, behind the three dots.
+
+All of it is in `components/portfolio-editor/refresh/`. A browser fetches it only for someone who has the switch on, and the two copies only when they are opened. If it can't be fetched, the editor is as it is with the switch off.
 
 ## What a page keeps
 
