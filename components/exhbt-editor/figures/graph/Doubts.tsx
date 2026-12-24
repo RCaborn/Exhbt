@@ -34,6 +34,8 @@ function find(box: HTMLElement, words: string): Found {
     r.setStart(a.node, a.i);
     r.setEnd(b.node, b.i + 1);
     found.in = true;
+    // A browser may give words in a closed panel a place on the page, though nobody can see them.
+    if (a.node.parentElement!.closest("details:not([open])")) continue;
     found.at.push(...[...r.getClientRects()].filter((q) => q.width > 1).map((q) => ({ x: q.left - o.left, y: q.bottom - o.top, w: q.width })));
   }
   return found;
