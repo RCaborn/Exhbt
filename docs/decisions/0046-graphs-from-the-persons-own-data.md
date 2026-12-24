@@ -56,8 +56,6 @@ A small table's graph prints the name of each row. That can be a person's name, 
 
 The page holds the drawing and no rows. The touch script fetches the file the first time a reader touches the graph, through the same signed link the project's other published files have. The link works for an hour. A link opened before the numbers were protected stops working when the file is deleted.
 
-A visitor's page doesn't fetch it yet. That takes two lines in `app/(portfolio)/p/[username]/[slug]/page.tsx`, which is guarded, so they wait for a founder's yes. Until then such a graph shows its plain chart there.
-
 ## Drawings aren't kept
 
 `components/graphs/drawn.ts` checks and draws a graph when a page asks for it. It keeps the result in memory while that server stays up, by recipe, rows and look.

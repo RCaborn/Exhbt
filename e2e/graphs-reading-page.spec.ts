@@ -136,4 +136,31 @@ test.describe("a graph from a person's own rows", () => {
     const ink = await page.locator(".graph").evaluate((e) => getComputedStyle(e).getPropertyValue("--g-ground").trim());
     expect(ink.toLowerCase()).toBe("#ffffff");
   });
+
+  test("a graph with too many rows for the page fetches them the first time it is touched", async ({ page, request }) => {
+    const r = await request.post("/dev/parity", { data: { username: "read-rows", slug: "cache", plan: "max", rowFiles: true, doc: project(sectionOf("06")) } });
+    expect(r.ok(), await r.text()).toBe(true);
+    const { id, url } = (await r.json()) as { id: string; url: string };
+    const kept = (await (await request.get(`/dev/parity?id=${id}`)).json()) as { published: ExhbtDoc };
+    expect(JSON.stringify(kept.published)).toContain('"file":"');
+
+    const files: string[] = [];
+    page.on("request", (q) => /\/api\/files\/|\/dev\/files\//.test(q.url()) && files.push(q.url()));
+    const html = await (await request.get(url)).text();
+    await page.goto(url);
+    await expect(main(page)).toBeVisible();
+    await main(page).scrollIntoViewIfNeeded();
+    await expect(page.locator(".graph [data-ready]")).toBeAttached();
+    expect(files).toEqual([]);
+    // None of the 4,986 readings is in what the page's scripts are sent. The development server also writes down what each part
+    // was made from ({"name":"Graph",…,"props":…}), which the finished site doesn't, so those lines are left out here.
+    const sent = html.replace(/"\]\)<\/script><script[^>]*>self\.__next_f\.push\(\[1,"/g, "").split("\\n").filter((l) => !/^\w*:?D?\{\\"name\\":/.test(l)).join("\n");
+    expect(sent).toContain("rowsUrl");
+    expect(sent.match(/.{0,200}\\"v\\":\[/)?.[0] ?? "").toBe("");
+
+    const box = (await main(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.6);
+    await expect(page.locator(".graph .gx-tip[data-on]")).toBeVisible();
+    expect(files).toHaveLength(1);
+  });
 });
