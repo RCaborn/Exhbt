@@ -203,7 +203,9 @@ test.describe("In the editor on the page", () => {
     expect(await turns(page)).toEqual(["", "", "The till broke", "", ""]);
     // The last box is still what was found, so the new end is a step of its own under it.
     await add("Add a box at the end").click();
+    await expect(field(page, `flow.${were.length + 1}.step`)).toBeFocused();
     await page.keyboard.type("Sales held steady");
+    await expect.poll(async () => (await steps()).at(-1)).toBe("Sales held steady");
     await expect.poll(async () => (await steps()).length).toBe(were.length + 2);
     await expect(add("Add a box at the end")).toHaveCount(0);
     await waitSaved(page, id);

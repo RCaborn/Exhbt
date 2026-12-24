@@ -14,7 +14,7 @@ test.use({ storageState: AS_IT_WAS });
 /*
  * Trying the themes first (decision 0054): an admin turns them on at /admin/try, in their own browser, while they
  * are off for everyone, and nobody else gets anything from the same cookie. The rule itself is e2e/try-first-rules.spec.ts.
- * /dev/admin stands in for the role, as in e2e/admin.spec.ts. The test server has no EXHBT_THEMES, so they are off.
+ * /dev/admin stands in for the role, as in e2e/admin.spec.ts. They are off here (as-it-was.ts).
  */
 
 const DAY = 24 * 60 * 60;

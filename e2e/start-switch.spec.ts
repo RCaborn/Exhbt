@@ -9,7 +9,7 @@ import { buildAhead, buildRoadmap, NO_ONES_ID, uniqueEmail, unlockProjects, wait
 /**
  * The switch for the start at /build (decision 0045): the rule as production runs it, then what each of its three
  * places changes, through /dev/start, a development-only cookie that stands in for EXHBT_START for one browser. The
- * test server runs without EXHBT_START, so a test that sets no cookie has the site as it is with the switch off.
+ * tests' server has it on, as the live site has, so a test of the switch off says so (as-it-was.ts).
  */
 
 /** Everything a page's answer says. Next sends a piece of its data in base64 when the piece ends inside a letter such as a curly quote. */
