@@ -154,19 +154,21 @@ export function whole(s: Scene, g: Graph) {
     // The number stands at the end of the bracket, or over its middle where the parts picked out aren't the first, and never nearer to the name than a word's space. Where a name is long, or stands far over the bracket, the names have lines of their own.
     const nameW = rows.map((q) => (q.nm.length ? Math.max(...q.nm.map((t) => wide(t, s.tag, "b"))) : -14)), over = (i: number, from: number) => { const { segs, text } = rows[i]!, l = segs.filter((q) => q.q.lead), t = wide(text, big, "f"), a = l[0]?.x0 ?? 0, b = l.at(-1)?.x1 ?? 0; return Math.max(from, Math.min(W - t, a > 1 ? (a + b - t) / 2 : b - t)); };
     const level = rows.every((q, i) => { const x = over(i, nameW[i]! + 14); return q.nm.length < 2 && x + wide(q.text, big, "f") <= W && x - over(i, 0) <= W * 0.36; }), at = rows.map((_, i) => over(i, level ? nameW[i]! + 14 : 0)), lh = z * 1.2;
-    rows.forEach(({ w, segs, text, nm }, i) => {
+    // What the dark part is stands on the first line that has the room: beside the number, or else under the part.
+    let untold = !!name; rows.forEach(({ w, segs, text, nm }, i) => {
       // In a tile each line has the same share of the height, and the names of the parts are left to the page.
       if (tile) y = (s.tall! / n) * (i + 0.5) - ((level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1) + 23 + thick / 2) / 2;
       // Beside the first number stands what it is a share of, on a line or two.
-      const of = S.plain && new Set(rows.map((q) => q.w.all)).size > 1 ? `of ${amountSaid(g, w.all)}` : "", tell = [of, i ? "" : name].filter(Boolean).join(", "), from = at[i]! + wide(text, big, "f") + (phone ? 7 : 10), right = W - from, l = words && tell ? wrap(tell, right, s.tag, "r", s.m) : [], one = l.length === 1 && wide(l[0]!, s.tag) <= right, two = l.length === 2 && (level || nameW[i]! + 10 <= from) && l.every((q) => wide(q, s.tag) <= right);
+      const of = S.plain && new Set(rows.map((q) => q.w.all)).size > 1 ? `of ${amountSaid(g, w.all)}` : "", tell = [of, untold ? name : ""].filter(Boolean).join(", "), from = at[i]! + wide(text, big, "f") + (phone ? 7 : 10), right = W - from, l = words && tell ? wrap(tell, right, s.tag, "r", s.m) : [], one = l.length === 1 && wide(l[0]!, s.tag) <= right, two = l.length === 2 && (level || nameW[i]! + 10 <= from) && l.every((q) => wide(q, s.tag) <= right);
       const base = Math.max(y + (level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1), two && !tile ? y + s.tag * (0.97 + LEAD) : 0), mid = base + (phone ? 21 : 23), h = thick; if (nm.length) s.write("marks", nm.map((text) => ({ text, weight: "b" as const })), 0, level ? base - s.tag * 0.97 : y);
       s.write("finding", [{ text, size: big, weight: "f" }], at[i]!, base - big * 0.97);
-      if (tell && words) {
+      let under = ""; if (tell && words) {
         const before = at[i]! - (level ? nameW[i]! + 14 : 0) - 10, lines = (q: string[]): Line[] => q.map((text) => ({ text, tone: "muted" }));
-        if (one || two) s.write("finding", lines(l), from, base - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD); else if (wide(tell, s.tag) <= before) s.write("finding", lines([tell]), at[i]! - 10, base - s.tag * 0.97, "end"); else s.said.push(`Dark is ${tell}`);
+        if (one || two) s.write("finding", lines(l), from, base - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD); else if (wide(tell, s.tag) <= before) s.write("finding", lines([tell]), at[i]! - 10, base - s.tag * 0.97, "end"); else { const l = segs.filter((q) => q.q.lead), room = (l.at(-1)?.x1 ?? 0) - (l[0]?.x0 ?? 0); if (untold && !first && !tile && l.length === 1 && wrap(l[0]!.q.name, room, z, "r", s.m).every((q) => wide(q, z) <= room)) under = l[0]!.q.name; }
+        if (one || two || wide(tell, s.tag) <= before || under || first && !tile) untold = false; if (untold && i === rows.length - 1) s.said.push(`Dark is ${name}`);
       }
       bracket(segs, mid, h); strip(w, segs, mid, h);
-      const foot = words && !tile ? named(s, segs, { top: mid + h / 2 + (phone ? 7 : 8), z, lh, right: W, between, ordered: S.ordered, own: first, most: g.brief ? 2 : Infinity, say: (q) => said(g, S, w, q.reduce((n, p) => n + p.a, 0)) }) : mid + h; y = foot + (phone ? 20 : 26);
+      const foot = words && !tile ? named(s, segs, { top: mid + h / 2 + (phone ? 7 : 8), z, lh, right: W, between, ordered: S.ordered, own: first, under, most: g.brief ? 2 : Infinity, say: (q) => said(g, S, w, q.reduce((n, p) => n + p.a, 0)) }) : mid + h; y = foot + (phone ? 20 : 26);
     }); s.h = tile ? s.tall! : y - (phone ? 14 : 18);
   } else {
     // Lines close together: the names in a column at the left, the numbers in one at the right. On a phone long names stand over their lines.
@@ -190,11 +192,11 @@ export function whole(s: Scene, g: Graph) {
 const r2 = (v: number): string => (Math.round(v * 100) / 100).toString();
 
 /** Each part's name and number under its own marks, on as few lines as they fit, and what is left as one: "4 more, 13%". No two of them touch. Returns where the lowest ends. */
-function named(s: Scene, segs: Seg[], o: { top: number; z: number; lh: number; right: number; between: number; ordered: boolean; /** The parts picked out are more than one, so each has its own number. */ own: boolean; /** The most of the others that are named. */ most: number; say: (q: Part[]) => string }): number {
+function named(s: Scene, segs: Seg[], o: { top: number; z: number; lh: number; right: number; between: number; ordered: boolean; /** The parts picked out are more than one, so each has its own number. */ own: boolean; /** The name to stand under the one picked out, whose number is over it. */ under: string; /** The most of the others that are named. */ most: number; say: (q: Part[]) => string }): number {
   const { z } = o, clear = s.phone ? 4.5 : 9, w = (t: string) => s.m(t, z, "r") + 1; let foot = o.top;
   const lay = (q: Part[], name: string, room: number, rows = 3): string[] | null => { const n = o.say(q), whole = name ? `${name}${/\d/.test(name) ? ":" : ""} ${n}` : n; if (w(whole) <= room) return [whole]; const l = name ? wrap(name, room, z, "r", s.m) : []; if ([...l, n].some((t) => w(t) > room)) return null; const end = /\d/.test(name) ? "" : `${l.at(-1) ?? ""} ${n}`.trim(), out = end && l.length > 1 && w(end) <= room ? [...l.slice(0, -1), end] : [...l, n]; return out.length <= rows ? out : null; };
   const put = (l: string[], x: number, anchor: "start" | "end", dark: boolean) => { s.write(dark ? "finding" : "marks", l.map((text) => ({ text, size: z, ...(dark ? {} : { tone: "muted" as const, tick: true }) })), x, o.top, anchor); foot = Math.max(foot, o.top + l.length * z * LEAD); };
-  const got = segs.map(({ q, x0, x1 }) => (q.lead && !o.own ? [] : lay([q], q.name, x1 - x0 + o.between - clear))), end = segs.length - 1;
+  const got = segs.map(({ q, x0, x1 }) => (q.lead && !o.own ? (o.under ? wrap(o.under, x1 - x0, z, "r", s.m) : []) : lay([q], q.name, x1 - x0 + o.between - clear))), end = segs.length - 1;
   // From the right: the parts whose names have no room under them, and with them as many more as it takes to say so.
   let from = segs.length; if (o.ordered) { while (from > 0 && !got[from - 1] && !segs[from - 1]!.q.lead) from--; } else { from = segs.findIndex((q, i) => !q.q.lead && !got[i]); if (from < 0) from = segs.length; }
   // The last of them may reach back over its neighbour's empty end sooner than take three lines.
