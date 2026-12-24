@@ -83,6 +83,8 @@ Once an account has written the copy, the copy says so. Another account signing 
 
 Safari can refuse to keep a file as a file, so its bytes are kept with its name. When a browser keeps neither, the start keeps no part of the answers either: a copy that has lost its file is worse than none. The screens say to leave the tab open, Google isn't offered because it leaves the page, and the first tab carries on by itself once the emailed link has been opened in another.
 
+A browser is asked twice, two seconds apart, before that is believed, and nothing is taken out as the page is left. Safari stops reading a file the moment its page begins to leave, and that was once taken for a browser that keeps nothing: 6 of 540 visits left at that moment lost every answer, and none of 540 since. A file that wasn't kept in time is named on the page, to be added again.
+
 ## The link and the account
 
 The server is asked about the likeliest links as the screen opens, and again as a person types. When it can't answer, they carry on and the claim decides. "Make it mine" pressed while it is still asking goes on as soon as it knows.

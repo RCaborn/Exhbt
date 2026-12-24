@@ -352,9 +352,14 @@ test.describe("job link pages", () => {
     await expect(page.getByTestId("upgrade-prompt")).toContainText("Links for each job come with Max.");
     await expect(page.getByRole("link", { name: /^Upgrade to Max/ })).toHaveAttribute("href", "/account/billing");
     await expect(page.getByRole("link", { name: "New job link" })).toHaveCount(0);
-    await page.goto("/job-links/new");
-    await expect(page.getByTestId("upgrade-prompt")).toContainText("Links for each job come with Max.");
-    await expect(page.getByLabel("Company", { exact: true })).toHaveCount(0);
+    // What the page the employer opens will print: the advert's own words on a page of tiles, our reason before them.
+    for (const [set, says] of [["tiles", "and the words in it that each one answers. You reorder them"], ["off", "each with a reason. You reorder them"]] as const) {
+      await page.request.get(`/dev/pages?set=${set}`, { maxRedirects: 0 });
+      await page.goto("/job-links/new");
+      await expect(page.getByTestId("upgrade-prompt")).toContainText("Links for each job come with Max.");
+      await expect(page.locator("main")).toContainText(`of your projects that fit it best, ${says}`);
+      await expect(page.getByLabel("Company", { exact: true })).toHaveCount(0);
+    }
   });
 
   test("a link that gives only a few lines asks for a paste; a readable one is shown to check", async ({ page }) => {

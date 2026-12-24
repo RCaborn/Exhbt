@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { cleanStart, newStart, startReducer, whoOf, type KeptStart, type StartAction } from "../lib/start/state";
 import { makeDocx, makePdf } from "./doc-fixtures";
-import { axe, connection, fits, go, heading, kept, open, openOn, PHONE, problem, ready, SIZES, switchOn, wall } from "./start";
+import { axe, connection, fits, go, heading, kept, KEY, open, openOn, PHONE, problem, ready, SIZES, switchOn, wall } from "./start";
 
 /**
  * Adding work on the start (decision 0045): files read on the device, the piece that hangs on their page, and every way
@@ -300,4 +300,27 @@ test("a file whose bytes this browser has lost says so after a refresh", async (
   await expect(row(page, "Gone.pdf")).toContainText("This browser no longer has this file. Remove it and add it again.");
   await open(page);
   await expect(row(page, "Gone.pdf")).toHaveAttribute("data-status", "bad");
+});
+
+test("a browser that holds no files says so and keeps no copy, but nothing is taken out as the page is left", async ({ page }) => {
+  await page.addInitScript((key) => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException("This browser holds nothing.", "InvalidStateError");
+    };
+    // Left the moment the page says so, which is before the copy goes.
+    new MutationObserver((_, seen) => {
+      if (!document.body?.textContent?.includes("won\u2019t hold your file")) return;
+      seen.disconnect();
+      dispatchEvent(new PageTransitionEvent("pagehide"));
+      document.documentElement.dataset.left = localStorage.getItem(key) ? "kept" : "gone";
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  }, KEY);
+  await openOn(page, atWork());
+  await pick(page, pdf("Waits.pdf"));
+  await expect(row(page, "Waits.pdf")).toHaveAttribute("data-status", "ready");
+  await expect(page.getByText("Keep this tab open. This browser won\u2019t hold your file while you\u2019re away.")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-left", "kept");
+  // The page stayed after all. At the next change the copy goes, or another tab would open on answers without their file.
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect.poll(() => kept(page)).toBeNull();
 });

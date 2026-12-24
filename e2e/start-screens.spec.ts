@@ -50,7 +50,7 @@ const axe = async (page: Page, what: string) => {
   expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`), what).toEqual([]);
 };
 /** The kept copy's own words, once it has been written. */
-const kept = async (page: Page) => (await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), KEY)) as { state: { name: string; step: string } } | null;
+const kept = async (page: Page) => (await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), KEY)) as { state: { name: string; step: string; study: { subject: string } } } | null;
 
 for (const [on, viewport] of [["a phone", PHONE], ["a laptop", LAPTOP]] as const) {
   test.describe(`on ${on}`, () => {
@@ -190,11 +190,33 @@ test.describe("moving about", () => {
     // After a refresh the entries before this one are still ours.
     await page.getByRole("button", { name: "Back" }).click();
     await expect(heading(page, "Where are you heading?")).toBeVisible();
+    await expect.poll(async () => (await kept(page))?.state.step).toBe("heading");
     // A step that can't be stood on yet is not drawn, whatever the address says. It is put right while the page still loads,
     // which Safari's `goto` takes for another page, so this waits for the page itself.
     await Promise.all([page.waitForEvent("load"), page.evaluate(() => location.assign("/build?step=link"))]);
     await expect(page).toHaveURL(/step=heading$/);
     await expect(heading(page, "Where are you heading?")).toBeVisible();
+  });
+
+  test("a browser that says once that it holds no files is asked again, and the answers stay", async ({ page }) => {
+    await page.addInitScript(() => {
+      const ask = IDBFactory.prototype.open;
+      let asked = 0;
+      IDBFactory.prototype.open = function (...a: Parameters<typeof ask>) {
+        // While the page opens it takes out what an older visit left, which isn't the question.
+        if (!document.querySelector(".start[data-ready]")) return ask.apply(this, a);
+        document.documentElement.dataset.asked = String(++asked);
+        // The first time it is asked: to put a byte there, and to take it out.
+        if (asked <= 2) throw new DOMException("The page is being left.", "InvalidStateError");
+        return ask.apply(this, a);
+      };
+    });
+    await toStudying(page);
+    await page.locator("#start-subject").fill("Physics");
+    // Asked again: to put it, to read it and to take it out.
+    await expect(page.locator("html")).toHaveAttribute("data-asked", "5");
+    await page.locator("#start-subject").fill("Physics and Astronomy");
+    await expect.poll(async () => (await kept(page))?.state.study.subject).toBe("Physics and Astronomy");
   });
 
   test("Back on a page opened on a later question goes to the question before it, not off the site", async ({ page }) => {
