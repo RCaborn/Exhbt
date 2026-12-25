@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { getResolvedPDFJS } from "unpdf";
 import { drawnOf, numberOf, outOfText, readPages } from "../lib/graphs/pdf-tables";
-import { readFile } from "../lib/graphs/read";
+import { headed, htmlTables, readFile } from "../lib/graphs/read";
 import { is } from "./graphs";
 import { PDFS } from "./fixtures/graphs/cases/where";
 
@@ -55,7 +55,7 @@ test("pdf-tables", async () => {
     STEP = 5.56;
   /**
    * A page from its picture. Two spaces or more part two pieces of text, and a piece stands where it stands in the picture. A line that starts with
-   * "^" is set close under the one before, as the next line of the same cell is. A run of "=" is a ruled line, and "\u00a6" a wall between two cells.
+   * "^" is set close under the one before, as the next line of the same cell is, and one that starts with "~" half a line under it. A run of "=" is a ruled line, and "\u00a6" a wall between two cells.
    */
   function page(text: string): { items: unknown[]; list: { fnArray: number[]; argsArray: unknown[] } } {
     const items: unknown[] = [],
@@ -69,8 +69,8 @@ test("pdf-tables", async () => {
         }
         continue;
       }
-      y -= raw.startsWith("^") ? 11.5 : 17;
-      const l = raw.replace(/^\^|\u00a6/g, " ");
+      y -= raw.startsWith("~") ? 6 : raw.startsWith("^") ? 11.5 : 17;
+      const l = raw.replace(/^[\^~]|\u00a6/g, " ");
       for (const m of raw.matchAll(/\u00a6/g)) {
         list.fnArray.push(ops.constructPath!);
         list.argsArray.push([
@@ -1010,5 +1010,560 @@ Oil        (£2,700)     9.0%       0,4`,
       const s = await run();
       is(`a crowded page: ${what}`, s < 5, `${s.toFixed(1)} s`);
     }
+  }
+  /* ---------------- what a second reader found, in files of their own ---------------- */
+
+  /* Numbers that are headings: over words, inside a bracket, and under a heading's first line. */
+  await gives(
+    "heading numbers: years over halves",
+    "Region|Shop|2023 / H1|2023 / H2|2024 / H1|2024 / H2\nNorth|Leeds|204|356|298|467\nNorth|York|842|901|866|954\nSouth|Bath|713|768|702|741",
+    `
+Region    Shop        2023                2024
+                   H1       H2         H1       H2
+North     Leeds    204      356        298      467
+North     York     842      901        866      954
+South     Bath     713      768        702      741`,
+  );
+  await gives(
+    "heading numbers: temperatures over what was measured",
+    "Metal|25 \u00b0C / Rate|25 \u00b0C / Fit|35 \u00b0C / Rate|35 \u00b0C / Fit\nIron|0.21|0.98|0.40|0.97\nZinc|0.15|0.99|0.31|0.99",
+    `
+Metal        25 \u00b0C                 35 \u00b0C
+           Rate       Fit        Rate       Fit
+Iron       0.21       0.98       0.40       0.97
+Zinc       0.15       0.99       0.31       0.99`,
+  );
+  await gives(
+    "heading numbers: doses over before and after",
+    "Rat|10 mg / Before|10 mg / After|20 mg / Before|20 mg / After\nA|41|38|44|29\nB|39|37|42|30\nC|45|40|41|27",
+    `
+Rat          10 mg                  20 mg
+         Before     After       Before     After
+A        41         38          44         29
+B        39         37          42         30
+C        45         40          41         27`,
+  );
+  await gives(
+    "heading numbers: how many were asked, its bracket closed on the next line",
+    "Answer|Women (n = 212)|Men (n = 143)\nYes|61|48\nNo|30|41\nUnsure|9|11",
+    `
+Answer      Women (n     Men (n
+^           = 212)       = 143)
+Yes         61           48
+No          30           41
+Unsure      9            11`,
+  );
+  await gives(
+    "heading numbers: only the number on the next line",
+    "Answer|Women (n = 212)|Men (n = 143)\nYes|61|48\nNo|30|41\nUnsure|9|11",
+    `
+Answer      Women (n =     Men (n =
+^            212)          143)
+Yes         61             48
+No          30             41
+Unsure      9              11`,
+  );
+  await gives(
+    "heading numbers: the years of a plan, over the ruled line",
+    "|Year 0|Year 1|Year 2\nSales|0|420|610\nCosts|850|310|355\nLeft|12|110|255",
+    `
+           Year      Year      Year
+^          0         1         2
+=====================================
+Sales      0         420       610
+Costs      850       310       355
+Left       12        110       255`,
+  );
+  await gives(
+    "heading numbers: weeks, over the ruled line",
+    "Plant|Week 2|Week 4|Week 6\nCress|14|31|48\nPea|9|22|40\nBean|11|27|39",
+    `
+Plant      Week      Week      Week
+^          2         4         6
+=====================================
+Cress      14        31        48
+Pea        9         22        40
+Bean       11        27        39`,
+  );
+  await gives(
+    "heading numbers: columns numbered (1), (2), (3) under one heading",
+    "|Weekly rent / (1)|Weekly rent / (2)|Weekly rent / (3)\nDistance|-4.21|-3.87|-3.90\nHousemates|-2.40|-2.15|-2.09\nConstant|142.6|151.3|149.0",
+    `
+                     Weekly rent
+              (1)        (2)        (3)
+Distance      -4.21      -3.87      -3.90
+Housemates    -2.40      -2.15      -2.09
+Constant      142.6      151.3      149.0`,
+  );
+  await gives(
+    "heading numbers, near miss: a first row with a name of its own",
+    "|Boys|Girls\nAsked|12|14\nReplied|9|13\nLate|2|1",
+    `
+           Boys      Girls
+Asked      12        14
+===========================
+Replied    9         13
+Late       2         1`,
+  );
+  await gives(
+    "heading numbers, near miss: a ruled line under every row",
+    "Boys|Girls\n12|14\n9|13\n7|8",
+    `
+Boys      Girls
+^12        14
+====================
+9         13
+====================
+7         8
+====================`,
+  );
+  await gives(
+    "heading numbers, near miss: brackets that close where they open",
+    "Group|Cases (n)|Share (%)\nA|12 (3)|40 (5)\nB|14 (4)|46 (6)\nC|4 (1)|14 (2)",
+    `
+Group      Cases (n)     Share (%)
+A          12 (3)        40 (5)
+B          14 (4)        46 (6)
+C          4 (1)         14 (2)`,
+  );
+  await gives(
+    "heading numbers, near miss: words that wrap under a first row of numbers",
+    "Site|Fish|Weather|Seen by\nWeir|14|Dry and bright|Two of us\nFord|3|Rain|One of us\nLock|21|Dry|Two of us",
+    `
+Site      Fish      Weather        Seen by
+Weir      14        Dry and        Two of
+^                    bright         us
+Ford      3         Rain           One of us
+Lock      21        Dry            Two of us`,
+  );
+  await gives(
+    "heading numbers, near miss: money lost, in brackets, is no column's number",
+    "Shop|June|July|August\nLeeds|(1)|(3)|(2)\nHull|4|6|1\nYork|2|(5)|7",
+    `
+Shop       June      July      August
+Leeds      (1)       (3)       (2)
+Hull       4         6         1
+York       2         (5)       7`,
+  );
+
+  /* Money going out, in brackets: a row of its own, unlike a spread under its number. */
+  for (const [rule, a, b, c] of [
+    ["money out", "Sales       120       135", "Costs       (80)      (92)", "Profit      40        43"],
+    ["money out, beside money in", "Opening     10        (4)", "Out         (69)      (70)", "Closing     (4)       6"],
+    ["money out, two rows of it", "Sales       120       135", "Wages       (50)      (61)", "Rent        (30)      (31)"],
+    [
+      "money out, with its sign",
+      "Grant       \u00a34,000    \u00a34,500",
+      "Travel      (\u00a3310)    (\u00a3295)",
+      "Left        \u00a33,690    \u00a34,205",
+    ],
+  ] as const) {
+    const cells = (l: string) =>
+      l
+        .trim()
+        .split(/\s{2,}/)
+        .join("|");
+    await gives(rule, `|2024|2025\n${cells(a)}\n${cells(b)}\n${cells(c)}`, `\n            2024      2025\n${a}\n${b}\n${c}`);
+  }
+  await gives(
+    "money out, near miss: a spread under its number, beside the rest of the name",
+    "|Model 1|Model 2\nDistance from campus (km)|-4.21 (0.62)|-3.87 (0.70)\nHousemates|-2.40 (0.31)|-2.15 (0.33)\nIncome|0.12 (0.04)|0.10 (0.05)",
+    `
+                 Model 1      Model 2
+Distance from    -4.21        -3.87
+^campus (km)      (0.62)       (0.70)
+Housemates       -2.40        -2.15
+^                 (0.31)       (0.33)
+Income           0.12         0.10
+^                 (0.04)       (0.05)`,
+  );
+  await gives(
+    "money out, near miss: how many answered, under each share",
+    "Answer|Women|Men\nYes|61% (129)|48% (69)\nNo|30% (64)|41% (59)",
+    `
+Answer     Women       Men
+Yes        61%         48%
+^           (129)       (69)
+No         30%         41%
+^           (64)        (59)`,
+  );
+
+  /* Cells set level with the middle of their row. */
+  await gives(
+    "middles: a name of two lines round its numbers",
+    "Statement|Agree|Disagree\nI know who to ask when I am stuck|33|12\nMy work is hard|21|30\nI feel at home|40|9",
+    `
+Statement              Agree     Disagree
+I know who to ask
+~                       33        12
+~when I am stuck
+My work is hard        21        30
+I feel at home         40        9`,
+  );
+  await gives(
+    "middles: words of two lines in the last column",
+    "Theme|Said by|Example\nMoney|11|Rent took all that I had\nFamily|6|Mum rang every Sunday\nHome|9|I ate alone most nights",
+    `
+Theme       Said by     Example
+                        Rent took all
+~Money       11
+~                        that I had
+                        Mum rang every
+~Family      6
+~                        Sunday
+                        I ate alone
+~Home        9
+~                        most nights`,
+  );
+  await gives(
+    "middles: shares under their counts in some of the cells",
+    "Lunch|Never|Often|Always\nSoup|21 (18%)|52 (43%)|6 (5%)\nRoll|33 (28%)|49 (41%)|7 (6%)\nSalad|9 (8%)|31 (26%)|13 (11%)",
+    `
+Lunch      Never         Often     Always
+                         52
+~Soup       21 (18%)                6 (5%)
+~                        (43%)
+                         49
+~Roll       33 (28%)                7 (6%)
+~                        (41%)
+                         31
+~Salad      9 (8%)                  13 (11%)
+~                        (26%)`,
+  );
+  await gives(
+    "middles, near miss: rows set close are rows all the same",
+    "Site|Fish|Depth\nWeir|14|1.9\nFord|3|0.8\nLock|21|2.2",
+    `
+Site       Fish      Depth
+^Weir      14        1.9
+^Ford      3         0.8
+^Lock      21        2.2`,
+  );
+  await gives(
+    "middles, near miss: the name of a group just over its first row",
+    "Site|Fish|Depth\nUpstream||\nWeir|14|1.9\nFord|3|0.8\nDownstream||\nLock|21|2.2\nMouth|30|4.1",
+    `
+Site       Fish      Depth
+Upstream
+Weir       14        1.9
+Ford       3         0.8
+Downstream
+Lock       21        2.2
+Mouth      30        4.1`,
+  );
+
+  /* Lines numbered down the side, matrices, and tables with nothing over them. */
+  await gives(
+    "not a table: verse with its lines numbered",
+    "",
+    `
+The river took the bridge that year          1
+and no one built another there               2
+by boat or on the coldest days               3
+on foot with sacking round our shoes         4`,
+  );
+  await gives(
+    "not a table: verse numbered in fives",
+    "",
+    `
+The river took the bridge that year          5
+and no one built another there               10
+by boat or on the coldest days               15`,
+  );
+  await gives(
+    "not a table: a matrix in an equation",
+    "",
+    `
+      1      4      7
+A =   2      5      8
+      3      6      9`,
+  );
+  await gives(
+    "numbered lines, near miss: counts that only happen to rise",
+    "Site|Fish\nWeir|1\nFord|2\nLock|3",
+    `
+Site       Fish
+Weir       1
+Ford       2
+Lock       3`,
+  );
+
+  /* The first column's name on a line of its own, over the ruled line. */
+  await gives(
+    "the first column's name under the others",
+    "city|rides|minutes\nLeeds|412|18.2\nHull|288|16.7\nYork|530|21.4",
+    `
+           rides     minutes
+city
+===============================
+Leeds      412       18.2
+Hull       288       16.7
+York       530       21.4`,
+  );
+  await gives(
+    "the first column's name, near miss: the name of a group under the ruled line",
+    "|rides|minutes\nNorth||\nLeeds|412|18.2\nHull|288|16.7\nYork|530|21.4",
+    `
+           rides     minutes
+===============================
+North
+Leeds      412       18.2
+Hull       288       16.7
+York       530       21.4`,
+  );
+
+  /* "Continued on next page" under a table, and "(continued)" over the rest of it. */
+  {
+    const top = "Table 1: Scores\nCode       Before     After",
+      a = "P1         41         55\nP2         38         61",
+      b = "P3         50         58\nP4         47         49",
+      both = "Table 1: Scores\nCode|Before|After\nP1|41|55\nP2|38|61\nP3|50|58\nP4|47|49";
+    await gives(
+      "goes on: said under it and over it",
+      both,
+      `${top}\n${a}\nContinued on next page`,
+      `Table 1 (continued)\nCode       Before     After\n${b}`,
+    );
+    await gives(
+      "goes on: said under it in brackets",
+      both,
+      `${top}\n${a}\n(continued overleaf)`.replace("overleaf", "on the next page"),
+      `Code       Before     After\n${b}`,
+    );
+    await gives(
+      "goes on, near miss: words under it that begin the same way",
+      "Table 1: Scores\nCode|Before|After\nP1|41|55\nP2|38|61\n--\nCode|Before|After\nP3|50|58\nP4|47|49",
+      `${top}\n${a}\n\nContinued practice at home made the most of the change we saw in June and July.`,
+      `Code       Before     After\n${b}`,
+    );
+  }
+
+  /* Pieces of text set small, raised, or spread to both edges of a cell. */
+  type Bit = [s: string, x: number, y: number, fs?: number, w?: number];
+  const bits = async (l: Bit[], info: { Creator?: string } = {}) =>
+    (
+      await readPages(
+        {
+          numPages: 1,
+          getMetadata: async () => ({ info }),
+          getPage: async () => ({
+            getTextContent: async () => ({
+              items: l.map(([str, x, y, fs = 10, w], k) => ({
+                str,
+                transform: [fs, 0, 0, fs, x, y],
+                width: w ?? ([...str].reduce((q, ch) => q + WIDE(ch), 0) / 1000) * fs,
+                hasEOL: Math.abs((l[k + 1]?.[2] ?? 0) - y) > 6,
+                fontName: "f1",
+              })),
+            }),
+            getOperatorList: async () => ({ fnArray: [], argsArray: [] }),
+          }),
+        },
+        ops,
+        "a.pdf",
+      )
+    ).tables
+      .map((t) => show(t.raw))
+      .join("\n--\n");
+  const BODY: Bit[] = [
+    ["Weir", 50, 680],
+    ["14", 150, 680],
+    ["1.9", 250, 680],
+    ["Ford", 50, 663],
+    ["3", 150, 663],
+    ["0.8", 250, 663],
+  ];
+  const over2 = async (rule: string, head: string, ...l: Bit[]) => {
+    const got = await bits([["Site", 50, 700], ...l, ["Depth", 250, 700], ...BODY]);
+    is(rule, got === `Site|${head}|Depth\nWeir|14|1.9\nFord|3|0.8`, got);
+  };
+  await over2("raised: a ring after its number", "At 25\u00b0C", ["At 25", 150, 700, 10, 25], ["\u25e6", 175, 704, 7, 4], ["C", 179, 700]);
+  await over2(
+    "raised: a ring after a space, touching the letter",
+    "At 25 \u00b0C",
+    ["At 25", 150, 700, 10, 25],
+    ["\u25e6", 179, 704, 7, 4],
+    ["C", 183, 700],
+  );
+  await over2(
+    "raised: a power hardly smaller than its word",
+    "Area (m\u00b2)",
+    ["Area (m", 150, 700, 10, 34],
+    ["2", 184, 704.4, 8.9, 5],
+    [")", 189, 700],
+  );
+  await over2(
+    "raised: a charge after a lowered number",
+    "SO4\u00b2\u207b",
+    ["SO", 150, 700, 10, 14],
+    ["4", 164, 698.5, 7, 4],
+    ["2\u2212", 168, 704, 7, 8],
+  );
+  await over2("raised: stars drawn as signs of a sum", "Fish**", ["Fish", 150, 700, 10, 20], ["\u2217\u2217", 170, 704, 7, 8]);
+  await over2("raised: an isotope's number before its letter", "\u00b9\u2074C (Bq)", ["14", 150, 704, 9, 9], ["C (Bq)", 159, 700, 10, 32]);
+  await over2("raised: an isotope's number, hardly smaller", "\u00b9\u00b3\u00b9I dose", ["131", 150, 704.5, 9.7, 16], ["I dose", 166, 700, 10, 30]);
+  await over2("raised, near miss: a number before a word that is no element", "14 Cats", ["14", 150, 700, 10, 11], ["Cats", 165, 700]);
+  await over2("raised, near miss: a note's number after a number", "In 2024", ["In 2024", 150, 700, 10, 34], ["1", 184, 704, 7, 4]);
+  await over2("raised, near miss: a number of full size on the same line", "Lake 2", ["Lake", 150, 700, 10, 22], ["2", 175, 700]);
+  {
+    const row = (y: number, name: Bit[], a: string, b: string): Bit[] => [...name, [a, 250, y], [b, 320, y]],
+      head: Bit[] = [
+        ["Check", 50, 700],
+        ["May", 250, 700],
+        ["June", 320, 700],
+      ];
+    // Two lines filled to the same edge, at 170, and each goes on under itself.
+    const spread = [
+      ...head,
+      ...row(
+        683,
+        [
+          ["Falls", 50, 683, 10, 24],
+          ["risk", 98, 683, 10, 18],
+          ["scored", 140, 683, 10, 30],
+        ],
+        "13",
+        "20",
+      ),
+      ["within six hours", 50, 671, 10, 72] as Bit,
+      ...row(
+        654,
+        [
+          ["Blood pressure", 50, 654, 10, 70],
+          ["read", 150, 654, 10, 20],
+        ],
+        "8",
+        "17",
+      ),
+      ["taken twice", 50, 642, 10, 52] as Bit,
+      ...row(625, [["Bell in reach", 50, 625, 10, 58]], "18", "22"),
+    ];
+    const got = await bits(spread);
+    is(
+      "spread: names set to both edges are one cell each",
+      got === "Check|May|June\nFalls risk scored within six hours|13|20\nBlood pressure read taken twice|8|17\nBell in reach|18|22",
+      got,
+    );
+    const apart = await bits([
+      ["Region", 50, 700],
+      ["Shop", 130, 700],
+      ["May", 250, 700],
+      ...row(
+        683,
+        [
+          ["North", 50, 683, 10, 28],
+          ["Leeds", 130, 683, 10, 28],
+        ],
+        "13",
+        "",
+      ).slice(0, 3),
+      ...row(
+        666,
+        [
+          ["North", 50, 666, 10, 28],
+          ["York", 130, 666, 10, 24],
+        ],
+        "8",
+        "",
+      ).slice(0, 3),
+      ...row(
+        649,
+        [
+          ["South", 50, 649, 10, 28],
+          ["Bath", 130, 649, 10, 22],
+        ],
+        "18",
+        "",
+      ).slice(0, 3),
+    ]);
+    is("spread, near miss: two columns of names stay two", apart === "Region|Shop|May\nNorth|Leeds|13\nNorth|York|8\nSouth|Bath|18", apart);
+  }
+  {
+    const cut = (a: string, b: string, more: Bit[] = []): Bit[] => [
+      ...more,
+      ["Check", 50, 700],
+      ["May", 200, 700],
+      ["June", 260, 700],
+      [a, 50, 683],
+      ["13", 200, 683],
+      ["20", 260, 683],
+      [b, 50, 671],
+      ["Bell", 50, 654],
+      ["8", 200, 654],
+      ["17", 260, 654],
+    ];
+    const first = async (l: Bit[], info?: { Creator?: string }) => (await bits(l, info)).split("\n")[1]!.split("|")[0]!,
+      TEX = { Creator: "TeX" };
+    const list: [string, string, string][] = [
+      ["Risk com-", "pleted", "Risk completed"],
+      ["Form docu-", "mented", "Form documented"],
+      ["Low self-", "esteem", "Low self-esteem"],
+      ["Any part-", "time work", "Any part-time work"],
+    ];
+    for (const [a, b, want] of list) {
+      const got = await first(cut(a, b), TEX);
+      is(`cut words, from TeX: ${want}`, got === want, got);
+    }
+    const plain = await first(cut("A nurse-", "led clinic"));
+    is("cut words, near miss: another program's hyphen is the writer's own", plain === "A nurse-led clinic", plain);
+    const seen = await first(cut("Risk com-", "pleted", [["Each form was completed by the ward.", 50, 760]]));
+    is("cut words: the whole word stands elsewhere", seen === "Risk completed", seen);
+  }
+  {
+    const sheet = (notes: string[]): Bit[] => [
+      ["Site", 50, 700],
+      ["Lead (mg)", 110, 700, 10, 48],
+      ["Notes", 171, 700],
+      ...notes.flatMap((t, k): Bit[] => [
+        ["Weir", 50, 685 - k * 15],
+        [`${k + 4}.1 ${t}`, 155, 685 - k * 15],
+      ]),
+    ];
+    const got = await bits(sheet(["clear", "low water", "after rain", "clear"]));
+    is(
+      "a printed sheet: a number against the words of the next cell",
+      got === "Site|Lead (mg)|Notes\nWeir|4.1|clear\nWeir|5.1|low water\nWeir|6.1|after rain\nWeir|7.1|clear",
+      got,
+    );
+    const unit = await bits(sheet(["mg", "mg", "mg", "mg"]));
+    is("a printed sheet, near miss: a unit after its number", !/\|4\.1\|mg/.test(unit), unit);
+  }
+
+  /* A Word file's cells: powers, lowered figures, words half in bold, and headings over two rows. */
+  {
+    const cell = (s: string) => htmlTables(`<table><tr><td><p>${s}</p></td></tr><tr><td>x</td></tr></table>`)[0]![0]![0]!;
+    for (const [html, want] of [
+      ["Volume (cm<sup>3</sup>)", "Volume (cm\u00b3)"],
+      ["Rate (s<sup>\u22121</sup>)", "Rate (s\u207b\u00b9)"],
+      ["MnO<sub>2</sub>", "MnO2"],
+      ["<strong>To</strong>tal", "Total"],
+      ["0.42<sup>**</sup>", "0.42**"],
+      ["1,204<sup>1</sup>", "1,204"],
+      ["<p>May</p><p>June</p>", "May June"],
+      ["a<br />b", "a b"],
+    ] as const)
+      is(`word cell: ${want}`, cell(html) === want, cell(html));
+    const grid = [
+        ["Metal", "25 \u00b0C", "", "35 \u00b0C"],
+        ["", "Rate", "Fit", "Rate", "Fit"],
+        ["Iron", "0.21", "0.98", "0.40", "0.97"],
+        ["Zinc", "0.15", "0.99", "0.31", "0.99"],
+        ["Tin", "0.11", "0.97", "0.22", "0.98"],
+      ],
+      merged = (r: number, c: number) => (r ? undefined : c === 1 || c === 2 ? "25 \u00b0C" : c === 3 || c === 4 ? "35 \u00b0C" : undefined);
+    const w = headed(grid, { kind: "doc-table", file: "a.docx" }, { merged })[0]!;
+    is(
+      "word: headings over two rows, the last of them too",
+      w.head.join("|") === "Metal|25 \u00b0C / Rate|25 \u00b0C / Fit|35 \u00b0C / Rate|35 \u00b0C / Fit" && w.rows.length === 3,
+      w.head.join("|"),
+    );
+    const title = headed(
+      [["Fish in June"], ["Site", "Fish"], ["Weir", "14"], ["Ford", "3"]],
+      { kind: "doc-table", file: "a.docx" },
+      {
+        merged: (r) => (r ? undefined : "Fish in June"),
+      },
+    )[0]!;
+    is("word, near miss: a title across the whole table is no heading", title.head.join("|") === "Site|Fish", title.head.join("|"));
   }
 });

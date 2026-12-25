@@ -1,5 +1,5 @@
 import { bookOf, meaningOf } from "../book";
-import { personLike } from "../gone";
+import { personLike } from "../person";
 import { plainName, unitFactor } from "../num";
 import type { Col } from "../table";
 import type { Copied, Material, Paper, Table } from "./types";
@@ -300,9 +300,9 @@ export function behindThem(p: Copied, m: Material, paper: Paper): People | null 
       for (const y of Y)
         for (const C of S)
           for (const R of rows[0] ? S.filter((q) => q !== C) : [null])
-            for (const of of P?.many ? (["average", "median"] as const) : (["average"] as const)) {
+            for (const own of P?.many ? (["average", "median"] as const) : (["average"] as const)) {
               if (C.levels.length !== B.length || (R && R.levels.length !== A.length)) continue;
-              const g = gather(t, P?.many ? P.c : null, y, C, R, of);
+              const g = gather(t, P?.many ? P.c : null, y, C, R, own);
               // Timed in milliseconds and written up in seconds: the people go by the write-up's unit.
               const by1 = y.unit && p.unit ? (unitFactor(y.unit, p.unit) ?? 1) : 1;
               if (by1 !== 1) g.ones.forEach((o) => (o.v *= by1));
@@ -320,7 +320,7 @@ export function behindThem(p: Copied, m: Material, paper: Paper): People | null 
                   bys: R ? [...A] : [],
                   ...(at0 && B === across ? { xs: at0 } : {}),
                   same,
-                  ...(P?.many ? { of } : {}),
+                  ...(P?.many ? { of: own } : {}),
                   mid,
                   y,
                   who: whoOf(t, P?.c, "", paper.text),

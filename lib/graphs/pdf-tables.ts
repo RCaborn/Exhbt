@@ -1,5 +1,6 @@
 import type { Grid, Merge, RawTable } from "./read";
 import { squash } from "./num";
+import { RING, raised } from "./raised";
 import { isLost, isNumberish, lineOver } from "./text-tables";
 
 /**
@@ -37,7 +38,7 @@ type Page = {
   getTextContent(): Promise<{ items: unknown[] }>;
   getOperatorList(): Promise<{ fnArray: ArrayLike<number>; argsArray: ArrayLike<unknown> }>;
 };
-export type Pdf = { numPages: number; getPage(n: number): Promise<unknown> };
+export type Pdf = { numPages: number; getPage(n: number): Promise<unknown>; getMetadata?(): Promise<unknown> };
 type Ops = Record<string, number>;
 
 /** One table with its headings on top, before it is known which of the engine's shapes it takes. */
@@ -122,7 +123,10 @@ export function wordsOf(items: readonly unknown[]): Word[][] {
       uy = [0, 1, 0, -1][way]!,
       x = e * ux + f * uy,
       y = e * uy - f * ux,
-      s = it.str.replace(/[\u00a0\u2000-\u200a\u202f]/g, " ").replace(/\u00ad(?=\S)|[\u200b\ufeff]/g, ""),
+      s = it.str
+        .replace(/[\u00a0\u2000-\u200a\u202f]/g, " ")
+        .replace(/\u2217/g, "*")
+        .replace(/\u00ad(?=\S)|[\u200b\ufeff]/g, ""),
       whole = [...s].reduce((q, ch) => q + wide(ch), 0) || 1,
       w = it.width ?? 0;
     const mono = even.has(it.fontName ?? "");
@@ -144,18 +148,9 @@ export function wordsOf(items: readonly unknown[]): Word[][] {
   return out;
 }
 
-const HIGH: Record<string, string> = { "-": "\u207b", "\u2212": "\u207b", "\u2013": "\u207b", "+": "\u207a" };
-"0123456789".split("").forEach((d, i) => (HIGH[d] = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079"[i]!));
-/** A small raised piece after a word: a power, a star, or the letter of a note under the table. Null when it is a note's number, which would read as a digit more. */
-function raised(base: string, s: string): string | null {
-  if (/^[*\u2020\u2021\u00a7]+$/.test(s)) return s;
-  if (/^[-+\u2212\u2013]?\d*$/.test(s)) {
-    if (/\d$/.test(base) && !/(?:^|[^\d.])10$/.test(base)) return null;
-    return [...s].map((c) => HIGH[c] ?? c).join("");
-  }
-  if (/^(?:st|nd|rd|th|TM|\u00ae|\u2122|o|\u00b0)$/.test(s)) return s === "o" ? "\u00b0" : s;
-  return /[\d)]$/.test(base) ? ` ${s}` : s.length > 2 ? ` ${s}` : /^[a-z]$/i.test(s) ? ` ${s}` : s;
-}
+/** The elements whose isotopes are written with a raised number before them: "\u00b9\u2074C". */
+const ISOTOPE =
+  /^(?:[2-4]H|[36]He|[67]Li|1[01]B|\d\d\d?(?:[BCNOFPSKIUYV]|Al|Am|Ar|Ba|Br|Ca|Cd|Cl|Co|Cr|Cs|Cu|Fe|Ga|Hg|In|Ir|Kr|Lu|Mg|Mn|Mo|Na|Nd|Ni|Pb|Po|Pu|Ra|Rb|Rn|Se|Si|Sm|Sr|Tc|Th|Tl|Xe|Zn))(?![a-z])/;
 /** Small raised and lowered pieces join the word they stand by, and a word drawn in several pieces becomes one. */
 export function linesOf(words: Word[]): Line[] {
   if (!words.length) return [];
@@ -171,18 +166,45 @@ export function linesOf(words: Word[]): Line[] {
     sizes = [...words].map((w) => w.fs).sort((a, b) => a - b),
     big = sizes[Math.floor(sizes.length * 0.9)]!;
   for (const w of [...words].sort((a, b) => a.x0 - b.x0)) {
-    if (w.fs > big * 0.86 || w.s.length > 6) continue;
+    if (w.s.length > 6) continue;
+    // One program sets a power hardly smaller than the word it belongs to. It touches the word, and no two lines stand so close.
+    const slight = w.fs > big * 0.86;
     let base: Word | null = null;
+    if (slight && words.length > 5000) continue;
+    if (slight && !/^(?:[-+\u2212\u2013]?\d{0,2}[-+\u2212\u2013]?|\d{3})$/.test(w.s)) continue;
+    let ring: Word | null = null;
     for (let k = Math.floor((w.y - big) / step); k <= Math.floor((w.y + big) / step) && !base; k++)
       for (const b of rows.get(k) ?? []) {
-        if (b === w || gone.has(b) || b.fs < w.fs * 1.18) continue;
+        if (b === w || gone.has(b) || b.fs < w.fs * (slight || ISOTOPE.test(w.s + b.s) ? 1 : 1.18)) continue;
         const gap = w.x0 - b.x1,
           up = (b.y - w.y) / b.fs;
+        if (slight && (gap > 0.06 * b.fs || Math.abs(up) < 0.15 || Math.abs(up) > 0.65 || !/[A-Za-z)\]\u00b5]\d?$|^10$/.test(b.s))) continue;
+        // The ring of "25 \u00b0C" stands with the letter after it, where there is a space before it.
+        if (
+          up > 0.1 &&
+          up < 0.8 &&
+          b.x0 - w.x1 > -0.2 * b.fs &&
+          b.x0 - w.x1 < 0.15 * b.fs &&
+          (RING.test(w.s) ? /^[CF]\b/.test(b.s) : /^\d{1,3}$/.test(w.s) && ISOTOPE.test(w.s + b.s))
+        ) {
+          ring = b;
+          continue;
+        }
+        if (slight && w.s.length > 2 && /^\d+$/.test(w.s)) continue;
         if (gap > -0.2 * b.fs && gap < 0.22 * b.fs && up > -0.45 && up < 0.8 && b.x0 < w.x0) {
           base = b;
           break;
         }
       }
+    if (ring && !base) {
+      const b = ring as Word;
+      b.s = `${raised("", w.s) ?? w.s}${b.s}`;
+      b.x0 = w.x0;
+      b.sp ||= w.sp;
+      gone.add(w);
+      took.set(b, [...(took.get(b) ?? []), w.i]);
+      continue;
+    }
     if (!base) continue;
     const up = (base.y - w.y) / base.fs,
       s = up > 0.1 ? raised(base.s, w.s) : w.s;
@@ -442,6 +464,9 @@ function fontOf(words: readonly Word[]): string {
   for (const w of words) n.set(w.font, (n.get(w.font) ?? 0) + w.s.length);
   return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
 }
+/** What a hyphen joins to the word after it: "self-esteem", "part-time". */
+const HALVES =
+  /^(?:self|part|full|non|well|follow|long|short|high|low|pre|post|semi|multi|cross|co|one|two|three|four|five|six|ten|first|second|third|mid|on|off|in|up|out|over|under|anti|inter|cost|risk|evidence|nurse|peer|client|person|student|user|real|end|face|year|time)$/;
 /** Lines of one cell put together again. A word broken at the line's end is whole again where the document has it whole elsewhere. */
 function wrapped(lines: readonly string[], known: Set<string>): string {
   let out = "";
@@ -463,7 +488,10 @@ function wrapped(lines: readonly string[], known: Set<string>): string {
     if (a && b) {
       const one = (a[1]! + b[0]).toLowerCase();
       if (a[2]) {
-        out = known.has(one) ? out.slice(0, -1) + l : out + l;
+        // In a document that cuts its words at the end of a line, half a word that stands nowhere else is half a word.
+        const half = a[1]!.toLowerCase(),
+          cut = known.has(one) || (known.has("-") && !known.has(half) && !HALVES.test(half));
+        out = cut ? out.slice(0, -1) + l : out + l;
         continue;
       }
       if (known.has(one) && !(known.has(a[1]!.toLowerCase()) && known.has(b[0]))) {
@@ -492,6 +520,11 @@ export function rowsOf(lines: Laid[], cols: readonly Col[], values: readonly boo
   if (!n) return [];
   const filled = (l: Laid) => l.text.flatMap((t, c) => (t ? [c] : [])),
     data = lines.map((l) => l.text.some((t, c) => values[c] && t && isValue(t) && !/^[(\u00b1[]/.test(t)) || (!values.some(Boolean) && !!l.text[0]));
+  // Money going out is written in brackets. A row of it has a name of its own, and in such a table no line of brackets stands without one, as spreads do.
+  const inBrackets = lines.map(
+    (l) => l.text.some((t, c) => c > 0 && t) && l.text.every((t, c) => !c || !t || (values[c] && /^\([\u00a3$\u20ac]?\d[\d,.]*%?\)$/.test(t))),
+  );
+  if (!lines.some((l, k) => inBrackets[k] && !l.text[0])) lines.forEach((l, k) => (data[k] ||= inBrackets[k]! && /^[A-Z\d]/.test(l.text[0]!)));
   const between = (a: number, b: number) => rules.some((y) => y > a && y < b);
   const gaps: number[] = [];
   let last = -1;
@@ -506,7 +539,8 @@ export function rowsOf(lines: Laid[], cols: readonly Col[], values: readonly boo
     ruled = rules.length >= Math.max(2, data.filter(Boolean).length * 0.75),
     plain = fontOf(lines.flatMap((l) => (l.text.length > 1 ? (l.cells[0] ?? []) : [])));
   const own = new Array<number>(n).fill(-1); // the line each one belongs to
-  for (let k = 0; k < n; k++) if (data[k]) own[k] = k;
+  // Numbers whose cells wrapped stand half a line from those that didn't. Two rows are never that close.
+  for (let k = 0; k < n; k++) if (data[k]) own[k] = k && data[k - 1] && lines[k]!.y - lines[k - 1]!.y < 0.86 * lines[k]!.fs ? own[k - 1]! : k;
   // A bracketed spread under its number, with no name of its own, is that number's.
   for (let k = 1; k < n; k++) {
     const f = filled(lines[k]!);
@@ -641,10 +675,23 @@ export function headingOf(
       next = lines[k + 1],
       m = segs.length;
     const twice = repeated(k);
-    const own = segs.map((s, si) => {
-      if (twice && twice.length === segs.length - (segs[0]!.x1 < cols[twice[0]![0]]!.x0 && twice.length < segs.length ? 1 : 0)) {
-        const t = twice[si - (segs.length - twice.length)];
-        if (t) return t;
+    const own = segs.map((s) => {
+      if (twice) {
+        const over = segs.filter((q) => q.x1 > cols[twice[0]![0]]!.x0 - 2 && q.x0 < cols[twice.at(-1)![1]]!.x1 + 2),
+          t = twice[over.indexOf(s)];
+        if (t && over.length === twice.length && over.every((q, i) => q.x1 > cols[twice[i]![0]]!.x0 - 2 && q.x0 < cols[twice[i]![1]]!.x1 + 2))
+          return t;
+      }
+      // One heading in the middle of columns that are only numbered, "(1)", "(2)", "(3)", or years, stands over all of them.
+      const rest = segs.filter((q) => q.x1 > cols[Math.min(1, n - 1)]!.x0 - 2);
+      if (n > 3 && rest.length === 1 && rest[0] === s && Math.abs((s.x0 + s.x1) / 2 - (cols[1]!.x0 + cols[n - 1]!.x1) / 2) < 1.2 * l.fs) {
+        const last = lineSegs.at(-1)!.filter((q) => q.x1 > cols[1]!.x0 - 2);
+        if (
+          k < lineSegs.length - 1 &&
+          last.length === n - 1 &&
+          last.every((q) => /^(?:\(?(?:\d{1,2}|[ivx]{1,4}|[a-h])\)|\d{1,2}|(?:19|20)\d\d)$/i.test(q.s))
+        )
+          return [1, n - 1] as const;
       }
       // A rule under a heading that covers some of the columns says which.
       const r =
@@ -654,6 +701,11 @@ export function headingOf(
       const in1 = cols.flatMap((c, i) => (mid(c) > r.a - 1 && mid(c) < r.b + 1 ? [i] : []));
       return in1.length > 1 && segs.filter((q) => q.x0 >= r.a - 2 && q.x1 <= r.b + 2).length === 1 ? ([in1[0]!, in1.at(-1)!] as const) : null;
     });
+    // As many headings as columns, each nearest its own: words at the left of a cell whose numbers stand at the right are often far from them.
+    if (m === n && own.every((q) => !q) && segs.every((s, i) => colAt(cols, (s.x0 + s.x1) / 2) === i)) {
+      segs.forEach((s, i) => all.push({ s: s.s, a: i, b: i, line: k, x0: s.x0, x1: s.x1 }));
+      continue;
+    }
     const below = lineSegs.slice(k + 1).flat(),
       covered = (c: number) => below.some((q) => q.x1 > cols[c]!.x0 - 2 && q.x0 < cols[c]!.x1 + 2);
     // The cheapest way to lay the pieces over the columns, left to right.
@@ -758,6 +810,9 @@ export function headCount(cells: string[][], merged: readonly Merge[], apart: (r
       return col.length > 0 && col.filter(numy).length >= col.length * 0.6;
     });
   let h = 0;
+  // Things set against each other, each a row and a column: "1", "2", "3" over the columns and "1. Sleep", "2. Mood" beside the rows.
+  if (k > 2 && !cells[0]![0] && cells[0]!.slice(1).every((s, i) => s.replace(/\.$/, "") === String(i + 1)) && cells.slice(1).every((r) => r[0]))
+    return 1;
   while (h < Math.min(4, n - 1)) {
     const r = cells[h]!,
       at = r.flatMap((s, c) => (s && values[c] && (c > 0 || !values.slice(1).some(Boolean)) ? [c] : [])),
@@ -886,7 +941,7 @@ function gridTables(lines: Line[], at: Sheet): Found[] {
           held = pieces.map((s) => group.find((i) => s.x0 > xs[i % C]! - 1 && s.x1 < xs[(i % C) + 1]! + 1));
         if (held.every((i) => i !== undefined) && new Set(held).size > Math.max(1, group.length / 2)) for (const i of group) root[i] = i;
       }
-    const lots = new Map<number, Map<Line, Word[]>>();
+    const lots = new Map<number, Map<Line, Word[]>>(); // each cell's words, line by line
     for (const l of inside)
       for (const w of l.words) {
         const k = top(bandOf(l.y - 0.3 * l.fs) * C + colOf((w.x0 + w.x1) / 2)),
@@ -905,6 +960,8 @@ function gridTables(lines: Line[], at: Sheet): Found[] {
       return { r0: Math.floor(k / C), c0: k % C, r1, c1 };
     };
     const spans = [...new Set(root.map((_, i) => top(i)))].map((k) => ({ k, ...spanOf(k) }));
+    // Lines of several numbers in one cell: walls were drawn round the headings alone, and the columns under them are told by their gaps.
+    if ([...lots.values()].some((m) => [...m].filter(([l, w]) => segsOf({ ...l, words: w }).filter(valueSeg).length > 1).length > 1)) continue;
     let cells: string[][] = [];
     const merged: Merge[] = [],
       start: number[] = [],
@@ -1016,18 +1073,52 @@ function parted(lines: Line[], segs: Seg[][], rows: readonly number[], i: number
     if (CAPTION.test(say(l.words)) || lines[k + 1]!.y - l.y > 2.6 * l.fs) return;
     for (const [q, b] of segs[k]!.entries()) {
       const a = segs[k]![q - 1],
-        c = a ? cols.findIndex((z, n) => n > 0 && a.x0 >= z.x0 - l.fs && a.x1 > z.x0 && b.x0 < z.x1) : -1;
+        c = a ? cols.findIndex((z, n) => n > 0 && (a.x0 >= z.x0 - l.fs || cols[n - 1]!.x1 < a.x0) && a.x1 > z.x0 && b.x0 < z.x1) : -1;
       if (!a || c < 0) continue;
       const cuts = rows.flatMap((r) => {
         const w = lines[r]!.words.filter((z) => z.x1 > cols[c]!.x0 && z.x0 < cols[c]!.x1),
           at = w.findIndex((z, n) => n > 0 && z.x0 > a.x1 - 0.5 * l.fs && w[n - 1]!.x1 < b.x0 + 0.5 * l.fs && Math.abs(z.x0 - b.x0) < 1.2 * l.fs);
-        return at > 0 && numy(say(w.slice(0, at))) && numy(say(w.slice(at))) ? [[w[at - 1]!.x1, w[at]!.x0] as const] : [];
+        return at > 0 && numy(say(w.slice(0, at))) ? [[w[at - 1]!.x1, w[at]!.x0, say(w.slice(at))] as const] : [];
       });
-      if (cuts.length < rows.length) continue;
+      // Numbers beside numbers, or numbers set to the right of their cell against words set to the left of the next: words that differ from row to row are no unit.
+      const words = !cuts.some((z) => numy(z[2]));
+      if (
+        cuts.length < rows.length ||
+        (words ? new Set(cuts.map((z) => z[2])).size < 3 : a.x0 < cols[c]!.x0 - l.fs || !cuts.every((z) => numy(z[2])))
+      )
+        continue;
       const x1 = Math.max(...cuts.map((z) => z[0])),
         x0 = Math.min(...cuts.map((z) => z[1]));
       if (x1 < x0) cols.splice(c, 1, { x0: cols[c]!.x0, x1 }, { x0, x1: cols[c]!.x1 });
+      // Where one piece of text holds both, its words' places are only about right.
+      else if (words && x1 - x0 < 0.6 * l.fs)
+        cols.splice(c, 1, { x0: cols[c]!.x0, x1: (x0 + x1) / 2 - 0.1 }, { x0: (x0 + x1) / 2 + 0.1, x1: cols[c]!.x1 });
     }
+  }
+}
+/** The names whose wide spaces are only the ones that set them to both edges. */
+const justified = new WeakSet<Seg>();
+const spreadOut = (l: readonly Seg[]): Seg => {
+  const s = joined(l);
+  justified.add(s);
+  return s;
+};
+/** Words that fill their cell from edge to edge, as another line of the table does, and go on in the line under them: one name, however wide its spaces. */
+function filled(lines: Line[], segs: Seg[][]): void {
+  const lead = segs.map((s) => {
+      const k = s.findIndex(valueSeg);
+      return k > 0 ? s.slice(0, k) : k < 0 ? s : [];
+    }),
+    same = (a: Seg[], b: Seg[]) => !!a.length && !!b.length && Math.abs(a[0]!.x0 - b[0]!.x0) < 0.7 && Math.abs(a.at(-1)!.x1 - b.at(-1)!.x1) < 0.7;
+  for (const [k, a] of lead.entries()) {
+    const l = lines[k]!,
+      next = lines[k + 1],
+      rest = lead[k + 1];
+    if (a.length < 2 || a.length === segs[k]!.length || !next || !rest?.length || rest.length !== segs[k + 1]!.length) continue;
+    if (next.y - l.y > 1.5 * l.fs || Math.abs(rest[0]!.x0 - a[0]!.x0) > 0.7 || rest.at(-1)!.x1 > a.at(-1)!.x1 + 0.7) continue;
+    const g = a.slice(1).map((q, i) => q.x0 - a[i]!.x1);
+    if (Math.max(...g) > 4 * l.fs || Math.max(...g) - Math.min(...g) > 0.2 * l.fs) continue;
+    if (lead.some((b, j) => j !== k && Math.abs(j - k) < 30 && same(a, b))) segs[k] = [spreadOut(a), ...segs[k]!.slice(a.length)];
   }
 }
 /** A name set to both edges of its cell has wide spaces, all alike, and a wider one before the first number. Its words are one name. */
@@ -1036,19 +1127,80 @@ function spread(s: Seg[], fs: number): Seg[] {
   if (k < 3) return s;
   const g = s.slice(1, k).map((q, i) => q.x0 - s[i]!.x1),
     most = Math.max(...g);
-  return most < 1.6 * fs && most - Math.min(...g) < 0.25 * most && s[k]!.x0 - s[k - 1]!.x1 > 1.6 * most ? [joined(s.slice(0, k)), ...s.slice(k)] : s;
+  return most < 1.6 * fs && most - Math.min(...g) < 0.25 * most && s[k]!.x0 - s[k - 1]!.x1 > 1.6 * most
+    ? [spreadOut(s.slice(0, k)), ...s.slice(k)]
+    : s;
+}
+/** Cells that wrap are often set level with the middle of their row: their lines stand half a line over and under the numbers. Such a line's words count with the row's, so their column is seen. */
+function besides(lines: Line[], segs: Seg[][]): void {
+  const data = segs.map(isData);
+  for (let k = 0; k < lines.length; k++) {
+    if (!data[k]) continue;
+    const near1 = (a: number, b: number) => lines[b]!.y - lines[a]!.y < 0.86 * lines[a]!.fs,
+      more: Seg[] = [];
+    if (k && !data[k - 1] && near1(k - 1, k)) more.push(...segs[k - 1]!);
+    if (k + 1 < lines.length && !data[k + 1] && near1(k, k + 1)) more.push(...segs[k + 1]!);
+    for (const s of more) {
+      if (isProse(s.s) && s.s.length > 70) continue;
+      const by = segs[k]!.filter((q) => q.x0 < s.x1 + 2 && q.x1 > s.x0 - 2);
+      if (by.length) continue;
+      justified.add(s);
+      segs[k] = [...segs[k]!, s].sort((p, q) => p.x0 - q.x0);
+    }
+  }
+}
+/** A line of numbers that belongs to the headings: "2023" and "2024" over "H1", "H2", the rest of "May (n = 20)", or the "1" and "2" of "Year 1", "Year 2" over the line under the headings. */
+function isHead(lines: Line[], segs: Seg[][], i: number, h: readonly Rule[]): boolean {
+  const l = lines[i]!,
+    s = segs[i]!,
+    next = segs[i + 1],
+    meets = (a: Seg, b: Seg) => a.x0 < b.x1 + 2 && a.x1 > b.x0 - 2,
+    close = (a: number, b: number, most: number) => !!lines[a] && !!lines[b] && lines[b]!.y - lines[a]!.y < most * lines[a]!.fs;
+  // Words, and then numbers under two of them or more.
+  if (next && next.length > 1 && !next.some(valueSeg) && close(i, i + 1, 2.4) && close(i + 1, i + 2, 2.6) && isData(segs[i + 2]!)) {
+    const under1 = segs[i + 2]!.filter(valueSeg),
+      over1 = next.filter((q) => under1.some((z) => meets(q, z)));
+    if (over1.length > 1 && s.filter(valueSeg).length <= over1.length) return true;
+  }
+  // Columns that are only numbered: "(1)", "(2)", "(3)", over rows with names.
+  if (s.length > 1 && s.every((q, k) => q.s === `(${k + 1})`) && next && close(i, i + 1, 3) && isData(next) && next[0]!.x0 < s[0]!.x0 - l.fs)
+    return true;
+  // The line over this one, and the one over that where a heading of one line stands level with the middle of those of two.
+  let up = segs[i - 1];
+  if (!up || !close(i - 1, i, 1.6) || CAPTION.test(say(lines[i - 1]!.words)) || isData(up)) return false;
+  if (segs[i - 2] && close(i - 2, i, 1.6) && !CAPTION.test(say(lines[i - 2]!.words)) && !isData(segs[i - 2]!)) up = [...up, ...segs[i - 2]!];
+  // A bracket opened in the line over it is closed in this one.
+  const shut = s.filter((q) => /^[^()]{0,40}\)/.test(q.s) && up.some((z) => meets(q, z) && z.s.lastIndexOf("(") > z.s.lastIndexOf(")")));
+  if (shut.length && up.length > 1) return true;
+  // The only line ruled under these numbers parts them from the rows, whose names start further left.
+  const ruled = (a: number, b: number) =>
+    !!lines[b] && h.some((r) => r.at > lines[a]!.y && r.at < lines[b]!.y && r.a < s[0]!.x0 && r.b > s.at(-1)!.x1 - 2 && r.b - r.a > 60);
+  return (
+    s.length > 1 &&
+    s.every((q) => /^(?:\d{1,2}|(?:19|20)\d\d)$/.test(q.s) && up.some((z) => meets(q, z))) &&
+    ruled(i, i + 1) &&
+    !ruled(i - 1, i) &&
+    !ruled(i + 1, i + 2) &&
+    !!next &&
+    isData(next) &&
+    next[0]!.x0 < s[0]!.x0 - l.fs
+  );
 }
 function openTables(lines: Line[], at: Sheet): Found[] {
   const out: Found[] = [],
     segs = lines.map((l) => spread(segsOf(l), l.fs)),
     { h, bands } = at.drawn;
   let from = 0;
+  filled(lines, segs);
+  besides(lines, segs);
   for (let i = 0; i < lines.length; i++) {
-    if (!isData(segs[i]!) || CAPTION.test(say(lines[i]!.words))) continue;
+    if (!isData(segs[i]!) || CAPTION.test(say(lines[i]!.words)) || isHead(lines, segs, i, h)) continue;
     const fs = lines[i]!.fs,
       rows = [i];
-    const words: Word[] = [...lines[i]!.words];
-    let cover = covered(words),
+    const words: Word[] = segs[i]!.flatMap((s) => s.words);
+    // A name spread to both edges, or set beside the numbers, stands on its whole stretch and not on its words alone.
+    const stretch = (k: number) => segs[k]!.flatMap((s): readonly Col[] => (justified.has(s) ? [s] : s.words));
+    let cover = covered(stretch(i)),
       holes: (Col & { soft: boolean })[] = [];
     // A gap between two words that a justified name could have opened is soft: another row may show that the two are one cell.
     const gapsOf = (k: number) =>
@@ -1071,11 +1223,13 @@ function openTables(lines: Line[], at: Sheet): Found[] {
         // A line across the columns is running text. One that stays inside a column is the rest of a cell, or the name of a group of rows.
         const one = segs[j]![0]!,
           across = gutters(cover).some((q) => q.x1 - q.x0 >= least && one.x0 < q.x0 && one.x1 > q.x1);
-        if ((across && isProse(text)) || NOTE.test(text) || one.x0 > cover.at(-1)!.x1) break;
+        if ((across && isProse(text)) || NOTE.test(text)) break;
+        if (one.x0 > cover.at(-1)!.x1) break;
         continue;
       }
       let shut = false;
-      const all = covered([...cover, ...l.words]),
+      const mineToo = segs[j]!.flatMap((s) => s.words),
+        all = covered([...cover, ...stretch(j)]),
         g = strips(all, () => [...rows, j].map((q) => segs[q]!), least),
         mine = [...holes, ...gapsOf(j)].filter((q) => {
           const open = g.some(
@@ -1099,7 +1253,7 @@ function openTables(lines: Line[], at: Sheet): Found[] {
         if (num > 1 && over >= Math.max(2, num / 2)) break;
       }
       cover = all;
-      words.push(...l.words);
+      words.push(...mineToo);
 
       holes = mine.length > 600 ? holes : mine;
       if (last === j - 1) pitch = Math.max(pitch, dy);
@@ -1147,6 +1301,8 @@ function openTables(lines: Line[], at: Sheet): Found[] {
       run = above && (lead[0] ?? i) - 1 >= from ? say(above.words) : "",
       doubt =
         made.doubt ||
+        // More headings than columns: two columns ran together, and which number is whose can't be told.
+        (heads.length > 0 && segsOf(lines[heads.at(-1)!]!).filter((z, k, a) => !k || z.x0 - a[k - 1]!.x1 > 1.5 * fs).length > cols.length) ||
         (!heads.length &&
           !!run &&
           !CAPTION.test(run) &&
@@ -1169,7 +1325,7 @@ function openTables(lines: Line[], at: Sheet): Found[] {
         );
     // The end: what wrapped off the last row still belongs to it.
     let end = last;
-    for (let j = last + 1; j < lines.length && j <= last + 3; j++) {
+    for (let j = last + 1; j < lines.length && j <= last + 8; j++) {
       const l = lines[j]!,
         text = say(l.words),
         up = l.y - lines[j - 1]!.y,
@@ -1256,12 +1412,17 @@ function over(
       s = (segs[k] = within(l, first.x0, cols[1]!.x0) ? [joined(cutAt(l, cols))] : cutAt(l, cols)),
       text = say(l.words),
       gap = next.y - l.y,
-      ruled = rules.some((y) => y > l.y && y < next.y - 0.4 * next.fs);
+      ruled = rules.some((y) => y > l.y && y < next.y - 0.4 * next.fs),
+      // Rows set wide apart have their headings as far from each other, though only one row stands on this page to show it.
+      alike = s.length > 1 && begun && k + 2 <= i && gap < 2.6 * l.fs ? 1.05 * (lines[k + 2]!.y - next.y) : 0;
     if (CAPTION.test(text) || OTHER.test(text) || /^[\u2022\u25cf]/.test(text)) break;
-    if (gap > Math.max((begun ? 1.95 : 3) * Math.max(l.fs, next.fs), s.length > 1 ? 1.15 * pitch : 0) || Math.abs(l.fs - next.fs) > 0.2 * next.fs)
+    if (
+      gap > Math.max((begun ? 1.95 : 3) * Math.max(l.fs, next.fs), s.length > 1 ? 1.15 * pitch : 0, alike) ||
+      Math.abs(l.fs - next.fs) > 0.2 * next.fs
+    )
       break;
     if (s.length === 1) {
-      if (!inFirst(s[0]!) && (isProse(text) || /[a-z]{2}[.:;!?]$/.test(text))) break;
+      if (!inFirst(s[0]!) && (isProse(text) || (/[a-z]{2}[.:;!?]$/.test(text) && l.words.length > 2))) break;
       if (begun && (ruled || gap > 1.45 * l.fs) && inFirst(s[0]!)) break;
       if (/[a-z]{3}[.!?]$/.test(text) && begun) break;
     } else if (!fits(s, cols, l.fs)) break;
@@ -1269,7 +1430,8 @@ function over(
     begun ||= s[0]!.x0 > first.x1;
     got.unshift(k);
   }
-  const at = got.findLastIndex((k) => segs[k]!.length > 1 || segs[k]![0]!.x0 > first.x1);
+  // A line that stands beside the first row, half a line over it, holds the first words of a cell that wrapped.
+  const at = got.findLastIndex((k) => (segs[k]!.length > 1 || segs[k]![0]!.x0 > first.x1) && lines[i]!.y - lines[k]!.y >= 0.86 * lines[k]!.fs);
   if (at < 0) {
     const lead = got.filter((k) => inFirst(segs[k]![0]!) && lines[i]!.y - lines[k]!.y < 0.95 * lines[k]!.fs);
     // At the top of a page, the name of a group whose rows follow, if the table before goes on here.
@@ -1278,6 +1440,15 @@ function over(
     return { heads: [], lead };
   }
   let end = at;
+  // The name of the first column on a line of its own under the others, over the line that parts the headings from the rows.
+  if (
+    end + 2 === got.length &&
+    segs[got[end + 1]!]!.length === 1 &&
+    rules.some((y) => y > lines[got[end + 1]!]!.y && y < lines[i]!.y) &&
+    !rules.some((y) => y > lines[got[0]!]!.y && y < lines[got[end + 1]!]!.y) &&
+    !got.slice(0, end + 1).some((k) => segs[k]![0]!.x0 < first.x1)
+  )
+    end++;
   while (end + 1 < got.length) {
     const a = lines[got[end]!]!,
       b = lines[got[end + 1]!]!,
@@ -1330,7 +1501,7 @@ function colsOf(words: readonly Word[], rows: readonly Seg[][], least: number): 
   const g = strips(words, () => rows, least),
     holes = rows.flatMap((r) => r.slice(1).map((s, k) => ({ x0: r[k]!.x1, x1: s.x0 })));
   const open = g.filter((q) => {
-    if (holes.some((z) => z.x0 < q.x1 && z.x1 > q.x0)) return true;
+    if (holes.some((z) => z.x0 < q.x1 && z.x1 > q.x0)) return !rows.some((r) => r.some((s) => justified.has(s) && s.x0 < q.x0 && s.x1 > q.x1));
     const mid = (q.x0 + q.x1) / 2,
       by = rows
         .flatMap((r) => r.filter((s) => s.x0 < mid && s.x1 > mid))
@@ -1570,6 +1741,12 @@ export function isTable(t: Found): boolean {
   )
     return false;
   if (text.filter((s) => /\s=\s/.test(s)).length > text.length * 0.5) return false;
+  // Matrices set in an equation, whose tall brackets are drawn in pieces, and lines numbered down the side.
+  if (cells.some((r) => r.some((s) => /[\uf8e0-\uf8ff\u239b-\u23ad]/.test(s)))) return false;
+  if (!heads && !t.caption && !t.ruled) {
+    if (body.some((r) => r.some((s) => /(?:^|\s)=(?:\s|$)/.test(s)))) return false;
+    if (readings.length === 1 && [1, 5].some((by) => col(readings[0]!).every((s, i) => s === String((i + 1) * by)))) return false;
+  }
   if (!heads) {
     // Numbers with nothing over them are the marks along a graph, or a matrix.
     if (!label || (!t.caption && rows.length < 3)) return false;
@@ -1629,6 +1806,7 @@ function furniture(pages: { lines: Line[]; way: number }[][]): Set<Line> {
     if (new Set(g.map((q) => q.p)).size > 1 && !g.some((q) => segsOf(q.l).filter(valueSeg).length > 1)) for (const q of g) out.add(q.l);
   return out;
 }
+const OVER_PAGE = /^\s*[([]?(?:table )?cont(?:inue[sd]|['\u2019]d|\.)? (?:on|over|to)\b.{0,30}$/i;
 const CONTINUED = /\b(?:cont(?:inued|['\u2019]?d|\.)?)\b/i;
 /** The words over a table, or under it, that name it. */
 function captionOf(t: Found, lines: Line[], taken: Set<Line>): { text: string; lines: Line[] } | null {
@@ -1703,6 +1881,21 @@ export type PdfText = {
 };
 const MOST_TABLES = 24,
   MOST_CELLS = 200;
+/** The words a document holds, by which one cut at the end of a line is known again. "-" stands among them where the document cuts its words so. */
+function wordsKnown(items: Item[][], cuts: boolean): Set<string> {
+  const text = items.flat().map((i) => (i.str ?? "").toLowerCase()),
+    halfAt = (s: string) => /[a-z]{2,40}[-\u2010]\s?$/.exec(s.slice(-50)),
+    out = new Set(text.flatMap((s) => s.slice(0, s.length - (halfAt(s)?.[0].length ?? 0)).match(/[a-z]{3,}/g) ?? [])),
+    cut = items.flatMap((l) =>
+      l.flatMap((i, k) => {
+        const a = halfAt((i.str ?? "").toLowerCase()),
+          b = a && /^\s*([a-z]{2,40})/.exec((l.slice(k + 1, k + 9).find((q) => q.str?.trim())?.str ?? "").slice(0, 60).toLowerCase());
+        return a && b ? [[a[0].replace(/[^a-z]/g, ""), b[1]!] as const] : [];
+      }),
+    );
+  if (cuts || cut.some(([a, b]) => out.has(a + b) && !out.has(a))) out.add("-");
+  return out;
+}
 /** Everything a PDF says: its words, and its tables. */
 export async function readPages(pdf: Pdf, OPS: Ops, file: string): Promise<PdfText> {
   const items: Item[][] = [],
@@ -1715,7 +1908,8 @@ export async function readPages(pdf: Pdf, OPS: Ops, file: string): Promise<PdfTe
     held.push(page);
     pages.push(wordsOf(got).flatMap((w, way) => (w.length ? [{ lines: linesOf(w), way }] : [])));
   }
-  const known = new Set(items.flatMap((l) => l.flatMap((i) => (i.str ?? "").toLowerCase().match(/[a-z]{3,}/g) ?? []))),
+  const by = (await pdf.getMetadata?.().catch(() => null)) as { info?: { Creator?: string; Producer?: string } } | null | undefined,
+    known = wordsKnown(items, /\bTeX|TeX\b|typst/i.test(`${by?.info?.Creator} ${by?.info?.Producer}`)),
     apart = furniture(pages),
     found: Found[] = [];
   for (const [p, ways] of pages.entries()) {
@@ -1754,7 +1948,7 @@ export async function readPages(pdf: Pdf, OPS: Ops, file: string): Promise<PdfTe
   for (const t of whole) {
     // What was looked at and left alone (a calendar, a scale to ring, headings that ran together) isn't read again line by line, where less is known of it.
     const rows = t.cells.slice(t.heads).filter((q) => q.filter(Boolean).length > 1).length;
-    if (t.doubt || (rows > 2 && (t.heads > 0 || t.cols.length > 3) && !isTable(t)))
+    if (t.doubt || (rows > 2 && (t.heads > 0 || t.cols.length > 3 || (t.cols.length > 2 && t.cells.every((r) => r.every(numy)))) && !isTable(t)))
       for (const q of t.parts) q.took.forEach((i) => gone[q.page - 1]!.add(i));
     if (!isTable(t) || tables.length >= MOST_TABLES) continue;
     for (const q of t.parts) q.took.forEach((i) => gone[q.page - 1]!.add(i));
@@ -1859,7 +2053,9 @@ function pageTables(lines: Line[], at: Sheet): Found[] {
     } else if (!t.caption) t.over = overIt(t, outside);
     const mine = new Set(c?.lines ?? []);
     t.first = !outside.some((l) => l.y < t.box.y0 && !mine.has(l)) && !got.some((q) => q !== t && q.box.y1 <= t.box.y0);
-    t.last = !outside.some((l) => l.y > t.box.y1 && !mine.has(l) && !NOTE.test(say(l.words))) && !got.some((q) => q !== t && q.box.y0 >= t.box.y1);
+    t.last =
+      !outside.some((l) => l.y > t.box.y1 && !mine.has(l) && !NOTE.test(say(l.words)) && !OVER_PAGE.test(say(l.words))) &&
+      !got.some((q) => q !== t && q.box.y0 >= t.box.y1);
     return t.cells.length > t.heads + 1 || t.first || t.last;
   });
 }

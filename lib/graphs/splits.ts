@@ -3,7 +3,8 @@ import { book, dayNumber, isGap, isUnit, MONTH, monthOf, normaliseUnit, plainNam
 import type { Copied } from "./plan";
 import { has, type Col, type Table } from "./table";
 import type { Sentence } from "./text";
-import { hourOf, lengths, timeIn } from "./times";
+import { hourOf } from "./hour";
+import { lengths, timeIn } from "./times";
 import { wordNumber } from "./written";
 
 /**

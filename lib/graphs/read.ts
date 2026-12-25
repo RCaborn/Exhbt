@@ -4,6 +4,7 @@ import type { Held } from "./files/bytes";
 import type { Book, Sheet } from "./files/sheets";
 import { squash } from "./num";
 import { drawnIn } from "./pdf-drawn";
+import { raised } from "./raised";
 import { textTables } from "./text-tables";
 import { opening, OPENING } from "./preamble";
 import { dayShown, formatOf, numberShown } from "./shown";
@@ -125,6 +126,8 @@ export async function readFile(f: InFile): Promise<ReadFile> {
     out.problems.push(`We found no table in ${f.name}.`);
   if (out.text) {
     const t = textTables(out.rest ?? out.text, f.name);
+    // A PDF's tables were looked for by where their words stand. Rows of numbers with no headings, seen only in its lines, are a graph's own lettering or a layout.
+    if (/\.pdf$/i.test(f.name)) t.tables = t.tables.filter((q) => q.head.some((h) => h && !/^Column \d+$/.test(h)));
     out.tables.push(...t.tables);
     out.prose = t.prose;
     for (const q of t.tables)
@@ -295,8 +298,19 @@ export function headed(
     filled(next!) === width &&
     ((r.length > 1 && !r[0]!.trim() && r.slice(1, width).every((c) => c.trim())) ||
       (width > 2 && r.length === width - 1 && next!.length === width && next!.slice(1).every((c) => /\d/.test(c)) && !/\bname\b/i.test(r[0]!)));
-  const o1 = opening(grid, o.at, o.join ?? ", "),
-    over = o1?.notes.length ? { over: o1.notes.slice(0, OPENING) } : {};
+  const o1 = opening(grid, o.at, o.join ?? ", ");
+  // "25 °C" and "35 °C", each over two columns of the headings under it, are headings and no note over the table. In a sheet such a row is as often a note.
+  if (
+    from.kind === "doc-table" &&
+    o1 &&
+    o1.h > 0 &&
+    filled(grid[o1.h - 1]!) > 1 &&
+    grid[o1.h]!.some((_, i) => o.merged?.(o1.h - 1, i) !== undefined)
+  ) {
+    o1.h--;
+    o1.notes.pop();
+  }
+  const over = o1?.notes.length ? { over: o1.notes.slice(0, OPENING) } : {};
   if (o1) {
     h = o1.h;
     if (o1.head) grid = grid.map((r, i) => (i === h ? o1.head! : r));
@@ -326,7 +340,9 @@ export function headed(
   let body = h + 1;
   // A second heading row: only where the first one has merged cells over it.
   function spread(r: string[], at: number) {
-    return r.map((c, i) => (c.trim() ? c : (o.merged?.(at, i) ?? "")));
+    return Array.from({ length: o.merged ? Math.max(r.length, grid[at + 1]?.length ?? 0) : r.length }, (_, i) =>
+      r[i]?.trim() ? r[i]! : (o.merged?.(at, i) ?? ""),
+    );
   }
   if (o.merged && first.some((_, i) => o.merged!(h, i) !== undefined) && grid[h + 1] && numeric(grid[h + 1]!) === 0) {
     cells.push(grid[h + 1]!);
@@ -793,6 +809,19 @@ function jsonGrids(v: unknown, file: string, out: Grid[]) {
 }
 
 /** The tables of a page with every cell in its own column, however the heading's cells were joined. */
+/** What a cell says: "cm³" and not "cm 3", and a word made bold half way through still one word. */
+const wordsIn = (html: string): string =>
+  squash(
+    xmlText(
+      html
+        .replace(/<\/?(?:sub|strong|em|b|i|u|s|span|a)\b[^>]{0,2000}>/g, "")
+        .replace(/<sup\b[^>]{0,2000}>([^<]{1,12})<\/sup>/g, (_, high: string, at: number, all: string) =>
+          at ? (raised(all.slice(Math.max(0, at - 12), at), xmlText(high)) ?? "") : high,
+        )
+        .replace(/<[^>]{0,2000}>/g, " "),
+    ),
+  );
+
 function htmlGrids(html: string): { cells: string[][]; merged: Merge[] }[] {
   const out: { cells: string[][]; merged: Merge[] }[] = [];
   for (const t of elements(html, "table")) {
@@ -808,7 +837,7 @@ function htmlGrids(html: string): { cells: string[][]; merged: Merge[] }[] {
         while (taken.has(`${r}|${c}`)) c++;
         const w = Math.min(60, Math.max(1, Number(attr(m[1]!, "colspan")) || 1)),
           h = Math.min(60, Math.max(1, Number(attr(m[1]!, "rowspan")) || 1));
-        line[c] = squash(xmlText(m[2]!.replace(/<[^>]{0,2000}>/g, " ")));
+        line[c] = wordsIn(m[2]!);
         if (w > 1 || h > 1) {
           merged.push({ r0: r, c0: c, r1: r + h - 1, c1: c + w - 1 });
           for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) taken.add(`${r + i}|${c + j}`);
@@ -826,8 +855,7 @@ export function htmlTables(html: string): string[][][] {
   const out: string[][][] = [];
   for (const t of elements(html, "table")) {
     const grid: string[][] = [];
-    for (const r of elements(t.body, "tr"))
-      grid.push([...r.body.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => squash(xmlText(m[1]!.replace(/<[^>]{0,2000}>/g, " ")))));
+    for (const r of elements(t.body, "tr")) grid.push([...r.body.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => wordsIn(m[1]!)));
     if (grid.length > 1) out.push(grid);
   }
   return out.slice(0, 20);
@@ -843,10 +871,15 @@ async function readDocx(f: InFile, out: ReadFile) {
   const html = (await mammoth.convertToHtml(input)).value;
   const grids = htmlGrids(html),
     whole = htmlTables(html),
+    // Loaded with the first Word file or PDF that is read, and not with a page that only draws.
     { outOfText, numberOf } = await import("./pdf-tables"),
     { rest, captions } = outOfText(
       out.text,
-      whole.map((t) => t.flat().join("")),
+      [...elements(html, "table")]
+        .map((t) => [...elements(t.body, "tr")])
+        .filter((t) => t.length > 1)
+        .slice(0, 20)
+        .map((t) => xmlText(t.map((r) => r.body.replace(/<[^>]{0,2000}>/g, "")).join(""))),
     ),
     nos = captions.map(numberOf),
     parts = nos.map((n, i) => (n && nos.indexOf(n) === i ? n : nos.includes(`table ${i + 1}`) ? `table ${i + 1} in the file` : `table ${i + 1}`));

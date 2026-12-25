@@ -1,5 +1,6 @@
 import { round, stats } from "./num";
-import { has, type Col, type Table } from "./table";
+import { has } from "./col";
+import type { Col, Table } from "./table";
 import type { Said, Sentence } from "./text";
 
 /**

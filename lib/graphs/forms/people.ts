@@ -495,8 +495,8 @@ export const people: Form = {
     if (P.many) {
       for (const at of splits(t, kept(t), [P.c]).slice(0, 6))
         for (const v of measures(t, [P.c, at.c]).slice(0, 8))
-          for (const of of ["average", "median"] as const) {
-            const { ones } = gather(t, P.c, v, at, null, of);
+          for (const mid of ["average", "median"] as const) {
+            const { ones } = gather(t, P.c, v, at, null, mid);
             const each = !together(ones, at.levels.length);
             if (each && !apart(ones)) continue;
             const M = at.levels.map((_, k) => middleOf(ones, k, 0, "mean")!);
@@ -510,7 +510,7 @@ export const people: Form = {
               form: "people",
               table: t.id,
               parts: { who: P.c.name, at: at.c.name, v: v.name },
-              set: { of },
+              set: { of: mid },
               says: `${low(headOf(v))} by ${low(headOf(at.c))}: ${each ? "a dot for each person\u2019s own average" : "a thin line for each person, the average over them"}`
                 .split(" ")
                 .slice(0, 16)

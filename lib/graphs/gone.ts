@@ -2,7 +2,9 @@ import { bookOf } from "./book";
 import { placeIn, placeSets } from "./forms/maps";
 import { plainName, unitFactor } from "./num";
 import { wordNumber } from "./written";
-import { has, type Col, type Table } from "./table";
+import { PERSON, personLike } from "./person";
+import { has } from "./col";
+import type { Col, Table } from "./table";
 import { saysDropped, saysOut, tame, type Sentence } from "./text";
 
 /**
@@ -247,26 +249,6 @@ export function leaveByRule(t: Table, all: Sentence[]): void {
       return;
     }
 }
-/** A column that says whose row it is, in any subject that measures people. */
-export const PERSON =
-  /^(?:(?:participants?|ppts?|pps?|p ?id|pids?|part|subj(?:ect)?s?|s ?id|sub|respondents?|responders?|response|volunteers?|persons?|people|student|pupil|child|infant|baby|patient|player|athlete|swimmer|runner|rider|cyclist|user|listener|speaker|reader|viewer|judge|rater|tester|taster|teacher|nurse|worker|driver|member|client|case|names?|who|initials|customer|visitor|musician|dancer|gymnast)\b[\s_.]*(?:id|no|num\w*|code|ref|#)?|(?:id))$/i;
-
-/** Words that end as a person's do and are things: "printer" and "filter". */
-const THINGS =
-  /^(?:number|order|water|paper|layer|computer|container|printer|sensor|motor|reactor|river|tower|trailer|filter|factor|letter|litter|cluster|quarter|semester|chapter|centimeter|meter|timer|counter|buffer|polymer|transistor|resistor|capacitor|conductor|inductor|rotor|error|vector|sector|colou?r|flavor|odor|floor|door|liquor|corridor|visor|tutor group|plant|variant|coolant|sealant|deodorant|restaurant|elephant|event|treatment|experiment|segment|element|component|ingredient|solvent|current|percent|document|agent|department|apartment|environment|statement|comment|monument|fragment|pigment|continent|incident|accident|moment|parent material|quadrant|constant|list|playlist|checklist|cyst|mist|twist|amphibian|median|other|user agent|tier|barrier|carrier|courier|pier|supplier|identifier|power|flower|shower|cover|over|under|after|date order|corner|border|folder|powder|cylinder|gender|cider|spider|tiger|badger|burger|finger|trigger|poster|plaster|monster|rooster|hamster|lobster|register|toaster|router|server|transmitter|receiver|converter|heater|cooler|boiler|beaker|breaker|marker|sticker|cracker|tracker|rubber|fibre|fiber|timber|chamber|member state|bumper|copper|pepper|stopper|wrapper|slipper|jumper|answer|soil layer|winter|summer|weather|leather|feather|gather|altogether)$/i;
-/** "Climber", "cyclist", "assistant": the word a column gives those who took part, whatever they did. */
-export const personLike = (w: string): boolean => {
-  const q = w
-    .trim()
-    .replace(/[\s_.]*(?:id|no|num\w*|code|ref|#)\.?$/i, "")
-    .trim();
-  return (
-    PERSON.test(w.trim()) ||
-    (/^[a-z]{3,}(?:er|or|ist|ian|ant)$/i.test(q) &&
-      !/(?:meter|metre|burner|planter|charger|holder|mixer|blender|grinder|dryer|washer|scanner|lighter|freezer|heater)$/i.test(q) &&
-      !THINGS.test(q))
-  );
-};
 /** Headings that hold a person's name or code as often as a bridge's or a firm's. */
 const EITHER = /^(?:names?|id|case|member|client|part|sub|who|user|customer|p ?id|s ?id|response|driver|player)\b/i,
   FOLK =

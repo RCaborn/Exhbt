@@ -714,7 +714,7 @@ function joined(all: Tally[]): Tally[] {
   for (const q of sets.values()) {
     if (q.length < 2 || q.length > 12) continue;
     const seen = new Set<string>();
-    for (const of of [
+    for (const nameOf of [
       (t: Tally) => t.b.titles.at(-1) ?? "",
       (t: Tally) => t.b.titles[0] ?? "",
       (t: Tally) => t.asked,
@@ -722,7 +722,7 @@ function joined(all: Tally[]): Tally[] {
       (t: Tally) => t.b.g.from.file.replace(/\.\w+$/, ""),
       (t: Tally) => (t.by.length ? "" : t.noun),
     ]) {
-      const names = q.map(of),
+      const names = q.map(nameOf),
         key = names.join("|");
       if (names.some((s) => !s) || new Set(names).size < names.length || seen.has(key)) continue;
       seen.add(key);
@@ -743,7 +743,7 @@ function joined(all: Tally[]): Tally[] {
         notes: [...new Set(q.flatMap((t) => t.notes))],
         noun: q.every((t) => t.noun === q[0]!.noun) ? q[0]!.noun : "",
         by: [
-          { name: "Group", of: q.flatMap((t) => t.n.map(() => of(t))) },
+          { name: "Group", of: q.flatMap((t) => t.n.map(() => nameOf(t))) },
           ...q[0]!.by.map((f, i) => ({ name: f.name === "Group" ? "Group 2" : f.name, of: q.flatMap((t) => t.by[i]!.of) })),
         ],
       });
