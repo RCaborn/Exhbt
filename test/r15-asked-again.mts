@@ -2,7 +2,11 @@
 import { AskedSchema, askedAgain } from "../asked";
 import { oneThing } from "../asked-one";
 import { limitSide, multiplying, noLine, runsDown, twoNames, unsaid } from "../asked-axes";
+import { cant } from "../cant";
+import { read } from "../forms/all";
 import { lean } from "../draw/lean";
+import { bind } from "../forms/kit";
+import { edited } from "./forms-kit";
 import { ask, plan, withFile, wrote } from "./r15-asked-kit";
 import { newer } from "./tools/older";
 import { end, is } from "./ok";
@@ -183,19 +187,63 @@ is("and left out it draws", signed("shares", { by: "home", leaveOut: [{ column: 
 /* What a mark is and which one is the finding's, where the plan doesn't settle it. */
 const marks = await withFile(
     "marks.csv",
-    [["year", "signed", "speed", "height"], ...Array.from({ length: 41 }, (_, i) => [1580 + i, ["yes", "no", "?", "yes"][i % 4]!, 20 + (i % 9), 30 + ((i * 5) % 13)])],
+    [
+      ["year", "signed", "speed", "height"],
+      ...Array.from({ length: 41 }, (_, i) => [1580 + i, ["yes", "no", "?", "yes"][i % 4]!, 20 + (i % 9), 30 + ((i * 5) % 13)]),
+    ],
     "# Registers\n\nHalf of the entries or more were signed. The measured drop was over the textbook's.",
   ),
-  part = ask(marks, { kind: "lines", title: "Entries were signed", measure: "Share signed, %", acrossName: "Calendar year", oneIs: "year", file: { table: "marks.csv", y: "signed", x: "year", how: "share", values: ["yes"] } }),
-  along = ask(marks, { kind: "lines", title: "The speed went up and down", measure: "Speed, m/s", acrossName: "Calendar year", oneIs: "year", file: { table: "marks.csv", y: "speed", x: "year", how: "each" } }),
-  dots = ask(marks, { kind: "cloud", title: "Speed and height", measure: "Speed, m/s", acrossName: "Height, cm", oneIs: "entry", file: { table: "marks.csv", y: "speed", x: "height", how: "each" } });
+  part = ask(marks, {
+    kind: "lines",
+    title: "Entries were signed",
+    measure: "Share signed, %",
+    acrossName: "Calendar year",
+    oneIs: "year",
+    file: { table: "marks.csv", y: "signed", x: "year", how: "share", values: ["yes"] },
+  }),
+  along = ask(marks, {
+    kind: "lines",
+    title: "The speed went up and down",
+    measure: "Speed, m/s",
+    acrossName: "Calendar year",
+    oneIs: "year",
+    file: { table: "marks.csv", y: "speed", x: "year", how: "each" },
+  }),
+  dots = ask(marks, {
+    kind: "cloud",
+    title: "Speed and height",
+    measure: "Speed, m/s",
+    acrossName: "Height, cm",
+    oneIs: "entry",
+    file: { table: "marks.csv", y: "speed", x: "height", how: "each" },
+  });
 is("a question mark is no answer", part.v[2] === null, part.cant || part.v.slice(0, 5).join());
 is("years have no comma", /\b1600\b/.test(along.words) && !/1,[56]\d\d/.test(along.words), along.cant || along.words.slice(0, 300));
 is("where readings are too close for dots, the line is what is spoken of", /Each point on the line is one year/.test(along.words));
-is("the scale along the bottom has no unit of the other one", /scale along the bottom starts at (?:about )?\d+(?: cm)?[.,]/.test(dots.words), dots.cant || dots.words.slice(-300));
-const drop = await wrote("# Drop\n\n| Flow | dP Ergun | dP meas |\n|---|---|---|\n| Low | 0.28 | 0.49 |\n| High | 7.61 | 9.66 |\n\nThe drop ran above the textbook formula.");
-const sides = ask(drop, { kind: "sides", title: "The drop ran above the textbook formula", measure: "Drop, kPa", across: ["dP Ergun", "dP meas"], oneIs: "flow", rows: [["Low", "0.28", "0.49"], ["High", "7.61", "9.66"]] });
-is("what was measured is the dark one beside a formula's", String(sides.g?.recipe.set?.darkAt) === "dP meas", sides.cant || JSON.stringify(sides.g?.recipe.set));
+is(
+  "the scale along the bottom has no unit of the other one",
+  /scale along the bottom starts at (?:about )?\d+(?: cm)?[.,]/.test(dots.words),
+  dots.cant || dots.words.slice(-300),
+);
+const drop = await wrote(
+  "# Drop\n\n| Flow | dP Ergun | dP meas |\n|---|---|---|\n| Low | 0.28 | 0.49 |\n| High | 7.61 | 9.66 |\n\nThe drop ran above the textbook formula.",
+);
+const sides = ask(drop, {
+  kind: "sides",
+  title: "The drop ran above the textbook formula",
+  measure: "Drop, kPa",
+  across: ["dP Ergun", "dP meas"],
+  oneIs: "flow",
+  rows: [
+    ["Low", "0.28", "0.49"],
+    ["High", "7.61", "9.66"],
+  ],
+});
+is(
+  "what was measured is the dark one beside a formula's",
+  String(sides.g?.recipe.set?.darkAt) === "dP meas",
+  sides.cant || JSON.stringify(sides.g?.recipe.set),
+);
 
 /* The rows' own units. */
 const shop = await wrote(
@@ -296,6 +344,36 @@ is(
   shorter("Monthly footfall, thousands of visits") === "Monthly footfall, thousands of visits",
   shorter("Monthly footfall, thousands of visits"),
 );
+
+/* The editor's own words on a number that can't be. */
+const claims = await wrote(
+    "# Claims\n\n| Who | Won | Heard |\n|---|---|---|\n| Alone | 25 | 87 |\n| With a solicitor | 33 | 57 |\n\nPeople with a solicitor won more often.",
+  ),
+  won = ask(claims, {
+    kind: "shares",
+    title: "People with a solicitor won more often",
+    measure: "Share of claims won, %",
+    oneIs: "claim",
+    rows: [
+      ["Alone", "25", "87"],
+      ["With a solicitor", "33", "57"],
+    ],
+  }),
+  over = edited(won.g!, { part: "v", row: 1, to: 60 });
+is("a share as read has nothing wrong with it", cant(read(won.g!)).length === 0);
+is(
+  "more than the whole it is a share of is refused",
+  cant(read(over)).some((c) => /more than the 57/.test(c.why)),
+  JSON.stringify(cant(read(over))).slice(0, 200),
+);
+
+/* Degrees said in words are the column's own, so they follow an edit. */
+const hot = [{ key: "v:0", value: 840, dp: 0, unit: "°C", says: "Kiln" }];
+is(
+  "840 degrees belongs to a column in °C",
+  bind("It reached 840 degrees by noon", hot).facts.length === 1 && !bind("It reached 840 degrees by noon", hot).loose.length,
+);
+is("840 hours doesn't", bind("It took 840 hours in all", hot).facts.length === 0);
 
 /* The one second try. */
 const again = askedAgain("There are 46 rows, and 40 is the most a list can hold");
