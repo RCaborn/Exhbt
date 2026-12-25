@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import { Button } from "@/components/ui/Button";
@@ -104,8 +104,7 @@ function KeptOffer(): ReactNode {
   };
   const { owner } = data;
   const { initial } = data.builder;
-  // Before anything is drawn, so the offer of a refresh never takes a room it then gives up.
-  useLayoutEffect(() => {
+  useEffect(() => {
     const found = readUnsaved(owner);
     const foundJobs = readUnsavedJobs(owner);
     const state = found && !serverHas(found.state, initial) ? found.state : null;
