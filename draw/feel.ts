@@ -1,4 +1,4 @@
-import { layout, miniOf, readLook, type Checked, type Laid } from "./index";
+import { layout, miniOf, readLook, type Checked, type Laid } from "./core";
 import { fewer, fill, guess, typeset, type Measure } from "./text";
 
 /**
