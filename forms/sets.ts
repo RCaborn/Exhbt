@@ -152,7 +152,8 @@ const MOST = 10,
   /** By name, on a phone, where every one is a line of words. */ NAMED = 6;
 /** The rows there is room for: the title's own, then the largest, in their order. */
 function shownOf(C: Combo[], D: string[], most = MOST): [Combo[], Combo[]] {
-  if (C.length <= most) return [C, []];
+  // "And one more" takes the room the one would.
+  if (C.length <= most + 1) return [C, []];
   const keep = new Set([...C].sort((a, b) => Number(D.includes(b.key)) - Number(D.includes(a.key)) || b.rows.length - a.rows.length).slice(0, most));
   return [C.filter((c) => keep.has(c)), C.filter((c) => !keep.has(c))];
 }

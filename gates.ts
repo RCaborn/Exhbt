@@ -141,6 +141,8 @@ export function namedByCount(tables: readonly Table[], sentences: readonly { tex
       if (!to || found.size !== 1) continue;
       c.levels = to.map((w) => w[0]!.toUpperCase() + w.slice(1));
       c.type = "group";
+      // "Cond" and "Grp" are said as what they are.
+      if (/^(?:cond|grp|gp)$/i.test(c.name.trim())) c.say = "Group";
       delete c.num;
       delete c.ordered;
       c.raw = c.raw.map((w, i) => (c.lv![i]! < 0 ? w : c.levels![c.lv![i]!]!));
