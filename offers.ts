@@ -12,12 +12,14 @@ import { tame } from "./text";
 export const OFFERS = { table: 3, all: 8, words: 14 };
 const from = (t: Table): string => `${tame(t.from.file).slice(0, 80)}${t.from.part ? `, ${tame(t.from.part).slice(0, 60)}` : ""}`;
 
+/** The same two measures as a path that comes back or settles are one picture, and `orbit` draws it: a curve through them isn't offered beside it. */
+const twice = (o: Offer, had: readonly Offer[]): boolean => o.form === "curve" && had.some((q) => q.form === "orbit" && q.table === o.table && [q.parts.x, q.parts.y].sort().join("\n") === [o.parts.x, o.parts.y].sort().join("\n"));
 export function offersOf(m: Material): Offer[] {
   const by = new Map<string, Offer[]>();
   for (const t of m.tables) {
     // A table code made out of another holds nothing new, and one it turned round is the same table twice: a form is offered the shape it fits.
     if (t.made && !t.turned) continue; const at = from(t), had = by.get(at) ?? []; by.set(at, had);
-    for (const f of LIST) { if (had.some((o) => o.form === f.id && o.table !== t.id)) continue; let got: Offer[] = []; try { got = f.offers(t, m); } catch { /* a form that breaks on a table offers nothing for it */ } had.push(...got.slice(0, OFFERS.table)); }
+    for (const f of LIST) { if (had.some((o) => o.form === f.id && o.table !== t.id)) continue; let got: Offer[] = []; try { got = f.offers(t, m); } catch { /* a form that breaks on a table offers nothing for it */ } had.push(...got.filter((o) => !twice(o, had)).slice(0, OFFERS.table)); }
   }
   // The first of every table, then the second of every table, so that no file crowds out another.
   const lists = [...by.values()].map((l) => l.slice(0, OFFERS.table)), out: Offer[] = []; for (let k = 0; k < OFFERS.table; k++) for (const l of lists) if (l[k] && out.length < OFFERS.all) out.push(l[k]!);
