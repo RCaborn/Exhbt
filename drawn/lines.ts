@@ -15,6 +15,7 @@ export function linesOf(w: Work) {
     [X0, Y0, X1, Y1] = F,
     onEdge = onEdgeOf(F);
   // an arrow: a shaft whose end meets the tip of a small open or solid head. It points at something; it isn't data.
+  const outside = (p: Pt) => p[1] < Y0 - 0.8 || p[1] > Y1 + 0.8 || p[0] < X0 - 0.8 || p[0] > X1 + 0.8;
   const tips = lineS.filter(
     (l) =>
       l.pts.length === 3 &&
@@ -110,9 +111,8 @@ export function linesOf(w: Work) {
       ).length;
       if (bare && anch.length < 60) g.blockers.push("a line has readings with no marker on them, so some may be hidden");
       const gone =
-        l.pieces.flatMap((p) => [p[0], p[p.length - 1]]).filter((p) => p[1] < Y0 - 0.8 || p[1] > Y1 + 0.8 || p[0] < X0 - 0.8 || p[0] > X1 + 0.8)
-          .length + (l.pieces.length === 1 ? all.filter((p) => p[1] < Y0 - 0.8 || p[1] > Y1 + 0.8).length * 2 : 0);
-      if (gone && !off) w.cutLine += Math.max(1, Math.ceil(gone / 2));
+        l.pieces.length === 1 ? all.filter(outside).length : Math.ceil(l.pieces.flatMap((p) => [p[0], p[p.length - 1]]).filter(outside).length / 2);
+      if (gone && !off) w.cutLine += gone;
       continue;
     }
     series.push({

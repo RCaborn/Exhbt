@@ -46,7 +46,7 @@ export function unnamedOf(w: Work) {
   if (M.legend && g.series.some((s) => !s.name)) g.notes.push("some sets of marks aren't in the key, so they have no name");
   if (!M.legend && g.series.filter((s) => s.kind !== "straight line").length > 1) g.notes.push("no legend was found, so the sets have no names");
   for (const r of M.rules)
-    if (r.stroke || r.fill) {
+    if (w.ruled.has(r) || r.stroke || r.fill) {
       const h = r.w > r.h,
         at = h ? cy(r) : cx(r),
         T = (h ? Y : X)?.ticks?.some((t) => near(t.pos, at, 1));
@@ -71,7 +71,7 @@ export function unnamedOf(w: Work) {
         (h ? vy : vx) &&
         (h ? at > Y0 + 1 && at < Y1 - 1 : at > X0 + 1 && at < X1 - 1)
       )
-        (g.rules ??= []).push({ [h ? "y" : "x"]: nice((h ? vy! : vx!)(at)), colour: c! });
+        (g.rules ??= []).push({ [h ? "y" : "x"]: nice((h ? vy! : vx!)(at)), colour: c!, ...(w.ruled.has(r) ? { name: w.ruled.get(r)! } : {}) });
     }
   if (g.rules)
     g.notes.push(`${g.rules.length} straight ${g.rules.length > 1 ? "lines run" : "line runs"} right across the graph, listed apart from the data`);

@@ -27,13 +27,27 @@ function within(F: Box, sh: Shapes, X: Axis | null, Y: Axis | null, blockers: st
   for (const s of sh.shapes) {
     const b = s.clip ? cut(s.box, s.clip) : s.box;
     if (b[2] < b[0] || b[3] < b[1]) continue; // clipped away entirely
+    if (s.pts.length > 2 && s.w < 0.01 && s.h < 0.01) continue; // a box of no size, which paints nothing (seaborn leaves one for each key)
     if (b[0] > zone[2] || b[2] < zone[0] || b[1] > zone[3] || b[3] < zone[1]) continue;
     const clippedToPlot = s.clip && inside(s.clip, F, 3);
     if (!clippedToPlot && !inside(s.box, F, 14)) continue; // belongs to something bigger
     if (s.box[0] > X1 - 0.6 || s.box[2] < X0 + 0.6 || s.box[1] > Y1 - 0.6 || s.box[3] < Y0 + 0.6) {
       if (!(near(s.box[1], Y0, 0.6) && s.h < 0.4) && !markerShape(s)) continue;
     } // wholly outside: a panel's title strip or the like
-    pool.push(s);
+    // an error bar drawn from its foot through its middle to its head is one stroke
+    const upright = !s.closed && s.stroke && !s.fill && s.pts.length > 2 && s.pts.length <= 5 && s.w < 0.05 && s.h > 0.5;
+    pool.push(
+      upright
+        ? {
+            ...s,
+            pts: [
+              [s.box[0], s.box[1]],
+              [s.box[0], s.box[3]],
+            ],
+            subs: 1,
+          }
+        : s,
+    );
   }
   // pictures inside the plot
   for (const im of sh.images) {

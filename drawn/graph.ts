@@ -4,6 +4,7 @@
 import type { Axis, Box, Graph, Run, Shapes, Work } from "./types";
 import { offsetOf } from "./axes";
 import { barsOf } from "./bars";
+import { boxesOf } from "./boxes";
 import { laidOver } from "./laid-over";
 import { areasOf, linesOf } from "./lines";
 import { marksOf } from "./marks";
@@ -55,8 +56,30 @@ export function graphOf(F: Box, X: Axis | null, Y: Axis | null, sh: Shapes, runs
   g.notes.push(...M.notes);
   const vx = X?.fit ? tidy(X.fit, F[0], F[2]) : null,
     vy = Y?.fit ? tidy(Y.fit, F[1], F[3]) : null;
+  const boxInfo = boxesOf(M, F, X, Y, g);
   const barInfo = M.bars.length ? barsOf(M.bars, F, X, Y, vx, vy, g) : null;
-  const w: Work = { F, sh, runs, used, X, Y, vx, vy, g, M, series: [], barInfo, off: 0, lineS: [], errs: [], ends: [], arrows: [], cutLine: 0 };
+  const w: Work = {
+    F,
+    sh,
+    runs,
+    used,
+    X,
+    Y,
+    vx,
+    vy,
+    g,
+    M,
+    series: [],
+    barInfo,
+    boxInfo,
+    off: 0,
+    lineS: [],
+    errs: [],
+    ends: [],
+    arrows: [],
+    ruled: new Map(),
+    cutLine: 0,
+  };
   for (const step of [markerSets, strokesOf, linesOf, areasOf, namesOf, valuesOf, unnamedOf, laidOver]) step(w);
   return g;
 }

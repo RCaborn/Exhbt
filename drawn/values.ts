@@ -1,7 +1,7 @@
 /**
  * From places on the page to the numbers of each set.
  */
-import type { Box, Pt, Series, Span, Work } from "./types";
+import type { BarMid, Box, Pt, Series, Span, Work } from "./types";
 import { onEdgeOf } from "./lines";
 import { median, near, sig, uniq } from "./small";
 
@@ -68,7 +68,11 @@ export function valuesOf(w: Work) {
         return { q, d: Math.abs(q.pos - p[0]), p };
       });
       const good = c.filter((k) => k.d < Math.max(0.6, 0.02 * catGap));
-      if (good.length === c.length && uniq(c.map((k) => k.q.name)).length === c.length) o.points = c.map((k) => [k.q.name, nice(vy(k.p[1]))]);
+      const take = (list: typeof c) => {
+        o.points = list.map((k) => [k.q.name, nice(vy(k.p[1]))]);
+        o.at = list.map((k) => k.p);
+      };
+      if (good.length === c.length && uniq(c.map((k) => k.q.name)).length === c.length) take(c);
       else if (
         s.kind === "line" &&
         (s.curved || s.smoothed || s.at.length > 5 * cat.length) &&
@@ -76,10 +80,10 @@ export function valuesOf(w: Work) {
         good.length >= cat.length &&
         good.length >= 3
       ) {
-        o.points = good.map((k) => [k.q.name, nice(vy(k.p[1]))]);
+        take(good);
         o.smoothed = true;
       } else if (good.length === c.length)
-        o.points = c.map((k) => [k.q.name, nice(vy(k.p[1]))]); // several readings under one name
+        take(c); // several readings under one name
       else g.blockers.push("points don't line up with the names on the x axis");
       if (o.points && uniq(good.map((k) => k.q.name)).length < cat.length && s.kind === "line")
         g.notes.push(`${s.name ?? "a line"} has no reading for some names`);
@@ -90,8 +94,10 @@ export function valuesOf(w: Work) {
       if (steps) {
         o.kind = "steps";
         o.steps = steps.map((t) => [nice(vx(t[0])), nice(vx(t[1])), nice(vy(t[2]))]);
+        o.at = steps.map((t) => [(t[0] + t[1]) / 2, t[2]]);
       } else {
         o.points = inn.map(([p]) => [nice(vx(p[0])), nice(vy(p[1]))]);
+        o.at = inn.map(([p]) => p);
         if (s.bare && (s.curved || s.at.length > 120)) {
           o.kind = "curve";
           o.about = "the shape of the line; the file doesn't show which places on it were readings";
@@ -99,15 +105,16 @@ export function valuesOf(w: Work) {
           o.kind = "curve";
           o.about = "the line was smoothed or has very many readings, so single readings can't be told apart";
         }
-        if (s.two) {
-          o.kind = "straight line";
-        }
+        if (s.two || (s.bare && !s.curved && sameSlope(s.at) && series.some((q) => q.shape && q.kind === "points"))) o.kind = "straight line";
       }
     }
     for (const k of ["ey", "ex"] as const)
       if (s[k]) {
         const v = k === "ey" ? vy : vx;
-        if (v) o[k === "ey" ? "errorY" : "errorX"] = inn.map(([, i]) => (s[k]![i] ? (s[k]![i]!.map((q) => nice(v(q))) as Span) : null));
+        if (!v) continue;
+        o[k === "ey" ? "errorY" : "errorX"] = inn.map(([, i]) => (s[k]![i] ? (s[k]![i]!.map((q) => nice(v(q))) as Span) : null));
+        if (k === "ey" || !s.ey)
+          o.ends = inn.map(([p, i]) => (s[k]![i] ? (s[k]![i]!.map((q): Pt => (k === "ey" ? [p[0], q] : [q, p[1]])) as [Pt, Pt]) : null));
       }
     if (s.smoothed) o.smoothed = true;
     if (inn.length === s.at.length && o.points?.length === s.at.length) s.out = o;
@@ -123,10 +130,27 @@ export function valuesOf(w: Work) {
       if (barInfo.hist) o.bins = s.out.map((b) => [nice(b.a!), nice(b.b!), nice(b.v)]);
       else o.bars = s.out.map((b) => [nice(b.k), nice(b.v)]);
       const e = s.out.map((b) => (b.m?.err ? (b.m.err.map((q) => nice((barInfo.vert ? vy! : vx!)(q))) as Span) : null));
-      if (e.some(Boolean)) o.error = e;
+      const spot = (m: BarMid, v: number): Pt => (m.vert ? [m.at, v] : [v, m.at]);
+      o.at = s.out.map((b) => spot(b.m, b.m.end));
+      if (e.some(Boolean)) {
+        o.error = e;
+        o.ends = s.out.map((b) => (b.m.err ? [spot(b.m, b.m.err[0]), spot(b.m, b.m.err[1])] : null));
+      }
       g.series.push(o);
     }
 
+  if (w.boxInfo) {
+    const read = w.boxInfo.vert ? vy! : vx!;
+    if (g.series.length || barInfo) g.blockers.push("other marks are drawn over the boxes");
+    for (const s of w.boxInfo.series)
+      g.series.push({
+        name: s.name ?? null,
+        kind: "boxes",
+        colour: s.colour,
+        boxes: s.fives.map((b) => [b.k, ...b.v.map((v) => nice(read(v)))] as [string, number, number, number, number, number]),
+        fives: s.fives.map((b) => b.at),
+      });
+  }
   if (clipped) {
     g.offAxis = clipped;
     g.notes.push(
@@ -174,6 +198,15 @@ function stepOf(p: Pt[]) {
     else out.push([p[i - 1][0], p[i][0], p[i][1]]);
   }
   return out.length >= 3 && jumps >= 2 ? out : null;
+}
+
+/** All its places on one sloping line, as a fitted line is when it was drawn with a hundred of them. */
+function sameSlope(p: Pt[]): boolean {
+  if (p.length < 3) return false;
+  const a = p[0],
+    b = p.reduce((q, o) => (Math.hypot(o[0] - a[0], o[1] - a[1]) > Math.hypot(q[0] - a[0], q[1] - a[1]) ? o : q)),
+    L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return L > 1 && p.every((o) => Math.abs((o[0] - a[0]) * (b[1] - a[1]) - (o[1] - a[1]) * (b[0] - a[0])) / L < 0.06);
 }
 
 /** The part of a straight line inside the box. */

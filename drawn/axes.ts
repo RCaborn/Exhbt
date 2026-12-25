@@ -124,6 +124,7 @@ export function sideOf(box: Box, side: keyof Sides, runs: Run[], segs: Segs): Ax
     res.marks = long.ticks.length;
     res.grid = long.grid.length;
     res.touch = long.ticks;
+    res.own = long.own;
     tries.push({ ...res, ticks: res.ticks });
   }
   if (!tries.length) return null;
@@ -145,9 +146,11 @@ export function segsAlong(segs: Segs, isX: boolean, edge: number, out: number, l
     a1 = isX ? ("y1" as const) : ("x1" as const),
     t: number[] = [],
     g: number[] = [];
+  let on = 0;
   for (const s of list) {
     if (s.at < lo - 1.5 || s.at > hi + 1.5) continue;
     const near1 = Math.min(Math.abs(s[a0] - edge), Math.abs(s[a1] - edge));
+    if (s.len < 14 && near1 < 0.6) on++;
     if (s.len < 14 && (near1 < 1.5 || (((s[a0] + s[a1]) / 2 - edge) * out > 0 && ((s[a0] + s[a1]) / 2 - edge) * out < 26))) t.push(s.at);
     else if (s.len >= 36 && s[a0] <= edge + 2 && s[a1] >= edge - 2) g.push(s.at);
   }
@@ -155,7 +158,7 @@ export function segsAlong(segs: Segs, isX: boolean, edge: number, out: number, l
     clusters(a, 0.12)
       .map((c) => c.v)
       .sort((p, q) => p - q);
-  return { ticks: u(t), grid: u(g) };
+  return { ticks: u(t), grid: u(g), own: on >= 3 };
 }
 
 /** 1e6, ×10^3 or +2.5e3 printed at the end of an axis changes every tick. */
@@ -188,7 +191,7 @@ export function pick(s: Sides): { X: Axis | null; Y: Axis | null } {
 /** Labels between two graphs belong to the nearer one. */
 export function sortOut(cands: { box: Box; s: Sides; X: Axis | null; Y: Axis | null }[]) {
   const every = ["left", "right", "top", "bottom"] as const;
-  const owners = new Map<Run, { d: number; side: string; box: Box }>(),
+  const owners = new Map<Run, { d: number; side: string; box: Box; own?: boolean }>(),
     gap = (c: { box: Box }, side: string, rs: Run[]) =>
       Math.min(
         ...rs.map((r) =>
@@ -208,7 +211,7 @@ export function sortOut(cands: { box: Box; s: Sides; X: Axis | null; Y: Axis | n
       for (const r of a.runs) {
         const d = Math.max(0, gap(c, side, a.runs)),
           o = owners.get(r);
-        if (!o || d < o.d - 0.5) owners.set(r, { d, side, box: c.box });
+        if (!o || (d < o.d - 0.5 && (a.own || !o.own)) || (a.own && !o.own && d < o.d + 8)) owners.set(r, { d, side, box: c.box, own: a.own });
       }
     }
   const flip = { left: "right", right: "left", top: "bottom", bottom: "top" };
@@ -221,7 +224,7 @@ export function sortOut(cands: { box: Box; s: Sides; X: Axis | null; Y: Axis | n
       if (
         a.runs.some((r) => {
           const o = owners.get(r)!;
-          return o.side === flip[side] && o.d < d - 1.5 && overlap(o.box, c.box) === 0;
+          return o.side === flip[side] && (o.d < d - 1.5 || (o.own && !a.own)) && overlap(o.box, c.box) === 0;
         })
       ) {
         c.s[side] = null;

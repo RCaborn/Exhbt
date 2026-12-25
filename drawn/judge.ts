@@ -53,8 +53,8 @@ export function judge(g: Graph, F: Box, X: Axis | null, Y: Axis | null) {
     if (A?.fit?.ambiguous) g.blockers.push(`the ${n} labels can be read two ways (${A.fit.scale} or ${A.fit.ambiguous})`);
   if (X?.fit?.coarse) g.notes.push("the x axis shows months, so dates are good to the month");
   if (!g.series.length && !g.blockers.length) g.blockers.push("no marks we can read");
-  const n = g.series.reduce((a, s) => a + (s.points ?? s.bars ?? s.bins ?? s.steps ?? []).length, 0);
-  if (g.series.length && n < 2) g.blockers.push("too few marks to be sure it's a graph");
+  const n = g.series.reduce((a, s) => a + (s.points ?? s.bars ?? s.bins ?? s.steps ?? s.boxes ?? []).length, 0);
+  if (g.series.length && n < 2 && !g.series[0].boxes) g.blockers.push("too few marks to be sure it's a graph");
   let c = 1;
   const why: string[] = [];
   for (const [A, len, nm] of [
@@ -86,6 +86,8 @@ export function judge(g: Graph, F: Box, X: Axis | null, Y: Axis | null) {
   delete g.unexplained;
   delete g.maybeKey;
   delete g.manyColours;
+  delete g.keys;
+  delete g.missing;
   delete g.area;
   delete g.total;
   return g;

@@ -84,6 +84,8 @@ export type Axis = {
   marks?: number;
   grid?: number;
   touch?: number[];
+  /** Its tick marks stand on this very edge. */
+  own?: boolean;
   side?: string;
   inherited?: boolean;
   gapUsed?: number;
@@ -118,12 +120,20 @@ export type Series = {
   bars?: [V, V][];
   bins?: [V, V, V][];
   steps?: [V, V, V][];
+  /** The group, then least, lower quarter, middle, upper quarter, most. */
+  boxes?: [string, number, number, number, number, number][];
   errorX?: Span[];
   errorY?: Span[];
   error?: Span[];
   smoothed?: boolean;
   about?: string;
   breaks?: number[];
+  /** Where each reading stood, in step with them: page points until the page is done, then fractions of the page from its top left corner (places.ts). */
+  at?: Pt[];
+  /** The five places of each box. */
+  fives?: Pt[][];
+  /** The two ends of each error bar. */
+  ends?: ([Pt, Pt] | null)[];
 };
 export type AxisSaid = {
   scale: string | null;
@@ -145,8 +155,10 @@ export type Graph = {
   notes: string[];
   series: Series[];
   legend?: string[];
-  rules?: { x?: V; y?: V; colour: string }[];
+  rules?: { x?: V; y?: V; colour: string; name?: string }[];
   offAxis?: number;
+  /** Loose dots beyond the lines of a box plot; the furthest each way is its group's least or most. */
+  loose?: number;
   xLabel?: string | null;
   yLabel?: string | null;
   title?: string | null;
@@ -157,6 +169,9 @@ export type Graph = {
   why?: string[];
   status?: string;
   turned?: number;
+  /** The page's width over its height, and the whole graph on it with its titles and key, as fractions from the top left: left, top, right, bottom. */
+  wide?: number;
+  whole?: Box;
   /** Only while it is being read. */
   manyColours?: boolean;
   area?: number;
@@ -164,6 +179,9 @@ export type Graph = {
   unexplained?: number;
   total?: number;
   maybeKey?: string;
+  /** What the key says, and which of its names have no marks in this graph; a key can serve several graphs in a row (panels.ts). */
+  keys?: { name: string; colours: (string | null)[]; dashed: boolean }[];
+  missing?: string[];
 };
 /** One set of marks while the graph is being read: still in places on the page. */
 export type Lot = {
@@ -221,6 +239,9 @@ export type BarLot = {
   out: { k: V; a: V | null; b: V | null; v: V; m: BarMid }[];
 };
 export type Bars = { series: BarLot[]; hist: boolean; vert: boolean; mids: BarMid[]; basePx: number };
+/** Boxes of one colour: the name each stands under, and its five numbers from the least to the most. */
+export type BoxLot = Omit<BarLot, "out"> & { fives: { k: string; at: Pt[]; v: number[] }[] };
+export type Boxes = { vert: boolean; series: BoxLot[] };
 export type Reader = (p: number) => V;
 /** The end of an error bar: where, whether the bar is upright, and the set it belongs to. */
 export type End = [number, number, number, Lot?];
@@ -238,12 +259,15 @@ export type Work = {
   M: Marks;
   series: Lot[];
   barInfo: Bars | null;
+  boxInfo: Boxes | null;
   /** Marks that lie outside the axes. */
   off: number;
   lineS: Line[];
   errs: Shape[];
   ends: End[];
   arrows: Pt[][];
+  /** Rules right across the graph that the key names. */
+  ruled: Map<Shape, string>;
   /** Readings lost where a line leaves the axes. */
   cutLine: number;
 };

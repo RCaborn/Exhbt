@@ -3,7 +3,7 @@
  */
 import type { Box, Key, Run, Shape, Shapes } from "./types";
 import { parseNumber } from "./labels";
-import { markerShape } from "./markers";
+import { isStroke, markerShape } from "./markers";
 import { cy, inside, lum, near, uniq } from "./small";
 
 /** The key of a graph, or null. `blockers` gets a line when a key is there and can't be told apart. */
@@ -16,13 +16,17 @@ export function legendOf(F: Box, sh: Shapes, runs: Run[], used: Set<Run>, blocke
   const around = sh.shapes.filter(
     (s) => s.w < 60 && s.h < 26 && s.box[0] > X0 - 40 && s.box[2] < X1 + 190 && s.box[1] > Y0 - 80 && s.box[3] < Y1 + 65,
   );
+  // a key's own background: a pale or empty box round its words
+  const plates = sh.shapes.filter(
+    (s) => s.closed && s.w > 14 && s.h > 7 && s.w < 0.9 * W && s.pts.length >= 4 && (s.fill ? lum(s.fill) > 0.9 : true),
+  );
   const entriesOn = (right: boolean) => {
     const out: Key[] = [];
     for (const t of texts) {
       const y = t.mid[1],
         fs = t.fs,
         edge = right ? t.box[2] : t.box[0];
-      const keys = around.filter(
+      const beside = around.filter(
         (s) =>
           (right
             ? s.box[0] >= edge - 0.5 && s.box[0] < edge + 9 * fs && s.box[2] < edge + 14 * fs
@@ -36,7 +40,8 @@ export function legendOf(F: Box, sh: Shapes, runs: Run[], used: Set<Run>, blocke
               (right ? o.box[0] > edge && o.box[2] <= s.box[0] + 0.5 : o.box[2] < edge && o.box[0] >= s.box[2] - 0.5),
           ),
       );
-      if (!keys.length) continue;
+      if (!beside.length) continue;
+      const keys = ofTheKey(beside, t, plates);
       const k0 = Math.min(...keys.map((s) => s.box[0])),
         k1 = Math.max(...keys.map((s) => s.box[2]));
       if (k1 - k0 > (right ? 7 : 5) * fs) continue;
@@ -49,7 +54,7 @@ export function legendOf(F: Box, sh: Shapes, runs: Run[], used: Set<Run>, blocke
     return (
       uniq(k.map((s) => (s.fill && lum(s.fill) < 0.97 ? s.fill : s.stroke))).join("+") +
       "|" +
-      uniq(k.map((s) => (s.pts.length === 2 ? (s.dash ? "dash" + s.dash : "line") : (markerShape(s)?.shape ?? "box")))).join("+")
+      uniq(k.map((s) => (isStroke(s) ? (s.dash ? "dash" + s.dash : "line") : (markerShape(s)?.shape ?? "box")))).join("+")
     );
   };
   const groupOf = (entries: Key[]) => {
@@ -79,7 +84,6 @@ export function legendOf(F: Box, sh: Shapes, runs: Run[], used: Set<Run>, blocke
       if (tx < kx0) legend = legendR;
     }
   }
-  const boxes = sh.shapes.filter((s) => s.closed && s.w > 14 && s.h > 7 && s.w < 0.9 * W && s.pts.length >= 4 && (s.fill ? lum(s.fill) > 0.9 : true));
   if (!legend && Math.max(entries.length, entriesR.length) > 1) {
     const lined = (en: Key[]) =>
       en.some((e) =>
@@ -91,7 +95,7 @@ export function legendOf(F: Box, sh: Shapes, runs: Run[], used: Set<Run>, blocke
             Math.abs(o.y - e.y) < 3 * e.t.fs &&
             !parseNumber(o.name) &&
             !parseNumber(e.name) &&
-            o.keys.concat(e.keys).every((k) => k.pts.length === 2 || k.rect),
+            o.keys.concat(e.keys).every((k) => isStroke(k) || k.rect),
         ),
       );
     if (lined(entries) || lined(entriesR)) blockers.push("there's a key, but two of its lines look the same");
@@ -99,9 +103,22 @@ export function legendOf(F: Box, sh: Shapes, runs: Run[], used: Set<Run>, blocke
   if (!legend && entries.length === 1) {
     const named = entries.filter((q) => !parseNumber(q.name)),
       e =
-        named.filter((q) => boxes.some((b) => inside(q.t.box, b.box, 1.5) && q.keys.every((k) => inside(k.box, b.box, 0.5) && k !== b)))[0] ??
-        named.find((q) => !q.in && q.keys.some((k) => k.pts.length === 2 || (k.rect && near(k.w, k.h, 1))));
+        named.filter((q) => plates.some((b) => inside(q.t.box, b.box, 1.5) && q.keys.every((k) => inside(k.box, b.box, 0.5) && k !== b)))[0] ??
+        named.find((q) => !q.in && q.keys.some((k) => isStroke(k) || (k.rect && near(k.w, k.h, 1))));
     if (e) legend = [e];
   }
   return legend;
+}
+
+/**
+ * A reading can lie under the key and beside one of its words (the key is laid over the graph). Of the shapes beside a word, the key's own
+ * pieces are the ones drawn after the key's background, and they aren't cut off at the edge of the axes as readings are.
+ */
+function ofTheKey(beside: Shape[], t: Run, plates: Shape[]): Shape[] {
+  if (beside.length < 2) return beside;
+  const plate = Math.max(-1, ...plates.filter((b) => inside(t.box, b.box, 1.5) && !beside.includes(b)).map((b) => b.seq)),
+    over = beside.filter((s) => s.seq > plate);
+  const own = over.length ? over : beside,
+    free = own.filter((s) => !s.clip);
+  return free.length && free.length < own.length ? free : own;
 }

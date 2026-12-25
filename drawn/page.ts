@@ -1,12 +1,14 @@
 /**
  * One page: its shapes and words, the boxes that could be graphs, and each graph read.
  */
-import type { Axis, Box, Frame, Graph, Matrix, Sides } from "./types";
+import type { Axis, Box, Frame, Graph, Run, Segs, Sides } from "./types";
 import { pick, segsAlong, sideOf, sortOut } from "./axes";
 import { framesOf, segsOf } from "./frames";
 import { graphOf } from "./graph";
 import { judge } from "./judge";
 import { parseNumber } from "./labels";
+import { shareKeys } from "./panels";
+import { placed, upright, wholeOf } from "./places";
 import { reader } from "./scales";
 import { shapesOf, type Codes, type Ops } from "./shapes";
 import { cut, near, overlap, sig } from "./small";
@@ -14,6 +16,19 @@ import { captionFor, runsOf, wordsFor } from "./words";
 
 /** A page with more drawn shapes than this isn't read: it would take too long, and a graph like that is a cloud. */
 const MOST = 20000;
+/** With readings under nought, Excel leaves the names beside the line at nought, inside the graph. */
+function atNought(box: Box, s: Sides, runs: Run[], segs: Segs) {
+  for (const [side, val, k] of [
+    ["bottom", s.left, 1],
+    ["left", s.bottom, 0],
+  ] as const) {
+    if (s[side]?.fit || s[side]?.cats || s[side]?.misfit || val?.fit?.scale !== "linear" || val.from === "labels") continue;
+    const nought = -val.fit.c / val.fit.k;
+    if (nought < box[k] + 4 || nought > box[k + 2] - 4) continue;
+    const at = sideOf(k ? [box[0], nought, box[2], box[3]] : [nought, box[1], box[2], box[3]], side, runs, segs);
+    if (at?.cats && !at.fit) s[side] = at;
+  }
+}
 /** What the reader asks of pdf.js's page. */
 export type Page = {
   view: number[];
@@ -41,14 +56,7 @@ export async function readPage(page: Page, pageNo: number, codes: Codes, turn = 
     w = vx1 - vx0,
     h = vy1 - vy0,
     rot = ((((page.rotate ?? 0) + turn) % 360) + 360) % 360;
-  const base: Matrix =
-    rot === 90
-      ? [0, -1, 1, 0, -vy0, vx1]
-      : rot === 180
-        ? [-1, 0, 0, -1, vx1, vy1]
-        : rot === 270
-          ? [0, 1, -1, 0, vy1, -vx0]
-          : [1, 0, 0, 1, -vx0, -vy0];
+  const base = upright(page.view, rot);
   const pg = rot % 180 ? { w: h, h: w } : { w, h };
   const dots = new Set<string>();
   for (let i = 0; i < ops.fnArray.length; i++)
@@ -110,6 +118,7 @@ export async function readPage(page: Page, pageNo: number, codes: Codes, turn = 
   for (const f of frames) {
     const side = (at: keyof Sides) => sideOf(f.box, at, runs, segs),
       s: Sides = { bottom: side("bottom"), left: side("left"), top: side("top"), right: side("right") };
+    atNought(f.box, s, runs, segs);
     const { X, Y } = pick(s);
     cands.push({ f, box: f.box, X, Y, s, score: 0 });
   }
@@ -178,13 +187,14 @@ export async function readPage(page: Page, pageNo: number, codes: Codes, turn = 
     if (r > 12 || r < 1 / 12) continue; // a colour bar
     kept.push(c);
   }
+  const built: { g: Graph; c: Cand }[] = [];
   for (const c of kept) {
     const g = graphOf(c.box, c.X, c.Y, sh, runs, pageNo);
     if (!c.X?.fit && !c.X?.cats)
       g.blockers.push(c.X?.misfit ? "the numbers along the x axis don't fit an even or a log scale" : "no labels we can read along the x axis");
     if (!c.Y?.fit && !c.Y?.cats)
       g.blockers.push(c.Y?.misfit ? "the numbers up the y axis don't fit an even or a log scale" : "no labels we can read up the y axis");
-    if (c.Y?.cats && !c.Y.fit && !g.series.some((s) => s.bars))
+    if (c.Y?.cats && !c.Y.fit && !g.series.some((s) => s.bars || s.boxes))
       g.blockers.push(c.Y.misfit ? "the numbers up the y axis don't fit an even or a log scale" : "the y axis has names, not numbers");
     if (c.X?.cats && c.X.misfit) g.notes.push("the numbers under the x axis aren't on an even scale, so they're used as names");
     if (c.box[0] < -0.05 * pg.w || c.box[2] > 1.05 * pg.w || c.box[1] < -0.05 * pg.h || c.box[3] > 1.05 * pg.h)
@@ -211,9 +221,14 @@ export async function readPage(page: Page, pageNo: number, codes: Codes, turn = 
             (Math.abs(+r1(p) - +r2(p)) < 0.01 * Math.abs(+r1(q) - +r1(p)) && Math.abs(+r1(q) - +r2(q)) < 0.01 * Math.abs(+r1(q) - +r1(p))));
         if (!same) g.blockers.push(`two ${n} axes with different scales, and nothing says which marks use which`);
       }
+    built.push({ g, c });
+  }
+  shareKeys(built.map((b) => b.g));
+  for (const { g, c } of built) {
     Object.assign(g, wordsFor(c.box, g, c.X, c.Y, runs));
     g.caption = captionFor(c.box, runs);
     judge(g, c.box, c.X, c.Y);
+    g.whole = wholeOf(c.box, g, [...(c.X?.runs ?? []), ...(c.Y?.runs ?? [])], runs);
     const marked = g.series.length || g.blockers.some((b) => !/^no |don't fit/.test(b));
     if (!marked && !(c.X?.from !== "labels" && c.Y?.from !== "labels")) continue;
     if (!marked && !c.X?.fit && !c.Y?.fit) continue;
@@ -223,5 +238,6 @@ export async function readPage(page: Page, pageNo: number, codes: Codes, turn = 
   out.flatText = runs.filter((r) => r.flat).reduce((a, r) => a + r.str.length, 0);
   out.sidewaysText = runs.filter((r) => r.upright).reduce((a, r) => a + r.str.length, 0);
   out.sideways = runs.filter((r) => r.upright && parseNumber(r.str)).length;
+  out.graphs.forEach((g) => placed(g, base, page.view, page.rotate ?? 0));
   return out;
 }

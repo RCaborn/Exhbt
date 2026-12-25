@@ -49,6 +49,8 @@ export function markerShape(s: Shape): Omit<Mark, "s"> | null {
     return { shape: "star or cross", c: P.length === 10 ? [P.reduce((a, p) => a + p[0], 0) / 10, P.reduce((a, p) => a + p[1], 0) / 10] : c };
   return null;
 }
+/** A plain stroke: two ends, or a straight run in a few pieces, as the line beside a word in a key often is. */
+export const isStroke = (s: Shape) => s.pts.length === 2 || (!s.closed && !s.curved && s.pts.length <= 5 && Math.min(s.w, s.h) < 0.2);
 const dedupe = (p: Pt[]) =>
   p.filter((q, i) => {
     const o = p[(i + 1) % p.length];
