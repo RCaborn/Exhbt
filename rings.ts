@@ -68,6 +68,8 @@ export type Theirs = {
   printed?: { row: number; text: string }[];
   /** Other words written on their plot, which ours leaves out and the page says so. */
   words?: string[];
+  /** Their boxes aren't all as wide as each other, which often says how many readings stand in each. Ours are, and the page says so. */
+  uneven?: true;
   /** What is on their graph that we couldn't place, "a fitted line", so that no redraw could keep its shape. */
   missing?: string[];
   /** Where their bars start, on the axis of their numbers. */

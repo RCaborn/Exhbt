@@ -50,6 +50,14 @@ for (const name of ["a07-errorline", "two-groups-err"]) {
   is("and the page says that ours leaves them out", /n = 24.*n = 58.*n = 15/.test(said(q)) && /leaves them out/.test(said(q)), said(q));
 }
 
+/* Boxes of several widths come out in one, and the page says so. */
+{
+  const { q } = await one("v3-box-widths"),
+    plain = await one("v2-row-over");
+  is("boxes that differ in width are owned up to", "g" in q && /differ in width/.test(said(q)), said(q));
+  is("and boxes of one width aren't", !/differ in width/.test(said(plain.q)), said(plain.q));
+}
+
 /* Sets that nobody named stay as they are, for "Line 1" is no word of theirs. */
 {
   const { q } = await one("b02-err-nolegend");

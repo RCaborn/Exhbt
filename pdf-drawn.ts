@@ -337,6 +337,7 @@ function shapeOf(g: Figure, sets: Sets, made: Made, own: readonly string[], fits
       ...(printed.length ? { printed } : {}),
       ...(rest.length ? { words: rest } : {}),
       ...(loose.length ? { loose } : {}),
+      ...(left(/^the boxes differ in width/) ? { uneven: true as const } : {}),
       ...(missing.length ? { missing } : {}),
       ...(g.base !== undefined && Number.isFinite(g.base) && sets.some((s) => s.bars || s.bins) ? { base: g.base } : {}),
       places,

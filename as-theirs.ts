@@ -139,6 +139,7 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
       `Your graph also says ${more ? `${some.join(", ")} and ${more} more` : some.length > 1 ? `${some.slice(0, -1).join(", ")} and ${some.at(-1)}` : some[0]}. Ours leaves ${T.words.length > 1 ? "them" : "it"} out.`,
     );
   }
+  if (T.uneven) told.push("Your boxes differ in width. Ours are all one width.");
   const { cols, spotted } = columns(T, all, arms),
     head = (c: Theirs["cols"][number]) => table.head[T.cols.indexOf(c)] ?? "",
     upName = T.sets[0]!.drawn === "boxes" ? shared(["b0", "b2", "b4"].map((c) => head(c as "b0"))) : head("v"),
