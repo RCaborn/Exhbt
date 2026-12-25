@@ -7,6 +7,7 @@ import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import type { NewThemeId } from "@/lib/portfolio-themes-new-types";
 import type { JobPageData, JobPageProps } from "../JobLinkView";
 import { TiledJob } from "../jobs/TiledJob";
+import { CountedLine } from "../opened/CountedLine";
 import { FOOT_LINK } from "../PortfolioHome";
 import { fontFamily, lookAttrs, printStyle, themeStyle } from "../themeFonts";
 import { homeCss, SHARED_CSS, WIDE } from "./home-css";
@@ -117,6 +118,7 @@ function PickedJob({ data, startHref = "/start", pageUrl, embedded = false, edit
             </Link>
             <FootLinks pageUrl={pageUrl} className={FOOT_LINK} />
           </p>
+          {data.counted && <CountedLine name={data.counted} />}
         </footer>
       </div>
     </div>
