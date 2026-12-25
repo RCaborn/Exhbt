@@ -19,4 +19,4 @@ export function outOf(g: Checked, m: Material, b?: Behind): NonNullable<PlotData
   return [...said, ...blank].slice(0, MOST);
 }
 /** The same graph with them on it, where there are any. */
-export const withOut = (g: Checked | undefined, m: Material, b?: Behind): Checked | undefined => { if (!g?.data) return g; const out = outOf(g, m, b); return out.length ? { ...g, data: { ...g.data, out } } : g; };
+export const withOut = (g: Checked | undefined, m: Material, b?: Behind): Checked | undefined => { if (!g?.data || !m?.tables) return g; const out = outOf(g, m, b); return out.length ? { ...g, data: { ...g.data, out } } : g; };
