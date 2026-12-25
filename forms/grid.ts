@@ -1191,8 +1191,19 @@ function counts(s: Scene, g: Graph): void {
   }
   if (F.right && !tile) {
     const right = q.R.reduce((a, _, i) => a + (q.at[i]![i] ?? 0), 0);
-    s.write("finding", [{ text: `${Math.round((100 * right) / Math.max(1, total(q.at.flat())))}%`, size: big, weight: "f" }], left, foot + 6);
-    foot += big * LEAD + 8;
+    const share = `${Math.round((100 * right) / Math.max(1, total(q.at.flat())))}%`;
+    // It stands at the foot of the column of what each row had right, and says what it is: under the first column it read as that column's own.
+    s.write(
+      "finding",
+      [
+        { text: share, size: big, weight: "f" },
+        { text: "right in all", size: tz },
+      ],
+      ends ? s.w - EDGE : left,
+      foot + 6,
+      ends ? "end" : "start",
+    );
+    foot += (big + tz) * LEAD + 8;
   }
   if (near1) {
     const all1 = total(all.at.flat()),
