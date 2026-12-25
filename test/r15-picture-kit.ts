@@ -184,7 +184,7 @@ export function score(t: Truth, read: Read, a?: PictureAnswer): Score {
     if (r.low !== undefined && Math.abs(r.low - m.low!) <= yOk) out.endsRight++;
     if (r.high !== undefined && Math.abs(r.high - m.high!) <= yOk) out.endsRight++;
   }
-  if (line)
+  if (line && !names)
     for (const r of got.readings) {
       const s = t.marks.filter((m) => m.set === r.set),
         x = num(r.x),
