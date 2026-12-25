@@ -86,7 +86,9 @@ export function whose(p: Picture, a: PictureAnswer, inks: Ink[], ground: Rgb): {
       const name = inks.map((k) => answersTo(k.colour, s.colour)),
         close = (x: number, y: number) => there(p, inks, x, y, ground),
         key = s.keyX !== null && s.keyY !== null ? close(s.keyX, s.keyY) : null,
-        at = a.marks.filter((m) => m.set === i + 1).map((m) => close(m.x, m.y)),
+        // A piece of a stacked bar is told by its end, where the next piece starts, so it is looked at a little way in.
+        into = a.kind === "stacked bars" ? 5 : 0,
+        at = a.marks.filter((m) => m.set === i + 1).map((m) => close(m.x, m.y + into)),
         marks = at.length ? inks.map((_, k) => at.reduce((n, q) => n + q[k]!, 0) / at.length) : null;
       return { name, key, marks, sum: inks.map((_, k) => name[k]! + 1.1 * (key?.[k] ?? 0) + 1.3 * (marks?.[k] ?? 0)) };
     });
@@ -125,7 +127,7 @@ export function whose(p: Picture, a: PictureAnswer, inks: Ink[], ground: Rgb): {
 
 /** Two inks that can't be told apart where they are thin: one is only a fainter shade of the other, or they are nearly one colour. */
 export function alike(a: Rgb, b: Rgb, ground: Rgb, solid: boolean): boolean {
-  if (far(a, b) < (solid ? 30 : 45)) return true;
+  if (far(a, b) < (solid ? 40 : 45)) return true;
   if (solid) return false;
   const u = a.map((v, i) => v - ground[i]!),
     v = b.map((q, i) => q - ground[i]!),
@@ -156,7 +158,7 @@ export function layers(p: Picture, b: Box, inks: (Rgb | null)[], ground: Rgb): L
       if (Math.hypot(...d) < 20) continue;
       let k = 0,
         f = 0,
-        off = 46;
+        off = 68;
       for (const q of all) {
         const s = (d[0] * q.u[0] + d[1] * q.u[1] + d[2] * q.u[2]) / q.n,
           // Ink may be darker than the sample its colour was taken from (see-through dots, one over another).

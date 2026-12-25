@@ -1,4 +1,4 @@
-import { DARK, type Layers } from "./ink";
+import type { Layers } from "./ink";
 import { blobs } from "./pixels";
 
 /** What was read, as plain shapes to be drawn again. */
@@ -77,13 +77,11 @@ export function left(q: Layers, shapes: Shape[], spare: number): { bare: number;
         if (!who[i]) none++;
       }
     }
-    (globalThis as any).__rest?.(rest, w, h, set); // DBG
     // A fitted line in the dots' own colour is expected to be left over: only pieces as thick as a dot count then.
     if (spare) out = 0;
     else for (const b of blobs(rest, w, h)) lump = Math.max(lump, b.n / one);
     bare = Math.max(bare, out / Math.max(1, ink));
     empty = Math.max(empty, none / Math.max(1, put));
   }
-  void DARK;
   return { bare, empty, lump };
 }

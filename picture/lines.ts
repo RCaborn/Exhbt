@@ -3,7 +3,7 @@ import type { Layers } from "./ink";
 /** One line of one ink, followed from left to right: its middle in every column where it can be seen. */
 export type Trace = { set: number; from: number; /** NaN where another line covers it. */ y: Float64Array; half: number };
 
-export function traceOf(q: Layers, set: number, told: { x: number; y: number }[]): Trace | null {
+export function traceOf(q: Layers, set: number): Trace | null {
   const { w, h, who, full } = q;
   type Run = { y: number; n: number; t: number; b: number };
   const cols: Run[][] = [];
@@ -29,8 +29,7 @@ export function traceOf(q: Layers, set: number, told: { x: number; y: number }[]
     to = cols.length - 1 - [...cols].reverse().findIndex((c) => c.length);
   if (from < 0 || to - from < 8) return null;
   // The way through the columns that jumps least. A column may be passed over where the line is hidden, at a small price each.
-  const out = new Float64Array(to - from + 1).fill(NaN),
-    near = [...told].sort((a, b) => a.x - b.x);
+  const out = new Float64Array(to - from + 1).fill(NaN);
   type Way = { cost: number; run: Run; x: number; back: Way | null; slope: number };
   let live: Way[] = [];
   let best: Way | null = null;
@@ -56,7 +55,6 @@ export function traceOf(q: Layers, set: number, told: { x: number; y: number }[]
     out[l.x - from] = l.run.y;
     thick.push(l.run.n);
   }
-  void near;
   thick.sort((a, b) => a - b);
   return { set, from, y: out, half: Math.max(0.5, (thick[Math.floor(thick.length * 0.15)] ?? 1) / 2) };
 }

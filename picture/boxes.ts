@@ -35,8 +35,7 @@ export function boxAt(p: Picture, x: number, gap: number, rows: [number, number]
   /** The level strokes in the box, off its middle so that a whisker can't join them. */
   const xs: number[] = [];
   for (let X = L.x + 4; X < R.x - 3; X++) if (Math.abs(X + 0.5 - mid) > 3) xs.push(X);
-  const depth = (y: number) => median(xs.map((X) => far(p.at(X, y), p.at(X, L.t + 5)))),
-    stroke = (y0: number, y1: number) => {
+  const stroke = (y0: number, y1: number) => {
       let s = 0,
         at = 0;
       for (let y = y0; y < y1; y++) {
@@ -47,7 +46,6 @@ export function boxAt(p: Picture, x: number, gap: number, rows: [number, number]
       }
       return s ? at / s : NaN;
     };
-  void depth;
   const q3 = stroke(L.t - 2, L.t + 3),
     q1 = stroke(L.b - 3, L.b + 2);
   let middle = NaN,

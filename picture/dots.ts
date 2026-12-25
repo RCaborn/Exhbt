@@ -45,7 +45,7 @@ function filled(m: Uint8Array, w: number, h: number, most: number): void {
 type Disc = { x: number; y: number };
 const cover = (d: Disc, r: number, x: number, y: number) => Math.max(0, Math.min(1, r + 0.5 - Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y)));
 
-export type Field = { m: Uint8Array; q: Layers; set: number; r: number; depth: Float32Array };
+export type Field = { lined: boolean; m: Uint8Array; q: Layers; set: number; r: number; depth: Float32Array; /** Ink too thin to be a dot: a line on its way through. It is nobody's fault that no dot covers it. */ thin: Uint8Array };
 /** What is wrong with these discs as a picture of the ink: ink inside them that is missing, and ink close round them that they leave out. Ink of another set hides what is under it. */
 function wrong(f: Field, ds: Disc[], extra = 1.6): number {
   const { w, h, who, full } = f.q;
@@ -71,7 +71,7 @@ function wrong(f: Field, ds: Disc[], extra = 1.6): number {
         c = Math.max(c, cover(d, f.r, x, y));
         by ||= Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) < f.r + extra;
       }
-      if (!by) continue;
+      if (!by || (!c && f.lined && f.thin[i])) continue;
       const v = f.m[i] ? Math.max(full[i]!, k === f.set ? full[i]! : 1) : k === f.set ? full[i]! : 0;
       sum += Math.abs(c - v);
     }
@@ -131,16 +131,26 @@ export function fieldOf(q: Layers, set: number, told: { x: number; y: number }[]
   let r = deep - 0.1;
   const same = alone.filter((b) => (b.r - b.l) / 2 < deep * 2.2 && (b.r - b.l) / 2 > deep * 0.6);
   if (same.length >= (joined ? 3 : 2)) r = Math.sqrt(median(same.map((b) => b.at.reduce((s, i) => s + q.full[i]!, 0))) / Math.PI);
-  return { m, q, set, r: Math.max(1.8, r), depth };
+  return { lined: joined, m, q, set, r: Math.max(1.8, r), depth, thin: new Uint8Array(m.length) };
 }
 
-export function dotsOf(f: Field): { dots: Dot[]; odd: number } {
+/** `line`: the dots are the markers of one line, which has one height at each place across. */
+export function dotsOf(f: Field, line = false): { dots: Dot[]; odd: number } {
   const { q, r } = f,
     core = new Uint8Array(f.m.length),
     // Beside a line, only what is clearly thicker than the line is a marker.
     ridge = median([...f.depth].filter((d, i) => d >= 1 && d < r * 0.62 && f.m[i]!).slice(0, 20000)) || 0,
     least = Math.max(r * 0.66, Math.min(ridge + 0.8, r * 0.8));
   for (let i = 0; i < core.length; i++) if (f.depth[i]! >= least) core[i] = 1;
+  for (let i = 0; i < core.length; i++) f.thin[i] = f.m[i]!;
+  const reach = Math.ceil(least + 1);
+  for (let i = 0; i < core.length; i++) {
+    if (!core[i]) continue;
+    const x = i % q.w,
+      y = (i - x) / q.w;
+    for (let Y = Math.max(0, y - reach); Y <= Math.min(q.h - 1, y + reach); Y++)
+      for (let X = Math.max(0, x - reach); X <= Math.min(q.w - 1, x + reach); X++) if ((X - x) ** 2 + (Y - y) ** 2 <= (least + 1) ** 2) f.thin[Y * q.w + X] = 0;
+  }
   const dots: Dot[] = [];
   let odd = 0;
   const disc = Math.PI * r * r;
@@ -156,19 +166,22 @@ export function dotsOf(f: Field): { dots: Dot[]; odd: number } {
         const g = settle(f, [...best.ds, s]);
         if (!next || g.e < next.e) next = g;
       }
+      // A line that ends inside a dot leaves a crumb beside it, so there a second dot has more to explain.
       // What wasn't covered before counts too: the first disc's own surroundings are all that `wrong` looks at.
-      if (!next || reached(f, b.at, best.ds) - reached(f, b.at, next.ds) + (best.e - next.e) < disc * 0.22) break;
+      if (!next || reached(f, b.at, best.ds) - reached(f, b.at, next.ds) + (best.e - next.e) < disc * (f.lined ? 0.48 : 0.22)) break;
+      if (line && next.ds.some((d, i) => next.ds.some((o, j) => j > i && Math.abs(d.x - o.x) < r))) break;
       best = next;
     }
     if (best.e > disc * 0.75 * best.ds.length) odd++;
     for (const d of best.ds) dots.push({ set: f.set, x: d.x, y: d.y, seen: seenOf(f, d) });
   }
+  if (line) return { dots, odd };
   // Ink no disc reaches, in a piece as large as a good part of a dot: a dot mostly behind its neighbour.
   const rest = new Uint8Array(f.m.length);
   for (let i = 0; i < rest.length; i++) {
     const x = i % q.w,
       y = (i - x) / q.w;
-    if (f.m[i] && f.depth[i]! < least + 1 && !dots.some((d) => Math.abs(d.x - x) < r + 2 && Math.abs(d.y - y) < r + 2 && Math.hypot(d.x - x - 0.5, d.y - y - 0.5) < r + 0.8)) rest[i] = 1;
+    if (f.m[i] && !(f.lined && f.thin[i]) && f.depth[i]! < least + 1 && !dots.some((d) => Math.abs(d.x - x) < r + 2 && Math.abs(d.y - y) < r + 2 && Math.hypot(d.x - x - 0.5, d.y - y - 0.5) < r + 0.8)) rest[i] = 1;
   }
   for (const b of blobs(rest, q.w, q.h)) {
     if (b.n < disc * 0.2 || Math.max(b.r - b.l, b.b - b.t) > 2.3 * r) continue;
@@ -179,8 +192,13 @@ export function dotsOf(f: Field): { dots: Dot[]; odd: number } {
     if (reached(f, b.at, g.ds) > b.n * 0.3) continue;
     // It has to explain more than it costs: the crumbs round a dot that was measured a little small are no second dot.
     if (wrong(f, [...by, { x: b.x, y: b.y }]) - g.e < 0 || settle(f, by).e + b.n - g.e < disc * 0.3) continue;
-    by.forEach((o, k) => ([o.x, o.y] = [g.ds[k]!.x, g.ds[k]!.y]));
-    dots.push({ set: f.set, x: d.x, y: d.y, seen: seenOf(f, d) });
+    // The one it was found beside may have settled in the wrong place, on the end of a line say: then one disc here does for both.
+    const over = by.findIndex((o, k) => Math.hypot(o.x - d.x, o.y - d.y) < 1.2 * r && settle(f, g.ds.filter((_, j) => j !== k)).e - g.e < disc * 0.06),
+      kept = over < 0 ? g.ds : settle(f, g.ds.filter((_, j) => j !== over)).ds;
+    if (over >= 0) dots.splice(dots.indexOf(by[over]!), 1);
+    by.filter((_, k) => k !== over).forEach((o, k) => ([o.x, o.y] = [kept[k]!.x, kept[k]!.y]));
+    const last = kept[kept.length - 1]!;
+    dots.push({ set: f.set, x: last.x, y: last.y, seen: seenOf(f, last) });
   }
   return { dots, odd };
 }

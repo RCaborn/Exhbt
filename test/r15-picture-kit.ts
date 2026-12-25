@@ -85,17 +85,23 @@ export function shaken(t: Truth, seed: number, px = 8, part = 0.02): PictureAnsw
 /* ---------------- how right a reading is ---------------- */
 import { labelDay, labelNumber } from "../picture/axes";
 import type { Read } from "../picture/measure";
-export type Score = { read: boolean; of: number; right: number; worst: number; missed: number; made: number; wrong: number; ends: number; endsRight: number; endsOf: number };
+export type Score = { read: boolean; of: number; right: number; worst: number; missed: number; made: number; wrong: number; ends: number; endsRight: number; endsOf: number; /** Sets whose name in the table is another's. */ names: number };
 
 /**
  * A mark is right when it stands within 1% of the axis, or one pixel, of the true one on both axes. A line drawn without marks is right where
  * the reading of it passes a true point that close. A reading with no true mark near it is made up; one near but not right is wrong.
  */
-export function score(t: Truth, got: Read): Score {
-  const none = { read: false, of: t.marks.length + (t.boxes?.length ?? 0) * 5, right: 0, worst: 0, missed: 0, made: 0, wrong: 0, ends: 0, endsRight: 0, endsOf: 0 };
+export function score(t: Truth, read: Read, a?: PictureAnswer): Score {
+  // Haiku may list the sets in another order than we do, so they are matched by name. A name given to another's marks counts as wrong marks.
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""),
+    one = (sets: { drawn: string }[]) => sets.filter((s) => s.drawn !== "fitted line").length === 1,
+    to = (a?.sets ?? []).map((s) => (one(t.sets) && one(a!.sets) ? t.sets.findIndex((q) => q.drawn !== "fitted line") : t.sets.findIndex((q) => plain(q.name) === plain(s.name)))),
+    label = (x: string) => t.marks.map((m) => String(m.x)).find((m) => plain(m) === plain(x)) ?? x,
+    got: Read = { ...read, readings: read.readings.map((r) => ({ ...r, set: a ? (to[r.set] ?? -1) : r.set, x: t.x.type === "names" ? label(r.x) : r.x })) };
+  const none = { read: false, of: t.marks.length + (t.boxes?.length ?? 0) * 5, right: 0, worst: 0, missed: 0, made: 0, wrong: 0, ends: 0, endsRight: 0, endsOf: 0, names: 0 };
   if (!got.sure) return none;
+  none.names = a ? new Set(read.readings.map((r) => r.set).filter((k) => (to[k] ?? -1) < 0)).size : 0;
   const tens = t.y.type === "a scale of tens",
-    valueAt = (k: Tick) => k.px ?? 0,
     f = (v: number) => (tens ? Math.log10(v) : v),
     side = t.sideways ? "px" : "py",
     yT = t.y.ticks.map((q) => ({ v: f(labelNumber(q.says)!), p: q[side]! })),
@@ -103,7 +109,6 @@ export function score(t: Truth, got: Read): Score {
     yPx = ySpan / Math.abs(yT[yT.length - 1]!.p - yT[0]!.p),
     yOk = Math.max(0.01 * ySpan, yPx) * 1.0001,
     out: Score = { ...none, read: true };
-  void valueAt;
   const errs: number[] = [],
     note = (e: number) => {
       errs.push(e / ySpan);
@@ -113,7 +118,7 @@ export function score(t: Truth, got: Read): Score {
     };
   if (t.boxes) {
     for (const b of t.boxes) {
-      const g = got.boxes.find((q) => q.name === b.x);
+      const g = got.boxes.find((q) => plain(q.name) === plain(b.x));
       if (!g) {
         out.missed += 5;
         continue;
@@ -197,3 +202,61 @@ export function score(t: Truth, got: Read): Score {
   out.worst = Math.max(...errs, 0);
   return out;
 }
+
+/* ---------------- answers spoilt in one way ---------------- */
+export const SPOILS = {
+  "a mark on the wrong line": (a: PictureAnswer) => {
+    if (a.sets.length < 2 || !a.marks.length) return false;
+    const m = a.marks[Math.floor(a.marks.length / 3)]!;
+    m.set = (m.set % a.sets.filter((s) => s.drawn !== "fitted line").length) + 1;
+    return a.sets.filter((s) => s.drawn !== "fitted line").length > 1;
+  },
+  "a mark left out": (a: PictureAnswer) => a.marks.splice(Math.floor(a.marks.length / 2), 1).length > 0,
+  "a mark too many": (a: PictureAnswer) => {
+    const m = a.marks[0];
+    if (!m) return false;
+    const k = a.marks[a.marks.length - 1]!;
+    a.marks.push({ ...m, x: (m.x + k.x) / 2 + 11, y: (m.y + k.y) / 2 - 17, value: (m.value + k.value) / 2 });
+    return true;
+  },
+  "two ticks swapped": (a: PictureAnswer) => {
+    const t = (a.side.type === "names" ? a.bottom : a.side).ticks;
+    [t[1]!.says, t[2]!.says] = [t[2]!.says, t[1]!.says];
+    return true;
+  },
+  "a colour named wrongly": (a: PictureAnswer) => {
+    const s = a.sets[0]!;
+    s.colour = s.colour === "green" ? "red" : "green";
+    return true;
+  },
+  "every number one label up": (a: PictureAnswer) => {
+    const x = a.side.type === "names" ? a.bottom : a.side,
+      says = x.ticks.map((t) => t.says);
+    x.ticks = x.ticks.slice(0, -1).map((t, k) => ({ says: says[k + 1]!, at: t.at }));
+    return x.ticks.length >= 3;
+  },
+  "two sets' names swapped": (a: PictureAnswer) => {
+    if (a.sets.length < 2 || a.sets.some((s) => s.drawn === "fitted line")) return false;
+    const [x, y] = [a.sets[0]!, a.sets[1]!];
+    [x.name, y.name] = [y.name, x.name];
+    return true;
+  },
+  "two sets' colours swapped": (a: PictureAnswer) => {
+    if (a.sets.length < 2 || a.sets.some((s) => s.drawn === "fitted line")) return false;
+    const [x, y] = [a.sets[0]!, a.sets[1]!];
+    [x.colour, y.colour] = [y.colour, x.colour];
+    return true;
+  },
+  "two names along the axis swapped": (a: PictureAnswer) => {
+    const x = a.bottom.type === "names" ? a.bottom : a.side.type === "names" ? a.side : null;
+    if (!x || x.ticks.length < 3) return false;
+    [x.ticks[0]!.says, x.ticks[1]!.says] = [x.ticks[1]!.says, x.ticks[0]!.says];
+    return true;
+  },
+  "a tick left out": (a: PictureAnswer) => a.side.ticks.length > 4 && a.side.ticks.splice(2, 1).length > 0,
+  "no key given": (a: PictureAnswer) => {
+    if (!a.sets.some((s) => s.keyX !== null)) return false;
+    for (const s of a.sets) [s.keyX, s.keyY] = [null, null];
+    return true;
+  },
+} satisfies Record<string, (a: PictureAnswer) => boolean>;

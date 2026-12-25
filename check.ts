@@ -1597,7 +1597,9 @@ export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick, titles: rea
   let v = m.views.slice(0, 6).find((q) => q.mark && gives(q));
   const q: string[] = [];
   if (!v) return bySimple(m, misses, pick);
-  if (tableOf(m, v.table)!.confirm) q.push("These points were read back from the picture in your PDF. Do they match your graph?");
+  const seen = tableOf(m, v.table)!;
+  if (seen.confirm && seen.from.kind === "picture") q.push("These numbers were read off the picture of your graph. Do they match it?");
+  else if (seen.confirm) q.push("These points were read back from the picture in your PDF. Do they match your graph?");
   if (pick) {
     const f = m.facts.find((x) => x.id === pick.mark.toUpperCase()),
       mark = f && visible(m, v).includes(f) ? f : v.mark,

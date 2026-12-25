@@ -42,6 +42,8 @@ export type Read = {
   boxes: (Whiskers & { name: string; values: number[]; out: number[] })[];
   /** How many of Haiku's own readings agreed with the ink, of how many. */
   agreed: [number, number];
+  /** The redraw against the picture: the share of ink nothing explains, the share of the redraw with no ink under it, and the largest piece of bare ink in marks. */
+  over?: { bare: number; empty: number; lump: number };
 };
 
 const refuse = (why: Why, more: Partial<Read> = {}): Read => ({
@@ -73,7 +75,6 @@ function frame(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, level: 
   // With no frame round it a bar or a dot may stand higher than the last number on the side.
   const gapY = Math.abs(side.b * (side.ticks[1]!.v - side.ticks[0]!.v)),
     over = level.some((q) => q.share > 0.9 && Math.abs(q.y - t) <= 4) ? 2 : Math.min(gapY, p.h * 0.2);
-  void a;
   // Bars about the first and last name may reach past a rule that is only as long as its ticks.
   const spare = level.some((q) => q.share > 0.9 && q.r - q.l > r - l - 6) && upright.length ? 2 : Math.min(gapX * 0.55, p.w * 0.08);
   return { l: Math.max(0, l - (l > spare ? 2 : 0)), t: Math.max(0, t - over), r: Math.min(p.w, r + spare), b: Math.min(p.h, b + 2) };
@@ -137,7 +138,8 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   if (!level.length && !stands.length) return refuse(whole.share < 0.4 ? "photo" : "no axes");
 
   /* ---------- the axes ---------- */
-  const side = fitAxis(turned, a.side.type, a.side.ticks, [0, Math.max(...sx) + 10], page),
+  // On the turned copy of a picture whose bars lie down, the numbers stand to the right of the names.
+  const side = fitAxis(turned, a.side.type, a.side.ticks, lying ? [Math.min(...sx) - 10, p.w] : [0, Math.max(...sx) + 10], page),
     bottom = fitAxis(p, a.bottom.type, a.bottom.ticks, [Math.min(...sy) - 10, p.h], page);
   if (!side || side.kind === "names" || side.kind === "dates") return refuse(whole.share < 0.3 ? "photo" : "side axis");
   if (!bottom) return refuse(whole.share < 0.3 ? "photo" : "bottom axis");
@@ -149,7 +151,8 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   const border = (q: Level[], w: number, ends: Level[]) =>
     q.some((s) => (s.r >= w - 1 && !ends.some((e) => e.y >= w - 5)) || (s.l <= 0 && !ends.some((e) => e.y <= 4)));
   if (border(level, p.w, stands) || border(stands, p.h, level)) return refuse("cut");
-  if (secondScale(turned, box, page)) return refuse("two scales");
+  const farRight = Math.max(...stands.filter((q) => q.share > 0.9).map((q) => q.y), 0);
+  if (!lying && farRight > Math.max(...bottom.ticks.map((t) => t.at)) && secondScale(turned, { ...box, r: farRight }, page)) return refuse("two scales");
 
   if (a.kind === "box plot") return boxPlot(p, a, bottom, side, box, ground, file);
 
@@ -168,7 +171,6 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
     owned = whose(p, a, inks, ground),
     real = a.sets.map((s, i) => ({ s, i })).filter((q) => q.s.drawn !== "fitted line");
   if (!real.length) return refuse("no sets");
-  (globalThis as any).__ink?.(inks, owned, ground, page); // DBG
   if (real.some((q) => !owned.inks[q.i])) return refuse(real.length > 1 ? "alike" : "colours");
   for (const x of real)
     for (const y of real) if (x.i < y.i && alike(owned.inks[x.i]!.colour, owned.inks[y.i]!.colour, ground, solid)) return refuse("alike");
@@ -188,7 +190,6 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   for (let y = 0; y < p.h; y++)
     for (let x = 0; x < p.w; x++) if (x < box.l || x >= box.r || y < box.t || y >= box.b) q.who[y * p.w + x] = 0;
 
-  (globalThis as any).__dbg?.(q, { box, legend, bars: c0(p, q, real.map((r) => r.i), solid) }); // DBG
   const ctx: Ctx = { p, a, q, bottom, side, box, ground, real: real.map((r) => r.i), colours, notes: [], lying, file, fitted: fits.length > 0 };
   if (side.dropped.length || bottom.dropped.length)
     if (side.dropped.length + bottom.dropped.length > 1 && side.ticks.length < 5 && bottom.ticks.length < 5) return refuse("side axis");
@@ -228,6 +229,20 @@ function strike(q: Layers, lines: Level[], standing: boolean, colours: (Rgb | nu
       const faint = median(own) + 0.25;
       for (let x = Math.max(0, v.l - 2); x < Math.min(long, v.r + 2); x++) if (!first[at(x, k - m)] && !first[at(x, k + m)] && pale(first[at(x, k)]!) && q.full[at(x, k)]! <= faint) who[at(x, k)] = 0;
     }
+    // The strokes of the ticks stand on the axis: stubs no wider than a stroke, a few pixels long, in the axis's own ink.
+    if (v.share > 0.9)
+      for (const way of [1, -1])
+        for (let x = Math.max(0, v.l - 2); x < Math.min(long, v.r + 2); x++) {
+          const on = (X: number, d: number) => X >= 0 && X < long && v.y + way * d >= 0 && v.y + way * d < deep && pale(first[at(X, v.y + way * d)]!);
+          if (!on(x, 3)) continue;
+          let l = x,
+            r = x;
+          while (on(l - 1, 3) && x - l < 5) l--;
+          while (on(r + 1, 3) && r - x < 5) r++;
+          let d = 2;
+          while (d < 12 && on(x, d)) d++;
+          if (r - l < 3 && d < 9) for (let k = 1; k <= d; k++) if (on(x, k) || k === 1) who[at(x, v.y + way * k)] = 0;
+        }
   }
 }
 
@@ -261,7 +276,7 @@ function shareOf(p: Picture, b: Box, c: Rgb): number {
 /** Small strokes standing out from the graph's right edge at even steps are a second scale's ticks, whatever the answer said. */
 function secondScale(turned: Picture, box: Box, page: Rgb): boolean {
   let rows = 0;
-  for (let x = Math.round(box.r) - 3; x < Math.min(turned.h, box.r + 9); x++) {
+  for (let x = Math.round(box.r) + 2; x < Math.min(turned.h, box.r + 12); x++) {
     const at: number[] = [];
     let s = -1;
     for (let y = Math.floor(box.t) - 2; y <= Math.min(turned.w - 1, box.b + 2); y++) {
@@ -277,7 +292,7 @@ function secondScale(turned: Picture, box: Box, page: Rgb): boolean {
     const gaps = at.slice(1).map((v, k) => v - at[k]!);
     if (Math.max(...gaps) - Math.min(...gaps) <= 2.1 && gaps[0]! > 10) rows++;
   }
-  return rows >= 3;
+  return rows >= 2;
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -288,7 +303,6 @@ function bars(c: Ctx): Read {
   const { a, q, p, bottom, side, box } = c,
     hist = a.kind === "histogram" || (bottom.kind === "numbers" && a.kind === "bars"),
     zero = side.kind === "tens" ? null : toPixel(side, 0),
-    axisAt = Math.max(...side.ticks.map((t) => t.at)),
     base = zero !== null && zero > box.t - 6 && zero < box.b + 6 ? zero : null;
   let all: Bar[] = c.real.flatMap((i) => barsOf(p, q, i + 1));
   if (!all.length) return refuse("no marks");
@@ -305,7 +319,6 @@ function bars(c: Ctx): Read {
   if (base === null) {
     // Bars on an axis that starts above nothing stand on its line. Their ends can still be read.
     if (all.some((b) => Math.abs(b.b - foot) > 3)) return refuse("no zero");
-    void axisAt;
   }
   if (hist) {
     if (bottom.kind === "names") return refuse("bottom axis");
@@ -331,11 +344,11 @@ function bars(c: Ctx): Read {
       edges.push({ from: l, to: r, b });
     });
     const cuts = evenly([...edges.map((e) => toValue(bottom, e.from)), toValue(bottom, edges[edges.length - 1]!.to)], Math.abs(1 / bottom.b), 1.4),
-      say = printer(cuts.values, Math.abs(0.5 / bottom.b), cuts.step);
+      say = printer(Math.abs(0.5 / bottom.b), cuts.step);
     edges.forEach((e, k) => {
       const y = e.b ? toValue(side, e.b.t) : 0;
-      readings.push({ set: 0, x: `${say(cuts.values[k]!)} to ${say(cuts.values[k + 1]!)}`, y, px: (e.from + e.to) / 2, py: e.b ? e.b.t : foot });
-      if (e.b) shapes.push({ set: c.real[0]! + 1, kind: "bar", ...e.b, b: Math.max(e.b.b, foot) });
+      readings.push({ set: c.real[0]!, x: `${say(cuts.values[k]!)} to ${say(cuts.values[k + 1]!)}`, y, px: (e.from + e.to) / 2, py: e.b ? e.b.t : foot });
+      if (e.b) shapes.push({ ...e.b, set: c.real[0]! + 1, kind: "bar", b: Math.max(e.b.b, foot) });
     });
   } else {
     if (bottom.kind !== "names" && bottom.kind !== "dates") return refuse("bottom axis");
@@ -416,6 +429,21 @@ function toldAt(c: Ctx, m: PictureAnswer["marks"][number]): { x: number; y: numb
 }
 const same = (a: string, b: string): boolean => a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") === b.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
+/** Whether words stand just to the right of a place: ink in no set's colour, in several short columns with gaps between them. */
+function worded(c: Ctx, x: number, y: number): boolean {
+  const cols: number[] = [];
+  for (let X = Math.round(x) + 3; X < Math.min(c.p.w, x + 40); X++) {
+    let n = 0;
+    for (let Y = Math.max(0, Math.round(y) - 7); Y <= Math.min(c.p.h - 1, y + 7); Y++) {
+      const q = c.p.at(X, Y);
+      if (far(q, c.ground) > 90 && !c.colours.some((o) => o && far(o, q) < 70)) n++;
+    }
+    cols.push(n);
+  }
+  const ink = cols.filter((n) => n >= 2 && n <= 14).length;
+  return ink >= 8 && cols.filter((n) => n < 2).length >= 3;
+}
+
 function cloud(c: Ctx): Read {
   const { a, q } = c,
     readings: Reading[] = [],
@@ -426,10 +454,11 @@ function cloud(c: Ctx): Read {
       f = fieldOf(q, i + 1, told, c.fitted);
     if (!f) return refuse("no marks");
     const got = dotsOf(f);
-    (globalThis as any).__dots?.(f.r, got); // DBG
     odd += got.odd;
     if (got.dots.length > PICTURE_LIMITS.measured) return refuse("too much");
     for (const d of got.dots) {
+      // A dot nobody told us of, with words beside it, is an entry of the key that Haiku didn't point out.
+      if (!told.some((t) => Math.hypot(t.x - d.x, t.y - d.y) < 3 * f.r) && worded(c, d.x + f.r, d.y)) return refuse("legend");
       readings.push({ set: i, x: String(toValue(c.bottom, d.x)), y: toValue(c.side, d.y), px: d.x, py: d.y });
       shapes.push({ set: i + 1, kind: "dot", x: d.x, y: d.y, r: f.r });
     }
@@ -459,7 +488,7 @@ function lines(c: Ctx): Read {
     plain = c.real.filter((i) => a.sets[i]!.drawn === "line");
   const traces = new Map<number, Trace>();
   for (const i of c.real) {
-    const t = traceOf(q, i + 1, a.marks.filter((m) => m.set === i + 1));
+    const t = traceOf(q, i + 1);
     if (!t) return refuse("no marks");
     traces.set(i, t);
   }
@@ -474,7 +503,7 @@ function lines(c: Ctx): Read {
       plain.push(i);
       continue;
     }
-    const got = dotsOf(f);
+    const got = dotsOf(f, true);
     if (got.odd > 1 + got.dots.length * 0.05) return refuse("pile");
     fields.set(i, f);
     found.set(i, got.dots);
@@ -607,7 +636,7 @@ function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: 
   const fine = Math.abs(0.5 / side.b),
     all = boxes.flatMap((b) => [...b.values, ...b.out]),
     snap = evenly(all, Math.abs(1 / side.b)),
-    say = printer(all, fine, snap.step);
+    say = printer(fine, snap.step);
   let k = 0;
   for (const b of boxes) {
     b.values = b.values.map(() => snap.values[k++]!);
@@ -638,7 +667,7 @@ function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: 
 const heading = (s: string, or: string): string => squash(s).slice(0, 60) || or;
 
 function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
-  const { a, p, bottom, side } = c;
+  const { a, bottom, side } = c;
   /* 1. What was read, drawn again and laid over the picture. */
   for (const r of readings) for (const y of [r.lowAt, r.highAt]) if (y !== undefined) shapes.push({ set: r.set + 1, kind: "stem", x: r.px, from: r.py, to: y });
   const over = left(c.q, shapes, c.fitted ? 2 : 0);
@@ -673,10 +702,11 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
   const agreed: [number, number] = [ok, n],
     slips = n - ok,
     allowed = n < 3 ? 0 : Math.max(1, Math.floor(n * 0.2)),
-    more = { agreed, readings, notes: [...c.notes, `over ${over.bare.toFixed(3)} ${over.empty.toFixed(3)} ${over.lump.toFixed(2)}`] };
+    more = { agreed, readings, notes: c.notes, over };
   if (over.bare > 0.05 || over.empty > 0.05 || over.lump > 0.6) return refuse("doesn't cover", more);
   if (!n || slips > allowed) return refuse("disagree", more);
-  if (n >= 4 && Math.abs(median(off)) > 0.015) return refuse("disagree", more);
+  // A shift they all share is the rule's fault, not the eye's: a few readings may lean one way by chance, many can't.
+  if (n >= 4 && Math.abs(median(off)) > Math.max(0.012, 0.055 / Math.sqrt(n))) return refuse("disagree", more);
   const names = c.real.map((i) => squash(a.sets[i]!.name));
   if (c.real.length > 1 && (names.some((s) => !s) || new Set(names.map((s) => s.toLowerCase())).size < names.length)) return refuse("no names", more);
   /* 3. A number printed beside a mark is the true one, if it is the one that was measured. */
@@ -698,7 +728,7 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
     fineY = Math.abs(pen / side.b),
     fineX = Math.abs((bottom.by === "strokes" ? 0.5 : 1) / bottom.b),
     ys = evenly(readings.map((r) => r.y), side.kind === "tens" ? 0 : fineY * 2),
-    sayY = printer(ys.values, fineY, ys.step, side.kind === "tens" ? 10 ** Math.abs(pen / side.b) - 1 : undefined);
+    sayY = printer(fineY, ys.step, side.kind === "tens" ? 10 ** Math.abs(pen / side.b) - 1 : undefined);
   readings.forEach((r, k) => (r.y = Number(sayY(ys.values[k]!))));
   for (const r of readings) for (const k of ["low", "high"] as const) if (r[k] !== undefined) r[k] = Number(sayY(r[k]!));
   if (a.kind !== "histogram" && (bottom.kind === "numbers" || bottom.kind === "tens")) {
@@ -707,7 +737,7 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
     const at = together(readings.map((r) => r.px), a.kind === "lines" ? 3 : 0.35),
       mean = at.map((g) => median(xs.filter((_, k) => at[k] === g))),
       sx = evenly(mean, bottom.kind === "tens" ? 0 : fineX * 2),
-      say = printer(sx.values, fineX, sx.step, bottom.kind === "tens" ? 10 ** Math.abs(0.5 / bottom.b) - 1 : undefined);
+      say = printer(fineX, sx.step, bottom.kind === "tens" ? 10 ** Math.abs(0.5 / bottom.b) - 1 : undefined);
     readings.forEach((r, k) => (r.x = say(sx.values[k]!)));
   }
   if (bottom.kind === "dates" && a.kind !== "bars") {
@@ -757,9 +787,7 @@ function tableOf(c: Ctx, readings: Reading[], fine: Rings["fine"]): RawTable {
   // One column for bars as long above as below, two where they differ; none when only some marks have one, or half of one can't be seen.
   const half = Math.abs(1.6 / c.side.b),
     both = bars.length === readings.length && bars.every((r) => r.low !== undefined && r.high !== undefined),
-    evenBars = both && c.side.kind !== "tens" && bars.every((r) => Math.abs(r.high! + r.low! - 2 * r.y) <= half * 2),
-    say = (r: Reading) => r;
-  void say;
+    evenBars = both && c.side.kind !== "tens" && bars.every((r) => Math.abs(r.high! + r.low! - 2 * r.y) <= half * 2);
   let errors: (string | undefined)[] | undefined;
   if (evenBars) {
     head.push(`${y} ±`);
@@ -802,4 +830,3 @@ function tableOf(c: Ctx, readings: Reading[], fine: Rings["fine"]): RawTable {
   };
 }
 
-const c0 = (p: Picture, q: Layers, r: number[], solid: boolean) => (solid ? r.flatMap((i) => barsOf(p, q, i + 1)) : []); // DBG

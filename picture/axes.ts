@@ -241,14 +241,14 @@ export function fitAxis(p: Picture, asked: string, ticks: Told[], rows: [number,
       b = (told[n - 1]! - told[0]!) / (n - 1);
     return { kind: "names", a: told[0]!, b, ticks: said.map((t, v) => ({ says: t.says.trim(), v, at: t.at })), by: "told", out: 0, dropped: [] };
   }
-  const { f } = best,
+  const { f, v } = best,
     names = best.kind === "names";
   return {
     kind: best.kind,
     a: f.a,
     b: f.b,
     ticks: said
-      .map((t, k) => ({ says: t.says.trim(), v: best!.v[k]!, at: f.a + f.b * best!.v[k]! }))
+      .map((t, k) => ({ says: t.says.trim(), v: v[k]!, at: f.a + f.b * v[k]! }))
       .filter((_, k) => names || f.hit.includes(k)),
     by: best.by,
     out: f.out,

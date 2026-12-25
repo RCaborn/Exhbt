@@ -22,7 +22,7 @@ export function evenly(v: number[], pixel: number, px = 0.8): { values: number[]
 }
 
 /** Writes numbers with the places their reading can carry. `part` is how fine a reading is as a share of itself, for a scale of tens. */
-export function printer(v: number[], fine: number, step: number | null, part?: number): (x: number) => string {
+export function printer(fine: number, step: number | null, part?: number): (x: number) => string {
   if (part !== undefined) {
     const n = Math.max(2, Math.ceil(-Math.log10(part)));
     return (x) => String(Number(x.toPrecision(n)));
@@ -31,8 +31,7 @@ export function printer(v: number[], fine: number, step: number | null, part?: n
     const d = (String(Number(step.toPrecision(6))).split(".")[1] ?? "").length;
     return (x) => x.toFixed(d);
   }
-  const d = Math.max(0, Math.min(8, -Math.floor(Math.log10(2 * fine))));
-  void v;
+  const d = Math.max(0, Math.min(8, -Math.floor(Math.log10(2.4 * fine))));
   return (x) => {
     const s = x.toFixed(d);
     return /^-0(?:\.0+)?$/.test(s) ? s.slice(1) : s;

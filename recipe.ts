@@ -41,7 +41,7 @@ export { MORE_FORMS, PLOT_LIMITS, READ_LIMITS, SHAPES, THEME_VARS, type MoreForm
  *  few       two to twelve stated or typed numbers on one scale (the simple version)
  *
  * A graph read back out of a PDF is not a form: it is a table like any other, with
- * `from.kind = "pdf-figure"`, and it takes whichever form suits it.
+ * `from.kind = "pdf-figure"` (or `"picture"`, when it was measured on a picture), and it takes whichever form suits it.
  */
 export const FORMS = ["marks", "time", "cloud", "calendar", "shares", "whole", "spreads", "nothing", "tail", "dated", "few"] as const;
 export type Form = (typeof FORMS)[number];
