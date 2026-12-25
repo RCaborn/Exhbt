@@ -3,6 +3,7 @@ import { mean, median } from "./draw/scale";
 import { Graph } from "./draw/scene";
 import { topStep, stepsNamed, OTHER } from "./draw/tells";
 import type { Checked } from "./draw";
+import { explained, explains } from "./explained";
 import { whereOf } from "./facts";
 import { hadIt } from "./forms/halves";
 import type { Material } from "./read-all";
@@ -13,7 +14,29 @@ import { stepped } from "./steps";
  * "highest"), by our own numbers. The mark that was chosen before is what the write-up says most about, and that may be another step.
  */
 export function aimed(g: Checked, finding: string, m: Material): Checked {
-  return placed(held(g), finding, m);
+  return told(placed(held(g), finding, m), m);
+}
+/** "Total sown, sprouted and planted area" without "sown". */
+const cutOut = (t: string, level: string): string => {
+  const w = level.replace(/\s*\([^)]*\)\s*$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return t.replace(new RegExp(`(?:,\\s*|\\s+)?(?:and\\s+)?(?<![\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`, "iu"), "").trim();
+};
+/** The line the finding is about, called by a term the write-up explains, has those words once, under the title. */
+function told(g: Checked, m: Material): Checked {
+  const r = g.recipe,
+    name = r.form === "time" && r.by ? r.strong : undefined,
+    means = name ? explains(m.wrote ?? m.text, name) : null;
+  if (!name || !means) return g;
+  const seen = `${r.title} ${r.note ?? ""}`.toLowerCase(),
+    own = (means.toLowerCase().match(/\p{L}{5,}/gu) ?? []).filter((w) => !seen.includes(w));
+  if (!own.length) return g;
+  // A heading that only lists what the lines are called again gives its room to the words that explain one of them.
+  const y = r.y[0]!,
+    levels = g.data?.cols.find((c) => c.name === r.by)?.levels ?? [],
+    bare = levels.reduce((t, l) => cutOut(t, l), r.names[y] ?? y),
+    lists =
+      levels.length > 1 && bare.split(/\s+/).length + levels.length * 2 - 1 <= (r.names[y] ?? y).split(/\s+/).length + 1 && /\p{L}{4}/u.test(bare);
+  return { ...g, recipe: { ...r, names: { ...r.names, ...(lists ? { [y]: bare } : {}), means: explained(name, means) } } };
 }
 /** Two groups that are a thing and the lack of it, neither picked out: the title says what the thing did, so the group that had it is dark. */
 function held(g: Checked): Checked {
