@@ -38,6 +38,7 @@ import { decades, decadeTicks, endTicks, mean, nice, ownEnds, scale, startsAt, t
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { match, valueOn } from "./slice";
 import { holes, indexed, large, namedLines, noZero, shares, sharesSaid, stepsNamed, tells, tellsOne, type Both } from "./tells";
+import { stepsBy } from "./aims";
 import { reachOf, shows, whiskers, withSpread } from "./whisker";
 import { asYears, bared, brief, date, dateShow, day, forEach, lettered, number, saysNumber, unit, unsigned, wrap, type Measure } from "./text";
 
@@ -348,7 +349,8 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const words = noteWords(g),
     noteAt = overall ? undefined : (full.find((q) => q.i === noteRow) ?? (r.noteOn ? undefined : full.filter((q) => spot.has(q.i)).at(-1)));
   // "Stayed within the limit up to cost 11": the number at cost 11 is the proof, so it is printed there on the line the title is about.
-  const saidAt = overall || given ? [] : stepsSaid(g.words(r.title), lab, steps, g.name(r.x!), xc.unit).slice(0, 2);
+  const everyAt = overall || given ? [] : stepsSaid(g.words(r.title), lab, steps, g.name(r.x!), xc.unit, g.title(r.x!), y0.unit),
+    saidAt = everyAt.slice(0, 2);
   for (const x of saidAt) for (const q of full) if (q.x === x && (!many || leads.includes(lvlOf(q.i)))) spot.add(q.i);
 
   // Where the title tells how a line went from its start to its end, its first and its last number are printed at every width. `about` are the lines it tells it of, as long as they went the way it says.
@@ -373,7 +375,9 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
         way = v.length > 1 ? Math.sign(v.at(-1)!.v - v[0]!.v) * (r.flip ? -1 : 1) : 0;
       return !!tale?.run && v.length > 1 && (tale.turn || (way !== 0 && (!tale.way || tale.way === way)));
     };
-  const about = tale?.run ? lines.filter((l) => went(l) && (!many || (leads.length ? leads.includes(l.k) : l.k === front))) : [],
+  /* "Surged in 1597 while the other fell" is about that year, and how the lines happened to begin and end gives way to it. */ const at1 =
+    many && everyAt.length > 0 && everyAt.every((x) => x > steps[0]! && x < steps.at(-1)!);
+  const about = tale?.run && !at1 ? lines.filter((l) => went(l) && (!many || (leads.length ? leads.includes(l.k) : l.k === front))) : [],
     endsOf = (l: Ln) => {
       const v = held1(l);
       return [v[0]!, v.at(-1)!];
@@ -427,7 +431,8 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     level1 = many && !leads.length && !overall && !spot.size && lines.length < 6,
     /* The finding is one moment on the way along: how the lines happened to end is no part of it, and those numbers would be the first ones read. */ /* The finding is where the lines ended, so where the others ended is what it is read against. */ atEnd =
       spot.size > 0 && full.filter((q) => spot.has(q.i)).every((q) => q.x === lastX),
-    midway = many && steps.length > 8 && spot.size > 0 && full.filter((q) => spot.has(q.i)).every((q) => q.x > steps[1]! && q.x < steps.at(-2)!),
+    midway =
+      at1 || (many && steps.length > 8 && spot.size > 0 && full.filter((q) => spot.has(q.i)).every((q) => q.x > steps[1]! && q.x < steps.at(-2)!)),
     small1 = (l: Ln) =>
       !overall &&
       !given &&
@@ -437,7 +442,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
         : undefined;
   const endNumber = (l: Ln): string | undefined => {
     const q = lastOf(l);
-    return (!given && told?.includes(l.k)) ||
+    return (!given && !at1 && told?.includes(l.k)) ||
       (level1 && lines.length === 2) ||
       (spot.has(q.i) && q.x === lastX && (by || leads.includes(l.k))) ||
       (many && lines.length > 2 && about.includes(l))
@@ -1698,12 +1703,12 @@ const plainDate = (t: string) =>
     .replace(/(\d)(?:st|nd|rd|th)\b/g, "$1")
     .replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b\.?/g, "$1");
 /** The steps the title names: "cost 11" on a scale of costs, "5 hours" on one of hours, "30 December" where 30 Dec is a step. A bare number is any number. */
-function stepsSaid(title: string, lab: Labels, steps: number[], name: string, u?: string): number[] {
+function stepsSaid(title: string, lab: Labels, steps: number[], name: string, u?: string, axis = "", measured = ""): number[] {
   const t = plainDate(title),
     told = t.replace(/\b[a-z]{3,9}(?:-[a-z]{3,5})?\b/g, (w) => String(wordNumber(w) ?? w)),
     safe = (q: string) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
     on = [...new Set(`${name} ${lab.name}`.toLowerCase().match(/[a-z]{3,}/g) ?? [])].map((w) => w.replace(/s$/, ""));
-  const own = stepsNamed(title, lab.all, name);
+  const own = [...stepsNamed(title, lab.all, name), ...stepsBy(title, lab.all, axis, measured)];
   return steps.filter((_, j) => {
     if (own.includes(j)) return true;
     const l = plainDate(lab.all[j]!).trim();
