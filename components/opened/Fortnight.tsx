@@ -44,7 +44,7 @@ export function Fortnight({ link, now }: { link: Opened; now?: Date }) {
 export function FortnightKey() {
   const mark = "block size-[1.125rem] shrink-0";
   return (
-    <p data-fortnight-key className="flex gap-5 text-sm text-graphite">
+    <p data-fortnight-key className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-graphite">
       <span className="flex items-center gap-1.5">
         <svg aria-hidden viewBox="0 9 18 18" className={mark}>
           <Ring cx={9} />
