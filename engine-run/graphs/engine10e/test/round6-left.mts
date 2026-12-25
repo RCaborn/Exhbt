@@ -877,7 +877,8 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
       strong: ["Covered"],
       rows: { Covered: "20.0 18.1 15.8 14.0", Open: "20.0 16.4 13.1 11.0" },
     }),
-    "2 heaps, one line each.",
+    // Nothing in the project counts the heaps, and both lines have their names (ASKED.md, B2).
+    "2 lines.",
   );
   keeps(
     "two dots joined are a line",
@@ -1146,13 +1147,20 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
     ask = (t: string) => `Your numbers say this gap could be chance. Is \u201c${t}\u201d still what you found?`,
     CHANCE = /could be chance/i;
   /** A file of single readings, and the averages of them that the write-up gives. */
-  type Study = Case & { by: string; averages: Record<string, string>; head: string; rows: (string | number)[][]; answer?: any };
+  type Study = Case & {
+    /** The write-up says that the gap could be chance: code never says so by itself (ASKED.md, B2). */ doubt?: boolean;
+    by: string;
+    averages: Record<string, string>;
+    head: string;
+    rows: (string | number)[][];
+    answer?: any;
+  };
   const sheet = (o: Study) => file("readings.csv", `${o.head}\n${o.rows.map((r) => r.join(",")).join("\n")}\n`),
     study = (o: Study) =>
       graph(
         [
           doc(
-            o,
+            o.doubt ? { ...o, more: `${o.more ?? "I took every number myself."} A gap this size could be chance.` } : o,
             `| ${o.by} | ${o.measure} |\n|---|---|\n${Object.entries(o.averages)
               .map(([k, v]) => `| ${k} | ${v} |`)
               .join("\n")}`,
@@ -1192,7 +1200,11 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
       about(d),
     );
     is(`4 must: ${what}: the title is the person\u2019s own`, title(d.every) === t, title(d.every));
-    is(`4 must: ${what}: they are asked first`, d.questions[0] === ask(t) && d.first === ask(t), about(d));
+    is(
+      `4 must: ${what}: they are asked first`,
+      (d.questions[0] === ask(t) || d.questions[0] === ask(t).replace("numbers say this", "write-up says the")) && d.first === d.questions[0],
+      about(d),
+    );
     is(`4 must: ${what}: once`, d.questions.filter((q) => CHANCE.test(q)).length === 1, d.questions);
   };
   /** Our own sum can't be trusted here: nothing is said of chance, on the picture or to the person. */
@@ -1210,17 +1222,25 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   // Separate people, animals and orders: the sum holds, so the person is asked.
   asked(
     "forty people who jumped once",
-    await study({ ...jump, title: "The rubber mat lifted jumps by 3 cm", head: "Surface,Jump height (cm)", rows: plainRows }),
+    await study({ doubt: true, ...jump, title: "The rubber mat lifted jumps by 3 cm", head: "Surface,Jump height (cm)", rows: plainRows }),
     "The rubber mat lifted jumps by 3 cm",
   );
   asked(
     "a title that names neither group",
-    await study({ ...jump, strong: [], title: "Something soft underfoot gave higher jumps", head: "Surface,Jump height (cm)", rows: plainRows }),
+    await study({
+      doubt: true,
+      ...jump,
+      strong: [],
+      title: "Something soft underfoot gave higher jumps",
+      head: "Surface,Jump height (cm)",
+      rows: plainRows,
+    }),
     "Something soft underfoot gave higher jumps",
   );
   asked(
     "each has a name, and a day of their own",
     await study({
+      doubt: true,
       ...jump,
       title: "People jumped higher off the mat than off grass",
       head: "Jumper,Tested on,Surface,Jump height (cm)",
@@ -1231,6 +1251,7 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   asked(
     "a second half that says something else",
     await study({
+      doubt: true,
       by: "Lid",
       rowIs: "lid",
       measure: "Mean temperature after an hour, \u00b0C",
@@ -1247,6 +1268,7 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
     asked(
       "many separate shops a day, before and after",
       await study({
+        doubt: true,
         by: "Part",
         rowIs: "part",
         measure: "Mean spend, \u00a3",
@@ -1268,6 +1290,7 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   asked(
     "three kinds, and no two of them clearly apart",
     await study({
+      doubt: true,
       by: "Light",
       rowIs: "light",
       measure: "Mean height of the cress, mm",
@@ -1285,6 +1308,7 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   );
   {
     const d = await study({
+      doubt: true,
       ...jump,
       averages: { Grass: "50.0", Mat: "53.1" },
       title: "Jumps were 6.2% higher off the mat",
@@ -1305,30 +1329,36 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
     sheet40 = { ...jump, title: mat, tested: "40 people, 20 on each", head: "Surface,Jump height (cm)", rows: plainRows };
   asked(
     "a wish for another study",
-    await study({ ...sheet40, more: "Next time I would test each person on both surfaces. A future study could use a repeated measures design." }),
+    await study({
+      doubt: true,
+      ...sheet40,
+      more: "Next time I would test each person on both surfaces. A future study could use a repeated measures design.",
+    }),
     mat,
   );
   asked(
     "both groups treated alike",
     await study({
+      doubt: true,
       ...sheet40,
       more: "Everyone in both groups wore the same shoes. The same tape measure was used for both surfaces. The room was about as warm in both.",
     }),
     mat,
   );
-  asked("a cut-off that nothing is said to have passed", await study({ ...sheet40, more: "I set the cut-off at p < 0.05." }), mat);
+  asked("a cut-off that nothing is said to have passed", await study({ doubt: true, ...sheet40, more: "I set the cut-off at p < 0.05." }), mat);
   asked(
     "a test that passed on something else",
     await study({
+      doubt: true,
       ...sheet40,
       more: "Comfort was rated higher off the mat, t(38) = 9.2, p < .001. For the jumps the test gave t(38) = 1.1, p = 0.29.",
     }),
     mat,
   );
-  asked("rain that was significant", await study({ ...sheet40, more: "There was significant rain the night before." }), mat);
+  asked("rain that was significant", await study({ doubt: true, ...sheet40, more: "There was significant rain the night before." }), mat);
   asked(
     "ages in whole numbers",
-    await study({ ...sheet40, head: "Age,Surface,Jump height (cm)", rows: plainRows.map((r, i) => [18 + ((i * i) % 9), ...r]) }),
+    await study({ doubt: true, ...sheet40, head: "Age,Surface,Jump height (cm)", rows: plainRows.map((r, i) => [18 + ((i * i) % 9), ...r]) }),
     mat,
   );
 
@@ -1457,7 +1487,7 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
     "The people who jumped off grass were as old as the others.",
     "All 40 jumps were measured with the same tape.",
   ])
-    asked(`the write-up says “${more}”`, await study({ ...sheet40, more }), mat);
+    asked(`the write-up says “${more}”`, await study({ doubt: true, ...sheet40, more }), mat);
   for (const p of ["t(38) = 2.3, p < 0.05", "p<.05", "P-value 0.03", "p = 2e-4", "t test, p \u2264 0.01"])
     silent(`the line about the test says ${p}`, await study({ ...sheet40, strong: [], title: soft, tested: `40 people, ${p}` }));
   silent(
@@ -1482,7 +1512,7 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   );
   asked(
     "twenty goes on each, numbered from one",
-    await study({ ...sheet40, head: "Trial,Surface,Jump height (cm)", rows: plainRows.map((r, i) => [(i % 20) + 1, ...r]) }),
+    await study({ doubt: true, ...sheet40, head: "Trial,Surface,Jump height (cm)", rows: plainRows.map((r, i) => [(i % 20) + 1, ...r]) }),
     mat,
   );
   silent(
@@ -1520,7 +1550,14 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   );
   keeps(
     "a title that says they were level",
-    await study({ ...jump, strong: [], title: "Grass and the mat gave much the same jumps", head: "Surface,Jump height (cm)", rows: plainRows }),
+    await study({
+      doubt: true,
+      ...jump,
+      strong: [],
+      title: "Grass and the mat gave much the same jumps",
+      head: "Surface,Jump height (cm)",
+      rows: plainRows,
+    }),
     true,
   );
   {

@@ -53,10 +53,11 @@ const WANT: Record<string, Want> = {
     not: [/without the torn/i, /3\.38/],
   },
   "bare-letter": { title: "Loam sprouted best", has: [/Seeds that sprouted, tray P\b/, /\b88%/, /\b62%/], not: [/tray P, %/, /88 P|62 P/] },
+  // "Ten pupils timed" is the project's own line, and the write-up timed eight. The words about the blank used to push it off the page; now the look at the picture takes it off (r15-eye-choice).
   "rows-unsaid": {
     title: "Most pupils held a plank for longer in June",
-    has: [/8 pupils/, /1 pupil left out/, /June is missing for one pupil/],
-    not: [/ten pupils/i],
+    has: [/8 pupils/, /1 pupil left out/],
+    not: [/missing/],
   },
   "months-across": { title: "Mill pond warmed most by July", has: [/Temperature, °C/, /Apr/, /Jul/, /\b9\b/] },
   "scale-start": { title: "Gamers pressed soonest after the flash", has: [/scale starts at 4\.2/, /4\.40/] },

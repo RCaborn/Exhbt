@@ -27,6 +27,8 @@ import {
   saysNumber,
   unit,
   type Measure,
+  maySay,
+  saidOnly,
 } from "./text";
 import { conditions, match } from "./slice";
 import { mean, median } from "./scale";
@@ -361,13 +363,13 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   }
   // Nobody hears the words on a picture, only its label. So where the doubt is written on it, the label says it too. As a line under the graph it is heard there.
   const laid: Laid = {
-    svg: s.svg(o.upTo ?? "finding", `${speak(cut, s.marked())}${onIt ? ` ${chance}.` : ""}`),
+    svg: s.svg(o.upTo ?? "finding", saidOnly(`${speak(cut, s.marked())}${onIt ? ` ${chance}.` : ""}`, r.hushed)),
     width,
     height: s.h,
     hits: s.hits,
     zoom: s.zoom,
-    said,
-    more: [...more, ...s.asides],
+    said: said.filter((t) => maySay(t, r.hushed)),
+    more: [...more, ...s.asides].filter((t) => maySay(t, r.hushed)),
     scene: s,
   };
   // A tile whose words have no room is drawn larger and brought down to its box. Where that isn't enough its marks stand alone.
@@ -478,9 +480,9 @@ export function markSaid(g: Checked, marks: Marks = marksOf([]), heard = false):
 }
 /** What is counted and what each is drawn as: "54 swimmers in 3 age bands, one dot for each age band." The page prints it and a screen reader hears the same. "One dot each" is said only of dots that are each one reading: over averages the line says that they are, or no more than how many there are. */
 export function counts(g: Checked, n: number, short: boolean | "least" = false, always = false, marks: Marks = marksOf([])): string {
-  const t = counted0(g, n, short, always, marks),
+  const t = saidOnly(counted0(g, n, short, always, marks), g.recipe.hushed),
     o = marks.whisk ? rowsOf(g).cols.find((c) => c.name === g.recipe.y[0])?.out : undefined;
-  return o ? whiskerSaid(o, t, short, g.recipe.small === "run", g.recipe.each === "median" ? "median" : "average") : t;
+  return o ? saidOnly(whiskerSaid(o, t, short, g.recipe.small === "run", g.recipe.each === "median" ? "median" : "average"), g.recipe.hushed) : t;
 }
 function counted0(g: Checked, n: number, short: boolean | "least", always: boolean, marks: Marks): string {
   const means = always ? undefined : g.recipe.names.means;

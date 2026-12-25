@@ -411,7 +411,7 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
         .some((q) => q.at.some((s) => Math.min(s[0], s[2]) < june - 1 && Math.max(s[0], s[2]) > june + 1))
     )
       bad.push(`a line crosses June at ${w}`);
-    if (!L.said.some((t) => /^No figures in June?$/.test(t))) bad.push(`June isn't said to be blank at ${w}: ${L.said.join(". ")}`);
+    if (L.said.some((t) => /^No figures/.test(t))) bad.push(`words for a blank at ${w}: ${L.said.join(". ")}`);
   }
   const m = at(
     small({
@@ -424,8 +424,8 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
     }),
     340,
   );
-  if (!m.said.includes("No readings in February")) bad.push(`a measured month: ${m.said.join(". ")}`);
-  is("5. no line across a month with no figure, and it is said in words", !bad.length, bad.join("\n     "));
+  if (m.said.some((t) => /^No (?:readings|figures)/.test(t))) bad.push(`a measured month: ${m.said.join(". ")}`);
+  is("5. no line across a month with no figure, and no words for it", !bad.length, bad.join("\n     "));
 }
 
 /* 6. Every value as its source writes it. */

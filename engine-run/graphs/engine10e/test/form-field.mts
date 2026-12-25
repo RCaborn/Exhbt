@@ -112,7 +112,7 @@ is(
   "lake: months run across and depth runs down",
   G.lake?.recipe.set?.down === true && G.lake.recipe.set.xKind === "month" && /15 \u00b0C line/.test(seen(G.lake)),
 );
-is("lake: ice is no reading", cell(G.lake!, 0, 20) === null && /4 places have no reading/.test(G.lake!.recipe.notes!.join()));
+is("lake: ice is no reading, and nothing is said of it", cell(G.lake!, 0, 20) === null && !/no reading/.test((G.lake!.recipe.notes ?? []).join()));
 is(
   "song: all of the song is read, past the sixtieth column",
   Math.max(
