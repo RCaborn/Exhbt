@@ -587,7 +587,7 @@ test.describe("A draft may choose any of the seven layouts in the new editor", (
     const event = await draftOf(page, { text: staged });
     expect(event).toMatchObject({ format: "event", formatReason: "event-role" });
     const eventStored = await stored(page, event.id);
-    expect(eventStored.myRole).toBe("shift lead for the fortnight");
+    expect(eventStored.myRole).toBe("Shift lead for the fortnight");
     expect(unsupportedParts(eventStored, staged)).toEqual([]);
 
     const argued = `This essay argues that a second till pays for itself at lunchtime.\n${PLAIN}\nSource: Hartley, Queues and Their Limits (2004)`;
