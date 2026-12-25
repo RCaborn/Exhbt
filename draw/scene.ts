@@ -3,7 +3,7 @@ import { PLOT_LIMITS } from "../recipe";
 import { marksOf, type Look, type Marks } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, NUMBER, Room, type Box } from "./place";
-import { book, brief, commas, date, dated, dateShow, esc, fill, forEach, lineIs, number, own, plural, said, saysNumber, scaleName, raised, sized, unit, wrap, type Measure, type Weight } from "./text";
+import { book, brief, commas, date, dated, dateShow, esc, fill, forEach, lineIs, number, own, plural, said, saysNumber, scaleName, raised, sized, unit, wrap, yearIn, type Measure, type Weight } from "./text";
 import { CAUTION, doubtIn, onlyDoubt, saidAlready, saysChance } from "./doubt";
 import { conditions, match } from "./slice";
 import { worked, type Both, type Worked } from "./tells";
@@ -50,7 +50,7 @@ export class Graph {
   /** Every one of them this drawing was told to write, whether or not it found room for it. */
   hopes: string[] = [];
   /** Labels print each number the short way; the table and the press read the recipe's own. */
-  constructor(r: Recipe, readonly data: PlotData, /** Every row there is, when a small screen draws fewer: counts and averages are taken from here. */ readonly whole: PlotData = data) { this.n = data.rows; const short = <T extends { text: string; say?: string }>(q: T): T => (q.say ? { ...q, text: q.say } : q); const known = [...r.facts, ...r.stated], neat = <T extends { text: string; value: number; say?: string }>(q: T): T => { const t = short(q); return { ...t, text: commas(t.text, [q]) }; }; this.r = { ...r, facts: r.facts.map(neat), stated: r.stated.map(neat), ...(r.guide?.name ? { guide: { ...r.guide, name: commas(r.guide.name, known) } } : {}) }; }
+  constructor(r: Recipe, readonly data: PlotData, /** Every row there is, when a small screen draws fewer: counts and averages are taken from here. */ readonly whole: PlotData = data) { this.n = data.rows; const short = <T extends { text: string; say?: string }>(q: T): T => (q.say ? { ...q, text: q.say } : q); const known = [...r.facts, ...r.stated], neat = <T extends { id: string; text: string; value: number; say?: string }>(q: T): T => { const t = short(q); return { ...t, text: q.value < 1400 && (yearIn(r.title, q.id) || yearIn(r.note, q.id)) ? t.text : commas(t.text, [q]) }; }; this.r = { ...r, facts: r.facts.map(neat), stated: r.stated.map(neat), ...(r.guide?.name ? { guide: { ...r.guide, name: commas(r.guide.name, known) } } : {}) }; }
   col(name?: string) { return name ? this.data.cols.find((c) => c.name === name) : undefined; }
   /** Every value of a measure in one group, whether or not a small screen draws them all. */
   every(name: string, level: number | null): number[] {

@@ -20,5 +20,5 @@ for (const [id, t] of T) {
   if (/\d{5}/.test(t.title)) is(`${id}: the title too`, /\d\d,\d{3}/.test(fill(g.recipe.title, g.recipe)), fill(g.recipe.title, g.recipe));
 }
 const known = [{ value: 20000 }, { value: 2019 }, { value: 1250 }, { value: 120325 }];
-for (const [a, b] of [["Over 20000 steps", "Over 20,000 steps"], ["Fell from 2019", "Fell from 2019"], ["Read from line_120325.csv", "Read from line_120325.csv"], ["Lot-20000 failed", "Lot-20000 failed"], ["MJD 60586", "MJD 60586"], ["1250 g on day 3", "1,250 g on day 3"], ["20000.5 g", "20000.5 g"], ["20,000 already", "20,000 already"]] as const) is(a, commas(a, known) === b, commas(a, known));
+for (const [a, b] of [["Over 20000 steps", "Over 20,000 steps"], ["Fell from 2019", "Fell from 2019"], ["Read from line_120325.csv", "Read from line_120325.csv"], ["Lot-20000 failed", "Lot-20000 failed"], ["MJD 60586", "MJD 60586"], ["1250 g on day 3", "1,250 g on day 3"], ["No event after c. 1250", "No event after c. 1250"], ["The tower has stood since 1250", "The tower has stood since 1250"], ["Read over 1250 g", "Read over 1,250 g"], ["20000.5 g", "20000.5 g"], ["20,000 already", "20,000 already"]] as const) is(a, commas(a, known) === b, commas(a, known));
 end();
