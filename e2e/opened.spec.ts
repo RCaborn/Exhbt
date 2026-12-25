@@ -55,6 +55,8 @@ async function arrive(page: Page, path: string) {
   await expect(page.locator("[data-job-page]")).toBeVisible();
   await page.waitForFunction(() => Object.keys(document.querySelector("[data-job-page]")!).some((k) => k.startsWith("__reactFiber")));
 }
+/** From here its time passes only when a test says so. Until then it passes by itself too, and a slow machine's seconds would count as the reader's. */
+const stopClock = async (page: Page) => page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
 /** The person moves the mouse over the page, twice: the first may only bring it in. */
 async function move(page: Page) {
   await page.mouse.move(200, 200);
@@ -98,9 +100,11 @@ test("an employer opens it: two seconds with a hand on the page, once, and the s
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Copy a link, and see here when it’s opened");
 
   const employer = await someoneElse(browser, baseURL);
-  const visitor = await reader(employer);
+  const visitor = await reader(employer, { hidden: true });
   await arrive(visitor, path);
   await expect(visitor.locator("[data-counted]")).toHaveText(toldEmployer("Maya Clarke"));
+  await stopClock(visitor);
+  await putAway(visitor, false);
   await visitor.clock.runFor(1_500);
   await move(visitor);
   expect(await sent(visitor)).toEqual([]);
@@ -147,6 +151,7 @@ test("ten seconds without a sign of a person, and time in a tab nobody is lookin
   const employer = await someoneElse(browser, baseURL);
   const visitor = await reader(employer, { hidden: true });
   await arrive(visitor, path);
+  await stopClock(visitor);
   await visitor.clock.runFor(120_000);
   expect(await sent(visitor)).toEqual([]);
   await putAway(visitor, false);
