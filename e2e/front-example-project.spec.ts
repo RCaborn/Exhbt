@@ -191,6 +191,7 @@ test("with scripts off the way there, the way on and the way back all work", asy
   await open(page, "/demo");
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL, storageState: await page.context().storageState() });
   try {
+    context.setDefaultTimeout(30_000);
     const still = await context.newPage();
     await still.goto("/demo?look=logbook");
     await still.locator(`[data-portfolio-home] a[href^="/demo/${ORDER[0]!.slug}"]`).click();
@@ -232,7 +233,10 @@ const drawnColumn = (page: Page) =>
       // The drawing inside a graph goes by its box, and an id in it by the graph.
       .filter((e) => !e.closest("svg, style") && e.checkVisibility())
       .map((e) => {
-        const b = e.getBoundingClientRect(), s = getComputedStyle(e);
+        // The title is measured by its words: in the first look its box has a little more room here (example.css).
+        const words = document.createRange();
+        words.selectNodeContents(e);
+        const b = (e.matches("h1") ? words : e).getBoundingClientRect(), s = getComputedStyle(e);
         // How far down the way back stands goes by what the person says of themselves above it.
         return [e.tagName, ...[b.x - from.x, e === back ? 0 : b.y - from.y, b.width, b.height].map((v) => Math.round(v * 2) / 2), s.color, s.backgroundColor, s.fontFamily, s.fontSize, s.fontWeight, s.lineHeight, s.letterSpacing].join(" ");
       });

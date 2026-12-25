@@ -248,6 +248,14 @@
 
 /* Outside the layer, because these undo utilities on the portfolio home. The site's own foot is under this page, so the
    page's is left out, and the page is as tall as what is on it. */
+/* In the first look one project's title fills its line to six pixels short of the end, and the letters that stand in for ours until
+   they arrive (app/typeface-stand-ins.css) are that much wider: it was drawn on three lines, then two. This much more room keeps it
+   on two throughout. No title breaks elsewhere for it, and the words are where a person's own page has them. */
+@media (width >= 48rem) {
+  .front-example-page[data-theme="exhbt2"] .xp-title {
+    margin-inline-end: -8px;
+  }
+}
 .front-example-page > [data-portfolio-home] {
   min-height: 0;
 }
