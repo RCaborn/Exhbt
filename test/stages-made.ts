@@ -57,7 +57,7 @@ export async function askedMade(): Promise<Record<string, Checked>> {
   put("sides", await wrote("Town scored 3.1 for parking and 4.2 for safety. Village scored 4.4 for parking and 4.6 for safety."), {
     kind: "sides",
     title: "Safety scored above parking in both places",
-    measure: "Mean score out of 5",
+    measure: "Score out of 5",
     across: ["Parking", "Safety"],
     oneIs: "place",
     rows: [
