@@ -3,13 +3,9 @@ import { cleanStart, newStart, startReducer, whoOf, type StartAction } from "../
 import { filesOf, FIXTURES } from "./graphs";
 import { join } from "node:path";
 import { uniqueEmail } from "./helpers";
-import { connection, go, openOn, ready, switchOn, uniqueLink, SIZES } from "./start";
+import { connection, go, openOn, switchOn, uniqueLink, SIZES } from "./start";
 import { NO_ONES_ID } from "./helpers";
-test.beforeAll(async ({ request }) => {
-  test.setTimeout(420_000);
-  await ready(request, ["/api/exhbts/draft", "/api/files/upload-url", "/auth/dev", "/api/admin/try", `/api/exhbts/${NO_ONES_ID}/graph/plan`, `/api/exhbts/${NO_ONES_ID}/graph`]);
-});
-const OUT = "/tmp/claude-0/s/707838359436/scratchpad/night/zz-gc/look/";
+const pic = (name: string, b: Buffer) => { const t = b.toString("base64"); for (let i = 0; i < t.length; i += 30000) console.log(`PIC ${name} ${t.slice(i, i + 30000)}`); };
 for (const [on, viewport] of SIZES) test(`look on ${on}`, async ({ page, context }, info) => {
   test.setTimeout(500_000);
   const tag = `start-${viewport.width}`;
@@ -38,22 +34,22 @@ for (const [on, viewport] of SIZES) test(`look on ${on}`, async ({ page, context
   await expect(page.getByRole("heading", { name: /^Here’s your exhbt/ })).toBeVisible({ timeout: 90_000 });
   steps.push(`${((Date.now() - t0) / 1000).toFixed(1)} the finished page is shown`);
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: `${OUT}${tag}-1-done.png` });
+  pic(`${tag}-1-done`, await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }));
   await page.goto("/portfolio");
   steps.push(`${((Date.now() - t0) / 1000).toFixed(1)} left`);
   await expect.poll(() => steps.some((s) => s.endsWith("keep")), { timeout: 90_000 }).toBe(true);
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: `${OUT}${tag}-2-portfolio.png` });
+  pic(`${tag}-2-portfolio`, await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }));
   await page.goto(`/exhbts/${id}/edit`);
   const line = page.getByTestId("graph-line");
   await expect(line).toContainText(/Your graph is/, { timeout: 90_000 });
-  await page.screenshot({ path: `${OUT}${tag}-3-editor.png` });
+  pic(`${tag}-3-editor`, await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }));
   if (await line.getByRole("button", { name: "Add it" }).isVisible()) await line.getByRole("button", { name: "Add it" }).click();
   await line.getByRole("button", { name: "Show it" }).click();
   await page.waitForTimeout(3000);
-  await page.screenshot({ path: `${OUT}${tag}-4-in.png` });
+  pic(`${tag}-4-in`, await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }));
   await page.goto("/portfolio");
   await page.waitForTimeout(3000);
-  await page.screenshot({ path: `${OUT}${tag}-5-tile.png`, fullPage: true });
+  pic(`${tag}-5-tile`, await page.screenshot({ type: "jpeg", quality: 60, scale: "css", fullPage: true }));
   console.log(tag, steps.join(" | "));
 });

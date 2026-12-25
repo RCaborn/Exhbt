@@ -37,12 +37,6 @@ type Said = { step: string; status: number };
 async function build(page: Page, cue?: string): Promise<{ id: string; said: Said[]; asked: string[] }> {
   const said: Said[] = [], asked: string[] = [], now = () => new Date();
   const step = (r: { url(): string; method(): string; postDataJSON(): unknown }) => (/\/graph(?:\/plan)?$/.test(new URL(r.url()).pathname) ? (r.method() === "PUT" ? "question" : ((r.postDataJSON() as { step?: string }).step ?? "keep")) : null);
-  const t0 = Date.now(), log = (...a: unknown[]) => console.log("LOG", ((Date.now() - t0) / 1000).toFixed(2), ...a);
-  page.on("console", (m) => /graph|IndexedDB/i.test(m.text()) && log(m.type(), m.text().slice(0, 200)));
-  page.on("requestfailed", (r) => step(r) && log("failed", step(r), r.failure()?.errorText));
-  page.on("response", async (r) => step(r.request()) && log("answer", step(r.request()), r.status(), (await r.text().catch(() => "?")).slice(0, 80)));
-  page.on("framenavigated", (f) => log("at", f.url()));
-  page.on("request", (r) => step(r) && log("asked", step(r)));
   page.on("request", (r) => {
     const s = step(r);
     if (s) asked.push(s);
