@@ -44,6 +44,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 }
 { // Nothing of this kind.
   const m = await material("menu.csv", [["Dish", "Course", "Price", "Calories"], ...Array.from({ length: 24 }, (_, i) => [`Dish ${i}`, ["Starter", "Main", "Side", "Pudding"][i % 4], 4 + i * 0.5, 200 + i * 31])], "# Menu\n\nTwenty four dishes.\n"); is("menu: prices are no run", F.offers(m.tables[0]!, m).length === 0);
+  const poll = await material("poll.csv", [["Reply", "Handed in", "Age group", "Score"], ...Array.from({ length: 80 }, (_, i) => [i + 1, `2025-05-${String(1 + (i % 28)).padStart(2, "0")}`, ["Under 20", "20 to 39", "40 to 59", "60 and over"][i % 4], Math.floor(rnd() * 100)])], "# Poll\n\nEighty replies.\n"); is("poll: replies in the order they came are no run", F.offers(poll.tables[0]!, poll).length === 0, JSON.stringify(F.offers(poll.tables[0]!, poll)));
   const few = await material("few.csv", [["Site", "Week", "Count"], ...["A", "B", "C", "D"].flatMap((s) => [1, 2].map((w) => [s, w, w * 3]))], "# Few\n\nTwo weeks.\n"); is("few: two weeks are no run", F.offers(few.tables[0]!, few).length === 0);
 }
 if (process.env.PICS) { const { pictures } = await import("../../cover/run/page8.mts"); await pictures(new URL("..", import.meta.url).pathname, pics, process.env.PICS); }

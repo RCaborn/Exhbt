@@ -50,5 +50,8 @@ export const pics: Record<string, Checked> = {}; const keep = (id: string, g: Ch
 { // Nothing of this kind: two columns that ask different things, and a plain list.
   const m = await material("shops.csv", [["Shop", "Has parking", "Sells bread", "Rent"], ...Array.from({ length: 30 }, (_, i) => [`S${i}`, i % 3 ? "Yes" : "No", i % 2 ? "Yes" : "No", 400 + i * 7])], "# Shops\n\nThirty shops.\n"); is("shops: nothing is offered", LIST.find((f) => f.id === "cases")!.offers(m.tables[0]!, m).length === 0, JSON.stringify(LIST.find((f) => f.id === "cases")!.offers(m.tables[0]!, m)));
 }
+{ // One item or two is a count, and no answer.
+  const m = await material("baskets.csv", [["Basket", "Shop", "Items"], ...Array.from({ length: 60 }, (_, i) => [i + 1, ["North", "South", "East"][i % 3], 1 + (i % 2)])], "# Baskets\n\nSixty baskets.\n"); is("baskets: one or two of a thing is no yes or no", LIST.find((f) => f.id === "cases")!.offers(m.tables[0]!, m).length === 0);
+}
 if (process.env.PICS) { const { pictures } = await import("../../cover/run/page8.mts"); await pictures(new URL("..", import.meta.url).pathname, pics, process.env.PICS); }
 end();
