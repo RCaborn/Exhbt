@@ -7,7 +7,7 @@
   }
   .front-planets .front-h1[data-size="home"] {
     padding-bottom: 0;
-    font-size: clamp(2.25rem, 10.8vw, 3.25rem);
+    font-size: min(11.2vw, 3.25rem);
     line-height: 1;
   }
   .front-planets-lead,
@@ -443,9 +443,9 @@
     bottom: 12px;
     z-index: 5;
     display: grid;
-    width: min(100% + 16px, 26rem);
-    margin: 14px max(-8px, 50% - 13rem) 0;
-    padding: 8px;
+    width: min(100% + 12px, 26rem);
+    margin: 14px max(-6px, 50% - 13rem) 0;
+    padding: 6px;
     border-radius: var(--radius-full);
   }
 
@@ -455,7 +455,7 @@
       scroll-padding-bottom: 96px;
     }
   }
-  /* The narrowest phones, and large text. */
+  /* The widths are in the reader's own type, as they are on every new page (decision 0051). First the narrowest phones. */
   @container front (width < 22.5rem) {
     .front-sky {
       margin-bottom: 4.375rem;
@@ -471,13 +471,33 @@
       min-height: calc(4lh + 0.75rem);
     }
   }
-  /* A phone on its side has no room for it to stand over the page. */
-  @media (width < 64rem) and (height <= 500px) {
-    .front-planets-float {
-      position: static;
+  /* A phone with large text: the names on the graph give up some of their size and stand clear of each other. */
+  @container front (width < 19rem) {
+    .front-sky {
+      font-size: min(0.75rem, 4.6vw);
+    }
+    .front-sky-note:is([data-note="both"], [data-note="only"]) {
+      font-size: min(0.84375rem, 5vw);
+      line-height: 1.25;
+    }
+    .front-sky-note[data-note="both"] {
+      top: 53%;
+    }
+    .front-sky-note[data-note="only"] {
+      bottom: 2%;
+    }
+    .front-sky-note[data-note="neither"] {
+      display: none;
     }
   }
-  @media (40rem <= width) {
+  /* A phone on its side has no room for it to stand over the page. */
+  @media (height <= 500px) {
+    .front-planets-float {
+      position: relative;
+      bottom: 0;
+    }
+  }
+  @container front (width >= 40rem) {
     .front-planets {
       --card: 1.75rem;
     }
@@ -535,19 +555,19 @@
     }
   }
   /* Where the card has room for it beside the name. */
-  @media (40rem <= width < 64rem), (width >= 74rem) {
+  @container front ((46rem <= width < 62rem) or (width >= 73rem)) {
     .front-planets-card > .front-address {
       top: 1.5rem;
       right: var(--card);
       min-height: 2.75rem;
     }
   }
-  @media (40rem <= width < 64rem) {
+  @container front (40rem <= width < 62rem) {
     .front-planets .front-h1[data-size="home"] {
-      font-size: 4.25rem;
+      font-size: min(4.25rem, 8.5vw);
     }
   }
-  @media (width >= 64rem) {
+  @container front (width >= 62rem) {
     .front-planets {
       display: grid;
       grid-template-columns: minmax(0, 6fr) minmax(0, 8fr);
@@ -600,7 +620,7 @@
     .front-sky,
     .front-strip svg {
       forced-color-adjust: none;
-      --sky-both: GrayText;
+      --sky-both: LinkText;
       --sky-only: CanvasText;
       --sky-missed: GrayText;
       --sky-star: CanvasText;
@@ -613,7 +633,8 @@
       --color-on-ink: CanvasText;
     }
     .front-strip > i,
-    .front-strip-real::before {
+    .front-strip-real::before,
+    .front-strip-best::before {
       forced-color-adjust: none;
       background: CanvasText;
     }
