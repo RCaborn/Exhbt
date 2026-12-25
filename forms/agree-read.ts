@@ -84,8 +84,25 @@ export function find(t: Table, m: Material): Pair[] {
     const told = agrees && speaks(text, na) && speaks(text, nb) && (!!c.unit || shares || nums.length === 2), kind: Kind = model ? "model" : raters ? "raters" : "two"; if (!model && !raters && !told || !alike(a, b, model || raters ? 0.2 : 0.45)) continue;
     out.push({ n: (told ? 2 : 0) + (model || raters ? 1 : 0), p: settled(t, m, kind, { was: c.name, now: d.name, ...(id ? { name: id.name } : {}) }, a, b, names) });
   }
+  if (!out.length) { const q = spread(t, m, nums, rows, id, text); if (q) out.push({ n: 1, p: q }); }
   if (!out.length) { const l = long(t, m, agrees, text); if (l) out.push({ n: 1, p: l }); }
   return out.sort((x, y) => y.n - x.n).map((q) => q.p).slice(0, 2);
+}
+/** Where a normal spread would put a share `p` of the readings, in standard deviations from the middle (Acklam's approximation, right to a billionth). */
+export function normalAt(p: number): number {
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239], b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572], c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783], d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  if (p < 0.02425 || p > 0.97575) { const q = Math.sqrt(-2 * Math.log(Math.min(p, 1 - p))), v = (((((c[0]! * q + c[1]!) * q + c[2]!) * q + c[3]!) * q + c[4]!) * q + c[5]!) / ((((d[0]! * q + d[1]!) * q + d[2]!) * q + d[3]!) * q + 1); return p < 0.5 ? v : -v; }
+  const q = p - 0.5, r = q * q; return ((((((a[0]! * r + a[1]!) * r + a[2]!) * r + a[3]!) * r + a[4]!) * r + a[5]!) * q) / (((((b[0]! * r + b[1]!) * r + b[2]!) * r + b[3]!) * r + b[4]!) * r + 1);
+}
+const QQ = /\bQ\s?[-\u2013]?\s?Q\b|\bquantile[\s-]quantile\b|\bnormal (?:probability|quantile) plots?\b|\bdetrended\b/i, NORMAL = /\bnormally distributed\b|\bnormal(?:ity)? (?:distribution|curve|spread|test)\b|\bnormality\b|\bShapiro\b/i, THEORY = /\b(?:theor\w*|normal|expected) (?:quantiles?|z|scores?)\b|^\.?qq ?(?:x|theor\w*)|^z ?scores? expected\b/i, SAMPLE = /\b(?:sample|observed|ordered|data) (?:quantiles?|values?|scores?)\b/i;
+/** Readings against where a normal spread would put them: a file with both, or one column of readings in a write-up that looks at them so. */
+function spread(t: Table, m: Material, nums: Col[], rows: readonly number[], id: Col | undefined, text: string): Pair | null {
+  const said = (c: Col) => plainName(sayCol(t, c.name)).replace(/^\W+/, ""), X = nums.find((c) => THEORY.test(said(c)) || THEORY.test(c.name)), Y = X && nums.find((c) => c !== X && (SAMPLE.test(said(c)) || nums.length === 2)), plot = QQ.test(text), pool = nums.filter((c) => c !== X); if (X ? !Y : !plot && !(NORMAL.test(text) && nums.length === 1 && t.cols.filter((c) => !c.made).length <= 2)) return null;
+  // The readings the write-up looks at so: the only ones, or those it names in the same sentence.
+  const near = pool.filter((c) => text.split(/(?<=[.!?])\s+/).some((q) => (QQ.test(q) || NORMAL.test(q)) && speaks(q, said(c)))), c = Y ?? (pool.length === 1 ? pool[0]! : near.length === 1 ? near[0]! : null); if (!c) return null;
+  const got = rows.filter((i) => has(c, i)).map((i) => ({ i, v: c.num![i]! })).sort((a, b) => a.v - b.v), n = got.length; if (n < 20 || n > 3000 || new Set(got.map((q) => q.v)).size < Math.min(12, n / 3)) return null;
+  const mid = mean(got.map((q) => q.v)), s = sd(got.map((q) => q.v)), dp = Math.min(6, c.dp + 1); if (!s) return null;
+  return { kind: "normal", parts: { was: X?.name ?? c.name, now: c.name, ...(id ? { name: id.name } : {}) }, a: "In a normal spread", b: cap(said(c)), theA: "a normal spread", theB: low(said(c)), names: got.map((q) => (id ? squash(id.raw[q.i] ?? "") || null : null)), A: got.map((_, k) => Number((mid + s * normalAt((k + 0.5) / n)).toFixed(dp))), B: got.map((q) => q.v), dp, ...(c.unit ? { unit: c.unit } : {}) };
 }
 /** A row for each reading, with who it is of in one column and how it was taken in another. */
 function long(t: Table, m: Material, agrees: boolean, text: string): Pair | null {
