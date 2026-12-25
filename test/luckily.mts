@@ -548,6 +548,46 @@ await yes(
 );
 is(`at least 24 files are refused (${refused})`, refused >= 24);
 
+/* ---------------- the same few faults as other people write them ---------------- */
+for (const line of [
+  "Everyone baked it three times.",
+  "All measurements were made in triplicate.",
+  "Three reps were done.",
+  "There were two readings a loaf.",
+  "I took five height readings per loaf.",
+  "Six loaves per tray were used.",
+  "The same person was measured again the next day.",
+  "Each baker made four of them.",
+  "Some bakers sent in more than one loaf.",
+  "Loaves from one oven are likely to be alike.",
+  "Every loaf had its height taken at three points and they were averaged.",
+  "Bakers contributed several loaves each.",
+  "Measurements were repeated three times for each loaf.",
+  "Loaves were nested within ovens.",
+  "A paired design was used, with one loaf of each kind from every batch.",
+  "Oven was entered as a random effect.",
+  "The model had flour weight as a covariate.",
+  "We used a Latin square.",
+  "Standard errors were clustered by baker.",
+  "A two-way ANOVA with oven as the second factor was run.",
+])
+  await no(`the write-up says \u201c${line}\u201d`, loaf(line), /write-up/);
+for (const line of [
+  "I read the height twice as fast by the end.",
+  "The oven was opened three times a day.",
+  "Three people helped me to carry the trays.",
+  "Two loaves were left out because they burned.",
+  "I went back to the bakery several times.",
+  "It took four hours for each group.",
+  "The kitchen has two ovens and I used one.",
+  "The loaves were independent of each other.",
+  "The flour was weighed to 0.1 g.",
+  "I block booked the kitchen for a week.",
+  "Each group had 14 loaves.",
+  "Every extra minute in the oven goes with a loaf about two points darker.",
+])
+  await yes(`with \u201c${line}\u201d in it`, "labels", loaf(line));
+
 /* ---------------- everyday words that are no design ---------------- */
 await yes(
   "a block of training and a weighted bag are no design",

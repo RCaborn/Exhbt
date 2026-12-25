@@ -165,25 +165,31 @@ const N = "(?:\\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|se
   GOES =
     "(?:times|goes|reps?|repeats?|repetitions?|replicates?|trials?|attempts?|runs|readings?|measurements?|samples?|sub-?samples?|jumps|throws|sprints|shots|calls|tests|takes|scores?|recordings?|tokens?|visits?|counts?|cuttings?|pieces?|cubes?|swabs?|cores?)",
   HOMES =
-    "(?:batch|plot|pot|tank|tray|cage|pen|quadrat|sheet|plate|dish|flask|school|litter|nest|hive|household|clinic|ward|hospital|field|bed|farm|oven|roll|reel)",
+    "(?:batch|plot|pot|tank|tray|cage|pen|quadrat|sheet|plate|dish|flask|school|litter|nest|hive|household|clinic|ward|hospital|field|bed|farm|oven|roll|reel|class|site)",
+  NO_GROUP =
+    "(?!(?:groups?|conditions?|settings?|setups?|treatments?|arms?|versions?|kinds?|types?|sides?|day|week|hour|minute|second|month|year|time|night|end|extra|additional|further|more|other|one|\\d+)\\b)",
+  NOT_MORE = "(?! (?:as|more|less|bigger|larger|faster|higher|a (?:day|week|month|year)|daily|weekly))",
+  DID =
+    "(?:gave|made|did|sent|contributed|provided|sat|completed|took|ran|threw|filled|answered|returned|submitted|produced|rated|scored|baked|grew|played|wrote|read)",
   rx = (s: string) => new RegExp(s, "i");
 /** The write-up says outright that its rows belong together. */
 const JOINED = rx(
-    "\\b(?:not|never|hardly|isn['\\u2019]t|aren['\\u2019]t|weren['\\u2019]t|wasn['\\u2019]t) (?:\\w+ ){0,3}?independent\\b(?! (?:samples?|t-?|groups?))|\\bnon-?independen(?:t|ce)|\\bpseudo-?replicat|\\bin (?:triplicate|duplicate|quadruplicate)\\b|\\b(?:triplicates|duplicates) (?:were|was|of)\\b|\\brandom (?:effect|intercept)s?\\b|\\b(?:same|one) (?:person|people|animal|plant|plot|pot|tank|batch|sheet|school|class)\\w* (?:gave|was|were|is|are|counted?|appears?|measured|sampled) (?:\\w+ ){0,2}?(?:twice|more than once|several times|again)",
+    "\\b(?:not|never|hardly|isn['\\u2019]t|aren['\\u2019]t|weren['\\u2019]t|wasn['\\u2019]t) (?:\\w+ ){0,3}?independent\\b(?! (?:samples?|t-?|groups?))|\\bnon-?independen(?:t|ce)|\\bpseudo-?replicat|\\bin (?:triplicate|duplicate|quadruplicate)\\b|\\b(?:triplicates|duplicates) (?:were|was|of)\\b|\\brandom (?:effect|intercept)s?\\b|\\b(?:same|one) (?:person|people|animal|plant|plot|pot|tank|batch|sheet|school|class)\\w* (?:gave|was|were|is|are|counted?|appears?|measured|sampled) (?:\\w+ ){0,2}?(?:twice|more than once|several times|again|the next|on)\\b|\\b(?:from|in|on|by) (?:the same|one) [a-z]+ (?:are|were|may be|might be|could be|will be|tend to be) (?:\\w+ ){0,3}(?:alike|similar|related|correlated|linked)",
   ),
   /** "Each plant was measured three times", "three readings a plot", "several calls each". Sound where every row is somebody else, with their goes put together. */
   AGAIN = [
-    rx(
-      `\\b(?:each|every|per|all)\\b[^.;]{0,60}?\\b(?:twice|thrice|(?:${N}) (?:\\w+ )?times)\\b(?! (?:as|more|less|bigger|larger|faster|higher|a (?:day|week|month|year)))`,
-    ),
-    rx(`\\b(?:each|every)\\b (?:\\w+ )?${THINGS}\\b[^.;]{0,40}?\\b${N} (?:\\w+ ){0,2}?${GOES}\\b`),
-    rx(`\\b${N} (?:\\w+ ){0,2}?${GOES} (?:\\w+ )?(?:per|a|an|(?:for|from|of|on|at|in|by) (?:each|every)|each)(?: \\w+)? ?${THINGS}\\b`),
+    rx(`\\b(?:each|every|per|all|both|every(?:one|body))\\b[^.;]{0,60}?\\b(?:twice|thrice|${N} (?:\\w+ )?times)\\b${NOT_MORE}`),
+    rx(`\\b(?:twice|thrice|${N} times)\\b${NOT_MORE}[^.;]{0,30}?\\b(?:for|on|by|with|from) (?:each|every|all)\\b`),
+    rx(`\\b(?:each|every) ${NO_GROUP}\\w+\\b[^.;]{0,40}?\\b(?:${N} (?:\\w+ ){0,2}?${GOES}|at ${N} (?:points|places|spots))\\b`),
+    rx(`\\b${N} (?!times a)(?:\\w+ ){0,3}?${GOES} (?:\\w+ )?(?:per|a|an|(?:for|from|of|on|at|in|by) (?:each|every)|each) ${NO_GROUP}\\w`),
     rx(`\\b${N} (?:\\w+ ){0,2}?${GOES} each\\b`),
-    rx(`\\b(?:gave|made|did|had|sent|contributed|provided|sat|completed) (?:several|many|multiple|more than one|two or more|a few)\\b`),
-    rx(`\\b(?:${N}) (?:reps?|replicates?)\\b`),
-    rx(`\\b${N} (?:[a-z-]+ ){1,3}?(?:from|in|on|at|of|to|for|per) (?:each |every |an? )?${HOMES}\\b`),
-    rx(`\\b(?:each|every) ${HOMES}\\b[^.;]{0,30}?\\b(?:gave|had|held|with|made|grew|got) ${N}\\b`),
-    rx(`\\bper (?:plot|pot|tank|tray|cage|pen|quadrat|batch|sheet|plate|dish|flask|school|class|litter|nest|hive|field|bed)\\b`),
+    rx(`\\b${DID} (?:\\w+ )?(?:several|many|multiple|more than one|two or more|a few)\\b`),
+    rx(`\\b(?:each|every) ${NO_GROUP}\\w+ ${DID} ${N}\\b`),
+    rx(`\\b${N} (?:reps?|replicates?)\\b`),
+    rx(`\\b${N} (?:[a-z-]+ ){1,3}?(?:(?:from|in|on|at|of|to|for) (?:each|every)|per|an?) ${HOMES}\\b`),
+    rx(`\\b(?:each|every) ${HOMES}\\b[^.;]{0,30}?\\b(?:had|held|with|grew|got) ${N}\\b`),
+    rx(`\\bper ${HOMES}\\b`),
+    /\b(?:were|was|then|and) averaged\b|\b(?:means?|averages?|median) of (?:the |its |their |these |those |all )?(?:two|three|four|five|six|seven|eight|nine|ten|[2-9]|1\d) (?:\w+ )?(?:goes|readings?|repeats?|runs|tests|trials|measurements?|attempts?|reps|replicates|tries|values|times)\b/i,
   ],
   BEST =
     /\b(?:best|fastest|quickest|highest|longest|furthest|greatest|better) (?:of|one|go|score|time|was|were|jump|throw|attempt|result)\b|\b(?:kept|took|used|recorded) (?:the|their|only the) (?:best|fastest|quickest|highest|longest|furthest|better|first|last)\b/i,
@@ -221,6 +227,11 @@ const JOINED = rx(
     ],
     [/\bstratifi(?:ed|cation)\b|\bstrata\b/i, "a stratified sample"],
     [/\bcross-?over\b/i, "a crossover"],
+    [/\bpaired (?:design|samples?|t\b|t-|comparisons?|data|differences?|by|with)|\bin pairs\b|\bsign(?:ed)?[- ](?:rank|test)/i, "pairs"],
+    [
+      /\blatin squares?\b|\bfactorial\b|\b(?:two|three|2|3)[- ]?way\b|\bsecond factor\b|\binteractions? (?:between|term|effect|of)\b/i,
+      "more than one thing changed at once",
+    ],
   ];
 const WORDS = "zero one two three four five six seven eight nine ten eleven twelve".split(" "),
   asNumber = (w: string): number => (/^\d+$/.test(w) ? Number(w) : WORDS.indexOf(w.toLowerCase()));
@@ -252,7 +263,7 @@ function words(g: Checked, data: PlotData, l: Q, m: Around, tables: Table[]): st
     ),
     any = (re: RegExp) => s.some((q) => re.test(q.text));
   if (any(JOINED)) return `Your write-up says that some of the readings aren\u2019t independent of each other, ${NOT}.`;
-  const how = DESIGN.filter(([re, w]) => any(re) && !(l.way === "signs" && (w === "repeated measures" || w === "matching"))).map(([, w]) => w);
+  const how = DESIGN.filter(([re, w]) => any(re) && !(l.way === "signs" && ["repeated measures", "matching", "pairs"].includes(w))).map(([, w]) => w);
   if (how.length) return `Your write-up speaks of ${list(how)}, which a plain deal of the rows would get wrong, ${NOT}.`;
   // A pair is one person's own two, whatever each was worked out from, and the best of three jumps is one jump.
   const goes = s.filter(
