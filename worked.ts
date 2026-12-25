@@ -2,6 +2,7 @@ import { isGap, plainName, rankLink, round, squash, fitLine, stats } from "./num
 import { meaningOf } from "./book";
 import { has, type Col, type Table } from "./table";
 import { SCALES } from "./cuts";
+import { wordNumber } from "./written";
 import { cutsIn, type Said, type Sentence } from "./text";
 import { whenOf } from "./when";
 
@@ -212,7 +213,14 @@ const KNOWN: Recipe1[] = [
 
 /* ---------------- a score added up from answers ---------------- */
 
-type Run = { stem: string; cols: Col[]; no: number[]; /** Statements written out, known by their words. */ told?: boolean; ends?: [number, number] };
+type Run = {
+  stem: string;
+  cols: Col[];
+  no: number[];
+  /** Statements written out, known by their words. */ told?: boolean;
+  /** What its own part of a sentence calls the score. */ of?: string;
+  ends?: [number, number];
+};
 /** "I feel I belong here", "Strongly agree": statements written out, one after another, answered on one scale in words or in numbers. */
 function statementsOf(t: Table): Run[] {
   const out: Run[] = [];
@@ -328,6 +336,37 @@ function turnedByWords(r: Run, s: string): number[] {
     };
   const a = hit(after);
   return a.length ? a : hit(before);
+}
+const COUNTS = "two|three|four|five|six|seven|eight|nine|ten|\\d{1,2}",
+  PART = new RegExp(
+    `\\b(first|next|other|last|final|remaining) (${COUNTS})\\b(?! (?:people|weeks?|days?|years?))|\\b(?:items?|questions?|statements?) (\\d{1,2}) ?(?:to|-|\u2013|through) ?(\\d{1,2})\\b`,
+    "gi",
+  );
+const answerer = (n: number, text: string): string => {
+  const w = new RegExp(
+    `\\b${n} (?:[\\w-]+ ){0,3}?(students|pupils|children|patients|volunteers|participants|players|teachers|nurses|parents|customers|visitors|colleagues)\\b`,
+    "i",
+  ).exec(text)?.[1]!;
+  return !w ? "" : w.toLowerCase() === "children" ? "child" : w.toLowerCase().slice(0, -1);
+};
+/** "The first three make a confidence score and the last three a worry score": two scores from one run of answers. */
+function partsOf(r: Run, prose: Sentence[]): Run[] {
+  const n = r.cols.length,
+    out: Run[] = [];
+  if (n < 5) return [r];
+  for (const s of prose) {
+    const at = [...s.text.matchAll(PART)];
+    let from = 0;
+    at.forEach((m, k) => {
+      const many = m[2] ? (wordNumber(m[2]) ?? 0) : 0,
+        a = m[3] ? r.no.indexOf(Number(m[3])) : /first/i.test(m[1]!) ? 0 : /next/i.test(m[1]!) ? from : n - many,
+        b = m[4] ? r.no.indexOf(Number(m[4])) : a + many - 1;
+      if (a < 0 || b >= n || b - a < 1 || b - a + 1 >= n) return;
+      from = b + 1;
+      out.push({ ...r, cols: r.cols.slice(a, b + 1), no: r.no.slice(a, b + 1), of: s.text.slice(m.index, at[k + 1]?.index ?? s.text.length) });
+    });
+  }
+  return [...out.slice(0, 6), r];
 }
 /** The items the write-up, or their own headings, say were turned round. */
 function turnedIn(r: Run, all: Sentence[], over: string): number[] {
@@ -784,11 +823,13 @@ export function worked(t: Table, all: Sentence[], said: Said[]): void {
   if (!kept) cutUp(t, prose, said);
   /* Answers added up. */
   if (!late())
-    for (const r of runsOf(t)) {
+    for (const r of runsOf(t).flatMap((q) => partsOf(q, prose))) {
+      // A row of a questionnaire holds several answers, so it is somebody and no "answer".
+      if (t.rowName === "answer" || (r.told && t.rowName === "row")) t.rowName = answerer(t.n, text) || (t.rowName === "row" ? "row" : "person");
       const flip = turnedIn(r, prose, (t.over ?? []).join(" | ")),
         [lo, hi] = ends(r, prose),
         n = r.cols.length,
-        name = scoreName(r, text);
+        name = (r.of && scoreName(r, r.of)) || scoreName(r, text);
       if (!name || t.cols.some((c) => !c.made && plainName(c.name).toLowerCase() === name.toLowerCase())) continue;
       const holes = r.cols.some((c) => c.gaps > 0);
       /** `some`: somebody who skipped a question has the average of the ones they answered, over half of them at the least. */

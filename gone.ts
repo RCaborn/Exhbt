@@ -260,7 +260,12 @@ export const personLike = (w: string): boolean => {
     .trim()
     .replace(/[\s_.]*(?:id|no|num\w*|code|ref|#)\.?$/i, "")
     .trim();
-  return PERSON.test(w.trim()) || (/^[a-z]{3,}(?:er|or|ist|ian|ant)$/i.test(q) && !THINGS.test(q));
+  return (
+    PERSON.test(w.trim()) ||
+    (/^[a-z]{3,}(?:er|or|ist|ian|ant)$/i.test(q) &&
+      !/(?:meter|metre|burner|planter|charger|holder|mixer|blender|grinder|dryer|washer|scanner|lighter|freezer|heater)$/i.test(q) &&
+      !THINGS.test(q))
+  );
 };
 /** Headings that hold a person's name or code as often as a bridge's or a firm's. */
 const EITHER = /^(?:names?|id|case|member|client|part|sub|who|user|customer|p ?id|s ?id|response|driver|player)\b/i,
@@ -293,7 +298,7 @@ export function things(t: Table, all: Sentence[]): boolean {
     const v = /^\d/.test(m[1]!) ? numOf(m[1]!) : wordNumber(m[1]!);
     if (v === null || v < 2) continue;
     const w = m[2]!.split(" "),
-      at = w.findIndex((q) => folk.test(q) || (/s$/.test(q) && personLike(q.slice(0, -1)) && !/^(?:name|case|part|id|sub)s$/.test(q)));
+      at = w.findIndex((q) => folk.test(q) || (n.has(v) && /s$/.test(q) && personLike(q.slice(0, -1)) && !/^(?:name|case|part|id|sub)s$/.test(q)));
     if (at >= 0) person = true;
     else if (
       n.has(v) &&

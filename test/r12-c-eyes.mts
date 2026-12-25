@@ -180,6 +180,33 @@ for (const worded of [true, false]) {
     `${c?.made}`,
   );
 }
+/* Two scores out of one questionnaire, each of its own statements, and a row is a pupil. */
+{
+  const S = [
+      "I felt sure of the steps",
+      "I knew what to do when stuck",
+      "I could teach it to a friend",
+      "I worried about being wrong",
+      "I felt sick before the test",
+      "I wanted the lesson to end",
+    ],
+    own: Record<string, [number, number][]> = { Tutored: [], Usual: [] },
+    rows = Array.from({ length: 46 }, (_, i) => {
+      const g = i < 19 ? "Tutored" : "Usual",
+        v = S.map((_, k) => Math.max(1, Math.min(5, Math.round((k < 3 === (g === "Tutored") ? 3.9 : 2.9) + bell() * 1.6))));
+      own[g]!.push([avg(v.slice(0, 3)), avg(v.slice(3))]);
+      return [g, ...v.map((q) => W[q - 1]!)];
+    }),
+    say = (g: string, k: 0 | 1) => avg(own[g]!.map((v) => v[k])).toFixed(2),
+    m = await material(
+      "q.csv",
+      [["Lessons", ...S], ...rows],
+      `# Peer tutoring\n\n46 Year 8 pupils answered. The first three statements make a confidence score and the last three a worry score, each the average of three answers from 1 to 5. Mean confidence was ${say("Tutored", 0)} with tutoring and ${say("Usual", 0)} without, and the worry score ${say("Tutored", 1)} against ${say("Usual", 1)}.\n`,
+    ),
+    made = m.tables[0]!.cols.filter((c) => c.made && c.work).map((c) => c.name);
+  is("tutoring: a score for each half of the questionnaire", made.includes("Confidence score") && made.includes("Worry score"), made.join(", "));
+  is("tutoring: a row is a pupil and no answer", m.tables[0]!.rowName === "pupil", m.tables[0]!.rowName);
+}
 /* 4. A rule with no count: the averages come back only once the wrong answers are out. */
 for (const [name, said, out] of [
   ["left out", "Goes with a wrong answer were left out before averaging.", true],
@@ -270,7 +297,7 @@ for (const [name, said, out] of [
   const c = await material(
     "cases.csv",
     [["Case", "Lamp", "Before (%)", "After (%)"], ...cases],
-    `# Lamps\n\nI measured the air in 20 display cases before and after the lamps were on, where visitors could see them. Halogen went from ${mean("Halogen", 2)}% to ${mean("Halogen", 3)}% and LED from ${mean("LED", 2)}% to ${mean("LED", 3)}%.\n`,
+    `# Lamps\n\nI measured the air in 20 display cases before and after the lamps were on, and took out 12 thermometers that visitors could see. Halogen went from ${mean("Halogen", 2)}% to ${mean("Halogen", 3)}% and LED from ${mean("LED", 2)}% to ${mean("LED", 3)}%.\n`,
   );
   is(
     "near miss: a display case is nobody",

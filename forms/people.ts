@@ -545,7 +545,7 @@ export const people: Form = {
       at = t.cols.find((c) => c.name === o.parts.at);
     return finishUp(q, told, textOf(m), dp, y.unit, {
       v: measureSaid(told.measure ?? "", headOf(y)),
-      at: at ? `${headOf(at)}${at.unit ? `, ${at.unit}` : ""}` : "",
+      at: at ? `${cap(headOf(at))}${at.unit ? `, ${at.unit}` : ""}` : "",
       by: "",
     });
   },
