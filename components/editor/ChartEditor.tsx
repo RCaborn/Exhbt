@@ -206,6 +206,7 @@ function Settings({ c, p, set, at, bad }: { c: Chart; p: string; set: SetFn; at:
         <>
           {text("beforeLabel", "Before is called", c.beforeLabel)}
           {text("afterLabel", "After is called", c.afterLabel)}
+          {text("yTitle", "What the values measure", c.yTitle, "e.g. Minutes waited", { optional: true })}
           {c.protect ? <ProtectedUnit /> : unit()}
           {lower}
         </>
