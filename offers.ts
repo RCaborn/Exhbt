@@ -70,6 +70,8 @@ export function offersOf(m: Material): Offer[] {
       }
       had.push(...got.filter((o) => !twice(o, had)).slice(0, OFFERS.table));
     }
+    // A picture of the whole table that the write-up's own words ask for comes before one column of it. The others stay last.
+    had.sort((a, b) => Number(b.set?.first === true) - Number(a.set?.first === true));
     if (fits.length) had.sort((a, b) => Number(isFit(b)) - Number(isFit(a)));
   }
   // The first of every table, then the second of every table, so that no file crowds out another.
