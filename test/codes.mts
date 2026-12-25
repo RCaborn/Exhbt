@@ -43,6 +43,7 @@ const eq = (name: string, got: unknown, want: unknown) => is(name, got === want,
 { const p = await read("# How far do foxes roam?\n\nI tracked foxes. The distance was 2 km on most nights.\n", "fox,dist\n1,2.2\n2,2.1\n3,1.9\n4,3.4\n5,1.7"); eq("dist is the distance the write-up speaks of", say(p, "dist").toLowerCase(), "distance"); }
 { const p = await read("# Two beds\n\nI counted worms in bed A and bed B after rain.\n", "day,Bed A,Bed B\n1,4,7\n2,5,6\n3,4,8\n4,6,9\n5,3,7"); eq("two columns keep two names", `${say(p, "Bed A")} / ${say(p, "Bed B")}`, "Bed A / Bed B"); }
 { const p = await read("# Two cameras\n\nOne used the plain setting (camera A) and one had extra light and colour changes added (camera B).\n", `n,camera,score\n${rows(20, (i) => [i + 1, i % 2 ? "A" : "B", 60 + wob(i, 4)])}`); is("half of a pair of things is no name", !/colour changes/i.test(levels(p, "camera")), levels(p, "camera")); }
+{ const p = await read("# Which rope lasts?\n\nRopes frayed at different rates. Hemp frayed first and nylon frayed last. Participants pulled each one.\n", "rope,Fray time,Part\nHemp,3,1\nNylon,9,2\nJute,4,3\nSisal,5,4\nCotton,6,5"); eq("a word isn't a cut-off of its own past tense", say(p, "Fray time"), "Fray time"); eq("nor a part a participant", say(p, "Part"), "Part"); }
 
 /* ---- what one mark is ---- */
 eq("teachers' dashes are the teachers'", counted("37 teachers, one dash each, taller for a stronger answer.", "37 teachers answered six statements", ["statement", "statements"], [], []).over, "One dash per teacher, taller for a stronger answer.");

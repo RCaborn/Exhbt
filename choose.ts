@@ -414,7 +414,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
 }
 /** Rows nobody wrote: everybody was measured at every step, and one person's last two steps have no row at all. Nothing where the steps weren't the same for all. */
 function absent(t: Table, x?: Col): number {
-  if (!x || t.made || t.n > 20_000) return 0; const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && has(x, i)), key = (i: number) => (x.num ? x.num[i]! : x.lv![i]!), S = new Set(rows.map(key)); if (S.size < 3 || S.size > 60) return 0;
+  if (!x || !(x.num || x.lv) || t.made || t.n > 20_000) return 0; const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && has(x, i)), key = (i: number) => (x.num ? x.num[i]! : x.lv![i]!), S = new Set(rows.map(key)); if (S.size < 3 || S.size > 60) return 0;
   for (const who of t.cols) { if (who === x || who.made || who.type !== "label" && !(who.type === "group" && (who.levels?.length ?? 0) > 5)) continue; const per = new Map<string, Set<number>>(); let twice = false; for (const i of rows) { if (!has(who, i)) continue; const q = who.raw[i]!, p = per.get(q) ?? per.set(q, new Set()).get(q)!; if (p.has(key(i))) { twice = true; break; } p.add(key(i)); } if (twice || per.size < 6) continue; const sizes = [...per.values()].map((p) => p.size), gone = per.size * S.size - sizes.reduce((a, b) => a + b, 0); return gone && sizes.filter((n) => n === S.size).length >= per.size * 0.9 ? gone : 0; }
   return 0;
 }
