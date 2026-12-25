@@ -139,6 +139,115 @@ test("who-gave", async () => {
     );
   }
 
+  /* ---------------- the same names twice, a row where they are the same, and nobody taken for anybody ---------------- */
+
+  const WAYS = ["Car", "Bus", "Bike", "Walk"];
+  for (const [what, heads, words] of [
+    [
+      "before and after",
+      ["Before", "After"],
+      "I asked staff how they got to work before and after the new tram. Many who had driven moved to the bus.",
+    ],
+    [
+      "two years",
+      ["Travel 2019", "Travel 2024"],
+      "The same people were asked in 2019 and again in 2024. Many who had driven went by bus five years later.",
+    ],
+    ["two coders", ["Coder A", "Coder B"], "Two of us coded each interview for how the person travelled, car or bus, and agreed on most."],
+    ["parents and children", ["Parent travelled by", "Child travels by"], "Children mostly travel as their parents did, by car or by bus."],
+    [
+      "two choices",
+      ["Chosen in year 2", "Chosen in year 3"],
+      "What a person chose in year 2 predicted what they chose in year 3. The question about cost was confusing.",
+    ],
+  ] as const) {
+    const each = WAYS.flatMap((a, i) => WAYS.map((b, j): [string, string, number] => [a, b, i === j ? 9 : ((i * 3 + j) % 4) + 1])),
+      many = each.flatMap(([a, b, n]) => Array.from({ length: n }, (): [string, string] => [a, b]));
+    for (const [how, rows, cols] of [
+      ["a line for each person", many, [...heads]],
+      ["a line for each pair", each, [...heads, "People"]],
+    ] as const) {
+      const m = await material("ways.csv", [[...cols], ...rows.map((r) => [...r])], `# How people travel\n\n${words}\n`),
+        o = grid.offers(m.tables[0]! as never, m as never);
+      is(
+        `${what}, ${how}: no mix-up`,
+        o.every((q) => !q.set?.same && !/taken for/.test(q.says)),
+        JSON.stringify(o),
+      );
+      const g = o.length ? drawn("grid", m, { title: "Many who had driven went by bus", strong: ["Car", "Bus"], measure: "People" }) : null;
+      is(`${what}, ${how}: nothing on the picture says who was right`, !g || !/taken for|diagonal|\bright\b/i.test(seen(g)), g ? seen(g) : "");
+    }
+  }
+
+  /* ---------------- answers to a survey, all with one list ---------------- */
+  {
+    const SAID = ["Never", "Rarely", "Sometimes", "Often"],
+      m = await material(
+        "sleep.csv",
+        [
+          ["ID", "Tired", "Late", "Naps"],
+          ...Array.from({ length: 60 }, (_, i) => [`S${i + 1}`, SAID[i % 4]!, SAID[(i * 3 + 1) % 4]!, SAID[(i * 5 + 2) % 4]!]),
+        ],
+        "# Sleep\n\nSixty students said how often they were tired, went to bed late and took naps, from never to often.\n",
+      ),
+      o = grid.offers(m.tables[0]! as never, m as never);
+    is("two questions of one survey aren't crossed with each other", !o.length, JSON.stringify(o));
+    const codes = await material(
+        "codes.csv",
+        [
+          ["ID", "Q1 gender", "Q2", "Q3"],
+          ...Array.from({ length: 60 }, (_, i) => [`S${i + 1}`, 1 + (i % 4), 1 + ((i * 3) % 4), 1 + ((i * 5 + 2) % 4)]),
+        ],
+        "# Codes\n\nAnswers are coded 1 to 4. Two answers to Q2 were mixed up when they were typed in. Q2 predicted Q3.\n",
+      ),
+      c = grid.offers(codes.tables[0]! as never, codes as never);
+    is(
+      "codes for answers are never one digit taken for another",
+      c.every((q) => !q.set?.same),
+      JSON.stringify(c),
+    );
+  }
+
+  /* ---------------- two people read each row and then settled it ---------------- */
+  {
+    const R = ["expert", "user", "host"],
+      K = ["phone", "food", "car", "bank"],
+      m = await material(
+        "coding.csv",
+        [
+          ["ad", "role_A", "role_B", "role_agreed", "product"],
+          ...Array.from({ length: 72 }, (_, i) => [`ad${i + 1}`, R[i % 3]!, R[(i % 7 ? i : i + 1) % 3]!, R[i % 3]!, K[(i * 5 + (i % 3)) % 4]!]),
+        ],
+        "# Voices in adverts\n\nTwo of us coded each advert and then agreed. Food adverts used a host, and bank adverts an expert.\n",
+      ),
+      o = grid.offers(m.tables[0]! as never, m as never);
+    is(
+      "what the two agreed is counted, and neither one's own reading",
+      o.length > 0 && o.every((q) => ![q.parts.name, q.parts.across].some((c) => c === "role_A" || c === "role_B") && !q.set?.same),
+      JSON.stringify(o),
+    );
+  }
+
+  /* ---------------- a whole number for each pair that is no count ---------------- */
+  {
+    const m = await material(
+        "marks.csv",
+        [
+          ["School", "Subject", "Mark"],
+          ...["Ash", "Beck", "Cove", "Dale", "Elm", "Firth"].flatMap((a, i) =>
+            ["Maths", "Art", "Latin", "Music", "French"].map((b, j) => [a, b, 50 + ((i * 7 + j * 11) % 30)]),
+          ),
+        ],
+        "# Marks\n\nAsh did best in Maths and Beck in Art. Each number is the average mark of one school in one subject.\n",
+      ),
+      o = grid.offers(m.tables[0]! as never, m as never);
+    is(
+      "an average mark is never drawn as so many dots",
+      o.every((q) => q.set?.kind !== "count"),
+      JSON.stringify(o),
+    );
+  }
+
   /* ---------------- one line for each answer, as before ---------------- */
   {
     const rows = sorted(BIRDS, "Dunnock", "Wren").flatMap(([x, y, n]) => Array.from({ length: Math.round(n / 4) }, (): [string, string] => [x, y])),

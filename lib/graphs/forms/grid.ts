@@ -434,18 +434,40 @@ const oneSaysOther = (x: Col, y: Col, rows: readonly number[]): boolean => {
   return !!x.lv && !!y.lv && (sure(x, y) || sure(y, x));
 };
 /**
- * One list crossed with itself is a mix-up only where a name can be right: "a 4 read as a 4". Who asked whom, who passed to whom and which team
- * rang which hold the same names twice as well, and nobody there was taken for anybody. Such a table has no row where the two are the same, or
- * hardly any, and its words don't speak of a mix-up.
+ * One list crossed with itself is a mix-up only where one name was the right one and the other an answer: "a 4 read as a 4". The words say so ("mistaken
+ * for", "heard as"), or a heading does ("Bird played", "Predicted"). Who asked whom, how people travelled before and after, and what two people made of
+ * the same case hold the same names twice as well, and nobody there was taken for anybody.
  */
-const mixedUp = (x: Col, y: Col, rows: readonly number[], t: Table, m: Material): boolean => {
-  const own = new Set(rows.flatMap((i) => (has(x, i) && has(y, i) && x.levels![x.lv![i]!] === y.levels![y.lv![i]!] ? [x.lv![i]!] : []))).size,
-    names = new Set(rows.flatMap((i) => (has(x, i) ? [x.lv![i]!] : []))).size;
-  return own >= names / 2 || MISTAKEN.test(`${sayCol(t, x.name)} ${sayCol(t, y.name)}. ${words(t, m)}`);
+const mixedUp = (x: Col, y: Col, t: Table, m: Material): "heads" | "words" | null => {
+  if (changed(x, y)) return null;
+  const [a, b] = [sayCol(t, x.name), sayCol(t, y.name)] as const;
+  if (RIGHT.test(a) !== RIGHT.test(b) || ANSWERED.test(a) !== ANSWERED.test(b)) return "heads";
+  return MISTAKEN.test(words(t, m)) ? "words" : null;
 };
-/** Words that only a mix-up has. "Called" and "took" are in every log of who rang whom. */
+/** What a heading calls the right one, and what it calls the answer. */
+const RIGHT = /\b(?:true|actual|played|shown|real|expert|target|stimulus|correct|reference)\b/i,
+  ANSWERED = /\b(?:predict\w*|classif\w*|guess\w*|answered|identified|recogni[sz]ed|read as|heard as|sorted as|labell?ed as|taken for|detected)\b/i;
+/** What a write-up says of a mix-up and of nothing else. "Predicted" is in every regression, and "confusing" in every survey. */
 const MISTAKEN =
-  /\b(?:mistook|mistak\w+|confus\w+|mix(?:ed|es|ing)? up|taken for|misread\w*|mishear\w*|misheard|heard as|sorted as|read as|labell?ed as|classed as|misclassif\w+|predicted)\b/i;
+  /\b(?:mistook|mistaken (?:for|as)|confused? (?:with|for|between)|confusion (?:between|matrix)|mix(?:ed|es|ing)? up|taken for|misread|misheard|heard as|read as|sorted as|labell?ed as|classed as|misclassif\w+|mislabel\w+)\b/i;
+const BEFORE = /^(?:before|from|old|origin|was|start\w*|left)\b/i,
+  AFTER = /^(?:after|to|new|destination|now|end\w*|joined)\b/i;
+/** "Before" and "After", "From" and "To": what somebody had and what they went to. */
+const changed = (x: Col, y: Col): boolean => {
+  const [a, b] = [x, y].map((c) => plainWord(c.name)) as [string, string];
+  return (BEFORE.test(a) && AFTER.test(b)) || (BEFORE.test(b) && AFTER.test(a));
+};
+/** "Role A" and "Role B" where the file also has "Role agreed": two people read each row and settled it, and what they settled is what there is to count. */
+const SETTLED = /[ _-]*\b(?:agreed|final|consensus|resolved|settled)$/i;
+const agreedOn = (t: Table, c: Col): boolean => {
+  const n = plainWord(c.name),
+    stem = n.replace(/[ -]*\b(?:[a-c]|[1-3]|coder \w+|rater \w+)$/i, "").toLowerCase();
+  return (
+    !SETTLED.test(n) &&
+    stem !== n.toLowerCase() &&
+    t.cols.some((q) => SETTLED.test(plainWord(q.name)) && plainWord(q.name).replace(SETTLED, "").toLowerCase() === stem)
+  );
+};
 /** Two columns of words that a count can cross. Both hold the same names, or the write-up speaks of a name from each in one breath. */
 function pairs(t: Table, m: Material): { a: string; b: string; same: boolean; v?: string }[] {
   if (t.n < 9) return [];
@@ -454,24 +476,25 @@ function pairs(t: Table, m: Material): { a: string; b: string; same: boolean; v?
     cs = t.cols
       .filter((c) => !c.made && (c.type === "group" || c.type === "label") && !ticked(c))
       .map((c) => ({ c, L: levelsOf(c, rows) }))
-      .filter((q) => q.L.length > 2 && q.L.length <= 24 && rows.length >= q.L.length * (t.n < 24 ? 2 : 3)),
+      .filter((q) => q.L.length > 2 && q.L.length <= 24 && rows.length >= q.L.length * (t.n < 24 ? 2 : 3))
+      .filter((q) => !agreedOn(t, q.c)),
     out: { a: string; b: string; same: boolean; n: number; v?: string }[] = [];
   const tells = m.sentences.map((s) => s.text);
   cs.forEach((x, k) =>
     cs.slice(k + 1).forEach((y) => {
       if (AGREES.test(x.L.join(" ")) || AGREES.test(y.L.join(" "))) return;
       const like = sameList(x.L, y.L);
-      // Numbers are names only where the same ones stand on both sides and the words say one was read as another: a 4 taken for a 9.
-      if (
-        (digits(x.c) || digits(y.c)) &&
-        !(like && digits(x.c) && digits(y.c) && MIXED.test(`${sayCol(t, x.c.name)} ${sayCol(t, y.c.name)}. ${words(t, m)}`))
-      )
-        return;
+      const why = like ? mixedUp(x.c, y.c, t, m) : null,
+        two = cs.filter((z) => sameList(z.L, x.L)).length === 2,
+        mixed = why === "heads" || (why === "words" && two);
+      // Numbers are names only where the headings say that one was read as another: a 4 taken for a 9.
+      if ((digits(x.c) || digits(y.c)) && !(why === "heads" && digits(x.c) && digits(y.c))) return;
+      // One list twice over is worth crossing where it is what people had and what they went to. Three or more columns with one list are the answers to a survey.
+      if (like && !mixed && !changed(x.c, y.c) && !two) return;
       if (
         like ? rows.every((i) => !has(x.c, i) || !has(y.c, i) || x.c.levels![x.c.lv![i]!] === y.c.levels![y.c.lv![i]!]) : oneSaysOther(x.c, y.c, rows)
       )
         return;
-      if (like && !mixedUp(x.c, y.c, rows, t, m)) return;
       // A line for each pair with how many: the count is what a dot stands for, and never the line.
       const once = new Set(rows.map((i) => `${wordAt(x.c, i)}|${wordAt(y.c, i)}`)).size === rows.length,
         N = once
@@ -484,18 +507,20 @@ function pairs(t: Table, m: Material): { a: string; b: string; same: boolean; v?
                 rows.every((i) => has(c, i) && c.num![i]! >= 0 && Number.isInteger(c.num![i]!)),
             )
           : [];
-      if (once && N.length !== 1) return;
-      if (!once && t.n < 24) return;
+      const n = N.length > 1 ? N.filter((c) => COUNTS.test(sayCol(t, c.name))) : N;
+      if (mixed ? once && n.length !== 1 : once && N.length > 0) return; // what stands for each pair that isn't a mix-up is `movesOf` or `longOf`
+      if ((!once || !mixed) && t.n < 24) return;
       const both = like ? 99 : tells.filter((s) => said(x.L, s).length && said(y.L, s).length).length;
       if (!both) return;
-      const turned = like ? TRUE.test(y.c.name) && !TRUE.test(x.c.name) : y.L.length > x.L.length;
-      out.push({ a: turned ? y.c.name : x.c.name, b: turned ? x.c.name : y.c.name, same: like, n: both, ...(N[0] ? { v: N[0].name } : {}) });
+      const turned = mixed ? TRUE.test(y.c.name) && !TRUE.test(x.c.name) : like ? AFTER.test(plainWord(x.c.name)) : y.L.length > x.L.length;
+      out.push({ a: turned ? y.c.name : x.c.name, b: turned ? x.c.name : y.c.name, same: mixed, n: both, ...(once && n[0] ? { v: n[0].name } : {}) });
     }),
   );
   return out.sort((a, b) => b.n - a.n).slice(0, 2);
 }
 /** Where each pair has one line, "Count" and "n" are what stands in the cell. Only a sum or an average of a whole row isn't. */
 const SUMMED = /^(?:grand |sub ?|row |column )?(?:totals?|sum|overall|all|mean|average|avg|median)\b/i;
+const COUNTS = /\b(?:n|no|count|number|times|frequency|freq|answers|responses|people|cases|trials)\b/i;
 const AGREES = /\b(?:dis)?agree|\b(?:dis)?satisfied|\bnever\b.*\balways\b|\balways\b.*\bnever\b/i,
   SENT = /timestamp|submit|respon|started|completed|modified|created/i;
 function offers(t: Table, m: Material): Offer[] {
@@ -596,8 +621,8 @@ function uneven(_t: Table, raw: readonly string[], rows: readonly number[]): boo
 function movesOf(t: Table): { name: string; across: string; v: string } | null {
   const rows = kept(t),
     cs = t.cols.filter((c) => !c.made && (c.type === "group" || c.type === "label") && !c.num && !ticked(c));
-  let from = cs.find((c) => /^(?:before|from|first|old|origin|was|start\w*|left)\b/i.test(plainWord(c.name))),
-    to = cs.find((c) => c !== from && /^(?:after|to|second|new|destination|now|end\w*|joined)\b/i.test(plainWord(c.name))),
+  let from = cs.find((c) => BEFORE.test(plainWord(c.name)) || /^first\b/i.test(plainWord(c.name))),
+    to = cs.find((c) => c !== from && (AFTER.test(plainWord(c.name)) || /^second\b/i.test(plainWord(c.name)))),
     v = numbers(t).filter((c) => !SUMMED.test(c.name));
   // Asker and asked, passer and receiver: no heading says from or to, and the same names stand in both.
   if ((!from || !to) && cs.length === 2 && rows.length >= 8 && sameList(levelsOf(cs[0]!, rows), levelsOf(cs[1]!, rows))) [from, to] = cs;
