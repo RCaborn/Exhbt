@@ -139,6 +139,8 @@ function byItself(f: Form, r: Recipe, d: PlotData | undefined): Rechecked {
   if (wrong) return no(wrong);
   if (r.y.some((n) => !d.cols.some((c) => c.name === n)) || (r.by !== undefined && !d.cols.find((c) => c.name === r.by)?.levels)) return no("A column the graph draws isn't there.");
   if (r.form === "tree" && loops(d.cols.find((c) => c.name === "up")?.v ?? [])) return no("A fork can't hang from one of its own branches.");
+  // A map as wide as nothing, or wider than the world: its places would lie so far apart that setting out their names never ends.
+  if (r.form === "places" && ["w", "h"].some((k) => { const v = r.set?.[k]; return v !== undefined && !(typeof v === "number" && v > 0 && v < 1e6); })) return no("The size of this map isn't one a map can have.");
   const lost = r.strongs?.find((s) => !d.cols.some((c) => c.levels?.includes(s)));
   if (lost !== undefined) return no(`Nothing in the graph is called ${lost}.`);
   try {
