@@ -103,7 +103,9 @@ export function parted(all: Bar[]): Bar[] {
   const one = Math.min(...all.map((b) => b.r - b.l)),
     n = all.map((b) => Math.round((b.r - b.l) / one));
   if (one < 5 || !n.some((k) => k > 1) || all.some((b, i) => Math.abs((b.r - b.l) / n[i]! - one) > Math.max(1.5, one * 0.08))) return all;
-  return all.flatMap((b, i) => Array.from({ length: n[i]! }, (_, k) => ({ ...b, l: b.l + ((b.r - b.l) * k) / n[i]!, r: b.l + ((b.r - b.l) * (k + 1)) / n[i]! })));
+  return all.flatMap((b, i) =>
+    Array.from({ length: n[i]! }, (_, k) => ({ ...b, l: b.l + ((b.r - b.l) * k) / n[i]!, r: b.l + ((b.r - b.l) * (k + 1)) / n[i]! })),
+  );
 }
 
 /**
@@ -135,7 +137,9 @@ export function endsOf(p: Picture, x: number, y: number, skip: number, ground: R
       return n;
     };
     const rows: number[] = [];
-    for (let k = -1; k < 6; k++) if (across(far_ - dir * k) >= 7) rows.push(far_ - dir * k);
+    // Only the first wide rows from the end are the cap. Wide rows after a gap are the mark itself, which a short bar all but touches.
+    for (let k = -1; k < 6 && (!rows.length || rows[rows.length - 1] === far_ - dir * (k - 1)); k++)
+      if (across(far_ - dir * k) >= 7) rows.push(far_ - dir * k);
     if (!rows.length || rows.length > 5) return far_ + (dir === 1 ? 1 : 0);
     let s = 0,
       at = 0;
