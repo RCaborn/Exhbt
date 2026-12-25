@@ -1,4 +1,5 @@
 import { find, pulls, type Spots } from "./placed-read";
+import { markIs } from "./one-mark";
 import {
   about,
   answers,
@@ -215,7 +216,7 @@ const who = (t: Table): string => (/^(?:row|name|id|no|number|label)$/i.test(t.r
 function offers(t: Table, m: Material): Offer[] {
   const p = find(t, m);
   if (!p) return [];
-  const row = cut(who(t), 2),
+  const row = cut(markIs(t, m.wrote ?? m.text, who(t))?.row ?? who(t), 2),
     by = p.parts.by ? cut(low(short(t.cols.find((c) => c.name === p.parts.by)!.say ?? p.parts.by)).replace(/_/g, " "), 2) : "";
   return [
     {
@@ -237,7 +238,8 @@ function build(p: Spots, told: Told, t: Table, m: Material): Made {
     lost = kept(t).length - rows.length,
     data = take(t, p.parts, rows),
     text = m.wrote ?? m.text;
-  const row = told.rowIs && !/^(?:row|id)$/i.test(told.rowIs) ? low(told.rowIs) : who(t),
+  const mark = told.rowIs && !/^(?:row|id)$/i.test(told.rowIs) ? markIs(t, text, told.rowIs, told.rowsAre) : null,
+    row = mark?.row ?? who(t),
     ids = data.cols.find((q) => q.name === "name")?.levels ?? [],
     said = ids.filter(
       (n) =>
@@ -264,7 +266,7 @@ function build(p: Spots, told: Told, t: Table, m: Material): Made {
       ...(p.parts.by ? { by: plain(p.parts.by) } : {}),
       ...(p.parts.name ? { name: cap(row) } : {}),
       row,
-      rows: told.rowsAre ? low(told.rowsAre) : /s$/.test(row) ? row : `${row}s`,
+      rows: mark?.rows ?? (told.rowsAre ? low(told.rowsAre) : /s$/.test(row) ? row : `${row}s`),
     };
   return finish(
     placed,
@@ -282,7 +284,7 @@ function build(p: Spots, told: Told, t: Table, m: Material): Made {
       },
       notes,
     },
-    told,
+    mark ? { ...told, rowIs: mark.row, rowsAre: mark.rows } : told,
     text,
   );
 }

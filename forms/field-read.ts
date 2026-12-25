@@ -3,6 +3,7 @@ import { headingUnit, isUnit, monthOf, normaliseUnit, parseDay, plainName } from
 import { captionUnit } from "../units";
 import { written } from "../written";
 import { READ_LIMITS } from "../limits";
+import { onlyNames } from "./one-mark";
 import type { Col } from "../table";
 import type { Material, Table } from "./types";
 
@@ -397,6 +398,7 @@ export function listed(t: Table, m: Material): Found[] {
           c !== y &&
           c.type !== "date" &&
           !NOBODY.test(H(c)) &&
+          !onlyNames(t, c) &&
           !/^(?:row|col(?:umn)?|z)$/i.test(H(c)) &&
           !/^(?:minutes?|seconds?|hours?|time|date|day|frame|step|order)\b/i.test(H(c)) &&
           (!LENGTH.test(c.unit ?? "") || cs.length === 3),
