@@ -86,6 +86,27 @@ test.describe("What an employer sees", () => {
     expect(words.x + words.width <= chartAt.x + 1 || words.y + words.height <= chartAt.y + 1, "side by side, or one over the other").toBe(true);
   });
 
+  for (const shows of ["today's chart", "a picture"] as const)
+    test(`with four projects the second stands upright, and its words over ${shows} never lie on it`, async ({ page }) => {
+      const made = await jobPage(nameOf(shows === "a picture" ? "uppic" : "upchart"), "exhbt2");
+      const chart: Chart = { kind: "bar", title: "Typical error in distance", highlight: 2, rows: [{ label: "Template fitting", value: 0.038 }, { label: "Nearest neighbours", value: 0.024 }, { label: "Gradient boosting", value: 0.019 }] };
+      const figure = shows === "a picture" ? { id: "image-1", kind: "image", fileId: "x", alt: "Four pictures of one galaxy", caption: [], w: 1200, h: 800 } : { id: "graph-1", kind: "graph", chart };
+      const other = (doc: ExhbtDoc) => ({ ...doc, sections: [...doc.sections.filter((s) => s.kind !== "graph" && s.kind !== "image"), figure] }) as ExhbtDoc;
+      const s = await seed(page, { ...made, exhbts: made.exhbts.map((e) => (e.key === "galaxies" ? { ...e, doc: other(e.doc as ExhbtDoc) } : e)) });
+      for (const width of [1440, 1240, 1024]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/p/${s.username}/${JOB.slug}`);
+        const tile = job(page).locator(`[data-card="${s.ids.galaxies}"] .hg-tile`);
+        await expect(tile).toHaveAttribute("data-lay", "stack");
+        await expect(tile).toContainText("Trained on 160,000 galaxies");
+        await expect(tile.locator(".hg-fig")).toBeVisible();
+        const [whole, fig, step] = [(await tile.boundingBox())!, (await tile.locator(".hg-fig").boundingBox())!, (await tile.getByText("Trained on 160,000 galaxies").last().boundingBox())!];
+        // The block of words had no height, so the chart began behind the heading.
+        expect(step.y + step.height, `the step ends above ${shows} at ${width}`).toBeLessThanOrEqual(fig.y + 1);
+        expect(fig.y + fig.height, `${shows} ends inside its tile at ${width}`).toBeLessThanOrEqual(whole.y + whole.height + 1);
+      }
+    });
+
   test("nothing the student alone is told is in the page, its data or its link picture", async ({ page }) => {
     const secret = { missing: "KEPTMISSING", waits: "KEPTWAITING talks", no: "KEPTCLEARED", stale: "KEPTSTALE", step: "KEPTSTEP since rewritten" };
     const picks: JobPick[] = [

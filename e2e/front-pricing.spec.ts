@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { planLines, priceEach } from "../lib/entitlements";
+import { openedOn } from "../lib/opened-switch";
 import { PAYMENTS_NOT_OPEN } from "../lib/payments";
 import { expect, test, type Locator, type Page } from "./editor-test";
 import { buildAhead, uniqueEmail } from "./helpers";
@@ -43,7 +44,7 @@ test("each plan says its price and its own lines, and the figures are lib/entitl
     await open(page, { themes });
     for (const [id, name] of [["free", "Free"], ["premium", "Premium"], ["max", "Max"]] as const) {
       await expect(plan(page, name).locator(".front-plan-name p")).toHaveText(priceEach(id)!);
-      expect(await lines(page, name)).toEqual(planLines(id, { newThemes: themes }));
+      expect(await lines(page, name)).toEqual(planLines(id, { newThemes: themes, opened: openedOn() }));
       await expect(page.locator(`section#${id}`)).toHaveAccessibleName(name);
     }
     expect(await lines(page, "Free")).not.toContain("Your address reserved for you");

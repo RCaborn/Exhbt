@@ -1,4 +1,4 @@
-Status: accepted, and on for everyone since 25 Dec 2026 (`EXHBT_OPENED` in `wrangler.jsonc`)
+Status: accepted, and on for everyone since 26 Dec 2026 (`EXHBT_OPENED` in `wrangler.jsonc`)
 Date: 25 Dec 2026
 Amends: 0008 and 0021 (a job link's opening was only ever added to a number) and 0054 (one more part an admin can try first).
 
