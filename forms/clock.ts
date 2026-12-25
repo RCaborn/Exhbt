@@ -1,8 +1,9 @@
 import { average, CALM, FEW, findRound, hourName, inside, monthName, saysMost, placeOf, pointOf, ROUND, settled, widthOf, wrapped, zones, zoneSaid, type Found, type Kind, type Zone } from "./clock-read";
+import { buildNet, findNet, net, netOffers } from "./clock-net";
 import { answers, cap, colOf, dots, EDGE, fine, finish, fitRows, groups, has, kept, low, made, number, plural, r1, sayCol, set, squash, titleOf, under, word } from "./kit";
 import type { Line } from "../draw/scene";
 import { written } from "../written";
-import type { Fault, Form, Graph, Mark, Material, Scene, Shade, Table, Told, Vouched } from "./types";
+import type { Fault, Form, Graph, Mark, Material, Offer, Scene, Shade, Table, Told, Vouched } from "./types";
 
 /**
  * Directions, and anything else that comes round again: each case is a dot, stacked outward from a ring at the way it faces or the time it came. North, midnight
@@ -112,10 +113,7 @@ function blocks(s: Scene, g: Graph, q: Round): { lines: Line[]; th: number; half
   return q.zones.map((z, k) => { const n = countIn(q, z), p = Math.round(pc(n, outOf(q))), share = q.total > 999 && widthOf(z, q.kind) > q.R / 8 || new RegExp(`\\b${p}(?:\\.\\d+)?\\s?(?:%|per cent)`).test(t) && !new RegExp(`\\b${number(n)}\\b`).test(t); return { lines: [share ? { text: `${p}%`, ...(k ? { weight: "b" as const } : { size: big, weight: "f" as const }) } : { text: k ? number(n) : `${n ? number(n) : "None"} of ${of}`, ...(k ? { weight: "b" as const } : { size: big, weight: "f" as const }) }, ...rows(`${loud}${label(q, z, set(g, "wind", false))}`, !!k)], th: middle(z), half: Math.min(1.2, (widthOf(z, q.kind) * T) / 2) }; });
 }
 
-export const clock: Form = {
-  id: "clock",
-  offers(t, m) { return findRound(t, m).slice(0, 2).map((f) => ({ form: "clock", table: t.id, parts: { at: f.col.name, ...(f.n ? { n: f.n.name } : {}), ...(f.speed ? { v: f.speed.name } : {}) }, set: { kind: f.kind }, says: offerSaid(f, t, m) })); },
-  fromFile(o, given, m) { const t = m.tables.find((q) => q.id === o.table), f = t && findRound(t, m).find((q) => q.col.name === o.parts.at); return t && f ? build(f, t, given, m) : { miss: "no directions or times to stand round a ring" }; },
+const round: Omit<Form, "id" | "offers" | "fromFile"> = {
   facts(g) {
     const q = roundOf(g), who = q.who, z0 = q.zones[0], out: Vouched[] = [], both = (key: string, n: number, says: string, of = q.total, whole = "all") => { out.push({ key, value: n, dp: 0, says, of, whole }, { key: `${key}%`, value: pc(n, of), dp: 1, unit: "%", says }); }, [of, whole] = q.over !== null && z0 ? [outOf(q), "strong"] : [q.total, "all"];
     q.zones.forEach((z, k) => both(k ? "in2" : "in", countIn(q, z), `${who} ${q.verb} ${called(q, z)} ${z.said} there came`, of, whole)); if (!z0 && q.over !== null) both("in", countIn(q, undefined), `${who} at least over above strong`);
@@ -161,6 +159,14 @@ export const clock: Form = {
     return q.kind === "compass" ? (wind ? `On average the wind came from the ${pointOf(q.avg.at, eight)}` : `On average the ${who} ${q.verb} ${q.both ? `${pointOf(q.avg.at, eight)} to ${pointOf(q.avg.at + 180, eight)}` : pointOf(q.avg.at, eight)}`) : `On average the ${who} came ${q.kind === "hour" ? "at" : "in"} ${meanSaid(q)}`;
   },
   means(g, a) { return judge(g, a.title ?? titleOf(g)); },
+};
+/** Planes and lines in rock stand on a net of their own (clock-net.ts). */
+const of = (g: Graph) => (set<string>(g, "kind", "compass") === "net" ? net : round);
+export const clock: Form = {
+  id: "clock",
+  offers(t, m) { const rock = findNet(t, m); const round = findRound(t, m).slice(0, 2).map((f): Offer => ({ form: "clock", table: t.id, parts: { at: f.col.name, ...(f.n ? { n: f.n.name } : {}), ...(f.speed ? { v: f.speed.name } : {}) }, set: { kind: f.kind }, says: offerSaid(f, t, m) })); return !rock ? round : /\b(?:plung\w+|steep\w*|stereo\w+|fold(?:s|ed|ing)?|dip\w*\b[^.]{0,40}(?:gentl\w+|\d\u00b0|north|south|east|west|degrees|vertical))/i.test(m.wrote ?? m.text) ? [netOffers(rock, t), ...round] : [...round, netOffers(rock, t)]; },
+  fromFile(o, given, m) { const t = m.tables.find((q) => q.id === o.table), rock = t && o.set?.kind === "net" ? findNet(t, m) : null; if (t && rock) return buildNet(clock, rock, t, given, m); const f = t && findRound(t, m).find((q) => q.col.name === o.parts.at); return t && f ? build(f, t, given, m) : { miss: "no directions or times to stand round a ring" }; },
+  facts: (g) => of(g).facts(g), draw: (s, g) => of(g).draw(s, g), tile: (s, g) => of(g).tile(s, g), count: (g, brief) => of(g).count(g, brief), speak: (g) => of(g).speak(g), table: (g) => of(g).table(g), press: (g, k) => of(g).press(g, k), own: (g) => of(g).own(g), means: (g, a) => of(g).means(g, a),
 };
 const single = (v: string): string => (/^(?:face|point|head)$/.test(v) ? `${v}s` : v === "run" ? "runs" : v);
 
@@ -216,7 +222,7 @@ function verbOf(f: Found, m: Material, words: string): string {
   return w === "faced" || w === "pointed" ? w : /^(?:facing|faces?)$/.test(w) ? "face" : /^point/.test(w) ? "point" : /^head/.test(w) ? "headed" : /^r[ua]n$/.test(w) ? "run" : /^open/.test(w) ? "face" : w;
 }
 const windy = (f: Found, m: Material): boolean => f.kind === "compass" && (/\bwind/i.test(f.col.name) || !!f.speed && /\bwind|\bblew\b|\bgusts?\b/i.test(`${f.speed.name} ${m.wrote ?? m.text}`) && !/\b(?:current|flow|swim|flight|travel)/i.test(f.col.name) || /\bwinds? (?:came|blew|blow|from|direction)/i.test(m.wrote ?? m.text) && /^(?:dir(?:ection)?|wd)$/i.test(f.col.name.trim()));
-function offerSaid(f: Found, t: Table, m: Material): string { const w = f.n ? low(sayCol(t, f.n.name)) : low(t.rowName ? /(?:deer|sheep|fish)$/i.test(t.rowName) ? t.rowName : plural(t.rowName, 2) : "cases"), who = w.split(" ").length < 3 && !/^(?:rows?|n|no|count|freq)/.test(w) ? w : "cases"; return f.kind === "compass" ? (windy(f, m) ? "where the wind blew from, a dot for each reading round a compass" : `which way the ${who} ${verbOf(f, m, "")}, a dot each round a compass`) : f.kind === "hour" ? `what time of day the ${who} came, a dot each round a 24-hour clock` : `what time of year the ${who} came, round the twelve months`; }
+function offerSaid(f: Found, t: Table, m: Material): string { const w = f.n ? low(sayCol(t, f.n.name)) : low(t.rowName && !/^(?:ids?|n|nos?|rows?|numbers?|ref)$/i.test(t.rowName) ? /(?:deer|sheep|fish)$/i.test(t.rowName) ? t.rowName : plural(t.rowName, 2) : "cases"), who = w.split(" ").length < 3 && !/^(?:rows?|n|no|count|freq)/.test(w) ? w : "cases"; return f.kind === "compass" ? (windy(f, m) ? "where the wind blew from, a dot for each reading round a compass" : `which way the ${who} ${verbOf(f, m, "")}, a dot each round a compass`) : f.kind === "hour" ? `what time of day the ${who} came, a dot each round a 24-hour clock` : `what time of year the ${who} came, round the twelve months`; }
 
 function build(f: Found, t: Table, given: Told, m: Material): ReturnType<Form["fromFile"]> {
   const text = m.wrote ?? m.text, wind = windy(f, m), rows0 = kept(t), at0 = rows0.map((i) => (f.speed && has(f.speed, i) && f.speed.num![i] === 0 ? null : placeOf(f, i))), still = (k: number) => at0[k] === null && !!f.speed && has(f.speed, rows0[k]!) && CALM.test((f.col.raw[rows0[k]!] ?? "").trim() || "") || at0[k] === null && !!f.speed && has(f.speed, rows0[k]!) && f.speed.num![rows0[k]!] === 0, keep = rows0.map((_, k) => k).filter((k) => at0[k] !== null || still(k)), rows = keep.map((k) => rows0[k]!), at = keep.map((k) => at0[k]!), gone = rows0.length - keep.length; if (keep.length < 4) return { miss: "too few with a place on the round" };

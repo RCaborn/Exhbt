@@ -1,8 +1,11 @@
 /** Things that come round again: read however a table writes them, and each picture through everything a form keeps. */
 import { fill } from "../draw/text";
 import { average, dirOf, hourName, inside, pointOf, settled, zones, type Kind } from "../forms/clock-read";
+import { Graph } from "../draw/scene";
 import { formOf } from "../forms/all";
 import { recounted } from "../recount";
+import { axes, lineOf, project, vector } from "../forms/clock-net";
+import { AXIS, NOT_ROCK, ROCK } from "./clock/rock";
 import { NOT, TABLES } from "./clock/tables";
 import { drawn, edited, keeps, material, seen } from "./forms-kit";
 import { end, is } from "./ok";
@@ -29,6 +32,18 @@ for (const [k, { m, v, g }] of Object.entries(made)) { const o = m.tables.flatMa
     const next = recounted(q); is(`${k}: turned round, its title gives way`, title(next) !== v.title, title(next)); } }
 for (const [k, v] of Object.entries(NOT)) { const m = await material(`${k}.csv`, v.rows, v.report ?? "# A\n\nWords."); const o = m.tables.flatMap((t) => formOf("clock")!.offers(t, m)); is(`${k}: no round is offered`, !o.length, o.map((q) => `${q.parts.at}: ${q.says}`).join()); }
 
+/* planes and lines in rock, on a net */
+{ const p = (t: number, d: number) => project(t, d).map((v) => Math.round(v * 1000) / 1000).join(); is("a net: level at the rim, upright in the middle, equal areas between", p(0, 0) === "0,-1" && p(90, 0) === "1,0" && Math.abs(project(0, 90)[1]) < 1e-9 && near(-project(0, 45)[1], 0.541, 0.001), [p(0, 0), p(90, 0), p(0, 45)].join(" ")); const l = lineOf(vector(200, 35)); is("a line there and back", near(l.trend, 200) && near(l.plunge, 35)); const E = axes([vector(10, 20), vector(12, 21), vector(190, -20.5)]); is("either end of a line is the same line", near(lineOf(E[0]!.v).trend, 10.7, 0.5) && near(E.reduce((n, x) => n + x.share, 0), 1, 1e-6)); }
+const rock = Object.fromEntries(await Promise.all(Object.entries(ROCK).map(async ([k, v]) => { const m = await material(`${k}.csv`, v.rows, v.report); return [k, { m, v, g: drawn("clock", m, { strong: [], ...v }) }] as const; }))), netted = (m: Awaited<ReturnType<typeof material>>) => m.tables.flatMap((t) => formOf("clock")!.offers(t, m)).filter((o) => (o.set as { kind?: string }).kind === "net");
+for (const [k, { m, v, g }] of Object.entries(rock)) { const o = netted(m); is(`${k}: a net is offered first, in 14 words at most`, o.length === 1 && o[0]!.says.split(/\s+/).length <= 14, o.map((q) => q.says).join()); is(`${k}: drawn on a net under its own title`, !!g && g.recipe.set?.kind === "net" && title(g) === v.title, g ? `${title(g)} | ${g.recipe.misses?.join()}` : ""); keeps(k, g, /^\d+ of/.test(v.title) ? {} : { /* no count in the title; a changed reading is tried below */ spare: ["edit"] }); }
+for (const [k, v] of Object.entries(NOT_ROCK)) { const o = netted(await material(`${k}.csv`, v.rows, v.report)); is(`${k}: no net is offered`, !o.length, o.map((q) => q.says).join()); }
+{ const row = (k: string, i: number) => { const c = rock[k]!.g!.data!.cols; return ["at", "dip"].map((n) => { const q = c.find((x) => x.name === n)!; return q.v![i]! / 10 ** (q.dp ?? 0); }); }, raw = (k: string, i: number) => ROCK[k]!.rows[i]!; is("the right-hand rule: a plane dips a quarter turn on from its strike", row("sets", 0)[0] === (Number(raw("sets", 1)[1]) + 90) % 360, `${row("sets", 0)} ${raw("sets", 1)}`); is("a letter says which side", [0, 1, 2, 3, 4, 5].every((i) => { const a = row("cleavage", i)[0]!; return a > 90 && a < 215; }), [0, 1, 2, 3].map((i) => `${raw("cleavage", i + 1)[1]} ${row("cleavage", i)}`).join(" | ")); is("dip first, then the way it dips", `${row("shale", 0)[1]}/${String(row("shale", 0)[0]).padStart(3, "0")}` === raw("shale", 1)[1], `${row("shale", 0)} ${raw("shale", 1)}`);
+  const f = Object.fromEntries(formOf("clock")!.facts(new Graph({ ...rock.fold!.g!.recipe }, rock.fold!.g!.data!)).map((x) => [x.key, x.value])); is("the fold's axis is found", near(f.trend!, AXIS.trend, 3) && near(f.plunge!, AXIS.plunge, 2), `${f.trend} ${f.plunge}`); }
+const rocky = (k: string, t: string) => { const g = drawn("clock", rock[k]!.m, { ...rock[k]!.v, title: t, strong: [] }); return g ? title(g) : ""; };
+for (const [k, t] of [["fold", "The fold plunges steeply to the north-east"], ["fold", "The fold plunges gently to the south"], ["shale", "The shale dips 60\u00b0 to the south-east on average"], ["shale", "Most beds dip to the north"], ["shale", "The shale is folded about an axis plunging north"], ["sets", "Joint set 2 dips steeply to the north-west"], ["sets", "Joint set 3 is steeper than set 1"], ["rods", "Most lineations plunge steeply"], ["sets", "Joints are closer together near the road"], ["cutting", "Joints and bedding are at right angles"]] as const) is(`a net can't bear "${t}"`, rocky(k, t) !== t && rocky(k, t).length > 0, rocky(k, t));
+for (const [k, t] of [["fold", `The fold plunges 22\u00b0 towards the north-east`], ["sets", "Joint set 1 is flatter than set 2"], ["sets", "Joint sets 1 and 2 are at right angles"], ["sets", "Set 2 is nearly vertical"], ["rods", "Few lineations plunge at more than 30\u00b0"], ["faults", "Most faults strike roughly north"], ["shale", "The beds dip gently south-east"]] as const) is(`a net bears "${t}"`, rocky(k, t) === t, rocky(k, t));
+{ const g = rock.faults!.g!, i = g.data!.cols.find((c) => c.name === "at")!.v!.findIndex((v) => v! > 250 && v! < 280), next = recounted(edited(g, { part: "at", row: i, to: 90 })); is("a plane turned round changes the count", /^20 of 28/.test(title(next)), title(next)); }
+
 /* what is on them */
 const on = (k: string, w = 720) => seen(made[k]!.g!, w); is("calm hours stand in the middle", /32 calm/.test(on("wind")), on("wind")); is("the wind is where it came from", /came from/.test(on("wind"))); is("the average only where the write-up speaks of one", /on average/.test(on("beds")) && !/on average/.test(on("gulls"))); is("both ends of a street are said", /two dots/.test(on("streets"))); is("a dot for so many", /Each dot is 10 calls/.test(on("hours"))); is("the hours are named by what they hold", /5 pm to 10 pm/.test(on("calls")));
 
@@ -45,7 +60,7 @@ yes("the month with the most", "months", "Drownings peak in July"); yes("a seaso
 
 /* from an answer that names the offer, through graphOf, as a real one arrives */
 { const { file } = await import("./book"), { graphOf, planOf } = await import("../graph5"), cell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ""));
-  for (const [k, v] of Object.entries(TABLES)) { const { paper } = await planOf([file(`${k}.csv`, v.rows.map((r) => r.map(cell).join(",")).join("\n")), file("report.md", v.report)]), offer = (paper.offers ?? []).find((o) => o.form === "clock");
+  for (const [k, v] of Object.entries({ ...TABLES, ...ROCK })) { const { paper } = await planOf([file(`${k}.csv`, v.rows.map((r) => r.map(cell).join(",")).join("\n")), file("report.md", v.report)]), offer = (paper.offers ?? []).find((o) => o.form === "clock");
     const d = graphOf(paper.m, paper, { finding: v.title, kind: "picture", measure: "", across: [], acrossName: "", rows: [], rowIs: v.rowIs ?? "", rowsAre: v.rowsAre ?? "", strong: v.strong ?? [], limit: { value: "", name: "", on: "" }, title: v.title, note: { text: "", on: "", at: "" }, tested: "", file: { table: "", form: offer?.id ?? "", x: "", y: [], by: "" } }), g = d.show === "none" ? null : d[d.show];
     is(`${k}: offered, picked and drawn under its own title`, !!offer && g?.recipe.form === "clock" && title(g) === v.title, `${offer?.says} | ${d.show} ${g?.recipe.form} | ${g ? title(g) : JSON.stringify(d.misses)}`); } }
 end();
