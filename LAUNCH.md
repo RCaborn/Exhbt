@@ -208,7 +208,6 @@ Each of these is a runtime variable. To turn one on for everyone, add it as `on`
 
 - `EXHBT_GRAPHS`: the new graphs.
 - `EXHBT_REFRESH`: "Refresh your page".
-- `EXHBT_OPENED`: job links that show when they've been opened. The privacy and cookie pages already say so. Before turning it on a second time, delete the rows decision 0059 names. Check it at `https://app.exhbt.co.uk/api/health?only=opened`.
 - `EXHBT_PLANETS`: Home opens on 12,000 planets. It waits for `EXHBT_GRAPHS`, so turn that on first or with it. Check it at `https://www.exhbt.co.uk/api/health?only=planets`.
 
 ## Search engines

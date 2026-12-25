@@ -1,4 +1,4 @@
-Status: built, behind a switch that is off (`EXHBT_OPENED`). An admin can try it at `/admin/try` (0054).
+Status: accepted, and on for everyone since 25 Dec 2026 (`EXHBT_OPENED` in `wrangler.jsonc`)
 Date: 25 Dec 2026
 Amends: 0008 and 0021 (a job link's opening was only ever added to a number) and 0054 (one more part an admin can try first).
 
@@ -53,8 +53,8 @@ delete from events where name = 'job_link_times_began';
 
 The privacy and cookie pages say what is kept whether the switch is on or not, because an admin's links are counted already.
 
-## What waits for the founders
+## What the founders said, and what waits
 
-- The privacy page's words, which Rory reads before this goes live.
-- Turning it on for everyone. Max's list on the Pricing page gains a line that day, and not before (`planFeatures` in `lib/entitlements.ts`).
+- Rory read the privacy page's words on 25 Dec 2026: "I approve the opened links... make live!" And later that evening, about every finished part: "You have approval to put all things live to all when they are done!" Max's list on the Pricing page says "See when each link was opened" while the switch is on (`planFeatures` in `lib/entitlements.ts`).
+- A solicitor hasn't read the words yet.
 - Whether a student should be able to turn it off for one link. They can't now.
