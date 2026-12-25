@@ -30,6 +30,7 @@ import {
 } from "./kit";
 import type { Behind, Reading } from "./columns";
 import { wordNumber } from "../written";
+import { wentPast } from "../gates";
 import { low as lowered } from "../laid";
 import { apart, clump, r1, radius } from "./marks";
 import { cuts, hit, meet, type Box } from "./place";
@@ -387,12 +388,17 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
       return [v[0]!, v.at(-1)!];
     };
   // On one line the title says what is picked out. Where it tells the whole of it, that is its two ends; where it names a step or gives a step's number, "in June" or "to 95", it is that one. A point that only the note is about keeps an ordinary dot, with its words beside it.
+  const level0 = r.guide?.kind === "level" && r.guide.axis === "y" ? g.value(r.guide.at)?.value : undefined,
+    beyond =
+      level0 !== undefined && f?.kind === "value" && full.length > 0 && wentPast(g.words(r.title)) && f.value > level0 !== full[0]!.v * sign > level0;
   const named1 =
     many || given || f?.kind === "past"
       ? []
       : full.filter(
           (q) =>
             saidAt.includes(q.x) ||
+            // Past a level: the finding is the point beyond it that is marked, never where the line happened to start and end.
+            (beyond && rowsOf(g, f).flat().includes(q.i)) ||
             r.facts.some((k) => ["value", "min", "max"].includes(k.kind) && r.title.includes(`{${k.id}}`) && rowsOf(g, k).flat().includes(q.i)),
         );
   const whole = !many && about.length === 1 && !tale!.turn && !tale!.point && !named1.some((q) => !endsOf(about[0]!).some((o) => o.x === q.x));

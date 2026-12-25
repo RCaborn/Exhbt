@@ -1,7 +1,7 @@
 /** What holds for every form: equal rows are no picture, the marked point is the title's, the subject is dark, and a number for a group gives way to its name. */
 import { figure } from "../draw/figure";
 import { fill } from "../draw/text";
-import { subjectOf } from "../gates";
+import { subjectOf, wentPast } from "../gates";
 import { graphOf, planOf } from "../graph5";
 import { readAll } from "../read-all";
 import { csv, file } from "./book";
@@ -120,6 +120,22 @@ for (const [s, want] of LEVELS) {
   ).plain;
   is("of two lines only the one that is named is marked", !two || !/^6/.test(bigOf(two)), two && bigOf(two));
 }
+
+/* The point past the level is the large one, and neither the start nor the end of the line is. */
+{
+  const vals = [9.3, 8.7, 7.9, 6.1, 4.2, 3.4, 4.6, 6.6, 7.5],
+    big = async (title: string) => {
+      const g = (await go(line(title, vals, ["5", "what the fish need"], { measure: "Oxygen, mg/l", strong: [] }))).plain;
+      if (!g) return "not drawn";
+      return [...figure(g, [720], { id: "v" }).html.matchAll(/<text[^>]*class="[^"]*\bgx-f\b[^"]*"[^>]*>([\d.]+)/g)].map((m) => m[1]).join();
+    },
+    past = await big("Oxygen in the tank fell below what the fish need"),
+    whole = await big("Oxygen in the tank fell and came back over the day");
+  is("the point past the level is the only large number", past === "3.4", past);
+  is("a title about the whole day keeps its two ends", whole === "9.3,7.5", whole);
+}
+is("over the year passes nothing", !wentPast("Rent rose over the year") && !wentPast("Damp fell over the last three winters"));
+is("over the limit passes it", wentPast("Rent went over the limit in the last year") && !wentPast("Rent never went over the limit"));
 
 /* 3. Rows that are all equal. */
 const bars = (title: string, vals: number[], names: string[]): Said => ({

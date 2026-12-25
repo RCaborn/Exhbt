@@ -37,6 +37,11 @@ const PAST =
   /** "Reached 80 dB on the second night", "in week 4", "by noon": the title says when, so the first step to get there is the one it means. */ WHEN =
     /\b(?:on|by|in|at|from|after|within|before)\s+(?:the\s+|only\s+|just\s+|its\s+)?(?:(?:first|second|third|fourth|fifth|sixth|seventh|last|\d+(?:st|nd|rd|th)?|one|two|three|four|five|six|seven|eight|nine|ten)\s+)?(?:seconds?|minutes?|hours?|days?|nights?|mornings?|weeks?|weekends?|months?|quarters?|terms?|years?|laps?|rounds?|sessions?|noon|midnight|january|february|march|april|may|june|july|august|september|october|november|december)\b/i,
   STAYS = /\b(?:never|not|nor|no|without|still|stayed|stays|kept|remained|remains|held|almost|nearly|just (?:under|below|short))\b|n['\u2019]t\b/i;
+/** "Over the year" and "over twelve weeks" are how long it took, and pass nothing. */
+const LENGTH =
+  /\bover (?:(?:the|a|an|its|their|this|that|all|last|first|next|past|whole|course|of|\d+|two|three|four|five|six|seven|eight|nine|ten|twelve) ){0,4}(?:time|seconds?|minutes?|hours?|days?|nights?|weeks?|weekends?|months?|quarters?|terms?|seasons?|years?|decades?|century|centuries|springs?|summers?|autumns?|winters?|period|study|tests?|runs?|experiment)\b/gi;
+/** Whether a title says that something went past its level, and not that it never did. */
+export const wentPast = (title: string): boolean => PAST.test(title.replace(LENGTH, " ")) && !STAYS.test(title);
 /**
  * A line and a level it went past: the point marked is the furthest one beyond the level, or, where the title says when, the first one to get there. A point the
  * title names or that is already beyond the level stays, and so does everything under a title that says the level was never reached.
@@ -44,17 +49,7 @@ const PAST =
 export function atLevel(g: Checked): Checked {
   const r = g.recipe,
     title = fill(r.title, r);
-  if (
-    !g.data ||
-    r.form !== "time" ||
-    r.guide?.kind !== "level" ||
-    r.guide.axis !== "y" ||
-    r.y.length !== 1 ||
-    !r.x ||
-    !PAST.test(title) ||
-    STAYS.test(title)
-  )
-    return g;
+  if (!g.data || r.form !== "time" || r.guide?.kind !== "level" || r.guide.axis !== "y" || r.y.length !== 1 || !r.x || !wentPast(title)) return g;
   const x = colOf(g.data.cols, r.x),
     y = colOf(g.data.cols, r.y[0]),
     by = r.by ? colOf(g.data.cols, r.by) : undefined,

@@ -129,7 +129,8 @@ function leadOf(g: Graph, P = pathsOf(g)): number {
   const t = titleOf(g),
     strong = P.filter((p) => (g.r.strongs ?? []).includes(p.name)),
     T = t.toLowerCase(),
-    /* "L16A protein" beside "normal protein" is told apart by L16A. */ tokens = (p: Path) => p.name.toLowerCase().match(/[a-z0-9]{3,}/g) ?? [],
+    /* "L16A protein" beside "normal protein" is told apart by L16A. */ tokens = (p: Path): string[] =>
+      p.name.toLowerCase().match(/[a-z0-9]{3,}/g) ?? [],
     own = (p: Path) =>
       tokens(p).filter((w) => !/^(?:with|without)$/.test(w) && !P.some((q) => q !== p && tokens(q).includes(w)) && new RegExp(`\\b${w}\\b`).test(T))
         .length,
