@@ -192,6 +192,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     s.hopes = G.hopes;
     s.keys = keys;
     s.mute = !G.loud();
+    s.hot = [r.strongs ?? r.strong ?? []].flat().flatMap((n) => (n ? [n, G.called(n)].map((q) => q.toLowerCase()) : []));
     if (own) {
       // A person can empty every cell of a column. Nothing stands then, and what was begun is dropped.
       const bare = data.cols.some((c) => c.v?.every((v) => v === null));

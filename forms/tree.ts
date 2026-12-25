@@ -678,7 +678,7 @@ function branches(s: Scene, g: Graph, q: Plan): void {
     const under1 = y[m.k]! > y[q.root]! + 2,
       box = { x: X(m.k) - w - 2, y: y[m.k]! + (under1 ? z * 0.5 : -z * 1.75), w, h: z * LEAD };
     if (box.x < 0 || !s.room.free(box, 4)) continue;
-    s.write("groups", [{ text: t }], X(m.k) - 2, box.y, "end", { halo: true });
+    s.write("groups>marks", [{ text: t }], X(m.k) - 2, box.y, "end", { halo: true });
     room -= words(t);
   }
   s.h = foot + 8;

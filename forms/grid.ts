@@ -1205,7 +1205,7 @@ function counts(s: Scene, g: Graph): void {
       if (ends)
         beside(
           s,
-          on ? "finding" : "groups",
+          on ? "finding>groups" : "groups",
           [on ? { text: bigEnd(i), size: big, weight: "f" } : { text: sum(i), tone: "muted", tick: true }],
           s.w - EDGE,
           mid,
@@ -1417,14 +1417,14 @@ function values(s: Scene, g: Graph): void {
       if (side)
         beside(
           s,
-          hot ? "finding" : "groups",
+          hot ? "finding>groups" : "groups",
           [{ text: t, size: z1, ...(hot ? { weight: f ? ("f" as const) : ("b" as const) } : { tone: "muted" as const, tick: true }) }],
           cx + rmax + 5,
           cy,
         );
       else if (below)
         s.write(
-          hot ? "finding" : "groups",
+          hot ? "finding>groups" : "groups",
           [{ text: t, size: tz, ...(hot ? { weight: "b" as const } : { tone: "muted" as const, tick: true }) }],
           cx,
           cy + rmax + 1,

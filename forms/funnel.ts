@@ -372,7 +372,7 @@ function draw(s: Scene, g: Graph): void {
         if (free.length) break;
       }
       const put = free[0];
-      if (put) s.write(lead ? "finding" : "groups>guides", lines, put.x, put.y, "start", { halo: true });
+      if (put) s.write(lead ? "finding>guides" : "groups>guides", lines, put.x, put.y, "start", { halo: true });
       else s.below.push(`The ${l.length} ${small ? "smaller" : "larger"} ${many(g)} average ${number(v, 2)}.`);
     }
   if (!hot)

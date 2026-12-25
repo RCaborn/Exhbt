@@ -760,7 +760,7 @@ export class Scene {
       this.tills.set(this.parts.marks.length, (sizes) => {
         // It is as large as the marks it stands among, or its own size where they are.
         const like = sizes.includes(r) ? r : sizes.find((q) => q < r && q > r / 1.7);
-        return `<g class="gx-till-${step}">${put("soft", shade === "strong" ? (like ?? r / 1.25) : r, false)}</g>`;
+        return `<g class="gx-till-${step}">${put(shade === "strong" ? "soft" : shade, shade === "strong" ? (like ?? r / 1.25) : r, false)}</g>`;
       });
       this.add("marks", "");
     }
@@ -792,6 +792,8 @@ export class Scene {
     }
     return { w: Math.ceil(w) + 1, h: Math.ceil(h) };
   }
+  /** The names the finding is about, in small letters. */
+  hot: readonly string[] = [];
   /** The clear space between a label and a sentence under or over it. */
   get air(): number {
     return this.tag * AIR;
@@ -811,6 +813,8 @@ export class Scene {
   ): Box {
     // A row's name comes in with its mark, whichever layer it is drawn in.
     const on: Layer = !layer.includes(">") && layer !== "ground" && lines.some((l) => l.row) ? `${layer as Step}>marks` : layer;
+    // What the finding prints bold or large and shows from an earlier step is as light as its neighbours until then: see `level`.
+    const late = on.startsWith("finding>");
     const s = this.size(lines);
     // The last number of a scale, with its unit, stands under the end of the line and half of it reaches past. It is moved in, and never cut.
     if (anchor === "middle" && lines.every((l) => l.tick) && s.w < this.w / 3) x = Math.max(s.w / 2, Math.min(x, this.w - 2 - s.w / 2));
@@ -830,7 +834,7 @@ export class Scene {
       }
       this.add(
         l.at ?? on,
-        `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${l.row ? " gx-nm" : ""}${o.halo ? " gx-halo" : ""}" x="${r1(x + by)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`,
+        `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${l.row ? " gx-nm" : ""}${o.halo ? " gx-halo" : ""}${late && (l.weight === "b" || l.weight === "f" || !on.endsWith(">marks")) ? " gx-late" : ""}" x="${r1(x + by)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`,
       );
       top += z * LEAD;
     }
@@ -1137,8 +1141,8 @@ export class Scene {
       sizes = [...this.sizes].sort((a, b) => b - a);
     for (const [i, till] of this.tills) this.parts.marks[i] = till(sizes);
     this.tills.clear();
-    const body = [this.parts, this.under, this.parts]
-      .flatMap((from, k) =>
+    const body = level(
+      [this.parts, this.under, this.parts].flatMap((from, k) =>
         LAYERS.slice(k === 2 ? 1 : 0, k ? LAYERS.length : 1).flatMap((l) => {
           const runs: { step: Step; html: string }[] = [];
           from[l].forEach((html, i) => {
@@ -1149,10 +1153,52 @@ export class Scene {
           });
           return runs.filter((r) => LAYERS.indexOf(r.step) <= last).map((r) => `<g data-layer="${r.step}">${r.html}</g>`);
         }),
-      )
-      .join("");
+      ),
+      this.hot,
+    );
     const defs = this.defs.filter((d) => body.includes(`#${/ id="([^"]+)"/.exec(d)?.[1]}"`)).join("");
     return `<svg class="gx" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r1(this.w)} ${r1(this.h)}" width="${r1(box?.w ?? this.w)}" height="${r1(box?.h ?? this.h)}" data-at="${at}" role="img" aria-label="${esc(label)}">${defs ? `<defs>${defs}</defs>` : ""}${body}</svg>`;
   }
+}
+/**
+ * The names and numbers in the steps before the finding, no louder than each other. A name printed bold among plain ones is the finding's, or one of a few it is
+ * about, so it carries "gx-hush" and is plain until the finding (css.ts). So does what comes in early for the finding ("gx-late"). Where every name is bold they are headings, and stay as they are.
+ */
+function level(runs: string[], hot: readonly string[]): string {
+  const TEXT = /<text class="(gx-t[^"]*)"([^>]*)>([^<]+)</g,
+    kind = (cls: string, text: string) =>
+      /gx-mute\b/.test(cls) || (/gx-tk\b/.test(cls) && !/\p{L}{2}/u.test(text))
+        ? ""
+        : /^[^\p{L}]*\d/u.test(text) || / gx-f\b/.test(cls)
+          ? "number"
+          : /\p{L}{2}/u.test(text)
+            ? "name"
+            : "",
+    about = (text: string) => hot.some((h) => h.includes(text.toLowerCase()) || text.toLowerCase().startsWith(h));
+  for (const step of ["marks", "groups", "guides"]) {
+    const on = (r: string) => r.startsWith(`<g data-layer="${step}">`),
+      all = runs.filter(on).flatMap((r) => [...r.matchAll(TEXT)].map((q) => ({ cls: q[1]!, text: q[3]!, is: kind(q[1]!, q[3]!) }))),
+      names = all.filter((q) => q.is === "name"),
+      bold = names.filter((q) => / gx-b\b/.test(q.cls)),
+      plain = names.length - bold.length,
+      others = all.filter((q) => q.is === "number" && !/ gx-late\b/.test(q.cls)),
+      few = step === "marks" ? 0 : others.filter((q) => / gx-[bf]\b/.test(q.cls)).length,
+      heavy = others.filter((q) => / gx-[bf]\b/.test(q.cls)).length * 2 > others.length;
+    if (!bold.length && !few && !all.some((q) => / gx-late\b/.test(q.cls))) continue;
+    runs = runs.map((r) =>
+      !on(r)
+        ? r
+        : r.replace(TEXT, (_, cls: string, rest: string, text: string) => {
+            const is = kind(cls, text),
+              was = / gx-late\b/.test(cls),
+              late =
+                is === "name" && / gx-b\b/.test(cls)
+                  ? plain > 0 && (was || bold.length < plain || bold.length === 1 || about(text))
+                  : was || (is === "number" && / gx-[bf]\b/.test(cls) && few < 3 && few < others.length);
+            return `<text class="${cls}${late ? ` gx-hush${is === "number" && heavy ? " gx-heavy" : ""}` : ""}"${rest}>${text}<`;
+          }),
+    );
+  }
+  return runs.join("");
 }
 export const LIMITS = PLOT_LIMITS;

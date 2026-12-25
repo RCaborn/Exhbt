@@ -49,6 +49,14 @@ for (const cls of ["gx-strong", "gx-s-strong", "gx-ink", "gx-s-ink"])
     new RegExp(`\\.gx:not\\(\\[data-at=finding\\]\\) :is\\([^)]*\\.${cls}\\b[^)]*\\)\\{--c:`).test(GRAPH_CSS),
   );
 
+/* A number that stands with its mark from the start and is large only in the finished picture. The style draws it small and light until then. */
+const LATE = /\bgx-hush\b/;
+is(
+  "the page's style draws .gx-hush light, and a number of it small, until the finding",
+  GRAPH_CSS.includes(".gx:not([data-at=finding]) .gx-hush{font-weight:400}") &&
+    GRAPH_CSS.includes(".gx:not([data-at=finding]) .gx-hush.gx-f{font:400 15px"),
+);
+
 for (const [id, g] of Object.entries(ALL)) {
   if (only && !id.includes(only)) continue;
   const S = stagesOf(g, WIDTHS),
@@ -161,8 +169,10 @@ for (const [id, g] of Object.entries(ALL)) {
     }
     is(
       `${id} at ${WIDTHS[k]}: the biggest number waits for the finding`,
-      texts.every((p) => !/\bgx-f\b/.test(p.cls) || size(p) < 21 || p.step === "finding" || p.step === "guides" || p.step === "groups"),
-      texts.find((p) => /\bgx-f\b/.test(p.cls) && p.step === "marks")?.text,
+      texts.every(
+        (p) => !/\bgx-f\b/.test(p.cls) || size(p) < 21 || p.step === "finding" || p.step === "guides" || p.step === "groups" || LATE.test(p.cls),
+      ),
+      texts.find((p) => /\bgx-f\b/.test(p.cls) && p.step === "marks" && !LATE.test(p.cls))?.text,
     );
   });
 }

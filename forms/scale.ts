@@ -398,7 +398,7 @@ function draw(s: Scene, g: Graph): void {
     if (!tile) {
       beside(
         s,
-        on ? "finding" : "groups",
+        on ? "finding>groups" : "groups",
         [{ text: pctL(r), size: sizeL(r), ...(on ? { weight: "f" as const } : { tone: "muted" as const, tick: true }) }],
         Math.min(endL, left0) - 7,
         ym,
@@ -406,7 +406,7 @@ function draw(s: Scene, g: Graph): void {
       );
       beside(
         s,
-        on ? "finding" : "groups",
+        on ? "finding>groups" : "groups",
         [{ text: pctR(r), size: sizeR(r), ...(on ? { weight: "f" as const } : { tick: true }) }],
         Math.max(endR, right0) + 7,
         ym,

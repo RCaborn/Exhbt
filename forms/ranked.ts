@@ -350,7 +350,7 @@ function draw(s: Scene, g: Graph): void {
     if (over) {
       const tall = Math.max(row * lines.length, s.size(right).h);
       s.write("groups>marks", lines, 0, y + tall - row * lines.length, "start");
-      const b = s.write(lead ? "finding" : "groups", right, end, y + tall - s.size(right).h + (lead && one ? 3 : 0), "end");
+      const b = s.write(lead ? "finding>groups" : "groups", right, end, y + tall - s.size(right).h + (lead && one ? 3 : 0), "end");
       if (!r.silent) s.write("groups", [{ text: count.text, tone: "muted" }], b.x - 8, y + tall - row, "end");
       y += tall + 3;
       put(r, x0, y);
@@ -364,7 +364,7 @@ function draw(s: Scene, g: Graph): void {
     if (own) pale.push(...fillIn(marksOf(q.all, per), h, p, x0, c - strip / 2, n));
     beside(s, lead ? "finding>marks" : "groups>marks", lines, 0, c);
     const at = own ? x0 + Math.ceil(marksOf(q.all, per) / h) * p : x,
-      b = beside(s, lead ? "finding" : "groups", right, at + 9, c);
+      b = beside(s, lead ? "finding>groups" : "groups", right, at + 9, c);
     let e = b.x + b.w;
     if (q.several && !s.phone && !r.silent)
       e = Math.max(

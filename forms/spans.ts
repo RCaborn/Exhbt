@@ -1049,8 +1049,8 @@ function draw(s: Scene, g: Graph): void {
         A = { x: X, y: y - Z * LEAD, w: s.size(a).w, h: Z * LEAD },
         B = { x: X, y, w: s.size(b).w, h: Z * LEAD };
       if (clear.fits(A, 1) && clear.fits(B, 1)) {
-        s.write("groups", a, A.x, A.y, "start", { halo: true });
-        s.write("groups", b, B.x, B.y, "start", { halo: true });
+        s.write("groups>marks", a, A.x, A.y, "start", { halo: true });
+        s.write("groups>marks", b, B.x, B.y, "start", { halo: true });
         break;
       }
     }

@@ -274,8 +274,8 @@ function draw(s: Scene, g: Graph): void {
             { text: `${unitOf(g) ?? ""} to climb`.trim() },
           ],
           q = s.size([c[0]!]);
-        s.write(on ? "finding" : "groups", [c[0]!], s.w - EDGE - s.size([c[1]!]).w - 5, y - (on ? 6 : 0), "end");
-        s.write(on ? "finding" : "groups", [c[1]!], s.w - EDGE, y, "end");
+        s.write(on ? "finding>guides" : "groups>guides", [c[0]!], s.w - EDGE - s.size([c[1]!]).w - 5, y - (on ? 6 : 0), "end");
+        s.write(on ? "finding>guides" : "groups>guides", [c[1]!], s.w - EDGE, y, "end");
         y += Math.max(q.h, 20) + 8;
       }
       let was: [number, number] | null = null;
@@ -294,7 +294,7 @@ function draw(s: Scene, g: Graph): void {
         s.line(on ? "finding" : "marks", `M${r1(x)} ${r1(cy - 9)}V${r1(cy + 9)}`, `gx-run gx-span gx-s-${sh}`);
         const end = q === p.hi || q === p.lo;
         s.write(
-          on ? "finding" : "groups",
+          on ? "finding>marks" : "groups>marks",
           [{ text: val(g, q.v, false), weight: end ? ("b" as const) : ("r" as const) }],
           x + 7,
           cy - s.tag * 0.62,
@@ -360,7 +360,7 @@ function draw(s: Scene, g: Graph): void {
     for (const { p, cx, a, b, side } of arrows) {
       const on = p.k === lead,
         num = { text: number(p.climb, dpOf(g)), size: on ? 25 : s.tag + 2, weight: on ? ("f" as const) : ("b" as const) },
-        lay = on ? "finding" : "groups>guides",
+        lay = on ? "finding>guides" : "groups>guides",
         tries = (P.length > 1 ? [118, 70] : [60]).map((m) => [
           num,
           ...(P.length > 1 ? fitRows(s, p.name, m, "b", 3).map((text) => ({ text, weight: "b" as const })) : [{ text: "to climb" }]),
@@ -450,7 +450,7 @@ function draw(s: Scene, g: Graph): void {
               })
               .filter((c) => c.box.y > 18 && clear(c.box))
               .sort((a, b) => a.bad - b.bad)[0];
-          if (spot) s.write(p.k === lead ? "finding" : "groups", spot.L, spot.box.x + spot.w / 2, spot.box.y, "middle", { halo: true });
+          if (spot) s.write(p.k === lead ? "finding>marks" : "groups>marks", spot.L, spot.box.x + spot.w / 2, spot.box.y, "middle", { halo: true });
         });
     s.h = Math.max(foot + 8, ...s.room.held.map((h) => h.y + h.h)) + 4;
   }

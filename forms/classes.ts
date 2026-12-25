@@ -687,7 +687,7 @@ function draw(s: Scene, g: Graph): void {
     L.heaps.forEach((h, k) => {
       if (S[k]!.n && !(a === b && k === a))
         s.write(
-          k >= a && k <= b ? "finding" : "groups",
+          k >= a && k <= b ? "finding>groups" : "groups",
           [{ text: number(S[k]!.n), ...(k >= a && k <= b ? { weight: "b" as const } : { tone: "muted" as const }) }],
           (h.x0 + h.x1) / 2,
           h.top - z * LEAD + 1,

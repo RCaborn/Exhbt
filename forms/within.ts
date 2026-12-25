@@ -198,9 +198,9 @@ function draw(s: Scene, g: Graph): void {
     if (num) {
       const w = s.size([{ text: num, size: zn, weight: on ? "f" : "b" }]).w,
         px = Math.max(x0, cut - w);
-      s.write(on ? "finding" : "groups", [{ text: num, size: zn, weight: on ? "f" : "b" }], px, y);
+      s.write(on ? "finding>groups" : "groups", [{ text: num, size: zn, weight: on ? "f" : "b" }], px, y);
       y += h1 + 1;
-      fine(s, on ? "finding>finding" : "groups>groups", "strong", `M${r1(x0)} ${r1(y + 5)}V${r1(y)}H${r1(cut - 1)}V${r1(y + 5)}`, on ? 1.8 : 1.2);
+      fine(s, on ? "finding>groups" : "groups>groups", "strong", `M${r1(x0)} ${r1(y + 5)}V${r1(y)}H${r1(cut - 1)}V${r1(y + 5)}`, on ? 1.8 : 1.2);
       y += 9;
     }
     if (q.small && !s.phone) y += Math.max(0, (heads[j]!.length + 1) * s.tag * LEAD - deep * pitch) / 2;

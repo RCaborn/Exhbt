@@ -452,11 +452,18 @@ function side(s: Scene, g: Graph): void {
       mid = Math.max(left + q.w / 2, Math.min(right - q.w / 2, (a + b) / 2)),
       nameLeft = mid - q.w / 2 > left + s.size(head).w + 10;
     leftAxis(s, A.at, A.ticks, left - 4, right, "", 0, { grid: true });
-    s.write(on ? "finding" : "groups", head, nameLeft ? left - 4 : right, nameLeft ? top - 8 - s.size(head).h : y, nameLeft ? "start" : "end", {
-      halo: true,
-    });
-    s.write(on ? "finding" : "groups", tag, mid, top - 9 - q.h, "middle", { halo: true });
-    s.line(on ? "finding" : "guides>groups", `M${r1(a)} ${r1(top - 1)}V${r1(top - 6)}H${r1(b)}V${r1(top - 1)}`, "gx-lead");
+    s.write(
+      on ? "finding>groups" : "groups",
+      head,
+      nameLeft ? left - 4 : right,
+      nameLeft ? top - 8 - s.size(head).h : y,
+      nameLeft ? "start" : "end",
+      {
+        halo: true,
+      },
+    );
+    s.write(on ? "finding>groups" : "groups", tag, mid, top - 9 - q.h, "middle", { halo: true });
+    s.line(on ? "finding>groups" : "guides>groups", `M${r1(a)} ${r1(top - 1)}V${r1(top - 6)}H${r1(b)}V${r1(top - 1)}`, "gx-lead");
     const wide = Math.max(1.4, Math.min(3, ((right - left) / n) * 0.2)),
       rad = Math.max(1.8, Math.min(3.6, ((right - left) / n) * 0.24));
     for (const inside of [false, true]) {

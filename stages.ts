@@ -58,6 +58,7 @@ export function pieces(svg: string): { all: Piece[]; till: Piece[] } {
 /** Nothing is drawn bold before the finding, so no line speaks of it before then. */
 const EARLY = /\b(?:bold|strong|strongest)\b/i;
 const DARK = /\bgx-(?:s-)?(?:strong|ink)\b/,
+  /** Bold or large in the finished picture, and plain till then. */ LATE = /\bgx-late\b/,
   /** Lines too fine to be a stage of their own. */ FINE = /\bgx-(?:lead|grid|tick|under|ring-back|guide-back|open|window|veil)\b/;
 /** How far a path runs, near enough: enough to tell a line across the picture from a tick. */
 const run = (d: string): number => {
@@ -99,13 +100,14 @@ function stepsIn({ all, till }: { all: readonly Piece[]; till: readonly Piece[] 
     }),
   );
   has.add("marks");
-  if (all.some((p) => p.step !== "finding" && p.step !== "ground" && DARK.test(p.cls))) has.add("finding");
+  if (all.some((p) => p.step !== "finding" && p.step !== "ground" && (DARK.test(p.cls) || /\bgx-hush\b/.test(p.cls)))) has.add("finding");
   return has;
 }
 
-/** The stages of a graph at the widths it is drawn at: none, or two to four, the last of them the finished picture. `look` is the page's own, whose marks may be squares or strokes. */
-export function stagesOf(g: Checked, widths: readonly number[] = [340, 720], look?: Look): Stage[] {
-  const drawings = figure(g, widths, { id: "how", ...(look ? { look } : {}) }).drawings.slice(0, widths.length),
+/** The stages of a graph at the widths it is drawn at, in any order: none, or two to four, the last of them the finished picture. `look` is the page's own, whose marks may be squares or strokes. */
+export function stagesOf(g: Checked, at: readonly number[] = [340, 720], look?: Look): Stage[] {
+  const widths = [...new Set(at)].sort((a, b) => a - b),
+    drawings = figure(g, widths, { id: "how", ...(look ? { look } : {}) }).drawings.slice(0, widths.length),
     cut = drawings.map((d) => pieces(d.svg)),
     took = cut.map((c) => c.all),
     steps = cut.map(stepsIn),
@@ -114,7 +116,21 @@ export function stagesOf(g: Checked, widths: readonly number[] = [340, 720], loo
   const last = drawings.at(-1)!,
     marks = last.scene.marked(),
     held = Object.fromEntries(["ground", ...STEPS].map((q) => [q, took.at(-1)!.filter((p) => p.step === q)])) as Record<Any, Piece[]>,
-    told = new Told(g, held, last.scene, marks),
+    // A number the finding prints large stands small in an earlier stage. What it says is still the finding's. (On a line of events those are the dates, which are each event's own.)
+    theirs = Object.fromEntries(
+      ["ground", ...STEPS].map((q) => [
+        q,
+        took
+          .at(-1)!
+          .filter(
+            (p) =>
+              (LATE.test(p.cls) && g.recipe.form !== "events" && !/\bgx-nm\b/.test(p.cls) && (p.step !== "marks" || /^\D?\d/.test(p.text ?? ""))
+                ? "finding"
+                : p.step) === q,
+          ),
+      ]),
+    ) as Record<Any, Piece[]>,
+    told = new Told(g, theirs, last.scene, marks),
     says = wordsFor(told),
     numbers = known(told),
     before = new Set<string>(),

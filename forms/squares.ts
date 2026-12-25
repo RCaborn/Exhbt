@@ -413,7 +413,7 @@ function names(s: Scene, g: Graph, p: Plan): void {
       const b = box(p, q),
         on = hot.has(q.i);
       s.write(
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         [{ text: nameOf(s, g, p, q), size: z, tick: true, weight: boldly(g, q) ? "b" : "r", ...(on ? {} : { tone: "muted" as const }) }],
         b.x + 7,
         b.y + 5,

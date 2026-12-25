@@ -289,7 +289,7 @@ function draw(s: Scene, g: Graph): void {
         q = s.size(tag(c)),
         h = Math.max(q.h, s.size(w).h);
       s.write(dark1 ? "finding" : "groups", w, 0, y + h - s.size(w).h);
-      s.write(dark1 ? "finding" : "groups", tag(c), s.w - EDGE, y + h - q.h - (c.key === lead ? 0 : 0), "end");
+      s.write(dark1 ? "finding>groups" : "groups", tag(c), s.w - EDGE, y + h - q.h - (c.key === lead ? 0 : 0), "end");
       y += h + 5;
     }
     const cy = y + field / 2;
@@ -318,7 +318,7 @@ function draw(s: Scene, g: Graph): void {
     const end = x0 + Math.ceil(n / deep) * pitch;
     s.room.hold({ x: x0, y, w: end - x0, h: field }, "mark");
     if (!small) {
-      const b = beside(s, dark1 ? "finding" : "groups", tag(c), end + 9, cy);
+      const b = beside(s, dark1 ? "finding>groups" : "groups", tag(c), end + 9, cy);
       if (c.key === lead) beside(s, "finding", [{ text: `${share(c)} of them` }], b.x + b.w + 6, cy + 2);
     }
     y += field + (small ? 12 : Math.max(13, 24 - field));

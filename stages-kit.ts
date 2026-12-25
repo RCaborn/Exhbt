@@ -170,6 +170,43 @@ export class Told {
   set<T>(k: string): T | undefined {
     return this.r.set?.[k] as T | undefined;
   }
+  /** Whether a press on any mark says something like this. */
+  says(re: RegExp): string[] {
+    const h = this.scene.hits,
+      out = new Set<string>();
+    h.shade.forEach((_, i) => {
+      const t = h.read(i);
+      for (const q of [t.title, ...t.rows.map((w) => w.text)]) if (re.test(q)) out.add(plain(q));
+    });
+    return [...out];
+  }
+  /** Names in the order the picture has them at a step: from the left, and from the top. */
+  asSeen(names: readonly string[], s: Step): string[] {
+    const at = (n: string) => this.at(s).find((l) => l.text.toLowerCase().startsWith(n.toLowerCase()));
+    return names.every(at) ? [...names].sort((a, b) => (Math.abs(at(a)!.y - at(b)!.y) > 6 ? at(a)!.y - at(b)!.y : at(a)!.x - at(b)!.x)) : [...names];
+  }
+  /** Two numbers of one measure as they stand on the picture. One that isn't printed there is given no more figures than one that is. */
+  even(l: readonly string[]): string[] {
+    const v = (t: string) => Number(t.replace(/−/g, "-").replace(/[^\d.-]/g, "")),
+      dp = (t: string) => /\.(\d+)/.exec(t)?.[1]!.length ?? 0,
+      on = (["finding", "guides", "groups", "marks"] as const).flatMap((s) => this.numbers(s)),
+      print = l.map((t) => on.find((q) => v(q) === v(t))),
+      least = Math.min(...print.flatMap((t) => (t ? [dp(t)] : [])), ...l.map(dp));
+    return l.map((t, i) => {
+      const n = print[i] ? /[\d,]+(?:\.\d+)?/.exec(print[i]!)![0] : number(Math.abs(v(t)), least);
+      return t.replace(/[\d,]+(?:\.\d+)?/, n);
+    });
+  }
+  /** A line with its numbers as the picture prints them: 7.66 where the line has 7.7 of it. */
+  printed(t: string): string {
+    const on = (["finding", "guides", "groups", "marks"] as const).flatMap((s) => this.numbers(s)).map((q) => /[\d,]+(?:\.\d+)?/.exec(q)![0]);
+    return t.replace(/\d[\d,]*\.\d+/g, (m) => {
+      const d = m.split(".")[1]!.length;
+      return on.includes(m)
+        ? m
+        : (on.find((q) => (q.split(".")[1]?.length ?? 0) > d && Number(q.replace(/,/g, "")).toFixed(d) === m.replace(/,/g, "")) ?? m);
+    });
+  }
   /** The names in use in a column, with how many rows each has, in the order the page gives them. */
   levels(part?: string): { name: string; k: number; n: number; rows: number[] }[] {
     const c = this.G.col(part);
@@ -241,7 +278,10 @@ export class Told {
     if (!d || !t) return "";
     // A name that is no plain thing to have a "the" before it is said as it stands on the picture: marks “Quiet enough to record”, 35.
     const v = d.kind === "level" ? this.G.value(d.at)?.text : undefined,
-      at = v ? t.indexOf(v) : -1,
+      /* "Level for electric light 2%" */ bare =
+        v && t.endsWith(` ${v}`) && /\p{L}$/u.test(t.slice(0, -v.length - 1)) ? t.slice(0, -v.length - 1) : "";
+    if (bare) return `the ${low(bare)}, ${v}`;
+    const at = v ? t.indexOf(v) : -1,
       cut =
         at > 0 && !(d.name ?? "").includes(v!)
           ? t

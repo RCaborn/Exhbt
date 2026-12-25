@@ -223,7 +223,13 @@ export function draw(s: Scene, f: Form, g: Graph): void {
       high = Math.max(...cells.map((q) => (q ? Math.max(...piles.get(q)!) : 0))) + rad + 5,
       on = H.a.includes(a);
     if (s.phone) {
-      s.write(on ? "finding" : "groups", [{ text: short(N[a]!), weight: on ? ("b" as const) : ("r" as const), row: true }], 0, y, "start");
+      s.write(
+        on ? "finding>marks" : "groups>marks",
+        [{ text: short(N[a]!), weight: on ? ("b" as const) : ("r" as const), row: true }],
+        0,
+        y,
+        "start",
+      );
       y += row + 2;
     }
     const top = y,
@@ -232,7 +238,7 @@ export function draw(s: Scene, f: Form, g: Graph): void {
     if (!s.phone)
       beside(
         s,
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         fitRows(s, short(N[a]!), nameW - 12, on ? "b" : "r", 2).map((text) => ({ text, weight: on ? ("b" as const) : ("r" as const), row: true })),
         0,
         base - high / 2 - 2,
@@ -256,9 +262,16 @@ export function draw(s: Scene, f: Form, g: Graph): void {
         mid = X + at(q.at);
       s.line("marks", `M${r1(mid)} ${r1(base - high - 1)}V${r1(base + 4)}`, "gx-run gx-s-ink");
       if (prints(q))
-        s.write(dark ? "finding" : "groups", text, Math.min(Math.max(mid, X + w / 2), X + wide - w / 2), base - high - 3 - s.size(text).h, "middle", {
-          halo: true,
-        });
+        s.write(
+          dark ? "finding>groups" : "groups",
+          text,
+          Math.min(Math.max(mid, X + w / 2), X + wide - w / 2),
+          base - high - 3 - s.size(text).h,
+          "middle",
+          {
+            halo: true,
+          },
+        );
       // The dots stand over the line, so that one on the average is seen as well.
       s.marks("marks", shade, pts, rad, { halo: true });
       q.is.forEach((k, i) => marks.push({ x: pts[i]![0], y: pts[i]![1], k, shade }));

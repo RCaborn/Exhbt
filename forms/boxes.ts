@@ -519,7 +519,7 @@ function draw(s: Scene, g: Graph): void {
       if (above)
         s.write(h(r) ? "finding>marks" : "groups>marks", lines[i]!, 0, at - 13 - lines[i]!.length * row - (mine ? talk : 0), "start", { halo: true });
       else beside(s, h(r) ? "finding>marks" : "groups>marks", lines[i]!, 0, at);
-      beside(s, h(r) ? "finding" : "groups", num(r), s.w - EDGE, at, "end");
+      beside(s, h(r) ? "finding>groups" : "groups", num(r), s.w - EDGE, at, "end");
     }
   }
   if (list) {

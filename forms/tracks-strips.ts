@@ -513,7 +513,7 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
   for (const m of lag
     ? []
     : marks.filter((q, i) => !P.length && rows.length > 1 && (!i || q.s !== marks[0]!.s || q.why === "over" || q.why === "at")))
-    upright(s, "guides", xOf(m), top, foot, "gx-tick", true);
+    upright(s, "guides>finding", xOf(m), top, foot, "gx-tick", true);
   s.h = Math.ceil(tall ? tall : end + 4);
   answers(s, f, g, hits, first);
 }

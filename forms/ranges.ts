@@ -550,7 +550,7 @@ function draw(s: Scene, g: Graph): void {
         );
     }
     if (few.includes(r)) {
-      const b = beside(s, h ? "finding" : "groups", numbers(r), s.w - EDGE, put.get(r.i)!, "end");
+      const b = beside(s, h ? "finding>groups" : "groups", numbers(r), s.w - EDGE, put.get(r.i)!, "end");
       if (Math.abs(put.get(r.i)! - y) > 5)
         s.line("guides>groups", `M${r1(Math.min(right, x(r.hi)) + 6)} ${r1(y)}L${r1(b.x - 5)} ${r1(put.get(r.i)!)}`, "gx-lead");
     }

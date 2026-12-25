@@ -407,7 +407,7 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
         at = spots[i]![j]!,
         own = at.over ? at.x : Number.isNaN(at.x) ? out(d) : at.x;
       s.write(
-        w === "r" ? "marks" : "finding",
+        w === "r" ? "marks" : "finding>marks",
         [{ text: d.label.text, size: h, weight: w, ...(d.label.quiet ? { tone: "muted" as const } : {}) }],
         own,
         at.over ? c - rad - 5 - h * 0.97 : c - h * 0.62,
@@ -1588,7 +1588,7 @@ export function sides(s: Scene, g: Graph) {
       const past = lies(q),
         from1 = past === null ? x(q.e) + side * (base + GAP) : x(past) + 8;
       s.write(
-        dark && strong(i) ? "finding" : "marks",
+        dark && strong(i) ? "finding>marks" : "marks",
         [{ text: q.text, size: q.size, weight: q.big ? "f" : strong(i) && dark ? "b" : "r", ...(grey(i) ? { tone: "muted" as const } : {}) }],
         from1,
         c - q.size * 0.62,

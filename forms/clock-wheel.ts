@@ -510,7 +510,7 @@ export const wheel: Omit<Form, "id" | "offers" | "fromFile"> = {
         );
       if (text(r) && (r.hot || q.rows.length <= 8))
         s.write(
-          r.hot ? "finding" : "guides",
+          r.hot ? "finding>guides" : "guides",
           [
             {
               text: text(r),
