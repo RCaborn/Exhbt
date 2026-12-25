@@ -179,6 +179,23 @@ function asked(head: string[]): { head: string[]; q: string[] } {
 }
 /** A mark that stands for "it was there". */
 const TICK = /^(?:x|\u2713|\u2714|\u2611|\u2705|\u2022|\u25cf|tick)\ufe0f?$/i;
+/**
+ * The people who ticked nothing. Down a survey of ticks each has a number in its place and blanks after it, and that is an answer: with them left out, "14 of 40 took the bus"
+ * becomes 14 of 25. The first column has to count on through them, and every other column has to hold one kind of mark and blanks, or 1 and 0.
+ */
+function tickedNone(rows: readonly string[][], alone: readonly string[][]): ReadonlySet<string[]> {
+  const no = new Set<string[]>();
+  if (!alone.length || rows.length < 8 || alone.length > rows.length * 0.7 || alone.some((r) => !r[0]?.trim())) return no;
+  const num = rows.map((r) => /^([a-z]{0,4}[-_ ]?)0*(\d+)$/i.exec(r[0]?.trim() ?? "")),
+    first = num[0];
+  if (!first || num.some((m, i) => !m || m[1] !== first[1] || (i > 0 && Number(m[2]) !== Number(num[i - 1]![2]) + 1))) return no;
+  const wide = Math.max(...rows.map((r) => r.length));
+  for (let c = 1; c < wide; c++) {
+    const seen = new Set(rows.map((r) => (r[c] ?? "").trim().toLowerCase()).filter((v) => v && !/^(?:0|no|n|false)$/.test(v)));
+    if (seen.size > 1 || [...seen].some((v) => v.length > 40 || (/\d/.test(v) && v !== "1"))) return no;
+  }
+  return new Set(alone);
+}
 export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | null {
   const notes: string[] = [];
   let rows = raw.rows;
@@ -189,11 +206,18 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   if (!rows.length || !width) return null;
   // A note under the table: one filled cell where the rest have several.
   const alone = width > 2 ? rows.filter((r) => r.filter((c) => c.trim()).length === 1) : [];
-  if (width > 2) rows = rows.filter((r) => r.filter((c) => c.trim()).length > 1);
+  const none = tickedNone(rows, alone);
+  if (width > 2) rows = rows.filter((r) => none.has(r) || r.filter((c) => c.trim()).length > 1);
   // A name with nothing beside it is a row with no readings. A sentence is a note.
   for (const r of alone
     .filter(
-      (q) => q[0]?.trim() && /[a-z]/i.test(q[0]) && q[0].trim().length <= 30 && q[0].trim().split(/\s+/).length <= 4 && !/[.:]$/.test(q[0].trim()),
+      (q) =>
+        !none.has(q) &&
+        q[0]?.trim() &&
+        /[a-z]/i.test(q[0]) &&
+        q[0].trim().length <= 30 &&
+        q[0].trim().split(/\s+/).length <= 4 &&
+        !/[.:]$/.test(q[0].trim()),
     )
     .slice(0, 3))
     notes.push(`${tame(r[0]!)} is missing: its row has no values.`);
@@ -221,7 +245,11 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   // "x" where a thing was there and nothing where it wasn't, in three columns or more: each is a column of yes and no.
   const marks = raw.head.map((h, c) => {
       const full = rows.map((r) => (r[c] ?? "").trim()).filter(Boolean);
-      return !!h?.trim() && full.length > 0 && full.every((x) => TICK.test(x) && x.toLowerCase() === full[0]!.toLowerCase());
+      return (
+        !!h?.trim() &&
+        full.length > 0 &&
+        full.every((x) => (TICK.test(x) || /^(?:1|yes|y|true)$/i.test(x)) && x.toLowerCase() === full[0]!.toLowerCase())
+      );
     }),
     crossed = marks.filter(Boolean).length > 2 && rows.some((r) => marks.some((k, c) => k && !(r[c] ?? "").trim())) ? marks : [];
   if (crossed.length) notes.push("A mark in the file is read as yes and an empty cell as no.");

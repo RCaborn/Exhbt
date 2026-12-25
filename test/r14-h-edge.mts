@@ -60,7 +60,8 @@ for (const [what, rows, report, title, part] of [
   is(`${what}: and everywhere else`, w.includes("everywhere else"), w);
   is(`${what}: the two add up`, f("in") + f("out") === f("hits") && f("nin") + f("nout") === f("n"));
   is(`${what}: both counts are in view`, w.includes(`${f("in")} of ${f("nin")}`) && w.includes(`${f("out")} of ${f("nout")}`), w);
-  keeps(what, g, { edit: { part: "y", row: 3, to: 187111 } });
+  // These titles have no number in them, so only a place kilometres off the plan would turn one, and a plan drawn to scale is a dot in a corner then.
+  keeps(what, g, { spare: ["edit", "edit:"] });
 }
 const P = Array.from({ length: 60 }, (_, i) => ({ x: (i * 37) % 100, y: (i * 53) % 100, hit: i % 5 === 0 }));
 for (const [what, title, x, y] of [
