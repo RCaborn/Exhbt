@@ -12,6 +12,20 @@ for (const c of WORKED) {
 }
 for (const c of NOT_WORKED) { const m = await material(c.file, c.rows, c.report); is(`${c.name}: gains no column`, !m.tables.some((t) => works(t).length), m.tables.flatMap((t) => works(t).map((q) => `${q.name}: ${q.work!.sum}`)).join()); }
 
+/* A running share, cut into classes where the write-up cuts them. */
+const ranked = (seed: number, n: number, thing: string, meas: string, say: (c: number[]) => string, cut: [number, number] = [80, 95]): [string, Cells, string, number[]] => {
+  const r = chance(seed), v = Array.from({ length: n }, (_, i) => Math.round(9000 * Math.exp(-i / (n / 4.4)) * (0.8 + r() * 0.4)) + 5), rows: Cells = [[thing, meas], ...v.map((x, i) => [`${thing[0]}${String((i * 37) % 997).padStart(3, "0")}`, x])], all = v.reduce((a, b) => a + b, 0), c = [0, 0, 0]; let s = 0;
+  for (const x of [...v].sort((a, b) => b - a)) { s += x; const p = (100 * s) / all; c[p <= cut[0] ? 0 : p <= cut[1] ? 1 : 2]!++; } return [`${thing.toLowerCase()}.csv`, rows, say(c), c];
+};
+const GRADED: [string, ReturnType<typeof ranked>][] = [
+  ["parts by cost", ranked(3, 90, "Part", "Yearly cost (£)", (c) => `# Parts in the store\n\nI ranked the parts by yearly cost and ran a cumulative total. Class A is the first 80% of cost, B the next 15% and C the rest.\n\nThat gave ${c[0]} A parts, ${c[1]} B parts and ${c[2]} C parts.\n`)],
+  ["species by count", ranked(8, 40, "Species", "Birds counted", (c) => `# Which birds make up the count\n\nSpecies were ranked by birds counted and added up from the top. Group A is the top 70% of birds counted, B takes the next 20% and C the remaining ones: ${c[0]}, ${c[1]} and ${c[2]} species.\n`, [70, 90])],
+  ["faults by hours", ranked(12, 60, "Fault", "Hours lost", (c) => `# What stops the line\n\nA Pareto ranking of faults by hours lost. Tier 1 is not used here: A covers the first 80 per cent of hours lost, B the next 15 per cent and C the rest.\n\nThere are ${c[0]} faults in A and ${c[1]} in B.\n`)],
+  ["books by loans", ranked(21, 120, "Book", "Loans", (c) => `# Stock that moves\n\nBooks were ranked by loans with a running total. Fast movers make the first 75% of loans, medium movers the next 15% and slow movers the rest.\n\nThere were ${c[0]} fast, ${c[1]} medium and ${c[2]} slow movers.\n`, [75, 90])],
+];
+for (const [n, [f, rows, report, c]] of GRADED) { const m = await material(f, rows, report), t = m.tables[0]!, y = t.cols.find((q) => q.work?.runs); is(`${n}: has its running share`, !!y, t.cols.map((q) => q.name).join()); if (!y) continue; is(`${n}: cut where the write-up cuts it`, y.work!.runs!.cuts[0]![2] === c[0] && y.work!.runs!.cuts[1]![2] === c[1], JSON.stringify(y.work!.runs!.cuts)); is(`${n}: ends at the whole`, Math.abs(Math.max(...y.num!) - 100) < 1e-6); is(`${n}: is offered as a curve`, offersOf(m)[0]?.form === "curve" && /running share/.test(offersOf(m)[0]!.says), offersOf(m)[0]?.says); }
+for (const [n, to] of [["counts that don't fit", (r: string) => r.replace(/That gave .*/, "That gave 3 A parts, 71 B parts and 44 C parts.")], ["no ranking", (r: string) => r.replace(/I ranked the parts by yearly cost and ran a cumulative total\./, "The store holds many parts.")], ["no cuts", (r: string) => r.replace(/Class A is .*?rest\./, "Most of the cost sits in a few parts.")], ["cuts of a hundred", (r: string) => r.replace("next 15%", "next 20%")]] as const) { const [f, rows, report] = GRADED[0]![1], m = await material(f, rows, to(report)); is(`${n}: no running share`, !m.tables[0]!.cols.some((q) => q.work?.runs), report); }
+
 /* Which average: the one the write-up's numbers are. */
 const skewed = (seed: number, name: string, a: string, b: string, use: (v: number[]) => number, dp: number, words = ""): [string, Cells, string] => {
   const r = chance(seed), rows: Cells = [["Group", "Step", name]]; for (let i = 0; i < 80; i++) rows.push([i % 2 ? a : b, 1 + (i >> 1) % 4, Math.round(10 * (5 + (i % 2 ? 8 : 3) * r() ** 3 * 4 + (i >> 1) % 4)) / 10]);

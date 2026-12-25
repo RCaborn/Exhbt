@@ -4,7 +4,7 @@ import type { Offer } from "./forms/types";
 import type { Material } from "./read-all";
 import type { Table } from "./table";
 import { tame } from "./text";
-import { viewsOf } from "./worked";
+import { runningOf, viewsOf } from "./worked";
 
 /**
  * What the forms of forms/ could draw out of the tables, listed for the model under the material: "O1 waits.csv: who was left, week by week". It answers with
@@ -21,6 +21,7 @@ export function offersOf(m: Material): Offer[] {
     if (t.made && !t.turned) continue; const at = from(t), had = by.get(at) ?? []; by.set(at, had);
     // A column the write-up worked out comes first: it is what the project measured, and no form that reads headings can know it.
     for (const v of viewsOf(t).slice(0, 2)) had.push({ form: v.form, table: t.id, parts: {}, view: { form: v.form, x: v.x ?? "", y: [v.y], by: v.by ?? "" }, says: v.says });
+    const run = runningOf(t); if (run) had.push({ form: "curve", table: t.id, parts: { x: run.x, y: run.y }, set: { runs: true }, says: run.says });
     for (const f of LIST) { if (had.some((o) => o.form === f.id && o.table !== t.id)) continue; let got: Offer[] = []; try { got = f.offers(t, m).filter((o) => !ofSerial(t, o)); } catch { /* a form that breaks on a table offers nothing for it */ } had.push(...got.slice(0, OFFERS.table)); }
   }
   // The first of every table, then the second of every table, so that no file crowds out another.

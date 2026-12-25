@@ -13,7 +13,7 @@ export function namesRow(t: Table, c: Col): boolean {
 }
 /** "Week" beside the date it was worked out from, or a round that comes back for every player: where a reading stands, and never how much of anything there was. */
 export function placesRow(t: Table, c: Col): boolean {
-  if (!c.num || c.work || c.unit) return false; if (stepNo(c, t.n)) return true;
+  if (c.rank) return true; if (!c.num || c.work || c.unit) return false; if (stepNo(c, t.n)) return true;
   if (c.dp || !/^(?:week|wk|day|month|year|visit|round|session|trial|period|block|wave|term|quarter|lap)(?:[\s_-]*(?:no|nr|num|number|#))?$/i.test(plainName(c.name).trim().replace(/\.$/, ""))) return false;
   // It goes up with the date all the way along: the same thing told twice.
   return t.cols.some((d) => { if (d.type !== "date" || !d.num) return false; let last = -Infinity, n = 0; const rows = [...Array(t.n).keys()].filter((i) => t.keep[i] && has(c, i) && has(d, i)).sort((a, b) => d.num![a]! - d.num![b]!); for (const i of rows) { const v = c.num![i]!; if (v < last) return false; last = v; n++; } return n >= 4; });
