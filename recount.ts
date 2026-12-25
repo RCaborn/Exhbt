@@ -8,6 +8,7 @@ import { between } from "./num";
 import { again, places } from "./retell";
 import { lineAgain } from "./lines-again";
 import { mended } from "./mended";
+import { stillChance } from "./still-chance";
 import { newly, saidCant, type Cant } from "./cant";
 import { formOf, read } from "./forms";
 import type { Vouched } from "./forms/types";
@@ -169,10 +170,14 @@ function formAgain(g: Checked, was?: Checked): Omit<Edited, "cant"> {
  * `today` is there for a test.
  */
 export function editedAgain(was: Checked, now: Checked, today?: number): Edited {
-  if (!formOf(now.recipe.form)) return { g: recounted(now), told: [], cant: [] };
+  if (!formOf(now.recipe.form)) {
+    const c = stillChance(was, now);
+    return { g: recounted(c.g), told: c.told, cant: [] };
+  }
   try {
     const m = mended(was, now),
-      q = formAgain(m.g, was),
+      c = stillChance(was, m.g),
+      q = formAgain(c.g, was),
       no = newly(read(was), read(m.g), today);
     // What is wrong with a cell is said once, and not again as a question about its row.
     return {
@@ -181,6 +186,7 @@ export function editedAgain(was: Checked, now: Checked, today?: number): Edited 
       told: [
         ...new Set([
           ...m.told,
+          ...c.told,
           ...saidCant(no),
           ...q.told.filter((t) => !(t.endsWith("?") || /^Which/.test(t)) || !no.some((c) => c.name && t.includes(` for ${c.name}?`))),
         ]),

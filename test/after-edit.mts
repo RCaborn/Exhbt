@@ -137,6 +137,38 @@ const own = JSON.parse(readFileSync(OWN, "utf8")) as (Checked & { id: string })[
   );
 }
 
+/* the line that says a gap could be chance */
+{
+  const L = "p = 0.31: a gap this size could be chance",
+    g = get("211"),
+    sure = { ...g, recipe: { ...g.recipe, chance: L, unclear: true } } as Checked,
+    go = (now: Checked) => editedAgain(sure, now, T),
+    a = go(edited(sure, { part: "est", row: 0, to: 4.5 }));
+  is(
+    "it goes with the numbers it was worked out from, and the person is told",
+    !a.g.recipe.chance && !a.g.recipe.unclear && a.told.some((t) => t.includes(L)),
+    a.told.join(" | "),
+  );
+  const cols = sure.data!.cols,
+    named = {
+      ...sure,
+      data: { ...sure.data!, cols: cols.map((c) => (c.name === "name" ? { ...c, levels: c.levels!.map((l, i) => (i ? l : "In a club")) } : c)) },
+    } as Checked,
+    longer = { ...sure, data: { rows: sure.data!.rows + 1, cols: cols.map((c) => ({ ...c, v: [...c.v!, null] })) } } as Checked,
+    fewer = { ...sure, data: { rows: sure.data!.rows - 1, cols: cols.map((c) => ({ ...c, v: c.v!.slice(0, -1) })) } } as Checked;
+  is("a row called something else leaves it", go(named).g.recipe.chance === L);
+  is("an empty row leaves it", go(longer).g.recipe.chance === L);
+  is("a row taken out doesn't", !go(fewer).g.recipe.chance);
+  is("nothing changed, nothing said", go(sure).g.recipe.chance === L && !go(sure).told.length, go(sure).told.join(" | "));
+  // One of the older forms, whose words are worked out another way.
+  const old = make("marks", {}, [num("v", [3, 5, 9])]),
+    marked = { ...old, recipe: { ...old.recipe, chance: L, tested: "Two-sample t-test, p = 0.31" } } as Checked,
+    b = editedAgain(marked, edited(marked, { part: "v", row: 1, to: 6 }), T);
+  is("the older forms too", !b.g.recipe.chance && b.told.length === 2 && b.told[1]!.includes("p = 0.31"), b.told.join(" | "));
+  const plain = { ...old, recipe: { ...old.recipe, tested: "Three runs of 6 hours" } } as Checked;
+  is("a line with no p value in it is nobody's business", !editedAgain(plain, edited(plain, { part: "v", row: 1, to: 6 }), T).told.length);
+}
+
 /* what no row can hold */
 {
   const names = (n: number) =>
