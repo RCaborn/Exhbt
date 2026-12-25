@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe fresh zz-code-breaks"
+run-name: "probe fresh review-seen2"
 on:
   workflow_dispatch:
 concurrency:
@@ -31,5 +31,5 @@ jobs:
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
-          
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/zz-review-code-breaks.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
+          export E2E_BUILT=1
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/zz-review-seen.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
