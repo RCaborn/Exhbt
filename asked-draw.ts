@@ -1,6 +1,7 @@
 import type { Numbers } from "./asked-numbers";
 import { type AskedPlan, bare, type Cant, isCant, listed, meant } from "./asked-plan";
 import { fromFile } from "./asked-file";
+import { timeOf, timeSaid } from "./clock";
 import { fromRows } from "./asked-rows";
 import type { Checked } from "./draw";
 import { marksOf, share, type Shape } from "./draw/asked/marks";
@@ -8,6 +9,7 @@ import { stepsOf } from "./draw/order";
 import { median } from "./draw/scale";
 import { number } from "./draw/text";
 import { limitSide, multiplying, noLine, runsDown, twoNames, unsaid } from "./asked-axes";
+import { momentOf } from "./asked-moment";
 import { markOf } from "./asked-one";
 import { asked as form } from "./forms/asked";
 import { read } from "./forms";
@@ -47,7 +49,8 @@ export function askedOf(
   // "Before (%)" and "After (%)" over a measure in % say their unit twice.
   const p = {
     ...p0,
-    across: p0.across.map((a) => a.replace(/\s*\((?:%|[^\d\s()]{1,3})\)$/, "")),
+    // The two of a cloud are the names of its scales, and keep theirs.
+    across: p0.kind === "cloud" ? p0.across.map(squash) : p0.across.map((a) => a.replace(/\s*\((?:%|[^\d\s()]{1,3})\)$/, "")),
     measure: unsaid(p0.measure),
     acrossName: unsaid(p0.acrossName),
     title: squash(p0.title).replace(/(?<!\.)\.$/, ""),
@@ -94,9 +97,9 @@ export function askedOf(
         ? (p.across[1] ?? twoNames(p.measure, n.called?.at && n.called.v ? { up: n.called.v, along: n.called.at } : undefined)?.up)
         : undefined,
     // Of a cloud's two measures the upright one's unit is the numbers' own.
-    unit = n.days ? undefined : (n.unit ?? shortUnit(upright ? { ...p, measure: upright, rows: [] } : p, n.column)),
+    unit = n.days || n.clock ? undefined : (n.unit ?? shortUnit(upright ? { ...p, measure: upright, rows: [] } : p, n.column)),
     shares = p.kind === "shares",
-    dp = (shares && !n.pct) || n.days ? 0 : figuresOf(n, text, unit),
+    dp = (shares && !n.pct) || n.days ? 0 : n.clock ? n.dp : figuresOf(n, text, unit),
     data = dataOf(n),
     strong = [...new Set(p.strong.map((s) => meant(n.names, s)).filter((k) => k >= 0))],
     sides = n.at?.steps ?? [],
@@ -116,10 +119,12 @@ export function askedOf(
         ? darkAt
         : p.kind === "lines"
           ? []
-          : p.kind === "pairs" && darkAt.length === sides.length
-            ? [sides.length - 1]
-            : ["sides", "pairs"].includes(p.kind) && !darkAt.length
-              ? found(sides, titled(sides, p.title))
+          : ["sides", "pairs"].includes(p.kind) && (!darkAt.length || darkAt.length === sides.length)
+            ? found(
+                sides,
+                titled(sides, p.title),
+                !darkAt.length ? [] : p.kind === "pairs" ? [sides.length - 1] : first(sides, darkAt, p.title),
+              )
               : first(sides, darkAt, p.title);
   const tens = /^log/.test(p.scale),
     atOnce =
@@ -134,10 +139,12 @@ export function askedOf(
     ...(n.how ? { how: n.how } : {}),
     ...(unit ? { unit } : {}),
     ...(n.pct ? { pct: true } : {}),
+    ...(n.clock ? { clock: n.clock } : {}),
+    ...(n.clockAt ? { clockAt: n.clockAt } : {}),
     ...(tens && atOnce ? { log: p.scale } : {}),
     ...(n.at?.said ? { stepsSaid: n.at.said } : {}),
     ...(parts.length ? { darkAt: parts.map((k) => sides[k]!) } : along.length ? { darkAt: along } : {}),
-    ...(lim ? { low: lim.low, high: lim.high, limit: squash(p.limit.name), limitOn: lim.on } : {}),
+    ...(lim ? { low: lim.low, high: lim.high, limit: lim.name ?? squash(p.limit.name), limitOn: lim.on, ...(lim.name ? { limitDay: true } : {}) } : {}),
     ...(p.kind === "cloud" && FITS.test(text) ? { fit: true } : {}),
   };
   if (tens && atOnce && n.v.some((v) => v !== null && v <= 0))
@@ -153,6 +160,8 @@ export function askedOf(
     },
     mark = markOf(p, n, names.at, paper);
   names.row = mark.row;
+  if (n.clock) names.v = timeSaid(names.v, n.clock);
+  if (n.clockAt) names.at = timeSaid(names.at, n.clockAt);
   set.measure = names.v;
   if (mark.each) set.each = mark.each;
   if (cloud && lim) set.limitOn = limitSide(p.limit.name, p.measure, names.v, names.at) ?? lim.on;
@@ -175,7 +184,7 @@ export function askedOf(
     from: n.from,
     origin: "ai",
     misses: [],
-    ...(n.notes.length ? { notes: n.notes } : {}),
+    ...(n.notes.length || lim?.note ? { notes: [...n.notes, ...(lim?.note ? [lim.note] : [])] } : {}),
     // Everything dark is nothing dark: where the finding is about them all, the one the title names first is.
     ...(dark.length ? { strongs: dark.map((k) => n.names[k]!) } : {}),
   };
@@ -193,7 +202,7 @@ export function askedOf(
   const second = tens && !atOnce && n.v.every((v) => v === null || v > 0);
   return {
     g,
-    differs: copied ? [] : differing(p, g, unit),
+    differs: copied || n.clock ? [] : differing(p, g, unit),
     ...(second ? { how: { recipe: { ...recipe, set: { ...recipe.set, log: p.scale } }, data } } : {}),
   };
 }
@@ -219,6 +228,11 @@ export function worded(
       callings(data),
     ),
     title = ties.tie(squash(w.title));
+  // "1:39" is one time, which the ties above pass by.
+  const times = (w.title.match(/(?<![\d:])\d{1,3}:[0-5]\d(?::[0-5]\d)?(?![\d:])/g) ?? []).filter(
+    (t) => !`${text}\n${paper ? cardsText(paper) : ""}`.includes(t) && !data.cols.some((c) => c.say?.includes(t)),
+  );
+  if (times.length) return { cant: `The title says ${listed(times)}, which is nowhere in the picture or the write-up.` };
   if (title.loose.length) return { cant: `The title says ${listed(title.loose)}, which is nowhere in the picture or the write-up.` };
   const note = set.noteText ? ties.tie(String(set.noteText)) : null,
     tested = squash(w.tested) && w.tested.trim().split(/\s+/).length <= PLOT_LIMITS.testedWords ? unproven(w.tested, n, text, paper) : true;
@@ -296,7 +310,7 @@ function shortUnit(p: AskedPlan, column?: string): string | undefined {
   // "Mean impact energy absorbed, J, at each temperature": a unit between two commas, or the file's own where the measure says it too.
   const inside = measure
       .split(/[,(]\s*/)
-      .map((t) => t.replace(/\).*$/, "").trim())
+      .map((t) => t.replace(/[);].*$/, "").trim())
       .find((t) => isUnit(t)),
     m = measured(measure),
     // Beside a scale in "mg per 100 g" a number stands bare: "8.6 mg" would be half the unit.
@@ -343,8 +357,9 @@ function middleOf(n: Numbers): (number | null)[] {
   });
 }
 /** Of what was found and what it is held against, a label, a plan or a textbook's number, the first is the finding's. */
-function found(sides: readonly string[], said: number[]): number[] {
+function found(sides: readonly string[], said: number[], other: number[]): number[] {
   if (said.length) return said;
+  if (other.length) return other;
   const held = sides.map((q) =>
     /\b(?:label(?:led)?|target|planned|budget(?:ed)?|expected|predicted|theor(?:y|etical)|textbook|formula|published|reference|standard|forecast|claimed|accepted)\b/i.test(
       q,
@@ -356,11 +371,54 @@ function found(sides: readonly string[], said: number[]): number[] {
   return got[0] !== got[1] ? [got[0] ? 0 : 1] : [];
 }
 
-/** The one side that the title speaks of, by its own words: "clay" of clay and sand. */
-function titled(sides: readonly string[], title: string): number[] {
+/** Words that join two states in a title, "fell after the change", and name neither of the two sides. */
+const JOINS = /^(?:before|after|then|first|second|third|with|without|the|and|for|per|not)$/,
+  /** Sides that are one thing with it and without it. */
+  FACING: [RegExp, RegExp][] = [
+    [/\bon\b/, /\boff\b/],
+    [/\bwith\b/, /\bwithout\b/],
+    [/\bin(?:side)?\b/, /\bout(?:side)?\b/],
+    [/\byes\b/, /\bno\b/],
+  ];
+/**
+ * The one side that the title speaks of: by its whole name, "clay" of clay and sand; by a word that no other side has, "swearing" for "Swear word"; or, of a thing
+ * and its absence ("On path" and "Off path"), the thing itself, unless the title says the other.
+ */
+export function titled(sides: readonly string[], title: string): number[] {
   const T = ` ${bare(title)} `,
     said = sides.flatMap((q, k) => (T.includes(` ${bare(measured(q).name).replace(/ %$/, "")} `) ? [k] : []));
-  return said.length === 1 ? said : [];
+  if (said.length) return said.length === 1 ? said : [];
+  const words = (t: string) => bare(t).split(" "),
+    told = words(title),
+    own = sides.flatMap((q, k) =>
+      words(measured(q).name).some(
+        (w) =>
+          w.length > 2 &&
+          /^\p{L}+$/u.test(w) &&
+          !JOINS.test(w) &&
+          !sides.some((o, i) => i !== k && words(o).includes(w)) &&
+          told.some((t) => t === w || (w.length > 3 && t.length > 3 && (t.startsWith(w) || w.startsWith(t)))),
+      )
+        ? [k]
+        : [],
+    );
+  if (own.length) return own.length === 1 ? own : [];
+  const [a, b] = sides.map(bare);
+  if (sides.length !== 2) return [];
+  for (const [is, not] of FACING) {
+    const k = is.test(a!) && not.test(b!) ? 0 : is.test(b!) && not.test(a!) ? 1 : -1;
+    if (k < 0) continue;
+    const rest = (t: string, w: RegExp) => t.replace(w, "").trim();
+    if (rest([a!, b!][k]!, is) !== rest([a!, b!][1 - k]!, not)) continue;
+    // "The mug without a lid": the title says the absence itself.
+    if (not.test(T)) return [1 - k];
+    return rest([a!, b!][k]!, is)
+      .split(" ")
+      .some((w) => w && told.includes(w))
+      ? [k]
+      : [];
+  }
+  return [];
 }
 
 /** How many decimals the picture prints: as many as the write-up gives these very numbers, and otherwise no more than about three figures. */
@@ -395,7 +453,7 @@ function dataOf(n: Numbers): PlotData {
   const real = n.v.filter((v): v is number => v !== null && v !== 0).map(Math.abs),
     // Decimals enough to keep four figures of the smallest.
     keep = Math.min(100, Math.max(n.dp, real.length && Math.min(...real) < 0.001 ? 4 - Math.floor(Math.log10(Math.min(...real))) : 0)),
-    say = n.said?.map((t) => (t && figures(t) <= 4 ? t : ""));
+    say = n.said?.map((t) => (t && (n.clock || figures(t) <= 4) ? t : ""));
   return {
     rows: n.v.length,
     cols: [
@@ -423,22 +481,38 @@ function dataOf(n: Numbers): PlotData {
 const figures = (t: string): number => t.replace(/e.*$/i, "").replace(/\D/g, "").replace(/^0+/, "").length;
 
 /** The limit's two ends, each of them in the source. */
-function limitIn(p: AskedPlan, n: Numbers, text: string, paper: Paper): { low: number; high: number; on: "values" | "across" } | Cant | null {
+function limitIn(p: AskedPlan, n: Numbers, text: string, paper: Paper): { low: number; high: number; on: "values" | "across"; name?: string; note?: string } | Cant | null {
   const { low, high, on } = p.limit;
   if (!squash(low) && !squash(high)) return null;
   const across = on === "across",
     at = (t: string): number | null => {
       if (across && n.at?.date) return parseDay(squash(t))?.d ?? null;
       const k = across && n.at?.steps ? meant(n.at.steps, t) : -1;
+      const as = across ? n.clockAt : n.clock,
+        time = as ? timeOf(t, as) : null;
+      if (time !== null) return time;
       return k >= 0 ? k : (cellNumbers(t)[0]?.v ?? written(t)[0]?.v ?? null);
     },
     a = at(low || high),
     b = at(high || low);
+  // A moment among years or months stands at its own day, where the write-up gives one.
+  const day =
+    across && p.kind === "lines" && squash(low || high) === squash(high || low)
+      ? momentOf(n, p.limit.name, low || high, a ?? NaN, text, `${p.acrossName} ${p.measure}`)
+      : null;
+  if (day)
+    return {
+      low: day.at,
+      high: day.at,
+      on: "across",
+      name: `${squash(p.limit.name) || "This day"}, ${day.said}`,
+      note: `The point for each ${day.kind} stands at the middle of it, and the upright line at ${day.said}.`,
+    };
   if (a === null || b === null) return { cant: `The limit "${low || high}" holds no number.` };
   if (across && n.at?.steps && (meant(n.at.steps, low || high) < 0 || meant(n.at.steps, high || low) < 0))
     return { cant: `The limit is at "${low || high}", which is no place along the bottom.` };
   if (across ? !n.at?.steps && !n.at?.date : true) {
-    const there = [...written(`${text}\n${p.measure}`), ...paper.grids.flatMap((g) => g.cells.flat().flatMap((c) => cellNumbers(c)))].map((w) =>
+    const there = [...written(`${text}\n${p.measure}`), ...paper.grids.flatMap((g) => g.cells.flat().flatMap((c) => cellNumbers(c, false, across ? n.clockAt : n.clock)))].map((w) =>
         Math.abs(w.v),
       ),
       // Nought is where a loss begins, and 100% is the very thing that others are a percentage of.
@@ -475,7 +549,7 @@ export function noteAt(p: Pick<AskedPlan, "note" | "kind">, n: Numbers): NonNull
   const steps = n.at?.steps,
     // "FY2025" stands at 2025 along the bottom.
     named = n.at?.said ? [...new Set(n.at.v)].filter((v): v is number => v !== null).sort((a, b) => a - b)[meant(n.at.said, at)] : undefined,
-    said = named ?? cellNumbers(at)[0]?.v ?? written(at)[0]?.v;
+    said = named ?? (n.clock ? timeOf(at, n.clock) : null) ?? cellNumbers(at)[0]?.v ?? written(at)[0]?.v;
   // The note may be on one of the places or sides, and not on a row.
   if (row < 0 && steps && meant(steps, on) >= 0) {
     place = meant(steps, on);

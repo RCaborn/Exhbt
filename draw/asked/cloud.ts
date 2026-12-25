@@ -5,10 +5,10 @@ import { r1 } from "../marks";
 import { cutSaid, logSaid } from "./foot";
 import { under as below } from "../../forms/kit";
 import { footAxis, leftAxis, leftRoom, nameRoom } from "../plane";
-import { decades, decadeTicks, scale, ticks, type Tick } from "../scale";
+import { decades, decadeTicks, scale, type Tick } from "../scale";
 import type { Graph, Line, Scene, Shade } from "../scene";
 import { date, dateShow } from "../text";
-import { darkRows, downLine, frameOf, isLog, limitOf, marksOf, names, noteAt, noted, shade, yearSaid } from "./marks";
+import { darkRows, downLine, frameOf, isLog, limitOf, marksOf, names, noteAt, noted, shade, ticksOn, yearSaid } from "./marks";
 import { axisKind, limitSaid, roomy, spread } from "./lines";
 import { shadesNamed } from "./rows";
 
@@ -19,7 +19,7 @@ export function cloud(s: Scene, g: Graph): Mark[] {
     X = all.map((m) => m.at!),
     Y = all.map((m) => m.v!),
     theirs = frameOf(g),
-    ends = (V: number[], extra: number[], n: number, log: boolean, own?: readonly number[]): { lo: number; hi: number; ticks: Tick[] } => {
+    ends = (V: number[], extra: number[], n: number, log: boolean, own?: readonly number[], across = false): { lo: number; hi: number; ticks: Tick[] } => {
       const has = [...V, ...extra],
         lo = Math.min(...has),
         hi = Math.max(...has);
@@ -29,15 +29,15 @@ export function cloud(s: Scene, g: Graph): Mark[] {
       }
       if (own) {
         const [a, b] = [Math.min(...own, lo), Math.max(...own, hi)];
-        return { lo: a, hi: b, ticks: ticks(a, b, n) };
+        return { lo: a, hi: b, ticks: ticksOn(g, a, b, n, across) };
       }
-      return roomy(lo > 0 && lo < hi * 0.3 ? 0 : lo, hi === lo ? lo + 1 : hi, n);
+      return roomy(lo > 0 && lo < hi * 0.3 ? 0 : lo, hi === lo ? lo + 1 : hi, n, g, across);
     },
     L = g.r.set?.fit ? fitLine(X, Y) : null,
     // The scale holds the whole of the fitted line too.
     fitted = L ? [Math.min(...X), Math.max(...X)].map((v) => L.start + L.slope * v) : [],
     ey = ends([...Y, ...fitted], lim?.on === "values" ? [lim.low, lim.high] : [], s.phone ? 4 : 5, isLog(g), theirs?.up),
-    ex = ends(X, lim?.on === "across" ? [lim.low, lim.high] : [], s.phone ? 4 : 7, isLog(g, true), theirs?.along),
+    ex = ends(X, lim?.on === "across" ? [lim.low, lim.high] : [], s.phone ? 4 : 7, isLog(g, true), theirs?.along, true),
     left = leftRoom(s, ey.ticks),
     sheet = !s.phone && !s.tall,
     // Beside the student's own graph the plot has the proportions theirs has.

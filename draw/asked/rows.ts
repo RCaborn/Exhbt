@@ -2,7 +2,7 @@ import { fine, fitRows } from "../../forms/kit";
 import type { Mark } from "../../forms/types";
 import { r1 } from "../marks";
 import { footAxis, nameRoom, nameRows, tickSize } from "../plane";
-import { dateTicks, nice, ownEnds, scale, ticks, type Scale, type Tick } from "../scale";
+import { dateTicks, ownEnds, scale, type Scale, type Tick } from "../scale";
 import type { Graph, Line, Scene, Shade } from "../scene";
 import { dateShow, number } from "../text";
 import {
@@ -13,6 +13,7 @@ import {
   limitOf,
   marksOf,
   names,
+  niceOn,
   noteAt,
   noted,
   pooled,
@@ -21,6 +22,7 @@ import {
   shapeOf,
   share,
   steps,
+  ticksOn,
   unitOf,
   type One,
 } from "./marks";
@@ -159,14 +161,14 @@ function amounts(g: Graph, values: readonly number[]): { lo: number; hi: number;
   if (lo < 0) return { lo: lo * 1.05, hi: Math.max(hi * 1.05, 0), zero: true };
   // Two numbers for each row are read by the gap between them, so a scale of near ones may leave nought out. One number is read by its length, and may not.
   if (["pairs", "sides"].includes(shapeOf(g)) && lo > 0.45 * hi) {
-    const [a, b] = nice(lo - (hi - lo) * 0.08, hi, 5);
+    const [a, b] = niceOn(g, lo - (hi - lo) * 0.08, hi, 5);
     return { lo: Math.max(0, a), hi: b, zero: a <= 0 };
   }
   return { lo: 0, hi, zero: true };
 }
 /** The numbers or the days along the foot of a list. */
 const marksAlong = (g: Graph, e: { lo: number; hi: number }, n: number): Tick[] =>
-  g.col("v")?.type === "date" ? dateTicks(e.lo, e.hi, n, dateShow(g.val("v"))) : ticks(e.lo, e.hi, n);
+  g.col("v")?.type === "date" ? dateTicks(e.lo, e.hi, n, dateShow(g.val("v"))) : ticksOn(g, e.lo, e.hi, n);
 const numbersOf = (g: Graph, m: One, b: boolean, s: Scene): Line => ({
   text: said(g, m),
   weight: b ? "b" : "r",
@@ -294,8 +296,8 @@ export function dots(s: Scene, g: Graph): Mark[] {
     out.push({ x: at, y: r.y, k: m.k, shade: tone });
   }
   s.h = s.tall ?? p.foot + 6;
-  if (!e.zero && s.words) s.h = footAxis(s, x, ticks(e.lo, e.hi, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
-  if (!e.zero) cutSaid(s, g, e, ticks(e.lo, e.hi, s.phone ? 4 : 6));
+  if (!e.zero && s.words) s.h = footAxis(s, x, ticksOn(g, e.lo, e.hi, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
+  if (!e.zero) cutSaid(s, g, e, ticksOn(g, e.lo, e.hi, s.phone ? 4 : 6));
   if (whole) together(s, g, p, x);
   limitDown(s, g, x, p, top - 2);
   noteBy(
