@@ -615,9 +615,14 @@ const NAMES: Record<string, Record<string, Line>> = {
     gap: "Difference between the two",
     times: "How many times one is the other",
     rows: "{rows} in all",
-    at: (g, v) => `${g.col("name")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average ${g.col("set")?.levels?.[Number(nth(v, 2))] ?? ""}`.trim(),
+    at: (g, v) =>
+      set<string>(g, "way", "") === "cross"
+        ? `${g.col("name")?.levels?.[Number(nth(v, 1))] ?? "One group"} and ${low(g.col("across")?.levels?.[Number(nth(v, 2))] ?? "the other")}, average`
+        : `${g.col("name")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average ${g.col("set")?.levels?.[Number(nth(v, 2))] ?? ""}`.trim(),
     by: "Change in the average",
-    all: "Average of the whole set",
+    all: (g, v) => (nth(v, 1) ? "Average of the whole set" : "Average of them all"),
+    a: (g, v) => `${g.col("name")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average of them all`,
+    b: (g, v) => `${g.col("across")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average of them all`,
   },
   volcano: {
     hits: "{rows} that changed",
