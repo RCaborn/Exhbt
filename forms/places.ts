@@ -1,8 +1,8 @@
-import { cap, colOf, finish, groups, has, headed, kept, list, low, made, median, namer, namesOf, number, numbers, plural, squash, titleOf, set } from "./kit";
+import { cap, colOf, finish, groups, has, headed, kept, list, low, made, median, namer, namesOf, number, numbers, plural, squash, titleOf, set, word } from "./kit";
 import { placeIn, placeSets, plainName, SUMS, type Place, type PlaceSet } from "./maps";
 import { Graph } from "../draw/scene";
-import { countGround, drawGround, factsGround, lineList, ownGround, pressGround, speakGround, spotted, tableGround, tileGround, wrongGround, type Spots } from "./ground";
-import { countSquares, darkOnes, drawSquares, factsSquares, groupsOf, known, lead, lowEnd, ownSquares, named as namedIn, pressSquares, speakSquares, tableSquares, tileSquares, together } from "./squares";
+import { barren, countGround, drawGround, factsGround, lineList, ownGround, pressGround, speakGround, spotted, tableGround, tileGround, wrongGround, type Spots } from "./ground";
+import { countSquares, darkOnes, drawSquares, factsSquares, groupsOf, known, lead, lowEnd, ownSquares, named as namedIn, pressSquares, speakSquares, tableSquares, the, tileSquares, together } from "./squares";
 import type { Fault, Form, Made, Material, Offer, Table, Told } from "./types";
 
 /**
@@ -92,7 +92,7 @@ function squareOffers(t: Table, m: Material): Offer[] {
     if (h.at.size >= 1.5 * new Set(h.at.values()).size) out.push({ ...base, parts: { name: h.col.name }, set: { map: "squares", rows: true }, says: `how many rows there are for each ${h.set.one}, ${where}` }); return out; }
   for (const q of values(t, h).slice(0, 3)) out.push(offer(q)); return out;
   function offer(q: Value, more: Record<string, string> = {}): Offer {
-    const k = q.n ? perWhat(t, h!, q, m.wrote ?? m.text) : 0, sort = sorts(t, h!), year = q.v && YEAR.test(q.v.name.trim()) ? q.v.name.trim() : "", what = year ? "the numbers" : low(((q.n ?? q.v)!.say ?? (q.n ?? q.v)!.name).split(/\s+/).slice(0, 5).join(" "));
+    const k = q.n ? perWhat(t, h!, q, m.wrote ?? m.text) : 0, sort = sorts(t, h!), year = q.v && YEAR.test(q.v.name.trim()) ? q.v.name.trim() : "", what = year ? "the numbers" : low(((q.n ?? q.v)!.say ?? (q.n ?? q.v)!.name).replace(/^((?:\S+\s+){4}(?:(?:per|for|of|in|by|a|the|each|every|from|to)\s+)*\S+)(?:\s.*)?$/i, "$1"));
     return { ...base, parts: { name: h!.col.name, ...(q.n ? { n: q.n.name, people: q.people!.name } : { v: q.v!.name }), ...(sort ? { group: sort.name } : {}) }, set: { map: "squares", ...(k ? { per: k } : {}), ...(year ? { in: year } : {}), ...more }, says: `${what}${k ? ` for every ${k === 1 ? "person" : `${number(k)} people`}` : ""}, ${where}${more.when || year ? ` in ${more.when || year}` : ""}` };
   }
 }
@@ -112,7 +112,7 @@ function squaresFrom(o: Offer, told: Told, m: Material, t: Table): Made {
 }
 /** The places the write-up says it left out, each with what it says of them next: "I left the City of London out of the comparison. It has 14 fountains and 8,600 residents, so its rate tells you nothing." */
 function setAside(Q: readonly Place[], text: string): Map<Place, string> {
-  const S = squash(text).split(/(?<=[.!?])\s+/), out = new Map<Place, string>(); S.forEach((s, j) => { if (!/\b(?:left|leave|leaves|leaving|leav\w*|took|taken|dropped)\b[^.]*\bout\b|\b(?:exclud\w+|omitted|omits?|not included?|did(?:n't| not) include|removed)\b/i.test(s)) return; for (const p of Q) if ([p.name, ...p.also].some((a) => a.length > 4 && new RegExp(`(?<![\\p{L}])${esc(a)}(?![\\p{L}])`, "iu").test(s)) && !Q.some((o) => o !== p && o.name.length > p.name.length && o.name.includes(p.name) && s.includes(o.name))) out.set(p, /^(?:It|Its|There|They|Their|With|That|This)\b/.test(S[j + 1] ?? "") ? S[j + 1]! : s); }); return out.size <= Math.max(2, Q.length / 8) ? out : new Map();
+  const S = squash(text).split(/(?<=[.!?])\s+/), out = new Map<Place, string>(); S.forEach((s, j) => { if (!/\b(?:left|leave|leaves|leaving|leav\w*|took|taken|dropped)\b[^.]*\bout\b|\b(?:exclud\w+|omitted|omits?|not included?|did(?:n't| not) include|removed)\b/i.test(s)) return; for (const p of Q) if ([p.name, ...p.also].some((a) => a.length > 4 && new RegExp(`(?<![\\p{L}])${esc(a)}(?![\\p{L}])`, "iu").test(s)) && !Q.some((o) => o !== p && o.name.length > p.name.length && o.name.includes(p.name) && s.includes(o.name))) out.set(p, /^Its?\b/.test(S[j + 1] ?? "") ? S[j + 1]!.replace(/^It(s?)\b/, (_, own: string) => `${cap(the(p.name))}${own && "'s"}`) : s); }); return out.size <= Math.max(2, Q.length / 8) ? out : new Map();
 }
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -127,6 +127,8 @@ function wrong(g: Graph, title: string): Fault[] {
 }
 
 const scaled = (g: Graph) => g.r.set?.map === "ground";
+/** Every number emptied by hand: there is no map to speak of until one comes back. */
+const bare = (g: Graph) => (scaled(g) ? barren(g) : !known(g).length), BARE = "No place has a number yet";
 export const places: Form = {
   id: "places",
   offers,
@@ -141,6 +143,6 @@ export const places: Form = {
     }
     return null;
   },
-  facts: (g) => (scaled(g) ? factsGround : factsSquares)(g), draw: (s, g) => (scaled(g) ? drawGround : drawSquares)(s, places, g), tile: (s, g) => (scaled(g) ? tileGround : tileSquares)(s, places, g), count: (g, brief) => (scaled(g) ? countGround : countSquares)(g, brief),
-  speak: (g) => (scaled(g) ? speakGround : speakSquares)(g), table: (g) => (scaled(g) ? tableGround : tableSquares)(g), press: (g, k) => (scaled(g) ? pressGround : pressSquares)(g, k), own: (g) => (scaled(g) ? ownGround : ownSquares)(g), means: (g, a) => (scaled(g) ? wrongGround : wrong)(g, a.title ?? titleOf(g)),
+  facts: (g) => (bare(g) ? [] : (scaled(g) ? factsGround : factsSquares)(g)), draw: (s, g) => (scaled(g) ? drawGround : drawSquares)(s, places, g), tile: (s, g) => (scaled(g) ? tileGround : tileSquares)(s, places, g), count: (g, brief) => (scaled(g) ? countGround : countSquares)(g, brief),
+  speak: (g) => (bare(g) ? `${BARE}.` : (scaled(g) ? speakGround : speakSquares)(g)), table: (g) => (bare(g) ? { heads: [cap(String(g.r.names.row ?? "place")), "Number"], rows: Array.from({ length: g.n }, (_, i) => [word(g, "name", i) || String(i + 1), "No figure"]) } : (scaled(g) ? tableGround : tableSquares)(g)), press: (g, k) => (scaled(g) ? pressGround : pressSquares)(g, k), own: (g) => (bare(g) ? BARE : (scaled(g) ? ownGround : ownSquares)(g)), means: (g, a) => (scaled(g) ? wrongGround : wrong)(g, a.title ?? titleOf(g)),
 };

@@ -150,7 +150,7 @@ export function tileSquares(s: Scene, form: Form, g: Graph): void {
   answers(s, form, g, paint(s, g, { x: (s.w - w) / 2, y: (H - h) / 2, cw, ch: cell, gap }, true), [...darkOnes(g)]);
 }
 /** "The City of London" in a sentence. */
-const the = (n: string) => (/^(?:City of London|District of|Isles? of (?!Anglesey)|Vale of|United |Netherlands|Philippines|Bahamas|Maldives|Gambia|Marshall|Solomon|Comoros|Seychelles|Scottish Borders|Western Isles|(?:Central African|Czech|Dominican) Republic|North |South |East |West |Vatican)/.test(n) && !/^(?:North|South|East|West) (?!East$|West$|Midlands$)/.test(n) ? `the ${n}` : n);
+export const the = (n: string) => (/^(?:City of London|District of|Isles? of (?!Anglesey)|Vale of|United |Netherlands|Philippines|Bahamas|Maldives|Gambia|Marshall|Solomon|Comoros|Seychelles|Scottish Borders|Western Isles|(?:Central African|Czech|Dominican) Republic|North |South |East |West |Vatican)/.test(n) && !/^(?:North|South|East|West) (?!East$|West$|Midlands$)/.test(n) ? `the ${n}` : n);
 /** What the map leaves out, said in view. */
 export function gaps(g: Graph): string[] {
   const Q = squares(g), out = Q.filter((q) => q.gone === "left out").map((q) => q.name), none = Q.filter((q) => q.gone === "no figure").map((q) => q.name), many = String(g.r.names.rows ?? "places");
