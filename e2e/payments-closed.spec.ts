@@ -24,7 +24,7 @@ import {
   reviewCountsAsTrying,
 } from "./payments-closed";
 import { fullFixture } from "./fixtures/portfolio-pages";
-import { freshName, openDoc, READY, seeAsVisitor, waitReady } from "./page-editor";
+import { field, freshName, openDoc, READY, seeAsVisitor, waitReady } from "./page-editor";
 import { call, fresh, openEditor, READY as PORTFOLIO_READY, setKind, waitReady as waitPortfolioEditor } from "./portfolio-editor";
 
 /*
@@ -206,10 +206,18 @@ test.describe("the exhbt editor", () => {
     await page.getByRole("button", { name: "Review and publish" }).click();
     await page.locator('dialog[data-sheet="publish"]').getByLabel("This is my work, and the numbers are true").check();
     await page.keyboard.press("Escape");
+    // A page that holds no number yet is confirmed as the work it is, and never as "every number".
+    await expect(confirmedLine).toHaveText("Confirmed by you");
+    const visitor = page.locator(`${READY} section[aria-label="Preview"] article`);
+    await seeAsVisitor(page, true);
+    await expect(visitor.locator("[data-checks] li").first()).toHaveText("Confirmed");
+    await seeAsVisitor(page, false);
+
+    await field(page, "title").click();
+    await page.keyboard.type("Queues fell by 18%");
     await expect(confirmedLine).toHaveText("You confirmed every number");
 
     await seeAsVisitor(page, true);
-    const visitor = page.locator(`${READY} section[aria-label="Preview"] article`);
     await expect(visitor.locator("[data-checks] li").first()).toHaveText("Every number confirmed");
     await expect(visitor.locator(".xp-name")).toHaveCount(0);
     await expect(visitor).not.toContainText(/Confirmed by|\S+ confirmed every number/);

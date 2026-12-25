@@ -19,7 +19,8 @@ import { lookFonts } from "./fixtures/look-fonts";
 const used = (css: string) => [...new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]!))];
 /** Names a stylesheet sets for itself, or that the chart puts on its own elements. */
 const own = (css: string) => new Set([...css.matchAll(/(--[\w-]+):/g)].map((m) => m[1]!));
-const COUNTS = ["--len", "--nx", "--ny", "--side", "--zero", ...ROOMS.flatMap(({ id }) => ["il", "ir", "fh", "mw", "y"].map((v) => `--${v}-${id}`))];
+// Counts and places, and never a colour: the small chart on a Medium tile says how far in its bars stand on each side (--l, --r) and where zero is (--at).
+const COUNTS = ["--len", "--nx", "--ny", "--side", "--zero", "--l", "--r", "--at", ...ROOMS.flatMap(({ id }) => ["il", "ir", "fh", "mw", "y"].map((v) => `--${v}-${id}`))];
 
 test("only a new theme brings a stylesheet, and every rule in it is under that theme's own wrapper", () => {
   for (const t of PORTFOLIO_THEMES) if (!t.parts) expect(projectSheet(t), t.id).toBeNull();
