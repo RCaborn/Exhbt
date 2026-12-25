@@ -332,7 +332,7 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
 }
 
 /** The row's own padding at its first look (css/refresh.css), in pixels. */
-const EDGE = 4;
+const EDGE = 8;
 /** How wide each look is for a third of the next to show at the row's edge, or null where they all fit, or where enough of one is cut off already. */
 function cutAcross(room: number, many: number, rem: number): number | null {
   const wide = 4 * rem;

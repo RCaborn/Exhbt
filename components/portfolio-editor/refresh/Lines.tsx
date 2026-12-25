@@ -42,7 +42,7 @@ export function RefreshLines(): ReactNode {
           description={R.see(looks.length)}
           startContent={<Pictured look={frontFirst(looks)[0]!} />}
           endContent={opening && <Spinner size="sm" />}
-          onClick={show}
+          onClick={(e) => show(e.currentTarget as HTMLElement)}
         />
       )}
     </List>

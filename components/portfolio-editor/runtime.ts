@@ -101,8 +101,11 @@ export type SaveView = {
   stale: boolean;
 };
 
-/** The page as the server has it, by its own answers. `kept`: what it kept as it was, when something in the state could not be stored. */
-export type Stored = { state: BuilderState; kept?: string };
+/**
+ * The page as the server has it, by its own answers. `kept`: what it kept as it was, when something in the state could not
+ * be stored. `lost`: a save has gone since and its answer never came, so nobody here can say what it has.
+ */
+export type Stored = { state: BuilderState; kept?: string; lost?: boolean };
 
 /** A line's two halves as they are being typed, and the stored line they made (fields/TextField.tsx). */
 export type LineDraft = { label: string; year: string; line: string };

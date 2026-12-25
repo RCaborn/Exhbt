@@ -4,6 +4,11 @@
     padding-bottom: var(--spacing-2);
     border-bottom: 1px solid var(--color-border);
   }
+  /* What is chosen has a line of its own over it. */
+  .pe-refresh-lines:has(+ .pe-theme-chosen) {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
   .pe-refresh-lines b {
     font-weight: var(--font-weight-semibold);
   }
@@ -82,6 +87,9 @@
     padding: var(--spacing-3) 0;
     cursor: pointer;
     font-weight: var(--font-weight-semibold);
+  }
+  .pe-earlier > .pe-look-lead {
+    margin-bottom: var(--spacing-3);
   }
   .pe-earlier summary:focus-visible {
     outline: 3px solid var(--color-jade);

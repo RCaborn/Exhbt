@@ -10,6 +10,7 @@ import { fontFamily } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { FONTS, PORTFOLIO_THEMES, themeAmong, variantsOf, type LookId, type PortfolioTheme } from "@/lib/portfolio-themes";
+import { byName } from "@/lib/refresh-back";
 import { onUnlisted } from "@/app/(app)/portfolio/steps";
 import { useShownLook } from "../home";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
@@ -54,7 +55,7 @@ export function useWear(): (t: PortfolioTheme) => void {
   const data = usePortfolioData();
   return (t) => {
     // Any tiles it hangs are one step for Undo with the look.
-    api.change((s) => wear(s, t, data), unlisted ? undefined : lookStep(t));
+    api.change((s) => byName(s, wear(s, t, data)), unlisted ? undefined : lookStep(t));
     api.previewLook(null);
   };
 }

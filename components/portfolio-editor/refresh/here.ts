@@ -24,3 +24,5 @@ export function hereOf(rt: Runtime): Atom<Here> {
 
 /** Marks the entry the open view has in the browser's history. With one of its own, Back closes the view and leaves the page where it is. */
 export const TRYING = "exhbtTrying";
+/** Whether the browser is on that entry. */
+export const onTrying = (): boolean => Boolean((history.state as Record<string, unknown> | null)?.[TRYING]);

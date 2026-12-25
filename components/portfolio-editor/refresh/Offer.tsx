@@ -1,11 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAtom } from "@/components/exhbt-editor/atom";
 import { usePortfolioData, usePortfolioState, usePortfolioUi, useRuntime } from "../runtime";
 import { landFocus, useAnswers } from "./answers";
 import { hereOf } from "./here";
-import { OfferDrawn } from "./offer-lazy";
+import { OfferDrawn, takePress } from "./offer-lazy";
+import type { Does } from "./OfferView";
 import { useShowLooks } from "./open";
 
 /**
@@ -25,5 +26,19 @@ export function Offer(): ReactNode {
     answers.later();
     landFocus();
   };
-  return data.refresh && <OfferDrawn data={data} page={page} around={{ unsaved, trying, job, answered }} on={{ show, later, opening }} />;
+  // Pressed while the card was still a picture (./offer-lazy.tsx): its button waits from the first, and does it once the editor has settled round it.
+  const [early, setEarly] = useState<{ does: Does; button: HTMLElement } | null>(null);
+  const here = useCallback((buttons: HTMLElement | null) => {
+    const does = buttons && takePress();
+    if (does) setEarly({ does, button: buttons.querySelector("button")! });
+  }, []);
+  useEffect(() => {
+    if (!early) return;
+    setEarly(null);
+    if (early.does === "show") show(early.button);
+    else later();
+    // Once for each press.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [early]);
+  return data.refresh && <OfferDrawn data={data} page={page} around={{ unsaved, trying, job, answered }} on={{ show: (e) => show(e.currentTarget as HTMLElement), later, opening: opening || early?.does === "show" }} here={here} />;
 }

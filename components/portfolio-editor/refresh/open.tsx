@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import { again } from "@/components/exhbt-editor/again";
-import { usePortfolioData, useRuntime } from "../runtime";
+import { looksFor } from "@/lib/updates";
+import { usePortfolioData, useRuntime, type Runtime } from "../runtime";
 import { unsay, useAnswers } from "./answers";
-import { hereOf, TRYING } from "./here";
+import { hereOf, onTrying, TRYING } from "./here";
 
 /*
  * The view a new look is tried on in (./Compare.tsx), fetched when somebody asks for it and not before, so nobody's editor
@@ -20,13 +21,31 @@ async function fetchView(data: PortfolioData): Promise<ReactNode> {
   return <Compare draw={tiles?.drawTile} />;
 }
 
-/** Whether the view's entry is the one the browser is on. The mark can't say: Next writes over it when it reads the page again. */
+/** Whether the view is open on its entry, so that closing it takes the browser back off that. */
 let entered = false;
 
-function enterHistory(): void {
-  history.pushState({ ...history.state, [TRYING]: true }, "", location.href);
+/** The browser is on the view's entry, and the view is about to open. */
+function enter(): void {
   entered = true;
   addEventListener("popstate", () => (entered = false), { once: true });
+}
+
+/** Gives the view an entry, unless the browser is on one already. */
+function enterHistory(): void {
+  keepMark();
+  if (!onTrying()) history.pushState({ ...history.state, [TRYING]: true }, "", location.href);
+  enter();
+}
+
+let keeping = false;
+/** Next writes its own state over an entry when a save is answered. The view's keeps its mark, or a reload and the browser's Forward wouldn't know it. */
+function keepMark(): void {
+  if (keeping) return;
+  keeping = true;
+  const write = history.replaceState;
+  history.replaceState = function (state, ...rest) {
+    write.call(history, onTrying() ? { ...state, [TRYING]: true } : state, ...rest);
+  };
 }
 
 /** Takes the view's entry back out, unless Back already has. Done when the browser has gone back. */
@@ -44,8 +63,23 @@ export function leaveHistory(): Promise<void> {
   });
 }
 
+/** Opens the view for the browser's Forward, which has come to its entry again. False: there is nothing to try on, or it can't be fetched. */
+export async function reopen(rt: Runtime, data: PortfolioData): Promise<boolean> {
+  const { newThemes, locks } = data.builder;
+  const { themeId } = rt.state.get().arrangement;
+  if (!looksFor(newThemes, locks).some((t) => t.id !== themeId)) return false;
+  const view = await fetchView(data);
+  // They have gone on again while it was on its way.
+  if (!onTrying() || rt.ui.get().sheet === "refresh") return true;
+  unsay();
+  enterHistory();
+  hereOf(rt).set((h) => ({ ...h, view }));
+  rt.api.open("refresh");
+  return true;
+}
+
 /** For the two ways in, the offer's "Show me" and the Look menu's line: `show` opens the view (`TryLooks`, ./editor.tsx, draws it), and `opening` while its code is on its way. */
-export function useShowLooks(): { show(e: MouseEvent): void; opening: boolean } {
+export function useShowLooks(): { show(pressed: HTMLElement): void; opening: boolean } {
   const rt = useRuntime();
   const data = usePortfolioData();
   const { failed } = useAnswers();
@@ -69,5 +103,5 @@ export function useShowLooks(): { show(e: MouseEvent): void; opening: boolean } 
     hereOf(rt).set((h) => ({ ...h, view }));
     rt.api.open("refresh", pressed);
   };
-  return { show: (e) => void show(e.currentTarget as HTMLElement), opening };
+  return { show: (pressed) => void show(pressed), opening };
 }

@@ -5,6 +5,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import { Button } from "@/components/ui/Button";
 import { stableJson } from "@/lib/json";
+import { putBackOn } from "@/lib/portfolio-changes";
 import { CustomiseSchema } from "@/lib/portfolio-customise";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
 import { sameAsStored } from "./jobs/drafts";
@@ -108,7 +109,9 @@ function KeptOffer(): ReactNode {
   useLayoutEffect(() => {
     const found = readUnsaved(owner);
     const foundJobs = readUnsavedJobs(owner);
-    const state = found && !serverHas(found.state, initial) ? found.state : null;
+    // The look, the star and the order go back only where that window had changed them: another may have changed them since.
+    const theirs = found && putBackOn(initial, found.state, found.changed);
+    const state = theirs && !serverHas(theirs, initial) ? theirs : null;
     // The server has it after all: nothing to offer, now or later.
     if (found && !state) dropUnsaved(owner);
     const stored = new Map(data.jobPages.links.map((l) => [l.id, { picks: l.picks, intro: l.intro }]));

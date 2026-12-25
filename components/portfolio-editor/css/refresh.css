@@ -193,8 +193,9 @@
     justify-content: safe center;
     gap: 0.625rem;
     min-width: 0;
-    margin: 0 calc(-1 * var(--spacing-1));
-    padding: var(--spacing-1);
+    /* Room for the keyboard's ring, which is 8px round a swatch, inside what this cuts off. */
+    margin: calc(-1 * var(--spacing-1)) calc(-1 * var(--spacing-2));
+    padding: var(--spacing-2);
     border: 0;
     overflow: auto hidden;
     overscroll-behavior-x: contain;
@@ -262,8 +263,8 @@
     }
     .pe-try-does {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      max-width: 17rem;
+      /* Wide enough for any look's name, so nothing moves under the pointer when another is picked. */
+      grid-template-columns: repeat(2, 8rem);
     }
   }
   @media (width >= 34rem) and (height < 30rem) {
