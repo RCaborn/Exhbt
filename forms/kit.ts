@@ -1,4 +1,5 @@
 import { byHalves, hadIt } from "./halves";
+import { toldApart } from "./told-apart";
 import { sameWord, wordsOf } from "../alike";
 import { cap, fitRows, short } from "../draw/kit";
 import type { Box } from "../draw/place";
@@ -388,6 +389,8 @@ function setIn(names: readonly string[], title: string, strong: readonly string[
  * well, and "Not enough supervisor time was the commonest placement theme" isn't about the row "Placement not ready".
  */
 export function namesIn(names: readonly string[], title: string): string[] {
+  const apart = toldApart(names, title);
+  if (apart) return apart;
   const T = content(title),
     same = (a: ReturnType<typeof content>[number], b: ReturnType<typeof content>[number]) =>
       a.w === b.w || (a.w.length > 3 && b.w.length > 3 && sameWord(b, a) >= 0.8),
@@ -397,8 +400,14 @@ export function namesIn(names: readonly string[], title: string): string[] {
       return said.length ? said : all;
     }),
     used = new Set<number>(),
-    full = new Set<number>();
+    full = new Set<number>(),
+    /* "Trial A" is a trial and its letter: "seven trials", or "a little in seven trials", is about none of them by itself. */
+    coded = (k: number) => {
+      const code = /\s([A-Za-z])$/.exec(names[k]!.trim())?.[1];
+      return !!code && !new RegExp(`(?<![\\w'])${code}(?![\\w'])`).test(title.replace(/^\s*A\s|(?<=\s)a(?=\s)/g, " "));
+    };
   for (const k of names.map((_, k) => k).sort((a, b) => W[b]!.length - W[a]!.length)) {
+    if (names.length > 1 && coded(k)) continue;
     const at = W[k]!.map((w) => T.findIndex((x, i) => !used.has(i) && same(w, x)));
     if (
       !at.length ||
@@ -414,6 +423,7 @@ export function namesIn(names: readonly string[], title: string): string[] {
   }
   const part = names.map((_, k) =>
       !full.has(k) &&
+      !(names.length > 1 && coded(k) && content(names[k]!).length < 2) &&
       W[k]!.filter((w) => !W.some((o, j) => j !== k && o.some((x) => x.w === w.w))).some((w) =>
         T.some((x, i) => !(full.size && used.has(i)) && same(w, x)),
       )

@@ -561,9 +561,9 @@ export type Dir = {
   /** "Got quieter": it changed, and it can still be quieter than another. */ got?: boolean;
 };
 const UP =
-  /\b(?:rose|risen|ris(?:es?|ing)|increas(?:ed?|es|ing)|grew|grows?|grown|growing|gain(?:ed|s|ing)?|climb(?:ed|s|ing)?|jumped|jumps|rais(?:ed?|es|ing)|boost(?:ed|s|ing)?|lift(?:ed|s|ing)|soar(?:ed|s)|recover(?:ed|s)|rallied|bounced back|swelled|doubl(?:ed|es)|trebl(?:ed|es)|tripl(?:ed|es)|quadrupled)\b/gi;
+  /\b(?:lengthen(?:ed|s|ing)|rose|risen|ris(?:es?|ing)|increas(?:ed?|es|ing)|grew|grows?|grown|growing|gain(?:ed|s|ing)?|climb(?:ed|s|ing)?|jumped|jumps|rais(?:ed?|es|ing)|boost(?:ed|s|ing)?|lift(?:ed|s|ing)|soar(?:ed|s)|recover(?:ed|s)|rallied|bounced back|swelled|doubl(?:ed|es)|trebl(?:ed|es)|tripl(?:ed|es)|quadrupled)\b/gi;
 const DOWN =
-  /\b(?:fell|fall(?:s|en|ing)?|decreas(?:ed?|es|ing)|dropp(?:ed|ing)|drops?|cut(?:s|ting)?|lower(?:ed|s|ing)|reduc(?:ed?|es|ing)|shr[aiu]nks?|shrinking|declin(?:ed?|es|ing)|lost|los(?:es?|ing)|slipp(?:ed|ing)|slips?|sank|sunk|dipp(?:ed|ing)|dips|slid|tumbled|plunged|crashed|collapsed|halv(?:ed|es)|dwindled|eased)\b/gi;
+  /\b(?:shorten(?:ed|s|ing)|fell|fall(?:s|en|ing)?|decreas(?:ed?|es|ing)|dropp(?:ed|ing)|drops?|cut(?:s|ting)?|lower(?:ed|s|ing)|reduc(?:ed?|es|ing)|shr[aiu]nks?|shrinking|declin(?:ed?|es|ing)|lost|los(?:es?|ing)|slipp(?:ed|ing)|slips?|sank|sunk|dipp(?:ed|ing)|dips|slid|tumbled|plunged|crashed|collapsed|halv(?:ed|es)|dwindled|eased)\b/gi;
 const TURN: Partial<Record<Sort, [RegExp | null, RegExp | null]>> = {
   heat: [/\b(?:cooled|cools|cooling|chilled|cool(?= (?:more|less|down|off|faster|slower)\b))\b/gi, /\b(?:warmed|warms|warming|heated|heats)\b/gi],
   time: [/\b(?:sped up|speeds? up|speeded up|quicken(?:ed|s))\b/gi, /\bslow(?:ed|s)\b/gi],

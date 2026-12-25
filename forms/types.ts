@@ -49,6 +49,8 @@ export interface Form {
   own(g: Graph): string;
   /** What is wrong with this picture under this title, for the last door: [] when nothing is. Only what code can be sure of. */
   means(g: Graph, a: Around): Fault[];
+  /** Whether the picture settles by itself that the title's gap is no chance: true where the range it speaks of leaves "no difference" out, false where that range takes it in, null where it can't tell. */
+  sure?(g: Graph): boolean | null;
 }
 
 /** One thing a table could be drawn as. */

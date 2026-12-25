@@ -78,7 +78,7 @@ const keysIn = (g: Graph): string[] => g.r.facts.filter((f) => f.key && g.r.titl
  * The statement a title speaks of. Statements on one form share most of their words, "lessons" in every other one, and a title has those too with the word for who
  * was asked: a word counts for more the fewer statements have it, and who was asked counts for nothing. Where no statement is ahead of the rest it is the first that is named.
  */
-function nearest(names: string[], title: string, who: string): number {
+function scored(names: string[], title: string, who: string): { score: number[]; clear: boolean } {
   const mine = wordsOf(title).filter((w) => !w.small && w.w.length > 2 && !wordsOf(who).some((q) => sameWord(q, w) >= 0.75)),
     W = names.map((n) => wordsOf(n).filter((w) => !w.small)),
     same = (a: (typeof mine)[number], b: (typeof mine)[number]) => a.w === b.w || sameWord(a, b) >= 0.8,
@@ -86,7 +86,11 @@ function nearest(names: string[], title: string, who: string): number {
     score = W.map((l) => mine.reduce((n, w, i) => n + (of[i]! && l.some((q) => same(q, w)) ? 1 / of[i]! ** 2 : 0), 0)),
     top = Math.max(...score),
     lead = [...score].sort((a, b) => b - a)[1] ?? 0;
-  return top > 0 && top >= lead * 1.4 ? score.indexOf(top) : (said(names, title)[0]?.k ?? -1);
+  return { score, clear: top > 0 && top >= lead * 1.4 };
+}
+function nearest(names: string[], title: string, who: string): number {
+  const { score, clear } = scored(names, title, who);
+  return clear ? score.indexOf(Math.max(...score)) : (said(names, title)[0]?.k ?? -1);
 }
 /** The statement the title is about, and the side of the line it speaks of: the side its number is on, or else the larger. */
 function focusOf(g: Graph, R: readonly Row[] = rowsOf(g)): { row: number; side: "left" | "right" } | null {
@@ -476,6 +480,35 @@ function own(g: Graph): string {
       ? `${pc(r.right)} were satisfied with \u201c${n}\u201d`
       : `${pc(r.right)} answered ${agreed} to \u201c${n}\u201d`;
 }
+/** What stands before the turn in "Most backed it, but only 27% could do it": a word that opens a title counts for that half alone. */
+const firstHalf = (title: string): string =>
+  title.split(/\s*[;:]\s+|,?\s+(?:but|while|whereas|although|though|yet)\s+|,\s+(?:and\s+)?(?=(?:only|few|just|\d))/i)[0]!;
+/**
+ * The statements that "Most ..." or "Few ..." may be about: the one whose number stands in that half, or the one its words name ahead of the rest. Where neither
+ * says which, every statement that shares a word with it, or all of them: a title is refused only when none of those bears it out.
+ */
+function meant(g: Graph, R: readonly Row[], title: string): Row[] {
+  const half = firstHalf(title),
+    whole = half.length >= title.length - 1,
+    ids = new Set(
+      g.r.facts
+        .filter((f) => f.key && firstHalf(g.r.title).includes(`{${f.id}}`))
+        .map((f) => /^(?:left|right|top|foot|some|none):(.*)$/.exec(f.key!)?.[1]),
+    ),
+    numbered = R.filter((r) => ids.has(r.name));
+  if (numbered.length) return numbered;
+  if (whole) {
+    const F = focusOf(g, R);
+    return F ? [R[F.row]!] : [...R];
+  }
+  const { score, clear } = scored(
+      R.map((r) => r.name),
+      half,
+      folk(g),
+    ),
+    some = R.filter((_, k) => (clear ? score[k] === Math.max(...score) : score[k]! > 0));
+  return some.length ? some : [...R];
+}
 function means(g: Graph, title: string): Fault[] {
   const R = rowsOf(g),
     F = focusOf(g, R),
@@ -489,13 +522,13 @@ function means(g: Graph, title: string): Fault[] {
     counts = title.replace(/\b(?:at (?:most|least)|the most|most (?:agreed|popular|satisf\w+|often|likely))\b/gi, "");
   if (
     /^(?:most|nearly (?:all|every\w*)|almost (?:all|every\w*)|more than half|the majority|(?:nearly |almost )?every(?:body|one))\b/i.test(counts) &&
-    (against1(title, r.name) ? r.left : r.right) <= 50
+    !meant(g, R, title).some((x) => (against1(firstHalf(title), x.name) ? x.left : x.right) > 50)
   )
     return lie("the title says most, and that side of the line is no more than half");
   const FEW = /^(?:hardly any\w*|(?:very )?few|almost no\w*|nobody|no ?one|none)\b/i,
     few = FEW.exec(title),
-    rest = title.replace(FEW, "");
-  if (few && (against1(rest, r.name) ? r.left : r.right) >= (/^(?:no|none)/i.test(few[0]!) ? 3 : 40))
+    rest = firstHalf(title).replace(FEW, "");
+  if (few && !meant(g, R, title).some((x) => (against1(rest, x.name) ? x.left : x.right) < (/^(?:no|none)/i.test(few[0]!) ? 3 : 40)))
     return lie("the title says few, and that side of the line is not few");
   if (
     /\b(?:lowest|least|worst|weakest|poorest)\b/i.test(title) &&

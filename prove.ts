@@ -1,3 +1,4 @@
+import { movedMost } from "./most-moved";
 import { wordsOf, type Word } from "./alike";
 import { denied, eachBorne, type On } from "./denies";
 import { along, onIt, reckoner, SETTING } from "./elsewhere";
@@ -21,8 +22,8 @@ type Axis = [name: string, less: string, more: string];
 const AXES: Axis[] = [
   [
     "level",
-    "fell fall falls fallen falling decreased decrease decreases dropped drop drops declined decline declines lost lose loses losing shrank shrinks shrunk down cut cuts lowered lowers lower lowest reduced reduces reduce less least fewer fewest smaller smallest under below slipped slips dipped short missed misses miss halved halves",
-    "rose rise rises risen rising increased increase increases grew grow grows grown gained gain gains climbed climbs jumped jumps up lifted lifts raised raises raise boosted boosts higher highest more most larger largest bigger biggest greater greatest above over passed passes exceeded exceeds doubled doubles added add adds reached reaches topped hit",
+    "shortened shortens shorten fell fall falls fallen falling decreased decrease decreases dropped drop drops declined decline declines lost lose loses losing shrank shrinks shrunk down cut cuts lowered lowers lower lowest reduced reduces reduce less least fewer fewest smaller smallest under below slipped slips dipped short missed misses miss halved halves",
+    "lengthened lengthens lengthen rose rise rises risen rising increased increase increases grew grow grows grown gained gain gains climbed climbs jumped jumps up lifted lifts raised raises raise boosted boosts higher highest more most larger largest bigger biggest greater greatest above over passed passes exceeded exceeds doubled doubles added add adds reached reaches topped hit",
   ],
   [
     "pace",
@@ -64,7 +65,7 @@ for (const [name, less, more] of AXES)
   ] as const)
     for (const w of l.split(" ")) SIDE.set(w, [...(SIDE.get(w) ?? []), [name, way]]);
 /** The word that says the opposite, in the same form. */
-const PAIRS = `rose fell|rise fall|rises falls|risen fallen|rising falling|increased decreased|increase decrease|increases decreases|grew shrank|grow shrink|grows shrinks|gained lost|gain lose|gains loses|climbed dropped|climbs drops|jumped dropped|up down|lifted lowered|lifts lowers|raised lowered|raises lowers|raise lower|boosted cut|boosts cuts|added took|more less|more fewer|most least|most fewest|higher lower|highest lowest|bigger smaller|biggest smallest|larger smaller|largest smallest|greater smaller|greatest smallest|above below|over under|passed missed|passes misses|reached missed|reaches misses|exceeded missed|doubled halved|doubles halves|faster slower|fastest slowest|quicker slower|quickest slowest|quickly slowly|fast slow|quick slow|sped slowed|hotter cooler|hottest coolest|warmer colder|warmest coldest|warmed cooled|warms cools|hot cold|warm cold|harder softer|hardest softest|firmer softer|firmest softest|stiffer softer|stronger weaker|strongest weakest|strengthened weakened|longer shorter|longest shortest|wider narrower|widest narrowest|taller shorter|tallest shortest|deeper shallower|deepest shallowest|better worse|best worst|improved worsened|improves worsens|worked failed|works fails|earlier later|earliest latest|sooner later|before after|first last|ahead behind|overtook trailed|brighter dimmer|brightest dimmest|brightened faded|brightens fades|denser thinner|densest thinnest|thicker thinner|thickest thinnest|louder quieter|loudest quietest|happier sadder|happiest saddest|nearer further|nearest furthest|closer further|closest furthest|older younger|oldest youngest|heavier lighter|heaviest lightest|rounder flatter|roundest flattest|smoother rougher|wetter drier|wettest driest|beat trailed|beats trails|won lost|wins loses|commonest rarest|commoner rarer|declined rose|declines rises|slipped rose|dipped rose|reduced raised|reduces raises|cut raised|cuts raises|dropped rose|drops rises|drop rise|slowed quickened|slows quickens|overtook trailed`;
+const PAIRS = `rose fell|rise fall|rises falls|risen fallen|rising falling|increased decreased|increase decrease|increases decreases|grew shrank|grow shrink|grows shrinks|gained lost|gain lose|gains loses|climbed dropped|climbs drops|jumped dropped|up down|lifted lowered|lifts lowers|raised lowered|raises lowers|raise lower|lengthened shortened|lengthens shortens|lengthen shorten|boosted cut|boosts cuts|added took|more less|more fewer|most least|most fewest|higher lower|highest lowest|bigger smaller|biggest smallest|larger smaller|largest smallest|greater smaller|greatest smallest|above below|over under|passed missed|passes misses|reached missed|reaches misses|exceeded missed|doubled halved|doubles halves|faster slower|fastest slowest|quicker slower|quickest slowest|quickly slowly|fast slow|quick slow|sped slowed|hotter cooler|hottest coolest|warmer colder|warmest coldest|warmed cooled|warms cools|hot cold|warm cold|harder softer|hardest softest|firmer softer|firmest softest|stiffer softer|stronger weaker|strongest weakest|strengthened weakened|longer shorter|longest shortest|wider narrower|widest narrowest|taller shorter|tallest shortest|deeper shallower|deepest shallowest|better worse|best worst|improved worsened|improves worsens|worked failed|works fails|earlier later|earliest latest|sooner later|before after|first last|ahead behind|overtook trailed|brighter dimmer|brightest dimmest|brightened faded|brightens fades|denser thinner|densest thinnest|thicker thinner|thickest thinnest|louder quieter|loudest quietest|happier sadder|happiest saddest|nearer further|nearest furthest|closer further|closest furthest|older younger|oldest youngest|heavier lighter|heaviest lightest|rounder flatter|roundest flattest|smoother rougher|wetter drier|wettest driest|beat trailed|beats trails|won lost|wins loses|commonest rarest|commoner rarer|declined rose|declines rises|slipped rose|dipped rose|reduced raised|reduces raises|cut raised|cuts raises|dropped rose|drops rises|drop rise|slowed quickened|slows quickens|overtook trailed`;
 const OPPOSITE = new Map<string, string[]>();
 for (const p of PAIRS.split("|")) {
   const [a, b] = p.split(" ") as [string, string];
@@ -353,6 +354,22 @@ function goodSide(p: Copied, f: Field, paper?: Paper): 1 | -1 | 0 {
   return up && !down ? 1 : down && !up ? -1 : f.good || (/\blimit\b/i.test(l.name) ? -1 : 0);
 }
 /** Every place a clause's words about the limit are said of, on the side they say: true, false, or null when there is no saying. */
+const CROSSES =
+  /\b(?:fell|falls?|dropp?(?:ed|s)?|dipp?(?:ed|s)?|sank|sinks?|slid|slipped|went|goes|came|comes|rose|rises?|climb(?:ed|s)|grew|jump(?:ed|s)|got|passes|passed|crossed)\s*(?:to\s+)?(?:just\s+|well\s+|back\s+)?$/i;
+/** Whether a run goes over a limit and stays there, at the place the title gives where it gives one along the steps. */
+function crosses(p: Copied, v: number[], ok: (x: number) => boolean, s: string, at: number, limit: { v: number }): boolean {
+  const last = v.length - 1;
+  if (!ok(v[last]!)) return v.some((x, i) => i > 0 && ok(x) && !ok(v[i - 1]!));
+  let k = last;
+  while (k > 0 && ok(v[k - 1]!)) k--;
+  if (k === 0) return false;
+  const steps = p.across.map((a) => written(a.name)[0]),
+    unit = p.acrossUnit ?? steps.find((w) => w?.unit)?.unit,
+    place = written(s).find((w) => w.at > at && Math.abs(w.v - limit.v) > 1e-9 && !!w.unit && (!unit || w.unit === unit));
+  if (!place || v.length !== steps.length || steps.some((w) => !w)) return true;
+  const [a, b] = [steps[k - 1]!.v, steps[k]!.v];
+  return place.v >= Math.min(a, b) - 1e-9 && place.v <= Math.max(a, b) + 1e-9;
+}
 function ofLimit(p: Copied, f: Field, c: Clause, s: string, paper?: Paper): boolean | null {
   const l = p.limit;
   if (!l || l.on !== "values") return null;
@@ -396,6 +413,8 @@ function ofLimit(p: Copied, f: Field, c: Clause, s: string, paper?: Paper): bool
       );
       if (!v.length) return null;
       const ok = (x: number) => way * (x - l.v) >= (k === meets ? -Math.abs(l.v) * 0.006 : 0);
+      // "Fell below 2% about 3.2 m in": it was on the other side first, crossed, and stayed there. A place given with it has to lie between the two steps the crossing is between.
+      if (!upto && f.shape === "lines" && k !== meets && !miss && CROSSES.test(c.s.slice(0, k.index))) return crosses(p, v, ok, c.s, k.index, l);
       return upto || f.shape !== "lines" ? v.every(ok) : whole || way < 0 ? v.every(ok) : v.some(ok);
     })
     .filter((x): x is boolean => x !== null);
@@ -1054,6 +1073,11 @@ export function unproved(p: Copied, title: string, paper?: Paper, others: string
     if (eachBorne(f, m, c))
       for (const d of dirs(f, c.s))
         for (const u of claims) if (u.at >= c.at && u.at < c.at + d.end && u.at + u.word.length > c.at + d.at) sure.add(u.at);
+  // "Beans grew the most": how far each went settles it, and how high each stood has no say.
+  for (const u of claims) {
+    const c = all.find((x) => x.at <= u.at && x.at + x.s.length > u.at);
+    if (c && movedMost(f, c.rows, c.s, u.at - c.at)) sure.add(u.at);
+  }
   const own = readings(p, f, m, all, t);
   for (const [at, ok] of own) {
     if (ok || sure.has(at)) sure.add(at);
@@ -1091,6 +1115,8 @@ export function unproved(p: Copied, title: string, paper?: Paper, others: string
     if (r && s > -2 && (s >= 0 || !odd.length)) continue;
     if (s > 0) continue;
     if (when && s === 0) continue;
+    // Where the rows would have denied it they have, and nobody has said otherwise: a reader of the graph sees which way it went.
+    if (/^(?:short|length)en(?:s|ed)?$/i.test(u.word) && s === 0) continue;
     const both = claims.some((v) =>
       (SIDE.get(v.word.toLowerCase()) ?? []).some(([a, w]) => (SIDE.get(u.word.toLowerCase()) ?? []).some(([b, x]) => a === b && w !== x)),
     );

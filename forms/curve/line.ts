@@ -1683,7 +1683,14 @@ export const line: Kind = {
       return `It started to give at ${sayPin(g, q)}${l && !l.most ? (valueOf(q) >= l.v ? `, over the ${say(l.v, l.dp, unitOf(g, "y"))} needed` : `, short of the ${say(l.v, l.dp, unitOf(g, "y"))} needed`) : ""}`;
     if (q?.kind === "half") return `${who || ny} was half way at ${sayPin(g, q)}`;
     if (q?.kind === "steep") return `${ny} jumped at ${sayPin(g, q)}`;
-    return `${who || ny} peaked at ${say(a.y, tidy(g, "y"), unitOf(g, "y"))}`;
+    // A curve at its highest where it starts, or where it stops, has no peak: it went from one end to the other.
+    const T = [...through(c)].sort((p, q) => p.x - q.x),
+      [s, e] = [T[0]!, T.at(-1)!],
+      span = Math.max(...T.map((p) => p.y)) - Math.min(...T.map((p) => p.y)),
+      at = (p: { y: number }) => say(p.y, tidy(g, "y"), unitOf(g, "y"));
+    if (T.length > 2 && Math.abs(s.y - e.y) > span * 0.8 && at(s) !== at(e))
+      return `${who || ny} ${e.y > s.y ? "rose" : "fell"} from ${at(s)} to ${at(e)}`;
+    return `${who || ny} peaked at ${at(a)}`;
   },
   means(g, a) {
     const C = curvesOf(g),

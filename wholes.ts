@@ -1,3 +1,5 @@
+import { mostOf } from "./most-of";
+import { statement } from "./own-words";
 import { alike } from "./alike";
 import type { Checked } from "./draw";
 import { stepsOf } from "./draw/order";
@@ -263,9 +265,12 @@ function worded(base: Shown, views: View[], paper: Paper | undefined, title: str
     m = r.y[0],
     levels = base.data.cols.find((c) => c.name === x)?.levels ?? [],
     lead = [...(r.lead ?? [])].map(low1).sort().join("|");
+  // "The market sold the most rye", held to that one place of the whole table before any part of it is read alone.
+  const tops = views.map((v) => mostOf(v.p)),
+    wrong = tops.includes(false) && !tops.includes(true);
   const read = views
       .map((v) => {
-        const c = plain(v.p, paper, look),
+        const c = plain(wrong ? { ...v.p, title: "" } : v.p, paper, look),
           g = laid(v.p),
           names = c.data!.cols.map((q) => q.name);
         return { v, c, g, names, kept: c.recipe.origin !== "code", lost: c.recipe.misses.length };
@@ -302,7 +307,8 @@ function worded(base: Shown, views: View[], paper: Paper | undefined, title: str
       return now ? { ...fact, value: now.value * (to.times ?? 1), ...(to.as === "share" ? { of: now.of } : {}) } : fact;
     });
   const c = best.c.recipe,
-    own = !best.kept ? ownTitle(r) : c.title,
+    // What the parts show, said in a sentence; the caption is only for parts nothing can be said of.
+    own = !best.kept && !statement(best.v.p) ? ownTitle(r) : c.title,
     out: Recipe = {
       ...r,
       title: own,

@@ -23,9 +23,9 @@ export type At = { v: View; f: F } | null;
 /* ---------------- words ---------------- */
 
 const UP =
-  /\b(rose|rises?|rising|risen|increas\w*|grew|grows?|grown|growing|more|higher|up|raise[sd]?|raising|gain(?:s|ed|ing)?|bigger|larger|longer|greater|climb\w*|jump(?:s|ed|ing)?|improv\w*|above|outperform\w*|wider|heavier|stronger|better|steeper|boost\w*|lift(?:s|ed)?|warmer|taller|older)\b/gi;
+  /\b(rose|rises?|rising|risen|increas\w*|grew|grows?|grown|growing|more|higher|up|raise[sd]?|raising|lengthen(?:s|ed)?|gain(?:s|ed|ing)?|bigger|larger|longer|greater|climb\w*|jump(?:s|ed|ing)?|improv\w*|above|outperform\w*|wider|heavier|stronger|better|steeper|boost\w*|lift(?:s|ed)?|warmer|taller|older)\b/gi;
 const DOWN =
-  /\b(fell|falls?|falling|fallen|decreas\w*|dropp?(?:s|ed|ing)?|cuts?|cutting|lower(?:s|ed)?|fewer|less|down|reduc\w*|shrank|shrinks?|shrinking|shrunk|smaller|shorter|declin\w*|lost|loses?|below|slip(?:s|ped)?|halv\w*|narrower|lighter|weaker|worse|sank|dipp?(?:s|ed)?|slid|wip(?:es?|ed) out|fad(?:e|es|ed|ing)|thin(?:s|ned)? out|shallower|flatter|cooler|thinner|younger)\b/gi;
+  /\b(fell|falls?|falling|fallen|decreas\w*|shorten(?:s|ed)?|dropp?(?:s|ed|ing)?|cuts?|cutting|lower(?:s|ed)?|fewer|less|down|reduc\w*|shrank|shrinks?|shrinking|shrunk|smaller|shorter|declin\w*|lost|loses?|below|slip(?:s|ped)?|halv\w*|narrower|lighter|weaker|worse|sank|dipp?(?:s|ed)?|slid|wip(?:es?|ed) out|fad(?:e|es|ed|ing)|thin(?:s|ned)? out|shallower|flatter|cooler|thinner|younger)\b/gi;
 /** In a column of times, slower is a bigger number. */
 const SLOWER = /\b(slow(?:s|ed|er|ing)|(?<!less )slowly|less quickly|slow(?= down| people| them| us| you))\b/gi,
   FASTER = /\b(faster|quicker|(?<!less )quickly|less slowly|(?:sped|speeds?|speeded) (?:\w+ )?up)\b/gi;
@@ -62,7 +62,9 @@ export function moves(s: string, unit?: string, count = false): Move[] {
     (/^(?:more|less|fewer)$/i.test(q.word) &&
       /^\s+than\s+(?:half|a|one|two|three|four|five|six|seven|eight|nine|ten|doubl\w+|tripl\w+|trebl\w+|quadrupl\w+|twice|halv\w+|\{|\d)/i.test(
         s.slice(q.at + q.word.length),
-      ));
+      )) ||
+    // "Got cleaner after the posters, more than South did": how far beside the other, and the word before the comma says which way.
+    (/^(?:more|less)$/i.test(q.word) && /,\s+(?:and\s+|by\s+)?(?:far\s+)?$/i.test(s.slice(0, q.at)) && /^\s+(?:so\s+)?than\s[^,;]{1,40}\s(?:did|do|does|had|has)\b/i.test(s.slice(q.at + q.word.length)));
   // "More slowly" says slower; the "more" in it says nothing of its own.
   const pace = (q: Move) => /^(?:more|less)$/i.test(q.word) && /^\s+(?:slowly|quickly)\b/i.test(s.slice(q.at + q.word.length));
   // "Delivery came up in half of them": it was mentioned, nothing rose.

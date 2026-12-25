@@ -653,7 +653,8 @@ for (const [what, o, not] of [
   for (const p of both(await made(o)).slice(what === "one that stayed under a limit" || what.startsWith("two lines") ? 0 : 1))
     is(
       `2 must not: ${what}: no end is added, at ${p.w}`,
-      not.every((t) => !has(p, t)),
+      // Code's own title may give both ends of the run, and what the title says is printed on the line.
+      not.every((t) => !has(p, t) || new RegExp(`\\b${t}\\b`).test(p.title)),
       of(p),
     );
 

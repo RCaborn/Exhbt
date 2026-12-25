@@ -183,8 +183,10 @@ function wide(b: Behind, m: Material): { all: string[]; had: string[]; split: (l
 /** The rest of the rows by the way the copied ones came back, and the gaps in those that were copied. */
 function workedOut(p: Copied, b: Behind, paper: Paper, m: Material): Entire | null {
   if (b.miss || b.hit < b.of || !["dots", "pairs", "sides", "lines"].includes(p.kind)) return null;
-  const dp = p.across.length
-      ? p.across.map((_, j) => Math.max(0, ...p.rows.map((r) => r.cells[j]?.dp ?? 0)))
+  /* A step of a line that nobody copied a number for is printed as finely as the steps beside it: 6.8 between 8.4 and 5.4, and never 7. */ const fine =
+      p.kind === "lines" ? Math.max(0, ...p.rows.flatMap((r) => r.cells.map((c) => c?.dp ?? 0))) : 0,
+    dp = p.across.length
+      ? p.across.map((_, j) => (p.rows.some((r) => r.cells[j]) ? Math.max(0, ...p.rows.map((r) => r.cells[j]?.dp ?? 0)) : fine))
       : [Math.max(0, ...p.rows.map((r) => r.cells[0]?.dp ?? 0))],
     shown = p.rows.flatMap((r) => r.cells).find((c) => !!c)!;
   const w = wide(b, m),
@@ -314,7 +316,15 @@ export function lessMost(title: string): string | null {
     /\b(?:matter(?:ed|s)?|chang(?:ed|es)|improv(?:ed|es)|suffer(?:ed|s)|fad(?:ed|es)|help(?:ed|s)|gain(?:ed|s)|fell|falls|rose|rises|dropp?(?:ed|s)|grew|grows|wore|slowed|worsened|varied)(\s+(?:the\s+)?most)(?=\s*(?:$|[,;.]|(?:and|but|while|yet|after|when|once|in|on|at|under|with|over|by)\b))/i.exec(
       title,
     );
-  if (!m) return null;
+  // "Signs and parking were done worst", and the café came between them: they were done badly, and that is as much as the rows bear out.
+  if (!m) {
+    const w = /\b(?:done|delivered|performed|handled|looked after)\s+(?:the\s+)?(worst|best)(?=\s*(?:$|[,;.]|(?:and|but|while|yet|of)\b))/i.exec(
+      title,
+    );
+    if (!w) return null;
+    const from = w.index + w[0].length - w[1]!.length;
+    return `${title.slice(0, from).replace(/the\s+$/i, "")}${/worst/i.test(w[1]!) ? "badly" : "well"}${title.slice(from + w[1]!.length)}`;
+  }
   const at = m.index + m[0].length - m[1]!.length;
   return title.slice(0, at) + title.slice(at + m[1]!.length);
 }

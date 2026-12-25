@@ -57,7 +57,7 @@ export const alikeUnits = (a?: string, b?: string): boolean =>
   normaliseUnit(b).toLowerCase().startsWith(normaliseUnit(a).toLowerCase());
 const SMALL = /^(?:the|a|an|of|per|in|and|for|by|to|no|cm\d?|mm|m|s|pct|bpm|w|kn|mpa|v|ma|nm|average|mean|value|reading|level|total)$/i;
 /** A column's own words, without its units: "heart_rate_bpm" is heart and rate. */
-export const ownWords = (c: Col): string[] =>
+export const ownWords = (c: Pick<Col, "name">): string[] =>
   plainName(c.name)
     .replace(/[\u2080-\u2089]/g, (d) => String(d.charCodeAt(0) - 0x2080))
     .split(/[^\p{L}\d]+/u)

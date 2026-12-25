@@ -4,6 +4,7 @@ import { plane } from "./curve/plane";
 import { roc } from "./curve/roc";
 import { fit } from "./curve/fit";
 import { copiedFit, fitted, unfitted } from "./curve/fitted";
+import { tilted } from "./curve/tilt";
 import { tracks } from "./curve/tracks";
 import { against, type Kind } from "./curve/shared";
 import type { Form, Graph } from "./types";
@@ -42,5 +43,5 @@ export const curve: Form = {
   table: (g) => ask(g, (k) => k.table(g), { heads: [g.name("x") || "Reading"], rows: [] }),
   press: (g, k) => of(g).press(g, k),
   own: (g) => ask(g, (k) => k.own(g), "No readings are left"),
-  means: (g, a) => ask(g, (k) => k.means(g, a), [{ rule: "M7", what: "no readings are left to draw" }]),
+  means: (g, a) => ask(g, (k) => [...k.means(g, a), ...tilted(g, a)].slice(0, 1), [{ rule: "M7", what: "no readings are left to draw" }]),
 };
