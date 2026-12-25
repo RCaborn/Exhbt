@@ -5,6 +5,10 @@ import { rowsOf, type Checked } from "../draw";
 import { formOf } from "../forms/all";
 import { drawn, edited, material, seen } from "./forms-kit";
 import { recounted } from "../recount";
+import { plainName } from "../num";
+import { settle, smallOnes, byCode } from "../index";
+import { readAll } from "../read-all";
+import { file } from "./book";
 import { end, is } from "./ok";
 
 const sheet = (g: Checked | null) => (g ? formOf(g.recipe.form)!.table(new Graph(g.recipe, rowsOf(g))) : { heads: [], rows: [] }),
@@ -16,6 +20,11 @@ for (const [one, two] of [
   ["class in", "classes"],
   ["age group (years)", "age groups (years)"],
   ["runs in", "runs"],
+  ["children in", "children"],
+  ["based at", "based at"],
+  ["paid for", "paid for"],
+  ["check in", "check ins"],
+  ["bed in", "beds"],
   // and what was right already
   ["part of the house", "parts of the house"],
   ["person", "people"],
@@ -26,6 +35,23 @@ for (const [one, two] of [
 ] as const)
   is(`more than one "${one}" is "${two}"`, plural(one, 2) === two, plural(one, 2));
 is("one of it is left as it is", plural("team of", 1) === "team of");
+
+// A heading with its unit after a comma leaves the comma behind too.
+for (const [h, want] of [
+  ["Energy, kWh", "Energy"],
+  ["Burn time, hours", "Burn time"],
+  ["Energy (kWh)", "Energy"],
+  ["Yes, no or maybe", "Yes, no or maybe"],
+] as const)
+  is(`"${h}" is called "${want}"`, plainName(h) === want, plainName(h));
+
+// A report's tables are drawn where a person has handed the report over for a graph, and not where its words are being read for a finding.
+{
+  const m = settle(await readAll([file("report.md", "# Reminders\n\nI sent reminders all year.\n\n| Month | Sent |\n| --- | --- |\n| Sept | 40 |\n| Oct | 85 |\n| Nov | 120 |\n| Dec | 25 |\n\nAnd what each kind cost.\n\n| Kind | Pence each |\n| --- | --- |\n| Letter | 85 |\n| Text | 4 |\n| Call | 60 |\n")]));
+  is("a report of two tables that says no finding is asked for one", byCode(m).graph === null && !byCode(m).options, JSON.stringify(byCode(m).questions));
+  const g = smallOnes(m, true);
+  is("and its tables can be drawn for whoever chose it", ["Sent", "Pence each"].every((n) => g.some((q) => q.recipe.names[q.recipe.y[0]!] === n)), JSON.stringify(g.map((q) => q.recipe.title)));
+}
 
 // Who works with whom, with a column that says which team each is in.
 const net = async (head: string) => {
@@ -67,6 +93,13 @@ for (const [a, b, want] of [
   ["Drug A", "Drug B", /^Drug A had \d+% left/],
   ["Women", "Men", /^\d+% of women were left at week \d, against \d+% of men$/i],
   ["Nest boxes", "Old trees", /^\d+% of nest boxes were left/i],
+  // "No reminder had 75% left" says that nobody had, so the other one is spoken of, even where it did worse.
+  ["No reminder", "Text reminder", /^Text reminder had 38% left at week \d, against 75% for (?:n|N)o reminder$/],
+  ["None", "Text", /^Text had 38% left at week \d, against 75% for none$/],
+  ["With a mentor", "Without a mentor", /^75% were left at week \d with a mentor, against 38% without a mentor$/],
+  // The word both end with goes, but not from "Under 30s", which would leave "Under".
+  ["Under 30", "Over 30", /^75% were left at week \d under 30, against 38% over 30$/],
+  ["Nottingham", "Derby", /^Nottingham had 75% left/],
 ] as const) {
   const t = await left(a, b);
   is(`${a} against ${b}: "${t}"`, want.test(t));

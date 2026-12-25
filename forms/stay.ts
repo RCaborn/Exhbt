@@ -509,7 +509,7 @@ function apart1(names: string[]): string[] {
   while (names.length > 1 && W.every((w) => w.length > k + 1 && w.at(-1 - k)!.toLowerCase() === W[0]!.at(-1 - k)!.toLowerCase())) k++;
   const out = W.map((w) => w.slice(0, w.length - k).join(" "));
   // "No reminder" without its last word is "No", which names nothing.
-  return k && new Set(out).size === out.length && !out.some((o) => /^(?:no|non|not|with|without|any|other|the|an?)$/i.test(o)) ? out : names;
+  return k && new Set(out).size === out.length && !out.some((o) => /^(?:no|non|not|with|without|any|other|the|an?|on|in|at|under|over|by|after|before|below|above|aged|first|second|third|last)$/i.test(o)) ? out : names;
 }
 /** The moment the words are about: the first the title names, then the note's, then the one in the write-up whose numbers are the picture's own. */
 function chosen(told: Told, text: string, unit: string, bare: Graph): { at?: number; half?: boolean } {
@@ -1364,11 +1364,20 @@ export const stay: Form = {
       return C[0]!.half !== null
         ? `Half${who ? ` of the ${who}` : ""} had gone by ${when(g, C[0]!.half)}`
         : `${pct(R[0]?.v ?? C[0]!.steps.at(-1)!.s)}${who ? ` of the ${who}` : ""} were still there at ${when(g, at)}`;
-    const [a, b] = [R[0]!, R.at(-1)!],
-      nm = (c: Curve) => inWords(c.name),
+    /* "No reminder had 75% left" says that nobody had: the one with a name of its own is spoken of first, and the other is what it is set against. */ const none = (
+        q: (typeof R)[number],
+      ) => /^(?:no|not|none|nobody|nothing|never|neither|without)\b/i.test(q.c.name),
+      [a, b] = none(R[0]!) && !none(R.at(-1)!) ? [R.at(-1)!, R[0]!] : [R[0]!, R.at(-1)!],
+      /* "With a mentor" and "Under 30" say how or who, and stand after what they are said of. */ where = [a, b].every((q) =>
+        /^(?:with|without|on|in|at|under|over|by|after|before|below|above|no|not|none|nobody|nothing|never|neither)\b/i.test(q.c.name),
+      ),
+      nm = (c: Curve) => (where || /^(?:none|nobody)$/i.test(c.name) ? c.name.charAt(0).toLowerCase() + c.name.slice(1) : inWords(c.name)),
       /* "80% of women were left", and "Text reminder had 80% left": a way of doing it isn't who was left. */ who1 = isPlural(a.c.name) && isPlural(b.c.name),
-      one1 = who1 ? `${pct(a.v)} of ${nm(a.c)} were left at ${when(g, at)}` : `${cap(a.c.name)} had ${pct(a.v)} left at ${when(g, at)}`,
-      two = `${one1}, against ${pct(b.v)} ${who1 ? "of" : "for"} ${nm(b.c)}`;
+      one1 = where
+        ? `${pct(a.v)} were left at ${when(g, at)} ${/^(?:no|not|none|nobody|nothing|never|neither)\b/i.test(a.c.name) ? "with " : ""}${nm(a.c)}`
+        : who1
+          ? `${pct(a.v)} of ${nm(a.c)} were left at ${when(g, at)}` : `${cap(a.c.name)} had ${pct(a.v)} left at ${when(g, at)}`,
+      two = `${one1}, against ${pct(b.v)} ${where ? "" : who1 ? "of " : "for "}${nm(b.c)}`;
     return words(two) <= 14 ? two : one1;
   },
   means(g, a) {

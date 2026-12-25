@@ -45,6 +45,7 @@ import {
   titleOf,
   under,
   word,
+  headedOnce,
 } from "./kit";
 import type { Line } from "../draw/scene";
 import { written } from "../written";
@@ -749,7 +750,7 @@ const round: Omit<Form, "id" | "offers" | "fromFile"> = {
       shade: Shade = hot ? "strong" : "soft",
       more = g.data.cols
         .filter((c) => (c.name === "v" || /^e\d$/.test(c.name)) && c.v?.[k] !== null && c.v?.[k] !== undefined)
-        .map((c) => ({ text: `${g.name(c.name)}: ${g.print(c.name, k)}` })),
+        .map((c) => ({ text: headedOnce(g.name(c.name), g.print(c.name, k)) })),
       n = g.col("n") ? (g.val("n")[k] ?? 0) : 0;
     return g.col("n")
       ? { title: cap(exact(q, g, k)), rows: [{ shade, text: `${number(n)} of ${number(q.total)} ${q.who}` }] }
