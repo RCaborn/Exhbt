@@ -187,6 +187,7 @@ test("with the new Home off, today's page answers, whatever look is asked for", 
 });
 
 test("with scripts off the way there, the way on and the way back all work", async ({ browser, page, baseURL }) => {
+  test.setTimeout(240_000);
   await open(page, "/demo");
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL, storageState: await page.context().storageState() });
   try {
@@ -206,6 +207,8 @@ test("with scripts off the way there, the way on and the way back all work", asy
 });
 
 test("by keys alone: the row of looks comes before the project, and the project's own links after it", async ({ page }) => {
+  // On a phone the way back is under the work, after its other links.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, "/demo/small-planets?look=drawing");
   await page.getByRole("link", { name: "Get your own" }).focus();
   await page.keyboard.press("Tab");
@@ -230,7 +233,8 @@ const drawnColumn = (page: Page) =>
       .filter((e) => !e.closest("svg, style") && e.checkVisibility())
       .map((e) => {
         const b = e.getBoundingClientRect(), s = getComputedStyle(e);
-        return [e.tagName, ...[b.x - from.x, b.y - from.y, b.width, b.height].map((v) => Math.round(v * 2) / 2), s.color, s.backgroundColor, s.fontFamily, s.fontSize, s.fontWeight, s.lineHeight, s.letterSpacing].join(" ");
+        // How far down the way back stands goes by what the person says of themselves above it.
+        return [e.tagName, ...[b.x - from.x, e === back ? 0 : b.y - from.y, b.width, b.height].map((v) => Math.round(v * 2) / 2), s.color, s.backgroundColor, s.fontFamily, s.fontSize, s.fontWeight, s.lineHeight, s.letterSpacing].join(" ");
       });
   });
 

@@ -10,9 +10,7 @@
  *
  * The widths were measured over the site's own headings and sentences on 23 Dec 2026, then tried a little wider and narrower on eight
  * of the public pages at nine sizes: with these, the first screen held still on 71 of the 72. Bricolage narrows as it grows (0.99 of
- * Arial Bold at 22px, 0.96 at 48px), so its figure is near the middle. It was
- * 98% until 25 Dec, when the example's projects took the new looks: their titles are 45px, and one moved at five of nine sizes.
- * At 97.1% that is one of nine, and 12 of 108 first screens move where 15 did (twelve public pages). `size-adjust` multiplies the ascent and the descent as well,
+ * Arial Bold at 22px, 0.96 at 48px), so its figure is near the middle. `size-adjust` multiplies the ascent and the descent as well,
  * so ours are divided by it here. Android has no bold of its own to ask for by name, hence the two that are regular and wider.
  * "Arial" ends the two bold lists for WebKit on Linux, where our Safari tests run: it knows a typeface by its family alone, and
  * takes the family's bold itself. e2e/steady.spec.ts holds all this.
@@ -71,9 +69,9 @@
   font-family: "Bricolage Grotesque Variable";
   font-weight: 200 800;
   src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"), local("Arial");
-  size-adjust: 97.1%;
-  ascent-override: 95.8%;
-  descent-override: 27.9%;
+  size-adjust: 98%;
+  ascent-override: 94.9%;
+  descent-override: 27.6%;
   line-gap-override: 0%;
   unicode-range: U+0020-007E, U+00A0-00A3, U+00A5-00AC, U+00AE-00FF, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026, U+20AC, U+2212;
 }
