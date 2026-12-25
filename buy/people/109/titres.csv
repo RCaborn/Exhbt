@@ -1,0 +1,14 @@
+day,storage,titre 1 (cm3),titre 2,titre 3
+0,fridge,12.40,12.50,12.35
+1,fridge,12.25,12.05,12.25
+3,fridge,11.85,11.90,11.95
+5,fridge,11.55,11.60,11.80
+7,fridge,11.45,11.50,11.40
+0,room,12.40,12.50,12.35
+1,room,12.25,12.30,12.15
+3,room,12.70,11.80,11.85
+5,room,11.45,11.30,11.25
+7,room,10.80,10.80,10.85
+
+DCPIP standardised: 1 cm3 DCPIP solution = 0.20 mg vit C. juice sample 5.0 cm3 in flask
+day 0 is the same carton for both (only done once)

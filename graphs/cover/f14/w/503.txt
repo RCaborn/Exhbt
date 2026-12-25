@@ -1,0 +1,22 @@
+503-coastal-cliff-log
+Shown first: every, tracks
+
+Every reading, or a form of its own
+  title: Grain size coarsened upwards in three packages, read as delta build-outs
+  marks: 20 beds, to scale. Wider means coarser.
+  on it: Height, m | 0 | 5 | 10 | 15 | 20 | clay | silt | very fine | fine | medium | coarse | Grain size | Mudstone | Siltstone | Sandstone | Coal | Seatearth | Limestone | Coarser | beds 1 to 5 | Coarser | beds 7 to 10 | Coarser | beds 15 to 19
+  press: 20 beds in one vertical section, grain size by eye.
+  press: Read from section_log.csv.
+  spoken: Grain size coarsened upwards in three packages, read as delta build-outs. 20 beds, 22.55 m in all. Beds 1 to 5 get coarser upwards. Beds 7 to 10 get coarser upwards. Beds 15 to 19 get coarser upwards.
+
+Offered: 
+  O1 tracks of T1: every bed at its true thickness, as wide as its grains are coarse
+  O2 ranked of T1: lithologies ranked by how many beds each has, a dot for each
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

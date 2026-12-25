@@ -1,0 +1,14 @@
+503-coastal-cliff-log
+Shown first: none
+
+Offered: 
+  O1 ranked of T1: lithologies ranked by how many beds each has, a dot for each
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  none: The answer says no number proves the finding.

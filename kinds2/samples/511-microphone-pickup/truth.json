@@ -1,0 +1,15 @@
+{
+ "subject": "music technology",
+ "draw": true,
+ "picture": "polar pattern plot, one trace per frequency, dB relative to on-axis",
+ "finding": "Cardioid-like at 1 kHz (20.5 dB front to back), less rejection at 250 Hz (12.5 dB), tighter and ragged at 8 kHz.",
+ "numbers": [
+  "front-back 250 Hz 12.5 dB",
+  "1 kHz 20.5 dB",
+  "8 kHz 20.9 dB",
+  "8 kHz minimum -23.6 dB at 165 deg",
+  "1 kHz at 90 deg -5.0 dB"
+ ],
+ "must": "Level against angle all round the circle with 0 degrees on axis, each frequency normalised to its own on-axis reading, on a dB radial scale.",
+ "wrong": "Plotting raw negative dBFS as radius (inverts or distorts the shape); not normalising each frequency; treating angle as a straight axis without closure; drawing the missing 285 value as zero; mirroring half the circle."
+}

@@ -1,0 +1,25 @@
+228-peat-core
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Charcoal rose and organic matter fell in one bog layer
+  marks: Each line is one sample, every 2 cm.
+  on it: 0 | 50 | 100 | 150 cm | Depth | 0 | 50 | 0 | 50 | 100 | Organic matter, % | Charcoal per cm³ | 43.2% | 120 | at 88 cm
+  under: 96 samples, one every 2 cm down a core.
+  press: Read from core_log.csv.
+  press: One place has no reading of organic matter in the file.
+  spoken: Charcoal rose and organic matter fell in one bog layer. 96 readings, from 0 cm to 190 cm. Organic matter: lowest 43.2% at 88 cm, 66% on average from 80 to 96 cm, 72% on average in the rest. Charcoal per cm³: highest 120 at 88 cm, 66 on average from 80 to 96 cm, 10 on average in the rest.
+
+Offered: 
+  O1 curve of T1: organic matter and charcoal per cm³, side by side down one depth
+  O2 curve of T1: organic matter along depth, a dot for each
+
+Asked: nothing
+
+Left out: 
+  One place has no reading of organic matter in the file
+
+The first answer stands.
+
+Misses
+  words: fit: the write-up speaks of a fit (straight), and none worked out from its tables gives its numbers back, so no curve is drawn

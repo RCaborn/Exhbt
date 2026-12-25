@@ -1,0 +1,14 @@
+{
+  "kind": "K04",
+  "subject": "Architecture and building",
+  "finding": "CO2 in the studio climbed to 2,066 ppm on Tuesday and stayed above 1,500 ppm for 6.7 hours; opening windows on Friday afternoon held it to 907.",
+  "numbers": [
+    "2,066",
+    "6.7",
+    "1,887",
+    "907",
+    "1,500"
+  ],
+  "must": "All five days of five-minute readings as one line against time, with the 1,500 ppm line and Tuesday's peak marked, Thursday flat, and Friday afternoon lower.",
+  "wrong": "Keeping the false 5,000 reading so it becomes the peak, or boiling the week down to five daily bars."
+}

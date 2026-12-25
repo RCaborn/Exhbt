@@ -1,0 +1,23 @@
+526-shot-lengths
+Shown first: every, course
+
+Every reading, or a form of its own
+  title: Cuts sped up in the stairwell climax, then the roof ran long
+  marks: Each dot is a shot, each line a median.
+  on it: 0.5 | 1 | 2 | 4 | 8 | 16 | 32 | 64 s | Shot length, s | 1 | 50 | 100 | 150 | 179 | Shot, in order | Kitchen | 4.1 s | Bus stop | 4.5 s | Office | 3.8 s | Phone call | 4.4 s | Walk | home | 5.6 s | Stairwell (climax) | 1.8 s | Roof | 14.3 s
+  under: Each line up doubles.
+  press: 179 shots from one 13-minute short.
+  press: Read from shot_log.csv.
+  spoken: Cuts sped up in the stairwell climax, then the roof ran long. The median shot length in each scene: Kitchen 4.1 s, Bus stop 4.5 s, Office 3.8 s, Phone call 4.4 s, Walk home 5.6 s, Stairwell (climax) 1.8 s, Roof 14.3 s.
+
+Offered: 
+  O1 course of T1: every shot’s length in the order they came, with each scene’s median
+  O2 panels of T1: length along shot, a small picture for each size
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

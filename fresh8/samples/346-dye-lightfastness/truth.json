@@ -1,0 +1,25 @@
+{
+ "subject": "design, creative and performing arts",
+ "draw": true,
+ "picture": "grey-scale fastness rating by dye, split by mordant (grouped bars or a heatmap)",
+ "finding": "Fastness depends mostly on the dye (madder best, red cabbage worst), with iron above alum above no mordant.",
+ "numbers": [
+  "Onion skin / No mordant: 2.00",
+  "Onion skin / Alum: 2.83",
+  "Onion skin / Iron: 3.33",
+  "Madder / No mordant: 2.83",
+  "Madder / Alum: 3.83",
+  "Madder / Iron: 4.50",
+  "Weld / No mordant: 2.83",
+  "Weld / Alum: 3.67",
+  "Weld / Iron: 3.75",
+  "Avocado stone / No mordant: 2.33",
+  "Avocado stone / Alum: 2.83",
+  "Avocado stone / Iron: 3.83",
+  "Red cabbage / No mordant: 1.00",
+  "Red cabbage / Alum: 1.83",
+  "Red cabbage / Iron: 2.00"
+ ],
+ "must": "Shows mean rating for each dye and mordant on the 1-5 scale, reading '3-4' as 3.5 and the missing swatch as missing.",
+ "wrong": "Reading half-steps like 3-4 as text, a range or a date; counting the missing swatch as zero; averaging away mordant or dye; treating higher as more fading."
+}

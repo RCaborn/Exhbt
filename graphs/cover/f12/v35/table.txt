@@ -1,0 +1,35 @@
+201 | plain | marks, names | Recycled polyester canvas lasted longest of ten fabrics | stands | asks 0
+202 | every | people | Year 4 spelling scores rose after eight weeks of daily routine | stands | asks 1
+203 | plain | time, run | Baptisms stayed ahead of burials in every block after the 1740s | stands | asks 0
+204 | every | time | Opening the windows after lunch kept Studio 3 CO2 lower on Friday | stands | asks 0
+205 | every | cloud | Players who jumped higher ran 20 m faster | stands | asks 0
+206 | every | marks | Caching made the typical timetable page load faster | stands | asks 0
+207 | plain | shares | Claimants with a lawyer won more often than those alone | stands | asks 1
+208 | every | whole | Channel A gave politics and world news most of its airtime | stands | asks 0
+209 | every | scale | Student nurses said they lacked time to get paperwork signed off | stands | asks 0
+210 | every | marks | Lyrics in songs lowered word-list recall, not pattern recall | stands | asks 0
+211 | every | ranges | Society members were far more likely to vote in union elections | stands | asks 0
+212 | every | stay | Free induction members stayed longer than free-month members | stands | asks 0
+213 | every | curve | Slower walking test times went with falls in the next six months | stands | asks 0
+214 | every | grid | Learners most often heard hid and answered heed | stands | asks 0
+215 | every | places | Inner London had more public water fountains per resident | stands | asks 0
+216 | every | curve | Sheet's stress for permanent stretch cleared the 250 MPa minimum | stands | asks 0
+217 | plain | marks, names | Energy drink had the most caffeine of five drinks tested | stands | asks 0
+218 | every | sift | Only 22 of 447 records met every rule for the review | stands | asks 0
+219 | every | net | One adviser was at one end of most links between offices | stands | asks 0
+220 | every | tree | Five northern towns split from the other eleven in word use | stands | asks 0
+221 | every | field | About half the studio floor reached the 2% daylight line | stands | asks 0
+222 | every | clock | Most Lake District corries face between north and east | stands | asks 0
+223 | every | thirds | The river field's soil is clay where the top field's is sandy | stands | asks 0
+224 | every | spans | Handover came 20 days late, after the steel frame slipped | stands | asks 0
+225 | every | events | On my list, every Act since 2004 added tenant protection | stands | asks 0
+226 | every | build | Food sales and wages, not energy, drove the café's profit shortfall | stands | asks 0
+227 | every | curve | Heart rate crept up while power slid on a 90-minute indoor ride | stands | asks 0
+228 | every | curve | Charcoal rose and organic matter fell in one bog layer | stands | asks 0
+229 | every | placed | Audio measures put folk apart from house and drum and bass | stands | asks 0
+230 | every | agree | Phone app knee readings differed too much from clinic measures to swap | stands | asks 0
+231 | every | pyramid | Women outnumber men on the list increasingly from about age 70 | stands | asks 0
+232 | every | ranked | Not enough supervisor time was the top theme in placement comments | stands | asks 0
+233 | every | ranked | Four of 23 categories made up 70% of IT tickets | stands | asks 0
+234 | every | orbit | Only one of 225 starts in the squirrel model kept both species | stands | asks 0
+235 | every | path | Poor sleep may explain most of the link between phones and concentration | stands | asks 0

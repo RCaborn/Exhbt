@@ -1,0 +1,25 @@
+506-netball-league-places
+Shown first: every, family
+
+Every reading, or a form of its own
+  title: Four clubs won the title in 12 seasons, and Harbour rose most
+  marks: 11 teams, a line each. First is at the top.
+  on it: 1st | 2nd | 3rd | 4th | 5th | 6th | 7th | 8th | 10th | 2013–14 | 2015–16 | 2017–18 | 2019–20 | 2022–23 | 2025–26 | Abbeyfield | Brookside | Castle Park | Eastgate | Foundry | Greenhill | Ironbridge | Junction | Kingsmead | Dene Valley | 9th | Harbour | Harbour
+  under: No 2020–21 season.
+  press: 10 places in 12 completed seasons, 2013–14 to 2025–26.
+  press: Read from league_tables.xlsx, points.
+  press: Dene Valley’s line stops after 2019–20.
+  press: Each place is worked out from the points, and from the goal difference where two were level.
+  spoken: Four clubs won the title in 12 seasons, and Harbour rose most. 11 teams, one line each, first at the top. Harbour finished 9th in 2013-14 and 1st in 2025-26.
+
+Offered: 
+  O1 family of T1: where each team finished, 2013-14 to 2025-26, a line each
+
+Asked: nothing
+
+Left out: 
+  Each place is worked out from the points, and from the goal difference where two were level.
+
+The first answer stands.
+
+Misses

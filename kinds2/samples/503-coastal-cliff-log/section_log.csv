@@ -1,0 +1,22 @@
+# Cliff section log, Northumberland coast near Howick. Bed 1 = lowest. Beds measured with tape, grain size with comparator card
+bed,base_m,thickness_cm,lithology,grain_size,notes
+1,0.00,135,Mudstone,clay,"fissile, dark grey"
+2,1.35,70,Siltstone,silt,planar lamination
+3,2.05,65,Sandstone,very fine,ripple cross-lamination
+4,2.70,110,Sandstone,fine,hummocky cross-stratification
+5,3.80,180,Sandstone,medium,trough cross-bedding
+6,5.60,15,Coal,-,bright bands; rootlets below
+7,5.75,220,Mudstone,clay,shell fragments at base
+8,7.95,95,Siltstone,silt,some burrows
+9,8.90,110,Sandstone,fine,ripple cross-lamination
+10,10.00,180,Sandstone,medium,trough cross-bedding
+11,11.80,35,Seatearth,silt,rootlets
+12,12.15,30,Coal,-,blocky
+13,12.45,150,Mudstone,clay,ironstone nodules
+14,13.95,45,Limestone,-,crinoid debris
+15,14.40,75,Mudstone,clay,
+16,15.15,100,Siltstone,silt,planar lamination
+17,16.15,70,Sandstone,very fine,burrowed
+18,16.85,155,Sandstone,fine,planar cross-bedding
+19,18.40,335,Sandstone,coarse,"erosive base, mud clasts"
+20,21.75,80,Sandstone,medium,trough cross-bedding

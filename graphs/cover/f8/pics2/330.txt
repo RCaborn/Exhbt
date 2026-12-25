@@ -1,0 +1,23 @@
+330-waste-image-classifier
+Shown first: every, grid
+
+Every reading, or a form of its own
+  title: “plastic” was taken for “glass” 20% of the time
+  marks: 478 bins, one dot each. Those on the diagonal are right.
+  on it: Pred label | True label | cardboard | glass | metal | paper | plastic | right | cardboard | 85% | glass | 83% | metal | 93% | paper | 87% | plastic | 70% | 20%
+  under: 478 unseen test photos, 96 of them plastic.
+  press: Read from test_predictions.csv.
+  spoken: “plastic” was taken for “glass” 20% of the time. plastic taken for glass: 19 of 96, 20%; 83% were right in all.
+
+Offered: 
+  O1 grid of T1: which true label was taken for which, a dot for each
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: M11: the title says mostly, and another cell of the row holds more

@@ -1,0 +1,16 @@
+{
+ "subject": "history, philosophy or religious studies",
+ "draw": true,
+ "picture": "annual burials and baptisms over 1580-1610 as a time series",
+ "finding": "Burials spiked in 1597-98 to well above the earlier average, followed by a dip in baptisms.",
+ "numbers": [
+  "burials 1597: 58",
+  "burials 1598: 41",
+  "baptisms 1598: 18",
+  "baptisms 1599: 22",
+  "mean burials 1580-95 (surviving years): 21.6",
+  "1593 and 1594 missing"
+ ],
+ "must": "Year on the x axis with burials and baptisms as two series, the 1597 peak visible and 1593-94 left as a gap.",
+ "wrong": "Drawing the missing years as zero or joining across them unmarked; plotting burials alone as unordered or sorted bars; summing over the period into two totals; claiming famine as cause."
+}

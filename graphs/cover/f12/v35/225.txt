@@ -1,0 +1,23 @@
+225-renting-timeline
+Shown first: every, events
+
+Every reading, or a form of its own
+  title: On my list, every Act since 2004 added tenant protection
+  marks: 17 Acts, spaced by the time between them.
+  on it: 1923 | Rent and Mortgage | Interest Restrictions Act | 1957 | Rent Act | 1980 | Housing Act | 1988 | Housing Act | 1996 | Housing Act | 1915 | Increase of Rent and Mortgage | Interest (War Restrictions) Act | 1920 | Increase of Rent and Mortgage | Interest (Restrictions) Act | 1939 | Rent and Mortgage Interest Restrictions Act | 1965 | Rent Act | 1974 | Rent Act | 1977 | Rent Act | 1977 | Protection from Eviction Act | less protection | more protection | 2004 | Housing Act | 2015 | Deregulation Act | 2018 | Homes (Fitness for Human Habitation) Act | 2019 | Tenant Fees Act | 2025 | Renters’ Rights Act | none | since 2004
+  press: 17 Acts from 1915 to 2025, each coded more or less protection.
+  press: Read from report.md, line 7.
+  press: The space between two Acts is the time between them.
+  spoken: On my list, every Act since 2004 added tenant protection. 5 of 17 Acts, 2004 to 2025. Housing Act, 2004, more protection; Deregulation Act, 2015, more protection; Homes (Fitness for Human Habitation) Act, 2018, more protection; Tenant Fees Act, 2019, more protection; Renters' Rights Act, 2025, more protection; and 12 more, from 1915 to 2025.
+
+Offered: 
+  O1 events of T1: Acts spaced true to time, more protection against less protection
+  O2 events of T2: Acts spaced true to time, more protection against less protection
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

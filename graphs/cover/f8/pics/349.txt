@@ -1,0 +1,26 @@
+349-two-edit-cuts
+Shown first: plain, marks
+
+The rows
+  title: Re-cut kitchen argument used shorter shots, the ending longer ones
+  on it: Average shot length, s | Walk home | 9.2 | 14.6 | Kitchen argument | 6.0 | Ending | 10.4 | Final cut | Rough cut | One very long take was broken up | 3.0 s | 12.1 s
+  press: Three scenes in the rough cut and the final cut.
+  press: Read from the write-up.
+  spoken: Re-cut kitchen argument used shorter shots, the ending longer ones. 3 scenes, each dot an average.
+
+Offered: 
+  O1 net of T1: who is linked to whom: 72 links, 73 names
+  O2 net of T2: who is linked to whom: 64 links, 65 names
+
+Asked: nothing
+
+Marked for the person: Walk home, Final cut: 9.2
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: Walk home, Final cut: 9.2 is in the source, and nothing there says it is its own.
+  sides: Rough cut and Final cut aren't one thing measured twice, so no line joins them.
+  run: no run: the names aren't places along a run

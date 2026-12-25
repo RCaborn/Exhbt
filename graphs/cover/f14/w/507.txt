@@ -1,0 +1,25 @@
+507-island-electricity-mix
+Shown first: every, family
+
+Every reading, or a form of its own
+  title: Fossil fuels fell from 72% to 31% as wind grew
+  marks: One stroke a year, cut into its shares.
+  on it: 1990 | 1995 | 2000 | 2005 | 2010 | 2015 | 2020 | 2024 | Wind 34% | Bioenergy 8% | Solar 7% | Hydro 5% | Nuclear 15% | Coal 1% | Gas 29% | Oil 1% | 72% | 31%
+  under: Eight sources, each year from 1990 to 2024, island generation.
+  press: Read from island_generation_GWh.csv.
+  press: Each share is the amount divided by everything in that year.
+  press: 14 empty cells are drawn as nothing.
+  spoken: Fossil fuels fell from 72% to 31% as wind grew. 8 lines as shares of a whole over 35 years. Fossil fuels went from 72% of the whole in 1990 to 31% in 2024. In 2024: Coal 1%, Gas 29%, Oil 1%, Wind 34%, Bioenergy 8%, Solar 7%, Hydro 5% and Nuclear 15%.
+
+Offered: 
+  O1 family of T1: each one's share of the whole, 1990 to 2024, with fossil fuels added up
+
+Asked: nothing
+
+Left out: 
+  Each share is the amount divided by everything in that year.
+  14 empty cells are drawn as nothing.
+
+The first answer stands.
+
+Misses

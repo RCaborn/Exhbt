@@ -1,0 +1,14 @@
+{
+ "subject": "Physics and astronomy",
+ "draw": true,
+ "picture": "Colour-magnitude (Hertzsprung-Russell style) diagram: B-V colour on the x axis, V magnitude on the y axis with brighter stars at the top (axis reversed), members picked out from the field, turn-off marked",
+ "finding": "The cluster's turn-off is near V 11.2, B-V 0.41; the fit puts it about 463 pc away and the turn-off suggests an age of around two billion years.",
+ "numbers": [
+  "235 stars, 181 members",
+  "turn-off V 11.2, B-V 0.41",
+  "shift 8.3 mag, about 463 pc",
+  "2 blue stragglers"
+ ],
+ "must": "V magnitude running downward (bright at the top) against B-V colour increasing to the right, the main sequence, turn-off, subgiant/red giant branch and clump readable, members distinguished from field stars, and the turn-off marked.",
+ "wrong": "Magnitude axis not reversed so the cluster looks upside down; colour axis reversed without saying; plotting all stars alike so the field stars hide the sequence; bars or a histogram of colour; treating blue stragglers as the turn-off; drawing a regression line through the sequence."
+}

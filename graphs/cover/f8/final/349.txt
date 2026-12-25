@@ -1,0 +1,22 @@
+349-two-edit-cuts
+Shown first: none
+
+Offered: 
+  O1 net of T1: who is linked to whom: 72 links, 73 names
+  O2 net of T2: who is linked to whom: 64 links, 65 names
+
+Asked: 
+  Which columns of your files show “Re-cut kitchen argument used shorter shots, the ending longer ones”?
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  means: M11: 'two lines' for 'For Kitchen argument, Ending and Walk home' joins three scenes into one line per cut.
+  unsure: Walk home, Final cut: 9.2 is in the source, and nothing there says it is its own.
+  sides: Rough cut and Final cut aren't one thing measured twice, so no line joins them.
+  means: the rows: the second look says these marks don't show it
+  means: O1, net: M5: the finding is about cut, kitchen, argument, and nothing on the picture has any of its words
+  means: O2, net: M5: the finding is about cut, kitchen, argument, and nothing on the picture has any of its words
+  means: code's own graph: M5: the finding is about cut, kitchen, argument, and nothing on the picture has any of its words

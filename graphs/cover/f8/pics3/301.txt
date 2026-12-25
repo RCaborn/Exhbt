@@ -1,0 +1,21 @@
+301-discount-framing
+Shown first: plain, marks
+
+The rows
+  title: Percent off won on a cheap bottle, money off on dear headphones
+  on it: Purchase intention score, 1 to 7, higher is more likely to buy | Water bottle, £8 | 3.86 | 4.40 | Headphones, £80 | 3.76 | Money off | Percentage off | 4.26
+  press: Read from the write-up.
+  spoken: Percent off won on a cheap bottle, money off on dear headphones. 2 products, two dots each.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “won” in your work. Is “Percent off won on a cheap bottle, money off on dear headphones” what you found?
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "unlikely"
+  run: no run: no table holds every copied number at its own step

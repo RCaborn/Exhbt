@@ -1,0 +1,14 @@
+{
+ "subject": "sport science",
+ "draw": true,
+ "picture": "shot map on a pitch, goals marked apart from misses",
+ "finding": "Conversion is far higher inside the penalty area (15/65) than outside (1/33).",
+ "numbers": [
+  "99 shots, 16 goals",
+  "inside area 15 of 65",
+  "outside 1 of 33",
+  "central close range 7 of 23"
+ ],
+ "must": "Each located shot at its position on a correctly proportioned pitch half with the penalty area and goal, goals clearly distinct from non-goals.",
+ "wrong": "Swapping x and y or putting the goal at the wrong end; stretched pitch; plotting the unlocated shot at the corner (0,0); goals hidden under other points; only bar charts of outcomes."
+}

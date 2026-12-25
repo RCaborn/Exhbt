@@ -1,0 +1,21 @@
+319-tablet-dissolution-profiles
+Shown first: plain, marks
+
+The rows
+  title: Only Batch A released drug like the reference product
+  on it: Similarity factor f2, 50 or more is similar | Batch A | 64 | Batch B | 34
+  under: Six tablets per product, one medium; no chance test.
+  press: Read from the write-up.
+  spoken: Only Batch A released drug like the reference product. 2 batches, one dot each.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  limit: The limit 50 isn't drawn: it is in rpm, and the numbers aren't.
+  run: no run: the names aren't places along a run

@@ -1,0 +1,15 @@
+{
+ "subject": "business and management",
+ "draw": true,
+ "picture": "break-even chart: total cost and revenue lines against cups sold, break-even point marked",
+ "finding": "The cart breaks even at 305 cups a month, below the 480 expected.",
+ "numbers": [
+  "660",
+  "0.83",
+  "3.00",
+  "305",
+  "480"
+ ],
+ "must": "Revenue from zero and total cost from \u00a3660 against cups per month, crossing at about 305 cups, ideally with expected sales marked.",
+ "wrong": "A bar or pie of cost items instead; cost line starting at zero; leaving out fixed costs; an axis range that does not show the crossing."
+}

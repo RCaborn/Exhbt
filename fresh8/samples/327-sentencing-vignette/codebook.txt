@@ -1,0 +1,5 @@
+cond_emp: 1=defendant employed, 2=unemployed
+cond_prior: 1=no previous convictions, 2=two previous convictions
+sentence_months: recommended custody, months (0 = none)
+serious_1to7: 1 not at all serious, 7 extremely
+gender: 1=man 2=woman 3=other/prefer not to say

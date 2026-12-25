@@ -1,0 +1,14 @@
+{
+ "subject": "biological sciences",
+ "draw": true,
+ "picture": "Michaelis-Menten plot with fitted curves, with and without inhibitor",
+ "finding": "2 mM phosphate raises the apparent Km while Vmax is about unchanged, consistent with competitive inhibition.",
+ "numbers": [
+  "Vmax no phosphate 187 mOD/min",
+  "Vmax 2 mM phosphate 191 mOD/min",
+  "Km no phosphate 0.64 mM",
+  "Km 2 mM phosphate 1.54 mM"
+ ],
+ "must": "Rate against pNPP concentration for the two phosphate levels as two series, showing that they approach a similar maximum but the inhibited one needs more substrate (a Lineweaver-Burk plot with lines meeting near the y axis is also acceptable).",
+ "wrong": "Bars of mean rate pooled over concentrations; one curve for both conditions; substrate spaced as categories; joining the raw wells in file order; including well B5 unmarked or averaging the blank cell as zero."
+}

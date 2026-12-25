@@ -1,0 +1,23 @@
+513-two-stations
+Shown first: plain, marks
+
+The rows
+  title: Fort William had more rain than Cambridge in every month
+  on it: Monthly rain, one year, mm | January | 36.1 | 243.2 | February | 28.2 | 178.8 | March | 31.4 | 189 | April | 60.8 | 114.4 | May | 29.5 | 101.6 | June | 60 | 80.9 | July | 56.5 | 109.7 | August | 68.8 | 128 | September | 58.7 | 165.7 | October | 57.5 | 206.5 | November | 35.5 | 210.9 | December | 55.4 | 234.5 | Cambridge | Fort William
+  press: One year of monthly rain at two stations.
+  press: Read from station_months.xlsx, monthly.
+  press: Also in the table: Fort William mean temp (C) and Cambridge mean temp (C).
+  spoken: Fort William had more rain than Cambridge in every month. 12 months, two dots each.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “every” in your work. Is “Fort William had more rain than Cambridge in every month” what you found?
+
+Left out: 
+  Also in the table: Fort William mean temp (C) and Cambridge mean temp (C)
+
+The first answer stands.
+
+Misses
+  run: no run: too many numbers were copied to print each on a line

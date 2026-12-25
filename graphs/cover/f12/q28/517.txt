@@ -1,0 +1,30 @@
+517-vowels-two-towns
+Shown first: every, placed
+
+Every reading, or a form of its own
+  title: Speakers from town A said BATH like TRAP; town B did not
+  marks: One dot for each speaker.
+  on it: F1: mouth more open ↓ | 400 | 600 | 800 | 2,500 | 2,000 | 1,500 | 1,000 Hz | F2: tongue further back → | hid | head | had | path | cud | hood | who’d | heed
+  press: 6 speakers in town A and 7 in town B, 421 tokens.
+  press: Read from vowel_measurements.csv.
+  press: Nearest the middle of their own word: hid 32 of 50, head 43 of 48, had 38 of 56, path 19 of 53, cud 22 of 52, hood 44 of 52, who’d 40 of 55, heed 54 of 54. A middle is the average place of a group’s speakers.
+  press: Further left goes with more F2.
+  press: Further down goes with more F1.
+  press: One has no place on the two scales, so there is no dot for it.
+  spoken: Speakers from town A said BATH like TRAP; town B did not. 420 speakers placed so that like stands by like, in 8 groups: hid, head, had, path, cud, hood, who'd, heed. Second resonance (F2): tongue further back. First resonance (F1): mouth more open. 292 of 420 stand nearest the middle of their own word.
+
+Offered: 
+  O1 placed of T1: each token placed by its first two resonances, as vowel charts are drawn
+  O2 grid of T1: tokens by speaker and vowel, a dot for each
+  O3 grid of T1: tokens by speaker and word, a dot for each
+
+Asked: nothing
+
+Left out: 
+  Further left goes with more F2.
+  Further down goes with more F1.
+  One has no place on the two scales, so there is no dot for it.
+
+The first answer stands.
+
+Misses

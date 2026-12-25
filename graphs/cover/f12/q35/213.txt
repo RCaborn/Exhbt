@@ -1,0 +1,24 @@
+213-falls-screening
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Slower walking test times went with falls in the next six months
+  marks: 132 people, tried at every cut-off.
+  on it: 0% | 50% | 100% | Caught, of the people who fell | 0% | 50% | 100% | Wrongly flagged | 28 of 42 caught | 76 of 90 cleared | A coin toss | 67% | at 13.5 seconds | 88% | caught at 11 seconds
+  press: 132 people aged 66 and over, 42 of whom fell.
+  press: Read from tug_and_falls.csv.
+  press: 2 people have something missing and aren’t counted.
+  spoken: Slower walking test times went with falls in the next six months. The share caught against the share wrongly flagged, at every cut-off. Area under the curve 0.83, where a coin toss gives 0.50. At 13.5 seconds it caught 67%, 28 of 42, and cleared 84%, 76 of 90. At 11 seconds it caught 88%, 37 of 42, and cleared 48%, 43 of 90.
+
+Offered: 
+  O1 curve of T1: how well tug tells fell within 6 months apart, a step for each person
+
+Asked: nothing
+
+Left out: 
+  2 people have something missing and aren't counted
+
+The first answer stands.
+
+Misses
+  words: fit: the write-up speaks of a fit (filt), and none worked out from its tables gives its numbers back, so no curve is drawn

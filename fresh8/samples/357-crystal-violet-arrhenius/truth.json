@@ -1,0 +1,16 @@
+{
+ "subject": "chemistry",
+ "draw": true,
+ "picture": "Arrhenius plot, ln k' against 1/T with fitted line",
+ "finding": "ln k' falls linearly with 1/T, giving an activation energy of 61.3 kJ/mol.",
+ "numbers": [
+  "Ea 61.3 kJ/mol",
+  "k' at 20.1 C = 1.36e-3 s^-1",
+  "k' at 25.0 C = 2.20e-3 s^-1",
+  "k' at 30.2 C = 3.38e-3 s^-1",
+  "k' at 34.9 C = 5.00e-3 s^-1",
+  "k' at 40.1 C = 6.69e-3 s^-1"
+ ],
+ "must": "Five points of ln k' against 1/T in kelvin with a straight line of negative slope (the ln A against time fits are an acceptable supporting picture, not the main one).",
+ "wrong": "Using Celsius for 1/T; plotting raw absorbance traces only as the finding; plotting k' against T with a straight line; treating the run number as temperature; letting the stray point set run 3's fit."
+}

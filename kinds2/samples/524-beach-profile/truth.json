@@ -1,0 +1,16 @@
+{
+ "subject": "Geography",
+ "draw": true,
+ "picture": "Both beach profiles (height against distance) on the same axes, with areas of loss and gain shaded",
+ "finding": "Between October and February the upper beach was cut back and material built up lower down, with a net loss on this line smaller than the amount moved off the upper beach.",
+ "numbers": [
+  "max lowering 1.08 m at about 12 m",
+  "max rise 0.59 m at about 48 m",
+  "changeover about 29 m",
+  "loss 15.8 m2",
+  "gain 12.7 m2",
+  "net -3.1 m2"
+ ],
+ "must": "The two dated profiles on shared axes of distance from the post and height, each plotted at its own distances, with erosion and deposition distinguishable.",
+ "wrong": "Pairing the two surveys by row so February's extra points shift it; categorical (evenly spaced) x axis; treating the missing reading as zero; shading without telling gain from loss; an unstated, hugely exaggerated vertical scale read as a cliff."
+}

@@ -1,0 +1,25 @@
+235-phone-sleep-mediation
+Shown first: every, path
+
+Every reading, or a form of its own
+  title: Poor sleep may explain most of the link between phones and concentration
+  marks: Bold threads run all the way through.
+  on it: −0.09 | directly, could be nothing | Phone use | Sleep | Concentration | −0.37 | less sleep | 0.53 | more concentration | −0.20 | of the −0.29 goes through sleep | −0.28 to −0.12, 95% sure
+  press: 186 students, one survey on one day; cannot show which came first.
+  press: Read from the write-up.
+  press: The more threads an arrow has, the stronger the link. One thread is 0.01 of an arrow’s number.
+  press: A minus means that as one goes up, the other goes down.
+  press: A broken arrow is one that could be nothing.
+  spoken: Poor sleep may explain most of the link between phones and concentration. Phone use to concentration through sleep: −0.20, −0.28 to −0.12, 95% sure. Phone use to concentration in all: −0.29. Phone use to sleep −0.37; Sleep to concentration 0.53; Phone use to concentration −0.09, −0.21 to 0.03, which could be nothing.
+
+Offered: 
+  O1 path of T1: how phone use is linked to concentration through sleep, a number on each arrow
+  O2 scale of T1: how far people agreed with each of 4 statements, a dash for each answer
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

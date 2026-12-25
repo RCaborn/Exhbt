@@ -1,0 +1,15 @@
+308-scarcity-message-survey
+Shown first: none
+
+Offered: nothing
+
+Asked: 
+  What did you find, in one sentence with its number?
+
+Left out: nothing
+
+The first answer should go back: "4.20", which you gave Only 3 left page, stands beside another name in the source. Read the source again and send the whole object again.
+
+Misses
+  swap: Only 3 left page: 4.20 belongs to another name.
+  shape: Too few of the numbers are in the source.

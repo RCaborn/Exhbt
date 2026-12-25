@@ -1,0 +1,25 @@
+510-lowpass-filter
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Measured cut-off came in 8% below the predicted figure
+  marks: Dots are measured, the line is calculated.
+  on it: −80 | −60 | −40 | −20 | 0 | Gain, dB | 100 | 1,000 | 10,000 | 100,000 | Freq, Hz | 1,032 Hz | measured | 1,123 calculated | at 3 dB down, half the power
+  under: 24 frequencies from 20 Hz to 200 kHz.
+  press: Read from sallen_key_bench.csv.
+  press: Gain is 20 log₁₀ of the output over the input.
+  spoken: Measured cut-off came in 8% below the predicted figure. Gain along freq, 24 readings beside the calculated curve. 1,032 Hz the measured cut-off, 1,123 Hz calculated.
+
+Offered: 
+  O1 curve of T1: measured gain beside the calculated curve, and where each one cuts off
+  O2 curve of T1: phase along frequency, a dot for each
+  O3 tracks of T1: gain and phase over one scale of frequency, measured beside calculated
+
+Asked: nothing
+
+Left out: 
+  Gain is 20 log₁₀ of the output over the input
+
+The first answer stands.
+
+Misses

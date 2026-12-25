@@ -1,0 +1,17 @@
+import re
+G='/tmp/claude-0/s/707838359436/scratchpad/night/graphs'
+s=open(G+'/round13.js',encoding='utf-8').read()
+s=s.replace("name: 'graphs-round-thirteen'","name: 'graphs-round-fourteen'")
+s=re.sub(r"description: 'Teach the graph engine.*?',","description: 'Safeguards that stop a graph that says nothing or says it about the wrong thing, and the last faults that can be seen in the new pictures',",s,1)
+s=s.replace("detail: 'four builders, each in its own copy of the graph engine'","detail: 'two builders, each in its own copy of the graph engine'")
+s=s.replace("Never open ${N}/fresh7 or ${N}/unseen, and keep listing patterns away from both (name folders outright).","Never open ${N}/fresh7, ${N}/unseen or ${N}/kinds3, and keep listing patterns away from all three (name folders outright).")
+s=s.replace("engine7${l}","engine8${l}").replace("round13-${l}","${BRANCH[l]}").replace("ROUND13.md","ROUND14.md")
+s=s.replace("Three others work on this machine beside you","Five others work on this machine beside you")
+s=s.replace("(about 4 GB left)","(about 6 GB left)")
+s=s.replace("the start, the four faults, part ${l}, and the last two sections","the start, part ${l}, and the last section")
+s=s.replace("(the start, part ${l} and the last two sections)","(the start, part ${l} and the last section)")
+s=re.sub(r"const JOBS = \[.*?\n\]\n","const JOBS = [\n  ['g', 'the safeguards every graph goes through'],\n  ['h', 'the faults you can see'],\n]\n",s,1,re.S)
+s=s.replace("const REPORT = {","const BRANCH = { g: 'r14-gates', h: 'r14-marks' }\nconst REPORT = {",1)
+s=s.replace("four that need the new forms or rules in a shape","four that need the new rules in a shape").replace("(ROUND14.md says how to list the graphs that look different)","(ROUND13.md, \"Where things stand\", says how to list the graphs that look different)")
+s=s.replace("Then ${G}/engine8${l}/FORMS.md.","Then ${G}/engine8${l}/FORMS.md, and where it helps ${G}/R13-REPORTS.txt (what the last round built and left).")
+open(G+'/round14.js','w',encoding='utf-8').write(s)

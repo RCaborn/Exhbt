@@ -1,0 +1,23 @@
+346-dye-lightfastness
+Shown first: plain, marks
+
+The rows
+  title: Madder with iron held its colour best in six weeks of daylight
+  on it: Colour change after six weeks in a south window, grey scale score, 5 is no change | Madder with iron | Red cabbage, no mordant | 1 | 4.5
+  press: Three swatches of each combination, six weeks in a south window.
+  press: Read from the write-up.
+  spoken: Madder with iron held its colour best in six weeks of daylight. 2 dyes, one dot each.
+
+Offered: 
+  O1 boxes of R1: every swatch as a dot, each dye by each mordant, with the averages
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: Red cabbage, no mordant: 1.0 is in the source, and nothing there says it is its own.
+  words: note: nothing bears out "misses"
+  run: no run: the names aren't places along a run

@@ -1,0 +1,23 @@
+320-oat-breakfast-glucose
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Instant oats pushed blood sugar higher than jumbo oats did
+  marks: 244 readings, one dot each. Lines join the averages.
+  on it: 4 | 6 | 8 | 10 | Blood glucose, mmol/L, over 120 minutes after eating | 0 | 20 | 40 | 60 | 80 | 100 | 120 | Time, min | 8.29 | Glucose drink | 7.66 | Instant oats | 6.65 | Jumbo oats | averages at 30 min
+  press: 12 volunteers on three mornings; no statistical test was run.
+  press: Read from glucose_readings.csv.
+  press: The 7 columns t0 to t120 are one reading each along time.
+  spoken: Instant oats pushed blood sugar higher than jumbo oats did. Blood glucose along time, 244 readings. Glucose drink: highest 8.3 at 30 min, last 5.0 at 120 min; Instant oats: highest 7.7 at 30 min, last 5.3 at 120 min; Jumbo oats: highest 7.1 at 45 min, last 5.4 at 120 min.
+
+Offered: 
+  O1 curve of R1: glucose at every step of time, a curve for each food
+
+Asked: nothing
+
+Left out: 
+  The 7 columns t0 to t120 are one reading each along time.
+
+The first answer stands.
+
+Misses

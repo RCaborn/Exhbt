@@ -1,0 +1,23 @@
+345-outdoor-learning
+Shown first: every, scale
+
+Every reading, or a form of its own
+  title: Most staff backed outdoor lessons, but only 27% felt confident teaching them
+  marks: 37 answered, one dash each, taller for a stronger answer.
+  on it: neither | ← disagreed | agreed → | I think outdoor lessons help children learn | 3% | 86% | Behaviour is harder to manage outside | 27% | 62% | The school grounds are suitable for teaching | 37% | 57% | My school leaders encourage outdoor learning | 22% | 46% | I have enough planning time to take lessons outside | 64% | 22% | I feel confident teaching maths or English outdoors | 68% | 27%
+  under: 37 returned questionnaires from two schools.
+  press: Read from tally.csv.
+  press: Some people left a line blank. Each share is out of those who answered it.
+  spoken: Most staff backed outdoor lessons, but only 27% felt confident teaching them. I feel confident teaching maths or English outdoors: 27% agreed, 68% disagreed, 5% neither; I think outdoor lessons help children learn: 86% agreed, 3% disagreed, 11% neither; Behaviour is harder to manage outside: 62% agreed, 27% disagreed, 11% neither; The school grounds are suitable for teaching: 57% agreed, 37% disagreed, 6% neither; My school leaders encourage outdoor learning: 46% agreed, 22% disagreed, 32% neither; I have enough planning time to take lessons outside: 22% agreed, 64% disagreed, 14% neither.
+
+Offered: 
+  O1 scale of T1: how the answers to each statement fell on either side of the middle, a dash for each
+
+Asked: nothing
+
+Left out: 
+  Some people left a line blank. Each share is out of those who answered it.
+
+The first answer stands.
+
+Misses

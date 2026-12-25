@@ -1,0 +1,3 @@
+import { readFileSync } from "node:fs"; import { getDocumentProxy } from "/home/user/Exhbt/.claude/worktrees/rel-e/node_modules/unpdf/dist/index.mjs";
+const pdf = await getDocumentProxy(new Uint8Array(readFileSync(process.argv[2]!))); const p = await pdf.getPage(Number(process.argv[3] ?? 1)); const c = await p.getTextContent(); console.log(p.view, p.rotate, pdf.numPages);
+for (const i of (c.items as any[]).slice(0, Number(process.argv[4] ?? 80))) console.log(JSON.stringify(i.str), i.transform?.map((v: number) => +v.toFixed(1)).join(","), "w", i.width?.toFixed(1), i.hasEOL ? "EOL" : "", i.fontName, i.dir);

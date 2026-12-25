@@ -1,0 +1,15 @@
+{
+ "kind": "K19",
+ "subject": "Business and management",
+ "finding": "One adviser, S14, is on 15 of the 20 advice links between the two offices.",
+ "numbers": [
+  "38",
+  "146",
+  "20",
+  "15",
+  "75%",
+  "19"
+ ],
+ "must": "The 38 staff as points joined by their links, the two offices told apart, and S14 picked out as the one holding most of the links between them.",
+ "wrong": "A bar chart of how often each person asks, or an unlabelled tangle where the two offices and S14 cannot be told apart."
+}

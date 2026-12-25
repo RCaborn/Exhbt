@@ -1,0 +1,27 @@
+307-recycling-contamination
+Shown first: every, time
+
+Every reading, or a form of its own
+  title: Posters and lid labels cut North’s recycling contamination, then it faded
+  marks: 59 readings, one dot each.
+  on it: 0 | 20 | 40 | 60 | Contamination, % | 2 | 4 | 6 | 8 | 10 | Week | North | 23.6 to 17.8% | South | 24.5 to 15.1% | Week 5
+  press: Ten weekly weighings at three stations per building.
+  press: Read from bin_weighings.csv.
+  press: Lines join the averages.
+  press: Contamination: contaminant as a percentage of total, worked out for each row as the write-up says.
+  spoken: Posters and lid labels cut North's recycling contamination, then it faded. No significance test, so a gap this size could be chance. 59 readings, one dot each.
+
+Offered: 
+  O1 time of T1: contamination, %, along week, a line for each building
+  O2 marks of T1: contamination, %, by building, a dot for each row
+
+Asked: 
+  Your write-up says the gap could be chance. Is “Posters and lid labels cut North's recycling contamination, then it faded” still what you found?
+
+Left out: 
+  Contamination: contaminant as a percentage of total, worked out for each row as the write-up says
+
+The first answer stands.
+
+Misses
+  mark: nothing was marked

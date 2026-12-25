@@ -1,0 +1,22 @@
+307-recycling-contamination
+Shown first: every, panels
+
+Every reading, or a form of its own
+  title: Posters cut recycling contamination in North, but the effect faded
+  marks: A picture for each of 6 stations.
+  on it: Week | 0 | 5 | 10 | 0 | 5 | 10 | 12 Jan | 16 Mar | 12 Jan | 16 Mar | 12 Jan | 16 Mar | 2026 | N1 | at the end | N2 | N3 | S1 | S2 | S3 | 10 | 10 | 10 | 10 | 10 | 10
+  under: Ten weeks, three bins per building; too few buildings to test chance.
+  press: Read from bin_weighings.csv.
+  press: Effect began to wear off from week 8.
+  spoken: Posters cut recycling contamination in North, but the effect faded. N1, 10; N2, 10; N3, 10; S1, 10; S2, 10; S3, 10.
+
+Offered: 
+  O1 panels of T1: week along date, a small picture for each station
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

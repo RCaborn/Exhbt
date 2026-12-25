@@ -1,0 +1,27 @@
+522-double-slit
+Shown first: every, family
+
+Every reading, or a form of its own
+  title: Light sensor scan of a double slit matched the labelled slit sizes
+  marks: 239 readings and the fitted curve.
+  on it: 0 | 2 | 4 | Light reading, V | What the curve missed, V | −0.1 | 0.0 | 0.1 | −30 | −20 | −10 | 0 | 10 | 20 | 30 mm | Position | left out | Slits 0.2509 mm apart | labelled 0.25 | 0.0412 mm wide | labelled 0.04
+  press: Read from slit_scan_run3.csv.
+  press: The reading in the dark, 0.071 V, is taken off every one.
+  press: The curve is fitted again here from the readings, and gives the write-up’s own numbers.
+  press: One row left out.
+  spoken: Light sensor scan of a double slit matched the labelled slit sizes. 239 readings of light reading along position, with the fitted curve for two slits. The curve misses a reading by 0.018 V on the whole, where the peak is 4.082 V.
+
+Offered: 
+  O1 family of T1: every reading with the fitted curve for two slits, and what it missed
+  O2 curve of T1: sensor along position, a dot for each
+
+Asked: nothing
+
+Left out: 
+  One row left out, as the write-up says.
+  The reading in the dark, 0.071 V, is taken off every one.
+  The curve is fitted again here from the readings, and gives the write-up's own numbers.
+
+The first answer stands.
+
+Misses

@@ -1,0 +1,30 @@
+332-checkout-usability-study
+Shown first: every, people
+
+The rows
+  title: One-page checkout was quicker for 15 of 16 people
+  marks: One line per person.
+  on it: Time from basket to order confirmation, s | P14 | 135.1 | 80.4 | P09 | 104.9 | 72.2 | P10 | 98.1 | 65.9 | P01 | 93.2 | 61.2 | P15 | 87.9 | 63.4 | P13 | 72.9 | 50.7 | P06 | 105.8 | 83.7 | P08 | 62.9 | 41.3 | P07 | 71.6 | 50.6 | P04 | 76.9 | 57.1 | P05 | 96.2 | 76.4 | P12 | 58.1 | 39.3 | P16 | 108.8 | 90 | P03 | 74 | 56.8 | P02 | 105.3 | 94 | P11 | 95.9 | 124.6 | Three-page flow | One-page flow
+  press: Read from usability_results.xlsx, results.
+  press: Also in the table: B_err, A_err, A_sus and B_sus.
+  spoken: One-page checkout was quicker for 15 of 16 people. 16 people, one line each.
+
+Every reading, or a form of its own
+  title: One-page checkout was quicker for 15 of 16 people
+  marks: 16 people and their average; grey didn’t fall.
+  on it: 25 | 50 | 75 | 100 | 125 s | Time from basket to order confirmation | Three-page flow | One-page flow | 90.5 s | 69.2 s
+  under: 15 of the 16 went down, 1 went up (grey).
+  press: Read from usability_results.xlsx, results.
+  spoken: One-page checkout was quicker for 15 of 16 people. Three-page flow 90.5 s, One-page flow 69.2 s; 1 went up, 15 went down.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: The source calls them A_time_s and B_time_s, and nothing there says that Three-page flow and One-page flow are the same.
+  words: tested: nobody read it again, and the source never says "using"

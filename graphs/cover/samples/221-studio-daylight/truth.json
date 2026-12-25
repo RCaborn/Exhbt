@@ -1,0 +1,14 @@
+{
+ "kind": "K21",
+ "subject": "Architecture",
+ "finding": "About half (52%) of the studio floor reaches a 2% daylight factor, and it falls below that about 4.75 m from the windows.",
+ "numbers": [
+  "52%",
+  "2%",
+  "13.59%",
+  "4.75 m",
+  "1.2%"
+ ],
+ "must": "The floor as a plan, 12 m by 8 m, shaded or contoured by daylight factor with a scale, the window side marked and the 2% line drawn.",
+ "wrong": "One line of average light against depth, which loses the two windows, or a plan stretched so 12 m and 8 m look the same."
+}

@@ -1,0 +1,14 @@
+{
+ "subject": "physics",
+ "draw": true,
+ "picture": "semi-log plot of corrected count rate against lead thickness with fitted line",
+ "finding": "Count rate falls exponentially with lead thickness with mu = 0.112 per mm.",
+ "numbers": [
+  "mu 0.112 mm^-1",
+  "half value thickness 6.2 mm",
+  "rate at 0 mm 38.2 s^-1",
+  "rate at 25.2 mm 2.33 s^-1"
+ ],
+ "must": "Background-corrected rate against thickness in mm, on a log axis (or as ln rate) with the straight fit, ideally with error bars; a linear-axis plot with an exponential curve is acceptable.",
+ "wrong": "Plotting raw counts without subtracting background while quoting mu; a straight line on linear axes; thickness as evenly spaced categories; a bar chart."
+}

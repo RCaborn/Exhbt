@@ -1,0 +1,3 @@
+const E = process.argv[2]!; const { graphOf, askAgain, planOf } = await import(`${E}/graph5`); const kit = await import(`${E}/test/review6/kit`);
+const all = (await Promise.all(["cells","circles2","dollar4","dollar5","first","lines1","lines2","lines2b","more1","more2","more3","more4","more5","rows1","rows2","words1","words2","words3"].map(async (f) => (await import(`${E}/test/review6/${f}`)).default))).flat() as any[];
+for (const id of ["P3", "P7"]) { const c = all.find((q) => q.id === id), { d, again } = await kit.run(c); console.log(id, Object.keys(d), JSON.stringify({ ...d, plain: undefined, every: undefined }).slice(0, 900), "\nAGAIN:", String(again).slice(0, 700)); }

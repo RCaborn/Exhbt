@@ -1,0 +1,27 @@
+322-meta-analysis-walking-bp
+Shown first: plain, marks
+
+The rows
+  title: Walking lowered blood pressure more than usual care in most trials
+  marks: Thin lines show one standard deviation.
+  on it: Change in office systolic blood pressure over the trial, mmHg | Trial B | 0.4 | −4.9 | Trial G | 0.6 | −4.1 | Trial A | −6.1 | Trial E | −1.7 | −4.4 | Trial D | −0.1 | −2.4 | Trial F | −0.2 | −1.6 | Trial C | −5.8 | −3.9 | Usual care | Walking | −2.8 mmHg | A gap this size could be chance
+  press: Seven trials, 8 to 26 weeks; pooled gap clear of zero.
+  press: A standard deviation says how far readings usually lie from their average. A long line means they were spread out.
+  press: Each dot is an average.
+  press: Read from extraction_sheet.xlsx, extraction.
+  press: Also in the table: weeks.
+  spoken: Walking lowered blood pressure more than usual care in most trials. 7 trials, each dot an average.
+
+Offered: nothing
+
+Asked: 
+  Your write-up says the gap could be chance. Is “Walking lowered blood pressure more than usual care in most trials” still what you found?
+
+Left out: 
+  Also in the table: weeks
+
+The first answer stands.
+
+Misses
+  words: title put right: 'in seven trials' is wrong: walking lowered blood pressure more in only six trials. Trial C favoured usual care (-5.8 vs -3.9).
+  run: no run: too many numbers were copied to print each on a line

@@ -1,0 +1,27 @@
+305-castle-visitor-ratings
+Shown first: plain, marks
+
+The rows
+  title: Signs and parking mattered most but the castle delivered them poorly
+  on it: Mean score out of 5, higher is more important or better done | Ease of parking | 4.04 | Clear signs and directions | 4.35 | Gift shop range | 3.73 | ~2.59 | Performance | Importance | Average importance 3.66, crosshairs | 2.60 | 2.97 | Does well at what people care little about
+  press: 127 visitors rated ten features; three shown here.
+  press: Read from the write-up.
+  spoken: Signs and parking mattered most but the castle delivered them poorly. 3 features, each dot an average.
+
+Offered: nothing
+
+Asked: nothing
+
+Marked for the person: Clear signs and directions, Importance: 4.35; Clear signs and directions, Performance: 2.97; Ease of parking, Importance: 4.04; Ease of parking, Performance: 2.60
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: Clear signs and directions, Importance: 4.35 is in the source, and nothing there says it is its own.
+  unsure: Clear signs and directions, Performance: 2.97 is in the source, and nothing there says it is its own.
+  unsure: Ease of parking, Importance: 4.04 is in the source, and nothing there says it is its own.
+  unsure: Ease of parking, Performance: 2.60 is in the source, and nothing there says it is its own.
+  unsure: Nothing in the source says which numbers are for Clear signs and directions and Ease of parking.
+  run: no run: the names aren't places along a run

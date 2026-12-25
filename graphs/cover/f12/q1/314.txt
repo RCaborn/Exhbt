@@ -1,0 +1,22 @@
+314-barley-nitrogen-trial
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Barley yield flattened above about 140 kg of nitrogen per hectare
+  marks: 23 plots, one dot each. The line is the project’s own fit.
+  on it: 0 | 2 | 4 | 6 | Yield, t/ha | 0 | 50 | 100 | 150 | 200 | Nitrogen rate, kg/ha | 136 kg/ha | economic optimum | peak at 169
+  press: Read from plot_weights.csv.
+  press: Yield is worked out as the file says: kg x (100 - MC)/85 / area x 10.
+  spoken: Barley yield flattened above about 140 kg of nitrogen per hectare. Yield along nitrogen rate, 23 plots with the curve the project fitted. 136 kg/ha economic optimum.
+
+Offered: 
+  O1 curve of T1: every yield with the fitted curve, and the best nitrogen rate, 136
+
+Asked: nothing
+
+Left out: 
+  Yield is worked out as the file says: kg x (100 - MC)/85 / area x 10
+
+The first answer stands.
+
+Misses

@@ -1,0 +1,22 @@
+353-studio-daylight-survey
+Shown first: plain, time
+
+The rows
+  title: Useful daylight in the studio fell off quickly away from the windows
+  on it: Median daylight factor, % of outside light | 0.5 | 1.5 | 2.5 | 3.5 | 4.5 | 5.5 | 6.5 | Distance from the window, m | 2.9% | electric light needed below 2% | 8.4% | 0.8%
+  under: No figures at 1.5 m, 3.5 m, 4.5 m and 5.5 m.
+  press: Seven distances along three lines, one overcast day.
+  press: Read from the write-up.
+  spoken: Useful daylight in the studio fell off quickly away from the windows. 1 reading, one line each.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “fell” in your work. Is “Useful daylight in the studio fell off quickly away from the windows” what you found?
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  run: no run: no table holds every copied number at its own step

@@ -1,0 +1,23 @@
+522-double-slit
+Shown first: plain, marks
+
+The rows
+  title: Fitted slit sizes came out close to the labelled slide values
+  on it: Slit size, mm | Slit width | 0.0412 | 0.04 | Slit separation | 0.2509 | 0.25 | Fitted from pattern | Labelled on slide
+  under: One slide and one fit to a sensor scan.
+  press: Read from the write-up.
+  press: Typed with a ±, which isn’t drawn: Slit separation 0.2509 ± 0.00004 mm; Slit width 0.0412 ± 0.00005 mm.
+  spoken: Fitted slit sizes came out close to the labelled slide values. 2 slit dimensions, two dots each.
+
+Offered: 
+  O1 curve of T1: sensor along position, a dot for each
+
+Asked: nothing
+
+Left out: 
+  Typed with a ±, which isn't drawn: Slit separation 0.2509 ± 0.00004 mm; Slit width 0.0412 ± 0.00005 mm
+
+The first answer stands.
+
+Misses
+  run: no run: the names aren't places along a run

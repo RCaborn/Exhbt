@@ -1,0 +1,27 @@
+223-soil-texture
+Shown first: every, thirds
+
+Every reading, or a form of its own
+  title: The river field’s soil is clay where the top field’s is sandy
+  marks: 30 samples, a dot each. Nearer a corner means more of it. Rings are averages.
+  on it: 100% clay | 100% sand | 100% silt | sandy loam | clay loam | sandy clay | silty clay | silty clay loam | sandy clay loam | sandy silt | loam | silt loam | sand | 20 | 40 | 60 | 80 | 20 | 60 | 80 | 20 | 60 | 80 | Top field | 28% | 34% | 38% | River field | R10
+  press: Read from texture_results.xlsx, Hydrometer.
+  press: R10: possibly a buried gravel bar.
+  press: Each side is a scale from 0 to 100%. The thin lines run from an average to the sides, to where each part is read.
+  press: A ring is the average of a group.
+  press: Dots that touch in a row have the same three numbers.
+  press: R9 stands on a border and is counted as clay.
+  press: The lines inside are the texture classes of the Soil Survey of England and Wales.
+  spoken: The river field's soil is clay where the top field's is sandy. Top field averaged 11% clay, 64% sand and 25% silt; 16 of 16 are sandy loam. River field averaged 28% clay, 34% sand and 38% silt; 12 of 14 are clay loam, 1 of 14 is clay and 1 of 14 is sandy loam. 1 of 14: clay. Each part is out of 100%.
+
+Offered: 
+  O1 thirds of T1: each sample's sand, silt and clay in one triangle, by field, with texture classes
+
+Asked: nothing
+
+Left out: 
+  The lines inside are the texture classes of the Soil Survey of England and Wales.
+
+The first answer stands.
+
+Misses

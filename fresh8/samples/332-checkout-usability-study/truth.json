@@ -1,0 +1,14 @@
+{
+ "subject": "computing",
+ "draw": true,
+ "picture": "completion time for design A against design B, paired by participant (or means with spread)",
+ "finding": "The single page checkout was faster, 69.2 s against 90.5 s.",
+ "numbers": [
+  "A mean time 90.5 s",
+  "B mean time 69.2 s",
+  "15 of 16 faster with B",
+  "SUS A 60.9, B 69.8"
+ ],
+ "must": "A and B completion times side by side, preferably each participant's pair joined, or means or boxes with spread, in seconds.",
+ "wrong": "Putting time, errors and SUS on one axis; treating the groups as independent designs by comparing grp 1 with grp 2; bars per participant with no summary; a preference pie as the main result."
+}

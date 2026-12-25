@@ -1,0 +1,28 @@
+501-rocky-shore-zonation
+Shown first: plain, time
+
+The rows
+  title: Each seaweed and animal peaked at its own height up the shore
+  on it: Cover of each seaweed and barnacles, % | 0 | 20 | 40 | 60 | 80 | 0 | 3 | 6 | 9 | 12 | 15 | 18 | 21 | 24 | 27 | 30 | Distance up shore, m | Barnacles | Serrated wrack | Bladder wrack | Channelled wrack
+  under: Some figures are missing.
+  press: Read from shore_transect.xlsx, transect.
+  press: No figure for Bladder wrack at 15 m.
+  press: Species not shown: Height above low water (m), Limpets (count) and Rough periwinkle (count).
+  press: The scale in full: Cover of each seaweed and barnacles, judged by eye.
+  spoken: Each seaweed and animal peaked at its own height up the shore. 4 species, one line each.
+
+Offered: 
+  O1 curve of T1: limpets along distance up shore, a dot for each
+
+Asked: 
+  We couldn’t check “Each” in your work. Is “Each seaweed and animal peaked at its own height up the shore” what you found?
+
+Left out: 
+  Species not shown: Height above low water (m), Limpets (count) and Rough periwinkle (count)
+
+The first answer stands.
+
+Misses
+  words: note: it isn't about a point on the graph
+  words: tested: nobody read it again, and the source never says "apart"
+  run: no run: too many numbers were copied to print each on a line

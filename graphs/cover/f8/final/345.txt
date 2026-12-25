@@ -1,0 +1,23 @@
+345-outdoor-learning
+Shown first: plain, shares
+
+The rows
+  title: Staff backed outdoor lessons but lacked planning time and confidence
+  on it: Said so, % of those answered | 0% | 50% | 100% | Agreed outdoor | lessons help learning | Not confident teaching | maths or English outdoors | Not enough planning time | Thought behaviour harder outside | 86% | 68% | 64% | One person left it blank | 62%
+  press: 37 staff at two schools, 36 on planning time.
+  press: Read from the write-up.
+  spoken: Staff backed outdoor lessons but lacked planning time and confidence. Agreed outdoor lessons help learning 32 of 37, Not confident teaching maths or English outdoors 25 of 37, Not enough planning time 23 of 36, Thought behaviour harder outside 23 of 37.
+
+Offered: nothing
+
+Asked: nothing
+
+Marked for the person: Not confident teaching maths or English outdoors, Said so: 25
+
+Left out: nothing
+
+The first answer went back: "37", which you gave Not confident teaching maths or… for Answered, stands beside another name in the source. Read the source again and send the whole object again.
+
+Misses
+  unsure: Not confident teaching maths or English outdoors, Said so: 25 is in the source, and nothing there says it is its own.
+  run: no run: it is no comparison of steps

@@ -1,0 +1,3 @@
+25 Dec, 04:31: the workflow's notice printed Haiku's answers for 301 to 312 (its findings and kinds, not the projects). No rule was changed because of them. From here on every step writes to files and prints counts.
+
+25 Dec, 04:57 UTC. The measure: 60 judged. First look: right 3, small mend 24, wrong 15, rightly none 11, wrongly none 7. After a second judge looked at the three called right: right 0, small mend 27, wrong 15, rightly none 11, wrongly none 7. Engine f698a48, Haiku's own answers, second answers for six, second looks for 36. From here on the set is opened to mend what it shows, so it can't measure again.

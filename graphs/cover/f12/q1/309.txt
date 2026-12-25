@@ -1,0 +1,22 @@
+309-warehouse-abc-picks
+Shown first: every, whole
+
+Every reading, or a form of its own
+  title: Far-zone bays held many of the most-picked lines
+  marks: One dash per sku, as long as its pick lines.
+  on it: Share of pick lines, by zone | A | Near 25% | Middle 18% | B | Middle 43% | Near 21% | C | Near 41% | Middle 29% | 57% | far | 36% | 30%
+  under: 163 SKUs and 47,877 pick lines in twelve months.
+  press: Read from pick_lines_by_sku.xlsx, Pick data.
+  spoken: Far-zone bays held many of the most-picked lines. 163 skus, one dash each, as long as its pick lines. Far: A 57%, B 36%, C 30%.
+
+Offered: 
+  O1 curve of R1: how much of all pick lines the biggest few hold, added up from the most down
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  file: The answer gives a view of T1 and no rows.

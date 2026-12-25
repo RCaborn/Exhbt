@@ -1,0 +1,14 @@
+{
+ "subject": "biological sciences",
+ "draw": true,
+ "picture": "box plot (with points) of height:length ratio, exposed against sheltered",
+ "finding": "Limpets on the exposed shore have a lower height:length ratio than those on the sheltered shore.",
+ "numbers": [
+  "median ratio exposed 0.36",
+  "median ratio sheltered 0.41",
+  "n exposed 53",
+  "n sheltered 43"
+ ],
+ "must": "The distribution of height/length ratio for each shore side by side, showing the lower values on the exposed shore and the overlap.",
+ "wrong": "Plotting raw height or length instead of the ratio; bars of means with a truncated axis and no spread; treating the blank height as zero; using limpet number or quadrat number as a measurement."
+}

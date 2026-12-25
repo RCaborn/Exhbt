@@ -1,0 +1,18 @@
+{
+ "subject": "Physics / electronics",
+ "draw": true,
+ "picture": "Family of I-V curves, one per light level, on shared axes, with the maximum power point marked on each",
+ "finding": "Short-circuit current scales linearly with light (R2 0.9994) while open-circuit voltage changes only from 2.75 to 3.44 V and Pmax rises about 16-fold.",
+ "numbers": [
+  "Isc at 100: 13 mA",
+  "Isc at 300: 37 mA",
+  "Isc at 500: 61 mA",
+  "Isc at 700: 85 mA",
+  "Isc at 900: 112 mA",
+  "Voc at 100 2.75 V and at 900 3.44 V",
+  "Pmax 16 to 254 mW",
+  "slope 0.123 mA per W/m2, R2 0.9994"
+ ],
+ "must": "Five curves of current against voltage on one pair of axes, labelled by light level so they can be told apart, showing the intercepts on both axes moving (current a lot, voltage little) and ideally the maximum power point on each.",
+ "wrong": "One scatter of all points with no way to tell the settings apart; plotting Isc or Pmax against light only and dropping the curves; letting a legend of five similar colours be unreadable; smoothing through the odd 700 W/m2 reading or treating it as the true curve; not starting the axes at zero so the intercepts are lost."
+}

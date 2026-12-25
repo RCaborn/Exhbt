@@ -1,0 +1,26 @@
+509-flowering-snps
+Shown first: none
+
+Offered: 
+  O1 curve of T1: minor allele frequency and effect days, one over the other along the same position
+  O2 curve of T1: minor allele frequency along position, a dot for each, a curve for each chromosome
+
+Asked: 
+  What did you find, in one sentence with its number?
+
+Left out: nothing
+
+The first answer should go back: These aren't in the source: "1520" for Chromosome 1, Markers; "990" for Chromosome 2, Markers; "1180" for Chromosome 3, Markers; "930" for Chromosome 4, Markers; "1380" for Chromosome 5, Markers. Read the source again and send the whole object again.
+
+Misses
+  unsure: Chromosome 1, Passing: 0 is in the source, and nothing there says it is its own.
+  number: Chromosome 1, Markers: 1520 isn't in the source.
+  unsure: Chromosome 2, Passing: 0 is in the source, and nothing there says it is its own.
+  number: Chromosome 2, Markers: 990 isn't in the source.
+  unsure: Chromosome 3, Passing: 0 is in the source, and nothing there says it is its own.
+  number: Chromosome 3, Markers: 1180 isn't in the source.
+  number: Chromosome 4, Markers: 930 isn't in the source.
+  number: Chromosome 5, Markers: 1380 isn't in the source.
+  unsure: Nothing in the source says which numbers are for Chromosome 1, Chromosome 2 and Chromosome 3.
+  shape: Too many of the numbers aren't the source's.
+  code: Code's own graph is of "Effect days", and the finding isn't, so nothing is drawn.

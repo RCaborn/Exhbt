@@ -1,0 +1,21 @@
+219-advice-network
+Shown first: every, net
+
+Every reading, or a form of its own
+  title: One adviser was at one end of most links between offices
+  marks: One dot for each staff member. A line is one asking another.
+  on it: Leeds | Hull | 5 don’t go | through S14 | 15 | of the 20 links | between offices | go through S14
+  press: 146 links from 38 staff, asked over one week.
+  press: Read from advice_links.csv.
+  spoken: One adviser was at one end of most links between offices. 38 staff members and 146 links, 20 of them between Leeds and Hull. S14 is on 15 of those, and 5 are without S14.
+
+Offered: 
+  O1 net of T1: who is linked to whom: 146 links, 38 names, by office
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

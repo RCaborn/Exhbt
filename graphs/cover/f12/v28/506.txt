@@ -1,0 +1,20 @@
+506-netball-league-places
+Shown first: plain, time
+
+The rows
+  title: Harbour climbed to near the top while Abbeyfield fell away
+  on it: Average finishing place, 1 is top, first at the top | 0 | 2 | 4 | 6 | 8 | First six seasons | Last six seasons | Harbour | Abbeyfield | 6.0 | 2.8 | 1.5 | 6.8
+  under: Two clubs’ average places, six seasons at each end of 12.
+  press: Read from the write-up.
+  spoken: Harbour climbed to near the top while Abbeyfield fell away. 2 clubs, one line each.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “fell” in your work. Is “Harbour climbed to near the top while Abbeyfield fell away” what you found?
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

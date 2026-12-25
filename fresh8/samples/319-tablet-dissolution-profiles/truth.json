@@ -1,0 +1,13 @@
+{
+ "subject": "Subjects allied to medicine",
+ "draw": true,
+ "picture": "mean % released against time, one curve per product",
+ "finding": "Batch A is similar to the reference (f2 64); Batch B is slower and not similar (f2 34).",
+ "numbers": [
+  "30 min: ref 94.5, A 92.7, B 75.1",
+  "f2 A 64",
+  "f2 B 34"
+ ],
+ "must": "Three mean release profiles against time on a true time scale, ideally with spread across vessels.",
+ "wrong": "Equally spaced time points; plotting all 18 vessels as separate series; bars of f2 alone; treating the blank as zero."
+}

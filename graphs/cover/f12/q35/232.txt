@@ -1,0 +1,23 @@
+232-placement-comments
+Shown first: every, ranked
+
+Every reading, or a form of its own
+  title: Not enough supervisor time was the top theme in placement comments
+  marks: Each row is all 112 comments. A comment can have several.
+  on it: 51 of 112 | Staffing on the ward | 21% | 24 | Feeling welcome | 21% | 24 | Learning new skills | 20% | 22 | Travel and cost | 20% | 22 | Shift pattern | 15% | 17 | Placement not ready | 11% | 12 | Rude or dismissive staff | 5% | 6 | Upsetting events | 2% | 2 | No theme | 4 | Not enough time | with supervisor | 46%
+  press: 112 survey comments coded by one person into nine themes.
+  press: Read from coded_comments.csv.
+  press: One comment can have several, so the rows add up to more than 112.
+  press: No theme isn’t ranked.
+  spoken: Not enough supervisor time was the top theme in placement comments. Not enough time with supervisor 51, 46%; Staffing on the ward 24, 21%; Feeling welcome 24, 21%; Learning new skills 22, 20%; Travel and cost 22, 20%; Shift pattern 17, 15%; Placement not ready 12, 11%; Rude or dismissive staff 6, 5%; Upsetting events 2, 2%. Out of 112 comments, and one can have several.
+
+Offered: 
+  O1 ranked of T1: themes ranked by how many comments mention each, a dot for each of them
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

@@ -1,0 +1,14 @@
+{
+ "subject": "Subjects allied to medicine",
+ "draw": true,
+ "picture": "mean compression depth by minute, floor v stretcher, with 50-60 mm guideline band",
+ "finding": "Depth falls steadily over six minutes and is shallower on the stretcher, while rate holds.",
+ "numbers": [
+  "floor min1 56.1, min6 47.6",
+  "stretcher min1 54.5, min6 46.3",
+  "floor below 50 from minute 5",
+  "stretcher below 50 from minute 4"
+ ],
+ "must": "Depth against minute for both surfaces with the 50 mm limit marked so the crossing can be read.",
+ "wrong": "One overall mean bar per surface, losing the fall over time; pooling surfaces; plotting rate on the same axis; missing value as zero."
+}

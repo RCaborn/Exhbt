@@ -1,0 +1,26 @@
+317-phone-goniometer-agreement
+Shown first: every, agree
+
+Every reading, or a form of its own
+  title: Phone app read knee bends higher than a goniometer, not interchangeable
+  marks: Each line is how much higher the phone app read.
+  on it: −5° | same | +5° | +10° | ↑ higher | 120° | 130° | 140° | Phone app minus goniometer | ↓ lower | +11.2° | −5.7° | 19 in 20 | fall between | +2.7° | on average | 8 of 31 | beyond 5°
+  press: 31 pairs of readings; the 5 degree swap test failed.
+  press: Read from knee_flexion.csv.
+  press: Each line stands at the average of its two readings.
+  press: The outer lines are 1.96 standard deviations of the gaps either side of the average, worked out from the rows.
+  press: 2 of 31 fall outside them.
+  press: P12 has a reading from only one of the two, so there is no line for it.
+  spoken: Phone app read knee bends higher than a goniometer, not interchangeable. 31 persons. Phone app minus goniometer. On average the phone app read 2.7° higher than the goniometer. 19 in 20 differences fall between −5.7° and +11.2°. 8 of 31 are more than 5° out. The widest gap is +14.0°.
+
+Offered: 
+  O1 agree of T1: how much higher phone app read than goniometer, for each person
+
+Asked: nothing
+
+Left out: 
+  P12 has a reading from only one of the two, so there is no line for it.
+
+The first answer stands.
+
+Misses

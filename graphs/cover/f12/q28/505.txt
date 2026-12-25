@@ -1,0 +1,26 @@
+505-yeast-stress-genes
+Shown first: plain, marks
+
+The rows
+  title: Only a small core of yeast genes changed under all three stresses
+  on it: Changed genes, sorted by which stresses changed them, all three | Ethanol | 142 | Salt | 142 | Peroxide | 142
+  press: Read from the write-up.
+  spoken: Only a small core of yeast genes changed under all three stresses. 3 stresses, one dot each.
+
+Offered: nothing
+
+Asked: 
+  Which number is right for Salt, Salt and peroxide only? We read 38, which your files give for something else.
+
+Marked for the person: Ethanol, Ethanol and peroxide only: 58; Salt, Ethanol and salt only: 37; Peroxide, Ethanol and peroxide only: 58
+
+Left out: nothing
+
+The first answer should go back: "38", which you gave Salt for Salt and peroxide only, stands beside another name in the source. Read the source again and send the whole object again.
+
+Misses
+  unsure: Ethanol, Ethanol and peroxide only: 58 is in the source, and nothing there says it is its own.
+  unsure: Salt, Ethanol and salt only: 37 is in the source, and nothing there says it is its own.
+  swap: Salt, Salt and peroxide only: 38 belongs to another name.
+  unsure: Peroxide, Ethanol and peroxide only: 58 is in the source, and nothing there says it is its own.
+  words: tested: nobody read it again, and the source never says "tested"

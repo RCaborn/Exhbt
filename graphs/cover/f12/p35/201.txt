@@ -1,0 +1,22 @@
+201-fabric-rubs
+Shown first: plain, marks
+
+The rows
+  title: Recycled polyester canvas lasted longest of ten fabrics
+  on it: Rubs until first hole, checked every 1,000 rubs; higher lasts longer | Recycled polyester canvas | Denim, 12 oz | 38,000 | Heavy tweed | 31,000 | Cotton drill | 26,000 | Polycotton poplin | 22,000 | Wool flannel | 18,000 | Linen, mid weight | 14,000 | Viscose twill | 11,000 | Cotton lawn | 9,000 | Silk noil | 7,000 | Tutor’s outerwear target 20,000 | 47,000
+  press: Ten fabrics, one circle each; 9 kPa rubbing test.
+  press: Read from abrasion_results.xlsx, Martindale.
+  press: Also in the table: Weight (g/m²).
+  spoken: Recycled polyester canvas lasted longest of ten fabrics. 10 fabrics, one dot each.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: 
+  Also in the table: Weight (g/m2)
+
+The first answer stands.
+
+Misses
+  run: no run: too many numbers were copied to print each on a line

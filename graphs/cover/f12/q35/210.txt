@@ -1,0 +1,29 @@
+210-music-and-memory
+Shown first: every, marks
+
+The rows
+  title: Lyrics in songs lowered word-list recall, not pattern recall
+  on it: Mean words recalled out of 20 | Word list | 14.3 | Grid patterns | 11.4 | 12.1 | Songs with lyrics | Silence | 11 | They misread the instructions, | kept in the average
+  press: Read from the write-up.
+  spoken: Lyrics in songs lowered word-list recall, not pattern recall. 2 tasks, each dot an average.
+
+Every reading, or a form of its own
+  title: Lyrics in songs lowered word-list recall, not pattern recall
+  marks: 95 students.
+  on it: 0 | 5 | 10 | 15 | 20 | Words recalled out of 20 | Word list | Silence | 25 dots | Songs with lyrics | 24 | Grid patterns | Silence | 23 | Songs with lyrics | 23 | 14.3 | average | 12.1 | 11.4 | 11.0 | They misread the instructions, | kept in the average
+  press: Read from recall_scores.csv.
+  spoken: Lyrics in songs lowered word-list recall, not pattern recall. 95 students, one dot each.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "unlikely"
+  claim: title: "lowered" isn't in the numbers or the write-up
+  show: the gap is 1.15 of the readings' own spread
+  run: no run: the names aren't places along a run

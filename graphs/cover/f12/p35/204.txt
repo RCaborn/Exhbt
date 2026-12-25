@@ -1,0 +1,26 @@
+204-studio-co2
+Shown first: every, time
+
+Every reading, or a form of its own
+  title: Opening the windows after lunch kept Studio 3 CO2 lower on Friday
+  marks: 1,433 readings, one dot each.
+  on it: 0 | 1,000 | 2,000 | CO2, ppm | 2 Feb | 3 Feb | 4 Feb | 5 Feb | 0 | 500 | 1,000 | 1,500 | 2,000 | 2,500 | 03:00 | 06:00 | 09:00 | 12:00 | 15:00 | 18:00 | 21:00 | 6 Feb 2026
+  under: The 5,000 ppm reading is left out. Six readings are missing.
+  press: Read from studio_logger.csv.
+  spoken: Opening the windows after lunch kept Studio 3 CO2 lower on Friday. 1,433 readings, one dot each.
+
+Offered: 
+  O1 curve of T1: CO2 along temp, a dot for each
+
+Asked: nothing
+
+Left out: 
+  The 5,000 ppm reading is left out, as the write-up says.
+  CO2 is missing for six readings.
+
+The first answer stands.
+
+Misses
+  file: The answer gives a view of T1 and no rows.
+  mark: nothing was marked
+  digits: tested: 1439 isn't in the material

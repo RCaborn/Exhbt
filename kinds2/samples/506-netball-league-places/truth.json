@@ -1,0 +1,16 @@
+{
+ "subject": "Sport",
+ "draw": true,
+ "picture": "Bump chart of finishing place by season, one line per club, 1st at the top",
+ "finding": "Harbour rose and Abbeyfield fell over twelve seasons.",
+ "numbers": [
+  "Harbour 9 to 1",
+  "Abbeyfield 1 to 10",
+  "titles Abbeyfield 2",
+  "titles Castle Park 5",
+  "titles Brookside 1",
+  "titles Harbour 4"
+ ],
+ "must": "Places 1 to 10 with 1 at the top over the twelve played seasons, places derived from points then goal difference, with Dene Valley and Kingsmead lines ending and starting rather than joined.",
+ "wrong": "Plotting points instead of places; 1st at the bottom; inventing a 2020-21 column or zero place; connecting across absences; eleven indistinguishable colours with no labels."
+}

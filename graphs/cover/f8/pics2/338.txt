@@ -1,0 +1,33 @@
+338-testing-and-delay
+Shown first: every, marks
+
+The rows
+  title: Rereading beat testing at five minutes, but testing won after a week
+  on it: Recall score, idea units out of 30, group mean | Restudy | 12.50 | 21.96 | Retrieval practice | 17.13 | 20.16 | 1 week | 5 minutes | Restudy scores fell fastest
+  press: Read from the write-up.
+  spoken: Rereading beat testing at five minutes, but testing won after a week. 2 groups, each dot an average.
+
+Every reading, or a form of its own
+  title: Rereading beat testing at five minutes, but testing won after a week
+  marks: 117 readings from 59 students, one dot each.
+  on it: 0 | 10 | 20 | 30 | Recall score, idea units out of 30, group mean | Retrieval practice | 5 minutes | 31 | 1 week | 30 | Restudy | 5 minutes | 28 | 1 week | 28 | 20.16 | average | 17.13 | 21.96 | 12.50 | Restudy scores fell fastest
+  press: Read from recall_scores.xlsx, data.
+  spoken: Rereading beat testing at five minutes, but testing won after a week. 117 readings from 59 students, one dot each.
+
+Offered: nothing
+
+Asked: nothing
+
+Marked for the person: Retrieval practice, 5 minutes: 20.16; Retrieval practice, 1 week: 17.13
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: Retrieval practice, 5 minutes: 20.16 is in the source, and nothing there says it is its own.
+  unsure: Retrieval practice, 1 week: 17.13 is in the source, and nothing there says it is its own.
+  words: tested: nobody read it again, and the source never says "unlikely"
+  claim: note: "fell" isn't in the numbers or the write-up
+  show: the gap is 2.63 of the readings' own spread
+  run: no run: no table holds every copied number at its own step

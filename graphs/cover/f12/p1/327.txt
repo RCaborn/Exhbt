@@ -1,0 +1,33 @@
+327-sentencing-vignette
+Shown first: every, marks
+
+The rows
+  title: Previous convictions lengthened custody; unemployment made no clear difference
+  marks: Each dot is an average.
+  on it: Recommended custody, months | No previous convictions | 8.2 | 8.7 | Two previous convictions | 14.4 | Employed defendant | Unemployed defendant | 14.8
+  press: Read from report.md, line 7.
+  spoken: Previous convictions lengthened custody; unemployment made no clear difference. 2 groups, one line each; each dot is an average.
+
+Every reading, or a form of its own
+  title: Previous convictions lengthened custody; unemployment made no clear difference
+  marks: 125 responses without the one of 60 months.
+  on it: 0 | 5 | 10 | 15 | 20 | 25 | Recommended custody, months | No previous convictions | Employed defendant | 34 dots | Unemployed defendant | 29 | Two previous | convictions | Employed defendant | 29 | Unemployed defendant | 33 | 8.2 | average | 8.7 | 14.4 | 14.8
+  press: Read from vignette_responses_export.csv.
+  press: 1 response with no recommended custody isn’t drawn.
+  spoken: Previous convictions lengthened custody; unemployment made no clear difference. 125 responses without the one of 60 months, one dot each.
+
+Offered: 
+  O1 cases of T1: each response judged twice, cond_emp against cond_prior, with what was won and lost
+
+Asked: nothing
+
+Left out: 
+  1 response with no recommended custody isn't drawn.
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "gap"
+  claim: title: says nothing changed, and the rows differ
+  show: the gap is 1.54 of the readings' own spread
+  run: no run: no table holds every copied number at its own step

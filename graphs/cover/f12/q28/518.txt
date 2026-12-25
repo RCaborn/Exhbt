@@ -1,0 +1,26 @@
+518-motif-light-chapters
+Shown first: every, boxes
+
+Every reading, or a form of its own
+  title: Book 1 used ‘light’ mostly in its last third, book 2 evenly
+  marks: Dots are readings; the line is the whole chapter’s words in chapter together.
+  on it: 0 | 1 | 2 | 3 | 4 | Times light appears per 1,000 words | Book 2 | 1.8 | Book 1 | 1.5
+  under: One row left out, a number missing.
+  press: Two books, 22 and 30 chapters; book 1 unlikely to be chance.
+  press: Read from light_by_chapter.xlsx, counts.
+  press: Book 2, chapter 9: File damaged; left out of totals.
+  press: Each row’s rate is its own times ‘light’ appears over its words in chapter. Each line is all the times ‘light’ appears over all the words in chapter, as in the write-up, and not the average of the dots.
+  spoken: Book 1 used 'light' mostly in its last third, book 2 evenly. 51 readings. Book 2, all together 1.8; Book 1, all together 1.5.
+
+Offered: 
+  O1 boxes of R1: each row's own times 'light' appears per 1,000 words in chapter, with every book's rate as a line
+
+Asked: nothing
+
+Left out: 
+  Each row's rate is its own times 'light' appears over its words in chapter. Each line is all the times 'light' appears over all the words in chapter, as in the write-up, and not the average of the dots.
+  One row left out, a number missing.
+
+The first answer stands.
+
+Misses

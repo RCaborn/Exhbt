@@ -1,0 +1,13 @@
+{
+  "kind": "K15",
+  "subject": "Geography",
+  "finding": "Inner London had 13.7 mapped drinking fountains per 100,000 residents and outer London 4.8, with Tower Hamlets highest at 28.4.",
+  "numbers": [
+    "13.7",
+    "4.8",
+    "28.4",
+    "1.8"
+  ],
+  "must": "A map of the London boroughs shaded by fountains per 100,000 residents, with the City of London set apart from the shading scale and the highest borough named.",
+  "wrong": "Shading by the raw count, or letting the City of London's rate of over 160 stretch the scale so every other borough looks the same."
+}

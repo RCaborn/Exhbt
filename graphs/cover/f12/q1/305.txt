@@ -1,0 +1,37 @@
+305-castle-visitor-ratings
+Shown first: every, quarters
+
+The rows
+  title: Signs and parking mattered but were done badly
+  on it: Average score, 1 to 5, higher means more important or better done | 1 | 2 | 3 | 4 | 5 | Ease of parking | 4.04 | Clear signs and directions | 4.35 | Clean toilets | 4.01 | 4.37 | Café quality and price | 2.90 | 3.25 | Interesting interpretation boards | 3.90 | 4.11 | Condition of grounds | 4.16 | 4.29 | Activities for children | 3.15 | 2.98 | Friendly, knowledgeable staff | 4.38 | 4.03 | Audio guide | 3.12 | 2.54 | Gift shop range | 3.73 | 2.59 | Performance | Importance | 2.60 | 2.97
+  press: 127 questionnaires, ten features rated twice.
+  press: Read from the write-up.
+  spoken: Signs and parking mattered but were done badly. 10 features, each dot an average.
+
+Every reading, or a form of its own
+  title: Signs and parking mattered but were done badly
+  marks: 10 features, a dot each. Lines mark the averages.
+  on it: 2.5 | 3.0 | 3.5 | 4.0 | 2.5 | 3.0 | 3.5 | 4.0 | 4.5 | Importance | Performance | Important and done well | Done badly, less important | Done well, less important | Friendly, knowledgeable staff | Interesting interpretation boards | Condition | of grounds | Clean toilets | Audio guide | Activities for children | Gift shop range | Café quality and price | Clear signs | and directions | Ease of parking | 2 of 10 | Important but done badly
+  press: 127 questionnaires, ten features rated twice.
+  press: Read from visitor_responses.csv.
+  press: The lines stand at the averages: 3.49 across and 3.65 up.
+  spoken: Signs and parking mattered but were done badly. 2 of 10 features are important but done badly: Ease of parking and Clear signs and directions. Performance runs across and importance runs up.
+
+Offered: nothing
+
+Asked: nothing
+
+Marked for the person: Clear signs and directions, Importance: 4.35; Clear signs and directions, Performance: 2.97; Ease of parking, Importance: 4.04; Ease of parking, Performance: 2.60
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: Clear signs and directions, Importance: 4.35 is in the source, and nothing there says it is its own.
+  unsure: Clear signs and directions, Performance: 2.97 is in the source, and nothing there says it is its own.
+  unsure: Ease of parking, Importance: 4.04 is in the source, and nothing there says it is its own.
+  unsure: Ease of parking, Performance: 2.60 is in the source, and nothing there says it is its own.
+  unsure: Nothing in the source says which numbers are for Clear signs and directions and Ease of parking.
+  entire: rows added: Clean toilets, Friendly, knowledgeable staff, Café quality and price, Interesting interpretation boards, Activities for children, Condition of grounds, Audio guide; the title isn't true of them all: Ease of parking isn't what mattered most, and is without its "most" or "worst"
+  show: no picture of every reading suits these numbers

@@ -1,0 +1,16 @@
+{
+ "subject": "Media, journalism and communications",
+ "draw": true,
+ "picture": "percentage of stories in each frame, grouped bars by outlet",
+ "finding": "Outlet A favoured the threat frame (33% vs 15%) and Outlet B the opportunity frame (38% vs 36%).",
+ "numbers": [
+  "Threat / job loss: A 33%, B 15%",
+  "Economic opportunity: A 36%, B 38%",
+  "Regulation / policy: A 10%, B 34%",
+  "Human interest: A 21%, B 13%",
+  "n A=78",
+  "n B=53"
+ ],
+ "must": "Share of each outlet's stories by frame, side by side, with frame names rather than codes.",
+ "wrong": "Raw counts compared despite uneven totals; percentages across outlets within a frame; averaging frame codes; plotting word counts or coder2 column."
+}

@@ -1,0 +1,21 @@
+346-dye-lightfastness
+Shown first: plain, marks
+
+The rows
+  title: Madder held its colour in a sunny window
+  on it: Average fade score across three mordants, 5 means no visible change, 1 severe | Madder | 3.7 | Red cabbage | 1.6
+  under: Five dyes, three swatches each, six weeks.
+  press: Read from the write-up.
+  spoken: Madder held its colour in a sunny window. 2 dyes, each dot an average.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: title: 'red cabbage faded most' needs the other three dyes, not in the graph. can't be seen in the graph
+  run: no run: the names aren't places along a run

@@ -1,0 +1,23 @@
+340-turned-letters
+Shown first: every, people
+
+Every reading, or a form of its own
+  title: Rotated letters took longer to judge, most when upside down
+  marks: 22 people and their average.
+  on it: 500 | 750 | 1,000 | 1,250 | 1,500 | 1,750 ms | Response time, ms, averaged per person | 0 | 60 | 120 | 180 | 240 | 300 | Angle, ° | 688 ms | 772 ms | 948 ms | 1,155 ms | 935 ms | 790 ms
+  under: 78 of 1,056 trials left out: 71 with a wrong answer and 7 outside 200 to 3,000 ms.
+  press: Read from mental_rotation_log.csv.
+  press: Each point is one person’s own average, and the thick line is the average of those.
+  spoken: Rotated letters took longer to judge, most when upside down. 0 688 ms, 60 772 ms, 120 948 ms, 180 1,155 ms, 240 935 ms, 300 790 ms.
+
+Offered: 
+  O1 people of T1: rt by angle: a thin line for each person, the average over them
+
+Asked: nothing
+
+Left out: 
+  78 of 1,056 trials left out, as the write-up says: 71 with a wrong answer and 7 outside 200 to 3,000 ms.
+
+The first answer stands.
+
+Misses

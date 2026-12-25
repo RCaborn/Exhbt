@@ -1,0 +1,14 @@
+{
+ "subject": "sport science",
+ "draw": true,
+ "picture": "Bland-Altman plot of app minus force plate against their mean",
+ "finding": "The app reads about 1.6 cm higher than the force plate, with limits of agreement -0.1 to 3.2 cm.",
+ "numbers": [
+  "bias 1.6 cm",
+  "lower limit -0.1 cm",
+  "upper limit 3.2 cm",
+  "26 participants"
+ ],
+ "must": "One point per participant, difference (app minus force plate) against mean of the two, with lines for the bias and both limits of agreement.",
+ "wrong": "A scatter of app against force plate with a fit line and r presented as agreement; grouped bars of the two means; treating the 3 jumps of one person as independent; the blank counted as zero; difference taken the other way round without saying."
+}

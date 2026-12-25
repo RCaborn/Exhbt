@@ -1,0 +1,20 @@
+358-gamma-lead-attenuation
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Lead halved the count rate of Cs-137 gamma rays every 6.2 mm
+  marks: 10 readings, one dot each, and the fitted line.
+  on it: 0 | 10 | 20 | 30 | Corrected rate, per second | 0 | 5 | 10 | 15 | 20 | 25 | Lead thickness, mm | half left | a quarter | an eighth | 6.2 mm | more lead halves it
+  press: Read from report.md, line 9.
+  spoken: Lead halved the count rate of Cs-137 gamma rays every 6.2 mm. Corrected rate along lead thickness, 10 readings with the curve the project fitted. 6.2 mm more lead halves it.
+
+Offered: 
+  O1 curve of T1: every corrected rate with the fitted curve, and the 6.2 that halves it
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

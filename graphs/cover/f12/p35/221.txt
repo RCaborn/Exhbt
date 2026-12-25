@@ -1,0 +1,25 @@
+221-studio-daylight
+Shown first: every, field
+
+Every reading, or a form of its own
+  title: About half the studio floor reached the 2% daylight line
+  marks: 382 readings, a dot each. Larger is higher.
+  on it: Window wall | 0 | 2 | 4 | 6 | 8 m | 0 | 2 | 4 | 6 | 8 | 10 | 12 m | From the door end | Daylight factor | 1% | 2% | 5% | 10% | 2% line | 52% | of the floor, 2% | or more | 4.75 m | average under 2% | 48% | under 2%
+  press: 382 floor readings on a 24 by 16 grid, overcast morning.
+  press: Read from daylight_grid.csv.
+  press: The line runs between readings on either side of 2%, nearer the one that is closer to it.
+  press: The picture is to scale.
+  press: 2 places have no reading in the file and are left empty.
+  spoken: About half the studio floor reached the 2% daylight line. 382 readings. 52% of the floor is at 2% or more and 48% under it. 4.75 m from the window wall, the average falls under it. The highest is 13.6%, 8.25 m from the door end, 0.25 m from the window wall; the lowest is 0.8%, 1.25 m from the door end, 7.75 m from the window wall.
+
+Offered: 
+  O1 field of T1: daylight factor at every place on the floor, to scale, the 2% line drawn
+
+Asked: nothing
+
+Left out: 
+  2 places have no reading in the file and are left empty.
+
+The first answer stands.
+
+Misses

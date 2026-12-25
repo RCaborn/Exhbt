@@ -1,0 +1,15 @@
+{
+ "subject": "electronic engineering",
+ "draw": true,
+ "picture": "Bode plot: gain in dB and phase against log frequency, measured points over theoretical curves",
+ "finding": "The measured filter follows second-order theory with a -3 dB point of about 1032 Hz against 1123 Hz predicted, but stops rolling off at high frequency.",
+ "numbers": [
+  "theory -3 dB 1123 Hz",
+  "measured -3 dB about 1032 Hz",
+  "f0 1073 Hz, Q 0.74",
+  "passband 0.0 dB",
+  "at 200 kHz theory -91 dB, measured -51 dB"
+ ],
+ "must": "Gain in dB and phase on a shared logarithmic frequency axis, measured points against the theory curve computed from the component values, showing the high-frequency departure.",
+ "wrong": "Linear frequency axis; gain as raw Vout or ratio; omitting theory; smoothing through the 700 Hz reading or past the feedthrough; phase wrapped to positive values; joining the missing phase as zero."
+}

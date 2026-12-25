@@ -1,0 +1,18 @@
+342-tribunal-representation
+Shown first: none
+
+Offered: 
+  O1 ranked of T1: claimant reps ranked by how many people mention each, a dot for each of them
+
+Asked: 
+  What did you find, in one sentence with its number?
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  means: M11: 'how many out of a hundred' says the length is a per-hundred figure; the graph shows counts of claims.
+  means: the rows: the second look says these marks don't show it
+  means: every reading: the second look says these marks don't show it
+  show: each one is drawn

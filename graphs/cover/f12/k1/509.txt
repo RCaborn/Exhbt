@@ -1,0 +1,15 @@
+509-flowering-snps
+Shown first: none
+
+Offered: 
+  O1 curve of T1: minor allele frequency and effect days, one over the other along the same position
+  O2 curve of T1: minor allele frequency along position, a dot for each, a curve for each chromosome
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  none: The answer says no number proves the finding.

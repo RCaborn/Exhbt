@@ -1,0 +1,22 @@
+231-practice-age-pyramid
+Shown first: every, pyramid
+
+Every reading, or a form of its own
+  title: Women outnumber men on the list increasingly from about age 70
+  marks: 8,419 patients, a dot each. Bold ones are the extra women.
+  on it: 100 | 100 | 200 | 200 | 300 | 300 | Patients | Age | Women | Men | 0–4 | 5–9 | 10–14 | 15–19 | 20–24 | 25–29 | 30–34 | 35–39 | 40–44 | 45–49 | 50–54 | 55–59 | 60–64 | 65–69 | 70–74 | 75–79 | 80–84 | 85–89 | 90+ | 906 | women | 722 | men
+  under: 3 patients with no recorded sex left out.
+  press: Read from list_by_age_sex.csv.
+  spoken: Women outnumber men on the list increasingly from about age 70. Aged 70 or over: 906 women and 722 men (906 women aged 70 or over; 722 men). In all, 4,322 women and 4,097 men over 19 age bands. The largest is 60–64, with 339 women and 341 men.
+
+Offered: 
+  O1 pyramid of T1: patients by age, women and men back to back, and where one outnumbers the other
+
+Asked: nothing
+
+Left out: 
+  3 patients with no recorded sex left out.
+
+The first answer stands.
+
+Misses

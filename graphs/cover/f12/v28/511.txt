@@ -1,0 +1,21 @@
+511-microphone-pickup
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Mic rejected sound from behind at 1 kHz, as a cardioid should
+  marks: 74 readings, one dot each.
+  on it: −50 | −40 | −30 | −20 | Level relative to facing the speaker | 0° | 100° | 200° | 300° | Angle | 250Hz dBFS | 1kHz dBFS | 8kHz dBFS | 165° | the lowest point
+  press: One pass at 15° steps, three tones; no repeat turns.
+  press: Read from polar_readings.csv.
+  spoken: Mic rejected sound from behind at 1 kHz, as a cardioid should. Level relative to facing the speaker along angle, 74 readings. The lowest point, 165°; 250Hz dBFS: highest −18.3 at 345°, last −18.9 at 360°; 1kHz dBFS: highest −17.7 at 15°, last −18.0 at 360°; 8kHz dBFS: highest −20.3 at 330°, last −22.2 at 360°.
+
+Offered: 
+  O1 curve of T1: every reading along angle, a dot for each, 3 curves
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

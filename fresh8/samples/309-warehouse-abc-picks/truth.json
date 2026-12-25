@@ -1,0 +1,14 @@
+{
+ "subject": "Business and management",
+ "draw": true,
+ "picture": "Pareto (ABC) chart: SKUs ranked by pick lines with cumulative percentage",
+ "finding": "49 of 163 SKUs make 80% of picks, and 15 of those are stored in the Far zone.",
+ "numbers": [
+  "A: 49 SKUs (30%)",
+  "80% of picks",
+  "B: 63",
+  "C: 51"
+ ],
+ "must": "SKUs sorted by pick lines descending with a cumulative percentage curve reaching 100 and the A/B/C cut points (80%, 95%) readable.",
+ "wrong": "Plotting SKUs in file or code order; a pie of 164 SKUs; cumulative line on an unlabelled second axis; treating bay labels as numbers."
+}

@@ -1,0 +1,25 @@
+342-tribunal-representation
+Shown first: every, shares
+
+Every reading, or a form of its own
+  title: Solicitor or barrister claimants succeeded more often than self-represented ones
+  on it: Succeeded, % of claims | 0% | 50% | 100% | Solicitor or barrister | 15 of 34 | Lay representative | 5 of 17 | Self-represented | 11 of 49 | 44% | 29% | Lay group too small to say much | 22%
+  press: Read from tribunal_coding.xlsx, coding.
+  press: “Succeeded” counts the rows where “outcome” is anything but dismissed.
+  spoken: Solicitor or barrister claimants succeeded more often than self-represented ones. Solicitor or barrister 15 of 34, Lay representative 5 of 17, Self-represented 11 of 49.
+
+Offered: 
+  O1 ranked of T1: claimant reps ranked by how many people mention each, a dot for each of them
+
+Asked: nothing
+
+Left out: 
+  "Succeeded" counts the rows where "outcome" is anything but dismissed.
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "unlikely"
+  show: each one is drawn
+  run: no run: it is no comparison of steps
+  show: both pictures draw the same marks, so there is one

@@ -1,0 +1,45 @@
+326-ward-turnout
+Shown first: none
+
+Offered: nothing
+
+Asked: 
+  What did you find, in one sentence with its number?
+
+Left out: nothing
+
+The first answer should go back: These aren't in the source: "27.2" for Ward 01, Turnout, %; "41.8" for Ward 02, Turnout, %; "33.8" for Ward 03, Turnout, %; "36.3" for Ward 04, Turnout, %; "35.5" for Ward 05, Turnout, %; "39.8" for Ward 07, Turnout, %; and 18 more. Read the source again and send the whole object again.
+
+Misses
+  number: Ward 01, Turnout, %: 27.2 isn't in the source.
+  number: Ward 02, Turnout, %: 41.8 isn't in the source.
+  number: Ward 03, Turnout, %: 33.8 isn't in the source.
+  number: Ward 04, Turnout, %: 36.3 isn't in the source.
+  number: Ward 05, Turnout, %: 35.5 isn't in the source.
+  unsure: Ward 06, Turnout, %: 25.8 is in the source, and nothing there says it is its own.
+  number: Ward 07, Turnout, %: 39.8 isn't in the source.
+  number: Ward 08, Turnout, %: 39.0 isn't in the source.
+  number: Ward 09, Turnout, %: 29.6 isn't in the source.
+  number: Ward 10, Turnout, %: 32.9 isn't in the source.
+  number: Ward 11, Turnout, %: 34.5 isn't in the source.
+  number: Ward 12, Turnout, %: 35.8 isn't in the source.
+  number: Ward 13, Turnout, %: 30.3 isn't in the source.
+  number: Ward 14, Turnout, %: 32.4 isn't in the source.
+  unsure: Ward 15, Turnout, %: 29.7 is in the source, and nothing there says it is its own.
+  unsure: Ward 16, Turnout, %: 34.9 is in the source, and nothing there says it is its own.
+  number: Ward 17, Turnout, %: 27.9 isn't in the source.
+  number: Ward 18, Turnout, %: 31.7 isn't in the source.
+  unsure: Ward 19, Turnout, %: 42.7 is in the source, and nothing there says it is its own.
+  number: Ward 20, Turnout, %: 27.0 isn't in the source.
+  unsure: Ward 21, Turnout, %: 40.4 is in the source, and nothing there says it is its own.
+  number: Ward 22, Turnout, %: 30.0 isn't in the source.
+  number: Ward 23, Turnout, %: 31.7 isn't in the source.
+  number: Ward 24, Turnout, %: 33.7 isn't in the source.
+  number: Ward 25, Turnout, %: 35.2 isn't in the source.
+  number: Ward 26, Turnout, %: 39.3 isn't in the source.
+  number: Ward 27, Turnout, %: 39.6 isn't in the source.
+  unsure: Ward 28, Turnout, %: 34.9 is in the source, and nothing there says it is its own.
+  number: Ward 29, Turnout, %: 38.6 isn't in the source.
+  number: Ward 30, Turnout, %: 29.1 isn't in the source.
+  shape: Too many of the numbers aren't the source's.
+  code: Code's own graph is of "Winning margin pts", and the finding isn't, so nothing is drawn.

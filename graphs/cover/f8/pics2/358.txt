@@ -1,0 +1,24 @@
+358-gamma-lead-attenuation
+Shown first: plain, time
+
+The rows
+  title: Corrected count rate by lead thickness
+  on it: Corrected count rate, per second, background removed | 0.0 | 2.0 | 3.9 | 6.1 | 8.0 | 10.1 | 13.0 | 16.1 | 19.9 | 25.2 | Lead thickness, mm | 38.15 | 30.18 | 24.28 | 18.62 | 15.69 | 12.45 | 8.70 | 6.18 | 3.94 | 2.33
+  under: Ten lead thicknesses, each counted for 200 s.
+  press: Read from report.md, line 9.
+  press: Also in the table: Counts in 200 s.
+  spoken: Corrected count rate by lead thickness. 1 rate, one line each.
+
+Offered: nothing
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: 
+  Also in the table: Counts in 200 s
+
+The first answer stands.
+
+Misses
+  words: title: "cut the" claims a cause, and the write-up compares it with nothing
+  run: no run: too many numbers were copied to print each on a line

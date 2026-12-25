@@ -1,0 +1,17 @@
+310-retailer-ratio-analysis
+Shown first: none
+
+Offered: 
+  O1 panels of T6: value along year, a small picture for each line item
+
+Asked: 
+  What did you find, in one sentence with its number?
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  means: M11: 'One line for Retailer A (larger) and Retailer B' joins the two retailers into one line; the chart has one line each.
+  means: the rows: the second look says these marks don't show it
+  means: code's own graph: the second look says these marks don't show it

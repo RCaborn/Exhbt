@@ -1,0 +1,14 @@
+{
+ "subject": "Subjects allied to medicine",
+ "draw": true,
+ "picture": "mean blood glucose against time for the three foods",
+ "finding": "Instant oats gave a quicker, higher glucose rise than jumbo oats; both below the glucose drink.",
+ "numbers": [
+  "glucose drink: peak rise 3.3, iAUC 183",
+  "instant oats: peak rise 2.7, iAUC 158",
+  "jumbo oats: peak rise 2.1, iAUC 133",
+  "GI instant 88, jumbo 72"
+ ],
+ "must": "Mean glucose (or rise from fasting) at each time point for all three, on a true time axis, with error bars preferred.",
+ "wrong": "Equal spacing of 15 and 30 minute intervals; missing values as zero; 35 individual lines; only GI bars with no curves."
+}

@@ -1,0 +1,15 @@
+{
+ "subject": "geography",
+ "draw": true,
+ "picture": "two climate graphs (monthly rain bars and temperature line) on matching scales",
+ "finding": "Fort William is much wetter (1963 vs 578 mm) with a winter rainfall maximum, while Cambridge is warmer in summer with a larger temperature range.",
+ "numbers": [
+  "Fort William annual rain 1963 mm",
+  "Cambridge annual rain 578 mm",
+  "Fort William temp 4.1 to 14.3 C",
+  "Cambridge temp 4.5 to 18.0 C",
+  "monthly rain for both stations"
+ ],
+ "must": "Rain and temperature by month, January to December, for both stations on identical axis scales, with Cambridge March temperature left as a gap.",
+ "wrong": "Different scales on the two panels; temperature as bars and rain as a line; filling March with zero or silently joining it; one axis shared by mm and degrees; months out of order."
+}

@@ -1,0 +1,24 @@
+505-yeast-stress-genes
+Shown first: every, sets
+
+Every reading, or a form of its own
+  title: Few genes changed under all three yeast stresses
+  marks: 1,124 genes, a dot each. Filled circles show which stresses.
+  on it: Ethanol | 609 | Salt | 420 | Peroxide | 512 | 58 | 38 | 37 | 372 | 274 | 203 | 142 | 13% of them
+  under: 5,800 genes under each of three stresses, three replicates per group.
+  press: Read from deseq_results_all.csv.
+  press: 4,676 more genes are in none of them, and aren’t drawn.
+  press: 37 genes had no result for one of the stresses, and are counted as not in it.
+  spoken: Few genes changed under all three yeast stresses. Of 1,124 genes: All three 142, Ethanol and peroxide 58, Salt and peroxide 38, Ethanol and salt 37, Ethanol only 372, Peroxide only 274, Salt only 203.
+
+Offered: 
+  O1 sets of T1: every gene counted by which stresses it is in: all, some or one
+
+Asked: nothing
+
+Left out: 
+  37 genes had no result for one of the stresses, and are counted as not in it.
+
+The first answer stands.
+
+Misses

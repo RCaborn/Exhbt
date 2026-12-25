@@ -1,0 +1,26 @@
+230-knee-angle-agreement
+Shown first: every, agree
+
+Every reading, or a form of its own
+  title: Phone app knee readings differed too much from clinic measures to swap
+  marks: One line per person.
+  on it: −5° | same | +5° | +10° | +15° | ↑ phone app read higher | 100° | 120° | 140° | Average of the two readings | ↓ lower | +11.8° | −6.7° | 19 in 20 | between | +2.5° | on average | 10 of 42 | beyond 5°
+  press: 42 people, each read by goniometer and by the app once.
+  press: Read from knee_flexion.csv.
+  press: Each line stands at the average of its two readings.
+  press: The outer lines are 1.96 standard deviations of the gaps either side of the average, worked out from the rows.
+  press: 2 of 42 fall outside them.
+  press: P43 has a reading from only one of the two, so there is no line for it.
+  spoken: Phone app knee readings differed too much from clinic measures to swap. 42 people. Reading. On average the phone app read 2.5° higher than the goniometer. 19 in 20 differences fall between −6.7° and +11.8°. 10 of 42 are more than 5° out. The widest gap is +15.6°.
+
+Offered: 
+  O1 agree of T1: how much higher phone app read than goniometer, for each person
+
+Asked: nothing
+
+Left out: 
+  P43 has a reading from only one of the two, so there is no line for it.
+
+The first answer stands.
+
+Misses

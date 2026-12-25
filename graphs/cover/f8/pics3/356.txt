@@ -1,0 +1,25 @@
+356-jump-app-agreement
+Shown first: plain, marks
+
+The rows
+  title: Phone app read jumps higher than a force plate on average
+  on it: Average jump height, mean of three jumps per student, cm | 31.5 | 32.0 | 32.5 | 33.0 | 33.5 | Phone app | 33.6 | Force plate | 32.1
+  under: The scale starts at 31.5, not zero.
+  press: Means from 26 students, three jumps each, measured both ways.
+  press: Read from the write-up.
+  spoken: Phone app read jumps higher than a force plate on average. 2 methods, one dot each.
+
+Offered: 
+  O1 agree of T1: how much higher J2 APP read than J1 APP, for each student
+  O2 agree of T1: how much higher J3 APP read than J1 APP, for each student
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: Phone app: 33.6 is in the source, and nothing there says it is its own.
+  words: note: nobody read it again, and the source never says "reach"
+  run: no run: the names aren't places along a run

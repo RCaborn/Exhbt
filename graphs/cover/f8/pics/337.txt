@@ -1,0 +1,26 @@
+337-turned-shaft-spc
+Shown first: plain, marks
+
+The rows
+  title: Bearing seat turning lost capability once its centre drifted up
+  on it: Cpk capability score, higher is safer | First 18 subgroups | 1.60 | Later subgroups | 1.01
+  under: Two capability figures from 30 subgroups of five parts.
+  press: Read from the write-up.
+  spoken: Bearing seat turning lost capability once its centre drifted up. 2 rows.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “lost” in your work. Is “Bearing seat turning lost capability once its centre drifted up” what you found?
+
+Marked for the person: Later subgroups: 1.01
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  bent: one row under two names was read as two dots
+  unsure: Later subgroups: 1.01 is in the source, and nothing there says it is its own.
+  words: note: nobody read it again, and the source never says "says"
+  run: no run: no table holds every copied number at its own step

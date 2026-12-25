@@ -1,0 +1,37 @@
+329-heat-island-transect
+Shown first: every, cloud
+
+The rows
+  title: Air was cooler out in the field than the town centre
+  on it: Median air temperature at chest height, C | 16 | 18 | 20 | Site 1, car park | 21.6 | Site 12, field | 17.3
+  under: The scale starts at 16, not zero.
+  press: 12 sites on one evening, six readings each.
+  press: Read from the write-up.
+  spoken: Air was cooler out in the field than the town centre. 2 sites, each dot a median.
+
+Every reading, or a form of its own
+  title: Air was cooler out in the field than the town centre
+  on it: Air temperature at chest height, C | 16 | 18 | 20 | 22 | 24 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | Site | 17.3 | 21.6
+  under: The scale starts at 16, not zero. Dots are the 72 readings, bars their medians.
+  press: 12 sites on one evening, six readings each.
+  press: Read from transect_log.csv.
+  press: The other 10 points are worked out from the file in the same way.
+  spoken: Air was cooler out in the field than the town centre. 72 readings, one dot each.
+
+Offered: nothing
+
+Asked: nothing
+
+Marked for the person: Site 1, car park: 21.6; Site 12, field: 17.3
+
+Left out: 
+  The other 10 points are worked out from the file in the same way
+
+The first answer went back: "21.6", which you gave Car park, town centre, stands beside another name in the source. Read the source again and send the whole object again.
+
+Misses
+  unsure: Site 1, car park: 21.6 is in the source, and nothing there says it is its own.
+  unsure: Site 12, field: 17.3 is in the source, and nothing there says it is its own.
+  unsure: Nothing in the source says which numbers are for Site 1, car park and Site 12, field.
+  words: note: nothing bears out "later"
+  show: the gap is 10.75 of the readings' own spread

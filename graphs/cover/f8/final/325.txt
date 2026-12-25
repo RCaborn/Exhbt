@@ -1,0 +1,23 @@
+325-free-parking-footfall
+Shown first: plain, marks
+
+The rows
+  title: Free parking may have lifted footfall a little in two towns
+  on it: Monthly town centre footfall, thousands of visits | 90 | 92 | 94 | 96 | 98 | Scheme towns | 94.1 | 98.1 | Control towns | 92.8 | 94.3 | Before March 2025 | After March 2025
+  under: The scale starts at 90, not zero.
+  press: Read from the write-up.
+  spoken: Free parking may have lifted footfall a little in two towns. 2 town groups, one line each.
+
+Offered: 
+  O1 agree of T1: how much higher town C read than town A, for each month
+  O2 agree of T1: how much higher town D read than town B, for each month
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: tested: 24 isn't in the material
+  run: no run: no table holds every copied number at its own step

@@ -1,0 +1,22 @@
+504-ethene-hydration-energies
+Shown first: every, levels
+
+Every reading, or a form of its own
+  title: Acid catalyst cut the energy barrier for adding water to ethene
+  marks: Each level is a stage, at its energy.
+  on it: 0 | 100 | 200 | Relative free energy, kJ/mol | 211.9 | Without | catalyst | Transition | state | 211.9 | 115.0 | With acid | catalyst | Reactant | complex | −18.6 | TS1 | 96.4 | Ethene | + water | 0.0 | Carbocation | intermediate | 54.6 | TS2 | 69.4 | Protonated | ethanol | complex | −35.2 | Ethanol | −8.4
+  press: 10 stages across two routes, one calculation each.
+  press: Read from report.docx, table 1.
+  press: The climb is from the lowest stage before the peak.
+  spoken: Acid catalyst cut the energy barrier for adding water to ethene. Without catalyst: Ethene + water (separate) 0.0, Transition state 211.9, Ethanol −8.4. It climbs 211.9 kJ/mol, from ethene + water (separate) to Transition state. With acid catalyst: Ethene + water + acid (separate) 0.0, Reactant complex −18.6, TS1 (proton transfer) 96.4, Carbocation intermediate 54.6, TS2 (water attack) 69.4, Protonated ethanol complex −35.2, Ethanol + acid −8.4. It climbs 115.0 kJ/mol, from reactant complex to TS1 (proton transfer).
+
+Offered: 
+  O1 levels of T1: the energy at every stage of each route, with what it has to climb
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

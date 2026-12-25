@@ -1,0 +1,28 @@
+335-recycled-aggregate-concrete
+Shown first: every, cloud
+
+Every reading, or a form of its own
+  title: Half recycled stone still averaged 40 MPa at 28 days
+  marks: 29 cubes, one dot each.
+  on it: 20 | 25 | 30 | 35 | 40 | 45 | Strength, MPa | 0 | 25 | 50 | 75 | 100 | Recycled concrete aggregate, % | 28 days | 7 days | Target cube strength | 40 MPa
+  under: Lines join the averages. Strength is missing for one cube.
+  press: Read from cube_results.xlsx, cube tests.
+  press: The upright scale starts at 20 MPa, not zero.
+  spoken: Half recycled stone still averaged 40 MPa at 28 days. 29 cubes, one dot each.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: 
+  Strength is missing for one cube.
+
+The first answer went back: These stand beside other names in the source: "42.7" for 28 days, 25; "40.0" for 28 days, 50; "36.8" for 28 days, 75. Read the source again and send the whole object again.
+
+Misses
+  swap: 28 days, 25% (M2): 42.7 belongs to another name.
+  swap: 28 days, 50% (M3): 40.0 belongs to another name.
+  swap: 28 days, 75% (M4): 36.8 belongs to another name.
+  unsure: Nothing in the source says which numbers are for 25% (M2), 50% (M3) and 75% (M4).
+  shape: Too few of the numbers are in the source.
+  code: The graph is code's own choice.

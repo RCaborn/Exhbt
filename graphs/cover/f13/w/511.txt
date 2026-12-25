@@ -1,0 +1,26 @@
+511-microphone-pickup
+Shown first: every, round
+
+Every reading, or a form of its own
+  title: Mic rejected sound from behind at 1 kHz, as a cardioid should
+  marks: 74 readings, one dot each, at the angle it was taken. Further from the middle is louder.
+  on it: 0°, in front | 90° | 180°, behind | 270° | −20 dB | −15 | −10 | −5 dB | 250 Hz | 8 kHz | 20.5 dB | quieter behind than | in front, at 1 kHz | 1 kHz
+  press: Read from polar_readings.csv.
+  press: Behind at 250 Hz: 12.5 dB; 8 kHz: 20.9 dB.
+  press: Each line starts from its own reading at 0°, so 0 dB is as loud as from the front.
+  press: There is no reading at 285° for 1 kHz, so the line stops either side of it.
+  spoken: Mic rejected sound from behind at 1 kHz, as a cardioid should. Level right round a circle. 250 Hz: −12.5 dB at 180°, lowest −12.5 dB at 180°; 1 kHz: −20.5 dB at 180°, lowest −20.5 dB at 180°; 8 kHz: −20.9 dB at 180°, lowest −23.6 dB at 165°.
+
+Offered: 
+  O1 round of T1: angle right round a circle, further out for more, 3 lines
+  O2 curve of T1: every reading along angle, a dot for each, 3 curves
+
+Asked: nothing
+
+Left out: 
+  Each line starts from its own reading at 0°, so 0 dB is as loud as from the front.
+  There is no reading at 285° for 1 kHz, so the line stops either side of it.
+
+The first answer stands.
+
+Misses

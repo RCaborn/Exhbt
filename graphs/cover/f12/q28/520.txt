@@ -1,0 +1,14 @@
+520-open-cluster-cmd
+Shown first: none
+
+Offered: 
+  O1 classes of T1: how many fell in each step of memb_prob, a dot for each
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  none: The answer says no number proves the finding.

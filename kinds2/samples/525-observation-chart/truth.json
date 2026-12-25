@@ -1,0 +1,21 @@
+{
+ "subject": "Nursing and midwifery",
+ "draw": true,
+ "picture": "Observation chart over 48 hours: each vital sign against real time with its alert limits, and the NEWS2 total against 5 and 7",
+ "finding": "The patient crossed the urgent and then emergency NEWS2 thresholds on the first day and recovered after treatment.",
+ "numbers": [
+  "start total 0",
+  "first >=5: 6 at 18:12 day one",
+  "first >=7: 8 at 20:18",
+  "peak 17 at 21:12",
+  "RR max 26",
+  "pulse max 118",
+  "temp max 39.2",
+  "systolic min 95",
+  "SpO2 min 91%",
+  "under 5 again at 04:05",
+  "end 0"
+ ],
+ "must": "Each observation (or the NEWS2 total) against true clock time with the trigger limits drawn, so the crossing times and recovery can be read; oxygen period marked.",
+ "wrong": "Evenly spacing unevenly timed readings; all signs on one shared axis; no limit lines; drawing the missing temperature as zero; a smooth curve between readings; blood pressure without both values or with the wrong limit."
+}

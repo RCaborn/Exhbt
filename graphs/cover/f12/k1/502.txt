@@ -1,0 +1,21 @@
+502-moor-pollen-core
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Trees gave way to grasses and heather up the peat core
+  marks: 108 readings, one dot each. 9 in all.
+  on it: 0 | 50 | 100 | Pollen grains counted at each depth | 0 | 50 | 100 | 150 | 200 | Depth, cm | Poaceae
+  under: 12 depths from 8 cm to 216 cm, pollen counted at each.
+  press: Read from core_counts.xlsx, counts.
+  spoken: Trees gave way to grasses and heather up the peat core. Pollen grains counted at each depth along depth, 108 readings. Betula: highest 106 at 216 cm, last 106 at 216 cm; Pinus: highest 26 at 8 cm, last 26 at 216 cm; Quercus: highest 83 at 144 cm, last 50 at 216 cm; Ulmus: highest 53 at 192 cm, last 30 at 216 cm; Alnus: highest 90 at 72 cm, last 14 at 216 cm; Corylus: highest 115 at 216 cm, last 115 at 216 cm.
+
+Offered: 
+  O1 curve of T1: every reading along depth, a dot for each, 9 curves
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

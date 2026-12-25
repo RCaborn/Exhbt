@@ -1,0 +1,20 @@
+{
+ "subject": "Economics / energy studies",
+ "draw": true,
+ "picture": "100% stacked area of each source's share by year",
+ "finding": "Fossil share fell from 72% to 31%, with coal replaced first by gas and then by wind.",
+ "numbers": [
+  "Coal 59.8% 1990, 1.0% 2024",
+  "Oil 10.0% 1990, 1.1% 2024",
+  "Gas 2.4% 1990, 28.8% 2024",
+  "Nuclear 21.8% 1990, 14.7% 2024",
+  "Hydro 5.6% 1990, 4.8% 2024",
+  "Wind 0.0% 1990, 34.2% 2024",
+  "Solar 0.0% 1990, 7.3% 2024",
+  "Bioenergy 0.5% 1990, 8.0% 2024",
+  "fossil 73% in 2000",
+  "wind passes gas 2024"
+ ],
+ "must": "Shares of each year's own total summing to 100% across all 35 years, eight sources distinguishable and ordered so fossil sources sit together.",
+ "wrong": "Plotting GWh as if shares; one pie per end year only; blank solar breaking the stack; eight crossing lines in near-identical colours."
+}

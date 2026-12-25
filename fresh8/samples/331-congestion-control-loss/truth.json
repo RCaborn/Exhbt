@@ -1,0 +1,22 @@
+{
+ "subject": "computing",
+ "draw": true,
+ "picture": "throughput against packet loss rate, one line per algorithm",
+ "finding": "CUBIC throughput collapses with even slight loss while BBR holds up until a few per cent.",
+ "numbers": [
+  "cubic at 0%: 94.8 Mbit/s",
+  "cubic at 0.1%: 70.9 Mbit/s",
+  "cubic at 0.5%: 32.5 Mbit/s",
+  "cubic at 1%: 21.6 Mbit/s",
+  "cubic at 2%: 14.3 Mbit/s",
+  "cubic at 5%: 7.0 Mbit/s",
+  "bbr at 0%: 92.3 Mbit/s",
+  "bbr at 0.1%: 91.2 Mbit/s",
+  "bbr at 0.5%: 85.1 Mbit/s",
+  "bbr at 1%: 87.4 Mbit/s",
+  "bbr at 2%: 87.1 Mbit/s",
+  "bbr at 5%: 65.7 Mbit/s"
+ ],
+ "must": "Two lines (CUBIC and BBR) of median or mean throughput against loss percentage, with units.",
+ "wrong": "Pooling both algorithms; bars by test id in run order; plotting retransmits as the result; uneven loss levels spaced as if equal without labels; letting the odd 48.7 run distort."
+}

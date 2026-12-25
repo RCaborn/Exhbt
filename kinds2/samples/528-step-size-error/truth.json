@@ -1,0 +1,14 @@
+{
+ "subject": "Mathematics",
+ "draw": true,
+ "picture": "Log-log plot of error against step size for both methods, with slopes 1 and 4 and RK4's rounding floor",
+ "finding": "Euler and RK4 converge at about first and fourth order, and RK4 flattens at rounding level for very small steps.",
+ "numbers": [
+  "Euler order 1.00",
+  "RK4 order 4.01",
+  "at h=0.0625 Euler 4.7e-02, RK4 1.6e-07",
+  "RK4 smallest error 4.9e-15 at h 1.2e-04"
+ ],
+ "must": "Both methods' errors against h with both axes logarithmic, slopes readable (reference lines or fitted orders), and the RK4 floor visible.",
+ "wrong": "Linear axes (RK4 vanishes); fitting a slope through the rounding floor; h plotted against row number or N confused with h so slopes flip sign; dropping the floor points from the picture."
+}

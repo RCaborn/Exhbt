@@ -1,0 +1,14 @@
+{
+ "subject": "Business and management",
+ "draw": true,
+ "picture": "line charts of the key ratios over five years, both retailers",
+ "finding": "Retailer A's margin and liquidity fell while its gearing rose; Retailer B's margin overtook A's and its gearing fell.",
+ "numbers": [
+  "A margin 6.2 to 3.4",
+  "B margin 3.4 to 4.8",
+  "A current ratio 0.93",
+  "A gearing 42"
+ ],
+ "must": "Ratios by year for both firms, at least operating margin with the crossover visible; different units on separate panels.",
+ "wrong": "Putting percentages and the current ratio on one axis; plotting raw pounds so size dominates; showing only one firm or one year."
+}

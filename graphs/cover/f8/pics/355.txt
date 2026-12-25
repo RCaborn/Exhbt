@@ -1,0 +1,21 @@
+355-limpet-shell-shape
+Shown first: plain, marks
+
+The rows
+  title: Limpets on the exposed shore had flatter shells than sheltered ones
+  on it: Median shell height divided by length, higher is taller | 0.34 | 0.36 | 0.38 | 0.40 | Sheltered shore | 0.41 | Exposed shore | 0.36
+  under: The scale starts at 0.34, not zero.
+  press: Read from the write-up.
+  spoken: Limpets on the exposed shore had flatter shells than sheltered ones. 2 shores, each dot a median.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "unlikely"
+  run: no run: the names aren't places along a run

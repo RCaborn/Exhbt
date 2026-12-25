@@ -1,0 +1,5 @@
+// tabs.mts <engine> <ids>: what each table is, column by column, as the engine read it from the text, the Word file and the PDF.
+import { join, resolve } from "node:path";
+const eng = resolve(process.argv[2]!), C = "/tmp/claude-0/s/707838359436/scratchpad/night/graphs/cover/fmt/"; const { planOf } = await import(join(eng, "graph5.ts")), { dirs, filesOf, nameOf } = await import(join(eng, "run-samples.mts"));
+for (const id of process.argv[3]!.split(",")) for (const k of (process.argv[4] ?? "md,word,pdfs").split(",")) for (const dir of dirs(C + k)) { if (nameOf(dir) !== id) continue; const { paper } = await planOf(filesOf(dir, C + k));
+  console.log(`## ${id} ${k}`); for (const t of paper.m.tables.slice(0, 5)) { console.log(`  ${t.id} ${t.rows} rows «${String(t.title ?? "").slice(0, 80)}» ${JSON.stringify(t.from)}`); for (const c of t.cols.slice(0, 7)) console.log(`     ${JSON.stringify(c.name)} ${c.type} ${c.unit ?? ""} ${JSON.stringify((c.v ?? []).slice(0, 4)).slice(0, 60)}${c.out ? " out" : ""}`); } }

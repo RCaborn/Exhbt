@@ -1,0 +1,24 @@
+314-barley-nitrogen-trial
+Shown first: plain, time
+
+The rows
+  title: Spring barley yield rose with nitrogen then levelled off
+  on it: Mean grain yield at 15% moisture, t/ha | 0 | 40 | 80 | 120 | 160 | 200 | Nitrogen applied, kg N/ha | 5.01 | 5.88 | 6.12 | Economic optimum rate 136 | 3.89 | 5.72 | A wet corner plot | pulled this mean down | 6.22
+  under: The scale starts at 3.
+  press: Six nitrogen rates on one field in one season.
+  press: Read from report.md, line 9.
+  press: The scale starts at 3, not zero.
+  press: Also in the table: plots.
+  spoken: Spring barley yield rose with nitrogen then levelled off. 1 line, one line each.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: 
+  Also in the table: plots
+
+The first answer stands.
+
+Misses
+  run: no run: no table holds every copied number at its own step

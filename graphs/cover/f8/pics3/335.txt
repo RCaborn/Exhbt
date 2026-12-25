@@ -1,0 +1,26 @@
+335-recycled-aggregate-concrete
+Shown first: plain, time
+
+The rows
+  title: Concrete got weaker as recycled stone replaced more of the mix
+  on it: Cube compressive strength at 28 days, MPa; three cubes per mix | 30 | 35 | 40 | 45 | 0 | 25 | 50 | 75 | 100 | Recycled aggregate replacing stone, % | Cube A | Cube C | Cube B | Strength to reach, 40 | 41.2 | 34.2
+  under: No figure for Cube C at 75%.
+  press: Three cubes per mix at 28 days; one 75% cube lost.
+  press: Read from cube_results.xlsx, cube tests.
+  press: The scale starts at 30, not zero.
+  press: Also in the table: Age (days), Mass (g) and Failure load (kN).
+  spoken: Concrete got weaker as recycled stone replaced more of the mix. 3 cubes, one line each.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “weaker” in your work. Is “Concrete got weaker as recycled stone replaced more of the mix” what you found?
+
+Left out: 
+  Also in the table: Age (days), Mass (g) and Failure load (kN)
+
+The first answer went back: These stand beside other names in the source: "42.7" for 28 days, 25; "40.0" for 28 days, 50; "36.8" for 28 days, 75. Read the source again and send the whole object again.
+
+Misses
+  show: no picture of every reading suits these numbers
+  run: no run: too many numbers were copied to print each on a line

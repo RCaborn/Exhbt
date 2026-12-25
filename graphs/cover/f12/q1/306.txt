@@ -1,0 +1,25 @@
+306-coffee-cart
+Shown first: every, build
+
+Every reading, or a form of its own
+  title: The coffee cart needs 305 cups a month to break even
+  marks: The thin lines are the loss or gain.
+  on it: £0 | £500 | £1,000 | £1,500 | £2,000 | 0 | 100 | 200 | 300 | 400 | 500 | 600 | Cups sold | £1,800 | Income | £1,158 | Total cost | loses money | 305 | cups to break even | £382 profit | at the 480 expected | makes money
+  press: Two market mornings of footfall counts behind the 480 estimate.
+  press: Read from cart_costings.xlsx, costs.
+  press: The totals and the price stand in blocks of their own in the file.
+  press: Both lines are worked out from the file: £660 fixed, £0.83 for each and £3.00 charged for each.
+  spoken: The coffee cart needs 305 cups a month to break even. The two totals cross at 305 cups. At 600 cups, total cost is £1,158 and income £1,800.
+
+Offered: 
+  O1 build of R1: income against cost, and how many cups it takes to break even
+
+Asked: nothing
+
+Left out: 
+  The totals and the price stand in blocks of their own in the file.
+  Both lines are worked out from the file: £660 fixed, £0.83 for each and £3.00 charged for each.
+
+The first answer stands.
+
+Misses

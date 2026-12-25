@@ -1,0 +1,25 @@
+524-beach-profile
+Shown first: every, family
+
+Every reading, or a form of its own
+  title: Upper beach dropped over winter while the lower beach built up
+  marks: Dark where it dropped, pale where it rose.
+  on it: 0 | 2 | 4 | Height, m | 0 | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80 m | Distance | 16 October | 20 February | 1.08 m | lower, 12 m out | 0.59 m | higher, 48 m out
+  under: Heights are drawn 6 times too steep.
+  press: Two surveys of one profile, 16 October and 20 February.
+  press: Read from profile_A_both_visits.xlsx, Profile A.
+  press: Between two readings the line is taken to run straight.
+  spoken: Upper beach dropped over winter while the lower beach built up. Height along distance, 16 October against 20 February. The largest drop was 1.08 m at 12 m, and the largest gain 0.59 m at 48 m. Between the two lines 15.8 m² went and 12.7 m² came.
+
+Offered: 
+  O1 family of T1: height along distance, 16 October and 20 February, and the change between
+  O2 curve of T1: every reading along height, a dot for each, 3 curves
+
+Asked: nothing
+
+Left out: 
+  Between two readings the line is taken to run straight.
+
+The first answer stands.
+
+Misses

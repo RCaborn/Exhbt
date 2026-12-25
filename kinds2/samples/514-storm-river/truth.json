@@ -1,0 +1,15 @@
+{
+ "subject": "geography",
+ "draw": true,
+ "picture": "storm hydrograph: hourly rain bars above or with the river flow line, lag marked",
+ "finding": "Flow peaked 5 hours after peak rainfall, at 3.62 cumecs.",
+ "numbers": [
+  "peak rain 8.0 mm in hour from 14:00 8 Nov",
+  "peak flow 3.62 cumecs at 19:00 8 Nov",
+  "lag 5 h",
+  "starting flow about 1.1 cumecs",
+  "first-day rain 34.4 mm"
+ ],
+ "must": "Hourly rainfall and river flow on a shared time axis with their two peaks and the lag between them readable.",
+ "wrong": "Rain and flow on one unlabelled axis; measuring lag from start of rain or to the spurious reading; joining the gap as zero; smoothing the flow so the peak moves; rain drawn as a line."
+}

@@ -1,0 +1,18 @@
+{
+ "subject": "marketing",
+ "draw": true,
+ "picture": "market map: segments sized by share of spend, each split into brand shares",
+ "finding": "Brand K leads overall (40%) mainly through the large 18-24 group, own label leads at 35-54 and Brand M dominates the small 55+ group.",
+ "numbers": [
+  "18-24: 45% of spend; Own label 27%, Brand K 48%, Brand M 18%, Other 7%",
+  "25-34: 32% of spend; Own label 19%, Brand K 43%, Brand M 29%, Other 8%",
+  "35-54: 18% of spend; Own label 38%, Brand K 19%, Brand M 32%, Other 10%",
+  "55+: 5% of spend; Own label 17%, Brand K 19%, Brand M 60%, Other 4%",
+  "Overall Own label 26%",
+  "Overall Brand K 40%",
+  "Overall Brand M 26%",
+  "Overall Other 8%"
+ ],
+ "must": "Each age group's share of total spend (very unequal) together with the brand shares inside each group, shares of money rather than of respondents.",
+ "wrong": "Equal-width columns or separate pies that hide that 55+ is tiny; counting respondents instead of spend; plotting averages per person; treating blank spend as zero brand share."
+}

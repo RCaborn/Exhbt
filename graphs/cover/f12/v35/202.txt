@@ -1,0 +1,32 @@
+202-spelling-before-after
+Shown first: every, people
+
+The rows
+  title: Year 4 spelling scores rose after eight weeks of daily routine
+  marks: 25 pupils, one line each.
+  on it: Spelling test score, out of 40 | 0 | 10 | 20 | 30 | 40 | P09 | 18 | 31 | P13 | 19 | 31 | P04 | 8 | 18 | P15 | 12 | 22 | P19 | 16 | 26 | P03 | 16 | 25 | P05 | 28 | 37 | P16 | 26 | 35 | P14 | 25 | 32 | P07 | 20 | 26 | P02 | 20 | 25 | P06 | 18 | 23 | P25 | 20 | 25 | P01 | 22 | 26 | P12 | 22 | 26 | P08 | 16 | 19 | P10 | 15 | 18 | P24 | 15 | 18 | P20 | 18 | 20 | P11 | 21 | both | P21 | 18 | both | P26 | 9 | both | P22 | 24 | 23 | P23 | 36 | 35 | P18 | 19 | 17 | January test | March test
+  press: Read from spelling_scores_Y4.xlsx, Scores.
+  press: Pupils not shown: P17.
+  spoken: Year 4 spelling scores rose after eight weeks of daily routine. 25 pupils, one line each.
+
+Every reading, or a form of its own
+  title: Year 4 spelling scores rose after eight weeks of daily routine
+  marks: 25 pupils and their average; grey didn’t rise.
+  on it: 0 | 10 | 20 | 30 | 40 | Spelling test score, out of 40 | January test | March test | 19.2 | 24.2
+  under: 19 of the 25 went up, 3 went down and 3 stayed level (grey). 1 pupil left out.
+  press: Read from spelling_scores_Y4.xlsx, Scores.
+  press: 1 pupil left out, with a number missing.
+  spoken: Year 4 spelling scores rose after eight weeks of daily routine. January test 19.2, March test 24.2; 19 went up, 3 went down and 3 stayed level.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “rose” in your work. Is “Year 4 spelling scores rose after eight weeks of daily routine” what you found?
+
+Left out: 
+  1 pupil left out, with a number missing.
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "twice"

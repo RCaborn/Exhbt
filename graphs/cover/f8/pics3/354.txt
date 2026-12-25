@@ -1,0 +1,28 @@
+354-phosphatase-inhibitor
+Shown first: plain, marks
+
+The rows
+  title: Phosphate slowed alkaline phosphatase at every substrate level tested
+  on it: Enzyme rate, first well at each substrate level, mOD per minute | 0.1 mM pNPP | 23.2 | 11.9 | 0.25 mM pNPP | 54.8 | 26.5 | 0.5 mM pNPP | 77.5 | 48.3 | 1 mM pNPP | 117.0 | 72.5 | 2 mM pNPP | 136.8 | 103.1 | 4 mM pNPP | 165.8 | 137.3 | 8 mM pNPP | 175.4 | 159.6 | No added phosphate | With 2 mM phosphate
+  press: Seven substrate levels, with and without phosphate, first well of each.
+  press: Read from platereader_export_ALP.csv.
+  spoken: Phosphate slowed alkaline phosphatase at every substrate level tested. 7 substrate levels, one line each.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “every” in your work. Is “Phosphate slowed alkaline phosphatase at every substrate level tested” what you found?
+
+Left out: nothing
+
+The first answer went back: "0.64", which you gave No added phosphate, stands beside another name in the source. Read the source again and send the whole object again.
+
+Misses
+  unsure: 0.1 mM pNPP, No added phosphate: 23.2 is in the source, and nothing there says it is its own.
+  unsure: 0.1 mM pNPP, With 2 mM phosphate: 11.9 is in the source, and nothing there says it is its own.
+  unsure: 0.25 mM pNPP, No added phosphate: 54.8 is in the source, and nothing there says it is its own.
+  unsure: 1 mM pNPP, With 2 mM phosphate: 72.5 is in the source, and nothing there says it is its own.
+  unsure: 2 mM pNPP, With 2 mM phosphate: 103.1 is in the source, and nothing there says it is its own.
+  unsure: 8 mM pNPP, No added phosphate: 175.4 is in the source, and nothing there says it is its own.
+  unsure: 8 mM pNPP, With 2 mM phosphate: 159.6 is in the source, and nothing there says it is its own.
+  run: no run: too many numbers were copied to print each on a line

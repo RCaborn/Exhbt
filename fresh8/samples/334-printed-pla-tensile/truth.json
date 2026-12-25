@@ -1,0 +1,16 @@
+{
+ "subject": "engineering and technology",
+ "draw": true,
+ "picture": "stress-strain curves for the three raster angles",
+ "finding": "Strength falls from 52.9 MPa at 0 degrees to 29.7 MPa at 90 degrees.",
+ "numbers": [
+  "UTS 0 deg 52.9 MPa",
+  "UTS 45 deg 39.3 MPa",
+  "UTS 90 deg 29.7 MPa",
+  "modulus 0 deg 2.97 GPa",
+  "modulus 45 deg 2.71 GPa",
+  "modulus 90 deg 2.65 GPa"
+ ],
+ "must": "Stress (MPa) against strain curves distinguishable by raster angle, or at least UTS by angle with spread, showing 0 > 45 > 90.",
+ "wrong": "Load and extension of all nine joined as one line; no grouping by angle; averaging curves point by point past first fracture; treating extension in mm as strain."
+}

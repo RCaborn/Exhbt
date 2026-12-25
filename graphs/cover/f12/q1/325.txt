@@ -1,0 +1,27 @@
+325-free-parking-footfall
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Free parking was followed by a modest footfall rise in two towns
+  marks: Each dot is one month’s average.
+  on it: 80 | 90 | 100 | 110 | Monthly town centre footfall | 2024 | Jul | 2025 | Jul | Scheme towns | Control towns | March 2025
+  under: Average before and after: scheme towns 94.06 and 98.13; control towns 92.85 and 94.26.
+  press: Read from footfall_panel.xlsx, footfall.
+  press: Scheme towns are Town A and Town B, and control towns are Town C, Town D and Town E: the averages in the write-up come out no other way.
+  press: Where a place has no number for a month, that month is the average of the rest.
+  press: The scale in full: Monthly town centre footfall, thousands of visits.
+  spoken: Free parking was followed by a modest footfall rise in two towns. Monthly town centre footfall along month, 48 readings. Scheme towns: highest 110 at December 2025, last 110 at December 2025; Control towns: highest 106 at December 2024, last 106 at December 2025; a line at March 2025.
+
+Offered: 
+  O1 curve of R1: scheme towns against control towns, month by month, before and after the change
+
+Asked: nothing
+
+Left out: 
+  Scheme towns are Town A and Town B, and control towns are Town C, Town D and Town E: the averages in the write-up come out no other way.
+  Where a place has no number for a month, that month is the average of the rest.
+
+The first answer stands.
+
+Misses
+  words: fit: the write-up speaks of a fit (straight), and none worked out from its tables gives its numbers back, so no curve is drawn

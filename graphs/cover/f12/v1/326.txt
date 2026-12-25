@@ -1,0 +1,24 @@
+326-ward-turnout
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Turnout was lower in wards with more private renting
+  marks: 30 wards, one dot each, and the fitted line.
+  on it: 25 | 30 | 35 | 40 | 45 | Turnout, % | 0 | 10 | 20 | 30 | 40 | Private rent, % | 2.5 points | lower for every 10 | points more private | rent. r = −0.52
+  under: The scale starts at 25%, not zero.
+  press: 30 wards in one borough at one set of elections.
+  press: Read from wards_local_elections.csv.
+  press: Turnout is ballots cast divided by electorate.
+  spoken: Turnout was lower in wards with more private renting. Turnout along private rent, 30 wards with the curve the project fitted. 2.5 points lower for every 10 points more private rent, r = −0.52.
+
+Offered: 
+  O1 curve of T1: every turnout with the fitted straight line, and the change, 2.5 for every 10 points
+
+Asked: nothing
+
+Left out: 
+  Turnout is ballots cast divided by electorate
+
+The first answer stands.
+
+Misses

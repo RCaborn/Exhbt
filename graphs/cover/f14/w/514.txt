@@ -1,0 +1,23 @@
+514-storm-river
+Shown first: every, tracks
+
+Every reading, or a form of its own
+  title: River flow peaked five hours after the heaviest rain
+  marks: 72 hours, a stroke or a dot each.
+  on it: 0 | 5 | 10 | Rain, | mm | 0 | 1 | 2 | 3 | 4 | Flow, | cumecs | 8 Nov | 9 Nov | 10 Nov | 8 to 10 Nov 2024 | left out | 5 hours | 8.0 mm at 14:00 | 3.62 cumecs at 19:00
+  under: The flow reading of 3.25 is left out.
+  press: One storm, 72 hourly readings from one gauge.
+  press: Read from storm_gauge.csv.
+  spoken: River flow peaked five hours after the heaviest rain. 72 hours, 8 Nov 2024 to 10 Nov 2024. Flow was highest 5 hours after rain. Rain highest at 8.0 mm, 14:00 on 8 Nov. Flow highest at 3.62 cumecs, 19:00 on 8 Nov.
+
+Offered: 
+  O1 tracks of T1: rain and flow along one time, a strip each
+
+Asked: nothing
+
+Left out: 
+  The flow reading of 3.25 is left out, as the write-up says.
+
+The first answer stands.
+
+Misses

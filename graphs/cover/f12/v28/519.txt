@@ -1,0 +1,22 @@
+519-app-anxiety-meta
+Shown first: every, ranked
+
+Every reading, or a form of its own
+  title: Smaller mindfulness trials found bigger anxiety effects
+  marks: 2,166 cases, one dot for every 5, the most at the top.
+  on it: 0 | 50 | 100% | running total | 17% | S02 | 233 | S03 | 213 | S04 | 183 | S05 | 143 | S06 | 142 | S07 | 138 | S08 | 129 | S09 | 121 | S10 | 115 | S11 | 112 | S12 | 110 | S13 | 99 | S14 | 65 | S01 | 363
+  under: 14 trials, 7 larger and 7 smaller.
+  press: Read from report.md, line 11.
+  press: Each row is rounded to the nearest 5, and one with fewer still has its dot.
+  spoken: Smaller mindfulness trials found bigger anxiety effects. p = 0.22: a gap this size could be chance. S01 363, 17%; S02 233, 11%; S03 213, 10%; S04 183, 8%; S05 143, 7%; S06 142, 7%; S07 138, 6%; S08 129, 6%; S09 121, 6%; S10 115, 5%; S11 112, 5%; S12 110, 5%; S13 99, 5%; S14 65, 3%. 
+
+Offered: 
+  O1 ranked of T2: studies ranked by how many cases each has, a dot for each
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

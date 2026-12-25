@@ -1,0 +1,23 @@
+528-step-size-error
+Shown first: every, family
+
+Every reading, or a form of its own
+  title: RK4 error shrank far faster than Euler error as steps got smaller
+  marks: Ten times the step size gives about 10 times Euler’s error and 10,000 times RK4’s.
+  on it: 10⁻¹³ | 10⁻¹¹ | 10⁻⁹ | 10⁻⁷ | 10⁻⁵ | 0.001 | 0.1 | Absolute error | 10⁻⁴ | 0.001 | 0.01 | 0.1 | Step size, h | not fitted | Euler | slope 1.00 | theory 1, dashed | RK4 | slope 4.01 | theory 4
+  press: Read from convergence_results.csv.
+  press: The faint dots aren’t in the slopes.
+  press: Each slope is fitted to the bold dots. The faint ones weren’t used for it.
+  spoken: RK4 error shrank far faster than Euler error as steps got smaller. 30 readings, one dot each, on two scales that go up in tens. Euler has a slope of 1.00 where theory says 1, so ten times the step size gives about 10 times the absolute error. RK4 has a slope of 4.01 where theory says 4, so ten times the step size gives about 10,000 times the absolute error.
+
+Offered: 
+  O1 family of T1: absolute error along step size, in steps of ten, with each slope
+
+Asked: nothing
+
+Left out: 
+  Each slope is fitted to the bold dots. The faint ones weren't used for it.
+
+The first answer stands.
+
+Misses

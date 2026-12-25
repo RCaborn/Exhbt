@@ -1,0 +1,23 @@
+523-parking-charges
+Shown first: every, band
+
+Every reading, or a form of its own
+  title: Parking charges cut footfall at first, and the fall largely faded
+  marks: Each dot is the month’s estimate, its line the 95% range.
+  on it: −15% | −10% | −5% | 0% | 5% | 10% | Change in footfall | −10 | −5 | 0 | 5 | 10 | Months from start | Start | −6.6% | first month | −1.0% | 11 months on
+  press: 455 street-months on 6 charged and 13 free streets.
+  press: Read from footfall_panel.xlsx, estimates.
+  press: The file has the estimates on a log scale. They are drawn as the percentages the write-up gives.
+  spoken: Parking charges cut footfall at first, and the fall largely faded. Change in footfall: −6.6% in the first month, somewhere from −9.8% to −3.2%, and −1.0% 11 months on, from −3.9% to 2.0%.
+
+Offered: 
+  O1 band of T2: the estimate for each step before and after the start, with its range
+
+Asked: nothing
+
+Left out: 
+  The file has the estimates on a log scale. They are drawn as the percentages the write-up gives.
+
+The first answer stands.
+
+Misses

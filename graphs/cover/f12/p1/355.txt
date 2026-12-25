@@ -1,0 +1,24 @@
+355-limpet-shell-shape
+Shown first: every, marks
+
+Every reading, or a form of its own
+  title: Limpets on exposed shores had flatter shells than sheltered ones
+  marks: 96 limpets, one dot each.
+  on it: 0.0 | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 | 0.6 | 0.7 | 0.8 | Height to length ratio | Exposed | 53 dots | Sheltered | 43 | median | 0.41 | 0.36
+  under: 53 exposed and 43 sheltered limpets; unlikely to be chance.
+  press: Read from limpets_fieldweek.xlsx, limpets.
+  press: Height to length ratio: height divided by length, worked out for each limpet as the write-up says.
+  spoken: Limpets on exposed shores had flatter shells than sheltered ones. 96 limpets, one dot each.
+
+Offered: 
+  O1 marks of T1: height to length ratio, by shore, a dot for each limpet
+
+Asked: nothing
+
+Left out: 
+  Height to length ratio: height divided by length, worked out for each limpet as the write-up says
+
+The first answer stands.
+
+Misses
+  mark: nothing was marked

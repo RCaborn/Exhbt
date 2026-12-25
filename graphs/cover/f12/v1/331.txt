@@ -1,0 +1,20 @@
+331-congestion-control-loss
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Under random packet loss, BBR kept its speed and CUBIC did not
+  marks: 59 readings, one dot each. Lines join the medians.
+  on it: 0 | 25 | 50 | 75 | 100 | Throughput, Mbit/s | 0% | 1% | 2% | 3% | 4% | 5% | Packet loss | CUBIC | BBR | 21.6 | at 1% | 87.4 | at 1% | 7.0 | at 5% | 65.7 | at 5%
+  press: Read from iperf_runs.csv.
+  spoken: Under random packet loss, BBR kept its speed and CUBIC did not. Throughput along packet loss, 59 readings. At 1%, 21.6 Mbit/s; At 1%, 87.4 Mbit/s; At 5%, 7.0 Mbit/s; At 5%, 65.7 Mbit/s; CUBIC: highest 94.8 Mbit/s at 0%, last 7.0 Mbit/s at 5.0%; BBR: highest 92.3 Mbit/s at 0%, last 65.7 Mbit/s at 5.0%.
+
+Offered: 
+  O1 curve of T1: throughput along packet loss, a dot for each, a curve for each algorithm
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

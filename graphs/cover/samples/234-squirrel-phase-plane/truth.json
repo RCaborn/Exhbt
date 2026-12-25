@@ -1,0 +1,15 @@
+{
+ "kind": "K34",
+ "subject": "Mathematics",
+ "finding": "The point where both squirrels survive, (1, 1), is a saddle, so every start off its dividing line ends with one species alone.",
+ "numbers": [
+  "(0, 0)",
+  "(3, 0)",
+  "(0, 2)",
+  "(1, 1)",
+  "92",
+  "132"
+ ],
+ "must": "A phase plane of greys against reds with arrows or paths, the four resting points marked, and paths parting at (1, 1) towards (3, 0) and (0, 2).",
+ "wrong": "Both populations against time for one run, or joining the ten runs in the file into one line."
+}

@@ -1,0 +1,2 @@
+cd /home/user/Exhbt/.claude/worktrees/graphsix && E2E_BUILT=1 E2E_PORT=3412 nice -n 5 npx playwright test -c zz-f-walk.config.ts e2e/editor-graph-own.spec.ts -g "said to be right, and the reason" --project=desktop --workers=1 --reporter=list --output=/tmp/claude-0/s/707838359436/scratchpad/night/graphs/zz-f-walk-out
+WALK_PHONE=1 bash /tmp/claude-0/s/707838359436/scratchpad/night/graphs/zz-f-walk.sh -g "library-app|festival"

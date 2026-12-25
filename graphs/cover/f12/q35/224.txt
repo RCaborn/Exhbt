@@ -1,0 +1,24 @@
+224-extension-programme
+Shown first: every, spans
+
+Every reading, or a form of its own
+  title: Handover came 20 days late, after the steel frame slipped
+  marks: Thin lines were the plan, dashes what happened.
+  on it: Oct | Nov | Dec | 2025 | Feb | Mar | Apr | 1 dash = 1 weekday | Site set-up | Strip out and demolition | Foundations | Ground floor slab | Brickwork | Roof | Windows and doors | First-fix electrics | First-fix plumbing | Plastering | Second fix | Decorating | Landscaping | unfinished | Steel frame | Handover | 24 days | late | 20 days | late
+  press: 15 tasks, planned and actual dates from the site diary.
+  press: Read from programme.xlsx, Programme.
+  press: Dashes are darker once past the planned finish.
+  press: Landscaping has no end in the file, so its marks run to 25 Apr 2025, the day the file was brought up to date.
+  spoken: Handover came 20 days late, after the steel frame slipped. Steel frame: started 21 days late, finished 24 days late; Handover: started 21 days late, finished 20 days late; Site set-up: started on time, finished on time; Strip out and demolition: started on time, finished 4 days late; Foundations: started 2 days late, finished 5 days late; Ground floor slab: started 3 days late, finished 5 days late; Brickwork: started 21 days late, finished 39 days late; Roof: started 42 days late, finished 42 days late; and 7 more.
+
+Offered: 
+  O1 spans of T1: each task's planned start and finish, over what happened
+
+Asked: nothing
+
+Left out: 
+  Landscaping has no end in the file, so its marks run to 25 Apr 2025, the day the file was brought up to date.
+
+The first answer stands.
+
+Misses

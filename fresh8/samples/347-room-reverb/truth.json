@@ -1,0 +1,18 @@
+{
+ "subject": "design, creative and performing arts",
+ "draw": true,
+ "picture": "RT60 against octave band, before and after treatment",
+ "finding": "The panels roughly halved mid and high-mid reverberation time but barely changed the bass.",
+ "numbers": [
+  "63 Hz: before 0.86 s, after 0.89 s",
+  "125 Hz: before 0.84 s, after 0.73 s",
+  "250 Hz: before 0.67 s, after 0.53 s",
+  "500 Hz: before 0.68 s, after 0.38 s",
+  "1000 Hz: before 0.61 s, after 0.32 s",
+  "2000 Hz: before 0.57 s, after 0.30 s",
+  "4000 Hz: before 0.50 s, after 0.30 s",
+  "8000 Hz: before 0.40 s, after 0.27 s"
+ ],
+ "must": "Two lines (or paired bars) of decay time against octave band for before and after, showing the gap in the mids and highs and none at 63 Hz.",
+ "wrong": "Averaging across all bands into two bars; using the mean so the odd 63 Hz reading makes bass look worse; treating frequency bands as a linear axis; plotting positions instead of bands; reading only one of the two files."
+}

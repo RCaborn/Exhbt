@@ -1,0 +1,27 @@
+313-ai-news-framing
+Shown first: every, shares
+
+Every reading, or a form of its own
+  title: Outlet A framed AI job stories as threat far more often
+  on it: Stories framed as threat to jobs | 0% | 50% | 100% | Outlet A | 26 of 78 | Outlet B | 8 of 53 | 33% | 15%
+  press: Read from coding_sheet.csv.
+  spoken: Outlet A framed AI job stories as threat far more often. Outlet A 26 of 78, Outlet B 8 of 53.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “far more” in your work. Is “Outlet A framed AI job stories as threat far more often” what you found?
+
+Marked for the person: Outlet B, Stories: 53
+
+Left out: nothing
+
+The first answer went back: "53", which you gave Broadsheet news site for Stories, stands beside another name in the source. Read the source again and send the whole object again.
+
+Misses
+  unsure: Outlet B, Stories: 53 is in the source, and nothing there says it is its own.
+  words: tested: "78 Outlet A and 53 Outlet B stories" is printed beside each share
+  words: tested: nobody read it again, and the source never says "Unlikely"
+  show: each one is drawn
+  run: no run: it is no comparison of steps
+  show: both pictures draw the same marks, so there is one

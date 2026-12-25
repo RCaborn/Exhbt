@@ -1,0 +1,22 @@
+222-corrie-aspect
+Shown first: every, clock
+
+Every reading, or a form of its own
+  title: Most Lake District corries face between north and east
+  marks: 61 corries. Each dot is a corrie, standing the way it faces.
+  on it: N | E | S | W | 52° | on average | fairly close together | 40 of 61 | face between | north and east
+  press: 61 corries from the map; unlikely to be chance.
+  press: Read from corries.csv.
+  press: The average is worked out as a direction, so 350° and 10° average to 0°. The arrow would reach the ring if they all went one way; it goes 63% of the way (mean resultant length 0.63).
+  spoken: Most Lake District corries face between north and east. 40 of 61 between north and east. On average 52°, fairly close together. Most often north-east, 19; east, 19; north, 12. 40 of 61 corries are picked out.
+
+Offered: 
+  O1 clock of T1: which way the corries face, a dot each round a compass
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

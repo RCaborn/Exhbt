@@ -1,0 +1,22 @@
+304-picking-errors
+Shown first: every, ranked
+
+Every reading, or a form of its own
+  title: Three picking error types made up most of 187 errors
+  marks: One dot per error.
+  on it: 0 | 50 | 100% | running total | Damaged in tote | 17 | Wrong label | 16 | Short stock not flagged | 12 | Other | 6 | Wrong item | (adjacent bin) | 71 | Wrong quantity | 44 | Item missed | 21 | 73% | of all errors | in these three
+  press: 187 errors over 20 working days.
+  press: Read from pick_error_log.csv.
+  press: Other isn’t ranked.
+  spoken: Three picking error types made up most of 187 errors. Wrong item (adjacent bin) 71, 38%; Wrong quantity 44, 24%; Item missed 21, 11%; Damaged in tote 17, 9%; Wrong label 16, 9%; Short stock not flagged 12, 6%. The first three of 6 make up 73%.
+
+Offered: 
+  O1 ranked of T1: error types ranked by how many errors, and how few make up most
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

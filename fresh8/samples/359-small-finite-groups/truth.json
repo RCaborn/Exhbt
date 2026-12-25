@@ -1,0 +1,9 @@
+{
+ "subject": "mathematics",
+ "draw": false,
+ "picture": "none: a proof-based classification",
+ "finding": "Every group of order less than 12 is isomorphic to exactly one group on the report's list.",
+ "numbers": [],
+ "must": "No graph; the work is a proof with no measured or computed data.",
+ "wrong": "Charting the group orders, the number of groups per order (the report does not give those counts as data), section numbers or anything else scraped from the prose."
+}

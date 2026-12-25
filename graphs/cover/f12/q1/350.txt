@@ -1,0 +1,27 @@
+350-anglicisms-french-press
+Shown first: every, boxes
+
+Every reading, or a form of its own
+  title: Technology articles used the most anglicisms, politics the fewest
+  marks: Dots are articles; the line is the whole article’s words together.
+  on it: 0 | 50 | 100 | 150 | Anglicisms per 10,000 words, each article and each section’s rate | Sport | 33.0 | Culture | 30.1 | Economy | 29.4 | Technology | 58.3 | Politics | 9.9
+  under: One article left out, a number missing.
+  press: 110 online articles from two dailies over one autumn.
+  press: Read from corpus_anglicismes.xlsx, Articles.
+  press: Each article’s rate is its own anglicismes over its words. Each line is all the anglicismes over all the words, as in the write-up, and not the average of the dots.
+  press: “Technologie” in the file is technology, “Economie” in the file is economy, “Politique” in the file is politics.
+  spoken: Technology articles used the most anglicisms, politics the fewest. 109 articles. Technology, all together 58.3; Politics, all together 9.9; Sport, all together 33.0; Culture, all together 30.1; Economy, all together 29.4.
+
+Offered: 
+  O1 boxes of R1: each article's own anglicismes per 10,000 words, with every rubrique's rate as a line
+
+Asked: nothing
+
+Left out: 
+  Each article's rate is its own anglicismes over its words. Each line is all the anglicismes over all the words, as in the write-up, and not the average of the dots.
+  One article left out, a number missing.
+  "Technologie" in the file is technology, "Economie" in the file is economy, "Politique" in the file is politics.
+
+The first answer stands.
+
+Misses

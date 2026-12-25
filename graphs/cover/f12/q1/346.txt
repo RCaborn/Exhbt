@@ -1,0 +1,27 @@
+346-dye-lightfastness
+Shown first: every, boxes
+
+Every reading, or a form of its own
+  title: Madder with iron held its colour best in six weeks of daylight
+  marks: Each dot is one swatch; the upright line is the average.
+  on it: 1 | 5 | 1 | 5 | 1 | 5 | Colour kept after six weeks in a window, grey scale 1 to 5 | 1 is severe, 5 is no change | Iron | Alum | No mordant | 3.8 | 2.8 | Weld | 3.8 | 3.7 | 2.8 | Avocado stone | 3.8 | 2.8 | 2.3 | Onion skin | 3.3 | 2.8 | 2.0 | Red cabbage | 2.0 | 1.8 | 1.0 | Madder | 4.5
+  press: Five dyes, three mordants, three swatches each, six weeks.
+  press: Read from fade_test_swatches.xlsx, Fade test.
+  press: The 3 columns Swatch A, Swatch B and Swatch C are 3 goes at one thing, a dot for each.
+  press: A score between two steps, such as 2–3, counts as half way between them, as the write-up says.
+  press: One swatch has no reading.
+  spoken: Madder with iron held its colour best in six weeks of daylight. 44 swatches. 1 is severe, 5 is no change. Madder, iron, average 4.5; Madder, alum, average 3.8; Avocado stone, iron, average 3.8; Weld, iron, average 3.8; Weld, alum, average 3.7; Onion skin, iron, average 3.3; Onion skin, alum, average 2.8; Madder, no mordant, average 2.8; Weld, no mordant, average 2.8; Avocado stone, alum, average 2.8; Avocado stone, no mordant, average 2.3; Onion skin, no mordant, average 2.0.
+
+Offered: 
+  O1 boxes of R1: every swatch as a dot, each dye by each mordant, with the averages
+
+Asked: nothing
+
+Left out: 
+  The 3 columns Swatch A, Swatch B and Swatch C are 3 goes at one thing, a dot for each.
+  A score between two steps, such as 2-3, counts as half way between them, as the write-up says.
+  One swatch has no reading.
+
+The first answer stands.
+
+Misses

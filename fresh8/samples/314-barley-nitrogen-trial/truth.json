@@ -1,0 +1,18 @@
+{
+ "subject": "Agriculture, food and related studies",
+ "draw": true,
+ "picture": "yield against N rate: plot points or means with fitted response curve",
+ "finding": "Yield rose with diminishing returns, fitted peak about 169 kg N/ha and economic optimum about 136.",
+ "numbers": [
+  "0: 3.89",
+  "40: 5.01",
+  "80: 5.88",
+  "120: 5.72",
+  "160: 6.12",
+  "200: 6.22",
+  "optimum ~169",
+  "economic ~136"
+ ],
+ "must": "Yield in t/ha (moisture corrected) against N rate on a numeric axis, showing the curve flattening, with points or means and error bars.",
+ "wrong": "Plotting fresh weight per plot; treating the missing plot as zero; straight-line fit; plotting by plot number or block."
+}

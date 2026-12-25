@@ -1,0 +1,5 @@
+import { masked } from "../../engine5r8/said"; import * as D from "../../engine5r8/denies"; import { fieldOf } from "../../engine5r8/said"; import fs from "node:fs";
+const a = JSON.parse(fs.readFileSync("../h3/a.json", "utf8"))["203"]; const names = a.rows[0]; 
+const pts = a.across; const p: any = { kind: "lines", measure: a.measure, across: pts.map((name: string) => ({ name })), acrossName: a.acrossName, rows: a.rows.map((r: any) => ({ name: r.name, cells: r.values.map((v: string) => (v === "" ? null : { raw: v, v: Number(v), value: Number(v), dp: 0 })) })), rowIs: a.rowIs, rowsAre: a.rowsAre, strong: a.strong, title: a.title, note: null, tested: "" };
+console.log(Object.keys(D).join(" "));
+const f = fieldOf(p); console.log(f?.shape, f?.pts?.slice(0, 3)); for (const t of process.argv.slice(2)) { const m = masked(f as any, t); console.log(t, "->", JSON.stringify((m as any).clauses?.map((c: any) => ({ s: c.s, pts: c.pts, ents: c.ents.map((e: any) => [e.of, e.ks, e.at]) })) ?? Object.keys(m)).slice(0, 900)); }

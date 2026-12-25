@@ -1,0 +1,23 @@
+320-oat-breakfast-glucose
+Shown first: plain, marks
+
+The rows
+  title: Instant oats raised blood glucose more than jumbo, maybe by chance
+  on it: Mean glucose rise over two hours (iAUC), mmol.min/L | Glucose drink | 183 | Instant oats | Jumbo oats | 158 | 133
+  under: Twelve people, eleven on jumbo oats.
+  press: The gap could be chance.
+  press: Read from report.md, line 10.
+  press: Also in the table: mean peak rise (mmol/L).
+  spoken: Instant oats raised blood glucose more than jumbo, maybe by chance. 3 foods, each dot an average.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: 
+  Also in the table: mean peak rise (mmol/L)
+
+The first answer stands.
+
+Misses
+  run: no run: the names aren't places along a run

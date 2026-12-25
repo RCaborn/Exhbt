@@ -1,0 +1,15 @@
+508-oat-drink
+Shown first: none
+
+Offered: 
+  O1 grid of T1: people by age group and brand bought most, a dot for each
+
+Asked: 
+  What did you find, in one sentence with its number?
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  code: Nothing says what "Value" measures, so code draws nothing by itself.

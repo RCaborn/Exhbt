@@ -1,0 +1,29 @@
+227-ride-heart-rate
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Heart rate crept up while power slid on a 90-minute indoor ride
+  marks: 1,080 readings. Thick lines are averages.
+  on it: 0 | 15 min | 30 min | 45 min | 60 min | 75 min | 90 min | 100 | 125 | 150 | 0 | 100 | 200 | Heart rate | Power | 144 | 161 | beats a min | 200 | 184 | watts
+  under: One false reading is left out.
+  press: One 90-minute ride by one person, sampled every five seconds.
+  press: Read from ride_export.csv.
+  press: The clock along the bottom is in minutes; the file has seconds.
+  press: The averages of heart rate count the reading of 211 that isn’t drawn, as the write-up’s do.
+  press: 6 places have no reading of heart rate in the file.
+  spoken: Heart rate crept up while power slid on a 90-minute indoor ride. 1,080 readings, from 0 min to 89.9 min. Heart rate: 144 bpm on average from 10 to 30 min, 161 bpm on average from 70 to 90 min. Power: 200 W on average from 10 to 30 min, 184 W on average from 70 to 90 min.
+
+Offered: 
+  O1 curve of T1: heart rate and power, one over the other along the same time
+  O2 curve of T1: heart rate along time, a dot for each
+
+Asked: nothing
+
+Left out: 
+  One false reading is left out
+  The averages of heart rate count the reading of 211 that isn't drawn, as the write-up's do
+  6 places have no reading of heart rate in the file
+
+The first answer stands.
+
+Misses

@@ -1,0 +1,25 @@
+508-oat-drink
+Shown first: every, grid
+
+Every reading, or a form of its own
+  title: 18–24 with Brand K was the commonest pairing, 142 of 652
+  marks: 652 answers, one dot each.
+  on it: Brand bought most | Brand K | Other | Brand M | Own label | all | 18–24 | 318 | 31 | 52 | 93 | 25–34 | 197 | 80 | 17 | 49 | 51 | 35–54 | 104 | 13 | 28 | 45 | 55+ | 33 | 5 | 1 | 20 | 7 | 18 | 142
+  under: 652 oat drink buyers in an online survey; unlikely to be chance.
+  press: Read from oat_drink_survey.csv.
+  press: The age groups with the most come first.
+  spoken: 18-24 with Brand K was the commonest pairing, 142 of 652. 35-54 and Brand K: 18; 18-24 and Brand K: 142; 18-24: 318; 25-34: 197; 35-54: 104; 55+: 33.
+
+Offered: 
+  O1 grid of T1: people by age group and brand bought most, a dot for each
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: 
+  The age groups with the most come first.
+
+The first answer stands.
+
+Misses
+  words: M5: the title names no row, column or cell of the grid

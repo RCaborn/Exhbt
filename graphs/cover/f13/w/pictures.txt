@@ -1,0 +1,3 @@
+503-deep: 41 words in view
+504-deep: 56 words in view
+506-deep: 46 words in view

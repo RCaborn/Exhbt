@@ -1,0 +1,15 @@
+{
+ "subject": "Subjects allied to medicine",
+ "draw": true,
+ "picture": "figure of merit against kVp (with CNR and DAP against kVp as support)",
+ "finding": "Figure of merit peaks at 81 kVp; higher kVp cuts both dose and CNR.",
+ "numbers": [
+  "60 kVp: CNR 11.7, DAP 1.95, FOM 70",
+  "70 kVp: CNR 10.6, DAP 1.42, FOM 79",
+  "81 kVp: CNR 9.7, DAP 1.10, FOM 86",
+  "90 kVp: CNR 8.8, DAP 0.93, FOM 83",
+  "102 kVp: CNR 7.9, DAP 0.79, FOM 80"
+ ],
+ "must": "FOM (or CNR and DAP together) across the five kVp values on a numeric kVp axis, so the best setting can be read.",
+ "wrong": "CNR and DAP on one shared axis or a misleading dual axis; showing only CNR and calling 60 kVp best; plotting raw repeats as a time series; equal spacing that hides uneven kVp steps."
+}

@@ -1,0 +1,17 @@
+{
+ "subject": "Film and media",
+ "draw": true,
+ "picture": "Every shot's length in film order with scene divisions, showing the shortening through the climax",
+ "finding": "Shots get much shorter through the stairwell climax and the film then ends on a very long take.",
+ "numbers": [
+  "179 shots",
+  "mean 4.5 s",
+  "median 3.5 s",
+  "scenes 1-5 median 4.3 s",
+  "climax median 1.8 s",
+  "climax halves 2.1 s then 1.3 s",
+  "last shot 47 s"
+ ],
+ "must": "All shots in order (by shot number or running time) with length on the vertical and scene boundaries marked, the climax and the long last take both readable.",
+ "wrong": "Only an average per scene; sorting shots by length; cutting off the 47 s take without saying so; a heavily smoothed line that hides the individual shots; a log scale that is not labelled."
+}

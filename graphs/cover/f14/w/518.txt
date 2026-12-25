@@ -1,0 +1,25 @@
+518-motif-light-chapters
+Shown first: every, course
+
+Every reading, or a form of its own
+  title: Book 1 saved most uses of ‘light’ for its last third
+  marks: Each stem is a chapter, the last third bracketed.
+  on it: Times ‘light’ appears per 1,000 words | 0 | 2 | 4 | 6 | 1 | 5 | 10 | 15 | 20 | 22 | 0 | 2 | 4 | 6 | 1 | 10 | 21 | 30 | Chapter | Book 2 | 31% | 51 of 165 | Book 1 | 63% | 82 of 130
+  under: 130 uses in 22 chapters; 165 in 30.
+  press: Unlikely to be chance.
+  press: Read from light_by_chapter.xlsx, counts.
+  press: The level line is each book’s rate overall. The bracket marks the last third.
+  press: An open ring is a chapter with no number in the file.
+  spoken: Book 1 saved most uses of 'light' for its last third. Book 1: 63% in the last third, 82 of 130, where 37% would fall if spread evenly. Book 2: 31% in the last third, 51 of 165, where 33% would fall if spread evenly.
+
+Offered: 
+  O1 course of T1: times 'light' appears per 1,000, chapter by chapter in each book, the last third marked
+  O2 boxes of R1: each row's own times 'light' appears per 1,000 words in chapter, with every book's rate as a line
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

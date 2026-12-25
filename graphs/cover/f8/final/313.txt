@@ -1,0 +1,18 @@
+313-ai-news-framing
+Shown first: none
+
+Offered: nothing
+
+Asked: 
+  What did you find, in one sentence with its number?
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  means: M11: Length is 'how many out of a hundred', but the marks are Threat counts, not shares.
+  unsure: Outlet B (broadsheet), Stories: 53 is in the source, and nothing there says it is its own.
+  means: the rows: the second look says these marks don't show it
+  means: every reading: the second look says these marks don't show it
+  show: each one is drawn

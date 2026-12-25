@@ -1,0 +1,20 @@
+516 | every | curve | Module current rose in a straight line with light | stands | asks 0
+517 | every | vowels | Southern speakers said bath and trap differently, northern speakers did not | stands | asks 0
+518 | every | course | Book 1 saved most uses of 'light' for its last third | stands | asks 0
+519 | every | funnel | Smaller mindfulness trials reported bigger anxiety effects than larger ones | stands | asks 1
+520 | every | stars | Star colours and brightness in one open cluster mark its turn-off | stands | asks 0
+521 | every | family | Ibuprofen left the blood in about two hours in six people | stands | asks 0
+522 | every | family | Light sensor scan of a double slit matched the labelled slit sizes | stands | asks 0
+523 | every | band | Parking charges cut footfall at first, and the fall largely faded | stands | asks 0
+524 | every | family | Upper beach dropped over winter while the lower beach built up | stands | asks 0
+525 | every | tracks | Fictional patient's NEWS2 score reached urgent review level at 18:12 | stands | asks 0
+526 | every | course | Cuts sped up in the stairwell climax, then the roof ran long | stands | asks 0
+527 | every | within | Students living with family did not clearly feel lonelier | stands | asks 0
+528 | every | family | RK4 error shrank far faster than Euler error as steps got smaller | stands | asks 0
+517-deep: 54 words in view
+519-deep: 44 words in view
+520-deep: 43 words in view
+522-deep: 49 words in view
+526-deep: 47 words in view
+527-deep: 51 words in view
+528-deep: 53 words in view

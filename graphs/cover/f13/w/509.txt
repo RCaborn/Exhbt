@@ -1,0 +1,31 @@
+509-flowering-snps
+Shown first: every, skyline
+
+Every reading, or a form of its own
+  title: Twenty markers tied to later flowering, most on chromosome 5
+  marks: 20 of 5,999 markers passed the line.
+  on it: 1 in 100,000 | 1 in 10 billion | How rarely chance alone gives it | 1 | 2 | 3 | 4 | 5 | Chromosome | The line, 1 in 120,000 | 13 | on chromosome 5 | 7 | on chromosome 4
+  under: In 176 lines. 1 of 6,000 markers left out.
+  press: Passing the threshold makes chance unlikely.
+  press: Read from flowering_gwas_results.csv.
+  press: The line is where the write-up drew it: chance alone would give a result that strong 1 time in 120,000.
+  press: 1,599 of the lowest markers aren’t drawn, because they would lie over the others. They are counted.
+  press: Those that stand together over the line may share one cause, since neighbouring markers are inherited together.
+  press: 1 of 6,000 markers left out, as the write-up says: 1 with minor allele freq under 0.05.
+  spoken: Twenty markers tied to later flowering, most on chromosome 5. 20 of 5,999 markers passed the line of 1 in 120,000: 13 on chromosome 5, 7 on chromosome 4. The strongest stands at 3.21 Mb on chromosome 5, a chance of 1 in 15 trillion.
+
+Offered: 
+  O1 skyline of T1: every test along the chromosomes, higher the less it could be chance, those past the line dark
+  O2 curve of T1: minor allele frequency and effect days, one over the other along the same position
+  O3 curve of T1: minor allele frequency along position, a dot for each, a curve for each chromosome
+
+Asked: nothing
+
+Left out: 
+  1 of 6,000 markers left out, as the write-up says: 1 with minor allele freq under 0.05.
+  1,599 of the lowest markers aren't drawn, because they would lie over the others. They are counted.
+  Those that stand together over the line may share one cause, since neighbouring markers are inherited together.
+
+The first answer stands.
+
+Misses

@@ -1,0 +1,26 @@
+512-shot-positions
+Shown first: every, spots
+
+Every reading, or a form of its own
+  title: Shots from inside the penalty area went in far more often
+  marks: 98 shots, a dot where each was. The dark ones went in.
+  on it: goal | 15 of 65 | from inside the | area went in | 1 of 33 | from outside it
+  press: 99 shots in eight league matches.
+  press: Read from shot_log.xlsx, shots.
+  press: The light dots: saved 20, blocked 30 and off target 32.
+  press: The pitch is drawn to scale, 68 m wide. The penalty area is the laws’ own, 16.5 m deep and 40.3 m wide.
+  press: One shot has no place in the file, so it isn’t drawn.
+  spoken: Shots from inside the penalty area went in far more often. 15 of 65 shots from inside the penalty area went in, and 1 of 33 from outside it. 98 in all.
+
+Offered: 
+  O1 spots of T1: where each shot was, to scale, the ones marked goal dark
+
+Asked: nothing
+
+Left out: 
+  The pitch is drawn to scale, 68 m wide. The penalty area is the laws' own, 16.5 m deep and 40.3 m wide.
+  One shot has no place in the file, so it isn't drawn.
+
+The first answer stands.
+
+Misses

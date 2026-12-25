@@ -1,0 +1,10 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { made } from "/home/user/Exhbt/.claude/worktrees/graphs/e2e/fixtures/graphs/cases/made";
+import { checkGraph } from "/home/user/Exhbt/.claude/worktrees/graphs/lib/graph-check";
+const W = "/home/user/Exhbt/.claude/worktrees/graphs/components/lab/graphs/samples.json", K = "/tmp/claude-0/s/707838359436/scratchpad/night/graphs/round5/kept/";
+const from = (r: any, rows: any) => { const { data, ...recipe } = r, c = checkGraph(recipe, rows ?? data?.in, {}); if (!c.ok) throw new Error(r.title + ": " + c.why); return { recipe, rows: rows ?? data?.in }; };
+const name = (s: string) => { const t = s.replace(/^\d+-/, "").replace(/-/g, " "); return t[0]!.toUpperCase() + t.slice(1); };
+const samples = ["81", "83", "87", "89", "94", "96", "100", "104", "01", "09", "23", "95"].map((n) => { const k = JSON.parse(readFileSync(K + n + ".json", "utf8")), g = k[k.show]; return { name: name(k.project), ...from(g.recipe, g.data) }; });
+const m = made() as any, small = ([["s03", "One value each"], ["s25", "Over time"], ["s17", "Shares"], ["s10", "Two measures"], ["d15", "Dates"], ["d26", "Two or three numbers"], ["s02", "A wide table, twelve plots by six months"], ["s28", "Before and after"]] as const).map(([k, n]) => ({ name: n, ...from(m[k].recipe, m[k].data) }));
+writeFileSync(W, JSON.stringify({ samples, small }) + "\n");
+console.log(samples.map((s) => s.name), JSON.stringify({ samples, small }).length);

@@ -1,0 +1,26 @@
+527-loneliness-living
+Shown first: every, within
+
+Every reading, or a form of its own
+  title: Students living with family did not clearly feel lonelier
+  marks: Each dot is one student.
+  on it: Occasionally, never or hardly ever | 40% | University halls | 202 students | 47% | Private rented | house or flat | 120 | Own home | only 10 | Often or always, some of the time | 50% | Parent or | family home | 44
+  under: The gap could be chance.
+  press: 376 students answered.
+  press: Read from survey_export.xlsx, responses.
+  press: Under 15 students are too few for a share.
+  press: 12 of 388 left one of the two questions unanswered, and aren’t counted.
+  spoken: Students living with family did not clearly feel lonelier. Often or always, some of the time: University halls 80 of 202, 40%, Private rented house or flat 56 of 120, 47%, Parent or family home 22 of 44, 50% and Own home 2 of 10, too few for a share.
+
+Offered: 
+  O1 within of T1: every one of the students a dot, each group’s answers as shares of that group
+  O2 grid of T1: people by where do you live in term time and year of study, a dot for each
+
+Asked: nothing
+
+Left out: 
+  12 of 388 left one of the two questions unanswered, and aren’t counted.
+
+The first answer stands.
+
+Misses

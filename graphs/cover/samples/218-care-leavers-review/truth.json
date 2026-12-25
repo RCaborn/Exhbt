@@ -1,0 +1,18 @@
+{
+  "kind": "K18",
+  "subject": "Social work",
+  "finding": "447 records came down to 22 studies after removing duplicates and screening titles, abstracts and full papers.",
+  "numbers": [
+    "447",
+    "104",
+    "343",
+    "268",
+    "75",
+    "5",
+    "70",
+    "48",
+    "22"
+  ],
+  "must": "A flow from records found to studies included, with the number at every stage and the number leaving at each step, and the four reasons for excluding full papers.",
+  "wrong": "A bar chart of the sources or of the four reasons alone, or a flow whose numbers don't add up because the papers that couldn't be got were left out."
+}

@@ -1,0 +1,25 @@
+322-meta-analysis-walking-bp
+Shown first: plain, marks
+
+The rows
+  title: Change in office systolic blood pressure over the trial for each trial
+  on it: Change in office systolic blood pressure over the trial, mmHg | Trial B | 0.4 | −4.9 | Trial G | 0.6 | −4.1 | Trial A | −2.8 | −6.1 | Trial E | −1.7 | −4.4 | Trial D | −0.1 | −2.4 | Trial F | −0.2 | −1.6 | Trial C | −5.8 | −3.9 | Usual care | Walking
+  press: Seven trials, 8 to 26 weeks; pooled gap clear of zero.
+  press: Each dot is an average.
+  press: Read from extraction_sheet.xlsx, extraction.
+  press: Also in the table: weeks.
+  spoken: Change in office systolic blood pressure over the trial for each trial. 7 trials, each dot an average.
+
+Offered: nothing
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: 
+  Also in the table: weeks
+
+The first answer stands.
+
+Misses
+  words: title: Trial A isn't more than Trial A there
+  run: no run: too many numbers were copied to print each on a line

@@ -1,0 +1,25 @@
+332-checkout-usability-study
+Shown first: plain, marks
+
+The rows
+  title: Most people finished the checkout faster on the single page
+  marks: 16 people, one line each.
+  on it: Time from basket to order confirmation, s | P14 | 135.1 | 80.4 | P09 | 104.9 | 72.2 | P10 | 98.1 | 65.9 | P01 | 93.2 | 61.2 | P15 | 87.9 | 63.4 | P13 | 72.9 | 50.7 | P06 | 105.8 | 83.7 | P08 | 62.9 | 41.3 | P07 | 71.6 | 50.6 | P04 | 76.9 | 57.1 | P05 | 96.2 | 76.4 | P12 | 58.1 | 39.3 | P16 | 108.8 | 90 | P03 | 74 | 56.8 | P02 | 105.3 | 94 | P11 | 95.9 | 124.6 | Design A | Design B | The only person slower | on the single page
+  press: Read from usability_results.xlsx, results.
+  press: Also in the table: B_err, A_err, A_sus and B_sus.
+  spoken: Most people finished the checkout faster on the single page. 16 people, one line each.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “Most” in your work. Is “Most people finished the checkout faster on the single page” what you found?
+
+Left out: 
+  Also in the table: B_err, A_err, A_sus and B_sus
+
+The first answer stands.
+
+Misses
+  unsure: The source calls them A_time_s and B_time_s, and nothing there says that Design A, three pages and Design B, one page are the same.
+  words: tested: nobody read it again, and the source never says "unlikely"
+  run: no run: too many numbers were copied to print each on a line

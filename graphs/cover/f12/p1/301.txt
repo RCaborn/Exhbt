@@ -1,0 +1,33 @@
+301-discount-framing
+Shown first: every, people
+
+The rows
+  title: Percentage off won for the cheap bottle, money off for headphones
+  on it: Purchase intention score, 1 to 7, higher means more likely to buy | 1 | 3 | 5 | 7 | Water bottle, £8 | Headphones, £80 | Money off | 25% off | 4.4 | 3.86 | 4.26 | 3.76
+  press: Read from the write-up.
+  spoken: Percentage off won for the cheap bottle, money off for headphones. 4 rows.
+
+Every reading, or a form of its own
+  title: Percentage off won for the cheap bottle, money off for headphones
+  marks: 134 people and their averages.
+  on it: 1 | 3 | 5 | 7 | Purchase intention score, 1 to 7, higher means more likely to buy | Water bottle, £8 | 25% off | Money off | Headphones, £80 | 25% off | Money off | 4.40 | 3.86 | 3.76 | 4.26
+  press: Read from discount_survey_export.xlsx, responses.
+  spoken: Percentage off won for the cheap bottle, money off for headphones. Water bottle, £8: 25% off 4.40, Money off 3.86. Headphones, £80: 25% off 3.76, Money off 4.26.
+
+Offered: 
+  O1 marks of T1: purchase intention score, by price cond, a dot for each response
+
+Asked: 
+  We couldn’t check “won” in your work. Is “Percentage off won for the cheap bottle, money off for headphones” what you found?
+
+Marked for the person: Water bottle, £8, 25% off: 4.40; Headphones, £80, 25% off: 3.76
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: Water bottle, £8, 25% off: 4.40 is in the source, and nothing there says it is its own.
+  unsure: Headphones, £80, 25% off: 3.76 is in the source, and nothing there says it is its own.
+  words: tested: nobody read it again, and the source never says "unlikely"
+  show: the gap is 0.62 of the readings' own spread

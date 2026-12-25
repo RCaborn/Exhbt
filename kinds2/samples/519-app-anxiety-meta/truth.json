@@ -1,0 +1,15 @@
+{
+ "subject": "Psychology / health",
+ "draw": true,
+ "picture": "Funnel plot: each study's effect size against its standard error (or precision), with the SE axis reversed so the most precise studies are at the top, and a line at the pooled effect",
+ "finding": "The pooled effect is g 0.18 but the smaller trials sit to the right of the large ones (0.26 against 0.13), a lopsided funnel.",
+ "numbers": [
+  "14 studies",
+  "pooled random-effects g 0.18, fixed 0.17",
+  "I2 7%",
+  "larger trials 0.13, smaller trials 0.26",
+  "Egger intercept 1.49, p 0.22"
+ ],
+ "must": "Effect size on the x axis and standard error on the y axis running downwards, a vertical line at the pooled effect and a funnel (95% limits) around it, with the smaller studies visibly leaning to the positive side.",
+ "wrong": "Plain scatter of effect against N with the axis the usual way up; a forest plot instead; no pooled line or funnel limits so the asymmetry cannot be seen; calling the asymmetry proof of bias when Egger's p is above 0.05 and k is small; hiding that one SE was estimated."
+}

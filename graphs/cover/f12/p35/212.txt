@@ -1,0 +1,25 @@
+212-gym-members-staying
+Shown first: every, stay
+
+Every reading, or a form of its own
+  title: Free induction kept more gym members than the free first month
+  marks: Each step down is one who cancelled; each tick, one still there.
+  on it: Still there | 0% | 50% | 100% | 0 | 13 | 26 | 39 | 52 | Weeks followed | 58% | Free induction | Free first month | Week 26 | 83%
+  press: 144 new members followed; unlikely to be chance.
+  press: Read from members.csv.
+  press: A broken line has fewer than 10 members still being followed.
+  press: 1 member has no weeks followed, so it isn’t drawn.
+  spoken: Free induction kept more gym members than the free first month. Free induction: 83% left at week 26 (never down to half); Free first month: 58% left at week 26 (half gone by week 38).
+
+Offered: 
+  O1 stay of T1: who was left, week by week, a line for each joining offer
+  O2 stay of T1: who was left, week by week, everybody together as one line
+
+Asked: nothing
+
+Left out: 
+  1 member has no weeks followed, so it isn't drawn.
+
+The first answer stands.
+
+Misses

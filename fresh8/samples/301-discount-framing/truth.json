@@ -1,0 +1,14 @@
+{
+ "subject": "business and management",
+ "draw": true,
+ "picture": "interaction plot or clustered bar of mean purchase intention by frame and price level, with error bars",
+ "finding": "Percentage off scores higher for the cheap item and money off higher for the expensive item (crossover interaction).",
+ "numbers": [
+  "4.40",
+  "3.86",
+  "3.76",
+  "4.26"
+ ],
+ "must": "Four condition means, grouped so that the reversal of the frame effect between low and high price is visible; scale is 1-7.",
+ "wrong": "Averaging over price or over frame (which hides the effect); plotting individual items or demographics; treating condition codes as numbers; a truncated axis that exaggerates the gaps."
+}

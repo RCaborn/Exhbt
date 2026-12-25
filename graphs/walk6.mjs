@@ -1,0 +1,7 @@
+import { createRequire } from "node:module"; import {existsSync,readFileSync,readdirSync} from "node:fs"; import {join,dirname} from "node:path";
+const ts=createRequire("/home/user/Exhbt/.claude/worktrees/graphsix/package.json")("typescript"); const R=process.argv[2];
+const val=new Map(); const go=(f,by)=>{ if(val.has(f))return; val.set(f,by); const s=ts.createSourceFile(f,readFileSync(join(R,f),"utf8"),9,true);
+ for(const q of s.statements) if((ts.isImportDeclaration(q)||ts.isExportDeclaration(q))&&q.moduleSpecifier){ if(q.isTypeOnly||q.importClause?.isTypeOnly)continue; const el=q.importClause?.namedBindings?.elements??q.exportClause?.elements; if(el&&el.length&&el.every(e=>e.isTypeOnly))continue; const m=q.moduleSpecifier.text; if(!m.startsWith(".")){console.log(f,"->",m,"by",by);continue} const a=join(dirname(f),m); const t=existsSync(join(R,a+".ts"))?a+".ts":a+"/index.ts"; if(t==="recipe.ts"){console.log("recipe value:",f,(el??[]).filter(e=>!e.isTypeOnly).map(e=>e.name.text).join());continue} go(t,f);} };
+for(const f of readdirSync(join(R,"draw"))) go("draw/"+f,"-"); console.log("draw reaches", [...val.keys()].filter(f=>!f.startsWith("draw/")).join(" ")); 
+for(const f of readdirSync(join(R,"forms")).filter(f=>f.endsWith(".ts")&&f!=="all.ts")) go("forms/"+f,"-");
+console.log("reach",[...val].filter(([f])=>!f.startsWith("draw/")&&!f.startsWith("forms/")).map(([f,b])=>f+"("+b+")").join(" "));

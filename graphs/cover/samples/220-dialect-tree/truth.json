@@ -1,0 +1,14 @@
+{
+ "kind": "K20",
+ "subject": "English language and linguistics",
+ "finding": "The five northern towns split from the other 11 at a difference of 53.6%, the last join in the tree.",
+ "numbers": [
+  "16",
+  "53.6%",
+  "32.8%",
+  "45.5%",
+  "17.2%"
+ ],
+ "must": "A dendrogram with all 16 towns named at the tips, a scale of percent difference for the heights of the joins, and the north against the rest as the top split.",
+ "wrong": "A bar chart of the join heights by step number, or a heat map that never shows the order in which the towns join."
+}

@@ -1,0 +1,15 @@
+{
+ "subject": "Geology / earth sciences",
+ "draw": true,
+ "picture": "Sedimentary graphic log: beds stacked by true thickness, width by grain size, fill by rock type",
+ "finding": "Three coarsening-upward packages with coals and a marine limestone suggest a repeatedly advancing delta.",
+ "numbers": [
+  "total 22.55 m",
+  "20 beds",
+  "bed 19 335 cm coarse sandstone",
+  "limestone bed 14 45 cm",
+  "coals 15 and 30 cm"
+ ],
+ "must": "A column read from bed 1 at the bottom upwards, each bed's height to scale in metres, its right edge set by grain size on an ordered clay-to-coarse axis, and rock type shown by pattern or colour.",
+ "wrong": "Equal-height beds; bed 1 at the top; grain sizes in alphabetical or data order; a bar chart of thickness by rock type; dropping coals or limestone because they have no grain size."
+}

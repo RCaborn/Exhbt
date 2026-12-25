@@ -1,0 +1,15 @@
+{
+ "subject": "design, creative and performing arts",
+ "draw": true,
+ "picture": "average shot length per scene, rough cut against final cut",
+ "finding": "The final cut shortened shots sharply in the kitchen argument and lengthened them at the ending, widening the contrast between scenes.",
+ "numbers": [
+  "1 Bus stop: rough 6.9 s (median 6.9), final 8.0 s (median 7.4)",
+  "2 Kitchen argument: rough 6.0 s (median 5.5), final 3.0 s (median 2.8)",
+  "3 Walk home: rough 14.6 s (median 12.0), final 9.2 s (median 7.7)",
+  "4 Phone call: rough 5.4 s (median 5.2), final 4.0 s (median 3.7)",
+  "5 Ending: rough 10.4 s (median 8.5), final 12.1 s (median 12.4)"
+ ],
+ "must": "Compares shot length (mean or median, or every shot) by scene in story order for both cuts, with lengths computed from the timecodes.",
+ "wrong": "Plotting timecodes or event numbers as values; misreading frames as hundredths or minutes; one overall average that hides the scene contrast; plotting total scene duration or only shot counts; using one file only."
+}

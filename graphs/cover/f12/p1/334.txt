@@ -1,0 +1,25 @@
+334-printed-pla-tensile
+Shown first: plain, marks
+
+The rows
+  title: Printing lines across the load cut tensile strength by 44%
+  marks: Thin lines show one standard deviation either way.
+  on it: Tensile strength (highest stress before breaking), by raster angle, MPa | 0 degrees | 45 degrees | 39.3 | 90 degrees | 52.9 MPa | 29.7 MPa | 44% less than 52.9 MPa
+  press: A standard deviation says how far readings usually lie from their average. A long line means they were spread out.
+  press: Read from report.md, line 7.
+  press: Also in the table: Modulus (GPa).
+  spoken: Printing lines across the load cut tensile strength by 44%. 3 angles, one dot each.
+
+Offered: 
+  O1 curve of T1: load along extension, a dot for each, a curve for each specimen
+
+Asked: nothing
+
+Left out: 
+  Also in the table: Modulus (GPa)
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "pieces"
+  run: no run: no table holds every copied number at its own step

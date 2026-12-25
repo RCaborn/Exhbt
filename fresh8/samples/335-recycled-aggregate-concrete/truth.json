@@ -1,0 +1,20 @@
+{
+ "subject": "engineering and technology",
+ "draw": true,
+ "picture": "compressive strength against RCA replacement %, at 7 and 28 days",
+ "finding": "Strength falls as RCA rises; full replacement loses 22% at 28 days.",
+ "numbers": [
+  "0% at 7 d: 32.1 MPa",
+  "25% at 7 d: 31.9 MPa",
+  "50% at 7 d: 28.3 MPa",
+  "75% at 7 d: 27.2 MPa",
+  "100% at 7 d: 24.7 MPa",
+  "0% at 28 d: 42.8 MPa",
+  "25% at 28 d: 42.7 MPa",
+  "50% at 28 d: 40.0 MPa",
+  "75% at 28 d: 36.8 MPa",
+  "100% at 28 d: 33.3 MPa"
+ ],
+ "must": "Mean strength against replacement level with 7 and 28 days as separate series, MPa axis; a 40 MPa reference line is welcome.",
+ "wrong": "Averaging the two ages together; counting the untested cube as zero; plotting every cube by row order; showing mass or slump as the main result."
+}

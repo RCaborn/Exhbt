@@ -1,0 +1,31 @@
+517-vowels-two-towns
+Shown first: every, vowels
+
+Every reading, or a form of its own
+  title: Southern speakers said bath and trap differently, northern speakers did not
+  marks: One dot a token.
+  on it: F1: mouth open ↓ | 400 | 600 | 800 | 1,000 Hz | 1,500 | 2,000 | 2,500 | 1,000 | 1,500 | 2,000 | 2,500 | F2: tongue back → | KIT | DRESS | STRUT | FOOT | GOOSE | FLEECE | KIT | DRESS | FOOT | GOOSE | FLEECE | Northern town | 14 Hz apart | TRAP (had) | BATH (path) | Southern town | 512 Hz apart | TRAP (had) | BATH (path)
+  press: 6 northern, 7 southern speakers, 421 tokens; chance test unreliable.
+  press: Read from vowel_measurements.csv.
+  press: Northern town is town A, Southern town is town B in the file.
+  press: Both charts have the same scales, so a distance in one can be set against the other.
+  press: The distance is between the average places of the two vowels, along both resonances at once.
+  press: One token has no place on the two scales, so there is no dot for it.
+  spoken: Southern speakers said bath and trap differently, northern speakers did not. Northern town: TRAP and BATH are 14 Hz apart. Southern town: TRAP and BATH are 512 Hz apart. 420 tokens of 8 vowels.
+
+Offered: 
+  O1 vowels of T1: a vowel chart for each town side by side, two vowels picked out and how far apart
+  O2 placed of T1: each token placed by its first two resonances, as vowel charts are drawn
+  O3 grid of T1: tokens by speaker and vowel, a dot for each
+
+Asked: nothing
+
+Left out: 
+  Northern town is town A, Southern town is town B in the file.
+  Both charts have the same scales, so a distance in one can be set against the other.
+  The distance is between the average places of the two vowels, along both resonances at once.
+  One token has no place on the two scales, so there is no dot for it.
+
+The first answer stands.
+
+Misses

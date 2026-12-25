@@ -1,0 +1,2 @@
+import {readFileSync} from 'fs';import {getDocumentProxy,getResolvedPDFJS} from '/home/user/Exhbt/.claude/worktrees/words/node_modules/unpdf/dist/index.mjs'
+const {OPS}=await getResolvedPDFJS();const d=await getDocumentProxy(new Uint8Array(readFileSync(process.argv[2])));console.log(d.numPages);for(let p=1;p<=d.numPages;p++){const t=performance.now();const o=await(await d.getPage(p)).getOperatorList();const ms=performance.now()-t;if(ms>400||o.fnArray.length>20000)console.log(p,ms|0,o.fnArray.length)}

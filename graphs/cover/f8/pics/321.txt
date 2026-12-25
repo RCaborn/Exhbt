@@ -1,0 +1,24 @@
+321-cpr-depth-fatigue
+Shown first: every, time
+
+Every reading, or a form of its own
+  title: Compression depth fell over six minutes on floor and stretcher
+  marks: 113 readings, one dot each.
+  on it: 40 | 50 | 60 | Mean depth, mm | 1 | 2 | 3 | 4 | 5 | 6 | Minute | Floor | Stretcher
+  under: The scale starts above zero. Lines join the averages. One reading is missing.
+  press: 10 on the floor and 9 on a stretcher, six minutes each.
+  press: Read from manikin_export.csv.
+  spoken: Compression depth fell over six minutes on floor and stretcher. 113 readings, one dot each.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: 
+  Mean depth is missing for one reading.
+
+The first answer stands.
+
+Misses
+  file: The answer gives a view of T1 and no rows.
+  mark: nothing was marked

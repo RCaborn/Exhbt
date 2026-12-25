@@ -1,0 +1,19 @@
+{
+  "kind": "K01",
+  "subject": "Fashion and textiles",
+  "finding": "Recycled polyester canvas lasted longest of ten fabrics, 47,000 rubs against 7,000 for the silk noil.",
+  "numbers": [
+    "47,000",
+    "38,000",
+    "31,000",
+    "26,000",
+    "22,000",
+    "18,000",
+    "14,000",
+    "11,000",
+    "9,000",
+    "7,000"
+  ],
+  "must": "One bar or dot for each of the ten fabrics, in order of rubs to the first hole, with the canvas at the top and the 20,000 line for outerwear if there is room.",
+  "wrong": "Plotting weight against rubs as a scatter, or adding error bars when there was one circle of each fabric."
+}

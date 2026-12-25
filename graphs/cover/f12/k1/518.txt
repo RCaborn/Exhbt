@@ -1,0 +1,21 @@
+518-motif-light-chapters
+Shown first: plain, marks
+
+The rows
+  title: Book 1 saved light for its ending, Book 2 spread it out
+  on it: Share of the book’s uses of light that fall in its last third | 0 | 20 | 40 | 60 | 80 | 100 | Book 1 | 63% | Book 2 | 31%
+  press: Read from the write-up.
+  spoken: Book 1 saved light for its ending, Book 2 spread it out. 2 books, one dot each.
+
+Offered: 
+  O1 boxes of R1: each row's own times 'light' appears per 1,000 words in chapter, with every book's rate as a line
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "1 and 29"
+  run: no run: no table holds every copied number at its own step

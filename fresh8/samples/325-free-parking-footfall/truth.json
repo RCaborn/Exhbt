@@ -1,0 +1,13 @@
+{
+ "subject": "social sciences",
+ "draw": true,
+ "picture": "parallel-trends line plot, treated v control monthly footfall with policy date marked",
+ "finding": "Footfall in scheme towns rose about 2.7 thousand a month relative to controls after March 2025.",
+ "numbers": [
+  "treated 94.1 to 98.1",
+  "control 92.8 to 94.3",
+  "DiD 2.7"
+ ],
+ "must": "Treated and control group averages by month over 24 months with March 2025 marked, so pre-trends and the post gap can be judged.",
+ "wrong": "Before/after bars for scheme towns only; five tangled town lines with no grouping; no policy line; dropping the control group; treating the missing month as zero."
+}

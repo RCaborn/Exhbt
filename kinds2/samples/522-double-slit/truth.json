@@ -1,0 +1,17 @@
+{
+ "subject": "Physics",
+ "draw": true,
+ "picture": "Measured intensity against screen position as points, with the theoretical double-slit curve over it",
+ "finding": "The two-slit-with-finite-width model fits the scan with d = 0.251 mm and a = 0.0412 mm.",
+ "numbers": [
+  "d = 0.251 mm",
+  "a = 0.0412 mm",
+  "fringe spacing 3.9 mm",
+  "envelope zero about 24 mm from centre",
+  "centre 0.62 mm",
+  "peak 4.08 V",
+  "outlier at 12.75 mm"
+ ],
+ "must": "All measured points (dark-subtracted) against position in mm with the fitted theory curve on the same axes, fine enough to follow every fringe; the odd reading visible or marked as left out.",
+ "wrong": "Joining the data points as if they were the theory; a coarse or smoothed theory line that loses fringes; not subtracting the dark level or subtracting it twice; dropping the outlier silently; plotting against row number; no theory curve at all."
+}

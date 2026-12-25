@@ -1,0 +1,14 @@
+{
+ "subject": "business and management",
+ "draw": true,
+ "picture": "weekly contamination rate line for both buildings with the intervention start marked",
+ "finding": "Contamination in North fell by about 6.1 points more than in South after the posters, with some fading later.",
+ "numbers": [
+  "26.8%",
+  "16.5%",
+  "23.2%",
+  "19.0%"
+ ],
+ "must": "Contamination as a percentage of weight per week, North and South separate, with the start of week 5 marked.",
+ "wrong": "Plotting total or contaminant kg instead of the rate; pooling buildings; North before and after only with no comparison; treating the blank station as zero."
+}

@@ -1,0 +1,25 @@
+217-caffeine-calibration
+Shown first: plain, marks
+
+The rows
+  title: Energy drink had the most caffeine of five drinks tested
+  on it: Caffeine in the drink, mg/L | Energy drink | Black tea | 200 | Green tea | 120 | Cola | 100 | Decaf instant coffee | ~14 | 313 mg/L
+  under: Five drinks read off six standards run three times each.
+  press: Read from the write-up.
+  spoken: Energy drink had the most caffeine of five drinks tested. 5 drinks, one dot each.
+
+Offered: 
+  O1 curve of T1: the line the known amounts make, and what each drink comes to read off it
+
+Asked: nothing
+
+Marked for the person: Decaf instant coffee: 14
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: Decaf instant coffee: 14 is in the source, and nothing there says it is its own.
+  unit: The answer is in mg, and the source has mg/L there.
+  run: no run: the names aren't places along a run

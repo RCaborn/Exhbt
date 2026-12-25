@@ -1,0 +1,22 @@
+501-rocky-shore-zonation
+Shown first: every, tracks
+
+Every reading, or a form of its own
+  title: Shore species overlapped in bands, each peaking at its own height
+  marks: 11 stops. Wider means more of it.
+  on it: 0 | 5 | 10 | 15 | 20 | 25 | 30 | Distance up shore, m | no reading | Serrated wrack | 0 m | Bladder wrack | 12 m | Limpets | 12 m | Barnacles | 18 m, 65% | Channelled | wrack | 24 m | Rough periwinkle | 27 m, 28 counted
+  press: 11 stations on one transect, one quadrat each.
+  press: Read from shore_transect.xlsx, transect.
+  spoken: Shore species overlapped in bands, each peaking at its own height. 11 stops. Serrated wrack highest at 60%, at 0 m. Bladder wrack highest at 50%, at 12 m. Limpets highest at 24, at 12 m. Barnacles highest at 65%, at 18 m. Channelled wrack highest at 30%, at 24 m. Rough periwinkle highest at 28, at 27 m.
+
+Offered: 
+  O1 tracks of T1: how much of each kind there is along the way, a shape for each
+  O2 curve of T1: limpets along distance up shore, a dot for each
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

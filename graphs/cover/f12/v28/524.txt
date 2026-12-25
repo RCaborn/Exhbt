@@ -1,0 +1,34 @@
+524-beach-profile
+Shown first: none
+
+Offered: 
+  O1 curve of T1: every reading along height, a dot for each, 3 curves
+
+Asked: 
+  What did you find, in one sentence with its number?
+
+Left out: nothing
+
+The first answer went back: These stand beside other names in the source: "3.23" for 12 m, 20 February (20); "2.97" for 16 m, 20 February (24); "2.82" for 20 m, 20 February (28); "2.62" for 24 m, 20 February (32); "2.6" for 28 m, 20 February (36); "2.44" for 32 m, 20 February (40); and 9 more. Read the source again and send the whole object again.
+
+Misses
+  swap: 12 m, 20 February: 3.23 stands beside 20, and 3.56 is there.
+  swap: 16 m, 20 February: 2.97 stands beside 24, and 3.32 is there.
+  swap: 20 m, 20 February: 2.82 stands beside 28, and 3.23 is there.
+  swap: 24 m, 20 February: 2.62 stands beside 32, and 2.97 is there.
+  swap: 28 m, 20 February: 2.6 stands beside 36, and 2.82 is there.
+  swap: 32 m, 20 February: 2.44 stands beside 40, and 2.62 is there.
+  swap: 36 m, 20 February: 2.25 stands beside 44, and 2.6 is there.
+  swap: 40 m, 20 February: 2.22 stands beside 48, and 2.44 is there.
+  number: 44 m, 20 February: the answer left out 2.25, and the table has it.
+  swap: 48 m, 20 February: 1.92 stands beside 52, and 2.22 is there.
+  swap: 52 m, 20 February: 1.56 stands beside 56, and 1.92 is there.
+  swap: 56 m, 20 February: 1.34 stands beside 60, and 1.56 is there.
+  swap: 60 m, 20 February: 0.96 stands beside 64, and 1.34 is there.
+  swap: 64 m, 20 February: 0.61 stands beside 68, and 0.96 is there.
+  number: 68 m, 20 February: the answer left out 0.61, and the table has it.
+  swap: 72 m, 20 February: 0.1 stands beside 76.
+  sign: -0.1 has a minus sign in the answer and none in the source.
+  swap: 80 m, 20 February: -0.26 stands beside stopped, tide coming, and -0.1 is there.
+  again: The first answer was the better of the two.
+  shape: Too many of the numbers aren't the source's.

@@ -1,0 +1,23 @@
+308-scarcity-message-survey
+Shown first: plain, marks
+
+The rows
+  title: A low-stock message barely moved jacket buying intent, maybe by chance
+  on it: Purchase intention, average of three 1 to 7 ratings, higher is keener | 1 | 2 | 3 | 4 | 5 | 6 | 7 | Page with “Only 3 left” | 4.20 | Plain page | 3.93
+  press: Read from the write-up.
+  spoken: A low-stock message barely moved jacket buying intent, maybe by chance. 2 pages, each dot an average.
+
+Offered: nothing
+
+Asked: nothing
+
+Marked for the person: Page with "Only 3 left": 4.20
+
+Left out: nothing
+
+The first answer went back: "4.20", which you gave Only 3 left page, stands beside another name in the source. Read the source again and send the whole object again.
+
+Misses
+  unsure: Page with "Only 3 left": 4.20 is in the source, and nothing there says it is its own.
+  words: tested: nobody read it again, and the source never says "gap"
+  run: no run: no table holds every copied number at its own step

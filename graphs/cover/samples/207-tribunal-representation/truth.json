@@ -1,0 +1,15 @@
+{
+  "kind": "K07",
+  "subject": "Law",
+  "finding": "Claimants with a solicitor or barrister won 58% of cases, against 29% of those with no representative.",
+  "numbers": [
+    "29%",
+    "46%",
+    "58%",
+    "25 of 87",
+    "18 of 39",
+    "33 of 57"
+  ],
+  "must": "The percent of claims that succeeded for each of three kinds of representation, on a scale from zero, with the number of cases behind each.",
+  "wrong": "Plotting the counts won, where the unequal groups hide the gap, or showing codes 1, 2, 3 and 9 in place of their labels."
+}

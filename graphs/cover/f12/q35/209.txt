@@ -1,0 +1,25 @@
+209-placement-survey
+Shown first: every, scale
+
+Every reading, or a form of its own
+  title: Student nurses said they lacked time to get paperwork signed off
+  marks: 118 student nurses, one dash for each answer. The taller the dash, the stronger the answer.
+  on it: neither | ← disagreed | agreed → | I felt welcome on the ward | 9% | 78% | I was counted in the staffing numbers too often | agreeing is bad | 16% | 64% | I could ask questions without feeling in the way | 23% | 60% | I knew who my practice supervisor was each shift | 25% | 57% | I would choose to work on this ward | 25% | 46% | I had time to get my proficiencies signed off | 50% | 31%
+  press: 118 student nurses across all three years.
+  press: Read from placement_survey_export.xlsx, Data.
+  press: Some people gave no answer to some of these. Each share is out of those who did, from 116 to 118 of 118.
+  press: 1 is read as strongly disagree and 5 as strongly agree, and 99 as no answer.
+  spoken: Student nurses said they lacked time to get paperwork signed off. I had time to get my proficiencies signed off: 31% agreed, 50% disagreed, 20% neither; I felt welcome on the ward: 78% agreed, 9% disagreed, 13% neither; I was counted in the staffing numbers too often: 64% agreed, 16% disagreed, 21% neither; I could ask questions without feeling in the way: 60% agreed, 23% disagreed, 17% neither; I knew who my practice supervisor was each shift: 57% agreed, 25% disagreed, 19% neither; I would choose to work on this ward: 46% agreed, 25% disagreed, 29% neither.
+
+Offered: 
+  O1 scale of T1: how far people agreed with each of 6 statements, a dash for each answer
+
+Asked: nothing
+
+Left out: 
+  Some people gave no answer to some of these. Each share is out of those who did, from 116 to 118 of 118.
+  1 is read as strongly disagree and 5 as strongly agree, and 99 as no answer.
+
+The first answer stands.
+
+Misses

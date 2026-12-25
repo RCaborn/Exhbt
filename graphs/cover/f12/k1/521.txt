@@ -1,0 +1,24 @@
+521-ibuprofen-halflife
+Shown first: plain, marks
+
+The rows
+  title: Ibuprofen’s half-life in six volunteers was close to two hours
+  on it: Half-life of ibuprofen in blood, h | Volunteer 3 | 2.4 | Volunteer 1 | 2.2 | Volunteer 6 | 2.2 | Volunteer 4 | 2.1 | Volunteer 5 | 1.8 | Volunteer 2 | 1.6 | Textbook half-life 2 h
+  under: Each with four points on the falling curve.
+  press: Read from report.md, line 9.
+  press: Also in the table: Peak (mg/L), Time of peak (h) and AUC 0–12 h (mg h/L).
+  spoken: Ibuprofen's half-life in six volunteers was close to two hours. 6 volunteers, one dot each.
+
+Offered: 
+  O1 curve of T1: V1, V3 and V6, one over the other along the same time
+  O2 curve of T1: every reading along time, a dot for each, 6 curves
+
+Asked: nothing
+
+Left out: 
+  Also in the table: Peak (mg/L), Time of peak (h) and AUC 0-12 h (mg h/L)
+
+The first answer stands.
+
+Misses
+  run: no run: no table holds every copied number at its own step

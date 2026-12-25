@@ -1,0 +1,28 @@
+519-app-anxiety-meta
+Shown first: every, funnel
+
+Every reading, or a form of its own
+  title: Smaller mindfulness trials reported bigger anxiety effects than larger ones
+  marks: 14 trials, a dot each. The higher, the more exact.
+  on it: 0 | 0.1 | 0.2 | Standard error | −0.4 | −0.2 | 0 | 0.2 | 0.4 | 0.6 | 0.8 | Anxiety effect size | 0.13 | average, 7 larger | 0.26 | average, 7 smaller
+  press: 14 trials, 7 large and 7 small.
+  press: Read from report.md, line 11.
+  press: Chance alone would put 95 in 100 trials between the dashed lines, if they all measured one thing. They meet at the average of all 14, 0.18.
+  press: An average counts each trial for as much as it is exact, and lets them differ by more than chance.
+  press: The standard error of S07 is an estimate: the file has none for it.
+  spoken: Smaller mindfulness trials reported bigger anxiety effects than larger ones. p = 0.22: a gap this size could be chance. The 7 smaller trials average 0.26 and the 7 larger 0.13. All 14 together average 0.18, from 0.09 to 0.26, 95% sure. 1 of them stands outside where chance alone would put 95 in 100.
+
+Offered: 
+  O1 funnel of T2: every trial's effect against how exact it was, small and large trials compared
+  O2 ranked of T2: studies ranked by how many cases each has, a dot for each
+
+Asked: 
+  Your write-up says the gap could be chance. Is “Smaller mindfulness trials reported bigger anxiety effects than larger ones” still what you found?
+
+Left out: 
+  An average counts each trial for as much as it is exact, and lets them differ by more than chance.
+  The standard error of S07 is an estimate: the file has none for it.
+
+The first answer stands.
+
+Misses

@@ -1,0 +1,28 @@
+520-open-cluster-cmd
+Shown first: every, stars
+
+Every reading, or a form of its own
+  title: Star colours and brightness in one open cluster mark its turn-off
+  marks: One dot a star: 181 belong to the cluster and grey ones don’t.
+  on it: 8 | 10 | 12 | 14 | 16 | Brightness (V magnitude) ↑ | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.2 | 1.4 | 1.6 | Colour (B−V), redder and cooler → | red giants | main sequence | Turn-off | V 11.2, B−V 0.41
+  press: 235 stars, 181 kept as cluster members.
+  press: Read from cluster_photometry.csv.
+  press: A magnitude is a smaller number the brighter the star, so the scale runs downwards.
+  press: A star counts as the cluster’s own at a chance of 0.70 or more.
+  press: One star has no colour or no brightness in the file, so it isn’t drawn.
+  spoken: Star colours and brightness in one open cluster mark its turn-off. 235 stars by colour and brightness, 181 of them the cluster's own. It turns off at 11.2 in brightness and 0.41 in colour.
+
+Offered: 
+  O1 stars of T1: every star by colour and brightness, the cluster's own told apart, the turn-off marked
+  O2 classes of T1: how many fell in each step of memb_prob, a dot for each
+
+Asked: nothing
+
+Left out: 
+  A magnitude is a smaller number the brighter the star, so the scale runs downwards.
+  A star counts as the cluster's own at a chance of 0.70 or more.
+  One star has no colour or no brightness in the file, so it isn't drawn.
+
+The first answer stands.
+
+Misses

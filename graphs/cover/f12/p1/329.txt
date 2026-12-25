@@ -1,0 +1,24 @@
+329-heat-island-transect
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Evening air got cooler the further out the walk went
+  marks: 72 readings, one dot each. The line joins the medians.
+  on it: 16 | 18 | 20 | 22 | 24 | Temperature, °C | 0 | 1 | 2 | 3 | 4 | 5 | 6 | Distance from centre, km | 23.9 | a bus was idling
+  press: One walk past 12 sites, six readings each.
+  press: Read from transect_log.csv.
+  press: The upright scale starts at 16 °C, not zero.
+  press: Each reading’s distance from centre is its site’s, from site_notes.csv.
+  spoken: Evening air got cooler the further out the walk went. Temperature along distance from centre, 72 readings. A bus was idling, 23.9 °C; Highest 21.6 °C at 0 km, last 17.3 °C at 6.1 km.
+
+Offered: 
+  O1 curve of R1: every temperature reading along distance from centre
+
+Asked: nothing
+
+Left out: 
+  Each reading's distance from centre is its site's, from site_notes.csv.
+
+The first answer stands.
+
+Misses

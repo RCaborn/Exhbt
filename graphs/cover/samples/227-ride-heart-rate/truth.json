@@ -1,0 +1,14 @@
+{
+ "kind": "K27",
+ "subject": "Sport and exercise science",
+ "finding": "Heart rate rose from 144 to 161 beats a minute while power fell from 200 W to 184 W over a 90-minute ride.",
+ "numbers": [
+  "144 bpm",
+  "161 bpm",
+  "200 W",
+  "184 W",
+  "18%"
+ ],
+ "must": "Heart rate and power against the same 90 minutes, each on its own labelled scale or in its own panel, so the two can be seen to move opposite ways after about 45 minutes.",
+ "wrong": "Both on one unlabelled axis, heart rate against power as a scatter that loses time, or a line spiking to 211 as if it were real."
+}

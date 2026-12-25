@@ -1,0 +1,22 @@
+220-dialect-tree
+Shown first: every, tree
+
+Every reading, or a form of its own
+  title: Five northern towns split from the other eleven in word use
+  marks: Forks further right differ more.
+  on it: 0% | 20% | 40% | Bristol | Exeter | Reading | Brighton | Canterbury | Norwich | Ipswich | Birmingham | Derby | Stoke | Leicester | 45.5% | Hull | Lancaster | Durham | Carlisle | Leeds | 53.6% | between 5 and 11 | 32.8%
+  press: 16 towns, three speakers each, 64 everyday words.
+  press: Read from tree_joins.csv.
+  spoken: Five northern towns split from the other eleven in word use. Hull, Lancaster, Durham, Carlisle and Leeds meet the other 11 at 53.6%. The most alike are Stoke and Leicester, at 17.2%. 16 towns in all.
+
+Offered: 
+  O1 curve of T1: every reading along height, a dot for each, 2 curves
+  O2 tree of T1: which of 16 are most alike, joined step by step as a tree
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

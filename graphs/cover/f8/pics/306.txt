@@ -1,0 +1,20 @@
+306-coffee-cart
+Shown first: plain, marks
+
+The rows
+  title: Coffee cart needs 305 cups a month to break even, 480 expected
+  on it: Cups a month | Expected sales | Break-even | 480 | Counted at the stall | on two mornings only | 305
+  under: Break-even from costs; expected sales from two mornings’ footfall.
+  press: Read from the write-up.
+  spoken: Coffee cart needs 305 cups a month to break even, 480 expected. 2 figures, one dot each.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  run: no run: the names aren't places along a run

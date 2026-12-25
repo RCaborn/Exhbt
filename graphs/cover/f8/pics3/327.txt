@@ -1,0 +1,32 @@
+327-sentencing-vignette
+Shown first: every, marks
+
+The rows
+  title: Job status did not clearly change the custody months people gave
+  on it: Mean custody months recommended, 0 to 36 | No previous convictions | 8.2 | 8.7 | Two previous convictions | 14.4 | 14.8 | Employed | Unemployed
+  press: Read from report.md, line 7.
+  spoken: Job status did not clearly change the custody months people gave. 2 groups, one line each.
+
+Every reading, or a form of its own
+  title: Job status did not clearly change the custody months people gave
+  marks: 125 responses without the sentence months of 60, one dot each.
+  on it: 0 | 5 | 10 | 15 | 20 | 25 | Custody months recommended, 0 to 36 | No previous convictions | Employed | 34 | Unemployed | 29 | Two previous | convictions | Employed | 29 | Unemployed | 33 | 8.2 | average | 8.7 | 14.4 | 14.8
+  press: Read from vignette_responses_export.csv.
+  press: 1 response with no custody months recommended, 0 to 36 isn’t drawn.
+  spoken: Job status did not clearly change the custody months people gave. 125 responses without the sentence months of 60, one dot each.
+
+Offered: 
+  O1 cases of T1: each response judged twice, cond_emp against cond_prior, with what was won and lost
+
+Asked: nothing
+
+Left out: 
+  1 response with no custody months recommended, 0 to 36 isn't drawn.
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "gap"
+  claim: title: says nothing changed, and the rows differ
+  show: the gap is 1.54 of the readings' own spread
+  run: no run: no table holds every copied number at its own step

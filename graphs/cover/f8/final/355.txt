@@ -1,0 +1,24 @@
+355-limpet-shell-shape
+Shown first: every, marks
+
+Every reading, or a form of its own
+  title: Length by shore
+  marks: 97 limpets, one dot each.
+  on it: 10 | 15 | 20 | 25 | 30 | 35 | 40 | Length, mm | Exposed | 54 | Sheltered | 43 | 27.1 | average | 31.4
+  under: The scale starts at 10 mm, not zero.
+  press: Read from limpets_fieldweek.xlsx, limpets.
+  spoken: Length by shore. 97 limpets, one dot each.
+
+Offered: nothing
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  means: M11: Says one dot covers both shores; the graph has one dot per shore.
+  means: the rows: the second look says these marks don't show it
+  code: The graph is code's own choice.

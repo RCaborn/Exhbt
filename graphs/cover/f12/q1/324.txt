@@ -1,0 +1,24 @@
+324-public-goods-game
+Shown first: every, time
+
+Every reading, or a form of its own
+  title: Without punishment, contributions fell over time; with it, they rose
+  marks: 357 readings, one dot each.
+  on it: 0 | 5 | 10 | 15 | 20 | Contribution, tokens | 2 | 4 | 6 | 8 | 10 | Period | With punishment | 10.0 to 15.0 | Without | punishment | 10.5 to 4.5
+  under: Lines join the medians. Three readings are missing.
+  press: Read from pgg_session_data.csv.
+  spoken: Without punishment, contributions fell over time; with it, they rose. 357 readings, one dot each.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: 
+  Contribution, tokens is missing for three readings.
+
+The first answer stands.
+
+Misses
+  file: The answer gives a view of T1 and no rows.
+  mark: nothing was marked
+  digits: tested: 36 isn't in the material

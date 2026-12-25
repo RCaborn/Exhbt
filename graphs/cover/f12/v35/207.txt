@@ -1,0 +1,21 @@
+207-tribunal-representation
+Shown first: plain, shares
+
+The rows
+  title: Claimants with a lawyer won more often than those alone
+  on it: Claims won in whole or part | 0% | 50% | 100% | Solicitor or barrister | 33 of 57 | Adviser or union official | 18 of 39 | No representative | 25 of 87 | 58% | 46% | 29%
+  press: Read from the write-up.
+  spoken: Claimants with a lawyer won more often than those alone. No representative 25 of 87, Adviser or union official 18 of 39, Solicitor or barrister 33 of 57.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “more” in your work. Is “Claimants with a lawyer won more often than those alone” what you found?
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "chance"
+  run: no run: it is no comparison of steps

@@ -1,0 +1,21 @@
+310-retailer-ratio-analysis
+Shown first: plain, time
+
+The rows
+  title: Retailer B’s operating margin rose as Retailer A’s fell
+  on it: Operating margin, % of revenue | 0 | 2 | 4 | 6 | 8 | FY2020 | FY2021 | FY2022 | FY2023 | FY2024 | Retailer B | Retailer A | 3.4% | 6.2% | 4.8% | 3.4%
+  press: Read from report.md, line 7.
+  spoken: Retailer B's operating margin rose as Retailer A's fell. 2 retailers, one line each.
+
+Offered: 
+  O1 panels of T6: value along year, a small picture for each line item
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: tested: "Five years of annual report figures for two retailers" only counts what is drawn
+  run: no run: too many numbers were copied to print each on a line

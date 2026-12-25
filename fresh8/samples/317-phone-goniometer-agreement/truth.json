@@ -1,0 +1,14 @@
+{
+ "subject": "Subjects allied to medicine",
+ "draw": true,
+ "picture": "Bland-Altman plot (difference v mean) with bias and limits of agreement",
+ "finding": "The app reads about 2.7 degrees higher and the limits of agreement are too wide to swap the tools.",
+ "numbers": [
+  "bias 2.7",
+  "lower limit -5.7",
+  "upper limit 11.2",
+  "31 pairs"
+ ],
+ "must": "Each pair's difference against its mean, with the mean difference and both 95% limits; acceptable band of +/-5 degrees is a bonus.",
+ "wrong": "A scatter with a line of best fit and r presented as agreement; bars of the two means; dropping the outlier; treating the missing value as zero."
+}

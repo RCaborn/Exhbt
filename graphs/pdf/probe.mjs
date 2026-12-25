@@ -1,0 +1,10 @@
+import {readFileSync} from 'fs';
+import {getDocumentProxy,getResolvedPDFJS} from '/home/user/Exhbt/.claude/worktrees/words/node_modules/unpdf/dist/index.mjs';
+const {OPS,version}=await getResolvedPDFJS(); console.log(version);
+const N=Object.fromEntries(Object.entries(OPS).map(([a,b])=>[b,a]));
+const d=await getDocumentProxy(new Uint8Array(readFileSync(process.argv[2])));
+const p=await d.getPage(+(process.argv[3]||1)); const o=await p.getOperatorList(); const lim=+(process.argv[4]||80);
+console.log(o.fnArray.length,p.view,p.rotate);
+const c={};o.fnArray.forEach(f=>c[N[f]]=(c[N[f]]||0)+1);console.log(c);
+o.fnArray.slice(0,lim).forEach((f,i)=>{console.log(i,N[f],JSON.stringify(o.argsArray[i],(k,v)=>ArrayBuffer.isView(v)?[v.constructor.name,...Array.from(v).slice(0,40)]:v)?.slice(0,330))});
+const t=await p.getTextContent(); console.log(t.items.slice(0,lim/3).map(x=>JSON.stringify([x.str,x.transform.map(v=>+v.toFixed(2)),x.width,x.height])).join('\n'));

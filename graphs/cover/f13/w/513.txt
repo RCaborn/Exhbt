@@ -1,0 +1,20 @@
+513-two-stations
+Shown first: every, tracks
+
+Every reading, or a form of its own
+  title: Fort William got about 3.4 times Cambridge’s rain in a year
+  marks: 12 months. Each stroke is one month’s rain, each dot its temperature.
+  on it: Fort William | Cambridge | 0 | 5 | 10 | 15 | 20 | Temperature, | °C | 0 | 100 | 200 | 300 | Rain, | mm | J | F | M | A | M | J | J | A | S | O | N | D | J | F | M | A | M | J | J | A | S | O | N | D | 1,963 mm | in all | 578 mm | in all
+  press: Read from station_months.xlsx, monthly.
+  spoken: Fort William got about 3.4 times Cambridge's rain in a year. 12 months. Fort William temperature highest at 14.3 °C, in Jul. Fort William rain, 1,963 mm in all. Cambridge temperature highest at 18.0 °C, in Jul. Cambridge rain, 578 mm in all.
+
+Offered: 
+  O1 tracks of T1: temperature and rain through the year, Fort William and Cambridge side by side
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

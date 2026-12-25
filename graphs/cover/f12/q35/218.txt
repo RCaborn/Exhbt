@@ -1,0 +1,23 @@
+218-care-leavers-review
+Shown first: every, sift
+
+Every reading, or a form of its own
+  title: Only 22 of 447 records met every rule for the review
+  marks: One line for each record.
+  on it: 447 | found | 343 | unique | 75 | to read | 17 | not about | care leavers | 14 | no measure | of wellbeing | 9 | not peer mentoring | 8 | opinion piece | 5 | others | 268 | 104 | 22 | in the review
+  press: 447 records screened, 70 papers read in full.
+  press: Read from screening_log.csv.
+  spoken: Only 22 of 447 records met every rule for the review. 447 found; then 104 went: 104 duplicates. 343 after duplicates; then 268 went: 268 out on title and abstract. 75 to read in full; then 53 went: 17 not about care leavers, 14 no measure of wellbeing, 9 not peer mentoring, 8 opinion piece, no data, 5 could not get. 22 in the review.
+
+Offered: 
+  O1 sift of T1: how many were left after each step, from 447 to 22, and why the others went
+  O2 cases of T1: every record as a mark, yes or not, for each source
+  O3 sift of T2: how many were left after each step, from 447 to 22, and why the others went
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

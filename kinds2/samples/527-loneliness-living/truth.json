@@ -1,0 +1,14 @@
+{
+ "subject": "Sociology",
+ "draw": true,
+ "picture": "Loneliness answers as percentages within each living group, with each group's n shown",
+ "finding": "Students living with family report loneliness somewhat more often, but the difference between the three main groups is not significant.",
+ "numbers": [
+  "n halls 202, rented 120, family 44, own 10",
+  "lonely sometimes or more: halls 40%, rented 47%, family 50%",
+  "often/always: 12%, 13%, 20%",
+  "chi-square 6.1, df 6, p 0.412"
+ ],
+ "must": "Within-group percentages of the four answers in their natural order, for each living group, with group sizes visible and the tiny own-home group flagged or set apart.",
+ "wrong": "Raw counts side by side; percentages across the answer rather than within the group; counting code 99 as an answer; showing codes instead of labels; giving the 10 own-home students the same weight as the 202 in halls without showing n; pie charts."
+}

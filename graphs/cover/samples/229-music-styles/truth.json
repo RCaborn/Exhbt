@@ -1,0 +1,15 @@
+{
+ "kind": "K29",
+ "subject": "Music technology",
+ "finding": "Seven audio measures boiled down to two separate the styles, with 88 of 96 tracks nearest their own group.",
+ "numbers": [
+  "96",
+  "52%",
+  "13%",
+  "88",
+  "T06",
+  "T20"
+ ],
+ "must": "A dot for each of the 96 tracks on the first and second components, the three styles told apart, the share of variation on each axis, and ideally the stray folk tracks (T06 and T20) picked out.",
+ "wrong": "Bars of the share of variation, average scores per style, or raw tempo against loudness passed off as the PCA."
+}

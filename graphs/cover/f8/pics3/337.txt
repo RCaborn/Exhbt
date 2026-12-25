@@ -1,0 +1,26 @@
+337-turned-shaft-spc
+Shown first: every, control
+
+Every reading, or a form of its own
+  title: Bearing seat size drifted up from mid-afternoon and stayed high
+  marks: One dot a subgroup, in order. Dashed lines mark its usual range.
+  on it: 25.00 | 25.01 | 25.02 | Average of five bearing seat diameters per subgroup, | mm, against control limits set from the first 18 subgroups | 1 | 5 | 10 | 15 | 20 | 25 | 30 | Subgroup | 25.009 | upper limit | 25.002 | middle | 24.996 | lower limit | 14 in a row | above the middle
+  press: 30 subgroups of five parts, 18 used to set limits.
+  press: Read from diameter_log.csv.
+  press: Each pale dot is one reading; the limits are for the averages.
+  press: The limits come from how far apart the readings in each sample are, as an averages and range chart works them out.
+  press: They were worked out from the first 18 subgroups.
+  spoken: Bearing seat size drifted up from mid-afternoon and stayed high. 30 subgroups; the middle is 25.002 and the limits 24.996 and 25.009. Outside: subgroup 20, 25.012; subgroup 21, 25.009; subgroup 22, 25.009; subgroup 24, 25.013; subgroup 25, 25.014; subgroup 26, 25.009; subgroup 27, 25.011; subgroup 28, 25.014; subgroup 29, 25.013; subgroup 30, 25.010. 14 in a row are above the middle, from subgroup 17.
+
+Offered: 
+  O1 control of T1: each subgroup in order against the limits it should keep to, the ones outside dark
+
+Asked: nothing
+
+Left out: 
+  The limits come from how far apart the readings in each sample are, as an averages and range chart works them out.
+  They were worked out from the first 18 subgroups.
+
+The first answer stands.
+
+Misses

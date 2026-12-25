@@ -1,0 +1,27 @@
+337-turned-shaft-spc
+Shown first: every, control
+
+Every reading, or a form of its own
+  title: Bearing seat diameter drifted up about 8 microns later in the shift
+  marks: Each large dot averages 5 small ones. Dashed lines mark the usual range.
+  on it: 25.00 | 25.01 | 25.02 | Bearing seat diameter, mm | 1 | 5 | 10 | 15 | 20 | 25 | 30 | Subgroup | 25.009 | upper limit | 25.002 | middle | 24.996 | lower limit | 14 in a row | above the middle, 10 past the upper limit
+  press: 30 subgroups of five parts over two shifts.
+  press: Read from diameter_log.csv.
+  press: Each pale dot is one reading; the limits are for the averages.
+  press: The limits come from how far apart the readings in each sample are, as an averages and range chart works them out.
+  press: They were worked out from the first 18 subgroups.
+  press: The scale in full: Bearing seat diameter, mm, each half-hour subgroup of five parts against its control limits.
+  spoken: Bearing seat diameter drifted up about 8 microns later in the shift. 30 subgroups; the middle is 25.002 and the limits 24.996 and 25.009. Outside: subgroup 20, 25.012; subgroup 21, 25.009; subgroup 22, 25.009; subgroup 24, 25.013; subgroup 25, 25.014; subgroup 26, 25.009; subgroup 27, 25.011; subgroup 28, 25.014; subgroup 29, 25.013; subgroup 30, 25.010. 14 in a row are above the middle, from subgroup 17.
+
+Offered: 
+  O1 control of T1: each subgroup in order against the limits it should keep to, the ones outside dark
+
+Asked: nothing
+
+Left out: 
+  The limits come from how far apart the readings in each sample are, as an averages and range chart works them out.
+  They were worked out from the first 18 subgroups.
+
+The first answer stands.
+
+Misses

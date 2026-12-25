@@ -1,0 +1,35 @@
+308-scarcity-message-survey
+Shown first: every, piles
+
+The rows
+  title: Low-stock message did not clearly raise students’ intention to buy
+  on it: Purchase intention, mean of three 1 to 7 ratings, higher is keener | 1 | 2 | 3 | 4 | 5 | 6 | 7 | Scarcity page | 4.2 | Plain page | 3.93
+  press: Read from the write-up.
+  spoken: Low-stock message did not clearly raise students' intention to buy. 2 pages, each dot an average.
+
+Every reading, or a form of its own
+  title: Low-stock message did not clearly raise students’ intention to buy
+  marks: 127 responses, one dot each.
+  on it: 2 | 3 | 4 | 5 | 6 | 7 | Purchase intention, mean of three 1 to 7 ratings, higher is keener | Plain page | 3.93 | Scarcity page | 4.20 | Strongest where | both groups match
+  under: 10 of 137 responses left out.
+  press: Read from jacket_page_export.xlsx, Responses.
+  press: 10 of 137 responses left out, as the write-up says: 2 unfinished and 8 who failed the check.
+  spoken: Low-stock message did not clearly raise students' intention to buy. Plain page, average 3.93 from 59; Scarcity page, average 4.20 from 68. 74% of the two groups lies in the same place.
+
+Offered: 
+  O1 marks of T1: purchase intention score, by cond, a dot for each response
+
+Asked: 
+  We couldn’t check “raise” in your work. Is “Low-stock message did not clearly raise students' intention to buy” what you found?
+
+Marked for the person: Scarcity page: 4.20
+
+Left out: 
+  10 of 137 responses left out, as the write-up says: 2 unfinished and 8 who failed the check.
+
+The first answer stands.
+
+Misses
+  unsure: Scarcity page: 4.20 is in the source, and nothing there says it is its own.
+  words: tested: nobody read it again, and the source never says "gap"
+  show: the gap is 0.24 of the readings' own spread

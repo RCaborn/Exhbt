@@ -1,0 +1,27 @@
+502-moor-pollen-core
+Shown first: every, tracks
+
+Every reading, or a form of its own
+  title: Trees and shrubs fell as grasses rose up the peat core
+  marks: 12 levels. Longer means a larger share.
+  on it: Depth, cm | 0 | 50 | 100 | 150 | 200 | Trees and shrubs | 0 | 50% | Grasses | 0 | 20% | Heather | 0 | Plantain | 0 | Cereal-type | 0 | 38% | 95% | 36% | 3%
+  under: 12 depths from 8 cm to 216 cm, no radiocarbon dates.
+  press: Read from core_counts.xlsx, counts.
+  press: 6 more kinds were counted.
+  press: Trees and shrubs adds Birch, pine, oak, elm, alder and hazel together.
+  press: Sphagnum stayed out of the sum, as the write-up says.
+  spoken: Trees and shrubs fell as grasses rose up the peat core. 12 levels. Trees and shrubs highest at 99%, at 168 cm. Birch highest at 30%, at 216 cm. Pine highest at 8%, at 8 cm. Oak highest at 24%, at 120 cm. Elm highest at 15%, at 192 cm. Alder highest at 25%, at 104 cm. Hazel highest at 32%, at 216 cm. Grasses highest at 36%, at 8 cm. Heather highest at 19%, at 8 cm. Plantain highest at 8%, at 24 cm. Cereal-type highest at 3%, at 24 cm.
+
+Offered: 
+  O1 tracks of T1: share of each kind at every depth, a strip for each, side by side
+  O2 curve of T1: every reading along depth, a dot for each, 9 curves
+
+Asked: nothing
+
+Left out: 
+  Trees and shrubs adds Birch, pine, oak, elm, alder and hazel together.
+  Sphagnum stayed out of the sum, as the write-up says.
+
+The first answer stands.
+
+Misses

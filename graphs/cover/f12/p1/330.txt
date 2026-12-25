@@ -1,0 +1,21 @@
+330-waste-image-classifier
+Shown first: plain, marks
+
+The rows
+  title: Photo sorter got 83.3% of test photos right; guessing got 24.9%
+  on it: Share of test photos sorted correctly | 0 | 20 | 40 | 60 | 80 | 100 | Trained model | Always guess paper | 24.9% | 83.3%
+  under: 478 held-back test photos, one training run.
+  press: Read from the write-up.
+  spoken: Photo sorter got 83.3% of test photos right; guessing got 24.9%. 2 methods, one dot each.
+
+Offered: 
+  O1 grid of T1: which true label was taken for which, a dot for each
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  run: no run: the names aren't places along a run

@@ -1,0 +1,27 @@
+515-beam-deflection
+Shown first: plain, marks
+
+The rows
+  title: Steel beam sagged past the floor deflection limit
+  on it: Deflection, mm | 13.5 | 14.0 | 14.5 | 15.0 | Largest deflection | 15.4 | Limit, span/360 | 13.9 mm
+  under: The scale starts at 13.5, not zero.
+  press: Read from the write-up.
+  spoken: Steel beam sagged past the floor deflection limit. 2 rows.
+
+Offered: 
+  O1 tracks of T1: shear, moment and deflection along one distance, a strip each
+  O2 agree of T1: how much higher moment online calculator read than moment M, for each case
+  O3 curve of T1: shear V along x, a dot for each
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  bent: one row under two names was read as two dots
+  unsure: Limit, span/360: 13.9 is in the source, and nothing there says it is its own.
+  strong: Beam 1, 5.0 m span isn't one of the rows.
+  words: tested: nobody read it again, and the source never says "steps"
+  run: no run: no table holds every copied number at its own step

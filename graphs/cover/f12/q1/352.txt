@@ -1,0 +1,26 @@
+352-parish-burial-crisis
+Shown first: plain, time
+
+The rows
+  title: Parish burials surged in 1597 while baptisms fell
+  on it: Baptisms and burials recorded per year | 0 | 20 | 40 | 60 | 1580 | 1583 | 1586 | 1589 | 1592 | 1597 | 1601 | 1604 | 1607 | 1610 | Calendar year | Baptisms | Burials | 18 | baptisms | 58 | burials
+  under: No figures in 1593 and 1594.
+  press: Read from register_totals.xlsx, Annual totals.
+  spoken: Parish burials surged in 1597 while baptisms fell. 2 lines, one line each.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “fell” in your work. Is “Parish burials surged in 1597 while baptisms fell” what you found?
+
+Marked for the person: line
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  limit: The limit 21.6 isn't drawn: nothing in the source calls it a limit.
+  words: note: nobody read it again, and the source never says "likely"
+  words: tested: nobody read it again, and the source never says "29 year"
+  run: no run: too many numbers were copied to print each on a line

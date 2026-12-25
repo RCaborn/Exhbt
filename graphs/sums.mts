@@ -1,0 +1,16 @@
+const W = "/home/user/Exhbt/.claude/worktrees/graphsix/";
+const { checkGraph, protectGraphs } = await import(W + "lib/graph-check"), { graphOf, planOf } = await import(W + "lib/graphs"), { twinOf, protectedTwin } = await import(W + "lib/graph-twin");
+const { madeOf, waysOf } = await import(W + "components/exhbt-editor/figures/graph/edit") as Record<string, unknown> as { madeOf?: Function; waysOf?: Function };
+const stalls = ["Bread", "Cheese", "Flowers", "Honey", "Candles", "Soap"], day = [212, 184, 96, 143, 77, 58], fair = [198, 260, 141, 205, 133, 119], add = (l: number[]) => l.reduce((a, b) => a + b, 0), all = [...day, ...fair], own = [...stalls, "Fudge", "Olives", "Plants", "Prints", "Scarves", "Tea"], gbp = (v: number) => `£${v.toLocaleString("en-GB")}`;
+const file = (name: string, t: string) => ({ name, bytes: new TextEncoder().encode(t) });
+const files = [file("report.md", `# Is the Saturday market worth it?\n\nI wrote down what twelve stalls took at two markets, in pounds.\n\n| Market | Total takings |\n|---|---|\n| Weekday market | ${gbp(add(day))} |\n| Saturday market | ${gbp(add(fair))} |\n\nThe Saturday market took ${gbp(add(fair))} in total and the weekday market ${gbp(add(day))}.\n`), file("takings.csv", ["stall,market,takings", ...own.map((n, i) => `${n},${i < 6 ? "Weekday" : "Saturday"},${all[i]}`)].join("\n"))];
+const base = { kind: "dots", across: [], unit: "", rowIs: "market", rowsAre: "markets", measure: "Total takings, £", rows: [{ name: "Weekday market", values: [gbp(add(day))] }, { name: "Saturday market", values: [gbp(add(fair))] }], strong: [], title: `The Saturday market took ${gbp(add(fair))}, and the weekday one ${gbp(add(day))}`, note: "", limit: "", tested: "", why: "" };
+const { paper } = await planOf(files as never), g = graphOf(paper.m, paper, base as never, undefined as never, undefined as never) as never as Record<string, { recipe: any; data: any } | undefined> & { show: string; misses: unknown };
+console.log("show", g.show, JSON.stringify(g.misses));
+const e = g.every!; console.log(JSON.stringify(e.recipe.facts.map((f: any) => [f.id, f.kind, f.text, f.where, f.cols])), e.recipe.title, e.recipe.form);
+const c = checkGraph(e.recipe, e.data) as any; console.log("server", c.ok, c.why ?? "", c.unread, c.look);
+const bad = structuredClone(e), f = bad.recipe.facts.find((q: any) => q.kind === "sum"); f.value = 1096; f.text = "£1,096"; const cb = checkGraph(bad.recipe, bad.data) as any; console.log("a false total", cb.ok, cb.why ?? "");
+const { numbers } = await import(W + "components/graphs/numbers"), { standsOn } = await import(W + "components/exhbt-editor/figures/graph/edit") as any;
+console.log("table", [...numbers({ recipe: c.recipe, data: c.rows }).matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => m[1]!.replace(/<\/t[hd]>/g, " | ").replace(/<[^>]+>/g, "")).join("\n      "));
+console.log("stands", JSON.stringify(standsOn(c.recipe, c.rows).slice(0, 3), null, 1));
+console.log("twin", JSON.stringify(twinOf(c.recipe ?? e.recipe, c.rows ?? e.data), null, 1).slice(0, 1400));

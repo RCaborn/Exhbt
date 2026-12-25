@@ -1,0 +1,23 @@
+316-obs-timeliness-audit
+Shown first: plain, marks
+
+The rows
+  title: Night-shift observations on time rose after the reminder board and teaching
+  on it: Observation sets done on time | 50 | 60 | 70 | 80 | 90 | Night | 59% | Day | 80% | 82% | Baseline | Re-audit | Standard for on time, 90% | 82%
+  under: The scale starts at 50%, not zero.
+  press: Read from report.md, line 10.
+  spoken: Night-shift observations on time rose after the reminder board and teaching. 2 shifts, one line each.
+
+Offered: 
+  O1 cases of T1: every case as a mark, yes or not, for each shift
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "175 sets        and 175"
+  show: no picture of every reading suits these numbers
+  run: no run: no table holds every copied number at its own step

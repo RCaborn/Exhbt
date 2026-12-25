@@ -1,0 +1,25 @@
+234-squirrel-phase-plane
+Shown first: every, orbit
+
+Every reading, or a form of its own
+  title: Only one of 225 starts in the squirrel model kept both species
+  marks: Each arrow shows where that mix heads next.
+  on it: 0 | 1 | 2 | 3 | Red squirrels | 0 | 1 | 2 | 3 | Grey squirrels | 1 of 225 | kept both | Greys only | 92 of 225 starts | Reds only | 132 of 225 starts
+  press: 225 starting points on a grid, 92 grey-only, 132 red-only, 1 both.
+  press: Read from trajectories.csv.
+  press: Press any reading for where it stands and when.
+  press: The arrows come from the equations in the write-up, which move as the 10 runs in the file do.
+  spoken: Only one of 225 starts in the squirrel model kept both species. Red squirrels against grey squirrels, 10 runs followed. Ending with greys only at 3.00 and 0.00: 4 of 10 runs and 92 of 225 starts. Ending with reds only at 0.00 and 2.00: 6 of 10 runs and 132 of 225 starts. The runs part at 1.00 and 1.00, where 1 start of 225 stays.
+
+Offered: 
+  O1 orbit of T1: red against grey, every run a path from its start to where it settles
+  O2 curve of T1: grey along time, a dot for each, a curve for each run
+
+Asked: nothing
+
+Left out: 
+  The arrows come from the equations in the write-up, which move as the 10 runs in the file do
+
+The first answer stands.
+
+Misses

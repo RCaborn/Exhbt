@@ -1,0 +1,25 @@
+360-outdoor-learning-survey
+Shown first: every, scale
+
+Every reading, or a form of its own
+  title: Teachers’ clearest barrier to outdoor lessons was timetable time
+  marks: 37 teachers, one dash for each answer. The taller the dash, the stronger the answer.
+  on it: neither | ← disagreed | agreed → | Outdoor lessons help my pupils learn | 8% | 81% | I feel confident teaching a lesson outdoors | 24% | 57% | Our school grounds are suitable | 24% | 57% | Behaviour is harder to manage outside | agreeing is bad | 35% | 43% | I have had useful training in outdoor learning | 64% | 25% | There is enough time in the timetable for outdoor learning | 67% | 22%
+  press: 37 teachers answered six statements on a five point scale.
+  press: Read from survey_export.xlsx, responses.
+  press: Some people gave no answer to some of these. Each share is out of those who did, from 36 to 37 of 37.
+  press: 1 is read as strongly disagree and 5 as strongly agree, and 9 as no answer.
+  spoken: Teachers' clearest barrier to outdoor lessons was timetable time. There is enough time in the timetable for outdoor learning: 22% agreed, 67% disagreed, 11% neither; Outdoor lessons help my pupils learn: 81% agreed, 8% disagreed, 11% neither; I feel confident teaching a lesson outdoors: 57% agreed, 24% disagreed, 19% neither; Our school grounds are suitable: 57% agreed, 24% disagreed, 19% neither; Behaviour is harder to manage outside: 43% agreed, 35% disagreed, 22% neither; I have had useful training in outdoor learning: 25% agreed, 64% disagreed, 11% neither.
+
+Offered: 
+  O1 scale of T1: how far people agreed with each of 6 statements, a dash for each answer
+
+Asked: nothing
+
+Left out: 
+  Some people gave no answer to some of these. Each share is out of those who did, from 36 to 37 of 37.
+  1 is read as strongly disagree and 5 as strongly agree, and 9 as no answer.
+
+The first answer stands.
+
+Misses

@@ -1,0 +1,14 @@
+501 | every | tracks | Shore species overlapped in bands, each peaking at its own height | stands | asks 0
+502 | every | tracks | Trees and shrubs fell as grasses rose up the peat core | stands | asks 0
+503 | every | tracks | Grain size coarsened upwards in three packages, read as delta build-outs | stands | asks 0
+504 | every | levels | Acid catalyst cut the energy barrier for adding water to ethene | stands | asks 0
+505 | every | sets | Few genes changed under all three yeast stresses | stands | asks 0
+506 | every | family | Four clubs won the title in 12 seasons, and Harbour rose most | stands | asks 0
+507 | every | family | Fossil fuels fell from 72% to 31% as wind grew | stands | asks 0
+509 | every | skyline | Twenty markers tied to later flowering, most on chromosome 5 | stands | asks 0
+510 | every | curve | Measured cut-off came in 8% below the predicted figure | stands | asks 0
+511 | every | round | Mic rejected sound from behind at 1 kHz, as a cardioid should | stands | asks 0
+512 | every | spots | Shots from inside the penalty area went in far more often | stands | asks 0
+513 | every | tracks | Fort William got about 3.4 times Cambridge's rain in a year | stands | asks 0
+514 | every | tracks | River flow peaked five hours after the heaviest rain | stands | asks 0
+515 | plain | marks, names | Steel beam sagged past the floor deflection limit | stands | asks 0

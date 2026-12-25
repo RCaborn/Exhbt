@@ -1,0 +1,15 @@
+{
+ "subject": "Geography (physical) / archaeology",
+ "draw": true,
+ "picture": "Pollen diagram: percentage of each taxon against depth, one panel per taxon side by side",
+ "finding": "Mixed woodland replaced early birch and pine, then gave way to grass and heather with cereals near the top.",
+ "numbers": [
+  "depths 8 to 216 cm",
+  "Ulmus 14% at 168 cm to 5% at 144 cm",
+  "first cereal-type at 56 cm",
+  "trees and shrubs 94% at 120 cm and 38% at 8 cm",
+  "Poaceae 36% at 8 cm"
+ ],
+ "must": "Depth on the vertical axis with 0 at the top, a separate horizontal percentage panel for each taxon on a common scale, percentages of total land pollen computed from the counts.",
+ "wrong": "Plotting raw counts; including Sphagnum in the sum; depth running upwards or evenly spaced levels ignoring real depths; stacking all taxa to 100% or overlaying them as lines; hiding the low count at 168 cm."
+}

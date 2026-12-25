@@ -1,0 +1,26 @@
+318-phantom-kvp-optimisation
+Shown first: plain, time
+
+The rows
+  title: Figure of merit (image quality per dose by tube voltage, kVp
+  on it: Figure of merit (image quality per dose, CNR squared divided by DAP), higher is better | 60 | 70 | 81 | 90 | 102 | Tube voltage, kVp | 70 | 79 | 86 | 83 | 80
+  under: The scale starts at 65, not zero.
+  press: Five tube voltages from 60 to 102 kVp, three repeats each.
+  press: Read from report.md, line 10.
+  spoken: Figure of merit (image quality per dose by tube voltage, kVp. 1 measure, one line each.
+
+Offered: 
+  O1 boxes of T1: each repeat's average and standard deviation
+  O2 boxes of T1: each repeat's average and standard deviation
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: title: it says "per unit", and the rows don't
+  show: no picture of every reading suits these numbers
+  run: no run: every step the file has was copied

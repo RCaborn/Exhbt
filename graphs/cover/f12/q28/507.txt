@@ -1,0 +1,22 @@
+507-island-electricity-mix
+Shown first: plain, marks
+
+The rows
+  title: Coal had the widest gap: 59.8% in 1990, 1.0% in 2024
+  on it: Share of generation | Coal | 59.8% | Oil | 10.0% | 1.1% | Nuclear | 21.8% | 14.7% | Hydro | 5.6% | 4.8% | Solar | 0.0% | 7.3% | Bioenergy | 0.5% | 8.0% | Gas | 2.4% | 28.8% | Wind | 0.0% | 1990 | 2024 | 1.0% | 34.2%
+  under: Eight sources, shares of generation in 1990 and 2024.
+  press: Read from report.md, line 5.
+  spoken: Coal had the widest gap: 59.8% in 1990, 1.0% in 2024. 8 sources, one line each.
+
+Offered: nothing
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: title: 72% isn't on the graph
+  run: no run: too many numbers were copied to print each on a line

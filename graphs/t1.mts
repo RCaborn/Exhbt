@@ -1,0 +1,5 @@
+import { layout, speak, table } from "./engine5y/draw"; import { drawn, material } from "./engine5y/test/forms-kit"; import { sketch } from "./engine5y/draw/sketch";
+import { PlotDataSchema } from "./engine5y/recipe";
+const m = await material("w.csv", [["Factor", "Odds ratio", "95% CI low", "95% CI high"], ["Lives near", 5.21, 2.9, 9.36], ["Bus pass", 0.41, 0.22, 0.77]], "# A\n\nB."); const g = drawn("ranges", m, { title: "Living near mattered most", strong: ["Lives near"] })!;
+for (const form of ["clock", "stay"] as const) for (const [n, f] of Object.entries({ layout, speak, table, sketch })) try { const r = (f as any)({ ...g, recipe: { ...g.recipe, form } }, 720); console.log(form, n, "ok", JSON.stringify(r.said ?? r).slice(0, 90)); } catch (e) { console.log(form, n, "THROWS", (e as Error).message.slice(0, 100)); }
+for (const w of [340, 720]) { const e = { ...g, data: { ...g.data!, cols: g.data!.cols.map((c) => (c.name === "low" ? { ...c, v: [null, null] } : c)) } }; try { console.log("all gone", w, layout(e as any, w).said); } catch (x) { console.log("THROWS", (x as Error).message); } }

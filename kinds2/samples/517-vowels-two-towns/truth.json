@@ -1,0 +1,14 @@
+{
+ "subject": "Linguistics",
+ "draw": true,
+ "picture": "Vowel chart: F2 on the x axis and F1 on the y axis, both reversed so the front close vowel is top left, with each vowel's mean (and spread) for the two groups shown differently",
+ "finding": "In town A, STRUT and FOOT are 17 Hz apart against 299 Hz in town B, and BATH has an F2 about 505 Hz higher in A.",
+ "numbers": [
+  "STRUT-FOOT distance A 17 Hz, B 299 Hz",
+  "TRAP-BATH distance A 14, B 512",
+  "BATH F2 A 1780, B 1275",
+  "421 tokens, 6 and 7 speakers"
+ ],
+ "must": "F1 against F2 with both axes reversed (F2 decreasing to the right, F1 decreasing downward), the eight vowels labelled, the two towns distinguishable, and the STRUT/FOOT overlap in A visibly different from B.",
+ "wrong": "Plain scatter with F1 on the horizontal axis or axes not reversed so the vowels sit upside down and back to front; bar charts of F1 and F2 separately; not separating the towns; leaving the 2910 Hz token to stretch the axis; ignoring that women's and men's formants differ and the groups are unevenly mixed."
+}

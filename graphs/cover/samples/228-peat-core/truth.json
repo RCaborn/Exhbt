@@ -1,0 +1,15 @@
+{
+ "kind": "K28",
+ "subject": "Archaeology",
+ "finding": "Charcoal peaks at 120 pieces per cm³ at 88 cm down, in the same 80 to 96 cm band where organic matter drops to 43.2%.",
+ "numbers": [
+  "80 to 96 cm",
+  "120 per cm³",
+  "88 cm",
+  "43.2%",
+  "87%",
+  "158 cm"
+ ],
+ "must": "Depth running down the page from the surface, with charcoal and organic matter side by side as two tracks and the 80 to 96 cm layer visible in both.",
+ "wrong": "Depth along the bottom as if it were time, or both measures on one scale with no units."
+}

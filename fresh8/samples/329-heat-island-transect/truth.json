@@ -1,0 +1,14 @@
+{
+ "subject": "geography",
+ "draw": true,
+ "picture": "temperature against distance from town centre, park site picked out",
+ "finding": "Median evening temperature fell from 21.6 to 17.3 C outwards, with a cool dip at the park.",
+ "numbers": [
+  "21.6",
+  "17.3",
+  "park 18.9",
+  "slope 0.68 C/km"
+ ],
+ "must": "One value per site against true distance in km, showing the fall and the park dip; needs the join of logger site numbers to the distance file.",
+ "wrong": "Plotting every reading against time or row number; site number as evenly spaced categories; letting the spike dominate; ignoring the header lines and failing to parse; a forced zero baseline flattening the range."
+}

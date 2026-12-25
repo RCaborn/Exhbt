@@ -1,0 +1,26 @@
+525-observation-chart
+Shown first: plain, time
+
+The rows
+  title: NEWS2 score total peaked at 17 at 3 Mar 21:12
+  on it: NEWS2 score total, higher means sicker | 0 | 5 | 10 | 15 | 20 | 3 Mar 06:00 | 3 Mar 21:12 | 4 Mar 00:14 | 4 Mar 06:04 | 4 Mar 18:10 | 5 Mar 06:06 | Urgent review level 5 | 17
+  under: 18 sets of observations over two days, scored with NEWS2.
+  press: Read from obs_case_patient.csv.
+  press: Also in the table: resp_rate, SpO2_%, BP_sys, BP_dia, pulse and temp_C.
+  spoken: NEWS2 score total peaked at 17 at 3 Mar 21:12. 1 total, one line each.
+
+Offered: nothing
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: 
+  Also in the table: resp_rate, SpO2_%, BP_sys, BP_dia, pulse and temp_C
+
+The first answer stands.
+
+Misses
+  words: title: NEWS2 total isn't over 5
+  words: note: nobody read it again, and the source never says "too"
+  show: no picture of every reading suits these numbers
+  run: no run: too many numbers were copied to print each on a line

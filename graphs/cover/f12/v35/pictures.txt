@@ -1,0 +1,9 @@
+201-plain: 47 words in view
+202-deep: 44 words in view
+208-deep: 41 words in view
+224-deep: 52 words in view
+225-deep: 90 words in view
+226-deep: 54 words in view
+232-deep: 57 words in view
+233-deep: 52 words in view
+235-deep: 43 words in view

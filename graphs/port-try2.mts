@@ -1,0 +1,2 @@
+import { byCode, readAll, settle } from "/home/user/Exhbt/.claude/worktrees/graphs/lib/graphs"; import { dirs, filesOf } from "/home/user/Exhbt/.claude/worktrees/graphs/e2e/graphs";
+for (const n of [1,4,6,7,8,9,10,11]) { const g = byCode(settle(await readAll(filesOf(dirs()[n])))).graph!; console.log(n+1, g.recipe.x, g.recipe.y, g.recipe.by, JSON.stringify(g.recipe.facts), JSON.stringify(g.data!.cols.map(c=>({...c, v:c.v?.slice(0,8), text:c.text?.slice(0,3)})))); }

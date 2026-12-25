@@ -1,0 +1,2 @@
+import {readFileSync} from 'fs';import {getDocumentProxy} from '/home/user/Exhbt/.claude/worktrees/words/node_modules/unpdf/dist/index.mjs';import {runsOf} from './extract.mjs'
+const [,,f,p,b]=process.argv;const d=await getDocumentProxy(new Uint8Array(readFileSync(f)));const t=await(await d.getPage(+p)).getTextContent();const B=b.split(',').map(Number);for(const r of runsOf(t.items,[1,0,0,1,0,0]))if(r.box[0]>B[0]&&r.box[2]<B[2]&&r.box[1]>B[1]&&r.box[3]<B[3])console.log(JSON.stringify(r.str),r.fs,r.box.map(v=>+v.toFixed(1)).join())

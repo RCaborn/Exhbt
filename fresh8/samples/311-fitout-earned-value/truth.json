@@ -1,0 +1,16 @@
+{
+ "subject": "Business and management",
+ "draw": true,
+ "picture": "earned value S-curves: PV, EV and AC by week",
+ "finding": "At week 11 the project is behind schedule (SPI 0.85) and over cost (CPI 0.91), slipping from weeks 5-6.",
+ "numbers": [
+  "PV 147200",
+  "EV 125800",
+  "AC 138300",
+  "SPI 0.85",
+  "CPI 0.91",
+  "BAC 186000"
+ ],
+ "must": "Three cumulative lines by week with EV and AC stopping at week 11 and PV continuing to week 16.",
+ "wrong": "Treating blank weeks as zero; summing already cumulative values; bars of totals only; dropping future PV."
+}

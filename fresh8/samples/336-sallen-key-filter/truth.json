@@ -1,0 +1,14 @@
+{
+ "subject": "engineering and technology",
+ "draw": true,
+ "picture": "Bode magnitude plot: gain in dB against frequency on a log axis",
+ "finding": "The filter's -3 dB point is 1084 Hz against 1123 Hz calculated, rolling off at about 12 dB per octave.",
+ "numbers": [
+  "passband gain -0.11 dB",
+  "cut-off 1084 Hz",
+  "theory 1123 Hz",
+  "roll-off 11.9 dB per octave"
+ ],
+ "must": "Gain (20 log Vout/Vin) against logarithmic frequency, with the cut-off readable; theory curve a bonus.",
+ "wrong": "Linear frequency axis; plotting Vout volts or Vin and Vout; equal-spaced category axis; phase mixed on the same scale."
+}

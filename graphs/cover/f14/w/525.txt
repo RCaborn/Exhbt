@@ -1,0 +1,21 @@
+525-observation-chart
+Shown first: every, tracks
+
+Every reading, or a form of its own
+  title: Fictional patient’s NEWS2 score reached urgent review level at 18:12
+  marks: 18 sets of readings, a mark each.
+  on it: 0 | 5 | 10 | 15 | 20 | NEWS2 total | 20 | 30 | Respiratory rate | 90 | 95 | 100 | SpO2, | % | 50 | 100 | 150 | Blood pressure, | mmHg | 50 | 100 | Pulse | 36 | 38 | 40 | Temperature, | °C | 4 Mar | 5 Mar | 3 to 5 Mar 2025 | Urgent review, 5 | Emergency assessment, 7 | 6 at 18:12 | 17 at 21:12
+  press: Two days of observations, 17 sets; one temperature missing.
+  press: Read from obs_case_patient.csv.
+  spoken: Fictional patient's NEWS2 score reached urgent review level at 18:12. 18 sets of readings, 3 Mar 2025 to 5 Mar 2025. Respiratory rate highest at 26, 21:12 on 3 Mar. SpO2 highest at 97%, 02:03 on 5 Mar. Blood pressure highest at 130 mmHg, 02:03 on 5 Mar. Pulse highest at 118, 21:12 on 3 Mar. Temperature highest at 39.2 °C, 21:12 on 3 Mar. NEWS2 total highest at 17, 21:12 on 3 Mar.
+
+Offered: 
+  O1 tracks of T1: respiratory rate, SpO2, blood pressure, pulse and more along one time, a strip each
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

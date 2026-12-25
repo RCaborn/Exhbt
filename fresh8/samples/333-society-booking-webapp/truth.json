@@ -1,0 +1,9 @@
+{
+ "subject": "computing",
+ "draw": false,
+ "picture": "none",
+ "finding": "A working booking app was built and its run test cases pass.",
+ "numbers": [],
+ "must": "No graph; this is a build report with a pass/fail test log.",
+ "wrong": "A pie or bar of pass against not run, or a count of notes, presented as a finding."
+}

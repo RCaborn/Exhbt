@@ -1,0 +1,15 @@
+{
+ "subject": "Pharmacy",
+ "draw": true,
+ "picture": "Plasma concentration-time curves, one per volunteer on shared axes (often with a log concentration axis for the falling part), peak and half-life marked or read",
+ "finding": "Half-life averages 2.1 h (range 1.6 to 2.4); peaks average 31.6 mg/L at about 1 h.",
+ "numbers": [
+  "half-life mean 2.1 h, SD 0.3, range 1.6-2.4",
+  "mean peak 31.6 mg/L",
+  "peak times 1-1.5 h",
+  "AUC 72-175 mg h/L",
+  "six volunteers"
+ ],
+ "must": "Concentration against time for each of six volunteers on one chart, a way to tell the volunteers apart, <LOQ points and the missing V3 sample not drawn as real zeros or joined as if measured, and a means to read the half-life (the falling part on a log scale or a marked half-life).",
+ "wrong": "Plotting <LOQ as zero measured points; averaging the six into one curve and hiding the spread; joining through the empty cell without showing it; a linear axis only so that the straight-line log fall cannot be seen; bars of the mean half-life with no individuals."
+}

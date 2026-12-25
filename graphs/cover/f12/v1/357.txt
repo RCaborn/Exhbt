@@ -1,0 +1,22 @@
+357-crystal-violet-arrhenius
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Crystal violet faded faster when warmer, giving activation energy 61.3 kJ/mol
+  marks: The fit gives 2.2 times the rate constant for every 10 °C.
+  on it: 1.5 | 2 | 3 | 5 | 7 | Rate constant k′, per 1,000 seconds | 40 | 35 | 30 | 25 | Temperature, °C, cooler to the right | 1.36 | 6.69 | 61.3 kJ/mol | activation energy, | from the slope
+  press: Five temperatures from 20.1 to 40.1 C, one run each.
+  press: Read from report.md, line 12.
+  spoken: Crystal violet faded faster when warmer, giving activation energy 61.3 kJ/mol. Rate constant k′ along temperature, 5 temperatures with the curve the project fitted. 61.3 kJ/mol activation energy, from the slope. It goes from 1.36 to 6.69. The temperatures are spaced as one over kelvin, so the fit is a straight line.
+
+Offered: 
+  O1 curve of T1: every reading along time, a dot for each, 5 curves
+  O2 curve of T2: every rate constant k′ with the fitted line, and the activation energy, 61.3
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

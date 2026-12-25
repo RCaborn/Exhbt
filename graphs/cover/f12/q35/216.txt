@@ -1,0 +1,29 @@
+216-aluminium-tensile
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Sheet’s stress for permanent stretch cleared the 250 MPa minimum
+  marks: 1,359 readings, one dot each.
+  on it: 0 | 100 | 200 | 300 | Stress, MPa | 0% | 2% | 4% | 6% | 8% | 10% | 12% | Stretch | The first 1.5% | at least 250 needed | 12% | broke | 315 | at its strongest | 271 | starts to give
+  under: One false reading is left out.
+  press: Third of three bars pulled to break, the cleanest test.
+  press: Read from Specimen_RawData_3.csv.
+  press: The metal starts to give where the thin line meets the curve: the thin line is the straight part, moved along by 0.2%.
+  press: Stress is the load over the bar’s size, and stretch is the extension over the 50.0 mm it was measured on.
+  press: 8 readings from after it broke aren’t drawn.
+  spoken: Sheet's stress for permanent stretch cleared the 250 MPa minimum. Stress along how far it had stretched, 1,359 readings. Starts to give, 271 MPa; Broke, 12%; At its strongest, 315 MPa; Highest 315 MPa at 8.7%, last 264 MPa at 12.0%; at least 250 needed. The first 1.5% is drawn again, close up.
+
+Offered: 
+  O1 curve of T1: stress against stretch, every reading from the first pull to the break
+
+Asked: nothing
+
+Left out: 
+  Stress is the load over the bar's size, and stretch is the extension over the 50.0 mm it was measured on
+  8 readings from after it broke aren't drawn
+  One false reading is left out
+
+The first answer stands.
+
+Misses
+  words: fit: the write-up speaks of a fit (straight), and none worked out from its tables gives its numbers back, so no curve is drawn

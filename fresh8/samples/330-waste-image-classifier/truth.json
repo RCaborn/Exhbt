@@ -1,0 +1,19 @@
+{
+ "subject": "computing",
+ "draw": true,
+ "picture": "confusion matrix of the five classes on the test set",
+ "finding": "Accuracy is 83.3% but plastic is often mistaken for glass (19 images).",
+ "numbers": [
+  "accuracy 83.3%",
+  "plastic predicted as glass 19 of 96",
+  "cardboard as paper 8",
+  "paper as cardboard 9",
+  "cardboard recall 85%",
+  "glass recall 83%",
+  "metal recall 93%",
+  "paper recall 87%",
+  "plastic recall 70%"
+ ],
+ "must": "A 5 by 5 true against predicted grid with counts or row shares, showing plastic to glass as the largest off-diagonal cell.",
+ "wrong": "A single accuracy bar or class counts only; swapped true and predicted axes; row and column percentages confused; a histogram of confidence."
+}

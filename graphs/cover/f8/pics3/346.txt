@@ -1,0 +1,22 @@
+346-dye-lightfastness
+Shown first: plain, marks
+
+The rows
+  title: Average fade score across three mordants, madder and red cabbage
+  on it: Average fade score across three mordants, 5 means no visible change, 1 severe | Madder | 3.7 | Red cabbage | 1.6
+  under: Two dyes, three swatches each, six weeks.
+  press: Read from the write-up.
+  spoken: Average fade score across three mordants, madder and red cabbage. 2 dyes, one dot each.
+
+Offered: nothing
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: title: Red cabbage isn't the one with the most
+  run: no run: the names aren't places along a run

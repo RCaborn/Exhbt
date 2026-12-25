@@ -1,0 +1,26 @@
+313-ai-news-framing
+Shown first: every, shares
+
+Every reading, or a form of its own
+  title: Popular news site framed AI as a job threat more often
+  on it: Threat, % of stories | 0% | 50% | 100% | Outlet A (popular) | 26 of 78 | Outlet B (broadsheet) | 8 of 53 | 33% | 15%
+  press: Read from coding_sheet.csv.
+  spoken: Popular news site framed AI as a job threat more often. Outlet A (popular) 26 of 78, Outlet B (broadsheet) 8 of 53.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “more” in your work. Is “Popular news site framed AI as a job threat more often” what you found?
+
+Marked for the person: Outlet B (broadsheet), Stories: 53
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: Outlet B (broadsheet), Stories: 53 is in the source, and nothing there says it is its own.
+  words: tested: nobody read it again, and the source never says "unlikely"
+  show: each one is drawn
+  run: no run: it is no comparison of steps
+  show: both pictures draw the same marks, so there is one

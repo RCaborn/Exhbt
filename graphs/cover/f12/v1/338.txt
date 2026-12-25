@@ -1,0 +1,33 @@
+338-testing-and-delay
+Shown first: every, people
+
+The rows
+  title: Restudy beat retrieval practice at five minutes, not after a week
+  on it: Recall score out of 30 idea units, group mean | Restudy | 12.50 | 21.96 | Retrieval practice | 17.13 | 20.16 | One week | Five minutes
+  press: Read from the write-up.
+  spoken: Restudy beat retrieval practice at five minutes, not after a week. 2 groups, each dot an average.
+
+Every reading, or a form of its own
+  title: Restudy beat retrieval practice at five minutes, not after a week
+  marks: 59 students and their average; grey didn’t fall.
+  on it: 0 | 10 | 20 | 30 | Recall score out of 30 idea units | Restudy | Five minutes | One week | Retrieval practice | Five minutes | One week | 21.96 | 12.50 | 20.16 | 17.13
+  press: Read from recall_scores.xlsx, data.
+  spoken: Restudy beat retrieval practice at five minutes, not after a week. Restudy: Five minutes 21.96, One week 12.50; 1 went up, 27 went down. Retrieval practice: Five minutes 20.16, One week 17.13; 3 went up, 24 went down and 3 stayed level.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “beat” in your work. Is “Restudy beat retrieval practice at five minutes, not after a week” what you found?
+
+Marked for the person: Retrieval practice, Five minutes: 20.16; Retrieval practice, One week: 17.13
+
+Left out: nothing
+
+The first answer went back: "21.96", which you gave Rereading for Five minutes, stands beside another name in the source. Read the source again and send the whole object again.
+
+Misses
+  unsure: Retrieval practice, Five minutes: 20.16 is in the source, and nothing there says it is its own.
+  unsure: Retrieval practice, One week: 17.13 is in the source, and nothing there says it is its own.
+  sides: Five minutes and One week aren't one thing measured twice, so no line joins them.
+  words: tested: nobody read it again, and the source never says "unlikely"
+  show: the gap is 2.63 of the readings' own spread

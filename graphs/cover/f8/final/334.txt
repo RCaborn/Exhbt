@@ -1,0 +1,26 @@
+334-printed-pla-tensile
+Shown first: plain, marks
+
+The rows
+  title: Lines laid across the load nearly halved PLA’s strength
+  marks: Thin lines show one standard deviation either way.
+  on it: Ultimate tensile strength, higher is stronger, MPa | 0 degrees, along the load | 45 degrees | 39.3 | 90 degrees, across the load | 52.9 MPa | 29.7 MPa
+  press: A standard deviation says how far readings usually lie from their average. A long line means they were spread out.
+  press: Read from report.md, line 7.
+  press: 90 degrees, across the load: Breaks ran along the bonds between lines.
+  press: Also in the table: Modulus (GPa).
+  spoken: Lines laid across the load nearly halved PLA's strength. 3 raster angles, one dot each.
+
+Offered: 
+  O1 curve of T1: load along extension, a dot for each, a curve for each specimen
+
+Asked: nothing
+
+Left out: 
+  Also in the table: Modulus (GPa)
+
+The first answer stands.
+
+Misses
+  words: tested: the second look couldn't bear it out
+  run: no run: no table holds every copied number at its own step

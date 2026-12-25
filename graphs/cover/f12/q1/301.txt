@@ -1,0 +1,32 @@
+301-discount-framing
+Shown first: every, people
+
+Every reading, or a form of its own
+  title: The averages ran from 3.76 to 4.40
+  marks: 134 people and their averages.
+  on it: 1 | 3 | 5 | 7 | Purchase intention score, 1 to 7, higher means more likely to buy | £8 water bottle | 25% off | Money off | £80 headphones | 25% off | Money off | 4.40 | 3.86 | 3.76 | 4.26
+  press: 134 survey responses, four versions; unlikely to be chance.
+  press: Read from discount_survey_export.xlsx, responses.
+  spoken: The averages ran from 3.76 to 4.40. £8 water bottle: 25% off 4.40, Money off 3.86. £80 headphones: 25% off 3.76, Money off 4.26.
+
+Offered: 
+  O1 marks of T1: purchase intention score, by price cond, a dot for each response
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Marked for the person: £8 water bottle, 25% off: 4.40; £80 headphones, 25% off: 3.76
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: £8 water bottle, 25% off: 4.40 is in the source, and nothing there says it is its own.
+  unsure: £80 headphones, 25% off: 3.76 is in the source, and nothing there says it is its own.
+  sides: 25% off and Money off aren't one thing measured twice, so no line joins them.
+  words: title: it isn't higher at 25% off
+  words: tested: nobody read it again, and the source never says "unlikely"
+  claim: title: "higher" isn't in the numbers or the write-up
+  show: the gap is 0.62 of the readings' own spread
+  words: M1: no title

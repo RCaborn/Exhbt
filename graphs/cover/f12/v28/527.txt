@@ -1,0 +1,21 @@
+527-loneliness-living
+Shown first: none
+
+Offered: 
+  O1 scale of T1: how far people agreed with each of 3 statements, a dash for each answer
+
+Asked: 
+  What did you find, in one sentence with its number?
+
+Left out: nothing
+
+The first answer went back: These stand beside other names in the source: "40" for University halls; "50" for Family home. Read the source again and send the whole object again.
+
+Misses
+  again: A number given twice isn't borne out.
+  swap: University halls: 40 belongs to another name.
+  swap: Family home: 50 belongs to another name.
+  unsure: Nothing in the source says which numbers are for University halls and Family home.
+  shape: Too few of the numbers are in the source.
+  words: M5: the title names none of the statements
+  words: M5: the title names none of the statements

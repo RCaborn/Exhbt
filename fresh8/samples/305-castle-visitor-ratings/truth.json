@@ -1,0 +1,20 @@
+{
+ "subject": "business and management",
+ "draw": true,
+ "picture": "importance-performance grid: labelled scatter of attribute means with quadrant crosshairs",
+ "finding": "Signage and parking are important but under-performing and should be fixed first.",
+ "numbers": [
+  "Clear signs and directions: importance 4.35, performance 2.97",
+  "Clean toilets: importance 4.37, performance 4.01",
+  "Friendly, knowledgeable staff: importance 4.03, performance 4.38",
+  "Caf\u00e9 quality and price: importance 3.25, performance 2.90",
+  "Gift shop range: importance 2.59, performance 3.73",
+  "Interesting interpretation boards: importance 4.11, performance 3.90",
+  "Ease of parking: importance 4.04, performance 2.60",
+  "Activities for children: importance 2.98, performance 3.15",
+  "Condition of grounds: importance 4.29, performance 4.16",
+  "Audio guide: importance 2.54, performance 3.12"
+ ],
+ "must": "Ten labelled points, performance against importance, excluding 99s, with crosshairs at the grand means and signs and parking in the high-importance low-performance quadrant.",
+ "wrong": "Including 99 as a score; quadrants at scale midpoint 3 (which changes the message); swapping axes without labelling; unlabelled points; plotting visitor type."
+}

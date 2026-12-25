@@ -1,0 +1,27 @@
+347-room-reverb
+Shown first: plain, marks
+
+The rows
+  title: Panels shortened mid-range decay time in the room, bass hardly changed
+  marks: 5 bands, one line each.
+  on it: Decay time in seconds, median of three positions | 500 Hz | 0.68 | 1 kHz | 0.61 | 2 kHz | 0.57 | 0.30 | 125 Hz | 0.84 | 0.73 | 63 Hz | 0.86 | 0.89 | Before panels | After panels | 0.38 | 0.32 | One reading far off, probably a lorry
+  press: Octave bands, 63 Hz to 8 kHz, three positions, before and after.
+  press: Read from the write-up.
+  spoken: Panels shortened mid-range decay time in the room, bass hardly changed. 5 bands, one line each.
+
+Offered: 
+  O1 agree of T1: how much higher position 2 read than position 1, for each reading
+  O2 agree of T1: how much higher position 3 read than position 1, for each reading
+  O3 agree of T2: how much higher position 2 read than position 1, for each reading
+  O4 agree of T2: how much higher position 3 read than position 1, for each reading
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: 500 Hz, Before panels: 0.68 is in the source, and nothing there says it is its own.
+  unsure: 500 Hz, After panels: 0.38 is in the source, and nothing there says it is its own.
+  run: no run: too many numbers were copied to print each on a line

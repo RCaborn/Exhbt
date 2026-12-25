@@ -1,0 +1,20 @@
+{
+ "subject": "Biological sciences (bioinformatics)",
+ "draw": true,
+ "picture": "Three-set Venn diagram or UpSet plot of differentially expressed genes",
+ "finding": "Only 142 of 1124 changed genes are shared by all three stresses.",
+ "numbers": [
+  "ethanol only 372",
+  "salt only 203",
+  "peroxide only 274",
+  "ethanol+salt only 37",
+  "ethanol+peroxide only 58",
+  "salt+peroxide only 38",
+  "all three 142",
+  "ethanol 609",
+  "salt 420",
+  "peroxide 512"
+ ],
+ "must": "All seven overlap regions with counts that add up to the union, using padj<0.05 and |log2FC|>=1.",
+ "wrong": "Using padj alone or raw fold change; counting pairwise overlaps that include the triple and labelling them as pair-only; counting NA as changed or zero-padj; bars of the three totals only."
+}

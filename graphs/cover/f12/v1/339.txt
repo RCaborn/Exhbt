@@ -1,0 +1,28 @@
+339-scrolling-and-sleep
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Longer phone use in bed went with slightly worse sleep
+  marks: 108 of 109 responses and the fitted line.
+  on it: 0 | 10 | 20 | Sleep score, higher means more problems | 0 | 20 | 40 | 60 | 80 | 100 | Minutes on phone in bed | 2.8 points | higher for every extra hour. r = 0.26
+  under: 1 reading left out.
+  press: 108 students, one 600-minute answer removed; unlikely to be chance.
+  press: Read from survey_export.csv.
+  press: The fit doesn’t count one response the write-up set aside.
+  press: Each score is 8 answers added up, with 3 and 6 turned round first.
+  press: The 600 reading is left out, as the write-up says.
+  spoken: Longer phone use in bed went with slightly worse sleep. Sleep score, higher means more problems along minutes on phone in bed, 108 responses with the curve the project fitted. 2.8 points higher for every extra hour, r = 0.26.
+
+Offered: 
+  O1 curve of T1: every sleep score with the fitted straight line, and the change, 3 for every hour
+
+Asked: nothing
+
+Left out: 
+  The 600 reading is left out, as the write-up says.
+  The fit doesn’t count one response the write-up set aside
+  Each score is 8 answers added up, with 3 and 6 turned round first
+
+The first answer stands.
+
+Misses

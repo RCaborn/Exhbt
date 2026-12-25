@@ -1,0 +1,27 @@
+215-drinking-fountains
+Shown first: every, places
+
+Every reading, or a form of its own
+  title: Inner London had more public water fountains per resident
+  marks: Each square is a borough. One dot is one fountain for every 100,000 people who live there.
+  on it: City | Barking | Barnet | Bexley | Brent | Bromley | Croydon | Ealing | Enfield | Haringey | Harrow | Havering | Hillingdon | Hounslow | Kingston | Merton | Newham | Redbridge | Richmond | Sutton | Waltham F. | Camden | Greenwich | Hackney | Hammersmith | Islington | Kensington | Lambeth | Lewisham | Southwark | Tower H. | Wandsworth | Westminster | Fountains for every 100,000 people | 13.7 | Inner | 4.8 | Outer
+  under: Without the City of London.
+  press: Read from fountains_by_borough.csv.
+  press: Each number is fountains mapped over population 2021, for every 100,000 people.
+  press: The City of London has 14 fountains and only about 8,600 residents, so its rate is enormous and tells you nothing about the people who drink from them.
+  press: The squares are one size, so a large place doesn’t look like more.
+  spoken: Inner London had more public water fountains per resident. Fountains for every 100,000 people: Inner 13.7, Outer 4.8. Of 32 boroughs, Tower Hamlets had the highest, 28.4, and Waltham Forest the lowest, 1.8. Without the City of London.
+
+Offered: 
+  O1 places of T1: fountains mapped for every 100,000 people, on a map of London
+
+Asked: nothing
+
+Left out: 
+  Each number is fountains mapped over population 2021, for every 100,000 people.
+  The City of London has 14 fountains and only about 8,600 residents, so its rate is enormous and tells you nothing about the people who drink from them.
+  The squares are one size, so a large place doesn't look like more.
+
+The first answer stands.
+
+Misses

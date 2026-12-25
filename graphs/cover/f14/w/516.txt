@@ -1,0 +1,22 @@
+516-solar-cell-iv
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Module current rose in a straight line with light
+  marks: 5 settings, one dot each, and the fitted line.
+  on it: 0 | 25 | 50 | 75 | 100 | Isc, mA | 0 | 200 | 400 | 600 | 800 | Light, W/m² | 0.123 mA | higher for every W/m²
+  under: Five light settings, one sweep each, no repeats.
+  press: Read from report.md, line 9.
+  spoken: Module current rose in a straight line with light. Isc along light, 5 settings with the curve the project fitted. 0.123 mA higher for every W/m2.
+
+Offered: 
+  O1 family of T1: current along voltage, a curve for each light, and where each starts against light
+  O2 curve of T2: every isc with the fitted straight line, and the change, 0.123 for every W
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

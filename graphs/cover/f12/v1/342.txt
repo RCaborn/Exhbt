@@ -1,0 +1,27 @@
+342-tribunal-representation
+Shown first: every, shares
+
+Every reading, or a form of its own
+  title: Claimants with a solicitor or barrister won more often than the self-represented
+  on it: Succeeded, % of claims | 0% | 50% | 100% | Solicitor or barrister | 15 of 34 | Lay representative | 5 of 17 | Self-represented | 11 of 49 | 44% | 29% | 22%
+  press: Read from tribunal_coding.xlsx, coding.
+  press: “Succeeded” counts the rows where “outcome” is anything but dismissed.
+  spoken: Claimants with a solicitor or barrister won more often than the self-represented. Solicitor or barrister 15 of 34, Self-represented 11 of 49, Lay representative 5 of 17.
+
+Offered: 
+  O1 ranked of T1: claimant reps ranked by how many people mention each, a dot for each of them
+
+Asked: nothing
+
+Left out: 
+  "Succeeded" counts the rows where "outcome" is anything but dismissed.
+
+The first answer stands.
+
+Misses
+  words: tested: "34 solicitor and 49 self-represented claims" is printed beside each share
+  words: note: nobody read it again, and the source never says "few"
+  words: tested: nobody read it again, and the source never says "Unlikely"
+  show: each one is drawn
+  run: no run: it is no comparison of steps
+  show: both pictures draw the same marks, so there is one

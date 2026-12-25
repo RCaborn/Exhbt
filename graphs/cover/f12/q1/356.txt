@@ -1,0 +1,26 @@
+356-jump-app-agreement
+Shown first: every, agree
+
+Every reading, or a form of its own
+  title: Phone app read jump height 1.6 cm higher than a force plate
+  marks: One line per student.
+  on it: same | +1 | +2 | +3 | ↑ phone slow motion app read higher | 30 | 40 cm | Jump height, average of both | ↓ lower | +3.2 cm | −0.1 cm | 19 in 20 | fall between | 5 of 26 beyond 2 cm | +1.6 cm | on average
+  press: 26 students with three jumps each, measured by both methods.
+  press: Read from cmj_forceplate_vs_app.csv.
+  press: Each line stands at the average of its two readings.
+  press: The outer lines are 1.96 standard deviations of the gaps either side of the average, worked out from the rows.
+  press: 1 of 26 fall outside them.
+  press: Each reading is the average of 3 goes, and of the ones measured both ways where one was missed (1 of 26).
+  spoken: Phone app read jump height 1.6 cm higher than a force plate. 26 students. Jump height. On average the phone slow motion app read 1.6 cm higher than the force plate. 19 in 20 differences fall between −0.1 cm and +3.2 cm. 5 of 26 are more than 2 cm out. The widest gap is +3.8 cm.
+
+Offered: 
+  O1 agree of R1: how much higher phone slow motion read than force plate, for each student
+
+Asked: nothing
+
+Left out: 
+  Each reading is the average of 3 goes, and of the ones measured both ways where one was missed (1 of 26).
+
+The first answer stands.
+
+Misses

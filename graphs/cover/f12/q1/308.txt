@@ -1,0 +1,26 @@
+308-scarcity-message-survey
+Shown first: every, marks
+
+Every reading, or a form of its own
+  title: A low-stock message did not clearly lift students’ intention to buy
+  marks: 127 responses shown.
+  on it: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | Purchase intention score | Cond 1 | 59 dots | Cond 2 | 68 | 3.93 | average | 4.20
+  under: The gap could be chance. 10 of 137 responses left out: 2 unfinished and 8 who failed the check.
+  press: 127 responses, 59 plain and 68 scarcity.
+  press: Read from jacket_page_export.xlsx, Responses.
+  press: Purchase intention score: the average of 3 answers, or of those answered where one was skipped, worked out for each response as the write-up says.
+  spoken: A low-stock message did not clearly lift students' intention to buy. 127 responses, one dot each.
+
+Offered: 
+  O1 marks of T1: purchase intention score, by cond, a dot for each response
+
+Asked: nothing
+
+Left out: 
+  10 of 137 responses left out, as the write-up says: 2 unfinished and 8 who failed the check.
+  Purchase intention score: the average of 3 answers, or of those answered where one was skipped, worked out for each response as the write-up says
+
+The first answer stands.
+
+Misses
+  mark: nothing was marked

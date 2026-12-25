@@ -1,0 +1,14 @@
+{
+  "kind": "K03",
+  "subject": "History",
+  "finding": "Baptisms stayed above burials after the 1740s: 307 against 209 by 1835 to 1839, where 1725 to 1729 had 214 burials to 144 baptisms.",
+  "numbers": [
+    "214",
+    "144",
+    "307",
+    "209",
+    "1740"
+  ],
+  "must": "Two lines in five-year steps from 1700 to 1839, baptisms and burials, with the 1725 burials peak, the last crossing in the 1740s and a gap at 1765 to 1769.",
+  "wrong": "Joining the lines across the missing block or dropping it to zero, or adding baptisms and burials together in a stack."
+}

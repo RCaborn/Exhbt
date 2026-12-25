@@ -1,0 +1,30 @@
+521-ibuprofen-halflife
+Shown first: every, family
+
+Every reading, or a form of its own
+  title: The half-life was 2.1 h on average
+  marks: 6 volunteers, a line each. Each grid line is half the one above.
+  on it: 40 | 20 | 10 | 5 | 2.5 | 1.25 | Plasma ibuprofen, mg/L | 0 | 2 | 4 | 6 | 8 | 10 | 12 h | Time | 2.1 h | to fall by half, on average
+  under: Samples at 12 times over 12 hours.
+  press: Read from plasma_conc.xlsx, Concentration.
+  press: 8 readings under the smallest amount the test can measure aren’t drawn.
+  press: Each half-life comes from the straight line through the bold dots.
+  spoken: The half-life was 2.1 h on average. 6 volunteers, one line each, on a scale of doublings. The half-life is 2.1 h on average, from 1.6 h to 2.4 h.
+
+Offered: 
+  O1 family of T1: every reading as it falls, 6 lines, with the half-life drawn as a step
+  O2 curve of T1: V1, V3 and V6, one over the other along the same time
+  O3 curve of T1: every reading along time, a dot for each, 6 curves
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: 
+  8 readings under the smallest amount the test can measure aren't drawn.
+  Each half-life comes from the straight line through the bold dots.
+
+The first answer should go back: Your title says it was gone in the time it took to fall by half. Say that it halved in that time. Read the source again and send the whole object again.
+
+Misses
+  words: M11: the title says the end was reached too soon: your work gives that time as the time to fall by half
+  words: M1: no title

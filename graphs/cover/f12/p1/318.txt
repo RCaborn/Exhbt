@@ -1,0 +1,25 @@
+318-phantom-kvp-optimisation
+Shown first: every, cloud
+
+Every reading, or a form of its own
+  title: Best image value for dose came at the middle X-ray tube setting
+  marks: 15 repeats, one dot each.
+  on it: 50 | 60 | 70 | 80 | 90 | 100 | Figure of merit | 60 | 70 | 81 | 90 | 102 | Tube potential, kVp | 85.7
+  under: The upright scale starts at 50, not zero. Lines join the averages.
+  press: Read from phantom_exposures.xlsx, phantom.
+  press: Figure of merit: contrast-to-noise ratio squared divided by dose area product, worked out for each repeat as the write-up says.
+  spoken: Best image value for dose came at the middle X-ray tube setting. 15 repeats, one dot each.
+
+Offered: 
+  O1 time of T1: figure of merit, along kVp, every reading
+
+Asked: nothing
+
+Left out: 
+  Figure of merit: contrast-to-noise ratio squared divided by dose area product, worked out for each repeat as the write-up says
+
+The first answer stands.
+
+Misses
+  mark: nothing was marked
+  digits: tested: 15 isn't in the material

@@ -1,0 +1,19 @@
+{
+ "subject": "Medicine and dentistry",
+ "draw": true,
+ "picture": "forest plot of mean differences with pooled estimate",
+ "finding": "Walking lowered systolic BP by 3.3 mmHg on average (95% CI -5.0 to -1.6).",
+ "numbers": [
+  "Trial A: -3.3 (-9.6 to 3.0)",
+  "Trial B: -5.3 (-9.3 to -1.3)",
+  "Trial C: 1.9 (-5.8 to 9.6)",
+  "Trial D: -2.3 (-5.5 to 0.9)",
+  "Trial E: -2.7 (-7.9 to 2.5)",
+  "Trial F: -1.4 (-7.6 to 4.8)",
+  "Trial G: -4.7 (-8.0 to -1.4)",
+  "pooled -3.3 (-5.0 to -1.6)",
+  "I2 0%"
+ ],
+ "must": "Each trial's mean difference (walk minus control) with its 95% interval, a line at zero and the pooled diamond.",
+ "wrong": "Plotting only walking-arm changes; bars without intervals; ranking by effect with no sample size weighting; omitting the zero line or flipping the sign."
+}

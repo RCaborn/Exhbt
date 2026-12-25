@@ -1,0 +1,33 @@
+353-studio-daylight-survey
+Shown first: every, cloud
+
+The rows
+  title: Useful daylight fell below 2% about 3.2 m from the windows
+  on it: Median daylight factor, % of outside light | 0 | 2 | 4 | 6 | 8 | 10 | 0.5 m | 2.5 m | 6.5 m | Level for electric light, 2% | 0.8% | 8.4%
+  under: Median readings at three distances, one overcast day.
+  press: Read from the write-up.
+  spoken: Useful daylight fell below 2% about 3.2 m from the windows. 1 measure, one line each.
+
+Every reading, or a form of its own
+  title: Useful daylight fell below 2% about 3.2 m from the windows
+  on it: Daylight factor, % | 0 | 5 | 10 | 15 | 0.5 | 1.5 | 2.5 | 3.5 | 4.5 | 5.5 | 6.5 | Distance from window, m | Level for electric light 2% | 0.8% | 8.4% | 2.9%
+  under: One overcast day. Dots are the 20 readings, bars their medians.
+  press: Read from daylight_grid.xlsx, Readings.
+  press: The other 4 points are worked out from the file in the same way.
+  press: Daylight factor is each reading over “E_out” on its own row, as a percentage.
+  press: 1 distance with no daylight factor isn’t drawn.
+  spoken: Useful daylight fell below 2% about 3.2 m from the windows. 20 readings, one dot each.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: 
+  The other 4 points are worked out from the file in the same way
+  Daylight factor is each reading over "E_out" on its own row, as a percentage.
+  1 distance with no daylight factor isn't drawn.
+
+The first answer stands.
+
+Misses
+  show: the gap is 7.92 of the readings' own spread

@@ -1,0 +1,27 @@
+229-music-styles
+Shown first: every, placed
+
+Every reading, or a form of its own
+  title: Audio measures put folk apart from house and drum and bass
+  marks: The closer two tracks are, the more alike.
+  on it: Second component, 13% | First component, 52% | Folk | House | Drum and bass | T06 | T20 | 88 of 96 | nearest their own middle
+  press: 96 tracks in three styles, chosen by hand, seven measures each.
+  press: Read from pca_scores.csv.
+  press: Nearest the middle of their own style: Folk 30 of 34, House 30 of 32, Drum and bass 28 of 30. A middle is the average place of a group’s tracks.
+  press: The two together hold 65% of the variation. The rest is not on the picture.
+  press: Further right goes with more tempo, loudness lufs and onsets per s, and less vocal time and dynamic range.
+  press: Further up goes with less brightness.
+  spoken: Audio measures put folk apart from house and drum and bass. 96 tracks placed so that like stands by like, in 3 groups: Folk, House, Drum and bass. First component, 52% of the variation. Second component, 13%. 88 of 96 stand nearest the middle of their own style. The two together hold 65%.
+
+Offered: 
+  O1 placed of T1: each track placed so that like stands by like, by style
+
+Asked: nothing
+
+Left out: 
+  Further right goes with more tempo, loudness lufs and onsets per s, and less vocal time and dynamic range.
+  Further up goes with less brightness.
+
+The first answer stands.
+
+Misses

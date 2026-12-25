@@ -1,0 +1,10 @@
+302-deep: 49 words in view
+304-deep: 44 words in view
+305-plain: 50 words in view
+322-plain: 56 words in view
+337-deep: 56 words in view
+344-deep: 46 words in view
+345-plain: 45 words in view
+354-plain: 45 words in view
+322-plain-phone: OUT "A gap this size could be chance"
+322-plain-dark-phone: OUT "A gap this size could be chance"

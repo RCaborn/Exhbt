@@ -1,0 +1,5 @@
+import fs from 'fs'; const L=fs.readFileSync('/tmp/claude-0/s/707838359436/scratchpad/night/graphs/zz-f-all.jsonl','utf8').trim().split('\n').map(JSON.parse);
+const by={};for(const g of L){(by[g.recipe.form]??=[]).push(g)}
+for(const [f,gs] of Object.entries(by)){console.log('##',f,gs.length);const seen=new Set;for(const g of gs){const c=g.data.cols;const fam=[];for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++)if(c[i].levels&&c[j].levels&&JSON.stringify(c[i].levels)===JSON.stringify(c[j].levels))fam.push(c[i].name+'='+c[j].name);
+const un=c.filter(x=>x.levels&&x.v&&x.levels.some((_,k)=>!x.v.includes(k))).map(x=>x.name+'~'+x.levels.filter((_,k)=>!x.v.includes(k)).length);
+const k=c.map(x=>x.name+(x.levels?'/':'')+(x.type==='date'?'d':'')+(x.at?'@':'')).join(' ')+' | '+fam+' | unused '+un+' | '+(g.recipe.set?.kind??'');if(seen.has(k))continue;seen.add(k);if(seen.size<9)console.log(g.data.rows,k,'|',Object.entries(g.recipe.set??{}).filter(([a,b])=>Array.isArray(b)&&typeof b[0]==='number').map(([a,b])=>a+b.length).join())}}

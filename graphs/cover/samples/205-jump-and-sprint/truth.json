@@ -1,0 +1,12 @@
+{
+  "kind": "K05",
+  "subject": "Sport and exercise science",
+  "finding": "Players who jumped higher sprinted 20 m faster (r = -0.58, 61 players), about 0.10 s for each 10 cm.",
+  "numbers": [
+    "-0.58",
+    "61",
+    "0.10"
+  ],
+  "must": "A dot for each of the 61 players, jump height across and sprint time up, falling from left to right, with a fitted line.",
+  "wrong": "Leaving in the 4.31 s slip, or averaging the players by position into four bars."
+}

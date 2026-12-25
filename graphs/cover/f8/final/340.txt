@@ -1,0 +1,22 @@
+340-turned-letters
+Shown first: plain, time
+
+The rows
+  title: Judging a rotated letter was slowest when it was upside down
+  on it: Mean response time, ms | 0 | 60 | 120 | 180 | 240 | 300 | Angle from upright, ° | 688 | 772 | 948 | 935 | 790 | 1,155 ms | Slowest point, as if | turning the shorter way
+  under: The scale starts at 600 ms, not zero.
+  press: 22 people; 978 correct trials kept after removing errors and outliers.
+  press: Read from the write-up.
+  spoken: Judging a rotated letter was slowest when it was upside down. 1 measure, one line each.
+
+Offered: 
+  O1 cases of T1: every case as a mark, 1 or not, for each angle_deg
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  run: no run: no table holds every copied number at its own step

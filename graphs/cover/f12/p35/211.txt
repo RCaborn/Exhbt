@@ -1,0 +1,26 @@
+211-union-election-odds
+Shown first: every, ranges
+
+Every reading, or a form of its own
+  title: Society members were far more likely to vote in union elections
+  marks: Times the odds, and the range, 95% sure.
+  on it: ¼ | ½ | 1× | 2× | 4× | 8× | Lives in halls | 1.7× | Paid job | 0.5× | Final year | 1.3× | International student | 1.1× | ← lower odds | higher odds → | In a society | 4.4× | 2.4 to 8.2
+  press: 211 students with full answers; the halls link could be chance.
+  press: Read from regression_output.xlsx, Model 1.
+  press: Each step along the bottom is so many times the one before, because these numbers multiply.
+  press: An open dot is a row whose range takes in no difference.
+  press: The file has a row called constant. It is the starting point the others are added to, and tells you nothing by itself, so it isn’t drawn.
+  spoken: Society members were far more likely to vote in union elections. How many times the odds. In a society 4.4×, 2.4 to 8.2; Lives in halls 1.7×, 0.9 to 3.2; Paid job, 12+ hours a week 0.5×, 0.3 to 0.9; Final year 1.3×, 0.7 to 2.4; International student 1.1×, 0.5 to 2.1.
+
+Offered: 
+  O1 ranges of T1: each odds ratio with the range it could be in, against no difference
+  O2 cases of T2: every student as a mark, 1 or not, for each society
+
+Asked: nothing
+
+Left out: 
+  The file has a row called constant. It is the starting point the others are added to, and tells you nothing by itself, so it isn't drawn.
+
+The first answer stands.
+
+Misses

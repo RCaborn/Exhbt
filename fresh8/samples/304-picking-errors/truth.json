@@ -1,0 +1,19 @@
+{
+ "subject": "business and management",
+ "draw": true,
+ "picture": "Pareto chart of error types: sorted bars with cumulative percentage line",
+ "finding": "Three error types, led by wrong item from an adjacent bin, account for about 73% of picking errors.",
+ "numbers": [
+  "71",
+  "44",
+  "21",
+  "17",
+  "16",
+  "12",
+  "6",
+  "187",
+  "73%"
+ ],
+ "must": "Counts per error type in descending order (Other last) with cumulative percentage reaching 100%.",
+ "wrong": "Unsorted or alphabetical bars; counting by date or aisle instead of type; comparing shifts as if rates; a pie with seven slices."
+}

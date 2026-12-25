@@ -1,0 +1,21 @@
+528-step-size-error
+Shown first: plain, marks
+
+The rows
+  title: Each method’s error shrank at the rate theory predicts
+  on it: Observed order of convergence, fitted slope | RK4 | 4.01 | Euler | 1.00
+  press: Read from the write-up.
+  spoken: Each method's error shrank at the rate theory predicts. 2 methods, one dot each.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “shrank” in your work. Is “Each method's error shrank at the rate theory predicts” what you found?
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "test"
+  run: no run: no table holds every copied number at its own step

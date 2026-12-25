@@ -1,0 +1,23 @@
+354-phosphatase-inhibitor
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Phosphate raised the substrate needed for half speed; top speed barely changed
+  marks: 40 wells and the fitted lines.
+  on it: 0 | 50 | 100 | 150 | Rate, mOD per min | 0 | 2 | 4 | 6 | 8 | Substrate (pNPP), mM | no phosphate | 2 mM phosphate | For half the top rate | left out | Top rate, 187 and 191 | 0.64 mM | 1.54 mM
+  press: Seven substrate levels with and without phosphate, two wells left out.
+  press: Read from platereader_export_ALP.csv.
+  press: The fit doesn’t count one well the write-up set aside.
+  spoken: Phosphate raised the substrate needed for half speed; top speed barely changed. Rate along substrate (pNPP), 40 wells with the curve the project fitted. No phosphate: 0.64 mM gives half the top rate, top rate 187 mOD per min. 2 mM phosphate: 1.54 mM gives half the top rate, top rate 191 mOD per min.
+
+Offered: 
+  O1 curve of T1: every rate with the fitted curves, half-way at 0.64 and 1.54
+
+Asked: nothing
+
+Left out: 
+  The fit doesn’t count one well the write-up set aside
+
+The first answer stands.
+
+Misses

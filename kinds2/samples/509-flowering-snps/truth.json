@@ -1,0 +1,14 @@
+{
+ "subject": "genetics",
+ "draw": true,
+ "picture": "Manhattan plot of -log10 p by chromosome position with the Bonferroni line",
+ "finding": "20 markers pass the Bonferroni threshold, in clusters on chromosome(s) 5, 4.",
+ "numbers": [
+  "threshold 8.33e-06 (-log10 = 5.08)",
+  "20 markers above it",
+  "chr 5 top m04797 at 3.21 Mb, -log10 p 13.2",
+  "chr 4 top m03711 at 0.47 Mb, -log10 p 7.3"
+ ],
+ "must": "Every tested marker at its place along the five chromosomes against -log10 p, with the threshold line and the passing markers identifiable.",
+ "wrong": "Plotting raw p so hits vanish at the bottom; using 0.05 as the line; overlaying chromosomes on one axis from zero; plotting NA markers as zero; dropping or subsampling points so peaks are lost."
+}

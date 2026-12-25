@@ -1,0 +1,13 @@
+326-ward-turnout
+Shown first: none
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer went back: These aren't in the source: "27.2" for Ward 01, Turnout, %; "41.8" for Ward 02, Turnout, %; "33.8" for Ward 03, Turnout, %; "36.3" for Ward 04, Turnout, %; "35.5" for Ward 05, Turnout, %; "39.8" for Ward 07, Turnout, %; and 18 more. Read the source again and send the whole object again.
+
+Misses
+  none: The answer says no number proves the finding.

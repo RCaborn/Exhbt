@@ -1,0 +1,32 @@
+344-times-tables
+Shown first: every, marks
+
+The rows
+  title: Mean mark out of 25, week 1 and week 7
+  on it: Mean mark out of 25, week 1 and week 7 checks | 0 | 5 | 10 | 15 | 20 | 25 | Lower group | 9 | Middle group | 14.6 | 19 | Upper group | 21.8 | 23.5 | Week 1 | Week 7 | 14.3
+  press: Read from the write-up.
+  spoken: Mean mark out of 25, week 1 and week 7. 3 groups, one line each.
+
+Every reading, or a form of its own
+  title: Mean mark out of 25, week 1 and week 7
+  marks: 57 readings from 29 children, one dot each.
+  on it: 0 | 5 | 10 | 15 | 20 | 25 | Mark out of 25, week 1 and week 7 checks | Lower group | Week 1 | 8 | Week 7 | 7 | Middle group | Week 1 | 13 | Week 7 | 13 | Upper group | Week 1 | 8 | Week 7 | 8 | 9.0 | average | 14.6 | 19.0 | 21.8 | 23.5 | 14.3
+  press: Read from tables_check.xlsx, Y4 scores.
+  spoken: Mean mark out of 25, week 1 and week 7. 57 readings from 29 children, one dot each.
+
+Offered: nothing
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  unsure: Lower group, Week 1: 9.0 is in the source, and nothing there says it is its own.
+  unsure: Middle group, Week 7: 19.0 is in the source, and nothing there says it is its own.
+  words: title: it says "most", and the rows or the write-up say otherwise
+  words: tested: nobody read it again, and the source never says "7 to 13"
+  show: the gap is 6.26 of the readings' own spread
+  run: no run: no table holds every copied number at its own step

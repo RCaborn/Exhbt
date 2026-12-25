@@ -1,0 +1,32 @@
+206-page-load-times
+Shown first: every, marks
+
+The rows
+  title: Caching made the typical timetable page load faster
+  on it: Median page load time, ms | Cache off | 1,206.0 | Cache on | 426.5 ms
+  press: Read from analysis.ipynb.
+  spoken: Caching made the typical timetable page load faster. 2 setups, each dot a median.
+
+Every reading, or a form of its own
+  title: Caching made the typical timetable page load faster
+  marks: 479 runs, one dot each.
+  on it: 0 | 500 | 1,000 | 1,500 | 2,000 | 2,500 | 3,000 | Page load time, ms | Cache off | 239 dots | Cache on | 240 | 1,206 | median | 427
+  press: Read from load_times.csv.
+  press: 1 run with no page load time isn’t drawn.
+  spoken: Caching made the typical timetable page load faster. 479 runs, one dot each.
+
+Offered: nothing
+
+Asked: nothing
+
+Marked for the person: setup
+
+Left out: 
+  1 run with no page load time isn't drawn.
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "240 with"
+  show: the gap is 2.28 of the readings' own spread
+  run: no run: the names aren't places along a run

@@ -1,0 +1,15 @@
+{
+ "subject": "Civil engineering",
+ "draw": true,
+ "picture": "Shear force diagram and bending moment diagram stacked beneath a sketch of the loaded beam, with the deflected shape or its peak marked",
+ "finding": "The beam's largest moment is 60.0 kNm at 3.00 m and its largest deflection is 15.4 mm, over the 13.9 mm span/360 limit.",
+ "numbers": [
+  "reactions 32.0 and 38.0 kN",
+  "largest shear 38.0 kN",
+  "largest moment 60.0 kNm at 3.00 m",
+  "largest deflection 15.4 mm at 2.50 m",
+  "limit 13.9 mm"
+ ],
+ "must": "Shear and moment drawn against position along the span on aligned axes, with the shear jump of the point load at 3.0 m, the moment peak there, and the largest deflection with its position set against the limit.",
+ "wrong": "Plotting deflection only; a line chart of moment without the shear; not showing the sign change of shear; hiding the limit so the failure is not visible; drawing the sagging moment the wrong way up without saying so; treating the blank check cell as zero."
+}

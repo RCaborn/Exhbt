@@ -1,0 +1,15 @@
+{
+ "subject": "Subjects allied to medicine",
+ "draw": true,
+ "picture": "grouped bars of % on time by shift, baseline v re-audit, with 90% target line",
+ "finding": "Timeliness improved mainly on night shifts, but no group met the 90% standard.",
+ "numbers": [
+  "Day Baseline: 80% (89/111)",
+  "Night Baseline: 59% (38/64)",
+  "Day Re-audit: 82% (85/104)",
+  "Night Re-audit: 82% (58/71)",
+  "target 90%"
+ ],
+ "must": "Percentage on time for day and night in both cycles, with the 90% standard marked.",
+ "wrong": "Plotting counts despite uneven group sizes; pooling day and night; a truncated axis; plotting minutes late with the 410 outlier as the main result; omitting the target."
+}

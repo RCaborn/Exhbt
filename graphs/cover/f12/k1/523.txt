@@ -1,0 +1,21 @@
+523-parking-charges
+Shown first: every, band
+
+Every reading, or a form of its own
+  title: Parking charges cut footfall at first, and the fall largely faded
+  marks: Each dot is one coef, its line from ci low to ci high.
+  on it: −0.15 | −0.10 | −0.05 | 0.00 | 0.05 | 0.10 | Coef | −10 | −5 | 0 | 5 | 10 | Months from start | −0.028 | months from start −12 | −0.010 | months from start 11
+  press: 6 streets charged and 13 free, twelve months either side.
+  press: Read from footfall_panel.xlsx, estimates.
+  spoken: Parking charges cut footfall at first, and the fall largely faded. −0.028 at months from start −12, −0.010 at months from start 11, that one from −0.040 to 0.020.
+
+Offered: 
+  O1 band of T2: coef by months_from_start, with how low and high each went
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

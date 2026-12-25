@@ -1,0 +1,13 @@
+302-deep: 57 words in view
+304-deep: 44 words in view
+305-deep: 70 words in view
+305-plain: 55 words in view
+308-deep: 42 words in view
+322-deep: 51 words in view
+325-deep: 42 words in view
+337-deep: 48 words in view
+339-deep: 41 words in view
+344-deep: 44 words in view
+349-deep: 42 words in view
+354-deep: 43 words in view
+358-deep: 41 words in view

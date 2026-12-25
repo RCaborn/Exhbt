@@ -1,0 +1,23 @@
+319-tablet-dissolution-profiles
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Only the batch with more tablet-breaking agent released like the reference
+  marks: 125 readings, one dot each. Lines join the averages.
+  on it: 0 | 50 | 100 | Drug released, % of label claim, over time in minutes | 0 | 10 | 20 | 30 | 40 | 50 | 60 | Time, min | Reference | Batch A | Batch B
+  press: Six tablets per product, read 5 to 60 minutes.
+  press: Read from dissolution_run.csv.
+  press: The 7 columns 5 min to 60 min are one reading each along time.
+  spoken: Only the batch with more tablet-breaking agent released like the reference. Drug released along time, 125 readings. Reference: highest 98 at 45 min, last 97 at 60 min; Batch A: highest 98 at 60 min, last 98 at 60 min; Batch B: highest 90 at 60 min, last 90 at 60 min.
+
+Offered: 
+  O1 curve of R1: release at every step of time, a curve for each product
+
+Asked: nothing
+
+Left out: 
+  The 7 columns 5 min to 60 min are one reading each along time.
+
+The first answer stands.
+
+Misses

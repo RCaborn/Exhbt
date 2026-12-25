@@ -1,0 +1,6 @@
+import {readFileSync,writeFileSync} from 'fs';import os from 'os';import {extractGraphs} from './extract.mjs';import {getDocumentProxy,getResolvedPDFJS} from '/home/user/Exhbt/.claude/worktrees/words/node_modules/unpdf/dist/index.mjs'
+const {OPS}=await getResolvedPDFJS();const out={load:os.loadavg()[0],runs:[]};
+for(const f of ['tests/time/report-60.pdf','tests/dev/m15-3000-points.pdf'].concat(process.argv.slice(2))){const b=readFileSync(f);for(let i=0;i<4;i++){const t=performance.now();const d=await getDocumentProxy(new Uint8Array(b));const r=await extractGraphs(d,OPS);const ms=Math.round(performance.now()-t);out.runs.push({f,ms,pages:r.pages,found:r.graphs.length,read:r.graphs.filter(g=>g.status==='read').length});console.log(f,ms,r.pages,r.graphs.length,out.runs.at(-1).read)}}
+// what opening the file and drawing up its commands costs by itself
+{const b=readFileSync('tests/time/report-60.pdf');for(let i=0;i<3;i++){const t=performance.now();const d=await getDocumentProxy(new Uint8Array(b));for(let p=1;p<=d.numPages;p++){const g=await d.getPage(p);await g.getOperatorList();await g.getTextContent()}out.pdfjsOnly=Math.round(performance.now()-t)}console.log('pdf.js alone',out.pdfjsOnly,'load',out.load)}
+writeFileSync('log/time.json',JSON.stringify(out))

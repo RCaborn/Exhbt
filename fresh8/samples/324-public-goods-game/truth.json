@@ -1,0 +1,12 @@
+{
+ "subject": "social sciences",
+ "draw": true,
+ "picture": "mean contribution per period, one line per treatment",
+ "finding": "Contributions decline without punishment and hold or rise with it.",
+ "numbers": [
+  "period 1: 11.0 and 10.3",
+  "period 10: 4.9 and 13.6"
+ ],
+ "must": "Two lines over periods 1-10, no punishment falling and punishment rising, starting close together, on a tokens axis (0-20 range).",
+ "wrong": "Single bar of overall means that hides the time path; summing rather than averaging; plotting individuals; treating the blank as zero."
+}

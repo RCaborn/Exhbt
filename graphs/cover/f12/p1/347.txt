@@ -1,0 +1,24 @@
+347-room-reverb
+Shown first: plain, marks
+
+The rows
+  title: Six absorber panels shortened mid-range echo but barely touched the bass
+  on it: Reverberation time, RT60 in seconds, lower is quicker decay | 63 Hz, position 1 | 0.86 | 0.89 | 63 Hz, position 2 | 0.86 | 1.84 | 63 Hz, position 3 | 0.89 | 0.88 | 125 Hz, position 1 | 0.85 | 0.71 | 20 more, | to 8000 Hz | Before panels | After panels
+  press: Three positions and eight octave bands, before and after the panels.
+  press: 24 readings, one line each.
+  press: Read from rt60_before_panels.csv.
+  press: The rows without a name are, from the top, 125 Hz, position 2, 125 Hz, position 3, 250 Hz, position 1, 250 Hz, position 2, 250 Hz, position 3, 500 Hz, position 1, 500 Hz, position 2, 500 Hz, position 3, 1000 Hz, position 1, 1000 Hz, position 2, 1000 Hz, position 3, 2000 Hz, position 1, 2000 Hz, position 2, 2000 Hz, position 3, 4000 Hz, position 1, 4000 Hz, position 2, 4000 Hz, position 3, 8000 Hz, position 1, 8000 Hz, position 2 and 8000 Hz, position 3.
+  spoken: Six absorber panels shortened mid-range echo but barely touched the bass. 24 readings, one line each.
+
+Offered: 
+  O1 curve of R1: every reading along band, before and after, a line for each
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: note: nobody read it again, and the source never says "during"
+  run: no run: too many numbers were copied to print each on a line

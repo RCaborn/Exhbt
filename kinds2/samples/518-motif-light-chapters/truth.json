@@ -1,0 +1,14 @@
+{
+ "subject": "English literature",
+ "draw": true,
+ "picture": "Dispersion plot or per-chapter rate strip for each book, chapters along the axis (one row per book), marking where the word falls and how dense",
+ "finding": "'Light' bunches in book 1's last third (63% of 130 uses, peak in chapter 17), while book 2's 165 uses are spread evenly.",
+ "numbers": [
+  "book 1: 130 uses, 1.5 per 1000 words, peak chapter 17 at 4.9",
+  "book 2: 165 uses, 1.8 per 1000 words",
+  "last-third share 63% vs 31%",
+  "chapter 9 of book 2 missing"
+ ],
+ "must": "Chapter position along the x axis, one row or panel per book, the rate per 1000 words (not raw counts) per chapter, with the missing chapter shown as a gap and not a zero, and the books on different lengths shown in chapter or relative position.",
+ "wrong": "Raw counts so long chapters look heavier; a single bar chart of the two totals; plotting the blank chapter as zero; two lines on one axis that stretch the shorter book to the longer; a pie chart."
+}

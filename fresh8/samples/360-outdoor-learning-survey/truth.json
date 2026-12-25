@@ -1,0 +1,16 @@
+{
+ "subject": "education and teaching",
+ "draw": true,
+ "picture": "diverging stacked bar of Likert responses for the six statements",
+ "finding": "Teachers largely agree outdoor learning helps (81%) but lack of timetable time is the clearest barrier (67% disagree there is enough).",
+ "numbers": [
+  "Q1: agree 81%, disagree 8% (n=36)",
+  "Q2: agree 57%, disagree 24% (n=37)",
+  "Q3: agree 22%, disagree 67% (n=36)",
+  "Q4: agree 43%, disagree 35% (n=37)",
+  "Q5: agree 57%, disagree 24% (n=37)",
+  "Q6: agree 25%, disagree 64% (n=36)"
+ ],
+ "must": "One bar per statement, labelled with its wording from the codes sheet, showing the split of disagree, neither and agree (percentages of those answering).",
+ "wrong": "Averaging codes including 9; bars of mean score only; labelling with Q1-Q6 only; charting phase, experience or response number as results; reading agreement on the behaviour statement as positive."
+}

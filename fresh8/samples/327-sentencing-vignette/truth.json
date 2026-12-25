@@ -1,0 +1,16 @@
+{
+ "subject": "social sciences",
+ "draw": true,
+ "picture": "mean recommended sentence by condition (2x2) with 95% intervals",
+ "finding": "Prior convictions raised sentences by about 6.2 months; unemployment by 0.9, much smaller.",
+ "numbers": [
+  "8.2",
+  "14.4",
+  "8.7",
+  "14.8",
+  "prior diff 6.2",
+  "employment diff 0.9"
+ ],
+ "must": "Four means grouped by employment and previous convictions, with uncertainty, on an axis from zero, showing the large prior effect and small employment effect.",
+ "wrong": "Including the 60 or treating the blank as zero; only showing employment with a truncated axis that exaggerates it; pie chart; no intervals."
+}

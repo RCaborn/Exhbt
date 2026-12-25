@@ -1,0 +1,24 @@
+336-sallen-key-filter
+Shown first: plain, marks
+
+The rows
+  title: Built filter’s cut-off came out 3.4% below its calculated value
+  on it: Cut-off frequency (−3 dB point), Hz | 1,060 | 1,080 | 1,100 | 1,120 | Calculated | Measured | 1,084 | 1,123 Hz
+  under: The scale starts at 1,060, not zero.
+  press: Read from the write-up.
+  spoken: Built filter's cut-off came out 3.4% below its calculated value. 2 rows.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “3.4%” in your work. Is “Built filter's cut-off came out 3.4% below its calculated value” what you found?
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  bent: one row under two names was read as two dots
+  words: note: nobody read it again, and the source never says "gap"
+  words: tested: nobody read it again, and the source never says "gap"
+  run: no run: the names aren't places along a run

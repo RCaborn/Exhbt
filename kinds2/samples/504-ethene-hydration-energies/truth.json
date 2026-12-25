@@ -1,0 +1,21 @@
+{
+ "subject": "Chemistry",
+ "draw": true,
+ "picture": "Reaction energy profile: energy levels for each stage joined in order, both routes on one energy axis",
+ "finding": "Acid catalysis lowers the effective barrier from 211.9 to 115.0 kJ/mol via a two-step route, with the same overall free energy -8.4 kJ/mol.",
+ "numbers": [
+  "Ethene + water (separate): 0.0",
+  "Transition state: 211.9",
+  "Ethanol: -8.4",
+  "Ethene + water + acid (separate): 0.0",
+  "Reactant complex: -18.6",
+  "TS1 (proton transfer): 96.4",
+  "Carbocation intermediate: 54.6",
+  "TS2 (water attack): 69.4",
+  "Protonated ethanol complex: -35.2",
+  "Ethanol + acid: -8.4",
+  "catalysed effective barrier 115.0"
+ ],
+ "must": "Both profiles on one relative-energy axis (including negative values) over a reaction-progress axis, every stage in order as a level, starting at 0 and ending at the same product energy.",
+ "wrong": "Bar chart of stage energies; pairing stages by row so the 3-stage and 7-stage routes misalign or end at different places; quoting the barrier only from zero; a smooth spline that overshoots the computed values or invents extra minima."
+}

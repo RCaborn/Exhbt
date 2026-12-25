@@ -1,0 +1,1 @@
+cd /home/user/Exhbt/.claude/worktrees/graphsix && E2E_BUILT=1 E2E_PORT=3412 nice -n 5 npx playwright test -c zz-f-walk.config.ts e2e/zz-f-walk.spec.ts --project=desktop --workers=1 --reporter=line --output=/tmp/claude-0/s/707838359436/scratchpad/night/graphs/zz-f-walk-out "$@"

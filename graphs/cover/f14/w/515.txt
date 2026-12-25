@@ -1,0 +1,35 @@
+515-beam-deflection
+Shown first: every, tracks
+
+The rows
+  title: Steel beam sagged past the floor deflection limit
+  on it: Deflection, mm | Largest deflection | Limit 13.9 mm, span/360 | 15.4 mm
+  press: Read from the write-up.
+  spoken: Steel beam sagged past the floor deflection limit. 1 rows.
+
+Every reading, or a form of its own
+  title: Steel beam sagged past the floor deflection limit
+  marks: 21 places, a mark each.
+  on it: −50 | 0 | 50 | Shear, | kN | 0 | 20 | 40 | 60 | Moment, | kNm | 0 | 5 | 10 | 15 | 20 | Deflection, | mm, downwards | 0 | 1 | 2 | 3 | 4 | 5 | Distance along the span, m | −38 kN at 5.0 m | 60.0 kNm at 3.0 m | Limit, 13.9 mm | 15.4 mm at 2.5 m
+  press: One beam, read at 0.25 m steps, checked by online calculator.
+  press: Read from beam1_hand_calc.xlsx, Beam 1.
+  spoken: Steel beam sagged past the floor deflection limit. 21 places. Shear highest at 32 kN, at 0.00 m. Moment highest at 60.0 kNm, at 3.0 m. Deflection highest at 15.4 mm, at 2.5 m.
+
+Offered: 
+  O1 tracks of T1: shear, moment and deflection along one distance, a strip each
+  O2 agree of T1: how much higher moment online calculator read than moment M, for each case
+  O3 curve of T1: shear V along x, a dot for each
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  bent: one row under two names was read as two dots
+  unsure: Limit, span/360: 13.9 is in the source, and nothing there says it is its own.
+  strong: Beam 1, 5.0 m span isn't one of the rows.
+  words: tested: nobody read it again, and the source never says "steps"
+  run: no run: too many numbers were copied to print each on a line
+  show: O1, tracks has every number of the plain picture and the rest of the file, so it comes first

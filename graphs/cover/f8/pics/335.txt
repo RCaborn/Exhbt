@@ -1,0 +1,28 @@
+335-recycled-aggregate-concrete
+Shown first: every, marks
+
+Every reading, or a form of its own
+  title: Strength by mix at 28 days
+  marks: 14 readings at 28 days, one dot each.
+  on it: 32 | 34 | 36 | 38 | 40 | 42 | 44 | 46 | Strength, MPa | M1 | 3 | M2 | 3 | M3 | 3 | M4 | 2 | M5 | 3 | average | 42.7 | 40.0 | 36.8 | 33.3 | 42.8
+  under: The scale starts at 32 MPa, not zero. One reading is missing.
+  press: Read from cube_results.xlsx, cube tests.
+  spoken: Strength by mix at 28 days. 14 readings at 28 days, one dot each.
+
+Offered: nothing
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: 
+  Strength is missing for one reading.
+
+The first answer should go back: These stand beside other names in the source: "42.7" for 28 days, 25; "40.0" for 28 days, 50; "36.8" for 28 days, 75. Read the source again and send the whole object again.
+
+Misses
+  swap: 28 days, 25: 42.7 belongs to another name.
+  swap: 28 days, 50: 40.0 belongs to another name.
+  swap: 28 days, 75: 36.8 belongs to another name.
+  unsure: Nothing in the source says which numbers are for 25, 50 and 75.
+  shape: Too few of the numbers are in the source.
+  code: The graph is code's own choice.

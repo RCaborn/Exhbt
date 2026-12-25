@@ -1,0 +1,7 @@
+p='/tmp/claude-0/s/707838359436/scratchpad/night/graphs/engine5r8/forms/kit.ts'; s=open(p,encoding='utf8').read()
+def put(a,b):
+    global s
+    assert s.count(a)==1,(s.count(a),a[:120]); s=s.replace(a,b)
+put('if (given.length && given.length < names.length) return given.slice(0, 2);\n  return namesIn(names, title).slice(0, 2);\n}',
+ 'if (given.length && given.length < names.length) return given.slice(0, 2);\n  const set = setIn(names, title, strong); return set.length ? set : namesIn(names, title).slice(0, 2);\n}\n/** Rows that share the first part of their name, "Warm, 1" and "Warm, 2", are dark together where a title is about the warm ones and says neither by itself. */\nfunction setIn(names: readonly string[], title: string, strong: readonly string[]): string[] {\n  const cut = names.map((n) => /^(.+), ([^,]+)$/.exec(squash(n))), sets = [...new Set(cut.map((c) => c?.[1] ?? ""))]; if (names.length < 4 || cut.some((c) => !c) || sets.length < 2 || sets.length > names.length / 2) return [];\n  const low = (q: string) => squash(q).toLowerCase(), T = ` ${low(title)} `, one = sets.filter((q) => strong.some((n) => low(n) === low(q))), said = one.length ? one : namesIn(sets, title); if (said.length !== 1) return []; const its = names.filter((_, i) => cut[i]![1] === said[0]); return its.length <= 4 && !its.some((n) => T.includes(` ${low(n)} `) || T.includes(` ${low(n).replace(",", "")} `)) ? its : [];\n}')
+open(p,'w',encoding='utf8').write(s)

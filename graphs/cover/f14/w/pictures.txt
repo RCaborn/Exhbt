@@ -1,0 +1,6 @@
+517-deep: 54 words in view
+519-deep: 42 words in view
+520-deep: 43 words in view
+526-deep: 47 words in view
+527-deep: 51 words in view
+528-deep: 42 words in view

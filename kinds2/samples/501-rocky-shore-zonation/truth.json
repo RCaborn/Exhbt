@@ -1,0 +1,17 @@
+{
+ "subject": "Biological sciences (ecology)",
+ "draw": true,
+ "picture": "Kite diagram: one kite per species along distance up the shore",
+ "finding": "Species form overlapping bands up the shore, with serrated wrack lowest and periwinkles and channelled wrack highest.",
+ "numbers": [
+  "distance 0 to 30 m in 3 m steps",
+  "Serrated wrack (%) peak 60 at 0 m",
+  "Bladder wrack (%) peak 50 at 12 m",
+  "Channelled wrack (%) peak 30 at 24 m",
+  "Barnacles (%) peak 65 at 18 m",
+  "Limpets (count) peak 24 at 12 m",
+  "Rough periwinkle (count) peak 28 at 27 m"
+ ],
+ "must": "One symmetrical band per species, width proportional to abundance, all on a shared distance-up-shore axis, with percentage cover and counts on separately labelled scales.",
+ "wrong": "Putting counts and percentage cover on one scale; drawing the blank station 6 bladder wrack as zero; using station number or uneven category spacing instead of distance; overlaid lines or stacked bars that hide each species' band."
+}

@@ -1,0 +1,22 @@
+203-parish-registers
+Shown first: plain, time
+
+The rows
+  title: Baptisms stayed ahead of burials in every block after the 1740s
+  on it: Baptisms and burials counted per five-year block | 0 | 100 | 200 | 300 | 400 | 1700-04 | 1715–19 | 1735–39 | 1755–59 | 1775–79 | 1795–99 | 1815–19 | 1835–39 | Five-year block, years | Baptisms | Burials | 307 | 209
+  under: No figures in 1765–69.
+  press: Read from register_counts.csv.
+  spoken: Baptisms stayed ahead of burials in every block after the 1740s. 2 series, one line each.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: note: nobody read it again, and the source never says "wrote"
+  words: tested: nobody read it again, and the source never says "27"
+  run: no run: too many numbers were copied to print each on a line

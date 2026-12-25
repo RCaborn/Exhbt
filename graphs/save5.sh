@@ -1,0 +1,5 @@
+#!/bin/bash
+# save5.sh "<words>": a copy of engine5 as it is, on the branch phase-2-graphs-engine5-saved.
+set -e; R=/home/user/Exhbt/.claude/worktrees/rel-e; D=/tmp/claude-0/s/707838359436/scratchpad/night/graphs/engine5; export GIT_INDEX_FILE=/tmp/claude-0/s/707838359436/scratchpad/night/dry/e5.index; rm -f "$GIT_INDEX_FILE"
+cd "$D"; G="git --git-dir=/home/user/Exhbt/.git --work-tree=$D"; $G -c advice.addIgnoredFile=false add -A -- . ':!node_modules' ':!probe' 2>/dev/null || true; T=$($G write-tree); P=$(git -C $R ls-remote origin refs/heads/phase-2-graphs-engine5-saved | cut -f1); git -C $R cat-file -e "$P" 2>/dev/null || git -C $R fetch -q origin phase-2-graphs-engine5-saved
+C=$(printf '%s [skip ci]\n\nA copy for safe keeping. Not for merging.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01SXCVQu8yRBVXtcSEG6wWoZ\n' "$1" | git -C $R -c user.name=Claude -c user.email=noreply@anthropic.com commit-tree $T -p $P); unset GIT_INDEX_FILE; git -C $R push -q origin $C:refs/heads/phase-2-graphs-engine5-saved; echo "saved $C"

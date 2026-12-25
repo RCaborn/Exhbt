@@ -1,0 +1,98 @@
+# prcomp, centred and scaled. Variance explained: PC1 52.1%, PC2 13.0%
+track,style,PC1,PC2
+T01,Folk,-2.29,-0.747
+T02,Folk,-2.748,0.608
+T03,Folk,-2.821,-0.097
+T04,Folk,-0.248,0.191
+T05,Folk,-2.819,0.611
+T06,Folk,-0.047,-0.174
+T07,Folk,-1.789,-0.259
+T08,Folk,-2.294,-0.473
+T09,Folk,-3.468,-0.448
+T10,Folk,-1.767,1.615
+T11,Folk,-2.484,0.23
+T12,Folk,-1.371,-0.791
+T13,Folk,-2.398,-0.044
+T14,Folk,-3.071,0.536
+T15,Folk,-1.574,-0.04
+T16,Folk,-2.525,0.181
+T17,Folk,-3.311,0.07
+T18,Folk,-2.861,-0.397
+T19,Folk,-2.171,0.019
+T20,Folk,0.101,-0.241
+T21,Folk,-2.064,-0.535
+T22,Folk,-3.424,0.187
+T23,Folk,-3.754,2.076
+T24,Folk,-1.29,1.207
+T25,Folk,-2.597,0.346
+T26,Folk,-2.51,0.304
+T27,Folk,-1.323,1.157
+T28,Folk,-1.858,0.264
+T29,Folk,-2.928,1.048
+T30,Folk,-3.464,0.471
+T31,Folk,-1.957,1.395
+T32,Folk,-1.472,1.028
+T33,Folk,-0.187,-0.008
+T34,Folk,-2.605,-0.295
+T35,House,0.987,-1.642
+T36,House,-0.205,0.283
+T37,House,0.287,-1.152
+T38,House,-0.075,-0.981
+T39,House,0.341,-1.51
+T40,House,1.157,0.698
+T41,House,-0.121,-1.59
+T42,House,-0.242,-1.379
+T43,House,-0.595,-0.235
+T44,House,1.23,-0.35
+T45,House,0.278,0.371
+T46,House,0.894,-1.67
+T47,House,0.458,-0.901
+T48,House,-0.691,-0.57
+T49,House,0.57,-0.033
+T50,House,0.863,-1.08
+T51,House,0.066,-1.541
+T52,House,0.373,-1.087
+T53,House,-0.149,-2.011
+T54,House,0.739,-2.586
+T55,House,0.772,0.706
+T56,House,0.217,-1.875
+T57,House,0.43,-0.327
+T58,House,-0.089,0.702
+T59,House,0.106,-1.244
+T60,House,1.055,-0.235
+T61,House,-1.004,-0.926
+T62,House,0.118,0.929
+T63,House,0.83,-0.382
+T64,House,0.618,-0.696
+T65,House,0.029,0.566
+T66,House,0.325,0.338
+T67,Drum and bass,2.064,0.25
+T68,Drum and bass,2.168,0.975
+T69,Drum and bass,0.577,0.161
+T70,Drum and bass,2.269,0.014
+T71,Drum and bass,2.34,0.019
+T72,Drum and bass,2.317,-1.688
+T73,Drum and bass,2.265,0.737
+T74,Drum and bass,1.649,1.321
+T75,Drum and bass,2.529,0.573
+T76,Drum and bass,1.589,0.257
+T77,Drum and bass,2.449,2.01
+T78,Drum and bass,2.021,0.943
+T79,Drum and bass,2.056,0.764
+T80,Drum and bass,2.311,0.976
+T81,Drum and bass,2.741,0.858
+T82,Drum and bass,1.789,0.217
+T83,Drum and bass,2.911,0.544
+T84,Drum and bass,1.866,-0.062
+T85,Drum and bass,1.353,-0.199
+T86,Drum and bass,2.147,0.966
+T87,Drum and bass,2.186,2.194
+T88,Drum and bass,1.92,-0.888
+T89,Drum and bass,2.854,0.413
+T90,Drum and bass,2.635,0.402
+T91,Drum and bass,2.693,1.035
+T92,Drum and bass,1.602,0.283
+T93,Drum and bass,2.015,-1.506
+T94,Drum and bass,1.854,1.552
+T95,Drum and bass,2.692,0.18
+T96,Drum and bass,1.952,-0.883

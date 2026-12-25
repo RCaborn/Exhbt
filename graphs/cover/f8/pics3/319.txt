@@ -1,0 +1,23 @@
+319-tablet-dissolution-profiles
+Shown first: plain, marks
+
+The rows
+  title: Similarity factor f2, Batch A and Batch B
+  on it: Similarity factor f2, 50 or more is similar | Batch A | 64 | Batch B | 34
+  press: Read from the write-up.
+  spoken: Similarity factor f2, Batch A and Batch B. 2 batches, one dot each.
+
+Offered: nothing
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  limit: The limit 50 isn't drawn: it is in rpm, and the numbers aren't.
+  words: title: it is about Reference, which isn't on the graph
+  words: tested: nobody read it again, and the source never says "chance"
+  run: no run: the names aren't places along a run

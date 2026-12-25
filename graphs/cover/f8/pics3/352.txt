@@ -1,0 +1,22 @@
+352-parish-burial-crisis
+Shown first: plain, time
+
+The rows
+  title: Burials in one parish jumped in 1597 as baptisms fell
+  on it: Parish register entries per year | 0 | 20 | 40 | 60 | 1580 | 1583 | 1586 | 1589 | 1592 | 1597 | 1601 | 1604 | 1607 | 1610 | 27 | Baptisms | 24 | Burials | average yearly | burials 21.6 | 58 | Several entries for poor | strangers that year
+  under: No figures in 1593 and 1594.
+  press: Read from register_totals.xlsx, Annual totals.
+  spoken: Burials in one parish jumped in 1597 as baptisms fell. 2 entry types, one line each.
+
+Offered: nothing
+
+Asked: 
+  We couldn’t check “fell” in your work. Is “Burials in one parish jumped in 1597 as baptisms fell” what you found?
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "minus"
+  run: no run: too many numbers were copied to print each on a line

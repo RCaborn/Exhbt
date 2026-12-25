@@ -1,0 +1,28 @@
+515-beam-deflection
+Shown first: plain, marks
+
+The rows
+  title: Largest deflection came highest, at 15.4 mm
+  on it: Deflection, mm | 13.5 | 14.0 | 14.5 | 15.0 | Largest deflection | Limit, span/360 | 13.9 | 15.4 mm
+  under: The scale starts at 13.5, not zero.
+  press: Read from the write-up.
+  spoken: Largest deflection came highest, at 15.4 mm. 2 rows.
+
+Offered: 
+  O1 agree of T1: how much higher moment online calculator read than moment M, for each case
+  O2 curve of T1: shear V along x, a dot for each
+
+Asked: 
+  What does this show? One line, in your own words.
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  bent: one row under two names was read as two dots
+  unsure: Limit, span/360: 13.9 is in the source, and nothing there says it is its own.
+  words: title: it says "more", and the rows or the write-up say otherwise
+  words: note: it is 9 words
+  words: tested: nobody read it again, and the source never says "steps"
+  run: no run: no table holds every copied number at its own step

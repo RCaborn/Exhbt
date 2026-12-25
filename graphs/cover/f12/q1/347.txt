@@ -1,0 +1,25 @@
+347-room-reverb
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: Panels shortened the room’s ringing in the mids, not the bass
+  marks: 48 readings, one dot each. Lines join the medians.
+  on it: 0.0 | 0.5 | 1.0 | 1.5 | 2.0 | Reverberation time, seconds, for each pitch band | 63 | 125 | 250 | 500 | 1,000 | 2,000 | 4,000 | 8,000 | Frequency band, Hz | Before | After | 0.57 | 0.30
+  press: Three positions in one room, before and after six panels.
+  press: Read from rt60_after_panels.csv.
+  press: Before is rt60_before_panels.csv, and after is rt60_after_panels.csv.
+  press: Each place along the bottom has 3 readings, position 1, position 2 and position 3.
+  spoken: Panels shortened the room's ringing in the mids, not the bass. Reverberation time along frequency band, 48 readings. Before at 2,000 Hz, 0.57 s; After at 2,000 Hz, 0.30 s; Before: highest 0.86 s at 63 Hz, last 0.40 s at 8,000 Hz; After: highest 0.89 s at 63 Hz, last 0.27 s at 8,000 Hz.
+
+Offered: 
+  O1 curve of R1: every reading along band, before and after, a line for each
+
+Asked: nothing
+
+Left out: 
+  Before is rt60_before_panels.csv, and after is rt60_after_panels.csv.
+  Each place along the bottom has 3 readings, position 1, position 2 and position 3.
+
+The first answer stands.
+
+Misses

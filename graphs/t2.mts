@@ -1,0 +1,12 @@
+import { pictures } from "./cover/run/page8.mts";
+import { planOf } from "./engine5y/graph5";
+import { filesOf } from "./engine5y/run-samples.mts";
+import { formOf } from "./engine5y/forms";
+import { keeps } from "./engine5y/test/forms-kit";
+const N = "/tmp/claude-0/s/707838359436/scratchpad/night/graphs";
+const { paper } = await planOf(filesOf("211-union-election-odds", `${N}/cover/samples`) as any), f = formOf("ranges")!;
+const os = paper.m.tables.flatMap((t) => f.offers(t, paper.m)); console.log(os);
+const q: any = f.fromFile(os[0]!, { title: "Society members had 4.4 times the odds of voting", strong: ["In a society"], measure: "Odds ratio for voting, 1 means no difference", rowIs: "factor", rowsAre: "factors", tested: "211 students in a survey; the halls result is uncertain", note: { text: "Range crosses 1, so not sure", on: "Lives in halls" } }, paper.m);
+console.log(q.miss ?? JSON.stringify(q.g.recipe));
+keeps("211", q.g);
+console.log(await pictures(`${N}/engine5y`, { "211": q.g }, `${N}/cover/v8/first`));

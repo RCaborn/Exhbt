@@ -1,0 +1,24 @@
+316-obs-timeliness-audit
+Shown first: plain, marks
+
+The rows
+  title: Night observations done on time rose after reminders and teaching
+  on it: Observation sets done on time | Night | 59% | Day | 82% | 80% | Re-audit | Baseline | Standard for on time, 90% | 82% | Reminder board and teaching | came between cycles
+  under: Two shifts at two cycles.
+  press: No test for chance.
+  press: Read from report.md, line 10.
+  spoken: Night observations done on time rose after reminders and teaching. 2 shifts, two dots each.
+
+Offered: 
+  O1 cases of T1: every case as a mark, yes or not, for each shift
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  sides: Baseline and Re-audit aren't one thing measured twice, so no line joins them.
+  show: no picture of every reading suits these numbers
+  run: no run: no table holds every copied number at its own step

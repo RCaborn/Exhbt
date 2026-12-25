@@ -1,0 +1,23 @@
+214-vowel-confusions
+Shown first: every, grid
+
+Every reading, or a form of its own
+  title: Learners most often heard hid and answered heed
+  marks: 702 answers, one dot each. Those on the diagonal are right.
+  on it: Answered | Heard | heed | hid | head | had | hud | hod | hood | who’d | right | heed | 74% | hid | 56% | head | 76% | had | 53% | hud | 81% | hod | 88% | hood | 61% | who’d | 85% | 35%
+  under: 702 answers from 22 learners, one speaker.
+  press: Read from vowel_trials.csv.
+  press: 2 rows have no answer under answered, so they aren’t counted.
+  spoken: Learners most often heard hid and answered heed. hid taken for heed: 31 of 88, 35%; 72% were right in all.
+
+Offered: 
+  O1 grid of T1: which heard was taken for which, a dot for each
+
+Asked: nothing
+
+Left out: 
+  2 rows have no answer under answered, so they aren't counted.
+
+The first answer stands.
+
+Misses

@@ -1,0 +1,18 @@
+{
+ "subject": "architecture, building and planning",
+ "draw": true,
+ "picture": "daylight factor against distance from the window, with the 2% line",
+ "finding": "Daylight factor falls steeply with depth and drops below 2% at about 3.2 m, leaving roughly half the studio under-lit.",
+ "numbers": [
+  "0.5 m: median DF 8.4%",
+  "1.5 m: median DF 4.7%",
+  "2.5 m: median DF 2.9%",
+  "3.5 m: median DF 1.6%",
+  "4.5 m: median DF 1.1%",
+  "5.5 m: median DF 1.0%",
+  "6.5 m: median DF 0.8%",
+  "2% threshold"
+ ],
+ "must": "Daylight factor (percent, computed from E_in/E_out per row) against distance from the window, showing the fall-off and where it crosses 2%.",
+ "wrong": "Plotting raw lux including E_out on the same axis; using one E_out for all rows; bars per grid line instead of distance; treating the empty cell as zero; letting the odd 3.5 m reading decide the crossing."
+}

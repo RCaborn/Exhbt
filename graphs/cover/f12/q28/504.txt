@@ -1,0 +1,21 @@
+504-ethene-hydration-energies
+Shown first: plain, marks
+
+The rows
+  title: An acid catalyst lowered the energy barrier to making ethanol
+  on it: Energy barrier at the highest step, kJ/mol above starting materials | Without acid catalyst | 211.9 | With acid catalyst | 96.4
+  press: Read from report.docx, table 1.
+  spoken: An acid catalyst lowered the energy barrier to making ethanol. 2 routes, one dot each.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "heights"
+  show: no picture of every reading suits these numbers
+  run: no run: the names aren't places along a run

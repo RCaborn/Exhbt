@@ -1,0 +1,24 @@
+514-storm-river
+Shown first: every, time
+
+Every reading, or a form of its own
+  title: The river peaked five hours after the heaviest rain
+  marks: 70 readings shown.
+  on it: 0 | 2 | 4 | 6 | 8 | Rain, mm | 0 | 1 | 2 | 3 | 4 | Flow cumecs | 8 Nov | 9 Nov | 10 Nov | 2024
+  under: 72 hourly readings of rain and flow over three days. The 2 mm reading is left out. One reading is missing.
+  press: Read from storm_gauge.csv.
+  spoken: The river peaked five hours after the heaviest rain. 70 readings, two dots each.
+
+Offered: nothing
+
+Asked: nothing
+
+Left out: 
+  The 2 mm reading is left out, as the write-up says.
+  Flow cumecs is missing for one reading.
+
+The first answer stands.
+
+Misses
+  file: The answer gives a view of T1 and no rows.
+  mark: nothing was marked

@@ -1,0 +1,1 @@
+import {readFileSync,readdirSync} from 'fs';const f='log/prof/'+readdirSync('log/prof')[0];const p=JSON.parse(readFileSync(f));const c={};const m=new Map(p.nodes.map(n=>[n.id,n]));p.samples.forEach((s,i)=>{const n=m.get(s).callFrame;const k=n.functionName+':'+n.lineNumber;c[k]=(c[k]??0)+p.timeDeltas[i]});console.log(Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,8))

@@ -1,0 +1,13 @@
+{
+ "subject": "social sciences",
+ "draw": true,
+ "picture": "scatter of ward turnout against % private renting with fitted line",
+ "finding": "Wards with more private renting had lower turnout (r=-0.52); margin mattered little.",
+ "numbers": [
+  "r=-0.52",
+  "about 2.5 points per 10 points renting",
+  "turnout range 25.8-42.7%"
+ ],
+ "must": "One point per ward, private renting on x, turnout (%) computed from ballots/electorate on y, showing the downward slope.",
+ "wrong": "Plotting raw ballots instead of turnout; bars by ward name; using margin as the main picture; claiming individual-level behaviour."
+}

@@ -1,0 +1,15 @@
+{
+ "subject": "engineering and technology",
+ "draw": true,
+ "picture": "X-bar control chart of subgroup means with control limits",
+ "finding": "The process mean shifted up after subgroup 18, with 10 points above the upper control limit.",
+ "numbers": [
+  "centre line 25.0022 mm",
+  "UCL 25.0086 mm",
+  "LCL 24.9959 mm",
+  "later mean 25.0107 mm",
+  "first point above UCL: subgroup 20"
+ ],
+ "must": "Subgroup means in time order with centre line and control limits from subgroups 1-18, showing the step up from 19.",
+ "wrong": "Using specification limits as control limits; limits computed from all 30 points; a histogram or shift bar that hides the time of the step; a y axis from zero that flattens it."
+}

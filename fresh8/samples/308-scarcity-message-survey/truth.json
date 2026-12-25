@@ -1,0 +1,14 @@
+{
+ "subject": "Business and management",
+ "draw": true,
+ "picture": "mean purchase intention for the two page versions with error bars",
+ "finding": "Intention was 4.20 with the low-stock message against 3.93 without (p = 0.186), a modest difference, while believability was lower with the message.",
+ "numbers": [
+  "3.93",
+  "4.20",
+  "n=59",
+  "n=68"
+ ],
+ "must": "Both conditions' mean intention (excluding failed and unfinished responses) on an honest 1-7 scale with spread or interval shown.",
+ "wrong": "Cutting the y axis so a small gap looks huge; including excluded rows; averaging condition codes or plotting raw items as separate findings; omitting uncertainty."
+}

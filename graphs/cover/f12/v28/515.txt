@@ -1,0 +1,30 @@
+515-beam-deflection
+Shown first: plain, time
+
+The rows
+  title: Steel beam sagged past its floor limit, so it fails on deflection
+  on it: Deflection under the load, mm | 0 | 5 | 10 | 15 | 20 | 0 | 0.5 | 1 | 1.5 | 2 | 2.5 | 3 | 3.5 | 4 | 4.5 | 5 | Distance along the beam, m | Span/360 floor limit 13.9 mm | 0
+  under: No readings at 1.25 m.
+  press: Read from beam1_hand_calc.xlsx, Beam 1.
+  press: Not shown: 1.25 (Distance along the beam, m).
+  press: Also in the table: “Shear V (kN)”, “Moment M (kNm)” and “Moment, online calculator (kNm)”.
+  spoken: Steel beam sagged past its floor limit, so it fails on deflection. 1 line, one line each.
+
+Offered: 
+  O1 agree of T1: how much higher moment online calculator read than moment M, for each case
+  O2 curve of T1: shear V along x, a dot for each
+
+Asked: 
+  We couldn’t check “fails” in your work. Is “Steel beam sagged past its floor limit, so it fails on deflection” what you found?
+
+Marked for the person: line
+
+Left out: 
+  Not shown: 1.25 (Distance along the beam, m)
+  Also in the table: “Shear V (kN)”, “Moment M (kNm)” and “Moment, online calculator (kNm)”
+
+The first answer stands.
+
+Misses
+  words: tested: nobody read it again, and the source never says "21"
+  run: no run: too many numbers were copied to print each on a line

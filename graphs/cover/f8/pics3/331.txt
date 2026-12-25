@@ -1,0 +1,21 @@
+331-congestion-control-loss
+Shown first: every, curve
+
+Every reading, or a form of its own
+  title: BBR kept its throughput under random loss where CUBIC collapsed
+  marks: 59 readings, one dot each. Each curve is one cc algo.
+  on it: 0 | 25 | 50 | 75 | 100 | Throughput mbps | 0% | 1% | 2% | 3% | 4% | 5% | Loss | cubic | bbr | 5% | the lowest point
+  press: Read from iperf_runs.csv.
+  spoken: BBR kept its throughput under random loss where CUBIC collapsed. Throughput mbps along loss, 59 readings. The lowest point, 5%; Cubic: highest 94.6 at 0%, last 6.8 at 5.0%; Bbr: highest 92.4 at 0%, last 65.5 at 5.0%.
+
+Offered: 
+  O1 curve of T1: throughput mbps along loss, a dot for each, a curve for each cc algo
+  O2 panels of T1: loss along test id, a small picture for each run
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses

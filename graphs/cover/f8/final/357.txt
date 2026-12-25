@@ -1,0 +1,21 @@
+357-crystal-violet-arrhenius
+Shown first: plain, time
+
+The rows
+  title: Crystal violet fades about 4.9 times faster from 20.1 to 40.1 C
+  on it: Rate constant k’, 10^-3 per second, higher is faster | 20.1 C | 25.0 C | 30.2 C | 34.9 C | 40.1 C | 2.20 | 3.38 | 5.00 | 1.36 | 6.69 | 4.9 times 1.36
+  under: Five temperatures from 20.1 to 40.1 C, one run each.
+  press: Read from report.md, line 12.
+  spoken: Crystal violet fades about 4.9 times faster from 20.1 to 40.1 C. 1 rate constant, one line each.
+
+Offered: 
+  O1 curve of T1: every reading along time, a dot for each, 5 curves
+
+Asked: nothing
+
+Left out: nothing
+
+The first answer stands.
+
+Misses
+  run: no run: every step the file has was copied
