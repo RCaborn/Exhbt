@@ -37,8 +37,9 @@ for (const s of ["'".repeat(4000), '"'.repeat(4000), "1-".repeat(4000), `${"a".r
 for (const [k, g] of [["texts", fromRows(SMALL.s16!)!], ["buttons", fromRows(SMALL.s17!)!], ["guides", fromRows(SMALL.s18!)!]] as const) for (const w of [720, 340]) { const t = words(g, w), n = g.data!.rows, of = (t.split("How the data was read")[0]!.match(/\bof \d[\d,]*/g) ?? []).length; is(`${k} at ${w}: counts beside all ${n} or none`, of === 0 || of >= n, t); }
 
 /* ---------------- a foot with nothing in it, and an average's edge ---------------- */
-is("the foot is closed up when it is empty", /\.gx-foot:not\(:has\(/.test(GRAPH_CSS)); is("the edge under an average has the colour of the ground", /\.gx-mean-back\{[^}]*stroke:/.test(GRAPH_CSS.replace(/\s*([{}:;,])\s*/g, "$1")), "");
-let edges = 0; for (const [k, g] of Object.entries(deep())) for (const w of [720, 340]) { const l = [...layout(g, w).svg.matchAll(/<path class="([^"]*)" d="([^"]*)"/g)], back = l.flatMap((m, i) => (/gx-mean-back/.test(m[1]!) ? [i] : [])); edges += back.length; if (back.length) is(`${k} at ${w}: a tick lies on every edge`, back.every((i) => l.slice(i + 1).some((m) => m[2] === l[i]![2] && /\bgx-(?:mean|mid)(?![-\w])/.test(m[1]!))), back.map((i) => l[i]![2]!.slice(0, 40)).join(" | ")); }
+is("the foot is closed up when it is empty", /\.gx-foot:not\(:has\(/.test(GRAPH_CSS));
+/* An average runs behind its own dots, and what tells it from them is that it stands out past them at both ends. */
+let edges = 0; for (const [k, g] of Object.entries(deep())) for (const w of [720, 340]) { const l = [...layout(g, w).svg.matchAll(/<path class="([^"]*)" d="([^"]*)"/g)], tick = l.flatMap((m, i) => (/\bgx-(?:mean|mid)(?![-\w])/.test(m[1]!) ? [i] : [])), dot = l.findIndex((m) => /\bgx-m\b/.test(m[1]!)); edges += tick.length; if (tick.length && dot >= 0) is(`${k} at ${w}: every average lies behind the dots`, tick.every((i) => i < dot), `${tick.join(",")} against ${dot}`); }
 is("some averages were looked at", edges > 8, String(edges));
 
 /* ---------------- a short name for a column, said in full ---------------- */
