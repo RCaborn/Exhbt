@@ -21,13 +21,14 @@ export function bareTitle(title: string): string | null {
 const content = (s: string): string[] => wordsOf(s).filter((w) => !w.small && w.n === undefined && w.w.length > 3).map((w) => w.w.slice(0, 5));
 /** "0.9 months (95% CI -1.0 to 2.8)": a difference, its unit and the two ends of the range it could be. */
 const RANGE = /(?:\d(?:\s?(%)|\s([a-z]{1,12}))?\s*)?[([]\s*(?:the )?(?:9\d ?% )?(?:CI|confidence interval|interval)[:,=]?\s*(?:was |is |from |of )?\[?([-\u2212+]?\d[\d.]*)\s*(?:to|,|;|\u2013)\s*([-\u2212+]?\d[\d.]*)\]?\s*[)\]]/gi, num = (s: string): number => Number(s.replace("\u2212", "-"));
+const P_VALUE = /\bp(?:[ -]?values?)?\s*(?:[<>=\u2264\u2265]|was|of)\s*\.?\d/i;
 /** 0.186 is read as 0.19. Under a tenth the third place is what says on which side of the usual line it falls. */
 const said = (p: string): string => { const v = Number(p); return v >= 0.1 ? v.toFixed(2) : p.replace(/^\./, "0."); };
 /** What the write-up has for this very doubt: the p-value that settled nothing, or the range the gap could be with nothing inside it, from the sentence that shares most words with the title. Where several share as many, none is sure. */
 export function chanceOf(about: string, sentences: Sentence[]): { p?: string; range?: string; untested?: boolean } {
   const l = sentences.filter((s) => s.under !== "table"), mine = new Set(content(about)), near = (k: number, back: number) => new Set(content(l.slice(Math.max(0, k - back), k + 1).map((s) => s.text).join(" ")).filter((w) => mine.has(w))).size;
   const one = (hits: { v: string; n: number }[]): string | undefined => { const top = Math.max(0, ...hits.map((h) => h.n)), best = [...new Set(hits.filter((h) => h.n === top).map((h) => h.v))]; return top > 0 && best.length === 1 ? best[0] : undefined; };
-  const p = one(l.flatMap((s, k) => unsureP(s.text).map((v) => ({ v: said(v), n: near(k, 2) })))); if (p) return { p };
+  const /* As far back as the last sentence with a p-value of its own: that one's words are about that one. */ back = (k: number) => (k > 0 && !P_VALUE.test(l[k - 1]!.text) ? (k > 1 && !P_VALUE.test(l[k - 2]!.text) ? 2 : 1) : 0), p = one(l.flatMap((s, k) => unsureP(s.text).map((v) => ({ v: said(v), n: near(k, back(k)) })))); if (p) return { p };
   const range = one(l.flatMap((s, k) => [...s.text.matchAll(RANGE)].flatMap((m) => { const lo = num(m[3]!), hi = num(m[4]!), unit = (m[1] ?? m[2]) && !/^(?:on|in|of|and|more|less|fewer|higher|lower|points? higher)$/i.test(m[1] ?? m[2]!) ? m[1] ?? m[2] : ""; return lo < 0 && hi > 0 ? [{ v: `${m[3]!.replace(/^-/, "\u2212")} to ${m[4]!.replace(/^\+/, "")}${unit === "%" ? "%" : unit ? ` ${unit}` : ""}`, n: near(k, 0) }] : []; }))); if (range) return { range };
   return l.some((s) => UNTESTED.test(s.text)) ? { untested: true } : {};
 }

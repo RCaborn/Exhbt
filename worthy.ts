@@ -58,4 +58,4 @@ export function shareScale(p: Copied): string | undefined {
   const a = stems(m), has = (s: string) => { const w = stems(s); return w.length > 0 && w.some((x) => a.includes(x)); }; return m.split(" ").length <= 9 && m.length <= 60 && !/^(?:share|percentage|proportion|number|how many)\b/i.test(m) && has(part) && has(whole) && m.split(" ").length > part.split(" ").length + 1 ? `${cap(m)}, %` : undefined;
 }
 /** "Custody months, 0 to 36" over a scale that stops at 25: the limits people were given aren't the scale's. */
-export function noRange(name: string, most: number): string { const m = /^(.*[a-z)%]),?\s+\(?(?:from )?(\d+)\s*(?:to|-|\u2013)\s*(\d+)\)?$/i.exec(name); return m && Number(m[3]) > most * 1.25 && m[1]!.length > 3 ? m[1]!.replace(/[,\s]+$/, "") : name; }
+export function noRange(name: string, most: number): string { const m = /^(.*?[a-z)%]),?\s+\(?(?:from )?(\d+)\s*(?:to|-|\u2013)\s*(\d+)\)?$/i.exec(name); return m && Number(m[3]) > most * 1.25 && m[1]!.length > 3 ? m[1]!.replace(/[,\s]+$/, "") : name; }
