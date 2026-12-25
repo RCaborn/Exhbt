@@ -103,6 +103,7 @@ export async function readFile(f: InFile): Promise<ReadFile> {
   const out: ReadFile = { name: f.name, tables: [], text: "", prose: "", problems: [], grids: [] };
   try {
     const e = ext(f.name);
+    if (!f.bytes.length) throw new Refused("% is empty. Open it to check, then save it again and add that.");
     if (/^(?:xls[xm]?|docx|pptx)$/.test(e) && lockedOffice(f.bytes)) throw new Refused(LOCKED);
     if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "xlsm" && e !== "docx" && e !== "pdf" && e !== "pptx")
       throw new TooBig(f.name);
@@ -919,6 +920,16 @@ async function readDocx(f: InFile, out: ReadFile) {
 
 /* ---------------- PDF ---------------- */
 
+/** Whether there is a picture on any of the first pages. A page without a word on it is only a scan if there is. */
+async function pictured(
+  pdf: { numPages: number; getPage: (n: number) => Promise<{ getOperatorList: () => Promise<{ fnArray: ArrayLike<number> }> }> },
+  OPS: Record<string, number>,
+): Promise<boolean> {
+  const paints = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintImageXObjectRepeat]);
+  for (let p = 1; p <= Math.min(3, pdf.numPages); p++)
+    if (Array.from((await (await pdf.getPage(p)).getOperatorList()).fnArray).some((f) => paints.has(f))) return true;
+  return false;
+}
 /** Text and tables with unpdf, by where the words stand (pdf-tables.ts), and the points of each vector graph with the reader in pdf-drawn.ts. */
 async function readPdf(f: InFile, out: ReadFile) {
   const { getDocumentProxy, getResolvedPDFJS } = await import("unpdf");
@@ -935,6 +946,10 @@ async function readPdf(f: InFile, out: ReadFile) {
     out.grids!.push(t.grid);
   }
   if (out.text.replace(/\s/g, "").length < 40)
-    out.problems.push(`${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`);
+    out.problems.push(
+      out.text.trim() || (await pictured(pdf, OPS as Record<string, number>))
+        ? `${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`
+        : `We found no words or numbers in ${f.name}.`,
+    );
   await drawnIn(pdf, f.name, out);
 }

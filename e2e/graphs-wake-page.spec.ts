@@ -68,3 +68,36 @@ for (const [look, width] of [["exhbt2", 320], ["plate", 390], ["night2", 820], [
     }
     expect(wrong).toEqual([]);
   });
+
+test("a graph somebody has pressed stays inside the page when they zoom in, and prints whole", async ({ page, request }) => {
+  const r = await request.post("/dev/portfolio-parity", { data: { username: "wake-after", look: "exhbt2", plan: "max", person: { name: "Alex McNeil", headline: "Student" }, featured: null, jobLinks: [], exhbts: ["63", "82"].map((id) => ({ key: `k${id}`, slug: `k${id}`, doc: project(sectionOf(id)) })) } });
+  expect(r.ok(), await r.text()).toBe(true);
+  for (const id of ["63", "82"]) {
+    await page.emulateMedia({ media: "screen" });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/p/wake-after/k${id}`);
+    const plot = page.locator(".graph .gx-plot[data-main]");
+    // Straight to it, so it wakes in front of the reader and keeps the size it was sent at.
+    await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await expect(plot.locator(".gx-tip")).toBeAttached();
+    const b = (await plot.boundingBox())!;
+    for (const [x, y] of [[0.97, 0.5], [0.92, 0.35], [0.97, 0.7]] as const) {
+      await page.mouse.click(b.x + b.width * x, b.y + b.height * y);
+      if (await plot.locator(".gx-tip[data-on]").count()) break;
+    }
+    await expect(plot.locator(".gx-tip[data-on]"), `${id} answers at its right-hand side`).toBeVisible();
+
+    // On paper the page sets its columns side by side, so the graph has less room than on the screen, and no window has changed size to say so.
+    await page.emulateMedia({ media: "print" });
+    const paper = await plot.evaluate((p) => {
+      const room = p.parentElement!.getBoundingClientRect(), svg = [...p.querySelectorAll("svg.gx")].find((s) => s.getBoundingClientRect().width)!.getBoundingClientRect();
+      return { past: Math.round(svg.right - room.right), wide: Math.round(svg.width) };
+    });
+    expect(paper.past, `${id} on paper, ${paper.wide} px wide`).toBeLessThanOrEqual(1);
+    await page.emulateMedia({ media: "screen" });
+
+    await page.setViewportSize({ width: 640, height: 400 });
+    await expect.poll(() => plot.evaluate((p) => [...p.querySelectorAll("svg.gx")].find((s) => s.getBoundingClientRect().width)!.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${id} at twice the size`).toBeLessThanOrEqual(0);
+  }
+});

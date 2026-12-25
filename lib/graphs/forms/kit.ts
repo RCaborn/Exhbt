@@ -104,6 +104,9 @@ export const listCalled = (t: Table, heading: string | undefined): string =>
   )
     ? ""
     : cap(sayCol(t, heading));
+/** "Metres: 290". A yes or a no is written with its heading already, "Used again: yes", and isn't given it twice. */
+export const headedOnce = (heading: string, value: string): string =>
+  value.toLowerCase().startsWith(`${heading.toLowerCase()}:`) ? value : `${heading}: ${value}`;
 /** What each part is called: the column's heading in words. */
 export const namesOf = (t: Table, parts: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(parts).map(([p, n]) => [p, cap(sayCol(t, n))]));

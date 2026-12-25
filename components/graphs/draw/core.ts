@@ -4,7 +4,7 @@ import type { Fact, PlotData, Recipe } from "@/lib/graphs/recipe";
 import { PLOT_LIMITS } from "@/lib/graphs/limits";
 import { fronted, noteWhole, saidTwice } from "./kit";
 import { stepsOf } from "./order";
-import { asDrawn, marksOf, readLook, type Look, type Marks } from "./look";
+import { asDrawn, marksOf, ownWords, readLook, type Look, type Marks } from "./look";
 import { whiskerSaid, withSpread } from "./whisker";
 import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
 import {
@@ -478,7 +478,7 @@ function counted0(g: Checked, n: number, short: boolean | "least", always: boole
     return `${means} ${counted0({ ...g, recipe: { ...g.recipe, names } }, n, short, always, marks)}`.trim();
   }
   const own = formOf(g.recipe.form);
-  if (own) return asDrawn(own.count(new Graph(g.recipe, rowsOf(g)), !!short), marks);
+  if (own) return asDrawn(own.count(new Graph(g.recipe, rowsOf(g)), !!short), marks, ownWords(g.recipe));
   const r = g.recipe,
     /* A line from one number to another promises no reading, whatever its ends are. */ lined = r.small === "pair" || (r.small === "run" && !!r.by),
     m = middling(g, always && !lined),

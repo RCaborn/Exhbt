@@ -1,5 +1,6 @@
 import {
   answers,
+  headedOnce,
   beside,
   cap,
   dots,
@@ -615,7 +616,7 @@ export const net: Form = {
       row = (g.col("name")?.v ?? []).indexOf(k),
       more = ["e1", "e2"]
         .filter((c) => g.col(c))
-        .map((c) => `${g.name(c)}: ${word(g, c, row)}`)
+        .map((c) => headedOnce(g.name(c), word(g, c, row)))
         .filter((t) => !/: $/.test(t)),
       c = crossOf(q, k),
       sum = q.loads ? q.links.filter((l) => l.a === k || l.b === k).reduce((a, l) => a + l.n, 0) : 0;

@@ -25,11 +25,15 @@ const isCode = (r: Request) => /\/_next\/static\//.test(r.url());
 for (const [what, name, bytes, says] of [
   ["a PDF", "paints.pdf", () => at("pdf", "t-two-col.pdf"), null],
   ["a Word file", "paint.docx", () => at("files", "paint.docx"), /Days to fade/],
+  // Two tables, one of them under headings on two lines with cells joined, and words that say what neither of them holds.
+  ["a report with two tables in it", "reminders.docx", () => at("files", "reminders.docx"), /^Use this graph: /],
   ["a spreadsheet", "paint.xlsx", () => at("files", "paint.xlsx"), /Days to fade/],
   ["a CSV", "paint.csv", () => at("files", "paint.csv"), /Days to fade/],
   ["sixty pages of PDF", "sixty.pdf", () => at("files", "sixty.pdf"), /^Use this graph: Week 1, Week 2 and \d+ more$/],
   ["a scan", "scan.pdf", () => at("pdf", "scan.pdf"), "scan.pdf looks like a scan: it holds pictures of pages, so there are no numbers to read."],
   ["a locked file", "locked.pdf", () => at("small", "locked.pdf"), "locked.pdf is locked with a password. Save a copy without the password and add that."],
+  ["an empty file", "marks.xlsx", () => Buffer.alloc(0), "marks.xlsx is empty. Open it to check, then save it again and add that."],
+  ["a file cut short", "marks.xlsx", () => at("files", "paint.xlsx").subarray(0, 2000), "We couldn't read marks.xlsx."],
 ] as const)
   test(`${what} is read in the browser, and nothing is sent until a graph is chosen`, async ({ page }) => {
     await openDoc(page, freshName("graphread"), { ...emptyDoc(), title: "Which depth wins?", sections: [section()] });

@@ -2,6 +2,8 @@ import { test } from "@playwright/test";
 import { layout, rowsOf, type Checked } from "../components/graphs/draw";
 import { formOf } from "../lib/graphs/forms/all";
 import { Graph } from "../components/graphs/draw/scene";
+import { headedOnce } from "../lib/graphs/forms/kit";
+import { TABLES } from "./fixtures/graphs/cases/clock/tables";
 import { drawn, material } from "./fixtures/graphs/cases/forms-kit";
 import { CASES as EVENS } from "./fixtures/graphs/cases/made-evens";
 import { CASES as CONTROL } from "./fixtures/graphs/cases/made-control";
@@ -97,6 +99,54 @@ test("r13-v-seen", async () => {
     asDrawn("Each dot is 2 farms. Larger dots are more rain.", both) === "Each stroke or square is 2 farms. Larger strokes or squares are more rain.",
     asDrawn("Each dot is 2 farms. Larger dots are more rain.", both),
   );
+  // What a finger is told. A yes or a no is written with its heading already.
+  is(
+    "a heading isn't said twice",
+    headedOnce("Used again", "Used again: yes") === "Used again: yes" &&
+      headedOnce("Metres", "290") === "Metres: 290" &&
+      headedOnce("Used", "Used again: yes") === "Used: Used again: yes",
+  );
+  {
+    const { rows, report, title, rowIs, rowsAre } = TABLES.boxes!,
+      g = drawn("clock", await material("nests.csv", rows, report), { title, rowIs, rowsAre }),
+      told = g
+        ? Array.from({ length: 54 }, (_, k) =>
+            formOf("clock")!
+              .press(new Graph(g.recipe, rowsOf(g)), k)
+              .rows.map((r) => r.text)
+              .join(" | "),
+          )
+        : [];
+    is(
+      "a nest says once whether it was used again",
+      told.some((t) => /Used again: (?:yes|no)/i.test(t)) && !told.some((t) => /Used again: Used again/i.test(t)),
+      told[0] ?? "no graph",
+    );
+  }
+  {
+    const g = await make("evens", EVENS, "rain"),
+      t = g ? formOf("evens")!.count(new Graph(g.recipe, rowsOf(g)), true) : "";
+    is("a bigger dot says what it has more of", /^A bigger dot has more \w+/.test(t) && !/behind it/.test(t), t);
+  }
+  // The small ones behind an average are the theme's quiet ones, and those aren't what "large" is said of.
+  for (const [quiet, want] of [
+    ["disc", "Each large stroke or square averages 5 small ones."],
+    ["ring", "Each large stroke or square averages 5 small ones."],
+  ] as const) {
+    const l = readLook((n) => ({ "--g-soft-shape": "stroke", "--g-strong-shape": "square", "--g-quiet-shape": quiet })[n]),
+      t = asDrawn("Each large dot averages 5 small ones.", marksOf(["stroke", "square", quiet], l));
+    is(`large ones before small ${quiet}s are called what they are`, t === want, t);
+  }
+  {
+    const plate = readLook((n) => ({ "--g-quiet-shape": "ring" })[n]),
+      t = asDrawn("30 samples in order, each large dot the average of 5.", marksOf(["disc", "ring"], plate));
+    is("and a large dot before small rings is a dot", t === "30 samples in order, each large dot the average of 5.", t);
+  }
+  is(
+    "near miss: dots that are the file's own things stay dots",
+    asDrawn("40 quantum dots, one dot each.", both, "Quantum dots | size") === "40 quantum dots, one dot each.",
+  );
+  is("near miss: a dotted line isn't one of them", asDrawn("One dot a week.", both, "Dotted line | week") === "One stroke or square a week.");
   is(
     "near miss: a path's open dot is a dot in every theme",
     asDrawn("The track, from the open dot to the full one.", both) === "The track, from the open dot to the full one.",

@@ -6,7 +6,7 @@ import { isSided } from "./sided";
 import { leaner } from "./lean";
 import { formOf } from "@/lib/graphs/forms";
 import { CAUTION, doubtIn, once, saysChance } from "./doubt";
-import { asDrawn, type Marks } from "./look";
+import { asDrawn, ownWords, type Marks } from "./look";
 import { whiskerTold } from "./whisker";
 import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, own, READINGS, sentences, typeset } from "./text";
 
@@ -104,7 +104,7 @@ function page(
   const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : place ? `the ${place}` : "the write-up"}.`;
   const keeps = drawings.slice(0, widths.length).flatMap((d) => d.scene.keep),
     marks = drawings[widths.length - 1]?.scene.marked(),
-    spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map((t) => stop(formOf(r.form) ? asDrawn(t, marks) : t));
+    spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map((t) => stop(formOf(r.form) ? asDrawn(t, marks, ownWords(r)) : t));
   // Rows left out are said where they can be seen. Where the rows came from and how a column was worked out wait behind one press.
   const notes = (r.notes ?? [])
       .filter((t) => !/^The line leaves out/.test(t))
