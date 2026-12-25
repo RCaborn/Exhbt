@@ -9,7 +9,7 @@ import { tame } from "./text";
 /** How many are kept with a graph. A file with more than this left out says how many in its notes. */
 const MOST = 40;
 /**
- * The rows of the file that aren't on the picture and why, each with what it held: "99999", "two were jokes". The write-up's own reason goes first; then the
+ * The rows of the file that aren't on the picture and why, each with what it held: "4200", "the probe had come loose". The write-up's own reason goes first; then the
  * cells with words where a number goes. Nothing of it is drawn yet. It is kept so that a page can show what was left out and let a reader ask.
  */
 export function outOf(g: Checked, m: Material, b?: Behind): NonNullable<PlotData["out"]> {

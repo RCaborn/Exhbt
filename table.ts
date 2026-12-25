@@ -107,7 +107,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
 }
 
 const HEDGE = /^(?:about|around|approx(?:\.|imately)?|roughly|circa|ca?\.|nearly|almost|just (?:over|under)|maybe|probably|perhaps|i(?:'d)? (?:think|say|guess))\s*([£$€]?\s?\d[\d,]*(?:\.\d+)?\s?[a-z%°]{0,5})$|^([£$€]?\s?\d[\d,]*(?:\.\d+)?\s?[a-z%°]{0,5}?)\s?(?:-?ish|or so|approx\.?|ish\.?|roughly|\?)$/i;
-/** "about 600" and "150ish" among plain numbers, as the numbers they are. Null where there are none, where they are the most of the column, or where the write-up says such a cell was left out. */
+/** "about 40" and "25ish" among plain numbers, as the numbers they are. Null where there are none, where they are the most of the column, or where the write-up says such a cell was left out. */
 function hedged(cells: string[], said: Sentence[]): string[] | null {
   let n = 0, plain = 0; const out = cells.map((c) => { const m = HEDGE.exec(c); if (!m) { if (/^[£$€]?\d[\d,.]*\s?\S{0,5}$/.test(c)) plain++; return c; } n++; return (m[1] ?? m[2])!.trim(); }); if (!n || plain < n * 3 || plain < 3) return null;
   return cells.some((c, i) => c !== out[i] && said.some((s) => s.low.includes(c.toLowerCase()) && saysDropped(s.text))) ? null : out;
@@ -289,7 +289,7 @@ function byValue(t: Table, said: Sentence[]): Map<number, string> {
   }
   return out;
 }
-/** The same for a value that stands far outside the rest, where one row has it: "I took out one reading of 5,000", "two were jokes (99,999 and 1,000,000)". So far out, it needs no unit and no name. */
+/** The same for a value that stands far outside the rest, where one row has it: "I took out one reading of 5,000", "two were typing slips (88,000 and 4,200)". So far out, it needs no unit and no name. */
 function farOff(t: Table, said: Sentence[]): Map<number, { why: string; col: string }> {
   /* "86 items for £1,204" is one row: it goes by whichever is further off. */ const best = new Map<number, number>(), out = new Map<number, { why: string; col: string }>(), at = said.flatMap((s, i) => (s.under !== "table" && saysDropped(s.text) ? [i] : [])); if (!at.length) return out;
   const told = [...new Set(at.flatMap((i) => [i, ...[i + 1, i + 2].filter((k) => said[k] && said[k]!.under === said[i]!.under && saysWhy(said[k]!.text))]))].map((i) => said[i]!);

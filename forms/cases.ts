@@ -209,7 +209,7 @@ export const cases: Form = {
     return hot.length === 1 && /\b(?:most|highest|best|far more|largest)\b/i.test(t) && !/\bleast|lowest|fewest\b/i.test(t) && by[0]!.name !== hot[0] && by.at(-1)!.name !== hot[0] ? [{ rule: "M11", what: `the title says ${inside(hot[0]!)} had the most and ${inside(by[0]!.name)} did` }] : [];
   },
 };
-/** "49 newly right" and "31 no longer right"; "11 from no to yes" where the answer is a bare yes. */
+/** "14 newly right" and "3 no longer right"; "11 from no to yes" where the answer is a bare yes. */
 const plainYes = (g: Graph) => /^(?:y|yes|true|1)$/i.test(yesWord(g)), newly = (g: Graph) => (plainYes(g) ? "from no to yes" : `newly ${yesWord(g)}`), noLonger = (g: Graph) => (plainYes(g) ? "from yes to no" : `no longer ${yesWord(g)}`);
 const failures = (g: Graph) => { const b = set(g, "bad", "failed"); return /^fail/i.test(b) ? "failures" : b; };
 const short1 = (n: string) => n.replace(/\s*\(.*\)\s*$/, "");

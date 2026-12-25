@@ -28,7 +28,7 @@ function burst(g: Graph): { from: number; to: number; big: number; n: number[]; 
   const S = sidesOf(g), line = g.r.set?.line; if (typeof line !== "number" || S.length < 2) return null; const b0 = binOf(g, line), B = bins(g, S), N = S.map((q) => q.is.length);
   const best = [[b0, b0], [b0, b0 + 1], [b0 - 1, b0 - 1], [b0 - 2, b0 - 1]].map(([from, to]) => { const n = S.map((_, s) => B.reduce((a, q) => a + (q.b >= from! && q.b <= to! ? q.at[s]!.length : 0), 0)), all = (n[0]! + n[1]!) / (N[0]! + N[1]!), z = (n[1]! / N[1]! - n[0]! / N[0]!) / Math.sqrt(Math.max(1e-9, all * (1 - all) * (1 / N[0]! + 1 / N[1]!))); return { from: from!, to: to!, big: z > 0 ? 1 : 0, n, z: Math.abs(z) }; }).filter((q) => q.z >= 3).sort((a, b) => b.big - a.big || b.z - a.z)[0]; return best ?? null; // What the second group has more of comes before what it has less of.
 }
-/** "£35 to £40", "7", "10 to 15 min": a step in words. */
+/** "£10 to £15", "7", "10 to 15 min": a step in words. */
 const stepSaid = (g: Graph, b: number, to = b): string => { const lo = baseOf(g) + b * stepOf(g), hi = lo + (to - b + 1) * stepOf(g), dp = Math.max(stepDp(hi), stepDp(lo)), u = unitOf(g); return set(g, "whole", false) && stepOf(g) === 1 ? say(lo + 0.5, 0, u) : u && /^[£$€%°]/.test(u) ? `${say(lo, dp, u)} to ${say(hi, dp, u)}` : `${number(lo, dp)} to ${say(hi, dp, u)}`; };
 const stepDp = (v: number) => { for (let d = 0; d < 5; d++) if (Math.abs(v * 10 ** d - Math.round(v * 10 ** d)) < 1e-6) return d; return 5; };
 

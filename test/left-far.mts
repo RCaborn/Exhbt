@@ -1,4 +1,4 @@
-/** What a write-up says was left out, found in the file by its value; and "about 600" read as the number it is. */
+/** What a write-up says was left out, found in the file by its value; and "about 40" read as the number it is. */
 import { csv, file } from "./book";
 import { is, end } from "./ok";
 import { readAll } from "../read-all";
@@ -10,7 +10,7 @@ const put = (rows: (string | number)[][], at: number, v: string | number) => row
 const base = many(40, (i) => 20 + (i * 7) % 19);
 
 let t = await read(put(base, 9, 4000), "# Moths\n\nI took out one reading of 4,000 because the counter had stuck.\n"); is("one reading far off, by its value", t.left.length === 1 && t.left[0]!.row === 9, JSON.stringify(t.left)); is("and it is named by its value", t.notes.some((n) => n.includes("The 4,000 reading is left out")), t.notes.join("|"));
-t = await read(put(put(base, 4, 99999), 12, 88888), "# Pebbles\n\nFive cards could not be used. Three were blank and two were jokes (99,999 and 88,888).\n"); is("two in brackets, a sentence later", t.left.map((l) => l.row).join() === "4,12", JSON.stringify(t.left));
+t = await read(put(put(base, 4, 71000), 12, 88888), "# Pebbles\n\nFive cards could not be used. Three were blank and two were typing slips (71,000 and 88,888).\n"); is("two in brackets, a sentence later", t.left.map((l) => l.row).join() === "4,12", JSON.stringify(t.left));
 t = await read(put(base, 9, 4000), "# Moths\n\nThe largest count was 4,000, on the night of the storm.\n"); is("a large value nobody left out stays", !t.left.length, JSON.stringify(t.left));
 t = await read(put(base, 9, 4000), "# Moths\n\nI thought about leaving out the 4,000 but I kept it in.\n"); is("one that was kept in stays", !t.left.length, JSON.stringify(t.left));
 t = await read(base, "# Moths\n\nTwo nights could not be used because of rain. The mean was 27.\n"); is("an ordinary value isn't taken for one left out", !t.left.length, JSON.stringify(t.left));

@@ -77,7 +77,7 @@ function came(p: Copied, paper: Paper): Made | null {
         const L = p.limit?.on === "values" && !p.limit.loose ? p.limit : undefined; return put({ t, ...q, X, Y, names: one.map((x) => x.name), r, stat: s, dp: Math.max(...one.map((x) => x.cells[0]!.dp)), ...(L ? { line: { v: L.v, name: L.name, on: s === "span" ? "x" : "y" } } : {}) }, told(p, one.map((x) => x.name)), { ...(s !== "span" && p.measure ? { y: cap(p.measure) } : {}) }, paper.text); } } } }
   return null;
 }
-/** The copied numbers are a few steps of a run the file has whole: March and August of twelve months, for each of four periods. */
+/** The copied numbers are a few steps of a run the file has whole: January and July of twelve months, for each of four towns. */
 function steps(p: Copied, paper: Paper): Made | null {
   if (p.rows.length < 1 || p.across.length < 3 && p.rows.length < 3) return null;
   for (const q of [p, { ...p, across: p.rows.map((r) => ({ name: r.name })), rows: p.across.map((c, j) => ({ name: c.name, cells: p.rows.map((r) => r.cells[j] ?? null) })) }]) { const names = q.rows.map((r) => r.name), at = q.across.map((a) => a.name); if (names.length < 3 || names.length > MOST || at.length > 4 || at.some((x) => !x)) continue;
