@@ -67,7 +67,7 @@ function Body({ id }: { id: string }): ReactNode {
   const { rows, state } = useRows(section?.recipe), other = useRows(section?.other);
   const [why, setWhy] = useState(""), [told, setTold] = useState("");
   // The button goes once it is pressed, so the focus goes to what it says instead.
-  const done = useRef<HTMLParagraphElement>(null), toDone = useRef(false), waiting = !!section && !isSaid(section);
+  const done = useRef<HTMLParagraphElement>(null), says = useRef<HTMLDivElement>(null), toDone = useRef(false), waiting = !!section && !isSaid(section);
   useEffect(() => {
     if (toDone.current && !waiting) done.current?.focus({ preventScroll: true });
     toDone.current = false;
@@ -90,6 +90,11 @@ function Body({ id }: { id: string }): ReactNode {
 
   // The sums on the picture that its own rows don't bear out, for as long as they don't.
   const open = rows && !rowsFileOf(recipe) ? unsettled(recipe, rows) : "";
+  /** Why it can't be said to be right yet, brought into view: the button is at the foot of a long sheet and the reason stands above the rows. */
+  const notYet = (why: string) => {
+    setWhy(why);
+    requestAnimationFrame(() => says.current?.scrollIntoView({ block: "center" }));
+  };
   if (state !== "ready") return <p role="status">{state === "coming" ? "Fetching the graph's rows." : "The graph's rows couldn't be fetched. Close this and try again."}</p>;
   return (
     <div className="xe-graph" data-graph-of={id}>
@@ -105,7 +110,7 @@ function Body({ id }: { id: string }): ReactNode {
         waiting={waiting}
         list={standsOn(recipe, rows, section.ask?.quotes)}
       />
-      <div aria-live="polite">
+      <div ref={says} aria-live="polite">
         {why && <p className="text-error">{why}</p>}
         {told && <p data-told>{told}</p>}
         {open && <p data-unsettled>{open}</p>}
@@ -161,8 +166,8 @@ function Body({ id }: { id: string }): ReactNode {
             size="sm"
             onClick={() => {
               const copy = rows ? copiedRow(rows) : -1;
-              if (copy >= 0) return setWhy(`Row ${copy + 1} is still a copy of the row above it. Under Numbers, type its own numbers or remove it. Then you can say the graph is right.`);
-              if (open) return setWhy("The numbers in this graph don't agree with each other yet. Put them right under Numbers. Then you can say the graph is right.");
+              if (copy >= 0) return notYet(`Row ${copy + 1} is still a copy of the row above it. Under Numbers, type its own numbers or remove it. Then you can say the graph is right.`);
+              if (open) return notYet("The numbers in this graph don't agree with each other yet. Put them right under Numbers. Then you can say the graph is right.");
               setWhy("");
               toDone.current = true;
               store.patch(id, (x) => (x.kind === "graph" ? sayRight(x) : x), `say ${label} is right`);

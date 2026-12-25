@@ -99,6 +99,38 @@ for (const [id, kind, name, typed] of WALK)
     expect(errors).toEqual([]);
   });
 
+for (const [id, what, made, why, mended] of [
+  ["209", "a row that is still a copy of the one above it", null, /^Row \d+ is still a copy of the row above it\./, null],
+  ["226", "steps that don't come to the last total", ["Row 2, Budgeted profit", "204601"], /^The numbers in this graph don't agree with each other yet\./, "94000"],
+] as const)
+  test(`${what} can't be said to be right, and the reason is in view`, async ({ page }) => {
+    await openDoc(page, freshName(`unsaid${id}`), docOf(graphOf(id)));
+    await page.getByRole("button", { name: "Check this graph: Graph 1", exact: true }).click();
+    const s = sheet(page), grid = s.locator(".xe-graph-grid"), right = s.getByRole("button", { name: "Looks right" });
+    await s.locator("summary", { hasText: /^Numbers$/ }).click();
+    const cell = made && grid.getByRole("textbox", { name: made[0], exact: true });
+    if (cell) {
+      await expect(cell).toHaveValue(mended);
+      await cell.fill(made[1]);
+      await cell.blur();
+      await expect(s.locator("[data-unsettled]")).toContainText("Which line needs putting right?");
+    } else {
+      await s.getByRole("button", { name: "Add a row" }).click();
+      await expect(s.locator("[data-told]")).toContainText("Type its own numbers, or remove it.");
+    }
+    // From the foot of the sheet, where the button is.
+    await s.locator("summary", { hasText: "Protect the real numbers" }).scrollIntoViewIfNeeded();
+    await right.click();
+    await expect(s.getByText(why)).toBeInViewport({ ratio: 1 });
+    expect(isSaid(await now(page))).toBe(false);
+    if (cell) {
+      await cell.fill(mended);
+      await cell.blur();
+    } else await grid.getByRole("button", { name: /^Remove row/ }).last().click();
+    await right.click();
+    await expect.poll(async () => isSaid(await now(page))).toBe(true);
+  });
+
 test("a reader presses a graph of each kind once its code has come, and a kind the page hasn't got is never fetched", async ({ page, request }) => {
   test.setTimeout(240_000);
   const ids = WALK.map(([id]) => id);

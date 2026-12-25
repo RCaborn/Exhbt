@@ -53,7 +53,7 @@ export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe:
               {says[i] && (
                 <tr>
                   <td colSpan={cols.length + 1} className="pb-2 text-sm">
-                    {`Row ${i + 1}: ${says[i]}`}
+                    <span className="sticky left-0 block w-max max-w-[min(26rem,80vw)]">{`Row ${i + 1}: ${says[i]}`}</span>
                   </td>
                 </tr>
               )}
