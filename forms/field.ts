@@ -148,13 +148,17 @@ function facts(g: Graph): Vouched[] {
   for (const [e, L] of [["y", a], ["x", b]] as const) if (L.length <= 40) for (const q of L) { const at = `${atSaid(g, e, q.at)} ${stepSaid(g, e, q.at)}`; out.push({ key: `mean:${e}:${q.at}`, value: q.mean, dp, unit: u, says: `average ${n} ${at}` }, { key: `max:${e}:${q.at}`, value: q.hi, dp, unit: u, says: `highest at most up to reached ${n} ${at}` }, { key: `min:${e}:${q.at}`, value: q.lo, dp, unit: u, says: `lowest at least down to ${n} ${at}` }); }
   if (l.on.length <= 130) for (const i of l.on) out.push({ key: `at:${g.val("x")[i]}:${g.val("y")[i]}`, value: v[i]!, dp, unit: u, says: `${n} ${pos(i)}` }); out.push({ key: "n", value: l.on.length, dp: 0, unit: ones(g), says: `${ones(g)} places points in all` });
   for (const e of ["x", "y"] as const) if (place(g) && l.grid && g.col(e)?.unit) out.push({ key: `size:${e}`, value: l.ends[e][1] - l.ends[e][0], dp: dpe(e), unit: g.col(e)?.unit, says: `wide long deep across ${WHERE(g)}` });
-  return out.filter((f, i) => Number.isFinite(f.value) && out.findIndex((q) => q.key === f.key) === i);
+  // "Past 4.75 m from the glass" is where the line is crossed, so it moves with the readings: a comma keeps it from being read as the bare name of a row.
+  const turns = [...new Set(out.filter((f) => /^(cross|reach|edge|clear|safe|start|none|all):/.test(f.key) && Number.isFinite(f.value)).map((f) => say(f.value, f.dp ?? 0, f.unit)))], bare = (t: string) => turns.reduce((q, w) => ` ${q} `.split(` ${w} `).join(` ${w}, `).trim(), t);
+  // "Under 2% past 4.75 m": the title's 2% is the line, whichever row happens to have a reading of 2%, so the line answers to every word a row does.
+  const near = [...new Set(out.filter((f) => /^(mean|max|min|at|band)\b/.test(f.key)).flatMap((f) => f.says.split(" ")).filter((w) => !/\d/.test(w)))].join(" ");
+  return out.filter((f, i) => Number.isFinite(f.value) && out.findIndex((q) => q.key === f.key) === i).map((f) => ({ ...f, says: bare(f.key === "limit" ? `${f.says} ${near}` : f.says) }));
 }
 
 /* ---------------- drawing ---------------- */
 
 type Px = { x: Scale; y: Scale; l: number; t: number; r: number; b: number; pitch: number };
-const mainKey = (g: Graph): string | undefined => g.r.facts.find((f) => f.key && f.key !== "limit" && g.r.title.includes(`{${f.id}}`))?.key;
+const mainKey = (g: Graph): string | undefined => g.r.facts.find((f) => f.key && f.key !== "limit" && /* "2%" in a title is the line, also where one row averages 2% */ !(limit(g) !== null && /^(mean|max|min|at|band)\b/.test(f.key) && f.text === shown(g, limit(g)!)) && g.r.title.includes(`{${f.id}}`))?.key;
 const sizesOf = (p: number, few: boolean): number[] => [0.09, 0.16, 0.25, 0.35, 0.46].map((k) => Math.max(few ? 1.6 : 0.35, Math.min(k * p, [2.2, 4, 6.4, 9.2, 12.5][Math.round(k * 10 - 1 > 3 ? 4 : k < 0.12 ? 0 : k < 0.2 ? 1 : k < 0.3 ? 2 : k < 0.4 ? 3 : 4)]!)));
 function pxOf(s: Scene, g: Graph, box: { l: number; r: number; t: number; h: number }): Px {
   const l = layOf(g), [x0, x1] = l.ends.x, [y0, y1] = l.ends.y, w = box.r - box.l; let W = w, H = box.h; if (place(g)) { const k = Math.min(w / (x1 - x0), box.h / (y1 - y0)); W = k * (x1 - x0); H = k * (y1 - y0); } const L = box.l, t = box.t, b = t + H, r = L + W, x = scale(x0, x1, L, r, l.log.x), y = set(g, "down", false) ? scale(y0, y1, t, b, l.log.y) : scale(y0, y1, b, t, l.log.y);
