@@ -43,8 +43,8 @@ const net = async (head: string) => {
 };
 for (const [head, want, never] of [
   ["Team of", /Team\b/, /\bofs\b|\bteam of\b/i],
-  // Over a column of places "Works in" is right as it is, so long as nobody makes a plural of it.
-  ["Works in", /Works in|Group/, /\bins\b|\bworkses\b/i],
+  // "Works in" names no group of anything, so the picture is of the people alone and nobody makes a plural of it.
+  ["Works in", /Person/, /\bins\b|\bworkses\b/i],
   ["Team", /Team\b/, /\bteamss\b/i],
 ] as const) {
   const g = await net(head),
