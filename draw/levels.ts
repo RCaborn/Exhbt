@@ -54,7 +54,7 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
       const sum = sumOf(q), /* Over a short stretch it may be a size smaller, as the numbers along the scale are. */ full = sum.length ? [s.tag, tickSize(s)].flatMap((size) => wide1.map((m) => [...base(m), ...sum.map((l) => ({ ...l, size })), ...s.apart(more(m))])) : [], tryAt = (forms: Line[][], far1 = REACH) => q.boxes.slice(0, -1).some((box) => {
         const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1);
         if (far1 === REACH && forms.some((lines) => s.along(layer, lines, own, box, { gap: 5, clean: true }))) return true;
-        const spots = own.filter((_, i) => roomy || i % 2 === 0).map((p) => ({ p, b: s.room.place(forms.map((l) => s.size(l)), { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: far1, line: true, clean: true, strict: far1 === REACH || "guides" }) })).filter((k) => k.b && (far1 === REACH || Math.abs(k.b.from[0] - k.p[0]) < 3 && !s.room.met(...k.b.from, ...k.b.end)));
+        const spots = own.filter((_, i) => roomy || i % 2 === 0).map((p) => ({ p, b: s.room.place(forms.map((l) => s.size(l)), { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: far1, line: true, clean: true, strict: far1 === REACH || "guides" }) })).filter((k) => k.b && (far1 === REACH || (k.b.long < REACH || Math.abs(k.b.from[0] - k.p[0]) < 3) && !s.room.met(...k.b.from, ...k.b.end)));
         if (!spots.length) return false;
         // The hairline is short, upright where it can be, and passes between the marks where it can.
         const far = (k: (typeof spots)[number]) => k.b!.long + 1.5 * Math.abs(k.b!.from[0] - k.p[0]) + 24 * s.room.met(...k.b!.from, ...k.b!.end), best = spots.reduce((a, b) => (far(b) < far(a) ? b : a)).p;
@@ -66,7 +66,10 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
       const line1 = !q.place ? "The thick line" : q.place.startsWith("a") || q.place.startsWith("i") ? `The thick line ${q.place}` : `The ${q.place.replace(" from", " thick line from")}`, say = q.own ? `${q.own}${q.place ? ` (${q.place})` : ""}: ${num.text}` : `${line1} is ${num.text}`, note1 = said1 && fronted(q.own, said1);
       // Its number with its name, or its number alone, still stands on the line: sooner that than a long line across everything else.
       const at = (l: Line[]) => q.boxes.some((box) => !!s.along(layer, l, q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1), box, { clean: true })) || q.pts.some((p, i) => !(i % 2) && !!s.callout(layer, [l], { x: p[0], y: p[1], r: 2 }, all, { near: 8, far: REACH, only: true, strict: true }));
-      if (said1 && least.some(at)) s.below.push(note1); else { at([num]); s.below.push(said1 ? `${say}. ${cap(said1)}` : say); }
+      if (said1 && least.some(at)) s.below.push(note1); else {
+        // Among many marks a pointer that passes one is sooner drawn than a number the title gives is left off.
+        const stands = at([num]) || !!s.callout(layer, [[num]], { x: q.pts[Math.floor(q.pts.length / 2)]![0], y: q.pts[0]![1], r: 2 }, all, { near: 8, far: FAR, only: true, strict: "guides" });
+        if (!stands || q.own || said1) s.below.push(said1 ? `${say}. ${cap(said1)}` : say); }
     }
   };
   const kinds = new Set(facts.map((f) => f.kind));
