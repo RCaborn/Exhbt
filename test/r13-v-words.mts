@@ -8,7 +8,7 @@ import { recounted } from "../recount";
 import { plainName } from "../num";
 import { settle, smallOnes, byCode } from "../index";
 import { readAll } from "../read-all";
-import { file } from "./book";
+import { book, file } from "./book";
 import { end, is } from "./ok";
 
 const sheet = (g: Checked | null) => (g ? formOf(g.recipe.form)!.table(new Graph(g.recipe, rowsOf(g))) : { heads: [], rows: [] }),
@@ -51,6 +51,20 @@ for (const [h, want] of [
   is("a report of two tables that says no finding is asked for one", byCode(m).graph === null && !byCode(m).options, JSON.stringify(byCode(m).questions));
   const g = smallOnes(m, true);
   is("and its tables can be drawn for whoever chose it", ["Sent", "Pence each"].every((n) => g.some((q) => q.recipe.names[q.recipe.y[0]!] === n)), JSON.stringify(g.map((q) => q.recipe.title)));
+}
+
+// Two groups of headings with the same names under each: without the top row nobody can tell them apart.
+{
+  const rows = (title: boolean) => [...(title ? [["Library footfall, autumn term"], []] : []), ["", "Weekday", null, "Weekend", null], ["Site", "Before 5pm", "After 5pm", "Before 5pm", "After 5pm"], ["Main", 812, 301, 410, 95], ["Law", 330, 287, 120, 88], ["Music", 140, 61, 33, 12]],
+    at = (n: number) => [`B${n}:C${n}`, `D${n}:E${n}`],
+    heads = async (r: (string | number | null)[][], merged: string[]) => settle(await readAll([await book("footfall.xlsx", [{ name: "Counts", rows: r, merged }])])).tables[0]!.cols.map((c) => c.name).join("; "),
+    want = "Site; Weekday / Before 5pm; Weekday / After 5pm; Weekend / Before 5pm; Weekend / After 5pm";
+  const a = await heads(rows(true), ["A1:E1", ...at(3)]), b = await heads(rows(false), at(1));
+  is("headings that come twice keep the ones over them, under a sheet's title", a === want, a);
+  is("and with no title", b === want, b);
+  // A line over a table that tells nothing apart is still a note.
+  const c = await heads([["Library footfall, autumn term"], [], ["", "Counted by Jo", null, "Week 6", null], ["Site", "Mon", "Tue", "Wed", "Thu"], ["Main", 812, 301, 410, 95], ["Law", 330, 287, 120, 88], ["Music", 140, 61, 33, 12]], ["A1:E1", ...at(3)]);
+  is("near miss: a note over headings that are each their own", c === "Site; Mon; Tue; Wed; Thu", c);
 }
 
 // Who works with whom, with a column that says which team each is in.
