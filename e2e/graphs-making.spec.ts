@@ -185,6 +185,37 @@ test("the picture that is looked at is the finished graph, in our typefaces, on 
   expect(seen.ours, "it is in ours").toBeLessThan(seen.plain / 5);
 });
 
+test("a plan that asks for people by their email addresses: nothing it draws is sent, shown or kept", async ({ page }) => {
+  await logIn(page, true);
+  const people = ["jo.bell", "sam.lee", "ade.cole", "kit.rowe", "mia.hart"].map((n) => `${n}@student.ac.uk`), sent: string[] = [];
+  page.on("request", (r) => void (/\/graph(?:\/plan)?$/.test(r.url()) && sent.push(r.postData() ?? "")));
+  const base = ROAD_PLANS["gym-members-staying"]!, title = "The best score was 80 words a minute";
+  // Haiku sees a column of that name with nothing in it, and may ask for it all the same.
+  await page.route(/\/graph\/plan$/, async (route) => {
+    const asked = route.request().postDataJSON() as { step?: string }, res = await route.fetch();
+    if (asked.step !== "plan" && asked.step !== "again") return route.fulfill({ response: res });
+    await route.fulfill({ status: 200, json: { answer: { ...base, finding: title, title, measure: "Words a minute", also: [], file: { ...base.file, y: ["Score"], x: "Student email", how: "" } } } });
+  });
+  const { id, asked } = await draftOne(page, "", [
+    { name: "report.txt", mimeType: "text/plain", buffer: Buffer.from("I scored five people on a typing test at my sixth form and wrote up what I saw. The best score was 80 words a minute. I timed each person for one minute on the same passage and counted the words they got right. I ran it twice to check.") },
+    { name: "scores.csv", mimeType: "text/csv", buffer: Buffer.from(["Student email,Score", ...people.map((p, i) => `${p},${[41, 72, 55, 63, 80][i]}`)].join("\n")) },
+  ]);
+  await expect.poll(() => asked, { timeout: 60_000 }).toEqual(["plan", "again", "question"]);
+  await expect(line(page)).toHaveCount(0, { timeout: 30_000 });
+  expect(sent.join(" ")).not.toMatch(/@|jo\.bell|mia\.hart/);
+  expect(JSON.stringify(await storedDoc(page, id))).not.toMatch(/jo\.bell|mia\.hart/);
+  await expect(page.locator("body")).not.toContainText("mia.hart");
+});
+
+test("a connection lost once while the graph is being kept doesn't lose the graph", async ({ page }) => {
+  await logIn(page, true);
+  let lost = 0;
+  await page.route(/\/graph$/, (route) => (lost++ ? route.continue() : route.abort("connectionreset")));
+  const { asked } = await draftOne(page);
+  await expect(line(page)).toContainText(/Your graph is (ready|in)\./, { timeout: 60_000 });
+  expect(asked).toEqual(["plan", "eye", "keep", "keep"]);
+});
+
 test("nothing to draw: the drafted chart stays and the line goes, with one question kept for the sheet", async ({ page }) => {
   await logIn(page, true);
   const { id, asked } = await draftOne(page, "stand-in: graph none");
@@ -276,6 +307,10 @@ test("the address: theirs, drafted, ours to send, and each step once", async ({ 
     expect(await ask(id, { ...eye, step }), step).toMatchObject({ status: 200, said: { answer: { best: "A" } } });
     expect(await ask(id, { ...eye, step }), step).toMatchObject({ status: 409, said: { why: "used" } });
   }
+
+  // What is kept for a page that was left goes when the browser says so, and only its owner can say it.
+  expect((await page.request.delete(plan(id))).status()).toBe(204);
+  expect((await page.request.delete(plan(NO_ONES_ID))).status()).toBe(404);
 
   const other = await drafted();
   const [a, b] = await Promise.all([ask(other, { step: "plan", paper: PAPER }), ask(other, { step: "plan", paper: PAPER })]);

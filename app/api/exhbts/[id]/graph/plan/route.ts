@@ -24,7 +24,8 @@ import { getStore } from "@/lib/store";
  * it is kept (../route.ts).
  *
  * `hold`: the page may be left while Haiku answers, as the start is. The answer is then kept with the project, and asking again
- * for a step that is spent gives it back.
+ * for a step that is spent gives it back. The browser says when it has the graph, or knows that there is none (DELETE). Until then
+ * the answers stay, so a page that is left while the graph is being kept costs nothing the second time.
  */
 
 /** Characters of the body: the longest paper there is, an answer and room for the escapes. A look has its pictures too. */
@@ -132,9 +133,16 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const place = await takeGraphPlace(me.userId, me.id, "question");
   if (typeof place === "string") return fail(place);
   try {
-    await dropGraphAnswers(me.userId, me.id);
     return NextResponse.json({ kept: await keepGraphQuestion(me.userId, me.id, body.data.question) });
   } finally {
     await leaveGraphPlace(me.userId, place);
   }
+}
+
+/** The browser has the graph, or there is none to be had: the answers that were kept for it go. */
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const me = await owner(params);
+  if (me instanceof NextResponse) return me;
+  await dropGraphAnswers(me.userId, me.id);
+  return new NextResponse(null, { status: 204 });
 }

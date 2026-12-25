@@ -1,6 +1,6 @@
 import "server-only";
 import { tooManyFailures } from "./ai-failures";
-import { loadGraphAnswers, saveGraphAnswers } from "./draft-tools";
+import { dropOldGraphAnswers, loadGraphAnswers, saveGraphAnswers } from "./draft-tools";
 import { GRAPH_CALL_MS, type GraphRefusal, type GraphStep } from "./graph-wire";
 import { getStore } from "./store";
 
@@ -74,12 +74,14 @@ export async function logGraphCall(userId: string | null, step: GraphStep, { mod
 
 /**
  * Keeps an answer with the project for a page that was left while it was on its way, as the start is (components/start/Start.tsx).
- * One private file, for the newest draft alone. It goes with the project, or as soon as there is a graph or none to be had (dropGraphAnswers).
+ * One private file, for the newest draft alone. It goes with the project, once the browser has its graph or knows there is none, and as the person logs out (dropGraphAnswers); or after seven days.
  */
 export async function holdAnswer(userId: string, exhbtId: string, step: GraphStep, answer: unknown): Promise<void> {
   try {
     const draft = await draftOf(userId, exhbtId), had = await loadGraphAnswers(userId, exhbtId);
-    if (draft) await saveGraphAnswers(userId, exhbtId, { draft, answers: { ...(had?.draft === draft ? had.answers : {}), [step]: answer } });
+    const same = had?.draft === draft ? had : null;
+    if (draft) await saveGraphAnswers(userId, exhbtId, { draft, at: same?.at ?? Date.now(), answers: { ...same?.answers, [step]: answer } });
+    if (step === "plan") await dropOldGraphAnswers(userId);
   } catch (e) {
     console.error("graph answer not held", step, (e as Error).message);
   }

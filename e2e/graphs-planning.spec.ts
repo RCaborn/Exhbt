@@ -400,6 +400,32 @@ for (const which of STORES) test.describe(`Who may ask, ${which} store`, () => {
     expect(await places.heldAnswer(user, id, "plan")).toBeNull();
   });
 
+  test("answers kept for a page that was left go after seven days, and all of them when the person logs out", async () => {
+    const user = `dev-old-${which}@example.com`, [old, fresh] = [await store.createExhbt(user, emptyDoc()), await store.createExhbt(user, emptyDoc())];
+    const held = async () => (await store.listFiles(user)).filter((f) => f.path.endsWith("graph-answers.json")).length;
+    await draft(user, old);
+    await places.holdAnswer(user, old, "plan", { kind: "dots" });
+    const kept = (await tools.loadGraphAnswers(user, old))!, day = 24 * 60 * 60 * 1000;
+    expect(Math.abs(kept.at - Date.now())).toBeLessThan(60_000);
+    // A second answer doesn't make the first one newer.
+    await tools.saveGraphAnswers(user, old, { ...kept, at: Date.now() - 6 * day });
+    await places.holdAnswer(user, old, "eye", { best: "A" });
+    expect((await tools.loadGraphAnswers(user, old))!.at).toBeLessThan(Date.now() - 5 * day);
+    expect(await places.heldAnswer(user, old, "plan")).toEqual({ answer: { kind: "dots" } });
+    await tools.saveGraphAnswers(user, old, { ...kept, at: Date.now() - 7 * day });
+    expect(await places.heldAnswer(user, old, "plan")).toBeNull();
+    expect(await held(), "looked for once, and gone").toBe(0);
+    // Nobody looks at this one again, and the next graph takes it out.
+    await tools.saveGraphAnswers(user, old, { ...kept, at: Date.now() - 8 * day });
+    await draft(user, fresh);
+    await places.holdAnswer(user, fresh, "plan", { kind: "dots" });
+    expect(await held()).toBe(1);
+    expect(await places.heldAnswer(user, fresh, "plan")).toEqual({ answer: { kind: "dots" } });
+    await tools.saveGraphAnswers(user, old, kept);
+    await tools.dropGraphAnswers(user);
+    expect(await held()).toBe(0);
+  });
+
   test("what a draft has spent stays spent after the site clears its two-day-old hashes", async () => {
     const [user, id] = newIds();
     await draft(user, id);

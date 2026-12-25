@@ -9,7 +9,7 @@ import type { GraphBench } from "./graph-maker/open";
 import type { Asked } from "./graph-maker/road";
 import type { ToKeep } from "./graph-maker/steps";
 import { FOUND_QUESTION, NEW_GRAPH } from "./graph-question";
-import { dropWaiting, graphWaits, keepWaiting, readWaiting } from "./graph-waiting";
+import { dropWaiting, graphWaits, keepWaiting, readWaiting, type WaitingGraph } from "./graph-waiting";
 import type { GraphAnswered, GraphAsked, GraphRefusal } from "./graph-wire";
 import type { InFile } from "./graphs/read";
 
@@ -78,8 +78,9 @@ export function huntForGraph(items: IntakeItem[], notes: string, how: How = {}):
       tell(exhbtId, { state: "making" });
       if (how.waits) {
         void alone(async () => {
-          await keepWaiting({ exhbtId, at: Date.now(), files: await files });
-          await finish(exhbtId, maker, how);
+          const begun = { exhbtId, at: Date.now(), files: await files };
+          await keepWaiting(begun);
+          await finish(exhbtId, maker, how, begun);
         });
       } else queue = queue.then(() => finish(exhbtId, maker, how));
     },
@@ -97,7 +98,7 @@ async function goOn(): Promise<void> {
   await alone(async () => {
     // Another tab may have finished it, or somebody may have logged out, while this one waited its turn.
     const w = await readWaiting();
-    if (w && "files" in w) return finish(w.exhbtId, makerOf(Promise.resolve(w.files)), { waits: true });
+    if (w && "files" in w) return finish(w.exhbtId, makerOf(Promise.resolve(w.files)), { waits: true }, w);
     tell(first.exhbtId, w ? { state: "ready", section: w.section } : null);
   });
 }
@@ -115,22 +116,39 @@ function makerOf(files: Promise<InFile[]>): Maker {
   return { bench, paper, close: () => void bench.then((b) => b.close()).catch(() => undefined) };
 }
 
-/** Makes the graph and says what came of it. */
-async function finish(exhbtId: string, { bench, paper, close }: Maker, how: How): Promise<void> {
-  let came: GraphNews | null = null;
+/** The connection went and didn't come back while a graph was being made. What was paid for is still with the server, so the next page may finish it. */
+class Lost extends Error {}
+/** A graph that loses the connection on this many pages is let go. */
+const PAGES = 5;
+
+/** Makes the graph and says what came of it. `begun`: what waits for the next page meanwhile. */
+async function finish(exhbtId: string, { bench, paper, close }: Maker, how: How, begun?: WaitingGraph): Promise<void> {
+  let came: GraphNews | null = null, lost = false;
   try {
     came = await make(exhbtId, await bench, await paper, how);
   } catch (e) {
     console.error("no graph was made", (e as Error)?.message);
+    lost = e instanceof Lost;
     if (how.waits) await toLeave();
   } finally {
     close();
   }
   // Cut short on the way out: the next page takes it up from here.
   if (how.waits && leaving) return;
-  // Somebody who logged out meanwhile has taken it out, and nothing of theirs goes back in.
-  if (how.waits && graphWaits()) await (came?.state === "ready" ? keepWaiting({ exhbtId, at: Date.now(), section: came.section }) : dropWaiting());
+  if (begun) await settled(begun, came, lost);
   tell(exhbtId, came);
+}
+
+/** Leaves the graph in the browser in place of the files, and only then lets the server's answers go: whichever page comes next has the one or the other. */
+async function settled(begun: WaitingGraph, came: GraphNews | null, lost: boolean): Promise<void> {
+  const { exhbtId, at, tries = 0 } = begun;
+  // Somebody who logged out meanwhile has taken it out, and nothing of theirs goes back in.
+  if (graphWaits()) {
+    if (lost && tries + 1 < PAGES) return void (await keepWaiting({ ...begun, tries: tries + 1 }));
+    if (came?.state !== "ready") await dropWaiting();
+    else if (!(await keepWaiting({ exhbtId, at, section: came.section }))) return;
+  }
+  void fetch(`/api/exhbts/${exhbtId}/graph/plan`, { method: "DELETE", keepalive: true }).catch(() => undefined);
 }
 
 /** The files as the engine reads them. A scan or a photo goes as the words the AI reader gave, a name without what tidyName takes out. */
@@ -160,20 +178,32 @@ async function make(exhbtId: string, bench: GraphBench, paper: string | null, { 
     choose: bench.choose,
   });
   if (came === "stopped") return null;
-  return came === "none" ? none(exhbtId) : keep(exhbtId, came.graph);
+  return came === "none" ? none(exhbtId) : keep(exhbtId, came.graph, waits);
 }
 
 /** Has the server check it and keep it: as it is, then without the sentences said to bear a number out, then the other of the pair by itself. */
-async function keep(exhbtId: string, graph: ToKeep): Promise<GraphNews | null> {
+async function keep(exhbtId: string, graph: ToKeep, waits: boolean): Promise<GraphNews | null> {
   const { other, otherRows, ask: asks } = graph, unquoted = { ...asks, quotes: undefined };
   for (const body of [{ ...graph }, { ...graph, ask: unquoted }, ...(other ? [{ recipe: other, rows: otherRows, ask: unquoted }] : [])]) {
-    const res = await fetch(`/api/exhbts/${exhbtId}/graph`, { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ sectionId: NEW_GRAPH, ...body }) });
+    const res = await sent(() => fetch(`/api/exhbts/${exhbtId}/graph`, { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ sectionId: NEW_GRAPH, ...body }), signal: AbortSignal.timeout(NO_ANSWER_MS) }), waits);
     const data = (await res.json().catch(() => ({}))) as { section?: SectionOf<"graph">; error?: string };
     if (res.ok && data.section) return { state: "ready", section: data.section };
     console.error("the graph wasn't kept", res.status, data.error);
     if (res.status !== 422) return null;
   }
   return none(exhbtId);
+}
+
+/** Sends a request that may be sent again: a graph has been paid for by the time it is kept, and one lost connection mustn't lose it. */
+async function sent(send: () => Promise<Response>, waits: boolean): Promise<Response> {
+  for (let lost = 0; ; ) {
+    const res = await send().catch(() => null);
+    if (res && res.status < 500) return res;
+    await toLeave();
+    if (waits && leaving) return new Promise(() => undefined);
+    if (++lost > 2) throw new Lost("the graph couldn't be sent");
+    await new Promise((r) => setTimeout(r, lost * 2_000));
+  }
 }
 
 const JSON_TYPE = { "content-type": "application/json" };
@@ -216,7 +246,7 @@ async function ask(exhbtId: string, body: GraphAsked, hold: boolean): Promise<As
       await toLeave();
       if (leaving) return new Promise(() => undefined);
       // Still here, so the connection was lost. The server keeps the answer, and asking again gives it.
-      if (++lost > 2) return { refused: "ai" };
+      if (++lost > 2) throw new Lost("the answer never came");
     }
     await new Promise((r) => setTimeout(r, RUNNING.ms));
   }

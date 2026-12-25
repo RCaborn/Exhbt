@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { clearGraph } from "@/lib/start/keep";
 import { firstName } from "@/lib/start/state";
 import { Panel } from "./Panel";
 import type { ScreenProps } from "./stage";
@@ -35,7 +36,7 @@ export function Pause({ stage }: ScreenProps) {
       go="Keep them"
       onNext={() => stage.leave(home)}
       ways={[
-        { label: "Clear them", onClick: () => stage.leave(home, false) },
+        { label: "Clear them", onClick: () => void clearGraph().then(() => stage.leave(home, false)) },
         { label: "Carry on", onClick: stage.back },
       ]}
     >
