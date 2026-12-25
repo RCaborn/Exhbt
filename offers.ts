@@ -5,6 +5,7 @@ import type { Material } from "./read-all";
 import type { Table } from "./table";
 import { tame } from "./text";
 import { runningOf, viewsOf } from "./worked";
+import { instead, recastOffers, withRecasts } from "./recast";
 
 /**
  * What the forms of forms/ could draw out of the tables, listed for the model under the material: "O1 waits.csv: who was left, week by week". It answers with
@@ -17,21 +18,23 @@ const from = (t: Table): string => `${tame(t.from.file).slice(0, 80)}${t.from.pa
 /** The same two measures as a path that comes back or settles are one picture, and `orbit` draws it: a curve through them isn't offered beside it. */
 const twice = (o: Offer, had: readonly Offer[]): boolean => o.form === "curve" && had.some((q) => q.form === "orbit" && q.table === o.table && [q.parts.x, q.parts.y].sort().join("\n") === [o.parts.x, o.parts.y].sort().join("\n"));
 export function offersOf(m: Material): Offer[] {
-  const by = new Map<string, Offer[]>();
+  const by = new Map<string, Offer[]>(), all = withRecasts(m);
+  // What stands in the files another way round comes first: it was only made because the write-up speaks of it.
+  for (const o of recastOffers(m)) { const at = from(all.tables.find((t) => t.id === o.table)!); (by.get(at) ?? by.set(at, []).get(at)!).push(o); }
   for (const t of m.tables) {
     // A table code made out of another holds nothing new, and one it turned round is the same table twice: a form is offered the shape it fits.
     if (t.made && !t.turned) continue; const at = from(t), had = by.get(at) ?? []; by.set(at, had);
     // A column the write-up worked out comes first: it is what the project measured, and no form that reads headings can know it.
     for (const v of viewsOf(t).slice(0, 2)) had.push({ form: v.form, table: t.id, parts: {}, view: { form: v.form, x: v.x ?? "", y: [v.y], by: v.by ?? "" }, says: v.says });
-    const run = runningOf(t); if (run) had.push({ form: "curve", table: t.id, parts: { x: run.x, y: run.y }, set: { runs: true }, says: run.says });
-    for (const f of LIST) { if (had.some((o) => o.form === f.id && o.table !== t.id)) continue; let got: Offer[] = []; try { got = f.offers(t, m).filter((o) => !ofSerial(t, o)); } catch { /* a form that breaks on a table offers nothing for it */ } had.push(...got.filter((o) => !twice(o, had)).slice(0, OFFERS.table)); }
+    const run = /* One running share is one picture, whichever way it was found. */ had.some((o) => o.form === "curve" && Array.isArray(o.set?.cuts)) ? null : runningOf(t); if (run) had.push({ form: "curve", table: t.id, parts: { x: run.x, y: run.y }, set: { runs: true }, says: run.says });
+    for (const f of LIST) { if (had.some((o) => o.form === f.id && o.table !== t.id)) continue; let got: Offer[] = []; try { if (!instead(m, f.id, t.id)) got = f.offers(t, m).filter((o) => !ofSerial(t, o)); } catch { /* a form that breaks on a table offers nothing for it */ } had.push(...got.filter((o) => !twice(o, had)).slice(0, OFFERS.table)); }
   }
   // The first of every table, then the second of every table, so that no file crowds out another.
   const lists = [...by.values()].map((l) => l.slice(0, OFFERS.table)), out: Offer[] = []; for (let k = 0; k < OFFERS.table; k++) for (const l of lists) if (l[k] && out.length < OFFERS.all) out.push(l[k]!);
   return out.sort((a, b) => lists.findIndex((l) => l.includes(a)) - lists.findIndex((l) => l.includes(b))).map((o, k) => ({ ...o, id: `O${k + 1}` }));
 }
 /** A line for each, or nothing at all where no form fits. */
-export const offered = (offers: readonly Offer[], m: Material): string => offers.map((o) => { const t = m.tables.find((q) => q.id === o.table)!; return `${o.id} ${from(t)}: ${tame(o.says).split(/\s+/).slice(0, OFFERS.words + 2).join(" ")}`; }).join("\n");
+export const offered = (offers: readonly Offer[], m: Material): string => offers.map((o) => { const t = withRecasts(m).tables.find((q) => q.id === o.table)!; return `${o.id} ${from(t)}: ${tame(o.says).split(/\s+/).slice(0, OFFERS.words + 2).join(" ")}`; }).join("\n");
 
 const CODE = /^\W*(O\d+)\b/i;
 /** Whether an answer's view names one of them: "O2", "O2 ranges", or the form's own name. */
