@@ -32,7 +32,7 @@ export function web(g: Graph): Web {
     if (role === "link") links.push(q); else if (role === "total") totals.push(q); else { const w = V?.v?.[i]; ways.push({ ...q, via: w === null || w === undefined ? [] : (V!.levels![w] ?? "").split(THEN).map((n) => names.indexOf(n)).filter((k) => k >= 0), worked: false }); }
   }
   // A way through that nobody gave a number for is its arrows multiplied, which is what that number would be.
-  if (coef && set(g, "work", false)) for (const a of links) for (const b of links) if (a.to === b.from && links.some((d) => d.from === a.from && d.to === b.to) && !ways.some((w) => w.from === a.from && w.to === b.to && w.via.includes(a.to))) ways.push({ i: a.i, from: a.from, to: b.to, via: [a.to], v: a.v * b.v, lo: null, hi: null, p: null, open: false, worked: true });
+  if (coef && set(g, "work", false)) for (const d of links) for (const via of routes(links, d.from, d.to)) { if (ways.some((w) => w.from === d.from && w.to === d.to && w.via.join() === via.join())) continue; const S = [d.from, ...via, d.to], on = S.slice(1).map((k, j) => links.find((l) => l.from === S[j] && l.to === k)!); ways.push({ i: on[0]!.i, from: d.from, to: d.to, via, v: on.reduce((a, l) => a * l.v, 1), lo: null, hi: null, p: null, open: false, worked: true }); }
   const proper = set(g, "proper", [] as string[]); const q: Web = { names, mid: names.map((n) => (proper.includes(n) ? n : low(n))), links, ways, totals, coef, own: set(g, "own", false), dp: g.col("est")?.dp ?? 0, ...(g.col("est")?.unit ? { unit: g.col("est")!.unit! } : {}), ins: names.map((_, k) => links.filter((l) => l.to === k)), outs: names.map((_, k) => links.filter((l) => l.from === k)) }; memo.set(g.data, q); return q;
 }
 
@@ -63,11 +63,15 @@ export const linkName = (q: Web, l: { from: number; to: number }): string => `${
 export const wayName = (q: Web, w: Way): string => `${linkName(q, w)} through ${viaSaid(q, w)}`;
 /** Decimals the picture prints: two for strengths, as few as tell them apart for amounts. */
 export const dpOf = (q: Web): number => (q.coef ? Math.min(q.dp, Math.max(0, ...q.links.map((l) => Math.abs(l.v))) >= 20 ? 1 : 2) : plainDp(q.links.map((l) => l.v), q.dp));
-export const amount = (q: Web, v: number): string => { const t = say(v, dpOf(q), q.unit); return /[1-9]/.test(t) ? t : t.replace(/^[\u2212-]/, ""); };
-export const rangeOf = (q: Web, l: Link): string => (l.lo === null || l.hi === null ? "" : `${number(l.lo, dpOf(q))} to ${number(l.hi, dpOf(q))}`);
+export const amount = (q: Web, v: number): string => { const small = q.coef && dpOf(q) === 2 && q.dp > 2 && Math.abs(v) < 0.095 && v !== 0, t = small ? number(v, Math.min(q.dp, Math.abs(v) < 0.0095 ? 4 : 3)).replace(/(\.\d\d\d*?)0+$/, "$1") : say(v, dpOf(q), q.unit); return /[1-9]/.test(t) ? t : t.replace(/^[\u2212-]/, ""); };
+/** The same on an arrow, where only a unit that goes with every number is printed. */
+export const bare = (q: Web, v: number): string => (q.unit && !/^[\u00a3$\u20ac%]/.test(q.unit) ? amount({ ...q, unit: undefined }, v) : amount(q, v));
+export const rangeOf = (q: Web, l: Link): string => (l.lo === null || l.hi === null ? "" : (() => { const a = amount(q, l.lo), b = amount(q, l.hi), dp = Math.max(...[a, b].map((t) => /\.(\d+)/.exec(t)?.[1]!.length ?? 0)); return `${number(l.lo, dp)} to ${number(l.hi, dp)}`; })());
+/** Every way from one box to another that goes through a third, as the boxes between. */
+export function routes(L: readonly { from: number; to: number }[], from: number, to: number): number[][] { const out: number[][] = [], go = (k: number, via: number[]) => { if (via.length > 8 || out.length > 40) return; for (const l of L) if (l.from === k) { if (l.to === to) { if (via.length) out.push(via); } else if (!via.includes(l.to) && l.to !== from) go(l.to, [...via, l.to]); } }; go(from, []); return out; }
 /** Everything between the two ends of a way: what the write-up gives, or the ways through and what is left added up, where nothing else runs between them. */
 export function totalOf(q: Web, w: Way): { v: number; i: number; worked: boolean } | null {
-  const t = q.totals.find((l) => l.from === w.from && l.to === w.to); if (t) return { v: t.v, i: t.i, worked: false }; const d = q.links.find((l) => l.from === w.from && l.to === w.to), all = q.ways.filter((x) => x.from === w.from && x.to === w.to); return d && all.length ? { v: d.v + all.reduce((a, x) => a + x.v, 0), i: d.i, worked: true } : null;
+  const t = q.totals.find((l) => l.from === w.from && l.to === w.to); if (t) return { v: t.v, i: t.i, worked: false }; if (routes(q.links, w.from, w.to).some((R) => !q.ways.some((x) => x.from === w.from && x.to === w.to && x.via.join() === R.join()))) return null; const d = q.links.find((l) => l.from === w.from && l.to === w.to), all = q.ways.filter((x) => x.from === w.from && x.to === w.to); return d && all.length ? { v: d.v + all.reduce((a, x) => a + x.v, 0), i: d.i, worked: true } : null;
 }
 /** The share of everything that goes this way, where a share means anything: the parts pull the same way and none is more than the whole. */
 export function shareOf(q: Web, w: Way): number | null { const t = totalOf(q, w), d = q.links.find((l) => l.from === w.from && l.to === w.to); if (!t || !t.v || w.v * t.v <= 0 || d && d.v * t.v < 0 && !d.open) return null; const s = (100 * w.v) / t.v; return s > 104 ? null : Math.min(100, s); }
