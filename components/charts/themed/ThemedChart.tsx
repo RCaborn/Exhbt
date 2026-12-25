@@ -275,7 +275,7 @@ function BeforeAfter({ theme, note, summary, c, signed }: Shared & { c: ChartOf<
   const phone = 272 - (change.some(Boolean) ? 56 : 0);
   const share = Math.min(0.31, (Math.max(...values.map((v) => valueWide(mark(v)))) + BESIDE + 4) / phone);
   const pad = Math.max(((hi - lo) * share) / (1 - 2 * share), Math.abs(hi) * 0.1, 0.5);
-  const a = lo > 0 && lo <= hi * 0.4 ? Math.min(0, lo - pad) : lo - pad;
+  const a = lo > 0 && lo <= hi * 0.6 ? Math.min(0, lo - pad) : lo - pad;
   // A tick just past the end is worth the little room it takes.
   const next = niceTicks(a, hi + pad, 4).find((t) => t > hi + pad);
   const b = next !== undefined && next - hi - pad < (hi + pad - a) * 0.06 ? next + (next - a) * 0.035 : hi + pad;

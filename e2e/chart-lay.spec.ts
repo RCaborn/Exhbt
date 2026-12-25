@@ -100,6 +100,8 @@ test.describe("a chart in each of the eight looks", () => {
     for (const id of LOOKS) for (const c of [eight, audit([9, 0])]) expect(draw(c, id), id).toMatch(/data-parted=/);
     // A scale that starts at zero has its line at the edge, clear of the names.
     expect(draw(audit([38, 39], [11, 19]), "exhbt2")).not.toMatch(/data-parted=|not zero|above zero/);
+    // So has one whose lowest value is well over half the highest: 6.5 to 11.2.
+    expect(draw(audit([7.9, 6.5], [11.2, 8.4]), "field")).not.toMatch(/not zero|above zero/);
     expect(words(draw(audit([2094, 2340], [2038, 2277]), "exhbt2"))).toContain("The scale starts above zero.");
   });
   test("bars and stems start at zero and say nothing about it", () => {
