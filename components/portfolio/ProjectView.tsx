@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { filledFlow, liveDoc, tellsStory, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { FORMAT_COPY, FORMAT_RULES, formatOf } from "@/lib/exhbt/formats";
 import { tiedRuns } from "@/lib/exhbt/tied";
+import { numbersInDoc } from "@/lib/exhbt/verify";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 
 /** The editor's arrange preview imports this from here. */
@@ -136,10 +137,11 @@ export function ProjectView({
   // Confirmed by its author, by name. With no name yet the line names no one else instead: "you" on the editing page,
   // where it is the person themselves reading, and nothing in a visitor's view, which leaves the name line out too.
   // The new looks say what was confirmed, and the day. It is true of any published page: publishing is refused while a
-  // number is unconfirmed (validateForPublish, lib/exhbt/blocks.ts). What we check ourselves is behind a link under the
-  // ticks: said as a tick, every stranger who read it took it for a check of the work.
+  // number is unconfirmed (validateForPublish, lib/exhbt/blocks.ts). An essay or a costume may hold no number, and then it is
+  // the work. What we check ourselves is behind a link under the ticks: said as a tick, every stranger who read it took it for
+  // a check of the work.
   const says = dress?.theme.set === "new";
-  const confirmedBy = says ? (named ? `${first} confirmed every number` : edit ? "You confirmed every number" : "Every number confirmed") : named ? `Confirmed by ${first}` : edit ? "Confirmed by you" : "Confirmed";
+  const confirmedBy = says && numbersInDoc(doc).length > 0 ? (named ? `${first} confirmed every number` : edit ? "You confirmed every number" : "Every number confirmed") : named ? `Confirmed by ${first}` : edit ? "Confirmed by you" : "Confirmed";
   const note = checksNote?.trim() || null;
   const checks: { label: React.ReactNode; key: string; done: boolean }[] = [
     {
@@ -154,7 +156,7 @@ export function ProjectView({
       ),
     },
     ...(doc.evidence ? [{ key: "source", label: "Source attached", done: true }] : []),
-    ...(says && checkedOn
+    ...(says
       ? []
       : [
           {

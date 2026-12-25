@@ -17,6 +17,7 @@ The prompt asks for about 150 words and never more than 200. A model can't count
 - What the page says twice goes first: a finding with the same numbers as the last box, and an aim under a title that already asks the question. A hypothesis stays.
 - Then, in order: the steps' own sentences, longest first; the line for cards, on a page told as a story, which doesn't print it; what comes next, past its second sentence; the findings past the second; the steps' notes; the line under the title, but never the sentence the gap is marked in; what comes next, past its first; the conclusion; the turn's sentence.
 - Where a finding has to go, it is the one that adds least: one that repeats the last box goes first, and one that says how sure the result is (a p value, a margin, "could be chance") stays longest.
+- A finding that only says the last box again is left out, even when there is room: it has no figure of its own, at most one new word, and no word that limits the claim, such as "about" or "self-reported" (`saysAgain` in `lib/ai/draft-answer.ts`).
 - A skill over three words is left off.
 
 ## The order, turned round (25 December 2026)

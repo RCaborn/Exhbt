@@ -63,6 +63,9 @@ test("today's chart leaves a heading its size, and with a row or two the steps r
     // Words alone are never larger than the biggest name on a page, and Large and Full say the same thing at about the same size.
     expect(setting(work, { size: 4, wide: { w: 12, h: 5 }, phone: { w: 2 }, shows: "words" }, look).tw, look).toBeLessThanOrEqual(80);
   }
+  // On a Medium tile it is a shape, in the room of any other graph's, so the heading is the size it is beside one. A table is not.
+  const medium = (more: object) => setting({ ...work, ...more }, { size: 2, wide: { w: 5, h: 2 }, phone: { w: 2 }, shows: "graph" }, "exhbt2").tw;
+  expect(medium({ shape: true })).toBe(medium({ bars: undefined }));
   const under = (bars: number | undefined, z: TileSize = 4) => partsOf({ ...work, bars }, z, "graph").across;
   expect([under(1), under(2), under(3), under(undefined), under(2, 3)]).toEqual([true, true, false, false, false]);
 });
@@ -106,8 +109,13 @@ test("a tile's parts: four steps at most, the match among them, and no sentence 
   const work = WORK.power!;
   const by = "Tested on an unseen winter";
   // Full marks the step among its steps. Large, beside a graph, prints it. Small has the phrase alone.
-  expect(partsOf(work, 4, "graph", { asks: "next-day forecasts", by })).toMatchObject({ lead: LEAD, own: true, by: "", steps: true, line: "" });
-  expect(partsOf(work, 3, "graph", { asks: "next-day forecasts", by })).toMatchObject({ lead: LEAD, own: false, by, steps: false });
+  expect(partsOf(work, 4, "graph", { asks: "next-day forecasts", by })).toMatchObject({ lead: LEAD, own: by, by: "", steps: true, line: "" });
+  expect(partsOf(work, 3, "graph", { asks: "next-day forecasts", by })).toMatchObject({ lead: LEAD, own: "", by, steps: false });
+  // A match stored before 25 Dec 2026 may quote a step's detail. A Full tile marks that step, and the smaller ones print the words they were given.
+  const led = { ...work, details: work.steps.map((_, i) => (i === 2 ? "22 Sundays" : "")) }, was = { asks: "careful fieldwork", by: "22 Sundays" };
+  expect(partsOf(led, 4, "graph", was)).toMatchObject({ own: work.steps[2], by: "" });
+  expect(partsOf(led, 4, "graph", was).how).toContain(work.steps[2]);
+  for (const z of [2, 3] as const) expect(partsOf(led, z, "graph", was)).toMatchObject({ own: "", by: "22 Sundays" });
   expect(partsOf(work, 1, "number", { asks: "next-day forecasts", by })).toMatchObject({ lead: "", by: "", how: [] });
   expect(partsOf(work, 3, "graph", { asks: "explain results to other teams now", by: "Tested it on an unseen winter" }).lead).toBe("");
   // A step that only repeats the heading isn't said twice.

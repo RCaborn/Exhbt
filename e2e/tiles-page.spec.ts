@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
+import type { Chart } from "../lib/exhbt/charts";
 import { tilePage } from "./fixtures/tiles/pages";
 import { is } from "./graphs";
 
@@ -27,10 +28,24 @@ const FOUR = { power: 4, galaxies: 3, cache: 2, pendulum: 1 } as const;
 const FULLS = { power: 4, birds: 4, act: 4, hands: 4 } as const;
 const TEN = { power: 4, galaxies: 3, planets: 2, rota: 1, signs: 3, act: 2, cache: 2, pendulum: 1, birds: 3, hands: 2 } as const;
 
+/** Today's charts, which a project keeps while the engine hasn't drawn its graph. Every word and number is made up. */
+const values = (rows: [string, ...number[]][]) => rows.map(([label, ...values]) => ({ label, values }));
+const PLAIN: Chart[] = [
+  { kind: "line", title: "Vitamin C by day", unit: "mg", xTitle: "Day", series: ["Fridge", "Worktop"], rows: values([["0", 49.7, 49.6], ["1", 48.7, 48.9], ["3", 47.6, 47.3], ["5", 46.6, 45.3], ["7", 45.8, 43.3]]) },
+  { kind: "line", title: "Share of weddings", unit: "%", series: ["March", "August", "October", "December"], rows: values([["1600-43", 1.2, 5.7, 13.7, 2.5], ["1660-99", 4.8, 4.8, 15, 3.8], ["1700-49", 5.8, 4.7, 16.9, 4.6], ["1750-99", 6.7, 4.9, 12.7, 7.1]]) },
+  { kind: "bar", title: "Holes sealed by drill bit", unit: "%", highlight: 3, rows: values([["3 mm", 7], ["4 mm", 17], ["6 mm", 41], ["8 mm", 76], ["10 mm", 46], ["12 mm", 11]]).map((r) => ({ label: r.label, value: r.values[0]! })) },
+  { kind: "beforeAfter", title: "Items completed", unit: "%", beforeLabel: "First audit", afterLabel: "Second audit", lowerIsBetter: false, rows: values([["Name", 95, 98], ["Target volume", 28, 48], ["Oral intake", 73, 78], ["Output", 60, 68], ["Totals", 48, 60], ["Balance", 43, 55], ["Signed", 80, 81], ["Dated", 90, 97]]).map((r) => ({ label: r.label, before: r.values[0]!, after: r.values[1]! })) },
+  { kind: "stackedBar", title: "Where the hours went", unit: "h", series: ["Lectures", "Reading", "Lab"], rows: values([["Autumn", 60, 80, 40], ["Spring", 55, 95, 62]]) },
+  { kind: "scatter", title: "Bare ground by distance", xTitle: "Metres from the car park", yTitle: "Bare ground", unit: "m", xUnit: "m", highlight: 2, points: Array.from({ length: 18 }, (_, i) => ({ x: 20 + i * 47 + (i % 3) * 9, y: 4.7 - i * 0.16 + ((i * 7) % 5) * 0.12, ...(i === 2 ? { label: "Bridge" } : {}) })) },
+];
+const withChart = (doc: ExhbtDoc, chart: Chart): ExhbtDoc => ({ ...doc, sections: [...doc.sections.filter((s) => s.kind !== "graph" && s.kind !== "image"), { id: "graph-1", kind: "graph", chart }] });
+
 /** Stores a page and says where it is. Each test's person is its own, and the same on every run. */
-async function put(request: APIRequestContext, name: string, look: string, sizes: Record<string, 1 | 2 | 3 | 4>, more: Parameters<typeof tilePage>[3] = {}) {
+async function put(request: APIRequestContext, name: string, look: string, sizes: Record<string, 1 | 2 | 3 | 4>, more: Parameters<typeof tilePage>[3] = {}, charts: readonly Chart[] = []) {
   const username = `tiles-${name}-${look}`;
-  const res = await request.post("/dev/portfolio-parity", { data: await tilePage(username, look, sizes, more) });
+  const data = await tilePage(username, look, sizes, more);
+  if (charts.length) data.exhbts = data.exhbts.map((e, i) => ({ ...e, doc: withChart(e.doc as ExhbtDoc, charts[i]!) }));
+  const res = await request.post("/dev/portfolio-parity", { data });
   expect(res.status(), await res.text()).toBe(200);
   return `/p/${username}`;
 }
@@ -123,6 +138,38 @@ function faults(): string[] {
     if (bead && innerWidth < 600 && strokes.length) {
       const off = strokes[0]![0] + 1.5 - (box(bead).left + box(bead).width / 2);
       if (Math.abs(off) > 1) out.push(`the line steps ${off.toFixed(1)}px sideways after the last bead of "${name}"`);
+    }
+  }
+  return out;
+}
+
+/** Words on a tile that lie on others or leave it, by the letters themselves. Runs in the browser. */
+function muddled(): string[] {
+  const out: string[] = [];
+  for (const tile of document.querySelectorAll<HTMLElement>(".hg-tile")) {
+    const T = tile.getBoundingClientRect();
+    const said: { b: DOMRect; e: Element; words: string }[] = [];
+    for (const walk = document.createTreeWalker(tile, NodeFilter.SHOW_TEXT); walk.nextNode(); ) {
+      const e = walk.currentNode.parentElement!;
+      const words = walk.currentNode.textContent!.trim();
+      if (!words || e.closest(".sr-only,style") || getComputedStyle(e).visibility === "hidden") continue;
+      const range = document.createRange();
+      range.selectNodeContents(walk.currentNode);
+      for (const b of range.getClientRects()) if (b.width > 2 && b.height > 4) said.push({ b, e, words });
+    }
+    for (const { b, words } of said) if (b.left < T.left - 1 || b.right > T.right + 1 || b.bottom > T.bottom + 1) out.push(`"${words}" leaves its tile`);
+    said.forEach((x, i) =>
+      said.slice(i + 1).forEach((y) => {
+        const wide = Math.min(x.b.right, y.b.right) - Math.max(x.b.left, y.b.left);
+        // The letters themselves: a face's own box reaches a fifth over and under them, and far more round a large figure.
+        const [over, under] = [(b: DOMRect) => b.top + b.height * 0.22, (b: DOMRect) => b.bottom - b.height * 0.22];
+        const tall = Math.min(under(x.b), under(y.b)) - Math.max(over(x.b), over(y.b));
+        if (x.e !== y.e && wide > 2 && tall > 1.5) out.push(`"${x.words}" lies on "${y.words}"`);
+      }),
+    );
+    for (const mark of tile.querySelectorAll(".tc-small :is(.tc-mark,.tc-stack)")) {
+      const b = mark.getBoundingClientRect();
+      if (b.top < T.top || (b.top + b.bottom) / 2 > T.bottom - 4 || b.left < T.left - 1 || b.right > T.right + 1) out.push(`a mark of "${tile.querySelector(".hg-go")!.textContent}" leaves its tile`);
     }
   }
   return out;
@@ -339,6 +386,32 @@ test.describe("A wall of project tiles", () => {
       );
       expect(starts, "the name, the wall and what follows it start at one line").toEqual([starts[1], starts[1], starts[1]]);
     });
+
+  test("today's chart on a Medium tile is a shape with a few words, all apart and inside a tile no taller than a drawn graph's", async ({ page, request }) => {
+    test.slow();
+    const sizes = { power: 2, galaxies: 2, cache: 2, pendulum: 2, birds: 2, hands: 2 } as const;
+    const shows = Object.fromEntries(Object.keys(sizes).map((k) => [k, "graph"]));
+    for (const look of LOOKS) {
+      const tall: Record<string, number> = {};
+      for (const name of ["drawn", "plain"]) {
+        await page.emulateMedia({ media: "screen" });
+        await page.goto(await put(request, name, look, sizes, { shows }, name === "plain" ? PLAIN : []));
+        await page.setViewportSize({ width: 1280, height: 844 });
+        await settle(page);
+        tall[name] = await page.locator(".hg").evaluate((e) => e.getBoundingClientRect().height);
+      }
+      await expect(page.locator(".hg-fig[data-small]")).toHaveCount(PLAIN.length);
+      is(`${look}: the wall is no taller than with drawn graphs`, tall.plain! <= tall.drawn! + 2, `${tall.plain} and ${tall.drawn}`);
+      for (const width of [1280, 820, 390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await settle(page);
+        expect(await page.evaluate(muddled), `${look} at ${width}`).toEqual([]);
+      }
+      await page.emulateMedia({ media: "print" });
+      await page.setViewportSize({ width: 794, height: 1123 });
+      expect(await page.evaluate(muddled), `${look} on paper`).toEqual([]);
+    }
+  });
 
   test("a Full tile is as tall as what is in it, its graph starts by its heading, and it says where a press leads, once", async ({ page, request }) => {
     test.slow();

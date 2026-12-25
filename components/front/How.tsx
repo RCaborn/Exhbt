@@ -20,11 +20,10 @@ const NOTES: ReactNode[] = [
 const NOTES_NOW = ["The question it set out to answer.", "What they did, in order.", "The main result, with every value printed."];
 
 const { checkedOn } = demoExhbts.find((e) => e.slug === "power-demand")!;
-/** What each tick on a project says and no more, in the eight new looks' words and, as `now`, in the earlier looks': lib/exhbt/verify.ts and validateForPublish (lib/exhbt/blocks.ts) are what is checked. The new looks draw no tick for our own checks, so they stand under the list. */
+/** What each tick on a project says and no more, in the eight new looks' words: lib/exhbt/verify.ts and validateForPublish (lib/exhbt/blocks.ts) are what is checked. They draw no tick for our own checks, so a sentence under the ticks says what we do, and what the earlier looks call the same. A student's page wears its own look whatever this guide's example shows. */
 const TICKS = [
-  { name: `Alex confirmed every number, ${checkedOn}`, now: "Confirmed by Alex", means: "Alex ticked “This is my work, and the numbers are true”." },
-  { name: "Source attached", now: "Source attached", means: "There’s a file or a link to open. We don’t check what’s in it." },
-  { name: null, now: `Checked by exhbt, ${checkedOn}`, means: "That day it kept to our length limits, no number was left flagged, and Alex had confirmed it." },
+  { name: `Alex confirmed every number, ${checkedOn}`, means: "Alex ticked “This is my work, and the numbers are true”." },
+  { name: "Source attached", means: "There’s a file or a link to open. We don’t check what’s in it." },
 ];
 
 const NOT_CHECKED = [
@@ -52,25 +51,23 @@ export function How({ told = frontStory() }: { told?: boolean }) {
           What the ticks mean
         </h2>
         <dl className="front-ticks">
-          {TICKS.filter((t) => !told || t.name).map(({ name, now, means }) => (
-            <div key={now} data-nosnippet="">
+          {TICKS.map(({ name, means }) => (
+            <div key={name} data-nosnippet="">
               <dt>
                 <svg viewBox="0 0 22 22" aria-hidden focusable="false">
                   <circle cx="11" cy="11" r="11" />
                   <path d="m6.4 11.4 3.1 3.1 6.1-6.6" />
                 </svg>
-                {told ? name : now}
+                {name}
               </dt>
               <dd>{means}</dd>
             </div>
           ))}
         </dl>
-        {told && (
-          <p className="front-fact">
-            Before a project goes live we check that it keeps to our length limits and that no number is left flagged. Some pages say “Confirmed by” and “Checked by exhbt”
-            instead.
-          </p>
-        )}
+        <p className="front-fact">
+          Before a project goes live we check that it keeps to our length limits and that no number is left flagged. Some pages say “Confirmed by” and “Checked by exhbt”
+          instead.
+        </p>
       </section>
 
       <section aria-labelledby="not-checked" className="front-read-part">

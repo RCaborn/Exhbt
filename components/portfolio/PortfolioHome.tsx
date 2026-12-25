@@ -10,7 +10,6 @@ import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
 import { portfolioHost } from "@/lib/hosts";
 import { topSkills, type HomeProject, type KeyFigure } from "@/lib/portfolio-home";
 import { SECTION_HINTS, SECTION_NAMES, splitYear, TILE_LIMITS, type SectionKey, type Tiles } from "@/lib/portfolio-layout";
-import { lowerFirst } from "@/lib/study-said";
 import { initialsOf } from "@/lib/portfolio-profile";
 import { DEFAULT_THEME, type FontKey, type PortfolioTheme } from "@/lib/portfolio-themes";
 import type { HomeEdit, HomeTextSlot } from "./home-ctx";
@@ -1136,3 +1135,9 @@ const KeyFigureView = memo(function KeyFigureView({ figure, imageUrl, theme, lar
 });
 
 const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "Graduate data roles" reads on after "Looking for"; a name or acronym ("NHS data roles") keeps its capital. The new looks' own is in lib/study-said.ts. */
+function lowerFirst(s: string): string {
+  const t = s.trim().replace(/^looking for\s+/i, "");
+  return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+}

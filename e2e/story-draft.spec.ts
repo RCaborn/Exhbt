@@ -180,6 +180,11 @@ test.describe("The answer as a project", () => {
     expect(found([again, "Nobody waited over an hour."])).toEqual(["Nobody waited over an hour."]);
     expect(found([again])).toEqual(["The average wait fell from 31 to 14 minutes."]);
     expect(found(["Waits were 14 minutes with the new till.", "Nobody waited over an hour."])).toEqual(["Nobody waited over an hour."]);
+    // What limits the result stays, though its figures are the result's own.
+    const late = ["Sent a text the day before", "Counted a term", "Late returns fell from 41 to 23"].map((step) => ({ step, detail: "", said: "" }));
+    const kept = (findings: string[]) => toDoc(answer({ turn: "", flow: late, findings }), FILE).sections.flatMap((s) => (s.kind === "findings" ? s.items : []));
+    for (const limit of ["The fall from 41 to 23 was self-reported.", "The fall from 41 to 23 is an estimate.", "Returns fell from 41 to 23 before the texts began.", "Staff also changed as returns fell from 41 to 23."])
+      expect(kept([limit, "Nobody complained."]), limit).toHaveLength(2);
     // Another figure, a doubt, or other news about the same ones is a finding of its own.
     for (const more of ["Waits fell from 31 to 14 minutes, a drop of 55%.", "The fall to 14 minutes was not significant.", "Waits of 14 minutes came in six of the eight weeks.", "Of the customers who had waited 31 minutes, most came back later and told friends about the 14 they had seen."]) {
       expect(found([more, "Nobody waited over an hour."]), more).toHaveLength(2);

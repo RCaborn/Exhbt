@@ -34,7 +34,7 @@ On 25 Dec 2026, 12 of 12 blind judges (nine students, three employers) liked a f
 - `components/exhbt/StoryLine.tsx` draws the line everywhere: the project page, a Full tile and a page for a job. It has no script and measures nothing, so the server sends it finished.
 - On a phone the facts and the checks come after the story. A laptop keeps its side column.
 - On paper everything is open, on one sheet of A4, in the graph's own column. How the data was read is left off the sheet.
-- In the eight new looks the ticks say "Kofi confirmed every number, 25 Dec 2026" and, when there is one, "Source attached". What we check ourselves is a link under them, "What Exhbt checks". We first said it as a tick, "Exhbt checked none was missed", and all nine made-up students and the employers who read it took it for something it wasn't. The earlier looks keep "Confirmed by Kofi" and "Checked by exhbt, 25 Dec 2026", since those pages are other people's already.
+- In the eight new looks the ticks say "Kofi confirmed every number, 25 Dec 2026" and, when there is one, "Source attached". A page with no number on it says "Confirmed by Kofi" and the day. What we check ourselves is a link under them, "What Exhbt checks". We first said it as a tick, "Exhbt checked none was missed", and all nine made-up students and the employers who read it took it for something it wasn't. The earlier looks keep "Confirmed by Kofi" and "Checked by exhbt, 25 Dec 2026", since those pages are other people's already.
 
 ## Where the line meets the graph
 
@@ -65,6 +65,6 @@ Both editors have the fields. The new editor has a switch over the steps, Boxes 
 
 - The gallery and event layouts stop the line at what was found and show today's chart. Research did too, until eight of nine drafts from real-sized reports came out as research, with their graph below the skills.
 - A project with no graph from the engine (0046) stops there too.
-- The earlier looks draw stories as well, in their own colours.
+- The earlier looks draw stories as well, in their own colours, and a change to how a story is told reaches them too. Everything else on a page in an earlier look stays as it was, down to how a number is printed ("3.58m", where a new look prints "3.58 m").
 
 Not tried yet: Safari itself, Firefox, a real phone, a printer, a screen reader, a real database and the real AI.

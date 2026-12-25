@@ -2,9 +2,10 @@ import { expect, test } from "@playwright/test";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { cutNote, layNames, placeValues, spread } from "../components/charts/themed/lay";
+import { SmallChart } from "../components/charts/themed/SmallChart";
 import { ThemedChart } from "../components/charts/themed/ThemedChart";
 import { NEW_THEMES } from "../lib/every-theme";
-import type { Chart } from "../lib/exhbt/charts";
+import { hasShape, type Chart } from "../lib/exhbt/charts";
 
 // Where the words of a plain chart stand, and what a chart of the new looks says. No page is opened.
 
@@ -67,7 +68,7 @@ test.describe("a chart in each of the eight looks", () => {
     const { type, props, key } = n as { type: string | ((p: object) => unknown); props: { children?: unknown }; key?: string };
     return typeof type === "function" ? real(type(props)) : createElement(type, { ...props, key }, ...[props.children].flat().map(real));
   };
-  const draw = (data: Chart, id: string) => renderToStaticMarkup(real(ThemedChart({ data, theme: NEW_THEMES.find((t) => t.id === id)! })));
+  const draw = (data: Chart, id: string, how: (p: Parameters<typeof ThemedChart>[0]) => unknown = ThemedChart) => renderToStaticMarkup(real(how({ data, theme: NEW_THEMES.find((t) => t.id === id)! })));
   const LOOKS = NEW_THEMES.map((t) => t.id);
   const words = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<table[\s\S]*?<\/table>/g, "").replace(/<[^>]+>/g, "\n").replaceAll("\u2060", "").split("\n").filter(Boolean);
   const row = (label: string, ...values: number[]) => ({ label, values });
@@ -103,6 +104,34 @@ test.describe("a chart in each of the eight looks", () => {
     // So has one whose lowest value is well over half the highest: 6.5 to 11.2.
     expect(draw(audit([7.9, 6.5], [11.2, 8.4]), "field")).not.toMatch(/not zero|above zero/);
     expect(words(draw(audit([2094, 2340], [2038, 2277]), "exhbt2"))).toContain("The scale starts above zero.");
+  });
+  test("on a Medium tile it is its shape, and only the words that say which mark is which", () => {
+    const small = (c: Chart, id: string) => words(draw(c, id, SmallChart)).map((w) => w.replaceAll("\u00a0", " "));
+    const holes: Chart = { kind: "bar", title: "Holes sealed", unit: "%", highlight: 3, rows: [["3 mm", 7], ["4 mm", 17], ["6 mm", 41], ["8 mm", 76]].map(([label, value]) => ({ label: String(label), value: Number(value) })) };
+    const weeks = ["Week 1", "Week 2"].map((w, j) => row(w, 12 + j, 8, 3));
+    for (const id of LOOKS) {
+      // The two ends of each line, and the names of its first and last point.
+      expect(small(juice, id), id).toEqual(["Fridge", "Worktop", "49.7", "45.8", "43.3", "0", "7"]);
+      // With three lines or more, only where each comes to.
+      expect(small(weddings, id), id).toEqual(["March", "August", "October", "6.7%", "4.9%", "12.7%", "1600-43", "1750-99"]);
+      // The one row its finding is about, or every row where they are few.
+      expect(small(holes, id), id).toEqual(["8 mm", "76%"]);
+      expect(small(audit([9, 0], [4, 1]), id), id).toEqual(["Before", "After", "test_0", "9", "0", "test_1", "4", "1"]);
+      expect(small(audit([9, 0], [8, 0], [9, 9], [5, 0]), id), id).toEqual(["Before", "After"]);
+      expect(small({ kind: "stackedBar", title: "Hours", series: ["Lectures", "Reading", "Lab"], rows: weeks }, id), id).toEqual(["Lectures", "Reading", "Lab", "Week 1", "Week 2"]);
+      expect(small({ kind: "groupedBar", title: "Seeds up", series: ["Peat", "Coir", "Leaf"], rows: weeks }, id), id).toEqual(["Peat", "Coir", "Leaf", "Week 1", "Week 2"]);
+      expect(small({ kind: "groupedBar", title: "Seeds up", unit: "%", series: ["Peat", "Coir"], rows: [row("Week 1", 12, 8), row("Week 2", 8, 8)] }, id), id).toEqual(["Peat", "Coir", "Week 1", "12%", "8%", "Week 2", "8%", "8%"]);
+      expect(small({ kind: "scatter", title: "Bare ground", xTitle: "Metres", yTitle: "Width", highlight: 1, points: [{ x: 1, y: 2, label: "Gate" }, { x: 3, y: 5, label: "Bridge" }, { x: 9, y: 4 }] }, id), id).toEqual(["Bridge"]);
+      for (const c of [juice, weddings, holes, audit([5, 5]), audit([0, 0])]) {
+        const html = draw(c, id, SmallChart);
+        expect(html, id).not.toMatch(/NaN|undefined|Infinity/);
+        // A screen reader hears its title and what it shows, and has every figure.
+        expect(html, id).toContain(`aria-label="${c.title}. `);
+        expect(html.match(/<tr>/g), id).toHaveLength(1 + ("rows" in c ? c.rows.length : 0));
+      }
+    }
+    // A table and a set of numbers have no shape, so a tile shows the whole of them.
+    expect([juice, holes, { kind: "numbers", title: "Cost", tiles: [] }, { kind: "table", title: "Rooms", columns: [], rows: [] }].map((c) => hasShape(c as Chart))).toEqual([true, true, false, false]);
   });
   test("bars and stems start at zero and say nothing about it", () => {
     for (const id of LOOKS) {

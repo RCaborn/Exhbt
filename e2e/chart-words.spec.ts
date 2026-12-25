@@ -1,21 +1,25 @@
 import { expect, test } from "@playwright/test";
 import { toChart, type DraftChart } from "../lib/ai/draft-answer";
-import { alongOf, changesOf, chartTexts, ChartSchema, convertChart, fmtValue, inShares, namedIn, namesTitle, rowName, saidByAxis, saidByTitle, unitOnce, type Chart } from "../lib/exhbt/charts";
+import { alongOf, changesOf, chartTexts, ChartSchema, convertChart, fmtMeasure, fmtValue, inShares, namedIn, namesTitle, rowName, saidByAxis, saidByTitle, unitOnce, type Chart } from "../lib/exhbt/charts";
 import { loose, tied, tiedRuns, tiedWords } from "../lib/exhbt/tied";
 
 // How a plain chart prints its numbers and says its unit. No page is opened. What the drawing makes of it is in e2e/themes-project.spec.ts.
 
 test("a value is printed with its unit where a reader would write it", () => {
-  const said = [fmtValue(1250, "£"), fmtValue(1250, "£ per m²"), fmtValue(-4, "£"), fmtValue(18, "%"), fmtValue(18, "%", true), fmtValue(4, "min"), fmtValue(4.5, "°C"), fmtValue(1234.5)];
+  const said = [fmtMeasure(1250, "£"), fmtMeasure(1250, "£ per m²"), fmtMeasure(-4, "£"), fmtMeasure(18, "%"), fmtMeasure(18, "%", true), fmtMeasure(4, "min"), fmtMeasure(4.5, "°C"), fmtMeasure(1234.5)];
   expect(said).toEqual(["£1,250", "£1,250 per m²", "−£4", "18%", "+18%", "4 min", "4.5°C", "1,234.5"]);
 });
 
 test("a unit of one letter has its space, one that stands for a count doesn't, and pence have two figures", () => {
-  expect([fmtValue(3.58, "m"), fmtValue(9.9, "s"), fmtValue(2, "g"), fmtValue(5, "V")]).toEqual(["3.58 m", "9.9 s", "2 g", "5 V"]);
-  expect([fmtValue(45, "p"), fmtValue(3, "x"), fmtValue(12, "k"), fmtValue(1.5, "M"), fmtValue(3, "×")]).toEqual(["45p", "3x", "12k", "1.5M", "3×"]);
-  expect([fmtValue(47.3, "£"), fmtValue(47.3, "£ per hour"), fmtValue(-0.5, "£"), fmtValue(47, "£"), fmtValue(47.25, "£")]).toEqual(["£47.30", "£47.30 per hour", "−£0.50", "£47", "£47.25"]);
+  expect([fmtMeasure(3.58, "m"), fmtMeasure(9.9, "s"), fmtMeasure(2, "g"), fmtMeasure(5, "V")]).toEqual(["3.58 m", "9.9 s", "2 g", "5 V"]);
+  expect([fmtMeasure(45, "p"), fmtMeasure(3, "x"), fmtMeasure(12, "k"), fmtMeasure(1.5, "M"), fmtMeasure(3, "×")]).toEqual(["45p", "3x", "12k", "1.5M", "3×"]);
+  expect([fmtMeasure(47.3, "£"), fmtMeasure(47.3, "£ per hour"), fmtMeasure(-0.5, "£"), fmtMeasure(47, "£"), fmtMeasure(47.25, "£")]).toEqual(["£47.30", "£47.30 per hour", "−£0.50", "£47", "£47.25"]);
   // Thousands and millions aren't pence.
-  expect([fmtValue(2.5, "£m"), fmtValue(12.5, "£k")]).toEqual(["£2.5m", "£12.5k"]);
+  expect([fmtMeasure(2.5, "£m"), fmtMeasure(12.5, "£k")]).toEqual(["£2.5m", "£12.5k"]);
+});
+
+test("the looks from before 24 December print a value as they always have", () => {
+  expect([fmtValue(3.58, "m"), fmtValue(5, "h"), fmtValue(47.3, "£"), fmtValue(4, "min"), fmtValue(18, "%", true)]).toEqual(["3.58m", "5h", "£47.3", "4 min", "+18%"]);
 });
 
 test("a short unit stands at every mark, and a long one is said once, by the axis", () => {

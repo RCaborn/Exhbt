@@ -322,7 +322,8 @@ export function chartIssues(raw: Chart, p: string): Issue[] {
     case "beforeAfter":
       count(c.rows.length, L.beforeAfter.rows, `${p}.rows`, `A before-and-after graph has ${L.beforeAfter.rows.min} to ${L.beforeAfter.rows.max} rows.`);
       numbers(c.rows.flatMap((r) => [r.before, r.after]), `${p}.rows`);
-      c.rows.forEach((r, j) => short(r.label, `${p}.rows.${j}.label`));
+      // One row alone may leave its name to the title.
+      c.rows.forEach((r, j) => (c.rows.length > 1 ? named(r.label, `${p}.rows.${j}.label`, "Name this row or remove it.") : short(r.label, `${p}.rows.${j}.label`)));
       short(c.beforeLabel, `${p}.beforeLabel`);
       short(c.afterLabel, `${p}.afterLabel`);
       break;
@@ -497,11 +498,21 @@ const NF = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 3 });
 /** A number as printed on a graph: as typed, with thousands separators and a real minus sign. */
 export const fmtNumber = (v: number): string => `${v < 0 ? "−" : ""}${NF.format(Math.abs(v))}`;
 
+/** A value with its unit: "£1,250", "18%", "4 min". `signed` adds a + to rises (for changes). The looks from before 24 Dec 2026 print it so, and their pages stay as they were. */
+export function fmtValue(v: number, unit?: string, signed = false): string {
+  const u = unit?.trim() ?? "";
+  const sign = v < 0 ? "−" : signed && v > 0 ? "+" : "";
+  const n = NF.format(Math.abs(v));
+  if (!u) return `${sign}${n}`;
+  if (/^[£$€]/.test(u)) return `${sign}${u}${n}`;
+  return `${sign}${n}${u.length > 1 && /^\p{L}/u.test(u) ? " " : ""}${u}`;
+}
+
 /** Letters set tight against their number: "45p", "3x", "12k". Before any other unit of letters there is a space: "3.58 m". */
 const TIGHT = /^[xpkKM]$/;
 
-/** A value with its unit: "£1,250", "£47.30", "£1,250 per m²", "18%", "4 min". `signed` adds a + to rises (for changes). */
-export function fmtValue(v: number, unit?: string, signed = false): string {
+/** The same as the eight new looks print it: "£1,250", "£47.30", "£1,250 per m²", "3.58 m". */
+export function fmtMeasure(v: number, unit?: string, signed = false): string {
   const u = unit?.trim() ?? "";
   const sign = v < 0 ? "−" : signed && v > 0 ? "+" : "";
   const n = NF.format(Math.abs(v));
@@ -516,10 +527,10 @@ export function fmtValue(v: number, unit?: string, signed = false): string {
 }
 
 /** How a graph prints a value: protected changes get a sign, so a rise reads "+12%". */
-export const valueFormatter = (c: Chart) => {
+export const valueFormatter = (c: Chart, fmt = fmtValue) => {
   const unit = "unit" in c ? c.unit : undefined;
   const signed = "protect" in c && c.protect === "change";
-  return (v: number) => fmtValue(v, unit, signed);
+  return (v: number) => fmt(v, unit, signed);
 };
 
 /** The words a unit is made of, so that "mg/100cm3" and "mg per 100 cm³" are one. */
@@ -641,14 +652,17 @@ export function namedIn(c: Chart, sentence: string): number | undefined {
   return named.length === 1 ? named[0] : undefined;
 }
 
+/** Whether a graph has a shape to show without its words. A table and a set of numbers are their words. */
+export const hasShape = (raw: Chart): boolean => !["table", "numbers"].includes(asChart(raw).kind);
+
 /* ---------------- A short summary, for screen readers ---------------- */
 
 const list = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 /** One or two sentences describing the graph, for its role="img" label. The data table carries every figure. */
-export function chartSummary(raw: Chart): string {
+export function chartSummary(raw: Chart, fmt = fmtValue): string {
   const c = displayed(raw);
-  const f = valueFormatter(c);
+  const f = valueFormatter(c, fmt);
   const name = (s: string | undefined, fallback: string) => (s?.trim() ? s.trim() : fallback);
   let s: string;
   switch (c.kind) {
@@ -683,7 +697,7 @@ export function chartSummary(raw: Chart): string {
       s = `Scatter graph of ${c.points.length} points: ${name(c.yTitle, "the up axis")} against ${name(c.xTitle, "the across axis")}.`;
       break;
     case "numbers":
-      s = c.tiles.map((t) => `${fmtValue(t.value, t.unit)} ${t.label}${t.from !== undefined ? `, from ${fmtValue(t.from, t.unit)}` : ""}`).join(". ") + ".";
+      s = c.tiles.map((t) => `${fmt(t.value, t.unit)} ${t.label}${t.from !== undefined ? `, from ${fmt(t.from, t.unit)}` : ""}`).join(". ") + ".";
       break;
     case "table":
       s = `Table of ${c.rows.length} rows.`;

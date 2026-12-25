@@ -180,13 +180,13 @@ test.describe("the exhbt editor", () => {
     await startFromScratch(page);
     await fillValid(page, "Would a second till help at lunch?");
     await waitForSave(page);
-    // A draft first: never published, so never checked. The editing page and the preview both say so, with the empty mark.
-    const checked = (root: ReturnType<typeof visitorRegion>) => root.locator('[data-checks] li:has-text("Check"), [data-checks] li:has-text(" confirmed every number, ")');
+    // A draft first: nobody has confirmed it. The editing page and the preview both say so, with the empty mark, and no more.
+    const checked = (root: ReturnType<typeof visitorRegion>) => root.locator("[data-checks] li");
     const editing = page.locator('[data-editor="page"][data-ready="true"] article[data-exhbt-page]').first();
-    await expect(checked(editing)).toHaveText("Checked when published");
+    await expect(checked(editing)).toHaveText(["Not confirmed yet"]);
     await expect(checked(editing)).not.toHaveAttribute("data-done");
     await seeAsVisitor(page, true);
-    await expect(checked(visitorRegion(page))).toHaveText("Checked when published");
+    await expect(checked(visitorRegion(page))).toHaveText(["Not confirmed yet"]);
     await expect(checked(visitorRegion(page))).not.toHaveAttribute("data-done");
     await expect(visitorRegion(page)).not.toContainText(/Checked by exhbt|Exhbt checked/);
     await expect(visitorRegion(page).getByRole("button", { name: /Save as PDF/ })).toBeVisible();
