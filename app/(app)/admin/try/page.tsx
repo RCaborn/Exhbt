@@ -41,7 +41,7 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
   },
   planets: {
     name: "Home with 12,000 planets",
-    line: "Home opens on one project’s graph. Every dot can be read, and two buttons show how it was done and whether it could be luck.",
+    line: "Home opens on one project’s graph. Press a dot to read it. Two buttons show how it was done and whether it could be luck.",
     stays: "It stays open here for a day, logged in or out.",
     href: "/",
     link: "Open Home with the planets",

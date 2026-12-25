@@ -3,7 +3,7 @@ import { BuildButton } from "@/components/front/Action";
 import { Found } from "@/components/front/feed/HomeTop";
 import { Title } from "@/components/front/Title";
 import { Button } from "@/components/ui/Button";
-import { along, STRIP, TRIES } from "@/lib/front/coins";
+import { along, BEST, lastWords, RINGS, STRIP, TRIES } from "@/lib/front/coins";
 import { atRest, countsOf, ONLY, planetRows, planetWords, say, STEPS, stepWords } from "@/lib/front/planets";
 import { PlanetsHand } from "./PlanetsHand";
 import { Sky, SkyTable } from "./Sky";
@@ -17,7 +17,7 @@ const EARLY = `(c=>{c.early=[];for(const n of["click","keydown"])c.addEventListe
 /** The longest thing the line under the graph can say. Its room is kept from the start, at any size of type, so the page never moves as the words change. */
 function longest(): string {
   const rows = planetRows();
-  const said = [...STEPS.map((s) => stepWords(countsOf(rows))[s]), planetWords(rows, rows.found.findIndex((f, i) => f === ONLY && i > 9999 && rows.noise[i >> 3]! >= 100))];
+  const c = countsOf(rows), said = [[RINGS], atRest(c), ...STEPS.map((s) => stepWords(c)[s]), planetWords(rows, rows.found.findIndex((f, i) => f === ONLY && i > 9999 && rows.noise[i >> 3]! >= 100))];
   return said.map((s) => s.join(" ")).sort((a, b) => b.length - a.length)[0]!;
 }
 
@@ -34,7 +34,9 @@ export function PlanetsTop() {
     <section className="front-wrap front-planets">
       <div className="front-planets-words">
         <Title lines={["Turn coursework", "into a page", "for employers."]} size="home" />
-        <p className="front-planets-lead">This is one project on Alex’s page. Every dot is a row in the file.</p>
+        <p className="front-planets-lead">This is one project on Alex’s page. Every dot is a row in its spreadsheet.</p>
+        {/* A phone's, beside the address that floats over the card. */}
+        <p className="front-planets-from">From Alex’s page</p>
         <div className="front-planets-go">
           <BuildButton size="xl" />
         </div>
@@ -47,7 +49,9 @@ export function PlanetsTop() {
           <Sky />
           <SkyTable />
           <p className="front-planets-line" data-longest={longest()}>
-            <span data-line="">{atRest(c)}</span>
+            <span data-line="">
+              {atRest(c)[0]} <span className="front-planets-press">{atRest(c)[1]}</span>
+            </span>
           </p>
           <p className="sr-only" role="status" data-say="" />
           <div className="front-planets-do">
@@ -67,10 +71,11 @@ export function PlanetsTop() {
           </div>
           <div id={PANEL} className="front-luck" hidden>
             <p>
-              If the per-star filter were no better, chance would say which filter gets a star’s extra planets. So we toss a coin for each of the {say(c.stars)} stars, count the small planets again, and do that{" "}
-              {say(TRIES)} times. A dot that goes to the usual filter turns into a ring.
+              If the per-star filter were no better, luck would decide which filter gets a star’s extra planets. So toss a coin for each of the {say(c.stars)} stars, count again, and do that {say(TRIES)} times.
             </p>
-            <p className="front-luck-said" data-tries="" />
+            <p className="front-luck-said" data-longest={lastWords(BEST, c.small.only)}>
+              <span data-tries="" />
+            </p>
             <Strip real={c.small.only} />
           </div>
         </div>

@@ -50,13 +50,19 @@ const log = (a: number, b: number) => (v: number) => Math.log(v / a) / Math.log(
 /** How far along the drawing a star's noise is, and how far up it a size, from 0 to 1. */
 export const across = log(14.4, 440), up = log(0.965, 4.15);
 
-/** Where every planet stands, to the whole unit. Eight round one star share its noise, so each stands a hair to one side of it, or they would hide each other. */
+/**
+ * Where every planet stands, to the whole unit. Eight round one star share its noise, so each stands a hair to one side of
+ * it, or they would hide each other. One whose place is taken goes a unit further on, so no planet lies wholly under another.
+ */
 export function spotsOf({ noise, size }: Rows): { x: Float32Array; y: Float32Array } {
   const aside = (i: number) => (Math.imul(i, 2654435761) >>> 0) / 2 ** 32 - 0.5;
-  return {
-    x: Float32Array.from(size, (_, i) => Math.round((across(noise[(i / EACH) | 0]!) + aside(i) * 0.004) * BOX[0])),
-    y: Float32Array.from(size, (s) => Math.round((1 - up(s)) * BOX[1])),
-  };
+  const x = Float32Array.from(size, (_, i) => Math.round((across(noise[(i / EACH) | 0]!) + aside(i) * 0.004) * BOX[0]));
+  const y = Float32Array.from(size, (s) => Math.round((1 - up(s)) * BOX[1])), taken = new Set<number>();
+  x.forEach((_, i) => {
+    while (taken.has(x[i]! * 1000 + y[i]!)) x[i]!++;
+    taken.add(x[i]! * 1000 + y[i]!);
+  });
+  return { x, y };
 }
 
 /** The planets of one kind as one path. Relative moves in order across, so each costs about seven letters and, zipped, a byte and a half. */
@@ -80,13 +86,13 @@ export const say = (n: number) => n.toLocaleString("en-GB");
 export const STEPS = ["stars", "noise", "hid", "usual", "found"] as const;
 export type Step = (typeof STEPS)[number];
 
-/** What stands under the graph at each step: the project's own step (lib/exhbt.ts), then what the dots are. */
+/** What stands under the graph at each step: the project's own step (lib/exhbt.ts), then what that means, for somebody who has never met a filter. */
 export const stepWords = (c: Counts): Record<Step, readonly [string, string]> => ({
-  stars: ["Downloaded survey light curves.", `Each dot is a star. There are ${say(c.stars)}.`],
-  noise: ["Measured each star’s noise spectrum.", "Quiet stars go left, noisy ones right."],
-  hid: [`Hid ${say(c.planets)} test planets.`, "There are eight round every star. The smallest are at the bottom."],
-  usual: ["Searched with both filters.", `The usual filter finds ${say(c.all.both)} and misses the grey ones.`],
-  found: [`${Math.round((c.small.only / c.small.both) * 100)}% more small test planets found.`, `The per-star filter finds the usual one’s ${say(c.small.both)} and ${say(c.small.only)} more.`],
+  stars: ["Downloaded survey light curves.", `Each dot is one star’s light over time. There are ${say(c.stars)}.`],
+  noise: ["Measured each star’s noise spectrum.", "Noise is flicker that can hide a planet. Quiet stars go left, noisy ones right."],
+  hid: [`Hid ${say(c.planets)} test planets.`, "They’re made up, eight to a star, so every miss can be counted."],
+  usual: ["Searched with both filters.", `A filter takes out noise. The usual one is the same for every star, and finds ${say(c.small.both)} of the small planets.`],
+  found: [`${Math.round((c.small.only / c.small.both) * 100)}% more small test planets found.`, `The per-star filter is set to each star’s own noise. It finds the same ${say(c.small.both)} and ${say(c.small.only)} more.`],
 });
 
 /** One planet, in words. */
@@ -94,4 +100,5 @@ export const planetWords = ({ noise, size, found }: Rows, i: number): readonly [
   `Test planet ${say(i + 1)}.`,
   `${size[i]!.toFixed(1)} Earths across, round a star with ${say(Math.round(noise[(i / EACH) | 0]!))} parts per million of noise. ${["Both filters", "Only the per-star filter", "Neither filter"][found[i]!]} found it.`,
 ];
-export const atRest = (c: Counts) => `${say(c.planets)} test planets. Press one.`;
+/** Before anything is pressed: what the dots are, and what to do, which is left out where nothing answers a press. */
+export const atRest = (c: Counts) => [`${say(c.planets)} made-up planets, hidden in starlight to test two filters.`, "Press one."] as const;

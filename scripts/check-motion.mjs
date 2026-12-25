@@ -84,10 +84,9 @@ const PICTURES = [
     file: "components/front/feed/HomeTop.tsx",
     named: /<Feed\b[^>]*?\bby=(?!["']hand["'])|(?<![\w-]|\[\s*)data-feed=["']scroll/g,
     says: '.front-feed[data-feed="scroll"]',
-    // Home that opens on the planets has the strip with one file in it (decision 0060).
-    tag: /<(?:HomeTop|RotaFeed)\b/g,
-    // The last is the tests' own page, which the live site answers with a 404.
-    pages: ["app/(front)/new/page.tsx", "app/(front)/new/planets/page.tsx", "app/dev/front/top/page.tsx"],
+    tag: /<HomeTop\b/g,
+    // The second is the tests' own page, which the live site answers with a 404.
+    pages: ["app/(front)/new/page.tsx", "app/dev/front/top/page.tsx"],
   },
 ];
 

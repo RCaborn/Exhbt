@@ -1,5 +1,5 @@
-import { extrasOf, along, lastWords, pileOf, SLOWLY, STRIP, toss, TRIES, tryWords } from "@/lib/front/coins";
-import { atRest, BOTH, BOX, countsOf, EACH, NEITHER, ONLY, planetRows, planetWords, SMALL, spotsOf, STEPS, stepWords, type Step } from "@/lib/front/planets";
+import { extrasOf, along, lastWords, pileOf, RINGS, SLOWLY, STRIP, toss, TRIES, tryWords } from "@/lib/front/coins";
+import { atRest, BOTH, BOX, countsOf, EACH, NEITHER, ONLY, planetRows, planetWords, say, SMALL, spotsOf, STEPS, stepWords, type Step } from "@/lib/front/planets";
 
 /**
  * What answers a hand on Home's first screen (decision 0060): reading a dot, "How it was done" and "Could it be luck?". It is
@@ -11,7 +11,7 @@ import { atRest, BOTH, BOX, countsOf, EACH, NEITHER, ONLY, planetRows, planetWor
  */
 
 type Rgb = readonly [number, number, number];
-type Scene = { x: Float32Array; y: Float32Array; /** The colours of both, only and neither. */ tones: readonly Rgb[]; /** How large a dot is, next to its size at rest. */ size: number };
+type Scene = { x: Float32Array; y: Float32Array; /** The colours of both, only and neither. */ tones: readonly Rgb[]; /** How large a dot of each is, in pixels from its middle. */ round: readonly number[] };
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 /** How long a dot takes to its new place, how much later the noisiest star's set off, and how long a step then stays to be read. */
@@ -24,11 +24,14 @@ export function live(card: HTMLElement, early: Event[]): () => void {
   const line = find("[data-line]"), status = find("[data-say]"), how = find("#front-how"), ask = find("#front-luck-ask"), panel = find("#front-luck");
   const less = matchMedia("(prefers-reduced-motion: reduce)");
 
-  const rows = planetRows(), counts = countsOf(rows), many = counts.planets, told = stepWords(counts), rest = atRest(counts);
+  const rows = planetRows(), counts = countsOf(rows), many = counts.planets, told = stepWords(counts), rest = atRest(counts).join(" ");
   const home = spotsOf(rows);
 
   /* ---- the words ---- */
+  const resting = [...line.childNodes];
   const show = (words: string | readonly [string, string]) => {
+    // The server's own, with the part that is left out on paper.
+    if (words === rest) return line.replaceChildren(...resting);
     if (typeof words === "string") return line.replaceChildren(words);
     const b = document.createElement("b");
     b.textContent = words[0];
@@ -46,12 +49,14 @@ export function live(card: HTMLElement, early: Event[]): () => void {
   dots.after(canvas);
   /** Room round the plot, so that a dot on its edge is whole. */
   const EDGE = 6;
+  let pixels: ImageData | undefined;
   let wide = 0, tall = 0, fine = 1, colours: Record<"both" | "only" | "missed" | "star" | "wait" | "ground", Rgb>, dot = [0, 0, 0];
 
   /** The sizes and the colours are the stylesheet's, read as they are now: a contrast theme has its own. */
   function measure() {
     [wide, tall, fine] = [plot.clientWidth, plot.clientHeight, Math.min(3, devicePixelRatio || 1)];
     [canvas.width, canvas.height] = [(wide + 2 * EDGE) * fine, (tall + 2 * EDGE) * fine];
+    pixels = undefined;
     const css = getComputedStyle(plot), one = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
     const colour = (name: string): Rgb => {
       one.fillStyle = css.getPropertyValue(name).trim();
@@ -68,7 +73,9 @@ export function live(card: HTMLElement, early: Event[]): () => void {
   function sceneAt(step: Step): Scene {
     const { both, only, missed, star, wait } = colours;
     const tones = { stars: [star, star, star], noise: [star, star, star], hid: [wait, wait, wait], usual: [both, missed, missed], found: [both, only, missed] }[step];
-    if (step !== "stars" && step !== "noise") return { ...home, tones, size: 1 };
+    // Until the per-star filter has found something, nothing on the graph may set its planets apart.
+    const alike = (k: number) => [k, k, k].map((v) => v * dot[BOTH]!);
+    if (step !== "stars" && step !== "noise") return { ...home, tones, round: step === "found" ? dot : alike(1) };
     const x = new Float32Array(many), y = new Float32Array(many), stars = counts.stars;
     // One dot for each star is its eight planets, still in one place.
     const cols = Math.ceil(Math.sqrt((stars * wide) / tall)), lines = Math.ceil(stars / cols);
@@ -84,49 +91,67 @@ export function live(card: HTMLElement, early: Event[]): () => void {
         y[i] = (((s / cols) | 0) + 0.5) * (BOX[1] / lines);
       }
     }
-    return { x, y, tones, size: step === "stars" ? 1.7 : 1.35 };
+    return { x, y, tones, round: alike(step === "stars" ? 1.7 : 1.35) };
   }
 
   const css = (c: Rgb) => `rgb(${c.map(Math.round).join(" ")})`;
   const across = (x: number) => ((x / BOX[0]) * wide + EDGE) * fine, down = (y: number) => ((y / BOX[1]) * tall + EDGE) * fine;
-  /** A dot drawn once and stamped twelve thousand times, which a phone can do sixty times a second. */
-  function stamp(tone: Rgb, r: number): HTMLCanvasElement {
-    const s = document.createElement("canvas"), c = s.getContext("2d")!;
-    s.width = s.height = Math.ceil(r * 2) + 4;
-    c.fillStyle = css(tone);
-    c.beginPath();
-    c.arc(s.width / 2, s.width / 2, r, 0, 7);
-    c.fill();
-    return s;
+  /**
+   * A frame on the way: twelve thousand dots written straight into the picture's own points, which costs a slow phone about a
+   * seventh of what stamping them one by one did. A dot's edge is worked out for each quarter of a point it can stand at.
+   */
+  function dash({ x, y, tones, round }: Scene) {
+    const to = (pixels ??= pen.createImageData(canvas.width, canvas.height)), all = new Uint32Array(to.data.buffer), row = canvas.width;
+    all.fill(0);
+    for (const kind of [NEITHER, BOTH, ONLY]) {
+      const r = round[kind]! * fine, half = Math.ceil(r) + 1, side = 2 * half + 1, [red, green, blue] = tones[kind]!.map(Math.round) as unknown as Rgb;
+      const edge = Array.from({ length: 16 }, (_, q) => Uint8Array.from({ length: side * side }, (_, i) => 255 * Math.max(0, Math.min(1, r + 0.5 - Math.hypot((i % side) + 0.5 - half - (q & 3) / 4, ((i / side) | 0) + 0.5 - half - (q >> 2) / 4)))));
+      const ink = (blue << 16) | (green << 8) | red;
+      for (let i = 0; i < many; i++) {
+        if (rows.found[i] !== kind) continue;
+        const a = across(x[i]!), b = down(y[i]!), left = a | 0, top = b | 0, one = edge[(((b - top) * 4) << 2) | ((a - left) * 4)]!;
+        for (let v = 0, n = 0; v < side; v++) {
+          let at = (top - half + v) * row + left - half;
+          for (let u = 0; u < side; u++, n++, at++) {
+            const k = one[n]!;
+            if (!k) continue;
+            const was = all[at]!, had = was >>> 24;
+            if (k === 255 || !had) all[at] = (k << 24) | ink;
+            else {
+              const mix = (shift: number) => (((was >>> shift) & 255) + ((((ink >>> shift) & 255) - ((was >>> shift) & 255)) * k) / 255) << shift;
+              all[at] = ((had + ((255 - had) * k) / 255) << 24) | mix(16) | mix(8) | mix(0);
+            }
+          }
+        }
+      }
+    }
+    pen.putImageData(to, 0, 0);
   }
-  /** `still` draws each dot as a shape, as the server's are drawn. `sides` turns the planets of a star that went to the usual filter into rings. */
-  function draw({ x, y, tones, size }: Scene, still: boolean, sides?: Int8Array) {
+  /** At a step: each dot a shape, as the server's are drawn. `sides` turns the planets of a star that went to the usual filter into rings. */
+  function draw({ x, y, tones, round }: Scene, sides?: Int8Array) {
     pen.clearRect(0, 0, canvas.width, canvas.height);
     for (const kind of [NEITHER, BOTH, ONLY]) {
-      const r = dot[kind]! * size * fine;
-      if (still) {
-        for (const lost of sides && kind === ONLY ? [false, true] : [false]) {
-          pen.beginPath();
-          for (let i = 0; i < many; i++) {
-            if (rows.found[i] !== kind || lost !== (!!sides && kind === ONLY && rows.size[i]! < SMALL && sides[(i / EACH) | 0]! < 0)) continue;
-            pen.moveTo(across(x[i]!) + r, down(y[i]!));
-            pen.arc(across(x[i]!), down(y[i]!), r, 0, 7);
-          }
-          pen.fillStyle = css(lost ? colours.ground : tones[kind]!);
-          pen.fill();
-          if (!lost) continue;
-          [pen.lineWidth, pen.strokeStyle] = [fine, css(tones[kind]!)];
-          pen.stroke();
+      const r = round[kind]! * fine;
+      for (const lost of sides && kind === ONLY ? [false, true] : [false]) {
+        pen.beginPath();
+        for (let i = 0; i < many; i++) {
+          if (rows.found[i] !== kind || lost !== (!!sides && kind === ONLY && rows.size[i]! < SMALL && sides[(i / EACH) | 0]! < 0)) continue;
+          pen.moveTo(across(x[i]!) + r, down(y[i]!));
+          pen.arc(across(x[i]!), down(y[i]!), r, 0, 7);
         }
-        continue;
+        pen.fillStyle = css(lost ? colours.ground : tones[kind]!);
+        pen.fill();
+        if (!lost) continue;
+        [pen.lineWidth, pen.strokeStyle] = [fine, css(tones[kind]!)];
+        pen.stroke();
       }
-      const s = stamp(tones[kind]!, r), half = s.width / 2;
-      for (let i = 0; i < many; i++) if (rows.found[i] === kind) pen.drawImage(s, across(x[i]!) - half, down(y[i]!) - half);
     }
   }
 
   measure();
   let step: Step = "found", scene = sceneAt("found"), turn = 0;
+  /** The last journey asked for, over or not. */
+  let going: Promise<boolean> | undefined;
   /** The server's own dots, or the canvas over them. */
   const canvasOn = (on: boolean) => {
     canvas.hidden = !on;
@@ -134,7 +159,8 @@ export function live(card: HTMLElement, early: Event[]): () => void {
   };
 
   /** Takes the graph to a step. It answers false if something else was asked for on the way. */
-  async function go(to: Step, ms: number): Promise<boolean> {
+  const go = (to: Step, ms: number) => (going = travel(to, ms));
+  async function travel(to: Step, ms: number): Promise<boolean> {
     const mine = ++turn, from = scene, end = sceneAt(to);
     read(-1);
     [step, card.dataset.at] = [to, to];
@@ -143,7 +169,7 @@ export function live(card: HTMLElement, early: Event[]): () => void {
       scene = end;
       if (to === "found") canvasOn(false);
       else {
-        draw(end, true);
+        draw(end);
         canvasOn(true);
       }
     };
@@ -168,8 +194,8 @@ export function live(card: HTMLElement, early: Event[]): () => void {
           }
         }
         // Where it has got to, so that a press on the way sets off from there.
-        scene = { x, y, size: from.size + (end.size - from.size) * k, tones: end.tones.map((c, n) => c.map((v, j) => from.tones[n]![j]! + (v - from.tones[n]![j]!) * k) as unknown as Rgb) };
-        draw(scene, false);
+        scene = { x, y, round: end.round.map((v, n) => from.round[n]! + (v - from.round[n]!) * k), tones: end.tones.map((c, n) => c.map((v, j) => from.tones[n]![j]! + (v - from.tones[n]![j]!) * k) as unknown as Rgb) };
+        dash(scene);
         canvasOn(true);
         requestAnimationFrame(frame);
       };
@@ -177,20 +203,38 @@ export function live(card: HTMLElement, early: Event[]): () => void {
     });
   }
   const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-  /** Brings what a press put on the page above the foot of the window, and above the button that floats there on a phone. */
-  function bring(what: Element) {
-    const over = what.getBoundingClientRect().bottom + 12 + (parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0) - innerHeight;
-    if (over > 0) scrollBy({ top: over, behavior: less.matches ? "auto" : "smooth" });
+  const styled = (el: Element, name: "top" | "scrollPaddingBottom") => parseFloat(getComputedStyle(el)[name]) || 0;
+  /** What of the window is clear: under the header, with the name of the graph's scale, and above the button that floats at the foot on a phone. */
+  function clear(): readonly [top: number, foot: number] {
+    const bar = document.querySelector<HTMLElement>(".front-bar");
+    return [(bar ? styled(bar, "top") + bar.offsetHeight : 0) + 28, innerHeight - 12 - styled(document.documentElement, "scrollPaddingBottom")];
+  }
+  /** Brings the foot of something on the card into the clear part of the window. With `graph`, all of the graph stays there or comes back to it, whatever else has no room. */
+  function bring(what: Element, graph = false) {
+    const [top, foot] = clear(), over = Math.max(0, what.getBoundingClientRect().bottom - foot), by = graph ? Math.min(over, plot.getBoundingClientRect().top - top) : over;
+    if (by) scrollBy({ top: by, behavior: less.matches ? "auto" : "smooth" });
   }
 
   /* ---- reading a dot ---- */
   let on = -1;
   /** Which press the replay or the coins are answering, if they are, so that a later one ends it. */
   let playing = 0, tossing = 0, presses = 0;
+  /** The sides on the graph while the first tries are, so that a turned phone can have them again. */
+  let out: Int8Array | undefined;
+  const notes = [...plot.querySelectorAll<HTMLElement>(".front-sky-note")], none = grip.ariaValueText;
   function read(i: number) {
     on = i;
     ring.hidden = i < 0;
-    if (i < 0) return;
+    // A name the ring or its two lines would run through gives way while they are there.
+    const box = plot.getBoundingClientRect(), px = box.left + ((home.x[i] ?? 0) / BOX[0]) * box.width, py = box.top + ((home.y[i] ?? 0) / BOX[1]) * box.height;
+    for (const n of notes) {
+      const b = n.getBoundingClientRect();
+      n.toggleAttribute("data-under", i >= 0 && ((py > b.top - 10 && py < b.bottom + 10 && b.left < px + 10) || (px > b.left - 10 && px < b.right + 10 && b.bottom > py - 10)));
+    }
+    if (i < 0) {
+      [grip.ariaValueNow, grip.ariaValueText] = ["1", none];
+      return;
+    }
     ring.style.setProperty("--x", `${(home.x[i]! / BOX[0]) * 100}%`);
     ring.style.setProperty("--y", `${(home.y[i]! / BOX[1]) * 100}%`);
     ring.dataset.kind = ["both", "only", "neither"][rows.found[i]!];
@@ -216,7 +260,8 @@ export function live(card: HTMLElement, early: Event[]): () => void {
   }
   /** Whether the finished graph is on show and nothing is under way, so there is a dot to read. */
   const readable = () => step === "found" && !playing && !tossing;
-  const KEYS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  /** Which way a key goes, and how far off the next planet is at the least. */
+  const KEYS: Record<string, readonly [number, number, number]> = { ArrowLeft: [-1, 0, 3], ArrowRight: [1, 0, 3], ArrowUp: [0, -1, 3], ArrowDown: [0, 1, 3], PageUp: [0, -1, 40], PageDown: [0, 1, 40], Home: [-1, 0, 0], End: [1, 0, 0] };
   function key(e: KeyboardEvent) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const way = KEYS[e.key];
@@ -224,12 +269,14 @@ export function live(card: HTMLElement, early: Event[]): () => void {
     if (!way) return;
     e.preventDefault();
     if (!readable()) return;
+    // The planet of the quietest star, or of the noisiest.
+    if (!way[2]) return read(home.x.reduce((a, x, i) => (x * way[0] > home.x[a]! * way[0] ? i : a), 0));
     if (on < 0) return read(rows.found.indexOf(ONLY));
     let best = on, least = Infinity;
     for (let i = 0; i < many; i++) {
       const dx = ((home.x[i]! - home.x[on]!) / BOX[0]) * wide, dy = ((home.y[i]! - home.y[on]!) / BOX[1]) * tall;
       const ahead = dx * way[0] + dy * way[1], aside = Math.abs(dx * way[1]) + Math.abs(dy * way[0]), d = ahead + aside * 2.5;
-      if (ahead > 3 && d < least) [least, best] = [d, i];
+      if (ahead > way[2] && d < least) [least, best] = [d, i];
     }
     read(best);
   }
@@ -243,6 +290,7 @@ export function live(card: HTMLElement, early: Event[]): () => void {
     const mine = (playing = ++presses);
     shut();
     label(true);
+    bring(how, true);
     for (const at of STEPS) {
       tell(told[at], true);
       if (!(await go(at, at === "usual" || at === "found" ? SHORT : MOVE)) || playing !== mine) return;
@@ -266,8 +314,9 @@ export function live(card: HTMLElement, early: Event[]): () => void {
   /** Puts the panel away, whatever it was in the middle of. */
   function shut() {
     if (panel.hidden) return;
-    if (tossing) canvasOn(false);
-    tossing = 0;
+    if (out) canvasOn(false);
+    if (tossing) tell(rest);
+    [tossing, out] = [0, undefined];
     panel.hidden = true;
     ask.setAttribute("aria-expanded", "false");
   }
@@ -291,14 +340,18 @@ export function live(card: HTMLElement, early: Event[]): () => void {
       d += `M${at - STRIP.pile / 2 + 0.4} ${100 - n}h${STRIP.pile - 0.8}v0.8h${0.8 - STRIP.pile}z`;
       return [along(at), n] as const;
     };
-    bring(panel);
     let k = 0;
     if (!less.matches) {
-      if (back) await pause(SHORT + LATE + 50);
-      for (; k < SLOWLY; k++) {
+      // The first tries are shown on the graph, so the graph and what is said of them have to be in the window together. Where there is no room for both, it goes straight to the pile.
+      const [top, foot] = clear(), both = said.getBoundingClientRect().bottom - plot.getBoundingClientRect().top <= foot - top;
+      bring(panel, both);
+      // Its own last act is to put the canvas away.
+      if (back) await going;
+      for (; both && k < SLOWLY; k++) {
         if (tossing !== mine || signal.aborted) return;
-        draw(sceneAt("found"), true, sides[k]);
+        draw(sceneAt("found"), (out = sides[k]));
         canvasOn(true);
+        show(RINGS);
         const [at, n] = lay(k);
         pile.setAttribute("d", d);
         last.hidden = false;
@@ -308,8 +361,11 @@ export function live(card: HTMLElement, early: Event[]): () => void {
       }
       if (tossing !== mine || signal.aborted) return;
       canvasOn(false);
+      out = undefined;
+      show(rest);
       last.hidden = true;
-      said.textContent = `And ${TRIES - SLOWLY} more.`;
+      said.textContent = both ? `And ${TRIES - SLOWLY} more.` : `${say(TRIES)} tries.`;
+      bring(panel);
       await new Promise<void>((done) => {
         let t0 = 0;
         const frame = (now: number) => {
@@ -323,6 +379,7 @@ export function live(card: HTMLElement, early: Event[]): () => void {
       });
       if (tossing !== mine || signal.aborted) return;
     }
+    else bring(panel);
     for (; k < TRIES; k++) lay(k);
     pile.setAttribute("d", d);
     const most = Math.max(...ahead);
@@ -337,8 +394,14 @@ export function live(card: HTMLElement, early: Event[]): () => void {
   /** A press, and one kept from before this was here. */
   const press = (e: Event) => {
     const t = e.target as Element;
+    // The second half of a double-click is the same press, and would undo the first.
+    if (e instanceof MouseEvent && e.detail > 1 && !t.closest(".front-sky")) return;
     if (how.contains(t)) return playing ? halt() : void play();
-    if (ask.contains(t)) return panel.hidden ? void luck() : shut();
+    if (ask.contains(t)) {
+      if (panel.hidden) return void luck();
+      shut();
+      return bring(how, true);
+    }
     if (e instanceof MouseEvent && t.closest(".front-sky") && readable()) {
       const i = nearest(e, 26);
       if (i < 0) return leave();
@@ -347,11 +410,18 @@ export function live(card: HTMLElement, early: Event[]): () => void {
     }
   };
   card.addEventListener("click", press, { signal });
+  /** Where a finger came down on the graph, and whether it is being drawn across it. One that goes up or down scrolls the page. */
+  let finger: { x: number; y: number; along: boolean } | undefined;
   const point = (e: PointerEvent) => {
-    if (e.pointerType !== "mouse" || !readable()) return;
-    const i = nearest(e, 14);
+    const mouse = e.pointerType === "mouse";
+    if (!readable() || !(mouse || finger)) return;
+    if (finger) finger.along ||= Math.abs(e.clientX - finger.x) > Math.max(8, Math.abs(e.clientY - finger.y));
+    if (!mouse && !finger!.along) return;
+    const i = nearest(e, mouse ? 14 : 40);
     if (i >= 0 && i !== on) read(i);
   };
+  grip.addEventListener("pointerdown", (e) => (finger = e.pointerType === "mouse" ? undefined : { x: e.clientX, y: e.clientY, along: false }), { signal });
+  for (const end of ["pointerup", "pointercancel"]) grip.addEventListener(end, () => (finger = undefined), { signal });
   grip.addEventListener("pointermove", point, { signal });
   grip.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && readable() && leave(), { signal });
   grip.addEventListener("keydown", key, { signal });
@@ -361,9 +431,8 @@ export function live(card: HTMLElement, early: Event[]): () => void {
   const again = () => {
     measure();
     // A step's own place is worked out for the shape of the graph. On the way to one, the next frame has the new size.
-    if (canvas.hidden || card.hasAttribute("data-moving") || tossing) return;
-    scene = sceneAt(step);
-    draw(scene, true);
+    if (canvas.hidden || card.hasAttribute("data-moving")) return;
+    draw((scene = sceneAt(step)), out);
   };
   const watch = new ResizeObserver(() => (plot.clientWidth !== wide || plot.clientHeight !== tall) && again());
   watch.observe(plot);

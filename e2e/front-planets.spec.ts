@@ -11,7 +11,8 @@ import { buildAhead, uniqueEmail, warm } from "./helpers";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const ON = "/dev/home?planets=on";
-const REST = "12,000 test planets. Press one.";
+const REST = "12,000 made-up planets, hidden in starlight to test two filters. Press one.";
+const RINGS = "A small planet turns into a ring when its star’s coin goes to the usual filter.";
 const PLANET = /^Test planet [\d,]+\. \d\.\d Earths across, round a star with [\d,]+ parts per million of noise\. (Both filters|Only the per-star filter|Neither filter) found it\.$/;
 const LUCK = "In 1,000 tries, luck never gave the per-star filter more than 70 extra planets. The real search gave it 540.";
 
@@ -52,6 +53,16 @@ const settled = async (page: Page) => {
   await expect(card(page)).toHaveAttribute("data-at", "found");
   await expect(card(page)).not.toHaveAttribute("data-drawn");
   await expect(card(page).locator("canvas:visible")).toHaveCount(0);
+};
+/** What of the window is clear between the header and, on a phone, the floating button, and where something on the card stands. */
+const clear = (page: Page) =>
+  page.evaluate(() => {
+    const float = document.querySelector(".front-planets-float")!.getBoundingClientRect();
+    return [document.querySelector(".front-bar")!.getBoundingClientRect().bottom, float.height ? Math.min(innerHeight, float.top) : innerHeight] as const;
+  });
+const within = async (page: Page, what: Locator) => {
+  const box = (await what.boundingBox())!, [top, foot] = await clear(page);
+  return box.y >= top && box.y + box.height <= foot;
 };
 const axe = async (page: Page, what: string) => expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`), what).toEqual([]);
 
@@ -148,6 +159,10 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       await expect(page.getByRole("table", { name: "Test planets by which filter found them" })).toContainText("3,420");
       await expect(page.locator(".front-planets-do")).toBeHidden();
       await expect(page.locator("[data-grip]")).toBeHidden();
+      // Nor is anybody told to press what can't answer.
+      await expect(line(page)).toBeVisible();
+      await expect(page.getByText("Press one.", { exact: true })).toBeHidden();
+      await expect(page.getByRole("heading", { name: "Falls dropped when a nurse stayed in each bay" })).toBeVisible();
       await expect(page.getByRole("link", { name: "Build your exhbt" }).filter({ visible: true }).first()).toBeInViewport();
       expect(await wide(page)).toBeLessThanOrEqual(0);
     } finally {
@@ -209,8 +224,21 @@ test("by the keys: the first press finds one only the per-star filter found, and
     await expect(line(page)).toHaveText(PLANET);
     expect(await dot(page).getAttribute("aria-valuetext")).toBe(await line(page).innerText());
   }
+  // Home and End are the quietest star and the noisiest, and Page Up and Page Down a longer way than an arrow. None of them moves the page.
+  const box = (await page.locator("[data-plot]").boundingBox())!, y = await page.evaluate(() => scrollY);
+  await page.keyboard.press("End");
+  expect((await place())[0]).toBeGreaterThan(box.x + box.width * 0.97);
+  await page.keyboard.press("Home");
+  expect((await place())[0]).toBeLessThan(box.x + box.width * 0.04);
+  await page.keyboard.press("ArrowRight");
+  const was = (await place())[1], way = was > box.y + box.height / 2 ? "PageUp" : "PageDown";
+  await page.keyboard.press(way);
+  expect(((await place())[1] - was) * (way === "PageUp" ? -1 : 1)).toBeGreaterThan(30);
+  expect(await page.evaluate(() => scrollY)).toBe(y);
   await page.keyboard.press("Escape");
   await expect(line(page)).toHaveText(REST);
+  // Put away, it isn't remembered.
+  await expect(dot(page)).toHaveAttribute("aria-valuetext", "None chosen. The arrow keys choose one.");
 });
 
 test("by a finger on a phone: a tap reads the dot, and what it says stands clear of the floating button", async ({ browser, baseURL }) => {
@@ -232,6 +260,49 @@ test("by a finger on a phone: a tap reads the dot, and what it says stands clear
   } finally {
     await phone.close();
   }
+});
+
+test("a finger drawn sideways reads the dots it passes, and one drawn up or down is left to scroll", async ({ page }) => {
+  await open(page, 390, 844);
+  await page.locator("[data-plot]").evaluate((e) => scrollBy({ top: e.getBoundingClientRect().top - 200, behavior: "instant" }));
+  await dot(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(line(page)).toHaveText(PLANET);
+  await page.keyboard.press("Escape");
+  await expect(line(page)).toHaveText(REST);
+  expect(await dot(page).evaluate((e) => getComputedStyle(e).touchAction)).toContain("pan-y");
+  // The tool has no finger that moves in every engine, so these are the events a browser sends for one.
+  const draw = (along: number, down: number) =>
+    dot(page).evaluate(
+      (grip, [dx, dy]) => {
+        const box = grip.getBoundingClientRect(), x = box.left + 40, y = box.top + box.height / 2, said: string[] = [];
+        const send = (type: string, k: number) => grip.dispatchEvent(new PointerEvent(type, { pointerType: "touch", pointerId: 7, isPrimary: true, bubbles: true, clientX: x + dx! * k, clientY: y + dy! * k }));
+        send("pointerdown", 0);
+        for (let k = 1; k <= 10; k++) {
+          send("pointermove", k);
+          said.push(document.querySelector("[data-line]")!.textContent!.replace(/\s+/g, " "));
+        }
+        send("pointerup", 10);
+        send("pointermove", 11);
+        return [...new Set(said)];
+      },
+      [along, down],
+    );
+  expect(await draw(2, 8)).toEqual([REST]);
+  const read = await draw(20, 2);
+  expect(read.length).toBeGreaterThan(5);
+  expect(read.at(-1)).toMatch(PLANET);
+  expect(await line(page).innerText()).toBe(read.at(-1));
+});
+
+test("a name on the graph gives way where the lines from a dot would run through it", async ({ page }) => {
+  await open(page);
+  const box = (await page.locator("[data-plot]").boundingBox())!, name = page.getByText("Both filters find these 2,040"), at = (await name.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.6, at.y + at.height / 2);
+  await expect(line(page)).toHaveText(PLANET);
+  await expect(name).toBeHidden();
+  await page.mouse.move(5, 5);
+  await expect(name).toBeVisible();
 });
 
 /** Every step the graph went through from now on. */
@@ -259,7 +330,7 @@ for (const calm of [false, true]) {
       await expect(page.getByText("Both filters find these 2,040")).toBeHidden();
       expect(await tall(page)).toBe(high);
     }
-    await expect(line(page)).toHaveText("26% more small test planets found. The per-star filter finds the usual one’s 2,040 and 540 more.");
+    await expect(line(page)).toHaveText("26% more small test planets found. The per-star filter is set to each star’s own noise. It finds the same 2,040 and 540 more.");
     await expect(how(page)).toBeVisible();
     await settled(page);
     await expect(page.getByText("Both filters find these 2,040")).toBeVisible();
@@ -271,6 +342,141 @@ for (const calm of [false, true]) {
     await expect(line(page)).toHaveText(PLANET);
   });
 }
+
+test("until the last step no dot is larger than another, so nothing gives away what the per-star filter will find", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as { round?: Set<number> }, arc = CanvasRenderingContext2D.prototype.arc;
+    w.round = new Set();
+    CanvasRenderingContext2D.prototype.arc = function (...a) {
+      w.round!.add(Math.round(a[2] * 100));
+      return arc.apply(this, a);
+    };
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page);
+  await card(page).evaluate((c) => {
+    const w = window as { round?: Set<number>; rounds?: Record<string, number> };
+    w.rounds = {};
+    // The step is named just before it is drawn, and every step is over a second long.
+    let last = "";
+    new MutationObserver(() => {
+      if (c.dataset.at === last) return;
+      last = c.dataset.at!;
+      w.rounds![last] = -1;
+      setTimeout(() => {
+        w.rounds![c.dataset.at!] = w.round!.size;
+        w.round!.clear();
+      }, 300);
+    }).observe(c, { attributes: true });
+  });
+  await how(page).click();
+  await expect(line(page)).toContainText("26% more small test planets found.");
+  const rounds = await page.evaluate(() => (window as { rounds?: Record<string, number> }).rounds!);
+  expect(STEPS.slice(0, 4).map((s) => rounds[s])).toEqual([1, 1, 1, 1]);
+});
+
+test("a double-click starts it once, and doesn't stop what it started", async ({ page }) => {
+  await open(page);
+  await how(page).dblclick();
+  await expect(card(page)).toHaveAttribute("data-at", "stars");
+  await page.waitForTimeout(600);
+  await expect(stop(page)).toBeVisible();
+  await expect(card(page)).toHaveAttribute("data-at", /stars|noise/);
+});
+
+for (const [width, height] of [[390, 844], [390, 664]] as const) {
+  test(`on a phone ${height} tall the graph is in the window whenever it moves: the replay's, after the coins too, and the first tries'`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page, width, height);
+    const plot = page.locator("[data-plot]"), said = page.locator("[data-tries]"), panel = page.locator("#front-luck");
+    await luck(page).click();
+    await expect(said).toHaveText(height > 700 ? /^Try 1/ : /^(1,000 tries\.|In 1,000)/);
+    if (height > 700) {
+      await expect.poll(() => within(page, plot)).toBe(true);
+      expect(await within(page, said)).toBe(true);
+      await expect(line(page)).toHaveText(RINGS);
+    } else await expect(line(page)).toHaveText(REST);
+    await expect(said).toHaveText(LUCK);
+    await expect(line(page)).toHaveText(REST);
+    await expect.poll(() => within(page, said)).toBe(true);
+    await expect.poll(async () => (await panel.boundingBox())!.y + (await panel.boundingBox())!.height <= (await clear(page))[1]).toBe(true);
+    await how(page).click();
+    await expect.poll(() => within(page, plot)).toBe(true);
+    await expect(card(page)).toHaveAttribute("data-at", "noise");
+    for (const what of [plot, line(page), stop(page)]) expect(await within(page, what)).toBe(true);
+    await stop(page).click();
+    await settled(page);
+    // Put away again, the graph is where it can be seen.
+    await luck(page).click();
+    await expect(said).toHaveText(/^(Try 1|1,000)/);
+    await luck(page).click();
+    await expect(panel).toBeHidden();
+    await expect.poll(() => within(page, plot)).toBe(true);
+  });
+}
+
+test("the coins stay on the graph when a replay is cut short for them, and when the window changes under them", async ({ page }) => {
+  test.setTimeout(120_000);
+  const painted = () => card(page).locator("canvas").evaluate((c: HTMLCanvasElement) => (c.hidden ? 0 : c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v > 0).length));
+  await open(page, 390, 844);
+  const said = page.locator("[data-tries]");
+  for (const wait of [300, 2_600, 5_600]) {
+    await how(page).click();
+    await page.waitForTimeout(wait);
+    await luck(page).click();
+    await expect(said).toHaveText(/^Try 1/);
+    // Its rings were there for a moment and then the replay's own end took them away.
+    for (let look = 0; look < 3; look++) {
+      expect(await card(page).getAttribute("data-drawn"), `pressed ${wait} ms in`).toBe("");
+      expect(await painted()).toBeGreaterThan(5_000);
+      await page.waitForTimeout(300);
+    }
+    await luck(page).click();
+    await settled(page);
+  }
+  await luck(page).click();
+  await expect(said).toHaveText(/^Try 1/);
+  await page.setViewportSize({ width: 700, height: 844 });
+  await expect.poll(() => card(page).locator("canvas").evaluate((c: HTMLCanvasElement) => Math.abs(c.getBoundingClientRect().width - c.width / Math.min(3, devicePixelRatio)) < 2)).toBe(true);
+  expect(await painted()).toBeGreaterThan(5_000);
+  await expect(card(page)).toHaveAttribute("data-drawn", "");
+});
+
+test("on a phone the two buttons stand clear of the floating one, and a phone on its side has the one button in view", async ({ page }) => {
+  await open(page, 390, 844);
+  // The preview's own bar stands over the page until the site is public.
+  const bar = await page.locator(".front-bar").evaluate((e) => e.getBoundingClientRect().top);
+  for (const b of [how(page), luck(page)]) {
+    const box = (await b.boundingBox())!;
+    expect(box.y - bar + box.height).toBeLessThanOrEqual((await clear(page))[1]);
+  }
+  await expect(page.getByText("From Alex’s page", { exact: true })).toBeVisible();
+  await open(page, 844, 390);
+  await expect(page.getByRole("link", { name: "Build your exhbt" }).filter({ visible: true }).first()).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".front-planets-float")).toBeHidden();
+});
+
+test("under it come three other subjects, then the strip with rows and page both showing, which a hand moves and the scroll doesn't", async ({ page }) => {
+  await open(page);
+  const heads = await page.locator("main h2:visible").allInnerTexts();
+  expect(heads.slice(1, 3)).toEqual(["Three more, from other subjects.", "It starts with a spreadsheet."]);
+  const row = page.getByRole("region", { name: "Three more, from other subjects." });
+  await expect(row.getByRole("listitem")).toHaveCount(3);
+  await expect(row.getByRole("img")).toHaveCount(3);
+  await expect(row).toContainText("These three projects are made up.");
+  const strip = page.getByRole("region", { name: "It starts with a spreadsheet." }), glass = strip.getByRole("slider");
+  await strip.scrollIntoViewIfNeeded();
+  await expect(strip.locator("[data-feed]")).toHaveAttribute("data-ready", "");
+  const edge = () => strip.locator("[data-pane]").evaluate((e) => [e.getBoundingClientRect().top - e.closest("[data-feed]")!.getBoundingClientRect().top, e.closest("[data-feed]")!.getBoundingClientRect().height] as const);
+  const [top, high] = await edge();
+  expect(high - top).toBeGreaterThan(150);
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(400);
+  expect((await edge())[0]).toBe(top);
+  await glass.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(async () => (await edge())[0]).toBeLessThan(top);
+});
 
 test("a second press stops it, wherever it has got to, and the picture is whole again", async ({ page }) => {
   await open(page);
@@ -407,12 +613,20 @@ test("letters twice the size, a contrast theme and paper each keep the picture a
   expect(await wide(page)).toBeLessThanOrEqual(0);
   const over = (what: Locator) => what.evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.textContent));
   expect(await over(card(page).locator("button, h2, .front-sky-note, [data-line], .front-address"))).toEqual([]);
+  // The coins' words change, and the room for the longest of them is there from the start.
+  await luck(page).click();
+  await expect(page.locator("[data-tries]")).toHaveText(/^(1,000 tries\.|And 997)/);
+  const high = await tall(page);
+  await expect(page.locator("[data-tries]")).toHaveText(LUCK);
+  expect(await tall(page)).toBe(high);
 
   await open(page);
   const shown = (kind: string) => page.locator(`[data-kind=${kind}]`).first().evaluate((e) => getComputedStyle(e).stroke);
   if (browserName === "chromium") {
     await page.emulateMedia({ forcedColors: "active" });
     expect(await shown("only")).not.toBe(await shown("both"));
+    // The finding has the reader's own text colour. The site's jade is dim on a black ground.
+    expect(await shown("only")).toBe(await line(page).evaluate((e) => getComputedStyle(e).color));
     // The canvas has the theme's colours too: a step is drawn, and isn't the ground's.
     await how(page).click();
     await expect(card(page)).toHaveAttribute("data-at", "noise");
@@ -424,6 +638,7 @@ test("letters twice the size, a contrast theme and paper each keep the picture a
   await expect(page.locator(".front-planets-do")).toBeHidden();
   await expect(page.locator("[data-plot] > svg")).toBeVisible();
   await expect(page.getByText("Both filters find these 2,040")).toBeVisible();
+  await expect(page.getByText("Press one.", { exact: true })).toBeHidden();
 });
 
 test("the server's dots and the script's are the same picture", async ({ page, browserName }) => {

@@ -3,10 +3,10 @@
 @layer components {
   .front-planets {
     --card: 1rem;
-    padding-top: 6px;
+    padding-top: 0;
   }
   .front-planets .front-h1[data-size="home"] {
-    padding-bottom: 0;
+    padding-block: 0.75rem 0;
     font-size: min(11.2vw, 3.25rem);
     line-height: 1;
   }
@@ -14,13 +14,25 @@
   .front-planets-go {
     display: none;
   }
+  /* It lies in the room beside the address, so it costs a phone no height. */
+  .front-planets-words {
+    position: relative;
+  }
+  .front-planets-from {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    left: 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--color-graphite);
+  }
   .front-planets-page {
     min-width: 0;
   }
   .front-planets-card {
     position: relative;
-    margin-top: 2.25rem;
-    padding: 1rem var(--card);
+    margin-top: 2.125rem;
+    padding: 0.875rem var(--card) 1rem;
     border-radius: 22px;
     background: var(--color-surface);
     box-shadow: 0 0 0 1px rgb(14 15 18 / 0.08), 0 30px 60px -34px rgb(14 15 18 / 0.34);
@@ -44,24 +56,28 @@
   }
   .front-planets-card .front-alex-line {
     margin: 0;
-    font-size: 0.8125rem;
+    font-size: min(0.8125rem, 3.25vw);
+  }
+  .front-planets-card .front-alex {
+    gap: 12px;
   }
   .front-planets-card .front-found {
     margin: 0;
-    padding-top: 10px;
+    padding-top: 8px;
     font-size: min(1.6875rem, 7.4vw);
     line-height: 1.06;
   }
 
   /* ---- the graph. Its scales stand in its margins, so the plot is this box exactly ---- */
   .front-sky {
+    --sky-only: var(--sky-found);
     --sky-both: color-mix(in srgb, var(--sky-many) 60%, var(--color-surface));
     --sky-missed: color-mix(in srgb, var(--color-field) 36%, var(--color-surface));
     --sky-star: color-mix(in srgb, var(--color-field) 90%, var(--color-ink));
     --sky-wait: color-mix(in srgb, var(--color-field) 72%, var(--color-surface));
     position: relative;
-    height: clamp(12rem, 27svh, 17rem);
-    margin: 1.75rem 0 3.375rem 1.125rem;
+    height: clamp(11.5rem, 23svh, 17rem);
+    margin: 1.625rem 0 3.25rem 1.125rem;
     font-size: 0.75rem;
     line-height: 1rem;
     color: var(--color-slate);
@@ -179,7 +195,13 @@
   }
   .front-sky-note[data-note="half"] {
     right: 0;
-    translate: 0 calc(-100% - 3px);
+    translate: 0 calc(-100% - 2px);
+    padding: 0 0 0 0.5em;
+    /* Ground of its own: a dark dot against its first letter reads as a dash. */
+    background: var(--color-surface);
+  }
+  .front-sky-note[data-under] {
+    visibility: hidden;
   }
   .front-sky-note:is([data-note="both"], [data-note="only"]) {
     white-space: normal;
@@ -216,7 +238,8 @@
   .front-sky-grip {
     border-radius: 4px;
     cursor: crosshair;
-    touch-action: manipulation;
+    /* Up and down scrolls the page. A finger drawn sideways reads the dots. */
+    touch-action: pan-y pinch-zoom;
     -webkit-tap-highlight-color: transparent;
   }
   .front-sky-grip[hidden],
@@ -274,11 +297,11 @@
     font-weight: 600;
     color: var(--color-ink);
   }
-  .front-planets-line > span,
-  .front-planets-line::before {
+  :is(.front-planets-line, .front-luck-said) > span,
+  :is(.front-planets-line, .front-luck-said)::before {
     grid-area: 1 / 1;
   }
-  .front-planets-line::before {
+  :is(.front-planets-line, .front-luck-said)::before {
     content: attr(data-longest);
     visibility: hidden;
   }
@@ -328,7 +351,7 @@
     color: var(--color-graphite);
   }
   .front-luck-said {
-    min-height: calc(3lh + 0.75rem);
+    display: grid;
     padding-top: 0.75rem;
     font-family: var(--font-display);
     font-size: 1.125rem;
@@ -432,11 +455,63 @@
     right: 0;
   }
 
-  /* ---- the strip of glass, a screen further down ---- */
+  /* ---- three more, from other subjects ---- */
+  .front-subjects,
   .front-rota {
-    margin-top: clamp(3.5rem, 12svh, 8rem);
+    margin-top: clamp(3.5rem, 11svh, 6.5rem);
   }
-  /* The window its page comes out of waits above the strip, over the planets, and must let every press through to them. */
+  .front-subjects ul {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding: 1.75rem 0 0;
+    list-style: none;
+  }
+  .front-subjects li {
+    min-width: 0;
+    padding: 1.25rem;
+    border-radius: 22px;
+    background: var(--color-surface);
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  .front-subjects-of {
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: var(--color-graphite);
+  }
+  .front-subjects-of b {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .front-subjects h3 {
+    margin: 0;
+    padding: 0.25rem 0 1rem;
+    font-size: 1.375rem;
+    line-height: 1.5625rem;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .front-subjects .front-graph {
+    max-width: 26rem;
+  }
+
+  /* ---- the strip of glass: the page above it, the spreadsheet it came from below ---- */
+  .front-rota .front-feed {
+    margin-top: 1.75rem;
+  }
+  .front-rota .front-feed[data-feed="hand"] {
+    --rest: 14.75rem;
+  }
+  .front-rota[data-graphs] .front-feed[data-feed="hand"] {
+    --rest: 19.5rem;
+  }
+  .front-rota .front-feed[data-feed="hand"] .front-face > div {
+    min-height: calc(var(--rest) + var(--pane) + 10.5rem);
+  }
+  .front-rota .front-fact {
+    padding-top: 1.25rem;
+  }
+  /* The window its page comes out of waits above the strip, over what is there, and must let every press through to it. */
   .front-rota .front-face {
     pointer-events: none;
   }
@@ -464,6 +539,9 @@
   }
   /* The widths are in the reader's own type, as they are on every new page (decision 0051). First the narrowest phones. */
   @container front (width < 22.5rem) {
+    .front-planets-from {
+      display: none;
+    }
     .front-sky {
       margin-bottom: 4.375rem;
     }
@@ -473,9 +551,6 @@
     .front-sky-ends > :not(b) {
       order: 1;
       width: 100%;
-    }
-    .front-luck-said {
-      min-height: calc(4lh + 0.75rem);
     }
   }
   /* A phone with large text: the names on the graph give up some of their size and stand clear of each other. */
@@ -497,16 +572,24 @@
       display: none;
     }
   }
-  /* A phone on its side has no room for it to stand over the page. */
-  @media (height <= 500px) {
-    .front-planets-float {
-      position: relative;
-      bottom: 0;
-    }
-  }
   @container front (width >= 40rem) {
     .front-planets {
       --card: 1.75rem;
+    }
+    .front-planets-from {
+      display: none;
+    }
+    .front-planets-lead {
+      display: block;
+      max-width: 24em;
+      padding-top: 1rem;
+      font-size: 1.125rem;
+      line-height: 1.75rem;
+      color: var(--color-graphite);
+      text-wrap: pretty;
+    }
+    .front-subjects ul {
+      gap: 1.25rem;
     }
     .front-planets-card {
       padding-block: 1.5rem;
@@ -553,7 +636,6 @@
       font-size: 1rem;
     }
     .front-luck-said {
-      min-height: calc(2lh + 0.75rem);
       font-size: 1.25rem;
       line-height: 1.625rem;
     }
@@ -593,13 +675,10 @@
       white-space: nowrap;
     }
     .front-planets-lead {
-      display: block;
-      max-width: 24em;
       padding-top: 1.25rem;
-      font-size: 1.125rem;
-      line-height: 1.75rem;
-      color: var(--color-graphite);
-      text-wrap: pretty;
+    }
+    .front-subjects ul {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .front-planets-go {
       display: block;
@@ -617,9 +696,31 @@
       margin-top: 1.875rem;
     }
   }
-  /* A button with no script behind it isn't offered. */
+  /* A phone on its side: the opening line takes one row or two, and the button stands under it, not over the page. */
+  @media (width < 64rem) and (height <= 500px) {
+    :root:has(.front-planets) {
+      scroll-padding-bottom: 0;
+    }
+    .front-planets .front-h1[data-size="home"] {
+      font-size: min(2.25rem, 8.5vw);
+      text-wrap: balance;
+    }
+    .front-planets .front-h1 > span {
+      display: inline;
+    }
+    .front-planets-go {
+      display: block;
+      padding-top: 1rem;
+    }
+    .front-planets-from,
+    .front-planets-float {
+      display: none;
+    }
+  }
+  /* A button with no script behind it isn't offered, nor is a press on a dot. */
   @media (scripting: none) {
-    .front-planets-do {
+    .front-planets-do,
+    .front-planets-press {
       display: none;
     }
   }
@@ -646,16 +747,22 @@
       background: CanvasText;
     }
     .front-planets-card,
+    .front-subjects li,
     .front-planets-float {
       border: 1px solid CanvasText;
     }
   }
   @media print {
     .front-planets-do,
+    .front-planets-press,
     .front-planets-float {
       display: none;
     }
-    .front-planets-card {
+    .front-rota .front-face > div {
+      min-height: 0 !important;
+    }
+    .front-planets-card,
+    .front-subjects li {
       box-shadow: none;
       break-inside: avoid;
     }
