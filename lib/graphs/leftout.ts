@@ -363,7 +363,9 @@ export function linked(T: Tracer, t: Table, paper: Paper, a: string, b: string):
 /** Where each number was placed in the end, which may be a second table with the same numbers. */
 export const placedIn = (T: Tracer, tr: Trace[][]): Table[] =>
   T.sheets.flatMap((_, g): Table[] => {
-    const used = tr.flatMap((r, i) => r.flatMap((x, j) => (x.hit?.spot?.g === g && (x.is === "placed" || x.is === "line") ? [{ i, j, p: x.hit.spot }] : [])));
+    const used = tr.flatMap((r, i) =>
+      r.flatMap((x, j) => (x.hit?.spot?.g === g && (x.is === "placed" || x.is === "line") ? [{ i, j, p: x.hit.spot }] : [])),
+    );
     return used.length > 1 ? [{ g, used, things: pairsOf(used, (a, b) => a.j === b.j), points: pairsOf(used, (a, b) => a.i === b.i) }] : [];
   });
 /** Rows whose name isn't the one beside their numbers: a name from another table, or one that is nowhere in the material. The name the table gives, by row. */
@@ -405,7 +407,8 @@ export function wrongNames(T: Tracer, tables: Table[], rows: string[], paper: Pa
         none = mine.length > 0 && missing > mine.length / 2;
       const bare = !/[A-Za-z]{2}|[A-Za-z]\d|\d\s?[-\u2013]\s?\d|^[<>]|\d\+$/.test(there);
       if (none) out.push({ i, there, from: bare ? "doubt" : "nowhere" });
-      else if (!linked(T, t, paper, rows[i]!, there)) out.push({ i, there, from: !bare && known >= 2 && known >= rows.length / 2 ? "elsewhere" : "doubt" });
+      else if (!linked(T, t, paper, rows[i]!, there))
+        out.push({ i, there, from: !bare && known >= 2 && known >= rows.length / 2 ? "elsewhere" : "doubt" });
     }
   }
   return out;

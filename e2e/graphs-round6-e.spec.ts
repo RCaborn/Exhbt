@@ -185,7 +185,9 @@ test("round6-e", async () => {
       ),
       names = mid.map((_, k) => `${k * 20} g`),
       data = rows(
-        { name: "Block", type: "order", levels: names, v: names.map((_, k) => k), at: names.map((_, k) => k * 20), unit: "g" } as Parameters<typeof rows>[0],
+        { name: "Block", type: "order", levels: names, v: names.map((_, k) => k), at: names.map((_, k) => k * 20), unit: "g" } as Parameters<
+          typeof rows
+        >[0],
         num("Bend", mid, dp, u || undefined),
       );
     return {
@@ -483,7 +485,11 @@ test("round6-e", async () => {
     const pages = FRAMES.map(({ i, w }) => ({ id: `frame ${i}`, q: named(bends(i).g, w, PAGE) })),
       at = pages.filter(({ q }) => q.at === "line"),
       close = at.filter(({ q }) => q.at !== "off the picture" && q.row < 30);
-    is(`3 must: of ${at.length} names at their line, not one in eight has other words within 30 px on its row`, close.length * 8 < at.length, tell(close));
+    is(
+      `3 must: of ${at.length} names at their line, not one in eight has other words within 30 px on its row`,
+      close.length * 8 < at.length,
+      tell(close),
+    );
     for (const [i, w] of [
       [24, 390],
       [33, 320],
@@ -492,7 +498,11 @@ test("round6-e", async () => {
       [60, 720],
     ] as const) {
       const q = named(bends(i).g, w, PAGE);
-      is(`3 must: the line has room, so its name moves along it, clear of the number beside it, frame ${i} at ${w}`, q.at === "line" && q.row >= 30, q.say);
+      is(
+        `3 must: the line has room, so its name moves along it, clear of the number beside it, frame ${i} at ${w}`,
+        q.at === "line" && q.row >= 30,
+        q.say,
+      );
     }
     // Where there is no such room, a name beside a number is still better than one with a pointer.
     for (const [i, w] of [
@@ -638,7 +648,11 @@ test("round6-e", async () => {
         (p) => !p.tested && p.press.includes(`${part}.`),
         van(part, last),
       );
-    both("4 must not: weeks aren\u2019t what was counted", (p) => !p.tested, van("Six weeks before and after, with no second van to compare it with", last));
+    both(
+      "4 must not: weeks aren\u2019t what was counted",
+      (p) => !p.tested,
+      van("Six weeks before and after, with no second van to compare it with", last),
+    );
     both(
       "4 must not: a page that says no such thing gives the whole line up, as it did",
       (p) => !p.tested && !p.shown.includes(CAUTION) && p.press.includes(`${line}.`),

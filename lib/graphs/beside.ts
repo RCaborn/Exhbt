@@ -72,7 +72,9 @@ function asIt(m: Settled, t: Table, s: string, x: Col, y: Col, at: NonNullable<A
     }
   const go = (agree - against2) / Math.max(1, agree + against2);
   if (Math.abs(go) < 0.6) return "says the two go together, and the rows don't show it";
-  return Math.sign(go) * [...up][0]! === [...own][0]! ? true : `"${moves(a, y.unit)[0]?.word ?? waysOf(a, ky)[0]!.word}", and the rows go the other way`;
+  return Math.sign(go) * [...up][0]! === [...own][0]!
+    ? true
+    : `"${moves(a, y.unit)[0]?.word ?? waysOf(a, ky)[0]!.word}", and the rows go the other way`;
 }
 /** "Dough rises sooner in a warmer room": one word belongs to the bottom scale and one to the side, and the rows say whether the two go together that way. */
 export function across(m: Settled, s: string, at: At): string | true | null {
@@ -86,7 +88,9 @@ export function across(m: Settled, s: string, at: At): string | true | null {
   if (kx === ky && kx) return null;
   if (!kx) return asIt(m, t, s, x, y, at);
   const X = waysOf(s, kx),
-    own = (ky ? waysOf(s, ky) : moves(s).filter((q) => /^(?:more|less|fewer|higher|lower)$/i.test(q.word))).filter((q) => !X.some((p) => p.at === q.at)),
+    own = (ky ? waysOf(s, ky) : moves(s).filter((q) => /^(?:more|less|fewer|higher|lower)$/i.test(q.word))).filter(
+      (q) => !X.some((p) => p.at === q.at),
+    ),
     Y = own.length ? own : plainWays(s, x, y, kx),
     a = new Set(X.map((q) => q.way)),
     b = new Set(Y.map((q) => q.way));
@@ -110,12 +114,15 @@ export function across(m: Settled, s: string, at: At): string | true | null {
     yy += q * q;
   }
   const r = xy / Math.sqrt(xx * yy);
-  if (!Number.isFinite(r) || Math.abs(r) < Math.max(0.25, 2 / Math.sqrt(is.length + 2))) return !ky ? null : `"${Y[0]!.word}", and the rows don't show it`;
+  if (!Number.isFinite(r) || Math.abs(r) < Math.max(0.25, 2 / Math.sqrt(is.length + 2)))
+    return !ky ? null : `"${Y[0]!.word}", and the rows don't show it`;
   return Math.sign(r) * X[0]!.way === Y[0]!.way ? true : `"${Y[0]!.word}" where it is ${X[0]!.word}, and the rows go the other way`;
 }
 
-export const OVER = /\b(?:over|above|past|exceed\w*|beyond|broke|breaks?|breaking|(?:more|longer|higher|louder|heavier|hotter|dearer|greater|larger) than)\b/i;
-export const UNDER = /\b(?:under|below|within|inside|(?:less|shorter|lower|quieter|lighter|cooler|cheaper|smaller) than|short of|miss(?:es|ed|ing)?)\b/i,
+export const OVER =
+  /\b(?:over|above|past|exceed\w*|beyond|broke|breaks?|breaking|(?:more|longer|higher|louder|heavier|hotter|dearer|greater|larger) than)\b/i;
+export const UNDER =
+    /\b(?:under|below|within|inside|(?:less|shorter|lower|quieter|lighter|cooler|cheaper|smaller) than|short of|miss(?:es|ed|ing)?)\b/i,
   LINE = /\b(?:limit|target|threshold|goal|standard|pass mark|benchmark|minimum|maximum|guideline|line|(?<=the )(?:brief|spec|specification))s?\b/i,
   MEETS = /\b(?:pass(?:es|ed)?|me[e]?ts?|fail(?:s|ed)?|miss(?:es|ed)?|safe|healthy|clear(?:s|ed)?|reach(?:es|ed)?|hit)\b/i;
 type Tally = { n: number; counts: number[]; names: string[] };
@@ -140,7 +147,8 @@ export function tally(m: Settled, raw: string, at: At): Tally | null {
         .sort((a, b) => when!.num![a]! - when!.num![b]!);
       if (is.length) got.push({ name: n, ...(is.length > 1 ? { first: y.num![is[0]!]! } : {}), last: y.num![is.at(-1)!]! });
     }
-  else if (v.small === "pair" && ys.length === 2) for (const i of rowsOf(t, ...ys)) got.push({ name: name(i), first: ys[0]!.num![i]!, last: ys[1]!.num![i]! });
+  else if (v.small === "pair" && ys.length === 2)
+    for (const i of rowsOf(t, ...ys)) got.push({ name: name(i), first: ys[0]!.num![i]!, last: ys[1]!.num![i]! });
   else for (const i of rowsOf(t, y)) got.push({ name: v.small === "run" && !thing ? "" : name(i), last: y.num![i]! });
   if (got.length < 2) return null;
   const put = (...tests: ((q: (typeof got)[number]) => boolean)[]): Tally => {
@@ -161,7 +169,9 @@ export function tally(m: Settled, raw: string, at: At): Tally | null {
     );
   }
   // "Dropping fines brought more back": what was done opens the sentence. What it did is the rest.
-  const ways = new Set([...moves(s, y.unit), ...waysOf(s, kindOf(y.unit, y.name))].filter((q) => !(q.at === 0 && /^\w+ing\b/i.test(s))).map((q) => q.way));
+  const ways = new Set(
+    [...moves(s, y.unit), ...waysOf(s, kindOf(y.unit, y.name))].filter((q) => !(q.at === 0 && /^\w+ing\b/i.test(s))).map((q) => q.way),
+  );
   if (ways.size !== 1) return null;
   const way = [...ways][0]!;
   if (got.every((q) => q.first !== undefined)) return put((q) => Math.sign(q.last - q.first!) === way);
@@ -249,7 +259,8 @@ export function counted(m: Settled, raw: string, at: At): { ok: boolean; text: s
     if (y?.num && who.length === 1 && up !== down) {
       const is = rowsOf(t, y),
         mine = is.find((i) => (by.lv ? by.levels?.[by.lv[i]!] : by.raw[i]) === who[0]);
-      if (mine !== undefined && is.some((i) => (up ? y.num![i]! > y.num![mine]! : y.num![i]! < y.num![mine]!))) return { ok: false, text: `only ${who[0]}` };
+      if (mine !== undefined && is.some((i) => (up ? y.num![i]! > y.num![mine]! : y.num![i]! < y.num![mine]!)))
+        return { ok: false, text: `only ${who[0]}` };
     }
   }
   // "Only the fan by the door is over the limit": one, and the one that is named.
@@ -371,7 +382,9 @@ function plainWays(s: string, x: Col, y: Col, kx: NonNullable<ReturnType<typeof 
     has2 = (p: string, c: Col) => [...stems(plainName(c.name))].some((w) => stems(p).has(w));
   return parts.length === 2
     ? parts.flatMap((p) =>
-        !waysOf(p, kx).length && has2(p, y) && !(has2(p, x) && !has2(p, y)) ? moves(p).map((q) => ({ way: q.way, at: s.indexOf(p) + q.at, word: q.word })) : [],
+        !waysOf(p, kx).length && has2(p, y) && !(has2(p, x) && !has2(p, y))
+          ? moves(p).map((q) => ({ way: q.way, at: s.indexOf(p) + q.at, word: q.word }))
+          : [],
       )
     : [];
 }
@@ -455,7 +468,8 @@ export function aside(
         return h ? [{ w: /^by half$/i.test(h[0]) && ways.has(1) ? 1.5 : w, at: h.index, text: h[0] }] : [];
       })[0];
     if (!times && ways.size !== 1) continue;
-    if (ways.size === 1 && Math.sign(b - a) !== [...ways][0]) return { bad: `"${p.trim()}", and ${plainName(c.name).toLowerCase()} went the other way` };
+    if (ways.size === 1 && Math.sign(b - a) !== [...ways][0])
+      return { bad: `"${p.trim()}", and ${plainName(c.name).toLowerCase()} went the other way` };
     if (times && (!(a > 0 && b > 0) || b > a !== times.w > 1 || !timesFit(p, times.at, times.w, b / a)))
       return { bad: `"${times.text}" doesn't match ${plainName(c.name).toLowerCase()}` };
     const rest = parts[1 - k]!.replace(/^(?:while|whereas|but|though|although)\s+/i, "").trim();
@@ -466,7 +480,9 @@ export function aside(
 
 /** "Rose from 98 to 171", typed out from the table's own row: they have to be that row's, in that order. */
 export function typedCells(m: Settled, s: string, at: At): { ok: boolean; nums: string[] } | null {
-  const q = /\bfrom (?:about |around |just )?[£$€]?(\d[\d,]*(?:\.\d+)?)\S{0,4}(?: \w+)? to (?:about |around |just )?[£$€]?(\d[\d,]*(?:\.\d+)?)/i.exec(s);
+  const q = /\bfrom (?:about |around |just )?[£$€]?(\d[\d,]*(?:\.\d+)?)\S{0,4}(?: \w+)? to (?:about |around |just )?[£$€]?(\d[\d,]*(?:\.\d+)?)/i.exec(
+    s,
+  );
   if (!at || !q || at.v.y.length !== 2 || at.v.small !== "pair") return null;
   const t = tableOf(m, at.v.table)!,
     [a, b] = [q[1]!, q[2]!].map((n) => Number(n.replace(/,/g, ""))),
@@ -493,7 +509,9 @@ export function among(m: Settled, s: string, at: At): string | true | null {
     sum = new Map<string, [number, number]>();
   for (const i of rowsOf(t, y)) {
     if (
-      !at.v.only.every((c) => c.op !== "=" || (colOf(t, c.col)?.lv ? colOf(t, c.col)!.levels![colOf(t, c.col)!.lv![i]!] : colOf(t, c.col)?.raw[i]) === c.value)
+      !at.v.only.every(
+        (c) => c.op !== "=" || (colOf(t, c.col)?.lv ? colOf(t, c.col)!.levels![colOf(t, c.col)!.lv![i]!] : colOf(t, c.col)?.raw[i]) === c.value,
+      )
     )
       continue;
     const l = (by.lv ? by.levels?.[by.lv[i]!] : by.raw[i]) ?? "";
@@ -546,7 +564,8 @@ export function along(m: Settled, s: string, at: At): { ok: boolean; what: strin
   if (ways.size !== 1) return null;
   const way = [...ways][0]!,
     number = (q: string) => Number(q.replace(/,/g, ""));
-  const run = /\bfrom (?:about |around |just )?[£$€]?(\d[\d,]*(?:\.\d+)?)\S{0,4}(?: \w+)? to (?:about |around |just )?[£$€]?(\d[\d,]*(?:\.\d+)?)/i.exec(s);
+  const run =
+    /\bfrom (?:about |around |just )?[£$€]?(\d[\d,]*(?:\.\d+)?)\S{0,4}(?: \w+)? to (?:about |around |just )?[£$€]?(\d[\d,]*(?:\.\d+)?)/i.exec(s);
   if (run) {
     const [a, b] = [number(run[1]!), number(run[2]!)],
       i = v.indexOf(a),

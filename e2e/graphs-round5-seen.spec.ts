@@ -54,7 +54,8 @@ test("what a reader sees of a rating, an average and a tick", async () => {
       texts(g, w)
         .filter((t) => /gx-tk/.test(t.is))
         .map((t) => t.says);
-  const tick = (g: G | undefined | null, w = 720) => [...html(g, w).matchAll(/<path class="[^"]*gx-mean(?: [^"]*)?"[^>]* d="([^"]+)"/g)].map((m) => m[1]!),
+  const tick = (g: G | undefined | null, w = 720) =>
+      [...html(g, w).matchAll(/<path class="[^"]*gx-mean(?: [^"]*)?"[^>]* d="([^"]+)"/g)].map((m) => m[1]!),
     seen = (g: G | undefined | null, w = 720) =>
       html(g, w)
         .split('<div class="gx-sr">')[0]!
@@ -123,7 +124,10 @@ test("what a reader sees of a rating, an average and a tick", async () => {
     const { g } = await every(
       [
         file("noise.csv", `When,Level\n${[...day.map((v) => `Day,${v}`), ...night.map((v) => `Night,${v}`)].join("\n")}\n`),
-        file("report.md", `I measured the fridge twenty times. The mean level was ${a} dB by day and ${b} dB by night. The fridge was louder at night.`),
+        file(
+          "report.md",
+          `I measured the fridge twenty times. The mean level was ${a} dB by day and ${b} dB by night. The fridge was louder at night.`,
+        ),
       ],
       {
         ...base,
@@ -140,7 +144,11 @@ test("what a reader sees of a rating, an average and a tick", async () => {
         title: "The fridge was louder at night",
       },
     );
-    is("readings that all differ keep the tall tick", !!g && tick(g).length === 2 && tick(g).every((d) => (d.match(/M/g) ?? []).length === 1), tick(g));
+    is(
+      "readings that all differ keep the tall tick",
+      !!g && tick(g).length === 2 && tick(g).every((d) => (d.match(/M/g) ?? []).length === 1),
+      tick(g),
+    );
     is("and the word beside the first number", texts(g).filter((t) => t.says === "average").length === 1, seen(g).slice(0, 400));
   }
 
@@ -226,7 +234,9 @@ test("what a reader sees of a rating, an average and a tick", async () => {
       title: "Water sat longest on the mown lawn",
     };
     const one = await every(files, answer),
-      two = await every(files, answer, { measure: { wrong: "The values are minutes and seconds.", better: "Mean time to soak in, minutes and seconds" } });
+      two = await every(files, answer, {
+        measure: { wrong: "The values are minutes and seconds.", better: "Mean time to soak in, minutes and seconds" },
+      });
     is(
       "the look is told the times are minutes and seconds",
       one.asked.some((l) => /minutes and seconds/.test(l)),

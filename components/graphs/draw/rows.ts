@@ -24,7 +24,7 @@ import {
 } from "./kit";
 import { behindOf, tallOf, r1 } from "./marks";
 import type { Box } from "./place";
-import { inOrder, inTitle, stepsOf, whenOf } from "./order";
+import { inOrder, inTitle, lastStep, stepsOf, turnOf, whenOf } from "./order";
 import { footAxis, tickSize } from "./plane";
 import { endTicks, mean, nice, ownEnds, shareEnds, scale, startsAt, ticks, type Scale, type Tick } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade } from "./scene";
@@ -56,6 +56,7 @@ type Dot = {
 };
 export type Row = {
   /** One of a run of rows whose names wait for the press: it stands close to the next with its marks alone, and the first of them says how many there are. */ tight?: number;
+  /** Where the rows stand in the order of a measure, how far that run goes: "8,000 Hz". */ far?: string | null;
   name: string;
   strong: boolean;
   dots: Dot[];
@@ -117,6 +118,8 @@ function thinned(
   const all = out.map(wordsIn);
   let lose = g.over - (same ? names.length - 2 : 0) + 1;
   if (lose < 2) return said1;
+  // "19 more, to 8,000 Hz" has words of its own.
+  if (lastStep(names, 0)) lose += 2;
   const gone: number[] = [];
   for (const k of [...new Set([...need, 0, ...names.map((_, k) => k)])].reverse()) {
     if ((lose <= 0 && gone.length > 2) || need.slice(0, 2).includes(k)) break;
@@ -162,7 +165,8 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
     ),
     edge =
       side && s.words
-        ? Math.ceil(Math.max(...names.flatMap((l, i) => l.map((t) => s.m(t, tag, bold(rows[i]!)))), ...count.map((t) => s.m(t, tag, "r")))) + (phone ? 14 : 22)
+        ? Math.ceil(Math.max(...names.flatMap((l, i) => l.map((t) => s.m(t, tag, bold(rows[i]!)))), ...count.map((t) => s.m(t, tag, "r")))) +
+          (phone ? 14 : 22)
         : 0;
 
   let lo = Math.min(...all),
@@ -228,7 +232,10 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
     return sheet(s, rows, { ...o, below: true });
 
   let y = s.head;
-  const axis = s.words && o.axis ? wrap(o.axis, s.w - EDGE, z, "r", s.m) : [];
+  const axis = s.words && o.axis ? wrap(o.axis, s.w - EDGE, z, "r", s.m) : [],
+    axisH = axis.length ? axis.length * z * LEAD + 10 : 0;
+  /* A list that only just misses its tile closes up to 15 a row before any row is left out. */ const line0 = tag * LEAD,
+    snug = !!s.tall && s.words && side && n * (line0 - 1) + 8 > s.tall - s.head - axisH && n * 15 + s.head + axisH - 7 <= s.tall + 0.5;
   if (axis.length) {
     s.write(
       "ground",
@@ -236,7 +243,7 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
       0,
       y,
     );
-    y += axis.length * z * LEAD + 10;
+    y += axis.length * z * LEAD + (snug ? 3 : 10);
   }
   if (o.key && s.words) y = keyed(s, o.key, o.tail, y, rad) + 12;
   if (o.first && s.words) {
@@ -261,11 +268,12 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
             from = out(d),
             at = (a: number): [number, number] => (d.side > 0 ? [a, a + w] : [a - w, a]),
             clear = ([a, b]: [number, number]) => !upon.some((q) => q > a - 4 && q < b + 4),
-            plain: { x: number; over: boolean; /** The row's own name is over it, so it takes a line between the two. */ under?: boolean; w: number } = {
-              x: from,
-              over: false,
-              w,
-            },
+            plain: {
+              x: number;
+              over: boolean;
+              /** The row's own name is over it, so it takes a line between the two. */ under?: boolean;
+              w: number;
+            } = { x: from, over: false, w },
             /* The line stands between the dot and its number. */ past =
               !d.span && upon.some((q) => Math.abs(q - c) >= 1.5 && (q - c) * d.side > 0 && (q - c) * d.side < rad + GAP + 4);
           if (!s.words || (!past && clear(at(from)))) return plain;
@@ -308,14 +316,28 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
       });
 
   const mid: number[] = [],
-    pitch = s.tall ? Math.max(16, (s.tall - y - 8) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27,
+    pitch = s.tall
+      ? Math.max(15, (s.tall - y - (s.words && (o.span || cut) ? 8 + z * LEAD + 10 : 8)) / n)
+      : phone
+        ? n <= 8
+          ? 38
+          : n <= 14
+            ? 33
+            : 28
+        : n <= 8
+          ? 42
+          : n <= 14
+            ? 36
+            : n <= 22
+              ? 31
+              : 27,
     air =
       n <= 8
         ? 15
         : n <= 14
           ? 12
           : 9; /** What a row keeps clear over and under its name. In a tile, which gives a height, rows may stand as close as lines of type, and a name on two lines a little apart from the next. */
-  const clear = (k: number) => (s.tall ? (k > 1 ? 2 : -0.5) : 5);
+  const clear = (k: number) => (snug ? (15 - line0) / 2 : s.tall ? (k > 1 ? 2 : -0.5) : 5);
   let pad = 0;
   rows.forEach((r, i) => {
     // A run of rows without names: a word at its start says how many, beside them or over them.
@@ -324,7 +346,19 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
         line = tag * LEAD;
       if (r.tight && s.words) {
         pad = side ? Math.max(0, line - r.tight * step) / 2 + 5 : 0;
-        s.write("marks", [{ text: `${r.tight} more`, tone: "muted" }], 0, side ? y + pad + (r.tight * step) / 2 - tag * 0.62 : y);
+        // Beside them the word has a line to itself and so has how far they go, or the way along the measure can't be read off them.
+        const two = !!r.far && side && r.tight * step > 2 * line && s.m(`to ${r.far}`, tag, "r") < edge - 8;
+        s.write(
+          "marks",
+          two
+            ? [
+                { text: `${r.tight} more,`, tone: "muted" },
+                { text: `to ${r.far}`, tone: "muted" },
+              ]
+            : [{ text: `${r.tight} more${r.far && !side ? `, to ${r.far}` : ""}`, tone: "muted" }],
+          0,
+          side ? y + pad + (r.tight * step) / 2 - tag * 0.62 - (two ? line / 2 : 0) : y,
+        );
         y += side ? pad : line + 2;
       }
       const c = y + step / 2,
@@ -391,7 +425,9 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
         );
       }
       if (foots[j]) {
-        under1.push(s.write("finding", [{ text: d.label.foot!, tone: "muted" }], own, c + h * 0.36 + 2, d.side > 0 ? "start" : "end", { halo: true }));
+        under1.push(
+          s.write("finding", [{ text: d.label.foot!, tone: "muted" }], own, c + h * 0.36 + 2, d.side > 0 ? "start" : "end", { halo: true }),
+        );
         s.sums.push(d.label.foot!);
       }
     });
@@ -402,11 +438,20 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
     if (r.note)
       y = Math.max(
         y,
-        stand(s, r.note.text, [x(r.note.v), c], { x: edge, w: s.w - EDGE - edge }, big, rad, side && lo < 0 && hi > 0 ? [...upon, x(0)] : upon, c, under1) +
-          (side ? pitch * 0.32 : air),
+        stand(
+          s,
+          r.note.text,
+          [x(r.note.v), c],
+          { x: edge, w: s.w - EDGE - edge },
+          big,
+          rad,
+          side && lo < 0 && hi > 0 ? [...upon, x(0)] : upon,
+          c,
+          under1,
+        ) + (side ? pitch * 0.32 : air),
       );
   });
-  return { x, cut, ts, side, left, right, mid, top: head, foot: y, limits: o.limits.map((v) => x(v)), rad, behind };
+  return { x, cut, ts, side, left, right, mid, top: head, foot: y - (snug ? 3.5 : 0), limits: o.limits.map((v) => x(v)), rad, behind };
 }
 /** The note beneath its own dot, joined to it by a short upright line, and on the dot's own side of a limit where that fits. Returns where it ends. */
 export function stand(
@@ -640,7 +685,8 @@ export function names(s: Scene, g: Graph) {
   const textOf = (i: number) => g.print(yn, i, bare && !(large.has(i) && !s.mute && brief(c.unit))),
     full = rows.filter((i) => V[i] !== null),
     held = full.filter((i) => hot.has(i)),
-    both = full.length === 2 ? [full] : held.length === 2 ? [held] : held.length === 1 ? full.filter((i) => i !== held[0]).map((i) => [i, held[0]!]) : [],
+    both =
+      full.length === 2 ? [full] : held.length === 2 ? [held] : held.length === 1 ? full.filter((i) => i !== held[0]).map((i) => [i, held[0]!]) : [],
     whens = full.length === 2 ? whenOf(full.map(called)) : null;
   const sums = g.worked(
       yn,
@@ -680,6 +726,7 @@ export function names(s: Scene, g: Graph) {
         if (T.tight.has(at))
           return {
             tight: T.tight.get(at)!,
+            far: lastStep(shown, at + T.tight.get(at)! - 1),
             name: "",
             strong: false,
             dots: V[i] === null ? [] : [{ v: V[i]!, side: 1, label: { text: "", size: s.tag, weight: "r" } }],
@@ -713,8 +760,17 @@ export function names(s: Scene, g: Graph) {
 
   // A ratio's nothing is 1: its hair goes from the line of no difference, to the right for more and to the left for less.
   const even = r.guide?.kind === "level" && /^no difference\b/i.test(r.guide.name ?? "") && limits.length === 1 ? limits[0]! : null;
-  const { x, mid } = F,
-    rad = reach ? F.rad * 0.82 : F.rad,
+  /* A spread is only seen where it comes out past its dot, so the dots give way to the shortest of them that can still be drawn. */ const {
+      x,
+      mid,
+    } = F,
+    spans1 = reach
+      ? rows.flatMap((i) => {
+          const [a, b] = V[i] === null ? [0, 0] : reach(i);
+          return x(b) - x(a) > 9 ? [(x(b) - x(a)) / 2] : [];
+        })
+      : [],
+    rad = reach ? Math.min(F.rad * 0.82, Math.max(F.rad * 0.5, Math.min(...spans1) / 1.12 - 4)) : F.rad,
     zero = F.cut || own?.[0] ? undefined : x(even ?? 0),
     seen = rows.flatMap((i, k) => (V[i] === null ? [] : [{ i, k }])),
     pts = seen.map((q): Pt => [x(V[q.i]!), mid[q.k]!]),
@@ -730,7 +786,7 @@ export function names(s: Scene, g: Graph) {
       .join("");
   const under1 = own ? whole(s, F, own, mid) : cutFoot(s, F, c.unit);
   /* The one line in a row's shade is its spread: a rule in the page's own grey says how far it is from nothing. */ if (reach && zero !== undefined) {
-    if (!own) s.line("ground", seen.map((q, j) => `M${r1(zero)} ${r1(pts[j]![1])}H${r1(pts[j]![0])}`).join(""), "gx-grid");
+    if (!own) s.line("ground", seen.map((_, j) => `M${r1(Math.min(zero, F.left))} ${r1(pts[j]![1])}H${r1(F.right)}`).join(""), "gx-grid");
   } else if (zero === undefined && !own) for (const y of mid) level(s, "ground", y, F.left - rad, F.right + rad, "gx-grid");
   else if (zero !== undefined) {
     const soft = stem(false),
@@ -791,6 +847,7 @@ export function names(s: Scene, g: Graph) {
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, limits.length ? "gx-guide" : "gx-mean", true);
   s.h = Math.max(s.h, F.foot + 4, under1);
   if (words && !(on >= 0 && rows.includes(on))) under(s, words);
+  s.list = { rows, dark: (i) => hot.has(i) };
   s.hits = {
     x: pts.map((q) => q[0]),
     y: pts.map((q) => q[1]),
@@ -1023,6 +1080,7 @@ export function pair(s: Scene, g: Graph) {
       if (T.tight.has(at))
         return {
           tight: T.tight.get(at)!,
+          far: lastStep(shown, at + T.tight.get(at)! - 1),
           name: "",
           strong: false,
           dots: [av(i), bv(i)].flatMap((v): Dot[] => (v === null ? [] : [{ v, side: 1, label: { text: "", size: s.tag, weight: "r" } }])),
@@ -1153,6 +1211,7 @@ export function pair(s: Scene, g: Graph) {
     ...(p.a ? [{ i: p.i, p: p.a, t: p.i < 0 ? as(avg![0]) : g.typed(an, p.i), w: wa, sh: (back(p.i) ? "quiet" : "soft") as Shade }] : []),
     ...(p.b ? [{ i: p.i, p: p.b, t: p.i < 0 ? as(avg![1]) : g.typed(bn, p.i), w: wb, sh: (back(p.i) ? "quiet" : "strong") as Shade }] : []),
   ]);
+  s.list = { rows: list.filter((i) => i >= 0), dark: strong };
   s.hits = {
     x: H.map((h) => h.p[0]),
     y: H.map((h) => h.p[1]),
@@ -1267,6 +1326,16 @@ export function sides(s: Scene, g: Graph) {
       return w?.text ?? "";
     };
 
+  // Each average's own spread, where the table gives one for every number of both. A tile has no line under its title to say what it is.
+  const reachA = s.words && !s.tall ? reachOf(g, one.n) : null,
+    reachB = reachA ? reachOf(g, two.n) : null,
+    spans = reachA && reachB ? here.flatMap((i) => [...(one.V[i] === null ? [] : [reachA(i)]), ...(two.V[i] === null ? [] : [reachB(i)])]) : [],
+    thin = spans.length > 0 && shows(s, g, one.n, spans, Math.max(...spans.flat(), 0) * 0.012),
+    reach = (q: typeof one, i: number): [number, number] | null => (!thin || i < 0 || q.V[i] === null ? null : (q === one ? reachA! : reachB!)(i)),
+    end = (q: typeof one, i: number, v: number): number => {
+      const w = reach(q, i);
+      return w ? w[v < 0 ? 0 : 1] : v;
+    };
   const against = both.filter((i) => (down ? one.V[i]! > two.V[i]! : one.V[i]! < two.V[i]!)),
     words = noteWords(g),
     spot = r.noteOn ? g.noted() : null,
@@ -1289,12 +1358,22 @@ export function sides(s: Scene, g: Graph) {
       ],
     ),
     shown = T.names;
-  type Put = { v: number; q: typeof one; text: string; size: number; big: boolean; tail: string; w: number };
+  type Put = {
+    v: number;
+    /** Where its spread ends, and so where its number starts. */ e: number;
+    q: typeof one;
+    text: string;
+    size: number;
+    big: boolean;
+    tail: string;
+    w: number;
+  };
   const n = list.length - T.tight.size,
     tag = s.tag,
     tight = !!s.tall && (s.tall - 50) / n < 34,
+    /* Before stands over after. */ rowOf = turnOf([wa, wb])?.[1] === at ? [two, one] : [one, two],
     puts = list.map((i, k) =>
-      [one, two].flatMap((q): Put[] => {
+      rowOf.flatMap((q): Put[] => {
         const v = val(q, i);
         if (v === null) return [];
         const big = large(q, i) && !tight,
@@ -1304,6 +1383,7 @@ export function sides(s: Scene, g: Graph) {
         return [
           {
             v,
+            e: end(q, i, v),
             q,
             text: t,
             size,
@@ -1326,19 +1406,35 @@ export function sides(s: Scene, g: Graph) {
           ? [nameOf(k)]
           : fitRows(s, nameOf(k), beside ? room : s.w - EDGE, heavy(k), s.tall && (s.tall - 50) / n < tag * 2.7 ? 1 : 2),
     );
-  const all = [...puts.flatMap((l) => l.map((q) => q.v)), ...limits],
+  const all = [...puts.flatMap((l) => l.map((q) => q.v)), ...(thin ? spans.flat() : []), ...limits],
     /* A rating from 1 to 10 has no nought: its lines start at 1, and the scale stands under them. */ rated = ownEnds(axis || g.title(an), all),
     own = rated && rated[0] > 0 ? rated : null,
     lo = own?.[0] ?? Math.min(0, ...all),
     hi = own?.[1] ?? (Math.max(0, ...all) || (lo < 0 ? 0 : 1)),
     base = Math.min(R(s) * 0.86, s.tall ? (s.tall - 40) / n / 5 : 9),
     left0 = beside && s.words ? Math.ceil(Math.max(...lines.flatMap((l, k) => l.map((t) => s.m(t, tag, heavy(k)))))) + (phone ? 14 : 22) : 0;
+  // A number that would lie on the line the rows are judged by stands past it, and the line runs whole.
+  const lies = (q: Put): number | null => {
+      if (!q.w || q.v < 0) return null;
+      const from = x1(q.e) + base + GAP;
+      return limits.find((v) => v >= q.e && x1(v) > from - 7 && x1(v) < from + q.w + 4) ?? null;
+    },
+    x1 = (v: number) => left + ((v - lo) / (hi - lo)) * (right - left),
+    clear = () => {
+      for (let go = 0; go < 12; go++)
+        for (const q of puts.flat()) {
+          const v = lies(q);
+          if (v === null) continue;
+          const p = (v - lo) / (hi - lo);
+          if (p > 0.02) right = Math.min(right, left + (s.w - EDGE - q.w - 8 - left) / p);
+        }
+    };
   const start = left0 + (all.some((v) => v - lo < (hi - lo) * 0.02) ? base + 1 : 1);
   let left = start,
     right = s.w - EDGE - base;
   for (let go = 0; go < 12; go++)
     for (const q of puts.flat()) {
-      const p = (q.v - lo) / (hi - lo),
+      const p = (q.e - lo) / (hi - lo),
         need = q.w + (q.w ? base + GAP : 0);
       if (q.v < 0) {
         if (p < 0.98) left = Math.max(left, (left0 + need - right * p) / (1 - p));
@@ -1354,13 +1450,14 @@ export function sides(s: Scene, g: Graph) {
     right = s.w - EDGE - base;
     for (let go = 0; go < 12; go++)
       for (const q of puts.flat()) {
-        const p = (q.v - lo) / (hi - lo),
+        const p = (q.e - lo) / (hi - lo),
           need = q.w + (q.w ? base + GAP : 0);
         if (q.v < 0) {
           if (p < 0.98) left = Math.max(left, (left0 + need - right * p) / (1 - p));
         } else if (p > 0.02) right = Math.min(right, left + (s.w - EDGE - need - left) / p);
       }
   }
+  clear();
   const x = scale(lo, hi, left, right);
 
   // On a tile the scale's name gives way where the rows would run out of the box.
@@ -1379,10 +1476,7 @@ export function sides(s: Scene, g: Graph) {
     y =
       keyed(
         s,
-        [
-          ["strong", one.w],
-          ["soft", two.w],
-        ],
+        rowOf.map((q) => [q === one ? "strong" : "soft", q.w] as [Shade, string]),
         undefined,
         y,
         base,
@@ -1423,9 +1517,9 @@ export function sides(s: Scene, g: Graph) {
         fine.push({ i, q, p: [px, c] });
         if (Math.abs(px - zero) > base * CLOSE1)
           s.line(
-            dark ? "groups" : "marks",
+            thin ? "ground" : dark ? "groups" : "marks",
             `M${r1(zero)} ${r1(c)}H${r1(px - (q.v < 0 ? -1 : 1) * base * CLOSE1)}`,
-            `gx-run gx-s-${grey(i) ? (dark ? "quiet" : "pale") : dark ? "strong" : "soft"}`,
+            thin ? "gx-grid" : `gx-run gx-s-${grey(i) ? (dark ? "quiet" : "pale") : dark ? "strong" : "soft"}`,
           );
       });
       y += step + (T.tight.get(k + 1) === 0 ? 0 : pad + (beside ? 12 : 13));
@@ -1437,7 +1531,12 @@ export function sides(s: Scene, g: Graph) {
       nameH = lines[k]!.length * tag * LEAD,
       tall = Math.max(h(l[0]) / 2 + apart * (l.length - 1) + h(l.at(-1)) / 2, beside ? nameH : 0, tag),
       from = beside ? y : y + nameH + 3,
-      y1 = l.length > 1 ? (s.tall ? from + pitch / 2 - apart / 2 : from + (tall - (h(l[0]) / 2 + apart + h(l[1]) / 2)) / 2 + h(l[0]) / 2) : from + tall / 2;
+      y1 =
+        l.length > 1
+          ? s.tall
+            ? from + pitch / 2 - apart / 2
+            : from + (tall - (h(l[0]) / 2 + apart + h(l[1]) / 2)) / 2 + h(l[0]) / 2
+          : from + tall / 2;
     if (s.words)
       s.write(
         "marks",
@@ -1454,12 +1553,13 @@ export function sides(s: Scene, g: Graph) {
       spotsAt.push({ i, q, p: [px, c] });
       if (Math.abs(px - zero) > base)
         s.line(
-          dark ? "groups" : "marks",
+          thin ? "ground" : dark ? "groups" : "marks",
           `M${r1(zero)} ${r1(c)}H${r1(px - side * base)}`,
-          `gx-run gx-s-${grey(i) ? (dark ? "quiet" : "pale") : dark ? "strong" : "soft"}`,
+          thin ? "gx-grid" : `gx-run gx-s-${grey(i) ? (dark ? "quiet" : "pale") : dark ? "strong" : "soft"}`,
         );
       if (!q.text) return;
-      const from1 = px + side * (base + GAP);
+      const past = lies(q),
+        from1 = past === null ? x(q.e) + side * (base + GAP) : x(past) + 8;
       s.write(
         dark && strong(i) ? "finding" : "marks",
         [{ text: q.text, size: q.size, weight: q.big ? "f" : strong(i) && dark ? "b" : "r", ...(grey(i) ? { tone: "muted" as const } : {}) }],
@@ -1533,6 +1633,24 @@ export function sides(s: Scene, g: Graph) {
         o,
       );
     }
+  if (thin)
+    for (const [all, k] of [
+      [fine, CLOSE1],
+      [spotsAt, 1],
+    ] as const)
+      for (const g1 of [true, false])
+        for (const q1 of [two, one])
+          whiskers(
+            s,
+            q1 === one && !g1 ? "finding" : "marks",
+            g1 ? (q1 === one ? "quiet" : "pale") : q1 === one ? "strong" : "soft",
+            all.flatMap((q) => {
+              const w = q.q.q === q1 && grey(q.i) === g1 ? reach(q1, q.i) : null;
+              return w ? [{ at: q.p[1], a: x(w[0]), b: x(w[1]) }] : [];
+            }),
+            "along",
+            Math.min(5, base) * k,
+          );
   spotsAt.push(...fine);
   spotsAt.sort((a, b) => a.p[1] - b.p[1]);
   for (const q of [one, two]) {
@@ -1541,6 +1659,7 @@ export function sides(s: Scene, g: Graph) {
   }
   s.h = s.tall ? Math.max(s.tall, y) : Math.max(s.h, y - 6);
   if (words && !done && !s.tall) under(s, words);
+  s.list = { rows: list.filter((i) => i >= 0), dark: strong };
   s.hits = {
     x: spotsAt.map((q) => q.p[0]),
     y: spotsAt.map((q) => q.p[1]),
@@ -1550,7 +1669,7 @@ export function sides(s: Scene, g: Graph) {
       const q = spotsAt[j]!,
         w = q.q.q.w;
       return {
-        title: q.i < 0 ? text(q.q.q, q.i, true) : g.typed(q.q.q.n, q.i),
+        title: q.i < 0 ? text(q.q.q, q.i, true) : withSpread(g, q.q.q.n, q.i),
         rows: [{ shade: grey(q.i) ? "quiet" : q.q.q === one ? "strong" : "soft", text: `${called(q.i)}, ${w.charAt(0).toLowerCase()}${w.slice(1)}` }],
       };
     },
@@ -1716,7 +1835,9 @@ export function blocks(
       zero === undefined
         ? ""
         : pts
-            .map((p, i) => (dark.has(i) === want && Math.abs(p[0] - zero) > rad ? `M${r1(zero)} ${r1(p[1])}H${r1(p[0] + (p[0] > zero ? -rad : rad))}` : ""))
+            .map((p, i) =>
+              dark.has(i) === want && Math.abs(p[0] - zero) > rad ? `M${r1(zero)} ${r1(p[1])}H${r1(p[0] + (p[0] > zero ? -rad : rad))}` : "",
+            )
             .join("");
     if (d) s.line(want ? "groups" : "marks", d, `gx-hair gx-s-${want ? "strong" : "soft"}`);
   }

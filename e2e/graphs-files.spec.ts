@@ -4,14 +4,14 @@ import { join } from "node:path";
 import JSZip from "jszip";
 import { readAll } from "../lib/graphs/read-all";
 import { readFile, type RawTable, type ReadFile } from "../lib/graphs/read";
-import { FIXTURES, is as check } from "./graphs";
+import { is as check } from "./graphs";
+import { SMALL } from "./fixtures/graphs/cases/where";
 
 /** Files made by the programs students use, in test/files, read back: Office charts and slides, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSON. Then the same files cut short and lied about. */
 test("files from Office, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSON, whole, cut short and lied about", async () => {
-  const HERE = join(FIXTURES, "small");
   const is = (what: string, good: boolean, got?: unknown) =>
     check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 900));
-  const raw = (name: string): Uint8Array<ArrayBuffer> => new Uint8Array(readFileSync(join(HERE, name))),
+  const raw = (name: string): Uint8Array<ArrayBuffer> => new Uint8Array(readFileSync(join(SMALL, name))),
     read = (name: string, bytes: Uint8Array = raw(name)): Promise<ReadFile> => readFile({ name, bytes });
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b),
     part = (r: ReadFile, p: string) => r.tables.find((t) => t.from.part === p),
@@ -68,7 +68,11 @@ test("files from Office, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSO
       r.tables.length === 5,
       r.tables.map((t) => t.from.part),
     );
-    is("deck: the words on the slides and in the notes", /Compost raised the yield/.test(r.text) && /dropped on three of the four wards/.test(r.text), r.text);
+    is(
+      "deck: the words on the slides and in the notes",
+      /Compost raised the yield/.test(r.text) && /dropped on three of the four wards/.test(r.text),
+      r.text,
+    );
   }
   {
     const r = await read("report-charts.docx"),
@@ -92,7 +96,11 @@ test("files from Office, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSO
         ]),
       by,
     );
-    is("report: error bars are a column", same(run?.head, ["Warm-up", "Sprint time (s)", "Error"]) && same(run!.rows[2], ["15 min", "4.4", "0.15"]), run);
+    is(
+      "report: error bars are a column",
+      same(run?.head, ["Warm-up", "Sprint time (s)", "Error"]) && same(run!.rows[2], ["15 min", "4.4", "0.15"]),
+      run,
+    );
     const m = await readAll([{ name: "report-charts.docx", bytes: raw("report-charts.docx") }]),
       w = m.tables.find((t) => t.from.part === "chart 2");
     is(
@@ -104,7 +112,11 @@ test("files from Office, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSO
         w.cols[0]!.gaps === 0,
       w?.cols.map((c) => [c.name, c.type, c.errorOf, c.gaps]),
     );
-    is("report: dates and percentages as the chart shows them", same(went?.rows[1], ["2024-02-01", "84.5%", "90%"]) && went!.head[0] === "Month", went);
+    is(
+      "report: dates and percentages as the chart shows them",
+      same(went?.rows[1], ["2024-02-01", "84.5%", "90%"]) && went!.head[0] === "Month",
+      went,
+    );
     is("report: the readings behind a chart of means", under?.rows.length === 12 && same(under.head, ["Runner", "Warm-up", "Sprint (s)"]), under);
     is("report: its words still come first", /Twelve runners/.test(r.text) && r.problems.length === 0, r.problems);
   }
@@ -171,7 +183,10 @@ test("files from Office, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSO
       "deck.pptx",
       await rezip("deck.pptx", async (z) => {
         const n = first(z);
-        z.file(n, (await z.file(n)!.async("string")).replace(/ptCount val="\d+"/g, 'ptCount val="4000000000"').replace(/idx="2"/g, 'idx="3999999999"'));
+        z.file(
+          n,
+          (await z.file(n)!.async("string")).replace(/ptCount val="\d+"/g, 'ptCount val="4000000000"').replace(/idx="2"/g, 'idx="3999999999"'),
+        );
       }),
     );
     is("a chart that claims four billion points", (lied.tables.find((t) => t.caption === "Yield by bed")?.rows.length ?? 0) <= 3, lied.tables.length);
@@ -215,7 +230,11 @@ test("files from Office, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSO
         z.file(first(z), new Uint8Array(60_000_000));
       }),
     );
-    is("a chart that unpacks to 60 MB is left out, and said", bomb.tables.length >= 4 && bomb.problems.some((p) => /couldn't be read/.test(p)), bomb.problems);
+    is(
+      "a chart that unpacks to 60 MB is left out, and said",
+      bomb.tables.length >= 4 && bomb.problems.some((p) => /couldn't be read/.test(p)),
+      bomb.problems,
+    );
     for (const name of ["deck.pptx", "report-charts.docx", "charts.xlsx"]) {
       const b = raw(name),
         r = await read(name, b.subarray(0, b.length >> 1));
@@ -230,7 +249,13 @@ test("files from Office, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSO
       t = all[0]!.tables[0];
     is(
       "SPSS: the question is the heading, and its short name is kept beside it",
-      same(t?.head.slice(0, 5), ["ID", "Year of study", "I feel ready for placement", "I feel confident talking to patients", "Study time (hours)"]) &&
+      same(t?.head.slice(0, 5), [
+        "ID",
+        "Year of study",
+        "I feel ready for placement",
+        "I feel confident talking to patients",
+        "Study time (hours)",
+      ]) &&
         t!.codes?.[2] === "Q7_1" &&
         t!.codes[3] === "Q7_2_confidence_talking",
       t?.head,
@@ -340,7 +365,11 @@ test("files from Office, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSO
         t!.rows.length === 24,
       t?.rows[4],
     );
-    is("R: a factor's own order", same(t?.order?.[1], ["None", "Compost", "Liquid feed"]) && same(t?.order?.[2], ["Disagree", "Neither", "Agree"]), t?.order);
+    is(
+      "R: a factor's own order",
+      same(t?.order?.[1], ["None", "Compost", "Liquid feed"]) && same(t?.order?.[2], ["Disagree", "Neither", "Agree"]),
+      t?.order,
+    );
     for (const n of ["plots-v2.rds", "plots-plain.rds", "tibble.rds"]) is(`R: ${n} reads alike`, same((await read(n)).tables[0]?.rows, t?.rows));
     const w = await read("work.RData"),
       cars = part(w, "cars");
@@ -392,7 +421,11 @@ test("files from Office, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSO
           `${n} is packed with ${how}, which can't be opened here. In R, run write.csv() on the table you need and add that file.`,
         (await read(n)).problems,
       );
-    is("R: an object that isn't a table", /has no data frame in it/.test((await read("numbers.rds")).problems[0] ?? ""), (await read("numbers.rds")).problems);
+    is(
+      "R: an object that isn't a table",
+      /has no data frame in it/.test((await read("numbers.rds")).problems[0] ?? ""),
+      (await read("numbers.rds")).problems,
+    );
     const m = await readAll([{ name: "plots.rds", bytes: raw("plots.rds") }]),
       fed = m.tables[0]?.cols.find((c) => c.name === "treatment");
     is(
@@ -438,7 +471,11 @@ test("files from Office, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSO
       same(part(s, "grid")?.head, ["Low", "Mid", "High"]) && same(part(s, "grid")!.rows[3], ["9", "10", "11"]),
       part(s, "grid"),
     );
-    is("MATLAB: 7.3 is refused by name", /^new\.mat is a version 7\.3 file/.test((await read("new.mat")).problems[0] ?? ""), (await read("new.mat")).problems);
+    is(
+      "MATLAB: 7.3 is refused by name",
+      /^new\.mat is a version 7\.3 file/.test((await read("new.mat")).problems[0] ?? ""),
+      (await read("new.mat")).problems,
+    );
   }
   {
     const r = await read("rain.xls"),
@@ -463,7 +500,8 @@ test("files from Office, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSO
       "xls: words that break off and go on in the next record",
       two?.rows.length === 200 &&
         two.rows.every(
-          (q, i) => q[0] === `Pupil ${String(i).padStart(3, "0")} \u2014 ${i % 2 ? "caf\u00e9" : "plain"} group with a long name` && Number(q[1]) === i / 4,
+          (q, i) =>
+            q[0] === `Pupil ${String(i).padStart(3, "0")} \u2014 ${i % 2 ? "caf\u00e9" : "plain"} group with a long name` && Number(q[1]) === i / 4,
         ),
       two?.rows[150],
     );
@@ -617,12 +655,20 @@ test("files from Office, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSO
       ["packed SPSS", packed],
       ["Stata", dta],
     ] as const)
-      is(`${n} that claims a billion rows is refused in words`, !r.tables.length && /stops part of the way through/.test(r.problems[0] ?? ""), r.problems);
+      is(
+        `${n} that claims a billion rows is refused in words`,
+        !r.tables.length && /stops part of the way through/.test(r.problems[0] ?? ""),
+        r.problems,
+      );
     const { gzipSync, deflateSync } = await import("node:zlib"),
       nought = Buffer.alloc(200_000_000);
     const t0 = performance.now(),
       bomb = await read("bomb.rds", new Uint8Array(gzipSync(Buffer.concat([Buffer.from("X\n"), nought]))));
-    is("R: 200 MB packed into 200 KB is refused", /too big to read here/.test(bomb.problems[0] ?? "") && performance.now() - t0 < 8000, bomb.problems);
+    is(
+      "R: 200 MB packed into 200 KB is refused",
+      /too big to read here/.test(bomb.problems[0] ?? "") && performance.now() - t0 < 8000,
+      bomb.problems,
+    );
     const z = deflateSync(nought),
       head = Buffer.from(raw("decay-packed.mat").subarray(0, 128)),
       tag = Buffer.alloc(8);

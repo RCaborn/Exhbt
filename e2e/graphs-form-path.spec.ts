@@ -101,7 +101,12 @@ Traffic noise may harm wellbeing through annoyance. 340 residents took part. Sta
 
 *** p < 0.001`,
     ),
-    g3 = drawn("path", noise, { title: "Most of the harm from traffic noise runs through annoyance", strong: ["Annoyance"], rowIs: "path", rowsAre: "paths" });
+    g3 = drawn("path", noise, {
+      title: "Most of the harm from traffic noise runs through annoyance",
+      strong: ["Annoyance"],
+      rowIs: "path",
+      rowsAre: "paths",
+    });
   keep("noise", g3, { edit: { part: "est", row: 0, to: 0.01 } });
   is(
     "noise: the way through is worked out, and it says so",
@@ -413,7 +418,12 @@ A decision tree on 800 loans.
 |   |   |--- weights: [84.00, 36.00] class: repaid
 \`\`\``,
     ),
-    g15 = drawn("path", loans, { title: "High debt on a low income is where 71% of loans go bad", strong: ["Up to 28"], rowIs: "loan", rowsAre: "loans" });
+    g15 = drawn("path", loans, {
+      title: "High debt on a low income is where 71% of loans go bad",
+      strong: ["Up to 28"],
+      rowIs: "loan",
+      rowsAre: "loans",
+    });
   keep("loans", g15);
 
   /* 16. a row for each rule in the write-up */
@@ -472,7 +482,12 @@ A decision tree on 800 loans.
       ],
       "# Who quits the gym\n\nThe decision tree splits first on when people joined.",
     ),
-    g18 = drawn("path", gym, { title: "72% of January joiners who came less than once a week quit", strong: ["Under 1"], rowIs: "member", rowsAre: "members" });
+    g18 = drawn("path", gym, {
+      title: "72% of January joiners who came less than once a week quit",
+      strong: ["Under 1"],
+      rowIs: "member",
+      rowsAre: "members",
+    });
   keep("gym", g18);
 
   /* 19. choices, chances and money */
@@ -687,7 +702,8 @@ A decision tree on 800 loans.
       "75% of what reaches the gulls comes from crabs",
     ])
       fits("shore", web, t, true);
-    for (const t of ["Gulls get 48 kJ", "Limpets are the crabs' biggest meal", "Only 20% of what mussels take in is passed on"]) fits("shore", web, t, false);
+    for (const t of ["Gulls get 48 kJ", "Limpets are the crabs' biggest meal", "Only 20% of what mussels take in is passed on"])
+      fits("shore", web, t, false);
     for (const t of [
       "26% of 1,200 customers left",
       "146 of the 190 who rang twice or more in their first year left",

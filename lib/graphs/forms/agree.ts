@@ -16,6 +16,7 @@ import {
   mean,
   number,
   plainDp,
+  plural,
   r1,
   say,
   scale,
@@ -92,7 +93,8 @@ const signed = (g: Graph, v: number, dp = dpOf(g)): string => {
     return v > 0 && /[1-9]/.test(t) ? `+${t}` : t;
   },
   size = (g: Graph, v: number, dp = dpOf(g)): string => say(Math.abs(v), dp, unitOf(g));
-const verb = (g: Graph): string => (kind(g) === "model" || kind(g) === "normal" ? "was" : kind(g) === "raters" ? (unitOf(g) ? "measured" : "scored") : "read");
+const verb = (g: Graph): string =>
+  kind(g) === "model" || kind(g) === "normal" ? "was" : kind(g) === "raters" ? (unitOf(g) ? "measured" : "scored") : "read";
 /** The limit as the write-up has it: 5°, whatever the readings are kept to. */
 const farOf = (g: Graph): string => size(g, far(g), (String(far(g)).split(".")[1] ?? "").length);
 const beyond = (g: Graph, C = casesOf(g)): Case[] => C.filter((c) => Math.abs(c.d) > far(g) + 1e-9),
@@ -116,7 +118,8 @@ const GROWS =
     /\b(?:grew|grows?|growing|widen\w*|wider|worse|further|the \w+er (?:the|a|an|people|they|it)\b|(?:for|at|in|among) (?:the )?(?:\w+er|\w+est|cheap|dear|large|big|small|high|low|fast|slow|heavy|light|old|young|long|short|tall|top|bottom|hot|cold|bright|dark|deep|shallow|\w+y)\b)/i,
   WIDER = /\b(?:grew|grows?|widen\w*|wider|worse|scatter\w*|fan\w*|less (?:sure|accurate|reliable)|spread)\b/i;
 /** A title about the low end of the scale: "too high for cheap flats". */
-const LOW_END = /\b(?:cheap\w*|small\w*|low(?:er|est)? \w+s\b|slow\w*|light\w*|young\w*|short\w*|shallow\w*|quiet\w*|weak\w*|bottom|at (?:the )?low\w*)\b/i;
+const LOW_END =
+  /\b(?:cheap\w*|small\w*|low(?:er|est)? \w+s\b|slow\w*|light\w*|young\w*|short\w*|shallow\w*|quiet\w*|weak\w*|bottom|at (?:the )?low\w*)\b/i;
 /** A number a title gives as a limit says nothing about which way: "more than 5 marks apart". */
 const bare = (t: string): string =>
     t.replace(/\b(?:more than|over|under|less than|within|up to|by|as much as) (?=[\d£$€])/gi, (w) => "x".repeat(w.length - 1) + " "),
@@ -147,7 +150,11 @@ const shadeOf = (g: Graph): ((c: Case) => Exclude<Shade, "ink">) => {
     return (c) => (hot.includes(c.i) || Math.abs(c.d) > Q.half(c.at) ? "strong" : "soft");
   }
   return (c) =>
-    hot.includes(c.i) || (p === "far" && Math.abs(c.d) > far(g) + 1e-9) ? "strong" : (p === "up" && c.d <= 0) || (p === "down" && c.d >= 0) ? "quiet" : "soft";
+    hot.includes(c.i) || (p === "far" && Math.abs(c.d) > far(g) + 1e-9)
+      ? "strong"
+      : (p === "up" && c.d <= 0) || (p === "down" && c.d >= 0)
+        ? "quiet"
+        : "soft";
 };
 /** The average gap and how far either side of it 19 in 20 fall, at each place along the picture. Level lines, unless the title says that the gap or its spread changes and it does, or the gap changes so much that one average would mislead. */
 type Lines = { mid: (x: number) => number; half: (x: number) => number; tilt: boolean; fan: boolean };
@@ -209,7 +216,8 @@ function linesOf(g: Graph): Lines {
     out: Lines = {
       mid,
       half: fan
-        ? (x: number) => Math.max(0, 1.96 * 1.2533 * (w!.start + w!.slope * x)) /* a normal spread's average distance is its standard deviation over 1.2533 */
+        ? (x: number) =>
+            Math.max(0, 1.96 * 1.2533 * (w!.start + w!.slope * x)) /* a normal spread's average distance is its standard deviation over 1.2533 */
         : () => flat,
       tilt,
       fan,
@@ -234,11 +242,38 @@ function offers(t: Table, m: Material): Offer[] {
         : `how much higher ${cut(low(p.b), 3)} ${p.kind === "raters" ? "scored" : p.kind === "model" ? "came" : "read"} than ${cut(low(p.a), 3)}, for each ${cut(who(t), 2)}`,
   }));
 }
+/** "The app minus the goniometer" names how far apart the two are: that is how far up a line reaches, and never where it stands along the bottom. */
+const apartSaid = /\b(?:minus|differences?|gaps?|apart|bias|agreements?|errors?|less the)\b/i;
+/** What the two are readings of, in the write-up's own words, where neither heading says: the thing whose average it gives as the average of either. */
+function measuredIn(p: Pair, m: Material): string {
+  const both = p.A.flatMap((v, i) => (v !== null && p.B[i] !== null ? [i] : [])),
+    V = [p.A, p.B, both.map((i) => p.A[i]!), both.map((i) => p.B[i]!)].map((l) => l.filter((v): v is number => v !== null)).filter((l) => l.length),
+    mid = V.flatMap((l) => {
+      const q = [...l].sort((a, b) => a - b),
+        h = q.length >> 1;
+      return [mean(l), q.length % 2 ? q[h]! : (q[h - 1]! + q[h]!) / 2];
+    });
+  for (const s of m.sentences)
+    for (const [, said, num] of s.text.matchAll(
+      /\b(?:mean|average|median)\s+((?:[a-z][a-z-]*\s+){1,4}?)(?:was|were|of|came to|is)\s+[\u00a3$\u20ac]?(\d[\d,]*(?:\.\d+)?)/gi,
+    )) {
+      const dp = num!.split(".")[1]?.length ?? 0,
+        v = Number(num!.replace(/,/g, ""));
+      if (!apartSaid.test(said!) && mid.some((x) => Math.abs(x - v) <= 0.5 * 10 ** -dp + 1e-9))
+        return squash(said!.replace(/^(?:the|a|an)\s+/i, "").replace(/\s+(?:score|reading|value)s?\s*$/i, ""));
+    }
+  return "";
+}
 function build(p: Pair, told: Told, t: Table, m: Material): Made {
   const unit = p.unit,
     rows = p.A.map((_, i) => i).filter((i) => p.A[i] !== null || p.B[i] !== null),
     one = rows.filter((i) => p.A[i] === null || p.B[i] === null),
-    what = squash(told.measure ?? "") || cap(p.kind === "normal" ? p.b : shared(t, p)) || "Reading",
+    what =
+      [
+        apartSaid.test(told.measure ?? "") ? "" : squash(told.measure ?? ""),
+        cap(p.kind === "normal" ? p.b : shared(t, p)),
+        cap(measuredIn(p, m)),
+      ].find(Boolean) ?? "Reading",
     row = told.rowIs && !/^(?:row|id)$/i.test(told.rowIs) ? low(told.rowIs) : who(t),
     names = p.names.some(Boolean) ? rows.map((i) => p.names[i] ?? null) : null;
   const data = {
@@ -272,7 +307,14 @@ function build(p: Pair, told: Told, t: Table, m: Material): Made {
       t,
       data,
       y: ["now"],
-      names: { ...(names ? { name: cap(row) } : {}), was: p.a, now: p.b, what, row, rows: told.rowsAre ? low(told.rowsAre) : `${row}s` },
+      names: {
+        ...(names ? { name: cap(row) } : {}),
+        was: p.a,
+        now: p.b,
+        what,
+        row,
+        rows: told.rowsAre && low(told.rowsAre) !== `${row}s` ? low(told.rowsAre) : plural(row, 2),
+      },
       set: { kind: p.kind, a: p.theA, b: p.theB, ...(p.far ? { far: p.far, farSaid: p.farSaid ?? "" } : {}) },
       notes,
     },
@@ -356,22 +398,43 @@ function saidOn(g: Graph, tight = g.brief): Said {
     k = beyond(g).length,
     note = noteOf(g)?.text ?? "",
     what = alongOf(g),
-    two = kind(g) === "normal" ? `${what} (in a normal spread)` : kind(g) === "model" ? `${what} (as ${B(g)} had it)` : `${what} (average of the two)`,
+    none = !what || what === "Reading",
+    bare1 = b.replace(/^the /, ""),
+    two =
+      kind(g) === "normal"
+        ? `${what} (in a normal spread)`
+        : kind(g) === "model"
+          ? `${what} (as ${B(g)} had it)`
+          : none
+            ? "Average of the two readings"
+            : `${what} (average of the two)`,
+    by = kind(g) === "normal" || kind(g) === "model" ? what : none ? two : `${what}, average of both`,
     f = farOf(g),
+    past = set<string>(g, "farSaid", "") === "what is allowed" ? `beyond the ${f} allowed` : `beyond ${f}`,
     over: [string, string] | null = far(g) ? [`${k} of ${C.length}`, `more than ${f} out`] : null,
-    less: [string, string] | null = over && [over[0], `beyond ${f}`];
+    less: [string, string] | null = over && [over[0], past];
   const [up, down] = mood(g),
     way = band(g).mid < 0 ? "lower" : "higher",
     told =
-      kind(g) === "normal" ? "how far from where a normal spread would put it" : kind(g) === "model" ? `how far out ${b} was` : `how much ${way} ${b} ${v}`,
+      kind(g) === "normal"
+        ? "how far from where a normal spread would put it"
+        : kind(g) === "model"
+          ? `how far out ${b} was`
+          : `how much ${way} ${b} ${v}`,
     each = [
       `${number(C.length)} ${g.r.names.rows ?? "cases"}, one line each: ${told}${kind(g) === "model" || kind(g) === "normal" ? "" : ` than ${A(g)}`}.`,
       kind(g) === "model" || kind(g) === "normal" ? `One line each: ${told}.` : `One line for each ${row}: ${told}.`,
-      kind(g) === "normal" ? "Each line is how far from normal." : `Each line is ${told}.`,
+      kind(g) === "normal"
+        ? "Each line is how far from normal."
+        : kind(g) === "model"
+          ? `Each line is ${told}.`
+          : `Each line is one ${row}: ${told}.`,
+      `One line per ${row}.`,
     ];
-  const make = (n: number, long: boolean, hold: string[], axis: string, nt: string, o: [string, string] | null): Said => ({
-    up: `\u2191 ${long ? `${b} ${v} ` : ""}${up}`,
-    down: `\u2193 ${long ? `${b} ${v} ` : ""}${down}`,
+  const plain = kind(g) === "two" || kind(g) === "raters";
+  const make = (n: number, long: boolean | "short", hold: string[], axis: string, nt: string, o: [string, string] | null): Said => ({
+    up: `\u2191 ${long ? `${long === "short" ? bare1 : b} ${v} ` : ""}${up}`,
+    down: `\u2193 ${long === true ? `${b} ${v} ` : ""}${down}`,
     mid: endOf(g) ?? "on average",
     hold,
     axis,
@@ -385,7 +448,10 @@ function saidOn(g: Graph, tight = g.brief): Said {
     rungs = [
       make(0, true, h1, two, note, over),
       make(1, true, h1, what, note, over),
-      make(1, false, h1, what, note, less),
+      make(1, false, h1, plain ? by : what, note, less),
+      ...(plain
+        ? [make(3, "short", h1, by, note, less), make(3, "short", h2, by, note, less), ...(note ? [make(3, "short", h2, by, "", less)] : [])]
+        : []),
       make(2, false, h1, what, note, less),
       make(2, false, h2, what, note, less),
       ...(note ? [make(2, false, h2, what, "", less)] : []),
@@ -394,7 +460,9 @@ function saidOn(g: Graph, tight = g.brief): Said {
     ];
   if (!tight) return rungs[0]!;
   const own = HOW + words([titleOf(g)]);
-  return rungs.slice(1).find((q) => own + words([q.up, q.down, q.mid, ...q.hold, q.axis, q.note, q.each, ...(q.far ?? [])]) <= LIMIT) ?? rungs.at(-1)!;
+  return (
+    rungs.slice(1).find((q) => own + words([q.up, q.down, q.mid, ...q.hold, q.axis, q.note, q.each, ...(q.far ?? [])]) <= LIMIT) ?? rungs.at(-1)!
+  );
 }
 
 /* ---------------- drawing ---------------- */
@@ -504,6 +572,33 @@ function field(
   }
   return P;
 }
+const hits = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean =>
+  a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+/** The name of the dark case where nothing near it is clear: over the lines of the others, and led to. If even that has no place it is said under the picture. */
+function named(s: Scene, name: string, [x, y]: [number, number], box: { x: number; y: number; w: number; h: number }, rad: number): void {
+  const line: Line[] = [{ text: name, weight: "b" }],
+    b = s.size(line);
+  let best: { x: number; y: number; c: number } | null = null;
+  for (let py = box.y; py + b.h <= box.y + box.h; py += 4)
+    for (let px = box.x; px + b.w <= box.x + box.w; px += 4) {
+      const at = { x: px - 3, y: py - 1, w: b.w + 6, h: b.h + 2 },
+        dx = Math.max(px - x, x - px - b.w, 0),
+        dy = Math.max(py - y, y - py - b.h, 0),
+        far = Math.hypot(dx, dy);
+      if (far < rad + 4 || far > 150 || s.room.over(at, 1e9) || s.room.held.some((h) => h.kind === "label" && hits(h, at))) continue;
+      const c = far + s.room.held.reduce((a, h) => a + (h.kind !== "label" && hits(h, at) ? (h.kind === "line" ? 45 : 7) : 0), 0);
+      if (!best || c < best.c) best = { x: px, y: py, c };
+    }
+  if (!best) {
+    under(s, `The dark line is ${name}.`);
+    return;
+  }
+  const ex = Math.max(best.x, Math.min(best.x + b.w, x)),
+    ey = best.y > y ? best.y - 1 : best.y + b.h + 1,
+    d = Math.hypot(ex - x, ey - y);
+  if (d > rad + 8) s.line("finding", `M${r1(x + ((ex - x) * (rad + 2)) / d)} ${r1(y + ((ey - y) * (rad + 2)) / d)}L${r1(ex)} ${r1(ey)}`, "gx-lead");
+  s.write("finding", line, best.x, best.y, "start", { halo: true });
+}
 /** How many are too far out, in words that stand on the dotted line at the first clear place along it. */
 function tolerance(
   s: Scene,
@@ -516,24 +611,37 @@ function tolerance(
   top: number,
   foot: number,
 ): void {
-  const make: Line[][] = big ? [[{ text: t[0], size: big, weight: "f" }, { text: t[1] }]] : [[{ text: `${t[0]} ${t[1]}` }], [{ text: t[0] }, { text: t[1] }]],
+  const make: Line[][] = big
+      ? [
+          [{ text: t[0], size: big, weight: "f" }, { text: t[1] }],
+          [{ text: t[0], size: big, weight: "f" }, ...fitRows(s, t[1], s.m(t[1], s.tag, "r") * 0.62, "r", 2).map((text) => ({ text }))],
+        ]
+      : [[{ text: `${t[0]} ${t[1]}` }], [{ text: t[0] }, { text: t[1] }]],
     f = far(g);
   const first = band(g).mid < 0 ? -1 : 1;
-  for (const lines of make) {
-    const b = s.size(lines);
-    for (const sign of [first, -first])
-      for (let up = 0; up < 12; up++)
-        for (let k = 0; k < 60; k++) {
-          const px = left + 4 + k * 6,
-            py = sign > 0 ? y(f) - b.h - 3 - up * 6 : y(-f) + 3 + up * 6,
-            box = { x: px, y: py, w: b.w, h: b.h };
-          if (px + b.w > right || py < top - 2 || py + b.h > foot) break;
-          if (s.room.over(box, 6000) || !s.room.free(box, 3) || !s.room.free({ x: px - 3, y: py, w: b.w + 6, h: b.h }, 0)) continue;
-          s.write(big ? "finding" : "guides", lines, px, py, "start", { halo: true });
-          return;
-        }
-  }
-  under(s, `${t[0]} are ${t[1]}.`, true);
+  // Words beside one dot would read as its name, so the first places tried have no dot at either end of them.
+  // Beside the line where there is room, and else higher in the picture: the words say which line they are about.
+  for (const most of big ? [12, 48] : [12])
+    for (const [lines, clear] of [...make.map((l) => [l, 18] as const), ...make.map((l) => [l, 3] as const)]) {
+      const b = s.size(lines);
+      for (const sign of [first, -first])
+        for (let up = most > 12 ? 12 : 0; up < most; up++)
+          for (let k = 0; k < 60; k++) {
+            const px = left + 4 + k * 6,
+              py = sign > 0 ? y(f) - b.h - 3 - up * 6 : y(-f) + 3 + up * 6,
+              box = { x: px, y: py, w: b.w, h: b.h };
+            if (px + b.w > right || py < top - 2 || py + b.h > foot) break;
+            if (
+              s.room.over(box, 6000) ||
+              !s.room.free(box, 3) ||
+              !s.room.free({ x: px - clear, y: py - (clear > 3 ? 2 : 0), w: b.w + 2 * clear, h: b.h + (clear > 3 ? 4 : 0) }, 0)
+            )
+              continue;
+            s.write(big ? "finding" : "guides", lines, px, py, "start", { halo: true });
+            return;
+          }
+    }
+  under(s, `${t[0]} are ${t[1]}.`, !big);
 }
 function draw(s: Scene, g: Graph): void {
   const C = casesOf(g);
@@ -641,7 +749,9 @@ function draw(s: Scene, g: Graph): void {
         { x: P[k]![0], y: P[k]![1], r: rad + 1 },
         box,
         { far: 90, only: true },
-      ) ?? s.callout("finding", [[{ text: C[k]!.name, weight: "b" }]], { x: P[k]![0], y: P[k]![1], r: rad + 1 }, box, { far: 130, close: true })
+      ) ??
+      s.callout("finding", [[{ text: C[k]!.name, weight: "b" }]], { x: P[k]![0], y: P[k]![1], r: rad + 1 }, box, { far: 130, close: true }) ??
+      named(s, C[k]!.name, P[k]!, { ...box, w: s.w - EDGE - box.x }, rad)
     );
   }
   if (S.far) tolerance(s, g, S.far, y, left, right, p === "far" ? big : 0, top, foot);
@@ -728,7 +838,13 @@ export const agree: Form = {
     F.push(
       { key: "n", value: n, dp: 0, says: `${rows} pairs in all measured both ways` },
       { key: "top", value: top.d, dp: own, unit, says: `largest widest gap difference furthest biggest worst as much as up to ${top.name}` },
-      { key: "typical", value: mean(C.map((c) => Math.abs(c.d))), dp, unit, says: "typical usually out off by apart typically average error mean absolute" },
+      {
+        key: "typical",
+        value: mean(C.map((c) => Math.abs(c.d))),
+        dp,
+        unit,
+        says: "typical usually out off by apart typically average error mean absolute",
+      },
       { key: "rms", value: Math.sqrt(mean(C.map((c) => c.d ** 2))), dp, unit, says: "root mean square error rmse" },
       { key: "sd", value: L.sd, dp, unit, says: "standard deviation of the differences spread" },
       { key: "wide", value: L.hi - L.lo, dp, unit, says: "limits range wide between them span" },
@@ -885,7 +1001,9 @@ export const agree: Form = {
       !/\b(?:not?|can't|cannot|couldn't|hardly|never|only|apart|out|dis\w+|too|but)\b/i.test(t) &&
       beyond(g, C).length > C.length * 0.2
     )
-      return [{ rule: "M11", what: `the title says the two agree and ${beyond(g, C).length} of ${C.length} are further apart than the write-up allows` }];
+      return [
+        { rule: "M11", what: `the title says the two agree and ${beyond(g, C).length} of ${C.length} are further apart than the write-up allows` },
+      ];
     // Which of the two the title says is higher.
     const T = t.toLowerCase(),
       at = (n: string) => {
@@ -912,7 +1030,9 @@ export const agree: Form = {
         !dark(g).some((i) => word(g, "name", i) && T.includes(word(g, "name", i).toLowerCase())) &&
         L.mid * sub * (up ? 1 : -1) < -Math.max(1e-9, L.sd * 0.1)
       )
-        return [{ rule: "M11", what: `the title says ${inside(sub > 0 ? B(g) : A(g))} ${verb(g)} ${up ? "higher" : "lower"} and on average it didn't` }];
+        return [
+          { rule: "M11", what: `the title says ${inside(sub > 0 ? B(g) : A(g))} ${verb(g)} ${up ? "higher" : "lower"} and on average it didn't` },
+        ];
     }
     return [];
   },

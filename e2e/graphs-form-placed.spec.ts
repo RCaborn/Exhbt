@@ -31,7 +31,10 @@ test("the placed form: what it is offered for, what it draws and says, and what 
     all.soil!.p?.parts.by === "land use" && fact("soil", "n")!.value === 33 && fact("soil", "groups")!.value === 4,
   );
   is("a map has no share and no name of a scale", all.cells!.p?.way === "map" && !all.cells!.p.holds && fact("cells", "groups")!.value === 7);
-  is("the vowels, the second resonance along", all.tokens!.p?.way === "vowel" && all.tokens!.p.parts.x === "F2" && all.tokens!.p.parts.by === "Vowel");
+  is(
+    "the vowels, the second resonance along",
+    all.tokens!.p?.way === "vowel" && all.tokens!.p.parts.x === "F2" && all.tokens!.p.parts.by === "Vowel",
+  );
   is("the same vowels twice", all.speakers!.p?.joined === true && all.speakers!.p.parts.name === "word");
   is("a table with no groups", !all.cities!.p?.parts.by && all.cities!.p?.holds?.join() === "41,19");
   for (const [t, want] of [

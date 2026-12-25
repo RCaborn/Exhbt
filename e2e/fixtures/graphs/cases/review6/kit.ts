@@ -1,5 +1,5 @@
 /**
- * A small made-up project from its write-up to both of its pictures, as a reader meets them. Shared by round6-review.mts.
+ * A small made-up project from its write-up to both of its pictures, as a reader meets them. Shared by round6-review.mts, by show.mts beside this file and by the script that photographs the same cases.
  * The answers are written by hand the way the model writes them (plan.ts), and the second look calls every line true unless a case says otherwise.
  */
 import { askAgain, graphOf, lookAt, planOf } from "@/lib/graphs/graph5";
@@ -71,7 +71,14 @@ export async function run(c: Case): Promise<Out> {
     over = c.look === "off" ? {} : (c.look ?? {});
   const looked = ask
     ? {
-        lines: ask.lines.map((l, i) => ({ line: i + 1, check: "", answer: "true", wrong: "", better: "", ...((over as Record<string, Seen1>)[l.part] ?? {}) })),
+        lines: ask.lines.map((l, i) => ({
+          line: i + 1,
+          check: "",
+          answer: "true",
+          wrong: "",
+          better: "",
+          ...((over as Record<string, Seen1>)[l.part] ?? {}),
+        })),
       }
     : undefined;
   return { d: graphOf(paper.m, paper, a, b, looked), again };

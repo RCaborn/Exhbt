@@ -10,9 +10,10 @@ export function lost(raw: Pick | unknown, o: Outcome, m: Settled): { title: bool
   const { pick } = repairPick(raw),
     r = o.graph?.recipe,
     ready = m.ready.find((_, i) => pick.view === `V${i + 1}`);
-  const title = !r || o.questions.includes(TITLE_ASK),
+  const title = !r || o.questions.includes(TITLE_ASK) || !!o.lostTitle,
     bent = o.misses.some(
-      (q) => ["shape", "table", "column", "fit", "small", "none", "mark", "centre", "claim"].includes(q.id) && !/^(title|note|tested|line): /.test(q.what),
+      (q) =>
+        ["shape", "table", "column", "fit", "small", "none", "mark", "centre", "claim"].includes(q.id) && !/^(title|note|tested|line): /.test(q.what),
     );
   const flat = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}%]+/gu, ""),
     asked = ready ? [...ready.y, ready.x ?? ""] : [...pick.y, pick.x],

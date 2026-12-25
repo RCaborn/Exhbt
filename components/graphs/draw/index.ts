@@ -1,3 +1,4 @@
+import { captioned } from "./caption";
 import { apart, twoUnits } from "./apart";
 import { swing } from "./swing";
 import type { Fact, PlotData, Recipe } from "@/lib/graphs/recipe";
@@ -7,7 +8,25 @@ import { stepsOf } from "./order";
 import { marksOf, readLook, type Look, type Marks } from "./look";
 import { whiskerSaid, withSpread } from "./whisker";
 import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
-import { cell, asYears, book, date, isDay, dateShow, esc, guess, middleIn, number, own, plural, READINGS, saysNumber, unit, type Measure } from "./text";
+import {
+  cell,
+  asYears,
+  book,
+  commas,
+  date,
+  isDay,
+  dateShow,
+  esc,
+  guess,
+  middleIn,
+  number,
+  own,
+  plural,
+  READINGS,
+  saysNumber,
+  unit,
+  type Measure,
+} from "./text";
 import { averaged } from "./columns";
 import { run } from "./lines";
 import { plane } from "./plane";
@@ -22,6 +41,7 @@ import { conditions, match } from "./slice";
 import { mean, median } from "./scale";
 import { whole, wholeCount, wholeSaid, wholeTable } from "./whole";
 import { formOf } from "@/lib/graphs/forms";
+import { lean } from "./lean";
 
 export { LAYERS, type Layer, type Hits, type Readout, type Zoom } from "./scene";
 export { readLook, type Look } from "./look";
@@ -52,6 +72,8 @@ export type Options = {
   sums?: boolean;
   /** Leaves the note to the press, on a page with too many words in view to say as well where a scale with no numbers starts. */
   noteless?: boolean;
+  /** How far a page still over its words is cut: 1 what was left out is counted and not named and a number with no place on the picture waits, 2 the line over the graph is only its count, 3 the scale's title loses what the page has already. */
+  thrift?: number;
   /** The page will run `feel` on this figure. Until then its drawing keeps its own size, so the page hardly moves when it is redrawn to fit. */
   live?: boolean;
 };
@@ -120,23 +142,60 @@ export function thin(g: Checked, cap: number): Checked {
 }
 
 const COUNTS = ["spreads", "shares", "whole"];
+/** The rows of a list a low tile has room for: the run of them with the most that the title picks out, in the list's own order. */
+function stretch(rows: readonly number[], dark: (i: number) => boolean, n: number): number[] {
+  let from = 0,
+    most = -1;
+  for (let k = 0; k + n <= rows.length; k++) {
+    const has = rows.slice(k, k + n).filter(dark).length;
+    if (has > most) {
+      most = has;
+      from = k;
+    }
+  }
+  // With some to spare the finding stands among the rows on both sides of it.
+  const run = rows.slice(from, from + n);
+  if (most > 0 && dark(run.at(-1)!) && !dark(run[0]!)) from = Math.min(rows.length - n, from + Math.floor(run.findIndex(dark) / 2));
+  return rows.slice(from, from + n);
+}
+const only = (d: PlotData, rows: readonly number[]): PlotData => {
+  const at = [...rows].sort((a, b) => a - b);
+  return {
+    rows: at.length,
+    cols: d.cols.map((c) => ({
+      ...c,
+      ...(c.v ? { v: at.map((i) => c.v![i]!) } : {}),
+      ...(c.text ? { text: at.map((i) => c.text![i]!) } : {}),
+      ...(c.say ? { say: at.map((i) => c.say![i]!) } : {}),
+    })),
+  };
+};
 /** Works out where everything goes. Pure: same graph, width and look in, same drawing out, on a server or in a page. */
 export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   const { note: _note, noteOn: _on, ...unnoted } = g0.recipe,
-    g: Checked = o.noteless && g0.recipe.note ? { ...g0, recipe: unnoted } : g0;
+    g1: Checked = o.noteless && g0.recipe.note ? { ...g0, recipe: unnoted } : g0,
+    g = (o.thrift ?? 0) > 2 ? { ...g1, recipe: lean(g1.recipe) } : g1;
   const phone = width < 480,
     own = formOf(g.recipe.form),
-    cut = own || COUNTS.includes(g.recipe.form) ? g : thin(g, o.words === false ? PLOT_LIMITS.sketchMarks : phone ? PLOT_LIMITS.rowsPhone : PLOT_LIMITS.rows);
+    cut =
+      own || COUNTS.includes(g.recipe.form)
+        ? g
+        : thin(g, o.words === false ? PLOT_LIMITS.sketchMarks : phone ? PLOT_LIMITS.rowsPhone : PLOT_LIMITS.rows);
   const r = cut.recipe,
     look = o.look ?? readLook(),
     m = o.measure ?? guess(look.wide),
     data = rowsOf(cut);
   let keys = false;
-  const at = (head: number, last: boolean, wide = width, tall = o.height) => {
-    const blank = () => new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall),
+  /** What a tile with words is drawn from and the height its drawing is told of, both less than all of it where all of it would run past its foot. */
+  let some = data,
+    told = o.height;
+  const at = (head: number, last: boolean, wide = width, tall = told) => {
+    const blank = (tile = tall) => new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tile),
       s = blank(),
-      G = new Graph(r, data, rowsOf(g));
+      G = new Graph(r, some, rowsOf(g));
     G.brief = !!o.brief;
+    G.thrift = !!o.thrift;
+    G.scant = Number(o.thrift ?? 0) > 1;
     G.over = o.over ?? 0;
     G.sums = o.sums !== false && o.words !== false;
     s.hopes = G.hopes;
@@ -148,8 +207,9 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
       if (data.rows)
         try {
           if (tall) {
-            own.tile(s, G);
-            s.h = tall;
+            const t = captioned(own, G, tall, blank);
+            t.h = tall;
+            if (t.hits.x.length) return t;
           } else own.draw(s, G);
           if (s.hits.x.length) return s;
         } catch (e) {
@@ -222,6 +282,45 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     keys = true;
     s = settle();
   }
+  if (o.height && !own && s.h > o.height + 1) {
+    // A plot whose words never get shorter is told of less height than there is. A list too long for its tile even so shows the rows the finding is among, at a size that can be read, and says how many more there are.
+    const all = s.list?.rows ?? [],
+      dark = s.list?.dark ?? (() => false),
+      every = s.list?.all ?? ((i: number) => [i]),
+      long = all.length > 2;
+    for (let go = 0, best = s; go < (long ? 2 : 6) && s.h > o.height + 1 && told! > o.height * (long ? 0.75 : 0.45); go++) {
+      told = Math.floor(told! - (s.h - o.height) * 1.1 - 1);
+      const next = settle();
+      s = next.h < best.h ? (best = next) : best;
+    }
+    if (long && s.h > o.height + 1) {
+      const line = s.tag * 1.24 + 4,
+        what = r.names.rows ?? "";
+      told = o.height - line;
+      for (let n = all.length - 1; n > 1; n--) {
+        some = only(
+          data,
+          stretch(all, dark, n).flatMap((i) => every(i)),
+        );
+        s = settle();
+        if (s.h <= told + 1 || n < 3) {
+          s.write(
+            "ground",
+            [
+              {
+                text: `and ${number(all.length - n)} more${/^[a-z][a-z ]{2,20}$/i.test(what) && all.length - n > 1 && all.length === data.rows ? ` ${what}` : ""}`,
+                tone: "muted",
+              },
+            ],
+            0,
+            o.height - line + 2,
+          );
+          break;
+        }
+        n = Math.min(n, Math.max(3, Math.ceil((n * told) / s.h) + 1));
+      }
+    }
+  }
   if (o.height) s.h = o.height;
   // What changes how the picture is read stays in view. How the lines were made waits behind one press.
   const must =
@@ -269,6 +368,15 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     if (!said.some((t) => t.includes(chance))) said.push(chance);
     s.keep.push(...said.filter((t) => t.includes(chance)));
   }
+  // On a page with too many words the list of what is missing waits behind the press.
+  if (o.thrift)
+    said.forEach((t, i) => {
+      const gap = /^No (figure|reading)s? for .+ at .+/.exec(t);
+      if (gap) {
+        more.push(t);
+        said[i] = `Some ${gap[1]}s are missing`;
+      }
+    });
   // Nobody hears the words on a picture, only its label. So where the doubt is written on it, the label says it too. As a line under the graph it is heard there.
   return {
     svg: s.svg(o.upTo ?? "finding", `${speak(cut, s.marked())}${onIt ? ` ${chance}.` : ""}`),
@@ -311,7 +419,7 @@ export function speak(g: Checked, marks?: Marks): string {
   const r = g.recipe,
     G = new Graph(r, rowsOf(g)),
     own1 = formOf(r.form);
-  if (own1) return `${G.words(r.title)}. ${own1.speak(G)}`;
+  if (own1) return `${G.words(r.title)}.${r.chance ? ` ${r.chance}.` : ""} ${own1.speak(G)}`;
   const n = r.thin?.of ?? drawn(g),
     said = counts(g, n, false, true, marks);
   if (r.form === "whole")
@@ -333,7 +441,7 @@ export function speak(g: Checked, marks?: Marks): string {
         : r.form === "few"
           ? r.y.map((id) => `${own(r.names, id) ?? ""} ${G.value(id)?.text ?? ""}`.trim()).join(", ")
           : `${number(n)} ${r.names.row ? (n > 1 && r.names.rows) || plural(r.names.row, n) : "rows"}`;
-  return `${G.words(r.title)}. ${said || `${what}.`}`;
+  return `${G.words(r.title)}.${r.chance ? ` ${r.chance}.` : ""} ${said || `${what}.`}`;
 }
 /** Rows with a value on every scale the graph has. */
 export function drawn(g: Checked): number {
@@ -374,6 +482,11 @@ export function counts(g: Checked, n: number, short: boolean | "least" = false, 
   return o ? whiskerSaid(o, t, short, g.recipe.small === "run", g.recipe.each === "median" ? "median" : "average") : t;
 }
 function counted0(g: Checked, n: number, short: boolean | "least", always: boolean, marks: Marks): string {
+  const means = always ? undefined : g.recipe.names.means;
+  if (means) {
+    const { means: _, ...names } = g.recipe.names;
+    return `${means} ${counted0({ ...g, recipe: { ...g.recipe, names } }, n, short, always, marks)}`.trim();
+  }
   const own = formOf(g.recipe.form);
   if (own) return own.count(new Graph(g.recipe, rowsOf(g)), !!short);
   const r = g.recipe,
@@ -457,7 +570,8 @@ export const spare = (g: Checked): boolean => {
     !r.holds &&
     !r.only &&
     !r.notes?.some(
-      (t) => /* What was typed after a number isn't a row. */ !/^Typed with a /.test(t) && /left out|\bmissing\b|\b(?:is|are)n't drawn|\bonly$/.test(t),
+      (t) =>
+        /* What was typed after a number isn't a row. */ !/^Typed with a /.test(t) && /left out|\bmissing\b|\b(?:is|are)n't drawn|\bonly$/.test(t),
     )
   );
 };
@@ -542,7 +656,14 @@ export function table(g: Checked): string {
   const facts = r.facts.map(
     (f) => `<tr><th scope="row">${esc(factSaid(G, f, data))}</th><td colspan="5">${esc(f.text)}${f.of ? ` of ${number(f.of)}` : ""}</td></tr>`,
   );
-  return `<table>${cap}<thead><tr><th scope="col">Group</th><th scope="col">Rows</th><th scope="col">Median</th><th scope="col">Average</th><th scope="col">Smallest</th><th scope="col">Largest</th></tr></thead><tbody>${rows.join("")}${facts.join("")}</tbody></table>`;
+  const sums = data.cols.find((c) => c.how && vn.includes(c.name)),
+    each =
+      sums && sums.v!.length <= 120
+        ? sums
+            .how!.map((t, i) => (t && sums.v![i] !== null ? `<tr><th scope="row">${esc(cell(sums, i))}</th><td colspan="5">${esc(t)}</td></tr>` : ""))
+            .join("")
+        : "";
+  return `<table>${cap}<thead><tr><th scope="col">Group</th><th scope="col">Rows</th><th scope="col">Median</th><th scope="col">Average</th><th scope="col">Smallest</th><th scope="col">Largest</th></tr></thead><tbody>${rows.join("")}${facts.join("")}${each}</tbody></table>`;
 }
 
 /** A timeline is its dates: each event with its own, first to last. A long one says how many there are, and its ends. */
@@ -564,7 +685,10 @@ function dateTable(G: Graph, cap: string, data: PlotData): string {
     lines =
       is.length <= 60
         ? is.map((i, k) =>
-            row(G.label(i) || [kind(i), number(k + 1)].filter(Boolean).join(" "), told ? [on(i), G.did(i) || kind(i)].filter(Boolean).join(", ") : on(i)),
+            row(
+              G.label(i) || [kind(i), number(k + 1)].filter(Boolean).join(" "),
+              told ? [on(i), G.did(i) || kind(i)].filter(Boolean).join(", ") : on(i),
+            ),
           )
         : [row(r.names.rows ?? "Rows", number(is.length)), row("First", on(is[0]!)), row("Last", on(is.at(-1)!))];
   return `<table>${cap}<thead><tr><th scope="col">${esc(one)}</th><th scope="col">${esc(G.name(r.x) || "Date")}</th></tr></thead><tbody>${lines.join("")}${r.facts.map((f) => row(factSaid(G, f, data), `${f.text}${f.of ? ` of ${number(f.of)}` : ""}`)).join("")}</tbody></table>`;
@@ -602,6 +726,10 @@ function factSaid(G: Graph, f: Fact, data: PlotData): string {
     xu = f.kind === "slope" ? G.col(f.cols[1])?.unit : undefined,
     step = f.kind === "slope" && xu ? `for each ${f.step && f.step !== 1 ? `${number(f.step)}${/^[%°]$/.test(xu) ? "" : " "}` : ""}${xu}` : "";
   // "From 15 July 2024" is from its first minute, so midnight adds nothing. A time with no day keeps its own.
+  const cut = (n: string, v: string) => {
+    const c = G.col(n);
+    return c?.levels ? G.called(v, n) : c && c.type !== "date" && !asYears(c, c.v ?? []) ? commas(v, [{ value: Number(v) }]) : v;
+  };
   const day = (v: string, op: string) =>
       /^\d{4}-\d\d-\d\d$/.test(v) || (/T00:00Z$/.test(v) && /^(?:>=|<)$/.test(op) && !/^2000-01-0[12]/.test(v))
         ? date(Date.parse(v) / 864e5, "day")
@@ -620,7 +748,7 @@ function factSaid(G: Graph, f: Fact, data: PlotData): string {
             .map((c) =>
               G.col(c.col)?.type === "date"
                 ? `${{ ">=": "from ", ">": "after ", "<": "before ", "<=": "up to ", "=": "", "!=": "not " }[c.op]}${day(c.value, c.op)}`
-                : `${c.op === "=" ? head(G.name(c.col), G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value) : `${G.name(c.col)} `}${OPS[c.op]}${G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value}${c.op === ">=" ? " or more" : ""}`,
+                : `${c.op === "=" ? head(G.name(c.col), cut(c.col, c.value)) : `${G.name(c.col)} `}${OPS[c.op]}${cut(c.col, c.value)}${c.op === ">=" ? " or more" : ""}`,
             );
   return [
     `${KINDS[f.kind] ?? "Value"}${f.cols[0] && !["rows", "count", "tail", "top", "link", "fit"].includes(f.kind) && !cs?.some((c) => c.col === f.cols[0]) ? `, ${G.name(f.cols[0])}` : ""}`,
@@ -634,7 +762,13 @@ function shareTable(G: Graph, cap: string, data: PlotData): string {
     by = G.col(r.by),
     cells = shareCells(G).sort((a, b) => a.x - b.x || a.k - b.k),
     few = new Set(cells.map((c) => c.x)).size <= 8;
-  const heads = [G.name(r.x!), ...(by?.levels ? [G.name(r.by!)] : []), r.y[1] ? G.name(r.y[0]!) : "Count", r.y[1] ? G.name(r.y[1]) : "Out of", "Share"];
+  const heads = [
+    G.name(r.x!),
+    ...(by?.levels ? [G.name(r.by!)] : []),
+    r.y[1] ? G.name(r.y[0]!) : "Count",
+    r.y[1] ? G.name(r.y[1]) : "Out of",
+    "Share",
+  ];
   const lines = cells.map((c) => [
     xc.levels ? G.called(xc.levels[c.x]!, r.x) : xc.type === "date" ? date(c.x, dateShow(xc.v!)) : number(c.x, xc.dp ?? 0),
     ...(by?.levels ? [G.called(by.levels[c.k]!, r.by)] : []),
@@ -728,7 +862,8 @@ export function miniOf(g: Checked, k: number): Checked | null {
     const v = col(n)?.v?.filter((q): q is number => q !== null) ?? [];
     return v.length ? Math.max(...v) / Math.min(...v) : 1;
   };
-  const log = nums[0] && Math.min(...col(nums[0])!.v!.filter((q): q is number => q !== null)) > 0 && span(nums[0]) > 100 ? (["y"] as ("x" | "y")[]) : undefined;
+  const log =
+    nums[0] && Math.min(...col(nums[0])!.v!.filter((q): q is number => q !== null)) > 0 && span(nums[0]) > 100 ? (["y"] as ("x" | "y")[]) : undefined;
   return {
     recipe: {
       ...r,

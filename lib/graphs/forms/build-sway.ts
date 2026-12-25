@@ -24,7 +24,24 @@ import {
   LEAD,
 } from "./kit";
 import type { Box } from "@/components/graphs/draw/place";
-import type { Around, Copied, Fault, Form, Graph, Line, Made, Material, Offer, Readout, Scene, Shade, Sheet, Table, Told, Vouched } from "./build-types";
+import type {
+  Around,
+  Copied,
+  Fault,
+  Form,
+  Graph,
+  Line,
+  Made,
+  Material,
+  Offer,
+  Readout,
+  Scene,
+  Shade,
+  Sheet,
+  Table,
+  Told,
+  Vouched,
+} from "./build-types";
 
 /**
  * What moves a result most: each assumption with the result when it is at its low and at its high, the longest first, and one line through all of them for
@@ -73,7 +90,8 @@ function sway(t: Table, m: Material): Sway | null {
 }
 /** The result as it stands: a column that never changes, a row of its own, or the write-up's sentence, and always inside every row's reach. */
 function baseOf(C: Cells, text: string, rows: { lo: number; hi: number }[], took: number[], change: boolean): { v: number; dp: number } | null {
-  const holds = (v: number) => rows.filter((r) => v >= Math.min(r.lo, r.hi) - 1e-9 && v <= Math.max(r.lo, r.hi) + 1e-9).length >= Math.max(3, rows.length - 1);
+  const holds = (v: number) =>
+    rows.filter((r) => v >= Math.min(r.lo, r.hi) - 1e-9 && v <= Math.max(r.lo, r.hi) + 1e-9).length >= Math.max(3, rows.length - 1);
   for (let c = 0; c < C.heads.length; c++) {
     if (took.includes(c) || !BASE.test(C.heads[c]!)) continue;
     const V = C.body.map((r) => num(r[c])).filter((q) => !!q);
@@ -84,20 +102,21 @@ function baseOf(C: Cells, text: string, rows: { lo: number; hi: number }[], took
       const V = r.map(num).filter((q) => !!q && holds(q.v));
       if (V[0]) return { v: V[0].v, dp: V[0].dp };
     }
-  const said = [...text.replace(/(\d),(?=\d{3}\b)/g, "$1").matchAll(/([^.!?\n]*?)([-\u2212]?)[\u00a3$\u20ac]?(\d+(?:\.\d+)?)(?![\d%])([^.!?\n]*)/g)].flatMap(
-    (q) => {
-      const v = Number(q[3]) * (q[2] ? -1 : 1);
-      return holds(v) &&
-        (BASE.test(q[1]!.slice(-90)) || BASE.test(q[4]!.slice(0, 60)) || /\b(?:gives?|comes? (?:out )?(?:to|at)|is|of|was|at)\s*$/i.test(q[1]!))
-        ? [{ v, dp: (q[3]!.split(".")[1] ?? "").length }]
-        : [];
-    },
-  );
+  const said = [
+    ...text.replace(/(\d),(?=\d{3}\b)/g, "$1").matchAll(/([^.!?\n]*?)([-\u2212]?)[\u00a3$\u20ac]?(\d+(?:\.\d+)?)(?![\d%])([^.!?\n]*)/g),
+  ].flatMap((q) => {
+    const v = Number(q[3]) * (q[2] ? -1 : 1);
+    return holds(v) &&
+      (BASE.test(q[1]!.slice(-90)) || BASE.test(q[4]!.slice(0, 60)) || /\b(?:gives?|comes? (?:out )?(?:to|at)|is|of|was|at)\s*$/i.test(q[1]!))
+      ? [{ v, dp: (q[3]!.split(".")[1] ?? "").length }]
+      : [];
+  });
   if (new Set(said.map((q) => q.v)).size === 1) return said[0]!;
   return change && rows.every((r) => r.lo * r.hi <= 0) ? { v: 0, dp: 0 } : null;
 }
 /** "Payback, low (years)": what the numbers count, where it is no unit a number is written with. */
-const counts = (h: string): string | undefined => /\(([a-z][a-z ]{2,13})\)\s*$/.exec(h.replace(/\((?:low|high|min|max|best|worst)[a-z ]*\)/gi, ""))?.[1];
+const counts = (h: string): string | undefined =>
+  /\(([a-z][a-z ]{2,13})\)\s*$/.exec(h.replace(/\((?:low|high|min|max|best|worst)[a-z ]*\)/gi, ""))?.[1];
 /** What the two ends are called: "at worst" and "at best" where the headings say so. */
 const endsOf = (h: string): [string, string] => (/\b(?:worst|pessimistic)\b/i.test(h) ? ["at worst", "at best"] : ["at its low", "at its high"]);
 function done(
@@ -133,7 +152,8 @@ function wide(t: Table, m: Material, C: Cells, text: string): Sway | null {
   const { heads, body } = C,
     numeric = heads.map((_, c) => c).filter((c) => body.filter((r) => num(r[c])).length >= 3),
     lab = heads.findIndex(
-      (_, c) => !numeric.includes(c) && body.filter((r) => /[a-z]{2}/i.test(r[c] ?? "")).length >= 3 && !LOWS.test(heads[c]!) && !HIGHS.test(heads[c]!),
+      (_, c) =>
+        !numeric.includes(c) && body.filter((r) => /[a-z]{2}/i.test(r[c] ?? "")).length >= 3 && !LOWS.test(heads[c]!) && !HIGHS.test(heads[c]!),
     );
   if (lab < 0) return null;
   const ends = (re: RegExp) => heads.map((_, c) => c).filter((c) => c !== lab && re.test(heads[c]!) && !(re === LOWS ? HIGHS : LOWS).test(heads[c]!)),
@@ -189,7 +209,9 @@ function long(t: Table, m: Material, C: Cells, text: string): Sway | null {
   const { heads, body } = C,
     end = heads.findIndex((_, c) => {
       const V = body.map((r) => squash(r[c] ?? "")).filter(Boolean);
-      return V.length >= 6 && V.every((v) => LOWS.test(v) || HIGHS.test(v) || BASE.test(v)) && V.some((v) => LOWS.test(v)) && V.some((v) => HIGHS.test(v));
+      return (
+        V.length >= 6 && V.every((v) => LOWS.test(v) || HIGHS.test(v) || BASE.test(v)) && V.some((v) => LOWS.test(v)) && V.some((v) => HIGHS.test(v))
+      );
     });
   if (end < 0) return null;
   const lab = heads.findIndex((_, c) => c !== end && body.filter((r) => /[a-z]{2}/i.test(r[c] ?? "")).length >= body.length - 1),
@@ -249,12 +271,15 @@ export function holds(t: Table, m: Material, p: Copied): boolean {
     near = (a: number, b: number) => Math.abs(a - b) <= 0.5 * 10 ** -w.dp + 1e-9;
   return R.every((r) => {
     const q = by.get(squash(r.name).toLowerCase());
-    return q ? r.cells.every((c) => !c || near(c.v, q.lo) || near(c.v, q.hi) || near(c.v, Math.abs(q.hi - q.lo)) || near(c.v, w.base)) : BASE.test(r.name);
+    return q
+      ? r.cells.every((c) => !c || near(c.v, q.lo) || near(c.v, q.hi) || near(c.v, Math.abs(q.hi - q.lo)) || near(c.v, w.base))
+      : BASE.test(r.name);
   });
 }
 export function fromFile(f: Form, t: Table, told: Told, m: Material): Made {
   const w = sway(t, m);
-  if (!w) return { miss: "no result at a low and a high for each assumption", ask: "What does the result come to at each assumption's low and high?" };
+  if (!w)
+    return { miss: "no result at a low and a high for each assumption", ask: "What does the result come to at each assumption's low and high?" };
   const has = w.rows.some((r) => r.inLo && r.inHi),
     un = w.unit,
     names = w.rows.map((r) => r.name),
@@ -445,7 +470,9 @@ export function draw(s: Scene, f: Form, g: Graph): void {
       layer = st ? ("finding" as const) : ("marks" as const),
       L1 = num1(r, r.lo === r.min ? r.lo : r.hi, r.lo === r.min ? r.a : r.b),
       L2 = num1(r, r.lo === r.min ? r.hi : r.lo, r.lo === r.min ? r.b : r.a);
-    const tall = s.phone ? nm.length * row + 6 + 2 * half + 4 + Math.max(s.size(L1).h, s.size(L2).h) : Math.max(nm.length * row, s.size(L1).h, 2 * half) + 14,
+    const tall = s.phone
+        ? nm.length * row + 6 + 2 * half + 4 + Math.max(s.size(L1).h, s.size(L2).h)
+        : Math.max(nm.length * row, s.size(L1).h, 2 * half) + 14,
       mid = s.phone ? y + nm.length * row + 5 + half : y + tall / 2;
     Y.set(r.i, mid);
     if (s.phone) put(s.write(st ? "finding" : "groups", nm, 0, y, "start", { halo: true }));
@@ -567,7 +594,13 @@ export function facts(g: Graph): Vouched[] {
     );
   if (R[1]?.swing) out.push({ key: "times", value: R[0]!.swing / R[1].swing, dp: 1, says: `times as far as the next ${R[0]!.name}` });
   out.push(
-    { key: "below", value: R.filter((r) => r.min < 0).length, dp: 0, of: R.length, says: `${g.r.names.rows} could make a loss below nothing negative` },
+    {
+      key: "below",
+      value: R.filter((r) => r.min < 0).length,
+      dp: 0,
+      of: R.length,
+      says: `${g.r.names.rows} could make a loss below nothing negative`,
+    },
     { key: "rows", value: R.length, dp: 0, says: `${g.r.names.rows} in all` },
   );
   return inFull(out);
@@ -610,7 +643,8 @@ export function means(g: Graph, a: Around): Fault[] {
   const R = rowsOf(g),
     t = a.title ?? titleOf(g),
     d = dark(g);
-  if (R.length < 2) return [{ rule: "M7", what: "fewer than two assumptions", ask: "What does the result come to at each assumption's low and high?" }];
+  if (R.length < 2)
+    return [{ rule: "M7", what: "fewer than two assumptions", ask: "What does the result come to at each assumption's low and high?" }];
   const T = R[0]!,
     L = R.filter((r) => d.includes(r.i));
   if (

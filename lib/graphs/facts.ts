@@ -2,7 +2,21 @@ import { many } from "./reader";
 import type { Fact, FactKind } from "./recipe";
 import type { Work } from "./derive";
 import { has, numeric, sayCol, type Col, type Table } from "./table";
-import { figures, fitLine, plainName, plainNumber, quantile, rankLink, round, sensibleDp, stats, unitFactor, withUnit, dayText, type Stats } from "./num";
+import {
+  figures,
+  fitLine,
+  plainName,
+  plainNumber,
+  quantile,
+  rankLink,
+  round,
+  sensibleDp,
+  stats,
+  unitFactor,
+  withUnit,
+  dayText,
+  type Stats,
+} from "./num";
 import { isSmall, keyOf, keySaid, rowKey, runCol } from "./small";
 import { oneOf } from "@/components/graphs/draw/text";
 import { heard, isAim, isAimOf, type Said, type Sentence } from "./text";
@@ -106,7 +120,7 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
 
   if (t.turnedInto) return out;
   if (t.turned) return turnedFacts();
-  const measures = t.cols.filter((c) => c.type === "number" && c.num),
+  const measures = t.cols.filter((c) => c.type === "number" && c.num && !c.rank && !c.work?.runs),
     groups = t.cols.filter((c) => c.type === "group" && c.levels!.length >= 2);
   const slices: { conds: Cond[]; idx: number[]; gs: Col[]; ks: number[] }[] = [{ conds: [], idx: all, gs: [], ks: [] }];
   const eq = (g: Col, k: number): Cond => ({ col: g.name, op: "=", value: g.levels![k]! });
@@ -133,7 +147,9 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
         groups.indexOf(g) > groups.indexOf(h)
       )
         continue;
-      split(all, g).forEach((a, k) => split(a, h).forEach((idx, j) => idx.length && slices.push({ conds: [eq(g, k), eq(h, j)], idx, gs: [g, h], ks: [k, j] })));
+      split(all, g).forEach((a, k) =>
+        split(a, h).forEach((idx, j) => idx.length && slices.push({ conds: [eq(g, k), eq(h, j)], idx, gs: [g, h], ks: [k, j] })),
+      );
     }
 
   /* One measure, over each slice. */
@@ -275,7 +291,8 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
         };
         const av = exact.get(a) ?? a.value,
           bv = exact.get(b) ?? b.value;
-        if (kinds.includes("diff")) add("diff", cols, conds, bv - av, dps, a.unit === "%" ? "points" : a.unit, a.n + b.n, `difference: ${what}`, shared);
+        if (kinds.includes("diff"))
+          add("diff", cols, conds, bv - av, dps, a.unit === "%" ? "points" : a.unit, a.n + b.n, `difference: ${what}`, shared);
         if (kinds.includes("percent") && av > 0 && bv > 0 && a.unit !== "%" && a.unit !== "points")
           add("percent", cols, conds, (100 * (bv - av)) / av, 1, "%", a.n + b.n, `percentage change: ${what}`, shared);
         if (kinds.includes("ratio") && av > 0 && bv > 0 && Math.max(av / bv, bv / av) >= 1.5)
@@ -356,10 +373,20 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
       if (!y) return;
       const f =
         y >= 10
-          ? add("share", [a.name, b.name, ...cols], conds, (100 * x) / y, 1, "%", n, `share: ${sayCol(t, a.name)} of ${sayCol(t, b.name)}${say(conds)}`, {
+          ? add(
+              "share",
+              [a.name, b.name, ...cols],
+              conds,
+              (100 * x) / y,
+              1,
+              "%",
+              n,
+              `share: ${sayCol(t, a.name)} of ${sayCol(t, b.name)}${say(conds)}`,
+              { of: y },
+            )
+          : add("count", [a.name, b.name, ...cols], conds, x, 0, undefined, n, `${sayCol(t, a.name)} of ${sayCol(t, b.name)}${say(conds)}`, {
               of: y,
-            })
-          : add("count", [a.name, b.name, ...cols], conds, x, 0, undefined, n, `${sayCol(t, a.name)} of ${sayCol(t, b.name)}${say(conds)}`, { of: y });
+            });
       if (y >= 10) {
         exact.set(f, (100 * x) / y);
         add("count", f.cols, conds, x, 0, undefined, n, `${sayCol(t, a.name)}${say(conds)}`, { of: y });
@@ -447,10 +474,17 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
       pull = Math.abs(rho) * Math.min(1, idx.length / 20) * 0.7,
       unclear = Math.abs(rho) < 2 / Math.sqrt(idx.length);
     const pear = said.some((s) => /\br\s*=|pearson/i.test(s.where[0]!.text) && Math.abs(s.value - l.r) <= 0.5 * 10 ** -s.dp + 1e-9 && s.figs >= 2);
-    add("link", cols, conds, pear ? l.r : rho, 2, undefined, idx.length, `${pear ? "correlation" : "rank correlation"} of ${ny} with ${nx}${say(conds)}`, {
-      pull,
-      unclear,
-    });
+    add(
+      "link",
+      cols,
+      conds,
+      pear ? l.r : rho,
+      2,
+      undefined,
+      idx.length,
+      `${pear ? "correlation" : "rank correlation"} of ${ny} with ${nx}${say(conds)}`,
+      { pull, unclear },
+    );
     if (idx.length < 10 && !told) return;
     const span = Math.max(...some(X)) - Math.min(...some(X)),
       nice = 10 ** Math.floor(Math.log10(span / 4));
@@ -567,13 +601,19 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
             Math.abs(round(Math.abs(v), s.dp) - Math.abs(s.value)) < 1e-9,
         );
     const what = `${b.words} against ${a.words.split(", ").slice(1).join(", ")}`,
-      more: Partial<F> = { parts: [a, b], over, ends: end && (over === t.turned?.when || (!t.turned && over === runCol(t)?.name)), pull: end ? 0.3 : 0 },
+      more: Partial<F> = {
+        parts: [a, b],
+        over,
+        ends: end && (over === t.turned?.when || (!t.turned && over === runCol(t)?.name)),
+        pull: end ? 0.3 : 0,
+      },
       unit = m.unit === "%" ? "points" : m.unit;
     if (end || hit(d, unit)) add("diff", [...a.cols], [], d, m.dp, unit, 2, `difference: ${what}`, more);
     if (A > 0 && B > 0 && !m.name.includes(" minus ")) {
       const r = Math.max(A / B, B / A),
         p = (100 * d) / A;
-      if (r >= 1.5 && (end || hit(r, "x", true))) add("ratio", [...a.cols], [], r, 1, undefined, 2, `times ${d > 0 ? "larger" : "smaller"}: ${what}`, more);
+      if (r >= 1.5 && (end || hit(r, "x", true)))
+        add("ratio", [...a.cols], [], r, 1, undefined, 2, `times ${d > 0 ? "larger" : "smaller"}: ${what}`, more);
       if (m.unit !== "%" && m.unit !== "points" && hit(p, "%")) add("percent", [...a.cols], [], p, 1, "%", 2, `percentage change: ${what}`, more);
     }
   }
@@ -594,7 +634,10 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
       stops.forEach((w2) => {
         const i = idx(k, w2);
         if (i !== undefined)
-          cell.set(`${k}|${w2}`, add("value", [V.name, T.name, W.name], [eqn(T, i), eqn(W, i)], V.num![i]!, V.dp, V.unit, 1, `${nm}, ${l}, ${W.raw[i]}`));
+          cell.set(
+            `${k}|${w2}`,
+            add("value", [V.name, T.name, W.name], [eqn(T, i), eqn(W, i)], V.num![i]!, V.dp, V.unit, 1, `${nm}, ${l}, ${W.raw[i]}`),
+          );
       }),
     );
     const last = stops[stops.length - 1]!,
@@ -758,7 +801,23 @@ const RIVAL: Partial<Record<FactKind, RegExp>> = {
   median: /\b(mean|average|averaged|p95|percentile)\b/,
   p95: /\b(median|mean|average|p50|p90)\b/,
 };
-const STOP = new Set(["with", "from", "before", "after", "without", "this", "that", "stage", "side", "minus", "change", "each", "rate", "number", "total"]);
+const STOP = new Set([
+  "with",
+  "from",
+  "before",
+  "after",
+  "without",
+  "this",
+  "that",
+  "stage",
+  "side",
+  "minus",
+  "change",
+  "each",
+  "rate",
+  "number",
+  "total",
+]);
 const stems = (s: string) =>
   s
     .toLowerCase()
@@ -796,7 +855,8 @@ const SPELT: Record<string, RegExp> = {
   kg: /^k(?:ilo)?g(?:ram)?s?\b/i,
   "£": /^pounds\b/i,
 };
-const headed = (f: F, u: string) => ["value", "mean", "median", "min", "max", "p95", "diff", "change"].includes(f.kind) && !!SPELT[u]?.test(f.cols[0] ?? "");
+const headed = (f: F, u: string) =>
+  ["value", "mean", "median", "min", "max", "p95", "diff", "change"].includes(f.kind) && !!SPELT[u]?.test(f.cols[0] ?? "");
 /** "The 4 mm sink ran coolest, at 60.6 \u00b0C" gives its number to 4 mm, so a column called "fin gap 8mm" has no claim on it, however well the two agree. */
 function notMine(t: Table | undefined, name: string, text: string, value: string): boolean {
   const c = t?.cols.find((q) => q.name === name);
@@ -909,10 +969,12 @@ function match(fs: F[], said: Said[], w: Work) {
             x *= new RegExp(`(?<![\\d.])${c.value.replace(".", "\\.").replace("%", "")}(?![\\d.]*\\d)`).test(low) ? 0.98 : 0.45;
             continue;
           }
-          x *= !z.length || z.some((y) => low.includes(y)) || (c.op !== "=" && c.op !== "!=") || (c.op === "!=" && low.includes("without")) ? 0.97 : 0.6;
+          x *=
+            !z.length || z.some((y) => low.includes(y)) || (c.op !== "=" && c.op !== "!=") || (c.op === "!=" && low.includes("without")) ? 0.97 : 0.6;
         }
         if (f.parts) x *= 0.97;
-        else if (["mean", "median", "min", "max", "tail"].includes(f.kind) && notMine(byId.get(f.table), f.cols[0]!, s.where[n]!.text, s.text)) x *= 0.2;
+        else if (["mean", "median", "min", "max", "tail"].includes(f.kind) && notMine(byId.get(f.table), f.cols[0]!, s.where[n]!.text, s.text))
+          x *= 0.2;
         // Two rows against each other, in a sentence that names neither or only one of them, agree by luck more often than not.
         if (f.parts?.[0].kind === "value") {
           const seen = f.parts.map((p) => p.conds.some((c) => rowSeen(c.value, low)));
@@ -964,7 +1026,9 @@ function match(fs: F[], said: Said[], w: Work) {
         )
           for (const s of c.meets) {
             const own = exactly.get(f) ?? f.value,
-              hit = s.of ? f.kind === "count" && f.of === s.of && f.value === s.value : f.kind !== "count" && Math.abs(round(own, s.dp) - s.value) < 1e-9;
+              hit = s.of
+                ? f.kind === "count" && f.of === s.of && f.value === s.value
+                : f.kind !== "count" && Math.abs(round(own, s.dp) - s.value) < 1e-9;
             if (!hit) continue;
             const had = f.meets.find((h) => h.s === s);
             if (had) had.q = Math.max(had.q, 0.85);
@@ -975,7 +1039,8 @@ function match(fs: F[], said: Said[], w: Work) {
   const best = new Map<Said, number>();
   for (const f of fs) if (!doc.has(f.table)) for (const m of f.meets) best.set(m.s, Math.max(best.get(m.s) ?? 0, m.q));
   // A table in the write-up speaks only for numbers no file gives back.
-  for (const f of fs) if (doc.has(f.table) && ["value", "past", "diff", "ratio", "percent"].includes(f.kind)) f.meets = f.meets.filter((h) => !best.has(h.s));
+  for (const f of fs)
+    if (doc.has(f.table) && ["value", "past", "diff", "ratio", "percent"].includes(f.kind)) f.meets = f.meets.filter((h) => !best.has(h.s));
   for (const f of fs) if (doc.has(f.table)) for (const m of f.meets) best.set(m.s, Math.max(best.get(m.s) ?? 0, m.q));
   for (const f of fs) {
     f.meets = f.meets.filter((m) => m.q >= best.get(m.s)! * 0.8).sort((a, b) => b.s.weight * b.q - a.s.weight * a.q);

@@ -26,7 +26,10 @@ test("the ranges form: what it is offered for, what it draws and says, and what 
     "R's own headings, and the intercept is no effect",
     all.broom!.found?.rows.length === 4 && all.broom!.found.line === 0 && all.broom!.found.start === "(Intercept)",
   );
-  is("software's names are put into words", !!row("broom", "Long runs") && tidy("C(year)[T.2]") === "Year 2" && tidy("Wifi_faults(1)") === "Wifi faults");
+  is(
+    "software's names are put into words",
+    !!row("broom", "Long runs") && tidy("C(year)[T.2]") === "Year 2" && tidy("Wifi_faults(1)") === "Wifi faults",
+  );
   is(
     "three numbers out of one cell, and the answer for all the studies",
     near(row("review", "Overall")!.lo, 0.65) && row("review", "Overall")!.all === true && all.review!.found!.of === "risk",
@@ -53,7 +56,10 @@ test("the ranges form: what it is offered for, what it draws and says, and what 
     "a review's authors and years make a name together",
     !!row("long", "Birch 1999") && !!row("long", "Birch 2000") && all.long!.found!.rows.at(-1)!.all === true,
   );
-  is("a plus or minus inside the cell, in per cent, for two groups", near(row("poll", "Car-free street, Shoppers")!.lo, 67) && all.poll!.found!.unit === "%");
+  is(
+    "a plus or minus inside the cell, in per cent, for two groups",
+    near(row("poll", "Car-free street, Shoppers")!.lo, 67) && all.poll!.found!.unit === "%",
+  );
   is("numbers as people type them", numberOf("\u22121,204.5") === -1204.5 && numberOf(".72") === 0.72 && numberOf("\u00a31,250") === 1250);
   is("Student's t", near(t975(10), 2.228, 0.002) && near(t975(4), 2.776, 0.01) && near(t975(200), 1.972, 0.001));
   for (const [k, rows] of Object.entries(NOT)) {
@@ -83,7 +89,10 @@ test("the ranges form: what it is offered for, what it draws and says, and what 
     "26% is worked out from 0.74",
     all.review!.g!.recipe.facts.some((f) => f.key === "pct:All 6 trials"),
   );
-  is("which way is more is on the picture", /less likely/.test(seen(all.groups!.g!)) && /higher/.test(seen(all.stata!.g!)));
+  is(
+    "which way is more is on the picture",
+    /lower odds/.test(seen(all.groups!.g!)) && !/likely/.test(seen(all.groups!.g!)) && /higher/.test(seen(all.stata!.g!)),
+  );
 
   /* words a picture can't bear */
   const say = (k: string, t: string, strong: string[] = []) => {
@@ -94,7 +103,10 @@ test("the ranges form: what it is offered for, what it draws and says, and what 
   is("a row clear of it made one", !/no difference/.test(say("broom", "A hot day made no difference", ["hot_day"])));
   is("the highest is the highest", !/Blackcap/.test(say("plus", "Blackcaps had the longest wings", ["Blackcap"])));
   is("lower isn't higher", !/raised/.test(say("cox", "Monthly grease raised the rate", ["Greased monthly"])));
-  is("no difference may be said of one that has none", say("broom", "New shoes made no difference", ["new_shoes"]) === "New shoes made no difference");
+  is(
+    "no difference may be said of one that has none",
+    say("broom", "New shoes made no difference", ["new_shoes"]) === "New shoes made no difference",
+  );
   /* two of many, close together, each led back to its own row */
   keeps(
     "two of many",

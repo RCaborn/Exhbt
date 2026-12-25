@@ -126,7 +126,9 @@ const named = (q: Plan, x: Node): string =>
   },
   pc = (v: number): string => `${number(v, v > 0 && v < 1 ? 1 : 0)}%`;
 const best = (q: Plan): Node =>
-  q.money ? [...q.root.kids].sort((a, b) => b.mean - a.mean)[0]! : [...q.root.ends].sort((a, b) => (q.hits ? share(b) - share(a) : b.n - a.n) || b.n - a.n)[0]!;
+  q.money
+    ? [...q.root.kids].sort((a, b) => b.mean - a.mean)[0]!
+    : [...q.root.ends].sort((a, b) => (q.hits ? share(b) - share(a) : b.n - a.n) || b.n - a.n)[0]!;
 /** The branch the title is about: whose number it gives, or whose answers it speaks of, or the one the picture itself points to. */
 function focus(g: Graph, q: Plan): Node {
   const t = titleOf(g),
@@ -218,7 +220,17 @@ export function drawForks(s: Scene, g: Graph, form: Form, tile = false): void {
 }
 
 /** Left to right: a box for each question, and the ends down the right side. Says no where the page is too narrow for it. */
-function level(s: Scene, g: Graph, q: Plan, f: Node, form: Form, thick: (x: Node) => number, on: (x: Node) => number, tile: boolean, boxed = 104): boolean {
+function level(
+  s: Scene,
+  g: Graph,
+  q: Plan,
+  f: Node,
+  form: Form,
+  thick: (x: Node) => number,
+  on: (x: Node) => number,
+  tile: boolean,
+  boxed = 104,
+): boolean {
   const W = s.w,
     R = W - (tile ? 1 : EDGE),
     z = s.tag,
@@ -255,7 +267,11 @@ function level(s: Scene, g: Graph, q: Plan, f: Node, form: Form, thick: (x: Node
       const hot = lit(x) || way(q, f).includes(x),
         two = q.money ? "" : x.kids.length ? (hot && x === f && q.hits ? `${pc(share(x))} of ${number(x.n)}` : number(x.n)) : "";
       return [
-        ...fitRows(s, x.is, Math.min(150, gapW - 22), hot ? "b" : "r", 2).map((text) => ({ text, weight: hot ? ("b" as const) : ("r" as const), row: true })),
+        ...fitRows(s, x.is, Math.min(150, gapW - 22), hot ? "b" : "r", 2).map((text) => ({
+          text,
+          weight: hot ? ("b" as const) : ("r" as const),
+          row: true,
+        })),
         ...(two ? [{ text: two, tone: "muted" as const }] : []),
       ];
     },
@@ -268,7 +284,9 @@ function level(s: Scene, g: Graph, q: Plan, f: Node, form: Form, thick: (x: Node
   )
     return boxed > 60 ? level(s, g, q, f, form, thick, on, tile, boxed - 20) : false;
   const row = E.map((x, i) =>
-      tile ? thick(x) * p + Math.max(5, (H * 0.88 - total * p) / E.length) : Math.max(thick(x) * p + 10, s.size(T[i]!).h + 12, s.size(LT.get(x)!).h + 10),
+      tile
+        ? thick(x) * p + Math.max(5, (H * 0.88 - total * p) / E.length)
+        : Math.max(thick(x) * p + 10, s.size(T[i]!).h + 12, s.size(LT.get(x)!).h + 10),
     ),
     high = row.reduce((a, b) => a + b, 0),
     Y = new Map<Node, number>();
@@ -436,7 +454,8 @@ function falling(s: Scene, g: Graph, q: Plan, f: Node, form: Form, thick: (x: No
         d += `M${r1(vx)} ${r1(top + 1)}V${r1(Math.max(top + 1, vy - q1))}Q${r1(vx)} ${r1(vy)} ${r1(vx + q1)} ${r1(vy)}H${r1(j < H1 ? gate + zone - 6 : gate)}`;
       }
       threads(s, hot ? "finding" : "marks", hot ? "strong" : "soft", d, hot ? thin * 1.12 : thin);
-      if (q.hits) s.line(hot ? "finding" : "marks", `M${r1(gate)} ${r1(c - ((n - 1) * p) / 2 - 5)}V${r1(c + ((n - 1) * p) / 2 + 5)}`, "gx-run gx-s-ink");
+      if (q.hits)
+        s.line(hot ? "finding" : "marks", `M${r1(gate)} ${r1(c - ((n - 1) * p) / 2 - 5)}V${r1(c + ((n - 1) * p) / 2 + 5)}`, "gx-run gx-s-ink");
       const y1 = c - (nh + th) / 2;
       s.write(lay, name, tx, y1);
       s.write(lay, [one], tx, y1 + nh);
@@ -527,7 +546,13 @@ export function factsForks(g: Graph): Vouched[] {
     if (x !== q.root) {
       out.push({ key: `part:${x.k}`, value: (100 * x.n) / (q.root.n || 1), dp: 1, unit: "%", says: `share of all ${q.who} that are ${n}` });
       if (q.hits && q.root.hit)
-        out.push({ key: `from:${x.k}`, value: (100 * (x.hit ?? 0)) / q.root.hit, dp: 1, unit: "%", says: `share of all ${q.hit} that come from ${n}` });
+        out.push({
+          key: `from:${x.k}`,
+          value: (100 * (x.hit ?? 0)) / q.root.hit,
+          dp: 1,
+          unit: "%",
+          says: `share of all ${q.hit} that come from ${n}`,
+        });
     }
   }
   for (const x of N)
@@ -652,7 +677,8 @@ export function meansForks(g: Graph, t: string): Fault[] {
       mine = way(q, f)[0];
     if (mine && most && mine.mean < Math.max(...M) - 1e-9)
       return [{ rule: "M11", what: `the title calls ${quiet(mine.is)} the best and another choice is worth more on average` }];
-    if (mine && least && mine.mean > Math.min(...M) + 1e-9) return [{ rule: "M11", what: `the title calls ${quiet(mine.is)} the lowest and it isn't` }];
+    if (mine && least && mine.mean > Math.min(...M) + 1e-9)
+      return [{ rule: "M11", what: `the title calls ${quiet(mine.is)} the lowest and it isn't` }];
     return [];
   }
   if (!q.hits) return [];

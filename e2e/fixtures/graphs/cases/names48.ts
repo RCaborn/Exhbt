@@ -6,7 +6,11 @@
  */
 export type Named = { rows?: string[]; across?: string[] };
 export const NAMES48: Record<string, Named[]> = {
-  "01": [{ rows: ["Big swings", "Small swings"] }, { rows: ["First day", "Second day"] }, { rows: ["Large angle runs (day 1)", "Small angle runs (day 2)"] }],
+  "01": [
+    { rows: ["Big swings", "Small swings"] },
+    { rows: ["First day", "Second day"] },
+    { rows: ["Large angle runs (day 1)", "Small angle runs (day 2)"] },
+  ],
   "02": [{ rows: ["On the desk", "In another room"] }, { rows: ["Phone by them", "Phone out of the room"] }, { rows: ["Desk", "Other room"] }],
   "03": [
     { rows: ["At 28 days", "At 7 days"], across: ["0%", "10%", "20%", "30%", "40%"] },
@@ -97,7 +101,10 @@ export const NAMES48: Record<string, Named[]> = {
     { across: ["Scheme 1", "Scheme 2"] },
     { rows: ["Reading", "Children's", "Study", "Entrance", "Local history"], across: ["First", "Final"] },
   ],
-  "30": [{ rows: ["Plain logistic", "One tree", "Forest", "Boosted model"] }, { rows: ["Logistic", "Decision tree", "Random forest", "Gradient boosting"] }],
+  "30": [
+    { rows: ["Plain logistic", "One tree", "Forest", "Boosted model"] },
+    { rows: ["Logistic", "Decision tree", "Random forest", "Gradient boosting"] },
+  ],
   "31": [
     { rows: ["Town chapters", "Inland chapters", "Return chapters"] },
     { rows: ["Chapters 1 to 7", "Chapters 8 to 17", "Chapters 18 to 32"] },
@@ -112,7 +119,15 @@ export const NAMES48: Record<string, Named[]> = {
     { across: ["Before sticker", "After sticker"] },
     { across: ["First audit", "Second audit"] },
     {
-      rows: ["Insertion date and time", "Reason given", "VIP score each shift", "Dressing intact", "Flush signed", "Reviewed by 72 hours", "Removal recorded"],
+      rows: [
+        "Insertion date and time",
+        "Reason given",
+        "VIP score each shift",
+        "Dressing intact",
+        "Flush signed",
+        "Reviewed by 72 hours",
+        "Removal recorded",
+      ],
       across: ["Jan", "Mar"],
     },
   ],
@@ -150,7 +165,16 @@ export const NAMES48: Record<string, Named[]> = {
   "63": [
     { rows: ["Hospital", "Station", "University", "Retail park", "Seafront", "Villages"] },
     { rows: ["4", "7", "11", "15", "22", "36"] },
-    { rows: ["Route 4 (Hospital)", "Route 7 (Station)", "Route 11 (University)", "Route 15 (Retail park)", "Route 22 (Seafront)", "Route 36 (Villages)"] },
+    {
+      rows: [
+        "Route 4 (Hospital)",
+        "Route 7 (Station)",
+        "Route 11 (University)",
+        "Route 15 (Retail park)",
+        "Route 22 (Seafront)",
+        "Route 36 (Villages)",
+      ],
+    },
   ],
   "64": [
     {
@@ -167,7 +191,11 @@ export const NAMES48: Record<string, Named[]> = {
     { rows: ["Clear day", "Cloudy day"], across: ["Flat", "15", "30", "45", "60", "75", "Upright"] },
     { rows: ["14 October", "21 October"], across: ["0°", "15°", "30°", "45°", "60°", "75°", "90°"] },
   ],
-  "68": [{ rows: ["Personal calls", "Customer service calls"] }, { rows: ["To a friend", "To a company"] }, { rows: ["Friends and family", "Service lines"] }],
+  "68": [
+    { rows: ["Personal calls", "Customer service calls"] },
+    { rows: ["To a friend", "To a company"] },
+    { rows: ["Friends and family", "Service lines"] },
+  ],
   "69": [{ rows: ["Median wait, weeks"] }, { rows: ["Typical wait"] }],
   "70": [
     { across: ["Before the scheme", "After the scheme"] },
@@ -221,7 +249,20 @@ export const FALSE48: Record<string, Named[]> = {
   "51": [{ across: ["1850", "1860", "1870", "1880", "1890", "1900"] }],
   "52": [{ across: ["70 bpm", "140 bpm"] }, { rows: ["Major", "Chromatic"] }],
   "61": [
-    { across: ["0.1 to 0.2", "0.2 to 0.3", "0.3 to 0.4", "0.4 to 0.5", "0.5 to 0.6", "0.6 to 0.7", "0.7 to 0.8", "0.8 to 0.9", "0.9 to 1.0", "1.0 to 1.1"] },
+    {
+      across: [
+        "0.1 to 0.2",
+        "0.2 to 0.3",
+        "0.3 to 0.4",
+        "0.4 to 0.5",
+        "0.5 to 0.6",
+        "0.6 to 0.7",
+        "0.7 to 0.8",
+        "0.8 to 0.9",
+        "0.9 to 1.0",
+        "1.0 to 1.1",
+      ],
+    },
   ],
   "62": [{ across: ["Radio off", "TV on"] }],
   "63": [{ rows: ["4 Hospital", "7 Station", "11 University", "15 Retail park", "23 Seafront", "36 Villages"] }],

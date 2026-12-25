@@ -89,7 +89,9 @@ const ASKED =
   /\b(?:rat(?:ed?|ings?)|scor(?:ed?|es?)|scale|likert|marks?|marked|stars?|points?|agree\w*|felt|feel\w*|how|satisf\w*|confiden\w*|comfort\w*|importan\w*|lik(?:ed|ing)|liking|ease|pain|mood|stress|trust|enjoy\w*|difficult\w*|quality|clarity)\b/i;
 /** The scale a measure names for itself, "1 to 7", "1 (very sad) to 10 (very happy)" or "out of 10", where every number is on it. Two answers near its middle look as near each other as they are. */
 export function ownEnds(words: string, V: readonly number[]): [number, number] | null {
-  const a = [...words.matchAll(/(?<![\d.,/\u00a3$\u20ac])([01])(?:\s?\([^()\d]{1,30}\))?\s?(?:to|-|\u2013|\u2014)\s?(\d{1,3})(?![\d.,:/%])/g)].find(
+  const a = [
+    ...words.matchAll(/(?<![\d.,/\u00a3$\u20ac])([01])(?:\s?\([^()\d]{1,30}\))?\s?(?:to|-|\u2013|\u2014)\s?(\d{1,3})(?!\d|[.,:/]\d|\/|%)/g),
+  ].find(
     (m) =>
       !/(?:weeks?|days?|years?|terms?|rounds?|ages?|aged|lessons?|sessions?|trials?|months?|stages?|levels?|phases?|sites?|groups?|rooms?|parts?|runs?|from|table|figure)\s*$/i.test(
         words.slice(0, m.index),

@@ -25,7 +25,13 @@ export function readable(r: Recipe, t?: Table): void {
     (sets.get(`${k}|${big}`) ?? sets.set(`${k}|${big}`, []).get(`${k}|${big}`)!).push({ q, want: Math.min(own, want), own });
   };
   for (const f of r.facts) {
-    if (!/\d/.test(f.text) || f.kind === "count" || f.kind === "rows" || f.kind === "tail" || (f.cols.length === 1 && /[a-z]{3} \d{4}|\d{4} Q/i.test(f.text)))
+    if (
+      !/\d/.test(f.text) ||
+      f.kind === "count" ||
+      f.kind === "rows" ||
+      f.kind === "tail" ||
+      (f.cols.length === 1 && /[a-z]{3} \d{4}|\d{4} Q/i.test(f.text))
+    )
       continue;
     const s = f.agrees ? said.get(f.agrees) : undefined,
       unit = f.text.replace(/[\d.,\u2212-]/g, "").trim(),

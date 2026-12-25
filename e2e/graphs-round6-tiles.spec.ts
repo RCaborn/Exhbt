@@ -54,7 +54,10 @@ test("a graph in a tile: rows, circles and names in the height it is given", asy
       rows.set(at, [...(rows.get(at) ?? []), hits.x[i]!]);
       by.set(name, rows);
     });
-    return { hits, groups: [...by].map(([name, rows]) => ({ name, lines: [...rows].sort((a, b) => a[0] - b[0]).map(([y, xs]) => ({ y, n: xs.length })) })) };
+    return {
+      hits,
+      groups: [...by].map(([name, rows]) => ({ name, lines: [...rows].sort((a, b) => a[0] - b[0]).map(([y, xs]) => ({ y, n: xs.length })) })),
+    };
   };
   const TILES = [
     [510, 340],
@@ -249,7 +252,8 @@ test("a graph in a tile: rows, circles and names in the height it is given", asy
         dots = (list: Item[]) => Math.min(...list.flatMap((q) => (q.kind === "dots" ? [q.wide] : [])));
       is(
         `${at}: no average is printed, since the tile's heading has said what was found`,
-        g.recipe.facts.every((f) => !words.some((q) => q.text.includes(f.text!.replace(" kg", "")))) && !words.some((q) => /average|mean/.test(q.text)),
+        g.recipe.facts.every((f) => !words.some((q) => q.text.includes(f.text!.replace(" kg", "")))) &&
+          !words.some((q) => /average|mean/.test(q.text)),
         words.map((q) => q.text),
       );
       is(
@@ -399,10 +403,11 @@ test("a graph in a tile: rows, circles and names in the height it is given", asy
       words = drawn(l)
         .flatMap((q) => (q.kind === "word" ? [q.text] : []))
         .join(" ");
-    is(`the line's name stands on the picture, ${w} wide`, /Load the shelf has to hold 55 kg/.test(words) && !l.said.some((t) => /upright line/.test(t)), {
-      words,
-      said: l.said,
-    });
+    is(
+      `the line's name stands on the picture, ${w} wide`,
+      /Load the shelf has to hold 55 kg/.test(words) && !l.said.some((t) => /upright line/.test(t)),
+      { words, said: l.said },
+    );
   }
 
   /* ---- marks taller than a dot ---- */
@@ -420,7 +425,12 @@ test("a graph in a tile: rows, circles and names in the height it is given", asy
         data: {
           rows: n,
           cols: [
-            { name: "Climber", type: "group", levels: Array.from({ length: n }, (_, i) => `Climber ${i + 1}`), v: Array.from({ length: n }, (_, i) => i) },
+            {
+              name: "Climber",
+              type: "group",
+              levels: Array.from({ length: n }, (_, i) => `Climber ${i + 1}`),
+              v: Array.from({ length: n }, (_, i) => i),
+            },
             { name: "Left hand", type: "number", dp: 0, unit: "kg", v: Array.from({ length: n }, (_, i) => 30 + ((i * 7) % 12)) },
             { name: "Right hand", type: "number", dp: 0, unit: "kg", v: Array.from({ length: n }, (_, i) => 30 + ((i * 7) % 12) + (i % 3)) },
           ],

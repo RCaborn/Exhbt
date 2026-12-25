@@ -101,7 +101,9 @@ function elsewhere(m: Settled, v: View, title: string): string | null {
         m.sentences.some(
           (s) =>
             s.low.includes(noun) &&
-            new RegExp(`(?<![\\d.,])${from.replace(/\W/g, "\\$&")}(?![\\d.]\\d|\\d).*(?<![\\d.,])${to.replace(/\W/g, "\\$&")}(?![\\d.]\\d|\\d)`).test(s.text),
+            new RegExp(`(?<![\\d.,])${from.replace(/\W/g, "\\$&")}(?![\\d.]\\d|\\d).*(?<![\\d.,])${to.replace(/\W/g, "\\$&")}(?![\\d.]\\d|\\d)`).test(
+              s.text,
+            ),
         )
       )
         return `${who.charAt(0).toUpperCase()}${who.slice(1)} went from ${plainNumber(c.num[is[0]!]!, c.dp)} to ${plainNumber(c.num[is.at(-1)!]!, c.dp)}${c.unit ? "" : ` ${name}`}`;

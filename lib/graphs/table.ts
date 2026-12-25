@@ -22,9 +22,11 @@ import {
 import { unitWords } from "./units";
 import { cellSaysOut, leftOut, saysDropped, saysOut, saysWhy, tame, type Sentence } from "./text";
 import { timesIn } from "./when";
+import { has } from "./col";
 import { namesColumn } from "./reader";
 import { readKeys } from "./key";
 import type { Cut } from "./splits";
+import type { Worked } from "./worked";
 import { holdsEnds } from "./forms/two-ends";
 import { holdsMoments } from "./forms/moments";
 
@@ -50,6 +52,11 @@ export type Col = {
   grain?: Grain;
   gaps: number;
   made?: string;
+  /** A column worked out the way the write-up says: worked.ts. */
+  rank?: boolean;
+  work?: Worked;
+  /** The short name the write-up gives it: "BMI". */
+  alias?: string;
   /** How a made stage column maps to its source: conditions on x for each level, in the slice grammar. */
   spans?: { on: string; where: string[] };
   /** A made column that joins another's levels: the other's name. */
@@ -75,8 +82,17 @@ export type Table = {
   /** The lines its file opens with, over the headings. */ over?: string[];
   n: number;
   cols: Col[];
-  /** Rows not used in any sum, by the person's own word. */ left: Left[];
+  /** Rows not used in any sum, by the person's own word. */ /** A table recast.ts made for a picture alone, and how. Only an offer names one. */ recast?: string[];
+  /** Its two columns are two ways of measuring one thing, as recast/twice.ts found. */ ways?: boolean;
+  left: Left[];
   keep: Uint8Array;
+  /** Rows that went by a rule of the write-up's (gone.ts): how many, out of how many, and how many by each. */ gone?: {
+    n: number;
+    of: number;
+    says: [number, string][];
+  };
+  /** Groups that each number their own people from 1, so that the 3 of one is nobody in the other. */ anew?: string[];
+  /** Its "Name" or "Member" is a place, a bridge or a firm. */ things?: boolean;
   notes: string[];
   rowName: string;
   /** The rows of totals that were left out of `n`, cell by cell along the first `cols`: a review's answer for all its studies together is one. */ sums?: string[][];
@@ -108,15 +124,7 @@ const SCALE =
   /\b(?:(?:dis)?agree|(?:un|dis)?satisfied|(?:un)?likely|never|rarely|always|often|(?:very|extremely|not at all) \w+|low|medium|high|poor|good|excellent|none|mild|moderate|severe|first|second|third|under \d|over \d|\d+ ?(?:-|\u2013|to) ?\d+)\b/i;
 
 export const isNum = (c: Col) => !!c.num && (c.type === "number" || c.type === "order" || c.type === "group");
-/** A column's name in a sentence. */
-export const sayCol = (t: Table, name: string) => {
-  const c = t.cols.find((q) => q.name === name);
-  return c?.say ?? plainName(c?.name ?? name);
-};
-export const numeric = (c: Col) => c.type === "number" || (c.type === "group" && !!c.num);
-/** A row that is called "None" has a name: the group that got none. */
-export const has = (c: Col, i: number) =>
-  c.num ? !Number.isNaN(c.num[i]!) : c.lv ? c.lv[i]! >= 0 : c.raw[i] !== "" && (!isGap(c.raw[i]!) || (c.type === "label" && /^(?:none|nil)$/i.test(c.raw[i]!)));
+export { has, numeric, sayCol } from "./col";
 
 /** A long question cut to fit, at a word and with a mark to say so. Brackets go first, then the words. */
 function shortHead(s: string): string {
@@ -128,7 +136,8 @@ function shortHead(s: string): string {
   return `${(cut.includes(" ") ? cut.slice(0, cut.lastIndexOf(" ")) : cut).replace(/[\s,;:(/-]+$/, "").replace(/(?:\s+(?:a|an|the|of|to|in|on|at|as|and|or|for|with|is|are|you|your))+$/i, "")}\u2026`;
 }
 /** How a time or a date is typed, where a units row says so: "hh:mm", "mm:ss", "dd/mm/yy". */
-export const TYPED = /^(?:\[?h{1,2}\]?:m{1,2}(?::s{1,2})?(?: ?[ap]m)?|m{1,2}:s{1,2}(?:\.0+)?|d{1,2}[/. -]m{1,3}(?:[/. -]y{2,4})?|y{4}[/. -]m{2}[/. -]d{2})$/i;
+export const TYPED =
+  /^(?:\[?h{1,2}\]?:m{1,2}(?::s{1,2})?(?: ?[ap]m)?|m{1,2}:s{1,2}(?:\.0+)?|d{1,2}[/. -]m{1,3}(?:[/. -]y{2,4})?|y{4}[/. -]m{2}[/. -]d{2})$/i;
 /** The row of units many people put under their headings, "", "km", "mg/l N", "mg/l N": it says what the columns are in, and is no reading. */
 function unitRow(row: string[], head: string[], rest: string[][]): (string | undefined)[] | null {
   const got = head.map((_, i) => {
@@ -157,10 +166,15 @@ function unitRow(row: string[], head: string[], rest: string[][]): (string | und
 
 /** "How far do you agree? [The app was easy to learn]": a form puts the question before each of its lines, and the line is the column's name. */
 function asked(head: string[]): { head: string[]; q: string[] } {
-  const m = head.map((h) => /^(\S.{5,}?)\s*\[([^\]]{2,})\]$/.exec(squash(h ?? ""))).map((x) => (x && x[1]!.split(" ").length > 3 && !isUnit(x[2]!) ? x : null)),
+  const m = head
+      .map((h) => /^(\S.{5,}?)\s*\[([^\]]{2,})\]$/.exec(squash(h ?? "")))
+      .map((x) => (x && x[1]!.split(" ").length > 3 && !isUnit(x[2]!) ? x : null)),
     tally = new Map<string, number>();
   for (const x of m) if (x) tally.set(x[1]!, (tally.get(x[1]!) ?? 0) + 1);
-  return { head: head.map((h, i) => (m[i] && tally.get(m[i]![1]!)! > 1 ? m[i]![2]!.trim() : h)), q: [...tally].filter((x) => x[1] > 1).map((x) => x[0]) };
+  return {
+    head: head.map((h, i) => (m[i] && tally.get(m[i]![1]!)! > 1 ? m[i]![2]!.trim() : h)),
+    q: [...tally].filter((x) => x[1] > 1).map((x) => x[0]),
+  };
 }
 /** A mark that stands for "it was there". */
 const TICK = /^(?:x|\u2713|\u2714|\u2611|\u2705|\u2022|\u25cf|tick)\ufe0f?$/i;
@@ -177,7 +191,9 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   if (width > 2) rows = rows.filter((r) => r.filter((c) => c.trim()).length > 1);
   // A name with nothing beside it is a row with no readings. A sentence is a note.
   for (const r of alone
-    .filter((q) => q[0]?.trim() && /[a-z]/i.test(q[0]) && q[0].trim().length <= 30 && q[0].trim().split(/\s+/).length <= 4 && !/[.:]$/.test(q[0].trim()))
+    .filter(
+      (q) => q[0]?.trim() && /[a-z]/i.test(q[0]) && q[0].trim().length <= 30 && q[0].trim().split(/\s+/).length <= 4 && !/[.:]$/.test(q[0].trim()),
+    )
     .slice(0, 3))
     notes.push(`${tame(r[0]!)} is missing: its row has no values.`);
   // A total isn't a measurement. Its row is dropped wherever it sits.
@@ -317,11 +333,13 @@ export function losses(raw: RawTable, rows: string[][], said: Sentence[]): boole
   );
 }
 /** How many cells may be odd before a column is words and not numbers: one in five, or one bad cell among a few. The first column is held to the first of these, since "1, 2, Control" are names. */
-const mostly = (ok: number, full: number, c0: boolean) => ok >= full * 0.8 || (!c0 && ((full - ok === 1 && ok >= 2) || (ok >= 6 && ok >= full * 0.7)));
+const mostly = (ok: number, full: number, c0: boolean) =>
+  ok >= full * 0.8 || (!c0 && ((full - ok === 1 && ok >= 2) || (ok >= 6 && ok >= full * 0.7)));
 
 /** "<2" in a column of numbers: a reading that is only known to be under something. It has no place of its own on a scale. */
 export function bound(c: string): { way: "less" | "more"; than: string } | null {
-  const q = /^\s*(?:([<\u2264]|less than|under|below|fewer than)|([>\u2265]|more than|over|above))\s*([\u2212-]?\d[\d,]*(?:\.\d+)?)\s*\S{0,6}\s*$/i.exec(c);
+  const q =
+    /^\s*(?:([<\u2264]|less than|under|below|fewer than)|([>\u2265]|more than|over|above))\s*([\u2212-]?\d[\d,]*(?:\.\d+)?)\s*\S{0,6}\s*$/i.exec(c);
   return q ? { way: q[1] ? "less" : "more", than: q[3]! } : null;
 }
 function typed(name: string, heading: string, cells: string[], comma: boolean, notes: string[], c0 = false, loss = false, order?: string[]): Col {
@@ -339,7 +357,8 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   if (full && !said0) {
     const shown = cells.filter((c) => !isGap(c)).slice(0, 400),
       dashed = shown.filter((c) => /[/.-]/.test(c));
-    const mdy = dashed.some((c) => /^\d{1,2}[/.-](1[3-9]|2\d|3[01])[/.-]\d/.test(c)) && !dashed.some((c) => /^(1[3-9]|2\d|3[01])[/.-]\d{1,2}[/.-]\d/.test(c));
+    const mdy =
+      dashed.some((c) => /^\d{1,2}[/.-](1[3-9]|2\d|3[01])[/.-]\d/.test(c)) && !dashed.some((c) => /^(1[3-9]|2\d|3[01])[/.-]\d{1,2}[/.-]\d/.test(c));
     // Four bare digits are a year only under a heading that says so. Pay from 1,400 to 2,100 has nearly all of its cells in the range of years.
     const years = shown.every((c) => /^(c\.?\s?)?(1[4-9]|20)\d\d$|^\d{1,5}(?:\.\d+)?$/.test(c)),
       days = shown.map((c) => parseDay(c, mdy));
@@ -458,7 +477,8 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
     const vals = [...kinds].sort((a, b) => a - b),
       steps = vals.length > 1 && vals[vals.length - 1]! - vals[0]! <= vals.length * 1.3;
     // A run of whole numbers named like one: week 1 to 26, run 1 to 42.
-    if (whole && vals.length > GROUP_MAX && steps && (ORDER_NAME.test(name) || ORDER_NAME.test(h.short))) return { ...col, type: "order", unit: undefined };
+    if (whole && vals.length > GROUP_MAX && steps && (ORDER_NAME.test(name) || ORDER_NAME.test(h.short)))
+      return { ...col, type: "order", unit: undefined };
     if (whole && up && ORDER_NAME.test(name) && vals.length >= 5 && steps && vals.length > n * 0.4) return { ...col, type: "order", unit: undefined };
     // The first column counting 1, 2, 3 down the page is the file's own numbering, whatever it is called.
     if (whole && up && !unit && c0 && vals.length >= 9 && ok === vals.length && vals[vals.length - 1]! - vals[0]! === vals.length - 1)
@@ -721,6 +741,8 @@ function byValue(t: Table, said: Sentence[]): Map<number, string> {
   }
   return out;
 }
+const IT_OUT =
+  /^(?:\w+[, ]+){0,3}(?:excluded|removed|discarded|omitted|dropped|took out|left out|threw out) (?:it|them|him|her|this|that|this (?:one|person|reading)|that (?:one|person|reading))\b|^(?:it|they|this|that|this one|that one) (?:was|were|is|has been) (?:therefore |then |later )?(?:excluded|removed|discarded|omitted|dropped|taken out|left out)\b/i;
 /** The same for a value that stands far outside the rest, where one row has it: "I took out one reading of 5,000", "two were typing slips (88,000 and 4,200)". So far out, it needs no unit and no name. */
 function farOff(t: Table, said: Sentence[]): Map<number, { why: string; col: string; sign?: string }> {
   /* "86 items for £1,204" is one row: it goes by whichever is further off. */ const best = new Map<number, number>(),
@@ -728,7 +750,16 @@ function farOff(t: Table, said: Sentence[]): Map<number, { why: string; col: str
     at = said.flatMap((s, i) => (s.under !== "table" && saysDropped(s.text) ? [i] : []));
   if (!at.length) return out;
   const told = [
-    ...new Set(at.flatMap((i) => [i, ...[i + 1, i + 2].filter((k) => said[k] && said[k]!.under === said[i]!.under && saysWhy(said[k]!.text))])),
+    ...new Set(
+      at.flatMap((i) => [
+        i,
+        ...[i + 1, i + 2].filter((k) => said[k] && said[k]!.under === said[i]!.under && saysWhy(said[k]!.text)),
+        /* "One visitor had typed 900 steps. I left them out": the reading was named a sentence before. */ ...(IT_OUT.test(said[i]!.text) &&
+        said[i - 1]?.under === said[i]!.under
+          ? [i - 1]
+          : []),
+      ]),
+    ),
   ].map((i) => said[i]!);
   const asked = told.flatMap((s) =>
     [...s.text.matchAll(/([£$€]?)(?<![\w.,/-])(\d[\d,]*(?:\.\d+)?)(?:\s?([a-zµ°%²³/]{1,6}))?(?![\w]|\.\d|[/-]\d)/gi)].flatMap((q) =>

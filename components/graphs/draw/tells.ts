@@ -25,7 +25,10 @@ export function namedLines(title: string, names: readonly string[], sure: readon
       word = mine.find((w) => w.n === undefined);
     // "Day 1" is named by "day 1", and never by a 1 that counts something else.
     const hit = toks.map((t, i) =>
-      own.some((w) => t.w.some((q) => alike(q, w)) && (w.n === undefined || !word || [toks[i - 1], toks[i + 1]].some((o) => o?.w.some((q) => alike(q, word))))),
+      own.some(
+        (w) =>
+          t.w.some((q) => alike(q, w)) && (w.n === undefined || !word || [toks[i - 1], toks[i + 1]].some((o) => o?.w.some((q) => alike(q, word)))),
+      ),
     );
     // "The data book" is one mention, and stands where its first word does.
     return toks.flatMap((t, i) => (hit[i] && !hit[i - 1] ? [t.at] : []));
@@ -241,7 +244,16 @@ const NOON = /^(?:12(?:[:.]00)?(?: ?(?:pm|noon|midday))|12[:.]00|noon|midday)$/i
   NTH = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"],
   esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** What one step is called where it is a word of another kind: "km1" is a kilometre. */
-const LONG: Record<string, string> = { km: "kilomet(?:re|er)", m: "met(?:re|er)", mi: "mile", hr: "hour", h: "hour", min: "minute", wk: "week", yr: "year" };
+const LONG: Record<string, string> = {
+  km: "kilomet(?:re|er)",
+  m: "met(?:re|er)",
+  mi: "mile",
+  hr: "hour",
+  h: "hour",
+  min: "minute",
+  wk: "week",
+  yr: "year",
+};
 /**
  * The steps a title names by what the axis is called, by the clock or by their place: "at pH 7", "at a pH of 7", "at k = 5", "at noon", "the first
  * kilometre", "ages 20 to 24". What a line starts from is named to say where it began, and is not what the title is about.
@@ -272,7 +284,8 @@ export function stepsNamed(title: string, steps: readonly string[], axis: string
       range = /^(\d+) ?(?:-|to) ?(\d+)$/.exec(n),
       k = Number(n);
     if (own.some((w) => /^-?\d/.test(n) && at(`(?<![a-z0-9])${w}(?: (?:of|is|was)|s)? ?(?:= ?)?${esc(n)}(?![\\d.,]*\\d)`))) return [j];
-    if ((NOON.test(l) && at("\\b(?:noon|midday)\\b(?![ ]and )") && !/\bafternoon\b/.test(l)) || (MIDNIGHT.test(l) && at("\\bmidnight\\b"))) return [j];
+    if ((NOON.test(l) && at("\\b(?:noon|midday)\\b(?![ ]and )") && !/\bafternoon\b/.test(l)) || (MIDNIGHT.test(l) && at("\\bmidnight\\b")))
+      return [j];
     if (
       range &&
       (at(`\\b(?:${ages ? "ages?|aged" : words.join("|") || "-"})s? ${range[1]} ?(?:-|to) ?${range[2]}(?!\\d)`) ||
@@ -293,7 +306,8 @@ export function stepsNamed(title: string, steps: readonly string[], axis: string
 }
 const RATE = /\b(?:speed|rate|pace|velocity|frequency|per)\b|\/(?:s|min|h|hr)\b/i,
   CLOCKED = /\b(?:times?|(?:milli)?seconds?|minutes?|hours?|duration|s|secs?|mins?|ms|hrs?)\b/i,
-  FEWER = /\b(?:visit|people|person|passenger|customer|sale|order|trip|footfall|car|vehicle|loan|booking|journey|call|rider|user|noise|sound|decibel)|\bdB\b/i;
+  FEWER =
+    /\b(?:visit|people|person|passenger|customer|sale|order|trip|footfall|car|vehicle|loan|booking|journey|call|rider|user|noise|sound|decibel)|\bdB\b/i;
 /** What a superlative ranks, high and low, where the word alone doesn't say that it is the drawn measure: the hottest day is the top of a temperature and of nothing else. */
 const RANKED: [high: RegExp, low: RegExp, of: RegExp, not?: RegExp][] = [
   [/\bslowest\b/i, /\b(?:fastest|quickest)\b/i, CLOCKED, RATE],
@@ -307,10 +321,10 @@ const RANKED: [high: RegExp, low: RegExp, of: RegExp, not?: RegExp][] = [
   [/\bbusiest\b/i, /\bquietest\b/i, FEWER],
   [/\bloudest\b/i, /\bquietest\b/i, /\b(?:noise|sound|decibel|loudness)|\bdB\b/i],
 ];
-const SUPER =
+export const SUPER =
   /\b(?:highest|lowest|fewest|peak(?:s|ed)?|the (?:most|least)|(?:most|least)(?= (?:in|at|on|when|around|during|by|after|with|often|popular|common)\b|$)|best|worst|fastest|quickest|slowest|longest|shortest|hottest|warmest|coldest|coolest|wettest|driest|heaviest|lightest|tallest|dearest|cheapest|busiest|quietest|loudest|biggest|largest|smallest|strongest|weakest|steepest|sharpest)\b/i;
 /** "Not the fastest", "the second highest", "grew fastest", "the biggest drop", "the highest of the three", "the most accurate": something else than the top or the foot of this line. */
-const OTHER =
+export const OTHER =
   /\b(?:not|never|no|neither|nearly|almost|second|third|next|\w+n['\u2019]t)\b|\b(?:gr[eo]w\w*|r[io]se\w*|f[ea]ll\w*|climb\w*|dropp?\w*|improv\w*|chang\w*|declin\w*)\b[^,;]*\b(?:fastest|quickest|slowest|most|least|sharpest|steepest)\b|\b(?:\w+est|most|least) (?:\w+ )?(?:rise|fall|drop|jump|change|growth|gain|loss|increase|decrease|decline)\b|\b(?:highest|lowest|most|least|best|worst) of (?:the|all|both|any)\b|\b(?:most|least) (?!expensive|popular|common)\w+(?:ate|ive|ful|al|ous|ant|ent|able|ible|ic|ing|ed|ult)\b/i;
 /**
  * Where a title has a superlative: the step of the line's highest or lowest point, -1 where the words don't settle which that is, and null where they hold
@@ -318,7 +332,10 @@ const OTHER =
  */
 export function topStep(title: string, measure: string, v: readonly (number | null)[]): number | null {
   const t = title
-    .replace(/\bat (?:the )?(?:least|most|best|worst)\b|\b(?:after|since|from|before|past|off)[ -](?:(?:its|the|their|a) )?(?:peak|highest|lowest)\b/gi, " ")
+    .replace(
+      /\bat (?:the )?(?:least|most|best|worst)\b|\b(?:after|since|from|before|past|off)[ -](?:(?:its|the|their|a) )?(?:peak|highest|lowest)\b/gi,
+      " ",
+    )
     .trim();
   if (!SUPER.test(t)) return null;
   if (OTHER.test(t)) return -1;
@@ -448,9 +465,16 @@ type Way = "less" | "more" | "of";
 /** "By nearly", "to only": what may stand between a word and its number. */
 const NEARLY = "(?:(?:a|an|another|about|around|nearly|almost|roughly|some|just|only|over|under|barely|an? extra|more than|less than|up to)\\s+)*";
 /** The number after the figure is smaller, or larger. "Fell 35% over the winter" and "ran 9% under the river" say neither. */
-const ON = "(?:\\s*(?:[,;:.)!?]|$)|\\s+(?:on|from|against|with|after|before|in|by|at|when|once|since|this|last|over|overall|compared|than|and|but|while)\\b)",
-  LOWER = new RegExp(`^\\s+(?:(?:less|fewer|lower|smaller|(?:drop|fall|cut|loss|decline|decrease|reduction|saving|dip)s?)\\b|(?:down|off)(?=${ON}))`, "i"),
-  HIGHER = new RegExp(`^\\s+(?:(?:more|higher|larger|bigger|greater|extra|(?:rise|increase|jump|gain|growth|climb|lift|boost)s?)\\b|up(?=${ON}))`, "i");
+const ON =
+    "(?:\\s*(?:[,;:.)!?]|$)|\\s+(?:on|from|against|with|after|before|in|by|at|when|once|since|this|last|over|overall|compared|than|and|but|while)\\b)",
+  LOWER = new RegExp(
+    `^\\s+(?:(?:less|fewer|lower|smaller|(?:drop|fall|cut|loss|decline|decrease|reduction|saving|dip)s?)\\b|(?:down|off)(?=${ON}))`,
+    "i",
+  ),
+  HIGHER = new RegExp(
+    `^\\s+(?:(?:more|higher|larger|bigger|greater|extra|(?:rise|increase|jump|gain|growth|climb|lift|boost)s?)\\b|up(?=${ON}))`,
+    "i",
+  );
 const COMPARES = new RegExp(`^\\s+(?:${COMPARED.source}|(?:gap|difference|change)\\b)`, "i");
 /** Nothing that is counted follows the figure: the words go on, or end. "15% sugar" is a kind of drink. */
 const LOOSE =
@@ -510,7 +534,9 @@ function again(after: string, name: string, unit: string): { long: number; word:
     w = rate?.[1]?.toLowerCase();
   return {
     word,
-    long: word.length + (w && new RegExp(`\\b(?:an?|per|each|every)\\s+${w}\\b${LY[w] ? `|\\b(?:${LY[w]})\\b` : ""}`, "i").test(name) ? rate![0].length : 0),
+    long:
+      word.length +
+      (w && new RegExp(`\\b(?:an?|per|each|every)\\s+${w}\\b${LY[w] ? `|\\b(?:${LY[w]})\\b` : ""}`, "i").test(name) ? rate![0].length : 0),
   };
 }
 /** The figures in a title that are so much of the scale's own unit and are told as a change: "9 s slower", "cut £30 from", "rose 12 points", and "saved £30 a month" where the scale is a cost a month. */
@@ -538,7 +564,9 @@ function changes(title: string, unit: string, name = ""): Figure[] {
       by = new RegExp(`\\bby\\s+${NEARLY}$`, "i").test(before),
       did =
         !!(unit || more.word) &&
-        new RegExp(`(?:${[UP, DOWN, SHORT, ...MADE.map(([q]) => q), ADDS].map((q) => q.source).join("|")})\\s+(?:of\\s+)?${NEARLY}$`, "i").test(before);
+        new RegExp(`(?:${[UP, DOWN, SHORT, ...MADE.map(([q]) => q), ADDS].map((q) => q.source).join("|")})\\s+(?:of\\s+)?${NEARLY}$`, "i").test(
+          before,
+        );
     return v > 0 && (told || ((by || did) && (LOOSE.test(after) || /^\s+of\b/i.test(after))))
       ? [{ at, end, said: m[0] + more.word, v, near: 0.51 * 10 ** -dp }]
       : [];
@@ -566,8 +594,15 @@ export function worked(
     known = (w: string) => wordsOf(w).some((q) => !q.small && q.n === undefined && own.some((k) => sameWord(k, q) >= 0.85));
   const cent = unit === "%" || /%|\bper ?cent|\bpercentage\b/i.test(o.name),
     printed = (f: Figure, tail: string) =>
-      (o.said ?? []).some((t) => new RegExp(`(?<![\\d.,])${f.said.match(/\d[\d.,]*\d|\d/)![0].replace(/\./g, "\\.")}(?![\\d]|[.,]\\d)${tail}`, "i").test(t));
-  const try1 = (f: Figure, all: readonly Way[], fit: (way: Way, from: number, to: number) => boolean, words: (way: Way, against: string) => string) => {
+      (o.said ?? []).some((t) =>
+        new RegExp(`(?<![\\d.,])${f.said.match(/\d[\d.,]*\d|\d/)![0].replace(/\./g, "\\.")}(?![\\d]|[.,]\\d)${tail}`, "i").test(t),
+      );
+  const try1 = (
+    f: Figure,
+    all: readonly Way[],
+    fit: (way: Way, from: number, to: number) => boolean,
+    words: (way: Way, against: string) => string,
+  ) => {
     const fits = pairs.flatMap((p, pair) =>
       (p.either ? (["b", "a"] as const) : (["b"] as const)).flatMap((at) =>
         all.flatMap((way, k) => {
@@ -580,7 +615,8 @@ export function worked(
     const best = fits
         .filter((q) => !pairs[q.pair]!.aside)
         .sort(
-          (p, q) => Number(pairs[q.pair]!.hot === q.at) - Number(pairs[p.pair]!.hot === p.at) || Number(q.at === "b") - Number(p.at === "b") || p.k - q.k,
+          (p, q) =>
+            Number(pairs[q.pair]!.hot === q.at) - Number(pairs[p.pair]!.hot === p.at) || Number(q.at === "b") - Number(p.at === "b") || p.k - q.k,
         )[0],
       p = best && pairs[best.pair]!;
     if (!p || out.some((q) => q.pair === best.pair) || (saysNumber(title, p.a, p.ta) && saysNumber(title, p.b, p.tb))) return;
@@ -598,7 +634,8 @@ export function worked(
         try1(
           f,
           ways(title, f, known),
-          (way, from, to) => from > 0 && to > 0 && Math.abs(to / from - (way === "of" ? f.v / 100 : way === "more" ? 1 + f.v / 100 : 1 - f.v / 100)) <= f.near,
+          (way, from, to) =>
+            from > 0 && to > 0 && Math.abs(to / from - (way === "of" ? f.v / 100 : way === "more" ? 1 + f.v / 100 : 1 - f.v / 100)) <= f.near,
           than(f),
         );
   if (!cent)
@@ -627,7 +664,12 @@ export function worked(
 
 type Span = { a: number; b: number; from: string; to: string };
 /** `next`: how much later than the end of one step the next one starts when nothing is missing: a year or a week, nothing where they share it, or three days over a weekend. */
-type Spans = { l: Span[]; next: number; ages?: boolean; /** After step `i` comes a holiday, and nothing is missing there. */ off?: (i: number) => boolean };
+type Spans = {
+  l: Span[];
+  next: number;
+  ages?: boolean;
+  /** After step `i` comes a holiday, and nothing is missing there. */ off?: (i: number) => boolean;
+};
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"],
   NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
   DASH = "\\s?(?:-|\\u2013|\\u2014|to)\\s?";
@@ -663,7 +705,10 @@ function spans(steps: readonly string[], axis: string): Spans | null {
     whole = (a: number, b: number, from = String(a), to = String(b)): Span => ({ a, b, from, to });
   const years = read((s, i) => {
     const m = new RegExp(`^(\\d{4})${DASH}(\\d{4}|\\d{2})$`, "i").exec(s),
-      open = i === last ? (/^(?:from |since )?(\d{4})(?: ?(?:\+|on|onwards?|and (?:after|later)))$/i.exec(s) ?? /^(?:from|since) (\d{4})$/i.exec(s)) : null,
+      open =
+        i === last
+          ? (/^(?:from |since )?(\d{4})(?: ?(?:\+|on|onwards?|and (?:after|later)))$/i.exec(s) ?? /^(?:from|since) (\d{4})$/i.exec(s))
+          : null,
       early = !i ? /^(?:before|up to|until) (\d{4})$/i.exec(s) : null;
     if (open && year(open[1]!)) return whole(Number(open[1]), 9999);
     if (early && year(early[1]!)) return whole(0, Number(early[1]) - (/^before/i.test(s) ? 1 : 0));
@@ -703,7 +748,8 @@ function spans(steps: readonly string[], axis: string): Spans | null {
   }
   // "Jan–Mar", "Oct–Dec 2023", "1–7 May", "28 Apr–4 May 2024", "May 1–7": whole months or whole days, where one end may leave to the other what they share.
   const month = (t: string) => MONTHS.indexOf(t.slice(0, 3).toLowerCase()),
-    name = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?",
+    name =
+      "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?",
     nth = "(\\d{1,2})(?:st|nd|rd|th)?";
   const end = (t: string) => {
     const m = new RegExp(`^(?:${nth}(?: ${name})?|${name}(?: ${nth})?)(?:,? (\\d{4}))?$`, "i").exec(t.trim()),
@@ -718,7 +764,9 @@ function spans(steps: readonly string[], axis: string): Spans | null {
       if (!a || !b || (a.d === null) !== (b.d === null) || (a.d === null && (a.m === null || b.m === null))) return null;
       const m1 = a.m ?? b.m,
         m2 = b.m ?? a.m;
-      return m1 === null || m2 === null ? null : { d1: a.d, d2: b.d, m1, m2, y1: a.y ?? (b.y === null ? null : m1 > m2 ? b.y - 1 : b.y), y2: b.y ?? a.y };
+      return m1 === null || m2 === null
+        ? null
+        : { d1: a.d, d2: b.d, m1, m2, y1: a.y ?? (b.y === null ? null : m1 > m2 ? b.y - 1 : b.y), y2: b.y ?? a.y };
     }),
     dated = both.every((x): x is NonNullable<typeof x> => !!x) ? both : null;
   if (dated && dated.every((x) => (x.d1 === null) === (dated[0]!.d1 === null) && (x.y1 === null) === (dated[0]!.y1 === null))) {
@@ -729,7 +777,9 @@ function spans(steps: readonly string[], axis: string): Spans | null {
       at = (y: number | null, m: number, d: number | null) => (days ? Date.UTC(y ?? any, m, d!) / 864e5 : (y ?? any) * 12 + m),
       said = (y: number | null, m: number, d: number | null) => `${days ? `${d} ` : ""}${NAMES[m]}${!days && y !== null ? ` ${y}` : ""}`,
       turn = days ? 365 : 12;
-    const l = dated.map((x): Span => ({ a: at(x.y1, x.m1, x.d1), b: at(x.y2, x.m2, x.d2), from: said(x.y1, x.m1, x.d1), to: said(x.y2, x.m2, x.d2) }));
+    const l = dated.map(
+      (x): Span => ({ a: at(x.y1, x.m1, x.d1), b: at(x.y2, x.m2, x.d2), from: said(x.y1, x.m1, x.d1), to: said(x.y2, x.m2, x.d2) }),
+    );
     if (bare)
       for (const [i, s] of l.entries()) {
         while (i && s.a <= l[i - 1]!.a) {

@@ -23,9 +23,8 @@ export function outOf(g: Checked, m: Material, b?: Behind): NonNullable<PlotData
   const told = [...(b?.table === t.id ? b.y : []), ...r.y],
     c = t.cols.find((q) => told.includes(q.name) && !!q.num) ?? undefined,
     id = t.cols.find((q) => q !== c && /^(?:id|order)$/.test(q.type)),
-    /* A label may be a person's name, and a published graph's rows can be read by anyone: a row goes by its number unless the write-up names it. */ name = (
-      i: number,
-    ) => (id?.raw[i] ? tame(`${sayCol(t, id.name)} ${id.raw[i]}`).slice(0, 40) : `row ${i + 1}`),
+    /* A label may be a person's name, and a published graph's rows can be read by anyone: a row goes by its number unless the write-up names it. */ name =
+      (i: number) => (id?.raw[i] ? tame(`${sayCol(t, id.name)} ${id.raw[i]}`).slice(0, 40) : `row ${i + 1}`),
     cell = (i: number, n?: string) => tame((n ? t.cols.find((q) => q.name === n) : c)?.raw[i] ?? "").slice(0, 40);
   const said = t.left.map((l) => ({ name: l.name || name(l.row), value: cell(l.row, l.col), why: tame(l.why).slice(0, 240) })),
     blank =

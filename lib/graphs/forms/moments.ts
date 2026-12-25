@@ -34,13 +34,17 @@ export function whenIn(raw: string, era = false): When | null {
     .replace(/^the\s/i, "");
   let m: RegExpExecArray | null;
   if (
-    (m = /^(?:(early|mid|middle|late)[\s-]+)?(\d{1,2})(?:st|nd|rd|th)[\s-]?(?:century|cent\.?|c\.?)(?:\s*(b\.?c\.?(?:e\.?)?|a\.?d\.?|c\.?e\.?))?$/i.exec(s))
+    (m =
+      /^(?:(early|mid|middle|late)[\s-]+)?(\d{1,2})(?:st|nd|rd|th)[\s-]?(?:century|cent\.?|c\.?)(?:\s*(b\.?c\.?(?:e\.?)?|a\.?d\.?|c\.?e\.?))?$/i.exec(
+        s,
+      ))
   ) {
     const n = Number(m[2]),
       part = PART[(m[1] ?? "mid").toLowerCase()]!;
     return n < 1 || n > 21 ? null : { t: /^b/i.test(m[3] ?? "") ? 1 - n * 100 + 100 * part : (n - 1) * 100 + 1 + 99 * part, grain: "century" };
   }
-  if ((m = /^(?:(early|mid|middle|late)[\s-]+)?(\d{3}0)'?s$/i.exec(s))) return { t: Number(m[2]) + 10 * PART[(m[1] ?? "mid").toLowerCase()]!, grain: "decade" };
+  if ((m = /^(?:(early|mid|middle|late)[\s-]+)?(\d{3}0)'?s$/i.exec(s)))
+    return { t: Number(m[2]) + 10 * PART[(m[1] ?? "mid").toLowerCase()]!, grain: "decade" };
   if ((m = /^(?:a\.?d\.?|c\.?e\.?)\s*(\d{1,4})$/i.exec(s))) return { t: Number(m[1]), grain: about ? "about" : "year" };
   if ((m = /^(-?)(\d{1,5})\s*(b\.?c\.?(?:e\.?)?|a\.?d\.?|c\.?e\.?)?$/i.exec(s))) {
     const n = Number(m[2]),
@@ -49,7 +53,8 @@ export function whenIn(raw: string, era = false): When | null {
       ? null
       : { t: bc ? 1 - n : n, grain: about ? "about" : "year" };
   }
-  if ((m = new RegExp(`^(${MONTHS})[a-z]*\\.?,?\\s+(-?\\d{3,4})$`, "i").exec(s))) return { t: into(Number(m[2]), monthOf(m[1]!), 15), grain: "month" };
+  if ((m = new RegExp(`^(${MONTHS})[a-z]*\\.?,?\\s+(-?\\d{3,4})$`, "i").exec(s)))
+    return { t: into(Number(m[2]), monthOf(m[1]!), 15), grain: "month" };
   if ((m = /^(\d{4})[-/](0[1-9]|1[0-2])$/.exec(s))) return { t: into(Number(m[1]), Number(m[2]) - 1, 15), grain: "month" };
   if ((m = new RegExp(`^(?:[a-z]+day,?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTHS})[a-z]*\\.?,?\\s+(\\d{3,4})$`, "i").exec(s)))
     return { t: into(Number(m[3]), monthOf(m[2]!), Number(m[1])), grain: "day" };

@@ -149,7 +149,10 @@ test("sides", async () => {
   const many = S({
     measure: "Minutes",
     across: ["Weekday", "Weekend"],
-    rows: Array.from({ length: 14 }, (_, i): [string, string[]] => [`Something people do at home ${i + 1}`, [String(10 + i * 7), String(120 - i * 5)]]),
+    rows: Array.from({ length: 14 }, (_, i): [string, string[]] => [
+      `Something people do at home ${i + 1}`,
+      [String(10 + i * 7), String(120 - i * 5)],
+    ]),
     rowIs: "thing",
     title: "Weekends went on other things",
   });

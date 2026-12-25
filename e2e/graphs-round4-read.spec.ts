@@ -69,7 +69,8 @@ test("nothing a student wrote is lost without a word, and each page says what on
   }
   {
     const m = await load({
-      "report.md": "# Bus stops\n\nTable 1. Mean wait\n          2022   2023\nA         9      6\nB         7      7\nC         12     8\n\nWaits fell.\n",
+      "report.md":
+        "# Bus stops\n\nTable 1. Mean wait\n          2022   2023\nA         9      6\nB         7      7\nC         12     8\n\nWaits fell.\n",
     });
     is("with nothing to name it by, the names column is plain", /^(Name|Stop)$/i.test(T(m).cols[0]!.name), T(m).cols[0]!.name);
   }
@@ -203,8 +204,14 @@ test("nothing a student wrote is lost without a word, and each page says what on
         "r.md":
           "# How deep to sow\n\nI sowed beans at three depths, six trays at each depth, and measured them after three weeks.\n\nBeans sown 20 mm deep grew tallest.\n",
       }),
-      q = draw(m, { form: "cloud", x: "Depth (mm)", y: ["Height (cm)"], title: "Deeper beans grew taller", names: ["Depth, mm", "Height, cm", "depth"] });
-    is("a column whose values repeat isn't what a row is", /^18 trays/.test(each(q.page)), each(q.page));
+      q = draw(m, {
+        form: "cloud",
+        x: "Depth (mm)",
+        y: ["Height (cm)"],
+        title: "Deeper beans grew taller",
+        names: ["Depth, mm", "Height, cm", "depth"],
+      });
+    is("a column whose values repeat isn't what a row is", /(?:^| )18 trays, one dot each\.$/.test(each(q.page)), each(q.page));
   }
   {
     const rows = Array.from({ length: 16 }, (_, i) => `${["Glue", "Tape"][i % 2]},${(3 + (i % 5) * 0.4 + (i % 2)).toFixed(1)}`);
@@ -224,12 +231,16 @@ test("nothing a student wrote is lost without a word, and each page says what on
   /* ---------- keys ---------- */
   is(
     "keys are read however they are written",
-    ["fed (1=hay 2=straw)", "fed (1 = hay, 2 = straw)", "In the sheet 1 means hay and 2 means straw.", "hay = 1, straw = 2", "fed: 1: hay; 2: straw"].every(
-      (s) => {
-        const k = keyIn(s);
-        return k?.to.get("1")?.toLowerCase() === "hay" && k.to.get("2")?.toLowerCase() === "straw";
-      },
-    ),
+    [
+      "fed (1=hay 2=straw)",
+      "fed (1 = hay, 2 = straw)",
+      "In the sheet 1 means hay and 2 means straw.",
+      "hay = 1, straw = 2",
+      "fed: 1: hay; 2: straw",
+    ].every((s) => {
+      const k = keyIn(s);
+      return k?.to.get("1")?.toLowerCase() === "hay" && k.to.get("2")?.toLowerCase() === "straw";
+    }),
     ["fed (1=hay 2=straw)", "fed (1 = hay, 2 = straw)", "In the sheet 1 means hay and 2 means straw.", "hay = 1, straw = 2", "fed: 1: hay; 2: straw"]
       .map((s) => JSON.stringify([...(keyIn(s)?.to ?? [])]))
       .join(" "),
@@ -309,7 +320,8 @@ test("nothing a student wrote is lost without a word, and each page says what on
     const rows = ["Library", "Canteen", "Gym"].flatMap((r, i) => ["9 am", "1 pm", "4 pm"].map((h, k) => `${r},${h},${16 + i + k},${19 + i * 2 + k}`)),
       m = await load({
         "warm.csv": `Room,Time,Before,After\n${rows.join("\n")}\n`,
-        "r.md": "# Did the new boiler help?\n\nFigures are in °C. I took each room at three times of day.\n\nThe gym warmed from 19 °C to 24 °C on average.\n",
+        "r.md":
+          "# Did the new boiler help?\n\nFigures are in °C. I took each room at three times of day.\n\nThe gym warmed from 19 °C to 24 °C on average.\n",
       }),
       q = draw(m, { y: ["Before", "After"], title: "The gym warmed most" });
     is(
@@ -367,7 +379,11 @@ test("nothing a student wrote is lost without a word, and each page says what on
         "r.md": "# What happened to the seeds\n\nI planted 30 seeds. 18 of 30 sprouted, 8 rotted and mice ate the rest.\n",
       }),
       q = draw(m, { form: "shares", y: ["Fate"], by: "Fate", title: "Most seeds sprouted" });
-    is("a column split by itself is counted", q.r?.form === "marks" && /Sprouted 18/.test(q.page) && /Eaten 4/.test(q.page), `${q.r?.form} ${q.page}`);
+    is(
+      "a column split by itself is counted",
+      q.r?.form === "marks" && /Sprouted 18/.test(q.page) && /Eaten 4/.test(q.page),
+      `${q.r?.form} ${q.page}`,
+    );
     is("and the count is of seeds", /30 seeds in 3 groups/.test(q.page), each(q.page));
   }
 

@@ -12,7 +12,11 @@ import { written } from "./written";
  * it may put the two the wrong way round. No word in the table says so then, and the order of things has to. A number
  * or a month in a name must be one the person gave, like every other number on the page.
  */
-type Run = { at: number[]; sort: "time" | "size" | "number"; /** The numbers are sizes or times, and aren't there to name things: "Room 12". */ sure: boolean };
+type Run = {
+  at: number[];
+  sort: "time" | "size" | "number";
+  /** The numbers are sizes or times, and aren't there to name things: "Room 12". */ sure: boolean;
+};
 const TIME: RegExp[] = [
   /\b(?:before|pre|baseline|old|first|original|start|initial|early|earlier|previous|then)\b/i,
   /\b(?:during|mid|middle|half ?way|interim)\b/i,
@@ -207,7 +211,10 @@ export function unheard(name: string, label: string, paper: Paper): string | nul
       if (w.small || w.n !== undefined || w.nth !== undefined || w.w.length < 2 || EMPTY.has(w.w) || EMPTY.has(t.toLowerCase())) continue;
       const v = written(w.w)[0];
       if (v && n.has(v.v)) continue;
-      if (!words.some((q) => sameWord(w, q) >= 0.6 || like(w.w, q.w)) && !beside.some((q) => sameWord(w, q) >= 0.6 || (q.w.length <= 3 && w.w.startsWith(q.w))))
+      if (
+        !words.some((q) => sameWord(w, q) >= 0.6 || like(w.w, q.w)) &&
+        !beside.some((q) => sameWord(w, q) >= 0.6 || (q.w.length <= 3 && w.w.startsWith(q.w)))
+      )
         return t.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
     }
   return null;
@@ -267,7 +274,9 @@ export function vouch(
     }
     const s = shorn(n, f, paper);
     wrong.push(
-      s && !names.some((x, k) => k !== i && x.toLowerCase() === s.toLowerCase()) ? { i, there: s, foreign: f, cut: true } : { i, there: label(i), foreign: f },
+      s && !names.some((x, k) => k !== i && x.toLowerCase() === s.toLowerCase())
+        ? { i, there: s, foreign: f, cut: true }
+        : { i, there: label(i), foreign: f },
     );
   }
   // One name along the bottom that isn't there: the table's own do for them all, so that they stay of one kind.
@@ -319,7 +328,9 @@ export function vouch(
   // Every table that holds a number is asked, and one that calls it by another of these names speaks louder than one that says nothing.
   const fits = names.map((_, x) =>
       T.found.flatMap((r, i) =>
-        r.flatMap((l, j) => ((dim === "row" ? i : j) === x ? l.flatMap((h) => (h && h.fit[dim === "row" ? "across" : "row"] >= 0 ? [h.fit[dim]] : [])) : [])),
+        r.flatMap((l, j) =>
+          (dim === "row" ? i : j) === x ? l.flatMap((h) => (h && h.fit[dim === "row" ? "across" : "row"] >= 0 ? [h.fit[dim]] : [])) : [],
+        ),
       ),
     ),
     sup = cells.map((l, x) => Math.max(-1, ...fits[x]!, ...l.flatMap((t) => (t.hit ? [t.hit.fit[dim]] : []))));
@@ -330,7 +341,9 @@ export function vouch(
   // The place of the one speaks for the other.
   const meant = (x: number, y: number) =>
     T.found.some((r, i) =>
-      r.some((l, j) => (dim === "row" ? i : j) === x && l.some((h) => h?.spot && T.fit(h.spot, dim === "row" ? y : i, dim === "row" ? j : y)[dim] >= 0.35)),
+      r.some(
+        (l, j) => (dim === "row" ? i : j) === x && l.some((h) => h?.spot && T.fit(h.spot, dim === "row" ? y : i, dim === "row" ? j : y)[dim] >= 0.35),
+      ),
     );
   const against = loose.filter((x) => fits[x]!.filter((f) => f <= -0.15).length >= Math.max(1, cells[x]!.filter((t) => t.hit).length * 0.6));
   if (against.length === 2 && loose.length === 2 && meant(against[0]!, against[1]!) && meant(against[1]!, against[0]!))
@@ -400,11 +413,15 @@ export function onlyNames(T: Tracer, tables: Table[], tr: Trace[][]): Table | nu
     across = T.q.across.length > 1;
   if (
     tr.some((r, i) =>
-      r.some((x, j) => x.is === "swap" && ((rows && there(i, j, true) && (!across || there(i, j, false))) || (!rows && across && there(i, j, false)))),
+      r.some(
+        (x, j) => x.is === "swap" && ((rows && there(i, j, true) && (!across || there(i, j, false))) || (!rows && across && there(i, j, false))),
+      ),
     )
   )
     return null;
-  return line("i", t.things) && line("j", t.points) && t.used.every((u) => T.about(u.p) >= 0.3 && equal(T.q.rows[u.i]!.values[u.j]!, u.p.w[0]!)) ? t : null;
+  return line("i", t.things) && line("j", t.points) && t.used.every((u) => T.about(u.p) >= 0.3 && equal(T.q.rows[u.i]!.values[u.j]!, u.p.w[0]!))
+    ? t
+    : null;
 }
 
 /** Words that name everybody who was asked, or every case there was. */

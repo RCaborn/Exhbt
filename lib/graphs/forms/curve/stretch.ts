@@ -142,8 +142,12 @@ export function stretches(
           b = clean.length < is.length ? mean(is.map((i) => V[i]!)) : a;
         // The number's own sentence speaks of the measure, or it carries the measure's unit.
         const w =
-          says.filter((s) => AVERAGE.test(s.s) && alikeUnits(s.unit, col.unit) && (speaksOf(s.s, col) || (!!s.unit && !!col.unit))).find((s) => agrees(a, s)) ??
-          (b !== a ? says.filter((s) => AVERAGE.test(s.s) && alikeUnits(s.unit, col.unit) && speaksOf(s.s, col)).find((s) => agrees(b, s)) : undefined);
+          says
+            .filter((s) => AVERAGE.test(s.s) && alikeUnits(s.unit, col.unit) && (speaksOf(s.s, col) || (!!s.unit && !!col.unit)))
+            .find((s) => agrees(a, s)) ??
+          (b !== a
+            ? says.filter((s) => AVERAGE.test(s.s) && alikeUnits(s.unit, col.unit) && speaksOf(s.s, col)).find((s) => agrees(b, s))
+            : undefined);
         return w ? [{ part, dp: w.dp, counted: !agrees(a, w), typed: `${w.k}:${w.at}` }] : [];
       });
   // "From 100 to 120 minutes" takes in the reading at 120 or stops short of it. The write-up's own average says which.

@@ -161,7 +161,10 @@ test("round5-sceptic", async () => {
     ["Minutes waited", "Time waited, seconds", "min"],
     ["Minutes waited", "Hours waited", "min"],
   ] as const) {
-    const { paper } = await planOf([T("report.md", "I compared three things, and A had the least."), T("t.csv", `Thing,${head}\nA,2.4\nB,3.1\nC,5.2\n`)]);
+    const { paper } = await planOf([
+      T("report.md", "I compared three things, and A had the least."),
+      T("t.csv", `Thing,${head}\nA,2.4\nB,3.1\nC,5.2\n`),
+    ]);
     paper.looks = true;
     const d = graphOf(
         paper.m,
@@ -193,7 +196,11 @@ test("round5-sceptic", async () => {
       ["Minutes waited", "The west desk took only 4 days"],
     ] as const) {
       const q = says({ measure, title });
-      is(`"${title}" over minutes isn't printed, and the person is asked`, !!q.t && !/hour|second|day/i.test(q.t) && q.asks.length > 0, JSON.stringify(q));
+      is(
+        `"${title}" over minutes isn't printed, and the person is asked`,
+        !!q.t && !/hour|second|day/i.test(q.t) && q.asks.length > 0,
+        JSON.stringify(q),
+      );
     }
     for (const title of [
       "The west desk took 4 minutes",
@@ -205,7 +212,10 @@ test("round5-sceptic", async () => {
       is(`"${title}" stands`, q.t === title, JSON.stringify(q));
     }
     {
-      const { paper } = await planOf([T("report.md", WORDS.replace("at 4 minutes", "at 3 minutes")), T("queues.csv", CSV.replace("West,4", "West,3"))]);
+      const { paper } = await planOf([
+        T("report.md", WORDS.replace("at 4 minutes", "at 3 minutes")),
+        T("queues.csv", CSV.replace("West,4", "West,3")),
+      ]);
       paper.looks = false;
       const d = graphOf(
           paper.m,
@@ -229,7 +239,11 @@ test("round5-sceptic", async () => {
       })(),
       g = graphOf(told.m, told, answer(RIGHT, { title: "The west desk opened 4 hours before" })),
       r = (g.show === "every" ? g.every : g.plain)?.recipe;
-    is("hours the write-up does say are left alone", !g.misses.some((m) => /4 hours/.test(m.what)), JSON.stringify([r && fill(r.title, r), g.misses]));
+    is(
+      "hours the write-up does say are left alone",
+      !g.misses.some((m) => /4 hours/.test(m.what)),
+      JSON.stringify([r && fill(r.title, r), g.misses]),
+    );
   }
 
   /* ---------------- a note and a test line that nobody read a second time ---------------- */
@@ -241,7 +255,11 @@ test("round5-sceptic", async () => {
         return { note: q.note ? fill(q.note, q) : "", tested: q.tested ? fill(q.tested, q) : "" };
       };
     for (const text of ["closed for a fire drill", "short of staff", "next to the lift", "open for 2 hours", "busy in June"])
-      is(`a note nobody wrote isn't printed: "${text}"`, r({ note: { text, on: "Main", at: "" } }).note === "", r({ note: { text, on: "Main", at: "" } }).note);
+      is(
+        `a note nobody wrote isn't printed: "${text}"`,
+        r({ note: { text, on: "Main", at: "" } }).note === "",
+        r({ note: { text, on: "Main", at: "" } }).note,
+      );
     for (const text of ["people waited longest here", "12 minutes at the main desk"])
       is(
         `a note in the write-up's own words stands: "${text}"`,

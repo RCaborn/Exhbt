@@ -1,3 +1,4 @@
+import { finished } from "./finished";
 import {
   monthAt,
   alongside,
@@ -26,6 +27,7 @@ import {
 } from "./cross";
 import {
   answers,
+  around,
   beside,
   cap,
   colOf,
@@ -107,6 +109,32 @@ function gridOf(g: Graph, turned = false): Grid {
     ? { R: C, C: R, at: C.map((_, j) => R.map((_, i) => at[i]![j]!)), id: C.map((_, j) => R.map((_, i) => id[i]![j]!)), turned }
     : { R, C, at, id, turned };
 }
+/** The rows and columns that hold the finding, and the finding told in their places. */
+function part2(q: Grid, F: Focus, rows: [number, number], cols: [number, number]): [Grid, Focus] {
+  const [a, n] = rows,
+    [b, m] = cols;
+  if (n === q.R.length && m === q.C.length) return [q, F];
+  const cut = <T,>(L: T[][]): T[][] => L.slice(a, a + n).map((r) => r.slice(b, b + m));
+  return [
+    { ...q, R: q.R.slice(a, a + n), C: q.C.slice(b, b + m), at: cut(q.at), id: cut(q.id) },
+    {
+      runs: F.runs
+        .map((r) => ({ i: r.i - a, from: Math.max(0, r.from - b), to: Math.min(m - 1, r.to - b) }))
+        .filter((r) => r.i >= 0 && r.i < n && r.to >= r.from),
+      row: F.row.map((i) => i - a).filter((i) => i >= 0 && i < n),
+      col: F.col.map((j) => j - b).filter((j) => j >= 0 && j < m),
+      right: F.right,
+    },
+  ];
+}
+/** What a tile of so many rows and columns shows at a size to be read: all of it, or the part round the finding. */
+const closeUp = (q: Grid, F: Focus, rows = 12, cols = 14): [Grid, Focus] =>
+  part2(
+    q,
+    F,
+    around(q.R.length, [...F.runs.map((r) => r.i), ...F.row], rows),
+    around(q.C.length, [...F.runs.flatMap((r) => [r.from, r.to]), ...F.col], cols),
+  );
 const total = (v: readonly (number | null)[]): number => v.reduce((a: number, x) => a + (x ?? 0), 0),
   hits = (v: readonly (number | null)[]): number => v.filter((x) => (x ?? 0) > 0).length,
   column = (q: Grid, j: number) => q.at.map((r) => r[j]!);
@@ -177,12 +205,15 @@ function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
     } else out.row = D.slice(0, 2);
     return turn(out, q0);
   }
+  // "A 4 was read as a 1": where the names are digits, the 1 is a name and no count of one somewhere else.
+  const digits = same(g) && q.R.every((n) => /^\d+$/.test(n)) ? said(q.R, t).map((r) => r.k) : null;
   for (const k of keysIn(g)) {
     const [what, a, b] = k.split(/[:|]/),
       i = q.R.indexOf(a ?? ""),
       j = q.C.indexOf(b ?? "");
-    if (/^(?:share|n|v|of)$/.test(what!)) cell(i, j);
-    else if (/^(?:row|with|part)$/.test(what!) && i >= 0) out.row.push(i);
+    if (/^(?:share|n|v|of)$/.test(what!)) {
+      if (!digits || (digits.includes(i) && digits.includes(j))) cell(i, j);
+    } else if (/^(?:row|with|part)$/.test(what!) && i >= 0) out.row.push(i);
     else if (/^(?:col|in)$/.test(what!) && q.C.includes(a!)) out.col.push(q.C.indexOf(a!));
     else if (what === "right" && !a) out.right = true;
   }
@@ -210,7 +241,25 @@ function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
       }
     if (!out.runs.length && !out.row.length && R.length === 1) out.row = [R[0]!.k];
   } else if (!out.runs.length) {
-    if (R.length && C.length && R.length * C.length <= 4) {
+    // "Meg was asked 42 times": her name stands in both lists, and the title is about what came to her, not about what she gave herself.
+    const own = R.length === 1 && C.length === 1 && squash(q.R[R[0]!.k]!).toLowerCase() === squash(q.C[C[0]!.k]!).toLowerCase();
+    if (own) {
+      if (!out.row.length && !out.col.length) {
+        const most = (v: number[], k: number) => v[k] === Math.max(...v),
+          sums = [q.at.map((r) => total(r)), q.C.map((_, j) => total(column(q, j)))] as const,
+          to = new RegExp(
+            `\\b${
+              squash(g.r.names.across ?? "")
+                .split(" ")[0]!
+                .replace(/[^a-z]/gi, "")
+                .slice(0, 5) || "zzz"
+            }`,
+            "i",
+          ).test(t);
+        if (to || (most(sums[1], C[0]!.k) && !most(sums[0], R[0]!.k))) out.col = [C[0]!.k];
+        else out.row = [R[0]!.k];
+      }
+    } else if (R.length && C.length && R.length * C.length <= 4) {
       for (const a of R) for (const b of C) cell(a.k, b.k);
       out.row = [];
       out.col = [];
@@ -237,7 +286,8 @@ function turn(f: Focus, q: Grid): Focus {
       }
     : f;
 }
-const lit = (f: Focus, i: number, j: number): boolean => f.row.includes(i) || f.col.includes(j) || f.runs.some((r) => r.i === i && r.from <= j && r.to >= j);
+const lit = (f: Focus, i: number, j: number): boolean =>
+  f.row.includes(i) || f.col.includes(j) || f.runs.some((r) => r.i === i && r.from <= j && r.to >= j);
 /** What a row comes to: how many columns it has something in, or everything in it. The title's own number says which, and ticks can only be the first. */
 const wayOf = (g: Graph): Way => {
   const k = keysIn(g);
@@ -248,7 +298,8 @@ const wayOf = (g: Graph): Way => {
 
 const HEAT = /\b(?:heat ?maps?|matrix|matrices|cross-?tab\w*|contingency|pivot table|confusion|grid of)\b/i,
   CODES = /\b(?:themes?|codes?|coded|coding|mentions?|topics?|categor(?:y|ies))\b/i,
-  HOURS = /\b(?:hours?|o'clock|weekdays?|weekends?|days? of the week|time of (?:the )?day|mornings?|evenings?|afternoons?|nights?|midnight|noon|\d ?[ap]m)\b/i;
+  HOURS =
+    /\b(?:hours?|o'clock|weekdays?|weekends?|days? of the week|time of (?:the )?day|mornings?|evenings?|afternoons?|nights?|midnight|noon|\d ?[ap]m)\b/i;
 const RUNS =
   /^(?:years?|weeks?|wk|days?|t|time|min(?:utes?)?|hours?|sessions?|visits?|months?)\b|^(?:19|20)\d\d|\b\d+\s?(?:s|min|mins|h|hrs?|days?|weeks?|months?)$/i;
 const wrote = (m: Material): string => m.wrote ?? m.text,
@@ -263,11 +314,28 @@ const sameList = (a: readonly string[], b: readonly string[]): boolean => {
 const sideOf = (t: Table): Col | null =>
   namer(t) ??
   t.cols.find(
-    (c, k) => k === 0 && !c.made && c.type === "date" && c.grain === "year" && new Set(c.raw).size === t.n && c.raw.every((x) => /^\s*\d{4}\s*$/.test(x)),
+    (c, k) =>
+      k === 0 && !c.made && c.type === "date" && c.grain === "year" && new Set(c.raw).size === t.n && c.raw.every((x) => /^\s*\d{4}\s*$/.test(x)),
   ) ??
   null;
+/** Whether a square says the same of A with B as of B with A, for every pair it gives twice, with something other than nothing in three of them. */
+function mirrored(R: readonly string[], C: readonly string[], v: readonly (readonly (number | null)[])[]): boolean {
+  let twice = 0;
+  for (let i = 0; i < R.length; i++)
+    for (let j = 0; j < C.length; j++) {
+      const a = R.indexOf(C[j]!),
+        b = C.indexOf(R[i]!);
+      if (a < 0 || b < 0 || a <= i) continue;
+      const x = v[i]![j],
+        y = v[a]![b];
+      if (x === null || y === null || x === undefined || y === undefined) continue;
+      if (x !== y) return false;
+      if (x) twice++;
+    }
+  return twice >= 3;
+}
 /** A square of cells: the names down the side and more names along the top. */
-function wide(t: Table, m: Material): { kind: Kind; same: boolean; says: string } | null {
+function wide(t: Table, m: Material): { kind: Kind; same: boolean; both?: boolean; says: string } | null {
   const name = sideOf(t),
     rows = kept(t);
   if (!name || rows.length < 3 || rows.length > 40) return null;
@@ -298,6 +366,22 @@ function wide(t: Table, m: Material): { kind: Kind; same: boolean; says: string 
       same: true,
       says: `how closely each ${low(sayCol(t, name.name)) === "name" ? "measure" : low(sayCol(t, name.name))} goes with each other one`,
     };
+  // Oak with holly is holly with oak: a square that is the same above its diagonal as below counts what came together, and nothing in it was right or wrong.
+  if (
+    square &&
+    whole &&
+    mirrored(
+      rows.map((i) => squash(name.raw[i]!).toLowerCase()),
+      H.map((h) => squash(h).toLowerCase()),
+      rows.map((i) => cs.map((c) => (has(c, i) ? c.num![i]! : null))),
+    )
+  )
+    return {
+      kind: "link",
+      same: true,
+      both: true,
+      says: `how often each ${low(sayCol(t, name.name)) === "name" ? "one" : low(sayCol(t, name.name))} came with each other one, larger dots for more`,
+    };
   if (square && whole) return { kind: "count", same: true, says: `which ${low(sayCol(t, name.name))} was taken for which, a dot for each` };
   const sums = t.cols.find((c) => c.num && /^(?:row |grand )?totals?$/i.test(c.name.trim())),
     adds = !!sums && rows.every((i) => !has(sums, i) || Math.abs(sums.num![i]! - cs.reduce((a, c) => a + (has(c, i) ? c.num![i]! : 0), 0)) < 0.51),
@@ -310,14 +394,21 @@ function wide(t: Table, m: Material): { kind: Kind; same: boolean; says: string 
     named = !!natural(H) && H.every((h) => dayOf(h) >= 0 || (/^[A-Z][a-z]{2}/.test(h) && !/\d/.test(h)));
   if (times && !HEAT.test(about) && !(adds && H.every((h) => /^year \d{1,2}$/i.test(h.trim())))) return null;
   /* Year 7 to Year 11 are classes at school */ const by = low(
-    stem && !stemOf(H) ? "sample" : (stem ?? (named ? (dayOf(H[0]!) >= 0 ? "weekday" : "month") : colsNoun(m, H) ? single(colsNoun(m, H)!) : "column")),
+    stem && !stemOf(H)
+      ? "sample"
+      : (stem ?? (named ? (dayOf(H[0]!) >= 0 ? "weekday" : "month") : colsNoun(m, H) ? single(colsNoun(m, H)!) : "column")),
   );
-  if (whole && !cs[0]!.unit && (adds || !!stem || HEAT.test(about) || CODES.test(`${name.name} ${t.caption ?? ""}`) || (dayOf(H[0]!) >= 0 && named))) {
+  if (
+    whole &&
+    !cs[0]!.unit &&
+    (adds || !!stem || HEAT.test(about) || CODES.test(`${name.name} ${t.caption ?? ""}`) || (dayOf(H[0]!) >= 0 && named))
+  ) {
     const t01 = vs.every((v) => v <= 1);
     return { kind: t01 ? "tick" : "count", same: false, says: `how many in each ${low(sayCol(t, name.name))} by ${by}, a dot for each` };
   }
   // "Area 1, Area 2, Area 3" are one thing measured three times over.
-  if (stem && !HEAT.test(about) && /^(?:area|rep\w*|reading|run|trial|attempt|measure\w*|test|sample|n|value|absorbance|abs)$/i.test(stem.trim())) return null;
+  if (stem && !HEAT.test(about) && /^(?:area|rep\w*|reading|run|trial|attempt|measure\w*|test|sample|n|value|absorbance|abs)$/i.test(stem.trim()))
+    return null;
   return !whole && rows.length > 3 && (!!stem || named || HEAT.test(about))
     ? { kind: "value", same: false, says: `the value for each ${low(sayCol(t, name.name))} in each ${by}, larger dots for more` }
     : null;
@@ -325,28 +416,86 @@ function wide(t: Table, m: Material): { kind: Kind; same: boolean; says: string 
 const colsNoun = (m: Material, C: readonly string[]): string | undefined => counted(wrote(m), C.length);
 
 const TRUE = /\b(?:true|actual|played|heard|shown|real|expert|target|stimulus|correct|original|reference)\b/i;
+/** Two columns of which one is a finer way to say the other ("M1" and "0%", a town and its county) are one list twice over, and nothing was taken for anything. */
+const oneSaysOther = (x: Col, y: Col, rows: readonly number[]): boolean => {
+  const sure = (a: Col, b: Col) => {
+    const M = new Map<number, number>();
+    let n = 0;
+    for (const i of rows) {
+      if (!has(a, i) || !has(b, i)) continue;
+      const k = a.lv![i]!,
+        was = M.get(k);
+      if (was === undefined) M.set(k, b.lv![i]!);
+      else if (was !== b.lv![i]) return false;
+      n++;
+    }
+    return n > M.size;
+  };
+  return !!x.lv && !!y.lv && (sure(x, y) || sure(y, x));
+};
+/**
+ * One list crossed with itself is a mix-up only where a name can be right: "a 4 read as a 4". Who asked whom, who passed to whom and which team
+ * rang which hold the same names twice as well, and nobody there was taken for anybody. Such a table has no row where the two are the same, or
+ * hardly any, and its words don't speak of a mix-up.
+ */
+const mixedUp = (x: Col, y: Col, rows: readonly number[], t: Table, m: Material): boolean => {
+  const own = new Set(rows.flatMap((i) => (has(x, i) && has(y, i) && x.levels![x.lv![i]!] === y.levels![y.lv![i]!] ? [x.lv![i]!] : []))).size,
+    names = new Set(rows.flatMap((i) => (has(x, i) ? [x.lv![i]!] : []))).size;
+  return own >= names / 2 || MISTAKEN.test(`${sayCol(t, x.name)} ${sayCol(t, y.name)}. ${words(t, m)}`);
+};
+/** Words that only a mix-up has. "Called" and "took" are in every log of who rang whom. */
+const MISTAKEN =
+  /\b(?:mistook|mistak\w+|confus\w+|mix(?:ed|es|ing)? up|taken for|misread\w*|mishear\w*|misheard|heard as|sorted as|read as|labell?ed as|classed as|misclassif\w+|predicted)\b/i;
 /** Two columns of words that a count can cross. Both hold the same names, or the write-up speaks of a name from each in one breath. */
-function pairs(t: Table, m: Material): { a: string; b: string; same: boolean }[] {
-  if (t.n < 24) return [];
+function pairs(t: Table, m: Material): { a: string; b: string; same: boolean; v?: string }[] {
+  if (t.n < 9) return [];
   const rows = kept(t),
+    digits = (c: Col): boolean => !!c.levels && c.levels.every((l) => /^\d+(?:\.\d+)?$/.test(l)),
     cs = t.cols
-      .filter((c) => !c.made && (c.type === "group" || c.type === "label") && !(c.levels && c.levels.every((l) => /^\d+(?:\.\d+)?$/.test(l))) && !ticked(c))
+      .filter((c) => !c.made && (c.type === "group" || c.type === "label") && !ticked(c))
       .map((c) => ({ c, L: levelsOf(c, rows) }))
-      .filter((q) => q.L.length > 2 && q.L.length <= 24 && rows.length >= q.L.length * 3),
-    out: { a: string; b: string; same: boolean; n: number }[] = [];
+      .filter((q) => q.L.length > 2 && q.L.length <= 24 && rows.length >= q.L.length * (t.n < 24 ? 2 : 3)),
+    out: { a: string; b: string; same: boolean; n: number; v?: string }[] = [];
   const tells = m.sentences.map((s) => s.text);
   cs.forEach((x, k) =>
     cs.slice(k + 1).forEach((y) => {
       if (AGREES.test(x.L.join(" ")) || AGREES.test(y.L.join(" "))) return;
-      const like = sameList(x.L, y.L),
-        both = like ? 99 : tells.filter((s) => said(x.L, s).length && said(y.L, s).length).length;
+      const like = sameList(x.L, y.L);
+      // Numbers are names only where the same ones stand on both sides and the words say one was read as another: a 4 taken for a 9.
+      if (
+        (digits(x.c) || digits(y.c)) &&
+        !(like && digits(x.c) && digits(y.c) && MIXED.test(`${sayCol(t, x.c.name)} ${sayCol(t, y.c.name)}. ${words(t, m)}`))
+      )
+        return;
+      if (
+        like ? rows.every((i) => !has(x.c, i) || !has(y.c, i) || x.c.levels![x.c.lv![i]!] === y.c.levels![y.c.lv![i]!]) : oneSaysOther(x.c, y.c, rows)
+      )
+        return;
+      if (like && !mixedUp(x.c, y.c, rows, t, m)) return;
+      // A line for each pair with how many: the count is what a dot stands for, and never the line.
+      const once = new Set(rows.map((i) => `${wordAt(x.c, i)}|${wordAt(y.c, i)}`)).size === rows.length,
+        N = once
+          ? numbers(t).filter(
+              (c) =>
+                c !== x.c &&
+                c !== y.c &&
+                !SUMMED.test(c.name) &&
+                !c.unit &&
+                rows.every((i) => has(c, i) && c.num![i]! >= 0 && Number.isInteger(c.num![i]!)),
+            )
+          : [];
+      if (once && N.length !== 1) return;
+      if (!once && t.n < 24) return;
+      const both = like ? 99 : tells.filter((s) => said(x.L, s).length && said(y.L, s).length).length;
       if (!both) return;
       const turned = like ? TRUE.test(y.c.name) && !TRUE.test(x.c.name) : y.L.length > x.L.length;
-      out.push({ a: turned ? y.c.name : x.c.name, b: turned ? x.c.name : y.c.name, same: like, n: both });
+      out.push({ a: turned ? y.c.name : x.c.name, b: turned ? x.c.name : y.c.name, same: like, n: both, ...(N[0] ? { v: N[0].name } : {}) });
     }),
   );
   return out.sort((a, b) => b.n - a.n).slice(0, 2);
 }
+/** Where each pair has one line, "Count" and "n" are what stands in the cell. Only a sum or an average of a whole row isn't. */
+const SUMMED = /^(?:grand |sub ?|row |column )?(?:totals?|sum|overall|all|mean|average|avg|median)\b/i;
 const AGREES = /\b(?:dis)?agree|\b(?:dis)?satisfied|\bnever\b.*\balways\b|\balways\b.*\bnever\b/i,
   SENT = /timestamp|submit|respon|started|completed|modified|created/i;
 function offers(t: Table, m: Material): Offer[] {
@@ -354,7 +503,14 @@ function offers(t: Table, m: Material): Offer[] {
   const out: Offer[] = [],
     w = wide(t, m),
     name = sideOf(t);
-  if (w) out.push({ form: "grid", table: t.id, parts: { name: name!.name }, set: { shape: "wide", kind: w.kind, same: w.same }, says: w.says });
+  if (w)
+    out.push({
+      form: "grid",
+      table: t.id,
+      parts: { name: name!.name },
+      set: { shape: "wide", kind: w.kind, same: w.same, ...(w.both ? { both: true } : {}) },
+      says: w.says,
+    });
   if (w?.same) return out;
   const rows = kept(t),
     at =
@@ -370,7 +526,8 @@ function offers(t: Table, m: Material): Offer[] {
         : undefined,
     day = t.cols.find((c) => !c.made && c.levels && c.levels.length > 3 && c.levels.every((l) => dayOf(l) >= 0)),
     hour = t.cols.find(
-      (c) => !c.made && /\b(?:hour|time|hr)\b/i.test(c.name) && c !== day && rows.filter((i) => hourOf(c.raw[i] ?? "") >= 0).length >= rows.length * 0.9,
+      (c) =>
+        !c.made && /\b(?:hour|time|hr)\b/i.test(c.name) && c !== day && rows.filter((i) => hourOf(c.raw[i] ?? "") >= 0).length >= rows.length * 0.9,
     );
   const thing = t.rowName && t.rowName !== "row" ? plural(low(t.rowName), 2) : "rows";
   if (at && uneven(t, at.raw, rows))
@@ -398,11 +555,20 @@ function offers(t: Table, m: Material): Offer[] {
     out.push({
       form: "grid",
       table: t.id,
-      parts: { name: p.a, across: p.b },
-      set: { shape: "pair", kind: "count", same: p.same },
+      parts: { name: p.a, across: p.b, ...(p.v ? { v: p.v } : {}) },
+      set: { shape: p.v ? "long" : "pair", kind: "count", same: p.same },
       says: p.same
         ? `which ${low(sayCol(t, p.a))} was taken for which, a dot for each`
         : `${thing} by ${low(sayCol(t, p.a))} and ${low(sayCol(t, p.b))}, a dot for each`,
+    });
+  const moves = out.length ? null : movesOf(t);
+  if (moves)
+    out.push({
+      form: "grid",
+      table: t.id,
+      parts: moves,
+      set: { shape: "long", kind: "count" },
+      says: moved(t, moves),
     });
   const long = out.length ? null : longOf(t);
   if (long)
@@ -426,6 +592,39 @@ function uneven(_t: Table, raw: readonly string[], rows: readonly number[]): boo
     mean = on.reduce((a, b) => a + b, 0) / on.length;
   return on.length > 3 && Math.max(...on) > mean * 1.35;
 }
+/** A line for each way from one list to the other with how many went it: the car before, the tram after, 58. */
+function movesOf(t: Table): { name: string; across: string; v: string } | null {
+  const rows = kept(t),
+    cs = t.cols.filter((c) => !c.made && (c.type === "group" || c.type === "label") && !c.num && !ticked(c));
+  let from = cs.find((c) => /^(?:before|from|first|old|origin|was|start\w*|left)\b/i.test(plainWord(c.name))),
+    to = cs.find((c) => c !== from && /^(?:after|to|second|new|destination|now|end\w*|joined)\b/i.test(plainWord(c.name))),
+    v = numbers(t).filter((c) => !SUMMED.test(c.name));
+  // Asker and asked, passer and receiver: no heading says from or to, and the same names stand in both.
+  if ((!from || !to) && cs.length === 2 && rows.length >= 8 && sameList(levelsOf(cs[0]!, rows), levelsOf(cs[1]!, rows))) [from, to] = cs;
+  if (!from || !to || v.length !== 1 || cs.length > 2 || rows.length < 5) return null;
+  const n = v[0]!,
+    F = levelsOf(from, rows),
+    T = levelsOf(to, rows);
+  return !n.unit &&
+    rows.every((i) => has(n, i) && n.num![i]! >= 0 && Number.isInteger(n.num![i]!)) &&
+    F.length > 1 &&
+    T.length > 1 &&
+    F.length <= 12 &&
+    T.length <= 12 &&
+    T.filter((x) => F.includes(x)).length >= Math.min(F.length, T.length) * 0.5 &&
+    new Set(rows.map((i) => `${wordAt(from, i)}|${wordAt(to, i)}`)).size === rows.length
+    ? { name: from.name, across: to.name, v: n.name }
+    : null;
+}
+/** "How many went from each before to each after" for a move, "passes from each passer to each receiver" for what one gave another. */
+const moved = (t: Table, q: { name: string; across: string; v: string }): string => {
+  const [a, b, v] = [q.name, q.across, q.v].map((c) => low(sayCol(t, c)));
+  if (/^(?:from|before|first|was)$/i.test(a!)) return "how many went from each one to each other one, a dot for each";
+  return /^(?:n|no|count|number|total|times|people|students|pupils)$/i.test(v!)
+    ? `how many went from each ${a} to each ${b}, a dot for each`
+    : `${v} from each ${a} to each ${b}, a dot for each`;
+};
+const plainWord = (n: string): string => n.replace(/_/g, " ").trim();
 /** A line for each pair with one value: gene, sample, reading. */
 function longOf(t: Table): { name: string; across: string; v: string } | null {
   const rows = kept(t),
@@ -437,7 +636,8 @@ function longOf(t: Table): { name: string; across: string; v: string } | null {
   const [x, y] = cs,
     seen = new Set(rows.map((i) => `${wordAt(x!.c, i)}|${wordAt(y!.c, i)}`)),
     v = numbers(t).filter((c) => !TOTAL.test(c.name) && !ASIDE.test(c.name));
-  if (v.length !== 1 || seen.size !== rows.length || rows.length < 0.6 * x!.L.length * y!.L.length || RUNS.test(x!.L[0]!) || RUNS.test(y!.L[0]!)) return null;
+  if (v.length !== 1 || seen.size !== rows.length || rows.length < 0.6 * x!.L.length * y!.L.length || RUNS.test(x!.L[0]!) || RUNS.test(y!.L[0]!))
+    return null;
   const down = x!.L.length >= y!.L.length;
   return { name: (down ? x : y)!.c.name, across: (down ? y : x)!.c.name, v: v[0]!.name };
 }
@@ -475,12 +675,16 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
       cs = wideCols(t, name);
     q = byWide(t, name, cs, K);
   } else if (S.shape === "clock") q = byClock(t, col(P.at), col(P.name), col(P.across), noun || "rows");
-  else if (S.shape === "long") q = byLong(t, col(P.name)!, col(P.across)!, col(P.v)!);
-  else q = byPair(t, col(P.name)!, col(P.across)!, noun || "rows");
+  else if (S.shape === "long") {
+    q = byLong(t, col(P.name)!, col(P.across)!, col(P.v)!);
+    if (K === "count") q.cell = q.cell.map((r) => r.map((v) => v ?? 0));
+  } else q = byPair(t, col(P.name)!, col(P.across)!, noun || "rows");
   if (q.R.length < 2 || q.C.length < 2) return { miss: "fewer than two rows or columns", ask: "Which two lists does your table cross?" };
   let flipped = false;
   // One list on both sides keeps one order on both: the write-up's own where it gives one, or like by like, so that whatever was mixed up lies along the diagonal.
   if (one) {
+    // "wren" down the side and "Wren" along the top are one bird.
+    q = { ...q, C: q.C.map((c) => q.R.find((r) => squash(r).toLowerCase() === squash(c).toLowerCase()) ?? c) };
     const L = [...new Set([...q.R, ...q.C])],
       full = reorder(q, L, L);
     let by = listed(L, text) ?? natural(L);
@@ -519,7 +723,8 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
         );
         order = "like";
       } else if (K !== "value") {
-        const sum = (i: number) => (K === "tick" ? hits(q.cell[i]!) : hits(q.cell[i]!) * (CODES.test(o.parts.name ?? "") ? 1e6 : 0) + total(q.cell[i]!));
+        const sum = (i: number) =>
+          K === "tick" ? hits(q.cell[i]!) : hits(q.cell[i]!) * (CODES.test(o.parts.name ?? "") ? 1e6 : 0) + total(q.cell[i]!);
         q = reorder(
           q,
           q.R.map((_, i) => i)
@@ -538,12 +743,24 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
     rowCol = S.shape === "wide" ? (flipped ? "" : P.name!) : (P.name ?? ""),
     all = K === "count" ? total(vals) : 0;
   // What a dot is, in the write-up's word where it counts them all: "791 sherds".
-  const each = K === "count" ? (S.shape === "pair" || S.shape === "clock" ? noun || counted(text, all) || "" : (counted(text, all) ?? "")) : "",
+  const theirs = counted(text, all),
+    /* What the answer calls a row may be what the rows are sorted into, "bins". The word the write-up puts beside this very count is what was counted. */ mine =
+      theirs &&
+      noun &&
+      theirs !== noun &&
+      (counted(text, q.R.length) === noun || counted(text, q.C.length) === noun || !text.toLowerCase().includes(`${number(all)} ${noun}`))
+        ? theirs
+        : noun || theirs,
+    each = K === "count" ? (S.shape === "pair" || S.shape === "clock" || (S.shape === "long" && one) ? mine || "" : (theirs ?? "")) : "",
     cols = S.clock
       ? "hours"
       : (counted(text, q.C.length) ??
-        (stemOf(q.C) ? low(plural(stemOf(q.C)!, 2)) : S.shape === "wide" || one || /(?:en|ed)$/i.test(P.across!) ? "" : low(plural(sayCol(t, P.across!), 2)))),
-    rn = rowCol ? low(sayCol(t, rowCol)) : "thing";
+        (stemOf(q.C)
+          ? low(plural(stemOf(q.C)!, 2))
+          : S.shape === "wide" || one || /(?:en|ed)$/i.test(P.across!)
+            ? ""
+            : low(plural(sayCol(t, P.across!), 2)))),
+    rn = S.shape === "long" && K === "count" ? "row" : rowCol ? low(sayCol(t, rowCol)) : "thing";
   const data = { rows: vals.length, cols: [groups("name", names, q.R), groups("across", across, q.C), put] };
   const f = finish(
     grid,
@@ -555,13 +772,16 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
       names: {
         name: rowCol ? cap(sayCol(t, rowCol)) : "",
         across: S.shape === "wide" || S.clock ? "" : cap(sayCol(t, P.across!)),
-        [put.name]: told.measure?.split(",")[0] || (P.v ? cap(sayCol(t, P.v)) : K === "link" ? "Correlation" : K === "value" ? "Value" : cap(each || "count")),
-        row: one && K === "link" ? "measure" : rn,
-        rows: one && K === "link" ? "measures" : plural(rn, 2),
+        [put.name]:
+          told.measure?.split(",")[0] ||
+          (P.v ? cap(sayCol(t, P.v)) : S.both ? "Times together" : K === "link" ? "Correlation" : K === "value" ? "Value" : cap(each || "count")),
+        row: one && K === "link" && !S.both ? "measure" : rn,
+        rows: one && K === "link" && !S.both ? "measures" : plural(rn, 2),
       },
       set: {
         kind: K,
         ...(one ? { same: true } : {}),
+        ...(S.both ? { both: true } : {}),
         ...(S.clock ? { clock: true } : {}),
         ...(each ? { ones: each } : {}),
         ...(cols ? { cols } : {}),
@@ -784,7 +1004,14 @@ const frame = (s: Scene, x: number, y: number, w: number, h: number) => {
   s.add("finding", `<rect class="gx-ring-back" ${at}/><rect class="gx-ring" ${at}/>`);
 };
 /** Dots in lines of so many, from the top left; what is over from a whole dot is a smaller one. */
-function lattice(v: number, k: number, x: number, y: number, p: number, across: number): { whole: [number, number][]; bit: [number, number, number] | null } {
+function lattice(
+  v: number,
+  k: number,
+  x: number,
+  y: number,
+  p: number,
+  across: number,
+): { whole: [number, number][]; bit: [number, number, number] | null } {
   const n = Math.floor(v / k + 1e-9),
     at = (i: number): [number, number] => [x + ((i % across) + 0.5) * p, y + (Math.floor(i / across) + 0.5) * p],
     over = v - n * k;
@@ -794,8 +1021,11 @@ function lattice(v: number, k: number, x: number, y: number, p: number, across: 
 /** A page or a tile of counted dots. */
 function counts(s: Scene, g: Graph): void {
   const tile = s.tall !== undefined,
-    q = gridOf(g, clock(g) && s.phone && !tile),
-    F = focusOf(g, q),
+    all = gridOf(g, clock(g) && s.phone && !tile),
+    allF = focusOf(g, all),
+    near1 = !tile && all.turned && all.R.length > 11 && allF.runs.length > 0,
+    /* Twenty-four rows of specks on a phone: the ten hours that hold the finding stand large enough to count, and the rest are said. */ [q, F] =
+      tile && !same(g) ? closeUp(all, allF) : near1 ? closeUp(all, allF, 10, 7) : [all, allF],
     k = per(g),
     nr = q.R.length,
     nc = q.C.length,
@@ -830,7 +1060,7 @@ function counts(s: Scene, g: Graph): void {
     lz = s.phone ? 14 : 16;
   // The largest dots with which the fullest cell keeps inside its own, in lines of ten where they reach that far.
   const H = tile ? (s.tall ?? s.w * 0.75) / nr : 0,
-    tall = tile ? H : clock(g) ? (q.turned ? 26 : 54) : s.phone ? 64 : Math.max(46, Math.min(74, 470 / nr)),
+    tall = tile ? H : clock(g) ? (near1 ? 44 : q.turned ? 26 : 84) : s.phone ? 64 : Math.max(46, Math.min(74, 470 / nr)),
     inner = cw - pad * 2 + 1;
   let p = 3,
     across = 1,
@@ -854,15 +1084,18 @@ function counts(s: Scene, g: Graph): void {
   }
   const linesOf = (v: number | null) => Math.ceil(Math.ceil((v ?? 0) / k) / across),
     framed = (i: number) =>
-      q.turned ? 0 : Math.max(0, ...F.runs.filter((r) => r.i === i).map((r) => Math.max(...q.at[i]!.slice(r.from, r.to + 1).map(linesOf)) * p + lz + 1)),
-    nameL = (i: number) => (over || tile ? 0 : fitRows(s, short(q.R[i]!), left - (s.phone ? 6 : 12), F.row.includes(i) ? "b" : "r", 2).length * z * LEAD + 6),
+      q.turned
+        ? 0
+        : Math.max(0, ...F.runs.filter((r) => r.i === i).map((r) => Math.max(...q.at[i]!.slice(r.from, r.to + 1).map(linesOf)) * p + lz + 1)),
+    nameL = (i: number) =>
+      over || tile ? 0 : fitRows(s, short(q.R[i]!), left - (s.phone ? 6 : 12), F.row.includes(i) ? "b" : "r", 2).length * z * LEAD + 6,
     need = (i: number) =>
       Math.max(
         clock(g) && q.turned ? 17 : s.phone ? 26 : 32,
         clock(g) ? 0 : nameL(i),
         Math.max(Math.max(...q.at[i]!.map(linesOf)) * p + (printed ? lz : 0), framed(i)) + 2 * pad + (tick ? 6 : 2),
       ),
-    even = taken || clock(g) || tick;
+    even = taken || (clock(g) && q.turned) || tick;
   const hs = tile ? q.R.map(() => H) : even ? q.R.map(() => Math.max(...q.R.map((_, i) => need(i)))) : q.R.map((_, i) => need(i)),
     r = p * (tick ? 0.36 : 0.37),
     nameH = over ? z * LEAD + 2 : 0,
@@ -913,9 +1146,14 @@ function counts(s: Scene, g: Graph): void {
     if (ends) s.write("groups", [{ text: endHead, size: tz, tone: "muted", tick: true }], s.w - EDGE, up + hd.h - tz * LEAD, "end");
   }
   const rule = (yy: number) => `M${r1(over || tile ? 0 : left - 4)} ${r1(yy)}H${r1(s.w - (tile ? 0 : EDGE))}`;
-  if (!tile || nr < 14) s.line("ground", Array.from({ length: nr + (tile ? -1 : 1) }, (_, i) => rule(tile ? ys[i + 1]! : ys[i]!)).join(""), "gx-grid");
+  if (!tile || nr < 14)
+    s.line("ground", Array.from({ length: nr + (tile ? -1 : 1) }, (_, i) => rule(tile ? ys[i + 1]! : ys[i]!)).join(""), "gx-grid");
   const P = { soft: [] as [number, number][], strong: [] as [number, number][], quiet: [] as [number, number][] },
-    bits: { soft: [number, number, number][]; strong: [number, number, number][]; quiet: [number, number, number][] } = { soft: [], strong: [], quiet: [] },
+    bits: { soft: [number, number, number][]; strong: [number, number, number][]; quiet: [number, number, number][] } = {
+      soft: [],
+      strong: [],
+      quiet: [],
+    },
     M: Mark[] = [],
     first1: number[] = [];
   q.R.forEach((n, i) => {
@@ -1021,8 +1259,26 @@ function counts(s: Scene, g: Graph): void {
   }
   if (F.right && !tile) {
     const right = q.R.reduce((a, _, i) => a + (q.at[i]![i] ?? 0), 0);
-    s.write("finding", [{ text: `${Math.round((100 * right) / Math.max(1, total(q.at.flat())))}%`, size: big, weight: "f" }], left, foot + 6);
-    foot += big * LEAD + 8;
+    const share = `${Math.round((100 * right) / Math.max(1, total(q.at.flat())))}%`;
+    // It stands at the foot of the column of what each row had right, and says what it is: under the first column it read as that column's own.
+    s.write(
+      "finding",
+      [
+        { text: share, size: big, weight: "f" },
+        { text: "right in all", size: tz },
+      ],
+      ends ? s.w - EDGE : left,
+      foot + 6,
+      ends ? "end" : "start",
+    );
+    foot += (big + tz) * LEAD + 8;
+  }
+  if (near1) {
+    const all1 = total(all.at.flat()),
+      out = all1 - total(q.at.flat()),
+      t = `The other ${all.R.length - nr} hours had ${number(out, 0)} of the ${number(all1, 0)}.`;
+    s.keep.push(t);
+    s.said.push(t);
   }
   s.h = tile ? H * nr : foot + 3;
   answers(s, grid, g, M, first1);
@@ -1036,10 +1292,9 @@ function values(s: Scene, g: Graph): void {
     tz = tickSize(s),
     z = s.tag,
     F0 = focusOf(g, q0);
-  const nr = q0.R.length,
-    nc = link ? q0.C.length - 1 : q0.C.length,
-    q = q0,
-    F = F0,
+  const [q, F] = tile && !link ? closeUp(q0, F0, 14, 18) : [q0, F0],
+    nr = q.R.length,
+    nc = link ? q.C.length - 1 : q.C.length,
     vs = q.at.flat().filter((v): v is number => v !== null),
     lo = Math.min(...vs),
     hi = Math.max(...vs),
@@ -1047,7 +1302,9 @@ function values(s: Scene, g: Graph): void {
     apart = !signed && lo > hi * 0.5,
     flat = (v: number) => Number(v.toFixed(dpOf(g))),
     step = (v: number): number => {
-      const f = apart ? (v - lo) / Math.max(1e-9, hi - lo) : Math.abs(v) / (link ? 1 : Math.max(Math.abs(lo), Math.abs(hi), 1e-9));
+      const f = apart
+        ? (v - lo) / Math.max(1e-9, hi - lo)
+        : Math.abs(v) / (link && !set(g, "both", false) ? 1 : Math.max(Math.abs(lo), Math.abs(hi), 1e-9));
       return !apart && !flat(v) ? 0 : Math.max(1, Math.min(5, Math.ceil(f * 5 - 1e-9)));
     };
   const nameW = Math.max(...q.R.map((n, i) => s.m(short(n), z, F.row.includes(i) ? "b" : "r"))),
@@ -1146,7 +1403,7 @@ function values(s: Scene, g: Graph): void {
   let foot = y(nr);
   if (!tile && !side && !below) {
     // With no numbers in the cells, the five sizes are named under them.
-    const top5 = link ? 1 : apart ? hi : Math.max(Math.abs(lo), Math.abs(hi)),
+    const top5 = link && !set(g, "both", false) ? 1 : apart ? hi : Math.max(Math.abs(lo), Math.abs(hi)),
       low5 = apart ? lo : 0;
     let cx = left;
     const cy = foot + 8 + rmax;
@@ -1174,6 +1431,8 @@ function count(g: Graph, brief: boolean): string {
     w = mentions(g),
     c = colsAre(g),
     one = single(c);
+  if (K === "link" && set(g, "both", false))
+    return brief ? "Bigger means more often together." : "The bigger the dot, the more often the two came together.";
   if (K === "link")
     return brief
       ? "Bigger means a closer link; an open ring means opposite ways."
@@ -1292,7 +1551,9 @@ function own(g: Graph): string {
     nm = (s: string) => short(s);
   if (K === "link") {
     const c = top((x) => Math.abs(x.v));
-    return `${nm(q.R[c.i]!)} and ${low(nm(q.C[c.j]!))} were linked most closely, at ${shown(g, c.v)}`;
+    return set(g, "both", false)
+      ? `${nm(q.R[c.i]!)} and ${low(nm(q.C[c.j]!))} came together most often, ${shown(g, c.v)} times`
+      : `${nm(q.R[c.i]!)} and ${low(nm(q.C[c.j]!))} were linked most closely, at ${shown(g, c.v)}`;
   }
   if (K === "value") {
     const c = top((x) => x.v);
@@ -1320,6 +1581,8 @@ function own(g: Graph): string {
   const c = top((x) => x.v);
   return `${nm(q.R[c.i]!)} with ${nm(q.C[c.j]!)} was the commonest pairing, ${number(c.v, 0)} of ${number(total(q.at.flat()), 0)}`;
 }
+const MIXED =
+  /\b(?:heard|saw|shown|played|given|read|told)\b.{1,40}\b(?:answered|replied|wrote|chose|clicked|typed|picked|ticked)\b|\b(?:mistook|mistak\w+|confus\w+|mix(?:ed|es|ing)? up|taken for|took|called|misread\w*|heard as|sorted as|read as|labell?ed|classed|misclassif\w+)\b/i;
 const long1 = (F: Focus): boolean => F.runs[0]!.from === F.runs[0]!.to;
 function means(g: Graph, title: string): Fault[] {
   const q = gridOf(g),
@@ -1332,6 +1595,22 @@ function means(g: Graph, title: string): Fault[] {
   if (!g.val(part(g)).some((v) => v)) return [{ rule: "M7", what: "every cell is empty" }];
   if (!F.runs.length && !F.row.length && !F.col.length && !F.right && !same(g))
     return [{ rule: "M5", what: "the title names no row, column or cell of the grid" }];
+  // "Most often mistook a wren for a robin" speaks of the mistakes alone: no other pair was mixed up more, and the ones it got right aren't in it.
+  if (
+    dots(g) &&
+    same(g) &&
+    F.runs.length === 1 &&
+    long1(F) &&
+    F.runs[0]!.i !== F.runs[0]!.from &&
+    MIXED.test(t) &&
+    !/\b(?:was|were|is|are|got) (?:most(?:ly| often)?|mainly|usually) /i.test(t) &&
+    /\b(?:most(?:ly| often)?|mainly|usually|commonest|biggest|worst)\b/i.test(t)
+  ) {
+    const r = F.runs[0]!,
+      mine = q.at[r.i]![r.from] ?? 0,
+      worse = q.R.some((_, i) => q.C.some((_c, j) => i !== j && (q.at[i]![j] ?? 0) > mine));
+    return worse ? [{ rule: "M11", what: "the title names the commonest mistake, and another was made more often" }] : [];
+  }
   // "Mostly taken for", "most often by car": the cell holds more than any other of its row.
   if (
     dots(g) &&
@@ -1372,7 +1651,8 @@ function means(g: Graph, title: string): Fault[] {
         long = r.to - r.from + 1,
         sum = (i: number, j: number) => total(q.at[i]!.slice(j, j + long)),
         mine = sum(r.i, r.from);
-      if (q.R.some((_, i) => q.C.some((_, j) => j + long <= q.C.length && (i !== r.i || Math.abs(j - r.from) >= long) && sum(i, j) > mine))) return say1;
+      if (q.R.some((_, i) => q.C.some((_, j) => j + long <= q.C.length && (i !== r.i || Math.abs(j - r.from) >= long) && sum(i, j) > mine)))
+        return say1;
     }
     if (
       clock(g) &&
@@ -1397,6 +1677,13 @@ function means(g: Graph, title: string): Fault[] {
         return say1;
     }
   }
+  if (set(g, "both", false)) {
+    const r = F.runs[0],
+      vs = q.at.flat().filter((v): v is number => v !== null);
+    return r && F.runs.length === 1 && (top || /\bmore\b[^.]*\bthan any\b/i.test(t)) && (q.at[r.i]![r.from] ?? 0) < Math.max(...vs)
+      ? [{ rule: "M11", what: "the title says the most, and another pair came together more often" }]
+      : [];
+  }
   if (K === "link" && F.runs.length === 1) {
     const v = q.at[F.runs[0]!.i]![F.runs[0]!.from] ?? 0,
       down = /\b(?:more|higher)\b[^.]*\b(?:less|lower|fewer|worse)\b|\b(?:less|lower|fewer)\b[^.]*\b(?:more|higher|better)\b/i.test(t),
@@ -1410,6 +1697,7 @@ export const grid: Form = {
   id: "grid",
   offers,
   fromFile,
+  fromCopied: (p, paper) => (p.kind === "whole" ? null : finished(grid, p, paper, { across: 3, title: true })),
   facts,
   count,
   speak,

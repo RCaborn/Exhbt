@@ -81,6 +81,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
       over: Number(root.getAttribute("data-brief")) || 0,
       sums: !root.hasAttribute("data-bare"),
       noteless: root.hasAttribute("data-noteless"),
+      thrift: Number(root.getAttribute("data-thrift")) || 0,
       window: win,
       head: win && laid?.width === width ? laid.scene.head : undefined,
     });
@@ -191,7 +192,8 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     // The first of these that hides none of the graph's own words, or the one that hides least.
     const hides = (p: { X: number; Y: number }) =>
         named().reduce(
-          (a, q) => a + Math.max(0, Math.min(p.X + w, q.x + q.w) - Math.max(p.X, q.x)) * Math.max(0, Math.min(p.Y + t, q.y + q.h) - Math.max(p.Y, q.y)),
+          (a, q) =>
+            a + Math.max(0, Math.min(p.X + w, q.x + q.w) - Math.max(p.X, q.x)) * Math.max(0, Math.min(p.Y + t, q.y + q.h) - Math.max(p.Y, q.y)),
           0,
         ),
       { X, Y, side, up } = spots.map((p) => ({ ...p, hidden: hides(p) })).reduce((a, b) => (b.hidden < a.hidden ? b : a));

@@ -56,12 +56,13 @@ test("tables of a few rows, wide tables and surveys: what each draws, and which 
     });
   };
 
-  /* With no model: the form, the label over it, and what is picked out. No case may print a claim that code wrote. */
+  /* With no model: the form, the label over it, and what is picked out. Since round eleven code says what its own marks show, with their numbers, wherever they bear it out, and only then does it leave the student alone (test/finding.mts); SAYS holds those. */
+  const SAYS = new Set(["s4", "k3", "k4"]);
   const BARE: Record<string, [string, string | undefined, string, string]> = {
     s1: ["marks", "names", "Noise for each room", "68 dB"],
     s2: ["marks", "names", "Loaf volume for each flour", "1,920 ml"],
     s3: ["marks", "pair", "Wait before and after for each clinic", "6"],
-    s4: ["time", "run", "Sightings by year", "15"],
+    s4: ["time", "run", "Sightings rose from 4 in 2015 to 19 in 2022", "15"],
     // Round four: a label says what is drawn as a person would say it, so "against" and the colon went from five of these.
     s5: ["time", "run", "pH by day", "4.4"],
     s6: ["cloud", "points", "Stretch and load", "40.0 mm"],
@@ -77,8 +78,8 @@ test("tables of a few rows, wide tables and surveys: what each draws, and which 
     g1: ["nothing", undefined, "Tomatoes per plant by feed", "−1.1"],
     k1: ["cloud", undefined, "Air temperature and height above sea for each stop", "−0.63 °C"],
     k2: ["marks", undefined, "Hum after minus before for each desk", "−2.0 dB"],
-    k3: ["marks", undefined, "Load by mix at 14 days", "32.4 kN"],
-    k4: ["marks", undefined, "Hedging words per 10,000 words by year group", "40.8"],
+    k3: ["marks", undefined, "Load rose from 25.3 kN at 7 days to 40.2 kN at 56 days", "32.4 kN"],
+    k4: ["marks", undefined, "Hedging words per 10,000 words averaged 40.8 for first year and 27.8 for third year", "40.8"],
   };
   for (const [c, [form, small, title, mark]] of Object.entries(BARE)) {
     const o = choose(ms.get(c)!),
@@ -86,7 +87,12 @@ test("tables of a few rows, wide tables and surveys: what each draws, and which 
       f = r?.facts.find((q) => q.id === r.mark);
     is(
       `${c} no model: ${title}, ${mark}`,
-      r?.form === form && r.small === small && say(o) === title && f?.text === mark && o.origin === "code" && o.questions.includes(TITLE_ASK),
+      r?.form === form &&
+        r.small === small &&
+        say(o) === title &&
+        f?.text === mark &&
+        o.origin === "code" &&
+        o.questions.includes(TITLE_ASK) !== SAYS.has(c),
       `${show(o)} mark ${f?.text}`,
     );
     is(
@@ -106,7 +112,7 @@ test("tables of a few rows, wide tables and surveys: what each draws, and which 
     is(`k1 ${w} the gradient says what it is for each of`, seen("k1", w).includes("−0.63 °C for each 100 m"), seen("k1", w));
     is(
       `k3 ${w} the quiet line says which rows, and the line is named as the write-up names it`,
-      /18 beams at 14 days/.test(seen("k3", w)) && /Design\s+asks for 28/.test(seen("k3", w)),
+      /18 beams (?:at 14 days|for Fifth ash)/.test(seen("k3", w)) && /14 days/.test(seen("k3", w)) && /Design\s+asks for 28/.test(seen("k3", w)),
       seen("k3", w),
     );
     is(`k4 ${w} no name is cut at the comma in 10,000`, !/per 10 /.test(seen("k4", w)), seen("k4", w));
@@ -124,12 +130,13 @@ test("tables of a few rows, wide tables and surveys: what each draws, and which 
       form: "marks",
       y: ["Load (kN)"],
       by: "Mix",
-      mark: "mean Load, Fifth ash, Age 14 above 28",
-      title: "The fifth ash mix cleared the design's load by [mean Load, Fifth ash, Age 14 above 28]",
+      mark: "mean Load, Fifth ash, 14 days above 28",
+      title: "The fifth ash mix cleared the design's load by [mean Load, Fifth ash, 14 days above 28]",
     });
     is(
       "k3 a distance past a line can be marked and said",
-      say(o) === "The fifth ash mix cleared the design's load by 4.4 kN" && o.graph!.recipe.facts.find((f) => f.id === o.graph!.recipe.mark)?.kind === "past",
+      say(o) === "The fifth ash mix cleared the design's load by 4.4 kN" &&
+        o.graph!.recipe.facts.find((f) => f.id === o.graph!.recipe.mark)?.kind === "past",
       show(o),
     );
   }
@@ -335,7 +342,10 @@ test("tables of a few rows, wide tables and surveys: what each draws, and which 
     ],
     [
       "v2",
-      { view: "V1", title: "[share: Joined a club Yes, Halls] in halls joined a club, and [share: Joined a club Yes, Over an hour] over an hour away" },
+      {
+        view: "V1",
+        title: "[share: Joined a club Yes, Halls] in halls joined a club, and [share: Joined a club Yes, Over an hour] over an hour away",
+      },
       "70% in halls joined a club, and 17% over an hour away",
     ],
     [
@@ -364,7 +374,11 @@ test("tables of a few rows, wide tables and surveys: what each draws, and which 
   for (const [c, q, want] of RIGHT) {
     const o = ask(c, q),
       bare = BARE[c]!;
-    is(`${c} right: ${want}`, o.origin !== "code" && say(o) === want && o.graph?.recipe.form === bare[0] && o.graph.recipe.small === bare[1], show(o));
+    is(
+      `${c} right: ${want}`,
+      o.origin !== "code" && say(o) === want && o.graph?.recipe.form === bare[0] && o.graph.recipe.small === bare[1],
+      show(o),
+    );
   }
 
   /* Wrong answers. None of these titles may be printed. */
@@ -372,7 +386,13 @@ test("tables of a few rows, wide tables and surveys: what each draws, and which 
     ["s1", { form: "marks", y: ["Noise dB"], by: "Room", mark: "Noise, Atrium", title: "The atrium was the loudest room, at [Noise, Atrium]" }],
     [
       "s1",
-      { form: "marks", y: ["Noise dB"], by: "Room", mark: "Noise, Cafe corner", title: "The main hall measured [Noise, Cafe corner], far over the limit" },
+      {
+        form: "marks",
+        y: ["Noise dB"],
+        by: "Room",
+        mark: "Noise, Cafe corner",
+        title: "The main hall measured [Noise, Cafe corner], far over the limit",
+      },
     ],
     ["s2", { form: "marks", y: ["Loaf volume (ml)"], by: "Flour", mark: "Loaf volume, Rye", title: "Rye made the biggest loaf, [Loaf volume, Rye]" }],
     [
@@ -397,7 +417,13 @@ test("tables of a few rows, wide tables and surveys: what each draws, and which 
     ],
     [
       "s6",
-      { form: "cloud", x: "Load (N)", y: ["Stretch (mm)"], mark: "Stretch for each N", title: "The spring stretched [Stretch for each N] for each 10 newtons" },
+      {
+        form: "cloud",
+        x: "Load (N)",
+        y: ["Stretch (mm)"],
+        mark: "Stretch for each N",
+        title: "The spring stretched [Stretch for each N] for each 10 newtons",
+      },
     ],
     [
       "s7",
@@ -526,7 +552,14 @@ test("tables of a few rows, wide tables and surveys: what each draws, and which 
         if (t < 2) yes++;
       }
       rows.push(
-        [i + 1, age[a], ["North", "South", "East", "West"][Math.floor(d() * 4)], q[t], Math.round(20 + a * 9 + d() * 60), 1 + Math.floor(d() * 9)].join(","),
+        [
+          i + 1,
+          age[a],
+          ["North", "South", "East", "West"][Math.floor(d() * 4)],
+          q[t],
+          Math.round(20 + a * 9 + d() * 60),
+          1 + Math.floor(d() * 9),
+        ].join(","),
       );
     }
     const share = `${Math.round((100 * yes) / all)}%`,
@@ -556,6 +589,11 @@ test("tables of a few rows, wide tables and surveys: what each draws, and which 
   }
 
   /* The prompt. */
-  is("PICK_RULES is at most 648 words", PICK_RULES.split(/\s+/).filter(Boolean).length <= 648, String(PICK_RULES.split(/\s+/).filter(Boolean).length));
-  for (const [c, m] of ms) is(`${c} the card is under its cap`, promptOf(m, "").user.length < PLOT_LIMITS.cardChars + 200, String(promptOf(m, "").user.length));
+  is(
+    "PICK_RULES is at most 648 words",
+    PICK_RULES.split(/\s+/).filter(Boolean).length <= 648,
+    String(PICK_RULES.split(/\s+/).filter(Boolean).length),
+  );
+  for (const [c, m] of ms)
+    is(`${c} the card is under its cap`, promptOf(m, "").user.length < PLOT_LIMITS.cardChars + 200, String(promptOf(m, "").user.length));
 });

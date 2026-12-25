@@ -1,11 +1,12 @@
 import { test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { choose, readAll, settle, type Settled } from "../lib/graphs";
 import { figure } from "../components/graphs/draw/figure";
 import { fill } from "../components/graphs/draw/text";
 import { RecipeSchema, type Pick } from "../lib/graphs/recipe";
-import { FIXTURES, is } from "./graphs";
-import { join } from "node:path";
+import { is } from "./graphs";
+import { KEPT, TEN } from "./fixtures/graphs/cases/where";
 
 /**
  * Round four, joined: twenty-four made-up projects, each with a title that is true of its rows and one that isn't,
@@ -15,14 +16,15 @@ import { join } from "node:path";
 test("fifty-two made-up projects: what each page counts, what is written large, and which titles stand", async () => {
   test.setTimeout(120_000);
   type Case = { id: string; kind: string; report: string; files: [string, string][]; answer: Partial<Pick>; wrong: string };
-  const CASES = JSON.parse(readFileSync(join(FIXTURES, "cases6.json"), "utf8")) as Case[];
+  const CASES = JSON.parse(readFileSync(join(KEPT, "cases6.json"), "utf8")) as Case[];
   const load = async (files: [string, string][]) => settle(await readAll(files.map(([name, s]) => ({ name, bytes: new TextEncoder().encode(s) }))));
   const E: Pick = { form: "marks", table: "T1", x: "", y: [], by: "", mark: "", also: [], title: "", note: "", line: "", tested: "", names: [] };
   const draw = (m: Settled, q: Partial<Pick>) => {
     const o = choose(m, { ...E, ...q }),
       r = o.graph?.recipe;
     if (r) RecipeSchema.parse(JSON.parse(JSON.stringify(r)));
-    const one = (w: number) => (o.graph ? figure(o.graph, [w], { id: `j${w}` }).html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, "") : "");
+    const one = (w: number) =>
+      o.graph ? figure(o.graph, [w], { id: `j${w}` }).html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, "") : "";
     const wide = one(720),
       narrow = one(340),
       big = (h: string) => [...h.matchAll(/<text class="gx-t gx-f[^>]*>([\s\S]*?)<\/text>/g)].map((z) => z[1]!.replace(/<[^>]+>/g, ""));
@@ -113,7 +115,11 @@ test("fifty-two made-up projects: what each page counts, what is written large, 
   }
   {
     const q = await see("bikes");
-    is("the hidden table calls Y and N what the picture calls them", /Rain: yes 70/.test(q.page.slice(q.page.lastIndexOf("Largest"))), q.page.slice(-260));
+    is(
+      "the hidden table calls Y and N what the picture calls them",
+      /Rain: yes 70/.test(q.page.slice(q.page.lastIndexOf("Largest"))),
+      q.page.slice(-260),
+    );
   }
   {
     const q = await see("parks");
@@ -125,7 +131,10 @@ test("fifty-two made-up projects: what each page counts, what is written large, 
         ["r.md", "# Visits\n\nThe museum was busiest in the third quarter.\n"],
       ]),
       t = (title: string) => draw(m, { form: "time", x: "Quarter", y: ["Visitors"], title }).title === title;
-    is("the third quarter is Q3", t("The museum was busiest in the third quarter") && t("Visitors peaked in Q3") && t("The third quarter was the busiest"));
+    is(
+      "the third quarter is Q3",
+      t("The museum was busiest in the third quarter") && t("Visitors peaked in Q3") && t("The third quarter was the busiest"),
+    );
     is(
       "and the second one isn't",
       !t("The museum was busiest in the second quarter") && !t("Visitors peaked in Q2") && !t("The second quarter was the busiest"),
@@ -136,7 +145,9 @@ test("fifty-two made-up projects: what each page counts, what is written large, 
         [
           "ph.csv",
           "Tank,Day,Start,End\n" +
-            ["A", "B", "C", "D"].flatMap((q, i) => [1, 2, 3].map((d) => `${q},${d},${(6.2 + i * 0.2).toFixed(1)},${(7.2 + i * 0.1).toFixed(1)}`)).join("\n"),
+            ["A", "B", "C", "D"]
+              .flatMap((q, i) => [1, 2, 3].map((d) => `${q},${d},${(6.2 + i * 0.2).toFixed(1)},${(7.2 + i * 0.1).toFixed(1)}`))
+              .join("\n"),
         ],
         ["r.md", "# pH in four tanks\n\nI measured pH at the start and the end.\n"],
       ]),
@@ -185,11 +196,11 @@ test("fifty-two made-up projects: what each page counts, what is written large, 
   }
   {
     const read = async (id: string) => {
-        const h = join(FIXTURES, "ten", id),
+        const h = join(TEN, id),
           { readdirSync } = await import("node:fs");
         return load(readdirSync(h).map((n) => [n, readFileSync(join(h, n), "utf8")]));
       },
-      A = JSON.parse(readFileSync(join(FIXTURES, "ten/answers.json"), "utf8"));
+      A = JSON.parse(readFileSync(join(TEN, "answers.json"), "utf8"));
     const q = draw(await read("before-and-after"), A["before-and-after"]);
     is("the workshop is marked where it ended, over the limit", JSON.stringify(q.big) === '["60 dB"]', q.big.join());
     const s = draw(await read("short-heading"), A["short-heading"]);
@@ -201,7 +212,7 @@ test("fifty-two made-up projects: what each page counts, what is written large, 
   /* ---------- twenty-eight more, written after the first mending ---------- */
   // Unseen, sixteen of these gave 9 true titles kept and 5 false ones through, and the last twelve 7 and 2. They were mended against as well.
   type More = Case & { want?: string };
-  const MORE = ["cases7", "cases8"].flatMap((n) => JSON.parse(readFileSync(join(FIXTURES, `${n}.json`), "utf8")) as More[]);
+  const MORE = ["cases7", "cases8"].flatMap((n) => JSON.parse(readFileSync(join(KEPT, `${n}.json`), "utf8")) as More[]);
   const with2 = async (id: string) => {
     const c = MORE.find((q) => q.id === id)!,
       m = await load([...c.files, ["report.md", c.report]]),
@@ -230,7 +241,8 @@ test("fifty-two made-up projects: what each page counts, what is written large, 
       wrong = draw(m, { ...a, title: c.wrong });
     is(`${id}: the true title is kept`, right.title === c.answer.title, `${right.title} | ${right.o.misses.map((q) => q.what).join(" / ")}`);
     is(`${id}: the false title is refused`, wrong.title !== c.wrong, wrong.title);
-    if (LARGE[id]) is(`${id}: what is written large`, JSON.stringify(right.big.slice().sort()) === JSON.stringify(LARGE[id]!.slice().sort()), right.big.join());
+    if (LARGE[id])
+      is(`${id}: what is written large`, JSON.stringify(right.big.slice().sort()) === JSON.stringify(LARGE[id]!.slice().sort()), right.big.join());
   }
   /** One project, titles that are true of it and titles that aren't. */
   const TRUE: Record<string, [string[], string[]]> = {
@@ -243,7 +255,10 @@ test("fifty-two made-up projects: what each page counts, what is written large, 
       ["The tenors lost more than half their singers", "Every part lost singers"],
       ["The choir lost a third of its altos", "Under half of the tenors left", "The sopranos lost the most singers"],
     ],
-    potholes: [["Mill Road had the most potholes reported"], ["Canal Street had the most potholes reported", "Park Lane had the most potholes mended"]],
+    potholes: [
+      ["Mill Road had the most potholes reported"],
+      ["Canal Street had the most potholes reported", "Park Lane had the most potholes mended"],
+    ],
     lights: [
       ["Elm Way more than halved its energy use", "Energy use fell on every street"],
       ["Oak Rise more than halved its energy use", "Every street more than halved its energy use", "Energy use rose on every street"],

@@ -3,6 +3,8 @@ import { attr, elements, openZip, Refused, TooBig, xmlText, type Zip } from "./z
 import type { Held } from "./files/bytes";
 import type { Book, Sheet } from "./files/sheets";
 import { squash } from "./num";
+import { drawnIn } from "./pdf-drawn";
+import { raised } from "./raised";
 import { textTables } from "./text-tables";
 import { opening, OPENING } from "./preamble";
 import { dayShown, formatOf, numberShown } from "./shown";
@@ -83,6 +85,7 @@ export type ReadFile = {
   problems: string[];
   /** The file's cells untouched. */ grids?: Grid[];
   /** A notebook's own notes, without what its code printed. */ wrote?: string;
+  /** The words without the tables that were read cell by cell, where tables in the text are still to be looked for. */ rest?: string;
 };
 export type InFile = { name: string; bytes: Uint8Array };
 
@@ -92,7 +95,8 @@ export async function readFile(f: InFile): Promise<ReadFile> {
   const out: ReadFile = { name: f.name, tables: [], text: "", prose: "", problems: [], grids: [] };
   try {
     const e = ext(f.name);
-    if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "xlsm" && e !== "docx" && e !== "pdf" && e !== "pptx") throw new TooBig(f.name);
+    if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "xlsm" && e !== "docx" && e !== "pdf" && e !== "pptx")
+      throw new TooBig(f.name);
     if (e === "csv" || e === "tsv") out.tables.push(...readCsv(decode(f.bytes), f.name, out.grids));
     else if (e === "xlsx" || e === "xlsm") await readOffice(f, out, await readSheets(f, out));
     else if (e === "pptx") await readOffice(f, out, await openZip(f.bytes));
@@ -121,14 +125,19 @@ export async function readFile(f: InFile): Promise<ReadFile> {
   if (!out.tables.length && !out.problems.length && !out.text.trim() && /\.(?:z?sav|dta|rds|rda|rdata|mat|ods|xls|pptx|json|geojson)$/i.test(f.name))
     out.problems.push(`We found no table in ${f.name}.`);
   if (out.text) {
-    const t = textTables(out.text, f.name);
+    const t = textTables(out.rest ?? out.text, f.name);
+    // A PDF's tables were looked for by where their words stand. Rows of numbers with no headings, seen only in its lines, are a graph's own lettering or a layout.
+    if (/\.pdf$/i.test(f.name)) t.tables = t.tables.filter((q) => q.head.some((h) => h && !/^Column \d+$/.test(h)));
     out.tables.push(...t.tables);
     out.prose = t.prose;
     for (const q of t.tables)
       out.grids!.push({
         name: `${f.name}, ${q.from.part}`,
         from: q.from,
-        cells: [/* a heading the reader made up isn't the person's */ q.head.map((h) => (/^Column \d+$/.test(h) ? "" : h)), ...q.rows.slice(0, GRID_ROWS - 1)],
+        cells: [
+          /* a heading the reader made up isn't the person's */ q.head.map((h) => (/^Column \d+$/.test(h) ? "" : h)),
+          ...q.rows.slice(0, GRID_ROWS - 1),
+        ],
         at: Array.from({ length: Math.min(GRID_ROWS, q.rows.length + 1) }, (_, k) => k + 1),
         n: q.rows.length + 1,
         inText: true,
@@ -289,19 +298,33 @@ export function headed(
     filled(next!) === width &&
     ((r.length > 1 && !r[0]!.trim() && r.slice(1, width).every((c) => c.trim())) ||
       (width > 2 && r.length === width - 1 && next!.length === width && next!.slice(1).every((c) => /\d/.test(c)) && !/\bname\b/i.test(r[0]!)));
-  const o1 = opening(grid, o.at, o.join ?? ", "),
-    over = o1?.notes.length ? { over: o1.notes.slice(0, OPENING) } : {};
+  const o1 = opening(grid, o.at, o.join ?? ", ");
+  // "25 °C" and "35 °C", each over two columns of the headings under it, are headings and no note over the table. In a sheet such a row is as often a note.
+  if (
+    from.kind === "doc-table" &&
+    o1 &&
+    o1.h > 0 &&
+    filled(grid[o1.h - 1]!) > 1 &&
+    grid[o1.h]!.some((_, i) => o.merged?.(o1.h - 1, i) !== undefined)
+  ) {
+    o1.h--;
+    o1.notes.pop();
+  }
+  const over = o1?.notes.length ? { over: o1.notes.slice(0, OPENING) } : {};
   if (o1) {
     h = o1.h;
     if (o1.head) grid = grid.map((r, i) => (i === h ? o1.head! : r));
-  } else while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1 && !short(grid[h]!, grid[h + 1])) h++;
+  } else
+    while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1 && !short(grid[h]!, grid[h + 1])) h++;
   if (grid[h]!.length === width - 1 && short(grid[h]!, grid[h + 1])) grid = grid.map((r, i) => (i === h ? ["", ...r] : r));
   const numeric = (r: string[]) => r.filter((c) => /^[~£$€]?\s*[-+−]?[\d.,]+\s*%?$/.test(c.trim())).length;
   // A file with no headings at all: the first row is already numbers like the rest.
   const first = grid[h]!,
     second = grid[h + 1];
   const yearsAcross = first.slice(1).every((c) => !c.trim() || /^(19|20)\d{2}$/.test(c.trim()));
-  const bare = second && numeric(first) >= Math.max(1, filled(first) * 0.5) && !yearsAcross && numeric(second) >= numeric(first) * 0.8;
+  /** "25%", "50%" and "75%" over a table are the quarters of what stands under them, and no readings. */
+  const quarters = ["25%", "50%", "75%"].every((q) => first.some((c) => c.replace(/\s/g, "") === q)) && !numeric(first.slice(0, 1));
+  const bare = second && !quarters && numeric(first) >= Math.max(1, filled(first) * 0.5) && !yearsAcross && numeric(second) >= numeric(first) * 0.8;
   if (bare)
     return [
       {
@@ -317,7 +340,9 @@ export function headed(
   let body = h + 1;
   // A second heading row: only where the first one has merged cells over it.
   function spread(r: string[], at: number) {
-    return r.map((c, i) => (c.trim() ? c : (o.merged?.(at, i) ?? "")));
+    return Array.from({ length: o.merged ? Math.max(r.length, grid[at + 1]?.length ?? 0) : r.length }, (_, i) =>
+      r[i]?.trim() ? r[i]! : (o.merged?.(at, i) ?? ""),
+    );
   }
   if (o.merged && first.some((_, i) => o.merged!(h, i) !== undefined) && grid[h + 1] && numeric(grid[h + 1]!) === 0) {
     cells.push(grid[h + 1]!);
@@ -582,7 +607,9 @@ function cellText(c: { attrs: string; body: string }, shared: string[], isDate: 
       .toISOString()
       .replace("T00:00:00.000Z", "")
       .replace(/\.(\d+)Z$/, (_, f: string) =>
-        /* 7:20.4 on a rowing machine keeps its tenth. The moment a form was sent doesn't need one. */ n < 1 && Number(f) ? `.${f.replace(/0+$/, "")}` : "",
+        /* 7:20.4 on a rowing machine keeps its tenth. The moment a form was sent doesn't need one. */ n < 1 && Number(f)
+          ? `.${f.replace(/0+$/, "")}`
+          : "",
       );
   // 0.30000000000000004 is how Excel saves 0.3
   return String(Number(n.toPrecision(12)));
@@ -604,7 +631,9 @@ const joined = (v: unknown): string => (Array.isArray(v) ? v.map((x) => String(x
 
 /** A notebook's words and what its cells printed, in order. Code is left out: it is neither data nor a finding. */
 function readNotebook(json: string, file: string, out: ReadFile) {
-  const nb = JSON.parse(json) as { cells?: { cell_type?: string; source?: unknown; outputs?: { text?: unknown; data?: Record<string, unknown> }[] }[] };
+  const nb = JSON.parse(json) as {
+    cells?: { cell_type?: string; source?: unknown; outputs?: { text?: unknown; data?: Record<string, unknown> }[] }[];
+  };
   const words: string[] = [],
     notes: string[] = [],
     printed: string[] = [];
@@ -780,6 +809,19 @@ function jsonGrids(v: unknown, file: string, out: Grid[]) {
 }
 
 /** The tables of a page with every cell in its own column, however the heading's cells were joined. */
+/** What a cell says: "cm³" and not "cm 3", and a word made bold half way through still one word. */
+const wordsIn = (html: string): string =>
+  squash(
+    xmlText(
+      html
+        .replace(/<\/?(?:sub|strong|em|b|i|u|s|span|a)\b[^>]{0,2000}>/g, "")
+        .replace(/<sup\b[^>]{0,2000}>([^<]{1,12})<\/sup>/g, (_, high: string, at: number, all: string) =>
+          at ? (raised(all.slice(Math.max(0, at - 12), at), xmlText(high)) ?? "") : high,
+        )
+        .replace(/<[^>]{0,2000}>/g, " "),
+    ),
+  );
+
 function htmlGrids(html: string): { cells: string[][]; merged: Merge[] }[] {
   const out: { cells: string[][]; merged: Merge[] }[] = [];
   for (const t of elements(html, "table")) {
@@ -795,7 +837,7 @@ function htmlGrids(html: string): { cells: string[][]; merged: Merge[] }[] {
         while (taken.has(`${r}|${c}`)) c++;
         const w = Math.min(60, Math.max(1, Number(attr(m[1]!, "colspan")) || 1)),
           h = Math.min(60, Math.max(1, Number(attr(m[1]!, "rowspan")) || 1));
-        line[c] = squash(xmlText(m[2]!.replace(/<[^>]{0,2000}>/g, " ")));
+        line[c] = wordsIn(m[2]!);
         if (w > 1 || h > 1) {
           merged.push({ r0: r, c0: c, r1: r + h - 1, c1: c + w - 1 });
           for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) taken.add(`${r + i}|${c + j}`);
@@ -813,8 +855,7 @@ export function htmlTables(html: string): string[][][] {
   const out: string[][][] = [];
   for (const t of elements(html, "table")) {
     const grid: string[][] = [];
-    for (const r of elements(t.body, "tr"))
-      grid.push([...r.body.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => squash(xmlText(m[1]!.replace(/<[^>]{0,2000}>/g, " ")))));
+    for (const r of elements(t.body, "tr")) grid.push([...r.body.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => wordsIn(m[1]!)));
     if (grid.length > 1) out.push(grid);
   }
   return out.slice(0, 20);
@@ -828,11 +869,36 @@ async function readDocx(f: InFile, out: ReadFile) {
   const input = { arrayBuffer: buf, ...(typeof Buffer === "undefined" ? {} : { buffer: Buffer.from(buf) }) } as { arrayBuffer: ArrayBuffer };
   out.text = (await mammoth.extractRawText(input)).value;
   const html = (await mammoth.convertToHtml(input)).value;
-  htmlTables(html).forEach((t, i) => out.tables.push(...headed(t, { kind: "doc-table", file: f.name, part: `table ${i + 1}` })));
-  htmlGrids(html).forEach((t, i) =>
+  const grids = htmlGrids(html),
+    whole = htmlTables(html),
+    // Loaded with the first Word file or PDF that is read, and not with a page that only draws.
+    { outOfText, numberOf } = await import("./pdf-tables"),
+    { rest, captions } = outOfText(
+      out.text,
+      [...elements(html, "table")]
+        .map((t) => [...elements(t.body, "tr")])
+        .filter((t) => t.length > 1)
+        .slice(0, 20)
+        .map((t) => xmlText(t.map((r) => r.body.replace(/<[^>]{0,2000}>/g, "")).join(""))),
+    ),
+    nos = captions.map(numberOf),
+    parts = nos.map((n, i) => (n && nos.indexOf(n) === i ? n : nos.includes(`table ${i + 1}`) ? `table ${i + 1} in the file` : `table ${i + 1}`));
+  out.rest = rest;
+  grids.forEach((t, i) => {
+    const over = (r: number, c: number) => t.merged.find((m) => m.c1 > m.c0 && r === m.r0 && c >= m.c0 && c <= m.c1),
+      merged = (r: number, c: number) => (over(r, c) ? t.cells[r]![over(r, c)!.c0] : undefined);
+    for (const h of headed(
+      t.merged.length ? t.cells : whole[i]!,
+      { kind: "doc-table", file: f.name, part: parts[i] },
+      t.merged.length ? { merged } : {},
+    ))
+      out.tables.push({ ...h, ...(captions[i] ? { caption: captions[i] } : {}) });
+  });
+  grids.forEach((t, i) =>
     out.grids!.push({
-      name: `${f.name}, table ${i + 1}`,
-      from: { kind: "doc-table", file: f.name, part: `table ${i + 1}` },
+      name: `${f.name}, ${parts[i]}`,
+      from: { kind: "doc-table", file: f.name, part: parts[i] },
+      ...(captions[i] ? { caption: captions[i] } : {}),
       cells: t.cells,
       at: t.cells.map((_, k) => k + 1),
       n: t.cells.length,
@@ -844,11 +910,20 @@ async function readDocx(f: InFile, out: ReadFile) {
 
 /* ---------------- PDF ---------------- */
 
-/** Text with unpdf. */
+/** Text and tables with unpdf, by where the words stand (pdf-tables.ts), and the points of each vector graph with the reader in pdf-drawn.ts. */
 async function readPdf(f: InFile, out: ReadFile) {
-  const { extractText, getDocumentProxy } = await import("unpdf");
-  const pdf = await getDocumentProxy(f.bytes.slice());
-  const pages = (await extractText(pdf, { mergePages: false })).text;
-  out.text = pages.join("\n\n");
-  if (out.text.replace(/\s/g, "").length < 40) out.problems.push(`${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`);
+  const { getDocumentProxy, getResolvedPDFJS } = await import("unpdf");
+  const pdf = await getDocumentProxy(f.bytes.slice()),
+    { OPS } = await getResolvedPDFJS(),
+    { readPages } = await import("./pdf-tables"),
+    got = await readPages(pdf, OPS, f.name);
+  out.text = got.text;
+  out.rest = got.rest;
+  for (const t of got.tables) {
+    out.tables.push(t.raw);
+    out.grids!.push(t.grid);
+  }
+  if (out.text.replace(/\s/g, "").length < 40)
+    out.problems.push(`${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`);
+  await drawnIn(pdf, f.name, out);
 }

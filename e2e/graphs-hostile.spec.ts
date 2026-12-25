@@ -49,11 +49,18 @@ test("files that are empty of numbers, too big or trying something", async () =>
   r = await run(file("names.csv", "Name,Town,Notes\nAda,Hull,likes tea\nBen,Leeds,\nCat,York,late\nDev,Bath,left early\n"));
   is("a list of names makes no graph", r.out.graph === null || !r.out.graph.data, brief(r.out));
   r = await run(
-    file("ids.csv", "id,phone\n1,07700900001\n2,07700900002\n3,07700900003\n4,07700900004\n5,07700900005\n6,07700900006\n7,07700900007\n8,07700900008\n"),
+    file(
+      "ids.csv",
+      "id,phone\n1,07700900001\n2,07700900002\n3,07700900003\n4,07700900004\n5,07700900005\n6,07700900006\n7,07700900007\n8,07700900008\n",
+    ),
   );
   is("ids and phone numbers aren't measured", r.out.graph === null || r.out.unsure === true, brief(r.out));
   r = await run(file("report.md", "We asked people about the kiosk. Before the change 9 of 20 finished the task. After it 16 of 20 did.\n"));
-  is("two counts in a sentence make the simple version", r.out.graph?.recipe.form === "few" && r.out.questions.length > 0 && sound(r.out), brief(r.out));
+  is(
+    "two counts in a sentence make the simple version",
+    r.out.graph?.recipe.form === "few" && r.out.questions.length > 0 && sound(r.out),
+    brief(r.out),
+  );
   r = await run({ name: "broken.xlsx", bytes: enc.encode("PK\u0003\u0004 not a zip") });
   is("a broken workbook is said to be", r.out.graph === null && r.m.problems.length > 0, JSON.stringify(r.m.problems));
   r = await run({ name: "noise.pdf", bytes: enc.encode("%PDF-1.4 nothing here") });
@@ -96,6 +103,7 @@ test("files that are empty of numbers, too big or trying something", async () =>
     r.out.graph === null && r.m.problems.some((p) => /big|large|MB|CSV/i.test(typeof p === "string" ? p : JSON.stringify(p))) && r.ms < 5000,
     `${r.ms} ms ${JSON.stringify(r.m.problems)}`,
   );
+
   const lines = ["trial,machine,seconds"];
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

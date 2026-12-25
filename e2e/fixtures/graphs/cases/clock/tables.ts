@@ -66,7 +66,12 @@ export const TABLES: Record<string, Case> = {
     title: "Two thirds of the wind came from between south and west",
     rowIs: "hour",
     rowsAre: "hours",
-    rows: [["Station: Ness Point, 10 m mast"], ["Hours in UTC. Speeds are hourly means"], ["DateTime", "WindDir (deg)", "WindSpeed (knots)"], ...wind],
+    rows: [
+      ["Station: Ness Point, 10 m mast"],
+      ["Hours in UTC. Speeds are hourly means"],
+      ["DateTime", "WindDir (deg)", "WindSpeed (knots)"],
+      ...wind,
+    ],
     report:
       "# Where should the turbine go?\n\nI took the hourly wind for January from the mast. Most of the wind came from the south-west, and the strongest winds nearly always did. Calm hours are given with no direction.",
   },
@@ -172,7 +177,8 @@ export const TABLES: Record<string, Case> = {
       ["W", 5],
       ["NW", 13],
     ],
-    report: "# Where does snow last?\n\nI counted 99 snow patches in May and noted which way the slope faced. The slopes facing north-east had the most.",
+    report:
+      "# Where does snow last?\n\nI counted 99 snow patches in May and noted which way the slope faced. The slopes facing north-east had the most.",
   },
   months: {
     title: "Most drownings happened from May to August",
@@ -241,7 +247,10 @@ export const NOT: Record<string, { rows: (string | number)[][]; report?: string 
     report: "# Turning letters\n\nPeople took longer to read letters turned further from north, whichever direction.",
   },
   sales: {
-    rows: [["Month", "Sales"], ...["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, k) => [m, 120 + 9 * k])],
+    rows: [
+      ["Month", "Sales"],
+      ...["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, k) => [m, 120 + 9 * k]),
+    ],
     report: "# A year of sales\n\nSales rose from 120 in January to 219 in December.",
   },
   warmth: {
@@ -349,7 +358,8 @@ export const NOT: Record<string, { rows: (string | number)[][]; report?: string 
         Array.from({ length: 10 }, (_, i) => ["ABCDEFG"[k]!, d, i + 1, (i * 3 + k) % 4 ? "yes" : "no"]),
       ),
     ],
-    report: "# Which hives fill first?\n\nI had seven hives, facing south, west and other directions. Most full frames were in the south-facing ones.",
+    report:
+      "# Which hives fill first?\n\nI had seven hives, facing south, west and other directions. Most full frames were in the south-facing ones.",
   },
   pebbles: {
     rows: [
@@ -358,5 +368,8 @@ export const NOT: Record<string, { rows: (string | number)[][]; report?: string 
     ],
     report: "# Pebbles on a spit\n\nPebbles get smaller towards the north. Their long axis points along the beach.",
   },
-  slopes: { rows: [["Site", "Slope angle", "Length"], ...TEN.map((i) => [`S${i}`, 4 + i, 100 + i])], report: "# Slopes\n\nSlopes facing north were steeper." },
+  slopes: {
+    rows: [["Site", "Slope angle", "Length"], ...TEN.map((i) => [`S${i}`, 4 + i, 100 + i])],
+    report: "# Slopes\n\nSlopes facing north were steeper.",
+  },
 };

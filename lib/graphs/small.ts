@@ -84,7 +84,9 @@ export type SmallView = { small: Small; form: "marks" | "time" | "cloud"; x?: st
 export function smallView(t: Table, v: Asked, pairs: { diff: string; a: string; b: string }[] = [], sloped = false): SmallView | null {
   if (t.turned) {
     const { thing, when, value } = t.turned;
-    return t.cols.find((c) => c.name === thing)!.levels!.length <= SMALL.lines ? { small: "run", form: "time", x: when, y: [value], by: thing } : null;
+    return t.cols.find((c) => c.name === thing)!.levels!.length <= SMALL.lines
+      ? { small: "run", form: "time", x: when, y: [value], by: thing }
+      : null;
   }
   if (!isSmall(t) || ["shares", "dated", "calendar", "few"].includes(v.form)) return null;
   const col = (n?: string) => (n ? t.cols.find((c) => c.name === n) : undefined),
@@ -146,9 +148,10 @@ function measured(all: Sentence[], unit: string | undefined, file: string): stri
     base = file.replace(/\.[a-z]+$/i, "").toLowerCase();
   if (unit)
     for (const s of all) {
-      const m = new RegExp(`(?:^|\\s)([a-z][a-z-]{2,})\\s+(?:is |are |was |were )?in\\s+${unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z])`, "i").exec(
-        s.text,
-      );
+      const m = new RegExp(
+        `(?:^|\\s)([a-z][a-z-]{2,})\\s+(?:is |are |was |were )?in\\s+${unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z])`,
+        "i",
+      ).exec(s.text);
       if (m && !no.test(m[1]!)) return m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase();
     }
   if (/^[a-z]{3,14}$/.test(base) && !no.test(base) && all.some((s) => new RegExp(`\\b(?:mean|average|total) ${base}\\b`).test(s.low)))
@@ -172,7 +175,8 @@ export function turned(t: Table, id: string, said: Said[], all: Sentence[] = [])
   // A winter runs November to March: months with no year that turn over once keep the file's order.
   if (set?.every((q) => q.w.kind === "Month" && q.w.at < 12)) {
     const down = set.flatMap((q, k) => (k && q.w.at < set![k - 1]!.w.at ? [k] : []));
-    if (down.length === 1 && set[set.length - 1]!.w.at < set[0]!.w.at) set = set.map((q, k) => (k >= down[0]! ? { ...q, w: { ...q.w, at: q.w.at + 12 } } : q));
+    if (down.length === 1 && set[set.length - 1]!.w.at < set[0]!.w.at)
+      set = set.map((q, k) => (k >= down[0]! ? { ...q, w: { ...q.w, at: q.w.at + 12 } } : q));
   }
   // Two rows are two things as well, as long as they have two names: the group that trained and the one that didn't.
   const two = (c: Col) => t.n === 2 && !!c.raw[0]?.trim() && !!c.raw[1]?.trim() && c.raw[0]!.toLowerCase() !== c.raw[1]!.toLowerCase(),
@@ -232,7 +236,16 @@ export function turned(t: Table, id: string, said: Said[], all: Sentence[] = [])
         ordered: false,
         gaps: 0,
       }
-    : { name: free("Row"), short: "Row", type: "group", dp: 0, raw: rows.map(() => "All"), levels: ["All"], lv: new Int16Array(rows.length), gaps: 0 };
+    : {
+        name: free("Row"),
+        short: "Row",
+        type: "group",
+        dp: 0,
+        raw: rows.map(() => "All"),
+        levels: ["All"],
+        lv: new Int16Array(rows.length),
+        gaps: 0,
+      };
   if (thing) {
     T.name = thing.name;
   }
@@ -279,7 +292,9 @@ export function turned(t: Table, id: string, said: Said[], all: Sentence[] = [])
       : few
         ? col.flatMap((q) => {
             const gone = live.filter((i) => !has(q.c, i));
-            return gone.length ? [`${q.w.said} is missing for ${gone.length === 1 ? `one ${t.rowName}` : `${inWords(gone.length)} ${many(t.rowName)}`}.`] : [];
+            return gone.length
+              ? [`${q.w.said} is missing for ${gone.length === 1 ? `one ${t.rowName}` : `${inWords(gone.length)} ${many(t.rowName)}`}.`]
+              : [];
           })
         : [],
     notes = t.notes.filter((n) => !holes.length || !/ has no number where the file says /.test(n));
@@ -334,7 +349,13 @@ export function alreadyTurned(t: Table): void {
     const rows = kept(t),
       at2 = [...new Set(rows.map((i) => Y.num![i]!))].sort((a, b) => a - b),
       key = new Set(rows.map((i) => `${g!.lv![i]}|${Y.num![i]}`));
-    if (at2.length >= 2 && at2.length <= 13 && key.size === rows.length && rows.length >= g!.levels!.length * 2 && rows.every((i) => has(g!, i) && has(Y, i))) {
+    if (
+      at2.length >= 2 &&
+      at2.length <= 13 &&
+      key.size === rows.length &&
+      rows.length >= g!.levels!.length * 2 &&
+      rows.every((i) => has(g!, i) && has(Y, i))
+    ) {
       const said = at2.map((v) => (Y.type === "date" ? dayText(v, Y.grain ?? "year") : String(v)));
       Object.assign(Y, {
         type: "order",

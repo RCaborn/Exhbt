@@ -30,7 +30,11 @@ const loadA = Array.from({ length: 120 }, (_, i) => Math.round((0.6 + (((i * 791
   };
 const sleep = Array.from({ length: 150 }, (_, i) => {
   const h = 5 + ((i * 7919) % 45) / 10;
-  return [Math.round(h * 10) / 10, Math.round(35 + h * 4.2 + ((i * 131) % 23) - 11), i % 2 ? "First year" : "Second year"] as [number, number, string];
+  return [Math.round(h * 10) / 10, Math.round(35 + h * 4.2 + ((i * 131) % 23) - 11), i % 2 ? "First year" : "Second year"] as [
+    number,
+    number,
+    string,
+  ];
 });
 const hourly = Array.from(
   { length: 240 },
@@ -132,7 +136,11 @@ export default [
     rule: "tail",
     why: "Bus delays, where most are short and a few are very long",
     files: {
-      "README.md": md("# How late is the 47?", "", `I timed 240 buses. ${over} of them came more than 15 minutes late, though most were within five minutes.`),
+      "README.md": md(
+        "# How late is the 47?",
+        "",
+        `I timed 240 buses. ${over} of them came more than 15 minutes late, though most were within five minutes.`,
+      ),
       "delays.csv": csv(
         "bus,delay_min",
         late.map((v, i) => [i + 1, v]),

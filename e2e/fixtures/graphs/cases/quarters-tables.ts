@@ -1,6 +1,14 @@
 /** Named things on two scales as people hand them in: made up, from many subjects, tidy and not. And tables with two columns of numbers that are no such thing. */
 type Row = (string | number)[];
-export type Case = { rows: Row[]; report: string; title: string; strong?: string[]; rowIs?: string; rowsAre?: string; note?: { text: string; on: string } };
+export type Case = {
+  rows: Row[];
+  report: string;
+  title: string;
+  strong?: string[];
+  rowIs?: string;
+  rowsAre?: string;
+  note?: { text: string; on: string };
+};
 const N = <T,>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i));
 
 export const TABLES: Record<string, Case> = {
@@ -61,7 +69,8 @@ export const TABLES: Record<string, Case> = {
       ["Opening hours", 3.6, 3.4],
       ["Labels by the objects", 4.3, 4.0],
     ],
-    report: "# What visitors want from the museum\n\n212 visitors rated ten things for importance and for performance. The lines on my grid are the averages.",
+    report:
+      "# What visitors want from the museum\n\n212 visitors rated ten things for importance and for performance. The lines on my grid are the averages.",
     title: "Signs, toilets and seats matter most and are done badly",
     strong: ["Clear signs", "Clean toilets", "Seats to rest on"],
   },
@@ -182,10 +191,19 @@ export const TABLES: Record<string, Case> = {
           ["Site hut catches fire", 1, 4],
         ] as const
       ).map(
-        ([n, l, i], k): Row => [`B${String(k + 1).padStart(2, "0")}`, n, l, i, Math.max(1, l - 1), i, l * i >= 15 ? "High" : l * i >= 6 ? "Medium" : "Low"],
+        ([n, l, i], k): Row => [
+          `B${String(k + 1).padStart(2, "0")}`,
+          n,
+          l,
+          i,
+          Math.max(1, l - 1),
+          i,
+          l * i >= 15 ? "High" : l * i >= 6 ? "Medium" : "Low",
+        ],
       ),
     ],
-    report: "# Keeping a footbridge on time\n\nThe register holds 20 risks. Each was scored 1 to 5 for likelihood and impact, before and after controls.",
+    report:
+      "# Keeping a footbridge on time\n\nThe register holds 20 risks. Each was scored 1 to 5 for likelihood and impact, before and after controls.",
     title: "Three of the 20 risks are high",
   },
   flood: {
@@ -252,7 +270,8 @@ export const TABLES: Record<string, Case> = {
         ] as const
       ).map((r): Row => [...r]),
     ],
-    report: "# What students rate and what they get\n\n180 students scored twenty aspects of their course. I split the chart at the average of each scale.",
+    report:
+      "# What students rate and what they get\n\n180 students scored twenty aspects of their course. I split the chart at the average of each scale.",
     title: "Fees, late marks and feedback matter and are disappointing",
   },
   tasks: {
@@ -318,7 +337,11 @@ export const WRITTEN = {
 const T = (heads: string[], n: number, f: (i: number) => Row): Row[] => [heads, ...N(n, f)];
 export const NOT: Record<string, Row[]> = {
   "two measures of the same thing": T(["Runner", "Height (cm)", "Weight (kg)"], 9, (i) => [`Runner ${i + 1}`, 160 + i * 3, 55 + ((i * 7) % 20)]),
-  "interest rates and power use": T(["Country", "Interest rate (%)", "Power use (kWh)"], 9, (i) => [`Land ${i + 1}`, 1 + i * 0.4, 3000 + ((i * 700) % 2900)]),
+  "interest rates and power use": T(["Country", "Interest rate (%)", "Power use (kWh)"], 9, (i) => [
+    `Land ${i + 1}`,
+    1 + i * 0.4,
+    3000 + ((i * 700) % 2900),
+  ]),
   "cost and benefit in pounds": T(["Scheme", "Cost (£)", "Benefit (£)"], 8, (i) => [`Scheme ${i + 1}`, 12000 + i * 900, 9000 + ((i * 3100) % 20000)]),
   "a score and a number of people": T(["Course", "Satisfaction (1-5)", "Students"], 8, (i) => [`Course ${i + 1}`, 3 + (i % 3), 20 + i * 11]),
   "importance alone": T(["Feature", "Importance"], 8, (i) => [`Feature ${i + 1}`, 1 + (i % 5)]),

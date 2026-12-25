@@ -22,8 +22,10 @@ const reading = (c: string | undefined) => {
   const s = (c ?? "").trim();
   return !!s && (NUM.test(s) || DAY.test(s));
 };
+/** "% of pupils" is a heading; "% made by" isn't. */
 /** "# made by", "// made by", "% made by", "! made by". A heading of "#" alone is a column of numbers, and "#ID" is a name. */
-const COMMENT = /^\s*(?:#+\s|#+$|#[a-z]+[ :=]|\/\/|%+\s|!+\s|\*{2,}\s)/i;
+const COMMENT =
+  /^\s*(?:#+\s|#+$|#[a-z]+[ :=]|\/\/|%+(?!\s+(?:of|change|increase|decrease|growth|loss|share|yield|cover|error|who|with|that)\b)\s|!+\s|\*{2,}\s)/i;
 
 const SETTING =
   /\b(?:serial|logger|device|instrument|model|version|interval|rate|started?|operator|recorded|exported|created|channel|settings?|firmware|file|site|project)\b/i;
@@ -37,7 +39,7 @@ export function opening(grid: string[][], at?: readonly number[], join = ","): O
         r
           .join(join)
           .replace(/[,;\t|\s]+$/, "")
-          .replace(/^\s*(?:#+|\/\/+|%+|!+|\*{2,})\s*/, ""),
+          .replace(/^\s*(?:#+|\/\/+|%+(?!\s+(?:of|change|increase|decrease|growth|loss|share|yield|cover|error|who|with|that)\b)|!+|\*{2,})\s*/, ""),
       );
   const said = (k: number) => grid.slice(0, k).map(line).filter(Boolean),
     marked = (r: string[]) => COMMENT.test(r[0] ?? "") && !(r[0]!.trim() === "#" && filled(r) > 1);
@@ -54,6 +56,9 @@ export function opening(grid: string[][], at?: readonly number[], join = ","): O
     const r = grid[i]!,
       k = filled(r);
     if (k < Math.max(2, wide - 1) || k > wide + 1 || r.some((c) => isGap(c) && c.trim() && c.trim() !== "-")) return false;
+    // "2 to 3" twice in one row is two scores between steps. Bands along the top, "0-9" and "10-19", are each there once.
+    const spans = r.map((q) => q.trim()).filter((q) => /^\d{1,2}\s*(?:-|\u2013|to|or)\s*\d{1,2}$/i.test(q));
+    if (new Set(spans).size < spans.length) return false;
     const under = grid.slice(i + 1, i + 9).filter((q) => filled(q) * 2 >= wide);
     if (under.length < Math.min(2, grid.length - i - 1) || !under.length) return false;
     // The first row under them is one of the table's: readings, their units, or a row that says it has none.
@@ -63,7 +68,10 @@ export function opening(grid: string[][], at?: readonly number[], join = ","): O
     return (
       !r.some((c) => reading(c) && !YEAR.test(c.trim())) &&
       r.some((c, j) => (j > 0 || wide > 2) && /[a-z]/i.test(c) && !reading(c) && under.filter((q) => reading(q[j])).length >= under.length * 0.6) &&
-      !(units(r) && (i === 0 || (grid[i - 1]!.filter((q) => q.trim()).length >= k - 1 && !grid[i - 1]!.some(reading) && !(at && at[i]! > at[i - 1]! + 1))))
+      !(
+        units(r) &&
+        (i === 0 || (grid[i - 1]!.filter((q) => q.trim()).length >= k - 1 && !grid[i - 1]!.some(reading) && !(at && at[i]! > at[i - 1]! + 1)))
+      )
     );
   };
   // Comment marks say it outright. Only the last such line can be the headings, and then the readings start right under it.
@@ -71,7 +79,9 @@ export function opening(grid: string[][], at?: readonly number[], join = ","): O
   while (c < top && marked(grid[c]!)) c++;
   if (c) {
     const last = grid[c - 1]!,
-      bare = last.map((s, i) => (i ? s : s.replace(/^\s*(?:#+|\/\/+|%+|!+)\s*/, "")));
+      bare = last.map((s, i) =>
+        i ? s : s.replace(/^\s*(?:#+|\/\/+|%+(?!\s+(?:of|change|increase|decrease|growth|loss|share|yield|cover|error|who|with|that)\b)|!+)\s*/, ""),
+      );
     if (filled(bare) === filled(grid[c]) && !heads(c) && grid[c]!.some((q, i) => reading(q) && /[a-z]/i.test(bare[i] ?? "") && !reading(bare[i])))
       return { h: c - 1, notes: said(c - 1), head: bare };
   }

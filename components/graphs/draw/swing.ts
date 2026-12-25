@@ -134,7 +134,10 @@ export function swing(s: Scene, g: Graph): void {
   s.h = Math.max(s.h, end + 2);
   if (note) {
     const t = noteLine(g, note);
-    under(s, on !== undefined && t && !t.toLowerCase().includes(g.label(on).toLowerCase()) ? `${g.label(on)}: ${t.charAt(0).toLowerCase()}${t.slice(1)}` : t);
+    under(
+      s,
+      on !== undefined && t && !t.toLowerCase().includes(g.label(on).toLowerCase()) ? `${g.label(on)}: ${t.charAt(0).toLowerCase()}${t.slice(1)}` : t,
+    );
   }
   s.hits = {
     x: rows.map((i) => at(i)[0]),

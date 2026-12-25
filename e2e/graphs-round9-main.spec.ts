@@ -10,7 +10,8 @@ import "../lib/graphs/read";
 
 /** Round nine, the shared rules: a year inside a block of years, and who answered a set of statements. Every project here is made up for this file. */
 test("what the main review of round nine found, held for good", async () => {
-  const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : JSON.stringify(got));
+  const is = (what: string, good: boolean, got?: unknown) =>
+    check(what, good, got === undefined ? "" : typeof got === "string" ? got : JSON.stringify(got));
   const file = (name: string, text: string) => ({ name, bytes: new TextEncoder().encode(text) }) as any,
     none = { table: "", form: "", x: "", y: [], by: "" };
   const answer = (a: object) => ({
@@ -96,7 +97,11 @@ test("what the main review of round nine found, held for good", async () => {
         }),
       ).every,
       says = g ? formOf("scale")!.count(read(g), false) : "";
-    is(`the line under the title counts people and not ${rowsAre || "rows"}`, /30 visitors/.test(says) && !/30 (?:statement|survey|question)/.test(says), says);
+    is(
+      `the line under the title counts people and not ${rowsAre || "rows"}`,
+      /30 visitors/.test(says) && !/30 (?:statement|survey|question)/.test(says),
+      says,
+    );
   }
   /* ---- a rating in numbers, and the ways a write-up says what they mean ---- */
   const CODES = [

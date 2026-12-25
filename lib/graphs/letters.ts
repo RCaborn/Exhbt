@@ -37,7 +37,8 @@ function run(cells: string[]): string[] | null {
   if (days) return days;
   const months = fits(YEAR, isMonth, 4);
   if (months) return months;
-  const known = l.every((s) => COMPASS[s]) && new Set(l).size === l.length && ((l.includes("n") && l.includes("s")) || (l.includes("e") && l.includes("w")));
+  const known =
+    l.every((s) => COMPASS[s]) && new Set(l).size === l.length && ((l.includes("n") && l.includes("s")) || (l.includes("e") && l.includes("w")));
   return known ? l.map((s) => COMPASS[s]!) : null;
 }
 /** The table with those cells spelled out, or the very same one when there are none. */

@@ -87,7 +87,11 @@ test("what a line may join, and what a finished picture has to say", async () =>
   is("two groups' answers", twice(pair("With a degree (30 people)", "Without a degree (41 people)", "question")), false);
   /* What the write-up says was done to each row settles names that don't. */
   is("each rower did both", twice(pair("Fast start", "Even pace", "rower", 12), "Each rower did two tests, seven days apart."), true);
-  is("the same knee", twice(pair("Goniometer", "Phone app", "knee", 30), "What matters is how far apart the two readings are for the same knee."), true);
+  is(
+    "the same knee",
+    twice(pair("Goniometer", "Phone app", "knee", 30), "What matters is how far apart the two readings are for the same knee."),
+    true,
+  );
   is(
     "twice, once and once",
     twice(pair("Neutral word", "Swear word", "participant", 16), "16 students put one hand in ice water twice, once while repeating a word."),
@@ -131,7 +135,8 @@ test("what a line may join, and what a finished picture has to say", async () =>
     return { paper, d: graphOf(paper.m, paper, a, undefined, look), look: lookAt(paper, a) };
   };
   const shown = (d: { show: string } & Record<string, unknown>): Checked | undefined => (d.show === "none" ? undefined : (d[d.show] as Checked));
-  const rules = (d: { misses: { id: string; what: string }[] }) => d.misses.filter((m) => m.id === "means").map((m) => /M\d+/.exec(m.what)?.[0] ?? "");
+  const rules = (d: { misses: { id: string; what: string }[] }) =>
+    d.misses.filter((m) => m.id === "means").map((m) => /M\d+/.exec(m.what)?.[0] ?? "");
 
   const LIDS = `# Lids\n\nI timed five mugs, each once without a lid and once with it.\n\n${table(
     ["Mug", "Before the lid", "After the lid"],
@@ -164,7 +169,7 @@ test("what a line may join, and what a finished picture has to say", async () =>
     is("before and after keep their line", [g?.recipe.small, rules(d)], ["pair", []]);
     is(
       "the look is told what the line joins",
-      /What the marks show: For .*a line joins two dots: Before the lid and After the lid\..* The title is: Every mug kept tea hot/.test(
+      /What the marks show: .*A line joins two numbers of that same one: Before the lid, and then After the lid\..* The title is: Every mug kept tea hot/.test(
         look?.user ?? JSON.stringify(look),
       ),
       true,
@@ -269,7 +274,8 @@ test("what a line may join, and what a finished picture has to say", async () =>
         strong: [],
       });
       const w = (await run(TIME, time)).d;
-      if (JOINED) is("the rest of the table fills the whole, and the title's part leads", [shown(w)?.recipe.form, shown(w)?.recipe.lead], ["whole", ["Sport"]]);
+      if (JOINED)
+        is("the rest of the table fills the whole, and the title's part leads", [shown(w)?.recipe.form, shown(w)?.recipe.lead], ["whole", ["Sport"]]);
       else is("a whole that can't be drawn here falls to the next form", shown(w)?.recipe.form === "whole", false);
       Object.assign(WHOLES, had);
       let lidsAsked = 0;
@@ -383,7 +389,10 @@ test("what a line may join, and what a finished picture has to say", async () =>
   );
   is(
     "another word for the same thing is told by the measure",
-    means({ ...count, recipe: { ...count.recipe, origin: "ai", title: "Honey sold best at Mill" } }, { title: "Honey sold best", measure: "Jars sold" }),
+    means(
+      { ...count, recipe: { ...count.recipe, origin: "ai", title: "Honey sold best at Mill" } },
+      { title: "Honey sold best", measure: "Jars sold" },
+    ),
     [],
   );
   is(
@@ -486,10 +495,13 @@ test("what a line may join, and what a finished picture has to say", async () =>
           { name: "shop", type: "group", levels: ["Mill", "Dock"], v: [0, 1] },
         ],
       };
-    const said = [...forms.map((form) => marksOf(recipe({ ...base, form }, data))), ...small.map((s) => marksOf(recipe({ ...base, small: s }, data)))];
+    const said = [
+      ...forms.map((form) => marksOf(recipe({ ...base, form }, data))),
+      ...small.map((s) => marksOf(recipe({ ...base, small: s }, data))),
+    ];
     is(
       "an account of every form",
-      said.every((t) => /^(?:One|For) /.test(t) && !/undefined|SECRET|\bnull\b/.test(t)),
+      said.every((t) => /^(?:One|Two|Each|For) /.test(t) && !/undefined|SECRET|\bnull\b/.test(t)),
       true,
     );
     is("and they differ", new Set(said).size >= said.length - 4, true);

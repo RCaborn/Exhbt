@@ -1,3 +1,5 @@
+import { decadeHeld } from "./afterwards";
+import { statement } from "./own-words";
 import { twoLines, UNSAID } from "./check";
 import { wordCount } from "./choose";
 import { denied, othersOf } from "./denies";
@@ -18,6 +20,7 @@ import { claimsCause, softened, uncompared, withoutNumber } from "./soft";
 import { chancePart, onChance, rowsNamed, type About } from "./chance";
 import { onlyDoubt } from "@/components/graphs/draw/doubt";
 import { alike, cautious, claimsGap, couldBeChance, doubted, hardlyChance, heldBack, JOINTS, keeping, testCut } from "./sure";
+import { truer } from "./truer";
 import { written } from "./written";
 import { sentences, type Sentence } from "./text";
 
@@ -38,7 +41,15 @@ type Titled = {
 const LINK = /https?:|www\.|\]\(|<[a-z/]|[{}]/i;
 
 /** The title with its numbers tied. Null when code has to write its own, and `fault` whenever the model should be asked. `how` is what the look made of the line about the test. */
-export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? othersOf(p, paper) : [], seen?: Seen, shown?: Seen, how?: Seen): Titled {
+export function titled(
+  p: Copied,
+  slots: Slots,
+  paper?: Paper,
+  others = paper ? othersOf(p, paper) : [],
+  seen?: Seen,
+  shown?: Seen,
+  how?: Seen,
+): Titled {
   return asSure(seen ? titleSeen(p, slots, seen, shown, testSaid(p, how)) : titleRead(p, slots, paper, others), testSaid(p, how), p, paper);
 }
 /** The line about the test as it stands after the look: nothing, where the look couldn't bear it out. */
@@ -93,18 +104,14 @@ export function doubtThere(title: string, tested: string, p: About, said: Senten
     .map((s) => s.text);
   return near.some((s) => couldBeChance(s, title, p)) && !near.some((s) => hardlyChance(s, title, p)) ? chanceAsked(title) : undefined;
 }
-/** What to ask the model where its title is surer than its own line about the test. */
-const sureFault = (p: Copied): Fault | null =>
-  couldBeChance(p.tested ?? "", p.title, p) && claimsGap(p.title)
-    ? { why: "the write-up says the gap could be chance, and the title doesn't", ask: "Your write-up says the gap could be chance. Say so in the title." }
-    : null;
 function titleRead(p: Copied, slots: Slots, paper: Paper | undefined, others: string[]): Titled {
   const notes: string[] = [],
     no = (why: string, ask: string): Titled => ({ title: null, notes, fault: { why, ask } });
   let t = squash(p.title).replace(/\.$/, "");
   if (!t) return no("there is none", "Give a title that says the finding.");
   if (LINK.test(t)) return no("it holds a link or markup", "Take the link out of your title.");
-  if (/\?/.test(t) || wordCount(t) < 3) return no("it is a question or a label", "Your title is a question or a label. Say the finding in a sentence.");
+  if (/\?/.test(t) || wordCount(t) < 3)
+    return no("it is a question or a label", "Your title is a question or a label. Say the finding in a sentence.");
   const stiff = UNSAID.exec(t)?.[0].trim();
   if (stiff) return no(`"${stiff}" is a word nobody would say aloud`, `Don't say "${stiff}" in your title.`);
   // With nobody to compare with, "made" becomes "after".
@@ -144,7 +151,8 @@ function titleRead(p: Copied, slots: Slots, paper: Paper | undefined, others: st
     const all = { ...p, rows: p.rows.map((r, i) => ({ ...r, cells: r.cells.map((c, j) => c ?? p.skipped![j]?.[i] ?? null) })), skipped: undefined },
       off = p.skipped.flatMap((s, j) => (s ? [p.across[j]!.name] : [])),
       why = !denied(p, t, { others })
-        ? (denied(all, t, { others }) ?? (unproved(p, t, paper, others).length ? null : (unproved(all, t, paper, others).find((d) => d.against)?.word ?? null)))
+        ? (denied(all, t, { others }) ??
+          (unproved(p, t, paper, others).length ? null : (unproved(all, t, paper, others).find((d) => d.against)?.word ?? null)))
         : null;
     if (why)
       return no(
@@ -156,7 +164,9 @@ function titleRead(p: Copied, slots: Slots, paper: Paper | undefined, others: st
   if (stops) return no(stops.why, stops.ask);
   for (let k = 0; k < 2; k++) {
     const tied = slots.tie(t),
-      bad = tied.bad.length ? typedBad(tied.bad) : null,
+      steps = p.across.map((x) => x.name),
+      not = tied.bad.filter((w) => !decadeHeld(steps, t, w)),
+      bad = not.length ? typedBad(not) : null,
       why = bad ?? denied(p, t, { others }),
       size = wordCount(t),
       long = size > PLOT_LIMITS.titleWords && !(size <= PLOT_LIMITS.titleMost && twoLines(t));
@@ -168,7 +178,9 @@ function titleRead(p: Copied, slots: Slots, paper: Paper | undefined, others: st
         ask: `Nothing on the graph says which of ${list(code.names)} your title means. Give each the name the source gives it, in a few words.`,
       };
     // Silence from the rows proves nothing. What they or the write-up go against goes back. A number or a cause that nothing bears out goes back once. Any other word nobody can bear out is most often true, so the title stands and the person is asked about it.
-    const un = !why && !long && paper ? unproved(p, t, paper, others) : [],
+    const un = (!why && !long && paper ? unproved(p, t, paper, others) : []).filter(
+        (d) => !(/^\d{4}$/.test(d.word) && decadeHeld(steps, t, { v: Number(d.word), at: t.indexOf(d.word), text: d.word })),
+      ),
       hard = un.find((d) => d.against);
     if (hard)
       return no(
@@ -219,7 +231,7 @@ function shapeOf(t: string, most = 0): Fault | null {
 export function shapeFault(p: Copied): Fault | null {
   const t = squash(p.title).replace(/\.$/, ""),
     stiff = UNSAID.exec(t)?.[0].trim();
-  return shapeOf(t) ?? (stiff ? { why: `"${stiff}" is a word nobody would say aloud`, ask: `Don't say "${stiff}" in your title.` } : null) ?? sureFault(p);
+  return shapeOf(t) ?? (stiff ? { why: `"${stiff}" is a word nobody would say aloud`, ask: `Don't say "${stiff}" in your title.` } : null);
 }
 /** The first half two titles share: "The band gave back 77%, a spring 99%" and "The band gave back 77%, a spring 100%". */
 const agreed = (a: string, b: string): string => {
@@ -245,14 +257,22 @@ function titleSeen(p: Copied, slots: Slots, seen: Seen, shown: Seen | undefined,
     const less = squash(shown.better).replace(/\.$/, ""),
       rest = was.slice(less.length),
       cut = `${was.slice(0, less.length)}${heldBack(rest)}`;
-    if (less && was.toLowerCase().startsWith(less.toLowerCase()) && HALF.test(rest) && cut !== was && !shapeOf(cut, KEPT) && !slots.tie(cut).bad.length) {
+    if (
+      less &&
+      was.toLowerCase().startsWith(less.toLowerCase()) &&
+      HALF.test(rest) &&
+      cut !== was &&
+      !shapeOf(cut, KEPT) &&
+      !slots.tie(cut).bad.length
+    ) {
       const t = titleSeen({ ...p, title: cut }, slots, { ...seen, better: "" }, undefined, tested);
       return { ...t, notes: [...t.notes, `title: ${shown.wrong || "part of it"} can't be seen in the graph`] };
     }
   }
   const t = seen.answer === "false" ? keeping(was, squash(seen.better).replace(/\.$/, ""), tested, fitsKept) : was,
     bent = shapeOf(t, KEPT);
-  if (bent) return { title: null, notes, fault: seen.answer === "false" ? { why: seen.wrong || "the second look says it isn't true", ask: "" } : bent };
+  if (bent)
+    return { title: null, notes, fault: seen.answer === "false" ? { why: seen.wrong || "the second look says it isn't true", ask: "" } : bent };
   // "A spring 99%", and the look worked out 100% from numbers that were rounded. The student's figure is never swapped for one nobody wrote: the half both agree on stays. Where nothing but the figure differs, the title stands as it was and the person is asked.
   if (seen.answer === "false" && slots.unsaid(t).length && !slots.unsaid(was).length) {
     const both = agreed(was, t),
@@ -291,19 +311,26 @@ function titleSeen(p: Copied, slots: Slots, seen: Seen, shown: Seen | undefined,
     notes.push(`title put right: ${seen.wrong || was}`);
   }
   const loose = tied.bad.map((b) => b.text);
-  return { title: cap(tied.text), said: t, notes, ...(seen.answer === "unsure" || loose.length ? { asks: `Is this right: \u201c${cap(t)}\u201d?` } : {}) };
+  return {
+    title: cap(tied.text),
+    said: t,
+    notes,
+    ...(seen.answer === "unsure" || loose.length ? { asks: `Is this right: \u201c${cap(t)}\u201d?` } : {}),
+  };
 }
 /** "Two of them, Rex and Nell, are deaf. I tested them anyway, but I left them out of the results": a row the write-up says it left out. */
-function setAside(name: string, paper?: Paper): boolean {
+/* "Many people had not used the lift" tells of people, and the lift is still one of the things they were asked about. */
+export function setAside(name: string, paper?: Paper): boolean {
   if (!paper || !/[A-Za-z]{2}/.test(name)) return false;
   const l = sentences(paper.text),
     own = new RegExp(`(?<![A-Za-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "i"),
     out =
-      /\b(?:(?:left|leaves?|leaving|took|taken|taking|take)\s+(?:[\w']+\s+){0,3}out|exclud\w+|omit\w*|not (?:included|counted|used)|(?:wasn't|weren't|isn't|aren't) (?:included|counted|used)|dropped|discarded|removed)\b/i;
+      /\b(?:(?:left|leaves?|leaving|took|taken|taking|take)\s+(?:[\w']+\s+){0,3}out|exclud\w+|omit\w*|(?<!\b(?<!\b(?:I|we) )(?:had|have|has) )not (?:included|counted|used)|(?:wasn't|weren't|isn't|aren't) (?:included|counted|used)|dropped|discarded|removed)\b/i;
   return l.some(
     (s, i) =>
       own.test(s.text) &&
-      (out.test(s.text) || (/\b(?:it|them|they|this|that|these|those|both|he|she|him|her)\b/i.test(l[i + 1]?.text ?? "") && out.test(l[i + 1]!.text))),
+      (out.test(s.text) ||
+        (/\b(?:it|them|they|this|that|these|those|both|he|she|him|her)\b/i.test(l[i + 1]?.text ?? "") && out.test(l[i + 1]!.text))),
   );
 }
 /** "Rose with paid work, from 24% to 67%", and the row after goes on to 92%: a change that is told from the first step is told to the last. */
@@ -337,7 +364,12 @@ function stopsShort(p: Copied, t: string): { why: string; ask: string } | null {
     if (seen.length < 4 || !last || !is(seen[0]!.v, a)) continue;
     const k = seen.findIndex((q) => is(q.v, b)),
       at = seen[k];
-    if (k < 1 || !at || at === last || (p.kind !== "lines" && !l.names.every((n) => /\d|\b(?:no|none|never|more|over|under|less|first|last)\b/i.test(n))))
+    if (
+      k < 1 ||
+      !at ||
+      at === last ||
+      (p.kind !== "lines" && !l.names.every((n) => /\d|\b(?:no|none|never|more|over|under|less|first|last)\b/i.test(n)))
+    )
       continue;
     const way = Math.sign(at.v - seen[0]!.v),
       whole = at.v - seen[0]!.v;
@@ -352,7 +384,7 @@ function stopsShort(p: Copied, t: string): { why: string; ask: string } | null {
 }
 /** What to ask the model about its title, or null when it can stand as it is. */
 export function titleFault(p: Copied, paper?: Paper): Fault | null {
-  return titled(p, new Slots(p, laid(p), paper), paper).fault ?? sureFault(p);
+  return titled(p, new Slots(p, laid(p), paper), paper).fault ?? null;
 }
 /** The rows and points that weren't copied, by name. A column nobody asked for ("Pupils") is only mentioned. */
 const missing = (p: Copied): string[] =>
@@ -454,7 +486,11 @@ function sizesIn(t: string, paper: Paper): number[] {
   );
   return written(t)
     .filter(
-      (w) => !w.unit && w.v > 1 && has.has(w.v) && !/^[\s-]*(?:%|per ?cent|\w*(?:second|minute|hour|day|night|week|month|term|year)s?\b)/i.test(t.slice(w.end)),
+      (w) =>
+        !w.unit &&
+        w.v > 1 &&
+        has.has(w.v) &&
+        !/^[\s-]*(?:%|per ?cent|\w*(?:second|minute|hour|day|night|week|month|term|year)s?\b)/i.test(t.slice(w.end)),
     )
     .map((w) => w.v);
 }
@@ -478,12 +514,16 @@ function testedAs(p: Copied, slots: Slots, paper?: Paper, seen?: Seen): Said {
   if (un) return no(`the write-up doesn't say "${un}"`);
   const odd = paper?.looks && !seen ? (unread(p, t, paper) ?? miscounted(p, t, paper)) : null;
   if (odd) return no(`nobody read it again, and the source never says "${odd}"`);
-  const tied = slots.apart(t, paper ? sizesIn(t, paper) : []);
+  const kept = paper ? truer(t, paper.text, p.measure) : { line: t, sizes: [] };
+  if (fits(kept.line)) t = kept.line;
+  const tied = slots.apart(t, paper ? [...sizesIn(t, paper), ...kept.sizes] : []);
   return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
 }
 
-/** Code's own title says what is on the graph and claims nothing: "Time above 60 °C for each mug". */
+/** Code's own title says what the marks show. Where they have nothing to say that is sure, it says what is on the graph and claims nothing. */
 export function ownTitle(p: Copied, paper?: Paper): string {
+  const shows = statement(p, paper?.text);
+  if (shows) return shows;
   const one = p.rowIs && !/^(?:row|name|item|value)$/i.test(p.rowIs) ? low(p.rowIs) : "",
     all = squash(p.measure || "The numbers"),
     M = cap(squash(all.replace(/,\s.*$/, ""))),

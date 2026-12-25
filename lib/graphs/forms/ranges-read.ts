@@ -42,6 +42,13 @@ export type Found = {
 };
 export type Of = "odds" | "risk" | "rate" | "chance";
 
+/** A p value as it can be printed. Chance is never nought: a program that writes .000 has run out of decimals, and means less than the last of them. */
+export function chance(raw: string, all: readonly string[] = []): string {
+  const t = squash(raw);
+  if (!/^[-<]?\s*0*(?:\.0*)?$/.test(t) || !/0/.test(t)) return t;
+  const dp = Math.max(3, ...[t, ...all].map((q) => /^\D*0?\.(\d+)\s*$/.exec(q)?.[1]!.length ?? 0));
+  return `under ${(10 ** -Math.min(dp, 6)).toFixed(Math.min(dp, 6))}`;
+}
 const RATIO = /\b(?:odds|hazards?|risk|rate|prevalence|incidence)[\s_-]*ratios?\b|\bexp\s*\(\s*(?:b|beta|coef|est\w*)\s*\)|\btimes as\b/i,
   SHORT = /(?:^|[^A-Za-z])a?(?:OR|HR|RR|IRR|PR|SHR)(?![A-Za-z])/;
 const LOW =
@@ -52,7 +59,8 @@ const SURE = /\b(?:c\.?i\.?|conf\w*|credible|cri|interval|hdi|9\d(?:\.\d+)?\s?%?
   READINGS = /\b(?:range|iqr|quartiles?|q[13]|min(?:imum)?|max(?:imum)?|sd|s\.d\.|deviation)\b/i;
 const EFFECT =
     /\b(?:differences?|change[ds]?|effects?|coef\w*|slopes?|gains?|b|betas?|\u03b2|contrast|against|versus|vs\.?|compared|added|s?w?md|hedges'? ?g|cohen'?s? ?d)\b/i,
-  MODEL = /^(?:t|z|wald|statistic|test|[tz][\s_-]?(?:stat\w*|val\w*|score)|wald.*|p|sig\.?|p[\s._-]?val\w*|pr\s?\(.*|p\s*>?\s*\|?[tz]\|?|p\s\|?[tz]\|?)$/i,
+  MODEL =
+    /^(?:t|z|wald|statistic|test|[tz][\s_-]?(?:stat\w*|val\w*|score)|wald.*|p|sig\.?|p[\s._-]?val\w*|pr\s?\(.*|p\s*>?\s*\|?[tz]\|?|p\s\|?[tz]\|?)$/i,
   SIG = /^(?:p|sig\.?|p[\s._-]?val\w*|pr\s?\(.*|p\s*>?\s*\|[tz]\|)$/i;
 const START = /^\(?\s*(?:intercept|_?const?(?:ant)?|const)\s*\)?$/i,
   NONE = /^(?:sigma|scale|dispersion|observations|n|r2|r-?squared|adj.*|aic|bic|log.?lik.*|threshold.*|\/?cut\d*|lnsigma|theta|alpha)$/i,
@@ -72,6 +80,16 @@ export const numberOf = (t: string): number => {
 const dpIn = (t: string): number => /\.(\d+)/.exec(t)?.[1]?.length ?? 0;
 
 /** A row's name as people read it: "long_runs" and "Breakfast(1)" and "C(year)[T.2]" are what software calls them. */
+/** "Random-effects summary", "Pooled (RE)" and "Meta-analysis" are a review's answer for all its studies together. "Overall comfort" is one more thing that was measured. */
+const POOL =
+    /^(?:the|all|both|of|together|overall|pooled|combined|summary|total|meta|analysis|analytic|random|fixed|common|effects?|model|estimates?|results?|weighted|average|mean|re|fe|dl|reml|iv|inverse|variance|studies|trials|papers|cohorts?|sites|cent(?:re|er)s)$/i,
+  POOLED = /\b(?:overall|pooled|combined|summary|total|meta|together|all|random[\s-]effects?|fixed[\s-]effects?)\b/i;
+export const pooledName = (s: string): boolean =>
+  POOLED.test(s) &&
+  s
+    .split(/[^A-Za-z]+/)
+    .filter(Boolean)
+    .every((w) => POOL.test(w));
 export const tidy = (s: string): string => {
   const t = squash(
     s
@@ -85,8 +103,11 @@ export const tidy = (s: string): string => {
 };
 /** What a table's estimates are called, with the interval taken off: "Risk ratio (95% CI)" is "Risk ratio". */
 const calledIn = (h: string): string =>
-  squash(h.replace(/[[(,]?\s*\b(?:9\d(?:\.\d+)?\s?%\s*)?(?:c\.?i\.?|cri|conf\w*(?: int\w*)?|credible int\w*)\b\.?\s*[\])]?/i, "").replace(/[(,;[]\s*$/, "")) ||
-  h;
+  squash(
+    h
+      .replace(/[[(,]?\s*\b(?:9\d(?:\.\d+)?\s?%\s*)?(?:c\.?i\.?|cri|conf\w*(?: int\w*)?|credible int\w*)\b\.?\s*[\])]?/i, "")
+      .replace(/[(,;[]\s*$/, ""),
+  ) || h;
 
 /** The names of the rows: one column whose words are all different, or two that are so together. */
 function namesIn(t: Table): { cols: Col[]; at: (i: number) => string } | null {
@@ -123,7 +144,10 @@ export function t975(df: number): number {
   if (df <= 3) return 3.182;
   const z = 1.959964;
   return (
-    z + (z ** 3 + z) / (4 * df) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * df ** 2) + (3 * z ** 7 + 19 * z ** 5 + 17 * z ** 3 - 15 * z) / (384 * df ** 3)
+    z +
+    (z ** 3 + z) / (4 * df) +
+    (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * df ** 2) +
+    (3 * z ** 7 + 19 * z ** 5 + 17 * z ** 3 - 15 * z) / (384 * df ** 3)
   );
 }
 
@@ -160,9 +184,27 @@ function waysIn(t: Table, m: Pick<Material, "text">, n: number | undefined): Way
       sums = (f: (s: string) => Got) => (r: string[]) => f(r[ix(c)] ?? ""),
       dp = Math.min(4, Math.max(...raw.map(dpIn)));
     if (all(three) && (SURE.test(`${c.name} ${over}`) || RATIO.test(c.name) || SHORT.test(c.name)))
-      out.push({ at: (i) => three(c.raw[i] ?? ""), sum: sums(three), est: c, parts: { est: c.name }, heads: `${c.name} ${over}`, dp, worked: [], model });
+      out.push({
+        at: (i) => three(c.raw[i] ?? ""),
+        sum: sums(three),
+        est: c,
+        parts: { est: c.name },
+        heads: `${c.name} ${over}`,
+        dp,
+        worked: [],
+        model,
+      });
     if (all(give) && SURE.test(`${c.name} ${over}`))
-      out.push({ at: (i) => give(c.raw[i] ?? ""), sum: sums(give), est: c, parts: { est: c.name }, heads: `${c.name} ${over}`, dp, worked: [], model });
+      out.push({
+        at: (i) => give(c.raw[i] ?? ""),
+        sum: sums(give),
+        est: c,
+        parts: { est: c.name },
+        heads: `${c.name} ${over}`,
+        dp,
+        worked: [],
+        model,
+      });
     const pair = raw.filter((r) => PAIR.test(r)).length >= Math.max(2, raw.length * 0.8);
     if (!pair || (c.num && c.type !== "group") || !SURE.test(`${c.name} ${over}`)) continue;
     const ends = (s: string) => {
@@ -259,7 +301,9 @@ function waysIn(t: Table, m: Pick<Material, "text">, n: number | undefined): Way
       parts: { est: (ex ?? b).name, coef: b.name, se: se.name },
       heads: `${ex?.name ?? b.name} 95% ${over}`,
       dp: log ? 3 : Math.min(4, dpOf(b, se) + 1),
-      worked: [`The file gives each number's standard error. The range is ${w.toFixed(2)} of them either side${log ? ", turned back from logs" : ""}.`],
+      worked: [
+        `The file gives each number's standard error. The range is ${w.toFixed(2)} of them either side${log ? ", turned back from logs" : ""}.`,
+      ],
       log,
       model,
     });
@@ -338,8 +382,11 @@ export function find(t: Table, m: Pick<Material, "text" | "tables">): Found[] {
           name: tidy(r.name),
           ...r.got!,
           ...(sized && per && has(per, r.i) ? { n: big(per.num![r.i]!) } : {}),
-          ...(sig && has(sig, r.i) ? { p: squash(sig.raw[r.i]!) } : {}),
+          ...(sig && has(sig, r.i) ? { p: chance(sig.raw[r.i]!, sig.raw) } : {}),
         }));
+      // Its name says it is all of them together, though no reader of tables took it for a total: it goes to the foot, as what it is.
+      const whole = sums || line === null || rows.length < 4 ? [] : rows.filter((r) => pooledName(r.name));
+      if (whole.length === 1) rows.push({ ...rows.splice(rows.indexOf(whole[0]!), 1)[0]!, all: true });
       if (sums)
         rows.push({
           name: tidy(sums.r.find((c) => /[a-z]/i.test(c)) ?? "Overall"),

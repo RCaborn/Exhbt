@@ -134,7 +134,8 @@ const pair = (l: Zone[], S: ReturnType<typeof share>, words: string): Zone[] => 
   return y.a === x.a && y.b === x.b ? [y] /* Said twice, in two ways. */ : [x, y];
 };
 function roundOf(g: Graph, /** By what was settled when it was made, whatever the title says. */ bare = false): Round {
-  const kind = set(g, "kind", "compass") as Kind,
+  const asked = set(g, "kind", "compass"),
+    kind = (asked in ROUND ? asked : "compass") as Kind,
     both = set(g, "both", false),
     A = g.val("at"),
     N = g.val("n"),
@@ -149,7 +150,9 @@ function roundOf(g: Graph, /** By what was settled when it was made, whatever th
     t = bare ? "" : titleOf(g),
     ends = set(g, "ends", [] as number[]),
     said = set(g, "said", [] as string[]),
-    kepts: Zone[] = said.flatMap((s, k) => (ends[2 * k + 1] === undefined ? [] : [{ a: ends[2 * k]!, b: ends[2 * k + 1]!, said: s, at: 0, also: [] }]));
+    kepts: Zone[] = said.flatMap((s, k) =>
+      ends[2 * k + 1] === undefined ? [] : [{ a: ends[2 * k]!, b: ends[2 * k + 1]!, said: s, at: 0, also: [] }],
+    );
   const q = told(t, kind, both, rows, kepts),
     lead = q.lead || (!t && set(g, "lead", false)),
     over = speed ? (overIn(t) ?? (t ? NaN : set(g, "over", NaN))) : NaN;
@@ -268,7 +271,8 @@ function dial(q: Round, far: number, o: { step: number; points: number; most: nu
     each = EACH.find((k) => N / k <= o.most) ?? Math.ceil(N / o.most);
   const ways = q.rows.flatMap((r) => [{ ...r, hot: hot(r) }, ...(q.both ? [{ ...r, at: wrapped(r.at + q.R / 2, q.R), hot: hot(r) }] : [])]),
     grid = q.kind === "compass" ? [10, 5].find((k) => ways.every((r) => r.at % k === 0)) : undefined;
-  const fine1 = o.points || o.step || each > 1 ? [] : q.kind === "compass" ? (grid ? [360 / grid] : [64, 48]) : q.kind === "hour" ? [96, 72, 48] : [48, 36],
+  const fine1 =
+      o.points || o.step || each > 1 ? [] : q.kind === "compass" ? (grid ? [360 / grid] : [64, 48]) : q.kind === "hour" ? [96, 72, 48] : [48, 36],
     close = q.zones[0]?.b,
     end = {
       has: (at: number) => close !== undefined && (at === wrapped(close, q.R) || (q.both && at === wrapped(close + q.R / 2, q.R))),
@@ -276,7 +280,8 @@ function dial(q: Round, far: number, o: { step: number; points: number; most: nu
   for (const cols of fine1) {
     const w = q.R / cols,
       mid = grid ? 0 : 0.5,
-      col = (at: number) => (grid ? Math.round(at / w) % cols : Math.floor((at - (q.kind === "compass" && end.has(at) ? 1e-6 : 0)) / w + 1e-9) % cols),
+      col = (at: number) =>
+        grid ? Math.round(at / w) % cols : Math.floor((at - (q.kind === "compass" && end.has(at) ? 1e-6 : 0)) / w + 1e-9) % cols,
       by = new Map<number, typeof ways>();
     for (const r of ways) {
       const c = wrapped(col(r.at), cols),
@@ -386,12 +391,19 @@ function ground(s: Scene, q: Round, D: Dial, cx: number, cy: number): void {
             : v0; /* The arrow comes this far, so the name makes way for it. */
       const out = 9 + Math.abs(Math.sin(v * T)) * (W / 2) + Math.abs(Math.cos(v * T)) * (z * 0.55) + (v === v0 ? 0 : 5),
         [x, y] = at(v, D.r0 - out);
-      s.write("ground", [{ text, size: z, tick: true, ...(bold ? { weight: "b" as const } : { tone: "muted" as const }) }], x, y - z * LEADING, "middle", {
-        halo: true,
-      });
+      s.write(
+        "ground",
+        [{ text, size: z, tick: true, ...(bold ? { weight: "b" as const } : { tone: "muted" as const }) }],
+        x,
+        y - z * LEADING,
+        "middle",
+        { halo: true },
+      );
     };
-  if (q.kind === "compass") for (const [k, t] of ["N", "E", "S", "W"].entries()) name(k * 90, t, !k);
-  else if (q.kind === "hour") {
+  if (q.kind === "compass") {
+    // A small ring has room for one letter, and north is the one that sets the others.
+    for (const [k, t] of ["N", "E", "S", "W"].entries()) if (D.r0 > 40 || (!k && D.r0 > 24)) name(k * 90, t, !k);
+  } else if (q.kind === "hour") {
     if (D.r0 > 62) for (const h of [0, 6, 12, 18]) name(h, hourName(h));
   } else if (D.r0 > 40) {
     const wide = D.r0 * 0.82 * T > s.m("May", z, "r") + 7;
@@ -495,7 +507,11 @@ function blocks(s: Scene, g: Graph, q: Round): { lines: Line[]; th: number; half
         lines: [
           { text: `${number(n)} of ${of}`, weight: "b" },
           ...rows(
-            q.kind === "compass" ? "within 45\u00b0 of the average" : q.kind === "hour" ? "within 3 hours of the average" : "within six weeks of the average",
+            q.kind === "compass"
+              ? "within 45\u00b0 of the average"
+              : q.kind === "hour"
+                ? "within 3 hours of the average"
+                : "within six weeks of the average",
           ),
         ],
         th: q.avg.at * T,
@@ -582,7 +598,10 @@ const round: Omit<Form, "id" | "offers" | "fromFile"> = {
       }
     }
     if (z0 && /\d/.test(z0.said) && q.kind === "compass")
-      out.push({ key: "from", value: z0.a, dp: 0, unit: "\u00b0", says: "between from" }, { key: "to", value: z0.b, dp: 0, unit: "\u00b0", says: "and to" });
+      out.push(
+        { key: "from", value: z0.a, dp: 0, unit: "\u00b0", says: "between from" },
+        { key: "to", value: z0.b, dp: 0, unit: "\u00b0", says: "and to" },
+      );
     for (const p of parts(q, set<number>(g, "points", 0) === 16)) both(`part:${p.name}`, p.n, `${who} ${p.name}`);
     if (q.kind === "compass" && !q.both)
       for (const [a, b, said] of CORNERS) both(`side:${said}`, share(q.rows, "compass", false)({ a, b }).n, `${who} ${said}`);
@@ -867,7 +886,8 @@ function middle(s: Scene, q: Round, D: Dial, cx: number, cy: number, agree: bool
               t = y - z.h / 2,
               near = Math.hypot(Math.max(l, Math.min(0, l + z.w)), Math.max(t, Math.min(0, t + z.h))),
               far = Math.hypot(Math.abs(x) + z.w / 2, Math.abs(y) + z.h / 2);
-            if (near >= 9 && far <= D.r0 - 8 && names.every((n) => Math.abs(n.x - x) > n.w + z.w / 2 || Math.abs(n.y - y) > n.h + z.h / 2)) return [x, y];
+            if (near >= 9 && far <= D.r0 - 8 && names.every((n) => Math.abs(n.x - x) > n.w + z.w / 2 || Math.abs(n.y - y) > n.h + z.h / 2))
+              return [x, y];
           }
       return null;
     };
@@ -964,7 +984,8 @@ function judge(g: Graph, t: string): Fault[] {
       /^(?:part|side|near)/.test(f.key ?? "") &&
       !t.toLowerCase().includes((f.key ?? "").replace(/^\w+:?|%$/g, "").toLowerCase() || "within"),
   );
-  if (other && Math.abs(other.value - n) > 1e-9 && Math.abs(other.value - 100 * part) > 0.6) return fault(`${other.text} of them are not ${called(q, z)}`);
+  if (other && Math.abs(other.value - n) > 1e-9 && Math.abs(other.value - 100 * part) > 0.6)
+    return fault(`${other.text} of them are not ${called(q, z)}`);
   if (!n && !low1 && !/\b(?:no|none|nobody|never)\b/i.test(t)) return fault(`none of them are ${called(q, z)}`);
   if (/\b(?:none|nobody|never)\b/i.test(first) && n) return fault(`${n} of them are ${called(q, z)}`);
   if (low1 && part > fair) return fault(`the title says few, and ${number(100 * part)}% are ${called(q, z)}`);
@@ -1003,7 +1024,11 @@ function verbOf(f: Found, m: Material, words: string): string {
       ),
     ].map((x) => x[1]!.toLowerCase()),
     h = `${f.col.name}`.replace(/_/g, " ");
-  const w = f.both ? "run" : /\b(?:aspect|facing|faces)\b/i.test(h) ? "face" : (near[0] ?? (/\bheading|flight|travel|vanish/i.test(h) ? "headed" : "point"));
+  const w = f.both
+    ? "run"
+    : /\b(?:aspect|facing|faces)\b/i.test(h)
+      ? "face"
+      : (near[0] ?? (/\bheading|flight|travel|vanish/i.test(h) ? "headed" : "point"));
   return w === "faced" || w === "pointed"
     ? w
     : /^(?:facing|faces?)$/.test(w)
@@ -1021,7 +1046,9 @@ function verbOf(f: Found, m: Material, words: string): string {
 const windy = (f: Found, m: Material): boolean =>
   f.kind === "compass" &&
   (/\bwind/i.test(f.col.name) ||
-    (!!f.speed && /\bwind|\bblew\b|\bgusts?\b/i.test(`${f.speed.name} ${m.wrote ?? m.text}`) && !/\b(?:current|flow|swim|flight|travel)/i.test(f.col.name)) ||
+    (!!f.speed &&
+      /\bwind|\bblew\b|\bgusts?\b/i.test(`${f.speed.name} ${m.wrote ?? m.text}`) &&
+      !/\b(?:current|flow|swim|flight|travel)/i.test(f.col.name)) ||
     (/\bwinds? (?:came|blew|blow|from|direction)/i.test(m.wrote ?? m.text) && /^(?:dir(?:ection)?|wd)$/i.test(f.col.name.trim())));
 function offerSaid(f: Found, t: Table, m: Material): string {
   const w = f.n
@@ -1111,7 +1138,9 @@ function build(f: Found, t: Table, given: Told, m: Material): ReturnType<Form["f
       if (
         (first.lead && !z0) ||
         (z0 &&
-          (FEW.test(given.title) || /\b(?:no|none|only|less|fewer)\b/i.test(given.title) || c0!.n / Math.max(1, c0!.of) > widthOf(z0, f.kind) / ROUND[f.kind]))
+          (FEW.test(given.title) ||
+            /\b(?:no|none|only|less|fewer)\b/i.test(given.title) ||
+            c0!.n / Math.max(1, c0!.of) > widthOf(z0, f.kind) / ROUND[f.kind]))
       )
         return first.zones;
       const said = given.strong.flatMap((x) => zones(x, f.kind, f.both));
@@ -1165,7 +1194,9 @@ function build(f: Found, t: Table, given: Told, m: Material): ReturnType<Form["f
     ),
     extras = f.n
       ? []
-      : t.cols.filter((c) => !c.made && c !== one?.col && c !== f.col && c !== id && c !== f.speed && (c.type === "number" || c.type === "group")).slice(0, 4),
+      : t.cols
+          .filter((c) => !c.made && c !== one?.col && c !== f.col && c !== id && c !== f.speed && (c.type === "number" || c.type === "group"))
+          .slice(0, 4),
     few = rows.length <= 400;
   const dp = f.kind === "compass" ? (f.points ? 1 : Math.min(1, f.col.dp)) : 2,
     data = {
@@ -1254,7 +1285,9 @@ function build(f: Found, t: Table, given: Told, m: Material): ReturnType<Form["f
       notes: [
         ...(one ? [`Only the ${number(rows0.length)} ${kind ? rowsAre : `rows for ${one.name}`} are drawn, of ${number(whole.length)}.`] : []),
         ...(gone
-          ? [`${number(gone)} ${gone === 1 ? rowIs : rowsAre} had no ${f.kind === "compass" ? "direction" : "time"} and ${gone === 1 ? "is" : "are"} left out.`]
+          ? [
+              `${number(gone)} ${gone === 1 ? rowIs : rowsAre} had no ${f.kind === "compass" ? "direction" : "time"} and ${gone === 1 ? "is" : "are"} left out.`,
+            ]
           : []),
       ],
     },

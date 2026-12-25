@@ -49,7 +49,11 @@ export function plain(
       ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []),
       ...reading(p),
     ];
-  const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)],
+  const misses = [
+      ...head.notes,
+      ...(own && head.fault ? [`title: ${head.fault.why}`] : []),
+      ...[note.miss, tested.miss].filter((m): m is string => !!m),
+    ],
     /* Which rows the finding is about is known, whatever became of the title. */ strong =
       given && p.rows.length === 2 ? [...p.strong] : strongOf(p, head.title ?? ""),
     past = strong.length ? null : onlyPast(p, head.title === null ? "" : p.title);
@@ -244,7 +248,12 @@ function stepNamed(p: Copied, title: string): number | null {
 /** "Lichen thins out with distance": the title tells how the line went from its start to its end, and the line did, whatever happened to it on the way. A title that names a step on the way is about that step. */
 function toldWhole(p: Copied, title: string, flip: boolean, past: boolean): boolean {
   const v = p.rows[0]!.cells.flatMap((c) => (c ? [c.v] : [])),
-    t = tellsOne(title, p.measure, v, { steps: p.across.map((x) => x.name), names: [p.acrossName ?? "", p.rows[0]!.name], limit: p.limit?.name, past }),
+    t = tellsOne(title, p.measure, v, {
+      steps: p.across.map((x) => x.name),
+      names: [p.acrossName ?? "", p.rows[0]!.name],
+      limit: p.limit?.name,
+      past,
+    }),
     way = Math.sign(v.at(-1)! - v[0]!) * (flip ? -1 : 1),
     f = fieldOf(p),
     end = p.across.length - 1;
@@ -274,6 +283,8 @@ function onlyPast(p: Copied, title: string): { names: string[]; j: number } | nu
 /* ---------------- the limit's line ---------------- */
 
 const CHANGE = /\b(?:chang\w*|differen\w*|gain\w*|loss\w*|los[et]\w*|rise|fall|drop|increase|decrease|shift)\b/i;
+/** "A change worth acting on, 5\u00b0" is how far two readings may lie apart. On a scale of the readings themselves its line would stand at 5\u00b0 and mean nothing. */
+const APART = /\b(?:changes?|changed|differences?|differ|disagree\w*|gaps?|apart|errors?|misses|out by)\b/i;
 /** A line at the limit when it stands near the numbers, or a word about it when it doesn't. */
 function limitLine(p: Copied, words: string, slots: Slots): { guide?: Recipe["guide"]; said?: string } {
   const l = p.limit;
@@ -315,7 +326,9 @@ function limitLine(p: Copied, words: string, slots: Slots): { guide?: Recipe["gu
       .toLowerCase()
       .replace(/[^a-z]/g, ""),
     far = used || (first && new RegExp(`\\b${first}\\b`, "i").test(words)) ? 4 : 1.2;
-  if (v < lo - span * far || v > hi + span * far) return { said: `${cap(l.name || "The limit")}, ${limitText(p)}, isn't shown` };
+  const apart =
+    !x && (v < lo || v > hi) && APART.test(l.name) && !APART.test(`${p.measure} ${p.across.map((q) => q.name).join(" ")}`) && !CHANGE.test(p.measure);
+  if (apart || v < lo - span * far || v > hi + span * far) return { said: `${cap(l.name || "The limit")}, ${limitText(p)}, isn't shown` };
   const text = squash(l.text);
   return {
     guide: {
@@ -323,7 +336,7 @@ function limitLine(p: Copied, words: string, slots: Slots): { guide?: Recipe["gu
       at: used?.id ?? slots.say(signed(text, l.v), l.v, text),
       axis: x ? "x" : "y",
       ...(below ? { side: "below" as const } : {}),
-      ...(l.name ? { name: l.name } : {}),
+      ...(l.name ? { name: l.about ? `${l.name}, about` : l.name } : {}),
     },
   };
 }

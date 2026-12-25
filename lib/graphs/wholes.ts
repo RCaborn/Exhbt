@@ -1,3 +1,5 @@
+import { mostOf } from "./most-of";
+import { statement } from "./own-words";
 import { alike } from "./alike";
 import type { Checked } from "@/components/graphs/draw";
 import { stepsOf } from "@/components/graphs/draw/order";
@@ -263,9 +265,12 @@ function worded(base: Shown, views: View[], paper: Paper | undefined, title: str
     m = r.y[0],
     levels = base.data.cols.find((c) => c.name === x)?.levels ?? [],
     lead = [...(r.lead ?? [])].map(low1).sort().join("|");
+  // "The market sold the most rye", held to that one place of the whole table before any part of it is read alone.
+  const tops = views.map((v) => mostOf(v.p)),
+    wrong = tops.includes(false) && !tops.includes(true);
   const read = views
       .map((v) => {
-        const c = plain(v.p, paper, look),
+        const c = plain(wrong ? { ...v.p, title: "" } : v.p, paper, look),
           g = laid(v.p),
           names = c.data!.cols.map((q) => q.name);
         return { v, c, g, names, kept: c.recipe.origin !== "code", lost: c.recipe.misses.length };
@@ -291,7 +296,8 @@ function worded(base: Shown, views: View[], paper: Paper | undefined, title: str
       if (f.parts || !["value", "share", "sum", "count"].includes(f.kind)) return f;
       const s = spots.find(
           (q) =>
-            (f.where === best.g.where(q) || f.where === best.g.where(q, true)) && (f.kind === "share" ? q.j === -1 : q.j >= 0 && f.cols[0] === best.g.col(q.j)),
+            (f.where === best.g.where(q) || f.where === best.g.where(q, true)) &&
+            (f.kind === "share" ? q.j === -1 : q.j >= 0 && f.cols[0] === best.g.col(q.j)),
         ),
         to = s ? best.v.means(s) : null;
       if (!to) return f;
@@ -301,7 +307,8 @@ function worded(base: Shown, views: View[], paper: Paper | undefined, title: str
       return now ? { ...fact, value: now.value * (to.times ?? 1), ...(to.as === "share" ? { of: now.of } : {}) } : fact;
     });
   const c = best.c.recipe,
-    own = !best.kept ? ownTitle(r) : c.title,
+    // What the parts show, said in a sentence; the caption is only for parts nothing can be said of.
+    own = !best.kept && !statement(best.v.p) ? ownTitle(r) : c.title,
     out: Recipe = {
       ...r,
       title: own,
@@ -378,7 +385,14 @@ export function plainWhole(p: Copied, paper?: Paper, look?: Looked | null): Chec
     means: ({ i, j }) => (j < 0 ? null : of1(i, [names[at[j]!]!], "value")),
   };
   const summed: View = {
-    p: { ...kin, kind: "dots", across: [], measure: `${p.measure}, ${inside(together)}`, rows: wholes.map((name, i) => ({ name, cells: [sums[i]!] })), strong },
+    p: {
+      ...kin,
+      kind: "dots",
+      across: [],
+      measure: `${p.measure}, ${inside(together)}`,
+      rows: wholes.map((name, i) => ({ name, cells: [sums[i]!] })),
+      strong,
+    },
     means: ({ i, j }) => (j < 0 ? null : of1(i, lead, "sum")),
   };
   const shares: View = {
@@ -413,7 +427,9 @@ function rowWord(t: Table): [string, string] | null {
     return f && /[a-z]{3,}s$/.test(f) && !/ss$|^(?:results|stats|totals|figures|notes|details|raws)$/.test(f) ? thingsIn(f) : null;
   }
   const f = GENERIC.test(own)
-      ? new RegExp(`(?:^|[\\s_-])([a-z]{3,})[\\s_-]${own}s?\\b`, "i").exec(t.from.file.replace(/\.[a-z]+$/i, "").replace(/_/g, " "))?.[1]?.toLowerCase()
+      ? new RegExp(`(?:^|[\\s_-])([a-z]{3,})[\\s_-]${own}s?\\b`, "i")
+          .exec(t.from.file.replace(/\.[a-z]+$/i, "").replace(/_/g, " "))?.[1]
+          ?.toLowerCase()
       : undefined,
     one = f && !/^(?:all|raw|the|my|our|data|new|old|final|clean\w*)$/.test(f) ? `${f} ${own}` : own;
   return [one, plural(one, 2)];
@@ -583,7 +599,9 @@ export function asWhole(p: Copied, w: Whole, material: Material): Checked | null
       lead,
       measure,
       strong,
-      ...(pick.some((k) => (w.parts[k]?.length ?? 0) > 1) && lump.length ? { leadName: list(lump.map((n) => lowered(n, text, w.parts.flat()))) } : {}),
+      ...(pick.some((k) => (w.parts[k]?.length ?? 0) > 1) && lump.length
+        ? { leadName: list(lump.map((n) => lowered(n, text, w.parts.flat()))) }
+        : {}),
     });
   if (!base) return null;
   const drawn = wholesOf(new Graph(base.recipe, base.data)).lines;
@@ -627,13 +645,18 @@ const lowered = (n: string, text: string, levels: readonly string[]): string => 
   const l = n.charAt(0).toLowerCase() + n.slice(1),
     w = /^[A-Z][a-z]+/.exec(n)?.[0];
   if (!w) return n;
-  return new RegExp(`(?<![A-Za-z])${w.toLowerCase()}(?![A-Za-z])`).test(text) || (!new RegExp(`[a-z,;] ${w}(?![A-Za-z])`).test(text) && levels.length > 0)
+  return new RegExp(`(?<![A-Za-z])${w.toLowerCase()}(?![A-Za-z])`).test(text) ||
+    (!new RegExp(`[a-z,;] ${w}(?![A-Za-z])`).test(text) && levels.length > 0)
     ? l
     : n;
 };
 
 /** The view of a long file the answer named: form "whole", x the column of parts, y the column that is added up or nothing, by the wholes. */
-export function wholeFile(file: Plan["file"], words: { title: string; note?: string; tested?: string; strong: string[] }, material: Material): Checked | null {
+export function wholeFile(
+  file: Plan["file"],
+  words: { title: string; note?: string; tested?: string; strong: string[] },
+  material: Material,
+): Checked | null {
   if (!file || String(file.form) !== "whole") return null;
   const col = (t: Table, n?: string) =>
       n ? t.cols.find((c) => low1(c.name) === low1(n) || low1(c.short) === low1(n) || (!!c.say && low1(c.say) === low1(n))) : undefined,
@@ -643,7 +666,12 @@ export function wholeFile(file: Plan["file"], words: { title: string; note?: str
     y = file.y?.[0],
     amount = col(t, y),
     by = col(t, file.by);
-  if (!part?.levels || part.levels.length < 3 || (y && (!amount?.num || (STANDS.test(amount.name) && !ADDS.test(amount.name)))) || (file.by && !by?.levels))
+  if (
+    !part?.levels ||
+    part.levels.length < 3 ||
+    (y && (!amount?.num || (STANDS.test(amount.name) && !ADDS.test(amount.name)))) ||
+    (file.by && !by?.levels)
+  )
     return null;
   const named = part.levels.filter((l) => words.strong.some((n) => low1(n) === low1(l))),
     told = part.levels.filter((l) => says(words.title, l, part.levels!)),
@@ -752,7 +780,9 @@ function filled(p: Copied, g: Grid, material: Material, rate: boolean): Copied |
       return n ? { v: n.v, dp: n.dp, text: t } : null;
     };
   // Each copied row where its name stands, and each copied column where all of its numbers do.
-  const nameCol = Array.from({ length: Math.min(3, wide) }, (_, c) => c).find((c) => p.rows.every((r) => cells.some((q) => same(q[c] ?? "", r.name))));
+  const nameCol = Array.from({ length: Math.min(3, wide) }, (_, c) => c).find((c) =>
+    p.rows.every((r) => cells.some((q) => same(q[c] ?? "", r.name))),
+  );
   if (nameCol === undefined) return null;
   const J = Math.max(1, p.across.length);
   for (const start of cells.flatMap((q, i) => (same(q[nameCol] ?? "", p.rows[0]!.name) ? [i] : []))) {
@@ -803,7 +833,8 @@ function filled(p: Copied, g: Grid, material: Material, rate: boolean): Copied |
         Math.abs(v - 100) <= Math.max(0.05, l.filter(Boolean).length * 0.5 * 10 ** -Math.max(0, ...l.map((c) => c?.dp ?? 0))) + 1e-9,
       sum = (l: (Cell | null)[]) => l.reduce((n, c) => n + (c?.v ?? 0), 0),
       close = (a: number, b: number, l: (Cell | null)[]) =>
-        Math.abs(a - b) <= l.length * 0.5 * 10 ** -Math.max(0, ...l.map((c) => c?.dp ?? 0)) * (l.some((c) => (c?.dp ?? 0) > 0) ? 1 : 0) + 1e-6 * Math.max(1, b);
+        Math.abs(a - b) <=
+        l.length * 0.5 * 10 ** -Math.max(0, ...l.map((c) => c?.dp ?? 0)) * (l.some((c) => (c?.dp ?? 0) > 0) ? 1 : 0) + 1e-6 * Math.max(1, b);
     const base = { ...p, kind: "whole" as const, average: undefined, others: undefined, skipped: undefined, limit: undefined } as Copied,
       left = (names: string[]) => p.leftOut.filter((t) => !names.some((n) => t.includes(n)));
     // The rest of each row's whole stands in the row's other columns.
@@ -846,7 +877,10 @@ function filled(p: Copied, g: Grid, material: Material, rate: boolean): Copied |
           lead: leads(p, mine, names),
           across: names.map((name) => ({ name })),
           acrossName: /^(?:part|share|value|.*\d)?$/i.test(p.acrossName ?? "") ? "" : p.acrossName!,
-          rows: p.rows.map((r, i) => ({ name: r.name, cells: use.map((c) => (cols.includes(c) ? (r.cells[cols.indexOf(c)] ?? null) : num(at[i]!, c))) })),
+          rows: p.rows.map((r, i) => ({
+            name: r.name,
+            cells: use.map((c) => (cols.includes(c) ? (r.cells[cols.indexOf(c)] ?? null) : num(at[i]!, c))),
+          })),
           leftOut: left(names),
         };
     }
@@ -903,7 +937,10 @@ function filled(p: Copied, g: Grid, material: Material, rate: boolean): Copied |
 /** The copied rows turned so that the parts run along: each row a whole. */
 const across1 = (p: Copied, all: string[]): Copied["rows"] =>
   p.rows.length === all.length && p.rows.every((r) => all.includes(r.name))
-    ? (p.across.length ? p.across : [{ name: "" }]).map((a, j) => ({ name: a.name, cells: all.map((n) => p.rows.find((r) => r.name === n)?.cells[j] ?? null) }))
+    ? (p.across.length ? p.across : [{ name: "" }]).map((a, j) => ({
+        name: a.name,
+        cells: all.map((n) => p.rows.find((r) => r.name === n)?.cells[j] ?? null),
+      }))
     : p.rows;
 /** Of the parts that were copied, those the answer picked or the title names where it names only some. Where all of them were copied, the same out of them all, and else the largest. */
 function leads(p: Copied, copied: string[], all: string[]): string[] {

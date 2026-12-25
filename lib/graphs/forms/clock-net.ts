@@ -173,7 +173,8 @@ export function findNet(t: Table, m: Material): NetFound | null {
       points = to && rows.every((i) => !to.raw[i]?.trim() || !/\d/.test(to.raw[i]!));
     if (lines) return trend ? { a: trend, d: dip, lines: true, strike: false, right: false, set: set1([trend, dip]) } : null;
     if (to && !(points && strike)) return { a: to, d: dip, lines: false, strike: false, right: false, set: set1([to, dip, strike]) };
-    if (strike) return { a: strike, d: dip, ...(to ? { side: to } : {}), lines: false, strike: true, right: !letters && !to, set: set1([strike, dip, to]) };
+    if (strike)
+      return { a: strike, d: dip, ...(to ? { side: to } : {}), lines: false, strike: true, right: !letters && !to, set: set1([strike, dip, to]) };
   }
   // The two in one column: "045/30".
   const one = own.find(
@@ -301,7 +302,9 @@ function netOf(g: Graph, /** By what was settled when it was made, whatever the 
     A = g.val("at"),
     D = g.val("dip"),
     rows = A.flatMap((at, i): Row[] =>
-      at === null || D[i] === null || D[i] === undefined ? [] : [{ i, at: wrapped(at, 360), dip: Math.max(0, Math.min(90, D[i]!)), set: word(g, "set", i) }],
+      at === null || D[i] === null || D[i] === undefined
+        ? []
+        : [{ i, at: wrapped(at, 360), dip: Math.max(0, Math.min(90, D[i]!)), set: word(g, "set", i) }],
     ),
     t = bare ? "" : titleOf(g),
     names = [...new Set(rows.map((r) => r.set).filter(Boolean))];
@@ -320,7 +323,10 @@ function netOf(g: Graph, /** By what was settled when it was made, whatever the 
     foldSaid = bent && (t ? FOLD.test(t) && !said.length : set(g, "lead", false)),
     ends = set(g, "ends", [] as number[]),
     strike = t ? !lines && /\b(?:strikes?|striking|run|runs)\b/i.test(t) && !/\bdip/i.test(t) : set(g, "strike", false);
-  const share = (l: Row[]) => (q: { a: number; b: number }) => ({ of: l.length, n: l.filter((r) => inside(wayOf(strike, r), q, "compass", strike)).length }),
+  const share = (l: Row[]) => (q: { a: number; b: number }) => ({
+      of: l.length,
+      n: l.filter((r) => inside(wayOf(strike, r), q, "compass", strike)).length,
+    }),
     z1 = foldSaid ? null : zoneOf(t, strike),
     old = ends.length > 1 && set(g, "way", "") ? { a: ends[0]!, b: ends[1]!, said: set(g, "way", ""), at: 0, also: [], one: true as const } : null,
     z0 = !z1 ? null : old && old.said === z1.said ? old : settled(z1, share(rows), t),
@@ -395,7 +401,10 @@ function lay(q: Net, R: number, fat: number): Laid {
       return { x: a * R, y: b * R, a: a * R, b: b * R, k: x.i, hot: q.hot(x), set: x.set };
     }),
     near = 0.15 * R,
-    thick = pts.length > 1500 ? pts.length / 6 : Math.max(1, ...pts.map((p) => pts.reduce((n, o) => n + (Math.hypot(p.x - o.x, p.y - o.y) < near ? 1 : 0), 0))),
+    thick =
+      pts.length > 1500
+        ? pts.length / 6
+        : Math.max(1, ...pts.map((p) => pts.reduce((n, o) => n + (Math.hypot(p.x - o.x, p.y - o.y) < near ? 1 : 0), 0))),
     r = Math.max(1.5, Math.min(fat, near * Math.sqrt(0.75 / thick))); /* so small that where they lie thickest there is room for all of them */
   if (pts.length <= 700)
     for (let n = 0; n < 24; n++) {
@@ -477,7 +486,8 @@ function clear(
         out = Math.hypot(nx, ny) >= D.R + 7,
         inn = Math.hypot(Math.max(Math.abs(x), Math.abs(x + size.w)), Math.max(Math.abs(y), Math.abs(y + size.h))) <= D.R - 6;
       if (!out && !inn) continue;
-      const reach = (p: { x: number; y: number }) => Math.hypot(p.x - Math.max(x, Math.min(p.x, x + size.w)), p.y - Math.max(y, Math.min(p.y, y + size.h))),
+      const reach = (p: { x: number; y: number }) =>
+          Math.hypot(p.x - Math.max(x, Math.min(p.x, x + size.w)), p.y - Math.max(y, Math.min(p.y, y + size.h))),
         c = Math.min(...own.map(reach)) * 1.6 + reach({ x: at[0], y: at[1] }) + (inn ? 0 : 6);
       if (c >= cost) continue;
       if (
@@ -519,7 +529,10 @@ function paint(s: Scene, g: Graph, q: Net, D: Laid, cx: number, cy: number): voi
       a = cx + x * D.R,
       b = cy + y * D.R,
       k = s.words ? 9.5 : 7;
-    s.add("finding", `<path class="gx-strong gx-fill" d="M${r1(a)} ${r1(b - k)}L${r1(a + k)} ${r1(b)}L${r1(a)} ${r1(b + k)}L${r1(a - k)} ${r1(b)}Z"/>`);
+    s.add(
+      "finding",
+      `<path class="gx-strong gx-fill" d="M${r1(a)} ${r1(b - k)}L${r1(a + k)} ${r1(b)}L${r1(a)} ${r1(b + k)}L${r1(a - k)} ${r1(b)}Z"/>`,
+    );
     s.room.dot(a, b, k);
   }
   const marks: Mark[] = D.pts.map((p) => ({ x: cx + p.x, y: cy + p.y, k: p.k, shade: p.hot ? "strong" : "soft" }));
@@ -531,7 +544,10 @@ function paint(s: Scene, g: Graph, q: Net, D: Laid, cx: number, cy: number): voi
     D.pts.filter((p) => p.hot).map((p) => p.k),
   );
 }
-const mean = (l: { x: number; y: number }[]): [number, number] => [l.reduce((n, p) => n + p.x, 0) / l.length, l.reduce((n, p) => n + p.y, 0) / l.length];
+const mean = (l: { x: number; y: number }[]): [number, number] => [
+  l.reduce((n, p) => n + p.x, 0) / l.length,
+  l.reduce((n, p) => n + p.y, 0) / l.length,
+];
 /** The dots that lie nearest each other: a set of upright planes stands at both ends of the ring, and its name goes to the larger end. */
 const cluster = (l: { x: number; y: number }[], R: number) => {
   let best = l,
@@ -575,7 +591,10 @@ function blocks(s: Scene, q: Net, D: Laid): Block[] {
       if (hot || out.length < 4)
         out.push({
           lines: hot
-            ? [{ text: cap(x.name), size: s.phone ? 17 : 19, weight: "f" }, ...rows(`${number(x.rows.length)}, averaging ${number(x.dip)}\u00b0 ${to(x.at)}`)]
+            ? [
+                { text: cap(x.name), size: s.phone ? 17 : 19, weight: "f" },
+                ...rows(`${number(x.rows.length)}, averaging ${number(x.dip)}\u00b0 ${to(x.at)}`),
+              ]
             : [
                 { text: cap(x.name), weight: "b" },
                 { text: `${number(x.dip)}\u00b0 ${pointOf(x.at)}`, tone: "muted" },
@@ -668,7 +687,9 @@ export const net: Omit<Form, "id" | "offers" | "fromFile"> = {
     const q = netOf(g),
       l = hots(q),
       m = l.length ? middleOf(q.lines, l) : null,
-      s = q.sets.filter(() => q.sets.length > 1).map((x) => `${cap(x.name)}, ${number(x.rows.length)}, ${number(x.dip)}\u00b0 ${to(x.at)} on average`);
+      s = q.sets
+        .filter(() => q.sets.length > 1)
+        .map((x) => `${cap(x.name)}, ${number(x.rows.length)}, ${number(x.dip)}\u00b0 ${to(x.at)} on average`);
     return `${[...(q.fold && q.lead ? [`The fold axis worked out from ${number(q.rows.length)} ${q.who} plunges ${number(q.fold.plunge)}\u00b0 ${to(q.fold.trend)}, ${number(q.fold.trend)}\u00b0`] : []), ...(l.length ? [`${number(l.length)} of ${number(q.rows.length)} ${q.who} ${q.named.length ? "are picked out" : told(q)}`] : []), ...(m ? [`Those picked out ${does(q) === "strike" ? "dip" : does(q)} ${number(m.dip)}\u00b0 ${to(m.at)} on average`] : []), ...s].join(". ")}.`;
   },
   table(g) {
@@ -807,8 +828,15 @@ function judge(g: Graph, t: string): Fault[] {
   const angle = between(q);
   if (ANGLE.test(t)) {
     if (angle === null)
-      return [{ rule: "M5", what: "the title sets two sets against each other, and nothing says which is which", ask: "Which set does each plane belong to?" }];
-    if (/\b(?:right angles?|perpendicular)\b/i.test(t) && angle < 75) return fault(`the two sets are ${number(angle)}\u00b0 apart, which is no right angle`);
+      return [
+        {
+          rule: "M5",
+          what: "the title sets two sets against each other, and nothing says which is which",
+          ask: "Which set does each plane belong to?",
+        },
+      ];
+    if (/\b(?:right angles?|perpendicular)\b/i.test(t) && angle < 75)
+      return fault(`the two sets are ${number(angle)}\u00b0 apart, which is no right angle`);
     return [];
   }
   if (!q.lines && FOLD.test(t) && !q.named.length) {
@@ -842,7 +870,9 @@ function judge(g: Graph, t: string): Fault[] {
       st = steeps(t);
     if (
       (z && !x.rows.some((r) => inside(wayOf(q.strike, r), z, "compass", q.strike))) ||
-      (z && turn(z.a + widthOf(z, "compass") / 2, wayOf(q.strike, x)) > 35 && !(q.strike && turn(z.a + widthOf(z, "compass") / 2 + 180, wayOf(true, x)) <= 35))
+      (z &&
+        turn(z.a + widthOf(z, "compass") / 2, wayOf(q.strike, x)) > 35 &&
+        !(q.strike && turn(z.a + widthOf(z, "compass") / 2 + 180, wayOf(true, x)) <= 35))
     )
       return fault(`${x.name} ${v}s ${to(wayOf(q.strike, x))} on average`);
     if (st && !tiltOk(x.dip, st)) return fault(`${x.name} ${v}s ${number(x.dip)}\u00b0 on average, which is not ${st.said}`);
@@ -910,7 +940,8 @@ export function buildNet(form: Form, f: NetFound, t: Table, given: Told, m: Mate
       const nums = written(T),
         of = L.length,
         n = (a: number, b: number) => L.filter((r) => r.dip >= a && r.dip <= b).length,
-        ok = (a: number, b: number) => (nums.some((w) => w.v === n(a, b) && w.unit !== "\u00b0") ? 4 : 0) + (!FEW.test(T) && n(a, b) > of / 2 ? 1 : 0);
+        ok = (a: number, b: number) =>
+          (nums.some((w) => w.v === n(a, b) && w.unit !== "\u00b0") ? 4 : 0) + (!FEW.test(T) && n(a, b) > of / 2 ? 1 : 0);
       let best: [number, number] = [st.a, st.b],
         top = ok(...best);
       for (const p of st.also)
@@ -947,7 +978,11 @@ export function buildNet(form: Form, f: NetFound, t: Table, given: Told, m: Mate
     way0 = z ? settled(z, share, T) : null,
     meant = way0 ? share(way0).n : st ? L.filter((r) => r.dip >= st.a && r.dip <= st.b).length : 0,
     off =
-      (!!z || !!st) && !named.length && !lead && meant < L.length * 0.2 && !FEW.test(T) /* so few that the title is wrong: what most of them do stands ready */,
+      (!!z || !!st) &&
+      !named.length &&
+      !lead &&
+      meant < L.length * 0.2 &&
+      !FEW.test(T) /* so few that the title is wrong: what most of them do stands ready */,
     tilt = off ? null : st,
     way = off || (!z && !st && !named.length && !lead) ? best() : way0;
   const data = {

@@ -19,7 +19,8 @@ export const yearOf = (t: number, eras: boolean): string => {
   const y = Math.floor(t + 1e-6);
   return y <= 0 ? `${1 - y} BC` : eras && y < 1000 ? `AD ${y}` : String(y);
 };
-const nth = (n: number): string => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+const nth = (n: number): string =>
+  `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
 /** A date as finely as it is known: "1915", "c. 1450", "1960s", "14th century", "Mar 1918", "4 May 1851", and "4 May" where every one is in the same year. */
 export function sayWhen(t: number, grain: Grain, o: { eras: boolean; oneYear?: boolean }): string {
   if (grain === "year") return yearOf(t, o.eras);
@@ -97,7 +98,8 @@ export function datedIn(t: Table, m: Material): Dated | null {
       ),
     ],
     told =
-      years.filter((y) => new RegExp(`(?<!\\d)${y.replace(/^c\. /, "")}(?!\\d)`).test(text)).length + days.filter((d) => new RegExp(d, "i").test(text)).length,
+      years.filter((y) => new RegExp(`(?<!\\d)${y.replace(/^c\. /, "")}(?!\\d)`).test(text)).length +
+      days.filter((d) => new RegExp(d, "i").test(text)).length,
     file = `${t.from.file} ${t.caption ?? ""}`.replace(/[_.-]/g, " "),
     about =
       (NAME.test(name.name.replace(/_/g, " ")) && EVENT.test(text)) ||
@@ -106,7 +108,9 @@ export function datedIn(t: Table, m: Material): Dated | null {
       /\btimeline\b/i.test(text);
   if (told < (SPREAD.test(text) ? 1 : 2) || !(about || (SPREAD.test(text) && !nums.length && NAME.test(name.name.replace(/_/g, " "))))) return null;
   if (nums.length && !EVENT.test(text) && !/\bevents?\b|\bhappen/i.test(name.name.replace(/_/g, " ")) && !EVENT.test(file)) return null;
-  const sides = t.cols.filter((c) => !c.made && c !== when && c !== name && c.levels && c.lv && c.levels.length === 2 && rows.every((i) => c.lv![i]! >= 0)),
+  const sides = t.cols.filter(
+      (c) => !c.made && c !== when && c !== name && c.levels && c.lv && c.levels.length === 2 && rows.every((i) => c.lv![i]! >= 0),
+    ),
     low = text.toLowerCase(),
     side = sides.sort((a, b) => score(b) - score(a))[0];
   function score(c: Col): number {

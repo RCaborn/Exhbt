@@ -37,7 +37,9 @@ export function sorter(t: Table, c: Col, most = 60): Sorter | null {
       if (seen.size >= most) return null;
       j = seen.size;
       seen.set(k, j);
-      levels.push(c.num ? (c.type === "date" ? new Date(Math.floor(c.num[i]!) * 864e5).toISOString().slice(0, 10) : String(c.num[i])) : c.raw[i]!.trim());
+      levels.push(
+        c.num ? (c.type === "date" ? new Date(Math.floor(c.num[i]!) * 864e5).toISOString().slice(0, 10) : String(c.num[i])) : c.raw[i]!.trim(),
+      );
     }
     lv[i] = j;
     full++;
@@ -255,7 +257,16 @@ function between(t: Table, id: string, pairs: [number, number][], groups: number
       );
   }
   return some
-    ? { ...t, id, n: pairs.length, cols, left: [], keep: Uint8Array.from(pairs, ([a, b]) => (t.keep[a] && t.keep[b] ? 1 : 0)), holds: undefined, made: true }
+    ? {
+        ...t,
+        id,
+        n: pairs.length,
+        cols,
+        left: [],
+        keep: Uint8Array.from(pairs, ([a, b]) => (t.keep[a] && t.keep[b] ? 1 : 0)),
+        holds: undefined,
+        made: true,
+      }
     : null;
 }
 /** Whether a column's values come round again, as the steps of many runs do. */
@@ -504,8 +515,9 @@ export function lettered(t: Table): Col[] {
       const own = c.name.trim().toLowerCase(),
         v = c.raw.map((r, i) =>
           has(c, i) && r.trim().toLowerCase() !== own
-            ? (/^(.*?[A-Za-z)])[\s_#.-]*(?:(?:rep|run|trial|sample|pos(?:ition)?|no)\.?\s*)?\d{1,3}[a-z]?$/.exec(r.trim())?.[1]?.replace(/[\s_#.-]+$/, "") ??
-              "")
+            ? (/^(.*?[A-Za-z)])[\s_#.-]*(?:(?:rep|run|trial|sample|pos(?:ition)?|no)\.?\s*)?\d{1,3}[a-z]?$/
+                .exec(r.trim())?.[1]
+                ?.replace(/[\s_#.-]+$/, "") ?? "")
             : null,
         ),
         full = v.filter((q) => q !== null),
@@ -578,7 +590,8 @@ export function gathered(t: Table, names: string[]): Col[] {
     bands = stretches(names);
   for (const c of t.cols) {
     if (c.type === "date" && c.num) {
-      if (pairOf) put(c, (i) => (Number.isNaN(c.num![i]!) ? -1 : day(((Math.floor(c.num![i]!) % 7) + 7) % 7)), `weekdays and weekends, from "${c.name}"`);
+      if (pairOf)
+        put(c, (i) => (Number.isNaN(c.num![i]!) ? -1 : day(((Math.floor(c.num![i]!) % 7) + 7) % 7)), `weekdays and weekends, from "${c.name}"`);
       if (season) put(c, (i) => (Number.isNaN(c.num![i]!) ? -1 : inSeason(new Date(c.num![i]! * 864e5).getUTCMonth())), `seasons, from "${c.name}"`);
       continue;
     }

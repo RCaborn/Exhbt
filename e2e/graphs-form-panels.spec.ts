@@ -137,7 +137,11 @@ test("the panels form: what it is offered for, what it draws and says, and what 
         ]),
       ).flat(),
       top = (k: number) => Math.max(...rows.filter((r) => r[0] === `P${k + 1}` && r[2] && r[2] !== "n/a").map((r) => Number(r[2]))).toFixed(1);
-    const m = await material("glucose.csv", [["Person", "Minutes after drink", "Glucose mmol/L"], ...rows], "# Glucose\n\nSix people drank the same drink.\n"),
+    const m = await material(
+        "glucose.csv",
+        [["Person", "Minutes after drink", "Glucose mmol/L"], ...rows],
+        "# Glucose\n\nSix people drank the same drink.\n",
+      ),
       g = from(
         plan(
           { title: `Glucose peaked at ${top(0)} mmol/L in P1 and lower in the rest`, measure: "Peak glucose", unit: "mmol/L", strong: ["P1"] },
@@ -210,12 +214,17 @@ test("the panels form: what it is offered for, what it draws and says, and what 
     for (const r of q.rows) r.cells[3] = null;
     const h = from(q, m);
     keep("months", h);
-    is("months: the foot says months, and the cap keeps its decimal", /Sep/.test(seen(h!)) && !/\b15\b/.test(seen(h!)) && /100\.5/.test(seen(h!)), seen(h!));
+    is(
+      "months: the foot says months, and the cap keeps its decimal",
+      /Sep/.test(seen(h!)) && !/\b15\b/.test(seen(h!)) && /100\.5/.test(seen(h!)),
+      seen(h!),
+    );
     is(
       "months: a line breaks at the month nobody has",
       !!h &&
-        [...figure(h, [720], { id: "v" }).html.matchAll(/ d="(M[^"]*L[^"]*)"/g)].filter((x) => x[1]!.split("M").length === 3 && x[1]!.split("L").length === 6)
-          .length >= 9,
+        [...figure(h, [720], { id: "v" }).html.matchAll(/ d="(M[^"]*L[^"]*)"/g)].filter(
+          (x) => x[1]!.split("M").length === 3 && x[1]!.split("L").length === 6,
+        ).length >= 9,
     );
   }
   {
@@ -227,7 +236,12 @@ test("the panels form: what it is offered for, what it draws and says, and what 
         const at = new Date(Date.UTC(2025, 2, 3 + k * 2, 9 + k, i)),
           hm = at.toISOString().slice(11, 16),
           day = k === 2 ? `0${3 + k * 2}/03/25` : at.toISOString().slice(0, 10);
-        rows.push([String(k + 1), `${day} ${hm}`, i === n ? "cut out" : (22 + i * (k > 1 ? 0.55 : 0.32) + wob(0.8)).toFixed(1), k > 1 ? "covered" : "open"]);
+        rows.push([
+          String(k + 1),
+          `${day} ${hm}`,
+          i === n ? "cut out" : (22 + i * (k > 1 ? 0.55 : 0.32) + wob(0.8)).toFixed(1),
+          k > 1 ? "covered" : "open",
+        ]);
         if (k === 1 && i === 20) rows.push([...rows.at(-1)!]);
       }
     });
@@ -288,7 +302,11 @@ test("the panels form: what it is offered for, what it draws and says, and what 
       ],
       "# Poll\n\nEighty replies.\n",
     );
-    is("poll: replies in the order they came are no run", F.offers(poll.tables[0]!, poll).length === 0, JSON.stringify(F.offers(poll.tables[0]!, poll)));
+    is(
+      "poll: replies in the order they came are no run",
+      F.offers(poll.tables[0]!, poll).length === 0,
+      JSON.stringify(F.offers(poll.tables[0]!, poll)),
+    );
     const few = await material(
       "few.csv",
       [["Site", "Week", "Count"], ...["A", "B", "C", "D"].flatMap((s) => [1, 2].map((w) => [s, w, w * 3]))],

@@ -95,13 +95,27 @@ test("the net form: what it is offered for, what it draws and says, and what it 
       "# Who sits with whom\n\nI asked 26 pupils to name their friends.",
     ),
     total = pick.reduce((n, p) => n + p.length, 0),
-    g2 = drawn("net", friends, { title: `Only 2 of ${total} friendships cross between the two years`, strong: [], rowIs: "pupil", rowsAre: "pupils" });
+    g2 = drawn("net", friends, {
+      title: `Only 2 of ${total} friendships cross between the two years`,
+      strong: [],
+      rowIs: "pupil",
+      rowsAre: "pupils",
+    });
   keep("friends", g2, { edit: { part: "n", row: kids.length + 3 * 3 + 3, to: 0 } });
   is("friends: the two that cross are counted", !!g2 && seen(g2).includes(`of ${total}`), g2 ? seen(g2) : "");
   is("friends: Year is the group", g2?.recipe.names.side === "Year", JSON.stringify(g2?.recipe.names));
 
   /* 3. bees and flowers: two kinds, many of them never seen together */
-  const bees = ["Buff-tailed bumblebee", "Honeybee", "Red mason bee", "Tawny mining bee", "Hoverfly", "Garden bumblebee", "Leafcutter bee", "Wool carder bee"],
+  const bees = [
+      "Buff-tailed bumblebee",
+      "Honeybee",
+      "Red mason bee",
+      "Tawny mining bee",
+      "Hoverfly",
+      "Garden bumblebee",
+      "Leafcutter bee",
+      "Wool carder bee",
+    ],
     plants = ["Comfrey", "Lavender", "Clover", "Foxglove", "Bramble", "Ivy", "Oxeye daisy", "Thyme", "Knapweed", "Dandelion"],
     met: Rows = [];
   const r3 = dice(5);
@@ -152,7 +166,11 @@ test("the net form: what it is offered for, what it draws and says, and what it 
   const refs = await material("citations.csv", [["citing", "cited"], ...cites], "# Reading lists\n\nA citation network."),
     g5 = drawn("net", refs, { title: `${n11} papers cite the same one`, strong: ["Paper 12"], rowIs: "paper", rowsAre: "papers" });
   keep("citations", g5, { edit: { part: "n", row: papers.length + cites.findIndex((c) => c[1] === "Paper 12"), to: 0 } });
-  is("citations: those left out are counted in view", !!g5 && /70 with the fewest links aren.t drawn/.test(seen(g5)), g5 ? seen(g5).slice(0, 200) : "");
+  is(
+    "citations: those left out are counted in view",
+    !!g5 && /70 with the fewest links aren.t drawn/.test(seen(g5)),
+    g5 ? seen(g5).slice(0, 200) : "",
+  );
 
   /* 6. three departments, the group of each end kept in its own column, a name that is linked to itself and a gap */
   const dept = ["Wards", "Labs", "Pharmacy"],
@@ -176,7 +194,12 @@ test("the net form: what it is offered for, what it draws and says, and what it 
       [["sender", "receiver", "emails", "sender dept", "receiver dept"], ...mail],
       "# Emails in one week\n\nWho wrote to whom.",
     ),
-    g6 = drawn("net", post, { title: `${crossed} of ${mail.length - 2} links were between departments`, strong: [], rowIs: "person", rowsAre: "staff" });
+    g6 = drawn("net", post, {
+      title: `${crossed} of ${mail.length - 2} links were between departments`,
+      strong: [],
+      rowIs: "person",
+      rowsAre: "staff",
+    });
   keep("emails", g6, { edit: { part: "n", row: 24 + mail.slice(2).findIndex((m) => m[3] !== m[4]), to: 0 } });
   is("emails: what was left out is said", (g6?.recipe.notes ?? []).length >= 2, JSON.stringify(g6?.recipe.notes));
 
@@ -206,8 +229,15 @@ test("the net form: what it is offered for, what it draws and says, and what it 
       csv("staff.csv", [["code", "port", "years"], ...who.map((w, i) => [w.id, w.site, 1 + (i % 9)])]),
       file("report.md", "# Two ports\n\nWho asks whom for help in Dover and Calais."),
     ]),
-    g7 = drawn("net", port, { title: `One clerk holds 11 of the ${cross7} links between the ports`, strong: ["N05"], rowIs: "clerk", rowsAre: "clerks" });
-  keep("ports", g7, { edit: { part: "n", row: who.length + asks.findIndex((a) => a[0] === "N05" && Number(a[1]!.toString().slice(1)) > 17), to: 0 } });
+    g7 = drawn("net", port, {
+      title: `One clerk holds 11 of the ${cross7} links between the ports`,
+      strong: ["N05"],
+      rowIs: "clerk",
+      rowsAre: "clerks",
+    });
+  keep("ports", g7, {
+    edit: { part: "n", row: who.length + asks.findIndex((a) => a[0] === "N05" && Number(a[1]!.toString().slice(1)) > 17), to: 0 },
+  });
   is("ports: the number is that clerk's own", g7?.recipe.facts.some((x) => x.key === "cross:N05") === true, JSON.stringify(g7?.recipe.facts));
   if (g7) {
     const row = who.length + asks.findIndex((a) => a[0] === "N05" && done.has("4-18") && a[1] === "N19"),
@@ -216,7 +246,12 @@ test("the net form: what it is offered for, what it draws and says, and what it 
     is("ports: the same picture every time", layout(g7, 720, { id: "a" }).svg === layout(JSON.parse(JSON.stringify(g7)), 720, { id: "a" }).svg);
   }
   /* with nobody named the number says who */
-  const g7b = drawn("net", port, { title: `One clerk holds 11 of the ${cross7} links between the ports`, strong: [], rowIs: "clerk", rowsAre: "clerks" });
+  const g7b = drawn("net", port, {
+    title: `One clerk holds 11 of the ${cross7} links between the ports`,
+    strong: [],
+    rowIs: "clerk",
+    rowsAre: "clerks",
+  });
   is("ports: the number alone finds the clerk", !!g7b && seen(g7b).includes("N05"), g7b ? seen(g7b) : "");
   const g8 = drawn("net", port, { title: "N02 has the most links of anyone", strong: ["N02"], rowIs: "clerk", rowsAre: "clerks" });
   is("a wrong claim to have the most is not kept", !!g8 && !/most/.test(T(g8)), T(g8));
@@ -289,9 +324,17 @@ test("the net form: what it is offered for, what it draws and says, and what it 
     ],
     survey: [
       ["pupil", "house", "club", "score"],
-      ...Array.from({ length: 30 }, (_, i) => [`P${i}`, ["Red", "Blue", "Green", "Gold"][i % 4]!, ["Chess", "Art", "Film", "Judo", "Choir"][i % 5]!, 40 + i]),
+      ...Array.from({ length: 30 }, (_, i) => [
+        `P${i}`,
+        ["Red", "Blue", "Green", "Gold"][i % 4]!,
+        ["Chess", "Art", "Film", "Judo", "Choir"][i % 5]!,
+        40 + i,
+      ]),
     ],
-    switched: [["voted 2019", "voted 2024"], ...Array.from({ length: 40 }, (_, i) => [["Red", "Blue", "Gold"][i % 3]!, ["Red", "Blue", "Gold"][(i * 7) % 3]!])],
+    switched: [
+      ["voted 2019", "voted 2024"],
+      ...Array.from({ length: 40 }, (_, i) => [["Red", "Blue", "Gold"][i % 3]!, ["Red", "Blue", "Gold"][(i * 7) % 3]!]),
+    ],
   };
   for (const [n, rows] of Object.entries(none)) {
     const m = await material(`${n}.csv`, rows, "# A\n\nMy network of words.");

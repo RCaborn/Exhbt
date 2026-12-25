@@ -24,7 +24,11 @@ export const AVERAGES: Record<string, Case> = {
     files: md(
       "# Bean plants in three soils\n\nWe grew 45 bean plants, 15 in each soil, and measured them after four weeks. Loam gave the tallest plants.\n\nTable 1. Height after four weeks\n\n| Soil | n | Mean height (cm) | SD (cm) |\n|---|---|---|---|\n| Clay | 15 | 12.4 | 3.1 |\n| Loam | 15 | 19.8 | 2.6 |\n| Sand | 15 | 9.1 | 2.2 |\n",
     ),
-    a: ans("dots", "Mean height, cm", soil(""), { row: "soil/soils", strong: ["Loam"], title: "Bean plants grew tallest in loam, 19.8 cm on average" }),
+    a: ans("dots", "Mean height, cm", soil(""), {
+      row: "soil/soils",
+      strong: ["Loam"],
+      title: "Bean plants grew tallest in loam, 19.8 cm on average",
+    }),
   },
   pm: {
     kind: "se",
@@ -83,7 +87,10 @@ export const AVERAGES: Record<string, Case> = {
     conf: 95,
     first: [0.4, 0.4],
     files: [
-      { name: "sleep.csv", text: "year_group,mean_hours,ci_low,ci_high\nYear 7,9.1,8.7,9.5\nYear 9,8.3,7.9,8.8\nYear 11,7.4,7.0,7.9\nYear 13,6.8,6.3,7.2\n" },
+      {
+        name: "sleep.csv",
+        text: "year_group,mean_hours,ci_low,ci_high\nYear 7,9.1,8.7,9.5\nYear 9,8.3,7.9,8.8\nYear 11,7.4,7.0,7.9\nYear 13,6.8,6.3,7.2\n",
+      },
       ...md(
         "# Sleep by year group\n\nWe asked 160 pupils how long they slept on school nights. Sleep fell with age. The limits in the file are 95% confidence intervals for each mean.\n",
       ),
@@ -126,7 +133,13 @@ export const AVERAGES: Record<string, Case> = {
         ["Video", "4.2", "6.1", "8.0", "10.3", "12.6"],
         ["Coach", "4.5", "9.4", "15.8", "21.7", "27.9"],
       ],
-      { across: ["1", "2", "3", "4", "5"], along: "Week", row: "group/groups", strong: ["Coach"], title: "Coached jugglers reached 27.9 catches by week 5" },
+      {
+        across: ["1", "2", "3", "4", "5"],
+        along: "Week",
+        row: "group/groups",
+        strong: ["Coach"],
+        title: "Coached jugglers reached 27.9 catches by week 5",
+      },
     ),
   },
   turned: {
@@ -219,7 +232,9 @@ export const AVERAGES: Record<string, Case> = {
   },
   some: {
     kind: null,
-    files: md("# Paper planes\n\n| Plane | Mean flight (m) | SD |\n|---|---|---|\n| Dart | 11.2 | 1.4 |\n| Glider | 14.6 | 2.2 |\n| Hoop | 6.3 | |\n"),
+    files: md(
+      "# Paper planes\n\n| Plane | Mean flight (m) | SD |\n|---|---|---|\n| Dart | 11.2 | 1.4 |\n| Glider | 14.6 | 2.2 |\n| Hoop | 6.3 | |\n",
+    ),
     a: ans(
       "dots",
       "Mean flight, m",

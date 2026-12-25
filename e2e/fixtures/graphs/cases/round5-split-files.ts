@@ -77,7 +77,18 @@ export const percents = (g: {
   leftOut: [],
 });
 
-export type Want = { of: string; op: string; v: number; n: number; name: RegExp; share: RegExp; notes?: RegExp; none?: RegExp; ticks?: RegExp; row?: string };
+export type Want = {
+  of: string;
+  op: string;
+  v: number;
+  n: number;
+  name: RegExp;
+  share: RegExp;
+  notes?: RegExp;
+  none?: RegExp;
+  ticks?: RegExp;
+  row?: string;
+};
 export type Case = {
   id: string;
   name: string;
@@ -267,7 +278,14 @@ export async function cases(seed = 0): Promise<Case[]> {
       ],
       at,
       vague: [/(?:by|on) day (?:7|14)/gi, "early"],
-      c: parts({ part: "Up by day 7", whole: "Seeds", measure: "Seeds up by day 7", title: "Soaking brought the seeds up sooner", rowIs: "seeds", rows: t }),
+      c: parts({
+        part: "Up by day 7",
+        whole: "Seeds",
+        measure: "Seeds up by day 7",
+        title: "Soaking brought the seeds up sooner",
+        rowIs: "seeds",
+        rows: t,
+      }),
       want: { of: "Day it came up", op: "<=", v: 7, n: at.length, name: /^Day 7$/, share: /^up by day 7$/, row: "seed" },
     });
   }
@@ -315,7 +333,9 @@ export async function cases(seed = 0): Promise<Case[]> {
       name: "under 20 minutes, typed as mm:ss",
       files: [
         T("5k.csv", text),
-        report(`Harriers had ${t[0]![1]} of ${t[0]![2]} runners under 20 minutes, Striders ${t[1]![1]} of ${t[1]![2]} and Juniors ${t[2]![1]} of ${t[2]![2]}.`),
+        report(
+          `Harriers had ${t[0]![1]} of ${t[0]![2]} runners under 20 minutes, Striders ${t[1]![1]} of ${t[1]![2]} and Juniors ${t[2]![1]} of ${t[2]![2]}.`,
+        ),
       ],
       at,
       vague: [/(?:in )?under 20 minutes/gi, "quick"],
@@ -446,7 +466,10 @@ export async function cases(seed = 0): Promise<Case[]> {
     out.push({
       id: "calls",
       name: "calls answered within 10 seconds, percentages alone",
-      files: [T("calls.csv", text), report(`On weekdays ${p[0]![1][0]}% of calls were answered within 10 seconds. At the weekend it was ${p[1]![1][0]}%.`)],
+      files: [
+        T("calls.csv", text),
+        report(`On weekdays ${p[0]![1][0]}% of calls were answered within 10 seconds. At the weekend it was ${p[1]![1][0]}%.`),
+      ],
       at,
       vague: [/within 10 seconds/gi, "quickly"],
       c: percents({ measure: "Calls answered within 10 seconds", title: "Weekend callers waited longer", rows: p }),
@@ -532,7 +555,10 @@ export async function cases(seed = 0): Promise<Case[]> {
     // Several measures in one file, the file's own yes/no beside them, and two of the readings blank.
     const r = rng(25 + 1000 * seed),
       G = ["Site A", "Site B"],
-      rows = Array.from({ length: 88 }, (_, i) => ({ g: G[i % 2]!, v: i % 44 === 7 ? null : Number(((i % 2 ? 6.7 : 7.3) + 0.45 * gauss(r)).toFixed(1)) })),
+      rows = Array.from({ length: 88 }, (_, i) => ({
+        g: G[i % 2]!,
+        v: i % 44 === 7 ? null : Number(((i % 2 ? 6.7 : 7.3) + 0.45 * gauss(r)).toFixed(1)),
+      })),
       text = `Sample,Site,pH,Temp (°C),Dissolved oxygen (mg/l),Rained?\n${rows.map((q, i) => `${i + 1},${q.g},${q.v ?? ""},${(9 + 4 * r()).toFixed(1)},${(7 + 3 * r()).toFixed(1)},${["Y", "N"][int(r, 0, 1)]}`).join("\n")}\n`,
       at = rows.flatMap((q): [string, number][] => (q.v === null ? [] : [[q.g, q.v]])),
       t = tally(at, G, (v) => v < 7);

@@ -167,7 +167,13 @@ export const TALLIES: Record<string, (r: Rng) => Case> = {
           ...G.map((g, i): Put[] => [g, ...c[i]!, L[i]!.length, f2(mean(L[i]!)), f2(sd(L[i]!))]),
         ]),
       ],
-      copied: copy({ kind: "dots", measure: "Mean focus rating", rows: G.map((g, i) => [g, [mean(L[i]!)]] as [string, number[]]), rowIs: "condition", dp: 2 }),
+      copied: copy({
+        kind: "dots",
+        measure: "Mean focus rating",
+        rows: G.map((g, i) => [g, [mean(L[i]!)]] as [string, number[]]),
+        rowIs: "condition",
+        dp: 2,
+      }),
       n: sum(L.map((q) => q.length)),
       say: "Each person rated one condition.",
     };
@@ -208,7 +214,10 @@ export const TALLIES: Record<string, (r: Rng) => Case> = {
       b = lean(r, int(r, 28, 60), 7, 3.9, 1.4),
       A = spread(a, V),
       B = spread(b, V),
-      one = (name: string, c: number[]): Sheet => ({ name, rows: [["Quiz score", "Pupils"], ...V.map((v, i): Put[] => [v, c[i]!]), ["Total", sum(c)]] });
+      one = (name: string, c: number[]): Sheet => ({
+        name,
+        rows: [["Quiz score", "Pupils"], ...V.map((v, i): Put[] => [v, c[i]!]), ["Total", sum(c)]],
+      });
     return {
       files: book("quiz.xlsx", [one("Autumn", a), one("Spring", b)]).then((q) => [q]),
       copied: copy({
@@ -341,7 +350,9 @@ export const TALLIES: Record<string, (r: Rng) => Case> = {
       c = [1.6, 2.6, 2.9, 2].map((m) => lean(r, int(r, 34, 49), 5, m, 1)),
       p = c.map((q) => (100 * (q[3]! + q[4]!)) / sum(q));
     return {
-      files: [text("commute.csv", [["How do you travel?", "1", "2", "3", "4", "5", "Replies"], ...G.map((g, i): Put[] => [g, ...c[i]!, sum(c[i]!)])])],
+      files: [
+        text("commute.csv", [["How do you travel?", "1", "2", "3", "4", "5", "Replies"], ...G.map((g, i): Put[] => [g, ...c[i]!, sum(c[i]!)])]),
+      ],
       copied: copy({
         kind: "dots",
         measure: "Rated their journey 4 or 5",
@@ -712,7 +723,8 @@ export const SIDE: Record<string, (r: Rng) => Case> = {
 
 /* ---------------- several tables on one sheet ---------------- */
 
-export const some = (r: Rng, n: number, mid: number, wide: number, dp = 0) => Array.from({ length: n }, () => Number((mid + wide * g1(r)).toFixed(dp))),
+export const some = (r: Rng, n: number, mid: number, wide: number, dp = 0) =>
+    Array.from({ length: n }, () => Number((mid + wide * g1(r)).toFixed(dp))),
   blank: Put[] = [null];
 /** Rows of one table beside another's, the shorter one ending in empty cells. */
 export const besides = (a: Put[][], b: Put[][], gap = 1): Put[][] => {
@@ -901,7 +913,10 @@ export const BLOCKS: Record<string, (r: Rng) => Case> = {
       ];
     return {
       files: book("sleep diary.xlsx", [
-        { name: "Diary", rows: [["Sleep diary, one night each"], blank, ...besides(t("Phone in the bedroom", a, "A"), t("Phone left downstairs", b, "B"))] },
+        {
+          name: "Diary",
+          rows: [["Sleep diary, one night each"], blank, ...besides(t("Phone in the bedroom", a, "A"), t("Phone left downstairs", b, "B"))],
+        },
       ]).then((q) => [q]),
       copied: copy({
         kind: "dots",

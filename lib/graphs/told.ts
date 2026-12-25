@@ -32,7 +32,13 @@ type Stretch = { lo: number; hi: number; name: string; near: string };
  * The stretches of a run the write-up works with, and what it says of each: "between 80 and 96 cm charcoal averages 66", "the first 20 minutes after the
  * warm-up against the last 20". One is taken only where the file's own readings give the write-up's numbers back.
  */
-export function toldOf(t: Table, x: Col, ys: Col[], sentences: readonly Sentence[], from: number): { facts: Fact[]; names: Record<string, string> } | null {
+export function toldOf(
+  t: Table,
+  x: Col,
+  ys: Col[],
+  sentences: readonly Sentence[],
+  from: number,
+): { facts: Fact[]; names: Record<string, string> } | null {
   if (!x.num || !x.unit || x.type === "date" || ys.some((c) => !c.num)) return null;
   const said = sentences.filter((s) => s.under !== "table").map((s) => s.text),
     text = said.join(" "),
@@ -55,7 +61,8 @@ export function toldOf(t: Table, x: Col, ys: Col[], sentences: readonly Sentence
         v: Number(m[1]!.replace(/,/g, "")),
         dp: (m[1]!.split(".")[1] ?? "").length,
       }));
-  const inside = (c: Col, q: Stretch) => rows.filter((i) => has(c, i) && x.num![i]! >= q.lo - 1e-9 && x.num![i]! <= q.hi + 1e-9).map((i) => c.num![i]!),
+  const inside = (c: Col, q: Stretch) =>
+      rows.filter((i) => has(c, i) && x.num![i]! >= q.lo - 1e-9 && x.num![i]! <= q.hi + 1e-9).map((i) => c.num![i]!),
     mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length,
     gives = (v: number, w: { v: number; dp: number }) => Math.abs(v - w.v) <= 0.5 * 10 ** -w.dp + 1e-9;
   const meant = (c: Col, q: Stretch) => {
@@ -101,7 +108,8 @@ export function toldOf(t: Table, x: Col, ys: Col[], sentences: readonly Sentence
       const f = by(m[4]!);
       if (!f || facts.length) continue;
       const q: Stretch = { lo: value(m[1]!) * f, hi: value(m[3]!) * f, name: `${m[1]} to ${m[3]} ${m[4]}`, near: said.slice(k, k + 3).join(" ") };
-      if (q.lo < first || q.hi > last || q.hi <= q.lo || (q.lo === first && q.hi === last) || !/\b(?:average|averag\w+|mean)\b/i.test(q.near)) continue;
+      if (q.lo < first || q.hi > last || q.hi <= q.lo || (q.lo === first && q.hi === last) || !/\b(?:average|averag\w+|mean)\b/i.test(q.near))
+        continue;
       const found = ys.map((c) => meant(c, q));
       if (!found.some(Boolean)) continue;
       ys.forEach((c, j) => {

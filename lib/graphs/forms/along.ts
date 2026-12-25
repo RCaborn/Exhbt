@@ -6,7 +6,16 @@ import type { Layer, Line, Scene } from "@/components/graphs/draw/scene";
 /** What `stay` and `spans` share: how a stretch of time is said, and words set down beside lines that are drawn already. */
 
 /** The words for a stretch of time, shortest first, and how many days each has. */
-export const LONG: Record<string, number> = { second: 1 / 86400, minute: 1 / 1440, hour: 1 / 24, day: 1, week: 7, month: 30.4375, term: 0, year: 365.25 };
+export const LONG: Record<string, number> = {
+  second: 1 / 86400,
+  minute: 1 / 1440,
+  hour: 1 / 24,
+  day: 1,
+  week: 7,
+  month: 30.4375,
+  term: 0,
+  year: 365.25,
+};
 const UNIT = /\b(second|sec|minute|min|hour|hr|day|week|wk|month|mth|term|year|yr)s?\b/i,
   FULL: Record<string, string> = { sec: "second", min: "minute", hr: "hour", wk: "week", mth: "month", yr: "year", s: "second", h: "hour", d: "day" };
 /** "weeks_followed", "Time (days)" and "h" say what a time is counted in: "week", "day", "hour". */
@@ -32,10 +41,18 @@ export function momentsIn(words: string, unit: string): number[] {
     };
   const U = "(seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|wks?|months?|terms?|years?)";
   for (const m of words.matchAll(
-    new RegExp(`\\b${U}\\s(\\d+(?:\\.\\d+)?)(?![\\d%])|\\b(\\d+(?:\\.\\d+)?|a|one|${SMALL.slice(2).join("|")})[\\s-]${U}\\b`, "gi"),
+    new RegExp(
+      `\\b${U}\\s(\\d+(?:\\.\\d+)?(?![\\d%])|(?:one|${SMALL.slice(2).join("|")})\\b)|\\b(\\d+(?:\\.\\d+)?|a|one|${SMALL.slice(2).join("|")})[\\s-]${U}\\b`,
+      "gi",
+    ),
   )) {
-    if (m[1]) put(Number(m[2]), m[1]);
-    else {
+    if (m[1]) {
+      // "By month four" is a moment. "For months two shops" isn't.
+      const w = m[2]!.toLowerCase(),
+        k = w === "one" ? 1 : SMALL.indexOf(w);
+      if (k < 1) put(Number(w), m[1]);
+      else if (!/s$/i.test(m[1])) put(k, m[1]);
+    } else {
       const t = m[3]!.toLowerCase(),
         n = t === "one" ? 1 : SMALL.indexOf(t);
       put(n > 0 ? n : Number(t), m[4]!);

@@ -42,7 +42,8 @@ const WHOSE = new RegExp(
     `\\b(?:the|this|that|these|those|its|their|our|any|a) ((?:[\\w'\u2019%.-]+ ){1,3}?)(?:${ANY}|${WAY})\\b|\\b(?:${ANY}|${WAY}) (?:in|of|for) ((?:(?!could|may|might|can|is|was)[\\w'\u2019-]+ ?){1,3})`,
     "i",
   ),
-  SIZES = /^(?:[\d.,%]+|averages?|means?|medians?|overall|observed|measured|apparent|main|whole|total|final|slight|little|tiny|same|last|first|clear|real)$/;
+  SIZES =
+    /^(?:[\d.,%]+|averages?|means?|medians?|overall|observed|measured|apparent|main|whole|total|final|slight|little|tiny|same|last|first|clear|real)$/;
 const another = (s: string, low: string): boolean => {
   const m = WHOSE.exec(s);
   return !!m && !wordsIn(m[1] ?? m[2] ?? "").every((w) => SIZES.test(w) || isTheirs(w, low));
@@ -139,5 +140,7 @@ export function once(tested: string, title: string, scale = ""): { line: string;
     line += (last < 0 ? "" : last === i - 2 ? all[i - 1]! : /[.!]$/.test(line) ? " " : /[.!]$/.test(all[i - 2]!) ? ". " : "; ") + t;
     last = i;
   }
-  return !gone.length || (line && (TEST.test(line) || (!COUNTED.test(line) && line.split(/\s+/).length < 3))) ? whole : { line, again: gone.join(". ") };
+  return !gone.length || (line && (TEST.test(line) || (!COUNTED.test(line) && line.split(/\s+/).length < 3)))
+    ? whole
+    : { line, again: gone.join(". ") };
 }

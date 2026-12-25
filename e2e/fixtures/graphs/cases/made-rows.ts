@@ -256,10 +256,10 @@ export function fromRows(a: Ans): Checked | null {
     const A = col(p, 0),
       B = col(q, 1),
       mark = lead >= 0 && cells[lead]![1] ? fact([B.name, by], `${by} = ${names[lead]}`, cells[lead]![1]!.v) : undefined;
-    return done({ form: "cloud", small: "points", x: A.name, y: [B.name], by, mark, ...noteOn(), names: { [A.name]: A.name, [B.name]: B.name } } as never, {
-      rows: names.length,
-      cols: [group, A, B],
-    });
+    return done(
+      { form: "cloud", small: "points", x: A.name, y: [B.name], by, mark, ...noteOn(), names: { [A.name]: A.name, [B.name]: B.name } } as never,
+      { rows: names.length, cols: [group, A, B] },
+    );
   }
   return null;
 }

@@ -222,7 +222,9 @@ export function mend(raw: unknown): Answer | null {
   let rows = (
     isMap(given)
       ? Object.entries(given).map(([k, v]) =>
-          isMap(v) && (v.values ?? v.value) !== undefined ? rowIn({ ...v, name: said(v.name) || k }, across) : { name: said(k), values: many(v, across) },
+          isMap(v) && (v.values ?? v.value) !== undefined
+            ? rowIn({ ...v, name: said(v.name) || k }, across)
+            : { name: said(k), values: many(v, across) },
         )
       : list(given).map((r) => rowIn(r, across))
   ).filter((r): r is { name: string; values: string[] } => !!r);

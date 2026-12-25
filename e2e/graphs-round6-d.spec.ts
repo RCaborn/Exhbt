@@ -65,7 +65,7 @@ test("round6-d", async () => {
         .map((m) => clean(m[2]!))
         .filter(Boolean);
     const head = part(html, /(<h3[\s\S]*?<\/h3>)/g).join(" "),
-      over = part(html, /<p class="gx-each">([\s\S]*?)<\/p>/g).join(" "),
+      over = part(html, /<p class="gx-each"[^>]*>([\s\S]*?)<\/p>/g).join(" "),
       tested = part(html, /<p data-tested>([\s\S]*?)<\/p>/g).join(" "),
       told = part(html, /<p class="gx-told">([\s\S]*?)<\/p>/g).join(" "),
       press = part(html, /<li>([\s\S]*?)<\/li>/g),
@@ -226,15 +226,19 @@ test("round6-d", async () => {
       ["in the middle of the line", "240 bills in one caf\u00e9; the gap could be chance. Half came before the change"],
     ] as const) {
       const d = await tips({ title: full, tested, file: false });
-      seen(`their own doubt, ${what}`, d, "the gap could be chance");
+      /* It stands under the title now, in code's words, and nowhere else. */ seen(`their own doubt, ${what}`, d);
       is(
-        `1 must: their own doubt, ${what}: the picture doesn\u2019t say it again`,
-        !!d.plain && WIDE.every((w) => !page(d.plain!, w).shown.replace(/ \| /g, " ").includes(DOUBT)),
+        `1 must: their own doubt, ${what}: neither the picture nor the line under it says it again`,
+        !!d.plain &&
+          WIDE.every((w) => {
+            const p = page(d.plain!, w);
+            return p.over.includes(DOUBT) && !/could be chance/i.test(`${p.on.replace(/ \| /g, " ")} ${p.tested} ${p.told} ${p.press.join(" ")}`);
+          }),
         d.plain && page(d.plain, 720).shown,
       );
       is(
         `1 must: their own doubt, ${what}: it follows the count, and the rest of the line waits and reads as it was typed`,
-        page(d.plain!, 340).tested === "240 bills; the gap could be chance." &&
+        page(d.plain!, 340).tested === "240 bills." &&
           page(d.plain!, 340).press.includes(
             what.startsWith("at") ? "In one caf\u00e9, half before the change." : "In one caf\u00e9. Half came before the change.",
           ),
@@ -258,11 +262,19 @@ test("round6-d", async () => {
     }
     {
       const d = await tips({ title: "Tips were about the same with a thank-you on the bill", tested: "240 bills, half of them after the change" });
-      is("1 must not: a title that claims no gap leaves the rows\u2019 picture as it was", !!d.plain && WIDE.every((w) => !times(d.plain!, w)), why(d));
+      is(
+        "1 must not: a title that claims no gap leaves the rows\u2019 picture as it was",
+        !!d.plain && WIDE.every((w) => !times(d.plain!, w)),
+        why(d),
+      );
     }
     {
       const d = await tips({ title: "A thank-you on the bill made no clear difference to tips", tested: "240 bills, half of them after the change" });
-      is("1 must not: the title says there is nothing in it", !!d.every && [d.plain, d.every].every((g) => !g || WIDE.every((w) => !times(g, w))), why(d));
+      is(
+        "1 must not: the title says there is nothing in it",
+        !!d.every && [d.plain, d.every].every((g) => !g || WIDE.every((w) => !times(g, w))),
+        why(d),
+      );
     }
 
     // Every form there is, at every size, with a note of its own or none and a long line about the test.
@@ -377,7 +389,12 @@ test("round6-d", async () => {
       );
     {
       const g = of("40 pots, 20 under each lamp; the gap could be chance");
-      two("must: the pots are counted over the picture, so the line under it says only the rest", g, DOTS, "20 under each lamp; the gap could be chance.");
+      two(
+        "must: the pots are counted over the picture, so the line under it says only the rest",
+        g,
+        DOTS,
+        "20 under each lamp; the gap could be chance.",
+      );
       both(
         "2 must: the count stands once in view, and isn\u2019t said again behind the press",
         (w) => words(g, w).match(/\b40\b/g)?.length === 1 && !page(g, w).press.some((t) => /\b40\b/.test(t)),
@@ -431,7 +448,12 @@ test("round6-d", async () => {
     );
     // Nothing that is said once is lost.
     two("must not: another count of another thing", of("Two seed trays, 15 weeks from sowing"), DOTS, "Two seed trays, 15 weeks from sowing.");
-    two("must not: the same number of something else", of("40 days in one greenhouse, turned every day"), DOTS, "40 days in one greenhouse, turned every day.");
+    two(
+      "must not: the same number of something else",
+      of("40 days in one greenhouse, turned every day"),
+      DOTS,
+      "40 days in one greenhouse, turned every day.",
+    );
     two("must not: some of them", of("12 pots lost their label, and were sown again"), DOTS, "12 pots lost their label, and were sown again.");
     two(
       "must not: a height isn\u2019t a count",
@@ -440,7 +462,8 @@ test("round6-d", async () => {
       "Sown together, against the 24 cm shops want.",
     );
     {
-      const f = (over: string, test: string, row = "reading", names: string[] = [], view: string[] = []) => counted(over, test, [row, `${row}s`], names, view);
+      const f = (over: string, test: string, row = "reading", names: string[] = [], view: string[] = []) =>
+        counted(over, test, [row, `${row}s`], names, view);
       const cases: [string, ReturnType<typeof f>, string, string][] = [
         [
           "must: which readings they are stays over the picture",
@@ -674,7 +697,12 @@ test("round6-d", async () => {
       ["and with the note on that other line", heaps([DRAIN, "Open", "6"]), "30% less"],
       [
         "a share among five names",
-        heaps(undefined, { ...HEAPS, "By the wall": "19.0 17.4 14.9 13.1", "In the tub": "18.0 16.9 15.0 14.4", "Turned weekly": "21.0 16.0 13.0 12.4" }),
+        heaps(undefined, {
+          ...HEAPS,
+          "By the wall": "19.0 17.4 14.9 13.1",
+          "In the tub": "18.0 16.9 15.0 14.4",
+          "Turned weekly": "21.0 16.0 13.0 12.4",
+        }),
         "30% less",
       ],
       [
@@ -699,7 +727,8 @@ test("round6-d", async () => {
         g ? ALL.map((w) => show(g, w)) : why(d),
       );
       if (!g) continue;
-      for (const w of ALL) is(`3 must: ${what}: it stands clear of every other piece of writing, ${w} wide`, !close(g, w).length, [close(g, w), show(g, w)]);
+      for (const w of ALL)
+        is(`3 must: ${what}: it stands clear of every other piece of writing, ${w} wide`, !close(g, w).length, [close(g, w), show(g, w)]);
       // It still goes with its own number or name: that stands straight over it, or beside it.
       for (const w of [340, 720]) {
         const T = all(g, w),
@@ -750,7 +779,10 @@ test("round6-d", async () => {
       );
       if (g)
         for (const w of ALL)
-          is(`3 must: two level lines: the share under the later average stands clear of its note, ${w} wide`, !close(g, w).length, [close(g, w), show(g, w)]);
+          is(`3 must: two level lines: the share under the later average stands clear of its note, ${w} wide`, !close(g, w).length, [
+            close(g, w),
+            show(g, w),
+          ]);
     }
     // A grey name over a black note reads as its first words, as a grey share does. A bold one heads it.
     {
@@ -769,8 +801,14 @@ test("round6-d", async () => {
       for (const w of [520, 680, 720]) {
         const a = under(grey, w),
           b = under(dark, w);
-        is(`3 must: a grey name stands clear of its line\u2019s note, ${w} wide`, !!a && a.t === "Open" && !a.bold && a.gap >= 0.8, [a, show(grey, w)]);
-        is(`3 must not: a bold name still heads its line\u2019s note, ${w} wide`, !!b && b.t === "Covered" && b.bold && b.gap < 0.45, [b, show(dark, w)]);
+        is(`3 must: a grey name stands clear of its line\u2019s note, ${w} wide`, !!a && a.t === "Open" && !a.bold && a.gap >= 0.8, [
+          a,
+          show(grey, w),
+        ]);
+        is(`3 must not: a bold name still heads its line\u2019s note, ${w} wide`, !!b && b.t === "Covered" && b.bold && b.gap < 0.45, [
+          b,
+          show(dark, w),
+        ]);
       }
     }
     // The same in a spread, where "average" stands beside the number over the note.
@@ -938,7 +976,9 @@ test("round6-d", async () => {
       const others = [...level(d.svg, /gx-(?:grid|axis)\b/), ...level(d.svg, /gx-(?:mid|level)\b/)].filter((s) => Math.abs(s[1] - line) > 1),
         across = others.filter((s) => s[1] > b.y && s[1] < b.y + b.h && s[0] < b.x + b.w && s[2] > b.x).length,
         bars = level(d.svg, /gx-mid\b/),
-        number = level(d.svg, /gx-(?:grid|axis)\b/).some((s) => Math.abs(s[1] - line) > 1 && s[1] > b.y && s[1] < b.y + b.h && s[2] > b.x && b.x - s[0] < 28);
+        number = level(d.svg, /gx-(?:grid|axis)\b/).some(
+          (s) => Math.abs(s[1] - line) > 1 && s[1] > b.y && s[1] < b.y + b.h && s[2] > b.x && b.x - s[0] < 28,
+        );
       const alone = lead
         ? Math.min(
             ...d.hits.x.map((q, i) => Math.hypot(q - lead[2], d.hits.y[i]! - lead[3])),
@@ -1027,7 +1067,11 @@ test("round6-d", async () => {
           const q = named(d[k]!, w);
           is(`4 must: ${n}, ${k}: straight over its own line or under it, with no pointer, ${w} wide`, q.at === "line" && q.away <= 8, at(d[k]!, w));
           if (w > 500)
-            is(`4 must not: ${n}, ${k}: on one line of words where there is room, ${w} wide`, q.at === "line" && q.lines === 1 && q.across === 0, at(d[k]!, w));
+            is(
+              `4 must not: ${n}, ${k}: on one line of words where there is room, ${w} wide`,
+              q.at === "line" && q.lines === 1 && q.across === 0,
+              at(d[k]!, w),
+            );
         }
     }
     // A short name has its place at the line's right-hand end, as it had.
@@ -1053,9 +1097,13 @@ test("round6-d", async () => {
             .filter((q) => /5\.4|9\.1|timetable|ran by day/.test(q.t))
             .map((q) => `${q.t} ${Math.round(q.x)},${Math.round(q.y)}`)
             .join(" | ");
-      for (const w of [680, 720]) is(`4 must: between two averages, on two lines at its own line, ${w} wide`, named(two, w).at === "line", at(two, w));
+      for (const w of [680, 720])
+        is(`4 must: between two averages, on two lines at its own line, ${w} wide`, named(two, w).at === "line", at(two, w));
       for (const w of WIDE) {
-        is(`4 must not: and the averages\u2019 own words don\u2019t move for it, ${w} wide`, said(two, w) === said(far, w), [said(two, w), said(far, w)]);
+        is(`4 must not: and the averages\u2019 own words don\u2019t move for it, ${w} wide`, said(two, w) === said(far, w), [
+          said(two, w),
+          said(far, w),
+        ]);
         for (const g of [two, far, short]) {
           const q = named(g, w);
           if (q.at === "pointer")
@@ -1144,7 +1192,11 @@ test("round6-d", async () => {
       const led = pages.filter(({ q }) => q.at === "pointer"),
         own = pages.filter(({ q }) => q.at === "line"),
         tell = (l: typeof pages) => [l.length, l.map((p) => p.id).slice(0, 8)];
-      is("4 must: every limit is named, on the picture or under it", !pages.some(({ q }) => q.at === "gone"), tell(pages.filter(({ q }) => q.at === "gone")));
+      is(
+        "4 must: every limit is named, on the picture or under it",
+        !pages.some(({ q }) => q.at === "gone"),
+        tell(pages.filter(({ q }) => q.at === "gone")),
+      );
       is(
         `4 must: of ${pages.length} pages, fewer than one in ten need a pointer`,
         led.length * 10 < pages.length && own.length * 10 > pages.length * 8.5,
@@ -1189,7 +1241,12 @@ test("round6-d", async () => {
           (w) => {
             const p = page(g, w),
               h = hears(p);
-            return p.over === line && !ONE.test(owned([p.shown, ...p.press, h].join(" | "))) && p.count <= 40 && (listens === undefined || h.endsWith(listens));
+            return (
+              p.over === line &&
+              !ONE.test(owned([p.shown, ...p.press, h].join(" | "))) &&
+              p.count <= 40 &&
+              (listens === undefined || h.endsWith(listens))
+            );
           },
           (w) => tell(g, w),
         );
@@ -1238,7 +1295,9 @@ test("round6-d", async () => {
           ),
         ];
       if (o.runs)
-        files.push(file("burns.csv", `Wax,Candle,Burn time (hours)\n${WAX.flatMap((w, i) => o.runs![i]!.map((r, k) => `${w},${k + 1},${r}`)).join("\n")}\n`));
+        files.push(
+          file("burns.csv", `Wax,Candle,Burn time (hours)\n${WAX.flatMap((w, i) => o.runs![i]!.map((r, k) => `${w},${k + 1},${r}`)).join("\n")}\n`),
+        );
       if (o.sheet) files.push(file("table.csv", `Wax,${head}\n${WAX.map((w, i) => `${w},${v[i]}`).join("\n")}\n${o.foot ?? ""}\n`));
       return graph(files, {
         measure: o.measure ?? "Burn time, hours",
@@ -1306,7 +1365,10 @@ test("round6-d", async () => {
             (w) => tell(g, w),
           );
       };
-      once("the scale\u2019s own name says it", (await candles({ runs: RUNS, head: "Mean burn time (hours)", measure: "Mean burn time, hours" })).plain);
+      once(
+        "the scale\u2019s own name says it",
+        (await candles({ runs: RUNS, head: "Mean burn time (hours)", measure: "Mean burn time, hours" })).plain,
+      );
       once("the title says it", (await candles({ runs: RUNS, title: `${LONGEST} on average` })).plain);
       once("the line about the test says it", (await candles({ runs: RUNS, tested: "Averages of five candles of each wax in a still room" })).plain);
     }
@@ -1380,7 +1442,11 @@ test("round6-d", async () => {
         all = sum.map((c) => c.reduce((a, b) => a + b, 0).toFixed(2));
       still("the total of three combs", (await hives({ csv: WEIGHED, vals: all, measure: "Honey from each, kg" })).plain, SIX);
     }
-    still("one number written on every row of its hive", (await hives({ csv: combs((i) => COMBS[i]!.map(() => mean(COMBS[i]!).toFixed(2))) })).plain, SIX);
+    still(
+      "one number written on every row of its hive",
+      (await hives({ csv: combs((i) => COMBS[i]!.map(() => mean(COMBS[i]!).toFixed(2))) })).plain,
+      SIX,
+    );
     {
       const capped = (i: number) => Array.from({ length: 20 }, (_, k) => (k < 6 + ((i * 7) % 11) ? 1 : 0)),
         share = (i: number) => mean(capped(i)).toFixed(2);
@@ -1399,8 +1465,13 @@ test("round6-d", async () => {
     }
     still(
       "a scale that speaks of another average",
-      (await hives({ vals: ["12", "31", "22", "17", "25", "9"], measure: "Days above the county average", title: "The best comb had a month of warm days" }))
-        .plain,
+      (
+        await hives({
+          vals: ["12", "31", "22", "17", "25", "9"],
+          measure: "Days above the county average",
+          title: "The best comb had a month of warm days",
+        })
+      ).plain,
       SIX,
     );
     {
@@ -1585,7 +1656,11 @@ test("round6-d", async () => {
       ["Meaning", undefined],
       ["Firmness, N", undefined],
     ] as const)
-      is(`5 ${want ? "must" : "must not"}: \u201c${t}\u201d ${want ? `calls them ${want}s` : "calls them nothing"}`, middleIn(t) === want, middleIn(t));
+      is(
+        `5 ${want ? "must" : "must not"}: \u201c${t}\u201d ${want ? `calls them ${want}s` : "calls them nothing"}`,
+        middleIn(t) === want,
+        middleIn(t),
+      );
 
     // On frames of every kind: whatever a mark is known to be, nothing calls it one reading, nothing says twice that it is an average, and nothing else on the page gives way to that.
     {

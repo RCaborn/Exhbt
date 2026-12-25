@@ -63,7 +63,9 @@ export function wordNumber(s: string): number | null {
 function worth(m: RegExpMatchArray): number | null {
   const [h, t, o, one] = [m[1], m[2], m[3], m[4]].map((x) => x?.toLowerCase());
   if (!h && !t && !one) return null;
-  return (h ? (h === "a" ? 1 : ONES.indexOf(h)) * 100 : 0) + (t ? TENS.indexOf(t) * 10 : 0) + (o ? ONES.indexOf(o) : 0) + (one ? ONES.indexOf(one) : 0);
+  return (
+    (h ? (h === "a" ? 1 : ONES.indexOf(h)) * 100 : 0) + (t ? TENS.indexOf(t) * 10 : 0) + (o ? ONES.indexOf(o) : 0) + (one ? ONES.indexOf(one) : 0)
+  );
 }
 
 const SIGN = "[-+\\u2212\\u2013]",
@@ -81,7 +83,11 @@ const LESS = /^(?:<|≤|less than|under|below|fewer than|up to|just under)$/,
   MORE = /^(?:>|≥|more than|over|above|at least|just over)$/;
 
 /** Every number in a cell or a sentence, in order. A name with digits in it ("P05", "H1", "CO2") holds none. `comma` reads "1,5" as one and a half. */
-export function written(raw: string, comma = false, /** It is one cell of a table, where a B is a billion and no blood group. */ cell = false): Written[] {
+export function written(
+  raw: string,
+  comma = false,
+  /** It is one cell of a table, where a B is a billion and no blood group. */ cell = false,
+): Written[] {
   const s = comma ? raw.replace(/(?<![\d.])(\d+),(\d+)(?![\d,])/g, "$1.$2") : raw,
     out: Written[] = [];
   let done = 0;
@@ -172,7 +178,9 @@ export function written(raw: string, comma = false, /** It is one cell of a tabl
     const size =
         unit || k || power || m[10] || plus
           ? null
-          : (cell ? /^(?:[KMB]|bn)(?![A-Za-z\d/])|^\s?(?:thousand|million|billion)s?\b|^\s(?:[KM]|bn)$/ : /^(?:M|bn)(?![A-Za-z\d/-])/).exec(s.slice(end)),
+          : (cell ? /^(?:[KMB]|bn)(?![A-Za-z\d/])|^\s?(?:thousand|million|billion)s?\b|^\s(?:[KM]|bn)$/ : /^(?:M|bn)(?![A-Za-z\d/-])/).exec(
+              s.slice(end),
+            ),
       large = size ? sizeIn(size[0].trim()) : undefined;
     if (large) {
       const word = size![0].trim();
@@ -204,7 +212,9 @@ export function written(raw: string, comma = false, /** It is one cell of a tabl
     spread();
     if (!unit) its();
     if (spread() && unit) its();
-    const loose = /^\s?(?:\(\s?(?:approx\.?|approximately|est\.?|estimated)\s?\)|(?:approx\b\.?|approximately|ish\b|or so\b|est\b\.?))/i.exec(s.slice(end));
+    const loose = /^\s?(?:\(\s?(?:approx\.?|approximately|est\.?|estimated)\s?\)|(?:approx\b\.?|approximately|ish\b|or so\b|est\b\.?))/i.exec(
+      s.slice(end),
+    );
     if (loose) end += loose[0].length;
     // A bound said in words belongs to the sentence round it. A mark is part of how the number is written.
     const bound = plus
@@ -241,7 +251,8 @@ export function written(raw: string, comma = false, /** It is one cell of a tabl
     // "The new one", "no one", "one another": a word that stands for a thing.
     if (
       v === 1 &&
-      ((/\b(?:the|this|that)\s(?:[a-z]+\s){0,2}$/i.test(before) && /^\s+(?:is|was|has|had|did|does|with|by|that|which|we|i|he|she|they|it)\b/i.test(after)) ||
+      ((/\b(?:the|this|that)\s(?:[a-z]+\s){0,2}$/i.test(before) &&
+        /^\s+(?:is|was|has|had|did|does|with|by|that|which|we|i|he|she|they|it)\b/i.test(after)) ||
         (/\b(?:the|this|that|no|any|every|each|which|another|other|new|old|good|bad|big|small|first|last|next|right|wrong|[a-z]+er|[a-z]+est)\s$/i.test(
           before,
         ) &&
@@ -266,7 +277,9 @@ export function clockOf(values: string[], measure: string): Clock | undefined {
   const v = values.map(squash).filter(Boolean);
   if (!v.length || v.filter((s) => CLOCK.test(s) || SPOKEN.test(whole(s))).length < v.length * 0.6) return undefined;
   if (
-    /\bhours?\b|\bhrs?\b|\bh:mm|\bo'?clock\b|\btime of (?:day|night)|\b(?:sun|moon)(?:rise|set)\b|\b(?:bed|wak\w*|arriv\w*|start|finish) ?time/i.test(measure)
+    /\bhours?\b|\bhrs?\b|\bh:mm|\bo'?clock\b|\btime of (?:day|night)|\b(?:sun|moon)(?:rise|set)\b|\b(?:bed|wak\w*|arriv\w*|start|finish) ?time/i.test(
+      measure,
+    )
   )
     return "h";
   if (/\bmin/i.test(measure)) return "min";

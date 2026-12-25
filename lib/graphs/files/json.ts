@@ -6,7 +6,15 @@ import { cell, tableOf, type Column, type Found, type Held } from "./bytes";
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 const text = (c: unknown): string =>
-  c === null || c === undefined || typeof c === "object" ? "" : typeof c === "boolean" ? (c ? "yes" : "no") : typeof c === "number" ? cell(c) : String(c);
+  c === null || c === undefined || typeof c === "object"
+    ? ""
+    : typeof c === "boolean"
+      ? c
+        ? "yes"
+        : "no"
+      : typeof c === "number"
+        ? cell(c)
+        : String(c);
 
 /** The tables, or null where the file is a plain list of records or nothing this knows. */
 export function readShapes(v: unknown, file: string): Held | null {
@@ -46,7 +54,9 @@ function shapes(v: unknown, file: string, problems: string[]): Found[] | null {
     found: Found[] = [];
   if (!all.length || all.length > 5000) return null;
   // {"week": [1, 2, 3], "height": [2.1, 3.4, 5.2]}
-  const lists = all.filter((e): e is [string, unknown[]] => Array.isArray(e[1]) && e[1].length > 1 && !e[1].some((c) => c !== null && typeof c === "object")),
+  const lists = all.filter(
+      (e): e is [string, unknown[]] => Array.isArray(e[1]) && e[1].length > 1 && !e[1].some((c) => c !== null && typeof c === "object"),
+    ),
     sizes = new Map<number, [string, unknown[]][]>();
   for (const e of lists) sizes.set(e[1].length, [...(sizes.get(e[1].length) ?? []), e]);
   for (const [n, set] of sizes)
@@ -149,7 +159,8 @@ function drawn(shapes: unknown[]): number[][] {
   return most.map((l) => l.filter((_, i) => i % step === 0 || i === l.length - 1).flatMap((p) => spot(p) ?? [])).filter((l) => l.length > 3);
 }
 type Spot = [number, number];
-const spot = (p: unknown): Spot | null => (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0] as number, p[1] as number] : null);
+const spot = (p: unknown): Spot | null =>
+  Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0] as number, p[1] as number] : null;
 /** Where a shape is: a point as it stands, the middle of a line's or a cluster's points, and the balance point of an area's largest part. */
 function middle(g: unknown, deep: number): Spot | null {
   if (!obj(g) || deep > 4) return null;

@@ -114,7 +114,11 @@ test("round6-rows", async () => {
     const parks = lev("Park", ["Beeches", "Cooper Field", "Dell", "Eastgate", "Fen Side"]),
       bins = [num("Overflowing", [40, 71, 55, 38, 62]), num("Bins checked", [120, 130, 110, 140, 125])],
       shares = (over: any) =>
-        made({ form: "shares", x: "Park", y: ["Overflowing", "Bins checked"], title: "Overflowing bins are common in every park", ...over }, parks, ...bins);
+        made(
+          { form: "shares", x: "Park", y: ["Overflowing", "Bins checked"], title: "Overflowing bins are common in every park", ...over },
+          parks,
+          ...bins,
+        );
     both(
       "five parks and nobody named: none of them is dark",
       (w) => !dark(shares({}), w).length,
@@ -145,7 +149,17 @@ test("round6-rows", async () => {
           shares({
             mark: "F1",
             facts: [
-              { id: "F1", kind: "share", table: "T1", cols: ["Overflowing", "Park"], where: "Park = Beeches", value: 33.3, text: "33%", of: 120, from: "all" },
+              {
+                id: "F1",
+                kind: "share",
+                table: "T1",
+                cols: ["Overflowing", "Park"],
+                where: "Park = Beeches",
+                value: 33.3,
+                text: "33%",
+                of: 120,
+                from: "all",
+              },
             ],
           }),
           w,
@@ -155,7 +169,17 @@ test("round6-rows", async () => {
           shares({
             mark: "F1",
             facts: [
-              { id: "F1", kind: "share", table: "T1", cols: ["Overflowing", "Park"], where: "Park = Beeches", value: 33.3, text: "33%", of: 120, from: "all" },
+              {
+                id: "F1",
+                kind: "share",
+                table: "T1",
+                cols: ["Overflowing", "Park"],
+                where: "Park = Beeches",
+                value: 33.3,
+                text: "33%",
+                of: 120,
+                from: "all",
+              },
             ],
           }),
           w,
@@ -392,7 +416,10 @@ test("round6-rows", async () => {
       b = await graph([report, csv], ask(["Without a child"])),
       rows = (g?: Checked) => g?.data?.rows;
     is("nobody picked out: all sixty visits are drawn, and not the last row's own", rows(a.every) === n, [rows(a.every), a.misses]);
-    is("the row the plan picks out is still the one drawn", rows(b.every) === visits.filter((q) => q.child === "no").length, [rows(b.every), b.misses]);
+    is("the row the plan picks out is still the one drawn", rows(b.every) === visits.filter((q) => q.child === "no").length, [
+      rows(b.every),
+      b.misses,
+    ]);
   }
 
   /* ================ 2. the numbers in the title are on the picture under it ================ */
@@ -413,10 +440,17 @@ test("round6-rows", async () => {
           rows.map((r) => r[2]),
         ),
       );
-    const stated = (...l: [string, string][]) => ({ stated: l.map(([id, text]) => ({ id, text, value: Number(text.replace(/[^\d.]/g, "")), quote: "" })) }),
+    const stated = (...l: [string, string][]) => ({
+        stated: l.map(([id, text]) => ({ id, text, value: Number(text.replace(/[^\d.]/g, "")), quote: "" })),
+      }),
       months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct"];
     const late = (t: string, a: number[], b: number[], over: any = {}) =>
-      made({ form: "shares", x: "Month", y: ["Late", "Parcels"], strong: "", title: t, ...over }, lev("Month", months), num("Late", a), num("Parcels", b));
+      made(
+        { form: "shares", x: "Month", y: ["Late", "Parcels"], strong: "", title: t, ...over },
+        lev("Month", months),
+        num("Late", a),
+        num("Parcels", b),
+      );
     const A = [21, 19, 24, 17, 20, 9, 7, 11, 8, 12],
       B = [130, 122, 141, 118, 127, 133, 121, 138, 119, 144],
       sum = (v: number[], i: number, j: number) => v.slice(i, j).reduce((p, q) => p + q, 0),
@@ -430,7 +464,11 @@ test("round6-rows", async () => {
         ],
         given,
       );
-    is("ten months, none of them 15.8% or 7.2%: a number is missed", unseen(late(t, A, B, given), flat) === "15.8", unseen(late(t, A, B, given), flat));
+    is(
+      "ten months, none of them 15.8% or 7.2%: a number is missed",
+      unseen(late(t, A, B, given), flat) === "15.8",
+      unseen(late(t, A, B, given), flat),
+    );
     is(
       "one of the two happens to be a month's own: the other is missed",
       unseen(late(t, [79, ...A.slice(1)], [500, ...B.slice(1)], given), flat) === "7.2",
@@ -659,7 +697,10 @@ test("round6-rows", async () => {
     );
     both(
       "both halves' own shares and names are on the picture, and every month's",
-      (w) => [F1.text, F2.text, "Before the new van", "With the new van", ...months, "11.7%", "4.1%"].every((t) => words(year(), w).some((q) => q.text === t)),
+      (w) =>
+        [F1.text, F2.text, "Before the new van", "With the new van", ...months, "11.7%", "4.1%"].every((t) =>
+          words(year(), w).some((q) => q.text === t),
+        ),
       (w) => seen(year(), w),
     );
     both(
@@ -668,7 +709,9 @@ test("round6-rows", async () => {
         const l = lines(year(), w, "gx-mean"),
           p = spots(year(), w);
         return (
-          l.length === 2 && l.every(([, a, b], k) => p.every((q) => (q.y > a && q.y < b) === (q.shade === (k ? "strong" : "soft")))) && l[0]![0] > l[1]![0]
+          l.length === 2 &&
+          l.every(([, a, b], k) => p.every((q) => (q.y > a && q.y < b) === (q.shade === (k ? "strong" : "soft")))) &&
+          l[0]![0] > l[1]![0]
         );
       },
       (w) => lines(year(), w, "gx-mean"),
@@ -770,7 +813,9 @@ test("round6-rows", async () => {
     };
     both(
       "three groups and nobody named: none is dark",
-      (w) => !dark(three("Late parcels fell with every change"), w).length && lines(three("Late parcels fell with every change"), w, "gx-mean").length === 3,
+      (w) =>
+        !dark(three("Late parcels fell with every change"), w).length &&
+        lines(three("Late parcels fell with every change"), w, "gx-mean").length === 3,
       (w) => dark(three("Late parcels fell with every change"), w),
     );
     both(
@@ -817,7 +862,8 @@ test("round6-rows", async () => {
     const many = (n: number) => {
       const v = Array.from({ length: n }, (_, i) => 40 + ((i * 7) % 13) + (i < n / 2 ? 0 : 20)),
         l = v.map(
-          (_, i) => `${["Ash", "Birch", "Cedar", "Dogwood", "Elder"][i % 5]!} ${["North", "East", "South", "West", "Mid", "Low", "High"][Math.floor(i / 5)]!}`,
+          (_, i) =>
+            `${["Ash", "Birch", "Cedar", "Dogwood", "Elder"][i % 5]!} ${["North", "East", "South", "West", "Mid", "Low", "High"][Math.floor(i / 5)]!}`,
         ),
         h = Math.ceil(n / 2),
         f = [
@@ -854,7 +900,9 @@ test("round6-rows", async () => {
       (w) =>
         [year(), shop(), three("Late parcels fell with every change"), many(30)].every((g) => {
           const b = drawn(g, w).scene.room.held.filter((q) => q.kind === "label");
-          return b.every((p, i) => b.every((q, j) => j <= i || p.x + p.w <= q.x + 1 || q.x + q.w <= p.x + 1 || p.y + p.h <= q.y + 3 || q.y + q.h <= p.y + 3));
+          return b.every((p, i) =>
+            b.every((q, j) => j <= i || p.x + p.w <= q.x + 1 || q.x + q.w <= p.x + 1 || p.y + p.h <= q.y + 3 || q.y + q.h <= p.y + 3),
+          );
         }),
       () => "",
     );
@@ -1062,7 +1110,9 @@ test("round6-rows", async () => {
       "the scale is the stalls' own: it ends near the largest of them",
       (w) => {
         if (!g.every) return false;
-        const t = [...drawn(g.every, w).svg.matchAll(/<text[^>]*gx-tk[^>]*>([\s\S]*?)<\/text>/g)].map((m) => Number(clean(m[1]!).replace(/[^\d.]/g, "")));
+        const t = [...drawn(g.every, w).svg.matchAll(/<text[^>]*gx-tk[^>]*>([\s\S]*?)<\/text>/g)].map((m) =>
+          Number(clean(m[1]!).replace(/[^\d.]/g, "")),
+        );
         return t.length > 1 && Math.max(...t) >= 260 && Math.max(...t) <= 400;
       },
       (w) => g.every && [...drawn(g.every, w).svg.matchAll(/<text[^>]*gx-tk[^>]*>([\s\S]*?)<\/text>/g)].map((m) => clean(m[1]!)),
@@ -1070,9 +1120,12 @@ test("round6-rows", async () => {
     is(
       "the hidden table says which market each stall is at, and what each market took",
       !!g.every &&
-        [/Bread \| .212 \| Weekday market/, /Tea \| .119 \| Saturday market/, /Weekday market, in all \| .770/, /Saturday market, in all \| .1,056/].every(
-          (q) => q.test(hidden(g.every!)),
-        ),
+        [
+          /Bread \| .212 \| Weekday market/,
+          /Tea \| .119 \| Saturday market/,
+          /Weekday market, in all \| .770/,
+          /Saturday market, in all \| .1,056/,
+        ].every((q) => q.test(hidden(g.every!))),
       g.every && hidden(g.every),
     );
     both(
@@ -1087,7 +1140,12 @@ test("round6-rows", async () => {
     const mean = (v: number[]) => v.reduce((p, q) => p + q, 0) / v.length,
       spread = (m: number, k: number) => [-9, -5, -2, 0, 2, 5, 9].map((d) => m + d * k);
     /** Groups under their names, each of seven readings round its own average, which the write-up prints. */
-    const sales = (names: string[], at: number[], over: any = {}, o: { unit?: string; dp?: number; k?: number; text?: (v: number) => string } = {}) => {
+    const sales = (
+      names: string[],
+      at: number[],
+      over: any = {},
+      o: { unit?: string; dp?: number; k?: number; text?: (v: number) => string } = {},
+    ) => {
       const dp = o.dp ?? 0,
         f = 10 ** dp,
         v = at.map((m) => spread(Math.round(m * f), o.k ?? 1));
@@ -1210,7 +1268,9 @@ test("round6-rows", async () => {
         /\+£51/.test(seen(turned1, w)),
       (w) => [order1(turned1, w), seen(turned1, w)],
     );
-    const school = sales(["Year 7, girls", "Year 7, boys", "Year 8, girls", "Year 8, boys"], [52, 47, 58, 55], { title: "Scores rose from Year 7 to Year 8" });
+    const school = sales(["Year 7, girls", "Year 7, boys", "Year 8, girls", "Year 8, boys"], [52, 47, 58, 55], {
+      title: "Scores rose from Year 7 to Year 8",
+    });
     both(
       "two school years down the side are two groups of children and no two times: each year keeps its girls and boys together",
       (w) =>
@@ -1265,8 +1325,9 @@ test("round6-rows", async () => {
         [rose, waits, rates, three].every((g) => {
           const b = drawn(g, w).scene.room.held.filter((q) => q.kind === "label");
           return (
-            b.every((p, i) => b.every((q, j) => j <= i || p.x + p.w <= q.x + 1 || q.x + q.w <= p.x + 1 || p.y + p.h <= q.y + 3 || q.y + q.h <= p.y + 3)) &&
-            countWords(figure(g, [w]).html.replace(/<details[\s\S]*$/, "")) <= 40
+            b.every((p, i) =>
+              b.every((q, j) => j <= i || p.x + p.w <= q.x + 1 || q.x + q.w <= p.x + 1 || p.y + p.h <= q.y + 3 || q.y + q.h <= p.y + 3),
+            ) && countWords(figure(g, [w]).html.replace(/<details[\s\S]*$/, "")) <= 40
           );
         }),
       (w) => [rose, waits, rates, three].map((g) => countWords(figure(g, [w]).html.replace(/<details[\s\S]*$/, ""))),
@@ -1341,7 +1402,9 @@ test("round6-rows", async () => {
     both(
       "girls and boys are no earlier and later: side by side, and no change printed",
       (w) =>
-        order1(who1, w) === "Oak class, girls | Oak class, boys | Elm class, girls | Elm class, boys" && !joined(who1, w) && !/[+\u2212]\d/.test(seen(who1, w)),
+        order1(who1, w) === "Oak class, girls | Oak class, boys | Elm class, girls | Elm class, boys" &&
+        !joined(who1, w) &&
+        !/[+\u2212]\d/.test(seen(who1, w)),
       (w) => [order1(who1, w), seen(who1, w)],
     );
     const one = sales(["Leith, before", "Leith, after"], [412, 466], { title: "Leith's rents rose" }, { unit: "£" });
@@ -1498,7 +1561,8 @@ test("round6-rows", async () => {
     );
     both(
       "no circle is under seven pixels across, and none leaves the page",
-      (w) => [pots, sixty].every((g) => rounds(g, w).length > 0 && rounds(g, w).every((q) => q.d >= 6.95 && q.x - q.d / 2 >= 0 && q.x + q.d / 2 <= w)),
+      (w) =>
+        [pots, sixty].every((g) => rounds(g, w).length > 0 && rounds(g, w).every((q) => q.d >= 6.95 && q.x - q.d / 2 >= 0 && q.x + q.d / 2 <= w)),
       (w) => [pots, sixty].map((g) => [Math.min(...rounds(g, w).map((q) => q.d)), Math.max(...rounds(g, w).map((q) => q.x))]),
     );
     both(

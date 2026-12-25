@@ -1,9 +1,10 @@
+import { stepped } from "@/lib/graphs/steps";
 import { apart, clump, pile, r1, radius } from "./marks";
 import { datesOf, dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, type Tick, startsAt } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
 import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./kit";
 import { match } from "./slice";
-import { fill, cell, dateShow, forEach, lineIs, number, unit, wrap } from "./text";
+import { fill, cell, dateShow, forEach, howOf, lineIs, number, unit, wrap } from "./text";
 import { levels as flat, mainStep } from "./levels";
 import { inTitle } from "./order";
 import { EACH, type Box } from "./place";
@@ -120,6 +121,8 @@ function fitted(xs: number[], ys: number[]) {
   return { k: p / q, c: b - (p / q) * a };
 }
 
+/** Not a thing there can be more of: a score or a rate is higher. */
+const SCORED = /\b(?:scores?|ratio|index|rate|rating|grade|mark|level|density|average)$/i;
 export function plane(s: Scene, g: Graph) {
   const r = g.r,
     xn = r.x!,
@@ -140,7 +143,7 @@ export function plane(s: Scene, g: Graph) {
   const xs = rows.map((i) => X[i]!),
     ys = rows.map((i) => Y[i]!);
   const kinds = new Set(xs).size,
-    columns = kinds <= 24 && rows.length >= kinds * 2.5;
+    columns = stepped(xs);
 
   // Which rows are picked out. A slice that names a group and something more rings the rows and keeps the whole group strong.
   const mark = g.fact(r.mark),
@@ -341,7 +344,7 @@ export function plane(s: Scene, g: Graph) {
 
   // The middle of each column, joined, one run per group.
   let joins = "";
-  const told: { p: [number, number]; t: string }[] = [];
+  const told: { p: [number, number]; t: string; /** Where it stands, for the line under a graph that has no room for it. */ at: string }[] = [];
   const ends: { shade: Shade; name: string; pts: [number, number][] }[] = [];
   if (columns) {
     const mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean") ? "mean" : "median")) === "mean" ? mean : median,
@@ -377,14 +380,24 @@ export function plane(s: Scene, g: Graph) {
       });
       ends.push({ shade: q.shade, name: q.name, pts });
       // "From 65 mm to 34 mm": an average the title gives is marked and printed where it stands on the line.
-      if (!by && s.words && mid === mean) {
-        const mids = vs.map((v) => mean(q.is.filter((i) => X[i] === v).map((i) => Y[i]!)));
+      if ((by ? q.shade === "strong" && sets.filter((o) => o.shade === "strong").length === 1 : mid === mean) && s.words) {
+        const mids = vs.map((v) => mid(q.is.filter((i) => X[i] === v).map((i) => Y[i]!)));
         for (const id of [...new Set([...r.title.matchAll(/\{([FS]\d+)\}/g)].map((h) => h[1]!))]) {
           const f = g.value(id);
-          if (!f || !("text" in f) || (f as { unit?: string }).unit !== yc.unit) continue;
+          if (
+            !f ||
+            !("text" in f) ||
+            ((f as { unit?: string }).unit !== yc.unit && !("cols" in f && f.cols[0] === yn && ["mean", "median"].includes(f.kind)))
+          )
+            continue;
           const dp = /\.(\d+)/.exec(f.text)?.[1]?.length ?? 0,
             k = mids.findIndex((t) => Math.abs(t - f.value) <= 0.5 * 10 ** -dp + 1e-9);
-          if (k >= 0) told.push({ p: pts[k]!, t: f.text.includes(yc.unit ?? "") ? f.text : unit(f.text, yc.unit) });
+          if (k >= 0)
+            told.push({
+              p: pts[k]!,
+              at: unit(number(vs[k]!, xc.dp ?? 0), xc.unit),
+              t: f.text.includes(yc.unit ?? "") ? f.text : unit(f.text, yc.unit),
+            });
         }
         if (told.length > 3) told.length = 0;
       }
@@ -444,6 +457,9 @@ export function plane(s: Scene, g: Graph) {
   }
 
   if (joins) s.said.push(joins);
+  // "Fell from 6.1 to 2.4" is two places on one line, and neither is the finding by itself.
+  const both = !!by && told.length > 1;
+  if (by && !both) told.length = 0;
   if (told.length) {
     s.marks(
       "finding",
@@ -455,6 +471,7 @@ export function plane(s: Scene, g: Graph) {
     for (const q of told)
       s.callout("finding", [[{ text: q.t, size: s.phone ? 19 : 22, weight: "f" }]], { x: q.p[0], y: q.p[1], r: bold + 2 }, plot, {
         must: true,
+        ...(both ? { say: `${q.t} at ${q.at}` } : {}),
         near: 6,
         far: 200,
         prefer: [q.p[0] < (left + right) / 2 ? 1 : -1, -1],
@@ -487,7 +504,7 @@ export function plane(s: Scene, g: Graph) {
   const noted = (g.noted()?.rows ?? []).filter((i) => rows.includes(i)),
     by1 = noted.length && noted.length < rows.length ? noted : null,
     tip = by1 ? undefined : g.tip(rows, yn),
-    rings = by1 && by1.length <= 3 ? by1 : tip !== undefined ? [tip] : slice ? [] : (ringed ?? (hot.length <= 3 ? hot : []));
+    rings = both ? [] : by1 && by1.length <= 3 ? by1 : tip !== undefined ? [tip] : slice ? [] : (ringed ?? (hot.length <= 3 ? hot : []));
   // A picked-out column gets one outline; its marks sit too close for one each.
   const col = columns && rings.length > 2 && new Set(rings.map((i) => X[i])).size === 1;
   if (col) {
@@ -514,7 +531,7 @@ export function plane(s: Scene, g: Graph) {
     const is = rows.filter((i) => picked![i]).map((i) => at(i)[0]);
     flat(s, g, [mid1], x, y, [x0, x1], plot, undefined, own1, () => [[Math.min(...is) - rad, Math.max(...is) + rad]])();
   }
-  const note = own1 >= 0 ? null : g.note(),
+  const note = own1 >= 0 || both ? null : g.note(),
     target = by1 ?? (rings.length ? rings : hot);
   let noteAt: Box | null = null;
   if (note && target.length) {
@@ -565,7 +582,9 @@ export function plane(s: Scene, g: Graph) {
             who && !g.words(r.note).toLowerCase().includes(who.toLowerCase())
               ? wrap(who, m, s.tag, "b", s.m).map((text) => ({ text, weight: "b" as const }))
               : [];
-        return n.length ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))] : l;
+        return n.length
+          ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))]
+          : l;
       };
     noteAt = s.tell(said1, max, to, plot, { say: noteLine(g, note) });
   }
@@ -599,7 +618,8 @@ export function plane(s: Scene, g: Graph) {
       const f = g.value(r.guide.at),
         step = (f as { step?: number } | undefined)?.step ?? 1,
         num = f && note?.big?.startsWith(f.text) ? "" : f ? f.text : "",
-        rising = !!f && f.value > 0 && !yc.unit && g.name(yn).split(" ").length < 4;
+        plainY = g.name(yn).replace(/,(?!\d).*$/, ""),
+        rising = !!f && f.value > 0 && !yc.unit && plainY.split(" ").length < 4;
       const text = r.guide.name
         ? r.guide.name.includes(num) && num
           ? r.guide.name
@@ -609,8 +629,8 @@ export function plane(s: Scene, g: Graph) {
           : r.guide.kind === "fit"
             ? num && f && "kind" in f && f.kind === "slope" && (xc.unit || step !== 1) && !lx && !ly
               ? rising
-                ? `${num} more ${low(g.name(yn).replace(/,(?!\d).*$/, ""))} ${forEach(step, xc.unit, true, xc.name)}`
-                : `${num} ${forEach(step, xc.unit, false, xc.name)}`
+                ? `${num} ${SCORED.test(plainY) ? "higher" : `more ${low(plainY)}`} ${forEach(step, xc.unit, true, g.name(xn))}`
+                : `${num} ${forEach(step, xc.unit, false, g.name(xn))}`
               : ""
             : num;
       // A number the write-up works out from the slope in the same breath ("a gradient of 4.0, which gives k = 9.8") stands under it, or a title that gives it has nothing in the picture.
@@ -693,6 +713,7 @@ export function plane(s: Scene, g: Graph) {
           ...(lab(i) ? [{ text: `${g.name(yn).replace(/,(?!\d).*$/, "")} ${cell(yc, i)}` }] : [{ text: g.name(yn).replace(/,(?!\d).*$/, "") }]),
           { text: xc.type === "date" ? cell(xc, i) : `${g.name(xn).replace(/,(?!\d).*$/, "")} ${cell(xc, i)}` },
           ...(by ? [{ shade: shade(i), text: cell(by, i) }] : []),
+          ...howOf(yc, i),
         ],
       };
     },

@@ -318,7 +318,13 @@ test("round6-l", async () => {
     ],
     [
       "months that name themselves",
-      { title: "Loans rose all spring", measure: "Books lent", across: "Month", steps: ["Jan", "Feb", "Mar", "Apr"], rows: { Lent: "204 231 266 290" } },
+      {
+        title: "Loans rose all spring",
+        measure: "Books lent",
+        across: "Month",
+        steps: ["Jan", "Feb", "Mar", "Apr"],
+        rows: { Lent: "204 231 266 290" },
+      },
       /Jan.*Apr/,
     ],
     [
@@ -336,7 +342,8 @@ test("round6-l", async () => {
       /^(?!.*\bHour\b)/,
     ],
   ] as [string, Case, RegExp][])
-    for (const p of all(await made(o))) is(`10 must not: ${what}, at ${p.w}`, name.test(p.view) && !/\$1(?!\d)/.test(p.view.replace(/Price.*?\$/, "")), of(p));
+    for (const p of all(await made(o)))
+      is(`10 must not: ${what}, at ${p.w}`, name.test(p.view) && !/\$1(?!\d)/.test(p.view.replace(/Price.*?\$/, "")), of(p));
 
   /* ---------------- 1. from nothing only for a large share ---------------- */
   for (const [what, o] of [
@@ -815,7 +822,11 @@ test("round6-l", async () => {
       is(`4 must: ${what}: both names are alike, at ${p.w}`, n.length === 2 && n[0]!.bold === n[1]!.bold && n[0]!.z === n[1]!.z, of(p));
       for (const j of o.copied!.slice(0, -1)) {
         const t = Object.values(o.rows).map((v) => num(p, `${o.measure.endsWith("£") ? "£" : ""}${v.split(" ")[j]}`));
-        is(`4 must: ${what}: the numbers at step ${j} are alike too, at ${p.w}`, !t[0] || !t[1] || (t[0].z === t[1].z && t[0].bold === t[1].bold), of(p));
+        is(
+          `4 must: ${what}: the numbers at step ${j} are alike too, at ${p.w}`,
+          !t[0] || !t[1] || (t[0].z === t[1].z && t[0].bold === t[1].bold),
+          of(p),
+        );
       }
       is(
         `4 must: ${what}: two shades and no grey, at ${p.w}`,
@@ -839,12 +850,21 @@ test("round6-l", async () => {
     ["a gap that closed", five({}), "Peas"],
     [
       "rose as much in the one without",
-      five({ title: "Takings rose as much without a new sign", measure: "Takings, £", rows: { Marlow: "410 422 431 440 446", Esk: "402 409 419 431 440" } }),
+      five({
+        title: "Takings rose as much without a new sign",
+        measure: "Takings, £",
+        rows: { Marlow: "410 422 431 440 446", Esk: "402 409 419 431 440" },
+      }),
       "Marlow",
     ],
     [
       "two that slowed",
-      five({ title: "Two clocks lost time all winter", measure: "Minutes slow", rowIs: "clock", rows: { Tower: "11 13 14 16 19", Station: "8 9 12 15 17" } }),
+      five({
+        title: "Two clocks lost time all winter",
+        measure: "Minutes slow",
+        rowIs: "clock",
+        rows: { Tower: "11 13 14 16 19", Station: "8 9 12 15 17" },
+      }),
       "Tower",
     ],
     [
@@ -866,7 +886,11 @@ test("round6-l", async () => {
     );
     for (const p of l) {
       const n = p.words.filter((q) => Object.keys(o.rows).includes(q.t));
-      is(`4 must: ${what}, over its readings: both are told alike, at ${p.w}`, n.length === 2 && n[0]!.bold === n[1]!.bold && n[0]!.z === n[1]!.z, of(p));
+      is(
+        `4 must: ${what}, over its readings: both are told alike, at ${p.w}`,
+        n.length === 2 && n[0]!.bold === n[1]!.bold && n[0]!.z === n[1]!.z,
+        of(p),
+      );
     }
   }
   for (const [what, o, want] of [
@@ -930,7 +954,11 @@ test("round6-l", async () => {
     ],
   ] as [string, Case, string][])
     for (const p of all(await made(o)))
-      is(`5 must: ${what}: the title's line leads, at ${p.w}`, dark(p, Object.keys(o.rows)).join() === want, `${dark(p, Object.keys(o.rows))} ${of(p)}`);
+      is(
+        `5 must: ${what}: the title's line leads, at ${p.w}`,
+        dark(p, Object.keys(o.rows)).join() === want,
+        `${dark(p, Object.keys(o.rows))} ${of(p)}`,
+      );
 
   /* ---------------- 6. a gap only where the other steps join ---------------- */
   for (const [what, steps, axis] of [
@@ -941,7 +969,11 @@ test("round6-l", async () => {
     ["August between terms", ["Sept–Dec", "Jan–Mar", "Apr–Jul", "Sept–Dec"].map((s, i) => `${s} ${i ? (i === 3 ? 2022 : 2022) : 2021}`), "Term"],
     ["a summer term that ended in July", ["17 Apr–26 May 2023", "5 June–21 Jul 2023", "4 Sept–20 Oct 2023"], "Half term"],
     ["a week off between half terms", ["4 Sept–20 Oct", "30 Oct–15 Dec"], "Half term"],
-    ["two half terms and Christmas", ["5 Sept 2022–21 Oct 2022", "31 Oct 2022–16 Dec 2022", "3 Jan 2023–10 Feb 2023", "20 Feb 2023–31 Mar 2023"], "Half term"],
+    [
+      "two half terms and Christmas",
+      ["5 Sept 2022–21 Oct 2022", "31 Oct 2022–16 Dec 2022", "3 Jan 2023–10 Feb 2023", "20 Feb 2023–31 Mar 2023"],
+      "Half term",
+    ],
     ["ages chosen apart", ["8–9", "12–13", "16–17"], "Age"],
     ["ages that mostly join", ["18–24", "25–34", "45–54", "55–64"], "Age"],
     ["fortnights a month apart", ["Weeks 2–3", "Weeks 6–7", "Weeks 10–11"], "Weeks"],
@@ -1047,13 +1079,22 @@ test("round6-l", async () => {
     ["at k = 3", lone("The model fitted well enough at k = 3", "Error", "k", "1|2|3|4|5", "40 22 9 8 7"), 2],
     ["at noon", lone("The car park was full at noon", "Cars", "Time", HOURS, "21 40 66 80 78 71"), 3],
     ["at midnight", lone("The street was still loud at midnight", "Noise, dB", "Time", "21:00|22:00|23:00|00:00|01:00", "66 64 63 61 48"), 3],
-    ["the first kilometre", lone("The first kilometre cost me nothing", "Pulse, beats a minute", "Split", "km1|km2|km3|km4|km5", "131 142 150 157 163"), 0],
+    [
+      "the first kilometre",
+      lone("The first kilometre cost me nothing", "Pulse, beats a minute", "Split", "km1|km2|km3|km4|km5", "131 142 150 157 163"),
+      0,
+    ],
     ["the third lap", lone("My knee went on the third lap", "Lap time, s", "Lap", "1|2|3|4|5", "71 72 90 84 80"), 2],
     ["ages 20 to 29", lone("Donors aged 20 to 29 gave plenty", "Donations", "Age", "10–19|20–29|30–39|40–49", "14 52 41 30"), 1],
   ] as [string, Case, number][])
-    for (const p of all(await made(o))) is(`7 must: ${what}: that step is the one marked, at ${p.w}`, pickedAt(p) === String(k), `${pickedAt(p)} ${of(p)}`);
+    for (const p of all(await made(o)))
+      is(`7 must: ${what}: that step is the one marked, at ${p.w}`, pickedAt(p) === String(k), `${pickedAt(p)} ${of(p)}`);
   for (const [what, o, k] of [
-    ["a number that is no step of a scale called pH", lone("Mould covered 50 cm² of bread by pH 7", "Mould cover, cm²", "pH", "4|5|6|7", "90 70 60 50"), "3"],
+    [
+      "a number that is no step of a scale called pH",
+      lone("Mould covered 50 cm² of bread by pH 7", "Mould cover, cm²", "pH", "4|5|6|7", "90 70 60 50"),
+      "3",
+    ],
     [
       "what it started from",
       lone("Pulse rose from the first kilometre on", "Pulse, beats a minute", "Split", "km1|km2|km3|km4|km5", "131 142 150 157 163"),
@@ -1072,7 +1113,9 @@ test("round6-l", async () => {
   const calm = (p: Pic, a: string, b: string) => {
     const [m, n] = [num(p, a), num(p, b)];
     return (
-      pickedAt(p) === "" && !p.words.some((q) => q.large && !q.scale && q.t !== p.title) && ((!m && !n) || (!!m && !!n && m.z === n.z && m.bold === n.bold))
+      pickedAt(p) === "" &&
+      !p.words.some((q) => q.large && !q.scale && q.t !== p.title) &&
+      ((!m && !n) || (!!m && !!n && m.z === n.z && m.bold === n.bold))
     );
   };
   for (const [what, o, k] of [
@@ -1084,7 +1127,8 @@ test("round6-l", async () => {
     ["the busiest", lone("The busiest night had live music", "Customers", "Night", LAPS, "31 40 38 77 52 45"), 3],
     ["the hottest", lone("The compost was hottest once it was turned", "Temperature, °C", "Day", LAPS, "18 31 44 61 50 39"), 3],
   ] as [string, Case, number][])
-    for (const p of all(await made(o))) is(`8 must: ${what}: its own point is marked, at ${p.w}`, pickedAt(p) === String(k), `${pickedAt(p)} ${of(p)}`);
+    for (const p of all(await made(o)))
+      is(`8 must: ${what}: its own point is marked, at ${p.w}`, pickedAt(p) === String(k), `${pickedAt(p)} ${of(p)}`);
   for (const [what, o, a, b] of [
     ["best", lone("My best lap was not on race day", "Lap time, s", "Lap", LAPS, "74 71 68 70 73 75"), "74 s", "75 s"],
     ["grew fastest", lone("The bean grew fastest in full sun", "Height, cm", "Week", LAPS, "2 5 11 21 26 28"), "2 cm", "28 cm"],
@@ -1185,7 +1229,11 @@ test("round6-l", async () => {
     return { n: x.length, even: d.length > 0 && Math.max(...d) - Math.min(...d) <= 2 };
   };
   for (const [what, o, says] of [
-    ["tens from nothing", lone("More feed grew more algae", "Algae, mg", "Feed, mg/l", "0|1|10|100", "2 5 9 17"), /each step after 1 is 10 times the last/],
+    [
+      "tens from nothing",
+      lone("More feed grew more algae", "Algae, mg", "Feed, mg/l", "0|1|10|100", "2 5 9 17"),
+      /each step after 1 is 10 times the last/,
+    ],
     [
       "tens from a tenth, and nothing",
       lone("Copper slowed the water fleas", "Heartbeats a minute", "Copper, mg/l", "0|0.1|1|10", "240 221 180 96"),
@@ -1220,5 +1268,9 @@ test("round6-l", async () => {
     ["years", lone("The village shrank", "People", "Year", "1801|1811|1851|1901", "410 400 340 220")],
   ] as [string, Case][])
     for (const p of all(await made(o)))
-      is(`9 must not: ${what}: the steps stay where their numbers put them, at ${p.w}`, !apart1(p).even && !/Along the bottom/.test(p.said.join(" ")), of(p));
+      is(
+        `9 must not: ${what}: the steps stay where their numbers put them, at ${p.w}`,
+        !apart1(p).even && !/Along the bottom/.test(p.said.join(" ")),
+        of(p),
+      );
 });

@@ -198,8 +198,10 @@ export class Room {
   }
   under(b: Box): number {
     let n = 0;
-    for (let j = Math.floor(b.y / 8); j <= Math.floor((b.y + b.h) / 8); j++)
-      for (let i = Math.floor(b.x / 8); i <= Math.floor((b.x + b.w) / 8); i++) n += this.grid.get(j * 1000 + i) ?? 0;
+    const x1 = Math.min(b.x + b.w, this.w + 400),
+      y1 = Math.min(b.y + b.h, this.h + 400);
+    for (let j = Math.floor(Math.max(-400, b.y) / 8); j <= Math.floor(y1 / 8); j++)
+      for (let i = Math.floor(Math.max(-400, b.x) / 8); i <= Math.floor(x1 / 8); i++) n += this.grid.get(j * 1000 + i) ?? 0;
     return n;
   }
   /** Words on one row keep further apart sideways than one over the other, or two of them would read as one line. `own` is the number they stand beside and belong to. */
@@ -278,7 +280,13 @@ export class Room {
             x = !hung && Math.abs(cy) > 0.27 ? Math.max(within.x, Math.min(within.x + within.w - s.w, x0)) : x0,
             y = to.y + cy * reach + (Math.abs(cy) < 0.27 ? -s.h / 2 : cy > 0 ? 0 : -s.h);
           const b = { x, y, w: s.w, h: s.h };
-          if (x < within.x || y < within.y || x + s.w > within.x + within.w || y + s.h > within.y + within.h || !this.free(b, o.pad ?? 5, o.strict ? 3 : 1))
+          if (
+            x < within.x ||
+            y < within.y ||
+            x + s.w > within.x + within.w ||
+            y + s.h > within.y + within.h ||
+            !this.free(b, o.pad ?? 5, o.strict ? 3 : 1)
+          )
             continue;
           // Kept inside the edge, a box could slide back over the mark it names.
           if (Math.hypot(Math.max(x - to.x, 0, to.x - x - s.w), Math.max(y - to.y, 0, to.y - y - s.h)) < to.r + 1) continue;
@@ -295,8 +303,10 @@ export class Room {
             dy = to.y - from[1],
             long = Math.hypot(dx, dy),
             end: [number, number] = [to.x - (dx / (long || 1)) * to.r, to.y - (dy / (long || 1)) * to.r];
-          const drawn = long - to.r,
-            led = !!o.off && drawn > 9,
+          const drawn = long - to.r;
+          // A mark far outside the picture (a map sent with a width below nothing) is nowhere a line could go, and walking there would never end.
+          if (!(drawn <= this.w + this.h)) continue;
+          const led = !!o.off && drawn > 9,
             air = led ? RULE : 4;
           let c =
             own +

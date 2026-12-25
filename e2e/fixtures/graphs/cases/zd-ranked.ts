@@ -20,7 +20,17 @@ const mix = <T,>(v: T[], seed: number): T[] => {
 
 /** 150 people, a column to tick for each reason, and nobody ticks the same number of them. */
 export const breakfast = (): Set1 => {
-  const why = ["Not hungry early", "No time", "Rather sleep", "Nothing in the house", "Saving money", "On a diet", "Medicine first", "Other", "None of these"],
+  const why = [
+      "Not hungry early",
+      "No time",
+      "Rather sleep",
+      "Nothing in the house",
+      "Saving money",
+      "On a diet",
+      "Medicine first",
+      "Other",
+      "None of these",
+    ],
     want = [88, 61, 47, 22, 14, 9, 3, 6, 0],
     r = dice(7),
     grid = Array.from({ length: 150 }, () => why.map(() => 0));
@@ -67,7 +77,17 @@ export const kit = (): Set1 => {
 };
 /** A line for each time a person raised something: 34 people, 9 codes. */
 export const codes = (): Set1 => {
-  const all = ["Waiting times", "Parking", "Staff were kind", "Unclear letters", "Cost of travel", "No quiet space", "Language", "Food", "Something else"],
+  const all = [
+      "Waiting times",
+      "Parking",
+      "Staff were kind",
+      "Unclear letters",
+      "Cost of travel",
+      "No quiet space",
+      "Language",
+      "Food",
+      "Something else",
+    ],
     want = [27, 19, 16, 13, 11, 7, 4, 3, 2],
     rows: Cell[][] = [];
   want.forEach((n, k) =>

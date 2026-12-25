@@ -10,19 +10,19 @@ export type Measure = (text: string, size: number, weight: Weight) => number;
 /** Advance widths at 100px, from the app's own Inter 400 and 600 and Bricolage 600, for the characters from space to ~. */
 const W: Record<Weight, number[]> = {
   r: [
-    28, 29, 47, 63, 64, 98, 64, 30, 36, 36, 50, 66, 29, 46, 29, 36, 63, 41, 61, 62, 65, 59, 62, 57, 62, 62, 29, 30, 66, 66, 66, 51, 97, 69, 65, 73, 72, 60, 59,
-    75, 74, 27, 57, 67, 57, 90, 75, 76, 64, 76, 64, 64, 65, 74, 69, 99, 68, 68, 63, 36, 36, 36, 47, 46, 32, 56, 61, 57, 61, 58, 37, 61, 59, 24, 24, 55, 24, 88,
-    59, 60, 61, 61, 38, 53, 33, 59, 56, 82, 55, 56, 55, 43, 33, 43, 66,
+    28, 29, 47, 63, 64, 98, 64, 30, 36, 36, 50, 66, 29, 46, 29, 36, 63, 41, 61, 62, 65, 59, 62, 57, 62, 62, 29, 30, 66, 66, 66, 51, 97, 69, 65, 73,
+    72, 60, 59, 75, 74, 27, 57, 67, 57, 90, 75, 76, 64, 76, 64, 64, 65, 74, 69, 99, 68, 68, 63, 36, 36, 36, 47, 46, 32, 56, 61, 57, 61, 58, 37, 61,
+    59, 24, 24, 55, 24, 88, 59, 60, 61, 61, 38, 53, 33, 59, 56, 82, 55, 56, 55, 43, 33, 43, 66,
   ],
   b: [
-    25, 32, 52, 64, 65, 100, 66, 33, 37, 37, 54, 67, 32, 47, 32, 38, 66, 42, 62, 64, 67, 61, 64, 58, 64, 64, 32, 33, 67, 67, 67, 54, 100, 73, 66, 74, 72, 61,
-    59, 75, 75, 28, 58, 70, 57, 92, 76, 77, 65, 77, 65, 65, 66, 74, 73, 102, 72, 71, 65, 37, 38, 37, 48, 47, 35, 57, 62, 58, 62, 59, 39, 63, 61, 26, 26, 57, 26,
-    90, 61, 61, 62, 62, 40, 55, 35, 61, 59, 84, 57, 59, 57, 45, 36, 45, 67,
+    25, 32, 52, 64, 65, 100, 66, 33, 37, 37, 54, 67, 32, 47, 32, 38, 66, 42, 62, 64, 67, 61, 64, 58, 64, 64, 32, 33, 67, 67, 67, 54, 100, 73, 66, 74,
+    72, 61, 59, 75, 75, 28, 58, 70, 57, 92, 76, 77, 65, 77, 65, 65, 66, 74, 73, 102, 72, 71, 65, 37, 38, 37, 48, 47, 35, 57, 62, 58, 62, 59, 39, 63,
+    61, 26, 26, 57, 26, 90, 61, 61, 62, 62, 40, 55, 35, 61, 59, 84, 57, 59, 57, 45, 36, 45, 67,
   ],
   f: [
-    21, 24, 30, 59, 57, 92, 68, 16, 28, 28, 41, 49, 16, 30, 20, 34, 59, 28, 54, 56, 58, 56, 59, 48, 60, 59, 20, 20, 49, 49, 49, 40, 90, 63, 59, 63, 62, 53, 51,
-    65, 63, 22, 31, 60, 45, 80, 67, 66, 57, 66, 60, 58, 51, 62, 61, 90, 59, 57, 54, 28, 33, 28, 52, 57, 28, 52, 56, 53, 56, 53, 35, 55, 54, 21, 22, 52, 21, 84,
-    54, 56, 56, 56, 37, 50, 35, 54, 52, 78, 51, 53, 46, 32, 20, 33, 49,
+    21, 24, 30, 59, 57, 92, 68, 16, 28, 28, 41, 49, 16, 30, 20, 34, 59, 28, 54, 56, 58, 56, 59, 48, 60, 59, 20, 20, 49, 49, 49, 40, 90, 63, 59, 63,
+    62, 53, 51, 65, 63, 22, 31, 60, 45, 80, 67, 66, 57, 66, 60, 58, 51, 62, 61, 90, 59, 57, 54, 28, 33, 28, 52, 57, 28, 52, 56, 53, 56, 53, 35, 55,
+    54, 21, 22, 52, 21, 84, 54, 56, 56, 56, 37, 50, 35, 54, 52, 78, 51, 53, 46, 32, 20, 33, 49,
   ],
 };
 /** A width the server can trust: the real advances, plus a little for a face that hasn't loaded or runs wide. */
@@ -217,6 +217,22 @@ const follows = (rest: string, u: string) =>
     })(?![\\w²³/])`,
     "i",
   ).test(rest);
+/** The words a year follows. */
+const YEARLY = /(?:^|[\s(])(?:c\.|ca\.|circa|in|since|after|before|until|till|during|by|AD)\s*$/i;
+/** Whether a sentence has a number in the place of a year: "no event after c. {F1}". */
+export const yearIn = (text: string | null | undefined, id: string): boolean =>
+  !!text &&
+  text
+    .split(`{${id}}`)
+    .slice(0, -1)
+    .some((before) => YEARLY.test(before));
+/** Large amounts get their comma: "20000 steps" is "20,000 steps" where 20000 is a number the graph knows. A year, a batch number or anything it doesn't know stays as it was typed. */
+export const commas = (text: string, known: readonly { value: number }[]): string =>
+  text.replace(/(?<![\d.,:/#{\u2116A-Za-z_-])\d{4,}(?![\d:/}A-Za-z_-]|\.[\da-z]|,\d)/g, (d, at: number, all: string) => {
+    const v = Number(d),
+      /* "c. 1310", "since 1248": a year too, though a count could be as large. */ year = v < 1400 && YEARLY.test(all.slice(0, at));
+    return d[0] !== "0" && !year && (v >= 10000 || v < 1400 || v > 2100) && known.some((q) => Math.abs(q.value) === v) ? number(v) : d;
+  });
 /**
  * "{F4} busiest" to "20 busiest". A number carries its unit unless the next word is that unit, and a
  * count carries its whole ("5 of 6") unless the words already give one. A slot with no value stays out.
@@ -224,7 +240,7 @@ const follows = (rest: string, u: string) =>
 export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string {
   return raised(
     degrees(
-      text
+      commas(text, [...r.facts, ...r.stated])
         .replace(/\{([FS]\d+)\}/g, (all, id: string, at: number) => {
           const f = r.facts.find((q) => q.id === id),
             s = f ? undefined : r.stated.find((q) => q.id === id),
@@ -240,7 +256,8 @@ export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string 
           if (u && !t.includes(u)) t = unit(t, prettyUnit(u));
           const mine = u ?? (/^[^\d]*[\d,.]+\s?(\D+)$/.exec(t)?.[1]?.trim() || undefined);
           // Written out after the number, the unit is the writer's.
-          if (mine && !/^[£$€]/.test(mine) && follows(rest, mine)) t = t.slice(0, Math.max(t.lastIndexOf(mine), t.lastIndexOf(prettyUnit(mine)))).trim();
+          if (mine && !/^[£$€]/.test(mine) && follows(rest, mine))
+            t = t.slice(0, Math.max(t.lastIndexOf(mine), t.lastIndexOf(prettyUnit(mine)))).trim();
           if (v.of !== undefined && !(f && f.kind !== "count" && f.kind !== "tail" && f.kind !== "top") && !/%$/.test(t)) {
             const whole =
               /^[\s\u00a0]*(?:[a-z-]+\s){0,3}?(?:out\s)?of\b/i.test(rest) ||
@@ -304,7 +321,7 @@ const EACH: Record<string, string> = book({
 /** One of what runs across, where its heading is a plain plural with no unit: "Sheets" gives "sheet". */
 export const oneOf = (name = "") => {
   const n = name.trim().toLowerCase();
-  return /^(?:number of )?[a-z]{3,}s(?: of [a-z]+)?$/.test(n) && !/(?:ss|us|is)$/.test(n)
+  return /^(?:number of )?[a-z]{3,}s(?: of [a-z]+)?$/.test(n) && !/(?:ss|us|is|species|series)$/.test(n)
     ? n
         .replace(/^number of /, "")
         .replace(/ of [a-z]+$/, "")
@@ -313,14 +330,18 @@ export const oneOf = (name = "") => {
         .replace(/s$/, "")
     : "";
 };
+/** A heading that says its unit as a word: "Minutes on hold" goes up by minutes. */
+const TOLD = /\b(minutes|hours|days|weeks|months|years|seconds|miles|metres|pounds|degrees|points)\b/i;
 export function forEach(step = 1, u?: string, spoken = false, name = ""): string {
   return step === 1
     ? u
       ? (spoken && EACH[u]) || `for each ${unit("1", u).replace(/^1\s(?=\D)/, "")}`
       : oneOf(name)
         ? `for each ${oneOf(name)}`
-        : "for each 1 more"
-    : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}`;
+        : TOLD.test(name)
+          ? `for each ${TOLD.exec(name)![1]!.toLowerCase().slice(0, -1)}`
+          : "for each 1 more"
+    : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}${!u && TOLD.test(name) ? ` ${TOLD.exec(name)![1]!.toLowerCase()}` : ""}`;
 }
 
 /** One word or a few for several things: "part of the house" is "parts of the house". */
@@ -352,7 +373,9 @@ const calls = (w: string): RegExp =>
     "i",
   );
 const MEDIAN = calls("medians?"),
-  MEAN = calls("averag(?:e|es|ed|ing)|avg|mean|means(?!\\s+of\\s+(?:transport|travel|getting|pay|access|escape|support|communicat|production|living|entry))");
+  MEAN = calls(
+    "averag(?:e|es|ed|ing)|avg|mean|means(?!\\s+of\\s+(?:transport|travel|getting|pay|access|escape|support|communicat|production|living|entry))",
+  );
 /** What words call the numbers under them: "Mean firmness", "Median wait", "averaged over six slices". "Above average", "against the league average" and "root mean square" call them nothing, and "means of transport" is no average. */
 export const middleIn = (s = ""): "average" | "median" | undefined => (MEDIAN.test(s) ? "median" : MEAN.test(s) ? "average" : undefined);
 /** What the ticks and the tall lines are, each by what it marks and never by its colour, which is the theme's to choose: said under the graph where there is room, and one press away where there isn't. */
@@ -360,11 +383,11 @@ export const TICKS = new RegExp(
   `^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:Ticks are|The tick is) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) )|${READINGS.source}`,
   "i",
 );
-/** What a full page gives up, in turn: which dots were kept, then where the scale starts, and what the marks mean last of all. */
-const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
+/** What a full page gives up, in turn: which dots were kept, then where the scale starts, then what the marks mean, and last that a grid line is ten times the one before it, which the numbers beside them show. */
+const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS, /^Each grid line is /];
 /** How many steps the lines under a graph can be cut by. */
 export const CUTS = DROPS.length + 1;
-/** The lines under a graph with `few` steps taken out: first what the marks are, and that a scale goes up by times, are said shortly, then DROPS go, a kind at a time. "Small dots are the 453 pots, large ones their averages" goes at the first step, for the line over the graph says it in half the words. The page and the script that redraws it both ask here. `keep` are the ones a drawing can't be read without, where a scale starts when the picture has no scale: they are said shortly and never go. */
+/** The lines under a graph with `few` steps taken out: first what the marks are, and that a scale goes up by times, are said shortly, then DROPS go, a kind at a time. "Small dots are the 453 pots, large ones their averages" goes at the first step, for the line over the graph says it in half the words. The page and the script that redraws it both ask here. `keep` are the ones a drawing can't be read without, where a scale starts when the picture has no scale: they are said shortly and never go, but for the grid lines. */
 export const fewer = (lines: readonly string[], few: number, keep: readonly string[] = []): string[] =>
   lines
     .map((t) => ({ t, stays: keep.some((k) => t.startsWith(k)) }))
@@ -383,7 +406,11 @@ export const fewer = (lines: readonly string[], few: number, keep: readonly stri
               .replace(/^(The (?:upright )?scale starts at .+), not zero(?=\.?$)/, "$1")
           : t,
     }))
-    .filter(({ t, stays }) => stays || (!(few > 0 && LARGE.test(t)) && !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, "")))))
+    .filter(
+      ({ t, stays }) =>
+        (stays && !(few >= CUTS && /^Each grid line is /.test(t))) ||
+        (!(few > 0 && LARGE.test(t)) && !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, "")))),
+    )
     .map((q) => q.t);
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) =>
@@ -404,7 +431,8 @@ export function unit(text: string, u?: string): string {
   // "60%" and an angle's "45°" are written close up. A temperature takes its space, as every other unit does: "60 °C".
   if (/^(?:%|°$|(?:p|M|bn)$)/.test(u)) return text + u;
   if (u === "k") return `${text}K`;
-  return `${text} ${u}`;
+  // "1 second", where the unit is a word.
+  return `${text} ${text === "1" && /^[a-z]{3,}[^su]s$/.test(u) ? u.slice(0, -1) : u}`;
 }
 
 /** Under the graph, for a line whose name found no room beside it: "Safe limit 50 (the upright line)". */
@@ -418,7 +446,9 @@ export const bared = (t: string, u?: string) => (u && t.length > u.length && t.e
 /** A scale's name without the sign that every number beside it has already: "Daylight factor, %" over 1.3% is "Daylight factor". "% of images correct" is a name and stays. */
 export const unsigned = (t: string, u?: string) =>
   u && !lettered(u)
-    ? t.replace(/\s*(?:,\s*(?:in\s+)?|\((?:in\s+)?)?(?:%|£(?:k|m|bn)?|\$|€|°)\)?$/, (all, at: number) => (at && /^[\s]*[,(]/.test(all) ? "" : at ? all : ""))
+    ? t.replace(/\s*(?:,\s*(?:in\s+)?|\((?:in\s+)?)?(?:%|£(?:k|m|bn)?|\$|€|°)\)?$/, (all, at: number) =>
+        at && /^[\s]*[,(]/.test(all) ? "" : at ? all : "",
+      )
     : t;
 /** The name of a scale without what the picture has made needless: a minus stands where the source had brackets, and "number" or "count" at its end is no unit. */
 export const scaleName = (t: string) =>
@@ -579,3 +609,5 @@ export const twoTimes = (a: string, b: string) => {
     /\b(?:before|after|first|last|start|end|then|now|earlier|later|old|new|pre|post|week|day|month|year|term|(?:19|20)\d\d|jan\w*|feb\w*|march|april|may|june|july|aug\w*|sept?\w*|oct\w*|nov\w*|dec\w*|spring|summer|autumn|winter)\b/i;
   return T.test(a) && T.test(b);
 };
+/** What a pressed mark says its number was worked out from. */
+export const howOf = (c: { how?: string[] }, i: number): { text: string }[] => (c.how?.[i] ? [{ text: c.how[i]! }] : []);

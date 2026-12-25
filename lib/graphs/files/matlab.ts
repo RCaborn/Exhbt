@@ -116,7 +116,10 @@ const length = (a: Arr) => (a.kind === "text" ? a.rows : a.rows * a.cols);
 const list = (a: Arr) =>
   (a.kind === "number" && Math.min(a.rows, a.cols) === 1 && length(a) > 1) ||
   (a.kind === "text" && a.rows > 1) ||
-  (a.kind === "cell" && Math.min(a.rows, a.cols) === 1 && a.l!.length > 1 && a.l!.every((q) => q.kind === "text" || q.kind === "none" || length(q) <= 1));
+  (a.kind === "cell" &&
+    Math.min(a.rows, a.cols) === 1 &&
+    a.l!.length > 1 &&
+    a.l!.every((q) => q.kind === "text" || q.kind === "none" || length(q) <= 1));
 const value = (a: Arr, i: number): string =>
   a.kind === "text"
     ? (a.rows > 1 ? (a.s![i] ?? "") : a.s!.join("")).trim()
@@ -134,7 +137,15 @@ const value = (a: Arr, i: number): string =>
 const side = (a: Arr): Column => ({ name: a.name, at: (i) => value(a, i) });
 
 /** A struct whose fields are columns of one length, a list of structs with one value in each field, or a struct that holds either. */
-function struct(a: Arr, part: string, file: string, problems: string[], tables: Found[], matrix: (a: Arr, names?: string[]) => void, deep: number): void {
+function struct(
+  a: Arr,
+  part: string,
+  file: string,
+  problems: string[],
+  tables: Found[],
+  matrix: (a: Arr, names?: string[]) => void,
+  deep: number,
+): void {
   const f = a.fields!,
     n = a.rows * a.cols,
     l = a.l!;

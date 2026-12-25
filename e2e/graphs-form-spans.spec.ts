@@ -69,7 +69,12 @@ test("the spans form: what it is offered for, what it draws and says, and what i
     ],
     report("Only Baines and Dale lasted 8 years."),
   );
-  G.office = drawn("spans", office, { title: "Colm Baines led the council for 8 years", strong: ["Colm Baines"], rowIs: "leader", rowsAre: "leaders" });
+  G.office = drawn("spans", office, {
+    title: "Colm Baines led the council for 8 years",
+    strong: ["Colm Baines"],
+    rowIs: "leader",
+    rowsAre: "leaders",
+  });
   keeps("office", G.office);
   is("office: the last one is still going", /still going/i.test(seen(G.office!)), seen(G.office!));
 
@@ -86,7 +91,12 @@ test("the spans form: what it is offered for, what it draws and says, and what i
     ],
     report("Washing the finds took 20 working days."),
   );
-  G.job = drawn("spans", job, { title: "Washing the finds took longest, 20 working days", strong: ["Finds washing"], rowIs: "task", rowsAre: "tasks" });
+  G.job = drawn("spans", job, {
+    title: "Washing the finds took longest, 20 working days",
+    strong: ["Finds washing"],
+    rowIs: "task",
+    rowsAre: "tasks",
+  });
   keeps("job", G.job, { edit: { part: "a1", row: 4, to: day(2025, 4, 11) } });
   is("job: working days are counted as the file has them", facts(G.job) === "work:Finds washing=20", facts(G.job));
 

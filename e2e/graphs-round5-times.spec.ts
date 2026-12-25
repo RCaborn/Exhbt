@@ -69,7 +69,8 @@ test("lengths of time, times of day, dates and bands", async () => {
     from: { kind: "typed", file: "report.md" },
     leftOut: [],
   });
-  const said = (b: ReturnType<typeof behind>) => (b ? JSON.stringify({ ...b, made: b.made && `${b.made.id}, ${b.made.n} rows` }).slice(0, 420) : "nothing"),
+  const said = (b: ReturnType<typeof behind>) =>
+      b ? JSON.stringify({ ...b, made: b.made && `${b.made.id}, ${b.made.n} rows` }).slice(0, 420) : "nothing",
     report = (words: string): InFile => T("report.md", `# Report\n\n${words}\n`);
   /** The match, the picture of every reading, and what the picture says it left out. */
   async function look(
@@ -167,7 +168,13 @@ test("lengths of time, times of day, dates and bands", async () => {
         ...G.map((g, k): Put[] => [g, ...v[k]!.map(cell), cell(mean(v[k]!))]),
         ["Average", ...Array.from({ length: 5 }, (_, j) => cell(mean(v.map((q) => q[j]!)))), cell(mean(v.flat()))],
       ];
-    const c = given({ kind: "dots", as: "min", measure: "Mean time to boil (mm:ss)", rows: G.map((g, k) => [g, [ms(mean(v[k]!))]]), rowIs: "container" }),
+    const c = given({
+        kind: "dots",
+        as: "min",
+        measure: "Mean time to boil (mm:ss)",
+        rows: G.map((g, k) => [g, [ms(mean(v[k]!))]]),
+        rowIs: "container",
+      }),
       m = await look(
         "a spreadsheet's true times, with its own averages",
         [await book("boiling.xlsx", [{ name: "Data", rows }]), report("The clay pot was slowest to boil in all of my tests.")],
@@ -215,7 +222,9 @@ test("lengths of time, times of day, dates and bands", async () => {
         ],
         rowIs: "kind of night",
       }),
-      m = await look("hours of sleep", [T("sleep diary.csv", text), report("I slept longer at the weekend. I was away for one night.")], c, { n: 27 });
+      m = await look("hours of sleep", [T("sleep diary.csv", text), report("I slept longer at the weekend. I was away for one night.")], c, {
+        n: 27,
+      });
     decoys.push({ name: "sleep", m, c, as: "h", write: (s) => hm(s / 60), step: 60 });
   }
   {
@@ -296,7 +305,12 @@ test("lengths of time, times of day, dates and bands", async () => {
     const r = rng(10),
       rows = Array.from({ length: 18 }, (_, i) => {
         const a = 410 + 40 * gauss(r);
-        return { who: `R${i + 1}`, team: ["Juniors", "Seniors"][i % 2]!, a: Math.round(a + (i % 2 ? -30 : 0)), b: Math.round(a + 25 + 18 * gauss(r)) };
+        return {
+          who: `R${i + 1}`,
+          team: ["Juniors", "Seniors"][i % 2]!,
+          a: Math.round(a + (i % 2 ? -30 : 0)),
+          b: Math.round(a + 25 + 18 * gauss(r)),
+        };
       }),
       cut = (s: number) => ms(Math.floor(s)),
       text = `runner,team,first half,second half\n${rows.map((q) => `${q.who},${q.team},${ms(q.a)},${ms(q.b)}`).join("\n")}\n`,
@@ -360,6 +374,7 @@ test("lengths of time, times of day, dates and bands", async () => {
           first ||= `${d.name}: ${said(b)} for ${JSON.stringify(c.rows.map((q) => q.cells.map((x) => x!.text)))}`;
         }
       }
+
     is(`${tried} sets of times a few seconds out: ${through} got through`, through <= Math.max(1, tried * 0.005), first);
   }
   {
@@ -433,6 +448,7 @@ test("lengths of time, times of day, dates and bands", async () => {
     const say = Object.entries(got)
       .map(([h, [a, b]]) => `${h} ${a} of ${b}`)
       .join(", ");
+
     is(
       `times that have nothing to do with the file: ${say}`,
       Object.values(got).every(([a, b]) => a <= Math.max(2, b * 0.01)),
@@ -475,7 +491,13 @@ test("lengths of time, times of day, dates and bands", async () => {
       ]),
       good = v.map((q) => ms(mean(q))),
       slip = ms(mean(v[2]!) + 40),
-      c = given({ kind: "dots", as: "min", measure: "Mean time to the top", rows: G.map((g, k) => [`Lift ${g}`, [k === 2 ? slip : good[k]!]]), rowIs: "lift" }),
+      c = given({
+        kind: "dots",
+        as: "min",
+        measure: "Mean time to the top",
+        rows: G.map((g, k) => [`Lift ${g}`, [k === 2 ? slip : good[k]!]]),
+        rowIs: "lift",
+      }),
       b = behind(c, m);
     is("one time of six is a slip", b?.hit === 5 && b.miss?.row === 2, said(b));
     const q = b && asks(b, c, m);
@@ -509,7 +531,9 @@ test("lengths of time, times of day, dates and bands", async () => {
   type Row = { d: number; h: number; g: number; v: number };
   /** A number for every name and line from the rows that fall there. */
   const sums = (rows: Row[], names: string[], lines: number, at: (q: Row) => number, dp: number, how = mean) =>
-    Array.from({ length: lines }, (_, i) => names.map((_, j) => fix(how(rows.filter((q) => at(q) === j && (lines < 2 || q.g === i)).map((q) => q.v)), dp)));
+    Array.from({ length: lines }, (_, i) =>
+      names.map((_, j) => fix(how(rows.filter((q) => at(q) === j && (lines < 2 || q.g === i)).map((q) => q.v)), dp)),
+    );
   const flat = (names: string[], v: string[][]): [string, string[]][] => names.map((n, j) => [n, [v[0]![j]!]]),
     keep = (name: string, m: Material, c: Copied, dp: number) => void calendar.push({ name, m, c, dp });
   {
@@ -582,7 +606,8 @@ test("lengths of time, times of day, dates and bands", async () => {
         return { d: MON + Math.floor(i / 72), h, a: 17 + 6 * Math.sin((h - 9) / 3.8) + gauss(r), b: 9 + 5 * Math.sin((h - 9) / 3.8) + gauss(r) };
       }),
       names = Array.from({ length: 8 }, (_, j) => hm2(j * 3)),
-      one = (k: "a" | "b") => names.map((_, j) => fix(mean(t.filter((q) => Math.floor(q.h / 3 + 1e-9) === j).map((q) => Number(q[k].toFixed(1)))), 1)),
+      one = (k: "a" | "b") =>
+        names.map((_, j) => fix(mean(t.filter((q) => Math.floor(q.h / 3 + 1e-9) === j).map((q) => Number(q[k].toFixed(1)))), 1)),
       c = given({
         kind: "lines",
         unit: "°C",
@@ -598,7 +623,10 @@ test("lengths of time, times of day, dates and bands", async () => {
     const m = await look(
       "a logger by every third hour",
       [
-        T("greenhouse.csv", `Timestamp;Inside °C;Outside °C\n${t.map((q) => `${iso(q.d)} ${hm2(q.h)}:00;${q.a.toFixed(1)};${q.b.toFixed(1)}`).join("\n")}\n`),
+        T(
+          "greenhouse.csv",
+          `Timestamp;Inside °C;Outside °C\n${t.map((q) => `${iso(q.d)} ${hm2(q.h)}:00;${q.a.toFixed(1)};${q.b.toFixed(1)}`).join("\n")}\n`,
+        ),
         report("Inside stayed warmer than outside all day."),
       ],
       c,
@@ -665,7 +693,10 @@ test("lengths of time, times of day, dates and bands", async () => {
     const m = await look(
       "months, three years together",
       [
-        T("river.csv", `date,level,read by\ndd/mm/yyyy,m,\n${rows.map((q, i) => `${uk(q.d)},${q.v.toFixed(2)},${["RT", "KL"][i % 2]}`).join("\n")}\n`),
+        T(
+          "river.csv",
+          `date,level,read by\ndd/mm/yyyy,m,\n${rows.map((q, i) => `${uk(q.d)},${q.v.toFixed(2)},${["RT", "KL"][i % 2]}`).join("\n")}\n`,
+        ),
         report("The river ran highest in January."),
       ],
       c,
@@ -676,7 +707,12 @@ test("lengths of time, times of day, dates and bands", async () => {
   {
     // Gifts by financial quarter, which starts in April, in a spreadsheet with a total under it.
     const r = rng(26),
-      rows: Row[] = Array.from({ length: 96 }, (_, i) => ({ d: Date.UTC(2023, 3, 1) / 864e5 + Math.floor((i * 364) / 96), h: 0, g: 0, v: 5 * int(r, 1, 30) })),
+      rows: Row[] = Array.from({ length: 96 }, (_, i) => ({
+        d: Date.UTC(2023, 3, 1) / 864e5 + Math.floor((i * 364) / 96),
+        h: 0,
+        g: 0,
+        v: 5 * int(r, 1, 30),
+      })),
       names = ["Q1", "Q2", "Q3", "Q4"],
       v = sums(rows, names, 1, (q) => Math.floor(((mth(q.d) + 9) % 12) / 3), 2),
       c = given({
@@ -749,7 +785,14 @@ test("lengths of time, times of day, dates and bands", async () => {
       })),
       names = ["12:00", "12:30", "13:00", "13:30"],
       v = sums(rows, names, 1, (q) => Math.floor((q.h - 12) * 2 + 1e-9), 1),
-      c = given({ kind: "lines", measure: "Mean people waiting", across: names, acrossName: "Half hour starting", rows: [["Canteen", v[0]!]], rowIs: "place" });
+      c = given({
+        kind: "lines",
+        measure: "Mean people waiting",
+        across: names,
+        acrossName: "Half hour starting",
+        rows: [["Canteen", v[0]!]],
+        rowIs: "place",
+      });
     const m = await look(
       "half hours in a spreadsheet",
       [
@@ -836,7 +879,12 @@ test("lengths of time, times of day, dates and bands", async () => {
   {
     // A night on a ward, on past midnight.
     const r = rng(31),
-      rows: Row[] = Array.from({ length: 60 }, (_, i) => ({ d: 0, h: (22 + i / 12) % 24, g: 0, v: Number((52 - 0.13 * i + 3 * gauss(r)).toFixed(1)) })),
+      rows: Row[] = Array.from({ length: 60 }, (_, i) => ({
+        d: 0,
+        h: (22 + i / 12) % 24,
+        g: 0,
+        v: Number((52 - 0.13 * i + 3 * gauss(r)).toFixed(1)),
+      })),
       names = ["22:00", "23:00", "00:00", "01:00", "02:00"],
       v = sums(rows, names, 1, (q) => Math.floor((q.h + 2 + 1e-9) % 24), 1),
       c = given({ kind: "dots", unit: "dB", measure: "Mean noise", rows: flat(names, v), rowIs: "hour starting" });
@@ -865,7 +913,10 @@ test("lengths of time, times of day, dates and bands", async () => {
       c = given({ kind: "dots", measure: "Mean loans a day", rows: flat(names, v), rowIs: "academic year" });
     const m = await look(
       "academic years",
-      [T("loans.csv", `date,loans,notes\n${rows.map((q) => `${dm(q.d)} ${yr(q.d)},${q.v},`).join("\n")}\n`), report("Loans rose each academic year.")],
+      [
+        T("loans.csv", `date,loans,notes\n${rows.map((q) => `${dm(q.d)} ${yr(q.d)},${q.v},`).join("\n")}\n`),
+        report("Loans rose each academic year."),
+      ],
       c,
       { n: 108 },
     );
@@ -927,7 +978,12 @@ test("lengths of time, times of day, dates and bands", async () => {
   });
   {
     const r = rng(700),
-      got: Record<string, [number, number]> = { "a few steps out": [0, 0], "under other names": [0, 0], "from the same range": [0, 0], "from nowhere": [0, 0] };
+      got: Record<string, [number, number]> = {
+        "a few steps out": [0, 0],
+        "under other names": [0, 0],
+        "from the same range": [0, 0],
+        "from nowhere": [0, 0],
+      };
     let first = "";
     for (const d of calendar)
       for (let k = 0; k < Math.ceil(ROUNDS / 6); k++) {
@@ -972,6 +1028,7 @@ test("lengths of time, times of day, dates and bands", async () => {
     const say = Object.entries(got)
       .map(([h, [a, b]]) => `${h} ${a} of ${b}`)
       .join(", ");
+
     is(
       `tables that aren't the file's: ${say}`,
       Object.values(got).every(([a, b]) => a <= Math.max(1, b * 0.005)),
@@ -1061,14 +1118,24 @@ test("lengths of time, times of day, dates and bands", async () => {
       rows: Part[] = Array.from({ length: 143 }, (_, i) => ({ g: 0, v: i === 20 ? null : int(r, 4, 82) })),
       B = ["Under 18", "18 to 34", "35 to 54", "55 and over"],
       at = (v: number | string) => (Number(v) < 18 ? 0 : Number(v) < 35 ? 1 : Number(v) < 55 ? 2 : 3),
-      c = given({ kind: "dots", unit: "%", measure: "Share of visitors", rows: pc(shared(rows, 4, 1, at, 1)).map((v, i) => [B[i]!, v]), rowIs: "age" });
+      c = given({
+        kind: "dots",
+        unit: "%",
+        measure: "Share of visitors",
+        rows: pc(shared(rows, 4, 1, at, 1)).map((v, i) => [B[i]!, v]),
+        rowIs: "age",
+      });
     const m = await look(
       "visitors by age",
       [
         await book("visitors.xlsx", [
           {
             name: "Door count",
-            rows: [["Visitor", null, "Visit"], ["No.", "Age", "Minutes"], ...rows.map((q, i): Put[] => [i + 1, q.v as number | null, int(r, 10, 95)])],
+            rows: [
+              ["Visitor", null, "Visit"],
+              ["No.", "Age", "Minutes"],
+              ...rows.map((q, i): Put[] => [i + 1, q.v as number | null, int(r, 10, 95)]),
+            ],
             merged: ["A1:B1"],
           },
         ]),
@@ -1084,7 +1151,10 @@ test("lengths of time, times of day, dates and bands", async () => {
     const r = rng(43),
       A = ["Never", "Sometimes", "Often", "Always"],
       Y = ["Year 7", "Year 11"],
-      rows: Part[] = Array.from({ length: 118 }, (_, i) => ({ g: i % 2, v: A[Math.min(3, Math.max(0, Math.round(1.6 - 0.7 * (i % 2) + 1.1 * gauss(r))))]! })),
+      rows: Part[] = Array.from({ length: 118 }, (_, i) => ({
+        g: i % 2,
+        v: A[Math.min(3, Math.max(0, Math.round(1.6 - 0.7 * (i % 2) + 1.1 * gauss(r))))]!,
+      })),
       at = (v: number | string) => A.indexOf(String(v)),
       c = given({
         kind: "pairs",
@@ -1204,7 +1274,10 @@ test("lengths of time, times of day, dates and bands", async () => {
       c = given({ kind: "pairs", measure: "Proportion of nights", across: G, rows: v.map((l, i) => [B[i]!, l]), rowIs: "sleep" });
     const m = await look(
       "parts of one, with readings on the line",
-      [T("nights.csv", `night,kind,hours slept\n${rows.map((q, i) => `${i + 1},${G[q.g]},${q.v}`).join("\n")}\n`), report("I slept longer at weekends.")],
+      [
+        T("nights.csv", `night,kind,hours slept\n${rows.map((q, i) => `${i + 1},${G[q.g]},${q.v}`).join("\n")}\n`),
+        report("I slept longer at weekends."),
+      ],
       c,
       { n: 90, stat: "share", plain: true },
     );
@@ -1340,6 +1413,7 @@ test("lengths of time, times of day, dates and bands", async () => {
     const say = Object.entries(got)
       .map(([h, [a, b]]) => `${h} ${a} of ${b}`)
       .join(", ");
+
     is(
       `shares that aren't the file's: ${say}`,
       Object.values(got).every(([a, b]) => a <= Math.max(1, b * 0.01)),
@@ -1385,7 +1459,10 @@ test("lengths of time, times of day, dates and bands", async () => {
     );
     await look(
       "made of three things, a column for each",
-      [T("tins.csv", `tin,food,${P.map((n) => `${n} (%)`).join(",")}\n${tins.map((q, i) => `${i + 1},${F[q.g]},${q.v.join(",")}`).join("\n")}\n`), words],
+      [
+        T("tins.csv", `tin,food,${P.map((n) => `${n} (%)`).join(",")}\n${tins.map((q, i) => `${i + 1},${F[q.g]},${q.v.join(",")}`).join("\n")}\n`),
+        words,
+      ],
       c,
       { n: 48 },
     );
@@ -1404,7 +1481,10 @@ test("lengths of time, times of day, dates and bands", async () => {
           was = d.c.rows[i]!.cells[j]!,
           v = Number(fix(was.v + (r() < 0.5 && was.v > 12 ? -1 : 1) * 10 ** -was.dp * int(r, 9, 40), was.dp)),
           text = was.text.replace(/[\d.]+/, fix(v, was.dp)),
-          c: Copied = { ...d.c, rows: d.c.rows.map((q, a) => ({ ...q, cells: q.cells.map((x, b) => (a === i && b === j ? { ...x!, v, text } : x)) })) },
+          c: Copied = {
+            ...d.c,
+            rows: d.c.rows.map((q, a) => ({ ...q, cells: q.cells.map((x, b) => (a === i && b === j ? { ...x!, v, text } : x)) })),
+          },
           b = behind(c, d.m);
         if (!b) {
           none++;
@@ -1417,6 +1497,7 @@ test("lengths of time, times of day, dates and bands", async () => {
           first ||= `${d.name} ${text} for ${was.text}: ${said(b)} ${says}`;
         }
       }
+
     is("a share copied wrongly is asked about, or left alone", wrong === 0 && right > none, first);
   }
   {
@@ -1472,7 +1553,8 @@ test("lengths of time, times of day, dates and bands", async () => {
       JSON.stringify(m.tables.map((t) => [t.n, t.cols.length])),
     );
     const H = Array.from({ length: 24 }, (_, k) => `${two(k)}:00`),
-      by = (of: (q: (typeof rows)[number]) => number, v: (q: (typeof rows)[number]) => number, k: number) => mean(rows.filter((q) => of(q) === k).map(v)),
+      by = (of: (q: (typeof rows)[number]) => number, v: (q: (typeof rows)[number]) => number, k: number) =>
+        mean(rows.filter((q) => of(q) === k).map(v)),
       near = (n: number, dp: number) => Number(n.toFixed(dp)),
       B = ["Under £20", "£20 to £29.99", "£30 to £39.99", "£40 and over"],
       band = (q: (typeof rows)[number]) => {
@@ -1575,6 +1657,7 @@ test("lengths of time, times of day, dates and bands", async () => {
       }
     // Counted in rows looked at, which is the same on every machine: a clock reads more on a busy one.
     const worst = [...took].sort((x, y) => y[2] - x[2])[0]!;
+
     is(`the longest search looks at ${worst[2].toFixed(2)} million rows, no more than 20`, worst[2] <= 20, worst.join(": "));
   }
   void apart;

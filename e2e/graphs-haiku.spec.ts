@@ -5,9 +5,9 @@ import { countWords, figure as draw } from "../components/graphs/draw/figure";
 import { type Checked } from "../components/graphs/draw";
 import { fill } from "../components/graphs/draw/text";
 import { PLOT_LIMITS, RecipeSchema, type Pick } from "../lib/graphs/recipe";
-import { FIXTURES, dirs, filesOf, is } from "./graphs";
+import { dirs, filesOf, is } from "./graphs";
+import { ANSWERS } from "./fixtures/graphs/cases/where";
 import { asShown } from "./fixtures/graphs/cases/shown";
-import { join } from "node:path";
 
 /**
  * The twelve answers a small model really gave, twice, and what the page must say for each, then other right
@@ -15,7 +15,7 @@ import { join } from "node:path";
  */
 test("the answers Claude Haiku gave to the twelve samples say what they should", async () => {
   test.setTimeout(120_000);
-  const real = JSON.parse(readFileSync(join(FIXTURES, "haiku-answers.json"), "utf8")) as Record<string, Pick>;
+  const real = JSON.parse(readFileSync(ANSWERS[0], "utf8")) as Record<string, Pick>;
   const loaded = new Map<string, Settled>();
   const load = async (nn: string) => {
     if (!loaded.has(nn)) loaded.set(nn, settle(await readAll(filesOf(dirs().find((d) => d.startsWith(nn))!))));
@@ -103,7 +103,13 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
       mark: /where they bunch/,
       sees: [/5 of 9/, /Feb 1882 to May 1884/],
     },
-    "10": { origin: "ai", form: "shares", title: "New door panel: 5 of 6 found the hours within ten seconds", mark: /New signs/, sees: [/Old window/, /of 6/] },
+    "10": {
+      origin: "ai",
+      form: "shares",
+      title: "New door panel: 5 of 6 found the hours within ten seconds",
+      mark: /New signs/,
+      sees: [/Old window/, /of 6/],
+    },
     "11": {
       origin: "ai",
       form: "shares",
@@ -131,7 +137,11 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
     is(`${nn} keeps its origin and form`, o.origin === w.origin && r.form === w.form, more);
     is(`${nn} prints its own title`, words(o, r.title) === w.title, more);
     is(`${nn} prints the right note`, w.note ? w.note.test(words(o, r.note)) : !r.note, more);
-    is(`${nn} marks the finding`, w.mark.test(m.facts.find((f) => f.id === r.mark)?.words ?? ""), `${r.mark} ${m.facts.find((f) => f.id === r.mark)?.words}`);
+    is(
+      `${nn} marks the finding`,
+      w.mark.test(m.facts.find((f) => f.id === r.mark)?.words ?? ""),
+      `${r.mark} ${m.facts.find((f) => f.id === r.mark)?.words}`,
+    );
     is(`${nn} names its line`, (r.guide?.name ?? undefined) === w.line, r.guide?.name);
     // Round three: a percentage marks the two means it is made of, so the heatwave's own mean is not printed.
     if (nn === "08") is("08 prints no mean the finding isn't made of", !/>£583</.test(html));
@@ -144,8 +154,17 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
   /* ---------------- 1b. the same twelve, asked again ---------------- */
 
   /** What each page must say with try 2's answer, and what it must no longer say. A title that is only a label means the model's was refused, and `lost` says why. */
-  type Want2 = { origin: Outcome["origin"]; form: string; title: string; note?: string; mark?: RegExp; sees: RegExp[]; never?: RegExp[]; lost?: RegExp };
-  const real2 = JSON.parse(readFileSync(join(FIXTURES, "haiku-answers-2.json"), "utf8")) as Record<string, Pick>;
+  type Want2 = {
+    origin: Outcome["origin"];
+    form: string;
+    title: string;
+    note?: string;
+    mark?: RegExp;
+    sees: RegExp[];
+    never?: RegExp[];
+    lost?: RegExp;
+  };
+  const real2 = JSON.parse(readFileSync(ANSWERS[1], "utf8")) as Record<string, Pick>;
   const WANT2: Record<string, Want2> = {
     "01": {
       origin: "ai",
@@ -212,7 +231,10 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
       title: "Without the heatwave, the card's 4.6% rise isn't a clear difference",
       mark: /percentage change: mean Takings, from 3 Jul, without/,
       sees: [/>£448</, />£469</],
-      /* Its days follow each other, so our own sum on the gap can't be trusted, and nothing of chance is printed. */ never: [/>£583</, /could be chance/],
+      /* Its days follow each other, so our own sum on the gap can't be trusted, and nothing of chance is printed. */ never: [
+        />£583</,
+        /could be chance/,
+      ],
     },
     // The judge of round four: the five take in the fire itself, and only four came after it. So the title says from the fire on.
     "09": {
@@ -264,7 +286,11 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
         flat = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
       for (const s of w.sees) is(`${nn} try 2 at ${wide} a reader sees ${s}`, s.test(html) || s.test(flat), flat.slice(0, 400));
       for (const s of w.never ?? [])
-        is(`${nn} try 2 at ${wide} never says ${s}`, !s.test(html.replace(/<defs>[\s\S]*?<\/defs>|\sd="[^"]*"/g, "")) || !s.test(flat), flat.slice(0, 400));
+        is(
+          `${nn} try 2 at ${wide} never says ${s}`,
+          !s.test(html.replace(/<defs>[\s\S]*?<\/defs>|\sd="[^"]*"/g, "")) || !s.test(flat),
+          flat.slice(0, 400),
+        );
       is(
         `${nn} try 2 at ${wide} has forty words or fewer in view`,
         countWords(html.replace(/<ul>[\s\S]*?<\/ul>/g, " ")) <= PLOT_LIMITS.seenWords,

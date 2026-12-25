@@ -90,6 +90,22 @@ const crossOf = (q: Net, k: number): number => q.cross.filter((l) => l.a === k |
 const BETWEEN =
   /\b(?:between|across|cross(?:es|ing)?|bridg\w+|outside|other (?:office|team|group|side|school|year|class|department|site)|both|joins?|connect\w*|hold\w*|separate\w*|apart|mix\w*|own (?:year|group|team|class|kind|side)|stick\w*|split\w*)\b/i;
 
+/** "One nurse was at one end of most links between the wards": the title calls nobody by name, and one name alone carries more than half of those links. It is that one. */
+export function aloneIn(title: string, q: Pick<Net, "names" | "cross">): number {
+  if (
+    q.cross.length < 5 ||
+    !BETWEEN.test(title) ||
+    /\b(?:not|never|no|nobody|none|without|hardly|barely|alone|\w+n['\u2019]t)\b/i.test(title) ||
+    !/^(?:just |only )?(?:one|a single|a lone) (?!of\b|in\b|link|tie|side|end|group|day|week|year|class|team|shift|ward|side|house|pair|couple)\p{L}+/iu.test(
+      title,
+    ) ||
+    !/\b(?:most|half|nearly all|almost all|nearly every|almost every|three quarters|two thirds|carr\w+|held|holds)\b/i.test(title)
+  )
+    return -1;
+  const n = q.names.map((_, k) => q.cross.filter((l) => l.a === k || l.b === k).length),
+    most = Math.max(...n);
+  return most > q.cross.length / 2 && n.filter((v) => v > q.cross.length / 2).length === 1 ? n.indexOf(most) : -1;
+}
 /** What the picture is about: the links between groups, all or those one name carries, or one name and whoever it is linked to. */
 type Point = {
   kind: "cross" | "ego" | "two";
@@ -105,7 +121,7 @@ function point(g: Graph, q: Net): Point {
     strong = (g.r.strongs ?? []).map((s) => q.names.indexOf(s)).find((k) => k >= 0) ?? -1,
     way = keys.some((k) => /^in:/.test(k)) ? "in" : keys.some((k) => /^out:/.test(k)) ? "out" : "all",
     load = set(g, "flow", false) || keys.some((k) => /^(?:sum|slice):/.test(k)),
-    hub = strong >= 0 ? strong : told,
+    hub = strong >= 0 ? strong : told >= 0 ? told : aloneIn(T, q),
     top = q.names.reduce((b, _, k) => (q.all[k]!.size > (q.all[b]?.size ?? -1) ? k : b), 0);
   if (q.two) return { kind: "two", hub: hub >= 0 ? hub : top, way: "all", load };
   const groups = q.sides.length > 1 && q.sides.length <= 6 && q.cross.length > 0;
@@ -125,7 +141,9 @@ function finding(q: Net, p: Point): { links: Link[]; n: number; unit?: boolean }
     return { links: L, n: L.length };
   }
   const L = q.links.filter((l) => (p.way !== "in" && l.a === p.hub) || (p.way !== "out" && l.b === p.hub));
-  return p.load ? { links: L, n: L.reduce((a, l) => a + l.n, 0), unit: true } : { links: L, n: new Set(L.map((l) => (l.a === p.hub ? l.b : l.a))).size };
+  return p.load
+    ? { links: L, n: L.reduce((a, l) => a + l.n, 0), unit: true }
+    : { links: L, n: new Set(L.map((l) => (l.a === p.hub ? l.b : l.a))).size };
 }
 const amount = (g: Graph, v: number): string => say(v, g.col("n")?.dp ?? 0, g.col("n")?.unit);
 const one = (g: Graph): string => g.r.names.row || "name",
@@ -486,7 +504,12 @@ export const net: Form = {
       net,
       g,
       ids.map(
-        (k): Mark => ({ x: Math.min(s.w, Math.max(0, at.get(k)!.x)), y: Math.min(H, Math.max(0, at.get(k)!.y)), k, shade: k === p.hub ? "strong" : "soft" }),
+        (k): Mark => ({
+          x: Math.min(s.w, Math.max(0, at.get(k)!.x)),
+          y: Math.min(H, Math.max(0, at.get(k)!.y)),
+          k,
+          shade: k === p.hub ? "strong" : "soft",
+        }),
       ),
       [p.hub],
     );
@@ -633,7 +656,9 @@ export const net: Form = {
     const keys = g.r.facts.filter((f) => g.r.title.includes(`{${f.id}}`)).map((f) => f.key ?? ""),
       t = a.title || titleOf(g),
       about =
-        (g.r.strongs ?? []).length > 0 || keys.some((k) => !/^(?:links|names|size:.*|load)$/.test(k)) || (q.cross.length > 0 && !q.two && BETWEEN.test(t));
+        (g.r.strongs ?? []).length > 0 ||
+        keys.some((k) => !/^(?:links|names|size:.*|load)$/.test(k)) ||
+        (q.cross.length > 0 && !q.two && BETWEEN.test(t));
     if (!about) return [{ rule: keys.length ? "M7" : "M1", what: "the title names nobody in the picture and no number of theirs" }];
     // "The most" is a claim about everybody else.
     if (/\b(?:most|more than any\w*|busiest|best connected|top|hub)\b/i.test(t) && !/\bmost of\b/i.test(t) && p.hub >= 0) {
@@ -790,13 +815,19 @@ function cross(s: Scene, g: Graph, q: Net, p: Point): void {
             `of the ${number(q.cross.length)} ${L} between ${plural((g.r.names.side || "group").toLowerCase(), 2)} go through ${name}`,
             `of ${number(q.cross.length)} go through ${name}`,
           ]
-        : [`of ${number(q.links.length)} ${L} are between ${plural((g.r.names.side || "group").toLowerCase(), 2)}`, `of ${number(q.links.length)} are between`],
+        : [
+            `of ${number(q.links.length)} ${L} are between ${plural((g.r.names.side || "group").toLowerCase(), 2)}`,
+            `of ${number(q.links.length)} are between`,
+          ],
     text = tail.find((t) => words(t) <= room) ?? tail[1]!;
   room -= words(text);
   const at = place(q, p, ids, W, H, top, false, band, ph),
     f = fields(q, ids, p, W, H, top, band, ph),
     wide = ph ? 150 : band - 34,
-    lines = [{ text: number(F.n), size: big, weight: "f" as const }, ...fitRows(s, text, wide, "b", 4).map((t) => ({ text: t, weight: "b" as const }))],
+    lines = [
+      { text: number(F.n), size: big, weight: "f" as const },
+      ...fitRows(s, text, wide, "b", 4).map((t) => ({ text: t, weight: "b" as const })),
+    ],
     size = s.size(lines);
   const mid = ph ? f[Math.ceil(K / 2) - 1]!.y1 + band / 2 + 8 : H / 2,
     hub = p.hub >= 0 ? at.get(p.hub)! : null;
@@ -947,7 +978,8 @@ function rings(
   const share = Array.from(
       { length: K + 1 },
       (_, c) =>
-        inner.filter((k) => sideOf(k) === c).length / Math.max(1, inner.length) + outer.filter((k) => sideOf(k) === c).length / Math.max(1, outer.length),
+        inner.filter((k) => sideOf(k) === c).length / Math.max(1, inner.length) +
+        outer.filter((k) => sideOf(k) === c).length / Math.max(1, outer.length),
     ),
     total = share.reduce((a, b) => a + b, 0) || 1,
     from = share.map((_, c) => share.slice(0, c).reduce((a, b) => a + b, 0) / total);
@@ -1255,7 +1287,10 @@ function flows(s: Scene, g: Graph, q: Net, p: Point): void {
     rows = (i: number) => [
       ...(i === p.hub ? [{ text: amount(g, sum[i]!), size: big, weight: "f" as const }] : []),
       ...(i === p.hub || label.has(i)
-        ? fitRows(s, q.names[i]!, nameW - 14, i === p.hub ? "b" : "r", 3).map((text) => ({ text, weight: i === p.hub ? ("b" as const) : ("r" as const) }))
+        ? fitRows(s, q.names[i]!, nameW - 14, i === p.hub ? "b" : "r", 3).map((text) => ({
+            text,
+            weight: i === p.hub ? ("b" as const) : ("r" as const),
+          }))
         : []),
       ...(i === p.hub ? [] : [{ text: amount(g, sum[i]!), tone: "muted" as const }]),
     ],

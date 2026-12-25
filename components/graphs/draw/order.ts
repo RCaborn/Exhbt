@@ -42,6 +42,31 @@ const TIME: Record<string, number> = book({
 });
 const PERCENTILES = new Set([1, 5, 10, 20, 25, 50, 75, 80, 90, 95, 97.5, 99, 99.9]);
 
+/** Units that are the same measure in larger or smaller steps: 500 Hz stands below 1 kHz. */
+const KIN: readonly Record<string, number>[] = [
+  { hz: 1, khz: 1e3, mhz: 1e6, ghz: 1e9 },
+  { nm: 1e-6, "\u00b5m": 1e-3, um: 1e-3, mm: 1, cm: 10, m: 1e3, km: 1e6 },
+  { "\u00b5g": 1e-3, ug: 1e-3, mcg: 1e-3, mg: 1, g: 1e3, kg: 1e6 },
+  { "\u00b5l": 1e-3, ml: 1, cl: 10, l: 1e3, litre: 1e3, litres: 1e3 },
+  { mv: 1, v: 1e3, kv: 1e6 },
+  { ma: 1, a: 1e3 },
+  { mw: 1e-3, w: 1, kw: 1e3 },
+  { pa: 1, kpa: 1e3, mpa: 1e6, gpa: 1e9 },
+  { kb: 1, mb: 1e3, gb: 1e6, tb: 1e9 },
+  { nmol: 1e-3, "\u00b5mol": 1, umol: 1, mmol: 1e3, mol: 1e6 },
+];
+/** Names that are nothing but amounts, in two or more units of one family. */
+function onOne(names: readonly string[]): number[] | null {
+  const l = names.map((n) => /^(\d[\d,]*(?:\.\d+)?)\s*([a-z\u00b5]{1,6})$/i.exec(n.replace(/\u03bc/g, "\u00b5")));
+  if (!l.every(Boolean)) return null;
+  const units = l.map((m) => m![2]!.toLowerCase());
+  if (new Set(units).size < 2) return null;
+  const k = KIN.find((q) => units.every((u) => Object.hasOwn(q, u)));
+  if (!k) return null;
+  const at = l.map((m, i) => Number(m![1]!.replace(/,/g, "")) * k[units[i]!]!);
+  return new Set(at).size === at.length ? at : null;
+}
+
 /** Where each name stands on the scale they share, or null when they are things and not steps. */
 export function stepsOf(names: readonly string[]): number[] | null {
   if (names.length < 2) return null;
@@ -71,6 +96,8 @@ export function stepsOf(names: readonly string[]): number[] | null {
       for (const r of RANKS) if (rest.every((n) => r.test(n))) return names.map((_, i) => i);
     }
 
+  const one = onOne(clean);
+  if (one) return one;
   const read = clean.map((n) => {
     const nums = [...n.matchAll(/(?<![\w.])-?\d[\d,]*(?:\.\d+)?|(?<=[a-z\u00a3$€<>~\u2264\u2265])\d[\d,]*(?:\.\d+)?/gi)].map((m) => ({
       v: Number(m[0].replace(/,/g, "")),
@@ -111,7 +138,8 @@ export function stepsOf(names: readonly string[]): number[] | null {
   if (!left.every((t) => same(t, left[0]!))) return null;
   // p50, p95, p99: a percentile has one of a few numbers. P01 and P07 are people.
   if (/^p$/i.test(left[0]!)) {
-    if (!with1.every((i) => PERCENTILES.has(read[i]!.nums[0]!.v)) || !/^p\s?\d/i.test(clean[with1[0]!]!) || clean.some((n) => /^p\s?0\d/i.test(n))) return null;
+    if (!with1.every((i) => PERCENTILES.has(read[i]!.nums[0]!.v)) || !/^p\s?\d/i.test(clean[with1[0]!]!) || clean.some((n) => /^p\s?0\d/i.test(n)))
+      return null;
   }
   // The word stands before its number in a name, "Site 4", and after it in a measure, "4 mm gap".
   else {
@@ -141,23 +169,66 @@ export function stepsOf(names: readonly string[]): number[] | null {
 }
 /** "30 min to 1 hour" starts in minutes. */
 const firstUnit = (t: string) => {
-  const u = /^[^\d]*\d[\d,.]*\s*(seconds?|secs?|s|min(?:ute)?s?|hours?|hrs?|h|days?|weeks?|months?|years?)\b/i.exec(t)?.[1]?.toLowerCase().replace(/s$/, "");
+  const u = /^[^\d]*\d[\d,.]*\s*(seconds?|secs?|s|min(?:ute)?s?|hours?|hrs?|h|days?|weeks?|months?|years?)\b/i
+    .exec(t)?.[1]
+    ?.toLowerCase()
+    .replace(/s$/, "");
   return u ? TIME[u || "s"] : undefined;
 };
 
+/** A check done again: "Re-audit" comes after the audit, or after the baseline. */
+const AGAIN = "re-?(?:audit|test|check|count|measure(?:ment)?|survey|assessment|inspection|visit|sit|run|scan|weigh|examination)(?:ed|ing|s)?";
+export const REDONE = new RegExp(
+  `^(?:the |first )?${AGAIN}\\b|\\b(?:second|repeat|final) (?:audit|check|count|survey|assessment|inspection|measurement)\\b`,
+  "i",
+);
 const EARLY = /^pre\b|\b(?:before|pre[- ]?test|baseline|at the start)\b/i,
   LATE = /^post\b|\b(?:after|post[- ]?test|follow[- ]?up|at the end)\b/i;
 /** "Before the offer" is 0 and "After the offer" is 1, when every name says which it is and both are there. */
 export function whenOf(names: readonly string[]): number[] | null {
-  const at = names.map((n) => (EARLY.test(n) === LATE.test(n) ? -1 : LATE.test(n) ? 1 : 0));
+  const later = (n: string) => LATE.test(n) || REDONE.test(n),
+    once = names.some((n) => REDONE.test(n)),
+    early = (n: string) =>
+      EARLY.test(n) ||
+      (once &&
+        /^(?:the )?(?:first |initial |original )?(?:audit|test|check|count|survey|assessment|inspection|visit|run|scan|measurement)$/i.test(
+          n.trim(),
+        )),
+    at = names.map((n) => (early(n) === later(n) ? -1 : later(n) ? 1 : 0));
   return at.includes(-1) || !at.includes(0) || !at.includes(1) ? null : at;
 }
+const STEP = "(\\d[\\d,.]*\\s?[\\p{L}%\\u00b0\\u00b5][^,()\\d]{0,14}?)",
+  STEP1 = new RegExp(`^${STEP}(?:, | [-\\u2013/] | (?=\\())([^,]+)$`, "u"),
+  STEP2 = new RegExp(`^([^,]*\\p{L}[^,]*?)(?:, | [-\\u2013/] )${STEP}$`, "u");
+/** The step and what is left, whichever is said first and however they are parted: "250 Hz, spot 1", "250 Hz (spot 1)", "Spot 1 - 250 Hz". */
+function cutStep(n: string): [string, string, string] | null {
+  const a = STEP1.exec(n);
+  if (a) return [a[0], a[1]!, a[2]!.replace(/^\((.*)\)$/, "$1")];
+  const b = STEP2.exec(n);
+  return b && [b[0], b[2]!, b[1]!];
+}
+/** "250 Hz, spot 1", "250 Hz, spot 2", "500 Hz, spot 1": rows that are readings at the steps of one measure stand in its order, and in their own within a step. A name with a number, "Site 4, week 2", is no measure. */
+function twoSteps(names: readonly string[]): number[] | null {
+  const cut = names.map((n) => cutStep(n.trim())),
+    head = [...new Set(cut.map((c) => c?.[1] ?? ""))];
+  if (cut.some((c) => !c) || head.length < 3 || names.length < head.length * 2 || /^\d+(?:st|nd|rd|th)\b/i.test(head[0]!)) return null;
+  const at = stepsOf(head);
+  if (!at) return null;
+  const rank = [...at].sort((a, b) => a - b),
+    tails = [...new Set(cut.map((c) => c![2]!))],
+    t = stepsOf(tails) ?? tails.map((_, i) => i),
+    order = [...t].sort((a, b) => a - b);
+  return cut.map((c) => rank.indexOf(at[head.indexOf(c![1]!)]!) * tails.length + order.indexOf(t[tails.indexOf(c![2]!)]!));
+}
+/** "8 kHz" for "8 kHz, spot 3", where all the rows are readings at the steps of one measure. */
+export const lastStep = (names: readonly string[], k: number): string | null =>
+  twoSteps(names) ? (cutStep(names[k]?.trim() ?? "")?.[1]?.trim() ?? null) : null;
 /** The rows in the order they are drawn. What came before is read before what came after, whichever is larger. Steps of a scale that the source has in order, either way, stay as they are; shuffled, they go from the lowest. */
 export function inOrder(names: readonly string[], rank: (i: number) => number): number[] {
   const all = names.map((_, i) => i),
     when = whenOf(names);
   if (when) return names.length === 2 ? [when.indexOf(0), when.indexOf(1)] : all;
-  const at = stepsOf(names);
+  const at = stepsOf(names) ?? twoSteps(names);
   if (!at) return all.sort((a, b) => rank(b) - rank(a) || a - b);
   if (at.every((v, i) => !i || v > at[i - 1]!) || at.every((v, i) => !i || v < at[i - 1]!)) return all;
   return all.sort((a, b) => at[a]! - at[b]!);
@@ -173,11 +244,13 @@ export function inTitle(g: Graph, names: readonly string[]): number[] {
   return at.length < 3 && at.length < all.length ? at : [];
 }
 
-const FIRST =
+const RETAKE = /^(?:the )?re-?(audit|test|visit|check|survey|count|measur|trial|sit|run)\w*$/i,
+  FIRST =
     /^(?:the )?(?:(?:old|then|start)\b|first(?: (?:half|try|go|test|attempt|visit|week|month|term|lesson|session|run|round|draft|time|reading|day|year))?$)/i,
   SECOND =
     /^(?:the )?(?:(?:new|now|end)\b|(?:second|last)(?: (?:half|try|go|test|attempt|visit|week|month|term|lesson|session|run|round|draft|time|reading|day|year))?$)/i;
-const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const MONTH =
+  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 /** A place in time: "2019", "2019/20", "March 2024", "3 May", "week 8". "10 min" is a length of time and "Year 7" a class of children. */
 const MOMENT = new RegExp(
   `^(?:(?:early|mid|late|spring|summer|autumn|winter|${MONTH}|\\d{1,2}(?:st|nd|rd|th)?|fy)[ -]?){0,2}(?:${MONTH}|(?:19|20)\\d\\d(?:\\s?[/\u2013-]\\s?\\d{2,4})?)$|^(?:days?|weeks?|months?|terms?|semesters?|visits?|sessions?|rounds?|attempts?|trials?|lessons?|drafts?|versions?) \\d+(?:\\s?(?:to|\u2013|-)\\s?\\d+)?$`,
@@ -189,6 +262,23 @@ export function turnOf(names: readonly string[]): [number, number] | null {
   const [a, b] = names.map((n) => n.trim()) as [string, string],
     w = whenOf(names) ?? (MOMENT.test(a) && MOMENT.test(b) ? (stepsOf(names) ?? [0, 1]) : null);
   if (w && w[0] !== w[1]) return w[0]! < w[1]! ? [0, 1] : [1, 0];
+  // "Baseline" and "Re-audit", "Test" and "Retest": the second is the first done again.
+  const again = (x: string, y: string): boolean => {
+    const m = RETAKE.exec(y);
+    return (
+      !!m &&
+      !RETAKE.test(x) &&
+      (EARLY.test(x) ||
+        FIRST.test(x) ||
+        /^(?:the )?(?:initial|original)\b/i.test(x) ||
+        x
+          .toLowerCase()
+          .replace(/^(?:the|first|initial) /, "")
+          .startsWith(m[1]!.toLowerCase().slice(0, 5)))
+    );
+  };
+  if (again(a, b)) return [0, 1];
+  if (again(b, a)) return [1, 0];
   return FIRST.test(a) && SECOND.test(b) ? [0, 1] : FIRST.test(b) && SECOND.test(a) ? [1, 0] : null;
 }
 /** Groups that go together: "Leith, before", "Leith, after", "Crail, before", "Crail, after" are two towns, each at the same two times. */

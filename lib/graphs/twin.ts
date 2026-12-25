@@ -30,13 +30,20 @@ const alike = (a: Checked, b: Checked): boolean =>
   });
 
 /** The pictures worth having: both, or the one that is shown first where they are the same. It keeps the rows the other picked out, where it picked out none. */
-export function kept(every: Checked | undefined, plain: Checked | undefined, show: "every" | "plain"): { every?: Checked; plain?: Checked; one?: true } {
+export function kept(
+  every: Checked | undefined,
+  plain: Checked | undefined,
+  show: "every" | "plain",
+): { every?: Checked; plain?: Checked; one?: true } {
   if (!every || !plain || !alike(every, plain)) return { ...(every ? { every } : {}), ...(plain ? { plain } : {}) };
   const [g, other] = show === "every" ? [every, plain] : [plain, every],
     { strong, strongs } = other.recipe,
     bare = !g.recipe.strong && !g.recipe.strongs?.length;
   return {
-    [show]: bare && (strong || strongs?.length) ? { ...g, recipe: { ...g.recipe, ...(strong ? { strong } : {}), ...(strongs?.length ? { strongs } : {}) } } : g,
+    [show]:
+      bare && (strong || strongs?.length)
+        ? { ...g, recipe: { ...g.recipe, ...(strong ? { strong } : {}), ...(strongs?.length ? { strongs } : {}) } }
+        : g,
     one: true,
   };
 }

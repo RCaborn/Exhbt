@@ -222,7 +222,9 @@ function eventOf(t: Table, text: string): Event | null {
     else if (
       STILL.test(a) !== STILL.test(b) &&
       (named ||
-        /^(?:dead|died|deceased|left|cancelled|churned|failed|dropped out|resigned|withdrew|withdrawn|relapsed|quit|event)$/i.test(STILL.test(a) ? b : a))
+        /^(?:dead|died|deceased|left|cancelled|churned|failed|dropped out|resigned|withdrew|withdrawn|relapsed|quit|event)$/i.test(
+          STILL.test(a) ? b : a,
+        ))
     )
       gone = STILL.test(a) ? b : a;
     // R's own files have 1 for still there and 2 for dead. Only the write-up can say so.
@@ -252,7 +254,8 @@ function eventOf(t: Table, text: string): Event | null {
 /** The groups people can be split by, those the write-up speaks of first. */
 function byWhat(t: Table, not: readonly (Col | null | undefined)[], text: string): Col[] {
   const T = text.toLowerCase(),
-    said = (c: Col) => (c.levels ?? []).filter((l) => l.length > 1 && T.includes(l.toLowerCase().replace(/_/g, " "))).length / (c.levels?.length || 1);
+    said = (c: Col) =>
+      (c.levels ?? []).filter((l) => l.length > 1 && T.includes(l.toLowerCase().replace(/_/g, " "))).length / (c.levels?.length || 1);
   return t.cols
     .filter(
       (c) =>
@@ -286,7 +289,7 @@ function people(t: Table, m: Material): Offer[] {
     table: t.id,
     parts: { ...(by ? { name: by.name } : {}), ...parts, ...(who && who !== by ? { who: who.name } : {}) },
     set: { ...(unit ? { unit } : {}), ...more },
-    says: `who was left, ${unit ? `${unit} by ${unit}` : "as time passed"}${by ? `, for each ${low(plainHead(by.name))}` : ", a line for each"}`,
+    says: `who was left, ${unit ? `${unit} by ${unit}` : "as time passed"}${by ? `, a line for each ${low(plainHead(by.name))}` : ", everybody together as one line"}`,
   });
   const both = (make: (by?: Col) => Offer, not: (Col | null | undefined)[]): Offer[] => {
     const by = byWhat(t, [...not, who], text).slice(0, 2);
@@ -435,7 +438,9 @@ function finished(t: Table, m: Material): Offer[] {
   const inOrder = (r: number[]) => [...r].sort((a, b) => time.num![a]! - time.num![b]!),
     says = (n: string) => `the share left, ${unit ? `${unit} by ${unit}` : "as time passed"}, ${n}`;
   if (by) {
-    const v = rest.find((c) => (said(c) || LEFT.test(words)) && by.levels!.every((_, q) => falls(real(c, inOrder(rows.filter((i) => by.lv![i] === q))))));
+    const v = rest.find(
+      (c) => (said(c) || LEFT.test(words)) && by.levels!.every((_, q) => falls(real(c, inOrder(rows.filter((i) => by.lv![i] === q))))),
+    );
     const K = v && k(real(v, inOrder(rows)), v.unit);
     return v && K !== null && K !== undefined
       ? [
@@ -496,6 +501,14 @@ const dayIn = (text: string): number | null => {
   const [d, mo, y] = m[1] ? [m[1], m[2], m[3]] : [m[4], m[5], m[6]];
   return Date.UTC(Number(y), M.split("|").indexOf(mo!.toLowerCase().slice(0, 3)), Number(d)) / 864e5;
 };
+/** "Make A still lit" and "Make B still lit" are make A and make B: the words every heading ends with say what was counted, not whose it is. */
+function apart1(names: string[]): string[] {
+  const W = names.map((n) => n.split(" "));
+  let k = 0;
+  while (names.length > 1 && W.every((w) => w.length > k + 1 && w.at(-1 - k)!.toLowerCase() === W[0]!.at(-1 - k)!.toLowerCase())) k++;
+  const out = W.map((w) => w.slice(0, w.length - k).join(" "));
+  return k && new Set(out).size === out.length ? out : names;
+}
 /** The moment the words are about: the first the title names, then the note's, then the one in the write-up whose numbers are the picture's own. */
 function chosen(told: Told, text: string, unit: string, bare: Graph): { at?: number; half?: boolean } {
   const C = curves(bare),
@@ -613,7 +626,7 @@ function start(o: Offer, told: Told, m: Material): Made {
       time = colOf(t, P.time)!,
       cells = cs.flatMap((c, j) => all0.filter((i) => has(c, i)).map((i) => ({ i, j })));
     delete S.cols;
-    const words = cs.map((c) => cap(squash(plainHead(c.name).replace(/\s*[([][^)\]]*[)\]]\s*$/, ""))));
+    const words = apart1(cs.map((c) => cap(squash(plainHead(c.name).replace(/\s*[([][^)\]]*[)\]]\s*$/, "")))));
     data = {
       rows: cells.length,
       cols: [
@@ -788,7 +801,10 @@ function draw(s: Scene, g: Graph): void {
   const label = (c: Curve) => (g.brief ? short(c.name) : c.name),
     named = C.length > 6 ? C.filter((c) => hot.includes(c) || c === front) : C,
     atEnd = !s.phone && C.length > 1,
-    nameW = atEnd && s.words ? Math.min(168, Math.max(...named.map((c) => Math.max(...fitRows(s, label(c), 160, "b", 3).map((t) => s.m(t, z, "b")))))) + 12 : 0;
+    nameW =
+      atEnd && s.words
+        ? Math.min(168, Math.max(...named.map((c) => Math.max(...fitRows(s, label(c), 160, "b", 3).map((t) => s.m(t, z, "b")))))) + 12
+        : 0;
   const tall = s.phone ? 290 : 320,
     top = Z * LEAD + 14,
     foot = top + tall,
@@ -864,13 +880,19 @@ function draw(s: Scene, g: Graph): void {
   const head = [{ text: when(g, at, true), tone: "muted" as const }],
     hw = s.size(head).w / 2;
   if (s.words && !(half && front?.half === at))
-    s.write("guides", head, Math.max(Math.max(left, s.m(cap(stillWord(g)), Z, "r") + 14) + hw, Math.min(s.w - EDGE - hw, X)), 0, "middle", { halo: true });
+    s.write("guides", head, Math.max(Math.max(left, s.m(cap(stillWord(g)), Z, "r") + 14) + hw, Math.min(s.w - EDGE - hw, X)), 0, "middle", {
+      halo: true,
+    });
   loud.forEach((r, i) => {
     const under1 =
-        i > 0 || (C.length > 2 && C.filter((c) => c !== r.c && (c.steps.filter((q) => q.t <= at + 1e-9).at(-1)?.s ?? 100) > r.s).length > (C.length - 1) / 2),
+        i > 0 ||
+        (C.length > 2 && C.filter((c) => c !== r.c && (c.steps.filter((q) => q.t <= at + 1e-9).at(-1)?.s ?? 100) > r.s).length > (C.length - 1) / 2),
       only = half && r.c.half === at,
       lines = only
-        ? [{ text: unitOf(g) ? `${number(at, 0)} ${plural(unitOf(g), at)}` : number(at, 0), size: big, weight: "f" as const }, { text: "half had gone" }]
+        ? [
+            { text: unitOf(g) ? `${number(at, 0)} ${plural(unitOf(g), at)}` : number(at, 0), size: big, weight: "f" as const },
+            { text: "half had gone" },
+          ]
         : [
             {
               text: pct(r.s),
@@ -942,7 +964,24 @@ function draw(s: Scene, g: Graph): void {
         1,
       );
     },
-    lost: Curve[] = [];
+    lost: Curve[] = [],
+    /** Its name off to a side, with a thin line back to it. */
+    led = (c: Curve): boolean => {
+      const l = lines(c, 110),
+        at = [0.9, 0.75, 0.6, 0.45, 0.3].flatMap((k) => {
+          const v = leftAt(g, c, c.last * k);
+          return v === null ? [] : [{ x: f.x(c.last * k), y: f.y(v) }];
+        });
+      for (const d of [16, 26, 38, 52, 68])
+        for (const p of at)
+          for (const up of [1, -1] as const) {
+            const b = clear.put("groups", l, [{ x: p.x, y: p.y - up * d, ax: 0.5, ay: up === 1 ? 1 : 0 }], 3);
+            if (!b) continue;
+            s.line("guides", `M${r1(p.x)} ${r1(up === 1 ? b.y + b.h + 1 : b.y - 1)}V${r1(p.y - up * 3)}`, "gx-lead");
+            return true;
+          }
+      return false;
+    };
   if (s.words && C.length > 1) {
     if (atEnd) {
       const E = named
@@ -966,8 +1005,11 @@ function draw(s: Scene, g: Graph): void {
       }
       for (const e of E) beside(s, "groups", e.l, right + 12, e.y);
     } else
-      for (const c of [...named].sort((a, b) => Number(main(b)) - Number(main(a)))) if (!ownEnd(c) && !along(s, g, c, C, f, clear, lines(c, 150))) lost.push(c);
+      for (const c of [...named].sort((a, b) => Number(main(b)) - Number(main(a))))
+        if (!ownEnd(c) && !along(s, g, c, C, f, clear, lines(c, 150)) && !(c === front && led(c))) lost.push(c);
   }
+  // The dark line is the one the title is about, so it is never left for the words under the picture to name: with no room beside it, it has a key of its own.
+  const key = s.words && front && lost.includes(front) ? lost.splice(lost.indexOf(front), 1)[0]! : null;
   if (C.length > named.length) under(s, `The ${C.length - named.length} pale lines are the other ${plural(low(g.name("name")), 2)}.`);
   // Where the numbers behind a line get small the reader is told, beside the part of it that is broken. Then, with words to spare, when half had gone.
   let room = spare(g, C);
@@ -1039,6 +1081,13 @@ function draw(s: Scene, g: Graph): void {
     g.name("time"),
   );
   upright(s, "guides", X, Z * LEAD + 6, foot + 6, "gx-axis gx-dots");
+  if (key) {
+    const l = fitRows(s, label(key), s.w - EDGE - 34, "b", 2).map((text) => ({ text, weight: "b" as const })),
+      y = s.h + 8;
+    s.line("finding", `M2 ${r1(y + (z * LEAD) / 2)}h22`, "gx-run gx-s-strong");
+    s.write("finding", l, 32, y, "start");
+    s.h = y + s.size(l).h + 4;
+  }
   if (base) under(s, `The scale starts at ${base}%, not zero.`);
   const marks = C.flatMap((c) => c.steps.map((q) => ({ x: f.x(q.t), y: f.y(q.s), k: q.i, shade: shade(c) })));
   answers(s, stay, g, marks, front ? front.steps.map((q) => q.i) : []);
@@ -1107,7 +1156,8 @@ function tile(s: Scene, g: Graph): void {
       sh = c === front ? "strong" : !hot.length || hot.includes(c) || C.length === 2 ? "soft" : "quiet";
     s.line(c === front ? "finding" : "marks", q.main + q.tail.replace(/^M[-\d.]+ [-\d.]+/, ""), `gx-run gx-s-${sh}`);
     const v = leftAt(g, c, at);
-    if (v !== null && (c === front || C.length === 2)) s.marks(c === front ? "finding" : "marks", sh, [[f.x(at), f.y(v)]], c === front ? 6 : 5, { halo: true });
+    if (v !== null && (c === front || C.length === 2))
+      s.marks(c === front ? "finding" : "marks", sh, [[f.x(at), f.y(v)]], c === front ? 6 : 5, { halo: true });
   }
   if (!hot.length && C.length > 1) {
     /* Nothing is dark where the title names nobody, so the small drawing darkens the line that ends highest. */ const c = [...C].sort(
@@ -1322,11 +1372,15 @@ export const stay: Form = {
     const C = curves(g),
       t = a.title ?? titleOf(g);
     if (!C.length || C.some((c) => c.steps.length < 2))
-      return [{ rule: "M7", what: "a group with fewer than two moments", ask: "How long was each one followed, and which of them had gone by then?" }];
+      return [
+        { rule: "M7", what: "a group with fewer than two moments", ask: "How long was each one followed, and which of them had gone by then?" },
+      ];
     const bad = C.find((c) => c.steps.some((q) => !Number.isFinite(q.s) || q.s > 100.5 || q.s < -0.5));
     if (bad) return [{ rule: "M11", what: `${bad.name || "the line"} goes over the whole` }];
     if (!each(g) && C.some((c) => c.steps.some((q, i) => i > 0 && q.s > c.steps[i - 1]!.s + 0.5)))
-      return [{ rule: "M11", what: "more are left later than earlier", ask: "Can the number left go up in your table, or is one of the counts mistyped?" }];
+      return [
+        { rule: "M11", what: "more are left later than earlier", ask: "Can the number left go up in your table, or is one of the counts mistyped?" },
+      ];
     if (/\bhalf\b/i.test(t)) {
       const h = leads(g, C)[0] ?? (C.length === 1 ? C[0]! : undefined),
         v = h && set(g, "at", -1) >= 0 ? leftAt(g, h, set(g, "at", -1)) : null;
@@ -1337,9 +1391,10 @@ export const stay: Form = {
     const at = moment(g, C),
       hot = leads(g, C)[0],
       up = /\b(?:longer|longest|more|most|better|best|higher|highest|outlast\w*)\b/i.test(t),
-      down = /\b(?:sooner|soonest|faster|fastest|quicker|quickest|earlier|earliest|shorter|shortest|fewer|fewest|less|least|worst|worse|lower|lowest)\b/i.test(
-        t,
-      ),
+      down =
+        /\b(?:sooner|soonest|faster|fastest|quicker|quickest|earlier|earliest|shorter|shortest|fewer|fewest|less|least|worst|worse|lower|lowest)\b/i.test(
+          t,
+        ),
       turn =
         /\b(?:left|quit|cancel\w*|died|dropped|failed|lost|churn\w*|went|gone)\b/i.test(t) &&
         !/\b(?:longer|longest|outlast\w*|stayed|still|better|best|worse|worst)\b/i.test(t);

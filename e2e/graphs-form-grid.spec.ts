@@ -44,7 +44,10 @@ test("the grid form: what it is offered for, what it draws and says, and what it
       .map((q) => q.k)
       .join() === "2,1",
   );
-  is("a noun comes from the number beside it", counted("791 sherds came out of four trenches", 791) === "sherds" && counted("71% of people", 71) === undefined);
+  is(
+    "a noun comes from the number beside it",
+    counted("791 sherds came out of four trenches", 791) === "sherds" && counted("71% of people", 71) === undefined,
+  );
   is(
     "weekdays and numbered names have an order",
     natural(["Wed", "Mon", "Tue"])!.join() === "Mon,Tue,Wed" &&
@@ -190,7 +193,9 @@ test("the grid form: what it is offered for, what it draws and says, and what it
     ],
     "# Fireworks\n\nA crosstab of complaints about noise by month and year.",
   ];
-  keeps("months", await make(months, { title: "November always brings the most complaints", strong: ["November"] }), { edit: { part: "n", row: 3, to: 900 } });
+  keeps("months", await make(months, { title: "November always brings the most complaints", strong: ["November"] }), {
+    edit: { part: "n", row: 3, to: 900 },
+  });
   const spend: [string, (string | number)[][], string] = [
       "corr.csv",
       [

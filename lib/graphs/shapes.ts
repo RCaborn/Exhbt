@@ -2,7 +2,8 @@ import { SCALES } from "./cuts";
 import { cellNumber, headingUnit, isGap, isUnit, parseDay, plainName, squash, type Grain } from "./num";
 import type { Copied } from "./plan";
 import type { Grid, RawTable } from "./read";
-import { finished, type Material } from "./read-all";
+import { finished } from "./finish";
+import type { Material } from "./read-all";
 import type { Source } from "./recipe";
 import { single } from "./reader";
 import { stacked } from "./reworked";
@@ -376,7 +377,9 @@ function talliesOf(b: Block): Tally[] {
 
   /* Answers down the side: one run of them, or the same run again in each part of the table. */
   const label = b.rows.map((q) => at(g, q.r, c0)),
-    marks = label.map((s) => (N.test(s) || MEAN.test(s) || SD.test(s) || MID.test(s) || BESIDE.test(s) || SHARE.test(s) ? null : answerOf(s, g.comma))),
+    marks = label.map((s) =>
+      N.test(s) || MEAN.test(s) || SD.test(s) || MID.test(s) || BESIDE.test(s) || SHARE.test(s) ? null : answerOf(s, g.comma),
+    ),
     runs: number[][] = [];
   marks.forEach((m, i) => {
     if (!m) return;
@@ -434,7 +437,10 @@ function talliesOf(b: Block): Tally[] {
             y = flat(k),
             v = like.flatMap(() => a.map((q) => q.v ?? NaN));
           let run = 0;
-          return x.some((n) => n > 0) && (y.every((n, i) => n === x[i]! * v[i]!) || y.every((n, i) => ((run = i % a.length ? run + x[i]! : x[i]!), n === run)));
+          return (
+            x.some((n) => n > 0) &&
+            (y.every((n, i) => n === x[i]! * v[i]!) || y.every((n, i) => ((run = i % a.length ? run + x[i]! : x[i]!), n === run)))
+          );
         });
       });
     const rowOf = (run: number[], re: RegExp) => {
@@ -454,7 +460,9 @@ function talliesOf(b: Block): Tally[] {
           total = get(N),
           spare = b.rows
             .flatMap((q, i) =>
-              i > run.at(-1)! && BESIDE.test(label[i]!) && !/^(?:mode|variance|range|min|max|iqr|s)/i.test(label[i]!) ? [whole(g, at(g, q.r, c)) ?? 0] : [],
+              i > run.at(-1)! && BESIDE.test(label[i]!) && !/^(?:mode|variance|range|min|max|iqr|s)/i.test(label[i]!)
+                ? [whole(g, at(g, q.r, c)) ?? 0]
+                : [],
             )
             .reduce((s, v) => s + v, 0);
         sets.push({
@@ -473,7 +481,8 @@ function talliesOf(b: Block): Tally[] {
         by = [...(like.length > 1 ? ["Part"] : []), ...H.over.map((_, i) => H.name[i] || "Group"), "Group"],
         noun = all.length === 1 ? (H.own.get(cols[all[0]!]!) ?? "") : "",
         others = label.filter(
-          (s, i) => s && !runs.flat().includes(i) && b.rows[i]!.r > b.rows[like[0]![0]!]!.r && !N.test(s) && !MEAN.test(s) && !SD.test(s) && !MID.test(s),
+          (s, i) =>
+            s && !runs.flat().includes(i) && b.rows[i]!.r > b.rows[like[0]![0]!]!.r && !N.test(s) && !MEAN.test(s) && !SD.test(s) && !MID.test(s),
         );
       void heads;
       for (const s of sets) s.of = s.of.filter((_, i) => wide[i]);
@@ -672,7 +681,11 @@ function unfold(q: Tally, id: string, back: boolean): Table {
 /** The file's own mean of each group of a tally, by where it stands. */
 const OWN = new WeakMap<Table, { who: number[]; cells: (Place | null)[] }>();
 /** Every copied number was copied from the tally's own row of means, each from the group it is given for. The counts have given that row back already. */
-export function ownMeans(t: Table, stat: string, cells: { rows: number[]; place?: { file: string; part?: string; row?: number; col?: number } }[]): boolean {
+export function ownMeans(
+  t: Table,
+  stat: string,
+  cells: { rows: number[]; place?: { file: string; part?: string; row?: number; col?: number } }[],
+): boolean {
   const o = OWN.get(t);
   if (!o || stat !== "mean" || !cells.length) return false;
   return cells.every(({ rows, place }) => {
@@ -701,7 +714,7 @@ function joined(all: Tally[]): Tally[] {
   for (const q of sets.values()) {
     if (q.length < 2 || q.length > 12) continue;
     const seen = new Set<string>();
-    for (const of of [
+    for (const nameOf of [
       (t: Tally) => t.b.titles.at(-1) ?? "",
       (t: Tally) => t.b.titles[0] ?? "",
       (t: Tally) => t.asked,
@@ -709,7 +722,7 @@ function joined(all: Tally[]): Tally[] {
       (t: Tally) => t.b.g.from.file.replace(/\.\w+$/, ""),
       (t: Tally) => (t.by.length ? "" : t.noun),
     ]) {
-      const names = q.map(of),
+      const names = q.map(nameOf),
         key = names.join("|");
       if (names.some((s) => !s) || new Set(names).size < names.length || seen.has(key)) continue;
       seen.add(key);
@@ -730,7 +743,7 @@ function joined(all: Tally[]): Tally[] {
         notes: [...new Set(q.flatMap((t) => t.notes))],
         noun: q.every((t) => t.noun === q[0]!.noun) ? q[0]!.noun : "",
         by: [
-          { name: "Group", of: q.flatMap((t) => t.n.map(() => of(t))) },
+          { name: "Group", of: q.flatMap((t) => t.n.map(() => nameOf(t))) },
           ...q[0]!.by.map((f, i) => ({ name: f.name === "Group" ? "Group 2" : f.name, of: q.flatMap((t) => t.by[i]!.of) })),
         ],
       });
@@ -1085,7 +1098,10 @@ function placed(word: string, said: string[]): number {
     const q = whenOf(s);
     return (
       lower(s) === w ||
-      (!!q && !!full && q.kind === full.kind && (q.at === full.at || (q.kind === "Month" && q.at % 12 === full.at % 12 && (q.at < 12 || full.at < 12))))
+      (!!q &&
+        !!full &&
+        q.kind === full.kind &&
+        (q.at === full.at || (q.kind === "Month" && q.at % 12 === full.at % 12 && (q.at < 12 || full.at < 12))))
     );
   });
 }
@@ -1125,7 +1141,8 @@ function stretchOf(names: string[], said: string[]): number[][] | null {
         m = /^(before|until|up to|after|from|since)\s+(.+?)(?: on(?:wards)?)?$/i.exec(t);
         if (m) {
           const k = spot(m[2]!);
-          if (k >= 0) return /^before|^until/i.test(m[1]!) ? run(0, k - 1) : /^up to/i.test(m[1]!) ? run(0, k) : run(/^after/i.test(m[1]!) ? k + 1 : k, n - 1);
+          if (k >= 0)
+            return /^before|^until/i.test(m[1]!) ? run(0, k - 1) : /^up to/i.test(m[1]!) ? run(0, k) : run(/^after/i.test(m[1]!) ? k + 1 : k, n - 1);
         }
         return null;
       };
@@ -1205,7 +1222,8 @@ export function shapes(m: Material, c: Copied, h: Ask): Shape[] {
     const words = q.answers.every((a) => a.v === null),
       k = q.answers.length,
       vals = words ? [1, k] : q.answers.map((a) => a.v ?? NaN),
-      inside = vals.every(Number.isFinite) && !(words && q.answers.some((a) => a.scale === undefined)) && lo >= Math.min(...vals) && hi <= Math.max(...vals);
+      inside =
+        vals.every(Number.isFinite) && !(words && q.answers.some((a) => a.scale === undefined)) && lo >= Math.min(...vals) && hi <= Math.max(...vals);
     if (!inside && !h.share) return;
     const w = (q.proved > 1 ? 3 : 1) * typed(q.b);
     out.push({ t: unfold(q, `tally ${i + 1}`, false), w });
@@ -1287,8 +1305,8 @@ export function several(m: Material): Laid {
         t.cols.some(
           (c) =>
             c.levels &&
-            blocks.filter((b) => [b.titles.at(-1), ...b.rows.map((q) => q.under)].some((x) => x && c.levels!.some((l) => lower(l) === lower(x)))).length >=
-              Math.max(2, blocks.length * 0.8),
+            blocks.filter((b) => [b.titles.at(-1), ...b.rows.map((q) => q.under)].some((x) => x && c.levels!.some((l) => lower(l) === lower(x))))
+              .length >= Math.max(2, blocks.length * 0.8),
         ),
       )
     )

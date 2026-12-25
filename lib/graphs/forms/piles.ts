@@ -50,6 +50,9 @@ const sidesOf = (g: Graph): Side[] => {
     })
     .filter((q) => q.is.length);
 };
+/** Where a full page has cut what the shades are from the line over the graph, the picture says it instead: the title has said there is no clear gap already. */
+const sameTag = (g: Graph): string =>
+  g.scant && (SAYS.test(g.r.title) || doubts(g.r.title)) ? "Strongest where both groups match" : "The two groups can\u2019t be told apart";
 const alike = (g: Graph) => set<string>(g, "as", "alike") === "alike",
   stepOf = (g: Graph) => set(g, "step", 1),
   baseOf = (g: Graph) => set(g, "base", 0),
@@ -110,12 +113,15 @@ function burst(g: Graph): { from: number; to: number; big: number; n: number[]; 
     .sort((a, b) => b.big - a.big || b.z - a.z)[0];
   return best ?? null; // What the second group has more of comes before what it has less of.
 }
+/** Each pile stands on one number a record can have, and that isn't always a whole one. */
+const onIt = (g: Graph): boolean => set(g, "on", false);
 /** "£10 to £15", "7", "10 to 15 min": a step in words. */
 const stepSaid = (g: Graph, b: number, to = b): string => {
   const lo = baseOf(g) + b * stepOf(g),
     hi = lo + (to - b + 1) * stepOf(g),
     dp = Math.max(stepDp(hi), stepDp(lo)),
     u = unitOf(g);
+  if (onIt(g)) return say(lo + stepOf(g) / 2, 2, u);
   return set(g, "whole", false) && stepOf(g) === 1
     ? say(lo + 0.5, 0, u)
     : u && /^[£$€%°]/.test(u)
@@ -128,13 +134,17 @@ const stepDp = (v: number) => {
 };
 
 /** A step that is a round number, puts an edge on the line, and makes about as many piles as a reader can follow. */
-function steps(v: number[], line: number | undefined, dp: number, few: number): { step: number; base: number; whole: boolean } {
+function steps(v: number[], line: number | undefined, dp: number, few: number): { step: number; base: number; whole: boolean; on?: true } {
   const s = [...v].sort((a, b) => a - b),
     lo = s[Math.floor(s.length * 0.01)]!,
     hi = s[Math.ceil(s.length * 0.99) - 1]!,
     w = hi - lo || 1,
     whole = v.every((x) => Math.abs(x - Math.round(x)) < 1e-9);
   if (whole && s.at(-1)! - s[0]! <= 24 && line === undefined) return { step: 1, base: Math.round(s[0]!) - 0.5, whole: true };
+  /* An average of three answers can only be a third or two thirds past a whole number. A pile stands on each of those and never between them. */
+  for (const n of [2, 3, 4, 5])
+    if (line === undefined && s.at(-1)! - s[0]! <= 24 / n && v.every((x) => Math.abs(x * n - Math.round(x * n)) < 0.004 * n))
+      return { step: 1 / n, base: Math.round(s[0]! * n) / n - 0.5 / n, whole: false, on: true };
   const want = Math.max(10, Math.min(26, Math.round(Math.sqrt(Math.min(v.length, few * 2.2)) * 1.4))),
     k = 10 ** Math.floor(Math.log10(w / want)),
     c = [1, 2, 2.5, 5, 10, 20, 25].map((q) => q * k).filter((q) => q >= 10 ** -dp - 1e-12 && (!whole || Math.abs(q - Math.round(q)) < 1e-9)),
@@ -156,7 +166,9 @@ function spoken(paper: Paper, unit: string | undefined, not: number[]): { v: num
     n = new Map<string, number>();
   if (!u) return [];
   for (const m of paper.text.matchAll(
-    money ? new RegExp(`\\${u}\\s?(\\d[\\d,]*(?:\\.\\d+)?)(?![\\d.]*\\d)`, "g") : new RegExp(`(?<![\\d.,])(\\d[\\d,]*(?:\\.\\d+)?)\\s?${u}(?![A-Za-z])`, "g"),
+    money
+      ? new RegExp(`\\${u}\\s?(\\d[\\d,]*(?:\\.\\d+)?)(?![\\d.]*\\d)`, "g")
+      : new RegExp(`(?<![\\d.,])(\\d[\\d,]*(?:\\.\\d+)?)\\s?${u}(?![A-Za-z])`, "g"),
   ))
     n.set(m[1]!.replace(/,/g, "").replace(/\.$/, ""), (n.get(m[1]!.replace(/,/g, "").replace(/\.$/, "")) ?? 0) + 1);
   return [...n]
@@ -223,7 +235,8 @@ function look(p: Copied, paper: Paper): Made | null {
     unit = p.unit && p.unit !== "" ? p.unit : k === 1 ? y.unit : undefined;
   const same =
       SAYS.test(p.title) &&
-      (TESTED.test(text) || TESTED.test(words)) /* Without a word on it from the write-up, the engine's own line on chance says more than two alike piles. */ &&
+      (TESTED.test(text) ||
+        TESTED.test(words)) /* Without a word on it from the write-up, the engine's own line on chance says more than two alike piles. */ &&
       apartBy(V[0]!, V[1]!) < 2,
     range = (v: number) => v > Math.min(...all) && v < Math.max(...all),
     line =
@@ -265,6 +278,7 @@ function look(p: Copied, paper: Paper): Made | null {
       step: q.step,
       base: q.base,
       ...(q.whole ? { whole: true } : {}),
+      ...(q.on ? { on: true } : {}),
       dp: Math.min(4, Math.max(...cells.map((c) => c.c!.dp))),
       mid: A[0]!.stat === "median" ? "median" : "mean",
       ...(same ? {} : { line: line!.v, lineName: line!.name }),
@@ -319,7 +333,7 @@ function lay(s: Scene, g: Graph, S: Side[], B: Bin[], x0: number, x1: number, mi
     GAP = 5,
     small = Math.min(...dy1);
   let m = 1;
-  for (let k = 2; k < 14; k++) if (Math.min(W / (k + 0.4), small * k) > Math.min(W / (m + 0.4), small * m)) m = k;
+  for (let k = 2; k < (onIt(g) && small >= 4 ? 2 : 14); k++) if (Math.min(W / (k + 0.4), small * k) > Math.min(W / (m + 0.4), small * m)) m = k;
   const rad = Math.min(s.phone ? 5 : 7, 0.42 * Math.min(W / (m + 0.4), Math.max(small * m, 1))),
     across = Math.min(W / (m + 0.4), rad * 2.5),
     put: Laid["put"] = { quiet: [], soft: [], strong: [] },
@@ -337,7 +351,13 @@ function lay(s: Scene, g: Graph, S: Side[], B: Bin[], x0: number, x1: number, mi
         const lv = Math.floor(n / m),
           w = Math.min(m, l.length - lv * m),
           p: [number, number] = [cx + ((n % m) - (w - 1) / 2) * across, mid + up * (GAP + rad + lv * dy1[k]! * m)],
-          shade = hot ? (on && k === hot.big && n >= both ? ("strong" as const) : ("soft" as const)) : n < both ? ("strong" as const) : ("soft" as const);
+          shade = hot
+            ? on && k === hot.big && n >= both
+              ? ("strong" as const)
+              : ("soft" as const)
+            : n < both
+              ? ("strong" as const)
+              : ("soft" as const);
         put[shade].push(p);
         marks.push({ x: p[0], y: p[1], k: i, shade });
       });
@@ -404,7 +424,7 @@ function draw(s: Scene, g: Graph): void {
       yn = nm.over ? (k ? y + big * LEAD : 0) : y + big * 0.62 - (z * LEAD) / 2 + 1;
     s.write(
       "groups",
-      nm.lines.map((text) => ({ text, weight: "b" as const })),
+      nm.lines.map((text) => ({ text, weight: "b" as const, row: true })),
       x0,
       yn,
       "start",
@@ -412,20 +432,27 @@ function draw(s: Scene, g: Graph): void {
     );
     s.write("groups", midSaid(q), cx, y, "middle", { halo: true });
     if (!k && !g.brief && x1 - cx - nm.w / 2 > s.m("average", z, "r") + 10)
-      beside(s, "groups", [{ text: set<string>(g, "mid", "mean") === "median" ? "median" : "average", tone: "muted" }], cx + nm.w / 2 + 7, y + big * 0.66);
+      beside(
+        s,
+        "groups",
+        [{ text: set<string>(g, "mid", "mean") === "median" ? "median" : "average", tone: "muted" }],
+        cx + nm.w / 2 + 7,
+        y + big * 0.66,
+      );
   });
   const last = foot + 4 + rowH(1),
     st = stepOf(g),
     lo = baseOf(g) + B[0]!.b * st,
     hi = baseOf(g) + (B.at(-1)!.b + 1) * st,
     edge = set(g, "whole", false) && st === 1,
-    every =
-      [1, 2, 4, 5, 10, 20, 40].find(
-        (n) =>
-          (edge || roundish(st * n)) &&
-          B.length / n <= 9 &&
-          (B.length / n) * (s.m(say(hi, stepDp(edge ? 1 : st * n), money ? u : undefined), z, "r") + 14) < x1 - x0,
-      ) ?? 20,
+    every = onIt(g)
+      ? Math.round(1 / st) * (hi - lo > 9 ? 2 : 1)
+      : ([1, 2, 4, 5, 10, 20, 40].find(
+          (n) =>
+            (edge || roundish(st * n)) &&
+            B.length / n <= 9 &&
+            (B.length / n) * (s.m(say(hi, stepDp(edge ? 1 : st * n), money ? u : undefined), z, "r") + 14) < x1 - x0,
+        ) ?? 20),
     ts: { v: number; text: string }[] = [];
   for (let v = edge ? lo + 0.5 : Math.ceil(lo / (st * every) - 1e-9) * st * every; v <= hi + 1e-9; v += st * (edge ? Math.max(1, every) : every))
     ts.push({ v, text: say(v, stepDp(st * every), money ? u : undefined) });
@@ -467,7 +494,7 @@ function draw(s: Scene, g: Graph): void {
     side(hot.big, number(hot.n[hot.big]!), `at ${stepSaid(g, hot.from, hot.to)}`);
     side(other, number(hot.n[other]!), "");
   } else if (set(g, "told", false)) {
-    const lines = fitRows(s, "The two groups can\u2019t be told apart", s.phone ? 128 : 190, "b", 3),
+    const lines = fitRows(s, sameTag(g), s.phone ? 128 : 190, "b", 3),
       box = s.size(lines.map((text) => ({ text, weight: "b" as const }))),
       spots = [
         [x1 - box.w, top + 4],
@@ -505,7 +532,7 @@ function draw(s: Scene, g: Graph): void {
   s.h = footAxis(s, scale(lo, hi, x0, x1), ts, last - 8, x0, x1, g.headed(g.name("v"), u), { grid: undefined });
   if (!s.phone) for (const t of ts) s.line("ground", `M${r1(X(t.v))} ${r1(top)}V${r1(last - 8)}`, "gx-grid");
   if (below) {
-    const text = fitRows(s, "The two groups can\u2019t be told apart", s.w - 8, "b", 2);
+    const text = fitRows(s, sameTag(g), s.w - 8, "b", 2);
     s.write(
       "finding",
       text.map((t) => ({ text: t, weight: "b" as const })),
@@ -542,14 +569,26 @@ export const piles: Form = {
       gap = b.mid - a.mid;
     return [
       ...S.map((q) => ({ key: `mid:${q.name}`, value: q.mid, dp, unit: u, says: `${m} average ${q.name}` })),
-      ...(hot ? hot.n.map((n, k) => ({ key: `step:${S[k]!.name}`, value: n, dp: 0, says: `${rows} at ${stepSaid(g, hot.from, hot.to)} ${S[k]!.name}` })) : []),
+      ...(hot
+        ? hot.n.map((n, k) => ({ key: `step:${S[k]!.name}`, value: n, dp: 0, says: `${rows} at ${stepSaid(g, hot.from, hot.to)} ${S[k]!.name}` }))
+        : []),
       { key: "gap", value: Math.abs(gap), dp, unit: u, says: "difference between them more less" },
-      ...(a.mid ? [{ key: "pct", value: Math.abs((100 * gap) / a.mid), dp: 1, unit: "%", says: "percent rise fall change lifted cut more less" }] : []),
+      ...(a.mid
+        ? [{ key: "pct", value: Math.abs((100 * gap) / a.mid), dp: 1, unit: "%", says: "percent rise fall change lifted cut more less" }]
+        : []),
       ...S.map((q) => ({ key: `n:${q.name}`, value: q.is.length, dp: 0, says: `${rows} in ${q.name}` })),
       { key: "n", value: g.n, dp: 0, says: `${rows} in all` },
       { key: "overlap", value: Math.round(overlap(g)), dp: 0, unit: "%", says: "in the same place overlap shared" },
       ...(typeof g.r.set?.line === "number"
-        ? [{ key: "line", value: g.r.set.line, dp: stepDp(g.r.set.line), unit: u, says: `${set<string>(g, "lineName", "line")} over past limit line` }]
+        ? [
+            {
+              key: "line",
+              value: g.r.set.line,
+              dp: stepDp(g.r.set.line),
+              unit: u,
+              says: `${set<string>(g, "lineName", "line")} over past limit line`,
+            },
+          ]
         : []),
       ...(hot
         ? [

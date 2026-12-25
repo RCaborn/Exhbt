@@ -1,5 +1,13 @@
 /** Made-up tables of estimates with their ranges, as people's software and spreadsheets really write them. Used by test/form-ranges.mts and nowhere else. */
-export type Try = { rows: (string | number)[][]; report: string; title: string; strong?: string[]; measure?: string; rowIs?: string; rowsAre?: string };
+export type Try = {
+  rows: (string | number)[][];
+  report: string;
+  title: string;
+  strong?: string[];
+  measure?: string;
+  rowIs?: string;
+  rowsAre?: string;
+};
 let seed = 7;
 const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647,
   bell = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2831853 * rnd());
@@ -178,7 +186,8 @@ export const TABLES: Record<string, Try> = {
       }),
       ["Overall", "", 3011, "-0.31", "-0.40", "-0.22"],
     ],
-    report: "# Does gardening help low mood?\n\nAcross 24 studies gardening lowered depression scores by 0.31 standard deviations (95% CI 0.22 to 0.40).",
+    report:
+      "# Does gardening help low mood?\n\nAcross 24 studies gardening lowered depression scores by 0.31 standard deviations (95% CI 0.22 to 0.40).",
     title: "Across 24 studies, gardening lowered depression scores",
     measure: "Difference in depression score",
     rowIs: "study",

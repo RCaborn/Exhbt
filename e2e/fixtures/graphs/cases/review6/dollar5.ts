@@ -9,7 +9,12 @@ const wide = (id: string, why: string, corner: string, steps: string[], title: s
     "README.md": md(
       "# Which cup keeps tea hot?",
       "",
-      table(`${corner} | ${steps.join(" | ")}`, "Paper cup | 85 | 71 | 60 | 52 | 46", "Steel cup | 85 | 80 | 76 | 72 | 69", "Glass | 85 | 74 | 65 | 57 | 51"),
+      table(
+        `${corner} | ${steps.join(" | ")}`,
+        "Paper cup | 85 | 71 | 60 | 52 | 46",
+        "Steel cup | 85 | 80 | 76 | 72 | 69",
+        "Glass | 85 | 74 | 65 | 57 | 51",
+      ),
       "",
       "Tea temperature in °C, read every five minutes. The paper cup cooled to 46 °C.",
     ),
@@ -35,7 +40,15 @@ export default [
   wide("Y2", "The corner cell names the cups", "Cup", ["0", "5", "10", "15", "20"], t, "0", "20"),
   wide("Y3", "The corner says 'Cup / minutes'", "Cup / minutes", ["0", "5", "10", "15", "20"], t, "0", "20"),
   wide("Y4", "Headings are '0 min', '5 min'", "Cup", ["0 min", "5 min", "10 min", "15 min", "20 min"], t, "0 min", "20 min"),
-  wide("Y5", "Headings are 'Minute 0', 'Minute 5'", "Cup", ["Minute 0", "Minute 5", "Minute 10", "Minute 15", "Minute 20"], t, "Minute 0", "Minute 20"),
+  wide(
+    "Y5",
+    "Headings are 'Minute 0', 'Minute 5'",
+    "Cup",
+    ["Minute 0", "Minute 5", "Minute 10", "Minute 15", "Minute 20"],
+    t,
+    "Minute 0",
+    "Minute 20",
+  ),
   {
     ...wide("Y6", "A csv with the same", "Cup", ["0", "5", "10", "15", "20"], t, "0", "20"),
     files: {
@@ -55,7 +68,8 @@ export default [
         "",
         "Tea temperature in °C, read every five minutes. The paper cup cooled from 85 °C to 46 °C, the steel cup to 69 °C and the glass to 51 °C.",
       ),
-      "tea.csv": "Number of minutes since the tea was poured,Paper cup,Steel cup,Glass\n0,85,85,85\n5,71,80,74\n10,60,76,65\n15,52,72,57\n20,46,69,51\n",
+      "tea.csv":
+        "Number of minutes since the tea was poured,Paper cup,Steel cup,Glass\n0,85,85,85\n5,71,80,74\n10,60,76,65\n15,52,72,57\n20,46,69,51\n",
     },
   },
 ] satisfies Case[];

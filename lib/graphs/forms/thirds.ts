@@ -114,8 +114,9 @@ function pointOf(g: Graph): Point {
     hot = first[0] ?? said[0] ?? "",
     other = said.find((n) => n !== hot) ?? (kinds.length === 2 && hot ? kinds.find((n) => n !== hot)! : "");
   const key =
-      [...g.r.title.matchAll(/\{(F\d+)\}/g)].map((m) => g.fact(m[1])?.key ?? "").find((k) => /^(?:mean|class|half|most|above|gap|times|pct-\w+):/.test(k)) ??
-      "",
+      [...g.r.title.matchAll(/\{(F\d+)\}/g)]
+        .map((m) => g.fact(m[1])?.key ?? "")
+        .find((k) => /^(?:mean|class|half|most|above|gap|times|pct-\w+):/.test(k)) ?? "",
     sys = sysOf(g),
     named = sys ? namedIn(sys, t) : [],
     bare = sys ? named.reduce((s, n) => s.replace(new RegExp(n.name.replace(/ /g, "[ -]"), "gi"), " "), T) : T,
@@ -218,7 +219,13 @@ function build(f: Three, told: Told, t: Table, m: Material): Made {
       data,
       y: [...P],
       by: single ? "name" : "by",
-      names: { name: cap(one), ...(by ? { by: cap(by.name) } : {}), ...Object.fromEntries(order.map((q, i) => [P[i]!, f.parts[q]!])), row: one, rows: many },
+      names: {
+        name: cap(one),
+        ...(by ? { by: cap(by.name) } : {}),
+        ...Object.fromEntries(order.map((q, i) => [P[i]!, f.parts[q]!])),
+        row: one,
+        rows: many,
+      },
       set: { ...(sys ? { sys } : {}), mean: AVERAGES.test(text) || AVERAGES.test(T) },
       notes: [
         ...gone,
@@ -368,7 +375,10 @@ function counted(g: Graph, p: Point, D: Dot[]): { n: number; of: number; what: s
       : p.what === "half"
         ? [(d) => d.s[p.part]! > 50, `over half ${w}`]
         : p.what === "most"
-          ? [(d) => top(d) === p.part, /\b(?:led|leads?|leading|won|win|wins|ahead|first)\b/i.test(titleOf(g)) ? `led by ${w}` : `${w} is the largest`]
+          ? [
+              (d) => top(d) === p.part,
+              /\b(?:led|leads?|leading|won|win|wins|ahead|first)\b/i.test(titleOf(g)) ? `led by ${w}` : `${w} is the largest`,
+            ]
           : p.what === "above"
             ? [(d) => d.v[p.part]! > hi, `more ${w} than any other`]
             : [() => false, ""];
@@ -523,7 +533,9 @@ function draw(s: Scene, g: Graph): void {
     }
   // The large number has its place first, and the others keep their order above and under it.
   const lead = labs.find((l) => l.big);
-  for (const l of [...labs].sort((a, b) => Number(b.big) - Number(a.big) || Math.abs(a.s[0] - (lead?.s[0] ?? 0)) - Math.abs(b.s[0] - (lead?.s[0] ?? 0)))) {
+  for (const l of [...labs].sort(
+    (a, b) => Number(b.big) - Number(a.big) || Math.abs(a.s[0] - (lead?.s[0] ?? 0)) - Math.abs(b.s[0] - (lead?.s[0] ?? 0)),
+  )) {
     const [x, y] = t.at(readAt(l.s, l.k)),
       up = !!lead && l.k === 0 && l.s[0] > lead.s[0] ? -1 : 1,
       layer = l.strong ? ("finding" as const) : ("guides" as const),
@@ -574,7 +586,8 @@ function draw(s: Scene, g: Graph): void {
   if (c.what && p.key) {
     const L = [{ text: `${c.n} of ${c.of}`, size: big, weight: "f" as const }, ...(Q.what ? [{ text: c.what, weight: "b" as const }] : [])],
       own = D.filter((d) => hotIn(d) && (p.what !== "class" || d.cls === p.cls));
-    const beside = (l: Line[], must: boolean) => placeBy(s, "finding", l, xy(own.length ? own : D), xy(D.filter((d) => !own.includes(d))), field, edges, must);
+    const beside = (l: Line[], must: boolean) =>
+      placeBy(s, "finding", l, xy(own.length ? own : D), xy(D.filter((d) => !own.includes(d))), field, edges, must);
     if (!mine || !within(s, "finding", [L], mine.p)) {
       if (!beside(L, false)) beside(L.slice(0, 1), true);
     }
@@ -583,7 +596,15 @@ function draw(s: Scene, g: Graph): void {
   if (kinds.length > 1)
     for (const q of [first, ...sets.filter((x) => x !== first)]) {
       const strong = hotIn(q.d[0]!);
-      placeBy(s, strong ? "finding" : "groups", [{ text: q.name, weight: strong ? "b" : "r" }], xy(q.d), xy(D.filter((d) => d.by !== q.name)), field, edges);
+      placeBy(
+        s,
+        strong ? "finding" : "groups",
+        [{ text: q.name, weight: strong ? "b" : "r" }],
+        xy(q.d),
+        xy(D.filter((d) => d.by !== q.name)),
+        field,
+        edges,
+      );
     }
   /* the case the title or the student's note is about, by its own name */
   const noted = g.r.noteOn && g.r.note ? D.filter((d) => ` ${g.r.noteOn!.toLowerCase()} `.includes(` ${d.name.toLowerCase()} `)) : [],
@@ -617,7 +638,12 @@ function draw(s: Scene, g: Graph): void {
         text = String(v),
         lx = x + d[0] * (tick + 4),
         w = s.m(text, zz, "r"),
-        box = { x: k === 0 ? lx - w : k === 1 ? lx - w / 2 : lx, y: k === 1 ? y + d[1] * (tick + 4) - 2 : y + d[1] * (tick + 4) - zz * 0.62, w, h: zz * 1.24 };
+        box = {
+          x: k === 0 ? lx - w : k === 1 ? lx - w / 2 : lx,
+          y: k === 1 ? y + d[1] * (tick + 4) - 2 : y + d[1] * (tick + 4) - zz * 0.62,
+          w,
+          h: zz * 1.24,
+        };
       s.line("ground", `M${r1(x)} ${r1(y)}l${r1(d[0] * tick)} ${r1(d[1] * tick)}`, "gx-tick");
       if (!s.room.held.some((q) => q.kind === "label" && hit(q, box, 3)))
         s.write("ground", [{ text, size: zz, tone: "muted", tick: true }], lx, box.y, k === 0 ? "end" : k === 1 ? "middle" : "start");
@@ -640,7 +666,9 @@ const meanDp = (g: Graph): number => {
       .map(avg);
   return M.length > 1 &&
     [0, 1, 2].some((k) =>
-      M.some((m, i) => M.slice(i + 1).some((n) => Math.abs(m[k]! - n[k]!) >= 0.05 && Math.round(m[k]!) === Math.round(n[k]!) && Math.abs(m[k]! - n[k]!) > 0.4)),
+      M.some((m, i) =>
+        M.slice(i + 1).some((n) => Math.abs(m[k]! - n[k]!) >= 0.05 && Math.round(m[k]!) === Math.round(n[k]!) && Math.abs(m[k]! - n[k]!) > 0.4),
+      ),
     )
     ? 1
     : 0;
@@ -827,7 +855,9 @@ export const thirds: Form = {
       many = g.r.names.rows ?? "",
       sys = sysOf(g),
       sets = [
-        ...(kinds.length ? [...kinds].sort((a, b) => Number(b === p) - Number(a === p)).map((k) => ({ name: k, d: D.filter((d) => d.by === k) })) : []),
+        ...(kinds.length
+          ? [...kinds].sort((a, b) => Number(b === p) - Number(a === p)).map((k) => ({ name: k, d: D.filter((d) => d.by === k) }))
+          : []),
         { name: "", d: D },
       ].filter((q) => q.d.length),
       out: Vouched[] = [];
@@ -853,7 +883,8 @@ export const thirds: Form = {
         tally("most", w, q.d.filter((d) => top(d) === k).length, `${many} ${q.name} largest most led ${w}`);
       });
     }
-    if (kinds.length > 1) out.unshift({ key: "sets", value: kinds.length, dp: 0, says: "of the three groups kinds sorts squads sets sites types all" });
+    if (kinds.length > 1)
+      out.unshift({ key: "sets", value: kinds.length, dp: 0, says: "of the three groups kinds sorts squads sets sites types all" });
     if (kinds.length > 1)
       for (const q of sets.filter((x) => x.name))
         parts.forEach((w, k) => {
@@ -967,7 +998,8 @@ export const thirds: Form = {
     const mid = (kinds.length ? sets : [{ name: "", d: D }])
       .filter((q) => q.d.length)
       .map((q) => ["Average", ...(kinds.length ? [q.name] : []), ...line(avg(q.d), meanDp(g)), ...(sys ? [""] : [])]);
-    if (D.length <= 60) return { heads, rows: [...D.map((d) => [d.name, ...(kinds.length ? [d.by] : []), ...line(d.v, dp), ...(sys ? [d.cls] : [])]), ...mid] };
+    if (D.length <= 60)
+      return { heads, rows: [...D.map((d) => [d.name, ...(kinds.length ? [d.by] : []), ...line(d.v, dp), ...(sys ? [d.cls] : [])]), ...mid] };
     const least = (kinds.length ? sets : [{ name: "", d: D }]).flatMap((q) =>
       [
         ["Lowest", Math.min],
@@ -1012,7 +1044,8 @@ export const thirds: Form = {
           ),
         ).sort((x, y) => y.n - x.n),
         x = pairs[0];
-      if (x) return `${cut(x.a.k)} averaged ${say(x.a.m[x.q]!, dp, "%")} ${partOf(g, x.q)}, against ${say(x.b.m[x.q]!, dp, "%")} in ${inside(cut(x.b.k))}`;
+      if (x)
+        return `${cut(x.a.k)} averaged ${say(x.a.m[x.q]!, dp, "%")} ${partOf(g, x.q)}, against ${say(x.b.m[x.q]!, dp, "%")} in ${inside(cut(x.b.k))}`;
     }
     if (sys) {
       const c = TEXTURES[sys].map((x) => ({ w: x.name, n: D.filter((d) => d.cls === x.name).length })).sort((a, b) => b.n - a.n)[0]!;
@@ -1060,7 +1093,10 @@ export const thirds: Form = {
       last = /^(?:pct-)?class|^sets/.test(p.key) ? "" : cut.at(-1),
       saidP = about(parts, t),
       saidG = about(kindsOf(g), t, g.r.strongs ?? []);
-    if ((last && parts.includes(last) && saidP.length && !saidP.includes(last)) || (grp && kindsOf(g).includes(grp) && saidG.length && !saidG.includes(grp)))
+    if (
+      (last && parts.includes(last) && saidP.length && !saidP.includes(last)) ||
+      (grp && kindsOf(g).includes(grp) && saidG.length && !saidG.includes(grp))
+    )
       out.push({ rule: "M11", what: `the title's number is of ${[grp, last].filter(Boolean).join(", ")}` });
     // "Six of the ten": the ten is a word, which an edit can't write again, so it has to be right still.
     const c = counted(g, p, D),

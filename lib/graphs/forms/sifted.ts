@@ -141,7 +141,9 @@ export function logOf(t: Table, rowsAre = "rows"): Sifted | null {
     for (const i of out) {
       const w =
           (why && raw(why, i)) ||
-          (values.size > 1 && raw(s.c, i) && !/^(?:no|n|0|false)$/i.test(raw(s.c, i)) && !(why && /^excl|^reject/i.test(raw(s.c, i))) ? raw(s.c, i) : ""),
+          (values.size > 1 && raw(s.c, i) && !/^(?:no|n|0|false)$/i.test(raw(s.c, i)) && !(why && /^excl|^reject/i.test(raw(s.c, i)))
+            ? raw(s.c, i)
+            : ""),
         k = w ? soft(w) : why && by.size ? "no reason given" : plain;
       by.set(k, [...(by.get(k) ?? []), i]);
     }
@@ -485,7 +487,9 @@ function called(h: Token, gone: string, last: boolean, review: boolean): string 
   const after = h.s.slice(h.end - h.from).replace(/^\s+(?:who|that|which|of (?:them|these|those))\b/i, ""),
     m = /^\s+([a-z][^,.;:()|]*)/i.exec(after),
     words = m ? squash(m[1]!.replace(/\s(?:and|but|which|that|who|so|because|as|when|in total|altogether|i|we)\s.*$/i, "")).split(" ") : [];
-  const met = words.findIndex((w) => /^(?:met|finished|completed|passed|came|stayed|went|got|reached|had|were|was|took|sent|returned|kept|joined)$/i.test(w));
+  const met = words.findIndex((w) =>
+    /^(?:met|finished|completed|passed|came|stayed|went|got|reached|had|were|was|took|sent|returned|kept|joined)$/i.test(w),
+  );
   if (gone && !(review && last) && met >= 0 && words.length - met >= 2)
     return words
       .slice(met, met + 6)

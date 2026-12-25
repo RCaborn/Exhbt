@@ -3,12 +3,15 @@
  * the widest letters there are, both kinds of tile, the words in view, every number, an edit of a cell, the hidden table, the spoken line, the small
  * drawing kept with a project, and each mark under a press and the arrow keys. It reports through test/ok.ts, so a test file ends with `end()`.
  */
+import { writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { layout, speak, table, type Checked } from "@/components/graphs/draw";
 import { countWords, figure } from "@/components/graphs/draw/figure";
 import { sketch } from "@/components/graphs/draw/sketch";
 import { fill } from "@/components/graphs/draw/text";
 import { formOf, read } from "@/lib/graphs/forms/all";
 import { Ties } from "@/lib/graphs/forms/kit";
+import { lineOf, namedFacts } from "@/lib/graphs/forms/names";
 import { PLOT_LIMITS, PlotDataSchema, RecipeSchema } from "@/lib/graphs/recipe";
 import { recounted } from "@/lib/graphs/recount";
 import { readAll, type Material } from "@/lib/graphs/read-all";
@@ -106,6 +109,16 @@ export function keeps(name: string, g: Checked | null | undefined, o: Keep = {})
       }
       say(`emptied of its ${c.name} it still holds`, !broke, broke);
     }
+  // A server keeps 12,000 characters of a graph without its rows (RECIPE_LIMITS in the site), and refuses one that holds more.
+  const { data: _rows, sketch: _tile, ...bare } = g.recipe as Checked["recipe"] & { sketch?: unknown },
+    long = JSON.stringify(bare).length;
+  say("is no longer than a server keeps", long < 12_000, `${long} characters`);
+  // What an editor calls each number: a line of its own for every one, with nothing left unfilled and never the words kept for a search.
+  const F = namedFacts(read(g)),
+    odd = F.find(
+      (v) => lineOf(g.recipe.form, v.key, String(g.recipe.set?.kind ?? "")) === undefined || !v.name || /undefined|NaN|[{}|]/.test(v.name),
+    );
+  say("names every number it gives", !odd, odd && `${odd.key} is "${odd.name}"`);
   // The first cell whose change reaches the words: a number of the title's, or whatever makes the title untrue.
   const cells = o.edit
       ? [o.edit]
@@ -142,7 +155,9 @@ export const edited = (g: Checked, e: { part: string; row: number; to: number })
   ...g,
   data: {
     ...g.data!,
-    cols: g.data!.cols.map((c) => (c.name === e.part ? { ...c, v: c.v!.map((v, i) => (i === e.row ? Math.round(e.to * 10 ** (c.dp ?? 0)) : v)) } : c)),
+    cols: g.data!.cols.map((c) =>
+      c.name === e.part ? { ...c, v: c.v!.map((v, i) => (i === e.row ? Math.round(e.to * 10 ** (c.dp ?? 0)) : v)) } : c,
+    ),
   },
 });
 
@@ -209,7 +224,11 @@ function drawings(say: Say, g: Checked, widths = [340, 520, 720], looks = LOOKS.
     return !q.title || !q.rows.length || BAD.test(JSON.stringify(q));
   });
   say("press answers at every mark", n > 0 && !mute.length, `${n} marks, ${mute.length} say nothing`);
-  say("arrow keys reach every mark once", L.hits.steps.length === n && new Set(L.hits.steps).size === n, `${L.hits.steps.length} steps for ${n} marks`);
+  say(
+    "arrow keys reach every mark once",
+    L.hits.steps.length === n && new Set(L.hits.steps).size === n,
+    `${L.hits.steps.length} steps for ${n} marks`,
+  );
   say("arrow keys start with the finding", !L.hits.shade.includes("strong") || L.hits.shade[L.hits.steps[0]!] === "strong");
 }
 /** Every number in the words is tied to the picture or to the write-up, and says what the picture has. */
@@ -246,7 +265,8 @@ function numbers(say: Say, g: Checked): void {
 }
 
 /** Material out of a table and a write-up, for a test of your own: `await material("walks.csv", [["site", "low"], ["Elm", 3]], "# Walks\n\n…")`. */
-export const material = (name: string, rows: (string | number)[][], report: string): Promise<Material> => readAll([csv(name, rows), file("report.md", report)]);
+export const material = (name: string, rows: (string | number)[][], report: string): Promise<Material> =>
+  readAll([csv(name, rows), file("report.md", report)]);
 /** The offer a form makes of this material, drawn under these words. Says why when it can't be. */
 export function drawn(id: string, m: Material, told: Partial<Told> & { title: string }, which = 0): Checked | null {
   const f = formOf(id)!,
@@ -257,8 +277,16 @@ export function drawn(id: string, m: Material, told: Partial<Told> & { title: st
   }
   return got(f.fromFile(o, { strong: [], ...told }, m));
 }
+/** With GRAPHS_TO set to a folder, every graph a test makes is kept there too, so that hundreds of them can be looked at together (`look.mts` in r10/c). */
+const TO = process.env.GRAPHS_TO;
+let made = 0;
+const keepFor = (g: Checked): Checked => {
+  if (TO) writeFileSync(`${TO}/${basename(process.argv[1] ?? "").replace(/\.mts$/, "")}-${String(made++).padStart(3, "0")}.json`, JSON.stringify(g));
+  return g;
+};
 export const got = (q: Made | null): Checked | null => {
-  if (q && "g" in q) return q.g;
+  if (q && "g" in q) return keepFor(q.g);
+
   return null;
 };
 export type { Copied };

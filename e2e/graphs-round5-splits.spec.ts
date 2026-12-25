@@ -34,7 +34,8 @@ test("every reading either side of a line somebody named, and no line nobody did
     textOf = (f: InFile) => dec.decode(f.bytes),
     isReport = (f: InFile) => f.name === "report.md",
     near = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
-  const yes = (op: string, v: number, x: number) => (op === "<" ? x < v - 1e-9 : op === "<=" ? x <= v + 1e-9 : op === ">" ? x > v + 1e-9 : x >= v - 1e-9),
+  const yes = (op: string, v: number, x: number) =>
+      op === "<" ? x < v - 1e-9 : op === "<=" ? x <= v + 1e-9 : op === ">" ? x > v + 1e-9 : x >= v - 1e-9,
     countsOf = (c: Copied) => c.rows.map((r) => r.cells.map((q) => q?.v ?? NaN));
   /** What the search and the picture make of a project. */
   async function run(files: InFile[], c: Copied) {
@@ -81,7 +82,11 @@ test("every reading either side of a line somebody named, and no line nobody did
       ["Past midnight", "0 clock over"],
     ];
     const wrong = says.filter(([t, w]) => L(t) !== w);
-    is(`each of ${says.length} ways to name a line is read as it is meant`, !wrong.length, wrong.map(([t, w]) => `${t}: ${L(t)} and not ${w}`).join("\n     "));
+    is(
+      `each of ${says.length} ways to name a line is read as it is meant`,
+      !wrong.length,
+      wrong.map(([t, w]) => `${t}: ${L(t)} and not ${w}`).join("\n     "),
+    );
     const none = [
         "31 of 80 trains were late",
         "between 5 and 10 minutes",
@@ -373,6 +378,7 @@ test("every reading either side of a line somebody named, and no line nobody did
       }
     }
     const n = first.length * rounds;
+
     is("nine in ten of the made-up projects are found with other readings in them", n - missed.length >= 0.9 * n, missed.join(", "));
     is("where nobody names the line, none is drawn", !through["a line nobody named"]!.length, through["a line nobody named"]!.join(", "));
     is(
@@ -406,7 +412,14 @@ test("every reading either side of a line somebody named, and no line nobody did
     const say = (t: [string, number, number][], how: string) =>
         report(`${t[1]![1]} of the ${t[1]![2]} evening trains were ${how}, against ${t[0]![1]} of the ${t[0]![2]} morning trains.`),
       c = (t: [string, number, number][], part: string) =>
-        parts({ part, whole: "Trains", measure: `Trains ${part.toLowerCase()}`, title: "Evening trains ran late more often", rowIs: "peak", rows: t });
+        parts({
+          part,
+          whole: "Trains",
+          measure: `Trains ${part.toLowerCase()}`,
+          title: "Evening trains ran late more often",
+          rowIs: "peak",
+          rows: t,
+        });
     const over5 = (v: number) => v > 5,
       byHand = (v: number, i: number) => (i % 9 === 2 ? v > 1 : i % 11 === 3 ? false : v > 5),
       t5 = count(over5),
@@ -497,7 +510,11 @@ test("every reading either side of a line somebody named, and no line nobody did
       x.drawn && x.b!.only === "New visit = 1" && x.b!.cut!.v === 24 && x.b!.n === t[0]![2] + t[1]![2],
       `${x.b?.y} only ${x.b?.only} n ${x.b?.n}`,
     );
-    is("what was left out is said", !!q && /no time/.test((q.notes ?? []).join(" ")) && /Cat/.test((q.notes ?? []).join(" ")), (q?.notes ?? []).join(" "));
+    is(
+      "what was left out is said",
+      !!q && /no time/.test((q.notes ?? []).join(" ")) && /Cat/.test((q.notes ?? []).join(" ")),
+      (q?.notes ?? []).join(" "),
+    );
     is(
       "01:00 comes after 23:00 on the scale",
       L.indexOf("00:00") > 0 && L.indexOf("22:00") < L.indexOf("00:00") && L.indexOf("00:00") < L.indexOf("02:00"),
@@ -525,12 +542,22 @@ test("every reading either side of a line somebody named, and no line nobody did
   {
     const r = rng(5),
       G = ["Tawny owl", "Barn owl"],
-      rows = Array.from({ length: 120 }, (_, i) => ({ g: G[i % 2]!, m: Math.max(1200, Math.min(1780, Math.round((i % 2 ? 1380 : 1470) + 90 * gauss(r)))) })),
+      rows = Array.from({ length: 120 }, (_, i) => ({
+        g: G[i % 2]!,
+        m: Math.max(1200, Math.min(1780, Math.round((i % 2 ? 1380 : 1470) + 90 * gauss(r)))),
+      })),
       t = G.map((g): [string, number, number] => {
         const v = rows.filter((q) => q.g === g);
         return [g, v.filter((q) => q.m < 1440).length, v.length];
       }),
-      c = parts({ part: "Before midnight", whole: "Calls", measure: "Owl calls before midnight", title: "Barn owls call earlier", rowIs: "owl", rows: t }),
+      c = parts({
+        part: "Before midnight",
+        whole: "Calls",
+        measure: "Owl calls before midnight",
+        title: "Barn owls call earlier",
+        rowIs: "owl",
+        rows: t,
+      }),
       say = report(`${t[1]![1]} of ${t[1]![2]} barn owl calls came before midnight, against ${t[0]![1]} of ${t[0]![2]} for tawny owls.`);
     const h = (m: number) => Math.floor(m / 60) % 24,
       mm = (m: number) => two(m % 60),
@@ -556,7 +583,10 @@ test("every reading either side of a line somebody named, and no line nobody did
         await book("owls.xlsx", [
           {
             name: "Calls",
-            rows: [["Call", "Owl", "Recorded"], ...rows.map((q, i): Put[] => [i + 1, q.g, { v: 45810 + (i % 7) + q.m / 1440, f: "dd/mm/yyyy hh:mm" }])],
+            rows: [
+              ["Call", "Owl", "Recorded"],
+              ...rows.map((q, i): Put[] => [i + 1, q.g, { v: 45810 + (i % 7) + q.m / 1440, f: "dd/mm/yyyy hh:mm" }]),
+            ],
           },
         ]),
       ],
@@ -574,7 +604,10 @@ test("every reading either side of a line somebody named, and no line nobody did
   /* ---------------- the line itself, in or out ---------------- */
   {
     const r = rng(80),
-      rows = Array.from({ length: 90 }, (_, i) => ({ g: i % 2 ? "Weekday" : "Saturday", v: r() < (i % 2 ? 0.2 : 0.5) ? int(r, 9, 18) : int(r, 18, 60) })),
+      rows = Array.from({ length: 90 }, (_, i) => ({
+        g: i % 2 ? "Weekday" : "Saturday",
+        v: r() < (i % 2 ? 0.2 : 0.5) ? int(r, 9, 18) : int(r, 18, 60),
+      })),
       t = ["Saturday", "Weekday"].map((g): [string, number, number] => {
         const v = rows.filter((q) => q.g === g);
         return [g, v.filter((q) => q.v <= 18).length, v.length];
@@ -584,7 +617,14 @@ test("every reading either side of a line somebody named, and no line nobody did
         T("wall.csv", `Visitor,Day,Age\n${rows.map((q, i) => `${i + 1},${q.g},${q.v}`).join("\n")}\n`),
         report(`${t[0]![1]} of ${t[0]![2]} visitors on Saturday were under 18, and ${t[1]![1]} of ${t[1]![2]} on a weekday.`),
       ],
-      parts({ part: "Under 18", whole: "Visitors", measure: "Visitors under 18", title: "Saturday brings the younger climbers", rowIs: "day", rows: t }),
+      parts({
+        part: "Under 18",
+        whole: "Visitors",
+        measure: "Visitors under 18",
+        title: "Saturday brings the younger climbers",
+        rowIs: "day",
+        rows: t,
+      }),
     );
     is(
       "the counts settle whether 18 itself is under 18, and the page says so",
@@ -656,7 +696,9 @@ test("every reading either side of a line somebody named, and no line nobody did
           }
         }
       }
+
     is("percentages of the other side draw no line", !wrong, bad.join("; "));
+
     is("percentages alone draw the line the words name, or none", !other && got >= n / 2, `${got} of ${n}, ${other} wrong`);
   }
   {
@@ -723,6 +765,7 @@ test("every reading either side of a line somebody named, and no line nobody did
           }
         }
       }
+
     is("percentages by luck draw no line", luck <= 0.01 * n, bad.join("; "));
   }
 
@@ -773,7 +816,10 @@ test("every reading either side of a line somebody named, and no line nobody did
       );
     is("long names and eight groups fit at every width", !bad.length, bad.slice(0, 5).join("; "));
     // A file's own column headed "share", with an average for each group and a target, is no share at a line.
-    const rent = Array.from({ length: 60 }, (_, i) => ({ g: i % 2 ? "South" : "North", v: Number((30 + (i % 2) * 8 + 6 * gauss(rng(500 + i))).toFixed(1)) })),
+    const rent = Array.from({ length: 60 }, (_, i) => ({
+        g: i % 2 ? "South" : "North",
+        v: Number((30 + (i % 2) * 8 + 6 * gauss(rng(500 + i))).toFixed(1)),
+      })),
       avg = (g: string) => {
         const v = rent.filter((q) => q.g === g).map((q) => q.v);
         return (v.reduce((a, b) => a + b, 0) / v.length).toFixed(2);
@@ -798,7 +844,10 @@ test("every reading either side of a line somebody named, and no line nobody did
       );
     is(
       'a column headed "share" is drawn as any other',
-      !mean.line && !!mean.d?.every && !mean.d.every.recipe.facts.some((f) => f.kind === "share") && figure(mean.d.every, [340, 720]).html.length > 1000,
+      !mean.line &&
+        !!mean.d?.every &&
+        !mean.d.every.recipe.facts.some((f) => f.kind === "share") &&
+        figure(mean.d.every, [340, 720]).html.length > 1000,
       `${mean.b?.y} ${mean.d?.why}`,
     );
     const page = long.g ? figure(long.g, [720]).html : "",
@@ -861,7 +910,8 @@ test("every reading either side of a line somebody named, and no line nobody did
           sentences: [
             ...m.sentences,
             ...rows.map(
-              ([l, a, b]) => ({ ...(m.sentences[0] ?? {}), text: `In ${l} ${a} of ${b} readings were ${part.toLowerCase()}.` }) as (typeof m.sentences)[number],
+              ([l, a, b]) =>
+                ({ ...(m.sentences[0] ?? {}), text: `In ${l} ${a} of ${b} readings were ${part.toLowerCase()}.` }) as (typeof m.sentences)[number],
             ),
           ],
         });
@@ -929,7 +979,14 @@ test("every reading either side of a line somebody named, and no line nobody did
     };
     const say = (t: [string, number, number][], how: string) => report(`${t.map(([g, a, b]) => `${g}: ${a} of ${b} calls ${how}`).join(". ")}.`),
       clock = (t: [string, number, number][]) =>
-        parts({ part: "Before midnight", whole: "Calls", measure: "Calls before midnight", title: "The north depot is busy early", rowIs: "depot", rows: t }),
+        parts({
+          part: "Before midnight",
+          whole: "Calls",
+          measure: "Calls before midnight",
+          title: "The north depot is busy early",
+          rowIs: "depot",
+          rows: t,
+        }),
       wait = (t: [string, number, number][]) =>
         parts({
           part: "Waited more than 10 minutes",
@@ -972,6 +1029,7 @@ test("every reading either side of a line somebody named, and no line nobody did
         slow.push(`(${found ? "not found" : "found by luck"})`);
       }
     }
+
     is("each search of 5,000 rows and 12 columns ends as it should", drew, slow.join("; "));
     is("a search of 5,000 rows and 12 columns looks at no more than 2 million", far <= 2, `${far.toFixed(2)} million, ${Math.round(worst)} ms`);
     const five = await run([L.file, say(L.t, "came before midnight")], clock(L.t)),
@@ -982,7 +1040,9 @@ test("every reading either side of a line somebody named, and no line nobody did
         P.every(
           (l, k) =>
             !faults(l).length &&
-            L.t.every(([, a, b]) => wordsOf(l.svg, guess(1)).some((q) => q.t.includes(`${a.toLocaleString("en-GB")} of ${b.toLocaleString("en-GB")}`))) &&
+            L.t.every(([, a, b]) =>
+              wordsOf(l.svg, guess(1)).some((q) => q.t.includes(`${a.toLocaleString("en-GB")} of ${b.toLocaleString("en-GB")}`)),
+            ) &&
             (k === 1 || l.hits.x.length <= 5000),
         ),
       P.flatMap((l) => faults(l))

@@ -1,3 +1,5 @@
+import { byHalves, hadIt } from "./halves";
+import { toldApart } from "./told-apart";
 import { sameWord, wordsOf } from "../alike";
 import { cap, fitRows, short } from "@/components/graphs/draw/kit";
 import type { Box } from "@/components/graphs/draw/place";
@@ -8,8 +10,10 @@ import { fill, number, unit as withUnit } from "@/components/graphs/draw/text";
 import { normaliseUnit, unitFactor, squash } from "../num";
 import type { Fact, PlotData, Recipe, Stated } from "../recipe";
 import { PLOT_LIMITS } from "../limits";
-import { has, sayCol, type Col, type Table } from "../table";
+import { has, sayCol } from "../col";
+import type { Col, Table } from "../table";
 import { written } from "../written";
+import { read1 } from "./ones";
 import type { Checked, Column, Form, Made, Mark, Told, Vouched } from "./types";
 
 /** What the forms share: reading a table, tying words to numbers, finishing a graph, and drawing it. FORMS.md says which to reach for. */
@@ -20,6 +24,7 @@ export { upright, level, R, BIG } from "@/components/graphs/draw/kit";
 export { esc, plural, date, wrap } from "@/components/graphs/draw/text";
 export { low, inside, list } from "../laid";
 export { cellNumber } from "../num";
+import { plainName } from "../num";
 
 /* ---------------- reading a table ---------------- */
 
@@ -39,6 +44,8 @@ export const namer = (t: Table): Col | null =>
 export const headed = (cols: readonly Col[], re: RegExp, taken: readonly (Col | null | undefined)[] = []): Col | undefined =>
   cols.find((c) => !taken.includes(c) && (re.test(c.name) || (!!c.say && re.test(c.say))));
 export const colOf = (t: Table, name?: string): Col | undefined => t.cols.find((c) => c.name === name);
+/** What a reader is told a column is: its name in the write-up's words, where codes.ts found them. */
+export const wordsFor = (c: Col): string => c.say ?? plainName(c.name);
 /** The table's rows a person hasn't ruled out, by number. */
 export const kept = (t: Table): number[] => Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] !== 0);
 
@@ -159,7 +166,20 @@ export type Bound = { words: string; loose: string[] };
  */
 /* ---------------- a share said in words ---------------- */
 
-const COUNTS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, twenty: 20 },
+const COUNTS: Record<string, number> = {
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
+    nine: 9,
+    ten: 10,
+    twelve: 12,
+    twenty: 20,
+  },
   PIECE: Record<string, number> = { half: 50, third: 33.3, quarter: 25, fifth: 20, tenth: 10 },
   N = Object.keys(COUNTS).join("|");
 const PORTION = new RegExp(
@@ -170,7 +190,12 @@ const PORTION = new RegExp(
 const NO_PART = /(?:\b(?:first|second|third|last|other|each|every|per|and a|top|bottom|next|final|by|in|to|times|twice)|\d)\s$/i,
   NOT_OF =
     /^(?:-|\s(?:way|an?\b|hour|past|day|term|time|mile|year|marathon|dozen|century|as\b|the (?:price|size|time|speed|cost|number|rate|amount|length|height|weight|distance|usual|normal)\b|to\b|later|longer|higher|lower|less|fewer|faster|slower|again|that|hearted|place|finisher))/i;
-export type Portion = { at: number; end: number; text: string; /** Whether a share, in percent, is what the words say. */ holds: (share: number) => boolean };
+export type Portion = {
+  at: number;
+  end: number;
+  text: string;
+  /** Whether a share, in percent, is what the words say. */ holds: (share: number) => boolean;
+};
 /** "Nearly half", "two thirds", "nine in ten", wherever words give a part of a whole. */
 export function portions(words: string): Portion[] {
   return [...words.matchAll(PORTION)].flatMap((q) => {
@@ -229,7 +254,15 @@ export class Ties {
       from = 0,
       of: number | undefined,
       whole: string | undefined;
-    const done: [number, number][] = [],
+    // "60-64" is the name of a step, and neither of its ends is a number of the picture.
+    const done: [number, number][] = [
+        ...words.matchAll(/(?<![\w.,])[\u00a3$\u20ac]?\d[\d,.]*k?[-\u2013][\u00a3$\u20ac]?\d(?:[\d,.]*\d)?k?(?![\w%])/g),
+      ]
+        .filter((m) => {
+          const t = m[0].replace("-", "\u2013");
+          return this.vouched.some((v) => ` ${v.says} `.replace(/,/g, " ").includes(` ${t} `));
+        })
+        .map((m) => [m.index, m.index + m[0].length]),
       parts = portions(words).flatMap((q) => {
         // "Half had failed by day 540": the half is what the day is of, and no share the picture could give.
         if (this.vouched.some((v) => ` ${v.says.toLowerCase()} `.includes(` ${q.text.toLowerCase().replace(/^\S+ (?=half)/, "")} `))) return [];
@@ -274,7 +307,7 @@ export class Ties {
         from = w.end;
       };
       // "Week 26" and "55 and over" name a place in the picture, and the 5 of "3 of 5" came with the 3.
-      const before = /([A-Za-z]+)\s$/.exec(words.slice(0, w.at))?.[1]?.toLowerCase();
+      const before = /([A-Za-z]+)[\s-]$/.exec(words.slice(0, w.at))?.[1]?.toLowerCase();
       if (before && this.vouched.some((f) => ` ${f.says.toLowerCase()} `.includes(` ${before} ${typed.toLowerCase()} `))) continue;
       const after = /^\s([A-Za-z]+)/.exec(words.slice(w.end))?.[1]?.toLowerCase();
       if (after && this.vouched.some((f) => ` ${f.says.toLowerCase()} `.includes(` ${typed.toLowerCase()} ${after} `))) continue;
@@ -305,7 +338,9 @@ export class Ties {
         of = best.of;
         continue;
       }
-      const there = written(this.text).find((q) => Math.abs(Math.abs(q.v) - Math.abs(w.v)) < 1e-9 && unitsAgree(w.unit, q.unit === "%" ? "%" : w.unit));
+      const there = written(this.text).find(
+        (q) => Math.abs(Math.abs(q.v) - Math.abs(w.v)) < 1e-9 && unitsAgree(w.unit, q.unit === "%" ? "%" : w.unit),
+      );
       if (!there) {
         loose.push(typed);
         continue;
@@ -329,12 +364,77 @@ export const bind = (words: string, facts: readonly Vouched[], text = ""): Bound
 
 /** The names a title is about: those the answer picked, or those it says in words no other name has. */
 export function about(names: readonly string[], title: string, strong: readonly string[] = []): string[] {
+  const had = hadIt(names, title);
+  if (had && !(strong.length === 1 && names.some((n) => n !== had && squash(n).toLowerCase() === squash(strong[0]!).toLowerCase()))) return [had];
+  const two = byHalves(names, title, namesIn);
+  if (two && (!strong.length || strong.some((q) => two.some((n) => squash(n).toLowerCase() === squash(q).toLowerCase())))) return two;
   const low = (s: string) => squash(s).toLowerCase(),
     given = names.filter((n) => strong.some((s) => low(s) === low(n)));
   if (given.length && given.length < names.length) return given.slice(0, 2);
+  const set = setIn(names, title, strong);
+  return set.length ? set : namesIn(names, title).slice(0, 2);
+}
+/** Rows that share the first part of their name, "Warm, 1" and "Warm, 2", are dark together where a title is about the warm ones and says neither by itself. */
+function setIn(names: readonly string[], title: string, strong: readonly string[]): string[] {
+  const cut = names.map((n) => /^(.+), ([^,]+)$/.exec(squash(n))),
+    sets = [...new Set(cut.map((c) => c?.[1] ?? ""))];
+  if (names.length < 4 || cut.some((c) => !c) || sets.length < 2 || sets.length > names.length / 2) return [];
+  const low = (q: string) => squash(q).toLowerCase(),
+    T = ` ${low(title)} `,
+    one = sets.filter((q) => strong.some((n) => low(n) === low(q))),
+    said = one.length ? one : namesIn(sets, title);
+  if (said.length !== 1) return [];
+  const its = names.filter((_, i) => cut[i]![1] === said[0]);
+  return its.length <= 4 && !its.some((n) => T.includes(` ${low(n)} `) || T.includes(` ${low(n).replace(",", "")} `)) ? its : [];
+}
+/**
+ * The names a title says. One said in full comes before one that only shares a word with it: "Food sales and wages" is about those two, although "Drinks sales" is a row as
+ * well, and "Not enough supervisor time was the commonest placement theme" isn't about the row "Placement not ready".
+ */
+export function namesIn(names: readonly string[], title: string): string[] {
+  const apart = toldApart(names, title);
+  if (apart) return apart;
   const T = content(title),
-    own = names.map((n) => content(n).filter((w) => !names.some((o) => o !== n && content(o).some((x) => x.w === w.w))));
-  return names.filter((_, k) => own[k]!.some((w) => T.some((x) => x.w === w.w || (w.w.length > 3 && x.w.length > 3 && sameWord(x, w) >= 0.8)))).slice(0, 2);
+    same = (a: ReturnType<typeof content>[number], b: ReturnType<typeof content>[number]) =>
+      a.w === b.w || (a.w.length > 3 && b.w.length > 3 && sameWord(b, a) >= 0.8),
+    W = names.map((n) => {
+      const all = content(n),
+        said = all.filter((w) => !/^(?:not|no|non|never)$/.test(w.w));
+      return said.length ? said : all;
+    }),
+    used = new Set<number>(),
+    full = new Set<number>(),
+    /* "Trial A" is a trial and its letter: "seven trials", or "a little in seven trials", is about none of them by itself. */
+    coded = (k: number) => {
+      const code = /\s([A-Za-z])$/.exec(names[k]!.trim())?.[1];
+      return !!code && !new RegExp(`(?<![\\w'])${code}(?![\\w'])`).test(title.replace(/^\s*A\s|(?<=\s)a(?=\s)/g, " "));
+    };
+  for (const k of names.map((_, k) => k).sort((a, b) => W[b]!.length - W[a]!.length)) {
+    if (names.length > 1 && coded(k)) continue;
+    const at = W[k]!.map((w) => T.findIndex((x, i) => !used.has(i) && same(w, x)));
+    if (
+      !at.length ||
+      at.some((i) => i < 0) ||
+      new Set(at).size < at.length ||
+      W.some(
+        (o, j) => j !== k && o.map((x) => x.w).join() === W[k]!.map((x) => x.w).join(),
+      ) /* "Runner 1" to "Runner 11": "Runners" is about none of them by itself */
+    )
+      continue;
+    at.forEach((i) => used.add(i));
+    full.add(k);
+  }
+  const part = names.map((_, k) =>
+      !full.has(k) &&
+      !(names.length > 1 && coded(k) && content(names[k]!).length < 2) &&
+      W[k]!.filter((w) => !W.some((o, j) => j !== k && o.some((x) => x.w === w.w))).some((w) =>
+        T.some((x, i) => !(full.size && used.has(i)) && same(w, x)),
+      )
+        ? W[k]!.filter((w) => T.some((x) => same(w, x))).length / W[k]!.length
+        : 0,
+    ),
+    sure = names.filter((_, k) => full.has(k) || part[k]! >= 0.6);
+  return sure.length ? sure : names.filter((_, k) => part[k]! > 0);
 }
 /** Whether words say that the thing isn't sure: "could be chance", "no clear difference". */
 export const doubts = (t: string): boolean =>
@@ -374,9 +474,12 @@ export function finish(f: Form, q: Raw, told: Told, text: string): Made {
   const notes = [
     ...new Set([
       ...(q.t.notes ?? []).filter((n) => /\bleft out\b/.test(n)) /* rows the file's own reader dropped, by the write-up's word */,
+      ...(q.t.recast ?? []),
       ...(q.notes ?? []),
     ]),
-  ].slice(0, 8);
+  ]
+    .filter((n) => !(q.t.recast && /^(?:The|\d+) "[^"]*" rows? /.test(n)) /* the total of a table worked out here is drawn */)
+    .slice(0, 8);
   const base: Recipe = {
     v: 1,
     form: f.id,
@@ -398,7 +501,7 @@ export function finish(f: Form, q: Raw, told: Told, text: string): Made {
     const strongs = about(names, title, strong),
       bare: Recipe = { ...base, ...(strongs.length ? { strongs } : {}) },
       ties = new Ties(
-        f.facts(new Graph(bare, q.data)),
+        f.facts(new Graph({ ...bare, title } /* what it speaks of says which of two equal numbers it means */, q.data)),
         `${text}\n${Object.values(q.names).join(". ")}` /* "their 100 m time", where the column is headed 100 m */,
         q.t.id,
       ),
@@ -473,19 +576,38 @@ export function plainScale(lo: number, hi: number, a: number, b: number, o: { ze
   const [L, H] = nice(o.zero ? Math.min(lo, 0) : lo, o.zero ? Math.max(hi, 0) : hi, o.n ?? 5),
     at = scale(L, H, a, b),
     T = ticks(L, H, o.n ?? 5);
-  return { at, ticks: T.map((t, i) => ({ v: t.v, text: o.unit && (/^[%£$€°]/.test(o.unit) || i === T.length - 1) ? withUnit(t.text, o.unit) : t.text })) };
+  return {
+    at,
+    ticks: T.map((t, i) => ({ v: t.v, text: o.unit && (/^[%£$€°]/.test(o.unit) || i === T.length - 1) ? withUnit(t.text, o.unit) : t.text })),
+  };
 }
 
 /* ---------------- drawing ---------------- */
 
 /** Many fine lines as one path: any `d` made of M, L, H, V, h and v. One call for all the lines of one shade and one width keeps thousands of them small. */
+/** The stretch of a long run that holds what the title is about, with its neighbours on both sides: the first place and how many. All of it where that is short enough. */
+export function around(n: number, about1: readonly number[], most: number): [number, number] {
+  if (n <= most) return [0, n];
+  const L = [...about1].filter((k) => k >= 0 && k < n),
+    a = Math.min(...L),
+    b = Math.max(...L);
+  if (!L.length) return [0, most];
+  const mid = b - a < most ? (a + b) / 2 : L.sort((p, q) => p - q)[L.length >> 1]!;
+  return [Math.max(0, Math.min(n - most, Math.round(mid - (most - 1) / 2))), most];
+}
 export const fine = (s: Scene, layer: Layer, shade: Shade, d: string, width = 1.4): void => {
   if (d) s.add(layer, `<path class="gx-l gx-fine gx-s-${shade}" style="--w:${r1(width)}px" d="${d}"/>`);
 };
 /** A range on a level line, with a short upright at each end. */
 export function whisker(s: Scene, layer: Layer, shade: Shade, x0: number, x1: number, y: number, o: { width?: number; end?: number } = {}): void {
   const e = o.end ?? 4;
-  fine(s, layer, shade, `M${r1(x0)} ${r1(y)}H${r1(x1)}${e ? `M${r1(x0)} ${r1(y - e)}V${r1(y + e)}M${r1(x1)} ${r1(y - e)}V${r1(y + e)}` : ""}`, o.width ?? 1.6);
+  fine(
+    s,
+    layer,
+    shade,
+    `M${r1(x0)} ${r1(y)}H${r1(x1)}${e ? `M${r1(x0)} ${r1(y - e)}V${r1(y + e)}M${r1(x1)} ${r1(y - e)}V${r1(y + e)}` : ""}`,
+    o.width ?? 1.6,
+  );
   s.room.hold({ x: x0 - 1, y: y - e - 1, w: x1 - x0 + 2, h: 2 * e + 2 }, "mark");
 }
 /** Dots of one shade, filled, or open where `open` says: a ring with the page showing through. */
@@ -535,7 +657,7 @@ export function answers(s: Scene, f: Form, g: Graph, marks: readonly Mark[], fir
     x: marks.map((m) => m.x),
     y: marks.map((m) => m.y),
     shade: marks.map((m) => m.shade),
-    read: (i) => f.press(g, marks[i]!.k),
+    read: (i) => read1(g, f.press(g, marks[i]!.k)),
     steps: [...hot, ...marks.flatMap((_, i) => (at.has(i) ? [] : [i]))],
   };
 }

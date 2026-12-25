@@ -38,7 +38,10 @@ test("the build form: what it is offered for, what it draws and says, and what i
     step("hall", "Heating") === -3650 && step("hall", "Grants") === -3000 && step("hall", "Events") === 2330 && way("hall").gap === 0,
   );
   is("a list with headings and subtotals keeps to its own lines", way("hall").steps.length === 6);
-  is("signs typed as a plus and a true minus", step("town", "Births") === 9150 && step("town", "Moved out") === -8630 && way("town").noun === "people");
+  is(
+    "signs typed as a plus and a true minus",
+    step("town", "Births") === 9150 && step("town", "Moved out") === -8630 && way("town").noun === "people",
+  );
   is(
     "no signs at all: what was lost takes away, and it comes to the last total",
     step("heat", "Lost up the flue") === -1850 && step("heat", "Draughts") === -1450,
@@ -54,8 +57,14 @@ test("the build form: what it is offered for, what it draws and says, and what i
     "a column of the change and one of where it leaves you",
     way("fibre").a === 3 && way("fibre").b === -7.8 && way("fibre").unit === "dB" && way("fibre").level === "dBm",
   );
-  is("favourable and adverse", step("ward", "Agency nurses") === -146000 && step("ward", "Nurses") === 42000 && step("ward", "Contract income") === 0);
-  is("effects alone, between two numbers of the write-up", way("trip").a === 9400 && way("trip").b === 6620 && way("trip").from === "Budgeted profit");
+  is(
+    "favourable and adverse",
+    step("ward", "Agency nurses") === -146000 && step("ward", "Nurses") === 42000 && step("ward", "Contract income") === 0,
+  );
+  is(
+    "effects alone, between two numbers of the write-up",
+    way("trip").a === 9400 && way("trip").b === 6620 && way("trip").from === "Budgeted profit",
+  );
   is("nothing over the names", way("herd").a === 214 && step("herd", "Sold") === -104 && step("herd", "Calves born") === 96);
   is(
     "only one way of adding and taking away will do",
@@ -85,7 +94,10 @@ test("the build form: what it is offered for, what it draws and says, and what i
   );
   is(
     "the base out of the write-up, a row of its own and a column of its own",
-    g("solar").recipe.set!.base === 3600 && g("drug").recipe.set!.base === 18400 && g("tank").recipe.set!.base === 39 && g("bridge").recipe.set!.base === 0,
+    g("solar").recipe.set!.base === 3600 &&
+      g("drug").recipe.set!.base === 18400 &&
+      g("tank").recipe.set!.base === 39 &&
+      g("bridge").recipe.set!.base === 0,
   );
   is("the widest of several steps each way", fact("tank", "lo:Inflow rate") === 31.2 && fact("tank", "hi:Inflow rate") === 46.8);
   is("a unit only the write-up gives", g("tank").data!.cols[1]!.unit === "kPa" && way("hall").unit === "\u00a3");
@@ -205,7 +217,10 @@ test("the build form: what it is offered for, what it draws and says, and what i
   stands("jobs", "Retail lost more jobs than manufacturing", ["Retail"]);
   falls("stand", "Overheads took more from profit than materials", ["Overheads"]);
   falls("letters", "The product breaks even at 60 units");
-  is("stand: the A of adverse is no unit, and the write-up gives pounds", way("stand").unit === "\u00a3" && /\u00a3/.test(form.count(read(g("stand")), false)));
+  is(
+    "stand: the A of adverse is no unit, and the write-up gives pounds",
+    way("stand").unit === "\u00a3" && /\u00a3/.test(form.count(read(g("stand")), false)),
+  );
   is(
     "water and carbon: a rate or a gas keeps its own name after the number",
     / Ml a day[.,]/.test(form.count(read(g("water")), false)) && / tCO2e[.,]/.test(form.count(read(g("carbon")), false)),

@@ -1,4 +1,5 @@
 import { test } from "@playwright/test";
+import { join } from "node:path";
 import { copied } from "../lib/graphs/copied";
 import { layout, speak, table, type Checked } from "../components/graphs/draw";
 import { figure } from "../components/graphs/draw/figure";
@@ -10,10 +11,10 @@ import { file } from "./fixtures/graphs/cases/book";
 import { covered, faults } from "./fixtures/graphs/cases/clear";
 import { edited, inView, seen } from "./fixtures/graphs/cases/forms-kit";
 import { LOOKS } from "./fixtures/graphs/cases/looks";
-import { FIXTURES, is } from "./graphs";
+import { is } from "./graphs";
+import { SMALL } from "./fixtures/graphs/cases/where";
 import { ans } from "./fixtures/graphs/cases/messy";
 import { AVERAGES } from "./fixtures/graphs/cases/ranges/averages";
-import { join } from "node:path";
 
 /** Averages with their spread: read however a table writes it, drawn as a thin line through the mark, named in words, and never where every reading is drawn. */
 test("averages with a spread: what the range is, drawn and said", async () => {
@@ -54,7 +55,8 @@ test("averages with a spread: what the range is, drawn and said", async () => {
       out.length > 0 && out.every((o) => (o?.kind ?? null) === v.kind),
       JSON.stringify(out),
     );
-    if (v.first) is(`${k}: how far each way`, Math.abs(out[0]!.below - v.first[0]) + Math.abs(out[0]!.above - v.first[1]) < 1e-9, JSON.stringify(out[0]));
+    if (v.first)
+      is(`${k}: how far each way`, Math.abs(out[0]!.below - v.first[0]) + Math.abs(out[0]!.above - v.first[1]) < 1e-9, JSON.stringify(out[0]));
     if (v.conf)
       is(
         `${k}: how sure`,
@@ -114,11 +116,15 @@ test("averages with a spread: what the range is, drawn and said", async () => {
       e = edited(g, { part: y, row: 0, to: (col.v![0]! / 10 ** (col.dp ?? 0)) * 0.8 });
     is(
       `${k}: an edit moves the line`,
-      lines(layout(e, 720, { id: "a" }).svg) === lines(layout(g, 720, { id: "a" }).svg) && layout(e, 720, { id: "a" }).svg !== layout(g, 720, { id: "a" }).svg,
+      lines(layout(e, 720, { id: "a" }).svg) === lines(layout(g, 720, { id: "a" }).svg) &&
+        layout(e, 720, { id: "a" }).svg !== layout(g, 720, { id: "a" }).svg,
     );
     const short = {
       ...g,
-      data: { ...g.data!, cols: g.data!.cols.map((q) => (q.out ? { ...q, out: { ...q.out, below: q.out.below.map((b, i) => (i ? b : null)) } } : q)) },
+      data: {
+        ...g.data!,
+        cols: g.data!.cols.map((q) => (q.out ? { ...q, out: { ...q.out, below: q.out.below.map((b, i) => (i ? b : null)) } } : q)),
+      },
     };
     is(
       `${k}: one without its own and none is drawn or named`,
@@ -143,7 +149,11 @@ test("averages with a spread: what the range is, drawn and said", async () => {
       text = v.files[0]!.text.replace("12.4 |", `${mean("Clay")} |`)
         .replace("19.8 |", `${mean("Loam")} |`)
         .replace("9.1 |", `${mean("Sand")} |`),
-      a = { ...v.a, rows: v.a.rows.map((r) => ({ ...r, values: [mean(r.name)] })), title: `Bean plants grew tallest in loam, ${mean("Loam")} cm on average` };
+      a = {
+        ...v.a,
+        rows: v.a.rows.map((r) => ({ ...r, values: [mean(r.name)] })),
+        title: `Bean plants grew tallest in loam, ${mean("Loam")} cm on average`,
+      };
     const { paper } = await planOf([file("report.md", text), file("plants.csv", `soil,height_cm\n${rows.join("\n")}`)]),
       d = graphOf(paper.m, paper, a),
       g = d.every;
@@ -183,7 +193,7 @@ test("averages with a spread: what the range is, drawn and said", async () => {
   /* A chart in the report keeps its own error bars, and nothing there says what they are. */
   {
     const { readFileSync } = await import("node:fs"),
-      bytes = new Uint8Array(readFileSync(join(FIXTURES, "small/report-charts.docx"))),
+      bytes = new Uint8Array(readFileSync(join(SMALL, "report-charts.docx"))),
       { paper } = await planOf([{ name: "report-charts.docx", bytes }]),
       t = paper.m.tables.find((q) => q.cols.some((c) => c.errorOf))!,
       a = ans(

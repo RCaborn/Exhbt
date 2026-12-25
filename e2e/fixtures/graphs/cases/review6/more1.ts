@@ -16,7 +16,14 @@ export default [
       "README.md": md(
         "# Reading at my old school",
         "",
-        table("Year | Female | Male", "2019 | 104.1 | 102.8", "2020 | 104.6 | 102.1", "2021 | 105.0 | 101.0", "2022 | 105.3 | 100.2", "2023 | 105.9 | 99.4"),
+        table(
+          "Year | Female | Male",
+          "2019 | 104.1 | 102.8",
+          "2020 | 104.6 | 102.1",
+          "2021 | 105.0 | 101.0",
+          "2022 | 105.3 | 100.2",
+          "2023 | 105.9 | 99.4",
+        ),
         "",
         "Boys' average reading score fell from 102.8 to 99.4 while girls' rose a little.",
       ),
@@ -188,7 +195,11 @@ export default [
       measure: "Visits to the student site (%)",
       across: ["2019", "2020", "2021", "2022", "2023"],
       acrossName: "Year",
-      rows: rowsOf("Chrome | 41.0 | 38.2 | 35.6 | 33.1 | 32.0", "Safari | 22.4 | 25.9 | 28.8 | 30.9 | 31.6", "Edge | 20.8 | 24.1 | 27.7 | 30.4 | 31.2"),
+      rows: rowsOf(
+        "Chrome | 41.0 | 38.2 | 35.6 | 33.1 | 32.0",
+        "Safari | 22.4 | 25.9 | 28.8 | 30.9 | 31.6",
+        "Edge | 20.8 | 24.1 | 27.7 | 30.4 | 31.2",
+      ),
       rowIs: "browser",
       rowsAre: "Browsers",
       strong: [],

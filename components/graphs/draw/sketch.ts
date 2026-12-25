@@ -25,7 +25,8 @@ export function sketch(g: Checked): Sketch {
       k = BOX / Math.max(s.w, s.h),
       dx = (BOX - s.w * k) / 2,
       dy = (BOX - s.h * k) / 2;
-    const at = (shade: string) => l.hits.x.flatMap((x, i): [number, number][] => (l.hits.shade[i] === shade ? [[x * k + dx, l.hits.y[i] * k + dy]] : []));
+    const at = (shade: string) =>
+      l.hits.x.flatMap((x, i): [number, number][] => (l.hits.shade[i] === shade ? [[x * k + dx, l.hits.y[i] * k + dy]] : []));
     const lines = [...s.parts.groups, ...s.parts.marks, ...s.under.guides, ...s.parts.guides, ...s.under.finding, ...s.parts.finding]
       .flatMap((p) => [...p.matchAll(/<path class="gx-l ([^"]*)" d="([^"]*)"/g)])
       .filter((m) => /gx-(run|guide|level|mean|mid|gap)\b/.test(m[1]) && !/back/.test(m[1]));

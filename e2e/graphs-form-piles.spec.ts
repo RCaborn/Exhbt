@@ -164,7 +164,10 @@ test("the piles form: what it is offered for, what it draws and says, and what i
       }),
       m = await material(
         "tenk.csv",
-        [["Runner", "Year", "Finish time (min)"], ...[...A.map((v) => ["No pacers", v]), ...B.map((v) => ["Pacers", v])].map((r, i) => [i + 1, ...r])],
+        [
+          ["Runner", "Year", "Finish time (min)"],
+          ...[...A.map((v) => ["No pacers", v]), ...B.map((v) => ["Pacers", v])].map((r, i) => [i + 1, ...r]),
+        ],
         `# 10K\n\nThe average time was ${avg(A).toFixed(1)} min without pacers and ${avg(B).toFixed(1)} min with them. Pacers ran at 60 min.\n`,
       );
     const g = from(
@@ -221,7 +224,12 @@ test("the piles form: what it is offered for, what it draws and says, and what i
       "pay: a line that nothing jumps at gives nothing",
       from(
         plan(
-          { title: "Weekly pay hardly moved", measure: "Weekly pay", unit: "£", limit: { v: 60, text: "£60", name: "Travel paid", on: "values" } } as never,
+          {
+            title: "Weekly pay hardly moved",
+            measure: "Weekly pay",
+            unit: "£",
+            limit: { v: 60, text: "£60", name: "Travel paid", on: "values" },
+          } as never,
           [
             ["Before the rule", avg(A).toFixed(2)],
             ["Under the rule", avg(B).toFixed(2)],
@@ -248,7 +256,11 @@ test("the piles form: what it is offered for, what it draws and says, and what i
       head = ["Parcel", "Prices", "Weight (kg)"];
     const g = from(
       p,
-      await material("parcels.csv", [head, ...rows], text("Under the new prices anything over 5 kg costs more. Several people repacked to get under 5 kg.")),
+      await material(
+        "parcels.csv",
+        [head, ...rows],
+        text("Under the new prices anything over 5 kg costs more. Several people repacked to get under 5 kg."),
+      ),
     );
     keep("parcels", g, { edit: { part: "v", row: 260 + B.findIndex((v) => v > 4.6 && v < 5), to: 2 } });
     is("parcels: the line is the one the write-up comes back to", g?.recipe.set?.line === 5, JSON.stringify(g?.recipe.set));
@@ -268,7 +280,10 @@ test("the piles form: what it is offered for, what it draws and says, and what i
       B = many([0, 3, 13, 19, 9]),
       m = await material(
         "soup.csv",
-        [["Taster", "Salt", "Score (1 to 5)"], ...[...A.map((v) => ["Usual salt", v]), ...B.map((v) => ["Less salt", v])].map((r, i) => [`T${i + 1}`, ...r])],
+        [
+          ["Taster", "Salt", "Score (1 to 5)"],
+          ...[...A.map((v) => ["Usual salt", v]), ...B.map((v) => ["Less salt", v])].map((r, i) => [`T${i + 1}`, ...r]),
+        ],
         `# Soup\n\nUsual salt scored ${avg(A).toFixed(2)} and less salt ${avg(B).toFixed(2)}. The difference was not significant.\n`,
       );
     const g = from(

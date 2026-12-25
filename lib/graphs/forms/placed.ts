@@ -63,7 +63,9 @@ function all(g: Graph): All {
     C: Case[] = X.flatMap((x, i) => {
       const y = Y[i],
         l = b?.v?.[i];
-      return x === null || y === null || y === undefined ? [] : [{ i, name: word(g, "name", i), x, y, by: l === null || l === undefined ? -1 : l, to: -1 }];
+      return x === null || y === null || y === undefined
+        ? []
+        : [{ i, name: word(g, "name", i), x, y, by: l === null || l === undefined ? -1 : l, to: -1 }];
     });
   const far = (v: number[]) => Math.max(...v) - Math.min(...v) || 1,
     vowel = way(g) === "vowel",
@@ -200,7 +202,9 @@ function lookOf(g: Graph): { of: (c: Case) => Look; group: (l: number) => Look; 
 /** The group that stands furthest from the rest, which is the one worth the colour when the title names none. */
 function big(g: Graph): number {
   const { mid } = all(g),
-    far = mid.map((m, l) => (m ? Math.min(...mid.flatMap((q, k) => (q && k !== l ? [gap(g, { x: m[0], y: m[1] }, { x: q[0], y: q[1] })] : []))) : -1));
+    far = mid.map((m, l) =>
+      m ? Math.min(...mid.flatMap((q, k) => (q && k !== l ? [gap(g, { x: m[0], y: m[1] }, { x: q[0], y: q[1] })] : []))) : -1,
+    );
   return far.indexOf(Math.max(...far));
 }
 
@@ -237,7 +241,9 @@ function build(p: Spots, told: Told, t: Table, m: Material): Made {
     ids = data.cols.find((q) => q.name === "name")?.levels ?? [],
     said = ids.filter(
       (n) =>
-        n.length > 1 && (/\d/.test(n) || (/^\p{Lu}/u.test(n) && n.length > 3)) && new RegExp(`(?:^|[^\\w])${n.replace(/[^\w ]/g, ".")}(?![\\w-])`).test(text),
+        n.length > 1 &&
+        (/\d/.test(n) || (/^\p{Lu}/u.test(n) && n.length > 3)) &&
+        new RegExp(`(?:^|[^\\w])${n.replace(/[^\w ]/g, ".")}(?![\\w-])`).test(text),
     ),
     pull = pulls(t, X, Y, m);
   const say = (l: [string[], string[]] | undefined, end: string): string[] =>
@@ -247,7 +253,9 @@ function build(p: Spots, told: Told, t: Table, m: Material): Made {
   const notes = [
     ...say(pull?.x, p.way === "vowel" ? "Further left" : "Further right"),
     ...say(pull?.y, p.way === "vowel" ? "Further down" : "Further up"),
-    ...(lost ? [`${lost === 1 ? "One has" : `${number(lost)} have`} no place on the two scales, so there is no dot for ${lost === 1 ? "it" : "them"}.`] : []),
+    ...(lost
+      ? [`${lost === 1 ? "One has" : `${number(lost)} have`} no place on the two scales, so there is no dot for ${lost === 1 ? "it" : "them"}.`]
+      : []),
   ];
   const plain = (n?: string) => cap(squash((c(n)?.say ?? n ?? "").replace(/_/g, " "))),
     names = {
@@ -361,7 +369,10 @@ function saidOn(g: Graph, tight = g.brief): Said {
     ];
   if (!tight) return rungs[0]!;
   const own =
-    HOW + count([t]) + (levels.length > LISTED ? 0 : count(levels)) + (fewOf(g) ? count(C.filter((c) => !joined(g) || c.by === 1).map((c) => c.name)) : 0);
+    HOW +
+    count([t]) +
+    (levels.length > LISTED ? 0 : count(levels)) +
+    (fewOf(g) ? count(C.filter((c) => !joined(g) || c.by === 1).map((c) => c.name)) : 0);
   return rungs.slice(1).find((q) => own + count([q.each, q.x, q.y, ...(q.stat ?? []), q.note]) <= LIMIT) ?? rungs.at(-1)!;
 }
 
@@ -428,7 +439,10 @@ function field(s: Scene, g: Graph, p: Plane, rad: number): void {
     const layer = look === "strong" ? ("finding" as const) : ("marks" as const);
     if (look === "open") dots(s, layer, "quiet", l, rad, true);
     else {
-      s.marks(layer, look === "pale" ? "quiet" : look, l, look === "strong" ? rad * 1.15 : rad, { halo: true, ...(look === "pale" ? { grey: true } : {}) });
+      s.marks(layer, look === "pale" ? "quiet" : look, l, look === "strong" ? rad * 1.15 : rad, {
+        halo: true,
+        ...(look === "pale" ? { grey: true } : {}),
+      });
       for (const [a, b] of l) s.room.dot(a, b);
     }
   }
@@ -601,7 +615,8 @@ function draw(s: Scene, g: Graph): void {
   for (const c of want)
     if (c.name && !(joined(g) && c.by === 0))
       void (
-        label(c, true) ?? s.callout("finding", [[{ text: c.name, weight: "b" }]], { x: p.x(c.x), y: p.y(c.y), r: rad + 1.5 }, within, { far: 90, close: true })
+        label(c, true) ??
+        s.callout("finding", [[{ text: c.name, weight: "b" }]], { x: p.x(c.x), y: p.y(c.y), r: rad + 1.5 }, within, { far: 90, close: true })
       );
   if (grouped(g) && C.length <= 200)
     for (const c of C) {
@@ -656,7 +671,11 @@ function draw(s: Scene, g: Graph): void {
       const q = C.filter((c) => c.by === k);
       return q.length ? [`${l} ${q.filter((c) => c.to === k).length} of ${q.length}`] : [];
     });
-    under(s, `Nearest the middle of their own ${kindOf(g)}: ${by.slice(0, 14).join(", ")}. A middle is the average place of a group's ${rowsOf(g)}.`, true);
+    under(
+      s,
+      `Nearest the middle of their own ${kindOf(g)}: ${by.slice(0, 14).join(", ")}. A middle is the average place of a group's ${rowsOf(g)}.`,
+      true,
+    );
   }
   if (way(g) === "map") under(s, "Only the distances on this kind of map mean anything, so there are no numbers along its edges.", true);
   if (C.length > 2 && !vowel && set<number[]>(g, "holds", []).length === 2) {
@@ -872,7 +891,8 @@ export const placed: Form = {
   means(g, q) {
     const { C, levels, mid } = all(g),
       t = q.title ?? titleOf(g);
-    if (C.length < 6) return [{ rule: "M7", what: "too few cases have a place on the two scales", ask: "Where does each case stand on the two scales?" }];
+    if (C.length < 6)
+      return [{ rule: "M7", what: "too few cases have a place on the two scales", ask: "Where does each case stand on the two scales?" }];
     if (!grouped(g)) return [];
     const named = groupsIn(g, t),
       S = share(g, named),
@@ -887,7 +907,13 @@ export const placed: Form = {
       if (q.length >= 10 && q.filter((c) => (c.by === a && c.to === b) || (c.by === b && c.to === a)).length < q.length * 0.02)
         return [{ rule: "M11", what: "the title says two groups overlap, and none of either stands with the other" }];
     }
-    if (mixed && !APART.test(t.replace(new RegExp(MIXED.source, "gi"), " ")) && named.length < Math.max(3, levels.length) && S.n >= 10 && S.own === S.n)
+    if (
+      mixed &&
+      !APART.test(t.replace(new RegExp(MIXED.source, "gi"), " ")) &&
+      named.length < Math.max(3, levels.length) &&
+      S.n >= 10 &&
+      S.own === S.n
+    )
       return [{ rule: "M11", what: "the title says the groups overlap, and every case is nearest its own group's middle" }];
     const D = (a: number, b: number) => (mid[a] && mid[b] ? gap(g, { x: mid[a]![0], y: mid[a]![1] }, { x: mid[b]![0], y: mid[b]![1] }) : NaN),
       live = mid.flatMap((m, k) => (m ? [k] : []));
@@ -905,7 +931,8 @@ export const placed: Form = {
         const v = live.map((k) => f(live.filter((j) => j !== k).map((j) => D(k, j))));
         return v[live.indexOf(named[0]!)]! >= Math.max(...v) - 1e-9;
       };
-      if (!of(mean) && !of((v) => Math.min(...v))) return [{ rule: "M11", what: `the title says ${levels[named[0]!]} stands furthest off and it doesn't` }];
+      if (!of(mean) && !of((v) => Math.min(...v)))
+        return [{ rule: "M11", what: `the title says ${levels[named[0]!]} stands furthest off and it doesn't` }];
     }
     return [];
   },

@@ -119,7 +119,8 @@ export function spansIn(t: string): [number, number][] {
   return out;
 }
 const keysIn = (g: Graph): string[] => g.r.facts.filter((f) => f.key && g.r.title.includes(`{${f.id}}`)).map((f) => f.key!);
-const UP = /\b(?:more|add(?:s|ed|ing)?|gave|gives?|given|extend\w*|widen\w*|strengthen\w*|increas\w*|rais\w*|gain\w*|improv\w*|won|for|better|higher)\b/i,
+const UP =
+    /\b(?:more|add(?:s|ed|ing)?|gave|gives?|given|extend\w*|widen\w*|strengthen\w*|increas\w*|rais\w*|gain\w*|improv\w*|won|for|better|higher)\b/i,
   DOWN = /\b(?:less|cut|cuts|remov\w*|took|take[sn]?|taking|reduc\w*|weaken\w*|lost|los[es]|fell|against|worse|lower|fewer)\b/i;
 /** Which of the two sorts words speak of, by its own name or by a verb that means as much. -1 where they don't say, or say both. */
 function sideIn(g: Graph, t: string): number {
@@ -196,11 +197,13 @@ const singular = (h: string): string => {
   const w = low(squash(h.replace(/_/g, " ")));
   return /^(?:name|title|what|what happened|description|details?|entry|item|label|text)$/i.test(w) || w.split(" ").length > 2
     ? "event"
-    : /ies$/.test(w)
-      ? `${w.slice(0, -3)}y`
-      : /[^s]s$/.test(w)
-        ? w.slice(0, -1)
-        : w;
+    : /(?:species|series)$/.test(w)
+      ? w
+      : /ies$/.test(w)
+        ? `${w.slice(0, -3)}y`
+        : /[^s]s$/.test(w)
+          ? w.slice(0, -1)
+          : w;
 };
 /** "Act" keeps its capital where the write-up gives it one. */
 const cased = (w: string, m: Material): string => {
@@ -300,7 +303,8 @@ function build(d: Dated, t: Table, told: Told, m: Material): Made {
       ]),
     ],
     dates = [...new Set(hot.map((h) => name.indexOf(h)))],
-    sure = hot.length > 1 && dates.some((k) => told.title.includes(years[k]!)) ? hot.filter((h) => told.title.includes(years[name.indexOf(h)]!)) : hot;
+    sure =
+      hot.length > 1 && dates.some((k) => told.title.includes(years[k]!)) ? hot.filter((h) => told.title.includes(years[name.indexOf(h)]!)) : hot;
   const lo = all[0]!.w.t - 60,
     hi = all.at(-1)!.w.t + 60,
     bounds = [...new Set([...told.title.matchAll(/(?<![\d.,])(\d{4})(?![\d.,]\d|\d)/g)].map((q) => q[1]!))]
@@ -466,15 +470,17 @@ function draw(s: Scene, g: Graph): void {
     }),
     most = Math.max(1, ...outs.flat().map((q) => q.length)),
     pitch = Math.min(2 * rad + 1, (stem - 8) / Math.max(1, most - 1));
+  // Two on opposite sides at nearly the same date stand off the line, each on its own side, where on the line one would lie on the other.
   sides.forEach((_, k) => {
     const d = k ? 1 : -1;
-    for (const pile of outs[k]!)
+    for (const pile of outs[k]!) {
+      const off = sides[1 - k]!.some((o) => pile.some((q) => Math.abs(q.at - o.at) < 2 * rad + 1)) ? rad + 1 : 0;
       pile.forEach((q, out) => {
         const hot = F.hot.has(q.e.k),
           layer = hot ? ("finding" as const) : ("groups" as const),
           cy = q.at,
           ly = q.y + row / 2,
-          cx = mid + d * out * pitch,
+          cx = mid + d * (off + out * pitch),
           x1 = mid + d * (rad + stem),
           xt = x1 + d * 5,
           end = pile.length - 1,
@@ -482,8 +488,8 @@ function draw(s: Scene, g: Graph): void {
         P[shade(q.e)].push([cx, cy]);
         marks.push({ x: cx, y: cy, k: q.e.i, shade: shade(q.e) });
         s.room.dot(cx, cy);
-        const from = mid + d * (end * pitch + rad + 1.5),
-          turn = mid + d * turnAt(most);
+        const from = mid + d * (off + end * pitch + rad + 1.5),
+          turn = mid + d * Math.min(rad + stem - 3, Math.max(turnAt(most), off + end * pitch + rad + 2));
         s.line(
           hot ? "finding" : "guides",
           `M${r1(from)} ${r1(ey)}H${r1(turn)}L${r1(x1 - d * 3)} ${r1(ly)}H${r1(x1 + d * 1)}`,
@@ -499,6 +505,7 @@ function draw(s: Scene, g: Graph): void {
           s.write(layer, q.lines, xt + d * yearW, q.y, at, { halo: true });
         }
       });
+    }
   });
   s.marks("marks", "soft", P.soft, rad, { halo: true });
   s.marks("finding", "strong", P.strong, rad * 1.1, { halo: true });
@@ -549,7 +556,8 @@ function told(s: Scene, g: Graph, E: Event1[], F: Focus, o: { mid: number; y: (t
   if (F.gap) {
     const [a, b] = gapSaid(g, F.gap, E),
       cy = (o.y(F.gap.a.t) + o.y(F.gap.b.t)) / 2;
-    if (!say([{ text: a, size: o.big, weight: "f" }, { text: b }], cy, o.pair ? [1, 0] : [0, 1])) say([{ text: a, weight: "b" }], cy, o.pair ? [1, 0] : [0, 1]);
+    if (!say([{ text: a, size: o.big, weight: "f" }, { text: b }], cy, o.pair ? [1, 0] : [0, 1]))
+      say([{ text: a, weight: "b" }], cy, o.pair ? [1, 0] : [0, 1]);
     return;
   }
   if (!o.pair) return;
@@ -563,7 +571,10 @@ function told(s: Scene, g: Graph, E: Event1[], F: Focus, o: { mid: number; y: (t
       a = when(q.is[0]!),
       b = when(q.is.at(-1)!);
     say(
-      [{ text: "none", size: o.big, weight: "f" }, { text: q.is.at(-1) === E.at(-1) ? `since ${a}` : q.is[0] === E[0] ? `up to ${b}` : `${a} to ${b}` }],
+      [
+        { text: "none", size: o.big, weight: "f" },
+        { text: q.is.at(-1) === E.at(-1) ? `since ${a}` : q.is[0] === E[0] ? `up to ${b}` : `${a} to ${b}` },
+      ],
       cy,
       [1 - k],
     );
@@ -629,7 +640,10 @@ function piled(s: Scene, g: Graph, E: Event1[]): void {
   const eras = erasIn(E),
     T =
       E.at(-1)!.t - E[0]!.t < 6
-        ? dateTicks((x.lo - 1970) * 365.2425, (x.hi - 1970) * 365.2425, s.phone ? 4 : 7, "month").map((t) => ({ v: t.v / 365.2425 + 1970, text: t.text }))
+        ? dateTicks((x.lo - 1970) * 365.2425, (x.hi - 1970) * 365.2425, s.phone ? 4 : 7, "month").map((t) => ({
+            v: t.v / 365.2425 + 1970,
+            text: t.text,
+          }))
         : ticks(x.lo, x.hi, s.phone ? 4 : 7, true).map((t) => ({ v: t.v, text: yearOf(t.v === 0 ? 1 : t.v, eras) }));
   let reach = -99;
   for (const t of T) {
@@ -656,7 +670,10 @@ function piled(s: Scene, g: Graph, E: Event1[]): void {
       a = Math.min(...B.filter((q) => F.hot.has(q.e.k)).map((q) => q.x)),
       b = Math.max(...B.filter((q) => F.hot.has(q.e.k)).map((q) => q.x)),
       high = Math.max(0, ...on.map((q) => q.k + 1));
-    near(s, "finding", `of ${number(E.length)} ${nouns(g)}`, { x: (a + b) / 2, y: y0 - high * step - 4 }, box, { big: number(hotE.length), prefer: [0, -1] });
+    near(s, "finding", `of ${number(E.length)} ${nouns(g)}`, { x: (a + b) / 2, y: y0 - high * step - 4 }, box, {
+      big: number(hotE.length),
+      prefer: [0, -1],
+    });
   }
   for (const e of names) {
     const q = B.find((b) => b.e === e)!,
@@ -694,7 +711,10 @@ export const events: Form = {
     put("all", E.length, `${many} in all`);
     if (two(g))
       [1, 0].forEach((k) =>
-        put(`side:${k}`, E.filter((e) => e.side === k).length, `${many} ${sideName(g, k)} ${g.col("side")!.levels![k]}`, { of: E.length, whole: "all" }),
+        put(`side:${k}`, E.filter((e) => e.side === k).length, `${many} ${sideName(g, k)} ${g.col("side")!.levels![k]}`, {
+          of: E.length,
+          whole: "all",
+        }),
       );
     [...R.keys()].reverse().forEach((k) => {
       const q = R[k]!;
@@ -731,10 +751,29 @@ export const events: Form = {
     return out;
   },
   draw,
+  key(g) {
+    const E = eventsOf(g),
+      F = focus(g, E),
+      when = saidOf(E),
+      hot = E.filter((e) => F.hot.has(e.k)),
+      a = hot[0],
+      b = hot.at(-1);
+    if (F.gap) return [{ name: `${when(F.gap.a)} to ${when(F.gap.b)}`, shade: "strong" }];
+    return [
+      ...(!a || hot.length === E.length
+        ? []
+        : hot.length < 3
+          ? hot.slice(0, two(g) ? 1 : 2).map((e) => ({ shade: "strong" as const, name: e.what, text: when(e) }))
+          : [{ shade: "strong" as const, name: when(a) === when(b!) ? when(a) : `${when(a)} to ${when(b!)}` }]),
+      ...(two(g) ? [{ name: "", text: `Above the line: ${low(sideName(g, 1))}. Below: ${low(sideName(g, 0))}.` }] : []),
+    ];
+  },
   tile(s, g) {
     const E = eventsOf(g),
       F = focus(g, E),
-      H = s.tall ?? s.w * 0.75,
+      // Its first and last dates stand under it where it may have words.
+      ends = s.words && E.length > 1 ? saidOf(E) : null,
+      H = (s.tall ?? s.w * 0.75) - (ends ? s.tag * LEAD : 0),
       pair = two(g),
       n = E.length,
       rad = Math.max(1.8, Math.min(6.5, s.w / (n > 40 ? 90 : 46))),
@@ -746,6 +785,10 @@ export const events: Form = {
       P: Record<"soft" | "strong", [number, number][]> = { soft: [], strong: [] };
     s.h = H;
     s.line("ground", `M${r1(l - rad)} ${r1(mid)}H${r1(s.w - l + rad)}`, "gx-axis");
+    if (ends) {
+      s.write("ground", [{ text: ends(E[0]!), tone: "muted", tick: true }], 0, H, "start");
+      s.write("ground", [{ text: ends(E.at(-1)!), tone: "muted", tick: true }], s.w - EDGE, H, "end");
+    }
     // Many of them pile on the line, as they do in the large drawing.
     if (n > NAMED) {
       let R = Math.min(5, s.w / 70),
@@ -817,7 +860,9 @@ export const events: Form = {
   count(g) {
     const E = eventsOf(g),
       n = `${number(E.length)} ${nouns(g, E.length)}`;
-    return E.length > NAMED ? `${n}, one dot each, where ${E.length > 1 ? "they fell" : "it fell"} in time.` : `${n}, spaced by the time between them.`;
+    return E.length > NAMED
+      ? `${n}, one dot each, where ${E.length > 1 ? "they fell" : "it fell"} in time.`
+      : `${n}, spaced by the time between them.`;
   },
   speak(g) {
     const E = eventsOf(g),
@@ -908,13 +953,16 @@ export const events: Form = {
     const count = (w: string): number =>
         Number(w) || ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(w.toLowerCase()),
       scope = F.spans.length === 1 ? E.filter((e) => e.t >= F.spans[0]!.a && e.t <= F.spans[0]!.b) : E,
-      of = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:out )?of (?:the |all |our )*(\d+|two|three|four|five|six|seven|eight|nine|ten)\b/i.exec(
-        t,
-      );
+      of =
+        /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:out )?of (?:the |all |our )*(\d+|two|three|four|five|six|seven|eight|nine|ten)\b/i.exec(
+          t,
+        );
     if (side >= 0 && of && count(of[2]!) === scope.length) {
       const n = scope.filter((e) => e.side === side).length;
       if (n !== count(of[1]!))
-        return [{ rule: "M4", what: `${number(n)} of ${number(scope.length)} ${nouns(g)} were ${low(sideName(g, side))}, and the title says ${of[1]}` }];
+        return [
+          { rule: "M4", what: `${number(n)} of ${number(scope.length)} ${nouns(g)} were ${low(sideName(g, side))}, and the title says ${of[1]}` },
+        ];
     }
     const row = /\b(\d+|two|three|four|five|six|seven|eight|nine|ten)\b[^.]*?\b(?:in a row|running|in succession)\b/i.exec(t);
     if (row && !runs(E).some((q) => q.is.length >= count(row[1]!) && (side < 0 || q.side === side)))

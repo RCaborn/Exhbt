@@ -78,7 +78,8 @@ const single = (w: string): string => (/ies$/.test(w) ? w.replace(/ies$/, "y") :
 /** What the write-up calls that many of them: "six skills". */
 const nounOf = (n: number, text: string): string => {
   for (const m of text.matchAll(/\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: \w+)? ([a-z]{3,}s)\b/gi))
-    if (countOf(m[1]!) === n && !/^(?:times|days|weeks|months|years|hours|minutes|points|marks|stars|has|was|its|this)$/i.test(m[2]!)) return low(m[2]!);
+    if (countOf(m[1]!) === n && !/^(?:times|days|weeks|months|years|hours|minutes|points|marks|stars|has|was|its|this)$/i.test(m[2]!))
+      return low(m[2]!);
   return "";
 };
 /** "from 1 to 5", "out of 100": the two ends of the scale, where every number is between them. */
@@ -96,7 +97,9 @@ export function findWheel(t: Table, m: Material): WheelFound | null {
   const text = m.wrote ?? m.text;
   if (!RADAR.test(text) || t.n < 2 || t.n > 72) return null;
   const rows = kept(t),
-    words = t.cols.filter((c) => !c.made && !c.num && (c.type === "label" || c.type === "group") && rows.filter((i) => has(c, i)).length >= rows.length - 1),
+    words = t.cols.filter(
+      (c) => !c.made && !c.num && (c.type === "label" || c.type === "group") && rows.filter((i) => has(c, i)).length >= rows.length - 1,
+    ),
     every = numbers(t),
     some = every.filter((c) => !SUM.test(c.name.trim())),
     nums = some.length ? some : every;
@@ -264,9 +267,13 @@ function wheelOf(g: Graph, bare = false): Wheel {
   return {
     things: N,
     me: Math.max(0, me),
-    rows: W.map((name, w) => ({ name, cells: grid[w]!, lead: lead(grid[w]!, Math.max(0, me)), hot: own.has(name), of: own.get(name) ?? Math.max(0, me) })).sort(
-      (a, b) => b.lead - a.lead,
-    ),
+    rows: W.map((name, w) => ({
+      name,
+      cells: grid[w]!,
+      lead: lead(grid[w]!, Math.max(0, me)),
+      hot: own.has(name),
+      of: own.get(name) ?? Math.max(0, me),
+    })).sort((a, b) => b.lead - a.lead),
     dp: g.col("v")?.dp ?? 0,
     unit: g.col("v")?.unit,
     one: set(g, "one", ""),
@@ -284,7 +291,12 @@ const each = (q: Wheel) => plural(q.what, 2);
 
 /* ---------------- drawing ---------------- */
 
-const LOOK: { shade: Exclude<Shade, "ink">; open?: boolean }[] = [{ shade: "strong" }, { shade: "soft" }, { shade: "quiet" }, { shade: "soft", open: true }];
+const LOOK: { shade: Exclude<Shade, "ink">; open?: boolean }[] = [
+  { shade: "strong" },
+  { shade: "soft" },
+  { shade: "quiet" },
+  { shade: "soft", open: true },
+];
 /** Which look each thing has: the named one dark, then up to three more told apart. Past that the rest are one grey, and the press names them. */
 const lookOf = (q: Wheel, k: number) => {
   if (k === q.me) return 0;
@@ -412,7 +424,13 @@ export const wheel: Omit<Form, "id" | "offers" | "fromFile"> = {
     for (const r of q.rows)
       for (const k of order)
         if (r.cells[k])
-          out.push({ key: `v:${q.things[k]}:${r.name}`, value: r.cells[k]!.v, dp, ...(q.unit ? { unit: q.unit } : {}), says: `${q.things[k]} ${r.name}` });
+          out.push({
+            key: `v:${q.things[k]}:${r.name}`,
+            value: r.cells[k]!.v,
+            dp,
+            ...(q.unit ? { unit: q.unit } : {}),
+            says: `${q.things[k]} ${r.name}`,
+          });
     for (const r of q.rows)
       for (const k of order) {
         if (Math.abs(leadOf(r, k)) < Infinity && leadOf(r, k) > 0)
@@ -493,7 +511,14 @@ export const wheel: Omit<Form, "id" | "offers" | "fromFile"> = {
       if (text(r) && (r.hot || q.rows.length <= 8))
         s.write(
           r.hot ? "finding" : "guides",
-          [{ text: text(r), size: r.hot ? big : z, weight: r.hot ? "f" : some || won(r) ? "b" : "r", ...(r.hot || won(r) ? {} : { tone: "muted" as const }) }],
+          [
+            {
+              text: text(r),
+              size: r.hot ? big : z,
+              weight: r.hot ? "f" : some || won(r) ? "b" : "r",
+              ...(r.hot || won(r) ? {} : { tone: "muted" as const }),
+            },
+          ],
           s.w - 2,
           y(n) - (r.hot ? big : z) * 0.6,
           "end",
@@ -502,7 +527,11 @@ export const wheel: Omit<Form, "id" | "offers" | "fromFile"> = {
         s.write("finding", [{ text: who(r), size: z - 1 }], s.w - 8 - s.size([{ text: text(r), size: big, weight: "f" }]).w, y(n) - z * 0.55, "end");
     });
     s.h = footAxis(s, A.at, A.ticks, y(q.rows.length - 1) + 16, left, right, q.rows.length > 8 ? "" : g.name("v"));
-    under(s, "A radar joins these up into a shape, and the shape changes with the order the spokes are put in. Here every measure has a row of its own.", true);
+    under(
+      s,
+      "A radar joins these up into a shape, and the shape changes with the order the spokes are put in. Here every measure has a row of its own.",
+      true,
+    );
     under(
       s,
       `The rows run from where ${q.things[q.me]} is furthest ahead to where it is furthest behind, and a number at the end with no name to it is for ${q.things[q.me]}.`,
@@ -673,7 +702,13 @@ export function buildWheel(form: Form, f: WheelFound, t: Table, given: Told, tex
       )[0]?.k ?? (f.things.length === 2 ? f.things[1]! : ""),
     told = squash((given.measure ?? "").split(/, (?:higher|lower|bigger|more)\b/i)[0]!),
     measure =
-      told && told.length <= 46 ? cap(told) : f.hi ? (f.lo ? `Score, from ${number(f.lo)} to ${number(f.hi)}` : `Score out of ${number(f.hi)}`) : "Score";
+      told && told.length <= 46
+        ? cap(told)
+        : f.hi
+          ? f.lo
+            ? `Score, from ${number(f.lo)} to ${number(f.hi)}`
+            : `Score out of ${number(f.hi)}`
+          : "Score";
   return finish(
     form,
     {
@@ -702,7 +737,13 @@ export function buildWheel(form: Form, f: WheelFound, t: Table, given: Told, tex
       names: { what: cap(f.what), name: cap(f.one || "Name"), v: measure, row: f.what, rows: plural(f.what, 2) },
       y: ["v"],
       by: "name",
-      set: { kind: "wheel", what: f.what, ...(f.one ? { one: f.one } : {}), ...(me ? { me } : {}), ...(f.hi !== undefined ? { lo: f.lo!, hi: f.hi } : {}) },
+      set: {
+        kind: "wheel",
+        what: f.what,
+        ...(f.one ? { one: f.one } : {}),
+        ...(me ? { me } : {}),
+        ...(f.hi !== undefined ? { lo: f.lo!, hi: f.hi } : {}),
+      },
       notes: gone ? [`${number(gone)} ${gone === 1 ? "score is" : "scores are"} missing.`] : [],
     },
     given,

@@ -4,7 +4,21 @@ import type { Material } from "./read-all";
 import { has, type Col, type Table } from "./table";
 import { cutsIn, saysOut, type Sentence } from "./text";
 import { book, squash } from "./num";
-import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, uncounted, unnumbered, wordsOf, type Stretch } from "./likeness";
+import {
+  about,
+  days,
+  inUnit,
+  named,
+  small,
+  statSaid,
+  statsOf,
+  stretches,
+  table as likeness,
+  uncounted,
+  unnumbered,
+  wordsOf,
+  type Stretch,
+} from "./likeness";
 import { agreed, banded, CHANGE, changes, cycled, gathered, lettered, sideChanges, sorter, stacked, type Sorter } from "./reworked";
 import { inStretches, ownMeans, several, shapes } from "./shapes";
 import { linesSaid, splitCols, type Cut as Split1, type Line } from "./splits";
@@ -127,7 +141,8 @@ function wantOf(c: Cell | null | undefined, clock?: Clock): Want | null {
     ...(c.bound && c.bound !== "~" ? { bound: c.bound } : {}),
   };
 }
-const hit = (v: number, w: Want) => (w.bound === "+" || w.bound === ">" ? v >= w.v - w.tol : w.bound === "<" ? v <= w.v + w.tol : Math.abs(v - w.v) <= w.tol);
+const hit = (v: number, w: Want) =>
+  w.bound === "+" || w.bound === ">" ? v >= w.v - w.tol : w.bound === "<" ? v <= w.v + w.tol : Math.abs(v - w.v) <= w.tol;
 
 /* ---------------- what the words say ---------------- */
 
@@ -172,7 +187,8 @@ function hintsOf(c: Copied, m: Material): Hints {
   if (
     said &&
     m.tables.some(
-      (t) => t.from.kind !== "doc-table" && t.cols.some((q) => q.num && statSaid(q.name.replace(/_/g, " ")) === said && about(c.measure, q.name) >= 0.4),
+      (t) =>
+        t.from.kind !== "doc-table" && t.cols.some((q) => q.num && statSaid(q.name.replace(/_/g, " ")) === said && about(c.measure, q.name) >= 0.4),
     )
   )
     said = null;
@@ -310,7 +326,9 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
       if (![...t.cols, ...extra].some((o) => o.name.toLowerCase() === q.name.toLowerCase())) extra.push(q);
     const mine = own && !extra.length && !times?.wide.includes(t),
       cuts = h.lines.length
-        ? splitCols(t, h.lines).filter((q, i, l) => ![...t.cols, ...extra, ...l.slice(0, i)].some((o) => o.name.toLowerCase() === q.name.toLowerCase()))
+        ? splitCols(t, h.lines).filter(
+            (q, i, l) => ![...t.cols, ...extra, ...l.slice(0, i)].some((o) => o.name.toLowerCase() === q.name.toLowerCase()),
+          )
         : [];
     out.push({
       t: extra.length || cuts.length ? { ...t, cols: [...t.cols, ...extra, ...cuts] } : t,
@@ -339,21 +357,31 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
   for (const t of laid.tables) if (t.n >= 4 && !whole.has(t.id)) more(t, 1, false, true);
   const stacks = stacked(usable);
   for (const t of usable)
-    if (!long || !laid.mixed.has(t.id)) more(t, (t.made && !t.turned ? 0.3 : t.from.kind === "doc-table" ? 0.3 : 1) * (laid.mixed.has(t.id) ? 0.03 : 1), true);
+    if (!long || !laid.mixed.has(t.id))
+      more(t, (t.made && !t.turned ? 0.3 : t.from.kind === "doc-table" ? 0.3 : 1) * (laid.mixed.has(t.id) ? 0.03 : 1), true);
   for (const t of stacks) more(t, 1, false);
   for (const t of times?.long ?? []) more(t, t.from.kind === "doc-table" ? 0.3 : 1, false);
   if (h.change) for (const t of [...usable, ...stacks]) for (const q of changes(t)) more(q, 1, false);
   for (const { t, w } of shapes(m, c, h)) out.push({ t, own: false, w, strict: true });
   return out.map(({ t, own, bare, w, strict }): Frame => {
-    const sorters = t.n > 60_000 ? [] : t.cols.map((q) => (q.type === "date" && q.grain === "time" ? null : sorter(t, q))).filter((q): q is Sorter => !!q);
+    const sorters =
+      t.n > 60_000 ? [] : t.cols.map((q) => (q.type === "date" && q.grain === "time" ? null : sorter(t, q))).filter((q): q is Sorter => !!q);
     const nums = t.cols
-      .filter((q) => q.num && (q.type === "number" || q.type === "group" || (q.type === "order" && !q.levels)) && !(t.turned && q.name !== t.turned.value))
+      .filter(
+        (q) => q.num && (q.type === "number" || q.type === "group" || (q.type === "order" && !q.levels)) && !(t.turned && q.name !== t.turned.value),
+      )
       .map((q): Num => {
-        const turned = CHANGE.test(c.measure) && h.change ? (q.made && /\bchange\b|\bminus\b/.test(q.name) ? 0.3 : CHANGE.test(q.name) ? 0 : -0.15) : 0,
+        const turned =
+            CHANGE.test(c.measure) && h.change ? (q.made && /\bchange\b|\bminus\b/.test(q.name) ? 0.3 : CHANGE.test(q.name) ? 0 : -0.15) : 0,
           words = Math.max(about(h.measure, q.name), about(c.rowIs, q.name) * 0.5) + turned,
           u = inUnit(q.unit ?? (h.clock && timeIn(q.name)), h.unit),
           unit = u === null ? 0 : u === 0 ? (h.share ? -0.2 : -0.7) : 0.35;
-        return { c: q, w: 10 ** (2 * Math.max(-0.7, Math.min(1.35, words + unit))) * (counted(q) ? 0.02 : q.type === "order" ? 0.2 : 1), words, unit: u };
+        return {
+          c: q,
+          w: 10 ** (2 * Math.max(-0.7, Math.min(1.35, words + unit))) * (counted(q) ? 0.02 : q.type === "order" ? 0.2 : 1),
+          words,
+          unit: u,
+        };
       });
     const yes = h.share ? sorters.filter((s) => s.levels.length <= 12 && s.col.type !== "other" && !s.col.odds).flatMap((z) => yesOf(z, h)) : [],
       pairs: Pair[] = [],
@@ -394,7 +422,8 @@ function bandSaid(words: string, levels: string[], at: number[]): number {
         mine = at.map((k) => nums[k]!).sort((a, b) => a - b);
       return (
         n.length > 1 &&
-        (n.join() === mine.join() || (n.length === 2 && mine.length > 2 && n[0] === mine[0] && n[1] === mine.at(-1) && /\d\s*(?:to|-|\u2013)\s*\d/.test(q)))
+        (n.join() === mine.join() ||
+          (n.length === 2 && mine.length > 2 && n[0] === mine[0] && n[1] === mine.at(-1) && /\d\s*(?:to|-|\u2013)\s*\d/.test(q)))
       );
     })
       ? 1
@@ -416,7 +445,9 @@ function bandSaid(words: string, levels: string[], at: number[]): number {
         if (said.size === at.length && at.every((k) => said.has(k))) return 1;
         if (said.size > 1) return 0;
         const all = (l: string) => l.split(/[^a-z']+/).filter((w) => w.length > 3),
-          both = all(low[at[0]!]!).filter((w) => at.every((k) => all(low[k]!).includes(w)) && low.every((l, k) => at.includes(k) || !all(l).includes(w)));
+          both = all(low[at[0]!]!).filter(
+            (w) => at.every((k) => all(low[k]!).includes(w)) && low.every((l, k) => at.includes(k) || !all(l).includes(w)),
+          );
         return both.some((w) => new RegExp(`(?<![a-z])${w}(?:s|d|ed)?(?![a-z])`).test(q)) ? 0.7 : 0;
       }),
   );
@@ -715,7 +746,9 @@ function axesOf(f: Frame, names: string[], what: string, unit: string | undefine
     }
   }
   // Each name a column of its own, the rest of the heading the same.
-  const yesNo = h.share ? f.sorters.filter((s) => s.levels.length === 2 && !s.col.cut && s.levels.some((l) => /^yes$/i.test(l))).map((s) => s.col) : [],
+  const yesNo = h.share
+      ? f.sorters.filter((s) => s.levels.length === 2 && !s.col.cut && s.levels.some((l) => /^yes$/i.test(l))).map((s) => s.col)
+      : [],
     cols = [...f.nums.map((x) => x.c), ...yesNo].filter((q, i, a) => a.indexOf(q) === i),
     kinds = new Map<string, { at: (Col | null)[]; s: number[] }>(),
     heads = new Map(cols.map((q) => [q, unnumbered(q.name)])),
@@ -730,7 +763,9 @@ function axesOf(f: Frame, names: string[], what: string, unit: string | undefine
       const N = wordsOf(names[i]!),
         rest = [
           ...new Set(
-            wordsOf(heads.get(q)!).words.filter((w) => !N.words.some((z) => z === w || (z.length > 3 && w.length > 2 && (w.startsWith(z) || z.startsWith(w))))),
+            wordsOf(heads.get(q)!).words.filter(
+              (w) => !N.words.some((z) => z === w || (z.length > 3 && w.length > 2 && (w.startsWith(z) || z.startsWith(w)))),
+            ),
           ),
         ]
           .sort()
@@ -1021,7 +1056,8 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
   const addsUp = (side: "rows" | "across") => added[side],
     partsWeight = (side: "rows" | "across") => (shares || !h.share ? 0 : stat("share") * (added[side] ? 1.5 : 0.1));
   /** The column a side's names are bands or answers of, where they are its own names and none of them is left to the numbers. */
-  const partOf = (a: Axis): Col | null => (a.kind === "ranges" ? a.col! : a.kind === "levels" && !a.free && a.named >= 0.5 && !a.g!.col.odds ? a.g!.col : null);
+  const partOf = (a: Axis): Col | null =>
+    a.kind === "ranges" ? a.col! : a.kind === "levels" && !a.free && a.named >= 0.5 && !a.g!.col.odds ? a.g!.col : null;
   /** Where the names cut a column up and every group adds up to 100%, an average or a total would hardly come to that, least of all by stretches of a number. */
   const dull = (p: Plan): number => {
     if (shares || !h.share) return 1;
@@ -1086,7 +1122,9 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
     p: Plan,
     cut: Cut,
     way: Way,
-    x: { stat: Stat; y: string[]; worth: number; cost: number; hit: number; readings: number; n: number; words: number } & Partial<Behind> & { parts?: number },
+    x: { stat: Stat; y: string[]; worth: number; cost: number; hit: number; readings: number; n: number; words: number } & Partial<Behind> & {
+        parts?: number;
+      },
     ft: Fit,
   ) => {
     const f = p.f,
@@ -1170,7 +1208,9 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
     if (a.lo < 0 || b.lo < 0) return false;
     if (shares) return W.every((r) => (!r[0] || r[0].v <= a.N * a.hi) && (!r[1] || r[1].v <= b.N * b.hi));
     const k = h.rate || (h.share ? 100 : 1);
-    return W.every((r) => r.every((w) => !w || w.bound || ((w.v + w.tol) / k >= a.lo / (b.hi || 1) && (b.lo <= 0 || (w.v - w.tol) / k <= a.hi / b.lo))));
+    return W.every((r) =>
+      r.every((w) => !w || w.bound || ((w.v + w.tol) / k >= a.lo / (b.hi || 1) && (b.lo <= 0 || (w.v - w.tol) / k <= a.hi / b.lo))),
+    );
   };
 
   /** One way of splitting a table and one column that says which rows to use, over everything it could be measuring. */
@@ -1408,7 +1448,9 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
               () => {
                 const o = order(s.cols[0]!, n[0]!, way);
                 return weave(
-                  stats.map((z) => (z === "mean" ? take(T[0]!.s, way).map((v, j) => v / n[0]![j]!) : z === "total" ? take(T[0]!.s, way) : place(o, z))),
+                  stats.map((z) =>
+                    z === "mean" ? take(T[0]!.s, way).map((v, j) => v / n[0]![j]!) : z === "total" ? take(T[0]!.s, way) : place(o, z),
+                  ),
                 );
               },
             ]);
@@ -1711,7 +1753,8 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
               words,
               cost: c0 + c1,
               scales: [[h.rate || (h.share ? 100 : 1), 0]],
-              value: (l, q, k, w) => worth("rate", w.v, n[l * Mc + q]!, ba, k, w, Math.hypot(ba.sd / Math.max(1e-9, ba.rms), bb.sd / Math.max(1e-9, bb.rms))),
+              value: (l, q, k, w) =>
+                worth("rate", w.v, n[l * Mc + q]!, ba, k, w, Math.hypot(ba.sd / Math.max(1e-9, ba.rms), bb.sd / Math.max(1e-9, bb.rms))),
             });
         }
       }
@@ -1809,7 +1852,9 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
           sumW = sum(f.nums),
           ways = f.cuts
             .filter(
-              (q) => !q.all && !(q.col && (q.col === (c.g?.col ?? c.col) || q.col.name === spans || (q.col.spans?.on && q.col.spans.on === c.g?.col.name))),
+              (q) =>
+                !q.all &&
+                !(q.col && (q.col === (c.g?.col ?? c.col) || q.col.name === spans || (q.col.spans?.on && q.col.spans.on === c.g?.col.name))),
             )
             .flatMap((cut) => cut.ways.map((way) => ({ cut, way }))),
           T = likeness(
@@ -1878,7 +1923,9 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
             if (at.some((k) => k < 0) || new Set(at).size < R) continue;
             let gain = 0,
               readings = 0,
-              cost = -log((f.w * c.w * m.w * stat(z)) / (F.reduce((a, q) => a + q.w * sum(q.nums), 0) || 1) / Math.max(1, sumW ? c.w : 1)) + (C > 1 ? 0.5 : 0);
+              cost =
+                -log((f.w * c.w * m.w * stat(z)) / (F.reduce((a, q) => a + q.w * sum(q.nums), 0) || 1) / Math.max(1, sumW ? c.w : 1)) +
+                (C > 1 ? 0.5 : 0);
             const seen = new Set<string>();
             W.forEach((row, i) => {
               const g = got[at[i]!]!;
@@ -2063,7 +2110,18 @@ export function apart(b: Behind, c: Copied, m: Material): Apart | null {
           },
           s = x.reduce((p, q) => p + q, 0);
         v =
-          k * (!n ? NaN : stat === "mean" ? s / n : stat === "total" ? s : stat === "highest" ? x[n - 1]! : stat === "lowest" ? x[0]! : at(PLACE[stat] ?? 0.5));
+          k *
+          (!n
+            ? NaN
+            : stat === "mean"
+              ? s / n
+              : stat === "total"
+                ? s
+                : stat === "highest"
+                  ? x[n - 1]!
+                  : stat === "lowest"
+                    ? x[0]!
+                    : at(PLACE[stat] ?? 0.5));
       }
       cells.push({ i, j, rows: used, y, stat, v });
     }

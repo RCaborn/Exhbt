@@ -1,6 +1,7 @@
 import { test } from "@playwright/test";
 import { behind } from "../lib/graphs/behind";
 import { layout } from "../components/graphs/draw";
+import { fill } from "../components/graphs/draw/text";
 import { graphOf, planOf } from "../lib/graphs/graph5";
 import { type Paper } from "../lib/graphs/paper";
 import { type Copied, type Drawn } from "../lib/graphs/plan";
@@ -77,6 +78,7 @@ test("the whole run is drawn where two of its points were copied, and nothing is
       d = graphOf(paper.m, paper, a, undefined, seen),
       b = p ? behind(p, paper.m) : null,
       q = p ? runOf(p, b, paper.m, paper) : { run: null, why: "no plan" };
+
     return { d, p, run: q.run, why: q.why, paper };
   }
   /** The run is drawn, with these steps and these numbers, and only the copied ones are marked. */
@@ -99,7 +101,9 @@ test("the whole run is drawn where two of its points were copied, and nothing is
       why = [s.why, ...s.d.misses.map((m) => m.what)].filter(Boolean).join("; ");
     is(
       `${name}: drawn as a run${want.over ? " over its readings" : ""}`,
-      !!s.run && s.d.show === "every" && (want.over ? r?.form === "cloud" && s.d.every!.data!.rows === want.over : r?.form === "time" && r.small === "run"),
+      !!s.run &&
+        s.d.show === "every" &&
+        (want.over ? r?.form === "cloud" && s.d.every!.data!.rows === want.over : r?.form === "time" && r.small === "run"),
       `${s.p?.kind ?? "no plan"}: ${why}`,
     );
     if (!s.run) return s;
@@ -354,7 +358,11 @@ test("the whole run is drawn where two of its points were copied, and nothing is
         rowsAre: "ponds",
         title: "Both ponds were warmer on 20 May than on 4 March",
       },
-      { steps: ["4 Mar", "11 Mar", "18 Mar", "25 Mar", "1 Apr", "8 Apr", "15 Apr", "22 Apr", "29 Apr", "6 May", "13 May", "20 May"], lines: [A, B], dp: 1 },
+      {
+        steps: ["4 Mar", "11 Mar", "18 Mar", "25 Mar", "1 Apr", "8 Apr", "15 Apr", "22 Apr", "29 Apr", "6 May", "13 May", "20 May"],
+        lines: [A, B],
+        dp: 1,
+      },
     );
   }
   {
@@ -412,7 +420,10 @@ test("the whole run is drawn where two of its points were copied, and nothing is
       ];
     await runs(
       "depths down, two of seven copied",
-      [await book("light.xlsx", [{ name: "Readings", rows, merged: ["A3:A4", "B3:C3"] }]), "At noon there were 312 lux at the top and 21 lux 60 cm down."],
+      [
+        await book("light.xlsx", [{ name: "Readings", rows, merged: ["A3:A4", "B3:C3"] }]),
+        "At noon there were 312 lux at the top and 21 lux 60 cm down.",
+      ],
       {
         kind: "dots",
         measure: "Light at noon, lux",
@@ -456,8 +467,10 @@ test("the whole run is drawn where two of its points were copied, and nothing is
       b = await drawn([file, "I counted the pairs sold in each shop."], g, look("Both shops sold more in August than in January")),
       c = await drawn([file, "I counted the pairs sold in each shop."], g, look("Sales peaked in August at both shops")),
       t = (s: Seen) =>
-        s.d.show === "every" ? `${s.d.every!.recipe.title} / ${s.d.every!.recipe.origin}` : `no run: ${s.d.misses.map((m) => m.what).join("; ")}`;
-    is("a title that was refused: code names the whole run", t(a) === "Pairs of shoes sold by month / code", t(a));
+        s.d.show === "every"
+          ? `${fill(s.d.every!.recipe.title, s.d.every!.recipe)} / ${s.d.every!.recipe.origin}`
+          : `no run: ${s.d.misses.map((m) => m.what).join("; ")}`;
+    is("a title that was refused: code names the whole run", t(a) === "High Street ended at 1,103 and Station at 420 / code", t(a));
     is("a title put right by the second look", t(b) === "Both shops sold more in August than in January / ai", t(b));
     is("a title put right for the two months, and false over the twelve", /^no run/.test(t(c)), t(c));
   }
@@ -557,7 +570,10 @@ test("the whole run is drawn where two of its points were copied, and nothing is
       v = P.map((_, k) => D.map((d) => Math.round((71 - (4 + 3 * (1 - k)) * Math.log2(1 + d / 5) + 0.4 * gauss(r)) * 10) / 10));
     await runs(
       "distances across",
-      [T("noise.csv", csv([["Barrier", ...D.map((d) => `${d} m`)], ...P.map((p, k) => [p, ...v[k]!])])), "I read the noise behind a hedge and behind a fence."],
+      [
+        T("noise.csv", csv([["Barrier", ...D.map((d) => `${d} m`)], ...P.map((p, k) => [p, ...v[k]!])])),
+        "I read the noise behind a hedge and behind a fence.",
+      ],
       {
         kind: "pairs",
         measure: "Noise, dB",
@@ -570,7 +586,10 @@ test("the whole run is drawn where two of its points were copied, and nothing is
     );
     await runs(
       "distances down",
-      [T("noise.csv", csv([["Distance (m)", ...P], ...D.map((d, j) => [d, v[0]![j]!, v[1]![j]!])])), "I read the noise behind a hedge and behind a fence."],
+      [
+        T("noise.csv", csv([["Distance (m)", ...P], ...D.map((d, j) => [d, v[0]![j]!, v[1]![j]!])])),
+        "I read the noise behind a hedge and behind a fence.",
+      ],
       {
         kind: "pairs",
         measure: "Noise, dB",
@@ -675,7 +694,15 @@ test("the whole run is drawn where two of its points were copied, and nothing is
   }
   {
     // "0 m" and "20 \u00b0C" are where a reading was taken, and never what it was.
-    const has = async (name: string, head: string, at: string[], rows: [string, number[]][], measure: string, unit: string | undefined, title: string) => {
+    const has = async (
+      name: string,
+      head: string,
+      at: string[],
+      rows: [string, number[]][],
+      measure: string,
+      unit: string | undefined,
+      title: string,
+    ) => {
       const k = [0, at.length - 1],
         g: Give = {
           kind: "pairs",
@@ -809,7 +836,13 @@ test("the whole run is drawn where two of its points were copied, and nothing is
       N,
       "dB",
     );
-    await has("metres in another table", noise, `The ends of it.\n\n${loud}\n| barrier | Height (m) |\n|---|---|\n| Hedge | 1.8 |\n| Fence | 1.6 |\n`, N, "dB");
+    await has(
+      "metres in another table",
+      noise,
+      `The ends of it.\n\n${loud}\n| barrier | Height (m) |\n|---|---|\n| Hedge | 1.8 |\n| Fence | 1.6 |\n`,
+      N,
+      "dB",
+    );
     await has(
       "heights in m the answer has in cm",
       "Post,0 m,10 m,20 m,40 m,80 m\nOak,71.3,62.4,58.9,51.1,44.6\nAsh,70.8,66.2,63.7,59.9,56.3\n",
@@ -995,7 +1028,11 @@ test("the whole run is drawn where two of its points were copied, and nothing is
     const r = rng(9),
       S = ["Bread", "Plants"],
       d0 = Date.UTC(2023, 1, 14) / 864e5,
-      list = Array.from({ length: 420 }, (_, i) => ({ d: d0 + Math.floor((i * 295) / 420), k: int(r, 0, 1), v: Math.round((6 + 12 * r()) * 100) / 100 })),
+      list = Array.from({ length: 420 }, (_, i) => ({
+        d: d0 + Math.floor((i * 295) / 420),
+        k: int(r, 0, 1),
+        v: Math.round((6 + 12 * r()) * 100) / 100,
+      })),
       iso = (d: number) => {
         const t = new Date(d * 864e5);
         return `${String(t.getUTCDate()).padStart(2, "0")}/${String(t.getUTCMonth() + 1).padStart(2, "0")}/${t.getUTCFullYear()}`;
@@ -1053,7 +1090,10 @@ test("the whole run is drawn where two of its points were copied, and nothing is
       list = per.flatMap((n, m) =>
         Array.from({ length: n }, () => ({ d: Date.UTC(2024, m, int(r, 1, 28)) / 864e5, w: ["trip", "cut", "burn"][int(r, 0, 2)]! })),
       ),
-      text = csv([["date", "what", "who saw it"], ...list.map((q) => [new Date(q.d * 864e5).toISOString().slice(0, 10), q.w, `staff ${int(r, 1, 30)}`])]);
+      text = csv([
+        ["date", "what", "who saw it"],
+        ...list.map((q) => [new Date(q.d * 864e5).toISOString().slice(0, 10), q.w, `staff ${int(r, 1, 30)}`]),
+      ]);
     void d0;
     await runs(
       "a log counted by month",
@@ -1379,7 +1419,15 @@ test("the whole run is drawn where two of its points were copied, and nothing is
       text = csv([["Shop", ...steps], ...own.map((k) => [k, ...lines[k]!])]),
       pick = (k: string) => at.map((a) => String(lines[k]![steps.indexOf(a)]!));
     for (const [title, holds] of titles) {
-      const g: Give = { kind: "pairs", measure, across: at, rows: own.map((k): [string, string[]] => [k, pick(k)]), rowIs: "shop", rowsAre: "shops", title },
+      const g: Give = {
+          kind: "pairs",
+          measure,
+          across: at,
+          rows: own.map((k): [string, string[]] => [k, pick(k)]),
+          rowIs: "shop",
+          rowsAre: "shops",
+          title,
+        },
         s = await drawn([T("sales.csv", text), told("I added up the sales.", g)], g);
       if (!s.run) {
         is(`${name}: a run to hold "${title}" against`, false, s.why);
@@ -1567,7 +1615,9 @@ test("the whole run is drawn where two of its points were copied, and nothing is
     const r = rng(47),
       G = ["Oat", "Rye"],
       W = Array.from({ length: 10 }, (_, i) => i + 1),
-      v = G.map((_, k) => W.map((w) => Array.from({ length: 9 }, () => Math.round((12 + 4 * k + (w < 8 ? 2.4 * w : 14) + 1.3 * gauss(r)) * 10) / 10))),
+      v = G.map((_, k) =>
+        W.map((w) => Array.from({ length: 9 }, () => Math.round((12 + 4 * k + (w < 8 ? 2.4 * w : 14) + 1.3 * gauss(r)) * 10) / 10)),
+      ),
       text = csv([["Week", "Bread", "Loaf height (mm)"], ...W.flatMap((w, j) => G.flatMap((g, k) => v[k]![j]!.map((x) => [w, g, x])))]);
     const g: Give = {
         kind: "pairs",
@@ -1653,16 +1703,24 @@ test("the whole run is drawn where two of its points were copied, and nothing is
       at = async (tested: string) => {
         const q = { ...g, tested },
           s = await drawn([T("sales.csv", text), told("I added up the sales of two shops, January against August. Two months were enough.", q)], q);
-        return { ok: isRun(s.d), said: s.d.every?.recipe.tested ?? "", log: s.d.misses.map((m) => m.what).join("; "), pair: s.d.plain?.recipe.tested ?? "" };
+        return {
+          ok: isRun(s.d),
+          said: s.d.every?.recipe.tested ?? "",
+          log: s.d.misses.map((m) => m.what).join("; "),
+          pair: s.d.plain?.recipe.tested ?? "",
+        };
       };
     const a = await at("Sales of two shops, January against August"),
       b = await at("Two months of sales, both shops");
-    is("the line under the whole run", a.ok && a.said === "Sales of two shops" && a.pair === "Sales of two shops, January against August", JSON.stringify(a));
-    is("a line that says two months goes, and the run stays", b.ok && !b.said && b.pair !== "" && /fewer steps than are drawn/.test(b.log), JSON.stringify(b));
-  }
-
-  if (process.env.OUT) {
-    const { writeFileSync } = await import("node:fs");
-    writeFileSync(process.env.OUT, JSON.stringify(kept));
+    is(
+      "the line under the whole run",
+      a.ok && a.said === "Sales of two shops" && a.pair === "Sales of two shops, January against August",
+      JSON.stringify(a),
+    );
+    is(
+      "a line that says two months goes, and the run stays",
+      b.ok && !b.said && b.pair !== "" && /fewer steps than are drawn/.test(b.log),
+      JSON.stringify(b),
+    );
   }
 });

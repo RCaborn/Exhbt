@@ -54,6 +54,7 @@ const HARDLY = rx(
   `\\b${LUCK} (?:can(?:no|['\u2019])t|cannot|could(?: not|n['\u2019]t)) (?:\\w+ )?(?:explain|account for)`,
   `(?:(?<!\\b(?:might|may) )\\b(?:not|nor|cannot)|n['\u2019]t)(?: (?:just|only|simply|merely|purely|all|be|been|being|have|happen|happened|come|down|up|due|to|by|from|a|an|the|matter|result|of|likely|look|looks|seem|like|put|explained|expected|think|believe|it|it['\u2019]s|is|was|mere|pure|sheer|simple|probably|arise|about|really|easily))* ${LUCK}`,
   "\\bno (?:fluke|coincidence|accident)\\b",
+  "(?<!\\b(?:not|hardly|barely|n['\u2019]t) )\\b(?:clear of|well (?:above|below)|exclud(?:es?|ed|ing)|(?:do(?:es)?|did)(?:n['\u2019]t| not) (?:include|cross|contain|span|reach|touch)) (?:zero|0(?![.\\d])|no (?:difference|effect|change))",
   `\\b(?:more|bigger|larger|better|greater|higher) than${FEW} ${LUCK}`,
   `\\b${RULE}(?: \\w+){0,2}?[ ]${LUCK}`,
   `\\b${LUCK} (?:is|was|can be|has been|seems?|looks?) (?:\\w+ ){0,2}?(?:unlikely|${RULE})`,
@@ -72,6 +73,17 @@ const P =
   CUT = /\b(?:cut-?off|threshold|alpha|set (?:at|to)|significance level|level of significance)\b/i,
   PASSED = /\bsignifican(?:t|tly|ce)\b/i,
   UNTRIED = /\b(?:if|whether|no|not|test(?:ed)? for|level|testing|marginally|borderline|nearly|almost)\b|n['\u2019]t\b/i;
+/** The write-up says that nobody tested for chance. */
+export const UNTESTED =
+  /\b(?:did(?:n['\u2019]t| not)|have(?:n['\u2019]t| not)|never)\s+(?:\w+\s+)?(?:run|ran|do|done|use|used|carry out|carried out|make|made)\s+(?:any |a |an )?(?:(?:statistical|significance|formal|proper)\s+)+tests?\b|\bno (?:(?:statistical|significance|formal|proper)\s+)+tests?\b(?!\s+(?:show|found|gave|was signif))|\bnot (?:been )?tested (?:for|against) (?:chance|significance)\b/i;
+/** The p-values of a sentence that settled nothing, as they were typed. */
+export function unsureP(s: string): string[] {
+  return CUT.test(s) && !/\bp(?:[ -]?values?)?\s*=/i.test(s)
+    ? []
+    : [...s.matchAll(P)]
+        .filter((m) => /^(?:=|was|is|of)$/i.test(m[1]!) && /^\d?\.\d+$/.test(m[2]!) && Number(m[2]) > 0.05 && Number(m[2]) <= 1)
+        .map((m) => m[2]!);
+}
 type Way = "could" | "hardly";
 /** What one clause says of chance, and where the words that say it stand. */
 function wayOf(s: string): { way: Way; at: number; end: number } | null {
@@ -134,7 +146,8 @@ function clauses(line: string): Clause[] {
 
 /* ---------------- whose gap it is ---------------- */
 
-const OWN = "(?:the|this|that|these|those|a|any|both|our|its|their|my|no|in|and|with|clear|significant) (?:(?!(?:and|but|or|so)\\b)[\\w'\u2019%-]+ ){0,4}?",
+const OWN =
+    "(?:the|this|that|these|those|a|any|both|our|its|their|my|no|in|and|with|clear|significant) (?:(?!(?:and|but|or|so)\\b)[\\w'\u2019%-]+ ){0,4}?",
   WHOSE = new RegExp(`\\b${OWN}${GAP}\\b(?:(?!\\b${OWN}${GAP}\\b).)*$`, "i"),
   gapIn = (s: string): string | undefined => WHOSE.exec(s)?.[0];
 const EMPTY = new RegExp(
@@ -144,7 +157,11 @@ const EMPTY = new RegExp(
 /** A gap by the name of what was measured, and the words, or the unit, that show it is what the graph measures. */
 const KIN: [RegExp, RegExp, RegExp][] = [
   [/^(?:height|tall)/, /\b(?:tall|short|high|low|grew|grow|height)/i, /^(?:mm|cm|m)$/],
-  [/^(?:length|distance|width|depth)/, /\b(?:long|short|further|farther|furthest|wide|narrow|deep|shallow|jump|threw|flew)/i, /^(?:mm|cm|m|km|miles?|yards?)$/],
+  [
+    /^(?:length|distance|width|depth)/,
+    /\b(?:long|short|further|farther|furthest|wide|narrow|deep|shallow|jump|threw|flew)/i,
+    /^(?:mm|cm|m|km|miles?|yards?)$/,
+  ],
   [
     /^(?:time|speed|pace|duration)/,
     /\b(?:fast|slow|quick|sooner|longer|shorter|earl|late[rs]?\b|minutes?\b|seconds?\b|hours?\b|days?\b)/i,
@@ -166,9 +183,10 @@ const tokens = (s: string): string[] =>
       ?.map((w) => w.replace(/[.,]+$/, "")) ?? [],
   stem = (w: string) => (/\d/.test(w) ? w : w.slice(0, Math.max(4, w.length - 3)));
 const has = (text: string, w: string): boolean =>
-  new RegExp(/\d/.test(w) ? `(?<![\\d.,])${w.replace(/\./g, "\\.")}(?![\\d]|[.,]\\d)` : `(?<![a-z])${stem(w)}${w.length < 4 ? "(?![a-z])" : ""}`, "i").test(
-    text,
-  );
+  new RegExp(
+    /\d/.test(w) ? `(?<![\\d.,])${w.replace(/\./g, "\\.")}(?![\\d]|[.,]\\d)` : `(?<![a-z])${stem(w)}${w.length < 4 ? "(?![a-z])" : ""}`,
+    "i",
+  ).test(text);
 /** Which rows a text speaks of: by the whole name, or by a word no other row has. */
 export function rowsNamed(text: string, names: string[]): Set<number> {
   let t = text;

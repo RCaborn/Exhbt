@@ -73,7 +73,8 @@ export function misplaced(m: Settled, s: string, at: At, facts: F[], saids: Said
       return `{${own[0]![0].id}} is the number for ${own[0]![1]}, and the words say ${say[0]}`;
   }
   // "In the first five minutes", "over the last ten years": the two readings behind the number have to stand at that end, that far apart.
-  const stint = /\b(first|last|final|opening)\s+(\d+|[a-z]+)\s+(?:seconds?|minutes?|mins?|hours?|days?|weeks?|months?|terms?|years?|laps?|visits?)\b/i.exec(s),
+  const stint =
+      /\b(first|last|final|opening)\s+(\d+|[a-z]+)\s+(?:seconds?|minutes?|mins?|hours?|days?|weeks?|months?|terms?|years?|laps?|visits?)\b/i.exec(s),
     long = stint
       ? ({
           one: 1,
@@ -114,7 +115,9 @@ export function misplaced(m: Settled, s: string, at: At, facts: F[], saids: Said
       }
   // "The library was over the limit": one named row, held against the level the write-up sets.
   const side =
-      /\b(over|above|past|exceed\w*|broke|topped|higher than|more than)\b|\b(under|below|within|inside|short of|less than|lower than|met|meets)\b/i.exec(s),
+      /\b(over|above|past|exceed\w*|broke|topped|higher than|more than)\b|\b(under|below|within|inside|short of|less than|lower than|met|meets)\b/i.exec(
+        s,
+      ),
     aimed = /\b(?:limit|threshold|target|standard|goal|pass mark|cap|ceiling|benchmark)\b/i.exec(s);
   if (at && side && aimed && !/\b(?:not|never|nearly|almost|only|every\w*|all|none|but|except|while|and|from|to)\b|n['\u2019]t\b/i.test(s)) {
     const t = tableOf(m, at.v.table)!,
@@ -141,7 +144,11 @@ export function misplaced(m: Settled, s: string, at: At, facts: F[], saids: Said
     return `"${step[0]}" needs the number for one more, and this isn't it`;
   // The largest of all of them, given to one group that doesn't hold it. "Hotter than" or "below" may still use it.
   for (const f of facts)
-    if ((f.kind === "max" || f.kind === "min") && !f.conds.length && !/\b(?:than|below|under|above|over|against|within|short of|all|overall)\b/i.test(s)) {
+    if (
+      (f.kind === "max" || f.kind === "min") &&
+      !f.conds.length &&
+      !/\b(?:than|below|under|above|over|against|within|short of|all|overall)\b/i.test(s)
+    ) {
       const t = tableOf(m, f.table)!,
         y = colOf(t, f.cols[0]);
       if (!y?.num) continue;
@@ -287,7 +294,9 @@ export function afterThat(m: Settled, s: string, at: At, facts: F[]): string | n
       count = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && has(x!, i) && (back ? x!.num![i]! < d : x!.num![i]! > d)).length,
       edge = [...(n!.where ?? "").matchAll(/\d{4}-\d\d-\d\d/g)].map((q) => Date.parse(q[0]) / 864e5);
     // The bunch may open with the thing itself; the picture then says the count takes it in.
-    return n!.value === count || (n!.value === count + 1 && edge.includes(d)) || (edge.some((e) => e >= d) && !back && edge.length === 2 && n!.value <= count)
+    return n!.value === count ||
+      (n!.value === count + 1 && edge.includes(d)) ||
+      (edge.some((e) => e >= d) && !back && edge.length === 2 && n!.value <= count)
       ? null
       : `{${n!.id}} isn't the number ${back ? "before" : "after"} that: it is ${count}`;
   }

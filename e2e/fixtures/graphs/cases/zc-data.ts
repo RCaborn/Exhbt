@@ -91,7 +91,9 @@ export function hours(): [string, Cell[][], string] {
     rows: Cell[][] = [["call_id", "logged at", "kind"]],
     day = [5, 5, 5, 6, 10, 14, 8],
     H = (d: number) =>
-      Array.from({ length: 24 }, (_, h) => (h < 6 ? (d === 5 || d === 6 ? 3 : 0.6) : h < 12 ? 2 : h < 17 ? 2.4 : h < 21 ? 4 : d === 4 || d === 5 ? 12 : 3));
+      Array.from({ length: 24 }, (_, h) =>
+        h < 6 ? (d === 5 || d === 6 ? 3 : 0.6) : h < 12 ? 2 : h < 17 ? 2.4 : h < 21 ? 4 : d === 4 || d === 5 ? 12 : 3,
+      );
   const start = Date.UTC(2025, 0, 6);
   for (let i = 0; i < 640; i++) {
     const d = pick(r, day),
@@ -120,7 +122,11 @@ export function gym(): [string, Cell[][], string] {
       h = 7 + pick(r, [3, 2, 1, 1, 1, 2, 1, 1, 1, 2, 8, 10, 6, 3]);
     rows.push([D[d]!, h, ["rower", "bike", "rack"][pick(r, [1, 2, 3])]!]);
   }
-  return ["gym_taps.csv", rows, "# When the gym is full\n\nI logged 260 visits to three machines. Monday at 5 in the evening was the worst time to go."];
+  return [
+    "gym_taps.csv",
+    rows,
+    "# When the gym is full\n\nI logged 260 visits to three machines. Monday at 5 in the evening was the worst time to go.",
+  ];
 }
 /** Links between measures, each against each, with the upper half left empty as SPSS prints it. */
 export function links(): [string, Cell[][], string] {

@@ -1,4 +1,5 @@
 import {
+  wordsFor,
   cap,
   colOf,
   finish,
@@ -229,7 +230,7 @@ export const roc: Kind = {
           table: t.id,
           parts: { fpr: r.fpr.name, tpr: r.tpr.name, ...(r.by ? { name: r.by.name } : {}), ...(r.cut ? { cut: r.cut.name } : {}) },
           set: { kind: "roc" },
-          says: `the share caught against the share wrongly flagged at every cut-off${r.by ? `, a curve for each ${low(plainName(r.by.name))}` : ""}`,
+          says: `the share caught against the share wrongly flagged at every cut-off${r.by ? `, a curve for each ${low(wordsFor(r.by))}` : ""}`,
         },
       ];
     // People: the area under the curve the write-up gives picks out the reading and the answer it is about.
@@ -241,14 +242,16 @@ export const roc: Kind = {
           c = curvesOf(g)[0];
         if (!c || c.pos < 5 || c.neg < 5) continue;
         const best = Math.max(c.auc, 1 - c.auc),
-          said = says.some((w) => (w.dp >= 2 && w.v > 0.5 && w.v < 1 && agrees(best, w)) || (w.unit === "%" && CURVED.test(w.s) && agrees(best * 100, w)));
+          said = says.some(
+            (w) => (w.dp >= 2 && w.v > 0.5 && w.v < 1 && agrees(best, w)) || (w.unit === "%" && CURVED.test(w.s) && agrees(best * 100, w)),
+          );
         if (said)
           out.push({
             form: "curve",
             table: t.id,
             parts: { value: v.name, hit: y.col.name },
             set: { kind: "roc", yes: y.yes, ...(c.auc < 0.5 ? { low: true } : {}) },
-            says: `how well ${low(plainName(v.name))} tells ${low(plainName(y.col.name))} apart, a step for each ${t.rowName === "row" ? "record" : t.rowName}`,
+            says: `how well ${low(wordsFor(v))} tells ${low(wordsFor(y.col))} apart, a step for each ${t.rowName === "row" ? "record" : t.rowName}`,
           });
       }
     return out.slice(0, 1);
@@ -301,7 +304,7 @@ export const roc: Kind = {
             : []),
         ],
       };
-      names = { row: "cut-off", rows: "cut-offs", name: r.by ? cap(plainName(r.by.name)) : "Model", ...(r.cut ? { cut: cap(plainName(r.cut.name)) } : {}) };
+      names = { row: "cut-off", rows: "cut-offs", name: r.by ? cap(wordsFor(r.by)) : "Model", ...(r.cut ? { cut: cap(wordsFor(r.cut)) } : {}) };
     } else {
       const v = colOf(t, o.parts.value),
         y = colOf(t, o.parts.hit);
@@ -315,8 +318,9 @@ export const roc: Kind = {
             : t.rowName === "row"
               ? ["record", "records"]
               : [t.rowName, `${t.rowName}s`];
-      if (gone) notes.push(`${gone} ${gone === 1 ? `${word[0]} has` : `${word[1]} have`} something missing and ${gone === 1 ? "isn't" : "aren't"} counted`);
-      names = { value: cap(plainName(v.name)), hit: cap(plainName(y.name)), row: word[0]!, rows: word[1]! };
+      if (gone)
+        notes.push(`${gone} ${gone === 1 ? `${word[0]} has` : `${word[1]} have`} something missing and ${gone === 1 ? "isn't" : "aren't"} counted`);
+      names = { value: cap(wordsFor(v)), hit: cap(wordsFor(y)), row: word[0]!, rows: word[1]! };
     }
     // A cut-off counts where what it catches or clears is what the write-up says of it.
     const dpv = data.cols.find((c) => c.name === (S.rates ? "cut" : "value")),
@@ -339,7 +343,8 @@ export const roc: Kind = {
             (s) =>
               Math.abs(s.k - w.k) <= 1 &&
               s !== w &&
-              ((s.unit === "%" && (agrees(q.t * 100, s) || agrees((1 - q.f) * 100, s))) || (!s.unit && s.dp >= 2 && (agrees(q.t, s) || agrees(1 - q.f, s)))),
+              ((s.unit === "%" && (agrees(q.t * 100, s) || agrees((1 - q.f) * 100, s))) ||
+                (!s.unit && s.dp >= 2 && (agrees(q.t, s) || agrees(1 - q.f, s)))),
           )
         )
           cuts.push({ v: w.v, at });
@@ -454,7 +459,8 @@ export const roc: Kind = {
       open = 6 / Math.hypot(right - left, H);
     let from = 0;
     for (const t of [...gaps, 1 + open]) {
-      if (t - open > from) s.line("guides", `M${r1(x(from))} ${r1(y(from))}L${r1(x(Math.min(1, t - open)))} ${r1(y(Math.min(1, t - open)))}`, "gx-guide");
+      if (t - open > from)
+        s.line("guides", `M${r1(x(from))} ${r1(y(from))}L${r1(x(Math.min(1, t - open)))} ${r1(y(Math.min(1, t - open)))}`, "gx-guide");
       from = Math.max(from, t + open);
     }
     for (let k = 0; k <= 40; k++) s.room.dot(x(k / 40), y(k / 40), 2);
@@ -519,7 +525,11 @@ export const roc: Kind = {
     if (C.length > 1)
       return {
         heads: [g.name("name"), "Area under the curve", ...[0.1, 0.2].map((v) => `Caught with ${pct(v)} wrongly flagged`)],
-        rows: C.map((q) => [q.name, number(q.auc, 3), ...[0.1, 0.2].map((v) => pct(Math.max(...q.at.filter((p) => p.f <= v + 1e-9).map((p) => p.t))))]),
+        rows: C.map((q) => [
+          q.name,
+          number(q.auc, 3),
+          ...[0.1, 0.2].map((v) => pct(Math.max(...q.at.filter((p) => p.f <= v + 1e-9).map((p) => p.t)))),
+        ]),
       };
     const row = (q: { v: number; dp: number; t: number; f: number }) => [
         say(q.v, q.dp, unitV(g)),
@@ -757,12 +767,16 @@ function names(s: Scene, w: Wires, C: readonly Curve[], c: Curve, x: (v: number)
         on = over ? undefined : near.map((f) => box(x(f) - z.w / 2, y(heightAt(q, f)) - z.h / 2)).find((b) => free(s, w, b, plot, q)),
         spot = over ?? on;
       if (on)
-        s.add("finding", `<rect class="gx-under gx-fill" x="${r1(on.x - 4)}" y="${r1(on.y - 1)}" width="${r1(on.w + 8)}" height="${r1(on.h + 2)}" rx="3"/>`);
+        s.add(
+          "finding",
+          `<rect class="gx-under gx-fill" x="${r1(on.x - 4)}" y="${r1(on.y - 1)}" width="${r1(on.w + 8)}" height="${r1(on.h + 2)}" rx="3"/>`,
+        );
       if (spot) {
         w.put.push(spot);
         s.write("finding", text, spot.x, spot.y, "start");
         done = true;
-      } else if ([0.55, 0.5, 0.6, 0.45, 0.65, 0.4, 0.7, 0.35].some((f) => mark(s, w, [text], [x(f), y(heightAt(q, f))], plot, "finding", 3))) done = true;
+      } else if ([0.55, 0.5, 0.6, 0.45, 0.65, 0.4, 0.7, 0.35].some((f) => mark(s, w, [text], [x(f), y(heightAt(q, f))], plot, "finding", 3)))
+        done = true;
     }
     if (!done) under(s, `Also drawn: ${q.name}, ${number(q.auc, 2)}`);
   }

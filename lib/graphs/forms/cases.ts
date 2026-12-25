@@ -86,7 +86,8 @@ function runs(g: Graph, l: number): Run[] {
       if (y[i] === 1) r.bad++;
     }
   return [...by.values()].sort(
-    (a, b) => b.bad - a.bad || a.at.findIndex((i) => i !== undefined && y[i] === 1) - b.at.findIndex((i) => i !== undefined && y[i] === 1) || a.set - b.set,
+    (a, b) =>
+      b.bad - a.bad || a.at.findIndex((i) => i !== undefined && y[i] === 1) - b.at.findIndex((i) => i !== undefined && y[i] === 1) || a.set - b.set,
   );
 }
 const named = (g: Graph) => g.col("name")?.levels ?? [],
@@ -205,7 +206,9 @@ function judged(t: Table): { a: string; b: string; truth?: string; was: (number 
       );
       if (truth) {
         const at = (c: typeof a) =>
-          [...c.lv!].map((l, k) => (l < 0 || truth.lv![k]! < 0 ? null : c.levels![l]!.toLowerCase() === truth.levels![truth.lv![k]!]!.toLowerCase() ? 1 : 0));
+          [...c.lv!].map((l, k) =>
+            l < 0 || truth.lv![k]! < 0 ? null : c.levels![l]!.toLowerCase() === truth.levels![truth.lv![k]!]!.toLowerCase() ? 1 : 0,
+          );
         out.push({ a: a.name, b: b.name, truth: truth.name, was: at(a), now: at(b), yes: "right" });
         continue;
       }
@@ -403,7 +406,8 @@ function finished(q: Parts, told: Told, text: string): Made {
 }
 
 /** "20" in a column of degrees is "20 °C". */
-const called = (c: NonNullable<ReturnType<typeof colOf>>): string[] => c.levels!.map((l) => (c.unit && /^[-\d.,]+$/.test(l) ? withUnit(l, c.unit) : l));
+const called = (c: NonNullable<ReturnType<typeof colOf>>): string[] =>
+  c.levels!.map((l) => (c.unit && /^[-\d.,]+$/.test(l) ? withUnit(l, c.unit) : l));
 function offers(t: Table): Offer[] {
   if (t.n < 20 || t.n > MOST || t.made) return [];
   const row = whatRow(t),
@@ -422,7 +426,13 @@ function offers(t: Table): Offer[] {
   }
   // Under two hundred there is a picture of this already.
   if (t.n > NONE) {
-    const Y = S.filter((c) => yesOf(c.levels!).length > 0 && c.name !== two?.a && c.name !== two?.b)[0];
+    const Y = S.filter(
+      (c) =>
+        yesOf(c.levels!).length > 0 &&
+        c.name !== two?.a &&
+        c.name !== two?.b &&
+        /* Where the wrong answers were left out, every one that stays is right. */ new Set(kept(t).map((i) => c.lv![i]!)).size > 1,
+    )[0];
     if (Y) {
       const y = yesOf(Y.levels!),
         far = (c: (typeof S)[number]) => {
@@ -432,7 +442,9 @@ function offers(t: Table): Offer[] {
           });
           return Math.max(...s) - Math.min(...s);
         },
-        G = S.filter((c) => c !== Y && c.levels!.every((_, l) => kept(t).filter((i) => c.lv![i] === l).length >= 8)).sort((a, b) => far(b) - far(a))[0];
+        G = S.filter((c) => c !== Y && c.levels!.every((_, l) => kept(t).filter((i) => c.lv![i] === l).length >= 8)).sort(
+          (a, b) => far(b) - far(a),
+        )[0];
       if (G)
         out.push({
           form: "cases",
@@ -618,7 +630,9 @@ function drawTwice(s: Scene, g: Graph): void {
       if (from + 2 * half > x1) s.write("finding", won, x1, foot + s.size(lines).h + 2, "end", { halo: true });
       if (!room || from + 2 * half > x1) tail += line + 2;
     }
-    all.forEach((i, k) => marks.push({ x: P[k]![0], y: P[k]![1], k: i, shade: k >= n3 ? "quiet" : k >= n1 && k < n2 ? "soft" : f ? "strong" : "soft" }));
+    all.forEach((i, k) =>
+      marks.push({ x: P[k]![0], y: P[k]![1], k: i, shade: k >= n3 ? "quiet" : k >= n1 && k < n2 ? "soft" : f ? "strong" : "soft" }),
+    );
     y = top + H + tail;
   });
   s.h = y - (on(T.at(-1)!) ? 6 : 14);
@@ -656,9 +670,13 @@ function drawRuns(s: Scene, g: Graph): void {
       f = hot.includes(name) || !hot.length,
       head = [{ text: `${k} of ${Q.length}`, size: big, weight: "f" as const }],
       w = s.size(head).w,
-      rest = fitRows(s, l && g.brief ? low(short1(name)) : `${lotsAre} ${yesWord(g)}, ${low(g.brief ? short1(name) : name)}`, x1 - x0 - w - 10, "r", 2).map(
-        (text) => ({ text }),
-      ),
+      rest = fitRows(
+        s,
+        l && g.brief ? low(short1(name)) : `${lotsAre} ${yesWord(g)}, ${low(g.brief ? short1(name) : name)}`,
+        x1 - x0 - w - 10,
+        "r",
+        2,
+      ).map((text) => ({ text })),
       h = Math.max(big * LEAD, s.size(rest).h);
     s.write(f ? "finding" : "groups", head, x0, y + (h - big * LEAD) / 2, "start");
     beside(s, "groups", rest, x0 + w + 9, y + h / 2 + 1);
@@ -789,7 +807,13 @@ export const cases: Form = {
           { key: `won:${q.name}`, value: q.won.length, dp: 0, says: `newly gained won ${q.name}` },
           { key: `lost:${q.name}`, value: q.lost.length, dp: 0, says: `no longer lost ${q.name}` },
           { key: `net:${q.name}`, value: Math.abs(now - was), dp: 0, says: `more fewer difference ${q.name}` },
-          { key: `gap:${q.name}`, value: Math.abs(Math.round(pct(now - was, q.n) * 10) / 10), dp: 1, unit: "%", says: `points difference rise fall ${q.name}` },
+          {
+            key: `gap:${q.name}`,
+            value: Math.abs(Math.round(pct(now - was, q.n) * 10) / 10),
+            dp: 1,
+            unit: "%",
+            says: `points difference rise fall ${q.name}`,
+          },
           { key: `n:${q.name}`, value: q.n, dp: 0, says: `${row} in ${q.name}` },
         ];
       });
@@ -933,10 +957,12 @@ export const cases: Form = {
       row = g.r.names.row ?? "case";
     if (as(g) === "bundles")
       return brief
-        ? `Each column is one ${set(g, "one", "lot")}.`
+        ? `Each column is one ${set(g, "one", "lot")}. Large dots ${set(g, "bad", "failed").replace(/^fail$/, "failed")}.`
         : `Each column is one ${set(g, "one", "lot")}${g.r.names.part && g.r.names.part !== "Part" ? ` and each dot a ${low(g.r.names.part)}` : ""}; the large dots ${set(g, "bad", "failed").replace(/^fail$/, "failed")}.`;
     if (as(g) === "twice") return brief ? `One dot is one ${row}.` : `${many(g, n)}, one dot each, in the same place for both.`;
-    return brief ? `One dot is one ${row}.` : `${many(g, n)}, one dot each. Every strip is as long, so its counted part is the share.`;
+    return brief
+      ? `One dot is one ${row}.`
+      : `${many(g, n)}, one dot each. All the rows are drawn the same length, so a longer one is a larger share.`;
   },
   speak(g) {
     if (as(g) === "bundles")
@@ -984,7 +1010,14 @@ export const cases: Form = {
         rows: twos(g).map((q) => {
           const a = q.lost.length + q.both.length,
             b = q.both.length + q.won.length;
-          return [q.name, `${a} (${say(pct(a, q.n), 0, "%")})`, `${b} (${say(pct(b, q.n), 0, "%")})`, `${q.won.length}`, `${q.lost.length}`, `${q.n}`];
+          return [
+            q.name,
+            `${a} (${say(pct(a, q.n), 0, "%")})`,
+            `${b} (${say(pct(b, q.n), 0, "%")})`,
+            `${q.won.length}`,
+            `${q.lost.length}`,
+            `${q.n}`,
+          ];
         }),
       };
     return {

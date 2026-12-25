@@ -3,7 +3,9 @@ import { SPOKEN } from "./text";
  * A count said once in view isn't said again. Over a graph stands "64 students, one dot each.", so the line about the test under it, "64 students, 32 per group; the gap could be chance",
  * says only the rest: "32 per group; the gap could be chance." Where that line can't lose its count, the one over the graph says what a dot is: "One dot per student.", or "Each dot is an average."
  */
-const ONES = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" "),
+const ONES = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(
+    " ",
+  ),
   TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
 /** Any count from two up, in figures or in words: "64", "1,204", "sixteen", "forty-two". */
 const N = `(?:\\d[\\d,]*|(?:${TENS.join("|")})(?:-(?:${ONES.slice(0, 9).join("|")}))?|${[...ONES.slice(1)].reverse().join("|")})`,
@@ -40,7 +42,9 @@ const countsIn = (t: string, rows: ReadonlySet<string>): Count[] =>
   });
 /** Small words that a clause of nothing but counts may have. */
 const SMALL = new Set(
-  "a an the of in on at to for from per each every and or with against both all more less fewer times than were was had have out only just".split(" "),
+  "a an the of in on at to for from per each every and or with against both all more less fewer times than were was had have out only just".split(
+    " ",
+  ),
 );
 /** What may follow "64 students" and still open a line when the count has gone: "in one school", "over two days", "measured at noon", "before and after". */
 const PLACE = "in|on|at|over|across|from|during|through",
@@ -85,9 +89,27 @@ export function counted(
     if (left.split(/\s+/).length > 2 && !LEANS.test(left.split(/[,;:.]/)[0]!)) line = left;
   }
   const again = !!inOver[0] && has([...countsIn(line, row), ...others], inOver[0]),
-    one = new RegExp(`^${N} [^.,<]+, one (${W}) (?:each|for each [^.,<]+)\\.$`, "iu").exec(over);
+    one = new RegExp(`^${N} ([^.,<]+), one (${W}) (each|for each [^.,<]+)((?:, [^.<]+)?)\\.$`, "iu").exec(over),
+    // What a mark is for is what was counted: 37 teachers' dashes along six statements are the teachers', whatever a row is called.
+    theirs = one && rows[0] ? wordsOf(one[1]!).at(-1)! : "",
+    per =
+      theirs && !row.has(stem(theirs)) && stem(theirs) !== theirs.toLowerCase()
+        ? stem(theirs) === "person"
+          ? "person"
+          : theirs.toLowerCase().replace(/(?:ies|(?:ss|sh|ch|x)es|s)$/i, (e) => (e === "ies" ? "y" : e.length > 1 ? e.slice(0, -2) : ""))
+        : rows[0];
   return {
-    over: !again ? over : bare ? "" : mark && /\b(?:average|median)s?\.$/.test(over) ? mark : one && rows[0] ? `One ${one[1]} per ${rows[0]}.` : over,
+    over: !again
+      ? over
+      : bare
+        ? ""
+        : mark && /\b(?:average|median)s?\.$/.test(over)
+          ? mark
+          : one && rows[0]
+            ? one[3] === "each" || rows.some((w) => one[3]!.toLowerCase() === `for each ${w.toLowerCase()}`)
+              ? `One ${one[2]} per ${per}${one[4]}.`
+              : /* A dash for each answer, in rows that are the statements. */ `One ${one[2]} ${one[3]}${one[4]}.`
+            : over,
     test: line,
   };
 }

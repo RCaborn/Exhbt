@@ -276,7 +276,8 @@ test("round6-w", async () => {
       .trim();
   type D = ReturnType<typeof graphOf>;
   type G = NonNullable<D["plain"]>;
-  const title = (g?: G) => (g ? fill(g.recipe.title, g.recipe) : ""),
+  /** The title, with the doubt that stands in a line of its own under it. */ const title = (g?: G) =>
+      g ? `${fill(g.recipe.title, g.recipe)}${g.recipe.chance ? MAYBE : ""}` : "",
     under = (g?: G) => (g ? undone(/<figcaption[^>]*>([\s\S]*?)<details/.exec(figure(g, [720]).html)?.[1] ?? "") : "");
   async function draw(files: [string, string][], answer: Record<string, unknown>, looks = true): Promise<{ d: D; again: string }> {
     const { paper } = await planOf(files.map(([n, s]) => file(n, s))),
@@ -341,7 +342,10 @@ test("round6-w", async () => {
       title(one.d.plain),
     ]);
     const all = await go("40 batteries, p = 0.12");
-    is("7: how many there were in all counts too", /40 batteries, p = 0\.12/.test(under(all.d.every)), [under(all.d.every), all.d.misses.map((m) => m.what)]);
+    is("7: how many there were in all counts too", /40 batteries, p = 0\.12/.test(under(all.d.every)), [
+      under(all.d.every),
+      all.d.misses.map((m) => m.what),
+    ]);
     const words = await go("Twenty of each; unlikely to be chance", "Volta lasted longer, p = 0.01.");
     is("7: a size in words, and what the test found", /Twenty of each; unlikely to be chance/.test(under(words.d.every)), under(words.d.every));
     const part = await go("33 of each brand, p = 0.12");
@@ -370,7 +374,7 @@ test("round6-w", async () => {
       "Volta batteries lasted longer. With twenty of each we can't rule out luck.",
     ]) {
       const r = await asks(s);
-      is(`8: the person is asked: "${s}"`, r.n === 1 && r.t === Q, r);
+      is(`8: the person is asked: "${s}"`, r.n === 1 && r.t === `${Q}${MAYBE}`, r);
       is(`8: and the model isn't: "${s}"`, !/could be chance/.test(r.again), r.again);
       is(`8: nor is our own doubt asked beside it: "${s}"`, !r.q.some((q) => /^Your numbers say/.test(q)), r.q);
     }
@@ -411,7 +415,7 @@ test("round6-w", async () => {
       ["One week each; the gap could be chance", true],
     ] as const) {
       const r = await draw([["README.md", md]], { ...a, tested });
-      is(`1: ${back ? "sent back" : "not sent back"} for "${tested}"`, /could be chance/.test(r.again) === back, r.again);
+      is(`1: not sent back for "${tested}": code prints the doubt itself`, !/could be chance/.test(r.again), r.again);
       is(`1: the title for "${tested}"`, title(r.d.plain) === (back ? `${a.title}${MAYBE}` : a.title), title(r.d.plain));
     }
   }
@@ -438,7 +442,10 @@ test("round6-w", async () => {
       },
       go = async (s: string) => (await draw([["README.md", md(s)]], a)).d.questions.filter((q) => /^Your write-up says/.test(q)).length;
     const s = "Most checks improved after the sign went up, on the same 20 shelves before and after.";
-    is("8: a doubt about one row is none about most of them", (await go(`${s} The labels got worse. It could be chance, with only 20 shelves.`)) === 0);
+    is(
+      "8: a doubt about one row is none about most of them",
+      (await go(`${s} The labels got worse. It could be chance, with only 20 shelves.`)) === 0,
+    );
     is("8: a doubt about all of them is", (await go(`${s} The improvement could be chance, with only 20 shelves.`)) === 1);
   }
 });

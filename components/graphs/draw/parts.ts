@@ -152,9 +152,11 @@ const wholeSaid = (t: string, said: string, measured: boolean): string => {
       : lower(own, said);
 };
 /** The same over circles with no percentage beside them: "Let in, out of all decisions". */
-const inCircles = (axis: string): string => axis.replace(/, % of (?=(all |every |each |the )?)/, (_, own?: string) => `, out of ${own ? "" : "all "}`);
+const inCircles = (axis: string): string =>
+  axis.replace(/, % of (?=(all |every |each |the )?)/, (_, own?: string) => `, out of ${own ? "" : "all "}`);
 /** Words for what is measured or scored and never counted one by one, however whole its numbers are. */
-const GAUGES = "hours|hrs|minutes|mins|seconds|secs|marks|points|scores|stars|pounds|pence|litres|millilitres|grams|kilos|kilograms|metres|kilometres|miles",
+const GAUGES =
+    "hours|hrs|minutes|mins|seconds|secs|marks|points|scores|stars|pounds|pence|litres|millilitres|grams|kilos|kilograms|metres|kilometres|miles",
   LAST = new RegExp(
     `^(?:${GAUGES}|mark|score|budget|costs?|prices?|income|wages?|money|revenue|takings|savings|spending|time|length|distance|weight|mass|volume|height|area|duration)$`,
     "i",
@@ -173,7 +175,8 @@ const gaugeOf = (name: string): string => {
 function gauged(g: Graph): boolean {
   const [part, whole] = g.r.y;
   return (
-    !!whole && (!!unitOf(g) || !!gaugeOf(g.name(whole)) || (TOTAL.test(short(g.name(whole))) && (!!gaugeOf(g.name(part)) || !!gaugeOf(g.r.names.scale ?? ""))))
+    !!whole &&
+    (!!unitOf(g) || !!gaugeOf(g.name(whole)) || (TOTAL.test(short(g.name(whole))) && (!!gaugeOf(g.name(part)) || !!gaugeOf(g.r.names.scale ?? ""))))
   );
 }
 /** The unit both counts are in. The part's own is enough beside a whole like "Poured", and not beside "Pupils": found within so many seconds, they are still pupils. */
@@ -365,6 +368,13 @@ function scaled(s: Scene, g: Graph, o: Parts, last: number, share: (c: Cell) => 
     ) + 4,
   );
   if (end < 100 && s.words && !shown.includes(marks.at(-1)!)) s.said.push(`The scale ends at ${text(end)}`);
+  const lines = kinds.map((k) => Array.from({ length: g.n }, (_, i) => i).filter((i) => g.col(r.x)?.v?.[i] === k));
+  if (lines.every((l) => l.length))
+    s.list = {
+      rows: lines.map((l) => l[0]!),
+      all: (i) => lines.find((l) => l[0] === i)!,
+      dark: (i) => hot(kinds[lines.findIndex((l) => l[0] === i)]!),
+    };
   s.hits = {
     x: seen.map((q) => q.p[0]),
     y: seen.map((q) => q.p[1]),
@@ -405,7 +415,9 @@ function singly(s: Scene, g: Graph, o: Parts) {
       ),
   );
   const told =
-      [mark, ...(mark?.parts ?? []).map((id) => g.fact(id)), ...r.facts.filter((f) => words.includes(`{${f.id}}`))].find((f) => f?.kind === "share") ?? rate,
+      [mark, ...(mark?.parts ?? []).map((id) => g.fact(id)), ...r.facts.filter((f) => words.includes(`{${f.id}}`))].find(
+        (f) => f?.kind === "share",
+      ) ?? rate,
     pc = !!told && cells.every((c) => c.b >= PLOT_LIMITS.shareRows),
     dp = told?.text.split(".")[1]?.match(/^\d+/)?.[0].length ?? 0;
   const large = (c: Cell) => (pc ? `${number((100 * c.a) / c.b, dp)}%` : number(c.a)),
@@ -541,7 +553,8 @@ function singly(s: Scene, g: Graph, o: Parts) {
       y = Math.max(y, said.y + said.h + (phone ? 14 : 16));
     } else if (o.stands === c && o.note && s.words) {
       const from = Math.max((n - 1) * per, c.a - 1);
-      y = stand(s, o.note, at[Math.min(from, c.b - 1)]!, { x: left, w: s.w - EDGE - left }, 0, dot, [], mid + dots / 2 - step / 2) + (phone ? 14 : 16);
+      y =
+        stand(s, o.note, at[Math.min(from, c.b - 1)]!, { x: left, w: s.w - EDGE - left }, 0, dot, [], mid + dots / 2 - step / 2) + (phone ? 14 : 16);
     }
   }
   s.h = y - (phone ? 6 : 6);
@@ -641,7 +654,11 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
     note = main >= 0 ? null : g.note();
   if (note) {
     const c = heart((hot.length ? hot : cells.map((_, i) => i)).map((i) => at[i]));
-    s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 130 : 190, { x: c[0], y: c[1], r: rad + 2 }, all, { near: 6, pad: 5, say: noteLine(g, note) });
+    s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 130 : 190, { x: c[0], y: c[1], r: rad + 2 }, all, {
+      near: 6,
+      pad: 5,
+      say: noteLine(g, note),
+    });
   }
   upon?.();
   label();
@@ -687,7 +704,14 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
 const kindsOf = (v: number[]) => Math.max(1, new Set(v).size - 1);
 
 /** A moment marked across the whole plot. The function it returns names it at its head, once the finding's own words are in place. */
-export function moment(s: Scene, px: number, top: number, foot: number, text: string, all: { x: number; y: number; w: number; h: number }): () => void {
+export function moment(
+  s: Scene,
+  px: number,
+  top: number,
+  foot: number,
+  text: string,
+  all: { x: number; y: number; w: number; h: number },
+): () => void {
   s.line("guides", `M${r1(px)} ${r1(top)}V${r1(foot)}`, "gx-guide");
   s.room.line([px, top], [px, foot], 1, true);
   return () =>

@@ -122,7 +122,11 @@ test("the first judges' mends, held for good", async () => {
     const all = Object.values(deep()),
       many = all.filter((g) => Number(/^\d+/.exec(g.recipe.holds ?? "")?.[0] ?? NaN) < drawn(g));
     for (const g of many)
-      is(`more readings than things, "from": ${g.recipe.holds}`, new RegExp(`\\d from ${g.recipe.holds}`).test(counts(g, drawn(g))), counts(g, drawn(g)));
+      is(
+        `more readings than things, "from": ${g.recipe.holds}`,
+        new RegExp(`\\d from ${g.recipe.holds}`).test(counts(g, drawn(g))),
+        counts(g, drawn(g)),
+      );
     const lots = structuredClone(all.find((g) => g.recipe.form === "marks" && g.recipe.names.row && !g.recipe.small)!),
       n = drawn(lots);
     lots.recipe.holds = `${Math.max(2, Math.floor(n / 3))} jars`;
@@ -222,7 +226,8 @@ test("the first judges' mends, held for good", async () => {
         ["Hedge", "18", "31"],
         ["Path", "14", "27"],
       ],
-      table = (name = (n: string) => n) => `| Bed | Before | After |\n|---|---|---|\n${beds.map(([n, a, b]) => `| ${name(n)} | ${a} | ${b} |`).join("\n")}\n`;
+      table = (name = (n: string) => n) =>
+        `| Bed | Before | After |\n|---|---|---|\n${beds.map(([n, a, b]) => `| ${name(n)} | ${a} | ${b} |`).join("\n")}\n`;
     const text =
         "# Copper tape and snails\n\nI put copper tape round four beds and counted snails for a week before and a week after. Snails fell on the taped beds and rose on the others.\n\n",
       ask = { ...BASE, title: "Snails fell on all four taped beds", rows: r(beds) };
@@ -288,7 +293,9 @@ test("the first judges' mends, held for good", async () => {
       ["Egg stuck more up to 140 \u00b0C, from 12% to 58%", "Egg stuck went from 12% to 44%"].every(
         (title) => !/Your title stops/.test(askAgain({ ...ask, title }, a.paper) ?? ""),
       ),
-      ["Egg stuck more up to 140 \u00b0C, from 12% to 58%", "Egg stuck went from 12% to 44%"].map((title) => askAgain({ ...ask, title }, a.paper)).join(" | "),
+      ["Egg stuck more up to 140 \u00b0C, from 12% to 58%", "Egg stuck went from 12% to 44%"]
+        .map((title) => askAgain({ ...ask, title }, a.paper))
+        .join(" | "),
     );
   }
   /* ---------------- code on its own never pairs two numbers out of the sentences ---------------- */

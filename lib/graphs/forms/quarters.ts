@@ -29,6 +29,9 @@ import {
 import { cuts, hit, type Box } from "@/components/graphs/draw/place";
 import { written } from "../written";
 import type { Line } from "@/components/graphs/draw/scene";
+import type { Paper } from "../paper";
+import type { Copied } from "../plan";
+import type { Col } from "../table";
 import type { Fault, Form, Graph, Made, Material, Scene, Shade, Table, Told, Vouched } from "./types";
 
 /**
@@ -65,7 +68,10 @@ const cutsOf = (g: Graph, D = things(g)): { how: How; x: number; y: number } => 
 const squared = (g: Graph, D: D1[]): boolean => {
   const a = range(g, "xr"),
     b = range(g, "yr");
-  return set(g, "cells", false) && D.every((d) => Number.isInteger(d.x) && Number.isInteger(d.y) && d.x >= a[0] && d.x <= a[1] && d.y >= b[0] && d.y <= b[1]);
+  return (
+    set(g, "cells", false) &&
+    D.every((d) => Number.isInteger(d.x) && Number.isInteger(d.y) && d.x >= a[0] && d.x <= a[1] && d.y >= b[0] && d.y <= b[1])
+  );
 };
 const scoreOf = (g: Graph): ((d: { x: number; y: number }) => number) => (set(g, "op", "" as string) === "+" ? (d) => d.x + d.y : (d) => d.x * d.y),
   sayX = (g: Graph, v: number) => say(v, g.col("x")?.dp ?? 0, g.col("x")?.unit),
@@ -100,7 +106,8 @@ function spoken(g: Graph, t: string): Spot {
   };
   return `${one(p.xh, p.xl)}${one(p.yh, p.yl)}` as Spot;
 }
-const HIGH = /\b(?:high(?:est)?[- ](?:risks?|scoring|priority)|scor\w+|top risks?|biggest risks?|worst risks?|red|(?:is|are|was|were|rated) (?:very )?high)\b/i;
+const HIGH =
+  /\b(?:high(?:est)?[- ](?:risks?|scoring|priority)|scor\w+|top risks?|biggest risks?|worst risks?|red|(?:is|are|was|were|rated) (?:very )?high)\b/i;
 function partOf(g: Graph): Part {
   const D = things(g),
     c = cutsOf(g, D),
@@ -155,7 +162,8 @@ function speaks(g: Graph): string[] {
     };
   return all.filter(
     (n, i) =>
-      W[i]!.some((w) => !W.some((o, j) => j !== i && o.includes(w)) && T.some((t) => like(t, w))) || ` ${T.join(" ")} `.includes(` ${cut(n).join(" ")} `),
+      W[i]!.some((w) => !W.some((o, j) => j !== i && o.includes(w)) && T.some((t) => like(t, w))) ||
+      ` ${T.join(" ")} `.includes(` ${cut(n).join(" ")} `),
   );
 }
 
@@ -252,6 +260,46 @@ function build(q: Two, told: Told, t: Table, m: Material): Made {
     told,
     text,
   );
+}
+
+/**
+ * The rows of an answer as a table of their own, where they are a set of things and each has the two scores that make four corners: how much it
+ * matters and how well it is done. Five things or more; two or three are a comparison, and corners with two things in them are no map.
+ */
+function asTable(p: Copied, paper: Paper): Table | null {
+  if (
+    !["sides", "pairs", "dots"].includes(p.kind) ||
+    p.across.length !== 2 ||
+    p.rows.length < 5 ||
+    p.rows.some((r) => r.cells.length !== 2 || r.cells.some((c) => !c || (!!c.bound && c.bound !== "~") || !!c.out))
+  )
+    return null;
+  const base = paper.m.tables[0],
+    n = p.rows.length;
+  if (!base) return null;
+  const num = (j: 0 | 1): Col => {
+    const c = p.rows.map((r) => r.cells[j]!),
+      dp = Math.max(...c.map((x) => x.dp));
+    return {
+      name: p.across[j]!.name,
+      type: "number",
+      raw: c.map((x) => x.v.toFixed(dp)),
+      num: c.map((x) => x.v),
+      dp,
+      ...(p.unit ? { unit: p.unit } : {}),
+    } as unknown as Col;
+  };
+  return {
+    id: base.id,
+    from: base.from,
+    n,
+    cols: [{ name: cap(p.rowIs || "name"), type: "label", raw: p.rows.map((r) => r.name) } as unknown as Col, num(0), num(1)],
+    left: [],
+    keep: new Uint8Array(n).fill(1),
+    notes: [],
+    rowName: p.rowIs,
+    made: true,
+  };
 }
 
 /* ---------------- how many words there is room for ---------------- */
@@ -396,7 +444,9 @@ function corners(
       w = room(c).w,
       t = me ? saidOf(g, q.part.at).label : S.corners === true || (!S.corners && c === cross(place)) ? saidOf(g, c).label : "";
     if (!t) return [];
-    const L = wrap(t, w, s.tag, me ? "b" : "r", s.m).map((text): Line => ({ text, weight: me ? "b" : "r", ...(me ? {} : { tone: "muted" as const }) }));
+    const L = wrap(t, w, s.tag, me ? "b" : "r", s.m).map(
+      (text): Line => ({ text, weight: me ? "b" : "r", ...(me ? {} : { tone: "muted" as const }) }),
+    );
     return me ? [{ text: `${n} of ${q.D.length}`, size: big, weight: "f" }, ...L] : L;
   };
   const all = CORNERS.map((c) => ({ c, l: s.words ? lines(c) : [], ...room(c) })),
@@ -593,7 +643,12 @@ function squares(s: Scene, g: Graph, q: Field, P: Plan): void {
         at.set(t.d.i, [px, py]);
         if (who.has(t.d.i))
           late.push(() =>
-            s.write(dark ? "finding" : "groups", [{ text: String(P.no.get(t.d.i)), size: z - 1, weight: dark ? "b" : "r" }], px + rad + 4, py - (z - 1) * 0.62),
+            s.write(
+              dark ? "finding" : "groups",
+              [{ text: String(P.no.get(t.d.i)), size: z - 1, weight: dark ? "b" : "r" }],
+              px + rad + 4,
+              py - (z - 1) * 0.62,
+            ),
           );
       });
     }
@@ -776,7 +831,11 @@ function field(s: Scene, g: Graph, q: Field): void {
           ) ?? [])
         : []);
   if (!M.yIn) s.write("ground", [{ text: Y(g), size: M.tk, tone: "muted" }], 0, 0);
-  s.line("ground", G.inX.map((t) => `M${r1(fx(t.v))} ${r1(T)}V${r1(B)}`).join("") + G.inY.map((t) => `M${r1(L)} ${r1(fy(t.v))}H${r1(R)}`).join(""), "gx-grid");
+  s.line(
+    "ground",
+    G.inX.map((t) => `M${r1(fx(t.v))} ${r1(T)}V${r1(B)}`).join("") + G.inY.map((t) => `M${r1(L)} ${r1(fy(t.v))}H${r1(R)}`).join(""),
+    "gx-grid",
+  );
   fine(s, "ground", "quiet", `M${r1(L)} ${r1(T)}H${r1(R)}V${r1(B)}H${r1(L)}Z`, 1);
   for (const t of G.inY) s.write("ground", [{ text: t.text, size: M.tk, tone: "muted", tick: true }], L - 8, fy(t.v) - M.tk * 0.62, "end");
   const foot = B + 7;
@@ -968,6 +1027,26 @@ export const quarters: Form = {
       q = t && find(t, m);
     return t && q ? build(q, told, t, m) : { miss: "no such table", ask: "Which two columns score each thing?" };
   },
+  /** The two scores of every feature were copied side by side: each feature stands once, in its corner. */
+  fromCopied(p, paper) {
+    const t = asTable(p, paper),
+      q = t && find(t, paper.m);
+    if (!t || !q || q.things.length !== p.rows.length) return null;
+    return build(
+      q,
+      {
+        title: p.title,
+        strong: p.strong,
+        measure: p.measure,
+        rowIs: p.rowIs,
+        rowsAre: p.rowsAre,
+        ...(p.note ? { note: { text: p.note.text, on: p.note.on } } : {}),
+        ...(p.tested ? { tested: p.tested } : {}),
+      },
+      t,
+      paper.m,
+    );
+  },
   facts(g) {
     const q = setOf(g),
       { D, c } = q,
@@ -985,13 +1064,17 @@ export const quarters: Form = {
     if (th) tally("top", D.filter((d) => s(d) >= th).length, `${many} score ${th} or more high red likely and serious`);
     for (const at of [...CORNERS].sort((a, b) => Number(b === pairIs(g).hot) - Number(a === pairIs(g).hot)))
       tally(`in:${at}`, D.filter((d) => spotOf(d, c) === at).length, `${many} ${saidOf(g, at).label} ${saidOf(g, at).many}`);
-    for (const at of ["h*", "l*", "*h", "*l"] as const) tally(`in:${at}`, D.filter((d) => fits(spotOf(d, c), at)).length, `${many} ${saidOf(g, at).label}`);
+    for (const at of ["h*", "l*", "*h", "*l"] as const)
+      tally(`in:${at}`, D.filter((d) => fits(spotOf(d, c), at)).length, `${many} ${saidOf(g, at).label}`);
     out.push({ key: "n", value: n, dp: 0, says: `${many} in all` });
     if (th) out.push({ key: "line", value: th, dp: 0, says: "score of or more at least the line" });
     if (op || th) {
       for (const d of D) out.push({ key: `s:${d.i}`, value: s(d), dp: 0, says: `${d.name} scores score of` });
       const S = D.map(s);
-      out.push({ key: "smax", value: Math.max(...S), dp: 0, says: "highest top score" }, { key: "smin", value: Math.min(...S), dp: 0, says: "lowest score" });
+      out.push(
+        { key: "smax", value: Math.max(...S), dp: 0, says: "highest top score" },
+        { key: "smin", value: Math.min(...S), dp: 0, says: "lowest score" },
+      );
     }
     const dp = (k: "x" | "y") => g.col(k)?.dp ?? 0,
       u = (k: "x" | "y") => (g.col(k)?.unit ? { unit: g.col(k)!.unit! } : {});
@@ -1211,7 +1294,8 @@ export const quarters: Form = {
       said2 = (d: D1) => fits(spotOf(d, c), said);
     // A count has to be of the corner the title's words are about.
     const at = /^(?:pct-)?in:(..)/.exec(part.key)?.[1];
-    if (at && said !== "**" && at !== said) out.push({ rule: "M11", what: `the title's number is of those that are ${low(saidOf(g, at as Spot).label)}` });
+    if (at && said !== "**" && at !== said)
+      out.push({ rule: "M11", what: `the title's number is of those that are ${low(saidOf(g, at as Spot).label)}` });
     // "Six of the twelve" is a count of some part of the field, whatever else happens to be six.
     const count = /\{(F\d+)\}(?= (?:out )?of (?:the |all |its |our |their )?(?:\{|\d|[a-z]+))/.exec(g.r.title)?.[1],
       ck = count ? (g.fact(count)?.key ?? "") : "";
@@ -1220,7 +1304,10 @@ export const quarters: Form = {
     if (N.length && said !== "**" && !no && (P.id === "both" || !/\b(?:than|but not|while|whereas|unlike)\b/.test(T)) && !part.key)
       for (const d of N)
         if (!said2(d) && !(part.top && s(d) >= th))
-          out.push({ rule: "M11", what: `the title says ${d.name} ${saidOf(g, said).one}, and its place says ${low(saidOf(g, spotOf(d, c)).label)}` });
+          out.push({
+            rule: "M11",
+            what: `the title says ${d.name} ${saidOf(g, said).one}, and its place says ${low(saidOf(g, spotOf(d, c)).label)}`,
+          });
     const W = (w: string) => new RegExp(`\\b(?:the )?(?:most|highest|top|biggest|greatest|worst|largest)\\b[^,.]{0,14}\\b(?:${w})`, "i"),
       first = N[0];
     if (first && N.length === 1) {
@@ -1246,7 +1333,8 @@ export const quarters: Form = {
       const L = said === "**" || (part.top && said === P.hot) ? H : S;
       if (/^(?:the )?(?:most|majority)\b|\bmost of\b|\bmajority\b/.test(T) && L.length * 2 <= D.length)
         out.push({ rule: "M11", what: `the title says most and ${L.length} of ${D.length} are` });
-      if (/^(?:all|every|each)\b/.test(T) && L.length < D.length) out.push({ rule: "M11", what: `the title says all and ${L.length} of ${D.length} are` });
+      if (/^(?:all|every|each)\b/.test(T) && L.length < D.length)
+        out.push({ rule: "M11", what: `the title says all and ${L.length} of ${D.length} are` });
       if (no && L.length) out.push({ rule: "M11", what: `the title says none and ${L.length} ${L.length === 1 ? "is" : "are"}` });
       if (!no && !L.length) out.push({ rule: "M11", what: `nothing ${saidOf(g, said).one}` });
     }

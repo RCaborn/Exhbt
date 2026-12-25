@@ -120,14 +120,16 @@ export function readKeys(t: Table, near: string[], all: Sentence[]): void {
       }
     if (!key) {
       const e = EVERYDAY.find(
-        ([re, to]) => (re.test(bare) || [...c.name.matchAll(/[A-Za-z]\/[A-Za-z]/g)].some((q) => re.test(q[0]))) && [...codes.keys()].every((k) => to[k]),
+        ([re, to]) =>
+          (re.test(bare) || [...c.name.matchAll(/[A-Za-z]\/[A-Za-z]/g)].some((q) => re.test(q[0]))) && [...codes.keys()].every((k) => to[k]),
       );
       if (e) key = { to: new Map(Object.entries(e[1])), at: -1 };
     }
     if (!key) continue;
     // Marks on a scale are measured. Their words name the ends of it, and an average of them still means something.
     const said = [...codes.keys()].map((k) => key!.to.get(k)!);
-    if (new Set(said.map((w) => w.toLowerCase())).size !== said.length || (c.num && codes.size > 2 && said.filter((w) => SCALE.test(w)).length > 1)) continue;
+    if (new Set(said.map((w) => w.toLowerCase())).size !== said.length || (c.num && codes.size > 2 && said.filter((w) => SCALE.test(w)).length > 1))
+      continue;
     const order = [...codes.keys()].sort((a, b) => (c.num ? Number(a) - Number(b) : 0)),
       levels = order.map((k) => {
         const w = key!.to.get(k)!;

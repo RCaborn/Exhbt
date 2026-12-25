@@ -208,7 +208,10 @@ test("the glass, clear places for words, a title that says nothing changed, and 
   {
     const enc = (t: string) => new TextEncoder().encode(t),
       laps = await readAll([
-        { name: "laps.csv", bytes: enc("Swimmer,Lap 1,Lap 2,Lap 3,Lap 4\nAda,31.2,32.0,32.4,32.9\nBryn,29.4,31.1,33.0,34.8\nCal,32.8,33.1,33.0,33.2\n") },
+        {
+          name: "laps.csv",
+          bytes: enc("Swimmer,Lap 1,Lap 2,Lap 3,Lap 4\nAda,31.2,32.0,32.4,32.9\nBryn,29.4,31.1,33.0,34.8\nCal,32.8,33.1,33.0,33.2\n"),
+        },
         { name: "report.md", bytes: enc("# Who holds their pace?\n\n## Results\n\nBryn slowed from 29.4 s to 34.8 s.\n") },
       ]),
       one = speak(choose(settle(laps)).graph!);
@@ -223,7 +226,9 @@ test("the glass, clear places for words, a title that says nothing changed, and 
             { name: "forms.csv", bytes: enc(forms) },
             {
               name: "report.md",
-              bytes: enc("# Do people finish the form online?\n\n## Results\n\nOf the online forms, 80% were complete, against 60% of the paper ones.\n"),
+              bytes: enc(
+                "# Do people finish the form online?\n\n## Results\n\nOf the online forms, 80% were complete, against 60% of the paper ones.\n",
+              ),
             },
           ]),
         ),

@@ -151,7 +151,10 @@ function counted(p: Copied): string {
         .map((w) => w.w.replace(/(?<!s)s$/, "")),
     mine = stems(first),
     [a, b] = p.across.map((x) => x.name.toLowerCase());
-  return mine.length > 1 && first.length <= 70 && !(b ?? "").includes(a ?? "") && [...stems(cut?.[2] ?? ""), ...stems(b ?? "")].some((w) => mine.includes(w))
+  return mine.length > 1 &&
+    first.length <= 70 &&
+    !(b ?? "").includes(a ?? "") &&
+    [...stems(cut?.[2] ?? ""), ...stems(b ?? "")].some((w) => mine.includes(w))
     ? cap(first)
     : "";
 }
@@ -168,7 +171,8 @@ export function tailSaid(p: Copied): string | undefined {
   )
     return undefined;
   if (!p.tail || !c.length || !c.every((t) => LENGTH.test(t))) return p.tail;
-  /* "Finish time" over 1:39:05 is how long the race took: a clock shows no seconds. */ return OCLOCK.test(p.measure) && !c.some((t) => LENGTH.exec(t)![3])
+  /* "Finish time" over 1:39:05 is how long the race took: a clock shows no seconds. */ return OCLOCK.test(p.measure) &&
+    !c.some((t) => LENGTH.exec(t)![3])
     ? "24-hour clock"
     : c.some((t) => LENGTH.exec(t)![3])
       ? "hours, minutes and seconds"
@@ -244,7 +248,7 @@ export function thingsIn(measure: string): [string, string] | null {
     )
   )
     return null;
-  const one: Record<string, string> = { people: "person", children: "child", men: "man", women: "woman" },
+  const one: Record<string, string> = { people: "person", children: "child", men: "man", women: "woman", species: "species", series: "series" },
     last = w.split(" ").at(-1)!,
     s = one[last] ?? (/ies$/.test(last) ? last.replace(/ies$/, "y") : /(?:ch|sh|x|ss)es$/.test(last) ? last.slice(0, -2) : last.slice(0, -1));
   return [w.replace(/\S+$/, s), w];
@@ -302,7 +306,9 @@ function built(p: Copied): Laid {
   });
   // "£1.40" beside "39p": each number says its own unit, and the scale says the one it is in.
   const scaled = (c: Column[], name: string) =>
-    u && c.every((q) => !q.unit) && !new RegExp(`(^|[^A-Za-z])${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z])`).test(name) ? `${name}, ${u}` : name;
+    u && c.every((q) => !q.unit) && !new RegExp(`(^|[^A-Za-z])${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z])`).test(name)
+      ? `${name}, ${u}`
+      : name;
   if (p.kind === "dates") {
     const [by, x] = callable([who, M], names) as [string, string];
     const kind = p.sorts ? callable(["What it did"], [...names, ...p.sorts, by, x])[0]! : "",
@@ -326,7 +332,12 @@ function built(p: Copied): Laid {
   if (p.kind === "shares") {
     const [by, a, b] = callable([who, across[0] ?? "Part", across[1] ?? "Whole"], names) as [string, string, string];
     return {
-      recipe: base({ form: "shares", x: by, y: [a, b], names: { [by]: who, [a]: across[0]!, [b]: across[1]!, ...(counted(p) ? { scale: counted(p) } : {}) } }),
+      recipe: base({
+        form: "shares",
+        x: by,
+        y: [a, b],
+        names: { [by]: who, [a]: across[0]!, [b]: across[1]!, ...(counted(p) ? { scale: counted(p) } : {}) },
+      }),
       data: { rows: names.length, cols: [group(by), column(a, at(0), amountIn(across[0]!)), column(b, at(1), amountIn(across[1]!))] },
       where: (s) => `${by} = ${names[s.i]}`,
       col: (j) => (j === 1 ? b : a),
@@ -390,11 +401,12 @@ function built(p: Copied): Laid {
       by,
     };
   }
-  if (p.kind === "pairs" || p.kind === "sides" || (p.kind === "lines" && across.length === 2)) {
+  if (p.kind === "pairs" || p.kind === "sides" || (p.kind === "lines" && across.length === 2 && !p.swap)) {
     const [by, a, b] = callable([who, across[0]!, across[1]!], names) as [string, string, string],
       one = [column(a, at(0), u), column(b, at(1), u)];
     // One scale, so one way of printing: where either side has pence, both say their own unit.
-    const both = u && one.some((c) => !c.unit) ? one.map(({ unit: _, ...c }, j) => ({ ...c, say: at(j).map((x) => (x ? sayOf(x, null, u, true) : "")) })) : one;
+    const both =
+      u && one.some((c) => !c.unit) ? one.map(({ unit: _, ...c }, j) => ({ ...c, say: at(j).map((x) => (x ? sayOf(x, null, u, true) : "")) })) : one;
     return {
       recipe: base({
         form: "marks",
@@ -410,7 +422,7 @@ function built(p: Copied): Laid {
       by,
     };
   }
-  if (p.kind === "lines" && across.length > 2) {
+  if (p.kind === "lines" && (across.length > 2 || p.swap)) {
     const [by, x, m] = callable([who, p.acrossName || "When", axis], [...names, ...across]) as [string, string, string],
       rows = names.flatMap((_, i) => across.map((_, j) => ({ i, j }))),
       stand = p.across.map((a) => a.at),

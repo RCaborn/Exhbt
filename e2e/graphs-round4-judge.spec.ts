@@ -30,13 +30,20 @@ test("what the round-four judges found, held for good", async () => {
       not: [/Measured/],
     },
     "after-itself": { title: "Most letters date from May 1912 on", has: [/4 of 7/, /from May 1912 on/], not: [/after the/] },
-    "wrong-noun": { title: "Swimmers aged 20 to 40 went furthest", has: [/54 members in 3 age bands, one dot for each age band/], not: [/3 swimmers/] },
+    "wrong-noun": {
+      title: "Swimmers aged 20 to 40 went furthest",
+      has: [/54 members in 3 age bands, one dot for each age band/],
+      not: [/3 swimmers/],
+    },
     "number-elsewhere": {
       title: "The pond was deepest at the fourth stake in March",
       has: [/, cm/, /\b71 cm\b/],
       not: [/(?:40|55|62) cm/, /\b18\b/, /August/],
     },
-    "joined-groups": { title: "The bigger the garden, the fewer dogs were walked daily", has: [/None/, /Small/, /Medium/, /Large/, /Huge/, /26%, 13 of 50/] },
+    "joined-groups": {
+      title: "The bigger the garden, the fewer dogs were walked daily",
+      has: [/None/, /Small/, /Medium/, /Large/, /Huge/, /26%, 13 of 50/],
+    },
     "mend-the-number": { title: "Kiln B overtook Kiln A", has: [/Kiln A/, /Kiln B/], not: [/388/] },
     "key-goes-last": {
       title: "The new desk cut the longest queues",
@@ -53,7 +60,11 @@ test("what the round-four judges found, held for good", async () => {
       not: [/without the torn/i, /3\.38/],
     },
     "bare-letter": { title: "Loam sprouted best", has: [/Seeds that sprouted, tray P\b/, /\b88%/, /\b62%/], not: [/tray P, %/, /88 P|62 P/] },
-    "rows-unsaid": { title: "Most pupils held a plank for longer in June", has: [/8 pupils/, /T7 left out/, /June is missing for T6/], not: [/ten pupils/i] },
+    "rows-unsaid": {
+      title: "Most pupils held a plank for longer in June",
+      has: [/8 pupils/, /T7 left out/, /June is missing for T6/],
+      not: [/ten pupils/i],
+    },
     "months-across": { title: "Mill pond warmed most by July", has: [/Temperature, °C/, /Apr/, /Jul/, /\b9\b/] },
     "scale-start": { title: "Gamers pressed soonest after the flash", has: [/scale starts at 4\.2/, /4\.40/] },
     "cut-test": {
@@ -142,7 +153,11 @@ test("what the round-four judges found, held for good", async () => {
       ],
     },
     "same-names": {
-      no: [["Evening visitors to South Hall rose most"], ["Evening visitors to North Hall fell"], ["Evening visitors overtook morning visitors at South Hall"]],
+      no: [
+        ["Evening visitors to South Hall rose most"],
+        ["Evening visitors to North Hall fell"],
+        ["Evening visitors overtook morning visitors at South Hall"],
+      ],
     },
     "months-across": { no: [["Farm pond warmed most by July"], ["Mill pond cooled by July"]] },
     "nameless-line": { no: [["Drama missed more sessions than Chess from 2022"], ["Drama overtook Chess in 2022"]] },
@@ -193,7 +208,19 @@ test("what the round-four judges found, held for good", async () => {
       files: [
         [
           "t.csv",
-          csv("Group,Time (s),Used?", "A,10,yes", "A,11,yes", "A,12,yes", "A,40,no", "A,11,yes", "B,20,yes", "B,21,yes", "B,22,yes", "B,23,yes", "B,3,no"),
+          csv(
+            "Group,Time (s),Used?",
+            "A,10,yes",
+            "A,11,yes",
+            "A,12,yes",
+            "A,40,no",
+            "A,11,yes",
+            "B,20,yes",
+            "B,21,yes",
+            "B,22,yes",
+            "B,23,yes",
+            "B,3,no",
+          ),
         ],
         ["report.md", "# Times\n\nGroup A took 11 s on average and group B 21.5 s.\n"],
       ],
@@ -309,7 +336,13 @@ test("what the round-four judges found, held for good", async () => {
         ["r.csv", csv("Year,Rent (£),Pay (£)", "2005,420,1400", "2010,560,1560", "2015,700,1750", "2020,820,1980", "2025,960,2100")],
         ["report.md", "# Rent and pay\n\nRent rose from £420 to £960 while pay rose from £1,400 to £2,100.\n"],
       ],
-      answer: { form: "time", x: "Year", y: ["Rent (£)"], title: "Rent more than doubled while pay rose only by half", names: ["Year", "Rent, £", "year"] },
+      answer: {
+        form: "time",
+        x: "Year",
+        y: ["Rent (£)"],
+        title: "Rent more than doubled while pay rose only by half",
+        names: ["Year", "Rent, £", "year"],
+      },
       has: [/Rent more than doubled while pay rose only by half/, /Pay went from £1,400 to £2,100/],
     },
     {
@@ -317,7 +350,10 @@ test("what the round-four judges found, held for good", async () => {
       files: [
         [
           "d.csv",
-          csv("Load (N),Stretch (cm)", ...Array.from({ length: 12 }, (_, i) => `${i + 1},${((i + 1) * 0.52 + ((i * 7) % 5) * 0.01 - 0.02).toFixed(2)}`)),
+          csv(
+            "Load (N),Stretch (cm)",
+            ...Array.from({ length: 12 }, (_, i) => `${i + 1},${((i + 1) * 0.52 + ((i * 7) % 5) * 0.01 - 0.02).toFixed(2)}`),
+          ),
         ],
         ["report.md", "# How stiff is the spring?\n\nThe line has a gradient of 0.52 cm/N, which gives a stiffness of 192 N/m.\n"],
       ],
@@ -334,7 +370,10 @@ test("what the round-four judges found, held for good", async () => {
     {
       name: "the averages at both ends",
       files: [
-        ["d.csv", csv("Shade (%),Leaf (mm)", ...[0, 20, 40, 60, 80].flatMap((x, k) => [-3, -1, 0, 1, 3].map((d) => `${x},${(30 + k * 6 + d).toFixed(1)}`)))],
+        [
+          "d.csv",
+          csv("Shade (%),Leaf (mm)", ...[0, 20, 40, 60, 80].flatMap((x, k) => [-3, -1, 0, 1, 3].map((d) => `${x},${(30 + k * 6 + d).toFixed(1)}`))),
+        ],
         ["report.md", "# Leaves in shade\n\nLeaves averaged 30.0 mm in full sun and 54.0 mm in the deepest shade.\n"],
       ],
       answer: {
@@ -388,7 +427,11 @@ test("what the round-four judges found, held for good", async () => {
     withoutNumber("Kiln B overtook Kiln A, reaching {S1}") === "Kiln B overtook Kiln A",
     String(withoutNumber("Kiln B overtook Kiln A, reaching {S1}")),
   );
-  is("a title that is only its number isn't cut down", !withoutNumber("The kitchen used {S1} litres"), String(withoutNumber("The kitchen used {S1} litres")));
+  is(
+    "a title that is only its number isn't cut down",
+    !withoutNumber("The kitchen used {S1} litres"),
+    String(withoutNumber("The kitchen used {S1} litres")),
+  );
   // The same answer gives the same graph twice.
   {
     const c = the("joined-groups"),

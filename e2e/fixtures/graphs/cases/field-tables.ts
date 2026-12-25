@@ -76,7 +76,13 @@ export const TABLES: Record<string, Case> = {
       const rows: Cell[][] = [];
       [70, 50, 90, 60, 80, 40, 100].forEach((t, i) =>
         run(6, 10, 10).forEach((m, j) =>
-          rows.push([rows.length + 1, t, m, fix(90.4 * bell(t, 71, 34) * bell(m, 41, 33) + 0.8 * wob(i, j) + (t === 70 && m === 40 ? 0.6 : -0.5), 0), "AB"]),
+          rows.push([
+            rows.length + 1,
+            t,
+            m,
+            fix(90.4 * bell(t, 71, 34) * bell(m, 41, 33) + 0.8 * wob(i, j) + (t === 70 && m === 40 ? 0.6 : -0.5), 0),
+            "AB",
+          ]),
         ),
       );
       return readAll([
@@ -121,7 +127,9 @@ export const TABLES: Record<string, Case> = {
         ["", ...run(12, 1)],
         ...[..."ABCDEFGH"].map((r, i): Cell[] => [
           r,
-          ...run(12, 1).map((c): Cell => (c === 12 && i > 5 ? "" : fix(0.07 + 0.98 / (1 + Math.exp((c - 6.3 - 0.02 * i) / 0.25)) + 0.03 * wob(i, c), 3))),
+          ...run(12, 1).map(
+            (c): Cell => (c === 12 && i > 5 ? "" : fix(0.07 + 0.98 / (1 + Math.exp((c - 6.3 - 0.02 * i) / 0.25)) + 0.03 * wob(i, c), 3)),
+          ),
         ]),
       ],
       "# How much garlic extract stops the yeast?\n\nEach row of the 96-well plate was one repeat and each column doubled the dose, from none in column 1. An OD of at least 0.4 counts as growth. From column 7 on nothing grew.",
@@ -183,7 +191,8 @@ export const TABLES: Record<string, Case> = {
         ...run(13, 0, 5).map((d, i): Cell[] => [
           `${d} m`,
           ...run(7).map(
-            (c): Cell => (i === 4 && c === 2 ? "n/a" : i === 9 && c === 5 ? "-" : fix(11 + 0.32 * d + 6 * bell(c, 3, 1.2) * (d / 60) + 1.6 * wob(i, c), 1)),
+            (c): Cell =>
+              i === 4 && c === 2 ? "n/a" : i === 9 && c === 5 ? "-" : fix(11 + 0.32 * d + 6 * bell(c, 3, 1.2) * (d / 60) + 1.6 * wob(i, c), 1),
           ),
         ]),
         ["Average", ...run(7).map((c) => fix(21 + c * 0.1, 1))],
@@ -321,12 +330,18 @@ export const MISSES: Record<string, () => Promise<Material>> = {
   ),
   "marks by week": of(
     "marks.csv",
-    [["student_id", ...run(10, 1).map((w) => `week ${w}`)], ...run(15, 101).map((p, i): Cell[] => [p, ...run(10).map((q) => Math.round(60 + 20 * wob(i, q)))])],
+    [
+      ["student_id", ...run(10, 1).map((w) => `week ${w}`)],
+      ...run(15, 101).map((p, i): Cell[] => [p, ...run(10).map((q) => Math.round(60 + 20 * wob(i, q)))]),
+    ],
     "# Marks by week\n\nWeekly quiz marks for 15 students.",
   ),
   "a runner's splits": of(
     "splits.csv",
-    [["Distance (km)", "Time (min)", "Heart rate (bpm)"], ...run(30, 1).map((k): Cell[] => [k, fix(5.2 * k + 0.4 * wob(k, 1), 1), Math.round(140 + k * 0.8)])],
+    [
+      ["Distance (km)", "Time (min)", "Heart rate (bpm)"],
+      ...run(30, 1).map((k): Cell[] => [k, fix(5.2 * k + 0.4 * wob(k, 1), 1), Math.round(140 + k * 0.8)]),
+    ],
     "# Pacing a 30 km run\n\nMy heart rate rose with every kilometre.",
   ),
   "strength by age and mix": of(

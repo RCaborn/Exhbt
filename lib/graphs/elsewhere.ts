@@ -174,9 +174,11 @@ const names2 = (p: Copied, w: Written): boolean =>
 export const SETTING = /^(?:\s*-?\s*(?:years?|months?|weeks?|days?|hours?|hrs?|h|minutes?|mins?|seconds?|secs?|s)\b|-[a-z]|st\b|nd\b|rd\b|th\b)/i;
 /** The words before a setting, and before a reading. */
 const AT = /\b(?:at|in|between|over|with|for|under|of|aged?|about|around)\s+(?:about\s+)?$/i,
-  GIVEN = /(?:\b(?:was|were|is|are|reached|hit|averaged|gave|to|by|lost|gained|rose|fell|only|just|about|nearly|near|peaked at|stayed at)\s+|[,;:]\s*)$/i;
+  GIVEN =
+    /(?:\b(?:was|were|is|are|reached|hit|averaged|gave|to|by|lost|gained|rose|fell|only|just|about|nearly|near|peaked at|stayed at)\s+|[,;:]\s*)$/i;
 /** The words before a level, and never before a change. */
-const LEVEL = /\b(?:at|was|were|is|are|of|only|just|from|to|reached|hit|averaged|scored)\s+(?:(?:about|only|just|nearly|over|under|around|almost)\s+)*$/i;
+const LEVEL =
+  /\b(?:at|was|were|is|are|of|only|just|from|to|reached|hit|averaged|scored)\s+(?:(?:about|only|just|nearly|over|under|around|almost)\s+)*$/i;
 const KEPT =
     /\b(?:stay(?:ed|s)?|was|were|is|are|kept|keeps?|remain(?:ed|s)?|reach(?:ed|es)?|went|got|rose|fell|held)\s+(?:just |well )?(?:above|below|over|under|at|around|near|between)\s+$/i,
   PAID = /\b(?:costs?|earn(?:ed|s)|made|raised|paid|spent|took|sold for|worth|charged)\s+(?:(?:about|only|just|nearly|over|under)\s+)?$/i;
@@ -284,7 +286,8 @@ export function reckoner(
     }
   };
   for (const l of all) if (l.length <= 40) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) two(l[i]!, l[j]!);
-  if (sums && p.kind !== "cloud") for (const l of cols.map(real)) if (l.length <= 40) l.forEach((a, i) => l.slice(i + 1).forEach((b) => level.push(a + b)));
+  if (sums && p.kind !== "cloud")
+    for (const l of cols.map(real)) if (l.length <= 40) l.forEach((a, i) => l.slice(i + 1).forEach((b) => level.push(a + b)));
   // How far each is from the line on the graph.
   if (p.limit?.on === "values") for (const v of all.flat()) gap.push(v - p.limit.v);
   // What each row changed by, on average, and what they all changed by together.
@@ -337,7 +340,9 @@ export function reckoner(
             (/\b(?:by|gap|difference|apart|within|only|another|extra|up|down|about|nearly|over|under|lost|gained|rose|fell|grew|saved|dropped|cut|shrank|added?|adds)\s+[£$€]?$/i.test(
               before,
             ) ||
-              /^\s*[a-z%°£$€/²³]*\s*(?:[a-z]+\s+)?(?:more|less|fewer|higher|lower|apart|extra|ahead|behind|gap|difference|[a-z]{2,}er)\b/i.test(after) ||
+              /^\s*[a-z%°£$€/²³]*\s*(?:[a-z]+\s+)?(?:more|less|fewer|higher|lower|apart|extra|ahead|behind|gap|difference|[a-z]{2,}er)\b/i.test(
+                after,
+              ) ||
               w.text.search(/\d/) < 0);
     },
   };
@@ -387,7 +392,9 @@ const akin = (a: Word, b: Word): boolean => {
 function another(f: Field, text: string, p: Copied, paper: Paper): string | null {
   const m = masked(f, text),
     nouns = (x: string) => wordsOf(x).filter((w) => !w.small && w.n === undefined),
-    t = nouns(m.s.replace(/[\u2460\u2461]+/g, " ")),
+    /* "Printed across the load" and "under load" say how it was done, and no more: the heading "load" isn't what such a title is about. */ t = nouns(
+      m.s.replace(/[\u2460\u2461]+/g, " ").replace(/\b(?:across|along|against|under|through)\s+(?:the\s+|its\s+|a\s+)?[a-z]+/gi, " "),
+    ),
     mine = (w: Word) => f.known.some((k) => akin(k, w)) || nouns(p.limit?.name ?? "").some((k) => akin(k, w));
   // The words of the measure itself, and those for its kind: "wait" for a time.
   const own = nouns(`${p.measure} ${p.tail ?? ""}`)
@@ -397,7 +404,13 @@ function another(f: Field, text: string, p: Copied, paper: Paper): string | null
   const here = drawnUnder(p, paper);
   for (const h of measures(paper)) {
     const l = wordsOf(h).filter((w) => !w.small && w.n === undefined && !DULL.test(w.w));
-    if (l.length && !here.has(h.toLowerCase()) && !(l.length === 1 && VERB.test(l[0]!.w)) && !l.some(mine) && l.every((w) => t.some((x) => same(x, w))))
+    if (
+      l.length &&
+      !here.has(h.toLowerCase()) &&
+      !(l.length === 1 && VERB.test(l[0]!.w)) &&
+      !l.some(mine) &&
+      l.every((w) => t.some((x) => same(x, w)))
+    )
       return h;
   }
   return null;

@@ -1,5 +1,6 @@
 import { answers, cap, fine, fitRows, inside, list, low, number, plural, r1, say, set, titleOf, under, word } from "./kit";
 import { LOSS } from "./ground";
+import { coastOf } from "./coast";
 import type { Line } from "@/components/graphs/draw/scene";
 import type { Form, Graph, Mark, Scene, Shade, Vouched } from "./types";
 
@@ -30,7 +31,8 @@ function once<T>(f: (g: Graph) => T): (g: Graph) => T {
   };
 }
 
-export const per = (g: Graph): number => set(g, "per", 0);
+/** For every how many people. A map made of counts and people has no value of its own, so it is always one of these. */
+export const per = (g: Graph): number => Math.max(0, set(g, "per", 0)) || (g.col("v") ? 0 : 100_000);
 /** Every square, with its value worked out from its own cells: a count over the people who live there, or the number as it is. */
 export const squares = once((g: Graph): Sq[] => {
   const [X, Y, V, N, P] = ["x", "y", "v", "n", "people"].map((c) => (g.col(c) ? g.val(c) : [])) as (number | null)[][],
@@ -168,7 +170,8 @@ function fillSquare(
   }
   const { across, step } = laid(f, b, head),
     r = step * 0.37;
-  for (let k = 0, n = count(f, q.v); k < n; k++) into.dots.push([b.x + pad + r + (k % across) * step, b.y + b.h - pad - r - Math.floor(k / across) * step]);
+  for (let k = 0, n = count(f, q.v); k < n; k++)
+    into.dots.push([b.x + pad + r + (k % across) * step, b.y + b.h - pad - r - Math.floor(k / across) * step]);
 }
 const padOf = (w: number) => (w >= 58 ? 9 : w >= 30 ? 4.5 : 2.6);
 /** Dots as large as the fullest square has room for, in rows of five or ten where that costs little, since those can be counted at a glance. */
@@ -245,7 +248,11 @@ export const few = once((g: Graph): number => {
       `\\b(two|three|four|five|six|seven|eight|nine|ten|\\d{1,2}|(?:a )?few|(?:a )?handful of)\\s+(?:[a-z-]+\\s+)?(?:${many1(g)}|places|areas)\\b`,
     ).exec(t)?.[1];
   if (!m || lead(g).length || named(g).length || fewest(t)) return 0;
-  const n = /few/.test(m) ? 3 : /handful/.test(m) ? 5 : Number(m) || ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(m) + 2;
+  const n = /few/.test(m)
+    ? 3
+    : /handful/.test(m)
+      ? 5
+      : Number(m) || ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(m) + 2;
   return n < known(g).length / 2 ? n : 0;
 });
 const topOnes = (g: Graph, n: number): Known[] => [...known(g)].sort((a, b) => b.v - a.v).slice(0, n);
@@ -343,7 +350,9 @@ function paint(s: Scene, g: Graph, p: Plan, bare: boolean): Mark[] {
         s,
         "ground",
         "quiet",
-        q.gone === "left out" ? `M${r1(b.x + b.w * 0.2)} ${r1(b.y + b.h * 0.86)}L${r1(b.x + b.w * 0.8)} ${r1(b.y + b.h * (p.cw >= 58 ? 0.42 : 0.14))}` : "",
+        q.gone === "left out"
+          ? `M${r1(b.x + b.w * 0.2)} ${r1(b.y + b.h * 0.86)}L${r1(b.x + b.w * 0.8)} ${r1(b.y + b.h * (p.cw >= 58 ? 0.42 : 0.14))}`
+          : "",
         1,
       );
   }
@@ -377,7 +386,10 @@ function paint(s: Scene, g: Graph, p: Plan, bare: boolean): Mark[] {
     for (const q of K.filter((k) => (L.length ? ring.slice(0, 1).includes(k.i) : hot.has(k.i)))) {
       const b = box(p, q),
         e = p.gap >= 6 ? 1 : 0.5;
-      s.add("finding", `<rect class="gx-ring" x="${r1(b.x - e)}" y="${r1(b.y - e)}" width="${r1(b.w + 2 * e)}" height="${r1(b.h + 2 * e)}" rx="${rx + e}"/>`);
+      s.add(
+        "finding",
+        `<rect class="gx-ring" x="${r1(b.x - e)}" y="${r1(b.y - e)}" width="${r1(b.w + 2 * e)}" height="${r1(b.h + 2 * e)}" rx="${rx + e}"/>`,
+      );
     }
   return K.map((q) => {
     const b = box(p, q);
@@ -419,7 +431,9 @@ export function drawSquares(s: Scene, form: Form, g: Graph): void {
     most = s.phone ? s.w - 4 : Math.min(s.w, 330),
     over: Line[] = fitRows(s, F.over, most, "r", 3).map((text) => ({ text }));
   const roomy =
-    F.items.reduce((a, it) => a + Math.max(s.m(it.text, z, "b"), s.m(it.big, big, "f")) + 26, F.items.some((it) => it.shade === "ring") ? 19 : 0) - 26 <= most;
+    F.items.reduce((a, it) => a + Math.max(s.m(it.text, z, "b"), s.m(it.big, big, "f")) + 26, F.items.some((it) => it.shade === "ring") ? 19 : 0) -
+      26 <=
+    most;
   const lines = F.items.map((it): Line[] => {
     const strong = it.shade !== "soft";
     return [
@@ -450,7 +464,7 @@ export function drawSquares(s: Scene, form: Form, g: Graph): void {
       return true;
     };
   let at: { x: number; y: number } | null = null;
-  const px = side ? 0 : Math.max(0, (s.w - mapW) / 2),
+  const px = side || inNI(g) ? 0 : Math.max(0, (s.w - mapW) / 2),
     p: Plan = { x: px + 2, y: 2, cw: c.cw - 4 / W, ch: c.ch, gap: c.gap };
   if (side) at = { x: mapW + 36, y: 2 };
   else {
@@ -474,9 +488,42 @@ export function drawSquares(s: Scene, form: Form, g: Graph): void {
     s.write("finding", lines[k]!, x + own, at1, "start");
     x += itemW[k]! + own + 26;
   });
-  s.h = Math.max(mapH + 6, top + blockH + 4);
+  // Eleven squares have the shape of nothing in particular, so a small outline shows which corner of these islands they are.
+  if (inNI(g)) {
+    const isle = s.w - mapW - 16,
+      y0 = isle >= 62 ? (side ? top + blockH + 28 : 2) : 3 * (c.ch + c.gap) + 4,
+      w = isle >= 62 ? Math.min(isle, 118) : Math.min(72, (top - y0 + 4) / 1.24);
+    if (w >= 44) {
+      isles(s, s.w - w, y0, w);
+      s.h = Math.max(s.h, y0 + w * 1.24 + 4);
+    }
+  }
+  s.h = Math.max(s.h, mapH + 6, top + blockH + 4);
   gaps(g).forEach((t) => under(s, t));
   answers(s, form, g, marks, [...darkOnes(g)]);
+}
+const inNI = (g: Graph) => set<string>(g, "of", "") === "Northern Ireland";
+/** Great Britain and Ireland in a corner, with Northern Ireland filled in. */
+function isles(s: Scene, x: number, y: number, w: number): void {
+  const k = w / 7.4,
+    at = ([a, b]: readonly [number, number]) => `${r1(x + (a + 10.6) * 0.574 * k)} ${r1(y + (59 - b) * k)}`,
+    draw1 = (l: readonly (readonly [number, number])[]) => {
+      let d = "",
+        last = "";
+      l.forEach((q, i) => {
+        const p = at(q);
+        if (p === last) return;
+        d += `${i ? "L" : "M"}${p}`;
+        last = p;
+      });
+      return d;
+    },
+    whole = coastOf("isles")
+      .lines.filter((l) => l[0]![1] < 58.7 && l.length > 22)
+      .map((l) => l.filter((_, i) => i % 3 === 0 || i === l.length - 1));
+  fine(s, "ground", "quiet", whole.map(draw1).join(""), 1);
+  s.add("finding", `<path class="gx-fill gx-strong" d="${draw1(coastOf("ni").lines[0]!)}z"/>`);
+  s.room.hold({ x, y, w, h: w * 1.24 }, "mark");
 }
 export function tileSquares(s: Scene, form: Form, g: Graph): void {
   const H = s.tall ?? s.w * 0.75,
@@ -489,6 +536,29 @@ export function tileSquares(s: Scene, form: Form, g: Graph): void {
     h = n * (cell + gap) - gap;
   s.h = H;
   answers(s, form, g, paint(s, g, { x: (s.w - w) / 2, y: (H - h) / 2, cw, ch: cell, gap }, true), [...darkOnes(g)]);
+}
+/** Under a tile: two parts of the map with what each came to, or the darkest place with its own number. */
+export function keySquares(g: Graph): ReturnType<NonNullable<Form["key"]>> {
+  const D = darkOnes(g),
+    K = known(g),
+    G = [...new Set(K.map((q) => q.group).filter(Boolean))],
+    said = (v: number, dp: number) => say(v, Math.min(dp, 1), unitOf(g)),
+    of = (n: string) => K.filter((q) => q.group === n);
+  if (G.length === 2) {
+    const F = factsSquares(g),
+      both = G.map((n) => ({ n, v: F.find((f) => f.key === `group:${n}`), dark: of(n).every((q) => D.has(q.i)) && D.size === of(n).length }));
+    if (both.every((b) => b.v))
+      return both
+        .sort((a, b) => b.v!.value - a.v!.value)
+        .map((b, _, L) => ({
+          ...(L.some((q) => q.dark) ? { shade: b.dark ? ("strong" as const) : ("soft" as const) } : {}),
+          name: b.n,
+          text: said(b.v!.value, b.v!.dp),
+        }));
+  }
+  return K.filter((q) => D.has(q.i))
+    .slice(0, D.size > 2 ? 0 : 2)
+    .map((q) => ({ shade: "strong" as const, name: q.name, text: told(g, q.v!) }));
 }
 /** "The City of London" in a sentence. */
 export const the = (n: string) =>
@@ -529,10 +599,14 @@ export function countSquares(g: Graph, brief: boolean): string {
       !unitOf(g) &&
       !(f.how === "dots" && f.step === 1 && / /.test(n) && !/s$/.test(n)),
     every = k ? (k === 1 ? " a person" : ` ${brief ? "per" : "for every"} ${number(k)} people`) : "",
-    each = brief ? `Squares are ${many1(g)}.` : `Each square is ${/^[aeiou]/i.test(one1(g)) ? "an" : "a"} ${one1(g)}.`;
+    land = set<string>(g, "of", ""),
+    whereto = !land || /^the world$/.test(land) || titleOf(g).toLowerCase().includes(land.replace(/^the /, "").toLowerCase()) ? "" : ` in ${land}`,
+    each = brief ? `Squares are ${many1(g)}${whereto}.` : `Each square is ${/^[aeiou]/i.test(one1(g)) ? "an" : "a"} ${one1(g)}${whereto}.`;
   if (f.how === "size") return brief ? `${each} Larger dots are higher figures.` : `${each} A larger dot is ${more(g)}.`;
   if (f.how === "lines")
-    return brief ? "One line is the lowest fifth, five the highest." : `${each} One line is the lowest fifth for ${low(measured(g))}, five the highest.`;
+    return brief
+      ? "One line is the lowest fifth, five the highest."
+      : `${each} One line is the lowest fifth for ${low(measured(g))}, five the highest.`;
   const dot = plain1 ? (f.step === 1 ? `one ${singular(low(n))}` : `${number(f.step, dps(f.step))} ${low(n)}`) : say(f.step, dps(f.step), unitOf(g));
   return `${each} ${brief ? "A" : "One"} dot ${plain1 || unitOf(g) ? "is" : "stands for"} ${dot}${every}${k > 1 && !brief ? " who live there" : ""}.`;
 }
@@ -569,7 +643,9 @@ export function ownSquares(g: Graph): string {
 }
 const more = (g: Graph): string => {
   const m = low(measured(g));
-  return /^(?:number of |rate|share|percentage|average|median|mean)/.test(m) || !/s(?: |$)/.test(m) ? `a higher ${m.replace(/^the /, "")}` : `more ${m}`;
+  return /^(?:number of |rate|share|percentage|average|median|mean)/.test(m) || !/s(?: |$)/.test(m)
+    ? `a higher ${m.replace(/^the /, "")}`
+    : `more ${m}`;
 };
 export function factsSquares(g: Graph): Vouched[] {
   const K = known(g),
@@ -619,7 +695,13 @@ export function factsSquares(g: Graph): Vouched[] {
               unit,
               says: `${x > 1 ? "more higher above" : "fewer lower below"} than gap difference ${a} ${b}`,
             },
-            { key: `percent:${a}/${b}`, value: Math.abs(x - 1) * 100, dp: 0, unit: "%", says: `${x > 1 ? "more higher" : "fewer lower less"} than ${a} ${b}` },
+            {
+              key: `percent:${a}/${b}`,
+              value: Math.abs(x - 1) * 100,
+              dp: 0,
+              unit: "%",
+              says: `${x > 1 ? "more higher" : "fewer lower less"} than ${a} ${b}`,
+            },
           );
         }
   order.forEach((q) =>
@@ -636,9 +718,20 @@ export function factsSquares(g: Graph): Vouched[] {
       out.push({ key: `top:${n}`, value: shareOf(g, n)!, dp: 0, unit: "%", says: `of all in the ${n} ${many} with the most together` });
   for (const q of K)
     if (q.v < 0)
-      out.push({ key: `fall:${q.name}`, value: -q.v, dp, unit, says: `${what} ${q.name} shrank fell lost dropped by${q.i === by.at(-1)!.i ? " most" : ""}` });
+      out.push({
+        key: `fall:${q.name}`,
+        value: -q.v,
+        dp,
+        unit,
+        says: `${what} ${q.name} shrank fell lost dropped by${q.i === by.at(-1)!.i ? " most" : ""}`,
+      });
   if (by.length > 1 && by.at(-1)!.v > 0)
-    out.push({ key: "span", value: by[0]!.v / by.at(-1)!.v, dp: 1, says: `times as many most fewest highest lowest ${by[0]!.name} ${by.at(-1)!.name}` });
+    out.push({
+      key: "span",
+      value: by[0]!.v / by.at(-1)!.v,
+      dp: 1,
+      says: `times as many most fewest highest lowest ${by[0]!.name} ${by.at(-1)!.name}`,
+    });
   if (k)
     order.forEach((q) =>
       out.push(

@@ -73,7 +73,10 @@ test("a whole table on one line, as text pasted out of a PDF often is", async ()
   ]);
   const same = (what: string, t: string) => equal(what, read(t), { tables: [], prose: t });
   same("numbers that don't come out even", "Load (N) Mean (mm) 0 0 1 4.2 2 8.1 3");
-  same("a sentence with two lengths in it", "We used a rod (2 m) and a wire (3 mm) in runs 1 2 and 3 to see which would bend before the load slipped.");
+  same(
+    "a sentence with two lengths in it",
+    "We used a rod (2 m) and a wire (3 mm) in runs 1 2 and 3 to see which would bend before the load slipped.",
+  );
   same("two rows are too few", "Load (N) Mean (mm) Spread (mm) 0 0 0 1 4.2 0.3");
   same("headings without units can't be told apart", "Load Mean spread 0 0 0 1 4.2 0.3 2 8.1 0.4 3 12.2 0.5");
   same("a name that comes twice", "Height (cm) Width (cm) Oak 12 3.4 Oak 9 2.8 Ash 14 3.1 Yew 8 2.2");

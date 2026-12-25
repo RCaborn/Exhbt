@@ -112,7 +112,12 @@ test("the stay form: what it is offered for, what it draws and says, and what it
     ],
     report("Of those who joined in January, 41% were still using it after four months."),
   );
-  G.app = drawn("stay", app, { title: "Of those who joined in January, 41% were left after 4 months", strong: ["January"], rowIs: "user", rowsAre: "users" });
+  G.app = drawn("stay", app, {
+    title: "Of those who joined in January, 41% were left after 4 months",
+    strong: ["January"],
+    rowIs: "user",
+    rowsAre: "users",
+  });
   keeps("app", G.app);
 
   // 6. Codes with a key under the table, and people in no order.
@@ -178,7 +183,12 @@ test("the stay form: what it is offered for, what it draws and says, and what it
     ],
     report("Apprentices stayed longer than direct hires."),
   );
-  G.staff = drawn("stay", staff, { title: "Apprentices stayed longer than direct hires", strong: ["Apprentice"], rowIs: "employee", rowsAre: "employees" });
+  G.staff = drawn("stay", staff, {
+    title: "Apprentices stayed longer than direct hires",
+    strong: ["Apprentice"],
+    rowIs: "employee",
+    rowsAre: "employees",
+  });
   keeps("staff", G.staff, { spare: ["edit"] });
 
   // What the numbers are.

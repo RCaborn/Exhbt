@@ -19,7 +19,16 @@ test("round6-n", async () => {
   type Made = { head: string; rows: string[]; a: Record<string, unknown>; text?: string; title?: string; again?: boolean };
   /** A write-up with one table, and the answer copied from it. */
   async function made(m: Made): Promise<Out["d"]> {
-    const answer = { finding: "", kind: "dots", across: [], strong: [], title: m.title ?? "", note: { text: "", on: "", at: "" }, tested: "", ...m.a };
+    const answer = {
+      finding: "",
+      kind: "dots",
+      across: [],
+      strong: [],
+      title: m.title ?? "",
+      note: { text: "", on: "", at: "" },
+      tested: "",
+      ...m.a,
+    };
     return (
       await run({
         id: "",
@@ -46,7 +55,9 @@ test("round6-n", async () => {
   const hidden = (g: Checked | null | undefined) => (g ? table1(g) : "no graph"),
     pressed = (g: Checked | null | undefined) => (g ? press(g).join(" | ") : "no graph");
   const values = (g: Checked | null | undefined): number[] =>
-    (g?.data?.cols ?? []).filter((c) => c.type === "number").flatMap((c) => c.v!.map((v: any) => (v === null ? NaN : v / 10 ** ((c as any).dp ?? 0))));
+    (g?.data?.cols ?? [])
+      .filter((c) => c.type === "number")
+      .flatMap((c) => c.v!.map((v: any) => (v === null ? NaN : v / 10 ** ((c as any).dp ?? 0))));
   /** Where a number would stand across the picture, from two that are drawn on it: 0 is its left edge and 1 its right. */
   const stands = (g: Checked | null | undefined, at: number): number => {
     if (!g) return NaN;
@@ -76,7 +87,11 @@ test("round6-n", async () => {
       title: "The bowline held the most",
     };
     const g = (await made(knots)).plain;
-    is("±: three rows are drawn at their first numbers", near(values(g), 41.6, 37.2, 25.9) && /41\.6/.test(seen(g)) && !/2\.3/.test(seen(g)), seen(g));
+    is(
+      "±: three rows are drawn at their first numbers",
+      near(values(g), 41.6, 37.2, 25.9) && /41\.6/.test(seen(g)) && !/2\.3/.test(seen(g)),
+      seen(g),
+    );
     is("±: the hidden table keeps what was typed", /41\.6 ± 2\.3/.test(hidden(g)), hidden(g));
     is("±: so does the reading under the finger", /37\.2 ± 3\.1/.test(finger(g)), finger(g));
     is("±: and the press", /25\.9 ± 1\.8/.test(pressed(g)), pressed(g));
@@ -86,11 +101,19 @@ test("round6-n", async () => {
       await made({
         head: "Sowing | Shoot height",
         rows: ["Shallow | 11.4 +/- 0.8 cm", "Middling | 14.9 +/- 1.1 cm", "Deep | 6.2 +/- 0.9 cm"],
-        a: { measure: "Shoot height", rows: rowsOf("Shallow | 11.4 +/- 0.8 cm", "Middling | 14.9 +/- 1.1 cm", "Deep | 6.2 +/- 0.9 cm"), strong: ["Middling"] },
+        a: {
+          measure: "Shoot height",
+          rows: rowsOf("Shallow | 11.4 +/- 0.8 cm", "Middling | 14.9 +/- 1.1 cm", "Deep | 6.2 +/- 0.9 cm"),
+          strong: ["Middling"],
+        },
         title: "Seeds sown at a middling depth grew tallest",
       })
     ).plain;
-    is("+/-: with its unit after the spread", near(values(seeds), 11.4, 14.9, 6.2) && /cm/.test(seen(seeds)) && !/11\.4\+/.test(seen(seeds)), seen(seeds));
+    is(
+      "+/-: with its unit after the spread",
+      near(values(seeds), 11.4, 14.9, 6.2) && /cm/.test(seen(seeds)) && !/11\.4\+/.test(seen(seeds)),
+      seen(seeds),
+    );
     const milk = (
       await made({
         head: "Milk | Fridge | Worktop",
@@ -122,13 +145,22 @@ test("round6-n", async () => {
     ).plain;
     is("±: a line", near(values(dough), 20.1, 28.4, 39.7, 44.2) && /44\.2 ± 2\.6/.test(hidden(dough)), hidden(dough));
     is("±: a reading on the line", /39\.7 ± 2(?:\.0)?/.test(finger(dough)), finger(dough));
-    is("±: a file's own column", cellNumber("41.6 ± 2.3")?.v === 41.6 && cellNumber("182 +/- 9")?.v === 182 && cellNumber("11.4 ± 0.8 cm")?.unit === "cm", [
-      cellNumber("41.6 ± 2.3"),
-      cellNumber("11.4 ± 0.8 cm"),
-    ]);
+    is(
+      "±: a file's own column",
+      cellNumber("41.6 ± 2.3")?.v === 41.6 && cellNumber("182 +/- 9")?.v === 182 && cellNumber("11.4 ± 0.8 cm")?.unit === "cm",
+      [cellNumber("41.6 ± 2.3"), cellNumber("11.4 ± 0.8 cm")],
+    );
     // Stays.
-    is("stays: a + after a number is still more than it", cellNumbers("600+")[0]?.bound === "+" && cellNumbers("600+")[0]?.v === 600, cellNumbers("600+"));
-    is("stays: a spread in brackets", cellNumber("41.6 (2.3)")?.v === 41.6 && cellNumbers("41.6 (SD 2.3)")[0]?.v === 41.6, cellNumbers("41.6 (SD 2.3)"));
+    is(
+      "stays: a + after a number is still more than it",
+      cellNumbers("600+")[0]?.bound === "+" && cellNumbers("600+")[0]?.v === 600,
+      cellNumbers("600+"),
+    );
+    is(
+      "stays: a spread in brackets",
+      cellNumber("41.6 (2.3)")?.v === 41.6 && cellNumbers("41.6 (SD 2.3)")[0]?.v === 41.6,
+      cellNumbers("41.6 (SD 2.3)"),
+    );
     is("stays: a range is no number with a spread", cellNumbers("12-18").length === 0 && cellNumber("12-18") === null, cellNumbers("12-18"));
     is("stays: a tolerance by itself is no reading", cellNumber("± 0.5") === null || cellNumber("± 0.5")!.v !== -0.5, cellNumber("± 0.5"));
     is("stays: a sum is no spread", cellNumber("12 + 9") === null && cellNumber("12/9") === null, [cellNumber("12 + 9"), cellNumber("12/9")]);
@@ -190,7 +222,10 @@ test("round6-n", async () => {
     is("KB, MB and GB on one scale", s.length === 3 && Math.abs(Math.max(...s) / Math.min(...s) - 1.4e9 / 840e3) < 5, s);
     is(
       "a file's own column",
-      cellNumber("2.3M")?.unit === "M" && cellNumber("15.4 million")?.unit === "M" && cellNumber("1.1B")?.unit === "bn" && unitFactor("K", "M") === 1e-3,
+      cellNumber("2.3M")?.unit === "M" &&
+        cellNumber("15.4 million")?.unit === "M" &&
+        cellNumber("1.1B")?.unit === "bn" &&
+        unitFactor("K", "M") === 1e-3,
       [cellNumber("2.3M"), cellNumber("1.1B")],
     );
     const ones = (
@@ -350,7 +385,11 @@ test("round6-n", async () => {
         title: "Kit spelt the most words right",
       })
     ).plain;
-    is("17 out of 25", near(values(spell), 22, 17, 12) && stands(spell, 25) < 1 && stands(spell, 25) > 0.85, [values(spell), stands(spell, 25), seen(spell)]);
+    is("17 out of 25", near(values(spell), 22, 17, 12) && stands(spell, 25) < 1 && stands(spell, 25) > 0.85, [
+      values(spell),
+      stands(spell, 25),
+      seen(spell),
+    ]);
     // Stays.
     is("stays: a date with strokes", cellNumbers("4/11/2023").length === 0 && cellNumbers("4.1.2023").length === 0, cellNumbers("4.1.2023"));
     is("stays: two whole numbers over each other are both read", cellNumbers("30/40").length === 2, cellNumbers("30/40"));
@@ -477,7 +516,13 @@ test("round6-n", async () => {
       await made({
         head: "Hand | 10 s | 60 s",
         rows: ["Left | 31 | 22", "Right | 38 | 29", "Both | 64 | 47"],
-        a: { kind: "pairs", measure: "Grip", across: ["10 s", "60 s"], rows: rowsOf("Left | 31 | 22", "Right | 38 | 29", "Both | 64 | 47"), strong: ["Both"] },
+        a: {
+          kind: "pairs",
+          measure: "Grip",
+          across: ["10 s", "60 s"],
+          rows: rowsOf("Left | 31 | 22", "Right | 38 | 29", "Both | 64 | 47"),
+          strong: ["Both"],
+        },
         title: "Grip fell within a minute",
       })
     ).plain;
@@ -497,10 +542,11 @@ test("round6-n", async () => {
       headingUnit("Length cm").unit === "cm" && headingUnit("Max temp °C").unit === "°C" && headingUnit("L (cm)").unit === "cm",
       headingUnit("Max temp °C"),
     );
-    is("stays: a number in a heading that names a measure", headingUnit("Weight at 10 weeks (g)").unit === "g" && headingUnit("10 swings /s").unit === "s", [
-      headingUnit("Weight at 10 weeks (g)"),
-      headingUnit("10 swings /s"),
-    ]);
+    is(
+      "stays: a number in a heading that names a measure",
+      headingUnit("Weight at 10 weeks (g)").unit === "g" && headingUnit("10 swings /s").unit === "s",
+      [headingUnit("Weight at 10 weeks (g)"), headingUnit("10 swings /s")],
+    );
     const c = (
       await made({
         head: "Mug | At 5 (°C) | At 30 (°C)",
@@ -864,7 +910,13 @@ test("round6-n", async () => {
       await made({
         head: "Year | Gold | Silver | Bronze",
         rows: ["2004 | 9 | 9 | 12", "2008 | 19 | 13 | 19", "2012 | 29 | 18 | 18"],
-        a: { kind: "lines", measure: "Medals", across: ["2004", "2008", "2012"], rows: rowsOf("Gold | 9 | 19 | 29", "Silver | 9 | 13 | 18"), strong: ["Gold"] },
+        a: {
+          kind: "lines",
+          measure: "Medals",
+          across: ["2004", "2008", "2012"],
+          rows: rowsOf("Gold | 9 | 19 | 29", "Silver | 9 | 13 | 18"),
+          strong: ["Gold"],
+        },
         title: "Gold medals grew fastest",
       })
     ).plain;

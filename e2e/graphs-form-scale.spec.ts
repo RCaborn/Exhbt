@@ -38,7 +38,10 @@ test("the scale form: what it is offered for, what it draws and says, and what i
   );
 
   /* a form's export */
-  const form1 = await make(Z.form(), { title: "More than half did not trust it with their card details", strong: ["I trusted it with my card details"] });
+  const form1 = await make(Z.form(), {
+    title: "More than half did not trust it with their card details",
+    strong: ["I trusted it with my card details"],
+  });
   keeps("form", form1, { edit: { part: "s5", row: 3, to: 60 } });
   if (form1) {
     const rows = Z.form()[1],
@@ -46,7 +49,8 @@ test("the scale form: what it is offered for, what it draws and says, and what i
       S = form1.recipe.set!.steps as string[];
     is(
       "form: each count is the file's own",
-      JSON.stringify(counts(form1, "I trusted it with my card details")) === JSON.stringify(S.map((w) => rows.slice(1).filter((r) => r[j] === w).length)),
+      JSON.stringify(counts(form1, "I trusted it with my card details")) ===
+        JSON.stringify(S.map((w) => rows.slice(1).filter((r) => r[j] === w).length)),
     );
     is(
       "form: a statement is named by itself and not by the question over them all",
@@ -65,7 +69,10 @@ test("the scale form: what it is offered for, what it draws and says, and what i
       "counted: the steps run from disagreeing to agreeing",
       (counted.recipe.set!.steps as string[])[0] === "Strongly disagree" && counts(counted, "My parents help me with it").join() === "21,34,20,19,6",
     );
-    is("counted: the statement that is a complaint is marked", JSON.stringify(counted.recipe.set!.bad) === JSON.stringify(["I get too much homework"]));
+    is(
+      "counted: the statement that is a complaint is marked",
+      JSON.stringify(counted.recipe.set!.bad) === JSON.stringify(["I get too much homework"]),
+    );
     const b = recounted(edited(counted, { part: "s4", row: 3, to: 60 }));
     is("counted: an edited count changes the title's share", !title(b).includes("25%"), title(b));
   }
@@ -159,7 +166,10 @@ test("the scale form: what it is offered for, what it draws and says, and what i
     "module: a code in front of an answer isn't part of it",
     coded5?.recipe.set!.middle === "neutral" && (coded5?.recipe.set!.steps as string[])[4] === "Strongly agree",
   );
-  is("module: every answer is counted", !!coded5 && [0, 1, 2].every((i) => [1, 2, 3, 4, 5].reduce((a, k) => a + (G(coded5).val(`s${k}`)[i] ?? 0), 0) === 33));
+  is(
+    "module: every answer is counted",
+    !!coded5 && [0, 1, 2].every((i) => [1, 2, 3, 4, 5].reduce((a, k) => a + (G(coded5).val(`s${k}`)[i] ?? 0), 0) === 33),
+  );
   const halls: [string, (string | number)[][], string] = [
       "halls.csv",
       [["ref", "B1", "B2", "B3"], ...Array.from({ length: 30 }, (_, i) => [i + 1, 1 + (i % 5), 1 + (i % 4), 4 + (i % 2)])],

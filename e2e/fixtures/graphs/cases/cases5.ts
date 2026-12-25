@@ -5,7 +5,8 @@
 import type { Case } from "./cases3";
 import type { Q4 } from "./picks4";
 type Cell = string | number;
-const csv = (rows: Cell[][]) => rows.map((r) => r.map((c) => (/[",]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c)).join(",")).join("\n") + "\n";
+const csv = (rows: Cell[][]) =>
+  rows.map((r) => r.map((c) => (/[",]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c)).join(",")).join("\n") + "\n";
 const dice = (seed: number) => () => {
   seed = (seed * 1103515245 + 12345) % 2147483648;
   return seed / 2147483648;
@@ -220,12 +221,31 @@ export const RIGHT5: [string, Q4][] = [
       title: "Heating took more than half of the bill, [Share of the bill, Heating]",
     },
   ],
-  ["f9", { form: "few", table: "", y: ["<31 of 40>", "<14 of 40>", "<6 of 40>"], mark: "<6 of 40>", title: "Only <6 of 40> patients could name the helpline" }],
-  ["f10", { form: "time", x: "Minutes", y: ["Dough height (mm)"], mark: "<96>", title: "Dough rose from <40> to <96> in 80 minutes, then nearly stopped" }],
+  [
+    "f9",
+    {
+      form: "few",
+      table: "",
+      y: ["<31 of 40>", "<14 of 40>", "<6 of 40>"],
+      mark: "<6 of 40>",
+      title: "Only <6 of 40> patients could name the helpline",
+    },
+  ],
+  [
+    "f10",
+    { form: "time", x: "Minutes", y: ["Dough height (mm)"], mark: "<96>", title: "Dough rose from <40> to <96> in 80 minutes, then nearly stopped" },
+  ],
   ["f11", { view: "V1", title: "Climbing overtook both other clubs, reaching <91> members in 2024" }],
   [
     "f12",
-    { form: "marks", y: ["Lead (µg/l)"], by: "Tap", mark: "Lead, Workshop", title: "Four of six taps were over the legal limit for lead", line: "Legal limit" },
+    {
+      form: "marks",
+      y: ["Lead (µg/l)"],
+      by: "Tap",
+      mark: "Lead, Workshop",
+      title: "Four of six taps were over the legal limit for lead",
+      line: "Legal limit",
+    },
   ],
 ];
 export const WRONG5: [string, Q4][] = [
@@ -255,7 +275,16 @@ export const WRONG5: [string, Q4][] = [
   ["f6", { form: "cloud", x: "Clay (%)", y: ["Drainage (mm/h)"], title: "Soil with more clay drained faster" }],
   ["f7", { view: "V1", title: "<30%> of weekday calls were answered" }],
   ["f8", { form: "marks", y: ["Share of the bill (%)"], by: "Use", mark: "Share of the bill, Heating", title: "Hot water cost more than heating" }],
-  ["f9", { form: "few", table: "", y: ["<31 of 40>", "<14 of 40>", "<6 of 40>"], mark: "<31 of 40>", title: "<31 of 40> patients read past the first page" }],
+  [
+    "f9",
+    {
+      form: "few",
+      table: "",
+      y: ["<31 of 40>", "<14 of 40>", "<6 of 40>"],
+      mark: "<31 of 40>",
+      title: "<31 of 40> patients read past the first page",
+    },
+  ],
   ["f10", { form: "time", x: "Minutes", y: ["Dough height (mm)"], mark: "<96>", title: "Dough rose fastest in the last 20 minutes" }],
   ["f11", { view: "V1", title: "All three clubs grew between 2021 and 2024" }],
   [
@@ -434,14 +463,26 @@ export const RIGHT6: [string, Q4][] = [
   ["g9", { form: "time", x: "Week", y: ["Swimmers"], mark: "<118>", title: "A broken boiler nearly halved swimmers in week 4" }],
   [
     "g10",
-    { form: "few", table: "", y: ["<9 of 30>", "<21 of 30>"], mark: "<21 of 30>", title: "After the pledge <21 of 30> staff brought a cup, up from <9 of 30>" },
+    {
+      form: "few",
+      table: "",
+      y: ["<9 of 30>", "<21 of 30>"],
+      mark: "<21 of 30>",
+      title: "After the pledge <21 of 30> staff brought a cup, up from <9 of 30>",
+    },
   ],
 ];
 export const WRONG6: [string, Q4][] = [
   ["g1", { view: "V1", title: "The road got louder further away, up to <74>" }],
   [
     "g2",
-    { form: "marks", y: ["Price a pad (p)"], by: "Shop", mark: "Price a pad, Online", title: "Pads cost three times as much online as in the corner shop" },
+    {
+      form: "marks",
+      y: ["Price a pad (p)"],
+      by: "Shop",
+      mark: "Price a pad, Online",
+      title: "Pads cost three times as much online as in the corner shop",
+    },
   ],
   ["g3", { view: "V1", title: "The kitchen dried out most after the vents were cleared" }],
   [
@@ -459,7 +500,10 @@ export const WRONG6: [string, Q4][] = [
   ["g7", { form: "few", table: "", y: ["<3.4>", "<0.4>"], mark: "<0.4>", title: "The phone was out by only <0.4>" }],
   ["g8", { view: "V1", title: "Roofs had the most jobs in every quarter" }],
   ["g9", { form: "time", x: "Week", y: ["Swimmers"], mark: "<118>", title: "Swimmers rose every week, to [largest Swimmers]" }],
-  ["g10", { form: "few", table: "", y: ["<9 of 30>", "<21 of 30>"], mark: "<21 of 30>", title: "The pledge cut cup use from <21 of 30> to <9 of 30>" }],
+  [
+    "g10",
+    { form: "few", table: "", y: ["<9 of 30>", "<21 of 30>"], mark: "<21 of 30>", title: "The pledge cut cup use from <21 of 30> to <9 of 30>" },
+  ],
 ];
 
 /* The last set, on ten more subjects, run once when the mending had stopped. Its first count is the honest one. */
@@ -595,14 +639,23 @@ export const RIGHT7: [string, Q4][] = [
   ["h9", { view: "V1", title: "Only helmet C broke the <250> limit" }],
   [
     "h10",
-    { form: "few", table: "", y: ["<11 of 25>", "<19 of 25>"], mark: "<19 of 25>", title: "With badges, <19 of 25> new starters could name three colleagues" },
+    {
+      form: "few",
+      table: "",
+      y: ["<11 of 25>", "<19 of 25>"],
+      mark: "<19 of 25>",
+      title: "With badges, <19 of 25> new starters could name three colleagues",
+    },
   ],
 ];
 export const WRONG7: [string, Q4][] = [
   ["h1", { form: "time", x: "Day", y: ["Seedlings up"], mark: "<41>", title: "Seedlings kept coming up at the same rate" }],
   ["h2", { view: "V1", title: "The canal path was the quickest way in" }],
   ["h3", { view: "V1", title: "Bread rose more than eggs" }],
-  ["h4", { form: "marks", y: ["Caffeine (mg)"], by: "Grind", mark: "mean Caffeine, Fine", title: "Coarse coffee was stronger, at [mean Caffeine, Fine]" }],
+  [
+    "h4",
+    { form: "marks", y: ["Caffeine (mg)"], by: "Grind", mark: "mean Caffeine, Fine", title: "Coarse coffee was stronger, at [mean Caffeine, Fine]" },
+  ],
   ["h5", { form: "cloud", x: "Height up shore (m)", y: ["Limpets per quadrat"], title: "Limpets crowded together higher up the shore" }],
   ["h6", { view: "V1", title: "Paper forms came back complete more often than online ones" }],
   ["h7", { form: "few", table: "", y: ["<38>", "<21>"], mark: "<21>", title: "Smaller plates halved the waste" }],

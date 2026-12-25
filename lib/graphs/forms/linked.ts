@@ -36,7 +36,11 @@ const NET =
   /\b(?:networks?|link(?:s|ed)?|webs?|ties|nodes?|edges|centrality|connect(?:s|ed|ions?)|who (?:asks?|eats|visits|knows)|pollinat\w+|food web|co-?author\w*|citations?|interactions?)\b/i;
 const clean = (s: string | undefined): string => squash(s ?? ""),
   head = (t: Table, c: Col): string => cap(low(sayCol(t, c.name).replace(/_/g, " ")));
-const named = (t: Table): Col[] => t.cols.filter((c) => !c.made && c.type !== "date" && (c.type === "label" || c.type === "group" || c.type === "other")),
+/** Times that shots or calls start and end at meet end to end, and are nobody. */
+const timed = (c: Col): boolean =>
+  c.raw.length > 0 && c.raw.filter((r) => /^\d{1,3}(?::\d{2}){1,2}(?:[:;.]\d{1,3})?$/.test(r.trim())).length >= c.raw.length * 0.9;
+const named = (t: Table): Col[] =>
+    t.cols.filter((c) => !c.made && !timed(c) && c.type !== "date" && (c.type === "label" || c.type === "group" || c.type === "other")),
   words = (c: Col, R: number[]): string[] => [...new Set(R.map((i) => clean(c.raw[i])).filter(Boolean))];
 /** "cluster 4" and "step 3" are the joins of a tree, which is another picture. */
 const joined = (names: readonly string[]): boolean => names.filter((n) => /^(?:cluster|step|node|join|group)\s?#?\d+$/i.test(n)).length > 1;
@@ -131,7 +135,9 @@ function pairs(t: Table, m: Material): Linked | null {
     .sort((x, y) => Number(WEIGHT.test(sayCol(t, y.name))) - Number(WEIGHT.test(sayCol(t, x.name))))[0];
   const ha = head(t, ca),
     hb = head(t, cb),
-    same = ha.replace(/[\s_]*(?:[12ab]|one|two|first|second)$/i, "").toLowerCase() === hb.replace(/[\s_]*(?:[12ab]|one|two|first|second)$/i, "").toLowerCase(),
+    same =
+      ha.replace(/[\s_]*(?:[12ab]|one|two|first|second)$/i, "").toLowerCase() ===
+      hb.replace(/[\s_]*(?:[12ab]|one|two|first|second)$/i, "").toLowerCase(),
     dir = !best.two && !same;
   let gaps = 0,
     self = 0;
@@ -308,7 +314,8 @@ function grid(t: Table, m: Material): Linked | null {
     },
     dir = R.some((_, a) => R.some((__, b) => a < b && get(a, b) !== get(b, a) && get(a, b) + get(b, a) > 0)),
     half =
-      (dir && R.every((_, a) => R.every((__, b) => a <= b || get(a, b) === 0))) || (dir && R.every((_, a) => R.every((__, b) => a >= b || get(a, b) === 0)));
+      (dir && R.every((_, a) => R.every((__, b) => a <= b || get(a, b) === 0))) ||
+      (dir && R.every((_, a) => R.every((__, b) => a >= b || get(a, b) === 0)));
   const links: Linked["links"] = [];
   R.forEach((_, a) =>
     R.forEach((__, b) => {

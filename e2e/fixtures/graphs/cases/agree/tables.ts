@@ -206,7 +206,8 @@ export const TABLES: Record<string, Case> = {
     rowsAre: "calls",
     also: ["Waits are not normally distributed"],
     not: ["Waits are normally distributed"],
-    report: "# How long do callers wait?\n\nI timed 80 calls. A Q-Q plot of the wait showed that it isn't normally distributed, so I used the median.",
+    report:
+      "# How long do callers wait?\n\nI timed 80 calls. A Q-Q plot of the wait showed that it isn't normally distributed, so I used the median.",
   },
   bolts: {
     rows: bolts(),
@@ -232,8 +233,14 @@ export const NOT: Record<string, { rows: Row[]; report: string }> = {
     ],
     report: "# Reading club\n\nScores before and after agree with what teachers said. Both readings were taken in class.",
   },
-  heightWeight: { rows: [["Person", "Height cm", "Weight kg"], ...watch().slice(1)], report: "# Bodies\n\nI compared the two readings and they agree." },
-  seasons: { rows: [["Site", "Summer count", "Winter count"], ...markers().slice(1)], report: "# Birds\n\nThe summer count and winter count disagree." },
+  heightWeight: {
+    rows: [["Person", "Height cm", "Weight kg"], ...watch().slice(1)],
+    report: "# Bodies\n\nI compared the two readings and they agree.",
+  },
+  seasons: {
+    rows: [["Site", "Summer count", "Winter count"], ...markers().slice(1)],
+    report: "# Birds\n\nThe summer count and winter count disagree.",
+  },
   exams: {
     rows: [["Pupil", "Maths", "English"], ...markers().slice(1)],
     report: "# Two exams\n\nPupils did better in English than in maths, and the two go together.",

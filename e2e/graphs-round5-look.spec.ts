@@ -54,7 +54,12 @@ test("the second look: what it mends, and what it can't let in", async () => {
   const drawn = (looked: unknown, a: unknown = answer) => {
     const d = graphOf(paper.m, paper, a, undefined, looked),
       p = d.plain;
-    return { d, title: p ? fill(p.recipe.title, p.recipe) : null, note: p?.recipe.note ? fill(p.recipe.note, p.recipe) : "", tested: p?.recipe.tested ?? "" };
+    return {
+      d,
+      title: p ? fill(p.recipe.title, p.recipe) : null,
+      note: p?.recipe.note ? fill(p.recipe.note, p.recipe) : "",
+      tested: p?.recipe.tested ?? "",
+    };
   };
 
   /* ---------------- what is sent ---------------- */
@@ -66,7 +71,11 @@ test("the second look: what it mends, and what it can't let in", async () => {
   is("the measure has its unit", /, min$/.test(lines[at("measure") - 1]!.text), lines[at("measure") - 1]);
   {
     const { user, system } = lookAt(paper, answer)!;
-    is("the graph is there as rows", /<graph>[\s\S]*Red \| 58[\s\S]*Line across the graph: Depot's target, 50[\s\S]*<\/graph>/.test(user), user.slice(0, 300));
+    is(
+      "the graph is there as rows",
+      /<graph>[\s\S]*Red \| 58[\s\S]*Line across the graph: Depot's target, 50[\s\S]*<\/graph>/.test(user),
+      user.slice(0, 300),
+    );
     is("so is the write-up", /<write_up>[\s\S]*five mornings each/.test(user));
     is("the rules go with it", system === LOOK_RULES);
     is("no number of ours is in the rules' limits", !/\{/.test(system));
@@ -80,7 +89,9 @@ test("the second look: what it mends, and what it can't let in", async () => {
   }
   is(
     "nothing is sent where nothing can be drawn",
-    lookAt(paper, { ...answer, rows: [] }) === null && lookAt(paper, "rubbish") === null && lookAt(paper, { ...answer, kind: "none", rows: [] }) === null,
+    lookAt(paper, { ...answer, rows: [] }) === null &&
+      lookAt(paper, "rubbish") === null &&
+      lookAt(paper, { ...answer, kind: "none", rows: [] }) === null,
   );
 
   /* ---------------- reading the answer ---------------- */
@@ -142,7 +153,11 @@ test("the second look: what it mends, and what it can't let in", async () => {
     const w = { ...answer, title: "Red finished the round quickest, in 58 minutes" },
       r = drawn(yes({ title: { answer: "false", wrong: "Blue was quickest", better: "Blue finished the round quickest, in 41 minutes" } }), w);
     is("the look's own mending is used", r.title === answer.title, r.title);
-    is("and it is written down", !!r.d.plain?.recipe.notes?.some((n) => /put right/.test(n)) || r.d.misses.some((m) => /quickest/.test(m.what)), r.d.misses);
+    is(
+      "and it is written down",
+      !!r.d.plain?.recipe.notes?.some((n) => /put right/.test(n)) || r.d.misses.some((m) => /quickest/.test(m.what)),
+      r.d.misses,
+    );
     const b = drawn(yes({ title: { answer: "false", wrong: "Blue was quickest", better: "Blue finished in 39 minutes, ahead of the rest" } }), w);
     is("a number that isn't in the source never gets in that way", !/39/.test(b.title ?? "") && !/Red finished/.test(b.title ?? ""), b.title);
     const c = drawn(yes({ title: { answer: "false", wrong: "Blue was quickest", better: "" } }), w);
@@ -157,7 +172,11 @@ test("the second look: what it mends, and what it can't let in", async () => {
   {
     const r = drawn(yes({ title: { answer: "unsure" } }));
     is("the title stands", r.title === answer.title, r.title);
-    is("and is asked about", r.d.questions.length === 1 && /Is this right/.test(r.d.questions[0]!) && r.d.questions[0]!.includes(answer.title), r.d.questions);
+    is(
+      "and is asked about",
+      r.d.questions.length === 1 && /Is this right/.test(r.d.questions[0]!) && r.d.questions[0]!.includes(answer.title),
+      r.d.questions,
+    );
   }
 
   /* ---------------- the note and the line on the test ---------------- */
@@ -175,7 +194,10 @@ test("the second look: what it mends, and what it can't let in", async () => {
   /* ---------------- what the numbers are, and the limit ---------------- */
   {
     const w = { ...answer, measure: "Mean speed, mph" },
-      r = drawn(yes({ measure: { answer: "false", wrong: "they are times", better: "The numbers in the graph are: Mean time for the round, minutes" } }), w);
+      r = drawn(
+        yes({ measure: { answer: "false", wrong: "they are times", better: "The numbers in the graph are: Mean time for the round, minutes" } }),
+        w,
+      );
     is(
       "a wrong measure is put right",
       r.d.plain?.recipe.names?.scale === undefined || /time/i.test(JSON.stringify(r.d.plain?.recipe)),
@@ -198,8 +220,14 @@ test("the second look: what it mends, and what it can't let in", async () => {
     );
     is("a wrong one with nothing better goes", !has(yes({ limit: { answer: "false", wrong: "there is none", better: "" } }), "Depot's target"));
     is("a limit only the look can tell is drawn when it says so", has(yes(), "Depot's target", paper));
-    is("and not when it says otherwise, whatever it offers", !has(yes({ limit: { answer: "false", wrong: "x", better: "Depot's wish" } }), "Depot's", paper));
-    is("a limit the source doesn't name in words we know waits for the look", !JSON.stringify(drawn(undefined).d.plain?.recipe).includes("Depot's target"));
+    is(
+      "and not when it says otherwise, whatever it offers",
+      !has(yes({ limit: { answer: "false", wrong: "x", better: "Depot's wish" } }), "Depot's", paper),
+    );
+    is(
+      "a limit the source doesn't name in words we know waits for the look",
+      !JSON.stringify(drawn(undefined).d.plain?.recipe).includes("Depot's target"),
+    );
     is("an unsure one of those isn't drawn", !JSON.stringify(drawn(yes({ limit: { answer: "unsure" } })).d.plain?.recipe).includes("Depot's target"));
     is(
       "an unsure measure is marked and stays",

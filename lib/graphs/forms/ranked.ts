@@ -16,6 +16,7 @@ import {
   LEAD,
   low,
   made,
+  namesIn,
   number,
   plural,
   r1,
@@ -88,11 +89,16 @@ function rank(g: Graph): Rank {
     all = several ? Math.max(set(g, "people", 0), rows[0]?.n ?? 0) : every.reduce((a, q) => a + q.n, 0),
     few = several ? 0 : Math.min(set(g, "few", 0), Math.max(0, rows.length - 1)),
     keys = keysIn(g),
-    sum = few > 0 && keys.some((k) => /^(?:few|top:|kinds:rest|rest)/.test(k)) && !keys.some((k) => /^(?:n|share):/.test(k) && dark(g).length > 0);
+    sum =
+      few > 0 &&
+      keys.some((k) => /^(?:few|top%?:|kinds:rest|rest)/.test(k)) &&
+      !keys.some((k) => /^(?:n|share):/.test(k) && (g.r.strongs ?? []).includes(k.slice(k.indexOf(":") + 1)));
   const said = g.r.origin === "code" ? (g.r.strongs ?? []) : [...new Set([...set<string[]>(g, "hot", []), ...(g.r.strongs ?? [])])],
     named = rows.filter((q) => said.includes(q.name)),
     lead = new Set(
-      sum ? rows.slice(0, few).map((q) => q.k) : (named.length && named.length <= Math.max(3, rows.length / 2) ? named : rows.slice(0, 1)).map((q) => q.k),
+      sum
+        ? rows.slice(0, few).map((q) => q.k)
+        : (named.length && named.length <= Math.max(3, rows.length / 2) ? named : rows.slice(0, 1)).map((q) => q.k),
     );
   // "Eleven categories had fewer than ten each" is about the short end of the list.
   const under = Number(/^under:(\d+)$/.exec(keys.find((k) => k.startsWith("under:")) ?? "")?.[1] ?? 0),
@@ -159,8 +165,17 @@ function offers(t: Table, m: Material): Offer[] {
 function hotIn(names: readonly string[], told: Told): string[] {
   const given = names.filter((n) => told.strong.some((s) => low(squash(s)) === low(n)));
   if (given.length) return given;
-  const all = said(names, told.title).map((q) => names[q.k]!);
-  return all.length > 2 ? [...new Set(all)] : about(names, told.title, told.strong);
+  const sure = namesIn(names, told.title),
+    all = said(names, told.title)
+      .map((q) => names[q.k]!)
+      .filter((n) => sure.includes(n) && !APART.test(n));
+  return all.length > 2
+    ? [...new Set(all)]
+    : about(
+        names.filter((n) => !APART.test(n)),
+        told.title,
+        told.strong,
+      );
 }
 function build(c: Counted, t: Table, told: Told, m: Material): Made {
   const text = m.wrote ?? m.text,
@@ -273,9 +288,11 @@ function draw(s: Scene, g: Graph): void {
   }
   // On a phone each row of everybody asked has the whole width, with its name and its count over it.
   const over = s.phone && whole,
-    panel = !s.phone && q.few > 0,
     long = [...shown, ...q.foot],
-    nameW = over ? 0 : Math.min(s.phone ? 116 : panel ? 176 : 200, Math.max(...long.map((r) => s.m(r.name, z, q.lead.has(r.k) ? "b" : "r")))) + 1,
+    longest = Math.max(...long.map((r) => s.m(r.name, z, q.lead.has(r.k) ? "b" : "r"))),
+    /** The running total stands on the right: where a few make up most, and beside short names, which would leave that half of the picture empty. */ panel =
+      !s.phone && (q.few > 0 || (!q.several && shown.length > 5 && longest <= 120)),
+    nameW = over ? 0 : Math.min(s.phone ? 116 : panel ? 176 : 200, longest) + 1,
     x0 = over ? 2 : nameW + (s.phone ? 9 : 16),
     end = s.w - EDGE,
     pL = end - 138;
@@ -288,7 +305,7 @@ function draw(s: Scene, g: Graph): void {
       : [{ text: t, size: h && one ? big : z, weight: h && one ? "f" : h ? "b" : "r" }];
   };
   const countW = Math.max(...long.map((r) => s.size(label(r)).w)),
-    after = q.several ? s.m(`${number(q.all)} of ${number(q.all)}`, z, "r") + 9 : 0,
+    after = q.several ? s.m(`${number(q.all)} of ${number(q.all)}`, z, "r") + 9 : panel && !q.few && one ? s.m("99%", z, "r") + 25 : 0,
     wide = (panel ? pL - 26 : end) - x0 - (over ? 0 : countW + 9 + after),
     rowMax = over ? 19 : Math.max(s.phone ? 15 : 15.5, Math.min(s.phone ? 26 : 33, (s.phone ? 380 : 430) / long.length)),
     { h, p } = pack(marksOf(whole ? q.all : Math.max(...long.map((r) => r.n)), per), wide, rowMax, s.phone ? 8 : 11),
@@ -321,15 +338,17 @@ function draw(s: Scene, g: Graph): void {
     ruled = -1;
   const line = (r: Row): void => {
     const lead = q.lead.has(r.k),
-      lines = fitRows(s, r.name, over ? end - 90 : nameW, lead ? "b" : "r", over ? 1 : 2).map(
+      right = label(r),
+      // Beside a name on a phone stand its count and its share, and the name has what they leave.
+      taken = over ? s.size(right).w + (r.silent ? 0 : 8 + s.m(lead ? `${number(r.n)} of ${number(q.all)}` : number(r.n), z, "r")) + 10 : 0,
+      lines = fitRows(s, r.name, over ? end - taken : nameW, lead ? "b" : "r", 2).map(
         (text): Line => ({ text, weight: lead ? "b" : "r", row: long.length <= KINDS, ...(r.apart ? { tone: "muted" as const } : {}) }),
       ),
-      right = label(r),
       n = marksOf(r.n, per),
       own = whole && !r.silent,
       count: Line = { text: lead ? `${number(r.n)} of ${number(q.all)}` : number(r.n), tone: "muted" };
     if (over) {
-      const tall = Math.max(row, s.size(right).h);
+      const tall = Math.max(row * lines.length, s.size(right).h);
       s.write("groups", lines, 0, y + tall - row * lines.length, "start");
       const b = s.write(lead ? "finding" : "groups", right, end, y + tall - s.size(right).h + (lead && one ? 3 : 0), "end");
       if (!r.silent) s.write("groups", [{ text: count.text, tone: "muted" }], b.x - 8, y + tall - row, "end");
@@ -411,7 +430,12 @@ function draw(s: Scene, g: Graph): void {
   const share = pct(top(q, q.few), q.all);
   if (panel) {
     const x = (v: number) => pL + (v / Math.max(1, q.all)) * (end - pL),
-      scale = Object.assign((v: number) => pL + (v / 100) * (end - pL), { back: (px: number) => ((px - pL) / (end - pL)) * 100, lo: 0, hi: 100, log: false });
+      scale = Object.assign((v: number) => pL + (v / 100) * (end - pL), {
+        back: (px: number) => ((px - pL) / (end - pL)) * 100,
+        lo: 0,
+        hi: 100,
+        log: false,
+      });
     for (const t of [0, 50, 100]) s.line("ground", `M${r1(scale(t))} 0V${r1(foot + 2)}`, "gx-grid");
     let run = 0;
     const path = (from: number, to: number) => {
@@ -422,12 +446,24 @@ function draw(s: Scene, g: Graph): void {
         }
         return d + (to === steps.length ? "" : `V${r1(ruled)}`);
       },
-      a = path(0, q.few),
+      a = q.few ? path(0, q.few) : "",
       b = path(q.few, steps.length);
     s.line("marks", b, "gx-run gx-s-soft");
-    s.line("finding", a, `gx-run gx-s-${q.sum ? "strong" : "soft"}`);
-    s.line(q.sum ? "finding" : "guides", `M0 ${r1(ruled)}H${r1(x(top(q, q.few)))}`, q.sum ? "gx-axis" : "gx-axis gx-guide");
-    s.marks("finding", q.sum ? "strong" : "soft", [[x(top(q, q.few)), ruled]], 4.4, { halo: true, sole: true });
+    const lead = q.rows.findIndex((r) => !q.lead.has(r.k));
+    if (!q.few && lead > 0 && lead === q.lead.size) {
+      let n = 0,
+        d = `M${r1(x(0))} ${r1(steps[0]!.y)}`;
+      for (const t of steps.slice(0, lead)) {
+        n += t.n;
+        d += `V${r1(t.y)}H${r1(x(n))}`;
+      }
+      s.line("finding", d, "gx-run gx-s-strong");
+    }
+    if (q.few) s.line("finding", a, `gx-run gx-s-${q.sum ? "strong" : "soft"}`);
+    if (q.few) {
+      s.line(q.sum ? "finding" : "guides", `M0 ${r1(ruled)}H${r1(x(top(q, q.few)))}`, q.sum ? "gx-axis" : "gx-axis gx-guide");
+      s.marks("finding", q.sum ? "strong" : "soft", [[x(top(q, q.few)), ruled]], 4.4, { halo: true, sole: true });
+    }
     s.room.hold({ x: pL - 8, y: 0, w: end - pL + 8, h: foot }, "mark");
     foot = footAxis(
       s,
@@ -454,7 +490,27 @@ function draw(s: Scene, g: Graph): void {
             [{ text: `${number(share)}%`, tone: "muted" }],
           ],
       edge = panel ? pL - 14 : end;
-    for (const L of says) {
+    // A sum stands over its line, beside the rows it adds up, and says which they are. Only where the second of them runs too far does it go under.
+    const mine = q.few > 1 ? `in these ${wordOf(q.few)}` : "in this one",
+      over1: Line[][] = q.sum
+        ? [
+            [says[0]![0]!, { text: `${cases} ${mine}` }],
+            [says[0]![0]!, { text: cases }, { text: mine }],
+          ]
+        : [];
+    const put1 = over1.some((L) => {
+      const w = s.size(L),
+        y1 = ruled - 5 - w.h,
+        far = Math.max(0, ...ends.filter((e) => e.y1 > y1 - 2 && e.y0 < ruled).map((e) => e.x));
+      if (y1 < 0 || far + 16 > edge - w.w) return false;
+      s.write("finding", L, edge, y1, "end", { halo: true });
+      return true;
+    });
+    for (const L of put1
+      ? []
+      : q.sum
+        ? [[says[0]![0]!, { text: `${cases} in` }, { text: q.few > 1 ? `the ${wordOf(q.few)} above` : "the one above" }], ...says]
+        : says) {
       const w = s.size(L),
         y1 = ruled + (q.sum ? 5 : 4),
         low1 = Math.max(0, ...ends.filter((e) => e.y1 > y1 - 2 && e.y0 < y1 + w.h + 2 && e.y0 > ruled - 4).map((e) => e.x));
@@ -490,7 +546,10 @@ export const ranked: Form = {
       share = (key: string, n: number, says: string) => put(key, pct(n, q.all), says, { unit: "%", dp: 1 }),
       hot = [...q.every].sort((a, b) => Number(q.lead.has(b.k)) - Number(q.lead.has(a.k)));
     if (q.few) {
-      put("few", q.few, `${K} make up most, first, commonest, just ${wordOf(q.few)}`, { of: q.rows.length, whole: "kinds" });
+      put("few", q.few, `${of(g, 1)} ${K}, kinds, types, sorts make made up most, first, commonest, just ${wordOf(q.few)}`, {
+        of: q.rows.length,
+        whole: "kinds",
+      });
       put(`top:${q.few}`, top(q, q.few), `${many} in the first few ${K}`, { of: q.all, whole: "all" });
       share(`top%:${q.few}`, top(q, q.few), `make up of all ${many}, the first few ${K}`);
     }
@@ -645,7 +704,8 @@ export const ranked: Form = {
         .slice(0, k)
         .join(" ")
         .replace(/[\s,;(]+$/, "");
-    if (q.few && (q.sum || !dark(g).length)) return `${cap(wordOf(q.few))} of ${q.rows.length} ${K} make up ${number(pct(top(q, q.few), q.all))}% of ${of(g)}`;
+    if (q.few && (q.sum || !dark(g).length))
+      return `${cap(wordOf(q.few))} of ${q.rows.length} ${K} make up ${number(pct(top(q, q.few), q.all))}% of ${of(g)}`;
     return q.several
       ? `${cap(cutTo(a.name, 5))} came up most, in ${number(a.n)} of ${number(q.all)}`
       : `${cap(cutTo(a.name, 4))} had the most ${of(g)}, ${number(a.n)} of ${number(q.all)}`;

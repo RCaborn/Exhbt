@@ -7,6 +7,7 @@ import { CLOSE, EACH, NUMBER, Room, type Box } from "./place";
 import {
   book,
   brief,
+  commas,
   date,
   dated,
   dateShow,
@@ -24,6 +25,7 @@ import {
   sized,
   unit,
   wrap,
+  yearIn,
   type Measure,
   type Weight,
 } from "./text";
@@ -31,6 +33,7 @@ import { CAUTION, doubtIn, onlyDoubt, saidAlready, saysChance } from "./doubt";
 import { conditions, match } from "./slice";
 import { worked, type Both, type Worked } from "./tells";
 import { wordsOf } from "@/lib/graphs/alike";
+import { saysUnit } from "@/lib/graphs/unit-said";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -88,6 +91,10 @@ export class Graph {
   readonly r: Recipe;
   /** Fewer words: what can wait for a press is left to it. Set where a page would pass its forty words. */
   brief = false;
+  /** The page is still over its words: a number that found no place on the picture waits behind the press. */
+  thrift = false;
+  /** Still over them after that: the line over the graph no longer says which marks are the strongest. */
+  scant = false;
   /** How many words too many the page has, for a long list to give up. */
   over = 0;
   /** The title's own share or change stands beside the numbers it comes from. Not where the page has no words left for it. */
@@ -102,7 +109,17 @@ export class Graph {
   ) {
     this.n = data.rows;
     const short = <T extends { text: string; say?: string }>(q: T): T => (q.say ? { ...q, text: q.say } : q);
-    this.r = { ...r, facts: r.facts.map(short), stated: r.stated.map(short) };
+    const known = [...r.facts, ...r.stated],
+      neat = <T extends { id: string; text: string; value: number; say?: string }>(q: T): T => {
+        const t = short(q);
+        return { ...t, text: q.value < 1400 && (yearIn(r.title, q.id) || yearIn(r.note, q.id)) ? t.text : commas(t.text, [q]) };
+      };
+    this.r = {
+      ...r,
+      facts: r.facts.map(neat),
+      stated: r.stated.map(neat),
+      ...(r.guide?.name ? { guide: { ...r.guide, name: commas(r.guide.name, known) } } : {}),
+    };
   }
   col(name?: string) {
     return name ? this.data.cols.find((c) => c.name === name) : undefined;
@@ -146,11 +163,7 @@ export class Graph {
       const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, "");
       if (s && s !== n) return `${s}, ${u}`;
     }
-    return !u ||
-      (LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\b|^${LONG_UNIT[u]}\\b`, "i").test(n)) ||
-      new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase())
-      ? n
-      : `${n}, ${u === "p" ? "pence" : u}`;
+    return !u || saysUnit(n, u) ? n : `${n}, ${u === "p" ? "pence" : u}`;
   }
   words(t?: string) {
     return t ? fill(t, this.r) : "";
@@ -195,7 +208,10 @@ export class Graph {
       !r.stated.some((s) => (r.note ?? "").includes(`{${s.id}}`) && (f.agrees === s.id || s.text === f.text)) &&
       ((r.form === "time" && !r.small && r.title.includes(`{${f.id}}`) && (f.kind === "min" || f.kind === "max")) ||
         (r.form === "cloud" &&
-          (f.kind === "min" || f.kind === "max" || f.kind === "change" || (!r.small && !!this.picked() && ["mean", "median", "value"].includes(f.kind)))) ||
+          (f.kind === "min" ||
+            f.kind === "max" ||
+            f.kind === "change" ||
+            (!r.small && !!this.picked() && ["mean", "median", "value"].includes(f.kind)))) ||
         r.form === "dated" ||
         r.form === "calendar" ||
         r.form === "tail")
@@ -217,7 +233,7 @@ export class Graph {
     if (!big && /^[a-z][a-z]+ /.test(text)) text = text.charAt(0).toUpperCase() + text.slice(1);
     // A note that says no more than "This gap could be chance" goes where the title or the line under the graph says so.
     const title = this.words(r.title),
-      told = doubtIn(r.tested, title, this.scaleOf());
+      told = r.chance || doubtIn(r.tested, title, this.scaleOf());
     if (text && (saysChance(title) || told) && onlyDoubt(text, title, true)) text = "";
     // Our own doubt, or the write-up's: said here unless the words over the graph, beside the mark or under it have said it of this very gap.
     const chance = r.unclear && !told && !saidAlready(title, this.words(r.note), this.scaleOf()) ? CAUTION : undefined;
@@ -474,10 +490,12 @@ export class Graph {
       v = d?.kind === "level" ? this.value(d.at) : undefined;
     if (!d || !v) return d?.name ?? "";
     // A sign (%, £, °C) goes with every number, and a short unit with this one: "Login time limit 250 ms".
-    const u = this.col(d.axis === "x" ? this.r.x : this.r.y[0])?.unit,
-      t = u && (/^[%£$€°]/.test(u) || brief(u)) ? said(v.text, u) : v.text;
+    const on = d.axis === "x" && this.r.form !== "marks" ? this.r.x : this.r.y[0],
+      u = this.col(on)?.unit ?? (d.axis === "x" ? /,\s([^\s,\d]{1,4}(?: \S{1,3})?(?:\/\S{1,4})?)$/.exec(this.name(on))?.[1] : undefined),
+      t = u && (/^[%£$€°]/.test(u) || brief(u) || /^\S{1,4}(?: \S{1,3})?\/\S{1,4}$/.test(u)) ? said(v.text, u) : v.text;
     if (!d.name) return t;
     if (saysNumber(d.name, v.value, v.text)) return d.name;
+    if (/, about$/.test(d.name)) return `${d.name} ${t}`;
     // Halfway between race 3 and race 4 there is no race 3.5 to name.
     if (d.axis === "x" && v.value % 1 === 0.5 && this.val(this.r.x!).every((q) => q === null || q % 1 === 0)) return d.name;
     // "Formula angle 45", but "Expected gain without scheme, 3": after "without", "of" or "for" the number would belong to the wrong word.
@@ -488,6 +506,18 @@ export class Graph {
         : `${cut} ${t}${d.name.slice(cut.length)}`
       : `${d.name}${/\S (?:of|for|in|with|without|by|at|on|from|to|per|before|after|between|under|over|across|during)\s+\S/i.test(d.name) ? "," : ""} ${t}`;
   }
+  /** Whether a column's groups are amounts ("List size 16384", "20000 steps") and not the numbers things go by ("Batch 120325"): its heading counts something, or its numbers have a unit. */
+  private counted(col = this.r.by): boolean {
+    const l = (this.col(col)?.levels ?? []).filter(Boolean);
+    return (
+      l.length > 0 &&
+      l.every((v) => /^\d+$/.test(v.trim())) &&
+      (!!(this.col(col)?.unit ?? inHead(col)) ||
+        /\b(?:sizes?|numbers? of|amounts?|counts?|totals?|lengths?|distances?|prices?|costs?|income|salar(?:y|ies)|populations?|steps|people|users|items|rows|words|dos(?:e|es|age)|pressures?|speeds?|altitudes?|depths?|heights?|weights?|loads?)\b/i.test(
+          this.name(col),
+        ))
+    );
+  }
   /** A group's name as words a reader can use alone: "1" is "Day 1", "yes" says what of, "no_cache" loses its underscore. */
   called(level: string, col = this.r.by): string {
     const t = level.replace(/_+/g, " ").trim(),
@@ -497,8 +527,9 @@ export class Graph {
       of = n.charAt(0).toUpperCase() + n.slice(1);
     if (/^year$/i.test(n) && /^\d{4}$/.test(t)) return t;
     if (n && /^[-\u2212]?[\d.,]+\s?%?$/.test(t)) {
-      const u = this.col(col)?.unit ?? inHead(col);
-      return `${of} ${u && !/%$/.test(t) && !takes(of, u) ? unit(t, u) : t}`;
+      const u = this.col(col)?.unit ?? inHead(col),
+        shown = this.counted(col) ? commas(t, [{ value: Number(t) }]) : t;
+      return `${of} ${u && !/%$/.test(t) && !takes(of, u) ? unit(shown, u) : shown}`;
     }
     if (n && /^(yes|no|y|n|true|false)$/i.test(t) && !(this.col(col)?.levels ?? []).some((l) => l && !/^(yes|no|y|n|true|false)$/i.test(l.trim())))
       return `${of}: ${/^(y|yes|true)$/i.test(t) ? "yes" : "no"}`;
@@ -589,6 +620,12 @@ export class Scene {
   /** Lines that lie behind every mark, each still shown with the step of the story it belongs to: an average runs behind its own readings. */
   readonly under: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
   readonly defs: string[] = [];
+  /** The rows of a list, in the order they are drawn, and those the title picks out: a tile too low for all of them shows some (index.ts). */
+  list?: {
+    rows: number[];
+    /** Every row of the file that stands in the same line as this one, itself among them. */ all?: (i: number) => number[];
+    dark: (i: number) => boolean;
+  };
   /** Words that found no clear place, printed under the graph. */
   readonly below: string[] = [];
   /** The title doesn't speak of the marked point: its number is printed no larger than the rest. */
@@ -731,7 +768,14 @@ export class Scene {
     return lines.map((l, i) => (i ? l : { ...l, over: this.air }));
   }
   /** Writes lines into a box that is already known to be clear, and holds the space. */
-  write(layer: Layer, lines: Line[], x: number, y: number, anchor: "start" | "middle" | "end" = "start", o: { halo?: boolean; hold?: boolean } = {}): Box {
+  write(
+    layer: Layer,
+    lines: Line[],
+    x: number,
+    y: number,
+    anchor: "start" | "middle" | "end" = "start",
+    o: { halo?: boolean; hold?: boolean } = {},
+  ): Box {
     const s = this.size(lines),
       left = anchor === "start" ? x : anchor === "end" ? x - s.w : x - s.w / 2;
     if (!this.words) return { x: left, y, w: 0, h: 0 };
@@ -762,7 +806,9 @@ export class Scene {
   noteLines(n: Note, max: number, small = 0): Line[] {
     const apart = small > 1 && !!n.noun && n.big!.endsWith(n.noun),
       big = apart ? n.big!.slice(0, -n.noun!.length).trimEnd() : n.big,
-      text = apart ? [n.noun, n.text.replace(/^(?:The|A|An|In|At|On|After|Before|With|Without)\b/, (w) => w.toLowerCase())].filter(Boolean).join(", ") : n.text;
+      text = apart
+        ? [n.noun, n.text.replace(/^(?:The|A|An|In|At|On|After|Before|With|Without)\b/, (w) => w.toLowerCase())].filter(Boolean).join(", ")
+        : n.text;
     const size = apart ? (this.phone ? 25 : 30) : this.phone ? [25, 21, 18][small]! : [30, 24, 19][small]!,
       reg = (t: string): Line[] => wrap(t, max, this.tag, "r", this.m).map((text) => ({ text }));
     return [
@@ -956,7 +1002,8 @@ export class Scene {
           aim(p, i, true, wide + 15);
         }
       // Other words may stand over the only free part of it. From under it the pointer still goes to nothing else.
-      if (cost === Infinity) for (const [p, i] of some) for (const how of [-1, 1] as const) if (this.room.open(p[0], p[1], 14, how)) aim(p, i, how, 0);
+      if (cost === Infinity)
+        for (const [p, i] of some) for (const how of [-1, 1] as const) if (this.room.open(p[0], p[1], 14, how)) aim(p, i, how, 0);
     }
     // No part of it is both open and within reach of the words: more headroom may help, and a pointer to where a dot stands would name the dot.
     if (cost === Infinity && !full) {
@@ -967,7 +1014,13 @@ export class Scene {
       }
       return true;
     }
-    this.callout("guides", forms, { x: to[0], y: to[1], r: 2 }, within, { ...o, off: stand, must: true, only: !full, say: lineIs(text, "line across") });
+    this.callout("guides", forms, { x: to[0], y: to[1], r: 2 }, within, {
+      ...o,
+      off: stand,
+      must: true,
+      only: !full,
+      say: lineIs(text, "line across"),
+    });
     return true;
   }
   /** The best clear place for a few words along a line: over it or under it, wherever there are fewest marks. */
@@ -984,7 +1037,10 @@ export class Scene {
       /** Never where the words would run on into another level line, and best where no other words stand close by on their row. With a number, the short bar of an average may stand at least that far from them. */ apart?:
         | boolean
         | number;
-      /** How free the words are to lie across a line of the grid: 0 never, 1 not beside that line's own number, 2 anywhere, at a cost. */ grid?: 0 | 1 | 2;
+      /** How free the words are to lie across a line of the grid: 0 never, 1 not beside that line's own number, 2 anywhere, at a cost. */ grid?:
+        | 0
+        | 1
+        | 2;
     } = {},
   ): Box | null {
     if (!this.words) return null;
@@ -996,7 +1052,8 @@ export class Scene {
       for (const side of o.side === "over" ? [-1] : o.side === "under" ? [1] : [-1, 1])
         for (const ax of [0, 0.5, 1]) {
           const b = { x: x - s.w * ax, y: side < 0 ? y - gap - s.h : y + gap, w: s.w, h: s.h };
-          if (b.x < within.x || b.y < within.y || b.x + b.w > within.x + within.w || b.y + b.h > within.y + within.h || !this.room.free(b, 5)) continue;
+          if (b.x < within.x || b.y < within.y || b.x + b.w > within.x + within.w || b.y + b.h > within.y + within.h || !this.room.free(b, 5))
+            continue;
           // Clear of the line it names, all the way along the words.
           if (pts.some(([px, py]) => px > b.x - 2 && px < b.x + b.w + 2 && py > b.y - 2 && py < b.y + b.h + 2)) continue;
           const over = this.room.under({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 });

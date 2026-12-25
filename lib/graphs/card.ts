@@ -53,13 +53,16 @@ export function settle(m: Material): Settled {
     .forEach((f) => order.length < PLOT_LIMITS.cardFacts && push(f));
   // Shares and counts that meet nothing the write-up says are left off, unless they belong with one that does. So is a wide table that is drawn turned round.
   const told = new Set(
-      order.filter((f) => f.meets.length).map((f) => `${f.table}|${f.kind === "count" || f.kind === "share" ? "n" : f.kind}|${[...f.cols].sort().join("|")}`),
+      order
+        .filter((f) => f.meets.length)
+        .map((f) => `${f.table}|${f.kind === "count" || f.kind === "share" ? "n" : f.kind}|${[...f.cols].sort().join("|")}`),
     ),
     lead = new Set(views.slice(0, 3).flatMap((v) => [v.mark, ...(v.mark?.parts ?? [])]));
   let idle = 0;
   const kept = order.filter((f) => {
     if (m.tables.find((t) => t.id === f.table)?.turnedInto) return false;
-    const loose = m.tables.find((t) => t.id === f.table)?.turned && f.kind === "value" && f.meets.every((h) => h.s.where.every((w) => w.under === "table"));
+    const loose =
+      m.tables.find((t) => t.id === f.table)?.turned && f.kind === "value" && f.meets.every((h) => h.s.where.every((w) => w.under === "table"));
     if ((f.meets.length && !loose) || lead.has(f) || f.kind === "rows") return true;
     const part = f.kind === "count" || f.kind === "share";
     return (!part || told.has(`${f.table}|n|${[...f.cols].sort().join("|")}`)) && ++idle <= 18;
@@ -77,7 +80,9 @@ export function settle(m: Material): Settled {
     shown,
     ready: [] as View[],
     stated: all
-      .filter((s) => !(s.cell && s.where.every((w) => w.under === "table") && m.facts.some((f) => f.kind === "value" && f.meets.some((h) => h.s === s))))
+      .filter(
+        (s) => !(s.cell && s.where.every((w) => w.under === "table") && m.facts.some((f) => f.kind === "value" && f.meets.some((h) => h.s === s))),
+      )
       .slice(0, PLOT_LIMITS.cardStated),
     ids: (s: Said) => id.get(s)!,
     sid: (q: string) => back.get(q),
@@ -271,7 +276,8 @@ export const inert = (s: string) => s.replace(/<(\/?)\s*(material|data_card|syst
 const MATERIAL_CHARS = 24_000;
 /** The whole stand-alone call. In the joined draft call only <data_card> and PICK_RULES are new. */
 export function promptOf(m: Settled, material: string): { system: string; user: string } {
-  const cut = material.length > MATERIAL_CHARS ? `${material.slice(0, MATERIAL_CHARS * 0.7)}\n[…]\n${material.slice(-MATERIAL_CHARS * 0.3)}` : material;
+  const cut =
+    material.length > MATERIAL_CHARS ? `${material.slice(0, MATERIAL_CHARS * 0.7)}\n[…]\n${material.slice(-MATERIAL_CHARS * 0.3)}` : material;
   return {
     system: `${SYSTEM_LINE}\n\nAnswer with one object holding these fields.\n${PICK_RULES}`,
     user: `<material>\n${inert(cut)}\n</material>\n\n<data_card>\n${inert(cardText(m))}\n</data_card>`,

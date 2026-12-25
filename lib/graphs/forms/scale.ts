@@ -1,4 +1,27 @@
-import { answers, beside, cap, fine, finish, fitRows, groups, low, made, number, plural, r1, say, set, short, squash, titleOf, word, EDGE, LEAD } from "./kit";
+import { finished } from "./finished";
+import {
+  answers,
+  beside,
+  cap,
+  fine,
+  finish,
+  fitRows,
+  groups,
+  low,
+  made,
+  number,
+  plural,
+  r1,
+  say,
+  set,
+  short,
+  squash,
+  titleOf,
+  word,
+  EDGE,
+  LEAD,
+} from "./kit";
+import { sameWord, wordsOf } from "../alike";
 import { counted, said } from "./cross";
 import { against, readAnswers, shapeOf, type Shape } from "./steps";
 import { tickSize } from "@/components/graphs/draw/plane";
@@ -12,6 +35,17 @@ import type { Fault, Form, Graph, Made, Mark, Material, Offer, Scene, Shade, She
  * `set.steps` are the answers, lowest first, and `s1`, `s2` and so on hold how many gave each. `set.mid` is the step that is neither, or -1. `set.share`: the file has shares and no numbers of people.
  */
 type Row = { i: number; name: string; n: number[]; all: number; left: number; mid: number; right: number };
+
+/** "I surveyed trainee cooks about their kitchen. 52 answered": the 52 are trainee cooks. */
+function askedOf(text: string, n: number): string | undefined {
+  if (!new RegExp(`(?<![\\d.,])${n} (?:of them |people )?(?:answered|replied|responded|filled|completed)\\b`, "i").test(text)) return undefined;
+  const all = [
+    ...text.matchAll(
+      /\b(?:surveyed|asked|interviewed|polled|questioned) (?:all |the |our |my )?((?:[a-z]+ ){0,1}[a-z]{3,}s|people)(?= (?:at|in|from|about|on|to|who|whether|how|what|why|if)\b)/gi,
+    ),
+  ].map((m) => m[1]!.toLowerCase());
+  return new Set(all).size === 1 && !/\b(?:them|us|this|questions|statements|times)\b/.test(all[0]!) ? all[0] : undefined;
+}
 
 const steps = (g: Graph): string[] => set(g, "steps", [] as string[]),
   midAt = (g: Graph): number => set(g, "mid", -1),
@@ -40,20 +74,40 @@ function rowsOf(g: Graph): Row[] {
   });
 }
 const keysIn = (g: Graph): string[] => g.r.facts.filter((f) => f.key && g.r.title.includes(`{${f.id}}`)).map((f) => f.key!);
+/**
+ * The statement a title speaks of. Statements on one form share most of their words, "lessons" in every other one, and a title has those too with the word for who
+ * was asked: a word counts for more the fewer statements have it, and who was asked counts for nothing. Where no statement is ahead of the rest it is the first that is named.
+ */
+function scored(names: string[], title: string, who: string): { score: number[]; clear: boolean } {
+  const mine = wordsOf(title).filter((w) => !w.small && w.w.length > 2 && !wordsOf(who).some((q) => sameWord(q, w) >= 0.75)),
+    W = names.map((n) => wordsOf(n).filter((w) => !w.small)),
+    same = (a: (typeof mine)[number], b: (typeof mine)[number]) => a.w === b.w || sameWord(a, b) >= 0.8,
+    of = mine.map((w) => W.filter((l) => l.some((q) => same(q, w))).length),
+    score = W.map((l) => mine.reduce((n, w, i) => n + (of[i]! && l.some((q) => same(q, w)) ? 1 / of[i]! ** 2 : 0), 0)),
+    top = Math.max(...score),
+    lead = [...score].sort((a, b) => b - a)[1] ?? 0;
+  return { score, clear: top > 0 && top >= lead * 1.4 };
+}
+function nearest(names: string[], title: string, who: string): number {
+  const { score, clear } = scored(names, title, who);
+  return clear ? score.indexOf(Math.max(...score)) : (said(names, title)[0]?.k ?? -1);
+}
 /** The statement the title is about, and the side of the line it speaks of: the side its number is on, or else the larger. */
 function focusOf(g: Graph, R: readonly Row[] = rowsOf(g)): { row: number; side: "left" | "right" } | null {
   const k = keysIn(g)
       .map((x) => /^(left|right|top|foot|some|none):(.*)$/.exec(x))
       .find(Boolean),
     t = titleOf(g),
-    i = k ? R.findIndex((r) => r.name === k[2]) : R.findIndex((r) => (g.r.strongs ?? []).includes(r.name)),
-    at =
-      i >= 0
-        ? i
-        : (said(
-            R.map((r) => r.name),
-            t,
-          )[0]?.k ?? -1);
+    close = () =>
+      nearest(
+        R.map((r) => r.name),
+        t,
+        folk(g),
+      ),
+    S = R.flatMap((r, j) => ((g.r.strongs ?? []).includes(r.name) ? [j] : [])),
+    n = !k && S.length !== 1 ? close() : -1,
+    i = k ? R.findIndex((r) => r.name === k[2]) : S.length > 1 && S.includes(n) ? n : (S[0] ?? -1),
+    at = i >= 0 ? i : n >= 0 ? n : close();
   if (at < 0) return null;
   const r = R[at]!;
   return {
@@ -111,12 +165,11 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
     people = A.people ?? (A.share || !each ? undefined : some),
     over = /\bn\s*=\s*([\d,]+)/i.exec(`${t.caption ?? ""} ${(t.over ?? []).join(" ")} ${t.cols.map((c) => c.name).join(" ")}`)?.[1],
     n = people ?? (over ? Number(over.replace(/,/g, "")) : undefined),
+    /* The rows are the statements, and what is counted is who answered them. */ said1 = n ? (counted(text, n) ?? askedOf(text, n)) : undefined,
     noun =
       told.rowsAre && !/\b(?:statement|question|item|prompt|answer|response|row|line|sentence|claim|aspect|theme)s?\b/i.test(told.rowsAre)
         ? low(told.rowsAre)
-        : n
-          ? counted(text, n)
-          : undefined,
+        : said1,
     thing = squash((s && "name" in s ? s.name : "Statement").replace(/\([^)]*\)/g, "").replace(/_/g, " "));
   const data = {
     rows: names.length,
@@ -184,7 +237,14 @@ function facts(g: Graph): Vouched[] {
     for (const q of R)
       out.push(
         { key: `some:${q.name}`, value: add(q.n.slice(cutOf(g)[1])), dp: 0, of: q.all, whole: `n:${q.name}`, says: `${q.name} ${r} people` },
-        { key: `none:${q.name}`, value: add(q.n.slice(0, cutOf(g)[0])), dp: 0, of: q.all, whole: `n:${q.name}`, says: `${q.name} ${l} people didn't not` },
+        {
+          key: `none:${q.name}`,
+          value: add(q.n.slice(0, cutOf(g)[0])),
+          dp: 0,
+          of: q.all,
+          whole: `n:${q.name}`,
+          says: `${q.name} ${l} people didn't not`,
+        },
         { key: `n:${q.name}`, value: q.all, dp: 0, says: `${q.name} answered` },
       );
   const n = set(g, "people", 0);
@@ -198,7 +258,8 @@ function facts(g: Graph): Vouched[] {
 /* ---------------- drawing ---------------- */
 
 /** One dash is one answer up to so many. Over that, or where the file has shares alone, it is one in a hundred. The same at every width, since one line of words says it. */
-const single1 = (g: Graph, R: readonly Row[]): boolean => !share(g) && Math.max(...R.map((r) => r.all)) <= 260 && R.every((r) => r.n.every(Number.isInteger));
+const single1 = (g: Graph, R: readonly Row[]): boolean =>
+  !share(g) && Math.max(...R.map((r) => r.all)) <= 260 && R.every((r) => r.n.every(Number.isInteger));
 /** A hundred dashes shared out so that they add up. */
 function hundred(n: readonly number[]): number[] {
   const all = add(n) || 1,
@@ -363,7 +424,11 @@ function count(g: Graph, brief: boolean): string {
     who = n ? (folk(g) ? `${number(n, 0)} ${folk(g)}` : `${number(n, 0)} answered`) : "",
     dash = one ? "one dash for each answer" : "one dash for every 1%",
     line = who ? `${who}, ${dash}.` : `${cap(dash)}.`;
-  return brief ? line : `${line} The taller the dash, the stronger the answer.`;
+  return brief
+    ? who && one
+      ? `${who}, one dash each, taller for a stronger answer.`
+      : line
+    : `${line} The taller the dash, the stronger the answer.`;
 }
 const pc = (v: number) => `${Math.round(v)}%`,
   rowSaid = (g: Graph, r: Row): string =>
@@ -415,6 +480,35 @@ function own(g: Graph): string {
       ? `${pc(r.right)} were satisfied with \u201c${n}\u201d`
       : `${pc(r.right)} answered ${agreed} to \u201c${n}\u201d`;
 }
+/** What stands before the turn in "Most backed it, but only 27% could do it": a word that opens a title counts for that half alone. */
+const firstHalf = (title: string): string =>
+  title.split(/\s*[;:]\s+|,?\s+(?:but|while|whereas|although|though|yet)\s+|,\s+(?:and\s+)?(?=(?:only|few|just|\d))/i)[0]!;
+/**
+ * The statements that "Most ..." or "Few ..." may be about: the one whose number stands in that half, or the one its words name ahead of the rest. Where neither
+ * says which, every statement that shares a word with it, or all of them: a title is refused only when none of those bears it out.
+ */
+function meant(g: Graph, R: readonly Row[], title: string): Row[] {
+  const half = firstHalf(title),
+    whole = half.length >= title.length - 1,
+    ids = new Set(
+      g.r.facts
+        .filter((f) => f.key && firstHalf(g.r.title).includes(`{${f.id}}`))
+        .map((f) => /^(?:left|right|top|foot|some|none):(.*)$/.exec(f.key!)?.[1]),
+    ),
+    numbered = R.filter((r) => ids.has(r.name));
+  if (numbered.length) return numbered;
+  if (whole) {
+    const F = focusOf(g, R);
+    return F ? [R[F.row]!] : [...R];
+  }
+  const { score, clear } = scored(
+      R.map((r) => r.name),
+      half,
+      folk(g),
+    ),
+    some = R.filter((_, k) => (clear ? score[k] === Math.max(...score) : score[k]! > 0));
+  return some.length ? some : [...R];
+}
 function means(g: Graph, title: string): Fault[] {
   const R = rowsOf(g),
     F = focusOf(g, R),
@@ -428,13 +522,13 @@ function means(g: Graph, title: string): Fault[] {
     counts = title.replace(/\b(?:at (?:most|least)|the most|most (?:agreed|popular|satisf\w+|often|likely))\b/gi, "");
   if (
     /^(?:most|nearly (?:all|every\w*)|almost (?:all|every\w*)|more than half|the majority|(?:nearly |almost )?every(?:body|one))\b/i.test(counts) &&
-    (against1(title, r.name) ? r.left : r.right) <= 50
+    !meant(g, R, title).some((x) => (against1(firstHalf(title), x.name) ? x.left : x.right) > 50)
   )
     return lie("the title says most, and that side of the line is no more than half");
   const FEW = /^(?:hardly any\w*|(?:very )?few|almost no\w*|nobody|no ?one|none)\b/i,
     few = FEW.exec(title),
-    rest = title.replace(FEW, "");
-  if (few && (against1(rest, r.name) ? r.left : r.right) >= (/^(?:no|none)/i.test(few[0]!) ? 3 : 40))
+    rest = firstHalf(title).replace(FEW, "");
+  if (few && !meant(g, R, title).some((x) => (against1(rest, x.name) ? x.left : x.right) < (/^(?:no|none)/i.test(few[0]!) ? 3 : 40)))
     return lie("the title says few, and that side of the line is not few");
   if (
     /\b(?:lowest|least|worst|weakest|poorest)\b/i.test(title) &&
@@ -453,6 +547,7 @@ export const scale: Form = {
   id: "scale",
   offers,
   fromFile,
+  fromCopied: (p, paper) => finished(scale, p, paper),
   facts,
   draw,
   count,
