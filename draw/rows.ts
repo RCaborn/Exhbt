@@ -87,7 +87,7 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
     const move = [to + 5, from - 5 - a.w].find((v) => c >= v - 2 && c <= v + a.w + 2 && v >= edge + 2 && v + a.w <= s.w - EDGE && !upon.some((l) => l > v - 4 && l < v + a.w + 4)); return q.map((k, j) => (j !== n ? k : move === undefined ? beside(k) : { ...k, x: move }));
   });
 
-  const mid: number[] = [], pitch = s.tall ? Math.max(16, (s.tall - y - 8) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27, air = n <= 8 ? 15 : n <= 14 ? 12 : 9; /** What a row keeps clear over and under its name. In a tile, which gives a height, rows may stand as close as lines of type, and a name on two lines a little apart from the next. */
+  const mid: number[] = [], pitch = s.tall ? Math.max(16, (s.tall - y - (s.words && (o.span || cut) ? 8 + z * LEAD + 10 : 8)) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27, air = n <= 8 ? 15 : n <= 14 ? 12 : 9; /** What a row keeps clear over and under its name. In a tile, which gives a height, rows may stand as close as lines of type, and a name on two lines a little apart from the next. */
   const clear = (k: number) => (s.tall ? (k > 1 ? 2 : -0.5) : 5);
   let pad = 0; rows.forEach((r, i) => {
     // A run of rows without names: a word at its start says how many, beside them or over them.
@@ -203,6 +203,7 @@ export function names(s: Scene, g: Graph) {
   if (even !== null && F.side) { /* The line of no difference is there already. */ } else if (zero !== undefined && F.side) upright(s, "ground", zero, F.top, F.foot, "gx-axis"); else if (zero !== undefined) s.line("ground", pts.map((p) => `M${r1(zero)} ${r1(p[1] - 7)}V${r1(p[1] + 7)}`).join(""), "gx-axis");
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, limits.length ? "gx-guide" : "gx-mean", true);
   s.h = Math.max(s.h, F.foot + 4, under1); if (words && !(on >= 0 && rows.includes(on))) under(s, words);
+  s.list = { rows, dark: (i) => hot.has(i) };
   s.hits = { x: pts.map((q) => q[0]), y: pts.map((q) => q[1]), shade: seen.map((q) => (hot.has(q.i) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot.has(seen[j]!.i)), read: (j) => ({ title: withSpread(g, yn, seen[j]!.i), rows: [{ text: called(seen[j]!.i) }] }) };
 }
 
@@ -279,6 +280,7 @@ export function pair(s: Scene, g: Graph) {
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, "gx-guide", true);
   s.h = Math.max(s.h, F.foot + 4, under1); if (words && (on === undefined || noteAt === null || !rows.includes(on))) under(s, words);
   const H = P.flatMap((p) => [...(p.a ? [{ i: p.i, p: p.a, t: p.i < 0 ? as(avg![0]) : g.typed(an, p.i), w: wa, sh: (back(p.i) ? "quiet" : "soft") as Shade }] : []), ...(p.b ? [{ i: p.i, p: p.b, t: p.i < 0 ? as(avg![1]) : g.typed(bn, p.i), w: wb, sh: (back(p.i) ? "quiet" : "strong") as Shade }] : [])]);
+  s.list = { rows: list.filter((i) => i >= 0), dark: strong };
   s.hits = { x: H.map((h) => h.p[0]), y: H.map((h) => h.p[1]), shade: H.map((h) => h.sh), steps: walk(H.length, (j) => strong(H[j]!.i)), read: (j) => ({ title: H[j]!.t, rows: [{ shade: H[j]!.sh, text: `${called(H[j]!.i)}, ${H[j]!.w.charAt(0).toLowerCase()}${H[j]!.w.slice(1)}` }] }) };
 }
 /**
@@ -336,6 +338,7 @@ export function sides(s: Scene, g: Graph) {
   spotsAt.push(...fine); spotsAt.sort((a, b) => a.p[1] - b.p[1]);
   for (const q of [one, two]) { const gone = rows.filter((i) => val(q, i) === null && val(q === one ? two : one, i) !== null); if (gone.length && s.words) s.said.push(`No ${q.w} ${missing(u, axis)} for ${listed(gone.map(called))}`); }
   s.h = s.tall ? Math.max(s.tall, y) : Math.max(s.h, y - 6); if (words && !done && !s.tall) under(s, words);
+  s.list = { rows: list.filter((i) => i >= 0), dark: strong };
   s.hits = { x: spotsAt.map((q) => q.p[0]), y: spotsAt.map((q) => q.p[1]), shade: spotsAt.map((q) => (grey(q.i) ? "quiet" : q.q.q === one ? "strong" : "soft")), steps: walk(spotsAt.length, (j) => strong(spotsAt[j]!.i)), read: (j) => { const q = spotsAt[j]!, w = q.q.q.w; return { title: q.i < 0 ? text(q.q.q, q.i, true) : g.typed(q.q.q.n, q.i), rows: [{ shade: grey(q.i) ? "quiet" : q.q.q === one ? "strong" : "soft", text: `${called(q.i)}, ${w.charAt(0).toLowerCase()}${w.slice(1)}` }] }; } };
 }
 /** "Wait before" and "Wait after" become "Before" and "After" beside their dots: the shared words are in the title or the scale. */

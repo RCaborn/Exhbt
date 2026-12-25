@@ -1,5 +1,5 @@
 import { find, tidy as spoken, type Found, type Of } from "./ranges-read";
-import { about, answers, beside, cap, dark, dots, doubts, fine, finish, fitRows, footAxis, groups, inside, low, made, number, plainScale, plural, r1, ratioScale, say, set, short, span, squash, titleOf, under, upright, word, EDGE, LEAD } from "./kit";
+import { about, answers, around, beside, cap, dark, dots, doubts, fine, finish, fitRows, footAxis, groups, inside, low, made, number, plainScale, plural, r1, ratioScale, say, set, short, span, squash, titleOf, under, upright, word, EDGE, LEAD } from "./kit";
 import { isUnit, normaliseUnit } from "../num";
 import { LONG_UNIT, type Layer } from "../draw/scene";
 import type { Form, Graph, Material, Offer, Scene, Shade, Table, Told, Made } from "./types";
@@ -138,7 +138,7 @@ export const ranges: Form = {
   },
   draw,
   tile(s, g) {
-    const R = rowsOf(g), on = shadeOf(g), hot = dark(g), H = s.tall ?? s.w * 0.75, at = line(g), pad = 10, order = R.length <= FULL ? R : [...R.filter((r) => !r.all).sort((a, b) => b.v - a.v), ...R.filter((r) => r.all)], [lo, hi] = reach(g, R), x = ratio(g) ? ratioScale(lo, hi, pad, s.w - pad).at : plainScale(lo, hi, pad, s.w - pad).at, step = H / R.length, y = (k: number) => step * (k + 0.5), rad = Math.max(1.7, Math.min(7, step * 0.2)), size = sizes(R, rad); s.h = H; if (at !== null) s.line("guides", `M${r1(x(at))} 2V${r1(H - 2)}`, "gx-axis gx-guide");
+    const R = rowsOf(g), on = shadeOf(g), hot = dark(g), H = s.tall ?? s.w * 0.75, at = line(g), pad = 10, all = R.length <= FULL ? R : [...R.filter((r) => !r.all).sort((a, b) => b.v - a.v), ...R.filter((r) => r.all)], [from, n1] = around(all.length, all.flatMap((r, k) => (hot.includes(r.i) ? [k] : [])), 26), order = all.slice(from, from + n1), [lo, hi] = reach(g, order), x = ratio(g) ? ratioScale(lo, hi, pad, s.w - pad).at : plainScale(lo, hi, pad, s.w - pad).at, step = (H - 8) / order.length, y = (k: number) => 4 + step * (k + 0.5), rad = Math.max(1.7, Math.min(7, step * 0.2)), size = sizes(R, rad); s.h = H; if (at !== null) s.line("guides", `M${r1(x(at))} 2V${r1(H - 2)}`, "gx-axis gx-guide");
     for (const k of order.map((_, i) => i).sort((a, b) => Number(hot.includes(order[a]!.i)) - Number(hot.includes(order[b]!.i)))) { const r = order[k]!, shade = on(r), h = hot.includes(r.i); bar(s, g, shade === "strong" ? "finding" : "marks", r, y(k), x, [pad, s.w - pad], shade, { w: Math.min(step * 0.3, h ? 3.8 : r.clear ? 2.8 : 2), end: step > 18 ? (h ? 6 : 4) : 0, bare: step < 9 && !h, r: h ? Math.max(3.4, size(r) * 1.25) : size(r) }); }
     answers(s, ranges, g, order.map((r, k) => ({ x: x(r.v), y: y(k), k: r.i, shade: on(r) })), hot);
   },

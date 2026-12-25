@@ -16,7 +16,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   const rows: number[] = [];
   for (let i = 0; i < g.n; i++) if (X[i] !== null && Y.every((v) => v[i] !== null)) rows.push(i);
   rows.sort((a, b) => X[a]! - X[b]!);
-  const xs = rows.map((i) => X[i]!), show = xc.type === "date" ? dateShow(xc.v!) : null, windowed = !!(open ?? r.window) && rows.length >= 400 && s.words;
+  const xs = rows.map((i) => X[i]!), show = xc.type === "date" ? dateShow(xc.v!) : null, windowed = !!(open ?? r.window) && rows.length >= 400 && s.words && !(s.tall && s.tall < 340 /* a strip and an open window under it need two heights */);
   const facts = (r.steps ?? []).map((id) => g.fact(id)).filter((f) => !!f), picked = g.picked(), L = g.leads(), group = by ? (L && L.length < 2 ? L[0] ?? null : L ? by.levels!.length - 1 : g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1) : null;
   const all = rows.flatMap((i) => Y.map((v) => v[i]!));
   let lo = Math.min(...all), hi = Math.max(...all);

@@ -1,5 +1,5 @@
 import { monthAt, alongside, ASIDE, byClock, byLong, byPair, byWide, counted, dayOf, hourName, hourOf, levelsOf, listed, natural, said, single, stemOf, ticked, timeAt, TOTAL, wideCols, wordAt, type Cross, type Kind } from "./cross";
-import { answers, beside, cap, colOf, finish, fitRows, groups, has, kept, low, made, namer, number, numbers, plainDp, plural, r1, say, sayCol, set, short, squash, titleOf, word, EDGE, LEAD } from "./kit";
+import { answers, around, beside, cap, colOf, finish, fitRows, groups, has, kept, low, made, namer, number, numbers, plainDp, plural, r1, say, sayCol, set, short, squash, titleOf, word, EDGE, LEAD } from "./kit";
 import { tickSize } from "../draw/plane";
 import { shapeOf } from "./steps";
 import type { Fault, Form, Graph, Made, Mark, Material, Offer, Scene, Shade, Sheet, Table, Told, Vouched } from "./types";
@@ -26,6 +26,13 @@ function gridOf(g: Graph, turned = false): Grid {
   V.forEach((v, k) => { const i = a[k], j = b[k]; if (i === null || i === undefined || j === null || j === undefined) return; at[i]![j] = v; id[i]![j] = k; });
   return turned ? { R: C, C: R, at: C.map((_, j) => R.map((_, i) => at[i]![j]!)), id: C.map((_, j) => R.map((_, i) => id[i]![j]!)), turned } : { R, C, at, id, turned };
 }
+/** The rows and columns that hold the finding, and the finding told in their places. */
+function part2(q: Grid, F: Focus, rows: [number, number], cols: [number, number]): [Grid, Focus] {
+  const [a, n] = rows, [b, m] = cols; if (n === q.R.length && m === q.C.length) return [q, F]; const cut = <T,>(L: T[][]): T[][] => L.slice(a, a + n).map((r) => r.slice(b, b + m));
+  return [{ ...q, R: q.R.slice(a, a + n), C: q.C.slice(b, b + m), at: cut(q.at), id: cut(q.id) }, { runs: F.runs.map((r) => ({ i: r.i - a, from: Math.max(0, r.from - b), to: Math.min(m - 1, r.to - b) })).filter((r) => r.i >= 0 && r.i < n && r.to >= r.from), row: F.row.map((i) => i - a).filter((i) => i >= 0 && i < n), col: F.col.map((j) => j - b).filter((j) => j >= 0 && j < m), right: F.right }];
+}
+/** What a tile of so many rows and columns shows at a size to be read: all of it, or the part round the finding. */
+const closeUp = (q: Grid, F: Focus, rows = 12, cols = 14): [Grid, Focus] => part2(q, F, around(q.R.length, [...F.runs.map((r) => r.i), ...F.row], rows), around(q.C.length, [...F.runs.flatMap((r) => [r.from, r.to]), ...F.col], cols));
 const total = (v: readonly (number | null)[]): number => v.reduce((a: number, x) => a + (x ?? 0), 0), hits = (v: readonly (number | null)[]): number => v.filter((x) => (x ?? 0) > 0).length, column = (q: Grid, j: number) => q.at.map((r) => r[j]!);
 const share = (q: Grid, i: number, j: number): number => { const of = total(q.at[i]!); return of ? (100 * (q.at[i]![j] ?? 0)) / of : 0; };
 
@@ -196,7 +203,7 @@ function lattice(v: number, k: number, x: number, y: number, p: number, across: 
 
 /** A page or a tile of counted dots. */
 function counts(s: Scene, g: Graph): void {
-  const tile = s.tall !== undefined, q = gridOf(g, clock(g) && s.phone && !tile), F = focusOf(g, q), k = per(g), nr = q.R.length, nc = q.C.length, most = Math.max(...q.at.flat().map((v) => Math.ceil((v ?? 0) / k)), 1), taken = same(g), tick = kind(g) === "tick", way = wayOf(g), z = s.tag, tz = tickSize(s), big = s.phone ? 21 : 25, pad = tile ? 3 : 4;
+  const tile = s.tall !== undefined, all = gridOf(g, clock(g) && s.phone && !tile), allF = focusOf(g, all), [q, F] = tile && !same(g) ? closeUp(all, allF) : [all, allF], k = per(g), nr = q.R.length, nc = q.C.length, most = Math.max(...q.at.flat().map((v) => Math.ceil((v ?? 0) / k)), 1), taken = same(g), tick = kind(g) === "tick", way = wayOf(g), z = s.tag, tz = tickSize(s), big = s.phone ? 21 : 25, pad = tile ? 3 : 4;
   // On a phone long names stand over their rows, so that the cells have the whole width.
   const nameW = Math.max(...q.R.map((n, i) => s.m(short(n), F.row.includes(i) ? z : z, F.row.includes(i) ? "b" : "r"))), over = !tile && s.phone && nameW > s.w * 0.24, ends = !tile && !(taken && s.phone) && !(clock(g) && q.turned), sum = (i: number) => (taken ? `${Math.round(share(q, i, i))}%` : number(way === "with" ? hits(q.at[i]!) : total(q.at[i]!), 0)), endHead = taken ? "right" : way === "with" ? (g.r.set?.cols ? colsAre(g) : `of ${nc}`) : "all";
   const bigEnd = (i: number) => (way === "with" && !taken ? `${sum(i)} of ${nc}` : sum(i)), endW = ends ? Math.max(s.m(endHead, tz, "r"), ...q.R.map((_, i) => s.m(F.row.includes(i) ? bigEnd(i) : sum(i), F.row.includes(i) ? big : z, F.row.includes(i) ? "f" : "r"))) + (s.phone ? 8 : 16) : 0, left = tile ? 0 : over ? 0 : Math.min(s.w * (s.phone ? 0.3 : 0.28), nameW) + (s.phone ? 8 : 16), aside = q.turned && F.runs.length ? s.m("000", big, "f") + 6 : 0, asideAt = Math.max(...F.runs.map((r) => r.from), -1), cw = (s.w - left - endW - aside - (tile ? 0 : EDGE)) / nc;
@@ -237,7 +244,7 @@ function counts(s: Scene, g: Graph): void {
 /** A page or a tile of measured values. */
 function values(s: Scene, g: Graph): void {
   const tile = s.tall !== undefined, q0 = gridOf(g), link = kind(g) === "link", tz = tickSize(s), z = s.tag, F0 = focusOf(g, q0);
-  const nr = q0.R.length, nc = link ? q0.C.length - 1 : q0.C.length, q = q0, F = F0, vs = q.at.flat().filter((v): v is number => v !== null), lo = Math.min(...vs), hi = Math.max(...vs), signed = link || lo < 0, apart = !signed && lo > hi * 0.5, flat = (v: number) => Number(v.toFixed(dpOf(g))), step = (v: number): number => { const f = apart ? (v - lo) / Math.max(1e-9, hi - lo) : Math.abs(v) / (link ? 1 : Math.max(Math.abs(lo), Math.abs(hi), 1e-9)); return !apart && !flat(v) ? 0 : Math.max(1, Math.min(5, Math.ceil(f * 5 - 1e-9))); };
+  const [q, F] = tile && !link ? closeUp(q0, F0, 14, 18) : [q0, F0], nr = q.R.length, nc = link ? q.C.length - 1 : q.C.length, vs = q.at.flat().filter((v): v is number => v !== null), lo = Math.min(...vs), hi = Math.max(...vs), signed = link || lo < 0, apart = !signed && lo > hi * 0.5, flat = (v: number) => Number(v.toFixed(dpOf(g))), step = (v: number): number => { const f = apart ? (v - lo) / Math.max(1e-9, hi - lo) : Math.abs(v) / (link ? 1 : Math.max(Math.abs(lo), Math.abs(hi), 1e-9)); return !apart && !flat(v) ? 0 : Math.max(1, Math.min(5, Math.ceil(f * 5 - 1e-9))); };
   const nameW = Math.max(...q.R.map((n, i) => s.m(short(n), z, F.row.includes(i) ? "b" : "r"))), left = tile || link ? 0 : Math.min(s.w * (s.phone ? 0.34 : 0.28), nameW) + (s.phone ? 8 : 16), numW = Math.max(...vs.map((v) => s.m(shown(g, v), tz, "b"))), tail = link && !tile ? Math.max(...q.C.map((n, j) => s.m(short(n), z, "b") + EDGE - ((nc - j) * (s.w - 60)) / nc)) : 0, cw = (s.w - left - Math.max(0, tail) - (tile ? 0 : EDGE)) / nc;
   // The number stands beside its dot, or under it, or waits for the press where neither has room.
   const rmax0 = tile ? 99 : s.phone ? 10 : 12, side = !tile && cw >= numW + 2 * rmax0 + 12, below = !tile && !side && cw >= numW + 3 && nr <= 14, H = tile ? (s.tall ?? s.w * 0.75) / (link ? nr - 1 : nr) : below ? 2 * rmax0 + tz * LEAD + 8 : Math.max(20, Math.min(36, 520 / nr)), rmax = Math.min(rmax0, cw / 2 - 2, (below ? 2 * rmax0 + 4 : H) / 2 - 2), rad = (k: number) => (k ? rmax * (0.24 + 0.152 * k) : 1.1);

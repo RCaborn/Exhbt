@@ -78,14 +78,23 @@ export function thin(g: Checked, cap: number): Checked {
 }
 
 const COUNTS = ["spreads", "shares", "whole"];
+/** The rows of a list a low tile has room for: the run of them with the most that the title picks out, in the list's own order. */
+function stretch(rows: readonly number[], dark: (i: number) => boolean, n: number): number[] {
+  let from = 0, most = -1; for (let k = 0; k + n <= rows.length; k++) { const has = rows.slice(k, k + n).filter(dark).length; if (has > most) { most = has; from = k; } }
+  // With some to spare the finding stands among the rows on both sides of it.
+  const run = rows.slice(from, from + n); if (most > 0 && dark(run.at(-1)!) && !dark(run[0]!)) from = Math.min(rows.length - n, from + Math.floor(run.findIndex(dark) / 2)); return rows.slice(from, from + n);
+}
+const only = (d: PlotData, rows: readonly number[]): PlotData => { const at = [...rows].sort((a, b) => a - b); return { rows: at.length, cols: d.cols.map((c) => ({ ...c, ...(c.v ? { v: at.map((i) => c.v![i]!) } : {}), ...(c.text ? { text: at.map((i) => c.text![i]!) } : {}), ...(c.say ? { say: at.map((i) => c.say![i]!) } : {}) })) }; };
 /** Works out where everything goes. Pure: same graph, width and look in, same drawing out, on a server or in a page. */
 export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   const { note: _note, noteOn: _on, ...unnoted } = g0.recipe, g: Checked = o.noteless && g0.recipe.note ? { ...g0, recipe: unnoted } : g0;
   const phone = width < 480, own = formOf(g.recipe.form), cut = own || COUNTS.includes(g.recipe.form) ? g : thin(g, o.words === false ? PLOT_LIMITS.sketchMarks : phone ? PLOT_LIMITS.rowsPhone : PLOT_LIMITS.rows);
   const r = cut.recipe, look = o.look ?? readLook(), m = o.measure ?? guess(look.wide), data = rowsOf(cut);
   let keys = false;
-  const at = (head: number, last: boolean, wide = width, tall = o.height) => {
-    const blank = () => new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), s = blank(), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief; G.over = o.over ?? 0; G.sums = o.sums !== false && o.words !== false; s.hopes = G.hopes; s.keys = keys; s.mute = !G.loud();
+  /** What a tile with words is drawn from and the height its drawing is told of, both less than all of it where all of it would run past its foot. */
+  let some = data, told = o.height;
+  const at = (head: number, last: boolean, wide = width, tall = told) => {
+    const blank = () => new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), s = blank(), G = new Graph(r, some, rowsOf(g)); G.brief = !!o.brief; G.over = o.over ?? 0; G.sums = o.sums !== false && o.words !== false; s.hopes = G.hopes; s.keys = keys; s.mute = !G.loud();
     if (own) {
       // A person can empty every cell of a column. Nothing stands then, and what was begun is dropped.
       const bare = data.cols.some((c) => c.v?.every((v) => v === null)); if (data.rows) try { if (tall) { own.tile(s, G); s.h = tall; } else own.draw(s, G); if (s.hits.x.length) return s; } catch (e) { if (!bare) throw e; }
@@ -121,6 +130,15 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     return s.want ? at(best.head, true) : s;
   };
   let s = settle(); if (s.wantKey) { keys = true; s = settle(); }
+  if (o.height && !own && s.h > o.height + 1) {
+    // A plot whose words never get shorter is told of less height than there is. A list too long for its tile even so shows the rows the finding is among, at a size that can be read, and says how many more there are.
+    const all = s.list?.rows ?? [], dark = s.list?.dark ?? (() => false), every = s.list?.all ?? ((i: number) => [i]), long = all.length > 2;
+    for (let go = 0, best = s; go < (long ? 2 : 6) && s.h > o.height + 1 && told! > o.height * (long ? 0.75 : 0.45); go++) { told = Math.floor(told! - (s.h - o.height) * 1.1 - 1); const next = settle(); s = next.h < best.h ? (best = next) : best; }
+    if (long && s.h > o.height + 1) {
+      const line = s.tag * 1.24 + 4, what = r.names.rows ?? ""; told = o.height - line;
+      for (let n = all.length - 1; n > 1; n--) { some = only(data, stretch(all, dark, n).flatMap((i) => every(i))); s = settle(); if (s.h <= told + 1 || n < 3) { s.write("ground", [{ text: `and ${number(all.length - n)} more${/^[a-z][a-z ]{2,20}$/i.test(what) && all.length - n > 1 && all.length === data.rows ? ` ${what}` : ""}`, tone: "muted" }], 0, o.height - line + 2); break; } n = Math.min(n, Math.max(3, Math.ceil((n * told) / s.h) + 1)); }
+    }
+  }
   if (o.height) s.h = o.height;
   // What changes how the picture is read stays in view. How the lines were made waits behind one press.
   const must = /starts at|^The line across |^The (?:upright|dotted) line |^(?:Lines join|The line joins) |logarithmic|left out|chosen evenly|no rows|can\u2019t be drawn|starts above zero|^(?:The tall|Tall|Each tall) (?:tick|line)|^(?:Ticks are|The tick is) |^(?:The thick line|Thick lines) |^No |^The scale |^Each grid line |^Along the bottom, |^Press |have a (?:reading|figure) missing$/, now = (t: string) => (own ? s.keep.includes(t) || /^There are no rows/.test(t) : must.test(t) || READINGS.test(t)), said = s.said.filter(now), more = s.said.filter((t) => !now(t));

@@ -1,4 +1,4 @@
-import { answers, cap, date, dateTicks, finish, footAxis, leftAxis, low, made, number, plainDp, r1, say, scale, set, squash, ticks, titleOf, under, EDGE, LEAD } from "./kit";
+import { answers, around, cap, date, dateTicks, finish, footAxis, leftAxis, low, made, number, plainDp, r1, say, scale, set, squash, ticks, titleOf, under, EDGE, LEAD } from "./kit";
 import { fieldsIn, limitOf, type Found, type Side } from "./field-read";
 import { lineAt, type Chain } from "./lines-of";
 import { headingUnit, normaliseUnit, plainName } from "../num";
@@ -266,8 +266,15 @@ function key(s: Scene, g: Graph, p: Px, y: number, line: string): number {
   ks.forEach((k, i) => { const r = rad(k), on = S ? (S.low ? i === 0 || c[i - 1]! < S.L : i > 0 && c[i - 1]! >= S.L) : l.on.some((q) => hot.has(q) && classOf(c, v[q]!) === k); s.marks("ground", on ? "strong" : "soft", [[x + r, cy]], r, { sole: true }); x += 2 * r + 6.5; if (i < c.length) { put(cut[i]!, cy, true); x += 6.5; } }); let end = cy + H / 2;
   if (line) { const lw = s.m(line, s.tag, "b") + 28; let ly = cy; x += 12; if (x + lw > space) { x = p.l; ly = end + 8 + s.tag * 0.62; end = ly + s.tag * 0.7; } s.line("ground", `M${r1(x)} ${r1(ly)}h20`, "gx-run gx-s-ink"); s.write("ground", [{ text: line, weight: "b" }], x + 26, ly - s.tag * 0.62); } return end;
 }
-function tile(s: Scene, g: Graph): void {
-  const l = layOf(g), H = s.tall ?? s.w * 0.75; s.h = H; if (!l.on.length) return; const [x0, x1] = l.ends.x, [y0, y1] = l.ends.y, pad = 6; let p = pxOf(s, g, { l: pad, r: s.w - pad, t: pad, h: H - 2 * pad }); if (place(g)) { const k = Math.min((s.w - 2 * pad) / (x1 - x0), (H - 2 * pad) / (y1 - y0)), W = k * (x1 - x0), h = k * (y1 - y0); p = pxOf(s, g, { l: (s.w - W) / 2, r: (s.w + W) / 2, t: (H - h) / 2, h }); }
+/** What a tile shows of a field with too many readings to tell apart: the part round the peak or the marked spot, as many each way as stand five to the inch. */
+function close(s: Scene, g: Graph): Graph {
+  const l = layOf(g), H = s.tall ?? s.w * 0.75, least = 5.5; if (!l.grid || arrows(g) || l.on.length < 900) return g; const nx = Math.floor((s.w - 12) / least), ny = Math.floor((H - 12) / least); if (l.X.length <= nx * 1.25 && l.Y.length <= ny * 1.25) return g;
+  const hot = hotOf(g), k = ringed(g) ?? peakOf(g), X = g.val("x"), Y = g.val("y"), at = (L: number[], v: number) => L.indexOf(v), is = k !== null ? [k] : [...hot], [a, n] = around(l.X.length, is.map((i) => at(l.X, X[i]!)), nx), [b, m] = around(l.Y.length, is.map((i) => at(l.Y, Y[i]!)), ny), keep = l.on.filter((i) => { const p = at(l.X, X[i]!), q = at(l.Y, Y[i]!); return p >= a && p < a + n && q >= b && q < b + m; });
+  const cut = <T,>(L: T[][]): T[][] => L.slice(b, b + m).map((r) => r.slice(a, a + n)), side = (L: number[], from: number, many: number, e: End): [number, number] => { const P = L.slice(from, from + many), h = l.mid[e] / 2; return l.log[e] ? [P[0]!, P.at(-1)!] : [P[0]! - h, P.at(-1)! + h]; };
+  const part: Graph = Object.create(g); LAID.set(part, { ...l, X: l.X.slice(a, a + n), Y: l.Y.slice(b, b + m), id: cut(l.id), V: cut(l.V), on: keep, ends: { x: side(l.X, a, n, "x"), y: side(l.Y, b, m, "y") } }); return part;
+}
+function tile(s: Scene, all: Graph): void {
+  const g = close(s, all), l = layOf(g), H = s.tall ?? s.w * 0.75; s.h = H; if (!l.on.length) return; const [x0, x1] = l.ends.x, [y0, y1] = l.ends.y, pad = 6; let p = pxOf(s, g, { l: pad, r: s.w - pad, t: pad, h: H - 2 * pad }); if (place(g)) { const k = Math.min((s.w - 2 * pad) / (x1 - x0), (H - 2 * pad) / (y1 - y0)), W = k * (x1 - x0), h = k * (y1 - y0); p = pxOf(s, g, { l: (s.w - W) / 2, r: (s.w + W) / 2, t: (H - h) / 2, h }); }
   if (place(g)) s.line("ground", `M${r1(p.l)} ${r1(p.t)}H${r1(p.r)}V${r1(p.b)}H${r1(p.l)}Z`, "gx-axis"); if (arrows(g)) { pointed(s, g, p); wander(s, g, p); } else paint(s, g, p, 1.06); const C = lineOf(g).filter((c) => c.pts.length > 5); if (C.length) { const d = C.map((c) => PATH(p, c)).join(""); s.line("guides", d, "gx-run gx-s-ink"); } const k = ringed(g); if (k !== null) s.ring("finding", p.x(g.val("x")[k]!), p.y(g.val("y")[k]!), Math.max(5, Math.min(p.pitch * 0.62, 14)));
   const hot = hotOf(g); answers(s, field, g, l.on.map((i) => ({ x: p.x(g.val("x")[i]!), y: p.y(g.val("y")[i]!), k: i, shade: hot.has(i) ? "strong" : "soft" as Shade })), []);
 }

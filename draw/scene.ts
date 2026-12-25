@@ -240,6 +240,8 @@ export class Scene {
   /** Lines that lie behind every mark, each still shown with the step of the story it belongs to: an average runs behind its own readings. */
   readonly under: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
   readonly defs: string[] = [];
+  /** The rows of a list, in the order they are drawn, and those the title picks out: a tile too low for all of them shows some (index.ts). */
+  list?: { rows: number[]; /** Every row of the file that stands in the same line as this one, itself among them. */ all?: (i: number) => number[]; dark: (i: number) => boolean };
   /** Words that found no clear place, printed under the graph. */
   readonly below: string[] = [];
   /** The title doesn't speak of the marked point: its number is printed no larger than the rest. */
