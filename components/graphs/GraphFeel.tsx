@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { PlotData } from "@/lib/graphs/recipe";
 import type { Checked } from "./draw";
+import type { Depths } from "./depths";
 
 /** A graph's rows from the project's own file. */
 const rowsAt = async (url: string): Promise<PlotData> => {
@@ -30,8 +31,11 @@ const answer = (e: Event, plot?: HTMLElement) => {
  * A graph with too many rows to go in the page has `rowsUrl` instead: the script and the rows are fetched the first time a
  * reader touches it, and what the hand did last is then answered. With `rowsUrl` null there is nowhere to fetch them, so
  * the graph stays a picture with its numbers under it.
+ *
+ * "How it was done" and "Could it be luck?" (`depths`, decision 0057) are the server's buttons. All they do is in
+ * depths-press.ts, which comes with the first press on one.
  */
-export function GraphFeel({ graph, rowsUrl, children }: { graph: Checked; rowsUrl?: string | null; children: ReactNode }) {
+export function GraphFeel({ graph, rowsUrl, depths, children }: { graph: Checked; rowsUrl?: string | null; depths?: Depths; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
 
@@ -123,7 +127,9 @@ export function GraphFeel({ graph, rowsUrl, children }: { graph: Checked; rowsUr
   }, [graph, rowsUrl]);
 
   const see = (e: React.MouseEvent) => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>(".graph-see"), table = b?.nextElementSibling;
+    const b = (e.target as HTMLElement).closest<HTMLElement>(".graph-see,[data-ask]");
+    if (b?.dataset.ask) return void import("./depths-press").then((m) => m.press(b, depths!, graph, () => rowsAt(rowsUrl!))).catch(() => (b.textContent = "That didn\u2019t load. Press again."));
+    const table = (b?.closest(".graph-asks") ?? b)?.nextElementSibling;
     if (!b || !table) return;
     const open = b.getAttribute("aria-expanded") !== "true";
     b.setAttribute("aria-expanded", String(open));
