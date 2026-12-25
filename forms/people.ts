@@ -65,7 +65,15 @@ const unitOf = (g: Graph) => g.col("v")?.unit,
   ats = (g: Graph) => g.col("at")?.levels ?? [],
   who = (g: Graph, n: number) => (n === 1 ? (g.r.names.row ?? "person") : (g.r.names.rows ?? "people")),
   fineOf = (g: Graph) => set(g, "fine", g.col("v")?.dp ?? 0),
-  avg = (g: Graph, v: number, u = unitOf(g)) => say(v, dpOf(g), u);
+  /** Typed as a stopwatch shows them, 7:25.6: minutes underneath, and written back the same way. */ clocked = (g: Graph) => set(g, "clock", -1) >= 0,
+  clock = (v: number, d: number): string => {
+    const all = Math.round(v * 60 * 10 ** d) / 10 ** d,
+      m = Math.floor(all / 60 + 1e-9),
+      q = (all - m * 60).toFixed(d);
+    return `${m}:${/^\d(?:\.|$)/.test(q) ? "0" : ""}${q}`;
+  },
+  avg = (g: Graph, v: number, u = unitOf(g)) => (clocked(g) ? clock(v, set(g, "clock", 0)) : say(v, dpOf(g), u)),
+  one1 = (g: Graph, v: number) => (clocked(g) ? clock(v, set(g, "clock", 0)) : say(v, fineOf(g), unitOf(g)));
 
 function onesOf(g: Graph): One[] {
   const K = g.val("who"),
@@ -165,6 +173,12 @@ function reach(g: Graph, P: Panel[]): [number, number] {
 }
 /** Where the scale's own name says from what to what an answer can go, "1 to 7", it runs from there to there and no further. */
 function axisOf(g: Graph, lo: number, hi: number, a: number, b: number) {
+  if (clocked(g)) {
+    const step = [1 / 12, 1 / 6, 0.25, 0.5, 1, 2, 5, 10, 20, 60].find((q) => (hi - lo) / q <= 5) ?? 120,
+      L = Math.floor(lo / step + 1e-9) * step,
+      n = Math.ceil((hi - L) / step - 1e-9);
+    return { at: scale(L, L + n * step, a, b), ticks: Array.from({ length: n + 1 }, (_, k) => ({ v: L + k * step, text: clock(L + k * step, 0) })) };
+  }
   const m = /\b(\d{1,2})\s?(?:to|-|\u2013)\s?(\d{1,2})\b/.exec(g.name("v")),
     [L, H] = m ? [Number(m[1]), Number(m[2])] : [0, 0];
   if (!m || L >= H || lo < L || hi > H || H - L > 10 || hi - lo < (H - L) / 3) return plainScale(lo, hi, a, b, { n: 5, unit: unitOf(g) });
@@ -193,7 +207,7 @@ function draw(s: Scene, g: Graph): void {
     pw = (s.w - EDGE - left - gap * (P.length - 1)) / P.length,
     wide = (f: (v: number) => string, z1: number) =>
       Math.max(...P.flatMap((p) => p.mids.map((v) => (v === null ? 0 : s.size([{ text: f(v), size: z1, weight: "f" }]).w)))),
-    bare = (v: number) => say(v, dpOf(g), /^[£$€%°]/.test(unitOf(g) ?? "") ? unitOf(g) : undefined),
+    bare = (v: number) => (clocked(g) ? avg(g, v) : say(v, dpOf(g), /^[£$€%°]/.test(unitOf(g) ?? "") ? unitOf(g) : undefined)),
     // A long unit is on the scale already: it leaves the numbers where the lines between them would have no room.
     told = pair && 2 * wide((v) => avg(g, v), size0) + 20 > pw * 0.62 ? bare : (v: number) => avg(g, v),
     size = pair && 2 * wide(told, size0) + 20 > pw * 0.72 ? z : size0,
@@ -372,6 +386,7 @@ function waysSaid(g: Graph, w: Ways): string {
 /* ---------------- from a file ---------------- */
 
 const CONDITION = /^(?:line|figure|average|mean|row|reading|value|number|measurement|score|group)s?$/i;
+const own1 = (n: string): boolean => /^The ["\u201c](?:mean|average|median|total|sum|sd|max|min)\b[^"\u201d]*["\u201d] rows? /i.test(n);
 function finishUp(
   q: People,
   told: Told,
@@ -414,11 +429,12 @@ function finishUp(
         : []),
     ],
   };
-  const one = q.who;
+  const one = q.who,
+    clockDp = q.clock;
   return finish(
     people,
     {
-      t: q.t,
+      /* The file's own row of averages is no person, and nobody was left out with it. */ t: { ...q.t, notes: q.t.notes.filter((n) => !own1(n)) },
       data,
       y: ["v"],
       by: q.bys.length ? "by" : "at",
@@ -436,10 +452,11 @@ function finishUp(
         mid: q.mid,
         dp,
         fine: q.fine,
+        ...(clockDp !== undefined ? { clock: clockDp } : {}),
         ...(q.xs ? { xs: q.xs } : {}),
         ...(q.of ? { of: q.of } : {}),
       },
-      notes: [...q.t.notes.filter((n) => /left out/.test(n)), ...q.notes],
+      notes: [...q.t.notes.filter((n) => /left out/.test(n) && !own1(n)), ...q.notes],
     },
     told,
     text,
@@ -524,6 +541,12 @@ export const people: Form = {
       one = themselves(p, m, text),
       q = one ?? behindThem(p, m, paper);
     if (!q || new Set(q.ones.map((o) => o.k)).size < 5) return null;
+    // A dozen people whose lines would all look level: each one's own change, longest first, is what shows it, and the pairs of dots do that already.
+    if (one && one.ats.length === 2 && p.rows.length <= 20) {
+      const v = one.ones.map((o) => o.v),
+        far = Math.max(...v) - Math.min(...v);
+      if (Math.abs((middleOf(one.ones, 1, 0, "mean") ?? 0) - (middleOf(one.ones, 0, 0, "mean") ?? 0)) < far * 0.125) return null;
+    }
     const cells = p.rows.flatMap((r) => r.cells).filter((c) => !!c),
       dps = Math.max(...cells.map((c) => c.dp)),
       long = p.across.length > 1,
@@ -692,8 +715,8 @@ export const people: Form = {
         pre = by ? [p.name] : [];
       return [
         [cap(midSaid(g)), ...pre, ...col.map((v) => (v.length ? avg(g, (mid(g) === "median" ? median : mean)(v)) : ""))],
-        ["Lowest", ...pre, ...col.map((v) => (v.length ? say(Math.min(...v), fineOf(g), unitOf(g)) : ""))],
-        ["Highest", ...pre, ...col.map((v) => (v.length ? say(Math.max(...v), fineOf(g), unitOf(g)) : ""))],
+        ["Lowest", ...pre, ...col.map((v) => (v.length ? one1(g, Math.min(...v)) : ""))],
+        ["Highest", ...pre, ...col.map((v) => (v.length ? one1(g, Math.max(...v)) : ""))],
         s2(0, [cap(who(g, 2)), ...pre, ...col.map((v) => number(v.length))]),
         ...(two(g)
           ? (() => {
@@ -714,14 +737,13 @@ export const people: Form = {
       id = g.val("who")[k],
       A = ats(g),
       mine = O.filter((o) => o.k === id && (!g.col("by") || g.col("by")!.levels![o.by] === word(g, "by", k))),
-      dp = fineOf(g),
       v = g.val("v")[k];
     return {
       title: `One ${who(g, 1)}`,
       rows: asLines(g)
-        ? mine.sort((a, b) => a.at - b.at).map((o) => ({ shade: "soft" as const, text: `${A[o.at]}: ${say(o.v, dp, unitOf(g))}` }))
+        ? mine.sort((a, b) => a.at - b.at).map((o) => ({ shade: "soft" as const, text: `${A[o.at]}: ${one1(g, o.v)}` }))
         : [
-            { shade: "soft" as const, text: v === null || v === undefined ? "" : say(v, dp, unitOf(g)) },
+            { shade: "soft" as const, text: v === null || v === undefined ? "" : one1(g, v) },
             { text: [word(g, "by", k), word(g, "at", k)].filter(Boolean).join(", ") },
           ],
     };

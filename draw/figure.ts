@@ -323,6 +323,8 @@ function page(
 /** What a full page says of the rows that were left out: how many. Their names wait behind the press. */
 const NUMBER = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"],
   tally = (t: string): string => {
+    const ruled = /^(\d[\d,]* of \d[\d,]* [a-z ]+ left out): /i.exec(t); // How many of how many. The reasons wait behind the press.
+    if (ruled) return ruled[1]!;
     const m = /^(.+?)(?: (row|reading|column|record|answer)s?)?(?: marked as not used)?(?: (?:is|are))? left out\.?$/i.exec(t);
     if (!m) return /^No (?:figure|reading)s? for .*\d.*,/.test(t) ? "Some figures are missing" : t;
     const lead = /^(\d[\d,]*|[a-z]+) /i.exec(`${m[1]} `)?.[1]!.toLowerCase() ?? "",

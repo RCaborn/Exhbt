@@ -16,6 +16,7 @@ export type People = {
   /** The same people were in every condition. */ same: boolean;
   /** What one point is of: each person's average or median over several goes. */ of?: "average" | "median";
   /** Places a person's own number is known to. */ fine: number;
+  /** Decimals of a second, where every one was typed as a stopwatch shows it. */ clock?: number;
   /** What stands over the people. */ mid: "mean" | "median";
   y?: Col;
   who: string;
@@ -41,7 +42,8 @@ export function whoOf(t: Table, c: Col | undefined, told = "", text = ""): strin
   if (told && isPerson(told) && !/^responses?$/i.test(told)) return told.toLowerCase();
   const w = /^[a-z]+/i.exec(said(c ?? t.cols[0]!))?.[0]?.toLowerCase() ?? "",
     one = w.replace(/s$/, "");
-  if (isPerson(one) && !/^(?:subject|respon\w+|participant|infant)$/.test(one)) return one;
+  if (isPerson(one) && (PEOPLE.test(one) || !personLike(one) || one.length > 4) && !/^(?:subject|respon\w+|participant|infant)$/.test(one))
+    return one;
   for (const q of ["student", "pupil", "child", "patient", "player", "volunteer"])
     if (new RegExp(`\\b\\d+ (?:\\w+ )?${plural(q, 2)}\\b`, "i").test(text)) return q;
   return "person";
@@ -323,6 +325,9 @@ export function themselves(p: Copied, m: Material, text: string): People | null 
     same: true,
     mid: p.middle === "median" ? "median" : "mean",
     who: whoOf(t, personIn(t)?.c, p.rowIs, text),
+    ...(p.rows.every((r) => r.cells.every((c) => !c || /^\d{1,3}:[0-5]\d(?:\.\d+)?$/.test(squash(c.text))))
+      ? { clock: Math.max(...p.rows.flatMap((r) => r.cells.map((c) => (c?.text.split(".")[1] ?? "").length))) }
+      : {}),
     fine: Math.max(0, ...p.rows.flatMap((r) => r.cells.map((c) => c?.dp ?? 0))),
     notes,
   };

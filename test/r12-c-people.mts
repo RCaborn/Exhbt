@@ -196,6 +196,44 @@ const four = Array.from({ length: 88 }, (_, i) => {
   is("signs: the scale runs from 0 to 10 as it was asked", !!g && /\b10\b/.test(seen(g)));
   keeps("signs", g, { spare: ["edit"] }); // Its title gives no number for an edit to change.
 }
+/* 5. Times typed as a stopwatch shows them, a gap that is large beside the people, and the file's own row of averages. */
+{
+  const a = Array.from({ length: 12 }, (_, i) => 300 + 6 * i + Math.round(8 * rnd())),
+    b = a.map((v, i) => v - (i === 3 ? -9 : 40 + Math.round(10 * rnd()))),
+    st = (v: number) => `${Math.floor(v / 60)}:${(v % 60).toFixed(1).padStart(4, "0")}`,
+    m = await material(
+      "canoe.csv",
+      [
+        ["Paddler", "Old boat time (min:sec)", "New boat time (min:sec)", "Years paddling"],
+        ...a.map((v, i) => [`P${i + 1}`, st(v), st(b[i]!), 2 + (i % 5)]),
+        ["Mean", st(avg(a)), st(avg(b)), 3.8],
+      ],
+      "# Two canoes\n\nTwelve paddlers did the same course in both boats.\n",
+    ),
+    p = plan(
+      {
+        title: "The new boat was quicker for 11 of 12 paddlers",
+        measure: "Course time",
+        rowIs: "paddler",
+        rowsAre: "paddlers",
+        from: m.tables[0]!.from,
+      },
+      ["Old boat", "New boat"],
+      [],
+    );
+  p.rows = a.map((v, i) => ({ name: `P${i + 1}`, cells: [v, b[i]!].map((q) => ({ v: q / 60, dp: 2, text: st(q) })) }));
+  const g = from(p, m);
+  is("canoe: a time is said as it was typed", !!g && seen(g).includes(st(avg(a))) && seen(g).includes(st(avg(b))), g ? seen(g) : "");
+  is("canoe: the file's row of averages is nobody left out", !!g && !/left out/.test(seen(g)), g ? seen(g) : "");
+  keeps("canoe", g);
+  // The same people with next to nothing between the boats: each one's own change has to be seen, and level lines hide it.
+  const q = {
+    ...p,
+    title: "The new boat was a little quicker",
+    rows: a.map((v, i) => ({ name: `P${i + 1}`, cells: [v, v - 3 + (i % 4)].map((x) => ({ v: x / 60, dp: 2, text: st(x) })) })),
+  } as Copied;
+  is("near miss: a dozen lines that would all look level", from(q, m) === null);
+}
 /* Near misses. */
 {
   const wrong = {
