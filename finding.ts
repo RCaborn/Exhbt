@@ -13,17 +13,24 @@ import { has, sayCol, type Col, type Table } from "./table";
  * edited. "Limpet length averaged 27.1 mm on the exposed shore and 31.4 mm on the sheltered shore". A label ("Length by shore") is left only where no such
  * sentence is true.
  */
-const LEADS = /^(?:with|without|before|after|in|on|at|under|over|during|from|by|no|not|never)\b/i, rx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const LEADS = /^(?:with|without|before|after|in|on|at|under|over|during|from|by)\b/i, rx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** How the write-up places one group: "on the exposed shore", "with lime", "in Leeds". Both groups are placed the same way or neither is. */
+/** How the write-up places each group: "on the exposed shore", "in the park", "with the tie", "on route 9". Where it has no place for one of them, all are "for" theirs. */
 function placed(by: Col, levels: readonly string[], text: string): string[] {
-  const noun = low(plainName(by.say ?? by.name)), plainNoun = /^[a-z][a-z ]{2,20}$/.test(noun) && !/^(?:group|type|kind|category|class|condition|treatment|name|set|level)$/.test(noun) ? noun : "";
-  const hits = levels.map((l) => { const n = new Map<string, number>(); if (LEADS.test(l)) return new Map([["", 99]]); for (const q of text.matchAll(new RegExp(`\\b(on|in|at|from|for|with|under|during) ((?:the |an? )?)${rx(l)}\\b(${plainNoun ? `(?: ${rx(plainNoun)}\\b)?` : ""})(?!-)`, "gi"))) { const k = `${q[1]!.toLowerCase()}|${q[2]!.toLowerCase().trim()}|${q[3] ? "1" : ""}`; n.set(k, (n.get(k) ?? 0) + 1); } return n; });
+  const noun = low(plainName(by.say ?? by.name)), own = /^[a-z][a-z ]{2,20}$/.test(noun) && !/^(?:group|type|kind|category|class|condition|treatment|name|set|level)$/.test(noun) ? noun : "";
+  // "On" and "off" are on and off of something.
+  if (levels.every((l) => /^(?:on|off)$/i.test(l))) return levels.map((l) => (own ? `with the ${own} ${low(l)}` : `when ${low(l)}`));
   if (levels.every((l) => LEADS.test(l))) { const L = levels.map((l) => low(l)), rest = L.map((l) => l.replace(LEADS, "").trim()); return L.length === 2 && rest[0] && rest[0] === rest[1] ? [L[0]!, LEADS.exec(L[1]!)![0]] : L; }
-  // A pair of which one has its own word in front, "without lime" beside "lime".
-  const all = [...new Set(hits.flatMap((h) => [...h.keys()]))].filter((k) => k && !(plainNoun && k.endsWith("|") && [...hits].some((h) => h.has(`${k}1`)))).map((k) => ({ k, some: hits.filter((h) => h.has(k)).length, n: hits.reduce((a, h) => a + (h.get(k) ?? 0), 0) })).sort((a, b) => b.some - a.some || b.n - a.n), best = all[0], name = (l: string) => (/^\p{Lu}\p{Ll}/u.test(l) ? inside(l, text) : l);
-  if (best && best.some >= Math.min(2, levels.length)) { const [prep, art, own] = best.k.split("|"); return levels.map((l) => (LEADS.test(l) ? low(l) : `${prep} ${art ? `${art} ` : ""}${name(l)}${own ? ` ${plainNoun}` : ""}`)); }
-  return levels.map((l) => (LEADS.test(l) ? low(l) : `for ${name(l)}`));
+  // A route called 9 or a plot called A is "route 9" and "plot A" in a sentence.
+  const bare = levels.every((l) => /^(?:\d{1,4}|[A-Z]\d?)$/.test(l)), name = (l: string) => (bare && own ? `${own} ${l}` : /^\p{Lu}\p{Ll}/u.test(l) ? inside(l, text) : l), after = `(?: (?:${[own ? rx(own) : "", "group", "half", "side", "team"].filter(Boolean).join("|")})\\b)?`;
+  const at = levels.map((l) => {
+    if (LEADS.test(l)) return low(l); if (/^no /i.test(l)) return `with ${low(l)}`; const n = new Map<string, number>(), hit = (k: string) => n.set(k, (n.get(k) ?? 0) + 1), L = rx(name(l));
+    for (const q of text.matchAll(new RegExp(`\\b(on|in|at|with|under|during|from) ((?:the |an? )?)${L}(?![\\w-])(${after})`, "gi"))) hit(`${q[1]!.toLowerCase()} ${q[2]!.toLowerCase()}${name(l)}${(q[3] ?? "").toLowerCase()}`);
+    if (!n.size) for (const q of text.matchAll(new RegExp(`\\bthe ${L}( (?:group|half|team|side))\\b`, "gi"))) hit(`in the ${name(l)}${q[1]!.toLowerCase()}`);
+    // "On the exposed shore" says more than "on the exposed", which is the same words cut short.
+    return [...n].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).map(([k]) => k)[0];
+  });
+  return at.every((q) => q) ? (at as string[]) : levels.map((l, i) => (LEADS.test(l) || /^no /i.test(l) ? at[i]! : `for ${name(l)}`));
 }
 
 /** The steps of a scale in their order, as the rows write them: doses, periods and ages that several were measured at. */
@@ -48,17 +55,17 @@ function told(m: Settled, v: View, mark?: F, drawn?: "mean" | "median"): { say: 
   const fact = (...at: [Col, string][]): F | undefined => m.facts.find((f) => f.table === t.id && f.kind === kind && f.cols[0] === y.name && f.conds.length === at.length + v.only.length && [...at.map(([c, value]) => ({ col: c.name, value })), ...v.only].every((q) => f.conds.some((c) => c.col === q.col && c.op === "=" && c.value === q.value))) ?? (at.some(([c]) => c === x) ? made(m, t, y, kind, [...at.map(([c, value]) => ({ col: c.name, value })), ...v.only]) : undefined);
   const head = low(squash(plainName(sayCol(t, y.name)).replace(/\([^)]*\)|,.*$/g, ""))), row = low(t.rowName), Y = /^[a-z]{3,}$/.test(row) && !/^(?:row|name|reading|record|entry|line|item|sample|case|value|test|run|day|week|month|year|observation|participant|person|player|student|response|answer)$/.test(row) && /^(?:length|height|width|depth|weight|mass|size|age|speed|strength|density|diameter|thickness|area|volume|temperature|score|yield|price)$/.test(head) ? `${row} ${head}` : head;
   if (!/[a-z]{3}/.test(Y) || /^(?:value|result|number|count|amount|reading|measurement|figure)s?$/.test(Y)) return none;
-  const many = /[a-z]{3,}(?<!s)s$/.test(Y), centre = kind === "mean" ? "averaged" : `${many ? "were" : "was"} typically`, text = m.wrote ?? m.text, tries: string[] = [], use: F[] = [], inThe = /, ([a-z]{4,}s)$/.exec(y.say ?? "")?.[1] ?? "", id = (f: F) => { if (!use.includes(f)) use.push(f); return `{${f.id}}`; };
+  const many = /[a-z]{3,}(?<!s)s$/.test(Y), be = many ? "were" : "was", centre = kind === "mean" ? "averaged" : `${be} typically`, text = m.wrote ?? m.text, tries: string[] = [], use: F[] = [], inThe = /, ([a-z]{4,}s)$/.exec(y.say ?? "")?.[1] ?? "", id = (f: F) => { if (!use.includes(f)) use.push(f); return `{${f.id}}`; };
   const ends = by?.levels && by.levels.length > 1 && !(by.levels.length > 2 && steps(by, t)) ? by.levels : null;
   if (!v.x && ends && ["marks", "nothing", "spreads"].includes(v.form)) {
     const F1 = ends.map((l) => fact([by!, l])); if (F1.some((f) => !f || f.n < 2)) return none; const at = placed(by!, ends, text);
-    if (ends.length === 2) tries.push(`${Y} ${centre} ${id(F1[0]!)} ${at[0]} and ${id(F1[1]!)} ${at[1]}`);
-    else { const S = F1.map((f, i) => ({ f: f!, at: at[i]! })).sort((a, b) => b.f.value - a.f.value), a = S[0]!, b = S.at(-1)!; if (a.f.text !== S[1]!.f.text && b.f.text !== S.at(-2)!.f.text) tries.push(`${Y} was highest ${a.at} at ${id(a.f)} and lowest ${b.at} at ${id(b.f)}`); }
+    if (ends.length === 2) { const two = `${id(F1[0]!)} ${at[0]} and ${id(F1[1]!)} ${at[1]}`; if (v.form === "nothing" || mark?.unclear) tries.push(`${Y} ${be} much the same, ${two}`); tries.push(`${Y} ${centre} ${two}`); }
+    else { const S = F1.map((f, i) => ({ f: f!, at: at[i]! })).sort((a, b) => b.f.value - a.f.value), a = S[0]!, b = S.at(-1)!; if (a.f.text !== S[1]!.f.text && b.f.text !== S.at(-2)!.f.text) tries.push(`${Y} ${be} highest ${a.at}, ${id(a.f)}, and lowest ${b.at}, ${id(b.f)}`); }
   }
   // Along steps that were each measured more than once, the last step says where the groups got to, and a steady run says how far it went.
   const S = x ? steps(x, t) : by && !v.x ? steps(by, t) : null, on = x ?? by;
   if (S && on) {
-    const X = low(squash(plainName(sayCol(t, on.name)).replace(/\([^)]*\)|,.*$/g, ""))), say = (l: string) => (/^[\d.]+$/.test(l) ? `${X} ${l}` : l), time = /^(?:period|week|day|month|year|round|trial|session|hour|minute|visit|term|age|block|attempt)\b/.test(X), when = (l: string) => `${time ? "by" : "at"} ${say(l)}`, first = S[0]!, last = S.at(-1)!;
+    const X = low(squash(plainName(sayCol(t, on.name)).replace(/\([^)]*\)|,.*$/g, ""))), say = (l: string) => (!/^[\d.]+$/.test(l) ? l : on.unit ? withUnit(l, on.unit) : `${X} ${l}`), time = /^(?:period|week|day|month|year|round|trial|session|hour|minute|visit|term|age|block|attempt)\b/.test(X), when = (l: string) => `${time ? "by" : "at"} ${say(l)}`, first = S[0]!, last = S.at(-1)!;
     const run = (F1: (F | undefined)[], who: string) => { if (!F1.every((f) => f && f.n > 1)) return; const a = F1[0]!, b = F1.at(-1)!, go = Math.sign(b.value - a.value), size = Math.abs(b.value - a.value), back = Math.max(...F1.slice(1).map((f, i) => go * (F1[i]!.value - f!.value))), what = `${Y}${who ? ` ${who}` : ""}`; if (go && back < size * 0.15) return { way: go, s: `${what} ${go > 0 ? "rose" : "fell"} from ${id(a)} at ${say(first)} to ${id(b)} at ${say(last)}` }; return { way: 0, s: `${what} ${centre} ${id(a)} at ${say(first)} and ${id(b)} at ${say(last)}` }; };
     if (x && by?.levels?.length === 2) {
       const at = placed(by, by.levels, text), R = by.levels.map((l, k) => run(S.map((q) => fact([x, q], [by, l])), at[k]!)), k = Math.max(0, by.levels.findIndex((l) => mark?.conds.some((c) => c.col === by.name && c.value === l)));

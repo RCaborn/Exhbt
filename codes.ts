@@ -30,7 +30,7 @@ export function longFor(code: string, texts: readonly string[]): string | undefi
 export function beside(code: string, texts: readonly string[]): string | undefined {
   const c = esc(code), ok = (s: string): string | undefined => { const w = squash(s).split(" "); return w.length && w.length <= 5 && /[a-z]{3}/.test(s) && !/\d{3}|[=.]/.test(s) ? w.join(" ") : undefined; };
   for (const t of texts) { const m = new RegExp(`(?<![\\w])${c} \\((?:the |a |an )?([A-Za-z][^(),;=]{2,40})\\)`, "i").exec(t), s = m && ok(m[1]!); if (s) return s; }
-  for (const t of texts) { const m = new RegExp(`([^(),;:.]{3,120}?)\\s*\\(${c}\\)`, "i").exec(t); if (!m) continue; const w = squash(m[1]!).split(" "); let i = w.length; while (i > 0 && !STOP.test(w[i - 1]!)) i--; const s = ok(w.slice(i).join(" ")); if (s) return s; }
+  for (const t of texts) { const m = new RegExp(`([^(),;:.]{3,120}?)\\s*\\(${c}\\)`, "i").exec(t); if (!m) continue; const w = squash(m[1]!).split(" "); let i = w.length; while (i > 0 && !STOP.test(w[i - 1]!)) i--; /* "Random colour and contrast changes" is half said without its first half. */ if (i > 0 && /^(?:and|or|than)$/i.test(w[i - 1]!)) continue; const s = ok(w.slice(i).join(" ")); if (s) return s; }
   return undefined;
 }
 /** How often the write-up uses each word, in small letters, and how it writes it. */
@@ -41,9 +41,11 @@ export function words(all: readonly Sentence[]): Book {
   for (const t of texts) for (const m of t.matchAll(/[A-Za-z]+/g)) { const w = m[0].toLowerCase(); n.set(w, (n.get(w) ?? 0) + 1); if (/^\W*$/.test(t.slice(0, m.index))) continue; const l = as.get(w) ?? new Map<string, number>(); l.set(m[0], (l.get(m[0]) ?? 0) + 1); as.set(w, l); }
   b = { n, as, texts }; read.set(all, b); return b;
 }
+/** A sum's own shorthand is never a word cut short: "Exp" over odds ratios is no "experience". */
+const MATHS = /^(?:exp|log|max|min|sin|cos|tan|sig|var|est|res|obs|cor|corr|coef|coeff|std|mod|int|dev|err|sum|avg|med|prob|stat|chi|tot)$/;
 /** The one word of the write-up a cut-off stands for: "pun" is "punishment", where no other word it uses twice starts so. */
 function cutFrom(code: string, B: Book): string | undefined {
-  const c = code.toLowerCase(); if (!/^[a-z]{3,7}$/.test(c) || B.n.has(c)) return undefined;
+  const c = code.toLowerCase(); if (!/^[a-z]{3,7}$/.test(c) || B.n.has(c) || MATHS.test(c)) return undefined;
   const l = [...B.n].filter(([w]) => w.length >= c.length + 2 && w.startsWith(c)); if (!l.length) return undefined;
   // "Punish", "punishment" and "punishing" are one word here; "control" and "context" are two.
   const root = l.map(([w]) => w).sort((a, b) => a.length - b.length)[0]!.slice(0, Math.max(c.length + 2, 5)); if (l.some(([w]) => !w.startsWith(root))) return undefined;
@@ -100,15 +102,14 @@ export function nameCodes(tables: readonly Table[], all: readonly Sentence[], M:
 /* ---------------- headings ---------------- */
 
 /** Cut-off words everybody's spreadsheet has, that the words of a graph say in full. */
-const HEAD: Record<string, string> = book({ pred: "predicted", algo: "algorithm", algos: "algorithms", freq: "frequency", dist: "distance", wt: "weight", ht: "height", len: "length", diam: "diameter", thru: "throughput", pct: "%", acc: "accuracy", prob: "probability", attn: "attendance", appt: "appointment", appts: "appointments", govt: "government", dept: "department", hosp: "hospital", trt: "treatment", conc: "concentration", vel: "velocity", accel: "acceleration", resp: "response", freqs: "frequencies", hum: "humidity", rel: "relative", pop: "population", exp: "experience" });
+const HEAD: Record<string, string> = book({ pred: "predicted", algo: "algorithm", algos: "algorithms", freq: "frequency", dist: "distance", wt: "weight", ht: "height", len: "length", diam: "diameter", thru: "throughput", pct: "%", acc: "accuracy", prob: "probability", attn: "attendance", appt: "appointment", appts: "appointments", govt: "government", dept: "department", hosp: "hospital", trt: "treatment", conc: "concentration", vel: "velocity", accel: "acceleration", resp: "response", freqs: "frequencies", hum: "humidity", rel: "relative", pop: "population" }), /** Short forms that stand for more than one word: "dist" is a distance or a distribution, and only the write-up knows. */ EITHER = /^(?:dist|prob|pop|resp|rel|acc|wt|conc|hum|attn|len|diam|vel)$/;
 /** A heading in words a reader knows: capitals spelled out where the write-up does, a cut-off word whole, and a short form nobody explains dropped where the rest is what the write-up calls it. */
 export function headingWords(name: string, all: readonly Sentence[]): string {
   const B = words(all), parts = squash(name).split(" "), said = (w: string) => B.n.has(w.toLowerCase()); if (parts.length > 5) return name;
   const out = parts.map((w, i) => { const c = w.replace(/[^A-Za-z]/g, ""), k = c.toLowerCase(); if (!c || c !== w || isUnit(w)) return { w, ok: true }; const caps = /^[A-Z]{2,6}$/.test(w) && w !== name.toUpperCase() || /^[A-Z]{2,6}$/.test(w), long = c.length <= 6 ? longFor(caps ? w : w.toUpperCase(), B.texts) : undefined, same = (s: string) => (i === 0 || /^[A-Z][a-z]/.test(w) ? cap(s) : s);
-    if (long) return { w: same(long), ok: true }; if (said(w)) return { w, ok: true }; if (HEAD[k]) return { w: same(HEAD[k]!), ok: true }; const whole = !caps && k.length < 7 ? cutFrom(k, B) : undefined; return whole ? { w: same(whole), ok: true } : { w, ok: caps || k.length > 2 }; });
+    if (long) return { w: same(long), ok: true }; if (said(w)) return { w, ok: true }; if (HEAD[k] && (!EITHER.test(k) || said(HEAD[k]!))) return { w: same(HEAD[k]!), ok: true }; const whole = !caps && k.length < 7 ? cutFrom(k, B) : undefined; return whole ? { w: same(whole), ok: true } : { w, ok: caps || k.length > 2 || /^[A-Z]$/.test(w) }; });
   const kept = out.length > 1 && out.some((q) => q.ok && /[a-z]{4}/i.test(q.w) && said(q.w)) ? out.filter((q) => q.ok) : out, s = kept.map((q) => q.w).join(" "); return s.length <= 44 ? (/^[A-Z]/.test(name) || !/^[a-z]/.test(s) ? s : s) : name;
 }
-/** The headings a reader is shown, wherever the file's own say less than the write-up does. */
 /** A heading that is only "Loss" or "Pressure" takes the noun the write-up's opening puts before it, "packet loss", where that word stands for a thing of its own elsewhere ("loses packets"). */
 function ofWhat(name: string, all: readonly Sentence[]): string {
   if (!/^(?:loss|rate|level|count|error|load|flow|gain|pressure|use|growth|yield|content|cover)$/i.test(name)) return name; const open = all.slice(0, 3).map((s) => s.text).join(" . "), text = all.map((s) => s.text).join(" . "), m = new RegExp(`\\b([a-z]{4,}) ${name}\\b`, "i").exec(open); if (!m) return name; const w = m[1]!.toLowerCase();
@@ -119,6 +120,9 @@ function inWhat(name: string, all: readonly Sentence[]): string {
   const m = /^([A-Za-z]{5,}) ([a-z]{4,}s)$/i.exec(squash(name)); if (!m || /(?:ed|en|ing|ly|s)$/i.test(m[1]!)) return ""; const text = all.filter((s) => s.under !== "table").map((s) => s.text).join(" "), a = m[1]!.toLowerCase(), b = m[2]!.toLowerCase();
   return (text.match(new RegExp(`\\d ${b}\\b`, "gi")) ?? []).length && new RegExp(`\\b(?:mean|average|median|total) ${a}\\b(?! ${b})|\\b${a}s\\b`, "i").test(text) ? `${m[1]}, ${b}` : "";
 }
+/** The headings a reader is shown, wherever the file's own say less than the write-up does. */
 export function nameHeadings(tables: readonly Table[], all: readonly Sentence[]): void {
-  for (const t of tables) for (const c of t.cols) { if (c.made || c.type === "other") continue; const was = c.say ?? plainName(c.name), now = ofWhat(headingWords(was, all), all); if (now !== was && now) c.say = now; const by = c.type === "number" && !c.unit ? inWhat(c.say ?? was, all) : ""; if (by) c.say = by; }
+  for (const t of tables) { const was0 = t.cols.map((c) => c.say); for (const c of t.cols) { if (c.made || c.type === "other") continue; const was = c.say ?? plainName(c.name), now = ofWhat(headingWords(was, all), all); if (now !== was && now) c.say = now; const by = c.num && c.type !== "date" && !c.unit ? inWhat(c.say ?? was, all) : ""; if (by) c.say = by; }
+    // Two columns never end up under one name: "Bed A" and "Bed B" stay apart.
+    const shown = t.cols.map((c) => (c.say ?? plainName(c.name)).toLowerCase()); t.cols.forEach((c, k) => { if (c.say !== was0[k] && shown.some((q, o) => o !== k && q === shown[k])) { if (was0[k] === undefined) delete c.say; else c.say = was0[k]; } }); }
 }

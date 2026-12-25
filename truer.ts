@@ -13,7 +13,7 @@ export function truer(line: string, text: string, measure: string): { line: stri
     const noun = /^ ((?:[a-z]+ ){0,2}?)([a-z]{3,}(?:s|people|children|men|women))\b/i.exec(line.slice(w.end)), one = noun ? single(noun[2]!.toLowerCase()) : ""; if (!one || / of $/.test(line.slice(0, w.at)) || /^ of \d/.test(line.slice(w.end))) continue;
     const at = first(new RegExp(`\\b${w.v.toLocaleString("en-GB").replace(/,/g, ",?")} (?:[a-z-]+ ){0,3}${noun![2]}\\b`, "i")); if (at < 0) continue;
     const m = new RegExp(`(?:^|[.;] |, (?:and|but) )(${NUM})(?: of (?:the|these|them))? (?:${one}|${noun![2]!.toLowerCase()})\\b([^.;]*)`, "gi"); let gone = 0;
-    for (const q of said.matchAll(m)) { const out = /\b(?:left out|excluded|dropped|removed|not (?:counted|used|included)|isn't in|is not in|are not in|aren't in)\b(?: (?:of|from))?(?: (?:the|my|all|every))? ?([a-z]*)/i.exec(q[2]!), k = num(q[1]!); if (!out || q.index < at || k < 1 || k * 4 > w.v) continue;
+    for (const q of said.matchAll(m)) { const out = /\b(?:left out|excluded|dropped|removed|not (?:counted|used|included)|isn't in|is not in|are not in|aren't in)\b(?: (?:of|from|in))?(?: (?:the|my|all|every))? ?([a-z]*)/i.exec(q[2]!), k = num(q[1]!); if (!out || q.index < at || k < 1 || k * 4 > w.v) continue;
       const of = out[1]!.toLowerCase(); if (!of || WIDE.test(of) || measure.toLowerCase().includes(of.replace(/s$/, "")) || /^rates?$/.test(of) && /\bper\b/i.test(measure)) gone += k; }
     if (!gone || new RegExp(`\\b${w.v - gone} (?:[a-z-]+ ){0,3}${noun![2]}\\b`, "i").test(line)) continue;
     sizes.push(w.v - gone); line = `${line.slice(0, w.at)}${w.v - gone} of ${line.slice(w.at, w.end)}${line.slice(w.end)}`; break;

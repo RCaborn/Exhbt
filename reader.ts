@@ -61,7 +61,7 @@ export function countedAs(n: number, said: Sentence[], groups: number[] = []): s
     for (const m of s.text.matchAll(re)) put(nounAfter(s.text.slice(m.index + m[0].length)), 1);
     for (const g of new Set(groups)) if (g > 1 && g < n && n % g === 0) {
       const a = new RegExp(`(?<![\\w.,-])${spelt(n / g)}(?=[ -]+[a-z])`, "gi");
-      for (const m of s.text.matchAll(a)) { const rest = s.text.slice(m.index + m[0].length), before = s.text.slice(0, m.index), w = nounAfter(rest); if (w && (/^(?:\W+[a-z'-]+){1,5}?\W+(?:each|every)\b/i.test(rest) || /\b(?:each|every|per)\b[^.;]{0,30}$/i.test(before) && !LASTED.test(before))) put(w, 1); }
+      for (const m of s.text.matchAll(a)) { const rest = s.text.slice(m.index + m[0].length), before = s.text.slice(0, m.index), w = nounAfter(rest); if (w && (/^(?:\W+[a-z'-]+){1,5}?\W+(?:each|every)\b/i.test(rest) || /\b(?:each|every|per)\b[^.;]{0,30}$/i.test(before) && !LASTED.test(before)) && /* "Scored by three raters": the raters did it. */ !/\bby (?:the )?$/i.test(before)) put(w, 1); }
     }
   }
   return [...got].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
