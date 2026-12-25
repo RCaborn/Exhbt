@@ -47,6 +47,7 @@ const WHY: [RegExp, string][] = [
   [/^what we read joins points|^part of a line drawn/, "When we drew this graph again, a line didn't match yours, so we left it alone."],
   [/marks? in the graph we can't name$/, "There are marks on this graph that we don't recognise."],
   [/^a step line/, "This line goes up in steps, which we can read but can't draw again yet."],
+  [/^too many points/, "There are more than 5,000 points on this graph, too many for us to draw again."],
   [/^no marks we can read|^too few marks/, "There's too little on this graph for us to read."],
 ];
 /** A graph with no reason of its own was read, but not surely enough. */
@@ -59,5 +60,6 @@ export function whyNot(blockers: string[]): string {
 /** Whether a reason has a sentence, for the tests. */
 export const hasSentence = (blocker: string) => WHY.some(([re]) => re.test(blocker));
 
-/** The reason for a graph that was read and can't be a table: its line goes up in steps. */
-export const STEPS = "a step line";
+/** The reasons for a graph that was read and can't be a table. */
+export const STEPS = "a step line",
+  CROWDED = "too many points";

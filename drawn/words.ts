@@ -98,6 +98,20 @@ export function wordsFor(
   const free = runs.filter((r) => !taken.has(r) && !legend.has(r.str) && r.str.length > 1 && !/^(fig(ure)?|chart|graph|table)\.?\s*\d/i.test(r.str));
   const low = Math.min(Y0, ...(X?.runs ?? []).map((r) => r.box[1])),
     left = Math.min(X0, ...(Y?.side === "left" ? Y.runs : []).map((r) => r.box[0]));
+  const body = linesOf(runs);
+  // a line of a paragraph runs past the graph, or has another as long beside it
+  const ofText = (r: Run) =>
+    body.some(
+      (o) => near(o.y, r.y, 1.5) && o.x0 <= r.box[0] + 1 && o.x1 >= r.box[2] - 1 && (o.x1 > X1 + 60 || o.x0 < X0 - 100) && o.str.length > 40,
+    ) ||
+    body.some(
+      (o) =>
+        near(o.fs, r.fs, 0.3) &&
+        o.x1 - o.x0 > 0.8 * (X1 - X0) &&
+        o.str.length > 24 &&
+        Math.abs(o.y - r.y) < 2 * r.fs &&
+        Math.abs(o.y - r.y) > 0.5 * r.fs,
+    );
   // the title of a graph underneath stands nearer to that graph than to this one
   const headsNext = (r: Run) =>
     others.some((o) => o[3] < low && r.box[1] > o[3] - 1 && r.mid[0] > o[0] - 40 && r.mid[0] < o[2] + 40 && r.box[1] - o[3] < low - r.box[3]);
@@ -105,6 +119,7 @@ export function wordsFor(
     .filter(
       (r) =>
         !headsNext(r) &&
+        !ofText(r) &&
         r.flat &&
         r.box[3] < low + 2 &&
         r.box[3] > low - 26 &&
@@ -117,7 +132,6 @@ export function wordsFor(
   const yl = free
     .filter((r) => r.upright && r.box[2] < left + 2 && r.box[2] > left - 40 && r.mid[1] > Y0 && r.mid[1] < Y1)
     .sort((a, b) => b.box[2] - a.box[2])[0];
-  const body = linesOf(runs);
   const tt = free
     .filter(
       (r) =>
@@ -130,10 +144,7 @@ export function wordsFor(
         r.w < (X1 - X0) * 1.25 &&
         !parseNumber(r.str) &&
         (Math.abs(r.mid[0] - (X0 + X1) / 2) < 0.12 * (X1 - X0) || near(r.box[0], X0, 6)) &&
-        // a line of a paragraph has another as long beside it
-        !body.some(
-          (o) => near(o.fs, r.fs, 0.3) && o.x1 - o.x0 > 0.8 * (X1 - X0) && Math.abs(o.y - r.y) < 2 * r.fs && Math.abs(o.y - r.y) > 0.5 * r.fs,
-        ),
+        !ofText(r),
     )
     .sort((a, b) => b.fs - a.fs || a.box[1] - b.box[1])[0];
   return { xLabel: xl?.str ?? null, yLabel: yl?.str ?? null, title: tt?.str ?? null };

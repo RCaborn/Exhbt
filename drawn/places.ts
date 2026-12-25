@@ -2,7 +2,7 @@
  * From places in the reader's own page points to fractions of the page as a person sees it, counted from its top left corner.
  */
 import type { Box, Graph, Matrix, Pt, Run } from "./types";
-import { ap, boxOf, inside, mul } from "./small";
+import { ap, boxOf, inside, mul, uniq } from "./small";
 
 const back = (m: Matrix): Matrix => {
   const d = m[0] * m[3] - m[1] * m[2];
@@ -18,8 +18,16 @@ export const upright = (view: number[], rotate: number): Matrix => {
 /** The box of a graph with the words that belong to it: its labels, titles and key. */
 export function wholeOf(F: Box, g: Graph, labels: Run[], runs: Run[]): Box {
   const near = [F[0] - 80, F[1] - 80, F[2] + 200, F[3] + 60] as Box,
-    said = new Set([g.xLabel, g.yLabel, g.title, ...(g.legend ?? [])].filter(Boolean)),
-    own = [...labels, ...runs.filter((r) => said.has(r.str) && inside(r.box, near, 0))];
+    far = (r: Run) => Math.max(0, F[0] - r.box[2], r.box[0] - F[2]) + Math.max(0, F[1] - r.box[3], r.box[1] - F[3]),
+    said = uniq([g.xLabel, g.yLabel, g.title, g.keyTitle, ...(g.legend ?? [])].filter((s): s is string => !!s));
+  // the same words can stand by another graph on the page, so the nearest are meant
+  const own = [
+    ...labels,
+    ...said.flatMap((s) => {
+      const all = runs.filter((r) => r.str === s && inside(r.box, near, 0)).sort((x, y) => far(x) - far(y));
+      return all.slice(0, 1);
+    }),
+  ];
   return boxOf(
     [F, ...own.map((r) => r.box)].flatMap((b): Pt[] => [
       [b[0], b[1]],

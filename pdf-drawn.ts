@@ -1,5 +1,5 @@
 import type { Doc, Graph } from "./drawn";
-import { STEPS, whyNot } from "./drawn/reasons";
+import { CROWDED, STEPS, whyNot } from "./drawn/reasons";
 import type { Ring, Rings } from "./rings";
 import { headingUnit, isUnit, squash } from "./num";
 import { GRID_ROWS, type RawTable, type ReadFile } from "./read";
@@ -36,7 +36,7 @@ export function drawnIn(graphs: Graph[], file: string, out: ReadFile): void {
         page: g.page,
         wide: g.wide!,
         box: g.whole!,
-        why: whyNot(g.status === "read" ? [STEPS] : g.blockers),
+        why: whyNot(g.status === "read" ? [crowded(g) ? CROWDED : STEPS] : g.blockers),
       });
   }
   const stays = out.stays ?? [];
@@ -102,16 +102,26 @@ export function setsCalled(names: string[], keyTitle: string | undefined, captio
   return ok(by) ?? "Set";
 }
 
+/** More points than a page can draw again; most are a shape or a trace out of an instrument. */
+const MOST = 5000;
+const crowded = (g: Figure) => g.series.reduce((n, s) => n + (s.points?.length ?? 0), 0) > MOST;
+
 /** A table of a graph's readings, with a ring for each at its own place on the page; null when it holds nothing that can be a table. */
 export function figureTable(g: Figure, file: string): RawTable | null {
   // A straight line of two points is a trend or a limit the person drew. It isn't a reading, and nor is a curve fitted through dots.
   const dotted = g.series.some((s) => s.kind === "points"),
     fitted = (s: Graph["series"][number]) => s.kind === "straight line" || (dotted && s.kind === "curve"),
-    sets = g.series.filter((s) => !fitted(s) && (s.points ?? s.bars ?? s.bins ?? s.boxes)?.length);
-  if (!sets.length || g.series.some((s) => s.steps)) return null;
+    fits = g.series.filter((s) => !fitted(s) && (s.points ?? s.bars ?? s.bins ?? s.boxes)?.length);
+  let sets = fits;
+  if (!sets.length || g.series.some((s) => s.steps) || crowded(g)) return null;
   const many = sets.length > 1,
     first = sets[0]!,
     named = sets.every((s) => s.bars || s.boxes);
+  // Sets the graph doesn't name are numbered, so that two lines never run into one.
+  const kind = sets.every((s) => s.kind === "line" || s.kind === "curve") ? "Line" : "Set",
+    unnamed = many && sets.every((s) => !s.name);
+  if (unnamed) sets = sets.map((s, i) => ({ ...s, name: `${kind} ${i + 1}` }));
+  else if (many && sets.some((s) => !s.name)) sets = sets.map((s) => ({ ...s, name: s.name ?? "Not named" }));
   if (sets.some((s) => !!s.boxes !== !!first.boxes || !!s.bins !== !!first.bins)) return null;
 
   // Bars on their side have their names up the side, so the axes change places.
@@ -148,7 +158,13 @@ export function figureTable(g: Figure, file: string): RawTable | null {
     ...(caption ? { caption } : {}),
     ...(g.caption && g.title ? { over: [squash(g.title)] } : {}),
     ...(made.errors ? { errors: made.errors } : {}),
-    notes: notesOf(g, sets.length < g.series.length, y, up?.scale === "linear" ? (lying ? g.fine?.x : g.fine?.y) : undefined),
+    notes: notesOf(
+      g,
+      sets.length < g.series.length,
+      unnamed && kind.toLowerCase(),
+      y,
+      up?.scale === "linear" ? (lying ? g.fine?.x : g.fine?.y) : undefined,
+    ),
     confirm: true,
     rings,
   };
@@ -224,7 +240,7 @@ function headed(said: string | null | undefined, or: string, unit: string | unde
 }
 
 /** What the page says of the reading: where the numbers came from, how fine they are, and what was left behind. */
-function notesOf(g: Figure, trend: boolean, y: string, fine: number | undefined): string[] {
+function notesOf(g: Figure, trend: boolean, unnamed: string | false, y: string, fine: number | undefined): string[] {
   const out: string[] = [],
     { unit } = headingUnit(y),
     has = (re: RegExp) => g.notes.some((n) => re.test(n));
@@ -232,6 +248,7 @@ function notesOf(g: Figure, trend: boolean, y: string, fine: number | undefined)
     `These numbers were read off ${/^fig/.test(partOf(g)) ? partOf(g) : `the graph on ${partOf(g)}`}${fine ? `, each to within about ${Number(fine.toPrecision(1))}${unit ? ` ${unit}` : ""}` : ""}.`,
   );
   if (trend) out.push("The line fitted through the readings is left out, because it isn't a reading itself.");
+  if (unnamed) out.push(`The graph doesn't name its ${unnamed}s, so they are numbered in the order they were drawn.`);
   if (g.loose)
     out.push(
       `${g.loose === 1 ? "One loose dot stands" : `${g.loose} loose dots stand`} beyond the lines of the boxes. The furthest dot each way counts as its group's lowest or highest, and any others are left out.`,
