@@ -102,7 +102,9 @@ function page(
     : r.from.kind === "sheet" && r.from.part && !/\p{L}/u.test(r.from.part)
       ? `sheet ${r.from.part}`
       : r.from.part;
-  const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : place ? `the ${place}` : "the write-up"}.`;
+  // A picture was measured, never opened as a table, and the reader is told so: "Read off a picture in report.docx, figure 2."
+  const off = r.from.file && /\.(?:png|jpe?g|webp|gif)$/i.test(r.from.file) ? `the picture ${r.from.file}` : `a picture in ${r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : "the report"}`;
+  const from = r.from.kind === "picture" ? `Read off ${off}.` : `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : place ? `the ${place}` : "the write-up"}.`;
   const keeps = drawings.slice(0, widths.length).flatMap((d) => d.scene.keep),
     marks = drawings[widths.length - 1]?.scene.marked(),
     spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map((t) => stop(formOf(r.form) ? asDrawn(t, marks, ownWords(r)) : t));
