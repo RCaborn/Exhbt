@@ -83,7 +83,7 @@ test.describe("Who gets it", () => {
       await page.context().clearCookies({ name: TRY_PLANETS_COOKIE });
       await get(page.request, `/dev/home?switch=${home}`);
       const today = plain(await (await get(page.request, "/")).text());
-      expect(today).not.toMatch(/front-planets|data-planets/);
+      expect(today).not.toMatch(/front-first|front-planets-|data-planets/);
       const [, sig] = (await passFor("planets")).split(".") as [string, string];
       const later = Buffer.from("try-planets.9999999999").toString("base64url");
       for (const [name, value] of Object.entries({

@@ -31,7 +31,7 @@ function longest(): string {
 export function PlanetsTop() {
   const c = countsOf(planetRows());
   return (
-    <section className="front-wrap front-planets">
+    <section className="front-wrap front-first">
       <div className="front-planets-words">
         <Title lines={["Turn coursework", "into a page", "for employers."]} size="home" />
         <p className="front-planets-lead">This is one project on Alex’s page. Every dot is a row in its spreadsheet.</p>

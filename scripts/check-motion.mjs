@@ -178,7 +178,7 @@ const BASELINE = {
   "components/front/home/looks.css": { transition: 1 },
   // A project's story: a step, the turn or the findings slide open when a person presses them, and their arrow turns over. Still with less motion.
   "components/exhbt/story-css.ts": { transition: 2 },
-  // Home's 12,000 planets (decision 0060): a dot that was pressed, or the coins that were asked for, are brought above the foot
+  // Home's 12,000 planets (decision 0060): the graph, a dot that was pressed, or the coins that were asked for, are brought above the foot
   // of the window. At once under reduced motion. The dots move on a canvas, only after a press on "How it was done".
   "components/front/planets/live.ts": { "smooth scrolling": 1 },
   // The trust ticks' delays, with .tick-in above.
