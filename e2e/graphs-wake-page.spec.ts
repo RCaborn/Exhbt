@@ -89,14 +89,21 @@ test("a graph somebody has pressed stays inside the page when they zoom in, and 
       }
     await expect(plot.locator(".gx-tip[data-on]"), `${id} answers a press on its right half`).toBeVisible();
 
-    // On paper the page sets its columns side by side, so the graph has less room than on the screen, and no window has changed size to say so.
-    await page.emulateMedia({ media: "print" });
-    const paper = await plot.evaluate((p) => {
-      const room = p.parentElement!.getBoundingClientRect(), svg = [...p.querySelectorAll("svg.gx")].find((s) => s.getBoundingClientRect().width)!.getBoundingClientRect();
-      return { past: Math.round(svg.right - room.right), wide: Math.round(svg.width) };
+    // On paper the page sets its columns side by side, so the graph has less room than on the screen. It is drawn again for that room, or its letters would come out at half their size.
+    const drawn = () => plot.evaluate((p) => {
+      const room = p.parentElement!.getBoundingClientRect(), svg = [...p.querySelectorAll<SVGSVGElement>("svg.gx")].find((s) => s.getBoundingClientRect().width)!, at = svg.getBoundingClientRect();
+      return { past: Math.round(at.right - room.right), size: at.width / svg.viewBox.baseVal.width, wide: svg.viewBox.baseVal.width };
     });
-    expect(paper.past, `${id} on paper, ${paper.wide} px wide`).toBeLessThanOrEqual(1);
+    const screen = await drawn();
+    await page.emulateMedia({ media: "print" });
+    expect((await drawn()).past, `${id} on paper, when the browser never says it is printing`).toBeLessThanOrEqual(1);
+    await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
+    const paper = await drawn();
+    expect(paper.past, `${id} on paper`).toBeLessThanOrEqual(1);
+    expect(paper.size, `${id}: how large its letters print beside the size they are set in`).toBeGreaterThan(0.85);
     await page.emulateMedia({ media: "screen" });
+    await page.evaluate(() => dispatchEvent(new Event("afterprint")));
+    await expect.poll(drawn, `${id} on the screen again`).toEqual(screen);
 
     await page.setViewportSize({ width: 640, height: 400 });
     await expect.poll(() => plot.evaluate((p) => [...p.querySelectorAll("svg.gx")].find((s) => s.getBoundingClientRect().width)!.getBoundingClientRect().right <= innerWidth)).toBe(true);
