@@ -73,11 +73,11 @@ export const liveHeadline = (hidden: boolean): string => liveLine(false, hidden)
 /**
  * The checks as a published exhbt's own page prints them (ProjectView): confirmed by its author, its file if it has
  * one, and our checks, which run at every publish. Only for an exhbt that has just been published. The eight new
- * looks say what was done; the earlier ones keep the words they have.
+ * looks say what was confirmed and leave our own checks to the guide; the earlier ones keep the words they have.
  */
 export function liveChecks(firstName: string, hasSource: boolean, newLook = false): string[] {
   const source = hasSource ? ["Source attached"] : [];
-  if (newLook) return [`${firstName} confirmed every number`, ...source, "Exhbt checked none was missed"];
+  if (newLook) return [`${firstName} confirmed every number`, ...source];
   return [`Confirmed by ${firstName}`, ...source, "Checked by exhbt"];
 }
 

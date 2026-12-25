@@ -135,31 +135,40 @@ export function ProjectView({
   const skills = doc.skills.filter((s) => s.trim());
   // Confirmed by its author, by name. With no name yet the line names no one else instead: "you" on the editing page,
   // where it is the person themselves reading, and nothing in a visitor's view, which leaves the name line out too.
-  // The new looks say what was confirmed and what was checked. Both are true of any published page: publishing is refused
-  // while a number is unconfirmed (validateForPublish, lib/exhbt/blocks.ts), and the date is the day that was looked at.
+  // The new looks say what was confirmed, and the day. It is true of any published page: publishing is refused while a
+  // number is unconfirmed (validateForPublish, lib/exhbt/blocks.ts). What we check ourselves is behind a link under the
+  // ticks: said as a tick, every stranger who read it took it for a check of the work.
   const says = dress?.theme.set === "new";
   const confirmedBy = says ? (named ? `${first} confirmed every number` : edit ? "You confirmed every number" : "Every number confirmed") : named ? `Confirmed by ${first}` : edit ? "Confirmed by you" : "Confirmed";
   const note = checksNote?.trim() || null;
   const checks: { label: React.ReactNode; key: string; done: boolean }[] = [
-    { key: "confirmed", label: confirmed ? confirmedBy : "Not confirmed yet", done: confirmed },
-    ...(doc.evidence ? [{ key: "source", label: "Source attached", done: true }] : []),
     {
-      key: "checked",
-      done: Boolean(checkedOn),
-      label: checkedOn ? (
-        <a href={checksHref} inert={edit ? true : undefined} className="xp-link">
-          {says ? (
-            <>
-              Exhbt checked none was missed, <span className="whitespace-nowrap">{checkedOn}</span>
-            </>
-          ) : (
-            <>Checked by exhbt, {checkedOn}</>
-          )}
-        </a>
+      key: "confirmed",
+      done: confirmed,
+      label: !confirmed ? "Not confirmed yet" : says && checkedOn ? (
+        <>
+          {confirmedBy}, <span className="whitespace-nowrap">{checkedOn}</span>
+        </>
       ) : (
-        "Checked when published"
+        confirmedBy
       ),
     },
+    ...(doc.evidence ? [{ key: "source", label: "Source attached", done: true }] : []),
+    ...(says && checkedOn
+      ? []
+      : [
+          {
+            key: "checked",
+            done: Boolean(checkedOn),
+            label: checkedOn ? (
+              <a href={checksHref} inert={edit ? true : undefined} className="xp-link">
+                Checked by exhbt, {checkedOn}
+              </a>
+            ) : (
+              "Checked when published"
+            ),
+          },
+        ]),
   ];
 
   /** The person, a way to all their work under it where the page is narrow, and what there is to know about this one. */
@@ -243,6 +252,13 @@ export function ProjectView({
               </li>
             ))}
           </ul>
+          {says && checkedOn && (
+            <p data-checks-guide className="mt-1.5 font-medium print:hidden">
+              <a href={checksHref} inert={edit ? true : undefined} className="xp-link">
+                What Exhbt checks
+              </a>
+            </p>
+          )}
         </Fact>
       </dl>
 
