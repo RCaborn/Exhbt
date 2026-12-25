@@ -9,7 +9,8 @@ import { CAUTION } from "../draw/doubt";
 import { countWords, figure } from "../draw/figure";
 import { guess, type Measure } from "../draw/text";
 import { linesOf, wordsOf, type Word } from "./clear";
-import { dice, fact, group, num, order, recipe, rows, says } from "./made";
+import { dice, fact, group, made, num, order, recipe, rows, says } from "./made";
+import { KINDS, roll } from "./random";
 
 const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 900));
 type Seg = readonly [number, number, number, number]; const PHONES = [320, 340, 390] as const, r0 = Math.round;
@@ -154,5 +155,16 @@ const both = (what: string, good: (p: ReturnType<typeof page>) => boolean, g: Ch
     both("4 must not: a count over the graph moves under it", (p) => /^40 pots\b/.test(p.over) && p.tested === "The gap could be chance.", pots); }
   for (const [t, of, want] of [["603 orders over four weeks before and after; no control group", "order", "603 orders"], ["24 pots, 12 a lamp", "pot", "24 pots"], ["62 students, 31 per group: phone on desk or in another room", "student", "62 students"], ["Forty-two children in one school", "child", "Forty-two children"], ["301 night readings on 43 nights", "reading", "301 night readings"], ["412 births in 2023", "birth", "412 births"], ["40 runs at 20 \u00b0C", "run", "40 runs"], ["Two weeks in May", "week", "Two weeks"],
     ["Two weeks in May", "order", ""], ["412 births in 2023 and 398 in 2024", "birth", ""], ["40 runs on day 1, 35 on day 2", "run", ""], ["79 personal against 80 service calls", "call", ""], ["18 plants in the tunnel, 17 outside", "plant", ""], ["Three punctures at each of 30 workshops", "workshop", ""], ["30 springs; the others broke", "spring", ""], ["96 seeds in one tray; no other tray to compare them with", "seed", "96 seeds"], ["96 seeds in one tray, half of them in the dark", "seed", "96 seeds"], ["20 people twice each", "person", ""], ["5 of 6 springs held", "spring", ""], ["300 ms per call", "call", ""], ["Paired t-test, p = 0.4", "row", ""], ["", "row", ""]] as const) is(`4: the count of \u201c${t}\u201d, rows called ${of}, is \u201c${want}\u201d`, countAlone(t, [of]) === want, countAlone(t, [of]));
+}
+
+/* ================ 5. someone who listens to the page hears the caution once, as someone who looks sees it once ================ */
+{
+  const up = "The new way lifted the average by 8% in the end", all: [string, Checked][] = [...Object.entries(made()), ...KINDS.flatMap((k) => [1, 2, 3].flatMap((n): [string, Checked][] => { const g = roll(k, n); return g ? [[`${k} ${n}`, g]] : []; }))], bad: string[] = [], quiet: string[] = []; let written = 0, under = 0;
+  for (const [name, g] of all) for (const w of [340, 720]) {
+    const p = page({ ...g, recipe: { ...g.recipe, title: up, unclear: true, tested: "" } } as Checked, w), drawn = times(p.on, CAUTION), heard = times([p.label, p.over, p.tested, p.told].join(" "), CAUTION); if (drawn) written++; else under++; if (heard !== 1 || times(p.label, CAUTION) !== drawn) bad.push(`${name} at ${w}: heard ${heard} times, written on the picture ${drawn}`);
+    const c = page({ ...g, recipe: { ...g.recipe, title: up, unclear: undefined, tested: "" } } as Checked, w); if (times(c.label, CAUTION)) quiet.push(`${name} at ${w}`);
+  }
+  is(`5 must: of ${written + under} drawings of every form, each says it once to a listener: in the picture\u2019s label where it is written on the picture, and as a line of its own where it stands under it`, written > 100 && !bad.length, [written, under, bad.slice(0, 8)]);
+  is("5 must not: a picture with nothing to doubt says it", !quiet.length, quiet.slice(0, 8));
 }
 end();
