@@ -21,8 +21,8 @@ import { triedDraft, tryingOf } from "./tiles/trying";
  * before the browser paints the key. PortfolioEditor.tsx makes the runtime; saving is `useBuilder`'s.
  */
 
-/** The menus, sheets and popovers a part can ask for by name. "jobs" is the picker of pages under the rail's width (jobs/JobRail.tsx); "intro" is Suggest an intro's popover, "aim" the sheet that asks for the job or industry (sheets/AimSheet.tsx). */
-export type PortfolioSheet = "photo" | "look" | "address" | "job-links" | "team" | "links" | "reorder" | "item" | "jobs" | "intro" | "aim";
+/** The menus, sheets and popovers a part can ask for by name. "jobs" is the picker of pages under the rail's width (jobs/JobRail.tsx); "intro" is Suggest an intro's popover, "aim" the sheet that asks for the job or industry (sheets/AimSheet.tsx), "refresh" the view a new look is tried on in (refresh/open.tsx). */
+export type PortfolioSheet = "photo" | "look" | "address" | "job-links" | "team" | "links" | "reorder" | "item" | "jobs" | "intro" | "aim" | "refresh";
 
 /**
  * One job link's page as it is being edited (decision 0031: "the job links are all sub portfolios"): the picks
@@ -101,6 +101,12 @@ export type SaveView = {
   stale: boolean;
 };
 
+/**
+ * The page as the server has it, by its own answers. `kept`: what it kept as it was, when something in the state could not
+ * be stored. `lost`: a save has gone since and its answer never came, so nobody here can say what it has.
+ */
+export type Stored = { state: BuilderState; kept?: string; lost?: boolean };
+
 /** A line's two halves as they are being typed, and the stored line they made (fields/TextField.tsx). */
 export type LineDraft = { label: string; year: string; line: string };
 
@@ -114,6 +120,8 @@ export type Runtime = {
   jobs: Atom<JobDrafts>;
   ui: Atom<PortfolioUi>;
   save: Atom<SaveView>;
+  /** What the server has said it has. The save's status is of the job links' pages too, and comes a moment later. */
+  stored: Atom<Stored>;
   undo: Atom<UndoView>;
   said: Atom<{ text: string; n: number }>;
   /** The lines of education and experience being typed, by path: each half as typed, while the stored line is still theirs. */
@@ -126,6 +134,8 @@ export type Runtime = {
    * elsewhere (their own page, another tab) whose drafts have nothing waiting. No Undo step, and nothing to send.
    */
   adoptJobs(take: JobDrafts): void;
+  /** Puts in what the server has stored of the page by another way than a save (refresh/answers.tsx). No Undo step, and nothing to send. */
+  adopt(update: (s: BuilderState) => BuilderState): void;
   /** The server said this job link is not there to save to: its page says so (jobs/JobCanvas.tsx). */
   jobGone(id: string): void;
   /** Sends what is waiting now (the status line's Retry). */

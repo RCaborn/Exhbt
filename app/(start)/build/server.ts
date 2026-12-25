@@ -8,6 +8,7 @@ import { emptyDoc, LIMITS } from "@/lib/exhbt/blocks";
 import { emailLimits } from "@/lib/login-limits-server";
 import { canCreateExhbt, getPlan } from "@/lib/plan";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
+import { withRefresh } from "@/lib/refresh-note";
 import { startLayout, StartAnswersSchema, type StartWrote } from "@/lib/start-save";
 import { holdBuild, isBuildId, releaseBuild } from "@/lib/start-draft";
 import { startForEveryone } from "@/lib/start-everyone-server";
@@ -49,7 +50,8 @@ export async function saveStart(raw: unknown): Promise<StartSaved> {
     if (name) await store.updatePortfolioProfile(user.id, { name: answers.data.name });
     if (wrote.aim || wrote.studies) {
       await store.savePortfolioLayout(user.id, {
-        layout,
+        // This save writes the whole of it, and startLayout knows nothing of the refresh's note (lib/refresh-note.ts).
+        layout: withRefresh(layout, profile.refresh),
         featuredExhbtId: profile.featuredExhbtId,
         hiddenIds: exhbts.filter((e) => e.hiddenOnPortfolio).map((e) => e.id),
         order: [...exhbts].sort((a, b) => a.position - b.position).map((e) => e.id),

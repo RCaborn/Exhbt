@@ -46,3 +46,7 @@ jobs:
           EXHBT_PUBLIC: "1"
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # A page can fail on the live site alone, where the switches stand and no copy made by the build hides it. This asks for
+      # every page a stranger can reach. The release is out by now, so a red here means: look, and take the release back.
+      - name: Ask the live site for every public page
+        run: npm run -s check:live

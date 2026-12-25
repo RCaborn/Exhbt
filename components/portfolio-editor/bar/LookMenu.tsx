@@ -10,10 +10,11 @@ import { fontFamily } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { FONTS, PORTFOLIO_THEMES, themeAmong, variantsOf, type LookId, type PortfolioTheme } from "@/lib/portfolio-themes";
+import { byName } from "@/lib/refresh-back";
 import { onUnlisted } from "@/app/(app)/portfolio/steps";
 import { useShownLook } from "../home";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
-import { hungFirst } from "../tiles/first";
+import { wear } from "../tiles/first";
 
 /** The new themes' menu comes down only where they are offered (decision 0047). */
 const ThemesPanel = dynamic(() => import("./ThemesPanel").then((m) => m.ThemesPanel));
@@ -37,6 +38,8 @@ const SWATCH_LABEL: Partial<Record<LookId, string>> = { classic: "Your accent", 
 
 /** A look's full name with its colourway, as Undo and the preview line say it. */
 export const lookName = (t: PortfolioTheme) => (t.variant ? `${t.name}, ${t.variant.name}` : t.name);
+/** What Undo calls a change of look. */
+export const lookStep = (t: PortfolioTheme) => `changed the look to ${lookName(t)}`;
 
 /** The saved look, when it is in none of the lists they are offered: the switch is off and their page is on a new theme. */
 function useUnlisted(): PortfolioTheme | null {
@@ -51,11 +54,8 @@ export function useWear(): (t: PortfolioTheme) => void {
   const unlisted = useUnlisted();
   const data = usePortfolioData();
   return (t) => {
-    api.change((s) => {
-      const worn = { ...s, arrangement: { ...s.arrangement, themeId: t.id } };
-      // A new theme hangs the projects as tiles, where they are offered and nothing is hung yet: one step for Undo with the look.
-      return t.parts ? hungFirst(worn, data) : worn;
-    }, unlisted ? undefined : `changed the look to ${lookName(t)}`);
+    // Any tiles it hangs are one step for Undo with the look.
+    api.change((s) => byName(s, wear(s, t, data)), unlisted ? undefined : lookStep(t));
     api.previewLook(null);
   };
 }
@@ -100,8 +100,11 @@ function LooksPanel({ shown }: { shown: PortfolioTheme }): ReactNode {
 
 /** A look they chose on a plan they are no longer on: it is kept, and comes back with the plan. */
 export function HeldNotice(): ReactNode {
-  const { savedButLocked } = usePortfolioData().builder;
-  if (!savedButLocked) return null;
+  const { builder, refresh } = usePortfolioData();
+  const { savedButLocked, initial } = builder;
+  // Not once they have used another since the page was opened: that one is kept in its place.
+  const another = usePortfolioState((s) => s.arrangement.themeId) !== initial.arrangement.themeId;
+  if (!savedButLocked || (another && refresh !== undefined)) return null;
   return (
     <Banner
       status="info"

@@ -382,6 +382,12 @@
       --glass-round: var(--pf-glass-radius, 99rem);
     }
   }
+  /* The dock a new look is tried from (components/portfolio-editor/refresh/Compare.tsx), 10px from the window's side. */
+  .pe-try-dock {
+    --glass-run: 10px;
+    --glass-round: 26px;
+    border-radius: var(--glass-round);
+  }
   .glass-top {
     --glass-rim: 0 0 #0000;
     --glass-edge: 0 1px 0 rgb(14 15 18 / 0.1);

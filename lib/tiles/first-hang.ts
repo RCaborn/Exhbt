@@ -3,6 +3,7 @@ import { themeFor } from "../every-theme";
 import { withAim, withHang } from "../portfolio-layout";
 import { tilesHere } from "../pages-here-server";
 import { getPlan } from "../plan";
+import { withRefresh } from "../refresh-note";
 import { getStore } from "../store";
 
 /**
@@ -18,8 +19,8 @@ export async function hangFirst(userId: string, exhbtId: string): Promise<void> 
     const [profile, plan, made] = await Promise.all([store.getOwnPortfolioProfile(userId), getPlan(userId), store.listExhbts(userId)]);
     if (profile.layout.hang || made.length !== 1 || made[0]!.id !== exhbtId || !themeFor(profile, plan).parts) return;
     await store.savePortfolioLayout(userId, {
-      // The layout comes without the aim, which only its owner reads, so it goes back on: this save writes the whole of it.
-      layout: withHang(withAim(profile.layout, profile.aim), { size: { [exhbtId]: 4 }, shows: {} }),
+      // The layout comes without the aim and the refresh's note, which only its owner reads, so they go back on: this save writes the whole of it.
+      layout: withRefresh(withHang(withAim(profile.layout, profile.aim), { size: { [exhbtId]: 4 }, shows: {} }), profile.refresh),
       featuredExhbtId: profile.featuredExhbtId,
       hiddenIds: made[0]!.hiddenOnPortfolio ? [exhbtId] : [],
       order: [exhbtId],
