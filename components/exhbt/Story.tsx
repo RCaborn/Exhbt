@@ -2,6 +2,7 @@ import { Figure } from "@/components/portfolio/exhbt-parts";
 import type { PageCtx, ProjectDress } from "@/components/portfolio/page-ctx";
 import { LayoutMain, readOnlyItems } from "@/components/portfolio/LayoutMain";
 import { RichText } from "@/components/exhbt/RichText";
+import { tiedRuns } from "@/lib/exhbt/tied";
 import { hasWords, type ExhbtDoc, type SectionOf } from "@/lib/exhbt/blocks";
 import { FORMAT_COPY, titleShown, type Format } from "@/lib/exhbt/formats";
 import type { PageItem } from "@/lib/exhbt/layouts";
@@ -84,14 +85,14 @@ export function Story({ doc, ctx, dress }: { doc: ExhbtDoc; ctx: PageCtx; dress?
           {means && (
             <Part kind="means" label={titleShown(means.title, CONCLUSION)} word={CONCLUSION} heading={Sub}>
               <p>
-                <RichText value={means.text} />
+                <RichText value={tiedRuns(means.text)} />
               </p>
             </Part>
           )}
           {goes && (
             <Part kind="next" label={titleShown(reflection!.s.title, copy.reflection)} word={copy.reflection} heading={Sub}>
               <p>
-                <RichText value={story.next} />
+                <RichText value={tiedRuns(story.next)} />
               </p>
             </Part>
           )}

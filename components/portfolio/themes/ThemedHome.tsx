@@ -7,6 +7,7 @@ import { SketchView } from "@/components/graphs/SketchView";
 import { FootLinks } from "@/components/brand/FootLinks";
 import { Logo } from "@/components/brand/Logo";
 import { byFigures, resultOf } from "@/lib/figures";
+import { tiedWords } from "@/lib/exhbt/tied";
 import { portfolioHost } from "@/lib/hosts";
 import { crowded, hatted, hyphenated, isLatin, nameRun, runs, wallName, type WallName } from "@/lib/name-fit";
 import type { HomeProject } from "@/lib/portfolio-home";
@@ -189,12 +190,12 @@ export function Hero({ person, theme, edit, projects, sections, tiles, work, hun
       </h1>
       {(edit || headline || paras.length > 0) && (
         <div className="nh-bio" data-intro>
-          {edit ? <p className="nh-line">{edit.text({ ...FIELD.headline, value: person.headline ?? "", as: "block" })}</p> : headline && <p className="nh-line">{headline}</p>}
+          {edit ? <p className="nh-line">{edit.text({ ...FIELD.headline, value: person.headline ?? "", as: "block" })}</p> : headline && <p className="nh-line">{tiedWords(headline)}</p>}
           {edit
             ? edit.paras({ ...FIELD.bio, value: person.bio ?? "", paraClass: "nh-para" })
             : paras.map((p, i) => (
                 <p key={i} className="nh-para">
-                  <Figures words={p} />
+                  <Figures words={tiedWords(p)} />
                 </p>
               ))}
           {edit?.tools("intro")}

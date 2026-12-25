@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { RichText } from "@/components/exhbt/RichText";
 import type { RichText as RichTextValue } from "@/lib/exhbt/blocks";
 import { countAt, type Story } from "@/lib/exhbt/story";
-import { loose, tied } from "@/lib/exhbt/tied";
+import { loose, tied, tiedRuns } from "@/lib/exhbt/tied";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { STORY_CSS } from "./story-css";
 import { storyVars } from "./story-look";
@@ -68,7 +68,7 @@ export function StoryLine({ story, theme, label, size = "page", heading: Heading
                       </p>
                       {s.turn.said.length > 0 && (
                         <p className="st-say">
-                          <RichText value={s.turn.said} />
+                          <RichText value={tiedRuns(s.turn.said)} />
                         </p>
                       )}
                     </div>
@@ -153,15 +153,12 @@ export function Findings({ said }: { said: readonly RichTextValue[] }) {
     <ul className="st-list">
       {said.map((f, i) => (
         <li key={i}>
-          <RichText value={kept(f)} />
+          <RichText value={tiedRuns(f)} />
         </li>
       ))}
     </ul>
   );
 }
-
-/** A number stays with its unit, and "rs = -0.99" stays in one piece. */
-const kept = (said: RichTextValue): RichTextValue => said.map((r) => ({ ...r, t: tied(r.t).replace(/ ([=<>\u2248]) (?=[-\u2212]?[.\d])/g, "\u00a0$1\u00a0") }));
 
 /** The skills, in a line. */
 export function Skills({ skills }: { skills: readonly string[] }) {
