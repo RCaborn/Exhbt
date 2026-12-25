@@ -1,8 +1,9 @@
+import { Chart } from "@/components/charts/Chart";
 import { ThemedChart } from "@/components/charts/themed/ThemedChart";
 import type { ProjectDress } from "@/components/portfolio/page-ctx";
 import type { ReactNode } from "react";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
-import type { Chart } from "@/lib/exhbt/charts";
+import type { Chart as ChartData } from "@/lib/exhbt/charts";
 import { shownSections } from "@/lib/exhbt/formats";
 import { countedBy, resultOf } from "@/lib/figures";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
@@ -14,7 +15,7 @@ import { projectSheet } from "./project-sheet";
  * drawn as it always was. A page drawn on the server takes these through project-dress.tsx, and an editor, which draws in
  * the browser, through project-dress-lazy.tsx.
  */
-export function dressParts(theme: PortfolioTheme): Required<Pick<ProjectDress, "sheet" | "result">> & { chart: (data: Chart) => ReactNode } | undefined {
+export function dressParts(theme: PortfolioTheme): Required<Pick<ProjectDress, "sheet" | "result">> & { chart: (data: ChartData) => ReactNode } | undefined {
   const css = projectSheet(theme);
   if (css === null) return undefined;
   return {
@@ -26,6 +27,12 @@ export function dressParts(theme: PortfolioTheme): Required<Pick<ProjectDress, "
     chart: (data) => <ThemedChart data={data} theme={theme} />,
     result: (doc) => <Result doc={doc} />,
   };
+}
+
+/** The whole of a look's dress for a project whose graphs are all today's. It loads nothing of the graph engine, which projectDress (project-dress.tsx) adds. */
+export function plainDress(theme: PortfolioTheme): ProjectDress {
+  const parts = dressParts(theme);
+  return { ...parts, theme, chart: (data) => (parts ? parts.chart(data) : <Chart data={data} />), line: () => null };
 }
 
 /** What came of it, in the person's own sentence, led by the number in it. A number the sentence doesn't say is read off their first graph, with the graph's words for what it counts. With no number, nothing. */

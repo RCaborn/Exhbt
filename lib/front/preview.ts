@@ -18,3 +18,9 @@ export const frontGraphs = (): boolean => foundersPreview() || graphsOn();
  * waits for both switches. Until then its steps stand there, and the graph or today's bars.
  */
 export const frontStory = (): boolean => foundersPreview() || (storyOn() && graphsOn());
+
+/**
+ * Whether the example's four project pages are told as a story, as a student's new project is: once stories are on, with
+ * the graph engine or without it. A line of steps runs into today's bars as well.
+ */
+export const frontTells = (): boolean => foundersPreview() || storyOn();
