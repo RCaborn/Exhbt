@@ -1,3 +1,0 @@
-{ "extends": "/home/user/Exhbt/.claude/worktrees/rel-e/tsconfig.json",
-  "compilerOptions": { "noEmit": true, "incremental": false, "composite": false, "skipLibCheck": true, "allowImportingTsExtensions": true, "types": ["node"], "typeRoots": ["/home/user/Exhbt/.claude/worktrees/rel-e/node_modules/@types"], "baseUrl": "/tmp/claude-0/s/707838359436/scratchpad/night/graphs/engine5", "paths": {}, "plugins": [] },
-  "include": ["/tmp/claude-0/s/707838359436/scratchpad/night/graphs/engine8/*.ts", "/tmp/claude-0/s/707838359436/scratchpad/night/graphs/engine8/draw/*.ts", "/tmp/claude-0/s/707838359436/scratchpad/night/graphs/engine8/forms/**/*.ts"], "exclude": [] }
