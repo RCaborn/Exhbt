@@ -63,7 +63,8 @@ function unitOf(g: Checked, l: Luck): { unit: string; times: number; dp: number 
     return /\bhours?\b/i.test(`${g.recipe.names.scale ?? ""} ${g.recipe.names[l.b] ?? ""}`)
       ? { unit: "min", times: 60, dp: 0 }
       : { unit: "s", times: 60, dp: 1 };
-  return { unit: c?.unit ?? "", times: 1, dp: c?.dp ?? 0 };
+  // A graph drawn as it was asked for keeps its unit beside its columns.
+  return { unit: c?.unit ?? (g.recipe.form === "asked" ? String(g.recipe.set?.unit ?? "") : ""), times: 1, dp: c?.dp ?? 0 };
 }
 const measureOf = (g: Checked, l: Luck): string => {
     const n = g.recipe.names;

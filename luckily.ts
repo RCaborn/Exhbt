@@ -3,9 +3,10 @@ import type { Checked } from "./draw";
 import { fill } from "./draw/text";
 import { dealt, handOf, rare, type Dealt, type Hand, type Luck } from "./luck";
 import { least, mostOf, MOST, ofThemAll, oneThing, rowsIn, single, sizes } from "./luck-again";
-import { disagree, offBecause, STEPS, tooMany, tooSmall } from "./luck-told";
+import { disagree, LEFT, offBecause, STEPS, tooMany, tooSmall } from "./luck-told";
 import { testsSaid, type Test } from "./luck-tests";
 import { aloneOrNot, maybePractice } from "./luck-apart";
+import { dealable, inFile, type InFile } from "./luck-asked";
 import { sharedBy } from "./luck-shared";
 import { TIMES } from "./luck-time";
 import type { PlotData } from "./recipe";
@@ -157,6 +158,29 @@ function partner(g: Checked, data: PlotData): Question | null {
   return { luck: { way: "partners", as: rank ? "rank" : named1 ? "r" : "slope", a: x, b: y }, names: [r.names[x] ?? x, r.names[y] ?? y] };
 }
 
+/** The same of a graph drawn as it was asked for, whose rows were found in the file: what they are is settled by where they stand there (luck-asked.ts). */
+function questionAsked(g: Checked, found: InFile, title: string): Question | null {
+  const r = g.recipe,
+    { own, names, heads } = found,
+    words = `${title} ${r.note ? fill(r.note, r) : ""} ${r.tested ? fill(r.tested, r) : ""}`,
+    by = found.data.cols.find((c) => c.name === own.by),
+    nothing = [r.names.row ?? "", ...(own.way === "signs" ? [heads.at(own.by && heads.length === 2 ? 1 : 0)!] : [])].some((n) =>
+      NO_THING.test(n.trim()),
+    );
+  if (nothing) return null;
+  if (own.way === "partners") {
+    const rank = /\bspearman|\brho\b|\u03c1/i.test(words),
+      named1 = rank || /\bcorrelat|\br\s?=/i.test(words);
+    if (!(r.set?.fit || named1) || [...heads, r.names.at ?? "", r.names.v ?? ""].some((n) => RUNS_ON.test(n.replace(/_/g, " ")))) return null;
+    return { luck: { ...own, as: rank ? "rank" : named1 ? "r" : "slope" }, names };
+  }
+  // The average of the changes, only where the words over the graph speak of one.
+  if (own.way === "signs") return { luck: { ...own, as: /\b(?:average|mean)\b/i.test(words) ? "mean" : "median" }, names };
+  return by && steps({ ...by, type: r.set?.inOrder && by.levels!.length > 2 ? "order" : by.type }, by.levels!, title, names)
+    ? null
+    : { luck: own, names };
+}
+
 /** Set by the person at even steps, one reading at each or as many at every one: stations along a line, doses, settings. Neighbours are alike, or the goes at one step are, so the pairs aren't separate finds. */
 function setInSteps(v: (number | null)[]): boolean {
   const n = new Map<number, number>();
@@ -191,14 +215,22 @@ const averages = (g: Checked, data: PlotData, l: Omit<Luck, "shown">, m: Around)
   );
 };
 
-export function luckily(g: Checked, m: Around): Asked {
-  const r = g.recipe,
-    data = rowsIn(g);
-  if (!data) return {};
-  const title = fill(r.title, r),
-    q = questionOf(g, data, title);
+export function luckily(drawn: Checked, m: Around): Asked {
+  const its = rowsIn(drawn);
+  if (!its) return {};
+  // A graph drawn as it was asked for is judged in the file's own words, and what is kept of it is in the graph's.
+  const found = drawn.recipe.form === "asked" ? inFile(drawn, its, m) : null;
+  if (drawn.recipe.form === "asked" && !found) {
+    const t = fill(drawn.recipe.title, drawn.recipe),
+      gone = drawn.recipe.notes?.some((n) => /^Left out: /.test(n)) && drawn.recipe.set?.made && dealable(drawn, its);
+    return gone && claims(t, "labels") ? { told: LEFT } : {};
+  }
+  const { g, data } = found ?? { g: drawn, data: its },
+    r = g.recipe,
+    title = fill(r.title, r),
+    q = found ? questionAsked(drawn, found, title) : questionOf(g, data, title);
   if (!q) return {};
-  const l = q.luck,
+  const l: Omit<Luck, "shown"> = found ? { ...found.luck, as: q.luck.as } : q.luck,
     hand = handOf({ ...l, shown: false }, data);
   // Rule 3. A title that claims something else, or nothing, raises no such question, and the student is told nothing.
   if (!hand || !(claims(title, l.way) || (l.way === "labels" && givesBoth(g, l.a, l.b))) || r.origin === "code") return {};
@@ -209,7 +241,7 @@ export function luckily(g: Checked, m: Around): Asked {
   )
     return {};
   if (l.way === "partners" && setInSteps(data.cols.find((c) => c.name === l.a)?.v ?? [])) return { told: STEPS };
-  if ((l.way === "labels" || l.way === "shares") && q.names.some((n) => TIMES.test(n)))
+  if ((l.way === "labels" || l.way === "shares") && [...q.names, ...(found ? [found.own.a, found.own.b] : [])].some((n) => TIMES.test(n)))
     return {
       told: "Before and after, or two times of year, aren\u2019t two separate groups: other things change with time too. So readers aren\u2019t offered \u201cCould it be luck?\u201d here.",
     };
@@ -228,14 +260,18 @@ export function luckily(g: Checked, m: Around): Asked {
   const d = dealt(hand);
   if (!d.real || !Number.isFinite(d.real)) return {};
   // Rule 6.
-  const tests = testsSaid(g, q.names, m.sentences),
+  const tests = [...testsSaid(g, q.names, m.sentences), ...(found?.own.by ? testsSaid(drawn, [found.own.a, found.own.b], m.sentences) : [])],
     against = tests.find((t) => !agrees(t, d));
   if (against) return { told: disagree(against, d) };
   // Rule 4 again, asked the other way round: what the write-up gives to show that the rows are separate.
   const alone = aloneOrNot(g, data, l, q.names, n, m);
   if (alone) return { told: alone };
   const shown = rare(d);
-  const luck: Luck = { ...l, ...(l.way === "signs" && maybePractice(g, q.names, m) ? { practice: true } : {}), shown };
+  const luck: Luck = {
+    ...(found ? { ...found.own, as: l.as } : l),
+    ...(l.way === "signs" && maybePractice(g, q.names, m) ? { practice: true } : {}),
+    shown,
+  };
   return { luck, ...(shown ? {} : { told: offBecause(d) }) };
 }
 /** Both of a file's graphs asked, at the very end of the making of them. What the student is told is about the one the page shows first. */

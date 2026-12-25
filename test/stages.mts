@@ -160,6 +160,8 @@ for (const [id, g] of Object.entries(ALL)) {
           (p) =>
             p.step !== "ground" && STEPS.indexOf(p.step) <= STEPS.indexOf(s.at) && (!from || STEPS.indexOf(p.step) > STEPS.indexOf(from)) && shows(p),
         ) ||
+        // What stands in for a mark until its own step is there to be seen as well.
+        c.till.some((p) => (p.from ?? "marks") === s.at && shows(p)) ||
         (s.at === "finding" && c.all.some((p) => DARK.test(p.cls)));
     is(`${id} ${s.at}: adds something at both widths`, cut.every(adds));
   }
