@@ -61,8 +61,8 @@ export function useShowLooks(): { show(e: MouseEvent): void; opening: boolean } 
     } finally {
       setOpening(false);
     }
-    // They have put the offer away, or closed the menu, while it was on its way, or the other way in has opened it.
-    if (!pressed.isConnected || rt.ui.get().sheet === "refresh") return;
+    // They have put the offer away, or closed the menu, while it was on its way.
+    if (!pressed.isConnected) return;
     // A message still there would lie over the view's buttons.
     unsay();
     enterHistory();

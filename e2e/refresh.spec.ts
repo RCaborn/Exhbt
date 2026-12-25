@@ -517,7 +517,30 @@ test.describe("Trying a new look on", () => {
         if (says) w.heard.push(says);
       }).observe(line, { subtree: true, childList: true, characterData: true });
     });
+    // What a second press would land on, at every frame for as long as a double press takes.
+    const landsOn = page.evaluate(
+      ([x, y]) =>
+        new Promise<string[]>((done) => {
+          const links = new Set<string>();
+          addEventListener(
+            "click",
+            () => {
+              const from = performance.now();
+              const look = () => {
+                const link = document.elementFromPoint(x!, y!)?.closest("a[href]")?.getAttribute("href");
+                if (link) links.add(link);
+                if (performance.now() - from < 300) requestAnimationFrame(look);
+                else done([...links]);
+              };
+              requestAnimationFrame(look);
+            },
+            { once: true },
+          );
+        }),
+      [x + width / 2, y + height / 2],
+    );
     await undo.dblclick();
+    expect(await landsOn, "a second press would open").toEqual([]);
     await expect(said(page, BACK)).toBeVisible();
     await page.waitForTimeout(700);
     expect(new URL(page.url()).pathname).toBe("/portfolio");

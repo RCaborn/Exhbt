@@ -6,7 +6,7 @@ import { ThemeSwatch } from "@/components/portfolio/ThemeSwatch";
 import { Button } from "@/components/ui/Button";
 import type { CustomiseState } from "@/lib/portfolio-customise";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
-import { frontFirst, looksFor, offerNow, type Around } from "@/lib/updates";
+import { looksFor, offerNow, type Around } from "@/lib/updates";
 import { lookOf } from "../home-props";
 import { R } from "./words";
 
@@ -20,16 +20,19 @@ export type OfferProps = {
   /** The page as it stands. */
   page: CustomiseState;
   /** What else is going on in the editor, which the offer gives way to. The loading view has none of it. */
-  around?: Around;
+  around?: Partial<Around>;
   /** What its buttons do. None: the loading view's copy, with nothing to press. */
   on?: { show(e: MouseEvent): void; later(): void; opening: boolean };
 };
 
-/** Its three pictures, of the looks their plan has. The front one is drawn last. */
-const fanOf = (looks: readonly PortfolioTheme[]) => frontFirst(looks).slice(0, 3).reverse();
+const NOTHING: Around = { steps: false, names: false, unsaved: false, trying: false, visitor: false, job: false, answered: false };
+
+/** The looks its three pictures show, the front one first: three that are nothing like each other, of those their plan has. */
+const FRONT = ["plate", "night2", "gallery", "field", "drawing", "exhbt2", "ledger2", "logbook"];
+const fanOf = (looks: readonly PortfolioTheme[]) => [...looks].sort((a, b) => FRONT.indexOf(a.id) - FRONT.indexOf(b.id)).slice(0, 3).reverse();
 
 export function OfferView({ data, page, around, on }: OfferProps) {
-  if (!offerNow(data.refresh, page, around)) return null;
+  if (!offerNow(data.refresh, page, { ...NOTHING, ...around })) return null;
   const { newThemes, locks } = data.builder;
   const looks = looksFor(newThemes, locks);
   const [what, how] = R.offer(looks.length);

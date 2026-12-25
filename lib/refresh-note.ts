@@ -1,3 +1,4 @@
+import type { PortfolioLayout } from "./portfolio-layout";
 import { hangFor, readHang, type Hang } from "./tiles/hang";
 
 /**
@@ -24,11 +25,8 @@ export type UsedNote = {
   hang?: Hang;
   /** If they weren't, the sizes the refresh gave them: a digit each, in the order of the projects' ids. While the page's own are still these, nobody has pulled one since. */
   hung?: string;
-  /**
-   * The project that had the star, and every place before its own: 1 for a project on the page, 0 for a hidden one. Hanging
-   * the projects takes the star off and brings that one past the ones on the page, to be first.
-   */
-  star?: { id: string; past: string };
+  /** The project that had the star, and its place on the page. Hanging the projects takes the star off and puts that one first. */
+  star?: { id: string; at: number };
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -43,8 +41,8 @@ function isDay(v: unknown): v is string {
 const readHung = (v: unknown) => (fits(v, /^[1-4]{0,40}$/) ? v : undefined);
 function readStar(v: unknown): UsedNote["star"] {
   if (!isObject(v)) return undefined;
-  const { id, past } = v;
-  return fits(id, /^\S{1,64}$/) && fits(past, /^[01]{0,40}$/) ? { id, past } : undefined;
+  const { id, at } = v;
+  return fits(id, /^\S{1,64}$/) && typeof at === "number" && Number.isInteger(at) && at >= 0 && at <= 40 ? { id, at } : undefined;
 }
 
 /**
@@ -72,7 +70,7 @@ export function readRefresh(raw: unknown): RefreshNote | undefined {
 const ROOM = 12_000;
 
 /** The layout to store with this note; undefined stores none. A page too full to take one goes without, so a note never costs anyone a word. */
-export function withRefresh<L extends object>(layout: L, note: RefreshNote | undefined): L {
+export function withRefresh(layout: PortfolioLayout, note: RefreshNote | undefined): PortfolioLayout {
   if (!note) return layout;
   const both = { ...layout, refresh: note };
   return new TextEncoder().encode(JSON.stringify(both)).length > ROOM ? layout : both;
@@ -84,14 +82,10 @@ export type Saving = {
   stored: RefreshNote | undefined;
   /** The look that is stored now, or null when they have never chosen one. */
   look: string | null;
-  /** That look is a new one, as a refresh puts on. */
-  refreshed: boolean;
-  /** This save stores another look in its place. */
-  leaves: boolean;
-  /** Whether a stored look can have been drawn as this one, on the plan they have or on another. */
-  drawnAs: (stored: string | null, look: string) => boolean;
-  /** Whether it is a look they could choose today. */
-  theirs: (look: string) => boolean;
+  /** The look the page is in once this is saved. */
+  next: string;
+  /** The look a stored one is drawn as, on the plan they have. */
+  drawn: (look: string | null) => string;
   /** Their own projects. */
   ids: Iterable<string>;
 };
@@ -100,30 +94,19 @@ export type Saving = {
  * The note a save stores. One that sends none (a tab opened before there was one, or with the switch off) keeps the
  * stored one, as the aim and the hang do. `null` takes it away, which is what Undo does.
  *
- * The look to go back to is the server's to say, never the window's. A window knows a look only as it was drawn when the
- * page was opened, and the plan or the look may have changed since. So `from` is put right here, and going back restores
- * what was stored: a look their plan no longer has, or none chosen at all.
+ * The editor knows a look only as it is drawn, so `from` is put right here. Then going back restores what was stored: a
+ * look their plan no longer has, or none chosen at all.
  */
-export function nextRefresh(sent: RefreshNote | null | undefined, saving: Saving): RefreshNote | undefined {
-  const { stored, ids } = saving;
+export function nextRefresh(sent: RefreshNote | null | undefined, { stored, look, next, drawn, ids }: Saving): RefreshNote | undefined {
   if (sent === undefined) return stored;
   if (sent === null) return undefined;
   if (sent.said === "later") return sent;
-  const from = wayBack(sent, saving);
-  if (from === null) return stored;
   const own = new Set(ids);
   const { hang, star, ...rest } = sent;
-  return { ...rest, from, ...(hang ? { hang: hangFor(hang, own) } : {}), ...(star && own.has(star.id) ? { star } : {}) };
-}
-
-/** The look a refresh leads back to, as it is stored ("" for none chosen), or null when nothing here can say. */
-function wayBack({ on, from, to }: UsedNote, { stored, look, refreshed, leaves, drawnAs, theirs }: Saving): string | null {
-  const used = stored?.said === "used" ? stored : null;
-  // The note the page has already, brought along by a save of something else.
-  if (used && used.on === on && used.to === to && drawnAs(used.from, from)) return used.from;
-  // What is stored now is what was there, unless that is a refresh's own look with another put on top. Then it leads where it did.
-  if (leaves) return used && refreshed && !drawnAs(look, from) ? used.from : (look ?? "");
-  if (used) return used.from;
-  // The look was stored and its note never was. The window is taken at its word only for a look they could choose for themselves.
-  return theirs(from) ? from : null;
+  const note: UsedNote = { ...rest, ...(hang ? { hang: hangFor(hang, own) } : {}), ...(star && own.has(star.id) ? { star } : {}) };
+  // This save takes the page out of that look, so what is stored now is what was there.
+  if (drawn(look) === note.from && next !== note.from) return { ...note, from: look ?? "" };
+  if (stored?.said === "used" && drawn(stored.from) === note.from) return { ...note, from: stored.from };
+  // The page is still in that look, so the new one was refused (saveState) and nothing was refreshed.
+  return next === note.from ? stored : note;
 }
