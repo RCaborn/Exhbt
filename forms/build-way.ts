@@ -1,4 +1,4 @@
-import { inFull, wayOf, type Way } from "./build-read";
+import { against, inFull, wayOf, type Way } from "./build-read";
 import type { Box } from "../draw/place";
 import { about, answers, beside, cap, dark, fine, finish, fitRows, groups, inside, list, low, made, plainScale, r1, say, set, short, ticks, titleOf, under, word, EDGE, LEAD, squash } from "./kit";
 import type { Copied, Form, Graph, Line, Made, Material, Offer, Scene, Shade, Sheet, Table, Told, Vouched, Around, Fault, Readout } from "./build-types";
@@ -95,7 +95,7 @@ const layerOf = (sh: Shade) => (sh === "strong" ? "finding" as const : "marks" a
 /** The leads where they stand side by side and go one way, so that one bracket can take them in. */
 function run(g: Graph, B: Bar[]): Bar[] { const L = leads(g).map((r) => r.i), at = B.flatMap((b, k) => (b.role === "step" && L.includes(b.i) ? [k] : [])); return at.length > 1 && at.at(-1)! - at[0]! === at.length - 1 && new Set(at.map((k) => Math.sign(B[k]!.to - B[k]!.from))).size === 1 ? at.map((k) => B[k]!) : []; }
 
-const worthOf = (g: Graph, s: { phone: boolean; w: number }): number => { const B = bars(g, MOST), q = reach(B), H = s.phone || !stands(g, B) ? (s.phone ? s.w - 8 : s.w - 330) : 330; return worth(q.hi - q.lo, H, !!set(g, "noun", "") || dpOf(g) === 0 && q.hi - q.lo < 100 && !unitOf(g)); };
+const worthOf = (g: Graph, s: { phone: boolean; w: number }): number => { const B = bars(g, MOST), q = reach(B), H = s.phone || !stands(g, B) ? (s.phone ? s.w - 8 : s.w - 330) : 330; return worth(q.hi - q.lo, H, /^[a-z]+$/.test(set(g, "noun", "")) || dpOf(g) === 0 && q.hi - q.lo < 100 && !unitOf(g)); };
 const MOST = 9;
 /** Upright while every name has a column wide enough to be read in. */
 const stands = (g: Graph, B: Bar[]): boolean => B.length <= 11 && B.every((b) => short(b.name).length < 46);
@@ -117,7 +117,7 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
     const clear = (t: number, way: number) => (!q.cut && q.lo < 0 && t < base + 2 && t + z2.h > base - 2 ? (way > 0 ? base + 5 : base - 5 - z2.h) : t), high = clear(Math.min(y(b.from), y(b.to)) - 9 - z2.h, -1), deep = clear(Math.max(y(b.from), y(b.to)) + 8, 1), sits = deep + z2.h <= (q.cut || q.lo < 0 ? foot : base) - 1, above = rise ? high >= 0 : !sits && high >= 0; return { L: above ? [...name, value] : [value, ...name], x: px - z2.w / 2, y: above ? high : deep, w: z2.w, h: z2.h, k };
   };
   const tight = () => { puts.length = 0; B.forEach((b, k) => { if (b.role === "step") puts.push(place(b, k, wide - 6)); }); return puts.some((p, i) => puts.some((o, j) => j > i && meets(p, o, 2))); }; if (tight()) { big = 18; if (tight()) return false; }
-  if (nice) for (const t of [{ v: q.lo, text: say(q.lo, dpFor((q.hi - q.lo) / 5), unitOf(g)) }, ...nice.ticks]) { if (t.v < q.lo || t.v > q.hi * 1.001 || t.v !== q.lo && y(q.lo) - y(t.v) < 24) continue; s.line("ground", `M${r1(left)} ${r1(y(t.v))}H${r1(s.w - EDGE)}`, "gx-grid"); s.room.grids.push([left, s.w - EDGE, y(t.v)]); s.write("ground", [{ text: t.text, size: 14, tone: "muted", tick: true }], left - 8, y(t.v) - 9, "end"); } else s.line("ground", `M0 ${r1(base)}H${r1(s.w - EDGE)}`, "gx-axis");
+  if (nice) for (const t of [{ v: q.lo, text: say(q.lo, dpFor((q.hi - q.lo) / 5), unitOf(g)) }, ...nice.ticks.filter((t) => t.v > q.lo)]) { if (t.v > q.hi * 1.001 || t.v !== q.lo && y(q.lo) - y(t.v) < 24) continue; s.line("ground", `M${r1(left)} ${r1(y(t.v))}H${r1(s.w - EDGE)}`, "gx-grid"); s.room.grids.push([left, s.w - EDGE, y(t.v)]); s.write("ground", [{ text: t.text, size: 14, tone: "muted", tick: true }], left - 8, y(t.v) - 9, "end"); } else s.line("ground", `M0 ${r1(base)}H${r1(s.w - EDGE)}`, "gx-axis");
   // Where one ends the next begins.
   B.slice(0, -1).forEach((b, k) => s.line("ground", `M${r1(x(k) + half)} ${r1(y(b.to))}H${r1(x(k + 1) - half)}`, "gx-lead gx-tick"));
   B.forEach((b, k) => { const sh = on(b), step = b.role === "step", a = step ? b.from : q.cut ? floorOf(q) : 0; fine(s, layerOf(sh), sh, strokes({ from: a, to: b.to, unit, at: y, mid: x(k), half, tip: step ? 7 : 0, down: true }), sh === "strong" ? 1.9 : 1.6); s.room.hold({ x: x(k) - half, y: Math.min(y(a), y(b.to)) - 3, w: half * 2, h: Math.abs(y(a) - y(b.to)) + 6 }, "mark"); });
@@ -197,6 +197,7 @@ export function means(g: Graph, a: Around): Fault[] {
   // A stop has to be what the steps before it came to.
   let at = s.v; for (const r of rowsOf(g)) if (r.role === "step") at += r.v; else if (r.role === "stop" && Math.abs(r.v - at) > 0.5 * 10 ** -dpOf(g) * (R.length + 1) + 1e-9) return [{ rule: "M2", what: `${inside(r.name)} is ${un(r.v)} and the steps before it come to ${un(at)}`, ask: `${r.name} is ${un(r.v)}, but the steps before it come to ${un(at)}. Which is right?` }];
   const total = thing(g), d = e.v - s.v; if (total && total !== "the total" && new RegExp(`\\b${total.split(" ").at(-1)}\\b[^,;]{0,12}\\b(?:fell|dropped|shrank|sank|missed)\\b`, "i").test(t) && d > 0 || total && total !== "the total" && new RegExp(`\\b${total.split(" ").at(-1)}\\b[^,;]{0,12}\\b(?:rose|grew|climbed|beat)\\b`, "i").test(t) && d < 0) return [{ rule: "M11", what: `the title has ${total} going the wrong way` }];
+  const off = against(t, R.map((r) => r.name), (n) => R.find((r) => r.name === n)?.v ?? 0); if (off) return [{ rule: "M11", what: off }];
   if (!L.length) return []; const S = sum(L), took = LOST.test(t), gave = WON.test(t); if (took !== gave && L.every((r) => (took ? r.v > 0 : r.v < 0))) return [{ rule: "M11", what: `the title says ${inside(L[0]!.name)} ${took ? "took away" : "added"} and it ${took ? "added" : "took away"} ${un(Math.abs(L[0]!.v))}` }];
   if (MOST_OF.test(t) && !/\b(?:second|third|not|than most|almost)\b/i.test(t) && L.length === 1) { const same = R.filter((r) => Math.sign(r.v) === Math.sign(L[0]!.v)), top = [...same].sort((p, q) => Math.abs(q.v) - Math.abs(p.v))[0]!; if (top !== L[0] && Math.abs(top.v) > Math.abs(S)) return [{ rule: "M11", what: `the title gives ${inside(L[0]!.name)} as the largest and ${inside(top.name)} is` }]; }
   return [];

@@ -1,4 +1,4 @@
-import { cellsOf, inFull, num, unitSaid, type Cells } from "./build-read";
+import { against, cellsOf, inFull, num, unitSaid, type Cells } from "./build-read";
 import { dpFor, strokes, worth } from "./build-way";
 import { answers, beside, cap, dark, fine, finish, fitRows, groups, inside, low, made, r1, say, set, short, squash, titleOf, under, word, EDGE, LEAD } from "./kit";
 import type { Box } from "../draw/place";
@@ -119,5 +119,6 @@ export function means(g: Graph, a: Around): Fault[] {
   if (L.length === 1 && /\b(?:most|biggest|largest|main(?:ly)?|more than any\w*|furthest|matters most|decides|(?:any|every) other)\b/i.test(t) && !/\b(?:second|not|than most|after)\b/i.test(t) && T.swing > L[0]!.swing) return [{ rule: "M11", what: `the title says ${inside(L[0]!.name)} moves it most and ${inside(T.name)} does` }];
   if (L.length === 1 && /\b(?:least|smallest|barely|hardly|little)\b/i.test(t) && L[0] === T) return [{ rule: "M11", what: `the title says ${inside(L[0]!.name)} hardly moves it and it moves it most` }];
   const LOSS = "(?:loss(?:es)?|los(?:e|es|ing) money|negative|below (?:zero|nothing|nought))"; if (new RegExp(`\\b(?:only|alone)\\b.*\\b${LOSS}\\b|\\b${LOSS}\\b.*\\bonly\\b`, "i").test(t) && (R.filter((r) => r.min < 0).length !== Math.max(1, L.length) || L.some((r) => r.min >= 0))) return [{ rule: "M11", what: "the title says which alone could make a loss, and the rows say otherwise" }];
+  const off = against(t, R.map((r) => r.name), (n) => R.find((r) => r.name === n)?.swing ?? 0); if (off) return [{ rule: "M11", what: off }];
   const many = /\b(?:twice|double)\b/i.test(t) ? 2 : /\b(?:three times|treble|triple)\b/i.test(t) ? 3 : 0, next = R.find((r) => !L.includes(r)); if (many && L.length === 1 && L[0] === T && next && T.swing / (next.swing || 1) < many * 0.93) return [{ rule: "M11", what: `the title says ${many === 2 ? "twice" : "three times"} as much and ${inside(T.name)} moves it ${say(T.swing / (next.swing || 1), 1)} times as far as the next` }]; return [];
 }
