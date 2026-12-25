@@ -68,6 +68,7 @@ class Query {
     return this;
   }
   gte(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) >= v); return this; }
+  lt(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) < v); return this; }
   gt(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) > v); return this; }
   in(c: string, vs: unknown[]) { this.tests.push((r) => vs.includes(r[c])); return this; }
   /** The one form the store uses: `not("id", "in", "(a,b)")`. */

@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  VISITORS_EVENTS,
   ADMIN_ROW_CAP,
   accountPlan,
   cleanQuery,
@@ -65,6 +66,8 @@ export async function sbPublishNumbers(db: SupabaseClient): Promise<AdminPublish
   const counts = [...per.values()];
   return { accounts: accounts.count ?? 0, first: counts.filter((c) => c >= 1).length, second: counts.filter((c) => c >= 2).length, partial: r.truncated };
 }
+
+const NOT_VISITORS = `(${VISITORS_EVENTS.join(",")})`;
 
 export async function sbAdminRows<T extends AdminTable>(db: SupabaseClient, table: T, since: string | null): Promise<AdminRows<T>> {
   return (await read(db, table, since)) as AdminRows<T>;
@@ -132,7 +135,7 @@ async function read(db: SupabaseClient, table: AdminTable, since: string | null)
     case "events": {
       type R = { name: string; user_id: string | null; created_at: string; cached: string | null; reason: string | null; tin: string | null; tout: string | null };
       const r = await readAll<R>((a, b) =>
-        ranged(db.from("events").select("name, user_id, created_at, cached:props->>cached, reason:props->>reason, tin:props->>inputTokens, tout:props->>outputTokens").neq("name", "page_view"))
+        ranged(db.from("events").select("name, user_id, created_at, cached:props->>cached, reason:props->>reason, tin:props->>inputTokens, tout:props->>outputTokens").not("name", "in", NOT_VISITORS))
           .order("created_at", { ascending: false })
           .order("id")
           .range(a, b),
@@ -267,7 +270,7 @@ export async function sbAdminAccounts(db: SupabaseClient, opts: { q: string; pag
     plansFor(db, ids, institutional, live),
     ids.length ? db.from("roadmaps").select("user_id, created_at").in("user_id", ids) : none,
     ids.length ? db.from("exhbts").select("user_id, updated_at").in("user_id", ids) : none,
-    ids.length ? db.from("events").select("user_id, created_at").in("user_id", ids).neq("name", "page_view").order("created_at", { ascending: false }).limit(2000) : none,
+    ids.length ? db.from("events").select("user_id, created_at").in("user_id", ids).not("name", "in", NOT_VISITORS).order("created_at", { ascending: false }).limit(2000) : none,
   ]);
   for (const r of [rm, ex, ev]) if (r.error) throw new Error(r.error.message);
   const roadmaps = new Map<string, number>();
@@ -313,7 +316,7 @@ export async function sbAdminAccount(db: SupabaseClient, userId: string, live: s
   const [rm, ex, ev, ai, fl, row] = await Promise.all([
     roadmapRows(),
     db.from("exhbts").select("id, status, created_at, updated_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(200),
-    db.from("events").select("name, created_at").eq("user_id", userId).neq("name", "page_view").order("created_at", { ascending: false }).limit(100),
+    db.from("events").select("name, created_at").eq("user_id", userId).not("name", "in", NOT_VISITORS).order("created_at", { ascending: false }).limit(100),
     db.from("ai_call_logs").select("cost_usd").eq("user_id", userId).limit(5000),
     db.from("exhbt_files").select("bytes").eq("user_id", userId).limit(5000),
     sbAdminAccounts(db, { q: "", page: 1, pageSize: 1, id: userId }, live),

@@ -38,5 +38,5 @@ The privacy and cookie pages say this in one short paragraph each.
 ## Not done
 
 - No editing from the panel. Changing a plan, role or account stays in the database.
-- Page views are counted per load, not per person: there is no cookie to tell people apart, so "views" is not "visitors".
+- Page views are counted per load, not per person: there is no cookie to tell people apart, so "views" is not "visitors". Since 25 Dec 2026 a job link can also keep the time it was opened, for its owner alone (0059). That is a different event, and the panel leaves it out of who has been active.
 - Over about 100,000 page views in a range the top pages and charts are from the latest 100,000.

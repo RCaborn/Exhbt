@@ -7,6 +7,7 @@ import { Logo } from "@/components/brand/Logo";
 import type { JobEdit } from "@/components/portfolio/job-ctx";
 import { FOOT_LINK, ProjectCard } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, printStyle, themeStyle } from "@/components/portfolio/themeFonts";
+import { CountedLine } from "@/components/portfolio/opened/CountedLine";
 import { AUTO, PhraseSentence } from "@/components/portfolio/jobs/PhraseSentence";
 import type { DrawTile } from "@/components/portfolio/tiles/tile-ctx";
 import type { JobLinkItem, LoadedJobLink } from "@/lib/job-links";
@@ -16,7 +17,7 @@ import { initialsOf } from "@/lib/portfolio-profile";
  * What the page is drawn from: everything `loadJobLink` gives that it reads, so the portfolio editor can draw
  * the same page in the browser from what it holds (a whole LoadedJobLink is one).
  */
-export type JobPageData = Pick<LoadedJobLink, "displayName" | "photoUrl" | "base" | "theme" | "about"> & {
+export type JobPageData = Pick<LoadedJobLink, "displayName" | "photoUrl" | "base" | "theme" | "about" | "counted"> & {
   link: Pick<LoadedJobLink["link"], "company" | "roleTitle" | "intro">;
   items: Pick<JobLinkItem, "id" | "reason" | "project" | "size" | "shows" | "match" | "tile">[];
 };
@@ -170,6 +171,7 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
           </Link>
           <FootLinks pageUrl={pageUrl} className={FOOT_LINK} />
         </p>
+        {data.counted && <CountedLine name={data.counted} />}
       </footer>
     </div>
   );

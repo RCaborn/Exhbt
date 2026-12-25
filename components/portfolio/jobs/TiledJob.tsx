@@ -8,6 +8,7 @@ import type { NewThemeId } from "@/lib/portfolio-themes-new-types";
 import { lowerFirst, onlyStudies } from "@/lib/study-said";
 import type { Hang } from "@/lib/tiles/hang";
 import type { JobPageProps } from "../JobLinkView";
+import { CountedLine } from "../opened/CountedLine";
 import { FOOT_LINK, Section, sectionHasContent, type HomeProps } from "../PortfolioHome";
 import { fontFamily, lookAttrs, printStyle, themeStyle } from "../themeFonts";
 import { homeCss, SHARED_CSS, WIDE } from "../themes/home-css";
@@ -144,6 +145,7 @@ export function TiledJob({ data, startHref = "/start", pageUrl, embedded = false
             </Link>
             <FootLinks pageUrl={pageUrl} className={FOOT_LINK} />
           </p>
+          {data.counted && <CountedLine name={data.counted} />}
         </footer>
       </div>
     </div>

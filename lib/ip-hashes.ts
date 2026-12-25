@@ -1,5 +1,6 @@
 import "server-only";
 import { runInBackground } from "./background";
+import { KEPT_DAYS, LINK_TIMES } from "./opened/visit";
 import { getStore } from "./store";
 
 /**
@@ -26,4 +27,6 @@ export function clearOldIpHashesSoon(): void {
   if (process.env.NODE_ENV === "production" && now - lastRun < EVERY_MINUTES * 60_000) return;
   lastRun = now;
   runInBackground(getStore().clearOldIpHashes(IP_HASH_KEEP_HOURS));
+  // And the times job links were opened, after their year (decision 0059): a link nobody opens again keeps none for ever.
+  runInBackground(getStore().clearOldEvents(LINK_TIMES, KEPT_DAYS * 24));
 }

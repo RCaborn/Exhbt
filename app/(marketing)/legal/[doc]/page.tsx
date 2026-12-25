@@ -263,14 +263,16 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             </>
           )}{" "}
           A visit to the link
-          adds one to a view count, with no cookie and nothing recorded about the visitor. Search engines are told not
-          to list job links.
+          adds one to a view count. When somebody opens a job link, we keep the time, so that the person who sent it can
+          see it was opened. We keep nothing about who opened it: no name, no address and no cookie. If you&rsquo;re
+          logged in we use that to leave out your own openings. We also keep the days you press &ldquo;Copy link&rdquo;. We keep the times for a year, and delete them when the link is
+          deleted. We skip an opening if the browser sends Do Not Track or Global Privacy Control. Search engines are told not to list job links.
         </p>
 
         <h2>Why, and on what lawful basis</h2>
         <p>
           We process this data to provide the service you asked for (contract). We use usage records, the IP address
-          hashes and the page-view counts to run, secure and improve Exhbt (legitimate interests). We email you about
+          hashes, the page-view counts and the times a job link was opened to run, secure and improve Exhbt (legitimate interests). We email you about
           new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
           such as accounts, roadmaps and AI usage, to run the service. If your university licenses Exhbt, it sees
           counts of activity, never the content of your CV or projects.
@@ -304,7 +306,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
 
         <h2>How long we keep it</h2>
         <p>
-          Until you delete it or your account, apart from the IP address hashes, which we clear after about 48 hours.
+          Until you delete it or your account, apart from the IP address hashes, which we clear after about 48 hours, and
+          the times a job link was opened or copied, which we clear after a year.
           We plan to delete project source material automatically 30 days after upload, but that isn&rsquo;t built
           yet: for now it stays with its project until you delete the project or your account.
         </p>
@@ -312,7 +315,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           If you pay for a plan, deleting your account cancels the plan with Stripe first, so it won&rsquo;t renew. If
           Stripe can&rsquo;t cancel it, we delete nothing and the Account page tells you what to do. Otherwise,
           deleting your account from the Account page removes your profile, exhbt, projects, roadmaps, teammate records, saved
-          ideas, job links, subscription records and every stored file from our live systems straight away. Copies in
+          ideas, job links and the times they were opened or copied, subscription records and every stored file from our live systems straight away. Copies in
           Supabase backups age out afterwards. The usage events recorded under your account stay for our counts,
           without the link to it and without any IP address hash or any reference to a project, file, roadmap or
           Stripe subscription. AI usage logs stay, with the link to your account removed. Stripe keeps its own
@@ -538,7 +541,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <h2>Statistics</h2>
         <p>
           Cloudflare Web Analytics gives us basic visit counts without cookies or fingerprinting your device. Visits to
-          a job link are counted as a number, with no cookie. We also count page views ourselves, anonymously: the page
+          a job link are counted as a number, and we can keep the time of one, with no cookie and nothing about who it was. If
+          you&rsquo;re logged in, the job link reads your log-in cookie to leave out your own visits. We also count page views ourselves, anonymously: the page
           and the site that sent you, with no cookie and no IP address stored. If we ever add optional cookies, they
           will be off until you turn them on.
         </p>
