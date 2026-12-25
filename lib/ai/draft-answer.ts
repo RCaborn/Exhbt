@@ -210,7 +210,9 @@ export function toChart(g: DraftChart): Chart | null {
     case "groupedBar":
     case "stackedBar":
     case "line": {
-      const lim = C[g.kind];
+      // Years and periods in order are a line, whatever the AI calls them: sixteen bars hide the climb that four points show.
+      const kind = g.kind === "groupedBar" && inTime(rows.map((r) => r.label)) ? "line" : g.kind;
+      const lim = C[kind];
       const series = g.series.map(t).slice(0, lim.series.max);
       const kept = rows
         .filter((r) => r.values.length >= series.length && (g.kind !== "stackedBar" || r.values.every((v) => v >= 0)))
@@ -218,7 +220,7 @@ export function toChart(g: DraftChart): Chart | null {
         .map((r) => ({ label: r.label, values: r.values.slice(0, series.length) }));
       if (!series.length || !kept.length) return null;
       const lower = g.kind === "stackedBar" ? {} : some({ lowerIsBetter: better });
-      return { kind: g.kind, title, ...axes, ...lower, series, rows: kept } as Chart;
+      return { kind, title, ...axes, ...lower, series, rows: kept } as Chart;
     }
     case "scatter": {
       // A point is a row with values [x, y]; a row without both is dropped.
@@ -356,6 +358,32 @@ const asLabel = (s: string): string => {
   return /[^.\s]\.$/u.test(t) && !/[.!?]\s/u.test(t) && !/\b(?:\p{Lu}|etc|approx|vs|No|Ltd|Co|Dr|St)\.$/u.test(t) ? t.slice(0, -1) : t;
 };
 
+/** A step's note that only counts again what the step has counted: "50 runs" beside "Ran the old suite 50 times". */
+function countsAgain({ step, detail }: { step: string; detail: string }): boolean {
+  const parts = (s: string) => s.toLowerCase().match(/\d+(?:[.,]\d+)*|\p{L}+/gu) ?? [];
+  const told = new Set(parts(step));
+  const own = parts(detail);
+  return own.some((w) => /^\d/.test(w)) && own.every((w) => told.has(w) || !/^\d/.test(w)) && own.filter((w) => !told.has(w)).length <= 1;
+}
+
+const MONTHS = "january february march april may june july august september october november december".split(" ");
+/** Where a label stands in time: "1600-43", "1990s", "March 2024", "Week 3". Null when it names something else. A school's "Year 10" is a class. */
+function timeOf(label: string): { of: string; at: number } | null {
+  const s = label.trim().toLowerCase();
+  const year = /^(1\d{3}|20\d{2})(?:s|\s?[-\u2013/]\s?\d{2,4})?$/.exec(s);
+  if (year) return { of: "year", at: Number(year[1]) };
+  const nth = /^(hour|day|week|month|term|session|round|q)\s?(\d{1,3})$/.exec(s);
+  if (nth) return { of: nth[1]!, at: Number(nth[2]) };
+  const named = /^(\p{L}{3,9})\.?(?:\s(\d{4}))?$/u.exec(s);
+  const month = named ? MONTHS.findIndex((m) => m.startsWith(named[1]!)) : -1;
+  return month < 0 ? null : { of: named![2] ? "month of a year" : "month", at: Number(named![2] ?? 0) * 12 + month };
+}
+/** Whether three labels or more run forward in time, each after the one before. */
+const inTime = (labels: readonly string[]): boolean => {
+  const at = labels.map(timeOf);
+  return at.length >= 3 && at.every((t, i) => t !== null && (i === 0 || (t.of === at[i - 1]!.of && t.at > at[i - 1]!.at)));
+};
+
 /**
  * The model's strings as an ExhbtDoc, trimmed to the block counts. Nothing is cut to a number of
  * words: the AI is asked to write each part to its target (draftTargets, decision 0030), and only the
@@ -369,7 +397,7 @@ const asLabel = (s: string): string => {
  *  - a reference (research) and a link (a build's demo and code): its https address, as written;
  *  - a source (an essay): its address as written, or with no address its citation word for word;
  *  - the pull quote (an essay): word for word, and within its cap;
- *  - My role (an event): word for word, and within its cap;
+ *  - My role (any layout, where others worked on it too): word for word, and within its cap;
  *  - a story's sentences and its turn: lib/exhbt/said.ts.
  * Before and After marks are never set: the AI hasn't seen the pictures, and no picture is drafted.
  * A part that belongs to another layout is not kept hidden: it is left off.
@@ -461,11 +489,11 @@ export function toDoc(answer: Draft, source: string): ExhbtDoc {
     // A layout keeps nothing that belongs to another: no aim, conclusion, references or pull quote is stored hidden.
     sections = [...findingsSection, ...graphs, ...quoteSection, ...nextSection];
   }
-  const myRole = f === "event" ? roleFrom(d.myRole ?? "", source, L.myRoleChars) : null;
+  const myRole = roleFrom(d.myRole ?? "", source, L.myRoleChars);
   const flow = d.flow
     .filter((s) => nonEmpty(s.step))
     .slice(0, L.flow.max)
-    .map((s) => (s.detail.trim() ? { step: asLabel(s.step), detail: asLabel(s.detail) } : { step: asLabel(s.step) }));
+    .map((s) => (s.detail.trim() && !countsAgain(s) ? { step: asLabel(s.step), detail: asLabel(s.detail) } : { step: asLabel(s.step) }));
   return fitted({
     schemaVersion: SCHEMA_VERSION,
     // Only when it isn't a case study, so a case-study draft is the same doc as before layouts.
@@ -496,7 +524,7 @@ export function leftOff(d: Draft, doc: ExhbtDoc): string[] {
   const out: string[] = [];
   const has = (kind: Section["kind"]) => doc.sections.filter((s) => s.kind === kind).length;
   if (doc.format === "essay" && (d.pullquote ?? "").trim() && !has("pullquote")) out.push("pull quote");
-  if (doc.format === "event" && (d.myRole ?? "").trim() && !doc.myRole) out.push("My role");
+  if ((d.myRole ?? "").trim() && !doc.myRole) out.push("My role");
   if (doc.format === "essay" || doc.format === "build" || doc.format === "research") {
     const written = d.references.filter((r) => r.label.trim() || r.url.trim()).length;
     const cap = formatLimits(doc.format).sections.link;

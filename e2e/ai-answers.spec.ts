@@ -86,11 +86,22 @@ test.describe("The draft's answer, repaired", () => {
     expect([kept.aim, kept.conclusion]).toEqual(['"Does it hold?"', "42"]);
   });
 
-  test("a before-and-after graph keeps each of six things an audit measured, and no more than a graph holds", () => {
-    const rows = ["Name", "Target", "Intake", "Output", "Totals", "Balance", "Seventh"].map((label, i) => ({ label, values: [10 + i, 20 + i] }));
+  test("a before-and-after graph keeps each of eight things measured twice, and no more than a graph holds", () => {
+    const rows = ["Name", "Target", "Intake", "Output", "Totals", "Balance", "Signed", "Dated", "Ninth"].map((label, i) => ({ label, values: [10 + i, 20 + i] }));
     const made = toChart(chart({ kind: "beforeAfter", series: ["Audit 1", "Audit 2"], rows }));
     expect(made).toMatchObject({ kind: "beforeAfter", beforeLabel: "Audit 1", afterLabel: "Audit 2" });
-    expect(made?.kind === "beforeAfter" && made.rows.map((r) => r.label)).toEqual(["Name", "Target", "Intake", "Output", "Totals", "Balance"]);
+    expect(made?.kind === "beforeAfter" && made.rows.map((r) => r.label)).toEqual(["Name", "Target", "Intake", "Output", "Totals", "Balance", "Signed", "Dated"]);
+  });
+
+  test("periods in order are a line whatever the AI calls them, and classes and towns stay side by side", () => {
+    const asked = (labels: string[]) => toChart(chart({ kind: "groupedBar", series: ["March", "August"], rows: labels.map((label, i) => ({ label, values: [i + 1, i + 2] })) }))?.kind;
+    for (const inOrder of [["1600-43", "1660-99", "1700-49", "1750\u201399"], ["2021", "2022", "2023"], ["2019/20", "2020/21", "2021/22"], ["Jan", "Feb", "March"], ["Week 1", "Week 4", "Week 8"], ["1950s", "1960s", "1970s"]]) expect(asked(inOrder), inOrder.join()).toBe("line");
+    for (const side of [["Year 10", "Year 11", "Year 12"], ["Leeds", "York", "Hull"], ["2021", "2022"], ["2023", "2021", "2022"], ["Marine", "Junction", "Sepal"], ["Site 1", "Site 2", "Site 3"]]) expect(asked(side), side.join()).toBe("groupedBar");
+  });
+
+  test("a step's note that only counts again what the step has counted is left out", () => {
+    const steps = [{ step: "Ran the old suite 50 times", detail: "50 runs" }, { step: "Audited 40 charts", detail: "40 charts, two weeks" }, { step: "Placed the sites", detail: "ten sites" }];
+    expect(toDoc(DraftSchema.parse(draft({ flow: steps })), "").flow).toEqual([{ step: "Ran the old suite 50 times" }, { step: "Audited 40 charts", detail: "40 charts, two weeks" }, { step: "Placed the sites", detail: "ten sites" }]);
   });
 
   test("a step is a label, so a lone full stop at its end goes, and one that belongs to a word stays", () => {

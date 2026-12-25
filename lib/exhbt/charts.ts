@@ -34,7 +34,7 @@ export const CHART_LIMITS = {
   titleChars: 80,
   /** Any one label: a row, a series, an axis, a tile or a table cell. */
   labelChars: 40,
-  beforeAfter: { rows: { min: 1, max: 6 } },
+  beforeAfter: { rows: { min: 1, max: 8 } },
   bar: { rows: { min: 2, max: 8 } },
   groupedBar: { series: { min: 2, max: 4 }, rows: { min: 1, max: 6 } },
   stackedBar: { series: { min: 2, max: 4 }, rows: { min: 1, max: 8 } },
