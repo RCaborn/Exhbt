@@ -3,9 +3,9 @@
  * print them and the sitemap reads them as `lastmod`. Change the date when the wording changes.
  */
 export const LEGAL_UPDATED = {
-  privacy: "2026-12-25",
+  privacy: "2026-12-26",
   terms: "2026-12-25",
-  cookies: "2026-12-25",
+  cookies: "2026-12-26",
 } as const;
 
 export type LegalKey = keyof typeof LEGAL_UPDATED;

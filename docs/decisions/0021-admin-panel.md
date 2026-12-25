@@ -1,6 +1,6 @@
 Status: accepted
 Date: 16 Nov 2026
-Amended by: 0054 (one page of it, `/admin/try`, turns a new part on for the admin asking; an admin's own Account page links to the panel, and nobody else's does)
+Amended by: 0054 (one page of it, `/admin/try`, turns a new part on for the admin asking; an admin's own Account page links to the panel, and nobody else's does) and 0061 (what a page view keeps: the page before, the name in our link, the start's steps and presses to our other host)
 
 # Admin panel and anonymous page views
 
@@ -25,9 +25,9 @@ Totals marked all time (accounts, subscriptions, job links, teammates, files) ig
 
 ## Page views
 
-Anonymous and cookieless. A small client component in the root layout (`components/site/PageViewBeacon.tsx`) sends the path and the referring site's name to `POST /api/pv` with `sendBeacon` after the page has loaded, so it never delays a page. The server stores an `events` row named `page_view` with `user_id` null and props `path`, `referrer` and `is_portfolio`, and nothing else: no IP, user agent, cookie or account.
+Anonymous and cookieless. A small client component in the root layout (`components/site/PageViewBeacon.tsx`) sends the path and the referring site's name to `POST /api/pv` with `sendBeacon` after the page has loaded, so it never delays a page. The server stores an `events` row named `page_view` with `user_id` null and props `path`, `referrer` and `is_portfolio` (and since 26 Dec 2026 what 0061 lists), and nothing else: no IP, user agent, cookie or account.
 
-- The path is the pathname only. Ids (UUIDs, numbers, short codes such as a referral code) become `:id`. A portfolio is stored as `/` or `/:page`, never under the person's name. `/admin`, `/api`, `/dev` and `/auth` are not counted.
+- The path is the pathname only. Since 26 Dec 2026 it is one of a fixed list of our pages, with an id as `:id`, and anything else is `/:other` (0061). A portfolio is stored as `/` or `/:page`, never under the person's name. `/admin`, `/api`, `/dev` and `/auth` are not counted.
 - The referrer is the host only ("google.com"), and empty for our own sites. Only a visit's first page has one, and never a job link's page whose openings are kept (0059): beside the time it was opened, an employer's own mail would say who opened it.
 - Robots and link-preview fetchers (user agents containing bot, crawl, spider or preview, and a few named ones) are skipped, as is a visitor whose browser sends Do Not Track or Global Privacy Control. The page's script looks for them, and so does the route, because some browsers send only the header.
 - A person's portfolio host serves no API (middleware answers 404 there), so its pages post to the main site. The route reads the page's own `Origin` to tell it was a portfolio, accepts only our domains and localhost, and always answers 204, so a rejected view is not visible to the sender.

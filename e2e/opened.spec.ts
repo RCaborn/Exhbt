@@ -324,8 +324,8 @@ test("a view of a job link's page that is counted says nothing of where the visi
     await visitor.close();
     return body;
   };
-  expect(await viewOf(path)).toEqual({ p: path, r: "" });
-  expect(await viewOf(`/p/${username}`)).toEqual({ p: `/p/${username}`, r: "mail.employer.example" });
+  expect(await viewOf(path)).toEqual({ p: path, m: 0 });
+  expect(await viewOf(`/p/${username}`)).toEqual({ p: `/p/${username}`, m: 0, r: "mail.employer.example", v: null });
   await employer.close();
 });
 
