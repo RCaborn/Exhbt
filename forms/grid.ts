@@ -1503,7 +1503,7 @@ function own(g: Graph): string {
   return `${nm(q.R[c.i]!)} with ${nm(q.C[c.j]!)} was the commonest pairing, ${number(c.v, 0)} of ${number(total(q.at.flat()), 0)}`;
 }
 const MIXED =
-  /\b(?:mistook|mistak\w+|confus\w+|mix(?:ed|es|ing)? up|taken for|took|called|misread\w*|heard as|sorted as|read as|labell?ed|classed|misclassif\w+)\b/i;
+  /\b(?:heard|saw|shown|played|given|read|told)\b.{1,40}\b(?:answered|replied|wrote|chose|clicked|typed|picked|ticked)\b|\b(?:mistook|mistak\w+|confus\w+|mix(?:ed|es|ing)? up|taken for|took|called|misread\w*|heard as|sorted as|read as|labell?ed|classed|misclassif\w+)\b/i;
 const long1 = (F: Focus): boolean => F.runs[0]!.from === F.runs[0]!.to;
 function means(g: Graph, title: string): Fault[] {
   const q = gridOf(g),

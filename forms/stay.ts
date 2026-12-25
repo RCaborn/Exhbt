@@ -289,7 +289,7 @@ function people(t: Table, m: Material): Offer[] {
     table: t.id,
     parts: { ...(by ? { name: by.name } : {}), ...parts, ...(who && who !== by ? { who: who.name } : {}) },
     set: { ...(unit ? { unit } : {}), ...more },
-    says: `who was left, ${unit ? `${unit} by ${unit}` : "as time passed"}${by ? `, for each ${low(plainHead(by.name))}` : ", a line for each"}`,
+    says: `who was left, ${unit ? `${unit} by ${unit}` : "as time passed"}${by ? `, a line for each ${low(plainHead(by.name))}` : ", everybody together as one line"}`,
   });
   const both = (make: (by?: Col) => Offer, not: (Col | null | undefined)[]): Offer[] => {
     const by = byWhat(t, [...not, who], text).slice(0, 2);

@@ -58,10 +58,10 @@ export function parted(
       .map((q) => ({ at: q.index, way: 1, word: q[0], held: true })),
     ms: (Move & { held?: boolean })[] = moved.length ? [...moved, ...(held as (Move & { held?: boolean })[])] : moved;
   const cuts = [0, ...[...s.matchAll(/\b(?:while|whereas|where|but|and|as)\b|[,;]/gi)].map((q) => q.index), s.length],
-    parts = cuts
-      .slice(1)
-      .map((b, i) => ({ text: s.slice(cuts[i], b), ms: ms.filter((q) => q.at >= cuts[i]! && q.at < b) }))
-      .filter((p) => p.ms.length);
+    /* "Without the lid, heat fell; with it, it rose": a stretch with nothing moving in it opens the one that follows. */
+    moving = (a: number, b: number) => ms.filter((q) => q.at >= a && q.at < b),
+    ends = cuts.filter((b, i) => i === 0 || moving(cuts[i - 1]!, b).length > 0),
+    parts = ends.slice(1).map((b, i) => ({ text: s.slice(ends[i], b), ms: moving(ends[i]!, b) }));
   if (parts.length !== 2 || parts.some((p) => new Set(p.ms.map((q) => q.way)).size > 1)) return undefined;
   const named = parts.map((p) => who(p.text) ?? whose(by.levels!, p.text)),
     k0 = named.findIndex(Boolean);

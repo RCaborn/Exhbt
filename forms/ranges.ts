@@ -92,9 +92,18 @@ const value = (g: Graph, r: Est): string => {
     return line(g) === 0 && r.v > 0 && /[1-9]/.test(t) ? `+${t}` : t;
   },
   range = (g: Graph, r: Est, bare = false) => span(r.lo, r.hi, dpOf(g), bare && !/^[%£$€°]/.test(unitOf(g) ?? "") ? undefined : unitOf(g));
-/** The rows drawn dark: those the title names, or where it names none and speaks of how many, those clear of no difference. */
+/** A title of how many of them did it: "Two of the nine", "Most trials". */
+const COUNTS =
+  /\b(?:most|none|only|few|half|every|each|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:of (?:the )?)?(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) )?(?:[a-z-]+ )?(?:showed|found|had|did|were|was|stood|came|cross\w*|could|made|fell|rose|lowered|raised|cut)\b/i;
+/** The row a title speaks of: the ones it names, or else all of them together where that row is there and it isn't a count of the others. */
+const spoken1 = (g: Graph): number[] => {
+  const hot = dark(g),
+    all = hot.length || COUNTS.test(titleOf(g)) ? undefined : rowsOf(g).find((r) => r.all);
+  return all ? [all.i] : hot;
+};
+/** The rows drawn dark: those the title speaks of, or where it speaks of how many, those clear of no difference. */
 const leads = (g: Graph): number[] => {
-  const hot = dark(g);
+  const hot = spoken1(g);
   return hot.length
     ? hot
     : line(g) === null
@@ -556,6 +565,11 @@ function draw(s: Scene, g: Graph): void {
     hot,
   );
 }
+/** "Together the seven trials". */
+const together = (g: Graph): string => {
+  const n = rowsOf(g).filter((r) => !r.all).length;
+  return `Together the ${["", "", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] ?? n} ${low(g.r.names.rows ?? "results")}`;
+};
 export const ranges: Form = {
   id: "ranges",
   offers,
@@ -760,16 +774,25 @@ export const ranges: Form = {
       name = one ? short(one.name).split(/\s+/).slice(0, 5).join(" ") : "";
     if (!one) return "Every range takes in no difference";
     return ratio(g)
-      ? `${name} went with ${number(one.v, dpOf(g))} times the ${kind(g)}`
-      : at === null
-        ? `${name} came highest, at ${say(one.v, dpOf(g), unitOf(g))}`
-        : `${name} made a difference of ${say(one.v, dpOf(g), unitOf(g))}`;
+      ? one.all
+        ? `${together(g)} came to ${number(one.v, dpOf(g))} times the ${kind(g)}`
+        : `${name} went with ${number(one.v, dpOf(g))} times the ${kind(g)}`
+      : one.all && at !== null
+        ? `${together(g)} came to ${say(one.v, dpOf(g), unitOf(g))}, clear of no difference`
+        : at === null
+          ? `${name} came highest, at ${say(one.v, dpOf(g), unitOf(g))}`
+          : `${name} made a difference of ${say(one.v, dpOf(g), unitOf(g))}`;
+  },
+  sure(g) {
+    const hot = rowsOf(g).filter((r) => spoken1(g).includes(r.i));
+    return line(g) === null || !hot.length ? null : hot.every((r) => r.clear) ? true : hot.some((r) => r.clear) ? null : false;
   },
   means(g, a) {
     const R = rowsOf(g),
       at = line(g),
       t = a.title ?? titleOf(g),
-      hot = R.filter((r) => dark(g).includes(r.i));
+      named = dark(g),
+      hot = R.filter((r) => spoken1(g).includes(r.i));
     if (R.length < 2) return [{ rule: "M7", what: "fewer than two ranges", ask: "What is the range for each estimate?" }];
     if (
       hot.length === 1 &&
@@ -792,7 +815,8 @@ export const ranges: Form = {
     }
     if (doubts(t)) return [];
     const wrong = hot.find((r) => !r.clear);
-    if (wrong && hot.length === 1)
+    // All of them together could still be no difference: the line under the title says so, and the student's words stand.
+    if (wrong && hot.length === 1 && named.length)
       return [{ rule: "M11", what: `the title says ${inside(wrong.name)} made a difference and its range takes in none` }];
     /* "Lowered it more than" is a larger fall, and no rise. */ const falls =
         /\b(?:lower(?:ed|s|ing)|fell|falls?|dropp?(?:ed|s)?|reduc\w+|cut|shorten\w*|shrank|lost|eas(?:ed|es)|decreas\w+)\b/i.test(t),

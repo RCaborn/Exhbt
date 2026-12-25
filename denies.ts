@@ -1,3 +1,4 @@
+import { afterwards } from "./afterwards";
 import { timesFit } from "./beside";
 import { count as countOf } from "./claims";
 import { measured } from "./measure";
@@ -636,6 +637,8 @@ function from(q: Asked, word: number): number[] {
   if (!e) return on.j !== undefined && !q.own ? [on.j] : [];
   if (f.shape === "lines" && e.ks.length === 1) {
     const by = c.s.slice(0, e.at);
+    const later = /\bafter\s+(?:the\s+)?$/i.test(by) ? afterwards(f.pts, q.m.raw.slice(c.at + Math.max(0, e.at - 12), c.at + c.s.length)) : null;
+    if (later?.length) return later;
     if (/\b(?:from|since|after|beyond|past)\s+(?:the\s+)?$/i.test(by)) return f.pts.map((_, j) => j).filter((j) => j >= e.ks[0]!);
     if (/\b(?:until|till|up to|before)\s+(?:the\s+)?$/i.test(by)) return f.pts.map((_, j) => j).filter((j) => j <= e.ks[0]!);
   }
@@ -1359,12 +1362,14 @@ function standing(q: Asked): string | null {
             ? f.pts.map((_, j) => j)
             : [];
   if (!J.length || (J.length === n && !all && !since)) return null;
+  // "After the 1740s" starts in 1750, and "after 1740" may or may not take 1740 in: a block that starts inside what the title leaves out is no reason to refuse it.
+  const J1 = till ? null : afterwards(f.pts, q.m.raw.slice(c.at + led.index, c.at + s.length));
   const front = (j: number, w: 1 | -1, k: number) => {
     const x = f.V[i]![j],
       o = (one ?? every(f)).filter((z) => z !== i).map((z) => f.V[z]![j]);
     return x === null || x === undefined || o.every((z) => z === null || z === undefined || (x - z) * w > 0 || close(x, z)) || k < 0;
   };
-  return ways.some((w) => J.every((j) => front(j, w, 1))) ? null : `${f.rows[i]!} wasn't in front there`;
+  return ways.some((w) => (J1?.length ? J1 : J).every((j) => front(j, w, 1))) ? null : `${f.rows[i]!} wasn't in front there`;
 }
 /** The words name what was counted and not the whole it is of: "yeses", of people asked. */
 const ofPart = (f: Field, w: string): boolean => meets(wordsOf(f.p.across[0]?.name ?? ""), w) && !meets(wordsOf(f.p.across[1]?.name ?? ""), w);

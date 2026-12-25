@@ -353,6 +353,22 @@ function goodSide(p: Copied, f: Field, paper?: Paper): 1 | -1 | 0 {
   return up && !down ? 1 : down && !up ? -1 : f.good || (/\blimit\b/i.test(l.name) ? -1 : 0);
 }
 /** Every place a clause's words about the limit are said of, on the side they say: true, false, or null when there is no saying. */
+const CROSSES =
+  /\b(?:fell|falls?|dropp?(?:ed|s)?|dipp?(?:ed|s)?|sank|sinks?|slid|slipped|went|goes|came|comes|rose|rises?|climb(?:ed|s)|grew|jump(?:ed|s)|got|passes|passed|crossed)\s*(?:to\s+)?(?:just\s+|well\s+|back\s+)?$/i;
+/** Whether a run goes over a limit and stays there, at the place the title gives where it gives one along the steps. */
+function crosses(p: Copied, v: number[], ok: (x: number) => boolean, s: string, at: number, limit: { v: number }): boolean {
+  const last = v.length - 1;
+  if (!ok(v[last]!)) return v.some((x, i) => i > 0 && ok(x) && !ok(v[i - 1]!));
+  let k = last;
+  while (k > 0 && ok(v[k - 1]!)) k--;
+  if (k === 0) return false;
+  const steps = p.across.map((a) => written(a.name)[0]),
+    unit = p.acrossUnit ?? steps.find((w) => w?.unit)?.unit,
+    place = written(s).find((w) => w.at > at && Math.abs(w.v - limit.v) > 1e-9 && !!w.unit && (!unit || w.unit === unit));
+  if (!place || v.length !== steps.length || steps.some((w) => !w)) return true;
+  const [a, b] = [steps[k - 1]!.v, steps[k]!.v];
+  return place.v >= Math.min(a, b) - 1e-9 && place.v <= Math.max(a, b) + 1e-9;
+}
 function ofLimit(p: Copied, f: Field, c: Clause, s: string, paper?: Paper): boolean | null {
   const l = p.limit;
   if (!l || l.on !== "values") return null;
@@ -396,6 +412,8 @@ function ofLimit(p: Copied, f: Field, c: Clause, s: string, paper?: Paper): bool
       );
       if (!v.length) return null;
       const ok = (x: number) => way * (x - l.v) >= (k === meets ? -Math.abs(l.v) * 0.006 : 0);
+      // "Fell below 2% about 3.2 m in": it was on the other side first, crossed, and stayed there. A place given with it has to lie between the two steps the crossing is between.
+      if (!upto && f.shape === "lines" && k !== meets && !miss && CROSSES.test(c.s.slice(0, k.index))) return crosses(p, v, ok, c.s, k.index, l);
       return upto || f.shape !== "lines" ? v.every(ok) : whole || way < 0 ? v.every(ok) : v.some(ok);
     })
     .filter((x): x is boolean => x !== null);

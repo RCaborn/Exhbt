@@ -40,6 +40,8 @@ import { against, runOf, testedOf, type Run } from "./runs";
 import { averaged } from "./draw/columns";
 import { noRange, shareScale, worthy } from "./worthy";
 import { doubtsDown } from "./lifted";
+import { settled } from "./settled";
+import { split } from "./splitting";
 import { ownDoubt, warned } from "./trust";
 import { kept } from "./twin";
 import { middleOf } from "./undrawn";
@@ -701,8 +703,14 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   second = inWordsOf(second, paper);
   const d = graphed(material, paper, answer, second, looked);
   for (const k of ["plain", "every"] as const) if (d[k]) d[k] = withOut(d[k], material, d.behind);
+  safe(d.misses, "the doubt", () => settled(d, titlesOf([answer, second])), d);
   return safe(d.misses, "the doubt", () => doubtsDown(d, material.sentences), d);
 }
+/** The titles as the answers gave them, before any check put a word in. */
+const titlesOf = (l: unknown[]): (string | undefined)[] =>
+  l.map((a) =>
+    a === undefined || a === null ? undefined : (safe<ReturnType<typeof mend>>([], "the titles", () => mend(a), null)?.title ?? undefined),
+  );
 function graphed(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
   const seen: { meant?: Seen } = {},
     d = drawnOnce(material, paper, answer, second, looked, seen),
@@ -900,7 +908,7 @@ function drawnOnce(
   };
   // The one that was named, or another of the same table that can stand under these very words.
   const took = offerIn(second, paper) ?? offerIn(answer, paper),
-    named1 = took && under(took.a, took.list, true, door);
+    named1 = took && under(took.a, split(took.list, took.a.title, material), true, door);
   if (named1) return named1;
   /** What an answer gave can't be drawn: every other picture code can draw of these files is held against its words, and only one that bears the title out is taken. Then code's own choice. */
   const last = (): Drawn => {
