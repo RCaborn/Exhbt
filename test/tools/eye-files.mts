@@ -5,9 +5,11 @@
  *   tsx test/tools/eye-files.mts take <engine folder> <samples folder> <plans.json> <out folder> [id,id …]
  *
  * The samples folder holds one folder of files for each project, named by its number. plans.json holds the plans by that number, or one plan alone.
- * "ask" writes for each project <out>/<id>/question.txt (the instructions, then the message, with the file name of each picture where it goes), A.png to
- * D.png at 720 px, and list.json (what each picture is). A project whose plan can't be drawn gets cant.txt, the line for Haiku.
- * "take" reads <out>/<id>/answer.json, which holds Haiku's answer in the shape of EyeSchema, and writes shown.png or none.txt, and says what was taken off.
+ * Plans may be answers to an older question: they are read in the newest shape.
+ * "ask" writes for each project <out>/eye/<id>/question.txt (the instructions, then the message, with the file name of each picture where it goes), A.png to
+ * D.png at 720 px, and list.json (what each picture is). A project whose plan can't be drawn gets <out>/again/<id>.txt, the whole second try: the
+ * question, the first answer and the one reason, in order. A plan of the kind "none" gets nothing.
+ * "take" reads <out>/eye/<id>/answer.json, which holds Haiku's answer in the shape of EyeSchema, and writes shown.png or none.txt, and says what was taken off.
  *
  * One browser, closed at the end. PLAYWRIGHT, CHROMIUM and FONTS name other places than the ones this was written with.
  */
@@ -24,6 +26,9 @@ if (!only && !to) throw new Error("tsx eye-files.mts ask|take <engine folder> <s
 const load = (f: string): Promise<any> => import(join(resolve(engine!), f)),
   { askedGraph, candidates, chosen, eyeAsk, EyeSchema } = await load("eye.ts"),
   { planOf } = await load("graph5.ts"),
+  { ASKED_RULES, askedAgain } = await load("asked.ts"),
+  { askedPaper } = await load("asked-paper.ts"),
+  { newer } = await load("test/tools/older.ts"),
   { figure } = await load("draw/figure.ts"),
   { GRAPH_CSS } = await load("draw/css.ts"),
   { dirs, filesOf, nameOf } = await load("run-samples.mts");
@@ -60,15 +65,29 @@ const count = (what: string) => (tally[what] = (tally[what] ?? 0) + 1);
 try {
   for (const dir of dirs(resolve(samples!))) {
     const id = nameOf(dir),
-      plan = plans.finding ? plans : plans[id];
+      first = plans.finding ? plans : plans[id],
+      plan = first && newer(first);
+    if (plan?.kind === "none") {
+      count("none asked for");
+      continue;
+    }
     if (!plan || (ids.length && !ids.includes(id))) continue;
-    const at = join(resolve(to!), id),
+    const at = join(resolve(to!), "eye", id),
       { paper } = await planOf(filesOf(dir, resolve(samples!))),
+      // The question again with the first answer as it was given, and why it came to nothing. No project's number is in it.
+      again = (cant: string) => {
+        const { id: _, ...answer } = first;
+        mkdirSync(join(resolve(to!), "again"), { recursive: true });
+        writeFileSync(
+          join(resolve(to!), "again", `${id}.txt`),
+          [ASKED_RULES, askedPaper(paper.m), `Your answer:\n${JSON.stringify(answer, null, 1)}`, askedAgain(cant)].join("\n\n"),
+        );
+      },
       asked = await askedGraph(paper.m, paper, plan),
       list = candidates(paper.m, paper, plan, asked);
-    mkdirSync(at, { recursive: true });
-    if (!list.length) {
-      writeFileSync(join(at, "cant.txt"), `${asked.cant ?? "Nothing was drawn."}\n`);
+    if (list.length) mkdirSync(at, { recursive: true });
+    else {
+      if (mode === "ask") again(asked.cant ?? "Nothing was drawn.");
       console.log(`${id}: can't: ${asked.cant}`);
       count("can't");
       continue;
@@ -77,7 +96,7 @@ try {
       const ask = eyeAsk(plan, paper, list);
       writeFileSync(
         join(at, "question.txt"),
-        [ask.system, ...ask.parts.map((p: any) => p.text ?? `[the picture is in the file ${join(at, `${p.picture}.png`)}]`)].join("\n\n"),
+        [ask.system, ...ask.parts.map((p: any) => p.text ?? `[the picture is in the file ${p.picture}.png, beside this one]`)].join("\n\n"),
       );
       for (const c of list) await photo(c.g, join(at, `${c.letter}.png`));
       writeFileSync(
@@ -92,8 +111,10 @@ try {
       count(`${list.length} pictures`);
     } else {
       const took = chosen(list, EyeSchema.parse(JSON.parse(readFileSync(join(at, "answer.json"), "utf8"))));
-      if ("cant" in took) writeFileSync(join(at, "none.txt"), `${took.cant}\n`);
-      else await photo(took.g, join(at, "shown.png"));
+      if ("cant" in took) {
+        writeFileSync(join(at, "none.txt"), `${took.cant}\n`);
+        again(took.cant);
+      } else await photo(took.g, join(at, "shown.png"));
       console.log(`${id}: ${"cant" in took ? `none. ${took.cant}` : `${took.letter}${took.off.length ? `, without: ${took.off.join(" | ")}` : ""}`}`);
       count("cant" in took ? "none" : took.off.length ? "shown without a line" : "shown");
     }

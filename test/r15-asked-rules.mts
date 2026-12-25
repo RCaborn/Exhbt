@@ -25,20 +25,15 @@ is("the write-up is sent", sent.includes("Walking and the bus take about as long
 is("the small table is sent as it was typed", /Walk\s*\|\s*21/.test(sent), sent.slice(0, 900));
 is("the long file is a card with its columns", /trips\.csv/.test(sent) && /person/.test(sent) && /minutes/.test(sent));
 is("the long file's rows are not all sent", !sent.includes("P57"));
-const falls = await withFile(
-    "clinic.csv",
+const knees = await withFile(
+    "knees.csv",
     [
-      ["id", "age", "tug_seconds", "fell_within_6_months"],
-      ...Array.from({ length: 134 }, (_, i) => [
-        i + 1,
-        65 + ((i * 11) % 27),
-        (8 + ((i * 7) % 13) * 0.7 + (i % 3 ? 0 : 4)).toFixed(1),
-        i % 3 ? "N" : "Y",
-      ]),
+      ["person", "goniometer_deg", "phone_app_deg"],
+      ...Array.from({ length: 45 }, (_, i) => [`P${i + 1}`, 90 + ((i * 7) % 50), 92 + ((i * 7) % 50) + ((i * 3) % 7) - 3]),
     ],
-    "# Who falls?\n\nI timed 134 patients getting up and walking, and asked six months later who had fallen. The slower ones fell more often. A cut-off of 13.5 seconds had a sensitivity of 67% and a specificity of 70%, and the area under the ROC curve was 0.72.",
+    "# Can a phone measure a knee?\n\nI measured 45 knees with a goniometer and with a phone app and looked at the agreement between them with a Bland-Altman plot. The app read 2 degrees higher on average.",
   ),
-  special = askedPaper(falls);
+  special = askedPaper(knees);
 is("the special pictures come last, by their codes", /<pictures>\nO1 [\s\S]*<\/pictures>$/.test(special), special.slice(-300));
 is("where none fits, there is no list of them", !sent.includes("<pictures>"));
 is(
