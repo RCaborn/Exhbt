@@ -15,6 +15,8 @@ export function unnamedOf(w: Work) {
   if (un.length) g.blockers.push(`${un.length} ${un.length > 1 ? "marks" : "mark"} in the graph we can't name`);
   // a mark level with loose text inside the plot might be a key, not a reading
   const inText = runs.filter((r) => !used.has(r) && r.flat && inside(r.box, F, 1));
+  const words = runs.filter((r) => !used.has(r) && r.str.trim() && inside([r.mid[0], r.mid[1], r.mid[0], r.mid[1]], F, 0));
+  if (words.length) g.words = words.map((r) => ({ text: r.str.trim(), at: [r.mid[0], r.mid[1]] }));
   const beside: Run[] = [];
   for (const t of inText)
     for (const s of series)
@@ -71,7 +73,7 @@ export function unnamedOf(w: Work) {
         (h ? vy : vx) &&
         (h ? at > Y0 + 1 && at < Y1 - 1 : at > X0 + 1 && at < X1 - 1)
       )
-        (g.rules ??= []).push({ [h ? "y" : "x"]: nice((h ? vy! : vx!)(at)), colour: c!, ...(w.ruled.has(r) ? { name: w.ruled.get(r)! } : {}) });
+        (g.rules ??= []).push({ [h ? "y" : "x"]: nice((h ? vy! : vx!)(at)), colour: c!, ...(w.ruled.has(r) ? { name: w.ruled.get(r)! } : {}), ...(r.dash ? { dash: String(r.dash) } : {}) });
     }
   if (g.rules)
     g.notes.push(`${g.rules.length} straight ${g.rules.length > 1 ? "lines run" : "line runs"} right across the graph, listed apart from the data`);

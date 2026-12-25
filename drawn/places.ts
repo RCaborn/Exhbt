@@ -57,6 +57,7 @@ export function placed(g: Graph, base: Matrix, view: number[], rotate: number) {
     const b = g.whole;
     g.whole = boxOf([to([b[0], b[1]]), to([b[2], b[3]])]);
   }
+  if (g.words) g.words = g.words.map((q) => ({ ...q, at: own(q.at) }));
   for (const s of g.series) {
     s.own = {
       ...(s.at ? { at: s.at.map(own) } : {}),

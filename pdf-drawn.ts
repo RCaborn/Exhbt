@@ -4,6 +4,7 @@ import { CROWDED, MOST, STEPS, whyNot } from "./drawn/reasons";
 import type { Drawn, Part, Ring, Rings, TheirAxis, Theirs } from "./rings";
 import { dayOf } from "./theirs";
 import { headingUnit, isUnit, squash } from "./num";
+import { stepOf, valueOf } from "./seen";
 import { GRID_ROWS, type RawTable, type ReadFile } from "./read";
 
 /** The graphs drawn in a PDF, read or not. */
@@ -125,7 +126,7 @@ function inTables(names: string[], tables: readonly RawTable[], taken: string[])
 /** A table of a graph's readings, with a ring for each at its own place on the page; null when it holds nothing that can be a table. */
 export function figureTable(g: Figure, file: string, others: readonly RawTable[] = []): RawTable | null {
   // A straight line of two points is a trend or a limit the person drew. It isn't a reading, and nor is a curve fitted through dots.
-  const { kept, dropped } = withoutHighlights(g.series),
+  const { kept, dropped, picked } = withoutHighlights(g.series),
     dotted = kept.some((s) => s.kind === "points"),
     fitted = (s: Graph["series"][number]) => s.kind === "straight line" || (dotted && s.kind === "curve"),
     fits = kept.filter((s) => !fitted(s) && (s.points ?? s.bars ?? s.bins ?? s.boxes)?.length);
@@ -133,7 +134,9 @@ export function figureTable(g: Figure, file: string, others: readonly RawTable[]
   if (!sets.length || g.series.some((s) => s.steps) || crowded(g)) return null;
   const many = sets.length > 1,
     first = sets[0]!,
-    named = sets.every((s) => s.bars || s.boxes);
+    named = sets.every((s) => s.bars || s.boxes),
+    /** What the graph itself calls each set. The table below needs a name for every one, and a redraw is never given one the student didn't write. */
+    own = many ? sets.map((s) => s.name ?? "") : [""];
   // Sets the graph doesn't name are numbered, so that two lines never run into one.
   const kind = sets.every((s) => s.kind === "line" || s.kind === "curve") ? "Line" : "Set",
     unnamed = many && sets.every((s) => !s.name);
@@ -185,7 +188,7 @@ export function figureTable(g: Figure, file: string, others: readonly RawTable[]
     ),
     confirm: true,
     rings,
-    ...shapeOf(g, sets, made, !!group, kept.filter(fitted)),
+    ...shapeOf(g, sets, made, own, kept.filter(fitted), picked),
   };
 }
 
@@ -194,8 +197,9 @@ const thinned = (p: [number, number][]): [number, number][] =>
   p.length <= 40 ? p : Array.from({ length: 40 }, (_, i) => p[Math.round((i * (p.length - 1)) / 39)]!);
 
 /** How the graph itself was drawn, so that a redraw can keep its shape: its kind, its scales, its order and its lines. Nothing where the page doesn't say enough. */
-function shapeOf(g: Figure, sets: Sets, made: Made, many: boolean, fits: Sets): { theirs?: Theirs } {
+function shapeOf(g: Figure, sets: Sets, made: Made, own: readonly string[], fits: Sets, picked: boolean): { theirs?: Theirs } {
   const lying = !!g.sideways,
+    many = sets.length > 1,
     axis = (a: Figure["x"]): TheirAxis | null => {
       if (!a?.scale) return null;
       if (a.scale === "category") {
@@ -224,9 +228,11 @@ function shapeOf(g: Figure, sets: Sets, made: Made, many: boolean, fits: Sets): 
       ...(left(/^lines from the axis up to the points/) ? ["lines from the axis up to its marks"] : []),
       ...(left(/^words beside the points/) ? ["names beside its dots"] : []),
       ...(g.offAxis ? ["readings that run off its edge"] : []),
+      ...(picked ? ["some of its marks picked out from the others"] : []),
+      ...(g.notes.some((n) => /^an arrow in the graph/.test(n)) ? ["an arrow that points at something"] : []),
     ];
   let row = 0;
-  const all = sets.map((s) => {
+  const all = sets.map((s, at) => {
     const n = (s.points ?? s.bars ?? s.bins ?? s.boxes)!.length,
       rows = Array.from({ length: n }, (_, i) => row + i),
       put = (i: number, part: Part, p: number[] | null | undefined) => p && places.push({ row: row + i, part, x: p[0]!, y: p[1]! }),
@@ -263,7 +269,7 @@ function shapeOf(g: Figure, sets: Sets, made: Made, many: boolean, fits: Sets): 
     const way = s.own?.way,
       by = way ? Math.max(1, Math.ceil(way.length / 150)) : 1,
       path = way?.filter((_, i) => i % by === 0 || i === way.length - 1);
-    return { name: plain(s.name ?? ""), drawn, rows, ...(path && path.length > n && !s.breaks?.length ? { path: path as [number, number][] } : {}) };
+    return { name: plain(own[at] ?? ""), drawn, rows, ...(s.dash && drawn.startsWith("line") ? { dash: s.dash } : {}), ...(path && path.length > n && !s.breaks?.length ? { path: path as [number, number][] } : {}) };
   });
   if (!places.length) return {};
   // The key names the bars as they stand beside each other, from the left or from the top.
@@ -281,17 +287,18 @@ function shapeOf(g: Figure, sets: Sets, made: Made, many: boolean, fits: Sets): 
     },
     inside = (v: number) => v > 0.002 && v < 0.998,
     guides = [
-      ...fits.map((s) => ({ name: s.name ?? "", pts: thinned(s.own?.at ?? []) })),
+      ...fits.map((s) => ({ name: s.name ?? "", pts: thinned(s.own?.at ?? []), dash: s.dash })),
       ...(g.rules ?? []).flatMap((r) => {
         const [k, v] = r.y !== undefined ? (["y", r.y] as const) : (["x", r.x] as const),
           a = k === "y" ? y : x;
         if (v === undefined || a.scale === "names") return [];
         const p = share(a, v);
-        // A line on nought is the axis itself.
-        if (!inside(p) || (!r.name && v === 0)) return [];
+        // Bars stand on nought, and ours have their own line there.
+        if (!inside(p) || (!r.name && v === 0 && sets.some((s) => s.bars || s.bins))) return [];
         return [
           {
             name: r.name ?? "",
+            dash: r.dash,
             pts: (k === "y"
               ? [
                   [0, 1 - p],
@@ -305,7 +312,14 @@ function shapeOf(g: Figure, sets: Sets, made: Made, many: boolean, fits: Sets): 
         ];
       }),
     ].filter((q) => q.pts.length > 1);
-  const five = ["b0", "b1", "b2", "b3", "b4"] as const;
+  const five = ["b0", "b1", "b2", "b3", "b4"] as const,
+    /** The words along an axis as they were written, with the unit its numbers carry where the words give none. */
+    words = (said: string | null | undefined, unit: string | undefined): string => {
+      const t = plain(squash(said ?? ""));
+      return !unit || headingUnit(t).unit ? t : t ? `${t} (${unit})` : unit;
+    },
+    [alongSaid, upSaid] = lying ? [words(g.yLabel, g.y?.unit), words(g.xLabel, g.x?.unit)] : [words(g.xLabel, g.x?.unit), words(g.yLabel, g.y?.unit)],
+    { printed, rest } = wordsAt(g, made, up, lying, places);
   return {
     theirs: {
       lying,
@@ -315,13 +329,49 @@ function shapeOf(g: Figure, sets: Sets, made: Made, many: boolean, fits: Sets): 
       cols: sets[0]!.boxes ? ["at", ...(many ? (["set"] as const) : []), ...five] : ["at", "v", ...err, ...(many ? (["set"] as const) : [])],
       sets: all,
       joins,
-      ...(guides.length ? { guides: guides.map(({ name, pts }) => ({ ...(name ? { name: plain(name) } : {}), pts })) } : {}),
+      titles: { along: alongSaid, up: upSaid },
+      ...(many && g.keyTitle ? { heading: plain(squash(g.keyTitle)) } : {}),
+      ...(guides.length
+        ? { guides: guides.map(({ name, pts, dash }) => ({ ...(name ? { name: plain(name) } : {}), pts, ...(dash ? { dash } : {}) })) }
+        : {}),
+      ...(printed.length ? { printed } : {}),
+      ...(rest.length ? { words: rest } : {}),
       ...(loose.length ? { loose } : {}),
       ...(missing.length ? { missing } : {}),
       ...(g.base !== undefined && Number.isFinite(g.base) && sets.some((s) => s.bars || s.bins) ? { base: g.base } : {}),
       places,
     },
   };
+}
+
+/** The words on the plot: a number right beside a reading of that size is the reading, as the student wrote it, and the rest are words of their own. */
+function wordsAt(
+  g: Figure,
+  made: Made,
+  up: TheirAxis,
+  lying: boolean,
+  places: Theirs["places"],
+): { printed: NonNullable<Theirs["printed"]>; rest: string[] } {
+  const printed: NonNullable<Theirs["printed"]> = [],
+    rest: string[] = [],
+    f = up.scale === "tens" ? Math.log10 : (v: number) => v,
+    [lo, hi] = up.ends.map(f) as [number, number],
+    fine = (lying ? g.fine?.x : g.fine?.y) ?? 0,
+    marks = places.filter((p) => p.part === "v"),
+    taken = new Set<number>();
+  for (const w of g.words ?? []) {
+    const text = plain(squash(w.text)),
+      v = up.scale === "dates" || made.errors ? NaN : valueOf(text),
+      by = marks
+        .filter((p) => !taken.has(p.row) && Math.abs(f(v) - (lo + (lying ? p.x : 1 - p.y) * (hi - lo))) <= Math.max(2 * fine, 0.6 * stepOf(text), 0.004 * Math.abs(hi - lo)))
+        .map((p) => ({ row: p.row, far: Math.hypot((p.x - w.at[0]) * (g.shape ?? 1), p.y - w.at[1]) }))
+        .sort((a, b) => a.far - b.far)[0];
+    if (!Number.isNaN(v) && by && by.far < 0.16) {
+      taken.add(by.row);
+      printed.push({ row: by.row, text });
+    } else if (text) rest.push(text);
+  }
+  return { printed, rest };
 }
 
 /** A sign the file paints as a shape we don't know shows as a question mark, never as an empty box. */
@@ -332,15 +382,20 @@ type Sets = Graph["series"];
  * A set of dots that all stand on readings of other sets says nothing the others don't: it is their markers, the same dots
  * painted twice, or a few of them picked out.
  */
-function withoutHighlights(all: Sets): { kept: Sets; dropped: number } {
+function withoutHighlights(all: Sets): { kept: Sets; dropped: number; /** A few of the dots had a second mark on them, which said something about them. */ picked: boolean } {
   const near = (a: number[], b: number[]) => Math.abs(a[0]! - b[0]!) < 0.0006 && Math.abs(a[1]! - b[1]!) < 0.0006;
-  let kept = all;
+  let kept = all,
+    picked = false;
   for (const s of all) {
     if (s.kind !== "points" || !s.at?.length || s.error?.some(Boolean) || s.errorY?.some(Boolean) || s.errorX?.some(Boolean)) continue;
     const others = kept.filter((o) => o !== s && o.at?.length && o.kind !== "straight line" && o.kind !== "curve");
     // dots with a name of their own say something, unless they stand on every reading there is
     if (s.name && s.at.length < 0.9 * others.reduce((n, o) => n + o.at!.length, 0)) continue;
-    if (others.length && s.at.every((p) => others.some((o) => o.at!.some((q) => near(p, q))))) kept = kept.filter((o) => o !== s);
+    if (others.length && s.at.every((p) => others.some((o) => o.at!.some((q) => near(p, q))))) {
+      kept = kept.filter((o) => o !== s);
+      // Dots on every reading are the markers of the lines below them.
+      if (others.some((o) => o.at!.some((q) => s.at!.some((p) => near(p, q))) && !o.at!.every((q) => s.at!.some((p) => near(p, q))))) picked = true;
+    }
   }
   // and the other way about: dots that carry error bars, with a plain line through exactly those dots
   for (const s of kept) {
@@ -355,7 +410,7 @@ function withoutHighlights(all: Sets): { kept: Sets; dropped: number } {
     );
     if (line) kept = kept.filter((o) => o !== line);
   }
-  return { kept, dropped: all.length - kept.length };
+  return { kept, dropped: all.length - kept.length, picked };
 }
 type Base = { rows: string[][]; marks: Ring[] };
 type Heads = { x: string; y: string; group: string };

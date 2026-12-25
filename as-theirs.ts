@@ -11,6 +11,7 @@ import { PLOT_LIMITS } from "./limits";
 import type { Theirs } from "./rings";
 import { fromNought, placesOf, readingsOf, type Reading } from "./theirs";
 import { number } from "./draw/text";
+import { valueOf } from "./seen";
 
 /**
  * The student's own graph redrawn in its own shape, straight from what the reader handed over. No model chooses the kind, the scales, the rows or their order.
@@ -45,6 +46,20 @@ function rounded(all: readonly Reading[], fine: number | undefined): { v: number
   }
   return null;
 }
+/**
+ * How many decimals the student's own numbers had, where what we read says it surely: 46, 31 and 27 read off a graph as 45.9, 31.0 and 26.9 were whole numbers,
+ * for hardly any others would all lie so near to one. Null where they could as well be anything.
+ */
+function plainest(v: readonly number[], fine: number | undefined): number | null {
+  const off = fine && 1.6 * fine;
+  if (!off) return null;
+  for (let dp = 0; dp < 5; dp++) {
+    const step = 10 ** -dp,
+      luck = Math.min(1, (2 * off) / step) ** v.length;
+    if (luck < 0.01 && v.every((q) => Math.abs(q - Number(q.toFixed(dp))) <= off * 1.000001)) return dp;
+  }
+  return null;
+}
 /** "Kiln" of Kiln A, Kiln B and Kiln C. */
 const kindOf = (names: readonly string[]): string => {
   const all = names.map((n) => /^([A-Z]?[a-z]{2,})\s+(?:[A-Z]|\d+|[ivx]+)$/.exec(n)?.[1]);
@@ -55,9 +70,18 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
   const T = table.theirs,
     read = readingsOf(table),
     near = T?.along.scale === "numbers" && read ? rounded(read, table.rings?.fine.x) : null,
-    all = near ? read!.map((r, i) => ({ ...r, at: near.v[i]! })) : read;
+    all = read?.map((r, i) => (near ? { ...r, at: near.v[i]! } : { ...r }));
   if (!T || !all?.length) return { cant: "The graph doesn't say enough about how it was drawn, so it stays as your own picture." };
-  const kinds = new Set(T.sets.map((s) => s.drawn)),
+  /* A number written at a reading is the reading. One worked out from the drawing goes back to the whole number it was. */
+  const wrote = new Map((T.printed ?? []).map((p) => [p.row, valueOf(p.text)])),
+    figures = T.up.scale === "numbers" ? plainest(all.filter((r) => !r.five && !wrote.has(r.row)).map((r) => r.v), table.rings?.fine.y) : null;
+  for (const r of all) {
+    const own = wrote.get(r.row);
+    if (own !== undefined) r.v = own;
+    else if (figures !== null && !r.five) r.v = Number(r.v.toFixed(figures));
+  }
+  const names = T.sets.map((s) => s.name),
+    kinds = new Set(T.sets.map((s) => s.drawn)),
     has = (...k: Theirs["sets"][number]["drawn"][]) => k.some((q) => kinds.has(q)),
     long = has("bars", "pieces", "bins");
   if (all.some((r) => !Number.isFinite(r.v) || !Number.isFinite(r.at) || r.at < (T.along.scale === "names" ? 0 : -Infinity)))
@@ -70,6 +94,7 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
   if (T.missing?.length) return { cant: `It has ${T.missing[0]}, which we can't draw again, so it stays as your own picture.` };
   if (T.sets.length > 1 && T.sets.some((s) => !s.name))
     return { cant: "Some of its sets have no name we can read, so it stays as your own picture." };
+  if (new Set(names).size < names.length) return { cant: "Two of its sets have the same name, so it stays as your own picture." };
   const lines = T.sets.filter((s) => s.drawn.startsWith("line")).length;
   if (lines > LINES) return { cant: `It has ${lines} lines, too many to name each one, so it stays as your own picture.` };
   if (long && T.sets.length > WOVEN)
@@ -107,8 +132,14 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
     },
     arms = (["w0", "w1"] as const).map((part) => all.map((r) => (at(r.row, part) ? onUp(at(r.row, part)!) : null))),
     loose = (T.loose ?? []).flatMap((d) => [all.findIndex((r) => r.row === d.row), onUp(d)]);
+  if (T.words?.length) {
+    const some = T.words.slice(0, 3).map((w) => `"${w}"`),
+      more = T.words.length - some.length;
+    told.push(
+      `Your graph also says ${more ? `${some.join(", ")} and ${more} more` : some.length > 1 ? `${some.slice(0, -1).join(", ")} and ${some.at(-1)}` : some[0]}. Ours leaves ${T.words.length > 1 ? "them" : "it"} out.`,
+    );
+  }
   const { cols, spotted } = columns(T, all, arms),
-    names = T.sets.map((s) => s.name),
     head = (c: Theirs["cols"][number]) => table.head[T.cols.indexOf(c)] ?? "",
     upName = T.sets[0]!.drawn === "boxes" ? shared(["b0", "b2", "b4"].map((c) => head(c as "b0"))) : head("v"),
     // Words the reader puts where the graph has none.
@@ -162,13 +193,19 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
       up: [lo, hi],
       ...(steps ? { spots: T.along.names!.map((q) => q.at) } : {}),
       inOrder: true,
-      dp: Math.min(figuresOf(n, text, unit), carried),
+      // Fine enough that a rounded number still stands where its mark does.
+      dp: Math.min(Math.max(figuresOf(n, text, unit), T.up.scale === "numbers" ? Math.min(n.dp, Math.ceil(-Math.log10(0.03 * Math.abs(hi - lo)) - 1e-9)) : 0), carried),
       ...(years ? { years: true } : {}),
       ...(unit ? { unit } : {}),
       ...(n.at!.said ? { stepsSaid: n.at!.said } : {}),
       ...(darkAt.length ? { darkAt: darkAt.map((k) => steps![k]!) } : {}),
       ...(spotted ? { spotted: true } : {}),
       ...(loose.length ? { loose } : {}),
+      ...(T.sets.some((s) => s.dash) ? { dashes: T.sets.map((s) => s.dash ?? "") } : {}),
+      ...(T.guides?.some((q) => q.dash) ? { guideDashes: T.guides.map((q) => q.dash ?? "") } : {}),
+      ...(T.heading ? { heading: T.heading } : {}),
+      // Their own words along the scales, and none where they wrote none.
+      ...(T.titles ? { titles: [T.titles.along, T.titles.up] } : {}),
     };
   (T.guides ?? []).forEach((q, i) => {
     if (q.name) set[`guideName${i}`] = q.name;

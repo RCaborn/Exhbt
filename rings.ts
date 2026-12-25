@@ -52,14 +52,22 @@ export type Theirs = {
     name: string;
     drawn: Drawn;
     rows: number[];
+    /** Its line is broken into dashes or dots, by the name of its pattern. A solid line has none. */ dash?: string;
     /** The way its line really runs, where it bends between its readings: places from the left and the top. */ path?: [number, number][];
   }[];
   /** Rows with a line from one to the other. */
   joins: [number, number][];
   /** Lines over the marks that hold no readings: one fitted through dots, or a limit right across. Each with its corners. */
-  guides?: { name?: string; pts: [number, number][] }[];
+  guides?: { name?: string; pts: [number, number][]; dash?: string }[];
+  /** The words along each axis as the student wrote them, "" where they wrote none, and what heads their key. */
+  titles?: { along: string; up: string };
+  heading?: string;
   /** The loose dots beyond the lines of their boxes, each with its box. */
   loose?: { row: number; x: number; y: number }[];
+  /** The number their graph has written at a reading, by its row, as it was written. */
+  printed?: { row: number; text: string }[];
+  /** Other words written on their plot, which ours leaves out and the page says so. */
+  words?: string[];
   /** What is on their graph that we couldn't place, "a fitted line", so that no redraw could keep its shape. */
   missing?: string[];
   /** Where their bars start, on the axis of their numbers. */
