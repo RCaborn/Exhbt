@@ -41,6 +41,8 @@ export class Graph {
   readonly r: Recipe;
   /** Fewer words: what can wait for a press is left to it. Set where a page would pass its forty words. */
   brief = false;
+  /** The page is still over its words: a number that found no place on the picture waits behind the press. */
+  thrift = false;
   /** How many words too many the page has, for a long list to give up. */
   over = 0;
   /** The title's own share or change stands beside the numbers it comes from. Not where the page has no words left for it. */

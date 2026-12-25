@@ -22,6 +22,7 @@ import { conditions, match } from "./slice";
 import { mean, median } from "./scale";
 import { whole, wholeCount, wholeSaid, wholeTable } from "./whole";
 import { formOf } from "../forms";
+import { lean } from "./lean";
 
 export { LAYERS, type Layer, type Hits, type Readout, type Zoom } from "./scene";
 export { readLook, type Look } from "./look";
@@ -52,6 +53,8 @@ export type Options = {
   sums?: boolean;
   /** Leaves the note to the press, on a page with too many words in view to say as well where a scale with no numbers starts. */
   noteless?: boolean;
+  /** How far a page still over its words is cut: 1 what was left out is counted and not named and a number with no place on the picture waits, 2 the line over the graph is only its count, 3 the scale's title loses what the page has already. */
+  thrift?: number;
   /** The page will run `feel` on this figure. Until then its drawing keeps its own size, so the page hardly moves when it is redrawn to fit. */
   live?: boolean;
 };
@@ -87,14 +90,14 @@ function stretch(rows: readonly number[], dark: (i: number) => boolean, n: numbe
 const only = (d: PlotData, rows: readonly number[]): PlotData => { const at = [...rows].sort((a, b) => a - b); return { rows: at.length, cols: d.cols.map((c) => ({ ...c, ...(c.v ? { v: at.map((i) => c.v![i]!) } : {}), ...(c.text ? { text: at.map((i) => c.text![i]!) } : {}), ...(c.say ? { say: at.map((i) => c.say![i]!) } : {}) })) }; };
 /** Works out where everything goes. Pure: same graph, width and look in, same drawing out, on a server or in a page. */
 export function layout(g0: Checked, width: number, o: Options = {}): Laid {
-  const { note: _note, noteOn: _on, ...unnoted } = g0.recipe, g: Checked = o.noteless && g0.recipe.note ? { ...g0, recipe: unnoted } : g0;
+  const { note: _note, noteOn: _on, ...unnoted } = g0.recipe, g1: Checked = o.noteless && g0.recipe.note ? { ...g0, recipe: unnoted } : g0, g = (o.thrift ?? 0) > 2 ? { ...g1, recipe: lean(g1.recipe) } : g1;
   const phone = width < 480, own = formOf(g.recipe.form), cut = own || COUNTS.includes(g.recipe.form) ? g : thin(g, o.words === false ? PLOT_LIMITS.sketchMarks : phone ? PLOT_LIMITS.rowsPhone : PLOT_LIMITS.rows);
   const r = cut.recipe, look = o.look ?? readLook(), m = o.measure ?? guess(look.wide), data = rowsOf(cut);
   let keys = false;
   /** What a tile with words is drawn from and the height its drawing is told of, both less than all of it where all of it would run past its foot. */
   let some = data, told = o.height;
   const at = (head: number, last: boolean, wide = width, tall = told) => {
-    const blank = () => new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), s = blank(), G = new Graph(r, some, rowsOf(g)); G.brief = !!o.brief; G.over = o.over ?? 0; G.sums = o.sums !== false && o.words !== false; s.hopes = G.hopes; s.keys = keys; s.mute = !G.loud();
+    const blank = () => new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), s = blank(), G = new Graph(r, some, rowsOf(g)); G.brief = !!o.brief; G.thrift = !!o.thrift; G.over = o.over ?? 0; G.sums = o.sums !== false && o.words !== false; s.hopes = G.hopes; s.keys = keys; s.mute = !G.loud();
     if (own) {
       // A person can empty every cell of a column. Nothing stands then, and what was begun is dropped.
       const bare = data.cols.some((c) => c.v?.every((v) => v === null)); if (data.rows) try { if (tall) { own.tile(s, G); s.h = tall; } else own.draw(s, G); if (s.hits.x.length) return s; } catch (e) { if (!bare) throw e; }
@@ -151,6 +154,8 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   said.push(...s.below.filter((t) => /[a-z]{3}/i.test(t)).map((t) => t.charAt(0).toUpperCase() + t.slice(1)));
   // That a gap could be chance is in view at every size. Where the drawing had no place for the words they stand under it, and no other line there goes in before them.
   const chance = own ? undefined : new Graph(r, data).note()?.chance, onIt = !!chance && s.says(chance); if (chance && !onIt) { if (!said.some((t) => t.includes(chance))) said.push(chance); s.keep.push(...said.filter((t) => t.includes(chance))); }
+  // On a page with too many words the list of what is missing waits behind the press.
+  if (o.thrift) said.forEach((t, i) => { const gap = /^No (figure|reading)s? for .+ at .+/.exec(t); if (gap) { more.push(t); said[i] = `Some ${gap[1]}s are missing`; } });
   // Nobody hears the words on a picture, only its label. So where the doubt is written on it, the label says it too. As a line under the graph it is heard there.
   return { svg: s.svg(o.upTo ?? "finding", `${speak(cut, s.marked())}${onIt ? ` ${chance}.` : ""}`), width, height: s.h, hits: s.hits, zoom: s.zoom, said, more: [...more, ...s.asides], scene: s };
 }

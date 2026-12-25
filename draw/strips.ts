@@ -184,7 +184,7 @@ export function strips(s: Scene, g: Graph) {
   if (s.words) sets.forEach((q, k) => {
     if (heads[k]!.length) s.write("groups", heads[k]!.map((text) => ({ text, weight: "b" as const })), inset, side ? tops[k]! : tops[k]! - heads[k]!.length * line - 1, "start", { halo: true });
     if (!q.name) return; const w = bolder(q);
-    const lines: Line[] = nameOf[k]!.map((text) => ({ text, weight: w }));
+    const lines: Line[] = nameOf[k]!.map((text) => ({ text, weight: w, row: sets.length <= 6 }));
     if (side) { const h = s.size(lines).h, ty = up ? base[k]! + rad - h + 5 : base[k]! - h / 2, b = s.write("groups", lines, 0, ty); if (q.count) s.write("groups", [{ text: q.count, size: z, tone: "muted" }], (lines.length > 1 ? s.m(lines[lines.length - 1]!.text, s.tag, w) : b.x + b.w) + 7, ty + 1 + (h * (lines.length - 1)) / lines.length); }
     else { const b = s.write("groups", lines, inset, tops[k]!, "start", { halo: true }); if (q.count) s.write("groups", [{ text: q.count, size: z, tone: "muted" }], b.x + b.w + 7, tops[k]! + 1); }
   });
