@@ -212,6 +212,9 @@ export function keepsShape(theirs: RawTable, ours: Pick<Laid, "scene" | "hits" |
   if (nameless.length) out.push(`${list(nameless)} ${nameless.length > 1 ? "have" : "has"} no name in view.`);
 
   out.push(...order(T, shown), ...naming(T, shown));
+  // Numbers in the right places could still be dots where the student drew bars. Only a drawing that writes down what it is made of can pass.
+  if (!ours.scene.shown && !out.length)
+    out.push("The drawing doesn't say what it is made of, so we can't tell that it keeps the student's own marks.");
   return out;
 }
 

@@ -144,8 +144,26 @@ is(
   two.cant,
 );
 
+/* Bars of theirs, and a picture of ours that says the same numbers with dots. */
+const all = await everyGraph(),
+  barsOf = all.find((o) => o.id === "p13-bars-err#0")!.table,
+  each = barsOf.rows.map((r) => [r[0]!, r[1]!]),
+  dots = ask(await withFile("groups.csv", [["Group", "Height (cm)"], ...each], "We measured each group."), {
+    kind: "dots",
+    title: "The groups differ",
+    measure: "Height (cm)",
+    oneIs: "group",
+    file: { table: "T1", y: "Height (cm)", x: "", by: "Group" },
+  });
+is("dots of the same numbers are drawn", !!dots.g, dots.cant);
+is("their bars are found by the numbers", !!dots.g && sameAsTheirs(dots.g, [barsOf]) === barsOf);
+if (dots.g) {
+  const v = firstView([dots.g], [barsOf]).views;
+  is("but bars don't become dots", v.length === 2 && v[0]!.g.recipe.set!.theirs === true && v[1]!.view === "how", v.length);
+}
+
 /* Small numbers on a scale of tens. */
-const tens = (await everyGraph()).find((o) => o.id === "p26-log#0")!.table,
+const tens = all.find((o) => o.id === "p26-log#0")!.table,
   little = {
     ...tens,
     rows: tens.rows.map((r) => [r[0]!, String(Number(r[1]) * 1e-6), ...r.slice(2)]),
