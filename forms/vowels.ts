@@ -245,7 +245,9 @@ function build(f: Found, told: Told, t: Table, m: Material) {
       },
       notes: [
         ...(called ? [`${called.map((c, k) => `${c} is ${low(headOf(f.sets))} ${setsIn(f.sets, t)[k]}`).join(", ")} in the file.`] : []),
-        ...(u ? [] : ["The resonances were put on each speaker's own scale, so they have no unit and a distance is in steps of it."]),
+        ...(u || !/\b(?:lobanov|normali[sz]\w*|own scale|z-?scores?)\b/i.test(text)
+          ? []
+          : ["The resonances were put on each speaker's own scale, so they have no unit and a distance is in steps of it."]),
         "Both charts have the same scales, so a distance in one can be set against the other.",
         "The distance is between the average places of the two vowels, along both resonances at once.",
         ...(lost

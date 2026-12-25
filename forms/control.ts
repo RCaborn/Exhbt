@@ -642,7 +642,7 @@ export const control: Form = {
       return xbar
         ? `Each large dot averages ${size} small ones. Dashed lines mark the usual range.`
         : `One dot a ${w}, in order. Dashed lines mark its usual range.`;
-    return `${number(P.length)} ${WHOLE(g)} in order, ${xbar ? `each large dot the average of ${size}${set(g, "item", "") ? ` ${set(g, "item", "")}` : ""}` : "one dot each"}. ${share(g) || rate(g) ? "Between the dashed lines is chance" : "Between the dashed lines is the usual variation"}.`;
+    return `${number(P.length)} ${WHOLE(g)} in order, ${xbar ? `each large dot the average of ${size}${set(g, "item", "") ? ` ${set(g, "item", "")}` : ""}` : "one dot each"}. Between the dashed lines is the usual variation.`;
   },
   speak(g) {
     const d = read(g),

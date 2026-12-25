@@ -521,9 +521,10 @@ const DOUBT = "7 runners, with music and without; the gap could be chance";
         }).every,
       );
     };
+  // The write-up has no word on chance, so since round fifteen the title has none either.
   is(
-    "dates put right keep the doubt",
-    t("Most notes came after the 7 June closure, maybe by chance") === "Most notes date from 7 Jun 1931 on, maybe by chance",
+    "dates put right lose a doubt that the write-up hasn't got",
+    t("Most notes came after the 7 June closure, maybe by chance") === "Most notes date from 7 Jun 1931 on",
     t("Most notes came after the 7 June closure, maybe by chance"),
   );
   is(
