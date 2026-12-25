@@ -568,7 +568,7 @@ export const spots: Form = {
   },
   count(g, short) {
     const q = tally(g),
-      end = /^went in$/.test(did(g)) ? "The dark ones went in." : `The dark ones ${did(g)}.`;
+      end = /^went in$/.test(did(g)) ? "The bold ones went in." : `The bold ones ${did(g)}.`;
     return short
       ? `${q.n} ${many(g)}, a dot where each was. ${end}`
       : `${q.n} ${many(g)}, one dot each, where ${pitch(g) ? "it was taken" : "it stood"}. ${end}`;

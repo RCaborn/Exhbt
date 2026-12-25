@@ -425,7 +425,7 @@ function draw(s: Scene, g: Graph): void {
   s.h = footAxis(s, x, xTicks(g, E.X, s.phone ? 5 : 9), foot, left, right, g.brief ? "" : g.name("x"));
   under(
     s,
-    `The dashed lines: ${F > 0 ? `${fold(g) ? `${number(2 ** F, 2 ** F % 1 ? 1 : 0)} times as much or as little` : `${number(F, g.col("x")?.dp ?? 1)} either way`}, and ` : ""}a chance of 1 in ${number(Math.round(1 / set(g, "sure", 0.05)))}. The dark ones are past ${F > 0 ? "both" : "it"}.`,
+    `The dashed lines: ${F > 0 ? `${fold(g) ? `${number(2 ** F, 2 ** F % 1 ? 1 : 0)} times as much or as little` : `${number(F, g.col("x")?.dp ?? 1)} either way`}, and ` : ""}a chance of 1 in ${number(Math.round(1 / set(g, "sure", 0.05)))}. The bold ones are past ${F > 0 ? "both" : "it"}.`,
     true,
   );
   const marks = [...strong, ...quiet.slice(0, 1500)],
@@ -551,7 +551,7 @@ export const volcano: Form = {
       lim = set(g, "far", 1) > 0 ? "both dashed limits" : "the dashed limit";
     return short
       ? `One dot a ${one(g)}. ${H ? number(H) : "None"} of ${number(n)} passed ${lim}.`
-      : `One dot a ${one(g)}. ${H ? `The dark ones, ${number(H)} of ${number(n)}, passed` : `None of the ${number(n)} passed`} ${lim}.`;
+      : `One dot a ${one(g)}. ${H ? `The bold ones, ${number(H)} of ${number(n)}, passed` : `None of the ${number(n)} passed`} ${lim}.`;
   },
   speak(g) {
     const R = rowsOf(g),

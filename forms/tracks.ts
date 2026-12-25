@@ -363,7 +363,7 @@ export const tracks: Form = {
     const past = marksIn(g, S, aboutOf(g, S, titleOf(g)), titleOf(g)).marks.some((m) => m.s.levels.length && pastOf(m.s, m.s.levels[0]!).length);
     return short
       ? `${steps(g)}, a mark each.${too}`
-      : `${steps(g)}, one mark each in every strip.${past ? " The dark ones are past the limit.".replace("limit", low(levelName(S))) : ""}${too}`;
+      : `${steps(g)}, one mark each in every strip.${past ? " The bold ones are past the limit.".replace("limit", low(levelName(S))) : ""}${too}`;
   },
   speak(g) {
     const k = as(g);

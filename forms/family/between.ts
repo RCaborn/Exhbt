@@ -457,7 +457,7 @@ export const between: Kin = {
       const q = readOf(g)!,
         some = Math.max(-q.low.d, q.high.d) * 0.05,
         both = -q.low.d > some && q.high.d > some;
-      return `${short ? "" : `${R[0]!.pts.length + R[1]!.pts.length} readings along two lines. `}Each stroke is the gap between the two${both ? `, dark where ${R[1]!.name} is ${up ? "higher" : "lower"}` : ""}.`;
+      return `${short ? "" : `${R[0]!.pts.length + R[1]!.pts.length} readings along two lines. `}Each stroke is the gap between the two${both ? `, bold where ${R[1]!.name} is ${up ? "higher" : "lower"}` : ""}.`;
     }
     return short
       ? `Dark where it ${up ? "rose" : "dropped"}, pale where it ${up ? "dropped" : "rose"}.`

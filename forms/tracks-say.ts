@@ -62,6 +62,7 @@ export function atOf(g: Graph, i: number, bare = false): string {
   const c = g.col("x"),
     w = whereOf(g, i, bare),
     how = c?.type === "date" ? show(g) : "";
+  if (/^\d{1,2}:\d\d\b/.test(w)) return `at ${w}`;
   const n = counted(g);
   if (n || (c?.type === "number" && !c.unit && /^years?\b/i.test(g.name("x"))))
     return `${/^(?:day|night|visit)/.test(n) ? "on" : n === "hour" || n === "minute" ? "at" : "in"} ${w}`;
@@ -196,7 +197,7 @@ export function aboutOf(g: Graph, S: readonly Strip[], title: string): About {
 /** The strip and row a title speaks of, and why it is marked. */
 export type Mark = { s: Strip; i: number; why: "max" | "min" | "over" };
 export type Lag = { a: Mark; b: Mark; by: number; unit: string };
-const WHEN = /\b(?:first|by|day|at \d|within|after|hour|night|morning|evening|week|month|when)\b/i,
+const WHEN = /\b(?:first|by|day|at \d+|within|after|hour|night|morning|evening|week|month|when)\b/i,
   PASSED = /\b(?:reach\w*|cross\w*|pass\w*|past|over|above|exceed\w*|broke|breach\w*|beyond|hit|fail\w*|below|under)\b/i,
   LOWEST = /\b(?:lowest|least|minimum|dropp?ed to|fell to|dip\w*|trough)\b/i,
   LATER = /\b(?:after|later than|behind|lagg\w*|before|ahead of|followed)\b/i;

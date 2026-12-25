@@ -157,6 +157,61 @@ function shownOf(C: Combo[], D: string[], most = MOST): [Combo[], Combo[]] {
   const keep = new Set([...C].sort((a, b) => Number(D.includes(b.key)) - Number(D.includes(a.key)) || b.rows.length - a.rows.length).slice(0, most));
   return [C.filter((c) => keep.has(c)), C.filter((c) => !keep.has(c))];
 }
+/** On a tile there are no names, so the circles stand small on the left and the dots are as large as let the longest row reach the right and the last one the foot. */
+function onTile(s: Scene, g: Graph): void {
+  const all = combosOf(g),
+    D = darkOf(g, all),
+    [C] = shownOf(all, D),
+    N = names(g).length,
+    H = s.tall ?? s.w * 0.75;
+  s.h = Math.ceil(H);
+  if (!C.length) return;
+  const step = Math.min(15, H / C.length / 1.6),
+    x0 = 6 + N * step + 6,
+    gap = Math.min(12, (H * 0.32) / C.length),
+    most = Math.max(...C.map((c) => c.rows.length)),
+    by = Math.max(1, Math.ceil(C.reduce((a, c) => a + c.rows.length, 0) / 1400)),
+    tall = (H - 6 - gap * (C.length - 1)) / C.length;
+  let deep = 1,
+    pitch = 0;
+  for (let d = 1; d < 30; d++) {
+    const p = Math.min(9, tall / d, (s.w - 4 - x0) / Math.ceil(most / by / d));
+    if (p > pitch) [deep, pitch] = [d, p];
+  }
+  const field = deep * pitch,
+    apart = (H - 6 - field * C.length) / Math.max(1, C.length - 1),
+    marks: Mark[] = [];
+  C.forEach((c, k) => {
+    const sh: Exclude<Shade, "ink"> = D.includes(c.key) ? "strong" : "soft",
+      layer = sh === "strong" ? ("finding" as const) : ("marks" as const),
+      y = 3 + k * (field + (C.length > 1 ? apart : 0)),
+      cy = y + field / 2,
+      x = (j: number) => 6 + (j + 0.5) * step,
+      rad = Math.max(1, Math.min(3, pitch * 0.36));
+    if (c.on.length > 1) fine(s, layer, sh, `M${r1(x(c.on[0]!))} ${r1(cy)}H${r1(x(c.on.at(-1)!))}`, 1.4);
+    s.marks(
+      layer,
+      sh,
+      c.on.map((j) => [x(j), cy] as [number, number]),
+      Math.min(4.2, step * 0.3),
+      { halo: true },
+    );
+    const at = Array.from(
+      { length: Math.ceil(c.rows.length / by) },
+      (_, i) => [x0 + (Math.floor(i / deep) + 0.5) * pitch, y + ((i % deep) + 0.5) * pitch] as [number, number],
+    );
+    s.marks(layer, sh, at, rad, {});
+    at.forEach(([px, py], i) => marks.push({ x: px, y: py, k: c.rows[i * by]!, shade: sh }));
+  });
+  answers(
+    s,
+    sets,
+    g,
+    marks,
+    marks.filter((m) => m.shade === "strong").map((m) => m.k),
+  );
+}
+
 function draw(s: Scene, g: Graph): void {
   const N = names(g),
     heads = N.map((n) => fitRows(s, n, 104, "b", 2)),
@@ -190,11 +245,15 @@ function draw(s: Scene, g: Graph): void {
     x0 = small ? 4 : across + 12,
     numW = Math.max(...C.map((c) => s.size(tag(c)).w)) + (small ? 0 : 52),
     room = small ? s.w - EDGE - x0 - 4 : s.w - EDGE - x0 - numW - 10;
+  // The row the title is about has its share beside its number too, and where it is the longest that has to fit.
+  const led = C.find((c) => c.key === lead),
+    first = led?.rows.length ?? 1,
+    own = led && !small ? s.w - EDGE - x0 - 9 - s.size(tag(led)).w - 6 - s.m(`${share(led)} of them`, s.tag, "r") - 2 : room;
   // As few deep as leaves each dot a dot: every row the same.
   let deep = 1,
     pitch = 0;
   for (deep = small ? 3 : 2; deep < 40; deep++) {
-    pitch = Math.min(small ? 6 : 7, room / Math.ceil(top1 / by / deep));
+    pitch = Math.min(small ? 6 : 7, room / Math.ceil(top1 / by / deep), own / Math.ceil(first / by / deep));
     if (pitch >= (small ? 3.6 : 4.2)) break;
   }
   const rad = Math.max(1.1, Math.min(2.6, pitch * 0.36)),
@@ -370,38 +429,7 @@ export const sets: Form = {
     return out;
   },
   draw,
-  tile(s, g) {
-    const all = combosOf(g),
-      D = darkOf(g, all),
-      [C] = shownOf(all, D),
-      H = s.tall ?? s.w * 0.75,
-      T = total(C),
-      by = Math.max(1, Math.ceil(T / 300)),
-      marks: Mark[] = [];
-    s.h = H;
-    if (!C.length) return;
-    const h = (H - 16) / C.length,
-      deep = Math.max(1, Math.floor(h / 6)),
-      wide = Math.ceil(Math.max(...C.map((c) => c.rows.length)) / by / deep),
-      pitch = Math.min(6, (s.w - 16) / wide);
-    C.forEach((c, j) => {
-      const sh = D.includes(c.key) ? ("strong" as const) : ("soft" as const),
-        n = Math.max(1, Math.round(c.rows.length / by)),
-        at = Array.from(
-          { length: n },
-          (_, i) => [8 + (Math.floor(i / deep) + 0.5) * pitch, 8 + h * j + ((i % deep) + 0.5) * Math.min(pitch, h / deep)] as [number, number],
-        );
-      s.marks(sh === "strong" ? "finding" : "marks", sh, at, Math.max(1.2, pitch * 0.36), {});
-      at.forEach(([x, y], i) => marks.push({ x, y, k: c.rows[Math.min(c.rows.length - 1, i * by)]!, shade: sh }));
-    });
-    answers(
-      s,
-      sets,
-      g,
-      marks,
-      marks.filter((m) => m.shade === "strong").map((m) => m.k),
-    );
-  },
+  tile: onTile,
   key(g) {
     const C = combosOf(g),
       D = darkOf(g, C),

@@ -351,6 +351,7 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
   if (words)
     for (const v of ticks(lo, hi, s.phone ? 6 : 10).filter((q) => q.v >= lo && q.v <= hi))
       s.line("ground", `M${r1(at(v.v))} 0V${r1(foot)}`, "gx-grid");
+  let empty: { x: number; y: number; r: number } | null = null;
   S.forEach((q, j) => {
     const mid = mids[j]!,
       per = half / top.get(q.unit ?? "")!,
@@ -409,7 +410,10 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
       s.add("marks", `<circle class="gx-m gx-ring" cx="${r1(at(X[i]!))}" cy="${r1(mid)}" r="3"/>`);
       s.room.dot(at(X[i]!), mid);
     }
+    if (gaps.length) empty ??= { x: at(X[gaps[0]!]!), y: mid, r: 4 };
   });
+  // An empty box in the file is no nought: the first ring says so, once every shape has its place.
+  if (empty && words) near(s, "marks", "no reading", empty, { x: at(lo), y: 0, w: at(hi) - at(lo), h: foot }, { far: 24, prefer: [0, 1] });
   if (!words) {
     s.h = Math.ceil(tall ? tall : foot);
     answers(s, f, g, hits, first);
