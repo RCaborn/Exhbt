@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe both keptfault"
+run-name: "probe both exl1"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 1)"
+    name: "probe (${{ matrix.shard }} of 3)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1]
+        shard: [1,2,3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,5 +31,5 @@ jobs:
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
-          
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test -c playwright.prod.config.ts --project=live --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          export E2E_BUILT=1
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/front-example.spec.ts e2e/front-example-project.spec.ts e2e/front-example-rules.spec.ts e2e/front-rules.spec.ts e2e/front-pass.spec.ts e2e/front-bar.spec.ts e2e/front-reading.spec.ts e2e/responsive.spec.ts e2e/a11y.spec.ts e2e/steady.spec.ts e2e/seo.spec.ts e2e/example-notes.spec.ts e2e/example-snippets.spec.ts e2e/layout-parity.spec.ts e2e/phase1.spec.ts e2e/public-footers.spec.ts --shard=${{ matrix.shard }}/3 --retries=0 --reporter=list --global-timeout=4800000

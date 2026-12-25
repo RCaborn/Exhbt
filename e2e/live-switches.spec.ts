@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
+import { demoExhbts } from "../lib/exhbt";
 import { NEW_PAGES } from "../lib/home-switch";
 import { legalUpdatedLabel } from "../lib/legal";
 import { liveParts } from "./live-vars";
@@ -78,8 +79,17 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
       answers[path] = `${res.status()} ${res.headers()["x-nextjs-cache"]}`;
     }
     expect(answers).toEqual(Object.fromEntries(kept.map((path) => [path, "200 REVALIDATED"])));
-    await page.goto("/demo/small-planets");
-    await expect(page.locator("[data-demo-note]").getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", /\/build$/);
+    // The example's kept pages are the ones from before the new Home. While it is on, the address answers with the new one, drawn for each request.
+    for (const { slug } of demoExhbts) {
+      const res = await page.goto(`/demo/${slug}?look=night2`);
+      expect([res!.status(), res!.headers()["x-nextjs-cache"]], slug).toEqual([200, undefined]);
+      await expect(page.locator(".front-example-page"), slug).toHaveAttribute("data-theme", "night2");
+      // Told as its story, with today's bars: new graphs are off.
+      await expect(page.locator("article [data-story]"), slug).toHaveCount(1);
+      await expect(page.locator("article [data-part=story] [data-chart]"), slug).toHaveCount(1);
+      await expect(page.locator("[class*='gx-']"), slug).toHaveCount(0);
+      await expect(page.locator(".front-example-bar").getByRole("link", { name: "Get your own" }), slug).toHaveAttribute("href", /\/build$/);
+    }
   });
 
   test("a name typed on Home opens the start with it", async ({ page }) => {

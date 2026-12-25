@@ -15,7 +15,7 @@ import { getStore, isSupabaseConfigured, memorySnapshot, setPlanForDevelopment, 
  * compared (e2e/layout-parity.spec.ts); the editor tests seed docs with it too. It changes no
  * product code and must run unchanged on main's live commit: the live pages' "before" is drawn there.
  *
- * POST { username, slug, doc, working?, publishedAt?, plan?, extraFiles?, aiVersion?, rowFiles? } stores a published exhbt
+ * POST { username, slug, doc, working?, publishedAt?, plan?, extraFiles?, aiVersion?, rowFiles?, look? } stores a published exhbt
  * for the development user of that username (the dev sign-in user for `<username>@example.com`),
  * raw, not read into the current shape: `doc` is its published copy and `working` its working copy
  * (`doc` when absent). Any exhbt of theirs with that slug is replaced, and the new one goes first on
@@ -37,6 +37,8 @@ import { getStore, isSupabaseConfigured, memorySnapshot, setPlanForDevelopment, 
  *
  * `rowFiles: true` stores each graph's rows the way the site does when there are too many to keep in the project
  * (saveGraph, lib/graph-store.ts): in a file of the project's, which the recipe then points at.
+ *
+ * `look` is the id of the look the person's page wears (e2e/front-example-project.spec.ts). Without one it is the default.
  *
  * GET ?id=<id> answers that exhbt's stored copies, untouched, and its AI version as loadAiVersion
  * reads it: { working, published, aiVersion }.
@@ -81,7 +83,7 @@ export async function POST(req: NextRequest) {
     name: "Amara Okafor",
     headline: "Data analyst, health and public services",
     bio: "Final-year Data Science student. I like problems where a small change saves real time or money.",
-    themeId: null,
+    themeId: typeof body.look === "string" ? body.look : null,
     photoFileId: null,
     hideFromSearch: false,
   });
