@@ -178,6 +178,10 @@ function small(w: Told): Says {
       guides: [dashed(w)],
       finding: [
         one && f?.kind === "max" && f.where?.includes(one.name) ? `Bold: ${one.name}, which reached ${w.G.value(f.id)!.text}.` : false,
+        one &&
+          large.length === 2 &&
+          !large.some((q) => q.toLowerCase().includes(one.name.toLowerCase()) && ends.some((t) => q.startsWith(t))) &&
+          `Bold: ${one.name}. The large numbers are ${all(large)}.`,
         one && ends.length === 2 && `Bold: ${one.name}, from ${ends[0]} to ${ends[1]}.`,
         large.length === 2 && `The two numbers set large are ${all(large)}.`,
         hot.length > 1 && hot.length < lines.length && `Bold: ${all(hot.map((l) => l.name))}.`,
@@ -317,7 +321,11 @@ function shares(w: Told): Says {
   const strong = w.bold().flatMap((q) => (q.rows[0] ? [[q.rows[0], q.title.replace(/, .*$/, "")] as const] : [])),
     rest = w.numbers("finding").filter((t) => !strong.some((q) => q[1] === t));
   return {
-    marks: ["Each line is as long as its share, with the count beside it."],
+    marks: [
+      w.texts("marks").some((t) => /^[\d.]+%$/.test(t))
+        ? "Each line is as long as its share, set beside it."
+        : "Each line is as long as its share, with the count beside it.",
+    ],
     finding: [
       strong.length === 1 && rest.length === 1 && `Bold: ${strong[0]![0]}, ${strong[0]![1]} against ${rest[0]}.`,
       strong.length > 0 && strong.length < 3 && `Bold: ${all(strong.map((q) => `${q[0]} (${q[1]})`))}.`,

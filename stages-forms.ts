@@ -1264,7 +1264,17 @@ function curve(w: Told): Says {
           ),
         )
       : [],
-    said = w.own.startsWith(one) && one ? w.own.slice(one.length).trim() : "";
+    said = w.own.startsWith(one) && one ? w.own.slice(one.length).trim() : "",
+    /* Both lines read off at one place: the picked-out line's number, the other's, and where. */
+    both = (() => {
+      const here = [...new Set((w.set<string[]>("pins") ?? []).map((t) => /\|(at [^|]+)$/.exec(t)?.[1]))],
+        nums = pin.filter(isNumber),
+        mine = w.offers.find((q) => one && q.key.startsWith("at:") && q.key.endsWith(`:y:${one}`)),
+        i = mine ? nums.findIndex((t) => parseFloat(t.replace(/,/g, "")) === mine.value) : -1;
+      return names.length === 2 && here.length === 1 && here[0] && nums.length === 2 && i >= 0
+        ? [nums[i]! + (mine!.unit && !nums[i]!.includes(mine!.unit) ? ` ${mine!.unit}` : ""), nums[1 - i]!, here[0]]
+        : undefined;
+    })();
   void x;
   return {
     marks: [
@@ -1296,6 +1306,7 @@ function curve(w: Told): Says {
               : `The ring is ${pin[0]}, ${pin[1]}.`)
         : false,
       rings === 1 && f.length > 0 && `The ring is ${f.join(", ")}.`,
+      both && `Bold: ${one}, ${both[0]} ${both[2]} against ${both[1]} for ${names.find((t) => t !== one)}.`,
       said && at.length > 0 && `Bold: ${one}, which ${small(said)}.`,
       ends.length === 2 && ends[0] !== ends[1] && `Bold: ${one}, from ${fromTo(ends[0]!, ends[1]!)}.`,
       one && `Bold: ${one}.`,
@@ -1341,7 +1352,7 @@ function tracks(w: Told): Says {
     groups: [w.texts("groups").length > 0 && "The numbers are the largest reading in each strip."],
     guides: [
       lv?.length === 1 && g[0] && lim && `The line is the ${small(lv[0]!)}, ${g[0]!.replace(/^[^,]*, ?/, "")}.`,
-      lv?.length === 2 && lim && `The two lines are ${small(lv[0]!)}, ${lim[0]}, and ${small(lv[1]!)}, ${lim[1]}.`,
+      lv?.length === 2 && lim && `The two lines across are ${small(lv[0]!)}, ${lim[0]}, and ${small(lv[1]!)}, ${lim[1]}.`,
       w.has("guides", /gx-guide/) && "The upright lines drop from the two highest readings.",
     ],
     finding: [

@@ -68,6 +68,8 @@ export class Told {
   readonly count: string[];
   /** The title code would give it: the finding, in its own numbers. "" for the eleven older kinds. */
   readonly own: string;
+  /** What its kind offers to say about it, each with a name and a number. */
+  readonly offers: readonly { key: string; value: number; unit?: string }[];
   /** What the drawing itself says of its lines: "Lines join the averages". */
   readonly said: string[];
   private readonly by: Record<Step, Label[]>;
@@ -84,6 +86,7 @@ export class Told {
     const f = formOf(g.recipe.form);
     this.count = sentences(counts(g, this.n, false, true, marks));
     this.own = f ? this.G.words(f.own(this.G)) : "";
+    this.offers = f ? f.facts(this.G) : [];
     this.said = [...scene.said, ...scene.keep, ...scene.asides];
     this.by = Object.fromEntries(Object.entries(steps).map(([k, p]) => [k, labelsOf(p)])) as Record<Step, Label[]>;
   }
