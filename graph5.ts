@@ -1130,7 +1130,9 @@ function drawnOnce(
     const no = (t: string) =>
         safe(misses, "the title and the whole table", () => denied({ ...more.p, title: t }, t, { others: othersOf(more.p, paper) }), null),
       against = more.added.length ? no(more.p.title) : null,
-      less = against ? lessMost(more.p.title) : null,
+      once1 = against ? lessMost(more.p.title) : null,
+      // "Mattered most but were done worst" can have a word too many in either half.
+      less = once1 && no(once1) ? lessMost(once1) : once1,
       own = less && !no(less) ? less : null;
     if (own) more.p.title = own;
     misses.push({
@@ -1138,7 +1140,7 @@ function drawnOnce(
       what: [
         more.added.length ? `rows added: ${more.added.join(", ")}` : "",
         more.filled.length ? `filled: ${more.filled.join(", ")}` : "",
-        against ? `the title isn't true of them all: ${against}${own ? `, and is without "most"` : ""}` : "",
+        against ? `the title isn't true of them all: ${against}${own ? `, and is without its "most" or "worst"` : ""}` : "",
       ]
         .filter(Boolean)
         .join("; "),

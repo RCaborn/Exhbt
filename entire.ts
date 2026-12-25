@@ -316,7 +316,15 @@ export function lessMost(title: string): string | null {
     /\b(?:matter(?:ed|s)?|chang(?:ed|es)|improv(?:ed|es)|suffer(?:ed|s)|fad(?:ed|es)|help(?:ed|s)|gain(?:ed|s)|fell|falls|rose|rises|dropp?(?:ed|s)|grew|grows|wore|slowed|worsened|varied)(\s+(?:the\s+)?most)(?=\s*(?:$|[,;.]|(?:and|but|while|yet|after|when|once|in|on|at|under|with|over|by)\b))/i.exec(
       title,
     );
-  if (!m) return null;
+  // "Signs and parking were done worst", and the café came between them: they were done badly, and that is as much as the rows bear out.
+  if (!m) {
+    const w = /\b(?:done|delivered|performed|handled|looked after)\s+(?:the\s+)?(worst|best)(?=\s*(?:$|[,;.]|(?:and|but|while|yet|of)\b))/i.exec(
+      title,
+    );
+    if (!w) return null;
+    const from = w.index + w[0].length - w[1]!.length;
+    return `${title.slice(0, from).replace(/the\s+$/i, "")}${/worst/i.test(w[1]!) ? "badly" : "well"}${title.slice(from + w[1]!.length)}`;
+  }
   const at = m.index + m[0].length - m[1]!.length;
   return title.slice(0, at) + title.slice(at + m[1]!.length);
 }

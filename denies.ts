@@ -343,6 +343,21 @@ function ends(q: Asked): string | null {
       } else if (/(?:ed|ing|ful|ous|ive|able|ible|al|ant|ent|ular|ly)$/i.test(noun) && !meets(f.known, noun)) continue;
       stop = end;
     }
+    // "Signs and parking were done worst", where one of the columns is how well each thing was done: they stand at the foot of that one, and no other thing between them.
+    const how =
+      /^(?:worst|best)$/.test(word) && /\b(?:done|delivered|performed|handled|looked after)\s+(?:the\s+)?$/i.test(before)
+        ? f.pts.findIndex((n) => /\bperform|\bsatisf|\bdelivered|\bdone\b|\bquality\b/i.test(n))
+        : -1;
+    if (how >= 0 && wide(f) > 1) {
+      const told = c.rows.length ? c.rows : about(q, at, end),
+        /* "Signs" is short for "Clear signs and directions": of two that the sentence is about, the answer names both. */ both = f.p.strong
+          .map((n) => f.rows.indexOf(n))
+          .filter((i) => i >= 0),
+        l = /\bwere\b/i.test(before) && both.length > told.length && told.every((i) => both.includes(i)) ? both : told;
+      if (l.length && l.length < f.rows.length && areEnds(col(f, how), l, word === "best" ? 1 : -1) === false)
+        return `${named(f, l)} ${isnt(l)} what was done ${word}`;
+      continue;
+    }
     // "Fell fastest": how far it fell, whatever was measured.
     const rush =
       way === null && f.shape !== "cloud" && /^(?:fastest|quickest|steepest|slowest)$/.test(word) && q.d.some((x) => x.verb && x.end <= at);
@@ -2159,7 +2174,14 @@ function times(q: Asked): string | null {
       };
       says.push(fit(d(rest), d(A)));
       // "Beans grew three times as tall": as tall as they were, or as tall as the peas. Nobody can tell, so either will do.
-      if (!B.length && !REST.test(after)) for (const i of A) says.push(fit(f.V[i]!.find((v) => v !== null), f.V[i]!.filter((v) => v !== null).at(-1)));
+      if (!B.length && !REST.test(after))
+        for (const i of A)
+          says.push(
+            fit(
+              f.V[i]!.find((v) => v !== null),
+              f.V[i]!.filter((v) => v !== null).at(-1),
+            ),
+          );
     }
     return none(says) ? `${named(f, A)} ${isnt(A)} "${t.at![0]}" ${B.length ? named(f, B) : "the rest"}` : null;
   }
