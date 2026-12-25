@@ -565,6 +565,15 @@ function wholeRun(
   return (whole && stands(whole, [], "the run's readings")) || flat;
 }
 
+const COUNT = "two three four five six seven eight nine ten eleven twelve".split(" ");
+/** The write-up says there were this many of them in all: "30 visits", "on each of 30 visits". "Three dips at each depth" are many more dips than three. */
+const counted = (text: string, noun: string, n: number): boolean => {
+  const said = new RegExp(
+    `(?<![\\d.,])(?:${n}${n >= 2 && n <= 12 ? `|${COUNT[n - 2]}` : ""})\\s+(?:[a-z-]+\\s+)?${noun.replace(/[^a-z ]/g, "")}s\\b(?!\\s+(?:[a-z]+\\s+)?(?:each|every|per|an?)\\b)`,
+    "i",
+  );
+  return text.split(/(?<=[.!?])\s+|\n+/).some((x) => said.test(x) && !/\b(?:each|every|per)\b(?!\s+of\b)/i.test(x));
+};
 /** Twenty readings at seven distances are not "20 distances": where the places along the foot are what a row is called by, and several rows stand at one place, each is a reading. */
 export function byReading(g: Checked, m?: Material): void {
   const r = g.recipe,
@@ -575,7 +584,9 @@ export function byReading(g: Checked, m?: Material): void {
       ?.cols.find((c) => c.name.replace(/_/g, " ").trim().toLowerCase() === w && !c.made);
   if (own && w.length > 2 && !/^(?:reading|measurement|test|trial)$/.test(w)) {
     const seen = own.raw.map((q) => q.trim()).filter(Boolean);
-    if (seen.length && new Set(seen).size * 1.5 <= seen.length) {
+    const kinds = new Set(seen).size;
+    // The write-up counts them itself, "30 visits", and there are 231 dots. Where it says nothing, a night in each of six weeks is a night of its own.
+    if (kinds * 1.5 <= seen.length && counted(m!.text, w, kinds)) {
       r.names.row = "reading";
       r.names.rows = "readings";
       return;

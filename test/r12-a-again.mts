@@ -5,6 +5,7 @@ import { pooledName } from "../forms/ranges-read";
 import { moves } from "../claims";
 import { lessMost } from "../entire";
 import { namesIn } from "../forms/kit";
+import { stepsSaid } from "../steps-said";
 import { momentsIn } from "../forms/along";
 import { end, is } from "./ok";
 import { go } from "./r12-a-kit";
@@ -147,7 +148,7 @@ const of = (d: number) => {
   },
   loud = await go(
     [noise],
-    `# Road noise\n\nNoise averaged ${PLACES.filter((d) => d !== 25)
+    `# Road noise\n\nThe meter was read on 12 visits. Noise averaged ${PLACES.filter((d) => d !== 25)
       .map((d) => `${of(d)} dB at ${d} m`)
       .join(", ")}.`,
     {
@@ -167,6 +168,20 @@ is(
 const plain =
   loud.d.plain?.data?.cols.flatMap((c) => (c.type === "number" ? c.v!.map((v) => (v === null ? "" : (v / 10 ** (c.dp ?? 0)).toFixed(1))) : [])) ?? [];
 is("the filled step has its decimal", plain.includes(of(25)), `${of(25)}: ${plain.join(" ")}`);
+
+const quiet = await go([noise], "# Road noise\n\nWe stood at five distances from the road and made 12 visits to each.", {
+  title: "Noise fell with every step back from the road",
+  kind: "lines",
+  measure: "Noise, dB",
+  across: PLACES.map(String),
+  acrossName: "Metres from road",
+  rows: [["Noise", PLACES.map(of)]],
+});
+is(
+  "twelve visits to each place are sixty visits, and nothing is renamed",
+  !/reading/i.test(quiet.g?.recipe.names.rows ?? ""),
+  JSON.stringify(quiet.g?.recipe.names),
+);
 
 /* 6. Which way a title says a measure went. */
 for (const [t, m, way] of [
@@ -315,4 +330,28 @@ const s1 = await shop("Queue length and till speed mattered but were done worst"
 is("bag choice came between them: done badly", s1.title === "Queue length and till speed mattered but were done badly", s1.why);
 const s2 = await shop("Till speed mattered but was done worst", ["Till speed"]);
 is("the one at the foot was done worst", s2.stands, s2.why);
+
+/* 15. A start is no week, and a week nobody measured isn't one of those that were. */
+const foot = (tested: string, levels: string[], v: (number | null)[]) =>
+  stepsSaid({
+    recipe: { x: "Week", y: ["v"], names: {}, tested },
+    data: {
+      rows: v.length,
+      cols: [
+        { name: "Week", levels, v: levels.map((_, i) => i) },
+        { name: "v", v },
+      ],
+    },
+  } as never).recipe.tested ?? "";
+const W = ["Start", "1", "2", "3", "4", "5", "6"],
+  all = [1, 2, 3, 4, 5, 6, 7],
+  hole = [1, 2, null, 4, 5, 6, 7];
+is("six weeks and the start", foot("Six weeks of readings, one shed", W, all) === "Six weeks of readings, one shed");
+is("all seven places", foot("Seven weeks of readings, one shed", W, all) === "Seven weeks of readings, one shed");
+is("one week unmeasured, and the start: five", foot("Five weeks of readings, one shed", W, hole) === "Five weeks of readings, one shed");
+is(
+  "four weeks of six go",
+  foot("Four weeks of readings, one shed", W, all) === "One shed" || foot("Four weeks of readings, one cold shed", W, all) === "One cold shed",
+);
+is("and five, where all six were measured", foot("Five weeks of readings, one cold shed", W, all) === "One cold shed");
 end();

@@ -21,6 +21,16 @@ export function stepsSaid(g: Checked): Checked {
       .toLowerCase()
       .replace(/s$/, "");
   if (!/^[a-z]{3,}$/.test(head) || n < 2) return g;
+  // Twelve weeks and the start are thirteen places along the foot, and a February nobody measured leaves eleven months: each of those counts is true of what is drawn.
+  const y = (r.y ?? []).flatMap((k) => g.data!.cols.find((c) => c.name === k) ?? []),
+    at = (i: number): string | null => (x.v?.[i] === null || x.v?.[i] === undefined ? null : x.levels ? x.levels[x.v[i]!]! : String(x.v[i])),
+    measured = new Set((x.v ?? []).flatMap((_, i) => (at(i) !== null && y.some((c) => (c.v?.[i] ?? null) !== null) ? [at(i)!] : []))),
+    start = (v: string): boolean => /^(?:start|baseline|before|opening|launch|beginning)\b/i.test(v.trim()),
+    right = new Set([
+      n,
+      values.filter((v) => !start(v)).length,
+      ...(measured.size ? [measured.size, [...measured].filter((v) => !start(v)).length] : []),
+    ]);
   const said = new RegExp(
       `(?:^|\\b(?:at|over|across|from|of|for|in|on|through|along)\\s+(?:the\\s+)?)([a-z]+|\\d+)\\s+(?:[a-z]+\\s+)?${head}(?:s|es)\\b(?!\\s+(?:had|has|were|was|are|failed|showed|gave|did|could|missed|lost|only|did))`,
       "i",
@@ -28,7 +38,7 @@ export function stepsSaid(g: Checked): Checked {
     wrong = (s: string) => {
       const m = said.exec(s.trim()),
         k = m ? countOf(m[1]!) : undefined;
-      return k !== undefined && k > 1 && k !== n;
+      return k !== undefined && k > 1 && !right.has(k);
     };
   if (!wrong(r.tested) && !r.tested.split(/[,;]\s+/).some(wrong)) return g;
   const kept = r.tested

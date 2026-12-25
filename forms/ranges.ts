@@ -820,7 +820,9 @@ export const ranges: Form = {
     if (doubts(t)) return [];
     const wrong = hot.find((r) => !r.clear);
     // All of them together could still be no difference, and "across five trials" speaks of that row: the line under the title says so, and the student's words stand.
-    if (wrong && hot.length === 1 && named.length && !wrong.all && !TOGETHER.test(wrong.name))
+    // An edit has no such line to write, so there a title that says more than the range bears out still comes down.
+    const together1 = !!wrong && (wrong.all || TOGETHER.test(wrong.name)) && (a.text !== undefined || !!g.r.unclear);
+    if (wrong && hot.length === 1 && named.length && !together1)
       return [{ rule: "M11", what: `the title says ${inside(wrong.name)} made a difference and its range takes in none` }];
     /* "Lowered it more than" is a larger fall, and no rise. */ const falls =
         /\b(?:lower(?:ed|s|ing)|fell|falls?|dropp?(?:ed|s)?|reduc\w+|cut|shorten\w*|shrank|lost|eas(?:ed|es)|decreas\w+)\b/i.test(t),
