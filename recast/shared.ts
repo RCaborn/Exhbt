@@ -18,7 +18,7 @@ const short = (u: string): string => normaliseUnit(u).replace(/^min(?:ute)?s?$/i
 /** A heading as people write one, with its unit in brackets: "distance_from_centre_km" is "Distance from centre (km)", and "rate_mOD_per_min" is "Rate (mOD/min)". */
 export function heading(c: Col, t?: Table, m?: Material): string {
   const per = /^(.{3,}?)[\s_]+([A-Za-z\u00b5%]{1,5})[\s_]per[\s_]([A-Za-z]{1,6})$/.exec(c.name.trim()), bareName = per ? wordsIn(per[1]!) : wordsIn(c.name.replace(/\(([^)]*)\)\s*$/, "")).replace(/^temp$/i, "Temperature"), u = per ? `${per[2]}/${per[3]}` : c.unit ?? headingUnit(c.name)?.unit ?? (/^temp/i.test(bareName) && /\(\s*\u00b0?\s*c\s*\)|[_\s]c$/i.test(c.name) ? "\u00b0C" : undefined);
-  const n = u && !per ? bareName.replace(new RegExp(`\\s+${u.replace(/[^A-Za-z0-9]/g, "\\$&")}$`, "i"), "") : bareName, code = t && m && /^\S{2,6}$/.test(n) && /[A-Z]/.test(n) ? spelled(n, t, m) : null, name = code ? `${code}, ${n}` : n; return `${/^[a-z]+(?:[\s,-]|$)/.test(name) ? name.charAt(0).toUpperCase() + name.slice(1) : name}${u ? ` (${u})` : ""}`;
+  const n = u && !per ? bareName.replace(new RegExp(`\\s+${u.replace(/[^A-Za-z0-9]/g, "\\$&")}$`, "i"), "") : bareName, code = t && m && /^\S{2,6}$/.test(n) && /[A-Z]/.test(n) ? spelled(n, t, m) : null, name = code ? `${code}, ${n}` : n; return `${/^[a-z]+(?:[\s,-]|$)/.test(name) && !/^[a-z]-[a-z]{5}/.test(name) /* p-cresol, m-xylene */ ? name.charAt(0).toUpperCase() + name.slice(1) : name}${u ? ` (${u})` : ""}`;
 }
 /** The unit or the name the lines over a file give its numbers: "Values, % of label claim released", "change in systolic BP (mmHg)". */
 export function overSays(t: Table): { name?: string; unit?: string } {
@@ -37,7 +37,7 @@ const GONE = /\b(?:left|leave|leaving) (?:it|this|that|them|these|one)?\s?out\b|
 /** The rows a picture may use, and what the write-up says it left out of them: "Well B5 read low. I think there was a bubble, so I left it out." */
 export function usable(t: Table, m: Material): { rows: number[]; note: string[] } {
   const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] !== 0), gone = new Map<number, string>(); for (const c of t.cols) {
-    if (c.made || new Set(c.raw).size !== c.raw.length || !/^(?=.*[A-Za-z])(?=.*\d)\S{2,8}$/.test(c.raw[0] ?? "")) continue; for (const i of rows) { const r = c.raw[i]!; if (r.length < 2) continue; const re = new RegExp(`(?:^|[^\\w])${r.replace(/[^\w]/g, "\\$&")}(?![\\w])`), k = m.sentences.findIndex((q) => re.test(q.text)); if (k >= 0 && [k, k + 1].some((j) => m.sentences[j] && GONE.test(m.sentences[j]!.text) && (j === k || /\b(?:it|this|that)\b/i.test(m.sentences[j]!.text)))) gone.set(i, `${wordsIn(c.name)} ${r}`); }
+    if (c.made || new Set(c.raw).size !== c.raw.length || !/^(?=.*[A-Za-z])(?=.*\d)\S{2,8}$/.test(c.raw[0] ?? "")) continue; for (const i of rows) { const r = c.raw[i]!; if (r.length < 2) continue; const re = new RegExp(`(?:^|[^\\w])${r.replace(/[^\w]/g, "\\$&")}(?![\\w])`), k = m.sentences.findIndex((q) => re.test(q.text)); if (k >= 0 && [k, k + 1].some((j) => m.sentences[j] && GONE.test(m.sentences[j]!.text) && (j === k || /\b(?:it|this|that)\b/i.test(m.sentences[j]!.text)))) gone.set(i, `${wordsIn(c.name).replace(/^./, (q) => q.toUpperCase())} ${r}`); }
   }
   if (gone.size > rows.length * 0.1 + 1) gone.clear(); return { rows: rows.filter((i) => !gone.has(i)), note: gone.size ? [`${[...gone.values()].join(" and ")} ${gone.size > 1 ? "are" : "is"} left out, as in the write-up.`] : [] };
 }

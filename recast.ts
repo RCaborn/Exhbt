@@ -21,7 +21,7 @@ function read(m: Material) {
     let got: Shaped[] = []; try { got = f(m); } catch { /* a reading that breaks on a table makes nothing of it */ }
     for (const q of got) {
       const id = `R${tables.length + 1}`, raw: RawTable = { from: q.from.from, head: q.head, rows: q.rows.map((r) => r.map((c) => (c === null ? "" : String(c)))), ...(q.over ? { over: q.over } : {}) }, t = toTable(raw, id, m.sentences); if (!t) continue; finished(t, m.sentences); if (q.rowName) t.rowName = q.rowName;
-      t.recast = q.notes ?? []; if (q.ways) t.ways = true; const mine = [...(q.offers ?? []).map((o) => ({ ...o, table: id })), ...(q.ask ?? []).flatMap((f) => formOf(f)?.offers(t, all).slice(0, 1) ?? [])].filter((o) => formOf(o.form) && Object.values(o.parts).every((n) => t.cols.some((c) => c.name === n))); if (!mine.length) continue;
+      t.recast = [...(q.notes ?? []), ...q.from.notes.filter((n) => /\bleft out, as the write-up says\b/.test(n))]; if (q.ways) t.ways = true; const mine = [...(q.offers ?? []).map((o) => ({ ...o, table: id })), ...(q.ask ?? []).flatMap((f) => formOf(f)?.offers(t, all).slice(0, 1) ?? [])].filter((o) => formOf(o.form) && Object.values(o.parts).every((n) => t.cols.some((c) => c.name === n))); if (!mine.length) continue;
       tables.push(t); all.tables.push(t); offers.push(...mine); for (const f of q.instead ?? []) for (const w of [q.from, ...(q.also ?? [])]) not.add(`${f} ${w.id}`);
     }
   }

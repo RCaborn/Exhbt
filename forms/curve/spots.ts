@@ -1,6 +1,6 @@
 import { cap, colOf, low, squash } from "../kit";
-import { agrees, mean, saysOf, speaksOf } from "./shared";
-import type { Col, Table } from "../../table";
+import { agrees, mean, saysOf } from "./shared";
+import type { Table } from "../../table";
 import type { Material, Offer, Told } from "../types";
 
 /** Places on a curve that have a name in the file or in the write-up: the site that is the park, the reading a bus spoiled, the frequency a filter cuts off at. */
@@ -32,4 +32,3 @@ export function cutOff(X: readonly number[], Y: readonly number[], unit: string 
 }
 /** What a person wrote of the measure, where the file's heading has no words for it: "Blood glucose, mmol/L". */
 export const measured = (told: Told): { name: string; unit?: string } | null => { const s = squash(told.measure ?? ""), q = /^(.+?),\s*([^\s,]{1,12})$/.exec(s); return s ? q ? { name: cap(q[1]!), unit: q[2]! } : { name: cap(s) } : null; };
-export const about = (c: Col, m: Material): boolean => m.sentences.some((q) => speaksOf(q.text, c));
