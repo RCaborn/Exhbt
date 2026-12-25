@@ -197,38 +197,12 @@ export function whenOf(names: readonly string[]): number[] | null {
     at = names.map((n) => (early(n) === later(n) ? -1 : later(n) ? 1 : 0));
   return at.includes(-1) || !at.includes(0) || !at.includes(1) ? null : at;
 }
-const STEP = "(\\d[\\d,.]*\\s?[\\p{L}%\\u00b0\\u00b5][^,()\\d]{0,14}?)",
-  STEP1 = new RegExp(`^${STEP}(?:, | [-\\u2013/] | (?=\\())([^,]+)$`, "u"),
-  STEP2 = new RegExp(`^([^,]*\\p{L}[^,]*?)(?:, | [-\\u2013/] )${STEP}$`, "u");
-/** The step and what is left, whichever is said first and however they are parted: "250 Hz, spot 1", "250 Hz (spot 1)", "Spot 1 - 250 Hz". */
-function cutStep(n: string): [string, string, string] | null {
-  const a = STEP1.exec(n);
-  if (a) return [a[0], a[1]!, a[2]!.replace(/^\((.*)\)$/, "$1")];
-  const b = STEP2.exec(n);
-  return b && [b[0], b[2]!, b[1]!];
-}
-/** "250 Hz, spot 1", "250 Hz, spot 2", "500 Hz, spot 1": rows that are readings at the steps of one measure stand in its order, and in their own within a step. A name with a number, "Site 4, week 2", is no measure. */
-function twoSteps(names: readonly string[]): number[] | null {
-  const cut = names.map((n) => cutStep(n.trim())),
-    head = [...new Set(cut.map((c) => c?.[1] ?? ""))];
-  if (cut.some((c) => !c) || head.length < 3 || names.length < head.length * 2 || /^\d+(?:st|nd|rd|th)\b/i.test(head[0]!)) return null;
-  const at = stepsOf(head);
-  if (!at) return null;
-  const rank = [...at].sort((a, b) => a - b),
-    tails = [...new Set(cut.map((c) => c![2]!))],
-    t = stepsOf(tails) ?? tails.map((_, i) => i),
-    order = [...t].sort((a, b) => a - b);
-  return cut.map((c) => rank.indexOf(at[head.indexOf(c![1]!)]!) * tails.length + order.indexOf(t[tails.indexOf(c![2]!)]!));
-}
-/** "8 kHz" for "8 kHz, spot 3", where all the rows are readings at the steps of one measure. */
-export const lastStep = (names: readonly string[], k: number): string | null =>
-  twoSteps(names) ? (cutStep(names[k]?.trim() ?? "")?.[1]?.trim() ?? null) : null;
 /** The rows in the order they are drawn. What came before is read before what came after, whichever is larger. Steps of a scale that the source has in order, either way, stay as they are; shuffled, they go from the lowest. */
 export function inOrder(names: readonly string[], rank: (i: number) => number): number[] {
   const all = names.map((_, i) => i),
     when = whenOf(names);
   if (when) return names.length === 2 ? [when.indexOf(0), when.indexOf(1)] : all;
-  const at = stepsOf(names) ?? twoSteps(names);
+  const at = stepsOf(names);
   if (!at) return all.sort((a, b) => rank(b) - rank(a) || a - b);
   if (at.every((v, i) => !i || v > at[i - 1]!) || at.every((v, i) => !i || v < at[i - 1]!)) return all;
   return all.sort((a, b) => at[a]! - at[b]!);

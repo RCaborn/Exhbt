@@ -344,7 +344,7 @@ export function plane(s: Scene, g: Graph) {
 
   // The middle of each column, joined, one run per group.
   let joins = "";
-  const told: { p: [number, number]; t: string; /** Where it stands, for the line under a graph that has no room for it. */ at: string }[] = [];
+  const told: { p: [number, number]; t: string }[] = [];
   const ends: { shade: Shade; name: string; pts: [number, number][] }[] = [];
   if (columns) {
     const mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean") ? "mean" : "median")) === "mean" ? mean : median,
@@ -380,24 +380,14 @@ export function plane(s: Scene, g: Graph) {
       });
       ends.push({ shade: q.shade, name: q.name, pts });
       // "From 65 mm to 34 mm": an average the title gives is marked and printed where it stands on the line.
-      if ((by ? q.shade === "strong" && sets.filter((o) => o.shade === "strong").length === 1 : mid === mean) && s.words) {
-        const mids = vs.map((v) => mid(q.is.filter((i) => X[i] === v).map((i) => Y[i]!)));
+      if (!by && s.words && mid === mean) {
+        const mids = vs.map((v) => mean(q.is.filter((i) => X[i] === v).map((i) => Y[i]!)));
         for (const id of [...new Set([...r.title.matchAll(/\{([FS]\d+)\}/g)].map((h) => h[1]!))]) {
           const f = g.value(id);
-          if (
-            !f ||
-            !("text" in f) ||
-            ((f as { unit?: string }).unit !== yc.unit && !("cols" in f && f.cols[0] === yn && ["mean", "median"].includes(f.kind)))
-          )
-            continue;
+          if (!f || !("text" in f) || (f as { unit?: string }).unit !== yc.unit) continue;
           const dp = /\.(\d+)/.exec(f.text)?.[1]?.length ?? 0,
             k = mids.findIndex((t) => Math.abs(t - f.value) <= 0.5 * 10 ** -dp + 1e-9);
-          if (k >= 0)
-            told.push({
-              p: pts[k]!,
-              at: unit(number(vs[k]!, xc.dp ?? 0), xc.unit),
-              t: f.text.includes(yc.unit ?? "") ? f.text : unit(f.text, yc.unit),
-            });
+          if (k >= 0) told.push({ p: pts[k]!, t: f.text.includes(yc.unit ?? "") ? f.text : unit(f.text, yc.unit) });
         }
         if (told.length > 3) told.length = 0;
       }
@@ -457,9 +447,6 @@ export function plane(s: Scene, g: Graph) {
   }
 
   if (joins) s.said.push(joins);
-  // "Fell from 6.1 to 2.4" is two places on one line, and neither is the finding by itself.
-  const both = !!by && told.length > 1;
-  if (by && !both) told.length = 0;
   if (told.length) {
     s.marks(
       "finding",
@@ -471,7 +458,6 @@ export function plane(s: Scene, g: Graph) {
     for (const q of told)
       s.callout("finding", [[{ text: q.t, size: s.phone ? 19 : 22, weight: "f" }]], { x: q.p[0], y: q.p[1], r: bold + 2 }, plot, {
         must: true,
-        ...(both ? { say: `${q.t} at ${q.at}` } : {}),
         near: 6,
         far: 200,
         prefer: [q.p[0] < (left + right) / 2 ? 1 : -1, -1],
@@ -504,7 +490,7 @@ export function plane(s: Scene, g: Graph) {
   const noted = (g.noted()?.rows ?? []).filter((i) => rows.includes(i)),
     by1 = noted.length && noted.length < rows.length ? noted : null,
     tip = by1 ? undefined : g.tip(rows, yn),
-    rings = both ? [] : by1 && by1.length <= 3 ? by1 : tip !== undefined ? [tip] : slice ? [] : (ringed ?? (hot.length <= 3 ? hot : []));
+    rings = by1 && by1.length <= 3 ? by1 : tip !== undefined ? [tip] : slice ? [] : (ringed ?? (hot.length <= 3 ? hot : []));
   // A picked-out column gets one outline; its marks sit too close for one each.
   const col = columns && rings.length > 2 && new Set(rings.map((i) => X[i])).size === 1;
   if (col) {
@@ -531,7 +517,7 @@ export function plane(s: Scene, g: Graph) {
     const is = rows.filter((i) => picked![i]).map((i) => at(i)[0]);
     flat(s, g, [mid1], x, y, [x0, x1], plot, undefined, own1, () => [[Math.min(...is) - rad, Math.max(...is) + rad]])();
   }
-  const note = own1 >= 0 || both ? null : g.note(),
+  const note = own1 >= 0 ? null : g.note(),
     target = by1 ?? (rings.length ? rings : hot);
   let noteAt: Box | null = null;
   if (note && target.length) {

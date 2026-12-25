@@ -6,7 +6,6 @@ import {
   areaDp,
   bends,
   darkRuns,
-  restIsIt,
   dpOf,
   kindOf,
   lead,
@@ -833,7 +832,7 @@ export const orbit: Form = {
       return {
         title: `A start that ends ${ending(q.to)}`,
         rows: [
-          { shade: q.end === lead(g) && !restIsIt(g) ? "strong" : "soft", text: `${g.name("x")} ${N(g, "x", q.x)}` },
+          { shade: q.end === lead(g) ? "strong" : "soft", text: `${g.name("x")} ${N(g, "x", q.x)}` },
           { text: `${g.name("y")} ${N(g, "y", q.y)}` },
         ],
       };

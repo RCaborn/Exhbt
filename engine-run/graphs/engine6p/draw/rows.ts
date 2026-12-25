@@ -23,7 +23,7 @@ import {
 } from "./kit";
 import { behindOf, tallOf, r1 } from "./marks";
 import type { Box } from "./place";
-import { inOrder, inTitle, lastStep, stepsOf, turnOf, whenOf } from "./order";
+import { inOrder, inTitle, stepsOf, turnOf, whenOf } from "./order";
 import { footAxis, tickSize } from "./plane";
 import { endTicks, mean, nice, ownEnds, shareEnds, scale, startsAt, ticks, type Scale, type Tick } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade } from "./scene";
@@ -55,7 +55,6 @@ type Dot = {
 };
 export type Row = {
   /** One of a run of rows whose names wait for the press: it stands close to the next with its marks alone, and the first of them says how many there are. */ tight?: number;
-  /** Where the rows stand in the order of a measure, how far that run goes: "8,000 Hz". */ far?: string | null;
   name: string;
   strong: boolean;
   dots: Dot[];
@@ -117,8 +116,6 @@ function thinned(
   const all = out.map(wordsIn);
   let lose = g.over - (same ? names.length - 2 : 0) + 1;
   if (lose < 2) return said1;
-  // "19 more, to 8,000 Hz" has words of its own.
-  if (lastStep(names, 0)) lose += 2;
   const gone: number[] = [];
   for (const k of [...new Set([...need, 0, ...names.map((_, k) => k)])].reverse()) {
     if ((lose <= 0 && gone.length > 2) || need.slice(0, 2).includes(k)) break;
@@ -345,19 +342,7 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
         line = tag * LEAD;
       if (r.tight && s.words) {
         pad = side ? Math.max(0, line - r.tight * step) / 2 + 5 : 0;
-        // Beside them the word has a line to itself and so has how far they go, or the way along the measure can't be read off them.
-        const two = !!r.far && side && r.tight * step > 2 * line && s.m(`to ${r.far}`, tag, "r") < edge - 8;
-        s.write(
-          "marks",
-          two
-            ? [
-                { text: `${r.tight} more,`, tone: "muted" },
-                { text: `to ${r.far}`, tone: "muted" },
-              ]
-            : [{ text: `${r.tight} more${r.far && !side ? `, to ${r.far}` : ""}`, tone: "muted" }],
-          0,
-          side ? y + pad + (r.tight * step) / 2 - tag * 0.62 - (two ? line / 2 : 0) : y,
-        );
+        s.write("marks", [{ text: `${r.tight} more`, tone: "muted" }], 0, side ? y + pad + (r.tight * step) / 2 - tag * 0.62 : y);
         y += side ? pad : line + 2;
       }
       const c = y + step / 2,
@@ -725,7 +710,6 @@ export function names(s: Scene, g: Graph) {
         if (T.tight.has(at))
           return {
             tight: T.tight.get(at)!,
-            far: lastStep(shown, at + T.tight.get(at)! - 1),
             name: "",
             strong: false,
             dots: V[i] === null ? [] : [{ v: V[i]!, side: 1, label: { text: "", size: s.tag, weight: "r" } }],
@@ -1079,7 +1063,6 @@ export function pair(s: Scene, g: Graph) {
       if (T.tight.has(at))
         return {
           tight: T.tight.get(at)!,
-          far: lastStep(shown, at + T.tight.get(at)! - 1),
           name: "",
           strong: false,
           dots: [av(i), bv(i)].flatMap((v): Dot[] => (v === null ? [] : [{ v, side: 1, label: { text: "", size: s.tag, weight: "r" } }])),
