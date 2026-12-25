@@ -56,7 +56,7 @@ export function onlySaid(b: Behind, t: Table, unit?: string): string | undefined
   }).filter(Boolean);
   return out.length ? out.join(", ") : undefined;
 }
-/** The heading ends in what its numbers count: "sentence months". One of them is so many months. */
+/** The heading ends in what its numbers count: "waiting days". One of them is so many days. */
 const COUNTED_IN = /(?:seconds|minutes|hours|days|weeks|months|years|pounds|miles|metres|points|marks|steps|pages|words)$/, num0 = (s: string): string => plainNumber(Number(s), (s.split(".")[1] ?? "").length);
 /** Whether a row is in a slice. A row with nothing in the column might have been, so it counts as in. */
 function within(t: Table, c: Condition, i: number): boolean {

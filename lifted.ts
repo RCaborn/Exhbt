@@ -20,10 +20,10 @@ export function bareTitle(title: string): string | null {
 }
 
 const content = (s: string): string[] => wordsOf(s).filter((w) => !w.small && w.n === undefined && w.w.length > 3).map((w) => w.w.slice(0, 5));
-/** "0.9 months (95% CI -1.0 to 2.8)": a difference, its unit and the two ends of the range it could be. */
+/** "0.4 seconds (95% CI -0.3 to 1.1)": a difference, its unit and the two ends of the range it could be. */
 const RANGE = /(?:\d(?:\s?(%)|\s([a-z]{1,12}))?\s*)?[([]\s*(?:the )?(?:9\d ?% )?(?:CI|confidence interval|interval)[:,=]?\s*(?:was |is |from |of )?\[?([-\u2212+]?\d[\d.]*)\s*(?:to|,|;|\u2013)\s*([-\u2212+]?\d[\d.]*)\]?\s*[)\]]/gi, num = (s: string): number => Number(s.replace("\u2212", "-"));
 const P_VALUE = /\bp(?:[ -]?values?)?\s*(?:[<>=\u2264\u2265]|was|of)\s*\.?\d/i;
-/** 0.186 is read as 0.19. Under a tenth the third place is what says on which side of the usual line it falls. */
+/** 0.238 is read as 0.24. Under a tenth the third place is what says on which side of the usual line it falls. */
 const said = (p: string): string => { const v = Number(p); return v >= 0.1 ? v.toFixed(2) : p.replace(/^\./, "0."); };
 /** What the write-up has for this very doubt: the p-value that settled nothing, or the range the gap could be with nothing inside it, from the sentence that shares most words with the title. Where several share as many, none is sure. */
 export function chanceOf(about: string, sentences: Sentence[]): { p?: string; range?: string; untested?: boolean } {
