@@ -1,5 +1,5 @@
 Status: built, behind a switch that is off (`EXHBT_GRAPHS`). The founders can turn it on for themselves at `/admin/try`.
-Date: 22 Dec 2026. How a graph is chosen was changed on 24 Dec 2026 ("round five" in the tests' names).
+Date: 22 Dec 2026. How a graph is chosen was changed on 24 Dec 2026 ("round five" in the tests' names) and again on 25 Dec 2026 ("asked", "eye" and "round fifteen").
 Adds to: 0011. Its typed-in graphs stay as they are.
 
 # A graph is drawn from the person's own rows
@@ -8,16 +8,29 @@ A project shows its result as a graph with one mark for each thing that was meas
 
 ## How a graph is made
 
-The browser holds the files, so most of it happens there. It starts once the draft is stored, so it can't hold up or undo a write-up. It uses up no draft. Only the form for drafting one project starts it (`lib/graph-making.ts`). The folder import makes none of these graphs.
+*Changed on 25 December 2026. Until then the AI pointed at numbers, code chose the picture, and a second look read the words on the graph and never saw the graph itself. Too many of those graphs were correct and said nothing.*
 
-1. The browser reads the files and sets out a paper: the write-up, the small tables cell by cell, and a short description of each long one. Emails, phone numbers and student numbers are taken out. A paper with no number in it is never sent.
-2. Claude Haiku reads the paper and answers with a plan: the finding, the kind of picture and the few numbers that show it, each copied as it is written.
-3. Code looks each number up in the place it was copied from, with its unit, its row and its column. Then it looks for the readings behind those numbers. If it finds them, it draws every reading and marks the ones the finding is about. If it doesn't, it draws the copied rows alone.
-4. If something was copied wrong, one follow-up says what. There is never a second.
-5. In a second look, Haiku reads each line of words on the graph against the numbers and the write-up. Code puts a false line right, or asks the student about it. If the look fails, code's own rules decide, and they are stricter.
-6. If no answer can be used, code tries its own choice. If that fails too, the project keeps the chart its draft gave it and the student gets one question.
+Haiku asks for a graph, code draws exactly that, and Haiku then looks at the finished picture and takes it or doesn't.
 
-Each of the three calls (`POST /api/exhbts/[id]/graph/plan`) can be made once for a draft. The person must own the project and must have drafted it. One call runs at a time, and the day's limit on failures counts them. The server adds the rules, the answer's shape and the model itself, checks how long the message is, and takes out private details again. The calls log their cost under three new names, which need a migration (`20261224000000_graph_plan.sql`). Until it is applied the live database refuses those rows. The student still gets the graph, and the cost goes to the server's log alone.
+The browser holds the files, so most of this happens there. It starts once the draft is stored, so it can't hold up or undo a write-up, and it uses up no draft. The form for one project starts it, and so does the start at `/build` (`lib/graph-making.ts`). The folder import makes none of these graphs, because it promises that only headings and a row count leave the browser.
+
+1. **The paper.** The browser reads the files and sets out the write-up, the small tables cell by cell, a short description of each long one, and a list of the special pictures code could draw. Emails, phone numbers and student numbers are taken out. A paper with no number in it is never sent.
+2. **The plan.** Haiku answers with the finding, what a reader has to see to believe it, and the whole graph: its kind, its title, its rows and what to mark. It may name up to two special pictures from the list.
+3. **The pictures.** Code looks each number up in the files and draws the plan as it stands. It puts nothing right and leaves nothing out. Beside it go the same numbers in other ways, four pictures at most: every reading behind an average, and the special pictures the plan named. The page turns each one into a PNG 720 px wide, in the light look, off the screen.
+4. **The look.** Haiku is sent the pictures with the words printed on them, the finding and the paper. For each picture it says what the marks tell, whether they show the finding, and which printed words the files don't bear out. Then it names the best one, or none.
+5. **The choice.** Code takes the picture Haiku named, without any line it called untrue. If the title is untrue, or something else that can't be taken off, that picture is out.
+6. **One second try.** If the plan couldn't be drawn, or no picture was taken, Haiku gets its own answer back with the one reason, and plans again. Steps 3 to 5 then run once more. There is never a third plan. If the first plan never came at all, the second is asked for from the paper alone.
+7. **Keeping it.** The server checks the graph again and keeps it. The next picture that Haiku also called right, with nothing untrue on it, is kept beside it, and the student can change to that one.
+
+A picture that nobody has looked at is never shown. If the look fails, or the browser gives back an empty canvas or one filled with noise, as some do for privacy, there is no graph.
+
+There are four calls at most, `plan`, `again`, `eye` and `eye-again`, and each can be made once for a draft (`POST /api/exhbts/[id]/graph/plan`). The person must own the project and must have drafted it. One call runs at a time, and the day's limit on failures counts them. The browser sends the material and never the instructions: the server adds the rules, the answer's shape, the model and the way the message is set out. It cleans and cuts every word again. It takes one to four pictures, lettered in order, and only real PNGs small enough that Haiku reads them whole. The pictures aren't stored. The calls log their cost as `graph_plan`, `graph_again` and `graph_eye` (both looks), which need a migration (`20261224000000_graph_plan.sql`). Until it is applied the live database refuses those rows. The student still gets the graph, and the cost goes to the server's log alone.
+
+### When the page is left
+
+The form for one project opens the editor without loading a new page, so the work goes on there and ends if the tab is closed. The start goes to the next page by a full page load, which ends everything a page was doing. So the start does two things more. Its files wait in the browser's own storage (`lib/graph-waiting.ts`), and the server keeps each answer in a private file of the project's until there is a graph or none to be had. The next page of the app does the drawing again and picks up the answers it already has, so no call is paid for twice. Then the graph itself waits in that browser for the project's editor to open and take it in. All of it goes after seven days, and when the person logs out or deletes their account.
+
+A graph from the start therefore needs the same browser. On another device the project keeps the chart its draft gave it.
 
 ## Who is answerable for what
 
@@ -28,11 +41,15 @@ Each of the three calls (`POST /api/exhbts/[id]/graph/plan`) can be made once fo
 
 ## Two graphs from one plan
 
-Where the readings behind the numbers are found there are two: every reading, and only the numbers the student wrote. Both have the same title. The first is shown, and the student can swap them. The other is kept beside it in the working copy and never reaches a visitor.
+The graph that is shown and the one beside it are both pictures that Haiku looked at and called right. They hold the same finding and have the same title. The student can swap them. The other is kept beside it in the working copy and never reaches a visitor. Where only one was right, there is only one.
 
 ## When there is no graph
 
-The one question is kept with the AI's version of the project, once for each draft, and the graph's sheet in the editor asks it. A sentence with its numbers in, or a file, gives up to three small graphs to pick from. Code never makes up a finding.
+*Changed on 25 December 2026.*
+
+There is none when Haiku says that no number proves the finding, or when the second try comes to nothing as well. The project then keeps the chart its draft gave it, and the student is asked one question: "What did you find, in one sentence with its number?" It is always that question, and never Haiku's own words. It is kept with the AI's version of the project, once for each draft, and the graph's sheet in the editor asks it. A sentence with its numbers in, or a file, gives up to three small graphs to pick from. That part uses no AI. Code never makes up a finding.
+
+When something broke on the way, such as a look that failed, nothing is said and the drafted chart stays.
 
 ## Tables of a few rows
 
@@ -100,7 +117,7 @@ The sealed test (projects 93 to 104, never seen, two judges who had not built it
 
 All are mended, and each mend has a check. Of the 72 projects known before the sealed test, those mends changed four, each looked at.
 
-The second look, tried on 711 lines of words with false ones planted, caught 167 of 170 false lines and kept 510 of 512 true ones. Haiku ran it as a helper reading files and not through the app's own call.
+The second look of 24 December, which read words and is no longer used, was tried on 711 lines of words with false ones planted. It caught 167 of 170 false lines and kept 510 of 512 true ones. Haiku ran it as a helper reading files and not through the app's own call.
 
 A search for the readings behind the copied numbers found every reading in 5 of the fair twelve. On made-up files where the numbers belong to something else it was wrong 0 times in 4,902 on the newer layouts, 3 in 647 on the older ones, and 1 in 825 where times were two to nine seconds out.
 
@@ -110,7 +127,7 @@ All of these projects were made up for the tests. Two reviewers then tried to br
 
 Some data needs a picture of its own: a map, a Gantt chart, a survival curve, a network. Each of those is a file in `lib/graphs/forms/` that says when it applies, which numbers it stands behind, how it is drawn, and what table lies under it.
 
-- **Code picks, the AI chooses.** Code reads the files and lists up to eight pictures they could make, one line each, in a `<pictures>` block. The AI answers with a code from that list ("O2") and may give a title. It never sends the rows or a number for such a picture. The server lets a line through only if it has the shape code writes (`lib/graph-wire.ts`).
+- **Code offers, the AI chooses.** Code reads the files and lists up to eight pictures they could make, one line each, in a `<pictures>` block. The AI plans a plain graph in full and may name up to two codes from that list ("O2") beside it. It never sends the rows or a number for such a picture. The look then takes the better one. The server lets a line through only if it has the shape code writes (`lib/graph-wire.ts`).
 - **The form vouches for its own numbers.** Every number in the words carries the key of a number the form works out from the rows. The server works it out again, and refuses the graph if it differs (`byItself` in `lib/graphs/recheck.ts`). Where the form finds the title untrue of its picture, the person is asked to look at the title.
 - **The plain chart is the form's own table**: bars where it holds one number for each name, or a table of at most six rows. The rows and columns the title is about come first, then as much of the rest as leaves room in the page's 200 words (`lib/graph-twin.ts`).
 - **An edit that is put back leaves the graph as it was.** Columns that name the same things, such as a network's people and its links, keep one list of names (`components/exhbt-editor/figures/graph/names.ts`). `e2e/graphs-own.ts` tries it on every form's own graphs.
@@ -127,6 +144,6 @@ Some data needs a picture of its own: a map, a Gantt chart, a survival curve, a 
 ## Not known yet
 
 - What it does with real students' files.
-- How the plan and the look do through the app's own AI call. Every test of them so far ran Haiku another way, and the site's tests use a stand-in. Whether the API accepts the two answers' shapes isn't known either: `npm run probe:ai` now sends them, and it is paid for, so it is run by hand.
+- How the plan and the look at the pictures do through the app's own AI call, what they cost there and how long a student waits. Every test of them so far ran Haiku another way, and the site's tests use a stand-in. Whether the API accepts the two answers' shapes isn't known either: `npm run probe:ai` now sends them, and it is paid for, so it is run by hand.
 - How it looks in Firefox, on a real phone and on real paper, and how it sounds in a screen reader.
 - Graphs already inside a PDF aren't read.
