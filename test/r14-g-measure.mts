@@ -123,6 +123,29 @@ for (const [heads, title, say, what] of STRIPS) {
   );
   is("and asked again by name", /about Brightness/.test(askAgain(a, paper) ?? ""), askAgain(a, paper));
 }
+// What the rows are called is no measure, numbered or not: loaves, and a heading that has the word in it.
+{
+  const rows: Row[] = [
+      ["Loaf", "Oven", "Rise (mm)", "Loaf weight (g)"],
+      ...Array.from(
+        { length: 24 },
+        (_, i): Row => [1 + (i % 12), i < 12 ? "Stone" : "Steel", 60 + ((i * 7) % 19) + (i < 12 ? 14 : 0), 800 + ((i * 13) % 40)],
+      ),
+    ],
+    { d } = await go(
+      {
+        title: "Loaves from the stone oven came out highest",
+        measure: "Rise, mm",
+        rows: [
+          ["Stone", 82.9],
+          ["Steel", 68.9],
+        ],
+        rowIs: "oven",
+      },
+      { say: "Mean rise was 82.9 mm in the stone oven and 68.9 mm in the steel one.", csv: rows },
+    );
+  is("loaves are what was baked", !d.misses.some((m) => /which the files measure/.test(m.what)), d.misses.map((m) => m.what).join(" ; "));
+}
 const FINE: [string, Row[], number, string][] = [
   ["Ash took the most money", films, 2, "Takings, \u00a3m"],
   ["Orchard won by a distance", bees, 1, "Honey, kg"],

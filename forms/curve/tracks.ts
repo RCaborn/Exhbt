@@ -1,3 +1,4 @@
+import { bothMove } from "../../both";
 import {
   beside,
   wordsFor,
@@ -171,6 +172,15 @@ const lead = (g: Graph): string => {
       .filter((q) => q.at >= 0)
       .sort((a, b) => a.at - b.at);
   return named[0]?.p ?? partsOf(g)[0]!;
+};
+/** The measures that stand out: the one the title is about, and the other one too where the title sets both of them moving. */
+const lit = (g: Graph): Set<string> => {
+  const title = titleOf(g),
+    t = title.toLowerCase(),
+    one = lead(g),
+    at = (p: string) => ({ name: inWords(g, p), at: t.indexOf(inWords(g, p).split(" ")[0]!) }),
+    a = at(one);
+  return new Set([one, ...partsOf(g).filter((p) => p !== one && a.at >= 0 && at(p).at > a.at && bothMove(title, a, at(p)))]);
 };
 const inTitle = (g: Graph, v: number, dp: number): boolean =>
   new RegExp(`(?<![\\d.])${number(v, dp).replace(".", "\\.")}(?!\\d|\\.\\d)`).test(titleOf(g));
@@ -381,7 +391,7 @@ export const tracks: Kind = {
       X = g.val("x"),
       B = downward(g) ? foremost(g) : [],
       H = s.tall ?? s.w * 0.75,
-      first = lead(g),
+      bright = lit(g),
       xs = X.filter((v): v is number => v !== null),
       lo = Math.min(...xs),
       hi = Math.max(...xs),
@@ -391,7 +401,7 @@ export const tracks: Kind = {
     s.h = H;
     T.forEach((t, k) => {
       const [a, b] = ends(t),
-        on = t.part === first;
+        on = bright.has(t.part);
       if (down) {
         const w = (s.w - pad * 2 - 14 * (T.length - 1)) / T.length,
           x0 = pad + k * (w + 14),
@@ -592,7 +602,7 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
   const T = tracksOf(g),
     X = g.val("x"),
     B = bandsOf(g),
-    first = lead(g),
+    bright = lit(g),
     z = s.tag,
     big = s.phone ? 21 : 25,
     xs = X.filter((v): v is number => v !== null),
@@ -634,7 +644,7 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
   const n = Math.max(...T.map((t) => t.i.length)),
     rad = n > 700 ? (s.phone ? 1.05 : 1.25) : n > 240 ? 1.5 : 2;
   T.forEach((t, k) => {
-    const on = t.part === first,
+    const on = bright.has(t.part),
       [a, b] = ends(t),
       y = scale(a, b, tops[k]! + h, tops[k]!),
       pts = t.i.map((i, j): P => [x(X[i]!), y(t.V[j]!)]),

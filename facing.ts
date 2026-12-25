@@ -7,7 +7,8 @@ import type { Copied } from "./plan";
  */
 /** What sets the first named thing against the second. */
 const AGAINST =
-    /\b(?:beats?|beaten|outdid|outperformed|outscored|outlasted|overtook|than|over|ahead of|behind|above|below|and|or|versus|vs|against|matched|led|lost to|instead of|rather than)\b/i,
+    /\b(?:beats?|beaten|outdid|outperformed|outscored|outlasted|overtook|than|over|ahead of|behind|above|below|versus|vs|against|matched|led|lost to|instead of|rather than)\b/i,
+  /** What makes two joined names a comparison. */ APART = /\b(?:differ\w*|same|alike|equal\w*|apart|between|gap|matched|level|neck and neck)\b/i,
   /** Words that a set of names shares and that name no factor. */ BARE =
     /^(?:the|a|an|of|in|on|at|with|without|no|not|and|or|to|for|after|before|by|per|all|group|class|year|day|week|set|test|one|two|three)$/;
 /** One of two occasions, for the same things. */
@@ -25,7 +26,9 @@ function facedAt(title: string, names: readonly string[]): { by: "names" | "fact
     P = N.map((n) => ({ n, at: at(title, n) })).sort((a, b) => a.at - b.at);
   if (
     P.every((p) => p.at >= 0) &&
-    AGAINST.test(title.slice(P[0]!.at + P[0]!.n.length, P[1]!.at)) &&
+    // "Rye and oats sold out" is one thing said of both. "Rye and oats sold alike" sets one against the other.
+    (AGAINST.test(title.slice(P[0]!.at + P[0]!.n.length, P[1]!.at)) ||
+      (/\b(?:and|or)\b/i.test(title.slice(P[0]!.at + P[0]!.n.length, P[1]!.at)) && APART.test(title))) &&
     !/[,;]/.test(title.slice(P[0]!.at + P[0]!.n.length, P[1]!.at))
   )
     return { by: "names", at: P[0]!.at };

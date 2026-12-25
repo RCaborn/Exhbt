@@ -38,6 +38,7 @@ for (const q of TURNED) {
 }
 is("the subject is the second of its pair, the dark one", faced(TURNED[0]!).across[1]!.name === "Peat");
 const LEFT: Copied[] = [
+  p("Peat and bark sprouted early but grew slowly", ["Sprouting", "Growth"], two("Peat", "Bark")),
   p("The greenhouse beat outdoors for peat and bark", ["Greenhouse", "Outdoors"], two("Peat", "Bark")),
   p("Peat gained more than bark over the season", ["Before", "After"], two("Peat", "Bark"), "pairs"),
   p("Seedlings came up in every bed", ["Clay", "Sand"], two("Peat", "Bark")),

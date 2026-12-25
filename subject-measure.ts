@@ -6,7 +6,8 @@ import { headingUnit, plainName, squash } from "./num";
 import type { Material } from "./read-all";
 import { same } from "./said";
 import { namesRow, placesRow } from "./serial";
-import type { Col } from "./table";
+import type { Col, Table } from "./table";
+import { onlyNames } from "./forms/one-mark";
 
 /**
  * The measure the title is about is in the picture. "Shorter films took more at the door" over a ranking of running times is true and shows nothing: the takings are a column nobody drew. This looks for a clear mismatch only: the title uses the words of a measure the files have and the picture hasn't, and not one word that is on the picture.
@@ -32,12 +33,12 @@ function drawnFrom(g: Checked, C: readonly Col[]): Set<Col> {
   }
   return out;
 }
+/** A column of numbers that says which thing a row is, and measures nothing. */
+const thing = (t: Table, c: Col): boolean => namesRow(t, c) || placesRow(t, c) || onlyNames(t, c);
 /** The measures of the files that the title names and the picture leaves out, where it names nothing that is there. */
 export function leftUndrawn(g: Checked, title: string, m: Material): string[] {
   const T = told(title),
-    cols = m.tables.flatMap((t) =>
-      t.made ? [] : t.cols.filter((c) => !c.made && !!c.num && c.type !== "date" && !namesRow(t, c) && !placesRow(t, c)),
-    );
+    cols = m.tables.flatMap((t) => (t.made ? [] : t.cols.filter((c) => !c.made && !!c.num && c.type !== "date" && !thing(t, c))));
   if (T.length < 2 || cols.length < 2) return [];
   const who = new Set(
       m.tables.flatMap((t) =>
@@ -64,7 +65,13 @@ export function leftUndrawn(g: Checked, title: string, m: Material): string[] {
   if (T.some((w) => !VAGUE.test(w.w) && on.some((x) => same(x, w)))) return [];
   // A word that is also a name in the files, a kind of tree or a town, is said of that and not of a measure.
   const names = m.tables.flatMap((t) => t.cols.filter((c) => !c.num && c.levels).flatMap((c) => c.levels!.slice(0, 60))).slice(0, 600),
-    N = names.length ? told(names.join(" ; ")) : [];
+    /* So is the heading over the things themselves: "Hens on maize grew fastest" is about the growth, though the file numbers its hens in a column called hen. */ N =
+      told(
+        [
+          ...names,
+          ...m.tables.flatMap((t) => t.cols.filter((c) => !c.num || thing(t, c)).map((c) => headingUnit(plainName(c.name)).short || c.name)),
+        ].join(" ; "),
+      );
   return [
     ...new Set(
       cols
