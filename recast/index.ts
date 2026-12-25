@@ -1,0 +1,10 @@
+import type { Reading } from "../recast";
+import { across } from "./across";
+import { arms } from "./arms";
+import { gain } from "./gain";
+import { joined } from "./joined";
+import { levels } from "./levels";
+import { twice } from "./twice";
+
+/** Every other way round a table is read. A new one is one more file and one more line here; the order is the order their offers are made in. */
+export const READINGS: readonly Reading[] = [arms, twice, gain, across, levels, joined];

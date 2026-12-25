@@ -41,6 +41,9 @@ const REPEAT = /^(trial|run|rep|repeat|replicate|reading|attempt|test|sample|mea
 export function gather(t: RawTable): RawTable {
   const at = t.head.map((h) => /^(.*?[A-Za-z])[\s_#.-]*(\d{1,2})\b(.*)$/.exec(h.trim())), stem = at.map((m) => (m && REPEAT.test(m[1]!.trim()) ? `${m[1]!.trim().toLowerCase()}|${m[3]!.trim()}` : ""));
   const key = stem.find((s) => s && stem.filter((q) => q === s).length >= 3); if (!key) return t;
+  const nth = at.flatMap((m, i) => (stem[i] === key ? [Number(m![2])] : []));
+  // t0, t15 and t30 are times and no repeats: a reading taken again is counted one, two, three.
+  if (/^(?:t|time)\|/.test(key) && nth.some((v, k) => k > 0 && v - nth[k - 1]! !== 1)) return t;
   const reps = stem.flatMap((s, i) => (s === key ? [i] : [])), rest = t.head.flatMap((h, i) => (reps.includes(i) || /\b(mean|average|avg|sd|std|median|range|uncertainty|error)\b/i.test(h) ? [] : [i]));
   if (!rest.length || rest.length > 6 || t.rows.length * reps.length > 200_000 || t.rows.some((r) => reps.some((i) => r[i] && !isNumberish(r[i]!) && !isGap(r[i]!)))) return t;
   const tail = key.split("|")[1]!, unit = tail.replace(/[()/\s]/g, ""), name = /^(s|sec|secs|seconds|min|mins|ms)$/i.test(unit) || /^(time|t)\|/.test(key) ? "Time" : "Reading", word = at[reps[0]!]![1]!.trim();
