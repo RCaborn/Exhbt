@@ -685,7 +685,19 @@ export function offersIn(t: Table, m: Material): Offer[] {
         x.kind === "up" ? "core" : "strips",
         { x: x.col.name, ...Object.fromEntries(w.at.flat().map((c, k) => [`m${k}`, c.name])) },
         fit("", things.map(lower), `, ${over(w.places)} side by side`),
-        { places: w.places, things, long: true, first: true },
+        {
+          places: w.places,
+          things,
+          long: true,
+          // Two things that go round together have a picture of their own, one against the other. Strips come before it where a level or a lag asks for them.
+          ...(apart(
+            w.things,
+            w.things.map((c) => called(c, m)),
+            m,
+          )
+            ? { first: true }
+            : {}),
+        },
       ),
     ].filter((o) => o.set!.as === "strips");
   }

@@ -153,6 +153,16 @@ if (T) {
 await needs(file("Three tanks", HEAD, long(["East", "West", "North"]), said), "strips", "Oxygen in the west tank fell below the 5 mg/L newts need", {
   spare: ["edit"],
 });
+{
+  const first = async (text: string) => offered(await read(file("Order", HEAD, long(["East", "West"]), text)))[0]?.set?.first === true;
+  is("tanks: a level puts the strips first", await first(said));
+  is(
+    "tanks: and so does one peak after another",
+    await first("Water temperature, oxygen and snails each week. Snails peaked a week after the water temperature did."),
+  );
+  is("tanks: with neither, they stand behind the others", !(await first("Water temperature, oxygen and snails each week in two tanks.")));
+  is("tanks: nor do they for a mean", !(await first("The oxygen and the water temperature had a mean of 9 in both tanks.")));
+}
 for (const [n, f] of [
   ["at other times than each other", file("Shifted", HEAD, long(["East", "West"], 9), said)],
   ["four of them", file("Four", HEAD, long(["East", "West", "North", "South"]), said)],
