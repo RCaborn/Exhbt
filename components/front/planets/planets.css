@@ -436,6 +436,13 @@
   .front-rota {
     margin-top: clamp(3.5rem, 12svh, 8rem);
   }
+  /* The window its page comes out of waits above the strip, over the planets, and must let every press through to them. */
+  .front-rota .front-face {
+    pointer-events: none;
+  }
+  .front-rota .front-face > div {
+    pointer-events: auto;
+  }
 
   /* ---- the button over the foot of the window, on a phone ---- */
   .front-planets-float {
