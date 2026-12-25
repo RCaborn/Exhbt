@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
+import { demoExhbts } from "../lib/exhbt";
 import { NEW_PAGES } from "../lib/home-switch";
 import { legalUpdatedLabel } from "../lib/legal";
 import { liveParts } from "./live-vars";
@@ -61,6 +63,34 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
     // The new pages' own addresses, and what development and the design lab have, aren't there.
     for (const path of ["/new", "/new/pricing", "/dev/home?switch=off", "/dev/front/home", "/admin/try"]) {
       expect([404, 307], path).toContain((await request.get(path, { maxRedirects: 0 })).status());
+    }
+  });
+
+  test("every page the build made once and keeps can be made again with the live site's settings", async ({ page, request }) => {
+    // The build has no switches set, so a page can be fine there and read a cookie once a switch is on: Next then answers 500.
+    // The live site keeps no copies, so everyone who asked got that. This server would go on handing out the build's copy, so
+    // each page is made again here the way Next itself asks for it, with the build's own token.
+    const { routes, preview } = JSON.parse(readFileSync(".next/prerender-manifest.json", "utf8")) as { routes: Record<string, { initialRevalidateSeconds: number | false }>; preview: { previewModeId: string } };
+    const kept = Object.keys(routes).filter((r) => typeof routes[r]!.initialRevalidateSeconds === "number");
+    expect(kept).toEqual(expect.arrayContaining(["/demo/small-planets", "/legal/privacy"]));
+    const answers: Record<string, string> = {};
+    for (const path of kept) {
+      const res = await request.get(path, { headers: { "x-prerender-revalidate": preview.previewModeId }, maxRedirects: 0 });
+      answers[path] = `${res.status()} ${res.headers()["x-nextjs-cache"]}`;
+      // Asked for this way it is the kept page itself, whatever the new Home's switch says, and its button follows the live one.
+      if (path === "/demo/small-planets") expect(await res.text()).toMatch(/ data-demo-note[\s\S]{0,1500}? href="[^"]*\/build"[\s\S]{0,500}?>Build your exhbt</);
+    }
+    expect(answers).toEqual(Object.fromEntries(kept.map((path) => [path, "200 REVALIDATED"])));
+    // The example's kept pages are the ones from before the new Home. While it is on, the address answers with the new one, drawn for each request.
+    for (const { slug } of demoExhbts) {
+      const res = await page.goto(`/demo/${slug}?look=night2`);
+      expect([res!.status(), res!.headers()["x-nextjs-cache"]], slug).toEqual([200, undefined]);
+      await expect(page.locator(".front-example-page"), slug).toHaveAttribute("data-theme", "night2");
+      // Told as its story, with today's bars: new graphs are off.
+      await expect(page.locator("article [data-story]"), slug).toHaveCount(1);
+      await expect(page.locator("article [data-part=story] [data-chart]"), slug).toHaveCount(1);
+      await expect(page.locator("[class*='gx-']"), slug).toHaveCount(0);
+      await expect(page.locator(".front-example-bar").getByRole("link", { name: "Get your own" }), slug).toHaveAttribute("href", /\/build$/);
     }
   });
 

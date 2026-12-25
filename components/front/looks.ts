@@ -17,6 +17,9 @@ export async function eightLooks(): Promise<readonly PortfolioTheme[]> {
   return all.filter((t, i) => all.findIndex((o) => o.look === t.look) === i);
 }
 
+/** The look an address of the example asks for (?look=plate). One nobody is offered now, or none, is the first. */
+export const chosenLook = (looks: readonly PortfolioTheme[], look: unknown): PortfolioTheme => looks.find((t) => t.id === look) ?? looks[0]!;
+
 /** One look for each plan: the one everyone has, Premium's first and Max's Night. */
 export async function planLooks(): Promise<Record<"free" | "premium" | "max", PortfolioTheme>> {
   const looks = await eightLooks();

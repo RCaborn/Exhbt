@@ -90,10 +90,10 @@ test.describe("the rule that decides, run directly, as the live site runs it", (
     const yearly = { active: true, type: "recurring", recurring: { interval: "year" } };
     const monthly = { active: true, type: "recurring", recurring: { interval: "month" } };
     expect(checkoutPriceProblem("premium", yearly)).toBeNull();
-    expect(checkoutPriceProblem("max", monthly)).toBeNull();
+    expect(checkoutPriceProblem("max", yearly)).toBeNull();
     expect(checkoutPriceProblem("premium", { ...yearly, active: false })).toMatch(/switched off/);
     expect(checkoutPriceProblem("premium", { active: true, type: "one_time", recurring: null })).toMatch(/one-off/);
-    expect(checkoutPriceProblem("max", yearly)).toMatch(/every year/);
+    expect(checkoutPriceProblem("max", monthly)).toMatch(/renews every month\. This plan renews every year/);
     expect(checkoutPriceProblem("premium", monthly)).toMatch(/every month/);
     expect(publicStripeReason("  No such price.\n")).toBe("No such price.");
     expect(publicStripeReason("key sk_test_abc123 whsec_secret")).toBe("key");

@@ -100,7 +100,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.locator("article [data-catalogue]")).toHaveCount(0);
     // In the plain words: the example names Alex only in the words Alex approved (decision 0038).
     await expect(page.getByRole("link", { name: "All the work" }).first()).toHaveAttribute("href", "/demo");
-    await page.getByRole("link", { name: /Checked by exhbt/ }).click();
+    await page.getByRole("link", { name: "What Exhbt checks", exact: true }).click();
     await expect(page).toHaveURL(/\/how-to-read-an-exhbt#checks$/);
     await expect(page.locator("#checks")).toBeInViewport();
   });

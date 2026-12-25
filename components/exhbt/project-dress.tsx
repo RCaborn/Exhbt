@@ -1,4 +1,3 @@
-import { Chart } from "@/components/charts/Chart";
 import { Graph, LineGraph } from "@/components/graphs/Graph";
 import { drawLine } from "@/components/graphs/drawn";
 import type { ProjectDress } from "@/components/portfolio/page-ctx";
@@ -7,7 +6,7 @@ import { isProtected } from "@/lib/exhbt/charts";
 import { rowsFileOf } from "@/lib/graph-recipe";
 import type { PlotData } from "@/lib/graphs/recipe";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
-import { dressParts } from "./project-dress-parts";
+import { plainDress } from "./project-dress-parts";
 
 /** The rows of the graphs that keep them in a file of their own, by the file's id, with where a visitor's browser may fetch them (graphFiles, lib/graph-store.ts). */
 export type GraphFiles = ReadonlyMap<string, { rows: PlotData; url: string | null }>;
@@ -21,17 +20,16 @@ export type GraphFiles = ReadonlyMap<string, { rows: PlotData; url: string | nul
  * chart, as is any whose numbers are protected.
  */
 export function projectDress(theme: PortfolioTheme, files?: GraphFiles): ProjectDress {
-  const parts = dressParts(theme);
+  const today = plainDress(theme);
   const source = ({ chart, recipe }: SectionOf<"graph">) => {
     if (!recipe || isProtected(chart)) return null;
     const file = rowsFileOf(recipe), kept = file ? files?.get(file) : undefined;
     return file && !kept ? null : { recipe, rows: kept?.rows, rowsUrl: kept?.url, theme };
   };
   return {
-    ...parts,
-    theme,
+    ...today,
     chart: (data, s) => {
-      const plain = parts ? parts.chart(data) : <Chart data={data} />, of = s && source(s);
+      const plain = today.chart(data), of = s && source(s);
       return of ? <Graph {...of} fallback={plain} /> : plain;
     },
     line: (s, { after }) => {

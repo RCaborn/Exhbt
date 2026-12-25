@@ -98,29 +98,29 @@ async function post(request: APIRequestContext, payload: string) {
 }
 
 test.describe("Plan prices", () => {
-  test("the pricing page, home page and terms give each plan its own period", async ({ page }) => {
+  test("the pricing page, home page and terms price both plans by the year", async ({ page }) => {
     await asItWas(page);
     expect(BILLING_PERIODS.premium).toBe("year");
-    expect(BILLING_PERIODS.max).toBe("month");
+    expect(BILLING_PERIODS.max).toBe("year");
     await page.goto("/pricing");
     await expect(page.locator("#premium")).toContainText(`${PRICES.premium}a year`);
-    await expect(page.locator("#max")).toContainText(`${PRICES.max}a month`);
+    await expect(page.locator("#max")).toContainText(`${PRICES.max}a year`);
     await expect(page.getByText(/paid by card through Stripe/)).toBeVisible();
 
     await page.goto("/");
-    await expect(page.getByText("a year", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("a month", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("a year", { exact: true })).toHaveCount(2);
+    await expect(page.getByText("a month", { exact: true })).toHaveCount(0);
 
     await page.goto("/legal/terms");
-    await expect(page.getByText(/billed once a year and Max once a month, through Stripe/)).toBeVisible();
+    await expect(page.getByText(/Both are billed once a year, through Stripe/)).toBeVisible();
     // The terms give the address in more than one section now; this is the one under Contact.
     await expect(page.getByText(/Questions about these terms/).getByRole("link", { name: "hello@exhbt.co.uk" })).toBeVisible();
   });
 
-  test("signed in, the billing page prices each plan on its own period", async ({ page }) => {
+  test("signed in, the billing page prices both plans by the year", async ({ page }) => {
     await page.goto(`/auth/dev?email=${unique("prices")}@example.com&next=/account/billing`);
     await expect(page.getByText(`${PRICES.premium} a year`, { exact: true })).toBeVisible();
-    await expect(page.getByText(`${PRICES.max} a month`, { exact: true })).toBeVisible();
+    await expect(page.getByText(`${PRICES.max} a year`, { exact: true })).toBeVisible();
   });
 });
 
