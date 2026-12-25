@@ -102,6 +102,15 @@ if (!only) {
   line("grid-link-1", "marks", "The bigger the dot, the closer the link. Open dots are below zero.");
   // In some looks every line across is dotted, so what holds 19 in 20 is the bracket.
   line("356-every*", "guides", "The bracket holds 19 in 20, from −0.1 cm to +3.2 cm.");
+  line("523-every*", "guides", "The full-height line is the start.");
+  // Two lines read off at two places: the last of them, each with its own.
+  line("331-every*", "finding", "Bold: BBR, 65.7 at 5% against 7.0 for CUBIC.");
+  // Two shares set against each other come together, with the finding, and neither is large before it.
+  line("212-every*", "finding", "Bold: Free induction, with 83% left at week 26 against 58%.");
+  is(
+    "212-every*: neither share stands before the finding",
+    !drawn("212-every*", 340).some((p) => early(p) && /^\d+%$/.test(p.text ?? "") && loud(p)),
+  );
   // A wide picture names three groups of stars and a narrow one two.
   line("520-every*", "groups", "181 belong to the cluster. The paler ones are other stars.");
   // Both books have a bracket and a name.

@@ -882,7 +882,10 @@ function draw(s: Scene, g: Graph): void {
     quiet = read.filter((r) => !loud.includes(r));
   for (const r of loud) {
     clear.bar(X - 6, r.y - 6, X + 6, r.y + 6, 1);
-    s.marks(r.c === front ? "finding" : "guides", shade(r.c), [[X, r.y]], r.c === front ? 6 : 5.2, { halo: true, sole: true });
+    s.marks(r.c === front ? "finding" : front ? "guides>finding" : "guides", shade(r.c), [[X, r.y]], r.c === front ? 6 : 5.2, {
+      halo: true,
+      sole: true,
+    });
   }
   // The moment itself is said at the head of its line, and the numbers stand off the lines on the side with air.
   const head = [{ text: when(g, at, true), tone: "muted" as const }],
@@ -924,7 +927,12 @@ function draw(s: Scene, g: Graph): void {
         : room
           ? [...up.map((p) => ({ x: X - (p.x - X), y: p.y, ax: 1 as const, ay: 1 as const })), ...up, ...dn]
           : [...up, ...dn],
-      layer = r.c === front ? ("finding" as const) : ("groups>guides" as const);
+      layer =
+        r.c === front
+          ? ("finding" as const)
+          : front
+            ? /* The shares are set against each other, so they come together. */ ("groups>finding" as const)
+            : ("groups>guides" as const);
     void (
       clear.put(layer, lines, spots) ||
       clear.put(

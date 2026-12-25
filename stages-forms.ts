@@ -381,7 +381,9 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
         .find(Boolean),
       unit = w.set<string>("unit") ?? (when ? small(when[1]!) : ""),
       at = w.set<number>("at") ?? when?.[2],
-      f = w.numbers("finding")[0],
+      big1 = w.steps.finding.filter((p) => p.tag === "text" && /\bgx-f\b/.test(p.cls) && /^\d/.test(p.text ?? "")),
+      f = (big1.find((p) => !/\bgx-mute\b/.test(p.cls)) ?? big1[0])?.text ?? w.numbers("finding")[0],
+      other = big1.length === 2 && w.levels("name").length === 2 ? big1.find((p) => p.text !== f)?.text : undefined,
       hot = strongs(w).at(-1),
       dark = w.bold()[0]?.title.split(",")[0] ?? hot,
       c = w.count,
@@ -404,7 +406,11 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
         at !== undefined && `The dotted line is ${unit} ${at}.`,
         "The number is the share still there.",
       ],
-      finding: [dark && f && at !== undefined && `Bold: ${dark}, with ${f} left at ${unit} ${at}.`, dark && `Bold: ${dark}.`],
+      finding: [
+        dark && f && other && at !== undefined && `Bold: ${dark}, with ${f} left at ${unit} ${at} against ${other}.`,
+        dark && f && at !== undefined && `Bold: ${dark}, with ${f} left at ${unit} ${at}.`,
+        dark && `Bold: ${dark}.`,
+      ],
     };
   },
 
@@ -1088,6 +1094,9 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
         w.has("groups", /gx-(?:soft|strong)\b/) && "Each dot is the estimate itself.",
       ],
       guides: [
+        /* Each estimate has an upright line of its own. */ w.set("event") &&
+          w.rule("guides", true) === "The upright line" &&
+          `The full-height line is the ${small(w.texts("guides")[0] ?? w.set<string>("event")!)}.`,
         w.r.guide || w.set("event") ? `${w.rule("guides", true)} is the ${small(w.texts("guides")[0] ?? w.set<string>("event") ?? "start")}.` : false,
       ],
       finding: [
@@ -1471,14 +1480,22 @@ function curve(w: Told): Says {
         )
       : [],
     said = w.own.startsWith(one) && one ? w.printed(w.own.slice(one.length).trim()) : "",
-    /* Both lines read off at one place: the picked-out line's number, the other's, and where. */
+    /* Both lines read off at one place, or at two and then the last: the picked-out line's number, the other's, and where. */
     both = (() => {
-      const here = [...new Set((w.set<string[]>("pins") ?? []).map((t) => /\|(at [^|]+)$/.exec(t)?.[1]))],
+      const pins = (w.set<string[]>("pins") ?? []).map((t) => /^at\|([^|]+)\|y\|1\|(\d+)\|(at [^|]+)$/.exec(t)),
+        here = [...new Set((w.set<string[]>("pins") ?? []).map((t) => /\|(at [^|]+)$/.exec(t)?.[1]))],
         nums = pin.filter(isNumber),
         mine = w.offers.find((q) => one && q.key.startsWith("at:") && q.key.endsWith(`:y:${one}`)),
         i = mine ? nums.findIndex((t) => parseFloat(t.replace(/,/g, "")) === mine.value) : -1;
-      return names.length === 2 && here.length === 1 && here[0] && nums.length === 2 && i >= 0
-        ? [nums[i]! + (mine!.unit && !nums[i]!.includes(mine!.unit) ? ` ${mine!.unit}` : ""), nums[1 - i]!, here[0]]
+      if (names.length === 2 && here.length === 1 && here[0] && nums.length === 2 && i >= 0)
+        return [nums[i]! + (mine!.unit && !nums[i]!.includes(mine!.unit) ? ` ${mine!.unit}` : ""), nums[1 - i]!, here[0]];
+      // Printed in the pins' own order, each with its place under it.
+      const said1 = w.texts("finding").map((t) => /^(\S+(?: \S+)?) (at .+)$/.exec(t)),
+        k = w.levels("name").findIndex((l) => l.name === one),
+        n = pins.findLastIndex((q) => Number(q?.[2]) === k),
+        o = pins.findLastIndex((q) => q?.[2] !== undefined && Number(q[2]) !== k && q[1] === pins[n]?.[1]);
+      return names.length === 2 && k >= 0 && n >= 0 && o >= 0 && pins.length === said1.length && said1.every((q, h) => q && q[2] === pins[h]?.[3])
+        ? [said1[n]![1]!, said1[o]![1]!, said1[n]![2]!]
         : undefined;
     })();
   void x;
