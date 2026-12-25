@@ -1,7 +1,7 @@
 import type { Shape } from "../../limits";
 import { paintOf, r1, shapePath } from "../marks";
 import type { Layer, Scene } from "../scene";
-import { tangles, type Spot } from "../../tangled";
+import { tangles, type Bar, type Spot } from "../../tangled";
 
 /**
  * How each line is painted, so that lines that cross can be followed from end to end: in one of the drawing's shades, solid or broken in a way of its own, with
@@ -33,8 +33,11 @@ const FREE: Paint[] = [
   BROKEN = ["long", "dots", "mixed", "short", "far", "twice"] as const;
 
 /** `lines` come in their order, each with its stretches as places on the plot. `apart` asks for a look of its own for every line, as a key needs. */
-export function lineLooks(lines: readonly { runs: readonly (readonly Spot[])[]; dash?: string; dark: boolean; marked: boolean }[], apart = false): LineLook[] {
-  const pairs = tangles(lines.map((l) => l.runs)),
+export function lineLooks(lines: readonly { runs: readonly (readonly Spot[])[]; bars?: readonly Bar[]; dash?: string; dark: boolean; marked: boolean }[], apart = false): LineLook[] {
+  const pairs = tangles(
+      lines.map((l) => l.runs),
+      lines.map((l) => l.bars),
+    ),
     own = [...new Set(lines.flatMap((l) => (l.dash ? [l.dash] : [])))],
     dashOf = (l: { dash?: string }): LineLook["dash"] => (l.dash ? BROKEN[Math.min(own.indexOf(l.dash), BROKEN.length - 1)]! : ""),
     plain = (l: (typeof lines)[number]): LineLook => ({ tone: l.dark ? "strong" : "soft", dash: dashOf(l), sign: "disc" }),

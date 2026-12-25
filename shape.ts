@@ -337,10 +337,16 @@ function followed(T: Theirs, seen: Seen, shown: Shown, at: ReturnType<typeof pla
       const q = seen.sets[shown.sets.findIndex((k) => k.name === s.name)];
       return q?.line ? { ...q.line, form: q.signs > 1 ? (q.look[0]?.form ?? "") : "" } : null;
     }),
-    same = tangles(runs).filter(([a, b]) => looks[a] && looks[b] && alike(looks[a]!, looks[b]!));
+    bars = own.map((s) =>
+      s.rows.flatMap((row) => {
+        const [v, a, b] = (["v", "lo", "hi"] as const).map((part) => at(row, part));
+        return v && (a || b) ? [{ x: v.x, from: (a ?? v).y, to: (b ?? v).y }] : [];
+      }),
+    ),
+    same = tangles(runs, bars).filter(([a, b]) => looks[a] && looks[b] && alike(looks[a]!, looks[b]!));
   return same.length
     ? [
-        `The lines of ${own[same[0]![0]]!.name || "one set"} and ${own[same[0]![1]]!.name || "another"} cross and look the same, so nobody can follow either${same.length > 1 ? `, and so do ${same.length - 1} more pairs` : ""}.`,
+        `The lines of ${own[same[0]![0]]!.name || "one set"} and ${own[same[0]![1]]!.name || "another"} run into each other and look the same, so nobody can follow either${same.length > 1 ? `, and so do ${same.length - 1} more pairs` : ""}.`,
       ]
     : [];
 }

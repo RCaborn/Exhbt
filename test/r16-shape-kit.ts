@@ -4,7 +4,7 @@ import { asTheirs } from "../as-theirs";
 import type { Checked } from "../draw";
 import type { PlotData } from "../recipe";
 import { measure } from "../picture/measure";
-import type { RawTable } from "../read";
+import { readFile, type RawTable } from "../read";
 import { drawnPdf, graphsOf, truth } from "./drawn-kit";
 import { answerOf, load, type Truth } from "./r15-picture-kit";
 import { SHAPED } from "./where";
@@ -25,6 +25,26 @@ export async function everyGraph(): Promise<Own[]> {
       r = measure(await load(join(at, file)), answerOf(t, true), file);
     if (r.sure) out.push({ id: f.slice(0, -5), by: "the picture", table: r.table! });
   }
+  return out;
+}
+
+const reports = new Map<string, Promise<RawTable[]>>();
+/** The graphs of one of the reports in test/shapes: most of them made for a fault that was found once. */
+export const shaped = (name: string): Promise<RawTable[]> => {
+  if (!reports.has(name))
+    reports.set(
+      name,
+      readFile({ name: `${name}.pdf`, bytes: new Uint8Array(readFileSync(join(SHAPED, `${name}.pdf`))) }).then((r) => r.tables.filter((t) => t.theirs)),
+    );
+  return reports.get(name)!;
+};
+/** Every graph of those reports. */
+export async function everyShaped(): Promise<Own[]> {
+  const out: Own[] = [];
+  for (const f of readdirSync(SHAPED)
+    .filter((q) => q.endsWith(".pdf"))
+    .sort())
+    for (const [i, table] of (await shaped(f.slice(0, -4))).entries()) out.push({ id: `${f.slice(0, -4)}#${i}`, by: "the file", table });
   return out;
 }
 
@@ -185,6 +205,155 @@ export const BREAKS: Record<string, (g: Full, t: RawTable) => Checked | null> = 
   },
 };
 
+const plainly = (g: Full) => g.recipe.set!.upIs === "numbers",
+  drawnAs = (g: Full) => g.recipe.set!.drawn as string[],
+  onBars = (g: Full) => drawnAs(g).some((d) => /bars|pieces|bins/.test(d)),
+  VALUES = ["v", "lo", "hi", "b0", "b1", "b2", "b3", "b4", "w0", "w1"],
+  /** Every number of the graph changed in one way, with its scale and the lines on it left where they stand beside the readings. */
+  every = (g: Full, by: (v: number, unit: number) => number): Full => {
+    for (const n of VALUES) {
+      const c = col(g, n);
+      if (c) c.v = (c.v as (number | null)[]).map((v) => (v === null ? v : by(v, 10 ** (c.dp ?? 0)))) as never;
+    }
+    const s = g.recipe.set!;
+    s.up = (s.up as number[]).map((v) => by(v, 1));
+    return g;
+  },
+  /** One reading moved by a share of the scale, towards its middle. */
+  nudged = (g: Full, by: number): Full | null => {
+    if (!plainly(g)) return null;
+    const c = col(g, "v")!,
+      k = 10 ** ((c.dp ?? 0) + 2),
+      v = (c.v as number[]).map((q) => q * 100),
+      half = (g.recipe.set!.up as number[])[0]! + sizeOf(g) / 2;
+    v[0] = Math.round(v[0]! + by * sizeOf(g) * k * (v[0]! / k > half ? -1 : 1));
+    c.v = v;
+    c.dp = (c.dp ?? 0) + 2;
+    return g;
+  };
+
+/** What else a right redraw was changed by, once somebody had been over the safeguard. Each of these went through the first time, or could have. */
+export const MORE: Record<string, (g: Full) => Checked | null> = {
+  "one reading moved by a thirtieth": (g) => nudged(g, 0.033),
+  "every number ten times too big": (g) => (!plainly(g) || g.recipe.set!.loose ? null : every(g, (v) => v * 10)),
+  "every number fifty more": (g) =>
+    // Where the scale runs over thousands, fifty is under the 2%.
+    !plainly(g) || onBars(g) || g.recipe.set!.loose || sizeOf(g) > 2000 ? null : every(g, (v, unit) => v + 50 * unit),
+  "one reading drawn twice": (g) => {
+    for (const c of g.data.cols) c.v = [...(c.v as number[]), (c.v as number[]).at(-1)!] as never;
+    g.data.rows++;
+    return g;
+  },
+  "the scale of numbers starting a tenth later": (g) => {
+    if (!plainly(g) || onBars(g)) return null;
+    const s = g.recipe.set!,
+      [lo, hi] = s.up as number[];
+    s.up = [lo! + 0.1 * sizeOf(g), hi!];
+    return g;
+  },
+  "the scale along starting a seventh earlier": (g) => {
+    const s = g.recipe.set!;
+    if (s.alongIs !== "numbers" && s.alongIs !== "dates") return null;
+    const [lo, hi] = s.along as number[];
+    s.along = [lo! - 0.15 * (hi! - lo!), hi!];
+    return g;
+  },
+  "the scale of numbers upside down": (g) => {
+    if (!plainly(g) || onBars(g)) return null;
+    g.recipe.set!.up = [...(g.recipe.set!.up as number[])].reverse();
+    return g;
+  },
+  "a line across it moved": (g) => {
+    const s = g.recipe.set!,
+      q = s.guide0 as number[] | undefined;
+    if (!q) return null;
+    s.guide0 = q.map((v, i) => (i % 2 ? v + (v > 0.5 ? -0.2 : 0.2) : v));
+    return g;
+  },
+  "a line across it tilted the other way": (g) => {
+    const s = g.recipe.set!,
+      q = s.guide0 as number[] | undefined;
+    if (!q || Math.abs(q[1]! - q[3]!) < 0.05) return null;
+    s.guide0 = [q[0]!, q[3]!, q[2]!, q[1]!];
+    return g;
+  },
+  "a line across it taken out": (g) => {
+    const s = g.recipe.set!;
+    if (!s.guide0 || s.guide1) return null;
+    delete s.guide0;
+    delete s.guideName0;
+    delete s.guideDashes;
+    return g;
+  },
+  "a line across it called something else": (g) => {
+    const s = g.recipe.set!;
+    if (!s.guideName0) return null;
+    s.guideName0 = "Average";
+    return g;
+  },
+  "marks on a line that had none": (g) => {
+    if (!drawnAs(g).includes("line")) return null;
+    g.recipe.set!.drawn = drawnAs(g).map((d) => (d === "line" ? "line with marks" : d));
+    return g;
+  },
+  "marks off a line that had them": (g) => {
+    if (!drawnAs(g).includes("line with marks")) return null;
+    g.recipe.set!.drawn = drawnAs(g).map((d) => (d === "line with marks" ? "line" : d));
+    return g;
+  },
+  "whole lines for broken ones": (g) => {
+    if (!(g.recipe.set!.dashes as string[] | undefined)?.some(Boolean)) return null;
+    delete g.recipe.set!.dashes;
+    return g;
+  },
+  "touching bars half as wide": (g) => {
+    const to = col(g, "to"),
+      at = col(g, "at")!;
+    if (!to) return null;
+    to.v = (to.v as number[]).map((v, i) => Math.round(((at.v as number[])[i]! + v) / 2));
+    return g;
+  },
+  "the last touching bar ending far later": (g) => {
+    const to = col(g, "to"),
+      v = to?.v as number[] | undefined,
+      n = (v?.length ?? 0) - 1,
+      s = g.recipe.set!;
+    if (!v) return null;
+    v[n] = (col(g, "at")!.v as number[])[n]! + 3 * (v[n]! - (col(g, "at")!.v as number[])[n]!);
+    s.along = [(s.along as number[])[0]!, (s.along as number[])[1]! * 1.05];
+    return g;
+  },
+  "a box's whisker a fifth longer": (g) => {
+    const c = col(g, "b4");
+    if (!c) return null;
+    (c.v as number[])[0] = Math.round((c.v as number[])[0]! + 0.2 * sizeOf(g) * 10 ** (c.dp ?? 0));
+    return g;
+  },
+  "the longest error bar half as long": (g) => {
+    const h = col(g, "hi"),
+      v = col(g, "v")!;
+    if (!h) return null;
+    const k = 10 ** (h.dp ?? 0),
+      long = real(h).map((q, i) => q - real(v)[i]!),
+      at = long.indexOf(Math.max(...long));
+    // Under a twenty-fifth of the scale, half of it is under the 2%.
+    if (long[at]! < 0.045 * sizeOf(g)) return null;
+    (h.v as number[])[at] = Math.round((real(v)[at]! + long[at]! / 2) * k);
+    return g;
+  },
+  "another word at the scale": (g) => {
+    const s = g.recipe.set!,
+      t = s.titles as string[] | undefined;
+    if (!t?.[1]) return null;
+    s.titles = [t[0]!, "Cost (\u00a3)"];
+    return g;
+  },
+  "the plot a fifth wider": (g) => {
+    g.recipe.set!.wide = (g.recipe.set!.wide as number) * 1.2;
+    return g;
+  },
+};
+
 function evenly(g: Full, scale: string): Checked | null {
   const c = col(g, "at")!;
   if (g.recipe.set!.alongIs !== scale || c.levels || g.data.cols.some((q) => q.name === "to")) return null;
@@ -207,5 +376,5 @@ function evenly(g: Full, scale: string): Checked | null {
 /** The redraw of one graph with one thing wrong, or null where there's nothing of the kind on it. */
 export function broken(own: Own, how: string): Checked | null {
   const q = asTheirs(own.table);
-  return "cant" in q ? null : BREAKS[how]!(copy(q.g as Full), own.table);
+  return "cant" in q ? null : (BREAKS[how] ?? MORE[how])!(copy(q.g as Full), own.table);
 }

@@ -45,9 +45,18 @@ export function tangled(a: readonly (readonly Spot[])[], b: readonly (readonly S
   }
   return false;
 }
+/** An error bar: the place it stands at and its two ends. */
+export type Bar = { x: number; from: number; to: number };
+/** Whether an error bar of one line runs into one of the other's at the same place. In one look nobody could say which end is whose. */
+const overlaid = (a: readonly Bar[] = [], b: readonly Bar[] = []): boolean =>
+  a.some((p) =>
+    b.some((q) => Math.abs(p.x - q.x) < 0.004 && Math.min(Math.max(p.from, p.to), Math.max(q.from, q.to)) - Math.max(Math.min(p.from, p.to), Math.min(q.from, q.to)) > TOUCH),
+  );
 /** Which of several lines are in such a tangle with another, by their place in the list. */
-export function tangles(lines: readonly (readonly (readonly Spot[])[])[]): [number, number][] {
-  return lines.flatMap((a, i) => lines.slice(i + 1).flatMap((b, j): [number, number][] => (tangled(a, b) ? [[i, i + 1 + j]] : [])));
+export function tangles(lines: readonly (readonly (readonly Spot[])[])[], bars: readonly (readonly Bar[] | undefined)[] = []): [number, number][] {
+  return lines.flatMap((a, i) =>
+    lines.slice(i + 1).flatMap((b, j): [number, number][] => (tangled(a, b) || overlaid(bars[i], bars[i + 1 + j]) ? [[i, i + 1 + j]] : [])),
+  );
 }
 /** A line's stretches: a new one wherever it breaks. */
 export function runsFrom<A extends Spot>(pts: readonly A[], on: (p: A, i: number) => boolean): A[][] {

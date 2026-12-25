@@ -82,7 +82,9 @@ export function looksOf(g: Graph, way: Way | null): Map<number, LineLook> {
     on = g.val("on"),
     all = marksOf(g).filter((m) => m.at !== null && m.v !== null),
     dark = darkRows(g),
-    dashes = setting<string[]>(g, "dashes", []);
+    dashes = setting<string[]>(g, "dashes", []),
+    [lo, hi] = [g.val("lo"), g.val("hi")],
+    height = (v: number) => (lies(g) ? up(v) : 1 - up(v));
   const lines = rows.map((r) => {
     const way1 = setting<number[] | null>(g, `path${r}`, null);
     return {
@@ -92,6 +94,11 @@ export function looksOf(g: Graph, way: Way | null): Map<number, LineLook> {
             all.filter((m) => m.row === r).map((m) => ({ k: m.k, ...(lies(g) ? { x: along(m), y: up(m.v!) } : { x: along(m), y: 1 - up(m.v!) }) })),
             (p) => !!on[p.k],
           ),
+      bars: all.flatMap((m) =>
+        m.row === r && (typeof lo[m.k] === "number" || typeof hi[m.k] === "number")
+          ? [{ x: along(m), from: height(lo[m.k] ?? m.v!), to: height(hi[m.k] ?? m.v!) }]
+          : [],
+      ),
       ...(dashes[r] ? { dash: dashes[r]! } : {}),
       dark: dark.includes(r) || (rows.length === 1 && names(g).length === 1 && !darkSteps(g).length),
       marked: drawnOf(g)[r] === "line with marks",

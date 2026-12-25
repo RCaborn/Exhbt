@@ -8,6 +8,7 @@ import { asTheirs } from "../as-theirs";
 import { layout, type Checked } from "../draw";
 import { formOf, read } from "../forms/all";
 import { readFile } from "../read";
+import { seenIn } from "../seen";
 import { keepsShape } from "../shape";
 import { drawn, material } from "./r13-b-kit";
 import { end, is } from "./ok";
@@ -69,10 +70,14 @@ if ("g" in ours) {
     keepsShape(theirs, layout(ours.g, 340, { height: 220 })).length === 0,
     ...keepsShape(theirs, layout(ours.g, 340, { height: 220 })),
   );
-  is(
-    "each volunteer is named at the peak, where the lines stand apart",
-    formOf("asked")!.count(read(ours.g), true) === "Each volunteer is named at their peak",
-    formOf("asked")!.count(read(ours.g), true),
-  );
+  // Six lines that rise together and cross leave no room for a pointer that keeps clear of the others' marks. Then the names stand in a column, in the lines' own
+  // order where they are furthest apart, each with its line's look beside it, and the words under the title say which place that is.
+  const words = formOf("asked")!.count(read(ours.g), true) ?? "",
+    hour = Number(/as the lines stand at ([\d.]+) h$/.exec(words)?.[1]),
+    { scene, svg } = layout(ours.g, 720),
+    named = [...seenIn(scene.shown!, svg).named].sort((a, b) => a.y - b.y).map((n) => scene.shown!.sets[n.set]!.name),
+    high = theirs.rows.filter((r) => Number(r[0]) === hour).sort((a, b) => Number(b[1]) - Number(a[1]));
+  is("the words say where the names' order comes from", hour > 0, words);
+  is("and the six names go down in that order", named.length === 6 && named.join() === high.map((r) => r[2]).join(), ...named);
 }
 end();

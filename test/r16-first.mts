@@ -8,6 +8,7 @@ import { layout, type Checked } from "../draw";
 import { figure } from "../draw/figure";
 import { firstView, offShape, redrawn, sameAsTheirs } from "../first";
 import { readFile, type RawTable } from "../read";
+import { seenIn } from "../seen";
 import { asked, askedOf } from "./r16-first-kit";
 import { ask, withFile, wrote } from "./r15-asked-kit";
 import { end, is } from "./ok";
@@ -117,10 +118,16 @@ for (const text of ["We logged the counts each day.", "The log book holds the co
 }
 
 /* Names where the lines stand apart. */
-const drawn = layout(g, 720).scene.shown!;
+const namesOn = (c: Checked) => {
+    const { scene, svg } = layout(c, 720),
+      all = seenIn(scene.shown!, svg).named;
+    return { all, right: scene.shown!.frame[2], xs: all.map((n) => Math.max(...n.marks.map((k) => scene.shown!.marks[k]!.x))) };
+  },
+  peaks = namesOn(g);
 is(
   "six lines that end together are named at their peaks",
-  drawn.named.length === 6 && drawn.named.every((n) => n.by === "mark" && n.x < drawn.frame[2] - 60),
+  peaks.all.length === 6 && peaks.all.every((n, i) => n.by === "mark" && peaks.xs[i]! < peaks.right - 60),
+  ...peaks.all.map((n) => n.word),
 );
 is("and the page says so", /Each volunteer is named at their peak/.test(plainView.words), plainView.words.slice(0, 200));
 const apart = await wrote("| Week | North | South |\n|---|---|---|\n| 1 | 10 | 12 |\n| 2 | 14 | 13 |\n| 3 | 30 | 15 |\n"),
@@ -139,7 +146,8 @@ const apart = await wrote("| Week | North | South |\n|---|---|---|\n| 1 | 10 | 1
 is(
   "lines that end apart are named at their ends",
   !!two.g &&
-    layout(two.g, 720).scene.shown!.named.every((n) => Math.abs(n.x - layout(two.g!, 720).scene.shown!.frame[2]) < 1) &&
+    namesOn(two.g).all.length === 2 &&
+    namesOn(two.g).xs.every((x) => Math.abs(x - namesOn(two.g!).right) < 1) &&
     /Each line is one site/.test(two.words),
   two.cant,
 );
