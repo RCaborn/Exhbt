@@ -1,7 +1,7 @@
 "use client";
 
 import "../../css/graph.css";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { graphRows } from "@/app/(app)/exhbts/[id]/graph-actions";
 import { Graph, GraphStep } from "@/components/graphs/Graph";
@@ -15,10 +15,11 @@ import { isSaid, rightMark, rowsFileOf, sayRight, swapPair } from "@/lib/graph-r
 import { heldBack, impossible } from "@/lib/graph-values";
 import { isForm, type PlotData, type Recipe } from "@/lib/graphs/recipe";
 import { useEnv, useRuntime } from "../../context";
+import { again } from "../../again";
 import { labelOf } from "../../labels";
 import { useDoc, useSection, useStore } from "../../store";
 import { Doubts } from "./Doubts";
-import { axesOf, canEditRows, cellIn, copiedRow, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, rowMore, rowOut, rowsOf, standsOn, type GraphSection, type Made, type Stand } from "./edit";
+import { axesOf, canEditRows, cellIn, copiedRow, letAsk, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, retitled, rowMore, rowOut, rowsOf, standsOn, type GraphSection, type Made, type Stand } from "./edit";
 import { NewGraph } from "./NewGraph";
 import { RowsGrid } from "./RowsGrid";
 import { TiedField } from "./TiedField";
@@ -33,6 +34,9 @@ import { useTyped } from "./typed";
 
 /** Numbers listed before "Show all": the ones the words say come first. */
 const LISTED = 5;
+
+/** "Could it be luck?", fetched when that part is opened. */
+const LuckPart = lazy(() => again(() => import("./LuckPart")).catch(() => ({ default: () => <p>This couldn&apos;t be fetched. Close the sheet and open it again.</p> })));
 
 /** The rows of a graph: the ones in the project, or the ones in its file once they have come. */
 function useRows(recipe: Recipe | undefined): { rows?: PlotData; state: "ready" | "coming" | "gone" } {
@@ -121,7 +125,7 @@ function Body({ id }: { id: string }): ReactNode {
       </div>
       <div className="xe-graph-parts">
         <Part name="Words">
-          <TiedField key={`${id} title`} label="Title" stored={recipe.title} recipe={recipe} max={160} send={(t, first) => words((r) => ({ ...r, title: t }), first ? `edit ${label}'s title` : undefined)} />
+          <TiedField key={`${id} title`} label="Title" stored={recipe.title} recipe={recipe} max={160} send={(t, first) => change((now) => retitled(now, { ...now.recipe!, title: t }, rows), first ? `edit ${label}'s title` : undefined)} />
           <TiedField key={`${id} note`} label="Note" stored={recipe.note ?? ""} recipe={recipe} max={120} send={(t, first) => words((r) => blank(r, "note", t), first ? `edit ${label}'s note` : undefined)} />
           <TiedField key={`${id} tested`} label="How it was tested" stored={recipe.tested ?? ""} recipe={recipe} max={200} send={(t, first) => words((r) => blank(r, "tested", t), first ? `edit how ${label} was tested` : undefined)} />
           {/* Under the title on the page: "p = 0.31: a gap this size could be chance". */}
@@ -130,6 +134,13 @@ function Body({ id }: { id: string }): ReactNode {
             <Name key={a.col} label={a.label} name={a.name} send={(t, first) => words((r) => renamed(r, a.col, t), first ? `rename ${label}'s axis` : undefined)} />
           ))}
         </Part>
+        {recipe.luck && rows && (
+          <Part name="Could it be luck?">
+            <Suspense fallback={<div className="min-h-96" />}>
+              <LuckPart recipe={recipe} rows={rows} theme={env.theme} onSay={(yes) => press((now) => letAsk(now, yes), yes ? `let readers ask about luck under ${label}` : `stop readers asking about luck under ${label}`)} />
+            </Suspense>
+          </Part>
+        )}
         {pickable(recipe, rows).length > 0 && (
           <Part name="Pick something out">
             <PickOut names={pickable(recipe, rows)} picked={pickedNow(recipe, rows)} onPick={(names) => press((now) => remade(now, pickOut(now.recipe!, names), rows), `pick out on ${label}`)} />

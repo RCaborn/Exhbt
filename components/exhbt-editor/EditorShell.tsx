@@ -251,7 +251,7 @@ function Visitor() {
   const parts = useMemo(() => visitorParts(env, publishedAt), [env, publishedAt]);
   return (
     <>
-      <ProjectView doc={doc} owner={owner} imageUrls={imageUrls} evidenceUrl={evidenceUrl} headingLevel="h2" confirmed={confirmed} dress={projectDressLazy(env.theme)} {...parts} />
+      <ProjectView doc={doc} owner={owner} imageUrls={imageUrls} evidenceUrl={evidenceUrl} headingLevel="h2" confirmed={confirmed} dress={projectDressLazy(env.theme, true)} {...parts} />
       <div data-visitor-signoff>
         <MadeWith startHref={onPortfolioHost(env) ? `https://${MARKETING_HOST}/start` : "/start"} />
       </div>
