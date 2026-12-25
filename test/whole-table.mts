@@ -61,10 +61,20 @@ const round = (mean: number, n: number, step: number): number[] => Array.from({ 
   const runs = [["Bag filter", 71.2], ["Paper cone", 78.4], ["Mesh", 64.7]].flatMap(([k, m]) => round(m as number, 5, 1.3).map((v) => `${k},${v.toFixed(1)}`)), y = await drawn([["report.md", "Coffee\n\nThe paper cone scored 78.4 on average and the mesh 64.7, over five brews each.\n"], ["brews.csv", `filter,score\n${runs.join("\n")}\nGuessing,50`]], answer({ kind: "dots", measure: "Average score", rows: [["Paper cone", "78.4"], ["Mesh", "64.7"]], title: "Coffee from the paper cone scored higher than from the mesh", rowIs: "filter" })); is("one reading alone isn't set beside averages of five", y.names.includes("Bag filter") && !y.names.includes("Guessing"), `${y.names} ${y.why}`);
   const z = await drawn([["report.md", "Sleep\n\n| Night | Hours, mean \u00b1 SD |\n|---|---|\n| Quiet | 7.4 \u00b1 0.6 |\n| Noisy | 5.9 \u00b1 0.9 |\n| Usual | 6.8 |\n"]], answer({ kind: "dots", measure: "Hours asleep", rows: [["Quiet", "7.4 \u00b1 0.6"], ["Noisy", "5.9 \u00b1 0.9"]], title: "People slept longer on quiet nights than on noisy ones", rowIs: "night" })); is("a row with no spread doesn't cost the others theirs", !z.names.includes("Usual"), `${z.names} ${z.why}`);
 }
+// Rough in the write-up, exact in the file.
+{
+  const x = await drawn([["report.md", "Bread\n\nRye rose about 4.2 cm on average and spelt 5.6 cm. White rose 7.1 cm.\n"], ["loaves.csv", `flour,rise_cm\n${[["Rye", 4.2], ["Spelt", 5.6], ["White", 7.1], ["Oat", 3.3]].flatMap(([k, m]) => round(m as number, 5, 0.2).map((v) => `${k},${v.toFixed(1)}`)).join("\n")}`]], answer({ kind: "dots", measure: "Average rise, cm", rows: [["Rye", "~4.2"], ["Spelt", "5.6"], ["White", "7.1"]], title: "White bread rose more than rye", rowIs: "flour" })); is("a number the file gives isn't rough", x.names.includes("Oat") && !JSON.stringify(x.g?.data ?? {}).includes("~"), `${x.names} ${JSON.stringify(x.g?.data ?? {}).slice(0, 300)} ${x.why}`);
+}
 // January and August of a year that is all in the file: the year is drawn, and nothing crosses.
 {
   const m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], a = [91.4, 80.2, 66.1, 47.3, 33.8, 21.9, 14.6, 12.7, 28.4, 49.9, 70.3, 88.8], b = [18.3, 21.7, 30.2, 44.6, 58.1, 71.5, 83.2, 86.9, 60.4, 41.8, 25.5, 19.1];
   const x = await drawn([["report.md", "Soup and salad\n\nWe sold 91.4 kg of soup in January and 12.7 kg in August. Salad went from 18.3 kg in January to 86.9 kg in August.\n"], ["sales.csv", `month,soup_kg,salad_kg\n${m.map((q, i) => `${q},${a[i]},${b[i]}`).join("\n")}`]], answer({ kind: "lines", measure: "Sold, kg", across: ["January", "August"], rows: [["Soup", "91.4", "12.7"], ["Salad", "18.3", "86.9"]], title: "Soup sold more in January, while salad sold more in August", rowIs: "dish" })); const n = x.d.every?.data?.rows ?? 0; is("the whole year is there, not two ends of it", !x.d.swap && n >= 24, `${x.d.swap} ${n} ${x.why}`);
+}
+
+// A run that is all in the file is drawn as a run, and no rows are added beside its two copied ends.
+{
+  const w = [31, 36, 34, 41, 47, 52, 58, 63], a = answer({ kind: "dots", measure: "Mean press-ups", rows: [["Week 1", "31.0"], ["Week 8", "63.0"]], title: "The club managed more press-ups in week 8 than in week 1", rowIs: "week" });
+  const x = await drawn([["report.md", "Press-ups\n\nNine of us counted press-ups every week. We averaged 31.0 in week 1 and 63.0 in week 8.\n"], ["club.csv", `week,person,pressups\n${w.flatMap((m, i) => round(m, 9, 2).map((v, j) => `${i + 1},P${j + 1},${v}`)).join("\n")}`]], a); is("eight weeks are a line, not eight rows", !/rows added/.test(x.why) && x.d.show === "every", `${x.d.show} ${x.why}`);
 }
 
 /* ---------------- two things that swap places ---------------- */
