@@ -131,6 +131,8 @@ const neat = (v: number) => {
     dp = [0, 1, 2, 3, 4].find((d) => d <= least + 1 && Math.abs(v - Number(v.toFixed(d))) < v * 1e-6) ?? least;
   return number(v, dp);
 };
+/** "Minutes" under the scale says the unit already. */
+const namesUnit = (g: Graph) => /^(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)$/i.test(g.name("x"));
 const thing = (g: Graph): string => (set(g, "way", -1) < 0 ? "half-life" : "doubling time");
 /** Which of the lines the finding is about: those the title names, and all of them where it names none. */
 const hotOf = (g: Graph): Fit[] => {
@@ -278,7 +280,7 @@ export const halving: Kin = {
       top = z * 1.24 + (peak ? 44 : 14),
       foot = top + (s.phone ? 300 : 350),
       y = scale(Math.min(lo * 0.9, G.at(-1)! * 0.92), hi * 1.12, foot, top, true),
-      X = tight(Math.min(0, ...xs), Math.max(...xs), left + 4, right, { n: s.phone ? 5 : 7, unit: timeUnit(g) }),
+      X = tight(Math.min(0, ...xs), Math.max(...xs), left + 4, right, { n: s.phone ? 5 : 7, ...(namesUnit(g) ? {} : { unit: timeUnit(g) }) }),
       x = X.at,
       used = new Set(H.flatMap((q) => q.on.map((p) => p.i))),
       at = (p: { x: number; y: number }): P => [x(p.x), y(p.y)],
@@ -330,7 +332,7 @@ export const halving: Kin = {
         s.line("finding", `M${r1(px)} ${r1(a)}H${r1(px + sw)}V${r1(b)}`, "gx-s-ink gx-hair");
         s.line("finding", `M${r1(px)} ${r1(a)}L${r1(px + sw)} ${r1(b)}`, "gx-run gx-s-ink");
         s.write("finding", lines, px + sw + 12, py + sh / 2 - size.h / 2, "start", { halo: true });
-      } else s.below.push(`${say(time, 1, timeUnit(g))} ${words}.`);
+      } else s.below.push(H.length === 1 ? `${H[0]!.r.name} took ${say(time, 1, timeUnit(g))} ${words}.` : `${say(time, 1, timeUnit(g))} ${words}.`);
     }
     // Lines that the title names are named at their first dark dot.
     if (H.length < F.length || R.length < 4)
@@ -346,15 +348,21 @@ export const halving: Kin = {
     const rest = R.filter((r) => !(H.length < F.length || R.length < 4) || !H.some((q) => q.r === r));
     if (R.length <= 6 && R.every((r) => /[a-z]{3}/i.test(r.name) && !/\d/.test(r.name)))
       for (const r of rest) {
-        const p = r.pts.filter((q) => q.y > 0).at(-1);
-        if (p && r !== peak?.r)
-          s.callout(
-            "groups",
-            [[{ text: r.name }]],
-            { x: x(p.x), y: y(p.y), r: 4 },
-            { x: left, y: top, w: right - left, h: foot - top },
-            { far: 60, only: true, strict: true },
-          );
+        const p = r.pts.filter((q) => q.y > 0);
+        if (r !== peak?.r)
+          [1, 0.85, 0.7, 0.5].some((k) => {
+            const q = p[Math.floor((p.length - 1) * k)];
+            return (
+              !!q &&
+              s.callout(
+                "groups",
+                [[{ text: r.name }]],
+                { x: x(q.x), y: y(q.y), r: 4 },
+                { x: left, y: top, w: right - left, h: foot - top },
+                { far: 46, only: true, strict: true, line: false },
+              )
+            );
+          });
       }
     // A title about how high one line went has its number at that line's top.
     if (peak) {

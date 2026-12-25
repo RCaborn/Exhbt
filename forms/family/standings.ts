@@ -1,5 +1,5 @@
 import { tickSize } from "../../draw/plane";
-import { answers, cap, dots, finish, footAxis, groups, low, made, namesIn, number, scale, titleOf, under } from "../kit";
+import { answers, cap, dots, finish, footAxis, groups, list, low, made, namesIn, number, scale, titleOf, under } from "../kit";
 import {
   count,
   footSteps,
@@ -70,7 +70,15 @@ function firstIsBest(w: Wide, t: Table, m: Material): boolean {
     is = "(?:\\s?[,(=:]|\\s(?:is|was|being|meant|means|meaning|for|as)\\b)\\s?(?:the\\s|for\\s|being\\s)?",
     upside = new RegExp(`${num(1)}${is}${low1}\\b|${num(n)}${is}${top}\\b`, "i");
   if (m.sentences.some((q) => upside.test(q.text))) return false;
-  const [yes, no] = agrees(w, w.Y, m);
+  let yes = 0,
+    no = 0;
+  // Each "5th" belongs to the name last said before it: "Rose came 5th in May and Ivy was 1st".
+  for (const q of m.sentences)
+    for (const h of q.text.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)\b(?!\s(?:century|of|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/gi)) {
+      const said = q.text.slice(0, h.index).toLowerCase(),
+        who = w.whos.map((x, k) => ({ k, i: said.lastIndexOf(x.toLowerCase()) })).sort((a, b) => b.i - a.i)[0]!;
+      if (who.i >= 0) w.Y[who.k]!.includes(Number(h[1])) ? yes++ : no++;
+    }
   if (yes + no > 0) return yes > 0 && yes >= 3 * no;
   return [w.y?.name, t.from.part, t.from.file, t.caption, ...(t.over ?? [])].some((q) => !!q && NAMED.test(q.replace(/[_.-]+/g, " ")));
 }
@@ -324,6 +332,14 @@ export const standings: Kin = {
           s.write("groups", [{ text: r.name, row: true, tone: "muted" }], box.x, box.y);
         else under(s, `${r.name}\u2019s line stops after ${stepText(g, last(r).x)}.`);
       }
+    // One that was away for a while has a break in its line, which nobody should have to guess at.
+    const away = R.flatMap((r) => {
+      const no = S.filter((v) => v > first(r).x && v < last(r).x && !r.pts.some((p) => p.x === v)).map((v) => stepText(g, v));
+      return no.length ? [{ r, no }] : [];
+    });
+    if (away.length && away.length < 3 && away.every((q) => q.no.length < 4))
+      for (const q of away) under(s, `${q.r.name} has no place in ${list(q.no)}.`);
+    else if (away.length) under(s, "A line breaks where there is no place to draw.");
     // A season nobody played is a step the table hasn't got: the lines run past it, and the words say so.
     const V = stepsOf(S.map((v) => stepText(g, v).replace(/\u2013/g, "-"))),
       by = V && V.length > 2 ? Math.min(...V.slice(1).map((q, i) => q.v - V[i]!.v)) : 0;

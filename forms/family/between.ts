@@ -1,8 +1,8 @@
 import { tickSize } from "../../draw/plane";
 import { plainName } from "../../num";
 import { written } from "../../written";
-import { answers, cap, fine, finish, footAxis, groups, leftAxis, low, made, number, plainScale, r1, say, titleOf, under } from "../kit";
-import { big, count, nounsOf, ran, runsOf, tight, type Kin, type P } from "./shared";
+import { answers, cap, fine, finish, footAxis, groups, leftAxis, low, made, number, plainScale, r1, say, set, titleOf, under } from "../kit";
+import { big, count, nounsOf, ran, runsOf, spoken, tight, type Kin, type P } from "./shared";
 import { longs, measured, overName, type Long } from "./long";
 import type { Graph, Material, Table, Vouched } from "../types";
 
@@ -23,6 +23,7 @@ const PLACE = /\b(?:lower down|the lower)\b/gi,
 const TIME =
   /\b(?:before|after|pre|post|start|end|baseline|original|initial|first|second|last|earlier|later|then|now|old|new|spring|summer|autumn|winter|jan\w*|feb\w*|mar(?:ch)?|apr\w*|may|june?|july?|aug\w*|sept?\w*|oct\w*|nov\w*|dec\w*|(?:1[89]|20)\d\d|(?:visit|survey|day|week|month|year|round|wave|time) ?\d+|\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?)\b/i;
 const areTimes = (n: readonly string[]): boolean => n.every((q) => TIME.test(q.replace(/_/g, " ")));
+const APART = /\b(?:apart|gap|between|differ\w*|under|over|above|below|deeper|shallower|taller)\b/i;
 type Pair = {
   x: string;
   y: string;
@@ -33,7 +34,7 @@ type Pair = {
   yu?: string;
   dx: number;
   dy: number;
-  at: number;
+  /** Two places read on one line, and not one line read twice. */ apart: boolean;
 };
 type Diff = { x: number; d: number };
 const inter = (X: readonly number[], Y: readonly number[], x: number): number => {
@@ -112,14 +113,7 @@ function pairOf(t: Table, m: Material): Pair | null {
     take = (x: Long["x"], y: NonNullable<Long["y"]>, names: [string, string], A: P[], B: P[], ys: Long["cols"] = [y], own = false) => {
       const mx = measured(x, m),
         my = measured(y, m);
-      if (
-        !areTimes(names) ||
-        !ALONG.test(plainName(x.name)) ||
-        !WHERE.test(mx.unit ?? "") ||
-        /\bdepth\b/i.test(plainName(y.name)) ||
-        A.length < 5 ||
-        B.length < 5
-      )
+      if (!ALONG.test(plainName(x.name)) || !WHERE.test(mx.unit ?? "") || /\bdepth\b/i.test(plainName(y.name)) || A.length < 5 || B.length < 5)
         return;
       const s = (p: P[]) => [...p].sort((q, r) => q[0] - r[0]);
       [A, B] = [s(A), s(B)];
@@ -134,7 +128,7 @@ function pairOf(t: Table, m: Material): Pair | null {
         ...(my.unit ? { yu: my.unit } : {}),
         dx: x.dp,
         dy: Math.max(...ys.map((c) => c.dp)),
-        at: 0,
+        apart: !areTimes(names),
       });
     };
   // Two visits side by side, each with its own distances.
@@ -162,12 +156,16 @@ function pairOf(t: Table, m: Material): Pair | null {
       told = m.sentences.flatMap((q) =>
         written(q.text)
           .filter((w) => (w.dp > 0 || Math.abs(w.v) > 9) && w.unit === p.yu && w.v !== 0)
-          .map((w) => ({ v: Math.abs(w.v), dp: w.dp, down: DOWN.test(q.text), up: UP.test(q.text) })),
+          .map((w) => ({ v: Math.abs(w.v), dp: w.dp, down: DOWN.test(q.text), up: UP.test(q.text), far: APART.test(q.text) })),
       ),
       is = (v: number, w: { v: number; dp: number }) => Math.abs(v - w.v) <= 0.5 * 10 ** -w.dp + 1e-9,
       asIs = told.some((w) => w.down && is(drop, w)) || told.some((w) => w.up && is(rise, w)),
       other = told.some((w) => w.down && is(rise, w)) || told.some((w) => w.up && is(drop, w)),
       first = p.names.map((n) => /\b(?:before|pre|start|baseline)\b/i.test(n));
+    if (p.apart) {
+      if (told.some((w) => (w.far || w.up || w.down) && (is(drop, w) || is(rise, w)))) return p;
+      continue;
+    }
     if (!asIs && !other) continue;
     // The names say which came first, and where they don't the write-up's "drop" does.
     if (first[1] || (!first[0] && !asIs && other)) return { ...p, xs: [p.xs[1], p.xs[0]], ys: [p.ys[1], p.ys[0]], names: [p.names[1], p.names[0]] };
@@ -194,6 +192,9 @@ function readOf(g: Graph): Read | null {
   READS.set(g, out);
   return out;
 }
+/** 6 and not 6.0, 8.5 where it is a half. */
+const plainAt = (v: number, dp: number) => number(v, [...Array(dp + 1).keys()].find((d) => Math.abs(v - Number(v.toFixed(d))) < 1e-9) ?? dp);
+const isApart = (g: Graph): boolean => set<boolean>(g, "apart", false);
 const dy = (g: Graph) => g.col("y")?.dp ?? 0;
 /** Whether the finding is the building up: then its strokes are the dark ones. */
 const rising = (g: Graph): boolean => {
@@ -207,6 +208,14 @@ const rising = (g: Graph): boolean => {
 };
 const area = (g: Graph) => (g.col("y")?.unit === g.col("x")?.unit && g.col("x")?.unit ? `${g.col("x")!.unit}\u00b2` : undefined);
 
+/** "Before the weir came out" and "After the weir came out" are "Before" and "After" where there is little room. */
+function shortened(names: string[]): string[] {
+  const W = names.map((n) => n.split(" "));
+  let k = 0;
+  while (W.every((w) => w.length > k + 1) && new Set(W.map((w) => w[w.length - 1 - k])).size === 1) k++;
+  return k > 1 ? W.map((w) => w.slice(0, w.length - k).join(" ")) : names;
+}
+
 export const between: Kin = {
   offers(t, m) {
     const p = pairOf(t, m);
@@ -217,7 +226,7 @@ export const between: Kin = {
             table: t.id,
             parts: { x: p.x, y: p.y },
             set: { kind: "between" },
-            says: `${p.y ? `${low(p.y)} along ${low(p.x)}` : "one line surveyed twice"}, ${p.names.join(" and ")}, and the change between`,
+            says: `${p.y ? `${low(p.y)} along ${low(p.x)}` : p.apart ? "two lines side by side" : "one line surveyed twice"}, ${p.names.join(" and ")}, and the ${p.apart ? "gap" : "change"} between`,
           },
         ]
       : [];
@@ -226,6 +235,12 @@ export const between: Kin = {
     const t = m.tables.find((q) => q.id === o.table)!,
       p = pairOf(t, m);
     if (!p) return { miss: "the two lines don't give the write-up's change" };
+    // "The west path runs lower than the east": the one the sentence is about is the black one, held against the other.
+    if (p.apart && spoken(p.names, told.title)[0] === p.names[0]) {
+      p.names = [p.names[1], p.names[0]];
+      p.xs = [p.xs[1], p.xs[0]];
+      p.ys = [p.ys[1], p.ys[0]];
+    }
     const rows = [0, 1].flatMap((k) => p.xs[k as 0 | 1].map((x, i) => ({ k, x, y: p.ys[k as 0 | 1][i]! }))),
       [one, many] = nounsOf({ ...told, rowIs: "reading", rowsAre: "readings" }, "");
     return finish(
@@ -254,8 +269,14 @@ export const between: Kin = {
             ),
           ],
         },
-        names: { name: "Visit", x: p.x, y: p.y || cap((told.measure ?? "").split(/,(?!\d)/)[0]!.trim()) || "Height", row: one, rows: many },
-        set: { kind: "between" },
+        names: {
+          name: p.apart ? "Line" : "Visit",
+          x: p.x,
+          y: p.y || cap((told.measure ?? "").split(/,(?!\d)/)[0]!.trim()) || "Height",
+          row: one,
+          rows: many,
+        },
+        set: { kind: "between", ...(p.apart ? { apart: true } : {}) },
         y: ["y"],
         notes: ["Between two readings the line is taken to run straight."],
       },
@@ -270,20 +291,32 @@ export const between: Kin = {
     if (!q) return out;
     const [yu, xu] = [g.col("y")?.unit, g.col("x")?.unit];
     if (q.low.d < 0) {
-      put("drop", -q.low.d, dy(g), "most largest biggest drop fall lost lowered", yu);
+      put(
+        "drop",
+        -q.low.d,
+        dy(g),
+        isApart(g) ? `${runsOf(g)[1]!.name} lower below under by most largest gap apart` : "most largest biggest drop fall lost lowered",
+        yu,
+      );
       put("dropAt", q.low.x, g.col("x")?.dp ?? 0, "where the largest drop is", xu);
     }
     if (q.high.d > 0) {
-      put("rise", q.high.d, dy(g), "most largest biggest rise gain built up", yu);
+      put(
+        "rise",
+        q.high.d,
+        dy(g),
+        isApart(g) ? `${runsOf(g)[1]!.name} higher above over by most largest gap apart` : "most largest biggest rise gain built up",
+        yu,
+      );
       put("riseAt", q.high.x, g.col("x")?.dp ?? 0, "where the largest gain is", xu);
     }
     // Centimetres against metres make an area nobody has a name for.
-    if (area(g)) {
+    if (area(g) && !isApart(g)) {
       put("lost", q.lost, 1, "area lost went between the lines", area(g));
       put("gained", q.gained, 1, "area gained came between the lines", area(g));
       put("net", q.gained - q.lost, 1, "net change overall", area(g));
     }
-    if (q.turn !== null) put("turn", q.turn, 0, "where loss turns to gain", xu);
+    if (q.turn !== null) put("turn", q.turn, 0, isApart(g) ? "where the two cross" : "where loss turns to gain", xu);
     put("n", g.n, 0, "readings in all");
     return out;
   },
@@ -330,7 +363,7 @@ export const between: Kin = {
     ran(s, "finding", "ink", P1, 1.8);
     const box = { x: left + 2, y: top - 16, w: right - left - 2, h: foot - top + 16 };
     const wide = area(g),
-      whole = !!wide && q.lost > 0 && q.gained > 0 && BOTH.test(titleOf(g));
+      whole = !!wide && q.lost > 0 && q.gained > 0 && BOTH.test(titleOf(g)) && !isApart(g);
     // The largest drop and the largest gain, each at its own place.
     for (const [d, word, key] of [
       [q.low, "lower", !up],
@@ -340,7 +373,7 @@ export const between: Kin = {
       const [a, b] = [inter(X[0], Y[0], d.x), inter(X[1], Y[1], d.x)],
         px = x(d.x),
         t = say(Math.abs(d.d), dy(g), yu),
-        way = { text: `${word}, ${number(d.x, g.col("x")?.dp ?? 0)}${xu ? ` ${xu}` : ""} out` },
+        way = { text: `${word}, ${plainAt(d.x, g.col("x")?.dp ?? 0)}${xu ? ` ${xu}` : ""} ${isApart(g) ? "along" : "out"}` },
         head = key ? big(s, t) : { text: t, weight: "b" as const };
       if (!whole) fine(s, "finding", "ink", `M${r1(px)} ${r1(y(a))}V${r1(y(b))}`, 2.4);
       const all = [big(s, say(word === "lower" ? q.lost : q.gained, 1, wide)), { text: word === "lower" ? "lost" : "gained" }];
@@ -353,9 +386,12 @@ export const between: Kin = {
     }
     // Which line is which, near an end where they stand apart.
     const clear = q.D.filter((d) => [q.low, q.high].every((e) => Math.abs(d.x - e.x) > (hi - lo) * 0.04)),
-      far = [...(clear.length ? clear : q.D)].sort((p, r) => Math.abs(r.d) - Math.abs(p.d));
+      wideAt = [...(clear.length ? clear : q.D)].sort((p, r) => Math.abs(r.d) - Math.abs(p.d)),
+      // Where the two run together a name would point at both.
+      far = wideAt.filter((d, i) => !i || Math.abs(d.d) >= Math.abs(wideAt[0]!.d) * 0.3),
+      heads = s.phone ? shortened(R.map((r) => r.name)) : R.map((r) => r.name);
     for (const k of [0, 1] as const) {
-      const name = R[k]!.name,
+      const name = heads[k]!,
         side = (d: Diff) => ((k === 0 ? -d.d : d.d) > 0 ? -1 : 1),
         o = { near: 10, far: 90, line: true, loose: true };
       let done = false;
@@ -417,6 +453,12 @@ export const between: Kin = {
     const R = runsOf(g),
       up = rising(g);
     if (R.length < 2) return count(g.n, "reading");
+    if (isApart(g)) {
+      const q = readOf(g)!,
+        some = Math.max(-q.low.d, q.high.d) * 0.05,
+        both = -q.low.d > some && q.high.d > some;
+      return `${short ? "" : `${R[0]!.pts.length + R[1]!.pts.length} readings along two lines. `}Each stroke is the gap between the two${both ? `, dark where ${R[1]!.name} is ${up ? "higher" : "lower"}` : ""}.`;
+    }
     return short
       ? `Dark where it ${up ? "rose" : "dropped"}, pale where it ${up ? "dropped" : "rose"}.`
       : `${R[0]!.pts.length + R[1]!.pts.length} readings along one line. Dark strokes show where it ${up ? "built up" : "went down"}, pale where it ${up ? "went down" : "built up"}.`;
@@ -427,6 +469,10 @@ export const between: Kin = {
       u = g.col("y")?.unit,
       xu = g.col("x")?.unit;
     if (!q) return `${count(g.n, "reading")}.`;
+    if (isApart(g)) {
+      const at = (d: Diff) => `${say(Math.abs(d.d), dy(g), u)} at ${say(d.x, g.col("x")?.dp ?? 0, xu)}`;
+      return `${g.name("y")} along ${low(g.name("x"))}, ${R[0]!.name} and ${R[1]!.name}. ${q.low.d < 0 ? `${R[1]!.name} is lower by as much as ${at(q.low)}. ` : ""}${q.high.d > 0 ? `${R[1]!.name} is higher by as much as ${at(q.high)}.` : ""}`.trim();
+    }
     return `${g.name("y")} along ${low(g.name("x"))}, ${R[0]!.name} against ${R[1]!.name}. The largest drop was ${say(Math.max(0, -q.low.d), dy(g), u)} at ${say(q.low.x, g.col("x")?.dp ?? 0, xu)}, and the largest gain ${say(Math.max(0, q.high.d), dy(g), u)} at ${say(q.high.x, g.col("x")?.dp ?? 0, xu)}.${area(g) ? ` Between the two lines ${say(q.lost, 1, area(g))} went and ${say(q.gained, 1, area(g))} came.` : ""}`;
   },
   table(g) {
@@ -437,7 +483,7 @@ export const between: Kin = {
       return p ? number(p.y, dy(g)) : "";
     };
     return {
-      heads: [g.name("x"), R[0]?.name ?? "Before", R[1]?.name ?? "After", "Change"],
+      heads: [g.name("x"), R[0]?.name ?? "Before", R[1]?.name ?? "After", isApart(g) ? "Gap" : "Change"],
       rows: (q?.D ?? []).map((d) => [number(d.x, g.col("x")?.dp ?? 0), cell(0, d.x), cell(1, d.x), say(d.d, dy(g))]),
     };
   },
@@ -448,19 +494,42 @@ export const between: Kin = {
     if (!r || !p) return { title: "", rows: [] };
     return {
       title: `${r.name}, ${say(p.x, g.col("x")?.dp ?? 0, g.col("x")?.unit)}`,
-      rows: [{ text: say(p.y, dy(g), g.col("y")?.unit) }, ...(d ? [{ text: `Change: ${say(d.d, dy(g), g.col("y")?.unit)}` }] : [])],
+      rows: [
+        { text: say(p.y, dy(g), g.col("y")?.unit) },
+        ...(d
+          ? [{ text: `${isApart(g) ? `Gap, ${runsOf(g)[1]?.name} less ${runsOf(g)[0]?.name}` : "Change"}: ${say(d.d, dy(g), g.col("y")?.unit)}` }]
+          : []),
+      ],
     };
   },
   own(g) {
     const q = readOf(g);
     if (!q) return g.name("y");
     const down = -q.low.d >= q.high.d;
+    if (isApart(g))
+      return `${runsOf(g)[1]!.name} is up to ${say(Math.abs((down ? q.low : q.high).d), dy(g), g.col("y")?.unit)} ${down ? "lower" : "higher"} than ${runsOf(g)[0]!.name}`;
     return `${g.name("y")} ${down ? "dropped" : "rose"} up to ${say(down ? -q.low.d : q.high.d, dy(g), g.col("y")?.unit)}, ${say((down ? q.low : q.high).x, g.col("x")?.dp ?? 0, g.col("x")?.unit)} out`;
   },
   means(g, a) {
     const q = readOf(g),
       t = a.title ?? titleOf(g);
     if (!q) return [{ rule: "M7", what: "only one line is left" }];
+    if (isApart(g)) {
+      // Said of the other one, lower is higher.
+      const R = runsOf(g),
+        turn =
+          spoken(
+            R.map((r) => r.name),
+            t,
+          )[0] === R[0]!.name,
+        [under1, over] = turn ? [q.high.d, -q.low.d] : [-q.low.d, q.high.d],
+        most = Math.max(under1, over) * 0.5,
+        LOW = /\b(?:lower|below|under|deeper)\b/i,
+        HIGH = /\b(?:higher|above|over|taller|shallower)\b/i;
+      if (LOW.test(t) && !HIGH.test(t) && under1 < most) return [{ rule: "M11", what: "the line it speaks of is the higher one" }];
+      if (HIGH.test(t) && !LOW.test(t) && over < most) return [{ rule: "M11", what: "the line it speaks of is the lower one" }];
+      return [];
+    }
     if (DOWN.test(t) && !UP.test(t) && q.low.d >= 0) return [{ rule: "M11", what: "nothing went down" }];
     if (UP.test(t) && !DOWN.test(t) && q.high.d <= 0) return [{ rule: "M11", what: "nothing went up" }];
     return [];

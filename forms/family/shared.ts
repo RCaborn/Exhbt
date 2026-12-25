@@ -197,8 +197,6 @@ export function nounsOf(told: Told, head: string): [string, string] {
     many = told.rowsAre?.trim() || (/(?:s|x|ch|sh)$/.test(one) ? `${one}es` : /[^aeiou]y$/.test(one) ? `${one.slice(0, -1)}ies` : `${one}s`);
   return [one, low(many)];
 }
-/** "Euler\u2019s", and "Birds\u2019" for a name that is many already. */
-export const whose = (n: string): string => `${n}\u2019${/s$/.test(n) && !/(?:ss|us|is)$/.test(n) ? "" : "s"}`;
 export const ORD = (n: number): string => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 /** The names a title speaks of, in the order it speaks of them, short ones like "K7" too. A name that stands inside a longer one of the list isn't spoken of. */

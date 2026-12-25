@@ -1,7 +1,7 @@
 import { tickSize } from "../../draw/plane";
 import { written } from "../../written";
 import { answers, cap, dots, finish, footAxis, groups, leftAxis, list, low, made, near, number, r1, scale, set, under, EDGE } from "../kit";
-import { count, isDark, median, nounsOf, ran, runsOf, straight, whose, type Kin, type P, type Run } from "./shared";
+import { count, isDark, median, nounsOf, ran, runsOf, straight, type Kin, type P, type Run } from "./shared";
 import { lettered, lineAt, longs, spelt, stretch, type Long } from "./long";
 import type { Graph, Material, Table, Vouched } from "../types";
 
@@ -314,13 +314,14 @@ export const powers: Kin = {
   },
   count(g, short) {
     const F = fitsOf(g),
-      up = F.every((q) => q.b > 0) && F.length <= 3 && F.length > 0;
-    if (!up) return short ? "One dot a run. Both scales go up in tens." : `${count(g.n, "run")}, one dot each. Both scales go up in steps of ten.`;
-    const says = list(F.map((q, k) => `${roundly(10 ** q.b)} times ${whose(q.r.name)}${k ? "" : ` ${word1(g, "y").split(" ").at(-1)}`}`));
-    return `${short ? "" : `${count(g.n, "run")}, one dot each. `}Ten times the ${word1(g, "x")} gives about ${says}.`;
+      up = F.every((q) => q.b > 0) && F.length <= 3 && F.length > 0,
+      one = short ? "One dot a reading." : `${count(g.n, "reading")}, one dot each.`;
+    if (!up) return `${one} Both scales go up in ${short ? "tens" : "steps of ten"}.`;
+    const says = F.map((q, k) => `${roundly(10 ** q.b)}${k ? "" : ` times the ${word1(g, "y").split(" ").at(-1)}`} for ${q.r.name}`).join(", ");
+    return `${one} Ten times the ${word1(g, "x")} gives about ${says}.`;
   },
   speak(g) {
-    return `${count(g.n, "run")}, one dot each, on two scales that go up in tens. ${fitsOf(g)
+    return `${count(g.n, "reading")}, one dot each, on two scales that go up in tens. ${fitsOf(g)
       .map(
         (q) =>
           `${q.r.name} has a slope of ${number(q.b, 2)}${q.theory ? ` where theory says ${number(q.theory, q.theory % 1 ? 1 : 0)}` : ""}, so ten times the ${word1(g, "x")} gives about ${roundly(10 ** Math.abs(q.b))} times ${q.b < 0 ? "less" : "the"} ${word1(g, "y")}.`,
