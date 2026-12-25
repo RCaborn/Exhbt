@@ -1,3 +1,4 @@
+import { finished } from "./finished";
 import { find, tidy as spoken, type Found, type Of } from "./ranges-read";
 import { about, answers, around, beside, cap, dark, dots, doubts, fine, finish, fitRows, footAxis, groups, inside, low, made, number, plainScale, plural, r1, ratioScale, say, set, short, span, squash, titleOf, under, upright, word, EDGE, LEAD } from "./kit";
 import { isUnit, normaliseUnit } from "../num";
@@ -128,7 +129,7 @@ export const ranges: Form = {
   fromCopied(p, paper) {
     const nums = p.rows.map((r) => r.cells.find(Boolean)).filter(Boolean); if (nums.length < 2 || p.kind === "lines" || p.kind === "cloud" || p.kind === "dates") return null;
     for (const t of paper.m.tables) for (const f of find(t, paper.m)) { if (!p.rows.every((r) => r.cells.every((c) => !c) || f.rows.some((q) => r.cells.some((c) => c && Math.abs(q.v - c.v) <= 0.5 * 10 ** -c.dp + 1e-9) && (q.name.toLowerCase() === spoken(r.name).toLowerCase() || about([q.name], r.name, [r.name]).length > 0)))) continue; return build(f, { title: p.title, strong: p.strong, measure: p.measure, rowIs: p.rowIs, rowsAre: p.rowsAre, ...(p.note ? { note: p.note } : {}), ...(p.tested ? { tested: p.tested } : {}) }, t, paper.m, paper.text); }
-    return null;
+    return finished(ranges, p, paper);
   },
   facts(g) {
     const R = rowsOf(g), dp = g.col("est")?.dp ?? 0, unit = unitOf(g), of = R.length, hot = dark(g), order = [...R.filter((r) => hot.includes(r.i)), ...R.filter((r) => !hot.includes(r.i))], what = ratio(g) ? `times ${kind(g)} more` : low(g.name("est")), k = /\b(?:thousand|000s?|k)\b/i.test(g.name("est")) ? 1000 : /\bmillion\b/i.test(g.name("est")) ? 1e6 : 0, cash = /[\u00a3$\u20ac]/.exec(g.name("est"))?.[0];

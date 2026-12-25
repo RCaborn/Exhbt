@@ -1,3 +1,4 @@
+import { finished } from "./finished";
 import { monthAt, alongside, ASIDE, byClock, byLong, byPair, byWide, counted, dayOf, hourName, hourOf, levelsOf, listed, natural, said, single, stemOf, ticked, timeAt, TOTAL, wideCols, wordAt, type Cross, type Kind } from "./cross";
 import { answers, around, beside, cap, colOf, finish, fitRows, groups, has, kept, low, made, namer, number, numbers, plainDp, plural, r1, say, sayCol, set, short, squash, titleOf, word, EDGE, LEAD } from "./kit";
 import { tickSize } from "../draw/plane";
@@ -322,7 +323,7 @@ function means(g: Graph, title: string): Fault[] {
 }
 
 export const grid: Form = {
-  id: "grid", offers, fromFile, facts, count, speak, table, own,
+  id: "grid", offers, fromFile, fromCopied: (p, paper) => (p.kind === "whole" ? null : finished(grid, p, paper, { across: 3, title: true })), facts, count, speak, table, own,
   draw: (s, g) => (dots(g) ? counts(s, g) : values(s, g)),
   tile: (s, g) => (dots(g) ? counts(s, g) : values(s, g)),
   press(g, k) { const q = gridOf(g), i = q.R.indexOf(word(g, "name", k)), j = q.C.indexOf(word(g, "across", k)), F = focusOf(g, q), v = q.at[i]![j] ?? 0, d = dots(g), taken = same(g) && d; return { title: `${q.R[i]}, ${q.C[j]}`, rows: [{ shade: lit(F, i, j) ? "strong" : "soft", text: d ? (kind(g) === "tick" ? "Yes" : `${number(v, 0)}${ones(g) ? ` ${v === 1 ? single(ones(g)) : ones(g)}` : ""}`) : `${g.name("v")} ${shown(g, v)}` }, ...(taken ? [{ text: `${Math.round(share(q, i, j))}% of the ${number(total(q.at[i]!), 0)} for ${q.R[i]}` }, ...(i === j ? [{ text: "Right" }] : [])] : [])] }; },
