@@ -20,7 +20,7 @@ export const lettered = (graphs: Graph[]) =>
 /** Graphs read back out of a PDF's own drawing, with the reader in drawn/, as tables; and the ones that stay the student's own picture, each with its reason. */
 export function drawnIn(graphs: Graph[], file: string, out: ReadFile): void {
   for (const g of graphs) {
-    const t = g.status === "read" ? figureTable(g, file) : null;
+    const t = g.status === "read" ? figureTable(g, file, out.tables) : null;
     if (t) {
       out.tables.push(t);
       out.grids!.push({
@@ -106,8 +106,24 @@ export function setsCalled(names: string[], keyTitle: string | undefined, captio
 const MOST = 5000;
 const crowded = (g: Figure) => g.series.reduce((n, s) => n + (s.points?.length ?? 0), 0) > MOST;
 
+/** The heading over these very names in another table of the same file, where only one heading is over them. */
+function inTables(names: string[], tables: readonly RawTable[], taken: string[]): string | undefined {
+  const heads = new Set(
+    tables.flatMap((t) =>
+      t.from.kind === "pdf-figure"
+        ? []
+        : t.head.filter((_, c) => {
+            const cells = new Set(t.rows.map((r) => squash(r[c] ?? "")));
+            return names.every((n) => cells.has(squash(n)));
+          }),
+    ),
+  );
+  const [one] = heads;
+  return heads.size === 1 && one && one.length <= 32 && /[a-z]{2}/i.test(one) && !taken.includes(one) ? one : undefined;
+}
+
 /** A table of a graph's readings, with a ring for each at its own place on the page; null when it holds nothing that can be a table. */
-export function figureTable(g: Figure, file: string): RawTable | null {
+export function figureTable(g: Figure, file: string, others: readonly RawTable[] = []): RawTable | null {
   // A straight line of two points is a trend or a limit the person drew. It isn't a reading, and nor is a curve fitted through dots.
   const dotted = g.series.some((s) => s.kind === "points"),
     fitted = (s: Graph["series"][number]) => s.kind === "straight line" || (dotted && s.kind === "curve"),
@@ -133,14 +149,9 @@ export function figureTable(g: Figure, file: string): RawTable | null {
     // a graph with one line often says what it shows in the key alone
     y0 = headed(upSaid, first.bins ? "How many" : !many && first.name && first.name.length <= 32 ? first.name : "Value", up?.unit),
     y = y0 === x ? `${y0} (up)` : y0;
-  const group = many
-    ? setsCalled(
-        sets.map((s) => s.name ?? ""),
-        g.keyTitle,
-        g.caption ?? g.title,
-        [x, y],
-      )
-    : "";
+  const names = sets.map((s) => s.name ?? ""),
+    said = many ? setsCalled(names, g.keyTitle, g.caption ?? g.title, [x, y]) : "",
+    group = said === "Set" && !unnamed ? (inTables(names, others, [x, y]) ?? said) : unnamed ? kind : said;
 
   const marks: Ring[] = [],
     rows: string[][] = [],

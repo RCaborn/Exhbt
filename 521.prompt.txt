@@ -1,0 +1,118 @@
+<write_up>
+How long does ibuprofen last in the blood?
+I wanted to work out the half-life of ibuprofen from blood samples taken after one dose, and see how much it varies between people. The textbook says about two hours.
+Six volunteers (V1 to V6) took one 400 mg tablet after fasting, and a nurse took blood from a cannula at 12 times between 0 and 12 hours. The lab gave back plasma concentrations in mg/L, in the spreadsheet. 8 results came back below the assay limit of 0.5 mg/L (“<LOQ”) and one tube (V3, 1.5 h) broke in the centrifuge, so that cell is empty.
+For each volunteer I took the highest concentration and the time it came. For the half-life I fitted a straight line to the natural log of concentration against time, using the last four measurable points, and divided 0.693 by the slope. I got the area under the curve from 0 to 12 h by the trapezium rule, counting <LOQ as zero.
+Volunteer Peak (mg/L) Time of peak (h) Half-life (h)
+AUC 0-12 h (mg
+h/L)
+V1 39.7 1 2.2 175
+V2 20.9 1 1.6 72
+V3 29.3 1 2.4 122
+V4 33.9 1 2.1 119
+V5 42.8 1 1.8 170
+V6 23.2 1.5 2.2 108
+The mean half-life is 2.1 h (SD 0.3, range 1.6 to 2.4), close to the textbook figure. Peaks are 31.6 mg/L on average, reached between 1 and 1.5 h. The area under the curve varies more than the half-life (72 to 175 mg h/L), and I think that is down to differences in how much of the tablet is absorbed and how big each person is. Figure 5 shows all six curves.
+The limits are that six people is small, that I only have four points on the falling part of each curve, and that treating <LOQ as zero makes the AUC slightly low. The half-life for a person whose last points were noisy could easily be out by half an hour. With V3’s missing sample, the peak could be higher than I have.
+I would add samples between 4 and 8 hours, where most of the half-life comes from, and ask for each volunteer’s weight.
+1
+
+0 2 4 6 8 10 12
+Time (h)
+0
+10
+20
+30
+40
+Plasma ibuprofen (mg/L)
+V1
+V2
+V3
+V4
+V5
+V6Figure 1: Figure 5
+2
+</write_up>
+
+<small_tables>
+report.pdf, page 1
+Volunteer	Peak (mg/L)	Time of peak (h)	Half-life (h)	AUC 0-12 h (mg h/L)
+V1	39.7	1	2.2	175
+V2	20.9	1	1.6	72
+V3	29.3	1	2.4	122
+V4	33.9	1	2.1	119
+V5	42.8	1	1.8	170
+V6	23.2	1.5	2.2	108
+
+report.pdf, figure 1 on page 2
+Time (h)	Plasma ibuprofen (mg/L)	Set
+0.25	19.63	V1
+0.5	33.69	V1
+1	39.71	V1
+1.5	38.35	V1
+2	33.97	V1
+3	25.98	V1
+4	19.02	V1
+6	10.36	V1
+8	5.23	V1
+10	2.99	V1
+12	1.51	V1
+0.25	11.88	V2
+0.5	17.86	V2
+1	20.9	V2
+1.5	20.77	V2
+2	16.23	V2
+3	11.24	V2
+4	6.69	V2
+6	2.95	V2
+8	1.17	V2
+0.25	15.71	V3
+0.5	23.28	V3
+1	29.29	V3
+2	24.05	V3
+3	17.26	V3
+4	12.76	V3
+6	7.15	V3
+8	3.64	V3
+10	2.22	V3
+12	1.22	V3
+0.25	17.55	V4
+0.5	24.11	V4
+1	33.94	V4
+1.5	24.29	V4
+2	22.22	V4
+3	16.03	V4
+4	12.67	V4
+6	6.58	V4
+8	3.39	V4
+10	1.79	V4
+12	0.92	V4
+0.25	21.46	V5
+0.5	33.01	V5
+1	42.76	V5
+1.5	37.72	V5
+2	33.33	V5
+3	26.06	V5
+4	18.51	V5
+6	9.47	V5
+8	4.42	V5
+10	2.14	V5
+12	0.97	V5
+0.25	12.17	V6
+0.5	15.98	V6
+1	23.12	V6
+1.5	23.24	V6
+2	18.9	V6
+3	16.38	V6
+4	14.16	V6
+6	6.46	V6
+8	3.3	V6
+10	1.77	V6
+12	1.01	V6
+</small_tables>
+
+<pictures>
+O1 report.pdf, figure 1 on page 2: every reading as it falls, 6 lines, with the half-life drawn as a step
+O2 report.pdf, figure 1 on page 2: plasma ibuprofen along time, a dot for each, a curve for each set
+O3 report.pdf, figure 1 on page 2: plasma ibuprofen along time, a small picture for each set
+</pictures>

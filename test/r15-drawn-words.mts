@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hasSentence, UNSURE, whyNot } from "../drawn/reasons";
-import { setsCalled } from "../pdf-drawn";
+import { figureTable, setsCalled } from "../pdf-drawn";
 import { drawnPdf, graphsOf, truth } from "./drawn-kit";
 import { end, is } from "./ok";
 
@@ -27,6 +27,56 @@ for (const [id, want, why] of heads) is(`${id}: ${why}`, (await head(id)) === wa
 is("dates", setsCalled(["16 October", "20 February"], undefined, null, []) === "Date");
 is("light", setsCalled(["100 W/m²", "900 W/m²"], undefined, null, []) === "Light");
 is("the caption's own word", setsCalled(["V1", "V2"], undefined, "Figure 2: Concentration for each volunteer", []) === "Volunteer");
+{
+  // The report's own table can say what the names in the key are.
+  const g = {
+      page: 1,
+      status: "read",
+      confidence: 1,
+      x: { scale: "linear" },
+      y: { scale: "linear" },
+      xLabel: "Time (h)",
+      yLabel: "Dose",
+      notes: [],
+      series: ["V1", "V2"].map((name) => ({
+        name,
+        kind: "line",
+        points: [
+          [0, 1],
+          [1, 2],
+        ],
+      })),
+    } as unknown as Parameters<typeof figureTable>[0],
+    table = (head: string[], rows: string[][]) => ({ from: { kind: "doc-table" as const, file: "a.pdf", part: "page 1" }, head, rows }),
+    people = table(
+      ["Volunteer", "Peak"],
+      [
+        ["V1", "3"],
+        ["V2", "4"],
+      ],
+    );
+  is("a table that lists them", figureTable(g, "a.pdf", [people])?.head[2] === "Volunteer");
+  is(
+    "two tables that say different things",
+    figureTable(g, "a.pdf", [
+      people,
+      table(
+        ["Tank", "Depth"],
+        [
+          ["V1", "3"],
+          ["V2", "4"],
+        ],
+      ),
+    ])?.head[2] === "Set",
+  );
+  const bare = { ...g, series: g.series.map((s) => ({ ...s, name: null })) } as typeof g;
+  is(
+    "lines with no names are numbered",
+    figureTable(bare, "a.pdf")
+      ?.rows.map((r) => r[2])
+      .join() === "Line 1,Line 1,Line 2,Line 2" && figureTable(bare, "a.pdf")?.head[2] === "Line",
+  );
+}
 is("nothing said", setsCalled(["V1", "V2"], undefined, "Figure 2: Concentration against time", []) === "Set");
 is("never a heading twice", setsCalled(["20 °C", "30 °C"], undefined, null, ["Temperature"]) === "Set");
 is("never a long sentence", setsCalled(["a", "b"], "All the readings that were taken on the second day", null, []) === "Set");
