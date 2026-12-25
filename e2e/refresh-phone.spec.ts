@@ -183,6 +183,7 @@ test("at 390, at 320 and on its side nothing is out of the window or behind the 
     const [bar, pill, dock] = await view(page).evaluate((v) => [".pe-try-bar", ".pe-try-pill", ".pe-try-dock"].map((s) => v.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect));
     expect(pill!.top - bar!.bottom, `the pill is clear of the bar at ${width} by ${height}`).toBeGreaterThan(8);
     expect(dock!.top - pill!.bottom, `and of the dock at ${width} by ${height}`).toBeGreaterThan(8);
+    expect((dock!.top - bar!.bottom) / (height - bar!.bottom), `how much of the pages shows at ${width} by ${height}`).toBeGreaterThan(0.4);
     expect(dock!.bottom, `the dock is in the window at ${width} by ${height}`).toBeLessThanOrEqual(height);
   }
 });

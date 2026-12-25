@@ -146,7 +146,6 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
 
   // The line is dragged by itself or by its pill. A press on the pill that didn't move is its buttons', and an upright drag is the browser's, to scroll with.
   const holding = useRef<AbortController | null>(null);
-  const dragged = useRef(false);
   const hold = (e: Press<HTMLElement>) => {
     if (holding.current || e.button !== 0) return;
     stopLine.current?.();
@@ -161,13 +160,11 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
     const drop = () => {
       held.abort();
       holding.current = null;
-      dragged.current = moved;
-      // The browser makes its click of the same press before this.
-      setTimeout(() => (dragged.current = false));
     };
     hear("pointermove", (e) => {
       const by = e.clientX - x;
       if (!moved && Math.abs(by) < DRAG_FROM) return;
+      // Held from here on, the pointer is let go on the pill, and no name in it is pressed.
       if (!moved) handle.setPointerCapture(pointerId);
       moved = true;
       put(from + (by / width) * 100);
@@ -176,9 +173,7 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
     hear("pointercancel", drop);
   };
   useEffect(() => () => holding.current?.abort(), []);
-  const send = (to: number) => () => {
-    if (!dragged.current) void sweep(to);
-  };
+  const send = (to: number) => () => void sweep(to);
 
   // ---- The ways out ----
 
