@@ -156,7 +156,8 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
 /** What the plan calls one may be the line or the dot on it: a "station" is the dot where the lines are the species found at each. */
 function eachIs(p: AskedPlan, n: Numbers, names: { at: string; row: string }, paper: Paper): { each?: string } {
   const one = names.row;
-  if (p.file.by && akin(one, p.file.by)) return {};
+  // "Company A" and "Company B" are the companies.
+  if ((p.file.by && akin(one, p.file.by)) || (n.names.length > 1 && n.names.every((q) => akin(one, q)))) return {};
   if (n.names.length < 2 || akin(one, names.at) || /\b(?:mean|average|median|total|reading|error)\b/i.test(one)) return { each: "dot" };
   // "Patient", where patients are what is counted, is neither the line nor the dot.
   const place = names.at.split(/[,(]/)[0]!.trim();
@@ -200,7 +201,7 @@ function unproven(line: string, n: Numbers, text: string, paper: Paper): boolean
 
 /** A straight line is drawn where the write-up speaks of one. */
 const FITS =
-  /\b(?:(?:best|straight|fitted|regression|trend)[\s-]*(?:fit(?:ting)?\s*)?line|line of best fit|linear (?:fit|regression|model)|regression|least squares|trend ?line|(?:gradient|slope) (?:of|was|is) (?:(?:the|a|this|that|our|my) )?(?:line|fit|graph|plot|[-\u2212]?\d))/i;
+  /\b(?:(?:best|straight|fitted|regression|trend)[\s-]*(?:fit(?:ting)?\s*)?line|line of best fit|linear (?:fit|regression|model)|regression(?! test)|least squares|trend ?line|(?:gradient|slope) (?:of|was|is) (?:(?:the|a|this|that|our|my) )?(?:line|fit|graph|plot|[-\u2212]?\d))/i;
 const capital = (t: string): string => squash(t).replace(/^[a-z](?=[a-z]+(?:['\u2019][a-z]+)?(?:[\s,-]|$))/, (c) => c.toUpperCase());
 const cardsText = (paper: Paper): string =>
   paper.grids

@@ -120,6 +120,19 @@ export const asked: Form = {
           out.push({ key: `all:${name}`, value: total, dp, ...(unit ? { unit } : {}), says: `total all ${name}` });
         }
       }
+    const far = (name: string, a: number, b: number) => {
+      out.push({
+        key: `gap:${name}`,
+        value: Math.abs(b - a),
+        dp: Math.max(dp, g.col("v")?.dp ?? 0),
+        ...(days ? { unit: "days" } : unit ? { unit } : {}),
+        says: `${name} difference change`,
+      });
+      if (a > 0 && b > 0 && !days) {
+        out.push({ key: `pct:${name}`, value: (100 * Math.abs(b - a)) / a, dp: 1, unit: "%", says: `${name} change` });
+        out.push({ key: `times:${name}`, value: Math.max(a, b) / Math.min(a, b), dp: 1, says: `${name} times` });
+      }
+    };
     // How far each went from its first number to its last, or from one side to the other.
     if (shape === "lines" || shape === "pairs" || shape === "sides")
       for (const [row, name] of names(g).entries()) {
@@ -127,18 +140,14 @@ export const asked: Form = {
           [a, b] = [l[0]?.v, l.at(-1)?.v];
         if (l.length < 2 || a === undefined || b === undefined || a === null || b === null) continue;
         ends.push([a, b]);
-        out.push({
-          key: `gap:${name}`,
-          value: Math.abs(b - a),
-          dp: Math.max(dp, g.col("v")?.dp ?? 0),
-          ...(days ? { unit: "days" } : unit ? { unit } : {}),
-          says: `${name} difference change`,
-        });
-        if (a > 0 && b > 0 && !days) {
-          out.push({ key: `pct:${name}`, value: (100 * Math.abs(b - a)) / a, dp: 1, unit: "%", says: `${name} change` });
-          out.push({ key: `times:${name}`, value: Math.max(a, b) / Math.min(a, b), dp: 1, says: `${name} times` });
-        }
+        far(name, a, b);
       }
+    // And how far apart the two are that the finding is about, or the only two there are.
+    if (shape === "dots") {
+      const two = darkRows(g).length === 2 ? darkRows(g) : names(g).length === 2 ? [0, 1] : [],
+        [a, b] = two.map((k) => real.find((m) => m.row === k)?.v);
+      if (typeof a === "number" && typeof b === "number") far(two.map((k) => names(g)[k]).join(" and "), a, b);
+    }
     // "Ten fabrics", "five of the towns": how many there are, and how many the finding is about.
     const many = shape === "cloud" ? real.length : names(g).length,
       about = darkRows(g).map((k) => names(g)[k]!);
@@ -163,11 +172,7 @@ export const asked: Form = {
   count(g, short) {
     const shape = shapeOf(g),
       n = one(g);
-    if (pooled(g) && short) return shape === "lines" ? `Lines are ${how(g)}s` : `Large marks are ${how(g)}s`;
-    if (pooled(g))
-      return shape === "lines"
-        ? `Lines are ${how(g)}s, faint dots the single readings`
-        : `Large marks are ${how(g)}s, faint dots the single readings`;
+    if (pooled(g)) return `${shape === "lines" ? "Lines" : "Large marks"} are ${how(g)}s, ${short ? "dots" : "faint dots the"} single readings`;
     if (shape === "lines") return names(g).length < 2 || set<string>(g, "each", "") === "dot" ? `Each dot is one ${n}` : `Each line is one ${n}`;
     if (shape === "pairs") return `Each line is one ${n}`;
     if (shape === "sides") return `Each row is one ${n}`;

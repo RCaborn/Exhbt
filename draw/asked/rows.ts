@@ -81,12 +81,12 @@ function sided(s: Scene, rows: readonly Row[]): { over: boolean; text: Line[][];
     );
   return { over, text, left: over || !named ? 6 : Math.min(most, Math.max(...text.map((t) => s.size(t).w))) + 14 };
 }
-/** Names down the side, and where each row's marks stand. `tail` is the room kept on the right for numbers, `head` that over the first row, and `gap` what the note needs under its own. */
+/** Names down the side, and where each row's marks stand. `tail` is the room kept on the right for numbers, `head` that over the first row, `gap` what the note needs under its own, and `axis` whether numbers stand under the last row. */
 function listed(
   s: Scene,
   g: Graph,
   rows: readonly Row[],
-  o: { tail: number; head: number; high: number; up?: number; gap?: { id: number; h: number } | null },
+  o: { tail: number; head: number; high: number; up?: number; gap?: { id: number; h: number } | null; axis?: boolean },
 ): Plot {
   const { over, text, left } = sided(s, rows),
     named = text.some((t) => t.length),
@@ -97,7 +97,7 @@ function listed(
     const h = room || (over ? size[i]!.h + 4 + o.high : Math.max(size[i]!.h + 8, o.high)),
       mid = over && !room ? y + size[i]!.h + 4 + (o.up ?? o.high / 2) : y + (room ? h / 2 : (o.up ?? h / 2));
     if (named) s.write(r.dark ? "finding" : "groups", text[i]!, 0, over ? y : mid - size[i]!.h / 2, "start");
-    y += h + (over && !room ? 8 : 0) + (!room && r.id === o.gap?.id && i < rows.length - 1 ? o.gap.h : 0);
+    y += h + (over && !room ? 8 : 0) + (!room && r.id === o.gap?.id && (o.axis || i < rows.length - 1) ? o.gap.h : 0);
     return { ...r, y: mid };
   });
   return { rows: put, left, right: s.w - o.tail, top: o.head, foot: y, high: o.high };
@@ -130,7 +130,7 @@ function measureNamed(s: Scene, g: Graph): number {
   // Parts of several wholes print their shares, and a measure in people or tickets has to say so.
   const shared = shapeOf(g) === "whole" && names(g).length > 1 && !/%|\bshares?\b|\bper ?cent/i.test(g.name("v")),
     text = g.name("v") && shared ? `${g.name("v")}, as % of each ${g.name("row") || "row"}` : g.name("v");
-  if (!s.words || !text) return s.head + 4;
+  if (!s.words || !text || (s.tall && s.m(text, tickSize(s), "r") > s.w)) return s.head + 4;
   s.write(
     "ground",
     nameRows(s, text).map((t) => ({ text: t, size: tickSize(s), tone: "muted" as const })),
@@ -251,12 +251,16 @@ export function dots(s: Scene, g: Graph): Mark[] {
       wide(
         s,
         rows.map((r) => text(r.is[0]!)),
-      ) + 16,
+      ) +
+      16 +
+      // Room for what the dark ones make together, beside the longest of them.
+      (whole && g.r.set?.together && s.words && !s.phone && !s.tall ? s.m("100% together", s.tag, "b") + 30 : 0),
     p = listed(s, g, rows, {
       tail: readings.length ? 10 : tail,
       head: top + lim,
       ...(readings.length && s.words ? { high: s.phone ? 42 : 54, up: s.phone ? 28 : 36 } : { high: s.phone ? 24 : 34 }),
-      gap: noteGap(s, g, rows, readings.length ? 0 : e.hi - Math.min(e.lo, 0)),
+      gap: noteGap(s, g, rows, readings.length || !e.zero ? 0 : e.hi - Math.min(e.lo, 0)),
+      axis: !e.zero,
     }),
     x = scale(e.lo, e.hi, p.left + 4, p.right - 4),
     base = e.zero ? 0 : e.lo,
@@ -309,7 +313,7 @@ const jitter = (i: number): number => (((i * 0.618034) % 1) - 0.5) * 1.7;
 
 /** What the dark parts of a whole make together, where the finding says it: a bracket beside them. */
 function together(s: Scene, g: Graph, p: Plot, x: Scale): void {
-  const text = String(g.r.set?.together ?? ""),
+  const text = g.r.set?.together,
     is = p.rows.filter((r) => r.dark),
     first = p.rows.indexOf(is[0]!);
   if (!text || !s.words || is.length < 2 || is.some((r, i) => p.rows[first + i] !== r)) return;
@@ -317,7 +321,7 @@ function together(s: Scene, g: Graph, p: Plot, x: Scale): void {
     total = p.rows.reduce((a, r) => a + (r.is[0]!.v ?? 0), 0),
     said1 = `${number(unitOf(g) === "%" ? sum : (100 * sum) / total)}% together`,
     w = s.m(said1, s.tag, "b"),
-    at = Math.min(s.w - w - 16, x(is[0]!.is[0]!.v!) + 100),
+    at = s.w - w - 16,
     a = is[0]!.y - 6,
     b = is.at(-1)!.y + 6;
   if (!s.room.free({ x: at, y: a, w: w + 14, h: b - a }, 2)) return;
@@ -355,6 +359,7 @@ export function pairs(s: Scene, g: Graph): Mark[] {
       head: top + lim,
       ...(many ? { high: s.phone ? 13 : 15 } : above ? { high: s.phone ? 42 : 54, up: s.phone ? 28 : 36 } : { high: s.phone ? 24 : 36 }),
       gap: many ? null : noteGap(s, g, rows, 0),
+      axis: !e.zero,
     }),
     x = scale(e.lo, e.hi, p.left + (many ? 6 : each), p.right - 4),
     out: Mark[] = [];
@@ -429,7 +434,7 @@ export function shares(s: Scene, g: Graph): Mark[] {
       const [a, b] = text(r.is[0]!);
       return [
         { text: a, weight: r.dark ? "f" : "b", size: r.dark ? (s.phone ? 21 : 24) : s.tag + 2 },
-        ...(b ? [{ text: b, tone: "muted" as const, size: tickSize(s) }] : []),
+        ...(b && !s.tall ? [{ text: b, tone: "muted" as const, size: tickSize(s) }] : []),
       ];
     },
     tail = s.words ? Math.max(...rows.map((r) => s.size(lines(r)).w)) + 14 : 6,

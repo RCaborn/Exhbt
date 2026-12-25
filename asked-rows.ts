@@ -13,7 +13,8 @@ import { cellNumbers, type Written, written } from "./written";
  */
 export function fromRows(p: AskedPlan, paper: Paper): Numbers | Cant {
   if (p.kind === "dates") return datesOf(p, paper);
-  const across = p.kind === "dots" ? [] : p.across,
+  // A share is always the part and then the whole, whether the plan says so or not.
+  const across = p.kind === "dots" ? [] : p.kind === "shares" && !p.across.length ? ["Part", "Whole"] : p.across,
     wide = Math.max(1, across.length);
   if (across.length < 2 && ["pairs", "sides", "whole", "cloud"].includes(p.kind))
     return { cant: `"across" names ${across.length || "none"} of the two or more numbers each row has.` };
@@ -74,7 +75,11 @@ const dayOf = (raw: string, w: Written | null): Written | null => {
 };
 /** The first date that stands nowhere in the source, in words. */
 function unsaid(all: readonly string[], paper: Paper): string | null {
-  const source = ` ${bare([paper.text, ...paper.cards, ...paper.grids.flatMap((g) => g.cells.map((r) => r.join(" ")))].join(" "))} `,
+  // "It opened in 1849." has a full stop that is no part of the date.
+  const source = ` ${bare([paper.text, ...paper.cards, ...paper.grids.flatMap((g) => g.cells.map((r) => r.join(" ")))].join(" "))} `.replace(
+      /\.(?= )/g,
+      "",
+    ),
     gone = all.find((v) => !source.includes(` ${bare(v)} `));
   return gone === undefined ? null : `The date ${gone} is nowhere in the source.`;
 }
@@ -128,7 +133,10 @@ function lost(p: AskedPlan, values: (Written | null)[][], paper: Paper): string 
     told = written([paper.text, ...paper.cards].join("\n"));
   for (const [i, r] of found.entries())
     for (const [j, t] of r.entries()) {
-      const v = values[i]![j];
+      const v = values[i]![j],
+        // A number that a table gives to a neighbour, and not to these two names, is in the wrong place however often the words say it.
+        moved = v && p.across[j] ? neighbour(paper, p.rows[i]!.name, p.across[j]!, v) : null;
+      if (moved) return `${v!.text}, given for ${p.rows[i]!.name}, ${p.across[j]}, stands beside it in the source, which has ${moved} there.`;
       if (
         !v ||
         told.some((w) => same(w, v)) ||
@@ -142,6 +150,28 @@ function lost(p: AskedPlan, values: (Written | null)[][], paper: Paper): string 
       if (there) return `${v.text}, given for ${who}, stands under another name in the source, which has ${there} there.`;
     }
   return null;
+}
+
+/** What a table has where a row of one name crosses a column of the other, if that isn't this number and a cell beside it in its row or column is. */
+function neighbour(paper: Paper, a: string, b: string, v: Written): string | null {
+  const has = (c: string | undefined) => cellNumbers(c ?? "").some((w) => same(w, v));
+  let other: string | null = null;
+  for (const [side, over] of [
+    [bare(a), bare(b)],
+    [bare(b), bare(a)],
+  ])
+    for (const g of paper.grids.filter((q) => q.cells.length > 1)) {
+      // The headings are the first full row: under it, "0.5" is a number and no name.
+      const top = g.cells.findIndex((r) => r.filter(squash).length * 2 > g.cells[1]!.length),
+        head = g.cells[top] ?? [],
+        col = head.findIndex((c, k) => k > 0 && bare(c) === over),
+        row = g.cells.find((r, i) => i > top && bare(r[0] ?? "") === side);
+      // A heading with nothing beside it covers several columns, and which is meant isn't plain.
+      if (col < 0 || !row || !cellNumbers(row[col] ?? "").length || (col + 1 < row.length && !squash(head[col + 1] ?? ""))) continue;
+      if (has(row[col])) return null;
+      if (row.some((c, k) => k > 0 && has(c)) || g.cells.some((r, i) => i > top && has(r[col]))) other ??= squash(row[col]!);
+    }
+  return other;
 }
 
 /** Whether a number stands where its two names meet in a table whose headings each cover several columns, such as one block of columns for each visit. */

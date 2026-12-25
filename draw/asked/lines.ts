@@ -26,7 +26,9 @@ export function footScale(g: Graph, a: number, b: number, phone: boolean): { x: 
   if (c?.type === "date") return { x, ticks: all.length <= 6 ? own : dateTicks(lo, hi, phone ? 4 : 8, dateShow(c.v ?? [])) };
   // Each reading has its own number under it while there are few of them, so nobody has to guess between two.
   if (c?.levels || (all.length <= 13 && !(log && own.some((t) => t.text.length > 7)))) return { x, ticks: own };
-  return { x, ticks: log ? decadeTicks(...decades(lo, hi)) : ticks(lo, hi, phone ? 5 : 8) };
+  if (!log) return { x, ticks: ticks(lo, hi, phone ? 5 : 8) };
+  const tens = decadeTicks(...decades(lo, hi)).filter((t) => t.v >= lo * 0.999 && t.v <= hi * 1.001);
+  return { x, ticks: tens.length > 1 ? tens : [own[0]!, own.at(-1)!] };
 }
 /** The scale of the numbers, long enough for every mark, every reading and the limit. */
 export function sideScale(g: Graph, all: readonly number[], n: number): { lo: number; hi: number; ticks: Tick[] } {

@@ -130,7 +130,8 @@ export function faint(s: Scene, tone: "soft" | "strong", pts: [number, number][]
 
 /** The note's words beside its mark, whole and clear of every other mark. Where the picture has no room for them they stand behind the press. */
 export function noteAt(s: Scene, g: Graph, to: { x: number; y: number; r: number }, box: Box, far: number, max: number): void {
-  if (!s.words) return;
+  // A tile has room for the marks, their names and their numbers.
+  if (!s.words || s.tall) return;
   const text = g.words(g.r.note),
     // The narrowest try is seven tenths of the widest, and its longest word has to fit that.
     word = Math.max(...text.split(/\s+/).map((w) => s.m(w, s.tag, "r"))) + 4;
