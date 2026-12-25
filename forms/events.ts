@@ -63,7 +63,7 @@ const singular = (h: string): string => { const w = low(squash(h.replace(/_/g, "
 const cased = (w: string, m: Material): string => { const C = cap(w), t = m.wrote ?? m.text, n = (x: string) => (t.match(new RegExp(`(?<![.!?]\\s)(?<!^)\\b${x}s?\\b`, "gm")) ?? []).length; return n(C) > n(w) * 2 ? C : w; };
 function offers(t: Table, m: Material): Offer[] {
   const d = datedIn(t, m); if (!d) return []; const noun = plural(cased(singular(d.name.name), m), 2), sides = d.side?.levels?.map((l) => sideSaid(l, heading(t, d.side!)));
-  return [{ form: "events", table: t.id, parts: { when: d.when.name, name: d.name.name, ...(d.side ? { side: d.side.name } : {}) }, says: sides ? `${noun} on a line true to time, ${sides.map(low).join(" on one side, ")} on the other` : `${noun} named on a line true to time, so the gaps show` }];
+  return [{ form: "events", table: t.id, parts: { when: d.when.name, name: d.name.name, ...(d.side ? { side: d.side.name } : {}) }, says: sides ? `${noun} spaced true to time, ${sides.map(low).join(" against ")}` : `${noun} named on a line true to time, so the gaps show` }];
 }
 /** The sort that adds stands on the right, and the one that takes away on the left. Otherwise the one with more in it is on the right. */
 function build(d: Dated, t: Table, told: Told, m: Material): Made {
