@@ -31,7 +31,7 @@ export const NAMES_STEPS: Record<string, Record<string, string>> = {
     times: "How many times the climb the other one is",
     steps: "{0}, how many stages",
   },
-  shares: {
+  within: {
     share: "{0}, share in the picked-out answers",
     on: "{0}, how many gave the picked-out answers",
     n: "{0}, how many {rows}",

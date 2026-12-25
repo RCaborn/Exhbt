@@ -26,7 +26,6 @@ import { ranges } from "./ranges";
 import { ranked } from "./ranked";
 import { scale } from "./scale";
 import { sets } from "./sets";
-import { shares } from "./shares";
 import { sift } from "./sift";
 import { spans } from "./spans";
 import { stay } from "./stay";
@@ -36,6 +35,7 @@ import { volcano } from "./volcano";
 import { orbit } from "./orbit";
 import { pyramid } from "./pyramid";
 import { hold } from "./index";
+import { within } from "./within";
 import type { Form } from "./types";
 
 /** Every form that is a module of its own, for a server and for the tests. A new one is one more file, one more line here and one in one.ts (its id is in MORE_FORMS already). The order is the order offers are made in. */
@@ -44,7 +44,7 @@ export const LIST: readonly Form[] = hold(
   course,
   sets,
   levels,
-  shares,
+  within,
   stay,
   spans,
   pyramid,

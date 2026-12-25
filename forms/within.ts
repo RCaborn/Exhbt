@@ -1,5 +1,5 @@
 import { answers, cap, EDGE, fine, finish, fitRows, groups, LEAD, list, low, number, r1, say, set, titleOf, under } from "./kit";
-import { findShares, plainLevel, type Parted } from "./shares-read";
+import { findShares, plainLevel, type Parted } from "./within-read";
 import type { Fault, Form, Graph, Mark, Offer, Scene, Shade, Told, Vouched } from "./types";
 
 /**
@@ -70,7 +70,7 @@ function build(t: Parameters<Form["offers"]>[0], f: Parted, told: Told, text: st
     lost = t.n - f.rows.length,
     many = f.thing;
   return finish(
-    shares,
+    within,
     {
       t,
       data: {
@@ -247,7 +247,7 @@ function draw(s: Scene, g: Graph): void {
   if (G.some((q) => q.small)) under(s, `Under ${SMALL} ${things(g)} are too few for a share.`, true);
   answers(
     s,
-    shares,
+    within,
     g,
     marks,
     marks.filter((m) => m.shade === "strong").map((m) => m.k),
@@ -261,14 +261,14 @@ const MORE =
   LESS = /\b(?:less|lower|fewer|least|lowest|fewest|smaller|rarer)\b/i,
   SAME = /\b(?:same|equal|alike|no (?:difference|more|less)|as (?:likely|often|many))\b/i,
   NOT = /\b(?:not|never|no|n[o'\u2019]t)\b|n['\u2019]t\b/i;
-export const shares: Form = {
-  id: "shares",
+export const within: Form = {
+  id: "within",
   offers(t, m) {
     const f = findShares(t, m);
     return f
       ? [
           {
-            form: "shares",
+            form: "within",
             table: t.id,
             parts: { by: f.by.name, y: f.step.name },
             says: `every one of the ${f.thing} a dot, each group\u2019s answers as shares of that group`,
@@ -363,7 +363,7 @@ export const shares: Form = {
     }
     answers(
       s,
-      shares,
+      within,
       g,
       marks,
       marks.filter((m) => m.shade === "strong").map((m) => m.k),
@@ -424,7 +424,7 @@ export const shares: Form = {
       t = a.title ?? titleOf(g),
       bad = (what: string): Fault[] => [{ rule: "M11", what }];
     if (B.length < 2 || new Set(B.map((q) => Math.round(q.share))).size < 2) return [{ rule: "M7", what: "every group has the same share" }];
-    if (g.r.origin === "code") return t === shares.own(g) ? [] : bad("the shares have changed since this title was worked out");
+    if (g.r.origin === "code") return t === within.own(g) ? [] : bad("the shares have changed since this title was worked out");
     const at = namedAt(t, B),
       named = B.map((q, j) => ({ q, at: at[j]! }))
         .filter((x) => x.at >= 0)

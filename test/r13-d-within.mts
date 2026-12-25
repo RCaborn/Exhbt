@@ -42,9 +42,9 @@ const CASES = [
 ];
 for (const c of CASES) {
   const m = await material(`${c.name}.csv`, c.rows as Row[], c.text),
-    offers = m.tables.flatMap((t) => formOf("shares")!.offers(t, m));
+    offers = m.tables.flatMap((t) => formOf("within")!.offers(t, m));
   is(`${c.name}: is offered`, offers.length === 1, JSON.stringify(offers));
-  const g = drawn("shares", m, { title: c.title, strong: [] });
+  const g = drawn("within", m, { title: c.title, strong: [] });
   // One answer of a hundred turns no "more" into "less". The names of the groups and of the steps stay, as a list's rows do, and are counted just below.
   const col = (n: string) => g!.data!.cols.find((q) => q.name === n)!.v!;
   keeps(
@@ -65,16 +65,16 @@ for (const c of CASES) {
       is(`${c.name}: beside the groups' names there are 40 words at most at ${w}`, n <= 40, String(n));
     }
   is(`${c.name}: the student's title stands`, !!g && g.recipe.origin !== "code", g?.recipe.misses?.join("; "));
-  const lie = drawn("shares", m, { title: c.lie, strong: [] });
+  const lie = drawn("within", m, { title: c.lie, strong: [] });
   is(`${c.name}: a title that says the opposite gives way`, lie?.recipe.origin === "code", lie ? fill(lie.recipe.title, lie.recipe) : "");
 }
 {
   const m = await material("late.csv", CASES[0]!.rows as Row[], CASES[0]!.text),
-    g = drawn("shares", m, { title: CASES[0]!.title, strong: [] });
+    g = drawn("within", m, { title: CASES[0]!.title, strong: [] });
   is(
     "a group of eight has no share",
     !!g &&
-      !formOf("shares")!
+      !formOf("within")!
         .facts(read(g))
         .some((f) => f.key === "share:Tram"),
   );
@@ -154,6 +154,6 @@ const NOT: [string, Row[], string][] = [
 ];
 for (const [name, rows, text] of NOT) {
   const m = await material("notes.csv", rows, text);
-  is(`${name}: no such offer`, !m.tables.some((t) => formOf("shares")!.offers(t, m).length));
+  is(`${name}: no such offer`, !m.tables.some((t) => formOf("within")!.offers(t, m).length));
 }
 end();
