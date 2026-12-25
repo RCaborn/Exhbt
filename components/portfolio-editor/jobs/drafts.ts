@@ -110,9 +110,13 @@ export const advertsOrder = (d: JobDraft, matched: readonly string[]): JobDraft 
   }),
 });
 
-/** Each live exhbt's steps and skills, which its matches are held to (pairsNow in lib/jobs/phrase.ts), as the public page's loader takes them. */
+/**
+ * Each live exhbt's steps and skills, which its matches are held to (pairsNow in lib/jobs/phrase.ts), as the public page's loader takes
+ * them: with each step's detail, which led some steps until 24 Dec 2026, so a match stored then may quote it (stepWords in lib/exhbt/story.ts).
+ */
 export function shownOf(data: PortfolioData): Record<string, Shown> {
-  return Object.fromEntries(data.visitor.published.map((p) => [p.id, { steps: p.tile?.work.steps ?? [], skills: p.home.skills ?? [] }]));
+  const steps = ({ tile }: PortfolioData["visitor"]["published"][number]) => (tile ? [...tile.work.steps, ...(tile.story?.steps ?? []).flatMap((s) => [s.beside, ...s.more]).filter(Boolean)] : []);
+  return Object.fromEntries(data.visitor.published.map((p) => [p.id, { steps: steps(p), skills: p.home.skills ?? [] }]));
 }
 
 /** What a page of tiles is drawn from besides the picks: each live exhbt's tile, what its matches are held to, and what the page says of the person (visitorHome). */

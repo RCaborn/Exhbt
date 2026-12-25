@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { RichText } from "@/components/exhbt/RichText";
 import type { RichText as RichTextValue } from "@/lib/exhbt/blocks";
-import { openingOf, type Story } from "@/lib/exhbt/story";
+import { countAt, type Story } from "@/lib/exhbt/story";
+import { loose, tied, tiedRuns } from "@/lib/exhbt/tied";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { STORY_CSS } from "./story-css";
 import { storyVars } from "./story-look";
@@ -22,7 +23,7 @@ export type StoryLineProps = {
   theme: PortfolioTheme;
   /** The list's name, for a screen reader. The page passes the flowchart's own title. */
   label: string;
-  /** "page" opens at a press and names what was found; a "tile" prints each step's lead alone, thinner, and its heading says the rest. */
+  /** "page" opens a step at a press and names what was found; a "tile" prints each step's lead alone, thinner, and its heading says the rest. */
   size?: "page" | "tile";
   heading?: "h2" | "h3";
   /** What stands over the steps in the same column: a tile's heading and its line. */
@@ -30,7 +31,7 @@ export type StoryLineProps = {
   /** What stands under them, before what was found. It draws its own piece of the line. */
   below?: ReactNode;
   graph?: ReactNode;
-  /** A page for a job: the step that answers the advert, by its words. The look's highlighter goes over it. */
+  /** A page for a job: the step that answers the advert, by its name or its detail. The look's highlighter goes over those words, or over the name where the detail isn't in view. */
   marked?: string;
   /** Something comes after the finding, so the line goes on, dotted. */
   goes?: boolean;
@@ -55,11 +56,21 @@ export function StoryLine({ story, theme, label, size = "page", heading: Heading
               {steps.map((s) => (
                 <li key={s.at}>
                   <div className="st-part">
-                    <Opens className="st-s" before={<i className="st-bead" />} lead={s.lead} big={page} marked={marked === s.lead} beside={page ? s.beside : ""} more={page ? s.more : []} mine={page && s.mine} />
+                    <Opens lead={s.lead} big={page} marked={markedIn(s, marked, page)} beside={page ? s.beside : ""} more={page ? s.more : []} mine={Boolean(page && s.mine)} />
                   </div>
                   {page && s.turn && (
                     <div className="st-turn" data-turn>
-                      <Opens className="st-t" before={<Bend />} lead={s.turn.words} more={s.turn.said.length ? [<RichText key="said" value={s.turn.said} />] : []} />
+                      <p className="st-t">
+                        <Bend />
+                        <span className="st-w">
+                          <Line text={s.turn.words} />
+                        </span>
+                      </p>
+                      {s.turn.said.length > 0 && (
+                        <p className="st-say">
+                          <RichText value={tiedRuns(s.turn.said)} />
+                        </p>
+                      )}
                     </div>
                   )}
                 </li>
@@ -78,7 +89,19 @@ export function StoryLine({ story, theme, label, size = "page", heading: Heading
                 <b />
               </i>
             )}
-            {page && finding && <Opens className="st-f" lead={finding.lead} more={finding.more} heading={Heading} mine={finding.mine} />}
+            {page && finding && (
+              <>
+                <Heading className="st-f">
+                  <Line text={finding.lead} />
+                </Heading>
+                {finding.mine && <Mine />}
+                {finding.more.map((m, i) => (
+                  <p key={i} className="st-say">
+                    {m}
+                  </p>
+                ))}
+              </>
+            )}
             {graph}
           </div>
         )}
@@ -89,7 +112,7 @@ export function StoryLine({ story, theme, label, size = "page", heading: Heading
   );
 }
 
-/** Everything else there is to read about the result, behind one press. It goes in `graph`, after the drawing. */
+/** How the graph was read, behind a press: how it was made, and nothing the project found. It goes in `graph`, after the drawing. */
 export function Also({ label, children }: { label: string; children: ReactNode }) {
   return (
     <details className="st-also">
@@ -104,62 +127,47 @@ export function Also({ label, children }: { label: string; children: ReactNode }
   );
 }
 
-/** What comes next, where the dotted line ends. `title` is the person's own, and `word` is what a screen reader hears without one. */
-export function Next({ said, title, word }: { said: RichTextValue; title?: string; word: string }) {
+/**
+ * One part of what follows the graph: the other findings, the conclusion, what comes next or the skills. Each says what it
+ * is, in the look's own quiet label, and all of it is in view. "next" is where the dotted line ends. `label` is what the
+ * page prints ("" where the person cleared it), and `word` is what a screen reader hears then.
+ */
+export function Part({ kind, label, word, heading: Heading = "h2", children }: { kind: "also" | "means" | "next" | "skills"; label: string; word: string; heading?: "h2" | "h3"; children: ReactNode }) {
   return (
-    <p className="st-next" data-part="next">
-      <i aria-hidden />
-      <b aria-hidden />
-      {title ? <strong>{title}</strong> : <span className="sr-only">{word}: </span>}
-      <RichText value={said} />
-    </p>
+    <div className="st-more" data-part={kind}>
+      {kind === "next" && (
+        <>
+          <i aria-hidden />
+          <b aria-hidden />
+        </>
+      )}
+      <Heading className={label ? "st-label" : "sr-only"}>{label || word}</Heading>
+      <div className="st-body">{children}</div>
+    </div>
   );
 }
 
-/** The skills, in a line. */
-export function Skills({ skills, label }: { skills: readonly string[]; label: string }) {
+/** The other findings, a line each, with the words the person made bold easy to catch. */
+export function Findings({ said }: { said: readonly RichTextValue[] }) {
   return (
-    <ul aria-label={label} className="st-skills">
-      {skills.map((s) => (
-        <li key={s}>{s}</li>
+    <ul className="st-list">
+      {said.map((f, i) => (
+        <li key={i}>
+          <RichText value={tiedRuns(f)} />
+        </li>
       ))}
     </ul>
   );
 }
 
-/**
- * The line under a story's title: its first sentence, and the rest at a press (openingOf, lib/exhbt/story.ts). It stands
- * in the page's own context line, so its face and size are the look's.
- */
-export function StoryContext({ line, className }: { line: RichTextValue; className: string }) {
-  const { lead, rest } = openingOf(line);
-  if (!rest.length)
-    return (
-      <p className={className}>
-        <RichText value={lead} highlight />
-      </p>
-    );
-  const last = lead.at(-1)!;
-  const cut = last.t.length - tailOf(last.t.slice(last.t.lastIndexOf(" ") + 1)).length;
+/** The skills, in a line. */
+export function Skills({ skills }: { skills: readonly string[] }) {
   return (
-    <div data-story="context" className={`st-why ${className}`}>
-      <details>
-        <summary>
-          <span className="st-w">
-            <RichText value={[...lead.slice(0, -1), { ...last, t: last.t.slice(0, cut) }]} highlight />
-            <span className="st-nb">
-              <RichText value={[{ ...last, t: last.t.slice(cut) }]} highlight />
-              <i aria-hidden className="st-chev" />
-            </span>
-          </span>
-        </summary>
-        <div className="st-d">
-          <p>
-            <RichText value={rest} highlight />
-          </p>
-        </div>
-      </details>
-    </div>
+    <ul className="st-skills">
+      {skills.map((s) => (
+        <li key={s}>{s}</li>
+      ))}
+    </ul>
   );
 }
 
@@ -172,43 +180,48 @@ const count = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).
 /** A finding of more words than this is a sentence, and is set smaller. */
 const LONG = 14;
 
-/** A line that opens, or the same line with nothing to press. */
-export function Opens({ className, before, lead, beside = "", more, big = false, marked = false, mine = false, heading: H }: { className: string; before?: ReactNode; lead: string; beside?: string; more: ReactNode[]; big?: boolean; marked?: boolean; mine?: boolean; heading?: "h2" | "h3" }) {
+/** Which half of a step the words a page marks are: its name, its detail beside it, or neither. */
+const markedIn = (s: Story["steps"][number], words: string | undefined, page: boolean): "lead" | "beside" | undefined =>
+  !words ? undefined : words === s.lead ? "lead" : page && words === s.beside ? "beside" : words === s.beside || s.more.includes(words) ? "lead" : undefined;
+
+/** Group work: real text after the words, so it is there on paper and to a screen reader (MineMark.tsx, decision 0048). */
+const Mine = () => (
+  <>
+    {" "}
+    <span className="st-mine">Mine</span>
+  </>
+);
+
+/** A step that opens, or the same line with nothing to press. What stands beside its words is there either way. */
+function Opens({ lead, beside, more, big, marked, mine }: { lead: string; beside: string; more: ReactNode[]; big: boolean; marked?: "lead" | "beside"; mine: boolean }) {
   const opens = more.length > 0;
-  const line = <Line text={lead} big={big} marked={marked} end={opens} />;
-  const words = <span className="st-w">{line}</span>;
-  // Group work: real text after the words, so it is there on paper and to a screen reader (MineMark.tsx, decision 0048).
-  const own = mine && (
+  const line = <Line text={lead} big={big} marked={marked === "lead"} end={opens && !beside} />;
+  const quiet = beside && (
     <>
-      {" "}
-      <span className="st-mine">Mine</span>
+      <span className="st-gap"> </span>
+      <span className="st-x">{opens || marked === "beside" ? <Line text={beside} marked={marked === "beside"} end={opens} /> : beside}</span>
     </>
   );
+  const bead = <i className="st-bead" />;
   if (!opens)
-    return H ? (
-      <>
-        <H className={className}>{line}</H>
-        {own}
-      </>
-    ) : (
-      <p className={className} data-answers={marked || undefined}>
-        {before}
-        {words}
-        {beside && (
-          <>
-            {" "}
-            <span className="st-x">{beside}</span>
-          </>
-        )}
-        {own}
+    return (
+      <p className="st-s" data-answers={Boolean(marked) || undefined}>
+        {bead}
+        <span className="st-w">{line}</span>
+        {quiet}
+        {mine && <Mine />}
       </p>
     );
   return (
     <details>
-      <summary className={className} data-answers={marked || undefined}>
-        {before}
-        {H ? <H>{words}</H> : words}
-        {own}
+      <summary className="st-s" data-answers={Boolean(marked) || undefined}>
+        {bead}
+        {/* All of it is one press, so it is one piece: the ring that shows where Tab is goes round both halves. */}
+        <span className="st-w">
+          {line}
+          {quiet}
+        </span>
+        {mine && <Mine />}
       </summary>
       <div className="st-d">
         {more.map((m, i) => (
@@ -219,16 +232,14 @@ export function Opens({ className, before, lead, beside = "", more, big = false,
   );
 }
 
-const COUNTED = /^\d[\d,.]*(%|-\p{L}+)?[,.]?$/u;
-const YEAR = /^(1[5-9]|20)\d\d[,.]?$/;
-/** A line of words: a step's first count is set larger, a short hyphenated word stays in one piece, and the mark that says a press shows more never wraps alone. */
-function Line({ text, big, marked, end }: { text: string; big: boolean; marked: boolean; end: boolean }) {
-  const all = text.split(" ");
-  const at = big ? all.findIndex((w) => w.length < WHOLE && COUNTED.test(w) && !YEAR.test(w)) : -1;
+/** A line of words: a step's first count is set larger, a short hyphenated word or a number with its unit stays in one piece, and the mark that says a press shows more never wraps alone. */
+function Line({ text, big = false, marked = false, end = false }: { text: string; big?: boolean; marked?: boolean; end?: boolean }) {
+  const all = tied(text).split(" ").map(loose);
+  const at = big ? countAt(all.map((w) => (w.length < WHOLE ? w : ""))) : -1;
   const drawn = all.map((w, i) => {
     const word = i === at ? <b className="st-num">{w}</b> : w;
     const last = end && i === all.length - 1;
-    const whole = last || (i !== at && w.length < WHOLE && /\p{L}-\p{L}/u.test(w));
+    const whole = last || (i !== at && w.length < WHOLE && /\p{L}-\p{L}|\d[-\u2013]\d| /u.test(w));
     const tail = last && i !== at ? tailOf(w) : w;
     return (
       <span key={i}>

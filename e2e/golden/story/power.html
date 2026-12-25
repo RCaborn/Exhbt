@@ -14,25 +14,9 @@
 </div>
 <div class="@container/main min-w-0">
 <h1 class="leading-[1.02] mt-5 print:mt-2 print:text-[2rem] text-[clamp(2rem,7cqi,3.4rem)] text-balance xp-display xp-title">Can a heat-loss model sharpen next-day forecasts of power demand?</h1>
-<div data-story="context" class="@2xl/main:text-[1.1875rem] leading-[1.6] max-w-[42rem] mt-5 print:mt-2 print:text-[1rem] st-why text-[1.0625rem] xp-context">
-<details>
-<summary>
-<span class="st-w">
-<span>Cold snaps push electricity demand up, but buildings cool </span>
-<span class="st-nb">
-<span>slowly.</span>
-<i aria-hidden="true" class="st-chev">
-</i>
-</span>
-</span>
-</summary>
-<div class="st-d">
-<p>
-<span>Could modelling that delay beat a forecast made from the calendar?</span>
+<p class="@2xl/main:text-[1.1875rem] leading-[1.6] max-w-[42rem] mt-5 print:mt-2 print:text-[1rem] text-[1.0625rem] xp-context">
+<span>Cold snaps push electricity demand up, but buildings cool slowly. Could modelling that delay beat a forecast made from the calendar?</span>
 </p>
-</div>
-</details>
-</div>
 <div data-part="story" class="xp-section">
 <div data-story="page" class="st" style="--st-line:#00755d;--st-line-more:#0e0f12;--st-line-paper:#0e0f12;--st-soft-line:#3dcc9f;--dk:1;--st-pen:#b5f6e0">
 <div class="st-in" data-goes="true">
@@ -40,25 +24,19 @@
 <ol aria-label="Process" class="st-steps">
 <li>
 <div class="st-part">
-<details>
-<summary class="st-s">
+<p class="st-s">
 <i class="st-bead">
 </i>
 <span class="st-w">
-<span>
-<b class="st-num">5</b>
+<span>Matched</span>
+<span> <!-- -->demand</span>
+<span> <!-- -->to</span>
+<span> <!-- -->weather</span>
+<span> <!-- -->records</span>
 </span>
-<span> <!-- -->winters,</span>
-<span> <span class="st-nb">half-hourly<i aria-hidden="true" class="st-chev">
-</i>
-</span>
-</span>
-</span>
-</summary>
-<div class="st-d">
-<p>Matched demand to weather records</p>
-</div>
-</details>
+<span class="st-gap"> </span>
+<span class="st-x">5 winters, half-hourly</span>
+</p>
 </div>
 </li>
 <li>
@@ -71,31 +49,27 @@
 <span> <span class="st-nb">calendar-only</span>
 </span>
 <span> <!-- -->baselines</span>
-</span> <span class="st-x">holiday flags</span>
+</span>
+<span class="st-gap"> </span>
+<span class="st-x">holiday flags</span>
 </p>
 </div>
 </li>
 <li>
 <div class="st-part">
-<details>
-<summary class="st-s">
+<p class="st-s">
 <i class="st-bead">
 </i>
 <span class="st-w">
-<span>
-<b class="st-num">34-hour</b>
+<span>Fitted</span>
+<span> <!-- -->a</span>
+<span> <span class="st-nb">heat-loss</span>
 </span>
-<span> <!-- -->thermal</span>
-<span> <span class="st-nb">lag<i aria-hidden="true" class="st-chev">
-</i>
+<span> <!-- -->term</span>
 </span>
-</span>
-</span>
-</summary>
-<div class="st-d">
-<p>Fitted a heat-loss term</p>
-</div>
-</details>
+<span class="st-gap"> </span>
+<span class="st-x">34-hour thermal lag</span>
+</p>
 </div>
 </li>
 <li>
@@ -116,8 +90,7 @@
 </p>
 </div>
 <div class="st-turn" data-turn="true">
-<details>
-<summary class="st-t">
+<p class="st-t">
 <svg class="st-bend" viewBox="0 0 37 60" aria-hidden="true">
 <path d="M0 0V8A11 11 0 0 0 11 19H26A11 11 0 0 1 26 41H11A11 11 0 0 0 0 52V60">
 </path>
@@ -127,18 +100,12 @@
 <span>A</span>
 <span> <span class="st-nb">clock-change</span>
 </span>
-<span> <span class="st-nb">bug<i aria-hidden="true" class="st-chev">
-</i>
+<span> <!-- -->bug</span>
 </span>
-</span>
-</span>
-</summary>
-<div class="st-d">
-<p>
+</p>
+<p class="st-say">
 <span>Most early error was a clock-change bug: two days a year have 46 or 50 half-hours.</span>
 </p>
-</div>
-</details>
 </div>
 </li>
 </ol>
@@ -187,22 +154,17 @@
 <div class="tc-rows">
 <div class="tc-behind">
 <div class="tc-plot">
-<span aria-hidden="true" class="tc-grid" style="--nx:2;--ny:4;--sq:8.77%;--sq-left:2.88%">
-<i class="tc-gx" style="left:2.63%">
+<span aria-hidden="true" class="tc-grid" style="--nx:1;--ny:4;--sq:10%;--sq-left:6.67%">
+<i class="tc-gx" style="left:36%">
 </i>
-<i class="tc-gx" style="left:37.72%">
-</i>
-<i class="tc-gx" style="left:72.81%">
+<i class="tc-gx" style="left:76%">
 </i>
 </span>
 <span aria-hidden="true" class="tc-axis tc-foot">
-<i class="tc-tick" style="left:2.63%">
-<b>2%</b>
-</i>
-<i class="tc-tick" style="left:37.72%">
+<i class="tc-tick" style="left:36%">
 <b>3%</b>
 </i>
-<i class="tc-tick" style="left:72.81%">
+<i class="tc-tick" style="left:76%">
 <b>4%</b>
 </i>
 </span>
@@ -210,13 +172,12 @@
 </div>
 <div class="tc-row">
 <span class="tc-label">
-<span>Error</span>
 </span>
 <div class="tc-lane-box">
 <div class="tc-lane tc-tall">
-<i class="tc-stem" data-role="finding" style="left:23.68%;width:52.63%">
+<i class="tc-stem" data-role="finding" style="left:20%;width:60%">
 </i>
-<span class="tc-at" style="left:76.32%">
+<span class="tc-at" style="left:80%">
 <svg aria-hidden="true" width="20" height="20" viewBox="-10 -10 20 20" class="tc-mark" data-role="many">
 <path d="M-4.7 0a4.7 4.7 0 1 0 9.4 0a4.7 4.7 0 1 0 -9.4 0Z" class="tc-under" stroke-width="4">
 </path>
@@ -224,7 +185,7 @@
 </path>
 </svg>
 </span>
-<span class="tc-at" style="left:23.68%">
+<span class="tc-at" style="left:20%">
 <svg aria-hidden="true" width="20" height="20" viewBox="-10 -10 20 20" class="tc-mark" data-role="finding">
 <path d="M-5.53 0a5.54 5.54 0 1 0 11.07 0a5.54 5.54 0 1 0 -11.07 0Z" class="tc-under" stroke-width="4">
 </path>
@@ -232,15 +193,15 @@
 </path>
 </svg>
 </span>
-<span class="tc-val" style="left:calc(76.32% + 12px)">4.1%</span>
-<span class="tc-val" data-strong="" style="right:calc(76.32% + 12px)">2.6%</span>
-</div>
-</div>
-<span class="tc-change">−<!-- -->37<!-- -->%</span>
+<span class="tc-val" style="left:calc(80% + 12px)">4.1%</span>
+<span class="tc-val" data-strong="" style="right:calc(80% + 12px)">2.6%</span>
 </div>
 </div>
 </div>
 </div>
+</div>
+</div>
+<p class="tc-note">The scale starts above zero.</p>
 <div class="sr-only">
 <table>
 <caption>Average forecast error</caption>
@@ -263,14 +224,11 @@
 </figure>
 </div>
 </div>
-<details class="st-also">
-<summary>
-<span class="st-w">3 more findings<i aria-hidden="true" class="st-chev">
-</i>
-</span>
-</summary>
-<div class="st-d">
-<ul>
+</div>
+<div class="st-more" data-part="also">
+<h2 class="st-label">More findings</h2>
+<div class="st-body">
+<ul class="st-list">
 <li>
 <span>The gain is largest on the coldest ten days.</span>
 </li>
@@ -282,23 +240,31 @@
 </li>
 </ul>
 </div>
-</details>
 </div>
-<p class="st-next" data-part="next">
+<div class="st-more" data-part="next">
 <i aria-hidden="true">
 </i>
 <b aria-hidden="true">
 </b>
-<span class="sr-only">What I'd do next<!-- -->: </span>
+<h2 class="st-label">What I'd do next</h2>
+<div class="st-body">
+<p>
 <span>Next, test the dates before the physics.</span>
 </p>
-<ul aria-label="Skills used" class="st-skills">
+</div>
+</div>
+<div class="st-more" data-part="skills">
+<h2 class="st-label">Skills used</h2>
+<div class="st-body">
+<ul class="st-skills">
 <li>Python</li>
 <li>Statistics</li>
 <li>Forecasting</li>
 <li>Physical modelling</li>
 <li>Back-testing</li>
 </ul>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -324,7 +290,8 @@
 </path>
 </svg>
 </span>
-<span class="">Confirmed by Alex</span>
+<span class="">Alex confirmed every number<!-- -->, <span class="whitespace-nowrap">15 Jan 2026</span>
+</span>
 </li>
 <li class="flex gap-2 items-start" data-done="true">
 <span aria-hidden="true" class="inline-flex items-center justify-center mt-[0.2em] rounded-full shrink-0 size-[1.05rem] xp-tick">
@@ -335,18 +302,10 @@
 </span>
 <span class="">Source attached</span>
 </li>
-<li class="flex gap-2 items-start" data-done="true">
-<span aria-hidden="true" class="inline-flex items-center justify-center mt-[0.2em] rounded-full shrink-0 size-[1.05rem] xp-tick">
-<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check" aria-hidden="true">
-<path d="M20 6 9 17l-5-5">
-</path>
-</svg>
-</span>
-<span class="">
-<a href="/how-to-read-an-exhbt#checks" class="xp-link">Checked by exhbt, <!-- -->DATE</a>
-</span>
-</li>
 </ul>
+<p data-checks-guide="true" class="font-medium mt-1.5 print:hidden">
+<a href="/how-to-read-an-exhbt#checks" class="xp-link">What Exhbt checks</a>
+</p>
 </dd>
 </div>
 </dl>

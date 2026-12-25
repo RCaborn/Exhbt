@@ -10,7 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
 import { portfolioUrl } from "@/lib/hosts";
 import { isJobLinkId, pickableExhbts } from "@/lib/job-links";
-import { stepLines } from "@/lib/exhbt/story";
+import { stepWords } from "@/lib/exhbt/story";
 import { ownMatches } from "@/lib/jobs/pick";
 import { INTRO_MAX_CHARS, INTRO_SAVE_WORDS } from "@/lib/jobs/limits";
 import { JOB_LINK_CLOSED, jobLinkState } from "@/lib/link-rules";
@@ -67,7 +67,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
   const isLive = link.status === "live";
   // On a plan with no job links nobody else sees the page (JOB_LINK_CLOSED).
   const order = canEdit ? "In the order the employer sees them." : "In the order the employer would see them.";
-  const shown = Object.fromEntries(live.map((e) => [e.id, { steps: stepLines(e.published!), skills: e.published!.skills }]));
+  const shown = Object.fromEntries(live.map((e) => [e.id, { steps: stepWords(e.published!), skills: e.published!.skills }]));
 
   // The page's cards take the satin finish's ground and soft shadow from the theme (decision 0034). The picks inside
   // Your picks stay flat: a card inside a card does not take the finish again.

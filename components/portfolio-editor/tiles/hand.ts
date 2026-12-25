@@ -3,15 +3,15 @@ import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import { atom, type Atom } from "@/components/exhbt-editor/atom";
 import { ROW, SLIM, WALL } from "@/lib/tiles/fit";
 import type { TileShows, TileSize } from "@/lib/tiles/hang";
-import { capFor, corners, nearest, type Corners } from "@/lib/tiles/lay";
+import { corners, nearest, type Corners } from "@/lib/tiles/lay";
 import { shownProjects } from "../home-props";
 import { liveExhbts } from "../jobs/drafts";
 import type { Runtime } from "../runtime";
-import { hasOf, hungFirst } from "./first";
+import { hasOf, hungFirst, stepsOf } from "./first";
 import { calm, placeIn } from "./glide";
 import { H } from "./hand-words";
 import { tryingOf, type WallPage } from "./trying";
-import { draftWith, movedTo, nextView, pageWith, rehung, reshaped, resized, showsNow, sizeNow, sizesNow, sizing, viewing, wallOfDraft, type Known, type Shaped } from "./shape";
+import { capOf, draftWith, movedTo, nextView, pageWith, rehung, reshaped, resized, showsNow, sizeNow, sizesNow, sizing, viewing, wallOfDraft, type Known, type Shaped } from "./shape";
 
 /*
  * The hand on a wall of tiles (decision 0050): choosing a tile, lifting and carrying it, pulling its corner, and every
@@ -29,7 +29,7 @@ type Carried = { page: WallPage; id: string; kind: Kind };
 export type Note = { text: string; n: number; on: boolean };
 
 /** What the wall tells the hand of each tile it draws. */
-export type Told = { title: string; has: readonly TileShows[] };
+export type Told = { title: string; has: readonly TileShows[]; steps: number };
 
 /** How far past the wall a tile can be carried before letting go puts it back, in pixels. */
 const BEYOND = 60;
@@ -105,7 +105,7 @@ function createHand(rt: Runtime) {
 
   /* ---------- the wall ---------- */
 
-  const known = (page: WallPage): Known => ({ has: (id) => told.get(id)?.has ?? ["words"], job: page !== null });
+  const known = (page: WallPage): Known => ({ has: (id) => told.get(id)?.has ?? ["words"], steps: (id) => told.get(id)?.steps ?? 0, job: page !== null });
   const nameOf = (id: string) => told.get(id)?.title ?? "";
   const listed = () => data?.builder.projects ?? [];
 
@@ -215,7 +215,7 @@ function createHand(rt: Runtime) {
       if (id) chosen.set({ page: null, id });
     });
     const w = read(null);
-    say(H.dealt(sizesNow(w, { has: (q) => hasOf(now, q), job: false })));
+    say(H.dealt(sizesNow(w, { has: (q) => hasOf(now, q), steps: (q) => stepsOf(now, q), job: false })));
     if (!id) return;
     tileEl(id)?.querySelector<HTMLElement>("[data-wall-cover]")?.focus({ preventScroll: true });
     reveal(id);
@@ -409,7 +409,7 @@ function createHand(rt: Runtime) {
     const px = x - p.dx - r.left;
     const py = y - p.dy - r.top;
     if (p.corner) p.corner.style.transform = `translate3d(${Math.max(40, px) - r.width}px, ${Math.max(40, py) - r.height}px, 0)`;
-    const z = Math.min(capFor(known(p.page).has(p.id)), nearest(p.at, p.now, px, py)) as TileSize;
+    const z = Math.min(capOf(known(p.page), p.id), nearest(p.at, p.now, px, py)) as TileSize;
     if (z === p.z) return;
     p.z = z;
     const q = p.at[z];

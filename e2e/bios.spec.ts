@@ -233,7 +233,10 @@ test.describe("The facts and the stand-in, no browser", () => {
     expect(validateForPublish(doc)).toEqual([]);
     expect(introProjects([{ doc, published: null }])).toEqual([]);
     const f = facts({ projects: introProjects([{ doc, published: doc }]) });
-    expect(f.projects).toEqual([{ title: doc.title, context: doc.context, summary: "", about: "The Law Society asked for a Freshers' Week campaign to reach first-years who don't study law.", skills: doc.skills }]);
+    expect(f.projects).toEqual([{ title: doc.title, context: doc.context, summary: "", about: "The Law Society asked for a Freshers' Week campaign to reach first-years who don't study law.", did: "Read the brief and past sign-ups; Sketched three poster ideas; Tested two with 20 students", skills: doc.skills }]);
+    // The page prints what each project found, so a line about the person starts from what they did, and only from their own part of it.
+    expect(factsAsText(f)).toContain("What they did: Read the brief and past sign-ups; Sketched three poster ideas");
+    expect(factsAsText(facts({ projects: introProjects([{ doc, published: { ...doc, myRole: "The posters" } }]) }))).toContain("Their own part, others did the rest: The posters");
     expect(hasIntroFacts(f)).toBe(true);
     expect(factsAsText(f)).toContain("What it is about: The Law Society asked for");
     expect(goodLines(standInLines(f, "Marketing"), { facts: factsAsText(f), aim: "Marketing", words: WORDS }).length).toBeGreaterThan(0);
