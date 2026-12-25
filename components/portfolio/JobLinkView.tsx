@@ -7,7 +7,7 @@ import { Logo } from "@/components/brand/Logo";
 import type { JobEdit } from "@/components/portfolio/job-ctx";
 import { FOOT_LINK, ProjectCard } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, printStyle, themeStyle } from "@/components/portfolio/themeFonts";
-import { CountedLine } from "@/components/portfolio/opened/CountedLine";
+import { CountedFoot } from "@/components/portfolio/opened/CountedFoot";
 import { AUTO, PhraseSentence } from "@/components/portfolio/jobs/PhraseSentence";
 import type { DrawTile } from "@/components/portfolio/tiles/tile-ctx";
 import type { JobLinkItem, LoadedJobLink } from "@/lib/job-links";
@@ -162,16 +162,17 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
       </Main>
 
       <footer inert={edit ? true : undefined} className="mx-auto w-full max-w-[68rem] px-5 pt-6 pb-12 @3xl:px-10">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-[color:var(--pf-faint)]">
-          <span className="inline-flex items-center gap-1.5">
-            Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
-          </span>
-          <Link href={startHref} className={FOOT_LINK}>
-            Build your own roadmap
-          </Link>
-          <FootLinks pageUrl={pageUrl} className={FOOT_LINK} />
-        </p>
-        {data.counted && <CountedLine name={data.counted} />}
+        <CountedFoot name={data.counted}>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-[color:var(--pf-faint)]">
+            <span className="inline-flex items-center gap-1.5">
+              Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
+            </span>
+            <Link href={startHref} className={FOOT_LINK}>
+              Build your own roadmap
+            </Link>
+            <FootLinks pageUrl={pageUrl} className={FOOT_LINK} />
+          </p>
+        </CountedFoot>
       </footer>
     </div>
   );
