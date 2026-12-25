@@ -24,6 +24,8 @@
   let shown = 0;
   let since = null;
   let sign = false;
+  /** Where the mouse was when it was first heard of, since the page last came onto the screen. */
+  let spot = null;
   let timer;
 
   const look = () => {
@@ -35,7 +37,7 @@
     if (onScreen && since === null) since = now;
     if (!onScreen) {
       if (since !== null) shown += now - since;
-      since = null;
+      since = spot = null;
       return;
     }
     const left = (sign ? WITH_SIGN_MS : WITHOUT_SIGN_MS) - shown - (now - since);
@@ -48,6 +50,11 @@
   };
   const signed = (e) => {
     if (!e.isTrusted) return;
+    // A browser says the mouse moved when a page comes up under one that is lying still. It is a sign once it is somewhere else.
+    if (e.type === "pointermove") {
+      const at = `${e.screenX} ${e.screenY}`;
+      if ((spot ??= at) === at) return;
+    }
     for (const s of SIGNS) removeEventListener(s, signed, true);
     sign = true;
     look();

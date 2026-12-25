@@ -98,7 +98,7 @@ export type JobPage = {
   status: "live" | "off";
   viewCount: number;
   /** What the row says of its being opened, in place of its views, where this person has that part (decision 0059). Absent otherwise. */
-  opened?: string;
+  opened?: { said: string; ever: boolean };
   intro: string;
   /** In the order the employer sees them. */
   picks: JobLinkPick[];
@@ -423,7 +423,7 @@ export async function loadPortfolioData(
   const linkLimit = limitsFor(plan).jobLinksActive;
   const opened = editor && links.length > 0 && (await openedHere()) ? await openedOf(userId, links) : null;
   const jobPages: JobPages = {
-    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, ...(opened ? { opened: saidShort(opened[l.id]!) } : {}), intro: l.intro, picks: l.picks, reasons: l.reasons, ...(l.kept ? { kept: l.kept } : {}), ...(l.matched ? { matched: l.matched } : {}), ...(l.missing ? { missing: l.missing } : {}) })),
+    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, ...(opened ? { opened: { said: saidShort(opened[l.id]!), ever: opened[l.id]!.opened.length > 0 } } : {}), intro: l.intro, picks: l.picks, reasons: l.reasons, ...(l.kept ? { kept: l.kept } : {}), ...(l.matched ? { matched: l.matched } : {}), ...(l.missing ? { missing: l.missing } : {}) })),
     room: linkRoom.ok ? { ok: true } : { ok: false, reason: linkRoom.reason, upgradeTo: linkRoom.upgradeTo },
     left: Math.max(0, linkLimit - activeLinks),
     limit: linkLimit,

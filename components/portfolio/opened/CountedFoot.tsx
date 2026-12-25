@@ -12,7 +12,7 @@ export function CountedFoot({ name, children }: { name: string | undefined; chil
   return (
     <>
       {children}
-      <p data-counted className="mt-3 text-[0.8125rem] leading-normal text-[color:var(--pf-soft)] print:hidden!">
+      <p data-counted className="mt-3 break-words text-[0.8125rem] leading-normal text-[color:var(--pf-soft)] print:hidden!">
         {toldEmployer(name)}
       </p>
     </>

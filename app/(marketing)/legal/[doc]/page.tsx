@@ -273,8 +273,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <h2>Why, and on what lawful basis</h2>
         <p>
           We process this data to provide the service you asked for (contract). We use usage records, the IP address
-          hashes, the page-view counts and the times a job link was opened to run, secure and improve Exhbt (legitimate interests). We email you about
-          new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
+          hashes and the page-view counts to run, secure and improve Exhbt, and the times a job link was opened to show
+          them to the person who sent it (legitimate interests). We email you about new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
           such as accounts, roadmaps and AI usage, to run the service. If your university licenses Exhbt, it sees
           counts of activity, never the content of your CV or projects.
         </p>
@@ -330,12 +330,12 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           includes your profile and exhbt, your roadmaps and their project ideas, every project, file details (not
           the files), job links, plans, saved ideas, team records and invites, your side of any file match or
           referral, and your usage history: what you did while logged in, with dates, and each AI step run for your
-          account. To get a copy of anything else we hold about you, or to have your data corrected, deleted or its
+          account. It also has the times your job links were opened or copied. To get a copy of anything else we hold about you, or to have your data corrected, deleted or its
           use restricted, email <Email />. You don&rsquo;t need an account to ask.
         </p>
         <p>
-          You can object at any time to what we do for our legitimate interests: the usage records, IP address hashes
-          and page-view counts above. Email us to object.
+          You can object at any time to what we do for our legitimate interests: the usage records, IP address
+          hashes, page-view counts and times a job link was opened, all above. Email us to object.
         </p>
         <p>
           If you ticked &ldquo;Email me about new features&rdquo;, you can withdraw that consent at any time with the

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { BILLING_PERIODS, PLAN_NAMES, priceEach } from "../lib/entitlements";
 import { CHANGE_OF_MIND_DAYS, legalUpdatedLabel } from "../lib/legal";
+import { liveConfig } from "./live-vars";
 
 // Phase 2 hardening (docs/phase-2.md section 9): the account export covers the portfolio, and the
 // privacy policy and terms describe what Phase 2 does. The in-memory store starts empty each run.
@@ -189,6 +190,15 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/You can download your account data/)).toContainText(
       "and your usage history: what you did while logged in, with dates, and each AI step run for your account.",
     );
+  });
+
+  test("both pages say a page view is kept without an IP address, and the host's log is told to keep none for it either", async ({ page }) => {
+    await page.goto("/legal/privacy");
+    await expect(page.getByText(/^Anonymous page-view counts:/)).toContainText("We use no cookie, store no IP address or browser details, and do not tie a view to your account.");
+    await page.goto("/legal/cookies");
+    await expect(page.getByText(/^Cloudflare Web Analytics gives us basic visit counts/)).toContainText("with no cookie and no IP address stored");
+    // Cloudflare writes a line for each request unless told not to, and says that the visitor's address can stand in it.
+    expect(liveConfig().observability).toEqual({ enabled: true, logs: { enabled: true, invocation_logs: false }, redact_query_string: true });
   });
 
   test("the privacy policy names the regulator as the Information Commission, with its old name and its website", async ({ page }) => {

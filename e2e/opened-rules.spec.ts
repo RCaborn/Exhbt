@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { expect, test } from "@playwright/test";
 import { openedOn } from "../lib/opened-switch";
+import { asksNotToBeCounted } from "../lib/page-views";
 import { isMachine, linkFrom, visitsOf } from "../lib/opened/visit";
 import { fortnight, heading, inOrder, said, saidShort, toldEmployer, type Opened } from "../lib/opened/words";
 import { reached } from "./imports";
@@ -10,7 +11,7 @@ import { reached } from "./imports";
 
 /** Sunday 20 December 2026, 15:00 in the UK. */
 const NOW = new Date("2026-12-20T15:00:00Z");
-const of = (o: Partial<Opened> = {}): Opened => ({ opened: [], copied: [], made: "2026-12-07T09:00:00Z", on: true, asked: 0, began: "2026-12-01T00:00:00Z", ...o });
+const of = (o: Partial<Opened> = {}): Opened => ({ opened: [], copied: [], made: "2026-12-07T09:00:00Z", shut: null, asked: 0, began: "2026-12-01T00:00:00Z", ...o });
 
 test("the switch is off unless EXHBT_OPENED is exactly on", () => {
   for (const v of [undefined, "", "off", "On", "1", "true"]) expect(openedOn(v), String(v)).toBe(false);
@@ -21,7 +22,7 @@ test("the switch is off unless EXHBT_OPENED is exactly on", () => {
 function watching({ shown = true, src = "https://app.exhbt.co.uk/opened.js", at = "/ward-7", nav = {} as Record<string, unknown> } = {}) {
   let now = 0;
   let timer: { at: number; go: () => void } | undefined;
-  const heard = new Map<string, (e: { isTrusted: boolean }) => void>();
+  const heard = new Map<string, (e: object) => void>();
   const sent: string[] = [];
   const listen = { addEventListener: (t: string, f: never) => void heard.set(t, f), removeEventListener: (t: string) => void heard.delete(t) };
   const location = { pathname: at };
@@ -42,7 +43,9 @@ function watching({ shown = true, src = "https://app.exhbt.co.uk/opened.js", at 
       }
       now = end;
     },
-    sign: (kind = "pointermove", isTrusted = true) => heard.get(kind)?.({ isTrusted }),
+    sign: (kind = "keydown", isTrusted = true) => heard.get(kind)?.({ type: kind, isTrusted }),
+    /** The browser says the mouse is here, whether or not a hand moved it. */
+    mouse: (screenX: number, screenY = 300) => heard.get("pointermove")?.({ type: "pointermove", isTrusted: true, screenX, screenY }),
     tab(on: boolean) {
       document.visibilityState = on ? "visible" : "hidden";
       heard.get("visibilitychange")?.({ isTrusted: true });
@@ -70,7 +73,7 @@ test("a page counts after 2 seconds on the screen with a sign of a person, or 10
   there.wait(1);
   expect(there.sent).toEqual(OPENED);
 
-  // Somebody who moves the mouse only after five seconds has had it on the screen long enough.
+  // Somebody who presses a key only after five seconds has had it on the screen long enough.
   const late = watching();
   late.wait(5_000);
   late.sign("keydown");
@@ -103,6 +106,39 @@ test("time in a hidden tab doesn't count, and time on the screen adds up", () =>
   expect(w.sent).toEqual(OPENED);
 });
 
+test("a mouse lying still is no sign, each time the page comes onto the screen; one that moves is", () => {
+  // As Chrome does it: a page that comes up under the mouse is told of a move, in the same place, and again as it scrolls.
+  const still = watching();
+  still.mouse(630);
+  still.mouse(630);
+  still.wait(9_999);
+  expect(still.sent).toEqual([]);
+  still.wait(1);
+  expect(still.sent).toEqual(OPENED);
+
+  const moved = watching();
+  moved.mouse(630);
+  moved.wait(1_000);
+  moved.mouse(631);
+  moved.wait(999);
+  expect(moved.sent).toEqual([]);
+  moved.wait(1);
+  expect(moved.sent).toEqual(OPENED);
+
+  // Away and back, with the mouse left somewhere else in between: that was a hand on another page, and none on this one.
+  const back = watching();
+  back.mouse(630);
+  back.wait(4_000);
+  back.tab(false);
+  back.wait(60_000);
+  back.tab(true);
+  back.mouse(200);
+  back.wait(5_999);
+  expect(back.sent).toEqual([]);
+  back.wait(1);
+  expect(back.sent).toEqual(OPENED);
+});
+
 test("it sends to the host it came from, and nothing for a browser that asks, a driven one, or a page left behind", () => {
   const dev = watching({ src: "http://localhost:3320/opened.js", at: "/p/sam/ward-7" });
   dev.wait(10_000);
@@ -129,6 +165,10 @@ test("the pages that aren't counted name none of it: no client component of a jo
 test("a robot, and a browser with no screen, are machines", () => {
   for (const ua of [null, "", "WhatsApp/2.23.20.0", "Slackbot-LinkExpanding 1.0", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/143.0.0.0 Safari/537.36"]) expect(isMachine(ua), String(ua)).toBe(true);
   expect(isMachine("Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1")).toBe(false);
+  // A make of phone with "bot" in its name, and a robot that says it is on one.
+  const cubot = "Mozilla/5.0 (Linux; Android 13; CUBOT KINGKONG STAR) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
+  expect(isMachine(cubot)).toBe(false);
+  expect(isMachine(`${cubot} (compatible; Googlebot/2.1)`)).toBe(true);
 });
 
 test("a request is about a link only from a person's own address, or /p/<name> where names have none", () => {
@@ -150,6 +190,10 @@ test("a request is about a link only from a person's own address, or /p/<name> w
     [null, "localhost:3320", "/p/sam/ward-7"],
     ["http://localhost:3321", "localhost:3320", "/p/sam/ward-7"],
   ] as const) expect(linkFrom(origin, host, path), `${origin} ${JSON.stringify(path)}`).toBeNull();
+});
+
+test("a browser asks not to be tracked by either header, and by nothing else in them", () => {
+  for (const [headers, asks] of [[{ dnt: "1" }, true], [{ "sec-gpc": "1" }, true], [{ dnt: "0" }, false], [{ dnt: "null" }, false], [{}, false]] as const) expect(asksNotToBeCounted(new Headers(headers)), JSON.stringify(headers)).toBe(asks);
 });
 
 test("openings less than 30 minutes after the last one kept are the same visit", () => {
@@ -195,7 +239,13 @@ test("times are the UK's, over midnight and when the clocks change", () => {
 test("a link nobody has opened says when it was copied, or when it was made", () => {
   expect(said(of({ copied: ["2026-12-15T10:00:00Z", "2026-12-18T10:00:00Z"] }), NOW)).toBe("Not opened yet. You copied it on Friday");
   expect(said(of(), NOW)).toBe("Not opened yet. You made it on 7 December");
-  expect(said(of({ copied: ["2026-12-20T10:00:00Z"], on: false }), NOW)).toBe("Not opened yet. You copied it today. It’s off, so nobody can open it");
+  expect(said(of({ copied: ["2026-12-20T10:00:00Z"], shut: "off" }), NOW)).toBe("Not opened yet. You copied it today. It’s off, so nobody can open it");
+  // One that is still on, on a plan that has lost its job links: there is no switch to look for.
+  expect(said(of({ copied: ["2026-12-20T10:00:00Z"], shut: "plan" }), NOW)).toBe("Not opened yet. You copied it today. Your plan has no job links now, so nobody can open it");
+  // One that was opened says it too.
+  const opened = ["2026-12-20T13:38:00Z"];
+  expect(said(of({ opened, shut: "off" }), NOW)).toBe("Opened today at 13:38. It’s off now");
+  expect(said(of({ opened, shut: "plan" }), NOW)).toBe("Opened today at 13:38. Your plan has no job links now, so nobody can open it");
   expect(saidShort(of(), NOW)).toBe("Not opened yet");
   // Its owner has looked at it, or a browser that asks not to be counted has. Times were kept all its life, so "yet" is what we know.
   expect(said(of({ asked: 3 }), NOW)).toBe("Not opened yet. You made it on 7 December");
@@ -204,11 +254,11 @@ test("a link nobody has opened says when it was copied, or when it was made", ()
 test("it never says “not opened yet” of a time it can't know about", () => {
   // Made before times were kept, and somebody's browser had asked for it.
   const older = of({ asked: 2, made: "2026-11-02T09:00:00Z", copied: ["2026-12-18T10:00:00Z"] });
-  expect(said(older, NOW)).toBe("Not opened since 1 December, when we started keeping times. You copied it on Friday");
+  expect(said(older, NOW)).toBe("Not opened since 1 December, the first day we can be sure of. You copied it on Friday");
   expect(saidShort(older, NOW)).toBe("Not opened since 1 December");
   expect(heading([older], NOW)).toBe("Your link hasn’t been opened since 1 December");
   expect(heading([older, of({ copied: ["2026-12-18T10:00:00Z"] })], NOW)).toBe("Neither of your links has been opened since 1 December");
-  expect(said({ ...older, began: "2026-12-20T14:00:00Z" }, NOW)).toBe("Not opened today, when we started keeping times. You copied it on Friday");
+  expect(said({ ...older, began: "2026-12-20T14:00:00Z" }, NOW)).toBe("Not opened today, the first day we can be sure of. You copied it on Friday");
   // Nobody's browser had: then nobody has opened it.
   expect(said({ ...older, asked: 0 }, NOW)).toBe("Not opened yet. You copied it on Friday");
   // A time goes after a year, so an older link may have been opened before that.
@@ -217,7 +267,7 @@ test("it never says “not opened yet” of a time it can't know about", () => {
   expect(heading([old], NOW)).toBe("Your link hasn’t been opened in the last year");
 });
 
-test("the heading counts the links that were copied or opened", () => {
+test("the heading counts all their links, and never says which were copied", () => {
   const [open, copied, idle] = [of({ opened: ["2026-12-17T09:02:00Z"] }), of({ copied: ["2026-12-18T10:00:00Z"] }), of()];
   expect(heading([open, open, copied], NOW)).toBe("Two of your three links were opened");
   expect(heading([open, copied], NOW)).toBe("One of your two links was opened");
@@ -227,11 +277,13 @@ test("the heading counts the links that were copied or opened", () => {
   expect(heading([copied, copied], NOW)).toBe("Neither of your links has been opened yet");
   expect(heading([copied], NOW)).toBe("Your link hasn’t been opened yet");
   expect(heading([open], NOW)).toBe("Your link was opened");
-  // With a link nobody has copied beside them, "your links" would say too much.
-  expect(heading([open, idle], NOW)).toBe("One of your links was opened");
-  expect(heading([copied, idle], NOW)).toBe("The link you copied hasn’t been opened yet");
-  expect(heading([open, copied, copied, idle], NOW)).toBe("One of the three links you copied was opened");
-  expect(heading([open, open, idle], NOW)).toBe("Both of the links you copied were opened");
+  // One nobody has copied is counted too. Its address may have been taken by hand, or copied before copies were kept, so it is
+  // never said that the rest were the ones they copied, nor that all of those were opened.
+  expect(heading([open, idle], NOW)).toBe("One of your two links was opened");
+  expect(heading([copied, idle], NOW)).toBe("Neither of your links has been opened yet");
+  expect(heading([open, copied, copied, idle], NOW)).toBe("One of your four links was opened");
+  expect(heading([open, open, idle], NOW)).toBe("Two of your three links were opened");
+  expect(heading([copied, of({ asked: 2, made: "2026-11-02T09:00:00Z" })], NOW)).toBe("Neither of your links has been opened since 1 December");
   expect(heading([idle, idle], NOW)).toBe("Copy a link, and see here when it’s opened");
   expect(heading([...Array(11).fill(open), copied], NOW)).toBe("11 of your 12 links were opened");
 });
@@ -247,14 +299,17 @@ test("the fourteen days end today, and the line starts at the first copy", () =>
   expect(f.days.flatMap((d, i) => (d.copied ? [i] : []))).toEqual([0]);
   expect(f.days.flatMap((d, i) => (d.opened ? [i] : []))).toEqual([1, 3]);
   expect(f.from).toBe(0);
-  // Copied before the fortnight: the line runs all the way, with no ring.
-  const before = fortnight(of({ copied: ["2026-11-30T10:00:00Z"] }), NOW)!;
-  expect([before.from, before.days.some((d) => d.copied || d.opened)]).toEqual([0, false]);
+  // Copied before the fortnight and opened in it: the line runs all the way, with no ring.
+  const before = fortnight(of({ copied: ["2026-11-30T10:00:00Z"], opened: ["2026-12-08T14:10:00Z"] }), NOW)!;
+  expect([before.from, before.days.filter((d) => d.copied).length, before.days.filter((d) => d.opened).length]).toEqual([0, 0, 1]);
+  // Nothing in it at all: no bare line under a sentence that says it was opened.
+  expect(fortnight(of({ copied: ["2026-11-30T10:00:00Z"], opened: ["2026-12-05T18:36:00Z"] }), NOW)).toBeNull();
   expect(fortnight(of(), NOW)).toBeNull();
   // Half past midnight on a summer's day is that day's, though the world's time says the day before.
   expect(fortnight(of({ opened: ["2026-06-24T23:30:00Z"] }), new Date("2026-06-25T10:00:00Z"))!.days[13]).toEqual({ letter: "T", copied: false, opened: true });
 });
 
 test("the employer is told what the student sees", () => {
-  expect(toldEmployer("Priya")).toBe("Priya can see when this page is opened, but not who opened it.");
+  // The whole name: the first word of it may be "Dr", "J." or a surname.
+  for (const name of ["Priya Nair", "Dr Alex McNeil", "J. R. Smith", "李 小龙"]) expect(toldEmployer(name)).toBe(`${name} can see when this page is opened, but not who opened it.`);
 });

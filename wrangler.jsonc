@@ -5,7 +5,9 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  "observability": { "enabled": true },
+  // Cloudflare's log keeps errors and the lines our own code writes. It writes no line for each request (invocation_logs): that
+  // line can hold the visitor's IP address, and the privacy and cookie pages say a page view is kept without one.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false }, "redact_query_string": true },
   // Keep variables set in the Cloudflare dashboard when deploying from GitHub Actions.
   "keep_vars": true,
   // Not secret, so set here where a deploy can't remove them. Keys stay as Worker secrets.
