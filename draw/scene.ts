@@ -64,6 +64,7 @@ export type Line = {
   /** A number on a scale. */ tick?: boolean;
   /** The name of a row in a list of NAMED rows or fewer: it stays, as the numbers along a scale do. */ row?: boolean;
   /** Words about no mark. */ apart?: boolean;
+  /** The step this line comes in with, where it isn't that of the words it stands among. */ at?: Layer;
   /** The clear space over it, where it starts a sentence of its own. */ over?: number;
   /** One mark of this shade before it, so a group's name is told by its marks. */ dot?: Exclude<Shade, "ink">;
 };
@@ -828,7 +829,7 @@ export class Scene {
         });
       }
       this.add(
-        on,
+        l.at ?? on,
         `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${l.row ? " gx-nm" : ""}${o.halo ? " gx-halo" : ""}" x="${r1(x + by)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`,
       );
       top += z * LEAD;

@@ -454,7 +454,7 @@ function corners(
   return {
     over: tall("h") + 8,
     write: (T, B) => {
-      for (const a of all) if (a.l.length) s.write(a.c === place ? "finding" : "ground", a.l, a.x, a.c[1] === "h" ? T - 8 - s.size(a.l).h : B);
+      for (const a of all) if (a.l.length) s.write(a.c === place ? "finding" : "ground>guides", a.l, a.x, a.c[1] === "h" ? T - 8 - s.size(a.l).h : B);
       return B + tall("l");
     },
   };

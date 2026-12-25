@@ -745,7 +745,7 @@ export const fitted: Kind = {
     }
     for (const { l, pts } of paths) {
       const on = H.includes(l.k);
-      if (many) s.line("groups", joined(pts), `gx-run gx-s-${on ? "strong" : "soft"}`);
+      if (many) s.line("groups>groups", joined(pts), `gx-run gx-s-${on ? "strong" : "soft"}`);
       else fine(s, "groups", "ink", joined(pts), 1.5);
       pts.forEach((p, k) => {
         if (k % 4 === 0 && k) s.room.line(pts[k - 4]!, p, 1);
@@ -790,7 +790,7 @@ export const fitted: Kind = {
         if (inside({ p })) {
           s.line("guides>finding", `M${r1(left)} ${r1(py)}H${r1(px)}V${r1(Y - 6)}`, on ? "gx-guide" : "gx-grid");
           pin(s, "finding", px, py);
-          s.marks("finding", shade, [[px, Y]], on ? 5.4 : 4.4, { halo: true });
+          s.marks("finding", shade, [[px, Y]], on ? 5.4 : 4.4, { halo: true, sole: true });
           marks.push({ x: px, y: Y, k: l.on[0]!.i, shade });
         }
         const v = print(g, l, SPOT[fam]!, ux(g)),
@@ -1011,7 +1011,7 @@ export const fitted: Kind = {
           const v = logX ? a * (b / a) ** (k / 24) : a + ((b - a) * k) / 24;
           return [x(t(v)), y(Math.max(l.c!.fn(v), logY ? y0 * 0.8 : -1e12))];
         }).filter((p) => p[1] >= 3 && p[1] <= H - 3);
-      s.line("groups", joined(pts), `gx-run gx-s-${shade}`);
+      s.line("groups>groups", joined(pts), `gx-run gx-s-${shade}`);
       const every = Math.max(1, Math.ceil(l.on.length / 45)),
         few = l.on.filter((_, k) => k % every === 0);
       s.marks(

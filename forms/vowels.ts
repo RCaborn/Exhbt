@@ -339,7 +339,7 @@ function draw(s: Scene, g: Graph): void {
       d = gap(g, k, a, b),
       many = set<number[]>(g, "people", [])[k];
     const lines: Line[] = [
-      { text: setName(g, k), weight: "b" },
+      { text: setName(g, k), weight: "b", at: "finding>marks" },
       ...(d === null ? [] : [{ text: `${far(g, d)} apart`, size: big, weight: "f" as const }]),
       ...(many && !g.brief ? [{ text: `${many} speakers`, tone: "muted" as const }] : []),
     ];
