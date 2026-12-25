@@ -1,4 +1,7 @@
 /** Code's own title says what the marks show, in the numbers that are printed, and never only names the columns. */
+import { mostOf } from "../most-of";
+import type { Copied } from "../plan";
+import { go } from "./r12-a-kit";
 import { statement } from "../own-words";
 import { tiedTitle } from "../typed-title";
 import type { Copied } from "../plan";
@@ -227,4 +230,107 @@ is("another step's number: refused", tie("Half shade still averaged 16.1 cm") ==
 is("a number the picture hasn't got: refused", tie("Half shade still averaged 14 cm") === null);
 is("a time the write-up hasn't got: refused", tie("Full shade held plants to 7.4 cm at 35 days") === null);
 is("a count that looks like a height: refused", tie("Half shade was tried on 12 plants") === null);
+/* Parts of a whole, when the title can't stand: a sentence of what the parts show, never "People, by tea". */
+for (const [name, by, part, wholes, parts, counts, title] of [
+  [
+    "tea",
+    "shift",
+    "tea",
+    ["Day", "Night"],
+    ["Black", "Green", "None"],
+    [
+      [14, 6, 4],
+      [9, 3, 12],
+    ],
+    "Night staff drank the most green tea",
+  ],
+  [
+    "bikes",
+    "town",
+    "lock",
+    ["Fernby", "Oakley"],
+    ["Chain", "Cable", "Bare"],
+    [
+      [20, 6, 4],
+      [8, 12, 10],
+    ],
+    "Fernby cyclists used the most cable locks",
+  ],
+  [
+    "loans",
+    "branch",
+    "book",
+    ["East", "West"],
+    ["Crime", "Poetry", "Travel"],
+    [
+      [14, 3, 7],
+      [8, 5, 11],
+    ],
+    "East staff lent the most poetry",
+  ],
+  [
+    "bread",
+    "stall",
+    "loaf",
+    ["Market", "Station"],
+    ["Rye", "Seeded", "White"],
+    [
+      [4, 7, 13],
+      [12, 8, 4],
+    ],
+    "Market customers bought the most rye",
+  ],
+] as [string, string, string, string[], string[], number[][], string][]) {
+  const people: (string | number)[][] = [["person", by, part]];
+  wholes.forEach((w, i) =>
+    parts.forEach((q, j) => {
+      for (let k = 0; k < counts[i]![j]!; k++) people.push([people.length, w, q]);
+    }),
+  );
+  const r = await go([people], `# ${name}\n\nI wrote down the ${part} for ${people.length - 1} people, by ${by}.`, {
+    kind: "whole",
+    title,
+    measure: "People",
+    across: parts,
+    acrossName: part,
+    rows: wholes.map((w, i): [string, string[]] => [w, counts[i]!.map(String)]),
+  });
+  is(`${name}: a false title gives way`, !r.stands && r.code, r.why);
+  is(`${name}: code's own says something of the parts`, !/\bby\b/i.test(r.title) && /\d|\b(?:came|had|was|were)\b/.test(r.title), r.title);
+}
+/* One place of the table, and "most" said of it: false only where it is the top of neither its row nor its column. */
+{
+  const T = (title: string) =>
+    ({
+      title,
+      kind: "whole",
+      rows: [
+        { name: "Market", cells: [4, 7, 13].map((v) => ({ v, dp: 0, text: String(v) })) },
+        { name: "Station", cells: [12, 8, 4].map((v) => ({ v, dp: 0, text: String(v) })) },
+      ],
+      across: ["Rye loaves", "Seeded", "White"].map((name) => ({ name })),
+    }) as unknown as Copied;
+  for (const t of [
+    "The market sold the most rye loaves",
+    "The station sold the most white",
+    "Seeded was the largest part of the market",
+    "The station sold the fewest rye loaves",
+  ])
+    is(`false: "${t}"`, mostOf(T(t)) === false, String(mostOf(T(t))));
+  for (const t of [
+    "The station sold the most rye loaves",
+    "White was the largest part of the market",
+    "The market sold the fewest rye loaves",
+    "The station sold the most seeded",
+  ])
+    is(`true: "${t}"`, mostOf(T(t)) === true, String(mostOf(T(t))));
+  for (const t of [
+    "The market did not sell the most rye loaves",
+    "The market sold the most",
+    "Rye loaves sold the most",
+    "The market sold more rye loaves than cake",
+    "The market sold the second most rye loaves",
+  ])
+    is(`can't be told: "${t}"`, mostOf(T(t)) === null, String(mostOf(T(t))));
+}
 end();

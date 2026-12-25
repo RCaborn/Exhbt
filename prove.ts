@@ -22,8 +22,8 @@ type Axis = [name: string, less: string, more: string];
 const AXES: Axis[] = [
   [
     "level",
-    "fell fall falls fallen falling decreased decrease decreases dropped drop drops declined decline declines lost lose loses losing shrank shrinks shrunk down cut cuts lowered lowers lower lowest reduced reduces reduce less least fewer fewest smaller smallest under below slipped slips dipped short missed misses miss halved halves",
-    "rose rise rises risen rising increased increase increases grew grow grows grown gained gain gains climbed climbs jumped jumps up lifted lifts raised raises raise boosted boosts higher highest more most larger largest bigger biggest greater greatest above over passed passes exceeded exceeds doubled doubles added add adds reached reaches topped hit",
+    "shortened shortens shorten fell fall falls fallen falling decreased decrease decreases dropped drop drops declined decline declines lost lose loses losing shrank shrinks shrunk down cut cuts lowered lowers lower lowest reduced reduces reduce less least fewer fewest smaller smallest under below slipped slips dipped short missed misses miss halved halves",
+    "lengthened lengthens lengthen rose rise rises risen rising increased increase increases grew grow grows grown gained gain gains climbed climbs jumped jumps up lifted lifts raised raises raise boosted boosts higher highest more most larger largest bigger biggest greater greatest above over passed passes exceeded exceeds doubled doubles added add adds reached reaches topped hit",
   ],
   [
     "pace",
@@ -1115,6 +1115,8 @@ export function unproved(p: Copied, title: string, paper?: Paper, others: string
     if (r && s > -2 && (s >= 0 || !odd.length)) continue;
     if (s > 0) continue;
     if (when && s === 0) continue;
+    // Where the rows would have denied it they have, and nobody has said otherwise: a reader of the graph sees which way it went.
+    if (/^(?:short|length)en(?:s|ed)?$/i.test(u.word) && s === 0) continue;
     const both = claims.some((v) =>
       (SIDE.get(v.word.toLowerCase()) ?? []).some(([a, w]) => (SIDE.get(u.word.toLowerCase()) ?? []).some(([b, x]) => a === b && w !== x)),
     );

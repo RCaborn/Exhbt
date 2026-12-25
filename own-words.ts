@@ -42,7 +42,8 @@ export function statement(p: Copied, text = ""): string | null {
           : /\b(?:1[0-9]|20)\d\d/.test(n)
             ? `in ${name(n)}`
             : `at ${name(unit(n))}`,
-    forWhom = (n: string) => (WHEN.test(n) ? where(n) : `for ${name(n)}`);
+    /* "Day" beside "Night" is a shift, and "Day" by itself says no time. */ forWhom = (n: string) =>
+      WHEN.test(n) && !/^(?:day|week|month|year|term|season)$/i.test(n.trim()) ? where(n) : `for ${name(n)}`;
   /** The one row at the top, or null where two of them share it. */
   const top = (l: Own[]): Own | null => {
       const s = [...l].sort((a, b) => b.c.v - a.c.v);
