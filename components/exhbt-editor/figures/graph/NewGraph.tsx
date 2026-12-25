@@ -6,14 +6,16 @@ import { GraphStep } from "@/components/graphs/Graph";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
 import { isProtected } from "@/lib/exhbt/charts";
+import { isForm } from "@/lib/graphs/recipe";
 import { useEnv, useUi } from "../../context";
 import { labelOf } from "../../labels";
 import { useDoc, useSection, useStore } from "../../store";
 import type { GraphSection } from "./edit";
 import type { Choice } from "./from-files";
+import { wordsOf } from "./words";
 
-/** What a file may be, as the engine reads them (lib/graphs/read.ts). */
-const TYPES = ".csv,.tsv,.txt,.md,.xlsx,.docx,.pdf,.ipynb";
+/** What a file may be, as the engine reads them, each to its own limits on size and on what it unpacks to (lib/graphs/read.ts, READ_LIMITS). */
+const TYPES = ".csv,.tsv,.txt,.md,.xlsx,.xlsm,.xls,.ods,.docx,.pptx,.pdf,.ipynb,.json,.geojson,.sav,.zsav,.dta,.rds,.rdata,.rda,.mat";
 
 /**
  * A graph from another file, or from one sentence with its number in it. Both are read in the browser and never sent
@@ -111,7 +113,7 @@ export function NewGraph({ id, question }: { id: string; question?: string }) {
               <span {...lookAttrs(env.theme)} style={themeStyle(env.theme)} className="xe-graph-small">
                 <GraphStep recipe={{ ...c.recipe, misses: [`choice ${i}`] }} rows={c.rows} theme={env.theme} upTo="finding" small />
               </span>
-              <Button size="sm" disabled={busy} label={`Use this graph: ${c.name || c.recipe.y.map((y) => c.recipe.names[y] ?? y).join(" and ")}`} onClick={() => void take(c)}>
+              <Button size="sm" disabled={busy} label={`Use this graph: ${c.name || (isForm(c.recipe.form) ? c.recipe.y.map((y) => c.recipe.names[y] ?? y).join(" and ") : wordsOf(c.recipe.title, c.recipe).text)}`} onClick={() => void take(c)}>
                 {c.name || "Use this one"}
               </Button>
             </li>

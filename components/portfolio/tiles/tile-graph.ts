@@ -5,6 +5,9 @@ import { esc } from "@/components/graphs/draw/text";
 import { checked, Recent } from "@/components/graphs/drawn";
 import { cleared, markedIn, meetsIn, type Meets } from "@/components/graphs/meets";
 import { graphVars } from "@/lib/graph-vars";
+import { held } from "@/lib/graphs/forms";
+import { fetchForm } from "@/lib/graphs/forms/one";
+import { MORE_FORMS } from "@/lib/graphs/limits";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { roomOf, type Room } from "@/lib/tiles/room";
 import type { GraphPlace, GraphView, TileGraphic, ViewName } from "./tile-ctx";
@@ -36,6 +39,12 @@ const VIEWS: readonly { at: ViewName; slim: boolean; unit: number }[] = [
 ];
 const kept = new Recent<TileGraphic | null>(4_000_000);
 
+/** Whether a form is one of the newer ones, each a module of its own that draws its own tile (lib/graphs/forms). */
+const isOwn = (form?: string): boolean => (MORE_FORMS as readonly (string | undefined)[]).includes(form);
+/** Whether a graph in this form can be drawn now, and the fetch of its code, for a tile drawn in the browser (./Soon.tsx). A server has them all. */
+export const drawsNow = (form?: string): boolean => !isOwn(form) || held(form!);
+export const codeOf = (form?: string): Promise<void> | undefined => (form ? fetchForm(form) : undefined);
+
 /** The graph's drawings for a tile in this place, or null when there is nothing to draw: no recipe, or one that doesn't agree with its rows. */
 export function drawTile(p: GraphPlace): TileGraphic | null {
   const { graph: g, sketch, work } = p.tile;
@@ -55,13 +64,18 @@ function drawn({ tile, size, wide, theme, type, pair, only }: GraphPlace): TileG
   }
   const g = unnoted(fewer(whole, worded ? MARKS : BARE_MARKS));
   const room = roomOf(tile.work, { size, wide, phone: { w: 2 }, shows: "graph", pair }, theme.id, type);
+  const done = new Map<ViewName, GraphView>(), keep = (at: ViewName, v: GraphView) => (done.set(at, v), v);
   // Without words nothing in it is too small to read, so one drawing does for both phones and one for both laptops.
-  const views = VIEWS.filter((v) => (worded ? !only || v.at === only : (v.at === "s" && (!only || only === "s" || only === "m")) || (v.at === "xl" && (!only || only === "l" || only === "xl")))).map((v) => view(g, theme, v.at, room[v.slim ? "phone" : "wide"], v.unit, worded));
+  const views = VIEWS.filter((v) => (worded ? !only || v.at === only : (v.at === "s" && (!only || only === "s" || only === "m")) || (v.at === "xl" && (!only || only === "l" || only === "xl")))).map((v, i, all) => {
+    // A newer form is drawn to its room alone, so two walls that leave it the same room show the same drawing.
+    const same = worded && isOwn(g.recipe.form) ? all.slice(0, i).find((o) => o.slim === v.slim) : undefined;
+    return same ? renamed(done.get(same.at)!, v.at) : keep(v.at, view(g, theme, v.at, room[v.slim ? "phone" : "wide"], v.unit, worded));
+  });
   return { views, said: worded ? speak(whole) : "", data: worded && JSON.stringify(g).length <= DATA ? g : null };
 }
 
-/** A graph of how often each value came up counts every row, so it is always drawn from all of them. */
-const fewer = (g: Checked, cap: number) => (g.recipe.form === "spreads" || g.recipe.form === "shares" ? g : thin(g, cap));
+/** A graph of how often each value came up counts every row, so it is always drawn from all of them. So does every newer form: a map without some of its places would be another map. */
+const fewer = (g: Checked, cap: number) => (g.recipe.form === "spreads" || g.recipe.form === "shares" || isOwn(g.recipe.form) ? g : thin(g, cap));
 /** Whether a graph prints the value of each of its marks beside it. */
 const prints = ({ recipe: r }: Checked) => !!r.small || r.form === "shares";
 /** Such a graph is laid out without its note, so its rows close up and the number the note held stands by its own mark. */
@@ -78,15 +92,19 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
   const id = `t${at}${idOf(theme.id + JSON.stringify(all.recipe) + room.w + room.h)}`;
   // With no words to keep small there is room for marks twice the size: at a Medium tile's width they would be a pixel wide and too faint.
   // People drawn as circles fill their rows at any size.
-  const k = worded || all.recipe.form === "shares" ? unit : unit / 2;
+  // A newer form has a drawing of its own for a tile, made for the size it is shown at.
+  const own = isOwn(all.recipe.form);
+  const k = own ? 1 : worded || all.recipe.form === "shares" ? unit : unit / 2;
   const w = Math.round(room.w * k);
   const h = Math.round((room.h ?? room.w * PHONE) * k);
   if (!worded) {
     const l = layout(all, w, { look, height: h, words: false, id });
+    if (own) return { at, svg: bare(l.svg, "xMidYMid meet"), w, h, meets: null };
     return { at, svg: seen(people(l, all, w / k, h / k) ?? closer(l, w, h), w / k, h / k, all.recipe.form === "spreads"), w, h, meets: null };
   }
 
   const g = at === "s" || at === "m" ? fewer(all, SLIM_MARKS) : all;
+  if (isOwn(g.recipe.form)) return ownView(g, look, at, room, id);
   const ends = (l: Laid) => {
     const meets = meetOf(l, g, high);
     return { at, svg: sized(cleared(quiet(l.svg, g), meets), l.width, high), w: l.width, h: high, meets };
@@ -123,6 +141,33 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
   high = Math.round(l.height);
   return ends(l);
 }
+
+/** The same drawing for another wall, with ids of its own. */
+const renamed = (v: GraphView, at: ViewName): GraphView => ({ ...v, at, svg: v.svg.replace(new RegExp(`(?<= id="| href="#|url\\(#)t${v.at}(?=\\w)`, "g"), `t${at}`) });
+/** The least a page's own drawing may be brought down to in a tile, so its smallest words come out at about nine pixels. */
+const LEAST = 0.76;
+/**
+ * A newer form with its words, as its own page draws it: at the width whose drawing fills the tile best. Where that would
+ * leave the words too small to read, the form's own drawing for a tile. The tile's heading has said the finding.
+ */
+function ownView(g: Checked, look: Look, at: ViewName, room: Room, id: string): GraphView {
+  const view = (l: Laid, tall?: number): GraphView => {
+    const h = tall ?? Math.ceil(l.height);
+    return { at, svg: bare(sized(l.svg, l.width, h)), w: l.width, h, ...(tall ? { tall } : {}), meets: meetOf(l, g, h) };
+  };
+  // As tall as it likes, but no taller than a phone's screen can hold.
+  const most = room.h ?? room.w * 1.45;
+  let best: { l: Laid; fills: number } | undefined;
+  for (const k of room.h === null ? [1] : OWN_SCALES) {
+    // No form is drawn narrower than the smallest phone.
+    const l = layout(g, Math.max(320, Math.round(room.w / k)), { look, id }), fit = Math.min(room.w / l.width, most / l.height, 1.2), fills = fit * fit * l.width * l.height;
+    if (fit >= LEAST && (!best || fills > best.fills * 1.02)) best = { l, fills };
+  }
+  if (best) return view(best.l);
+  const w = Math.round(room.w), h = Math.round(room.h ?? room.w * PHONE);
+  return view(layout(g, w, { look, height: h, id }), h);
+}
+const OWN_SCALES = [1, 1.18, 0.88, 0.78];
 const sized = (svg: string, w: number, h: number) => svg.replace(/viewBox="[^"]*"/, `viewBox="0 0 ${w} ${h}"`);
 
 /**

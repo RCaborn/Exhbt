@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PLOT_LIMITS, type PlotData, type Recipe } from "@/lib/graphs/recipe";
-import { cellText } from "./edit";
+import { cellText, gridCols } from "./edit";
 import { useTyped } from "./typed";
 
 /** Rows drawn at first: enough for any table a write-up holds, few enough that a long one opens at once. */
@@ -13,7 +13,7 @@ const FIRST = 24;
 /** The rows a graph is drawn from, as a grid to type in. Each cell goes through the graph's own check before it is kept. */
 export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe: Recipe; rows: PlotData; setCell: (col: string, i: number, text: string, first: boolean) => string; removeRow: (i: number) => void; addRow: () => void }) {
   const [all, setAll] = useState(false);
-  const cols = rows.cols.filter((c) => c.type !== "other"), name = (n: string) => recipe.names[n]?.trim() || n;
+  const cols = gridCols(recipe, rows);
   const n = all ? rows.rows : Math.min(rows.rows, FIRST);
   return (
     <div>
@@ -22,9 +22,9 @@ export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe:
           <caption className="sr-only">The graph&apos;s numbers</caption>
           <thead>
             <tr>
-              {cols.map((c) => (
+              {cols.map(({ col: c, name }) => (
                 <th key={c.name} scope="col">
-                  {name(c.name)}
+                  {name}
                   {c.unit ? <span className="font-normal">, {c.unit}</span> : null}
                 </th>
               ))}
@@ -36,9 +36,9 @@ export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe:
           <tbody>
             {Array.from({ length: n }, (_, i) => (
               <tr key={i}>
-                {cols.map((c) => (
+                {cols.map(({ col: c, name }) => (
                   <td key={c.name}>
-                    <Cell label={`Row ${i + 1}, ${name(c.name)}`} text={cellText(c, i)} number={!c.levels && c.type !== "date" && !!c.v} plain={!c.say} send={(t, first) => setCell(c.name, i, t, first)} />
+                    <Cell label={`Row ${i + 1}, ${name}`} text={cellText(c, i)} number={!c.levels && c.type !== "date" && !!c.v} plain={!c.say} send={(t, first) => setCell(c.name, i, t, first)} />
                   </td>
                 ))}
                 <td>

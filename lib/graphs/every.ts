@@ -2030,5 +2030,5 @@ export function saidLarge(g: Checked, words: string, limit: { value: string; nam
       ["mean", "median", "max", "min", "p95", "count", "share", "diff", "change", "percent"].includes(x.kind) &&
       (held(x.say ?? x.text) || held(x.text)),
   );
-  return { ...g, recipe: other ? { ...r, mark: other.id } : { ...bare, facts: rest } };
+  return { ...g, recipe: other ? { ...r, mark: other.id } : { ...bare, facts: r.guide?.at === f.id ? r.facts : rest } };
 }

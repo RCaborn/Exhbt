@@ -5,12 +5,13 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { Check } from "lucide-react";
 import { graphRows } from "@/app/(app)/exhbts/[id]/graph-actions";
 import { Graph, GraphStep } from "@/components/graphs/Graph";
+import { useForms } from "@/components/graphs/form-code";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
 import { chartIssues, protectModes, type Protect } from "@/lib/exhbt/charts";
 import { protectGraphs } from "@/lib/graph-check";
 import { isSaid, rowsFileOf, sayRight, swapPair } from "@/lib/graph-recipe";
-import type { PlotData, Recipe } from "@/lib/graphs/recipe";
+import { isForm, type PlotData, type Recipe } from "@/lib/graphs/recipe";
 import { useEnv, useRuntime } from "../../context";
 import { labelOf } from "../../labels";
 import { useDoc, useSection, useStore } from "../../store";
@@ -51,7 +52,14 @@ function useRows(recipe: Recipe | undefined): { rows?: PlotData; state: "ready" 
 /** The recipe as the sheet draws it: the same graph is on the page behind, and two drawings can't share their ids. */
 const apart = (r: Recipe): Recipe => ({ ...r, misses: ["in the sheet"] });
 
+/** The sheet, once the code that draws and checks this form of graph is here. */
 export default function GraphBody({ id }: { id: string }): ReactNode {
+  const s = useSection(id), g = s?.kind === "graph" ? s : undefined, code = useForms(g?.recipe?.form, g?.other?.form);
+  if (code !== "ready") return <p role="status">{code === "coming" ? "Opening the graph." : "The graph couldn't be opened. Close this and try again."}</p>;
+  return <Body id={id} />;
+}
+
+function Body({ id }: { id: string }): ReactNode {
   const store = useStore(), env = useEnv(), { uiApi } = useRuntime();
   const s = useSection(id), label = useDoc((d) => labelOf(d, id)).toLowerCase(), undo = useDoc(() => store.undoLabel());
   const section = s?.kind === "graph" && s.recipe ? s : null;
@@ -119,7 +127,7 @@ export default function GraphBody({ id }: { id: string }): ReactNode {
                   return e.ok ? withRows(now, e.recipe, e.rows) : e;
                 }, first ? `edit ${label}'s numbers` : undefined)
               }
-              removeRow={(i) => press((now) => withRows(now, now.recipe!, withoutRow(rowsOf(now.recipe)!, i)), `remove a row from ${label}`)}
+              removeRow={(i) => press((now) => withRows(now, now.recipe!, withoutRow(rowsOf(now.recipe)!, i, now.recipe!)), `remove a row from ${label}`)}
               addRow={() => press((now) => withRows(now, now.recipe!, withRow(now.recipe!, rowsOf(now.recipe)!)), `add a row to ${label}`)}
             />
           ) : (
@@ -220,14 +228,16 @@ function RightOrNot({ section, waiting, list }: { section: GraphSection; waiting
 
 /** Every reading, or only the numbers they wrote, where the project has both. */
 function Pair({ section, rows, otherRows, onSwap }: { section: GraphSection; rows?: PlotData; otherRows?: PlotData; onSwap: () => void }) {
-  const name = useId(), every = (rows?.rows ?? 0) >= (otherRows?.rows ?? 0) && !section.recipe!.small;
+  const name = useId(), now = section.recipe!, every = (rows?.rows ?? 0) >= (otherRows?.rows ?? 0) && !now.small;
+  // Where either is a newer form, both go by what they show: "The range each could be", "A dot for each".
+  const own = [now, section.other!].some((r) => !isForm(r.form)), names = own ? [lookName(now), lookName(section.other!)] : ["Every reading", "The numbers you wrote"];
   return (
     <fieldset className="xe-graph-pair">
       <legend className="sr-only">What it shows</legend>
       {[true, false].map((v) => (
         <label key={String(v)}>
-          <input type="radio" name={name} checked={v === every} onChange={onSwap} />
-          <span>{v ? "Every reading" : "The numbers you wrote"}</span>
+          <input type="radio" name={name} checked={v === (own || every)} onChange={onSwap} />
+          <span>{names[v ? 0 : 1]}</span>
         </label>
       ))}
     </fieldset>

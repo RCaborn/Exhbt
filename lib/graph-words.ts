@@ -1,10 +1,14 @@
+import { Graph } from "@/components/graphs/draw/scene";
+import { fill } from "@/components/graphs/draw/text";
+import { formOf } from "./graphs/forms";
+import { Ties } from "./graphs/forms/kit";
 import type { PlotData, Recipe } from "./graphs/recipe";
 
 /**
  * The numbers somebody typed into a graph's words: "40 runs", "at 28 days", "over the 11.3 limit". A number the engine
  * put there is a fact and is worked out again from the rows (lib/graphs/recheck.ts). One that was typed has to be
- * found somewhere: in the graph's own facts and names, or in a sentence of the write-up. Pure and small, so the
- * browser can ask the same questions as the server (lib/graph-check.ts).
+ * found somewhere: in the graph's own facts and names, or in a sentence of the write-up. Pure, so the browser can ask
+ * the same questions as the server (lib/graph-check.ts).
  */
 
 /** The most sentences of the write-up kept with a graph, and the most characters of one. */
@@ -67,6 +71,12 @@ export function looseNumbers(recipe: Recipe, rows?: PlotData, quotes: readonly s
   // A number of the write-up's that came without its sentence, as a limit does.
   const quoted = new Set(recipe.stated.flatMap((s) => numbers(s.quote)));
   const stated = recipe.stated.flatMap((s): LooseNumber[] => (s.quote.trim() ? [] : figures(s.text).slice(0, 1).flatMap((f) => (said.has(f.n) || quoted.has(f.n) ? [] : [{ field: "stated", n: f.n, words: s.text }]))));
+  // A form that is a module of its own says what it vouches for, in the words a title would use: "week 26", "3 of 5".
+  const own = formOf(recipe.form);
+  if (own && rows) {
+    const ties = new Ties(own.facts(new Graph(recipe, rows)), [...quotes, ...recipe.stated.map((s) => s.quote), ...Object.values(recipe.names)].join("\n"), recipe.table);
+    return stated.concat(wordsOf(recipe).flatMap(([field, text]) => ties.tie(fill(text, recipe)).loose.flatMap((t) => figures(t).slice(0, 1).map((f) => ({ field, n: f.n, words: t })))));
+  }
   return stated.concat(wordsOf(recipe).flatMap(([field, text]) => {
     // "{F1}" is filled in by code.
     const bare = text.replace(/\{\w+\}/g, (m) => " ".repeat(m.length)), known = of[field === "title" || field === "note" || field === "guide" ? 0 : 1];

@@ -7,6 +7,8 @@ import { cell, cutAt, number, unit } from "@/components/graphs/draw/text";
 import { CHART_LIMITS, type Chart } from "./exhbt/charts";
 import { PLOT_LIMITS } from "./graphs/limits";
 import { stats } from "./graphs/num";
+import { formOf } from "./graphs/forms";
+import type { Form } from "./graphs/forms/types";
 import { clock } from "./graphs/recheck";
 import type { Fact, PlotData, Recipe, Stated } from "./graphs/recipe";
 import { hashOf } from "./graph-recipe";
@@ -25,6 +27,7 @@ import { hashOf } from "./graph-recipe";
  *   from A to B in the title  ->  a before and after
  *   groups along a scale      ->  a line for each, through the averages of its rows
  *   two or more groups        ->  bars
+ *   a form that is a module of its own  ->  the table it sets, or its first rows (ofItsOwn)
  *   anything else             ->  two to four big numbers
  *
  * Pure, and it always passes chartIssues. The server builds it when a project is saved (lib/graph-check.ts).
@@ -32,7 +35,8 @@ import { hashOf } from "./graph-recipe";
 export function twinOf(recipe: Recipe, rows?: PlotData): Chart {
   const data = rows ?? (recipe.data && "in" in recipe.data ? recipe.data.in : { rows: 0, cols: [] });
   const g = new Graph(recipe, data);
-  const title = titleOf(g);
+  const title = titleOf(g), own = formOf(recipe.form);
+  if (own) return ofItsOwn(own, g, title);
   const few = rowsAsTheyAre(g, title);
   if (few) return few;
   const counted = sharesOf(g, title) ?? splitOf(g, title) ?? datesOf(g, title);
@@ -132,6 +136,40 @@ function rowsAsTheyAre(g: Graph, title: string): Chart | null {
   return null;
 }
 const LARGE = /^£(?:m|k|bn)$/;
+
+/** The most words a form's plain table takes: they count towards the page's 200 (decision 0009). */
+const TWIN_WORDS = 40;
+/**
+ * A form that is a module of its own (lib/graphs/forms), as a plain chart: the table it sets behind its picture. That is
+ * bars where it holds one number for each name. Otherwise it is a table, with as many of its columns as the words allow,
+ * and its first five rows where it has more than six, with a last line to say so.
+ */
+function ofItsOwn(f: Form, g: Graph, title: string): Chart {
+  const sheet = f.table(g), rows = sheet.rows.filter((q) => q[0]?.trim()), heads = sheet.heads.map((h, i) => cap(h.trim() || (i ? "" : (g.r.names.row ?? "Row"))));
+  const short = (t: string) => (t.length <= L.labelChars ? t : `${t.slice(0, L.labelChars - 1).replace(/\s+\S*$/, "")}\u2026`), names = rows.map((q) => short(cap(q[0]!.trim())));
+  const lit = rows.flatMap((q, i) => (g.r.strongs?.includes(q[0]!) ? [i] : [])), more = rows.length > L.table.rows.max, shown = more ? rows.slice(0, L.table.rows.max - 1) : rows;
+  const highlight = lit.length === 1 && lit[0]! < shown.length ? { highlight: lit[0] } : {};
+  const nums = rows.map((q) => read(q[1] ?? "")), one = nums[0];
+  if (heads.length === 2 && one && rows.length >= L.bar.rows.min && rows.length <= L.bar.rows.max && new Set(names).size === names.length && heads.every((h) => h && h.length <= L.labelChars) && nums.every((v) => v && !v.large && v.unit === one.unit))
+    return { kind: "bar", title, xTitle: heads[0]!, yTitle: heads[1]!, ...(one.unit ? { unit: one.unit } : {}), ...(lit.length === 1 ? { highlight: lit[0] } : {}), rows: names.map((label, i) => ({ label, value: nums[i]!.value })) };
+  const words = (t: string[]) => t.reduce((n, q) => n + (q.match(/\S+/g)?.length ?? 0), 0), cols: number[] = [];
+  let taken = words([heads[0]!, ...shown.map((_, i) => names[i]!)]);
+  for (let k = 1; k < heads.length && cols.length < L.table.columns.max - 1; k++) {
+    const cells = [heads[k]!, ...shown.map((q) => q[k] ?? "")], w = words(cells);
+    if (!heads[k] || cells.some((t) => t.length > L.labelChars) || !cells.slice(1).some((t) => t.trim()) || (cols.length && taken + w > TWIN_WORDS)) continue;
+    cols.push(k);
+    taken += w;
+  }
+  if (!cols.length || !shown.length) return { kind: "numbers", title, tiles: [{ value: g.n, label: "Rows measured" }, { value: g.data.cols.length, label: "Columns measured" }] };
+  return {
+    kind: "table",
+    title,
+    ...highlight,
+    columns: [short(heads[0]!), ...cols.map((k) => heads[k]!)],
+    rows: [...shown.map((q, i) => [names[i]!, ...cols.map((k) => (q[k] ?? "").trim())]), ...(more ? [["And more", ...cols.map(() => "")]] : [])],
+  };
+}
+
 type Col = PlotData["cols"][number];
 /** Whether the steps already print the column's unit: "1.2 m". */
 const unitPrinted = (c: Col) => !c.levels;
@@ -253,7 +291,7 @@ function tells(g: Graph): boolean {
   const t = g.r.title.toLowerCase(), by = g.col(g.r.by);
   // "Four of six taps were over the limit" is a figure too.
   if (/\d/.test(t) || /\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|half|twice|double[ds]?|hundred|thousand|million)\b/.test(t)) return true;
-  if (!g.r.small) return false;
+  if (!g.r.small && !formOf(g.r.form)) return false;
   const names = [...(by?.levels ?? []).flatMap((l) => [l, g.called(l, by!.name)]), ...Array.from({ length: g.n }, (_, i) => g.label(i))];
   return names.some((n) => n.trim().length > 1 && t.includes(n.trim().toLowerCase()));
 }
