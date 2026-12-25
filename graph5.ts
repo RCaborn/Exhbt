@@ -41,6 +41,7 @@ import { averaged } from "./draw/columns";
 import { noRange, shareScale, worthy } from "./worthy";
 import { doubtsDown } from "./lifted";
 import { settled } from "./settled";
+import { stepsSaid } from "./steps-said";
 import { split } from "./splitting";
 import { ownDoubt, warned } from "./trust";
 import { kept } from "./twin";
@@ -702,7 +703,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   answer = inWordsOf(answer, paper);
   second = inWordsOf(second, paper);
   const d = graphed(material, paper, answer, second, looked);
-  for (const k of ["plain", "every"] as const) if (d[k]) d[k] = withOut(d[k], material, d.behind);
+  if (d.every) byReading(d.every);
+  for (const k of ["plain", "every"] as const) if (d[k]) d[k] = stepsSaid(withOut(d[k]!, material, d.behind)!);
   safe(d.misses, "the doubt", () => settled(d, titlesOf([answer, second])), d);
   return safe(d.misses, "the doubt", () => doubtsDown(d, material.sentences), d);
 }

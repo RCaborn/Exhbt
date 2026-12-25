@@ -1,3 +1,4 @@
+import { statement } from "./own-words";
 import { twoLines, UNSAID } from "./check";
 import { wordCount } from "./choose";
 import { denied, othersOf } from "./denies";
@@ -514,8 +515,10 @@ function testedAs(p: Copied, slots: Slots, paper?: Paper, seen?: Seen): Said {
   return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
 }
 
-/** Code's own title says what is on the graph and claims nothing: "Time above 60 °C for each mug". */
+/** Code's own title says what the marks show. Where they have nothing to say that is sure, it says what is on the graph and claims nothing. */
 export function ownTitle(p: Copied, paper?: Paper): string {
+  const shows = statement(p, paper?.text);
+  if (shows) return shows;
   const one = p.rowIs && !/^(?:row|name|item|value)$/i.test(p.rowIs) ? low(p.rowIs) : "",
     all = squash(p.measure || "The numbers"),
     M = cap(squash(all.replace(/,\s.*$/, ""))),
