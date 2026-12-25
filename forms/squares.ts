@@ -31,7 +31,8 @@ function once<T>(f: (g: Graph) => T): (g: Graph) => T {
   };
 }
 
-export const per = (g: Graph): number => set(g, "per", 0);
+/** For every how many people. A map made of counts and people has no value of its own, so it is always one of these. */
+export const per = (g: Graph): number => Math.max(0, set(g, "per", 0)) || (g.col("v") ? 0 : 100_000);
 /** Every square, with its value worked out from its own cells: a count over the people who live there, or the number as it is. */
 export const squares = once((g: Graph): Sq[] => {
   const [X, Y, V, N, P] = ["x", "y", "v", "n", "people"].map((c) => (g.col(c) ? g.val(c) : [])) as (number | null)[][],

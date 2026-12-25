@@ -149,7 +149,8 @@ const lgOk = (v: number, f: Found): boolean => {
 };
 
 const fold = (g: Graph) => set(g, "fold", true),
-  far = (g: Graph) => set(g, "far", 1),
+  /** No limit is past what a page can print as a number of times. */
+  far = (g: Graph) => Math.max(0, Math.min(set(g, "far", 1), fold(g) ? 60 : Infinity)),
   high = (g: Graph) => -Math.log10(set(g, "sure", 0.05)),
   adj = (g: Graph) => set(g, "adj", false),
   many = (g: Graph) => g.r.names.rows ?? "things",
@@ -322,7 +323,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
 
 const xTicks = (g: Graph, reach: number, n: number): Tick[] => {
   if (!fold(g)) return ticks(-reach, reach, n);
-  const by = [1, 2, 3, 4, 5].find((k) => reach / k <= n / 2) ?? 5,
+  const by = [1, 2, 3, 4, 5].find((k) => reach / k <= n / 2) ?? Math.ceil((2 * reach) / n),
     out: Tick[] = [];
   for (let k = -Math.floor(reach / by); k * by <= reach; k++) {
     const v = k * by;

@@ -1677,7 +1677,7 @@ const strongOf = (g: Graph): number[] => {
 };
 const leadOf = (g: Graph): number[] => {
   const C = curvesOf(g);
-  if (C.length === 1) return [C[0]!.k];
+  if (C.length < 2) return C.map((c) => c.k);
   const rows = dark(g),
     ks = [...new Set(rows.map((i) => g.col("name")!.v![i]!))];
   return ks.length

@@ -134,7 +134,8 @@ const pair = (l: Zone[], S: ReturnType<typeof share>, words: string): Zone[] => 
   return y.a === x.a && y.b === x.b ? [y] /* Said twice, in two ways. */ : [x, y];
 };
 function roundOf(g: Graph, /** By what was settled when it was made, whatever the title says. */ bare = false): Round {
-  const kind = set(g, "kind", "compass") as Kind,
+  const asked = set(g, "kind", "compass"),
+    kind = (asked in ROUND ? asked : "compass") as Kind,
     both = set(g, "both", false),
     A = g.val("at"),
     N = g.val("n"),
