@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
 import { NEW_PAGES } from "../lib/home-switch";
@@ -11,7 +12,7 @@ import { HOME, signUpToEditor } from "./portfolio-editor";
  * playwright.prod.config.ts). Every other spec turns a part on for its own browser.
  */
 
-test("the live site has the start, the themes, the folder, stories, tiles and the new Home on, and new graphs off", () => {
+test("the live site has the start, the themes, the folder, stories, tiles and the new Home on, and new graphs and Refresh your page off", () => {
   expect(liveParts()).toEqual({ EXHBT_START: "on", EXHBT_THEMES: "on", EXHBT_FOLDER: "on", EXHBT_STORY: "on", EXHBT_TILES: "on", EXHBT_HOME: "on" });
 });
 
@@ -31,7 +32,7 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
   };
 
   test("the health page says what is on", async ({ request }) => {
-    for (const [part, says] of Object.entries({ start: "on", themes: "on", folder: "on", story: "on", tiles: "on", home: "on", graphs: "off", portfolio: "page", editor: "page" })) {
+    for (const [part, says] of Object.entries({ start: "on", themes: "on", folder: "on", story: "on", tiles: "on", home: "on", graphs: "off", refresh: "off", portfolio: "page", editor: "page" })) {
       expect(await (await request.get(`/api/health?only=${part}`)).json(), part).toEqual({ [part]: says });
     }
   });
@@ -62,6 +63,23 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
     for (const path of ["/new", "/new/pricing", "/dev/home?switch=off", "/dev/front/home", "/admin/try"]) {
       expect([404, 307], path).toContain((await request.get(path, { maxRedirects: 0 })).status());
     }
+  });
+
+  test("every page the build made once and keeps can be made again with the live site's settings", async ({ page, request }) => {
+    // The build has no switches set, so a page can be fine there and read a cookie once a switch is on: Next then answers 500.
+    // The live site keeps no copies, so everyone who asked got that. This server would go on handing out the build's copy, so
+    // each page is made again here the way Next itself asks for it, with the build's own token.
+    const { routes, preview } = JSON.parse(readFileSync(".next/prerender-manifest.json", "utf8")) as { routes: Record<string, { initialRevalidateSeconds: number | false }>; preview: { previewModeId: string } };
+    const kept = Object.keys(routes).filter((r) => typeof routes[r]!.initialRevalidateSeconds === "number");
+    expect(kept).toEqual(expect.arrayContaining(["/demo/small-planets", "/legal/privacy"]));
+    const answers: Record<string, string> = {};
+    for (const path of kept) {
+      const res = await request.get(path, { headers: { "x-prerender-revalidate": preview.previewModeId }, maxRedirects: 0 });
+      answers[path] = `${res.status()} ${res.headers()["x-nextjs-cache"]}`;
+    }
+    expect(answers).toEqual(Object.fromEntries(kept.map((path) => [path, "200 REVALIDATED"])));
+    await page.goto("/demo/small-planets");
+    await expect(page.locator("[data-demo-note]").getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", /\/build$/);
   });
 
   test("a name typed on Home opens the start with it", async ({ page }) => {

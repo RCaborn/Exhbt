@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { AIM_LABEL, aimNow } from "@/lib/aim";
 import { PLAN_NAMES } from "@/lib/entitlements";
 import { isStartingLook } from "@/lib/portfolio-themes";
+import { OfferStill } from "../refresh/offer-lazy";
 import type { PortfolioEditorApi } from "../runtime";
 import { pointAt, pointAtSave, pointWhen, showEmployerView } from "./point";
 
@@ -275,8 +276,9 @@ export function NamesView({ size, isPublic, close }: { size: "sm" | "md"; isPubl
 /**
  * The strip as the loading view draws it (StandIn.tsx, under the empty bar): the strip the editor will
  * draw first, inert and hidden from assistive technology. The server knows neither the window's width
- * nor the pointer, so each of the four is drawn and CSS shows the one that applies (css/bar.css). Draws
- * nothing when the editor's strip would not show, "Hide this" included (STRIP_COOKIE, read by the server).
+ * nor the pointer, so each of the four is drawn and CSS shows the one that applies (css/bar.css). Where the
+ * editor's strip would not show, "Hide this" included (STRIP_COOKIE, read by the server), it draws the offer
+ * of a refresh, as the editor does, or nothing. That one is drawn alike at every width, so there is one of it.
  */
 export function StripStandIn({ data, state }: { data: PortfolioData; state: BuilderState }): ReactNode {
   if (data.namesNote)
@@ -289,10 +291,15 @@ export function StripStandIn({ data, state }: { data: PortfolioData; state: Buil
         ))}
       </div>
     );
-  if (data.stripHidden) return null;
+  const instead = data.refresh ? (
+    <div aria-hidden inert className="pe-first-standin" data-first-run-stand-in="">
+      <OfferStill data={data} page={state.arrangement} />
+    </div>
+  ) : null;
+  if (data.stripHidden) return instead;
   const aim = stripAimOf(data, { told: state.arrangement.aim, lookingFor: state.profile.lookingFor });
   const facts = factsOf(data, { name: state.profile.name, headline: state.profile.headline, themeId: state.arrangement.themeId }, aim);
-  if (allDone(facts)) return null;
+  if (allDone(facts)) return instead;
   const current = stepShown(facts);
   return (
     <div aria-hidden inert className="pe-first-standin" data-first-run-stand-in="">

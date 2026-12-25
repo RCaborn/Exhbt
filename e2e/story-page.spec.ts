@@ -284,15 +284,33 @@ test("nothing that is evidence waits for a press, and each part after the graph 
   await page.context().close();
 });
 
-test("the new looks say what was confirmed and what was checked, and an earlier look keeps its words", async ({ browser, request, baseURL }) => {
+test("the new looks say what was confirmed and link to what we check, and an earlier look keeps its words", async ({ browser, request, baseURL }) => {
   const page = await still(browser, baseURL!), ticks = page.getByRole("list", { name: "Can you trust it?" }).getByRole("listitem");
   for (const look of ["exhbt2", "gallery", "classic"]) {
     await seed(request, look, { card: (await all).card! });
     await page.goto(at(look, "card"));
     const DATE = "\\d{1,2} \\w{3} \\d{4}";
-    await expect(ticks).toHaveText(look === "classic" ? ["Confirmed by Alex", "Source attached", new RegExp(`^Checked by exhbt, ${DATE}$`)] : ["Alex confirmed every number", "Source attached", new RegExp(`^Exhbt checked none was missed, ${DATE}$`)]);
-    await expect(ticks.last().getByRole("link")).toHaveAttribute("href", /how-to-read-an-exhbt#checks$/);
+    await expect(ticks).toHaveText(look === "classic" ? ["Confirmed by Alex", "Source attached", new RegExp(`^Checked by exhbt, ${DATE}$`)] : [new RegExp(`^Alex confirmed every number, ${DATE}$`), "Source attached"]);
+    const guide = look === "classic" ? ticks.last().getByRole("link") : page.locator("[data-checks-guide]").getByRole("link", { name: "What Exhbt checks", exact: true });
+    await expect(guide).toHaveAttribute("href", /how-to-read-an-exhbt#checks$/);
   }
+  // An essay or a costume may hold no number, and then it is the work that was confirmed.
+  const quiet: ExhbtDoc = {
+    ...(await all).card!,
+    title: "What does a uniform say?",
+    context: "",
+    whereWhen: "",
+    summary: undefined,
+    headline: undefined,
+    gap: [{ t: "Nobody had asked the people who wear it." }],
+    flow: ["Asked the porters", "Read their letters", "The badge matters most"].map((step) => ({ step })),
+    sections: [{ id: "f", kind: "findings", items: [[{ t: "Older porters remember the caps." }]] }],
+    skills: ["Interviewing"],
+    evidence: undefined,
+  };
+  await seed(request, "exhbt2", { quiet });
+  await page.goto(at("exhbt2", "quiet"));
+  await expect(ticks).toHaveText([/^Confirmed by Alex, \d{1,2} \w{3} \d{4}$/]);
   await page.context().close();
 });
 
@@ -577,7 +595,7 @@ const settled = (html: string) =>
     .replace(/(--g-[\w-]+):[^;"]+/g, "$1:c")
     .replace(/ aria-label="[^"]*"(?=><div class="gx-plot")/g, "")
     .replace(/\s(class)="([^"]*)"/g, (_m, k: string, v: string) => ` ${k}="${v.split(/\s+/).filter(Boolean).sort().join(" ")}"`)
-    .replace(/(Exhbt checked none was missed, <span class="[^"]*">)([^<]*)/g, "$1DATE")
+    .replace(/( confirmed every number, <span class="[^"]*">)([^<]*)/g, "$1DATE")
     .replace(/>(?=<)/g, ">\n");
 
 for (const slug of ["card", "act", "signs", "power", "bare"])

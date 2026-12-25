@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { Offer } from "../refresh/editor";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
 import { SHOW_GUIDE, writeNamesTold } from "./strip-cookie";
 import { useBarSize, useNarrow } from "./hooks";
@@ -24,6 +25,7 @@ export { STRIP };
  * or until it is hidden, unless the guide is asked for again. On a narrow window it is one line, "Step 2 of 3", with Next.
  *
  * Someone who knew the old names is told the new ones first, in the same place, until they close it (lib/new-names.ts).
+ * Someone whose page can be refreshed is offered that there last, once the strip has gone (decision 0055, refresh/Offer.tsx).
  *
  * The steps, their words and what ticks them are data (STRIP, in strip.tsx), and the strip is drawn there
  * with no hooks, so the loading view draws the same strip and nothing moves when the editor arrives.
@@ -86,7 +88,7 @@ export function FirstRun(): ReactNode {
     setNote(false);
   };
   if (note) return <NamesView size={size} isPublic={data.builder.plan.isPublic} close={closeNote} />;
-  if ((hidden || finished) && !forced) return null;
+  if ((hidden || finished) && !forced) return <Offer />;
 
   // On one line, Next leaves a job sheet that was closed behind, so the step moves on without it too.
   const current = viewing ?? stepShown({ ...facts, aim: facts.aim || (narrow && aimPassed) }, skipped);
