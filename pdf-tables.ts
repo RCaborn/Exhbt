@@ -122,7 +122,10 @@ export function wordsOf(items: readonly unknown[]): Word[][] {
       uy = [0, 1, 0, -1][way]!,
       x = e * ux + f * uy,
       y = e * uy - f * ux,
-      s = it.str.replace(/[\u00a0\u2000-\u200a\u202f]/g, " ").replace(/\u00ad(?=\S)|[\u200b\ufeff]/g, ""),
+      s = it.str
+        .replace(/[\u00a0\u2000-\u200a\u202f]/g, " ")
+        .replace(/\u2217/g, "*")
+        .replace(/\u00ad(?=\S)|[\u200b\ufeff]/g, ""),
       whole = [...s].reduce((q, ch) => q + wide(ch), 0) || 1,
       w = it.width ?? 0;
     const mono = even.has(it.fontName ?? "");
@@ -148,7 +151,7 @@ const HIGH: Record<string, string> = { "-": "\u207b", "\u2212": "\u207b", "\u201
 "0123456789".split("").forEach((d, i) => (HIGH[d] = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079"[i]!));
 const RING = /^[o\u00b0\u00ba\u25e6\u2218]$/;
 /** A small raised piece after a word: a power, a star, or the letter of a note under the table. Null when it is a note's number, which would read as a digit more. */
-function raised(base: string, s: string): string | null {
+export function raised(base: string, s: string): string | null {
   if (/^[*\u2020\u2021\u00a7]+$/.test(s)) return s;
   if (RING.test(s)) return "\u00b0";
   if (/^(?:[-+\u2212\u2013]?\d*|\d{1,2}[-+\u2212\u2013])$/.test(s)) {
@@ -677,6 +680,17 @@ export function headingOf(
         if (t && over.length === twice.length && over.every((q, i) => q.x1 > cols[twice[i]![0]]!.x0 - 2 && q.x0 < cols[twice[i]![1]]!.x1 + 2))
           return t;
       }
+      // One heading in the middle of columns that are only numbered, "(1)", "(2)", "(3)", or years, stands over all of them.
+      const rest = segs.filter((q) => q.x1 > cols[Math.min(1, n - 1)]!.x0 - 2);
+      if (n > 3 && rest.length === 1 && rest[0] === s && Math.abs((s.x0 + s.x1) / 2 - (cols[1]!.x0 + cols[n - 1]!.x1) / 2) < 1.2 * l.fs) {
+        const last = lineSegs.at(-1)!.filter((q) => q.x1 > cols[1]!.x0 - 2);
+        if (
+          k < lineSegs.length - 1 &&
+          last.length === n - 1 &&
+          last.every((q) => /^(?:\(?(?:\d{1,2}|[ivx]{1,4}|[a-h])\)|\d{1,2}|(?:19|20)\d\d)$/i.test(q.s))
+        )
+          return [1, n - 1] as const;
+      }
       // A rule under a heading that covers some of the columns says which.
       const r =
         next &&
@@ -1132,6 +1146,9 @@ function isHead(lines: Line[], segs: Seg[][], i: number, h: readonly Rule[]): bo
       over1 = next.filter((q) => under1.some((z) => meets(q, z)));
     if (over1.length > 1 && s.filter(valueSeg).length <= over1.length) return true;
   }
+  // Columns that are only numbered: "(1)", "(2)", "(3)", over rows with names.
+  if (s.length > 1 && s.every((q, k) => q.s === `(${k + 1})`) && next && close(i, i + 1, 3) && isData(next) && next[0]!.x0 < s[0]!.x0 - l.fs)
+    return true;
   // The line over this one, and the one over that where a heading of one line stands level with the middle of those of two.
   let up = segs[i - 1];
   if (!up || !close(i - 1, i, 1.6) || CAPTION.test(say(lines[i - 1]!.words)) || isData(up)) return false;
@@ -1697,6 +1714,12 @@ export function isTable(t: Found): boolean {
   )
     return false;
   if (text.filter((s) => /\s=\s/.test(s)).length > text.length * 0.5) return false;
+  // Matrices set in an equation, whose tall brackets are drawn in pieces, and lines numbered down the side.
+  if (cells.some((r) => r.some((s) => /[\uf8e0-\uf8ff\u239b-\u23ad]/.test(s)))) return false;
+  if (!heads && !t.caption && !t.ruled) {
+    if (body.some((r) => r.some((s) => /(?:^|\s)=(?:\s|$)/.test(s)))) return false;
+    if (readings.length === 1 && [1, 5].some((by) => col(readings[0]!).every((s, i) => s === String((i + 1) * by)))) return false;
+  }
   if (!heads) {
     // Numbers with nothing over them are the marks along a graph, or a matrix.
     if (!label || (!t.caption && rows.length < 3)) return false;
@@ -1756,6 +1779,7 @@ function furniture(pages: { lines: Line[]; way: number }[][]): Set<Line> {
     if (new Set(g.map((q) => q.p)).size > 1 && !g.some((q) => segsOf(q.l).filter(valueSeg).length > 1)) for (const q of g) out.add(q.l);
   return out;
 }
+const OVER_PAGE = /^\s*[([]?(?:table )?cont(?:inue[sd]|['\u2019]d|\.)? (?:on|over|to)\b.{0,30}$/i;
 const CONTINUED = /\b(?:cont(?:inued|['\u2019]?d|\.)?)\b/i;
 /** The words over a table, or under it, that name it. */
 function captionOf(t: Found, lines: Line[], taken: Set<Line>): { text: string; lines: Line[] } | null {
@@ -2002,7 +2026,9 @@ function pageTables(lines: Line[], at: Sheet): Found[] {
     } else if (!t.caption) t.over = overIt(t, outside);
     const mine = new Set(c?.lines ?? []);
     t.first = !outside.some((l) => l.y < t.box.y0 && !mine.has(l)) && !got.some((q) => q !== t && q.box.y1 <= t.box.y0);
-    t.last = !outside.some((l) => l.y > t.box.y1 && !mine.has(l) && !NOTE.test(say(l.words))) && !got.some((q) => q !== t && q.box.y0 >= t.box.y1);
+    t.last =
+      !outside.some((l) => l.y > t.box.y1 && !mine.has(l) && !NOTE.test(say(l.words)) && !OVER_PAGE.test(say(l.words))) &&
+      !got.some((q) => q !== t && q.box.y0 >= t.box.y1);
     return t.cells.length > t.heads + 1 || t.first || t.last;
   });
 }
