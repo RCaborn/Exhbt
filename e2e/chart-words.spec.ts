@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { liftOver } from "../components/charts/themed/over";
-import { changesOf, fmtValue, inShares, namedIn, namesTitle, rowName, unitOnce } from "../lib/exhbt/charts";
+import { alongOf, changesOf, chartTexts, ChartSchema, convertChart, fmtValue, inShares, namedIn, namesTitle, rowName, saidByAxis, unitOnce, type Chart } from "../lib/exhbt/charts";
 import { loose, tied } from "../lib/exhbt/tied";
 
 // How a plain chart prints its numbers and says its unit. No page is opened. What the drawing makes of it is in e2e/themes-project.spec.ts.
@@ -95,17 +94,59 @@ test("a name keeps its number and its unit on one line", () => {
   expect(tied("A half-term of 3-hour shifts")).toBe("A half-term of 3-hour shifts");
 });
 
-test("a value stands clear of a line that comes down to its point or goes up from it", () => {
-  const over = (ys: number[], j: number, gap: number, reach: number) => liftOver(ys, j, gap, { left: j ? reach : 0, right: reach });
-  // Nothing rises from the point: close to it.
-  expect(over([100, 120, 140], 0, 50, 20)).toBe(9);
-  expect(over([100, 60, 100], 1, 50, 20)).toBe(9);
-  // A falling line passes over the point's left, and half way along it is half as far up.
-  expect(over([80, 100, 120], 1, 50, 25)).toBe(13);
-  // The mark before is under the words, so they stand over it too.
-  expect(over([88, 100], 1, 21, 25)).toBe(20);
-  // However steep the line, a value stays near its point.
-  expect(over([0, 200], 1, 30, 25)).toBe(30);
+test("two changes that round to the same figure are told apart by one decimal place, where that is enough", () => {
+  const c = (...pairs: [number, number][]) => changesOf({ title: "Time to answer", unit: "seconds", rows: pairs.map(([before, after]) => ({ before, after })) });
+  expect(c([1250, 1103], [1261, 1115])).toEqual(["−11.8%", "−11.6%"]);
+  expect(c([1000, 1118], [1000, 1117], [1000, 1500])).toEqual(["+11.8%", "+11.7%", "+50.0%"]);
+  // The same to a decimal place too, or never the same: whole numbers.
+  expect(changesOf({ title: "Mean price", unit: "£", rows: [{ before: 2094, after: 2340 }, { before: 2038, after: 2277 }] })).toEqual(["+12%", "+12%"]);
+  expect(c([1000, 1118], [1000, 1217])).toEqual(["+12%", "+22%"]);
+  expect(c([1000, 1000], [1000, 1002], [1000, 1300])).toEqual(["0%", "+0.2%", "+30.0%"]);
+});
+
+test("a before and after keeps the title of its values, as every other graph does", () => {
+  const c = { kind: "beforeAfter", title: "Items at each audit", yTitle: "Charts completed out of 40", beforeLabel: "Audit 1", afterLabel: "Audit 2", lowerIsBetter: false, unit: "charts", rows: [{ label: "Totals", before: 11, after: 19 }] } satisfies Chart;
+  expect(ChartSchema.parse(c)).toMatchObject({ yTitle: "Charts completed out of 40" });
+  expect(unitOnce(c)).toEqual({ mark: undefined, axis: "Charts completed out of 40" });
+  expect(chartTexts(c)).toContain("Charts completed out of 40");
+  expect(convertChart(convertChart(c, "groupedBar"), "beforeAfter")).toMatchObject({ yTitle: "Charts completed out of 40" });
+  // Eight more of forty is no "+73%", and the forty is said in this title.
+  expect(changesOf(c)).toEqual([undefined]);
+});
+
+test("a unit the axis says isn't repeated at every point, and a sign is", () => {
+  expect([saidByAxis("Bare width (m)", "m"), saidByAxis("Bare width", "m"), saidByAxis("Share (%)", "%"), saidByAxis("Price (£)", "£"), saidByAxis(undefined, "m")]).toEqual([true, false, false, false, false]);
+});
+
+test.describe("the points along a line graph", () => {
+  const tidy = (labels: string[], title?: string) => {
+    const a = alongOf(labels, title);
+    return { ...a, at: a.at.map((x) => Math.round(x * 100)) };
+  };
+  test("stand to scale where every name is a number with the same word or unit, which is said once", () => {
+    expect(tidy(["Day 0", "Day 1", "Day 3", "Day 5", "Day 7"], "Day")).toEqual({ at: [0, 14, 43, 71, 100], names: ["0", "1", "3", "5", "7"], title: "Day", note: undefined });
+    expect(tidy(["50 m", "150 m", "250 m", "550 m"], "Distance from car park")).toEqual({ at: [0, 20, 40, 100], names: ["50", "150", "250", "550"], title: "Distance from car park (m)", note: undefined });
+    expect(tidy(["1995", "2005", "2015", "2019"])).toEqual({ at: [0, 42, 83, 100], names: ["1995", "2005", "2015", "2019"], title: undefined, note: undefined });
+    expect(tidy(["1 hour", "2 hours", "4 hours"])).toMatchObject({ at: [0, 33, 100], names: ["1", "2", "4"], title: "Hours" });
+    expect(tidy(["Week 1", "Week 2", "Week 12"], "Time")).toMatchObject({ at: [0, 9, 100], title: "Time (week)" });
+    expect(tidy(["-5 °C", "0 °C", "20 °C"], "Temperature")).toMatchObject({ at: [0, 20, 100], names: ["−5", "0", "20"], title: "Temperature (°C)" });
+    expect(tidy(["£5", "£10", "£20"], "Price")).toMatchObject({ at: [0, 33, 100], names: ["£5", "£10", "£20"], title: "Price" });
+    expect(tidy(["10 cm", "5 cm", "0 cm"], "Depth")).toMatchObject({ at: [0, 50, 100] });
+    // Dates in one month are to scale, with their month.
+    expect(tidy(["3 Nov", "10 Nov", "24 Nov"])).toMatchObject({ at: [0, 33, 100], names: ["3 Nov", "10 Nov", "24 Nov"] });
+    // A short unit with no title to stand in stays with its number.
+    expect(tidy(["5 m", "10 m", "20 m"])).toMatchObject({ at: [0, 33, 100], names: ["5 m", "10 m", "20 m"], title: undefined });
+  });
+  test("are evenly spaced where the names are bands, months, words or no order at all", () => {
+    for (const labels of [["1600-43", "1660-99", "1700-49", "1750-99"], ["March", "April", "May", "June"], ["Before", "Half way", "After", "Later"], ["Day 1", "Week 2", "Month 3", "Year 4"], ["Day 1", "Day 5", "Day 3", "Day 9"], ["2019/20", "2020/21", "2021/22", "2022/23"], ["Week-1", "Week-2", "Week-4", "Week-9"]])
+      expect(tidy(labels, "Period"), labels.join()).toEqual({ at: [0, 33, 67, 100], names: labels, title: "Period" });
+    expect(alongOf(["Day 3"], "Day")).toMatchObject({ at: [0.5], names: ["Day 3"] });
+  });
+  test("say so where a plain scale would put them on top of each other", () => {
+    expect(tidy(["0.1 mM", "1 mM", "10 mM", "100 mM"], "Dose")).toEqual({ at: [0, 33, 67, 100], names: ["0.1", "1", "10", "100"], title: "Dose (mM)", note: "Each step across is 10 times the one before." });
+    expect(tidy(["1 mg", "3 mg", "10 mg", "300 mg"], "Dose")).toMatchObject({ note: "The scale across is logarithmic." });
+    expect(tidy(["0 min", "1 min", "2 min", "900 min"], "Time")).toMatchObject({ at: [0, 33, 67, 100], note: "The points are evenly spaced across, not to scale." });
+  });
 });
 
 test("shares of a whole are known by their unit or their title, so no change between two of them is worked out", () => {

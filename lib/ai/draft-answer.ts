@@ -199,7 +199,7 @@ export function toChart(g: DraftChart): Chart | null {
         beforeLabel: t(g.series[0]) || "Before",
         afterLabel: t(g.series[1]) || "After",
         lowerIsBetter: g.lowerIsBetter,
-        ...some({ unit: t(g.unit) }),
+        ...some({ yTitle: t(g.yTitle), unit: t(g.unit) }),
         rows: kept.map((r) => ({ label: r.label, before: r.values[0]!, after: r.values[1]! })),
       };
     }

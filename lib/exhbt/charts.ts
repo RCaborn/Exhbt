@@ -62,6 +62,8 @@ export const BeforeAfterSchema = z.object({
   beforeLabel: z.string(),
   afterLabel: z.string(),
   lowerIsBetter: z.boolean(),
+  /** What the values measure, "Charts completed out of 40". Only the new looks print it, by the scale. */
+  yTitle: opt,
   unit: opt,
   protect: ProtectSchema.optional(),
   rows: z.array(z.object({ label: z.string(), before: z.number(), after: z.number() })),
@@ -251,7 +253,7 @@ export function chartTexts(raw: Chart): string[] {
   const unit = "protect" in c && c.protect ? "" : ("unit" in c ? (c.unit ?? "") : "");
   switch (c.kind) {
     case "beforeAfter":
-      return [c.title, c.beforeLabel, c.afterLabel, unit, ...c.rows.map((r) => r.label)];
+      return [c.title, c.yTitle ?? "", c.beforeLabel, c.afterLabel, unit, ...c.rows.map((r) => r.label)];
     case "bar":
       return [c.title, c.xTitle ?? "", c.yTitle ?? "", unit, ...c.rows.map((r) => r.label)];
     case "groupedBar":
@@ -547,11 +549,59 @@ export function unitOnce(c: { title: string; yTitle?: string; unit?: string }): 
   const mark = /^[£$€]/.test(unit) ? unit[0] : undefined;
   if (saysIt(c.title, unit) || (axis && saysIt(axis, unit))) return { mark, axis };
   // "Charts out of 40", and "km per hour" as it is.
-  return { mark, axis: axis ? `${axis} (${unit})` : unit.replace(/^\p{Ll}(?=\p{Ll}{3})/u, (x) => x.toUpperCase()) };
+  return { mark, axis: axis ? `${axis} (${unit})` : large(unit) };
+}
+
+/** Whether an axis's title says the unit already, so the values along it needn't: "3.58" under "Bare width (m)". A sign such as % or £ stays. */
+export const saidByAxis = (axis: string | undefined, unit: string | undefined): boolean => Boolean(axis && unit && /^\p{L}/u.test(unit) && saysIt(axis, unit));
+
+/* ---------------- The places along a line graph ---------------- */
+
+/** A name that is one number with the words round it: "Day 3", "50 m", "2019". Two numbers, as in "1600-43", are a band. */
+const NUMBERED = /^((?:\D*[^\d\s+\u2212-])?\s*)([+\u2212-]?)(\d[\d,]*(?:\.\d+)?|\.\d+)(\s*)(\D*)$/u;
+const MONTH = /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
+const bareWord = (s: string) => s.trim().toLowerCase().replace(/(?<=\p{L}{3})s$/u, "");
+const large = (s: string) => s.replace(/^\p{Ll}(?=\p{Ll}{3})/u, (x) => x.toUpperCase());
+
+export type Along = { /** Where each point stands, from 0 to 1. */ at: number[]; /** What is printed under it. */ names: string[]; title?: string; /** What the foot says, where the places aren't plainly to scale. */ note?: string };
+
+/**
+ * Where a new look puts the points of a line graph. Where every name is a number with the same word or unit, they stand to scale,
+ * so the two days from "Day 1" to "Day 3" are twice as wide as the one before, and the word is said once, in the title under the axis.
+ * Bands, months and words are evenly spaced. So are numbers that would then lie on top of each other, and the graph says so.
+ */
+export function alongOf(labels: readonly string[], xTitle?: string): Along {
+  const n = labels.length, own = xTitle?.trim() || undefined, even = labels.map((_, j) => (n < 2 ? 0.5 : j / (n - 1)));
+  const plain: Along = { at: even, names: [...labels], title: namesTitle(own, labels) };
+  const read = labels.map((l) => NUMBERED.exec(l.trim().replaceAll("\u00a0", " ")));
+  if (n < 2 || !read.every((m): m is RegExpExecArray => m !== null)) return plain;
+  const [first] = read as [RegExpExecArray], word = first[1]!.trim(), unit = read[n - 1]![5]!.trim();
+  if (read.some((m) => bareWord(m[1]!) !== bareWord(word) || bareWord(m[5]!) !== bareWord(unit) || (m[2] && m[1] && !/\s$/.test(m[1])))) return plain;
+  const v = read.map((m) => Number(m[3]!.replaceAll(",", "")) * (m[2] && m[2] !== "+" ? -1 : 1)), up = v[n - 1]! > v[0]! ? 1 : -1;
+  if (v.some((x, j) => !Number.isFinite(x) || (j > 0 && (x - v[j - 1]!) * up <= 0))) return plain;
+
+  const places = (q: number[]) => q.map((x) => Math.abs((x - q[0]!) / (q[n - 1]! - q[0]!))), tight = (p: number[]) => p.some((x, j) => j > 0 && x - p[j - 1]! < 0.03);
+  let at = places(v), note: string | undefined;
+  if (tight(at)) {
+    const times = v[0]! > 0 && v[n - 1]! > 0 ? places(v.map(Math.log)) : at, step = v[1]! / v[0]!;
+    if (tight(times)) (at = even), (note = "The points are evenly spaced across, not to scale.");
+    else {
+      at = times;
+      const same = v.every((x, j) => j === 0 || Math.abs(x / v[j - 1]! / step - 1) < 0.02);
+      note = same && up > 0 ? `Each step across is ${fmtNumber(Number(step.toPrecision(3)))} times the one before.` : "The scale across is logarithmic.";
+    }
+  }
+  // The word is said once, where there is a title for it to stand in and the number reads on its own without it.
+  const numbers = read.map((m) => `${m[2]!.replace("-", "\u2212")}${m[3]!}`);
+  const says = (t: string, w: string) => [w, `${w}s`, bareWord(w)].some((x) => saysIt(t, x));
+  const titled = (w: string) => (own ? (says(own, w) ? own : `${own} (${w})`) : undefined);
+  if (word && !unit && /\s$/.test(first[1]!) && !MONTH.test(word)) return { at, note, names: numbers, title: titled(word.toLowerCase()) ?? word };
+  if (unit && !word && /^[\p{L}°]/u.test(unit) && !MONTH.test(unit) && !/^(?:st|nd|rd|th|am|pm|bce?|ce|ad)\b/i.test(unit) && (own || unit.length > 3)) return { at, note, names: numbers, title: titled(unit) ?? large(unit) };
+  return { ...plain, at, note };
 }
 
 /** Whether a graph's values are shares of a whole: in %, or "out of 40". The change between two of them isn't printed as a % of a %. */
-export const inShares = (c: { title: string; unit?: string }): boolean => /%|\bper ?cent|\bout of\s+(?:the\s+)?\d|\bof\s+\d/i.test(`${c.title} ${c.unit ?? ""}`);
+export const inShares = (c: { title: string; yTitle?: string; unit?: string }): boolean => /%|\bper ?cent|\bout of\s+(?:the\s+)?\d|\bof\s+\d/i.test(`${c.title} ${c.yTitle ?? ""} ${c.unit ?? ""}`);
 
 /** The unit of something measured, "min", "£" or "miles", and not the name of things counted, "charts" or "people". */
 const MEASURE = /^(?:[£$€°µ%]|\p{L}{1,3}(?!\p{L})|(?:min|hour|minute|second|day|week|month|year|mile|metre|litre|gram|pound|degree)s?(?!\p{L})|pence)/iu;
@@ -560,15 +610,19 @@ const MEASURE = /^(?:[£$€°µ%]|\p{L}{1,3}(?!\p{L})|(?:min|hour|minute|second
  * What stands beside each row of a before and after: how far it changed, in per cent. Nothing beside shares of a whole, where
  * a share of a share misleads, beside several rows of small counts, where a few more are a large share ("+73%" is eight more
  * of 40), or where a row starts at 0. A count is small under 100, and a measure in whole numbers, such as minutes, under 20.
+ * Whole numbers, unless two different changes would then read the same and one decimal place tells them apart.
  */
-export function changesOf(c: { title: string; unit?: string; rows: { before: number; after: number }[] }): (string | undefined)[] {
+export function changesOf(c: { title: string; yTitle?: string; unit?: string; rows: { before: number; after: number }[] }): (string | undefined)[] {
   const counts = c.rows.every((r) => Number.isInteger(r.before) && Number.isInteger(r.after));
   const few = c.rows.length > 1 && counts && c.rows.every((r) => Math.abs(r.before) < (MEASURE.test(c.unit ?? "") ? 20 : 100));
-  return c.rows.map((r) => {
-    if (r.before === 0 || few || inShares(c)) return undefined;
-    const by = Math.round((Math.abs(r.after - r.before) / Math.abs(r.before)) * 100);
-    return `${by === 0 ? "" : r.after < r.before ? "−" : "+"}${by}%`;
-  });
+  const changed = c.rows.map((r) => (r.before === 0 || few || inShares(c) ? undefined : ((r.after - r.before) / Math.abs(r.before)) * 100));
+  const said = (places: number) =>
+    changed.map((v) => {
+      const by = v === undefined ? "" : Math.abs(v).toFixed(places);
+      return v === undefined ? undefined : `${Number(by) === 0 ? "" : v < 0 ? "−" : "+"}${Number(by) === 0 ? "0" : by}%`;
+    });
+  const whole = said(0), fine = said(1);
+  return whole.some((w, i) => w !== undefined && whole.some((x, j) => j < i && x === w && fine[j] !== fine[i])) ? fine : whole;
 }
 
 /**
@@ -696,7 +750,7 @@ export function convertChart(raw: Chart, kind: ChartKind): Chart {
         beforeLabel: g.names[0] || "Before",
         afterLabel: g.names[1] || "After",
         lowerIsBetter: lowerIsBetter ?? false,
-        ...optional({ unit, protect: keepProtect }),
+        ...optional({ yTitle, unit, protect: keepProtect }),
         rows: g.rows.slice(0, CHART_LIMITS.beforeAfter.rows.max).map((r) => ({ label: r.label, before: v(r, 0), after: r.values.length > 1 ? v(r, 1) : v(r, 0) })),
       };
     case "bar":
