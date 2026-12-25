@@ -35,7 +35,7 @@ Two openings within half an hour are one visit. A browser that asks not to be tr
 ## What it can't know
 
 - **Who.** The student may have looked at it logged out, or shown it to a friend. The likeliest is their own press on the link in the message they have just sent: many apps open it in a browser of their own, where nobody is logged in. The page of links says so.
-- **That nobody has.** A blocked script, a visit of a second or a browser that asks not to be tracked leaves nothing. So the words are "Not opened yet", and the page says what we miss.
+- **That nobody has.** A blocked script, a visit of a few seconds or a browser that asks not to be tracked leaves nothing. So the words are "Not opened yet", and the page says what we miss.
 - **That somebody came back to it.** A page tells us once. Somebody who leaves it open in a tab on Tuesday and reads it again on Thursday shows as Tuesday alone.
 - **What happened before it began.** A link made earlier says "Not opened since 25 December, the first day we can be sure of" if a browser had ever asked for its page. That is the first day its owner looked at this part. Times may have been kept before it, so the words don't call it the day we started.
 - **Which links they sent.** An address can be taken by hand, and nobody kept copies before this. So the heading counts all their links ("Two of your four links were opened") and never "the links you copied".
