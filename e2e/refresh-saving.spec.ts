@@ -140,7 +140,7 @@ test("words kept in this browser go back on the page, and the look another windo
   other.on("dialog", (d) => void d.accept());
   await other.reload();
   await waitReady(other);
-  await press(other.locator("[data-kept-offer]"), "Put back");
+  await other.locator("[data-kept-offer]").getByRole("button", { name: /^Put back/ }).click();
   await expect.poll(async () => (await stateNow(other)).profile.headline).toBe("Kept in this browser");
   await waitSaved(other);
   expect((await stateNow(other)).arrangement.themeId).toBe("plate");
@@ -159,9 +159,10 @@ test("the old look picked by its name in the Look menu is going back, tiles and 
   await page.reload();
   await waitReady(page);
   await look(page).click();
-  await page.getByText("Earlier looks", { exact: true }).click();
-  await page.locator('[data-theme-option="classic"]').click();
-  await page.getByRole("button", { name: /^Use / }).filter({ visible: true }).first().click();
+  const menu = page.locator("[data-themes-menu]");
+  await menu.getByText("Earlier looks", { exact: true }).click();
+  await menu.locator('[data-look-option="classic"]').getByRole("radio").check();
+  await menu.getByRole("button", { name: "Use Classic", exact: true }).click();
   await expect.poll(async () => (await stateNow(page)).arrangement).toEqual({ ...was, refresh: { on: expect.any(String), said: "later" } });
   await waitSaved(page);
   expect(await sentToVisitor(request, `/p/${f.username}`)).toBe(before);
@@ -179,7 +180,7 @@ test("the older step builder saves a word without the look another window has ch
   await use(page);
   await expect(said(page, LIVE)).toBeVisible();
   await steps.bringToFront();
-  await steps.getByLabel("One line about you", { exact: false }).fill("Typed in the steps");
+  await steps.locator("#you-headline").fill("Typed in the steps");
   await expect.poll(() => sentToVisitor(request, `/p/${f.username}`)).toContain("Typed in the steps");
   expect(await sentToVisitor(request, `/p/${f.username}`)).toContain('data-theme="plate"');
   await settle(steps);
