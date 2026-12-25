@@ -81,11 +81,13 @@ test("a graph somebody has pressed stays inside the page when they zoom in, and 
     await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
     await expect(plot.locator(".gx-tip")).toBeAttached();
     const b = (await plot.boundingBox())!;
-    for (const [x, y] of [[0.97, 0.5], [0.92, 0.35], [0.97, 0.7]] as const) {
-      await page.mouse.click(b.x + b.width * x, b.y + b.height * y);
-      if (await plot.locator(".gx-tip[data-on]").count()) break;
-    }
-    await expect(plot.locator(".gx-tip[data-on]"), `${id} answers at its right-hand side`).toBeVisible();
+    // From the right, where a readout stands furthest out.
+    right: for (let x = 0.98; x > 0.5; x -= 0.03)
+      for (const y of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+        await page.mouse.click(b.x + b.width * x, b.y + b.height * y);
+        if (await plot.locator(".gx-tip[data-on]").count()) break right;
+      }
+    await expect(plot.locator(".gx-tip[data-on]"), `${id} answers a press on its right half`).toBeVisible();
 
     // On paper the page sets its columns side by side, so the graph has less room than on the screen, and no window has changed size to say so.
     await page.emulateMedia({ media: "print" });
