@@ -11,7 +11,7 @@ No signature has changed. Four things behave differently:
 
 ## The short of it
 
-A form is one file, `forms/<id>.ts`, that exports a `Form` (every field has a comment in `forms/types.ts`). The list in `forms/index.ts` has yours already, as a stub: replace the stub and touch no other shared file. `forms/ranges.ts` is a whole one in about 100 lines. Read it first.
+A form is one file, `forms/<id>.ts`, that exports a `Form` (every field has a comment in `forms/types.ts`). It has an empty module already, a line in `forms/all.ts` (a server, and the tests) and one in `forms/one.ts` (a page fetches the one form it draws): replace the stub and touch no other shared file. `forms/ranges.ts` is a whole one in about 100 lines. Read it first.
 
 The road a graph takes: `offers(table)` says what the table could be drawn as, and the model answers with the offer it wants and its words → `fromFile(offer, told, material)` takes the rows and calls `finish` → `finish` ties the title's numbers to your `facts`, asks your `means`, and swaps in your `own` title if theirs can't stand → `draw`, `tile`, `count`, `speak`, `table` and `press` are called on the finished graph. After a person edits a cell, `facts` runs again, the words change with it, and `means` is asked again.
 
@@ -22,7 +22,7 @@ The road a graph takes: `offers(table)` says what the table could be drawn as, a
 - **`facts` first gives what a title would say first.** Keys stay the same after an edit (`est:Final year`, never `row 3`). `says` holds the words a title would use near that number, with the names of its row and group: `bind` chooses by them when two numbers agree. "Week 26" in a title is left alone when some `says` has "week 26" in it.
 - **`offers` is strict.** `[]` unless the table surely fits. `says` is 14 words at most and tells what the picture shows. Look at headings before rows: it runs on every table there is.
 - **`means` faults only what code is sure of**, by the M rules below. `ask` is the question that would put it right. **`own` must always pass `means`** and hold only numbers from `facts`, in 12 words, with no colon.
-- **`count`** says what one mark is and what its place or length means. The short one has about ten words. A page has 40 words in view, title and names included, and five go to "How the data was read". When it runs over, `draw` is called again with `g.brief` set: shorten names then (`short(name)`).
+- **`count`** says what one mark is and what its place or length means. The short one has about ten words. A page has 40 words in view, title included, and five go to "How the data was read". The names of a list of 16 rows or fewer aren't counted (class `gx-nm`): all of them stay. When it runs over, `draw` is called again with `g.brief` set: shorten names then (`short(name)`).
 - Draw in layers, back to front: `ground` (axes, grid), `marks`, `groups` (names), `guides`, `finding`. A story shows them one at a time, so the finding's row goes in `finding`.
 - Shades: `soft` for what is measured, `strong` for the one or two the title names (`dark(g)` gives their rows), `quiet` for what is outside the comparison, `ink` for lines that aren't data. No colour, width or font is written out: classes do it, and the eight looks change them. No filled blocks.
 - `s.phone` (under 480 px) is composed for itself: names over rows, fewer ticks. A tile has `s.w` by `s.tall`, no words, thicker marks.
