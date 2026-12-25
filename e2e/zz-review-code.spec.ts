@@ -29,7 +29,7 @@ for (const which of STORES) {
     const phone = await p.open();
     const used = use(phone.builder.initial, "plate", phone);
     expect(await p.save({ ...used, profile: { ...used.profile, headline: "Written on the phone" } })).toMatchObject({ ok: true });
-    const seen = async () => ({ look: (await portfolioLook(p.username!)) as unknown, headline: (await loadPortfolio(p.username!))?.profile.headline });
+    const seen = async () => ({ look: (await portfolioLook(p.username!)) as unknown, headline: ((await loadPortfolio(p.username!)) as unknown as { profile: { headline: string } }).profile.headline });
     const after = await seen();
     const row = p.stored();
     console.log(which, "live after the phone:", JSON.stringify(row.look), JSON.stringify(row.words), JSON.stringify(row.layout?.refresh), Object.keys(row.layout ?? {}));
