@@ -46,9 +46,17 @@ if (g7) { const row = who.length + asks.findIndex((a) => a[0] === "N05" && done.
 const g7b = drawn("net", port, { title: `One clerk holds 11 of the ${cross7} links between the ports`, strong: [], rowIs: "clerk", rowsAre: "clerks" }); is("ports: the number alone finds the clerk", !!g7b && seen(g7b).includes("N05"), g7b ? seen(g7b) : "");
 const g8 = drawn("net", port, { title: "N02 has the most links of anyone", strong: ["N02"], rowIs: "clerk", rowsAre: "clerks" }); is("a wrong claim to have the most is not kept", !!g8 && !/most/.test(T(g8)), T(g8));
 
+/* 8. money from where to where */
+const purse: Rows = [["Source", "Spent on", "Amount (£)"], ["Student loan", "Rent", 2400], ["Student loan", "Food", 380], ["Part-time job", "Food", 720], ["Part-time job", "Travel", 310], ["Part-time job", "Going out", 460], ["Parents", "Rent", 600], ["Parents", "Books", 90]];
+const g9 = drawn("net", await material("budget.csv", purse, "# My term's money\n\nWhere it came from and where it went."), { title: "Rent took £3,000 of the £4,960 I had", strong: ["Rent"], rowIs: "payment", rowsAre: "payments" }); keep("budget", g9, { edit: { part: "n", row: 8, to: 2000 } }); is("budget: a line is a round amount", !!g9 && /every £\d+/.test(f.count(read(g9), false)), g9 ? f.count(read(g9), false) : "");
+
+/* 9. people between places: counts, a line for each, the finding on the left */
+const moves: Rows = [["notes: from the housing office"], [], ["Moved from", "Moved to", "Households"], ["Eastfield", "Hillside", 34], ["Eastfield", "Quayside", 21], ["Eastfield", "Out of town", 18], ["Old Mill", "Hillside", 6], ["Old Mill", "Quayside", 9], ["Station Road", "Hillside", 4], ["Station Road", "Out of town", 7], ["Station Road", "Quayside", 3]];
+const g10 = drawn("net", await material("moves.csv", moves, "# Where they went\n\nHouseholds that moved after the flood."), { title: "73 of the 102 households that moved were from Eastfield", strong: ["Eastfield"], rowIs: "move", rowsAre: "moves" }); keep("moves", g10, { spare: ["edit"] });
+
 /* what is nothing of the kind */
 const none: Record<string, Rows> = {
   trees: [["step", "joins", "with", "height"], ...Array.from({ length: 11 }, (_, i) => [i + 1, i ? `cluster ${i}` : "Ash", ["Elm", "Oak", "Yew", "Fir", "Bay", "Box", "Gum", "Fig", "Nut", "Pine", "Teak"][i]!, i + 2])], crossed: [["site", "month", "count"], ...["A", "B", "C", "D"].flatMap((s) => ["May", "June", "July", "August"].map((m, i) => [s, m, i * 3 + 1]))],
   far: [["town", "Ayr", "Bath", "Cork", "Derby", "Ely", "Fife", "Goole"], ...["Ayr", "Bath", "Cork", "Derby", "Ely", "Fife", "Goole"].map((n, a) => [n, ...Array.from({ length: 7 }, (_, b) => Math.abs(a - b) * 31)])], survey: [["pupil", "house", "club", "score"], ...Array.from({ length: 30 }, (_, i) => [`P${i}`, ["Red", "Blue", "Green", "Gold"][i % 4]!, ["Chess", "Art", "Film", "Judo", "Choir"][i % 5]!, 40 + i])], switched: [["voted 2019", "voted 2024"], ...Array.from({ length: 40 }, (_, i) => [["Red", "Blue", "Gold"][i % 3]!, ["Red", "Blue", "Gold"][(i * 7) % 3]!])],
-}; for (const [n, rows] of Object.entries(none)) { const m = await material(`${n}.csv`, rows, "# A\n\nMy network of words."); is(`${n}: no net is offered`, m.tables.every((t) => !f.offers(t, m).length), m.tables.flatMap((t) => f.offers(t, m).map((o) => o.says)).join()); } void read;
+}; for (const [n, rows] of Object.entries(none)) { const m = await material(`${n}.csv`, rows, "# A\n\nMy network of words."); is(`${n}: no net is offered`, m.tables.every((t) => !f.offers(t, m).length), m.tables.flatMap((t) => f.offers(t, m).map((o) => o.says)).join()); } 
 end();

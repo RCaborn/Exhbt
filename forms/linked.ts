@@ -13,12 +13,14 @@ export type Linked = {
   side?: { name: string; levels: string[]; of: (number | null)[] };
   /** The two ends are of two kinds, which are never linked to their own: bees and flowers. */
   two: boolean;
+  /** Two kinds with an amount that goes from one to the other: money, water, people moving house. */
+  flow?: boolean;
   /** Another column or two about each name, for the press. */
   more: { name: string; of: string[] }[];
   /** Rows that couldn't be used, each with its reason. */
   notes: string[];
 };
-const FROM = /^(?:from|source|start|origin|tail|asks?|asker|asked by|sender|sent by|giver|gives?|citing|cites?|follower|follows|exporter|exports?|seller|sells|predator|eats|eater|parent|caller|calls|nominat(?:or|es)|chooser|chooses|a|person ?(?:1|a)|node ?(?:1|a)|species ?(?:1|a)|name ?(?:1|a))\b/i, TO = /^(?:to|target|end|destination|head|is asked|asked|answers?|answerer|advis[eo]r|receiver|receives?|sent to|gets|cited|is cited|followed|is followed|importer|imports?|buyer|buys|prey|is eaten|eaten by|child|called|nominated|chosen|b|linked to|connected to|person ?(?:2|b)|node ?(?:2|b)|species ?(?:2|b)|name ?(?:2|b))\b/i;
+const FROM = /^(?:(?:mov|sent|paid|came|go(?:es|ne)|coming|flow|transfer)\w* from|from|source|income|where from|start|origin|tail|asks?|asker|asked by|sender|sent by|giver|gives?|citing|cites?|follower|follows|exporter|exports?|seller|sells|predator|eats|eater|parent|caller|calls|nominat(?:or|es)|chooser|chooses|a|person ?(?:1|a)|node ?(?:1|a)|species ?(?:1|a)|name ?(?:1|a))\b/i, TO = /^(?:(?:mov|sent|paid|went|go(?:es|ing|ne)|flow|transfer)\w* to|to|target|use|used for|spent on|goes to|where to|end|destination|head|is asked|asked|answers?|answerer|advis[eo]r|receiver|receives?|sent to|gets|cited|is cited|followed|is followed|importer|imports?|buyer|buys|prey|is eaten|eaten by|child|called|nominated|chosen|b|linked to|connected to|person ?(?:2|b)|node ?(?:2|b)|species ?(?:2|b)|name ?(?:2|b))\b/i;
 const WEIGHT = /\b(?:times|weight|count|counts|visits?|number|amount|strength|freq|frequency|value|volume|tonnes?|trips|messages|emails|calls|n)\b/i, GROUP = /\b(?:office|site|team|group|dep(?:t|artment)|school|year|class|form|region|country|house|community|cluster|side|party|faculty|course|line|role|type|kind|guild|order|family|area)\b/i;
 /** Words that say a write-up is about links at all: two columns of names are not always a net. */
 const NET = /\b(?:networks?|link(?:s|ed)?|webs?|ties|nodes?|edges|centrality|connect(?:s|ed|ions?)|who (?:asks?|eats|visits|knows)|pollinat\w+|food web|co-?author\w*|citations?|interactions?)\b/i;
@@ -32,9 +34,9 @@ export function linksOf(t: Table, m: Material): Linked | null {
 }
 /** A row for each link. */
 function pairs(t: Table, m: Material): Linked | null {
-  const R = kept(t), C = named(t).slice(0, 8); if (C.length < 2 || R.length < 8) return null; const V = C.map((c) => words(c, R)); let best: { a: number; b: number; q: number; two: boolean } | null = null;
+  const R = kept(t), C = named(t).slice(0, 8); if (C.length < 2 || R.length < 4) return null; const V = C.map((c) => words(c, R)); let best: { a: number; b: number; q: number; two: boolean; flow?: boolean } | null = null;
   for (let a = 0; a < C.length; a++) for (let b = 0; b < C.length; b++) {
-    if (a === b) continue; const A = V[a]!, B = V[b]!, set = new Set(A), both = B.filter((x) => set.has(x)).length, all = A.length + B.length - both, heads = (FROM.test(sayCol(t, C[a]!.name)) ? 1 : 0) + (TO.test(sayCol(t, C[b]!.name)) ? 1 : 0); if (A.length < 3 || B.length < 3 || all < 6 || all > 1500 || joined([...A, ...B])) continue;
+    if (a === b) continue; const A = V[a]!, B = V[b]!, set = new Set(A), both = B.filter((x) => set.has(x)).length, all = A.length + B.length - both, heads = (FROM.test(sayCol(t, C[a]!.name)) ? 1 : 0) + (TO.test(sayCol(t, C[b]!.name)) ? 1 : 0); if (!both && heads === 2 && A.length > 1 && B.length > 1 && all >= 5 && all <= 40 && R.length <= 80 && !joined([...A, ...B]) && new Set(R.map((i) => `${clean(C[a]!.raw[i])}\u0000${clean(C[b]!.raw[i])}`)).size === R.length && t.cols.some((c) => !c.made && !!c.num && (c.type === "number" || WEIGHT.test(sayCol(t, c.name))) && R.every((i) => !(c.num![i]! < 0)))) { if (!best || best.q < 3) best = { a, b, q: 3, two: true, flow: true }; continue; } if (R.length < 8 || A.length < 3 || B.length < 3 || all < 6 || all > 1500 || joined([...A, ...B])) continue;
     const seen = new Set(R.map((i) => `${clean(C[a]!.raw[i])}\u0000${clean(C[b]!.raw[i])}`)); if (seen.size < 8) continue;
     if (both >= Math.max(3, Math.min(A.length, B.length) * 0.25)) { if (all < 8 || seen.size > all * (all - 1) * 0.8) continue; const q = 4 + heads * 2 + both / all - (b < a ? 0.5 : 0); if (!best || q > best.q) best = { a, b, q, two: false }; continue; }
     // Two kinds of thing: each is met more than once, not all of them meet, and the write-up says it is about who meets whom.
@@ -45,7 +47,7 @@ function pairs(t: Table, m: Material): Linked | null {
   const ha = head(t, ca), hb = head(t, cb), same = ha.replace(/[\s_]*(?:[12ab]|one|two|first|second)$/i, "").toLowerCase() === hb.replace(/[\s_]*(?:[12ab]|one|two|first|second)$/i, "").toLowerCase(), dir = !best.two && !same; let gaps = 0, self = 0; const L = new Map<string, { a: number; b: number; n: number }>();
   const twice = R.length - new Set(R.map((i) => `${clean(ca.raw[i])}\u0000${clean(cb.raw[i])}`)).size; for (const i of R) { const x = clean(ca.raw[i]), y = clean(cb.raw[i]); if (!x || !y) { gaps++; continue; } if (!best.two && x.toLowerCase() === y.toLowerCase()) { self++; continue; } let a = id("a", x), b = id("b", y); if (!dir && !best.two && a > b) [a, b] = [b, a]; const v = W && Number.isFinite(W.num![i]!) ? W.num![i]! : 1; if (v === 0) continue; const k = `${a} ${b}`, had = L.get(k); if (had) had.n += v; else L.set(k, { a, b, n: v }); }
   const notes = [...(gaps ? [`${gaps} ${gaps === 1 ? "row was" : "rows were"} left out, with only one name in ${gaps === 1 ? "it" : "them"}.`] : []), ...(self ? [`${self} ${self === 1 ? "row links" : "rows link"} a name to itself and ${self === 1 ? "isn't" : "aren't"} drawn.`] : [])];
-  const out: Linked = { names, links: [...L.values()], dir, from: ha, to: hb, two: best.two, more: [], notes, ...(W ? { weight: head(t, W), ...(W.unit ? { unit: W.unit } : {}) } : twice > R.length * 0.05 ? { weight: "Times" } : {}) };
+  const out: Linked = { names, links: [...L.values()], dir, from: ha, to: hb, two: best.two, ...(best.flow ? { flow: true } : {}), more: [], notes, ...(W ? { weight: head(t, W), ...(W.unit ? { unit: W.unit } : {}) } : twice > R.length * 0.05 ? { weight: "Times" } : {}) };
   if (best.two) { const nA = names.map((_, k) => out.links.some((l) => l.a === k)); out.side = { name: "Kind", levels: [ha, hb], of: nA.map((x) => (x ? 0 : 1)) }; return out; }
   const G = named(t).filter((c) => c !== ca && c !== cb), given = sides(t, G, ca, cb, names, R); return people(given ? { ...out, side: given } : out, t, m);
 }

@@ -6,7 +6,7 @@ import type { Material, Table } from "./types";
 export type Tree = {
   nodes: { name: string; up: number | null; /** How far apart the two sides are where they join. */ h: number | null }[]; tips: number;
   /** "merged": alike things joined step by step, each fork with its height. "kin": what belongs to what, where a fork has a name and no height. */
-  kind: "merged" | "kin"; measure: string; unit?: string; dp: number; notes: string[];
+  kind: "merged" | "kin"; /** The branches are ranks, as a family and its species are. */ ranks?: boolean; measure: string; unit?: string; dp: number; notes: string[];
 };
 const REF = /^(?:cluster|step|node|join|group|merge|clade|c|#)\s?[-#_]?\s?(\d+)$/i, clean = (s: string | undefined): string => squash(s ?? ""), said = (t: Table, c: Col): string => cap(low(sayCol(t, c.name).replace(/_/g, " "))), plain = (t: Table): Col[] => t.cols.filter((c) => !c.made);
 
@@ -20,6 +20,8 @@ function whole(q: Tree): Tree | null {
 /** One row for each join: two names or earlier joins, and how far apart they were. */
 function merges(t: Table, m: Material): Tree | null {
   const R = kept(t), P = plain(t), H = numbers(t).find((c) => /\b(?:height|distance|dist|diff\w*|dissimilarity|level|similarity|at)\b/i.test(sayCol(t, c.name))) ?? null; if (R.length < 4 || !H) return null; const S = headed(P, /^(?:step|stage|merge ?(?:no|number|step)?|join|#|no)\.?$/i, [H]), stepAt = (k: number) => (S?.num ? R.findIndex((i) => S.num![i] === k) : k - 1);
+  // The steps in the order they were taken, however the file lists them.
+  if (S?.num) R.sort((a, b) => S.num![a]! - S.num![b]!);
   const h = R.map((i) => H.num![i]!), out = (get: (r: number, side: 0 | 1) => { tip?: string; join?: number } | null): Tree | null => {
     const tips: string[] = [], at = new Map<string, number>(), ends: [number | string, number | string][] = []; for (let r = 0; r < R.length; r++) { const e = ([0, 1] as const).map((s) => { const q = get(r, s); if (!q) return null; if (q.join !== undefined) return q.join >= 0 && q.join < r ? q.join : null; const n = q.tip!; if (at.has(n.toLowerCase())) return null; at.set(n.toLowerCase(), tips.length); tips.push(n); return n; }); if (e[0] === null || e[1] === null) return null; ends.push([e[0]!, e[1]!]); }
     if (tips.length !== R.length + 1) return null; const nodes: Tree["nodes"] = [...tips.map((name) => ({ name, up: null as number | null, h: null })), ...R.map((_, r) => ({ name: `join ${r + 1}`, up: null as number | null, h: Number.isFinite(h[r]!) ? h[r]! : null }))]; ends.forEach((e, r) => { for (const x of e) nodes[typeof x === "number" ? tips.length + x : at.get(x.toLowerCase())!]!.up = tips.length + r; });
@@ -43,7 +45,7 @@ function nested(t: Table): Tree | null {
   const R = kept(t), RANK = /\b(?:kingdom|phylum|class|order|sub-?order|super-?family|family|sub-?family|tribe|genus|species|branch|division|section|language|dialect|taxon|domain|clade)\b/i, C = plain(t).filter((c) => (c.type === "label" || c.type === "group" || c.type === "other") && RANK.test(sayCol(t, c.name))); if (C.length < 3 || R.length < 6) return null; const kinds = (c: Col) => new Set(R.map((i) => clean(c.raw[i]))).size, S = [...C].sort((a, b) => kinds(a) - kinds(b)); if (kinds(S.at(-1)!) !== R.length || kinds(S[0]!) < 1) return null;
   for (let k = 1; k < S.length; k++) { const over = new Map<string, string>(); for (const i of R) { const a = clean(S[k]!.raw[i]), b = clean(S[k - 1]!.raw[i]); if (!a || !b || (over.get(a) ?? b) !== b) return null; over.set(a, b); } }
   const all: string[] = [], link: (number | null)[] = [], at = new Map<string, number>(), node = (k: number, i: number): number => { const n = clean(S[k]!.raw[i]), key = `${k} ${n}`, had = at.get(key); if (had !== undefined) return had; const up = k ? node(k - 1, i) : null; at.set(key, all.length); all.push(all.includes(n) ? `${n} (${said(t, S[k]!).toLowerCase()})` : n); link.push(up); return all.length - 1; }; for (const i of R) node(S.length - 1, i);
-  if (link.filter((u) => u === null).length > 1) { const root = all.length; all.push(`All ${R.length}`); link.forEach((u, k) => { if (u === null) link[k] = root; }); link.push(null); } return sorted(all, link, said(t, S.at(-1)!));
+  if (link.filter((u) => u === null).length > 1) { const root = all.length; all.push(`All ${R.length}`); link.forEach((u, k) => { if (u === null) link[k] = root; }); link.push(null); } const q = sorted(all, link, said(t, S.at(-1)!)); return q && { ...q, ranks: true };
 }
 /** The ends first, as the rest of the engine wants them. */
 function sorted(names: string[], up: (number | null)[], measure: string): Tree | null {
