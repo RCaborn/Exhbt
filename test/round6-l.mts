@@ -100,7 +100,7 @@ type Word = { t: string; x: number; y: number; z: number; bold: boolean; large: 
 type Pic = {
   title: string;
   words: Word[];
-  lines: { shade: string; dashed: boolean; pts: [number, number][] }[];
+  lines: { shade: string; dashed: boolean; pts: [number, number][]; /** How far each unbroken piece runs. */ runs: number[][] }[];
   dots: { shade: string; w: number; at: [number, number][] }[];
   said: string[];
   w: number;
@@ -143,6 +143,7 @@ function seen(g: Checked, w: number): Pic {
     shade: m[2]!,
     dashed: /gx-gap/.test(m[1]!),
     pts: [...m[3]!.matchAll(/([-\d.]+) ([-\d.]+)/g)].map((q): [number, number] => [Number(q[1]), Number(q[2])]),
+    runs: m[3]!.split(/(?=M)/).map((d) => [...d.matchAll(/([-\d.]+) [-\d.]+/g)].map((q) => Number(q[1]))),
   }));
   const dots = [...svg.matchAll(/<use href="#([^"]+)" class="gx-m gx-dot gx-(strong|soft|quiet)[^"]*" style="--w:([\d.]+)px"/g)].map((m) => ({
       shade: m[2]!,
@@ -1000,7 +1001,7 @@ for (const [what, steps, axis, n] of [
   ["working weeks", ["3–7 June", "10–14 June", "17–21 June"], "Week", 0],
 ] as [string, string[], string, number][])
   is(`6 must not: ${what}: ${n} missing, as before`, holes(steps, axis).list.length === n, JSON.stringify(holes(steps, axis)));
-// In the picture: the sentence and the dashes come and go together.
+// In the picture a time nobody recorded is a break in the line: no dashes, no sentence (ASKED.md, rule 2).
 for (const [what, o, gap] of [
   [
     "one survey in five years",
@@ -1055,11 +1056,18 @@ for (const [what, o, gap] of [
   for (const p of all(await made(o))) {
     const t = p.said.join(" ");
     is(
-      `6 ${gap ? "must" : "must"}: ${what}: ${gap ? "the gap is dashed and said" : "no gap is drawn or said"}, at ${p.w}`,
-      /No figures between|is dashed/.test(t) === gap && p.lines.some((l) => l.dashed) === gap,
+      `6 must: ${what}: ${gap ? "the line breaks, with no dashes and no words" : "the line runs on"}, at ${p.w}`,
+      !/No figures between|is dashed/.test(t) && !p.lines.some((l) => l.dashed) && broken(p) === gap,
       `${t} ${of(p)}`,
     );
   }
+
+/** Whether some two neighbouring steps have no line between them. */
+function broken(p: Pic): boolean {
+  const x = [...new Set(p.dots.flatMap((d) => d.at.map((q) => q[0])))].sort((a, b) => a - b),
+    runs = p.lines.flatMap((l) => l.runs);
+  return x.slice(1).some((b, i) => !runs.some((r) => Math.min(...r) < b - 1 && Math.max(...r) > x[i]! + 1));
+}
 
 /* ---------------- 7. the step the title names ---------------- */
 const lone = (title: string, measure: string, across: string, steps: string, values: string, over: Partial<Case> = {}): Case => ({

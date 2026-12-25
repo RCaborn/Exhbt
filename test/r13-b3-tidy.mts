@@ -38,7 +38,7 @@ const PIES = ["Apple", "Beef", "Cheese", "Damson", "Eel"],
   is("a bare number of a week is said with its heading", !!g && /Week 1/.test(seen(g)), g ? seen(g).slice(0, 200) : "");
 }
 {
-  // One that was away for two rounds has a break, and it is said.
+  // One that was away for two rounds has a break and no words (ASKED.md, rule 2).
   const rows: Rows = [
     ["round", "boat", "rank"],
     ...range(6).flatMap((j) => PIES.map((p, k) => [j + 1, p, PLACE[k]![j]!]).filter((r) => !(r[1] === "Eel" && (j === 2 || j === 3)))),
@@ -51,7 +51,7 @@ const PIES = ["Apple", "Beef", "Cheese", "Damson", "Eel"],
     "Damson went up to first by round 6",
     {},
   );
-  is("the break is said", !!g && /Eel has no place in Round 3 and Round 4/.test(view(g, 720)));
+  is("the break is no words", !!g && !/no place/i.test(view(g, 720)), g && view(g, 720));
 }
 {
   // Uneven years, a row for each part.

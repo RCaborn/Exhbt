@@ -1048,7 +1048,7 @@ export const fitted: Kind = {
         } for every 10 \u00b0C.`;
     }
     // The line is worked out here, from these very dots, so that is all that is said of it.
-    const all = `${far ? head.replace(/, one dot each$/, "") : head}${far ? " and" : ", and"} the fitted ${many ? "lines" : "line"}.`;
+    const all = `${far ? head.replace(/, one dot each$/, "") : head}${far ? " and" : ", and"} ${many ? "fitted lines" : "a fitted line"}.`;
     const ten = !brief && fam === "arr" && L[0] ? tenMore(g, L[0]) : null;
     if (ten)
       return `${all} Each 10 \u00b0C warmer gives ${number(ten, 1)} times the ${

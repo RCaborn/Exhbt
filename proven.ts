@@ -16,7 +16,7 @@ import type { Drawn } from "./plan";
  */
 
 /** What any row may be called without proof, and what is drawn may be. */
-const PLAIN = /^(?:reading|measurement|observation|record|result|value|row|entry|point|number|figure|average|mean|median|line|series)$/;
+const PLAIN = /^(?:reading|measurement|observation|record|result|value|event|row|entry|point|number|figure|average|mean|median|line|series)$/;
 /** A step of time is told apart by a column of dates as well as by one of its own. */
 const TIME = /^(?:hour|day|night|date|week|month|quarter|year)$/;
 
