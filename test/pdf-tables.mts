@@ -27,7 +27,7 @@ for (const f of readdirSync(PDFS)
     tables = got.tables.filter((t) => t.from.kind === "doc-table");
   is(
     `${f}: ${want.length} tables and no more`,
-    got.tables.filter((t) => t.from.kind !== "graph").length === want.length,
+    got.tables.filter((t) => t.from.kind !== "pdf-figure").length === want.length,
     tables.map(show).join("\n--\n"),
   );
   for (const [i, w] of want.entries()) {

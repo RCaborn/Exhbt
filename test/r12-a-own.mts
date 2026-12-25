@@ -1,6 +1,5 @@
 /** Code's own title says what the marks show, in the numbers that are printed, and never only names the columns. */
 import { mostOf } from "../most-of";
-import type { Copied } from "../plan";
 import { go } from "./r12-a-kit";
 import { statement } from "../own-words";
 import { tiedTitle } from "../typed-title";

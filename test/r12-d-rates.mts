@@ -168,7 +168,7 @@ if ("g" in q) {
   const F = formOf("boxes")!.facts,
     at = (g: typeof q.g) => F(read(g)).find((x) => /\bElm\b/.test(x.says))!.value,
     g2 = structuredClone(q.g);
-  const c = g2.data.cols.find((x) => x.name === "top")!;
+  const c = g2.data!.cols.find((x) => x.name === "top")!;
   c.v![0] = c.v![0]! + 200;
   is("one count changed moves the group's line", at(g2) > at(q.g) + 5, `${at(q.g)} to ${at(g2)}`);
 } else is("an edit can be tried", false, q.miss);

@@ -8,7 +8,7 @@ import type { csv } from "./book";
 import { keeps } from "./forms-kit";
 import { is } from "./ok";
 
-export type Files = ReturnType<typeof csv>[];
+export type Files = { name: string; bytes: Uint8Array }[];
 export type Need = {
   files: Files | Promise<Files>;
   title: string;
