@@ -184,7 +184,7 @@ test("the page arrives whole, asks for nothing more until a hand comes, and noth
     await open(page, width, height);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForLoadState("networkidle");
-    const scripts = () => page.evaluate(() => performance.getEntriesByType("resource").filter((e) => /\.js/.test(e.name)).length);
+    const scripts = () => page.evaluate(() => performance.getEntriesByType("resource").flatMap((e) => (/\.js/.test(e.name) ? [e.name.split("/").at(-1)!] : [])));
     const before = [await scripts(), await card(page).innerHTML()];
     await page.waitForTimeout(3_000);
     expect([await scripts(), await card(page).innerHTML()]).toEqual(before);
@@ -451,6 +451,11 @@ test("on a phone the two buttons stand clear of the floating one, and a phone on
     expect(box.y - bar + box.height).toBeLessThanOrEqual((await clear(page))[1]);
   }
   await expect(page.getByText("From Alex’s page", { exact: true })).toBeVisible();
+  // Beside each other on the narrow phones too, or the second takes a row more.
+  for (const width of [390, 375, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect((await luck(page).boundingBox())!.y, `${width}`).toBe((await how(page).boundingBox())!.y);
+  }
   await open(page, 844, 390);
   await expect(page.getByRole("link", { name: "Build your exhbt" }).filter({ visible: true }).first()).toBeInViewport({ ratio: 1 });
   await expect(page.locator(".front-planets-float")).toBeHidden();
@@ -470,12 +475,29 @@ test("under it come three other subjects, then the strip with rows and page both
   const edge = () => strip.locator("[data-pane]").evaluate((e) => [e.getBoundingClientRect().top - e.closest("[data-feed]")!.getBoundingClientRect().top, e.closest("[data-feed]")!.getBoundingClientRect().height] as const);
   const [top, high] = await edge();
   expect(high - top).toBeGreaterThan(150);
-  await page.mouse.wheel(0, 200);
+  await page.evaluate(() => scrollBy({ top: 200, behavior: "instant" }));
   await page.waitForTimeout(400);
   expect((await edge())[0]).toBe(top);
   await glass.focus();
   await page.keyboard.press("ArrowUp");
   await expect.poll(async () => (await edge())[0]).toBeLessThan(top);
+});
+
+test("Home and What is an exhbt? don't lay each other out when one is reached from the other", async ({ page }) => {
+  // The browser keeps the first page's stylesheet, and both once had a part of the same name: Home came out 200px tall and cut off.
+  await get(page.request, "/dev/home?switch=on");
+  await open(page, 1440, 900);
+  const first = () => page.locator(".front-first").evaluate((e) => [e.getBoundingClientRect().height, getComputedStyle(e).display, getComputedStyle(e).overflow]);
+  const alone = await first();
+  await page.goto("/what-is-an-exhbt");
+  const cloud = () => page.locator(".front-planets").first().evaluate((e) => [e.getBoundingClientRect().height, getComputedStyle(e).display]);
+  const there = (await page.locator(".front-planets").count()) ? await cloud() : undefined;
+  await page.locator(".front-bar").getByRole("link", { name: "exhbt home" }).click();
+  await expect(dot(page)).toBeVisible();
+  expect(await first()).toEqual(alone);
+  await page.locator(".front-bar").getByRole("link", { name: "What is an exhbt?" }).click();
+  await expect(page).toHaveURL(/what-is-an-exhbt/);
+  if (there) await expect.poll(cloud).toEqual(there);
 });
 
 test("a second press stops it, wherever it has got to, and the picture is whole again", async ({ page }) => {

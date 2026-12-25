@@ -6,8 +6,8 @@
     padding-top: 0;
   }
   .front-first .front-h1[data-size="home"] {
-    padding-block: 0.75rem 0;
-    font-size: min(11.2vw, 3.25rem);
+    padding-block: 0.5rem 0;
+    font-size: min(10.4vw, 3.25rem);
     line-height: 1;
   }
   .front-planets-lead,
@@ -32,7 +32,7 @@
   .front-planets-card {
     position: relative;
     margin-top: 2.125rem;
-    padding: 0.875rem var(--card) 1rem;
+    padding: 0.75rem var(--card) 1rem;
     border-radius: 22px;
     background: var(--color-surface);
     box-shadow: 0 0 0 1px rgb(14 15 18 / 0.08), 0 30px 60px -34px rgb(14 15 18 / 0.34);
@@ -63,8 +63,8 @@
   }
   .front-planets-card .front-found {
     margin: 0;
-    padding-top: 8px;
-    font-size: min(1.6875rem, 7.4vw);
+    padding-top: 6px;
+    font-size: min(1.6875rem, 6.7vw);
     line-height: 1.06;
   }
 
@@ -76,8 +76,8 @@
     --sky-star: color-mix(in srgb, var(--color-field) 90%, var(--color-ink));
     --sky-wait: color-mix(in srgb, var(--color-field) 72%, var(--color-surface));
     position: relative;
-    height: clamp(11.5rem, 23svh, 17rem);
-    margin: 1.625rem 0 3.25rem 1.125rem;
+    height: clamp(11.25rem, 21.5svh, 17rem);
+    margin: 1.5rem 0 3rem 1.125rem;
     font-size: 0.75rem;
     line-height: 1rem;
     color: var(--color-slate);
@@ -290,7 +290,7 @@
   .front-planets-line {
     display: grid;
     font-size: 0.9375rem;
-    line-height: 1.375rem;
+    line-height: 1.3125rem;
     color: var(--color-graphite);
   }
   .front-planets-line b {
@@ -309,11 +309,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    padding-top: 12px;
+    padding-top: 8px;
   }
   .front-planets-do .astryx-button {
-    padding-inline: 0.8125rem;
-    font-size: min(0.90625rem, 4vw);
+    padding-inline: 0.625rem;
+    font-size: clamp(0.84375rem, 3.6vw, 0.90625rem);
   }
   .front-planets-do svg {
     width: 0.8125em;
