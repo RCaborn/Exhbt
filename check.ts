@@ -1594,8 +1594,8 @@ export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick, titles: rea
     (tableOf(m, v.table)!.made && v.form === "dated") ||
     onlyTable(m, v) ||
     visible(m, v).some((f) => f.meets.some((h) => h.q >= 0.3 && h.s.figs + (h.s.of ? 2 : 0) > 0 && found(m, h.s) && creditOf(f) > 0.25));
-  const v = m.views.slice(0, 6).find((q) => q.mark && gives(q)),
-    q: string[] = [];
+  let v = m.views.slice(0, 6).find((q) => q.mark && gives(q));
+  const q: string[] = [];
   if (!v) return bySimple(m, misses, pick);
   if (tableOf(m, v.table)!.confirm) q.push("Is this your graph? We read these points back from the picture in your PDF.");
   if (pick) {
@@ -1607,8 +1607,11 @@ export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick, titles: rea
     const other = !!pick.y.length && !!v.y.length && !pick.y.some((n) => findCol(t, n));
     return finish(m, other ? { ...pick, note: "" } : pick, v, mark, undefined, [], misses, cols, "code", q);
   }
+  const theirs = named(m, v, titles),
+    /* The number in the student's title is the one that is picked out. */ tied = theirs && /\{(F\d+)\}/.exec(theirs)?.[1];
+  if (tied) v = { ...v, mark: m.facts.find((f) => f.id === tied) ?? v.mark };
   const says =
-    named(m, v, titles) ??
+    theirs ??
     seenIn(own(m, v, v.mark)?.title) ??
     finding(m, v, v.mark, compose(m, v, { origin: "code", ids: m.ids }).recipe.centre)?.title;
   return withOwn(
