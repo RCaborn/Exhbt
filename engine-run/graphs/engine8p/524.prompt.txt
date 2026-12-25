@@ -1,0 +1,74 @@
+<write_up>
+How the beach at Westward Ho! changed over winter
+My aim was to find out whether the upper beach loses material over the winter and where it goes. We expected the usual pattern of erosion high up and deposition lower down.
+We surveyed one line running seawards from a fixed post, using a dumpy level and staff, on 16 October and again on 20 February at low water. Readings were roughly every 4 m, with two extra ones in February where a small scarp had formed. All heights are above a local datum taken from the post, not Ordnance Datum.
+Figure 3 shows both surveys. The biggest drop was 1.08 m, about 12 m out from the post, where the shingle ridge had been cut back. Further down, the beach had built up, by at most 0.59 m at around 48 m. The change from loss to gain is at roughly 29 m. Working out the area between the two lines (straight lines between points), I get 15.8 m2 lost and 12.7 m2 gained, which per metre width of beach is the same figure in m3. The net change is -3.1 m2, so most of the material moved down the beach but not all of it can be accounted for on this line.
+Seaward of about 65 m the two surveys are within a few centimetres of each other, which is about as good as our levelling was, so I do not count that as change.
+There are several limits. It is one line, and longshore drift could have taken or brought material that this would not show. Two visits cannot say when the change happened or whether one storm did most of it. One February reading at 68 m was not written down and I have just joined across it. The post may also have been knocked, although its height agreed to 1 cm.
+Next time I would survey three parallel lines and go back once a month, so that a single storm could be picked
+out from the general winter trend.0 10 20 30 40 50 60 70 80
+Distance (m)
+0
+1
+2
+3
+4
+5
+Height (m)
+16 October
+20 February
+Figure 1: Figure 3
+1
+</write_up>
+
+<small_tables>
+report.pdf, figure 1 on page 1
+Distance (m)	Height (m)	Date
+0	5.21	16 October
+4	5.1	16 October
+8	4.57	16 October
+12	4.31	16 October
+16	3.79	16 October
+20	3.39	16 October
+24	3.07	16 October
+28	2.67	16 October
+32	2.32	16 October
+36	2.1	16 October
+40	1.85	16 October
+44	1.6	16 October
+48	1.33	16 October
+52	1.04	16 October
+56	0.85	16 October
+60	0.67	16 October
+64	0.47	16 October
+68	0.29	16 October
+72	0.15	16 October
+76	-0.07	16 October
+80	-0.23	16 October
+0	5.2	20 February
+4	4.9	20 February
+8	3.89	20 February
+10	3.56	20 February
+11	3.32	20 February
+12	3.23	20 February
+16	2.97	20 February
+20	2.82	20 February
+24	2.62	20 February
+28	2.6	20 February
+32	2.44	20 February
+36	2.25	20 February
+40	2.22	20 February
+48	1.92	20 February
+52	1.56	20 February
+56	1.34	20 February
+60	0.96	20 February
+64	0.61	20 February
+72	0.1	20 February
+76	-0.1	20 February
+80	-0.26	20 February
+</small_tables>
+
+<pictures>
+O1 report.pdf, figure 1 on page 1: height along distance, 16 October and 20 February, and the change between
+O2 report.pdf, figure 1 on page 1: height along distance, a dot for each, a curve for each date
+</pictures>
