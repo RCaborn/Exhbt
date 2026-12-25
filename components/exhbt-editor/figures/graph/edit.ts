@@ -16,6 +16,7 @@ import { columnName, namedFacts } from "@/lib/graphs/forms/names";
 import type { MoreForm } from "@/lib/graphs/limits";
 import { saidCant } from "@/lib/graphs/cant";
 import { editedAgain, recounted } from "@/lib/graphs/recount";
+import { asWritten } from "@/lib/graphs/retell";
 import { stillChance } from "@/lib/graphs/still-chance";
 import { stats } from "@/lib/graphs/num";
 import { isForm, PLOT_LIMITS, type Fact, type PlotData, type Recipe, type Source, type Stated } from "@/lib/graphs/recipe";
@@ -562,8 +563,8 @@ const single = (t: string): string => {
   let deep = 0;
   return t.replace(/[\u201c\u201d]/g, (q) => (q === "\u201c" ? (deep++ ? "\u2018" : q) : (deep = Math.max(0, deep - 1)) ? "\u2019" : q));
 };
-/** The same words with another number in them, to as many places, and with no comma where the old one had none: 1988 is a year. */
-const retold = (t: string, v: number) => t.replace(/[-\u2212]?\d[\d,]*(?:\.\d+)?/, (old) => { const n = number(/[-\u2212]\d/.test(t) ? v : Math.abs(v), PLACES(t)); return /\d{4}/.test(old) ? n.replace(/,/g, "") : n; });
+/** The same words with another number in them, to as many places, and a year still a year. */
+const retold = (t: string, v: number) => t.replace(/[-\u2212]?\d[\d,]*(?:\.\d+)?/, (old) => asWritten(old, number(/[-\u2212]\d/.test(t) ? v : Math.abs(v), PLACES(t))));
 
 /** A length of time as the text beside it is written: "13:08", "07:13.8". */
 function clock(v: number, like: string): string {
