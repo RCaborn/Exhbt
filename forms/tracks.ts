@@ -1,7 +1,8 @@
+import { bodeIn, CUT, cutsOf, saidHz } from "./tracks-bode";
 import { cap, colOf, finish, has, kept, made, number, plural, say, set, take, titleOf, word, type Raw } from "./kit";
 import { bedFacts, bedsIn, drawBeds, finer, runsIn } from "./tracks-beds";
 import { called, coreCols, endsOf, english, falseOnes, grainOf, GRAINS, kiteCols, levelsOf, lineOf, lower as low, minutes, offersIn, pairName, togetherIn, wayOf, type Way } from "./tracks-read";
-import { aboutOf, against, alongOf, as, dated, dpOf, fullName, lagSaid, marksIn, pastOf, placesIn, rowOf, saidOf, stripFacts, stripsOf, sumOf, whereOf, type Strip } from "./tracks-say";
+import { aboutOf, against, alongOf, as, dated, daysOf, dpOf, fullName, lagSaid, marksIn, pastOf, placesIn, rowOf, saidOf, stripFacts, stripsOf, sumOf, whereOf, type Strip } from "./tracks-say";
 import { drawStrips } from "./tracks-strips";
 import { coreFacts, coreOf, drawCore, drawKites, kitesOf, shares, shownOf } from "./tracks-upright";
 import type { Col, Table } from "../table";
@@ -71,6 +72,19 @@ function rawOf(o: Offer, told: Told, m: Material): Raw | null {
     X = rows.map((r, i) => (x.type === "number" ? (x.v![i] ?? 0) / 10 ** (x.dp ?? 0) : (x.v![i] ?? r))),
     setd: NonNullable<Raw["set"]> = { as: kind, steps: kind === "kite" ? "stops" : stepsOf(X, L.col), want, ...(o.set?.more ? { more: o.set.more } : {}) },
     notes: string[] = [];
+  const bode = kind === "strips" && L.kind === "freq" && /^gain/.test(o.says) ? bodeIn(t, m) : null;
+  if (bode) {
+    const q = data.cols.find((c) => c.name === "m0")!;
+    Object.assign(q, made("m0", rows.map((r) => bode.vals[r] ?? null), bode.dp), { unit: "dB" });
+    data.cols = data.cols.filter((c) => c.name !== "from");
+    names.m0 = "Gain";
+    names.m1 = "Phase";
+    data.cols.find((c) => c.name === "m1")!.unit = "\u00b0";
+    Object.assign(setd, bode.set);
+    ways[0] = "line";
+    lv.length = 0;
+    if (bode.note) notes.push(`${bode.note}.`);
+  }
   if (kind === "strips") {
     Object.assign(setd, { ways, out });
     if (places.length) Object.assign(setd, { places, things: o.set!.things, ways: H.map((_, k) => (/\brain/i.test(H[k]!.name) ? "stem" : ways[k]!)) });
@@ -137,6 +151,13 @@ export function tracksAgainst(g: Graph, title: string): string | null {
     return n ? null : "no run of beds does so";
   }
   // Depth is read from the bottom up, as the ground was laid down, unless the title goes down it.
+  const cut = cutsOf(g);
+  if (cut?.cut && CUT.test(title) && /\bmeasured\b/i.test(title) && !/\b(?:not|within|near(?:ly)?|close)\b/i.test(title)) {
+    const [up, down] = [/\b(?:above|higher|over)\b/i.test(title), /\b(?:below|lower|under|short of)\b/i.test(title)],
+      // "The calculated cut-off was above the measured one" turns it round.
+      first = title.search(/\bmeasured\b/i) < (title.search(/\b(?:calculated|predicted|theor\w+|design\w*|expected|its)\b/i) + 1 || 1e3);
+    if (up !== down && (cut.cut > cut.design) !== (up === first)) return `it was ${saidHz(g, cut.cut)} measured and ${saidHz(g, cut.design)} calculated`;
+  }
   const back = as(g) === "core" && !set(g, "up", false);
   return against(g, title, facing(g), back);
 }
@@ -158,6 +179,7 @@ export const tracks: Form = {
       return short ? `${steps(g)}. Wider means more of it.` : `${steps(g)}, a stroke at each. The wider the shape, the more there was.${U.size > 1 ? " Counts have a scale of their own." : ""}`;
     }
     if (k === "core") return shares(g) ? (short ? `${steps(g)}. Longer means a larger share.` : `${steps(g)}, a stroke at each. Longer means a larger share of all that was counted there.`) : `${steps(g)}, one dot each in every strip.`;
+    if (cutsOf(g)) return short ? `${steps(g)}, a dot each. The lines are calculated.` : `${steps(g)}, one dot each in both strips. The thin lines are the calculated curves.`;
     const S = stripsOf(g),
       stem = S.find((s) => s.way === "stem" || s.way === "hung"),
       line = S.find((s) => s.way === "line"),
@@ -176,7 +198,8 @@ export const tracks: Form = {
     const S = facing(g),
       t = titleOf(g),
       { lag } = k === "strips" ? marksIn(g, S, aboutOf(g, S, t), t) : { lag: null };
-    return `${steps(g)}. ${lag ? `${cap(low(lag.b.s.name))} was highest ${lagSaid(lag)} ${alongOf(g)[lag.b.i]! > alongOf(g)[lag.a.i]! ? "after" : "before"} ${low(lag.a.s.name)}. ` : ""}${S.map((s) => (placesIn(g).length && s.way === "stem" ? `${fullName(g, s)}, ${say(sumOf(s), 0, s.unit)} in all` : `${fullName(g, s)} highest at ${saidOf(s, s.hi)}, ${dated(g) ? "" : "at "}${whereOf(g, rowOf(s, s.hi))}`)).join(". ")}.`;
+    const cut = cutsOf(g);
+    return `${steps(g)}${daysOf(g) ? `, ${daysOf(g)}` : ""}. ${cut?.cut ? `The measured cut-off is ${saidHz(g, cut.cut)} and the calculated one ${saidHz(g, cut.design)}. ` : ""}${lag ? `${cap(low(lag.b.s.name))} was highest ${lagSaid(lag)} ${alongOf(g)[lag.b.i]! > alongOf(g)[lag.a.i]! ? "after" : "before"} ${low(lag.a.s.name)}. ` : ""}${S.map((s) => (placesIn(g).length && s.way === "stem" ? `${fullName(g, s)}, ${say(sumOf(s), 0, s.unit)} in all` : `${fullName(g, s)} highest at ${saidOf(s, s.hi)}, ${dated(g) ? "" : "at "}${whereOf(g, rowOf(s, s.hi))}`)).join(". ")}.`;
   },
   table(g) {
     if (as(g) === "beds") {
@@ -226,6 +249,8 @@ export const tracks: Form = {
       const s = S.find((q) => q.key === "sum") ?? [...S].sort((a, b) => b.hi - a.hi)[0]!;
       return `${s.name} ${/s$/.test(s.name) ? "were" : "was"} highest at ${whereOf(g, rowOf(s, s.hi))}, ${say(s.hi, dpOf(s), s.unit)}`;
     }
+    const cut = cutsOf(g);
+    if (cut?.cut) return `Gain was 3 dB down at ${saidHz(g, cut.cut)}, against ${saidHz(g, cut.design)} calculated`;
     const pl = placesIn(g),
       fall = S.filter((s) => s.way === "stem" && s.thing === S.find((q) => q.way === "stem")?.thing);
     if (pl.length && fall.length > 1) {

@@ -1,3 +1,4 @@
+import { CUT, cutsOf } from "./tracks-bode";
 import { date, dateShow, type DateShow } from "../draw/text";
 import { cap, number, plainDp, say, set, titleOf } from "./kit";
 import { lower as low, spokenAt, type As, type Way } from "./tracks-read";
@@ -90,6 +91,13 @@ export function stripsOf(g: Graph): Strip[] {
 export const rowOf = (s: Strip, v: number): number => s.v.findIndex((q, i) => q === v && !s.out.has(i));
 export const dpOf = (s: Strip): number => Math.min(s.dp, plainDp([s.hi], s.dp) + (Math.abs(s.hi) < 100 && s.dp > 1 && Math.abs(s.hi) < 10 ? 1 : 0));
 export const saidOf = (s: Strip, v: number): string => say(v, dpOf(s), s.unit);
+/** The days a graph of dates runs over: "3 Feb 2024", or "8 Nov 2024 to 10 Nov 2024". */
+export function daysOf(g: Graph): string {
+  const V = dated(g) ? (g.col("x")?.v ?? []).filter((v): v is number => v !== null) : [];
+  if (!V.length) return "";
+  const [a, b] = [date(Math.min(...V), "day"), date(Math.max(...V), "day")];
+  return a === b ? a : `${a} to ${b}`;
+}
 /** What all of it comes to, for what falls in an amount a step. */
 export const sumOf = (s: Strip): number => s.v.reduce((n: number, q, i) => n + (q === null || s.out.has(i) ? 0 : q), 0);
 const full = (g: Graph, s: Strip): string => (placesIn(g).length ? `${placesIn(g)[s.place]} ${low(s.name)}` : s.name);
@@ -119,6 +127,8 @@ export function aboutOf(g: Graph, S: readonly Strip[], title: string): About {
   const at = S.map((s) => ({ s, at: spokenAt(s.name, S.filter((o) => o !== s).map((o) => o.name), title) }))
     .filter((q) => q.at >= 0)
     .sort((a, b) => a.at - b.at);
+  // A cut-off is read off the gain, whatever else a title says of it.
+  if (cutsOf(g) && (CUT.test(title) || !at.length)) return { named: [S[0]!], dark: [S[0]!], every };
   if (!at.length) {
     const w = S.filter((s) => want.some((n) => spokenAt(s.name, S.filter((o) => o !== s).map((o) => o.name), n) >= 0));
     if (w.length && w.length < S.length) return { named: w, dark: w, every };
@@ -140,6 +150,7 @@ const WHEN = /\b(?:first|by|day|at \d|within|after|hour|night|morning|evening|we
 /** The readings past a level, in order along the line. */
 export const pastOf = (s: Strip, l: Strip["levels"][number]): number[] => s.v.flatMap((v, i) => (v !== null && !s.out.has(i) && (l.side > 0 ? v >= l.v : v <= l.v) ? [i] : []));
 export function marksIn(g: Graph, S: readonly Strip[], A: About, title: string): { marks: Mark[]; lag: Lag | null } {
+  if (cutsOf(g)) return { marks: [], lag: null };
   const top = (s: Strip): Mark => ({ s, i: rowOf(s, s.hi), why: "max" }),
     X = alongOf(g),
     two = A.named.length === 2 ? A.named : S.length === 2 && A.named.length ? [A.named[0]!, S.find((s) => s !== A.named[0])!] : null;
@@ -166,6 +177,7 @@ export function gapOf(g: Graph, d: number): { by: number; unit: string } {
   if (dated(g)) {
     const h = Math.round(d * 1440) / 60;
     if (h < 1) return { by: Math.round(h * 60), unit: "minutes" };
+    if (h % 1 && h < 4) return { by: Math.round(h * 60), unit: "minutes" };
     if (h <= 48 && show(g) !== "day" && show(g) !== "month") return { by: Math.round(h * 100) / 100, unit: "hours" };
     if (show(g) === "month" || show(g) === "quarter") return { by: Math.round(d / 30.4375), unit: "months" };
     if (show(g) === "year") return { by: Math.round(d / 365.25), unit: "years" };
@@ -192,6 +204,13 @@ export function stripFacts(g: Graph): Vouched[] {
   const title = titleOf(g),
     A = aboutOf(g, S, title),
     order = [...A.dark, ...S.filter((s) => !A.dark.includes(s))];
+  const cut = cutsOf(g);
+  if (cut?.cut) {
+    const u = { dp: cut.cut >= 100 ? 0 : cut.cut >= 10 ? 1 : 2, unit: c?.unit ?? "Hz" };
+    out.push({ key: "cut", value: cut.cut, ...u, says: "measured cut-off corner frequency 3 dB down" });
+    out.push({ key: "design", value: cut.design, ...u, says: "calculated predicted theory design cut-off corner frequency" });
+    out.push({ key: "off", value: Math.abs(100 * (cut.cut / cut.design - 1)), dp: 0, unit: "%", says: "measured cut-off below above predicted calculated value differs by" });
+  }
   const pairs = placesIn(g).length ? [] : S.flatMap((a) => S.flatMap((b) => (a.k < b.k ? [[a, b] as const] : [])));
   for (const [a, b] of pairs) {
     const d = X[rowOf(b, b.hi)]! - X[rowOf(a, a.hi)]!;

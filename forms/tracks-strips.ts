@@ -1,5 +1,6 @@
+import { calcOf, cutsOf, saidHz } from "./tracks-bode";
 import { date, dateShow } from "../draw/text";
-import { answers, dateTicks, fine, footAxis, LEAD, near, nice, r1, scale, set, tickSize, ticks, titleOf, upright, EDGE, type Axis } from "./kit";
+import { answers, dateTicks, fine, fitRows, footAxis, LEAD, near, nice, r1, scale, set, tickSize, ticks, titleOf, upright, EDGE, type Axis } from "./kit";
 import { logTicks, type Scale } from "../draw/scale";
 import { spokenAt } from "./tracks-read";
 import { aboutOf, alongOf, lagSaid, marksIn, pastOf, placesIn, saidOf, stripsOf, sumOf, whereOf, type Mark, type Strip } from "./tracks-say";
@@ -24,7 +25,9 @@ export function rowsOf(S: readonly Strip[], few?: readonly Strip[]): Strip[][] {
 const scaleFor = (L: readonly Strip[], top: number, foot: number, n: number): { y: Scale; ticks: Axis["ticks"] } => {
   const lv = L.flatMap((s) => s.levels.map((l) => l.v)),
     lo = Math.min(...L.map((s) => s.lo), ...lv),
-    hi = Math.max(...L.map((s) => s.hi), ...lv),
+    most = Math.max(...L.map((s) => s.hi), ...lv),
+    // A hair over nothing doesn't open a whole step of empty scale.
+    hi = most > 0 && lo < 0 && most < -lo * 0.01 ? 0 : most,
     zero = L.some((s) => s.way !== "line") || (lo >= 0 && lo < hi * 0.35),
     [a, b] = nice(zero ? Math.min(0, lo) : lo, zero ? Math.max(0, hi) : hi === lo ? lo + 1 : hi, n),
     flip = down(L[0]!.way),
@@ -48,23 +51,25 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
     R = rowsOf(all, tile && P.length && A.dark.length ? all.filter((q) => A.dark.some((d) => d.thing === q.thing)) : keep),
     X = alongOf(g),
     z = tickSize(s),
-    words = s.words,
+    words = s.words && !tile,
+    tall = tile ? (s.tall ?? s.w * 0.75) : 0,
     lit = (q: Strip) => A.dark.some((d) => d.k === q.k);
 
   /* how tall each is */
-  const base = R.length <= 2 ? 140 : R.length === 3 ? 108 : R.length === 4 ? 84 : 66,
+  const base = R.length <= 2 ? (cutsOf(g) ? 165 : 140) : R.length === 3 ? 108 : R.length === 4 ? 84 : 66,
     leveled = (l: Strip[]) => words && l.some((q) => q.levels.length > 1),
     size = (l: Strip[]) => (leveled(l) ? (R.length > 3 ? 2.3 : 1.5) : l.some(lit) && R.length > 1 ? (R.length > 3 ? 1.75 : 1.25) : l[0]!.way === "hung" ? 0.72 : 1),
     HEAD = words ? Math.ceil(z * LEAD) + 7 : 0,
     GAP = words ? (s.phone ? 13 : 16) : 12,
     BAND = lag && words ? (s.phone ? 30 : 34) : 0,
     top0 = words ? (P.length ? Math.ceil(s.tag * LEAD) + 8 : 0) : 6,
-    unitH = tile && s.tall ? (s.tall - 10 - top0 - GAP * (R.length - 1)) / R.reduce((n, l) => n + size(l), 0) : base * (s.phone ? 0.88 : 1);
+    unitH = tile && s.tall ? (tall - 10 - top0 - GAP * (R.length - 1)) / R.reduce((n, l) => n + size(l), 0) : base * (s.phone ? 0.88 : 1);
+  const pair = lag ? Math.max(...[lag.a.s, lag.b.s].map((q) => R.findIndex((l) => l.includes(q)))) : -1;
   let y = top0;
   const rows: Row[] = R.map((L, k) => {
     const h = unitH * size(L),
       head = y,
-      band = lag && k > 0 && R[k - 1]!.some((q) => q === lag.a.s || q === lag.b.s) ? BAND : 0,
+      band = k > 0 && k === pair ? BAND : 0,
       top = y + band + HEAD,
       sc = scaleFor(L, top, top + h, h < 80 ? 2 : h < 120 ? 3 : 4);
     y = top + h + GAP;
@@ -156,7 +161,20 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
           pen = true;
         }
       });
-      s.line("marks", d, `gx-run gx-s-${shade}`);
+      const calc = calcOf(g, q);
+      if (calc) {
+        // The calculated curve runs behind the readings and stops where the scale of the readings does.
+        let c1 = "",
+          on = false;
+        for (let k = 0; k <= 200; k++) {
+          const f1 = lo * (hi / lo) ** (k / 200),
+            yy = r.y(calc(f1)),
+            inside = yy <= r.top + r.h + 0.5 && yy >= r.top - 3;
+          if (inside) c1 += `${on ? "L" : "M"}${r1(p.at(f1))} ${r1(yy)}`;
+          on = inside;
+        }
+        s.line("marks", c1, "gx-run gx-s-quiet");
+      } else s.line("marks", d, `gx-run gx-s-${shade}`);
       const dot = roomy(s, xs, p) && !(tile && xs.length > 40) ? Math.min(s.phone ? 2.4 : 3, ((p.x1 - p.x0) / xs.length) * 0.3 + 0.9) * (many && !dark ? 0.85 : 1) : 0;
       if (dot) {
         s.marks("marks", shade as Exclude<Shade, "ink">, ok.filter((i) => !past.has(i)).map((i) => at[i]!), dot);
@@ -210,15 +228,18 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
       yy = words ? lower.head - BAND / 2 - 3 : lower.top - GAP / 2;
     s.line("finding", `M${r1(u)} ${r1(yy)}H${r1(v)}M${r1(u)} ${r1(yy - 6)}v12M${r1(v)} ${r1(yy - 6)}v12`, "gx-run gx-s-strong");
     if (words) {
-      const big = { text: lagSaid(lag), size: s.phone ? 21 : 25, weight: "f" as const },
-        w = s.size([big]).w,
-        right = v + 9 + w < s.w - EDGE;
-      s.write("finding", [big], right ? v + 9 : u - 9, yy - big.size * 0.66, right ? "start" : "end", { halo: true });
+      const fits = (size: number) => {
+          const l = [{ text: lagSaid(lag), size, weight: "f" as const }],
+            w = s.size(l).w;
+          return { l, right: v + 9 + w < s.w - EDGE, left: u - 9 - w > 0, size };
+        },
+        big = [s.phone ? 21 : 25, 17, 14].map(fits).find((q) => q.right || q.left) ?? fits(14);
+      s.write("finding", big.l, big.right || !big.left ? v + 9 : u - 9, yy - big.size * 0.66, big.right || !big.left ? "start" : "end", { halo: true });
     }
     for (const m of lines) {
       const r = rows.find((q) => q.S.includes(m.s))!,
         [px, py] = spot(m);
-      s.line("guides", `M${r1(px)} ${r1(r === lower ? yy + 6 : py + 2)}V${r1(r === lower ? py - 5 : yy - 6)}`, "gx-guide gx-s-ink");
+      upright(s, "guides", px, r === lower ? yy + 6 : py + 2, r === lower ? py - 5 : yy - 6, "gx-guide gx-s-ink");
     }
   }
   const bigDot = s.phone ? 4.4 : 5;
@@ -235,8 +256,34 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
       within: Box = { x: p.x0, y: lag ? r.top - 4 : r.top - (r.head > 0 ? 2 : 0), w: p.x1 - p.x0, h: r.h + 4 };
     near(s, "finding", text, { x: px, y: py, r: bigDot + 1 }, within, { bold: true, far: 70, max: s.phone ? 130 : 220, prefer: down(m.s.way) ? [1, 1] : [1, -1] });
   }
+  /* the two cut-offs of a filter */
+  const cut = cutsOf(g);
+  if (cut?.cut) {
+    const r = rows[0]!,
+      p = panes[0]!,
+      high = set(g, "high", false),
+      [a, b] = [p.at(cut.cut), p.at(cut.design)],
+      y3 = r.y(cut.flat - 3);
+    upright(s, "guides", b, top, foot, "gx-tick", true);
+    s.line("guides", `M${r1(a)} ${r1(y3)}V${r1(foot)}`, "gx-guide gx-s-ink");
+    s.line("guides", `M${r1(high ? p.x1 : p.x0)} ${r1(y3)}H${r1(a)}`, "gx-guide");
+    s.marks("finding", "strong", [[a, y3]], bigDot, { halo: true });
+    if (words)
+      s.write(
+        "finding",
+        [
+          { text: saidHz(g, cut.cut), size: s.phone ? 21 : 25, weight: "f" },
+          { text: "measured cut-off", weight: "b" },
+          ...fitRows(s, `${saidHz(g, cut.design)} calculated`, (high ? p.x1 - a : a - p.x0) - 14, "r", 2).map((text) => ({ text })),
+        ],
+        a + (high ? 10 : -10),
+        y3 + 8,
+        high ? "start" : "end",
+        { halo: true },
+      );
+  }
   /* the furthest each of the others went, where there are few enough to say so */
-  if (words && !lag && !P.length && rows.length <= 3 && !g.brief)
+  if (words && !lag && !cut && !P.length && rows.length <= 3 && !g.brief)
     for (const r of rows)
       for (const q of r.S) {
         if (marks.some((m) => m.s === q) || q.out.size) continue;
@@ -267,7 +314,8 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
       T = L.map((q, i) => ({ v: i, text: letter && L.length === 12 ? q.charAt(0) : q }));
       // Two letters side by side touch nothing, and every month has its own.
       if (letter && L.length === 12) {
-        for (const p of panes) for (const t of T) s.write("ground", [{ text: t.text, size: z - 1, tone: "muted", tick: true }], p.at(t.v), foot + 7, "middle");
+        const every = Math.max(...T.map((t) => s.m(t.text, z - 1, "r"))) + 1 > panes[0]!.at(1) - panes[0]!.at(0) ? 2 : 1;
+        for (const p of panes) for (const t of T.filter((_, i) => i % every === 0)) s.write("ground", [{ text: t.text, size: z - 1, tone: "muted", tick: true }], p.at(t.v), foot + 7, "middle");
         T = [];
       }
       end = foot + 7 + z * 1.3;
@@ -290,6 +338,6 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
     if (T.length) for (const [k, p] of panes.entries()) end = Math.max(end, footAxis(s, p.at, T, foot, p.x0, p.x1, k === panes.length - 1 ? name : "", { gap: 4 }));
   }
   for (const m of lag ? [] : marks.filter((q) => !P.length && rows.length > 1)) upright(s, "guides", xOf(m), top, foot, "gx-tick", true);
-  s.h = Math.ceil(tile && s.tall ? s.tall : end + 4);
+  s.h = Math.ceil(tall ? tall : end + 4);
   answers(s, f, g, hits, first);
 }

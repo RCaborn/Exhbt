@@ -69,7 +69,8 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
     R = runsIn(B, way),
     dark = new Set(R.flat().map((b) => b.i)),
     z = tickSize(s),
-    words = s.words,
+    words = s.words && !tile,
+    tall = tile ? (s.tall ?? s.w * 0.75) : 0,
     all = B.at(-1)!.to,
     unit = set<string>(g, "unit", "m"),
     seen = B.flatMap((b) => (b.grain === null ? [] : [b.grain])),
@@ -79,7 +80,7 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
     T = ticks(0, hi, 6).filter((q) => q.v <= all + 1e-9),
     left = words ? Math.ceil(Math.max(...T.map((q) => s.m(q.text, z, "r")))) + 11 : 3,
     top = words ? z * LEAD + 9 : 6,
-    H = tile && s.tall ? s.tall - 12 : s.phone ? 430 : 500,
+    H = tall ? tall - 12 : s.phone ? 430 : 500,
     foot = top + H,
     y = scale(0, all, foot, top),
     runName = (r: Bed[]) => `beds ${r[0]!.name} to ${r.at(-1)!.name}`,
@@ -163,7 +164,7 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
         break;
       }
     }
-  s.h = Math.ceil(tile && s.tall ? s.tall : words ? foot + 8 + z * 2.7 : foot + 6);
+  s.h = Math.ceil(tall ? tall : words ? foot + 8 + z * 2.7 : foot + 6);
   answers(s, f, g, hits, first);
 }
 export function bedFacts(g: Graph): Vouched[] {

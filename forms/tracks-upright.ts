@@ -48,7 +48,7 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
   const X = alongOf(g),
     xs = X.filter((v): v is number => v !== null),
     full = tile ? 3 : 6,
-    { L, dark, more } = shownOf(g, full - (s.phone && s.words ? coreCut(s, g, full) : 0));
+    { L, dark, more } = shownOf(g, full - (s.phone && !tile ? coreCut(s, g, full) : 0));
   if (!L.length || !xs.length) {
     s.h = 1;
     return;
@@ -56,7 +56,8 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
   const z = tickSize(s),
     share = shares(g),
     up = set(g, "up", false),
-    words = s.words,
+    words = s.words && !tile,
+    tall = tile ? (s.tall ?? s.w * 0.75) : 0,
     low0 = nice(Math.min(...xs), Math.max(...xs), 5)[0],
     lo = Math.min(...xs) < Math.max(...xs) * 0.35 ? Math.min(0, ...xs) : low0,
     // The line ends a little under its last level: an empty stretch would look like ground nobody found anything in.
@@ -81,7 +82,7 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
   const wides = L.map((q, i) => Math.max(most[i]! * per, words ? Math.min(nameW(q), room / L.length) : 0)),
     names = L.map((q, i) => (words ? fitRows(s, `${q.name}${!share && q.unit ? `, ${q.unit}` : ""}`, Math.max(wides[i]! + gap - 5, 40), "b", 3) : [])),
     HEAD = words ? Math.max(...names.map((l) => l.length)) * z * LEAD + 10 + z * LEAD : 6,
-    H = tile && s.tall ? s.tall - 14 : s.phone ? 380 : 420,
+    H = tall ? tall - 14 : s.phone ? 380 : 420,
     top = HEAD,
     foot = top + H,
     y = up ? scale(lo, hi, foot, top) : scale(lo, hi, top, foot);
@@ -143,7 +144,7 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
       near(s, "finding", say(e.q.v[e.i]!, share ? 0 : dpOf(e.q), e.q.unit), { x: px, y: py, r: 3 }, { x: e.x0 + 2, y: top - 2, w: s.w - EDGE - e.x0 - 2, h: H + 4 }, { bold: true, far: 60, prefer: [1, 0] });
   }
   if (words && more > 0) under(s, `${more === 1 ? "One more kind was" : `${number(more)} more kinds were`} ${share ? "counted" : "measured"}.`, true);
-  s.h = Math.ceil(tile && s.tall ? s.tall : words ? foot + 8 + z * 1.4 : foot + 6);
+  s.h = Math.ceil(tall ? tall : words ? foot + 8 + z * 1.4 : foot + 6);
   answers(s, f, g, hits, first);
 }
 export function coreFacts(g: Graph): Vouched[] {
@@ -192,7 +193,8 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
     return;
   }
   const z = s.tag,
-    words = s.words,
+    words = s.words && !tile,
+    tall = tile ? (s.tall ?? s.w * 0.75) : 0,
     lo = Math.min(...xs),
     hi = Math.max(...xs),
     beside = words && !s.phone,
@@ -202,7 +204,7 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
     at = scale(lo, hi, left + 6, s.w - EDGE - 6),
     units = [...new Set(S.map((q) => q.unit ?? ""))],
     top = new Map(units.map((u) => [u, Math.max(...S.filter((q) => (q.unit ?? "") === u).map((q) => q.hi), 1e-9)])),
-    half = tile && s.tall ? (s.tall - 12) / S.length / 2.15 : s.phone ? 25 : 29,
+    half = tile && s.tall ? (tall - 12) / S.length / 2.15 : s.phone ? 25 : 29,
     head = words && !beside ? z * LEAD + 1 : 0,
     gap = tile ? half * 0.15 : beside ? 13 : 11,
     least = words ? (beside ? z * LEAD * 1.1 : 0) : 0;
@@ -267,7 +269,7 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
     }
   });
   if (!words) {
-    s.h = Math.ceil(tile && s.tall ? s.tall : foot);
+    s.h = Math.ceil(tall ? tall : foot);
     answers(s, f, g, hits, first);
     return;
   }

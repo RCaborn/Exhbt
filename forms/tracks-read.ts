@@ -1,3 +1,4 @@
+import { bodeIn } from "./tracks-bode";
 import { cellNumber } from "../num";
 import type { Col, Table } from "../table";
 import { heading } from "./curve/worked";
@@ -274,7 +275,7 @@ const PLANTS: Record<string, [string, "tree" | "open"]> = {
   calluna: ["heather", "open"],
   ericaceae: ["heaths", "open"],
   cyperaceae: ["sedges", "open"],
-  plantago: ["ribwort plantain", "open"],
+  plantago: ["plantain", "open"],
   rumex: ["docks", "open"],
   pteridium: ["bracken", "open"],
 };
@@ -392,6 +393,15 @@ export function offersIn(t: Table, m: Material): Offer[] {
     ];
   const all = measured(t, L, m);
   if (all.length < 2) return [];
+  const bode = L.kind === "freq" ? bodeIn(t, m) : null;
+  if (bode)
+    return [
+      put(
+        "strips",
+        { x: L.col.name, m0: bode.gain.name, m1: bode.phase.name, ...(bode.from ? { from: bode.from.name } : {}) },
+        bode.set.f0 ? "gain and phase over one scale of frequency, measured beside calculated" : "gain and phase over one scale of frequency, a strip each",
+      ),
+    ];
   const P = placesOf(all, m);
   if (P)
     return [

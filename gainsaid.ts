@@ -4,6 +4,7 @@ import { Graph } from "./draw/scene";
 import { formOf } from "./forms";
 import { namesIn } from "./forms/kit";
 import { lean, ranked } from "./forms/curve/tilt";
+import { tracksAgainst } from "./forms/tracks";
 import { DOWN, UP } from "./race";
 
 /**
@@ -323,8 +324,10 @@ function steady(g: Checked, title: string): string | null {
     ? "every line turned back before the end"
     : null;
 }
+/** Strips along one line: which peaked first, which place had more, whether the level was reached, and which way each went. */
+const tracked = (g: Checked, title: string): string | null => (g.recipe.form === "tracks" && g.data ? tracksAgainst(new Graph(g.recipe, g.data), title) : null);
 export function gainsaid(g: Checked, title: string): string | null {
-  for (const f of [moved, steady, apart, few, through, mistaken, carried]) {
+  for (const f of [moved, steady, apart, few, through, mistaken, carried, tracked]) {
     const why = f(g, title);
     if (why) return why;
   }
