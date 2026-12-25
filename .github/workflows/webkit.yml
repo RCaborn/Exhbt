@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe fresh focus16"
+run-name: "probe fresh focus17"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 3)"
+    name: "probe (${{ matrix.shard }} of 2)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2,3]
+        shard: [1,2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,4 +40,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           export E2E_WEBKIT=1
           export E2E_FOCUS=safari E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=safari e2e/refresh.spec.ts --shard=${{ matrix.shard }}/3 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=safari e2e/refresh.spec.ts:297 e2e/refresh.spec.ts:749 e2e/refresh.spec.ts:832 --repeat-each=4 --shard=${{ matrix.shard }}/2 --retries=0 --reporter=list --global-timeout=4800000

@@ -44,6 +44,14 @@ async function use(page: Page, name = "Plate") {
   await expect(view(page)).toHaveCount(0);
 }
 const undoOnTheMessage = (page: Page) => page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: "Undo", exact: true });
+/** Presses Tab until this, or one of these, has the focus. */
+async function tabTo(page: Page, to: Locator) {
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press("Tab");
+    if (await to.evaluateAll((all) => all.some((el) => el === document.activeElement))) return;
+  }
+  throw new Error(`Tab never comes to ${to}`);
+}
 /** The ring round the pill, which shows a keyboard's user where the focus is: "solid", or "none". */
 const ring = (page: Page) => view(page).locator(".pe-try-pill").evaluate((el) => getComputedStyle(el).outlineStyle);
 /** Tooltips on the screen. One that nobody asked for would also take the first press of Escape. */
@@ -801,14 +809,12 @@ test.describe("Trying a new look on", () => {
     await tryOn(page, "night2");
     await expect(line(page)).toHaveAttribute("aria-valuetext", "60% now, 40% Night");
 
-    // Opened with the mouse again. A name is pressed, and Tab back to the line shows where the focus is. It goes on first,
-    // because Safari's engine answers no Shift+Tab straight after a press inside a scroller that is a stop itself.
+    // Opened with the mouse again. A name is pressed, and Tab back to the line shows where the focus is.
     await press(view(page), "Keep mine");
     await fromTheMenu(page);
     expect(await ring(page)).toBe("none");
     await press(pill, "All now");
-    for (const key of ["Tab", "Shift+Tab", "Shift+Tab"]) await page.keyboard.press(key);
-    await expect(line(page)).toBeFocused();
+    await tabTo(page, line(page));
     expect(await ring(page), "Tab came back to it").toBe("solid");
 
     // At an end the pill stands clear of the window's edge. Taken hold of there, it stays under the pointer, and the line comes to it.
@@ -827,15 +833,7 @@ test.describe("Trying a new look on", () => {
   test("with the keyboard alone somebody can open it, move the line, try another look, use it and undo it", async ({ page }) => {
     await openRefresh(page, await earlierPage("keysalone"));
     const was = await stateNow(page);
-    /** Presses Tab until this, or one of these, has the focus. */
-    const tabTo = async (to: Locator) => {
-      for (let i = 0; i < 60; i++) {
-        await page.keyboard.press("Tab");
-        if (await to.evaluateAll((all) => all.some((el) => el === document.activeElement))) return;
-      }
-      throw new Error(`Tab never comes to ${to}`);
-    };
-    await tabTo(offer(page).getByRole("button", { name: "Show me", exact: true }));
+    await tabTo(page, offer(page).getByRole("button", { name: "Show me", exact: true }));
     await page.keyboard.press("Enter");
     await bothDrawn(page);
     await expect(line(page)).toBeFocused();
@@ -843,16 +841,16 @@ test.describe("Trying a new look on", () => {
     await expect(tooltips(page)).toHaveCount(0);
     await page.keyboard.press("ArrowLeft");
     expect(await lineAt(page)).toBe(45);
-    await tabTo(view(page).getByRole("radio", { name: "Plate", exact: true }));
+    await tabTo(page, view(page).getByRole("radio", { name: "Plate", exact: true }));
     await page.keyboard.press("ArrowRight");
     await bothDrawn(page, "field");
-    await tabTo(view(page).getByRole("button", { name: "Use Field", exact: true }));
+    await tabTo(page, view(page).getByRole("button", { name: "Use Field", exact: true }));
     await page.keyboard.press("Enter");
     await expect(view(page)).toHaveCount(0);
     await expect(said(page, LIVE)).toBeVisible();
     // The bar is one stop of Tab, with the arrow keys inside it.
     const undo = bar(page).getByRole("button", { name: /^Undo/ });
-    await tabTo(bar(page).getByRole("button"));
+    await tabTo(page, bar(page).getByRole("button"));
     for (let i = 0; i < 12 && !(await undo.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("ArrowRight");
     await expect(undo).toBeFocused();
     await page.keyboard.press("Enter");
