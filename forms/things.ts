@@ -19,17 +19,19 @@ const words = (c: Col): string => `${c.name.replace(/_/g, " ")} ${c.say ?? ""}`,
  * twelve plants, and its rows are the weeks. How old thirty people are, or how far they ran, comes in no such steps.
  */
 function laid(t: Table, line: Col): boolean {
-  if (!line.num || AGE.test(words(line)) || !(line.unit || turnOf(line) || SCALE.test(words(line)))) return false;
+  if (!line.num || AGE.test(words(line)) || !(turnOf(line) || SCALE.test(words(line)))) return false;
   const v = kept(t).flatMap((i) => (has(line, i) ? [line.num![i]!] : [])),
     way = Math.sign(v[1]! - v[0]!),
     gaps = v.slice(1).map((q, k) => (q - v[k]!) * way);
   if (v.length < 6 || !way || gaps.some((g) => g <= 0)) return false;
   const most = Math.max(...gaps.map((g) => gaps.filter((h) => Math.abs(h - g) < 1e-9 + Math.abs(g) * 1e-6).length));
-  return most >= gaps.length * 0.6 || v.slice(way > 0 ? 2 : 0, way > 0 ? undefined : -2).every((q, k) => q / v[k + (way > 0 ? 1 : 1)]! >= 1.4);
+  const up = way > 0 ? v : [...v].reverse();
+  // Even steps for the most part, or steps that grow with the scale: 1, 2, 4, 8 and 24 hours.
+  return most >= gaps.length * 0.6 || up.slice(2).every((q, k) => q / up[k + 1]! >= 1.4);
 }
 const AGE = /\bage\b/i,
   SCALE =
-    /\b(?:time|elapsed|seconds?|minutes?|hours?|days?|weeks?|months?|years?|dose|concentration|depth|distance|temperature|frequency|voltage|current|pressure|angle|load|force|mass|volume|speed)\b/i;
+    /\b(?:time|elapsed|seconds?|minutes?|days?|weeks?|months?|years?|dose|concentration|temperature|frequency|wavelength|voltage|current|pressure)\b/i;
 export function thingsIn(t: Table, line: Col, m?: Material): boolean {
   if (line.type === "date" || /\bfreq/i.test(words(line))) return false;
   if (RESULT.test(words(line))) return true;

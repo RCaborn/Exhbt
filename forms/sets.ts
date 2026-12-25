@@ -330,8 +330,8 @@ function draw(s: Scene, g: Graph): void {
     under(
       s,
       `${number(none, 0)} more ${none === 1 ? `${thing(g)} is` : `${things(g)} are`} in none of them, and ${none === 1 ? "isn" : "aren"}\u2019t drawn.`,
-      // One in ten or more is part of the finding, and a reader sees them told. A few wait behind the press.
-      none < set(g, "all", T) * 0.1,
+      // Two in ten of the people asked are part of the finding, and a reader sees them told. A few, or the thousands of a long list, wait behind the press.
+      none < set(g, "all", T) * 0.1 || none > set(g, "all", T) * 0.5,
     );
   if (by > 1) under(s, `One dot is ${by} ${things(g)}.`);
   answers(

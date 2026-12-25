@@ -12,12 +12,19 @@ const ON = /^(?:yes|y|true|t|1(?:\.0+)?)$/i,
 /** "Window open" is untrue of a window that was not open, and "Dog on lead" of no dog on a lead: the "not" goes where a person would say it. */
 function without(head: string): string | null {
   const s =
-    /^(.+) (open|shut|closed|locked|present|on|off|full|empty|fitted|installed|worn|lit|finished|completed|returned|paid|running|working|playing|occupied|ready|in use)$/.exec(
+    /^(.+) (open|shut|closed|locked|present|on|off|full|empty|fitted|installed|worn|lit|finished|completed|returned|paid|occupied|ready|in use)$/.exec(
       head,
     );
   if (s && !/(?:ly|\b(?:very|too|fairly|quite|rather|being|half|part|self|the|a))$/.test(s[1]!)) return `${cap(s[1]!)} not ${s[2]}`;
+  // "Lives with parents" is something a person does, and "Born in Leeds" something they are.
+  const does = /^(lives|works|walks|cycles|drives|drinks|eats|smokes|plays|owns|uses|wears|likes|wants|needs|goes|has)( .+)?$/.exec(head);
+  if (does) return `Does not ${does[1] === "goes" ? "go" : does[1] === "has" ? "have" : does[1]!.slice(0, -1)}${does[2] ?? ""}`;
   const p = /^(\S+)(?: \S+)? (?:on|in|at|under|near|with|by|over|inside|outside) \S/.exec(head);
-  return p && !/(?:ed|en|ing|rn|nt|id|ept|ade|es)$/.test(p[1]!) ? `No ${head}` : null;
+  return !p
+    ? null
+    : /(?:ed|en|ing|rn|nt|id|ept|ade)$/.test(p[1]!) && !/(?:garden|kitchen|screen|plant|tent|building)$/.test(p[1]!)
+      ? `Not ${head}`
+      : `No ${head}`;
 }
 export function yesNo(c: Col, bare = true): YesNo | null {
   const V = [...new Set(c.raw.map(squash).filter(Boolean))];
