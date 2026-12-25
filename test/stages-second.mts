@@ -13,10 +13,10 @@ import { type Piece, pieces, stagesOf, STEPS } from "../stages";
 import { LOOKS } from "./looks";
 import { made } from "./made";
 import { end, is } from "./ok";
+import { STAGED } from "./where";
 
-const HERE = new URL(".", import.meta.url).pathname,
-  ALL: Record<string, Checked> = {
-    ...JSON.parse(gunzipSync(readFileSync(join(HERE, "stages-graphs.json.gz"))).toString("utf8")),
+const ALL: Record<string, Checked> = {
+    ...JSON.parse(gunzipSync(readFileSync(STAGED)).toString("utf8")),
     ...Object.fromEntries(Object.entries(made()).map(([k, g]) => [`made-${k}`, g])),
   },
   only = process.argv[2],

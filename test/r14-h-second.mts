@@ -1,4 +1,5 @@
-import { drawn, end, is, keeps, material, seen, type Rows } from "./r14-h-kit";
+import { drawn, keeps, material, seen, type Rows } from "./r14-h-kit";
+import { end, is } from "./ok";
 import { formOf } from "../forms/all";
 import { ladder } from "../forms/answers";
 import { thereOrNot } from "../forms/yes-no";

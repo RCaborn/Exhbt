@@ -1,5 +1,6 @@
 import { formOf } from "../forms/all";
-import { drawn, keeps, material, seen, is, end, read, whole, type Rows } from "./r14-h-kit";
+import { drawn, keeps, material, seen, read, whole, type Rows } from "./r14-h-kit";
+import { end, is } from "./ok";
 
 /* A run counted in turns, one reading each: night 1, week 2, lap 3. The readings go along it in order, with the averages the write-up compares. */
 const run = (x: string, y: string, v: number[]): Rows => [[x, y], ...v.map((q, i) => [i + 1, q])];

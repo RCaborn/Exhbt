@@ -14,6 +14,7 @@ export const TEN = join(HERE, "ten");
 /** What a model answered for the twelve samples, twice. */
 export const ANSWERS = [join(NIGHT, "graphs/haiku/answers/try-1.json"), join(NIGHT, "graphs/tries/try2.json")] as const;
 export const DRAW = join(HERE, "../draw");
+export const FORMS = join(HERE, "../forms");
 /** Reports as PDFs, each with the tables it holds beside it. */
 export const PDFS = join(HERE, "pdf");
 /** Twenty finished graphs, one for each of the newer forms the first projects used. */ export const OWN = join(HERE, "own.json");
@@ -23,3 +24,11 @@ export const DRAWN = join(HERE, "drawn");
 export const READER = join(HERE, "../drawn");
 /** Reports whose graphs are redrawn in their own shape. */
 export const SHAPED = join(HERE, "shapes");
+/** Pictures of graphs, each with the numbers it was drawn from. */
+export const PICTURED = join(HERE, "r15-pictures");
+/** Finished graphs of many kinds, zipped, for the tests of "How it was done". */
+export const STAGED = join(HERE, "stages-graphs.json.gz");
+/** The rules a plan is asked for by, as they were tried. */
+export const RULES = join(HERE, "r15-asked-rules.txt");
+/** The same rules beside the answers they were given. Not everybody has them. */
+export const TRIED = join(NIGHT, "graphs/asked/rules4.txt");

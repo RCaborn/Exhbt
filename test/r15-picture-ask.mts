@@ -6,6 +6,8 @@ import { labelDay, labelNumber } from "../picture/axes";
 import { WHY } from "../picture/why";
 import { answerOf, type Truth } from "./r15-picture-kit";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PICTURED } from "./where";
 
 const squares = (s: { width: number; height: number }) => Math.ceil(s.width / 28) * Math.ceil(s.height / 28);
 for (const [w, h] of [
@@ -28,7 +30,7 @@ for (const [w, h] of [
 is("a small picture is sent as it is", JSON.stringify(sizeToSend(900, 600)) === '{"width":900,"height":600}');
 is("the words beside the picture give its size", wordsFor({ width: 900, height: 600 }).includes("900 pixels wide and 600 pixels high"));
 
-const t = JSON.parse(readFileSync(new URL("./r15-pictures/three.json", import.meta.url), "utf8")) as Truth,
+const t = JSON.parse(readFileSync(join(PICTURED, "three.json"), "utf8")) as Truth,
   a = answerOf(t),
   back = toOriginal(a, { width: 500, height: 360 }, { width: 1000, height: 720 });
 is(
@@ -54,7 +56,7 @@ for (const v of [null, "text", 4, [], {}]) {
   is(`an answer of ${JSON.stringify(v)} gives no graph`, !g || g.kind === "another graph", g?.kind);
 }
 
-const req = createRequire(import.meta.url),
+const req = createRequire(join(process.cwd(), "x.js")),
   { zodOutputFormat } = req("@anthropic-ai/sdk/helpers/zod") as { zodOutputFormat: (s: unknown) => { schema: Record<string, unknown> } },
   shape = JSON.stringify(zodOutputFormat(PictureAnswer).schema);
 is("the shape can be sent by the site", shape.includes('"additionalProperties":false') && shape.length < 12000, shape.length);

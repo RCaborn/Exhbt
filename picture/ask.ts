@@ -41,9 +41,7 @@ export const PictureAnswer = z.object({
   title: z.string(),
   bottom: Axis,
   side: Axis,
-  sets: z.array(
-    z.object({ name: z.string(), colour: z.string(), drawn: z.enum(DRAWN), keyX: z.number().nullable(), keyY: z.number().nullable() }),
-  ),
+  sets: z.array(z.object({ name: z.string(), colour: z.string(), drawn: z.enum(DRAWN), keyX: z.number().nullable(), keyY: z.number().nullable() })),
   marks: z.array(z.object({ set: z.number(), at: z.string(), value: z.number(), x: z.number(), y: z.number(), printed: z.string() })),
   boxes: z.array(
     z.object({ at: z.string(), low: z.number(), lowerQuarter: z.number(), middle: z.number(), upperQuarter: z.number(), high: z.number() }),
@@ -141,8 +139,14 @@ export function toOriginal(a: PictureAnswer, sent: { width: number; height: numb
  */
 export function readAnswer(raw: unknown): PictureAnswer | null {
   if (!raw || typeof raw !== "object") return null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- an answer in any shape at all: every field is put right by name below
   const a = structuredClone(raw) as Record<string, any>,
-    word = (v: unknown) => String(v ?? "").toLowerCase().replace(/[-_]/g, " ").trim(),
+    word = (v: unknown) =>
+      String(v ?? "")
+        .toLowerCase()
+        .replace(/[-_]/g, " ")
+        .trim(),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the same, for its lists
     list = (v: unknown): any[] => (Array.isArray(v) ? v : []),
     one = <T extends string>(v: unknown, all: readonly T[], or: T): T => all.find((k) => k === word(v)) ?? or;
   a.kind = one(a.kind, KINDS, /flow|not a|diagram|table|photo/.test(word(a.kind)) ? "not a graph" : "another graph");
@@ -152,17 +156,36 @@ export function readAnswer(raw: unknown): PictureAnswer | null {
     const x = (a[k] ??= {});
     x.type = one(x.type, SCALES, /log|ten/.test(word(x.type)) ? "scale of tens" : "names");
     x.title = typeof x.title === "string" ? x.title : "";
-    x.ticks = list(x.ticks).map((t) => ({ says: String(t?.says ?? ""), at: Number(t?.at) })).filter((t) => t.says && Number.isFinite(t.at));
+    x.ticks = list(x.ticks)
+      .map((t) => ({ says: String(t?.says ?? ""), at: Number(t?.at) }))
+      .filter((t) => t.says && Number.isFinite(t.at));
   }
   a.sets = list(a.sets).map((s) => ({
     name: String(s?.name ?? ""),
     colour: String(s?.colour ?? ""),
-    drawn: one(s?.drawn, DRAWN, /fit|trend|regress/.test(word(s?.drawn)) ? "fitted line" : /marker|point/.test(word(s?.drawn)) ? "line with markers" : /bar/.test(word(s?.drawn)) ? "bars" : "line"),
+    drawn: one(
+      s?.drawn,
+      DRAWN,
+      /fit|trend|regress/.test(word(s?.drawn))
+        ? "fitted line"
+        : /marker|point/.test(word(s?.drawn))
+          ? "line with markers"
+          : /bar/.test(word(s?.drawn))
+            ? "bars"
+            : "line",
+    ),
     keyX: typeof s?.keyX === "number" ? s.keyX : null,
     keyY: typeof s?.keyY === "number" ? s.keyY : null,
   }));
   a.marks = list(a.marks)
-    .map((m) => ({ set: Math.round(Number(m?.set)), at: String(m?.at ?? ""), value: Number(m?.value), x: Number(m?.x), y: Number(m?.y), printed: String(m?.printed ?? "") }))
+    .map((m) => ({
+      set: Math.round(Number(m?.set)),
+      at: String(m?.at ?? ""),
+      value: Number(m?.value),
+      x: Number(m?.x),
+      y: Number(m?.y),
+      printed: String(m?.printed ?? ""),
+    }))
     .filter((m) => [m.set, m.value, m.x, m.y].every(Number.isFinite));
   a.boxes = list(a.boxes);
   const got = PictureAnswer.safeParse(a);

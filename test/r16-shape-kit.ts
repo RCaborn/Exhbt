@@ -7,7 +7,7 @@ import { measure } from "../picture/measure";
 import type { RawTable } from "../read";
 import { drawnPdf, graphsOf, truth } from "./drawn-kit";
 import { answerOf, load, type Truth } from "./r15-picture-kit";
-import { SHAPED } from "./where";
+import { PICTURED, SHAPED } from "./where";
 
 export type Own = { id: string; by: "the file" | "the picture"; table: RawTable };
 
@@ -15,7 +15,7 @@ export type Own = { id: string; by: "the file" | "the picture"; table: RawTable 
 export async function everyGraph(): Promise<Own[]> {
   const out: Own[] = [];
   for (const t of truth) for (const [i, table] of graphsOf(await drawnPdf(t.id)).entries()) out.push({ id: `${t.id}#${i}`, by: "the file", table });
-  const at = join(SHAPED, "..", "r15-pictures");
+  const at = PICTURED;
   for (const f of readdirSync(at)
     .filter((q) => q.endsWith(".json"))
     .sort()) {

@@ -18,12 +18,11 @@ import { type Piece, pieces, shows, STAGE_CHARS, STAGE_WORDS, stagesOf, STEPS } 
 import { LOOKS } from "./looks";
 import { made } from "./made";
 import { end, is } from "./ok";
+import { OWN, STAGED } from "./where";
 
-const HERE = new URL(".", import.meta.url).pathname,
-  read = (f: string): string => (f.endsWith(".gz") ? gunzipSync(readFileSync(join(HERE, f))).toString("utf8") : readFileSync(join(HERE, f), "utf8")),
-  own = JSON.parse(read("own.json")) as (Checked & { id: string })[],
+const own = JSON.parse(readFileSync(OWN, "utf8")) as (Checked & { id: string })[],
   ALL: Record<string, Checked> = {
-    ...JSON.parse(read("stages-graphs.json.gz")),
+    ...JSON.parse(gunzipSync(readFileSync(STAGED)).toString("utf8")),
     ...Object.fromEntries(Object.entries(made()).map(([k, g]) => [`made-${k}`, g])),
     ...Object.fromEntries(own.map((g) => [`own-${g.id}`, g])),
   },

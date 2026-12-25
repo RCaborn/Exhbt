@@ -1,6 +1,7 @@
 import { formOf } from "../forms/all";
 import { countedAs } from "../forms/things";
-import { end, is, material, type Rows } from "./r14-h-kit";
+import { material, type Rows } from "./r14-h-kit";
+import { end, is } from "./ok";
 
 /* A line joins what has an order in time, distance, depth or dose. Thirty people put in order are thirty loose dots. */
 const n = [2, -1, 3, 0, -2, 1, 2, -3];

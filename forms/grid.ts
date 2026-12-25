@@ -624,8 +624,8 @@ function movesOf(t: Table): { name: string; across: string; v: string } | null {
   const rows = kept(t),
     cs = t.cols.filter((c) => !c.made && (c.type === "group" || c.type === "label") && !c.num && !ticked(c));
   let from = cs.find((c) => BEFORE.test(plainWord(c.name)) || /^first\b/i.test(plainWord(c.name))),
-    to = cs.find((c) => c !== from && (AFTER.test(plainWord(c.name)) || /^second\b/i.test(plainWord(c.name)))),
-    v = numbers(t).filter((c) => !SUMMED.test(c.name));
+    to = cs.find((c) => c !== from && (AFTER.test(plainWord(c.name)) || /^second\b/i.test(plainWord(c.name))));
+  const v = numbers(t).filter((c) => !SUMMED.test(c.name));
   // Asker and asked, passer and receiver: no heading says from or to, and the same names stand in both.
   if ((!from || !to) && cs.length === 2 && rows.length >= 8 && sameList(levelsOf(cs[0]!, rows), levelsOf(cs[1]!, rows))) [from, to] = cs;
   if (!from || !to || v.length !== 1 || cs.length > 2 || rows.length < 5) return null;

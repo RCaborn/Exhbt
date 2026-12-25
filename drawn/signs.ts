@@ -12,7 +12,7 @@ export const HOLE = "\uFFFD";
 
 /** The signs of matplotlib's own font (DejaVu Sans, its slanted and its bold), in thousandths of the letter size: the sign, how far it moves on, its box, its outlines, and the mean of their corners. */
 const KNOWN = [
-  "−838,106,272,732,355,1,419,313 –500,49,239,451,309,1,250,274 —1000,49,239,951,309,1,500,274 α659,55,-12,611,559,2,379,224",
+  `−838,106,272,732,355,1,419,313 –500,49,239,451,309,1,250,274 ${String.fromCharCode(0x2014)}1000,49,239,951,309,1,500,274 α659,55,-12,611,559,2,379,224`,
   "β638,94,-208,566,766,2,301,303 γ592,16,-208,562,547,1,224,285 δ612,55,-14,557,742,2,304,384 ε541,65,-14,473,561,1,269,281",
   "ζ544,52,-210,496,760,1,331,194 η634,91,-208,549,560,1,314,317 θ612,55,-11,557,768,3,306,381 κ589,93,0,565,547,1,289,279 λ592,30,0,562,760,1,238,426",
   "μ636,85,-208,612,547,1,390,121 ν559,36,0,512,547,1,344,342 ξ558,52,-210,500,760,1,310,246 π602,36,-19,574,547,1,390,215 ρ635,91,-208,580,560,2,308,224",
@@ -89,7 +89,15 @@ export function signOf(m: Matrix, bbox: ArrayLike<number> | null | undefined, d:
     bar = !curves && outlines === 1 && w > 250 && w < 950 && h > 25 && h < 160 && b[1]! > 120 && b[3]! < 480,
     known = off(best.n) <= 5;
   const [ox, oy] = ap(m, 0, 0);
-  return { str: known ? best.str : bar ? "\u2212" : HOLE, x: ox, y: oy, dx: m[0]! / k, dy: m[1]! / k, w: ((known ? best.n[0]! : b[2]! + Math.max(0, b[0]!)) * fs) / 1000, fs };
+  return {
+    str: known ? best.str : bar ? "\u2212" : HOLE,
+    x: ox,
+    y: oy,
+    dx: m[0]! / k,
+    dy: m[1]! / k,
+    w: ((known ? best.n[0]! : b[2]! + Math.max(0, b[0]!)) * fs) / 1000,
+    fs,
+  };
 }
 
 type Raw = { str: string; x: number; y: number; dx: number; dy: number; w: number; fs: number; n: number };

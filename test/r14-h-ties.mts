@@ -1,4 +1,5 @@
-import { drawn, end, is, material, seen, type Rows } from "./r14-h-kit";
+import { drawn, material, seen, type Rows } from "./r14-h-kit";
+import { end, is } from "./ok";
 
 /* Two readings are as high as each other, and the gap is measured from one of them: the reader is told of the other. */
 const file = (x: string, X: (string | number)[], a: string, A: number[], b: string, B: number[]): Rows => [
