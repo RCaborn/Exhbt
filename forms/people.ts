@@ -161,11 +161,12 @@ function swarm(v: { v: number; k: number }[], y: (v: number) => number, r: numbe
   return out;
 }
 /** Where the average turns: the highest or the lowest, where neither end is it. */
-function turn(M: readonly (number | null)[]): number {
+function turn(M: readonly (number | null)[], span = 0): number {
   const v = M.map((q) => q ?? NaN),
     hi = v.indexOf(Math.max(...v.filter((q) => !Number.isNaN(q)))),
     lo = v.indexOf(Math.min(...v.filter((q) => !Number.isNaN(q)))),
-    inner = (k: number) => k > 0 && k < v.length - 1;
+    // A wobble in the middle is no turn: it has to stand off both ends by a fifth of what the averages run over.
+    inner = (k: number) => k > 0 && k < v.length - 1 && [v[0]!, v.at(-1)!].every((q) => !(Math.abs(v[k]! - q) < span * 0.2));
   return inner(hi) ? hi : inner(lo) ? lo : -1;
 }
 function reach(g: Graph, P: Panel[]): [number, number] {
@@ -210,8 +211,11 @@ function draw(s: Scene, g: Graph): void {
       Math.max(...P.flatMap((p) => p.mids.map((v) => (v === null ? 0 : s.size([{ text: f(v), size: z1, weight: "f" }]).w)))),
     bare = (v: number) => (clocked(g) ? avg(g, v) : say(v, dpOf(g), /^[£$€%°]/.test(unitOf(g) ?? "") ? unitOf(g) : undefined)),
     // A long unit is on the scale already: it leaves the numbers where the lines between them would have no room.
-    told = pair && 2 * wide((v) => avg(g, v), size0) + 20 > pw * 0.62 ? bare : (v: number) => avg(g, v),
+    // So do the numbers over two panels, where the last of one would run into the first of the next, "1,267 ms 700 ms".
+    told = (pair ? 2 * wide((v) => avg(g, v), size0) + 20 > pw * 0.62 : lines && P.length > 1) ? bare : (v: number) => avg(g, v),
     size = pair && 2 * wide(told, size0) + 20 > pw * 0.72 ? z : size0,
+    allMids = P.flatMap((p) => p.mids.filter((v) => v !== null)),
+    span = Math.max(...allMids) - Math.min(...allMids),
     numW = wide(told, size),
     name = g.name("v");
   // The scale's own name, then the panels' names, then the averages of each column where they can't stand at a line's end.
@@ -314,11 +318,12 @@ function draw(s: Scene, g: Graph): void {
     }
     if (!pair) {
       // The averages stand in one row over their columns, clear of everybody's marks. The turn of a line is the largest of them.
-      const T = lines ? turn(p.mids) : -1,
+      const T = lines ? turn(p.mids, span) : -1,
         room = Math.min(...xs.slice(1).map((v, k) => v - xs[k]!)),
         W = p.mids.map((v) => (v === null ? 0 : s.size([{ text: told(v), size: z, weight: "b" }]).w)),
         all = Math.max(...W) + 6 <= room,
-        want = new Set(all ? A.map((_, k) => k) : [0, T, A.length - 1]);
+        mid1 = T > 0 && [0, A.length - 1].every((k) => Math.abs(xs[k]! - xs[T]!) >= (W[k]! + W[T]!) / 2 + 6),
+        want = new Set(all ? A.map((_, k) => k) : [0, ...(mid1 ? [T] : []), A.length - 1]);
       p.mids.forEach((v, k) => {
         if (v === null || !want.has(k)) return;
         const loud = !lines || k === T || (T < 0 && (k === 0 || k === A.length - 1)),
@@ -344,7 +349,7 @@ function draw(s: Scene, g: Graph): void {
         ) + 4,
       );
     else {
-      const each = pair ? pw / 2 - 5 : pw / A.length - 6,
+      const each = pair ? pw / 2 - 5 : Math.min(pw / A.length, (xs.at(-1)! - xs[0]!) / (A.length - 1)) - 6,
         F = A.map((n) => {
           const f = fitRows(s, n, each, "b", 3);
           return f.some((q) => q.endsWith("\u2026")) && n.includes(",") ? fitRows(s, n.split(",")[0]!, each, "b", 3) : f;

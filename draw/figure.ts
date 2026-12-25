@@ -340,7 +340,7 @@ const NUMBER = ["no", "one", "two", "three", "four", "five", "six", "seven", "ei
   tally = (t: string): string => {
     const ruled = /^(\d[\d,]* of \d[\d,]* [a-z ]+ left out): /i.exec(t); // How many of how many. The reasons wait behind the press.
     if (ruled) return ruled[1]!;
-    const short = /^(\d[\d,]* [a-z]+) with a number missing left out\.?$/i.exec(t); // A pupil or a player, by their own word.
+    const short = /^(\d[\d,]* [a-z]+)(?: with a number missing left out| left out, (?:each )?with a number missing)\.?$/i.exec(t); // A pupil or a player, by their own word.
     if (short) return `${short[1]!} left out`;
     const m = /^(.+?)(?: (row|reading|column|record|answer)s?)?(?: marked as not used)?(?: (?:is|are))? left out\.?$/i.exec(t);
     if (!m) return /^No (?:figure|reading)s? for .*\d.*,/.test(t) ? "Some figures are missing" : t;

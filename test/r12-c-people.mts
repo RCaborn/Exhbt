@@ -394,7 +394,7 @@ const four = Array.from({ length: 88 }, (_, i) => {
     ["Pupils 3, 8 and 11 are left out.", /3 pupils left out/, /Pupils 3/],
     ["Volunteer V2 is left out.", /1 volunteer left out/, /V2/],
     ["Mill 7 is left out.", /Mill 7|1 row left out/, /1 mill/],
-    ["3 pupils with a number missing left out.", /3 pupils/, /1 pupil /],
+    ["3 pupils left out, each with a number missing.", /3 pupils/, /1 pupil /],
     ["Subject lines are left out.", /Subject lines|row left out/, /participant/],
     ["The \u201cChild total\u201d row is left out.", /Child total|row/, /1 child/],
   ] as [string, RegExp, RegExp][])

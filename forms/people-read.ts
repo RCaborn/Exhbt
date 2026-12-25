@@ -333,9 +333,13 @@ export function crosses(want: (Asked | null)[][]): boolean {
   const [a, b] = want as Asked[][];
   return (a![0]!.v - b![0]!.v) * (a![1]!.v - b![1]!.v) < 0 && (a![0]!.v - a![1]!.v) * (b![0]!.v - b![1]!.v) < 0;
 }
-/** "4 patients with a number missing left out." */
+/** "4 patients left out, each with a number missing." */
 const goneOf = (n: number, who: string, short: boolean): string[] =>
-  n > 0 ? [`${n} ${n === 1 ? who : who === "person" ? "people" : plural(who, 2)}${short ? " with a number missing" : ""} left out.`] : [];
+  n > 0
+    ? [
+        `${n} ${n === 1 ? who : who === "person" ? "people" : plural(who, 2)} left out${short ? (n === 1 ? ", with a number missing" : ", each with a number missing") : ""}.`,
+      ]
+    : [];
 /** Rows that were copied and are people themselves, by a code: "P01", "Child 9". */
 export function themselves(p: Copied, m: Material, text: string): People | null {
   if (p.across.length < 2 || p.across.length > 9 || p.rows.length < 5 || p.rows.length > 400) return null;

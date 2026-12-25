@@ -3,7 +3,7 @@ import { placeIn, placeSets } from "./forms/maps";
 import { plainName, unitFactor } from "./num";
 import { wordNumber } from "./written";
 import { has, type Col, type Table } from "./table";
-import { saysDropped, tame, type Sentence } from "./text";
+import { saysDropped, saysOut, tame, type Sentence } from "./text";
 
 /**
  * Rows the write-up says were left out by a rule and not by name: "I removed unfinished ones and anyone who failed the attention check", "error trials and
@@ -12,12 +12,22 @@ import { saysDropped, tame, type Sentence } from "./text";
  */
 type Rule = { col: Col; out: (i: number) => boolean; says: (n: number) => string; at: Sentence };
 const ONLY =
-    /\b(?:only|just) (?:the )?(?:correct|right|complete[d]?|finished|valid)\b|\b(?:used|kept|analy[sz]ed|counted|included|took|averaged) (?:only|just)\b|\b(?:only|just) (?:ever )?(?:used|kept|analy[sz]ed|counted|included|took|averaged|timed) (?:the |their )?(?:correct|right|accurate|complete[d]?|finished|valid)\b/i,
-  WENT =
-    /\bwent\b|\bcut\b|\bt(?:ook|aken?|aking) (?:them )?out\b|\b(?:is|are|was|were)(?: not|n['\u2019]t) in (?:the|these|my|any of the) (?:\w+ )?(?:times?|averages?|means?|numbers?|figures?|results?|table|graph|analysis)\b|\bset aside\b|\btrimmed\b|\brejected\b|\bthrew\b|\bscreened out\b|\bfiltered\b|\bdidn['\u2019]t (?:use|count|include)\b|\bdropped\b|\bstripped\b/i;
+  /\b(?:only|just) (?:the )?(?:correct|right|complete[d]?|finished|valid)\b|\b(?:used|kept|analy[sz]ed|counted|included|took|averaged) (?:only|just)\b|\b(?:only|just) (?:ever )?(?:used|kept|analy[sz]ed|counted|included|took|averaged|timed) (?:the |their )?(?:correct|right|accurate|complete[d]?|finished|valid)\b/i;
+/** What can be left out of a table. A ball is dropped, a core is taken out and a rod is cut, and each of them is still a row. */
+const DATA =
+    "(?:them|these|those|ones?|others?|more|trials?|rows?|answers?|responses?|replies|people|persons?|participants?|respondents?|volunteers?|students?|pupils?|anyone|anybody|everyone|everybody|(?<!\\d )times?|goes|forms?|readings?|results?|scores?|surveys?|questionnaires?|outliers?|errors?|mistakes?|entries|records?|data)",
+  WENT = new RegExp(
+    [
+      `\\b(?:cut|threw|dropped|stripped|filtered|trimmed|rejected|set|t(?:ook|aken?|aking)|screened|got rid of|set aside|did(?: not|n['\u2019]t) (?:use|count|include))(?: out| aside)? (?:[\\w,'\u2019-]+ ){0,5}?${DATA}\\b(?! (?:from|off|down) (?!the (?:data|file|averages?|analysis|table)))`,
+      `\\b(?:which|that) (?:took out|cut|dropped|threw out|stripped)\\b`,
+      `\\b${DATA}(?: \\w+){0,6}? (?:went(?! (?:up|down|over|under|to|from|on|through|into|first|back))|(?:was|were|are|is|been) (?:also )?(?:cut|dropped|stripped|filtered|trimmed|rejected|set aside|taken out|screened out))\\b`,
+      `\\b(?:is|are|was|were)(?: not|n['\u2019]t) in (?:the|these|my|any of the) (?:\\w+ )?(?:times?|averages?|means?|numbers?|figures?|results?|table|graph|analysis)\\b`,
+    ].join("|"),
+    "i",
+  );
 /** "I thought about dropping them but did not", "I kept them in": the rows are talked about and stay. */
 const KEPT =
-  /\b(?:kept|keeping|left|leaving) (?:them|these|those|it|all of them|everything|every (?:one|trial|row|answer))(?: \w+)? in\b|\b(?:thought about|considered|tempted to|could have|decided (?:against|not to)|chose not to)\b|\bbut (?:I |we )?(?:did not|didn['\u2019]t|kept|decided not)\b|\b(?:did not|didn['\u2019]t|never) (?:drop|remove|exclude|take|leave|cut|throw|reject|discard)\b|\b(?:removed|excluded|dropped|rejected|left out|took out) (?:nobody|no one|none|nothing|no (?:trials?|rows?|answers?|people|participants?|data))\b/i;
+  /\b(?:kept|keeping|left|leaving) (?:them|these|those|it|all of them|everything|every (?:one|trial|row|answer))(?: \w+)? in\b|\bkept (?:them|everything|every one)\b(?! (?:apart|separate|out))|\b(?:thought about|considered|(?:was|were) tempted to|could have|decided (?:against|not to)|chose not to) (?:leav|drop|tak|remov|exclud|cut|throw|reject|discard)|\bbut (?:in the end )?(?:I |we )?(?:did not|didn['\u2019]t|decided not)(?: to)?(?=[.,;]|$| because| in the end)|\b(?:I|we) (?:did not|didn['\u2019]t|never) (?:drop|remove|exclude|take (?:\w+ ){0,4}?out|leave (?:\w+ ){0,4}?out|cut|throw|reject|discard)\b|\b(?:removed|excluded|dropped|rejected|left out|took out) (?:nobody|no one|none|nothing|no (?:trials?|rows?|answers?|people|participants?|data))\b/i;
 const numOf = (s: string): number => Number(s.replace(/,/g, ""));
 const code = (c: Col, i: number): string => (c.num ? (has(c, i) ? String(c.num[i]) : "") : (c.raw[i] ?? "").trim().toLowerCase());
 const spread = (c: Col, t: Table): Map<string, number> => {
@@ -44,7 +54,10 @@ function rules(t: Table, all: Sentence[]): Rule[] {
     // What a sentence says was kept in is no rule, and neither is one the next sentence takes back.
     if (
       KEPT.test(s.text) ||
-      (all[k + 1] && KEPT.test(all[k + 1]!.text) && /\b(?:them|these|those|it|did not|didn['\u2019]t)\b/i.test(all[k + 1]!.text))
+      (all[k + 1] &&
+        KEPT.test(all[k + 1]!.text) &&
+        !saysOut(all[k + 1]!.text) &&
+        /\b(?:them|these|those|it|did not|didn['\u2019]t)\b/i.test(all[k + 1]!.text))
     )
       return;
     const T = s.text,
