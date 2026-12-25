@@ -98,16 +98,17 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   if (s.words && !windowed) {
     if (mids.length && !key) {
       // Each line is named where it ends, in the margin kept for it.
-      const h = s.tag * LEAD, e = mids.map((m, k) => ({ m, l: [...tags[k]!.map((text, j) => ({ text, weight: "b" as const, ...(j ? {} : { dot: m.strong ? "strong" as const : "soft" as const }) })), ...(told[k] ? [{ text: told[k]! }] : [])], y: m.pts[m.pts.length - 1][1] - (tags[k]!.length * h) / 2 })).sort((a, b) => a.y - b.y);
+      const h = s.tag * LEAD, e = mids.map((m, k) => ({ m, l: [...tags[k]!.map((text) => ({ text, weight: "b" as const })), ...(told[k] ? [{ text: told[k]! }] : [])], y: m.pts[m.pts.length - 1][1] - (tags[k]!.length * h) / 2 })).sort((a, b) => a.y - b.y);
       const over = e.length > 1 ? e[0]!.y + e[0]!.l.length * h + 2 - e[1]!.y : 0; if (over > 0) { e[0]!.y -= over / 2; e[1]!.y += over / 2; }
-      for (const q of e) s.write("groups", q.l, right + 8, q.y);
+      // A name has a piece of its own line before it. A dot there would be read as one more reading.
+      for (const q of e) { s.write("groups", q.l, right + 8 + DOT, q.y); s.line("groups", `M${r1(right + 8)} ${r1(q.y + s.tag * 0.64)}h9`, `gx-run ${q.m.strong ? "gx-s-strong" : "gx-s-deep"}`); }
     }
     else if (!by && ys.length > 1 && !(facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])))) ys.forEach((n, k) => { const p = pts.filter((q) => q.k === k), best = p.reduce((a, b) => (k ? b.p[1] > a.p[1] : b.p[1] < a.p[1]) ? b : a); s.callout("groups", s.named(short(g.name(n))), { x: best.p[0], y: best.p[1], r: rad }, box, { near: 10, far: 200 }); });
   }
   s.h = Math.max(s.h, end + 2);
   if (!windowed) s.hits = { x: pts.map((q) => q.p[0]), y: pts.map((q) => q.p[1]), shade: pts.map((q) => (strong(q.i, q.k) ? "strong" : "soft")), steps: order(pts.map((_, i) => i), (H.length ? H : hot.length ? hot : pts).map((q) => pts.indexOf(q)), pts.map((q) => q.p[0]), pts.map((q) => -q.p[1])), read: (j) => said(g, pts[j].i, ys, strong) };
 }
-/** "10.3 to 13.6": one line's first average and its last, under its name. Null where fewer than three readings stand at either end. */
+/** "8.4 to 11.2": one line's first average and its last, under its name. Null where fewer than three readings stand at either end. */
 function fromTo(rows: number[], X: (number | null)[], Y: (number | null)[], by: (number | null)[], k: number, mid: (v: number[]) => number, dp: number, u?: string): string | null {
   const mine = rows.filter((i) => by[i] === k), at = (x: number | null) => mine.filter((i) => X[i] === x).map((i) => Y[i]!), a = at(X[mine[0]!] ?? null), b = at(X[mine[mine.length - 1]!] ?? null); if (!mine.length || a.length < 3 || b.length < 3 || X[mine[0]!] === X[mine[mine.length - 1]!]) return null;
   const p = mid(a), q = mid(b), big = Math.max(Math.abs(p), Math.abs(q)), d = big >= 100 ? 0 : Math.min(dp + 1, big >= 10 ? 1 : 2); return `${number(p, d)} to ${unit(number(q, d), u)}`;

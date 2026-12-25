@@ -27,7 +27,7 @@ export type Col = {
   made?: string;
   /** A column worked out the way the write-up says: worked.ts. */
   rank?: boolean; work?: Worked;
-  /** The short name the write-up gives it: "CNR". */
+  /** The short name the write-up gives it: "BMI". */
   alias?: string;
   /** How a made stage column maps to its source: conditions on x for each level, in the slice grammar. */
   spans?: { on: string; where: string[] };

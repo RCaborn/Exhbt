@@ -7,7 +7,7 @@ import { has, type Table } from "./table";
 import type { Said, Sentence } from "./text";
 
 const BARE = /^(?:no|non|not|without|w\/o|un)[\s_-]?/i, WITHOUT = /\bwithout\b|\bno \w+|\bnone\b|\bnot\b/i;
-/** The group a part of a sentence is about, where the file says it in a code: PUN for "punishment", NOPUN for "without it". */
+/** The group a part of a sentence is about, where the file says it in a code: COV for "covered", NOCOV for "without it". */
 function whose(levels: string[], part: string): string | null {
   const root = (l: string) => l.toLowerCase().replace(BARE, "").replace(/[^a-z]/g, ""), words = part.toLowerCase().match(/[a-z]+/g) ?? [], plain = levels.find((l) => !BARE.test(l)), bare = levels.find((l) => BARE.test(l));
   if (levels.length === 2 && plain && bare && root(bare).startsWith(root(plain).slice(0, 3)) && root(plain).length >= 3) { if (WITHOUT.test(part)) return bare; return words.some((w) => w.startsWith(root(plain)) || root(plain).startsWith(w) && w.length >= 4) ? plain : null; }

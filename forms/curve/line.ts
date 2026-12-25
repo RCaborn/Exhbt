@@ -101,7 +101,7 @@ const namedAt = (w: Say): string => { const q = /(?:^|[\s(])(?:the|a|an|its|and|
 
 /** A curve that only falls has its lowest reading where the readings stop, and that is no trough. */
 const atEdge = (c: Curve, x: number): boolean => { const T = through(c); return x === T[0]!.x || x === T[T.length - 1]!.x; };
-/** Where a running share is cut into classes: "80%, from 49 lines, class A". */
+/** Where a running share is cut into classes: "70%, from 12 parts, class A". */
 const cutPins = (r: { cuts: [string, number, number][]; row: string; of: string }): Mark[] => { let n = 0; return r.cuts.map(([name, , count], k) => { n += count; return { kind: "at", at: n, axis: "y", dp: 0, words: `from ${number(n, 0)} ${r.row}s, ${k ? `${r.of ? `${r.of === "category" ? "categorie" : r.of}${r.of === "class" ? "es" : "s"} ` : ""}${r.cuts.slice(0, k + 1).map((c) => c[0]).join(" and ")}` : `${r.of ? `${r.of} ` : ""}${name}`}`, of: 0 } as Mark; }); };
 function pinsFor(g: Graph, m: Material, o: { bar: boolean; title: string }): Mark[] {
   const C = curvesOf(g), says = saysOf(m), out: (Mark & { s: number; w: Say })[] = [], unit = (a: "x" | "y") => unitOf(g, a), add = (q: Mark, w: Say) => { const p = place(C.find((c) => c.k === q.of)!, q.kind, q.at); if (!p || out.some((e) => { const r = place(C.find((c) => c.k === e.of)!, e.kind, e.at); return e.of === q.of && (e.kind === q.kind || r && Math.abs(r.x - p.x) < 1e-9 && Math.abs(r.y - p.y) < 1e-9); })) return; out.push({ ...q, w, s: (o.title.includes(w.text) ? 0 : 20) + out.length }); };

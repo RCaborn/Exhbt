@@ -1,16 +1,17 @@
 import { isGap, plainName, rankLink, round, squash, fitLine, stats } from "./num";
 import { has, type Col, type Table } from "./table";
 import { cutsIn, type Said, type Sentence } from "./text";
+import { whenOf } from "./when";
 
 /**
- * A column nobody typed, worked out the way the write-up says it was: "turnout is ballots divided by electorate", "contaminant weight as
- * a share of the total", eight answers added up with two of them turned round. It is taken only when it gives back the write-up's own numbers
+ * A column nobody typed, worked out the way the write-up says it was: "yield is grain divided by area", "unsold loaves as
+ * a share of those baked", eight answers added up with two of them turned round. It is taken only when it gives back the write-up's own numbers
  * (its averages, its medians, its correlation, to the places printed), so a sum misread here can't reach a picture.
  */
 export type Worked = {
-  /** The sum in the file's own names: "ballots cast divided by electorate". */
+  /** The sum in the file's own names: "grain divided by area". */
   sum: string;
-  /** What each row's own sum is, for a press: "2,040 of 7,494". */
+  /** What each row's own sum is, for a press: "12 of 140". */
   each: string[];
   /** Which average the write-up uses for it, by its own numbers. */
   centre: "mean" | "median";
@@ -43,7 +44,7 @@ const NAMED = /(?:^|[.;,:]\s*|\b(?:i|we)\s+(?:then |also |first )?(?:worked out|
 const clean = (s: string): string => squash(s).replace(/^(?:(?:so|then|also|here|and) )?(?:(?:i|we|they|you) (?:then |also |first )?(?:worked out|calculated|computed|defined|expressed|measured|took|used|recorded|treated|counted|found|got) )?(?:(?:the|a|an|my|our|its|each \S+'s) )?/i, "").trim();
 const cap = (s: string): string => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
-/** "The height:length ratio", "the ratio of height to length". */
+/** "The width:length ratio", "the ratio of width to length". */
 function ratios(all: Sentence[], cols: Col[]): Sum[] {
   const out: Sum[] = []; for (const s of all) for (const re of [/\b([a-z]+(?: [a-z]+)?)\s?(?::|\/|-to-|\sto\s)\s?([a-z]+(?: [a-z]+)?)\s+ratios?\b/gi, /\bratios? (?:of|between) ([a-z ]{3,40}?) (?:to|and) ([a-z ]{3,30})/gi]) for (const m of s.text.matchAll(re)) { const a = spokenOf(cols, m[1]!, true), b = spokenOf(cols, m[2]!, false); if (a && b && a !== b) out.push({ name: `${cap(plainName(a.say ?? a.name).toLowerCase())} to ${plainName(b.say ?? b.name).toLowerCase()} ratio`, a, b, power: 1, share: false, how: "over", said: s }); }
   return out;
@@ -69,7 +70,7 @@ const KNOWN: Recipe1[] = [
 /* ---------------- a score added up from answers ---------------- */
 
 type Run = { stem: string; cols: Col[]; no: number[] };
-/** "SQ_1 … SQ_8": answers on one short scale, numbered under one name. */
+/** "Q_1 … Q_6": answers on one short scale, numbered under one name. */
 function runsOf(t: Table): Run[] {
   const by = new Map<string, Run>(); for (const c of t.cols) { if (!c.num || c.made || c.errorOf || c.dp > 0 || c.type === "date") continue; const m = /^(.*?[A-Za-z])[\s_.#-]*(\d{1,2})[a-z]?(?:\b|_)(.*)$/.exec(c.name.trim()); if (!m) continue; const k = m[1]!.toLowerCase().replace(/[\s_.-]+$/, ""), r = by.get(k) ?? { stem: m[1]!, cols: [], no: [] }; r.cols.push(c); r.no.push(Number(m[2])); by.set(k, r); }
   return [...by.values()].filter((r) => r.cols.length >= 3 && r.cols.length <= 40 && new Set(r.no).size === r.no.length).filter((r) => { const v = r.cols.map((c) => stats(Array.from(c.num!).filter((x) => !Number.isNaN(x)))); const lo = Math.min(...v.map((q) => q?.min ?? 0)), hi = Math.max(...v.map((q) => q?.max ?? 99)); return lo >= 0 && hi - lo >= 1 && hi - lo <= 10; });
@@ -142,6 +143,7 @@ export function worked(t: Table, all: Sentence[], said: Said[]): void {
       const hit = best(list, [s.a, s.b]); if (hit) { const c = add(hit.q, hit.h); const code = new RegExp(`${hit.q.name.replace(/[^\w ]/g, ".")}\\s*\\(([A-Z][A-Za-z]{1,7})\\)`, "i").exec(text)?.[1]; if (code) c.alias = code; any = true; } }
     if (!any) break;
   }
+  if (!kept) { const list = changed(t, prose); if (list.length) { const hit = best(list, list.flatMap((q) => q.from)); if (hit) add(hit.q, hit.h); } }
   if (!kept) cutUp(t, prose, said);
   /* Answers added up. */
   if (!late()) for (const r of runsOf(t)) { const flip = turnedIn(r, prose, (t.over ?? []).join(" | ")), [lo, hi] = ends(r, prose), n = r.cols.length, name = scoreName(r, text); if (!name || t.cols.some((c) => !c.made && plainName(c.name).toLowerCase() === name.toLowerCase())) continue;
@@ -149,8 +151,21 @@ export function worked(t: Table, all: Sentence[], said: Said[]): void {
     const sus = n === 10 && /\b(?:system usability scale|SUS)\b/.test(text) ? [{ ...add1([2, 4, 6, 8, 10], false), name: "SUS score" }].map((q) => ({ ...q, v: q.v.map((x) => (x - 10 * lo) * (100 / (10 * (hi - lo)))), sum: "ten answers added up by the System Usability Scale's own rule", weight: 1.2 })) : [];
     const hit = best([...sus, add1(flip, false), add1(flip, true), ...(flip.length ? [add1([], false), add1([], true)] : [])], r.cols); if (hit) add(hit.q, hit.h); if (late()) break; }
 }
+const MOVED = "change|loss|gain|increase|decrease|reduction|drop|fall|rise|growth|saving|recovery", CHANGED = new RegExp(`\\b(?:percentage|per ?cent|%) ((?:[a-z]+ ){0,2}?)(${MOVED})\\b|\\b((?:[a-z]+ )?)(${MOVED})\\b[^.;]{0,50}?\\b(?:as|in|into) (?:a |the )?(?:percentages?|per ?cent|%)`, "i"), SMALLER = /loss|decrease|reduction|drop|fall|saving/i;
+/** "Initial height" and "final height": where a reading was started from, and where it got to. */
+const endOf = (n: string): { kind: string; at: number } | null => (/^(?:initial|starting|start|original|opening)\b|\b(?:initial|at (?:the )?start)$/i.test(n) ? { kind: "Ends", at: 0 } : /^(?:final|ending|end|closing|finishing)\b|\b(?:final|at (?:the )?end)$/i.test(n) ? { kind: "Ends", at: 1 } : null);
+/** "Percentage weight loss", worked out from the two readings of each row that stand before and after. */
+function changed(t: Table, prose: Sentence[]): Try[] {
+  const m = prose.map((s) => CHANGED.exec(s.text)).find(Boolean); if (!m) return []; const word = (m[2] ?? m[4])!.toLowerCase(), told = (m[1] ?? m[3] ?? "").trim().toLowerCase().split(" ").filter((w) => w.length > 2 && !SMALL.test(w) && !/^(?:this|that|and|with|was|were|then|from|any)$/.test(w)).join(" ");
+  const cs = measured(t).filter((c) => !c.made && c.type === "number").map((c) => ({ c, w: endOf(plainName(c.name)) ?? whenOf(c.name) })).filter((q) => !!q.w), out: Try[] = [];
+  for (const a of cs) for (const b of cs) { if (a === b || a.w!.kind !== b.w!.kind || !(a.w!.at < b.w!.at) || (a.c.unit ?? "") !== (b.c.unit ?? "")) continue; const A = known(a.c), B = known(b.c), shared = wordsOf(a.c.name).filter((w) => B.includes(stem(w)) && A.includes(stem(w))), thing = told || shared.join(" "); if (!shared.length && !told) continue;
+    const v = Float64Array.from({ length: t.n }, (_, i) => (has(a.c, i) && has(b.c, i) && a.c.num![i]! > 0 ? ((b.c.num![i]! - a.c.num![i]!) / a.c.num![i]!) * 100 * (SMALLER.test(word) ? -1 : 1) : NaN)), rows = Array.from(v.keys()).filter((i) => t.keep[i] && !Number.isNaN(v[i]!));
+    if (t.cols.some((c) => !!c.num && !c.made && c !== a.c && c !== b.c && rows.filter((i) => has(c, i) && Math.abs(Math.abs(c.num![i]!) - Math.abs(v[i]!)) <= Math.max(0.6 * 10 ** -c.dp, Math.abs(v[i]!) * 0.006)).length >= rows.length * 0.9)) continue;
+    out.push({ name: cap(`${thing} ${word}`.trim()), sum: `the ${word} from ${low(a.c)} to ${low(b.c)}, as a percentage of ${low(a.c)}`, v, from: [a.c, b.c], unit: "%", share: true, each: Array.from({ length: t.n }, (_, i) => (Number.isNaN(v[i]!) ? "" : `from ${shown(a.c, i)} to ${shown(b.c, i)}`)), says: new RegExp(`${word.slice(0, 5)}|per ?cent|%`, "i"), weight: 1 }); }
+  return out;
+}
 const CLASSED = /\b(?:([Cc]lass|[Gg]roup|[Tt]ier|[Bb]and|[Cc]ategory|[Gg]rade)(?:es|s)?\s+)?(?!(?:[Cc]lass|[Gg]roup|[Tt]ier|[Bb]and|[Cc]ategory|[Gg]rade)(?:es|s)?\b)([A-Z]|[A-Z]?[a-z]{3,}(?: movers?| sellers?| lines?)?)\b[^.;|]{0,60}?\b(?:first|top)\s+(\d{1,2})\s?(?:%|per ?cent)[^.;|]{0,50}?\b([A-Z]|[A-Z]?[a-z]{3,}(?: movers?| sellers?| lines?)?)\b\s+(?:is |are |was |were |as |took |takes |covers |covering |being |for )?(?:the )?next\s+(\d{1,2})\s?(?:%|per ?cent)?[^.;|]{0,40}?\b([A-Z]|[A-Z]?[a-z]{3,}(?: movers?| sellers?| lines?)?)\b\s+(?:is |are |was |were |as |took |takes |covers |covering |being |for )?(?:the )?(?:rest|remain\w*|last|others?)\b/;
-/** "Class A is the first 80% of picks, B the next 15% and C the rest": the rows ranked, added up from the top, and cut where the write-up cuts them. Kept only where it leaves as many in each class as the write-up counts. */
+/** "Class A is the first 70% of cost, B the next 20% and C the rest": the rows ranked, added up from the top, and cut where the write-up cuts them. Kept only where it leaves as many in each class as the write-up counts. */
 function cutUp(t: Table, prose: Sentence[], said: Said[]): void {
   const q = prose.map((s) => CLASSED.exec(s.text)).find(Boolean); if (!q || t.n < 12 || t.cols.some((c) => c.made && c.work)) return; const text = prose.map((s) => s.text).join(" "); if (!/\b(?:cumulative\w*|running total|rank\w*|pareto|added up from the (?:top|largest|biggest))\b/i.test(text)) return;
   const names = [q[2]!, q[4]!, q[6]!], word = cap((q[1] ?? "class").toLowerCase()), first = Number(q[3]), next = first + Number(q[5]); if (new Set(names).size < 3 || next >= 100 || t.cols.some((c) => c.type === "group" && names.every((n) => c.levels!.includes(n)))) return;
@@ -164,7 +179,7 @@ function cutUp(t: Table, prose: Sentence[], said: Said[]): void {
 }
 /** Whether a column that already stands there holds the same: then nothing has to be worked out. */
 function parted(t: Table, a: Col, b: Col, power: number): boolean { return t.cols.some((c) => c !== a && c !== b && !!c.num && !c.made && (() => { let n = 0, ok = 0; for (let i = 0; i < t.n && n < 200; i++) if (t.keep[i] && has(a, i) && has(b, i) && has(c, i) && b.num![i]) { n++; const v = a.num![i]! ** power / b.num![i]!, w = c.num![i]!; if ([1, 100].some((k) => Math.abs(v * k - w) <= Math.max(0.6 * 10 ** -c.dp, Math.abs(w) * 0.006))) ok++; } return n > 2 && ok >= n * 0.9; })()); }
-/** What a score is called: "sleep score", by the write-up, and only where the word before "score" is one the answers are about. */
+/** What a score is called: "worry score", by the write-up, and only where the word before "score" is one the answers are about. */
 function scoreName(r: Run, text: string): string {
   const tally = new Map<string, number>(); for (const m of text.matchAll(/\b([a-z][a-z-]+(?: [a-z][a-z-]+)?) (score|scale|index|total)s?\b/gi)) { const w = m[1]!.toLowerCase().split(" ").filter((q) => !/^(?:the|a|an|my|our|their|its|this|that|higher|lower|high|low|mean|median|average|total|overall|each|on|of|in|and|with|for|by|same|whole|final|every|item|likert|point|both|was|were|is|had|raw|summed)$/.test(q)); if (w.length) tally.set(w.join(" "), (tally.get(w.join(" ")) ?? 0) + (m[2]!.toLowerCase() === "score" ? 1.5 : 1)); }
   const best = [...tally].sort((a, b) => b[1] - a[1])[0]?.[0]; if (best) return `${cap(best)} score`; return /^[A-Z]{2,6}$/.test(r.stem.trim()) && new RegExp(`\\b${r.stem.trim()}\\b`).test(text) ? `${r.stem.trim()} score` : "";
@@ -182,7 +197,7 @@ export function viewsOf(t: Table): View[] {
     if (first?.as === "link") links(); steps(); groups(); links(); if (!w.by.length && c === last[0]) add({ form: "marks", y: c.name, says: `${name}, a dot for each ${rows}` }); }
   return out;
 }
-/** "49 of the lines make the first 80%": the running share as a curve, offered where the write-up cuts the rows into classes by it. */
+/** "A few of the parts make most of the cost": the running share as a curve, offered where the write-up cuts the rows into classes by it. */
 export function runningOf(t: Table): { x: string; y: string; says: string } | null {
   const y = t.cols.find((c) => c.work?.runs), x = t.cols.find((c) => c.rank); return x && y ? { x: x.name, y: y.name, says: `${low(y)}, %, down the ${y.work!.runs!.row}s from the most, cut into ${y.work!.runs!.cuts.map((c) => c[0]).join(" and ")}` } : null;
 }

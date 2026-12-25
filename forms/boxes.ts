@@ -34,7 +34,7 @@ function rowNames(t: Table): { at: (i: number) => string; head: string } | null 
   const one = namer(t); if (one) return { at: (i) => squash(one.raw[i] ?? ""), head: one.name }; const w = t.cols.filter((c) => !c.made && !read(c.name).part && (c.type === "label" || c.type === "group")).slice(0, 3);
   for (const a of w) for (const b of w) { if (a === b || UNLIKE.test(a.name) || UNLIKE.test(b.name)) continue; const at = (i: number) => (a.raw[i] && b.raw[i] ? `${squash(a.raw[i]!)}, ${squash(b.raw[i]!)}` : ""), all = kept(t).map(at); if (all.length > 1 && all.every(Boolean) && new Set(all).size === all.length) return { at, head: a.name }; } return null;
 }
-/** "Background SD" is no spread of an "insert mean": each heading names a thing the other hasn't got. */
+/** "Noise SD" is no spread of a "signal mean": each heading names a thing the other hasn't got. */
 const apart = (a: string, b: string): boolean => { const w = (s: string) => s.toLowerCase().replace(/[([][^)\]]*[)\]]/g, " ").split(/[^a-z]+/).filter((q) => q.length > 2), A = w(a), B = w(b); return A.some((q) => !B.includes(q)) && B.some((q) => !A.includes(q)); };
 function find(t: Table): Found[] {
   const out: Found[] = [], done = (f: Found) => { f.rows = f.rows.filter((r) => r.name && !/^(?:total|all|overall)$/i.test(r.name)); if (f.rows.length >= 2 && f.rows.length <= MOST && f.rows.every(holds) && new Set(f.rows.map((r) => r.name)).size === f.rows.length && f.rows.some((r) => (r.sd ?? 0) > 0 || r.q3 !== undefined && r.q3 > r.q1!)) out.push(f); };

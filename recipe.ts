@@ -469,7 +469,7 @@ export const PlotColumnSchema = z.object({
   say: z.array(z.string()).optional(),
   /** The whole cell where the picture prints only its first number: "21.4 ± 1.2". "" for the rest. The hidden table and a pressed mark have it. */
   typed: z.array(z.string()).optional(),
-  /** What each number was worked out from, in a column code worked out: "24.5 mm over 51.0 mm". A pressed mark and the hidden table say it. */
+  /** What each number was worked out from, in a column code worked out: "18 mm over 40 mm". A pressed mark and the hidden table say it. */
   how: z.array(z.string()).optional(),
   /** How far each side of an average its own spread reaches, in the column's unit: drawn as a thin line through the mark. Every number has one, or the column has none. A number somebody changes keeps the spread it had. */
   out: z.object({ kind: z.enum(["sd", "se", "ci", "pm"]), conf: z.number().optional(), below: z.array(z.number().nullable()), above: z.array(z.number().nullable()) }).optional(),
