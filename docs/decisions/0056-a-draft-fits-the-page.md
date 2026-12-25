@@ -27,6 +27,18 @@ A card or a link's preview still needs one line. Where a story has no line for c
 
 The page's limit is as it was (decision 0030), for people and for the AI.
 
+## What it may claim (25 December 2026)
+
+Some of those drafts said a little more than their reports did, and a reader who knows the subject sees it at once. The request (`lib/ai/exhbt-draft.ts`) now asks for these too:
+
+- A result the report says could be chance is printed with those words, and a comparison the report calls misleading isn't printed at all.
+- Who did what, as the report has it. Records somebody else made were read and never "collected", and where two things were changed together the result names both.
+- A test is named with its result or left out. "A paired t test was run" reads as if it had passed.
+- A step's note can say what made the work safe, fair or allowed.
+- Skills are ones the person used themselves, with the tools, tests and methods first.
+
+Code checks none of these, so the student's own look before publishing still matters.
+
 ## When a picture joins it
 
 The picture picked from the student's file arrives after the draft, with a caption. If that takes the page past its words, the same cut runs once more (`app/api/exhbts/[id]/figure/route.ts`), and only while every part is still as the AI wrote it. Once somebody has typed in the project, nothing takes words out of it.
