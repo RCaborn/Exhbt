@@ -135,7 +135,7 @@ export function statement(p: Copied, text = ""): string | null {
           : [`${M} ${be} ${say(a.c)} ${where(a.name)} and ${say(b.c)} ${where(b.name)}`, `It started at ${say(a.c)} and ended at ${say(b.c)}`];
       }
       const last = p.across.length - 1,
-        l = column(last);
+        l = [...column(last)].sort((a, b) => Number(p.strong.includes(b.name)) - Number(p.strong.includes(a.name)));
       if (l.length === 2 && p.rows.length === 2)
         return [`${cap(name(l[0]!.name))} ended at ${say(l[0]!.c)} and ${name(l[1]!.name)} at ${say(l[1]!.c)}`];
       return tops(l).map((t) => t.replace("came highest,", "ended highest,").replace(/ and (.+) lowest,/, " and $1 lowest,"));

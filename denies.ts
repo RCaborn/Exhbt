@@ -2158,6 +2158,8 @@ function times(q: Asked): string | null {
         return x === null ? null : Math.abs(x);
       };
       says.push(fit(d(rest), d(A)));
+      // "Beans grew three times as tall": as tall as they were, or as tall as the peas. Nobody can tell, so either will do.
+      if (!B.length && !REST.test(after)) for (const i of A) says.push(fit(f.V[i]!.find((v) => v !== null), f.V[i]!.filter((v) => v !== null).at(-1)));
     }
     return none(says) ? `${named(f, A)} ${isnt(A)} "${t.at![0]}" ${B.length ? named(f, B) : "the rest"}` : null;
   }

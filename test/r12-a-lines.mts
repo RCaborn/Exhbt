@@ -216,6 +216,39 @@ for (const [name, table, , yes, no] of HALVES) {
   is(`${name}: "${no}" gives way`, !b.stands, b.why);
 }
 
+/* 3b. "Grew three times as tall": as tall as they were, or as tall as the others. Either will do, and neither won't. */
+for (const [name, rows, yes, no] of [
+  ["kelp", [["Kelp", ["12", "20", "29", "36"]], ["Wrack", ["18", "22", "30", "34"]]], "Kelp grew three times as tall", "Kelp grew five times as tall"],
+  ["fund", [["Bake sales", ["50", "70", "85", "100"]], ["Raffles", ["90", "95", "99", "110"]]], "Bake sales grew twice as large", "Raffles grew four times as large"],
+  ["crowd", [["Home", ["200", "350", "500", "800"]], ["Away", ["300", "420", "600", "900"]]], "Home crowds grew four times as big", "Away crowds grew six times as big"],
+  ["dough", [["Rye", ["4", "6", "7", "8"]], ["Wheat", ["5", "9", "13", "15"]]], "Wheat rose three times as high", "Rye rose three times as high"],
+] as [string, [string, string[]][], string, string][]) {
+  const across = ["Week 1", "Week 2", "Week 3", "Week 4"],
+    text = `# ${name}\n\n| Week | ${rows.map((r) => r[0]).join(" | ")} |\n|---|---|---|\n${across.map((a, i) => `| ${a} | ${rows.map((r) => r[1][i]).join(" | ")} |`).join("\n")}\n\nSize each week.`,
+    say = (title: string) => go([], text, { kind: "lines", title, measure: "Size", across, acrossName: "Week", rows }),
+    a = await say(yes),
+    b = await say(no);
+  is(`${name}: "${yes}" stands`, a.stands, a.why);
+  is(`${name}: "${no}" gives way`, !b.stands, b.why);
+}
+
+/* 3c. "Grew the most" is about how far each went, so the one that began lowest can say it though it never stood highest. */
+for (const [name, rows, yes, no] of [
+  ["seedlings", [["Leeks", ["8", "15", "24", "33"]], ["Chard", ["21", "27", "33", "39"]]], "Leeks grew the most", "Chard grew the most"],
+  ["clubs", [["Judo", ["40", "36", "27", "18"]], ["Rowing", ["90", "88", "84", "80"]]], "Judo fell the most", "Rowing fell the most"],
+  ["fares", [["Tram", ["120", "131", "150", "172"]], ["Ferry", ["300", "306", "311", "320"]]], "Tram rose the most", "Ferry rose the most"],
+  ["ponds", [["North pond", ["60", "61", "63", "64"]], ["South pond", ["20", "31", "44", "52"]]], "South pond gained the most", "North pond gained the most"],
+  ["kilns", [["Old kiln", ["70", "64", "58", "50"]], ["New kiln", ["55", "54", "53", "52"]]], "New kiln fell the least", "Old kiln fell the least"],
+] as [string, [string, string[]][], string, string][]) {
+  const across = ["Week 1", "Week 2", "Week 3", "Week 4"],
+    text = `# ${name}\n\n| Week | ${rows.map((r) => r[0]).join(" | ")} |\n|---|---|---|\n${across.map((a, i) => `| ${a} | ${rows.map((r) => r[1][i]).join(" | ")} |`).join("\n")}\n\nCounted each week.`,
+    say = (title: string) => go([], text, { kind: "lines", title, measure: "Count", across, acrossName: "Week", rows }),
+    a = await say(yes),
+    b = await say(no);
+  is(`${name}: "${yes}" stands`, a.stands, a.why);
+  is(`${name}: "${no}" gives way`, !b.stands, b.why);
+}
+
 /* 4. The count under a picture is the count that is drawn. */
 const pic = (tested: string, x = "Soil depth", n = 9) =>
     stepsSaid({

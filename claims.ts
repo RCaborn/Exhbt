@@ -23,9 +23,9 @@ export type At = { v: View; f: F } | null;
 /* ---------------- words ---------------- */
 
 const UP =
-  /\b(rose|rises?|rising|risen|increas\w*|grew|grows?|grown|growing|more|higher|up|raise[sd]?|raising|gain(?:s|ed|ing)?|bigger|larger|longer|greater|climb\w*|jump(?:s|ed|ing)?|improv\w*|above|outperform\w*|wider|heavier|stronger|better|steeper|boost\w*|lift(?:s|ed)?|warmer|taller|older)\b/gi;
+  /\b(rose|rises?|rising|risen|increas\w*|grew|grows?|grown|growing|more|higher|up|raise[sd]?|raising|lengthen(?:s|ed)?|gain(?:s|ed|ing)?|bigger|larger|longer|greater|climb\w*|jump(?:s|ed|ing)?|improv\w*|above|outperform\w*|wider|heavier|stronger|better|steeper|boost\w*|lift(?:s|ed)?|warmer|taller|older)\b/gi;
 const DOWN =
-  /\b(fell|falls?|falling|fallen|decreas\w*|dropp?(?:s|ed|ing)?|cuts?|cutting|lower(?:s|ed)?|fewer|less|down|reduc\w*|shrank|shrinks?|shrinking|shrunk|smaller|shorter|declin\w*|lost|loses?|below|slip(?:s|ped)?|halv\w*|narrower|lighter|weaker|worse|sank|dipp?(?:s|ed)?|slid|wip(?:es?|ed) out|fad(?:e|es|ed|ing)|thin(?:s|ned)? out|shallower|flatter|cooler|thinner|younger)\b/gi;
+  /\b(fell|falls?|falling|fallen|decreas\w*|shorten(?:s|ed)?|dropp?(?:s|ed|ing)?|cuts?|cutting|lower(?:s|ed)?|fewer|less|down|reduc\w*|shrank|shrinks?|shrinking|shrunk|smaller|shorter|declin\w*|lost|loses?|below|slip(?:s|ped)?|halv\w*|narrower|lighter|weaker|worse|sank|dipp?(?:s|ed)?|slid|wip(?:es?|ed) out|fad(?:e|es|ed|ing)|thin(?:s|ned)? out|shallower|flatter|cooler|thinner|younger)\b/gi;
 /** In a column of times, slower is a bigger number. */
 const SLOWER = /\b(slow(?:s|ed|er|ing)|(?<!less )slowly|less quickly|slow(?= down| people| them| us| you))\b/gi,
   FASTER = /\b(faster|quicker|(?<!less )quickly|less slowly|(?:sped|speeds?|speeded) (?:\w+ )?up)\b/gi;

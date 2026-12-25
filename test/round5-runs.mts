@@ -1,5 +1,6 @@
 import { behind } from "../behind";
 import { layout } from "../draw";
+import { fill } from "../draw/text";
 import { graphOf, planOf } from "../graph5";
 import type { Paper } from "../paper";
 import type { Copied, Drawn } from "../plan";
@@ -462,8 +463,8 @@ async function never(name: string, files: (InFile | string)[], g: Give, why?: Re
     b = await drawn([file, "I counted the pairs sold in each shop."], g, look("Both shops sold more in August than in January")),
     c = await drawn([file, "I counted the pairs sold in each shop."], g, look("Sales peaked in August at both shops")),
     t = (s: Seen) =>
-      s.d.show === "every" ? `${s.d.every!.recipe.title} / ${s.d.every!.recipe.origin}` : `no run: ${s.d.misses.map((m) => m.what).join("; ")}`;
-  is("a title that was refused: code names the whole run", t(a) === "Pairs of shoes sold by month / code", t(a));
+      s.d.show === "every" ? `${fill(s.d.every!.recipe.title, s.d.every!.recipe)} / ${s.d.every!.recipe.origin}` : `no run: ${s.d.misses.map((m) => m.what).join("; ")}`;
+  is("a title that was refused: code names the whole run", t(a) === "High Street ended at 1,103 and Station at 420 / code", t(a));
   is("a title put right by the second look", t(b) === "Both shops sold more in August than in January / ai", t(b));
   is("a title put right for the two months, and false over the twelve", /^no run/.test(t(c)), t(c));
 }
