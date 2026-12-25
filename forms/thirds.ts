@@ -216,7 +216,7 @@ export const thirds: Form = {
   draw,
   tile(s, g) {
     const { on: D } = split(g), p = pointOf(g), hot = inIt(g, p), H = s.tall ?? s.w * 0.75, W = Math.min(s.w - 16, (H - 14) / 0.866), t = tri((s.w - W) / 2, (H - W * 0.866) / 2, W), rad = radiusOf(D.length, false) * (D.length > 160 ? 0.95 : 1.05) * Math.max(0.75, Math.min(1.1, W / 260)), { at } = places(D, t, rad), sys = sysOf(g), S = soilOf(partsOf(g)); s.h = H; const E: [number, number][] = [t.at([100, 0, 0]), t.at([0, 100, 0]), t.at([0, 0, 100])];
-    const mine = sys && S && p.cls ? TEXTURES[sys].find((q) => q.name === p.cls) : undefined; if (sys && S) s.line("ground", TEXTURES[sys].map((q) => closed(q.at.map(corner(sys, S)).map(t.at))).join(""), "gx-grid"); s.line("ground", closed(E), "gx-frame"); if (mine && sys && S) s.line("guides", closed(mine.at.map(corner(sys, S)).map(t.at)), "gx-arrow");
+    const mine = sys && S && p.cls ? TEXTURES[sys].find((q) => q.name === p.cls) : undefined; if (sys && S) s.line("ground", TEXTURES[sys].map((q) => closed(q.at.map(corner(sys, S)).map(t.at))).join(""), "gx-grid"); fine(s, "ground", "quiet", closed(E), 1); if (mine && sys && S) s.line("guides", closed(mine.at.map(corner(sys, S)).map(t.at)), "gx-arrow");
     const xy = (L: Dot[]) => L.map((d) => at.get(d.i)!), a = D.filter((d) => !hot(d)), b = D.filter(hot); if (a.length) s.marks("marks", "soft", xy(a), rad, { halo: true }); if (b.length) s.marks("finding", "strong", xy(b), rad * 1.12, { halo: true }); answers(s, thirds, g, marksOf(D, at, hot), b.map((d) => d.i));
   },
   count: (g, brief) => saidOn(g, brief).count,

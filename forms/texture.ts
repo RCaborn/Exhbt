@@ -72,7 +72,7 @@ export function textureIn(sys: System, word: string): string {
   const w = word.toLowerCase().replace(/[-_/]+/g, " ").replace(/\b(?:fine|medium|coarse|very|heavy|light|calcareous|organic|humose|stony)\b/g, " ").replace(/\s+/g, " ").trim().replace(/^silty loam$/, "silt loam").replace(/s$/, ""), short: Record<string, string> = { c: "clay", zc: "silty clay", sic: "silty clay", sc: "sandy clay", cl: "clay loam", zcl: "silty clay loam", sicl: "silty clay loam", scl: "sandy clay loam", sl: "sandy loam", szl: "sandy silt loam", zl: "silt loam", sil: "silt loam", ls: "loamy sand", s: "sand", l: "loam", z: "silt", si: "silt" }, full = short[w] ?? w; return TEXTURES[sys].some((t) => t.name === full) ? full : "";
 }
 /** "More clay" is a part of a soil. "Two are clay" is what kind it is. */
-const KIND = /\b(?:is|are|was|were|be|as|a|to)\s$/i;
+const KIND = /\b(?:is|are|was|were|be|as|a|to|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s$/i;
 /** The classes words name, the longest first at each place: "silty clay loam" is never also "clay loam". */
 export function namedIn(sys: System, words: string): { name: string; at: number }[] {
   const all = [...TEXTURES[sys].map((t) => t.name)].sort((a, b) => b.length - a.length), out: { name: string; at: number }[] = [], re = new RegExp(`\\b(${all.map((n) => n.replace(/ /g, "[ -]")).join("|")})s?\\b`, "gi");
