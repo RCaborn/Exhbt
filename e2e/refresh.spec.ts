@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page, Route } from "@playwright/test";
 import { STRIP_COOKIE } from "../components/portfolio-editor/bar/strip-cookie";
+import { themeById } from "../lib/every-theme";
 import { withLinks, NORTHFIELD } from "./fixtures/job-links";
 import { FULL, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { tilePage } from "./fixtures/tiles/pages";
@@ -63,8 +64,18 @@ async function holdSaves(page: Page) {
     },
   };
 }
-const NOT_NOW = "It\u2019s under Look when you want it.";
-const BACK = "Your page is back as it was.";
+/** Every save from now on fails, as it does with no connection, until `back`. */
+async function cutOff(page: Page) {
+  const refuse = (route: Route) => (route.request().headers()["next-action"] ? route.abort("internetdisconnected") : route.fallback());
+  await page.route(/\/portfolio(\?|$)/, refuse);
+  return { back: () => page.unroute(/\/portfolio(\?|$)/, refuse) };
+}
+/** Their answer is on the page the server has, and in the editor. */
+const answered = (page: Page) => expect.poll(async () => (await stateNow(page)).arrangement.refresh).toEqual({ on: expect.any(String), said: "later" });
+const NOT_NOW = "The new looks are under Look when you want them.";
+const LIVE = "Your new look is live.";
+const BACK = "Your old look is back.";
+const NOT_CHANGED = "Your page hasn\u2019t changed.";
 
 test.describe("The offer", () => {
   test("it is for a page from before the new looks, while a refresh is on for its owner, and for no other page", async ({ page, request }) => {
@@ -137,6 +148,34 @@ test.describe("The offer", () => {
     await expect(card(page), "changes that weren't saved").toHaveCount(0);
     await press(page.locator("[data-kept-offer]"), "Leave them out");
     await expect(offer(page)).toBeVisible();
+
+    // The note about the new names comes before it too.
+    await page.goto("/portfolio?names=1");
+    await waitReady(page);
+    const names = page.locator("[data-names-note]");
+    await expect(names).toBeVisible();
+    await expect(card(page), "the note about the new names").toHaveCount(0);
+    await press(names, "Close this note");
+    await expect(offer(page)).toBeVisible();
+  });
+
+  test("changes that weren't saved are told of alone from the start, and the page stays where it is as the rest arrives", async ({ page }) => {
+    const { userId } = await openRefresh(page, await earlierPage("unsaved"));
+    const state = await stateNow(page);
+    const kept = { owner: userId, at: Date.now(), state: { ...state, profile: { ...state.profile, headline: "Kept in this browser" } }, why: "left" };
+    await page.evaluate((v) => localStorage.setItem("exhbt-portfolio-unsaved", v), JSON.stringify(kept));
+    const parts = await holdBack(page, /portfolio-editor_refresh_parts[^?]*\.js/);
+    await page.reload();
+    await waitReady(page);
+    await expect(page.locator("[data-kept-offer]")).toBeVisible();
+    await settle(page);
+    const seen = () => page.evaluate(() => ({ cards: [...document.querySelectorAll(".pe-offer")].filter((e) => e.getClientRects().length > 0).length, pageAt: Math.round([...document.querySelectorAll("[data-portfolio-home]")].find((e) => e.getClientRects().length > 0)!.getBoundingClientRect().top) }));
+    const was = await seen();
+    expect(was.cards).toBe(0);
+    await parts();
+    await settle(page);
+    await page.waitForTimeout(400);
+    expect(await seen()).toEqual(was);
   });
 
   test("the card the server sent stays where it is as the editor arrives, and the editor doesn't wait for what the card does", async ({ page }) => {
@@ -186,8 +225,9 @@ test.describe("The offer", () => {
     // The button had the focus and has gone, so the focus is on the bar and not lost.
     await expect(page.locator("#pe-heading")).toBeFocused();
     expect(await undoLabel(page)).toBeNull();
-    await waitSaved(page);
+    await answered(page);
     expect(await stateNow(page)).toEqual({ ...was, arrangement: { ...was.arrangement, refresh: { on: expect.any(String), said: "later" } } });
+    await expect(saveState(page)).toHaveAttribute("data-save", "saved");
 
     // To another page of the app and back, which can hand the editor the page it had before.
     await page.getByRole("link", { name: "Account", exact: true }).first().click();
@@ -204,6 +244,73 @@ test.describe("The offer", () => {
     }
     expect(await sentToVisitor(request, `/p/${f.username}`)).toBe(before);
     await elsewhere.context().close();
+  });
+});
+
+/** Every way there is of saying no. */
+const NO: Record<string, (page: Page) => Promise<unknown>> = {
+  "Not now": (page) => press(offer(page), "Not now"),
+  Escape: (page) => page.keyboard.press("Escape"),
+  "the cross": (page) => press(view(page), "Close and keep mine"),
+  "Keep mine": (page) => press(view(page), "Keep mine"),
+  "the browser's Back": (page) => page.goBack(),
+};
+test.describe("From a window left open", () => {
+  for (const [way, answer] of Object.entries(NO))
+    test(`${way} keeps what another window has saved since, for everybody`, async ({ page, request }) => {
+      const f = await earlierPage(`left${Object.keys(NO).indexOf(way)}`, "bloom", { featured: "rota" });
+      const { ids } = await openRefresh(page, f);
+      const other = await page.context().newPage();
+      await other.goto("/portfolio");
+      await waitReady(other);
+      await typeIn(other, "profile.headline", "Written in the other window");
+      await changeWith(other, { hide: [ids.galaxies!] }, "hid a project");
+      await waitSaved(other);
+      const theirs = await stateNow(other);
+      const sent = () => sentToVisitor(request, `/p/${f.username}`);
+      const before = await sent();
+      expect(before).toContain("Written in the other window");
+
+      if (way !== "Not now") await showMe(page);
+      const told = page.waitForResponse("**/api/portfolio/put-away");
+      await answer(page);
+      await expect(said(page, NOT_NOW)).toBeVisible();
+      expect(await (await told).json()).toEqual({ refresh: { on: expect.any(String), said: "later" } });
+      expect(await sent()).toBe(before);
+      await other.reload();
+      await waitReady(other);
+      await settle(other);
+      expect(await stateNow(other)).toEqual({ ...theirs, arrangement: { ...theirs.arrangement, refresh: { on: expect.any(String), said: "later" } } });
+      await expect(card(other)).toHaveCount(0);
+      await other.close();
+    });
+
+  test("an answer given in another window stays when this one saves, and a look used there can still be gone back from", async ({ page }) => {
+    await openRefresh(page, await earlierPage("otheranswers", "mono"));
+    const other = await page.context().newPage();
+    await other.goto("/portfolio");
+    await waitReady(other);
+    await press(offer(other), "Not now");
+    await answered(other);
+    // This window has the offer still. What it saves is its own words, and the answer isn't among them.
+    await typeIn(page, "profile.headline", "Written here");
+    await waitSaved(page);
+    const now = async () => {
+      await other.reload();
+      await waitReady(other);
+      await settle(other);
+      return stateNow(other);
+    };
+    expect(await now()).toMatchObject({ profile: { headline: "Written here" }, arrangement: { themeId: "mono", refresh: { said: "later" } } });
+    await expect(card(other)).toHaveCount(0);
+    // A look used there, and Not now pressed here, in a window that has never seen it.
+    await fromTheMenu(other);
+    await use(other);
+    await expect(said(other, LIVE)).toBeVisible();
+    await press(offer(page), "Not now");
+    await expect(said(page, NOT_NOW)).toBeVisible();
+    await expect.poll(async () => (await now()).arrangement).toMatchObject({ themeId: "plate", refresh: { said: "used", from: "mono" } });
+    await other.close();
   });
 });
 
@@ -276,7 +383,7 @@ test.describe("Trying a new look on", () => {
       if (i === 0) await showMe(page);
       else await fromTheMenu(page);
       await use(page);
-      await expect(said(page, "Your new look is live.")).toBeVisible();
+      await expect(said(page, LIVE)).toBeVisible();
       await expect(saveState(page), "the server has it by then").toHaveAttribute("data-save", "saved", { timeout: 100 });
       const worn = await stateNow(page);
       expect(worn.arrangement).toMatchObject({ themeId: "plate", featured: null, refresh: { said: "used", from: "bloom", to: "plate" } });
@@ -297,29 +404,118 @@ test.describe("Trying a new look on", () => {
     await expect(card(page), "it isn't offered again in this browser").toHaveCount(0);
   });
 
-  test("while the save is slow, nothing says the look is live, and no message comes over the view if they open it again", async ({ page }) => {
+  test("while the save is slow, nothing says how it went, and no message comes over the view if they open it again", async ({ page }) => {
     await openRefresh(page, await earlierPage("slowsave"));
     await showMe(page);
     const saves = await holdSaves(page);
     await use(page);
     const inPlate = await stateNow(page);
-    await fromTheMenu(page, "exhbt2");
-    await page.waitForTimeout(1600);
-    expect(await toastsSeen(page)).toBe(0);
+    await fromTheMenu(page, "night2");
     await tryOn(page, "field");
     await use(page, "Field");
-    await expect(said(page, "Your page has its new look.")).toBeVisible();
-    await expect(page.getByText("Your new look is live.")).toHaveCount(0);
-    // Once the server has it, the same message says so, and nobody who had got to its Undo loses their place.
-    await undoOnTheMessage(page).focus();
+    await page.waitForTimeout(1600);
+    expect(await toastsSeen(page)).toBe(0);
     await saves.release();
-    await expect(said(page, "Your new look is live.")).toBeVisible();
+    await expect(said(page, LIVE)).toBeVisible();
     expect(await toastsSeen(page)).toBe(1);
-    await expect(undoOnTheMessage(page)).toBeFocused();
     await undoOnTheMessage(page).click();
     await expect(said(page, BACK)).toBeVisible();
     await waitSaved(page);
     expect(await stateNow(page)).toEqual(inPlate);
+  });
+
+  test("with no connection each message says the page hasn't changed, and says so where it is once it has", async ({ page, request }) => {
+    const f = await earlierPage("offline");
+    await openRefresh(page, f);
+    const before = await sentToVisitor(request, `/p/${f.username}`);
+    await showMe(page);
+    let cut = await cutOff(page);
+    await use(page);
+    await expect(said(page, NOT_CHANGED)).toBeVisible();
+    await expect(saveState(page)).toHaveAttribute("data-save", "error");
+    expect(await toastsSeen(page)).toBe(1);
+    expect(await sentToVisitor(request, `/p/${f.username}`)).toBe(before);
+    // Whoever had got to its Undo keeps their place as the words change.
+    await undoOnTheMessage(page).focus();
+    await cut.back();
+    await saveState(page).getByRole("button", { name: "Retry" }).evaluate((b: HTMLElement) => b.click());
+    await expect(said(page, LIVE)).toBeVisible();
+    expect(await toastsSeen(page)).toBe(1);
+    await expect(undoOnTheMessage(page)).toBeFocused();
+    const after = await sentToVisitor(request, `/p/${f.username}`);
+    expect(after).toContain('data-theme="plate"');
+
+    cut = await cutOff(page);
+    await undoOnTheMessage(page).click();
+    await expect(said(page, NOT_CHANGED)).toBeVisible();
+    await expect(page.getByText(BACK)).toHaveCount(0);
+    expect(await sentToVisitor(request, `/p/${f.username}`)).toBe(after);
+    await cut.back();
+    await press(saveState(page), "Retry");
+    await expect(said(page, BACK)).toBeVisible();
+    expect(await sentToVisitor(request, `/p/${f.username}`)).toBe(before);
+  });
+
+  test("Use that never reached the server is no answer: left out after a reload, the offer is there again", async ({ page }) => {
+    await openRefresh(page, await earlierPage("leftout"));
+    const was = await stateNow(page);
+    await showMe(page);
+    const cut = await cutOff(page);
+    await use(page);
+    await expect(said(page, NOT_CHANGED)).toBeVisible();
+    await cut.back();
+    await page.reload();
+    await waitReady(page);
+    await press(page.locator("[data-kept-offer]"), "Leave them out");
+    await expect(offer(page)).toBeVisible();
+    expect(await stateNow(page)).toEqual(was);
+    // Used again and stored, it is.
+    await showMe(page);
+    await use(page);
+    await expect(said(page, LIVE)).toBeVisible();
+    await undoOnTheMessage(page).click();
+    await expect(said(page, BACK)).toBeVisible();
+    await page.reload();
+    await waitReady(page);
+    await settle(page);
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test("Undo pressed twice in a row takes the look back and opens nothing, and is heard once", async ({ page }) => {
+    await openRefresh(page, await earlierPage("twice"));
+    const was = await stateNow(page);
+    await showMe(page);
+    await use(page);
+    await expect(said(page, LIVE)).toBeVisible();
+    await atRest(page);
+    const undo = undoOnTheMessage(page);
+    // What is under the button once it has gone. A press there opens the project.
+    const under = await undo.evaluate((b) => {
+      const r = b.getBoundingClientRect();
+      const at = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).filter((e) => !e.closest(".astryx-toast"));
+      return at.map((e) => e.closest("a[href], button")?.getAttribute("href")).find(Boolean) ?? null;
+    });
+    expect(under, "there is a project's link under it").toMatch(/^\/exhbts\//);
+    await page.evaluate(() => {
+      const w = window as unknown as { heard: string[] };
+      w.heard = [];
+      const line = document.querySelector('[data-editor="portfolio"] [data-said]')!.parentElement!;
+      new MutationObserver(() => {
+        const says = [...line.querySelectorAll("[data-said]")].map((e) => e.textContent!.trim()).join(" ").trim();
+        if (says) w.heard.push(says);
+      }).observe(line, { subtree: true, childList: true, characterData: true });
+    });
+    await undo.dblclick();
+    await expect(said(page, BACK)).toBeVisible();
+    await page.waitForTimeout(700);
+    expect(new URL(page.url()).pathname).toBe("/portfolio");
+    expect(await uiNow(page)).toMatchObject({ sheet: null });
+    expect(await stateNow(page)).toEqual(was);
+    expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard), "the message alone says it").toEqual([]);
+    // The bar's own Undo, with no message of the refresh's in sight, says itself as it always has.
+    await typeIn(page, "profile.headline", "Another line");
+    await bar(page).getByRole("button", { name: /^Undo/ }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { heard: string[] }).heard.join(" "))).toContain("Undone");
   });
 
   test("words typed after Use, and a project hidden since, stay as they are after Undo", async ({ page, request }) => {
@@ -329,7 +525,7 @@ test.describe("Trying a new look on", () => {
     await showMe(page);
     await use(page);
     // The message stays while it is pointed at.
-    await said(page, "Your new look is live.").hover();
+    await said(page, LIVE).hover();
     await textbox(page, "profile.headline").focus();
     await page.keyboard.press("End");
     await page.keyboard.type(", and tidy graphs");
@@ -356,7 +552,9 @@ test.describe("Trying a new look on", () => {
     await bothDrawn(page, "exhbt2");
     await expect(view(page).getByRole("radio")).toHaveCount(0);
     // The two pages are the student's own words.
+    await expect(view(page).locator(".pe-try-bar p")).toHaveText("Only you see it until you go online.");
     for (const part of [".pe-try-bar", ".pe-try-pill", ".pe-try-dock"]) await hear(view(page).locator(part));
+    await expect(view(page).getByRole("button", { name: "Use Exhbt" })).toHaveAccessibleDescription("Only you see it until you go online.");
     await use(page, "Exhbt");
     await expect(said(page, "Your page has its new look.")).toBeVisible();
     await hear(page.getByRole("region", { name: "Notifications" }));
@@ -368,7 +566,7 @@ test.describe("Trying a new look on", () => {
     await expect(said(page, BACK)).toBeVisible();
     await hear(page.getByRole("region", { name: "Notifications" }));
     expect(heard).toHaveLength(7);
-    expect(heard.join("\n")).not.toMatch(/\blive\b|visitor|anyone|link|job/i);
+    expect(heard.join("\n")).not.toMatch(/\blive\b|visitor|anyone|link|job|\byet\b/i);
   });
 
   test("it says who will see it before they press: anybody with the link, their job pages, or nobody", async ({ page }) => {
@@ -376,12 +574,17 @@ test.describe("Trying a new look on", () => {
     await showMe(page);
     const before = view(page).locator(".pe-try-does > p");
     await expect(before).toHaveText("Anyone with your link will see it. Your job pages change too.");
+    await expect(view(page).locator(".pe-try-bar p")).toHaveText("Only you can see this yet");
+    // Somebody listening can come to the button before any of that, so the button says it.
+    await expect(view(page).getByRole("button", { name: "Use Plate" })).toHaveAccessibleDescription("Visitors see it straight away. Your job pages change too.");
+    await expect(page.getByRole("dialog", { name: "Try a new look on your page" })).toHaveAccessibleDescription("Your page stays as it is until you press Use.");
+    await expect(view(page).getByRole("radio", { name: "Plate" })).toHaveAccessibleDescription(themeById("plate")!.blurb);
     await press(view(page), "Keep mine");
     await expect(view(page)).toHaveCount(0);
     // With every project hidden there is no page for a visitor to open.
     await changeWith(page, { hide: Object.values(seeded.ids) }, "hid every project");
     await fromTheMenu(page);
-    await expect(before).toHaveText("Your job pages change too.");
+    await expect(before).toHaveText("Your page isn\u2019t online, but your job pages will change.");
     await use(page);
     await expect(said(page, "Your page has its new look.")).toBeVisible();
   });
@@ -485,7 +688,7 @@ test.describe("Trying a new look on", () => {
     await tabTo(view(page).getByRole("button", { name: "Use Field", exact: true }));
     await page.keyboard.press("Enter");
     await expect(view(page)).toHaveCount(0);
-    await expect(said(page, "Your new look is live.")).toBeVisible();
+    await expect(said(page, LIVE)).toBeVisible();
     // The bar is one stop of Tab, with the arrow keys inside it.
     const undo = bar(page).getByRole("button", { name: /^Undo/ });
     await tabTo(bar(page).getByRole("button"));
@@ -570,20 +773,16 @@ test.describe("Trying a new look on", () => {
     await page.goto("/portfolio");
     await waitReady(page);
     const was = await stateNow(page);
-    const ways: Record<string, () => Promise<unknown>> = {
-      Escape: () => page.keyboard.press("Escape"),
-      "the cross": () => press(view(page), "Close and keep mine"),
-      "Keep mine": () => press(view(page), "Keep mine"),
-      "the browser's Back": () => page.goBack(),
-    };
-    for (const [i, [name, close]] of Object.entries(ways).entries()) {
+    const ways = Object.entries(NO).filter(([name]) => name !== "Not now");
+    for (const [i, [name, close]] of ways.entries()) {
       if (i === 0) await showMe(page);
       else await fromTheMenu(page);
       await tryOn(page, "night2");
-      await close();
+      await close(page);
       await expect(view(page), name).toHaveCount(0);
       // Their answer, the first time. After that nothing was offered, so there is nothing to say.
       if (i === 0) await expect(said(page, NOT_NOW)).toBeVisible();
+      await answered(page);
       await expect(card(page), name).toHaveCount(0);
       expect(await stateNow(page), name).toEqual({ ...was, arrangement: { ...was.arrangement, refresh: { on: expect.any(String), said: "later" } } });
       expect(await undoLabel(page), name).toBeNull();
@@ -593,6 +792,66 @@ test.describe("Trying a new look on", () => {
     // One press of Back goes to the page before this one, however often the view was opened.
     await page.goBack();
     await expect(page).toHaveURL(/\/account$/);
+  });
+
+  test("a link pressed the moment it closes goes where it says, whichever way it closed", async ({ page }) => {
+    await openRefresh(page, await earlierPage("linkafter"));
+    for (const [i, close] of ["Escape", "Use"].entries()) {
+      if (i === 0) await showMe(page);
+      else await fromTheMenu(page);
+      // In the same breath as the view goes, which no hand is quick enough for.
+      await page.evaluate(() => {
+        const link = [...document.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent!.trim() === "Account")!;
+        const gone = new MutationObserver(() => {
+          if (document.querySelector("[data-refresh-view]")) return;
+          gone.disconnect();
+          link.click();
+        });
+        gone.observe(document.body, { subtree: true, childList: true });
+      });
+      if (close === "Escape") await page.keyboard.press("Escape");
+      else await press(view(page), "Use Plate");
+      await page.waitForURL(/\/account$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
+      await page.goto("/portfolio");
+      await waitReady(page);
+    }
+    expect((await stateNow(page)).arrangement.themeId, "what they had put on went with them").toBe("plate");
+  });
+
+  test("both ways in pressed while it is on its way open it once, and one press of Back leaves the editor afterwards", async ({ page }) => {
+    await openRefresh(page, await earlierPage("bothways"), { wait: false });
+    await page.goto("/account");
+    await page.goto("/portfolio");
+    await waitReady(page);
+    await expect(offer(page)).toBeVisible();
+    const compare = await holdBack(page, /portfolio-editor_refresh_Compare[^?]*\.js/);
+    const long = await page.evaluate(() => history.length);
+    await press(offer(page), "Show me");
+    await bar(page).getByRole("button", { name: "Look", exact: true }).click();
+    await lines(page).getByRole("button", { name: /^New looks/ }).click();
+    await compare();
+    await bothDrawn(page);
+    expect((await page.evaluate(() => history.length)) - long).toBe(1);
+    await page.keyboard.press("Escape");
+    await expect(view(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/account$/);
+  });
+
+  test("the keyboard's Undo does nothing to the page behind it", async ({ page }) => {
+    await openRefresh(page, await earlierPage("keysundo"));
+    await typeIn(page, "profile.headline", "A line to keep");
+    await showMe(page);
+    const was = await stateNow(page);
+    const label = await undoLabel(page);
+    expect(label).not.toBeNull();
+    for (const at of [line(page), view(page).getByRole("radio", { name: "Plate", exact: true }), view(page).getByRole("button", { name: "Keep mine" })]) {
+      await at.focus();
+      await page.keyboard.press("ControlOrMeta+z");
+    }
+    expect(await stateNow(page)).toEqual(was);
+    expect(await undoLabel(page)).toBe(label);
   });
 
   test("loaded afresh while it is open, it is closed, and the next press of Back leaves the page", async ({ page }) => {
@@ -637,6 +896,7 @@ test.describe("Trying a new look on", () => {
     await expect(said(page, NOT_NOW)).toBeVisible();
     await saves.release();
     await waitSaved(page);
+    await answered(page);
     await typeIn(page, "profile.headline", "Sent after");
     await waitSaved(page);
     await page.reload();
@@ -680,10 +940,29 @@ test.describe("The Look menu's lines", () => {
     expect((await stateNow(page)).arrangement.refresh ?? null).toBeNull();
   });
 
-  test("only the looks their plan has are tried on", async ({ page }) => {
+  test("only the looks their plan has are tried on, and the menu lists the others alone", async ({ page }) => {
     await openRefresh(page, await earlierPage("byplan", "studio", { plan: "premium" }));
     await showMe(page);
     expect(await looksIn(page)).toEqual(["Exhbt", "Plate", "Field", "Drawing"]);
+    await press(view(page), "Keep mine");
+    await expect(view(page)).toHaveCount(0);
+    await bar(page).getByRole("button", { name: "Look", exact: true }).click();
+    const menu = page.locator("[data-themes-menu]");
+    const listed = () => menu.getByRole("radio").evaluateAll((all) => all.map((e) => e.closest("label")!.querySelector(".pe-theme-name")!.textContent));
+    await expect(menu.getByRole("group", { name: "Themes" })).toBeVisible();
+    expect(await listed()).toEqual(["Night", "Ledger", "Logbook", "Gallery"]);
+    await expect(menu.locator("[data-theme-chosen]"), "it opens on the look they have").toBeFocused();
+  });
+
+  test("a new look is in the menu once: with every one of them theirs, the line has them and there is no list", async ({ page }) => {
+    await openRefresh(page, await earlierPage("menuonce", "bloom"));
+    await bar(page).getByRole("button", { name: "Look", exact: true }).click();
+    await expect(lines(page).getByRole("listitem")).toHaveCount(1);
+    const menu = page.locator("[data-themes-menu]");
+    await expect(menu.getByRole("group", { name: "Themes" })).toHaveCount(0);
+    await expect(menu.getByRole("radio")).toHaveCount(0);
+    await expect(menu.locator("[data-theme-chosen]")).toBeFocused();
+    await expect(menu.locator("[data-theme-chosen]")).toContainText("Bloom");
   });
 
   test("on a later day they can go back to the page from before, and keep what they have written since", async ({ page }) => {
@@ -767,11 +1046,12 @@ test("with it off, none of it is drawn and none of its code is fetched", async (
     await waitReady(page);
     await settle(page);
     await bar(page).getByRole("button", { name: "Look", exact: true }).click();
-    await expect(page.locator("[data-themes-menu]").getByRole("radio", { name: "Plate" })).toBeVisible();
+    await expect(page.locator("[data-themes-menu] [data-theme-chosen]")).toBeVisible();
     await settle(page);
   };
   await openRefresh(page, f, { told: [LOOKS_OUT, "/dev/pages?set=story.tiles"] });
   await walk();
+  await expect(page.locator("[data-themes-menu]").getByRole("radio"), "every new look, in the menu's own list").toHaveCount(8);
   await expect(card(page)).toHaveCount(0);
   await expect(lines(page)).toHaveCount(0);
   await expect(view(page)).toHaveCount(0);
@@ -783,4 +1063,95 @@ test("with it off, none of it is drawn and none of its code is fetched", async (
   await expect(lines(page)).toHaveCount(1);
   expect(asked.length).toBeGreaterThan(0);
   expect(asked.filter((a) => /Compare/.test(a))).toEqual([]);
+});
+
+test.describe("At other sizes", () => {
+  test("on an upright tablet, where Look is a palette with no name, Not now says so", async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await openRefresh(page, await earlierPage("palette"));
+    await expect(bar(page).getByRole("button", { name: "Look", exact: true })).toHaveText("");
+    await press(offer(page), "Not now");
+    await expect(said(page, "The new looks are behind the palette button when you want them.")).toBeVisible();
+  });
+
+  test("in a short window the Look menu opens at its top, with the refresh's lines in sight", async ({ page }) => {
+    await openRefresh(page, await earlierPage("short", "night"));
+    for (const [width, height] of [
+      [750, 342],
+      [640, 360],
+      [683, 328],
+      [320, 454],
+      [720, 450],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await settle(page);
+      await bar(page).getByRole("button", { name: "More", exact: true }).click();
+      await page
+        .getByRole("menuitem", { name: "Look", exact: true })
+        .or(page.getByRole("dialog", { name: "More" }).getByRole("button", { name: "Look", exact: true }))
+        .click();
+      await expect(lines(page)).toBeVisible();
+      await atRest(page);
+      await expect(lines(page).getByRole("listitem").first(), `${width} by ${height}`).toBeInViewport({ ratio: 0.99 });
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-look-menu]")).toHaveCount(0);
+    }
+  });
+
+  test("where the looks don't all fit, the row's edge falls across one at every width, so it is plain there are more", async ({ page }) => {
+    await openRefresh(page, await earlierPage("widths"));
+    await showMe(page);
+    const row = view(page).locator(".pe-try-looks");
+    for (const width of [320, 340, 360, 375, 390, 400, 402, 407, 412, 414, 430, 460, 480, 520, 560, 600]) {
+      await page.setViewportSize({ width, height: 760 });
+      await settle(page);
+      const { more, cut, least } = await row.evaluate((el) => {
+        el.scrollTo({ left: 0, behavior: "instant" });
+        const { left, right } = el.getBoundingClientRect();
+        const all = [...el.querySelectorAll("[data-try]")].map((l) => l.getBoundingClientRect());
+        const shows = all.filter((r) => r.left < right - 0.5 && r.right > left).at(-1)!;
+        return { more: el.scrollWidth - el.clientWidth > 1, cut: (right - shows.left) / shows.width, least: Math.min(...all.map((r) => r.width)) };
+      });
+      if (!more) continue;
+      expect(cut, `how much of the last look shows at ${width}`).toBeGreaterThan(0.18);
+      expect(cut, `how much of the last look shows at ${width}`).toBeLessThan(0.82);
+      expect(least, `a thumb's width at ${width}`).toBeGreaterThanOrEqual(43.5);
+    }
+    expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth), "at 600 they are all in sight").toBeLessThanOrEqual(1);
+  });
+
+  test("the dock is as wide as what is in it", async ({ page }) => {
+    await openRefresh(page, await earlierPage("onedock", "exhbt", { plan: "free", look: null }));
+    await press(offer(page), "Show me");
+    await bothDrawn(page, "exhbt2");
+    const dock = (await view(page).locator("[data-refresh-dock]").boundingBox())!;
+    expect(dock.width, "two buttons").toBeLessThan(420);
+    expect(Math.abs(dock.x + dock.width / 2 - 720), "in the middle").toBeLessThan(1);
+  });
+});
+
+test("the cross's tooltip can be read, and the pages show a ring when the keyboard is on them", async ({ page }) => {
+  await openRefresh(page, await earlierPage("tooltip"));
+  await showMe(page);
+  await tryOn(page, "gallery");
+  await view(page).getByRole("button", { name: "Close and keep mine" }).hover();
+  await expect(tooltips(page)).toHaveText("Close and keep mine");
+  expect(await lowContrast(page, '[role="tooltip"]:popover-open')).toEqual([]);
+  const [ink, ground] = await tooltips(page).evaluate((el) => {
+    const over = (from: Element | null) => {
+      for (let e = from; e; e = e.parentElement) if (!/rgba\(.*, 0\)|transparent/.test(getComputedStyle(e).backgroundColor)) return getComputedStyle(e).backgroundColor;
+      return "";
+    };
+    return [getComputedStyle(el).color, over(el)];
+  });
+  expect(ink, "never the one on itself").not.toBe(ground);
+
+  // The new look is drawn over the pages' own ring, so the ring is drawn over both.
+  await line(page).focus();
+  const pages = view(page).getByRole("region", { name: "Your page, both ways" });
+  const ringed = () => pages.evaluate((el) => ({ focus: el === document.activeElement, ...(({ outlineStyle, outlineWidth, height }) => ({ outlineStyle, outlineWidth, height: Math.round(parseFloat(height)) }))(getComputedStyle(el.querySelector(".pe-try-over")!, "::after")), window: el.clientHeight }));
+  expect((await ringed()).outlineStyle).toBe("none");
+  for (let i = 0; i < 12 && !(await ringed()).focus; i++) await page.keyboard.press("Shift+Tab");
+  const now = await ringed();
+  expect(now).toMatchObject({ focus: true, outlineStyle: "solid", outlineWidth: "3px", height: now.window });
 });

@@ -19,9 +19,9 @@ import { refreshOn } from "../lib/refresh-switch";
 import type { NewJobLink } from "../lib/store";
 import { THEMES_FROM } from "../lib/themes-switch";
 import { afterLater, afterUndo, afterUse, dayBefore, dayInWords, goBack, looksFor, offerNow, reachOf, today, updateFor, UPDATES, type Around, type OfferFacts, type Update } from "../lib/updates";
-import { STORES } from "./graphs-stores";
+import { calls, STORES, tables } from "./graphs-stores";
 import { reached, stylesOf, wayTo } from "./imports";
-import { realJsonbSizes } from "./jsonb";
+import { realJsonbFinds, realJsonbSizes } from "./jsonb";
 import { answerNext, jar, putNextBack, set, signIn, type Person } from "./signed-in";
 
 /* Loaded here and not imported, because an import would run before graphs-stores.ts has answered for `server-only`. */
@@ -90,7 +90,8 @@ const GOOD: [string, unknown][] = [
   ["used, their own tiles there already", { ...USED, hang: { size: { a: 4, b: 1 }, shows: { b: "number" } } }],
   ["used, the tiles hung by it", { ...USED, hung: "4213" }],
   ["used, tiles hung with no size for any", { ...USED, hung: "" }],
-  ["used, with the star it took off", { ...USED, hung: "42", star: { id: "a", at: 0 } }],
+  ["used, with the star it took off", { ...USED, hung: "42", star: { id: "a", past: "" } }],
+  ["used, with the star it took off from a place behind a hidden project", { ...USED, hung: "42", star: { id: "a", past: "101" } }],
   ["used, on a leap day", { ...USED, on: "2028-02-29" }],
 ];
 
@@ -117,7 +118,7 @@ test("anything damaged in it reads as no note, and nothing in it stops a page be
     ["to nothing", { ...USED, to: "" }],
     ...[null, "a", [], 4].map((hang): [string, unknown] => [`hang ${JSON.stringify(hang)}`, { ...USED, hang }]),
     ...[null, 42, "5", "0", "4 2", "1".repeat(41)].map((hung): [string, unknown] => [`hung ${JSON.stringify(hung)}`, { ...USED, hung }]),
-    ...[null, "a", { id: "a" }, { at: 0 }, { id: "", at: 0 }, { id: "a b", at: 0 }, { id: "a", at: -1 }, { id: "a", at: 1.5 }, { id: "a", at: 41 }, { id: "a", at: "0" }].map((star): [string, unknown] => [`star ${JSON.stringify(star)}`, { ...USED, star }]),
+    ...[null, "a", { id: "a" }, { past: "1" }, { id: "", past: "1" }, { id: "a b", past: "1" }, { id: "a", past: 1 }, { id: "a", past: "12" }, { id: "a", past: "1".repeat(41) }, { id: "a", past: ["1"] }, { id: "a", at: 0 }].map((star): [string, unknown] => [`star ${JSON.stringify(star)}`, { ...USED, star }]),
   ];
   for (const [name, raw] of damaged) {
     expect(readRefresh(raw), name).toBeUndefined();
@@ -197,7 +198,7 @@ for (const which of STORES) {
       expect(before).toContain("Missed appointments");
       const { builder } = await p.open();
       // Every kind of note, with a word in it that is nowhere else.
-      for (const note of [LATER, { ...USED, from: "a-look-from-before", hung: "", hang: { size: { [p.ids[0]!]: 3 }, shows: {} }, star: { id: p.ids[0]!, at: 0 } }] as RefreshNote[]) {
+      for (const note of [LATER, { ...USED, from: "a-look-from-before", hung: "", hang: { size: { [p.ids[0]!]: 3 }, shows: {} }, star: { id: p.ids[0]!, past: "" } }] as RefreshNote[]) {
         await p.store.savePortfolioLayout(p.userId, { layout: withRefresh(normaliseLayout({ ...FULL_LAYOUT, hang: { size: {}, shows: {} } }), note), featuredExhbtId: null, hiddenIds: [], order: builder.initial.arrangement.order });
         expect(p.stored().layout).toHaveProperty("refresh");
         expect(await seen()).toBe(before);
@@ -213,7 +214,7 @@ for (const which of STORES) {
       const data = await p.open();
       const used = use(data.builder.initial, "gallery", data);
       const note = used.arrangement.refresh as UsedNote;
-      expect(note).toMatchObject({ said: "used", from: "classic", to: "gallery", star: { id: p.ids[9]!, at: 9 } });
+      expect(note).toMatchObject({ said: "used", from: "classic", to: "gallery", star: { id: p.ids[9]!, past: "111111111" } });
       expect(note.hung).toMatch(/^[1-4]{10}$/);
       expect(await p.save(used)).toMatchObject({ ok: true });
       expect(p.stored().layout!.refresh).toEqual(note);
@@ -359,6 +360,186 @@ for (const which of STORES) {
       expect(p.stored()).toEqual(before);
     });
 
+    test("a refresh whose look isn't taken leaves nothing else of itself on the page: not the star, the sizes, the order or the note", async () => {
+      const p = await page({ look: "classic", star: 2, projects: [{ title: "A" }, { title: "B", hidden: true }, { title: "C" }] });
+      const data = await p.open();
+      await p.save(data.builder.initial);
+      const before = p.stored();
+      const used = use(data.builder.initial, "plate", data);
+      expect(used.arrangement.order).not.toEqual(before.order);
+      set({ EXHBT_THEMES: undefined });
+      // Sent once, and again with a word typed since.
+      for (const headline of ["", "Typed since"]) {
+        expect(await p.save(type(used, headline))).toMatchObject({ ok: true, note: LOOK_NOT_SAVED });
+        expect(p.stored()).toEqual({ ...before, words: { ...before.words, headline: headline || null } });
+      }
+      // Tiles they had hung before it are theirs, and so is a size pulled since.
+      set(ON);
+      const hung = await page({ look: "classic", layout: { ...FULL_LAYOUT, hang: { size: {}, shows: {} } } });
+      const theirs = await hung.open();
+      set({ EXHBT_THEMES: undefined });
+      const hang = { size: { [hung.ids[1]!]: 3 as const }, shows: {} };
+      expect(await hung.save(arrange(use(theirs.builder.initial, "plate", theirs), { hang }))).toMatchObject({ ok: true, note: LOOK_NOT_SAVED });
+      expect(hung.stored()).toMatchObject({ look: "classic", layout: { hang } });
+      expect(hung.stored().layout).not.toHaveProperty("refresh");
+    });
+
+    test("a look held for a plan they are back on is the one that comes back, though the window never drew it", async () => {
+      const p = await page({ look: "ledger", star: 1 });
+      p.onPlan("free");
+      const data = await p.open();
+      const was = data.builder.initial;
+      expect(was.arrangement.themeId).toBe("exhbt");
+      await p.save(was);
+      const before = p.stored();
+      expect(before.look).toBe("ledger");
+      p.onPlan("max");
+      for (const back of [(now: BuilderState) => afterUndo(now, was), goBack]) {
+        const used = use(was, "exhbt2", data);
+        expect(await p.save(used)).toMatchObject({ ok: true });
+        expect(p.stored()).toMatchObject({ look: "exhbt2", layout: { refresh: { from: "ledger" } } });
+        const typed = type(used, "Typed in between");
+        expect(await p.save(typed)).toMatchObject({ ok: true });
+        expect(await p.save(back(typed))).toMatchObject({ ok: true });
+        const now = p.stored();
+        expect({ ...now, layout: without(now.layout, "refresh") }).toEqual({ ...before, words: { ...before.words, headline: "Typed in between" } });
+        expect((await p.open()).builder.initial.arrangement.themeId).toBe("ledger");
+        await p.save(arrange(was, { themeId: "ledger", refresh: null }));
+      }
+    });
+
+    test("going back is always taken, and so is what is typed after it, though the plan has ended since", async () => {
+      for (const [look, to] of [["notebook", "plate"], ["studio-green", "gallery"], ["notebook", "exhbt2"]] as const) {
+        const p = await page({ look, star: 2 });
+        const data = await p.open();
+        const was = data.builder.initial;
+        await p.save(was);
+        const before = p.stored();
+        const used = use(was, to, data);
+        for (const back of [(now: BuilderState) => afterUndo(now, was), goBack]) {
+          p.onPlan("max");
+          await p.save(used);
+          p.onPlan("free");
+          const home = back(used);
+          expect(await p.save(home), `${look}, ${to}`).toMatchObject({ ok: true });
+          const now = p.stored();
+          expect({ ...now, layout: without(now.layout, "refresh") }).toEqual(before);
+          expect(await p.save(type(home, "Typed after it"))).toMatchObject({ ok: true });
+          expect(p.stored()).toMatchObject({ look, words: { headline: "Typed after it" } });
+          await p.save(was);
+        }
+      }
+    });
+
+    test("a way back is only ever to the look that was there: a note written by hand brings no other in", async () => {
+      for (const [person, from] of [
+        [{ look: "exhbt2", made: "2027-01-05T09:00:00.000Z" }, "mono"],
+        [{ look: "plate" }, "anything-at-all"],
+        [{ look: "exhbt2", plan: "free" }, "gallery"],
+        [{ look: "exhbt2", plan: "free" }, "notebook"],
+      ] as [Person, string][]) {
+        const p = await page(person);
+        const was = (await p.open()).builder.initial;
+        await p.save(was);
+        const before = p.stored();
+        // The note by itself.
+        const by = { on: DAY, said: "used", from, to: was.arrangement.themeId } as const;
+        expect(await p.save(arrange(was, { refresh: by }))).toMatchObject({ ok: true });
+        expect(p.stored(), from).toEqual(before);
+        // With another look put on by the same save.
+        const other = person.plan === "free" ? "exhbt" : "field";
+        await p.save(arrange(was, { themeId: other, refresh: { ...by, to: other } }));
+        for (const refresh of [null, LATER]) await p.save(arrange(was, { themeId: from, refresh }));
+        expect(p.stored().look, from).not.toBe(from);
+      }
+    });
+
+    /* ---------- Not now ---------- */
+
+    const POST_LATER = { name: REFRESH_COOKIE, update: "looks", later: "2026-12-26" };
+    const send = (said: Record<string, string>) => POST(new NextRequest("http://localhost:3000/api/portfolio/put-away", { method: "POST", body: new URLSearchParams(said) }));
+    const SAID: RefreshNote = { on: "2026-12-26", said: "later" };
+
+    test("Not now stores the answer and nothing else, in one write, whatever the window it was pressed in has on it", async () => {
+      const p = await page({ look: "classic", star: 1, layout: { ...FULL_LAYOUT, later_on: { kept: true } } });
+      const old = (await p.open()).builder.initial;
+      // Another window has moved on since: its words, order, look and what is hidden.
+      const [a, b, c] = p.ids as [string, string, string];
+      await p.save(arrange(type(old, "Written in the other window"), { themeId: "mono", order: [c, a, b], featured: c, hidden: [b], tiles: { about: { text: "New words" } } }));
+      const before = p.stored();
+      calls.length = 0;
+      const res = await send(POST_LATER);
+      expect([res.status, await res.json()]).toEqual([200, { refresh: SAID }]);
+      expect(res.cookies.get(REFRESH_COOKIE)?.value).toBe(refreshTold("looks", p.userId));
+      expect(p.stored()).toEqual({ ...before, layout: { ...before.layout, refresh: SAID } });
+      if (which === "supabase") expect(calls.filter((call) => !call.endsWith("select"))).toEqual(["profiles update"]);
+      expect((await p.open()).refresh).toBeNull();
+      // Said twice, it is the newer day that is kept.
+      expect(await (await send({ ...POST_LATER, later: "2026-12-27" })).json()).toEqual({ refresh: { ...SAID, on: "2026-12-27" } });
+    });
+
+    test("Not now, from a window that hasn't seen a refresh, leaves the way back where it is", async () => {
+      const p = await page({ look: "notebook", star: 2 });
+      const data = await p.open();
+      await p.save(use(data.builder.initial, "plate", data));
+      const before = p.stored();
+      expect(await (await send(POST_LATER)).json()).toEqual({ refresh: before.layout!.refresh });
+      expect(p.stored()).toEqual(before);
+      // Back in an earlier look by hand, the next answer is the one that counts. So it is on a look taken off the list, which is drawn as one.
+      await p.save(arrange((await p.open()).builder.initial, { themeId: "mono" }));
+      expect(await (await send(POST_LATER)).json()).toEqual({ refresh: SAID });
+      const gone = await page({ look: "a-look-since-gone", layout: { ...FULL_LAYOUT, refresh: { ...USED, on: "2025-03-01" } } });
+      expect(await (await send(POST_LATER)).json()).toEqual({ refresh: SAID });
+      expect(gone.stored()).toMatchObject({ look: "a-look-since-gone", layout: { refresh: SAID } });
+    });
+
+    test("Not now needs a day there is, an update there is, and the switch", async () => {
+      const p = await page({ look: "classic", layout: FULL_LAYOUT });
+      const before = p.stored();
+      for (const [why, said] of [["no such day", { later: "2026-02-30" }], ["no day", { later: "" }], ["words", { later: "tomorrow" }], ["no such update", { update: "gone" }]] as const) {
+        const res = await send({ ...POST_LATER, ...said });
+        expect([res.status, res.cookies.getAll()], why).toEqual([400, []]);
+      }
+      set({ EXHBT_REFRESH: undefined });
+      expect((await send(POST_LATER)).status).toBe(400);
+      expect(p.stored()).toEqual(before);
+    });
+
+    test("a page with nothing stored of its arrangement, a damaged one and one with no room each take Not now as they can", async () => {
+      for (const layout of [{}, [1, 2], { sections: "damaged", refresh: 7 }]) {
+        const p = await page({ look: null, layout });
+        expect(await (await send(POST_LATER)).json(), JSON.stringify(layout)).toEqual({ refresh: SAID });
+        expect((await p.open()).refresh).toBeNull();
+      }
+      const full = await page({ look: "classic", layout: { ...FULL_LAYOUT, tiles: { ...FULL_TILES, about: { text: words(TILE_LIMITS.aboutWords, "a".repeat(190)) } } } });
+      const before = full.stored();
+      const res = await send(POST_LATER);
+      // Not on the page, so this browser's cookie is all that has it.
+      expect([res.status, await res.json(), res.cookies.has(REFRESH_COOKIE)]).toEqual([200, { refresh: null }, true]);
+      expect(full.stored()).toEqual(before);
+    });
+
+    if (which === "supabase") {
+      test("a save that lands while Not now is being stored is never written over", async () => {
+        const p = await page({ look: "classic", layout: FULL_LAYOUT });
+        const row = tables.get("profiles")!.find((r) => r.id === p.userId)!;
+        const theirs = (n: number) => ({ ...FULL_LAYOUT, aim: `Save ${n} of the other window` });
+        let saved = 0;
+        const answer = (saves: number) => p.store.answerRefresh(p.userId, () => (saved < saves && (row.portfolio_layout = theirs(++saved)), SAID));
+        for (const saves of [1, 2]) {
+          saved = 0;
+          row.portfolio_layout = theirs(0);
+          expect(await answer(saves)).toEqual(SAID);
+          expect(row.portfolio_layout).toEqual({ ...theirs(saves), refresh: SAID });
+        }
+        // One lands every time: the page is theirs, and the answer goes without.
+        saved = 0;
+        row.portfolio_layout = theirs(0);
+        expect(await answer(Infinity)).toBeUndefined();
+        expect(row.portfolio_layout).toEqual(theirs(3));
+      });
+    }
+
     test("an account offered only the new looks can still go back to the one it had", async () => {
       // Made on the day itself, before the new looks were on for everyone, so its page began in an earlier look.
       const p = await page({ look: "notebook", made: `${THEMES_FROM}T08:00:00.000Z` });
@@ -382,9 +563,12 @@ for (const which of STORES) {
         expect(p.stored().look).toBe("mono");
       }
       await p.save(used);
+      // The look it left is the one that was stored, whatever this window had on it.
+      const before = p.stored();
+      expect(before).toMatchObject({ look: "plate", layout: { refresh: { from: "mono" } } });
       p.onPlan("free");
       expect(await p.save(arrange(used, { themeId: "gallery", refresh: null }))).toMatchObject({ ok: false, upgradeTo: "max" });
-      expect(p.stored()).toMatchObject({ look: "plate", layout: { refresh: { from: "classic" } } });
+      expect(p.stored()).toEqual(before);
     });
 
     test("a plan that loses the look keeps the way back, and gets the look again with the plan", async () => {
@@ -487,7 +671,7 @@ test("the longest page allowed takes its note, and a page with no room for one l
   const MOST = 16_384; // The database's own check on portfolio_layout (supabase/migrations/20261120000000_portfolio_layout.sql).
   const ids = (n: number) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
   const hangOf = (n: number) => ({ size: Object.fromEntries(ids(n).map((id) => [id, 4 as const])), shows: Object.fromEntries(ids(n).map((id) => [id, "picture" as const])) });
-  const noteOf = (n: number): UsedNote => ({ on: DAY, said: "used", from: "x".repeat(40), to: "y".repeat(40), hang: hangOf(n), hung: "4".repeat(n), star: { id: ids(n)[0]!, at: n } });
+  const noteOf = (n: number): UsedNote => ({ on: DAY, said: "used", from: "x".repeat(40), to: "y".repeat(40), hang: hangOf(n), hung: "4".repeat(n), star: { id: ids(n)[0]!, past: "1".repeat(n) } });
   const layoutOf = (n: number, about = FULL_TILES.about.text): PortfolioLayout => withHang(normaliseLayout({ ...FULL_LAYOUT, tiles: { ...FULL_TILES, about: { text: about } } }), hangOf(n));
   expect(readRefresh(noteOf(40))).toEqual(noteOf(40));
 
@@ -587,10 +771,10 @@ test("what they have done since stays: words, sections, a project hidden, anothe
     const back = (s: BuilderState) => (how === "undo" ? afterUndo(s, was) : goBack(s));
     const plain = back(since({ tiles: { about: { text: "Written since" } }, sections: ["work", "contact"], aim: "Law" }));
     expect(plain, how).toMatchObject({ profile: { headline: "New words" }, arrangement: { themeId: "classic", hang: null, featured: c, order: [a, b, c, d], tiles: { about: { text: "Written since" } }, sections: ["work", "contact"], aim: "Law" } });
-    // The one that had the star has been hidden: it doesn't come back with it.
-    expect(back(since({ hidden: [c] })).arrangement, how).toMatchObject({ featured: null, order: [c, a, b, d], hidden: [c] });
-    // Another hidden: that one keeps its place, and the rest go round it.
-    expect(back(since({ hidden: [a] })).arrangement, how).toMatchObject({ featured: c, order: [b, a, d, c], hidden: [a] });
+    // The one that had the star has been hidden: it goes back to its place, and the star doesn't come back with it.
+    expect(back(since({ hidden: [c] })).arrangement, how).toMatchObject({ featured: null, order: [a, b, c, d], hidden: [c] });
+    // Another has been hidden, or all of them: each is where it was.
+    for (const hidden of [[a], [b], [d], [a, b], [a, b, d]]) expect(back(since({ hidden })).arrangement, how).toMatchObject({ featured: c, order: [a, b, c, d], hidden });
     // They have put them in an order of their own: it is theirs.
     expect(back(since({ order: [d, c, b, a] })).arrangement, how).toMatchObject({ featured: c, order: [d, c, b, a] });
     // They have starred another.
@@ -598,11 +782,24 @@ test("what they have done since stays: words, sections, a project hidden, anothe
   }
 });
 
+test("a project hidden before the refresh keeps its place through all of it, whatever is hidden or shown after", async () => {
+  const { data, was, ids } = await opened({ star: 3 });
+  const [a, b, c, d] = ids as [string, string, string, string];
+  const had = arrange(was, { hidden: [b] });
+  const used = use(had, "plate", data);
+  // The wall moves the ones on the page round it.
+  expect(used.arrangement).toMatchObject({ order: [d, b, a, c], hidden: [b], refresh: { star: { id: d, past: "101" } } });
+  for (const hidden of [[b], [], [a, b], [b, c], [b, d]]) {
+    const now = arrange(used, { hidden });
+    for (const back of [afterUndo(now, had), goBack(now)]) expect(back.arrangement, hidden.length.toString()).toMatchObject({ order: [a, b, c, d], hidden, featured: hidden.includes(d) ? null : d });
+  }
+});
+
 test("a project starred since the page was opened, which its order hasn't got yet, has its star back too", async () => {
   const { data, was, ids } = await opened({ star: 3 });
   const short = arrange(was, { order: ids.slice(0, 3) });
   const used = use(short, "plate", data);
-  expect(used.arrangement).toMatchObject({ order: [ids[3], ...ids.slice(0, 3)], featured: null, refresh: { star: { id: ids[3], at: 3 } } });
+  expect(used.arrangement).toMatchObject({ order: [ids[3], ...ids.slice(0, 3)], featured: null, refresh: { star: { id: ids[3], past: "111" } } });
   for (const back of [afterUndo(used, short), goBack(used)]) expect(back.arrangement).toMatchObject({ order: ids, featured: ids[3] });
 });
 
@@ -644,34 +841,61 @@ test("going back and undoing with no note to go by change the look alone, or not
   expect(afterUndo(lost, was).arrangement).toMatchObject({ themeId: "classic", hang: used.arrangement.hang, refresh: null });
 });
 
-test("Not now is written on the page, and a page in a new look keeps its way back", async () => {
-  const { data, was } = await opened();
-  const said = afterLater(was, "2026-12-26");
-  expect(said).toEqual(arrange(was, { refresh: { on: "2026-12-26", said: "later" } }));
-  const used = use(was, "plate", data);
-  expect(afterLater(used, "2026-12-26")).toBe(used);
-  expect(afterLater(arrange(used, { themeId: "mono" }), "2026-12-26").arrangement.refresh).toEqual({ on: "2026-12-26", said: "later" });
+test("Not now is written on the page, and a page in a new look keeps its way back", () => {
+  const LATER_ON: RefreshNote = { on: "2026-12-26", said: "later" };
+  for (const look of [null, "classic", "studio-green"]) for (const note of [undefined, LATER, USED]) expect(afterLater({ look, note }, "2026-12-26"), `${look}, ${note?.said}`).toEqual(LATER_ON);
+  expect(afterLater({ look: "plate", note: USED }, "2026-12-26")).toBe(USED);
+  for (const note of [undefined, LATER]) expect(afterLater({ look: "plate", note }, "2026-12-26")).toEqual(LATER_ON);
 });
 
 test("what a save stores of the note: `from` is what was stored, and only their own projects are in it", () => {
-  const drawn = (look: string | null) => themeFor({ themeId: look }, "free").id;
-  const saving = { stored: undefined, look: null as string | null, next: "exhbt2", drawn, ids: ["a", "b"] };
+  const drawnAs = (look: string | null, as: string) => (Object.keys(ENTITLEMENTS) as Plan[]).some((plan) => themeFor({ themeId: look }, plan).id === as);
+  // A page with no look chosen, going into the new Exhbt.
+  const saving = { stored: undefined, look: null as string | null, refreshed: false, leaves: true, drawnAs, theirs: (look: string) => look === "exhbt", ids: ["a", "b"] };
   const sent: UsedNote = { ...USED, from: "exhbt", to: "exhbt2" };
   expect(nextRefresh(undefined, { ...saving, stored: LATER })).toEqual(LATER);
   expect(nextRefresh(null, { ...saving, stored: LATER })).toBeUndefined();
   expect(nextRefresh(LATER, { ...saving, stored: USED })).toEqual(LATER);
   expect(nextRefresh(sent, saving)).toEqual({ ...sent, from: "" });
   expect(nextRefresh(sent, { ...saving, look: "ledger" })).toEqual({ ...sent, from: "ledger" });
-  expect(nextRefresh(sent, { ...saving, look: "exhbt2", stored: { ...sent, from: "ledger" } })).toEqual({ ...sent, from: "ledger" });
-  expect(nextRefresh(sent, { ...saving, look: "exhbt2" })).toEqual(sent);
-  expect(nextRefresh(sent, { ...saving, next: "exhbt" })).toBeUndefined();
-  expect(nextRefresh({ ...sent, hang: { size: { a: 1, z: 2 }, shows: { z: "words" } }, star: { id: "z", at: 0 } }, saving)).toEqual({ ...sent, from: "", hang: { size: { a: 1 }, shows: {} } });
+  // An old window's word for the look they had is never taken: it is what is stored now that is left.
+  expect(nextRefresh({ ...sent, from: "notebook" }, { ...saving, look: "ledger" })).toEqual({ ...sent, from: "ledger" });
+  // A save of anything else, and a second look on top, leave it where it led.
+  const held = { ...saving, look: "exhbt2", refreshed: true, stored: { ...sent, from: "ledger" } };
+  expect(nextRefresh(sent, { ...held, leaves: false })).toEqual({ ...sent, from: "ledger" });
+  expect(nextRefresh({ ...sent, to: "plate" }, held)).toEqual({ ...sent, to: "plate", from: "ledger" });
+  // They picked an earlier look by hand since. Brought along, the note leads where it did; with a refresh after it, to that look.
+  const byHand = { ...saving, look: "mono", stored: { ...sent, from: "ledger" } };
+  expect(nextRefresh(sent, byHand)).toEqual({ ...sent, from: "ledger" });
+  expect(nextRefresh({ ...sent, from: "mono", to: "plate" }, byHand)).toEqual({ ...sent, from: "mono", to: "plate" });
+  // The look was stored and its note never was, or somebody wrote the note by hand: a look they could choose, and no other.
+  const again = { ...saving, look: "exhbt2", refreshed: true, leaves: false };
+  expect(nextRefresh(sent, again)).toEqual(sent);
+  for (const from of ["mono", "anything-at-all", ""]) expect(nextRefresh({ ...sent, from }, again), from).toBeUndefined();
+  expect(nextRefresh({ ...sent, hang: { size: { a: 1, z: 2 }, shows: { z: "words" } }, star: { id: "z", past: "" } }, saving)).toEqual({ ...sent, from: "", hang: { size: { a: 1 }, shows: {} } });
+});
+
+test("the database finds a page by what is on it, whatever order its keys come in, and not once it has changed", () => {
+  const page = { ...FULL_LAYOUT, refresh: { ...USED, star: { id: "a", past: "101" } }, aim: "Data analyst, Jo’s “first” 100% & more" };
+  const turned = Object.fromEntries(Object.entries(page).reverse());
+  const pairs: [unknown, string][] = [
+    [page, JSON.stringify(page)],
+    [page, JSON.stringify(turned)],
+    [{}, "{}"],
+    [[1, 2], "[1,2]"],
+    [page, JSON.stringify({ ...page, aim: "Another" })],
+    [page, JSON.stringify(without(page, "refresh"))],
+    [{}, "[]"],
+  ];
+  const real = realJsonbFinds(pairs);
+  test.skip("skipped" in real, "skipped" in real ? real.skipped : "");
+  expect("values" in real && real.values).toEqual([true, true, true, true, false, false, false]);
 });
 
 /* ---------- who is offered it ---------- */
 
 const SUITS: OfferFacts = { earlier: true, looks: 8, projects: 1, made: null, answered: null };
-const QUIET: Around = { steps: false, names: false, unsaved: false, trying: false, visitor: false, job: false, answered: false };
+const QUIET: Required<Around> = { unsaved: false, trying: false, job: false, answered: false };
 
 test("offered: a page in an earlier look, an account older than the update, a project on the page, and no answer yet", () => {
   expect(updateFor(SUITS)).toBe(UPDATES[0]);
@@ -733,10 +957,11 @@ test("one thing at a time under the bar, and only on their own page: the offer g
   for (const [why, now] of [
     ["a new look picked by hand", { themeId: "plate" }],
     ["used", use(was, "plate", data).arrangement],
-    ["not now", afterLater(was, DAY).arrangement],
+    ["not now", { refresh: LATER }],
     ["used, and an earlier look picked by hand since", { ...use(was, "plate", data).arrangement, themeId: "mono" }],
     ["gone back", goBack(use(was, "plate", data)).arrangement],
   ] as const) expect(offerNow(offer, { ...was.arrangement, ...now }, QUIET), why).toBeNull();
+  expect(offerNow(offer, was.arrangement)).toBe(offer);
   // Undone, their answer still stands for this visit, and the cookie carries it to the next.
   const undone = afterUndo(use(was, "plate", data), was);
   expect(offerNow(offer, undone.arrangement, QUIET)).toBe(offer);
@@ -767,7 +992,7 @@ test("the day is the reader's own, and never one the update hadn't come out on",
 /* ---------- what may be said ---------- */
 
 const PUBLISHED = { publicPlan: true, username: "maya", published: ["a", "b"], hidden: [] as string[], jobLinks: true, on: 0 };
-const ALL_SAID = (reach: ReturnType<typeof reachOf>, looks: number) => [R.offer(looks).join(" "), R.show, R.later, R.saidLater(false), R.saidLater(true), R.onlyYou, R.keep, R.putOn("Plate"), R.whoSees(reach), R.used(reach), R.undo, R.undone, R.before(DAY), R.goBack, R.looks(looks), R.see(looks)];
+const ALL_SAID = (reach: ReturnType<typeof reachOf>, looks: number) => [R.offer(looks).join(" "), R.show, R.later, R.saidLater(looks, "named"), R.saidLater(looks, "palette"), R.saidLater(looks, "dots"), R.onlyYou(reach), R.tryingSays, R.keep, R.putOn("Plate"), R.putOnSays(reach), R.whoSees(reach), R.used(reach), R.notChanged, R.undo, R.undone, R.before(DAY), R.goBack, R.looks(looks), R.see(looks)];
 
 test("live takes a public plan, an address and a published project on the page", () => {
   expect(isLive(PUBLISHED)).toBe(true);
@@ -777,7 +1002,9 @@ test("live takes a public plan, an address and a published project on the page",
     expect(reach, why).toEqual({ live: false, jobs: false });
     expect(R.used(reach), why).toBe("Your page has its new look.");
     expect(R.whoSees(reach), why).toBe("");
-    expect(ALL_SAID(reach, 8).join(" "), why).not.toMatch(/\blive\b|visitor|your link|job page/i);
+    expect(R.onlyYou(reach), why).toBe("Only you see it until you go online.");
+    expect(R.putOnSays(reach), why).toBe("Only you see it until you go online.");
+    expect(ALL_SAID(reach, 8).join(" "), why).not.toMatch(/\blive\b|visitor|your link|job page|\byet\b/i);
   }
   expect(R.used(reachOf(PUBLISHED))).toBe("Your new look is live.");
   expect(R.whoSees(reachOf(PUBLISHED))).toBe("Anyone with your link will see it.");
@@ -789,38 +1016,44 @@ test("a page on Free is never called live, whatever is on it", async () => {
     const { visitor, builder } = data;
     const reach = reachOf({ publicPlan: visitor.publicPlan, username: builder.username, published: visitor.published.map((x) => x.id), hidden: [], jobLinks: data.jobLinks, on: 1 });
     expect(reach).toEqual({ live: false, jobs: false });
-    expect(ALL_SAID(reach, 1).join(" ")).not.toMatch(/\blive\b|visitor|your link|job page/i);
+    expect(ALL_SAID(reach, 1).join(" ")).not.toMatch(/\blive\b|visitor|your link|job page|\byet\b/i);
   }
 });
 
 test("job pages are spoken of only to someone who has one that is on", () => {
-  const see = (now: Partial<typeof PUBLISHED>) => R.whoSees(reachOf({ ...PUBLISHED, ...now }));
-  expect(see({ on: 2 })).toBe("Anyone with your link will see it. Your job pages change too.");
-  expect(see({ on: 2, jobLinks: false })).toBe("Anyone with your link will see it.");
+  const see = (now: Partial<typeof PUBLISHED>) => [R.whoSees, R.putOnSays, R.onlyYou].map((say) => say(reachOf({ ...PUBLISHED, ...now })));
+  expect(see({})).toEqual(["Anyone with your link will see it.", "Visitors see it straight away.", "Only you can see this yet"]);
+  expect(see({ on: 2 })).toEqual(["Anyone with your link will see it. Your job pages change too.", "Visitors see it straight away. Your job pages change too.", "Only you can see this yet"]);
+  expect(see({ on: 2, jobLinks: false })).toEqual(see({}));
   // A job link still opens for whoever was sent it when nothing is on the page itself.
-  expect(see({ on: 1, hidden: ["a", "b"] })).toBe("Your job pages change too.");
+  const jobsOnly = "Your page isn’t online, but your job pages will change.";
+  expect(see({ on: 1, hidden: ["a", "b"] })).toEqual([jobsOnly, jobsOnly, "Only you can see this yet"]);
 });
 
-test("the words are the mock-up's, for one look and for more", () => {
+test("the words are the ones agreed, for one look and for more", () => {
   expect(ALL_SAID({ live: true, jobs: false }, 8)).toEqual([
     "New looks are in. Try one on your page.",
     "Show me",
     "Not now",
-    "It’s under Look when you want it.",
-    "It’s behind the three dots when you want it.",
+    "The new looks are under Look when you want them.",
+    "The new looks are behind the palette button when you want them.",
+    "The new looks are behind the three dots when you want them.",
     "Only you can see this yet",
+    "Your page stays as it is until you press Use.",
     "Keep mine",
     "Use Plate",
+    "Visitors see it straight away.",
     "Anyone with your link will see it.",
     "Your new look is live.",
+    "Your page hasn’t changed.",
     "Undo",
-    "Your page is back as it was.",
+    "Your old look is back.",
     R.before(DAY),
     "Go back to it",
     "New looks",
     "See them on your page",
   ]);
-  expect([R.offer(1).join(" "), R.looks(1), R.see(1)]).toEqual(["A new look is in. See it on your page.", "A new look", "See it on your page"]);
+  expect([R.offer(1).join(" "), R.looks(1), R.see(1), R.saidLater(1, "dots")]).toEqual(["A new look is in. See it on your page.", "A new look", "See it on your page", "The new look is behind the three dots when you want it."]);
 });
 
 test("the day in the Look menu is the note's own, with its year once that has passed", () => {

@@ -107,7 +107,7 @@ test("by taps: the two ends of the line, a look, Use, and Undo on the message", 
   const undo = page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: "Undo", exact: true });
   expect((await undo.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await undo.tap();
-  await expect(said(page, "Your page is back as it was.")).toBeVisible();
+  await expect(said(page, "Your old look is back.")).toBeVisible();
   expect(await stateNow(page)).toEqual(was);
   await waitSaved(page);
 });
@@ -116,7 +116,9 @@ test("Not now says where it went, and it is there: behind the three dots, in Loo
   await openRefresh(page, await earlierPage("rf-dots"));
   await offer(page).getByRole("button", { name: "Not now" }).tap();
   await expect(card(page)).toHaveCount(0);
-  await expect(said(page, "It\u2019s behind the three dots when you want it.")).toBeVisible();
+  await expect(said(page, "The new looks are behind the three dots when you want them.")).toBeVisible();
+  // The server has the answer, and so has the page.
+  await expect.poll(() => valueAt(page, "arrangement.refresh.said")).toBe("later");
   const was = await stateNow(page);
   await openLook(page);
   await lines(page).getByRole("button", { name: /^New looks/ }).tap();

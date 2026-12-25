@@ -46,9 +46,10 @@ class Query {
   update(v: Row) { this.verb = "update"; this.values = v; return this; }
   delete() { this.verb = "delete"; return this; }
   eq(c: string, v: unknown) {
-    // `props->>key` is one of a jsonb column's own fields, as text.
+    // `props->>key` is one of a jsonb column's own fields, as text. A whole jsonb column is compared with JSON by its value (e2e/jsonb.ts asks a real Postgres).
     const [col = "", key] = c.split("->>");
-    this.tests.push((r) => (key === undefined ? r[c] === v : String((r[col] as Row | null)?.[key]) === v));
+    const same = (held: unknown) => (held && typeof held === "object" ? typeof v === "string" && JSON.stringify(jsonb(held)) === JSON.stringify(jsonb(JSON.parse(v))) : held === v);
+    this.tests.push((r) => (key === undefined ? same(r[c]) : String((r[col] as Row | null)?.[key]) === v));
     return this;
   }
   is(c: string, v: unknown) { this.tests.push((r) => (r[c] ?? null) === v); return this; }

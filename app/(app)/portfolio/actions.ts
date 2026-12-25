@@ -11,11 +11,13 @@ import { CustomiseSchema, MAX_REQUEST_CHARS } from "@/lib/portfolio-customise";
 import { EXTRA_SECTIONS, layoutFromSections, sectionsOf, withAim, withHang } from "@/lib/portfolio-layout";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
 import { nextRefresh, withRefresh } from "@/lib/refresh-note";
+import { refreshHere } from "@/lib/pages-here-server";
 import { themeById, themeFor } from "@/lib/every-theme";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { themesOffered } from "@/lib/themes-here-server";
 import { nextHang } from "@/lib/tiles/hang";
+import { starBack } from "@/lib/updates";
 import { deleteFile } from "@/lib/uploads";
 import { claimUsername, type UsernameState } from "./claim-username";
 import { suggestIntro, type IntroSuggestion } from "./suggest-intro";
@@ -99,7 +101,8 @@ const BuilderSchema = z.object({ profile: ProfileDraftSchema, arrangement: Custo
  * where they were otherwise); the look only if the plan has it, and one they aren't offered is left out of the save with a note; sending back the look already
  * showing never overwrites a stored choice that is held after a downgrade. A save that sends no aim (a
  * tab opened before there was one) keeps the stored one, and so does one that sends no hang (decision 0050)
- * or no refresh's note (decision 0055). Going back from a refresh puts back the look that was stored before it.
+ * or no refresh's note (decision 0055). Going back from a refresh puts back the look that was stored before it, whatever
+ * their plan is by then, and a refresh whose look isn't taken leaves nothing else of itself on the page.
  */
 async function saveState(raw: unknown): Promise<BuilderSaveResult> {
   if (!isPhase2Enabled()) return { ok: false, error: OFF };
@@ -111,13 +114,40 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
     const issue = parsed.error.issues[0];
     return { ok: false, error: issue?.message ?? "We couldn't read that.", field: issue?.path[0] === "profile" ? String(issue.path[1]) : undefined };
   }
-  const { profile: p, arrangement: input } = parsed.data;
+  const { profile: p, arrangement: sent } = parsed.data;
 
   const store = getStore();
   const [plan, exhbts, profile] = await Promise.all([getPlan(user.id), store.listExhbts(user.id), store.getOwnPortfolioProfile(user.id)]);
   const candidates = customisableExhbts(plan, exhbts);
   const candidateIds = new Set(candidates.map((e) => e.id));
   const extrasOk = ENTITLEMENTS[plan].extraTiles;
+
+  const drawn = (look: string | null) => themeFor({ themeId: look }, plan).id;
+  // A page that was opened on another plan sends the look as that plan drew it.
+  const drawnAs = (stored: string | null, look: string) => (Object.keys(ENTITLEMENTS) as Plan[]).some((any) => themeFor({ themeId: stored }, any).id === look);
+  const used = profile.refresh?.said === "used" ? profile.refresh : null;
+  const changes = sent.themeId !== drawn(profile.themeId);
+  const sets = changes || sent.refresh?.said === "used" ? await themesOffered(profile.createdAt) : [];
+  let input = sent;
+  let themeId: string | null | undefined;
+  let note: string | undefined;
+  if (used && sent.refresh !== undefined && sent.refresh?.said !== "used" && drawnAs(used.from, sent.themeId)) {
+    // Back from a refresh: the look they had, as it was stored, whatever their plan is and whichever set they are offered now. None chosen is none again.
+    themeId = used.from || null;
+  } else if (changes && !(sent.themeId === themeById(profile.themeId)?.id && (await refreshHere()))) {
+    const theme = themeById(sent.themeId);
+    if (!theme) return { ok: false, error: NOT_A_LOOK };
+    if (sets.includes(theme.set)) {
+      const verdict = canUseTheme(plan, theme, sets);
+      if (!verdict.ok) return { ok: false, error: verdict.reason, upgradeTo: verdict.upgradeTo };
+      themeId = theme.id;
+    } else {
+      // The switch went off under an open page: the look stays as it is stored, and no word of theirs is lost to it.
+      note = LOOK_NOT_SAVED;
+      // Nor does the rest of a refresh go on the page without its look: the sizes it gave the projects, the star it took off and the order.
+      if (sent.refresh?.said === "used") input = { ...sent, refresh: undefined, ...(profile.layout.hang ? {} : { hang: undefined, ...(sent.refresh.star ? starBack(sent, sent.refresh.star) : {}) }) };
+    }
+  }
 
   // The exhbts: only their own that the plan lists, each once; any the page missed go on the end.
   const seen = new Set<string>();
@@ -142,27 +172,6 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
   const keptHidden = exhbts.filter((e) => e.hiddenOnPortfolio && !candidateIds.has(e.id)).map((e) => e.id);
   const featured = input.featured && candidateIds.has(input.featured) && !hidden.includes(input.featured) ? input.featured : null;
 
-  const drawn = (look: string | null) => themeFor({ themeId: look }, plan).id;
-  const used = profile.refresh?.said === "used" ? profile.refresh : null;
-  let themeId: string | null | undefined;
-  let note: string | undefined;
-  if (used && input.refresh !== undefined && input.refresh?.said !== "used" && input.themeId === drawn(used.from)) {
-    // Back from a refresh: the look they had, as it was stored, whichever set they are offered now. None chosen is none again.
-    themeId = used.from || null;
-  } else if (input.themeId !== drawn(profile.themeId)) {
-    const theme = themeById(input.themeId);
-    if (!theme) return { ok: false, error: NOT_A_LOOK };
-    const sets = await themesOffered(profile.createdAt);
-    if (sets.includes(theme.set)) {
-      const verdict = canUseTheme(plan, theme, sets);
-      if (!verdict.ok) return { ok: false, error: verdict.reason, upgradeTo: verdict.upgradeTo };
-      themeId = theme.id;
-    } else {
-      // The switch went off under an open page: the look stays as it is stored, and no word of theirs is lost to it.
-      note = LOOK_NOT_SAVED;
-    }
-  }
-
   // Their exhbts take the places the listed ones had, so drafts and anything else stay put.
   const queue = [...order];
   const sorted = [...exhbts].sort((a, b) => a.position - b.position).map((e) => e.id);
@@ -182,11 +191,15 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
     ...(themeId !== undefined ? { themeId } : {}),
   });
   const ids = exhbts.map((e) => e.id);
-  const next = drawn(themeId === undefined ? profile.themeId : themeId);
+  const leaves = themeId !== undefined && themeId !== profile.themeId;
+  const theirs = (look: string) => {
+    const theme = themeById(look);
+    return theme !== undefined && canUseTheme(plan, theme, sets).ok;
+  };
   await store.savePortfolioLayout(user.id, {
     layout: withRefresh(
       withHang(withAim(layoutFromSections(sections, tiles, input.header), nextAim(profile.aim, input.aim)), nextHang(profile.layout.hang, input.hang, ids)),
-      nextRefresh(input.refresh, { stored: profile.refresh, look: profile.themeId, next, drawn, ids }),
+      nextRefresh(input.refresh, { stored: profile.refresh, look: profile.themeId, refreshed: themeById(profile.themeId)?.set === "new", leaves, drawnAs, theirs, ids }),
     ),
     featuredExhbtId: featured,
     hiddenIds: [...hidden, ...keptHidden],

@@ -21,25 +21,34 @@ const LinesPart = dynamic(() => fetchParts().then((m) => m.RefreshLines, none), 
 
 /** The offer, under the bar (./Offer.tsx). */
 export function Offer(): ReactNode {
-  return usePortfolioData().refresh ? <OfferPart /> : null;
+  const { refresh } = usePortfolioData();
+  // Not even the room it takes, while the notice about unsaved changes is in its place (Notices.tsx).
+  const unsaved = useAtom(hereOf(useRuntime()), (h) => h.unsaved);
+  return refresh && !unsaved ? <OfferPart /> : null;
 }
 
-/** Its lines in the Look menu (./Lines.tsx). */
+/** Whether the Look menu has the refresh's lines, which show the new looks their plan has. */
+export function useRefreshLines(): boolean {
+  const missing = useAtom(hereOf(useRuntime()), (h) => h.missing);
+  return usePortfolioData().refresh !== undefined && !missing;
+}
+/** They (./Lines.tsx). */
 export function RefreshLines(): ReactNode {
-  return usePortfolioData().refresh === undefined ? null : <LinesPart />;
+  return useRefreshLines() ? <LinesPart /> : null;
 }
 
 /** The view a new look is tried on in, while it is open (./open.tsx). */
 export function TryLooks(): ReactNode {
   const { refresh } = usePortfolioData();
   const open = usePortfolioUi((u) => u.sheet === "refresh");
-  const view = useAtom(hereOf(useRuntime()), (h) => h.view);
+  const here = hereOf(useRuntime());
+  const view = useAtom(here, (h) => h.view);
   // Ahead of need: the offer takes the first steps' place in one go, and the lines are there when the menu first opens.
   useEffect(() => {
     if (refresh === undefined) return;
-    void fetchParts().catch(() => {});
+    fetchParts().catch(() => here.set((h) => ({ ...h, missing: true })));
     if (refresh) void fetchOffer().catch(() => {});
-  }, [refresh]);
+  }, [refresh, here]);
   useEffect(() => {
     // Loaded afresh with the view open: its entry is still there, and the first press of Back would do nothing.
     const state = history.state as Record<string, unknown> | null;

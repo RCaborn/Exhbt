@@ -95,7 +95,7 @@ test("an answer is kept in a cookie the server sends, and the page is sent no of
   expect(await sent(page)).toContainEqual(OFFER);
 });
 
-const LINE = "New looks (exhbt_refresh_told). Set only if you use a new look the exhbt editor offers you, or press Not now, so we don’t offer it again. It holds which offer it was and your account’s id, and lasts a year.";
+const LINE = "New looks (exhbt_refresh_told). Set only if you answer when the exhbt editor offers you a new look, so we don’t offer it again. Using one is an answer. So is Not now, and so is closing the new looks with Keep mine, the cross, Escape or your browser’s Back. It holds which offer it was and your account’s id, and lasts a year.";
 test("the cookie policy names the cookie while it is on for everyone, and no legal page changes in any other way", async ({ page }) => {
   const lines = async (doc: string) => {
     await page.goto(`/legal/${doc}`);
