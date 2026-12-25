@@ -8,7 +8,7 @@ import { formOf } from "../forms";
 import { CAUTION, doubtIn, once, saysChance } from "./doubt";
 import { asDrawn, ownWords, type Marks } from "./look";
 import { whiskerTold } from "./whisker";
-import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, READINGS, sentences, typeset } from "./text";
+import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, READINGS, sentences, typeset, maySay } from "./text";
 
 /**
  * The whole graph as it stands on a page: the title that says the result, the drawing, any small
@@ -105,6 +105,7 @@ function page(
     spelt = said.map((t) => stop(formOf(r.form) ? asDrawn(t, marks, ownWords(r)) : t));
   // Rows left out are said where they can be seen. Where the rows came from and how a column was worked out wait behind one press.
   const notes = (r.notes ?? [])
+      .filter((t) => maySay(t, r.hushed))
       .filter((t) => !/^The line leaves out/.test(t))
       .map((t) => t.replace(/(?<=^|\. )Each mark is /g, `Each ${r.form === "calendar" || !marks ? "line" : marks.one} is `)),
     seen1 = notes.filter((t) => SEEN.test(t) && !/worked out/.test(t) && !SUMS.test(t)),

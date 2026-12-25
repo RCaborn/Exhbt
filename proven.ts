@@ -164,10 +164,12 @@ const unsaidDoubt = (tested: string): string =>
     .join(" ")
     .replace(/[;,\s]+$/, "");
 
+/** One picture with nothing said on it that isn't proven. */
+export const rightWords = (g: Checked, m: Material): Checked => rightNouns(rightDoubt(g, m), m);
 /** Both pictures of a finished graph with nothing said on them that isn't proven, and the person asked nothing that rests on such a doubt. */
 export function proven(d: Drawn, m: Material): Drawn {
   const next: Drawn = { ...d };
-  for (const k of ["plain", "every"] as const) if (d[k]) next[k] = rightNouns(rightDoubt(d[k]!, m), m);
+  for (const k of ["plain", "every"] as const) if (d[k]) next[k] = rightWords(d[k]!, m);
   const shown = next.every ?? next.plain;
   if (!shown || doubtWritten(shown, m)) return next;
   next.questions = d.questions.filter((q) => !ASKED.test(q));

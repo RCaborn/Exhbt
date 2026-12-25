@@ -556,6 +556,8 @@ export const RecipeSchema = z.object({
   centre: z.enum(["median", "mean"]).optional(),
   /** Lines printed under the graph about the rows drawn: the slice they are ("Age at test = 28 d only"), rows left out and why, a unit put right. */
   notes: z.array(z.string()).optional(),
+  /** Lines of code's own that Haiku found untrue when it looked at the picture (eye.ts), as they were printed. Nothing prints or reads them out again. */
+  hushed: z.array(z.string()).optional(),
   /** Which part of the rows is drawn, when it isn't all of them, as the quiet line under the title says it: "at 14 days" in "18 plants at 14 days". */
   only: z.string().optional(),
   /** What a table of groups is made of, where the write-up says: "51 pupils". It goes before the count of rows. */
