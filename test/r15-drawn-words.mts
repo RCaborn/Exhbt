@@ -191,6 +191,7 @@ is(
   is("a painted minus", bar?.str === "\u2212", bar?.str);
 }
 is("loose dots", /loose dots stand beyond the lines of the boxes/.test(await notes("p01-box")));
+is("colours left out are said", /differ in colour too/.test(await notes("s14-colour-and-shape")));
 is("a fitted line", /line drawn through the readings is left out/.test(await notes("p16-fit")));
 is("a limit", /"Legal limit" stands at 10 and is left out/.test(await notes("p34-limit")), await notes("p34-limit"));
 is("readings off the edge", /At least 3 readings run off the edge/.test(await notes("p21-lines-under-key")));
