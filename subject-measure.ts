@@ -16,6 +16,8 @@ import { onlyNames } from "./forms/one-mark";
 const VAGUE =
     /^(?:number|total|mean|average|median|value|figure|amount|count|size|level|score|rate|result|reading|measure\w*|percent\w*|share|per|each|time|date|year|month|week|day|hour|minute|second|name|type|group|n|sd|se|error|low\w*|high\w*|upper|small\w*|large\w*|big\w*|before|after|first|last|start|end|new|old|all|other|change|difference|test|data|sample|people|person|participant|student)s?$/i,
   told = (s: string): Word[] => wordsOf(s).filter((w) => !w.small && w.n === undefined && !w.code && w.w.length > 2);
+/** The same word and no slip of the pen: "Regent" is a hall and not its rent. */
+const surely = (a: Word, b: Word): boolean => same(a, b) && a.w.slice(0, 3) === b.w.slice(0, 3);
 const headOf = (c: Col): Word[] =>
   told(`${headingUnit(plainName(c.name).replace(/\([^)]*\)/g, " ")).short} ${c.say ?? ""}`).filter((w) => !VAGUE.test(w.w));
 /** Which of the file's columns a column of the picture holds: the same numbers, however it is called there. */
@@ -70,10 +72,21 @@ export function leftUndrawn(g: Checked, title: string, m: Material): string[] {
       ].join(" ; "),
     ),
     from = drawnFrom(g, cols),
-    on = [...shown, ...[...from].flatMap(headOf)];
+    /* "0.2%", "0.4%" and "0.6%" down the side are a column of the file, and so it is on the picture as the names of the rows. */ sides = rowsOf(g)
+      .cols.flatMap((c) => (c.levels ? [c.levels.map((l) => /^[^\d-]{0,12}(-?\d[\d,]*(?:\.\d+)?)/.exec(l)?.[1]?.replace(/,/g, ""))] : []))
+      .map((l) => l.flatMap((w) => (w === undefined ? [] : [Number(w)])))
+      .filter((l) => l.length > 1),
+    named = new Set(cols.filter((c) => sides.some((l) => l.every((v) => c.num!.includes(v))))),
+    /* What a row is called says who as well: "Small islands had the most birds" has the islands on it, over their areas or over their birds. */ kin =
+      told(`${g.recipe.names.row ?? ""} ; ${g.recipe.names.rows ?? ""}`).filter(
+        (w) => !cols.some((c) => from.has(c) && headOf(c).some((x) => same(x, w))),
+      ),
+    on = [...shown.filter((w) => !kin.some((x) => same(x, w))), ...[...from].flatMap(headOf)];
   if (T.some((w) => !VAGUE.test(w.w) && on.some((x) => same(x, w)))) return [];
-  // A word that is also a name in the files, a kind of tree or a town, is said of that and not of a measure.
-  const names = m.tables.flatMap((t) => t.cols.filter((c) => !c.num && c.levels).flatMap((c) => c.levels!.slice(0, 60))).slice(0, 600),
+  // A word that is what a row is called, or a name in the files, a kind of tree or a town, is said of that and not of a measure.
+  const names = m.tables
+      .flatMap((t) => t.cols.filter((c) => !c.num).flatMap((c) => (c.levels ?? c.raw).slice(0, 60).map((l) => l ?? "")))
+      .slice(0, 600),
     /* So is the heading over the things themselves: "Hens on maize grew fastest" is about the growth, though the file numbers its hens in a column called hen. */ N =
       told(
         [
@@ -84,7 +97,12 @@ export function leftUndrawn(g: Checked, title: string, m: Material): string[] {
   return [
     ...new Set(
       cols
-        .filter((c) => !from.has(c) && headOf(c).some((w) => T.some((t) => same(t, w) && !N.some((x) => same(x, t)))))
+        .filter(
+          (c) =>
+            !from.has(c) &&
+            !named.has(c) &&
+            headOf(c).some((w) => T.some((t) => surely(t, w) && !kin.some((x) => same(x, t)) && !N.some((x) => same(x, t)))),
+        )
         .map((c) => squash(headingUnit(plainName(c.name)).short || c.name)),
     ),
   ];

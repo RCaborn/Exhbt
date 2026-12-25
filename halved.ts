@@ -68,7 +68,7 @@ const SAYS: [Kind, RegExp][] = [
   ],
   NAMED = /\bhalf[- ]?li(?:fe|ves)\b|\bhalf[- ]times?\b|\bdoubling[- ]times?\b|\btime[- ]constants?\b|\btau\b|\u03c4|\bt\s?(?:1\/2|\u00bd)/i,
   /** All of it went. */ GONE =
-    /\b(?:left|leaves|leave|clear(?:s|ed)?|gone|disappear(?:s|ed)?|vanish(?:es|ed)?|finish(?:es|ed)?|wore off|worn off|wears off|r[au]n out|used up|empt(?:y|ies|ied)|eliminated|died (?:out|away|off)|drain(?:s|ed)?|discharged|decayed away|washed out|out of|run down|spent)\b/i,
+    /\b(?:left|leaves|leave|clear(?:s|ed)?|gone|disappear(?:s|ed)?|vanish(?:es|ed)?|finish(?:es|ed)?|wore off|worn off|wears off|r[au]n out|used up|empt(?:y|ies|ied)|eliminated|died (?:out|away|off)|drain(?:s|ed)?|discharged|decayed(?: away|(?= (?:in|within|after|by)\b))|washed out|out of|run down|spent|collapsed|died down|dissolved|evaporated|(?:went|gone|goes|was|were|is|stone|run) (?:flat|cold|dead)|to (?:nothing|zero)|all\b[^,;]* (?:was|were|had been|is|are) (?:removed|lost|used|absorbed)|no\b[^,;]* (?:remained|remains|(?:was|were|is) (?:left|present|found)))\b/i,
   /** All of it came. */ FULL =
     /\b(?:full|fill(?:s|ed)?|fully|complete(?:s|d|ly)?|finish(?:es|ed)?|saturated|charged|took over|covered|(?:reach(?:es|ed)?|hit|got to) (?:its|the|their) (?:full|top|highest|final|maximum|peak|limit)|steady)\b/i,
   /** A title that says how much of it, or that it was only a part of the way, is about that part. */ PART =
@@ -85,7 +85,9 @@ export function tooSoon(title: string, text: string, also: readonly { kind: Kind
   if ((!gone && !full) || PART.test(title)) return null;
   const T = timesIn(title);
   if (!T.length) return null;
-  const lines = text.split(/(?<=[.!?])\s+|\n+/),
+  /* "It was empty after six hours, and had halved in three" says two things, each with a time of its own. */ const lines = text.split(
+      /(?<=[.!?;])\s+|\n+|,\s+(?=(?:and|but|while|which|then|so|or)\b)|\s+(?=(?:while|whereas|but)\b)/,
+    ),
     said = lines.flatMap((q) => {
       const k = SAYS.filter(([, re]) => re.test(q)).map(([k]) => k);
       // "Halved, from two minutes to one" is a time that was halved. "Halved in two minutes" is the time it took.
@@ -97,13 +99,23 @@ export function tooSoon(title: string, text: string, also: readonly { kind: Kind
     }),
     held = [...also, ...said].filter((q) => (q.kind === "double" ? full : q.kind === "halve" ? gone : true)),
     hit = held.find((q) => T.some((t) => Math.abs(t.s - q.s) <= t.near));
-  if (!hit) return null;
+  // Half-time in a match is a break in the play.
+  if (
+    !hit ||
+    (hit.kind === "halve" &&
+      !/\bhalf[- ]?li(?:fe|ves)\b/i.test(text) &&
+      /\bhalf[- ]time\b/i.test(text) &&
+      /\b(?:match|players?|teams?|goals?|referee|kick-?off)\b/i.test(text))
+  )
+    return null;
   // The write-up says the end was reached by then, in a sentence of its own that has no halving in it.
   const own = lines.some((q) => {
     const at = (gone ? GONE : FULL).exec(q);
     return (
       !!at &&
       !SAYS.some(([, re]) => re.test(q)) &&
+      // What follows from the halving is the same mistake once more, in the student's own words.
+      !/^(?:so|which means|meaning)\b/i.test(q) &&
       !/^(?:left (?:out|over|in|on|at|blank)|out of (?:\d|the \d))/i.test(q.slice(at.index)) &&
       timesIn(q).some(
         (u) =>

@@ -1,4 +1,6 @@
 import { answers, EDGE, fine, fitRows, LEAD, near, nice, number, r1, say, scale, set, tickSize, ticks, titleOf, under } from "./kit";
+import { rowsAt } from "../moment";
+import { tell } from "../safeguards";
 import { aboutOf, alongOf, dpOf, rowOf, stretchIn, stripsOf, atOf, whereOf, type Strip } from "./tracks-say";
 import type { Form, Graph, Mark as Hit, Scene, Shade, Vouched } from "./types";
 
@@ -118,7 +120,13 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
   for (const t of T) s.line("ground", `M${r1(left)} ${r1(y(t.v))}H${r1(s.w - EDGE)}`, "gx-grid");
   const hits: Hit[] = [],
     first: number[] = [],
-    ends: { q: Strip; i: number; at: (v: number) => number; x0: number; w: number }[] = [];
+    ends: { q: Strip; i: number; at: (v: number) => number; x0: number; w: number; here?: number }[] = [],
+    /* "Oxygen was gone at 12 m" is about the reading there, wherever the highest and the lowest are. */ named = rowsAt(title, {
+      at: X,
+      dated: false,
+      ...(g.col("x")?.unit ? { unit: g.col("x")!.unit } : {}),
+      name: g.name("x"),
+    });
   let edge = left;
   L.forEach((q, j) => {
     const x0 = edge,
@@ -199,13 +207,21 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
       const [last, start] = up ? [ok.at(-1)!, ok[0]!] : [ok[0]!, ok.at(-1)!],
         m = rowOf(q, q.hi),
         reach = q.hi - Math.min(...ok.map((i) => q.v[i]!));
-      const [p0, p1] = [[...part1][0], [...part1].at(-1)];
+      const [p0, p1] = [[...part1][0], [...part1].at(-1)],
+        here = named.find((i) => ok.includes(i)),
+        /* Beside it, whichever of its other readings is the farthest from it. */ far =
+          here === undefined
+            ? undefined
+            : [last, start, m].reduce((a, b) => (Math.abs(q.v[b]! - q.v[here]!) > Math.abs(q.v[a]! - q.v[here]!) ? b : a));
+      if (here !== undefined && p0 === undefined) tell(5, "changed", `${q.name} is marked where the title says`);
       for (const i of p0 !== undefined && p1 !== undefined
         ? [p0, p1]
-        : Math.abs(q.v[last]! - q.v[start]!) > reach * 0.4
-          ? [last, start]
-          : [m, ...(m === last ? [start] : [last])])
-        ends.push({ q, i, at, x0, w });
+        : here !== undefined
+          ? [...new Set([here, far!])]
+          : Math.abs(q.v[last]! - q.v[start]!) > reach * 0.4
+            ? [last, start]
+            : [m, ...(m === last ? [start] : [last])])
+        ends.push({ q, i, at, x0, w, ...(here !== undefined && p0 === undefined ? { here } : {}) });
     }
     edge += w + gap + after[j]!;
   });
@@ -217,7 +233,7 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
     first.push(e.q.k * 100000 + e.i);
     if (words) {
       const much = say(e.q.v[e.i]!, share ? 0 : dpOf(e.q), e.q.unit),
-        full = !share && stretchIn(g, e.q, title).length ? [`${much} ${atOf(g, e.i)}`] : [];
+        full = e.here === e.i || (!share && stretchIn(g, e.q, title).length) ? [`${much} ${atOf(g, e.i)}`] : [];
       // The whole of it, and where that has no room, how much alone.
       for (const text of [...full, much])
         if (
@@ -227,7 +243,7 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
             text,
             { x: px, y: py, r: 3 },
             { x: e.x0 + 2, y: top - 2, w: s.w - EDGE - e.x0 - 2, h: H + 4 },
-            { bold: true, far: 60, prefer: [1, 0] },
+            { bold: e.here === undefined || e.here === e.i, far: 60, prefer: [1, 0] },
           )
         )
           break;

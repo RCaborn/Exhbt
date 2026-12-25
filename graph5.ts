@@ -123,13 +123,13 @@ function reAsked(answer: unknown, paper: Paper): string[] {
       ...(soon ? [SOON[soon.kind]] : []),
       ...(empty ? [`Your title says nothing a reader can learn: ${empty}. Say what came out, and of which one.`] : []),
     ];
-  if (a.file) {
+  /* Rows that were copied can be the wrong measure's as easily as a picture that was named. */ {
     const d = graphOf(paper.m, paper, answer),
       g = d.show === "none" ? undefined : d[d.show],
       not = d.misses.map((m) => /the title is about (.+), which the files measure/.exec(m.what)?.[1]).find(Boolean);
     if (not && (!g || g.recipe.origin === "code"))
       out.push(
-        `Your title is about ${short(not, 60)}, and the picture you named doesn't draw that. Name a picture or a view that does, or copy its rows.`,
+        `Your title is about ${short(not, 60)}, and ${a.file ? "the picture you named doesn't draw that" : "the numbers in your rows aren't that"}. ${a.file ? "Name a picture or a view that does, or copy its rows" : "Copy those numbers, or name a picture that draws them"}.`,
       );
   }
   return out;

@@ -5,6 +5,7 @@ import { normaliseUnit } from "./num";
  * date, by a number in the unit of the line ("at 2.5 m", "after 40 minutes") or by what the line counts ("in week 6").
  */
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"],
+  ORDER = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"],
   WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
   /** Words that lead to a moment. "From 9:00", "until week 4" and "every 5 m" lead to a stretch or a step. */ LEAD =
     "\\b(?:at|by|on|in|around|about|after|near|just|roughly|nearly|almost)(?: the| about| around| only| just| roughly| exactly)?",
@@ -32,7 +33,18 @@ export type Line = {
 };
 /** The rows that stand at the one place the title names, first to last, or none. */
 export function rowsAt(title: string, l: Line): number[] {
-  const t = title.replace(/\u00a0/g, " "),
+  const t = title
+      .replace(/\u00a0/g, " ")
+      .replace(/\u2212(?=\d)/g, "-")
+      .replace(/(\d)?\s?\u00bd/g, (_, d: string | undefined) => `${d ?? 0}.5`)
+      // "The fourth week" and "the 4th week" are week 4.
+      .replace(
+        new RegExp(
+          `\\b(?:the )?(?:(${ORDER.join("|")})|(\\d+)(?:st|nd|rd|th)) (day|week|month|year|hour|minute|cycle|round|session|lap)\\b(?! of)`,
+          "gi",
+        ),
+        (_, w: string | undefined, d: string | undefined, u: string) => `${u} ${d ?? ORDER.indexOf(w!.toLowerCase()) + 1}`,
+      ),
     X = l.at.flatMap((x, i) => (x === null ? [] : [{ x, i }]));
   if (X.length < 3) return [];
   const pick = (is: (x: number) => boolean) => X.filter((q) => is(q.x)).map((q) => q.i);
@@ -59,6 +71,13 @@ export function rowsAt(title: string, l: Line): number[] {
       // The same hour comes round every day: with no date beside it, it is no one moment.
       return dates.length || new Set(l1.map((i) => Math.floor(l.at[i]!))).size === 1 ? l1 : [];
     }
+    // "In April" is a moment where the file has one reading for April.
+    const month = clocks.length || dates.length ? null : /\b(?:in|by) ([A-Z][a-z]{2})[a-z]*(?: (\d{4}))?\b/.exec(t),
+      mo = month ? MONTHS.indexOf(month[1]!.toLowerCase()) : -1;
+    if (mo >= 0) {
+      const l1 = pick((x) => day(x).getUTCMonth() === mo && (!month![2] || day(x).getUTCFullYear() === Number(month![2])));
+      return l1.length === 1 ? l1 : [];
+    }
     if (clocks.length > 1 || dates.length !== 1 || !new RegExp(`${LEAD} $`, "i").test(t.slice(0, dates[0]!.at))) return [];
     return pick(onDay);
   }
@@ -70,8 +89,19 @@ export function rowsAt(title: string, l: Line): number[] {
       .toLowerCase()
       .replace(/s$/, ""),
     num = (w: string) => (WORDS.includes(w.toLowerCase()) ? WORDS.indexOf(w.toLowerCase()) + 1 : Number(w.replace(/,/g, ""))),
+    unit = u ? `(?:${LONG[u] ?? LONG[l.unit!] ?? esc(l.unit!)})` : "",
+    /* "Fell by 3 m" is how far and "by 40 minutes" is when. */ timed = /^(?:s|min|mins|minutes|h|hours|d|days|weeks|years)$/.test(u),
+    years = X.every((q) => Number.isInteger(q.x) && q.x >= 1500 && q.x <= 2100),
     said = [
-      ...(u ? [...t.matchAll(new RegExp(`${LEAD} ${N}[ -]?(?:${LONG[u] ?? LONG[l.unit!] ?? esc(l.unit!)})(?![\\w/])`, "gi"))] : []),
+      ...(u ? [...t.matchAll(new RegExp(`${LEAD} ${N}[ -]?${unit}(?![\\w/])`, "gi"))].filter((m) => timed || !/^by\b/i.test(m[0])) : []),
+      // "12 m down", "five minutes after the dose", "minute 10".
+      ...(u ? [...t.matchAll(new RegExp(`(?<![\\w.,])${N}[ -]?${unit} (?:down|deep|along|${timed ? "after|into|in" : "in|up"})\\b`, "gi"))] : []),
+      ...(u && timed
+        ? [...t.matchAll(new RegExp(`\\b(?:minute|hour|day|week|second) ${N}(?![\\w%.]*\\d)`, "gi"))].filter((m) =>
+            new RegExp(`^${unit}$`, "i").test(m[0].split(" ")[0]!),
+          )
+        : []),
+      ...(years ? [...t.matchAll(new RegExp(`${LEAD} (\\d{4})(?!\\d|%|[.,]\\d)`, "gi"))] : []),
       ...(/^[a-z]{3,}$/.test(head) && !/^(?:time|date|value|number)$/.test(head)
         ? [...t.matchAll(new RegExp(`\\b${esc(head)} (?:of )?${N}(?![\\w%.]*\\d)`, "gi"))]
         : []),
