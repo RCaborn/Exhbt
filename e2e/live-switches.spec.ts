@@ -33,7 +33,7 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
   };
 
   test("the health page says what is on", async ({ request }) => {
-    for (const [part, says] of Object.entries({ start: "on", themes: "on", folder: "on", story: "on", tiles: "on", home: "on", graphs: "off", refresh: "off", portfolio: "page", editor: "page" })) {
+    for (const [part, says] of Object.entries({ start: "on", themes: "on", folder: "on", story: "on", tiles: "on", home: "on", graphs: "off", refresh: "off", opened: "off", portfolio: "page", editor: "page" })) {
       expect(await (await request.get(`/api/health?only=${part}`)).json(), part).toEqual({ [part]: says });
     }
   });

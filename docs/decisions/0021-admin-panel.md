@@ -28,8 +28,8 @@ Totals marked all time (accounts, subscriptions, job links, teammates, files) ig
 Anonymous and cookieless. A small client component in the root layout (`components/site/PageViewBeacon.tsx`) sends the path and the referring site's name to `POST /api/pv` with `sendBeacon` after the page has loaded, so it never delays a page. The server stores an `events` row named `page_view` with `user_id` null and props `path`, `referrer` and `is_portfolio`, and nothing else: no IP, user agent, cookie or account.
 
 - The path is the pathname only. Ids (UUIDs, numbers, short codes such as a referral code) become `:id`. A portfolio is stored as `/` or `/:page`, never under the person's name. `/admin`, `/api`, `/dev` and `/auth` are not counted.
-- The referrer is the host only ("google.com"), and empty for our own sites. Only a visit's first page has one.
-- Robots and link-preview fetchers (user agents containing bot, crawl, spider or preview, and a few named ones) are skipped, as is a visitor whose browser sends Do Not Track or Global Privacy Control.
+- The referrer is the host only ("google.com"), and empty for our own sites. Only a visit's first page has one, and never a job link's page whose openings are kept (0059): beside the time it was opened, an employer's own mail would say who opened it.
+- Robots and link-preview fetchers (user agents containing bot, crawl, spider or preview, and a few named ones) are skipped, as is a visitor whose browser sends Do Not Track or Global Privacy Control. The page's script looks for them, and so does the route, because some browsers send only the header.
 - A person's portfolio host serves no API (middleware answers 404 there), so its pages post to the main site. The route reads the page's own `Origin` to tell it was a portfolio, accepts only our domains and localhost, and always answers 204, so a rejected view is not visible to the sender.
 - A crude limit of 60 views a minute per connection (`EXHBT_PV_PER_MINUTE`), held in one process's memory as a counter keyed by the connection address; nothing is written down. The database write goes through `runInBackground` (`ctx.waitUntil` on Workers).
 
@@ -40,5 +40,5 @@ Unless it is told not to, Cloudflare writes a line in its own log for each reque
 ## Not done
 
 - No editing from the panel. Changing a plan, role or account stays in the database.
-- Page views are counted per load, not per person: there is no cookie to tell people apart, so "views" is not "visitors".
+- Page views are counted per load, not per person: there is no cookie to tell people apart, so "views" is not "visitors". Since 25 Dec 2026 a job link can also keep the time it was opened, for its owner alone (0059). That is a different event, and the panel leaves it out of who has been active.
 - Over about 100,000 page views in a range the top pages and charts are from the latest 100,000.

@@ -18,7 +18,7 @@ import type { PickExtras } from "./jobs/pick";
 import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
 import { withRefresh, type RefreshNote } from "./refresh-note";
 import type { Answered } from "./updates";
-import { accountPlan, cleanQuery, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
+import { accountPlan, cleanQuery, VISITORS_EVENTS, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
 import { claimOnce } from "./claim-once";
 import { storableFetch } from "./storable";
@@ -333,7 +333,13 @@ export type EventName =
   | "job_match_failed"
   | "intro_failed"
   | "swap_failed"
-  | "file_read_failed";
+  | "file_read_failed"
+  // Job links that show when they've been opened (decision 0059, lib/opened/). All are under the link's owner, and none says
+  // anything of a visitor. A person had the page on their screen, and the owner pressed Copy link: props linkId, kept for a year.
+  // When we began to keep times for this person: no props.
+  | "job_link_opened"
+  | "job_link_copied"
+  | "job_link_times_began";
 
 /** A Stripe subscription as we keep it (the `subscriptions` table). No amounts or card details. */
 export type SubscriptionRecord = {
@@ -591,6 +597,10 @@ export interface Store {
   recentEventTimes(name: EventName, userId: string, hours: number): Promise<string[]>;
   /** This user's newest event with this name and this value of one of its props, or null. */
   latestEventWith(name: EventName, userId: string, prop: string, value: string): Promise<{ props: Record<string, unknown>; at: string } | null>;
+  /** Every event of this user's with one of these names, oldest first. */
+  eventsNamed(names: readonly EventName[], userId: string): Promise<{ name: EventName; props: Record<string, unknown>; at: string }[]>;
+  /** Deletes everyone's events with one of these names that are older than `hours`. */
+  clearOldEvents(names: readonly EventName[], hours: number): Promise<void>;
   /**
    * Logs an event only if this user has none with this name yet, and returns its claim token (also in the event's
    * props as `claim`) to the caller that logged it, null to every other. For a thing that must happen once per
@@ -639,6 +649,7 @@ export interface Store {
   getJobLinkBySlug(userId: string, slug: string): Promise<JobLink | null>;
   /** Changes the fields given. False if the link isn't theirs. */
   updateJobLink(id: string, userId: string, changes: JobLinkChanges): Promise<boolean>;
+  /** Takes the times it was opened and copied with it (decision 0059), and any left behind when the link has gone already. False if there was no such link of theirs. */
   deleteJobLink(id: string, userId: string): Promise<boolean>;
   /** Links that are switched on, for the plan's jobLinksActive cap. */
   countActiveJobLinks(userId: string): Promise<number>;
@@ -880,9 +891,12 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
  * The keys in an event's props that point back to a person or to something of theirs (audit Z4): an IP hash (or the
  * user id or `roadmap:<id>` kept in its place), an exhbt, a file, a roadmap, a Stripe subscription (the plan
  * confirmation's events: plan_confirmation_emailed and plan_confirmation_failed) and a start's buildId, which the
- * person's browser keeps too, and a graph's turn (its project and draft, lib/graph-planning.ts). Deleting an account takes them out of its events, which stay for the counts with no user.
+ * person's browser keeps too, a graph's turn (its project and draft, lib/graph-planning.ts) and a job link. Deleting an account takes them out of its events, which stay for the counts with no user.
  */
-const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "buildId", "turn"] as const;
+const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "buildId", "turn", "linkId"] as const;
+
+/** What a job link's row in `events` is called. They go with the link, and with the account: each is about one link and says nothing else. */
+const JOB_LINK_EVENTS: EventName[] = ["job_link_opened", "job_link_copied"];
 
 type EventRow = { id: number; name: string; props: Record<string, unknown> | null; created_at: string };
 
@@ -1322,9 +1336,13 @@ function supabaseStore(): Store {
       // the step, model, tokens and cost. Only events recorded under this account change: one recorded under another
       // account, or none, keeps any id it holds of this person's exhbts or roadmaps (a teammate's teammate_joined, a
       // roadmap's failures from before sign-in), and the privacy policy promises only the account's own.
+      // The times a job link was opened and copied go with the link, as they do when it is deleted alone.
+      check(await db.from("events").delete().eq("user_id", userId).in("name", JOB_LINK_EVENTS));
       await sbStripEventKeys(db, await sbEventsOf(db, userId), IDENTIFYING_EVENT_KEYS);
       const { error } = await db.auth.admin.deleteUser(userId);
       if (error) throw new Error(error.message);
+      // An opening kept while the account was going has lost its user, as nothing else can make one do. None can come after: the user it names has gone.
+      check(await db.from("events").delete().is("user_id", null).in("name", JOB_LINK_EVENTS));
     },
 
     async planFor(userId) {
@@ -1667,6 +1685,20 @@ function supabaseStore(): Store {
       ) as { props: Record<string, unknown> | null; created_at: string } | null;
       return row ? { props: row.props ?? {}, at: row.created_at } : null;
     },
+    async eventsNamed(names, userId) {
+      const rows: { id: number; name: EventName; props: Record<string, unknown> | null; created_at: string }[] = [];
+      // PostgREST returns 1000 rows at most.
+      for (let after = 0; ; after = rows.at(-1)!.id) {
+        const page = check(
+          await db.from("events").select("id, name, props, created_at").eq("user_id", userId).in("name", [...names]).gt("id", after).order("id").limit(1000),
+        ) as typeof rows;
+        rows.push(...page);
+        if (page.length < 1000) return rows.map((r) => ({ name: r.name, props: r.props ?? {}, at: r.created_at }));
+      }
+    },
+    async clearOldEvents(names, hours) {
+      check(await db.from("events").delete().in("name", [...names]).lt("created_at", since(hours)));
+    },
     async claimEventOnce(name, userId, props = {}, per) {
       // "Only row wins", and a caller that backs off looks again (lib/claim-once.ts). Each try writes a row with the same
       // claim token; the rows of tries that lost are removed, so the token names the one row kept.
@@ -1813,7 +1845,11 @@ function supabaseStore(): Store {
       return rows.length > 0;
     },
     async deleteJobLink(id, userId) {
+      // Its times first: if they can't be deleted, nothing is, and pressing Delete again does both.
+      check(await db.from("events").delete().eq("user_id", userId).in("name", JOB_LINK_EVENTS).eq("props->>linkId", id));
       const rows = check(await db.from("curated_links").delete().eq("id", id).eq("user_id", userId).select("id")) as { id: string }[];
+      // And again, for an opening kept while the link was going. One kept later still is taken back where it is kept (lib/opened/server.ts).
+      check(await db.from("events").delete().eq("user_id", userId).in("name", JOB_LINK_EVENTS).eq("props->>linkId", id));
       return rows.length > 0;
     },
     async countActiveJobLinks(userId) {
@@ -2856,6 +2892,7 @@ function memoryStore(): Store {
       m.referralCodes.delete(userId);
       // As the Supabase store does: usage events stay for the counts with no user and without the keys that point back
       // to the person (audit Z4), and AI calls stay for the costs with no user (both user_id on delete set null).
+      m.events = m.events.filter((e) => !(e.userId === userId && (JOB_LINK_EVENTS as string[]).includes(e.name)));
       for (const e of m.events) {
         if (e.userId !== userId) continue;
         e.userId = null;
@@ -3058,6 +3095,13 @@ function memoryStore(): Store {
       const e = m.events.findLast((x) => x.name === name && x.userId === userId && String(x.props[prop]) === value);
       return e ? { props: { ...e.props }, at: e.at } : null;
     },
+    async eventsNamed(names, userId) {
+      return m.events.filter((e) => e.userId === userId && (names as readonly string[]).includes(e.name)).map((e) => ({ name: e.name as EventName, props: { ...e.props }, at: e.at })).sort((a, b) => a.at.localeCompare(b.at));
+    },
+    async clearOldEvents(names, hours) {
+      const after = Date.now() - hours * 3_600_000;
+      m.events = m.events.filter((e) => !(names as readonly string[]).includes(e.name) || Date.parse(e.at) >= after);
+    },
     async claimEventOnce(name, userId, props = {}, per) {
       // No await between the check and the push: one JavaScript thread, so two callers cannot both pass the check.
       const sameValue = (e: { props: Record<string, unknown> }) => per === undefined || String(e.props[per]) === String(props[per]);
@@ -3154,7 +3198,9 @@ function memoryStore(): Store {
     },
     async deleteJobLink(id, userId) {
       const l = m.jobLinks.get(id);
-      return l && l.userId === userId ? m.jobLinks.delete(id) : false;
+      if (l && l.userId !== userId) return false;
+      m.events = m.events.filter((e) => !(e.userId === userId && (JOB_LINK_EVENTS as string[]).includes(e.name) && e.props.linkId === id));
+      return m.jobLinks.delete(id);
     },
     async countActiveJobLinks(userId) {
       return [...m.jobLinks.values()].filter((l) => l.userId === userId && l.status === "live").length;
@@ -3428,7 +3474,7 @@ function memAccounts(m: Mem): MemAccount[] {
   for (const r of m.roadmaps.values()) see(r.userId, r.createdAt);
   for (const e of m.exhbts.values()) see(e.userId, e.updatedAt);
   for (const s of m.subscriptions.values()) see(s.userId, s.lastEventAt ?? undefined);
-  for (const e of m.events) if (e.userId && e.name !== "page_view") see(e.userId, e.at);
+  for (const e of m.events) if (e.userId && !VISITORS_EVENTS.includes(e.name)) see(e.userId, e.at);
   return [...first.entries()].map(([id, createdAt]) => ({ id, email: emailFromDevUser(id) ?? id, createdAt }));
 }
 
@@ -3467,7 +3513,7 @@ function memAdminRows(m: Mem, table: AdminTable, since: string | null): AdminRow
           .map((e) => ({ id: e.id, userId: e.userId, status: e.status, createdAt: e.updatedAt, publishedAt: e.publishedAt }));
       case "events":
         return m.events
-          .filter((e) => e.name !== "page_view" && after(e.at))
+          .filter((e) => !VISITORS_EVENTS.includes(e.name) && after(e.at))
           .map((e) => ({
             name: e.name,
             userId: e.userId,
@@ -3521,7 +3567,7 @@ function memAccountRow(m: Mem, a: MemAccount): AdminAccountRow {
   const { plan, comp } = accountPlan(mine, false, LIVE_SUBSCRIPTION_STATUSES);
   const roadmaps = [...m.roadmaps.values()].filter((r) => r.userId === a.id);
   const exhbts = [...m.exhbts.values()].filter((e) => e.userId === a.id);
-  const times = [...roadmaps.map((r) => r.createdAt), ...exhbts.map((e) => e.updatedAt), ...m.events.filter((e) => e.userId === a.id).map((e) => e.at)];
+  const times = [...roadmaps.map((r) => r.createdAt), ...exhbts.map((e) => e.updatedAt), ...m.events.filter((e) => e.userId === a.id && !VISITORS_EVENTS.includes(e.name)).map((e) => e.at)];
   return {
     id: a.id,
     email: a.email,
@@ -3559,7 +3605,7 @@ function memAdminAccount(m: Mem, userId: string): AdminAccountDetail | null {
       .sort((x, y) => y.createdAt.localeCompare(x.createdAt)),
     exhbtList: [...m.exhbts.values()].filter((e) => e.userId === userId).map((e) => ({ id: e.id, status: e.status, createdAt: e.updatedAt })),
     events: m.events
-      .filter((e) => e.userId === userId && e.name !== "page_view")
+      .filter((e) => e.userId === userId && !VISITORS_EVENTS.includes(e.name))
       .map((e) => ({ name: e.name, at: e.at }))
       .sort((x, y) => y.at.localeCompare(x.at))
       .slice(0, 100),
