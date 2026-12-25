@@ -95,7 +95,13 @@ export const PLAN_LIMITS = {
 /* 2. The answer once code has read and checked it ---------------------------------------------- */
 
 /** Where a number was found. */
-export type Place = { file: string; part?: string; /** The cell, as rows and columns of the sheet or table counted from 1. */ row?: number; col?: number; /** Or the sentence. */ quote?: string };
+export type Place = {
+  file: string;
+  part?: string;
+  /** The cell, as rows and columns of the sheet or table counted from 1. */ row?: number;
+  col?: number;
+  /** Or the sentence. */ quote?: string;
+};
 /** How far each side of a number its spread reaches, and what kind it is: one standard deviation, one standard error, a confidence interval, or a ± nobody explains. */
 export type Spread = { kind: "sd" | "se" | "ci" | "pm"; below: number; above: number; /** 95 of a 95% interval. */ conf?: number };
 export type Cell = {
@@ -135,7 +141,14 @@ export type Copied = {
   strong: string[];
   /** For a whole: the parts the finding is about, by their names in `across`. Never empty. */
   lead?: string[];
-  limit?: { v: number; text: string; name: string; on: "values" | "across"; /** The number is in the source, and nothing there names it as a limit in words code knows: it is drawn only where the second look bears it out. */ loose?: true; /** The write-up says "about 136", and so does the line. */ about?: true };
+  limit?: {
+    v: number;
+    text: string;
+    name: string;
+    on: "values" | "across";
+    /** The number is in the source, and nothing there names it as a limit in words code knows: it is drawn only where the second look bears it out. */ loose?: true;
+    /** The write-up says "about 136", and so does the line. */ about?: true;
+  };
   title: string;
   note?: { text: string; on: string; at?: string };
   tested?: string;

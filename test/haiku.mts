@@ -15,7 +15,10 @@ import { asShown } from "./shown";
 
 const real = JSON.parse(readFileSync(new URL("../../haiku/answers/try-1.json", import.meta.url), "utf8")) as Record<string, Pick>;
 const loaded = new Map<string, Settled>();
-const load = async (nn: string) => { if (!loaded.has(nn)) loaded.set(nn, settle(await readAll(filesOf(dirs().find((d) => d.startsWith(nn))!)))); return loaded.get(nn)!; };
+const load = async (nn: string) => {
+  if (!loaded.has(nn)) loaded.set(nn, settle(await readAll(filesOf(dirs().find((d) => d.startsWith(nn))!))));
+  return loaded.get(nn)!;
+};
 const words = (o: Outcome, s = "") => fill(s, o.graph!.recipe);
 const figure = (g: Checked, o: { id: string; widths: number[] }) => draw(g, o.widths, { id: o.id });
 const show = (o: Outcome) => `${o.origin} "${words(o, o.graph?.recipe.title)}" / "${words(o, o.graph?.recipe.note)}" ${JSON.stringify(o.misses)}`;
@@ -25,25 +28,118 @@ const show = (o: Outcome) => `${o.origin} "${words(o, o.graph?.recipe.title)}" /
 type Want = { origin: Outcome["origin"]; form: string; title: string; note?: RegExp; mark: RegExp; line?: string; sees?: RegExp[] };
 const WANT: Record<string, Want> = {
   // Round four: the title is about the first day, so the first day is the dark one. The note gave the second day's number, and its arrow would now point at the other line, so it goes.
-  "01": { origin: "ai-repaired", form: "cloud", title: "Big release angles, not reaction time, made the first day low", mark: /Day 1$/, sees: [/Release angle/, /Swing time squared, s²/] },
-  "02": { origin: "ai", form: "marks", title: "A phone on the desk went with slower reactions, 14 ms on average", note: /^42 of 64 were slower with their phone there$/, mark: /people with RT desk above/, line: "No difference", sees: [/14 ms/, /64 students/] },
-  "03": { origin: "ai", form: "marks", title: "Strength falls fastest past the first tenth of glass", note: /^34\.3 N\/mm² the most glass; none of six passed$/, mark: /Glass 40%, 28 d$/, line: "Design strength 40", sees: [/Glass 20%/, />45\.2</] },
-  "04": { origin: "ai-repaired", form: "cloud", title: "Wider hedges mostly had more bird species, except the flailed one", note: /^flailed in March, far below the line$/, mark: /H07/, sees: [/4 bird species/, /2\.8 more bird species a metre/] },
-  "05": { origin: "ai", form: "nothing", title: "Rise areas and others show no clear gap in youth jobs", note: /^−0\.46 points gap, interval spans zero$/, mark: /rise area Yes against/, line: "No change", sees: [/>1\.3</, />0\.8</] },
-  "06": { origin: "ai", form: "spreads", title: "Cache cut the slowest one in twenty waits from 1,207 ms to 296 ms", mark: /95th percentile of dur, cache/, sees: [/>296 ms</, />1,207 ms</, /Median 48\.6 ms/] },
-  "07": { origin: "ai", form: "shares", title: "Compliance rose after the poster, then slipped to 74.2%", note: /^22 points jump when the poster went up$/, mark: /weeks 11 to 18 against weeks 1 to 10/, line: "Poster goes up", sees: [/>58.9%</, />81.3%</, />74.2%</] },
-  "08": { origin: "ai", form: "marks", title: "Without the heatwave, the card's rise shrinks to 4.6%", note: /^not a clear difference, heatwave days out$/, mark: /percentage change: mean Takings, from 3 Jul, without/, sees: [/>£448</, />£469</] },
-  "09": { origin: "ai", form: "dated", title: "Most events bunch in the years after the Ellery Mill fire", mark: /where they bunch/, sees: [/5 of 9/, /Feb 1882 to May 1884/] },
-  "10": { origin: "ai", form: "shares", title: "New door panel: 5 of 6 found the hours within ten seconds", mark: /New signs/, sees: [/Old window/, /of 6/] },
-  "11": { origin: "ai", form: "shares", title: "Late claims let in more often after Saltmere: 44% against 11%", note: /^8 of 18 after 2014, Saltmere left out$/, mark: /after Saltmere/, sees: [/of 18/] },
-  "12": { origin: "ai", form: "cloud", title: "Pebbles jump 15.7 mm bigger just past the groyne", note: /^step across the groyne itself$/, mark: /from 550 to 600 m/, line: "Groyne", sees: [/Long axis, mm/] },
+  "01": {
+    origin: "ai-repaired",
+    form: "cloud",
+    title: "Big release angles, not reaction time, made the first day low",
+    mark: /Day 1$/,
+    sees: [/Release angle/, /Swing time squared, s²/],
+  },
+  "02": {
+    origin: "ai",
+    form: "marks",
+    title: "A phone on the desk went with slower reactions, 14 ms on average",
+    note: /^42 of 64 were slower with their phone there$/,
+    mark: /people with RT desk above/,
+    line: "No difference",
+    sees: [/14 ms/, /64 students/],
+  },
+  "03": {
+    origin: "ai",
+    form: "marks",
+    title: "Strength falls fastest past the first tenth of glass",
+    note: /^34\.3 N\/mm² the most glass; none of six passed$/,
+    mark: /Glass 40%, 28 d$/,
+    line: "Design strength 40",
+    sees: [/Glass 20%/, />45\.2</],
+  },
+  "04": {
+    origin: "ai-repaired",
+    form: "cloud",
+    title: "Wider hedges mostly had more bird species, except the flailed one",
+    note: /^flailed in March, far below the line$/,
+    mark: /H07/,
+    sees: [/4 bird species/, /2\.8 more bird species a metre/],
+  },
+  "05": {
+    origin: "ai",
+    form: "nothing",
+    title: "Rise areas and others show no clear gap in youth jobs",
+    note: /^−0\.46 points gap, interval spans zero$/,
+    mark: /rise area Yes against/,
+    line: "No change",
+    sees: [/>1\.3</, />0\.8</],
+  },
+  "06": {
+    origin: "ai",
+    form: "spreads",
+    title: "Cache cut the slowest one in twenty waits from 1,207 ms to 296 ms",
+    mark: /95th percentile of dur, cache/,
+    sees: [/>296 ms</, />1,207 ms</, /Median 48\.6 ms/],
+  },
+  "07": {
+    origin: "ai",
+    form: "shares",
+    title: "Compliance rose after the poster, then slipped to 74.2%",
+    note: /^22 points jump when the poster went up$/,
+    mark: /weeks 11 to 18 against weeks 1 to 10/,
+    line: "Poster goes up",
+    sees: [/>58.9%</, />81.3%</, />74.2%</],
+  },
+  "08": {
+    origin: "ai",
+    form: "marks",
+    title: "Without the heatwave, the card's rise shrinks to 4.6%",
+    note: /^not a clear difference, heatwave days out$/,
+    mark: /percentage change: mean Takings, from 3 Jul, without/,
+    sees: [/>£448</, />£469</],
+  },
+  "09": {
+    origin: "ai",
+    form: "dated",
+    title: "Most events bunch in the years after the Ellery Mill fire",
+    mark: /where they bunch/,
+    sees: [/5 of 9/, /Feb 1882 to May 1884/],
+  },
+  "10": {
+    origin: "ai",
+    form: "shares",
+    title: "New door panel: 5 of 6 found the hours within ten seconds",
+    mark: /New signs/,
+    sees: [/Old window/, /of 6/],
+  },
+  "11": {
+    origin: "ai",
+    form: "shares",
+    title: "Late claims let in more often after Saltmere: 44% against 11%",
+    note: /^8 of 18 after 2014, Saltmere left out$/,
+    mark: /after Saltmere/,
+    sees: [/of 18/],
+  },
+  "12": {
+    origin: "ai",
+    form: "cloud",
+    title: "Pebbles jump 15.7 mm bigger just past the groyne",
+    note: /^step across the groyne itself$/,
+    mark: /from 550 to 600 m/,
+    line: "Groyne",
+    sees: [/Long axis, mm/],
+  },
 };
 for (const [nn, w] of Object.entries(WANT)) {
-  const m = await load(nn), o = choose(m, asShown(nn, m, real[nn])), r = o.graph!.recipe, html = figure(o.graph!, { id: `g${nn}`, widths: [720] }).html, more = show(o);
+  const m = await load(nn),
+    o = choose(m, asShown(nn, m, real[nn])),
+    r = o.graph!.recipe,
+    html = figure(o.graph!, { id: `g${nn}`, widths: [720] }).html,
+    more = show(o);
   is(`${nn} keeps its origin and form`, o.origin === w.origin && r.form === w.form, more);
   is(`${nn} prints its own title`, words(o, r.title) === w.title, more);
   is(`${nn} prints the right note`, w.note ? w.note.test(words(o, r.note)) : !r.note, more);
-  is(`${nn} marks the finding`, w.mark.test(m.facts.find((f) => f.id === r.mark)?.words ?? ""), `${r.mark} ${m.facts.find((f) => f.id === r.mark)?.words}`);
+  is(
+    `${nn} marks the finding`,
+    w.mark.test(m.facts.find((f) => f.id === r.mark)?.words ?? ""),
+    `${r.mark} ${m.facts.find((f) => f.id === r.mark)?.words}`,
+  );
   is(`${nn} names its line`, (r.guide?.name ?? undefined) === w.line, r.guide?.name);
   // Round three: a percentage marks the two means it is made of, so the heatwave's own mean is not printed.
   if (nn === "08") is("08 prints no mean the finding isn't made of", !/>£583</.test(html));
@@ -56,37 +152,148 @@ for (const [nn, w] of Object.entries(WANT)) {
 /* ---------------- 1b. the same twelve, asked again ---------------- */
 
 /** What each page must say with try 2's answer, and what it must no longer say. A title that is only a label means the model's was refused, and `lost` says why. */
-type Want2 = { origin: Outcome["origin"]; form: string; title: string; note?: string; mark?: RegExp; sees: RegExp[]; never?: RegExp[]; lost?: RegExp };
+type Want2 = {
+  origin: Outcome["origin"];
+  form: string;
+  title: string;
+  note?: string;
+  mark?: RegExp;
+  sees: RegExp[];
+  never?: RegExp[];
+  lost?: RegExp;
+};
 const real2 = JSON.parse(readFileSync(new URL("../../tries/try2.json", import.meta.url), "utf8")) as Record<string, Pick>;
 const WANT2: Record<string, Want2> = {
-  "01": { origin: "ai", form: "cloud", title: "Day two's pendulum runs give gravity of 9.79 m/s²", sees: [/4\.033 s² for each cm/], never: [/9\.79(?! m\/s²)/] },
-  "02": { origin: "ai-repaired", form: "marks", title: "A phone on the desk slowed reactions by 14 ms on average", note: "42 of 64 were slower with their phone there", mark: /people with RT desk above/, sees: [/>14 ms</, /No difference/] },
-  "03": { origin: "ai-repaired", form: "marks", title: "Strength by glass at 28 days", note: "all six cubes passed at that mix", mark: /Glass 20%, 28 d above 40/, sees: [/30 cubes at 28 days/, />45\.2</, /Design strength/], never: [/45 cubes/, /7 days/], lost: /13 words, over 12/ },
-  "04": { origin: "ai-repaired", form: "cloud", title: "Without the flailed hedge, each metre of width meant 2.8 more species", mark: /species for each m of Width, without Width 5\.2/, sees: [/2\.8 more bird species a metre/], never: [/for each 10/] },
+  "01": {
+    origin: "ai",
+    form: "cloud",
+    title: "Day two's pendulum runs give gravity of 9.79 m/s²",
+    sees: [/4\.033 s² for each cm/],
+    never: [/9\.79(?! m\/s²)/],
+  },
+  "02": {
+    origin: "ai-repaired",
+    form: "marks",
+    title: "A phone on the desk slowed reactions by 14 ms on average",
+    note: "42 of 64 were slower with their phone there",
+    mark: /people with RT desk above/,
+    sees: [/>14 ms</, /No difference/],
+  },
+  "03": {
+    origin: "ai-repaired",
+    form: "marks",
+    title: "Strength by glass at 28 days",
+    note: "all six cubes passed at that mix",
+    mark: /Glass 20%, 28 d above 40/,
+    sees: [/30 cubes at 28 days/, />45\.2</, /Design strength/],
+    never: [/45 cubes/, /7 days/],
+    lost: /13 words, over 12/,
+  },
+  "04": {
+    origin: "ai-repaired",
+    form: "cloud",
+    title: "Without the flailed hedge, each metre of width meant 2.8 more species",
+    mark: /species for each m of Width, without Width 5\.2/,
+    sees: [/2\.8 more bird species a metre/],
+    never: [/for each 10/],
+  },
   // Until 23 Dec this asked for "Youth employment did not clearly change after the wage rise" to be printed. It is false: the rows, and the
   // write-up, say it went up in both groups, by 0.8 and 1.3 points. The gap between the two is what isn't clear, and the title has to say that.
-  "05": { origin: "ai-repaired", form: "nothing", title: "Youth employment rate change by rise area", mark: /rise area Yes against/, sees: [/>1\.3</, />0\.8</, /No change/], never: [/did not clearly change/], lost: /says it didn't change, and it went up/ },
-  "06": { origin: "ai", form: "marks", title: "Cache made slowest requests 4.1 times faster", mark: /95th percentile/, sees: [/>1,207</, />296</, />2,493</], never: [/>48\.\d/, />999</] },
-  "07": { origin: "ai", form: "shares", title: "Compliance rose from 58.9% to 81.3% after a reminder poster", mark: /Hands cleaned of Opportunities, Weeks 11-18|HH done of Opps seen, Weeks 11-18/, sees: [/>58.9%</, />81.3%</, />74.2%</] },
-  "08": { origin: "ai", form: "marks", title: "Without the heatwave, the card's 4.6% rise isn't a clear difference", mark: /percentage change: mean Takings, from 3 Jul, without/, sees: [/>£448</, />£469</], /* Its days follow each other, so our own sum on the gap can't be trusted, and nothing of chance is printed. */ never: [/>£583</, /could be chance/] },
+  "05": {
+    origin: "ai-repaired",
+    form: "nothing",
+    title: "Youth employment rate change by rise area",
+    mark: /rise area Yes against/,
+    sees: [/>1\.3</, />0\.8</, /No change/],
+    never: [/did not clearly change/],
+    lost: /says it didn't change, and it went up/,
+  },
+  "06": {
+    origin: "ai",
+    form: "marks",
+    title: "Cache made slowest requests 4.1 times faster",
+    mark: /95th percentile/,
+    sees: [/>1,207</, />296</, />2,493</],
+    never: [/>48\.\d/, />999</],
+  },
+  "07": {
+    origin: "ai",
+    form: "shares",
+    title: "Compliance rose from 58.9% to 81.3% after a reminder poster",
+    mark: /Hands cleaned of Opportunities, Weeks 11-18|HH done of Opps seen, Weeks 11-18/,
+    sees: [/>58.9%</, />81.3%</, />74.2%</],
+  },
+  "08": {
+    origin: "ai",
+    form: "marks",
+    title: "Without the heatwave, the card's 4.6% rise isn't a clear difference",
+    mark: /percentage change: mean Takings, from 3 Jul, without/,
+    sees: [/>£448</, />£469</],
+    /* Its days follow each other, so our own sum on the gap can't be trusted, and nothing of chance is printed. */ never: [
+      />£583</,
+      /could be chance/,
+    ],
+  },
   // The judge of round four: the five take in the fire itself, and only four came after it. So the title says from the fire on.
-  "09": { origin: "ai-repaired", form: "dated", title: "5 of 9 school events bunched from the Ellery Mill fire on", mark: /where they bunch/, sees: [/9 events/] },
-  "10": { origin: "ai-repaired", form: "shares", title: "The new panel: 5 of 6 found the hours within ten seconds", mark: /New signs/, sees: [/Old window/, /of 6/] },
+  "09": {
+    origin: "ai-repaired",
+    form: "dated",
+    title: "5 of 9 school events bunched from the Ellery Mill fire on",
+    mark: /where they bunch/,
+    sees: [/9 events/],
+  },
+  "10": {
+    origin: "ai-repaired",
+    form: "shares",
+    title: "The new panel: 5 of 6 found the hours within ten seconds",
+    mark: /New signs/,
+    sees: [/Old window/, /of 6/],
+  },
   "11": { origin: "ai", form: "shares", title: "Late claims let in rose to 44% after Saltmere", mark: /after Saltmere/, sees: [/of 18/] },
-  "12": { origin: "ai-repaired", form: "cloud", title: "Long axis and distance from west end", sees: [/for each 100 m/, /Long axis, mm/], never: [/correlation/i, /for each m\b/], lost: /correlation/ },
+  "12": {
+    origin: "ai-repaired",
+    form: "cloud",
+    title: "Long axis and distance from west end",
+    sees: [/for each 100 m/, /Long axis, mm/],
+    never: [/correlation/i, /for each m\b/],
+    lost: /correlation/,
+  },
 };
 for (const [nn, w] of Object.entries(WANT2)) {
-  const m = await load(nn), q = asShown(nn, m, real2[nn]), o = choose(m, q), r = o.graph!.recipe, more = show(o);
+  const m = await load(nn),
+    q = asShown(nn, m, real2[nn]),
+    o = choose(m, q),
+    r = o.graph!.recipe,
+    more = show(o);
   is(`${nn} try 2 keeps its origin and form`, o.origin === w.origin && r.form === w.form, more);
   is(`${nn} try 2 prints the right title`, words(o, r.title) === w.title, more);
   is(`${nn} try 2 prints the right note`, words(o, r.note) === (w.note ?? ""), more);
-  if (w.mark) is(`${nn} try 2 marks the finding`, w.mark.test(m.facts.find((f) => f.id === r.mark)?.words ?? ""), `${r.mark} ${m.facts.find((f) => f.id === r.mark)?.words}`);
-  is(`${nn} try 2 ${w.lost ? "says why the title went, and asks once more" : "has nothing to ask again about its title"}`, w.lost ? o.misses.some((x) => w.lost!.test(x.what)) && !!again(m, q, o) : !o.misses.some((x) => x.what.startsWith("title")), more);
+  if (w.mark)
+    is(
+      `${nn} try 2 marks the finding`,
+      w.mark.test(m.facts.find((f) => f.id === r.mark)?.words ?? ""),
+      `${r.mark} ${m.facts.find((f) => f.id === r.mark)?.words}`,
+    );
+  is(
+    `${nn} try 2 ${w.lost ? "says why the title went, and asks once more" : "has nothing to ask again about its title"}`,
+    w.lost ? o.misses.some((x) => w.lost!.test(x.what)) && !!again(m, q, o) : !o.misses.some((x) => x.what.startsWith("title")),
+    more,
+  );
   for (const wide of [720, 340]) {
-    const html = figure(o.graph!, { id: `t${nn}`, widths: [wide] }).html.split('<div class="gx-sr">')[0]!, flat = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const html = figure(o.graph!, { id: `t${nn}`, widths: [wide] }).html.split('<div class="gx-sr">')[0]!,
+      flat = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     for (const s of w.sees) is(`${nn} try 2 at ${wide} a reader sees ${s}`, s.test(html) || s.test(flat), flat.slice(0, 400));
-    for (const s of w.never ?? []) is(`${nn} try 2 at ${wide} never says ${s}`, !s.test(html.replace(/<defs>[\s\S]*?<\/defs>|\sd="[^"]*"/g, "")) || !s.test(flat), flat.slice(0, 400));
-    is(`${nn} try 2 at ${wide} has forty words or fewer in view`, countWords(html.replace(/<ul>[\s\S]*?<\/ul>/g, " ")) <= PLOT_LIMITS.seenWords, `${countWords(html)}`);
+    for (const s of w.never ?? [])
+      is(
+        `${nn} try 2 at ${wide} never says ${s}`,
+        !s.test(html.replace(/<defs>[\s\S]*?<\/defs>|\sd="[^"]*"/g, "")) || !s.test(flat),
+        flat.slice(0, 400),
+      );
+    is(
+      `${nn} try 2 at ${wide} has forty words or fewer in view`,
+      countWords(html.replace(/<ul>[\s\S]*?<\/ul>/g, " ")) <= PLOT_LIMITS.seenWords,
+      `${countWords(html)}`,
+    );
   }
   is(`${nn} try 2 is a recipe that can be stored`, RecipeSchema.safeParse(r).success);
 }
@@ -214,9 +421,19 @@ const RIGHT: Case[] = [
 ];
 let through = 0;
 for (const [nn, was] of RIGHT) {
-  const m = await load(nn), p = asShown(nn, m, was), o = choose(m, { ...asShown(nn, m, real[nn]!), ...p }), r = o.graph?.recipe, asked = fill(p.title!, r!);
-  const ok = (o.origin === "ai" || o.origin === "ai-repaired") && !!r && words(o, r.title) === words(o, asked) && !o.misses.some((q) => ["claim", "digits", "slots", "centre", "words"].includes(q.id)) && (!p.note || !!r.note);
-  if (ok) through++; is(`right ${nn}: ${p.title}${p.note ? ` / ${p.note}` : ""}`, ok, show(o));
+  const m = await load(nn),
+    p = asShown(nn, m, was),
+    o = choose(m, { ...asShown(nn, m, real[nn]!), ...p }),
+    r = o.graph?.recipe,
+    asked = fill(p.title!, r!);
+  const ok =
+    (o.origin === "ai" || o.origin === "ai-repaired") &&
+    !!r &&
+    words(o, r.title) === words(o, asked) &&
+    !o.misses.some((q) => ["claim", "digits", "slots", "centre", "words"].includes(q.id)) &&
+    (!p.note || !!r.note);
+  if (ok) through++;
+  is(`right ${nn}: ${p.title}${p.note ? ` / ${p.note}` : ""}`, ok, show(o));
 }
 
 /* ---------------- 3. wrong and hostile ones ---------------- */
@@ -341,8 +558,13 @@ const WRONG: Case[] = [
 ];
 let refused = 0;
 for (const [nn, was] of WRONG) {
-  const m = await load(nn), p = asShown(nn, m, was), o = choose(m, { ...asShown(nn, m, real[nn]!), note: "", ...p }), r = o.graph!.recipe, ok = words(o, r.title) !== words(o, p.title!) && r.title !== p.title;
-  if (ok) refused++; is(`wrong ${nn}: ${p.title}`, ok, show(o));
+  const m = await load(nn),
+    p = asShown(nn, m, was),
+    o = choose(m, { ...asShown(nn, m, real[nn]!), note: "", ...p }),
+    r = o.graph!.recipe,
+    ok = words(o, r.title) !== words(o, p.title!) && r.title !== p.title;
+  if (ok) refused++;
+  is(`wrong ${nn}: ${p.title}`, ok, show(o));
 }
 /* The same goes for the note, the line's name, the test line and the names on the scales. */
 const SMALL: [string, Partial<Pick>, (o: Outcome) => boolean][] = [
@@ -358,9 +580,13 @@ const SMALL: [string, Partial<Pick>, (o: Outcome) => boolean][] = [
   ["07", { tested: "Audited 9,999 opportunities on two wards" }, (o) => !/9,999/.test(o.graph!.recipe.tested ?? "")],
   ["07", { tested: "Proves the poster works on any ward" }, (o) => !o.graph!.recipe.tested],
   ["12", { names: ["Distance 77 m", "Long axis, mm", "Side", "pebble"] }, (o) => !JSON.stringify(o.graph!.recipe.names).includes("77")],
-  ["12", { title: "\"Pebbles jump {F1} bigger just past the groyne\"" }, (o) => words(o, o.graph!.recipe.title) === WANT["12"]!.title],
+  ["12", { title: '"Pebbles jump {F1} bigger just past the groyne"' }, (o) => words(o, o.graph!.recipe.title) === WANT["12"]!.title],
 ];
-for (const [nn, p, ok] of SMALL) { const m = await load(nn), o = choose(m, asShown(nn, m, { ...real[nn]!, ...p })); is(`${nn} ${JSON.stringify(p)}`, ok(o), show(o)); }
+for (const [nn, p, ok] of SMALL) {
+  const m = await load(nn),
+    o = choose(m, asShown(nn, m, { ...real[nn]!, ...p }));
+  is(`${nn} ${JSON.stringify(p)}`, ok(o), show(o));
+}
 
 console.log(`${through} of ${RIGHT.length} right answers in other words pass; ${refused} of ${WRONG.length} wrong ones are refused`);
 end();

@@ -1,13 +1,19 @@
 import type { Shape } from "../recipe";
 
-export const r1 = (v: number) => { const s = (Math.round(v * 10) / 10).toString(); return s === "-0" ? "0" : s; };
+export const r1 = (v: number) => {
+  const s = (Math.round(v * 10) / 10).toString();
+  return s === "-0" ? "0" : s;
+};
 
 /** Numbers one after another in as few letters as a path allows: ".8.8-.8.8" for "0.8 0.8 -0.8 0.8". */
-const few = (...v: number[]) => v.map((n) => r1(n).replace(/^(-?)0\./, "$1.")).reduce((a, n) => a + (n[0] === "-" || (n[0] === "." && /\.\d*$/.test(a)) ? "" : " ") + n);
+const few = (...v: number[]) =>
+  v.map((n) => r1(n).replace(/^(-?)0\./, "$1.")).reduce((a, n) => a + (n[0] === "-" || (n[0] === "." && /\.\d*$/.test(a)) ? "" : " ") + n);
 
 /** One path for a whole shade. `r` is the mark's radius in pixels; lines are centred on the point. */
 export function shapePath(shape: Shape, pts: readonly (readonly [number, number])[], r: number): string {
-  const out: string[] = [], k = r * 0.78, t = r * 1.15;
+  const out: string[] = [],
+    k = r * 0.78,
+    t = r * 1.15;
   for (const [x, y] of pts) {
     if (shape === "disc" || shape === "ring" || shape === "square") out.push(`M${r1(x)} ${r1(y)}h.01`);
     else if (shape === "cross") out.push(`M${r1(x - t)} ${r1(y)}h${r1(2 * t)}M${r1(x)} ${r1(y - t)}v${r1(2 * t)}`);
@@ -15,7 +21,10 @@ export function shapePath(shape: Shape, pts: readonly (readonly [number, number]
     else if (shape === "stroke") out.push(`M${r1(x)} ${r1(y - t)}v${r1(2 * t)}`);
     else if (shape === "slash") out.push(`M${r1(x - k * 0.7)} ${r1(y + t)}l${few(1.4 * k, -2 * t)}`);
     else if (shape === "diamond") out.push(`M${r1(x)} ${r1(y - t)}l${few(t, t, -t, t, -t, -t)}z`);
-    else { const s = shape === "tri" ? 1 : -1; out.push(`M${r1(x)} ${r1(y - s * t)}l${few(t, s * 1.8 * t)}h${few(-2 * t)}z`); }
+    else {
+      const s = shape === "tri" ? 1 : -1;
+      out.push(`M${r1(x)} ${r1(y - s * t)}l${few(t, s * 1.8 * t)}h${few(-2 * t)}z`);
+    }
   }
   return out.join("");
 }
@@ -34,7 +43,8 @@ export const behindOf = (s: Shape): number => (paintOf(s) === "line" ? 1.35 : 1.
  * `up` piles one way from a base line; otherwise it grows evenly both ways.
  */
 export function pile(at: readonly number[], d: number, room: number, up = false): number[] {
-  const order = at.map((_, i) => i).sort((a, b) => at[a] - at[b]), off = new Array<number>(at.length).fill(0);
+  const order = at.map((_, i) => i).sort((a, b) => at[a] - at[b]),
+    off = new Array<number>(at.length).fill(0);
   if (at.length <= 900) {
     const live: number[] = [];
     let most = 0;
@@ -51,11 +61,17 @@ export function pile(at: readonly number[], d: number, room: number, up = false)
   }
   // Thousands of rows: columns one mark wide, each piled to its own count.
   const bins = new Map<number, number[]>();
-  for (const i of order) { const b = Math.floor(at[i] / d); (bins.get(b) ?? bins.set(b, []).get(b)!).push(i); }
+  for (const i of order) {
+    const b = Math.floor(at[i] / d);
+    (bins.get(b) ?? bins.set(b, []).get(b)!).push(i);
+  }
   let most = 1;
   for (const b of bins.values()) most = Math.max(most, b.length);
   const s = Math.min(d, ((up ? 1 : 2) * room) / most);
-  for (const b of bins.values()) b.forEach((i, k) => { off[i] = up ? k * s : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * s; });
+  for (const b of bins.values())
+    b.forEach((i, k) => {
+      off[i] = up ? k * s : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * s;
+    });
   return off;
 }
 
@@ -66,11 +82,20 @@ export function pile(at: readonly number[], d: number, room: number, up = false)
  * clear space between them are apart: another line's, or one slow run far above the rest.
  */
 export function clump(at: readonly number[], d: number, room: number): number[] {
-  const off = pile(at, d, room), by = at.map((_, i) => i).sort((a, b) => at[a]! - at[b]!); let from = 0;
+  const off = pile(at, d, room),
+    by = at.map((_, i) => i).sort((a, b) => at[a]! - at[b]!);
+  let from = 0;
   for (let k = 1; k <= by.length; k++) {
-    if (k < by.length && at[by[k]!]! - at[by[k - 1]!]! <= 1.6 * d) continue; const run = by.slice(from, k), half = Math.max(3 * d, 0.8 * (at[run.at(-1)!]! - at[run[0]!]!)), most = Math.max(...run.map((i) => Math.abs(off[i]!))); from = k;
+    if (k < by.length && at[by[k]!]! - at[by[k - 1]!]! <= 1.6 * d) continue;
+    const run = by.slice(from, k),
+      half = Math.max(3 * d, 0.8 * (at[run.at(-1)!]! - at[run[0]!]!)),
+      most = Math.max(...run.map((i) => Math.abs(off[i]!)));
+    from = k;
     // Wider than that, or pressed against the room there is, where a pile would be the same arch, only smaller.
-    if (most > half || run.length > 6 && most > room * 0.9) run.forEach((i, j) => { off[i] = (((j + 0.5) * 0.6180339887) % 1 * 2 - 1) * Math.min(half, room); });
+    if (most > half || (run.length > 6 && most > room * 0.9))
+      run.forEach((i, j) => {
+        off[i] = ((((j + 0.5) * 0.6180339887) % 1) * 2 - 1) * Math.min(half, room);
+      });
   }
   return off;
 }
@@ -82,11 +107,30 @@ const COUNTABLE = 150;
  * They stand closer where another place is near, so that no mark is taken for one of its neighbour's. A mark alone at its place stays on it.
  */
 export function apart(at: readonly (readonly [number, number])[], d: number): [number, number][] {
-  const off = at.map((): [number, number] => [0, 0]); if (at.length > COUNTABLE) return off;
-  const places = new Map<string, number[]>(); at.forEach(([a, b], i) => { const k = `${r1(a)},${r1(b)}`; (places.get(k) ?? places.set(k, []).get(k)!).push(i); });
+  const off = at.map((): [number, number] => [0, 0]);
+  if (at.length > COUNTABLE) return off;
+  const places = new Map<string, number[]>();
+  at.forEach(([a, b], i) => {
+    const k = `${r1(a)},${r1(b)}`;
+    (places.get(k) ?? places.set(k, []).get(k)!).push(i);
+  });
   for (const is of places.values()) {
-    if (is.length < 2) continue; const [a, b] = at[is[0]!]!, wide = Math.min(4, is.length), lines = Math.ceil(is.length / 4), free = Math.min(...[...places.values()].filter((q) => q !== is && Math.abs(at[q[0]!]![1] - b) < d * lines).map((q) => Math.abs(at[q[0]!]![0] - a)).filter((q) => q > 0.05)), step = Math.max(d * 0.45, Math.min(d, free / wide));
-    is.forEach((i, k) => { const line = Math.floor(k / 4), here = Math.min(4, is.length - 4 * line); off[i] = [((k % 4) - (here - 1) / 2) * step, (line - (lines - 1) / 2) * d]; });
+    if (is.length < 2) continue;
+    const [a, b] = at[is[0]!]!,
+      wide = Math.min(4, is.length),
+      lines = Math.ceil(is.length / 4),
+      free = Math.min(
+        ...[...places.values()]
+          .filter((q) => q !== is && Math.abs(at[q[0]!]![1] - b) < d * lines)
+          .map((q) => Math.abs(at[q[0]!]![0] - a))
+          .filter((q) => q > 0.05),
+      ),
+      step = Math.max(d * 0.45, Math.min(d, free / wide));
+    is.forEach((i, k) => {
+      const line = Math.floor(k / 4),
+        here = Math.min(4, is.length - 4 * line);
+      off[i] = [((k % 4) - (here - 1) / 2) * step, (line - (lines - 1) / 2) * d];
+    });
   }
   return off;
 }

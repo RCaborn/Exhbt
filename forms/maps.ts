@@ -9,7 +9,17 @@ import { squash } from "../num";
  * the codes Barnsley and Sheffield were given lately, bare numbers for states, and places a map of countries has no square for (Greenland, Puerto Rico).
  */
 export type Place = { id: string; name: string; also: string[]; short: string; x: number; y: number; part?: string };
-export type PlaceSet = { id: string; /** "borough" and "boroughs". */ one: string; many: string; /** "London" */ of: string; places: Place[]; w: number; h: number; /** Its parts by name: continents, regions. */ parts?: Record<string, string[]>; /** A square says its short name on a phone too: "TX". */ coded?: boolean };
+export type PlaceSet = {
+  id: string;
+  /** "borough" and "boroughs". */ one: string;
+  many: string;
+  /** "London" */ of: string;
+  places: Place[];
+  w: number;
+  h: number;
+  /** Its parts by name: continents, regions. */ parts?: Record<string, string[]>;
+  /** A square says its short name on a phone too: "TX". */ coded?: boolean;
+};
 type Draft = Omit<PlaceSet, "places" | "w" | "h" | "parts"> & { art: string; list: string; parts?: Record<string, string> };
 
 const LONDON = `
@@ -198,28 +208,54 @@ KIR Kirklees;E08000034
 LDS Leeds;E08000035
 WKF Wakefield;E08000036`;
 const REGIONS: Record<string, string> = {
-  "North East": "NBL NCL NTY GAT STY DUR SUN DAL STT HPL MDB RCC", "North West": "CUL WAF BPL LAN BDW SFT WGN BOL BUR LIV KWL SHN SAL RCH WRL HAL WRT TRF MAN OLD CHW CHE STP TAM", "Yorkshire and The Humber": "NYK BRD LDS YOR ERY CLD WKF DNC KHL KIR BNS NLN NEL SHF ROT",
-  "East Midlands": "DBY NTT LIN DER LEC NGM RUT LCE NNN WNN", "West Midlands": "SHR TFW SOT STS HEF WLV WSL BIR COV WOR DUD SAW SOL WAR", "East of England": "PET NFK BDF CAM SFK CBF LUT HRT ESX SOS THR", London: LONDON.match(/[A-Z]{3}/g)!.join(" "),
-  "South East": "MIK OXF BKM WBK WNM SLG HAM RDG SOU WOK POR IOW BRC SRY WSX KEN MDW BNH ESU", "South West": "GLS SGC SWD NSM BST BAS WIL SOM DOR CON DEV BCP SCY PLY TOB",
+  "North East": "NBL NCL NTY GAT STY DUR SUN DAL STT HPL MDB RCC",
+  "North West": "CUL WAF BPL LAN BDW SFT WGN BOL BUR LIV KWL SHN SAL RCH WRL HAL WRT TRF MAN OLD CHW CHE STP TAM",
+  "Yorkshire and The Humber": "NYK BRD LDS YOR ERY CLD WKF DNC KHL KIR BNS NLN NEL SHF ROT",
+  "East Midlands": "DBY NTT LIN DER LEC NGM RUT LCE NNN WNN",
+  "West Midlands": "SHR TFW SOT STS HEF WLV WSL BIR COV WOR DUD SAW SOL WAR",
+  "East of England": "PET NFK BDF CAM SFK CBF LUT HRT ESX SOS THR",
+  London: LONDON.match(/[A-Z]{3}/g)!.join(" "),
+  "South East": "MIK OXF BKM WBK WNM SLG HAM RDG SOU WOK POR IOW BRC SRY WSX KEN MDW BNH ESU",
+  "South West": "GLS SGC SWD NSM BST BAS WIL SOM DOR CON DEV BCP SCY PLY TOB",
 };
 /** Before April 2021 Northamptonshire was one county, and Cumbria until April 2023: files from then have these in place of the two each became. */
-const before = (t: string): string => t.replace(/\bWAF\b/, ".  ").replace(/\bWNN\b/, ".  "), older = (t: string): string => t.replace(/^(?:WAF|WNN) .*\n/gm, "").replace(/^CUL .*$/m, "CUL Cumbria;E10000006").replace(/^NNN .*$/m, "NNN Northamptonshire;Northants;E10000021"), split = (r: Record<string, string>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.replace(/ (?:WAF|WNN)\b/g, "")]));
+const before = (t: string): string => t.replace(/\bWAF\b/, ".  ").replace(/\bWNN\b/, ".  "),
+  older = (t: string): string =>
+    t
+      .replace(/^(?:WAF|WNN) .*\n/gm, "")
+      .replace(/^CUL .*$/m, "CUL Cumbria;E10000006")
+      .replace(/^NNN .*$/m, "NNN Northamptonshire;Northants;E10000021"),
+  split = (r: Record<string, string>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.replace(/ (?:WAF|WNN)\b/g, "")]));
 
 const DRAFTS: Draft[] = [
   { id: "london", one: "borough", many: "boroughs", of: "London", art: LONDON, list: BOROUGHS },
-  { id: "nations", one: "nation", many: "nations", of: "the UK", art: `
+  {
+    id: "nations",
+    one: "nation",
+    many: "nations",
+    of: "the UK",
+    art: `
 NIR .   SCO
-.   WAL ENG`, list: `
+.   WAL ENG`,
+    list: `
 ENG England;E92000001
 SCO Scotland;S92000003
 WAL Wales;Cymru;W92000004
-NIR Northern Ireland;N Ireland;NI;N92000002;~N Ireland` },
-  { id: "regions", one: "region", many: "regions", of: "the UK", art: `
+NIR Northern Ireland;N Ireland;NI;N92000002;~N Ireland`,
+  },
+  {
+    id: "regions",
+    one: "region",
+    many: "regions",
+    of: "the UK",
+    art: `
 .   .   SCO .
 .   .   NE  .
 NIR NW  YH  .
 WAL WM  EM  EE
-.   SW  SE  LDN`, parts: { England: "NE NW YH WM EM EE SW SE LDN", Scotland: "SCO", Wales: "WAL", "Northern Ireland": "NIR" }, list: `
+.   SW  SE  LDN`,
+    parts: { England: "NE NW YH WM EM EE SW SE LDN", Scotland: "SCO", Wales: "WAL", "Northern Ireland": "NIR" },
+    list: `
 NE North East;North East England;NE;E12000001;TLC;UKC
 NW North West;North West England;NW;E12000002;TLD;UKD
 YH Yorkshire and The Humber;Yorkshire and Humber;Yorkshire and Humberside;Yorkshire & Humber;Yorkshire;Yorks and Humber;E12000003;TLE;UKE;~Yorkshire
@@ -231,10 +267,16 @@ SE South East;South East England;SE;E12000008;TLJ;UKJ
 SW South West;South West England;SW;E12000009;TLK;UKK
 WAL Wales;Cymru;W92000004;TLL;UKL
 SCO Scotland;S92000003;TLM;UKM
-NIR Northern Ireland;N Ireland;NI;N92000002;TLN;UKN;~N Ireland` },
+NIR Northern Ireland;N Ireland;NI;N92000002;TLN;UKN;~N Ireland`,
+  },
   { id: "england", one: "authority", many: "authorities", of: "England", art: ENGLAND, list: AUTHORITIES, parts: REGIONS },
   { id: "england-2019", one: "authority", many: "authorities", of: "England", art: before(ENGLAND), list: older(AUTHORITIES), parts: split(REGIONS) },
-  { id: "counties", one: "county", many: "counties", of: "England", art: `
+  {
+    id: "counties",
+    one: "county",
+    many: "counties",
+    of: "England",
+    art: `
 .   .   .   .   NBL .   .   .
 .   .   .   CMA DUR TWR .   .
 .   .   .   LAN NYK ERY .   .
@@ -245,7 +287,8 @@ NIR Northern Ireland;N Ireland;NI;N92000002;TLN;UKN;~N Ireland` },
 .   .   .   GLS OXF BKM GTL CTY
 .   .   BST WIL BRK SRY KEN .
 CON DEV SOM DOR HAM WSX ESU .
-.   .   .   .   IOW .   .   .`, list: `
+.   .   .   .   IOW .   .   .`,
+    list: `
 BDF Bedfordshire;Beds
 BRK Berkshire;Berks
 BST Bristol;Bristol, City of
@@ -293,8 +336,14 @@ WMD West Midlands;~W Midlands
 WSX West Sussex
 WYK West Yorkshire;~W Yorkshire
 WIL Wiltshire;Wilts
-WOR Worcestershire;Worcs;~Worcs` },
-  { id: "scotland", one: "council", many: "councils", of: "Scotland", art: `
+WOR Worcestershire;Worcs;~Worcs`,
+  },
+  {
+    id: "scotland",
+    one: "council",
+    many: "councils",
+    of: "Scotland",
+    art: `
 .   .   .   .   .   SHT
 .   .   .   .   ORK .
 NHE .   HLD MRY ABD ABC
@@ -302,7 +351,8 @@ NHE .   HLD MRY ABD ABC
 INV WDU EDU FAL CLK FIF
 RFW GLA NLK WLO EDB ELO
 NAY ERW SLK MLO .   .
-SAY EAY DGY SCB .   .`, list: `
+SAY EAY DGY SCB .   .`,
+    list: `
 CLK Clackmannanshire;Clackmannan;S12000005;~Clackmannan
 DGY Dumfries and Galloway;Dumfries;S12000006;~Dumfries
 EAY East Ayrshire;S12000008;~E Ayrshire
@@ -334,13 +384,20 @@ EDU East Dunbartonshire;S12000045;~E Dunbart.
 FIF Fife;S12000047;S12000015
 PKN Perth and Kinross;Perthshire and Kinross;S12000048;S12000024;~Perth
 GLA Glasgow City;Glasgow;S12000049;S12000046;~Glasgow
-NLK North Lanarkshire;S12000050;S12000044;~N Lanark` },
-  { id: "wales", one: "council", many: "councils", of: "Wales", art: `
+NLK North Lanarkshire;S12000050;S12000044;~N Lanark`,
+  },
+  {
+    id: "wales",
+    one: "council",
+    many: "councils",
+    of: "Wales",
+    art: `
 AGY CWY FLN .   .   .   .
 .   GWN DEN WRX .   .   .
 .   CGN POW MTY BGW .   .
 PEM CMN NTL RCT CAY TOF MON
-.   SWA BGE VGL CRF NWP .`, list: `
+.   SWA BGE VGL CRF NWP .`,
+    list: `
 AGY Isle of Anglesey;Anglesey;Ynys Mon;W06000001;~Anglesey
 GWN Gwynedd;W06000002
 CWY Conwy;W06000003
@@ -362,12 +419,19 @@ TOF Torfaen;Tor-faen;W06000020
 MON Monmouthshire;Sir Fynwy;W06000021;~Monmouth
 NWP Newport;Casnewydd;W06000022
 POW Powys;W06000023
-MTY Merthyr Tydfil;Merthyr Tudful;Merthyr;W06000024;~Merthyr` },
-  { id: "northern-ireland", one: "council", many: "councils", of: "Northern Ireland", art: `
+MTY Merthyr Tydfil;Merthyr Tudful;Merthyr;W06000024;~Merthyr`,
+  },
+  {
+    id: "northern-ireland",
+    one: "council",
+    many: "councils",
+    of: "Northern Ireland",
+    art: `
 DRS CCG MEA .
 FMO MUL ANN BFS
 .   ABC LBC AND
-.   .   NMD .`, list: `
+.   .   NMD .`,
+    list: `
 ANN Antrim and Newtownabbey;N09000001;~Antrim
 ABC Armagh City, Banbridge and Craigavon;Armagh Banbridge and Craigavon;Armagh, Banbridge and Craigavon;N09000002;~Armagh
 BFS Belfast;Belfast City;N09000003
@@ -378,8 +442,15 @@ LBC Lisburn and Castlereagh;Lisburn and Castlereagh City;Lisburn;N09000007;~Lisb
 MEA Mid and East Antrim;Mid & East Antrim;N09000008;~Mid, E Antrim
 MUL Mid Ulster;N09000009
 NMD Newry, Mourne and Down;Newry Mourne and Down;Newry;N09000010;~Newry, Down
-AND Ards and North Down;North Down and Ards;Ards;N09000011;~Ards` },
-  { id: "states", one: "state", many: "states", of: "the USA", coded: true, art: `
+AND Ards and North Down;North Down and Ards;Ards;N09000011;~Ards`,
+  },
+  {
+    id: "states",
+    one: "state",
+    many: "states",
+    of: "the USA",
+    coded: true,
+    art: `
 AK .  .  .  .  .  .  .  .  .  ME
 .  .  .  .  .  .  .  .  .  VT NH
 WA ID MT ND MN IL WI MI NY RI MA
@@ -387,7 +458,14 @@ OR NV WY SD IA IN OH PA NJ CT .
 CA UT CO NE MO KY WV VA MD DE .
 .  AZ NM KS AR TN NC SC DC .  .
 .  .  .  OK LA MS AL GA .  .  .
-HI .  .  TX .  .  .  .  FL .  .`, parts: { Northeast: "CT ME MA NH RI VT NJ NY PA", Midwest: "IL IN MI OH WI IA KS MN MO NE ND SD", South: "DE DC FL GA MD NC SC VA WV AL KY MS TN AR LA OK TX", West: "AZ CO ID MT NV NM UT WY AK CA HI OR WA" }, list: `
+HI .  .  TX .  .  .  .  FL .  .`,
+    parts: {
+      Northeast: "CT ME MA NH RI VT NJ NY PA",
+      Midwest: "IL IN MI OH WI IA KS MN MO NE ND SD",
+      South: "DE DC FL GA MD NC SC VA WV AL KY MS TN AR LA OK TX",
+      West: "AZ CO ID MT NV NM UT WY AK CA HI OR WA",
+    },
+    list: `
 AL Alabama;Ala
 AK Alaska
 AZ Arizona;Ariz
@@ -438,7 +516,8 @@ VA Virginia
 WA Washington;Washington State
 WV West Virginia
 WI Wisconsin
-WY Wyoming` },
+WY Wyoming`,
+  },
 ];
 
 /** Each country once: ISO's three letters, its two, its name, and every other way it is written. */
@@ -672,35 +751,117 @@ const WORLD = `
 .   .   .   .   .   .   .   .   .   .   .   .   .   .   BWA ZAF SWZ .   .   .   .   .   .   .   .   .   .   .   .
 .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   LSO .   .   .   .   .   .   .   .   .   .   .   .   .`;
 const CONTINENTS: Record<string, string> = {
-  Africa: "MAR DZA TUN LBY EGY CPV MRT MLI BFA NER TCD SDN ERI DJI GMB SEN GIN CIV GHA BEN NGA SSD ETH SOM GNB SLE LBR TGO GNQ CMR CAF UGA KEN STP GAB COG COD RWA TZA SYC AGO ZMB BDI MOZ COM NAM ZWE MWI MDG MUS BWA ZAF SWZ LSO",
+  Africa:
+    "MAR DZA TUN LBY EGY CPV MRT MLI BFA NER TCD SDN ERI DJI GMB SEN GIN CIV GHA BEN NGA SSD ETH SOM GNB SLE LBR TGO GNQ CMR CAF UGA KEN STP GAB COG COD RWA TZA SYC AGO ZMB BDI MOZ COM NAM ZWE MWI MDG MUS BWA ZAF SWZ LSO",
   Asia: "TUR ARM AZE GEO CYP SYR LBN ISR PSE JOR IRQ KWT SAU BHR QAT ARE OMN YEM IRN KAZ UZB TKM KGZ TJK AFG PAK IND NPL BTN BGD LKA MDV CHN MNG PRK KOR JPN TWN MMR THA LAO VNM KHM MYS SGP BRN IDN PHL TLS",
-  Europe: "ISL NOR SWE FIN EST IRL GBR DNK LVA NLD DEU POL LTU BLR BEL CZE SVK UKR RUS FRA LUX AUT HUN ROU MDA AND CHE LIE SVN HRV SRB BGR PRT ESP MCO ITA SMR BIH XKX MKD VAT MNE ALB GRC MLT",
-  "North America": "CAN USA MEX GTM BLZ SLV HND NIC CRI PAN BHS CUB JAM HTI DOM KNA ATG DMA LCA VCT BRB GRD TTO", "South America": "COL VEN GUY SUR ECU PER BRA BOL PRY CHL ARG URY", Oceania: "AUS NZL PNG FJI SLB VUT WSM TON KIR TUV NRU FSM MHL PLW",
+  Europe:
+    "ISL NOR SWE FIN EST IRL GBR DNK LVA NLD DEU POL LTU BLR BEL CZE SVK UKR RUS FRA LUX AUT HUN ROU MDA AND CHE LIE SVN HRV SRB BGR PRT ESP MCO ITA SMR BIH XKX MKD VAT MNE ALB GRC MLT",
+  "North America": "CAN USA MEX GTM BLZ SLV HND NIC CRI PAN BHS CUB JAM HTI DOM KNA ATG DMA LCA VCT BRB GRD TTO",
+  "South America": "COL VEN GUY SUR ECU PER BRA BOL PRY CHL ARG URY",
+  Oceania: "AUS NZL PNG FJI SLB VUT WSM TON KIR TUV NRU FSM MHL PLW",
 };
 /** A country's line as a square's: its two letters, which are its short name and a code it is known by. A name that is a state's too ("Georgia") is settled by the rest of the column. */
-const lands = (art: string): string => { const on = new Set(art.match(/[A-Z]{3}/g)); return COUNTRIES.trim().split("\n").filter((l) => on.has(l.slice(0, 3))).map((l) => `${l.slice(0, 4)}${l.slice(7)};${l.slice(0, 3)};${l.slice(4, 6)};~${l.slice(4, 6)}`).join("\n"); };
-DRAFTS.push({ id: "europe", one: "country", many: "countries", of: "Europe", coded: true, art: EUROPE, list: lands(EUROPE) }, { id: "world", one: "country", many: "countries", of: "the world", art: WORLD, list: lands(WORLD), parts: CONTINENTS });
+const lands = (art: string): string => {
+  const on = new Set(art.match(/[A-Z]{3}/g));
+  return COUNTRIES.trim()
+    .split("\n")
+    .filter((l) => on.has(l.slice(0, 3)))
+    .map((l) => `${l.slice(0, 4)}${l.slice(7)};${l.slice(0, 3)};${l.slice(4, 6)};~${l.slice(4, 6)}`)
+    .join("\n");
+};
+DRAFTS.push(
+  { id: "europe", one: "country", many: "countries", of: "Europe", coded: true, art: EUROPE, list: lands(EUROPE) },
+  { id: "world", one: "country", many: "countries", of: "the world", art: WORLD, list: lands(WORLD), parts: CONTINENTS },
+);
 
 /** A name as it is looked up: small letters, no accents, "and" for "&", and none of the words that only say what kind of place it is. */
 export function plainName(s: string): string {
-  const t = squash(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[\u2018\u2019'`.*]/g, "").replace(/\s*&\s*/g, " and ").replace(/[-\u2010-\u2015/_,()]+/g, " ").replace(/\s+/g, " ").trim();
-  const u = t.replace(/^(?:the )?(?:london borough of|royal borough of|metropolitan borough of|borough of|city and county of|city and district of|city of|county of|state of|lb|rb|mb) (?!london$)/, "").replace(/ (?:london borough|metropolitan borough council|metropolitan borough|metropolitan district|borough council|county borough council|county borough|city council|county council|district council|council area|council|unitary authority|unitary|county ua|city ua|ua|mbc|cc|bc|lb|city of|county of)$/, "").replace(/^st /, "saint ").replace(/^the /, "");
+  const t = squash(s)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[\u2018\u2019'`.*]/g, "")
+    .replace(/\s*&\s*/g, " and ")
+    .replace(/[-\u2010-\u2015/_,()]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const u = t
+    .replace(
+      /^(?:the )?(?:london borough of|royal borough of|metropolitan borough of|borough of|city and county of|city and district of|city of|county of|state of|lb|rb|mb) (?!london$)/,
+      "",
+    )
+    .replace(
+      / (?:london borough|metropolitan borough council|metropolitan borough|metropolitan district|borough council|county borough council|county borough|city council|county council|district council|council area|council|unitary authority|unitary|county ua|city ua|ua|mbc|cc|bc|lb|city of|county of)$/,
+      "",
+    )
+    .replace(/^st /, "saint ")
+    .replace(/^the /, "");
   return u || t;
 }
-let made: PlaceSet[] | null = null, byName: Map<string, Map<string, Place>> | null = null;
+let made: PlaceSet[] | null = null,
+  byName: Map<string, Map<string, Place>> | null = null;
 export function placeSets(): PlaceSet[] {
-  return made ??= DRAFTS.map((d) => {
-    const at = new Map<string, [number, number]>(), lines = d.art.split("\n").filter((l) => l.trim()); lines.forEach((l, y) => l.trim().split(/\s+/).forEach((id, x) => { if (id !== ".") at.set(id, [x, y]); }));
-    const parts = d.parts && Object.fromEntries(Object.entries(d.parts).map(([k, v]) => [k, v.split(" ")])), partOf = new Map(Object.entries(parts ?? {}).flatMap(([k, ids]) => ids.map((id) => [id, k] as const)));
-    const places = d.list.trim().split("\n").filter((l) => at.has(l.slice(0, l.indexOf(" ")))).map((l): Place => { const id = l.slice(0, l.indexOf(" ")), [name, ...also] = l.slice(id.length + 1).split(";") as [string, ...string[]], own = also.find((a) => a.startsWith("~"))?.slice(1), [x, y] = at.get(id)!; return { id, name, also: [...also.filter((a) => !a.startsWith("~")), ...(d.id === "states" ? [id] : [])], short: own ?? (d.id === "states" ? id : name), x, y, ...(partOf.has(id) ? { part: partOf.get(id)! } : {}) }; });
-    return { id: d.id, one: d.one, many: d.many, of: d.of, ...(d.coded ? { coded: true } : {}), places, w: Math.max(...places.map((p) => p.x)) + 1, h: Math.max(...places.map((p) => p.y)) + 1, ...(parts ? { parts } : {}) };
-  });
+  return (made ??= DRAFTS.map((d) => {
+    const at = new Map<string, [number, number]>(),
+      lines = d.art.split("\n").filter((l) => l.trim());
+    lines.forEach((l, y) =>
+      l
+        .trim()
+        .split(/\s+/)
+        .forEach((id, x) => {
+          if (id !== ".") at.set(id, [x, y]);
+        }),
+    );
+    const parts = d.parts && Object.fromEntries(Object.entries(d.parts).map(([k, v]) => [k, v.split(" ")])),
+      partOf = new Map(Object.entries(parts ?? {}).flatMap(([k, ids]) => ids.map((id) => [id, k] as const)));
+    const places = d.list
+      .trim()
+      .split("\n")
+      .filter((l) => at.has(l.slice(0, l.indexOf(" "))))
+      .map((l): Place => {
+        const id = l.slice(0, l.indexOf(" ")),
+          [name, ...also] = l.slice(id.length + 1).split(";") as [string, ...string[]],
+          own = also.find((a) => a.startsWith("~"))?.slice(1),
+          [x, y] = at.get(id)!;
+        return {
+          id,
+          name,
+          also: [...also.filter((a) => !a.startsWith("~")), ...(d.id === "states" ? [id] : [])],
+          short: own ?? (d.id === "states" ? id : name),
+          x,
+          y,
+          ...(partOf.has(id) ? { part: partOf.get(id)! } : {}),
+        };
+      });
+    return {
+      id: d.id,
+      one: d.one,
+      many: d.many,
+      of: d.of,
+      ...(d.coded ? { coded: true } : {}),
+      places,
+      w: Math.max(...places.map((p) => p.x)) + 1,
+      h: Math.max(...places.map((p) => p.y)) + 1,
+      ...(parts ? { parts } : {}),
+    };
+  }));
 }
 export const setOf = (id: string): PlaceSet | undefined => placeSets().find((s) => s.id === id);
 /** The place of one set that a cell names, by any of its names or codes. */
 export function placeIn(set: string, cell: string): Place | undefined {
-  byName ??= new Map(placeSets().map((s) => { const m = new Map<string, Place>(); for (const p of s.places) for (const n of [p.name, ...p.also]) { const k = plainName(n); if (!m.has(k)) m.set(k, p); } return [s.id, m]; }));
+  byName ??= new Map(
+    placeSets().map((s) => {
+      const m = new Map<string, Place>();
+      for (const p of s.places)
+        for (const n of [p.name, ...p.also]) {
+          const k = plainName(n);
+          if (!m.has(k)) m.set(k, p);
+        }
+      return [s.id, m];
+    }),
+  );
   return byName.get(set)?.get(plainName(cell));
 }
 /** Rows that add others up and are no place of a set: "England", "Total", "Euro area". */
-export const SUMS = /^(?:england|scotland|wales|northern ireland|great britain|united kingdom|uk|gb|world|london|(?:inner|outer) london|total|all|average|mean|median|grand total|overall|usa|united states|european union.*|eu.?\d*.*|euro ?area.*|oecd.*|unknown|other|n\/?a|not (?:known|stated))$/i;
+export const SUMS =
+  /^(?:england|scotland|wales|northern ireland|great britain|united kingdom|uk|gb|world|london|(?:inner|outer) london|total|all|average|mean|median|grand total|overall|usa|united states|european union.*|eu.?\d*.*|euro ?area.*|oecd.*|unknown|other|n\/?a|not (?:known|stated))$/i;

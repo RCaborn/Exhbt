@@ -11,22 +11,80 @@ const NI = String.raw`hl@ewIc@DU_@g@By@MiAFUl@{@d@j@b@_@Mi@BU!@L\Le@RIHFQBN!@YE?
 
 /** Seas, each with the spots its name may stand at, best first. */
 const SEAS: Record<"world" | "isles", [string, ...[number, number][]][]> = {
-  world: [["Pacific Ocean", [-160, 8], [-130, -25], [170, 28], [-140, 35], [-110, -40]], ["Atlantic Ocean", [-38, 28], [-18, -28], [-30, 45], [-25, 5]], ["Indian Ocean", [76, -22], [85, -38], [68, -5]]],
-  isles: [["North Sea", [1.2, 56.4], [0.6, 55.3], [2.2, 54.6], [2.6, 53.6]], ["Irish Sea", [-4.85, 53.8], [-4.7, 53.4]], ["Atlantic Ocean", [-9.6, 56.6], [-8.6, 50.6], [-11, 53]], ["English Channel", [-2.6, 50.15], [-0.6, 50.35]]],
+  world: [
+    ["Pacific Ocean", [-160, 8], [-130, -25], [170, 28], [-140, 35], [-110, -40]],
+    ["Atlantic Ocean", [-38, 28], [-18, -28], [-30, 45], [-25, 5]],
+    ["Indian Ocean", [76, -22], [85, -38], [68, -5]],
+  ],
+  isles: [
+    ["North Sea", [1.2, 56.4], [0.6, 55.3], [2.2, 54.6], [2.6, 53.6]],
+    ["Irish Sea", [-4.85, 53.8], [-4.7, 53.4]],
+    ["Atlantic Ocean", [-9.6, 56.6], [-8.6, 50.6], [-11, 53]],
+    ["English Channel", [-2.6, 50.15], [-0.6, 50.35]],
+  ],
 };
 export type Coast = { lines: [number, number][][]; seas: [string, ...[number, number][]][] };
 const made = new Map<string, Coast>();
 export function coastOf(which: "world" | "isles" | "ni"): Coast {
-  const had = made.get(which); if (had) return had; const unit = which === "world" ? 10 : 100, lines = (which === "world" ? WORLD : which === "ni" ? NI : ISLES).split(" ").flatMap((w) => {
-    const v: number[] = []; let n = 0, shift = 0; for (const c of w) { const b = (c === "!" ? 96 : c.charCodeAt(0)) - 63; n |= (b & 31) << shift; shift += 5; if (b < 32) { v.push(n & 1 ? ~(n >> 1) : n >> 1); n = 0; shift = 0; } }
-    // The pen is up where Asia is cut at the edge of the sheet.
-    const out: [number, number][][] = [[]]; let x = 0, y = 0; for (let i = 0; i + 1 < v.length; i += 2) { const a = x; x += v[i]!; y += v[i + 1]!; if (i && unit === 10 && (Math.abs(x - a) > 1800 || Math.abs(a) >= 1799 && Math.abs(x) >= 1799)) out.push([]); out.at(-1)!.push([x / unit, y / unit]); } return out.filter((l) => l.length > 1);
-  });
-  const c = { lines, seas: which === "ni" ? [] : SEAS[which] }; made.set(which, c); return c;
+  const had = made.get(which);
+  if (had) return had;
+  const unit = which === "world" ? 10 : 100,
+    lines = (which === "world" ? WORLD : which === "ni" ? NI : ISLES).split(" ").flatMap((w) => {
+      const v: number[] = [];
+      let n = 0,
+        shift = 0;
+      for (const c of w) {
+        const b = (c === "!" ? 96 : c.charCodeAt(0)) - 63;
+        n |= (b & 31) << shift;
+        shift += 5;
+        if (b < 32) {
+          v.push(n & 1 ? ~(n >> 1) : n >> 1);
+          n = 0;
+          shift = 0;
+        }
+      }
+      // The pen is up where Asia is cut at the edge of the sheet.
+      const out: [number, number][][] = [[]];
+      let x = 0,
+        y = 0;
+      for (let i = 0; i + 1 < v.length; i += 2) {
+        const a = x;
+        x += v[i]!;
+        y += v[i + 1]!;
+        if (i && unit === 10 && (Math.abs(x - a) > 1800 || (Math.abs(a) >= 1799 && Math.abs(x) >= 1799))) out.push([]);
+        out.at(-1)!.push([x / unit, y / unit]);
+      }
+      return out.filter((l) => l.length > 1);
+    });
+  const c = { lines, seas: which === "ni" ? [] : SEAS[which] };
+  made.set(which, c);
+  return c;
 }
 /** Longitude and latitude on a national grid, Great Britain's or Ireland's, in kilometres. Good to a couple of hundred metres, which no coast here shows. */
 export function onGrid(lon: number, lat: number, irish: boolean): [number, number] {
-  const [a, b, F, la0, lo0, E0, N0] = irish ? [6377.340189, 6356.034447, 1.000035, 53.5, -8, 200, 250] as const : [6377.563396, 6356.256909, 0.9996012717, 49, -2, 400, -100] as const, R = Math.PI / 180, p = lat * R, p0 = la0 * R, l = (lon - lo0) * R, e2 = 1 - (b * b) / (a * a), n = (a - b) / (a + b), s = Math.sin(p), c = Math.cos(p), t2 = Math.tan(p) ** 2, v = a * F / Math.sqrt(1 - e2 * s * s), rho = a * F * (1 - e2) / (1 - e2 * s * s) ** 1.5, h2 = v / rho - 1;
-  const M = b * F * ((1 + n + 1.25 * n * n) * (p - p0) - (3 * n + 3 * n * n) * Math.sin(p - p0) * Math.cos(p + p0) + 1.875 * n * n * Math.sin(2 * (p - p0)) * Math.cos(2 * (p + p0)));
-  return [E0 + v * c * l + (v / 6) * c ** 3 * (v / rho - t2) * l ** 3, N0 + M + (v / 2) * s * c * l * l + (v / 24) * s * c ** 3 * (5 - t2 + 9 * h2) * l ** 4];
+  const [a, b, F, la0, lo0, E0, N0] = irish
+      ? ([6377.340189, 6356.034447, 1.000035, 53.5, -8, 200, 250] as const)
+      : ([6377.563396, 6356.256909, 0.9996012717, 49, -2, 400, -100] as const),
+    R = Math.PI / 180,
+    p = lat * R,
+    p0 = la0 * R,
+    l = (lon - lo0) * R,
+    e2 = 1 - (b * b) / (a * a),
+    n = (a - b) / (a + b),
+    s = Math.sin(p),
+    c = Math.cos(p),
+    t2 = Math.tan(p) ** 2,
+    v = (a * F) / Math.sqrt(1 - e2 * s * s),
+    rho = (a * F * (1 - e2)) / (1 - e2 * s * s) ** 1.5,
+    h2 = v / rho - 1;
+  const M =
+    b *
+    F *
+    ((1 + n + 1.25 * n * n) * (p - p0) -
+      (3 * n + 3 * n * n) * Math.sin(p - p0) * Math.cos(p + p0) +
+      1.875 * n * n * Math.sin(2 * (p - p0)) * Math.cos(2 * (p + p0)));
+  return [
+    E0 + v * c * l + (v / 6) * c ** 3 * (v / rho - t2) * l ** 3,
+    N0 + M + (v / 2) * s * c * l * l + (v / 24) * s * c ** 3 * (5 - t2 + 9 * h2) * l ** 4,
+  ];
 }

@@ -1,6 +1,10 @@
 import { THEME_VARS } from "../recipe";
 
-const v = (name: string) => { const t = THEME_VARS.find((q) => q.name === name); if (!t) throw new Error(name); return `var(${name}, ${t.fallback})`; };
+const v = (name: string) => {
+  const t = THEME_VARS.find((q) => q.name === name);
+  if (!t) throw new Error(name);
+  return `var(${name}, ${t.fallback})`;
+};
 
 /**
  * Every colour, face, corner, line width and line end the graph has. All of them are the theme's

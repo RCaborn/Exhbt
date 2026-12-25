@@ -77,7 +77,8 @@ export type Told = {
   /** What the numbers are, in the write-up's words. */
   measure?: string;
   /** "factor" and "factors". */
-  rowIs?: string; rowsAre?: string;
+  rowIs?: string;
+  rowsAre?: string;
 };
 
 /** A finished graph, or why there is none and the question to the student that would put it right. */

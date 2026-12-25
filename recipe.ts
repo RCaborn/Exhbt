@@ -44,7 +44,40 @@ import { z } from "zod/v4";
 export const FORMS = ["marks", "time", "cloud", "calendar", "shares", "whole", "spreads", "nothing", "tail", "dated", "few"] as const;
 export type Form = (typeof FORMS)[number];
 /** The forms that are each a module of their own, found through forms/index.ts. */
-export const MORE_FORMS = ["ranges", "stay", "spans", "grid", "scale", "curve", "places", "sift", "net", "clock", "build", "thirds", "field", "tree", "path", "cases", "piles", "panels", "agree", "placed", "ranked", "events", "control", "boxes", "volcano", "prices", "classes", "band", "evens", "quarters", "pyramid", "orbit"] as const;
+export const MORE_FORMS = [
+  "ranges",
+  "stay",
+  "spans",
+  "grid",
+  "scale",
+  "curve",
+  "places",
+  "sift",
+  "net",
+  "clock",
+  "build",
+  "thirds",
+  "field",
+  "tree",
+  "path",
+  "cases",
+  "piles",
+  "panels",
+  "agree",
+  "placed",
+  "ranked",
+  "events",
+  "control",
+  "boxes",
+  "volcano",
+  "prices",
+  "classes",
+  "band",
+  "evens",
+  "quarters",
+  "pyramid",
+  "orbit",
+] as const;
 export type MoreForm = (typeof MORE_FORMS)[number];
 export const isForm = (v: unknown): v is Form => typeof v === "string" && (FORMS as readonly string[]).includes(v);
 
@@ -107,11 +140,29 @@ export type FormRule = {
  */
 export const FORM_RULES: Record<Form, FormRule> = {
   marks: { x: { types: [], min: 0, max: 0 }, y: { types: ["number"], min: 1, max: 1 }, byLevels: [1, 8], rows: [6, 6000], small: "few" },
-  time: { x: { types: ["date", "order", "number"], min: 1, max: 1 }, y: { types: ["number"], min: 1, max: 2 }, byLevels: [1, 2], rows: [12, 20000], small: "few" },
+  time: {
+    x: { types: ["date", "order", "number"], min: 1, max: 1 },
+    y: { types: ["number"], min: 1, max: 2 },
+    byLevels: [1, 2],
+    rows: [12, 20000],
+    small: "few",
+  },
   cloud: { x: { types: ["number"], min: 1, max: 1 }, y: { types: ["number"], min: 1, max: 1 }, byLevels: [1, 3], rows: [10, 6000], small: "marks" },
   calendar: { x: { types: ["date"], min: 1, max: 1 }, y: { types: ["number"], min: 1, max: 2 }, byLevels: [1, 2], rows: [14, 800], small: "dated" },
-  shares: { x: { types: ["group", "order", "number"], min: 1, max: 1 }, y: { types: ["number", "group"], min: 1, max: 2 }, byLevels: [1, 2], rows: [2, 20000], small: "few" },
-  whole: { x: { types: ["group", "order"], min: 1, max: 1 }, y: { types: ["number"], min: 0, max: 1 }, byLevels: [1, 12], rows: [2, 20000], small: null },
+  shares: {
+    x: { types: ["group", "order", "number"], min: 1, max: 1 },
+    y: { types: ["number", "group"], min: 1, max: 2 },
+    byLevels: [1, 2],
+    rows: [2, 20000],
+    small: "few",
+  },
+  whole: {
+    x: { types: ["group", "order"], min: 1, max: 1 },
+    y: { types: ["number"], min: 0, max: 1 },
+    byLevels: [1, 12],
+    rows: [2, 20000],
+    small: null,
+  },
   spreads: { x: { types: [], min: 0, max: 0 }, y: { types: ["number"], min: 1, max: 3 }, byLevels: [1, 3], rows: [80, 20000], small: "marks" },
   nothing: { x: { types: ["number"], min: 0, max: 1 }, y: { types: ["number"], min: 1, max: 1 }, byLevels: [1, 8], rows: [12, 6000], small: "marks" },
   tail: { x: { types: [], min: 0, max: 0 }, y: { types: ["number"], min: 1, max: 1 }, byLevels: [1, 2], rows: [50, 20000], small: "marks" },
@@ -472,13 +523,23 @@ export const PlotColumnSchema = z.object({
   /** What each number was worked out from, in a column code worked out: "18 mm over 40 mm". A pressed mark and the hidden table say it. */
   how: z.array(z.string()).optional(),
   /** How far each side of an average its own spread reaches, in the column's unit: drawn as a thin line through the mark. Every number has one, or the column has none. A number somebody changes keeps the spread it had. */
-  out: z.object({ kind: z.enum(["sd", "se", "ci", "pm"]), conf: z.number().optional(), below: z.array(z.number().nullable()), above: z.array(z.number().nullable()) }).optional(),
+  out: z
+    .object({
+      kind: z.enum(["sd", "se", "ci", "pm"]),
+      conf: z.number().optional(),
+      below: z.array(z.number().nullable()),
+      above: z.array(z.number().nullable()),
+    })
+    .optional(),
 });
 export const PlotDataSchema = z.object({
   rows: z.number().int(),
   cols: z.array(PlotColumnSchema).max(PLOT_LIMITS.partColumns),
   /** Rows of the file that aren't drawn, each with what it held and why it was left out. Kept for the page to show; no picture reads it. */
-  out: z.array(z.object({ name: z.string(), value: z.string(), why: z.string() })).max(40).optional(),
+  out: z
+    .array(z.object({ name: z.string(), value: z.string(), why: z.string() }))
+    .max(40)
+    .optional(),
 });
 export type PlotData = z.infer<typeof PlotDataSchema>;
 
@@ -643,18 +704,55 @@ export const CHECKS = [
   { id: "shape", checks: "The answer parses after repairPick (an unknown form reads as none).", fails: "C" },
   { id: "none", checks: "The model chose a graph.", fails: "D: its choice is respected, so code doesn't draw a loud fact in its place." },
   { id: "table", checks: "The table id is in the card.", fails: "B if the card has one table, else C." },
-  { id: "column", checks: "Every column is in that table, compared without case, spacing or punctuation.", fails: "B with the one column within two letters of it, else C." },
-  { id: "fit", checks: "The columns' types and counts suit the form (FORM_RULES).", fails: "B: the one wrong column is dropped or mended and the rest is kept; then the first form that suits. None: C." },
+  {
+    id: "column",
+    checks: "Every column is in that table, compared without case, spacing or punctuation.",
+    fails: "B with the one column within two letters of it, else C.",
+  },
+  {
+    id: "fit",
+    checks: "The columns' types and counts suit the form (FORM_RULES).",
+    fails: "B: the one wrong column is dropped or mended and the rest is kept; then the first form that suits. None: C.",
+  },
   { id: "small", checks: "There are enough rows for the form.", fails: "B: the form's small version (FORM_RULES.small)." },
   { id: "mark", checks: "The marked id exists and is about the chosen columns.", fails: "B: the top fact about those columns." },
-  { id: "centre", checks: "The marked number stands for the rows: no mean where the middle half of the rows is nowhere near it, and no averages drawn alone when a table holds the rows behind them.", fails: "B: the p95 or the median of the same column, or the rows themselves with the same number marked." },
+  {
+    id: "centre",
+    checks:
+      "The marked number stands for the rows: no mean where the middle half of the rows is nowhere near it, and no averages drawn alone when a table holds the rows behind them.",
+    fails: "B: the p95 or the median of the same column, or the rows themselves with the same number marked.",
+  },
   { id: "also", checks: "Each supporting fact exists, differs from the mark and has enough rows to draw.", fails: "That one is left off." },
-  { id: "words", checks: "The title is 3 to 12 words (14 where they stand on two lines of a phone), no question, and shares a word with the write-up; the note, the test line and the line's name are within their caps; none holds a link, an address or markup.", fails: "Title: code's own. Note or test line: left off. Line: code's name for it." },
+  {
+    id: "words",
+    checks:
+      "The title is 3 to 12 words (14 where they stand on two lines of a phone), no question, and shares a word with the write-up; the note, the test line and the line's name are within their caps; none holds a link, an address or markup.",
+    fails: "Title: code's own. Note or test line: left off. Line: code's name for it.",
+  },
   { id: "slots", checks: "Every id in braces is in the card.", fails: "As for words." },
-  { id: "digits", checks: "Every digit typed in the title, the note or the test line is a number in the material (lib/exhbt/verify.ts), and so is a number written as a word ('five times').", fails: "As for words." },
-  { id: "claim", checks: "What the title and the note claim (claims.ts): direction, size, shares, extremes, order and 'no difference' agree with the rows or, where the rows can't say, with a sentence of the write-up; a word of cause or proof is refused unless the write-up makes it.", fails: "Title: code's own. A 'nothing' form the data doesn't bear out becomes marks or cloud." },
-  { id: "honest", checks: "The drawing rules: stems and bars from zero, one unit per axis, a share with its whole, no fitted line under ten rows, log and clamped axes said.", fails: "The drawing is corrected, or refused with a question (a share with no whole: 'Out of how many?')." },
-  { id: "agree", checks: "A stated number in the words doesn't contradict the fact of the same meaning.", fails: "The graph draws the file's figure and the editor asks which is right, before publishing." },
+  {
+    id: "digits",
+    checks:
+      "Every digit typed in the title, the note or the test line is a number in the material (lib/exhbt/verify.ts), and so is a number written as a word ('five times').",
+    fails: "As for words.",
+  },
+  {
+    id: "claim",
+    checks:
+      "What the title and the note claim (claims.ts): direction, size, shares, extremes, order and 'no difference' agree with the rows or, where the rows can't say, with a sentence of the write-up; a word of cause or proof is refused unless the write-up makes it.",
+    fails: "Title: code's own. A 'nothing' form the data doesn't bear out becomes marks or cloud.",
+  },
+  {
+    id: "honest",
+    checks:
+      "The drawing rules: stems and bars from zero, one unit per axis, a share with its whole, no fitted line under ten rows, log and clamped axes said.",
+    fails: "The drawing is corrected, or refused with a question (a share with no whole: 'Out of how many?').",
+  },
+  {
+    id: "agree",
+    checks: "A stated number in the words doesn't contradict the fact of the same meaning.",
+    fails: "The graph draws the file's figure and the editor asks which is right, before publishing.",
+  },
   { id: "size", checks: "Rows and bytes are within PLOT_LIMITS.", fails: "Thinned evenly, and the graph says so." },
 ] as const;
 export type CheckId = (typeof CHECKS)[number]["id"];
