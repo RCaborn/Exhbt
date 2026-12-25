@@ -5,7 +5,7 @@ import { levels, mainStep } from "./levels";
 import { moment } from "./parts";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, startsAt } from "./scale";
 import { DOT, LEAD, type Graph, type Note, type Scene, type Shade } from "./scene";
-import { cell, date, dateShow, day, month, number, unit, wrap } from "./text";
+import { cell, date, dateShow, day, howOf, month, number, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const path = (p: [number, number][]) => (p.length ? `M${p.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}` : "");
@@ -116,7 +116,7 @@ const middle = (a: [number, number][], b: [number, number][], at: number): [numb
 function said(g: Graph, i: number, ys: string[], strong: (i: number, k: number) => boolean) {
   const r = g.r, xc = g.col(r.x)!, by = g.col(r.by), when = xc.type === "date" ? cell(xc, i) : `${short(g.name(r.x))} ${cell(xc, i)}`, lab = g.label(i);
   if (ys.length > 1) return { title: when, rows: ys.map((n, k) => ({ shade: (k ? "strong" : "soft") as Shade, text: `${short(g.name(n))} ${cell(g.col(n)!, i)}` })) };
-  return { title: cell(g.col(ys[0])!, i), rows: [{ text: lab ? `${lab}, ${when}` : when }, ...(by ? [{ shade: (strong(i, 0) ? "strong" : "soft") as Shade, text: cell(by, i) }] : [])] };
+  return { title: cell(g.col(ys[0])!, i), rows: [{ text: lab ? `${lab}, ${when}` : when }, ...(by ? [{ shade: (strong(i, 0) ? "strong" : "soft") as Shade, text: cell(by, i) }] : []), ...howOf(g.col(ys[0])!, i)] };
 }
 
 /** The one mark that is the smallest or the largest the words give: a number points at the reading it is. */

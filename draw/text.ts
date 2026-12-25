@@ -265,3 +265,5 @@ const ODD: Record<string, string> = book({ leaf: "leaves", loaf: "loaves", shelf
 export const oddPlural = (w: string): string | undefined => { const last = /[a-z]+$/i.exec(w)?.[0] ?? "", o = ODD[last.toLowerCase()]; return o ? w.slice(0, w.length - last.length) + o : undefined; };
 /** The same thing at two times, so an arrow from one to the other means something. */
 export const twoTimes = (a: string, b: string) => { const T = /\b(?:before|after|first|last|start|end|then|now|earlier|later|old|new|pre|post|week|day|month|year|term|(?:19|20)\d\d|jan\w*|feb\w*|march|april|may|june|july|aug\w*|sept?\w*|oct\w*|nov\w*|dec\w*|spring|summer|autumn|winter)\b/i; return T.test(a) && T.test(b); };
+/** What a pressed mark says its number was worked out from. */
+export const howOf = (c: { how?: string[] }, i: number): { text: string }[] => (c.how?.[i] ? [{ text: c.how[i]! }] : []);

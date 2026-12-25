@@ -480,7 +480,7 @@ function plot(rows: number[], cols: Col[], v: View): PlotData {
     if (c.type === "label") { const levels = [...new Set(rows.map((i) => c.raw[i]!))]; return { name: c.name, type: "group" as const, levels, v: rows.map((i) => levels.indexOf(c.raw[i]!)) }; }
     if (c.type === "date") return { name: c.name, type: "date" as const, v: rows.map((i) => (has(c, i) ? Number(c.num![i]!.toFixed(5)) : null)) };
     const dp = c.dp, k = 10 ** dp;
-    return { name: c.name, type: c.type, ...(c.unit ? { unit: prettyUnit(c.unit) } : {}), dp, v: rows.map((i) => (has(c, i) ? Math.round(c.num![i]! * k) : null)) };
+    return { name: c.name, type: c.type, ...(c.unit ? { unit: prettyUnit(c.unit) } : {}), dp, v: rows.map((i) => (has(c, i) ? Math.round(c.num![i]! * k) : null)), ...(c.work && rows.length <= 400 ? { how: rows.map((i) => c.work!.each[i] ?? "") } : {}) };
   }) };
 }
 const NONE = {} as Table;

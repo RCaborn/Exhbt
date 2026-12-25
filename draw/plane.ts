@@ -4,7 +4,7 @@ import { datesOf, dateTicks, logTicks, mean, median, nice, scale, ticks, undated
 import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
 import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./kit";
 import { match } from "./slice";
-import { fill, cell, dateShow, forEach, lineIs, number, unit, wrap } from "./text";
+import { fill, cell, dateShow, forEach, howOf, lineIs, number, unit, wrap } from "./text";
 import { levels as flat, mainStep } from "./levels";
 import { inTitle } from "./order";
 import { EACH, type Box } from "./place";
@@ -256,7 +256,7 @@ export function plane(s: Scene, g: Graph) {
   s.h = Math.max(s.h, end + 2);
   const lab = (i: number) => g.label(i);
   s.hits = { x: rows.map((i) => at(i)[0]), y: rows.map((i) => at(i)[1]), shade: rows.map(shade),
-    read: (k) => { const i = rows[k]; return { title: lab(i) || cell(yc, i), rows: [...(lab(i) ? [{ text: `${g.name(yn).replace(/,(?!\d).*$/, "")} ${cell(yc, i)}` }] : [{ text: g.name(yn).replace(/,(?!\d).*$/, "") }]), { text: xc.type === "date" ? cell(xc, i) : `${g.name(xn).replace(/,(?!\d).*$/, "")} ${cell(xc, i)}` }, ...(by ? [{ shade: shade(i), text: cell(by, i) }] : [])] }; },
+    read: (k) => { const i = rows[k]; return { title: lab(i) || cell(yc, i), rows: [...(lab(i) ? [{ text: `${g.name(yn).replace(/,(?!\d).*$/, "")} ${cell(yc, i)}` }] : [{ text: g.name(yn).replace(/,(?!\d).*$/, "") }]), { text: xc.type === "date" ? cell(xc, i) : `${g.name(xn).replace(/,(?!\d).*$/, "")} ${cell(xc, i)}` }, ...(by ? [{ shade: shade(i), text: cell(by, i) }] : []), ...howOf(yc, i)] }; },
     steps: order(rows, target.length ? target : rows, xs, ys) };
 }
 
