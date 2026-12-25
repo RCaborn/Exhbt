@@ -50,6 +50,8 @@ for (const [k, [rows1, text, t]] of Object.entries(Z.MESSY)) { const m = await m
 
 /* tables that aren't one */
 for (const [k, d] of Object.entries(Z.NOT)) { const m = await material(...d); is(`${k}: no pyramid is offered`, m.tables.every((t) => !form.offers(t, m).length), JSON.stringify(m.tables.flatMap((t) => form.offers(t, m)))); }
+for (const [k, [r, t]] of Object.entries(Z.NEAR)) { const m = await material(`${k}.csv`, r, `# A study\n\n${t}`); is(`${k}: no pyramid is offered`, m.tables.every((x) => !form.offers(x, m).length), JSON.stringify(m.tables.flatMap((x) => form.offers(x, m)))); }
+{ const m = await material("quiet.csv", [["Age", "Women", "Men"], ...["0-9", "10-19", "20-29", "30-39", "40-49", "50+"].map((a, i): Z.Cell[] => [a, 140 + i * 21, 150 + i * 9])], "# A study\n\nWomen were 53% of each older age group."); is("quiet: counts over a hundred are counts, whatever per cent is said of them", m.tables.some((x) => form.offers(x, m).length > 0)); }
 /* how a step is read */
 for (const [raw, lo, hi] of [["0-4", 0, 4], ["85+", 85, null], ["Under 5", null, 5], ["90 and over", 90, null], ["75 to 79", 75, 79], ["65\u201374 years", 65, 74]] as [string, number | null, number | null][]) { const q = step(raw); is(`"${raw}" is read as a step`, !!q && (lo === null || q.lo === lo) && (hi === null || q.hi === hi), JSON.stringify(q)); }
 end();
