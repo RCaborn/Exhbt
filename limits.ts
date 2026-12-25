@@ -43,6 +43,7 @@ export const MORE_FORMS = [
   "sets",
   "levels",
   "within",
+  "tracks",
 ] as const;
 
 export type MoreForm = (typeof MORE_FORMS)[number];

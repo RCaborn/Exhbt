@@ -70,8 +70,9 @@ export function offersOf(m: Material): Offer[] {
       }
       had.push(...got.filter((o) => !twice(o, had)).slice(0, OFFERS.table));
     }
-    // Readings in their order, where the write-up speaks of a stretch of them: the one picture that shows where in the run it happened.
-    had.sort((a, b) => Number(b.form === "course") - Number(a.form === "course"));
+    // First what the write-up's own words ask for: a picture of the whole table, or its readings in their order where a stretch of them is what it speaks of. The others stay in their places.
+    const leads = (o: Offer) => o.set?.first === true || o.form === "course";
+    had.sort((a, b) => Number(leads(b)) - Number(leads(a)));
     if (fits.length) had.sort((a, b) => Number(isFit(b)) - Number(isFit(a)));
   }
   // The first of every table, then the second of every table, so that no file crowds out another.

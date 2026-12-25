@@ -762,7 +762,7 @@ function farOff(t: Table, said: Sentence[]): Map<number, { why: string; col: str
     ),
   ].map((i) => said[i]!);
   const asked = told.flatMap((s) =>
-    [...s.text.matchAll(/([£$€]?)(?<![\w.,/-])(\d[\d,]*(?:\.\d+)?)(?:\s?([a-zµ°%²³/]{1,6}))?(?![\w]|\.\d|[/-]\d)/gi)].flatMap((q) =>
+    [...s.text.matchAll(/([£$€]?)(?<![\w.,/:-])(\d[\d,]*(?:\.\d+)?)(?:\s?([a-zµ°%²³/]{1,6}))?(?![\w]|\.\d|[/:-]\d)/gi)].flatMap((q) =>
       /\b(?:over|above|under|below|than|past|least|most|between|after|before|until|week|day|table|figure|n =)\s+$/i.test(s.text.slice(0, q.index)) ||
       q[2]!.replace(/\D/g, "").length < 2
         ? []

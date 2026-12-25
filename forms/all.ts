@@ -30,6 +30,7 @@ import { sift } from "./sift";
 import { spans } from "./spans";
 import { stay } from "./stay";
 import { thirds } from "./thirds";
+import { tracks } from "./tracks";
 import { tree } from "./tree";
 import { volcano } from "./volcano";
 import { orbit } from "./orbit";
@@ -77,5 +78,6 @@ export const LIST: readonly Form[] = hold(
   cases,
   piles,
   panels,
+  tracks,
 );
 export { formOf, read } from "./index";
