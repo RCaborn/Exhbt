@@ -55,7 +55,9 @@ export interface Form {
 export type Offer = {
   /** "O1", given by the engine when the offers are listed. Left out by a form. */
   id?: string;
-  form: MoreForm;
+  form: MoreForm | "time" | "cloud" | "marks" | "spreads";
+  /** One of the plain views of a file, over a column code worked out (worked.ts). No module of forms/ draws it. */
+  view?: { form: string; x: string; y: string[]; by: string };
   table: string;
   /** The part each column plays, by the table's own column names: { name: "Factor", est: "Odds ratio", low: "95% CI lower" }. */
   parts: Record<string, string>;

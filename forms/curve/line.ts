@@ -6,6 +6,7 @@ import { answers, against, binned, agrees, alikeUnits, bare, clearing, clockOf, 
 import type { Box } from "../../draw/place";
 import { written } from "../../written";
 import type { Col } from "../../table";
+import { centreSaid } from "../../centre";
 import type { Graph, Material, Offer, Scene, Table, Vouched } from "../types";
 
 /**
@@ -33,11 +34,11 @@ type Found = Mark & { i: number; x: number; y: number; key: string };
 const pack = (q: Mark): string => [q.kind, q.at ?? "", q.axis, q.dp, q.of, q.words].join("|");
 const marksOf = (g: Graph): Mark[] => set<string[]>(g, "pins", []).map((t) => { const [kind, at, axis, dp, of, ...words] = t.split("|"); return { kind: kind!, ...(at ? { at: Number(at) } : {}), axis: axis as "x" | "y", dp: Number(dp), of: Number(of), words: words.join("|") }; });
 
-type Curve = { k: number; name: string; rows: number[]; X: number[]; Y: number[] };
+type Curve = { k: number; name: string; rows: number[]; X: number[]; Y: number[]; /** Its line joins the middle reading at each place, because the write-up does. */ mid?: boolean };
 const CURVES = new WeakMap<Graph, Curve[]>();
 /** Each curve's readings along it, without the ones left out. */
 function curvesOf(g: Graph): Curve[] {
-  const had = CURVES.get(g); if (had) return had; const X = g.val("x"), Y = g.val("y"), by = g.col("name"), out = outOf(g), all: Curve[] = (by?.levels ?? [""]).map((name, k) => ({ k, name, rows: [], X: [], Y: [] }));
+  const had = CURVES.get(g); if (had) return had; const X = g.val("x"), Y = g.val("y"), by = g.col("name"), out = outOf(g), all: Curve[] = (by?.levels ?? [""]).map((name, k) => ({ k, name, rows: [], X: [], Y: [], ...(set(g, "mid", false) ? { mid: true } : {}) }));
   for (let i = 0; i < g.n; i++) { const x = X[i], y = Y[i]; if (x === null || x === undefined || y === null || y === undefined || out.has(i)) continue; const c = all[by ? by.v![i] ?? 0 : 0]!; c.rows.push(i); c.X.push(x); c.Y.push(y); }
   const res = all.filter((c) => c.rows.length); CURVES.set(g, res); return res;
 }
@@ -46,10 +47,11 @@ function straight(X: readonly number[], Y: readonly number[]): { b: number; a: n
   const top = Math.max(...Y), q: P[] = []; for (let i = 0; i < Y.length && Y[i]! <= top * 0.5; i++) if (Y[i]! >= top * 0.1) q.push([X[i]!, Y[i]!]); return q.length < 5 ? null : fit(q);
 }
 export function fit(q: readonly P[]): { b: number; a: number; r2: number } | null { const mx = mean(q.map((p) => p[0])), my = mean(q.map((p) => p[1])), sxx = q.reduce((n, p) => n + (p[0] - mx) ** 2, 0), sxy = q.reduce((n, p) => n + (p[0] - mx) * (p[1] - my), 0), syy = q.reduce((n, p) => n + (p[1] - my) ** 2, 0); if (!sxx) return null; const b = sxy / sxx; return { b, a: my - b * mx, r2: syy ? (sxy * sxy) / (sxx * syy) : 0 }; }
-/** Readings taken twice at one place count as their average there, so that a curve is one line. */
+const middle = (v: readonly number[]): number => { const s = [...v].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k]! : (s[k - 1]! + s[k]!) / 2; };
+/** Readings taken twice at one place count as their average there, or as their median where the write-up's own numbers are medians, so that a curve is one line. */
 type At = { x: number; y: number; i: number };
 const THROUGH = new WeakMap<Curve, At[]>();
-function through(c: Curve): At[] { const had = THROUGH.get(c); if (had) return had; const by = new Map<number, number[]>(); c.X.forEach((x, k) => (by.get(x) ?? by.set(x, []).get(x)!).push(k)); const res = by.size === c.X.length ? c.X.map((x, k) => ({ x, y: c.Y[k]!, i: c.rows[k]! })) : [...by.entries()].sort((a, b) => a[0] - b[0]).map(([x, ks]) => ({ x, y: mean(ks.map((k) => c.Y[k]!)), i: c.rows[ks[0]!]! })); THROUGH.set(c, res); return res; }
+function through(c: Curve): At[] { const had = THROUGH.get(c); if (had) return had; const by = new Map<number, number[]>(); c.X.forEach((x, k) => (by.get(x) ?? by.set(x, []).get(x)!).push(k)); const res = by.size === c.X.length ? c.X.map((x, k) => ({ x, y: c.Y[k]!, i: c.rows[k]! })) : [...by.entries()].sort((a, b) => a[0] - b[0]).map(([x, ks]) => ({ x, y: (c.mid ? middle : mean)(ks.map((k) => c.Y[k]!)), i: c.rows[ks[0]!]! })); THROUGH.set(c, res); return res; }
 
 /** Where one kind of point stands on a curve. Null where the curve has none. */
 function place(c: Curve, kind: string, at?: number): { i: number; x: number; y: number } | null {
@@ -194,7 +196,8 @@ export const line: Kind = {
     if (!who || new Set(who).size < 2) who = null; const out = who ? [] : strays(Y, m); if (out.length) notes.push(`${out.length === 1 ? "One false reading is" : `${out.length} false readings are`} left out`);
     const total = rows.length; if (rows.length > MOST_ROWS) { const step = rows.length / MOST_ROWS, ys = Y as number[], stay = new Set<number>([0, rows.length - 1, ys.indexOf(Math.max(...ys)), ys.indexOf(Math.min(...ys)), ...out]); for (let k = 0; k < MOST_ROWS; k++) stay.add(Math.floor(k * step)); notes.push(`${number(stay.size, 0)} of the ${number(rows.length, 0)} readings are drawn, spread evenly along them`); const keep = [...stay].sort((a, b) => a - b); out.splice(0, out.length, ...out.map((i) => keep.indexOf(i))); X = keep.map((i) => X[i]!); Y = keep.map((i) => Y[i]!); if (who) who = keep.map((i) => who![i]!); }
     const data = { rows: X.length, cols: [column("x", X, dpx, ux), column("y", Y, dpy, uy), ...(who ? [groups("name", who)] : [])] }, pos = X.filter((v) => v > 0), dosed = DOSE.test(plainName(x.name)), least = pos.reduce((a, b) => Math.min(a, b), Infinity), logX = X.every((v) => v >= 0) && pos.reduce((a, b) => Math.max(a, b), 0) / least >= 100 && (pos.length === X.length || dosed) && (dosed || /\b(?:freq\w*|hz)\b/i.test(`${plainName(x.name)} ${x.unit ?? ""}`)), back = cmInverse(x);
-    const base = { kind: "line", ...(area ? { bar: true } : {}), ...(logX ? { log: true } : {}), ...(logX && dosed ? { dose: true } : {}), ...(back ? { back: true } : {}), ...(out.length ? { out } : {}), ...(total > X.length ? { total } : {}) } as Record<string, string | number | boolean | string[] | number[]>; const probe = (s: typeof base) => bare(s, data);
+    /* Three readings or more at one place: the line is of their middles, and which middle is the write-up's to say. */ const again = !area && !!colOf(t, o.parts.y) && X.length >= new Set(X.map((v, i) => `${who?.[i] ?? ""}|${v}`)).size * 2.5;
+    const base = { kind: "line", ...(area ? { bar: true } : {}), ...(logX ? { log: true } : {}), ...(logX && dosed ? { dose: true } : {}), ...(back ? { back: true } : {}), ...(out.length ? { out } : {}), ...(total > X.length ? { total } : {}), ...(again && centreSaid(t, colOf(t, o.parts.y)!, [x, colOf(t, o.parts.name)], m.said, m.sentences) === "median" ? { mid: true } : {}) } as Record<string, string | number | boolean | string[] | number[]>; const probe = (s: typeof base) => bare(s, data);
     const g0 = probe(base), pins = pinsFor(g0, m, { bar: !!area, title: words.title }), g1 = probe({ ...base, pins: pins.map(pack) }), lim = limitOf(g1, m, pins), s = { ...base, ...(pins.length ? { pins: pins.map(pack) } : {}), ...(lim ? { limit: lim.v, limitDp: lim.dp, ...(lim.most ? { limitMost: true } : {}) } : {}) }, here = area ? null : spotOf(g1, m, words.title, names.x ?? ""); if (here) Object.assign(s, { spot: here.v, spotDp: here.dp });
     return finish(f, { t, data, names, set: s, notes, y: ["y"] }, words, wordsBy(m));
   },
@@ -236,8 +239,8 @@ export const line: Kind = {
     if (spot(g)) s.line("guides", `M${r1(x(spot(g)!.v))} ${pad}V${r1(H - pad)}`, "gx-dots"); if (l) s.line("guides", `M${pad} ${r1(y(l.v))}H${r1(s.w - pad)}`, "gx-dots"); for (const q of F.slice(0, 3)) pin(s, "finding", x(q.x), y(q.y), 5.5); const own = new Set(marks.map((q) => q.k)); answers(s, f, g, marks, F.map((q) => q.i).filter((i) => own.has(i)));
   },
   count(g, brief) {
-    const C = curvesOf(g), n = C.reduce((a, c) => a + c.rows.length, 0), bar = set(g, "bar", false), all = set(g, "total", 0), many = C.length > 6 ? ` ${C.length} curves, the finding's named.` : "", dots = `${number(n, 0)}${all ? ` of ${number(all, 0)}` : ""} readings, one dot each`; if (brief) return `${dots}.${many}`;
-    return C.length > 1 ? `${dots}.${g.r.names.name ? ` Each curve is one ${low(g.name("name"))}.` : ""}${C.length > 6 ? ` ${C.length} in all.` : ""}` : `${dots}${bar ? ", from the first pull to the break" : ""}.`;
+    const C = curvesOf(g), n = C.reduce((a, c) => a + c.rows.length, 0), bar = set(g, "bar", false), all = set(g, "total", 0), many = C.length > 6 ? ` ${C.length} curves, the finding's named.` : "", dots = `${number(n, 0)}${all ? ` of ${number(all, 0)}` : ""} readings, one dot each`; joins = C.some((c) => through(c).length < c.rows.length * 0.5) ? ` ${C.length > 1 ? "Lines join" : "The line joins"} the ${set(g, "mid", false) ? "medians" : "averages"}.` : ""; if (brief) return `${dots}.${many || joins}`;
+    return C.length > 1 ? `${dots}.${g.r.names.name ? ` Each curve is one ${low(g.name("name"))}.` : ""}${C.length > 6 ? ` ${C.length} in all.` : joins}` : `${dots}${bar ? ", from the first pull to the break" : ""}.${joins}`;
   },
   speak(g) {
     const C = curvesOf(g), F = foundOf(g), z = cramped(g, F), l = limit(g), pins = F.map((q) => `${q.words}, ${say(q.axis === "x" ? q.x : q.y, q.dp, unitOf(g, q.axis))}`), ends = C.slice(0, 6).map((c) => { const a = place(c, "max")!, b = place(c, "end")!; return `${C.length > 1 ? `${c.name}: ` : ""}highest ${say(a.y, tidy(g, "y"), unitOf(g, "y"))} at ${say(a.x, tidyAt(g, a.x), unitOf(g, "x"))}, last ${say(b.y, tidy(g, "y"), unitOf(g, "y"))} at ${say(b.x, tidyAt(g, b.x), unitOf(g, "x"))}`; });

@@ -9,6 +9,7 @@ import { farRow, lineWithout } from "./apart";
 import { fuller, withRange } from "./called";
 import { nullWords, saysNothing, type Said } from "./text";
 import { levelOf } from "./lines";
+import { centreSaid } from "./centre";
 import { SMALL, isSmall, keySaid, nameCol, runCol, smallView, type Small } from "./small";
 
 /**
@@ -337,7 +338,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
     st.sort((a, b) => stage.levels!.indexOf(a.conds.find((c) => c.col === stage.name)!.value) - stage.levels!.indexOf(b.conds.find((c) => c.col === stage.name)!.value));
     if (st.length > 1) steps = st.slice(0, 4).map((f) => take(f)!.id);
   }
-  const strips = ["marks", "nothing", "tail"].includes(v.form) && !v.x && !v.small, centre: "mean" | "median" | undefined = strips || !v.small && (v.form === "cloud" || v.form === "time") ? (saysMean(vis, mark) ? "mean" : "median") : undefined;
+  const strips = ["marks", "nothing", "tail"].includes(v.form) && !v.x && !v.small, centre: "mean" | "median" | undefined = strips || !v.small && (v.form === "cloud" || v.form === "time") ? (ys[0] && !(mark && (["mean", "median", "p95"] as const).some((k) => ofKind(mark, k))) ? centreSaid(t, ys[0], [x, by], m.said, m.sentences) : null) ?? (saysMean(vis, mark) ? "mean" : "median") : undefined;
   // The average row of a table of pairs, and the average line of a wide one, print facts of their own.
   if (v.small === "pair" && mark && (mark.kind === "mean" || mark.parts?.[0].kind === "mean")) for (const n of v.y) take(vis.find((f) => f.kind === "mean" && f.cols[0] === n && !f.conds.length));
   if (strips && by) vis.filter((f) => plain(f, by, centre!)).slice(0, 8).forEach(take);
