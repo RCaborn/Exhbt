@@ -63,7 +63,7 @@ function fillSquare(f: Fill, q: Known, hi: number, b: { x: number; y: number; w:
 const padOf = (w: number) => (w >= 58 ? 9 : w >= 30 ? 4.5 : 2.6);
 /** Dots as large as the fullest square has room for, in rows of five or ten where that costs little, since those can be counted at a glance. */
 function laid(f: Fill & { how: "dots" }, b: { w: number; h: number }, head: number): { across: number; step: number } {
-  const pad = padOf(b.w), at = (n: number) => Math.min(13, (b.w - pad * 2) / (n - 0.26), (b.h - pad * 2 - head) / (Math.ceil(f.most / n) - 0.26)), best = Array.from({ length: Math.min(24, f.most) }, (_, k) => k + 1).reduce((a, n) => (at(n) > at(a) + 0.01 ? n : a), 1), fair = [5, 10].find((n) => n <= f.most && at(n) >= at(best) * 0.86) ?? best; return { across: fair, step: at(fair) };
+  const pad = padOf(b.w), at = (n: number) => Math.min(13, (b.w - pad * 2) / (n - 0.26), (b.h - pad * 2 - head) / (Math.ceil(f.most / n) - 0.26)), best = Array.from({ length: Math.min(24, f.most) }, (_, k) => k + 1).reduce((a, n) => (at(n) > at(a) + 0.01 ? n : a), 1), fair = [5, 10].find((n) => n <= f.most && at(n) >= at(best) * 0.7) ?? best; return { across: fair, step: at(fair) };
 }
 
 /* ---------------- the finding's own numbers ---------------- */
@@ -78,7 +78,7 @@ export const finding = once((g: Graph): { over: string; items: Item[]; places: n
     // A place the title or the answer picks out inside it all: a square of its own, and its number with the rest.
     if (items.length < 3 && picked.length) items.push({ big: told(g, picked[0]!.v), text: picked[0]!.name, shade: "ring" }); return { over, items, places: picked.slice(0, 1).map((q) => q.i) };
   }
-  const n = few(g), share = n ? shareOf(g, n) : null; if (n) { const T = topOnes(g, n); return { over, items: [{ big: share === null ? told(g, together(g, T)) : `${number(share, 0)}%`, text: share === null ? `average of the dark ${many1(g)}` : `in the dark ${many1(g)}`, shade: "strong" }, { big: told(g, T[0]!.v), text: T[0]!.name, shade: "strong" }], places: T.map((q) => q.i) }; }
+  const n = few(g), share = n ? shareOf(g, n) : null; if (n) { const T = topOnes(g, n); return { over, items: [{ big: share === null ? told(g, together(g, T)) : `${number(share, 0)}%`, text: share === null ? `average of the ringed ${many1(g)}` : `in the ringed ${many1(g)}`, shade: "strong" }, { big: told(g, T[0]!.v), text: T[0]!.name, shade: "strong" }], places: T.map((q) => q.i) }; }
   const by = [...K].sort((a, b) => b.v - a.v), top = by[0]!, foot = by.at(-1)!, one = picked.length ? picked.slice(0, 2) : [lowEnd(g, titleOf(g)) ? foot : top], items: Item[] = one.map((q) => ({ big: told(g, q.v), text: q.name, shade: "strong" })), other = one.length > 1 ? null : one[0]!.i === top.i ? foot : top; if (other) items.push({ big: told(g, other.v), text: other.name, shade: "soft" });
   return { over, items, places: [...one, ...(other ? [other] : [])].map((q) => q.i) };
 });
@@ -138,7 +138,7 @@ export function drawSquares(s: Scene, form: Form, g: Graph): void {
   const c = cellAt(g, s.w, s.phone ? 600 : 640, s.phone), mapW = W * (c.cw + c.gap) - c.gap, mapH = H * (c.ch + c.gap) - c.gap, Q = squares(g), taken = new Set(Q.map((q) => `${q.x},${q.y}`));
   // The numbers stand in the sea: at the foot of the map, right or left, where no square is, or beside a narrow map, or else under it.
   const cols = Math.ceil((blockW + 14 + c.gap) / (c.cw + c.gap)), rows = Math.ceil((blockH + 8) / (c.ch + c.gap)), side = !s.phone && s.w - mapW > blockW + 40, free = (x: number, y: number, n: number, m: number) => { for (let i = x; i < x + n; i++) for (let j = y; j < Math.min(H, y + m); j++) if (taken.has(`${i},${j}`)) return false; return true; }; let at: { x: number; y: number } | null = null;
-  const px = side ? 0 : Math.max(0, (s.w - mapW) / 2), p: Plan = { x: px + 1, y: 2, cw: c.cw - 2 / W, ch: c.ch, gap: c.gap };
+  const px = side ? 0 : Math.max(0, (s.w - mapW) / 2), p: Plan = { x: px + 2, y: 2, cw: c.cw - 4 / W, ch: c.ch, gap: c.gap };
   if (side) at = { x: mapW + 36, y: 2 }; else { const spots: [number, number][] = []; for (let y = H - 1; y >= 0; y--) for (const x of [W - cols, 0, ...Array.from({ length: Math.max(0, W - cols) }, (_, k) => W - cols - 1 - k)]) if (x >= 0 && x + cols <= W && (y + rows <= H || y >= H - 1) && free(x, y, cols, rows)) spots.push([x, y]);
     const best = spots.sort((a, b) => Math.abs(a[1] + rows - H) - Math.abs(b[1] + rows - H))[0]; if (best) at = { x: px + best[0] * (c.cw + c.gap) + (best[0] ? 14 : 0), y: 2 + best[1] * (c.ch + c.gap) + 6 }; }
   const marks = paint(s, g, p, false); names(s, g, p); const top = at?.y ?? mapH + 18, left = at?.x ?? 0; s.write("finding", over, left, top, "start");
@@ -154,7 +154,7 @@ const the = (n: string) => (/^(?:City of London|District of|Isles? of (?!Anglese
 /** What the map leaves out, said in view. */
 export function gaps(g: Graph): string[] {
   const Q = squares(g), out = Q.filter((q) => q.gone === "left out").map((q) => q.name), none = Q.filter((q) => q.gone === "no figure").map((q) => q.name), many = String(g.r.names.rows ?? "places");
-  return [...(out.length ? [`${cap(list(out.slice(0, 3).map(the)))}${out.length > 3 ? ` and ${out.length - 3} more` : ""} ${out.length === 1 ? "is" : "are"} left out.`] : []), ...(none.length ? [none.length === 1 || none.length < 4 && list(none).length < 24 ? `No figure for ${list(none.map(the))}.` : `${number(none.length)} empty ${many} have no figure.`] : [])];
+  return [...(out.length ? [out.length > 3 ? `Without ${number(out.length)} ${many}, named in the table.` : `Without ${list(out.map(the))}.`] : []), ...(none.length ? [none.length === 1 || none.length < 4 && list(none).length < 24 ? `No figure for ${list(none.map(the))}.` : `${number(none.length)} empty ${many} have no figure.`] : [])];
 }
 
 /* ---------------- in words ---------------- */

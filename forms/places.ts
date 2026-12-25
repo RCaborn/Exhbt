@@ -1,8 +1,9 @@
 import { cap, colOf, finish, groups, has, headed, kept, list, low, made, median, namer, namesOf, number, numbers, plural, squash, titleOf, set } from "./kit";
 import { placeIn, placeSets, plainName, SUMS, type Place, type PlaceSet } from "./maps";
+import { Graph } from "../draw/scene";
 import { countGround, drawGround, factsGround, lineList, ownGround, pressGround, speakGround, spotted, tableGround, tileGround, wrongGround, type Spots } from "./ground";
 import { countSquares, darkOnes, drawSquares, factsSquares, groupsOf, known, lead, lowEnd, ownSquares, named as namedIn, pressSquares, speakSquares, tableSquares, tileSquares, together } from "./squares";
-import type { Fault, Form, Graph, Made, Material, Offer, Table, Told } from "./types";
+import type { Fault, Form, Made, Material, Offer, Table, Told } from "./types";
 
 /**
  * Maps. A column of names or codes that all belong to one known set of places ("Tower Hamlets", "LB Tower Hamlets", "E09000030") becomes squares set out like
@@ -59,7 +60,7 @@ function lastOf(t: Table, h: Hit): { col: Col; is: string } | null {
 /** What can be shown at coordinates: a size for a number, a shade for a sort, or only where they are. */
 function onGround(t: Table, m: Material, s: Spots): Offer[] {
   const name = calledBy(t), base = (parts: Record<string, string>) => ({ form: "places" as const, table: t.id, parts: { at: s.from.map((c) => c.name)[0]!, ...(s.from[1] ? { also: s.from[1].name } : {}), ...(name ? { name: name.name } : {}), ...parts }, set: { map: "ground" } }), what = plural1(t), cs = numbers(t, 4).filter((c) => !s.from.includes(c) && !NOT.test(c.name) && !/^(?:no|nos|number|num|#|index|row|objectid|fid)\.?$/i.test(c.name.trim()) && c !== name && new Set(c.num!).size > 2 && !(t.n > 5 && c.num!.every((v, i) => !i || v === c.num![i - 1]! + 1))), sort = t.cols.find((c) => c.type === "group" && !c.made && !c.num && c !== name && c.levels && c.levels.length > 1 && c.levels.length < 8); void m;
-  return [...(kept(t).length <= 1500 ? cs.slice(0, 2).map((c) => ({ ...base({ v: c.name, ...(sort ? { group: sort.name } : {}) }), says: `where each of the ${what} is, on a map to scale, larger for more ${low((c.say ?? c.name).split(/\s+/).slice(0, 4).join(" "))}` })) : []), ...(sort ? [{ ...base({ group: sort.name }), says: `where the ${what} are, on a map to scale, one ${low(sort.name)} dark` }] : []), { ...base({}), says: `where the ${what} are, on a map to scale, and where they lie closest` }];
+  return [...(kept(t).length <= 1500 ? cs.slice(0, 2).map((c) => ({ ...base({ v: c.name, ...(sort ? { group: sort.name } : {}) }), says: `where each of the ${what} is, on a map to scale, larger for more ${low((c.say ?? c.name).split(/\s+/).slice(0, 4).join(" "))}` })) : []), ...(sort ? [{ ...base({ group: sort.name }), says: `where the ${what} are, on a map to scale, one ${low(sort.name)} picked out` }] : []), { ...base({}), says: `where the ${what} are, on a map to scale, and where they lie closest` }];
 }
 const plural1 = (t: Table) => (t.rowName && !/^(?:row|name)$/i.test(t.rowName) ? plural(low(t.rowName), 2) : "places");
 const calledBy = (t: Table): Col | undefined => { const n = namer(t); return n && !/\b(?:id|code|ref\w*|no|number|notes?|comments?|date|time|postcode)\b/i.test(n.name) && !n.raw.every((r) => /^\W*[A-Z]{0,3}[-_ ]?\d+$/i.test(r ?? "")) ? n : t.cols.find((c) => !c.made && !c.num && c.type !== "group" && /\b(?:name|site|station|place|location|town|city)\b/i.test(c.name) && !c.raw.some((r) => /\d{3}/.test(r ?? ""))) ?? undefined; };
@@ -130,6 +131,16 @@ export const places: Form = {
   id: "places",
   offers,
   fromFile(o, told, m) { const t = m.tables.find((q) => q.id === o.table); return !t ? { miss: "no such table" } : (o.set?.map === "ground" ? groundFrom : squaresFrom)(o, told, m, t); },
+  /** Most of a table's places copied out with their numbers: the map of all of them is drawn, where every copied number is the one on its square. */
+  fromCopied(p, paper) {
+    if (p.kind !== "dots" || p.across.length > 1 || p.rows.length < 7 || p.rows.some((r) => !r.cells[0])) return null;
+    for (const t of paper.m.tables) for (const o of squareOffers(t, paper.m)) {
+      const made = squaresFrom(o, { title: p.title, strong: p.strong, measure: p.measure, rowIs: p.rowIs, rowsAre: p.rowsAre }, paper.m, t); if ("miss" in made) continue;
+      const at = new Map(known(new Graph(made.g.recipe, made.g.data!)).map((q) => [q.name, q.v])), id = placed(t)!.set.id; if (p.rows.length * 2 < at.size) continue;
+      if (p.rows.every((r) => { const v = at.get(placeIn(id, r.name)?.name ?? ""), c = r.cells[0]!; return v !== undefined && Math.abs(v - c.v) <= 0.5 * 10 ** -c.dp + 1e-9; })) return made;
+    }
+    return null;
+  },
   facts: (g) => (scaled(g) ? factsGround : factsSquares)(g), draw: (s, g) => (scaled(g) ? drawGround : drawSquares)(s, places, g), tile: (s, g) => (scaled(g) ? tileGround : tileSquares)(s, places, g), count: (g, brief) => (scaled(g) ? countGround : countSquares)(g, brief),
   speak: (g) => (scaled(g) ? speakGround : speakSquares)(g), table: (g) => (scaled(g) ? tableGround : tableSquares)(g), press: (g, k) => (scaled(g) ? pressGround : pressSquares)(g, k), own: (g) => (scaled(g) ? ownGround : ownSquares)(g), means: (g, a) => (scaled(g) ? wrongGround : wrong)(g, a.title ?? titleOf(g)),
 };
