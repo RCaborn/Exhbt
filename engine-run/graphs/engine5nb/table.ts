@@ -8,7 +8,6 @@ import { namesColumn } from "./reader";
 import { readKeys } from "./key";
 import type { Cut } from "./splits";
 import { holdsEnds } from "./forms/two-ends";
-import { holdsMoments } from "./forms/moments";
 
 /** A table with its columns typed, its gaps found and the odd cells put right, each with a note saying so. */
 export type Col = {
@@ -110,7 +109,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   for (const c of cols) if (c.name.includes(" / ") && last(c).length >= 4 && cols.filter((q) => last(q).toLowerCase() === last(c).toLowerCase()).length === 1) c.say = plainName(last(c));
   // Two columns of the same names say who is linked to whom, with nothing measured: every row is a link.
   const named = cols.filter((c) => c.type === "label").map((c) => new Set(c.raw.map((v) => squash(v).toLowerCase()).filter(Boolean))), tied = n >= 8 && named.some((a, i) => named.some((b, k) => { const both = k > i ? [...b].filter((w) => a.has(w)).length : 0; return both >= 3 && both >= Math.min(a.size, b.size) * 0.25; }));
-  if (!tied && !cols.some((c) => c.num || c.type === "date" || c.type === "group") && !holdsEnds(cols) && !holdsMoments(cols)) return null;
+  if (!tied && !cols.some((c) => c.num || c.type === "date" || c.type === "group") && !holdsEnds(cols)) return null;
   readKeys(t, [raw.caption ?? "", ...(raw.over ?? []), ...alone.map((r) => r.find((c) => c.trim()) ?? "")], said);
   fillFromPartner(t);
   orphanUnits(t);
