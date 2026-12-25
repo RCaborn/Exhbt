@@ -6,6 +6,7 @@ import { answers, against, binned, agrees, alikeUnits, bare, clearing, clockOf, 
 import type { Box } from "../../draw/place";
 import { written } from "../../written";
 import type { Col } from "../../table";
+import { centreSaid } from "../../centre";
 import type { Graph, Material, Offer, Scene, Table, Vouched } from "../types";
 
 /**
@@ -33,11 +34,11 @@ type Found = Mark & { i: number; x: number; y: number; key: string };
 const pack = (q: Mark): string => [q.kind, q.at ?? "", q.axis, q.dp, q.of, q.words].join("|");
 const marksOf = (g: Graph): Mark[] => set<string[]>(g, "pins", []).map((t) => { const [kind, at, axis, dp, of, ...words] = t.split("|"); return { kind: kind!, ...(at ? { at: Number(at) } : {}), axis: axis as "x" | "y", dp: Number(dp), of: Number(of), words: words.join("|") }; });
 
-type Curve = { k: number; name: string; rows: number[]; X: number[]; Y: number[] };
+type Curve = { k: number; name: string; rows: number[]; X: number[]; Y: number[]; /** Its line joins the middle reading at each place, because the write-up does. */ mid?: boolean };
 const CURVES = new WeakMap<Graph, Curve[]>();
 /** Each curve's readings along it, without the ones left out. */
 function curvesOf(g: Graph): Curve[] {
-  const had = CURVES.get(g); if (had) return had; const X = g.val("x"), Y = g.val("y"), by = g.col("name"), out = outOf(g), all: Curve[] = (by?.levels ?? [""]).map((name, k) => ({ k, name, rows: [], X: [], Y: [] }));
+  const had = CURVES.get(g); if (had) return had; const X = g.val("x"), Y = g.val("y"), by = g.col("name"), out = outOf(g), all: Curve[] = (by?.levels ?? [""]).map((name, k) => ({ k, name, rows: [], X: [], Y: [], ...(set(g, "mid", false) ? { mid: true } : {}) }));
   for (let i = 0; i < g.n; i++) { const x = X[i], y = Y[i]; if (x === null || x === undefined || y === null || y === undefined || out.has(i)) continue; const c = all[by ? by.v![i] ?? 0 : 0]!; c.rows.push(i); c.X.push(x); c.Y.push(y); }
   const res = all.filter((c) => c.rows.length); CURVES.set(g, res); return res;
 }
@@ -46,10 +47,11 @@ function straight(X: readonly number[], Y: readonly number[]): { b: number; a: n
   const top = Math.max(...Y), q: P[] = []; for (let i = 0; i < Y.length && Y[i]! <= top * 0.5; i++) if (Y[i]! >= top * 0.1) q.push([X[i]!, Y[i]!]); return q.length < 5 ? null : fit(q);
 }
 export function fit(q: readonly P[]): { b: number; a: number; r2: number } | null { const mx = mean(q.map((p) => p[0])), my = mean(q.map((p) => p[1])), sxx = q.reduce((n, p) => n + (p[0] - mx) ** 2, 0), sxy = q.reduce((n, p) => n + (p[0] - mx) * (p[1] - my), 0), syy = q.reduce((n, p) => n + (p[1] - my) ** 2, 0); if (!sxx) return null; const b = sxy / sxx; return { b, a: my - b * mx, r2: syy ? (sxy * sxy) / (sxx * syy) : 0 }; }
-/** Readings taken twice at one place count as their average there, so that a curve is one line. */
+const middle = (v: readonly number[]): number => { const s = [...v].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k]! : (s[k - 1]! + s[k]!) / 2; };
+/** Readings taken twice at one place count as their average there, or as their median where the write-up's own numbers are medians, so that a curve is one line. */
 type At = { x: number; y: number; i: number };
 const THROUGH = new WeakMap<Curve, At[]>();
-function through(c: Curve): At[] { const had = THROUGH.get(c); if (had) return had; const by = new Map<number, number[]>(); c.X.forEach((x, k) => (by.get(x) ?? by.set(x, []).get(x)!).push(k)); const res = by.size === c.X.length ? c.X.map((x, k) => ({ x, y: c.Y[k]!, i: c.rows[k]! })) : [...by.entries()].sort((a, b) => a[0] - b[0]).map(([x, ks]) => ({ x, y: mean(ks.map((k) => c.Y[k]!)), i: c.rows[ks[0]!]! })); THROUGH.set(c, res); return res; }
+function through(c: Curve): At[] { const had = THROUGH.get(c); if (had) return had; const by = new Map<number, number[]>(); c.X.forEach((x, k) => (by.get(x) ?? by.set(x, []).get(x)!).push(k)); const res = by.size === c.X.length ? c.X.map((x, k) => ({ x, y: c.Y[k]!, i: c.rows[k]! })) : [...by.entries()].sort((a, b) => a[0] - b[0]).map(([x, ks]) => ({ x, y: (c.mid ? middle : mean)(ks.map((k) => c.Y[k]!)), i: c.rows[ks[0]!]! })); THROUGH.set(c, res); return res; }
 
 /** Where one kind of point stands on a curve. Null where the curve has none. */
 function place(c: Curve, kind: string, at?: number): { i: number; x: number; y: number } | null {
@@ -90,13 +92,17 @@ const CUES: { kind: string; axis: "x" | "y"; re: RegExp; say: (w: Say) => string
   { kind: "end", axis: "x", re: /\b(?:broke|breaks?|breaking|fractur\w+|snapped|failed|failure|ruptur\w+)\b/i, say: () => "broke" },
   { kind: "max", axis: "y", re: /\b(?:high(?:est)?|max\w*|peak\w*|strongest|greatest|largest|most|ultimate|top\w*|tensile strength|rose to|reach\w*|up to)\b/i, say: (w) => (/\b(?:tensile|strongest|strength|ultimate)\b/i.test(w.s) ? "at its strongest" : /\bpeak/i.test(w.s) ? "at its peak" : "highest") },
   { kind: "max", axis: "x", re: /\b(?:peak\w*|max\w*|highest|\u03bb|lambda|absorb\w* most|strongest|resonan\w+|optim\w+|best)\b/i, say: (w) => (/\boptim|best\b/i.test(w.s) ? "the best" : "the peak") },
-  { kind: "min", axis: "y", re: /\b(?:lowest|min\w*|smallest|least|fell to|dropped to|down to)\b/i, say: () => "lowest" },
-  { kind: "min", axis: "x", re: /\b(?:lowest|min\w*|dip\w*|trough|least)\b/i, say: () => "the lowest point" },
+  { kind: "min", axis: "y", re: /\b(?:lowest|min(?:im\w+)?|smallest|least|fell to|dropped to|down to)\b/i, say: () => "lowest" },
+  { kind: "min", axis: "x", re: /\b(?:lowest|min(?:im\w+)?|dip\w*|trough|least)\b/i, say: () => "the lowest point" },
   { kind: "zero", axis: "x", re: /\b(?:cross\w*|zero|stopping|reverses?|open[- ]circuit|turn-?on|intercept)\b/i, say: () => "crosses zero" },
 ];
 /** The words before a number that say what stands there: "the C=O stretch at 1,715" is "C=O stretch". */
 const namedAt = (w: Say): string => { const q = /(?:^|[\s(])(?:the|a|an|its|and|one)\s+((?:[^\s,.;]+\s){0,3}?(?:peak|band|line|stretch|bend|shoulder|signal|dip|trough|step|jump))s?\s(?:was |is |sits |stood |shows |appeared )?(?:at|near|of|around)\s(?:about |around )?$/i.exec(w.s.slice(0, w.at)); return q ? low(q[1]!.replace(/^(?:strong|sharp|broad|main|clear|big|large|small|tall)\s+/i, "").trim()) : ""; };
 
+/** A curve that only falls has its lowest reading where the readings stop, and that is no trough. */
+const atEdge = (c: Curve, x: number): boolean => { const T = through(c); return x === T[0]!.x || x === T[T.length - 1]!.x; };
+/** Where a running share is cut into classes: "70%, from 12 parts, class A". */
+const cutPins = (r: { cuts: [string, number, number][]; row: string; of: string }): Mark[] => { let n = 0; return r.cuts.map(([name, , count], k) => { n += count; return { kind: "at", at: n, axis: "y", dp: 0, words: `from ${number(n, 0)} ${r.row}s, ${k ? `${r.of ? `${r.of === "category" ? "categorie" : r.of}${r.of === "class" ? "es" : "s"} ` : ""}${r.cuts.slice(0, k + 1).map((c) => c[0]).join(" and ")}` : `${r.of ? `${r.of} ` : ""}${name}`}`, of: 0 } as Mark; }); };
 /** A reading the file gives in three figures or fewer is printed as the file has it: 3.58 and not the 3.6 of a passing remark. */
 const brief = (v: number, dp: number): number => (Math.abs(v - Number(v.toFixed(dp))) < 1e-9 && number(v, dp).replace(/\D/g, "").replace(/^0+/, "").length <= 3 ? dp : 0);
 
@@ -105,7 +111,7 @@ function pinsFor(g: Graph, m: Material, o: { bar: boolean; title: string }): Mar
   // Where several curves are named, a sentence is about the one it names.
   const whose = (s: string): Curve[] => { if (C.length < 2) return C; const named = C.filter((c) => c.name.length > 1 && s.toLowerCase().includes(c.name.toLowerCase())); return named.length ? named : C.length <= 6 ? C : []; };
   for (const cue of CUES) { const have = new Set<number>(); if (cue.only === "bar" && !o.bar) continue;
-    for (const w of says) { if (!cue.re.test(w.s) || !alikeUnits(w.unit, unit(cue.axis)) || !w.unit && unit(cue.axis) && /^[%\u00b0]/.test(unit(cue.axis)!)) continue; let at = cue.at; const c = whose(w.s).find((q) => !have.has(q.k) && (cue.kind === "half" && set(g, "dose", false) ? [1, undefined] : [cue.at]).some((a) => { const p = place(q, cue.kind, a); at = a; return p && fits(cue.axis === "x" ? p.x : p.y, w, { ...cue, at: a }, q); })); if (!c) continue;
+    for (const w of says) { if (!cue.re.test(w.s) || !alikeUnits(w.unit, unit(cue.axis)) || !w.unit && unit(cue.axis) && /^[%\u00b0]/.test(unit(cue.axis)!)) continue; let at = cue.at; const c = whose(w.s).find((q) => !have.has(q.k) && (cue.kind === "half" && set(g, "dose", false) ? [1, undefined] : [cue.at]).some((a) => { const p = place(q, cue.kind, a); at = a; return p && !(cue.axis === "x" && ["max", "min"].includes(cue.kind) && atEdge(q, p.x)) && fits(cue.axis === "x" ? p.x : p.y, w, { ...cue, at: a }, q); })); if (!c) continue;
       // Between two readings the place is worked out finer than they are, so it is given finer where its own rounding would differ from the write-up's.
       const v = place(c, cue.kind, at)!.x, more = ["steep", "half", "zero"].includes(cue.kind) && number(v, w.dp) !== number(w.v, w.dp) ? 1 : 0; have.add(c.k); add({ kind: cue.kind, ...(at !== undefined ? { at } : {}), axis: cue.axis, dp: Math.max(w.dp + more, brief(cue.axis === "x" ? place(c, cue.kind, at)!.x : place(c, cue.kind, at)!.y, g.col(cue.axis)?.dp ?? 0)), words: o.bar && cue.kind === "max" ? "at its strongest" : cue.say(w), of: c.k }, w); if (C.length < 2 || !["steep", "half", "zero"].includes(cue.kind)) break; }
   }
@@ -115,6 +121,13 @@ function pinsFor(g: Graph, m: Material, o: { bar: boolean; title: string }): Mar
   const xs = C.flatMap((c) => c.X), lo = Math.min(...xs), hi = Math.max(...xs);
   for (const w of says) { if (w.v < lo || w.v > hi || !alikeUnits(w.unit, unit("x"))) continue; const words = namedAt(w); for (const c of whose(w.s)) { if (words || /\b(?:peak|band|stretch|dip|signal|absor\w+|spike)/i.test(w.s) && w.unit !== undefined) { const kind = ["top", "dip"].find((k) => { const p = place(c, k, w.v); return p && Math.abs(p.x - w.v) <= Math.max(0.5 * 10 ** -w.dp, (hi - lo) * 0.006); }); if (kind) { add({ kind, at: w.v, axis: "x", dp: w.dp, words: words || (kind === "top" ? "a peak here" : "a dip here"), of: c.k }, w); break; } }
       if (w.unit === undefined || !unit("x") || !sameUnit(w.unit, unit("x"))) continue; const p = place(c, "at", w.v), y = p && Math.abs(p.x - w.v) <= (hi - lo) * 0.01 ? says.find((q) => q.k === w.k && q !== w && alikeUnits(q.unit, unit("y")) && (q.unit !== undefined || !unit("y")) && agrees(p.y, q)) : undefined; if (p && y) { add({ kind: "at", at: w.v, axis: "y", dp: y.dp, words: `at ${say(w.v, w.dp, unit("x"))}`, of: c.k }, y); break; } } }
+  // "At step 4 it is 12.5 while the other still holds 40.1": a place where one sentence gives each curve its own number says more than any curve's alone, whoever "it" is.
+  const both: typeof out = [];
+  if (C.length > 1 && C.length <= 3) for (const w of says) { if (both.length >= 3 || w.v < lo || w.v > hi || both.some((e) => e.at === w.v) || (w.unit === undefined) !== !unit("x") || !alikeUnits(w.unit, unit("x"))) continue;
+    const got = C.map((c) => { const p = place(c, "at", w.v); return p && Math.abs(p.x - w.v) <= (hi - lo) * 0.005 ? says.find((q) => q.k === w.k && q !== w && (q.unit === undefined || !!unit("y") && sameUnit(q.unit, unit("y")!)) && q.text.replace(/\D/g, "").length >= 2 && agrees(p.y, q)) : undefined; }); if (!got.every(Boolean) || new Set(got).size < C.length) continue;
+    // Curves that stand together there have nothing to be told apart by.
+    const ys = got.map((q) => q!.v), top = Math.max(...C.flatMap((c) => c.Y)), low1 = Math.min(...C.flatMap((c) => c.Y)); if (Math.max(...ys) - Math.min(...ys) < (top - low1) * 0.1) continue; C.forEach((c, i) => both.push({ kind: "at", at: w.v, axis: "y", dp: got[i]!.dp, words: `at ${say(w.v, w.dp, unit("x"))}`, of: c.k, w: got[i]!, s: both.length })); }
+  if (both.length) out.splice(0, out.length, ...both);
   return out.sort((a, b) => a.s - b.s).slice(0, 4).map(({ s: _s, w: _w, ...q }) => q);
 }
 const sameUnit = (a: string, b?: string): boolean => !!b && normaliseUnit(a).toLowerCase() === normaliseUnit(b).toLowerCase();
@@ -193,12 +206,14 @@ export const line: Kind = {
       // Once it has broken there is nothing left to pull: a fall to next to nothing that stays there.
       const top = Math.max(...(Y as number[])), at = Y.indexOf(top); let end = Y.length; while (end > at && Y[end - 1]! < top * 0.1) end--; if (end < Y.length) { notes.push(`${Y.length - end === 1 ? "One reading from after it broke isn't" : `${Y.length - end} readings from after it broke aren't`} drawn`); rows = rows.slice(0, end); X = X.slice(0, end); Y = Y.slice(0, end); }
     } else if (wide.length) { const cs = wide.map((k) => colOf(t, o.parts[k])!); rows = cs.flatMap(() => all); X = rows.map((i) => x.num![i]!); Y = cs.flatMap((c) => all.map((i) => (has(c, i) ? c.num![i]! : null))); who = cs.flatMap((c) => all.map(() => cap(wordsFor(c)))); dpy = Math.max(...cs.map((c) => c.dp)); uy = cs[0]!.unit; names.x = cap(wordsFor(x)); names.y = words.measure?.split(",")[0] || "Reading"; const ok = Y.map((v) => v !== null); rows = rows.filter((_, k) => ok[k]); X = X.filter((_, k) => ok[k]); who = who.filter((_, k) => ok[k]); Y = Y.filter((v) => v !== null); }
-    else { const y = colOf(t, o.parts.y)!, by = colOf(t, o.parts.name); rows = all.filter((i) => has(y, i)); X = rows.map((i) => x.num![i]!); Y = rows.map((i) => y.num![i]!); dpy = y.dp; uy = y.unit; names.x = cap(wordsFor(x)); names.y = cap(wordsFor(y)); if (cmInverse(x)) names.x = "Wavenumber", ux = "cm\u207b\u00b9"; else if (!x.unit && ux) names.x = "Time"; if (/^%? ?T(?:ransmittance)?(?:,? ?%)?$/i.test(y.name.trim())) { names.y = "Light let through"; uy = "%"; } if (by) { names.name = cap(wordsFor(by)); who = rows.map((i) => { const r = by.raw[i]!; return /^\d+$/.test(r) ? `${cap(wordsFor(by).replace(/\s*(?:no\.?|number|id)$/i, ""))} ${r}` : r; }); } }
+    else { const y = colOf(t, o.parts.y)!, by = colOf(t, o.parts.name); rows = all.filter((i) => has(y, i)); if (o.set?.runs) rows.sort((p, q) => x.num![p]! - x.num![q]!); X = rows.map((i) => x.num![i]!); Y = rows.map((i) => y.num![i]!); dpy = y.dp; uy = y.unit; names.x = cap(wordsFor(x)); names.y = cap(wordsFor(y)); if (cmInverse(x)) names.x = "Wavenumber", ux = "cm\u207b\u00b9"; else if (!x.unit && ux) names.x = "Time"; if (/^%? ?T(?:ransmittance)?(?:,? ?%)?$/i.test(y.name.trim())) { names.y = "Light let through"; uy = "%"; } if (by) { names.name = cap(wordsFor(by)); who = rows.map((i) => { const r = by.raw[i]!; return /^\d+$/.test(r) ? `${cap(wordsFor(by).replace(/\s*(?:no\.?|number|id)$/i, ""))} ${r}` : r; }); } }
     if (!who || new Set(who).size < 2) who = null; const out = who ? [] : strays(Y, m); if (out.length) notes.push(`${out.length === 1 ? "One false reading is" : `${out.length} false readings are`} left out`);
     const total = rows.length; if (rows.length > MOST_ROWS) { const step = rows.length / MOST_ROWS, ys = Y as number[], stay = new Set<number>([0, rows.length - 1, ys.indexOf(Math.max(...ys)), ys.indexOf(Math.min(...ys)), ...out]); for (let k = 0; k < MOST_ROWS; k++) stay.add(Math.floor(k * step)); notes.push(`${number(stay.size, 0)} of the ${number(rows.length, 0)} readings are drawn, spread evenly along them`); const keep = [...stay].sort((a, b) => a - b); out.splice(0, out.length, ...out.map((i) => keep.indexOf(i))); X = keep.map((i) => X[i]!); Y = keep.map((i) => Y[i]!); if (who) who = keep.map((i) => who![i]!); }
     const data = { rows: X.length, cols: [column("x", X, dpx, ux), column("y", Y, dpy, uy), ...(who ? [groups("name", who)] : [])] }, pos = X.filter((v) => v > 0), dosed = DOSE.test(plainName(x.name)), least = pos.reduce((a, b) => Math.min(a, b), Infinity), logX = X.every((v) => v >= 0) && pos.reduce((a, b) => Math.max(a, b), 0) / least >= 100 && (pos.length === X.length || dosed) && (dosed || /\b(?:freq\w*|hz)\b/i.test(`${plainName(x.name)} ${x.unit ?? ""}`)), back = cmInverse(x);
-    const base = { kind: "line", ...(area ? { bar: true } : {}), ...(logX ? { log: true } : {}), ...(logX && dosed ? { dose: true } : {}), ...(back ? { back: true } : {}), ...(out.length ? { out } : {}), ...(total > X.length ? { total } : {}) } as Record<string, string | number | boolean | string[] | number[]>; const probe = (s: typeof base) => bare(s, data);
-    const g0 = probe(base), pins = pinsFor(g0, m, { bar: !!area, title: words.title }), g1 = probe({ ...base, pins: pins.map(pack) }), lim = limitOf(g1, m, pins), s = { ...base, ...(pins.length ? { pins: pins.map(pack) } : {}), ...(lim ? { limit: lim.v, limitDp: lim.dp, ...(lim.most ? { limitMost: true } : {}) } : {}) }, here = area ? null : spotOf(g1, m, words.title, names.x ?? ""); if (here) Object.assign(s, { spot: here.v, spotDp: here.dp });
+    /* Three readings or more at one place: the line is of their middles, and which middle is the write-up's to say. */ const again = !area && !!colOf(t, o.parts.y) && X.length >= new Set(X.map((v, i) => `${who?.[i] ?? ""}|${v}`)).size * 2.5;
+    const base = { kind: "line", ...(area ? { bar: true } : {}), ...(o.set?.runs ? { runs: true } : {}), ...(logX ? { log: true } : {}), ...(logX && dosed ? { dose: true } : {}), ...(back ? { back: true } : {}), ...(out.length ? { out } : {}), ...(total > X.length ? { total } : {}), ...(again && centreSaid(t, colOf(t, o.parts.y)!, [x, colOf(t, o.parts.name)], m.said, m.sentences) === "median" ? { mid: true } : {}) } as Record<string, string | number | boolean | string[] | number[]>; const probe = (s: typeof base) => bare(s, data);
+    const runs = colOf(t, o.parts.y)?.work?.runs; if (o.set?.runs && runs) { names.row = runs.row; names.rows = `${runs.row}s`; notes.push(`${cap(plainName(colOf(t, o.parts.y)!.name))}: ${colOf(t, o.parts.y)!.made}`); const out1 = t.keep.filter(Boolean).length - rows.length; if (out1) notes.push(`${number(out1, 0)} ${out1 > 1 ? `${runs.row}s have` : `${runs.row} has`} no number and ${out1 > 1 ? "aren't" : "isn't"} counted`); }
+    const g0 = probe(base), pins = o.set?.runs && runs ? cutPins(runs) : pinsFor(g0, m, { bar: !!area, title: words.title }), g1 = probe({ ...base, pins: pins.map(pack) }), lim = limitOf(g1, m, pins), s = { ...base, ...(pins.length ? { pins: pins.map(pack) } : {}), ...(lim ? { limit: lim.v, limitDp: lim.dp, ...(lim.most ? { limitMost: true } : {}) } : {}) }, here = area ? null : spotOf(g1, m, words.title, names.x ?? ""); if (here) Object.assign(s, { spot: here.v, spotDp: here.dp });
     return finish(f, { t, data, names, set: s, notes, y: ["y"] }, words, wordsBy(m));
   },
   facts(g) {
@@ -239,8 +254,8 @@ export const line: Kind = {
     if (spot(g)) s.line("guides", `M${r1(x(spot(g)!.v))} ${pad}V${r1(H - pad)}`, "gx-dots"); if (l) s.line("guides", `M${pad} ${r1(y(l.v))}H${r1(s.w - pad)}`, "gx-dots"); for (const q of F.slice(0, 3)) pin(s, "finding", x(q.x), y(q.y), 5.5); const own = new Set(marks.map((q) => q.k)); answers(s, f, g, marks, F.map((q) => q.i).filter((i) => own.has(i)));
   },
   count(g, brief) {
-    const C = curvesOf(g), n = C.reduce((a, c) => a + c.rows.length, 0), bar = set(g, "bar", false), all = set(g, "total", 0), many = C.length > 6 ? ` ${C.length} curves, the finding's named.` : "", dots = `${number(n, 0)}${all ? ` of ${number(all, 0)}` : ""} readings, one dot each`; if (brief) return `${dots}.${many}`;
-    return C.length > 1 ? `${dots}.${g.r.names.name ? ` Each curve is one ${low(g.name("name"))}.` : ""}${C.length > 6 ? ` ${C.length} in all.` : ""}` : `${dots}${bar ? ", from the first pull to the break" : ""}.`;
+    const C = curvesOf(g), n = C.reduce((a, c) => a + c.rows.length, 0), bar = set(g, "bar", false), all = set(g, "total", 0), many = C.length > 6 ? ` ${C.length} curves, the finding's named.` : "", dots = `${number(n, 0)}${all ? ` of ${number(all, 0)}` : ""} ${set(g, "runs", false) ? g.r.names.rows ?? "readings" : "readings"}, one dot each`; const joins = C.some((c) => through(c).length < c.rows.length * 0.5) ? ` ${C.length > 1 ? "Lines join" : "The line joins"} the ${set(g, "mid", false) ? "medians" : "averages"}.` : ""; if (brief) return `${dots}.${many || joins}`;
+    return C.length > 1 ? `${dots}.${g.r.names.name ? ` Each curve is one ${low(g.name("name"))}.` : ""}${C.length > 6 ? ` ${C.length} in all.` : joins}` : `${dots}${bar ? ", from the first pull to the break" : ""}.${joins}`;
   },
   speak(g) {
     const C = curvesOf(g), F = foundOf(g), z = cramped(g, F), l = limit(g), pins = F.map((q) => `${q.words}, ${say(q.axis === "x" ? q.x : q.y, q.dp, unitOf(g, q.axis))}`), ends = C.slice(0, 6).map((c) => { const a = place(c, "max")!, b = place(c, "end")!; return `${C.length > 1 ? `${c.name}: ` : ""}highest ${say(a.y, tidy(g, "y"), unitOf(g, "y"))} at ${say(a.x, tidyAt(g, a.x), unitOf(g, "x"))}, last ${say(b.y, tidy(g, "y"), unitOf(g, "y"))} at ${say(b.x, tidyAt(g, b.x), unitOf(g, "x"))}`; });

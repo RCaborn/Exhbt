@@ -154,7 +154,9 @@ export const places = (step: number) => Math.max(0, Math.min(6, -Math.floor(Math
 const EACH: Record<string, string> = book({ m: "a metre", cm: "a centimetre", mm: "a millimetre", km: "a kilometre", kg: "a kilo", g: "a gram", s: "a second", h: "an hour", min: "a minute", "°C": "a degree" });
 /** One of what runs across, where its heading is a plain plural with no unit: "Sheets" gives "sheet". */
 export const oneOf = (name = "") => { const n = name.trim().toLowerCase(); return /^(?:number of )?[a-z]{3,}s(?: of [a-z]+)?$/.test(n) && !/(?:ss|us|is)$/.test(n) ? n.replace(/^number of /, "").replace(/ of [a-z]+$/, "").replace(/ies$/, "y").replace(/(ch|sh|x|ss)es$/, "$1").replace(/s$/, "") : ""; };
-export function forEach(step = 1, u?: string, spoken = false, name = ""): string { return step === 1 ? (u ? (spoken && EACH[u]) || `for each ${unit("1", u).replace(/^1\s(?=\D)/, "")}` : oneOf(name) ? `for each ${oneOf(name)}` : "for each 1 more") : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}`; }
+/** A heading that says its unit as a word: "Minutes on hold" goes up by minutes. */
+const TOLD = /\b(minutes|hours|days|weeks|months|years|seconds|miles|metres|pounds|degrees|points)\b/i;
+export function forEach(step = 1, u?: string, spoken = false, name = ""): string { return step === 1 ? (u ? (spoken && EACH[u]) || `for each ${unit("1", u).replace(/^1\s(?=\D)/, "")}` : oneOf(name) ? `for each ${oneOf(name)}` : TOLD.test(name) ? `for each ${TOLD.exec(name)![1]!.toLowerCase().slice(0, -1)}` : "for each 1 more") : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}${!u && TOLD.test(name) ? ` ${TOLD.exec(name)![1]!.toLowerCase()}` : ""}`; }
 
 /** One word or a few for several things: "part of the house" is "parts of the house". */
 export function plural(w: string, n: number): string {
@@ -269,3 +271,5 @@ const ODD: Record<string, string> = book({ leaf: "leaves", loaf: "loaves", shelf
 export const oddPlural = (w: string): string | undefined => { const last = /[a-z]+$/i.exec(w)?.[0] ?? "", o = ODD[last.toLowerCase()]; return o ? w.slice(0, w.length - last.length) + o : undefined; };
 /** The same thing at two times, so an arrow from one to the other means something. */
 export const twoTimes = (a: string, b: string) => { const T = /\b(?:before|after|first|last|start|end|then|now|earlier|later|old|new|pre|post|week|day|month|year|term|(?:19|20)\d\d|jan\w*|feb\w*|march|april|may|june|july|aug\w*|sept?\w*|oct\w*|nov\w*|dec\w*|spring|summer|autumn|winter)\b/i; return T.test(a) && T.test(b); };
+/** What a pressed mark says its number was worked out from. */
+export const howOf = (c: { how?: string[] }, i: number): { text: string }[] => (c.how?.[i] ? [{ text: c.how[i]! }] : []);

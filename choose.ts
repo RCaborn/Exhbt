@@ -1,3 +1,4 @@
+import { stepped } from "./steps";
 import { inWords, many, rowNoun, spell } from "./reader";
 import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, type PlotData, type Recipe } from "./recipe";
 import type { Material } from "./read-all";
@@ -9,6 +10,8 @@ import { farRow, lineWithout } from "./apart";
 import { fuller, withRange } from "./called";
 import { nullWords, saysNothing, type Said } from "./text";
 import { levelOf } from "./lines";
+import { centreSaid } from "./centre";
+import { namesRow, placesRow } from "./serial";
 import { SMALL, isSmall, keySaid, nameCol, runCol, smallView, type Small } from "./small";
 
 /**
@@ -86,6 +89,8 @@ function viewsFor(m: Material, f: F): View[] {
     for (const a of asks) { const q = asSmall(m, t, { ...a, table: t.id, only: [], score: 0 }); if (q.small) out.push(q); }
     if (out.length && !(m.parts.get(t.id) ?? []).length) return out;
   }
+  // Where the table measured anything at all, the week, the site's number or the test's own number isn't it.
+  const own = colOf(t, y)!; if ((namesRow(t, own) || placesRow(t, own)) && t.cols.some((c) => c !== own && !c.made && c.type === "number" && !namesRow(t, c) && !placesRow(t, c))) return out;
   const col = colOf(t, y)!, condCols = [...new Set([...(f.over ? [f.over] : []), ...f.conds.map((c) => c.col)])].map((c) => colOf(t, c)!).filter((c) => c && c.name !== y), only = (...show: (string | undefined)[]) => { const d = new Set(show); for (const c of t.cols) if (c.spans && d.has(c.spans.on)) d.add(c.name); return f.conds.filter((c) => !d.has(c.col)); };
   if (["mean", "median", "diff", "percent", "min", "max", "count", "p95", "ratio", "tail"].includes(f.kind) && col.type === "number" && !(m.parts.get(t.id) ?? []).some((p) => (f.kind === "count" || f.kind === "diff") && f.cols.includes(p.whole) && f.cols.includes(p.part))) {
     const gs = condCols.filter((c) => c.type === "group");
@@ -216,7 +221,13 @@ export function markOf(m: Material, v: View, vis = visible(m, v)): F | undefined
   if (v.form === "time" && top) { const c = top.conds.find((q) => q.value.includes(", without ")); if (c) return vis.find((f) => f.kind === top.kind && f.conds.length === top.conds.length && f.conds.some((q) => q.col === c.col && q.value === c.value.split(", without ")[1])) ?? top; }
   // Counts before and after: the side after is the one a reader is told about.
   if (v.form === "shares" && top?.kind === "count") { const c = top.conds.find((q) => { const g = colOf(t, q.col); return q.col === v.x && g?.ordered && g.levels!.length === 2 && g.levels![0] === q.value; }); if (c) return vis.find((f) => f.kind === "count" && f.conds.length === top.conds.length && f.conds.every((q) => (q.col === c.col ? q.value !== c.value : top.conds.some((z) => z.col === q.col && z.value === q.value)))) ?? top; }
-  return top;
+  return top && sameCentre(m, t, v, top, vis);
+}
+/** A gap between medians that the write-up never gives is its gap between means, where means are what the write-up's numbers are, and the other way about. */
+function sameCentre(m: Material, t: Table, v: View, f: F, vis: F[]): F {
+  const own = f.parts?.[0].kind ?? f.kind, y = colOf(t, f.cols[0]); if (own !== "mean" && own !== "median" || (f.parts ? f.parts.some((p) => p.meets.length) : f.meets.length) || !y?.num) return f;
+  const said = centreSaid(t, y, [colOf(t, v.x), colOf(t, v.by)], m.said, m.sentences); if (!said || said === own) return f;
+  const as = (k: F["conds"]) => key(k); return vis.find((q) => (q.parts?.[0].kind ?? q.kind) === said && !!q.parts === !!f.parts && (f.parts ? q.kind === f.kind : true) && q.cols.join("|") === f.cols.join("|") && as(q.conds) === as(f.conds) && (q.parts ?? []).every((p, i) => as(p.conds) === as(f.parts![i]!.conds))) ?? f;
 }
 
 /** What the write-up's own table calls the same numbers: "Attendance" over 61%, 78% and 70%, where the file says "Att n". */
@@ -337,7 +348,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
     st.sort((a, b) => stage.levels!.indexOf(a.conds.find((c) => c.col === stage.name)!.value) - stage.levels!.indexOf(b.conds.find((c) => c.col === stage.name)!.value));
     if (st.length > 1) steps = st.slice(0, 4).map((f) => take(f)!.id);
   }
-  const strips = ["marks", "nothing", "tail"].includes(v.form) && !v.x && !v.small, centre: "mean" | "median" | undefined = strips || !v.small && (v.form === "cloud" || v.form === "time") ? (saysMean(vis, mark) ? "mean" : "median") : undefined;
+  const strips = ["marks", "nothing", "tail"].includes(v.form) && !v.x && !v.small, centre: "mean" | "median" | undefined = strips || !v.small && (v.form === "cloud" || v.form === "time") ? (ys[0] && !(mark && (["mean", "median", "p95"] as const).some((k) => ofKind(mark, k))) ? centreSaid(t, ys[0], [x, by], m.said, m.sentences) : null) ?? (saysMean(vis, mark) ? "mean" : "median") : undefined;
   // The average row of a table of pairs, and the average line of a wide one, print facts of their own.
   if (v.small === "pair" && mark && (mark.kind === "mean" || mark.parts?.[0].kind === "mean")) for (const n of v.y) take(vis.find((f) => f.kind === "mean" && f.cols[0] === n && !f.conds.length));
   if (strips && by) vis.filter((f) => plain(f, by, centre!)).slice(0, 8).forEach(take);
@@ -412,6 +423,13 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   };
   return { recipe, data };
 }
+/** A person who left before the last two rounds has no row for them, and those readings are as missing as a blank one: how many, where every other person has a row at every step. */
+function unwritten(t: Table, v: View, all: number[]): number {
+  const x = colOf(t, v.x); if (v.form !== "time" || v.small || v.only.length || !x || x.type === "date" || !(x.num || x.ordered && x.lv)) return 0; const at = (i: number) => (x.num ? x.num[i]! : x.lv![i]!), steps = new Set(all.map(at)); if (steps.size < 4 || steps.size > 60) return 0;
+  for (const who of t.cols) { if (who === x || !["label", "group"].includes(who.type) || who.made) continue; const at2 = new Map<string, Set<number>>(); let twice = false; for (const i of all) { const k = who.raw[i]!; if (!k) { twice = true; break; } const q = at2.get(k) ?? at2.set(k, new Set()).get(k)!; if (q.has(at(i))) { twice = true; break; } q.add(at(i)); } if (twice || at2.size < 6) continue;
+    const gone = [...at2.values()].reduce((n, q) => n + steps.size - q.size, 0), short = [...at2.values()].filter((q) => q.size < steps.size).length; return gone && short <= Math.max(1, at2.size * 0.1) && gone <= at2.size * steps.size * 0.05 ? gone : 0; }
+  return 0;
+}
 /** Rows nobody wrote: everybody was measured at every step, and one person's last two steps have no row at all. Nothing where the steps weren't the same for all. */
 function absent(t: Table, x?: Col): number {
   if (!x || !(x.num || x.lv) || t.made || t.n > 20_000) return 0; const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && has(x, i)), key = (i: number) => (x.num ? x.num[i]! : x.lv![i]!), S = new Set(rows.map(key)); if (S.size < 3 || S.size > 60) return 0;
@@ -432,7 +450,8 @@ function missing(t: Table, v: View, told: string[]): string[] {
       out2.push(under.length <= 3 && v.small && by && same2 ? `${cap(under.map((i) => keySaid(t, by, i)).join(", ").replace(/, ([^,]*)$/, " and $1"))} read ${what} and ${under.length > 1 ? "are" : "is"} left out.` : `${cap(under.length < 100 ? inWords(under.length) : plainNumber(under.length, 0))} ${under.length === 1 ? row : many(row)} that read ${what} ${under.length > 1 ? "are" : "is"} left out.`);
     }
     if (told.some((q) => q.includes(`"${n}"`))) continue;
-    const gone = all.filter((i) => !has(c, i) && !under.includes(i)); if (!gone.length || gone.length === all.length) continue;
+    const gone = all.filter((i) => !has(c, i) && !under.includes(i)); if (gone.length === all.length) continue; const never = unwritten(t, v, all); if (!gone.length && !never) continue;
+    if (never) { const k = gone.length + never; out2.push(`${cap(plainName(sayCol(t, n)))} is missing for ${k < 100 ? inWords(k) : plainNumber(k, 0)} ${k === 1 ? "reading" : "readings"}.`); continue; }
     const k = gone.join(), had = lost.get(k), what = plainName(sayCol(t, n)); if (had) had.what.push(what); else lost.set(k, { gone, what: [what] });
   }
   const never = v.only.length || v.small ? 0 : absent(t, colOf(t, v.x));
@@ -444,7 +463,7 @@ export const statedOf = (id: string, s: Said) => ({ id, text: s.text, value: s.v
 export const strength = (s: Said) => (s.where.some((q) => new RegExp(`(design strength|target|limit|threshold|goal|pass mark|guideline|standard)[^.]{0,60}\\b${s.text.replace(/[^\d.]/g, "").replace(".", "\\.")}`, "i").test(q.text)) ? 10 : 0) + s.weight;
 export const saysMean = (vis: F[], mark?: F) => (mark && (ofKind(mark, "median") || ofKind(mark, "p95")) ? false : (mark && ofKind(mark, "mean")) || vis.some((f) => f.kind === "mean" && f.meets.length));
 export const inReach = (rows: number[], c: Col, v: number) => { let lo = Infinity, hi = -Infinity; for (const i of rows) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return v >= lo - (hi - lo) * 0.6 && v <= hi + (hi - lo) * 0.6; };
-const repeats = (t: Table, c: Col) => { const d = distinctOf(c, t); return d <= 24 && t.n >= d * 2.5; };
+const repeats = (t: Table, c: Col) => (c.num ? stepped(Array.from(c.num).filter((v, i) => t.keep[i] && has(c, i))) : distinctOf(c, t) <= 24 && t.n >= distinctOf(c, t) * 2.5);
 const rowSaid = (t: Table, f: F) => { const i = [...Array(t.n).keys()].find((k) => f.conds.every((c) => holds(colOf(t, c.col)!, k, c))), l = t.cols.find((c) => c.type === "label"); return i !== undefined && l ? l.raw[i]! : "one row"; };
 /** Halfway between the last value on one side and the first on the other; for a date, the first day of the new side. */
 export function firstOf(t: Table, c: Col, x: Col): { v: number } | null { let a = -Infinity, b = Infinity; for (let i = 0; i < t.n; i++) if (has(x, i)) { if (c.lv![i] === 0) a = Math.max(a, x.num![i]!); else if (x.num![i]! > a || c.lv![i]! > 0) b = Math.min(b, c.lv![i]! < 0 ? Infinity : x.num![i]!); } if (!Number.isFinite(a) || !Number.isFinite(b)) return null; const said = /(?:before|from) ([\d.]+)/.exec(c.levels![0]!); return { v: x.type === "date" ? b : x.type === "number" && said ? Number(said[1]) : (a + b) / 2 }; }
@@ -468,7 +487,7 @@ function plot(rows: number[], cols: Col[], v: View): PlotData {
     if (c.type === "label") { const levels = [...new Set(rows.map((i) => c.raw[i]!))]; return { name: c.name, type: "group" as const, levels, v: rows.map((i) => levels.indexOf(c.raw[i]!)) }; }
     if (c.type === "date") return { name: c.name, type: "date" as const, v: rows.map((i) => (has(c, i) ? Number(c.num![i]!.toFixed(5)) : null)) };
     const dp = c.dp, k = 10 ** dp;
-    return { name: c.name, type: c.type, ...(c.unit ? { unit: prettyUnit(c.unit) } : {}), dp, v: rows.map((i) => (has(c, i) ? Math.round(c.num![i]! * k) : null)) };
+    return { name: c.name, type: c.type, ...(c.unit ? { unit: prettyUnit(c.unit) } : {}), dp, v: rows.map((i) => (has(c, i) ? Math.round(c.num![i]! * k) : null)), ...(c.work && rows.length <= 400 ? { how: rows.map((i) => c.work!.each[i] ?? "") } : {}) };
   }) };
 }
 const NONE = {} as Table;

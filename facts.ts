@@ -56,7 +56,7 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
 
   if (t.turnedInto) return out;
   if (t.turned) return turnedFacts();
-  const measures = t.cols.filter((c) => c.type === "number" && c.num), groups = t.cols.filter((c) => c.type === "group" && c.levels!.length >= 2);
+  const measures = t.cols.filter((c) => c.type === "number" && c.num && !c.rank && !c.work?.runs), groups = t.cols.filter((c) => c.type === "group" && c.levels!.length >= 2);
   const slices: { conds: Cond[]; idx: number[]; gs: Col[]; ks: number[] }[] = [{ conds: [], idx: all, gs: [], ks: [] }];
   const eq = (g: Col, k: number): Cond => ({ col: g.name, op: "=", value: g.levels![k]! });
   const split = (idx: number[], g: Col) => { const s: number[][] = g.levels!.map(() => []); for (const i of idx) { const k = g.lv![i]!; if (k >= 0) s[k]!.push(i); } return s; };

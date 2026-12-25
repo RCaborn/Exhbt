@@ -4,8 +4,8 @@ import { keyed, noteLine, turned } from "./kit";
 import { levels, mainStep } from "./levels";
 import { moment } from "./parts";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, startsAt } from "./scale";
-import { LEAD, type Graph, type Note, type Scene, type Shade } from "./scene";
-import { cell, date, dateShow, day, month, number, unit, wrap } from "./text";
+import { DOT, LEAD, type Graph, type Note, type Scene, type Shade } from "./scene";
+import { cell, date, dateShow, day, howOf, month, number, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const path = (p: [number, number][]) => (p.length ? `M${p.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}` : "");
@@ -17,12 +17,12 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   for (let i = 0; i < g.n; i++) if (X[i] !== null && Y.every((v) => v[i] !== null)) rows.push(i);
   rows.sort((a, b) => X[a]! - X[b]!);
   const xs = rows.map((i) => X[i]!), show = xc.type === "date" ? dateShow(xc.v!) : null, windowed = !!(open ?? r.window) && rows.length >= 400 && s.words && !(s.tall && s.tall < 340 /* a strip and an open window under it need two heights */);
-  const facts = (r.steps ?? []).map((id) => g.fact(id)).filter((f) => !!f), picked = g.picked(), L = g.leads(), group = by ? (L && L.length < 2 ? L[0] ?? null : L ? by.levels!.length - 1 : g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1) : null;
+  const facts = (r.steps ?? []).map((id) => g.fact(id)).filter((f) => !!f), picked = g.picked(), L = g.leads(), group = by ? (L && L.length < 2 ? L[0] ?? (rows.length > new Set(xs).size * 3 ? by.levels!.length - 1 : null) : L ? by.levels!.length - 1 : g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1) : null;
   const all = rows.flatMap((i) => Y.map((v) => v[i]!));
   let lo = Math.min(...all), hi = Math.max(...all);
   if (!log && r.guide?.axis !== "x") for (const v of g.lines()) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   if (log) { lo *= 0.88; hi *= 1.14; } else [lo, hi] = nice(lo > 0 && lo < hi * 0.35 && !r.flip ? 0 : lo, hi, 5);
-  const yt = log ? logTicks(lo, hi, 5) : ticks(lo, hi, 5), left = leftRoom(s, yt), own = !by && ys.length > 1 && facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])) && s.words, ownW = own ? Math.max(...facts.flatMap((f) => [s.m(f.text, s.phone ? 17 : 22, "f"), ...wrap(short(g.name(f.cols[0])), s.phone ? 74 : 110, s.tag, "b", s.m).map((t) => s.m(t, s.tag, "b"))])) + 12 : 0, tags = by && s.words ? by.levels!.slice(0, 2).map((n) => wrap(g.called(n), s.phone ? 92 : 140, s.tag, "b", s.m)) : [], tagW = own ? ownW : tags.length ? Math.max(...tags.flat().map((n) => s.m(n, s.tag, "b"))) + 12 : 0, margin = tagW > 0 && tagW < (own ? (s.phone ? 84 : 150) : s.phone ? 106 : 154) && tags.every((t) => t.length < 4), right = s.w - 4 - (margin ? tagW : 0);
+  const yt = log ? logTicks(lo, hi, 5) : ticks(lo, hi, 5), left = leftRoom(s, yt), mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean" || f.kind === "diff") ? "mean" : "median")) === "mean" ? mean : median, told = by && s.words ? by.levels!.slice(0, 2).map((_, k) => fromTo(rows, X, Y[0]!, by.v!, k, mid, yc.dp ?? 0, yc.unit)) : [], own = !by && ys.length > 1 && facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])) && s.words, ownW = own ? Math.max(...facts.flatMap((f) => [s.m(f.text, s.phone ? 17 : 22, "f"), ...wrap(short(g.name(f.cols[0])), s.phone ? 74 : 110, s.tag, "b", s.m).map((t) => s.m(t, s.tag, "b"))])) + 12 : 0, tags = by && s.words ? by.levels!.slice(0, 2).map((n) => wrap(g.called(n), s.phone ? 92 : 140, s.tag, "b", s.m)) : [], tagW = own ? ownW : tags.length ? Math.max(...tags.flat().map((n) => s.m(n, s.tag, "b") + DOT), ...told.map((n) => (n ? s.m(n, s.tag, "r") + DOT : 0))) + 12 : 0, margin = tagW > 0 && tagW < (own ? (s.phone ? 84 : 150) : s.phone ? 106 : 154) && tags.every((t) => t.length < 4), right = s.w - 4 - (margin ? tagW : 0);
   // Two lines whose names are too wide for the margin are named over the plot instead, each beside a mark of its own shade.
   const title = turned(g, r.names.measure ?? g.title(ys[0])), over = nameRows(s, title).length * z * LEAD, key = tags.length > 0 && (windowed || !margin) ? keyed(s, by!.levels!.slice(0, 2).map((n, k) => [k === group ? "strong" : "soft", g.called(n)]), undefined, over ? over + 6 : 0, 4.5) : 0, top = (key ? key + 14 : nameRoom(s, title)) + (windowed ? 0 : s.head);
   const high = s.tall ? s.tall - top - (s.words ? 52 : 6) : windowed ? (s.phone ? 120 : 130) : s.phone ? 270 : 340, foot = top + high;
@@ -61,11 +61,12 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
 
   const mids: { name: string; pts: [number, number][]; strong: boolean }[] = [];
   if (by?.levels) {
-    const centre = (r.centre ?? (r.facts.some((f) => f.kind === "mean" || f.kind === "diff") ? "mean" : "median")) === "mean" ? mean : median, vs = [...new Set(xs)];
+    const centre = mid, vs = [...new Set(xs)], few = rows.length <= vs.length * 4;
     by.levels.slice(0, 2).forEach((name, k) => mids.push({ name: g.called(name), strong: k === group, pts: vs.flatMap((v): [number, number][] => { const q = rows.filter((i) => X[i] === v && by.v![i] === k).map((i) => Y[0][i]!); return q.length ? [[x(v), y(centre(q))]] : []; }) }));
-    s.line("groups", mids[0].pts.map(([a, b], j) => (mids[1].pts[j] ? `M${r1(a)} ${r1(b)}V${r1(mids[1].pts[j][1])}` : "")).join(""), "gx-hair gx-s-ink");
+    // The gap is ruled at each step only where few readings stand there: among many, the rules bury both lines.
+    if (few) s.line("groups", mids[0].pts.map(([a, b], j) => (mids[1].pts[j] ? `M${r1(a)} ${r1(b)}V${r1(mids[1].pts[j][1])}` : "")).join(""), "gx-hair gx-s-ink");
     // A word never lies on one of these, and a joining line may cross them.
-    mids[0].pts.forEach((p, j) => { if (mids[1].pts[j]) s.room.line(p, [p[0], mids[1].pts[j]![1]], 1, true); });
+    if (few) mids[0].pts.forEach((p, j) => { if (mids[1].pts[j]) s.room.line(p, [p[0], mids[1].pts[j]![1]], 1, true); });
     for (const m of mids) { s.line("groups", path(m.pts), `gx-run ${m.strong ? "gx-s-strong" : "gx-s-deep"}`); m.pts.forEach((q, j) => { if (j) s.room.line(m.pts[j - 1]!, q, 2); }); }
     s.said.push(`Lines join the ${centre === mean ? "averages" : "medians"}`);
   }
@@ -97,20 +98,26 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   if (s.words && !windowed) {
     if (mids.length && !key) {
       // Each line is named where it ends, in the margin kept for it.
-      const h = s.tag * LEAD, e = mids.map((m, k) => ({ m, l: tags[k]!, y: m.pts[m.pts.length - 1][1] - (tags[k]!.length * h) / 2 })).sort((a, b) => a.y - b.y);
+      const h = s.tag * LEAD, e = mids.map((m, k) => ({ m, l: [...tags[k]!.map((text) => ({ text, weight: "b" as const })), ...(told[k] ? [{ text: told[k]! }] : [])], y: m.pts[m.pts.length - 1][1] - (tags[k]!.length * h) / 2 })).sort((a, b) => a.y - b.y);
       const over = e.length > 1 ? e[0]!.y + e[0]!.l.length * h + 2 - e[1]!.y : 0; if (over > 0) { e[0]!.y -= over / 2; e[1]!.y += over / 2; }
-      for (const q of e) s.write("groups", q.l.map((text) => ({ text, weight: "b" as const })), right + 8, q.y);
+      // A name has a piece of its own line before it. A dot there would be read as one more reading.
+      for (const q of e) { s.write("groups", q.l, right + 8 + DOT, q.y); s.line("groups", `M${r1(right + 8)} ${r1(q.y + s.tag * 0.64)}h9`, `gx-run ${q.m.strong ? "gx-s-strong" : "gx-s-deep"}`); }
     }
     else if (!by && ys.length > 1 && !(facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])))) ys.forEach((n, k) => { const p = pts.filter((q) => q.k === k), best = p.reduce((a, b) => (k ? b.p[1] > a.p[1] : b.p[1] < a.p[1]) ? b : a); s.callout("groups", s.named(short(g.name(n))), { x: best.p[0], y: best.p[1], r: rad }, box, { near: 10, far: 200 }); });
   }
   s.h = Math.max(s.h, end + 2);
   if (!windowed) s.hits = { x: pts.map((q) => q.p[0]), y: pts.map((q) => q.p[1]), shade: pts.map((q) => (strong(q.i, q.k) ? "strong" : "soft")), steps: order(pts.map((_, i) => i), (H.length ? H : hot.length ? hot : pts).map((q) => pts.indexOf(q)), pts.map((q) => q.p[0]), pts.map((q) => -q.p[1])), read: (j) => said(g, pts[j].i, ys, strong) };
 }
+/** "8.4 to 11.2": one line's first average and its last, under its name. Null where fewer than three readings stand at either end. */
+function fromTo(rows: number[], X: (number | null)[], Y: (number | null)[], by: (number | null)[], k: number, mid: (v: number[]) => number, dp: number, u?: string): string | null {
+  const mine = rows.filter((i) => by[i] === k), at = (x: number | null) => mine.filter((i) => X[i] === x).map((i) => Y[i]!), a = at(X[mine[0]!] ?? null), b = at(X[mine[mine.length - 1]!] ?? null); if (!mine.length || a.length < 3 || b.length < 3 || X[mine[0]!] === X[mine[mine.length - 1]!]) return null;
+  const p = mid(a), q = mid(b), big = Math.max(Math.abs(p), Math.abs(q)), d = big >= 100 ? 0 : Math.min(dp + 1, big >= 10 ? 1 : 2); return `${number(p, d)} to ${unit(number(q, d), u)}`;
+}
 const middle = (a: [number, number][], b: [number, number][], at: number): [number, number] => { const j = Math.max(0, Math.min(a.length - 1, b.length - 1, at)); return [(a[j][0] + b[j][0]) / 2, (a[j][1] + b[j][1]) / 2]; };
 function said(g: Graph, i: number, ys: string[], strong: (i: number, k: number) => boolean) {
   const r = g.r, xc = g.col(r.x)!, by = g.col(r.by), when = xc.type === "date" ? cell(xc, i) : `${short(g.name(r.x))} ${cell(xc, i)}`, lab = g.label(i);
   if (ys.length > 1) return { title: when, rows: ys.map((n, k) => ({ shade: (k ? "strong" : "soft") as Shade, text: `${short(g.name(n))} ${cell(g.col(n)!, i)}` })) };
-  return { title: cell(g.col(ys[0])!, i), rows: [{ text: lab ? `${lab}, ${when}` : when }, ...(by ? [{ shade: (strong(i, 0) ? "strong" : "soft") as Shade, text: cell(by, i) }] : [])] };
+  return { title: cell(g.col(ys[0])!, i), rows: [{ text: lab ? `${lab}, ${when}` : when }, ...(by ? [{ shade: (strong(i, 0) ? "strong" : "soft") as Shade, text: cell(by, i) }] : []), ...howOf(g.col(ys[0])!, i)] };
 }
 
 /** The one mark that is the smallest or the largest the words give: a number points at the reading it is. */

@@ -6,7 +6,7 @@ import { footAxis, heart, order, tickSize } from "./plane";
 import { dateTicks, endTicks, logTicks, mean, median, nice, ownEnds, scale, ticks, undated, startsAt } from "./scale";
 import { LEAD, type Graph, type Line, type Note, type Scene, type Shade } from "./scene";
 import type { Both } from "./tells";
-import { cell, dateShow, lettered, lineIs, number, own as ownName, reads, twoTimes, unit, wrap } from "./text";
+import { cell, dateShow, howOf, lettered, lineIs, number, own as ownName, reads, twoTimes, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const places2 = (t: string) => /\.(\d+)/.exec(t)?.[1].length ?? 0;
@@ -267,7 +267,7 @@ export function strips(s: Scene, g: Graph) {
   s.h = Math.max(s.h, end + 2); under(s, after);
   const nm = short(g.name(vn)), extra = g.data.cols.filter((c) => c !== vc && c !== by && c.type !== "label" && c.v);
   s.hits = { x: rows.map((i) => at(i)[0]), y: rows.map((i) => at(i)[1]), shade: rows.map((i) => (hot(i) ? "strong" : "soft")), steps: order(rows, H.length && H.length < rows.length ? H : rows, vs, vs),
-    read: (k) => { const i = rows[k], t = g.label(i); return { title: t || cell(vc, i, nm), rows: [...(t ? [{ text: vc.type === "date" ? cell(vc, i) : `${nm} ${cell(vc, i)}` }] : vc.type === "date" ? [] : nm ? [{ text: nm }] : []), ...(dated && g.did(i) ? [{ text: g.did(i) }] : []), ...(by ? [{ shade: (hot(i) ? "strong" : "soft") as Shade, text: cell(by, i) }] : []), ...extra.slice(0, 2).map((c) => ({ text: `${short(g.name(c.name))} ${cell(c, i)}` }))] }; } };
+    read: (k) => { const i = rows[k], t = g.label(i); return { title: t || cell(vc, i, nm), rows: [...(t ? [{ text: vc.type === "date" ? cell(vc, i) : `${nm} ${cell(vc, i)}` }] : vc.type === "date" ? [] : nm ? [{ text: nm }] : []), ...(dated && g.did(i) ? [{ text: g.did(i) }] : []), ...(by ? [{ shade: (hot(i) ? "strong" : "soft") as Shade, text: cell(by, i) }] : []), ...extra.slice(0, 2).map((c) => ({ text: `${short(g.name(c.name))} ${cell(c, i)}` })), ...howOf(vc, i)] }; } };
 }
 
 /** A short list of named moments on a phone: time runs down the page, so every name has a line to itself. */

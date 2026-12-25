@@ -1,9 +1,10 @@
+import { stepped } from "../steps";
 import { apart, clump, pile, r1, radius } from "./marks";
 import { datesOf, dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, type Tick, startsAt } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
 import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./kit";
 import { match } from "./slice";
-import { fill, cell, dateShow, forEach, lineIs, number, unit, wrap } from "./text";
+import { fill, cell, dateShow, forEach, howOf, lineIs, number, unit, wrap } from "./text";
 import { levels as flat, mainStep } from "./levels";
 import { inTitle } from "./order";
 import { EACH, type Box } from "./place";
@@ -57,6 +58,8 @@ function fitted(xs: number[], ys: number[]) {
   return { k: p / q, c: b - (p / q) * a };
 }
 
+/** Not a thing there can be more of: a score or a rate is higher. */
+const SCORED = /\b(?:scores?|ratio|index|rate|rating|grade|mark|level|density|average)$/i;
 export function plane(s: Scene, g: Graph) {
   const r = g.r, xn = r.x!, yn = r.y[0], X = g.val(xn), Y = g.val(yn), xc = g.col(xn)!, yc = g.col(yn)!;
   const rows: number[] = [];
@@ -64,7 +67,7 @@ export function plane(s: Scene, g: Graph) {
   const by = g.col(r.by), same = r.guide?.kind === "same", none = r.form === "nothing", flip = !!r.flip && !same, title = flip ? turned(g, g.title(yn)) : g.title(yn);
   const lx = !!r.log?.includes("x"), ly = !!r.log?.includes("y");
   const xs = rows.map((i) => X[i]!), ys = rows.map((i) => Y[i]!);
-  const kinds = new Set(xs).size, columns = kinds <= 24 && rows.length >= kinds * 2.5;
+  const kinds = new Set(xs).size, columns = stepped(xs);
 
   // Which rows are picked out. A slice that names a group and something more rings the rows and keeps the whole group strong.
   const mark = g.fact(r.mark), picked = g.picked(), group = by ? g.group(mark?.where) : null;
@@ -230,8 +233,8 @@ export function plane(s: Scene, g: Graph) {
       if (put === null && !ask) s.wantKey = true;
     });
     if (r.guide && guideLine.length) {
-      const f = g.value(r.guide.at), step = (f as { step?: number } | undefined)?.step ?? 1, num = f && note?.big?.startsWith(f.text) ? "" : f ? f.text : "", rising = !!f && f.value > 0 && !yc.unit && g.name(yn).split(" ").length < 4;
-      const text = r.guide.name ? (r.guide.name.includes(num) && num ? r.guide.name : `${r.guide.name}${num && r.guide.axis !== "x" ? ` ${num}` : ""}`) : same ? "No difference" : r.guide.kind === "fit" ? (num && f && "kind" in f && f.kind === "slope" && (xc.unit || step !== 1) && !lx && !ly ? (rising ? `${num} more ${low(g.name(yn).replace(/,(?!\d).*$/, ""))} ${forEach(step, xc.unit, true, xc.name)}` : `${num} ${forEach(step, xc.unit, false, xc.name)}`) : "") : num;
+      const f = g.value(r.guide.at), step = (f as { step?: number } | undefined)?.step ?? 1, num = f && note?.big?.startsWith(f.text) ? "" : f ? f.text : "", plainY = g.name(yn).replace(/,(?!\d).*$/, ""), rising = !!f && f.value > 0 && !yc.unit && plainY.split(" ").length < 4;
+      const text = r.guide.name ? (r.guide.name.includes(num) && num ? r.guide.name : `${r.guide.name}${num && r.guide.axis !== "x" ? ` ${num}` : ""}`) : same ? "No difference" : r.guide.kind === "fit" ? (num && f && "kind" in f && f.kind === "slope" && (xc.unit || step !== 1) && !lx && !ly ? (rising ? `${num} ${SCORED.test(plainY) ? "higher" : `more ${low(plainY)}`} ${forEach(step, xc.unit, true, g.name(xn))}` : `${num} ${forEach(step, xc.unit, false, g.name(xn))}`) : "") : num;
       // A number the write-up works out from the slope in the same breath ("a gradient of 4.0, which gives k = 9.8") stands under it, or a title that gives it has nothing in the picture.
       const from = f && "agrees" in f && f.agrees ? g.stated(f.agrees) : undefined, made = r.guide.kind === "fit" && from ? r.stated.find((q) => r.title.includes(`{${q.id}}`) && q.id !== from.id && !r.facts.some((k) => k.agrees === q.id) && from.quote.includes(q.text.replace(/[^\d.,].*$/, ""))) : undefined, gives = made ? `gives ${fill(`{${made.id}}`, r)}` : "";
       if (text) {
@@ -253,7 +256,7 @@ export function plane(s: Scene, g: Graph) {
   s.h = Math.max(s.h, end + 2);
   const lab = (i: number) => g.label(i);
   s.hits = { x: rows.map((i) => at(i)[0]), y: rows.map((i) => at(i)[1]), shade: rows.map(shade),
-    read: (k) => { const i = rows[k]; return { title: lab(i) || cell(yc, i), rows: [...(lab(i) ? [{ text: `${g.name(yn).replace(/,(?!\d).*$/, "")} ${cell(yc, i)}` }] : [{ text: g.name(yn).replace(/,(?!\d).*$/, "") }]), { text: xc.type === "date" ? cell(xc, i) : `${g.name(xn).replace(/,(?!\d).*$/, "")} ${cell(xc, i)}` }, ...(by ? [{ shade: shade(i), text: cell(by, i) }] : [])] }; },
+    read: (k) => { const i = rows[k]; return { title: lab(i) || cell(yc, i), rows: [...(lab(i) ? [{ text: `${g.name(yn).replace(/,(?!\d).*$/, "")} ${cell(yc, i)}` }] : [{ text: g.name(yn).replace(/,(?!\d).*$/, "") }]), { text: xc.type === "date" ? cell(xc, i) : `${g.name(xn).replace(/,(?!\d).*$/, "")} ${cell(xc, i)}` }, ...(by ? [{ shade: shade(i), text: cell(by, i) }] : []), ...howOf(yc, i)] }; },
     steps: order(rows, target.length ? target : rows, xs, ys) };
 }
 

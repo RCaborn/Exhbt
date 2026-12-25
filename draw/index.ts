@@ -256,7 +256,8 @@ export function table(g: Checked): string {
   const vn = r.y, by = data.cols.find((c) => c.name === r.by), groups = by?.levels ?? ["All"], rows: string[] = [];
   for (const n of vn) { const c = G.col(n); if (!c?.v || c.levels) continue; const v = G.val(n), show = c.type === "date" ? dateShow(c.v) : null, f = (x: number, d = 0) => (show ? date(x, show) : unit(number(x, (c.dp ?? 0) + d), c.unit)); groups.forEach((name, k) => { const q = v.filter((x, i): x is number => x !== null && (!by || by.v![i] === k)); if (q.length) rows.push(`<tr><th scope="row">${esc(vn.length > 1 ? `${G.name(n)}, ${by ? G.called(name, r.by) : name}` : by ? G.called(name, r.by) : name)}</th><td>${number(q.length)}</td><td>${esc(f(median(q)))}</td><td>${esc(f(mean(q), 1))}</td><td>${esc(f(Math.min(...q)))}</td><td>${esc(f(Math.max(...q)))}</td></tr>`); }); }
   const facts = r.facts.map((f) => `<tr><th scope="row">${esc(factSaid(G, f, data))}</th><td colspan="5">${esc(f.text)}${f.of ? ` of ${number(f.of)}` : ""}</td></tr>`);
-  return `<table>${cap}<thead><tr><th scope="col">Group</th><th scope="col">Rows</th><th scope="col">Median</th><th scope="col">Average</th><th scope="col">Smallest</th><th scope="col">Largest</th></tr></thead><tbody>${rows.join("")}${facts.join("")}</tbody></table>`;
+  const sums = data.cols.find((c) => c.how && vn.includes(c.name)), each = sums && sums.v!.length <= 120 ? sums.how!.map((t, i) => (t && sums.v![i] !== null ? `<tr><th scope="row">${esc(cell(sums, i))}</th><td colspan="5">${esc(t)}</td></tr>` : "")).join("") : "";
+  return `<table>${cap}<thead><tr><th scope="col">Group</th><th scope="col">Rows</th><th scope="col">Median</th><th scope="col">Average</th><th scope="col">Smallest</th><th scope="col">Largest</th></tr></thead><tbody>${rows.join("")}${facts.join("")}${each}</tbody></table>`;
 }
 
 /** A timeline is its dates: each event with its own, first to last. A long one says how many there are, and its ends. */

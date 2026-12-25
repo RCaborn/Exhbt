@@ -8,6 +8,7 @@ import { isNumberish } from "./text-tables";
 import { isGap } from "./num";
 import { losses, toTable, type Table } from "./table";
 import { derive, type Work } from "./derive";
+import { worked } from "./worked";
 import { factsOf, type F } from "./facts";
 import { events, references, sentences, statedNumbers, withoutSources, type Said, type Sentence } from "./text";
 import { holdsTimes } from "./times";
@@ -26,6 +27,7 @@ export async function readAll(files: InFile[]): Promise<Material> {
   // What a code stands for is settled before a single fact is worked out, so that it is said in words wherever the graph speaks.
   nameCodes(tables, all, meanings(read.flatMap((r) => r.grids ?? []), text)); nameHeadings(tables, all);
   for (const t of tables) { giveUnits(t, from.get(t)!, said, all, (c, i) => keySaid(t, c, i)); finished(t, all); }
+  for (const t of tables) worked(t, all, said);
   const kept = new Set([...from].flatMap(([t, r]) => (t.cols.some((c) => c.num || c.lv) ? [r] : []))), unread = raw.filter((r) => !kept.has(r) && holdsTimes(r)).slice(0, 6);
   const refs = read.flatMap((r) => references(r.text)), data = tables.some((t) => t.from.kind !== "doc-table" || t.n >= 10);
   // Dates in the prose make a graph when there is nothing measured to draw.

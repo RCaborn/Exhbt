@@ -11,6 +11,7 @@ import { OVER, UNDER, across, along, among, aside, oneLine, counted, farEnds, ot
 import { kindOf, waysOf, type Kind } from "./ways";
 import { ended, moreOf, oftenest, pairSays } from "./ends";
 import { levelOf as levelLine } from "./lines";
+import { parted } from "./parted";
 
 /**
  * What a sentence claims, held against the student's own rows and, where the rows can't say, against
@@ -235,6 +236,7 @@ function direction(q: Said2, vals: Map<string, F | Said>): Verdict {
     if (parts.length) { const l = new Set(parts.map((x) => Math.sign(x.value))); return l.size === 1 ? wrong(ms[0]!, [...l][0]!) : null; }
     return ways.size > 1 ? null : wrong(ms[0]!, /\bjust (?:before|short of)\b/i.test(s) && !/\b(?:past|after|beyond)\b/i.test(s) ? -f.value : f.value);
   }
+  const lines = parted(t, at.v, s, ms, (p) => about(t, at.v.by!, p), m.said, m.sentences); if (lines !== undefined) return lines;
   const order = (steps: number[]): Verdict => ms.slice(0, 2).some((x, i) => x.way !== steps[i]) && !(ms.length > 2) ? `"${ms[0]!.word}" then "${ms[1]!.word}", and the numbers go the other way` : true;
   const turns = ways.size > 1 && /\b(then|but|before|and|later|until)\b/i.test(s);
   // "Rose after the notice, then slipped": the order of the words is the order of the steps.

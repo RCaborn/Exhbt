@@ -34,14 +34,20 @@ export function derive(tables: Table[], all: Sentence[], said: Said[], refs: Ref
 const WORDS: Record<string, RegExp> = { week: /\b(week|wk)\b/i, day: /\bday\b/i, run: /\brun\b/i, trial: /\btrial\b/i, session: /\bsession\b/i, visit: /\bvisit\b/i, month: /\bmonth\b/i, round: /\bround\b/i, no: /^(no\.?|number|#)$|\bnumber\b/i, epoch: /\bepoch\b/i, step: /\bstep\b/i, generation: /\bgen/i };
 type Stage = { levels: string[]; test: (v: number) => number; where: string[]; said: number; made: string };
 
+/** "Week", "round" or "session", and never "weeks", which counts them: over whole numbers that come round for every place or person: 1 to 10, ten times or more over. */
+export function stepNo(c: Col, n: number): boolean {
+  if (!c.num || c.dp > 0 || !Object.keys(WORDS).some((k) => k !== "no" && new RegExp(`^${k}$`, "i").test(plainName(c.name).trim()) || k === "week" && /^wk$/i.test(plainName(c.name).trim()))) return false;
+  const v = distinct(c), lo = Math.min(...sample(v)), hi = Math.max(...sample(v)); return v.size >= 4 && v.size <= n / 2 && (lo === 0 || lo === 1) && hi - lo + 1 <= v.size * 1.5;
+}
 function stages(t: Table, all: Sentence[]) {
   const label = t.cols.find((c) => c.type === "label");
   for (const x of [...t.cols]) {
     if (!x.num || !(x.type === "order" || x.type === "date" || x.type === "number")) continue;
-    if (x.type === "number" && (t.n > 20_000 || !x.unit)) continue;
+    // A week number beside thirty rows a week is no less a step for coming round again.
+    const step = x.type === "number" && !x.unit && stepNo(x, t.n), order = x.type === "order" || step; if (x.type === "number" && (t.n > 20_000 || !x.unit && !step)) continue;
     const vals = distinct(x);
     // A measured column is an axis to cut only when readings were taken several at a time along it.
-    if (vals.size < 6 || (x.type === "number" && (vals.size > 40 || t.n < vals.size * 2.5))) continue;
+    if (vals.size < 6 || (x.type === "number" && !step && (vals.size > 40 || t.n < vals.size * 2.5))) continue;
     const lo = Math.min(...sample(vals)), hi = Math.max(...sample(vals)), sorted = vals.size < 5000 ? [...vals].sort((a, b) => a - b) : null;
     const short = x.say ?? plainName(x.name), date = x.type === "date", grain: Grain = x.grain === "time" ? "day" : x.grain ?? "day";
     const key = date ? "" : (Object.keys(WORDS).find((k) => WORDS[k]!.test(short.replace(/[_.]/g, " ").trim()) || WORDS[k]!.test(x.name)) ?? "");
@@ -53,7 +59,7 @@ function stages(t: Table, all: Sentence[]) {
     const ranges = cuts.filter((c) => c.to !== undefined), chain = sorted ? cover(ranges, sorted) : null;
     if (chain) found.push({ levels: chain.map((c) => span(c.from, c.to!)), where: chain.map((c) => cond(c.from, c.to!)), test: (v) => chain.findIndex((c) => v >= c.from && v <= c.to!), said: 99, made: `cut from "${x.name}" where the write-up cuts it` });
     // One line in time or space: before 3 July, from 3 July.
-    const points = cuts.filter((c) => c.to === undefined && c.from > lo && (c.began || x.type === "number") && !(x.type === "number" && vals.has(c.from)) && !t.left.some((l) => x.num![l.row] === c.from)).sort((a, b) => b.said - a.said);
+    const points = cuts.filter((c) => c.to === undefined && c.from > lo && (c.began || x.type === "number" && !step) && !(x.type === "number" && !step && vals.has(c.from)) && !t.left.some((l) => x.num![l.row] === c.from)).sort((a, b) => b.said - a.said);
     if (!chain) for (const c of points.slice(0, 2)) {
       const b = `before ${say(c.from)}${unit}`, a = `from ${say(c.from)}${unit}`;
       const before = [...Array(t.n).keys()].filter((i) => has(x, i) && x.num![i]! < c.from).length;
@@ -67,7 +73,7 @@ function stages(t: Table, all: Sentence[]) {
       }
     }
     // Only a stretch: "from 12 to 25 May, the two exam weeks, the library had 605 visits a day".
-    if (!chain && !found.length && (date || x.type === "order")) for (const r of ranges.filter((r) => r.to! - r.from < (hi - lo) * 0.5).sort((a, b) => b.said - a.said).slice(0, 1)) {
+    if (!chain && !found.length && (date || order)) for (const r of ranges.filter((r) => r.to! - r.from < (hi - lo) * 0.5).sort((a, b) => b.said - a.said).slice(0, 1)) {
       const inside = [...Array(t.n).keys()].filter((i) => has(x, i) && x.num![i]! >= r.from && x.num![i]! <= r.to!).length;
       if (inside < 3 || t.n - inside < 3) continue;
       const mid = span(r.from, r.to!), rest = `other ${key && key !== "no" ? `${key}s` : date ? (grain === "day" ? "days" : `${grain}s`) : "rows"}`;
