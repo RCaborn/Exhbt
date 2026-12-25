@@ -6,6 +6,7 @@ import { type Drawn } from "../lib/graphs/plan";
 import { dealt, type Hand } from "../lib/graphs/luck";
 import { saysOf } from "../lib/graphs/luck-says";
 import { is } from "./graphs";
+import "../lib/graphs/forms/all";
 
 /**
  * "Could it be luck?", tried by a second pair of eyes: small projects as students write them. The first ten each hide one reason why the rows can't be dealt out

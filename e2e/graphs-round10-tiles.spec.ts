@@ -3,6 +3,7 @@ import { layout, type Checked } from "../components/graphs/draw";
 import { guess } from "../components/graphs/draw/text";
 import { around } from "../lib/graphs/forms/kit";
 import { is } from "./graphs";
+import "../lib/graphs/forms/all";
 
 test("round10-tiles", async () => {
   const m = guess(1);

@@ -4,6 +4,7 @@ import { figure } from "../components/graphs/draw/figure";
 import { layout } from "../components/graphs/draw";
 import { commas, fill } from "../components/graphs/draw/text";
 import { is } from "./graphs";
+import "../lib/graphs/forms/all";
 
 /** Large amounts have their comma wherever they are said, and the numbers things go by don't. */
 test("large amounts have their comma wherever they are said, and the numbers things go by don't", async () => {

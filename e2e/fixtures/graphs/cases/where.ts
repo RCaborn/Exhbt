@@ -8,6 +8,7 @@ export const KEPT = FIXTURES;
 export const TEN = join(FIXTURES, "ten");
 export const ANSWERS = [join(FIXTURES, "haiku-answers.json"), join(FIXTURES, "haiku-answers-2.json")] as const;
 export const DRAW = join(process.cwd(), "components/graphs/draw");
+export const FORMS = join(process.cwd(), "lib/graphs/forms");
 export const PDFS = join(FIXTURES, "pdf");
 export const OWN = join(FIXTURES, "own.json");
 /** Small PDFs with a graph or two each, and the numbers they were drawn from. */
