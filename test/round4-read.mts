@@ -82,7 +82,7 @@ is("ordinary words aren't", !timesIn(["Oak", "Ash", "Elm"], (c) => !c) && !times
 {
   const rows = [5, 10, 20].flatMap((d, k) => [1, 2, 3, 4, 5, 6].map((i) => `${d},${i},${(12 + k * 7 + ((i * 5) % 4) / 2).toFixed(1)}`));
   const m = await load({ "seeds.csv": `Depth (mm),Tray,Height (cm)\n${rows.join("\n")}\n`, "r.md": "# How deep to sow\n\nI sowed beans at three depths, six trays at each depth, and measured them after three weeks.\n\nBeans sown 20 mm deep grew tallest.\n" }), q = draw(m, { form: "cloud", x: "Depth (mm)", y: ["Height (cm)"], title: "Deeper beans grew taller", names: ["Depth, mm", "Height, cm", "depth"] });
-  is("a column whose values repeat isn't what a row is", /^18 trays/.test(each(q.page)), each(q.page));
+  is("a column whose values repeat isn't what a row is", /(?:^| )18 trays, one dot each\.$/.test(each(q.page)), each(q.page));
 }
 {
   const rows = Array.from({ length: 16 }, (_, i) => `${["Glue", "Tape"][i % 2]},${(3 + (i % 5) * 0.4 + (i % 2)).toFixed(1)}`);
