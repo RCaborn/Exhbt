@@ -50,12 +50,14 @@ export function onlySaid(b: Behind, t: Table, unit?: string): string | undefined
     // A column of noughts and ones is a mark somebody made against a row, so its heading is quoted: 282 clips marked "New".
     if (c.op === "=" && /^[01]$/.test(c.value) && g.levels?.length === 2 && g.levels.every((l) => /^[01]$/.test(l))) return `${c.value === "1" ? "" : "not "}marked "${spaced(g.name)}"`;
     // One reading by its size: "without the £980 basket", or "without the height of 97 cm". A run or a week is called by its number: "without run 3".
-    if (c.op === "!=") { const u = g.unit ?? unit ?? l?.sign; return !b.y.includes(g.name) || !bare(c.value) ? `without ${named}` : /^[£$€]$/.test(u ?? "") ? `without the ${write(u)} ${n}` : `without the ${n} of ${write(u)}`; }
+    if (c.op === "!=") { const u = g.unit ?? unit ?? l?.sign; return !b.y.includes(g.name) || !bare(c.value) ? `without ${named}` : /^[£$€]$/.test(u ?? "") ? `without the ${write(u)} ${n}` : !u && COUNTED_IN.test(n) ? `without the one of ${num0(c.value)} ${COUNTED_IN.exec(n)![0]}` : `without the ${n} of ${write(u)}`; }
     if (c.op === "=") return bare(c.value) || g.type === "date" ? `at ${named}` : `for ${num}`;
     return timed && c.op === ">=" ? `from ${num} on` : timed && c.op === "<=" ? `up to ${num}` : `with ${n} ${({ "<": "under", "<=": "up to", ">": "over", ">=": "from" } as const)[c.op]} ${num}`;
   }).filter(Boolean);
   return out.length ? out.join(", ") : undefined;
 }
+/** The heading ends in what its numbers count: "waiting days". One of them is so many days. */
+const COUNTED_IN = /(?:seconds|minutes|hours|days|weeks|months|years|pounds|miles|metres|points|marks|steps|pages|words)$/, num0 = (s: string): string => plainNumber(Number(s), (s.split(".")[1] ?? "").length);
 /** Whether a row is in a slice. A row with nothing in the column might have been, so it counts as in. */
 function within(t: Table, c: Condition, i: number): boolean {
   const g = t.cols.find((q) => q.name === c.col); if (!g || !has(g, i)) return true; const n = g.type === "date" ? Date.parse(c.value) / 864e5 : Number(c.value);
