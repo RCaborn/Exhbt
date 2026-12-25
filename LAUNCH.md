@@ -100,7 +100,7 @@ You'll come back to Supabase in step 5 once you know the site's address.
 
 Then tell Claude the address. It can run a fuller automated check against the live site.
 
-**If something's wrong:** in Cloudflare open the Worker's **Logs**. A missing key shows a clear message such as `ANTHROPIC_API_KEYS is not set.`
+**If something's wrong:** in Cloudflare open the Worker's **Logs**. A missing key shows a clear message such as `ANTHROPIC_API_KEYS is not set.` The log holds errors and the lines our own code writes, for seven days. It has no line for each visit, because the privacy page says a page view is kept without an IP address (decision 0021).
 
 ---
 
