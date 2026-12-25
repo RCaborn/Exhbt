@@ -164,7 +164,7 @@ function draw(s: Scene, g: Graph): void {
       s.phone || N.length * wide > s.w * 0.46,
     all = combosOf(g),
     D = darkOf(g, all),
-    [C, rest] = shownOf(all, D, small ? NAMED : MOST),
+    [C, rest] = shownOf(all, D, small ? (names(g).length > 3 ? NAMED - 1 : NAMED) : MOST),
     T = total(all);
   if (!C.length) {
     s.h = 60;
