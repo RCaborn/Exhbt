@@ -73,7 +73,8 @@ a.hg-go::after{content:"";position:absolute;inset:0;z-index:1}a.hg-go:focus-visi
 .hg-view{display:none;position:relative;isolation:isolate}.hg-view svg{display:block;width:100%;height:100%;max-width:none}
 [data-at~=s]{display:block}
 @container wall (min-width:520px){.hg-view[data-at~=s]:not([data-at~=m]){display:none}.hg-view[data-at~=m]{display:block}}
-.hg-fig[data-bare]{overflow:hidden;aspect-ratio:350/162;margin:${u(16)} calc(var(--pad)*-1) calc(var(--pad)*-1);border-radius:0 0 var(--pf-radius) var(--pf-radius)}.hg-fig[data-bare] .hg-view{position:absolute;inset:0}
+/* A height and no aspect-ratio: Safari works the ratio out from the width before the margins let the drawing out to the edges, a tenth too short. */
+.hg-fig[data-bare]{overflow:hidden;height:calc(100cqi*162/${SLIM});margin:${u(16)} calc(var(--pad)*-1) calc(var(--pad)*-1);border-radius:0 0 var(--pf-radius) var(--pf-radius)}.hg-fig[data-bare] .hg-view{position:absolute;inset:0}
 /* With its scales, a drawing's box is the drawing's own shape, because the line of the steps is placed on it. */
 .hg-fig[data-scales]{margin-top:${u(18)}}.hg-fig[data-scales] .hg-view{aspect-ratio:var(--ar)}.hg-fig[data-waits]{aspect-ratio:1.1}
 
