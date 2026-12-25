@@ -177,7 +177,9 @@ export function headed(grid: string[][], from: Source, o: { comma?: boolean; mor
   // A file with no headings at all: the first row is already numbers like the rest.
   const first = grid[h]!, second = grid[h + 1];
   const yearsAcross = first.slice(1).every((c) => !c.trim() || /^(19|20)\d{2}$/.test(c.trim()));
-  const bare = second && numeric(first) >= Math.max(1, filled(first) * 0.5) && !yearsAcross && numeric(second) >= numeric(first) * 0.8;
+  /** "25%", "50%" and "75%" over a table are the quarters of what stands under them, and no readings. */
+  const quarters = ["25%", "50%", "75%"].every((q) => first.some((c) => c.replace(/\s/g, "") === q)) && !numeric(first.slice(0, 1));
+  const bare = second && !quarters && numeric(first) >= Math.max(1, filled(first) * 0.5) && !yearsAcross && numeric(second) >= numeric(first) * 0.8;
   if (bare) return [{ from, head: first.map((_, i) => `Column ${i + 1}`), rows: grid.slice(h), comma: o.comma, ...over, ...(o.more ? { more: grid.length - h + o.more } : {}) }];
   const cells: string[][] = [spread(first, h)];
   let body = h + 1;

@@ -4,6 +4,7 @@ import { nameRoom, leftRoom } from "../../draw/plane";
 import { normaliseUnit, plainName } from "../../num";
 import { answers, against, binned, agrees, alikeUnits, bare, clearing, clockOf, clockTicks, clockUnit, inWords, joined, mean, measures, NOT_X, outOf, pin, runs, saysOf, specks, splitBy, spoken, spread, strays, thinned, told, windowed, wordsBy, type Kind, type P, type Say } from "./shared";
 import type { Box } from "../../draw/place";
+import { written } from "../../written";
 import type { Col } from "../../table";
 import type { Graph, Material, Offer, Scene, Table, Vouched } from "../types";
 
@@ -11,7 +12,7 @@ import type { Graph, Material, Offer, Scene, Table, Vouched } from "../types";
  * One reading along another that runs on: stress against stretch, a spectrum, a titration, voltage and current, a dose and its response. Every reading is a dot. The
  * points the write-up names are found in the readings and marked, each only where the write-up's number and the reading's agree.
  */
-const ALONG = /\b(?:wave ?lengths?|wave ?numbers?|frequency|freq|strain|stretch|extension|elongation|displacement|deflection|volume|titrant|titre|added|voltage|potential|bias|current|dose|conc|concentration|log ?conc|dilution|temperature|temp|depth|distance|height|angle|two theta|2 ?theta|2\u03b8|theta|raman shift|shift|m\/z|mz|field|pressure|load|force|speed|rpm|time|elapsed|position|radius|ph|energy|mass|flow|humidity|light|intensity|x)\b/i, DOSE = /\b(?:dose|conc\w*|dilution|inhibitor|agonist|substrate)\b/i;
+const ALONG = /\b(?:wave ?lengths?|wave ?numbers?|frequency|freq|strain|stretch|extension|elongation|displacement|deflection|volume|titrant|titre|added|voltage|potential|bias|current|dose|conc|concentration|log ?conc|dilution|temperature|temp|depth|distance|height|angle|two theta|2 ?theta|2\u03b8|theta|raman shift|shift|m\/z|mz|field|pressure|load|force|speed|rpm|time|elapsed|position|radius|ph|energy|mass|flow|humidity|light|intensity|substrate|epochs?|iterations?|x)\b/i, DOSE = /\b(?:dose|conc\w*|dilution|inhibitor|agonist|substrate)\b/i;
 
 /* ---------------- a bar pulled until it breaks ---------------- */
 
@@ -114,8 +115,8 @@ function pinsFor(g: Graph, m: Material, o: { bar: boolean; title: string }): Mar
   return out.sort((a, b) => a.s - b.s).slice(0, 4).map(({ s: _s, w: _w, ...q }) => q);
 }
 const sameUnit = (a: string, b?: string): boolean => !!b && normaliseUnit(a).toLowerCase() === normaliseUnit(b).toLowerCase();
-/** The write-up's number and the reading are one: at the precision it was written with, or for a place between two readings, as near as the readings are to each other. */
-const fits = (v: number, w: Say, cue: { kind: string; axis: string; at?: number }, c: Curve): boolean => { if (agrees(v, w)) return true; if (cue.kind === "half" && cue.at === 1) return Math.abs(v - w.v) <= Math.abs(v) * 0.05; if (!["steep", "half", "zero"].includes(cue.kind)) return false; const p = place(c, cue.kind), T = through(c), k = p ? T.findIndex((q) => q.i === p.i) : -1; return k > 0 && w.v >= Math.min(T[k - 1]!.x, T[k]!.x) - 1e-9 && w.v <= Math.max(T[k - 1]!.x, T[k]!.x) + 1e-9; };
+/** The write-up's number and the reading are one: at the precision it was written with, or for a place between two readings, as near as the readings are to each other. Half way is near the write-up's, or a top rate worked out from a fit gives another half than the readings do. */
+const fits = (v: number, w: Say, cue: { kind: string; axis: string; at?: number }, c: Curve): boolean => { if (agrees(v, w)) return true; if (cue.kind === "half" && cue.at === 1) return Math.abs(v - w.v) <= Math.abs(v) * 0.05; if (!["steep", "half", "zero"].includes(cue.kind)) return false; if (cue.kind === "half" && Math.abs(v - w.v) > Math.abs(w.v) * 0.05) return false; const p = place(c, cue.kind), T = through(c), k = p ? T.findIndex((q) => q.i === p.i) : -1; return k > 0 && w.v >= Math.min(T[k - 1]!.x, T[k]!.x) - 1e-9 && w.v <= Math.max(T[k - 1]!.x, T[k]!.x) + 1e-9; };
 
 /* ---------------- a line the write-up holds it to ---------------- */
 
@@ -128,6 +129,15 @@ function limitOf(g: Graph, m: Material, pins: readonly Mark[]): { v: number; dp:
 const limit = (g: Graph): { v: number; dp: number; most: boolean } | null => (g.r.set && typeof g.r.set.limit === "number" ? { v: g.r.set.limit, dp: set(g, "limitDp", 0), most: set(g, "limitMost", false) } : null);
 const limitSaid = (g: Graph): string => { const l = limit(g)!; return `${l.most ? "no more than" : "at least"} ${unitOf(g, "y") === "%" ? say(l.v, l.dp, "%") : number(l.v, l.dp)} ${l.most ? "allowed" : "needed"}`; };
 
+/** The place along the bottom the title turns on, "above about 160 Hz" or "after epoch 14", where nothing marked stands there already. It is the write-up's number, so it is a line across the picture and no point on the curve. */
+function spotOf(g: Graph, m: Material, title: string, along: string): { v: number; dp: number } | null {
+  const unit = unitOf(g, "x"), xs = curvesOf(g).flatMap((c) => c.X), lo = Math.min(...xs), hi = Math.max(...xs), name = low(along).split(" ").at(-1)!; if (unit && unitOf(g, "y") && sameUnit(unit, unitOf(g, "y"))) return null;
+  const w = written(title).find((q) => { const before = title.slice(0, q.at); return (q.unit ? !!unit && sameUnit(q.unit, unit) : !unit && new RegExp(`\\b${name}\\s$`, "i").test(before)) && /\b(?:at|after|above|below|over|under|past|beyond|before|from|until|till|by|up to|once)\s(?:about\s|around\s|nearly\s|only\s|just\s|roughly\s)?(?:the\s)?(?:[a-z]+\s)?$/i.test(before); });
+  if (!w || w.v <= lo || w.v >= hi || !saysOf(m).some((q) => q.v === w.v && (!w.unit || !!q.unit && sameUnit(q.unit, w.unit))) || foundOf(g).some((q) => q.axis === "x")) return null; return { v: w.v, dp: w.dp };
+}
+const spot = (g: Graph): { v: number; dp: number } | null => (g.r.set && typeof g.r.set.spot === "number" ? { v: g.r.set.spot, dp: set(g, "spotDp", 0) } : null);
+const spotSaid = (g: Graph): string => { const p = spot(g)!, u = unitOf(g, "x"); return u ? say(p.v, p.dp, u) : `${low(g.name("x"))} ${number(p.v, p.dp)}`; };
+
 /* ---------------- offers ---------------- */
 
 type Way = { x: Col; ys: Col[]; by?: Col };
@@ -137,10 +147,14 @@ const serial = (t: Table, c: Col): boolean => { const v = kept(t).map((i) => c.n
 const goes = (a: Col, b: Col): boolean => { const s = (c: Col) => plainName(c.name).toLowerCase().replace(/\b(?:no\.?|rep(?:eat|licate)?|run|trial|go|attempt)\b|\d+|\b[a-c]\b/g, " ").replace(/[^a-z]+/g, " ").trim(); return a !== b && s(a) !== "" && s(a) === s(b) && /\d|\b[a-c]\b/i.test(plainName(a.name)) && /\d|\b[a-c]\b/i.test(plainName(b.name)); };
 /** How this table runs: what runs along, what was read there, and whose readings they are. */
 function way(t: Table, m: Material): Way | null {
+  // Eleven animals by mass and heat are eleven things, and no curve runs from one to the next.
+  if (t.cols.some((c) => !c.made && !c.num && c.type === "label" && kept(t).length === new Set(kept(t).map((i) => c.raw[i])).size && kept(t).every((i) => /^[A-Za-z][a-z]{2,}(?:[ -][A-Za-z]+)*$/.test(c.raw[i]!)))) return null;
   const cs = measures(t).filter((c) => !serial(t, c)); if (cs.length < 2 || kept(t).length < 8) return null; const split = splitBy(t), sets = split?.sets ?? [kept(t)];
   // What the write-up sets one against the other, where the readings were taken one after the next.
   const ran = (x: Col) => sets.every((q) => runs(x, q) !== 0) || cs.some((c) => /\b(?:time|elapsed|seconds?|minutes?|hours?)\b/i.test(plainName(c.name))); for (const x of cs) for (const y of cs) if (x !== y && !goes(x, y) && x !== split?.col && y !== split?.col && against(y.name, x.name, m) && ran(x) && smooth(x, y, sets)) return { x, ys: [y], ...(split ? { by: split.col } : {}) };
   const xs = cs.filter((c) => { const n = plainName(c.name); return c !== split?.col && !cs.some((d) => goes(c, d)) && (ALONG.test(n) || cmInverse(c)) && !NOT_X.test(n) && sets.every((q) => runs(c, q) !== 0 || new Set(q.map((i) => c.num![i])).size < q.length * 0.5) && new Set(kept(t).map((i) => c.num![i])).size >= (DOSE.test(n) ? 5 : 8); }), x = xs[0]; if (!x) return null;
+  // Every x read at every y, as over a plate: a field, and drawn along one side it would be a thicket.
+  const X = kept(t).map((i) => x.num![i]!), wideX = new Set(X).size; if (wideX < X.length && cs.some((c) => { if (c === x || c === split?.col || /\b(?:rep\w*|runs?|trials?|repeats?|samples?|goes?|no|id)\b/i.test(plainName(c.name))) return false; const Y = kept(t).map((i) => c.num![i]!), n = new Set(Y).size; return n >= 3 && n * wideX === X.length && new Set(X.map((v, k) => `${v} ${Y[k]}`)).size === X.length; })) return null;
   const rest = cs.filter((c) => c !== x && !/\b(?:time|elapsed|seconds?|minutes?|hours?|days?)\b/i.test(plainName(c.name)) && c !== split?.col && !xs.slice(0, 1).includes(c) && smooth(x, c, sets)); if (!rest.length) return null;
   const said = [...rest].sort((a, b) => spoken(b, m) - spoken(a, m)), lead = said[0]!, one = rest.filter((c) => (c.unit ?? "") === (lead.unit ?? "") && within(c, lead)), wide = !split && one.length >= 2 && one.length <= 12 && one.length === rest.length; return { x, ys: wide ? one : [lead], ...(split ? { by: split.col } : {}) };
 }
@@ -181,7 +195,7 @@ export const line: Kind = {
     const total = rows.length; if (rows.length > MOST_ROWS) { const step = rows.length / MOST_ROWS, ys = Y as number[], stay = new Set<number>([0, rows.length - 1, ys.indexOf(Math.max(...ys)), ys.indexOf(Math.min(...ys)), ...out]); for (let k = 0; k < MOST_ROWS; k++) stay.add(Math.floor(k * step)); notes.push(`${number(stay.size, 0)} of the ${number(rows.length, 0)} readings are drawn, spread evenly along them`); const keep = [...stay].sort((a, b) => a - b); out.splice(0, out.length, ...out.map((i) => keep.indexOf(i))); X = keep.map((i) => X[i]!); Y = keep.map((i) => Y[i]!); if (who) who = keep.map((i) => who![i]!); }
     const data = { rows: X.length, cols: [column("x", X, dpx, ux), column("y", Y, dpy, uy), ...(who ? [groups("name", who)] : [])] }, pos = X.filter((v) => v > 0), dosed = DOSE.test(plainName(x.name)), least = pos.reduce((a, b) => Math.min(a, b), Infinity), logX = X.every((v) => v >= 0) && pos.reduce((a, b) => Math.max(a, b), 0) / least >= 100 && (pos.length === X.length || dosed) && (dosed || /\b(?:freq\w*|hz)\b/i.test(`${plainName(x.name)} ${x.unit ?? ""}`)), back = cmInverse(x);
     const base = { kind: "line", ...(area ? { bar: true } : {}), ...(logX ? { log: true } : {}), ...(logX && dosed ? { dose: true } : {}), ...(back ? { back: true } : {}), ...(out.length ? { out } : {}), ...(total > X.length ? { total } : {}) } as Record<string, string | number | boolean | string[] | number[]>; const probe = (s: typeof base) => bare(s, data);
-    const g0 = probe(base), pins = pinsFor(g0, m, { bar: !!area, title: words.title }), g1 = probe({ ...base, pins: pins.map(pack) }), lim = limitOf(g1, m, pins), s = { ...base, ...(pins.length ? { pins: pins.map(pack) } : {}), ...(lim ? { limit: lim.v, limitDp: lim.dp, ...(lim.most ? { limitMost: true } : {}) } : {}) };
+    const g0 = probe(base), pins = pinsFor(g0, m, { bar: !!area, title: words.title }), g1 = probe({ ...base, pins: pins.map(pack) }), lim = limitOf(g1, m, pins), s = { ...base, ...(pins.length ? { pins: pins.map(pack) } : {}), ...(lim ? { limit: lim.v, limitDp: lim.dp, ...(lim.most ? { limitMost: true } : {}) } : {}) }, here = area ? null : spotOf(g1, m, words.title, names.x ?? ""); if (here) Object.assign(s, { spot: here.v, spotDp: here.dp });
     return finish(f, { t, data, names, set: s, notes, y: ["y"] }, words, wordsBy(m));
   },
   facts(g) {
@@ -195,17 +209,22 @@ export const line: Kind = {
   draw(f, s, g) {
     const C = curvesOf(g), F = foundOf(g), z = s.tag, hot = leadOf(g), many = C.length > 1, title = titleOf(g), loud = (q: Found) => title.includes(number(valueOf(q), q.dp)) || !F.some((p) => title.includes(number(valueOf(p), p.dp))) && q.kind !== "end", l = limit(g), uy = unitOf(g, "y");
     const named = !many ? [] : C.length <= 6 ? C : C.filter((c) => hot.includes(c.k)).slice(0, 6), nameRow = (c: Curve) => fitRows(s, g.brief ? short(c.name) : c.name, s.phone ? 96 : 150, hot.includes(c.k) ? "b" : "r", 2), nameW = named.length ? Math.max(...named.flatMap((c) => nameRow(c).map((q) => s.m(q, z, hot.includes(c.k) ? "b" : "r")))) + 16 : 0;
-    const { y0, y1, yt } = high(g, l), over = nameRoom(s, g.title("y")), first = F.find((q) => q.kind === "max"), top = over + (first ? (s.phone ? 40 : 46) : 10), wide0 = s.w - (s.phone ? 0 : 0), left = leftRoom(s, yt), right = wide0 - Math.max(nameW, 8), H = s.phone ? 236 : Math.min(330, (right - left) * 0.5), foot = top + H, y = scale(y0, y1, foot, top), { x, xt, name: xn } = along(s, g, left + 2, right - 4);
+    const { y0, y1, yt } = high(g, l), over = nameRoom(s, g.title("y")), first = F.find((q) => q.kind === "max"), left = leftRoom(s, yt), crest = crests(s, g, named, left), top = over + Math.max(first ? (s.phone ? 40 : 46) : 10, crest ? crest.tall * z * LEAD + 14 : 0), right = s.w - (crest ? 8 : Math.max(nameW, 8)), H = s.phone ? 236 : Math.min(330, (right - left) * 0.5), foot = top + H, y = scale(y0, y1, foot, top), { x, xt, name: xn } = along(s, g, left + 2, right - 4);
     leftAxis(s, y, yt, left, right, g.title("y"), 0, { grid: true }); s.h = footAxis(s, x, [...xt].sort((a, b) => x(a.v) - x(b.v)), foot, left, right, xn);
     // The dots, light first and dark over them. Up to a few hundred of them are joined; past that they touch.
     const sorted = [...C].sort((a, b) => Number(hot.includes(a.k)) - Number(hot.includes(b.k))), n = Math.max(...C.map((c) => c.rows.length)), rad = n > 700 ? (s.phone ? 1.15 : 1.35) : n > 240 ? 1.5 : n > 90 ? 1.9 : n > 40 ? 2.4 : 3; let points = 0;
     for (const c of sorted) { const on = hot.includes(c.k), shade = on ? "strong" as const : many && C.length > 6 ? "quiet" as const : "soft" as const, pts = c.rows.map((_, k): P => [x(c.X[k]!), y(c.Y[k]!)]), T = through(c); points += pts.length; const S = swept(g, F, c); if (S) s.line("marks", joined(S.map((q): P => [x(q[0]), y(q[1])])), `gx-run gx-s-${shade}`); else if (c.rows.length <= 400) s.line("marks", joined(T.map((q) => [x(q.x), y(q.y)])), `gx-run gx-s-${shade}`); specks(s, "marks", shade, pts, on || !many ? rad : rad * 0.85); if (c.rows.length < 60) for (let k = 1; k < T.length; k++) s.room.line([x(T[k - 1]!.x), y(T[k - 1]!.y)], [x(T[k]!.x), y(T[k]!.y)], 1.5); }
+    // Each one's name over its own peak, where they rise and fall one after another.
+    if (crest) { const Y = (q: (typeof crest.at)[number]) => y(place(q.c, "max")!.y), step = (crest.tall / (crest.at.some((q) => q.up) ? 2 : 1)) * z * LEAD, high1 = Math.min(...crest.at.map(Y)) - 6; for (const q of crest.at) { const H1 = q.rows.length * z * LEAD, foot1 = q.up ? high1 - step - 3 : crest.at.some((r) => r.up) ? high1 : Y(q) - 6; if (foot1 < Y(q) - 14) s.line("groups", `M${r1(q.px)} ${r1(foot1 + 2)}V${r1(Y(q) - 6)}`, "gx-lead"); s.write("groups", q.rows.map((text) => ({ text, weight: hot.includes(q.c.k) ? "b" as const : "r" as const })), q.cx, foot1 - H1, "middle", { halo: true }); } }
     // Names where the curves end, each as near its own end as there is room.
-    if (named.length) { const ends = named.map((c) => { const e = place(c, "end")!; return [x(e.x), y(e.y)] as P; }), rows = named.map(nameRow), gaps = rows.map((q) => q.length * z * LEAD + 5), at = spread(ends.map((q) => q[1]), gaps, top + gaps[0]! / 2 - 6, foot + 4 - gaps.at(-1)! / 2); named.forEach((c, k) => { const X0 = right + 12; if (Math.abs(at[k]! - ends[k]![1]) > 7 || ends[k]![0] < right - 12) s.line("groups", `M${r1(ends[k]![0] + 4)} ${r1(ends[k]![1])}L${r1(X0 - 4)} ${r1(at[k]!)}`, "gx-lead"); beside(s, "groups", rows[k]!.map((text) => ({ text, weight: hot.includes(c.k) ? "b" as const : "r" as const })), X0, at[k]!); }); }
+    if (named.length && !crest) { const ends = named.map((c) => { const e = place(c, "end")!; return [x(e.x), y(e.y)] as P; }), rows = named.map(nameRow), gaps = rows.map((q) => q.length * z * LEAD + 5), at = spread(ends.map((q) => q[1]), gaps, top + gaps[0]! / 2 - 6, foot + 4 - gaps.at(-1)! / 2); named.forEach((c, k) => { const X0 = right + 12; if (Math.abs(at[k]! - ends[k]![1]) > 7 || ends[k]![0] < right - 12) s.line("groups", `M${r1(ends[k]![0] + 4)} ${r1(ends[k]![1])}L${r1(X0 - 4)} ${r1(at[k]!)}`, "gx-lead"); beside(s, "groups", rows[k]!.map((text) => ({ text, weight: hot.includes(c.k) ? "b" as const : "r" as const })), X0, at[k]!); }); }
     const plot: Box = { x: left + 4, y: over - 2, w: Math.max(right, s.w - EDGE) - left - 4, h: foot - over - 2 }, inset = s.words ? cramped(g, F) : null, rings = F.filter((q) => q !== inset?.q); for (const q of rings) pin(s, "finding", x(q.x), y(q.y));
     // The words of the marked points before the limit's name: they have one place each, and a line has many.
     if (l) { s.room.line([left, y(l.v)], [right, y(l.v)], 1.5, true); }
     for (const q of rings) { const at = { x: x(q.x), y: y(q.y), r: 7 }, up: [number, number] = q.kind === "min" || q.kind === "dip" || q.kind === "end" ? [0, 1] : q.kind === "max" || q.kind === "top" ? [0, -1] : [0.7, 0.7], box = s.callout("finding", told(s, onIt(g, q), g.brief ? short(q.words) : q.words, loud(q)), at, plot, { far: 120, near: 4, prefer: up, only: true }); if (!box && s.words) under(s, `${cap(q.words)}: ${sayPin(g, q)}`); }
+    if (spot(g)) { const v = x(spot(g)!.v); s.line("guides", `M${r1(v)} ${r1(top)}V${r1(foot)}`, "gx-dots"); s.room.line([v, top], [v, foot], 1.5, true);
+      // Its name stands beside it, at whichever height is clear of the curve.
+      const size = s.size([{ text: spotSaid(g), weight: "b" }]), tries = [0.9, 0.75, 0.6, 0.45, 0.3, 0.15, 0.02].flatMap((q) => [v + 7, v - 7 - size.w].map((X) => ({ x: X, y: top + (foot - top - size.h) * q, w: size.w, h: size.h }))), box = tries.find((b) => b.x > left && b.x + b.w < right && s.room.clear(b) && s.room.free(b)); if (box) s.write("guides", [{ text: spotSaid(g), weight: "b" }], box.x, box.y, "start", { halo: true }); }
     if (inset) closeUp(s, g, inset, { x: left + 14, y: top + 18, w: right - left - 22, h: foot - top - 30 }, [x(inset.q.x), y(inset.q.y)], loud(inset.q));
     if (l) { s.line("guides", `M${r1(left)} ${r1(y(l.v))}H${r1(right)}`, "gx-dots"); const pts = Array.from({ length: 40 }, (_, k): P => [left + ((right - left) * (k + 1)) / 41, y(l.v)]); s.lineName(limitSaid(g), pts, plot); }
     const marks: { x: number; y: number; k: number; shade: "strong" | "soft" | "quiet" }[] = [], hits = new Set<number>(); for (const c of sorted) c.rows.forEach((i, k) => { marks.push({ x: x(c.X[k]!), y: y(c.Y[k]!), k: i, shade: hot.includes(c.k) || !many ? "strong" : "soft" }); hits.add(i); }); answers(s, f, g, marks, F.map((q) => q.i).filter((i) => hits.has(i)));
@@ -214,7 +233,7 @@ export const line: Kind = {
   tile(f, s, g) {
     const C = curvesOf(g), F = foundOf(g), hot = leadOf(g), many = C.length > 1, H = s.tall ?? s.w * 0.75, l = limit(g), { y0, y1 } = high(g, l), pad = 9, x = along(s, g, pad, s.w - pad).x, y = scale(y0, y1, H - pad, pad + 4), marks: { x: number; y: number; k: number; shade: "strong" | "soft" }[] = []; s.h = H;
     for (const c of [...C].sort((a, b) => Number(hot.includes(a.k)) - Number(hot.includes(b.k)))) { const on = hot.includes(c.k) || !many, T = through(c), n = T.length, S = swept(g, F, c), pts = S ? S.map((q): P => [x(q[0]), y(q[1])]) : n > 700 ? binned(T.map((q): P => [x(q.x), y(q.y)]), 2.5, 0.5) : thinned(T.map((q): P => [x(q.x), y(q.y)]), n > 200 ? 4 : 0.5, 0.4), shade = on ? "strong" as const : "soft" as const; fine(s, on ? "finding" : "marks", shade, joined(pts), on ? 2.6 : 1.6); if (T.length <= 60) specks(s, on ? "finding" : "marks", shade, T.map((q): P => [x(q.x), y(q.y)]), on ? 3.2 : 2.2); T.forEach((q) => marks.push({ x: x(q.x), y: y(q.y), k: q.i, shade })); }
-    if (l) s.line("guides", `M${pad} ${r1(y(l.v))}H${r1(s.w - pad)}`, "gx-dots"); for (const q of F.slice(0, 3)) pin(s, "finding", x(q.x), y(q.y), 5.5); const own = new Set(marks.map((q) => q.k)); answers(s, f, g, marks, F.map((q) => q.i).filter((i) => own.has(i)));
+    if (spot(g)) s.line("guides", `M${r1(x(spot(g)!.v))} ${pad}V${r1(H - pad)}`, "gx-dots"); if (l) s.line("guides", `M${pad} ${r1(y(l.v))}H${r1(s.w - pad)}`, "gx-dots"); for (const q of F.slice(0, 3)) pin(s, "finding", x(q.x), y(q.y), 5.5); const own = new Set(marks.map((q) => q.k)); answers(s, f, g, marks, F.map((q) => q.i).filter((i) => own.has(i)));
   },
   count(g, brief) {
     const C = curvesOf(g), n = C.reduce((a, c) => a + c.rows.length, 0), bar = set(g, "bar", false), all = set(g, "total", 0), many = C.length > 6 ? ` ${C.length} curves, the finding's named.` : "", dots = `${number(n, 0)}${all ? ` of ${number(all, 0)}` : ""} readings, one dot each`; if (brief) return `${dots}.${many}`;
@@ -222,7 +241,7 @@ export const line: Kind = {
   },
   speak(g) {
     const C = curvesOf(g), F = foundOf(g), z = cramped(g, F), l = limit(g), pins = F.map((q) => `${q.words}, ${say(q.axis === "x" ? q.x : q.y, q.dp, unitOf(g, q.axis))}`), ends = C.slice(0, 6).map((c) => { const a = place(c, "max")!, b = place(c, "end")!; return `${C.length > 1 ? `${c.name}: ` : ""}highest ${say(a.y, tidy(g, "y"), unitOf(g, "y"))} at ${say(a.x, tidyAt(g, a.x), unitOf(g, "x"))}, last ${say(b.y, tidy(g, "y"), unitOf(g, "y"))} at ${say(b.x, tidyAt(g, b.x), unitOf(g, "x"))}`; });
-    return `${cap(inWords(g, "y"))} along ${inWords(g, "x")}, ${number(C.reduce((n, c) => n + c.rows.length, 0), 0)} readings. ${[...pins, ...ends].map(cap).join("; ")}${l ? `; ${limitSaid(g)}` : ""}.${z ? ` ${closeSaid(g, z)} is drawn again, close up.` : ""}`;
+    return `${cap(inWords(g, "y"))} along ${inWords(g, "x")}, ${number(C.reduce((n, c) => n + c.rows.length, 0), 0)} readings. ${[...pins, ...ends].map(cap).join("; ")}${l ? `; ${limitSaid(g)}` : ""}${spot(g) ? `; a line at ${spotSaid(g)}` : ""}.${z ? ` ${closeSaid(g, z)} is drawn again, close up.` : ""}`;
   },
   table(g) {
     const C = curvesOf(g), F = foundOf(g), l = limit(g), many = C.length > 1, dy = tidy(g, "y"), row = (name: string, x: number, y: number, c?: Curve, px = tidyAt(g, x), py = dy): string[] => [name, ...(many ? [c?.name ?? ""] : []), say(x, px, unitOf(g, "x")), say(y, py, unitOf(g, "y"))], total = C.reduce((n, c) => n + c.rows.length, 0), all = total <= 60;
@@ -243,7 +262,18 @@ export const line: Kind = {
 };
 
 /** The curves the title is about, by their place in the file. One alone is always the finding's. */
-const leadOf = (g: Graph): number[] => { const C = curvesOf(g); if (C.length === 1) return [C[0]!.k]; const rows = dark(g), ks = [...new Set(rows.map((i) => g.col("name")!.v![i]!))]; return ks.length ? ks : [C.reduce((a, b) => (Math.max(...b.Y) > Math.max(...a.Y) ? b : a)).k]; };
+/** Three curves or more that peak one after another and end near the same height, such as seaweeds up a shore: their names go over the peaks, when each has room there. */
+function crests(s: Scene, g: Graph, C: Curve[], left: number): { at: { c: Curve; rows: string[]; cx: number; /** Its row, from the bottom. */ up: number; px: number }[]; tall: number } | null {
+  if (C.length < 3 || foundOf(g).some((q) => q.kind !== "end")) return null; const right = s.w - 8, x = along(s, g, left + 2, right - 4).x, all = C.flatMap((c) => c.Y), span = Math.max(...all) - Math.min(...all), ends = C.map((c) => place(c, "end")!.y).sort((a, b) => a - b), near = ends.filter((v, k) => ends.some((q, i) => i !== k && Math.abs(q - v) < span * 0.08)).length; if (near < C.length / 2) return null;
+  const tops = C.map((c) => ({ c, px: x(place(c, "max")!.x) })).sort((a, b) => a.px - b.px), hot = leadOf(g);
+  // In one row where there is room, or by turns in two, the upper ones with a thin line down to their peaks.
+  for (const [max, steps, from] of [1, 2].flatMap((n) => (s.phone ? [96, 80, 66, 54] : [150, 110, 84, 64]).flatMap((m) => (n < 2 ? [[m, 1, 0]] : [[m, 2, 0], [m, 2, 1]]))) as [number, number, number][]) {
+    const edge = [left, left], at = tops.map(({ c, px }, k) => { const w0 = hot.includes(c.k) ? "b" as const : "r" as const, rows = fitRows(s, g.brief ? short(c.name) : c.name, max, w0, 2), w = Math.max(...rows.map((q) => s.m(q, s.tag, w0))), cx = Math.min(right - w / 2, Math.max(left + w / 2 + (k ? 0 : 2), px)), up = (k + from) % steps, ok = w <= max && !rows.some((r) => r.endsWith("\u2026")) && cx - w / 2 >= edge[up]! && Math.abs(cx - px) <= w / 2 + 2; edge[up] = cx + w / 2 + 6; return { c, rows, cx, up, px, w, ok }; });
+    if (at.every((q) => q.ok && (!q.up || at.every((r) => r.up || Math.abs(r.cx - q.px) > r.w / 2 + 4)))) return { at, tall: Math.max(...at.map((q) => q.rows.length)) * steps };
+  }
+  return null;
+}
+const leadOf = (g: Graph): number[] => { const C = curvesOf(g); if (C.length === 1) return [C[0]!.k]; const rows = dark(g), ks = [...new Set(rows.map((i) => g.col("name")!.v![i]!))]; return ks.length ? ks : /^(?:each|every|all|the \w+ (?:each|all))\b/i.test(titleOf(g)) ? C.map((c) => c.k) : [C.reduce((a, b) => (Math.max(...b.Y) > Math.max(...a.Y) ? b : a)).k]; };
 /** Decimals enough to read a scale's numbers by. */
 const tidy = (g: Graph, part: "x" | "y"): number => { const c = curvesOf(g), v = c.flatMap((q) => (part === "x" ? q.X : q.Y)), big = v.reduce((a, b) => Math.max(a, Math.abs(b)), 0), own = g.col(part)?.dp ?? 0; return Math.min(own, big >= 100 ? 0 : big >= 10 ? 1 : big >= 1 ? 2 : 3); };
 /** The same along the bottom, where a scale that goes by times holds hundredths and hundreds both. */

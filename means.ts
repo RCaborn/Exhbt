@@ -1,15 +1,16 @@
 import type { Form } from "./forms/types";
 import type { Graph } from "./draw/scene";
-import { isMonth, wordsOf } from "./alike";
+import { isMonth, wordsOf, type Word } from "./alike";
 import { layout, rowsOf, type Checked } from "./draw";
 import { fill } from "./draw/text";
 import { stepsOf } from "./draw/order";
 import { formOf, read } from "./forms";
 import { cap, inside } from "./laid";
-import { parseDay, squash } from "./num";
+import { normaliseUnit, parseDay, squash } from "./num";
 import type { Cell, Copied, Plan } from "./plan";
 import { fieldOf, masked, same } from "./said";
 import { twice } from "./twice";
+import { written } from "./written";
 
 /**
  * Whether a finished picture means something. Everything before this checks that a graph is true; a graph can be true in
@@ -144,9 +145,15 @@ const onIt = (f: Form, q: Graph, names: Record<string, string>, not: (s: string)
 export function bears(g: Checked, title: string): boolean {
   const f = formOf(g.recipe.form); if (!f) return false; const shown = onIt(f, read(g), g.recipe.names), about = content(title), n = about.filter((w) => shown.some((x) => same(x, w))).length; return n >= Math.max(1, about.length * (/\{F\d+\}/.test(g.recipe.title) ? 0.25 : 0.6));
 }
+/** The title gives a heading by its symbol, "pH" or "CO2", which is too short to count as a word. */
+const symbolled = (title: string, g: Checked): boolean => { const heads = Object.values(g.recipe.names).join(" ").match(/\b(?=[a-z\d]*[A-Z])[A-Za-z][A-Za-z\d]{1,3}\b/g) ?? []; return heads.some((h) => /[a-z][A-Z]|[A-Z]{2}|[A-Z][a-z]?\d/.test(h) && new RegExp(`(?:^|[^\\w])${h}(?![\\w])`).test(title)); };
+/** The title gives a place on the picture's own scale, in its own unit: "above about 160 Hz" of a file of readings along Hz. */
+const united = (title: string, g: Checked): boolean => written(title).some((w) => !!w.unit && !/^(?:%|\u00a3|\$|\u20ac)$/.test(w.unit) && (g.data?.cols ?? []).some((c) => { if (!c.unit || !c.v || normaliseUnit(c.unit) !== normaliseUnit(w.unit!)) return false; const v = c.v.filter((q): q is number => q !== null).map((q) => q / 10 ** (c.dp ?? 0)); return w.v >= Math.min(...v) && w.v <= Math.max(...v); }));
+/** What the title is about is a word the file never uses, and the write-up ties the two: "the cover of each seaweed every 5 m" stands beside a file of cover along metres. */
+const bridged = (about: Word[], shown: Word[], text: string): boolean => text.split(/(?<=[.!?])\s+|\n+/).some((s) => { const w = content(s), on = new Set(w.flatMap((x) => shown.filter((y) => same(x, y)).slice(0, 1).map((y) => y.w))); return on.size >= 3 && w.some((x) => about.some((y) => same(x, y))); });
 function ofForm(f: Form, g: Checked, a: Around): Fault[] {
   const q = read(g), now = fill(g.recipe.title, g.recipe), out = f.means(q, { ...a, title: now }); if (out.length || !a.title) return out; const theirs = (s: string) => !!a.measure && a.measure.startsWith(s);
-  const shown = onIt(f, q, g.recipe.names, theirs), about = content(`${a.title} ${a.finding ?? ""}`); return about.length > 1 && !about.some((w) => shown.some((x) => same(x, w))) ? [{ rule: "M5", what: `the finding is about ${about.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`, ask: askFor(a.title) }] : [];
+  const shown = onIt(f, q, g.recipe.names, theirs), about = content(`${a.title} ${a.finding ?? ""}`); if (about.length < 2 || about.some((w) => shown.some((x) => same(x, w))) || symbolled(a.title, g) || united(a.title, g) || bridged(about, shown, a.text ?? "")) return []; return [{ rule: "M5", what: `the finding is about ${about.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`, ask: askFor(a.title) }];
 }
 
 /* ---------------- what the marks mean, for the second look ---------------- */

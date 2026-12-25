@@ -46,5 +46,8 @@ is("two small tables on one sheet: the first stands", (opening([["Town", "Shops"
   is("the card has the headings", /"depth_cm" /.test(p.user) && !/"spade"|"Column 4"/.test(p.user), p.user.slice(-600)); is("the card has the notes", /Pit 4, spade, total depth 400 cm/.test(p.user), p.user.slice(-700));
   const m = await readAll([{ name: "pit.csv", bytes: enc.encode(file) }]); is("depth's unit is its heading's", m.tables[0]?.cols[0]?.unit === "cm", m.tables[0]?.cols.map((c) => [c.name, c.unit]));
 }
+for (const [h, want] of [["% of pupils", "% of pupils"], ["% depth", "depth"]] as const) { // A heading of a percentage keeps its sign, and one marked as a note loses it.
+  const m = await readAll([{ name: "a.csv", bytes: new TextEncoder().encode([`${h},Books`, "10,1", "20,4", "30,9", "40,15"].join("\n")) }]); is(`"${h}" is read as "${want}"`, m.tables[0]?.cols[0]?.name === want, m.tables[0]?.cols.map((c) => c.name));
+}
 void readFileSync; void (0 as unknown as Grid);
 end();

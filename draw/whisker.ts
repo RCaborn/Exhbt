@@ -45,7 +45,7 @@ export function withSpread(g: Graph, name: string, i: number): string {
   const t = g.typed(name, i), o = g.col(name)?.out && !/\u00b1/.test(t) ? whiskerAt(g, name, i) : ""; return !o ? t : g.col(name)!.out!.kind === "ci" ? `${t} (${o})` : `${t} ${o}`;
 }
 /** Draws them. `at` is where each stands across its own line: a row's height, or a step's place along the bottom. */
-export function whiskers(s: Scene, on: Layer, shade: Exclude<Shade, "ink">, all: { at: number; a: number; b: number }[], way: "along" | "up", cap: number): void {
+export function whiskers(s: Scene, on: Layer, shade: Exclude<Shade, "ink"> | "pale", all: { at: number; a: number; b: number }[], way: "along" | "up", cap: number): void {
   const d = all.filter((q) => Math.abs(q.b - q.a) > 0.5).map((q) => { const [a, b, c, lo, hi] = [q.a, q.b, q.at, q.at - cap, q.at + cap].map(r1); return way === "along" ? `M${a} ${c}H${b}M${a} ${lo}V${hi}M${b} ${lo}V${hi}` : `M${c} ${a}V${b}M${lo} ${a}H${hi}M${lo} ${b}H${hi}`; }).join(""); if (d) s.line(on, d, `gx-whisk gx-s-${shade}`); s.whisk = true;
   if (all.some((q) => Math.abs(q.b - q.a) < 2 * cap + 1)) s.asides.push(`Where no thin line shows, it is shorter than its ${s.marked().one}`);
 }
