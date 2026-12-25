@@ -263,19 +263,21 @@ const pots = (over: any, n = 20): Checked => ({ recipe: { v: 1, table: "T1", for
     return graph(files, { measure: o.measure ?? "Burn time, hours", rows: WAX.map((w, i) => ({ name: w, values: [(o.copied ?? v)[i]!] })), rowIs: "wax", rowsAre: "waxes", strong: ["Beeswax"], title, tested: o.tested ?? "" });
   };
   const PM = AVG.map((v, i) => `${v} \u00b1 0.${3 + i}`), EACH = "Each dot is an average.", HEARS = "3 waxes, each dot an average.";
+  /* Where a table gives a spread with every average, a thin line shows it, and the same sentence says what it is. */
+  const SD = "reaches one standard deviation either way, the usual spread of the readings.", PLUS = "is the \u00b1 the project gives.", withLine = (t: string, does: string) => `${t.slice(0, -1)}, and each thin line ${does}`;
   // Our own sums say what the numbers are, whatever the table calls them.
   { const d = await candles({ runs: RUNS }); over("three numbers that our sums show to be averages", d.plain, EACH, HEARS); still("the picture of every candle, where a dot is one", d.every, "15 readings, one dot each."); }
   over("three that our sums show to be medians", (await candles({ runs: RUNS, vals: ["8.2", "9.6", "7.0"] })).plain, "Each dot is a median.", "3 waxes, each dot a median.");
-  over("typed with a \u00b1 as well", (await candles({ runs: RUNS, vals: PM })).plain, EACH, HEARS);
+  over("typed with a \u00b1 as well", (await candles({ runs: RUNS, vals: PM })).plain, withLine(EACH, PLUS), withLine(HEARS, PLUS));
   // With no readings to add up, the source's own words say it.
   for (const [what, o] of [
     ["the heading over them says mean", { head: "Mean burn time (hours)" }], ["the heading of a file does", { head: "mean_burn_time (hours)", sheet: true }],
     ["the caption over numbers typed with a \u00b1", { vals: PM, caption: "Table 1. Mean of five candles, \u00b1 one standard deviation" }], ["a line of its own on the sheet", { vals: PM, sheet: true, foot: "mean \u00b1 SD of five candles" }],
     ["the write-up, of every number typed so", { vals: PM, after: "Values are means \u00b1 one standard deviation." }], ["and with +/-", { vals: AVG.map((v) => `${v} +/- 0.3`), after: "Results are given as mean +/- SD." }],
     ["the caption over a spread in brackets", { vals: AVG.map((v) => `${v} (0.3)`), copied: AVG, caption: "Table 1. Means (SD in brackets)" }],
-  ] as [string, Parameters<typeof candles>[0]][]) over(`${what}`, (await candles(o)).plain, EACH, HEARS);
+  ] as [string, Parameters<typeof candles>[0]][]) over(`${what}`, (await candles(o)).plain, o.vals ? withLine(EACH, SD) : EACH, o.vals ? withLine(HEARS, SD) : HEARS);
   // Typed with a ± and nothing says what it is: a slope has one too. So the page calls it nothing.
-  for (const [what, o] of [["typed with a \u00b1, and no word says more", { vals: PM }], ["the same where the answer left the \u00b1 off", { vals: PM, copied: AVG }]] as [string, Parameters<typeof candles>[0]][]) { const g = (await candles(o)).plain; over(what, g, "", "3 waxes."); if (g) both(`5 must: ${what}: nor is it called an average`, (w) => ![page(g, w).shown, ...page(g, w).press, heard(g, w)].join(" ").match(MID), (w) => tell(g, w)); }
+  for (const [what, o] of [["typed with a \u00b1, and no word says more", { vals: PM }], ["the same where the answer left the \u00b1 off", { vals: PM, copied: AVG }]] as [string, Parameters<typeof candles>[0]][]) { const g = (await candles(o)).plain; over(what, g, `Each thin line ${PLUS}`, `3 waxes. Each thin line ${PLUS}`); if (g) both(`5 must: ${what}: nor is it called an average`, (w) => ![page(g, w).shown, ...page(g, w).press, heard(g, w)].join(" ").match(MID), (w) => tell(g, w)); }
   // Said once: by the scale, by the title, or by the line about the test.
   { const once = (what: string, g: Checked | null | undefined) => { over(what, g, ""); if (g) both(`5 must: ${what}: once in view, and not again behind the press`, (w) => page(g, w).shown.match(MID)?.length === 1 && !page(g, w).press.some((t) => /^Each dot/.test(t)), (w) => tell(g, w)); };
     once("the scale\u2019s own name says it", (await candles({ runs: RUNS, head: "Mean burn time (hours)", measure: "Mean burn time, hours" })).plain); once("the title says it", (await candles({ runs: RUNS, title: `${LONGEST} on average` })).plain); once("the line about the test says it", (await candles({ runs: RUNS, tested: "Averages of five candles of each wax in a still room" })).plain); }
@@ -286,7 +288,7 @@ const pots = (over: any, n = 20): Checked => ({ recipe: { v: 1, table: "T1", for
     return graph([file("report.md", `# Honey\n\nI weighed the honey from one orchard.\n\n| Hive | ${o.head ?? m} |\n|---|---|\n${HIVES.map((h, i) => `| ${h} | ${v[i]} |`).join("\n")}\n\n${title}.${o.tested ? ` ${o.tested}.` : ""}\n`), ...(o.csv ? [file("combs.csv", o.csv)] : [])], { measure: m, rows: HIVES.map((h, i) => ({ name: h, values: [v[i]!] })), rowIs: "hive", rowsAre: "hives", title, tested: o.tested ?? "" }); };
   const combs = (list: (i: number) => (number | string)[], head = "Honey (kg)") => `Hive,Comb,${head}\n${HIVES.flatMap((h, i) => list(i).map((c, k) => `${h},${k + 1},${c}`)).join("\n")}\n`, WEIGHED = combs((i) => COMBS[i]!.map((c) => c.toFixed(2)));
   over("the count is needed, and says it", (await hives({ csv: WEIGHED })).plain, "6 hives, each dot an average.", "6 hives, each dot an average.");
-  over("the count is needed, and nothing says what a \u00b1 is", (await hives({ vals: COMBS.map((c) => `${mean(c).toFixed(2)} \u00b1 0.2`) })).plain, "6 hives shown.", "6 hives.");
+  over("the count is needed, and nothing says what a \u00b1 is", (await hives({ vals: COMBS.map((c) => `${mean(c).toFixed(2)} \u00b1 0.2`) })).plain, `6 hives shown. Each thin line ${PLUS}`, `6 hives. Each thin line ${PLUS}`);
   over("the count is needed, and the scale has said it", (await hives({ csv: WEIGHED, measure: "Mean honey per comb, kg" })).plain, "6 hives shown.", "6 hives, each dot an average.");
   { const mixed = await hives({ csv: combs((i) => COMBS[i]!.map((c) => c.toFixed(2)).slice(0, i === 2 ? 1 : 3)), vals: COMBS.map((c, i) => (i === 2 ? c[0]! : mean(c)).toFixed(2)) }); over("one hive gave one comb: some are averages and one isn\u2019t", mixed.plain, "6 hives shown.", "6 hives."); }
   { const tested = "6 hives stood in one orchard all summer", g = (await hives({ csv: WEIGHED, tested })).plain; over("the line about the test has the count and can\u2019t lose it", g, EACH); if (g) both("5 must not: and that line is whole", (w) => page(g, w).tested === `${tested}.`, (w) => tell(g, w)); }
