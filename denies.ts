@@ -1334,7 +1334,7 @@ function standing(q: Asked): string | null {
   // "The cafe led until June".
   const led =
       f.shape === "lines" && wide(f) > 2
-        ? /\b(?:led|leads|(?:was|were|stayed|kept|remained)\s+(?:always\s+|still\s+)?(?:in front|ahead|in the lead))\b(?!\s+(?:to|by|of the)\b)/i.exec(
+        ? /\b(?:led|leads|(?:was|were|stayed|kept|remained)\s+(?:always\s+|still\s+)?(?:in front|ahead|in the lead|behind))\b(?!\s+(?:to|by|of the)\b)/i.exec(
             s,
           )
         : null,
@@ -1342,8 +1342,9 @@ function standing(q: Asked): string | null {
   if (!led || L.length !== 1) return null;
   const i = L[0]!,
     rest = s.slice(led.index + led[0].length),
+    /* "Behind the others", with one of them named. */ back = /behind$/i.test(led[0]) ? -1 : 1,
     one = c.ents.find(
-      (e) => e.of === "row" && e.at >= led.index + led[0].length && /^\s*of\s+(?:the\s+)?$/i.test(s.slice(led.index + led[0].length, e.at)),
+      (e) => e.of === "row" && e.at >= led.index + led[0].length && /^\s*(?:of\s+)?(?:the\s+)?$/i.test(s.slice(led.index + led[0].length, e.at)),
     )?.ks,
     n = wide(f),
     p = c.pts[0],
@@ -1361,7 +1362,7 @@ function standing(q: Asked): string | null {
           : all
             ? f.pts.map((_, j) => j)
             : [];
-  if (!J.length || (J.length === n && !all && !since)) return null;
+  if (!J.length || (J.length === n && !all && !since) || (back < 0 && !one)) return null;
   // "After the 1740s" starts in 1750, and "after 1740" may or may not take 1740 in: a block that starts inside what the title leaves out is no reason to refuse it.
   const J1 = till ? null : afterwards(f.pts, q.m.raw.slice(c.at + led.index, c.at + s.length));
   const front = (j: number, w: 1 | -1, k: number) => {
@@ -1369,7 +1370,9 @@ function standing(q: Asked): string | null {
       o = (one ?? every(f)).filter((z) => z !== i).map((z) => f.V[z]![j]);
     return x === null || x === undefined || o.every((z) => z === null || z === undefined || (x - z) * w > 0 || close(x, z)) || k < 0;
   };
-  return ways.some((w) => (J1?.length ? J1 : J).every((j) => front(j, w, 1))) ? null : `${f.rows[i]!} wasn't in front there`;
+  return ways.some((w) => (J1?.length ? J1 : J).every((j) => front(j, (w * back) as 1 | -1, 1)))
+    ? null
+    : `${f.rows[i]!} wasn't ${back < 0 ? "behind" : "in front"} there`;
 }
 /** The words name what was counted and not the whole it is of: "yeses", of people asked. */
 const ofPart = (f: Field, w: string): boolean => meets(wordsOf(f.p.across[0]?.name ?? ""), w) && !meets(wordsOf(f.p.across[1]?.name ?? ""), w);
