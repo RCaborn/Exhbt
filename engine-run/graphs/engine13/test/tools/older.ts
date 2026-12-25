@@ -1,8 +1,0 @@
-import { type AskedPlan, AskedSchema } from "../../asked";
-
-/** An answer to an older wording of the question, as the newest wording has it. For the tools and the tests alone: the site only ever asks the newest. */
-export function newer(old: any): AskedPlan {
-  const f = old.file ?? {},
-    y = Array.isArray(f.y) ? f.y : f.y ? [f.y] : [];
-  return AskedSchema.parse({ also: [], ...old, file: { over: "", times: "", ...f, y } });
-}
