@@ -44,7 +44,7 @@ import { z } from "zod/v4";
 export const FORMS = ["marks", "time", "cloud", "calendar", "shares", "whole", "spreads", "nothing", "tail", "dated", "few"] as const;
 export type Form = (typeof FORMS)[number];
 /** The forms that are each a module of their own, found through forms/index.ts. The last six have no module yet, and a recipe that names one of them draws nothing. */
-export const MORE_FORMS = ["ranges", "stay", "spans", "grid", "scale", "curve", "places", "sift", "net", "clock", "build", "thirds", "field", "tree", "path"] as const;
+export const MORE_FORMS = ["ranges", "stay", "spans", "grid", "scale", "curve", "places", "sift", "net", "clock", "build", "thirds", "field", "tree", "path", "cases", "piles", "panels"] as const;
 export type MoreForm = (typeof MORE_FORMS)[number];
 export const isForm = (v: unknown): v is Form => typeof v === "string" && (FORMS as readonly string[]).includes(v);
 
@@ -471,6 +471,8 @@ export const PlotColumnSchema = z.object({
 export const PlotDataSchema = z.object({
   rows: z.number().int(),
   cols: z.array(PlotColumnSchema).max(PLOT_LIMITS.partColumns),
+  /** Rows of the file that aren't drawn, each with what it held and why it was left out. Kept for the page to show; no picture reads it. */
+  out: z.array(z.object({ name: z.string(), value: z.string(), why: z.string() })).max(40).optional(),
 });
 export type PlotData = z.infer<typeof PlotDataSchema>;
 

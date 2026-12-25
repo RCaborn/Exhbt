@@ -5,7 +5,7 @@ import { r1 } from "../draw/marks";
 import { nice, scale, ticks, type Scale, type Tick } from "../draw/scale";
 import { EDGE, Graph, LEAD, LONG_UNIT, type Layer, type Line, type Scene, type Shade } from "../draw/scene";
 import { fill, number, unit as withUnit } from "../draw/text";
-import { normaliseUnit, squash } from "../num";
+import { normaliseUnit, unitFactor, squash } from "../num";
 import { PLOT_LIMITS, type Fact, type PlotData, type Recipe, type Stated } from "../recipe";
 import { has, sayCol, type Col, type Table } from "../table";
 import { written } from "../written";
@@ -70,7 +70,7 @@ const content = (s: string) => wordsOf(s).filter((w) => !w.small && w.n === unde
 const stepOf = (text: string, v: number): number => { const m = /\d[\d,]*(?:\.(\d+))?|\.(\d+)/.exec(text), typed = Number(m?.[0].replace(/,/g, "")), k = m && typed && v ? Math.abs(v) / typed : 1; return 10 ** -(m?.[1] ?? m?.[2] ?? "").length * (Number.isFinite(k) ? k : 1); };
 /** "14 minutes" and a scale in "min" are one unit. */
 const unitKey = (u: string): string => { const n = normaliseUnit(u), l = n.toLowerCase().replace(/s$/, ""); return Object.keys(LONG_UNIT).find((k) => LONG_UNIT[k]!.replace(/s$/, "") === l) ?? n; };
-const unitsAgree = (said?: string, own?: string): boolean => { if (!said) return own !== "%"; if (!own) return said !== "%" && !/^[£$€]/.test(said); return unitKey(said) === unitKey(own); };
+const unitsAgree = (said?: string, own?: string): boolean => { if (!said) return own !== "%"; if (!own) return said !== "%" && !/^[£$€]/.test(said); return unitKey(said) === unitKey(own) || unitFactor(said, own) === 1 /* "61.6 minutes" of a column in min */; };
 
 /** What follows the number of a time of day: "6 pm", "5 to 7 pm", "6 in the evening". */
 const CLOCK = /^(?::\d\d)?\s?(?:[ap]\.?m\b|o['\u2019]clock|(?:to|and|until|-|\u2013)\s?\d{1,2}(?::\d\d)?\s?[ap]\.?m\b|(?:in the (?:early )?(?:morning|afternoon|evening)|at night)\b)/i;
@@ -136,7 +136,7 @@ export function finish(f: Form, q: Raw, told: Told, text: string): Made {
   const by = q.by ?? "name", names = q.data.cols.find((c) => c.name === by)?.levels ?? [], y = q.y ?? q.data.cols.filter((c) => c.type === "number").slice(0, 1).map((c) => c.name), misses: string[] = [];
   const base: Recipe = { v: 1, form: f.id, ...(q.set ? { set: q.set } : {}), table: q.t.id, y, ...(names.length ? { by } : {}), names: q.names, title: "", minis: [], facts: [], stated: [], from: q.t.from, origin: "ai", misses, ...(q.notes?.length ? { notes: q.notes } : {}) };
   const dress = (title: string, strong: readonly string[], own: boolean): { g: Checked; loose: string[] } => {
-    const strongs = about(names, title, strong), bare: Recipe = { ...base, ...(strongs.length ? { strongs } : {}) }, ties = new Ties(f.facts(new Graph(bare, q.data)), text, q.t.id), t = ties.tie(title), n = !own && told.note?.text ? ties.tie(told.note.text) : null, s = told.tested ? new Ties([], text).tie(told.tested) : null;
+    const strongs = about(names, title, strong), bare: Recipe = { ...base, ...(strongs.length ? { strongs } : {}) }, ties = new Ties(f.facts(new Graph(bare, q.data)), `${text}\n${Object.values(q.names).join(". ")}` /* "their 100 m time", where the column is headed 100 m */, q.t.id), t = ties.tie(title), n = !own && told.note?.text ? ties.tie(told.note.text) : null, s = told.tested ? new Ties([], text).tie(told.tested) : null;
     return { loose: t.loose, g: { recipe: { ...bare, title: t.words, ...(own ? { origin: "code" } : {}), ...(n && !n.loose.length ? { note: n.words, ...(told.note!.on ? { noteOn: told.note!.on } : {}) } : {}), ...(s && !s.loose.length ? { tested: told.tested } : {}), facts: ties.facts.slice(0, PLOT_LIMITS.facts), stated: ties.stated }, data: q.data } };
   };
   const first = dress(told.title, told.strong, false), judge = (d: typeof first, title: string) => (d.loose.length ? [{ rule: "M4" as const, what: `${d.loose.join(", ")} is nowhere in the picture or the write-up` }] : !title ? [{ rule: "M1" as const, what: "no title" }] : f.means(new Graph(d.g.recipe, q.data), { title, text })), a = judge(first, told.title); if (!a.length) return { g: first.g };

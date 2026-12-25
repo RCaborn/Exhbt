@@ -13,6 +13,7 @@ import { formOf, LIST } from "./forms";
 import type { Made, Told } from "./forms/types";
 import { isOffer, named } from "./offers";
 import { deep, fromFile, saidLarge, onlyHere, unseen } from "./every";
+import { withOut } from "./out";
 import { exceptNamed, marksOf, means, onlyTitle, tallied, type Around, type Fault } from "./means";
 import { mend } from "./mend";
 import { paperOf, planOf as sent, type Paper } from "./paper";
@@ -251,6 +252,9 @@ function whole(p: Copied, paper: Paper, material: Material, misses: Misses): { e
 
 /** Everything about one project's graph. `second` is the model's answer to the one follow-up, when there was one, and `looked` the second look's, when it was made. */
 export function graphOf(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
+  const d = graphed(material, paper, answer, second, looked); for (const k of ["plain", "every"] as const) if (d[k]) d[k] = withOut(d[k], material, d.behind); return d;
+}
+function graphed(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
   const seen: { meant?: Seen } = {}, d = drawnOnce(material, paper, answer, second, looked, seen), g = d.show === "none" ? undefined : d[d.show]; if (!g || seen.meant?.answer !== "false") return d;
   // The look read what the marks stand for, and nobody would learn the title from them: the next form of the same numbers is tried, and then the other picture.
   const next = drawnOnce(material, paper, answer, second, looked, {}, keyOf(g)); next.misses.unshift({ id: "means", what: `M11: ${seen.meant.wrong || "the marks don't show what the title says"}` }); return next;
