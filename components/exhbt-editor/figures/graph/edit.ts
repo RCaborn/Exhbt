@@ -1,7 +1,8 @@
 import { conditions, match } from "@/components/graphs/draw/slice";
+import { layout } from "@/components/graphs/draw";
 import { Graph } from "@/components/graphs/draw/scene";
 import { date, number, plural, unit as withUnit } from "@/components/graphs/draw/text";
-import { rowsCalled } from "@/components/graphs/called";
+import { partName, rowsCalled } from "@/components/graphs/called";
 import { slicer } from "@/components/graphs/numbers";
 import type { SectionOf } from "@/lib/exhbt/blocks";
 import { askOf, checkGraph, recipeKept } from "@/lib/graph-check";
@@ -9,12 +10,15 @@ import { looseNumbers } from "@/lib/graph-words";
 import { readCell, wantsCell } from "@/lib/graph-cells";
 import { rowsFileOf } from "@/lib/graph-recipe";
 import { markOf } from "@/lib/graph-twin";
+import { counts, rowFault, rowNote } from "@/lib/graph-values";
 import { formOf, read } from "@/lib/graphs/forms";
+import type { Vouched } from "@/lib/graphs/forms/types";
 import type { MoreForm } from "@/lib/graphs/limits";
 import { recounted } from "@/lib/graphs/recount";
 import { stats } from "@/lib/graphs/num";
 import { isForm, PLOT_LIMITS, type Fact, type PlotData, type Recipe, type Source, type Stated } from "@/lib/graphs/recipe";
-import { printed } from "./words";
+import { kinOf, named, renamedIn } from "./names";
+import { printed, wordsOf as wordsIn } from "./words";
 
 /*
  * Every change a person can make to a graph drawn from their own rows, as one function each (decision 0046). None of
@@ -30,7 +34,8 @@ import { printed } from "./words";
 
 type PlotColumn = PlotData["cols"][number];
 export type GraphSection = SectionOf<"graph">;
-export type Made = { ok: true; section: GraphSection } | { ok: false; why: string };
+/** `told` is what the change did besides what was asked, in a sentence or two: the title gave way, or a row is off the graph. */
+export type Made = { ok: true; section: GraphSection; told?: string } | { ok: false; why: string };
 
 /** The rows kept inside the project, or none when they are in a file or there are none. */
 export const rowsOf = (r?: Recipe): PlotData | undefined => (r?.data && "in" in r.data ? r.data.in : undefined);
@@ -40,19 +45,11 @@ export const lessOf = (r: Recipe, keys: readonly (keyof Recipe)[]): Recipe => Ob
 const nameOf = (r: Recipe, n = "") => r.names[n]?.trim() || n;
 /** Whether the graph is in one of the newer forms. */
 const isOwn = (r: Recipe): boolean => !isForm(r.form);
-/**
- * The name of a newer form's column, or null for one it keeps for itself: where a place stands on the map, the short
- * name of a borough. A second pair of dates goes by the first pair's names: "Planned start" and so "Actual start".
- */
-function ownName(r: Recipe, col: string): string | null {
-  const said = r.names[col]?.trim(), pair = /^b([01])$/.exec(col), [a, b, one] = pair ? [r.names.a, r.names.b, r.names[`a${pair[1]}`]] : [];
-  return said || (a && b && one?.includes(a) ? one.replace(a, b) : null);
-}
 /** The columns a person reads and types in, with the name each goes by. A newer form can have two of one name, the act and its short name, and they are told apart. */
 export const gridCols = (r: Recipe, rows: PlotData): { col: PlotColumn; name: string }[] => {
   const seen = new Set<string>();
   return rows.cols.flatMap((col) => {
-    const said = isOwn(r) ? ownName(r, col.name) : nameOf(r, col.name);
+    const said = isOwn(r) ? partName(r, col.name) : nameOf(r, col.name);
     if (col.type === "other" || said === null) return [];
     const name = !isOwn(r) ? said : seen.has(upper(said)) ? `${upper(said)}, second column` : upper(said);
     seen.add(name);
@@ -64,13 +61,16 @@ export const gridCols = (r: Recipe, rows: PlotData): { col: PlotColumn; name: st
 
 /** What the check says, in words for the person whose graph it is. */
 function plainly(why: string): string {
-  if (/^Nothing in the graph is called|row that isn't there/.test(why)) return "The words point at a row that isn't in the numbers any more.";
+  if (/^Nothing in the graph is called|row that isn't there/.test(why)) return "The words are about a row that would go. Change them under Words first, and then take the row out.";
   if (/doesn't suit|no name|doesn't have a value|share a name/.test(why)) return "These numbers can't be drawn as this graph.";
   if (/rows don't give|prints as|can't settle|doesn't hold|said of rows|past every row|says .*write-up says/.test(why)) return "A number in the words can't be worked out from these rows.";
   if (/too much text|too long/.test(why)) return "That's too long for a graph.";
   if (/too many rows/.test(why)) return "That's more rows than a graph keeps.";
   if (/characters that can't be shown/.test(why)) return "That has a character that can't be shown.";
-  return "The graph can't be drawn that way.";
+  if (/isn't a number this graph gives/.test(why)) return "The words use a number these rows no longer give. Change the words first, then the row.";
+  if (/hang from one of its own/.test(why)) return "A branch can't hang from itself or from a branch under it. Choose another branch for it.";
+  if (/too many columns/.test(why)) return "That's more columns than a graph keeps.";
+  return "The graph can't be drawn from the numbers this leaves, so nothing was changed. Look for a gap in the row, or start another graph from your file.";
 }
 
 /**
@@ -156,10 +156,22 @@ const clockOf = (t: string) => (/^midnight$/i.test(t) ? "00:00 on the clock" : /
 /** Where rows are read by code, cell by cell, and the most copied ones a person is shown. */
 const FILES = new Set<Source["kind"]>(["csv", "sheet"]), COPIED = 60, FIRST = 4;
 
+const COUNTED = "Worked out from your rows";
+/**
+ * What a number of a newer form is, for a person: the name its form gives it. A form's `says` is a list of words to look
+ * for in a title, never for reading, so without a name it goes by the row and the column it is of.
+ */
+function personSaid(r: Recipe, rows: PlotData, v: Vouched & { name?: string }): string {
+  if (v.name?.trim()) return upper(v.name.trim());
+  const [part = "", ...rest] = v.key.split(":"), names = new Set(rows.cols.flatMap((c) => c.levels ?? [])), of = rest.join(":"), col = rows.cols.some((c) => c.name === part) ? r.names[part]?.trim() : "";
+  const each = names.has(of) ? [of] : of.split(/[:|/]/).filter((t) => names.has(t));
+  return each.length ? upper([each.join(", "), col && col.charAt(0).toLowerCase() + col.slice(1)].filter(Boolean).join(", ")) : COUNTED;
+}
+
 /** Every number the graph says, with where it was copied from: the ones in its words first, in the order they are read, then the rest it marks. For a few rows, every number drawn. */
 export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quotes: readonly string[] = []): Stand[] {
   const place = placeOf(r.from), say = printed(r), out: Stand[] = [], cells = new Set<string>();
-  const own = rows && formOf(r.form), G = own && read({ recipe: r, data: rows }), says = new Map(G ? own.facts(G).map((v) => [v.key, v.says]) : []);
+  const own = rows && formOf(r.form), G = own && read({ recipe: r, data: rows }), says = new Map(G ? own.facts(G).map((v) => [v.key, personSaid(r, rows, v)]) : []);
   const facts = new Map(r.facts.map((f) => [f.id, f])), stated = new Map(r.stated.map((q) => [q.id, q]));
   const add = (id: string, said: boolean) => {
     if (out.some((q) => q.id === id)) return;
@@ -176,7 +188,7 @@ export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quot
     }
     if (!rows) return void out.push({ id, text, what, from: place, said });
     // A newer form knows each of its numbers by a name of its own, and what it is in words.
-    if (f.key) return void out.push({ id, text, what: upper(says.get(f.key) ?? ""), from: place, said });
+    if (f.key) return void out.push({ id, text, what: says.get(f.key) ?? COUNTED, from: place, said });
     if (f.where && f.kind === "value") cells.add(`${f.cols[0]} ${f.where}`);
     out.push(f.kind === "value" ? { id, text, what, from: `${place}${rowSaid(r, rows, f.where)}`, said } : { id, text, what: madeOf(r, rows, f), from: place, said });
   };
@@ -187,7 +199,7 @@ export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quot
   if (r.form === "few") r.y.forEach((id) => add(id, true));
   (r.steps ?? []).forEach((id) => add(id, false));
   // Words with no number of the graph's in them: the first few the picture stands on, so there is always something to hold it up against.
-  if (G && !out.length) for (const v of own.facts(G).slice(0, FIRST)) out.push({ id: v.key, text: withUnit(number(v.value, v.dp), v.unit), what: upper(v.says), from: place, said: false });
+  if (G && !out.length) for (const v of own.facts(G).slice(0, FIRST)) out.push({ id: v.key, text: withUnit(number(v.value, v.dp), v.unit), what: personSaid(r, rows!, v), from: place, said: false });
   // Rows copied out of a write-up are looked at one by one, as the form itself reads them out. The ones taken straight from a file are the file's.
   if (G && !FILES.has(r.from.kind) && rows.rows <= COPIED) {
     const { heads, rows: lines } = own.table(G);
@@ -315,7 +327,8 @@ function pointed(r: Recipe, col: string, was: string, now: string): Recipe {
   const one = (s: string) => (s.toLowerCase() === was.toLowerCase() ? now : s);
   return {
     ...r,
-    facts: r.facts.map((f) => (f.where ? { ...f, where: where(f.where) } : f)),
+    // A newer form finds a number by its own key, which has the row's name in it: "est:In a society".
+    facts: r.facts.map((f) => ({ ...f, ...(f.where ? { where: where(f.where) } : {}), ...(f.key && isOwn(r) ? { key: f.key.split(":").map((k, i) => (i ? one(k) : k)).join(":") } : {}) })),
     ...(r.noteOn ? { noteOn: r.noteOn.toLowerCase() === was.toLowerCase() ? now : where(r.noteOn) } : {}),
     ...(r.strong ? { strong: one(r.strong) } : {}),
     ...(r.strongs ? { strongs: r.strongs.map(one) } : {}),
@@ -324,28 +337,94 @@ function pointed(r: Recipe, col: string, was: string, now: string): Recipe {
   };
 }
 
+/** Rows with a gap that are looked at one by one, to say whether the graph has them. A long table with many gaps is as it was read. */
+const LOOKED = 12;
+/** What the grid says beside each row, "" for most: a value that can't be, or that the graph leaves the row out. */
+export function rowsSaid(r: Recipe, rows: PlotData): string[] {
+  if (!isOwn(r)) return Array.from({ length: rows.rows }, () => "");
+  const seen = gridCols(r, rows).filter(({ col }) => col.v);
+  let left = r.form === "net" ? 0 : LOOKED;
+  return Array.from({ length: rows.rows }, (_, i) => {
+    const said = rowFault(r, rows, i) || rowNote(r, rows, i);
+    if (said || !seen.some(({ col }) => col.v![i] === null) || left-- <= 0 || counts(r, rows, i)) return said;
+    return "This row isn't on the graph. Fill in its empty cells, or remove it.";
+  });
+}
+
 export type Edited = { ok: true; recipe: Recipe; rows: PlotData } | { ok: false; why: string };
 const swapAt = <T,>(a: readonly T[], i: number, v: T): T[] => a.map((q, k) => (k === i ? v : q));
 
+/** The most letters in a name of a newer form: "Increase of Rent and Mortgage Interest (War Restrictions) Act" is 62. */
+const STATEMENT = 90;
+/** And in what is kept beside a row, which can be a sentence of the write-up's. */
+const SENTENCE = 400;
+/** Whether a newer form's column holds sentences, which a press on the row says, and not names. */
+const isSentences = (r: Recipe, rows: PlotData, c: PlotColumn): boolean => !!c.levels && c.name !== r.by && kinOf(r, rows, c.name).length < 2 && c.levels.some((l) => l.split(" ").length > 4);
+/** Whether each row has a name in this column that no other has. */
+const eachItsOwn = (c: PlotColumn): boolean => { const v = c.v!.filter((q) => q !== null); return new Set(v).size === v.length; };
+
 /** One cell changed. A number may bring more decimals than its column has. A name of a row that is alone in its group is the group's new name. */
 export function withCell(r: Recipe, rows: PlotData, col: string, i: number, text: string): Edited {
+  const e = typedOver(r, rows, col, i, text);
+  if (!e.ok || !isOwn(r)) return e;
+  // A value that can't be is refused. One that was there already, in their own file, doesn't stand in the way of the rest of the row.
+  const why = rowFault(e.recipe, e.rows, i);
+  return why && why !== rowFault(r, rows, i) ? { ok: false, why } : e;
+}
+/** The section with one cell changed, or why not. A change that takes the row off the graph says so. */
+export function cellIn(s: GraphSection, col: string, i: number, text: string): Made {
+  const r = s.recipe!, rows = rowsOf(r);
+  if (!rows) return { ok: false, why: "These rows are kept in a file. Change the file and use it again." };
+  const e = withCell(r, rows, col, i, text);
+  if (!e.ok) return e;
+  const kept = sentencesAfter(r, rows, e.rows, col, i), m0 = withRows(s, e.recipe, kept.rows, kept.old), m: Made = m0.ok && kept.told ? { ...m0, told: [kept.told, m0.told].filter(Boolean).join(" ") } : m0;
+  if (!m.ok || !isOwn(r) || rowNote(e.recipe, kept.rows, i) || !counts(r, rows, i) || counts(m.section.recipe!, kept.rows, i)) return m;
+  return text.trim() ? { ok: false, why: "The graph can't show this row with that value, so it wasn't changed." } : { ...m, told: [`Row ${i + 1} is off the graph until that cell is filled in.`, m.told].filter(Boolean).join(" ") };
+}
+/** The numbers a line prints, to the places it prints them: "−0.37 to 1,200". One under ten with no decimals turns up anywhere, so it stands for nothing. */
+const numbersIn = (t: string): { n: number; dp: number }[] =>
+  [...t.replace(/[\u2212\u2013](?=\d)/g, "-").matchAll(/(?<![\d.])-?\d[\d,]*(?:\.(\d+))?/g)].map((m) => ({ n: Number(m[0].replace(/,/g, "")), dp: m[1]?.length ?? 0 })).filter((q) => q.dp > 0 || Math.abs(q.n) >= 10);
+const prints = (t: string, v: number) => numbersIn(t).some((q) => Math.abs(Math.abs(q.n) - Math.abs(v)) <= 0.501 * 10 ** -q.dp);
+/** The rows after a number was changed, without the write-up's sentences that still give the old one: a press on the row would say it. They come back with the number. */
+function sentencesAfter(r: Recipe, was: PlotData, now: PlotData, col: string, i: number): { rows: PlotData; told: string; old?: number } {
+  const c = colOf(was, col), old = c?.v && !c.levels && c.type !== "date" ? c.v[i] : null, none = { rows: now, told: "" };
+  if (!isOwn(r) || !c?.v || c.levels) return none;
+  const said = (q: PlotColumn) => isSentences(r, was, q);
+  const first = BEFORE.get(wordsKey(r))?.rows, back = first?.rows === now.rows ? { ...now, cols: now.cols.map((q) => (said(q) ? (colOf(first, q.name) ?? q) : q)) } : null;
+  if (back && first && sameRows(back, first)) return { rows: back, told: "" };
+  if (old === null || old === undefined) return none;
+  const v = old / 10 ** (c.dp ?? 0), after = colOf(now, col)!;
+  if (after.v![i] !== null && Math.abs(after.v![i]! / 10 ** (after.dp ?? 0) - v) < 1e-9) return none;
+  let gone = false;
+  const cols = now.cols.map((q) => {
+    if (!said(q)) return q;
+    const off = new Set(q.levels!.flatMap((l, k) => (prints(l, v) ? [k] : [])));
+    if (!q.v!.some((k) => k !== null && off.has(k))) return q;
+    gone = true;
+    return { ...q, v: q.v!.map((k) => (k !== null && off.has(k) ? null : k)) };
+  });
+  return gone ? { rows: { ...now, cols }, told: `The sentence from your write-up that said ${number(v, c.dp ?? 0)} is off the graph, because the number has changed.`, old: v } : { ...none, old: v };
+}
+function typedOver(r: Recipe, rows: PlotData, col: string, i: number, text: string): Edited {
   const c = colOf(rows, col), t = text.trim();
   if (!c) return { ok: false, why: "That column isn't there." };
   const put = (next: PlotColumn): PlotData => ({ ...rows, cols: rows.cols.map((q) => (q.name === col ? next : q)) });
   if (!c.v) return { ok: true, recipe: r, rows: put({ ...c, text: swapAt(c.text ?? [], i, t.slice(0, 40)) }) };
+  if (!t && c.levels && isOwn(r) && col !== r.by && c.levels.length > 2 && kinOf(r, rows, col).length < 2 && !(r.form === "tree" && col === "up")) return { ok: true, recipe: r, rows: tidy(put({ ...c, v: swapAt(c.v, i, null) }), r, rows) };
   if (!t) return c.levels ? { ok: false, why: "A row needs its name." } : { ok: true, recipe: r, rows: put({ ...c, v: swapAt(c.v, i, null), ...(c.say ? { say: swapAt(c.say, i, "") } : {}) }) };
   if (c.levels) {
     const old = c.v[i], k = c.levels.findIndex((l) => l.toLowerCase() === t.toLowerCase()), alone = old !== null && old !== undefined && c.v.filter((v) => v === old).length === 1;
-    if (t.length > PLOT_LIMITS.nameChars) return { ok: false, why: "That name is too long." };
+    // A statement people were asked about is a name too, and longer than most: it may be as long as the longest the graph came with.
+    if (t.length > Math.max(PLOT_LIMITS.nameChars, isOwn(r) ? Math.max(STATEMENT, ...c.levels.map((l) => l.length), ...(col !== r.by && kinOf(r, rows, col).length < 2 ? [SENTENCE] : [])) : 0)) return { ok: false, why: "That name is too long." };
     if (r.form === "tree" && col === "up" && k !== old) {
       if (k < 0) return { ok: false, why: `Nothing in the graph is called ${t}.` };
       const who = colOf(rows, "name")!, me = who.v![i]!;
       // Followed up from there, it must not come back to this one.
       for (let at: number | null = k, n = 0; at !== null && n <= rows.rows; at = c.v[who.v!.indexOf(at)] ?? null, n++) if (at === me) return { ok: false, why: `${who.levels![me]} can't hang from ${me === k ? "itself" : `${c.levels[k]}, which hangs from it`}.` };
     }
-    if (k >= 0 && k !== old) return alone && (r.small || isOwn(r)) ? { ok: false, why: `There's a row called ${c.levels[k]} already.` } : { ok: true, recipe: r, rows: tidy(put({ ...c, v: swapAt(c.v, i, k) }), r) };
-    if (alone || k === old) return { ok: true, recipe: pointed(r, col, c.levels[old!]!, t), rows: put({ ...c, levels: swapAt(c.levels, old!, t) }) };
-    return { ok: true, recipe: r, rows: tidy(put({ ...c, levels: [...c.levels, t], v: swapAt(c.v, i, c.levels.length), at: undefined }), r) };
+    if (k >= 0 && k !== old) return alone && (r.small || (isOwn(r) && col === r.by && r.form !== "path" && eachItsOwn(c))) ? { ok: false, why: `There's a row called ${c.levels[k]} already.` } : { ok: true, recipe: r, rows: tidy(put({ ...c, v: swapAt(c.v, i, k) }), r, rows) };
+    if (alone || k === old) return { ok: true, recipe: pointed(r, col, c.levels[old!]!, t), rows: renamedIn(r, rows, col, old!, t) };
+    return { ok: true, recipe: r, rows: tidy(named(r, put({ ...c, v: swapAt(c.v, i, c.levels.length), at: undefined }), col, [...c.levels, t]), r, rows) };
   }
   if (c.type === "date") {
     const say = c.say ? { say: swapAt(c.say, i, "") } : {};
@@ -358,41 +437,94 @@ export function withCell(r: Recipe, rows: PlotData, col: string, i: number, text
   const v = swapAt(c.v.map((q) => (q === null ? null : whole(q * up))), i, whole(got.n * 10 ** dp));
   return v.some((q) => q !== null && Math.abs(q) > Number.MAX_SAFE_INTEGER) ? { ok: false, why: "That number is too large." } : { ok: true, recipe: r, rows: put({ ...c, dp, v, ...(c.say ? { say: swapAt(c.say, i, got.say ?? "") } : {}) }) };
 }
-/** Names no row has are let go, unless they stand at places of their own along the axis. */
-function tidy(d: PlotData, r?: Recipe): PlotData {
+/**
+ * Names no row has any more are let go. Columns whose names are one list keep one list (names.ts). In a newer form a
+ * name's place in its list can mean something (the first of two sides stands on the left), so only a name some row had
+ * before the change, `was`, is ever let go, and never one of a pair. In the older ones a name stays while it stands at a
+ * place of its own along the axis.
+ */
+function tidy(d: PlotData, r: Recipe | undefined, was: PlotData): PlotData {
+  const own = !!r && isOwn(r), had = (c: PlotColumn, k: number) => (colOf(was, c.name)?.v ?? []).includes(k) || k >= (colOf(was, c.name)?.levels?.length ?? 0);
   // A newer form can hold a number for each name, in the names' own order (Recipe.set).
-  const steps = r?.set && Object.values(r.set).flatMap((v) => (Array.isArray(v) && typeof v[0] === "number" ? [v.length] : []));
+  const steps = r?.set ? Object.values(r.set).flatMap((v) => (Array.isArray(v) && typeof v[0] === "number" ? [v.length] : [])) : [];
   return {
     ...d,
     cols: d.cols.map((c) => {
-      if (!c.levels || !c.v || c.at || steps?.includes(c.levels.length)) return c;
-      const used = c.levels.map((_, k) => c.v!.includes(k));
-      if (used.every(Boolean)) return c;
-      const to = c.levels.map((_, k) => used.slice(0, k).filter(Boolean).length);
-      return { ...c, levels: c.levels.filter((_, k) => used[k]), v: c.v.map((v) => (v === null ? null : to[v]!)) };
+      if (!c.levels || !c.v || c.at || steps.includes(c.levels.length) || (own && c.levels.length <= 2)) return c;
+      const kin = kinOf(r, d, c.name).flatMap((n) => colOf(d, n) ?? []);
+      const kept = c.levels.map((_, k) => kin.some((q) => q.v?.includes(k)) || (own && !kin.some((q) => had(q, k))));
+      if (kept.every(Boolean)) return c;
+      const to = c.levels.map((_, k) => kept.slice(0, k).filter(Boolean).length);
+      return { ...c, levels: c.levels.filter((_, k) => kept[k]), v: c.v.map((v) => (v === null ? null : to[v]!)) };
     }),
   };
 }
-export const withoutRow = (rows: PlotData, i: number, r?: Recipe): PlotData => {
-  const cut = <T,>(a?: T[]) => a?.filter((_, k) => k !== i);
-  return tidy({ rows: rows.rows - 1, cols: rows.cols.map((c) => ({ ...c, ...(c.v ? { v: cut(c.v) } : {}), ...(c.text ? { text: cut(c.text) } : {}), ...(c.say ? { say: cut(c.say) } : {}) })) }, r);
+const without = (rows: PlotData, out: ReadonlySet<number>): PlotData => {
+  const cut = <T,>(a?: T[]) => a?.filter((_, k) => !out.has(k));
+  return { rows: rows.rows - out.size, cols: rows.cols.map((c) => ({ ...c, ...(c.v ? { v: cut(c.v) } : {}), ...(c.text ? { text: cut(c.text) } : {}), ...(c.say ? { say: cut(c.say) } : {}) })) };
 };
-/** One more row at the end, as the last one reads, so there is something to type over. A row that has a name of its own gets a new one. */
+export const withoutRow = (rows: PlotData, i: number, r?: Recipe): PlotData => tidy(without(rows, new Set([i])), r, rows);
+/** The section with a row taken out. A person in a network takes their links with them, and a branch that others hang from stays until they have gone. */
+export function rowOut(s: GraphSection, i: number): Made {
+  const r = s.recipe!, rows = rowsOf(r);
+  if (!rows) return { ok: false, why: "These rows are kept in a file. Change the file and use it again." };
+  const name = colOf(rows, "name"), who = name?.v?.[i], called = who === null || who === undefined ? "" : name!.levels![who]!;
+  if (r.form === "tree" && called) {
+    const on = colOf(rows, "up")!.v!.filter((v) => v === who).length;
+    if (on) return { ok: false, why: `${number(on)} ${on === 1 ? "row hangs" : "rows hang"} from ${called}. Move ${on === 1 ? "it" : "them"} to another branch or remove ${on === 1 ? "it" : "them"}, and then this row can go.` };
+  }
+  const links = r.form === "net" && called ? ["from", "to"].flatMap((n) => (colOf(rows, n)?.v ?? []).flatMap((v, k) => (v === who ? [k] : []))) : [], out = new Set([i, ...links]);
+  if (rows.rows - out.size < 1) return { ok: false, why: "A graph needs at least one row." };
+  const left = tidy(without(rows, out), r, rows), still = new Set(left.cols.flatMap((c) => c.levels?.filter((_, k) => c.v?.includes(k)).map((l) => l.toLowerCase()) ?? []));
+  // Words that point at the row go with it: a name drawn darker, and a note beside it.
+  const strongs = r.strongs?.filter((n) => still.has(n.toLowerCase())), bare = isOwn(r) && called && !still.has(called.toLowerCase()) ? { ...lessOf(r, ["strongs", ...(r.noteOn?.toLowerCase() === called.toLowerCase() ? (["note", "noteOn"] as const) : [])]), ...(strongs?.length ? { strongs } : {}) } : r;
+  const m = withRows(s, bare, left);
+  return m.ok && out.size > 1 ? { ...m, told: [`${called} has gone, with ${out.size === 2 ? "the 1 link" : `the ${number(out.size - 1)} links`} they had.`, m.told].filter(Boolean).join(" ") } : m;
+}
+/** What a row can't be typed into: a newer form keeps where a place stands on its map, or the like, in columns nobody sees. */
+const unseen = (r: Recipe, rows: PlotData) => (r.form === "places" && rows.cols.some((c) => c.name === "x" || c.name === "y") ? "The map takes where each place stands from your file. Add the place there and use the file again." : "");
+/**
+ * One more row at the end. A newer form gets an empty one, which is off the graph until it is typed in, wherever an
+ * empty row leaves the graph as it was. Otherwise it reads as the last one does, so there is something to type over,
+ * and a row that has a name of its own gets a new one.
+ */
 export function withRow(r: Recipe, rows: PlotData): PlotData {
+  if (isOwn(r)) {
+    const bare: PlotData = { rows: rows.rows + 1, cols: rows.cols.map((c) => ({ ...c, ...(c.v ? { v: [...c.v, null] } : {}), ...(c.text ? { text: [...c.text, ""] } : {}), ...(c.say ? { say: [...c.say, ""] } : {}) })) };
+    if (!counts(r, bare, rows.rows) && drawsAlike(r, rows, bare)) return bare;
+  }
   const last = rows.rows - 1;
-  return {
+  let next: PlotData = {
     rows: rows.rows + 1,
     cols: rows.cols.map((c) => {
       const more = { ...(c.text ? { text: [...c.text, ""] } : {}), ...(c.say ? { say: [...c.say, ""] } : {}) };
       if (!c.v) return { ...c, ...more };
-      if (c.levels && new Set(c.v).size === c.v.length) {
-        let n = c.levels.length + 1;
-        while (c.levels.some((l) => l.toLowerCase() === `row ${n}`)) n++;
-        return { ...c, ...more, levels: [...c.levels, `Row ${n}`], v: [...c.v, c.levels.length], at: undefined };
-      }
       return { ...c, ...more, v: [...c.v, c.levels || c.name === r.x || c.type === "date" || isOwn(r) ? c.v[last]! : r.y.includes(c.name) ? c.v[last]! : null] };
     }),
   };
+  for (const c of rows.cols)
+    if (c.levels && c.v && new Set(c.v).size === c.v.length) {
+      let n = c.levels.length + 1;
+      while (c.levels.some((l) => l.toLowerCase() === `row ${n}`)) n++;
+      const levels = [...c.levels, `Row ${n}`];
+      next = named(r, next, c.name, levels);
+      next = { ...next, cols: next.cols.map((q) => (q.name === c.name ? { ...q, levels, v: [...c.v!, c.levels!.length], at: undefined } : q)) };
+    }
+  return next;
+}
+/** Whether a graph with an empty row at its end draws, and says what it said. */
+function drawsAlike(r: Recipe, was: PlotData, now: PlotData): boolean {
+  try {
+    const say = (d: PlotData) => { const g = recounted({ recipe: { ...r, data: undefined }, data: d }).recipe; return JSON.stringify([g.title, g.note, g.facts.map((f) => f.text)]); };
+    return say(was) === say(now) && !/NaN|undefined/.test(layout({ recipe: { ...r, data: undefined }, data: now }, 680).svg);
+  } catch {
+    return false;
+  }
+}
+/** The section with a row more at the end. */
+export function rowMore(s: GraphSection): Made {
+  const r = s.recipe!, rows = rowsOf(r), why = rows ? unseen(r, rows) : "These rows are kept in a file. Change the file and use it again.";
+  return why ? { ok: false, why } : withRows(s, r, withRow(r, rows!));
 }
 
 const PLACES = (t: string) => /\.(\d+)/.exec(t)?.[1]!.length ?? 0;
@@ -486,10 +618,71 @@ export function refigured(r: Recipe, was: PlotData, now: PlotData): Recipe {
 /** Whether the rows can be edited here: they are in the project, there are few enough, and none was left out of the drawing. */
 export const canEditRows = (r?: Recipe): boolean => !!rowsOf(r) && rowsOf(r)!.rows <= PLOT_LIMITS.inlineRows && !(r!.thin && r!.thin.of > r!.thin.shown);
 
-/** The section with its rows changed: every number that depends on them is worked out again. */
-export function withRows(s: GraphSection, recipe: Recipe, now: PlotData): Made {
+/**
+ * The words a graph had before code put a title of its own in the place of the person's, by what the graph says now. A
+ * number is typed a figure at a time ("1", "18", "186"), so a title is untrue for a moment and true again, and a row
+ * can be added and taken out. Whenever the rows bear the person's own words out again, those words come back. Kept while
+ * the page is open: the project holds only what is on the graph.
+ */
+type Before = { recipe: Recipe; rows: PlotData; renamed?: boolean };
+const BEFORE = new Map<string, Before>(), HELD = 200;
+const wordsKey = (r: Recipe) => JSON.stringify([r.from, r.table, r.title, r.note, r.tested, r.strong, r.strongs, r.facts, r.stated]);
+const sameRows = (a: PlotData, b: PlotData) => a.rows === b.rows && JSON.stringify(a.cols) === JSON.stringify(b.cols);
+
+/** The section with its rows changed: every number that depends on them is worked out again. `old` is what a changed cell held. */
+export function withRows(s: GraphSection, recipe: Recipe, now: PlotData, old?: number): Made {
   const was = rowsOf(s.recipe);
   if (!was || now.rows < 1) return { ok: false, why: "A graph needs at least one row." };
-  const next = refigured(recipe, was, now), thin = next.thin ? { thin: { ...next.thin, shown: now.rows, of: now.rows } } : {};
-  return remade(s, { ...next, ...thin, data: { in: now } }, now);
+  const own = isOwn(recipe), had: Before = BEFORE.get(wordsKey(s.recipe!)) ?? { recipe: s.recipe!, rows: was }, renamed = had.renamed || recipe !== s.recipe;
+  const finish = (r: Recipe) => remade(s, { ...r, ...(r.thin ? { thin: { ...r.thin, shown: now.rows, of: now.rows } } : {}), names: recipe.names, data: { in: now } }, now);
+  let next: Recipe | undefined, made: Made | undefined;
+  if (sameRows(had.rows, now)) [next, made] = [had.recipe, finish(had.recipe)];
+  else if (own && !renamed && had.recipe !== s.recipe) {
+    const again = refigured(had.recipe, had.rows, now);
+    if (again.title === had.recipe.title) [next, made] = [again, finish(again)];
+  }
+  if (!made?.ok || !next) {
+    next = refigured(recipe, was, now);
+    made = finish(next);
+  }
+  if (!made.ok) return made;
+  // A line under the graph that gives a number these rows gave, and don't any more, would contradict the picture over it.
+  const over = own && next !== had.recipe ? contradicts(recipe, was, next, now, old) : [];
+  if (over.length) {
+    const less = lessOf(next, over.includes("note") ? [...over, "noteOn"] : over), again = finish(less);
+    if (again.ok) [next, made] = [less, again];
+  }
+  const key = wordsKey(made.section.recipe!);
+  BEFORE.delete(key);
+  if (!sameRows(had.rows, now)) BEFORE.set(key, { ...had, renamed });
+  if (BEFORE.size > HELD) BEFORE.delete(BEFORE.keys().next().value!);
+  const told = own ? [swapped(recipe, next, had.recipe), ...over.map((k) => `The line “${wordsIn(recipe[k]!, recipe).text}” has a number these rows no longer give, so it's off the graph. You can write it again under Words.`)].filter(Boolean).join(" ") : "";
+  return told ? { ...made, told } : made;
+}
+/** Which of the lines under a graph print a number the rows gave before a change and don't after it. */
+function contradicts(r: Recipe, was: PlotData, next: Recipe, now: PlotData, old?: number): ("tested" | "note")[] {
+  const numbersOf = (k: "tested" | "note") => numbersIn(wordsIn(r[k]!, r).text), lines = (["tested", "note"] as const).filter((k) => r[k] && r[k] === next[k] && numbersOf(k).length);
+  if (!lines.length) return [];
+  const held = (q: Recipe, d: PlotData) => {
+    const f = formOf(q.form)!, g = read({ recipe: q, data: d } as Parameters<typeof read>[0]), facts = f.facts(g), sheet = f.table(g);
+    // How many there are of something is the number a line gives most: "42 volunteers", "16 from the top field".
+    const counts = new Map(facts.flatMap((v) => (!v.unit && !v.dp && v.value >= 10 ? [[v.key, v.value] as const] : []))).set("", d.rows);
+    return { counts, all: [f.count(g, false), f.speak(g), ...sheet.rows.flat(), ...facts.map((v) => number(v.value, v.dp))].join(" ; ") };
+  };
+  try {
+    const a = held(r, was), b = held(next, now);
+    return lines.filter((k) => numbersOf(k).some((q) => {
+      const of = q.dp ? [] : [...a.counts].filter(([, v]) => v === q.n);
+      return (old !== undefined && prints(number(old, q.dp), q.n)) || (of.length > 0 && of.every(([key]) => b.counts.get(key) !== q.n)) || (prints(a.all, q.n) && !prints(b.all, q.n));
+    }));
+  } catch {
+    return [];
+  }
+}
+/** What a person is told when their words gave way, or came back. */
+function swapped(was: Recipe, now: Recipe, theirs: Recipe): string {
+  if (was.title === now.title) return "";
+  if (now.title === theirs.title) return "Your title fits these numbers again, so it is back.";
+  const lost = was.note && !now.note;
+  return `Your title doesn't fit these numbers any more. The graph now says “${wordsIn(now.title, now).text}”${lost ? ", and the note has gone" : ""}. You can write your own under Words.`;
 }

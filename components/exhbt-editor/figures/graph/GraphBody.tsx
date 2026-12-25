@@ -16,7 +16,7 @@ import { useEnv, useRuntime } from "../../context";
 import { labelOf } from "../../labels";
 import { useDoc, useSection, useStore } from "../../store";
 import { Doubts } from "./Doubts";
-import { axesOf, canEditRows, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, rowsOf, standsOn, withCell, withoutRow, withRow, withRows, type GraphSection, type Made, type Stand } from "./edit";
+import { axesOf, canEditRows, cellIn, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, rowMore, rowOut, rowsOf, standsOn, type GraphSection, type Made, type Stand } from "./edit";
 import { NewGraph } from "./NewGraph";
 import { RowsGrid } from "./RowsGrid";
 import { TiedField } from "./TiedField";
@@ -64,7 +64,7 @@ function Body({ id }: { id: string }): ReactNode {
   const s = useSection(id), label = useDoc((d) => labelOf(d, id)).toLowerCase(), undo = useDoc(() => store.undoLabel());
   const section = s?.kind === "graph" && s.recipe ? s : null;
   const { rows, state } = useRows(section?.recipe), other = useRows(section?.other);
-  const [why, setWhy] = useState("");
+  const [why, setWhy] = useState(""), [told, setTold] = useState("");
   // The button goes once it is pressed, so the focus goes to what it says instead.
   const done = useRef<HTMLParagraphElement>(null), toDone = useRef(false), waiting = !!section && !isSaid(section);
   useEffect(() => {
@@ -81,6 +81,7 @@ function Body({ id }: { id: string }): ReactNode {
     const m = make(now);
     if (!m.ok) return m.why;
     store.patch(id, () => m.section, name);
+    setTold(m.told ?? "");
     return "";
   };
   const words = (put: (r: Recipe) => Recipe, name?: string) => change((now) => remade(now, put(now.recipe!), rows), name);
@@ -93,6 +94,7 @@ function Body({ id }: { id: string }): ReactNode {
         <Graph recipe={apart(recipe)} rows={rows} theme={env.theme} />
         {waiting && <Doubts words={section.ask?.marked ?? []} />}
       </div>
+      {rowsFileOf(recipe) && <p className="text-sm text-graphite">This graph has more than 400 rows, so your page shows a plain version of it. You see that version before you publish.</p>}
       {section.other && other.state === "ready" && <Pair section={section} rows={rows} otherRows={other.rows} onSwap={() => press((now) => { const next = swapPair(now); return remade(next, next.recipe!, other.rows); }, `switch ${label}`)} />}
       <RightOrNot
         key={id}
@@ -100,7 +102,10 @@ function Body({ id }: { id: string }): ReactNode {
         waiting={waiting}
         list={standsOn(recipe, rows, section.ask?.quotes)}
       />
-      <div aria-live="polite">{why && <p className="text-error">{why}</p>}</div>
+      <div aria-live="polite">
+        {why && <p className="text-error">{why}</p>}
+        {told && <p data-told>{told}</p>}
+      </div>
       <div className="xe-graph-parts">
         <Part name="Words">
           <TiedField key={`${id} title`} label="Title" stored={recipe.title} recipe={recipe} max={160} send={(t, first) => words((r) => ({ ...r, title: t }), first ? `edit ${label}'s title` : undefined)} />
@@ -121,14 +126,9 @@ function Body({ id }: { id: string }): ReactNode {
             <RowsGrid
               recipe={recipe}
               rows={rows!}
-              setCell={(col, i, t, first) =>
-                change((now) => {
-                  const e = withCell(now.recipe!, rowsOf(now.recipe)!, col, i, t);
-                  return e.ok ? withRows(now, e.recipe, e.rows) : e;
-                }, first ? `edit ${label}'s numbers` : undefined)
-              }
-              removeRow={(i) => press((now) => withRows(now, now.recipe!, withoutRow(rowsOf(now.recipe)!, i, now.recipe!)), `remove a row from ${label}`)}
-              addRow={() => press((now) => withRows(now, now.recipe!, withRow(now.recipe!, rowsOf(now.recipe)!)), `add a row to ${label}`)}
+              setCell={(col, i, t, first) => change((now) => cellIn(now, col, i, t), first ? `edit ${label}'s numbers` : undefined)}
+              removeRow={(i) => press((now) => rowOut(now, i), `remove a row from ${label}`)}
+              addRow={() => press((now) => rowMore(now), `add a row to ${label}`)}
             />
           ) : (
             <p>{rows ? `These ${rows.rows.toLocaleString("en-GB")} rows are too many to edit here. Change them in ${recipe.from.file || "your file"}.` : "These numbers are from your write-up. Change them there."}</p>
@@ -144,7 +144,7 @@ function Body({ id }: { id: string }): ReactNode {
           </p>
         )}
         {undo?.includes(label) && (
-          <Button size="sm" label={`Undo: ${undo}`} onClick={() => uiApi.say(store.undo().words)}>
+          <Button size="sm" label={`Undo: ${undo}`} onClick={() => (setTold(""), uiApi.say(store.undo().words))}>
             Undo
           </Button>
         )}
