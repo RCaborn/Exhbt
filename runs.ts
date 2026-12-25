@@ -13,7 +13,8 @@ import { sorter } from "./reworked";
 import { clausesOf, dirs, fieldOf, masked } from "./said";
 import { several } from "./shapes";
 import type { Col, Table } from "./table";
-import { hourOf, stretchedTimes } from "./times";
+import { hourOf } from "./hour";
+import { stretchedTimes } from "./times";
 import { whenOf } from "./when";
 
 /**

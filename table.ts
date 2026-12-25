@@ -22,6 +22,7 @@ import {
 import { unitWords } from "./units";
 import { cellSaysOut, leftOut, saysDropped, saysOut, saysWhy, tame, type Sentence } from "./text";
 import { timesIn } from "./when";
+import { has } from "./col";
 import { namesColumn } from "./reader";
 import { readKeys } from "./key";
 import type { Cut } from "./splits";
@@ -123,19 +124,7 @@ const SCALE =
   /\b(?:(?:dis)?agree|(?:un|dis)?satisfied|(?:un)?likely|never|rarely|always|often|(?:very|extremely|not at all) \w+|low|medium|high|poor|good|excellent|none|mild|moderate|severe|first|second|third|under \d|over \d|\d+ ?(?:-|\u2013|to) ?\d+)\b/i;
 
 export const isNum = (c: Col) => !!c.num && (c.type === "number" || c.type === "order" || c.type === "group");
-/** A column's name in a sentence. */
-export const sayCol = (t: Table, name: string) => {
-  const c = t.cols.find((q) => q.name === name);
-  return c?.say ?? plainName(c?.name ?? name);
-};
-export const numeric = (c: Col) => c.type === "number" || (c.type === "group" && !!c.num);
-/** A row that is called "None" has a name: the group that got none. */
-export const has = (c: Col, i: number) =>
-  c.num
-    ? !Number.isNaN(c.num[i]!)
-    : c.lv
-      ? c.lv[i]! >= 0
-      : c.raw[i] !== "" && (!isGap(c.raw[i]!) || (c.type === "label" && /^(?:none|nil)$/i.test(c.raw[i]!)));
+export { has, numeric, sayCol } from "./col";
 
 /** A long question cut to fit, at a word and with a mark to say so. Brackets go first, then the words. */
 function shortHead(s: string): string {

@@ -1,6 +1,6 @@
 import { cellNumber, has, kept, list, number, portions, squash } from "./kit";
 import type { Col } from "../table";
-import { hourOf } from "../times";
+import { hourOf } from "../hour";
 import { written } from "../written";
 import type { Material, Table } from "./types";
 

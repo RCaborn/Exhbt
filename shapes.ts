@@ -714,7 +714,7 @@ function joined(all: Tally[]): Tally[] {
   for (const q of sets.values()) {
     if (q.length < 2 || q.length > 12) continue;
     const seen = new Set<string>();
-    for (const of of [
+    for (const nameOf of [
       (t: Tally) => t.b.titles.at(-1) ?? "",
       (t: Tally) => t.b.titles[0] ?? "",
       (t: Tally) => t.asked,
@@ -722,7 +722,7 @@ function joined(all: Tally[]): Tally[] {
       (t: Tally) => t.b.g.from.file.replace(/\.\w+$/, ""),
       (t: Tally) => (t.by.length ? "" : t.noun),
     ]) {
-      const names = q.map(of),
+      const names = q.map(nameOf),
         key = names.join("|");
       if (names.some((s) => !s) || new Set(names).size < names.length || seen.has(key)) continue;
       seen.add(key);
