@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- signed Storage URLs change hourly; next/image would cache the wrong one. */
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import { SmallChart } from "@/components/charts/themed/SmallChart";
 import { ThemedChart } from "@/components/charts/themed/ThemedChart";
 import { StoryLine } from "@/components/exhbt/StoryLine";
 import { CSS as GRAPH_CSS } from "@/components/graphs/css";
@@ -29,6 +30,20 @@ export function Tile({ tile, size, wide, phone, shows, pair, theme, heading: Hea
   const run = size === 3 && parts.by !== "";
   const line = parts.steps && !parts.across ? tile.story!.steps.filter((s) => parts.how.includes(s.lead)) : run ? [stepOf(parts.by, tile)] : [];
   const figure = figureOf({ tile, size, shows, theme, waits: engine && !draw, graphic, joined: line.length > 0 });
+
+  const across = parts.across && (
+    <ol className="hg-steps" aria-label={STEPS}>
+      {parts.how.map((s, i) => {
+        const answers = s === parts.own;
+        const kept = <Kept words={s} />;
+        return (
+          <li key={i} data-answers={answers ? "" : undefined}>
+            {answers ? <mark>{kept}</mark> : kept}
+          </li>
+        );
+      })}
+    </ol>
+  );
 
   const words = (
     <div className="hg-tx">
@@ -60,19 +75,7 @@ export function Tile({ tile, size, wide, phone, shows, pair, theme, heading: Hea
           <Kept words={parts.line} />
         </p>
       )}
-      {parts.across && (
-        <ol className="hg-steps" aria-label={STEPS}>
-          {parts.how.map((s, i) => {
-            const answers = parts.own && s === pair?.by;
-            const kept = <Kept words={s} />;
-            return (
-              <li key={i} data-answers={answers ? "" : undefined}>
-                {answers ? <mark>{kept}</mark> : kept}
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      {!parts.drawn && across}
     </div>
   );
 
@@ -85,19 +88,27 @@ export function Tile({ tile, size, wide, phone, shows, pair, theme, heading: Hea
       data-lay={layOf(size, wide)}
       data-slim={slimOf(size, phone)}
       data-run={run ? "" : undefined}
+      data-under={parts.drawn && parts.across ? "" : undefined}
       inert={inert || undefined}
       style={varsOf({ ...type, steps: line.length || undefined })}
     >
       {line.length > 0 ? (
         <>
-          <StoryLine size="tile" story={{ steps: line, finding: null }} theme={theme} label={STEPS} above={words} graph={graphic ? figure : undefined} marked={parts.own ? pair!.by! : undefined} />
+          <StoryLine size="tile" story={{ steps: line, finding: null }} theme={theme} label={STEPS} above={words} graph={graphic ? figure : undefined} marked={parts.own || undefined} />
           {!graphic && figure}
         </>
       ) : (
         <>
           {words}
+          {parts.drawn && across}
           {figure}
         </>
+      )}
+      {/* The heading is the link and covers the tile, so this is for eyes alone: a screen reader has heard it once. */}
+      {size > 2 && project.href && (
+        <p className="hg-read" aria-hidden>
+          Read the project
+        </p>
       )}
     </article>
   );
@@ -210,6 +221,13 @@ function figureOf({ tile, size, shows, theme, waits, graphic, joined }: Pick<Til
     );
   }
   if (waits) return <div className="hg-fig" {...(size < 3 ? { "data-bare": "" } : { "data-scales": "", "data-waits": "" })} data-key-figure="chart" aria-hidden />;
+  if (chart && size === 2 && tile.work.shape) {
+    return (
+      <div className="hg-fig" data-small data-key-figure="chart">
+        <SmallChart data={chart} theme={theme} />
+      </div>
+    );
+  }
   // Beside a Full tile's steps there is far more room than today's chart takes, so it is drawn larger, by how many rows it has.
   const full = size === 4 ? Math.round(Math.min(1.5, Math.max(1, 380 / (84 + 52 * (tile.work.bars ?? 4)))) * 100) / 100 : 1;
   return chart ? (

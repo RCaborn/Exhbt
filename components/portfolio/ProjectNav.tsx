@@ -5,8 +5,11 @@ type Neighbour = { slug: string; doc: { title: string } } | undefined;
 
 /* The way back ("All of <name>'s work") and "Save as PDF" are in the exhbt page's sidebar (ProjectView, decision 0022). */
 
-/** Previous and next, as cards in the person's look (decision 0018). When only one exists it takes the full width, so there's no empty half. Not printed. */
-export function ProjectPager({ base, prev, next }: { base: string; prev: Neighbour; next: Neighbour }) {
+/**
+ * Previous and next, as cards in the person's look (decision 0018). When only one exists it takes the full width, so there's no empty half. Not printed.
+ * `query` goes on the end of both addresses: the site's example keeps the visitor's look in it ("?look=plate"). A person's own page passes none.
+ */
+export function ProjectPager({ base, prev, next, query = "" }: { base: string; prev: Neighbour; next: Neighbour; query?: string }) {
   if (!prev && !next) return null;
   const both = Boolean(prev && next);
   const card =
@@ -16,7 +19,7 @@ export function ProjectPager({ base, prev, next }: { base: string; prev: Neighbo
   return (
     <nav aria-label="Other projects" className={`mt-6 grid gap-3 print:hidden ${both ? "sm:grid-cols-2" : ""}`}>
       {prev && (
-        <Link href={`${base}/${prev.slug}`} className={card}>
+        <Link href={`${base}/${prev.slug}${query}`} className={card}>
           <span className={label}>
             <ArrowLeft aria-hidden size={13} /> Previous
           </span>
@@ -24,7 +27,7 @@ export function ProjectPager({ base, prev, next }: { base: string; prev: Neighbo
         </Link>
       )}
       {next && (
-        <Link href={`${base}/${next.slug}`} className={`${card} ${both ? "sm:text-right" : ""}`}>
+        <Link href={`${base}/${next.slug}${query}`} className={`${card} ${both ? "sm:text-right" : ""}`}>
           <span className={label}>
             Next <ArrowRight aria-hidden size={13} />
           </span>

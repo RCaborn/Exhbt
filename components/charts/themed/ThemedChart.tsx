@@ -1,10 +1,11 @@
 import type { CSSProperties, ReactNode } from "react";
-import { alongOf, asChart, changesOf, chartSummary, displayed, fmtValue, namesTitle, protectNote, rowName, saidByAxis, unitOnce, valueFormatter, type Chart as ChartData, type ChartOf } from "@/lib/exhbt/charts";
+import { alongOf, asChart, changesOf, chartSummary, displayed, fmtMeasure, namesTitle, protectNote, rowName, saidByAxis, saidByTitle, unitOnce, valueFormatter, type Chart as ChartData, type ChartOf } from "@/lib/exhbt/charts";
 import { tied } from "@/lib/exhbt/tied";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { HiddenTable, type DataTable } from "../ChartFrame";
 import { niceTicks, scaleFor, tickLabel, type Scale } from "../scale";
 import { seriesRank } from "../series";
+import { keptWhole, mayScroll, tableLetters } from "../table-letters";
 import { THEMED_CSS } from "./css";
 import { Mark, ROLES, type Role } from "./Mark";
 import { BESIDE, cutNote, footOf, layNames, nameWide, placeValues, ROOMS, SMALL, spread, valueWide, type RoomId, type Value as Placed } from "./lay";
@@ -21,7 +22,7 @@ import { BESIDE, cutNote, footOf, layNames, nameWide, placeValues, ROOMS, SMALL,
 export function ThemedChart({ data, theme }: { data: ChartData; theme: PortfolioTheme }) {
   const c = asChart(data);
   const shown = displayed(c);
-  const p = { theme, note: protectNote(c), summary: chartSummary(c) };
+  const p = { theme, note: protectNote(c), summary: chartSummary(c, fmtMeasure) };
   switch (shown.kind) {
     case "beforeAfter":
       return <BeforeAfter {...p} c={shown} signed={c.kind === "beforeAfter" && c.protect === "change"} />;
@@ -44,12 +45,38 @@ export function ThemedChart({ data, theme }: { data: ChartData; theme: Portfolio
 
 type Shared = { theme: PortfolioTheme; note: string | null; summary: string };
 type Key = { role: Role; label: string; line?: boolean };
-const pc = (v: number) => `${Math.round(v * 100) / 100}%`;
+export const pc = (v: number) => `${Math.round(v * 100) / 100}%`;
 /** The line of each series on a line graph: the finding's is whole, the next takes the theme's own dashes. */
 const DASH = ["", "var(--pf-other-line-dash)", "2 3", "8 3 2 3"] as const;
 
+/** Every figure of a graph, for its hidden table. */
+export function tableOf(c: ChartData, signed = false): DataTable {
+  const f = valueFormatter(c, fmtMeasure);
+  const names = (say: string) => ("series" in c ? c.series.map((s, k) => s.trim() || `${say} ${k + 1}`) : []);
+  switch (c.kind) {
+    case "beforeAfter": {
+      const g = (v: number) => fmtMeasure(v, c.unit, signed);
+      return { head: ["Group", c.beforeLabel, c.afterLabel], rows: c.rows.map((r) => [r.label, g(r.before), g(r.after)]) };
+    }
+    case "bar":
+      return { head: [c.xTitle || "Bar", c.yTitle || "Value"], rows: c.rows.map((r) => [r.label, f(r.value)]) };
+    case "groupedBar":
+      return { head: [c.xTitle || "Group", ...names("Series")], rows: c.rows.map((r) => [r.label, ...c.series.map((_, k) => f(r.values[k] ?? 0))]) };
+    case "stackedBar":
+      return { head: [c.xTitle || "Bar", ...names("Part"), "Total"], rows: c.rows.map((r) => [r.label, ...c.series.map((_, k) => f(r.values[k] ?? 0)), f(r.values.reduce((x, y) => x + Math.max(0, y), 0))]) };
+    case "line":
+      return { head: [c.xTitle || "Point", ...names("Line")], rows: c.rows.map((r) => [r.label, ...c.series.map((_, k) => f(r.values[k] ?? 0))]) };
+    case "scatter":
+      return { head: ["Point", c.xTitle || "Across", c.yTitle || "Up"], rows: c.points.map((p, j) => [p.label?.trim() || `Point ${j + 1}`, fmtMeasure(p.x, c.xUnit), fmtMeasure(p.y, c.unit)]) };
+    case "numbers":
+      return { head: ["Measure", "Value", "From"], rows: c.tiles.map((t) => [t.label, fmtMeasure(t.value, t.unit), t.from === undefined ? "" : fmtMeasure(t.from, t.unit)]) };
+    case "table":
+      return { head: c.columns, rows: c.rows };
+  }
+}
+
 /** The stylesheet, on the page once. */
-const Sheet = () => (
+export const Sheet = () => (
   <style href="exhbt-themed-chart" precedence="medium">
     {THEMED_CSS}
   </style>
@@ -99,7 +126,7 @@ function Frame({ theme, title, summary, keys = [], notes = [], table, quiet, dir
 
 /* ---------------- Axes ---------------- */
 
-const styleOf = (t: PortfolioTheme) => t.parts!.vars["--pf-axis-style"];
+export const styleOf = (t: PortfolioTheme) => t.parts!.vars["--pf-axis-style"];
 /** Small ticks between the figures, on a ruler and on Plate's frame. */
 const minors = (s: Scale, style: string): number[] => {
   const parts = style === "ruler" ? 5 : style === "frame" ? 2 : 0;
@@ -209,8 +236,8 @@ const Value = ({ at, text, before, strong, over }: { at: number; text: string; b
   </span>
 );
 
-const Stem = ({ role, from, to }: { role: Role; from: number; to: number }) => <i className="tc-stem" data-role={role} style={{ left: pc(Math.min(from, to)), width: pc(Math.abs(to - from)) }} />;
-const At = ({ x, y, children }: { x: number; y?: number; children: ReactNode }) => (
+export const Stem = ({ role, from, to }: { role: Role; from: number; to: number }) => <i className="tc-stem" data-role={role} style={{ left: pc(Math.min(from, to)), width: pc(Math.abs(to - from)) }} />;
+export const At = ({ x, y, children }: { x: number; y?: number; children: ReactNode }) => (
   <span className="tc-at" style={{ left: pc(x), ...(y === undefined ? {} : { top: pc(y) }) }}>
     {children}
   </span>
@@ -218,7 +245,6 @@ const At = ({ x, y, children }: { x: number; y?: number; children: ReactNode }) 
 
 /** One value to a row, or one for each series: a fine stem from zero with the theme's mark at its end. */
 function Stems({ theme, note, summary, c, series, rows, one = false }: Shared & { c: ChartOf<"bar"> | ChartOf<"groupedBar">; series: string[]; rows: { label: string; values: number[] }[]; one?: boolean }) {
-  const f = valueFormatter(c);
   const once = unitOnce(c);
   const n = series.length;
   const values = rows.flatMap((r) => r.values);
@@ -236,7 +262,7 @@ function Stems({ theme, note, summary, c, series, rows, one = false }: Shared & 
       keys={one ? [] : series.map((_, k) => ({ role: role(0, k), label: name(k) }))}
       quiet={quiet}
       notes={[c.lowerIsBetter ? "Lower is better." : null, note]}
-      table={{ head: one ? [c.xTitle || "Bar", c.yTitle || "Value"] : [c.xTitle || "Group", ...series.map((_, k) => name(k))], rows: rows.map((r) => [r.label, ...series.map((_, k) => f(r.values[k] ?? 0))]) }}
+      table={tableOf(c)}
     >
       <Lanes theme={theme} scale={s} xTitle={namesTitle(c.xTitle, rows.map((r) => r.label))} yTitle={once.axis} unit={c.unit} room>
         {rows.map((r, j) => (
@@ -249,7 +275,7 @@ function Stems({ theme, note, summary, c, series, rows, one = false }: Shared & 
                   <At x={s.at(v)}>
                     <Mark theme={theme} role={role(j, k)} quiet={quiet} />
                   </At>
-                  <Value at={s.at(v)} text={fmtValue(v, once.mark, c.protect === "change")} before={v < 0} strong={strong(j, k)} />
+                  <Value at={s.at(v)} text={fmtMeasure(v, once.mark, c.protect === "change")} before={v < 0} strong={strong(j, k)} />
                 </div>
               );
             })}
@@ -267,9 +293,8 @@ function BeforeAfter({ theme, note, summary, c, signed }: Shared & { c: ChartOf<
   const hi = Math.max(...values);
   // Marks show a place, not a length, so the scale needn't start at zero, but it does where zero isn't far below the lowest.
   // Room at both ends for the printed values, before zero too, where no tick is drawn unless a value goes there.
-  const f = (v: number) => fmtValue(v, c.unit, signed);
   const once = unitOnce(c);
-  const mark = (v: number) => fmtValue(v, once.mark, signed);
+  const mark = (v: number) => fmtMeasure(v, once.mark, signed);
   const change = signed ? [] : changesOf(c);
   // How much of a phone's row the longest value takes, with the gap to its mark.
   const phone = 272 - (change.some(Boolean) ? 56 : 0);
@@ -297,7 +322,7 @@ function BeforeAfter({ theme, note, summary, c, signed }: Shared & { c: ChartOf<
       summary={summary}
       keys={[{ role: "many", label: c.beforeLabel }, { role: "finding", label: c.afterLabel }]}
       notes={[note, cutNote(a, b)]}
-      table={{ head: ["Group", c.beforeLabel, c.afterLabel], rows: c.rows.map((r) => [r.label, f(r.before), f(r.after)]) }}
+      table={tableOf(c, signed)}
     >
       <Lanes theme={theme} scale={scale} yTitle={once.axis} unit={c.unit} room={false}>
         {c.rows.map((r, j) => {
@@ -332,9 +357,8 @@ function BeforeAfter({ theme, note, summary, c, signed }: Shared & { c: ChartOf<
 
 /** A total split into its parts, with each part's value under it. */
 function Stacked({ theme, note, summary, c }: Shared & { c: ChartOf<"stackedBar"> }) {
-  const f = valueFormatter(c);
   const once = unitOnce(c);
-  const mark = (v: number) => fmtValue(v, once.mark);
+  const mark = (v: number) => fmtMeasure(v, once.mark);
   const n = c.series.length;
   const totals = c.rows.map((r) => r.values.reduce((x, y) => x + Math.max(0, y), 0));
   const s = framed(theme, scaleFor(totals, { zero: true }), totals, c.unit);
@@ -346,7 +370,7 @@ function Stacked({ theme, note, summary, c }: Shared & { c: ChartOf<"stackedBar"
       title={c.title}
       summary={summary}
       notes={[note]}
-      table={{ head: [c.xTitle || "Bar", ...c.series.map((_, k) => name(k)), "Total"], rows: c.rows.map((r, j) => [r.label, ...c.series.map((_, k) => f(r.values[k] ?? 0)), f(totals[j]!)]) }}
+      table={tableOf(c)}
     >
       <p className="tc-keys tc-parts" aria-hidden>
         {c.series.map((_, k) => (
@@ -383,7 +407,7 @@ function Stacked({ theme, note, summary, c }: Shared & { c: ChartOf<"stackedBar"
 /* ---------------- Two scales ---------------- */
 
 /** A line stretched to its box, with a stroke that keeps its width. The ground shows either side of it. */
-function Path({ rank, points }: { rank: number; points: string }) {
+export function Path({ rank, points }: { rank: number; points: string }) {
   return (
     <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="tc-line" data-role={ROLES[rank]}>
       <polyline points={points} className="tc-gap" vectorEffect="non-scaling-stroke" />
@@ -440,11 +464,10 @@ function layLines({ xs, ys, order, texts, names, side, who, frame }: { /** From 
 }
 
 function Line({ theme, note, summary, c }: Shared & { c: ChartOf<"line"> }) {
-  const f = valueFormatter(c);
   const once = unitOnce(c);
   // A unit in the axis's title needn't stand after every point's value too.
   const unit = saidByAxis(once.axis, once.mark) ? undefined : once.mark;
-  const mark = (v: number) => fmtValue(v, unit, c.protect === "change");
+  const mark = (v: number) => fmtMeasure(v, unit, c.protect === "change");
   const n = c.series.length;
   const pts = c.rows.length;
   const s = scaleFor(c.rows.flatMap((r) => r.values), { pad: true });
@@ -461,7 +484,7 @@ function Line({ theme, note, summary, c }: Shared & { c: ChartOf<"line"> }) {
   const who = n > 1 && c.series.every((_, k) => name(k).length <= 16) ? c.series.map((_, k) => name(k)) : null;
   const lay = layLines({ xs: along.at, ys: values.map((l) => l.map((v) => y(v) / 100)), order, texts: values.map((l) => l.map(mark)), names: along.names, side, who, frame: styleOf(theme) === "frame" });
   const room = (id: RoomId) => lay.find((l) => l.id === id)!;
-  const cut = cutNote(s.lo, s.hi, fmtValue(s.lo, once.mark));
+  const cut = cutNote(s.lo, s.hi, fmtMeasure(s.lo, once.mark));
   return (
     <Frame
       theme={theme}
@@ -471,9 +494,9 @@ function Line({ theme, note, summary, c }: Shared & { c: ChartOf<"line"> }) {
       quiet={quiet}
       direct={who !== null}
       notes={[c.lowerIsBetter ? "Lower is better." : null, note, cut, along.note]}
-      table={{ head: [c.xTitle || "Point", ...c.series.map((_, k) => name(k))], rows: c.rows.map((r) => [r.label, ...c.series.map((_, k) => f(r.values[k] ?? 0))]) }}
+      table={tableOf(c)}
     >
-      {once.axis && <p className="tc-what">{once.axis}</p>}
+      {once.axis && !saidByTitle(c.title, once.axis) && <p className="tc-what">{once.axis}</p>}
       <div className="tc-field tc-run" style={{ "--side": `${Math.round(side)}px`, ...byRoom("il", (id) => room(id).left), ...byRoom("ir", (id) => room(id).right), ...byRoom("fh", (id) => footOf(room(id).foot)), ...byRoom("mw", (id) => room(id).foot.wrap) } as CSSProperties}>
         <div className="tc-plot">
           <Grid y={s} />
@@ -565,8 +588,8 @@ const withRoom = (values: number[]): Scale => {
 function Scatter({ theme, summary, c }: Shared & { c: ChartOf<"scatter"> }) {
   const sx = withRoom(c.points.map((p) => p.x));
   const sy = withRoom(c.points.map((p) => p.y));
-  const fx = (v: number) => fmtValue(v, c.xUnit);
-  const fy = (v: number) => fmtValue(v, c.unit);
+  const fx = (v: number) => fmtMeasure(v, c.xUnit);
+  const fy = (v: number) => fmtMeasure(v, c.unit);
   const hi = c.highlight !== undefined && c.highlight >= 0 && c.highlight < c.points.length ? c.highlight : undefined;
   const names = c.points.map((p, j) => [p.label?.trim(), j === hi && `(${fx(p.x)}, ${fy(p.y)})`].filter(Boolean).join(" "));
   // Both scales have their figures printed. A cut one says so too, in as few words as it takes.
@@ -581,7 +604,7 @@ function Scatter({ theme, summary, c }: Shared & { c: ChartOf<"scatter"> }) {
       title={c.title}
       summary={summary}
       notes={[cutX && cutY ? "Neither scale starts at zero." : (cutX ?? cutY)]}
-      table={{ head: ["Point", c.xTitle || "Across", c.yTitle || "Up"], rows: c.points.map((p, j) => [p.label?.trim() || `Point ${j + 1}`, fx(p.x), fy(p.y)]) }}
+      table={tableOf(c)}
     >
       {c.yTitle && <p className="tc-what">{c.yTitle}</p>}
       <div className="tc-field tc-points">
@@ -613,22 +636,22 @@ function Scatter({ theme, summary, c }: Shared & { c: ChartOf<"scatter"> }) {
 
 /** Two to four figures, the picked-out one dressed as the theme dresses its main number. A long figure is set smaller, so it stays on one line. */
 function Numbers({ theme, summary, c }: Shared & { c: ChartOf<"numbers"> }) {
-  const longest = Math.max(...c.tiles.map((t) => fmtValue(t.value, t.unit).length), 3);
+  const longest = Math.max(...c.tiles.map((t) => fmtMeasure(t.value, t.unit).length), 3);
   return (
     <Frame
       theme={theme}
       title={c.title}
       summary={summary}
-      table={{ head: ["Measure", "Value", "From"], rows: c.tiles.map((t) => [t.label, fmtValue(t.value, t.unit), t.from === undefined ? "" : fmtValue(t.from, t.unit)]) }}
+      table={tableOf(c)}
     >
       <div className="tc-numbers" data-n={c.tiles.length} data-dress={theme.parts!.vars["--pf-number-dress"]} style={{ "--len": longest } as CSSProperties}>
         {c.tiles.map((t, j) => (
           <div key={j} data-main={j === c.highlight ? "" : undefined}>
             <p className="tc-number">
-              <span>{fmtValue(t.value, t.unit)}</span>
+              <span>{fmtMeasure(t.value, t.unit)}</span>
             </p>
             <p className="tc-says">{t.label}</p>
-            {t.from !== undefined && <p className="tc-from">from {fmtValue(t.from, t.unit)}</p>}
+            {t.from !== undefined && <p className="tc-from">from {fmtMeasure(t.from, t.unit)}</p>}
           </div>
         ))}
       </div>
@@ -639,43 +662,44 @@ function Numbers({ theme, summary, c }: Shared & { c: ChartOf<"numbers"> }) {
 const figureLike = (s: string) => /^[-+−]?[£$€]?\s?\d[\d,]*(\.\d+)?\s?(%|[a-z]{1,4})?$/i.test(s.trim());
 
 function Table({ theme, c }: Shared & { c: ChartOf<"table"> }) {
-  // Words stay whole where the longest in each column fit a phone side by side; otherwise they break where they must.
-  const longest = c.columns.map((h, k) => Math.max(...[h, ...c.rows.map((r) => r[k] ?? "")].flatMap((x) => x.split(/\s+/)).map((w) => w.length)));
-  const whole = longest.reduce((a, b) => a + b, 0) <= 28;
+  // Words stay whole. Where the longest in each column don't fit a phone side by side the letters are smaller there, and past that the table scrolls in its own box.
+  const letters = tableLetters(c.columns, c.rows);
   return (
     <figure className="tc" data-chart data-axis={styleOf(theme)}>
       <Sheet />
-      <table className="tc-table" data-whole={whole ? "" : undefined}>
-        <caption className="tc-title">{c.title}</caption>
-        <thead>
-          <tr>
-            {c.columns.map((h, k) => (
-              <th key={k} scope="col">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {c.rows.map((r, j) => (
-            <tr key={j} data-main={j === c.highlight ? "" : undefined}>
-              {c.columns.map((_, k) => {
-                const cell = r[k] ?? "";
-                return k === 0 ? (
-                  <th key={k} scope="row">
-                    {j === c.highlight && <Mark theme={theme} role="finding" />}
-                    {cell}
-                  </th>
-                ) : (
-                  <td key={k} data-figure={figureLike(cell) ? "" : undefined}>
-                    {cell}
-                  </td>
-                );
-              })}
+      <div className="tc-wide" {...(mayScroll(letters, c.columns.length) ? { tabIndex: 0, role: "group", "aria-label": c.title } : {})}>
+        <table className="tc-table" data-tight={letters > 28 ? "" : undefined}>
+          <caption className="tc-title">{c.title}</caption>
+          <thead>
+            <tr>
+              {c.columns.map((h, k) => (
+                <th key={k} scope="col">
+                  {h}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {c.rows.map((r, j) => (
+              <tr key={j} data-main={j === c.highlight ? "" : undefined}>
+                {c.columns.map((_, k) => {
+                  const cell = r[k] ?? "";
+                  return k === 0 ? (
+                    <th key={k} scope="row">
+                      {j === c.highlight && <Mark theme={theme} role="finding" />}
+                      {cell}
+                    </th>
+                  ) : (
+                    <td key={k} data-figure={figureLike(cell) ? "" : undefined}>
+                      {keptWhole(cell)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

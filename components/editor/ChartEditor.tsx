@@ -35,7 +35,7 @@ const ICONS: Record<ChartKind, LucideIcon> = {
 
 /** What each kind is for, under the picker. */
 const KIND_HINTS: Record<ChartKind, string> = {
-  beforeAfter: "The same things measured before and after a change. Up to 6 rows.",
+  beforeAfter: `The same things measured before and after a change. Up to ${L.beforeAfter.rows.max} rows.`,
   bar: "One measure across 2 to 8 things.",
   groupedBar: "2 to 4 series side by side, in up to 6 groups.",
   stackedBar: "Parts that add up to a whole, up to 8 bars.",

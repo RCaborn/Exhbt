@@ -41,17 +41,33 @@ test("every number fits its tile and no title or quote is under 15 pixels", () =
   expect(wrong.slice(0, 20)).toEqual([]);
 });
 
+// The approved design's own, but for what 25 December changed: a Large tile keeps room for "Read the project", and words alone on a Full one came down.
 test("the sizes are the approved design's own", () => {
   const at = (work: string, size: TileSize, w: number, h: number, shows: TileShows, look: NewThemeId = "exhbt2") => setting(WORK[work]!, { size, wide: { w, h }, phone: { w: 2 }, shows }, look);
-  const near = (got: Record<string, number | undefined>, want: Record<string, number>) => expect(Object.fromEntries(Object.entries(got).map(([k, v]) => [k, Number(v!.toFixed(1))]))).toEqual(want);
-  near(at("planets", 4, 12, 5, "graph", "exhbt2"), { cw: 352.4, pw: 19, nw: 167.3, lw: 32, ps: 16.5, ns: 136, ls: 27 });
-  near(at("galaxies", 3, 7, 4, "graph", "plate"), { pw: 17.5, nw: 121, lw: 29.7, ps: 16, ns: 79.3, ls: 23.3 });
+  const near = (got: Record<string, number | undefined>, want: Record<string, number>) => expect.soft(Object.fromEntries(Object.entries(got).map(([k, v]) => [k, Number(v!.toFixed(1))]))).toEqual(want);
+  near(at("planets", 4, 12, 5, "graph", "exhbt2"), { cw: 352.4, pw: 19, nw: 167.3, lw: 32, fh: 583.5, ps: 16.5, ns: 136, ls: 27 });
+  near(at("galaxies", 3, 7, 4, "graph", "plate"), { pw: 17.5, nw: 113.7, lw: 27.9, ps: 16, ns: 79.3, ls: 23.3 });
   near(at("power", 2, 5, 3, "graph", "field"), { pw: 16.5, nw: 72.2, lw: 19.6, ps: 16, ns: 57, ls: 18.6 });
-  near(at("act", 4, 12, 5, "words", "gallery"), { pw: 19, tw: 153.8, ps: 16.5, ts: 64, hw: 0.9, hs: 0.9 });
-  near(at("signs", 3, 8, 4, "quote", "night2"), { pw: 17.5, tw: 39.5, qw: 92, ps: 16, ts: 29.5, qs: 46 });
+  near(at("act", 4, 12, 5, "words", "gallery"), { pw: 19, tw: 80, ps: 16.5, ts: 42, hw: 0.9, hs: 0.9 });
+  near(at("signs", 3, 8, 4, "quote", "night2"), { pw: 17.5, tw: 39.5, qw: 71.8, ps: 16, ts: 29.5, qs: 46 });
   near(at("rota", 1, 5, 1, "number", "logbook"), { nw: 44.4, lw: 16.3, ns: 56.2, ls: 18.9 });
   near(at("hands", 2, 4, 3, "words", "drawing"), { pw: 16.5, tw: 45.3, ps: 16, ts: 34.5, hw: 1, hs: 1 });
   near(at("birds", 2, 6, 2, "number", "ledger2"), { pw: 16.5, nw: 157.3, lw: 22.6, ps: 16, ns: 159.8, ls: 21.9 });
+});
+
+test("today's chart leaves a heading its size, and with a row or two the steps run under it", () => {
+  const work = { number: "", label: "", result: "", line: "", found: "24 hour balance rose from 17 to 22 of 40, which could be chance", title: "Does a handover reminder get fluid balance charts completed?", steps: ["Audited forty charts", "Added a line to handover", "Audited forty more"], bars: 6 };
+  for (const look of LOOKS) {
+    // Six rows leave no room over them, and the heading was 15 pixels.
+    expect(setting(work, { size: 3, wide: { w: 6, h: 4 }, phone: { w: 2 }, shows: "graph" }, look).tw, look).toBeGreaterThanOrEqual(22);
+    // Words alone are never larger than the biggest name on a page, and Large and Full say the same thing at about the same size.
+    expect(setting(work, { size: 4, wide: { w: 12, h: 5 }, phone: { w: 2 }, shows: "words" }, look).tw, look).toBeLessThanOrEqual(80);
+  }
+  // On a Medium tile it is a shape, in the room of any other graph's, so the heading is the size it is beside one. A table is not.
+  const medium = (more: object) => setting({ ...work, ...more }, { size: 2, wide: { w: 5, h: 2 }, phone: { w: 2 }, shows: "graph" }, "exhbt2").tw;
+  expect(medium({ shape: true })).toBe(medium({ bars: undefined }));
+  const under = (bars: number | undefined, z: TileSize = 4) => partsOf({ ...work, bars }, z, "graph").across;
+  expect([under(1), under(2), under(3), under(undefined), under(2, 3)]).toEqual([true, true, false, false, false]);
 });
 
 test("a name, a figure and a letter the table doesn't hold are all measured", () => {
@@ -93,8 +109,13 @@ test("a tile's parts: four steps at most, the match among them, and no sentence 
   const work = WORK.power!;
   const by = "Tested on an unseen winter";
   // Full marks the step among its steps. Large, beside a graph, prints it. Small has the phrase alone.
-  expect(partsOf(work, 4, "graph", { asks: "next-day forecasts", by })).toMatchObject({ lead: LEAD, own: true, by: "", steps: true, line: "" });
-  expect(partsOf(work, 3, "graph", { asks: "next-day forecasts", by })).toMatchObject({ lead: LEAD, own: false, by, steps: false });
+  expect(partsOf(work, 4, "graph", { asks: "next-day forecasts", by })).toMatchObject({ lead: LEAD, own: by, by: "", steps: true, line: "" });
+  expect(partsOf(work, 3, "graph", { asks: "next-day forecasts", by })).toMatchObject({ lead: LEAD, own: "", by, steps: false });
+  // A match stored before 25 Dec 2026 may quote a step's detail. A Full tile marks that step, and the smaller ones print the words they were given.
+  const led = { ...work, details: work.steps.map((_, i) => (i === 2 ? "22 Sundays" : "")) }, was = { asks: "careful fieldwork", by: "22 Sundays" };
+  expect(partsOf(led, 4, "graph", was)).toMatchObject({ own: work.steps[2], by: "" });
+  expect(partsOf(led, 4, "graph", was).how).toContain(work.steps[2]);
+  for (const z of [2, 3] as const) expect(partsOf(led, z, "graph", was)).toMatchObject({ own: "", by: "22 Sundays" });
   expect(partsOf(work, 1, "number", { asks: "next-day forecasts", by })).toMatchObject({ lead: "", by: "", how: [] });
   expect(partsOf(work, 3, "graph", { asks: "explain results to other teams now", by: "Tested it on an unseen winter" }).lead).toBe("");
   // A step that only repeats the heading isn't said twice.

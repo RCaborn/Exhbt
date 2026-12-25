@@ -143,18 +143,18 @@ const TWIN_WORDS = 40;
  * A form that is a module of its own (lib/graphs/forms), as a plain chart: the table it sets behind its picture. That is
  * bars where it holds one number for each name. Otherwise it is a table that has to bear the title out by itself, since
  * it stands where the graph can't be drawn: the rows the title names come first, then the columns with its numbers, and
- * then as much of the rest, in the table's own order, as the words allow. A last line says there is more.
+ * then as much of the rest, in the table's own order, as the words allow. The last line says how many more rows there are.
  */
 function ofItsOwn(f: Form, g: Graph, title: string): Chart {
   const sheet = f.table(g), rows = sheet.rows.filter((q) => q[0]?.trim()), heads = headsOf(f, sheet.heads).map((h, i) => cap(h || (i ? "" : (g.r.names.row ?? "Row"))));
   const cut = (t: string, most: number) => (t.length <= most || (most < L.labelChars && /\d/.test(t)) ? t : `${t.slice(0, most - 1).replace(/\s+\S*$/, "")}\u2026`), short = (t: string) => cut(t, L.labelChars), names = rows.map((q) => short(cap(q[0]!.trim())));
   const lit = rows.flatMap((q, i) => (g.r.strongs?.includes(q[0]!) ? [i] : []));
   const nums = rows.map((q) => read(q[1] ?? "")), one = nums[0];
-  if (heads.length === 2 && one && rows.length >= L.bar.rows.min && rows.length <= L.bar.rows.max && new Set(names).size === names.length && heads.every((h) => h && h.length <= L.labelChars) && nums.every((v) => v && !v.large && v.unit === one.unit))
+  if (!sheet.more && heads.length === 2 && one && rows.length >= L.bar.rows.min && rows.length <= L.bar.rows.max && new Set(names).size === names.length && heads.every((h) => h && h.length <= L.labelChars) && nums.every((v) => v && !v.large && v.unit === one.unit))
     return { kind: "bar", title, xTitle: heads[0]!, yTitle: heads[1]!, ...(one.unit ? { unit: one.unit } : {}), ...(lit.length === 1 ? { highlight: lit[0] } : {}), rows: names.map((label, i) => ({ label, value: nums[i]!.value })) };
-  const worth = worthOf(f, g, title, rows, heads), more = rows.length > L.table.rows.max;
+  const worth = worthOf(f, g, title, rows, heads), more = rows.length > L.table.rows.max || !!sheet.more;
   const best = (n: number, by: number[]) => by.map((v, i) => [v, i] as const).sort((p, q) => q[0] - p[0] || p[1] - q[1]).slice(0, n).map(([, i]) => i);
-  const on = more ? best(L.table.rows.max - 1, worth.rows).sort((p, q) => p - q) : rows.map((_, i) => i), shown = on.map((i) => rows[i]!), at = lit.length === 1 ? on.indexOf(lit[0]!) : -1;
+  const on = more ? best(L.table.rows.max - 1, worth.rows).sort((p, q) => p - q) : rows.map((_, i) => i), shown = on.map((i) => rows[i]!), at = lit.length === 1 ? on.indexOf(lit[0]!) : -1, rest = rows.length - shown.length + (sheet.more ?? 0);
   const words = (t: string[]) => t.reduce((n, q) => n + (q.match(/\S+/g)?.length ?? 0), 0), cols: number[] = [], cellIn = (q: string[], k: number) => cut((q[k] ?? "").trim(), CELL);
   let taken = words([heads[0]!, ...on.map((i) => names[i]!)]);
   for (const k of best(heads.length, worth.cols)) {
@@ -172,7 +172,7 @@ function ofItsOwn(f: Form, g: Graph, title: string): Chart {
     title,
     ...(at >= 0 ? { highlight: at } : {}),
     columns: [short(heads[0]!), ...cols.map((k) => heads[k]!)],
-    rows: [...shown.map((q, i) => [names[on[i]!]!, ...cols.map((k) => cellIn(q, k))]), ...(more ? [["And more", ...cols.map(() => "")]] : [])],
+    rows: [...shown.map((q, i) => [names[on[i]!]!, ...cols.map((k) => cellIn(q, k))]), ...(rest ? [[`And ${number(rest)} more ${rest === 1 ? "row" : "rows"}`, ...cols.map(() => "")]] : [])],
   };
 }
 /** The most letters of words in a cell that isn't the row's name. */

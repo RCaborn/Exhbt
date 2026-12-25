@@ -1,4 +1,4 @@
-import { byCode, FOUND_ASK, readAll, settle, TITLE_ASK, type Outcome } from "@/lib/graphs";
+import { byCode, FOUND_ASK, readAll, settle, smallOnes, TITLE_ASK, type Outcome } from "@/lib/graphs";
 import { colOf, compose, type View } from "@/lib/graphs/choose";
 import { formOf } from "@/lib/graphs/forms";
 import "@/lib/graphs/forms/all";
@@ -16,7 +16,7 @@ import { checkGraph } from "@/lib/graph-check";
  */
 
 export type Choice = { id: string; name: string; recipe: Recipe; rows?: PlotData };
-export type Found = { choices: Choice[]; /** What to ask next, when nothing could be drawn. */ question: string | null };
+export type Found = { choices: Choice[]; /** What to ask next, when nothing could be drawn. */ question: string | null; /** What stopped a file being read, in the reader's own words, where nothing could be drawn: a scan, a locked file. */ why?: string };
 
 /** The most a person is asked to choose from. */
 export const CHOICES = 3;
@@ -73,7 +73,8 @@ function sameOwn(m: ReturnType<typeof settle>, r: Recipe, was: PlotData): Choice
 /** Up to three graphs these files or words can give, the same one as `like` first where they can give that. */
 export async function graphsFrom(files: InFile[], like?: GraphSection): Promise<Found> {
   const m = settle(await readAll(files)), first = like && same(m, like), out: Outcome = byCode(m);
-  const old = [out.graph, ...(out.options ?? [])].flatMap((g, i): Choice[] => (g ? [{ id: `new-${i}`, name: "", recipe: { ...g.recipe, data: undefined } as Recipe, ...(g.data ? { rows: g.data } : {}) }] : []));
+  // A report's own tables are passed over where its words don't say what was found in them. Here the person has handed the report over for a graph, so its tables are what they want drawn.
+  const old = [out.graph, ...(out.options ?? (out.graph ? [] : smallOnes(m, true)))].flatMap((g, i): Choice[] => (g ? [{ id: `new-${i}`, name: "", recipe: { ...g.recipe, data: undefined } as Recipe, ...(g.data ? { rows: g.data } : {}) }] : []));
   // What the newer forms make of it. One offers itself only for a table that fits it, such as odds with their ranges, so the best of them comes before the plainer graphs.
   const [best, ...more] = offersOf(m).flatMap((o): Choice[] => { const got = madeOf(o, m); return got ? [{ id: `form-${o.id}`, name: "", ...got }] : []; });
   // A column of p-values drawn by itself tells a reader nothing the newer form's graph doesn't.
@@ -86,5 +87,5 @@ export async function graphsFrom(files: InFile[], like?: GraphSection): Promise<
     return true;
   }).slice(0, CHOICES).map((c): Choice => ({ ...c, recipe: asRead(c.recipe, c.rows) }));
   // A graph is on offer, so what it is called can be typed once it is chosen.
-  return { choices, question: choices.length ? null : (out.questions.find((q) => q !== TITLE_ASK) ?? FOUND_ASK) };
+  return { choices, question: choices.length ? null : (out.questions.find((q) => q !== TITLE_ASK) ?? FOUND_ASK), ...(!choices.length && m.problems[0] ? { why: m.problems[0] } : {}) };
 }

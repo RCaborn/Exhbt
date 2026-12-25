@@ -168,6 +168,8 @@ export const THEME_VARS = [
   { name: "--g-halo", fallback: "5px" },
   /** How wide the label face runs against Inter, so words are placed right before the page can measure them. */
   { name: "--g-wide", fallback: "1" },
+  /** The least room any figure takes in the look's faces, in hundredths of the letter size. Our own 1 is narrow; in many faces it is as wide as an 8. */
+  { name: "--g-one", fallback: "0" },
   /** A hairline's width. */
   { name: "--g-hair", fallback: "1px" },
   /** A series line's and the guide line's width. */

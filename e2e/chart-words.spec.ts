@@ -1,21 +1,25 @@
 import { expect, test } from "@playwright/test";
 import { toChart, type DraftChart } from "../lib/ai/draft-answer";
-import { alongOf, changesOf, chartTexts, ChartSchema, convertChart, fmtValue, inShares, namedIn, namesTitle, rowName, saidByAxis, unitOnce, type Chart } from "../lib/exhbt/charts";
-import { loose, tied } from "../lib/exhbt/tied";
+import { alongOf, changesOf, chartTexts, ChartSchema, convertChart, fmtMeasure, fmtValue, inShares, namedIn, namesTitle, rowName, saidByAxis, saidByTitle, unitOnce, type Chart } from "../lib/exhbt/charts";
+import { loose, tied, tiedRuns, tiedWords } from "../lib/exhbt/tied";
 
 // How a plain chart prints its numbers and says its unit. No page is opened. What the drawing makes of it is in e2e/themes-project.spec.ts.
 
 test("a value is printed with its unit where a reader would write it", () => {
-  const said = [fmtValue(1250, "£"), fmtValue(1250, "£ per m²"), fmtValue(-4, "£"), fmtValue(18, "%"), fmtValue(18, "%", true), fmtValue(4, "min"), fmtValue(4.5, "°C"), fmtValue(1234.5)];
+  const said = [fmtMeasure(1250, "£"), fmtMeasure(1250, "£ per m²"), fmtMeasure(-4, "£"), fmtMeasure(18, "%"), fmtMeasure(18, "%", true), fmtMeasure(4, "min"), fmtMeasure(4.5, "°C"), fmtMeasure(1234.5)];
   expect(said).toEqual(["£1,250", "£1,250 per m²", "−£4", "18%", "+18%", "4 min", "4.5°C", "1,234.5"]);
 });
 
 test("a unit of one letter has its space, one that stands for a count doesn't, and pence have two figures", () => {
-  expect([fmtValue(3.58, "m"), fmtValue(9.9, "s"), fmtValue(2, "g"), fmtValue(5, "V")]).toEqual(["3.58 m", "9.9 s", "2 g", "5 V"]);
-  expect([fmtValue(45, "p"), fmtValue(3, "x"), fmtValue(12, "k"), fmtValue(1.5, "M"), fmtValue(3, "×")]).toEqual(["45p", "3x", "12k", "1.5M", "3×"]);
-  expect([fmtValue(47.3, "£"), fmtValue(47.3, "£ per hour"), fmtValue(-0.5, "£"), fmtValue(47, "£"), fmtValue(47.25, "£")]).toEqual(["£47.30", "£47.30 per hour", "−£0.50", "£47", "£47.25"]);
+  expect([fmtMeasure(3.58, "m"), fmtMeasure(9.9, "s"), fmtMeasure(2, "g"), fmtMeasure(5, "V")]).toEqual(["3.58 m", "9.9 s", "2 g", "5 V"]);
+  expect([fmtMeasure(45, "p"), fmtMeasure(3, "x"), fmtMeasure(12, "k"), fmtMeasure(1.5, "M"), fmtMeasure(3, "×")]).toEqual(["45p", "3x", "12k", "1.5M", "3×"]);
+  expect([fmtMeasure(47.3, "£"), fmtMeasure(47.3, "£ per hour"), fmtMeasure(-0.5, "£"), fmtMeasure(47, "£"), fmtMeasure(47.25, "£")]).toEqual(["£47.30", "£47.30 per hour", "−£0.50", "£47", "£47.25"]);
   // Thousands and millions aren't pence.
-  expect([fmtValue(2.5, "£m"), fmtValue(12.5, "£k")]).toEqual(["£2.5m", "£12.5k"]);
+  expect([fmtMeasure(2.5, "£m"), fmtMeasure(12.5, "£k")]).toEqual(["£2.5m", "£12.5k"]);
+});
+
+test("the looks from before 24 December print a value as they always have", () => {
+  expect([fmtValue(3.58, "m"), fmtValue(5, "h"), fmtValue(47.3, "£"), fmtValue(4, "min"), fmtValue(18, "%", true)]).toEqual(["3.58m", "5h", "£47.3", "4 min", "+18%"]);
 });
 
 test("a short unit stands at every mark, and a long one is said once, by the axis", () => {
@@ -28,6 +32,9 @@ test("a short unit stands at every mark, and a long one is said once, by the axi
   // A title or an axis that says it already isn't repeated.
   expect(unitOnce(c("charts out of 40", undefined, "Charts out of 40 filled in"))).toEqual({ mark: undefined, axis: undefined });
   expect(unitOnce(c("km per hour", "Speed, km per hour"))).toEqual({ mark: undefined, axis: "Speed, km per hour" });
+  // A title that says what the values measure isn't followed by the same words again.
+  expect(saidByTitle("Vitamin C by storage, mg per 100 cm3", "mg per 100 cm3")).toBe(true);
+  expect(saidByTitle("Bare width by distance from the car park", "Bare width (m)")).toBe(false);
   // Money keeps its sign at the mark, and a unit such as km keeps its small letter.
   expect(unitOnce(c("£ per m²"))).toEqual({ mark: "£", axis: "£ per m²" });
   expect(unitOnce(c("km per hour"))).toEqual({ mark: undefined, axis: "km per hour" });
@@ -87,6 +94,12 @@ test("a name keeps its number and its unit on one line", () => {
   expect(tied("Bare width fell from 3.58 m to 1.31 m, by 900 m")).toBe("Bare width fell from 3.58\u00a0m to 1.31\u00a0m, by 900\u00a0m");
   expect(tied("5 \u00b0C for 30 min, then 2 mm\u00b2")).toBe("5\u00a0\u00b0C for 30\u00a0min, then 2\u00a0mm\u00b2");
   // A short word is no unit, and nor is the start of a longer one.
+  // A sentence keeps its sums whole too: "rs = -0.99", "(p about 0.1)".
+  expect(tiedWords("Rank correlation was rs = -0.99, at 40 \u00b0C")).toBe("Rank correlation was rs\u00a0=\u00a0-0.99, at 40\u00a0\u00b0C");
+  expect(tiedWords("rose from 11 to 19 charts, but not significantly (p about 0.1)")).toBe("rose from 11 to 19 charts, but not significantly (p\u00a0about 0.1)");
+  expect(tiedWords("Stop about here, and keep about half")).toBe("Stop about here, and keep about half");
+  expect(tiedRuns([{ t: "use an " }, { t: "8 mm one", b: true }])).toEqual([{ t: "use an " }, { t: "8\u00a0mm one", b: true }]);
+  expect(loose(tiedWords("rs = -0.99 (p < 0.05), 1600-43"))).toBe("rs = -0.99 (p < 0.05), 1600-43");
   for (const s of ["Week 3 results, 2026", "Red runs fell from 37 of 50 to 11 of 50", "17 to 22 charts", "9 is a lot", "3 minutes", "4 gym visits"]) expect(tied(s)).toBe(s);
   expect(loose(tied("Drilled 8 mm holes"))).toBe("Drilled 8 mm holes");
   // The two ends of a range stay together too, by a sign that takes no room.

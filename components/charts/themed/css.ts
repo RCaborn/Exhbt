@@ -119,6 +119,16 @@ ${at("paper", ".tc-foot::before")}{content:"";position:absolute;left:0;right:-10
 ${at("paper", ".tc-side::before")}{content:"";position:absolute;top:-10px;bottom:0;right:0;width:1px;background:${AXIS}}${at("paper", ".tc-side::after")}{content:"";position:absolute;right:-3px;top:-10px;width:6px;height:6px;border:solid ${AXIS};border-width:1px 0 0 1px;rotate:45deg}
 ${at("wall", ".tc-axis i")}{background:none}${at("wall", ".tc-axis b")}{color:var(--pf-ink)}${at("wall", ".tc-zero")}{width:2.5px}
 
+/* On a Medium tile (SmallChart.tsx): no scale and no title, its rows sharing the height there is. A line keeps to a height, or a tall tile would make a small fall look steep. */
+.tc.tc-small{flex:1;min-width:0;display:flex;flex-direction:column}
+.tc-small .tc-keys{gap:3px 14px;margin-bottom:8px;font-size:.875rem;line-height:1.3}
+.tc.tc-small .tc-draw{flex:1 0 auto;position:relative;display:flex;flex-direction:column;justify-content:space-evenly;margin-top:0}
+.tc-small .tc-zero{left:calc(var(--l) + (100% - var(--l) - var(--r))*var(--at))}
+.tc-thin{position:relative;flex:1 0 13px;max-height:36px;display:flex;flex-direction:column;justify-content:center}.tc-thin[data-told]{flex:none;max-height:none}
+.tc-thin .tc-label{padding-left:0;font-size:.875rem;line-height:1.2}.tc-zero~.tc-thin .tc-label{padding-left:8px}.tc-thin .tc-lane{flex:1;height:auto;margin:0 var(--r) 0 var(--l)}.tc-thin[data-told] .tc-lane{flex:none;height:1.375rem}
+.tc-small .tc-draw:has(>.tc-shape){justify-content:flex-start}.tc-shape{position:relative;flex:1 0 96px;max-height:190px;margin:9px var(--r) 9px var(--l)}
+.tc-ends{display:flex;justify-content:space-between;margin:0 calc(var(--r) - 6px) 0 calc(var(--l) - 6px);font:var(--pf-axis-font);font-size:.8125rem;letter-spacing:var(--pf-axis-track);font-stretch:var(--pf-axis-stretch);line-height:1.2;color:var(--pf-soft)}
+
 .tc-numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 20px;margin-top:4px}
 .tc-numbers>div{container-type:inline-size;min-width:0}
 .tc-number{margin:0;${DISPLAY};font-weight:var(--pf-display-weight);font-size:min(3rem,calc(100cqi/(var(--len)*.62)));line-height:1;letter-spacing:-.03em;white-space:nowrap;font-variant-numeric:lining-nums;color:var(--pf-heading)}
@@ -135,11 +145,12 @@ ${at("wall", ".tc-axis i")}{background:none}${at("wall", ".tc-axis b")}{color:va
 [data-dress=huge] .tc-number{font-size:min(6.5rem,calc(100cqi/(var(--len)*.46)));line-height:.8}
 @container (min-width:34rem){.tc-numbers[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}.tc-numbers[data-n="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
-.tc-table{width:100%;border-collapse:collapse;font-size:.9375rem;line-height:1.35;overflow-wrap:anywhere}
-.tc-table[data-whole]{overflow-wrap:normal}
+.tc-table{width:100%;border-collapse:collapse;font-size:.9375rem;line-height:1.35;overflow-wrap:break-word}
+.tc-wide:focus-visible{outline:2px solid var(--pf-focus);outline-offset:3px}@media screen{.tc-wide{overflow-x:auto}}@media print{.tc-table{overflow-wrap:anywhere}}
 .tc-table caption{margin-bottom:12px}
 .tc-table :is(th,td){padding:8px 12px 8px 0;border-bottom:1px solid var(--pf-line);text-align:left;vertical-align:baseline;font-weight:400}.tc-table :is(th,td):not(:first-child){text-align:right}.tc-table :is(th,td):last-child{padding-right:0}
 .tc-table thead th{border-color:var(--pf-rule);${NOTE};font-size:.8125rem;text-transform:var(--pf-note-case);color:var(--pf-soft)}
+@container (max-width:27.99rem){.tc-table[data-tight]{font-size:.8125rem}.tc-table[data-tight] thead th{font-size:.75rem;letter-spacing:0}.tc-table[data-tight] :is(th,td){padding-right:8px}.tc-table[data-tight] :is(th,td):last-child{padding-right:0}}
 .tc-table [data-figure]{font-variant-numeric:tabular-nums lining-nums}
 .tc-table [data-main] :is(th,td){font-weight:700;color:var(--pf-heading)}.tc-table .tc-mark{display:inline-block;vertical-align:-5px;margin:0 6px 0 -3px}
 .tc[data-axis=frame] .tc-table{border-block:1px solid var(--pf-rule)}.tc[data-axis=frame] tbody tr:last-child>*,.tc[data-axis=wall] tbody tr:last-child>*{border-bottom:0}

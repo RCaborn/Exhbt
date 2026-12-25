@@ -316,8 +316,8 @@
     line-height: 1.125rem;
     color: var(--color-slate);
   }
-  /* The part of a title the page points at. */
-  .front mark {
+  /* The part of a title the page points at. A project of the example is dressed by its look, as a person's own is. */
+  .front mark:not(:where(.front-example-page *)) {
     margin: 0 -0.06em;
     padding: 0 0.06em;
     color: inherit;
@@ -327,7 +327,7 @@
   }
   /* A reader's own colours have a pair for this, and the ink of that pair can't be read without its paper. */
   @media (forced-colors: active) {
-    .front mark {
+    .front mark:not(:where(.front-example-page *)) {
       background: Mark;
       color: MarkText;
     }

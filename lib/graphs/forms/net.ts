@@ -1,5 +1,6 @@
 import {
   answers,
+  headedOnce,
   beside,
   cap,
   dots,
@@ -168,6 +169,11 @@ const did = (g: Graph): [string, string] | null => {
 };
 /** A name in letters, and not a code such as S14, which tells a reader nothing. */
 const real = (n: string): boolean => /[a-z]{3}/i.test(n) && !/\d{2}/.test(n);
+/** One of the groups the names stand in, from the column's heading: "Team of" heads teams. "Works in" and "Based at" name no group of anything. */
+const sideCalled = (head: string): string => {
+  const cut = /^(\S.*?) (?:of|in|on|at|to|for|from|with|by)$/i.exec(head.trim());
+  return !cut ? head : /(?:ed|s|ing)$/i.test(cut[1]!) ? "Group" : cut[1]!;
+};
 /** "Leeds and Hull", or what three groups and more are called. */
 const sidesSaid = (g: Graph, q: Net): string =>
     q.sides.length === 2 ? `${q.sides[0]} and ${q.sides[1]}` : plural((g.r.names.side || "group").toLowerCase(), 2),
@@ -610,7 +616,7 @@ export const net: Form = {
       row = (g.col("name")?.v ?? []).indexOf(k),
       more = ["e1", "e2"]
         .filter((c) => g.col(c))
-        .map((c) => `${g.name(c)}: ${word(g, c, row)}`)
+        .map((c) => headedOnce(g.name(c), word(g, c, row)))
         .filter((t) => !/: $/.test(t)),
       c = crossOf(q, k),
       sum = q.loads ? q.links.filter((l) => l.a === k || l.b === k).reduce((a, l) => a + l.n, 0) : 0;
@@ -703,7 +709,7 @@ function build(t: Parameters<typeof linksOf>[0], q: Linked, told: { rowIs?: stri
       from: q.from,
       to: q.to,
       n: q.weight ?? "Links",
-      ...(q.side ? { side: q.side.name } : {}),
+      ...(q.side ? { side: sideCalled(q.side.name) } : {}),
       ...Object.fromEntries(q.more.map((c, k) => [`e${k + 1}`, c.name])),
     },
     set: {

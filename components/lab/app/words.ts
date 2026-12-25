@@ -1,4 +1,4 @@
-import { BILLING_PERIODS, ENTITLEMENTS, PLAN_NAMES, priceEach, type Plan } from "@/lib/entitlements";
+import { ENTITLEMENTS, PLAN_NAMES, billedLine, priceEach, type Plan } from "@/lib/entitlements";
 import { fictionalExhbts, fictionalOwner, fictionalPortfolio } from "@/lib/exhbt/fictional";
 import { APP_HOST, portfolioHost, portfolioUrl } from "@/lib/hosts";
 import { canClaimUsername, canCreateExhbt, canPublish } from "@/lib/plan-rules";
@@ -41,7 +41,7 @@ export type TileWords = {
 export type PlanWords = {
   id: "free" | "premium" | "max";
   name: string;
-  /** "£20 a month", "£9 a year", or "£0". */
+  /** "£20 a year", "£9 a year", or "£0". */
   price: string;
   /** What the plan holds, in two or three short lines. */
   lines: string[];
@@ -90,7 +90,7 @@ export type AppWords = {
     planName: string;
     priceLine: string;
     plans: PlanWords[];
-    /** How the paid plans are billed (BILLING_PERIODS). */
+    /** How the paid plans are billed (billedLine). */
     billingLine: string;
   };
 };
@@ -198,7 +198,7 @@ export function appWords(): AppWords {
         lines: planLines(id),
         change: changeTo(id, used, tiles.filter((t) => t.status === "live").length),
       })),
-      billingLine: `${PLAN_NAMES.premium} is billed once a ${BILLING_PERIODS.premium} and ${PLAN_NAMES.max} once a ${BILLING_PERIODS.max}. You can move to another at any time.`,
+      billingLine: `${billedLine()}. You can move to another at any time.`,
     },
   };
 }

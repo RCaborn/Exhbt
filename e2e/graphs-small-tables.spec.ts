@@ -291,7 +291,7 @@ test("a number made of itself, or of one that isn't there, is refused and never 
 test("the numbers under a small table are its rows", async () => {
   const table = async (id: string, right = false) => {
     const g = await graph(id, right);
-    return drawGraph(g.recipe, g.data, DEFAULT_THEME)!.html.split('class="gx-sr"')[1]!.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
+    return drawGraph(g.recipe, g.data, DEFAULT_THEME)!.html.split('class="gx-sr"')[1]!.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|").replace(/\u00a0/g, " "); // A number holds on to its unit.
   };
   expect(await table("a1")).toContain("|Wax|Burn time|Paraffin|38 hours|Soy|52 hours|Rapeseed|47 hours|Beeswax|61 hours|");
   // A year is a year, and a wide table keeps its shape.
