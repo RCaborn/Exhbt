@@ -1,8 +1,9 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { W, SEE_OPENED, toldEmployer } from "../lib/opened/words";
+import { NEW_THEMES } from "../lib/every-theme";
 import { COUNCIL, NORTHFIELD, row, withLinks } from "./fixtures/job-links";
 import { buildAhead } from "./helpers";
-import { expect, openEditor, rail, test, waitReady } from "./portfolio-editor";
+import { expect, openEditor, rail, seed, test, waitReady } from "./portfolio-editor";
 
 /*
  * Job links that show when they've been opened (decision 0059), as a browser has it: which visits tell us, and what the
@@ -237,6 +238,46 @@ test("a link that is turned off, and one whose owner's plan has no job links, ca
   await employer.close();
 });
 
+test("the employer's line is easy to read in every new look and an earlier one, starts where the foot does, and isn't printed", async ({ page, browser, baseURL }) => {
+  const f = withLinks("looks");
+  await openEditor(page, f);
+  const employer = await someoneElse(browser, baseURL);
+  const visitor = await employer.newPage();
+  for (const look of [...NEW_THEMES.map((t) => t.id), "classic-ochre"]) {
+    await seed(page, { ...f, look });
+    expect((await page.request.get("/dev/admin?role=admin")).status()).toBe(200);
+    for (const width of [390, 1440]) {
+      await visitor.setViewportSize({ width, height: 900 });
+      await visitor.goto(`/p/${f.username}/northfield-analyst`);
+      const line = visitor.locator("[data-counted]");
+      await expect(line).toHaveText(toldEmployer("Maya"));
+      const { ratio, left, foot } = await line.evaluate((e) => {
+        const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+        const rgba = (c: string) => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = c;
+          ctx.fillRect(0, 0, 1, 1);
+          return [...ctx.getImageData(0, 0, 1, 1).data];
+        };
+        const light = (c: number[]) => {
+          const [r, g, b] = c.slice(0, 3).map((x) => (x / 255 <= 0.04045 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        let on: Element | null = e;
+        while (on && rgba(getComputedStyle(on).backgroundColor)[3] !== 255) on = on.parentElement;
+        const [a, b] = [light(rgba(getComputedStyle(e).color)), light(on ? rgba(getComputedStyle(on).backgroundColor) : [255, 255, 255])];
+        return { ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), left: e.getBoundingClientRect().left, foot: e.previousElementSibling!.getBoundingClientRect().left };
+      });
+      expect(ratio, `${look} at ${width}`).toBeGreaterThanOrEqual(4.5);
+      expect(left, `${look} at ${width}`).toBeCloseTo(foot, 0);
+    }
+    await visitor.emulateMedia({ media: "print" });
+    await expect(visitor.locator("[data-counted]"), look).toBeHidden();
+    await visitor.emulateMedia({ media: "screen" });
+  }
+  await employer.close();
+});
+
 test("Copy link is a ring on the day; a link's own page and the menu say it too; a link never copied comes last", async ({ page }) => {
   const { username } = await owner(page, "copied");
   await row(page, new RegExp(`^${COUNCIL}`)).click();
@@ -255,6 +296,6 @@ test("Copy link is a ring on the day; a link's own page and the menu say it too;
   await expect(page.getByText(W.how)).toBeVisible();
   await page.getByRole("link", { name: COUNCIL }).click();
   await expect(page.locator("[data-opened]")).toContainText("You copied it today");
-  await expect(page.locator("main")).not.toContainText("Views are counted without cookies");
+  await expect(page.locator("#main")).not.toContainText("Views are counted without cookies");
   expect(username).toBeTruthy();
 });

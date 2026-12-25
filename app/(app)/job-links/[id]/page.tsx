@@ -16,7 +16,7 @@ import { ownMatches } from "@/lib/jobs/pick";
 import { INTRO_MAX_CHARS, INTRO_SAVE_WORDS } from "@/lib/jobs/limits";
 import { JOB_LINK_CLOSED, jobLinkState } from "@/lib/link-rules";
 import { openedOf } from "@/lib/opened/server";
-import { said, SEE_OPENED } from "@/lib/opened/words";
+import { said, W } from "@/lib/opened/words";
 import { openedHere } from "@/lib/pages-here-server";
 import { getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
@@ -92,7 +92,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
             <Fortnight link={opened} />
             <p className="mt-2 text-sm">
               <Link href="/job-links/opened" className="link font-semibold">
-                {SEE_OPENED}
+                {W.all}
               </Link>
             </p>
           </div>

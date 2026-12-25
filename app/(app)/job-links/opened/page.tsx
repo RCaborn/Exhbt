@@ -25,7 +25,7 @@ export default async function OpenedPage() {
   const [links, plan, kind] = await Promise.all([getStore().listJobLinks(user.id), getPlan(user.id), portfolioServed()]);
   const known = await openedOf(user.id, links);
   const now = new Date();
-  const rows = inOrder(links.map((l) => ({ ...known[l.id]!, id: l.id, name: [l.company, l.roleTitle].filter(Boolean).join(" · ") })));
+  const rows = inOrder(links.map((l) => ({ ...known[l.id]!, id: l.id, name: [l.company, l.roleTitle].filter(Boolean).join("\u00a0· ") })));
 
   return (
     <Page title={rows.length ? heading(rows, now) : W.none} back={{ href: kind === "page" ? "/portfolio?open=job-links" : "/portfolio#job-links", label: W.back }}>

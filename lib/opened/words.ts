@@ -134,6 +134,7 @@ export const W = {
   none: "You have no job links yet",
   make: "New job link",
   back: "Job links",
+  all: "See all your job links",
 } as const;
 
 /** What the employer reads at the foot of a page that is counted. */
