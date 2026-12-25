@@ -213,6 +213,10 @@ export function draw(s: Scene, f: Form, g: Graph): void {
   if (overH) s.write("groups", over, x0(0), 0, "start");
   heads.forEach((h, j) => s.write("groups", h, x0(j), overH + headH - s.size(h).h, "start"));
   const marks: { x: number; y: number; k: number; shade: "strong" | "soft" }[] = [];
+  // Up to sixteen averages are all printed. Past that a reader gets those of the row and the column the title is about, or the most and the least; every line stays.
+  const told = cellsOf(g),
+    ends = [Math.max(...told.map((q) => q.at)), Math.min(...told.map((q) => q.at))],
+    prints = (q: Cell): boolean => told.length <= 16 || (H.a.length || H.b.length ? H.a.includes(q.a) || H.b.includes(q.b) : ends.includes(q.at));
   let y = overH + headH + 10;
   A.forEach((a) => {
     const cells = B.map((b) => of.get(`${a}|${b}`)),
@@ -241,13 +245,20 @@ export function draw(s: Scene, f: Form, g: Graph): void {
         shade = dark || (!H.a.length && !H.b.length) ? ("strong" as const) : ("soft" as const),
         P = piles.get(q)!,
         pts = q.v.map((v, i): [number, number] => [X + at(v), base - rad - 2 - P[i]!]),
-        text = [{ text: said(g, q.at), size: dark ? big : z, weight: dark ? ("f" as const) : ("r" as const) }],
+        text = [
+          {
+            text: dark || unit(g) === "%" ? said(g, q.at) : number(q.at, dpOf(g)),
+            size: dark ? big : z,
+            weight: dark ? ("f" as const) : ("r" as const),
+          },
+        ],
         w = s.size(text).w,
         mid = X + at(q.at);
       s.line("marks", `M${r1(mid)} ${r1(base - high - 1)}V${r1(base + 4)}`, "gx-run gx-s-ink");
-      s.write(dark ? "finding" : "groups", text, Math.min(Math.max(mid, X + w / 2), X + wide - w / 2), base - high - 3 - s.size(text).h, "middle", {
-        halo: true,
-      });
+      if (prints(q))
+        s.write(dark ? "finding" : "groups", text, Math.min(Math.max(mid, X + w / 2), X + wide - w / 2), base - high - 3 - s.size(text).h, "middle", {
+          halo: true,
+        });
       // The dots stand over the line, so that one on the average is seen as well.
       s.marks("marks", shade, pts, rad, { halo: true });
       q.is.forEach((k, i) => marks.push({ x: pts[i]![0], y: pts[i]![1], k, shade }));
@@ -255,16 +266,25 @@ export function draw(s: Scene, f: Form, g: Graph): void {
     y = base + (s.phone ? 14 : 16);
   });
   // The scale stands once under every column, with what its two ends mean under the first.
+  // The unit is in the scale's own name, so it goes first where two numbers would meet, and then the lower number.
+  const fit = (T: readonly string[]) => T.reduce((n, t) => n + s.m(t, z, "r"), 0) + 8 <= wide,
+    bare1 = ticks.map((t) => number(t.v, t.text.split(".")[1]?.match(/^\d+/)?.[0].length ?? 0)),
+    mark = fit(ticks.map((t) => t.text)) ? ticks.map((t) => t.text) : fit(bare1) ? bare1 : bare1.map((t, i) => (i === bare1.length - 1 ? t : ""));
   B.forEach((_, j) =>
     ticks.forEach((t, i) => {
       s.line("ground", `M${r1(x0(j) + at(t.v))} ${r1(y - 4)}v5`, "gx-tick");
-      s.write("ground", [{ text: t.text, tone: "muted", tick: true }], x0(j) + (i ? wide : 0), y + 2, i ? "end" : "start");
+      if (mark[i]) s.write("ground", [{ text: mark[i]!, tone: "muted", tick: true }], x0(j) + (i ? wide : 0), y + 2, i ? "end" : "start");
     }),
   );
   y += row + 6;
   const lowW = set(g, "low", ""),
     highW = set(g, "high", ""),
-    F = [g.name("v"), ...(lowW && highW ? [`${set(g, "from", 0)} is ${lowW}, ${set(g, "to", 0)} is ${highW}`] : [])],
+    // What the ends mean is said once: "5 is no change" goes from the name of the scale when the line under it says both.
+    name =
+      lowW && highW
+        ? g.name("v").replace(/\s*[,;(]\s*(?:\d+ (?:is|=|means) [^,;()]+|(?:higher|lower) (?:is|means) [^,;()]+)\)?/gi, "") || g.name("v")
+        : g.name("v"),
+    F = [name, ...(lowW && highW ? [`${set(g, "from", 0)} is ${lowW}, ${set(g, "to", 0)} is ${highW}`] : [])],
     foot = F.flatMap((t) => fitRows(s, t, s.w - EDGE, "r", 2).map((text) => ({ text, tone: "muted" as const })));
   s.write("ground", foot, s.w - EDGE, y, "end");
   s.h = y + s.size(foot).h + 2;

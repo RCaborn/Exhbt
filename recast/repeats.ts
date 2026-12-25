@@ -1,9 +1,9 @@
 import { isGap, plainName, squash } from "../num";
 import { agrees, saysOf } from "../forms/curve/shared";
 import type { Material } from "../read-all";
-import type { Reading } from "../recast";
+import type { Reading, Shaped } from "../recast";
 import type { Col, Table } from "../table";
-import { mean, middle, own, printed, text, endsOf, wordsIn } from "./shared";
+import { at, mean, middle, own, printed, text, endsOf, wordsIn } from "./shared";
 
 /**
  * Goes at one thing standing across the columns, "Loaf 1, Loaf 2, Loaf 3", with one or two things down the side that were tried: a flour and a proving time, a
@@ -87,8 +87,82 @@ const PLACE =
   /\b(?:zone|site|area|field|region|q|question|day|week|month|year|hour|stage|step|phase|level|item|factor|group|round|lane|channel|sensor|product|store|shop|room|floor|line|machine|class|team|species|brand|type|model|city|town|school|quarter|term|dose|layer)\b/i;
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+/**
+ * The same with a row for each reading: a feed, a soil and what one pot gave. Two columns of names that cross, two readings or more nearly everywhere they
+ * meet, and a write-up that prints the average of two such places at least.
+ */
+function crossed(t: Table, m: Material): Shaped[] {
+  if (t.from.kind === "doc-table" || t.n < 8 || t.n > 400) return [];
+  const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] !== 0),
+    all = t.cols.filter((c) => !c.made && !c.errorOf),
+    ys = all.filter((c) => c.type === "number" && c.num),
+    lv = (c: Col) => [...new Set(rows.map((i) => c.raw[i] ?? "").filter(Boolean))],
+    by = all.filter(
+      (c) =>
+        !ys.includes(c) &&
+        c.type !== "date" &&
+        !GOES.test(wordsIn(c.name)) &&
+        lv(c).length >= 2 &&
+        lv(c).length <= 12 &&
+        lv(c).some((l) => /\p{L}/u.test(l)) &&
+        rows.every((i) => !!c.raw[i]),
+    );
+  if (ys.length !== 1 || by.length !== 2) return [];
+  const y = ys[0]!,
+    [a, b] = lv(by[0]!).length >= lv(by[1]!).length ? [by[0]!, by[1]!] : [by[1]!, by[0]!];
+  if (lv(b).length > 5) return [];
+  const cells = lv(a).flatMap((p) =>
+      lv(b).map((q) => rows.flatMap((i) => (a.raw[i] === p && b.raw[i] === q && at(t, y, i) !== null ? [at(t, y, i)!] : []))),
+    ),
+    met = cells.filter((v) => v.length > 1);
+  if (met.length < cells.length * 0.75 || cells.length < 4 || Math.max(...cells.map((v) => v.length)) > 12) return [];
+  // Each average stands in a sentence that names the row or the column it is of: "30" in a band of ages is no average.
+  const told = lv(a)
+    .flatMap((p) =>
+      lv(b).map((q) => ({ w: [p, q], v: rows.flatMap((i) => (a.raw[i] === p && b.raw[i] === q && at(t, y, i) !== null ? [at(t, y, i)!] : [])) })),
+    )
+    .filter(
+      ({ w, v }) =>
+        v.length > 1 &&
+        saysOf(m).some(
+          (n) =>
+            (n.dp > 0 || Math.abs(n.v) >= 10) &&
+            ![...lv(a), ...lv(b)].some((l) => l.split(/[^\d.]+/).includes(n.text)) &&
+            w.some((q) => n.s.toLowerCase().includes(q.toLowerCase())) &&
+            [mean(v), middle(v)].some((x) => agrees(x, n)),
+        ),
+    );
+  if (told.length < 2) return [];
+  const unit = y.unit,
+    yn = `Reading${unit ? ` (${unit})` : ""}`,
+    [na, nb] = [cap(wordsIn(a.name)), cap(wordsIn(b.name))],
+    gone = rows.filter((i) => at(t, y, i) === null).length;
+  if (new Set([na, nb, yn]).size < 3) return [];
+  const row = /^row$/i.test(t.rowName) ? "reading" : t.rowName.toLowerCase();
+  return [
+    {
+      from: t,
+      head: [na, nb, yn],
+      rows: rows.filter((i) => at(t, y, i) !== null).map((i) => [a.raw[i]!, b.raw[i]!, y.raw[i]!]),
+      rowName: row,
+      // As many pots everywhere is how it was set up, and a picture of how many there were says no more than that.
+      ...(new Set(cells.map((v) => v.length)).size <= 2 ? { instead: ["grid" as const] } : {}),
+      notes: gone ? [`${gone === 1 ? `One ${row} has` : `${gone} ${row}s have`} no reading.`] : [],
+      offers: [
+        {
+          form: "boxes",
+          parts: { name: na, v: yn, across: nb },
+          set: { way: "cross" },
+          says: `every ${row} as a dot, each ${na.toLowerCase()} by each ${nb.toLowerCase()}, with the averages`,
+        },
+      ],
+    },
+  ];
+}
 export const repeats: Reading = (m) =>
   own(m).flatMap((t) => {
+    const long = crossed(t, m);
+    if (long.length) return long;
     if (t.from.kind === "doc-table" || t.n < 2 || t.n > 120) return [];
     const by = new Map<string, Col[]>();
     for (const c of t.cols) {

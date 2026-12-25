@@ -11,7 +11,7 @@ import { at, heading, mean, middle, own, overSays, text, tokens, wordsIn } from 
  * is kept, and the two are drawn on one scale. It is made only where the write-up speaks of both and prints numbers that come out of both.
  */
 const YEAR = /^(?:18|19|20)\d\d$/,
-  FIRST = /^(?:before|pre|baseline|control|untreated|old|initial|start|first|without|unheated|dry|off|reference|standard)\b/i,
+  FIRST = /^(?:before|pre|baseline|control|untreated|old|initial|start|first|without|no|unheated|dry|off|reference|standard)\b/i,
   EMPTY =
     /^(?:sheet|data|file|table|export(?:ed)?|copy|results?|readings?|final|draft|new|version|v|run|rep|repeat|batch|part|page|test|trial|set|book|untitled|csv|no)?[\s_-]*\d*$/i;
 const bits = (s: string): string[] =>
@@ -69,10 +69,13 @@ function saidAs(w: string, T: string): string | null {
       );
       return re.exec(T)?.[0] ?? null;
     },
+    // The very word before its plural: "no guard" and "guard", where the write-up also asks if guards help.
+    exact = new RegExp(`(?<![\\w])${w.replace(/[^\w ]/g, "\\$&")}(?![\\w])`, "i").exec(T)?.[0],
     lower = w.toLowerCase(),
     other = /^(?:pre|baseline)$/.test(lower) ? "before" : /^post$/.test(lower) ? "after" : null,
     got =
       (other && try1(other)) ??
+      exact ??
       try1(w) ??
       (w.includes(" ") && !/^\S+ \S$/.test(w)
         ? w
@@ -349,6 +352,62 @@ function pairUp(ts: readonly Table[], names: readonly string[], m: Material): Sh
     };
   return null;
 }
+/**
+ * Two groups of different plants, people or parts, a file for each: every one is a dot under its own group's name. Before and after is one group measured
+ * twice, and a picture that parted each from itself would hide the change, so that is left alone.
+ */
+const TWICE = /^(?:before|after|pre|post|baseline|start|end|first|second|initial|final|old|new|later|follow)/i;
+function groupsOf(a: Table, b: Table, names: readonly string[], m: Material): Shaped | null {
+  const T = text(m),
+    drop = names.flatMap((n) => tokens(n)),
+    ca = a.cols.filter((c) => !c.made),
+    mateIn = (c: Col) => b.cols.find((d) => !d.made && headOf(d, drop) === headOf(c, drop));
+  if (names.some((n) => TWICE.test(n) || YEAR.test(n)) || a.n < 5 || b.n < 5 || a.n + b.n > 400) return null;
+  if (/\b(?:same|both|each|twice|again|re-?tested)\b[^.]{0,40}\b(?:before|after|people|plants|samples|twice|again|times)\b/i.test(T)) return null;
+  if (ca.length < 2 || b.cols.filter((c) => !c.made).length !== ca.length || !ca.every((c) => mateIn(c) && alike(c.unit, mateIn(c)!.unit)))
+    return null;
+  if (!alike(unitOver(a), unitOver(b))) return null;
+  // Each row is one of them, by a number or a name no other row has.
+  const id = ca[0]!,
+    once = (t: Table, c: Col) => new Set(c.raw).size === t.n;
+  if (id.unit || !once(a, id) || !once(b, mateIn(id)!) || (isScale(id) && !id.raw.every((r, i) => !i || Number(r) === Number(id.raw[i - 1]) + 1)))
+    return null;
+  const vals = (t: Table, c: Col) => Array.from({ length: t.n }, (_, i) => at(t, c, i)).filter((v): v is number => v !== null),
+    fits = values(a, [id]).filter(
+      (c) =>
+        mateIn(c)!.num &&
+        [vals(a, c), vals(b, mateIn(c)!)].every(
+          (v) => v.length >= 5 && [mean(v), middle(v)].some((x) => saysOf(m).some((w) => w.dp > 0 && agrees(x, w))),
+        ),
+    );
+  if (fits.length !== 1) return null;
+  const y0 = fits[0]!,
+    unit = y0.unit ?? unitOver(a),
+    y = `${cap(headOf(y0, drop)) || "Reading"}${unit ? ` (${unit})` : ""}`,
+    row = /^row$/i.test(a.rowName) ? "reading" : a.rowName.toLowerCase(),
+    sets = [
+      { t: a, c: y0, n: names[0]! },
+      { t: b, c: mateIn(y0)!, n: names[1]! },
+    ].sort((p, q) => Number(FIRST.test(q.n)) - Number(FIRST.test(p.n)));
+  return {
+    from: b,
+    also: [a],
+    rowName: row,
+    head: ["Group", y],
+    rows: sets.flatMap((s) => Array.from({ length: s.t.n }, (_, i) => i).flatMap((i) => (at(s.t, s.c, i) === null ? [] : [[s.n, s.c.raw[i]!]]))),
+    notes: [
+      `${sets.map((s) => `${s.n} is ${s.t.from.part && a.from.file === b.from.file ? `the sheet ${s.t.from.part}` : s.t.from.file}`).join(", and ")}.`,
+    ],
+    offers: [
+      {
+        form: "boxes",
+        parts: { name: "Group", v: y },
+        set: { way: "each" },
+        says: `every ${row} as a dot, ${sets[0]!.n.toLowerCase()} against ${sets[1]!.n.toLowerCase()}, with the averages`,
+      },
+    ],
+  };
+}
 export const versions: Reading = (m) => {
   const T = own(m).filter((t) => t.from.kind !== "doc-table" && t.n >= 3 && t.n <= 3000),
     out: Shaped[] = [],
@@ -359,7 +418,7 @@ export const versions: Reading = (m) => {
     if (used.has(a)) continue;
     const near = T.slice(T.indexOf(a) + 1).flatMap((b) => {
         const n = used.has(b) ? null : called(a, b, W);
-        return n && pairUp([a, b], n, m) ? [{ b, n }] : [];
+        return n && (pairUp([a, b], n, m) ?? groupsOf(a, b, n, m)) ? [{ b, n }] : [];
       }),
       // Three of a kind are one table where each has one name throughout: "before" isn't "ward 1" when the third comes in.
       own1 = near.filter((q) => q.n[0] === near[0]!.n[0]),
@@ -368,7 +427,7 @@ export const versions: Reading = (m) => {
         own1.length > 1 && own1.length < 5 && new Set(names.map((n) => n.toLowerCase())).size === names.length
           ? pairUp([a, ...own1.map((q) => q.b)], names, m)
           : null,
-      got = all ?? (near[0] ? pairUp([a, near[0].b], near[0].n, m) : null);
+      got = all ?? (near[0] ? (groupsOf(a, near[0].b, near[0].n, m) ?? pairUp([a, near[0].b], near[0].n, m)) : null);
     if (!got) continue;
     out.push(got);
     for (const t of [got.from, ...(got.also ?? [])]) used.add(t);

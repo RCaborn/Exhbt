@@ -218,4 +218,112 @@ await check(
     ],
   },
 );
+
+// A row for each reading: two things tried, three pots of each.
+const feeds = ["Compost", "Seaweed", "Pellets", "Nothing"],
+  soils = ["Clay", "Sand", "Loam"],
+  pots = feeds.flatMap((f, i) =>
+    soils.flatMap((q, j) => [0, 1, 2].map((k) => [f, q, one(110 + [30, 14, 48, 0][i]! + [4, -18, 22][j]! + wob(i * 17 + j * 5 + k, 9))] as const)),
+  ),
+  pot = (f: string, q: string) => avg(pots.filter((r) => r[0] === f && r[1] === q).map((r) => r[2])).toFixed(1),
+  potSays = `# Beans\n\nPellets on loam gave ${pot("Pellets", "Loam")} g a pot, compost on loam ${pot("Compost", "Loam")} g and nothing on sand ${pot("Nothing", "Sand")} g.`,
+  long = [["Feed", "Soil", "Yield (g)"], ...pots.map((r) => [...r])];
+await check(
+  "a row for each",
+  repeats,
+  {
+    "pot, by feed and soil": {
+      files: [csv("yield.csv", long), file("report.md", potSays)],
+      title: "Pellets on loam gave the most beans",
+      strong: ["Pellets", "Loam"],
+      measure: "Beans from each pot, g",
+      form: "boxes",
+      has: [Number(pot("Pellets", "Loam")), Number(pot("Nothing", "Sand"))],
+    },
+  },
+  {
+    "averages that are of each feed alone": [
+      csv("yield.csv", long),
+      file(
+        "report.md",
+        `# Beans\n\nPellets gave ${avg(pots.filter((r) => r[0] === "Pellets").map((r) => r[2])).toFixed(1)} g a pot and nothing ${avg(pots.filter((r) => r[0] === "Nothing").map((r) => r[2])).toFixed(1)} g.`,
+      ),
+    ],
+    "one pot of each": [csv("yield.csv", [long[0]!, ...long.slice(1).filter((_, i) => i % 3 === 0)]), file("report.md", potSays)],
+  },
+);
+{
+  const m = await readAll([csv("yield.csv", long), file("report.md", potSays)]);
+  is(
+    "as many pots everywhere is no picture",
+    !offersOf(m).some((o) => o.form === "grid"),
+    offersOf(m)
+      .map((o) => o.says)
+      .join("; "),
+  );
+}
+
+// Two groups of different plants, a file for each.
+const bean = (k: number) =>
+    Array.from({ length: k ? 14 : 11 }, (_, i) => [i + 1, one(22 + k * 5 + wob(i + k * 20, 4)), one(4 + wob(i * 3 + k, 0.8))]),
+  [plain, fed] = [bean(0), bean(1)],
+  tall = (R: number[][]) => avg(R.map((r) => r[1]!)).toFixed(1),
+  beans = (first: string, second: string, says: string) => [
+    csv(first, [["Plant", "Height (cm)", "Leaf (cm)"], ...plain]),
+    csv(second, [["Plant", "Height (cm)", "Leaf (cm)"], ...fed]),
+    file("report.md", `# Beans\n\n${says}`),
+  ];
+await check(
+  "two groups",
+  versions,
+  {
+    "control and treated, eleven and fourteen": {
+      files: beans(
+        "control.csv",
+        "treated.csv",
+        `Eleven beans were a control and fourteen others were treated with seaweed. The control plants averaged ${tall(plain)} cm and the treated plants ${tall(fed)} cm.`,
+      ),
+      title: "Beans fed with seaweed grew taller",
+      measure: "Height, cm",
+      form: "boxes",
+      has: [Number(tall(plain)), Number(tall(fed))],
+    },
+  },
+  {
+    "the same plants before and after": beans(
+      "before.csv",
+      "after.csv",
+      `The plants averaged ${tall(plain)} cm before the feed and ${tall(fed)} cm after it.`,
+    ),
+    "a control whose average is nowhere": beans(
+      "control.csv",
+      "treated.csv",
+      `The treated plants averaged ${tall(fed)} cm. The control plants were shorter.`,
+    ),
+  },
+);
+{
+  const mk = (k: number) =>
+      ["Lathe", "Mill", "Press", "Saw"].flatMap((q, i) =>
+        Array.from({ length: 5 + i - (k && i % 2) }, (_, j) => [q, one([91, 84, 96, 88][i]! - k * [2, 7, 1, 6][i]! + wob(i * 9 + j + k * 31, 1.6))]),
+      ),
+    [bareOnes, kept] = [mk(0), mk(1)],
+    q = (R: (string | number)[][], w: string) => avg(R.filter((r) => r[0] === w).map((r) => Number(r[1]))).toFixed(1),
+    m = await readAll([
+      await book("noise.xlsx", [
+        { name: "Guard", rows: [["Machine", "Noise (dB)"], ...kept] },
+        { name: "No guard", rows: [["Machine", "Noise (dB)"], ...bareOnes] },
+      ]),
+      file(
+        "report.md",
+        `# Do guards help?\n\nThe mill averaged ${q(bareOnes, "Mill")} dB with no guard and ${q(kept, "Mill")} dB with the guard. The saw went from ${q(bareOnes, "Saw")} dB to ${q(kept, "Saw")} dB.`,
+      ),
+    ]),
+    r = versions(m)[0];
+  is(
+    "no guard comes first, and each is called by its own name",
+    [...new Set(r?.rows.map((l) => l[1]))].join() === "No guard,Guard",
+    [...new Set(r?.rows.map((l) => l[1]))].join(),
+  );
+}
 end();
