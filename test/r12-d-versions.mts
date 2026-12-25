@@ -1,4 +1,5 @@
 /** Two files or sheets under the same headings with the same names down the side are one table measured twice. */
+import { readAll } from "../read-all";
 import { unlike, versions } from "../recast/versions";
 import { book, csv, file } from "./book";
 import { end, is } from "./ok";
@@ -135,4 +136,12 @@ is(
   JSON.stringify(unlike("with lid.csv", "without lid.csv")) === '["with lid","without lid"]',
   JSON.stringify(unlike("with lid.csv", "without lid.csv")),
 );
+{
+  const [q] = versions(await readAll(await needs["a beam with and without a rib, on two sheets"].files));
+  is(
+    "with and without keep what they were with",
+    q?.rows[0]?.[0] === "Without rib" && q.rows.at(-1)?.[0] === "With rib",
+    JSON.stringify([q?.rows[0], q?.rows.at(-1)]),
+  );
+}
 end();

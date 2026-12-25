@@ -99,7 +99,7 @@ export function called(a: Table, b: Table, T: string): [string, string] | null {
     const s = d.map((w) => saidAs(w, T));
     if (s[0] && s[1] && s[0].toLowerCase() !== s[1].toLowerCase())
       // A short code keeps its capitals, and a name the write-up begins a sentence with loses none.
-      return [cap(s[0].length < 4 ? s[0] : s[0]), cap(s[1])];
+      return [0, 1].map((k) => cap(/^(?:with|without|no) /i.test(d[k]!) ? d[k]!.toLowerCase() : s[k]!)) as [string, string];
   }
   return null;
 }

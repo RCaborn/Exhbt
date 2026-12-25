@@ -104,10 +104,12 @@ export const rates: Reading = (m) =>
     for (const l of new Set(r.rows.map((i) => r.by.raw[i] ?? "").filter(Boolean)))
       call.set(
         l,
-        calledIn(
-          l,
-          r.hits.filter((h) => h.l === l).map((h) => h.w),
-          S,
+        cap(
+          calledIn(
+            l,
+            r.hits.filter((h) => h.l === l).map((h) => h.w),
+            S,
+          ),
         ),
       );
     if (new Set(call.values()).size < call.size) for (const l of call.keys()) call.set(l, l);
@@ -129,11 +131,11 @@ export const rates: Reading = (m) =>
         notes: [
           `Each ${row}'s rate is its own ${A.toLowerCase()} over its ${B}. Each line is all the ${A.toLowerCase()} over all the ${B}, as in the write-up, and not the average of the dots.`,
           ...(gone ? [`${gone === 1 ? `One ${row}` : `${gone} ${row}s`} left out, a number missing.`] : []),
-          ...([...call].filter(([a, b]) => a !== b).length
+          ...([...call].filter(([a, b]) => a.toLowerCase() !== b.toLowerCase()).length
             ? [
                 `${squash(
                   [...call]
-                    .filter(([a, b]) => a !== b)
+                    .filter(([a, b]) => a.toLowerCase() !== b.toLowerCase())
                     .map(([a, b]) => `"${a}" in the file is ${b.toLowerCase()}`)
                     .join(", "),
                 )}.`,

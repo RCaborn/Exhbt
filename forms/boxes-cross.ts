@@ -103,7 +103,7 @@ export function fromFile(f: Form, o: Offer, told: Told, m: Material, t: Table): 
       names: {
         name: a.name,
         across: b.name,
-        v: cap((told.measure ?? "Reading").replace(/\s*\([^)]*\)$/, "")),
+        v: cap((told.measure || "Reading").replace(/\s*\([^)]*\)$/, "")),
         row: many1,
         rows: /(?:s|x|ch|sh)$/.test(many1) ? `${many1}es` : `${many1}s`,
       },
@@ -204,9 +204,16 @@ export function draw(s: Scene, f: Form, g: Graph): void {
       })),
     ),
     headH = Math.max(...heads.map((h) => s.size(h).h));
-  heads.forEach((h, j) => s.write("groups", h, x0(j), headH - s.size(h).h, "start"));
+  // What the columns are, over them: "Long" and "Short" say nothing until a reader knows it was the proving.
+  const over =
+      low(g.name("across")).length <= 24 && !lv(g, "across").some((n) => low(n).includes(low(g.name("across"))))
+        ? [{ text: cap(g.name("across")), tone: "muted" as const }]
+        : [],
+    overH = over.length ? row : 0;
+  if (overH) s.write("groups", over, x0(0), 0, "start");
+  heads.forEach((h, j) => s.write("groups", h, x0(j), overH + headH - s.size(h).h, "start"));
   const marks: { x: number; y: number; k: number; shade: "strong" | "soft" }[] = [];
-  let y = headH + 10;
+  let y = overH + headH + 10;
   A.forEach((a) => {
     const cells = B.map((b) => of.get(`${a}|${b}`)),
       high = Math.max(...cells.map((q) => (q ? Math.max(...piles.get(q)!) : 0))) + rad + 5,

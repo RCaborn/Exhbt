@@ -123,9 +123,9 @@ export function fromFile(f: Form, o: Offer, told: Told, m: Material, t: Table): 
         v: cap(
           tail?.[1] ??
             (rate
-              ? told.measure?.replace(/,?\s+(?:by|for each|in each|across)\s+[a-z ]{3,24}$/i, "")
+              ? (told.measure || undefined)?.replace(/,?\s+(?:by|for each|in each|across)\s+[a-z ]{3,24}$/i, "")
               : /^(?:reading|value|result|measurement)\b/i.test(v!.name)
-                ? told.measure
+                ? told.measure || undefined
                 : undefined) ??
             (v ?? { name: String(o.set?.said ?? "Rate") }).name.replace(/\s*\([^)]*\)$/, ""),
         ),
@@ -178,7 +178,11 @@ export function fromFile(f: Form, o: Offer, told: Told, m: Material, t: Table): 
             : []),
         ],
       },
-      set: { way: "each", ...(rate ? { per, ...(o.set?.unit ? { unit: o.set.unit } : {}), many: String(o.set?.many ?? low(below.name)) } : {}) },
+      set: {
+        way: "each",
+        ...(typeof o.set?.from === "number" ? { from: o.set.from, to: o.set.to! } : {}),
+        ...(rate ? { per, ...(o.set?.unit ? { unit: o.set.unit } : {}), many: String(o.set?.many ?? low(below.name)) } : {}),
+      },
     },
     { ...told, strong: strongs },
     m.wrote ?? m.text,
@@ -229,9 +233,12 @@ export function facts(g: Graph): Vouched[] {
 }
 const axisOf = (g: Graph, a: number, b: number, n: number): Axis => {
   const v = lanesOf(g).flatMap((q) => q.v),
-    lo = Math.min(...v),
-    hi = Math.max(...v),
-    full = plainScale(lo, hi, a, b, { zero: lo >= 0 && lo < hi * 0.45, n, unit: unit(g) }),
+    // A score has its own two ends: a scale from 1 to 5 has no nought on it.
+    of = set(g, "from", NaN),
+    to = set(g, "to", NaN),
+    lo = Math.min(...v, ...(of < to ? [of] : [])),
+    hi = Math.max(...v, ...(of < to ? [to] : [])),
+    full = plainScale(lo, hi, a, b, { zero: !(of < to) && lo >= 0 && lo < hi * 0.45, n, unit: unit(g) }),
     from = Math.min(full.ticks[0]!.v, lo),
     T = full.ticks.filter((t) => t.v <= hi).map((t) => t.v);
   /* One long one should not leave half the page to nothing. */ return {
