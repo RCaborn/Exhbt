@@ -88,7 +88,7 @@ The note tells their other browsers. A cookie, `exhbt_refresh_told`, keeps the a
 
 ## The switch
 
-`EXHBT_REFRESH` is a runtime variable. `on` is on, and anything else is off (`lib/refresh-switch.ts`). It isn't set on live. An admin can turn it on for themselves at `/admin/try` (0054), and in development `/dev/pages?set=refresh` turns it on for one browser.
+`EXHBT_REFRESH` is a runtime variable. `on` is on, and anything else is off (`lib/refresh-switch.ts`). It isn't set on live. An admin can turn it on for themselves at `/admin/try` (0054), and in development `/dev/pages?set=story.tiles.refresh` turns it on for one browser.
 
 It decides what is offered and never what is shown. Off, every page and every answer of the server is as it was. A page that has been refreshed stays as its owner left it, and so does its note, so the way back is in the Look menu again when the switch is on.
 

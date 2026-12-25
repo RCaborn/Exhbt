@@ -648,7 +648,7 @@ test.describe("Trying a new look on", () => {
     await openRefresh(page, await earlierPage("nofetch"));
     let asked = 0;
     await page.route(/portfolio-editor_refresh_Compare/, (route) => {
-      asked++;
+      if (route.request().resourceType() === "script") asked++;
       return route.abort();
     });
     await press(offer(page), "Show me");
