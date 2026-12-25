@@ -59,7 +59,7 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
         // The hairline is short, upright where it can be, and passes between the marks where it can.
         const far = (k: (typeof spots)[number]) => k.b!.long + 1.5 * Math.abs(k.b!.from[0] - k.p[0]) + 24 * s.room.met(...k.b!.from, ...k.b!.end), best = spots.reduce((a, b) => (far(b) < far(a) ? b : a)).p;
         return !!s.callout(layer, forms, { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: far1, only: true, ...way });
-      }), told = !!full.length && (tryAt(full) || tryAt(full, FAR) || s.last && tryAt(full, FAR, true)), put = told || tryAt(forms) || tryAt(forms, FAR); if (told) s.sums.push(sum[0]!.text); else if (full.length && put && !s.last) { s.want = 20; s.asks++; }
+      }), told = !!full.length && (tryAt(full) || tryAt(full, FAR) || (s.last || s.head >= 60) && tryAt(full, FAR, true)), put = told || tryAt(forms) || tryAt(forms, FAR); if (told) s.sums.push(sum[0]!.text); else if (full.length && put && !s.last) { s.want = 20; s.asks++; }
       if (!put && !s.last) { s.want = 20; s.asks++; continue; }
       if (put || !said1 && tryAt(forms, FAR, true)) continue;
       // With no clear place even then, the words go under the graph, and the number with them if it has none either.

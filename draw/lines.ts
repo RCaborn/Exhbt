@@ -272,7 +272,7 @@ function shape(vals: number[], log: boolean, s: Scene, flip: boolean, places = f
   if (places && vals.every((v) => v >= 1 && v <= 50 && v % 1 === 0)) { const last = Math.max(3, ...vals), step = last <= 5 ? 1 : last <= 12 ? 2 : last <= 26 ? 5 : 10, t = [1]; for (let v = step < 5 ? 1 + step : step; t.at(-1)! < last; v += step) t.push(v); return { lo: 1, hi: t.at(-1)!, cut: false, ticks: t.map((v) => ({ v, text: String(v) })) }; }
   let lo = Math.min(...vals), hi = Math.max(...vals); const n = s.phone ? 4 : 5; if (log) { [lo, hi] = decades(lo, hi); return { lo, hi, cut: false, ticks: decadeTicks(lo, hi) }; }
   if (lo === hi) [lo, hi] = lo > 0 ? [0, lo] : lo < 0 ? [lo, 0] : [0, 1];
-  const cut = flip || (lo > 0 ? !zero && lo > hi * 0.42 : hi < 0 && hi < lo * 0.42), pad = cut ? (hi - lo) * (calm ? 1 : 0.08) : 0; if (lo > 0 && !cut) lo = 0; else if (hi < 0 && !cut) hi = 0; else if (hi < 0) hi += pad; else { lo = lo >= 0 ? Math.max(0, lo - pad) : lo - pad; if (flip) hi += pad; }
+  const cut = flip || (lo > 0 ? !zero && lo > hi * 0.42 : hi < 0 && hi < lo * 0.42), /* Room under it, and never so much that the scale reaches nought. */ pad = cut ? Math.max((hi - lo) * 0.08, calm ? Math.min(hi - lo, Math.min(Math.abs(lo), Math.abs(hi)) * 0.4) : 0) : 0; if (lo > 0 && !cut) lo = 0; else if (hi < 0 && !cut) hi = 0; else if (hi < 0) hi += pad; else { lo = lo >= 0 ? Math.max(0, lo - pad) : lo - pad; if (flip) hi += pad; }
   [lo, hi] = nice(lo, hi, n); return { lo, hi, cut: cut && (lo > 0 || hi < 0), ticks: ticks(lo, hi, n) };
 }
 /** Where an upright line stands: on the step that says its number, or between the two steps it falls between. Null when it is off the scale. */
