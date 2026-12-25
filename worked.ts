@@ -346,7 +346,7 @@ const answerer = (n: number, text: string): string => {
   const w = new RegExp(
     `\\b${n} (?:[\\w-]+ ){0,3}?(students|pupils|children|patients|volunteers|participants|players|teachers|nurses|parents|customers|visitors|colleagues)\\b`,
     "i",
-  ).exec(text)?.[1]!;
+  ).exec(text)?.[1];
   return !w ? "" : w.toLowerCase() === "children" ? "child" : w.toLowerCase().slice(0, -1);
 };
 /** "The first three make a confidence score and the last three a worry score": two scores from one run of answers. */
