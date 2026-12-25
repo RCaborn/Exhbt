@@ -9,7 +9,7 @@ type Break = { name: string; edits: Edit[]; run: string[] };
 const NOTE = "lib/refresh-note.ts", UP = "lib/updates.ts", ACT = "app/(app)/portfolio/actions.ts", LOAD = "app/(app)/portfolio/load.ts", ED = "components/portfolio-editor/PortfolioEditor.tsx";
 const N = "components/portfolio-editor/Notices.tsx", GATE = "components/portfolio-editor/PortfolioGate.tsx", FIRST = "components/portfolio-editor/bar/FirstRun.tsx", PAGE = "app/(app)/portfolio/page.tsx", ROUTE = "app/api/portfolio/put-away/route.ts";
 const RULES = ["e2e/refresh-rules.spec.ts"];
-const APP = ["e2e/refresh.spec.ts", "e2e/refresh-server.spec.ts", "e2e/refresh-rules.spec.ts", "e2e/new-names.spec.ts", "e2e/portfolio-leaving.spec.ts", "--max-failures=1"];
+const APP = ["e2e/refresh.spec.ts", "e2e/refresh-server.spec.ts", "e2e/refresh-rules.spec.ts", "e2e/new-names.spec.ts"];
 export const BREAKS: Break[] = [
   { name: "the look they had is stored as it is drawn", run: RULES, edits: [[NOTE, "return { ...note, from: look ?? \"\" };", "return note;"]] },
   { name: "a second look forgets what was stored", run: RULES, edits: [[NOTE, "  if (stored?.said === \"used\" && drawn(stored.from) === note.from) return { ...note, from: stored.from };\n", ""]] },
@@ -33,11 +33,11 @@ export const BREAKS: Break[] = [
   { name: "the note about the new names and the offer are there together", run: APP, edits: [[FIRST, "if (note) return <NamesView size={size} close={closeNote} />;", "if (note)\n    return (\n      <>\n        <NamesView size={size} close={closeNote} />\n        <Offer />\n      </>\n    );"]] },
   { name: "a tab that never had a note takes away one given elsewhere", run: APP, edits: [[ED, "      if (refresh === null && !noted) delete arrangement.refresh;\n", "      void noted;\n"]] },
   { name: "Undo of Use never takes the note away", run: APP, edits: [[ED, "      if (refresh) noted = true;\n", ""]] },
-  { name: "an answer alone is offered back as a change that wasn't saved", run: APP, edits: [[N, "arrangement: { ...arrangement.data, refresh: undefined }", "arrangement: arrangement.data"]] },
+  { name: "an answer alone is offered back as a change that wasn't saved", run: [...APP, "e2e/portfolio-leaving.spec.ts"], edits: [[N, "arrangement: { ...arrangement.data, refresh: undefined }", "arrangement: arrangement.data"]] },
   { name: "Back can bring the answered offer again", run: APP, edits: [[GATE, ", ...(away.refresh ? { refresh: null } : {}) }", " }"]] },
   { name: "the server doesn't read the cookie", run: APP, edits: [[PAGE, "...(answered ? { refresh: null } : {}), ", ""]] },
   { name: "Ctrl and Z undoes the page behind the view", run: APP, edits: [[ED, " || rt.ui.get().sheet === \"refresh\") return;", ") return;"]] },
-  { name: "nothing about a refresh in More changes: nothing broken", run: ["e2e/refresh-server.spec.ts", "e2e/new-names.spec.ts"], edits: [] },
+  { name: "nothing broken", run: APP, edits: [] },
 ];
 
 if (process.env.GITHUB_ACTIONS === "true") {
@@ -50,7 +50,10 @@ if (process.env.GITHUB_ACTIONS === "true") {
       p.on("close", (code) => done({ code, out }));
     });
   test.describe.configure({ mode: "parallel" });
-  for (const [i, b] of BREAKS.entries())
+  // The long ones are spread over the machines.
+  const long = BREAKS.filter((b) => b.run.length > 1), short = BREAKS.filter((b) => b.run.length === 1);
+  const all = short.flatMap((b, i) => (i % 2 === 0 && long[i / 2] ? [b, long[i / 2]!] : [b]));
+  for (const [i, b] of all.entries())
     test(`${String(i).padStart(2, "0")} ${b.name}`, async () => {
       test.setTimeout(1_500_000);
       writeFileSync("zz-probe.config.ts", 'import base from "./playwright.config";\nexport default { ...base, webServer: undefined, outputDir: "test-results/probe" };\n');
