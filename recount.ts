@@ -8,7 +8,7 @@ import { between } from "./num";
 import { again, places } from "./retell";
 import { lineAgain } from "./lines-again";
 import { mended } from "./mended";
-import { stillChance } from "./still-chance";
+import { quoted, stillChance } from "./still-chance";
 import { newly, saidCant, type Cant } from "./cant";
 import { formOf, read } from "./forms";
 import type { Vouched } from "./forms/types";
@@ -60,13 +60,11 @@ function lines(g: Checked, was: readonly Vouched[], now: readonly Vouched[], tol
     say = (what: string, q: ReturnType<typeof lineAgain>, line: string) => {
       const [from, to] = q.moved[0] ?? [];
       if (q.line === null)
-        told.push(
-          `${what} gave ${from}, which has changed, so it has been taken off: \u201c${line}\u201d Write it again with the number as it is now.`,
-        );
-      else if (from) told.push(`${what} gave ${from} and now gives ${to}: \u201c${q.line}\u201d Is that right?`);
+        told.push(`${what} gave ${from}, which has changed, so it has been taken off: ${quoted(line)} Write it again with the number as it is now.`);
+      else if (from) told.push(`${what} gave ${from} and now gives ${to}: ${quoted(q.line)} Is that right?`);
       if (q.doubt.length)
         told.push(
-          `${what} says ${q.doubt[0]}, and a number of the graph that was ${q.doubt[0]} has changed. Check that it is still true: \u201c${line}\u201d`,
+          `${what} says ${q.doubt[0]}, and a number of the graph that was ${q.doubt[0]} has changed. Check that it is still true: ${quoted(line)}`,
         );
     };
   if (r.tested) {
@@ -108,7 +106,7 @@ function lines(g: Checked, was: readonly Vouched[], now: readonly Vouched[], tol
   for (const [k, t] of w.levels!.entries())
     if (stale[k] && w.v!.includes(k))
       told.push(
-        `A sentence from your write-up gives a number that has changed, so a press no longer shows it: \u201c${t}\u201d Change your write-up too.`,
+        `A sentence from your write-up gives a number that has changed, so a press no longer shows it: ${quoted(t)} Change your write-up too.`,
       );
   return {
     ...g,
@@ -161,7 +159,7 @@ function formAgain(g: Checked, was?: Checked): Omit<Edited, "cant"> {
     b = fill(done.recipe.title, done.recipe);
   if (a !== b)
     told.push(`The title said \u201c${a}\u201d, and the numbers no longer show that. It now reads \u201c${b}\u201d. What does the graph show now?`);
-  if (next.recipe.note && title !== next.recipe.title) told.push(`The note went with it: \u201c${fill(next.recipe.note, next.recipe)}\u201d`);
+  if (next.recipe.note && title !== next.recipe.title) told.push(`The note went with it: ${quoted(fill(next.recipe.note, next.recipe))}`);
   return { g: done, told };
 }
 /**

@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { cant } from "../cant";
 import type { Checked } from "../draw";
 import { formOf, read } from "../forms/all";
-import { namedFacts } from "../forms/names";
+import { columnName, namedFacts } from "../forms/names";
+import { quoted } from "../still-chance";
 import type { PlotData } from "../recipe";
 import { editedAgain } from "../recount";
 import { edited } from "./forms-kit";
@@ -157,6 +158,12 @@ const own = JSON.parse(readFileSync(OWN, "utf8")) as (Checked & { id: string })[
     } as Checked,
     longer = { ...sure, data: { rows: sure.data!.rows + 1, cols: cols.map((c) => ({ ...c, v: [...c.v!, null] })) } } as Checked,
     fewer = { ...sure, data: { rows: sure.data!.rows - 1, cols: cols.map((c) => ({ ...c, v: c.v!.slice(0, -1) })) } } as Checked;
+  is(
+    "their words and ours are two sentences",
+    a.told.some((t) => t.includes(`${L}”. If you`)) && quoted("It rose.") === "“It rose.”",
+    a.told.join(" | "),
+  );
+  is("a column headed p is called a p value", columnName(read(sure), "p") === "p value", columnName(read(sure), "p"));
   is("a row called something else leaves it", go(named).g.recipe.chance === L);
   is("an empty row leaves it", go(longer).g.recipe.chance === L);
   is("a row taken out doesn't", !go(fewer).g.recipe.chance);
