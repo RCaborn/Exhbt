@@ -93,6 +93,8 @@ export type Vouched = {
   says: string;
   /** Out of how many, for a count: "3 of 5" ties both. */
   of?: number;
+  /** The key of the number it is out of, where an edit can change that too: the 86 in "61 of the 86". */
+  whole?: string;
 };
 
 /** A table as rows of words: `heads` is as long as each row, and the first cell of a row is its name. */
