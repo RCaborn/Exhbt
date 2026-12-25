@@ -405,7 +405,7 @@ export class Scene {
     // Among thousands of marks no place is clear of them all, and a name on its line is worth a few faint ones.
     const full = this.room.marks > 900; if (full && this.along("guides", one, pts, within, { gap, end: "end" })) return true;
     // The nearest place wins, whichever part of the line its pointer goes to. An end with wide space round it is worth a slightly longer one.
-    const forms = [one, wrap(text, 120, this.tag, "r", this.m).map((t): Line => ({ text: t }))], sizes = forms.map((v) => this.size(v)), o = { near: 10, far: 64, grid: 20 }, half = pts.length >> 1; let to = pts[half]!, cost = Infinity;
+    const forms = [one, wrap(text, 120, this.tag, "r", this.m).map((t): Line => ({ text: t }))], sizes = forms.map((v) => this.size(v)), o = { near: 10, far: 84, grid: 45, upright: true, prefer: [0, -1] as [number, number] }, half = pts.length >> 1; let to = pts[half]!, cost = Infinity;
     pts.forEach((p, i) => { if ((i - half) % 4 || !this.room.open(p[0], p[1], 14)) return; const q = this.room.place(sizes, { x: p[0], y: p[1], r: 2 }, within, { ...o, line: true, clean: true }), c = q ? q.cost + Math.abs(i - half) * 0.1 + (this.room.open(p[0], p[1], 24) ? 0 : 15) : Infinity; if (c < cost) { cost = c; to = p; } });
     this.callout("guides", forms, { x: to[0], y: to[1], r: 2 }, within, { ...o, must: true, only: !full, say: lineIs(text, "line across") }); return true;
   }
