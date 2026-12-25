@@ -42,6 +42,8 @@ export type RawTable = {
   order?: (string[] | undefined)[];
   /** For a column that holds a chart's error bars, the heading of the column they are on. */
   errors?: (string | undefined)[];
+  /** The lines of a map file, each as x, y, x, y in its own degrees or metres. */
+  lines?: number[][];
 };
 /** The cells of a file as the person sees them, before a heading was looked for: what the model is sent (paper.ts), and where a number it copied is looked for (copied.ts). */
 export type Grid = {

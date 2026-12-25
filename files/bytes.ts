@@ -21,6 +21,8 @@ export type Found = {
   order?: (string[] | undefined)[];
   /** For a column that holds a chart's error bars, the heading of the column they are on. */
   errors?: (string | undefined)[];
+  /** The lines of a map file, coasts, rivers and borders, each as x, y, x, y in the file's own degrees or metres. */
+  lines?: number[][];
 };
 export type Held = { tables: Found[]; problems: string[] };
 
