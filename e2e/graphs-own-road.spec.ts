@@ -46,6 +46,8 @@ async function road(name: string, answer?: unknown) {
   if (!made.graph) throw new Error(`no graph: ${made.question}`);
   return made.graph;
 }
+/** A graph of each newer kind, as the engine made it. */
+const own = JSON.parse(readFileSync(join(FIXTURES, "own.json"), "utf8")) as { id: string; recipe: Recipe; data: PlotData }[];
 /** As it goes to the server: JSON. */
 const sent = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 function keep(g: { recipe: Recipe; rows?: PlotData }, quotes?: readonly string[]): GraphChecked {
@@ -139,8 +141,8 @@ test("nothing is taken on trust: a changed number, a made-up one, a part the for
 
 test("no setting sent by hand makes the check or a drawing endless, or throws", async () => {
   test.setTimeout(240_000);
-  const kinds = JSON.parse(readFileSync(join(FIXTURES, "own.json"), "utf8")) as { id: string; recipe: Recipe; data: PlotData }[], slow: string[] = [];
-  for (const { id, recipe, data } of kinds) {
+  const slow: string[] = [];
+  for (const { id, recipe, data } of own) {
     const set = recipe.set ?? {};
     for (const k of Object.keys(set))
       for (const v of [1e12, -1e12, 1e-9, 0, "", []]) {
@@ -151,6 +153,13 @@ test("no setting sent by hand makes the check or a drawing endless, or throws", 
       }
   }
   expect(slow).toEqual([]);
+});
+
+test("a fork sent hanging from its own branch is refused with a reason, not followed round for ever", async () => {
+  const { recipe, data } = own.find((g) => g.recipe.form === "tree")!, bad = sent(data), name = bad.cols.find((c) => c.name === "name")!, up = bad.cols.find((c) => c.name === "up")!;
+  const child = up.v!.findIndex((v, i) => v !== null && up.v!.includes(name.v![i]!)), fork = name.v!.indexOf(up.v![child]!);
+  up.v![fork] = name.v![child]!;
+  expect(checkGraph(sent(recipe), bad)).toMatchObject({ ok: false, why: "A fork can't hang from one of its own branches." });
 });
 
 test("the pictures code offers go to the AI as they are written, and nothing else goes in their place", async () => {
