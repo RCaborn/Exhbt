@@ -3,6 +3,9 @@ import { flowShown, FORMAT_LIMITS, FORMAT_RULES, FORMATS, formatOf, isFormat, is
 import { asChart, CHART_LIMITS, ChartSchema, chartIssues, chartTexts, isProtected, publicChart, untouchedChart, type Chart } from "./charts";
 import { GraphAskSchema, isSaid, publicRecipe, readRecipe, withoutOwn, withoutRecipe, type GraphExtras } from "../graph-recipe";
 import type { Recipe } from "../graphs/recipe";
+import { safeHref } from "./safe-href";
+
+export { safeHref };
 
 /**
  * An exhbt as stored (exhbts.blocks): the layout Rory set on 12 Nov 2026, as data, with the
@@ -702,17 +705,6 @@ export function wordCount(d: ExhbtDoc): number {
     ...shownSections(d).flatMap(({ s }) => sectionTexts(s)),
     d.evidence?.label ?? "",
   ].reduce((n, s) => n + words(s), 0);
-}
-
-/** Links must be https (no javascript:, data: or http:). */
-export function safeHref(href: string | undefined): string | null {
-  if (!href) return null;
-  try {
-    const u = new URL(href);
-    return u.protocol === "https:" ? u.toString() : null;
-  } catch {
-    return null;
-  }
 }
 
 export type Issue = { path: string; message: string };

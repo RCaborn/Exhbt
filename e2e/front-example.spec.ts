@@ -34,7 +34,7 @@ test.beforeAll(async ({ request }) => {
 });
 
 for (const themes of ["on", "off"] as const) {
-  test(`themes ${themes}: what is real, Alex's page, and four projects that open where they do today`, async ({ page }) => {
+  test(`themes ${themes}: what is real, Alex's page, and four projects that open`, async ({ page }) => {
     test.setTimeout(120_000);
     await open(page, themes);
     await expect(page).toHaveTitle(/Exhbt/);
@@ -58,7 +58,8 @@ for (const themes of ["on", "off"] as const) {
       await alex(page).locator(`a[href="/demo/${slug}"]`).click();
       await expect(page).toHaveURL(new RegExp(`/demo/${slug}$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(doc.title);
-      await expect(page.locator(".front")).toHaveCount(0);
+      // Its page is e2e/front-example-project.spec.ts's.
+      await expect(page.locator(".front-example-page")).toHaveAttribute("data-theme", themes === "on" ? NEW_THEMES[0]!.id : EARLIER[0]!.id);
     }
   });
 }
