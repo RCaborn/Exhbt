@@ -62,7 +62,7 @@ for (const look of LOOKS)
       }
       if (look === "exhbt" || look === "mono") continue;
       await page.goto(`/p/${username}/numbers`);
-      const see = page.getByRole("button", { name: "See the numbers" });
+      const see = page.locator(".graph button.graph-see");
       await see.click();
       await expect(see).toHaveAttribute("aria-expanded", "true");
       expect(await broken(page, ".graph .gx-sr"), `See the numbers at ${width}`).toEqual([]);

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Request } from "@playwright/test";
-import { emptyDoc, text } from "../lib/exhbt/blocks";
+import { emptyDoc } from "../lib/exhbt/blocks";
 import { checkGraph, newGraphSection } from "../lib/graph-check";
 import { sayRight } from "../lib/graph-recipe";
 import { expect, test } from "./editor-test";
@@ -52,7 +52,8 @@ for (const [what, name, bytes, says] of [
     else {
       const first = s.getByRole("list", { name: "Graphs to choose from" }).getByRole("listitem").first();
       await expect(first).toBeVisible({ timeout: 30_000 });
-      if (says) await expect(first).toContainText(says);
+      if (says) await expect(first.getByRole("button")).toHaveAccessibleName(says);
+      await expect(first.locator("svg").first(), "with its picture to choose by").toBeVisible();
     }
     const took = Date.now() - from;
     await Promise.all(heard);

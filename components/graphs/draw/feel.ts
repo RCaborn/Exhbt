@@ -1,4 +1,4 @@
-import { layout, miniOf, readLook, type Checked, type Laid } from "./index";
+import { layout, miniOf, readLook, type Checked, type Laid } from "./core";
 import { fewer, fill, guess, typeset, type Measure } from "./text";
 
 /**
@@ -81,7 +81,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const put = () => {
     laid = layout(g, width, {
       look,
-      measure: sent ? guess(look.wide) : measure,
+      measure: sent ? guess(look.wide, look.one) : measure,
       id,
       // Only the graph itself gives up words or says its sums (figure.ts). The small graphs never do.
       brief: main && root.hasAttribute("data-brief"),

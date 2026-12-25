@@ -24,12 +24,15 @@ for (const [look, width] of [["exhbt2", 320], ["plate", 390], ["night2", 820], [
       expect(r.ok(), await r.text()).toBe(true);
     }
     await page.setViewportSize({ width, height: 844 });
-    // A graph far below starts early and out of sight, where it may take whatever height it needs. Here each has to wait until it is in view.
+    // A graph far below starts early and out of sight, where it may take whatever height it needs. Here each waits until it is in view, and until the page has been measured.
     await page.addInitScript(() => {
-      const Real = window.IntersectionObserver;
+      const Real = window.IntersectionObserver, held: (() => void)[] = [];
+      let on = false;
+      Object.assign(window, { wake: () => { on = true; held.splice(0).forEach((f) => f()); } });
       window.IntersectionObserver = class extends Real {
         constructor(f: IntersectionObserverCallback, o?: IntersectionObserverInit) {
-          super(f, o?.rootMargin === "100% 0px" ? { ...o, rootMargin: "0px" } : o);
+          const graphs = o?.rootMargin === "100% 0px";
+          super(graphs ? (a, b) => void (on ? f(a, b) : held.push(() => f(a, b))) : f, graphs ? { ...o, rootMargin: "0px" } : o);
         }
       };
     });
@@ -40,8 +43,11 @@ for (const [look, width] of [["exhbt2", 320], ["plate", 390], ["night2", 820], [
       await expect(plot).toBeAttached();
       const tall = () => page.evaluate(() => document.documentElement.scrollHeight);
       await page.evaluate(() => document.fonts.ready);
-      const before = await tall();
       await plot.evaluate((e) => e.scrollIntoView({ block: "center" }));
+      await expect(plot).toBeInViewport();
+      const before = await tall();
+      await expect(plot.locator(".gx-tip"), `${id} is asleep`).toHaveCount(0);
+      await page.evaluate(() => (window as unknown as { wake: () => void }).wake());
       if (!(await expect(plot.locator(".gx-tip")).toBeAttached({ timeout: 10_000 }).then(() => true, () => false))) {
         wrong.push(`${id} never answers a hand`);
         continue;

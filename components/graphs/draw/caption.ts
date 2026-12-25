@@ -4,6 +4,7 @@
  */
 import type { Form } from "@/lib/graphs/forms/types";
 import { cap, fitRows } from "./kit";
+import { asDrawn } from "./look";
 import { EDGE, LEAD, type Graph, type Scene } from "./scene";
 import { wrap } from "./text";
 
@@ -56,7 +57,7 @@ export function captioned(form: Form, g: Graph, tall: number, blank: (tall: numb
     wide = first.w - EDGE,
     most = Math.floor((tall * 0.4) / row),
     key = form.key?.(g) ?? dark(first, g),
-    tells = form.count(g, true),
+    tells = asDrawn(form.count(g, true), first.marked()),
     lines: { runs: { text: string; bold: boolean; x: number }[]; shade?: Said["shade"] }[] = [];
   for (const k of key.slice(0, 2)) {
     if (!k.name) {
