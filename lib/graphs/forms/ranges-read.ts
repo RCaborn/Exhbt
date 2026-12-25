@@ -80,6 +80,16 @@ export const numberOf = (t: string): number => {
 const dpIn = (t: string): number => /\.(\d+)/.exec(t)?.[1]?.length ?? 0;
 
 /** A row's name as people read it: "long_runs" and "Breakfast(1)" and "C(year)[T.2]" are what software calls them. */
+/** "Random-effects summary", "Pooled (RE)" and "Meta-analysis" are a review's answer for all its studies together. "Overall comfort" is one more thing that was measured. */
+const POOL =
+    /^(?:the|all|both|of|together|overall|pooled|combined|summary|total|meta|analysis|analytic|random|fixed|common|effects?|model|estimates?|results?|weighted|average|mean|re|fe|dl|reml|iv|inverse|variance|studies|trials|papers|cohorts?|sites|cent(?:re|er)s)$/i,
+  POOLED = /\b(?:overall|pooled|combined|summary|total|meta|together|all|random[\s-]effects?|fixed[\s-]effects?)\b/i;
+export const pooledName = (s: string): boolean =>
+  POOLED.test(s) &&
+  s
+    .split(/[^A-Za-z]+/)
+    .filter(Boolean)
+    .every((w) => POOL.test(w));
 export const tidy = (s: string): string => {
   const t = squash(
     s
@@ -374,6 +384,9 @@ export function find(t: Table, m: Pick<Material, "text" | "tables">): Found[] {
           ...(sized && per && has(per, r.i) ? { n: big(per.num![r.i]!) } : {}),
           ...(sig && has(sig, r.i) ? { p: chance(sig.raw[r.i]!, sig.raw) } : {}),
         }));
+      // Its name says it is all of them together, though no reader of tables took it for a total: it goes to the foot, as what it is.
+      const whole = sums || line === null || rows.length < 4 ? [] : rows.filter((r) => pooledName(r.name));
+      if (whole.length === 1) rows.push({ ...rows.splice(rows.indexOf(whole[0]!), 1)[0]!, all: true });
       if (sums)
         rows.push({
           name: tidy(sums.r.find((c) => /[a-z]/i.test(c)) ?? "Overall"),

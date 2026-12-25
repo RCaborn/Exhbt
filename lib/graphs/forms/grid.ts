@@ -617,6 +617,8 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
   let flipped = false;
   // One list on both sides keeps one order on both: the write-up's own where it gives one, or like by like, so that whatever was mixed up lies along the diagonal.
   if (one) {
+    // "wren" down the side and "Wren" along the top are one bird.
+    q = { ...q, C: q.C.map((c) => q.R.find((r) => squash(r).toLowerCase() === squash(c).toLowerCase()) ?? c) };
     const L = [...new Set([...q.R, ...q.C])],
       full = reorder(q, L, L);
     let by = listed(L, text) ?? natural(L);
@@ -1191,8 +1193,19 @@ function counts(s: Scene, g: Graph): void {
   }
   if (F.right && !tile) {
     const right = q.R.reduce((a, _, i) => a + (q.at[i]![i] ?? 0), 0);
-    s.write("finding", [{ text: `${Math.round((100 * right) / Math.max(1, total(q.at.flat())))}%`, size: big, weight: "f" }], left, foot + 6);
-    foot += big * LEAD + 8;
+    const share = `${Math.round((100 * right) / Math.max(1, total(q.at.flat())))}%`;
+    // It stands at the foot of the column of what each row had right, and says what it is: under the first column it read as that column's own.
+    s.write(
+      "finding",
+      [
+        { text: share, size: big, weight: "f" },
+        { text: "right in all", size: tz },
+      ],
+      ends ? s.w - EDGE : left,
+      foot + 6,
+      ends ? "end" : "start",
+    );
+    foot += (big + tz) * LEAD + 8;
   }
   if (near1) {
     const all1 = total(all.at.flat()),
@@ -1503,7 +1516,7 @@ function own(g: Graph): string {
   return `${nm(q.R[c.i]!)} with ${nm(q.C[c.j]!)} was the commonest pairing, ${number(c.v, 0)} of ${number(total(q.at.flat()), 0)}`;
 }
 const MIXED =
-  /\b(?:mistook|mistak\w+|confus\w+|mix(?:ed|es|ing)? up|taken for|took|called|misread\w*|heard as|sorted as|read as|labell?ed|classed|misclassif\w+)\b/i;
+  /\b(?:heard|saw|shown|played|given|read|told)\b.{1,40}\b(?:answered|replied|wrote|chose|clicked|typed|picked|ticked)\b|\b(?:mistook|mistak\w+|confus\w+|mix(?:ed|es|ing)? up|taken for|took|called|misread\w*|heard as|sorted as|read as|labell?ed|classed|misclassif\w+)\b/i;
 const long1 = (F: Focus): boolean => F.runs[0]!.from === F.runs[0]!.to;
 function means(g: Graph, title: string): Fault[] {
   const q = gridOf(g),

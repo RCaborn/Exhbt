@@ -41,10 +41,18 @@ export function momentsIn(words: string, unit: string): number[] {
     };
   const U = "(seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|wks?|months?|terms?|years?)";
   for (const m of words.matchAll(
-    new RegExp(`\\b${U}\\s(\\d+(?:\\.\\d+)?)(?![\\d%])|\\b(\\d+(?:\\.\\d+)?|a|one|${SMALL.slice(2).join("|")})[\\s-]${U}\\b`, "gi"),
+    new RegExp(
+      `\\b${U}\\s(\\d+(?:\\.\\d+)?(?![\\d%])|(?:one|${SMALL.slice(2).join("|")})\\b)|\\b(\\d+(?:\\.\\d+)?|a|one|${SMALL.slice(2).join("|")})[\\s-]${U}\\b`,
+      "gi",
+    ),
   )) {
-    if (m[1]) put(Number(m[2]), m[1]);
-    else {
+    if (m[1]) {
+      // "By month four" is a moment. "For months two shops" isn't.
+      const w = m[2]!.toLowerCase(),
+        k = w === "one" ? 1 : SMALL.indexOf(w);
+      if (k < 1) put(Number(w), m[1]);
+      else if (!/s$/i.test(m[1])) put(k, m[1]);
+    } else {
       const t = m[3]!.toLowerCase(),
         n = t === "one" ? 1 : SMALL.indexOf(t);
       put(n > 0 ? n : Number(t), m[4]!);

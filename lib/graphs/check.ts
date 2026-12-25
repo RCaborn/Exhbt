@@ -50,6 +50,7 @@ import { giver, notItsName, testsAnother, withoutIt, undrawn } from "./whose";
 import { bothSides, outOfSight, sidesOf } from "./sides";
 import { believable } from "./trust";
 import { finding, steady } from "./finding";
+import { tiedTitle } from "./typed-title";
 
 /**
  * The model's answer, checked in the order recipe.ts lists. Each check passes, repairs, or hands
@@ -1560,6 +1561,17 @@ type Title = { title: string; values: readonly string[] };
 const named = (m: Settled, v: View, titles: readonly Title[]): string | undefined => {
   const t = tableOf(m, v.table)!,
     drawn = new Set(visible(m, v).map((f) => f.text.replace(/[^\d.]/g, "")));
+  // A number the title types is tied to the one the picture prints, and the title stands where nothing turns it down.
+  const foot = [v.x, v.by, ...v.only.map((o) => o.col)],
+    pool = m.facts.filter((f) => f.table === v.table && f.cols[0] === v.y[0] && f.conds.every((c) => c.op === "=" && foot.includes(c.col))),
+    printed = new Set([...drawn, ...pool.map((f) => f.text.replace(/[^\d.]/g, ""))]);
+  const typed = titles.flatMap(({ title: s, values }) => {
+    if (!/\d/.test(s) || values.length < 2 || !values.every((q) => printed.has(q.replace(/[^\d.]/g, ""))) || UNSAID.test(s)) return [];
+    const x = colOf(t, v.x),
+      tied = wordCount(s) <= PLOT_LIMITS.titleMost ? tiedTitle(s, pool, x ? { name: x.name, unit: x.unit } : null, m.text) : null;
+    return tied && !claim(m, tied.rest, { v, f: tied.f }, [tied.f], []) ? [tied.title] : [];
+  })[0];
+  if (typed) return typed;
   return titles.find(
     ({ title: s, values }) =>
       s &&
@@ -1582,8 +1594,8 @@ export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick, titles: rea
     (tableOf(m, v.table)!.made && v.form === "dated") ||
     onlyTable(m, v) ||
     visible(m, v).some((f) => f.meets.some((h) => h.q >= 0.3 && h.s.figs + (h.s.of ? 2 : 0) > 0 && found(m, h.s) && creditOf(f) > 0.25));
-  const v = m.views.slice(0, 6).find((q) => q.mark && gives(q)),
-    q: string[] = [];
+  let v = m.views.slice(0, 6).find((q) => q.mark && gives(q));
+  const q: string[] = [];
   if (!v) return bySimple(m, misses, pick);
   if (tableOf(m, v.table)!.confirm) q.push("These points were read back from the picture in your PDF. Do they match your graph?");
   if (pick) {
@@ -1595,10 +1607,11 @@ export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick, titles: rea
     const other = !!pick.y.length && !!v.y.length && !pick.y.some((n) => findCol(t, n));
     return finish(m, other ? { ...pick, note: "" } : pick, v, mark, undefined, [], misses, cols, "code", q);
   }
+  const theirs = named(m, v, titles),
+    /* The number in the student's title is the one that is picked out. */ tied = theirs && /\{(F\d+)\}/.exec(theirs)?.[1];
+  if (tied) v = { ...v, mark: m.facts.find((f) => f.id === tied) ?? v.mark };
   const says =
-    named(m, v, titles) ??
-    seenIn(own(m, v, v.mark)?.title) ??
-    finding(m, v, v.mark, compose(m, v, { origin: "code", ids: m.ids }).recipe.centre)?.title;
+    theirs ?? seenIn(own(m, v, v.mark)?.title) ?? finding(m, v, v.mark, compose(m, v, { origin: "code", ids: m.ids }).recipe.centre)?.title;
   return withOwn(
     m,
     v,

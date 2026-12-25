@@ -478,6 +478,15 @@ const NAMES: Record<string, Record<string, Line>> = {
     "all%": "All groups together, share",
     rows: "{rows} in all",
   },
+  people: {
+    n: (g, v) => inside1(v, `${g.r.names.rows ?? "people"} in all`),
+    mid: (g, v) => inside1(v, `${set<string>(g, "mid", "") === "median" ? "the middle" : "the average"}, ${v.key.split(":").slice(2).join(":")}`),
+    up: (g, v) => inside1(v, `${g.r.names.rows ?? "people"} who went up`),
+    down: (g, v) => inside1(v, `${g.r.names.rows ?? "people"} who went down`),
+    level: (g, v) => inside1(v, `${g.r.names.rows ?? "people"} who stayed the same`),
+    gap: (_, v) => inside1(v, "difference between the first average and the last"),
+    pct: (_, v) => inside1(v, "difference between the first average and the last, as a share"),
+  },
   piles: {
     n: (g, v) => (rest(v) ? `${rest(v)}, ${g.r.names.rows ?? "readings"}` : `${cap(g.r.names.rows ?? "readings")} in all`),
     mid: "{0}, the middle",
@@ -606,9 +615,14 @@ const NAMES: Record<string, Record<string, Line>> = {
     gap: "Difference between the two",
     times: "How many times one is the other",
     rows: "{rows} in all",
-    at: (g, v) => `${g.col("name")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average ${g.col("set")?.levels?.[Number(nth(v, 2))] ?? ""}`.trim(),
+    at: (g, v) =>
+      set<string>(g, "way", "") === "cross"
+        ? `${g.col("name")?.levels?.[Number(nth(v, 1))] ?? "One group"} and ${low(g.col("across")?.levels?.[Number(nth(v, 2))] ?? "the other")}, average`
+        : `${g.col("name")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average ${g.col("set")?.levels?.[Number(nth(v, 2))] ?? ""}`.trim(),
     by: "Change in the average",
-    all: "Average of the whole set",
+    all: (g, v) => (nth(v, 1) ? "Average of the whole set" : "Average of them all"),
+    a: (g, v) => `${g.col("name")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average of them all`,
+    b: (g, v) => `${g.col("across")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average of them all`,
   },
   volcano: {
     hits: "{rows} that changed",
@@ -758,6 +772,8 @@ const nth = (v: Vouched, i: number) => v.key.split(":")[i] ?? "";
 const pair = (v: Vouched) => rest(v).split("|").filter(Boolean).join(" and ");
 const part = (v: Vouched) => (rest(v) === "0" ? "" : `, part ${Number(rest(v)) + 1}`);
 const side = (g: Graph, k: string, or: string) => low(at(g, k, or));
+/** "Restudy, the average at Later": the panel only where there are several. */
+const inside1 = (v: Vouched, words: string) => (nth(v, 1) ? `${nth(v, 1)}, ${words}` : words);
 const mark = (g: Graph, v: Vouched) => (g.col("name") ? word1(g, Number(rest(v))) : "The one picked out");
 const word1 = (g: Graph, i: number) => {
   const c = g.col("name");

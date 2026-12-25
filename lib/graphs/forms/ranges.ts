@@ -92,14 +92,24 @@ const value = (g: Graph, r: Est): string => {
     return line(g) === 0 && r.v > 0 && /[1-9]/.test(t) ? `+${t}` : t;
   },
   range = (g: Graph, r: Est, bare = false) => span(r.lo, r.hi, dpOf(g), bare && !/^[%£$€°]/.test(unitOf(g) ?? "") ? undefined : unitOf(g));
+/** A title of how many of them did it: "Two of the nine", "Most trials". */
+const COUNTS =
+  /\b(?:most|none|only|few|half|every|each|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:of (?:the )?)?(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) )?(?:[a-z-]+ )?(?:showed|found|had|did|were|was|stood|came|cross\w*|could|made|fell|rose|lowered|raised|cut)\b/i;
+const TOGETHER = /^(?:all(?: (?:the )?(?:\d+|[a-z]+))?(?: [a-z]+)?|overall|pooled|combined|together|summary)$/i;
+/** The row a title speaks of: the ones it names, or else all of them together where that row is there and it isn't a count of the others. */
+const spoken1 = (g: Graph): number[] => {
+  const hot = dark(g),
+    all = hot.length || COUNTS.test(titleOf(g)) ? undefined : (rowsOf(g).find((r) => r.all) ?? rowsOf(g).find((r) => TOGETHER.test(r.name)));
+  return all ? [all.i] : hot;
+};
 /** What the estimates are, with odds said where their own heading doesn't. */
 const estSaid = (g: Graph): string => {
   const t = g.name("est");
   return ratio(g) && kind(g) === "odds" && !/\bodds\b/i.test(t) ? `${t}, times the odds` : t;
 };
-/** The rows drawn dark: those the title names, or where it names none and speaks of how many, those clear of no difference. */
+/** The rows drawn dark: those the title speaks of, or where it speaks of how many, those clear of no difference. */
 const leads = (g: Graph): number[] => {
-  const hot = dark(g);
+  const hot = spoken1(g);
   return hot.length
     ? hot
     : line(g) === null
@@ -573,6 +583,11 @@ function draw(s: Scene, g: Graph): void {
     hot,
   );
 }
+/** "Together the seven trials". */
+const together = (g: Graph): string => {
+  const n = rowsOf(g).filter((r) => !r.all).length;
+  return `Together the ${["", "", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] ?? n} ${low(g.r.names.rows ?? "results")}`;
+};
 export const ranges: Form = {
   id: "ranges",
   offers,
@@ -778,17 +793,29 @@ export const ranges: Form = {
       one = at === null ? by[0]! : (R.find((r) => hot.includes(r.i) && r.clear) ?? R.find((r) => r.all && r.clear) ?? by.find((r) => r.clear)),
       name = one ? short(one.name).split(/\s+/).slice(0, 5).join(" ") : "";
     if (!one) return "Every range takes in no difference";
+    // One study that is clear, picked out over an answer for all of them that isn't, would say the opposite of the review.
+    const whole = at === null ? undefined : R.find((r) => r.all);
+    if (whole && !whole.clear && !hot.includes(one.i)) return `${together(g)} show no clear difference`;
     return ratio(g)
-      ? `${name} went with ${number(one.v, dpOf(g))} times the ${kind(g)}`
-      : at === null
-        ? `${name} came highest, at ${say(one.v, dpOf(g), unitOf(g))}`
-        : `${name} made a difference of ${say(one.v, dpOf(g), unitOf(g))}`;
+      ? one.all
+        ? `${together(g)} came to ${number(one.v, dpOf(g))} times the ${kind(g)}`
+        : `${name} went with ${number(one.v, dpOf(g))} times the ${kind(g)}`
+      : one.all && at !== null
+        ? `${together(g)} came to ${say(one.v, dpOf(g), unitOf(g))}, clear of ${at === 0 ? "zero" : at}`
+        : at === null
+          ? `${name} came highest, at ${say(one.v, dpOf(g), unitOf(g))}`
+          : `${name} came to ${say(one.v, dpOf(g), unitOf(g))}, clear of ${at === 0 ? "zero" : at}`;
+  },
+  sure(g) {
+    const hot = rowsOf(g).filter((r) => spoken1(g).includes(r.i));
+    return line(g) === null || !hot.length ? null : hot.every((r) => r.clear) ? true : hot.some((r) => r.clear) ? null : false;
   },
   means(g, a) {
     const R = rowsOf(g),
       at = line(g),
       t = a.title ?? titleOf(g),
-      hot = R.filter((r) => dark(g).includes(r.i));
+      named = dark(g),
+      hot = R.filter((r) => spoken1(g).includes(r.i));
     if (ratio(g) && kind(g) === "odds" && /\btimes\s+(?:as|more|less)\s+likely\b/i.test(t))
       return [
         {
@@ -819,7 +846,10 @@ export const ranges: Form = {
     }
     if (doubts(t)) return [];
     const wrong = hot.find((r) => !r.clear);
-    if (wrong && hot.length === 1)
+    // All of them together could still be no difference, and "across five trials" speaks of that row: the line under the title says so, and the student's words stand.
+    // An edit has no such line to write, so there a title that says more than the range bears out still comes down.
+    const together1 = !!wrong && (wrong.all || TOGETHER.test(wrong.name)) && (a.text !== undefined || !!g.r.unclear);
+    if (wrong && hot.length === 1 && named.length && !together1)
       return [{ rule: "M11", what: `the title says ${inside(wrong.name)} made a difference and its range takes in none` }];
     /* "Lowered it more than" is a larger fall, and no rise. */ const falls =
         /\b(?:lower(?:ed|s|ing)|fell|falls?|dropp?(?:ed|s)?|reduc\w+|cut|shorten\w*|shrank|lost|eas(?:ed|es)|decreas\w+)\b/i.test(t),

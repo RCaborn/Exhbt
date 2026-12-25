@@ -1,3 +1,5 @@
+import { byHalves, hadIt } from "./halves";
+import { toldApart } from "./told-apart";
 import { sameWord, wordsOf } from "../alike";
 import { cap, fitRows, short } from "@/components/graphs/draw/kit";
 import type { Box } from "@/components/graphs/draw/place";
@@ -361,6 +363,10 @@ export const bind = (words: string, facts: readonly Vouched[], text = ""): Bound
 
 /** The names a title is about: those the answer picked, or those it says in words no other name has. */
 export function about(names: readonly string[], title: string, strong: readonly string[] = []): string[] {
+  const had = hadIt(names, title);
+  if (had && !(strong.length === 1 && names.some((n) => n !== had && squash(n).toLowerCase() === squash(strong[0]!).toLowerCase()))) return [had];
+  const two = byHalves(names, title, namesIn);
+  if (two && (!strong.length || strong.some((q) => two.some((n) => squash(n).toLowerCase() === squash(q).toLowerCase())))) return two;
   const low = (s: string) => squash(s).toLowerCase(),
     given = names.filter((n) => strong.some((s) => low(s) === low(n)));
   if (given.length && given.length < names.length) return given.slice(0, 2);
@@ -385,6 +391,8 @@ function setIn(names: readonly string[], title: string, strong: readonly string[
  * well, and "Not enough supervisor time was the commonest placement theme" isn't about the row "Placement not ready".
  */
 export function namesIn(names: readonly string[], title: string): string[] {
+  const apart = toldApart(names, title);
+  if (apart) return apart;
   const T = content(title),
     same = (a: ReturnType<typeof content>[number], b: ReturnType<typeof content>[number]) =>
       a.w === b.w || (a.w.length > 3 && b.w.length > 3 && sameWord(b, a) >= 0.8),
@@ -394,8 +402,14 @@ export function namesIn(names: readonly string[], title: string): string[] {
       return said.length ? said : all;
     }),
     used = new Set<number>(),
-    full = new Set<number>();
+    full = new Set<number>(),
+    /* "Trial A" is a trial and its letter: "seven trials", or "a little in seven trials", is about none of them by itself. */
+    coded = (k: number) => {
+      const code = /\s([A-Za-z])$/.exec(names[k]!.trim())?.[1];
+      return !!code && !new RegExp(`(?<![\\w'])${code}(?![\\w'])`).test(title.replace(/^\s*A\s|(?<=\s)a(?=\s)/g, " "));
+    };
   for (const k of names.map((_, k) => k).sort((a, b) => W[b]!.length - W[a]!.length)) {
+    if (names.length > 1 && coded(k)) continue;
     const at = W[k]!.map((w) => T.findIndex((x, i) => !used.has(i) && same(w, x)));
     if (
       !at.length ||
@@ -411,6 +425,7 @@ export function namesIn(names: readonly string[], title: string): string[] {
   }
   const part = names.map((_, k) =>
       !full.has(k) &&
+      !(names.length > 1 && coded(k) && content(names[k]!).length < 2) &&
       W[k]!.filter((w) => !W.some((o, j) => j !== k && o.some((x) => x.w === w.w))).some((w) =>
         T.some((x, i) => !(full.size && used.has(i)) && same(w, x)),
       )

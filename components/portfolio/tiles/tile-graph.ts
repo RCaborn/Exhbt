@@ -164,7 +164,9 @@ const LEAST = 0.76;
 function ownView(g: Checked, look: Look, at: ViewName, room: Room, id: string): GraphView {
   const view = (l: Laid, tall?: number): GraphView => {
     const h = tall ?? Math.ceil(l.height);
-    return { at, svg: bare(sized(l.svg, l.width, h)), w: l.width, h, ...(tall ? { tall } : {}), meets: meetOf(l, g, h) };
+    const meets = meetOf(l, g, h);
+    // A number of its scale in the way of the project's line steps aside here too: "100%" beside the start of a curve.
+    return { at, svg: bare(sized(cleared(l.svg, meets), l.width, h)), w: l.width, h, ...(tall ? { tall } : {}), meets };
   };
   // As tall as it likes, but no taller than a phone's screen can hold.
   const most = room.h ?? room.w * 1.45;

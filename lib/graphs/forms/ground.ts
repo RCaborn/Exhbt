@@ -157,7 +157,7 @@ const UP = 1e8;
 /** Outlines thinned to what a screen can show, in hundredths of a kilometre from the map's corner, one after the other. */
 export function lineList(lines: readonly (readonly [number, number][])[], corner: [number, number], across: number): number[] {
   let away = across / 700;
-  for (let go = 0; go < 12; go++, away *= 1.4) {
+  for (let go = 0; go < 20; go++, away *= 1.2) {
     const out: number[] = [];
     for (const l of lines) {
       const q = thin(l, away);
@@ -166,7 +166,7 @@ export function lineList(lines: readonly (readonly [number, number][])[], corner
       out.push(UP);
     }
     // By its length written out: a server keeps 12,000 characters of a graph without its rows, and the world drawn in seven figures a point went past that.
-    if (out.length < 2600 && JSON.stringify(out).length < 9000) return out;
+    if (out.length < 2600 && JSON.stringify(out).length < 10_000) return out;
   }
   return [];
 }

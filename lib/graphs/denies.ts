@@ -1,3 +1,4 @@
+import { afterwards } from "./afterwards";
 import { timesFit } from "./beside";
 import { count as countOf } from "./claims";
 import { measured } from "./measure";
@@ -342,6 +343,21 @@ function ends(q: Asked): string | null {
       } else if (/(?:ed|ing|ful|ous|ive|able|ible|al|ant|ent|ular|ly)$/i.test(noun) && !meets(f.known, noun)) continue;
       stop = end;
     }
+    // "Signs and parking were done worst", where one of the columns is how well each thing was done: they stand at the foot of that one, and no other thing between them.
+    const how =
+      /^(?:worst|best)$/.test(word) && /\b(?:done|delivered|performed|handled|looked after)\s+(?:the\s+)?$/i.test(before)
+        ? f.pts.findIndex((n) => /\bperform|\bsatisf|\bdelivered|\bdone\b|\bquality\b/i.test(n))
+        : -1;
+    if (how >= 0 && wide(f) > 1) {
+      const told = c.rows.length ? c.rows : about(q, at, end),
+        /* "Signs" is short for "Clear signs and directions": of two that the sentence is about, the answer names both. */ both = f.p.strong
+          .map((n) => f.rows.indexOf(n))
+          .filter((i) => i >= 0),
+        l = /\bwere\b/i.test(before) && both.length > told.length && told.every((i) => both.includes(i)) ? both : told;
+      if (l.length && l.length < f.rows.length && areEnds(col(f, how), l, word === "best" ? 1 : -1) === false)
+        return `${named(f, l)} ${isnt(l)} what was done ${word}`;
+      continue;
+    }
     // "Fell fastest": how far it fell, whatever was measured.
     const rush =
       way === null && f.shape !== "cloud" && /^(?:fastest|quickest|steepest|slowest)$/.test(word) && q.d.some((x) => x.verb && x.end <= at);
@@ -636,6 +652,8 @@ function from(q: Asked, word: number): number[] {
   if (!e) return on.j !== undefined && !q.own ? [on.j] : [];
   if (f.shape === "lines" && e.ks.length === 1) {
     const by = c.s.slice(0, e.at);
+    const later = /\bafter\s+(?:the\s+)?$/i.test(by) ? afterwards(f.pts, q.m.raw.slice(c.at + Math.max(0, e.at - 12), c.at + c.s.length)) : null;
+    if (later?.length) return later;
     if (/\b(?:from|since|after|beyond|past)\s+(?:the\s+)?$/i.test(by)) return f.pts.map((_, j) => j).filter((j) => j >= e.ks[0]!);
     if (/\b(?:until|till|up to|before)\s+(?:the\s+)?$/i.test(by)) return f.pts.map((_, j) => j).filter((j) => j <= e.ks[0]!);
   }
@@ -1331,7 +1349,7 @@ function standing(q: Asked): string | null {
   // "The cafe led until June".
   const led =
       f.shape === "lines" && wide(f) > 2
-        ? /\b(?:led|leads|(?:was|were|stayed|kept|remained)\s+(?:always\s+|still\s+)?(?:in front|ahead|in the lead))\b(?!\s+(?:to|by|of the)\b)/i.exec(
+        ? /\b(?:led|leads|(?:was|were|stayed|kept|remained)\s+(?:always\s+|still\s+)?(?:in front|ahead|in the lead|behind))\b(?!\s+(?:to|by|of the)\b)/i.exec(
             s,
           )
         : null,
@@ -1339,8 +1357,9 @@ function standing(q: Asked): string | null {
   if (!led || L.length !== 1) return null;
   const i = L[0]!,
     rest = s.slice(led.index + led[0].length),
+    /* "Behind the others", with one of them named. */ back = /behind$/i.test(led[0]) ? -1 : 1,
     one = c.ents.find(
-      (e) => e.of === "row" && e.at >= led.index + led[0].length && /^\s*of\s+(?:the\s+)?$/i.test(s.slice(led.index + led[0].length, e.at)),
+      (e) => e.of === "row" && e.at >= led.index + led[0].length && /^\s*(?:of\s+)?(?:the\s+)?$/i.test(s.slice(led.index + led[0].length, e.at)),
     )?.ks,
     n = wide(f),
     p = c.pts[0],
@@ -1358,13 +1377,17 @@ function standing(q: Asked): string | null {
           : all
             ? f.pts.map((_, j) => j)
             : [];
-  if (!J.length || (J.length === n && !all && !since)) return null;
+  if (!J.length || (J.length === n && !all && !since) || (back < 0 && !one)) return null;
+  // "After the 1740s" starts in 1750, and "after 1740" may or may not take 1740 in: a block that starts inside what the title leaves out is no reason to refuse it.
+  const J1 = till ? null : afterwards(f.pts, q.m.raw.slice(c.at + led.index, c.at + s.length));
   const front = (j: number, w: 1 | -1, k: number) => {
     const x = f.V[i]![j],
       o = (one ?? every(f)).filter((z) => z !== i).map((z) => f.V[z]![j]);
     return x === null || x === undefined || o.every((z) => z === null || z === undefined || (x - z) * w > 0 || close(x, z)) || k < 0;
   };
-  return ways.some((w) => J.every((j) => front(j, w, 1))) ? null : `${f.rows[i]!} wasn't in front there`;
+  return ways.some((w) => (J1?.length ? J1 : J).every((j) => front(j, (w * back) as 1 | -1, 1)))
+    ? null
+    : `${f.rows[i]!} wasn't ${back < 0 ? "behind" : "in front"} there`;
 }
 /** The words name what was counted and not the whole it is of: "yeses", of people asked. */
 const ofPart = (f: Field, w: string): boolean => meets(wordsOf(f.p.across[0]?.name ?? ""), w) && !meets(wordsOf(f.p.across[1]?.name ?? ""), w);
@@ -2150,6 +2173,15 @@ function times(q: Asked): string | null {
         return x === null ? null : Math.abs(x);
       };
       says.push(fit(d(rest), d(A)));
+      // "Beans grew three times as tall": as tall as they were, or as tall as the peas. Nobody can tell, so either will do.
+      if (!B.length && !REST.test(after))
+        for (const i of A)
+          says.push(
+            fit(
+              f.V[i]!.find((v) => v !== null),
+              f.V[i]!.filter((v) => v !== null).at(-1),
+            ),
+          );
     }
     return none(says) ? `${named(f, A)} ${isnt(A)} "${t.at![0]}" ${B.length ? named(f, B) : "the rest"}` : null;
   }

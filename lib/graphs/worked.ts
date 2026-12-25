@@ -1,5 +1,8 @@
 import { isGap, plainName, rankLink, round, squash, fitLine, stats } from "./num";
+import { meaningOf } from "./book";
 import { has, type Col, type Table } from "./table";
+import { SCALES } from "./cuts";
+import { wordNumber } from "./written";
 import { cutsIn, type Said, type Sentence } from "./text";
 import { whenOf } from "./when";
 
@@ -210,7 +213,76 @@ const KNOWN: Recipe1[] = [
 
 /* ---------------- a score added up from answers ---------------- */
 
-type Run = { stem: string; cols: Col[]; no: number[] };
+type Run = {
+  stem: string;
+  cols: Col[];
+  no: number[];
+  /** Statements written out, known by their words. */ told?: boolean;
+  /** What its own part of a sentence calls the score. */ of?: string;
+  ends?: [number, number];
+};
+/** "I feel I belong here", "Strongly agree": statements written out, one after another, answered on one scale in words or in numbers. */
+function statementsOf(t: Table): Run[] {
+  const out: Run[] = [];
+  let run: Col[] = [];
+  const low1 = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/\u2019/g, "'")
+        .trim(),
+    said = (c: Col): boolean => squash(c.say ?? c.name).split(" ").length >= 3,
+    counted = (c: Col): boolean =>
+      !!c.num &&
+      !c.made &&
+      !c.errorOf &&
+      !c.unit &&
+      c.dp === 0 &&
+      c.type !== "date" &&
+      Array.from(c.num).every((v) => Number.isNaN(v) || (v >= 0 && v <= 10)),
+    scaleFor = (cs: Col[]) =>
+      SCALES.slice(0).find(
+        (q) =>
+          q.length < 40 &&
+          cs.every((c) => c.levels!.every((l) => q.includes(low1(l)))) &&
+          /agree|often|good|happy|satisfied|likely|all/.test(q.join(" ")),
+      ),
+    worded = (c: Col): boolean => !c.num && !c.made && !!c.levels && c.levels.length >= 2 && c.levels.length <= 7 && !!scaleFor([c]),
+    shut = () => {
+      if (run.length >= 3 && run.length <= 40) {
+        const no = run.map((_, k) => k + 1);
+        if (run.every(counted)) out.push({ stem: "", cols: run, no, told: true });
+        else {
+          const q = scaleFor(run)!,
+            all = [...new Set(run.flatMap((c) => c.levels!.map(low1)))].sort((a, b) => q.indexOf(a) - q.indexOf(b)),
+            five = q.includes("strongly agree") && all.length === 4 && all.some((l) => /^(?:neither|neutral|unsure|not sure|don't know)/.test(l));
+          // Nobody ticked one end of five: it still counts.
+          const from = five && !all.includes("strongly disagree") ? 2 : 1;
+          if (all.length >= 3)
+            out.push({
+              stem: "",
+              no,
+              told: true,
+              cols: run.map((c) => {
+                const num = Float64Array.from({ length: t.n }, (_, i) => {
+                  const k = all.indexOf(low1(c.raw[i] ?? ""));
+                  return k < 0 ? NaN : k + from;
+                });
+                return { ...c, type: "number", num, dp: 0, gaps: num.filter((v) => Number.isNaN(v)).length } as Col;
+              }),
+              ...(from === 2 || (five && !all.includes("strongly agree")) ? { ends: [1, 5] as [number, number] } : {}),
+            });
+        }
+      }
+      run = [];
+    };
+  for (const c of t.cols) {
+    const ok = said(c) && (counted(c) || worded(c));
+    if (!ok || (run.length && (counted(run[0]!) !== counted(c) || (!counted(c) && !scaleFor([...run, c]))))) shut();
+    if (ok) run.push(c);
+  }
+  shut();
+  return out;
+}
 /** "Q_1 … Q_6": answers on one short scale, numbered under one name. */
 function runsOf(t: Table): Run[] {
   const by = new Map<string, Run>();
@@ -224,7 +296,7 @@ function runsOf(t: Table): Run[] {
     r.no.push(Number(m[2]));
     by.set(k, r);
   }
-  return [...by.values()]
+  return [...by.values(), ...statementsOf(t)]
     .filter((r) => r.cols.length >= 3 && r.cols.length <= 40 && new Set(r.no).size === r.no.length)
     .filter((r) => {
       const v = r.cols.map((c) => stats(Array.from(c.num!).filter((x) => !Number.isNaN(x))));
@@ -236,6 +308,66 @@ function runsOf(t: Table): Run[] {
 const TURNED =
   /\brevers\w*|\b(?:worded|phrased|scored|run|ran|written|put) the (?:other|opposite) way\b|\bother way (?:round|around)\b|\bturned round\b|\bnegatively[- ](?:worded|phrased|keyed)\b|\bflipped\b/i;
 const NUMS = /\b(?:items?|questions?|statements?|q|numbers?|nos?\.?)\s*((?:\d{1,2})(?:\s*(?:,|and|&|,\s*and)\s*\d{1,2})*)/gi;
+/** "I reversed the statement about feeling left out": the statements with a word of that clause that no other one has. */
+function turnedByWords(r: Run, s: string): number[] {
+  const at = TURNED.exec(s)!,
+    before = s
+      .slice(0, at.index)
+      .split(/[,;:]|\band\b/)
+      .pop()!,
+    after = s.slice(at.index + at[0].length).split(/[,;:.]|\b(?:and|then|before|so) (?:then |I |we )*(?:averag|add|summ|took|made|work)/i)[0]!,
+    words = (q: string) =>
+      new Set(
+        wordsOf(q)
+          .filter(
+            (w) =>
+              w.length > 3 &&
+              !SMALL.test(w) &&
+              !/^(?:statements?|questions?|items?|answers?|scores?|feel|feeling|about|with|that|this|have|from|were|which|other|round|others)$/.test(
+                w,
+              ),
+          )
+          .map(stem),
+      ),
+    own = r.cols.map((c) => words(c.say ?? c.name)),
+    hit = (part: string): number[] => {
+      const p = words(part);
+      return r.no.filter((_, k) => [...own[k]!].some((w) => p.has(w) && !own.some((o, j) => j !== k && o.has(w))));
+    };
+  const a = hit(after);
+  return a.length ? a : hit(before);
+}
+const COUNTS = "two|three|four|five|six|seven|eight|nine|ten|\\d{1,2}",
+  PART = new RegExp(
+    `\\b(first|next|other|last|final|remaining) (${COUNTS})\\b(?! (?:people|weeks?|days?|years?))|\\b(?:items?|questions?|statements?) (\\d{1,2}) ?(?:to|-|\u2013|through) ?(\\d{1,2})\\b`,
+    "gi",
+  );
+const answerer = (n: number, text: string): string => {
+  const w = new RegExp(
+    `\\b${n} (?:[\\w-]+ ){0,3}?(students|pupils|children|patients|volunteers|participants|players|teachers|nurses|parents|customers|visitors|colleagues)\\b`,
+    "i",
+  ).exec(text)?.[1];
+  return !w ? "" : w.toLowerCase() === "children" ? "child" : w.toLowerCase().slice(0, -1);
+};
+/** "The first three make a confidence score and the last three a worry score": two scores from one run of answers. */
+function partsOf(r: Run, prose: Sentence[]): Run[] {
+  const n = r.cols.length,
+    out: Run[] = [];
+  if (n < 5) return [r];
+  for (const s of prose) {
+    const at = [...s.text.matchAll(PART)];
+    let from = 0;
+    at.forEach((m, k) => {
+      const many = m[2] ? (wordNumber(m[2]) ?? 0) : 0,
+        a = m[3] ? r.no.indexOf(Number(m[3])) : /first/i.test(m[1]!) ? 0 : /next/i.test(m[1]!) ? from : n - many,
+        b = m[4] ? r.no.indexOf(Number(m[4])) : a + many - 1;
+      if (a < 0 || b >= n || b - a < 1 || b - a + 1 >= n) return;
+      from = b + 1;
+      out.push({ ...r, cols: r.cols.slice(a, b + 1), no: r.no.slice(a, b + 1), of: s.text.slice(m.index, at[k + 1]?.index ?? s.text.length) });
+    });
+  }
+  return [...out.slice(0, 6), r];
+}
 /** The items the write-up, or their own headings, say were turned round. */
 function turnedIn(r: Run, all: Sentence[], over: string): number[] {
   const own = r.cols.flatMap((c, k) =>
@@ -246,10 +378,12 @@ function turnedIn(r: Run, all: Sentence[], over: string): number[] {
     out = new Set(own);
   for (const s of all)
     if (TURNED.test(s.text))
-      for (const m of s.text.matchAll(NUMS)) for (const q of m[1]!.match(/\d+/g) ?? []) if (r.no.includes(Number(q))) out.add(Number(q));
+      if (r.told) for (const q of turnedByWords(r, s.text)) out.add(q);
+      else for (const m of s.text.matchAll(NUMS)) for (const q of m[1]!.match(/\d+/g) ?? []) if (r.no.includes(Number(q))) out.add(Number(q));
   return [...out].sort((a, b) => a - b);
 }
 const ends = (r: Run, all: Sentence[]): [number, number] => {
+  if (r.ends) return r.ends;
   const v = r.cols.flatMap((c) => Array.from(c.num!).filter((x) => !Number.isNaN(x))),
     lo = v.reduce((a, b) => Math.min(a, b), Infinity),
     hi = v.reduce((a, b) => Math.max(a, b), -Infinity);
@@ -268,11 +402,24 @@ type Slice = {
   rows: number[];
   name: string;
   col?: Col;
+  /** The other column of a crossed set. */ with?: Col;
   /** The column a stretch runs along. */ along?: Col;
   as: "all" | "group" | "step" | "stretch";
   /** Whether a sentence speaks of these rows. */ in: (s: Sentence) => boolean;
 };
-function slices(t: Table, all: Sentence[], not: Set<Col>): Slice[] {
+/** The words of a level's meaning that tell it from another: "water bottle" and never "item". */
+const tellWords = (q: string): string[] =>
+  q
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(
+      (w) =>
+        w.length > 3 &&
+        !SMALL.test(w) &&
+        !/^(?:item|items|page|group|condition|version|high|with|only|that|this|from|were|than|more|they|their)$/.test(w),
+    )
+    .map(stem);
+function slices(t: Table, all: Sentence[], not: Set<Col>, crossed = false): Slice[] {
   const rows = [...Array(t.n).keys()].filter((i) => t.keep[i]),
     out: Slice[] = [{ rows, name: "", as: "all", in: () => true }],
     groups: Slice[] = [];
@@ -296,8 +443,16 @@ function slices(t: Table, all: Sentence[], not: Set<Col>): Slice[] {
     const word = plainName(c.say ?? c.name)
       .toLowerCase()
       .split(" ")[0]!;
-    for (const [l, r] of lv) {
+    const told = lv.map(([l]) => meaningOf(t, c.name, l) ?? ""),
+      own = (k: number): string[] => tellWords(told[k]!).filter((w) => !told.some((q, j) => j !== k && tellWords(q).includes(w)));
+    for (const [k, [l, r]] of lv.entries()) {
       if (!r.length) continue;
+      // A code goes by what the codebook says it is: "the bottle" is 1.
+      const w0 = own(k);
+      if (w0.length && told.every(Boolean)) {
+        groups.push({ rows: r, name: l, col: c, as: "group", in: (s) => tellWords(s.text).some((w) => w0.includes(w)) });
+        continue;
+      }
       const w = l.toLowerCase(),
         numbered = /^[-\d.]+$/.test(l),
         re = new RegExp(
@@ -316,6 +471,20 @@ function slices(t: Table, all: Sentence[], not: Set<Col>): Slice[] {
     }
   }
   out.push(...groups.slice(0, 80));
+  // Two things changed at once, "25% off or money off, on a bottle or on headphones": each of the four sets has an average of its own.
+  const by = [...new Set(groups.filter((g) => g.as === "group").map((g) => g.col!))]
+    .map((c) => groups.filter((g) => g.col === c))
+    .filter((l) => l.length < 5);
+  if (crossed)
+    for (const [i, a] of by.entries())
+      for (const b of by.slice(i + 1, i + 6))
+        for (const p of a)
+          for (const q of b) {
+            const set = new Set(q.rows),
+              r = p.rows.filter((k) => set.has(k));
+            if (r.length > 1 && out.length < 200)
+              out.push({ rows: r, name: `${p.name}, ${q.name}`, col: p.col, with: q.col, as: "group", in: (s) => p.in(s) && q.in(s) });
+          }
   for (const c of cutsIn(all, null)
     .filter((q) => q.to !== undefined && q.kind === "count")
     .slice(0, 8)) {
@@ -387,12 +556,12 @@ function held(t: Table, q: Try, cut: Slice[], all: Sentence[], said: Said[]): (W
       meet(z.min, inIt, 0.8);
       meet(z.max, inIt, 0.8);
     }
-    if ((a || b || d) && c.col) {
-      const k = c.col.name,
-        had = by.get(k) ?? { col: k, as: c.as === "step" ? ("step" as const) : ("group" as const), n: 0 };
-      had.n++;
-      by.set(k, had);
-    }
+    if ((a || b || d) && c.col)
+      for (const k of [c.col.name, ...(c.with ? [c.with.name] : [])]) {
+        const had = by.get(k) ?? { col: k, as: c.as === "step" ? ("step" as const) : ("group" as const), n: 0 };
+        had.n++;
+        by.set(k, had);
+      }
     if ((a || b || d) && c.along) {
       const k = c.along.name,
         had = by.get(k) ?? { col: k, as: "step" as const, n: 0 };
@@ -503,8 +672,8 @@ export function worked(t: Table, all: Sentence[], said: Said[]): void {
     kept++;
     return c;
   };
-  const best = (list: Try[], not: Col[]): { q: Try; h: Worked & { score: number } } | null => {
-    const cut = slices(t, prose, new Set(not));
+  const best = (list: Try[], not: Col[], crossed = false): { q: Try; h: Worked & { score: number } } | null => {
+    const cut = slices(t, prose, new Set(not), crossed);
     let out: { q: Try; h: Worked & { score: number } } | null = null;
     for (const q of list) {
       if (late()) break;
@@ -654,32 +823,43 @@ export function worked(t: Table, all: Sentence[], said: Said[]): void {
   if (!kept) cutUp(t, prose, said);
   /* Answers added up. */
   if (!late())
-    for (const r of runsOf(t)) {
+    for (const r of runsOf(t).flatMap((q) => partsOf(q, prose))) {
+      // A row of a questionnaire holds several answers, so it is somebody and no "answer".
+      if (t.rowName === "answer" || (r.told && t.rowName === "row")) t.rowName = answerer(t.n, text) || (t.rowName === "row" ? "row" : "person");
       const flip = turnedIn(r, prose, (t.over ?? []).join(" | ")),
         [lo, hi] = ends(r, prose),
         n = r.cols.length,
-        name = scoreName(r, text);
+        name = (r.of && scoreName(r, r.of)) || scoreName(r, text);
       if (!name || t.cols.some((c) => !c.made && plainName(c.name).toLowerCase() === name.toLowerCase())) continue;
-      const add1 = (turn: number[], mean: boolean): Try => {
+      const holes = r.cols.some((c) => c.gaps > 0);
+      /** `some`: somebody who skipped a question has the average of the ones they answered, over half of them at the least. */
+      const add1 = (turn: number[], mean: boolean, some = false): Try => {
         const v = Float64Array.from({ length: t.n }, (_, i) => {
-            let s = 0;
+            let s = 0,
+              m = 0;
             for (let k = 0; k < n; k++) {
               const c = r.cols[k]!;
-              if (!has(c, i)) return NaN;
+              if (!has(c, i)) {
+                if (some) continue;
+                return NaN;
+              }
+              m++;
               s += turn.includes(r.no[k]!) ? lo + hi - c.num![i]! : c.num![i]!;
             }
-            return mean ? s / n : s;
+            return m * 2 <= n ? NaN : mean ? s / m : some ? (s / m) * n : s;
           }),
           back = turn.length
             ? `, with ${turn.length > 1 ? "items" : "item"} ${turn.length > 1 ? `${turn.slice(0, -1).join(", ")} and ${turn.at(-1)}` : turn[0]} turned round`
             : "";
         return {
           name,
-          sum: `the ${mean ? "average of" : "sum of"} ${n} answers${back}`,
+          sum: `the ${mean ? "average of" : "sum of"} ${n} answers${back}${some && holes ? ", or of those answered where one was skipped" : ""}`,
           v,
           from: r.cols,
           each: Array.from({ length: t.n }, (_, i) =>
-            Number.isNaN(v[i]!) ? "" : r.cols.map((c, k) => (turn.includes(r.no[k]!) ? lo + hi - c.num![i]! : c.num![i]!)).join(" + "),
+            Number.isNaN(v[i]!)
+              ? ""
+              : r.cols.flatMap((c, k) => (has(c, i) ? [turn.includes(r.no[k]!) ? lo + hi - c.num![i]! : c.num![i]!] : [])).join(" + "),
           ),
           says: new RegExp(name.split(" ")[0]!.slice(0, 7).replace(/[^\w]/g, "."), "i"),
           weight: turn.length ? 1.05 : 1,
@@ -694,11 +874,20 @@ export function worked(t: Table, all: Sentence[], said: Said[]): void {
               weight: 1.2,
             }))
           : [];
-      const hit = best([...sus, add1(flip, false), add1(flip, true), ...(flip.length ? [add1([], false), add1([], true)] : [])], r.cols);
+      const list = [...sus, add1(flip, false), add1(flip, true), ...(flip.length ? [add1([], false), add1([], true)] : [])],
+        // The way the write-up says it dealt with a skipped answer is tried first, and the other way only where the numbers say so.
+        skipped = holes ? [add1(flip, true, true), add1(flip, false, true)] : [];
+      // "Which left 127", and that many have a score only where somebody who skipped a question keeps one.
+      const scored = (q: Try) => t.keep.reduce((n, k, i) => n + (k && !Number.isNaN(q.v[i]!) ? 1 : 0), 0),
+        spoken = (k: number) => k > 9 && new RegExp(`(?<![\\d.,])(?:${k}|${k.toLocaleString("en-GB")})(?![\\d%]|[.,]\\d)`).test(text),
+        kept = !!skipped[0] && !spoken(scored(list[0]!)) && spoken(scored(skipped[0]));
+      const hit = best(kept || SKIP.test(text) ? [...skipped, ...list] : [...list, ...skipped], r.cols, true);
       if (hit) add(hit.q, hit.h);
       if (late()) break;
     }
 }
+const SKIP =
+  /\b(?:average|mean) of the (?:other|others|rest|remaining|ones? (?:they|he|she) (?:did )?answer\w*|answered|items? (?:they )?answered)\b|\bskipp\w*[^.;]{0,80}\b(?:average|mean)\b|\b(?:available|answered) (?:items|answers|questions)\b/i;
 const MOVED = "change|loss|gain|increase|decrease|reduction|drop|fall|rise|growth|saving|recovery",
   CHANGED = new RegExp(
     `\\b(?:percentage|per ?cent|%) ((?:[a-z]+ ){0,2}?)(${MOVED})\\b|\\b((?:[a-z]+ )?)(${MOVED})\\b[^.;]{0,50}?\\b(?:as|in|into) (?:a |the )?(?:percentages?|per ?cent|%)`,

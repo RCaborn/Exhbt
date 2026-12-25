@@ -2,6 +2,7 @@ import { again5 } from "./again5";
 import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { cellKey, copied, readAs, unclocked, type Ask, type Read } from "./copied";
+import { aimed } from "./aimed";
 import { layout, type Checked } from "@/components/graphs/draw";
 import { uncoded } from "./coded";
 import { again, doubtThere, ownTitle, spotOf, sureOf, titled } from "./headline";
@@ -31,6 +32,7 @@ import { headingUnit, normaliseUnit, parseDay, unitFactor } from "./num";
 import { isMonth, sameWord, wordsOf, type Word } from "./alike";
 import { bounded } from "./bounds";
 import { asWhole, wholeFile, wholeIn, wholeOf } from "./wholes";
+import { leaves } from "./titled";
 import { twice } from "./twice";
 import { written } from "./written";
 import { couldBeChance } from "./sure";
@@ -40,6 +42,10 @@ import { against, runOf, testedOf, type Run } from "./runs";
 import { averaged } from "@/components/graphs/draw/columns";
 import { noRange, shareScale, worthy } from "./worthy";
 import { doubtsDown } from "./lifted";
+import { gainsaid } from "./gainsaid";
+import { settled } from "./settled";
+import { stepsSaid } from "./steps-said";
+import { split } from "./splitting";
 import { ownDoubt, warned } from "./trust";
 import { kept } from "./twin";
 import { middleOf } from "./undrawn";
@@ -111,7 +117,7 @@ export function lookAt(paper: Paper, answer: unknown, second?: unknown): { syste
       p,
       paper,
       r!.doubt,
-      g ? marksOf(g, d!.show === "plain" || (p.kind === "shares" && g.recipe.form === "shares") ? p : null) : undefined,
+      g ? marksOf(g, d!.show === "plain" || (p.kind === "shares" && g.recipe.form === "shares") ? p : null, p) : undefined,
     );
   } catch {
     return null;
@@ -205,6 +211,7 @@ const heads = (paper: Paper, table: string, y: string): Word[] =>
   );
 type Door = Around & {
   /** The picture the second look refused. */ skip?: string;
+  /** Code found this picture by itself among these files, so it has to hold everything the title names. */ found?: Material;
   /** What has been refused so far, shared by every picture of one answer. */ kept: { failed: boolean; faults: Fault[] };
 };
 const keyOf = (g: Checked): string => `${g.recipe.form}/${g.recipe.small ?? ""}`;
@@ -247,6 +254,11 @@ function stands(
         misses.push(...faults.map((f) => ({ id: "means", what: `${what}: ${f.rule}: ${f.what}` })));
         door!.kept.failed = true;
         door!.kept.faults.push(...faults);
+        return undefined;
+      }
+      const gone = door?.found ? leaves(g, door.found) : [];
+      if (gone.length) {
+        misses.push({ id: "means", what: `${what}: the title names ${gone.slice(0, 3).join(" and ")}, and the picture doesn't show that` });
         return undefined;
       }
       return /\\u(?:0000|d[89a-f])/i.test(JSON.stringify([g.recipe, g.data?.cols.map((c) => [c.name, c.levels, c.text])])) ? storable(g) : g;
@@ -561,11 +573,33 @@ function wholeRun(
   return (whole && stands(whole, [], "the run's readings")) || flat;
 }
 
+/** The write-up says there were this many of them in all: "30 visits", "on each of 30 visits". "Three dips at each depth" are many more dips than three, and three sessions or seven days may be so many for each person or week, so only a count past a dozen is read as all of them. */
+const counted = (text: string, noun: string, n: number): boolean => {
+  if (n <= 12) return false;
+  const said = new RegExp(
+    `(?<![\\d.,])${n}\\s+(?:[a-z-]+\\s+)?${noun.replace(/[^a-z ]/g, "")}s\\b(?!\\s+(?:[a-z]+\\s+)?(?:each|every|per|an?)\\b)`,
+    "i",
+  );
+  return text.split(/(?<=[.!?])\s+|\n+/).some((x) => said.test(x) && !/\b(?:each|every|per)\b(?!\s+of\b)/i.test(x));
+};
 /** Twenty readings at seven distances are not "20 distances": where the places along the foot are what a row is called by, and several rows stand at one place, each is a reading. */
-export function byReading(g: Checked): void {
+export function byReading(g: Checked, m?: Material): void {
   const r = g.recipe,
     w = (r.names.rows ?? r.names.row ?? "").toLowerCase().replace(/s$/, ""),
-    x = g.data?.cols.find((c) => c.name === r.x);
+    x = g.data?.cols.find((c) => c.name === r.x),
+    /* "Visit 4" at each of eight places is eight readings, and none of them is a visit of its own. */ own = m?.tables
+      .find((t) => t.id === r.table)
+      ?.cols.find((c) => c.name.replace(/_/g, " ").trim().toLowerCase() === w && !c.made);
+  if (own && w.length > 2 && !/^(?:reading|measurement|test|trial)$/.test(w)) {
+    const seen = own.raw.map((q) => q.trim()).filter(Boolean);
+    const kinds = new Set(seen).size;
+    // The write-up counts them itself, "30 visits", and there are 231 dots. Where it says nothing, a night in each of six weeks is a night of its own.
+    if (kinds * 1.5 <= seen.length && counted(m!.text, w, kinds)) {
+      r.names.row = "reading";
+      r.names.rows = "readings";
+      return;
+    }
+  }
   if (
     !x ||
     w.length < 3 ||
@@ -699,10 +733,41 @@ const inWordsOf = (a: unknown, paper: Paper): unknown => {
 export function graphOf(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
   answer = inWordsOf(answer, paper);
   second = inWordsOf(second, paper);
-  const d = graphed(material, paper, answer, second, looked);
-  for (const k of ["plain", "every"] as const) if (d[k]) d[k] = withOut(d[k], material, d.behind);
+  const d = safe([], "the opposite", () => unlike(material, paper, answer, second, looked), null) ?? graphed(material, paper, answer, second, looked);
+  const finding =
+    [second, answer]
+      .map((a) => (a === undefined ? "" : (safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null)?.finding ?? "")))
+      .find(Boolean) ?? "";
+  for (const k of ["plain", "every"] as const)
+    if (d[k]) d[k] = safe(d.misses, "the place it is about", () => aimed(d[k]!, finding, material), d[k]) ?? d[k];
+  if (d.every) byReading(d.every, material);
+  for (const k of ["plain", "every"] as const) if (d[k]) d[k] = stepsSaid(withOut(d[k]!, material, d.behind)!);
+  // The reader of tables sets a row of totals aside, and a picture of ranges draws it at its foot: "left out" would be false of it.
+  for (const g of [d.plain, d.every])
+    if (g && formOf(g.recipe.form) && g.recipe.set?.all && g.recipe.notes)
+      g.recipe.notes = g.recipe.notes.filter((s) => !/^The "[^"]+" row is left out\.$/.test(s));
+  safe(d.misses, "the doubt", () => settled(d, titlesOf([answer, second])), d);
   return safe(d.misses, "the doubt", () => doubtsDown(d, material.sentences), d);
 }
+/** The picture as it comes out, and drawn again with no title from the answer where it plainly shows the opposite of the one it was given: code writes one, and the person is asked. */
+function unlike(material: Material, paper: Paper, answer: unknown, second: unknown, looked: unknown): Drawn {
+  const d = graphed(material, paper, answer, second, looked),
+    g = d.show === "none" ? undefined : d[d.show],
+    why = g && g.recipe.origin !== "code" ? safe([], "the opposite", () => gainsaid(g, fill(g.recipe.title, g.recipe)), null) : null;
+  if (!why) return d;
+  const bare = (a: unknown) => {
+      const m = a === undefined || a === null ? null : safe<ReturnType<typeof mend>>([], "the title", () => mend(a), null);
+      return m ? { ...m, title: "" } : a;
+    },
+    next = graphed(material, paper, bare(answer), bare(second), looked);
+  next.misses.unshift({ id: "words", what: `M11: the title says the opposite of the picture: ${why}` });
+  return next.show === "none" ? d : next;
+}
+/** The titles as the answers gave them, before any check put a word in. */
+const titlesOf = (l: unknown[]): (string | undefined)[] =>
+  l.map((a) =>
+    a === undefined || a === null ? undefined : (safe<ReturnType<typeof mend>>([], "the titles", () => mend(a), null)?.title ?? undefined),
+  );
 function graphed(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
   const seen: { meant?: Seen } = {},
     d = drawnOnce(material, paper, answer, second, looked, seen),
@@ -769,7 +834,7 @@ function drawnOnce(
           ),
         null,
       ),
-      g = o && !o.unsure ? stands(o.graph && sided(lined(o.graph)), misses, "code's own graph", { ...door, ...told0() }) : undefined;
+      g = o && !o.unsure ? stands(o.graph && sided(lined(o.graph)), misses, "code's own graph", { ...door, ...told0(), found: material }) : undefined;
     if (!o || !g) return none();
     // Two numbers lifted out of the sentences, and nobody to say they belong together: "Hours 80, turmeric 32.7".
     if (g.recipe.form === "few") {
@@ -900,7 +965,7 @@ function drawnOnce(
   };
   // The one that was named, or another of the same table that can stand under these very words.
   const took = offerIn(second, paper) ?? offerIn(answer, paper),
-    named1 = took && under(took.a, took.list, true, door);
+    named1 = took && under(took.a, split(took.list, took.a.title, material), true, door);
   if (named1) return named1;
   /** What an answer gave can't be drawn: every other picture code can draw of these files is held against its words, and only one that bears the title out is taken. Then code's own choice. */
   const last = (): Drawn => {
@@ -908,7 +973,7 @@ function drawnOnce(
     if (left.length)
       for (const a of [second, answer]) {
         const f = a === undefined ? null : safe<ReturnType<typeof mend>>(misses, "the answer", () => mend(a), null),
-          d = f?.title && f.kind !== "none" ? under(f, left, false, { ...door, kept: { failed: false, faults: [] } }) : null;
+          d = f?.title && f.kind !== "none" ? under(f, left, false, { ...door, found: material, kept: { failed: false, faults: [] } }) : null;
         if (d?.every && bears(d.every, f!.title)) {
           misses.push({ id: "offer", what: "what the answer gave can't be drawn, and a picture of the files bears its title out" });
           return d;
@@ -1090,7 +1155,9 @@ function drawnOnce(
     const no = (t: string) =>
         safe(misses, "the title and the whole table", () => denied({ ...more.p, title: t }, t, { others: othersOf(more.p, paper) }), null),
       against = more.added.length ? no(more.p.title) : null,
-      less = against ? lessMost(more.p.title) : null,
+      once1 = against ? lessMost(more.p.title) : null,
+      // "Mattered most but were done worst" can have a word too many in either half.
+      less = once1 && no(once1) ? lessMost(once1) : once1,
       own = less && !no(less) ? less : null;
     if (own) more.p.title = own;
     misses.push({
@@ -1098,7 +1165,7 @@ function drawnOnce(
       what: [
         more.added.length ? `rows added: ${more.added.join(", ")}` : "",
         more.filled.length ? `filled: ${more.filled.join(", ")}` : "",
-        against ? `the title isn't true of them all: ${against}${own ? `, and is without "most"` : ""}` : "",
+        against ? `the title isn't true of them all: ${against}${own ? `, and is without its "most" or "worst"` : ""}` : "",
       ]
         .filter(Boolean)
         .join("; "),

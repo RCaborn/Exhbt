@@ -93,6 +93,8 @@ export class Graph {
   brief = false;
   /** The page is still over its words: a number that found no place on the picture waits behind the press. */
   thrift = false;
+  /** Still over them after that: the line over the graph no longer says which marks are the strongest. */
+  scant = false;
   /** How many words too many the page has, for a long list to give up. */
   over = 0;
   /** The title's own share or change stands beside the numbers it comes from. Not where the page has no words left for it. */

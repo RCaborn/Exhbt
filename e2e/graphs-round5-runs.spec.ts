@@ -1,6 +1,7 @@
 import { test } from "@playwright/test";
 import { behind } from "../lib/graphs/behind";
 import { layout } from "../components/graphs/draw";
+import { fill } from "../components/graphs/draw/text";
 import { graphOf, planOf } from "../lib/graphs/graph5";
 import { type Paper } from "../lib/graphs/paper";
 import { type Copied, type Drawn } from "../lib/graphs/plan";
@@ -466,8 +467,10 @@ test("the whole run is drawn where two of its points were copied, and nothing is
       b = await drawn([file, "I counted the pairs sold in each shop."], g, look("Both shops sold more in August than in January")),
       c = await drawn([file, "I counted the pairs sold in each shop."], g, look("Sales peaked in August at both shops")),
       t = (s: Seen) =>
-        s.d.show === "every" ? `${s.d.every!.recipe.title} / ${s.d.every!.recipe.origin}` : `no run: ${s.d.misses.map((m) => m.what).join("; ")}`;
-    is("a title that was refused: code names the whole run", t(a) === "Pairs of shoes sold by month / code", t(a));
+        s.d.show === "every"
+          ? `${fill(s.d.every!.recipe.title, s.d.every!.recipe)} / ${s.d.every!.recipe.origin}`
+          : `no run: ${s.d.misses.map((m) => m.what).join("; ")}`;
+    is("a title that was refused: code names the whole run", t(a) === "High Street ended at 1,103 and Station at 420 / code", t(a));
     is("a title put right by the second look", t(b) === "Both shops sold more in August than in January / ai", t(b));
     is("a title put right for the two months, and false over the twelve", /^no run/.test(t(c)), t(c));
   }

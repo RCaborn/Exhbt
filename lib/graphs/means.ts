@@ -492,8 +492,9 @@ const ofOwn = (names: string[], mark: string, more = "s"): string =>
     : names.length < 2
       ? `One ${mark}, for ${names[0] ?? "them all"}`
       : `${cap(many(names.length))} separate ${mark}${more}, ${names.length > 2 ? "none of them joined to another" : "not joined to each other"}: one for ${names.join(", another for ")}`;
-/** One plain account of the picture, without its title: how many marks there are, whose each one is, and what its length or its place stands for, with one real reading. Written from the recipe, never by the model. */
-export function marksOf(g: Checked, p?: Copied | null): string {
+/** One plain account of the picture, without its title: how many marks there are, whose each one is, and what its length or its place stands for, with one real reading. Written from the recipe, never by the model.
+ * `above` is the plan whose numbers the reader has been given: where the picture draws the rows those numbers were worked out from, it says so first. */
+export function marksOf(g: Checked, p?: Copied | null, above?: Copied): string {
   const r = g.recipe,
     n = (c?: string) => (c ? (r.names[c] ?? c) : ""),
     d = rowsOf(g),
@@ -504,7 +505,8 @@ export function marksOf(g: Checked, p?: Copied | null): string {
     group = lv.length > 6 ? `each of ${lv.length} ${p?.rowsAre || r.names.rows || "things"}` : lv.length ? and(lv) : one || "each one",
     ys = r.y.map(n);
   const f = formOf(r.form);
-  if (f) return f.count(read(g), false);
+  if (f)
+    return `${above && d.rows > above.rows.length * Math.max(1, above.across.length) ? "The file's own rows are drawn, and the numbers above are worked out from them. " : ""}${f.count(read(g), false)}`;
   const own = lv.length ? lv : (p?.rows.map((q) => q.name) ?? []),
     at = p?.rows.find((q) => p.strong.includes(q.name) && q.cells.some(Boolean)) ?? p?.rows.find((q) => q.cells.every(Boolean)),
     cell = (k: number) => at?.cells[k]?.text ?? "",
@@ -536,7 +538,7 @@ export function marksOf(g: Checked, p?: Copied | null): string {
     case "marks":
     case "nothing":
     case "tail":
-      return `One dot for each ${r.names.row || "reading"}${lv.length > 1 ? `, in ${lv.length > 6 ? `a row for ${group}` : `${many(lv.length)} separate rows on one scale: ${lv.join("; ")}`}` : ""}. How far right it stands is ${ys[0]}.${lv.length > 1 ? " A short bar marks each row's average." : ""}`;
+      return `One dot for each ${r.names.row || "reading"}${lv.length > 1 ? `, in ${lv.length > 6 ? `a row for ${group}` : `${many(lv.length)} separate rows on one scale: ${lv.join("; ")}`}` : ""}. How far right it stands is ${ys[0]}.${lv.length > 1 ? ` A short bar marks each row's ${(r.centre ?? (r.facts.some((q) => q.kind === "mean" || q.kind === "diff") ? "mean" : "median")) === "mean" ? "average" : "median"}.` : ""}`;
     case "spreads":
       return `${lv.length > 1 ? ofOwn(lv, "curve") : ys.length > 1 ? ofOwn(ys, "curve") : `One curve for ${and(ys)}`}. Where it is high, many readings are close to that number of ${ys[0]}.`;
     case "cloud":

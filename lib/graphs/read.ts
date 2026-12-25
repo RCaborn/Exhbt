@@ -84,6 +84,7 @@ export type ReadFile = {
   problems: string[];
   /** The file's cells untouched. */ grids?: Grid[];
   /** A notebook's own notes, without what its code printed. */ wrote?: string;
+  /** The words without the tables that were read cell by cell, where tables in the text are still to be looked for. */ rest?: string;
 };
 export type InFile = { name: string; bytes: Uint8Array };
 
@@ -123,7 +124,7 @@ export async function readFile(f: InFile): Promise<ReadFile> {
   if (!out.tables.length && !out.problems.length && !out.text.trim() && /\.(?:z?sav|dta|rds|rda|rdata|mat|ods|xls|pptx|json|geojson)$/i.test(f.name))
     out.problems.push(`We found no table in ${f.name}.`);
   if (out.text) {
-    const t = textTables(out.text, f.name);
+    const t = textTables(out.rest ?? out.text, f.name);
     out.tables.push(...t.tables);
     out.prose = t.prose;
     for (const q of t.tables)
@@ -840,11 +841,31 @@ async function readDocx(f: InFile, out: ReadFile) {
   const input = { arrayBuffer: buf, ...(typeof Buffer === "undefined" ? {} : { buffer: Buffer.from(buf) }) } as { arrayBuffer: ArrayBuffer };
   out.text = (await mammoth.extractRawText(input)).value;
   const html = (await mammoth.convertToHtml(input)).value;
-  htmlTables(html).forEach((t, i) => out.tables.push(...headed(t, { kind: "doc-table", file: f.name, part: `table ${i + 1}` })));
-  htmlGrids(html).forEach((t, i) =>
+  const grids = htmlGrids(html),
+    whole = htmlTables(html),
+    { outOfText, numberOf } = await import("./pdf-tables"),
+    { rest, captions } = outOfText(
+      out.text,
+      whole.map((t) => t.flat().join("")),
+    ),
+    nos = captions.map(numberOf),
+    parts = nos.map((n, i) => (n && nos.indexOf(n) === i ? n : nos.includes(`table ${i + 1}`) ? `table ${i + 1} in the file` : `table ${i + 1}`));
+  out.rest = rest;
+  grids.forEach((t, i) => {
+    const over = (r: number, c: number) => t.merged.find((m) => m.c1 > m.c0 && r === m.r0 && c >= m.c0 && c <= m.c1),
+      merged = (r: number, c: number) => (over(r, c) ? t.cells[r]![over(r, c)!.c0] : undefined);
+    for (const h of headed(
+      t.merged.length ? t.cells : whole[i]!,
+      { kind: "doc-table", file: f.name, part: parts[i] },
+      t.merged.length ? { merged } : {},
+    ))
+      out.tables.push({ ...h, ...(captions[i] ? { caption: captions[i] } : {}) });
+  });
+  grids.forEach((t, i) =>
     out.grids!.push({
-      name: `${f.name}, table ${i + 1}`,
-      from: { kind: "doc-table", file: f.name, part: `table ${i + 1}` },
+      name: `${f.name}, ${parts[i]}`,
+      from: { kind: "doc-table", file: f.name, part: parts[i] },
+      ...(captions[i] ? { caption: captions[i] } : {}),
       cells: t.cells,
       at: t.cells.map((_, k) => k + 1),
       n: t.cells.length,
@@ -856,12 +877,19 @@ async function readDocx(f: InFile, out: ReadFile) {
 
 /* ---------------- PDF ---------------- */
 
-/** Text with unpdf, and the points of each vector graph with the reader in pdf-drawn.ts. */
+/** Text and tables with unpdf, by where the words stand (pdf-tables.ts), and the points of each vector graph with the reader in pdf-drawn.ts. */
 async function readPdf(f: InFile, out: ReadFile) {
-  const { extractText, getDocumentProxy } = await import("unpdf");
-  const pdf = await getDocumentProxy(f.bytes.slice());
-  const pages = (await extractText(pdf, { mergePages: false })).text;
-  out.text = pages.join("\n\n");
+  const { getDocumentProxy, getResolvedPDFJS } = await import("unpdf");
+  const pdf = await getDocumentProxy(f.bytes.slice()),
+    { OPS } = await getResolvedPDFJS(),
+    { readPages } = await import("./pdf-tables"),
+    got = await readPages(pdf, OPS, f.name);
+  out.text = got.text;
+  out.rest = got.rest;
+  for (const t of got.tables) {
+    out.tables.push(t.raw);
+    out.grids!.push(t.grid);
+  }
   if (out.text.replace(/\s/g, "").length < 40)
     out.problems.push(`${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`);
   await drawnIn(pdf, f.name, out);

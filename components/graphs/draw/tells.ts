@@ -321,10 +321,10 @@ const RANKED: [high: RegExp, low: RegExp, of: RegExp, not?: RegExp][] = [
   [/\bbusiest\b/i, /\bquietest\b/i, FEWER],
   [/\bloudest\b/i, /\bquietest\b/i, /\b(?:noise|sound|decibel|loudness)|\bdB\b/i],
 ];
-const SUPER =
+export const SUPER =
   /\b(?:highest|lowest|fewest|peak(?:s|ed)?|the (?:most|least)|(?:most|least)(?= (?:in|at|on|when|around|during|by|after|with|often|popular|common)\b|$)|best|worst|fastest|quickest|slowest|longest|shortest|hottest|warmest|coldest|coolest|wettest|driest|heaviest|lightest|tallest|dearest|cheapest|busiest|quietest|loudest|biggest|largest|smallest|strongest|weakest|steepest|sharpest)\b/i;
 /** "Not the fastest", "the second highest", "grew fastest", "the biggest drop", "the highest of the three", "the most accurate": something else than the top or the foot of this line. */
-const OTHER =
+export const OTHER =
   /\b(?:not|never|no|neither|nearly|almost|second|third|next|\w+n['\u2019]t)\b|\b(?:gr[eo]w\w*|r[io]se\w*|f[ea]ll\w*|climb\w*|dropp?\w*|improv\w*|chang\w*|declin\w*)\b[^,;]*\b(?:fastest|quickest|slowest|most|least|sharpest|steepest)\b|\b(?:\w+est|most|least) (?:\w+ )?(?:rise|fall|drop|jump|change|growth|gain|loss|increase|decrease|decline)\b|\b(?:highest|lowest|most|least|best|worst) of (?:the|all|both|any)\b|\b(?:most|least) (?!expensive|popular|common)\w+(?:ate|ive|ful|al|ous|ant|ent|able|ible|ic|ing|ed|ult)\b/i;
 /**
  * Where a title has a superlative: the step of the line's highest or lowest point, -1 where the words don't settle which that is, and null where they hold

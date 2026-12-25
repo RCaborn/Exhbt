@@ -85,6 +85,13 @@ export type Table = {
   /** Its two columns are two ways of measuring one thing, as recast/twice.ts found. */ ways?: boolean;
   left: Left[];
   keep: Uint8Array;
+  /** Rows that went by a rule of the write-up's (gone.ts): how many, out of how many, and how many by each. */ gone?: {
+    n: number;
+    of: number;
+    says: [number, string][];
+  };
+  /** Groups that each number their own people from 1, so that the 3 of one is nobody in the other. */ anew?: string[];
+  /** Its "Name" or "Member" is a place, a bridge or a firm. */ things?: boolean;
   notes: string[];
   rowName: string;
   /** The rows of totals that were left out of `n`, cell by cell along the first `cols`: a review's answer for all its studies together is one. */ sums?: string[][];

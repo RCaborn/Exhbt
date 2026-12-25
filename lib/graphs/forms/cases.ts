@@ -426,7 +426,13 @@ function offers(t: Table): Offer[] {
   }
   // Under two hundred there is a picture of this already.
   if (t.n > NONE) {
-    const Y = S.filter((c) => yesOf(c.levels!).length > 0 && c.name !== two?.a && c.name !== two?.b)[0];
+    const Y = S.filter(
+      (c) =>
+        yesOf(c.levels!).length > 0 &&
+        c.name !== two?.a &&
+        c.name !== two?.b &&
+        /* Where the wrong answers were left out, every one that stays is right. */ new Set(kept(t).map((i) => c.lv![i]!)).size > 1,
+    )[0];
     if (Y) {
       const y = yesOf(Y.levels!),
         far = (c: (typeof S)[number]) => {
