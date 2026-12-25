@@ -1,5 +1,5 @@
 import { plainName } from "../../num";
-import { cap, has, headed, kept, low, number, r1, say, set, word, type Axis } from "../kit";
+import { cap, has, headed, kept, low, nice, number, r1, say, scale, set, ticks, word, type Axis } from "../kit";
 import type { Around, Fault, Form, Graph, Made, Material, Offer, Readout, Scene, Sheet, Table, Told, Vouched } from "../types";
 import type { Col } from "../../table";
 import type { Line, Shade } from "../../draw/scene";
@@ -24,6 +24,20 @@ export interface Kin {
 }
 export type P = [number, number];
 export { cap, headed, low };
+
+/** A scale that stops at its own first and last reading, with a little air, and whose round numbers are the ones inside it. */
+export function tight(lo: number, hi: number, a: number, b: number, o: { n?: number; unit?: string; air?: number } = {}): Axis {
+  const pad = (hi - lo) * (o.air ?? 0),
+    [L, H] = [lo - pad, hi + pad],
+    T = ticks(...nice(lo, hi, o.n ?? 5), o.n ?? 5).filter((t) => t.v >= L - 1e-9 && t.v <= H + 1e-9);
+  return {
+    at: scale(L, H, a, b),
+    ticks: T.map((t, i) => ({
+      v: t.v,
+      text: o.unit && i === T.length - 1 ? say(t.v, Math.max(0, (t.text.split(".")[1] ?? "").length), o.unit) : t.text,
+    })),
+  };
+}
 
 /* ---------------- steps ---------------- */
 

@@ -1,10 +1,15 @@
 import { set } from "./kit";
+import { between } from "./family/between";
+import { halving } from "./family/halving";
 import { parts } from "./family/parts";
+import { pattern } from "./family/pattern";
+import { powers } from "./family/powers";
 import { standings } from "./family/standings";
+import { starts } from "./family/starts";
 import { runsOf, type Kin } from "./family/shared";
 import type { Form, Graph } from "./types";
 
-const KINDS: Record<string, Kin> = { standings, parts };
+const KINDS: Record<string, Kin> = { standings, parts, powers, halving, starts, between, pattern };
 const of = (g: Graph): Kin => KINDS[set(g, "kind", "standings")] ?? standings;
 const NONE = "No readings are left to draw.";
 const ask = <T>(g: Graph, what: (k: Kin) => T, none: T): T => (runsOf(g).length ? what(of(g)) : none);
