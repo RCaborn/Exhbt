@@ -347,7 +347,7 @@ function cutAcross(room: number, many: number, rem: number): number | null {
 /** The new looks in a row: radio buttons, so the arrow keys go along it. `drawn`: the chosen one's page is drawn. */
 function Looks({ looks, chosen, drawn, onPick }: { looks: readonly PortfolioTheme[]; chosen: PortfolioTheme; drawn: boolean; onPick: (t: PortfolioTheme) => void }): ReactNode {
   const row = useRef<HTMLFieldSetElement>(null);
-  const middle = useRef<PortfolioTheme | null>(null);
+  const last = useRef<PortfolioTheme | null>(null);
   // Where they don't all fit, the edge falls across one, so it is plain that there are more.
   useLayoutEffect(() => {
     const el = row.current;
@@ -362,18 +362,23 @@ function Looks({ looks, chosen, drawn, onPick }: { looks: readonly PortfolioThem
     size.observe(el);
     return () => size.disconnect();
   }, [looks.length]);
-  // The chosen one goes to the middle of the row. After a pick it waits for the page to be on the screen: drawing one holds
-  // the browser up, and Safari's engine gives up a glide that was on its way.
+  // The row opens with the chosen one in its middle. After a pick it stays where it is while the looks on both sides of that
+  // one are in sight with some of the next, so nothing slides under the pointer, and otherwise goes no further than that. It
+  // waits for the page to be on the screen: drawing one holds the browser up, and Safari's engine gives up a glide that was on its way.
   useEffect(() => {
-    const centre = (glide: boolean) => {
-      middle.current = chosen;
+    const bring = (glide: boolean) => {
+      last.current = chosen;
       const el = row.current;
       const on = el?.querySelector<HTMLElement>(`[data-try="${chosen.id}"]`);
       // The row alone: scrollIntoView would move everything round it as well.
-      if (el && on) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: glide && !calm() ? "smooth" : "auto" });
+      if (!el || !on) return;
+      const side = on.offsetWidth * 1.5;
+      const [least, most] = [on.offsetLeft + on.offsetWidth + side - el.clientWidth, on.offsetLeft - side];
+      const left = glide && least <= most ? Math.min(most, Math.max(least, el.scrollLeft)) : (least + most) / 2;
+      el.scrollTo({ left, behavior: glide && !calm() ? "smooth" : "auto" });
     };
-    if (!middle.current) centre(false);
-    else if (drawn && middle.current !== chosen) return onceShown(() => centre(true));
+    if (!last.current) bring(false);
+    else if (drawn && last.current !== chosen) return onceShown(() => bring(true));
   }, [chosen, drawn]);
   return (
     <fieldset ref={row} className="pe-try-looks">

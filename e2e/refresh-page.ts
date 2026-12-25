@@ -49,7 +49,10 @@ export const card = (page: Page): Locator => page.locator(".pe-offer");
 /** Presses a button of the offer while it is still a picture, as a hand would: assistive technology has no button there yet. */
 export async function pressPicture(page: Page, does: "show" | "later", how: "mouse" | "tap" = "mouse") {
   const button = card(page).locator(`[data-does="${does}"]`).filter({ visible: true });
-  const { x, y, width, height } = (await button.boundingBox())!;
+  // One picture takes another's place as the page wakes, with the press on the first, if there was one.
+  let box: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await expect.poll(async () => (box = await button.boundingBox())).not.toBeNull();
+  const { x, y, width, height } = box!;
   if (how === "tap") await page.touchscreen.tap(x + width / 2, y + height / 2);
   else await page.mouse.click(x + width / 2, y + height / 2);
 }

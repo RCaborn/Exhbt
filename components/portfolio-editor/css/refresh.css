@@ -263,8 +263,8 @@
     }
     .pe-try-does {
       display: grid;
-      /* Wide enough for any look's name, so nothing moves under the pointer when another is picked. */
-      grid-template-columns: repeat(2, 8rem);
+      /* Each wide enough for all it ever says, any look's name with it, so nothing moves under the pointer when another is picked. */
+      grid-template-columns: 6.75rem 8rem;
     }
   }
   @media (width >= 34rem) and (height < 30rem) {
