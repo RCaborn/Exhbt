@@ -48,7 +48,7 @@ import { allEqual, atLevel } from "./gates";
 import { onlyNamesSized, rightlyCounted } from "./mark-noun";
 import { limitApart } from "./ceiling";
 import { faced } from "./facing";
-import { fewNumbers, holdsAll } from "./fuller";
+import { fewNumbers, holdsAll, runHolding } from "./fuller";
 import { halvings, tooSoon } from "./halved";
 import { measureMissing } from "./subject-measure";
 import { settled } from "./settled";
@@ -833,6 +833,42 @@ function fuller(material: Material, paper: Paper, answer: unknown, second: unkno
         { id: "show", what: `${o.id}, ${o.form} has every number of the plain picture and the rest of the file, so it comes first` },
       ],
     };
+  }
+  const run = a ? runHolding(d.plain, material) : null;
+  if (a && run) {
+    const next = graphed(material, paper, {
+        ...a,
+        title,
+        kind: "lines",
+        rows: [],
+        across: [],
+        acrossName: "",
+        limit: run.limit,
+        note: { text: "", on: "", at: "" },
+        file: { table: run.table, form: "time", x: run.x, y: [run.y], by: "" },
+      }),
+      g = next.every,
+      r = g?.recipe;
+    // The same title over the same limit, or it isn't the same picture.
+    if (g && r && r.form === "time" && !r.small && r.guide?.kind === "level" && r.origin !== "code" && fill(r.title, r) === title) {
+      const said = {
+          ...g,
+          recipe: {
+            ...r,
+            facts: [...r.facts.filter((f) => f.id !== run.fact.id), run.fact],
+            mark: run.fact.id,
+            note: `{${run.fact.id}}`,
+            noteOn: run.fact.id,
+          },
+        },
+        every = r.note ? g : (stands(said, d.misses, "the file\u2019s run") ?? g);
+      return {
+        ...d,
+        every,
+        show: "every",
+        misses: [...d.misses, { id: "show", what: "every reading of the file, with the same limit, comes before its highest alone" }],
+      };
+    }
   }
   return d;
 }
