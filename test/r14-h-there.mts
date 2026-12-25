@@ -1,5 +1,6 @@
 import { thereOrNot } from "../forms/yes-no";
-import { is, end, seen, whole, type Rows } from "./r14-h-kit";
+import { seen, whole, type Rows } from "./r14-h-kit";
+import { end, is } from "./ok";
 
 /* A column of 0s and 1s says whether something was there, and its halves are named so. */
 const rows = (x: string, y: string, v0: number, v1: number): Rows => [

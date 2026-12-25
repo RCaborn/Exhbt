@@ -1,6 +1,7 @@
 import { formOf } from "../forms/all";
 import { edgeOf } from "../forms/edge-of";
-import { drawn, end, is, keeps, material, read, seen, type Rows } from "./r14-h-kit";
+import { drawn, keeps, material, read, seen, type Rows } from "./r14-h-kit";
+import { end, is } from "./ok";
 
 let seed = 5;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;

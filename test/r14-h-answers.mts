@@ -1,5 +1,6 @@
 import { isQuestion, ladder } from "../forms/answers";
-import { drawn, end, is, material, seen, type Rows } from "./r14-h-kit";
+import { drawn, material, seen, type Rows } from "./r14-h-kit";
+import { end, is } from "./ok";
 import { offersOf } from "../offers";
 
 /* The answers of a scale stand in its order, whatever number gave each. */

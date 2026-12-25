@@ -3,8 +3,8 @@
  * the one thing that may not happen. What can't be caught is written at the foot, and tested as such, so that nobody takes it for caught.
  */
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { end, is } from "./ok";
+import { PICTURED } from "./where";
 import { measure } from "../picture/measure";
 import { inksIn } from "../picture/ink";
 import { Picture, type Rgb } from "../picture/pixels";
@@ -12,7 +12,7 @@ import { long, mixed } from "../picture/words";
 import type { PictureAnswer } from "../picture/ask";
 import { load, score, shaken, type Truth } from "./r15-picture-kit";
 
-const at = fileURLToPath(new URL("./r15-pictures/s2-", import.meta.url));
+const at = `${PICTURED}/s2-`;
 type A = PictureAnswer;
 const swap = <T, K extends keyof T>(v: T[], i: number, j: number, k: K) => ([v[i]![k], v[j]![k]] = [v[j]![k], v[i]![k]]);
 async function go(name: string, slip: (a: A) => void) {

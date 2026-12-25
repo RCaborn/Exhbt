@@ -1,8 +1,9 @@
 /** What the picture tests share: a picture off the disk as plain pixels, and answers made up from the truth, right ones and spoilt ones, to stand in for Haiku's. */
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import type { PictureAnswer } from "../picture/ask";
 import type { Pixels } from "../picture/pixels";
-const sharp = createRequire(import.meta.url)("sharp") as typeof import("sharp").default;
+const sharp = createRequire(join(process.cwd(), "x.js"))("sharp") as typeof import("sharp").default;
 
 export async function load(file: string): Promise<Pixels> {
   const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -61,7 +62,10 @@ export function luck(seed: number): () => number {
 }
 const span = (t: Truth): number => {
   const y = [...t.marks.map((m) => m.y), ...(t.boxes ?? []).flatMap((b) => [b.low, b.high])];
-  return Math.max(...y) - Math.min(...y, t.kind.includes("bars") ? Math.max(0, Math.min(...t.y.ticks.map((q) => labelNumber(q.says) ?? 0))) : Infinity) || 1;
+  return (
+    Math.max(...y) - Math.min(...y, t.kind.includes("bars") ? Math.max(0, Math.min(...t.y.ticks.map((q) => labelNumber(q.says) ?? 0))) : Infinity) ||
+    1
+  );
 };
 /** Every place moved by up to `px` pixels and every reading by up to `part` of the axis. */
 export function shaken(t: Truth, seed: number, px = 8, part = 0.02): PictureAnswer {
@@ -77,14 +81,27 @@ export function shaken(t: Truth, seed: number, px = 8, part = 0.02): PictureAnsw
     [m.x, m.y, m.value] = [m.x + p(), m.y + p(), v(m.value)];
     if (/^[\d.]+$/.test(m.at) && t.x.type === "numbers") m.at = String(Number(m.at));
   }
-  for (const b of a.boxes) [b.low, b.lowerQuarter, b.middle, b.upperQuarter, b.high] = [v(b.low), v(b.lowerQuarter), v(b.middle), v(b.upperQuarter), v(b.high)];
+  for (const b of a.boxes)
+    [b.low, b.lowerQuarter, b.middle, b.upperQuarter, b.high] = [v(b.low), v(b.lowerQuarter), v(b.middle), v(b.upperQuarter), v(b.high)];
   return a;
 }
 
 /* ---------------- how right a reading is ---------------- */
 import { labelDay, labelNumber } from "../picture/axes";
 import type { Read } from "../picture/measure";
-export type Score = { read: boolean; of: number; right: number; worst: number; missed: number; made: number; wrong: number; ends: number; endsRight: number; endsOf: number; /** Sets whose name in the table is another's. */ names: number };
+export type Score = {
+  read: boolean;
+  of: number;
+  right: number;
+  worst: number;
+  missed: number;
+  made: number;
+  wrong: number;
+  ends: number;
+  endsRight: number;
+  endsOf: number;
+  /** Sets whose name in the table is another's. */ names: number;
+};
 
 /**
  * A mark is right when it stands within 1% of the axis, or one pixel, of the true one on both axes. A line drawn without marks is right where
@@ -94,10 +111,27 @@ export function score(t: Truth, read: Read, a?: PictureAnswer): Score {
   // Haiku may list the sets in another order than we do, so they are matched by name. A name given to another's marks counts as wrong marks.
   const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""),
     one = (sets: { drawn: string }[]) => sets.filter((s) => s.drawn !== "fitted line").length === 1,
-    to = (a?.sets ?? []).map((s) => (one(t.sets) && one(a!.sets) ? t.sets.findIndex((q) => q.drawn !== "fitted line") : t.sets.findIndex((q) => plain(q.name) === plain(s.name)))),
+    to = (a?.sets ?? []).map((s) =>
+      one(t.sets) && one(a!.sets) ? t.sets.findIndex((q) => q.drawn !== "fitted line") : t.sets.findIndex((q) => plain(q.name) === plain(s.name)),
+    ),
     label = (x: string) => t.marks.map((m) => String(m.x)).find((m) => plain(m) === plain(x)) ?? x,
-    got: Read = { ...read, readings: read.readings.map((r) => ({ ...r, set: a ? (to[r.set] ?? -1) : r.set, x: t.x.type === "names" ? label(r.x) : r.x })) };
-  const none = { read: false, of: t.marks.length + (t.boxes?.length ?? 0) * 5, right: 0, worst: 0, missed: 0, made: 0, wrong: 0, ends: 0, endsRight: 0, endsOf: 0, names: 0 };
+    got: Read = {
+      ...read,
+      readings: read.readings.map((r) => ({ ...r, set: a ? (to[r.set] ?? -1) : r.set, x: t.x.type === "names" ? label(r.x) : r.x })),
+    };
+  const none = {
+    read: false,
+    of: t.marks.length + (t.boxes?.length ?? 0) * 5,
+    right: 0,
+    worst: 0,
+    missed: 0,
+    made: 0,
+    wrong: 0,
+    ends: 0,
+    endsRight: 0,
+    endsOf: 0,
+    names: 0,
+  };
   if (!got.sure) return none;
   none.names = a ? new Set(read.readings.map((r) => r.set).filter((k) => (to[k] ?? -1) < 0)).size : 0;
   const tens = t.y.type === "a scale of tens",

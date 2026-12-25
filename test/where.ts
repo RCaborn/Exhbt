@@ -23,3 +23,11 @@ export const DRAWN = join(HERE, "drawn");
 export const READER = join(HERE, "../drawn");
 /** Reports whose graphs are redrawn in their own shape. */
 export const SHAPED = join(HERE, "shapes");
+/** Pictures of graphs, each with the numbers it was drawn from. */
+export const PICTURED = join(HERE, "r15-pictures");
+/** Finished graphs of many kinds, zipped, for the tests of "How it was done". */
+export const STAGED = join(HERE, "stages-graphs.json.gz");
+/** The rules a plan is asked for by, as they were tried. */
+export const RULES = join(HERE, "r15-asked-rules.txt");
+/** The same rules beside the answers they were given. Not everybody has them. */
+export const TRIED = join(NIGHT, "graphs/asked/rules4.txt");

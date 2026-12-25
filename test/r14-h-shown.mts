@@ -1,5 +1,6 @@
 import { layout } from "../draw";
-import { drawn, end, is, keeps, material, seen, type Rows } from "./r14-h-kit";
+import { drawn, keeps, material, seen, type Rows } from "./r14-h-kit";
+import { end, is } from "./ok";
 import { SOURCES } from "./r14-h-sources";
 
 /* What is belongs to more than one group: the tile has the circles of each row and its dots reach across it and down it. */

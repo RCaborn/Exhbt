@@ -1,4 +1,5 @@
-import { end, is, material, seen, whole, type Rows } from "./r14-h-kit";
+import { material, seen, whole, type Rows } from "./r14-h-kit";
+import { end, is } from "./ok";
 
 /* People who ticked nothing are people who were asked. */
 const PICK = [

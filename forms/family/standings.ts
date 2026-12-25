@@ -55,7 +55,9 @@ function agrees(w: Wide, at: (number | null)[][], m: Material): [number, number]
     );
     if (who.length !== 1 || !ords.length) continue;
     const mine = at[names.indexOf(who[0]!)]!;
-    for (const o of ords) mine.includes(o) ? yes++ : no++;
+    for (const o of ords)
+      if (mine.includes(o)) yes++;
+      else no++;
   }
   return [yes, no];
 }
@@ -77,7 +79,9 @@ function firstIsBest(w: Wide, t: Table, m: Material): boolean {
     for (const h of q.text.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)\b(?!\s(?:century|of|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/gi)) {
       const said = q.text.slice(0, h.index).toLowerCase(),
         who = w.whos.map((x, k) => ({ k, i: said.lastIndexOf(x.toLowerCase()) })).sort((a, b) => b.i - a.i)[0]!;
-      if (who.i >= 0) w.Y[who.k]!.includes(Number(h[1])) ? yes++ : no++;
+      if (who.i < 0) continue;
+      if (w.Y[who.k]!.includes(Number(h[1]))) yes++;
+      else no++;
     }
   if (yes + no > 0) return yes > 0 && yes >= 3 * no;
   return [w.y?.name, t.from.part, t.from.file, t.caption, ...(t.over ?? [])].some((q) => !!q && NAMED.test(q.replace(/[_.-]+/g, " ")));

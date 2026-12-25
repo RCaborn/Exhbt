@@ -4,12 +4,12 @@ import { askedPaper } from "../asked-paper";
 import { ASKED_KINDS } from "../asked-plan";
 import { withFile, wrote } from "./r15-asked-kit";
 import { end, is } from "./ok";
+import { RULES, TRIED } from "./where";
 
 /** The rules Haiku plans by are the ones that were tried, word for word, and what is sent with them holds the write-up, the tables and the special pictures by their codes. */
-const kept = readFileSync(new URL("./r15-asked-rules.txt", import.meta.url), "utf8"),
-  tried = new URL("../../asked/rules4.txt", import.meta.url);
+const kept = readFileSync(RULES, "utf8");
 is("the rules are the ones that were tried", ASKED_RULES.trim() === kept.trim());
-if (existsSync(tried)) is("and the copy here is the one beside the answers", kept === readFileSync(tried, "utf8"));
+if (existsSync(TRIED)) is("and the copy here is the one beside the answers", kept === readFileSync(TRIED, "utf8"));
 for (const k of ASKED_KINDS) is(`the rules speak of "${k}"`, ASKED_RULES.includes(`"${k}"`));
 for (const f of Object.keys(AskedSchema.shape))
   is(`the rules have a line for ${f}`, new RegExp(`^- (?:rows and )?${f}(?: and across)?:`, "m").test(ASKED_RULES));

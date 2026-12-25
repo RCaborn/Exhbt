@@ -1,7 +1,7 @@
 /** What comes out of a picture is a table like any other: its cells, its rings, and the words the reader is told about where it came from. */
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { end, is } from "./ok";
+import { PICTURED } from "./where";
 import { byCode } from "../check";
 import { settle } from "../card";
 import { figure } from "../draw/figure";
@@ -12,7 +12,7 @@ import { toTable } from "../table";
 import { measure } from "../picture/measure";
 import { answerOf, load, type Truth } from "./r15-picture-kit";
 
-const at = fileURLToPath(new URL("./r15-pictures/", import.meta.url)),
+const at = `${PICTURED}/`,
   read = async (name: string, file: string) => {
     const t = JSON.parse(readFileSync(`${at}${name}.json`, "utf8")) as Truth & { saved: string };
     return { t, g: measure(await load(`${at}${name}.${t.saved === "png" ? "png" : "jpg"}`), answerOf(t), file) };

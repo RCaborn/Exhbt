@@ -1,11 +1,11 @@
 /** Small pictures measured from answers of our own: right, shaken, and spoilt in one way. A wrong number may never come through as sure. */
 import { readFileSync, readdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { end, is } from "./ok";
+import { PICTURED } from "./where";
 import { measure } from "../picture/measure";
 import { answerOf, load, score, shaken, SPOILS, type Truth } from "./r15-picture-kit";
 
-const at = fileURLToPath(new URL("./r15-pictures/", import.meta.url));
+const at = `${PICTURED}/`;
 for (const f of readdirSync(at).filter((n) => n.endsWith(".json"))) {
   const name = f.slice(0, -5),
     t = JSON.parse(readFileSync(`${at}${f}`, "utf8")) as Truth & { saved: string },
