@@ -9,8 +9,8 @@ import { written } from "./written";
  */
 
 const BACK =
-    /\b(?:then|but|before|though|until|only (?:for|to))\b.*\b(?:faded|fading|wore off|worn off|wearing off|rebound(?:ed|ing)|bounc(?:ed|ing) back|(?:crept|creeping|climbed|climbing|slipped|slipping|slid|sliding|drifted|drifting|came|coming|went|going|fell|falling|rose|rising|swung) (?:back|again)|returned|returning|recovered|recovering|reversed|(?:didn['\u2019]t|did not) (?:last|hold))\b/i,
-  NOT = /\b(?:never|without|no sign of|not) (?:\w+ )?(?:fad|w[oe]r|rebound|bounc|creep|crept|climb|slip|slid|return|recover|revers)/i;
+    /\b(?:then|but|before|though|until|only (?:for|to))\b.*\b(?:faded|fading|wore off|worn off|wearing off|rebound(?:ed|ing)|bounc(?:ed|ing) back|tail(?:ed|ing) off|peter(?:ed|ing) out|(?:crept|creeping|climbed|climbing|slipped|slipping|slid|sliding|drifted|drifting|came|coming|went|going|fell|falling|rose|rising|swung) (?:back|again)|returned|returning|recovered|recovering|reversed|(?:didn['\u2019]t|did not) (?:last|hold))\b/i,
+  NOT = /\b(?:never|without|no sign of|not) (?:\w+ )?(?:fad|w[oe]r|rebound|bounc|creep|crept|climb|slip|slid|return|recover|revers|tail|peter)/i;
 /** What a level's `set.levels` holds, three numbers each: the value, the first step it covers and the last. */
 export type Level = { v: number; from: number; to: number };
 export const levelsIn = (l: readonly number[]): Level[] =>

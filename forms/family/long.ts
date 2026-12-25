@@ -14,6 +14,19 @@ export const amounts = (t: Table): Col[] =>
       !!c.num &&
       (c.type === "number" || (c.type === "order" && !c.levels) || (c.type === "group" && !c.raw.some((r) => /[a-z]/i.test(r)))),
   );
+/** A column that says how sure another is, and is no reading of its own. */
+export const isDoubt = (c: Col): boolean =>
+  /^(?:\W|the )*(?:\w+ )?(?:errors?|err|uncertaint(?:y|ies)|unc|sd|se|sem|st ?dev|std|sigma|\u00b1)\b/i.test(plainName(c.name).trim());
+/** A table of one line: what runs on, and one reading beside it. */
+export function lone(t: Table): Long | null {
+  const on = kept(t),
+    nums = amounts(t),
+    x = nums.find((c) => c.gaps === 0 && on.every((i, k) => !k || c.num![i]! > c.num![on[k - 1]!]!)),
+    ys = nums.filter((c) => c !== x && !isDoubt(c)),
+    y = ys[0];
+  if (!x || !y || ys.length !== 1 || on.length < 8) return null;
+  return { names: [""], rows: on.flatMap((i) => (has(y, i) ? [{ k: 0, x: x.num![i]!, y: y.num![i]! }] : [])), x, y, cols: [y], blank: 0 };
+}
 /** Every way a table is several lines by a column of names, or by a column for each: the one with names first. */
 export function longs(t: Table, m: Material, most = 12): Long[] {
   const on = kept(t),
@@ -165,7 +178,7 @@ export function toldIn(vals: readonly number[], unit: string | undefined, m: Mat
 }
 /** What a table's own line over it says was measured, with the unit: "Plasma iron (mg/L) after one tablet". */
 export function overName(t: Table): { name: string; unit: string } | null {
-  for (const l of [...(t.over ?? []), t.caption ?? ""]) {
+  for (const l of [...(t.over ?? []), t.above ?? "", t.caption ?? ""]) {
     const h = /^\W*([A-Za-z][A-Za-z -]{2,40}?)\s?\(([A-Za-z\u00b5\u00b0%][\w\u00b5\u00b0%/. ]{0,11})\)/.exec(l);
     if (h) return { name: cap(h[1]!.toLowerCase()), unit: h[2]! };
   }

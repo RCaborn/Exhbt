@@ -4,7 +4,7 @@ import { written } from "../../written";
 import { answers, cap, dots, finish, footAxis, groups, leftAxis, low, made, number, r1, say, scale, set, ticks, titleOf, EDGE } from "../kit";
 import { clockUnit } from "../curve/shared";
 import { big, count, isDark, median, nounsOf, ran, runsOf, straight, tight, type Kin, type P, type Run, spoken } from "./shared";
-import { lineAt, longs, measured, overName, stretch, type Long } from "./long";
+import { lineAt, lone, longs, measured, overName, stretch, type Long } from "./long";
 import type { Graph, Material, Table, Vouched } from "../types";
 
 /**
@@ -23,7 +23,8 @@ function fallOf(t: Table, m: Material): Fall | null {
   if ((!down && !TWICE.test(text)) || t.from.kind === "doc-table") return null;
   const way = down ? -1 : 1,
     re = down ? HALF : TWICE;
-  for (const l of longs(t, m)) {
+  const one = lone(t);
+  for (const l of [...longs(t, m), ...(one ? [one] : [])]) {
     const unit = clockUnit(l.x);
     if (!unit && !/\b(?:time|hours?|minutes?|seconds?|days?|years?)\b/i.test(plainName(l.x.name))) continue;
     if (/\b(?:depth|distance|height|length|position|width)\b/i.test(plainName(l.x.name))) continue;
@@ -42,13 +43,18 @@ function fallOf(t: Table, m: Material): Fall | null {
     // "Between 90 and 330 minutes": where the write-up says it read the straight part, the stretch that starts and stops there is taken over a longer one.
     const ends = m.sentences.filter((q) => re.test(q.text)).flatMap((q) => written(q.text).map((w) => w.v));
     let hit = 0;
+    const time = (b: number) => (b * way > 0 ? LN2 / Math.abs(b) : Infinity);
     l.names.forEach((n, k) => {
       const p = lineAt(l, k)
           .filter((q) => q[1] > 0)
           .map(([x, y]): P => [x, Math.log(y)]),
         i = who ? who.raw.findIndex((r) => r.trim().toLowerCase() === n.toLowerCase()) : -1,
-        said = i >= 0 && col && !Number.isNaN(col.num![i]!) ? { v: col.num![i]!, dp: col.dp } : ownTime(m, n, l.names, re),
-        time = (b: number) => (b * way > 0 ? LN2 / Math.abs(b) : Infinity),
+        said =
+          i >= 0 && col && !Number.isNaN(col.num![i]!)
+            ? { v: col.num![i]!, dp: col.dp }
+            : n
+              ? ownTime(m, n, l.names, re)
+              : loneTime(m, re, (v) => !!stretch(p, v, time, { least: Math.max(4, p.length >> 1), ends })),
         end: [number, number] | null = last && p.length >= last ? [p.length - last, p.length] : null,
         fits = (w: [number, number] | null) =>
           !!w && !!said && Math.abs(time(straight(p.slice(...w))?.b ?? 0) - said.v) <= 0.5 * 10 ** -said.dp + 1e-9,
@@ -65,7 +71,7 @@ function fallOf(t: Table, m: Material): Fall | null {
       if (s && s.b * way > 0) T.push(time(s.b));
     });
     if (T.length < l.names.length * 0.7) continue;
-    if (hit < Math.max(2, l.names.length * 0.7)) {
+    if (hit < Math.max(Math.min(2, l.names.length), l.names.length * 0.7)) {
       // Only an average is given: it has to be the average of these.
       const avg = T.reduce((a, b) => a + b, 0) / T.length,
         near = m.sentences
@@ -78,6 +84,15 @@ function fallOf(t: Table, m: Material): Fall | null {
   return null;
 }
 
+/** "Counts in 10 s" is a count, and its seconds belong to the name. */
+const counted = (y: { name: string; unit?: string }) =>
+  y.unit && /\b(?:in|per|every|over) \d+$/i.test(y.name) ? { name: `${y.name} ${y.unit}` } : y;
+/** The time a write-up gives to its only line, with a decimal in it: the first number that comes back from at least half of the readings. */
+function loneTime(m: Material, re: RegExp, back: (v: { v: number; dp: number }) => boolean): { v: number; dp: number } | null {
+  for (const q of m.sentences)
+    if (re.test(q.text)) for (const w of written(q.text)) if (w.v > 0 && (w.dp > 0 || w.v > 9) && back(w)) return { v: w.v, dp: w.dp };
+  return null;
+}
 /** The time a sentence gives to one line by name, "3.0 h in K1 and 4.2 h in K2": the number beside its name with no other line's name between. A whole number is too loose to go by. */
 function ownTime(m: Material, name: string, all: readonly string[], re: RegExp): { v: number; dp: number } | null {
   for (const q of m.sentences) {
@@ -167,6 +182,7 @@ export const halving: Kin = {
   offers(t, m) {
     const q = fallOf(t, m);
     if (!q) return [];
+    const many = q.l.names[0] ? `, ${count(q.l.names.length, "line")}` : "";
     return [
       {
         form: "family",
@@ -175,8 +191,8 @@ export const halving: Kin = {
         set: { kind: "halving" },
         says:
           q.way < 0
-            ? `every reading as it falls, ${count(q.l.names.length, "line")}, with the half-life drawn as a step`
-            : `every reading as it grows, ${count(q.l.names.length, "line")}, with the doubling time drawn as a step`,
+            ? `every reading as it falls${many}, with the half-life drawn as a step`
+            : `every reading as it grows${many}, with the doubling time drawn as a step`,
       },
     ];
   },
@@ -192,7 +208,7 @@ export const halving: Kin = {
       ),
       over = l.y ? null : overName(t),
       y = l.y
-        ? measured(l.y, m)
+        ? counted(measured(l.y, m))
         : { name: over?.name ?? (cap((told.measure ?? "").split(/,(?!\d)|\(/)[0]!.trim()) || "Amount"), unit: l.cols[0]!.unit ?? over?.unit },
       [one, many] = nounsOf(told, l.by ? plainName(l.by.name) : "");
     return finish(
@@ -204,8 +220,8 @@ export const halving: Kin = {
           cols: [
             groups(
               "name",
-              R.map((r) => l.names[r.k]!),
-              l.names,
+              R.map((r) => l.names[r.k] || y.name),
+              l.names.map((n) => n || y.name),
             ),
             made(
               "x",
@@ -332,10 +348,13 @@ export const halving: Kin = {
         s.line("finding", `M${r1(px)} ${r1(a)}H${r1(px + sw)}V${r1(b)}`, "gx-s-ink gx-hair");
         s.line("finding", `M${r1(px)} ${r1(a)}L${r1(px + sw)} ${r1(b)}`, "gx-run gx-s-ink");
         s.write("finding", lines, px + sw + 12, py + sh / 2 - size.h / 2, "start", { halo: true });
-      } else s.below.push(H.length === 1 ? `${H[0]!.r.name} took ${say(time, 1, timeUnit(g))} ${words}.` : `${say(time, 1, timeUnit(g))} ${words}.`);
+      } else
+        s.below.push(
+          H.length === 1 && R.length > 1 ? `${H[0]!.r.name} took ${say(time, 1, timeUnit(g))} ${words}.` : `${say(time, 1, timeUnit(g))} ${words}.`,
+        );
     }
     // Lines that the title names are named at their first dark dot.
-    if (H.length < F.length || R.length < 4)
+    if (R.length > 1 && (H.length < F.length || R.length < 4))
       for (const q of H)
         s.callout(
           "finding",
@@ -346,7 +365,7 @@ export const halving: Kin = {
         );
     // The others by their ends, where there are few and each has a name in words. A person's code says nothing to a reader.
     const rest = R.filter((r) => !(H.length < F.length || R.length < 4) || !H.some((q) => q.r === r));
-    if (R.length <= 6 && R.every((r) => /[a-z]{3}/i.test(r.name) && !/\d/.test(r.name)))
+    if (R.length > 1 && R.length <= 6 && R.every((r) => /[a-z]{3}/i.test(r.name) && !/\d/.test(r.name)))
       for (const r of rest) {
         const p = r.pts.filter((q) => q.y > 0);
         if (r !== peak?.r)
@@ -421,6 +440,7 @@ export const halving: Kin = {
     const R = runsOf(g),
       n = R.reduce((a, r) => a + r.pts.length, 0),
       who = count(R.length, g.name("row") || "line", g.name("rows") || undefined);
+    if (R.length === 1) return `${count(n, "reading")}, one dot each. Each grid line is half the one above.`;
     return short
       ? `${who}, a line each. Each grid line is half the one above.`
       : `${count(n, "reading")} from ${who}, a line each. Each grid line is half the one above.`;
@@ -429,6 +449,8 @@ export const halving: Kin = {
     const F = fitsOf(g),
       u = timeUnit(g);
     if (!F.length) return `${count(runsOf(g).length, "line")} on a scale of doublings.`;
+    if (F.length === 1 && runsOf(g).length === 1)
+      return `${count(runsOf(g)[0]!.pts.length, "reading")} on a scale of doublings. The ${thing(g)} is ${say(F[0]!.time, 1, u)}.`;
     return `${count(runsOf(g).length, g.name("row") || "line", g.name("rows") || undefined)}, one line each, on a scale of doublings. The ${thing(g)} is ${say(meanOf(F), 1, u)} on average, from ${say(Math.min(...F.map((q) => q.time)), 1, u)} to ${say(Math.max(...F.map((q) => q.time)), 1, u)}.`;
   },
   table(g) {

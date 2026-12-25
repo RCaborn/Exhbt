@@ -19,9 +19,9 @@ const mix = (names: string[], from: number[], till: number[], n = 14) => [
 const goods = mix(["road", "rail", "barge", "air"], [20, 50, 26, 4], [58, 24, 8, 10]),
   told = "Road's share rose from 20% in 2001 to 58% in 2014, rail fell from 50% to 24%, barge from 26% to 8% and air rose from 4% to 10%.";
 for (const [title, want, never] of [
-  ["Road took over from rail", /road .*\b20% 58%/i, /78%|82%/],
+  ["Road took over from rail", /20%.*Road 58%|Road 58%.*20%/i, /78%|82%/],
   ["Road and air took over from rail", /24%.*68%|68%.*24%/, /74%/],
-  ["Rail fell from 50% to 24% of goods", /rail .*\b50% 24%/i, /76%/],
+  ["Rail fell from 50% to 24% of goods", /50%.*Rail 24%|Rail 24%.*50%/i, /76%/],
   ["Rail and barge fell from 76% to 32% of goods", /76%.*32%|32%.*76%/, /96%/],
 ] as const) {
   const g = await needs(`goods: ${title}`, "parts", goods, told, title, {}),

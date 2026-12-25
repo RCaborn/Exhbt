@@ -27,6 +27,7 @@ export type RawTable = {
   caption?: string;
   /** The lines a file opens with, over its headings: the instrument, the method, a title. */
   over?: string[];
+  /** One plain line over the headings, which the reader steps past: "Stretch (mm) under each load". */ above?: string;
   /** Lines of the table that couldn't be read, each in one sentence for "How the data was read". */
   notes?: string[];
   /** The unit the words over the table give all its numbers. */
@@ -302,6 +303,8 @@ export function headed(
     if (o1.head) grid = grid.map((r, i) => (i === h ? o1.head! : r));
   } else
     while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1 && !short(grid[h]!, grid[h + 1])) h++;
+  const only = h === 1 && !o1 && filled(grid[0]!) === 1 ? grid[0]!.find((c) => c.trim()) : undefined,
+    above = only ? { above: squash(only) } : {};
   if (grid[h]!.length === width - 1 && short(grid[h]!, grid[h + 1])) grid = grid.map((r, i) => (i === h ? ["", ...r] : r));
   const numeric = (r: string[]) => r.filter((c) => /^[~£$€]?\s*[-+−]?[\d.,]+\s*%?$/.test(c.trim())).length;
   // A file with no headings at all: the first row is already numbers like the rest.
@@ -337,7 +340,7 @@ export function headed(
     const parts = [...new Set(cells.map((r) => squash(r[i] ?? "")).filter(Boolean))];
     return parts.join(" / ");
   });
-  return [{ from, head, rows: grid.slice(body), comma: o.comma, ...over, ...(o.more ? { more: grid.length - body + o.more } : {}) }];
+  return [{ from, head, rows: grid.slice(body), comma: o.comma, ...over, ...above, ...(o.more ? { more: grid.length - body + o.more } : {}) }];
 }
 
 /* ---------------- Excel ---------------- */

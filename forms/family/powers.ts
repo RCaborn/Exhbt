@@ -2,7 +2,7 @@ import { tickSize } from "../../draw/plane";
 import { written } from "../../written";
 import { answers, cap, dots, finish, footAxis, groups, leftAxis, list, low, made, near, number, r1, scale, set, under, EDGE } from "../kit";
 import { count, isDark, median, nounsOf, ran, runsOf, straight, type Kin, type P, type Run } from "./shared";
-import { lettered, lineAt, longs, spelt, stretch, type Long } from "./long";
+import { lettered, lineAt, lone, longs, spelt, stretch, type Long } from "./long";
 import type { Graph, Material, Table, Vouched } from "../types";
 
 /**
@@ -21,7 +21,8 @@ function lawOf(t: Table, m: Material): Law | null {
   if (!about.length) return null;
   const told = about.flatMap((q) => written(q.text).map((w) => ({ ...w, s: q.text })));
   let best: { law: Law; score: number } | null = null;
-  for (const l of longs(t, m, 6)) {
+  const one = lone(t);
+  for (const l of [...longs(t, m, 6), ...(one ? [one] : [])]) {
     const ys = l.rows.map((r) => r.y),
       xs = l.rows.map((r) => r.x);
     if (l.rows.length < 8 || l.rows.length > 600 || Math.min(...ys, ...xs) <= 0 || tens(xs) < 1 || tens(ys) < 2) continue;
@@ -143,8 +144,8 @@ export const powers: Kin = {
           cols: [
             groups(
               "name",
-              R.map((r) => l.names[r.k]!),
-              l.names,
+              R.map((r) => l.names[r.k] || (l.y ? spelt(l.y, m) : "")),
+              l.names.map((n) => n || (l.y ? spelt(l.y, m) : "")),
             ),
             made(
               "x",
@@ -317,7 +318,9 @@ export const powers: Kin = {
       up = F.every((q) => q.b > 0) && F.length <= 3 && F.length > 0,
       one = short ? "One dot a reading." : `${count(g.n, "reading")}, one dot each.`;
     if (!up) return `${one} Both scales go up in ${short ? "tens" : "steps of ten"}.`;
-    const says = F.map((q, k) => `${roundly(10 ** q.b)}${k ? "" : ` times the ${word1(g, "y").split(" ").at(-1)}`} for ${q.r.name}`).join(", ");
+    const says = F.map(
+      (q, k) => `${roundly(10 ** q.b)}${k ? "" : ` times the ${word1(g, "y").split(" ").at(-1)}`}${F.length > 1 ? ` for ${q.r.name}` : ""}`,
+    ).join(", ");
     return `${one} Ten times the ${word1(g, "x")} gives about ${says}.`;
   },
   speak(g) {

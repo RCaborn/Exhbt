@@ -1,8 +1,9 @@
 import { tickSize } from "../../draw/plane";
+import { raised } from "../../draw/text";
 import { plainName } from "../../num";
 import { answers, cap, dots, finish, footAxis, groups, leftAxis, low, made, number, plainScale, r1, say, scale, set, wrap } from "../kit";
 import { count, nounsOf, ran, runsOf, straight, type Kin, type P, type Run } from "./shared";
-import { lineAt, longs, measured, toldIn, type Long } from "./long";
+import { lineAt, longs, measured, overName, toldIn, type Long } from "./long";
 import type { Graph, Material, Table, Vouched } from "../types";
 
 /**
@@ -13,9 +14,47 @@ import type { Graph, Material, Table, Vouched } from "../types";
 type Read = "first" | "most";
 type Start = { l: Long; z: number[]; read: Read; by: number; unit?: string; dp: number };
 const readOf = (p: readonly P[], how: Read): P => (how === "first" ? p[0]! : p.reduce((a, b) => (b[1] > a[1] ? b : a)));
+/** What a setting is where a heading has only its size, "0.5 g". */
+const OF: Record<string, string> = {
+  g: "Mass",
+  mg: "Mass",
+  kg: "Mass",
+  "\u00b0C": "Temperature",
+  V: "Voltage",
+  mV: "Voltage",
+  mM: "Concentration",
+  M: "Concentration",
+  "\u00b5M": "Concentration",
+  "mol/L": "Concentration",
+  "mg/mL": "Concentration",
+  "%": "Strength",
+  W: "Power",
+  N: "Force",
+  Hz: "Frequency",
+  rpm: "Speed",
+  cm: "Length",
+  mm: "Length",
+  m: "Length",
+};
+/** The same from a column for each setting, "0.5 g", "1 g", "2 g", where a line over them says what was read. */
+function headed(l: Long, t: Table): Long | null {
+  const over = overName(t),
+    got = l.cols.map((c) => /^\s*(\d+(?:\.\d+)?)\s?([^\d\s(),]{1,8})\s*$/.exec(c.name)),
+    u = got[0]?.[2];
+  if (!over || !u || !OF[u] || got.some((h) => h?.[2] !== u)) return null;
+  const c = l.cols[0]!;
+  return {
+    ...l,
+    names: got.map((h) => h![1]!),
+    y: { ...c, name: over.name, unit: over.unit, dp: Math.max(...l.cols.map((q) => q.dp)) },
+    by: { ...c, name: OF[u]!, unit: u },
+  };
+}
 function startOf(t: Table, m: Material): Start | null {
   if (t.from.kind === "doc-table") return null;
-  for (const l of longs(t, m, 9)) {
+  for (const l0 of longs(t, m, 9)) {
+    const l = l0.by ? l0 : headed(l0, t);
+    if (!l) continue;
     if (!l.by || !l.y || l.names.length < 4 || l.rows.length < l.names.length * 8 || l.rows.length > 4000) continue;
     const z = l.names.map(Number);
     if (z.some((v) => !Number.isFinite(v)) || /\b(?:id|no|number|run|sample|trial|rep\w*|person|subject|participant)\b/i.test(plainName(l.by.name)))
@@ -72,7 +111,7 @@ export const starts: Kin = {
       {
         form: "family",
         table: t.id,
-        parts: { x: q.l.x.name, y: q.l.y!.name, name: q.l.by!.name },
+        parts: { x: q.l.x.name, ...(q.l.cols.length > 1 ? {} : { y: q.l.y!.name, name: q.l.by!.name }) },
         set: { kind: "starts" },
         says: `${y} along ${x}, a curve for each ${z}, and where each ${q.read === "first" ? "starts" : "peaks"} against ${z}`,
       },
@@ -149,7 +188,7 @@ export const starts: Kin = {
       Z = settings(g),
       ys = R.flatMap((r) => r.pts.map((p) => p.y)),
       xs = R.flatMap((r) => r.pts.map((p) => p.x)),
-      nameRows = wrap(nameY(g), s.phone ? 130 : 220, z, "r", s.m),
+      nameRows = wrap(raised(nameY(g), true), s.phone ? 130 : 220, z, "r", s.m),
       top = nameRows.length * z * 1.24 + 16,
       foot = top + (s.phone ? 290 : 340),
       Y = plainScale(Math.min(0, ...ys), Math.max(...ys), foot, top, { n: 6 }),
@@ -198,19 +237,35 @@ export const starts: Kin = {
       );
     }
     dots(s, "finding", "strong", spots, s.phone ? 4.2 : 5.4);
+    // Curves that all rise from one corner are named where they end, over their own highest reading.
+    const ends = set<string>(g, "read", "first") !== "first" && R.every((r) => x.at(spotOf(g, r).x) > (x.at(Math.min(...xs)) + right) / 2);
+    let last = Infinity;
     // Each start has its number, and each curve the setting it was taken at.
     R.forEach((r, k) => {
       const [px, py] = spots[k]!,
         v = say(spotOf(g, r).y, dpY(g), k === R.length - 1 ? g.col("y")?.unit : undefined),
         w = s.m(v, s.tag, "b");
-      if (px - w - 10 > left - 2) s.write("finding", [{ text: v, weight: "b" }], px - 10, py - s.tag * 1.1, "end", { halo: true });
-      else s.write("finding", [{ text: v, weight: "b" }], px + 9, py + 3, "start", { halo: true });
+      // Two that come out nearly level: the lower one goes without its number, which the table holds.
+      const level = Math.abs(last - py) < s.tag * 1.3;
+      if (!level) last = py;
+      if (!level && px - w - 10 > left - 2) s.write("finding", [{ text: v, weight: "b" }], px - 10, py - s.tag * 1.1, "end", { halo: true });
+      else if (!level) s.write("finding", [{ text: v, weight: "b" }], px + 9, py + 3, "start", { halo: true });
       const name = zUnit(g) && (k === R.length - 1 || !s.phone) ? r.name : r.name.replace(` ${zUnit(g)}`, ""),
         at = r.pts[Math.floor(r.pts.length * 0.12)]!,
         nx = x.at(at.x),
         ny =
           Math.min(...r.pts.filter((q) => x.at(q.x) >= nx - 4 && x.at(q.x) <= nx + s.m(name, s.tag, "r") + 4).map((q) => y(q.y))) - s.tag * 1.24 - 5;
-      s.write("groups", [{ text: name, row: true }], nx, ny, "start", { halo: true });
+      if (!ends) s.write("groups", [{ text: name, row: true }], nx, ny, "start", { halo: true });
+      else {
+        // Over its end, or under it, where no other curve and no other level runs through the words.
+        const wide = s.m(name, s.tag, "r"),
+          high = s.tag * 1.24,
+          at = [py - high - 7, py + 7].find((t) => {
+            const inside = (qx: number, qy: number) => qx > right - wide - 5 && qy > t - 3 && qy < t + high + 3;
+            return !R.some((q, n) => inside(right, spots[n]![1]) || q.pts.some((v) => inside(x.at(v.x), y(v.y))));
+          });
+        if (at !== undefined) s.write("groups", [{ text: name, row: true }], right, at, "end", { halo: true });
+      }
     });
     const room = left + small + gap - s.m(x.ticks[0]?.text ?? "", z, "r") / 2 - 8,
       h1 = footAxis(
@@ -224,7 +279,7 @@ export const starts: Kin = {
       ),
       h2 = footAxis(s, x.at, x.ticks, foot, left + small + gap, right, "");
     const nz = wrap(`${g.name("name")}${zUnit(g) ? `, ${zUnit(g)}` : ""}`, small + 12, z, "r", s.m),
-      nx = wrap(nameX(g), right - left - small - gap, z, "r", s.m),
+      nx = wrap(raised(nameX(g), true), right - left - small - gap, z, "r", s.m),
       yy = Math.max(h1, h2);
     s.write(
       "ground",

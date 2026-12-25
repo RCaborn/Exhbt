@@ -2,7 +2,7 @@ import { tickSize } from "../../draw/plane";
 import { written } from "../../written";
 import { answers, dots, finish, footAxis, leftAxis, low, made, number, plainScale, r1, say, scale, set, titleOf } from "../kit";
 import { big, count, ran, tight, type Kin, type P } from "./shared";
-import { amounts, measured } from "./long";
+import { amounts, isDoubt, measured } from "./long";
 import type { Col } from "../../table";
 import type { Graph, Material, Table, Vouched } from "../types";
 
@@ -176,7 +176,7 @@ function scanOf(t: Table, m: Material): Scan | null {
   if (fit && shape && t.from.kind !== "doc-table" && t.n >= 20 && t.n <= 6000 && !t.cols.some((c) => c.type === "group" && !c.made)) {
     const on = Array.from({ length: t.n }, (_, i) => i),
       x = nums.find((c) => on.every((i) => Number.isFinite(c.num![i]!)) && on.every((i) => !i || c.num![i]! > c.num![i - 1]!)),
-      ys = nums.filter((c) => c !== x);
+      ys = nums.filter((c) => c !== x && !isDoubt(c));
     if (x && ys.length === 1) {
       const y = ys[0]!,
         dark = /\b(?:subtract\w*|took off|taken off|background|dark reading)\b/i.test(text)
@@ -205,13 +205,21 @@ function scanOf(t: Table, m: Material): Scan | null {
                   Math.abs(Math.abs(s.v) * scale1(w.unit) - Math.abs(w.v)) <= (s.key === "zero" || s.key === "rms" ? 1 : 0.5) * 10 ** -w.dp + 1e-12,
               ),
           );
-        if (hits.length >= 3 && r2 > 0.9) out = { x, y, shape, p: got.p, q, off, dark, ...(reach ? { reach } : {}) };
+        // A peak's middle and its width, each to a decimal place, are enough by themselves where the curve goes through nearly everything.
+        const peak = shape === "gauss" || shape === "lorentz",
+          sharp = peak && r2 > 0.98 && ["mid", "half"].every((k) => hits.some((h) => h.key === k));
+        if (sharp || (hits.length >= 3 && r2 > 0.9)) out = { x, y, shape, p: got.p, q, off, dark, ...(reach ? { reach } : {}) };
       }
     }
   }
   SCANS.set(t, out);
   return out;
 }
+
+/** "the bell curve fitted to them", and "the fitted curve for two slits". */
+const curveOf = (f: Shape): string => (f === "gauss" || f === "lorentz" ? `the ${NAMES[f]} fitted to them` : `the fitted curve for ${NAMES[f]}`);
+/** What the middle of a peak runs along in a unit the reader of files doesn't know by itself: "Energy (keV)". */
+const bracketed = (c: Col): string | undefined => c.unit ?? /\(([A-Za-z\u00b5\u03bc\u00c5][\w\u00b5/^-]{0,7})\)\s*$/.exec(c.name)?.[1];
 
 /* ---------------- asking the graph ---------------- */
 
@@ -261,7 +269,7 @@ export const pattern: Kin = {
             table: t.id,
             parts: { x: q.x.name, y: q.y.name },
             set: { kind: "pattern" },
-            says: `every reading with the fitted curve for ${NAMES[q.shape]}, and what it missed`,
+            says: `every reading with ${curveOf(q.shape)}, and what it missed`,
           },
         ]
       : [];
@@ -273,6 +281,17 @@ export const pattern: Kin = {
     const rows = [...q.q.map((r) => ({ r, out: 0 })), ...q.off.map((r) => ({ r, out: 1 }))].sort((a, b) => a.r[0] - b.r[0]),
       x = measured(q.x, m),
       y = measured(q.y, m),
+      xu = x.unit ?? (q.shape === "gauss" || q.shape === "lorentz" ? bracketed(q.x) : undefined),
+      // The width with as many decimals as the write-up gives it.
+      wide = saysOfShape(q.shape, q.p, 0, 0).find((s) => s.key === "half")?.v,
+      dp = wide
+        ? Math.min(
+            2,
+            ...written(m.wrote ?? m.text)
+              .filter((w) => w.dp > 0 && Math.abs(w.v - wide) <= 0.5 * 10 ** -w.dp)
+              .map((w) => w.dp),
+          )
+        : 2,
       S = saysOfShape(q.shape, q.p, 0, q.reach ?? 0),
       label = ["apart", "wide"].map((k) => {
         const v = S.find((s) => s.key === k)?.v;
@@ -297,7 +316,7 @@ export const pattern: Kin = {
               "x",
               rows.map((r) => r.r[0]),
               q.x.dp,
-              x.unit,
+              xu,
             ),
             made(
               "y",
@@ -317,7 +336,14 @@ export const pattern: Kin = {
           ],
         },
         names: { x: x.name, y: q.shape === "slits" || q.shape === "slit" ? yy : y.name, row: "reading", rows: "readings" },
-        set: { kind: "pattern", shape: q.shape, fit: q.p, ...(q.reach ? { reach: q.reach } : {}), ...(label.some(Boolean) ? { label } : {}) },
+        set: {
+          kind: "pattern",
+          shape: q.shape,
+          fit: q.p,
+          ...(dp < 2 ? { dp } : {}),
+          ...(q.reach ? { reach: q.reach } : {}),
+          ...(label.some(Boolean) ? { label } : {}),
+        },
         y: ["y"],
         notes: [
           ...(q.dark ? [`The reading in the dark, ${say(q.dark, 3, y.unit)}, is taken off every one.`] : []),
@@ -335,7 +361,7 @@ export const pattern: Kin = {
       out: Vouched[] = [];
     for (const s of saysOfShape(q.shape, q.p, q.rms, set(g, "reach", 0))) {
       const y = s.key === "peak" || s.key === "rms",
-        dp = s.key === "apart" || s.key === "wide" ? 4 : y ? dy(g) : s.key === "sharp" ? 1 : 2;
+        dp = s.key === "apart" || s.key === "wide" ? 4 : y ? dy(g) : s.key === "sharp" ? 1 : s.key === "half" ? set(g, "dp", 2) : 2;
       out.push({ key: s.key, value: s.v, dp, says: s.says, ...(s.key === "sharp" ? {} : { unit: y ? yu : xu }) });
     }
     out.push({ key: "n", value: q.on.length, dp: 0, says: "readings the curve is fitted to" });
@@ -405,6 +431,13 @@ export const pattern: Kin = {
       q.on.map((d): P => [x(d.x), y(d.y)]),
       rad,
     );
+    if (q.shape === "gauss" || q.shape === "lorentz") {
+      // Its width, where it is measured: half of the way up from the floor.
+      const w = saysOfShape(q.shape, q.p, 0, 0).find((t) => t.key === "half")!.v / 2,
+        [a, b] = [Math.max(x0, q.p[1]! - w), Math.min(x1, q.p[1]! + w)],
+        h = y(q.p[3]! + q.p[0]! / 2);
+      if (b > a) s.line("finding", `M${r1(x(a))} ${r1(h)}H${r1(x(b))}M${r1(x(a))} ${r1(h - 5)}v10M${r1(x(b))} ${r1(h - 5)}v10`, "gx-lead");
+    }
     if (q.off.length)
       dots(
         s,
@@ -430,7 +463,7 @@ export const pattern: Kin = {
     const words = told.length
         ? told
         : [
-            big(s, say(v("half") || v("fringe") || v("zero"), 2, xu)),
+            big(s, say(v("half") || v("fringe") || v("zero"), set(g, "dp", 2), xu)),
             { text: v("half") ? "wide at half its height" : v("fringe") ? "from one bright band to the next" : "from the middle to the dark" },
           ],
       size = s.size(words),
@@ -494,12 +527,12 @@ export const pattern: Kin = {
   count(g, short) {
     const q = fitOf(g);
     return short
-      ? `${count(q.on.length, "reading")}, and the fitted curve for ${NAMES[q.shape]}.`
-      : `${count(q.on.length, "reading")}, a dot each, and the fitted curve for ${NAMES[q.shape]}. What the curve missed is under it.`;
+      ? `${count(q.on.length, "reading")}, and ${curveOf(q.shape)}.`
+      : `${count(q.on.length, "reading")}, a dot each, and ${curveOf(q.shape)}. What the curve missed is under it.`;
   },
   speak(g) {
     const q = fitOf(g);
-    return `${count(q.on.length, "reading")} of ${low(g.name("y"))} along ${low(g.name("x"))}, with the fitted curve for ${NAMES[q.shape]}. The curve misses a reading by ${say(q.rms, dy(g), g.col("y")?.unit)} on the whole, where the peak is ${say(q.p[0]!, dy(g), g.col("y")?.unit)}.${slits(g).apart || slits(g).wide ? "" : ` It is ${say(saysOfShape(q.shape, q.p, 0, 0).find((t) => t.key === "half" || t.key === (q.shape === "slits" ? "fringe" : "zero"))!.v, 2, g.col("x")?.unit)} ${q.shape === "slits" ? "from one bright band to the next" : q.shape === "slit" ? "from the middle to the first dark place" : "wide at half its height"}.`}`;
+    return `${count(q.on.length, "reading")} of ${low(g.name("y"))} along ${low(g.name("x"))}, with ${curveOf(q.shape)}. The curve misses a reading by ${say(q.rms, dy(g), g.col("y")?.unit)} on the whole, where the peak is ${say(q.p[0]!, dy(g), g.col("y")?.unit)}.${slits(g).apart || slits(g).wide ? "" : ` It is ${say(saysOfShape(q.shape, q.p, 0, 0).find((t) => t.key === "half" || t.key === (q.shape === "slits" ? "fringe" : "zero"))!.v, set(g, "dp", 2), g.col("x")?.unit)} ${q.shape === "slits" ? "from one bright band to the next" : q.shape === "slit" ? "from the middle to the first dark place" : "wide at half its height"}.`}`;
   },
   table(g) {
     const q = fitOf(g);

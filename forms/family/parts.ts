@@ -292,12 +292,11 @@ export const parts: Kin = {
     const order = stacked(v),
       [a, b] = [v.xs[0]!, v.xs.at(-1)!],
       small = order.some((r) => v.share(r, b) < 1 && v.share(r, b) > 0),
-      // One part alone has its share large outside its bracket, as at the start, and not twice.
-      endText = (r: Run) => (v.hot.length === 1 && r === v.hot[0] ? r.name : `${r.name} ${pc(v.share(r, b), small && !s.phone)}`),
+      endText = (r: Run) => `${r.name} ${pc(v.share(r, b), small && !s.phone)}`,
       nameW = Math.max(...order.map((r) => s.m(endText(r), z, "b"))),
       bigW = v.hot.length ? s.m(pc(hotAt(v, a)), B, "f") : 0,
       left = v.hot.length ? bigW + 18 : s.m("100%", tickSize(s), "r") + 12,
-      endW = v.hot.length ? s.m(pc(hotAt(v, b)), B, "f") + 18 : 0,
+      endW = v.hot.length > 1 ? s.m(pc(hotAt(v, b)), B, "f") + 18 : 0,
       // Only the dark names have the large share beside them, so the longest pale one needn't leave room for it.
       hotW = v.hot.length ? Math.max(...v.hot.map((r) => s.m(endText(r), z, "b"))) + endW : 0,
       right = s.w - Math.max(nameW, hotW) - (s.phone ? 18 : 30),
@@ -352,7 +351,7 @@ export const parts: Kin = {
         br = left - 8;
       s.line("finding", `M${r1(br + 4)} ${r1(y(p) + 1)}H${r1(br)}V${r1(foot - 1)}H${r1(br + 4)}`, "gx-s-ink gx-hair");
       s.write("finding", [big(s, pc(p))], br - 6, (y(p) + foot) / 2 - (B * LEAD) / 2, "end");
-      {
+      if (v.hot.length > 1) {
         // The names of the ones added up stand inside the end's own bracket, and what they come to outside it.
         const bx = nx + Math.max(...v.hot.map((r) => s.m(endText(r), z, "b"))) + 10,
           Y = v.hot.map((r) => at[order.indexOf(r)]!),
