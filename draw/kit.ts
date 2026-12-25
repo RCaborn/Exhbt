@@ -149,7 +149,7 @@ export function keyed(s: Scene, key: [Shade, string][], tail: string | undefined
       line += h + 4;
     }
     const l = fitRows(s, t, max, "b");
-    s.marks("groups>finding", shade as "soft" | "strong", [[x + rad + 1, line + h / 2]], rad);
+    s.marks("groups>finding", shade as "soft" | "strong", [[x + rad + 1, line + h / 2]], rad, { sole: true });
     s.write(
       "groups>finding",
       l.map((text) => ({ text, weight: "b" as const })),

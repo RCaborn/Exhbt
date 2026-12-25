@@ -300,7 +300,7 @@ export function draw(s: Scene, f: Form, g: Graph): void {
         X = colX(k),
         y = wide && !k ? 0 : head - row - 10,
         x1 = wide ? s.w - EDGE : X;
-      s.marks("groups", k ? "strong" : "soft", [[x1 - w - 9, y + row / 2]], 4);
+      s.marks("groups", k ? "strong" : "soft", [[x1 - w - 9, y + row / 2]], 4, { sole: true });
       s.write("groups", q, x1, y, "end");
     });
   const marks: { x: number; y: number; k: number; shade: "strong" | "soft" }[] = [];
