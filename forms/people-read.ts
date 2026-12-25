@@ -34,13 +34,18 @@ const PEOPLE =
 export const isPerson = (w: string): boolean =>
   PEOPLE.test(squash(w).split(/\s+/).pop() ?? "") || personLike(squash(w).split(/\s+/).pop()?.replace(/s$/i, "") ?? "");
 const said = (c: Col): string => plainName(c.name).replace(/([a-z])([A-Z])/g, "$1 $2");
+/** Whose row it is: the code, and the group with it where every group numbers its own people from 1. */
+const codeOf = (t: Table, c: Col, i: number): string => {
+  const w = c.raw[i]!.trim();
+  return w && t.anew ? [w, ...t.anew.map((n) => (t.cols.find((q) => q.name === n)?.raw[i] ?? "").trim())].join("|") : w;
+};
 /** The column that says whose row it is, and whether each person has several. */
 export function personIn(t: Table): { c: Col; many: boolean } | null {
   if (t.things) return null;
   const c = t.cols.find((q) => !q.made && personLike(squash(said(q).replace(/_/g, " "))) && q.raw.length >= t.n);
   if (!c) return null;
   const rows = kept(t),
-    n = new Set(rows.map((i) => c.raw[i]!.trim())).size;
+    n = new Set(rows.map((i) => codeOf(t, c, i))).size;
   return n >= 5 ? { c, many: n <= rows.length / 2 } : null;
 }
 /** What one of them is called: "child" where the column is headed Child, and "person" for a code nobody says aloud. */
@@ -88,7 +93,7 @@ export function gather(
     if (!has(y, i)) continue;
     const a = at.levels.indexOf((at.c.raw[i] ?? "").trim()),
       b = by ? by.levels.indexOf((by.c.raw[i] ?? "").trim()) : 0,
-      w = who ? who.raw[i]!.trim() : String(i);
+      w = who ? codeOf(t, who, i) : String(i);
     if (a < 0 || b < 0 || !w) continue;
     if (!people.has(w)) people.set(w, people.size);
     const k = `${people.get(w)}|${a}|${b}`;

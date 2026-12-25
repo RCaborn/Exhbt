@@ -304,3 +304,38 @@ export function things(t: Table, all: Sentence[]): boolean {
   }
   return thing || !(person || new RegExp(`\\b(?:${FOLK.replace("members?|", "").replace("clients?|", "")})\\b`, "i").test(text));
 }
+/** "24 people, 12 in each group", with P1 to P12 in both: the groups are different people under the same codes, since the write-up counts them all. */
+export function numberedAnew(t: Table, all: Sentence[]): void {
+  const c = t.cols.find((q) => !q.made && personLike(heading(q).replace(/_/g, " ").trim()) && q.raw.length >= t.n);
+  if (!c) return;
+  const rows = [...Array(t.n).keys()],
+    one = new Set(rows.map((i) => c.raw[i]!.trim()).filter(Boolean)).size;
+  if (one < 3 || one > t.n / 2) return;
+  let counted: Set<number> | undefined;
+  for (const g of t.cols) {
+    if (g === c || g.made || g.type !== "group" || !g.levels || g.levels.length < 2 || g.levels.length > 6) continue;
+    const n = new Set(rows.map((i) => `${(g.raw[i] ?? "").trim()}|${c.raw[i]!.trim()}`)).size;
+    if (n <= one * 1.3) continue;
+    counted ??= heads(all);
+    if (counted.has(n)) (t.anew ??= []).push(g.name);
+  }
+}
+/** How many people the write-up counts: "24 students", "Twenty-four older volunteers". */
+function heads(all: Sentence[]): Set<number> {
+  const out = new Set<number>(),
+    folk = new RegExp(`^${FOLK}$`, "i");
+  for (const s of all)
+    if (s.under !== "table")
+      for (const m of s.text.matchAll(/(?<![\d.,])(\d[\d,]*|[A-Za-z]+(?:-[a-z]+)?)(?= ((?:[a-z-]+ ){0,2}[a-z-]+)\b)/g)) {
+        const v = /^\d/.test(m[1]!) ? numOf(m[1]!) : wordNumber(m[1]!);
+        if (
+          v !== null &&
+          v > 1 &&
+          m[2]!
+            .split(" ")
+            .some((q, k, l) => folk.test(q) && !l.slice(0, k).some((w) => /s$/.test(w) || /^(?:of|by|per|for|each|a|in|to|and)$/.test(w)))
+        )
+          out.add(v);
+      }
+  return out;
+}

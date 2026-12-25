@@ -116,6 +116,40 @@ const form = LIST.find((f) => f.id === "people")!,
     keeps("reach", g);
   }
 }
+/* Two groups that both number their people from 1: 26 people, and never 13 who did both. */
+for (const both of [false, true]) {
+  const rows: (string | number)[][] = [],
+    own: Record<string, number[]> = { gum: [], none: [] };
+  for (const g of ["gum", "none"])
+    for (let p = 1; p <= 13; p++) {
+      const b = (g === "gum" ? 540 : 500) + bell() * 70,
+        v = Array.from({ length: 8 }, () => Math.round(b + bell() * 60));
+      v.forEach((q) => rows.push([p, g, q]));
+      own[g]!.push(avg(v));
+    }
+  const [a, b] = [avg(own.gum!).toFixed(1), avg(own.none!).toFixed(1)],
+    m = await material(
+      "gum.csv",
+      [["Participant", "Chewing", "Time (ms)"], ...rows],
+      `# Chewing gum\n\n${both ? "Thirteen students each did the task twice, once with gum" : "Twenty-six students took part, 13 with gum and 13 without"}. The mean of their means was ${a} ms with gum and ${b} ms without.\n`,
+    ),
+    g = from(
+      plan(
+        { title: "Students chewing gum answered more slowly", measure: "Time to answer, ms", unit: "ms" } as never,
+        [],
+        [
+          ["Gum", a],
+          ["No gum", b],
+        ],
+      ),
+      m,
+    );
+  is(
+    `gum, ${both ? "the same" : "different"} people`,
+    !!g && g.recipe.set?.as === (both ? "lines" : "dots") && new Set(people(g)).size === (both ? 13 : 26),
+    JSON.stringify(g?.recipe.set),
+  );
+}
 /* 3. Statements written out, answered in words or in numbers, one of them turned round by what it says. */
 const Q = [
     "I look forward to rehearsals",

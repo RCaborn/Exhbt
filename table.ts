@@ -89,6 +89,7 @@ export type Table = {
     of: number;
     says: [number, string][];
   };
+  /** Groups that each number their own people from 1, so that the 3 of one is nobody in the other. */ anew?: string[];
   /** Its "Name" or "Member" is a place, a bridge or a firm. */ things?: boolean;
   notes: string[];
   rowName: string;

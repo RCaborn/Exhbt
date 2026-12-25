@@ -10,7 +10,7 @@ import { losses, toTable, type Table } from "./table";
 import { derive, type Work } from "./derive";
 import { worked } from "./worked";
 import { readBooks } from "./book";
-import { leaveByRule, things } from "./gone";
+import { leaveByRule, numberedAnew, things } from "./gone";
 import { factsOf, type F } from "./facts";
 import { events, references, sentences, statedNumbers, withoutSources, type Said, type Sentence } from "./text";
 import { holdsTimes } from "./times";
@@ -83,6 +83,7 @@ export async function readAll(files: InFile[]): Promise<Material> {
   );
   for (const t of tables) {
     if (things(t, all)) t.things = true;
+    else numberedAnew(t, all);
     leaveByRule(t, all);
   }
   for (const t of tables) worked(t, all, said);
