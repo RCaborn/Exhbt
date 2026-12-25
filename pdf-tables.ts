@@ -764,6 +764,8 @@ export function headCount(cells: string[][], merged: readonly Merge[], apart: (r
       words = at.filter((c) => !isValue(r[c]!)),
       rest = cells.slice(h + 1);
     const spans = merged.some((m) => m.r0 === h && m.c1 > m.c0 && r[m.c0]);
+    // One cell across the whole table, under headings, is the name of the rows that follow.
+    if (h > 0 && merged.some((m) => m.r0 === h && m.c0 === 0 && m.c1 === k - 1)) break;
     if (words.length && words.length >= at.length / 2) h++;
     else if (spans && at.every((c) => !isValue(r[c]!))) h++;
     else if (at.length && h === 0) {
@@ -1357,6 +1359,14 @@ function beside(lines: Line[], h: readonly Rule[]): Line[][] {
       q = s.findIndex((z, n) => n > 0 && CAPTION.test(z.s) && /^\S+\s+\S+\s*\S/.test(z.s));
     if (q > 0 && at.length < 12) at.push({ x: s[q]!.x0 - 0.5 * l.fs, k });
   }
+  // A gap that stands out from the others in its line.
+  for (const [k, l] of lines.entries()) {
+    const s = segsOf(l);
+    if (s.length < 4 || at.length >= 12) continue;
+    const g = s.slice(1).map((q, n) => q.x0 - s[n]!.x1),
+      n = g.indexOf(Math.max(...g)) + 1;
+    if (n > 1 && n < s.length - 1 && g[n - 1]! > 4 * l.fs) at.push({ x: s[n]!.x0 - 0.5 * l.fs, k });
+  }
   // Two ruled lines at one height with a gap between them, and no third: more are the lines under a table's own headings.
   if (h.length <= 400)
     for (const r of h) {
@@ -1396,7 +1406,19 @@ function beside(lines: Line[], h: readonly Rule[]): Line[][] {
       own = two.every((_, n) =>
         here.some((r) => r.a < Math.min(...words[n]!.map((w) => w.x0)) + 6 && r.b > Math.max(...words[n]!.map((w) => w.x1)) - 6),
       );
-    if (!named && !own) continue;
+    // Or a strip between them at least twice as wide as any inside them, with names, headings and numbers on both sides of it.
+    const strip = (l: readonly Word[]) => Math.max(0, ...gutters(l).map((q) => q.x1 - q.x0)),
+      wide1 = Math.min(...words[1]!.map((w) => w.x0)) - Math.max(...words[0]!.map((w) => w.x1)),
+      each = two.every((s) => {
+        const m = s.map((l) => segsOf(l)).filter((q) => q.length > 1);
+        return (
+          m.length > 2 &&
+          m[0]!.length > 2 &&
+          !m[0]!.some(valueSeg) &&
+          m.slice(1).every((q) => !valueSeg(q[0]!) && q.slice(1).filter(valueSeg).length > 1)
+        );
+      });
+    if (!named && !own && !(each && wide1 > 4 * lines[k]!.fs && wide1 > 2 * Math.max(...words.map(strip)))) continue;
     return [lines.slice(0, a), ...two, ...beside(lines.slice(b + 1), h)].filter((l) => l.length);
   }
   return [lines];

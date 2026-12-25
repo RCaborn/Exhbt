@@ -53,7 +53,7 @@ const FS = 10,
   STEP = 5.56;
 /**
  * A page from its picture. Two spaces or more part two pieces of text, and a piece stands where it stands in the picture. A line that starts with
- * "^" is set close under the one before, as the next line of the same cell is. A run of "=" is a ruled line.
+ * "^" is set close under the one before, as the next line of the same cell is. A run of "=" is a ruled line, and "\u00a6" a wall between two cells.
  */
 function page(text: string): { items: unknown[]; list: { fnArray: number[]; argsArray: unknown[] } } {
   const items: unknown[] = [],
@@ -68,7 +68,24 @@ function page(text: string): { items: unknown[]; list: { fnArray: number[]; args
       continue;
     }
     y -= raw.startsWith("^") ? 11.5 : 17;
-    const l = raw.replace(/^\^/, " ");
+    const l = raw.replace(/^\^|\u00a6/g, " ");
+    for (const m of raw.matchAll(/\u00a6/g)) {
+      list.fnArray.push(ops.constructPath!);
+      list.argsArray.push([
+        ops.stroke,
+        [
+          [
+            0,
+            40 + (raw[0] === "^" && m.index === 1 ? 0 : m.index) * STEP,
+            y - 5,
+            1,
+            40 + (raw[0] === "^" && m.index === 1 ? 0 : m.index) * STEP,
+            y + (raw.startsWith("^") ? 6.5 : 12),
+          ],
+        ],
+        null,
+      ]);
+    }
     for (const m of l.matchAll(/\S+(?: \S+)*/g))
       items.push({
         str: m[0],
@@ -664,6 +681,26 @@ await gives(
   `${bar(A)}\n--\n${bar(B)}`,
   beside([A[0]!, "=".repeat(25), ...A.slice(1)], [B[0]!, "=".repeat(26), ...B.slice(1)]),
 );
+await gives("side by side, three rows against two", `${bar(A)}\n--\n${bar(B.slice(0, 3))}`, beside(A, B.slice(0, 3)));
+await gives("side by side, one name over both", `Table 1. Soils and birds\n${bar(A)}\n--\n${bar(B)}`, `Table 1. Soils and birds\n${beside(A, B)}`);
+await gives(
+  "side by side, near miss: a wide gap before the last column",
+  "Soil|Water|Days\nSand|11|2\nLoam|27|5\nClay|41|9",
+  `
+Soil      Water                              Days
+Sand      11                                 2
+Loam      27                                 5
+Clay      41                                 9`,
+);
+await gives(
+  "side by side, near miss: a remark at the end of each row",
+  "Soil|Water|Remark\nSand|11|dried first\nLoam|27|never cracked\nClay|41|still wet at the end",
+  `
+Soil      Water                  Remark
+Sand      11                     dried first
+Loam      27                     never cracked
+Clay      41                     still wet at the end`,
+);
 await gives(
   "side by side, near miss: one table of five columns",
   "Soil|Water|Days|Wren|Rook\nSand|11|2|4|31\nLoam|27|5|9|28\nClay|41|9|12|15",
@@ -714,6 +751,72 @@ Clay      41       9        12       15`,
     ),
   );
 }
+
+/* 9b. A row drawn with no walls between its cells, as headings in white on a dark band are. */
+const RULE = "=".repeat(39),
+  boxed = (...l: string[]) => [RULE, ...l.flatMap((q) => [q, RULE])].join("\n"),
+  ROWS = [
+    "\u00a6 Oak        \u00a6 24         \u00a6 3         \u00a6",
+    "\u00a6 Elm        \u00a6 18         \u00a6 2         \u00a6",
+    "\u00a6 Ash        \u00a6 30         \u00a6 5         \u00a6",
+  ],
+  THREE = "Oak|24|3\nElm|18|2\nAsh|30|5";
+await gives("no walls: headings set left", `Ward|Beds|Falls\n${THREE}`, boxed("\u00a6 Ward         Beds         Falls     \u00a6", ...ROWS));
+await gives("no walls: headings set in the middle", `Ward|Beds|Falls\n${THREE}`, boxed("\u00a6    Ward         Beds        Falls   \u00a6", ...ROWS));
+await gives(
+  "no walls: headings of two lines",
+  `Ward|Beds in use|Falls\n${THREE}`,
+  boxed("\u00a6 Ward         Beds in      Falls     \u00a6\n^\u00a6              use                   \u00a6", ...ROWS),
+);
+await gives("no walls: the first heading empty", `|Beds|Falls\n${THREE}`, boxed("\u00a6              Beds         Falls     \u00a6", ...ROWS));
+await gives(
+  "no walls, near miss: one heading over two columns",
+  `Ward|In June / Beds|In June / Falls\n${THREE}`,
+  boxed("\u00a6 Ward       \u00a6        In June         \u00a6", "\u00a6            \u00a6 Beds       \u00a6 Falls     \u00a6", ...ROWS),
+);
+await gives(
+  "no walls, near miss: the name of a group across the table",
+  "Ward|Beds|Falls\nNorth wing||\nOak|24|3\nElm|18|2\nAsh|30|5",
+  boxed("\u00a6 Ward       \u00a6 Beds       \u00a6 Falls     \u00a6", "\u00a6 North wing                          \u00a6", ...ROWS),
+);
+await gives(
+  "no walls, near miss: every wall drawn",
+  `Ward|Beds|Falls\n${THREE}`,
+  boxed("\u00a6 Ward       \u00a6 Beds       \u00a6 Falls     \u00a6", ...ROWS),
+);
+await gives(
+  "no walls, near miss: a remark across the last two cells",
+  "Ward|Beds|Falls\nOak|24|3\nElm|shut in June|\nAsh|30|5",
+  boxed("\u00a6 Ward       \u00a6 Beds       \u00a6 Falls     \u00a6", ROWS[0]!, "\u00a6 Elm        \u00a6 shut in June           \u00a6", ROWS[2]!),
+);
+
+/* 9c. The title that runs along the top of every page is no part of a table. */
+await gives(
+  "running title over a table that goes on",
+  `Table 2. Marks\n${all}`,
+  `Ward audit                              Final report\n\n\nTable 2. Marks\n${top}\n${marks.slice(0, 6).join("\n")}\n\n\nPage 1`,
+  `Ward audit                              Final report\n\n\n${top}\n${marks.slice(6).join("\n")}\n\n\nPage 2`,
+);
+await gives(
+  "running title, no headings again",
+  `Table 2. Marks\n${all}`,
+  `Ward audit                              Final report\n\n\nTable 2. Marks\n${top}\n${marks.slice(0, 6).join("\n")}\n\n\n1`,
+  `Ward audit                              Final report\n\n\n${marks.slice(6).join("\n")}\n\n\n2`,
+);
+
+/* 9d. A heading with nothing under it is a form still to be filled in. */
+for (const [k, h] of ["Your answer", "Marks awarded", "Signed", "Comment"].entries())
+  await gives(
+    `a form, ${k + 1}`,
+    "",
+    `\nPart                Worth     ${h}\nReading             30\nMethod              25\nWriting             20\nLayout              25`,
+  );
+for (const [k, h] of ["Seats", "Marks", "Cost", "Pages"].entries())
+  await gives(
+    `a form, near miss: ${k + 1}`,
+    `Part|${h}\nReading|30\nMethod|25\nWriting|20\nLayout|18`,
+    `\nPart                ${h}\nReading             30\nMethod              25\nWriting             20\nLayout              18`,
+  );
 
 /* 10. Signs come out as they were set. */
 await gives(
