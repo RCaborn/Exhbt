@@ -52,6 +52,8 @@ export async function askedGraph(material: Material, paper: Paper, plan: EyePlan
 
 export type Candidate = { /** "A" to "D": what Haiku calls it. */ letter: string; from: "asked" | "every record" | "special"; g: Checked };
 const MOST = 4,
+  /** Whether one line has the words of the other in it, whole words only: "6" isn't in "16 trays". */
+  has = (line: string, words: string): boolean => !!clean(words) && ` ${clean(line)} `.includes(` ${clean(words)} `),
   clean = (s: string): string =>
     s
       .toLowerCase()
@@ -348,8 +350,8 @@ export function chosen(list: readonly Candidate[], answer: EyeAnswer): Choice {
   const best = answer.best.trim().toUpperCase(),
     of = (c: Candidate) => answer.pictures.find((p) => p.letter.trim().toUpperCase().endsWith(c.letter));
   // Every picture has the same title, so what is wrong with it on one is wrong on all.
-  const title = clean(printed(list[0]!.g).title),
-    lie = answer.pictures.flatMap((p) => p.untrue).find((u) => clean(u.said) && (title.includes(clean(u.said)) || clean(u.said).includes(title)));
+  const title = list[0] ? printed(list[0].g).title : "",
+    lie = answer.pictures.flatMap((p) => p.untrue).find((u) => has(u.said, title) || (has(title, u.said) && clean(u.said).split(" ").length > 2));
   for (const c of lie ? [] : [...list].sort((a, b) => Number(b.letter === best) - Number(a.letter === best))) {
     const saw = of(c);
     if (saw?.shows !== "yes") continue;
@@ -359,7 +361,7 @@ export function chosen(list: readonly Candidate[], answer: EyeAnswer): Choice {
     );
     if (g) return { g, letter: c.letter, off: saw.untrue.map((u) => u.said) };
   }
-  const saw = list.map(of).find((p) => p?.letter.trim().toUpperCase().endsWith(best)) ?? of(list[0]!),
+  const saw = list.map(of).find((p) => p?.letter.trim().toUpperCase().endsWith(best)) ?? (list[0] && of(list[0])),
     wrong = lie ?? saw?.untrue[0];
   return {
     cant: [
@@ -383,8 +385,7 @@ function without(g: Checked, quotes: readonly string[]): Checked | null {
   return now;
 }
 function lineOff(g: Checked, quote: string): Checked | null {
-  const q = clean(quote),
-    holds = (line?: string) => !!line && !!q && (clean(line).includes(q) || q.includes(clean(line))),
+  const holds = (line?: string) => !!line && (has(line, quote) || has(quote, line)),
     p = printed(g),
     r = g.recipe;
   if (holds(p.title)) return null;
@@ -394,7 +395,7 @@ function lineOff(g: Checked, quote: string): Checked | null {
     return { ...g, recipe: { ...rest, ...(r.set ? { set } : {}) } };
   }
   // A name or a number the picture prints can't go without its mark.
-  if (p.on.some((s) => clean(s).includes(q))) return null;
+  if (p.on.some((s) => has(s, quote))) return null;
   if (holds(r.tested)) {
     const { tested: _t, ...rest } = r;
     return { ...g, recipe: rest };

@@ -4,7 +4,7 @@ import { personLike } from "./person";
 import { wordNumber } from "./written";
 import type { Material } from "./read-all";
 import type { Table } from "./table";
-import { aboutOf, chanceOf } from "./lifted";
+import { aboutOf, bareTitle, chanceOf } from "./lifted";
 import { chanceSaid } from "./chance";
 import { fill } from "./draw/text";
 import type { Drawn } from "./plan";
@@ -146,7 +146,8 @@ function holdsProven(holds: string, g: Checked, m: Material): boolean {
 function doubtWritten(g: Checked, m: Material): boolean {
   const title = fill(g.recipe.title, g.recipe),
     given = chanceOf(`${title} ${Object.values(g.recipe.names).join(" ")}`, m.sentences);
-  return !!given.p || !!given.range || m.sentences.some((s) => chanceSaid(s.text, title, aboutOf(g)) === "could");
+  // Error bars that overlap are what the student saw, and no word of theirs on chance.
+  return !!given.p || !!given.range || m.sentences.some((s) => chanceSaid(s.text.replace(/\boverlap\w*/gi, "meet"), title, aboutOf(g)) === "could");
 }
 const ASKED = /^Your (?:write-up says|numbers say) (?:the|this) gap could be chance\b/;
 /** The same picture with no doubt that the write-up hasn't: our own sum of how far the readings scatter is no part of the student's work. */
@@ -170,7 +171,13 @@ export const rightWords = (g: Checked, m: Material): Checked =>
 /** Both pictures of a finished graph with nothing said on them that isn't proven, and the person asked nothing that rests on such a doubt. */
 export function proven(d: Drawn, m: Material): Drawn {
   const next: Drawn = { ...d };
-  for (const k of ["plain", "every"] as const) if (d[k]) next[k] = rightWords(d[k]!, m);
+  for (const k of ["plain", "every"] as const) {
+    const g = d[k];
+    if (!g) continue;
+    // "…, maybe by chance" at the end of a title was put there for the doubt, and goes with it.
+    const title = doubtWritten(g, m) ? null : bareTitle(g.recipe.title);
+    next[k] = rightWords(title ? { ...g, recipe: { ...g.recipe, title } } : g, m);
+  }
   const shown = next.every ?? next.plain;
   if (!shown || doubtWritten(shown, m)) return next;
   next.questions = d.questions.filter((q) => !ASKED.test(q));
