@@ -347,11 +347,12 @@ export function live(card: HTMLElement, early: Event[]): () => void {
     }
   };
   card.addEventListener("click", press, { signal });
-  grip.addEventListener("pointermove", (e) => {
+  const point = (e: PointerEvent) => {
     if (e.pointerType !== "mouse" || !readable()) return;
     const i = nearest(e, 14);
     if (i >= 0 && i !== on) read(i);
-  }, { signal });
+  };
+  grip.addEventListener("pointermove", point, { signal });
   grip.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && readable() && leave(), { signal });
   grip.addEventListener("keydown", key, { signal });
   // Heard anywhere, so what a passing mouse shows can be put away without moving it (WCAG 1.4.13).
@@ -369,10 +370,13 @@ export function live(card: HTMLElement, early: Event[]): () => void {
   matchMedia("(forced-colors: active)").addEventListener("change", again, { signal });
 
   for (const e of early) {
-    if (e instanceof KeyboardEvent) {
-      if (e.target === grip) key(e);
-    } else press(e);
+    if (e.type === "keydown") {
+      if (e.target === grip) key(e as KeyboardEvent);
+    } else if (e.type === "click") press(e);
   }
+  // A mouse that came to rest on a dot while this was on its way.
+  const over = early.findLast((e) => e.type === "pointermove");
+  if (over && grip.matches(":hover")) point(over as PointerEvent);
   return () => {
     off.abort();
     watch.disconnect();

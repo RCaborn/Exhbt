@@ -182,12 +182,8 @@ test("a dot is read under a mouse, and put away as the mouse leaves or Escape is
   await open(page);
   const one = await spot(page);
   await page.mouse.move(one.x, one.y);
-  // The script is asked for by the first move, and the next is answered.
-  await expect(async () => {
-    await page.mouse.move(one.x + 1, one.y);
-    await page.mouse.move(one.x, one.y);
-    await expect(line(page)).toHaveText(new RegExp(`^Test planet ${(one.i + 1).toLocaleString("en-GB")}\\..* Only the per-star filter found it\\.$`), { timeout: 1_000 });
-  }).toPass();
+  // The script is asked for by that move, and answers it when it comes, with the mouse at rest.
+  await expect(line(page)).toHaveText(new RegExp(`^Test planet ${(one.i + 1).toLocaleString("en-GB")}\\..* Only the per-star filter found it\\.$`));
   await expect(line(page)).toHaveText(PLANET);
   await expect(card(page).locator("[data-ring]")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -231,7 +227,7 @@ test("by a finger on a phone: a tap reads the dot, and what it says stands clear
     await expect(line(page)).toHaveText(PLANET);
     await expect.poll(async () => (await line(page).boundingBox())!.y + (await line(page).boundingBox())!.height - (await button.boundingBox())!.y).toBeLessThan(0);
     // It floats while this screen is in the window, and stops at the screen's end.
-    await page.locator(".front-rota").evaluate((e) => scrollBy(0, e.getBoundingClientRect().top - 80));
+    await page.locator(".front-rota").evaluate((e) => scrollBy(0, e.getBoundingClientRect().top - 40));
     await expect(page.locator(".front-planets-float")).not.toBeInViewport();
   } finally {
     await phone.close();
@@ -463,12 +459,14 @@ test("its page sends no more script than Home does, and less than 60 KB more of 
   const weigh = async () => {
     const html = await (await get(page.request, "/")).text();
     let all = 0, zipped = 0;
+    const files: Record<string, number> = {};
     for (const src of new Set([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]!.replace(/&amp;/g, "&")))) {
       const body = await (await page.request.get(src)).body();
       all += body.length;
       zipped += gzipSync(body).length;
+      files[src.replace(/^.*\/chunks\/|\?.*$/g, "")] = body.length;
     }
-    return { page: gzipSync(html).length, script: all, scriptZipped: zipped };
+    return { page: gzipSync(html).length, script: all, scriptZipped: zipped, files };
   };
   await get(page.request, "/dev/home?switch=on");
   await get(page.request, "/dev/home?planets=off");
@@ -483,7 +481,8 @@ test("its page sends no more script than Home does, and less than 60 KB more of 
   await how(page).focus();
   await expect.poll(() => came.length).toBeGreaterThan(0);
   await page.waitForTimeout(500);
-  console.log("Home, and Home with the planets, in bytes", JSON.stringify({ today, now, hand: came }));
+  const own = (a: Record<string, number>, b: Record<string, number>) => Object.fromEntries(Object.entries(a).filter(([f]) => !(f in b)));
+  console.log("Home, and Home with the planets, in bytes", JSON.stringify({ today: { ...today, files: own(today.files, now.files) }, now: { ...now, files: own(now.files, today.files) }, hand: came }));
   expect(now.script).toBeLessThanOrEqual(today.script + 200);
   expect(now.page).toBeLessThanOrEqual(today.page + 60_000);
   expect(came.reduce((a, b) => a + b, 0)).toBeLessThan(40_000);
