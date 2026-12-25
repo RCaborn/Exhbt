@@ -1,5 +1,7 @@
 import { count as countOf } from "./claims";
 import type { Checked } from "./draw";
+import { Graph } from "./draw/scene";
+import { formOf } from "./forms";
 import { namesIn } from "./forms/kit";
 import { lean, ranked } from "./forms/curve/tilt";
 import { DOWN, UP } from "./race";
@@ -96,7 +98,7 @@ const measureOf = (g: Checked) => {
 function moved(g: Checked, title: string): string | null {
   const r = g.recipe,
     pair = r.small === "pair" && r.y.length === 2;
-  if (!pair && r.form !== "time" && r.form !== "curve") return null;
+  if (!pair && r.form !== "time" && r.form !== "curve" && r.form !== "people") return null;
   if (TURNS.test(title) || /\b(?:first|last|early|late|later|between|from|since|until|by (?:week|day|month|year)|at)\b/i.test(title)) return null;
   const way = wayOf(title, measureOf(g));
   if (!way) return null;
@@ -108,6 +110,14 @@ function moved(g: Checked, title: string): string | null {
     const d = a.flatMap((v, i) => (v !== null && b[i] !== null && b[i] !== undefined ? [Math.sign(b[i]! - v)] : [])).filter(Boolean),
       as = d.filter((s) => s === way).length;
     return d.length > 2 && as / d.length < 0.2 ? `${d.length - as} of the ${d.length} that moved went the other way` : null;
+  }
+  // Everybody's own line from the first to the last, in a picture of people: its own counts of who went which way.
+  if (r.form === "people") {
+    if (namesIn(cols(g).find((c) => c.name === "by")?.levels ?? [], title).length) return null;
+    const F = formOf("people")!.facts(new Graph(g.recipe, g.data!)),
+      sum = (k: string) => F.filter((v) => v.key.startsWith(`${k}:`)).reduce((s, v) => s + v.value, 0),
+      [as, other] = way > 0 ? [sum("up"), sum("down")] : [sum("down"), sum("up")];
+    return as + other > 2 && as / (as + other) < 0.2 ? `${other} of the ${as + other} that moved went the other way` : null;
   }
   const L = lines(g);
   // Over a curve the foot is a measure of its own, so the title has to say that it is read along it.
