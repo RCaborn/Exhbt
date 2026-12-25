@@ -239,7 +239,7 @@ export const line: Kind = {
     if (spot(g)) s.line("guides", `M${r1(x(spot(g)!.v))} ${pad}V${r1(H - pad)}`, "gx-dots"); if (l) s.line("guides", `M${pad} ${r1(y(l.v))}H${r1(s.w - pad)}`, "gx-dots"); for (const q of F.slice(0, 3)) pin(s, "finding", x(q.x), y(q.y), 5.5); const own = new Set(marks.map((q) => q.k)); answers(s, f, g, marks, F.map((q) => q.i).filter((i) => own.has(i)));
   },
   count(g, brief) {
-    const C = curvesOf(g), n = C.reduce((a, c) => a + c.rows.length, 0), bar = set(g, "bar", false), all = set(g, "total", 0), many = C.length > 6 ? ` ${C.length} curves, the finding's named.` : "", dots = `${number(n, 0)}${all ? ` of ${number(all, 0)}` : ""} readings, one dot each`; joins = C.some((c) => through(c).length < c.rows.length * 0.5) ? ` ${C.length > 1 ? "Lines join" : "The line joins"} the ${set(g, "mid", false) ? "medians" : "averages"}.` : ""; if (brief) return `${dots}.${many || joins}`;
+    const C = curvesOf(g), n = C.reduce((a, c) => a + c.rows.length, 0), bar = set(g, "bar", false), all = set(g, "total", 0), many = C.length > 6 ? ` ${C.length} curves, the finding's named.` : "", dots = `${number(n, 0)}${all ? ` of ${number(all, 0)}` : ""} readings, one dot each`; const joins = C.some((c) => through(c).length < c.rows.length * 0.5) ? ` ${C.length > 1 ? "Lines join" : "The line joins"} the ${set(g, "mid", false) ? "medians" : "averages"}.` : ""; if (brief) return `${dots}.${many || joins}`;
     return C.length > 1 ? `${dots}.${g.r.names.name ? ` Each curve is one ${low(g.name("name"))}.` : ""}${C.length > 6 ? ` ${C.length} in all.` : joins}` : `${dots}${bar ? ", from the first pull to the break" : ""}.${joins}`;
   },
   speak(g) {
