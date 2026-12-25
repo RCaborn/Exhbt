@@ -6,6 +6,7 @@ import type { Table } from "./table";
 import { tame } from "./text";
 import { runningOf, viewsOf } from "./worked";
 import { instead, recastOffers, withRecasts } from "./recast";
+import { plainName } from "./num";
 
 /**
  * What the forms of forms/ could draw out of the tables, listed for the model under the material: "O1 waits.csv: who was left, week by week". It answers with
@@ -17,6 +18,11 @@ const from = (t: Table): string => `${tame(t.from.file).slice(0, 80)}${t.from.pa
 
 /** The same two measures as a path that comes back or settles are one picture, and `orbit` draws it: a curve through them isn't offered beside it. */
 const twice = (o: Offer, had: readonly Offer[]): boolean => o.form === "curve" && had.some((q) => q.form === "orbit" && q.table === o.table && [q.parts.x, q.parts.y].sort().join("\n") === [o.parts.x, o.parts.y].sort().join("\n"));
+/** A curve the write-up fitted, which gives back its own numbers, is the finding itself: it stands first, and a plain line or cloud through the same readings gives way to it. */
+const isFit = (o: Offer): boolean => o.form === "curve" && o.set?.kind === "fitted";
+const fittedOf = (t: Table, m: Material): Offer[] => { try { return formOf("curve")!.offers(t, m).filter((o) => isFit(o) && !ofSerial(t, o)); } catch { return []; } };
+/** An average that only goes into another sum isn't what was found: the background of a picture, once the contrast has been worked out from it. */
+const goesIn = (t: Table, o: Offer): boolean => o.form === "boxes" && !!o.parts.mid && t.cols.some((c) => !!c.work && c.work.sum.toLowerCase().includes(plainName(o.parts.mid!).toLowerCase()));
 export function offersOf(m: Material): Offer[] {
   const by = new Map<string, Offer[]>(), all = withRecasts(m);
   // What stands in the files another way round comes first: it was only made because the write-up speaks of it.
@@ -25,9 +31,11 @@ export function offersOf(m: Material): Offer[] {
     // A table code made out of another holds nothing new, and one it turned round is the same table twice: a form is offered the shape it fits.
     if (t.made && !t.turned) continue; const at = from(t), had = by.get(at) ?? []; by.set(at, had);
     // A column the write-up worked out comes first: it is what the project measured, and no form that reads headings can know it.
-    for (const v of viewsOf(t).slice(0, 2)) had.push({ form: v.form, table: t.id, parts: {}, view: { form: v.form, x: v.x ?? "", y: [v.y], by: v.by ?? "" }, says: v.says });
+    const fits = fittedOf(t, m), lone = (o: Offer): boolean => fits.length > 0 && (o.form === "curve" && o.set?.kind === "line" && !o.set.cuts && !o.set.months || !!o.view && o.view.form === "cloud"); for (const o of had.filter(lone)) had.splice(had.indexOf(o), 1);
+    for (const v of viewsOf(t).slice(0, 2)) if (!(fits.length && v.form === "cloud")) had.push({ form: v.form, table: t.id, parts: {}, view: { form: v.form, x: v.x ?? "", y: [v.y], by: v.by ?? "" }, says: v.says });
     const run = /* One running share is one picture, whichever way it was found. */ had.some((o) => o.form === "curve" && Array.isArray(o.set?.cuts)) ? null : runningOf(t); if (run) had.push({ form: "curve", table: t.id, parts: { x: run.x, y: run.y }, set: { runs: true }, says: run.says });
-    for (const f of LIST) { if (had.some((o) => o.form === f.id && o.table !== t.id)) continue; let got: Offer[] = []; try { if (!instead(m, f.id, t.id)) got = f.offers(t, m).filter((o) => !ofSerial(t, o)); } catch { /* a form that breaks on a table offers nothing for it */ } had.push(...got.filter((o) => !twice(o, had)).slice(0, OFFERS.table)); }
+    for (const f of LIST) { if (had.some((o) => o.form === f.id && o.table !== t.id)) continue; let got: Offer[] = []; try { if (!instead(m, f.id, t.id)) got = f.offers(t, m).filter((o) => !ofSerial(t, o) && !goesIn(t, o)); } catch { /* a form that breaks on a table offers nothing for it */ } had.push(...got.filter((o) => !twice(o, had)).slice(0, OFFERS.table)); }
+    if (fits.length) had.sort((a, b) => Number(isFit(b)) - Number(isFit(a)));
   }
   // The first of every table, then the second of every table, so that no file crowds out another.
   const lists = [...by.values()].map((l) => l.slice(0, OFFERS.table)), out: Offer[] = []; for (let k = 0; k < OFFERS.table; k++) for (const l of lists) if (l[k] && out.length < OFFERS.all) out.push(l[k]!);

@@ -37,7 +37,7 @@ export function counted(over: string, test: string, rows: readonly string[], nam
   const again = !!inOver[0] && has([...countsIn(line, row), ...others], inOver[0]), one = new RegExp(`^${N} ([^.,<]+), one (${W}) (each|for each [^.,<]+)((?:, [^.<]+)?)\\.$`, "iu").exec(over),
     // What a mark is for is what was counted: 37 teachers' dashes along six statements are the teachers', whatever a row is called.
     theirs = one && rows[0] ? wordsOf(one[1]!).at(-1)! : "", per = theirs && !row.has(stem(theirs)) && stem(theirs) !== theirs.toLowerCase() ? (stem(theirs) === "person" ? "person" : theirs.toLowerCase().replace(/(?:ies|(?:ss|sh|ch|x)es|s)$/i, (e) => (e === "ies" ? "y" : e.length > 1 ? e.slice(0, -2) : ""))) : rows[0];
-  return { over: !again ? over : bare ? "" : mark && /\b(?:average|median)s?\.$/.test(over) ? mark : one && rows[0] ? (one[2] === "each" || rows.some((w) => one[2]!.toLowerCase() === `for each ${w.toLowerCase()}`) ? `One ${one[2]} per ${per}${one[3]}.` : /* A dash for each answer, in rows that are the statements. */ `One ${one[1]} ${one[2]}.`) : over, test: line };
+  return { over: !again ? over : bare ? "" : mark && /\b(?:average|median)s?\.$/.test(over) ? mark : one && rows[0] ? (one[3] === "each" || rows.some((w) => one[3]!.toLowerCase() === `for each ${w.toLowerCase()}`) ? `One ${one[2]} per ${per}${one[4]}.` : /* A dash for each answer, in rows that are the statements. */ `One ${one[2]} ${one[3]}${one[4]}.`) : over, test: line };
 }
 
 /** What may follow a later number where the first count is the whole of it: "12 a lamp", "32 per group". Time isn't what was counted, unless the rows are weeks. After "30 springs; the others broke" the 30 are a part. */

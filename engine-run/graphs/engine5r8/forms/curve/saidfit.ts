@@ -1,4 +1,4 @@
-import { agrees, type Say } from "./shared";
+import { near, type Say } from "./shared";
 import type { Family } from "./model";
 
 /** Which shapes a write-up says it fitted, and whether a number worked out from a fit is one the write-up gives in the words such a number goes by. */
@@ -18,7 +18,7 @@ const PLACE = new WeakMap<Say, number>(), rounds = (w: Say): number => { let p =
 const placeOf = (w: Say): number => (w.dp > 0 || w.bare !== undefined ? w.dp : -(/0+$/.exec(String(Math.round(Math.abs(w.v))))?.[0].length ?? 0));
 /** The sentence that gives `v` in the words `re`, looked for just before the number and just after it. */
 export function heard(says: readonly Say[], v: number, re: RegExp, o: { after?: number; before?: number; dp?: number; least?: number; not?: RegExp; /** How far the number can be out because the readings themselves were printed rounded. */ slack?: number } = {}): Say | undefined {
-  if (!Number.isFinite(v)) return undefined; return says.filter((w) => (agrees(v, { v: w.bare ?? w.v, dp: rounds(w) }) || !!o.slack && Math.abs(Math.abs(v) - Math.abs(w.bare ?? w.v)) <= 0.5 * 10 ** -w.dp + o.slack) && figures(w.text) >= (o.least ?? 1) && w.dp >= (o.dp ?? 0) && /\d/.test(w.text) && (re.test(w.s.slice(Math.max(0, w.at - (o.before ?? 80)), w.at)) || !re.source.endsWith("$") && re.test(w.s.slice(Math.max(0, w.at - (o.before ?? 80)), w.end + (o.after ?? 30)))) && !(o.not && o.not.test(w.s.slice(Math.max(0, w.at - 24), w.at)))).sort((a, b) => figures(b.text) - figures(a.text))[0];
+  if (!Number.isFinite(v)) return undefined; return says.filter((w) => (near(v, { v: w.bare ?? w.v, dp: rounds(w) }) || !!o.slack && Math.abs(Math.abs(v) - Math.abs(w.bare ?? w.v)) <= 0.5 * 10 ** -w.dp + o.slack) && figures(w.text) >= (o.least ?? 1) && w.dp >= (o.dp ?? 0) && /\d/.test(w.text) && (re.test(w.s.slice(Math.max(0, w.at - (o.before ?? 80)), w.at)) || !re.source.endsWith("$") && re.test(w.s.slice(Math.max(0, w.at - (o.before ?? 80)), w.end + (o.after ?? 30)))) && !(o.not && o.not.test(w.s.slice(Math.max(0, w.at - 24), w.at)))).sort((a, b) => figures(b.text) - figures(a.text))[0];
 }
 const STEPS = new WeakMap<object, { w: Say; typed: number; unit: string }[]>();
 /** Every number that stands beside a "for each 10 points", with how many and of what. */
@@ -35,10 +35,10 @@ const CLOCK = /^(?:seconds?|minutes?|hours?|days?|weeks?)$/i, OWN: Record<string
 /** A slope as people say it, "about 2.5 points lower for every extra 10 points": how much for how many. */
 export function perSo(says: readonly Say[], b: number, unitX?: string): { w: Say; n: number; word: string }[] {
   const out: { w: Say; n: number; word: string }[] = [], big = LARGER[unitX ?? ""]; for (const { w, typed, unit } of stepsOf(says)) {
-    const k = big?.[0].test(unit) ? big[1] : 1; if (k === 1 && CLOCK.test(unit) && unitX && !(OWN[unitX] ?? /^$/).test(unit)) continue; const n = typed * k; if (n > 0 && agrees(b * n, { v: w.bare ?? w.v, dp: w.dp })) out.push({ w, n, word: unit });
+    const k = big?.[0].test(unit) ? big[1] : 1; if (k === 1 && CLOCK.test(unit) && unitX && !(OWN[unitX] ?? /^$/).test(unit)) continue; const n = typed * k; if (n > 0 && near(b * n, { v: w.bare ?? w.v, dp: w.dp })) out.push({ w, n, word: unit });
   }
   for (const w of says) {
-    if (w.v !== 0 && agrees(b, { v: w.bare ?? w.v, dp: w.dp }) && /\b(?:slope|gradient|coefficient|\bb\b)\b[^.;]{0,40}$/i.test(w.s.slice(0, w.at)) && !out.some((q) => q.w === w)) out.push({ w, n: 1, word: "" });
+    if (w.v !== 0 && near(b, { v: w.bare ?? w.v, dp: w.dp }) && /\b(?:slope|gradient|coefficient|\bb\b)\b[^.;]{0,40}$/i.test(w.s.slice(0, w.at)) && !out.some((q) => q.w === w)) out.push({ w, n: 1, word: "" });
   }
   // The larger step makes the plainer number: 3 points an hour before 0.05 a minute.
   return out.sort((a, c) => (Math.abs(c.w.v) >= 1 ? 1 : 0) - (Math.abs(a.w.v) >= 1 ? 1 : 0) || figures(c.w.text) - figures(a.w.text) || c.n - a.n);

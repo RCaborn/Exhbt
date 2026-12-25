@@ -143,7 +143,12 @@ export const bind = (words: string, facts: readonly Vouched[], text = ""): Bound
 /** The names a title is about: those the answer picked, or those it says in words no other name has. */
 export function about(names: readonly string[], title: string, strong: readonly string[] = []): string[] {
   const low = (s: string) => squash(s).toLowerCase(), given = names.filter((n) => strong.some((s) => low(s) === low(n))); if (given.length && given.length < names.length) return given.slice(0, 2);
-  return namesIn(names, title).slice(0, 2);
+  const set = setIn(names, title, strong); return set.length ? set : namesIn(names, title).slice(0, 2);
+}
+/** Rows that share the first part of their name, "Warm, 1" and "Warm, 2", are dark together where a title is about the warm ones and says neither by itself. */
+function setIn(names: readonly string[], title: string, strong: readonly string[]): string[] {
+  const cut = names.map((n) => /^(.+), ([^,]+)$/.exec(squash(n))), sets = [...new Set(cut.map((c) => c?.[1] ?? ""))]; if (names.length < 4 || cut.some((c) => !c) || sets.length < 2 || sets.length > names.length / 2) return [];
+  const low = (q: string) => squash(q).toLowerCase(), T = ` ${low(title)} `, one = sets.filter((q) => strong.some((n) => low(n) === low(q))), said = one.length ? one : namesIn(sets, title); if (said.length !== 1) return []; const its = names.filter((_, i) => cut[i]![1] === said[0]); return its.length <= 4 && !its.some((n) => T.includes(` ${low(n)} `) || T.includes(` ${low(n).replace(",", "")} `)) ? its : [];
 }
 /**
  * The names a title says. One said in full comes before one that only shares a word with it: "Food sales and wages" is about those two, although "Drinks sales" is a row as
