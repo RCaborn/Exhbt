@@ -1584,11 +1584,13 @@ export const field: Form = {
       return {
         heads: ["Place", ...(mixed(g) ? [] : [N]), pushName(g, "u"), pushName(g, "w")],
         rows: l.on.slice(0, 200).map((i) => [cap(spot(g, i)), ...(mixed(g) ? [] : [own(g, v[i]!)]), push(g, "u", i), push(g, "w", i)]),
+        more: Math.max(0, l.on.length - 200),
       };
     if (!l.grid || l.on.length <= NAMED)
       return {
         heads: ["Place", N],
         rows: [...l.on, ...l.gaps].slice(0, 200).map((i) => [cap(spot(g, i)), v[i] === null ? "No reading" : own(g, v[i]!)]),
+        more: Math.max(0, l.on.length + l.gaps.length - 200),
       };
     const a = along(g, "y"),
       pct = (n: number, of: number) => `${number((100 * n) / of, 0)}%`;
@@ -1616,6 +1618,7 @@ export const field: Form = {
             ...(S ? [pct(q.rows.filter((i) => v[i]! >= S.L).length, q.rows.length)] : []),
           ]),
       ],
+      more: Math.max(0, a.length - 60),
     };
   },
   press(g, k) {

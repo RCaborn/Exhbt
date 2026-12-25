@@ -21,12 +21,14 @@ export const CSS = `${GRAPH_CSS}
 .graph [data-ready] .graph-see{visibility:visible}
 .graph-see:focus-visible{outline:2px solid var(--g-focus);outline-offset:3px}
 @media screen{.graph-see[aria-expanded=true]+.gx-sr{position:static;width:auto;height:auto;margin-top:14px;overflow-x:auto;clip-path:none;white-space:normal}}
+.graph .gx-sr{overflow-wrap:break-word}
 .graph .gx-sr table{border-collapse:collapse;min-width:100%;font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums}
 .graph .gx-sr caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .graph .gx-sr th[scope=row]{min-width:9em}
 .graph .gx-sr :is(th,td){padding:8px 16px 8px 0;border-bottom:1px solid var(--g-grid);text-align:left;vertical-align:top;font-weight:400}
 .graph .gx-sr :is(thead,[data-head]) th{color:var(--g-muted)}
 .graph .gx-sr [data-head] th{padding-top:24px}
+.graph .gx-plot[data-as-sent]{transform-origin:0 0}
 .graph .gx-more summary{min-height:44px;align-content:center}
 .graph .gx-sr :focus-visible{outline:2px solid var(--g-focus)}
 .gx-jumps[data-held]{visibility:hidden}

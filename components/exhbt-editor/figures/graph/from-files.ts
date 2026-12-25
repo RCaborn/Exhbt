@@ -15,7 +15,7 @@ import { checkGraph } from "@/lib/graph-check";
  */
 
 export type Choice = { id: string; name: string; recipe: Recipe; rows?: PlotData };
-export type Found = { choices: Choice[]; /** What to ask next, when nothing could be drawn. */ question: string | null };
+export type Found = { choices: Choice[]; /** What to ask next, when nothing could be drawn. */ question: string | null; /** What stopped a file being read, in the reader's own words, where nothing could be drawn: a scan, a locked file. */ why?: string };
 
 /** The most a person is asked to choose from. */
 export const CHOICES = 3;
@@ -85,5 +85,5 @@ export async function graphsFrom(files: InFile[], like?: GraphSection): Promise<
     return true;
   }).slice(0, CHOICES);
   // A graph is on offer, so what it is called can be typed once it is chosen.
-  return { choices, question: choices.length ? null : (out.questions.find((q) => q !== TITLE_ASK) ?? FOUND_ASK) };
+  return { choices, question: choices.length ? null : (out.questions.find((q) => q !== TITLE_ASK) ?? FOUND_ASK), ...(!choices.length && m.problems[0] ? { why: m.problems[0] } : {}) };
 }

@@ -34,7 +34,7 @@ export function NewGraph({ id, question }: { id: string; question?: string }) {
     try {
       const { graphsFrom } = await import("./from-files"), got = await graphsFrom(files, like);
       setFound({ choices: got.choices, ask: got.question });
-      if (!got.choices.length) setWhy(files.some((f) => f.name === "Your answer.txt") ? "There's no graph in that yet. Say what you compared, with the number for each." : "No graph could be made from that file.");
+      if (!got.choices.length) setWhy(files.some((f) => f.name === "Your answer.txt") ? "There's no graph in that yet. Say what you compared, with the number for each." : (got.why ?? "No graph could be made from that file."));
     } catch {
       setWhy("That couldn't be read. Try another file.");
     } finally {

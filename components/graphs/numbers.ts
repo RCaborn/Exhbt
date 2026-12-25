@@ -10,7 +10,7 @@ import { Graph } from "./draw/scene";
 import { conditions, dayOf, type Condition } from "./draw/slice";
 import { asYears, cutAt, date, dateShow, esc, number, unit } from "./draw/text";
 
-/** The most rows the table shows. A form that is a module of its own sets a line for every record up to 60, and says itself where there are more. */
+/** The most rows the table shows. A form that is a module of its own sets a line for every record up to 60 or so, and says itself how many it leaves out (`more`). */
 const MOST = 30, OWN_MOST = 80;
 
 const KIND: Record<Fact["kind"], string> = {
@@ -158,5 +158,6 @@ export function numbers(g: Checked): string {
     ...rows.map((q) => `<tr><th scope="row">${esc(cap(q[0]!))}</th>${q.slice(1).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`),
     ...marked.map(([a, b, c], i) => `${rows.length && !i ? `<tr data-head><th scope="col">Group</th><th scope="col"${across(wide)}>What it is</th><th scope="col"${across(all - wide)}>Value</th></tr>` : ""}<tr><th scope="row">${esc(cap(a!))}</th><td${across(wide)}>${esc(b!)}</td><td${across(all - wide)}>${esc(c!)}</td></tr>`),
   ];
-  return `<table><caption>${esc(G.words(r.title))}</caption><thead><tr>${heads.map((h) => `<th scope="col">${esc(cap(h))}</th>`).join("")}</tr></thead><tbody>${lines.slice(0, most).join("")}</tbody></table>${lines.length > most ? `<p>The first ${most} of ${lines.length} rows.</p>` : ""}<p>${esc(source(r, own ? partsRead(r, data).map((n) => n.replace(/,(?!\d)[^,]*$/, "")) : [...(r.x && !G.col(r.x)?.levels ? [r.x] : []), ...(measured.length ? measured : r.y)].map(short)))}</p>`;
+  const every = lines.length + (sheet?.more ?? 0), left = every - Math.min(lines.length, most);
+  return `<table><caption>${esc(G.words(r.title))}</caption><thead><tr>${heads.map((h) => `<th scope="col">${esc(cap(h))}</th>`).join("")}</tr></thead><tbody>${lines.slice(0, most).join("")}</tbody></table>${left ? `<p>The first ${every - left} of ${number(every)} rows. ${number(left)} more ${left === 1 ? "isn't" : "aren't"} shown.</p>` : ""}<p>${esc(source(r, own ? partsRead(r, data).map((n) => n.replace(/,(?!\d)[^,]*$/, "")) : [...(r.x && !G.col(r.x)?.levels ? [r.x] : []), ...(measured.length ? measured : r.y)].map(short)))}</p>`;
 }

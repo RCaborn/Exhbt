@@ -996,7 +996,7 @@ export function speakGround(g: Graph): string {
     c = crowd(g);
   return `A map of ${number(S.length)} ${heaped(g) ? `squares ${far(set(g, "cell", 1))} across` : many(g)}, about ${far(Math.max(1, Math.round(set(g, "w", 1))))} from west to east${set(g, "true", true) ? `, on squares ${far(box(g))} across` : ""}. ${I.length && picked(g).how !== "crowd" ? `${I.map((i) => `${cap(i.text)} ${i.big}`).join(", ")}. ` : ""}${sized(g) && !heaped(g) && K.length ? `The highest ${what(g)} was ${told(g, K[0]!.v!)}${K[0]!.name ? ` at ${K[0]!.name}` : ""}, and the lowest ${told(g, K.at(-1)!.v!)}${K.at(-1)!.name ? ` at ${K.at(-1)!.name}` : ""}.` : `${number(c.n)} of ${number(c.all)} lie within ${far(c.r)} of one another's middle.`}`;
 }
-export function tableGround(g: Graph): { heads: string[]; rows: string[][] } {
+export function tableGround(g: Graph): { heads: string[]; rows: string[][]; more?: number } {
   const S = spots(g),
     G = groupsOf(g).length > 0,
     v = sized(g),
@@ -1017,6 +1017,7 @@ export function tableGround(g: Graph): { heads: string[]; rows: string[][] } {
         `${number(q.y, 1)} km`,
       ]),
     ],
+    more: Q.length - shown.length,
   };
 }
 export function pressGround(g: Graph, k: number): { title: string; rows: { shade?: Shade; text: string }[] } {

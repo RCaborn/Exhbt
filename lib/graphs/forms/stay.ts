@@ -20,6 +20,7 @@ import {
   namer,
   number,
   numbers,
+  isPlural,
   plural,
   r1,
   scale,
@@ -507,7 +508,8 @@ function apart1(names: string[]): string[] {
   let k = 0;
   while (names.length > 1 && W.every((w) => w.length > k + 1 && w.at(-1 - k)!.toLowerCase() === W[0]!.at(-1 - k)!.toLowerCase())) k++;
   const out = W.map((w) => w.slice(0, w.length - k).join(" "));
-  return k && new Set(out).size === out.length ? out : names;
+  // "No reminder" without its last word is "No", which names nothing.
+  return k && new Set(out).size === out.length && !out.some((o) => /^(?:no|non|not|with|without|any|other|the|an?)$/i.test(o)) ? out : names;
 }
 /** The moment the words are about: the first the title names, then the note's, then the one in the write-up whose numbers are the picture's own. */
 function chosen(told: Told, text: string, unit: string, bare: Graph): { at?: number; half?: boolean } {
@@ -1364,8 +1366,10 @@ export const stay: Form = {
         : `${pct(R[0]?.v ?? C[0]!.steps.at(-1)!.s)}${who ? ` of the ${who}` : ""} were still there at ${when(g, at)}`;
     const [a, b] = [R[0]!, R.at(-1)!],
       nm = (c: Curve) => inWords(c.name),
-      one1 = `${pct(a.v)} of ${nm(a.c)} were left at ${when(g, at)}`,
-      two = `${one1}, against ${pct(b.v)} of ${nm(b.c)}`;
+      /* "80% of women were left", and "Text reminder had 80% left": a way of doing it isn't who was left. */ who1 =
+        isPlural(a.c.name) && isPlural(b.c.name),
+      one1 = who1 ? `${pct(a.v)} of ${nm(a.c)} were left at ${when(g, at)}` : `${cap(a.c.name)} had ${pct(a.v)} left at ${when(g, at)}`,
+      two = `${one1}, against ${pct(b.v)} ${who1 ? "of" : "for"} ${nm(b.c)}`;
     return words(two) <= 14 ? two : one1;
   },
   means(g, a) {

@@ -856,6 +856,7 @@ export const placed: Form = {
               .map((c) => pad([c.name, levels[c.by] ?? ""]))
           : []),
       ],
+      more: C.length > 60 ? C.filter((c) => !rows.includes(c) && !casesIn(g).includes(c)).length : 0,
     };
   },
   press(g, k) {

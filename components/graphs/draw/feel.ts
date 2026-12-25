@@ -1,5 +1,5 @@
 import { layout, miniOf, readLook, type Checked, type Laid } from "./index";
-import { fewer, fill, typeset, type Measure } from "./text";
+import { fewer, fill, guess, typeset, type Measure } from "./text";
 
 /**
  * What makes a graph answer a hand. It redraws the graph at the page's exact width, then:
@@ -7,6 +7,11 @@ import { fewer, fill, typeset, type Measure } from "./text";
  * it until the next press or Esc; arrow keys walk the picked-out marks; a graph with a window can
  * be dragged. Nothing here moves by itself, and a jump doesn't glide for readers who ask for less
  * motion. A drag up or down a phone scrolls the page as usual.
+ *
+ * A plot with `data-as-sent="320"` is in a reader's view already, so it is drawn just as the server
+ * drew it, 320 wide and by the server's own letter widths, and nothing on the page moves. The page
+ * may show it smaller with a transform. Take the attribute away and send the plot `gx-exact`, and it
+ * is drawn at its box's own width.
  */
 const NS = "http://www.w3.org/2000/svg";
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -62,6 +67,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const stage = document.createElement("div");
   let laid!: Laid,
     width = 0,
+    sent = false,
     on = -1,
     held = false,
     step = -1,
@@ -75,11 +81,12 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const put = () => {
     laid = layout(g, width, {
       look,
-      measure,
+      measure: sent ? guess(look.wide) : measure,
       id,
-      brief: root.hasAttribute("data-brief"),
-      over: Number(root.getAttribute("data-brief")) || 0,
-      sums: !root.hasAttribute("data-bare"),
+      // Only the graph itself gives up words or says its sums (figure.ts). The small graphs never do.
+      brief: main && root.hasAttribute("data-brief"),
+      over: (main && Number(root.getAttribute("data-brief"))) || 0,
+      sums: main && !root.hasAttribute("data-bare"),
       noteless: root.hasAttribute("data-noteless"),
       thrift: Number(root.getAttribute("data-thrift")) || 0,
       window: win,
@@ -133,9 +140,11 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     }
   };
   const draw = () => {
-    const w = Math.floor(parseFloat(getComputedStyle(el).width));
-    if (!w || w === width) return;
+    const at = Number(el.dataset.asSent) || 0,
+      w = at || Math.floor(parseFloat(getComputedStyle(el).width));
+    if (!w || (w === width && sent === !!at)) return;
     width = w;
+    sent = !!at;
     put();
     hide();
   };
@@ -145,8 +154,9 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const named = () =>
     (words ??= (([o, all]) =>
       all.map((t) => {
-        const q = t.getBoundingClientRect();
-        return { x: q.x - o.x, y: q.y - o.y, w: q.width, h: q.height };
+        const q = t.getBoundingClientRect(),
+          k = o.width / el.offsetWidth || 1;
+        return { x: (q.x - o.x) / k, y: (q.y - o.y) / k, w: q.width / k, h: q.height / k };
       }))([el.getBoundingClientRect(), [...stage.querySelectorAll("text:not(.gx-tk)")]] as const));
   const hide = () => {
     on = -1;
@@ -225,8 +235,9 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     return k;
   };
   const spot = (e: PointerEvent): [number, number] => {
-    const r = el.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
+    const r = el.getBoundingClientRect(),
+      k = r.width / el.offsetWidth || 1;
+    return [(e.clientX - r.left) / k, (e.clientY - r.top) / k];
   };
 
   // The window
@@ -363,6 +374,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     ["pointerleave", leave],
     ["keydown", key],
     ["blur", blur],
+    ["gx-exact", draw],
   ];
   for (const [n, f] of go1) el.addEventListener(n, f as EventListener);
 
