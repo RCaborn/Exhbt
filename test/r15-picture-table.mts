@@ -5,6 +5,7 @@ import { end, is } from "./ok";
 import { byCode } from "../check";
 import { settle } from "../card";
 import { figure } from "../draw/figure";
+import { offersOf } from "../offers";
 import { readAll } from "../read-all";
 import { SOURCE_KINDS } from "../recipe";
 import { toTable } from "../table";
@@ -51,6 +52,64 @@ is(
     errs.rows.every((r, k) => Math.abs(Number(r[2]) - [0.05, 0.06, 0.04, 0.05, 0.03][k]!) < 0.006),
   JSON.stringify(errs.rows),
 );
+
+/* A box plot, drawn here so that it needs no picture beside the test: two boxes on a white page, 8 pixels to the unit. */
+{
+  const [w, h] = [320, 300],
+    data = new Uint8Array(w * h * 4).fill(255),
+    ink = (l: number, t: number, r: number, b: number, c: number) => {
+      for (let y = t; y < b; y++) for (let x = l; x < r; x++) data.fill(c, (y * w + x) * 4, (y * w + x) * 4 + 3);
+    },
+    up = (v: number) => 260 - v * 8;
+  ink(50, 20, 51, 261, 0);
+  ink(50, 260, 311, 261, 0);
+  for (let v = 0; v <= 30; v += 10) ink(44, up(v), 51, up(v) + 1, 0);
+  const sets = [
+    ["Old rota", 115, [6, 10, 14, 19, 25]],
+    ["New rota", 235, [3, 6, 8, 12, 17]],
+  ] as const;
+  for (const [, x, [lo, q1, mid, q3, hi]] of sets) {
+    ink(x, up(hi), x + 1, up(lo), 0);
+    ink(x - 15, up(hi), x + 16, up(hi) + 1, 0);
+    ink(x - 15, up(lo), x + 16, up(lo) + 1, 0);
+    ink(x - 30, up(q3), x + 31, up(q1) + 1, 0);
+    ink(x - 29, up(q3) + 1, x + 30, up(q1), 200);
+    ink(x - 30, up(mid) - 1, x + 31, up(mid) + 2, 0);
+  }
+  const box = measure(
+      { width: w, height: h, data },
+      {
+        kind: "box plot",
+        photo: false,
+        cut: false,
+        secondScale: false,
+        title: "",
+        bottom: { type: "names", title: "Rota", ticks: sets.map(([says, at]) => ({ says, at })) },
+        side: { type: "numbers", title: "Wait (min)", ticks: [0, 10, 20, 30].map((v) => ({ says: String(v), at: up(v) })) },
+        sets: [{ name: "", colour: "grey", drawn: "boxes", keyX: null, keyY: null }],
+        marks: [],
+        boxes: sets.map(([at, , [low, lowerQuarter, middle, upperQuarter, high]]) => ({ at, low, lowerQuarter, middle, upperQuarter, high })),
+        errorBars: "",
+        unsure: "",
+      },
+      "report.docx",
+    ),
+    b = box.table;
+  is(
+    "the five numbers of every box are read",
+    !!b && sets.every(([, , v], k) => v.every((q, i) => Math.abs(Number(b.rows[k]![i + 1]) - q) <= 0.13)),
+    `${box.why.join()} ${JSON.stringify(b?.rows)}`,
+  );
+  is("they go by the words the engine knows a box by", b?.head[2] === "Wait lower quartile (min)", b?.head.join("|"));
+  const read = await readAll([
+    { name: "waits.csv", bytes: new TextEncoder().encode([b?.head ?? [], ...(b?.rows ?? [])].map((r) => r.join(",")).join("\n")) },
+  ]);
+  is(
+    "so a box plot is offered as boxes again",
+    offersOf(read).some((o) => o.form === "boxes"),
+    JSON.stringify(offersOf(read).map((o) => o.form)),
+  );
+}
 
 /* From the table to a finished graph. */
 const taken = toTable(raw, "T1", []);

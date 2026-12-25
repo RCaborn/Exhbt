@@ -68,8 +68,20 @@ function frame(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, level: 
     mid = (v: number[], or: number) => (v.length ? median(v) : or),
     first = (q: Level[]) => Math.min(...sound(q).map((v) => v.l)),
     last = (q: Level[]) => Math.max(...sound(q).map((v) => v.r)),
-    l = Math.min(mid(sound(level).map((q) => q.l), Infinity), Math.min(...xs) - 2),
-    r = Math.max(mid(sound(level).map((q) => q.r), -Infinity), Math.max(...xs) + 2),
+    l = Math.min(
+      mid(
+        sound(level).map((q) => q.l),
+        Infinity,
+      ),
+      Math.min(...xs) - 2,
+    ),
+    r = Math.max(
+      mid(
+        sound(level).map((q) => q.r),
+        -Infinity,
+      ),
+      Math.max(...xs) + 2,
+    ),
     t = Math.min(first(upright), Math.min(...ys) - 2),
     b = Math.max(last(upright), Math.max(...ys) + 2);
   // With no frame round it a bar or a dot may stand higher than the last number on the side.
@@ -152,7 +164,8 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
     q.some((s) => (s.r >= w - 1 && !ends.some((e) => e.y >= w - 5)) || (s.l <= 0 && !ends.some((e) => e.y <= 4)));
   if (border(level, p.w, stands) || border(stands, p.h, level)) return refuse("cut");
   const farRight = Math.max(...stands.filter((q) => q.share > 0.9).map((q) => q.y), 0);
-  if (!lying && farRight > Math.max(...bottom.ticks.map((t) => t.at)) && secondScale(turned, { ...box, r: farRight }, page)) return refuse("two scales");
+  if (!lying && farRight > Math.max(...bottom.ticks.map((t) => t.at)) && secondScale(turned, { ...box, r: farRight }, page))
+    return refuse("two scales");
 
   if (a.kind === "box plot") return boxPlot(p, a, bottom, side, box, ground, file);
 
@@ -187,8 +200,7 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   strike(q, level, false, colours);
   strike(q, stands, true, colours);
   // Nothing outside the graph is a mark.
-  for (let y = 0; y < p.h; y++)
-    for (let x = 0; x < p.w; x++) if (x < box.l || x >= box.r || y < box.t || y >= box.b) q.who[y * p.w + x] = 0;
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (x < box.l || x >= box.r || y < box.t || y >= box.b) q.who[y * p.w + x] = 0;
 
   const ctx: Ctx = { p, a, q, bottom, side, box, ground, real: real.map((r) => r.i), colours, notes: [], lying, file, fitted: fits.length > 0 };
   if (side.dropped.length || bottom.dropped.length)
@@ -227,7 +239,8 @@ function strike(q: Layers, lines: Level[], standing: boolean, colours: (Rgb | nu
       const own: number[] = [];
       for (let x = v.l; x < v.r; x += 2) if (first[at(x, k)] && !first[at(x, k - m)] && !first[at(x, k + m)]) own.push(q.full[at(x, k)]!);
       const faint = median(own) + 0.25;
-      for (let x = Math.max(0, v.l - 2); x < Math.min(long, v.r + 2); x++) if (!first[at(x, k - m)] && !first[at(x, k + m)] && pale(first[at(x, k)]!) && q.full[at(x, k)]! <= faint) who[at(x, k)] = 0;
+      for (let x = Math.max(0, v.l - 2); x < Math.min(long, v.r + 2); x++)
+        if (!first[at(x, k - m)] && !first[at(x, k + m)] && pale(first[at(x, k)]!) && q.full[at(x, k)]! <= faint) who[at(x, k)] = 0;
     }
     // The strokes of the ticks stand on the axis: stubs no wider than a stroke, a few pixels long, in the axis's own ink.
     if (v.share > 0.9)
@@ -347,7 +360,13 @@ function bars(c: Ctx): Read {
       say = printer(Math.abs(0.5 / bottom.b), cuts.step);
     edges.forEach((e, k) => {
       const y = e.b ? toValue(side, e.b.t) : 0;
-      readings.push({ set: c.real[0]!, x: `${say(cuts.values[k]!)} to ${say(cuts.values[k + 1]!)}`, y, px: (e.from + e.to) / 2, py: e.b ? e.b.t : foot });
+      readings.push({
+        set: c.real[0]!,
+        x: `${say(cuts.values[k]!)} to ${say(cuts.values[k + 1]!)}`,
+        y,
+        px: (e.from + e.to) / 2,
+        py: e.b ? e.b.t : foot,
+      });
       if (e.b) shapes.push({ ...e.b, set: c.real[0]! + 1, kind: "bar", b: Math.max(e.b.b, foot) });
     });
   } else {
@@ -511,7 +530,8 @@ function lines(c: Ctx): Read {
   if (found.size) {
     // Lines on one graph are nearly always read at the same places across. One that lacks a marker where another has it is looked at again there.
     const across: number[] = [];
-    for (const d of [...found.values()].flat().sort((x, y) => x.x - y.x)) if (!across.length || d.x - across[across.length - 1]! > 3) across.push(d.x);
+    for (const d of [...found.values()].flat().sort((x, y) => x.x - y.x))
+      if (!across.length || d.x - across[across.length - 1]! > 3) across.push(d.x);
     for (const [i, dots] of found) {
       const f = fields.get(i)!,
         t = traces.get(i)!;
@@ -549,7 +569,11 @@ function lines(c: Ctx): Read {
       at.sort((x, y) => x - y);
     } else {
       curve = true;
-      const xs = steps(bottom, Math.min(...plain.map((i) => traces.get(i)!.from)), Math.max(...plain.map((i) => traces.get(i)!.from + traces.get(i)!.y.length)));
+      const xs = steps(
+        bottom,
+        Math.min(...plain.map((i) => traces.get(i)!.from)),
+        Math.max(...plain.map((i) => traces.get(i)!.from + traces.get(i)!.y.length)),
+      );
       at = xs;
     }
     let lost = 0;
@@ -568,7 +592,9 @@ function lines(c: Ctx): Read {
         readings.push(r);
       }
       // Laid over the picture as it was followed, so that the stretches between the even steps are held to the ink as well.
-      const way = curve ? [...t.y].map((y, k) => ({ x: t.from + k + 0.5, y })).filter((v, k) => !Number.isNaN(v.y) && (k % 5 === 0 || k > t.y.length - 3)) : own;
+      const way = curve
+        ? [...t.y].map((y, k) => ({ x: t.from + k + 0.5, y })).filter((v, k) => !Number.isNaN(v.y) && (k % 5 === 0 || k > t.y.length - 3))
+        : own;
       shapes.push({ set: i + 1, kind: "line", at: way, half: t.half, loose: curve });
     }
     if (lost) c.notes.push(`${lost} ${lost === 1 ? "place" : "places"} where one line hides another ${lost === 1 ? "is" : "are"} left out.`);
@@ -646,11 +672,17 @@ function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: 
     marks: Ring[] = boxes.flatMap((b, row) => [b.low, b.q1, b.middle, b.q3, b.high].map((v, c) => ({ row, col: c + 1, x: b.x / p.w, y: v / p.h })));
   const loose = boxes.reduce((s, b) => s + b.out.length, 0),
     notes = loose
-      ? boxes.filter((b) => b.out.length).map((b) => `${b.name} has ${b.out.length === 1 ? "a loose dot" : "loose dots"} at ${b.out.map(say).join(", ")}.`)
+      ? boxes
+          .filter((b) => b.out.length)
+          .map((b) => `${b.name} has ${b.out.length === 1 ? "a loose dot" : "loose dots"} at ${b.out.map(say).join(", ")}.`)
       : [];
   const table: RawTable = {
     from: { kind: "picture", file },
-    head: [heading(a.bottom.title, "Group"), ...["lowest", "lower quarter", "middle", "upper quarter", "highest"].map((w) => `${y}, ${w}`)],
+    // "Wait lower quartile (min)": the words forms/boxes.ts knows the five numbers of a box by, with the unit last.
+    head: [
+      heading(a.bottom.title, "Group"),
+      ...["lowest", "lower quartile", "median", "upper quartile", "highest"].map((w) => y.replace(/^(.*?)\s*(\([^()]*\))?$/, `$1 ${w} $2`).trim()),
+    ],
     rows: boxes.map((b) => [b.name, ...b.values.map(say)]),
     ...(a.title ? { caption: a.title } : {}),
     ...(notes.length ? { notes } : {}),
@@ -669,7 +701,8 @@ const heading = (s: string, or: string): string => squash(s).slice(0, 60) || or;
 function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
   const { a, bottom, side } = c;
   /* 1. What was read, drawn again and laid over the picture. */
-  for (const r of readings) for (const y of [r.lowAt, r.highAt]) if (y !== undefined) shapes.push({ set: r.set + 1, kind: "stem", x: r.px, from: r.py, to: y });
+  for (const r of readings)
+    for (const y of [r.lowAt, r.highAt]) if (y !== undefined) shapes.push({ set: r.set + 1, kind: "stem", x: r.px, from: r.py, to: y });
   const over = left(c.q, shapes, c.fitted ? 2 : 0);
   /* 2. Haiku's own readings against the ink's. */
   let ok = 0,
@@ -713,7 +746,9 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
   for (const m of a.marks) {
     const v = m.printed ? labelNumber(m.printed) : null;
     if (v === null) continue;
-    const near = readings.find((r) => r.set === m.set - 1 && (bottom.kind === "names" ? same(r.x, m.at) : Math.abs(r.px - m.x) < 8 && Math.abs(r.py - m.y) < 40));
+    const near = readings.find(
+      (r) => r.set === m.set - 1 && (bottom.kind === "names" ? same(r.x, m.at) : Math.abs(r.px - m.x) < 8 && Math.abs(r.py - m.y) < 40),
+    );
     if (!near) continue;
     const places = (m.printed.split(/[.]/)[1] ?? "").replace(/\D.*/, "").length,
       slack = Math.abs(1.5 / side.b) + 0.5 * 10 ** -places;
@@ -727,14 +762,20 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
   const pen = side.by === "strokes" ? 0.5 : 1,
     fineY = Math.abs(pen / side.b),
     fineX = Math.abs((bottom.by === "strokes" ? 0.5 : 1) / bottom.b),
-    ys = evenly(readings.map((r) => r.y), side.kind === "tens" ? 0 : fineY * 2),
+    ys = evenly(
+      readings.map((r) => r.y),
+      side.kind === "tens" ? 0 : fineY * 2,
+    ),
     sayY = printer(fineY, ys.step, side.kind === "tens" ? 10 ** Math.abs(pen / side.b) - 1 : undefined);
   readings.forEach((r, k) => (r.y = Number(sayY(ys.values[k]!))));
   for (const r of readings) for (const k of ["low", "high"] as const) if (r[k] !== undefined) r[k] = Number(sayY(r[k]!));
   if (a.kind !== "histogram" && (bottom.kind === "numbers" || bottom.kind === "tens")) {
     const xs = readings.map((r) => Number(r.x));
     // Marks that share a place across share one number there.
-    const at = together(readings.map((r) => r.px), a.kind === "lines" ? 3 : 0.35),
+    const at = together(
+        readings.map((r) => r.px),
+        a.kind === "lines" ? 3 : 0.35,
+      ),
       mean = at.map((g) => median(xs.filter((_, k) => at[k] === g))),
       sx = evenly(mean, bottom.kind === "tens" ? 0 : fineX * 2),
       say = printer(fineX, sx.step, bottom.kind === "tens" ? 10 ** Math.abs(0.5 / bottom.b) - 1 : undefined);
@@ -756,7 +797,16 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
       r.x = new Date(d * 864e5).toISOString().slice(0, months ? 7 : 10);
     });
   }
-  return { table: tableOf(c, readings, { x: bottom.kind === "numbers" ? fineX : undefined, y: side.kind === "tens" ? undefined : fineY }), sure: true, reasons: [], why: [], notes: more.notes, readings, boxes: [], agreed };
+  return {
+    table: tableOf(c, readings, { x: bottom.kind === "numbers" ? fineX : undefined, y: side.kind === "tens" ? undefined : fineY }),
+    sure: true,
+    reasons: [],
+    why: [],
+    notes: more.notes,
+    readings,
+    boxes: [],
+    agreed,
+  };
 }
 /** A line's height between two of its readings. */
 function between(own: Reading[], x: number): number | null {
@@ -829,4 +879,3 @@ function tableOf(c: Ctx, readings: Reading[], fine: Rings["fine"]): RawTable {
     rings: { wide: p.w / p.h, box: [0, 0, 1, 1], fine, marks: rings },
   };
 }
-
