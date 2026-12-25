@@ -139,7 +139,7 @@ function cutTicks(lo: number, hi: number, clock = false): Tick[] {
  * In a tile the rows need the height, and there the numbers are left to them.
  */
 function cutFoot(s: Scene, F: Sheet, u?: string): number {
-  if (!F.cut || !s.words) return 0; const ts = F.x.hi < 0 ? ticks(F.x.lo, F.x.hi, 4) : F.ts; s.said.push(F.x.hi < 0 ? "The scale stops below zero" : s.tall ? "The scale starts above zero" : startsAt(F.x.lo, ts, (t) => (/:/.test(t) ? t : unit(t, u)))); if (s.tall) return 0;
+  if (!F.cut || !s.words) return 0; const ts = F.x.hi < 0 ? ticks(F.x.lo, F.x.hi, 4) : F.ts; s.said.push(F.x.hi < 0 ? "The scale stops below zero" : s.tall ? "The scale starts above zero" : startsAt(F.x.lo, ts, (t) => (/:/.test(t) || lettered(u) ? t : unit(t, u)))); if (s.tall) return 0;
   for (const t of ts) upright(s, "ground", F.x(t.v), F.top, F.foot + 2, "gx-grid"); return footAxis(s, F.x, ts, F.foot + 2, F.left, F.right, "", { gap: 0 }) + 4;
 }
 /** The picked-out marks first, then every row from the top, so the arrow keys land on the finding and then read the rest. */
