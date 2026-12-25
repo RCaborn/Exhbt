@@ -9,6 +9,7 @@ import { levels } from "./levels";
 import { running } from "./running";
 import { sides } from "./sides";
 import { twice } from "./twice";
+import { versions } from "./versions";
 
 /** Every other way round a table is read. A new one is one more file and one more line here; the order is the order their offers are made in. */
-export const READINGS: readonly Reading[] = [arms, twice, gain, across, levels, joined, sides, running, blocks, lengths];
+export const READINGS: readonly Reading[] = [arms, twice, gain, across, levels, joined, sides, running, blocks, lengths, versions];
