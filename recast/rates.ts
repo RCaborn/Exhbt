@@ -86,6 +86,8 @@ function rateOf(t: Table, m: Parameters<Reading>[0]): Rate | null {
           if (hits.length < 2 || hits.length < L.length / 2 || new Set(hits.map((h) => h.w.v)).size < hits.length || !got.some((q) => q.apart))
             continue;
           if (got.filter((q) => q.other).length >= hits.length) continue;
+          // A write-up rounds its rates alike: 4.8 beside "14 fountains" is one rate and one count.
+          if (new Set(hits.map((h) => h.w.dp)).size > 1) continue;
           if (!best || hits.length > best.hits.length) best = { a, b, by: g, per: p.per, hits, rows, said: p.word };
         }
       }

@@ -40,6 +40,8 @@ const stem = (c: Col): string =>
     .trim();
 const GOES =
   /\b(?:rep(?:eat|licate)?|swatch|sample|run|trial|go|attempt|reading|measurement|specimen|plate|pot|plot|well|cup|loaf|batch|shot|throw|test|tile|strip|piece|slice|coupon|disc|cube|beam|leaf|plant|seedling|tube|dish|flask|position|time|panel|jar|bottle|judge|taster|rater|assessor|marker|slide|square|quadrat|core|pass|block)\b/i;
+const PLACE =
+  /\b(?:zone|site|area|field|region|q|question|day|week|month|year|hour|stage|step|phase|level|item|factor|group|round|lane|channel|sensor|product|store|shop|room|floor|line|machine|class|team|species|brand|type|model|city|town|school|quarter|term|dose|layer)\b/i;
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const repeats: Reading = (m) =>
@@ -52,7 +54,9 @@ export const repeats: Reading = (m) =>
         (by.get(k) ?? by.set(k, []).get(k)!).push(c);
     }
     const [go, cols] = [...by].sort((a, b) => b[1].length - a[1].length)[0] ?? ["", []];
-    if (cols.length < 2 || cols.length > 12 || !GOES.test(go)) return [];
+    // "Force 1 (N), Force 2 (N)" is one measure read again. "Zone 1 (kg), Zone 2 (kg)" is two places.
+    const again = GOES.test(go) || (!PLACE.test(go) && cols.every((c) => !!c.unit && c.unit === cols[0]!.unit));
+    if (cols.length < 2 || cols.length > 12 || !again) return [];
     const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] !== 0),
       cells = cols.flatMap((c) => rows.map((i) => c.raw[i] ?? "")),
       half = halves(cells.filter(Boolean), m, t.over ?? []),
@@ -89,7 +93,8 @@ export const repeats: Reading = (m) =>
           )
           .map((b) => [a, b] as const),
       )[0],
-      one = side.find((c) => lv(c).length === rows.length);
+      // The steps of a scale are drawn along it, and not as so many names.
+      one = side.find((c) => lv(c).length === rows.length && !lv(c).every((l) => /^\s*-?\d+(?:\.\d+)?\s*$/.test(l)));
     if (!two && !one) return [];
     if (two && (lv(two[0]).length > 12 || lv(two[1]).length > 12)) return [];
     if (!two && rows.length > 12) return [];

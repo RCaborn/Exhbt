@@ -265,7 +265,7 @@ export function draw(s: Scene, f: Form, g: Graph): void {
     n = Math.max(...L.map((q) => q.v.length)),
     rad = n > 200 ? 1.8 : n > 60 ? 2.4 : 3,
     // Two readings at one place are two dots: they stand over each other, and the row is as tall as its tallest pile needs.
-    room = two ? 13 : 32,
+    room = two ? 20 : 32,
     piles = new Map(
       L.map((q) => [
         q,

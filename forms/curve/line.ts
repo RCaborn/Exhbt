@@ -1,4 +1,4 @@
-import { pairSpots, steps, stepTicks } from "./pairs";
+import { pairSpots, sideBySide, steps, stepTicks } from "./pairs";
 import { cutOff, measured, middleSaid, namedPlaces, spoiled, enoughDp } from "./spots";
 import {
   beside,
@@ -1284,6 +1284,13 @@ export const line: Kind = {
     const sorted = [...C].sort((a, b) => Number(hot.includes(a.k)) - Number(hot.includes(b.k)) || Number(grey.has(b.k)) - Number(grey.has(a.k))),
       n = Math.max(...C.map((c) => c.rows.length)),
       rad = n > 700 ? (s.phone ? 1.15 : 1.35) : n > 240 ? 1.5 : n > 90 ? 1.9 : n > 40 ? 2.4 : 3;
+    // One thing measured twice: readings at one place that would hide each other stand side by side there.
+    const beside1 = set(g, "now", "")
+      ? sideBySide(
+          C.flatMap((c) => c.rows.map((i, k) => ({ i, x: x(c.X[k]!), y: y(c.Y[k]!) }))),
+          2 * rad + 0.5,
+        )
+      : null;
     let points = 0;
     for (const c of sorted) {
       const on = strongOf(g).includes(c.k),
@@ -1294,7 +1301,7 @@ export const line: Kind = {
             : (many && C.length > 6) || grey.has(c.k)
               ? ("quiet" as const)
               : ("soft" as const),
-        pts = c.rows.map((_, k): P => [x(c.X[k]!), y(c.Y[k]!)]),
+        pts = c.rows.map((i, k): P => [x(c.X[k]!) + (beside1?.get(i) ?? 0), y(c.Y[k]!)]),
         T = through(c);
       points += pts.length;
       const S = swept(g, F, c);
@@ -1429,7 +1436,12 @@ export const line: Kind = {
       hits = new Set<number>();
     for (const c of sorted)
       c.rows.forEach((i, k) => {
-        marks.push({ x: x(c.X[k]!), y: y(c.Y[k]!), k: i, shade: strongOf(g).includes(c.k) || !many ? "strong" : grey.has(c.k) ? "quiet" : "soft" });
+        marks.push({
+          x: x(c.X[k]!) + (beside1?.get(i) ?? 0),
+          y: y(c.Y[k]!),
+          k: i,
+          shade: strongOf(g).includes(c.k) || !many ? "strong" : grey.has(c.k) ? "quiet" : "soft",
+        });
         hits.add(i);
       });
     answers(

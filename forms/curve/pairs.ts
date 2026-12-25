@@ -1,3 +1,4 @@
+import { pile } from "../../draw/marks";
 import { low, number, say, squash } from "../kit";
 import type { logTicks } from "../../draw/scale";
 import { agrees, mean, saysOf } from "./shared";
@@ -99,4 +100,17 @@ export function stepTicks(s: readonly number[], x: (v: number) => number, wide: 
     if (T.every((t, i) => !i || x(t.v) - x(T[i - 1]!.v) >= (wide(t.text) + wide(T[i - 1]!.text)) / 2 + 7)) return T;
   }
   return all.filter((_, i) => !i || i === all.length - 1);
+}
+/** How far each reading steps along so that all those at one place are seen. */
+export function sideBySide(P: readonly { i: number; x: number; y: number }[], d: number): Map<number, number> {
+  const at = new Map<number, (typeof P)[number][]>(),
+    out = new Map<number, number>();
+  for (const p of P) (at.get(Math.round(p.x)) ?? at.set(Math.round(p.x), []).get(Math.round(p.x))!).push(p);
+  for (const q of at.values())
+    pile(
+      q.map((p) => p.y),
+      d,
+      14,
+    ).forEach((o, k) => out.set(q[k]!.i, o));
+  return out;
 }

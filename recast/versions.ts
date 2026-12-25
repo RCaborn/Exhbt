@@ -162,6 +162,17 @@ const UNITS: Record<string, string> = {
 };
 
 const GO = /^(?:go|goes|rep|repeat|replicate|run|trial|attempt|try|sample|position|core|day|test)(?:[\s_-]?(?:no\.?|number))?$/i;
+/** 1, 2 and 3 over and over is which go a reading was, by the column's name or by nothing else being possible: every go as often as the next. */
+const isGo = (c: Col, n: number): boolean => {
+  const L = [...new Set(c.raw)];
+  return (
+    GO.test(squash(c.name)) ||
+    (L.length >= 2 &&
+      L.length <= 12 &&
+      n % L.length === 0 &&
+      L.every((_, i) => L.includes(String(i + 1)) && c.raw.filter((r) => r === String(i + 1)).length === n / L.length))
+  );
+};
 /** Whether a column is the steps of a scale: every cell a number, whatever kind of column the reader took it for. */
 const isScale = (c: Col): boolean =>
   c.type !== "date" &&
@@ -189,7 +200,7 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
         same >= Math.max(A.size, B.size) * 0.7 &&
         (A.size === a.n ||
           (isScale(c) && A.size >= 4) ||
-          (A.size <= a.n / 2 && values(a, [c]).filter((v) => !GO.test(squash(v.name))).length === 1 && c.type !== "number"))
+          (A.size <= a.n / 2 && values(a, [c]).filter((v) => !isGo(v, a.n)).length === 1 && c.type !== "number"))
       );
     });
   if (!key) return null;
@@ -199,10 +210,7 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
     by = long
       ? ca.find(
           (c) =>
-            c !== key &&
-            (!c.num || GO.test(squash(c.name))) &&
-            new Set(c.raw.map((r, i) => `${key.raw[i]}|${r}`)).size === a.n &&
-            new Set(c.raw).size <= 12,
+            c !== key && (!c.num || isGo(c, a.n)) && new Set(c.raw.map((r, i) => `${key.raw[i]}|${r}`)).size === a.n && new Set(c.raw).size <= 12,
         )
       : undefined,
     ys = values(a, by ? [key, by] : [key]),
