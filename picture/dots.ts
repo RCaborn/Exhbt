@@ -18,9 +18,9 @@ export function depths(m: Uint8Array, w: number, h: number): Float32Array {
 }
 
 /** A hollow marker's middle is filled in, so that it is measured as a whole one. */
-function filled(m: Uint8Array, w: number, h: number, most: number): void {
+function filled(m: Uint8Array, w: number, h: number, most: number, wall: Uint8Array | null = null): void {
   const out = new Uint8Array(m.length);
-  for (let i = 0; i < m.length; i++) out[i] = m[i] ? 0 : 1;
+  for (let i = 0; i < m.length; i++) out[i] = m[i] || wall?.[i] ? 0 : 1;
   // Corners don't join the outside to the inside: only sides do.
   const seen = new Uint8Array(m.length);
   for (let s = 0; s < out.length; s++) {
@@ -45,7 +45,7 @@ function filled(m: Uint8Array, w: number, h: number, most: number): void {
 type Disc = { x: number; y: number };
 const cover = (d: Disc, r: number, x: number, y: number) => Math.max(0, Math.min(1, r + 0.5 - Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y)));
 
-export type Field = { lined: boolean; m: Uint8Array; q: Layers; set: number; r: number; depth: Float32Array; /** Ink too thin to be a dot: a line on its way through. It is nobody's fault that no dot covers it. */ thin: Uint8Array };
+export type Field = { lined: boolean; crossed?: boolean; m: Uint8Array; q: Layers; set: number; r: number; depth: Float32Array; /** Ink too thin to be a dot: a line on its way through. It is nobody's fault that no dot covers it. */ thin: Uint8Array };
 /** What is wrong with these discs as a picture of the ink: ink inside them that is missing, and ink close round them that they leave out. Ink of another set hides what is under it. */
 function wrong(f: Field, ds: Disc[], extra = 1.6): number {
   const { w, h, who, full } = f.q;
@@ -109,14 +109,21 @@ export function seenOf(f: Field, d: Disc): number {
     for (let x = Math.max(0, Math.floor(d.x - f.r)); x <= Math.min(w - 1, d.x + f.r); x++) {
       const c = cover(d, f.r, x, y);
       all += c;
-      if (who[y * w + x] === f.set || f.m[y * w + x]) got += Math.min(c, Math.max(full[y * w + x]!, 0));
+      if (who[y * w + x] === f.set || f.m[y * w + x]) got += Math.min(c, who[y * w + x] ? full[y * w + x]! : 1);
     }
   return all ? got / all : 0;
 }
 
-export function fieldOf(q: Layers, set: number, told: { x: number; y: number }[], joined: boolean): Field | null {
+export function fieldOf(q: Layers, set: number, told: { x: number; y: number }[], joined: boolean, crossed = false): Field | null {
   const m = maskOf(q, set, 0.45);
-  filled(m, q.w, q.h, Math.max(60, Math.round((q.w / 45) ** 2)));
+  // Where a fitted line runs over the dots, what it hides between two parts of a dot is dot too.
+  const wall = crossed ? q.who.map((k) => (k && k !== set && k !== DARK ? 1 : 0)) : null;
+  filled(m, q.w, q.h, Math.max(60, Math.round((q.w / 45) ** 2)), wall);
+  if (wall) {
+    const was = m.slice(),
+      by = (i: number, step: number) => [1, 2, 3, 4, 5].some((v) => was[i + v * step]);
+    for (let i = 0; i < m.length; i++) if (wall[i] && [1, q.w, q.w + 1, q.w - 1].filter((s) => by(i, s) && by(i, -s)).length >= 2) m[i] = 1;
+  }
   const depth = depths(m, q.w, q.h),
     peak = (x: number, y: number) => {
       let d = 0;
@@ -130,8 +137,8 @@ export function fieldOf(q: Layers, set: number, told: { x: number; y: number }[]
   if (!Number.isFinite(deep) && !alone.length) return null;
   let r = deep - 0.1;
   const same = alone.filter((b) => (b.r - b.l) / 2 < deep * 2.2 && (b.r - b.l) / 2 > deep * 0.6);
-  if (same.length >= (joined ? 3 : 2)) r = Math.sqrt(median(same.map((b) => b.at.reduce((s, i) => s + q.full[i]!, 0))) / Math.PI);
-  return { lined: joined, m, q, set, r: Math.max(1.8, r), depth, thin: new Uint8Array(m.length) };
+  if (same.length >= (joined ? 3 : 2)) r = Math.sqrt(median(same.map((b) => b.at.reduce((s, i) => s + (q.who[i] ? q.full[i]! : 1), 0))) / Math.PI);
+  return { lined: joined, crossed, m, q, set, r: Math.max(1.8, r), depth, thin: new Uint8Array(m.length) };
 }
 
 /** `line`: the dots are the markers of one line, which has one height at each place across. */
@@ -153,7 +160,11 @@ export function dotsOf(f: Field, line = false): { dots: Dot[]; odd: number } {
   }
   const dots: Dot[] = [];
   let odd = 0;
-  const disc = Math.PI * r * r;
+  const disc = Math.PI * r * r,
+    // One dot's core is a small round thing. Core that lies further out than that belongs to another dot, however close.
+    heart = r - least + 1.9,
+    one = Math.PI * (r - least + 0.6) ** 2,
+    outside = (at: number[], ds: Disc[]) => (f.lined ? 0 : at.filter((i) => !ds.some((d) => Math.hypot((i % q.w) + 0.5 - d.x, Math.floor(i / q.w) + 0.5 - d.y) < heart)).length / one);
   for (const b of blobs(core, q.w, q.h, f.depth)) {
     let best = settle(f, [{ x: b.x, y: b.y }]);
     const wide = Math.max(b.r - b.l, b.b - b.t);
@@ -168,11 +179,17 @@ export function dotsOf(f: Field, line = false): { dots: Dot[]; odd: number } {
       }
       // A line that ends inside a dot leaves a crumb beside it, so there a second dot has more to explain.
       // What wasn't covered before counts too: the first disc's own surroundings are all that `wrong` looks at.
+      if (next && outside(b.at, best.ds) - outside(b.at, next.ds) > 0.4) {
+        best = next;
+        continue;
+      }
       if (!next || reached(f, b.at, best.ds) - reached(f, b.at, next.ds) + (best.e - next.e) < disc * (f.lined ? 0.48 : 0.22)) break;
       if (line && next.ds.some((d, i) => next.ds.some((o, j) => j > i && Math.abs(d.x - o.x) < r))) break;
       best = next;
     }
-    if (best.e > disc * 0.75 * best.ds.length) odd++;
+    // What a fitted line hides was filled in; a dot that is nearly all filling was never there.
+    if (f.crossed && best.ds.every((d) => seenOf(f, d) < 0.25)) continue;
+    if (best.e > disc * 0.75 * best.ds.length || outside(b.at, best.ds) > 0.6) odd++;
     for (const d of best.ds) dots.push({ set: f.set, x: d.x, y: d.y, seen: seenOf(f, d) });
   }
   if (line) return { dots, odd };

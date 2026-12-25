@@ -137,7 +137,13 @@ export function measure(pixels: Pixels, answer: PictureAnswer, file = ""): Read 
 
 function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Read {
   const whole = p.commonest({ l: 0, t: 0, r: p.w, b: p.h }),
-    page = whole.colour,
+    // Big bars can be the commonest colour of all. The page is what shows along the picture's four edges, where they agree.
+    rim = [
+      { l: 0, t: 0, r: p.w, b: p.h * 0.02 + 3 },
+      { l: 0, t: 0, r: p.w * 0.015 + 3, b: p.h },
+      { l: 0, t: p.h * 0.98 - 3, r: p.w, b: p.h },
+    ].map((b) => p.commonest(b)),
+    page = rim.every((q) => q.share > 0.55 && far(q.colour, rim[0]!.colour) < 20) ? rim[0]!.colour : whole.colour,
     turned = p.turned(),
     told = (k: "bottom" | "side") => a[k].ticks.map((t) => t.at);
   if (a.bottom.ticks.length < 2 || a.side.ticks.length < 3) return refuse("few ticks");
@@ -161,7 +167,10 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
     inner = p.commonest(box),
     // The ground is the page's own colour wherever that shows in the graph; a grey or tinted panel has a colour of its own.
     pageIn = shareOf(p, box, page),
-    ground = pageIn > 0.12 ? page : inner.colour;
+    // Wide bars can cover more of a tinted panel than it has left over, and boxes in the page's white can stand on one, so its edges are looked at first.
+    [edgeW, edgeH] = [Math.max(4, (box.r - box.l) * 0.025), Math.max(4, (box.b - box.t) * 0.05)],
+    edges = [{ ...box, b: box.t + edgeH }, { ...box, r: box.l + edgeW }, { ...box, l: box.r - edgeW }].map((b) => p.commonest(b)).sort((x, y) => y.share - x.share)[0]!,
+    ground = edges.share > 0.7 ? edges.colour : pageIn > 0.12 ? page : inner.colour;
   const border = (q: Level[], w: number, ends: Level[]) =>
     q.some((s) => (s.r >= w - 1 && !ends.some((e) => e.y >= w - 5)) || (s.l <= 0 && !ends.some((e) => e.y <= 4)));
   if (border(level, p.w, stands) || border(stands, p.h, level)) return refuse("cut");
@@ -181,8 +190,8 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
       legendBox.b = Math.max(legendBox.b, s.keyY + 25);
     }
   const clip: Box = { l: Math.max(0, legendBox.l), t: Math.max(0, legendBox.t), r: Math.min(p.w, legendBox.r), b: Math.min(p.h, legendBox.b) },
-    inks = inksIn(p, clip, ground),
     solid = a.kind.includes("bars") || a.kind === "histogram",
+    inks = inksIn(p, clip, ground, solid),
     owned = whose(p, a, inks, ground),
     real = a.sets.map((s, i) => ({ s, i })).filter((q) => q.s.drawn !== "fitted line");
   if (!real.length) return refuse("no sets");
@@ -205,7 +214,7 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   // Nothing outside the graph is a mark.
   for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (x < box.l || x >= box.r || y < box.t || y >= box.b) q.who[y * p.w + x] = 0;
 
-  const ctx: Ctx = { p, a, q, bottom, side, box, ground, stands, real: real.map((r) => r.i), colours, notes: banded ? ["The shaded band round each line is left out. It isn't a reading."] : [], lying, file, fitted: fits.length > 0 };
+  const ctx: Ctx = { p, a, q, bottom, side, box, ground, stands, real: real.map((r) => r.i), colours, notes: banded ? ["The shaded band round each line is left out. It isn't a reading."] : [], lying, file, fitted: fits.length > 0 , same: fitAlike};
   if (side.dropped.length || bottom.dropped.length)
     if (side.dropped.length + bottom.dropped.length > 1 && side.ticks.length < 5 && bottom.ticks.length < 5) return refuse("side axis");
   if (solid) return bars(ctx);
@@ -305,6 +314,8 @@ type Ctx = {
   lying: boolean;
   file: string;
   fitted: boolean;
+  /** The fitted line is in the dots' own ink. */
+  same: boolean;
 };
 
 function shareOf(p: Picture, b: Box, c: Rgb): number {
@@ -539,6 +550,24 @@ function worded(c: Ctx, x: number, y: number): boolean {
   return ink >= 8 && cols.filter((n) => n < 2).length >= 3;
 }
 
+/** Dots of see-through ink that are darker at their middle than the others of their set, with no second dot found beside them to say why. */
+function coated(q: Layers, readings: Reading[], r: number): number {
+  let n = 0;
+  for (const set of new Set(readings.map((d) => d.set))) {
+    const own = readings.filter((d) => d.set === set),
+      coat = own.map((d) => {
+        const v: number[] = [];
+        for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) v.push(q.coats?.[(Math.floor(d.py) + y) * q.w + Math.floor(d.px) + x] ?? 1);
+        return median(v);
+      }),
+      usual = median(coat);
+    own.forEach((d, k) => {
+      if (coat[k]! > usual * 1.12 && !own.some((o) => o !== d && Math.hypot(o.px - d.px, o.py - d.py) < 1.1 * r)) n++;
+    });
+  }
+  return n;
+}
+
 function cloud(c: Ctx): Read {
   const { a, q } = c,
     readings: Reading[] = [],
@@ -546,7 +575,7 @@ function cloud(c: Ctx): Read {
   let odd = 0;
   for (const i of c.real) {
     const told = a.marks.filter((m) => m.set === i + 1).map((m) => toldAt(c, m)),
-      f = fieldOf(q, i + 1, told, c.fitted);
+      f = fieldOf(q, i + 1, told, c.same, c.fitted && !c.same);
     if (!f) return refuse("no marks");
     const got = dotsOf(f);
     odd += got.odd;
@@ -559,6 +588,9 @@ function cloud(c: Ctx): Read {
     }
   }
   if (!readings.length) return refuse("no marks");
+  const under = c.fitted ? 0 : coated(q, readings, (shapes[0] as { r: number }).r);
+  if (under > Math.max(2, readings.length * 0.1)) return refuse("pile");
+  if (under) c.notes.push(`${under === 1 ? "One dot is" : `${under} dots are`} darker than the rest, so more than one may lie there. ${under === 1 ? "It is" : "Each is"} read as one.`);
   if (odd > Math.max(0, readings.length * 0.03)) return refuse("pile");
   if (c.fitted) c.notes.push("The fitted line on your graph is left out. It isn't a reading.");
   if (c.bottom.kind === "names")
@@ -804,7 +836,7 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
   /* 1. What was read, drawn again and laid over the picture. */
   for (const r of readings)
     for (const y of [r.lowAt, r.highAt]) if (y !== undefined) shapes.push({ set: r.set + 1, kind: "stem", x: r.px, from: r.py, to: y });
-  const over = left(c.q, shapes, c.fitted ? 2 : 0);
+  const over = left(c.q, shapes, c.same ? 2 : 0);
   /* 2. Haiku's own readings against the ink's. */
   let ok = 0,
     n = 0;

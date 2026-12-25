@@ -76,12 +76,23 @@ export function barsOf(p: Picture, q: Layers, set: number): Bar[] {
       if (z && Math.abs(top[x]! - z.t) <= 1 && Math.abs(foot[x]! - z.b) <= 1) z.r = x + 1;
       else runs.push({ l: x, r: x + 1, t: top[x]!, b: foot[x]! });
     }
+    // An error bar in the bar's own ink stands on it as a few thin strokes, where a taller bar between two others would be full.
+    const strokes = (l: number, r: number, t: number, foot2: number) => {
+      let high = t,
+        n = 0;
+      for (let x = l; x < r; x++) {
+        if (top[x]! < 0 || top[x]! > t + 2 || Math.abs(foot[x]! - foot2) > 2) return false;
+        high = Math.min(high, top[x]!);
+      }
+      for (let y = high; y < t - 1; y++) for (let x = b.l + l; x < b.l + r; x++) n += m[y * w + x]!;
+      return t - high > 3 && n < (t - high) * (r - l) * 0.5;
+    };
     // Columns cut short by a thin upright line (an error bar) belong to the bars beside them.
     const wide = runs.filter((z) => z.r - z.l >= 3 && z.b - z.t >= 1),
       joined: typeof wide = [];
     for (const z of wide) {
       // The notch a thick error bar leaves is wide enough to look like a bar itself; the bar goes on at the same height beyond it.
-      const k = joined.findLastIndex((y) => Math.abs(z.t - y.t) <= 2 && Math.abs(z.b - y.b) <= 2 && z.l - y.r <= Math.max(6, (b.r - b.l) * 0.08, Math.min(z.r - z.l, y.r - y.l) * 0.5));
+      const k = joined.findLastIndex((y) => Math.abs(z.t - y.t) <= 2 && Math.abs(z.b - y.b) <= 2 && (z.l - y.r <= Math.max(6, (b.r - b.l) * 0.08, Math.min(z.r - z.l, y.r - y.l) * 0.5) || strokes(y.r, z.l, z.t, z.b)));
       if (k < 0) joined.push({ ...z });
       else {
         joined[k]!.r = z.r;

@@ -64,6 +64,12 @@ export function left(q: Layers, shapes: Shape[], spare: number): { bare: number;
           one = Math.min(one, 60);
         }
     }
+    // A hollow mark: nothing at its middle, so only its rim has to be there, and a line that runs behind it is out of sight.
+    const dots = own.flatMap((s) => (s.kind === "dot" ? [s] : [])),
+      open = dots.filter((s) => [-1, 0, 1].every((v) => !who[Math.floor(s.y + v) * w + Math.floor(s.x + v)]));
+    for (const s of open.length > dots.length * 0.5 ? dots : open)
+        for (let y = Math.max(0, Math.floor(s.y - s.r)); y < Math.min(h, s.y + s.r); y++)
+          for (let x = Math.max(0, Math.floor(s.x - s.r)); x < Math.min(w, s.x + s.r); x++) if (!who[y * w + x] && Math.hypot(x + 0.5 - s.x, y + 0.5 - s.y) < s.r * 0.75) drawn[y * w + x] = 0;
     let ink = 0,
       out = 0,
       put = 0,

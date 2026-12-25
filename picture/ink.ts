@@ -5,14 +5,16 @@ import { blobs, chroma, far, hue, light, type Blob, type Box, type Picture, type
 export type Ink = { colour: Rgb; n: number };
 
 /** The colours drawn in a box, each at its fullest: a pixel counts only when its neighbours are no further from the background than it is. */
-export function inksIn(p: Picture, b: Box, ground: Rgb): Ink[] {
+export function inksIn(p: Picture, b: Box, ground: Rgb, solid = false): Ink[] {
   const bins = new Map<number, { n: number; s: Rgb }>(),
     [l, t, r, d] = [Math.max(1, Math.floor(b.l)), Math.max(1, Math.floor(b.t)), Math.min(p.w - 1, Math.ceil(b.r)), Math.min(p.h - 1, Math.ceil(b.b))],
     off = (x: number, y: number) => far(p.at(x, y), ground);
   for (let y = t; y < d; y++)
     for (let x = l; x < r; x++) {
       const o = off(x, y);
-      if (o < 45 || off(x - 1, y) > o + 8 || off(x + 1, y) > o + 8 || off(x, y - 1) > o + 8 || off(x, y + 1) > o + 8) continue;
+      // Bars may be filled in a very pale grey. A grid line may be as pale, but it is never this many pixels deep both ways.
+      if (o < (solid ? 30 : 45) || (o < 45 && [-2, 2].some((v) => Math.abs(off(x + v, y) - o) > 6 || Math.abs(off(x, y + v) - o) > 6))) continue;
+      if (off(x - 1, y) > o + 8 || off(x + 1, y) > o + 8 || off(x, y - 1) > o + 8 || off(x, y + 1) > o + 8) continue;
       const c = p.at(x, y),
         k = ((c[0] >> 4) << 8) | ((c[1] >> 4) << 4) | (c[2] >> 4),
         q = bins.get(k) ?? { n: 0, s: [0, 0, 0] as Rgb };
@@ -27,7 +29,7 @@ export function inksIn(p: Picture, b: Box, ground: Rgb): Ink[] {
     if (near) near.n += q.n;
     else out.push({ ...q });
   }
-  return out.filter((q) => q.n >= 12).slice(0, 16);
+  return out.filter((q) => q.n >= (far(q.colour, ground) < 45 ? 200 : 12)).slice(0, 16);
 }
 
 const HUES: Record<string, number> = {
@@ -140,10 +142,11 @@ export function alike(a: Rgb, b: Rgb, ground: Rgb, solid: boolean): boolean {
 
 /** Every pixel of the graph given to a set (from 1), to dark ink such as an axis or an outline (DARK), or to nobody (0), and how full of that ink it is. */
 export const DARK = 99;
-export type Layers = { w: number; h: number; who: Uint8Array; full: Float32Array; ground: Rgb };
+export type Layers = { w: number; h: number; who: Uint8Array; full: Float32Array; /** The same, past full: see-through ink over more of itself is darker than one coat. */ coats?: Float32Array; ground: Rgb };
 export function layers(p: Picture, b: Box, inks: (Rgb | null)[], ground: Rgb, solid = false): Layers {
   const who = new Uint8Array(p.w * p.h),
     full = new Float32Array(p.w * p.h),
+    coats = new Float32Array(p.w * p.h),
     all: { k: number; c: Rgb; u: Rgb; n: number }[] = [],
     add = (k: number, c: Rgb) => {
       const u = c.map((v, i) => v - ground[i]!) as Rgb;
@@ -158,7 +161,8 @@ export function layers(p: Picture, b: Box, inks: (Rgb | null)[], ground: Rgb, so
       if (Math.hypot(...d) < 20) continue;
       let k = 0,
         f = 0,
-        off = 68;
+        off = 68,
+        coat = 1;
       // Filled shapes are mostly their own plain colour, so there a pale grey is a pale grey and no thin black.
       if (solid) {
         let near = 26;
@@ -173,14 +177,15 @@ export function layers(p: Picture, b: Box, inks: (Rgb | null)[], ground: Rgb, so
           m = Math.max(0, Math.min(1.7, s)),
           o = Math.hypot(d[0] - m * q.u[0], d[1] - m * q.u[1], d[2] - m * q.u[2]);
         const cost = o + 14 * Math.max(0, s - 1);
-        if (cost < off && m > 0.12) [k, f, off] = [q.k, Math.min(1, m), cost];
+        if (cost < off && m > 0.12) [k, f, off, coat] = [q.k, Math.min(1, m), cost, s];
       }
       if (k) {
         who[y * p.w + x] = k;
         full[y * p.w + x] = f;
+        coats[y * p.w + x] = coat;
       }
     }
-  return { w: p.w, h: p.h, who, full, ground };
+  return { w: p.w, h: p.h, who, full, coats, ground };
 }
 
 export const maskOf = (q: Layers, k: number, least = 0.45): Uint8Array => {
@@ -272,4 +277,11 @@ export function legendIn(p: Picture, q: Layers, a: PictureAnswer): Box | null {
 }
 export function wipe(q: Layers, b: Box): void {
   for (let y = Math.max(0, Math.floor(b.t)); y < Math.min(q.h, b.b); y++) q.who.fill(0, y * q.w + Math.max(0, Math.floor(b.l)), y * q.w + Math.min(q.w, Math.ceil(b.r)));
+  // The key's own frame goes with it: a thin box a little way outside it, all the way round.
+  const m = new Uint8Array(q.who.length);
+  for (let i = 0; i < m.length; i++) m[i] = q.who[i] && q.full[i]! > 0.3 ? 1 : 0;
+  for (const f of blobs(m, q.w, q.h)) {
+    const out = [b.l - f.l, f.r - b.r, b.t - f.t, f.b - b.b];
+    if (out.every((v) => v > -3 && v < 40) && f.n < 3.2 * 2 * (f.r - f.l + f.b - f.t)) for (const i of f.at) q.who[i] = 0;
+  }
 }
