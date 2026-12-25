@@ -354,7 +354,22 @@ export const pattern: Kin = {
       yu = g.col("y")?.unit,
       xu = g.col("x")?.unit,
       [x0, x1] = [Math.min(...xs), Math.max(...xs)],
-      top = z * 1.24 + 18,
+      // On a phone a many-banded pattern leaves no clear corner, so what the fit gives stands over the curve.
+      over = s.phone
+        ? (["apart", "wide"] as const).flatMap((k) => {
+            const e = slits(g)[k];
+            return e
+              ? [
+                  [
+                    { text: `${k === "apart" ? "Slits" : "Each"} ${number(e[0], 4)}${xu ? ` ${xu}` : ""} ${k}`, weight: "b" as const },
+                    ...(e[1] ? [{ text: ` label says ${number(e[1], 2)}` }] : []),
+                  ],
+                ]
+              : [];
+          })
+        : [],
+      down = over.length ? over.length * (s.tag * 1.4) + 10 : 0,
+      top = down + z * 1.24 + 18,
       foot = top + (s.phone ? 250 : 290),
       YS = tight(Math.min(0, ...ys), Math.max(...ys, q.p[0]!), foot, top, { n: 5, air: 0.03 }),
       miss = q.on.map((d) => d.y - q.at(d.x)),
@@ -369,7 +384,14 @@ export const pattern: Kin = {
       x = XS.at,
       y = YS.at,
       rad = Math.max(1.5, Math.min(3, ((right - left) / all.length) * 0.75));
-    leftAxis(s, y, YS.ticks, left, right, `${g.name("y")}${yu ? `, ${yu}` : ""}`, 0, { grid: true });
+    leftAxis(s, y, YS.ticks, left, right, `${g.name("y")}${yu ? `, ${yu}` : ""}`, down, { grid: true });
+    over.forEach((row, k) => {
+      let at = 0;
+      for (const l of row) {
+        s.write("finding", [l], at, k * s.tag * 1.4);
+        at += s.size([l]).w + 5;
+      }
+    });
     const steps = Math.ceil((right - left) / 1.5),
       curve = Array.from({ length: steps + 1 }, (_, k): P => {
         const v = x0 + ((x1 - x0) * k) / steps;
@@ -418,13 +440,8 @@ export const pattern: Kin = {
       const b = { x: px - 4, y: py, w: size.w + 6, h: size.h };
       return !s.room.under(b) && s.room.free(b, 4);
     });
-    if (spot) s.write("finding", words, spot[0], spot[1], "start", { halo: true });
-    else {
-      const both = (["apart", "wide"] as const).flatMap((k) =>
-        L[k] ? [`${number(L[k]![0], 4)}${xu ? ` ${xu}` : ""} ${k}${L[k]![1] ? ` (label ${number(L[k]![1], 2)})` : ""}`] : [],
-      );
-      s.below.push(both.length ? `Slits ${both.join(", ")}.` : `${words.map((w) => w.text).join(" ")}.`);
-    }
+    if (!over.length && spot) s.write("finding", words, spot[0], spot[1], "start", { halo: true });
+    else if (!over.length) s.below.push(`${words.map((w) => w.text).join(" ")}.`);
     for (const d of q.off.slice(0, 1)) s.callout("groups", [[{ text: "left out" }]], { x: x(d.x), y: y(d.y), r: 4 }, box, { near: 8, far: 80 });
     // The strip under it, on the same places: how far each reading stands from the curve.
     s.write("ground", [{ text: `What the curve missed${yu ? `, ${yu}` : ""}`, size: z, tone: "muted" as const }], 0, foot + 14);

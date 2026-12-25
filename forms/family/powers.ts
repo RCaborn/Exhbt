@@ -248,9 +248,11 @@ export const powers: Kin = {
             : []),
           [name, { text: slope }],
         ],
-        spots = [0.45, 0.3, 0.6, 0.15, 0.8].map((k) => q.on[Math.floor((q.on.length - 1) * k)]!).map((p) => ({ x: x(p.x), y: y(q.at(p.x)), r: 6 }));
-      const put = spots.some((p) =>
-        s.callout("finding", lines, p, box, { far: 90, near: 12, prefer: [q.b > 0 ? 0.7 : -0.7, 1], only: true, line: false }),
+        spots = [0.45, 0.3, 0.6, 0.15, 0.8, 0]
+          .map((k) => q.on[Math.floor((q.on.length - 1) * k)]!)
+          .map((p) => ({ x: x(p.x), y: y(q.at(p.x)), r: 6 }));
+      const put = lines.some((l) =>
+        spots.some((p) => s.callout("finding", [l], p, box, { far: 90, near: 12, prefer: [q.b > 0 ? 0.7 : -0.7, 1], only: true, line: false })),
       );
       if (!put)
         near(
