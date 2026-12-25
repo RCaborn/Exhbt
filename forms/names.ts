@@ -15,6 +15,11 @@ import type { Vouched } from "./types";
  */
 type Line = string | ((g: Graph, v: Vouched) => string);
 const at = (g: Graph, k: string, or: string) => String(set<string | number>(g, k, "") || or);
+/** What a strip of `tracks` is called: the place before the thing, where there are several places. */
+const strip = (g: Graph, v: Vouched): string => {
+  const k = v.key.split(":")[1]!;
+  return k === "sum" ? at(g, "sumName", "Together") : g.name(k);
+};
 const less = (v: Vouched, a: string, b: string) => (v.value < 0 ? a : b);
 const wide = (v: Vouched) => (v.unit === "%" ? "share of " : "");
 /** The curve of a set: lines are numbered from nought, and one alone has no name worth giving. */
@@ -584,6 +589,30 @@ const NAMES: Record<string, Record<string, Line>> = {
     since: "{rows} from {0} on",
     before: "{rows} before {0}",
     mark: "The year {0}",
+  },
+  tracks: {
+    lag: (g, v) => `How far apart ${low(g.name(v.key.split(":")[1]!))} and ${low(g.name(v.key.split(":")[2]!))} were highest`,
+    sum: (g, v) => `${strip(g, v)}, in all`,
+    level: "The level to pass",
+    first: "The first reading past the level",
+    past: "Readings past the level",
+    max: (g, v) => `${strip(g, v)}, highest`,
+    maxAt: (g, v) => `Where ${low(strip(g, v))} was highest`,
+    min: (g, v) => `${strip(g, v)}, lowest`,
+    minAt: (g, v) => `Where ${low(strip(g, v))} was lowest`,
+    from: (g, v) => `${strip(g, v)}, at the start`,
+    to: (g, v) => `${strip(g, v)}, at the end`,
+    at: (g, v) => `${strip(g, v)} at level ${Number(v.key.split(":")[2]) + 1}`,
+    times: "How many times as much one had as the other",
+    n: (g) => `${cap(at(g, "steps", "readings"))} in all`,
+    strips: "Things measured",
+    up: "Times the grains get coarser upwards",
+    down: "Times the grains get finer upwards",
+    total: "Thickness of the whole section",
+    rock: "{0}, thickness in all",
+    share: "{0}, share of the section",
+    count: "Beds of {0}",
+    bed: (g, v) => `Bed ${Number(v.key.split(":")[1]) + 1}, thickness`,
   },
   control: {
     out: "{rows} outside the limits",

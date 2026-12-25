@@ -35,6 +35,7 @@ const WAYS: Record<string, () => Promise<Form>> = {
   sift: async () => (await import("./sift")).sift,
   spans: async () => (await import("./spans")).spans,
   stay: async () => (await import("./stay")).stay,
+  tracks: async () => (await import("./tracks")).tracks,
   tree: async () => (await import("./tree")).tree,
 };
 const COMING = new Map<string, Promise<void>>();
