@@ -106,6 +106,16 @@ A search for the readings behind the copied numbers found every reading in 5 of 
 
 All of these projects were made up for the tests. Two reviewers then tried to break it inside the app. They got through with a number copied from the wrong table, with a wrong unit, and with an unchecked graph that went live once its rows were lost. Those are mended, each with a check (`e2e/graphs-round5-sceptic.spec.ts`, `e2e/graphs-keeping.spec.ts`).
 
+## The newer kinds
+
+Some data needs a picture of its own: a map, a Gantt chart, a survival curve, a network. Each of those is a file in `lib/graphs/forms/` that says when it applies, which numbers it stands behind, how it is drawn, and what table lies under it.
+
+- **Code picks, the AI chooses.** Code reads the files and lists up to eight pictures they could make, one line each, in a `<pictures>` block. The AI answers with a code from that list ("O2") and may give a title. It never sends the rows or a number for such a picture. The server lets a line through only if it has the shape code writes (`lib/graph-wire.ts`).
+- **The form vouches for its own numbers.** Every number in the words carries the key of a number the form works out from the rows. The server works it out again, and refuses the graph if it differs (`byItself` in `lib/graphs/recheck.ts`). Where the form finds the title untrue of its picture, the person is asked to look at the title.
+- **The plain chart is the form's own table**: bars where it holds one number for each name, or its first rows and as many columns as leave room in the page's 200 words (`lib/graph-twin.ts`).
+- **One yes still covers the graph.** A map of 33 boroughs is confirmed the way a cloud of 400 readings is: the person looks at it, opens the table behind it if they want each number, and says it is right.
+- A server loads every form (`lib/graphs/forms/all.ts`). A browser fetches only the one it has to draw (`forms/one.ts`).
+
 ## The switch
 
 `EXHBT_GRAPHS` (`lib/graphs-switch.ts`) is off unless it is `on`. It decides whether new drafts ask for one of these graphs. A project that already holds one draws it either way, and can go on being edited. With the switch off, no recipe can be saved into a project that has none.

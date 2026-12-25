@@ -116,6 +116,15 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
     // A graph with a part that never gets shorter, such as a strip of dots under its curves, runs past the height it was given: it is given less.
     let tall = high;
     let l = layout(g, Math.round(w * k), { look, height: tall, id });
+    // A phone has no foot to run past: a little over is only a little taller, and keeps every line's name where a shorter drawing would lose one.
+    const over = Math.ceil(reachOf(l));
+    if (room.h === null && over > high * 1.01 && over < high * 1.2) {
+      const cut = layout(g, Math.round(w * k), { look, height: Math.round(high - (over - high) * 1.3 - 2), id });
+      if (cut.said.some((t) => NAMELESS.test(t)) && !l.said.some((t) => NAMELESS.test(t))) {
+        high = over;
+        return { ...ends(l), tall };
+      }
+    }
     for (let go = 0; go < 5 && reachOf(l) > high * 1.01 && tall > high * 0.4; go++) {
       tall = Math.round(tall - (reachOf(l) - high) * 1.3 - 2);
       l = layout(g, Math.round(w * k), { look, height: tall, id });
@@ -159,8 +168,8 @@ function ownView(g: Checked, look: Look, at: ViewName, room: Room, id: string): 
   const most = room.h ?? room.w * 1.45;
   let best: { l: Laid; fills: number } | undefined;
   for (const k of room.h === null ? [1] : OWN_SCALES) {
-    // No form is drawn narrower than the smallest phone.
-    const l = layout(g, Math.max(320, Math.round(room.w / k)), { look, id }), fit = Math.min(room.w / l.width, most / l.height, 1.2), fills = fit * fit * l.width * l.height;
+    // At the narrowest phone's 320 a line can lose its name, and at 340 it has it.
+    const l = layout(g, Math.max(340, Math.round(room.w / k)), { look, id }), fit = Math.min(room.w / l.width, most / l.height, 1.2), fills = fit * fit * l.width * l.height;
     if (fit >= LEAST && (!best || fills > best.fills * 1.02)) best = { l, fills };
   }
   if (best) return view(best.l);

@@ -102,8 +102,8 @@ export type Fill =
   | { how: "lines"; /** Where each fifth of the places ends. */ ends: number[] }
   | { how: "size"; from: number; most: number };
 const PHONE = 340,
-  wide = (g: Graph) => set(g, "w", 8),
-  tall = (g: Graph) => set(g, "h", 8);
+  wide = (g: Graph) => Math.min(60, set(g, "w", 8)),
+  tall = (g: Graph) => Math.min(60, set(g, "h", 8));
 const gapAt = (cell: number) => (cell >= 60 ? 7 : cell >= 34 ? 4 : cell >= 22 ? 3 : 2);
 /** How wide and how tall a square is where the map has so much room. */
 function cellAt(g: Graph, w: number, h: number, phone: boolean): { cw: number; ch: number; gap: number } {

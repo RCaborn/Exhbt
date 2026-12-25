@@ -91,6 +91,7 @@ for (const [id, kind, name, typed] of WALK)
     await page.locator("[data-topbar] .xe-publish").click();
     const step = page.locator('dialog[data-sheet="publish"]');
     await step.getByRole("button", { name: "Publish changes", exact: true }).click();
+    await expect(step.getByText("Your changes are live on your exhbt.")).toBeVisible();
     await expect.poll(async () => { const p = (await readStored(page, at.id)).published; return p ? JSON.stringify(graphIn(normaliseDoc(p)).recipe) === JSON.stringify(kept.recipe) : false; }, { timeout: 20_000 }).toBe(true);
     await page.goto(at.url);
     await expect(main(page).locator("svg:visible")).toHaveCount(1);
@@ -103,7 +104,8 @@ test("a reader presses a graph of each kind once its code has come, and a kind t
   await put(request, "ownread", ids);
   for (const [id, kind] of WALK) {
     await page.goto(`/p/ownread/g${id}`);
-    await main(page).scrollIntoViewIfNeeded();
+    // The script's own drawing takes the server's place as it arrives, so nothing is held on to until it has.
+    await page.locator(".graph").first().evaluate((e) => e.scrollIntoView({ block: "center" }));
     const tip = page.locator(".graph .gx-tip").first();
     await expect(tip, kind).toBeAttached();
     await main(page).focus();

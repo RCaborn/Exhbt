@@ -1,9 +1,12 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import type { ExhbtDoc, SectionOf } from "../lib/exhbt/blocks";
 import { NEW_THEMES } from "../lib/every-theme";
 import { DRAFT_WITH_AI } from "./add-exhbt";
 import { buildAhead, NO_ONES_ID, uniqueEmail } from "./helpers";
 import { waitForSaved } from "./editor";
+import { FIXTURES } from "./graphs";
 import { READY } from "./page-editor";
 
 /**
@@ -31,8 +34,13 @@ async function logIn(page: Page, on: boolean) {
 }
 const events = async (page: Page, name: string) => ((await (await page.request.get(`/dev/measure?events=${name}`)).json()) as { events: { props: Record<string, unknown> }[] }).events;
 
-/** Drafts a project from the write-up and the table; the calls made to the graph's address, and the project. */
-async function draftOne(page: Page, cue = ""): Promise<{ id: string; asked: string[] }> {
+type Sent = { name: string; mimeType: string; buffer: Buffer };
+const TWO: Sent[] = [
+  { name: "report.txt", mimeType: "text/plain", buffer: Buffer.from(WORDS) },
+  { name: "queues.csv", mimeType: "text/csv", buffer: Buffer.from(CSV) },
+];
+/** Drafts a project from the write-up and the table, or the files given; the calls made to the graph's address, and the project. */
+async function draftOne(page: Page, cue = "", files = TWO): Promise<{ id: string; asked: string[] }> {
   const asked: string[] = [];
   page.on("request", (r) => {
     const at = new URL(r.url()).pathname;
@@ -40,10 +48,7 @@ async function draftOne(page: Page, cue = ""): Promise<{ id: string; asked: stri
   });
   await page.goto(DRAFT_WITH_AI);
   await expect(page.locator("form[data-ready=true]")).toBeAttached();
-  await page.locator("#files").setInputFiles([
-    { name: "report.txt", mimeType: "text/plain", buffer: Buffer.from(WORDS) },
-    { name: "queues.csv", mimeType: "text/csv", buffer: Buffer.from(CSV) },
-  ]);
+  await page.locator("#files").setInputFiles(files);
   await expect(page.getByTestId("file-status").filter({ hasText: "uploaded" })).toHaveCount(2);
   if (cue) await page.locator("#notes").fill(cue);
   await page.getByRole("button", { name: "Draft my write-up" }).click();
@@ -87,6 +92,31 @@ test("the editor opens at once, says a graph is being made, and the graph takes 
   await waitForSaved(page);
   expect((await storedDoc(page, id)).sections.some((s) => s.kind === "graph" && s.recipe)).toBe(false);
 });
+
+// Each of these needs a picture the older kinds can't draw. The drawing's code is fetched when the graph arrives.
+const ROADS = join(FIXTURES, "roads"), XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+for (const [name, form] of [["drinking-fountains", "places"], ["gym-members-staying", "stay"], ["advice-network", "net"], ["corrie-aspect", "clock"], ["renting-timeline", "events"], ["union-election-odds", "ranges"], ["extension-programme", "spans"], ["soil-texture", "thirds"]] as const)
+  test(`a report and its file become a graph of a newer kind: ${form}`, async ({ page }) => {
+    const broke: string[] = [];
+    page.on("pageerror", (e) => broke.push(e.message));
+    await logIn(page, true);
+    const files = readdirSync(join(ROADS, name)).map((f) => ({ name: f, mimeType: f.endsWith(".xlsx") ? XLSX : f.endsWith(".csv") ? "text/csv" : "text/markdown", buffer: readFileSync(join(ROADS, name, f)) }));
+    const { id } = await draftOne(page, "stand-in: graph picture", files);
+    await expect(line(page)).toContainText(/Your graph is (ready|in)\./, { timeout: 60_000 });
+    const add = line(page).getByRole("button", { name: "Add it" });
+    if (await add.isVisible()) await add.click();
+    await expect(line(page)).toContainText("Your graph is in.");
+    await waitForSaved(page);
+    const kept = (await storedDoc(page, id)).sections.filter((s): s is SectionOf<"graph"> => s.kind === "graph" && !!s.recipe);
+    expect(kept.map((s) => s.recipe!.form)).toEqual([form]);
+    // Nobody has said it is right yet, so it can't go live.
+    expect(kept[0]!.said).toBe("");
+    await line(page).getByRole("button", { name: "Show it" }).click();
+    const drawn = page.locator(`${READY} [data-section-id="${kept[0]!.id}"] .graph svg`).first();
+    await expect(drawn).toBeInViewport();
+    expect(await drawn.innerHTML()).not.toMatch(/NaN|undefined/);
+    expect(broke).toEqual([]);
+  });
 
 test("nothing to draw: the drafted chart stays and the line goes", async ({ page }) => {
   await logIn(page, true);
