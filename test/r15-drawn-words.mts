@@ -138,7 +138,7 @@ is("every reason has a sentence", !blunt.length, blunt.join("\n     "));
 // What was left behind is said.
 const notes = async (id: string) => graphsOf(await drawnPdf(id))[0]!.notes!.join(" ");
 is("loose dots", /loose dots stand beyond the lines of the boxes/.test(await notes("p01-box")));
-is("a fitted line", /line fitted through the readings is left out/.test(await notes("p16-fit")));
+is("a fitted line", /line drawn through the readings is left out/.test(await notes("p16-fit")));
 is("a limit", /"Legal limit" stands at 10 and is left out/.test(await notes("p34-limit")), await notes("p34-limit"));
 is("readings off the edge", /At least 3 readings run off the edge/.test(await notes("p21-lines-under-key")));
 end();

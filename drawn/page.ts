@@ -242,7 +242,8 @@ export async function readPage(page: Page, pageNo: number, codes: Codes, turn = 
   shareTitles(built, runs);
   for (const { g, c } of built) {
     const own = [...(c.X?.runs ?? []), ...(c.Y?.runs ?? [])];
-    if (own.length > 3 && own.every((r) => r.dx < 0.02)) {
+    // names and numbers can all be printed sideways on an upright graph (R's las = 3): a key that reads level says it stands the right way up
+    if (own.length > 3 && own.every((r) => r.dx < 0.02) && !g.legend) {
       out.lying = true;
       g.blockers.push("the graph lies on its side");
     }

@@ -123,6 +123,8 @@ export function barsOf(bars: Shape[], F: Box, X: Axis | null, Y: Axis | null, vx
   const bv = read(base),
     range = Math.abs(read(f1) - read(f0));
   if (val.fit!.scale === "linear" && Math.abs(bv) > 0.01 * range) {
+    // pieces that add up start at nought; tiles stand anywhere, and the ones at the edge are often cut
+    if (v.stacked) return fail("a grid of coloured tiles; its values are in the colours");
     if (near(base, f0, 1)) g.notes.push(`the bars start at ${sig(bv, 4)}, so their lengths can't be compared`);
     else return fail(`the bars start at ${sig(bv, 4)}, which is neither nought nor the edge of the graph`);
   } else if (zero != null && read(f0) > 0.01 * range && val.fit!.scale === "linear")

@@ -259,7 +259,14 @@ function notesOf(g: Figure, trend: boolean, unnamed: string | false, y: string, 
   out.push(
     `These numbers were read off ${/^fig/.test(partOf(g)) ? partOf(g) : `the graph on ${partOf(g)}`}${fine ? `, each to within about ${Number(fine.toPrecision(1))}${unit ? ` ${unit}` : ""}` : ""}.`,
   );
-  if (trend) out.push("The line fitted through the readings is left out, because it isn't a reading itself.");
+  if (trend) {
+    const n = g.series.filter((s) => s.kind === "straight line" || s.kind === "curve").length;
+    out.push(
+      n === 1
+        ? "The line drawn through the readings is left out, because it isn't a reading itself."
+        : "The lines drawn with the readings are left out, because they aren't readings themselves.",
+    );
+  }
   if (unnamed) out.push(`The graph doesn't name its ${unnamed}s, so they are numbered in the order they were drawn.`);
   if (g.loose)
     out.push(

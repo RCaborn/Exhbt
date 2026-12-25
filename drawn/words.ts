@@ -102,7 +102,13 @@ export function wordsFor(
   // a line of a paragraph runs past the graph, or has another as long beside it
   const ofText = (r: Run) =>
     body.some(
-      (o) => near(o.y, r.y, 1.5) && o.x0 <= r.box[0] + 1 && o.x1 >= r.box[2] - 1 && (o.x1 > X1 + 60 || o.x0 < X0 - 100) && o.str.length > 40,
+      (o) =>
+        near(o.y, r.y, 1.5) &&
+        o.x0 <= r.box[0] + 1 &&
+        o.x1 >= r.box[2] - 1 &&
+        o.x1 - o.x0 > 1.5 * r.w &&
+        (o.x1 > X1 + 10 || o.x0 < X0 - 10) &&
+        o.str.length > 40,
     ) ||
     body.some(
       (o) =>
