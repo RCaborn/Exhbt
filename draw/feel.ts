@@ -17,6 +17,9 @@ const NS = "http://www.w3.org/2000/svg";
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches,
   stop = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 
+/** As wide as a drawing is on paper, where a printed page gives it one column of two. */
+const PAPER = 340;
+
 export function feel(root: HTMLElement, g: Checked) {
   const stops = [...root.querySelectorAll<HTMLElement>(".gx-plot")].map((el) => {
     const c = el.dataset.mini === undefined ? g : miniOf(g, Number(el.dataset.mini));
@@ -142,7 +145,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const draw = () => {
     const at = Number(el.dataset.asSent) || 0,
       w = at || Math.floor(parseFloat(getComputedStyle(el).width));
-    if (!w || (w === width && sent === !!at)) return;
+    if (paper || !w || (w === width && sent === !!at)) return;
     width = w;
     sent = !!at;
     put();
@@ -150,6 +153,22 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     // Out of sight it still has a place, and on a page that has got narrower that place would be past its edge.
     tip.style.transform = "";
   };
+  /* On paper two columns share the page, and a drawing made for a screen would shrink into one with its letters half their size. A narrow one is drawn for it, and the reader's own comes back after. */
+  let paper = false;
+  const toPaper = () => {
+      if (width <= PAPER) return;
+      hide();
+      paper = true;
+      sent = false;
+      width = PAPER;
+      put();
+    },
+    fromPaper = () => {
+      if (!paper) return;
+      paper = false;
+      width = 0;
+      draw();
+    };
 
   /** Where the graph's own words stand, but for the numbers along its scales. */
   let words: { x: number; y: number; w: number; h: number }[] | null = null;
@@ -386,7 +405,11 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const watch = new ResizeObserver(draw);
   watch.observe(el);
   draw();
+  addEventListener("beforeprint", toPaper);
+  addEventListener("afterprint", fromPaper);
   return () => {
+    removeEventListener("beforeprint", toPaper);
+    removeEventListener("afterprint", fromPaper);
     watch.disconnect();
     cancelAnimationFrame(glide);
     cancelAnimationFrame(ask);
