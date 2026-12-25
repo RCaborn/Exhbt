@@ -164,7 +164,7 @@ export type Raw = {
  */
 export function finish(f: Form, q: Raw, told: Told, text: string): Made {
   const by = q.by ?? "name", names = q.data.cols.find((c) => c.name === by)?.levels ?? [], y = q.y ?? q.data.cols.filter((c) => c.type === "number").slice(0, 1).map((c) => c.name), misses: string[] = [];
-  const notes = [...new Set([...(q.t.notes ?? []).filter((n) => /\bleft out\b/.test(n)) /* rows the file's own reader dropped, by the write-up's word */, ...(q.notes ?? [])])].slice(0, 8);
+  const notes = [...new Set([...(q.t.notes ?? []).filter((n) => /\bleft out\b/.test(n)) /* rows the file's own reader dropped, by the write-up's word */, ...(q.t.recast ?? []), ...(q.notes ?? [])])].filter((n) => !(q.t.recast && /^(?:The|\d+) "[^"]*" rows? /.test(n)) /* the total of a table worked out here is drawn */).slice(0, 8);
   const base: Recipe = { v: 1, form: f.id, ...(q.set ? { set: q.set } : {}), table: q.t.id, y, ...(names.length ? { by } : {}), names: q.names, title: "", minis: [], facts: [], stated: [], from: q.t.from, origin: "ai", misses, ...(notes.length ? { notes } : {}) };
   const dress = (title: string, strong: readonly string[], own: boolean): { g: Checked; loose: string[] } => {
     const strongs = about(names, title, strong), bare: Recipe = { ...base, ...(strongs.length ? { strongs } : {}) }, ties = new Ties(f.facts(new Graph(bare, q.data)), `${text}\n${Object.values(q.names).join(". ")}` /* "their 100 m time", where the column is headed 100 m */, q.t.id), t = ties.tie(title), n = !own && told.note?.text ? ties.tie(told.note.text) : null, s = told.tested ? new Ties([], text).tie(told.tested) : null;
