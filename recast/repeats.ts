@@ -1,4 +1,5 @@
 import { isGap, plainName, squash } from "../num";
+import { agrees, saysOf } from "../forms/curve/shared";
 import type { Material } from "../read-all";
 import type { Reading } from "../recast";
 import type { Col, Table } from "../table";
@@ -58,6 +59,23 @@ export function filled(t: Table, c: Col, rows: readonly number[], cols: readonly
     ? raw
     : null;
 }
+const NTH = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
+/** Whether the write-up sets one column against another: "plot A averaged 3.1 and plot C 5.2", or the first go against the fifth. Then they aren't goes at one thing. */
+function compared(cols: readonly Col[], go: string, own1: (c: Col) => number[], m: Material): boolean {
+  return (
+    cols.filter((c, k) => {
+      const v = own1(c),
+        name = wordsIn(c.name.replace(/\([^)]*\)/g, " ")).toLowerCase(),
+        tag = name.slice(go.length).trim(),
+        by = [
+          name,
+          `${go}s? [^.]{0,40}\\b${tag}`,
+          ...(/^\d+$/.test(tag) || k === cols.length - 1 ? [NTH[k]!, ...(k === cols.length - 1 ? ["last", "final"] : [])] : []),
+        ];
+      return v.length > 1 && saysOf(m).some((w) => w.dp > 0 && agrees(mean(v), w) && by.some((q) => new RegExp(`\\b${q}\\b`, "i").test(w.s)));
+    }).length >= 2
+  );
+}
 const stem = (c: Col): string =>
   wordsIn(c.name.replace(/\([^)]*\)/g, " "))
     .toLowerCase()
@@ -99,7 +117,7 @@ export const repeats: Reading = (m) =>
     const side = t.cols
         .map((c) => {
           const raw = c.made || cols.includes(c) ? null : filled(t, c, rows, cols);
-          return raw ? { ...c, raw } : c;
+          return raw ? { ...c, raw, type: "group" as const } : c;
         })
         .filter(
           (c) =>
@@ -137,6 +155,7 @@ export const repeats: Reading = (m) =>
       ].filter((v) => v.length > 1);
     const same = (v: number[]) => [mean(v), middle(v)].some((x) => printed(m, x));
     if (sets.filter(same).length < 2) return [];
+    if (compared(cols, go, (c) => rows.flatMap((_, k) => V[k]![cols.indexOf(c)] ?? []), m)) return [];
     // Which goes across: the one with fewer names, so that the picture stands on a phone.
     const [a, b] = two ? (lv(two[0]).length >= lv(two[1]).length ? two : [two[1], two[0]]) : [one!, null];
     if (b && lv(b).length > 5) return [];

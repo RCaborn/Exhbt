@@ -1025,7 +1025,9 @@ export const line: Kind = {
         names.name = cap(wordsFor(by));
         who = rows.map((i) => {
           const r = by.raw[i]!;
-          return /^\d+$/.test(r) ? `${cap(wordsFor(by).replace(/\s*(?:no\.?|number|id)$/i, ""))} ${r}` : r;
+          return /^\d+$/.test(r) && !(o.set?.now && /^(?:18|19|20)\d\d$/.test(r))
+            ? `${cap(wordsFor(by).replace(/\s*(?:no\.?|number|id)$/i, ""))} ${r}`
+            : r;
         });
       }
     }
@@ -1256,7 +1258,16 @@ export const line: Kind = {
       l = limit(g),
       uy = unitOf(g, "y");
     const named = !many ? [] : C.length <= 6 ? C : C.filter((c) => hot.includes(c.k)).slice(0, 6),
-      nameRow = (c: Curve) => fitRows(s, g.brief ? short(c.name) : c.name, s.phone ? 96 : 150, hot.includes(c.k) ? "b" : "r", 2),
+      // Three lines or more whose numbers are all at their ends: each number stands with its line's name, where there is room for it.
+      pinned = F.filter((q) => q.kind === "at"),
+      ended =
+        set(g, "now", "") !== "" &&
+        C.length > 2 &&
+        named.length === C.length &&
+        pinned.length === C.length &&
+        pinned.every((q) => q.x === Math.max(...C.flatMap((c) => c.X))),
+      nameOf1 = (c: Curve): string => (ended ? `${c.name} ${onIt(g, pinned.find((q) => q.of === c.k)!)}` : g.brief ? short(c.name) : c.name),
+      nameRow = (c: Curve) => fitRows(s, nameOf1(c), s.phone ? 96 : 150, hot.includes(c.k) ? "b" : "r", 2),
       nameW = named.length ? Math.max(...named.flatMap((c) => nameRow(c).map((q) => s.m(q, z, hot.includes(c.k) ? "b" : "r")))) + 16 : 0;
     const { y0, y1, yt } = high(g, l),
       over = nameRoom(s, g.title("y")),
@@ -1369,6 +1380,7 @@ export const line: Kind = {
       lead1 = (q: Found): boolean => paired(q) && q.at === F.find((p) => p.kind === "at")?.at,
       under1 = (q: Found): boolean => paired(q) && F.some((p) => p !== q && p.kind === "at" && p.at === q.at && p.y > q.y);
     for (const q of rings) {
+      if (ended && q.kind === "at") continue;
       const at = { x: x(q.x), y: y(q.y), r: 7 },
         up: [number, number] =
           q.kind === "min" || q.kind === "dip" || q.kind === "end" || under1(q)
@@ -1388,7 +1400,13 @@ export const line: Kind = {
             only: true,
           },
         );
-      if (!box && s.words) under(s, /^of /.test(q.words) ? `${sayPin(g, q)} ${q.words}.` : `${cap(q.words)}: ${sayPin(g, q)}`);
+      if (!box && s.words)
+        under(
+          s,
+          /^of /.test(q.words)
+            ? `${sayPin(g, q)} ${q.words}.`
+            : `${cap(paired(q) ? `${C.find((c) => c.k === q.of)?.name ?? ""}, ${q.words}` : q.words)}: ${sayPin(g, q)}`,
+        );
     }
     {
       const lit = new Set(set<number[]>(g, "lit", []));
@@ -1536,7 +1554,10 @@ export const line: Kind = {
       F = foundOf(g),
       z = cramped(g, F),
       l = limit(g),
-      pins = F.map((q) => `${q.words}, ${say(q.axis === "x" ? q.x : q.y, q.dp, unitOf(g, q.axis))}`),
+      pins = F.map(
+        (q) =>
+          `${set(g, "now", "") && q.kind === "at" ? `${C.find((c) => c.k === q.of)?.name ?? ""} ` : ""}${q.words}, ${say(q.axis === "x" ? q.x : q.y, q.dp, unitOf(g, q.axis))}`,
+      ),
       ends = C.slice(0, 6).map((c) => {
         const a = place(c, "max")!,
           b = place(c, "end")!;

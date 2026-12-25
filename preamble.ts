@@ -56,6 +56,9 @@ export function opening(grid: string[][], at?: readonly number[], join = ","): O
     const r = grid[i]!,
       k = filled(r);
     if (k < Math.max(2, wide - 1) || k > wide + 1 || r.some((c) => isGap(c) && c.trim() && c.trim() !== "-")) return false;
+    // "2 to 3" twice in one row is two scores between steps. Bands along the top, "0-9" and "10-19", are each there once.
+    const spans = r.map((q) => q.trim()).filter((q) => /^\d{1,2}\s*(?:-|\u2013|to|or)\s*\d{1,2}$/i.test(q));
+    if (new Set(spans).size < spans.length) return false;
     const under = grid.slice(i + 1, i + 9).filter((q) => filled(q) * 2 >= wide);
     if (under.length < Math.min(2, grid.length - i - 1) || !under.length) return false;
     // The first row under them is one of the table's: readings, their units, or a row that says it has none.

@@ -280,7 +280,16 @@ function pairUp(ts: readonly Table[], names: readonly string[], m: Material): Sh
     });
   if (hits.filter((h) => h.length).length < 2 || hits.reduce((n, h) => n + h.length, 0) < 3) return null;
   // One set's numbers in volts and the other's in amps are two measures under one heading.
-  const inUnits = hits.map((h) => new Set(h.flat().flatMap((w) => (w.unit ? [normaliseUnit(w.unit).toLowerCase()] : []))));
+  const inUnits = hits.map(
+    (h) =>
+      new Set(
+        h.flat().flatMap((w) => {
+          // A lone A after a number is as likely the start of a sentence, so the reader of numbers leaves it: beside volts it is amps.
+          const u = w.unit ?? (w.s.includes(`${w.text} A`) && /\d A(?![\w'])/.test(w.s) ? "A" : "");
+          return u ? [normaliseUnit(u).toLowerCase()] : [];
+        }),
+      ),
+  );
   if (inUnits.some((p, i) => inUnits.some((q, j) => j > i && p.size && q.size && ![...p].some((u) => q.has(u))))) return null;
   const unit = use[0]!.unit ?? unitOver(a),
     thing = goes

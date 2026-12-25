@@ -152,7 +152,11 @@ export const rates: Reading = (m) =>
       );
     if (new Set(call.values()).size < call.size) for (const l of call.keys()) call.set(l, l);
     const A = counted(r.a),
-      B = r.said || wordsIn(r.b.name.replace(/\([^)]*\)/g, " ")).toLowerCase(),
+      under = wordsIn(r.b.name.replace(/\([^)]*\)/g, " ")).toLowerCase(),
+      // "Per 1,000 bed days" is the heading's own two words, and "hrs_fished" is hours.
+      own1 = !r.said || (under.startsWith(r.said) && !under.split(" ").some((w) => SHORT[w])),
+      B = own1 ? under : r.said,
+      several = own1 || r.per > 1 || /s$/.test(B) ? B : B === "person" ? "people" : `${B}s`,
       name = cap(wordsIn(r.by.name)),
       pc = r.per === 100 && !r.said,
       what = pc ? `${A}, % of ${B}` : `${A} per ${r.per === 1 ? "" : `${r.per.toLocaleString("en-GB")} `}${B}`,
@@ -167,7 +171,7 @@ export const rates: Reading = (m) =>
         rows: r.rows.filter((i) => r.by.raw[i]).map((i) => [call.get(r.by.raw[i]!)!, r.a.raw[i]!, r.b.raw[i]!]),
         rowName: t.rowName,
         notes: [
-          `Each ${row}'s rate is its own ${A.toLowerCase()} over its ${B}. Each line is all the ${A.toLowerCase()} over all the ${B}, as in the write-up, and not the average of the dots.`,
+          `Each ${row}'s rate is its own ${A.toLowerCase()} over its ${several}. Each line is all the ${A.toLowerCase()} over all the ${several}, as in the write-up, and not the average of the dots.`,
           ...(gone ? [`${gone === 1 ? `One ${row}` : `${gone} ${row}s`} left out, a number missing.`] : []),
           ...([...call].filter(([a, b]) => a.toLowerCase() !== b.toLowerCase()).length
             ? [
@@ -184,7 +188,7 @@ export const rates: Reading = (m) =>
           {
             form: "boxes",
             parts: { name: heads[0]!, top: heads[1]!, under: heads[2]! },
-            set: { way: "each", per: r.per, many: B, said: what, ...(pc ? { unit: "%" } : {}) },
+            set: { way: "each", per: r.per, many: several, said: what, ...(pc ? { unit: "%" } : {}) },
             says: `each ${row}'s own ${what.toLowerCase()}, with every ${name.toLowerCase()}'s rate as a line`,
           },
         ],
