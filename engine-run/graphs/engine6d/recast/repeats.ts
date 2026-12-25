@@ -1,0 +1,151 @@
+import { isGap, plainName, squash } from "../num";
+import type { Material } from "../read-all";
+import type { Reading } from "../recast";
+import type { Col, Table } from "../table";
+import { mean, middle, own, printed, text, endsOf, wordsIn } from "./shared";
+
+/**
+ * Goes at one thing standing across the columns, "Swatch A, Swatch B, Swatch C", with one or two things down the side that were tried: a dye and a mordant, a
+ * soil and a dose. Every cell is a reading. A score written "3-4" where a sample fell between two steps is 3.5, and only where the write-up says so.
+ */
+const HALF = /^\s*(\d{1,2})\s*(?:-|\u2013|\u2014|\/|to|or)\s*(\d{1,2})\s*$/i,
+  BETWEEN = /\b(?:between|half ?way|in between|either side|borderline|straddl\w*|part ?way|undecided|could(?:n't| not) (?:decide|choose))\b/i;
+/** The half steps a write-up explains: "where a swatch fell between two steps I wrote it as, for example, 3-4". */
+export function halves(cells: readonly string[], m: Material, over: readonly string[] = []): boolean {
+  const T = [...m.sentences.map((s) => s.text), ...over],
+    says = T.some(
+      (s, k) =>
+        BETWEEN.test(s) &&
+        ([s, T[k + 1] ?? ""].some((q) => /(?<![\d-])\d{1,2}\s?(?:-|\u2013|\/|to|or)\s?\d{1,2}(?![\d-])/.test(q)) || /\bhalf\b/i.test(s)),
+    ),
+    got = cells.flatMap((c) => {
+      const q = HALF.exec(c);
+      return q ? [[Number(q[1]), Number(q[2])] as const] : [];
+    }),
+    whole = cells.filter((c) => /^\s*\d{1,2}\s*$/.test(c)).map(Number);
+  // Neighbouring steps of a short scale, some cells whole. A range of ages, a score in a match and a date have none of that.
+  return (
+    got.length > 0 &&
+    says &&
+    got.every(([a, b]) => b - a === 1) &&
+    whole.length > 0 &&
+    Math.max(...whole, ...got.map((q) => q[1])) <= 10 &&
+    cells.every((c) => isGap(c) || HALF.test(c) || /^\s*\d{1,2}(?:\.5)?\s*$/.test(c))
+  );
+}
+const stem = (c: Col): string =>
+  wordsIn(c.name.replace(/\([^)]*\)/g, " "))
+    .toLowerCase()
+    .replace(/(?:(?<=[a-z])\s*\d{1,2}|(?<=[a-z])\s+(?:[a-h]|i{1,3}|iv|v))$/, "")
+    .trim();
+const GOES =
+  /\b(?:rep(?:eat|licate)?|swatch|sample|run|trial|go|attempt|reading|measurement|specimen|plate|pot|plot|well|cup|loaf|batch|shot|throw|test|tile|strip|piece|slice|coupon|disc|cube|beam|leaf|plant|seedling|tube|dish|flask|position|time|panel|jar|bottle|judge|taster|rater|assessor|marker|slide|square|quadrat|core|pass|block)\b/i;
+const PLACE =
+  /\b(?:zone|site|area|field|region|q|question|day|week|month|year|hour|stage|step|phase|level|item|factor|group|round|lane|channel|sensor|product|store|shop|room|floor|line|machine|class|team|species|brand|type|model|city|town|school|quarter|term|dose|layer)\b/i;
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+export const repeats: Reading = (m) =>
+  own(m).flatMap((t) => {
+    if (t.from.kind === "doc-table" || t.n < 2 || t.n > 120) return [];
+    const by = new Map<string, Col[]>();
+    for (const c of t.cols) {
+      const k = stem(c);
+      if (!c.made && c.type !== "date" && k && k !== wordsIn(c.name.replace(/\([^)]*\)/g, " ")).toLowerCase())
+        (by.get(k) ?? by.set(k, []).get(k)!).push(c);
+    }
+    const [go, cols] = [...by].sort((a, b) => b[1].length - a[1].length)[0] ?? ["", []];
+    // "Force 1 (N), Force 2 (N)" is one measure read again. "Zone 1 (kg), Zone 2 (kg)" is two places.
+    const again = GOES.test(go) || (!PLACE.test(go) && cols.every((c) => !!c.unit && c.unit === cols[0]!.unit));
+    if (cols.length < 2 || cols.length > 12 || !again) return [];
+    const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] !== 0),
+      cells = cols.flatMap((c) => rows.map((i) => c.raw[i] ?? "")),
+      half = halves(cells.filter(Boolean), m, t.over ?? []),
+      read = (c: Col, i: number): number | null => {
+        const r = c.raw[i] ?? "";
+        if (isGap(r)) return null;
+        const h = half ? HALF.exec(r) : null;
+        if (h) return (Number(h[1]) + Number(h[2])) / 2;
+        const v = half ? Number(r) : c.num ? c.num[i]! : Number(r);
+        return Number.isFinite(v) ? v : NaN;
+      },
+      V = rows.map((i) => cols.map((c) => read(c, i)));
+    if (V.flat().some((v) => Number.isNaN(v as number))) return [];
+    // What stands down the side: one name for each row, or two that cross.
+    const side = t.cols.filter(
+        (c) =>
+          !c.made &&
+          !cols.includes(c) &&
+          c.type !== "date" &&
+          c.type !== "other" &&
+          rows.every((i) => !!c.raw[i]) &&
+          (c.type !== "number" || new Set(c.raw).size <= 8),
+      ),
+      lv = (c: Col) => [...new Set(rows.map((i) => c.raw[i]!))],
+      two = side.flatMap((a) =>
+        side
+          .filter(
+            (b) =>
+              b !== a &&
+              lv(a).length >= 2 &&
+              lv(b).length >= 2 &&
+              new Set(rows.map((i) => `${a.raw[i]}|${b.raw[i]}`)).size === rows.length &&
+              rows.length >= lv(a).length * lv(b).length * 0.75,
+          )
+          .map((b) => [a, b] as const),
+      )[0],
+      // The steps of a scale are drawn along it, and not as so many names.
+      one = side.find((c) => lv(c).length === rows.length && !lv(c).every((l) => /^\s*-?\d+(?:\.\d+)?\s*$/.test(l)));
+    if (!two && !one) return [];
+    if (two && (lv(two[0]).length > 12 || lv(two[1]).length > 12)) return [];
+    if (!two && rows.length > 12) return [];
+    // The student's own averages have to come out of it.
+    const over = (f: (i: number) => boolean) => rows.flatMap((i, k) => (f(i) ? V[k]!.filter((v): v is number => v !== null) : [])),
+      sets = [
+        ...rows.map((i) => over((j) => j === i)),
+        ...(two ? two.flatMap((c) => lv(c).map((l) => over((i) => c.raw[i] === l))) : []),
+        over(() => true),
+      ].filter((v) => v.length > 1);
+    const same = (v: number[]) => [mean(v), middle(v)].some((x) => printed(m, x));
+    if (sets.filter(same).length < 2) return [];
+    // Which goes across: the one with fewer names, so that the picture stands on a phone.
+    const [a, b] = two ? (lv(two[0]).length >= lv(two[1]).length ? two : [two[1], two[0]]) : [one!, null];
+    if (b && lv(b).length > 5) return [];
+    const unit = cols[0]!.unit,
+      y = `Reading${unit ? ` (${unit})` : ""}`,
+      na = cap(wordsIn(a.name)),
+      nb = b ? cap(wordsIn(b.name)) : "",
+      ends = unit ? null : endsOf(t, m),
+      seen = V.flat().filter((v): v is number => v !== null),
+      scale = ends && Math.min(...seen) >= ends.from && Math.max(...seen) <= ends.to ? ends : null,
+      full = rows.length * cols.length,
+      got = V.flat().filter((v) => v !== null).length;
+    if ([na, nb, y, "Go"].filter((q, i, l) => q && l.indexOf(q) !== i).length) return [];
+    return [
+      {
+        from: t,
+        head: [na, ...(b ? [nb] : []), "Go", y],
+        rows: rows.flatMap((i, k) =>
+          cols.flatMap((c, j) => (V[k]![j] === null ? [] : [[a.raw[i]!, ...(b ? [b.raw[i]!] : []), wordsIn(c.name), V[k]![j]!]])),
+        ),
+        rowName: squash(go),
+        notes: [
+          `The ${cols.length} columns ${cols
+            .map((c) => plainName(c.name))
+            .join(", ")
+            .replace(/, ([^,]*)$/, " and $1")} are ${cols.length} goes at one thing, a dot for each.`,
+          ...(half ? ["A score between two steps, such as 3-4, counts as the half way between them, as the write-up says."] : []),
+          ...(got < full ? [`${full - got === 1 ? `One ${squash(go)} has` : `${full - got} ${squash(go)}s have`} no reading.`] : []),
+        ],
+        offers: [
+          {
+            form: "boxes",
+            parts: { name: na, v: y, ...(b ? { across: nb } : {}) },
+            set: { way: b ? "cross" : "each", ...(scale ? scale : {}) },
+            says: b
+              ? `every ${squash(go)} as a dot, each ${na.toLowerCase()} by each ${nb.toLowerCase()}, with the averages`
+              : `every ${squash(go)} as a dot for each ${na.toLowerCase()}, with the averages`,
+          },
+        ],
+      },
+    ];
+  });
