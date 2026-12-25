@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { countLeaving, countPage } from "@/components/site/count";
 import { PROFILE_LIMITS } from "@/lib/portfolio-profile";
 import { readGiven } from "@/lib/start/given";
 import { inAppBrowser } from "@/lib/start/in-app";
@@ -213,6 +214,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
         if (kept) write(true);
         else keep.clear();
         store.look({ ready: false });
+        countLeaving(href);
         location.assign(href);
       },
       async restart(leaving) {
@@ -403,6 +405,11 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
     const to = type ? field : screen === "clear" ? el.querySelector<HTMLElement>(".start-go") : el.querySelector<HTMLElement>("#start-q");
     if (!first || type || screen === "welcome") to?.focus({ preventScroll: true });
   }, [screen, ready]);
+
+  // A step is counted as a page of its own once its screen is up, by its name alone (decision 0061). A screen over it isn't one.
+  useEffect(() => {
+    if (ready && (screen === s.step || screen === "sent")) countPage(`${location.pathname}/${s.step}`);
+  }, [ready, screen, s.step]);
 
   // ---- a press ----
 

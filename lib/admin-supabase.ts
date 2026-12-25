@@ -147,14 +147,21 @@ async function read(db: SupabaseClient, table: AdminTable, since: string | null)
       };
     }
     case "pageViews": {
-      type R = { created_at: string; path: string | null; referrer: string | null; portfolio: string | null };
+      type R = { created_at: string; path: string | null; referrer: string | null; portfolio: string | null; came_from: string | null; via: string | null; missing: string | null };
       const r = await readAll<R>((a, b) =>
-        ranged(db.from("events").select("created_at, path:props->>path, referrer:props->>referrer, portfolio:props->>is_portfolio").eq("name", "page_view"))
+        ranged(db.from("events").select("created_at, path:props->>path, referrer:props->>referrer, portfolio:props->>is_portfolio, came_from:props->>from, via:props->>via, missing:props->>missing").eq("name", "page_view"))
           .order("created_at", { ascending: false })
           .order("id")
           .range(a, b),
       );
-      return { truncated: r.truncated, rows: r.rows.map((v) => ({ at: v.created_at, path: v.path ?? "/", referrer: v.referrer ?? "", isPortfolio: v.portfolio === "true" })) };
+      return { truncated: r.truncated, rows: r.rows.map((v) => ({ at: v.created_at, path: v.path ?? "/", referrer: v.referrer ?? "", isPortfolio: v.portfolio === "true", from: v.came_from, via: v.via ?? "", missing: v.missing === "true" })) };
+    }
+    case "pagePresses": {
+      type R = { created_at: string; came_from: string | null; went_to: string | null };
+      const r = await readAll<R>((a, b) =>
+        ranged(db.from("events").select("created_at, came_from:props->>from, went_to:props->>to").eq("name", "page_next")).order("created_at", { ascending: false }).order("id").range(a, b),
+      );
+      return { truncated: r.truncated, rows: r.rows.map((p) => ({ at: p.created_at, from: p.came_from ?? "", to: p.went_to ?? "" })) };
     }
     case "aiCalls": {
       type R = { user_id: string | null; step: string; model: string; input_tokens: number; output_tokens: number; cost_usd: number | string; created_at: string };

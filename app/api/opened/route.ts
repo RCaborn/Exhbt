@@ -5,6 +5,7 @@ import { recordOpening } from "@/lib/opened/server";
 import { isMachine, linkFrom } from "@/lib/opened/visit";
 import { saysTheyAre } from "@/lib/opened/visitor";
 import { allowView, asksNotToBeCounted } from "@/lib/page-views";
+import { shortBody } from "@/lib/short-body";
 import { isSupabaseConfigured } from "@/lib/store";
 
 /**
@@ -17,22 +18,6 @@ import { isSupabaseConfigured } from "@/lib/store";
  */
 const done = () => new NextResponse(null, { status: 204 });
 const PER_MINUTE = 10;
-
-/** The body, or null for one longer than ours ever is. No more of it is read than shows that. */
-async function shortBody(req: NextRequest): Promise<string | null> {
-  const from = req.body?.getReader();
-  const read = new TextDecoder();
-  let text = "";
-  for (;;) {
-    const next = await from?.read();
-    if (!next || next.done) return text;
-    text += read.decode(next.value, { stream: true });
-    if (text.length > 1_000) {
-      void from!.cancel().catch(() => {});
-      return null;
-    }
-  }
-}
 
 export async function POST(req: NextRequest) {
   const h = req.headers;

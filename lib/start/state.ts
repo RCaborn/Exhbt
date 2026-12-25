@@ -10,6 +10,7 @@ import { PROFILE_LIMITS } from "@/lib/portfolio-profile";
 import type { BuildFound, DraftRoom, LinkAnswer, StartAccount } from "@/lib/start-types";
 import { FILES_MAX, type Counts } from "./files";
 import { HEADINGS, type HeadingId } from "./headings";
+import { QUESTIONS, STEPS, type Question, type Step } from "./steps";
 import { LEVELS, NO_STUDY, STUDY_CHARS, studyProblem, type Study } from "./study-line";
 
 /*
@@ -24,11 +25,7 @@ import { LEVELS, NO_STUDY, STUDY_CHARS, studyProblem, type Study } from "./study
  * What the building screen does next, and what it has done, is worked out from the same state in ./build.ts.
  */
 
-export const QUESTIONS = ["name", "heading", "studying", "work", "link"] as const;
-export type Question = (typeof QUESTIONS)[number];
-/** Where they are. `account` is the sign-up in the sheet. */
-export type Step = Question | "account" | "build" | "done";
-const STEPS: readonly Step[] = [...QUESTIONS, "account", "build", "done"];
+export { QUESTIONS, STEPS, type Question, type Step };
 
 export type StartFile = {
   id: string;

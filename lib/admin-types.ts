@@ -13,6 +13,7 @@ export type AdminTable =
   | "exhbts"
   | "events"
   | "pageViews"
+  | "pagePresses"
   | "aiCalls"
   | "ideas"
   | "savedIdeas"
@@ -25,8 +26,8 @@ export type AdminTable =
   | "files"
   | "matches";
 
-/** Events a visitor makes, so no sign of what the account they are under did: a page view, and an employer opening a job link (decision 0059). */
-export const VISITORS_EVENTS: readonly string[] = ["page_view", "job_link_opened"];
+/** Events a visitor makes, so no sign of what the account they are under did: a page view, a press to our other host (0061), and an employer opening a job link (0059). */
+export const VISITORS_EVENTS: readonly string[] = ["page_view", "page_next", "job_link_opened"];
 
 /** Tables that are read whole (totals and plan breakdowns need every row), whatever the date range. */
 export const ALL_TIME_TABLES: AdminTable[] = ["profiles", "subscriptions", "jobLinks", "members", "invites", "files"];
@@ -48,7 +49,10 @@ export type AdminRowMap = {
   exhbts: { id: string; userId: string; status: "draft" | "published"; createdAt: string; publishedAt: string | null }[];
   /** Named events except VISITORS_EVENTS. `cached` is only set on roadmap_completed. */
   events: { name: string; userId: string | null; at: string; cached: boolean | null; reason: string | null; inputTokens: number | null; outputTokens: number | null }[];
-  pageViews: { at: string; path: string; referrer: string; isPortfolio: boolean }[];
+  /** `from` is null for a view kept before the counting began (26 Dec 2026): what came before it was never asked. lib/page-flow.ts reads them. */
+  pageViews: { at: string; path: string; referrer: string; isPortfolio: boolean; from: string | null; via: string; missing: boolean }[];
+  /** Presses that led to our other host (`page_next`). */
+  pagePresses: { at: string; from: string; to: string }[];
   aiCalls: { userId: string | null; step: string; model: string; inputTokens: number; outputTokens: number; costUsd: number; at: string }[];
   ideas: { at: string; source: "roadmap" | "swap" }[];
   savedIdeas: { at: string }[];

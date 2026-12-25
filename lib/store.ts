@@ -293,7 +293,9 @@ export type EventName =
   | "intro_suggested"
   | "referral_recorded"
   | "referral_credited"
+  // Anonymous, and never under a user: a page view, and a press that leads to our other host (decisions 0021 and 0061, lib/page-counts.ts).
   | "page_view"
+  | "page_next"
   // A publish: n (how many of the person's exhbts have been published, this one included, counted as N1 and N2 count them:
   // published_at set, so one taken down still counts), republish, and nothing from the exhbt (lib/publish-follow-up.ts).
   | "exhbt_published"
@@ -3526,7 +3528,9 @@ function memAdminRows(m: Mem, table: AdminTable, since: string | null): AdminRow
       case "pageViews":
         return m.events
           .filter((e) => e.name === "page_view" && after(e.at))
-          .map((e) => ({ at: e.at, path: String(e.props.path ?? "/"), referrer: String(e.props.referrer ?? ""), isPortfolio: e.props.is_portfolio === true }));
+          .map((e) => ({ at: e.at, path: String(e.props.path ?? "/"), referrer: String(e.props.referrer ?? ""), isPortfolio: e.props.is_portfolio === true, from: typeof e.props.from === "string" ? e.props.from : null, via: String(e.props.via ?? ""), missing: e.props.missing === true }));
+      case "pagePresses":
+        return m.events.filter((e) => e.name === "page_next" && after(e.at)).map((e) => ({ at: e.at, from: String(e.props.from ?? ""), to: String(e.props.to ?? "") }));
       case "aiCalls":
         return m.aiCalls
           .filter((c) => after(c.at ?? now))

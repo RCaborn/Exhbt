@@ -1,0 +1,251 @@
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { pressFrom, viewFrom, type Sent } from "../lib/page-counts";
+import { warm } from "./helpers";
+import { connection, go, open, ready, switchOn } from "./start";
+
+/**
+ * Page views as a browser sends them and as they are kept (decision 0061). The store is shared by the whole run, so a walk
+ * is read from what the browser sent, put through the server's own rule (viewFrom), and the rows are looked for by a name
+ * in the link that only this test has. The rules themselves are in e2e/page-counts-rules.spec.ts.
+ */
+const HUMAN = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
+const HOST = "localhost";
+const stamp = () => `t${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+type Row = { name: string; userId: string | null; props: Record<string, unknown>; at: string };
+const rows = async (request: APIRequestContext, since: string): Promise<Row[]> => (await request.get(`/dev/events?pages=${encodeURIComponent(since)}`)).json();
+
+/** Everything this page sends to /api/pv, in order, as the server would keep it. */
+function watch(page: Page) {
+  const sent: Sent[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && new URL(r.url()).pathname === "/api/pv") sent.push(JSON.parse(r.postData() ?? "{}") as Sent);
+  });
+  return { sent, kept: () => sent.map((s) => (s.t === undefined ? viewFrom(s, HOST) : pressFrom(s, HOST))) };
+}
+const view = (path: string, from = "", more: Record<string, unknown> = {}) => ({ path, is_portfolio: false, from, referrer: "", ...more });
+
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(300_000);
+  await ready(request);
+  await warm(request, ["/", "/pricing", "/demo", "/universities", "/nothing-here", "/api/pv", "/dev/events?pages=2999"]);
+});
+
+test("Home, Pricing, the example and the start: a row for each, with the one before it, and nothing else", async ({ page, request, isMobile }, info) => {
+  test.setTimeout(180_000);
+  await page.setExtraHTTPHeaders(connection(info));
+  await switchOn(page.context());
+  const since = new Date().toISOString();
+  const via = stamp();
+  const { kept } = watch(page);
+  await page.goto(`/?via=${via}`);
+  await expect.poll(() => kept().length).toBe(1);
+  const menu = async () => void (isMobile && (await page.getByRole("button", { name: /menu/i }).first().click()));
+  await menu();
+  await page.getByRole("link", { name: "Pricing", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/pricing$/);
+  await expect.poll(() => kept().length).toBe(2);
+  // The example by its address and by the browser's own hand: a full load inside our site.
+  await page.evaluate(() => location.assign("/demo"));
+  await expect.poll(() => kept().length).toBe(3);
+  await page.evaluate(() => location.assign("/build"));
+  await expect(page.locator(".start[data-ready]")).toBeAttached({ timeout: 60_000 });
+  await expect.poll(() => kept().length).toBe(5);
+  // A name typed there is nobody's business but theirs.
+  await page.locator("#start-name").fill("Zebedee Quillfeather");
+  await go(page).click();
+  await expect(page).toHaveURL(/step=heading$/);
+  await expect.poll(() => kept().length).toBe(6);
+  // Closing something that was open over a step isn't another showing of it.
+  await page.reload();
+  await expect(page.locator(".start[data-ready]")).toBeAttached({ timeout: 60_000 });
+  await expect.poll(() => kept().length).toBe(8);
+  await page.goBack();
+  await expect(page).toHaveURL(/step=name$/);
+  await expect.poll(() => kept().length).toBe(9);
+  await page.waitForTimeout(500);
+  const walk = [
+    view("/", "", { via }),
+    view("/pricing", "/"),
+    view("/demo", "/pricing"),
+    view("/build", "/demo"),
+    view("/build/name", "/build"),
+    view("/build/heading", "/build/name"),
+    view("/build", "/build/heading"),
+    view("/build/heading", "/build"),
+    view("/build/name", "/build/heading"),
+  ];
+  expect(kept()).toEqual(walk);
+
+  // And in the store: each of them, under nobody.
+  await expect.poll(async () => (await rows(request, since)).filter((r) => r.props.via === via).length).toBe(1);
+  const all = await rows(request, since);
+  for (const row of walk) expect(all.map((r) => r.props), JSON.stringify(row)).toContainEqual(row);
+  expect(all.filter((r) => r.userId !== null)).toEqual([]);
+  expect(JSON.stringify(all)).not.toMatch(/zebedee|quillfeather/i);
+});
+
+test("a page that isn't there says so, however somebody comes to it", async ({ page }) => {
+  const { kept } = watch(page);
+  await page.goto("/amara-okafor-cv");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect.poll(kept).toEqual([view("/:other", "", { missing: true })]);
+  await page.getByRole("link", { name: "Go to the home page" }).click();
+  await expect.poll(kept).toEqual([view("/:other", "", { missing: true }), view("/", "/:other")]);
+});
+
+for (const [asks, script] of [
+  ["Do Not Track", () => Object.defineProperty(Navigator.prototype, "doNotTrack", { get: () => "1" })],
+  ["Global Privacy Control", () => Object.defineProperty(Navigator.prototype, "globalPrivacyControl", { get: () => true })],
+] as const) {
+  test(`a browser that sends ${asks} counts nothing: no page, no step and no press`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    await page.setExtraHTTPHeaders(connection(info));
+    await switchOn(page.context());
+    await page.addInitScript(script);
+    const { sent } = watch(page);
+    await page.goto(`/?via=${stamp()}`);
+    await page.goto("/pricing");
+    await open(page);
+    await page.locator("#start-name").fill("Zebedee");
+    await go(page).click();
+    await expect(page).toHaveURL(/step=heading$/);
+    await page.waitForTimeout(800);
+    expect(sent).toEqual([]);
+  });
+}
+
+test("an admin's own look isn't kept, and somebody else's is", async ({ page, request, baseURL }) => {
+  test.setTimeout(120_000);
+  const since = new Date().toISOString();
+  const [mine, theirs, everyones] = [stamp(), stamp(), stamp()];
+  const seen = async () => (await rows(request, since)).map((r) => r.props.via).filter((v) => [mine, theirs, everyones].includes(String(v)));
+  const email = `counts-${mine}@example.com`;
+  await page.goto(`/auth/dev?email=${email}&next=/account`);
+  await page.goto(`/pricing?via=${theirs}`);
+  await expect.poll(seen).toEqual([theirs]);
+  await page.goto("/dev/admin?role=admin&next=/account");
+  const asked = page.waitForRequest((r) => r.url().endsWith("/api/pv"));
+  await page.goto(`/pricing?via=${mine}`);
+  expect(JSON.parse((await asked).postData() ?? "{}")).toMatchObject({ p: "/pricing", v: mine });
+  // A press of theirs to the other host isn't either.
+  const origin = new URL(baseURL!).origin;
+  await page.request.post("/api/pv", { data: JSON.stringify({ f: "/legal/terms", t: "/unsubscribed" }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN } });
+  await request.post("/api/pv", { data: JSON.stringify({ p: "/pricing", v: everyones }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN } });
+  await expect.poll(seen).toEqual([theirs, everyones]);
+  const all = await rows(request, since);
+  expect(all.filter((r) => r.name === "page_next" && r.props.to === "/unsubscribed")).toEqual([]);
+  expect(JSON.stringify(all)).not.toContain(email);
+});
+
+test("the route keeps nothing forged, nothing too long and nothing from another site, and always answers 204", async ({ request, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  const since = new Date().toISOString();
+  const port = new URL(baseURL!).port;
+  const post = async (what: string | object, headers: Record<string, string> = {}) => {
+    const res = await request.post("/api/pv", { data: typeof what === "string" ? what : JSON.stringify(what), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN, ...headers } });
+    expect(res.status()).toBe(204);
+    expect(await res.text()).toBe("");
+  };
+  const no = stamp();
+  // Not kept at all.
+  await post({ p: "/pricing", v: no }, { origin: "https://example.com" });
+  await post({ p: "/pricing", v: no }, { dnt: "1" });
+  await post({ p: "/pricing", v: no }, { "sec-gpc": "1" });
+  await post({ p: "/pricing", v: no }, { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)" });
+  await post({ p: "/admin", v: no });
+  await post({ p: "/pricing", v: no, x: "a".repeat(1_000) });
+  await post(`${JSON.stringify({ p: "/pricing", v: no })}${" ".repeat(200_000)}`);
+  for (const junk of ["", "null", "7", '"/pricing"', "[]", "{", "{}", '{"p":7}', '{"t":7,"f":"/"}', '{"t":"/build"}']) await post(junk);
+  // Kept, with what was made up taken out of it.
+  const yes = [stamp(), stamp(), stamp()] as const;
+  await post({ p: `/roadmap/0b5f6e1e-9d4c-4a43-8e1f-0e8f3f1a2b3c?email=amara@example.com&k=${no}`, v: yes[0], n: "Amara Okafor", u: no });
+  await post({ p: "/amara-okafor", v: yes[1], m: "Amara" });
+  await post({ p: "/my-dissertation", v: yes[2] }, { origin: `http://amara.localhost:${port}` });
+  await post({ p: "/universities", f: `/roadmap/${no}`, v: no });
+  await expect.poll(async () => (await rows(request, since)).filter((r) => (yes as readonly unknown[]).includes(r.props.via)).length).toBe(3);
+  const all = await rows(request, since);
+  const of = (via: string) => all.find((r) => r.props.via === via)!.props;
+  expect(of(yes[0])).toEqual(view("/roadmap/:id", "", { via: yes[0] }));
+  expect(of(yes[1])).toEqual(view("/:other", "", { via: yes[1] }));
+  expect(of(yes[2])).toEqual({ path: "/:page", is_portfolio: true, from: "", referrer: "", via: yes[2] });
+  expect(all.map((r) => r.props)).toContainEqual(view("/universities", "/roadmap/:id"));
+  expect(JSON.stringify(all)).not.toMatch(new RegExp(`${no}|amara|okafor|dissertation|0b5f6e1e`, "i"));
+});
+
+test.describe("on two hosts", () => {
+  // The live site's www and app, answered by this server: a browser that believes it is there presses for real.
+  const WWW = "https://www.exhbt.co.uk";
+  const APP = "https://app.exhbt.co.uk";
+  const real = async (page: Page, baseURL: string) => {
+    const sent: { at: string; body: Sent }[] = [];
+    const answer = async (route: Parameters<Parameters<Page["route"]>[1]>[0]) => {
+      const r = route.request();
+      const to = new URL(r.url());
+      if (to.pathname === "/api/pv") {
+        sent.push({ at: to.host, body: JSON.parse(r.postData() ?? "{}") as Sent });
+        return route.fulfill({ status: 204 });
+      }
+      const res = await route.fetch({ url: `${baseURL}${to.pathname}${to.search}`, headers: { ...r.headers(), host: new URL(baseURL).host }, maxRedirects: 0 });
+      return route.fulfill({ response: res });
+    };
+    await page.route(/^https?:\/\/(www|app)\.exhbt\.co\.uk\//, answer);
+    return sent;
+  };
+
+  test("a press that leads to the other host is counted once, with its two pages, and the page it opens says '?'", async ({ page, baseURL }) => {
+    test.setTimeout(180_000);
+    const sent = await real(page, baseURL!);
+    await page.goto(`${WWW}/pricing`);
+    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
+    await expect(async () => {
+      if (sent.length < 2) await page.locator('a[href^="/login"], a[href="/roadmap/new"], a[href="/build"]').locator("visible=true").first().click({ timeout: 2_000 });
+      expect(sent.length).toBeGreaterThanOrEqual(2);
+    }).toPass({ timeout: 40_000 });
+    const pressed = pressFrom(sent[1]!.body, "www.exhbt.co.uk")!;
+    expect(sent[1]!.at).toBe("www.exhbt.co.uk");
+    expect(Object.keys(sent[1]!.body).sort()).toEqual(["f", "t"]);
+    expect(pressed.from).toBe("/pricing");
+    expect(["/login", "/login/new", "/roadmap/new", "/build"]).toContain(pressed.to);
+    await expect(page).toHaveURL(new RegExp(`^${APP}`), { timeout: 60_000 });
+    await expect.poll(() => sent.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(3);
+    expect(viewFrom(sent[2]!.body, "app.exhbt.co.uk")).toMatchObject({ from: "?", referrer: "" });
+    expect(sent.filter((s) => s.body.t !== undefined)).toHaveLength(1);
+  });
+
+  test("a name typed on the ads page opens the app: a press, and nothing typed there goes with it", async ({ page, baseURL }) => {
+    test.setTimeout(180_000);
+    const sent = await real(page, baseURL!);
+    await page.goto(`${WWW}/start`);
+    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
+    await page.locator('form[action="/build"] input[type="text"]').first().fill("Zebedee Quillfeather");
+    await page.locator('form[action="/build"] button[type="submit"]').first().click();
+    await expect.poll(() => sent.length, { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
+    expect(sent[1]!.body).toEqual({ f: "/start", t: "/build" });
+    await expect(page).toHaveURL(new RegExp(`^${APP}/build`), { timeout: 60_000 });
+
+    // Somebody sent here by the foot of a person's page is asked for the job.
+    sent.length = 0;
+    await page.goto(`${WWW}/start`, { referer: "https://amara.exhbt.co.uk/" });
+    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
+    expect(viewFrom(sent[0]!.body, "www.exhbt.co.uk")).toEqual(view("/start", "portfolio"));
+    await page.locator('input[name="role"]').first().fill("Marmalade historian");
+    await page.locator('form[action="/roadmap/new"] button[type="submit"]').first().click();
+    // The browser sends it by itself, so the page it opens says it came from ours and can't say which.
+    await expect.poll(() => sent.length, { timeout: 60_000 }).toBe(2);
+    expect(viewFrom(sent[1]!.body, "app.exhbt.co.uk")).toEqual(view("/roadmap/new", "?"));
+    expect(JSON.stringify(sent)).not.toMatch(/zebedee|quillfeather|marmalade/i);
+  });
+});
+
+test("the privacy and cookie pages say what is kept", async ({ page }) => {
+  await page.goto("/legal/privacy");
+  const counted = page.getByText(/^Anonymous page-view counts:/);
+  await expect(counted).toContainText("when a page loads we count one view, with the page address (no search terms or personal links), which of our pages you came from, the site that sent you and the name in the link you pressed, if we gave it one.");
+  await expect(counted).toContainText("Each step of starting an exhbt is counted as a page, by the step’s name and never with your answers.");
+  await expect(counted).toContainText("A press that takes you between www.exhbt.co.uk and app.exhbt.co.uk is counted too, with those two pages.");
+  await expect(counted).toContainText("We use no cookie, store no IP address or browser details, and do not tie a view to your account. We skip it if your browser sends Do Not Track or Global Privacy Control.");
+  await page.goto("/legal/cookies");
+  await expect(page.getByText(/^Cloudflare Web Analytics gives us basic visit counts/)).toContainText(
+    "We also count page views ourselves, anonymously: the page, which of our pages you came from, the site that sent you and the name in our link if it has one, with no cookie and no IP address stored. If you’re logged in, your log-in cookie also lets us leave out the Exhbt team’s own page views.",
+  );
+});

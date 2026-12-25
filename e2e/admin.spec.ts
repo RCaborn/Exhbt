@@ -127,23 +127,25 @@ test.describe("Admin panel", () => {
     await expect(page.getByText("No accounts match.")).toBeVisible();
   });
 
-  test("page views are counted without a cookie, skip robots and the admin, and show up", async ({ page, baseURL }) => {
+  test("page views are counted without a cookie, skip robots, the admin pages and an admin's own look, and show up", async ({ page, request, baseURL }) => {
     const origin = new URL(baseURL!).origin;
     await signIn(page, { admin: true });
     const before = await stat(page, "views-total");
 
-    const post = (path: string, headers: Record<string, string> = {}) =>
-      page.request.post("/api/pv", { data: JSON.stringify({ p: path, r: "www.google.com" }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN, ...headers } });
+    // `request` is nobody's browser. `page.request` is the admin's.
+    const post = (path: string, headers: Record<string, string> = {}, from = request) =>
+      from.post("/api/pv", { data: JSON.stringify({ p: path, r: "www.google.com" }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN, ...headers } });
 
     const id = stamp();
     // One real view, with an id and a query that must not be stored.
     expect((await post(`/roadmap/0b5f6e1e-9d4c-4a43-8e1f-0e8f3f1a2b3c?email=a@b.c&x=${id}`)).status()).toBe(204);
-    // None of these count: a robot, the admin panel, the API, another site's page, and no origin at all.
+    // None of these count: an admin's own view, a robot, the admin panel, the API, another site's page, and no origin at all.
+    expect((await post("/pricing", {}, page.request)).status()).toBe(204);
     expect((await post("/pricing", { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)" })).status()).toBe(204);
     expect((await post("/admin")).status()).toBe(204);
     expect((await post("/api/health")).status()).toBe(204);
     expect((await post("/pricing", { origin: "https://example.com" })).status()).toBe(204);
-    expect((await page.request.post("/api/pv", { data: JSON.stringify({ p: "/pricing" }), headers: { "content-type": "text/plain", "user-agent": HUMAN } })).status()).toBe(204);
+    expect((await request.post("/api/pv", { data: JSON.stringify({ p: "/pricing" }), headers: { "content-type": "text/plain", "user-agent": HUMAN } })).status()).toBe(204);
 
     await expect
       .poll(async () => {
@@ -159,13 +161,13 @@ test.describe("Admin panel", () => {
     await expect(page.getByRole("region", { name: "Page views", exact: true })).not.toContainText("a@b.c");
   });
 
-  test("a view sent from a portfolio host counts as a portfolio, stored without the person's name", async ({ page, baseURL }) => {
+  test("a view sent from a portfolio host counts as a portfolio, stored without the person's name", async ({ page, request, baseURL }) => {
     const port = new URL(baseURL!).port;
     await signIn(page, { admin: true });
     const before = { portfolio: await stat(page, "views-portfolio"), total: await stat(page, "views-total") };
     const origin = `http://someone.localhost:${port}`;
     const send = (path: string) =>
-      page.request.post("/api/pv", { data: JSON.stringify({ p: path, r: "" }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN } });
+      request.post("/api/pv", { data: JSON.stringify({ p: path, r: "" }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN } });
     expect((await send("/")).status()).toBe(204);
     expect((await send("/an-exhbt-slug-1")).status()).toBe(204);
     await expect
