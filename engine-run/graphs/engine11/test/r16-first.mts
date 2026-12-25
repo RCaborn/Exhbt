@@ -5,11 +5,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { layout, type Checked } from "../draw";
+import { figure } from "../draw/figure";
 import { firstView, offShape, redrawn, sameAsTheirs } from "../first";
 import { readFile, type RawTable } from "../read";
 import { asked, askedOf } from "./r16-first-kit";
 import { ask, withFile, wrote } from "./r15-asked-kit";
 import { end, is } from "./ok";
+import { everyGraph } from "./r16-shape-kit";
 import { SHAPED } from "./where";
 
 const report = await readFile({ name: "report.pdf", bytes: new Uint8Array(readFileSync(join(SHAPED, "521-report.pdf"))) }),
@@ -141,4 +143,22 @@ is(
     /Each line is one site/.test(two.words),
   two.cant,
 );
+
+/* Small numbers on a scale of tens. */
+const tens = (await everyGraph()).find((o) => o.id === "p26-log#0")!.table,
+  little = {
+    ...tens,
+    rows: tens.rows.map((r) => [r[0]!, String(Number(r[1]) * 1e-6), ...r.slice(2)]),
+    theirs: { ...tens.theirs!, up: { ...tens.theirs!.up, ends: tens.theirs!.up.ends.map((v) => v * 1e-6) as [number, number] } },
+  } as RawTable,
+  q = redrawn(little);
+is("small numbers on a scale of tens are drawn", !("cant" in q), "cant" in q ? q.cant : "");
+if (!("cant" in q)) {
+  const { html } = figure(q.g, [720], { id: "little" });
+  is(
+    "and none of them is written as nought",
+    !/<td>0\.?0*<\/td>/.test(html) && /<td>\d(?:\.\d)?e\u2212\d/.test(html),
+    (html.match(/<td>[^<]*/g) ?? []).slice(0, 5).join(" "),
+  );
+}
 end();
