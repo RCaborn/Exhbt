@@ -3,12 +3,14 @@ import { fill } from "../draw/text";
 import { formOf, read } from "../forms/all";
 import { drawn, keeps, material, seen } from "./forms-kit";
 import { csv, file } from "./book";
+import { besideNames, figure } from "../draw/figure";
 import { is, end } from "./ok";
 import { readAll } from "../read-all";
 import type { Checked } from "../draw";
 
 export const out: Record<string, Checked> = {};
-const only = process.env.ONLY?.split(","), quick = !!process.env.QUICK, T = (g: Checked | null): string => (g ? fill(g.recipe.title, g.recipe) : ""), keep = (n: string, g: Checked | null, o?: Parameters<typeof keeps>[2]) => { if (only && !only.includes(n)) return; if (g) out[n] = g; if (quick) is(`${n}: is drawn`, !!g); else keeps(n, g, o); };
+/* The names in the boxes are the picture's rows, which don't count towards the forty words, so they are counted here without them. */
+const only = process.env.ONLY?.split(","), quick = !!process.env.QUICK, T = (g: Checked | null): string => (g ? fill(g.recipe.title, g.recipe) : ""), keep = (n: string, g: Checked | null, o?: Parameters<typeof keeps>[2]) => { if (only && !only.includes(n)) return; if (g) out[n] = g; if (quick) is(`${n}: is drawn`, !!g); else { keeps(n, g, { ...o, spare: [...(o?.spare ?? []), "words"] }); if (g) { const w = Math.max(...[340, 720].map((x) => besideNames(figure(g, [x], { id: "v" }).html.replace(/<ul>[\s\S]*?<\/ul>/g, " ").replace(/<div class="gx-sr">[\s\S]*$/, " ").replace(/ aria-label="[^"]*"/g, "")))); is(`${n}: forty words in view beside the names in the boxes`, w <= 40, String(w)); } } };
 type Rows = (string | number)[][];
 
 /* ---------------- one thing through another ---------------- */
@@ -42,7 +44,7 @@ Traffic noise may harm wellbeing through annoyance. 340 residents took part. Sta
 | Annoyance |  | −0.41*** |
 | R² | 0.23 | 0.19 |
 
-*** p < 0.001`), g3 = drawn("path", noise, { title: "Most of the harm from traffic noise runs through annoyance", strong: ["Annoyance"], rowIs: "path", rowsAre: "paths" }); keep("noise", g3); is("noise: the way through is worked out, and it says so", !!g3 && /multiplied/.test(JSON.stringify(g3.recipe.notes)) && seen(g3).includes("\u22120.20"), g3 ? seen(g3) : "");
+*** p < 0.001`), g3 = drawn("path", noise, { title: "Most of the harm from traffic noise runs through annoyance", strong: ["Annoyance"], rowIs: "path", rowsAre: "paths" }); keep("noise", g3, { edit: { part: "est", row: 0, to: 0.01 } }); is("noise: the way through is worked out, and it says so", !!g3 && /multiplied/.test(JSON.stringify(g3.recipe.notes)) && seen(g3).includes("\u22120.20"), g3 ? seen(g3) : "");
 
 /* 4. lavaan's summary in a block of code, short names */
 const lav = await material("answers.csv", [["id", "age"], ...Array.from({ length: 40 }, (_, i) => [i + 1, 18 + (i % 9)])], `# Money worries and marks
@@ -115,20 +117,20 @@ focus      -.3195      .0820     -.4900     -.1690
 
 Level of confidence for all confidence intervals in output:
   95.0000
-`), csv("scores.csv", [["id", "group"], ...Array.from({ length: 20 }, (_, i) => [i + 1, i % 2 ? "Music" : "Quiet"])]), file("report.md", "# Loud music and recall\n\n96 students took part. Louder music hurt recall through focus.")]), g5 = drawn("path", proc, { title: "Music hurt recall through focus, with little left over", strong: ["Focus"], rowIs: "path", rowsAre: "paths" }); keep("process", g5);
+`), csv("scores.csv", [["id", "group"], ...Array.from({ length: 20 }, (_, i) => [i + 1, i % 2 ? "Music" : "Quiet"])]), file("report.md", "# Loud music and recall\n\n96 students took part. Louder music hurt recall through focus.")]), g5 = drawn("path", proc, { title: "Music hurt recall through focus, with little left over", strong: ["Focus"], rowIs: "path", rowsAre: "paths" }); keep("process", g5, { edit: { part: "high", row: 3, to: 0.05 } });
 
 /* 6. sentences alone, in other words */
 const said = await material("diary.csv", [["walker", "weeks"], ...Array.from({ length: 25 }, (_, i) => [i + 1, 4 + (i % 6)])], `# Dogs, walking and mood
 
 I wanted to know whether walking explains the link between owning a dog and mood. 150 adults filled in the survey, and all figures are standardised.
 
-Owning a dog was linked to more walking (β = 0.44, 95% CI 0.31 to 0.57). Walking was linked to mood (β = 0.29, 95% CI 0.15 to 0.43). The effect of owning a dog on mood through walking was 0.13 (95% CI 0.06 to 0.21). The direct effect of owning a dog on mood was 0.02 (95% CI −0.13 to 0.17), so it could be zero.`), g6 = drawn("path", said, { title: "Dog owners were happier because they walked more", strong: ["Walking"], rowIs: "path", rowsAre: "paths" }); keep("dogs", g6);
+Owning a dog was linked to more walking (β = 0.44, 95% CI 0.31 to 0.57). Walking was linked to mood (β = 0.29, 95% CI 0.15 to 0.43). The effect of owning a dog on mood through walking was 0.13 (95% CI 0.06 to 0.21). The direct effect of owning a dog on mood was 0.02 (95% CI −0.13 to 0.17), so it could be zero.`), g6 = drawn("path", said, { title: "Owning a dog lifts mood through walking", strong: ["Walking"], rowIs: "path", rowsAre: "paths" }); keep("dogs", g6, { edit: { part: "low", row: 3, to: -0.05 } });
 
 /* 7. one after another: two boxes between */
-const serial = await material("paths.csv", [["From", "To", "Std. estimate", "95% CI"], ["Sunlight", "Outdoor play", 0.51, "[0.40, 0.62]"], ["Outdoor play", "Sleep length", 0.38, "[0.26, 0.50]"], ["Sleep length", "Reading score", 0.27, "[0.15, 0.39]"], ["Sunlight", "Reading score", 0.06, "[-0.07, 0.19]"]], "# Light, play and reading\n\nA serial mediation: sunlight, then outdoor play, then sleep, then reading, in 230 pupils. The indirect effect Sunlight → Outdoor play → Sleep length → Reading score was 0.05 (95% CI 0.02 to 0.09)."), g7 = drawn("path", serial, { title: "Light helps reading by way of play and sleep", strong: ["Outdoor play", "Sleep length"], rowIs: "path", rowsAre: "paths" }); keep("serial", g7);
+const serial = await material("paths.csv", [["From", "To", "Std. estimate", "95% CI"], ["Sunlight", "Outdoor play", 0.51, "[0.40, 0.62]"], ["Outdoor play", "Sleep length", 0.38, "[0.26, 0.50]"], ["Sleep length", "Reading score", 0.27, "[0.15, 0.39]"], ["Sunlight", "Reading score", 0.06, "[-0.07, 0.19]"]], "# Light, play and reading\n\nA serial mediation: sunlight, then outdoor play, then sleep, then reading, in 230 pupils. The indirect effect Sunlight → Outdoor play → Sleep length → Reading score was 0.05 (95% CI 0.02 to 0.09)."), g7 = drawn("path", serial, { title: "Light helps reading by way of play and sleep", strong: ["Outdoor play", "Sleep length"], rowIs: "path", rowsAre: "paths" }); keep("serial", g7, { edit: { part: "low", row: 4, to: -0.02 } });
 
 /* 8. two ways through, side by side */
-const two = await material("model.csv", [["predictor", "outcome", "beta", "p"], ["Flexible hours", "Stress", -0.33, 0.001], ["Flexible hours", "Family time", 0.46, 0.0001], ["Stress", "Job satisfaction", -0.39, 0.0001], ["Family time", "Job satisfaction", 0.18, 0.02], ["Flexible hours", "Job satisfaction", 0.09, 0.21]], "# Flexible hours\n\nA path model of 305 office workers, standardised. The indirect effect of flexible hours on job satisfaction through stress was 0.13 and through family time was 0.08."), g8 = drawn("path", two, { title: "Flexible hours raise job satisfaction mainly by lowering stress", strong: ["Stress"], rowIs: "path", rowsAre: "paths" }); keep("flexible", g8);
+const two = await material("model.csv", [["predictor", "outcome", "beta", "p"], ["Flexible hours", "Stress", -0.33, 0.001], ["Flexible hours", "Family time", 0.46, 0.0001], ["Stress", "Job satisfaction", -0.39, 0.0001], ["Family time", "Job satisfaction", 0.18, 0.02], ["Flexible hours", "Job satisfaction", 0.09, 0.21]], "# Flexible hours\n\nA path model of 305 office workers, standardised. The indirect effect of flexible hours on job satisfaction through stress was 0.13 and through family time was 0.08."), g8 = drawn("path", two, { title: "More of the link with job satisfaction runs through stress than family time", strong: ["Stress"], rowIs: "path", rowsAre: "paths" }); keep("flexible", g8, { edit: { part: "est", row: 5, to: 0.02 } });
 
 /* 9. a whole model of nine boxes */
 const sem = await material("sem.csv", [["Predictor", "Outcome", "Std. β", "p"], ["Parents' reading", "Books at home", 0.52, "<.001"], ["Parents' reading", "Library visits", 0.31, "<.001"], ["Books at home", "Reading for fun", 0.36, "<.001"], ["Library visits", "Reading for fun", 0.28, ".002"], ["Teacher support", "Confidence", 0.41, "<.001"], ["Reading for fun", "Vocabulary", 0.47, "<.001"], ["Confidence", "Vocabulary", 0.12, ".09"], ["Vocabulary", "Exam mark", 0.55, "<.001"], ["Confidence", "Exam mark", 0.22, ".004"], ["Screen time", "Reading for fun", -0.24, ".003"]], "# What leads to a good English mark\n\nStructural equation model, 412 pupils. All paths are standardised."), g9 = drawn("path", sem, { title: "Vocabulary has the strongest link with the exam mark, at 0.55", strong: ["Vocabulary"], rowIs: "path", rowsAre: "paths" }); keep("reading", g9);
