@@ -164,6 +164,8 @@ const N = "(?:\\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|se
     "(?:people|persons|participants?|volunteers?|students?|pupils?|child(?:ren)?|patients?|players?|runners?|riders?|speakers?|dogs?|cats?|birds?|mice|mouse|rats?|animals?|plants?|seedlings?|leaves|leaf|trees?|plots?|pots?|tanks?|trays?|cages?|pens?|quadrats?|sites?|batch(?:es)?|sheets?|bars?|specimens?|samples?|swatch(?:es)?|plates?|dish(?:es)?|flasks?|cultures?|schools?|class(?:es)?|teams?|households?|streets?|gardens?|days?|nests?|hives?|farms?|adverts?|articles?|texts?|books?|songs?|machines?|sensors?|wards?|hospitals?|matches|games|users?|women|men|adults?|raters?|households?)",
   GOES =
     "(?:times|goes|reps?|repeats?|repetitions?|replicates?|trials?|attempts?|runs|readings?|measurements?|samples?|sub-?samples?|jumps|throws|sprints|shots|calls|tests|takes|scores?|recordings?|tokens?|visits?|counts?|cuttings?|pieces?|cubes?|swabs?|cores?)",
+  HOMES =
+    "(?:batch|plot|pot|tank|tray|cage|pen|quadrat|sheet|plate|dish|flask|school|litter|nest|hive|household|clinic|ward|hospital|field|bed|farm|oven|roll|reel)",
   rx = (s: string) => new RegExp(s, "i");
 /** The write-up says outright that its rows belong together. */
 const JOINED = rx(
@@ -179,8 +181,12 @@ const JOINED = rx(
     rx(`\\b${N} (?:\\w+ ){0,2}?${GOES} each\\b`),
     rx(`\\b(?:gave|made|did|had|sent|contributed|provided|sat|completed) (?:several|many|multiple|more than one|two or more|a few)\\b`),
     rx(`\\b(?:${N}) (?:reps?|replicates?)\\b`),
+    rx(`\\b${N} (?:[a-z-]+ ){1,3}?(?:from|in|on|at|of|to|for|per) (?:each |every |an? )?${HOMES}\\b`),
+    rx(`\\b(?:each|every) ${HOMES}\\b[^.;]{0,30}?\\b(?:gave|had|held|with|made|grew|got) ${N}\\b`),
     rx(`\\bper (?:plot|pot|tank|tray|cage|pen|quadrat|batch|sheet|plate|dish|flask|school|class|litter|nest|hive|field|bed)\\b`),
   ],
+  BEST =
+    /\b(?:best|fastest|quickest|highest|longest|furthest|greatest|better) (?:of|one|go|score|time|was|were|jump|throw|attempt|result)\b|\b(?:kept|took|used|recorded) (?:the|their|only the) (?:best|fastest|quickest|highest|longest|furthest|better|first|last)\b/i,
   /** "By 39 volunteers", "from eight tanks", "in 60 adverts". */
   OWNERS = new RegExp(
     `\\b(?:by|from|across|among|between|on|in|over|of|with|sampled|recruited|recorded|asked|tested|used|had) (?:the |our |my |only |just |all |about )?(\\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) (?!of )(?:[a-z-]+ ){0,2}?(${THINGS})\\b`,
@@ -248,9 +254,13 @@ function words(g: Checked, data: PlotData, l: Q, m: Around, tables: Table[]): st
   if (any(JOINED)) return `Your write-up says that some of the readings aren\u2019t independent of each other, ${NOT}.`;
   const how = DESIGN.filter(([re, w]) => any(re) && !(l.way === "signs" && (w === "repeated measures" || w === "matching"))).map(([, w]) => w);
   if (how.length) return `Your write-up speaks of ${list(how)}, which a plain deal of the rows would get wrong, ${NOT}.`;
+  // A pair is one person's own two, whatever each was worked out from, and the best of three jumps is one jump.
+  const goes = s.filter(
+    (q, i) => AGAIN.some((re) => re.test(q.text)) && !BEST.test(q.text) && !(s[i + 1]?.under === q.under && BEST.test(s[i + 1]!.text)),
+  );
+  if (goes.length && !(each && l.way === "signs"))
+    return `Your write-up says that some things were measured more than once, and the graph\u2019s rows don\u2019t show how that was dealt with, ${NOT}.`;
   if (each) return null;
-  if (AGAIN.some(any))
-    return `Your write-up says that some things were measured more than once, and nothing in the file shows which rows those are, ${NOT}.`;
   const sizes = groupSizes(data, l);
   for (const q of s)
     for (const k of q.text.matchAll(OWNERS)) {

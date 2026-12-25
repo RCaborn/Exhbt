@@ -31,7 +31,9 @@ const within = (t: string, r: Checked["recipe"]): string =>
       .split(/[,;:]\s/)[0]!
       .trim(),
   words = (s: string): number => s.split(/\s+/).filter(Boolean).length,
-  short = (s: string, most: number, other: string): string => (s && words(bare(s)) <= most ? bare(s) : other);
+  /** "Burned" and "open" are headings and no names of a thing. */
+  DONE = /^(?:\w+ed|open|shut|sold|won|lost|run|slept|spent|read|drunk|eaten|grown|seen|heard|made|held|kept)$/i,
+  short = (s: string, most: number, other: string): string => (s && words(bare(s)) <= most && !DONE.test(bare(s)) ? bare(s) : other);
 /** Words for a row that say nothing of what it is. */
 const VAGUE = /^(?:rows?|readings?|cases?|records?|entr(?:y|ies)|items?|things?|values?|responses?|)$/i;
 type Names = { one: string; many: string };
@@ -84,6 +86,11 @@ export function found(d: Pick<Dealt, "as" | "dealt" | "every">, way: Luck["way"]
     : `In ${count(d.as)} of ${count(n)} deals the ${what} was as big as this one${end}.`;
 }
 
+/** Both of them in small letters, or both as they stand. */
+const inPair = (l: string[], r: Checked["recipe"]): string[] => {
+  const low1 = l.map((n) => within(n, r));
+  return low1.every((n, i) => n !== l[i] || !/^[A-Z]/.test(n)) ? low1 : l;
+};
 /** "Cat or dog" and "neither" go in quotation marks beside another "or". */
 const apart = (l: string[]): [string, string] =>
   (l.some((n) => /,\s|\s(?:and|or)\s/.test(n)) ? l.map((n) => `\u201c${n}\u201d`) : l) as [string, string];
@@ -96,7 +103,7 @@ function countedAs(g: Checked, l: Luck): string {
 }
 function asks(g: Checked, l: Luck, d: Dealt, h: Hand): string {
   const { one, many } = rowOf(g, l.way),
-    [a, b] = apart([nameOf(g, l, l.a), nameOf(g, l, l.b)].map((n) => within(n, g.recipe))),
+    [a, b] = apart(inPair([nameOf(g, l, l.a), nameOf(g, l, l.b)], g.recipe)),
     often = d.every ? `in all ${count(d.dealt.length)} ways` : "1,000 times",
     fits = (l1: string[]): string => l1.find((s) => words(s) <= 45) ?? l1.at(-1)!;
   if (l.way === "shares" && h.way === "shares") {
@@ -135,7 +142,8 @@ function asks(g: Checked, l: Luck, d: Dealt, h: Hand): string {
     by = low(short(g.recipe.names[l.by ?? ""] ?? "", 3, "group")),
     mids = l.as === "mean" ? "averages" : "middles",
     rest = `So deal the ${h.way === "labels" ? count(h.a.length + h.b.length) : ""} ${many} out again into two groups of the same sizes, measure the gap between their ${mids}, and do that ${often}.`,
-    who = /^(?:group|condition|name)$/.test(by) ? "the group" : `the ${by}`;
+    // Where the rows were copied out group by group, the groups' column has the rows' own name.
+    who = /^(?:group|condition|name)$/.test(by) || by === one ? "the group" : `the ${by}`;
   return fits([
     `If ${who} made no difference, any ${one}\u2019s ${what} could as well have come from either group, ${a} or ${b}. ${rest}`,
     `If ${who} made no difference, any ${one}\u2019s ${what} could as well have come from either group. ${rest}`,

@@ -16,7 +16,7 @@ import type { Table } from "./table";
  * settles it: the button isn't offered. Six rules, in the order they are asked:
  *
  *  1. Every reading is in the graph's rows: no averages, no ± typed beside them, nothing thinned.
- *  2. Enough of them: 5 in each group, 6 pairs, 8 points, 10 answers in each share, and no more than 5,000.
+ *  2. Enough of them: 5 in each group, 6 pairs (10 where the middle change is what is measured), 8 points, 10 answers in each share, and no more than 5,000.
  *  3. The title claims the very gap, change or link that would be dealt, and nothing else.
  *  4. The readings are separate (luck-shared.ts).
  *  5. The write-up names no design that a plain deal would get wrong (luck-shared.ts).
@@ -33,7 +33,10 @@ export type Asked = {
 };
 
 export const LEAST = { labels: 5, signs: 6, partners: 8, shares: 10 } as const,
-  MOST = 5000;
+  MOST = 5000,
+  /** The middle of a few changes hardly moves when half of them are turned round: of nine that all fell, 32 of the 512 ways do as well. No middle of fewer than ten can come under 1 in 20. */
+  MIDDLE = 10,
+  least = (l: Pick<Luck, "way" | "as">): number => (l.way === "signs" && l.as !== "mean" ? MIDDLE : LEAST[l.way]);
 
 type Col = PlotData["cols"][number];
 const rowsIn = (g: Checked): PlotData | undefined => g.data ?? (g.recipe.data && "in" in g.recipe.data ? g.recipe.data.in : undefined),
@@ -189,14 +192,24 @@ function partner(g: Checked, data: PlotData): Question | null {
 
 const sizes = (h: Hand): number[] =>
   h.way === "labels" ? [h.a.length, h.b.length] : h.way === "signs" ? [h.d.length] : h.way === "partners" ? [h.x.length] : [h.a[1], h.b[1]];
-/** A number typed with its spread is an average, and so is one that code or the source worked out from several. */
-const averages = (g: Checked, data: PlotData, l: Omit<Luck, "shown">): boolean => {
-  const used = [l.a, l.b, ...(l.y ?? [])];
+/** A number typed with its spread is an average, and so is one that code or the source worked out from several. The file's own cells are looked at too: a drawing may have left the spread behind. */
+const averages = (g: Checked, data: PlotData, l: Omit<Luck, "shown">, m: Around): boolean => {
+  const used = [l.a, l.b, ...(l.y ?? [])],
+    called = used.map((n) => g.recipe.names[n] ?? n).concat(used);
   return (
     !!g.recipe.thin ||
     !!g.recipe.each ||
     data.cols.some((c) => used.includes(c.name) && (!!c.out || !!c.typed?.some(Boolean))) ||
-    (g.recipe.notes ?? []).some((n) => /\baverage of \w+ (?:goes|readings|repeats|runs|tests|trials)\b/i.test(n))
+    (g.recipe.notes ?? []).some((n) => /\baverage of \w+ (?:goes|readings|repeats|runs|tests|trials)\b/i.test(n)) ||
+    m.tables.some(
+      (t) =>
+        t.from.file === g.recipe.from?.file &&
+        t.cols.some(
+          (c) =>
+            called.includes(c.name) &&
+            (c.raw.some((v) => /\d\s*(?:\u00b1|\+\/-)/.test(v)) || /\b(?:mean|average|avg|median)\b.*\b(?:of|n\s?=)\s?\w/i.test(c.name)),
+        ),
+    )
   );
 };
 
@@ -222,13 +235,13 @@ export function luckily(g: Checked, m: Around): Asked {
       told: "Before and after, or two times of year, aren\u2019t two separate groups: other things change with time too. So readers aren\u2019t offered \u201cCould it be luck?\u201d here.",
     };
   // Rule 1.
-  if (averages(g, data, l))
+  if (averages(g, data, l, m))
     return {
       told: "Each mark here stands for several readings, and luck can only be tried on the readings themselves. So readers aren\u2019t offered \u201cCould it be luck?\u201d.",
     };
   // Rule 2.
   const n = sizes(hand);
-  if (Math.min(...n) < LEAST[l.way]) return { told: tooSmall(l.way, Math.min(...n), LEAST[l.way]) };
+  if (Math.min(...n) < least(l)) return { told: tooSmall(l.way, Math.min(...n), least(l)) };
   if (n.reduce((a, b) => a + b, 0) > MOST) return { told: tooMany(MOST) };
   // Rules 4 and 5.
   const why = sharedBy(g, data, l, q.names, m);
@@ -266,7 +279,7 @@ export function luckAgain(g: Checked): { g: Checked; told?: string } {
   if (!hand || !same || !(claims(title, l.way) || (l.way === "labels" && givesBoth(g, l.a, l.b))))
     return off("The graph no longer claims the gap that \u201cCould it be luck?\u201d was about, so readers aren\u2019t shown it any more.");
   const n = sizes(hand);
-  if (Math.min(...n) < LEAST[l.way]) return off(tooSmall(l.way, Math.min(...n), LEAST[l.way]));
+  if (Math.min(...n) < least(l)) return off(tooSmall(l.way, Math.min(...n), least(l)));
   if (n.reduce((a, b) => a + b, 0) > MOST) return off(tooMany(MOST));
   const d = dealt(hand);
   if (!d.real || !rare(d)) return off(`${offBecause(d).split(". ")[0]}. So readers aren\u2019t shown \u201cCould it be luck?\u201d any more.`);
