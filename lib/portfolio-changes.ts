@@ -1,6 +1,7 @@
 import { sameJson } from "./json";
 import type { CustomiseState } from "./portfolio-customise";
 import type { UsedNote } from "./refresh-note";
+import type { Hang } from "./tiles/hang";
 
 /**
  * A window says only what it has changed (decision 0055). A page can be open in two windows, or on a laptop and a phone,
@@ -13,8 +14,11 @@ import type { UsedNote } from "./refresh-note";
 /** What a refresh moves. Each is sent by itself. The words, the sections and what is hidden go with every save, as they did. */
 export const MOVED = ["themeId", "refresh", "featured", "order", "hang"] as const;
 export type Moved = (typeof MOVED)[number];
-/** An arrangement as it is sent. `back`: this save goes back from a refresh, so the look to store is the one its note leads to. */
-export type SentArrangement = Omit<CustomiseState, Moved> & Partial<Pick<CustomiseState, Moved>> & { back?: true };
+/**
+ * An arrangement as it is sent. `back`: this save goes back from a refresh, so the look to store is the one its note leads to.
+ * `worn`: what this window's new look goes on top of and has not changed, for a page that another window has taken it off since.
+ */
+export type SentArrangement = Omit<CustomiseState, Moved> & Partial<Pick<CustomiseState, Moved>> & { back?: true; worn?: { order: string[]; refresh?: UsedNote; hang?: Hang } };
 
 type Page = { arrangement: CustomiseState };
 type Answer = { ok: true; note?: string } | { ok: false };
@@ -41,6 +45,11 @@ export function savingChanges<S extends Page, R extends Answer>(loaded: S, send:
     // The look a refresh took them from, with its note gone. Any look they have picked since is a choice like any other.
     const leaving = now.refresh?.said === "used" ? [] : [has.refresh, ...maybe];
     if (leaving.some((n) => n?.said === "used" && n.from === now.themeId)) Object.assign(out, { back: true, themeId: now.themeId });
+    else if (out.themeId !== undefined) {
+      const refresh = out.refresh === undefined && now.refresh?.said === "used" ? { refresh: now.refresh } : {};
+      const hang = out.hang === undefined && now.hang ? { hang: now.hang } : {};
+      if (refresh.refresh || hang.hang) out.worn = { order: now.order, ...refresh, ...hang };
+    }
     return out;
   };
   const doubt = (now: CustomiseState): void => {

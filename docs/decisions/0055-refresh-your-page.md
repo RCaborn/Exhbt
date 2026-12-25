@@ -33,13 +33,14 @@ The offer waits while the first steps, the note about the new names (0044) or "Y
 
 ## What it looks like
 
-**The offer** is one card under the bar, on the page's own ground, with small pictures of three looks from their plan. Its buttons are "Show me" and "Not now". The server draws it, so it is there before the editor is, and nothing moves when the editor arrives.
+**The offer** is one card under the bar, on the page's own ground, with small pictures of three looks from their plan. Its buttons are "Show me" and "Not now". The server draws it, so it is there before the editor is, and nothing moves when the editor arrives. A press on either button before then is kept, the button shows that it heard, and it is done once the editor is there.
 
 **"Show me" opens their own page twice, with a line between the two copies.** What they have is on the left of the line and the new look is on the right. Both are drawn as a visitor would get them, and they scroll as one. The line starts in the middle. A finger, a mouse or the arrow keys move it, and a press on either name sends it to that side. The bar at the top says "Only you can see this yet", or "Only you see it until you go online." to somebody whose page nobody else can see. The looks from their plan are along the foot with "Keep mine" and "Use Plate".
 
 - The copy on the right is the page as Use would save it, tiles and all (`wear` in `components/portfolio-editor/tiles/first.ts`).
 - Nothing in either copy can be pressed or reached with Tab. A screen reader reads the left one and never meets the other.
 - "Keep mine", the cross, Escape and the browser's Back all close it. The page stays as it is, and the offer counts as answered.
+- After that, the browser's Forward opens it again. Where there is nothing to try, it steps back by itself.
 - An upright drag on the line still scrolls the pages.
 - With less motion asked for, the line goes to where it is sent at once.
 - It lies over the page until the browser's history is as it was. A link pressed while the browser was still going back went nowhere.
@@ -87,6 +88,7 @@ A page can be open in two windows, or on a laptop and a phone. Each has it as it
 - Two windows that both change the same one: the last save wins, as before.
 - A save whose answer was lost was never confirmed, so what it changed goes again with the next one.
 - Words kept in the browser remember which of the five that window had changed. Put back after a reload, they bring those and leave the rest as the page has it now. A copy kept before this release has no such list and puts all of it back.
+- A changed look brings along the refresh and the sizes it goes on top of (`worn`), because another window may have gone back or undone them since. Each counts only where none is stored any more. So visitors get the look with the tiles and the order that window shows, and sizes changed elsewhere are never replaced.
 - A project the window hasn't heard of goes on the end when it sends an order.
 - A save that goes back from a refresh says so (`back`). The server then stores the look that was there before, even if the Use it follows never landed.
 - **A window opened before this release still sends the look, the star and the order every time,** so a word typed in it can still put those back until it is reloaded. It leaves a note it doesn't know of as it is stored.

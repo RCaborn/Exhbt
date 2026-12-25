@@ -91,6 +91,89 @@ for (const which of STORES) {
       expect(drawn(p, "ABCDE")).toEqual({ ...home, page: { ...home.page, headline: "A word" } });
     });
 
+    test("gone back in one window, another new look used in the other: the page is the one that window shows, tiles and all, and its way back leads home", async () => {
+      for (const star of [2, 0, undefined]) {
+        const { p, a, was } = await twoWindows({ star });
+        await p.save(was);
+        const before = drawn(p, "ABCDE").page;
+        await p.save(pressUse(was, "plate", a));
+        const phone = await p.open(), laptop = await p.open();
+        const [one, two] = [p.windowOn(phone.builder.initial), p.windowOn(laptop.builder.initial)];
+        await one.save(goBack(phone.builder.initial));
+        const shows = pressUse(laptop.builder.initial, "field", laptop);
+        // It has no new tiles, star or order to say: it had them before.
+        expect(two.saving.changed(shows)).toEqual(["themeId", "refresh"]);
+        await two.save(shows);
+        const now = (await p.open()).builder.initial.arrangement;
+        const { refresh, ...rest } = shows.arrangement;
+        expect(now).toMatchObject({ ...rest, refresh: { said: "used", from: "classic", to: "field", hung: (refresh as { hung: object }).hung } });
+        await two.save(goBack(shows));
+        expect(drawn(p, "ABCDE")).toEqual({ page: before, hang: undefined, refresh: { on: DAY, said: "later" } });
+        // Sizes pulled in the first window since are kept, as anything it changed is.
+        const again = await p.open();
+        await p.save(pressUse(again.builder.initial, "plate", again));
+        const first = await p.open(), second = await p.open();
+        const sized = { size: { ...first.builder.initial.arrangement.hang!.size, [p.ids[1]!]: 1 as const }, shows: {} };
+        await p.windowOn(first.builder.initial).save(arrange(first.builder.initial, { hang: sized }));
+        await p.windowOn(second.builder.initial).save(pressUse(second.builder.initial, "field", second));
+        expect((await p.open()).builder.initial.arrangement).toMatchObject({ themeId: "field", hang: sized });
+      }
+    });
+
+    test("gone back in one window, another look picked by name in the other: the refresh that look stands on is there again, and one stored since is left alone", async () => {
+      const { p, a, was } = await twoWindows();
+      await p.save(was);
+      const before = drawn(p, "ABCDE").page;
+      await p.save(pressUse(was, "plate", a));
+      const phone = await p.open(), laptop = await p.open();
+      const [one, two] = [p.windowOn(phone.builder.initial), p.windowOn(laptop.builder.initial)];
+      const home = goBack(phone.builder.initial);
+      await one.save(home);
+      const shows = pick(laptop.builder.initial, "field", laptop);
+      expect(two.saving.changed(shows)).toEqual(["themeId"]);
+      await two.save(shows);
+      expect((await p.open()).builder.initial.arrangement).toEqual(shows.arrangement);
+      await two.save(goBack(shows));
+      expect(drawn(p, "ABCDE")).toEqual({ page: before, hang: undefined, refresh: { on: DAY, said: "later" } });
+
+      // The projects are in the order that window shows, one it has moved itself included.
+      await p.save(pressUse(was, "plate", a));
+      const [left, right] = [await p.open(), await p.open()];
+      const moving = p.windowOn(right.builder.initial);
+      const [o1, o2, ...others] = right.builder.initial.arrangement.order;
+      const moved = arrange(right.builder.initial, { order: [o2!, o1!, ...others] });
+      await moving.save(moved);
+      await p.windowOn(left.builder.initial).save(goBack(left.builder.initial));
+      const next = pick(moved, "field", right);
+      await moving.save(next);
+      expect((await p.open()).builder.initial.arrangement).toEqual(next.arrangement);
+      await p.save(was);
+
+      // Another star, and refreshed again, while a third window still has the first refresh.
+      await p.save(pressUse(was, "plate", a));
+      const third = await p.open();
+      await p.save(goBack(third.builder.initial));
+      const starred = arrange(home, { featured: p.ids[3]! });
+      await p.save(starred);
+      await p.save(pressUse(starred, "plate", phone));
+      const { refresh } = p.stored().layout as { refresh: object };
+      await p.windowOn(third.builder.initial).save(pick(third.builder.initial, "field", third));
+      expect(p.stored()).toMatchObject({ look: "field", layout: { refresh } });
+    });
+
+    test("tiles hung in one window and undone there, a new look used in another that had them, by Use or by name: the look goes on with them", async () => {
+      for (const put of [pressUse, pick]) {
+        const { p, a, was, first } = await twoWindows({ star: undefined });
+        const hung = pick(was, "field", a);
+        await first.save(hung);
+        const other = await p.open();
+        await first.save(applyUndo(hung, entryFor("the look", was, hung)!));
+        expect(drawn(p, "ABCDE")).toMatchObject({ page: { look: "classic" }, hang: undefined });
+        await p.windowOn(other.builder.initial).save(put(other.builder.initial, "plate", other));
+        expect((await p.open()).builder.initial.arrangement).toMatchObject({ themeId: "plate", hang: hung.arrangement.hang });
+      }
+    });
+
     test("a look picked by hand, a star given, tiles sized or the projects reordered in one window outlive a word in the other", async () => {
       const { p, was, first, second } = await twoWindows({ star: undefined, layout: { v: 1, slots: [], tiles: {}, header: {}, hang: { size: {}, shows: {} } } });
       const [a, b, c, d, e] = p.ids as [string, string, string, string, string];
