@@ -171,11 +171,11 @@ test("at 390, at 320 and on its side nothing is out of the window or behind the 
     await expect(row.locator(`[data-try="${half}"]`)).toBeInViewport({ ratio: 0.99 });
     await expect(row.locator(`[data-try="${next}"]`)).toBeInViewport({ ratio: 0.99 });
   }
-  // On its side, and with a browser's own bars taking half a small phone: the pill stays clear of the dock, with some page to see.
-  for (const [width, height] of [
-    [667, 375],
-    [568, 320],
-    [320, 460],
+  // On its side, and with a browser's own bars taking half a small phone: the pill stays clear of the dock, with this much of the pages to see.
+  for (const [width, height, shows] of [
+    [667, 375, 0.62],
+    [568, 320, 0.55],
+    [320, 460, 0.4],
   ] as const) {
     await page.setViewportSize({ width, height });
     await settle(page);
@@ -183,7 +183,7 @@ test("at 390, at 320 and on its side nothing is out of the window or behind the 
     const [bar, pill, dock] = await view(page).evaluate((v) => [".pe-try-bar", ".pe-try-pill", ".pe-try-dock"].map((s) => v.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect));
     expect(pill!.top - bar!.bottom, `the pill is clear of the bar at ${width} by ${height}`).toBeGreaterThan(8);
     expect(dock!.top - pill!.bottom, `and of the dock at ${width} by ${height}`).toBeGreaterThan(8);
-    expect((dock!.top - bar!.bottom) / (height - bar!.bottom), `how much of the pages shows at ${width} by ${height}`).toBeGreaterThan(0.4);
+    expect((dock!.top - bar!.bottom) / (height - bar!.bottom), `how much of the pages shows at ${width} by ${height}`).toBeGreaterThan(shows);
     expect(dock!.bottom, `the dock is in the window at ${width} by ${height}`).toBeLessThanOrEqual(height);
   }
 });
