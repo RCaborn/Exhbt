@@ -9,7 +9,7 @@ import { FAILURE_WORDS, type AIFailureReason } from "./ai/failure";
 import { costUsd } from "./ai/model";
 
 /** The admin panel's failed-AI table: each feature and the events its failures are logged as (lib/ai-failures.ts). */
-const FAILURE_ROWS: { feature: string; label: string; events: string[] }[] = [
+export const FAILURE_ROWS: { feature: string; label: string; events: string[] }[] = [
   { feature: "roadmap", label: "Roadmaps", events: ["roadmap_failed"] },
   { feature: "project_ideas", label: "Project ideas", events: ["ideas_failed"] },
   { feature: "project_swap", label: "Idea swaps", events: ["swap_failed"] },
@@ -394,9 +394,14 @@ export async function adminOverview(range: Range, now = Date.now()): Promise<Ove
 
 export const ACCOUNTS_PAGE_SIZE = 25;
 
-export async function adminAccountsPage(q: string, page: number): Promise<AdminAccountsPage> {
+export async function adminAccountsPage(q: string, page: number, only?: readonly string[]): Promise<AdminAccountsPage> {
   const admin = await requireAdmin();
-  return getStore().adminAccounts(admin.id, { q, page: Math.max(1, Math.floor(page) || 1), pageSize: ACCOUNTS_PAGE_SIZE });
+  const at = Math.max(1, Math.floor(page) || 1);
+  if (!only) return getStore().adminAccounts(admin.id, { q, page: at, pageSize: ACCOUNTS_PAGE_SIZE });
+  // The board's own lists (decision 0061). A page of them is asked for by id, so no address grows too long to send.
+  const ids = only.slice((at - 1) * ACCOUNTS_PAGE_SIZE, at * ACCOUNTS_PAGE_SIZE);
+  if (!ids.length) return { rows: [], total: only.length, page: at, pageSize: ACCOUNTS_PAGE_SIZE };
+  return { ...(await getStore().adminAccounts(admin.id, { q: "", page: 1, pageSize: ACCOUNTS_PAGE_SIZE, ids })), total: only.length, page: at };
 }
 
 export async function adminAccountDetail(userId: string): Promise<AdminAccountDetail | null> {
