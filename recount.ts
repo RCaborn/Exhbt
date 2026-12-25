@@ -231,7 +231,9 @@ export function recounted(g: Checked, was?: Checked): Checked {
       return near(pct, f.value) ? f : { ...f, value: pct, of, text: again(f.text, pct), ...(f.say ? { say: again(f.say, pct) } : {}) };
     }
     if (near(value, f.value)) return f;
-    const t = c.say?.[i]?.trim() || number(value, c.dp ?? 0),
+    // Written without a comma before, it has none now: 1988 is a year.
+    const n = number(value, c.dp ?? 0),
+      t = c.say?.[i]?.trim() || (/\d{4}/.test(f.text) ? n.replace(/,/g, "") : n),
       text = c.unit && !(c.say?.[i] && sized(c.unit)) && !t.includes(c.unit) ? withUnit(t, c.unit) : t;
     return { ...f, value, text, ...(f.say ? { say: lengthAgain(f.say, f.text, text) ?? again(f.say, value, f.value) } : {}) };
   });

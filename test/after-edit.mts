@@ -266,6 +266,8 @@ const own = JSON.parse(readFileSync(OWN, "utf8")) as (Checked & { id: string })[
     is("five factors can be four", four.g.recipe.tested === "Four factors in one model", `${four.g.recipe.tested}`);
     is("and never one factors", one.g.recipe.tested === undefined && one.told.some((t) => /has been taken off/.test(t)), `${one.g.recipe.tested} | ${one.told.join(" ")}`);
   }
+  const year = editedAgain(get("225"), edited(get("225"), { part: "t", row: 11, to: 1994 }), T).g.recipe.facts.map((f) => f.text).join();
+  is("a year worked out again has no comma in it", /1994/.test(year), year);
   for (const g of own) if (g.data) is(`${g.id}: nothing in it is called impossible`, !cant(read(g), T).some((c) => !c.gone), why(g).join());
 }
 end();
