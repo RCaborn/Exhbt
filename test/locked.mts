@@ -1,8 +1,10 @@
 /** A file nobody can open says why, in words. The PDF was locked with a password by pypdf; the Office files are the head of one with a password on. */
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { readFile } from "../read";
 import { end, is } from "./ok";
-const at = (n: string) => new Uint8Array(readFileSync(new URL(`./pdf/${n}`, import.meta.url)));
+import { PDFS } from "./where";
+const at = (n: string) => new Uint8Array(readFileSync(join(PDFS, n)));
 const said = async (name: string, bytes: Uint8Array) => (await readFile({ name, bytes })).problems.join(" ");
 const want = (n: string) => `${n} is locked with a password. Save a copy without the password and add that.`;
 is("a locked PDF", (await said("report.pdf", at("locked.pdf"))) === want("report.pdf"), await said("report.pdf", at("locked.pdf")));
