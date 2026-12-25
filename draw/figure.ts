@@ -6,7 +6,7 @@ import { isSided } from "./sided";
 import { leaner } from "./lean";
 import { formOf } from "../forms";
 import { CAUTION, doubtIn, once, saysChance } from "./doubt";
-import type { Marks } from "./look";
+import { asDrawn, type Marks } from "./look";
 import { whiskerTold } from "./whisker";
 import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, own, READINGS, sentences, typeset } from "./text";
 
@@ -103,10 +103,10 @@ function page(
       : r.from.part;
   const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : place ? `the ${place}` : "the write-up"}.`;
   const keeps = drawings.slice(0, widths.length).flatMap((d) => d.scene.keep),
-    spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map(stop);
+    marks = drawings[widths.length - 1]?.scene.marked(),
+    spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map((t) => stop(formOf(r.form) ? asDrawn(t, marks) : t));
   // Rows left out are said where they can be seen. Where the rows came from and how a column was worked out wait behind one press.
-  const marks = drawings[widths.length - 1]?.scene.marked(),
-    notes = (r.notes ?? [])
+  const notes = (r.notes ?? [])
       .filter((t) => !/^The line leaves out/.test(t))
       .map((t) => t.replace(/(?<=^|\. )Each mark is /g, `Each ${r.form === "calendar" || !marks ? "line" : marks.one} is `)),
     seen1 = notes.filter((t) => SEEN.test(t) && !/worked out/.test(t) && !SUMS.test(t)),

@@ -7,6 +7,8 @@ import { drawn, material } from "./forms-kit";
 import { CASES as EVENS } from "./made-evens";
 import { CASES as CONTROL } from "./made-control";
 import { CASES as VOLCANO } from "./made-volcano";
+import { figure } from "../draw/figure";
+import { asDrawn, marksOf, readLook } from "../draw/look";
 import { end, is } from "./ok";
 
 const make = async (form: string, C: readonly { name: string; file: string }[], name: string, title?: string): Promise<Checked | null> => {
@@ -51,4 +53,20 @@ for (const c of CONTROL.slice(0, 7)) {
     said = g ? formOf("control")!.count(new Graph(g.recipe, rowsOf(g)), false) : "";
   is(`${c.name}: whose variation it is doesn't hang on a word that isn't there`, !!said && !/\bits usual variation/.test(said), said);
 }
+// A theme that draws strokes and squares has no dots, and the words over its graph don't speak of any.
+const ledger = readLook((n) => ({ "--g-soft-shape": "stroke", "--g-strong-shape": "square" })[n]),
+  both = marksOf(["stroke", "square"], ledger);
+for (const [form, C, name] of [
+  ["evens", EVENS, "farms"],
+  ["evens", EVENS, "rain"],
+  ["control", CONTROL, "jars"],
+  ["control", CONTROL, "till"],
+] as const) {
+  const g = await make(form, C, name),
+    text = (look?: typeof ledger) => (g ? figure(g, [320, 680], { id: "g", ...(look ? { look } : {}) }).html.replace(/<svg[\s\S]*?<\/svg>|<[^>]+>/g, " ") : "");
+  is(`${name}: strokes and squares aren't called dots`, /\b(?:stroke|square)s?\b/.test(text(ledger)) && !/\bdots?\b/.test(text(ledger)), text(ledger).slice(0, 300));
+  is(`near miss: ${name} drawn in dots says dots`, /\bdots?\b/.test(text()), text().slice(0, 200));
+}
+is("one of them, and several", asDrawn("Each dot is 2 farms. Larger dots are more rain.", both) === "Each stroke or square is 2 farms. Larger strokes or squares are more rain.", asDrawn("Each dot is 2 farms. Larger dots are more rain.", both));
+is("near miss: a path's open dot is a dot in every theme", asDrawn("The track, from the open dot to the full one.", both) === "The track, from the open dot to the full one.");
 end();

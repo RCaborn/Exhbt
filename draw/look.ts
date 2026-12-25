@@ -68,3 +68,8 @@ export function marksOf(shapes: Iterable<Shape>, look: Pick<Look, "soft" | "stro
     ),
   };
 }
+/** A newer kind speaks of its marks as dots. Where the theme draws strokes or squares, the words say so. A path with an open dot at its start and a full one at its end has dots in every theme, and the pale dots behind an average are the theme's quiet ones. */
+export const asDrawn = (text: string, marks: Marks | undefined): string =>
+  !marks || marks.one === CALLED.disc || /\bopen (?:dot|one)\b/.test(text)
+    ? text
+    : text.replace(/(?<!\bpale )\bdots?\b/g, (w) => (w === "dot" ? marks.one : marks.all.replace(/ and /g, " or ")));
