@@ -156,7 +156,7 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     if (lost) return lost;
     const yes = (e: Entry) => [Y[e.k]!.raw[e.i] ?? "", wordOf(Y[e.k]!, e.i)].some((w) => (want[e.k] as Set<string>).has(bare(w)));
     const part = cells.map((c) => c.is.filter(yes).length),
-      of = cells.map((c) => c.is.filter((e) => has(Y[e.k]!, e.i) || !!squash(Y[e.k]!.raw[e.i] ?? "")).length);
+      of = cells.map((c) => c.is.filter((e) => has(Y[e.k]!, e.i) || /[\p{L}\p{N}]/u.test(Y[e.k]!.raw[e.i] ?? "") || yes(e)).length);
     // Only a picture of shares draws a part beside its whole. On a line or a list of dots the number is the share itself, out of a hundred.
     if (p.kind !== "shares") return { ...each, v: part.map((v, i) => (of[i] ? (100 * v) / of[i]! : null)), dp: 1 };
     return { ...each, v: part, of, dp: 0 };

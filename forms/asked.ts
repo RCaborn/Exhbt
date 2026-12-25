@@ -192,6 +192,9 @@ export const asked: Form = {
     if (pooled(g)) return `${shape === "lines" ? "Lines" : "Large marks"} are ${how(g)}s, ${short ? "dots" : "faint dots the"} single readings`;
     // A mark that nobody has a word for goes without one.
     if (!g.name("row") && !["shares", "whole"].includes(shape)) return "";
+    // Many readings stand too close for a dot each, and then the line alone shows them.
+    if (shape === "lines" && (names(g).length < 2 || set<string>(g, "each", "") === "dot") && g.val("at").length / Math.max(1, names(g).length) > 16)
+      return `Each point on the line is one ${n}`;
     if (shape === "lines") return names(g).length < 2 || set<string>(g, "each", "") === "dot" ? `Each dot is one ${n}` : `Each line is one ${n}`;
     if (shape === "pairs") return `Each line is one ${n}`;
     if (shape === "sides") return `Each row is one ${n}`;

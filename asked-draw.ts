@@ -303,7 +303,10 @@ function found(sides: readonly string[], said: number[]): number[] {
       q,
     ),
   );
-  return sides.length === 2 && held[0] !== held[1] ? [held[0] ? 1 : 0] : [];
+  if (sides.length !== 2) return [];
+  if (held[0] !== held[1]) return [held[0] ? 1 : 0];
+  const got = sides.map((q) => /\b(?:meas(?:ured)?|found|observed|actual|fitted|recorded)\b/i.test(q));
+  return got[0] !== got[1] ? [got[0] ? 0 : 1] : [];
 }
 
 /** The one side that the title speaks of, by its own words: "clay" of clay and sand. */

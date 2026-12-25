@@ -101,9 +101,11 @@ export function place(g: Graph, at: number | null): string {
   const own = setting<string[]>(g, "stepsSaid", []),
     k = own.length ? stepValues(g).indexOf(at) : -1;
   if (own[k] !== undefined) return own[k]!;
-  // A year is never written "1,580".
-  return Number.isInteger(at) && at >= 1000 && at < 2200 && /\byears?\b/i.test(g.name("at")) ? String(at) : number(at, c.dp ?? 0);
+  return yearSaid(g, at) ?? number(at, c.dp ?? 0);
 }
+/** A year is never written "1,580". */
+export const yearSaid = (g: Graph, at: number): string | null =>
+  Number.isInteger(at) && at >= 1000 && at < 2200 && /\byears?\b/i.test(g.name("at")) ? String(at) : null;
 /** Every place along the bottom, from the first to the last. */
 export const stepValues = (g: Graph): number[] => [...new Set(g.val("at").filter((v): v is number => v !== null))].sort((a, b) => a - b);
 

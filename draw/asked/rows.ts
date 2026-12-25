@@ -204,7 +204,7 @@ function noteGap(s: Scene, g: Graph, rows: readonly Row[]): { id: number; h: num
     i = n ? rows.findIndex((r) => r.is.some((m) => m.k === n.m.k)) : -1;
   if (i < 0 || !n) return null;
   const words = fitRows(s, g.words(g.r.note), s.phone ? 150 : 210, "r", 4);
-  return { id: rows[i]!.id, h: words.length * s.tag * 1.24 + 4 };
+  return { id: rows[i]!.id, h: words.length * s.tag * 1.24 + 12 };
 }
 /** Numbers over their marks, in one line of them: each over its own, moved only as far as its neighbours need. */
 function overMarks(s: Scene, list: { x: number; line: Line; dark: boolean }[], y: number, from: number): void {

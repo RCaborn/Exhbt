@@ -8,7 +8,7 @@ import { footAxis, leftAxis, leftRoom, nameRoom } from "../plane";
 import { decades, decadeTicks, scale, type Tick } from "../scale";
 import type { Graph, Line, Scene, Shade } from "../scene";
 import { date, dateShow } from "../text";
-import { darkRows, downLine, isLog, limitOf, marksOf, names, noteAt, noted, shade } from "./marks";
+import { darkRows, downLine, isLog, limitOf, marksOf, names, noteAt, noted, shade, yearSaid } from "./marks";
 import { limitSaid, roomy, spread } from "./lines";
 import { shadesNamed } from "./rows";
 
@@ -66,11 +66,22 @@ export function cloud(s: Scene, g: Graph): Mark[] {
     y = g.r.flip ? scale(ey.lo, ey.hi, top, foot - 6, isLog(g) && ey.lo > 0) : scale(ey.lo, ey.hi, foot - 6, top, isLog(g) && ey.lo > 0),
     box = { x: left + 2, y: top - 4, w: right - left, h: foot - top + 2 };
   leftAxis(s, y, ey.ticks, left, right, title, 0, { grid: true });
-  s.h = s.words ? footAxis(s, x, ex.ticks, foot, left, right, g.name("at"), {}) : (s.tall ?? foot + 8);
+  s.h = s.words
+    ? footAxis(
+        s,
+        x,
+        ex.ticks.map((t) => ({ ...t, text: yearSaid(g, t.v) ?? t.text })),
+        foot,
+        left,
+        right,
+        g.name("at"),
+        {},
+      )
+    : (s.tall ?? foot + 8);
   logSaid(s, g);
   if (g.r.flip && s.words && !s.tall) below(s, "The upright scale runs downwards: the smallest number is at the top.");
   else if (!isLog(g)) cutSaid(s, g, ey, ey.ticks, "The upright scale");
-  if (!isLog(g, true) && g.col("at")?.type !== "date") cutSaid(s, g, ex, ex.ticks, "The scale along the bottom", undefined);
+  if (!isLog(g, true) && g.col("at")?.type !== "date") cutSaid(s, g, ex, ex.ticks, "The scale along the bottom", "");
   if (ey.lo < 0 && ey.hi > 0) s.line("ground", `M${r1(left)} ${r1(y(0))}H${r1(right)}`, "gx-axis");
   if (ex.lo < 0 && ex.hi > 0) s.line("ground", `M${r1(x(0))} ${r1(top)}V${r1(foot)}`, "gx-axis");
   if (lim) {

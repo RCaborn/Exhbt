@@ -6,7 +6,24 @@ import type { Graph, Line, Scene } from "../scene";
 import { dateShow, unit as withUnit } from "../text";
 import type { Mark } from "../../forms/types";
 import { cutSaid, footNames, logSaid } from "./foot";
-import { along, darkRows, faint, isLog, limitOf, marksOf, names, noteAt, noted, place, plain, pooled, said, stepValues, type One } from "./marks";
+import {
+  along,
+  darkRows,
+  faint,
+  isLog,
+  limitOf,
+  marksOf,
+  names,
+  noteAt,
+  noted,
+  place,
+  plain,
+  pooled,
+  said,
+  stepValues,
+  type One,
+  yearSaid,
+} from "./marks";
 
 /**
  * One line for each thing compared, along a scale. Straight between its readings and broken at a blank, with its name and its last number at its end. The
@@ -27,7 +44,7 @@ export function footScale(g: Graph, a: number, b: number, phone: boolean): { x: 
   if (c?.type === "date") return { x, ticks: all.length <= 6 ? own : dateTicks(lo, hi, phone ? 4 : 8, dateShow(c.v ?? [])) };
   // Each reading has its own number under it while there are few of them, so nobody has to guess between two.
   if (c?.levels || (all.length <= 13 && !(log && own.some((t) => t.text.length > 7)))) return { x, ticks: own };
-  if (!log) return { x, ticks: ticks(lo, hi, phone ? 5 : 8) };
+  if (!log) return { x, ticks: ticks(lo, hi, phone ? 5 : 8).map((t) => ({ ...t, text: yearSaid(g, t.v) ?? t.text })) };
   const tens = decadeTicks(...decades(lo, hi)).filter((t) => t.v >= lo * 0.999 && t.v <= hi * 1.001);
   return { x, ticks: tens.length > 1 ? tens : [own[0]!, own.at(-1)!] };
 }

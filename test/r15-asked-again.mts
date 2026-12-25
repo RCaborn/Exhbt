@@ -180,6 +180,23 @@ is(
 );
 is("and left out it draws", signed("shares", { by: "home", leaveOut: [{ column: "home", values: ["9"] }] }).v.length === 2);
 
+/* What a mark is and which one is the finding's, where the plan doesn't settle it. */
+const marks = await withFile(
+    "marks.csv",
+    [["year", "signed", "speed", "height"], ...Array.from({ length: 41 }, (_, i) => [1580 + i, ["yes", "no", "?", "yes"][i % 4]!, 20 + (i % 9), 30 + ((i * 5) % 13)])],
+    "# Registers\n\nHalf of the entries or more were signed. The measured drop was over the textbook's.",
+  ),
+  part = ask(marks, { kind: "lines", title: "Entries were signed", measure: "Share signed, %", acrossName: "Calendar year", oneIs: "year", file: { table: "marks.csv", y: "signed", x: "year", how: "share", values: ["yes"] } }),
+  along = ask(marks, { kind: "lines", title: "The speed went up and down", measure: "Speed, m/s", acrossName: "Calendar year", oneIs: "year", file: { table: "marks.csv", y: "speed", x: "year", how: "each" } }),
+  dots = ask(marks, { kind: "cloud", title: "Speed and height", measure: "Speed, m/s", acrossName: "Height, cm", oneIs: "entry", file: { table: "marks.csv", y: "speed", x: "height", how: "each" } });
+is("a question mark is no answer", part.v[2] === null, part.cant || part.v.slice(0, 5).join());
+is("years have no comma", /\b1600\b/.test(along.words) && !/1,[56]\d\d/.test(along.words), along.cant || along.words.slice(0, 300));
+is("where readings are too close for dots, the line is what is spoken of", /Each point on the line is one year/.test(along.words));
+is("the scale along the bottom has no unit of the other one", /scale along the bottom starts at (?:about )?\d+(?: cm)?[.,]/.test(dots.words), dots.cant || dots.words.slice(-300));
+const drop = await wrote("# Drop\n\n| Flow | dP Ergun | dP meas |\n|---|---|---|\n| Low | 0.28 | 0.49 |\n| High | 7.61 | 9.66 |\n\nThe drop ran above the textbook formula.");
+const sides = ask(drop, { kind: "sides", title: "The drop ran above the textbook formula", measure: "Drop, kPa", across: ["dP Ergun", "dP meas"], oneIs: "flow", rows: [["Low", "0.28", "0.49"], ["High", "7.61", "9.66"]] });
+is("what was measured is the dark one beside a formula's", String(sides.g?.recipe.set?.darkAt) === "dP meas", sides.cant || JSON.stringify(sides.g?.recipe.set));
+
 /* The rows' own units. */
 const shop = await wrote(
   "# Lamps\n\n| | Budget | Actual |\n|---|---|---|\n| Overhead (£) | 700 | 732 |\n| Lamps sold (units) | 500 | 540 |\n\nWe sold more lamps and paid more overhead.",
