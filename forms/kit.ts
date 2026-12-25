@@ -657,17 +657,25 @@ export function near(
   text: string,
   to: { x: number; y: number; r?: number },
   within: Box,
-  o: { bold?: boolean; big?: string; max?: number; far?: number; prefer?: [number, number] } = {},
+  o: {
+    bold?: boolean;
+    big?: string;
+    max?: number;
+    far?: number;
+    prefer?: [number, number];
+    /** Marks that the words mustn't seem to name. */ others?: readonly (readonly [number, number])[];
+  } = {},
 ): boolean {
   const max = o.max ?? (s.phone ? 130 : 190),
     w = o.bold ? ("b" as const) : ("r" as const),
     make = (m: number): Line[] => [
       ...(o.big ? [{ text: o.big, size: s.phone ? 21 : 25, weight: "f" as const }] : []),
-      ...fitRows(s, text, m, w, 4).map((t) => ({ text: t, weight: w })),
+      ...(text ? fitRows(s, text, m, w, 4).map((t) => ({ text: t, weight: w })) : []),
     ];
   return !!s.callout(layer, [max, max * 0.7, max * 1.6].map(make), { r: 4, ...to }, within, {
     far: o.far ?? 90,
     ...(o.prefer ? { prefer: o.prefer } : {}),
+    ...(o.others ? { others: o.others, nearest: true } : {}),
     only: true,
   });
 }

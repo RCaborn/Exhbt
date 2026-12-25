@@ -74,6 +74,11 @@ export function askedOf(
     };
   n.names = n.names.map(capital);
   if (n.at?.steps) n.at.steps = n.at.steps.map(capital);
+  if (n.codes) {
+    const called = (q: string): string => (/^[01]$/.test(squash(q)) ? n.codes![squash(q) as "0" | "1"] : q);
+    p.strong = p.strong.map(called);
+    p.note = { ...p.note, on: called(p.note.on) };
+  }
   const few = tooFew(p.kind, n);
   if (few) return { cant: few };
   // "Heart rate, bpm" and "Power, W" can't stand on one scale.

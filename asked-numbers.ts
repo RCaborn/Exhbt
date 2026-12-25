@@ -9,6 +9,8 @@ export type Numbers = {
   names: string[];
   /** Whether that order means something, such as ages or steps, so that it stays. */
   inOrder: boolean;
+  /** What a file's bare 0 and 1 are called here, "No society" and "Society", so that a plan that says "1" still means the one. */
+  codes?: { 0: string; 1: string };
   /** Which of `names` each number is of. */
   row: number[];
   /** Its place along the bottom, or which of `steps` it is. */

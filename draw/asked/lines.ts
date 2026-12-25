@@ -135,6 +135,9 @@ export function lines(s: Scene, g: Graph): Mark[] {
         .at(-1),
     ),
     most = s.phone ? Math.min(112, s.w * 0.33) : 190,
+    first = saidInTitle(g, all),
+    // Where the title gives a line's peak, that is the number to see, and what the line ended at is a detail.
+    peaks = (r: number): boolean => !first.has(last[r]?.k ?? -1) && all.some((m) => m.row === r && first.has(m.k)),
     apart = namedAt(g),
     named = apart ? tagsOf(s, g, apart.way, apart.rows, all) : [],
     tags = list.flatMap((name, r) => {
@@ -143,7 +146,7 @@ export function lines(s: Scene, g: Graph): Mark[] {
       const b = dark.includes(r),
         text: Line[] = [
           ...(list.length > 1 ? fitRows(s, name, most, b ? "b" : "r", 3).map((t): Line => ({ text: t, weight: b ? "b" : "r", row: true })) : []),
-          { text: said(g, m), weight: b ? "f" : "r", ...(b ? { size: s.phone ? 21 : 24 } : { tone: "muted" as const }) },
+          { text: said(g, m), weight: b && !peaks(r) ? "f" : "r", ...(b && !peaks(r) ? { size: s.phone ? 21 : 24 } : { tone: "muted" as const }) },
         ];
       return [{ r, m, text, size: s.size(text) }];
     }),
@@ -247,16 +250,18 @@ export function lines(s: Scene, g: Graph): Mark[] {
   const // A title about a peak has its number at the top of each dark line.
     tops = /\bpeak(?:s|ed|ing)?\b/i.test(titleOf(g)) ? dark.map((k) => pts.filter((p) => p.m.row === k).sort((a, b) => a.y - b.y)[0]) : [];
   const box1 = { ...box, w: s.w - box.x },
-    first = saidInTitle(
-      g,
-      pts.map((p) => p.m),
-    ),
     named1 = new Set<number>();
   // A number the title gives stands at its own mark before any other finds a place.
   for (const p of pts)
     if (s.words && first.has(p.m.k) && last[p.m.row]?.k !== p.m.k && !named.some((t) => t.m.k === p.m.k)) {
       const by = pts.filter((q) => q.m.row === p.m.row && Math.abs(q.x - p.x) > 0.1).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
-      if (near(s, "finding", said(g, p.m), { ...p, r: 4 }, box1, { bold: true, far: 26, prefer: [0, by && by.y < p.y ? 1 : -1] })) named1.add(p.m.k);
+      const o = { far: 26, prefer: [0, by && by.y < p.y ? 1 : -1] as [number, number] },
+        large = dark.includes(p.m.row) && peaks(p.m.row) && all.filter((m) => m.row === p.m.row && first.has(m.k)).length === 1;
+      if (
+        (large && near(s, "finding", "", { ...p, r: 4 }, box1, { ...o, big: said(g, p.m) })) ||
+        near(s, "finding", said(g, p.m), { ...p, r: 4 }, box1, { ...o, bold: true })
+      )
+        named1.add(p.m.k);
     }
   for (const p of pts)
     if (

@@ -3,6 +3,7 @@ import { type AskedPlan, bare, type Cant, isCant, listed, meant } from "./asked-
 import { has } from "./col";
 import { mean, median } from "./draw/scale";
 import { number } from "./draw/text";
+import { thereOrNot } from "./forms/yes-no";
 import { isUnit, plainName, squash } from "./num";
 import type { Paper } from "./paper";
 import { clockSaid, colons, timeOf, unclear } from "./clock";
@@ -121,9 +122,11 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     // A number divided by another has as many figures as anybody asks for: five of them are enough to print from.
     fine = (l: readonly (number | null)[]): number =>
       over || rate.times !== 1 ? Math.max(0, Math.min(6, 4 - Math.floor(Math.log10(most(l) || 1)))) : Math.max(0, ...Y.map((c) => c.dp)),
+    codes = ("codes" in N ? N.codes : undefined) ?? A?.codes,
     base = {
       names: N.names,
       inOrder: N.inOrder,
+      ...(codes ? { codes } : {}),
       from: t.from,
       ...(unit && how !== "count" && how !== "share" ? { column: unit } : {}),
       called: { ...(x && !over1 ? { at: headed(x) } : {}), ...(Y.length === 1 && !over ? { v: headed(Y[0]!) } : {}) },
@@ -192,7 +195,12 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     if (lost) return lost;
     const yes = (e: Entry) => [Y[e.k]!.raw[e.i] ?? "", wordOf(Y[e.k]!, e.i)].some((w) => (want[e.k] as Set<string>).has(bare(w)));
     const part = cells.map((c) => c.is.filter(yes).length),
-      of = cells.map((c) => c.is.filter((e) => has(Y[e.k]!, e.i) || /[\p{L}\p{N}]/u.test(Y[e.k]!.raw[e.i] ?? "") || yes(e)).length);
+      held = cells.map((c) => c.is.filter((e) => has(Y[e.k]!, e.i) || /[\p{L}\p{N}]/u.test(Y[e.k]!.raw[e.i] ?? "") || yes(e))),
+      gave = held.map((l) => l.filter((e) => yes(e) || !gaveNone(Y[e.k]!, e.i))),
+      ours = sharesTold(part, held, gave, `${text}\n${p.finding}`) ? held : gave,
+      of = ours.map((l) => l.length),
+      silent = held.reduce((a, l) => a + l.length, 0) - of.reduce((a, n) => a + n, 0);
+    if (silent) each.notes = [...each.notes, `Left out: ${number(silent)} who gave no answer.`];
     // Only a picture of shares draws a part beside its whole. On a line or a list of dots the number is the share itself, out of a hundred.
     if (p.kind !== "shares") return { ...each, v: part.map((v, i) => (of[i] ? (100 * v) / of[i]! : null)), dp: 1 };
     return { ...each, v: part, of, dp: 0 };
@@ -214,6 +222,27 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     return (how === "sum" ? sum : how === "median" ? median(l) : mean(l)) * rate.times;
   });
   return { ...each, v, dp: over || how === "sum" ? fine(v) : Math.min(fine(v) + 2, 6) };
+}
+/** Somebody who gave no answer isn't in a share of the answers. "Don't know" is one. */
+const NO_ANSWER =
+  /^(?:n\/?a|not (?:applicable|answered|stated)|no (?:answer|response|reply)|prefer(?:s|red)? not to (?:say|answer)|skipped|blank|missing|refused)\b/i;
+/** The file's own words say so, or its key of codes left this one without a meaning, as 99 is for "No answer". */
+const gaveNone = (c: Col, i: number): boolean => (c.levels && c.lv && !squash(wordOf(c, i)) ? !has(c, i) : NO_ANSWER.test(wordOf(c, i)));
+/** Whether the write-up counts them in all the same: its own numbers are those of everybody asked, and not those of the people who answered. */
+function sharesTold(part: readonly number[], held: readonly (readonly unknown[])[], gave: readonly (readonly unknown[])[], text: string): boolean {
+  const said = written(text),
+    hits = (l: readonly (readonly unknown[])[], other: readonly (readonly unknown[])[]) =>
+      l.filter((q, i) => {
+        if (q.length === other[i]!.length || !q.length) return false;
+        const pct = (100 * part[i]!) / q.length,
+          not = (100 * part[i]!) / (other[i]!.length || 1);
+        return said.some(
+          (w) =>
+            (!w.dp && w.v === q.length) ||
+            (w.unit === "%" && Math.abs(pct - w.v) <= 0.5001 * 10 ** -w.dp && Math.abs(not - w.v) > 0.5001 * 10 ** -w.dp),
+        );
+      }).length;
+  return hits(held, gave) > hits(gave, held);
 }
 /** A column of times with a colon, which a table reads as words or as times of day. */
 const isClock = (c: Col): boolean => (!c.num || c.type === "date") && colons(c.raw);
@@ -361,7 +390,11 @@ function answersIn(c: Col, rows: readonly number[], said: readonly string[]): Se
  * The values a column splits the rows into, by the names the plan uses for them. A file writes "A" under "Steel" where a person says "Steel A", and "5" under
  * "band, GHz" for "5 GHz". The naming that most of the plan's own words agree with is the one a reader sees.
  */
-function levelsOf(c: Col, rows: readonly number[], said: readonly string[]): { names: string[]; of: (i: number) => number; inOrder: boolean } | Cant {
+function levelsOf(
+  c: Col,
+  rows: readonly number[],
+  said: readonly string[],
+): { names: string[]; of: (i: number) => number; inOrder: boolean; codes?: { 0: string; 1: string } } | Cant {
   const raw = [...new Set(rows.map((i) => squash(c.raw[i] ?? "")).filter(Boolean))],
     first = new Map(rows.map((i) => [squash(c.raw[i] ?? ""), i] as const)),
     rank = (r: string) => (c.num && has(c, first.get(r)!) ? c.num[first.get(r)!]! : c.lv ? c.lv[first.get(r)!]! : 0),
@@ -409,25 +442,29 @@ function levelsOf(c: Col, rows: readonly number[], said: readonly string[]): { n
         ?.slice(1)
         .find((u) => (isUnit(u) && /\p{Lu}|\//u.test(u)) || /^[kMGTm\u00b5n]?(?:Hz|W|V|A|J|N|Pa|Wh)$/.test(u)),
     Head = headed1[0]!.slice(0, headed1[0]!.length - raw[0]!.length).trim(),
+    // "0" and "1" under "Society" are "No society" and "Society".
+    codes1 = bareCodes ? thereOrNot(head, raw) : null,
     clear = !bareCodes
       ? whole
-      : whole.every((n) => /^(?:y|n|yes|no)$/i.test(n))
-        ? whole.map((n) => `${Head}: ${/^y/i.test(n) ? "yes" : "no"}`)
-        : tail
-          ? whole.map((n) => `${n} ${tail}`)
-          : whole.map((n) => `${Head} ${n}`);
+      : codes1
+        ? raw.map((r) => codes1[r as "0" | "1"])
+        : whole.every((n) => /^(?:y|n|yes|no)$/i.test(n))
+          ? whole.map((n) => `${Head}: ${/^y/i.test(n) ? "yes" : "no"}`)
+          : tail
+            ? whole.map((n) => `${n} ${tail}`)
+            : whole.map((n) => `${Head} ${n}`);
   // Among worded answers a bare number is one the codebook gives no word for, and as a rule it means that nobody answered.
   const odd = clear.filter((n) => /^-?\d{1,4}$/.test(n));
   if (odd.length && odd.length < clear.length && clear.every((n) => odd.includes(n) || /\p{L}{3}/u.test(n)))
     return {
       cant: `The column "${c.name}" holds ${listed(odd)} among its worded answers, and nothing says what ${odd.length > 1 ? "they stand" : "it stands"} for. If it means no answer, name it in leaveOut.`,
     };
-  return { names: clear, of: (i) => at.get(squash(c.raw[i] ?? "")) ?? -1, inOrder };
+  return { names: clear, of: (i) => at.get(squash(c.raw[i] ?? "")) ?? -1, inOrder, ...(codes1 ? { codes: codes1 } : {}) };
 }
-type Places = { of: (i: number) => number | null; dp: number; date?: boolean; steps?: string[] };
+type Places = { of: (i: number) => number | null; dp: number; date?: boolean; steps?: string[]; codes?: { 0: string; 1: string } };
 const stepsIn = (c: Col, rows: readonly number[], said: readonly string[]): Places | Cant => {
   const l = levelsOf(c, rows, [...said, ""]);
-  return isCant(l) ? l : { of: (i) => (l.of(i) < 0 ? null : l.of(i)), dp: 0, steps: l.names };
+  return isCant(l) ? l : { of: (i) => (l.of(i) < 0 ? null : l.of(i)), dp: 0, steps: l.names, ...(l.codes ? { codes: l.codes } : {}) };
 };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

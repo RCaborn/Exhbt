@@ -141,6 +141,7 @@ export function cloud(s: Scene, g: Graph): Mark[] {
         bold: dark.includes(p.m.row),
         far: 34,
         max: s.phone ? 110 : 160,
+        others: pts.filter((q) => q !== p && (q.x !== p.x || q.y !== p.y)).map((q) => [q.x, q.y] as const),
       });
     if (at) noteAt(s, g, { x: at.x, y: at.y, r: rad + 1 }, box, 100, s.phone ? 120 : 180);
   }

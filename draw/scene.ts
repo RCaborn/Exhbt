@@ -1000,6 +1000,7 @@ export class Scene {
       /** Its line stands upright. */ upright?: boolean;
       /** What it costs to lie across a line of the grid. */ grid?: number;
       others?: readonly (readonly [number, number])[];
+      /** Nearer to their own mark than to any of `others`, with a pointer too. */ nearest?: boolean;
       off?: boolean | "hung" | -1 | 1;
     } = {},
   ): Box | null {
