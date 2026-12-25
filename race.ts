@@ -2,6 +2,7 @@ import type { Settled } from "./card";
 import { colOf, type View } from "./choose";
 import { book } from "./num";
 import { has, type Table } from "./table";
+import { wholeWay } from "./turned";
 
 /**
  * What a title says about lines drawn side by side, held against the lines: who overtook whom, who rose
@@ -55,7 +56,7 @@ const LONG = book({
   nov: "november",
   dec: "december",
 });
-const UP =
+export const UP =
     /\b(?:rose|rises?|risen|rising|grew|grows?|grown|growing|climb(?:s|ed|ing)?|jump(?:s|ed)|increas(?:es|ed|ing)|(?:went|gone|going|goes|crept|edged) up|gain(?:s|ed)|warm(?:s|ed|ing)|heated|soared|doubled|trebled|tripled)\b/i,
   DOWN =
     /\b(?:fell|falls?|fallen|falling|dropp?(?:s|ed|ing)|sank|shrank|shrunk|decreas(?:es|ed|ing)|declin(?:es|ed|ing)|(?:went|gone|going|goes|crept|edged) down|cool(?:s|ed|ing)|halved|dipped|slid|slipped|lost)\b/i;
@@ -135,7 +136,7 @@ export function race(m: Settled, t: Table, v: View, s: string): true | 1 | strin
   const rank = ranks(t, v, s);
   if (rank !== null) return rank;
   const g = v.form === "time" ? linesIn(t, v) : null;
-  if (!g) return null;
+  if (!g) return wholeWay(t, v, s);
   const all = g.rows,
     shared = new Set([...all[0]!.words].filter((w) => all.every((r) => r.words.has(w)))),
     own = new Set(all.flatMap((r) => [...r.words]).filter((w) => !shared.has(w)));
@@ -279,5 +280,5 @@ export function race(m: Settled, t: Table, v: View, s: string): true | 1 | strin
   }
   if (none) return all.every((r) => !goes(r)) ? true : `"${mv[0]}", and one did`;
   if (both) return all.every(goes) ? true : `"${both[0]}", and not every line did`;
-  return null;
+  return wholeWay(t, v, s);
 }
