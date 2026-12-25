@@ -585,5 +585,4 @@ for (const [nn, p, ok] of SMALL) {
   is(`${nn} ${JSON.stringify(p)}`, ok(o), show(o));
 }
 
-console.log(`${through} of ${RIGHT.length} right answers in other words pass; ${refused} of ${WRONG.length} wrong ones are refused`);
 end();

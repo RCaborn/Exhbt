@@ -5,7 +5,7 @@ import { figure } from "../draw/figure";
 import { layout } from "../draw";
 import { fill } from "../draw/text";
 import { Graph } from "../draw/scene";
-import type { Checked } from "../recipe";
+import type { Checked } from "../draw";
 import { besideNames } from "../draw/figure";
 import * as Z from "./zd-ranked";
 import { drawn, keeps, material, seen } from "./forms-kit";

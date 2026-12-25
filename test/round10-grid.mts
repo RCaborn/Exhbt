@@ -1,6 +1,6 @@
 /** Callouts by the hour on a phone: the hours that hold the finding, large enough to count, and what the others came to. */
 import { layout } from "../draw/index";
-import type { Checked } from "../recipe";
+import type { Checked } from "../draw";
 import { Graph } from "../draw/scene";
 import { figure } from "../draw/figure";
 import * as Z from "./zc-data";

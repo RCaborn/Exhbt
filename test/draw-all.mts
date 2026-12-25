@@ -21,8 +21,6 @@ for (const d of dirs()) {
       svg = String(e);
     }
     is(`${d}: draws at ${w}`, svg.includes("<svg") && !/NaN|undefined|Infinity/.test(svg), svg.slice(0, 200));
-    if (w === 640)
-      console.log(`     ${d}: ${g.recipe.form}, recipe and rows ${(bytes / 1000).toFixed(1)} KB, drawing ${(svg.length / 1000).toFixed(0)} KB`);
   }
 }
 end();

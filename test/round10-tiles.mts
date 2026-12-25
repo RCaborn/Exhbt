@@ -1,5 +1,5 @@
 // Tiles: with their words, nothing past the box, however many rows and however long their names.
-import type { Checked } from "../recipe";
+import type { Checked } from "../draw";
 import "../forms/all";
 import { layout } from "../draw/index";
 import { guess } from "../draw/text";

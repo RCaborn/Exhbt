@@ -4,7 +4,7 @@ import { standing } from "../forms/steps";
 import { fill } from "../draw/text";
 import { Graph } from "../draw/scene";
 import { recounted } from "../recount";
-import type { Checked } from "../recipe";
+import type { Checked } from "../draw";
 import * as Z from "./zc-data";
 import { drawn, edited, keeps, material } from "./forms-kit";
 import { is, end } from "./ok";

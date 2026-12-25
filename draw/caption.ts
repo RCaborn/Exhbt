@@ -59,6 +59,10 @@ export function captioned(form: Form, g: Graph, tall: number, blank: (tall: numb
     tells = form.count(g, true),
     lines: { runs: { text: string; bold: boolean; x: number }[]; shade?: Said["shade"] }[] = [];
   for (const k of key.slice(0, 2)) {
+    if (!k.name) {
+      for (const text of wrap(k.text ?? "", wide, z, "r", first.m)) lines.push({ runs: [{ text, bold: false, x: 0 }] });
+      continue;
+    }
     const x = k.shade ? 13 : 0,
       name = fitRows(first, k.name, wide - x, "b", 1)[0] ?? "",
       at = x + first.m(name, z, "b") + 6,

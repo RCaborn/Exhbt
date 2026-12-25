@@ -1,4 +1,5 @@
 /** Averages with their spread: read however a table writes it, drawn as a thin line through the mark, named in words, and never where every reading is drawn. */
+import { join } from "node:path";
 import { copied } from "../copied";
 import { layout, speak, table, type Checked } from "../draw";
 import { figure } from "../draw/figure";

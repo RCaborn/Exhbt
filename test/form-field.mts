@@ -7,7 +7,7 @@ import { layout, speak, table } from "../draw";
 import { sketch } from "../draw/sketch";
 import { readAll } from "../read-all";
 import { recounted } from "../recount";
-import type { Checked } from "../recipe";
+import type { Checked } from "../draw";
 import { file } from "./book";
 import { drawn, edited, keeps, seen } from "./forms-kit";
 import { MISSES, TABLES } from "./field-tables";

@@ -5,7 +5,7 @@ import { places } from "../forms/places";
 import { coastOf, onGrid } from "../forms/coast";
 import { layout } from "../draw/index";
 import { figure } from "../draw/figure";
-import type { Graph } from "../graph5";
+import type { Checked as Graph } from "../draw";
 import { is, end } from "./ok";
 let z = 7;
 const q = () => (z = (z * 16807) % 2147483647) / 2147483647,

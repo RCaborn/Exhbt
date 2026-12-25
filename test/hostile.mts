@@ -92,9 +92,6 @@ let big = "";
   big = parts.join("");
 }
 const heavy = await book(big);
-console.log(
-  `     sheet of ${(big.length / 1e6).toFixed(0)} MB, ${(heavy.length / 1e6).toFixed(1)} MB zipped, made in ${Math.round(performance.now() - t0)} ms`,
-);
 big = "";
 r = await run({ name: "huge.xlsx", bytes: heavy });
 is(
@@ -116,7 +113,6 @@ is(
 );
 const f = r.m.facts.find((q) => q.kind === "mean" && /seconds, old/i.test(q.words));
 is("its mean is of all its rows", !!f && f.n === 50_000 && Math.abs(f.value - 8) < 0.05, `${f?.n} ${f?.value}`);
-console.log(`     100,000 rows in ${r.ms} ms, ${g.data?.rows} drawn, ${(size / 1000).toFixed(0)} KB stored`);
 r = await run(
   file(
     "wide.csv",
