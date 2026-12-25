@@ -265,8 +265,9 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           A visit to the link
           adds one to a view count. When somebody opens a job link, we keep the time, so that the person who sent it can
           see it was opened. We keep nothing about who opened it: no name, no address and no cookie. If you&rsquo;re
-          logged in we use that to leave out your own openings. We also keep the days you press &ldquo;Copy link&rdquo;. We keep the times for a year, and delete them when the link is
-          deleted. We skip an opening if the browser sends Do Not Track or Global Privacy Control. Search engines are told not to list job links.
+          logged in we use that to leave out your own openings. We also keep the days you press &ldquo;Copy
+          link&rdquo;. We keep the times for a year, and delete them when the link is deleted. We skip an opening if the
+          browser sends Do Not Track or Global Privacy Control. Search engines are told not to list job links.
         </p>
 
         <h2>Why, and on what lawful basis</h2>
@@ -541,10 +542,10 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <h2>Statistics</h2>
         <p>
           Cloudflare Web Analytics gives us basic visit counts without cookies or fingerprinting your device. Visits to
-          a job link are counted as a number, and we can keep the time of one, with no cookie and nothing about who it was. If
-          you&rsquo;re logged in, the job link reads your log-in cookie to leave out your own visits. We also count page views ourselves, anonymously: the page
-          and the site that sent you, with no cookie and no IP address stored. If we ever add optional cookies, they
-          will be off until you turn them on.
+          a job link are counted as a number, and we can keep the time of one, with no cookie and nothing about who it
+          was. If you&rsquo;re logged in, your log-in cookie lets us leave out your own visits. We also count page views
+          ourselves, anonymously: the page and the site that sent you, with no cookie and no IP address stored. If we
+          ever add optional cookies, they will be off until you turn them on.
         </p>
       </>
     ),

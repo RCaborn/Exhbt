@@ -288,7 +288,7 @@ test("Copy link is a ring on the day; a link's own page and the menu say it too;
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(async () => {
     await page.goto("/job-links/opened");
-    const first = page.getByRole("listitem").filter({ hasText: / · / }).first();
+    const first = page.getByRole("listitem").filter({ hasText: /·/ }).first();
     await expect(first).toContainText(COUNCIL, { timeout: 2_000 });
     await expect(first).toContainText("You copied it today", { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
@@ -298,4 +298,16 @@ test("Copy link is a ring on the day; a link's own page and the menu say it too;
   await expect(page.locator("[data-opened]")).toContainText("You copied it today");
   await expect(page.locator("#main")).not.toContainText("Views are counted without cookies");
   expect(username).toBeTruthy();
+});
+
+test("the privacy and cookie pages say what is kept, for how long, and what is not", async ({ page }) => {
+  await page.goto("/legal/privacy");
+  for (const line of [
+    "When somebody opens a job link, we keep the time, so that the person who sent it can see it was opened.",
+    "We keep nothing about who opened it: no name, no address and no cookie.",
+    "We keep the times for a year, and delete them when the link is deleted.",
+  ]) await expect(page.locator("#main, main").first()).toContainText(line);
+  await expect(page.locator("body")).not.toContainText("nothing recorded about the visitor");
+  await page.goto("/legal/cookies");
+  await expect(page.locator("body")).toContainText("your log-in cookie lets us leave out your own visits");
 });
