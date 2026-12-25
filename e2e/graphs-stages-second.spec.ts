@@ -10,6 +10,7 @@ import { LOOKS } from "./fixtures/graphs/cases/looks";
 import { made } from "./fixtures/graphs/cases/made";
 import { is } from "./graphs";
 import { STAGED } from "./fixtures/graphs/cases/where";
+import "../lib/graphs/forms/all";
 
 /**
  * The second reader's faults in "How it was done", each kept mended as a rule on every graph that could have it.
