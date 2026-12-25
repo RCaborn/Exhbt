@@ -392,8 +392,9 @@ function withoutHighlights(all: Sets): { kept: Sets; dropped: number; /** A few 
     // dots with a name of their own say something, unless they stand on every reading there is
     if (s.name && s.at.length < 0.9 * others.reduce((n, o) => n + o.at!.length, 0)) continue;
     if (others.length && s.at.every((p) => others.some((o) => o.at!.some((q) => near(p, q))))) {
-      kept = kept.filter((o) => o !== s);
+      const covered = (o: Sets[number]) => o.at!.every((q) => s.at!.some((p) => near(p, q)));
       // Dots on every reading are the markers of the lines below them.
+      kept = kept.filter((o) => o !== s).map((o) => (o.kind === "line" && !o.shape && o.at?.length && covered(o) ? { ...o, shape: s.shape ?? "circle" } : o));
       if (others.some((o) => o.at!.some((q) => s.at!.some((p) => near(p, q))) && !o.at!.every((q) => s.at!.some((p) => near(p, q))))) picked = true;
     }
   }

@@ -10,12 +10,18 @@ export function unnamedOf(w: Work) {
   const nice = <T,>(v: T) => (typeof v === "number" ? sig(v, 12) : v) as T;
   const un = M.unexplained.filter((s) => {
     const c = [cx(s), cy(s)];
+    // A histogram's empty bin can leave its outline lying flat on the axis.
+    if (s.box[3] - s.box[1] < 0.15 && barInfo && near(c[1]!, barInfo.basePx, 0.8) && g.series.some((q) => q.kind === "histogram")) return false;
     return c[0] > X0 - 1 && c[0] < X1 + 1 && c[1] > Y0 - 1 && c[1] < Y1 + 1;
   });
   if (un.length) g.blockers.push(`${un.length} ${un.length > 1 ? "marks" : "mark"} in the graph we can't name`);
   // a mark level with loose text inside the plot might be a key, not a reading
   const inText = runs.filter((r) => !used.has(r) && r.flat && inside(r.box, F, 1));
   const words = runs.filter((r) => !used.has(r) && r.str.trim() && inside([r.mid[0], r.mid[1], r.mid[0], r.mid[1]], F, 0));
+  // A row of labels over the plot, one for each thing in it, belongs to the graph as much as the words inside it.
+  const over = runs.filter((r) => !used.has(r) && r.flat && r.box[1] > Y1 - 1 && r.box[1] < Y1 + 45 && r.mid[0] > X0 && r.mid[0] < X1 && /[^\d\s.,−-]/.test(r.str) && /\d/.test(r.str)),
+    kindOf = (t: string) => t.replace(/[\d.,\s]+/g, "#");
+  words.push(...over.filter((r) => over.some((o) => o !== r && near(o.y, r.y, 1.5) && o.str !== r.str && kindOf(o.str) === kindOf(r.str))));
   if (words.length) g.words = words.map((r) => ({ text: r.str.trim(), at: [r.mid[0], r.mid[1]] }));
   const beside: Run[] = [];
   for (const t of inText)

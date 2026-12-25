@@ -183,6 +183,9 @@ function linesOf(runs: Run[]): Line[] {
   }
   return lines;
 }
+/** What two labels of one kind have in common: everything but their numbers. */
+const alike = (t: string): string => t.replace(/[\d.,\s]+/g, "#");
+
 /** The titles of a graph and of its axes. */
 export function wordsFor(
   F: Box,
@@ -262,6 +265,8 @@ export function wordsFor(
         r.mid[0] < X1 + 40 &&
         r.w < (X1 - X0) * 1.25 &&
         !parseNumber(r.str) &&
+        // "n = 24", "n = 58" and "n = 15" in a row name what stands under each of them
+        !free.some((o) => o !== r && near(o.y, r.y, 1.5) && o.str !== r.str && alike(o.str) === alike(r.str) && /\d/.test(r.str)) &&
         (Math.abs(r.mid[0] - (X0 + X1) / 2) < 0.12 * (X1 - X0) || near(r.box[0], X0, 6)) &&
         !ofText(r),
     )

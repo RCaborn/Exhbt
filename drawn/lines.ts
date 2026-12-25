@@ -28,6 +28,17 @@ function toCorners(s: Lot, all: Pt[], onLine: (p: Pt) => boolean) {
   }
 }
 
+/** Error bars through the corners of a line that has no markers: an upright stroke of its own colour on every corner, that runs out both ways, with or without caps. */
+function barsOn(s: Lot, { M }: Work) {
+  const own = M.unexplained.filter((b) => "stroke" in b && b.stroke === s.colour),
+    through = s.at.map((c) => own.find(({ box }) => box[2] - box[0] < 0.15 && near(box[0], c[0], 0.4) && box[1] < c[1] - 0.2 && box[3] > c[1] + 0.2));
+  if (s.at.length < 2 || !through.every((b) => b)) return;
+  s.ey = through.map((b) => [b!.box[1], b!.box[3]]);
+  const cap = ({ box }: { box: Box }) =>
+    box[3] - box[1] < 0.15 && s.at.some((c, i) => near((box[0] + box[2]) / 2, c[0], 0.5) && s.ey![i]!.some((y) => near(y, box[1], 0.5)));
+  M.unexplained = M.unexplained.filter((b) => !through.includes(b as (typeof own)[number]) && !(own.includes(b as (typeof own)[number]) && cap(b)));
+}
+
 export function linesOf(w: Work) {
   const { F, g, M, runs, used, series, lineS, off, arrows } = w,
     [X0, Y0, X1, Y1] = F,
@@ -155,6 +166,7 @@ export function linesOf(w: Work) {
       dev: l.dev,
     });
   }
+  for (const s of series) if (s.bare && !s.two && !s.curved && s.pieces?.length === 1 && s.at.length <= 60) barsOn(s, w);
 
   series.forEach((q) => {
     if (q.bare && (q.dev ?? 0) > 0.8) g.blockers.push("a curve bends too much between its known points to trace");
