@@ -13,7 +13,9 @@ export type Three = {
 type Col = Table["cols"][number];
 const PCT = /\s*(?:\(\s*%\s*\)|\[\s*%\s*\]|%|\bper ?cent(?:age)?s?\b|\bpct\b|\bproportions?\b|\bfractions?\b|\bshares?\b|\bcontents?\b)\s*(?:of\b)?\s*/gi;
 /** "Sand %", "pct_clay" and "Clay content (%)" are sand and clay. */
-export const partName = (s: string): string => low(squash(s.replace(/_/g, " ").replace(PCT, " ").replace(/\([^)]*\)/g, " ").replace(/^[\s,:-]+|[\s,:-]+$/g, " "))) || squash(s);
+export const partName = (s: string, text = ""): string => plain(squash(s.replace(/_/g, " ").replace(PCT, " ").replace(/\([^)]*\)/g, " ").replace(/^[\s,:-]+|[\s,:-]+$/g, " ")), text) || squash(s);
+/** "Quartz" is quartz in a sentence, and a party keeps its capital: where another word of the name has one, or the write-up gives it one in mid sentence. */
+const plain = (s: string, text: string): string => { const w = s.split(" ")[0]!; return /\s[A-Z][a-z]/.test(s) || new RegExp(`[a-z,] ${w.replace(/[^\w]/g, ".")}\\b`).test(text) && !new RegExp(`\\b${low(w).replace(/[^\w]/g, ".")}\\b`).test(text) ? s : low(s); };
 /** Answers that run from one end to the other are read along a line, and parts of time or of an amount left over are none of three equal things. */
 const RUN = /\b(?:(?:dis)?agree|neutral|neither|(?:dis)?satisfied|yes|no|don'?t know|unsure|not sure|maybe|low|medium|high|mild|moderate|severe|poor|good|never|sometimes|always|often|before|after|total|cumulative|passed|failed|error)\b/i, WHEN = /^(?:years?|dates?|months?|weeks?|days?|quarters?|decades?|time|hours?|census)$/i;
 const SOIL = [/\bclay\b/i, /\bsand\b/i, /\bsilt\b/i];
@@ -39,34 +41,34 @@ function trio(t: Table, rows: number[]): { cols: Col[]; all: number | Col } | nu
 const kinds = (t: Table, rows: number[], not: readonly (Col | null | undefined)[]): Col[] => t.cols.filter((c) => !c.made && !not.includes(c) && c.type === "group" && !!c.lv && !!c.levels && c.levels.length > 1 && c.levels.length < 7 && c.levels.filter((_, k) => rows.filter((i) => c.lv![i] === k).length > 1).length > 1);
 const CLASS = /\b(?:textur\w*|class|soil type)\b/i;
 
-export function find(t: Table): Three | null {
-  const rows = kept(t); if (WHEN.test(t.rowName) && !kinds(t, rows, []).length) return null; const wide = trio(t, rows); if (wide) return fromWide(t, rows, wide); return rows.length === 3 ? fromAcross(t, rows) : fromLong(t, rows);
+export function find(t: Table, text = ""): Three | null {
+  const rows = kept(t); if (WHEN.test(t.rowName) && !kinds(t, rows, []).length) return null; const wide = trio(t, rows); if (wide) return fromWide(t, rows, wide, text); return rows.length === 3 ? fromAcross(t, rows, text) : fromLong(t, rows, text);
 }
 function done(q: Omit<Three, "gone" | "cases"> & { cases: (Case & { sum: number; all: number })[] }): Three | null {
   if (new Set(q.parts.map((p) => p.toLowerCase())).size < 3 || q.parts.filter((p) => RUN.test(p)).length > 1) return null; const bad = q.cases.filter((c) => !(c.sum > 0) || Math.abs(c.sum - c.all) > OFF * c.all / 100 + 1e-9), cases = q.cases.filter((c) => !bad.includes(c)); return cases.length < 6 ? null : { ...q, gone: bad.map((c) => ({ name: c.name, sum: c.sum * 100 / c.all })), cases: cases.map(({ sum: _s, all: _a, ...c }) => c) };
 }
-function fromWide(t: Table, rows: number[], { cols, all }: { cols: Col[]; all: number | Col }): Three | null {
-  const name = namer(t) ?? t.cols.find((c) => c.type === "label" && !c.made) ?? null, by = kinds(t, rows, [...cols, name]), cls = headed(t.cols.filter((c) => !!c.lv || c.type === "label"), CLASS, [name]), pct = typeof all === "number" && !Number.isNaN(all), k = all === 1 ? 100 : 1, one = cap(sayCol(t, t.rowName)), W = [...by, ...(cls && !by.includes(cls) ? [cls] : [])];
+function fromWide(t: Table, rows: number[], { cols, all }: { cols: Col[]; all: number | Col }, text: string): Three | null {
+  const name = namer(t) ?? t.cols.find((c) => c.type === "label" && !c.made) ?? null, cls = headed(t.cols.filter((c) => !!c.lv || c.type === "label"), CLASS, [name]), soil = !!cls && SOIL.every((re) => cols.some((c) => re.test(c.name.replace(/_/g, " ")))), by = kinds(t, rows, [...cols, name, ...(soil ? [cls] : [])]), pct = typeof all === "number" && !Number.isNaN(all), k = all === 1 ? 100 : 1, one = cap(sayCol(t, t.rowName));
   const said = (c: Col, i: number) => (c.levels && c.lv ? c.levels[c.lv[i]!] ?? "" : squash(c.raw[i] ?? "")), V = rows.filter((i) => cols.every((c) => has(c, i)));
   const cases = V.map((i) => { const v = cols.map((c) => c.num![i]!), sum = v[0]! + v[1]! + v[2]!, f = pct ? k : 100 / (sum || 1); return { name: name && said(name, i) || `${/^(?:row|name|id)$/i.test(one) ? "Row" : one} ${i + 1}`, v: v.map((x) => x * f) as Case["v"], words: by.map((c) => said(c, i)), is: cls ? said(cls, i) : "", sum: pct ? sum : 1, all: pct ? (all as number) : 1 }; });
-  return done({ parts: cols.map((c) => partName(c.say ?? c.name)) as Three["parts"], from: { a: cols[0]!.name, b: cols[1]!.name, c: cols[2]!.name, ...(name ? { name: name.name } : {}) }, cases, dp: pct ? Math.max(0, Math.min(1, Math.max(...cols.map((c) => c.dp)) - (all === 1 ? 2 : 0))) : 1, by: W.filter((c) => by.includes(c)).map((c) => ({ name: sayCol(t, c.name), levels: [...c.levels!] })), worked: !pct, named: !!name });
+  return done({ parts: cols.map((c) => partName(c.say ?? c.name, text)) as Three["parts"], from: { a: cols[0]!.name, b: cols[1]!.name, c: cols[2]!.name, ...(name ? { name: name.name } : {}) }, cases, dp: pct ? Math.max(0, Math.min(1, Math.max(...cols.map((c) => c.dp)) - (all === 1 ? 2 : 0))) : 1, by: by.map((c) => ({ name: sayCol(t, c.name), levels: [...c.levels!] })), worked: !pct, named: !!name });
 }
 /** A row for each part of each case: "T1, Sand, 63". */
-function fromLong(t: Table, rows: number[]): Three | null {
+function fromLong(t: Table, rows: number[], text: string): Three | null {
   if (rows.length < 18 || rows.length % 3 > rows.length * 0.1) return null; const word = (c: Col, i: number) => (c.levels && c.lv ? c.levels[c.lv[i]!] ?? "" : squash(c.raw[i] ?? ""));
   const C = t.cols.filter((c) => !c.made), part = C.find((c) => c.type === "group" && c.levels?.length === 3 && c.levels.every((_, k) => Math.abs(rows.filter((i) => c.lv![i] === k).length - rows.length / 3) <= rows.length * 0.05)); if (!part) return null;
   for (const id of C.filter((c) => c !== part && new Set(rows.map((i) => word(c, i))).size >= rows.length / 3 - 1 && new Set(rows.map((i) => word(c, i))).size <= rows.length / 2)) for (const val of numbers(t, 18).filter((c) => c !== id && c !== part)) {
     const by = new Map<string, (number | undefined)[]>(), first = new Map<string, number>(); let twice = false; for (const i of rows) { const w = word(id, i), k = part.lv![i]!; if (!w || k < 0 || !has(val, i)) continue; const q = by.get(w) ?? []; if (q[k] !== undefined) twice = true; q[k] = val.num![i]!; by.set(w, q); if (!first.has(w)) first.set(w, i); } if (twice) continue;
     const L = [...by].filter(([, v]) => [0, 1, 2].every((k) => v[k] !== undefined)) as [string, number[]][], all = L.filter(([, v]) => near(v, 100)).length >= L.length * 0.8 ? 100 : L.filter(([, v]) => near(v, 1)).length >= L.length * 0.8 ? 1 : 0; if (L.length < 6 || !all || new Set(L.map(([, v]) => v.join())).size < 5) continue;
     const K = kinds(t, rows, [part, id, val]).filter((c) => L.every(([w]) => rows.filter((i) => word(id, i) === w).every((i) => c.lv![i] === c.lv![first.get(w)!]))), k = 100 / all, name = /^\d+$/.test(L[0]![0]) ? (w: string) => `${cap(sayCol(t, id.name))} ${w}` : (w: string) => w;
-    return done({ parts: part.levels!.map(partName) as Three["parts"], from: { part: part.name, share: val.name, name: id.name }, cases: L.map(([w, v]) => ({ name: name(w), v: v.map((x) => x * k) as Case["v"], words: K.map((c) => word(c, first.get(w)!)), is: "", sum: v[0]! + v[1]! + v[2]!, all })), dp: Math.max(0, Math.min(1, val.dp - (all === 1 ? 2 : 0))), by: K.map((c) => ({ name: sayCol(t, c.name), levels: [...c.levels!] })), worked: false, named: true });
+    return done({ parts: part.levels!.map((w) => partName(w, text)) as Three["parts"], from: { part: part.name, share: val.name, name: id.name }, cases: L.map(([w, v]) => ({ name: name(w), v: v.map((x) => x * k) as Case["v"], words: K.map((c) => word(c, first.get(w)!)), is: "", sum: v[0]! + v[1]! + v[2]!, all })), dp: Math.max(0, Math.min(1, val.dp - (all === 1 ? 2 : 0))), by: K.map((c) => ({ name: sayCol(t, c.name), levels: [...c.levels!] })), worked: false, named: true });
   }
   return null;
 }
 /** The three parts down the side, a column for each case. */
-function fromAcross(t: Table, rows: number[]): Three | null {
+function fromAcross(t: Table, rows: number[], text: string): Three | null {
   const name = namer(t), C = numbers(t, 3); if (!name || C.length < 6) return null; const V = C.map((c) => rows.map((i) => c.num![i]!)), all = V.filter((v) => near(v, 100)).length >= C.length * 0.8 ? 100 : V.filter((v) => near(v, 1)).length >= C.length * 0.8 ? 1 : 0; if (!all || new Set(V.map((v) => v.join())).size < 5) return null;
-  return done({ parts: rows.map((i) => partName(name.raw[i]!)) as Three["parts"], from: { part: name.name }, cases: C.map((c, k) => ({ name: c.name, v: V[k]!.map((x) => x * 100 / all) as Case["v"], words: [], is: "", sum: V[k]!.reduce((a, b) => a + b, 0), all })), dp: Math.max(0, Math.min(1, Math.max(...C.map((c) => c.dp)) - (all === 1 ? 2 : 0))), by: [], worked: false, named: true });
+  return done({ parts: rows.map((i) => partName(name.raw[i]!, text)) as Three["parts"], from: { part: name.name }, cases: C.map((c, k) => ({ name: c.name, v: V[k]!.map((x) => x * 100 / all) as Case["v"], words: [], is: "", sum: V[k]!.reduce((a, b) => a + b, 0), all })), dp: Math.max(0, Math.min(1, Math.max(...C.map((c) => c.dp)) - (all === 1 ? 2 : 0))), by: [], worked: false, named: true });
 }
 
 /** Which of the three is sand, silt and clay, where they are those. */
