@@ -54,7 +54,7 @@ export function Pages({ lines, pictures, start }: { lines: PageLine[]; pictures:
         </ul>
         {lines.length > FIRST && !all && (
           <Button size="sm" className="mt-3" onClick={() => setAll(true)}>
-            {`Show all ${lines.length} pages`}
+            {`Show all ${lines.length}`}
           </Button>
         )}
       </div>

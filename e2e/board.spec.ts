@@ -22,7 +22,7 @@ const WAY = "How many got to each step, and how many stopped there";
 async function board(page: Page) {
   await page.goto("/admin?range=all");
   const rows = await page.getByRole("table", { name: WAY }).getByRole("row").evaluateAll((rs) => rs.slice(1).map((r) => [...(r as HTMLTableRowElement).cells].map((c) => c.textContent ?? "")));
-  const more = page.getByRole("button", { name: /^Show all \d+ pages$/ });
+  const more = page.getByRole("button", { name: /^Show all \d+$/ });
   if (await more.count()) await more.click();
   const pages = await page.locator(".board-page").evaluateAll((bs) => bs.map((b) => [b.querySelector("span")!.textContent!, b.querySelector("b")!.firstChild!.textContent!]));
   return {

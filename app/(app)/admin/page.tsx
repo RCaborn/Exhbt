@@ -177,7 +177,7 @@ export default async function AdminBoardPage({ searchParams }: { searchParams: P
           </PageSection>
 
           <footer className="board-foot">
-            Each view of a page says which page of ours came before it. That shows where people leave with no cookie, and with nobody followed. Somebody who comes back later is a new visit, and leaving can&rsquo;t be told from closing the tab. Browsers that ask not to be tracked aren&rsquo;t counted, and nor are you.
+            Each view of a page says which page of ours came before it. That shows where people leave with no cookie, and with nobody followed. Somebody who comes back later is a new visit, and going to their email looks like leaving. Browsers that ask not to be tracked aren&rsquo;t counted. Your own views of the app aren&rsquo;t either while you&rsquo;re logged in, but your views of the public pages are.
           </footer>
         </div>
       </div>
