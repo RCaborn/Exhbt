@@ -312,6 +312,7 @@ function notesOf(g: Figure, trend: boolean, unnamed: string | false, marked: boo
   const scale = g.notes.map((n) => /^([xy]) axis is in (.+)$/.exec(n)).find(Boolean);
   if (scale) out.push(`The numbers ${scale[1] === "x" ? "along the bottom" : "up the side"} are in ${scale[2]!.replace(/[()]/g, "").trim()}.`);
   if (has(/shaded/)) out.push("A shaded area on the graph is left out.");
+  if (has(/coloured by another value/)) out.push("The dots differ in colour too, and what the colours stand for isn't in this table.");
   for (const r of g.rules ?? []) if (r.name) out.push(`The line across the graph called "${r.name}" stands at ${r.y ?? r.x} and is left out.`);
   return out;
 }
