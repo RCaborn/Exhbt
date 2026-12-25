@@ -47,6 +47,8 @@ export type PageRead = {
   tooMany?: number;
   flatText?: number;
   sidewaysText?: number;
+  /** A graph whose own labels all lie on their side. */
+  lying?: boolean;
   sideways?: number;
 };
 type Cand = { f: Frame; box: Box; X: Axis | null; Y: Axis | null; s: Sides; score: number };
@@ -239,6 +241,11 @@ export async function readPage(page: Page, pageNo: number, codes: Codes, turn = 
     );
   shareTitles(built, runs);
   for (const { g, c } of built) {
+    const own = [...(c.X?.runs ?? []), ...(c.Y?.runs ?? [])];
+    if (own.length > 3 && own.every((r) => r.dx < 0.02)) {
+      out.lying = true;
+      g.blockers.push("the graph lies on its side");
+    }
     g.caption = captionFor(c.box, runs);
     judge(g, c.box, c.X, c.Y);
     fineOf(

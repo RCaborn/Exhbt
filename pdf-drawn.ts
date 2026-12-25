@@ -130,7 +130,8 @@ export function figureTable(g: Figure, file: string): RawTable | null {
     [acrossSaid, upSaid] = lying ? [g.yLabel, g.xLabel] : [g.xLabel, g.yLabel];
   const years = (across?.scale === "linear" || across?.scale === "date") && /^years?$/i.test(squash(acrossSaid ?? ""));
   const x = headed(acrossSaid, across?.scale === "category" || named ? "Name" : across?.scale === "date" && !years ? "Date" : "Across", across?.unit),
-    y0 = headed(upSaid, first.bins ? "How many" : "Value", up?.unit),
+    // a graph with one line often says what it shows in the key alone
+    y0 = headed(upSaid, first.bins ? "How many" : !many && first.name && first.name.length <= 32 ? first.name : "Value", up?.unit),
     y = y0 === x ? `${y0} (up)` : y0;
   const group = many
     ? setsCalled(

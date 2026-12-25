@@ -30,7 +30,8 @@ export async function extractGraphs(pdf: Doc, OPS: OpNames, opts: { maxPages?: n
     const page = await pdf.getPage(i);
     try {
       let r = await readPage(page, i, codes);
-      if (!r.graphs.some((g) => g.status === "read") && (r.sideways ?? 0) >= 6 && r.sidewaysText! > r.flatText!)
+      // a page of sideways words is read again turned, when nothing was read or when a graph's own labels all lie on their side
+      if ((r.lying || !r.graphs.some((g) => g.status === "read")) && (r.sideways ?? 0) >= 6 && r.sidewaysText! > r.flatText!)
         for (const t of [90, 270]) {
           const q = await readPage(page, i, codes, t);
           if (q.graphs.some((g) => g.status === "read")) {

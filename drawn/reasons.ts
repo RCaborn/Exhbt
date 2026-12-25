@@ -5,6 +5,7 @@
  * fails in several ways at once, and the student is told the one that stands highest.
  */
 const WHY: [RegExp, string][] = [
+  [/^the graph lies on its side/, "This graph lies on its side on the page, so we can't tell which way up to read it."],
   [/^two [xy] axes with different scales/, "This graph has two different scales, and nothing on it says which line goes with which."],
   [/is a picture, so its points|colour blend/, "Part of this graph is a picture inside the file, so there are no marks to measure."],
   [/^a grid of coloured tiles/, "The values here are shown by colour alone, and a colour can't be read back as a number."],
