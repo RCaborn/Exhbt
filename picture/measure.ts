@@ -9,7 +9,7 @@ import { barsOf, endsOf, parted, type Bar } from "./bars";
 import { boxAt, type Whiskers } from "./boxes";
 import { dotsOf, fieldOf, hidden, type Dot } from "./dots";
 import { alike, DARK, inksIn, layers, legendIn, whose, wipe, type Layers } from "./ink";
-import { cornersOf, heightAt, traceOf, type Trace } from "./lines";
+import { cornersOf, dashed, heightAt, straightTo, traceOf, type Trace } from "./lines";
 import { left, type Shape } from "./again";
 import { chroma, far, median, Picture, type Box, type Pixels, type Rgb } from "./pixels";
 import { evenly, printer } from "./round";
@@ -109,7 +109,7 @@ export function measure(pixels: Pixels, answer: PictureAnswer, file = ""): Read 
   if (answer.secondScale) return refuse("two scales");
   if (!answer.sets.length || answer.sets.length > PICTURE_LIMITS.sets) return refuse(answer.sets.length ? "too much" : "no sets");
   // Bars that lie down are read as standing ones on the turned picture.
-  const lying = answer.kind.includes("bars") && answer.side.type === "names" && answer.bottom.type !== "names",
+  const lying = (answer.kind.includes("bars") || answer.kind === "box plot") && answer.side.type === "names" && answer.bottom.type !== "names",
     up = new Picture(pixels);
   if (!lying) return upright(up, answer, file, false);
   const got = upright(
@@ -194,7 +194,8 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   const fits = a.sets.map((s, i) => ({ s, i })).filter((q) => q.s.drawn === "fitted line"),
     fitAlike = fits.some((q) => !owned.inks[q.i] || real.some((r) => alike(owned.inks[r.i]!.colour, owned.inks[q.i]!.colour, ground, false))),
     colours = a.sets.map((s, i) => (s.drawn === "fitted line" && fitAlike ? null : (owned.inks[i]?.colour ?? null))) as (Rgb | null)[],
-    q = layers(p, clip, colours, ground);
+    q = layers(p, clip, colours, ground, solid);
+  const banded = a.kind === "lines" && unshade(q, a.sets.length);
   const legend = keyBox(p, q, a, lying);
   if (!legend && real.length > 1 && real.some((r) => a.sets[r.i]!.keyX !== null)) return refuse("legend");
   if (legend) wipe(q, legend);
@@ -204,7 +205,7 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   // Nothing outside the graph is a mark.
   for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (x < box.l || x >= box.r || y < box.t || y >= box.b) q.who[y * p.w + x] = 0;
 
-  const ctx: Ctx = { p, a, q, bottom, side, box, ground, stands, real: real.map((r) => r.i), colours, notes: [], lying, file, fitted: fits.length > 0 };
+  const ctx: Ctx = { p, a, q, bottom, side, box, ground, stands, real: real.map((r) => r.i), colours, notes: banded ? ["The shaded band round each line is left out. It isn't a reading."] : [], lying, file, fitted: fits.length > 0 };
   if (side.dropped.length || bottom.dropped.length)
     if (side.dropped.length + bottom.dropped.length > 1 && side.ticks.length < 5 && bottom.ticks.length < 5) return refuse("side axis");
   if (solid) return bars(ctx);
@@ -259,6 +260,34 @@ function strike(q: Layers, lines: Level[], standing: boolean, colours: (Rgb | nu
           if (r - l < 3 && d < 9) for (let k = 1; k <= d; k++) if (on(x, k) || k === 1) who[at(x, v.y + way * k)] = 0;
         }
   }
+}
+
+/**
+ * A shaded band round a line is the line's own colour, thinned. Where a set has more of such pale ink than of full ink, in stretches too thick
+ * to be the soft edges of a line, the pale ink is taken off, and what is left stands out from the band as a line does from the page.
+ */
+function unshade(q: Layers, sets: number): boolean {
+  let any = false;
+  for (let k = 1; k <= sets; k++) {
+    const pale: number[] = [];
+    let firm = 0;
+    for (let i = q.w; i < q.who.length - q.w; i++) {
+      if (q.who[i] !== k) continue;
+      const f = q.full[i]!;
+      if (f >= 0.6) firm++;
+      else if (f < 0.5 && [i - 1, i + 1, i - q.w, i + q.w].every((j) => q.who[j] === k && Math.abs(q.full[j]! - f) < 0.06)) pale.push(f);
+    }
+    if (pale.length < firm * 0.8 || !firm) continue;
+    any = true;
+    const deep = pale.sort((x, y) => x - y)[Math.floor(pale.length * 0.95)]!;
+    for (let i = 0; i < q.who.length; i++) {
+      if (q.who[i] !== k) continue;
+      const f = (q.full[i]! - deep - 0.05) / (0.95 - deep);
+      if (f <= 0.1) q.who[i] = 0;
+      q.full[i] = Math.max(0, Math.min(1, f));
+    }
+  }
+  return any;
 }
 
 type Ctx = {
@@ -324,6 +353,8 @@ function bars(c: Ctx): Read {
   if (!all.length) return refuse("no marks");
   if (hist) all = parted(all);
   if (all.some((b) => b.t < box.t + 1.5 && box.t > 0)) return refuse("cut");
+  // A row or two of blended colour along an axis is no bar where the same set has a proper one.
+  all = all.filter((b) => b.b - b.t > 2 || !all.some((o) => o.set === b.set && o.b - o.t > 4 && o.l < b.r && b.l < o.r));
   // Slivers no wider than an outline aren't bars.
   const wide = median(all.map((b) => b.r - b.l));
   all = all.filter((b) => b.r - b.l > wide * 0.4);
@@ -448,7 +479,7 @@ function errorsAt(c: Ctx, r: Reading, skip: number, fill: Rgb | null, down = fal
  * Whether the strokes found at the marks are error bars. Haiku's word and the ink have to agree: where it said there are some, a good share of
  * the marks has both ends; where it said there are none, every mark has both and both have caps. A line that runs through a dot has neither.
  */
-function errorBars(c: Ctx, readings: Reading[]): void {
+function errorBars(c: Ctx, readings: Reading[], shapes: Shape[]): void {
   const n = readings.length,
     whole = readings.filter((r) => r.low !== undefined && r.high !== undefined),
     said = c.a.errorBars.trim(),
@@ -459,7 +490,9 @@ function errorBars(c: Ctx, readings: Reading[]): void {
       !level("lowAt") &&
       !level("highAt") &&
       (said ? whole.length >= n * 0.4 : n > 2 && whole.length === n && whole.every((r) => r.capped));
-  if (!are)
+  // Strokes that were seen but not at every mark still stand on the picture, so the redraw has to know of them.
+  if (said) for (const r of readings) for (const y of [r.lowAt, r.highAt]) if (y !== undefined) shapes.push({ set: r.set + 1, kind: "stem", x: r.px, from: r.py, to: y });
+  if (!are || whole.length < n)
     for (const r of readings) {
       delete r.low;
       delete r.high;
@@ -555,6 +588,7 @@ function lines(c: Ctx): Read {
     traces.set(i, t);
   }
   /* Marked lines: the markers are the readings. */
+  let behind = 0;
   const found = new Map<number, Dot[]>();
   const fields = new Map<number, ReturnType<typeof fieldOf>>();
   for (const i of marked) {
@@ -580,23 +614,37 @@ function lines(c: Ctx): Read {
         t = traces.get(i)!;
       const own = dots.filter((d) => d.seen > 0.45);
       const shared = across.filter((x) => own.some((d) => Math.abs(d.x - x) <= 3)).length;
+      const gone: number[] = [];
       if (shared >= across.length * 0.6)
         for (const x of across) {
           if (own.some((d) => Math.abs(d.x - x) <= 3)) continue;
           const y = heightAt(t, x, p.w * 0.2);
-          if (y === null) continue;
+          if (y === null) {
+            gone.push(x);
+            continue;
+          }
           const h = hidden(f, x, y, Math.max(6, f.r * 1.5));
           if (h) own.push(h);
+          else gone.push(x);
         }
+      // A marker wholly behind another's: its line runs straight to it from the one beside it, so where that line would meet the place across says where it is.
+      for (const x of gone) {
+        const over = [...found].flatMap(([k, ds]) => (k === i ? [] : ds.map((d) => ({ d, r: fields.get(k)!.r })))).find((o) => Math.abs(o.d.x - x) <= 3),
+          next = [...own].sort((m, n) => Math.abs(m.x - x) - Math.abs(n.x - x))[0],
+          y = over && next ? straightTo(t, next.x, x, f.r + 2, over.r + 2) : null;
+        if (y !== null && over && Math.abs(y - over.d.y) < over.r) own.push({ set: i + 1, x: over.d.x, y, seen: 0 });
+        else behind++;
+      }
       for (const d of own.sort((x, y) => x.x - y.x)) {
         const r: Reading = { set: i, x: String(toValue(bottom, d.x)), y: toValue(c.side, d.y), px: d.x, py: d.y };
         errorsAt(c, r, f.r, null);
         readings.push(r);
         shapes.push({ set: i + 1, kind: "dot", x: d.x, y: d.y, r: f.r });
       }
-      shapes.push({ set: i + 1, kind: "line", at: own.map((d) => ({ x: d.x, y: d.y })), half: t.half });
+      shapes.push({ set: i + 1, kind: "line", at: own.map((d) => ({ x: d.x, y: d.y })), half: t.half, dashed: dashed(q, t) });
     }
   }
+  if (behind) c.notes.push(`${behind} ${behind === 1 ? "mark that another hides is" : "marks that others hide are"} left out.`);
   /* Plain lines: read at their corners, or, where they curve, at even steps along the bottom. */
   if (plain.length) {
     const most = 40,
@@ -628,9 +676,10 @@ function lines(c: Ctx): Read {
         if (y === null) {
           // Its first or last stretch may run under another line as well: then it comes out from beside that line.
           const inside = x > t.from && x < t.from + t.y.length,
-            end = x <= t.from ? t.from + 1 : t.from + t.y.length - 1,
-            beside = (k: number) => Math.abs((heightAt(traces.get(k)!, end, 12) ?? Infinity) - (heightAt(t, end, 12) ?? Infinity)) < 4 * t.half + 6;
-          if (inside || (Math.abs(x - end) < p.w * 0.06 && plain.some((k) => k !== i && beside(k)))) lost++;
+            seen = [...t.y].map((v, k) => ({ v, x: t.from + k + 0.5 })).filter((v) => !Number.isNaN(v.v)),
+            end = x <= t.from ? seen[0]! : seen[seen.length - 1]!,
+            beside = (k: number) => Math.abs((heightAt(traces.get(k)!, end.x, p.w * 0.03) ?? Infinity) - end.v) < 4 * t.half + 8;
+          if (inside || (Math.abs(x - end.x) < p.w * 0.06 && plain.some((k) => k !== i && beside(k)))) lost++;
           continue;
         }
         own.push({ x, y });
@@ -642,7 +691,7 @@ function lines(c: Ctx): Read {
       const way = curve
         ? [...t.y].map((y, k) => ({ x: t.from + k + 0.5, y })).filter((v, k) => !Number.isNaN(v.y) && (k % 5 === 0 || k > t.y.length - 3))
         : own;
-      shapes.push({ set: i + 1, kind: "line", at: way, half: t.half, loose: curve });
+      shapes.push({ set: i + 1, kind: "line", at: way, half: t.half, loose: curve, dashed: dashed(q, t) });
     }
     if (lost) c.notes.push(`${lost} ${lost === 1 ? "place" : "places"} where one line hides another ${lost === 1 ? "is" : "are"} left out.`);
     if (curve) c.notes.push("The lines have no marks on them, so they are read at even steps along the bottom.");
@@ -691,8 +740,11 @@ function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: 
     got = bottom.ticks.map((t) => ({ name: t.says, w: boxAt(p, t.at, gap, [box.t + 4, box.b - 4], ground) }));
   if (got.some((g) => !g.w)) return refuse("boxes");
   const boxes = got.map(({ name, w }) => {
-    const v = [w!.low, w!.q1, w!.middle, w!.q3, w!.high].map((y) => toValue(side, y));
-    return { ...w!, name, values: v, out: w!.loose.map((d) => toValue(side, d.y)) };
+    // On the turned picture of a lying box the numbers grow downwards.
+    const five = [w!.low, w!.q1, w!.middle, w!.q3, w!.high],
+      [low, q1, middle, q3, high] = (side.b < 0 ? five : five.reverse()) as [number, number, number, number, number],
+      v = [low, q1, middle, q3, high].map((y) => toValue(side, y));
+    return { ...w!, low, q1, middle, q3, high, name, values: v, out: w!.loose.map((d) => toValue(side, d.y)) };
   });
   // Haiku read each box by eye. Nine in ten of those numbers have to be close to the measured ones.
   let ok = 0,
@@ -723,6 +775,7 @@ function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: 
           .filter((b) => b.out.length)
           .map((b) => `${b.name} has ${b.out.length === 1 ? "a loose dot" : "loose dots"} at ${b.out.map(say).join(", ")}.`)
       : [];
+  for (const b of boxes) if (b.crowded) notes.push(`Some loose dots at ${b.name} lie on top of each other, so they aren't all listed.`);
   const table: RawTable = {
     from: { kind: "picture", file },
     // "Wait lower quartile (min)": the words forms/boxes.ts knows the five numbers of a box by, with the unit last.
@@ -747,7 +800,7 @@ const heading = (s: string, or: string): string => squash(s).slice(0, 60) || or;
 
 function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
   const { a, bottom, side } = c;
-  if (a.kind !== "histogram" && a.kind !== "stacked bars") errorBars(c, readings);
+  if (a.kind !== "histogram" && a.kind !== "stacked bars") errorBars(c, readings, shapes);
   /* 1. What was read, drawn again and laid over the picture. */
   for (const r of readings)
     for (const y of [r.lowAt, r.highAt]) if (y !== undefined) shapes.push({ set: r.set + 1, kind: "stem", x: r.px, from: r.py, to: y });

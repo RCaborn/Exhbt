@@ -6,7 +6,7 @@ export type Shape = { set: number } & (
   | { kind: "bar"; l: number; r: number; t: number; b: number }
   | { kind: "dot"; x: number; y: number; r: number }
   | { kind: "stem"; x: number; from: number; to: number }
-  | { kind: "line"; at: { x: number; y: number }[]; half: number; loose?: boolean }
+  | { kind: "line"; at: { x: number; y: number }[]; half: number; loose?: boolean; /** Its breaks are its own, so they aren't missing ink. */ dashed?: boolean }
 );
 
 /**
@@ -23,14 +23,20 @@ export function left(q: Layers, shapes: Shape[], spare: number): { bare: number;
       near = new Uint8Array(w * h),
       drawn = new Uint8Array(w * h),
       wide = 2 + spare * 0.5;
-    const paint = (l: number, t: number, r: number, b: number, inside: (x: number, y: number) => number, more = 0) => {
+    const paint = (l: number, t: number, r: number, b: number, inside: (x: number, y: number) => number, more = 0, gaps = false) => {
       for (let y = Math.max(0, Math.floor(t - 4)); y < Math.min(h, b + 4); y++)
         for (let x = Math.max(0, Math.floor(l - 4)); x < Math.min(w, r + 4); x++) {
           const d = inside(x + 0.5, y + 0.5);
-          if (d <= -0.7) drawn[y * w + x] = 1;
+          if (d <= -0.7 && !gaps) drawn[y * w + x] = 1;
           if (d <= wide + more) near[y * w + x] = 1;
         }
     };
+    // The outlines of the other sets' bars may be in this set's black.
+    for (const s of shapes)
+      if (s.kind === "bar" && s.set !== set)
+        for (let y = Math.max(0, Math.floor(s.t - 3)); y < Math.min(h, s.b + 3); y++)
+          for (let x = Math.max(0, Math.floor(s.l - 3)); x < Math.min(w, s.r + 3); x++)
+            if (Math.min(x + 0.5 - s.l, s.r - x - 0.5, y + 0.5 - s.t, s.b - y - 0.5) < 3) near[y * w + x] = 1;
     let one = Infinity;
     for (const s of own) {
       if (s.kind === "bar") {
@@ -54,7 +60,7 @@ export function left(q: Layers, shapes: Shape[], spare: number): { bare: number;
           paint(Math.min(a.x, b.x) - s.half - more, Math.min(a.y, b.y) - s.half - more, Math.max(a.x, b.x) + s.half + more, Math.max(a.y, b.y) + s.half + more, (x, y) => {
             const f = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / len));
             return Math.hypot(x - a.x - f * (b.x - a.x), y - a.y - f * (b.y - a.y)) - s.half;
-          }, more);
+          }, more, s.dashed);
           one = Math.min(one, 60);
         }
     }

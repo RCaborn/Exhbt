@@ -80,11 +80,21 @@ export function barsOf(p: Picture, q: Layers, set: number): Bar[] {
     const wide = runs.filter((z) => z.r - z.l >= 3 && z.b - z.t >= 1),
       joined: typeof wide = [];
     for (const z of wide) {
-      const y = joined[joined.length - 1];
-      if (y && z.l - y.r <= Math.max(6, (b.r - b.l) * 0.08) && Math.abs(z.t - y.t) <= 2 && Math.abs(z.b - y.b) <= 2) y.r = z.r;
-      else joined.push({ ...z });
+      // The notch a thick error bar leaves is wide enough to look like a bar itself; the bar goes on at the same height beyond it.
+      const k = joined.findLastIndex((y) => Math.abs(z.t - y.t) <= 2 && Math.abs(z.b - y.b) <= 2 && z.l - y.r <= Math.max(6, (b.r - b.l) * 0.08, Math.min(z.r - z.l, y.r - y.l) * 0.5));
+      if (k < 0) joined.push({ ...z });
+      else {
+        joined[k]!.r = z.r;
+        joined.length = k + 1;
+      }
     }
-    for (const z of joined) out.push({ set, l: b.l + z.l, r: b.l + z.r, t: z.t, b: z.b });
+    // The outline drawn round another set's bars is no bar of this one: it is hollow.
+    const filled = (z: (typeof joined)[number]) => {
+      let n = 0;
+      for (let y = z.t; y < z.b; y++) for (let x = b.l + z.l; x < b.l + z.r; x++) n += m[y * w + x]!;
+      return n >= (z.r - z.l) * (z.b - z.t) * 0.6;
+    };
+    for (const z of joined) if (filled(z)) out.push({ set, l: b.l + z.l, r: b.l + z.r, t: z.t, b: z.b });
   }
   return out.map((b) => {
     const xs = columns(b.l, b.r);

@@ -141,7 +141,7 @@ export function alike(a: Rgb, b: Rgb, ground: Rgb, solid: boolean): boolean {
 /** Every pixel of the graph given to a set (from 1), to dark ink such as an axis or an outline (DARK), or to nobody (0), and how full of that ink it is. */
 export const DARK = 99;
 export type Layers = { w: number; h: number; who: Uint8Array; full: Float32Array; ground: Rgb };
-export function layers(p: Picture, b: Box, inks: (Rgb | null)[], ground: Rgb): Layers {
+export function layers(p: Picture, b: Box, inks: (Rgb | null)[], ground: Rgb, solid = false): Layers {
   const who = new Uint8Array(p.w * p.h),
     full = new Float32Array(p.w * p.h),
     all: { k: number; c: Rgb; u: Rgb; n: number }[] = [],
@@ -159,7 +159,15 @@ export function layers(p: Picture, b: Box, inks: (Rgb | null)[], ground: Rgb): L
       let k = 0,
         f = 0,
         off = 68;
-      for (const q of all) {
+      // Filled shapes are mostly their own plain colour, so there a pale grey is a pale grey and no thin black.
+      if (solid) {
+        let near = 26;
+        for (const q of all) {
+          const o = far(c, q.c);
+          if (o < near) [k, f, near] = [q.k, 1, o];
+        }
+      }
+      if (!k) for (const q of all) {
         const s = (d[0] * q.u[0] + d[1] * q.u[1] + d[2] * q.u[2]) / q.n,
           // Ink may be darker than the sample its colour was taken from (see-through dots, one over another).
           m = Math.max(0, Math.min(1.7, s)),
@@ -236,9 +244,22 @@ export function legendIn(p: Picture, q: Layers, a: PictureAnswer): Box | null {
       page = p.at(Math.min(q.w - 1, b.r + 2), Math.round(mid(b)[1]));
     let r = b.r,
       gap = 0;
+    // A stroke that runs on for longer than any letter is a grid line or the key's own frame.
+    const long = new Uint8Array((d - t) * q.w);
+    for (let y = t; y < d; y++) {
+      let s = -1;
+      for (let x = b.r + 1; x <= q.w; x++) {
+        const on = x < q.w && far(p.at(x, y), page) > 60;
+        if (on && s < 0) s = x;
+        if (!on && s >= 0) {
+          if (x - s > tall * 2.5) long.fill(1, (y - t) * q.w + s, (y - t) * q.w + x);
+          s = -1;
+        }
+      }
+    }
     for (let x = b.r + 1; x < q.w && gap <= 24; x++) {
       let on = false;
-      for (let y = t; y < d && !on; y++) on = far(p.at(x, y), page) > 90 && lettering(x, y);
+      for (let y = t; y < d && !on; y++) on = !long[(y - t) * q.w + x] && far(p.at(x, y), page) > 90 && lettering(x, y);
       if (on) [r, gap] = [x + 1, 0];
       else gap++;
     }

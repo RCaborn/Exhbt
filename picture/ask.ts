@@ -93,7 +93,7 @@ For "another graph" and "not a graph", leave the lists empty and the words "", a
 - "x" and "y": where it stands: the middle of a dot or a marker, the middle of the end of a bar (for a stacked piece, the end further from the axis).
 - "printed": the number printed beside it on the picture, or "" when there is none. Most graphs have none.
 
-7. "boxes": for a box plot, one for each box from left to right: "at" its name, "low" and "high" the ends of its whiskers, "lowerQuarter" and "upperQuarter" the edges of the box, "middle" the line inside it. Otherwise empty.
+7. "boxes": for a box plot, one for each box, from left to right or from top to bottom: "at" its name, "low" and "high" the ends of its whiskers, "lowerQuarter" and "upperQuarter" the edges of the box, "middle" the line inside it. Otherwise empty.
 
 8. "errorBars": thin upright strokes that run out from each bar, dot or marker, above and below it (sideways, when the bars lie down). When there are some, what the picture says they are ("mean ± SD", "95% CI"), or "not said". "" when there are none. A shaded band along a line is not error bars.
 

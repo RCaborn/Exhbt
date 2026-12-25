@@ -36,19 +36,19 @@ export function traceOf(q: Layers, set: number): Trace | null {
   for (let x = from; x <= to; x++) {
     const next: Way[] = [];
     for (const r of cols[x]!) {
-      let b: Way = { cost: (x - from) * 0.9 + 3, run: r, x, back: null, slope: 0 };
+      let b: Way = { cost: (x - from) * 3 + 3, run: r, x, back: null, slope: 0 };
       for (const l of live) {
         const dx = x - l.x,
           want = l.run.y + l.slope * dx,
           // Past a stretch where it is hidden, a line comes out about where it was heading.
           reach = Math.min(Math.max(0, r.t - l.run.b, l.run.t - r.b), dx > 2 ? Math.max(0, r.t - want, want - r.b) + 2 : Infinity),
-          c = l.cost + (dx - 1) * 0.5 + reach * 1.2 + Math.min(Math.abs(r.y - want), 40) * 0.12;
+          c = l.cost + (dx - 1) * 1.5 + Math.min(reach, 8) * 0.5 + Math.max(0, reach - 8) * 1.2 + Math.min(Math.abs(r.y - want), 40) * 0.12;
         if (c < b.cost) b = { cost: c, run: r, x, back: l, slope: 0.6 * l.slope + 0.4 * ((r.y - l.run.y) / dx) };
       }
       next.push(b);
     }
-    live = [...live.filter((l) => x - l.x < w * 0.12), ...next].sort((a, b) => a.cost + (x - a.x) * 0.5 - b.cost - (x - b.x) * 0.5).slice(0, 14);
-    for (const n of next) if (!best || n.cost + (to - n.x) * 0.9 < best.cost + (to - best.x) * 0.9) best = n;
+    live = [...live.filter((l) => x - l.x < w * 0.12), ...next].sort((a, b) => a.cost + (x - a.x) * 1.5 - b.cost - (x - b.x) * 1.5).slice(0, 14);
+    for (const n of next) if (!best || n.cost + (to - n.x) * 3 < best.cost + (to - best.x) * 3) best = n;
   }
   const thick: number[] = [];
   for (let l: Way | null = best; l; l = l.back) {
@@ -57,6 +57,26 @@ export function traceOf(q: Layers, set: number): Trace | null {
   }
   thick.sort((a, b) => a - b);
   return { set, from, y: out, half: Math.max(0.5, (thick[Math.floor(thick.length * 0.15)] ?? 1) / 2) };
+}
+
+/** Whether a line is dashed or dotted: many short breaks with nothing at all in them, none so long that the line may have stopped there. */
+export function dashed(q: Layers, t: Trace): boolean {
+  let bare = 0,
+    breaks = 0,
+    run = 0,
+    most = 0;
+  for (let k = 0; k < t.y.length; k++) {
+    if (!Number.isNaN(t.y[k]!)) {
+      if (run) breaks++;
+      run = 0;
+      continue;
+    }
+    const y = heightAt(t, t.from + k + 0.5, q.w);
+    if (y !== null && q.who[Math.min(q.h - 1, Math.max(0, Math.floor(y))) * q.w + t.from + k]) continue;
+    bare++;
+    most = Math.max(most, ++run);
+  }
+  return breaks >= 5 && bare > t.y.length * 0.08 && most < Math.max(12, q.w * 0.03);
 }
 
 /** The line's height at a place across. Between two columns that can be seen it goes straight; past its ends there is nothing to read. */
@@ -78,6 +98,30 @@ export function heightAt(t: Trace, x: number, most: number): number | null {
   }
   if (b - a > most) return null;
   return a === b ? l : l + ((r - l) * (k - a)) / (b - a);
+}
+
+/** Where the straight stretch that leaves a mark at `from` meets the place across at `to`, going by the columns between them. null when it isn't straight or too short. */
+export function straightTo(t: Trace, from: number, to: number, r0: number, r1: number): number | null {
+  const way = Math.sign(to - from),
+    pts: { x: number; y: number }[] = [];
+  for (let x = Math.floor(Math.min(from, to)); x <= Math.max(from, to); x++) {
+    const y = t.y[x - t.from];
+    if (y !== undefined && !Number.isNaN(y) && (x + 0.5 - from) * way > r0 && (to - x - 0.5) * way > r1) pts.push({ x: x + 0.5, y });
+  }
+  const fit = (v: typeof pts) => {
+    const mx = v.reduce((n, q) => n + q.x, 0) / v.length,
+      my = v.reduce((n, q) => n + q.y, 0) / v.length,
+      m = v.reduce((n, q) => n + (q.x - mx) * (q.y - my), 0) / v.reduce((n, q) => n + (q.x - mx) ** 2, 0);
+    return { m, at: (x: number) => my + m * (x - mx) };
+  };
+  if (pts.length < 8) return null;
+  // A cap or another line may pull a few columns aside. What is left without them has to be most of it, and straight.
+  const all = fit(pts),
+    good = pts.filter((q) => Math.abs(all.at(q.x) - q.y) < 1.5 + Math.abs(all.m));
+  if (good.length < Math.max(8, pts.length * 0.7)) return null;
+  const line = fit(good);
+  if (good.some((q) => Math.abs(line.at(q.x) - q.y) > 1.2 + Math.abs(line.m) * 0.7)) return null;
+  return line.at(to);
 }
 
 /** The corners of a line that is straight between its points. More than `most` corners means it is a curve, and there are none to name. */
