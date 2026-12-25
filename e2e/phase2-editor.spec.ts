@@ -198,11 +198,11 @@ test.describe("the exhbt editor", () => {
     const live = (await publishSheet(page).getByRole("link", { name: "View it" }).getAttribute("href"))!;
     expect(live).toMatch(/^\/p\/vera\/[a-z0-9-]+$/);
     await closeSheet(page);
-    // Published now: both views say when, as the public page does. This page holds no number, so nobody is said to have confirmed any.
+    // Published now: both views say when, as the public page does.
     const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
-    await expect(checked(editing)).toHaveText(`Confirmed by Amara, ${today}`);
+    await expect(checked(editing)).toHaveText(`Amara confirmed every number, ${today}`);
     await seeAsVisitor(page, true);
-    await expect(checked(visitorRegion(page))).toHaveText(`Confirmed by Amara, ${today}`);
+    await expect(checked(visitorRegion(page))).toHaveText(`Amara confirmed every number, ${today}`);
     // What each page is made of: the elements and their classes in order (headings sit one level lower in the editor), and the words.
     const read = () =>
       page.locator("article[data-exhbt-page]").evaluate((a) => ({
@@ -214,7 +214,7 @@ test.describe("the exhbt editor", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Would a second till help at lunch?" })).toBeVisible();
     const publicPage = await read();
     expect(publicPage.words).toContain("Save as PDF");
-    expect(publicPage.words).toContain("Confirmed by Amara");
+    expect(publicPage.words).toContain("Amara confirmed every number");
     expect(preview.words).toBe(publicPage.words);
     expect(preview.shape).toEqual(publicPage.shape);
   });

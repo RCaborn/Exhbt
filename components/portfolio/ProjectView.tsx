@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { filledFlow, liveDoc, tellsStory, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { FORMAT_COPY, FORMAT_RULES, formatOf } from "@/lib/exhbt/formats";
 import { tiedRuns } from "@/lib/exhbt/tied";
-import { numbersInDoc } from "@/lib/exhbt/verify";
+import { holdsNumber } from "@/lib/exhbt/verify";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 
 /** The editor's arrange preview imports this from here. */
@@ -141,7 +141,7 @@ export function ProjectView({
   // the work. What we check ourselves is behind a link under the ticks: said as a tick, every stranger who read it took it for
   // a check of the work.
   const says = dress?.theme.set === "new";
-  const confirmedBy = says && numbersInDoc(doc).length > 0 ? (named ? `${first} confirmed every number` : edit ? "You confirmed every number" : "Every number confirmed") : named ? `Confirmed by ${first}` : edit ? "Confirmed by you" : "Confirmed";
+  const confirmedBy = says && holdsNumber(doc) ? (named ? `${first} confirmed every number` : edit ? "You confirmed every number" : "Every number confirmed") : named ? `Confirmed by ${first}` : edit ? "Confirmed by you" : "Confirmed";
   const note = checksNote?.trim() || null;
   const checks: { label: React.ReactNode; key: string; done: boolean }[] = [
     {

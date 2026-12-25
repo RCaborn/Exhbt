@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, pressFocuses, test, type Page } from "./editor-test";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { openBankingDoc } from "../lib/exhbt/sample";
-import { atRest, BLUR, docNow, field, freshName, glassOf, jump, openDoc, openNew, READY, readStored, waitSaved } from "./page-editor";
+import { atRest, BLUR, docNow, field, freshName, glassOf, jump, openDoc, openNew, READY, readStored, typeIn, waitSaved } from "./page-editor";
 import { portfolioHost } from "../lib/hosts";
 import { closePayments } from "./payments-closed";
 import { uniqueBytes } from "./unique-bytes";
@@ -103,6 +103,12 @@ test.describe("review and publish", () => {
     await s.getByLabel("This is my work, and the numbers are true").check();
     await page.keyboard.press("Escape");
     // A page that holds no number yet is confirmed as the work it is, and never as "every number".
+    await expect(page.getByText(/^Confirmed by \S+$/)).toBeVisible();
+    await expect(page.getByText(/confirmed every number/)).toHaveCount(0);
+    // The first number typed changes what the tick says there and then, wherever on the page it is, and so does taking the last one out.
+    await typeIn(page, "sections.0.items.0", "Waits fell to 4 minutes");
+    await expect(page.getByText(/^\S+ confirmed every number$/)).toBeVisible();
+    await typeIn(page, "sections.0.items.0", "Waits fell");
     await expect(page.getByText(/^Confirmed by \S+$/)).toBeVisible();
     await expect(page.getByText(/confirmed every number/)).toHaveCount(0);
   });
