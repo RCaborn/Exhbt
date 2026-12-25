@@ -1,3 +1,4 @@
+import { bothMove } from "../../both";
 import {
   beside,
   wordsFor,
@@ -56,6 +57,8 @@ import {
 } from "./shared";
 import { force } from "./line";
 import { stretches } from "./stretch";
+import { manyTurns, onTurn, turning, turnsIn } from "./turns";
+import { thingsIn } from "../things";
 import type { Box } from "@/components/graphs/draw/place";
 import type { Col } from "../../table";
 import type { Graph, Material, Offer, Scene, Table, Vouched } from "../types";
@@ -103,6 +106,30 @@ const foremost = (g: Graph): Band[] => {
     named = B.find((b) => [b.lo, b.hi].some((v) => new RegExp(`(?<![\\d.])${number(v, c)}(?!\\d|\\.\\d)`).test(t)));
   return named ? [named] : B.slice(0, 1);
 };
+/** The target or limit the title holds the run against, "below its target", where the write-up says what it is. */
+type Line = { v: number; dp: number; word: string };
+const HELD = /\b(target|limit|guideline|recommended|threshold|minimum|maximum|standard)\b/i;
+const heldTo = (g: Graph): Line | null =>
+  turning(g) && typeof g.r.set?.held === "number" ? { v: g.r.set.held, dp: set(g, "heldDp", 0), word: set(g, "heldWord", "limit") } : null;
+function heldIn(title: string, y: Col, V: readonly (number | null)[], m: Material): Line | null {
+  const word = HELD.exec(title)?.[1]?.toLowerCase();
+  if (!word) return null;
+  const v = V.filter((q): q is number => q !== null),
+    [lo, hi] = [Math.min(...v), Math.max(...v)],
+    is = saysOf(m).filter(
+      (q) =>
+        new RegExp(`\\b${word}\\b`, "i").test(q.s) &&
+        alikeUnits(q.unit, y.unit) &&
+        (!!q.unit || !y.unit) &&
+        q.v >= lo - (hi - lo) * 0.5 &&
+        q.v <= hi + (hi - lo) * 0.5 &&
+        // The number stands by its own word: "the target is -18 °C", "an 80 dB limit".
+        (new RegExp(`\\b${word}\\b(?: (?:temp\\w*|level|value|is|was|of|at|set|to|for|the|it|a|shop|safe)){0,5} ?$`, "i").test(q.s.slice(0, q.at)) ||
+          new RegExp(`^\\S{0,3}(?: \\S+)? ${word}\\b`, "i").test(q.s.slice(q.end))),
+    ),
+    vals = [...new Set(is.map((q) => q.v))];
+  return vals.length === 1 ? { v: vals[0]!, dp: is[0]!.dp, word } : null;
+}
 const inBand = (b: Band, x: number): boolean => (x >= b.lo - 1e-9 && x <= b.hi + 1e-9) !== b.rest;
 /** The average of a stretch. Where the write-up's own average counts a reading that isn't drawn, so does this one. */
 function average(g: Graph, t: Track, b: Band): number | null {
@@ -150,14 +177,19 @@ const clock = (g: Graph): Clock => {
   const X = g.val("x").filter((v): v is number => v !== null);
   return downward(g) ? { by: 1, unit: g.col("x")?.unit, word: g.col("x")?.unit ?? "" } : clockOf(g.col("x")?.unit, Math.max(...X) - Math.min(...X));
 };
+/** "at 12 min", "on night 5", "in week 3". */
+const when = (g: Graph, x: number): string => (turning(g) ? onTurn(turning(g), number(x, 0)) : `at ${at(g, x)}`);
 const at = (g: Graph, x: number): string => {
   const c = clock(g),
-    v = x / c.by;
+    v = x / c.by,
+    w = turning(g);
+  if (w) return `${w} ${number(x, 0)}`;
   return say(v, c.by > 1 ? (Number.isInteger(Math.round(v * 10) / 10) ? 0 : 1) : (g.col("x")?.dp ?? 0), c.unit);
 };
 /** "10 to 30 min": a stretch by where it starts and ends, to the whole steps of its clock. */
 const bandSaid = (g: Graph, b: Band): string => {
   if (b.rest) return "the rest";
+  if (turning(g)) return `${manyTurns(turning(g))} ${number(b.lo, 0)} to ${number(b.hi, 0)}`;
   const c = clock(g),
     n = (v: number) => (c.by > 1 ? Math.round(v / c.by) : v);
   return `${number(n(b.lo), c.by > 1 ? 0 : (g.col("x")?.dp ?? 0))} to ${say(n(b.hi), c.by > 1 ? 0 : (g.col("x")?.dp ?? 0), c.unit)}`;
@@ -171,11 +203,36 @@ const lead = (g: Graph): string => {
       .sort((a, b) => a.at - b.at);
   return named[0]?.p ?? partsOf(g)[0]!;
 };
+/** The measures that stand out: the one the title is about, and the other one too where the title sets both of them moving. */
+const lit = (g: Graph): Set<string> => {
+  const title = titleOf(g),
+    t = title.toLowerCase(),
+    one = lead(g),
+    at = (p: string) => ({ name: inWords(g, p), at: t.indexOf(inWords(g, p).split(" ")[0]!) }),
+    a = at(one);
+  return new Set([one, ...partsOf(g).filter((p) => p !== one && a.at >= 0 && at(p).at > a.at && bothMove(title, a, at(p)))]);
+};
 const inTitle = (g: Graph, v: number, dp: number): boolean =>
   new RegExp(`(?<![\\d.])${number(v, dp).replace(".", "\\.")}(?!\\d|\\.\\d)`).test(titleOf(g));
 
 /* ---------------- offers ---------------- */
 
+/** One measure along numbered nights, weeks or laps, where the write-up gives an average of a stretch or the highest or the lowest of them all. */
+function oneRun(t: Table, m: Material): Offer[] {
+  const r = turnsIn(t, m);
+  if (!r) return [];
+  const o: Offer = {
+      form: "curve",
+      table: t.id,
+      parts: { x: r.x.name, a: r.y.name },
+      set: { kind: "tracks", turn: r.turn },
+      says: `${low(wordsFor(r.y))} on every ${r.turn} in order, with the averages of the stretches you compare`,
+    },
+    rows = kept(t).filter((i) => has(r.x, i)),
+    X = rows.map((i) => r.x.num![i]!),
+    V = rows.map((i) => (has(r.y, i) ? r.y.num![i]! : null));
+  return stretches(X, undefined, [{ part: "a", col: r.y, V, out: new Set() }], m, r.turn).bands.length ? [o] : [];
+}
 function runOf(t: Table, m: Material): { x: Col; down: boolean; ys: Col[] } | null {
   const cs = measures(t),
     rows = kept(t);
@@ -189,7 +246,7 @@ function runOf(t: Table, m: Material): { x: Col; down: boolean; ys: Col[] } | nu
       new Set(rows.map((i) => c.num![i])).size > rows.length * 0.9
     );
   });
-  if (!x) return null;
+  if (!x || thingsIn(t, x, m)) return null;
   const ys = cs.filter((c) => c !== x && rows.filter((i) => has(c, i)).length >= rows.length * 0.5),
     said = ys
       .map((c) => ({ c, n: spoken(c, m) }))
@@ -203,7 +260,7 @@ function runOf(t: Table, m: Material): { x: Col; down: boolean; ys: Col[] } | nu
 export const tracks: Kind = {
   offers(t, m) {
     const r = force(t, m) ? null : runOf(t, m);
-    if (!r) return [];
+    if (!r) return force(t, m) ? [] : oneRun(t, m);
     const names = r.ys.map((c) => low(wordsFor(c)));
     return [
       {
@@ -231,7 +288,8 @@ export const tracks: Kind = {
         const V = rows.map((i) => (has(col, i) ? col.num![i]! : null));
         return { part: parts[k]!, col, V, out: new Set(strays(V, m)) };
       }),
-      B = stretches(X, clockUnit(x), ys, m),
+      turn = typeof o.set?.turn === "string" ? o.set.turn : undefined,
+      B = stretches(X, clockUnit(x), ys, m, turn),
       S: NonNullable<Offer["set"]> = { ...o.set },
       gone = ys.reduce((n, y) => n + y.out.size, 0);
     for (const y of ys) if (y.out.size) S[`out_${y.part}`] = [...y.out];
@@ -241,20 +299,20 @@ export const tracks: Kind = {
       if (B.counts.length) S.counts = B.counts;
       if (B.said.length) S.said = B.said.map((q) => `${q.part}|${q.band}|${q.dp}`);
     }
-    if (gone) notes.push(gone === 1 ? "One false reading is left out" : `${gone} false readings are left out`);
+    if (gone)
+      notes.push(
+        // With two things drawn, a reader looks for the false one in both.
+        gone === 1 ? `One false reading of ${low(wordsFor(ys.find((y) => y.out.size)!.col))} is left out` : `${gone} false readings are left out`,
+      );
     for (const y of ys.filter((q) => B.counts.includes(q.part)))
       notes.push(
         `The averages of ${low(wordsFor(y.col))} count the reading of ${[...y.out].map((i) => number(y.V[i]!, y.col.dp)).join(" and ")} that isn't drawn, as the write-up's do`,
       );
-    for (const y of ys) {
-      const n = y.V.filter((v) => v === null).length;
-      if (n) notes.push(`${n === 1 ? "One place has" : `${number(n, 0)} places have`} no reading of ${low(wordsFor(y.col))} in the file`);
-    }
     const data = { rows: rows.length, cols: [column("x", X, x.dp, clockUnit(x)), ...ys.map((y) => column(y.part, y.V, y.col.dp, y.col.unit))] },
       names: Record<string, string> = {
         x: x.unit || !clockUnit(x) ? cap(wordsFor(x)) : "Time",
-        row: "reading",
-        rows: "readings",
+        row: turn ?? "reading",
+        rows: turn ? manyTurns(turn) : "readings",
         ...Object.fromEntries(ys.map((y) => [y.part, cap(wordsFor(y.col))])),
       };
     const g0 = bare(S, data),
@@ -285,6 +343,8 @@ export const tracks: Kind = {
       }
     void g0;
     if (tips.length) S.tips = tips;
+    const held = turn && ys.length === 1 ? heldIn(words.title, ys[0]!.col, ys[0]!.V, m) : null;
+    if (held) Object.assign(S, { held: held.v, heldDp: held.dp, heldWord: held.word });
     return finish(f, { t, data, names, set: S, notes, y: ys.map((y) => y.part) }, words, wordsBy(m));
   },
   facts(g) {
@@ -350,6 +410,8 @@ export const tracks: Kind = {
             : []),
         );
     }
+    const line = heldTo(g);
+    if (line) out.push({ key: "held", value: line.v, dp: line.dp, unit: order[0]!.unit, says: `${line.word} it was held to` });
     B.forEach((b, k) => {
       if (b.rest) return;
       out.push(
@@ -380,7 +442,7 @@ export const tracks: Kind = {
       X = g.val("x"),
       B = downward(g) ? foremost(g) : [],
       H = s.tall ?? s.w * 0.75,
-      first = lead(g),
+      bright = lit(g),
       xs = X.filter((v): v is number => v !== null),
       lo = Math.min(...xs),
       hi = Math.max(...xs),
@@ -390,7 +452,7 @@ export const tracks: Kind = {
     s.h = H;
     T.forEach((t, k) => {
       const [a, b] = ends(t),
-        on = t.part === first;
+        on = bright.has(t.part);
       if (down) {
         const w = (s.w - pad * 2 - 14 * (T.length - 1)) / T.length,
           x0 = pad + k * (w + 14),
@@ -462,6 +524,7 @@ export const tracks: Kind = {
       return brief
         ? `Each line is one sample${every ? `, ${every}` : ""}.`
         : `${number(n, 0)} samples${every ? `, one ${every} down` : ""}. A longer line is more of it.`;
+    if (turning(g)) return `One dot a ${turning(g)}.${avg ? " Thick lines are averages." : ""}`;
     return brief
       ? `${number(n, 0)} readings.${avg ? " Thick lines are averages." : ""}`
       : `A dot is one reading${every ? `, ${every}` : ""}.${avg ? " The thick lines are averages." : ""}`;
@@ -470,13 +533,13 @@ export const tracks: Kind = {
     const T = tracksOf(g),
       B = bandsOf(g),
       tips = tipsOf(g);
-    return `${number(g.n, 0)} readings, from ${at(g, Math.min(...g.val("x").filter((v): v is number => v !== null)))} to ${at(g, Math.max(...g.val("x").filter((v): v is number => v !== null)))}. ${T.map(
+    return `${number(g.n, 0)} ${turning(g) ? manyTurns(turning(g)) : "readings"}, from ${at(g, Math.min(...g.val("x").filter((v): v is number => v !== null)))} to ${at(g, Math.max(...g.val("x").filter((v): v is number => v !== null)))}. ${T.map(
       (t) => {
         const avgs = B.flatMap((b, k) => {
             const v = average(g, t, b);
             return v === null ? [] : [`${say(v, dpOf(g, t, k), t.unit)} on average ${b.rest ? "in the rest" : `from ${bandSaid(g, b)}`}`];
           }),
-          own = tips.filter((q) => q.part === t.part).map((q) => `${q.top ? "highest" : "lowest"} ${say(q.v, q.dp, t.unit)} at ${at(g, q.x)}`);
+          own = tips.filter((q) => q.part === t.part).map((q) => `${q.top ? "highest" : "lowest"} ${say(q.v, q.dp, t.unit)} ${when(g, q.x)}`);
         return `${g.name(t.part)}: ${[...own, ...avgs, ...(own.length || avgs.length ? [] : [`from ${say(Math.min(...t.V), t.dp, t.unit)} to ${say(Math.max(...t.V), t.dp, t.unit)}`])].join(", ")}`;
       },
     ).join(". ")}.`;
@@ -499,7 +562,7 @@ export const tracks: Kind = {
         }),
       ]);
     const tips = tipsOf(g).map((q) => [
-        `${q.top ? "Highest" : "Lowest"}, at ${at(g, q.x)}`,
+        `${q.top ? "Highest" : "Lowest"}, ${when(g, q.x)}`,
         ...T.map((t) => (t.part === q.part ? number(q.v, q.dp) : cell(t, q.k))),
       ]),
       all = g.n <= 60,
@@ -520,7 +583,11 @@ export const tracks: Kind = {
             }),
           ];
         });
-    return { heads: [g.name("x"), ...heads.slice(1)], rows: [...tips, ...sum, ...parts] };
+    const line = heldTo(g);
+    return {
+      heads: [g.name("x"), ...heads.slice(1)],
+      rows: [...tips, ...sum, ...(line ? [[cap(line.word), number(line.v, line.dp)]] : []), ...parts],
+    };
   },
   press(g, k) {
     const T = tracksOf(g),
@@ -542,7 +609,7 @@ export const tracks: Kind = {
       first = T.find((t) => t.part === lead(g))!,
       tip = tipsOf(g).find((q) => q.part === first.part) ?? tipsOf(g)[0];
     if (tip && (downward(g) || !B.length))
-      return `${g.name(tip.part)} was ${tip.top ? "highest" : "lowest"} at ${at(g, tip.x)}, ${say(tip.v, tip.dp, T.find((t) => t.part === tip.part)!.unit)}`;
+      return `${g.name(tip.part)} was ${tip.top ? "highest" : "lowest"} ${when(g, tip.x)}, ${say(tip.v, tip.dp, T.find((t) => t.part === tip.part)!.unit)}`;
     const [a, b] = B.map((q) => average(g, first, q));
     if (a !== undefined && b !== undefined && a !== null && b !== null)
       return `${g.name(first.part)} went from ${say(a, dpOf(g, first, 0))} to ${say(b, dpOf(g, first, 1), first.unit)}`;
@@ -554,7 +621,18 @@ export const tracks: Kind = {
       T = tracksOf(g),
       B = bandsOf(g),
       low1 = t.toLowerCase();
-    if (T.length < 2 || T.some((q) => q.i.length < 6)) return [{ rule: "M7", what: "fewer than two measures with readings" }];
+    if (T.length < (turning(g) ? 1 : 2) || T.some((q) => q.i.length < 6)) return [{ rule: "M7", what: "fewer than two measures with readings" }];
+    // "Below its target": the last stretch the picture gives an average for is on that side of the line, or the title doesn't stand.
+    const line = heldTo(g),
+      side = line
+        ? new RegExp(`\\b(below|under|within|above|over|past|beyond)\\b[^,.;]{0,24}\\b${line.word}\\b`, "i").exec(t)?.[1]?.toLowerCase()
+        : null;
+    if (line && side) {
+      const v = B.map((b) => average(g, T[0]!, b)).filter((q): q is number => q !== null),
+        under = /below|under/.test(side);
+      if (side !== "within" && v.length && !v.some((q) => (under ? q <= line.v : q >= line.v)))
+        return [{ rule: "M11", what: `the title says ${side} the ${line.word}, and no average is on that side of ${number(line.v, line.dp)}` }];
+    }
     // "Heart rate climbed while power fell": each measure's own word, held against its own averages.
     if (B.length === 2 && !B[1]!.rest)
       for (const q of T) {
@@ -587,11 +665,18 @@ const ends = (t: Track): [number, number] => {
 const UNITS: Record<string, string> = { bpm: "beats a min", w: "watts", rpm: "turns a min", v: "volts", "\u00b0c": "\u00b0C" };
 const unitSaid = (u?: string): string => (u ? (UNITS[u.toLowerCase()] ?? u) : "");
 
+/** How high the line that joins the readings runs at a place along it, or null beyond its ends. */
+function lineAt(pts: readonly P[], x: number): number | null {
+  const k = pts.findIndex((p, i) => i > 0 && pts[i - 1]![0] <= x && p[0] >= x);
+  if (k < 0) return null;
+  const [a, b] = [pts[k - 1]!, pts[k]!];
+  return b[0] === a[0] ? a[1] : a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+}
 function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
   const T = tracksOf(g),
     X = g.val("x"),
     B = bandsOf(g),
-    first = lead(g),
+    bright = lit(g),
     z = s.tag,
     big = s.phone ? 21 : 25,
     xs = X.filter((v): v is number => v !== null),
@@ -599,7 +684,9 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
     c = clock(g),
     end0 = Math.max(...xs),
     stepx = xs.length > 1 ? (end0 - lo) / (xs.length - 1) : 0,
-    hi = end0 + stepx,
+    /* A reading over a clock stands for the time up to the next one. A night's stands for that night, so its average reaches half a step each way. */ half =
+      turning(g) ? 0.35 : 0,
+    hi = end0 + (half ? half : stepx),
     avg = T.map((t) => B.map((b) => (b.rest ? null : average(g, t, b))));
   const text = (t: Track, k: number, v: number) => number(v, dpOf(g, t, k)),
     last = B.length - 1,
@@ -612,16 +699,22 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
           ) + 12
         : 0,
     toEnd = B.length > 0 && B[last]!.hi >= end0 - (hi - lo) * 0.06,
+    line = heldTo(g),
+    held = (t: Track): [number, number] => {
+      const [a, b] = ends(t);
+      return line ? [Math.min(a, line.v), Math.max(b, line.v)] : [a, b];
+    },
     yt = T.map((t) => {
-      const [a, b] = ends(t),
+      const [a, b] = held(t),
         q = ticks(a, b, 3);
       return q.length > 3 ? q.filter((_, k) => k % 2 === (q.length - 1) % 2) : q;
     }),
     left = Math.max(...yt.map((q) => leftRoom(s, q))),
     right = s.w - (toEnd ? lastW : 6),
-    x = scale(lo, hi, left + 2, right),
+    x = scale(lo - half, hi, left + 2, right),
     h = T.length > 2 ? (s.phone ? 84 : 96) : s.phone ? 116 : 132,
-    head = z * LEAD + 12,
+    /* The only track there is has room over its readings for the numbers of its averages. */ over = turning(g) ? (s.phone ? 22 : 26) : 0,
+    head = z * LEAD + 12 + over,
     gapY = 20,
     tops = T.map((_, k) => k * (h + head + gapY) + head),
     foot = tops.at(-1)! + h,
@@ -633,23 +726,28 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
   const n = Math.max(...T.map((t) => t.i.length)),
     rad = n > 700 ? (s.phone ? 1.05 : 1.25) : n > 240 ? 1.5 : 2;
   T.forEach((t, k) => {
-    const on = t.part === first,
-      [a, b] = ends(t),
+    const on = bright.has(t.part),
+      [a, b] = held(t),
       y = scale(a, b, tops[k]! + h, tops[k]!),
       pts = t.i.map((i, j): P => [x(X[i]!), y(t.V[j]!)]),
       shade = on ? ("strong" as const) : ("soft" as const);
     leftAxis(s, y, yt[k]!, left, right, "", 0);
     const u = toEnd && avg[k]![last] !== null ? "" : unitSaid(t.unit);
-    s.write("groups", [{ text: `${g.name(t.part)}${u ? `, ${u}` : ""}`, weight: "b" }], 0, tops[k]! - head, "start");
+    s.write("groups>marks", [{ text: `${g.name(t.part)}${u ? `, ${u}` : ""}`, weight: "b" }], 0, tops[k]! - head, "start");
     if (n <= 240) s.line("marks", joined(pts), `gx-run gx-s-${shade}`);
+    if (line) {
+      s.line("guides", `M${r1(left)} ${r1(y(line.v))}H${r1(right)}`, "gx-dots");
+      s.room.line([left, y(line.v)], [right, y(line.v)], 1.5, true);
+      if (pts.length < 90) for (let j = 1; j < pts.length; j++) s.room.line(pts[j - 1]!, pts[j]!, 1.5);
+    }
     specks(s, "marks", shade, pts, rad);
     pts.forEach((p, j) => marks.push({ x: p[0], y: p[1], k: t.i[j]!, shade }));
     // The average of a stretch lies over its readings, and its number stands clear of them.
     B.forEach((q, j) => {
       const v = avg[k]![j];
       if (v === null || v === undefined) return;
-      const x0 = x(q.lo),
-        x1 = Math.min(right, x(q.hi + stepx)),
+      const x0 = x(q.lo - half),
+        x1 = Math.min(right, x(q.hi + (half || stepx))),
         Y = y(v);
       s.line("finding", `M${r1(x0)} ${r1(Y)}H${r1(x1)}`, "gx-span");
       s.room.line([x0, Y], [x1, Y], 2);
@@ -668,20 +766,25 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
         );
         return;
       }
-      const box: Box = { x: left, y: tops[k]! - 14, w: right - left, h: h + 14 },
+      const box: Box = { x: left, y: tops[k]! - 14 - over, w: right - left, h: h + 14 + over },
         size = s.size([num]),
         span1 = (from: number) => {
-          const o = pts
-            .filter((p) => p[0] >= from - 3 && p[0] <= from + size.w + 3)
-            .map((p) => p[1])
-            .sort((p, r) => p - r);
+          const o = [
+            ...pts.filter((p) => p[0] >= from - 3 && p[0] <= from + size.w + 3).map((p) => p[1]),
+            ...(over ? [lineAt(pts, from - 4), lineAt(pts, from + size.w + 4)].filter((v) => v !== null) : []),
+          ].sort((p, r) => p - r);
           return {
             up: Math.min(Y - 4, o[Math.floor(o.length * 0.01)] ?? Y) - size.h - 1,
             dn: Math.max(Y + 3, o[Math.ceil(o.length * 0.99) - 1] ?? Y) + 3,
           };
         },
         spot =
-          [x0 + 2, x1 - size.w, (x0 + x1 - size.w) / 2]
+          [
+            x0 + 2,
+            x1 - size.w,
+            (x0 + x1 - size.w) / 2,
+            ...(over ? Array.from({ length: 13 }, (_, i) => x0 + ((x1 - x0 - size.w) * (i - 3)) / 6) : []),
+          ]
             .flatMap((from): P[] => {
               const q = span1(from);
               return [
@@ -701,6 +804,12 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
           ([x0 + 2, Math.max(box.y, span1(x0 + 2).up)] as P);
       s.write("finding", [num], spot[0]!, spot[1]!, "start", { halo: true });
     });
+    if (line)
+      s.lineName(
+        `${line.word} ${say(line.v, line.dp, t.unit)}`,
+        Array.from({ length: 40 }, (_, j): P => [left + ((right - left) * (j + 1)) / 41, y(line.v)]),
+        { x: left, y: tops[k]! - 14, w: right - left, h: h + 18 },
+      );
     for (const q of tipsOf(g).filter((p) => p.part === t.part)) {
       const px = x(q.x),
         py = y(q.v);
@@ -708,13 +817,13 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
       if (
         !s.callout(
           "finding",
-          told(s, number(q.v, q.dp), `at ${at(g, q.x)}`, inTitle(g, q.v, q.dp)),
+          told(s, number(q.v, q.dp), when(g, q.x), inTitle(g, q.v, q.dp)),
           { x: px, y: py, r: 7 },
           { x: left, y: tops[k]! - 14, w: right - left, h: h + 18 },
           { far: 90, near: 4, prefer: [0, q.top ? -1 : 1], only: true },
         )
       )
-        under(s, `${g.name(t.part)} was ${q.top ? "highest" : "lowest"} at ${at(g, q.x)}, ${say(q.v, q.dp, t.unit)}`, true);
+        under(s, `${g.name(t.part)} was ${q.top ? "highest" : "lowest"} ${when(g, q.x)}, ${say(q.v, q.dp, t.unit)}`, true);
     }
   });
   const step = Math.max(1, Math.floor(marks.length / 3000));
@@ -779,7 +888,7 @@ function depth(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
       a = Math.min(0, ...t.V),
       x = scale(a, b, x0, x0 + w - (tips.some((q) => q.part === t.part && q.top) ? 8 : 4));
     s.write(
-      "groups",
+      "groups>marks",
       heads[k]!.map((text) => ({ text, size: hz, weight: "b" as const })),
       x0,
       top - 12 - heads[k]!.length * z * LEAD,
@@ -808,7 +917,7 @@ function depth(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
       const make = told(
         s,
         say(q.v, q.dp, t.unit === "%" ? "%" : undefined),
-        `at ${at(g, q.x)}`,
+        when(g, q.x),
         inTitle(g, q.v, q.dp) || !/\d/.test(titleOf(g).replace(bandSaid(g, B[0] ?? { lo: 0, hi: 0, rest: false, name: "" }), "")),
       );
       if (!s.callout("finding", make, { x: px, y: py, r: 6 }, plot, { far: 110, near: 5, prefer: [q.top ? 0.4 : 1, q.top ? -0.9 : 0], only: true })) {
@@ -817,9 +926,9 @@ function depth(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
           size = s.size([num]),
           past = Math.max(px + 8, ...t.i.flatMap((i, j) => (Math.abs(y(X[i]!) - py) < size.h / 2 + 1 ? [x(t.V[j]!) + 8] : [])));
         if (!q.top && past + size.w <= x0 + w + (k < T.length - 1 ? gap - 6 : 0)) {
-          s.line("guides", `M${r1(px + 6)} ${r1(py)}H${r1(past - 4)}`, "gx-lead");
+          s.line("guides>finding", `M${r1(px + 6)} ${r1(py)}H${r1(past - 4)}`, "gx-lead");
           s.write("finding", [num], past, py - size.h / 2, "start", { halo: true });
-        } else under(s, `${g.name(t.part)} was ${q.top ? "highest" : "lowest"} at ${at(g, q.x)}, ${say(q.v, q.dp, t.unit)}`);
+        } else under(s, `${g.name(t.part)} was ${q.top ? "highest" : "lowest"} ${when(g, q.x)}, ${say(q.v, q.dp, t.unit)}`);
       }
     }
     // What it averaged there, beside the ends of the dark lines, and what it averaged elsewhere said under them all.

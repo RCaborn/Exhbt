@@ -10,7 +10,7 @@ import { countWords, figure } from "@/components/graphs/draw/figure";
 import { sketch } from "@/components/graphs/draw/sketch";
 import { fill } from "@/components/graphs/draw/text";
 import { formOf, read } from "@/lib/graphs/forms/all";
-import { Ties } from "@/lib/graphs/forms/kit";
+import { callings, Ties } from "@/lib/graphs/forms/kit";
 import { lineOf, namedFacts } from "@/lib/graphs/forms/names";
 import { PLOT_LIMITS, PlotDataSchema, RecipeSchema } from "@/lib/graphs/recipe";
 import { recounted } from "@/lib/graphs/recount";
@@ -259,7 +259,7 @@ function numbers(say: Say, g: Checked): void {
     }),
     JSON.stringify(r.facts),
   );
-  const t = new Ties(V, r.stated.map((s) => s.quote).join(" ")),
+  const t = new Ties(V, r.stated.map((s) => s.quote).join(" "), "", callings(g.data)),
     loose = t.tie(fill(r.title, r)).loose;
   say("bound numbers leave none loose in the title", !loose.length, loose.join(", "));
 }

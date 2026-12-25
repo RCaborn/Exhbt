@@ -14,7 +14,7 @@ import { LOOKS } from "./fixtures/graphs/cases/looks";
 import { KEPT, OWN } from "./fixtures/graphs/cases/where";
 
 /** The forms' own faults of round 12: a name on every dark line, no words over words, odds never read as chances, and words on every tile that has room for them. */
-test("round12-forms", async () => {
+test("the forms' own faults of round 12", async () => {
   const own = JSON.parse(readFileSync(OWN, "utf8")) as (Checked & { id: string })[],
     get = (id: string) => own.find((g) => g.id === id)!,
     words = (svg: string) => [...svg.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, "")),

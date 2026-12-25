@@ -133,7 +133,7 @@ export function apart(s: Scene, g: Graph): void {
       pt = (i: number): [number, number] => [x(X[i]!), y[k]!(V[i]!)];
     reach[k] = on.map(pt);
     s.marks("marks", "soft", on.filter((i) => !inSpan(X[i]!)).map(pt), rad);
-    s.marks(spans.length ? "groups" : "marks", spans.length ? "strong" : "soft", on.filter((i) => inSpan(X[i]!)).map(pt), rad);
+    s.marks(spans.length ? "groups>marks" : "marks", spans.length ? "strong" : "soft", on.filter((i) => inSpan(X[i]!)).map(pt), rad);
     const join: [number, number][] = many
       ? Array.from({ length: bins }, (_, b) => {
           const a = lo + wide * b,
@@ -143,11 +143,11 @@ export function apart(s: Scene, g: Graph): void {
         }).flat()
       : on.map(pt);
     // The run is dark where the finding is, and all of it where no stretch is picked out.
-    s.line("groups", `M${join.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}`, `gx-run ${spans.length ? "gx-s-soft" : "gx-s-strong"}`);
+    s.line("groups>groups", `M${join.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}`, `gx-run ${spans.length ? "gx-s-soft" : "gx-s-strong"}`);
     if (!many)
       for (const q of spans) {
         const l = on.filter((i) => X[i]! >= q.a - 1e-9 && X[i]! <= q.b + 1e-9).map(pt);
-        if (l.length > 1) s.line("groups", `M${l.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}`, "gx-run gx-s-strong");
+        if (l.length > 1) s.line("groups>groups", `M${l.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}`, "gx-run gx-s-strong");
       }
     for (const q of steps.filter((q) => q.k === k)) {
       const a = x(q.a),
@@ -166,7 +166,7 @@ export function apart(s: Scene, g: Graph): void {
         word = mean1 ? (steps.find((p) => p.f.kind === "mean") === q ? "average" : "") : low ? "lowest" : "highest",
         w = s.words ? s.m(q.f.say ?? q.f.text, size, "f") : 0,
         px = mean1 ? undefined : on.find((i) => inSpan(X[i]!) && Math.abs(V[i]! - q.f.value) < 1e-9);
-      if (mean1) s.line("finding", `M${r1(a)} ${r1(v)}H${r1(b)}`, "gx-run gx-s-strong gx-span");
+      if (mean1) s.line("finding>finding", `M${r1(a)} ${r1(v)}H${r1(b)}`, "gx-run gx-s-strong gx-span");
       else if (px !== undefined) s.marks("finding", "strong", [pt(px)], rad * 1.7, { halo: true });
       if (!s.words) continue;
       const wide = w + (word ? 5 + s.m(word, z, "r") : 0),
@@ -218,7 +218,7 @@ export function apart(s: Scene, g: Graph): void {
       }
   for (const n of named)
     s.write(
-      "groups",
+      "groups>guides",
       n.l.map((text) => ({ text, weight: "b" as const })),
       n.at,
       head - n.l.length * line,

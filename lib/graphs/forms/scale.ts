@@ -327,7 +327,7 @@ function draw(s: Scene, g: Graph): void {
     };
   const M: Mark[] = [],
     first: number[] = [],
-    paths = new Map<string, { layer: "marks" | "finding"; shade: Shade; w: number; d: string }>();
+    paths = new Map<string, { layer: "marks" | "finding>marks"; shade: Shade; w: number; d: string }>();
   let y = 0;
   if (!tile) {
     // The two sides are named over the line, an arrow each way.
@@ -337,8 +337,8 @@ function draw(s: Scene, g: Graph): void {
       r = `${rightSaid(g)} \u2192`,
       at = Math.max(w + s.m(l, tz, "r"), Math.min(s.w - EDGE - w - s.m(r, tz, "r"), cx));
     if (m) s.write("ground", [{ text: m, size: tz, tone: "muted", tick: true }], at, 0, "middle");
-    s.write("groups", [{ text: l, size: tz, tick: true }], at - w, 0, "end");
-    s.write("groups", [{ text: r, size: tz, tick: true }], at + w, 0);
+    s.write("groups>marks", [{ text: l, size: tz, tick: true }], at - w, 0, "end");
+    s.write("groups>marks", [{ text: r, size: tz, tick: true }], at + w, 0);
     y = tz * LEAD + 9;
   }
   for (const r of R) {
@@ -354,14 +354,14 @@ function draw(s: Scene, g: Graph): void {
         tw = tag ? s.m(tag, tz, "r") + 8 : 0,
         rows = fitRows(s, r.name, s.w - EDGE - tw, on ? "b" : "r", 2);
       s.write(
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         rows.map((text) => ({ text, ...(on ? { weight: "b" as const } : { tick: true }) })),
         0,
         y,
       );
       if (tag)
         s.write(
-          "groups",
+          "groups>marks",
           [{ text: tag, size: tz, tone: "muted", tick: true }],
           s.m(rows.at(-1)!, z, on ? "b" : "r") + 8,
           y + (rows.length - 1) * z * LEAD + (z - tz) * 0.9,
@@ -376,7 +376,7 @@ function draw(s: Scene, g: Graph): void {
         for (const k of ks) {
           const side = k < a ? "left" : k >= b ? "right" : "mid",
             shade: Shade = side === "mid" ? "quiet" : side === "left" ? (on ? "ink" : "quiet") : on ? "strong" : "soft",
-            layer = on && side !== "mid" ? ("finding" as const) : ("marks" as const),
+            layer = on && side !== "mid" ? ("finding>marks" as const) : ("marks" as const),
             h = heightOf(k),
             w = Math.min(tile ? 4 : 3.4, Math.max(0.7, pitch - gap)),
             key = `${layer} ${shade} ${w.toFixed(1)}`,
@@ -393,12 +393,12 @@ function draw(s: Scene, g: Graph): void {
       endL = put(left0, -1, ks.slice(0, a).reverse()),
       endR = put(right0, 1, ks.slice(b));
     if (b > a) put(left0, 1, ks.slice(a, b));
-    s.line(on ? "finding" : "groups", `M${r1(cx)} ${r1(yb - 3)}V${r1(yb + band + 3)}`, on ? "" : "gx-axis");
+    s.line(on ? "finding>marks" : "groups>marks", `M${r1(cx)} ${r1(yb - 3)}V${r1(yb + band + 3)}`, on ? "" : "gx-axis");
     const ym = yb + band / 2;
     if (!tile) {
       beside(
         s,
-        on ? "finding" : "groups",
+        on ? "finding>groups" : "groups",
         [{ text: pctL(r), size: sizeL(r), ...(on ? { weight: "f" as const } : { tone: "muted" as const, tick: true }) }],
         Math.min(endL, left0) - 7,
         ym,
@@ -406,7 +406,7 @@ function draw(s: Scene, g: Graph): void {
       );
       beside(
         s,
-        on ? "finding" : "groups",
+        on ? "finding>groups" : "groups",
         [{ text: pctR(r), size: sizeR(r), ...(on ? { weight: "f" as const } : { tick: true }) }],
         Math.max(endR, right0) + 7,
         ym,

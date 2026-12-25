@@ -5,7 +5,7 @@ import { is } from "./graphs";
 import { go } from "./fixtures/graphs/cases/r12-a-kit";
 
 /** A title that says the plain opposite of what is drawn, with no number in it and nobody named: it gives way. One that can't be told stands. */
-test("r12-a-turned", async () => {
+test("a title that says the plain opposite of what is drawn, with no number in it and nobody named", async () => {
   type Row = (string | number)[];
   /** The same wobble every run, so that a reading isn't the line it is about. */
   const off = (i: number) => [0.4, -0.7, 0.2, 0.9, -0.5, -0.3, 0.6, -0.6][i % 8]!;

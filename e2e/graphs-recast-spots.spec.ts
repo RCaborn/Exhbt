@@ -11,7 +11,7 @@ import { r, up, wob } from "./fixtures/graphs/cases/recast-cases";
 import { is } from "./graphs";
 
 /** What a picture says of its own accord once a file is read: which middle it joins, the places with a name, a reading a sentence spoils, where a filter cuts off, the wells left out, the curves a title leaves out, and names that stay. Four made-up cases that need each rule and four near misses. */
-test("recast-spots", async () => {
+test("what a picture says of its own accord once a file is read", async () => {
   const none = [
       ["a", "b"],
       ["x", 1],

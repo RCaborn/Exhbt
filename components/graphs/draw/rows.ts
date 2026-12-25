@@ -1,3 +1,4 @@
+import { codedPeople } from "@/lib/graphs/person";
 import type { Fact } from "@/lib/graphs/recipe";
 import { PLOT_LIMITS } from "@/lib/graphs/limits";
 import {
@@ -12,7 +13,6 @@ import {
   level,
   lighter,
   listed,
-  missing,
   noteWords,
   R,
   rowsOf,
@@ -24,6 +24,7 @@ import {
 } from "./kit";
 import { behindOf, tallOf, r1 } from "./marks";
 import type { Box } from "./place";
+import { subjectOf } from "@/lib/graphs/gates";
 import { inOrder, inTitle, lastStep, stepsOf, turnOf, whenOf } from "./order";
 import { footAxis, tickSize } from "./plane";
 import { endTicks, mean, nice, ownEnds, shareEnds, scale, startsAt, ticks, type Scale, type Tick } from "./scale";
@@ -60,7 +61,6 @@ export type Row = {
   name: string;
   strong: boolean;
   dots: Dot[];
-  /** Said in place of a dot where the cell is blank. */ blank?: string;
   note?: { text: string; v: number };
 };
 type Sheet = {
@@ -391,7 +391,6 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
         0,
         side ? c - tall / 2 : y,
       );
-    if (s.words && r.blank) s.write("marks", [{ text: r.blank, tone: "muted" }], edge, c - tag * 0.62);
     y =
       c +
       (side
@@ -405,7 +404,7 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
         at = spots[i]![j]!,
         own = at.over ? at.x : Number.isNaN(at.x) ? out(d) : at.x;
       s.write(
-        w === "r" ? "marks" : "finding",
+        w === "r" ? "marks" : "finding>marks",
         [{ text: d.label.text, size: h, weight: w, ...(d.label.quiet ? { tone: "muted" as const } : {}) }],
         own,
         at.over ? c - rad - 5 - h * 0.97 : c - h * 0.62,
@@ -731,7 +730,7 @@ export function names(s: Scene, g: Graph) {
             strong: false,
             dots: V[i] === null ? [] : [{ v: V[i]!, side: 1, label: { text: "", size: s.tag, weight: "r" } }],
           };
-        if (V[i] === null) return { name: shown[at]!, strong: hot.has(i), dots: [], blank: `No ${missing(c.unit, axis)}` };
+        if (V[i] === null) return { name: shown[at]!, strong: hot.has(i), dots: [] };
         const big = large.has(i);
         return {
           name: shown[at]!,
@@ -751,7 +750,12 @@ export function names(s: Scene, g: Graph) {
         axis,
         limits: limits.length ? limits : mids.map((q) => q.value * sign),
         limit: line,
-        loose: /^(?:number|share|total|count)\b/i.test(yn) || LEVEL.test(g.words(r.title)) ? 1 : 0.75,
+        /* One thing beside its limit: how far past is only seen from nothing. Degrees, decibels and pH have no nothing to start at. */ loose:
+          /^(?:number|share|total|count)\b/i.test(yn) ||
+          LEVEL.test(g.words(r.title)) ||
+          (rows.length === 1 && !!limits.length && !/^(?:\u00b0|pH$|dB)/i.test(c.unit ?? "") && !/\bpH\b/.test(yn))
+            ? 1
+            : 0.75,
         ...(T.first ? { first: T.first } : {}),
         ...(typedClock(g, r.y) ? { clock: true } : {}),
         ...(own ? { span: own, reach: 4 } : {}),
@@ -799,7 +803,7 @@ export function names(s: Scene, g: Graph) {
     b = of(two[1]);
   if (two.length === 2 && a && b) {
     upright(s, "guides", a[0], Math.min(a[1], b[1]) + (a[1] < b[1] ? rad + 2 : 0), Math.max(a[1], b[1]) - (a[1] < b[1] ? 0 : rad + 2), "gx-gap");
-    s.line("finding", `M${r1(a[0])} ${r1(b[1])}H${r1(b[0])}`, "gx-run gx-s-strong gx-span");
+    s.line("finding>finding", `M${r1(a[0])} ${r1(b[1])}H${r1(b[0])}`, "gx-run gx-s-strong gx-span");
   }
   if (reach)
     for (const want of [false, true])
@@ -818,7 +822,7 @@ export function names(s: Scene, g: Graph) {
   const p = of(main),
     past = g.value(f?.against)?.value ?? g.lines().at(-1);
   if (f?.kind === "past" && p && past !== undefined)
-    s.line("finding", `M${r1(x(sign < 0 ? Math.abs(past) : past))} ${r1(p[1])}H${r1(p[0])}`, "gx-run gx-s-strong gx-span");
+    s.line("finding>finding", `M${r1(x(sign < 0 ? Math.abs(past) : past))} ${r1(p[1])}H${r1(p[0])}`, "gx-run gx-s-strong gx-span");
   s.marks(
     "marks",
     "soft",
@@ -998,7 +1002,11 @@ export function pair(s: Scene, g: Graph) {
     as = (q: Fact) => (ca.unit && !q.text.includes(ca.unit) ? unit(q.text, ca.unit) : q.text);
   const av = (i: number) => (i < 0 ? avg![0].value * sign : A[i]!),
     bv = (i: number) => (i < 0 ? avg![1].value * sign : B[i]!),
-    called = (i: number) => (i < 0 ? "Average" : g.called(by.levels![by.v![i]!]!, by.name));
+    /* A person's code is nobody's name: the row stands without one, and a press says that it is one person. */ codes = codedPeople(
+      rows.map((i) => by.levels![by.v![i]!]!),
+      r.names.row,
+    ),
+    called = (i: number) => (i < 0 ? "Average" : codes ? `One ${r.names.row}` : g.called(by.levels![by.v![i]!]!, by.name));
 
   // The scale's name carries the unit. With none, a unit in letters is said once beside the names of the two dots, where there are rows enough to print it a dozen times.
   const u = ca.unit ?? "",
@@ -1019,23 +1027,25 @@ export function pair(s: Scene, g: Graph) {
     noteAt = on === undefined ? null : spot?.col === an && A[on] !== null ? A[on]! : (B[on] ?? A[on]!);
   const own = sign > 0 ? ownEnds(axis, [...list.flatMap((i) => [av(i), bv(i)]).filter((v): v is number => v !== null), ...limits]) : null,
     against = rows.filter((i) => A[i] !== null && B[i] !== null && (down ? B[i]! > A[i]! : B[i]! < A[i]!)),
-    T = thinned(
-      s,
-      g,
-      [
-        ...titled(
+    T = codes
+      ? { names: [...rows.map(() => ""), ...(avg ? ["Average"] : [])], tight: new Map<number, number>(), first: undefined }
+      : thinned(
+          s,
           g,
-          rows.map((i) => by.levels![by.v![i]!]!),
-          by.name,
+          [
+            ...titled(
+              g,
+              rows.map((i) => by.levels![by.v![i]!]!),
+              by.name,
+            ),
+            ...(avg ? ["Average"] : []),
+          ],
+          [
+            ...(avg ? [rows.length] : []),
+            ...rows.flatMap((i, k) => (hot.has(i) || i === on ? [k] : [])),
+            ...(against.length < 4 ? against.map((i) => rows.indexOf(i)) : []),
+          ],
         ),
-        ...(avg ? ["Average"] : []),
-      ],
-      [
-        ...(avg ? [rows.length] : []),
-        ...rows.flatMap((i, k) => (hot.has(i) || i === on ? [k] : [])),
-        ...(against.length < 4 ? against.map((i) => rows.indexOf(i)) : []),
-      ],
-    ),
     shown = T.names;
   const label = (i: number, col: string, big: boolean): Label => ({
       text:
@@ -1091,7 +1101,7 @@ export function pair(s: Scene, g: Graph) {
         strong = hot.has(i) || i === AVG,
         la1 = () => ({ ...label(i, an, bigA(i)), ...foot(i, "a") }),
         lb = () => ({ ...label(i, bn, bigB(i)), ...foot(i, "b") });
-      if (a === null && b === null) return { name, strong, dots: [], blank: `No ${missing(u, axis)}s` };
+      if (a === null && b === null) return { name, strong, dots: [] };
       const dots: Dot[] =
         a === null
           ? [{ v: b, side: 1, label: lb() }]
@@ -1148,14 +1158,6 @@ export function pair(s: Scene, g: Graph) {
         ? []
         : [{ i, t: T.tight.has(k), a: a === null ? null : ([x(a), mid[k]!] as Pt), b: b === null ? null : ([x(b), mid[k]!] as Pt) }];
     });
-  for (const [col, V, W, name] of [
-    [an, A, B, wa],
-    [bn, B, A, wb],
-  ] as const) {
-    const gone = rows.filter((i) => V[i] === null && W[i] !== null);
-    void col;
-    if (gone.length && s.words) s.said.push(`No ${name} ${missing(u, axis)} for ${listed(gone.map(called))}`);
-  }
   const under1 = own ? whole(s, F, own, mid) : cutFoot(s, F, u);
   if (!own) for (const y of mid) level(s, "ground", y, F.left - rad, F.right + rad, "gx-grid");
   // From the edge of one dot to the edge of the other, so neither has a line across it.
@@ -1196,7 +1198,7 @@ export function pair(s: Scene, g: Graph) {
         o,
       );
       s.marks(
-        "groups",
+        "groups>marks",
         "strong",
         mine.flatMap((p) => (p.b ? [p.b] : [])),
         rad * (grey ? 1 : 1.06),
@@ -1245,6 +1247,7 @@ export function sides(s: Scene, g: Graph) {
     called = (i: number) => (i < 0 ? "Average" : g.called(by.levels![by.v![i]!]!, by.name));
   // Which of the two the title is about: the one it names, else the one whose number it says, or says first, else the one the finding was read from.
   const inIt = inTitle(g, named),
+    about2 = subjectOf(title, named),
     says = (col: string, V: (number | null)[]) => here.some((i) => V[i] !== null && saysNumber(title, V[i]!, g.print(col, i, false))),
     sa = says(an, A),
     sb = says(bn, B),
@@ -1260,7 +1263,20 @@ export function sides(s: Scene, g: Graph) {
         }),
       )
       .sort((a, b) => a.p - b.p)[0]?.k,
-    at = inIt.length === 1 ? inIt[0]! : sa !== sb ? (sa ? 0 : 1) : said0 !== undefined ? said0 : f?.cols[0] === an && f.kind !== "mean" ? 0 : 1,
+    at =
+      inIt.length === 1
+        ? inIt[0]!
+        : about2 !== null
+          ? about2
+          : sa !== sb
+            ? sa
+              ? 0
+              : 1
+            : said0 !== undefined
+              ? said0
+              : f?.cols[0] === an && f.kind !== "mean"
+                ? 0
+                : 1,
     one = at ? { n: bn, V: B, w: wb } : { n: an, V: A, w: wa },
     two = at ? { n: an, V: A, w: wa } : { n: bn, V: B, w: wb };
   // The rows go by how far apart the two are, the commonest way first, so that the ones that went against the rest stand together at the foot.
@@ -1517,7 +1533,7 @@ export function sides(s: Scene, g: Graph) {
         fine.push({ i, q, p: [px, c] });
         if (Math.abs(px - zero) > base * CLOSE1)
           s.line(
-            thin ? "ground" : dark ? "groups" : "marks",
+            thin ? "ground" : dark ? "groups>marks" : "marks",
             `M${r1(zero)} ${r1(c)}H${r1(px - (q.v < 0 ? -1 : 1) * base * CLOSE1)}`,
             thin ? "gx-grid" : `gx-run gx-s-${grey(i) ? (dark ? "quiet" : "pale") : dark ? "strong" : "soft"}`,
           );
@@ -1544,7 +1560,6 @@ export function sides(s: Scene, g: Graph) {
         0,
         beside ? (s.tall ? from + (pitch - nameH) / 2 : from + (tall - nameH) / 2) : y,
       );
-    if (!l.length && s.words) s.write("marks", [{ text: `No ${missing(u, axis)}s`, tone: "muted" }], left0, from + tall / 2 - tag * 0.62);
     l.forEach((q, j) => {
       const c = y1 + j * apart,
         px = x(q.v),
@@ -1553,7 +1568,7 @@ export function sides(s: Scene, g: Graph) {
       spotsAt.push({ i, q, p: [px, c] });
       if (Math.abs(px - zero) > base)
         s.line(
-          thin ? "ground" : dark ? "groups" : "marks",
+          thin ? "ground" : dark ? "groups>marks" : "marks",
           `M${r1(zero)} ${r1(c)}H${r1(px - side * base)}`,
           thin ? "gx-grid" : `gx-run gx-s-${grey(i) ? (dark ? "quiet" : "pale") : dark ? "strong" : "soft"}`,
         );
@@ -1561,7 +1576,7 @@ export function sides(s: Scene, g: Graph) {
       const past = lies(q),
         from1 = past === null ? x(q.e) + side * (base + GAP) : x(past) + 8;
       s.write(
-        dark && strong(i) ? "finding" : "marks",
+        dark && strong(i) ? "finding>marks" : "marks",
         [{ text: q.text, size: q.size, weight: q.big ? "f" : strong(i) && dark ? "b" : "r", ...(grey(i) ? { tone: "muted" as const } : {}) }],
         from1,
         c - q.size * 0.62,
@@ -1626,7 +1641,7 @@ export function sides(s: Scene, g: Graph) {
         o,
       );
       s.marks(
-        "groups",
+        "groups>marks",
         "strong",
         mine.flatMap((q) => (q.q.q === one ? [q.p] : [])),
         base1 * (g1 ? 1 : 1.06),
@@ -1653,10 +1668,6 @@ export function sides(s: Scene, g: Graph) {
           );
   spotsAt.push(...fine);
   spotsAt.sort((a, b) => a.p[1] - b.p[1]);
-  for (const q of [one, two]) {
-    const gone = rows.filter((i) => val(q, i) === null && val(q === one ? two : one, i) !== null);
-    if (gone.length && s.words) s.said.push(`No ${q.w} ${missing(u, axis)} for ${listed(gone.map(called))}`);
-  }
   s.h = s.tall ? Math.max(s.tall, y) : Math.max(s.h, y - 6);
   if (words && !done && !s.tall) under(s, words);
   s.list = { rows: list.filter((i) => i >= 0), dark: strong };
@@ -1806,7 +1817,7 @@ export function blocks(
         one ? base - tag * 0.97 : y,
       );
       s.write("finding", [{ text: b.text, size: big, weight: "f" }], nx, base - big * 0.97, "start", { halo: true });
-      if (b.word) s.write("groups", [{ text: b.word, tone: "muted" }], nx + own + 5, base - tag * 0.97, "start", { halo: true });
+      if (b.word) s.write("groups>finding", [{ text: b.word, tone: "muted" }], nx + own + 5, base - tag * 0.97, "start", { halo: true });
       y = base + big * 0.26;
     } else y += pitch * 0.4;
     const from = y;
@@ -1839,7 +1850,7 @@ export function blocks(
               dark.has(i) === want && Math.abs(p[0] - zero) > rad ? `M${r1(zero)} ${r1(p[1])}H${r1(p[0] + (p[0] > zero ? -rad : rad))}` : "",
             )
             .join("");
-    if (d) s.line(want ? "groups" : "marks", d, `gx-hair gx-s-${want ? "strong" : "soft"}`);
+    if (d) s.line(want ? "groups>marks" : "marks", d, `gx-hair gx-s-${want ? "strong" : "soft"}`);
   }
   s.marks(
     "marks",
@@ -1848,7 +1859,7 @@ export function blocks(
     rad,
   );
   s.marks(
-    "groups",
+    "groups>marks",
     "strong",
     pts.filter((_, i) => dark.has(i)),
     rad * 1.06,

@@ -1,4 +1,5 @@
 import {
+  an,
   answers,
   beside,
   cap,
@@ -33,6 +34,7 @@ import {
   type Raw,
 } from "./kit";
 import { date } from "@/components/graphs/draw/text";
+import { asPercent, eventOf, isCoded, measureOf, percentOf, rangeOf } from "./band-event";
 import type { Col } from "../table";
 import type { Fault, Form, Graph, Material, Offer, Scene, Table, Told, Vouched } from "./types";
 
@@ -151,11 +153,30 @@ const PEAK = /\b(?:peak\w*|highest|record|hottest|warmest|largest|biggest|busies
 
 function build(t: Table, f: Found, told: Told, m: Material): ReturnType<Form["fromFile"]> {
   const { rows, X, mid, lo, hi, half, who, x } = f,
+    text = m.wrote ?? m.text,
+    event =
+      !who && !f.years && !f.months
+        ? eventOf(
+            x,
+            rows.map((i) => X[i]!),
+          )
+        : null,
+    range = rangeOf(lo, hi, text),
+    rate =
+      lo && hi && event && !mid.unit
+        ? asPercent(
+            text,
+            rows.map((i) => mid.num![i]!),
+            rows.flatMap((i) => [lo.num![i]!, hi.num![i]!]).filter(Number.isFinite),
+            event.first,
+          )
+        : null,
+    drawn = (v: number) => (rate === null ? v : percentOf(v)),
     years = !!f.years,
     isDate = x.type === "date" && !years,
-    dp = Math.max(mid.dp, lo?.dp ?? 0, hi?.dp ?? 0, half?.dp ?? 0),
-    unit = mid.unit ?? lo?.unit,
-    M = rows.map((i) => mid.num![i]!),
+    dp = rate ?? Math.max(mid.dp, lo?.dp ?? 0, hi?.dp ?? 0, half?.dp ?? 0),
+    unit = rate === null ? (mid.unit ?? lo?.unit) : "%",
+    M = rows.map((i) => drawn(mid.num![i]!)),
     bare = (c: Col) => low(squash(c.name.replace(/\([^)]*\)/g, " ").replace(/_/g, " "))),
     first = X[rows[0]!]!,
     last = X[rows.at(-1)!]!;
@@ -178,10 +199,17 @@ function build(t: Table, f: Found, told: Told, m: Material): ReturnType<Form["fr
     halfSaid = half ? (/margin/i.test(half.name) ? "margin of error" : sure ? "standard error" : "standard deviation") : "";
   const names: Raw["names"] = {
     x: f.months ? "Month" : cap(squash(x.name.replace(/\([^)]*\)/g, " ").replace(/_/g, " "))),
-    mid: cap(bare(mid)),
-    ...(lo && hi ? { lo: cap(bare(lo)), hi: cap(bare(hi)) } : { lo: `${cap(halfSaid)} below`, hi: `${cap(halfSaid)} above` }),
-    measure:
-      told.measure && !/^(?:mean|average|median|value)$/i.test(told.measure) ? cap(told.measure.replace(/,\s*[^,]{1,12}$/, "")) : cap(bare(mid)),
+    mid: isCoded(mid) ? "Estimate" : cap(bare(mid)),
+    ...(lo && hi
+      ? range
+        ? { lo: `Low end of the ${range}`, hi: `High end of the ${range}` }
+        : { lo: cap(bare(lo)), hi: cap(bare(hi)) }
+      : { lo: `${cap(halfSaid)} below`, hi: `${cap(halfSaid)} above` }),
+    measure: isCoded(mid)
+      ? measureOf(text, told.measure, rate !== null)
+      : told.measure && !/^(?:mean|average|median|value)$/i.test(told.measure)
+        ? cap(told.measure.replace(/,\s*[^,]{1,12}$/, ""))
+        : cap(bare(mid)),
     ...(!unit && /\(([^)]{2,24})\)/.test(mid.name) ? { of: /\(([^)]{2,24})\)/.exec(mid.name)![1]! } : {}),
     row: "step",
     rows: "steps",
@@ -209,13 +237,13 @@ function build(t: Table, f: Found, told: Told, m: Material): ReturnType<Form["fr
       made("mid", M, dp, unit),
       made(
         "lo",
-        rows.map((i, k) => (half ? M[k]! - half.num![i]! : lo!.num![i]!)),
+        rows.map((i, k) => (half ? M[k]! - half.num![i]! : drawn(lo!.num![i]!))),
         dp,
         unit,
       ),
       made(
         "hi",
-        rows.map((i, k) => (half ? M[k]! + half.num![i]! : hi!.num![i]!)),
+        rows.map((i, k) => (half ? M[k]! + half.num![i]! : drawn(hi!.num![i]!))),
         dp,
         unit,
       ),
@@ -234,7 +262,10 @@ function build(t: Table, f: Found, told: Told, m: Material): ReturnType<Form["fr
         ...(half ? { half: halfSaid } : {}),
         ...(f.months ? { months: true } : {}),
         ...(years ? { years: true } : {}),
+        ...(range ? { range } : {}),
+        ...(event ? { first: event.first, event: event.at, step: event.step, even: event.even } : {}),
       },
+      notes: rate === null ? [] : ["The file has the estimates on a log scale. They are drawn as the percentages the write-up gives."],
     },
     told,
     m.text,
@@ -295,7 +326,19 @@ const twoOf = (g: Graph, R = rowsOf(g)): Two | null => {
     B = R.filter((r) => r.x >= q[0]! && r.x <= q[1]!);
   return A.length > 1 && B.length > 1 ? { A, B, a: avg(A), b: avg(B), as: set<string>(g, "as", ""), bs: set<string>(g, "bs", "") } : null;
 };
+/** The first step from the event on, and the last: what "at first" and "in the end" are of an event study. */
+const eventIn = (g: Graph, R: Row[]) => {
+  const a = R.find((r) => r.i === set(g, "first", -1)),
+    b = R.at(-1);
+  return a && b && a !== b ? { a, b, at: set<string>(g, "event", "start"), step: set<string>(g, "step", "step"), even: set(g, "even", true) } : null;
+};
+const eventSaid = (E: { a: Row; at: string; step: string; even: boolean }, r: Row) =>
+  r !== E.a ? `${number(r.x, 0)} ${E.step}s on` : E.even ? `first ${E.step}` : `at the ${E.at}`;
+/** "In the first month", and "at the jab". */
+const eventAt = (E: Parameters<typeof eventSaid>[0]) => `${E.even ? "in the " : ""}${eventSaid(E, E.a)}`;
 const each = (g: Graph) => {
+  const E = set<string>(g, "step", "");
+  if (E) return E;
   if (set(g, "months", false)) return "month";
   if (g.col("x")?.type === "date") {
     const D = [...new Set(rowsOf(g).map((r) => r.x))],
@@ -330,9 +373,9 @@ function paint(s: Scene, g: Graph, R: Row[], K: number, lead: number, p: Paint):
       if ((k === lead) === on) {
         const M = R.filter((r) => r.k === k),
           sh = on ? ("strong" as const) : ("soft" as const);
-        fine(s, on ? "finding" : "groups", sh, path(M, p.X, p.y), 1.5);
+        fine(s, on ? "finding>groups" : "groups", sh, path(M, p.X, p.y), 1.5);
         s.marks(
-          on ? "finding" : "groups",
+          on ? "finding>groups" : "groups",
           sh,
           M.map((r) => [p.X(r), p.y(r.m)] as [number, number]),
           rad,
@@ -353,6 +396,7 @@ function draw(s: Scene, g: Graph): void {
     return;
   }
   const T2 = twoOf(g, R),
+    E1 = eventIn(g, R),
     at = R.find((r) => r.i === set(g, "at", -1)),
     lo = Math.min(...R.map((r) => r.lo)),
     hi = Math.max(...R.map((r) => r.hi)),
@@ -406,19 +450,57 @@ function draw(s: Scene, g: Graph): void {
         ).map(([P, v, as]) => label(val(g, v, dpOf(g)), `average, ${as}`, (X(P[0]!) + X(P.at(-1)!)) / 2))
       : at
         ? [label(val(g, at.m), xNamed(g, at.x), X(at))]
-        : K === 1
-          ? [R[0]!, R.at(-1)!].map((r) => label(val(g, r.m), xNamed(g, r.x), X(r)))
-          : [];
-  const put = labels.map((l) => {
-      const q = s.size(l.words),
-        cx = Math.max(left + 4 + q.w / 2, Math.min(right - q.w / 2 + 4, l.at)),
-        high = Math.min(tall, ...R.filter((r) => X(r) >= cx - q.w / 2 - 4 && X(r) <= cx + q.w / 2 + 4).map((r) => y0(r.hi)));
-      return { ...l, cx, w: q.w, h: q.h, y: high - 7 - q.h };
-    }),
-    top = over + Math.max(6, ...put.map((l) => -l.y)),
-    foot = top + tall,
+        : E1
+          ? [E1.a, E1.b].map((r) => label(val(g, r.m, dpOf(g)), eventSaid(E1, r), X(r)))
+          : K === 1
+            ? [R[0]!, R.at(-1)!].map((r) => label(val(g, r.m), xNamed(g, r.x), X(r)))
+            : [];
+  // Beside an event the words of the first step stand clear of its line, and under the ranges where it fell.
+  // What happened stands halfway from the last step before it to the first one after, however far apart the others are.
+  const was = E1 ? R.filter((r) => r.x < E1.a.x).map((r) => r.x) : [],
+    xe = E1 ? (was.length ? (x(E1.a.x) + x(Math.max(...was))) / 2 : x(E1.a.x) - pitch / 2) : 0,
+    under2 = !!E1 && labels.length === 2 && E1.a.m < 0;
+  const put = labels.map((l, j) => {
+    const q = s.size(l.words),
+      least = E1 && !j ? Math.max(left + 4, xe + 8) : left + 4,
+      cx = Math.max(least + q.w / 2, Math.min(right - q.w / 2 + 4, l.at)),
+      near1 = R.filter((r) => X(r) >= cx - q.w / 2 - 4 && X(r) <= cx + q.w / 2 + 4);
+    return {
+      ...l,
+      cx,
+      w: q.w,
+      h: q.h,
+      y: under2 && !j ? Math.max(0, ...near1.map((r) => y0(r.lo))) + 7 : Math.min(tall, ...near1.map((r) => y0(r.hi))) - 7 - q.h,
+    };
+  });
+  // The line of no change is seen all the way: words that would lie over it stand past it.
+  if (E1 && L < 0 && H > 0)
+    put.forEach((p, j) => {
+      const o = y0(0);
+      if (p.y < o + 3 && p.y + p.h > o - 3) p.y = under2 && !j ? o + 5 : o - 5 - p.h;
+    });
+  if (E1 && put.length === 2 && !under2) {
+    const [a, b] = [put[0]!, put[1]!];
+    if (a.cx + a.w / 2 + 8 > b.cx - b.w / 2 && a.y < b.y + b.h && a.y + a.h > b.y) a.y = b.y - a.h - 4;
+  }
+  const top = over + Math.max(6, ...put.map((l) => -l.y)),
+    base = top + tall,
+    foot = base + (under2 ? Math.max(0, put[0]!.y + put[0]!.h - tall + 6) : 0),
     y = (v: number) => top + y0(v);
-  leftAxis(s, scale(L, H, foot, top), Y, left, s.w - EDGE - (ends.length ? margin : 0), name, 0, { grid: true });
+  leftAxis(s, scale(L, H, base, top), Y, left, s.w - EDGE - (ends.length ? margin : 0), name, 0, { grid: true });
+  if (E1) {
+    // Nothing changed is a level of its own, and what happened stands between the last step before it and the first after.
+    if (L < 0 && H > 0) s.line("ground", `M${r1(left)} ${r1(y(0))}H${r1(right)}`, "gx-axis");
+    s.line("guides", `M${r1(xe)} ${r1(top)}V${r1(foot)}`, "gx-guide");
+    const w = [{ text: cap(E1.at), tone: "muted" as const }];
+    const h = s.size(w).h,
+      // Along its line, at whichever end the ranges beside it leave clear.
+      wide = s.size(w).w + 12,
+      by = R.filter((r) => X(r) < xe && X(r) > xe - wide - 3),
+      lowest = Math.max(top, ...by.map((r) => y(r.lo)));
+    if (foot - h - 4 > lowest) s.write("groups>guides", w, xe - 6, foot - h - 4, "end", { halo: true });
+    else s.write("groups>guides", w, xe - 6, Math.max(top, Math.min(foot, ...by.map((r) => y(r.hi))) - h - 4), "end", { halo: true });
+  }
   paint(s, g, R, K, lead, { X, y, pitch });
   for (const r of R) s.room.hold({ x: X(r) - 2, y: y(r.hi), w: 4, h: Math.max(4, y(r.lo) - y(r.hi)) }, "mark");
   if (T2)
@@ -426,10 +508,10 @@ function draw(s: Scene, g: Graph): void {
       [T2.A, T2.a],
       [T2.B, T2.b],
     ] as const)
-      fine(s, "finding", "strong", `M${r1(X(P[0]!))} ${r1(y(v))}H${r1(X(P.at(-1)!))}`, 2.4);
+      fine(s, "finding>finding", "strong", `M${r1(X(P[0]!))} ${r1(y(v))}H${r1(X(P.at(-1)!))}`, 2.4);
   for (const l of put) s.write("finding", l.words, l.cx, top + l.y, "middle", { halo: true });
   if (at && put[0] && y(at.hi) - (top + put[0].y + put[0].h) > 14)
-    s.line("guides", `M${r1(X(at))} ${r1(top + put[0].y + put[0].h + 2)}V${r1(y(at.hi) - 3)}`, "gx-lead");
+    s.line("guides>finding", `M${r1(X(at))} ${r1(top + put[0].y + put[0].h + 2)}V${r1(y(at.hi) - 3)}`, "gx-lead");
   // Of several groups each is named where its line ends, moved apart where they would touch.
   if (ends.length) {
     const E = ends.map((e) => ({ ...e, h: s.size(e.lines).h, y: y(e.r.m) })).sort((a, b) => a.y - b.y);
@@ -442,7 +524,7 @@ function draw(s: Scene, g: Graph): void {
         }
       }
     const push = Math.max(0, over - (E[0]!.y - E[0]!.h / 2));
-    for (const e of E) beside(s, e.k === lead ? "finding" : "groups", e.lines, right + 10, e.y + push);
+    for (const e of E) beside(s, e.k === lead ? "finding>groups" : "groups", e.lines, right + 10, e.y + push);
   }
   const xt = set(g, "months", false)
     ? [...new Set(xs)].filter((_, i) => !s.phone || i % 2 === 0).map((v) => ({ v, text: xSaid(g, v) }))
@@ -456,7 +538,8 @@ function draw(s: Scene, g: Graph): void {
   s.h = footAxis(
     s,
     x,
-    xt,
+    // Where something happened is the one place that has to have its number.
+    E1 ? xt.filter((t) => !t.v || Math.abs(x(t.v) - x(0)) > 24) : xt,
     foot,
     left,
     s.w - EDGE - (ends.length ? margin - 6 : 0),
@@ -469,7 +552,7 @@ function draw(s: Scene, g: Graph): void {
     band,
     g,
     R.map((r) => ({ x: X(r), y: y(r.m), k: r.i, shade: r.k === lead ? ("strong" as const) : ("soft" as const) })),
-    at ? [at.i] : R.filter((r) => r.k === lead).map((r) => r.i),
+    at ? [at.i] : E1 ? [E1.a.i, E1.b.i] : R.filter((r) => r.k === lead).map((r) => r.i),
   );
 }
 
@@ -498,7 +581,15 @@ export const band: Form = {
           ...(f.lo ? { lo: f.lo.name, hi: f.hi!.name } : { half: f.half!.name }),
           ...(f.who ? { name: f.who.name } : {}),
         },
-        says: f.half ? `${nm(f.mid)} by ${nm(f.x)}, with its ${nm(f.half)} at each` : `${nm(f.mid)} by ${nm(f.x)}, with how low and high each went`,
+        says:
+          eventOf(
+            f.x,
+            kept(t).map((i) => f.X[i]!),
+          ) && !f.who
+            ? "the estimate for each step before and after the start, with its range"
+            : f.half
+              ? `${nm(f.mid)} by ${nm(f.x)}, with its ${nm(f.half)} at each`
+              : `${nm(f.mid)} by ${nm(f.x)}, with how low and high each went`,
       } satisfies Offer,
     ];
   },
@@ -522,6 +613,15 @@ export const band: Form = {
       dated = g.col("x")?.type === "date",
       yearOf = (d: number) => new Date(d * 864e5).getUTCFullYear(),
       m = low(g.name("mid"));
+    const ev = eventIn(g, R);
+    if (ev) {
+      const is = `${low(g.name("measure"))} ${eventSaid(ev, ev.a)} at first after ${ev.at}`;
+      put("start", ev.a.m, is);
+      put("startBy", Math.abs(ev.a.m), `${is} by fell cut rose`);
+      put("startLo", ev.a.lo, `${is} ${low(g.name("lo"))}`);
+      put("startHi", ev.a.hi, `${is} ${low(g.name("hi"))}`);
+      put("lastBy", Math.abs(ev.b.m), `${low(g.name("measure"))} ${eventSaid(ev, ev.b)} by end last`);
+    }
     if (T) {
       put("a", T.a, `average in ${T.as} from`);
       put("b", T.b, `average in ${T.bs} to`);
@@ -594,18 +694,25 @@ export const band: Form = {
     const e = each(g),
       half = set<string>(g, "half", ""),
       m = low(g.name("mid"));
-    return brief
-      ? `Each line is a ${e}, low to high.`
-      : half
-        ? `Each dot is ${e === "step" ? "an average" : `a ${e}\u2019s average`}, its line a ${half} each side.`
-        : `Each dot is ${e === "step" ? "one" : `a ${e}\u2019s`} ${m}, its line from ${low(g.name("lo"))} to ${low(g.name("hi"))}.`;
+    return brief && set<string>(g, "range", "")
+      ? `Each line is the ${set<string>(g, "range", "")} at ${set(g, "even", true) && e !== "step" ? `one ${e}` : "one check"}.`
+      : brief
+        ? `Each line is ${set(g, "even", true) ? an(e) : "a check"}, low to high.`
+        : set<string>(g, "range", "")
+          ? `Each dot is ${e === "step" || !set(g, "even", true) ? an(m) : `the ${e}\u2019s ${m}`}, its line the ${set<string>(g, "range", "")}.`
+          : half
+            ? `Each dot is ${e === "step" ? "an average" : `${an(e)}\u2019s average`}, its line a ${half} each side.`
+            : `Each dot is ${e === "step" ? "one" : `${an(e)}\u2019s`} ${m}, its line from ${low(g.name("lo"))} to ${low(g.name("hi"))}.`;
   },
   speak(g) {
     const R = rowsOf(g),
       T = twoOf(g, R),
       kinds = kindsOf(g),
-      at = R.find((r) => r.i === set(g, "at", -1));
+      at = R.find((r) => r.i === set(g, "at", -1)),
+      E = eventIn(g, R);
     if (R.length < 2) return "No readings are left.";
+    if (E && !T && !at)
+      return `${g.name("measure")}: ${val(g, E.a.m, dpOf(g))} ${eventAt(E)}, somewhere from ${val(g, E.a.lo, dpOf(g))} to ${val(g, E.a.hi, dpOf(g))}, and ${val(g, E.b.m, dpOf(g))} ${eventSaid(E, E.b)}, from ${val(g, E.b.lo, dpOf(g))} to ${val(g, E.b.hi, dpOf(g))}.`;
     const ofK = (k: number) => {
       const M = R.filter((r) => r.k === k),
         a = M[0],
@@ -646,9 +753,14 @@ export const band: Form = {
   },
   press(g, k) {
     const r = rowsOf(g).find((q) => q.i === k)!,
-      kinds = kindsOf(g);
+      kinds = kindsOf(g),
+      E = eventIn(g, rowsOf(g));
     return {
-      title: `${kinds[r.k] ? `${kinds[r.k]}, ` : ""}${xNamed(g, r.x)}`,
+      title: E
+        ? r.x < E.a.x
+          ? `${number(-r.x, 0)} ${E.step}${r.x === -1 ? "" : "s"} before`
+          : cap(eventSaid(E, r))
+        : `${kinds[r.k] ? `${kinds[r.k]}, ` : ""}${xNamed(g, r.x)}`,
       rows: [
         { shade: r.k === leadOf(g) ? ("strong" as const) : ("soft" as const), text: `${cap(g.name("mid"))} ${val(g, r.m, dpOf(g))}` },
         { text: `${val(g, r.lo, dpOf(g))} to ${val(g, r.hi, dpOf(g))}` },
@@ -665,6 +777,12 @@ export const band: Form = {
       b = M.at(-1);
     if (!a || !b || R.length < 2) return "No readings are left";
     const w = (t: string, or: string) => (t.split(/\s+/).length <= 12 ? t : or);
+    const E = eventIn(g, R);
+    if (E && !T)
+      return w(
+        `It was ${val(g, E.a.m, dpOf(g))} ${eventAt(E)} and ${val(g, E.b.m, dpOf(g))} ${eventSaid(E, E.b)}`,
+        `It went from ${val(g, E.a.m, dpOf(g))} to ${val(g, E.b.m, dpOf(g))}`,
+      );
     if (T)
       return w(
         `It averaged ${val(g, T.a, dpOf(g))} in ${T.as} and ${val(g, T.b, dpOf(g))} in ${T.bs}`,
@@ -686,6 +804,21 @@ export const band: Form = {
     if (at) {
       const top = PEAK.test(t) ? 1 : -1;
       if (R.some((r) => top * r.m > top * at.m + 1e-9)) return bad("another step is further out than the one the title is about");
+      return [];
+    }
+    const E = eventIn(g, R);
+    if (E && !T) {
+      const [a, b] = [Math.abs(E.a.m), Math.abs(E.b.m)],
+        said = /\b(?:cut|cuts|reduc\w*|lower\w*|fell|fall\w*|drop\w*|declin\w*|decreas\w*|dip\w*)\b/i.test(t.split(/,| but | and /)[0]!)
+          ? -1
+          : /\b(?:rais\w*|boost\w*|increas\w*|rose|lifted|grew|jump\w*)\b/i.test(t.split(/,| but | and /)[0]!)
+            ? 1
+            : 0;
+      if (said && !NOT.test(t.split(/,| but | and /)[0]!) && said * E.a.m < 0) return bad(`the first ${E.step} went the other way`);
+      if (/\b(?:fade[ds]?|fading|wore off|recover\w*|temporary|short-lived|didn['\u2019]t last|bounced back)\b/i.test(t) && b >= a)
+        return bad("it had not faded by the last step");
+      if (/\b(?:lasted|lasting|persist\w*|permanent\w*|held|stayed)\b/i.test(t) && !NOT.test(t) && b < a / 2)
+        return bad("by the last step most of it was gone");
       return [];
     }
     if (NOT.test(t)) return [];

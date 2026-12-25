@@ -109,8 +109,8 @@ test("what a graph's scales, keys and marks are called, and the numbers a table 
         title: "Norton had the longest delays, morning and evening",
       };
     const d = await draw({ "report.md": report }, a);
-    is("an empty cell is filled from its own row and heading", /9\.3/.test(d.text) && !/No Evening/i.test(d.text), d.text);
-    is("a gap in the table stays a gap", /No Morning (?:reading|figure) for Thorpe/i.test(d.text), d.text);
+    is("an empty cell stays empty, though the table has its number", !/9\.3/.test(d.text) && !/No Evening/i.test(d.text), d.text);
+    is("a gap in the table stays a gap, and no words are said of it", /Thorpe/.test(d.text) && !/No Morning/i.test(d.text), d.text);
   }
   {
     const report =
@@ -133,7 +133,10 @@ test("what a graph's scales, keys and marks are called, and the numbers a table 
     const d = await draw({ "report.md": report }, a),
       g = shown(d),
       v = g?.data?.cols.find((c) => c.type === "number")?.v;
-    is("days between two dates are the table's own, one to a row", JSON.stringify(v) === "[0,9,16,16,7]", [v, d.misses]);
+    is("days between two dates are the table's own where they were asked for, and a blank stays one", JSON.stringify(v) === "[null,9,16,16,7]", [
+      v,
+      d.misses,
+    ]);
     is("and nobody is asked which number is right", !d.questions.some((q) => /Which number/.test(q)), d.questions);
   }
 

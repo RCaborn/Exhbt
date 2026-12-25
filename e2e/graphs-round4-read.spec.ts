@@ -133,7 +133,7 @@ test("nothing a student wrote is lost without a word, and each page says what on
     });
     const q = draw(m, { form: "time", y: ["Week 1", "Week 2", "Week 3", "Week 4"], title: "Dev slept least" });
     is("a missing cell keeps its row and its column", q.r?.form === "time" && /Ben/.test(q.page), JSON.stringify(q.o.misses));
-    is("and the page says so in one line", /Week 2 is missing for one pupil\./.test(q.page), q.page);
+    is("and the page has no words for it", !/missing/.test(q.page), q.page);
     is("the axis prints the weeks", /Week|1\|2\|3\|4/.test(words(q.wide).join("|")), words(q.wide).join("|"));
   }
   {
@@ -436,8 +436,12 @@ test("nothing a student wrote is lost without a word, and each page says what on
           "# Reading at home\n\nTable 1. Minutes read each night\nClass    Autumn   Spring   Summer\n3A       12       15       19\n3B       -        11       14\n3C       9        -        13\n3D       -        -        -\n3E       14       16       22\n\n3E read most, 22 minutes a night by summer.\n",
       }),
       q = draw(m, { form: "time", y: ["Autumn", "Spring", "Summer"], title: "3E read most by summer" });
-    is("a row with nothing in it isn't counted, and is named", /^4 classes/.test(each(q.page)) && /3D is missing/.test(q.page), q.page);
-    is("each hole is told", /Autumn is missing for one class\. Spring is missing for one class\./.test(q.page), q.page);
+    is(
+      "a row with nothing in it isn't counted, and no words are said of it",
+      /^4 (?:classes|lines)/.test(each(q.page)) && !/is missing/.test(q.page),
+      q.page,
+    );
+    is("no hole has words", !/missing|no figure/i.test(q.page), q.page);
   }
   {
     const m = await load({
@@ -446,7 +450,7 @@ test("nothing a student wrote is lost without a word, and each page says what on
       }),
       q = draw(m, { form: "time", x: "Month", y: ["Hires"], title: "Hires rose to 131 by June" }),
       at = (t: string) => Number(new RegExp(`<text[^>]*x="([\\d.]+)"[^>]*>${t}<`).exec(q.wide)?.[1] ?? NaN);
-    is("a month with no number is told", /Hires is missing for Mar/.test(q.page), q.page);
+    is("a month with no number has no words", !/missing|no figure/i.test(q.page), q.page);
     is("and leaves its place on the axis", at("Apr") - at("Feb") > 1.8 * (at("Feb") - at("Jan")), `${at("Jan")} ${at("Feb")} ${at("Apr")}`);
   }
   {

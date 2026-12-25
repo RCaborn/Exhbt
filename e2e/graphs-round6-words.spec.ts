@@ -12,7 +12,7 @@ import { book } from "./fixtures/graphs/cases/book";
  * Words that stay true: how sure a title is, what a share is called, how a unit is written, and the lines code puts under
  * a graph. Every project here is made up. Each case reads what a reader sees: the title, the words on the drawing and the lines under it.
  */
-test("round6-words", async () => {
+test("words that stay true", async () => {
   const is = (what: string, good: boolean, got?: unknown) =>
     check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 700));
   const file = (name: string, s: string) => ({ name, bytes: new TextEncoder().encode(s) });
@@ -530,9 +530,10 @@ test("round6-words", async () => {
           }).every,
         );
       };
+    // The write-up has no word on chance, so since round fifteen the title has none either.
     is(
-      "dates put right keep the doubt",
-      t("Most notes came after the 7 June closure, maybe by chance") === "Most notes date from 7 Jun 1931 on, maybe by chance",
+      "dates put right lose a doubt that the write-up hasn't got",
+      t("Most notes came after the 7 June closure, maybe by chance") === "Most notes date from 7 Jun 1931 on",
       t("Most notes came after the 7 June closure, maybe by chance"),
     );
     is(

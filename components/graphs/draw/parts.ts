@@ -341,7 +341,7 @@ function scaled(s: Scene, g: Graph, o: Parts, last: number, share: (c: Cell) => 
     rad,
   );
   s.marks(
-    two ? "groups" : "finding",
+    two ? "groups>marks" : "finding",
     "strong",
     seen.filter((q) => strong(q.c)).map((q) => q.p),
     rad * 1.12,
@@ -636,7 +636,7 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
     rad,
   );
   s.marks(
-    "groups",
+    "groups>marks",
     "strong",
     at.filter((_, i) => dark(cells[i]!)),
     rad * 1.1,

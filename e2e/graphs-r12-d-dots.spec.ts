@@ -9,7 +9,7 @@ import { is } from "./graphs";
 import { type Files } from "./fixtures/graphs/cases/r12-d-kit";
 
 /** A strip of 69 readings shows 69 dots, ties and all, and a curve of two files shows every reading where several agree. */
-test("r12-d-dots", async () => {
+test("a strip of 69 readings shows 69 dots, ties and all, and a curve of two files shows every reading where several agree", async () => {
   type Rows = (string | number)[][];
   const graph = async (files: Files, title: string) => {
     const m = await readAll(files),

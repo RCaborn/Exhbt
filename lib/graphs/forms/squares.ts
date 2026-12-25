@@ -413,7 +413,7 @@ function names(s: Scene, g: Graph, p: Plan): void {
       const b = box(p, q),
         on = hot.has(q.i);
       s.write(
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         [{ text: nameOf(s, g, p, q), size: z, tick: true, weight: boldly(g, q) ? "b" : "r", ...(on ? {} : { tone: "muted" as const }) }],
         b.x + 7,
         b.y + 5,
@@ -567,22 +567,12 @@ export const the = (n: string) =>
   ) && !/^(?:North|South|East|West) (?!East$|West$|Midlands$)/.test(n)
     ? `the ${n}`
     : n;
-/** What the map leaves out, said in view. */
+/** What the map leaves out, said in view. A square with no figure is empty, and no words go with it. */
 export function gaps(g: Graph): string[] {
   const Q = squares(g),
     out = Q.filter((q) => q.gone === "left out").map((q) => q.name),
-    none = Q.filter((q) => q.gone === "no figure").map((q) => q.name),
     many = String(g.r.names.rows ?? "places");
-  return [
-    ...(out.length ? [out.length > 3 ? `Without ${number(out.length)} ${many}, named in the table.` : `Without ${list(out.map(the))}.`] : []),
-    ...(none.length
-      ? [
-          none.length === 1 || (none.length < 4 && list(none).length < 24)
-            ? `No figure for ${list(none.map(the))}.`
-            : `${number(none.length)} empty ${many} have no figure.`,
-        ]
-      : []),
-  ];
+  return [...(out.length ? [out.length > 3 ? `Without ${number(out.length)} ${many}, named in the table.` : `Without ${list(out.map(the))}.`] : [])];
 }
 
 /* ---------------- in words ---------------- */

@@ -14,7 +14,7 @@ import { KINDS, roll } from "./fixtures/graphs/cases/random";
  * What fresh readers still found after round six, each as a rule held to what a reader sees at both sizes.
  * Every project here is made up for this file. Each rule has cases that must change and cases that must not.
  */
-test("round6-d", async () => {
+test("what fresh readers still found after round six, each as a rule held to what a reader sees at both sizes", async () => {
   const is = (what: string, good: boolean, got?: unknown) =>
     check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 900));
   const file = (name: string, text: string) => ({ name, bytes: new TextEncoder().encode(text) }) as any;
@@ -152,7 +152,7 @@ test("round6-d", async () => {
         [
           file(
             "report.md",
-            `# Thank-yous on the bill\n\n${o.more ?? "Every table paid once."} The average tip was 8% higher with a thank-you on the bill.\n\n| Bill | Average tip, \u00a3 |\n|---|---|\n| Plain bill | 2.25 |\n| Thank-you written | 2.43 |\n\n${o.title}. ${o.tested}.${o.note ? ` ${o.note}.` : ""}\n`,
+            `# Thank-yous on the bill\n\n${o.more ?? "Every table paid once. A gap this size could be chance."} The average tip was 8% higher with a thank-you on the bill.\n\n| Bill | Average tip, \u00a3 |\n|---|---|\n| Plain bill | 2.25 |\n| Thank-you written | 2.43 |\n\n${o.title}. ${o.tested}.${o.note ? ` ${o.note}.` : ""}\n`,
           ),
           ...(o.file === false ? [] : [file("tips.csv", `Table,Bill,Tip (\u00a3)\n${rows.join("\n")}\n`)]),
         ],
@@ -1556,7 +1556,8 @@ test("round6-d", async () => {
       );
       for (const [what, g, one] of [
         ["a page with room for half that line", tight, "readings"],
-        ["a line about the test that wants the room", asked, "dips"],
+        // "Three dips at each depth" never says that there were thirty, so they are readings (ASKED.md, B2).
+        ["a line about the test that wants the room", asked, "readings"],
         ["a page that is full with it", full, "readings"],
       ] as const) {
         const own = (t: string) => t.replace("readings", one);

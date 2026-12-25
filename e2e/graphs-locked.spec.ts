@@ -6,7 +6,7 @@ import { is } from "./graphs";
 import { PDFS, SMALL } from "./fixtures/graphs/cases/where";
 
 /** A file nobody can open says why, in words. The PDF was locked with a password by pypdf; the Office files are the head of one with a password on. */
-test("locked", async () => {
+test("a file nobody can open says why, in words", async () => {
   const at = (n: string) => new Uint8Array(readFileSync(join(n === "locked.pdf" ? SMALL : PDFS, n)));
   const said = async (name: string, bytes: Uint8Array) => (await readFile({ name, bytes })).problems.join(" ");
   const want = (n: string) => `${n} is locked with a password. Save a copy without the password and add that.`;

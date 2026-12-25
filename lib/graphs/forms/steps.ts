@@ -339,6 +339,9 @@ export function shapeOf(t: Table, m: Material): Shape | null {
       top = Math.max(...real, 0),
       key = top > 3 ? keyOf(m, top, vs) : null;
     if (key && key.hi - key.lo > 2 && key.hi - key.lo < 11) {
+      // A codebook that gives two columns different answers says that they are no statements of one set.
+      const told = (c: Col) => (c.levels?.some((l) => /[a-z]{3}/i.test(l)) ? c.levels.map((l) => squash(l).toLowerCase()).join("|") : "");
+      if (new Set(set.map((q) => told(q.c)).filter(Boolean)).size > 1) return null;
       const fit = set.filter(
         (q) =>
           q.v.every((v) => key.skip.has(v) || (v >= key.lo && v <= key.hi)) &&

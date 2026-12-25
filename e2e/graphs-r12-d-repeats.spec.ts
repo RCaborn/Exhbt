@@ -6,7 +6,7 @@ import { is } from "./graphs";
 import { check, type Files } from "./fixtures/graphs/cases/r12-d-kit";
 
 /** Goes at one thing across the columns, for one name or for two things crossed, and scores written between two steps. */
-test("r12-d-repeats", async () => {
+test("goes at one thing across the columns, for one name or for two things crossed, and scores written between two steps", async () => {
   type Rows = (string | number)[][];
   const avg = (R: Rows, f: (r: (string | number)[]) => boolean, from: number, dp = 1): number => {
     const v = R.slice(1)

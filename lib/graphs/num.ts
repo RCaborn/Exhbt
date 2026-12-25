@@ -203,6 +203,10 @@ export function headingUnit(name: string): { unit?: string; short: string } {
   const per = /^(?:(.*[^_])_)?([A-Za-zµ%£]+)_per_([A-Za-zµ]+[23]?)$/.exec(n);
   if (per && per[1] && isUnit(`${per[2]}/${per[3]}`)) return { unit: normaliseUnit(`${per[2]}/${per[3]}`), short: per[1] };
   if (per && isUnit(per[3]!)) return { short: `${n.slice(0, -per[3]!.length)}${per[3]!.replace(/2$/, "²").replace(/3$/, "³")}` };
+  // "flow_L_min" and "speed_km_h" are so much in each. "depth_m_min" is a least depth: only an amount of a liquid is read over a minute.
+  const over = /^(.*[^_])_([A-Za-zµ]+[23]?)_(s|h|min)$/.exec(n);
+  if (over && (over[3] !== "min" || /^(?:m|µ|u)?l$/i.test(over[2]!)) && isUnit(`${over[2]}/${over[3]}`))
+    return { unit: normaliseUnit(`${over[2]}/${over[3]}`), short: over[1]! };
   const under = /^(.*[^_])_([A-Za-zµ%£]+[23]?)$/.exec(n);
   if (under && isUnit(under[2]!)) return { unit: normaliseUnit(under[2]!), short: under[1]! };
   // "level_db", "temp_c": the unit in small letters, as a logger writes it.

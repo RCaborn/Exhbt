@@ -12,7 +12,7 @@ import { is } from "./graphs";
 import { OWN } from "./fixtures/graphs/cases/where";
 
 /** What the site found once people typed in its rows: how many answered, a number typed into a note, and values the rules let through. */
-test("after-edit", async () => {
+test("what the site found once people typed in its rows", async () => {
   const own = JSON.parse(readFileSync(OWN, "utf8")) as (Checked & { id: string })[],
     T = Date.UTC(2026, 11, 25),
     get = (id: string) => own.find((g) => g.id === id)!,

@@ -11,7 +11,7 @@ import { chance, mean, type Cells } from "./fixtures/graphs/cases/made-worked";
 import { is } from "./graphs";
 
 /** What the last join brought out: a column known by its code or by its words, a slope said in round words, a fitted line before a plain one, a scale's name that is another column's, and a "highest" in rows that share a name. */
-test("round12", async () => {
+test("what the last join brought out", async () => {
   const works = (t: Table) => t.cols.filter((c) => c.work),
     list = (o: Offer[]) => o.map((q) => `${q.id} ${q.form} ${q.table}: ${q.says}`).join(" | "),
     r2 = (v: number, d = 2) => Number(v.toFixed(d));

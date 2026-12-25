@@ -7,7 +7,7 @@ import { figure } from "../components/graphs/draw/figure";
 import { is } from "./graphs";
 
 /** A map says where it is: a coast where the file has none and the places are far enough apart, the sea's name, and which country its squares are. */
-test("round10-maps", async () => {
+test("a map says where it is", async () => {
   let z = 7;
   const q = () => (z = (z * 16807) % 2147483647) / 2147483647,
     csv = (r: (string | number)[][]) => r.map((x) => x.join(",")).join("\n"),

@@ -362,11 +362,11 @@ function draw(s: Scene, g: Graph): void {
   leftAxis(s, y, T, left, right, ownHead(g), 0);
   // The limits, and the middle between them.
   s.line(
-    "ground",
+    "ground>guides",
     rail(P, x, y, half, (p) => p.mid),
     "gx-axis",
   );
-  s.line("ground", rail(P, x, y, half, (p) => p.hi) + rail(P, x, y, half, (p) => p.lo), "gx-axis gx-gap");
+  s.line("ground>guides", rail(P, x, y, half, (p) => p.hi) + rail(P, x, y, half, (p) => p.lo), "gx-axis gx-gap");
   if (stepped) for (const p of P) for (const v of [p.hi, p.lo]) if (v !== null) s.room.line([x(p.k) - half, y(v)], [x(p.k) + half, y(v)], 1, true);
   for (const q of stepped ? [] : parts)
     for (const v of [q.hi, q.mid, q.lo]) if (v !== null) s.room.line([x(q.from) - half, y(v)], [x(q.to) + half, y(v)], 1, true);
@@ -379,7 +379,7 @@ function draw(s: Scene, g: Graph): void {
       at = c;
       beside(
         s,
-        "groups",
+        "groups>guides",
         [
           { text: q.text, weight: "b" },
           { text: q.name, tone: "muted" },
@@ -432,7 +432,7 @@ function draw(s: Scene, g: Graph): void {
         cx = (x(q.from) + x(q.to)) / 2,
         fit = s.m(name, z, "b") < wide(q) - 6 ? name : last ? "After" : "Before";
       s.write(
-        last ? "finding" : "groups",
+        last ? "finding" : "groups>guides",
         [
           { text: val(g, q.mid, ld), size: big, weight: "f", ...(last ? {} : { tone: "muted" as const }) },
           { text: fit, ...(last ? { weight: "b" as const } : { tone: "muted" as const }) },
@@ -642,7 +642,7 @@ export const control: Form = {
       return xbar
         ? `Each large dot averages ${size} small ones. Dashed lines mark the usual range.`
         : `One dot a ${w}, in order. Dashed lines mark its usual range.`;
-    return `${number(P.length)} ${WHOLE(g)} in order, ${xbar ? `each large dot the average of ${size}${set(g, "item", "") ? ` ${set(g, "item", "")}` : ""}` : "one dot each"}. ${share(g) || rate(g) ? "Between the dashed lines is chance" : "Between the dashed lines is the usual variation"}.`;
+    return `${number(P.length)} ${WHOLE(g)} in order, ${xbar ? `each large dot the average of ${size}${set(g, "item", "") ? ` ${set(g, "item", "")}` : ""}` : "one dot each"}. Between the dashed lines is the usual variation.`;
   },
   speak(g) {
     const d = read(g),

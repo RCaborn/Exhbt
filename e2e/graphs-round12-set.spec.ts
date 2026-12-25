@@ -6,7 +6,7 @@ import { is } from "./graphs";
 import { KEPT, OWN } from "./fixtures/graphs/cases/where";
 
 /** A graph sent by hand can carry any setting at all. The site tries the drawing before it keeps a graph and refuses one that throws, so throwing is an answer here. Drawing without end is not: it would hold the server up. */
-test("round12-set", async () => {
+test("a graph sent by hand can carry any setting at all", async () => {
   const all = [
       ...(JSON.parse(readFileSync(OWN, "utf8")) as Checked[]),
       ...(JSON.parse(readFileSync(join(KEPT, "forms-ten.json"), "utf8")) as Checked[]),

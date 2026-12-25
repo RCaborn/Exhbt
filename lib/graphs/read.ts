@@ -1,9 +1,10 @@
+import type { Rings, Theirs } from "./rings";
 import { READ_LIMITS, type Source } from "./recipe";
 import { attr, elements, openZip, Refused, TooBig, xmlText, type Zip } from "./zip";
 import type { Held } from "./files/bytes";
 import type { Book, Sheet } from "./files/sheets";
 import { squash } from "./num";
-import { drawnIn } from "./pdf-drawn";
+import { drawnIn, graphsIn, lettered } from "./pdf-drawn";
 import { raised } from "./raised";
 import { textTables } from "./text-tables";
 import { opening, OPENING } from "./preamble";
@@ -28,6 +29,7 @@ export type RawTable = {
   caption?: string;
   /** The lines a file opens with, over its headings: the instrument, the method, a title. */
   over?: string[];
+  /** One plain line over the headings, which the reader steps past: "Stretch (mm) under each load". */ above?: string;
   /** Lines of the table that couldn't be read, each in one sentence for "How the data was read". */
   notes?: string[];
   /** The unit the words over the table give all its numbers. */
@@ -38,6 +40,10 @@ export type RawTable = {
   comma?: boolean;
   /** Read back out of a graph, so the person must be asked "Is this your graph?" */
   confirm?: boolean;
+  /** Where each reading stood on that graph. */
+  rings?: Rings;
+  /** How that graph was drawn: its kind, its scales, its order and its lines. */
+  theirs?: Theirs;
   /** Each column's short name in the file, "Q7_3", where the heading is the question itself. */
   codes?: (string | undefined)[];
   /** The answers of a coded column in the file's own order, "Strongly disagree" to "Strongly agree". */
@@ -86,7 +92,10 @@ export type ReadFile = {
   /** The file's cells untouched. */ grids?: Grid[];
   /** A notebook's own notes, without what its code printed. */ wrote?: string;
   /** The words without the tables that were read cell by cell, where tables in the text are still to be looked for. */ rest?: string;
+  /** Graphs drawn in a PDF that couldn't be read, which stay the student's own picture. */ stays?: Stays[];
 };
+/** A graph left as it is: its page, where it is on it (fractions from the top left: left, top, right, bottom), and one plain reason. */
+export type Stays = { part: string; page: number; wide: number; box: [number, number, number, number]; why: string };
 export type InFile = { name: string; bytes: Uint8Array };
 
 const LOCKED = "% is locked with a password. Save a copy without the password and add that.";
@@ -331,6 +340,8 @@ export function headed(
     if (o1.head) grid = grid.map((r, i) => (i === h ? o1.head! : r));
   } else
     while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1 && !short(grid[h]!, grid[h + 1])) h++;
+  const only = h === 1 && !o1 && filled(grid[0]!) === 1 ? grid[0]!.find((c) => c.trim()) : undefined,
+    above = only ? { above: squash(only) } : {};
   if (grid[h]!.length === width - 1 && short(grid[h]!, grid[h + 1])) grid = grid.map((r, i) => (i === h ? ["", ...r] : r));
   const numeric = (r: string[]) => r.filter((c) => /^[~£$€]?\s*[-+−]?[\d.,]+\s*%?$/.test(c.trim())).length;
   // A file with no headings at all: the first row is already numbers like the rest.
@@ -368,7 +379,7 @@ export function headed(
     const parts = [...new Set(cells.map((r) => squash(r[i] ?? "")).filter(Boolean))];
     return parts.join(" / ");
   });
-  return [{ from, head, rows: grid.slice(body), comma: o.comma, ...over, ...(o.more ? { more: grid.length - body + o.more } : {}) }];
+  return [{ from, head, rows: grid.slice(body), comma: o.comma, ...over, ...above, ...(o.more ? { more: grid.length - body + o.more } : {}) }];
 }
 
 /* ---------------- Excel ---------------- */
@@ -943,7 +954,8 @@ async function readPdf(f: InFile, out: ReadFile) {
     }),
     { OPS } = await getResolvedPDFJS(),
     { readPages } = await import("./pdf-tables"),
-    got = await readPages(pdf, OPS, f.name);
+    graphs = await graphsIn(pdf),
+    got = await readPages(pdf, OPS, f.name, lettered(graphs));
   out.text = got.text;
   out.rest = got.rest;
   for (const t of got.tables) {
@@ -956,5 +968,5 @@ async function readPdf(f: InFile, out: ReadFile) {
         ? `${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`
         : `We found no words or numbers in ${f.name}.`,
     );
-  await drawnIn(pdf, f.name, out);
+  drawnIn(graphs, f.name, out);
 }

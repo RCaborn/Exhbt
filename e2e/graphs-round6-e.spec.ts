@@ -13,7 +13,7 @@ import { KINDS, roll } from "./fixtures/graphs/cases/random";
  * What the last fresh reader found in the drawings of round six, each settled as a rule and held to what a reader sees.
  * Every project here is made up for this file. Each rule has cases that must change and cases that must not.
  */
-test("round6-e", async () => {
+test("what the last fresh reader found in the drawings of round six, each settled as a rule and held to what a reader sees", async () => {
   const is = (what: string, good: boolean, got?: unknown) =>
     check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 900));
   type Seg = readonly [number, number, number, number];

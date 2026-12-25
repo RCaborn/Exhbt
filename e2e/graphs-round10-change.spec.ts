@@ -4,7 +4,7 @@ import { layout } from "../components/graphs/draw";
 import { is } from "./graphs";
 
 /** A limit on a change is no line on a scale of the readings. */
-test("round10-change", async () => {
+test("a limit on a change is no line on a scale of the readings", async () => {
   const draw = async (o: { measure: string; head: string[]; rows: string[][]; name: string; value: string; line: string; title: string }) => {
     const { paper } = await planOf([
       {

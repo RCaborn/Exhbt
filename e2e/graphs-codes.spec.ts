@@ -1,7 +1,6 @@
 import { test } from "@playwright/test";
 import { graphOf, planOf } from "../lib/graphs/graph5";
 import { counted } from "../components/graphs/draw/counted";
-import { figure } from "../components/graphs/draw/figure";
 import { fill } from "../components/graphs/draw/text";
 import { truer } from "../lib/graphs/truer";
 import { uncoded } from "../lib/graphs/coded";
@@ -10,7 +9,7 @@ import { sayCol } from "../lib/graphs/table";
 import { is } from "./graphs";
 
 /** Codes and headings in the write-up's words, what one mark is, and the title code writes when nobody else's stands. Every file here is made up. */
-test("codes", async () => {
+test("codes and headings in the write-up's words, what one mark is, and the title code writes when nobody else's stands", async () => {
   const enc = new TextEncoder(),
     file = (name: string, text: string) => ({ name, bytes: enc.encode(text) }),
     read = async (md: string, csv: string, name = "data.csv") => {
@@ -368,13 +367,8 @@ test("codes", async () => {
         "snails.csv",
       ),
       q = title(p, undefined);
-    is(
-      "two groups are said with their averages",
-      /damp/.test(q.t) && /dry/.test(q.t) && (q.t.match(/\d/g) ?? []).length > 3 && !/ by /.test(q.t),
-      q.t,
-    );
-    is("nobody is asked", !q.d.questions.length, q.d.questions.join(" "));
-    if (q.g) is("and drawn", figure(q.g, [340, 720]).html.length > 500);
+    is("two groups are not drawn where nobody asked for them", !q.g, q.t);
+    is("the person is asked", q.d.questions.length > 0, q.d.questions.join(" "));
   }
   {
     const p = await read(

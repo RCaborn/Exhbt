@@ -240,7 +240,13 @@ export function inOrder(names: readonly string[], rank: (i: number) => number): 
  */
 export function inTitle(g: Graph, names: readonly string[]): number[] {
   const all = [...names],
-    at = all.flatMap((n, k) => (g.names(n, all) ? [k] : []));
+    t = g.words(g.r.title).toLowerCase(),
+    // "Cracked tiles leaked" is about the cracked ones. A group called "No cracked tiles" has those words in its name and is what they are held against.
+    without = (n: string) => {
+      const q = /^(?:no|without|none|not|non|never)\b/i.test(n.trim());
+      return q && all.length === 2 && !t.includes(n.trim().toLowerCase());
+    },
+    at = all.flatMap((n, k) => (!without(n) && g.names(n, all) ? [k] : []));
   return at.length < 3 && at.length < all.length ? at : [];
 }
 

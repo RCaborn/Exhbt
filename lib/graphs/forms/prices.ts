@@ -333,8 +333,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
       : "",
     w = big === 1e6 ? "million " : big === 1e3 ? "thousand " : "";
   const what = (told.measure ?? "").replace(/,\s*(?:[\u00a3$\u20ac]|USD|GBP|EUR|p|pence|dollars|pounds|euros)$/i, "").trim(),
-    price = what && !/^(?:close|open|high|low|price)\b/i.test(what) ? cap(what) : one ? `Price of ${one}` : "Price",
-    out = rows.length < kept(t).filter((i) => !f.who || f.who.raw[i] === one).length;
+    price = what && !/^(?:close|open|high|low|price)\b/i.test(what) ? cap(what) : one ? `Price of ${one}` : "Price";
   const q: Raw = {
     t,
     by: "none",
@@ -369,10 +368,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
       ],
     },
     set: { from: at.from, to: at.to, ...(at.all ? { all: true } : {}) },
-    notes: [
-      ...(one ? [`The file has ${names.length} prices, and this is ${one}'s.`] : []),
-      ...(out ? ["Days with no price were left as gaps."] : []),
-    ],
+    notes: [...(one ? [`The file has ${names.length} prices, and this is ${one}'s.`] : [])],
   };
   return finish(prices, q, told, m.wrote ?? m.text);
 }
@@ -441,7 +437,7 @@ function draw(s: Scene, g: Graph): void {
     cx = Math.min(s.w - EDGE - S.w / 2, Math.max(S.w / 2, (A + Z) / 2)),
     barY = top - 9;
   s.write("finding", lines, cx, over, "middle", { halo: true });
-  s.line("guides", `M${r1(A)} ${r1(barY + 4)}V${r1(barY)}H${r1(Math.max(Z, A + 3))}V${r1(barY + 4)}`, "gx-lead");
+  s.line("guides>finding", `M${r1(A)} ${r1(barY + 4)}V${r1(barY)}H${r1(Math.max(Z, A + 3))}V${r1(barY + 4)}`, "gx-lead");
   s.marks(
     "finding",
     "strong",
@@ -462,7 +458,7 @@ function draw(s: Scene, g: Graph): void {
           .join("");
     fine(s, all ? "finding" : "marks", lead, stems(pale), thin);
     fine(s, "finding", "strong", stems(dark), thin * 1.25);
-    s.write("groups", [{ text: g.name("v"), size: sz, tone: "muted" }], 0, vTop - sz * LEAD - 14);
+    s.write("groups>marks", [{ text: g.name("v"), size: sz, tone: "muted" }], 0, vTop - sz * LEAD - 14);
     s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis");
     s.write("ground", [{ text: number(most, most < 10 ? 1 : 0), size: sz, tone: "muted", tick: true }], left - 8, vTop - sz * 0.62, "end");
     s.write("ground", [{ text: "0", size: sz, tone: "muted", tick: true }], left - 8, foot - sz * 0.62, "end");

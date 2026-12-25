@@ -1,4 +1,5 @@
 import { find, pulls, type Spots } from "./placed-read";
+import { markIs } from "./one-mark";
 import {
   about,
   answers,
@@ -29,6 +30,7 @@ import {
   word,
   BIG,
   LEAD,
+  plural,
 } from "./kit";
 import type { Line } from "@/components/graphs/draw/scene";
 import type { Form, Graph, Made, Material, Offer, Scene, Shade, Table, Told, Vouched } from "./types";
@@ -215,7 +217,7 @@ const who = (t: Table): string => (/^(?:row|name|id|no|number|label)$/i.test(t.r
 function offers(t: Table, m: Material): Offer[] {
   const p = find(t, m);
   if (!p) return [];
-  const row = cut(who(t), 2),
+  const row = cut(markIs(t, m.wrote ?? m.text, who(t))?.row ?? who(t), 2),
     by = p.parts.by ? cut(low(short(t.cols.find((c) => c.name === p.parts.by)!.say ?? p.parts.by)).replace(/_/g, " "), 2) : "";
   return [
     {
@@ -237,7 +239,8 @@ function build(p: Spots, told: Told, t: Table, m: Material): Made {
     lost = kept(t).length - rows.length,
     data = take(t, p.parts, rows),
     text = m.wrote ?? m.text;
-  const row = told.rowIs && !/^(?:row|id)$/i.test(told.rowIs) ? low(told.rowIs) : who(t),
+  const mark = told.rowIs && !/^(?:row|id)$/i.test(told.rowIs) ? markIs(t, text, told.rowIs, told.rowsAre) : null,
+    row = mark?.row ?? who(t),
     ids = data.cols.find((q) => q.name === "name")?.levels ?? [],
     said = ids.filter(
       (n) =>
@@ -264,7 +267,7 @@ function build(p: Spots, told: Told, t: Table, m: Material): Made {
       ...(p.parts.by ? { by: plain(p.parts.by) } : {}),
       ...(p.parts.name ? { name: cap(row) } : {}),
       row,
-      rows: told.rowsAre ? low(told.rowsAre) : /s$/.test(row) ? row : `${row}s`,
+      rows: mark?.rows ?? (told.rowsAre ? low(told.rowsAre) : /s$/.test(row) ? row : plural(row, 2)),
     };
   return finish(
     placed,
@@ -282,7 +285,7 @@ function build(p: Spots, told: Told, t: Table, m: Material): Made {
       },
       notes,
     },
-    told,
+    mark ? { ...told, rowIs: mark.row, rowsAre: mark.rows } : told,
     text,
   );
 }
@@ -529,10 +532,10 @@ function key(s: Scene, g: Graph, p: Plane, within: { x: number; y: number; w: nu
   for (const y of [within.y + 4, within.y + within.h - b.h - 6])
     for (const x of [right - w, within.x + 12, (within.x + right - w) / 2])
       if (s.room.free({ x, y, w, h: b.h }, 6)) {
-        s.write("groups", lines, x + 14, y, "start", { halo: true });
+        s.write("groups>marks", lines, x + 14, y, "start", { halo: true });
         return;
       }
-  s.write("groups", lines, 14, s.h + 8);
+  s.write("groups>marks", lines, 14, s.h + 8);
   s.h += 8 + b.h;
 }
 function draw(s: Scene, g: Graph): void {

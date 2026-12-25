@@ -1,6 +1,7 @@
 import { normaliseUnit } from "../../num";
 import { wordNumber } from "../../written";
 import { agrees, alikeUnits, mean, saysOf, speaksOf } from "./shared";
+import { manyTurns } from "./turns";
 import type { Col } from "../../table";
 import type { Material } from "../types";
 
@@ -58,7 +59,7 @@ function inUnit(n: string, u: string | undefined, own: string | undefined): numb
 }
 
 /** Every stretch the write-up speaks of, before any is held against the readings. */
-function spokenOf(X: readonly number[], unit: string | undefined, m: Material): Stretch[] {
+function spokenOf(X: readonly number[], unit: string | undefined, m: Material, turn?: string): Stretch[] {
   const lo = Math.min(...X),
     hi = Math.max(...X),
     gaps = X.slice(1)
@@ -115,7 +116,37 @@ function spokenOf(X: readonly number[], unit: string | undefined, m: Material): 
       else add(v, hi, `${w === "below" ? "below" : "after"} ${q[2]} ${q[3] ?? ""}`.trim());
     }
   }
+  if (turn) turnsSpoken(turn, text, lo, hi, add);
   return out;
+}
+/** "Nights 1 to 7", "the first three weeks", "from day 8": stretches of a run that is counted in turns. */
+function turnsSpoken(
+  turn: string,
+  text: readonly string[],
+  lo: number,
+  hi: number,
+  add: (a: number | null, b: number | null, name: string) => void,
+): void {
+  const w = `(?:${turn}|${manyTurns(turn)})`,
+    many = manyTurns(turn),
+    v = (n: string): number | null => (/^\d/.test(n) ? Number(n) : wordNumber(n));
+  for (const t of text) {
+    for (const q of t.matchAll(new RegExp(`\\b${w} ${NUM} ?(?:and|to|-|until|through|till) ?(?:${w} )?${NUM}(?![\\w.]*\\d)`, "gi")))
+      add(v(q[1]!), v(q[2]!), `${many} ${q[1]} to ${q[2]}`);
+    for (const q of t.matchAll(new RegExp(`\\b(first|last|final) ${NUM} ${w}\\b`, "gi"))) {
+      const n = v(q[2]!);
+      if (n && /first/i.test(q[1]!)) add(lo, lo + n - 1, `first ${q[2]} ${many}`);
+      else if (n) add(hi - n + 1, hi, `last ${q[2]} ${many}`);
+    }
+    for (const q of t.matchAll(new RegExp(`\\b(after|from|since|before|until|up to) ${w} ${NUM}\\b(?! ?(?:to|-|until) ?\\d)`, "gi"))) {
+      const n = v(q[2]!),
+        k = q[1]!.toLowerCase();
+      if (n === null) continue;
+      if (/before/.test(k)) add(lo, n - 1, `before ${turn} ${q[2]}`);
+      else if (/until|up to/.test(k)) add(lo, n, `up to ${turn} ${q[2]}`);
+      else add(k === "after" ? n + 1 : n, hi, `${k} ${turn} ${q[2]}`);
+    }
+  }
 }
 
 export type Backed = {
@@ -130,9 +161,10 @@ export function stretches(
   unit: string | undefined,
   ys: readonly { part: string; col: Col; V: readonly (number | null)[]; out: ReadonlySet<number> }[],
   m: Material,
+  turn?: string,
 ): Backed {
   const says = saysOf(m),
-    all = spokenOf(X, unit, m),
+    all = spokenOf(X, unit, m, turn),
     check = (q: Stretch, among: (v: number) => boolean) =>
       ys.flatMap(({ part, col, V, out }) => {
         const is = X.flatMap((x, i) => (V[i] !== null && among(x) ? [i] : [])),
@@ -174,7 +206,31 @@ export function stretches(
       /\b(?:rest|elsewhere|outside|everywhere else|other (?:samples|readings|depths)|either side|above and below)\b/i.test(q.text),
     ),
     others = two && !apart ? [] : check(rest, (v) => v < one.q.lo - 1e-9 || v > one.q.hi + 1e-9).filter((h) => !used.has(h.typed)),
-    both = two && !others.length ? [one, two].sort((a, b) => a.q.lo - b.q.lo) : others.length ? [one, { q: rest, hit: others }] : [one];
+    /* A run of turns may be told in more than two stretches: before, during and after. */ more = turn
+      ? scored.slice(1).reduce<typeof scored>(
+          (a, c) => {
+            const typed = new Set(a.flatMap((q) => q.hit.map((h) => h.typed)));
+            return a.length < 4 && a.every((q) => c.q.lo > q.q.hi || c.q.hi < q.q.lo) && c.hit.some((h) => !typed.has(h.typed)) ? [...a, c] : a;
+          },
+          [one],
+        )
+      : [],
+    both =
+      more.length > 2
+        ? [...more].sort((a, b) => a.q.lo - b.q.lo)
+        : two && !others.length
+          ? [one, two].sort((a, b) => a.q.lo - b.q.lo)
+          : others.length
+            ? [one, { q: rest, hit: others }]
+            : [one];
+  // Of nights 1 to 30, all but nights 16 to 30 are nights 1 to 15: one stretch like the other, with a line and a number of its own.
+  const at = both.findIndex((b) => b.q.rest),
+    outer = turn && at >= 0 ? X.filter((v) => v < one.q.lo - 1e-9 || v > one.q.hi + 1e-9) : [];
+  if (outer.length && (outer.every((v) => v < one.q.lo) || outer.every((v) => v > one.q.hi))) {
+    const [a, b] = [Math.min(...outer), Math.max(...outer)];
+    both[at] = { ...both[at]!, q: { lo: a, hi: b, name: `${manyTurns(turn!)} ${a} to ${b}` } };
+    both.sort((p, q) => p.q.lo - q.q.lo);
+  }
   return {
     bands: both.map((b) => b.q),
     counts: [...new Set(both.flatMap((b) => b.hit.filter((h) => h.counted).map((h) => h.part)))],

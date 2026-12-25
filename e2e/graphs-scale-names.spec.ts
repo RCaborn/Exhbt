@@ -12,7 +12,7 @@ import "../components/graphs/draw/figure";
  * Answers on a scale: letters for the steps, the lines of a tally, the statement a title is about, and a check that is done again. Four that need each rule
  * and four that must be left alone. None is one of the sixty.
  */
-test("scale-names", async () => {
+test("answers on a scale", async () => {
   const read = async (csv: string, text = "A survey.") => {
     const { paper } = await planOf([file("report.md", text), file("tally.csv", csv)]),
       t = paper.m.tables[0]!,

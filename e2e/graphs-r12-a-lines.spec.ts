@@ -5,7 +5,7 @@ import { go } from "./fixtures/graphs/cases/r12-a-kit";
 import { is } from "./graphs";
 
 /** Titles about a run of steps: when "after the 1740s" starts, what "fell below 2% at 3 m" means, whose half a title's half is, and how many steps a line under the picture may count. */
-test("r12-a-lines", async () => {
+test("titles about a run of steps", async () => {
   /* 1. A time the title leaves out is no reason to refuse it. */
   const years = (from: number, by: number, n: number, name = (y: number) => String(y)) => Array.from({ length: n }, (_, i) => name(from + i * by));
   is("after a decade starts at the next one", afterwards(years(1880, 5, 6), "in every count after the 1880s")?.join() === "2,3,4,5");

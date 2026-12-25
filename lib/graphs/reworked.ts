@@ -93,7 +93,7 @@ export function stacked(ts: Table[]): Table[] {
   const sets = new Map<string, Table[]>(),
     own = (t: Table) => t.cols.filter((c) => !c.made);
   for (const t of ts) {
-    if (t.made || t.turned || t.from.kind === "pdf-figure" || t.n < 3) continue;
+    if (t.made || t.turned || t.from.kind === "pdf-figure" || t.from.kind === "picture" || t.n < 3) continue;
     const k = own(t)
       .filter((c) => c.num || c.type === "group" || c.type === "label")
       .map((c) => c.name.toLowerCase())

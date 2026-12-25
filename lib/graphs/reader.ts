@@ -1,4 +1,5 @@
 /** Names a reader knows for what a spreadsheet calls "RT desk", "Wk no." and "ppt". Only the write-up's own words and everyday short forms are used. */
+import { turnOf } from "./forms/curve/turns";
 import { has, type Col, type Table } from "./table";
 import type { Sentence } from "./text";
 import { oddPlural } from "@/components/graphs/draw/text";
@@ -343,6 +344,11 @@ export const nounOf = (name: string) => {
     .replace(/\s+(id|no\.?|number|code|ref|name)$/i, "");
   return PEOPLE.test(bare) ? "person" : bare;
 };
+/** Whether the first column counts weeks, days or laps on by one, once each, so that a row is one of those. */
+const inTurns = (t: Table): boolean => {
+  const c = t.cols[0];
+  return !!c?.num && t.n >= 6 && !!turnOf(c) && c.num.every((v, i) => Number.isInteger(v) && (!i || v === c.num![i - 1]! + 1));
+};
 /** What one row is: the label's own name, a column that numbers the rows, a file named for them, or a day. */
 export function rowOf(t: Table, said: Sentence[]): string {
   const words = said.map((s) => s.text.toLowerCase()).join(" "),
@@ -356,7 +362,8 @@ export function rowOf(t: Table, said: Sentence[]): string {
     const n = t.keep.reduce((a, k) => a + k, 0),
       sets = t.cols.filter((c) => c.type === "group" && !c.made).map((c) => c.levels!.length),
       all = [...sets, ...sets.flatMap((a, i) => sets.slice(i + 1).map((b) => a * b))];
-    const w = countedAs(n, said, all) || (n !== t.n ? countedAs(t.n, said, all) : ""),
+    // "I measured 12 plants every week for 12 weeks": the rows are numbered 1 to 12 under Week, and each is a week.
+    const w = inTurns(t) ? "" : countedAs(n, said, all) || (n !== t.n ? countedAs(t.n, said, all) : ""),
       when = t.cols.some((c) => c.type === "date" || TIMES.test(plainName(c.name).toLowerCase()));
     if (
       w &&

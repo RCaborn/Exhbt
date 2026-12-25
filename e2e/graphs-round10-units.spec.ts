@@ -6,7 +6,7 @@ import { type PlotData, type Recipe } from "../lib/graphs/recipe";
 import { is } from "./graphs";
 
 /** A measure whose words hold its unit already never has it written after them again, whoever put it there: the model, the file's heading or a form. */
-test("round10-units", async () => {
+test("a measure whose words hold its unit already never has it written after them again, whoever put it there", async () => {
   const over = (name: string, unit?: string): string =>
     new Graph(
       { v: 1, form: "marks", names: { v: name }, y: ["v"], title: "", facts: [], stated: [], minis: [] } as unknown as Recipe,

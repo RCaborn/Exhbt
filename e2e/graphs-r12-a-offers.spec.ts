@@ -6,7 +6,7 @@ import { go } from "./fixtures/graphs/cases/r12-a-kit";
 import { is } from "./graphs";
 
 /** An offer that draws everybody as one line says so, and a title that sets one group against another gets the picture that has a line for each. */
-test("r12-a-offers", async () => {
+test("an offer that draws everybody as one line says so, and a title that sets one group against another gets the picture that has a line for each", async () => {
   /** People who started, how long they stayed and whether they left, in two or three groups. */
   const stays = (who: string, group: string, levels: string[], unit: string, gone: string): (string | number)[][] => {
     const rows: (string | number)[][] = [[who, group, `${unit} followed`, gone]];

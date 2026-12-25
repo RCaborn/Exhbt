@@ -237,6 +237,8 @@ export type Drawn = {
   first?: string;
   /** Words on the graph that nobody could bear out, or that were put right on the way: the page marks them when it asks whether the graph is right. */
   marked?: string[];
+  /** "Could it be luck?", for the student alone: why readers aren't offered it, or why it starts switched off (luckily.ts). */
+  luck?: string;
   /** What failed on the way, in order. For the log and the eval; never on the page. */
   misses: { id: string; what: string }[];
 };

@@ -1,3 +1,4 @@
+import { isQuestion, ladder } from "./answers";
 import { sameWord, wordsOf } from "../alike";
 import { wordNumber, written } from "../written";
 import { cap, cellNumber, colOf, has, kept, namer, numbers, sayCol, short, squash } from "./kit";
@@ -124,7 +125,7 @@ export const single = (w: string): string =>
 
 /* ---------------- order ---------------- */
 
-/** Names that have an order of their own: weekdays, months, hours, "House 1" to "House 12", bands. null when they have none. */
+/** Names that have an order of their own: weekdays, months, hours, the answers of a scale, "House 1" to "House 12", bands. null when they have none. */
 export function natural(names: readonly string[]): string[] | null {
   for (const f of [dayOf, monthAt]) {
     const v = names.map(f);
@@ -136,7 +137,7 @@ export function natural(names: readonly string[]): string[] | null {
       .sort((a, b) => names.indexOf(a) - names.indexOf(b))
       .sort((a, b) => Number(/(\d+(?:\.\d+)?)\D*$/.exec(a)![1]) - Number(/(\d+(?:\.\d+)?)\D*$/.exec(b)![1]));
   const w = names.map((n) => wordNumber(n));
-  return w.every((x) => x !== null) ? [...names].sort((a, b) => wordNumber(a)! - wordNumber(b)!) : null;
+  return w.every((x) => x !== null) ? [...names].sort((a, b) => wordNumber(a)! - wordNumber(b)!) : ladder(names);
 }
 /** The order in which the write-up lists them all, one after another: "heed, hid, head, had". */
 export function listed(names: readonly string[], text: string): string[] | null {
@@ -239,9 +240,10 @@ export function byPair(t: Table, a: Col, b: Col, noun: string): Cross {
     dp: 0,
     notes: gone
       ? [
-          `${gone} ${gone === 1 ? single(noun) : noun} ${gone === 1 ? "has" : "have"} no answer under ${[a, b]
+          `${gone} ${gone === 1 ? single(noun) : noun} ${gone === 1 ? "has" : "have"} no answer ${[a, b]
             .filter((c) => all.some((i) => !has(c, i)))
             .map((c) => sayCol(t, c.name))
+            .map((n) => (isQuestion(n) ? `to \u201c${n}\u201d` : `under ${n}`))
             .join(" or ")}, so ${gone === 1 ? "it isn't" : "they aren't"} counted.`,
         ]
       : [],
@@ -287,10 +289,9 @@ export function byLong(t: Table, a: Col, b: Col, v: Col): Cross {
   for (const i of rows) if (has(v, i)) cell[R.indexOf(wordAt(a, i))]![C.indexOf(wordAt(b, i))] = v.num![i]!;
   return { R, C, cell, dp: v.dp, ...(v.unit ? { unit: v.unit } : {}), notes: [] };
 }
-/** A square of cells. An empty one is nought in a count, where the noughts were left blank, and nothing at all among measured values. */
+/** A square of cells. An empty one stays empty. */
 export function byWide(t: Table, name: Col, cs: readonly Col[], kind: Kind): Cross {
-  const rows = kept(t).filter((i) => squash(name.raw[i] ?? "")),
-    empty = kind === "count" && cs.some((c) => c.gaps) && !cs.some((c) => c.num && rows.some((i) => c.num![i] === 0));
+  const rows = kept(t).filter((i) => squash(name.raw[i] ?? ""));
   return {
     R: rows.map((i) => squash(name.raw[i]!)),
     C: cs.map((c) => short(cap(sayCol(t, c.name)))),
@@ -306,14 +307,12 @@ export function byWide(t: Table, name: Col, cs: readonly Col[], kind: Kind): Cro
               : 0
           : has(c, i)
             ? c.num![i]!
-            : empty
-              ? 0
-              : null,
+            : null,
       ),
     ),
     dp: kind === "tick" ? 0 : Math.max(...cs.map((c) => c.dp)),
     ...(cs[0]!.unit ? { unit: cs[0]!.unit } : {}),
-    notes: empty ? ["An empty cell in the file is read as none."] : [],
+    notes: [],
   };
 }
 export type { Material };

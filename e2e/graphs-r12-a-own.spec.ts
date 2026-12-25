@@ -8,7 +8,7 @@ import { type F } from "../lib/graphs/facts";
 import { is } from "./graphs";
 
 /** Code's own title says what the marks show, in the numbers that are printed, and never only names the columns. */
-test("r12-a-own", async () => {
+test("code's own title says what the marks show, in the numbers that are printed, and never only names the columns", async () => {
   const p = (
       kind: Copied["kind"],
       measure: string,

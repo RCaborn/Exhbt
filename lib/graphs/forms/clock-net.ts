@@ -524,7 +524,7 @@ function paint(s: Scene, g: Graph, q: Net, D: Laid, cx: number, cy: number): voi
   dots(s, "marks", "soft", P(false), D.r);
   dots(s, "finding", "strong", P(true), D.r);
   if (q.fold && q.lead) {
-    fine(s, "guides", "strong", drawn(curve(q.fold.v, D.R), cx, cy), s.words ? 2 : 1.6);
+    fine(s, "guides>finding", "strong", drawn(curve(q.fold.v, D.R), cx, cy), s.words ? 2 : 1.6);
     const [x, y] = project(q.fold.trend, q.fold.plunge),
       a = cx + x * D.R,
       b = cy + y * D.R,

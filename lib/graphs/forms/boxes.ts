@@ -516,9 +516,10 @@ function draw(s: Scene, g: Graph): void {
       mine = r === key;
     bar(s, g, r, at, x, on(r), h(r) ? k * 1.12 : k);
     if (named(r)) {
-      if (above) s.write(h(r) ? "finding" : "groups", lines[i]!, 0, at - 13 - lines[i]!.length * row - (mine ? talk : 0), "start", { halo: true });
-      else beside(s, h(r) ? "finding" : "groups", lines[i]!, 0, at);
-      beside(s, h(r) ? "finding" : "groups", num(r), s.w - EDGE, at, "end");
+      if (above)
+        s.write(h(r) ? "finding>marks" : "groups>marks", lines[i]!, 0, at - 13 - lines[i]!.length * row - (mine ? talk : 0), "start", { halo: true });
+      else beside(s, h(r) ? "finding>marks" : "groups>marks", lines[i]!, 0, at);
+      beside(s, h(r) ? "finding>groups" : "groups", num(r), s.w - EDGE, at, "end");
     }
   }
   if (list) {
@@ -533,7 +534,7 @@ function draw(s: Scene, g: Graph): void {
       text = halfOf.find((t) => s.m(t, z, "r") <= right + numW - (above ? 0 : left)) ?? halfOf[1]!,
       w = s.m(text, z, "r"),
       cx = Math.min(s.w - EDGE - w / 2, Math.max((above ? 0 : left - 6) + w / 2, mid));
-    s.line("guides", `M${r1(a)} ${r1(top + 4)}V${r1(top)}H${r1(b)}V${r1(top + 4)}`, "gx-lead");
+    s.line("guides>finding", `M${r1(a)} ${r1(top + 4)}V${r1(top)}H${r1(b)}V${r1(top + 4)}`, "gx-lead");
     s.write("finding", [{ text }], cx, top - 5 - row, "middle", { halo: true });
     const under1 = (v: number | undefined, t: string) => {
       if (v === undefined) return;
@@ -759,7 +760,7 @@ export const boxes: Form = {
         { shade, text: `${cap(what(g))} ${said(g, r.mid)}` },
         { text: quarters(g) ? `Half lie between ${bare(g, r.q1!)} and ${said(g, r.q3!)}` : `Standard deviation ${said(g, r.sd!)}` },
         ...(r.lo !== undefined && r.hi !== undefined ? [{ text: `Least ${bare(g, r.lo)}, most ${said(g, r.hi)}` }] : []),
-        ...(r.n ? [{ text: `${number(r.n)} in all` }] : []),
+        ...(r.n ? [{ text: `${number(r.n)} values` }] : []),
       ],
     };
   },

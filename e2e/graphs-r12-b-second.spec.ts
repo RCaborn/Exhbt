@@ -17,7 +17,7 @@ import { file } from "./fixtures/graphs/cases/book";
 /**
  * The second pair of eyes on "the wrong mark is dark": what broke the first rules, and near misses for the mends. Every project here is made up for this file.
  */
-test("r12-b-second", async () => {
+test("The second pair of eyes on 'the wrong mark is dark'", async () => {
   const is = (what: string, good: boolean, got?: unknown) =>
     check(what, good, got === undefined ? "" : (JSON.stringify(got) ?? String(got)).slice(0, 700));
   const none = { table: "", form: "", x: "", y: [], by: "", groups: [], mark: "" };

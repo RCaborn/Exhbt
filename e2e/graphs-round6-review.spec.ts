@@ -160,7 +160,11 @@ test("162 small made-up projects: 35 faults found with them stay mended", async 
     ],
     [
       '"not significant so it may be chance" and its like are a doubt (W1, W2, W6, W7, W9, V15)',
-      () => ["W1", "W2", "W6", "W7", "W9", "V15"].every((id) => chance.test(told(p(`${id} plain`)))),
+      () =>
+        ["W1", "W2", "W6", "W7"].every((id) => chance.test(told(p(`${id} plain`)))) &&
+        // The student wrote of a margin of error or of error bars and never of chance, so their words stand and code adds none (ASKED.md, B2).
+        told(p("W9 plain")).endsWith("The lead is within the margin of error") &&
+        told(p("V15 plain")).endsWith("The error bars overlap"),
     ],
     ["a gap called by its measure is the title's gap (W3, W4)", () => ["W3", "W4"].every((id) => chance.test(told(p(`${id} plain`))))],
     [

@@ -69,7 +69,7 @@ const COULD = rx(
 );
 /** "p = 0.31". A cut-off is no result, and "p < 0.1" and "p > 0.01" settle nothing. */
 const P =
-    /\bp(?:[ -]?values?)?\s*(<=|<|=|>|\u2264|\u2265|\bwas\b|\bis\b|\bof\b|\bunder\b|\bbelow\b|\bover\b|\babove\b)\s*(\d?\.\d+(?:e-\d+)?|\d(?:\.\d+)?\s?(?:e-\d+|[\u00d7x]\s?10\s?[\u207b^-]\S+))/gi,
+    /\bp(?:[ -]?values?)?\s*(<=|<|=|>|\u2264|\u2265|\bwas\b|\bis\b|\bof\b|\bunder\b|\bbelow\b|\bover\b|\babove\b)\s*(\d(?:\.\d+)?\s?(?:e-\d+|[\u00d7x]\s?10\s?[\u207b^-][^\s,;)]+)|\d?\.\d+(?:e-\d+)?)/gi,
   CUT = /\b(?:cut-?off|threshold|alpha|set (?:at|to)|significance level|level of significance)\b/i,
   PASSED = /\bsignifican(?:t|tly|ce)\b/i,
   UNTRIED = /\b(?:if|whether|no|not|test(?:ed)? for|level|testing|marginally|borderline|nearly|almost)\b|n['\u2019]t\b/i;
@@ -259,7 +259,9 @@ function mine(c: Clause, title: string, p: About): boolean {
 
 /** What a line says of the title's own gap: it could be chance, it is hardly chance, or nothing. A line that says both of it says neither. With no title, every gap in it counts. */
 export function chanceSaid(line: string, title?: string, p: About = {}): Way | "" {
-  const l = clauses(line)
+  // "Can be lucky if the errors cancel" says when a reading would be, and nothing of the gap.
+  // "I did not run a significance test" says that nobody looked, and nothing of the gap either.
+  const l = clauses(line.replace(/\blucky (?=if\b|when\b)/gi, "").replace(UNTESTED, " "))
       .filter((c) => c.said && (title === undefined || mine(c, title, p)))
       .map((c) => c.said!.way),
     could = l.includes("could"),

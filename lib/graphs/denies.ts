@@ -1,3 +1,4 @@
+import { asCopied } from "./facing";
 import { afterwards } from "./afterwards";
 import { timesFit } from "./beside";
 import { count as countOf } from "./claims";
@@ -54,7 +55,8 @@ export function othersOf(p: Copied, paper: Pick<Paper, "grids" | "long">): strin
   return [...out];
 }
 /** Why the rows deny it, in plain words, or null. */
-export function denied(p: Copied, text: string, on: On = {}): string | null {
+export function denied(p0: Copied, text: string, on: On = {}): string | null {
+  const p = on.i === undefined ? asCopied(p0) : p0;
   const s = squash(text ?? "").replace(/[\u2018\u2019]/g, "'"),
     f = s.length < 3 || /\?/.test(s) ? null : fieldOf(p, on.others);
   if (!f) return null;

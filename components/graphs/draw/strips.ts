@@ -392,8 +392,8 @@ export function strips(s: Scene, g: Graph) {
     nameOf = sets.map((q) =>
       s.words && q.name
         ? tile && side
-          ? fitRows(s, shown.get(q)!, nameW - countW - 24, bolder(q), 2)
-          : wrap(shown.get(q)!, side ? nameW - countW - 24 : s.w - 60, s.tag, bolder(q), s.m)
+          ? fitRows(s, shown.get(q)!, nameW - Math.max(countW, s.m(q.count, z, "r")) - 24, bolder(q), 2)
+          : wrap(shown.get(q)!, side ? nameW - Math.max(countW, s.m(q.count, z, "r")) - 24 : s.w - 60, s.tag, bolder(q), s.m)
         : [""],
     );
   if (tile) {
@@ -562,7 +562,7 @@ export function strips(s: Scene, g: Graph) {
       const tick = opened
           ? `M${r1(px)} ${r1(base[k]! - h)}v${stub}M${r1(px)} ${r1(base[k]! + h)}v${-stub}`
           : `M${r1(px)} ${r1(base[k]! - h)}V${r1(base[k]! + h - (q.is.length > 1 ? 0 : 3))}`,
-        layer = !(by && !picked && !tail) && q.is.some(hot) ? ("finding" as const) : ("guides" as const);
+        layer = !(by && !picked && !tail) && q.is.some(hot) ? ("finding>guides" as const) : ("guides" as const);
       s.behind(layer, tick, `gx-mean${text || tile ? "" : " gx-faded"}`);
       s.room.line([px, base[k]! - h], [px, base[k]! + h - 3], opened ? 5 : 1);
       if (!text) return;
@@ -606,7 +606,7 @@ export function strips(s: Scene, g: Graph) {
       put = beside(k, z1, w1) ?? { x: Math.max(w0 / 2, Math.min(s.w - EDGE - w0 / 2, (a + b) / 2)), w: w0, to: "middle" as const },
       gap = put.to === "middle" ? (b >= a ? 1 : -1) * (put.w / 2 + 6) : 0;
     s.line(
-      "finding",
+      "finding>finding",
       `M${r1(a)} ${r1(from)}V${r1(yy)}${gap ? (Math.abs(b - a) > 2 * Math.abs(gap) ? `H${r1(put.x - gap)}M${r1(put.x + gap)} ${r1(yy)}` : `M${r1(b)} ${r1(yy)}`) : ""}H${r1(b)}v${r1(z1 * 0.42)}`,
       `gx-run gx-s-${on}`,
     );
@@ -1104,7 +1104,11 @@ export function few(s: Scene, g: Graph, stacked = false): void {
           cx = pair[k]![0] + push;
         s.write(
           on,
-          [{ text: q.v.text, size: big, weight: "f" }, ...rows2![k]!.map((text) => ({ text }))],
+          // Both numbers are set large, so they wait for the finding together, and each name comes in with its mark.
+          [
+            { text: q.v.text, size: big, weight: "f", at: hot ? "finding" : "marks>finding" },
+            ...rows2![k]!.map((text) => ({ text, at: hot ? ("finding>marks" as const) : ("marks" as const) })),
+          ],
           cx,
           b - R - 10 - big * LEAD - s.tag * LEAD * rows2![k]!.length,
           "middle",

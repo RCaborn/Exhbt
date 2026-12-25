@@ -11,7 +11,7 @@ import { decadeTicks, logTicks } from "../components/graphs/draw/scale";
  * Shares, rows and clouds (round six, part S), held to what a reader sees: what is drawn as a circle, which numbers stand together, what the large number is.
  * Every project here is made up for this file. Each rule has at least four cases that must change and four that must not.
  */
-test("round6-s", async () => {
+test("shares, rows and clouds (round six, part S), held to what a reader sees", async () => {
   const is = (what: string, good: () => boolean, got: () => unknown) => {
     let ok = false,
       say = "";

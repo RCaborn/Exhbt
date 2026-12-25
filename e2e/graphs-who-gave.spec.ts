@@ -6,7 +6,7 @@ import { drawn, keeps, material, seen } from "./fixtures/graphs/cases/forms-kit"
 import { is } from "./graphs";
 
 /** One list on both sides of a table: who asked whom is a count of what passed between them, and only a table of right and wrong answers is a mix-up. All made up. */
-test("who-gave", async () => {
+test("one list on both sides of a table", async () => {
   let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
     int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1)),

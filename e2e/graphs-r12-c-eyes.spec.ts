@@ -10,7 +10,7 @@ import { got, keeps, material, seen } from "./fixtures/graphs/cases/forms-kit";
 import { is } from "./graphs";
 
 /** What a second pair of eyes tried on people, their scores and the rows left out. All of these projects are made up. */
-test("r12-c-eyes", async () => {
+test("what a second pair of eyes tried on people, their scores and the rows left out", async () => {
   let seed = 19;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
     bell = () => rnd() + rnd() + rnd() - 1.5,

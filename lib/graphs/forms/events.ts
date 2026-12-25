@@ -455,7 +455,7 @@ function draw(s: Scene, g: Graph): void {
   if (F.gap) {
     const a = y(F.gap.a.t),
       b = y(F.gap.b.t);
-    s.line("finding", `M${r1(mid)} ${r1(a)}V${r1(b)}`, "gx-run gx-s-strong");
+    s.line("finding>finding", `M${r1(mid)} ${r1(a)}V${r1(b)}`, "gx-run gx-s-strong");
   }
   // Dots that would lie on each other stand out to their side, and one stem then leads to all their names.
   const turnAt = (most: number): number => rad + 3.5 + (most - 1) * pitch,
@@ -477,7 +477,8 @@ function draw(s: Scene, g: Graph): void {
       const off = sides[1 - k]!.some((o) => pile.some((q) => Math.abs(q.at - o.at) < 2 * rad + 1)) ? rad + 1 : 0;
       pile.forEach((q, out) => {
         const hot = F.hot.has(q.e.k),
-          layer = hot ? ("finding" as const) : ("groups" as const),
+          layer = hot ? ("finding>groups" as const) : ("groups" as const),
+          names = hot ? ("finding>marks" as const) : layer,
           cy = q.at,
           ly = q.y + row / 2,
           cx = mid + d * (off + out * pitch),
@@ -491,7 +492,7 @@ function draw(s: Scene, g: Graph): void {
         const from = mid + d * (off + end * pitch + rad + 1.5),
           turn = mid + d * Math.min(rad + stem - 3, Math.max(turnAt(most), off + end * pitch + rad + 2));
         s.line(
-          hot ? "finding" : "guides",
+          hot ? "finding>groups" : "guides>groups",
           `M${r1(from)} ${r1(ey)}H${r1(turn)}L${r1(x1 - d * 3)} ${r1(ly)}H${r1(x1 + d * 1)}`,
           `gx-lead${hot ? "" : " gx-tick"}`,
         );
@@ -499,10 +500,10 @@ function draw(s: Scene, g: Graph): void {
           year: Line = { text: q.year, weight: hot ? "b" : "r", tick: true, ...(hot ? {} : { tone: "muted" as const }) };
         if (stack) {
           s.write(layer, [year], xt, q.y, at, { halo: true });
-          s.write(layer, q.lines, xt, q.y + row, at, { halo: true });
+          s.write(names, q.lines, xt, q.y + row, at, { halo: true });
         } else {
           s.write(layer, [year], xt, q.y, at, { halo: true });
-          s.write(layer, q.lines, xt + d * yearW, q.y, at, { halo: true });
+          s.write(names, q.lines, xt + d * yearW, q.y, at, { halo: true });
         }
       });
     }
@@ -515,7 +516,7 @@ function draw(s: Scene, g: Graph): void {
         on = !F.gap && E.some((e) => e.side === k && F.hot.has(e.k)) && !E.some((e) => e.side !== k && F.hot.has(e.k)),
         lines = fitRows(s, `${sideName(g, k)}`, (k ? W - mid : mid) - 26, "b", s.phone ? 2 : 1);
       s.write(
-        "groups",
+        "groups>marks",
         lines.map((text) => ({ text, weight: on ? ("b" as const) : ("r" as const) })),
         mid + d * (rad + stem + 5),
         head - 12 - lines.length * row,
@@ -633,8 +634,8 @@ function piled(s: Scene, g: Graph, E: Event1[]): void {
   let foot = y0 + dn + 6;
   if (pair) {
     const hot = (k: number) => hotE.some((e) => e.side === k);
-    s.write("groups", [{ text: sideName(g, 1), weight: hot(1) ? "b" : "r" }], 0, 0);
-    s.write("groups", [{ text: sideName(g, 0), weight: hot(0) ? "b" : "r" }], 0, foot + 2);
+    s.write("groups>marks", [{ text: sideName(g, 1), weight: hot(1) ? "b" : "r" }], 0, 0);
+    s.write("groups>marks", [{ text: sideName(g, 0), weight: hot(0) ? "b" : "r" }], 0, foot + 2);
     foot += row + 4;
   }
   const eras = erasIn(E),
@@ -662,7 +663,7 @@ function piled(s: Scene, g: Graph, E: Event1[]): void {
     const a = x(F.gap.a.t),
       b = x(F.gap.b.t),
       [n, t] = gapSaid(g, F.gap, E);
-    s.line("finding", `M${r1(a)} ${r1(y0)}H${r1(b)}`, "gx-run gx-s-strong");
+    s.line("finding>finding", `M${r1(a)} ${r1(y0)}H${r1(b)}`, "gx-run gx-s-strong");
     near(s, "finding", t, { x: (a + b) / 2, y: y0 - 6 }, box, { big: n, prefer: [0, -1] });
   }
   if (span) {
@@ -812,7 +813,7 @@ export const events: Form = {
         P[hot ? "strong" : "soft"].push([px, py]);
         marks.push({ x: px, y: py, k: e.i, shade: hot ? "strong" : "soft" });
       }
-      if (F.gap) s.line("finding", `M${r1(x(F.gap.a.t))} ${r1(mid)}H${r1(x(F.gap.b.t))}`, "gx-run gx-s-strong");
+      if (F.gap) s.line("finding>finding", `M${r1(x(F.gap.a.t))} ${r1(mid)}H${r1(x(F.gap.b.t))}`, "gx-run gx-s-strong");
       s.marks("marks", "soft", P.soft, R * 0.92);
       s.marks("finding", "strong", P.strong, R);
       answers(
@@ -846,7 +847,7 @@ export const events: Form = {
     }
     if (b) s.line("marks", b, "gx-hair gx-s-soft");
     if (a) s.line("finding", a, "gx-hair gx-s-strong");
-    if (F.gap) s.line("finding", `M${r1(x(F.gap.a.t))} ${r1(mid)}H${r1(x(F.gap.b.t))}`, "gx-run gx-s-strong");
+    if (F.gap) s.line("finding>finding", `M${r1(x(F.gap.a.t))} ${r1(mid)}H${r1(x(F.gap.b.t))}`, "gx-run gx-s-strong");
     s.marks("marks", "soft", P.soft, rad);
     s.marks("finding", "strong", P.strong, rad * 1.1);
     answers(

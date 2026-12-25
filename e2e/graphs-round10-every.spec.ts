@@ -4,7 +4,7 @@ import { fill } from "../components/graphs/draw/text";
 import { is } from "./graphs";
 
 /** "Both", "each", "neither", "all three": a title that says so of every one stands where every one bears it out, and gives way where one doesn't. */
-test("round10-every", async () => {
+test("'Both', 'each', 'neither', 'all three'", async () => {
   const base = {
       finding: "",
       acrossName: "",

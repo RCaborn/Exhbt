@@ -309,7 +309,7 @@ export function spreads(s: Scene, g: Graph) {
   s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis");
   sets.forEach((_, k) => {
     const p = line(k),
-      on = on1[k] ? "groups" : "marks",
+      on = on1[k] ? "groups>marks" : "marks",
       tone = shade(k);
     s.line(
       on,
@@ -336,7 +336,7 @@ export function spreads(s: Scene, g: Graph) {
   };
   sets.forEach((q, k) => {
     s.marks(
-      on1[k] ? "groups" : "marks",
+      on1[k] ? "groups>marks" : "marks",
       shade(k),
       thin(q.v).map((v, i): [number, number] => [x(v), ry + 2 + ((i * 0.61803) % 1) * (strip - 8)]),
       (s.look.dot / 2) * (q.v.length > 700 ? 0.55 : 0.9),

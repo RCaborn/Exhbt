@@ -590,7 +590,7 @@ function named(s: Scene, name: string, [x, y]: [number, number], box: { x: numbe
       if (!best || c < best.c) best = { x: px, y: py, c };
     }
   if (!best) {
-    under(s, `The dark line is ${name}.`);
+    under(s, `The bold line is ${name}.`);
     return;
   }
   const ex = Math.max(best.x, Math.min(best.x + b.w, x)),
@@ -724,13 +724,13 @@ function draw(s: Scene, g: Graph): void {
     mh = s.size(mid).h,
     hh = s.size(hold).h,
     tx = end + 8;
-  if (nums[0]) s.write("groups", [lim(nums[0]!)], tx, at[0]! - (fan ? big * 0.62 : row / 2));
+  if (nums[0]) s.write("groups>guides", [lim(nums[0]!)], tx, at[0]! - (fan ? big * 0.62 : row / 2));
   s.write("finding", mid, tx, at[1]! - mz * 0.62);
-  if (nums[2]) s.write("groups", [lim(nums[2]!)], tx, at[2]! - (fan ? big * 0.62 : row / 2));
+  if (nums[2]) s.write("groups>guides", [lim(nums[2]!)], tx, at[2]! - (fan ? big * 0.62 : row / 2));
   const under1 = at[1]! - mz * 0.62 + mh,
     room = at[2]! - row / 2 - under1;
-  if (room > hh + 8) s.write("groups", hold, tx, under1 + (room - hh) / 2);
-  else s.write("groups", hold, tx, at[2]! + row / 2 + 4);
+  if (room > hh + 8) s.write("groups>guides", hold, tx, under1 + (room - hh) / 2);
+  else s.write("groups>guides", hold, tx, at[2]! + row / 2 + 4);
   s.h = footAxis(s, x, tx0, foot + row + 2, left, right, S.axis);
   s.write("ground", [{ text: S.down, tone: "muted" }], 0, foot + 4);
   const N = noteOf(g),

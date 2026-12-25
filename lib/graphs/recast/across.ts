@@ -116,6 +116,15 @@ export const across: Reading = (m) =>
         )
         .filter((r) => r.at(-1) !== null && (!by || r[0]));
     if (cells.length < 8) return [];
+    // The same numbers at every step, dealt out afresh, are lanes, seats or places: an average of them along the steps is the same for ever, and a height for each says nothing.
+    const dealt = s.cols.map((c) =>
+      rows
+        .map((i) => at(t, c, i))
+        .filter((v) => v !== null)
+        .sort((a, b) => Number(a) - Number(b))
+        .join(),
+    );
+    if (rows.length > 2 && new Set(dealt).size === 1 && new Set(rows.map((i) => at(t, s.cols[0]!, i))).size > 2) return [];
     const thing =
       over.name ??
       /\b(glucose|concentration|temperature|height|weight|absorbance|score|strength|growth|release|yield|pressure|speed|level|volume|length|activity|pain)\b/i

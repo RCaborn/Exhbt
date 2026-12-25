@@ -908,7 +908,7 @@ function cross(s: Scene, g: Graph, q: Net, p: Point): void {
     if (ph) {
       const over = k < Math.ceil(K / 2);
       s.write(
-        "groups",
+        "groups>marks",
         [{ text: t, weight: "b" }],
         EDGE,
         over ? Math.max(top, Math.min(...mine.map((m) => m.y)) - 32) : Math.max(...mine.map((m) => m.y)) + 13,
@@ -917,7 +917,7 @@ function cross(s: Scene, g: Graph, q: Net, p: Point): void {
       );
     } else
       s.write(
-        "groups",
+        "groups>marks",
         [{ text: t, weight: "b" }],
         cx,
         k >= Math.ceil(K / 2) && K > 2 ? Math.max(...mine.map((m) => m.y)) + 12 : Math.max(top, Math.min(...mine.map((m) => m.y)) - 28),
@@ -950,7 +950,7 @@ function cross(s: Scene, g: Graph, q: Net, p: Point): void {
         );
       } else
         s.write(
-          "guides",
+          "guides>finding",
           fitRows(s, t, band - 40, "r", 3).map((x) => ({ text: x, tone: "muted" as const })),
           hub.x,
           H + 6,
@@ -1107,7 +1107,9 @@ function ego(s: Scene, g: Graph, q: Net, p: Point): void {
         const id = `${right}${low}`;
         if (used.has(id)) continue;
         used.add(id);
-        s.write("groups", [{ text: t, weight: "b" }], right ? W - EDGE : EDGE, low ? cy + ry - z * 0.6 : 0, right ? "end" : "start", { halo: true });
+        s.write("groups>marks", [{ text: t, weight: "b" }], right ? W - EDGE : EDGE, low ? cy + ry - z * 0.6 : 0, right ? "end" : "start", {
+          halo: true,
+        });
         break;
       }
     });
@@ -1133,7 +1135,7 @@ function names6(s: Scene, q: Net, p: Point, at: Map<number, Spot>, ids: number[]
     for (const dy of [0, -15, 15]) {
       const b = { x, y: m.y + dy - size.h / 2, w: size.w, h: size.h };
       if (b.x < 0 || b.x + b.w > s.w || !s.room.free(b, 3) || s.room.over(b, 1e9)) continue;
-      beside(s, "groups", [{ text: t }], right ? x : m.x - 11, m.y + dy, right ? "start" : "end");
+      beside(s, "groups>marks", [{ text: t }], right ? x : m.x - 11, m.y + dy, right ? "start" : "end");
       n++;
       left -= w;
       break;
@@ -1211,8 +1213,8 @@ function facing(s: Scene, g: Graph, q: Net, p: Point): void {
     r,
   );
   dots(s, "finding", "strong", [[hub.x, hub.y]], ph ? 8 : 10);
-  s.write("groups", [{ text: q.sides[mine] ?? "", tone: "muted" }], x0, 0, "end");
-  s.write("groups", [{ text: other, tone: "muted" }], x1, 0);
+  s.write("groups>marks", [{ text: q.sides[mine] ?? "", tone: "muted" }], x0, 0, "end");
+  s.write("groups>marks", [{ text: other, tone: "muted" }], x1, 0);
   // The finding's number and name stand outside the column, level with its dot.
   const tail = p.load ? name : name,
     lines = [
@@ -1231,7 +1233,7 @@ function facing(s: Scene, g: Graph, q: Net, p: Point): void {
     if (!pick.has(k) || !real(t) || words(t) > room || m.y - last < z * LEAD + 1) continue;
     const rows = fitRows(s, t, W - x1 - 14, "r", 1);
     if (rows.length > 1 || s.m(rows[0] ?? "", z, "r") > W - x1 - 13) continue;
-    beside(s, "groups", [{ text: rows[0]! }], x1 + 11, m.y);
+    beside(s, "groups>marks", [{ text: rows[0]! }], x1 + 11, m.y);
     last = m.y;
     room -= words(t);
   }
@@ -1363,7 +1365,7 @@ function flows(s: Scene, g: Graph, q: Net, p: Point): void {
     [A, YA, x0 - 10, "end"],
     [B, YB, x1 + 10, "start"],
   ] as const)
-    for (const i of S) beside(s, i === p.hub ? "finding" : "groups", rows(i), x, Y.get(i)! + tall(i) / 2, a);
+    for (const i of S) beside(s, i === p.hub ? "finding>marks" : "groups>marks", rows(i), x, Y.get(i)! + tall(i) / 2, a);
   s.h = top + high + 8;
   answers(
     s,

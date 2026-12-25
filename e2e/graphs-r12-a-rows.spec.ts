@@ -9,7 +9,7 @@ import { is } from "./graphs";
  * A title is refused only when a row it speaks of, with its number, says otherwise. The row is the one the title names; failing that the row for all of them together;
  * failing that any row that bears it out. And a picture that prints how far each number could be out answers by itself whether the finding could be chance.
  */
-test("r12-a-rows", async () => {
+test("a title is refused only when a row it speaks of, with its number, says otherwise", async () => {
   const DOUBT = "Five of the results had confidence intervals that crossed zero, so on their own they could be chance.",
     est = (who: string, l: [string, number, number, number][], what: string) => [[who, what, "95% CI lower", "95% CI upper"], ...l];
   const POOLED: [string, (string | number)[][], string, string, string[]][] = [

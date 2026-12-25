@@ -615,9 +615,10 @@ The heavier the load, the slower the turn.
     const one = await seen(kitchen("I weighed the bins every night for five weeks.")),
       two = await seen(kitchen("I weighed the bins every night for five weeks.", "Week,Day,Waste (kg)", (i) => String(i + 1))),
       three = await seen(kitchen("I weighed the bins for the whole of the autumn term."));
-    is("the kitchen: a row under Week and Night is a night, however long it went on", /"row":"night"/.test(one.words), one.words);
-    is("the kitchen: and a day where the column says Day", /"row":"day"/.test(two.words), two.words);
-    is("the kitchen: and a night where the write-up counts nothing", /"row":"night"/.test(three.words), three.words);
+    // 25 rows and five values under Night: nothing tells 25 nights apart, so they are readings (ASKED.md, B2).
+    is("the kitchen: a row under Week and Night is a reading, however long it went on", /"row":"reading"/.test(one.words), one.words);
+    is("the kitchen: and where the column says Day", /"row":"reading"/.test(two.words), two.words);
+    is("the kitchen: and where the write-up counts nothing", /"row":"reading"/.test(three.words), three.words);
     for (const [n, q] of [
       ["in words", one],
       ["in numbers", two],

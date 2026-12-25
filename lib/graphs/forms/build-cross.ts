@@ -469,7 +469,7 @@ export function draw(s: Scene, f: Form, g: Graph): void {
         { text: `${printed(g, c)}`, weight: "f", size: big },
         ...(s.phone ? [{ text: `${one(g)} to` }, { text: to.slice(3) }] : [{ text: `${one(g)} ${to}` }]),
       ];
-    s.line("guides", `M${r1(cx)} ${r1(cy + 7)}V${r1(foot)}`, "gx-axis gx-guide");
+    s.line("guides>finding", `M${r1(cx)} ${r1(cy + 7)}V${r1(foot)}`, "gx-axis gx-guide");
     s.ring("finding", cx, cy, 6);
     const sz = s.size(lines),
       spots = [
@@ -500,7 +500,7 @@ export function draw(s: Scene, f: Form, g: Graph): void {
         q = s.size(L1);
       s.line("finding", `M${r1(px)} ${r1(ya)}V${r1(yb)}`, "gx-run gx-s-ink");
       if (!put.some((b) => b.x < px + 2 && b.x + b.w > px - 2 && b.y + b.h > Math.max(ya, yb)))
-        s.line("guides", `M${r1(px)} ${r1(Math.max(ya, yb))}V${r1(foot)}`, "gx-axis gx-guide");
+        s.line("guides>finding", `M${r1(px)} ${r1(Math.max(ya, yb))}V${r1(foot)}`, "gx-axis gx-guide");
       put.push({ x: px - 1, y: Math.min(ya, yb), w: 2, h: foot - Math.min(ya, yb) });
       const at2 = [
         [px - q.w / 2, Math.max(ya, yb) + 10],
@@ -643,7 +643,7 @@ export const count = (g: Graph, brief: boolean): string => {
     ? brief
       ? "The thin lines are the loss or gain."
       : `Each thin line is the loss or gain at that many ${one(g)}.`
-    : `The thin lines are the gap between the two${brief ? "" : ", dark once they have crossed"}.`;
+    : `The thin lines are the gap between the two${brief ? "" : ", bold once they have crossed"}.`;
 };
 export function facts(g: Graph): Vouched[] {
   const R = rowsOf(g),

@@ -37,7 +37,7 @@ function same(m: ReturnType<typeof settle>, s: GraphSection): Choice | null {
     const g = compose(m, view, { origin: "person", ids: m.ids });
     if (!g.data) continue;
     const extra = Object.fromEntries((["thin", "clamp", "notes"] as const).flatMap((k) => (g.recipe[k] ? [[k, g.recipe[k]]] : [])));
-    const recipe = { ...refigured(lessOf(r, ["data", "thin", "clamp", "notes", "only", "holds", "gap", "chance", "unclear"]), was, g.data), ...extra, table: g.recipe.table, from: g.recipe.from };
+    const recipe = { ...refigured(lessOf(r, ["data", "thin", "clamp", "notes", "only", "holds", "chance", "unclear"]), was, g.data), ...extra, table: g.recipe.table, from: g.recipe.from };
     if (checkGraph(recipe, g.data).ok) return { id: "same", name: "The same graph", recipe, rows: g.data };
   }
   return null;

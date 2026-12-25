@@ -361,9 +361,9 @@ function level(
     for (const x of I) {
       const t = BT.get(x)!,
         z1 = s.size(t);
-      s.write(lit(x) ? "finding" : "groups", t, X(x.deep) + (wide[x.deep]! - 1) / 2, at(x) - z1.h / 2, "middle");
+      s.write(lit(x) ? "finding>marks" : "groups>marks", t, X(x.deep) + (wide[x.deep]! - 1) / 2, at(x) - z1.h / 2, "middle");
     }
-    E.forEach((x, i) => s.write(lit(x) ? "finding" : "groups", T[i]!, gate + zone + 6, at(x) - s.size(T[i]!).h / 2));
+    E.forEach((x, i) => s.write(lit(x) ? "finding>marks" : "groups>marks", T[i]!, gate + zone + 6, at(x) - s.size(T[i]!).h / 2));
   }
   s.h = tile ? H : Math.max(...E.map((x, i) => at(x) + row[i]! / 2), ...I.map((x) => at(x) + tall(x) / 2)) + 4;
   answers(s, form, g, marks, [f.k]);
@@ -498,8 +498,8 @@ export function countForks(g: Graph, brief: boolean): string {
     return q.hits
       ? brief
         ? `Threads past the line ${ran(q)}.`
-        : `${number(q.root.n)} in all. Threads that run past the line are those that ${ran(q)}.`
-      : `${number(q.root.n)} in all, parted by each question.`;
+        : `${number(q.root.n)} records in all. Threads that run past the line are those that ${ran(q)}.`
+      : `${number(q.root.n)} records, parted by each question.`;
   return q.hits
     ? brief
       ? `${number(q.root.n)} ${q.who}. Threads past the line ${ran(q)}.`

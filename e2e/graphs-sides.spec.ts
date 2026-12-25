@@ -9,7 +9,7 @@ import { faults } from "./fixtures/graphs/cases/clear";
 import { is } from "./graphs";
 
 /** Two things measured side by side: two lines from nothing in each row, no line between them, and the one the title is about dark. */
-test("sides", async () => {
+test("two things measured side by side", async () => {
   const cell = (t: string): Cell | null => {
     if (!t) return null;
     const m = /-?[\d,.]+/.exec(t)![0].replace(/,/g, "");
