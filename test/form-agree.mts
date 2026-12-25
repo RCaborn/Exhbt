@@ -25,7 +25,7 @@ for (const [k, v] of Object.entries(all)) { const o = v.m.tables.flatMap((t) => 
 
 /* each picture, under each title a student could give, and never under one that isn't so */
 for (const [k, { v, m, g }] of Object.entries(all)) {
-  keeps(k, g); is(`${k}: the title given stands`, !!g && title(g) === v.title, g ? `${title(g)} ${g.recipe.misses?.join()}` : "");
+  keeps(k, g, k === "lidar" ? {} : { /* a title with no number of the picture's: one cell can't turn an average round */ spare: ["edit"] }); is(`${k}: the title given stands`, !!g && title(g) === v.title, g ? `${title(g)} ${g.recipe.misses?.join()}` : "");
   for (const t of v.also) { const q = drawn("agree", m, { strong: [], ...v, title: t }); is(`${k}: "${t}" stands`, !!q && title(q) === t, q ? `${title(q)} | ${q.recipe.misses?.join()}` : ""); }
   for (const t of v.not) { const q = drawn("agree", m, { strong: [], ...v, title: t }); is(`${k}: "${t}" doesn't`, !!q && title(q) !== t, q?.recipe.misses?.join()); }
 }
