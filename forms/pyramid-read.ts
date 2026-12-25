@@ -64,6 +64,8 @@ const SMALL = 5;
 const VALS = (c: Col, rows: readonly number[]) => rows.map((i) => (has(c, i) ? c.num![i]! : null));
 const sum = (v: readonly (number | null)[]) => v.reduce<number>((a, x) => a + (x ?? 0), 0);
 
+/** Its own words, less a count or a sign of one: "Day staff (n)" is day staff. */
+const plainSide = (t: string): string => squash(t.replace(/[_]+/g, " ").replace(/\([^)]*\)|%|#|\b(?:number of|count of|share of|n)\b/gi, " "));
 /** The words the write-up has for the two sides, where the file says only "female" and "male", or F and M. */
 function called(a: string, b: string, text: string): [string, string] {
   if (!sexes(a, b)) return [cap(a), cap(b)]; const first = /^(?:f|w|g)/i.test(a), pair = /\bwomen\b/i.test(text) && /\bmen\b/i.test(text) ? ["Women", "Men"] : /\bgirls\b/i.test(text) && /\bboys\b/i.test(text) ? ["Girls", "Boys"] : /^(?:girl|boy)/i.test(a) ? ["Girls", "Boys"] : /^(?:wom|men|man)/i.test(a) ? ["Women", "Men"] : ["Female", "Male"]; return first ? [pair[0]!, pair[1]!] : [pair[1]!, pair[0]!];
@@ -99,7 +101,7 @@ function wide(t: Table, c: Col, S: NonNullable<ReturnType<typeof stepsIn>>, rows
   // Two groups by other names: counts of the same things and nothing else beside them but their sum.
   const rest = nums.filter((q) => !/^(?:total|all|both|sum|everyone|overall|persons?|)$/i.test(q.word) && !/\b(?:total|both|all)\b/i.test(q.raw)); if (rest.length !== 2) return null; const [p, q] = rest as [typeof rest[0], typeof rest[0]]; if (p.year || q.year || MEASURED.test(p.raw.replace(/_/g, " ")) || MEASURED.test(q.raw.replace(/_/g, " ")) || p.q.unit !== q.q.unit && (p.q.unit || q.q.unit) || p.q.unit && p.q.unit !== "%" || /^[a-z]?\d*$/i.test(p.word) || /^[a-z]?\d*$/i.test(q.word) || p.q.dp > 1 || !new RegExp(`\\b${p.word.replace(/[^\w ]/g, ".")}`, "i").test(text) && S.kind !== "answer") return null;
   if (S.kind === "band" && !/\b(?:per cent|people|students?|pupils?|staff|patients?|customers?|members?|players?|runners?|visitors?|respondents?|households?|goals?|tries|points)\b|%/i.test(`${text} ${p.raw} ${q.raw}`)) return null;
-  return settle({ ...base, sides: [cap(p.word), cap(q.word)], a: put(p.q), b: put(q.q), parts: { name: c.name, a: p.q.name, b: q.q.name }, dp: p.q.dp, unit: p.q.unit });
+  return settle({ ...base, sides: [cap(plainSide(p.raw)), cap(plainSide(q.raw))], a: put(p.q), b: put(q.q), parts: { name: c.name, a: p.q.name, b: q.q.name }, dp: p.q.dp, unit: p.q.unit });
 }
 function long(t: Table, c: Col, S: NonNullable<ReturnType<typeof stepsIn>>, rows: readonly number[], text: string): Read | null {
   const words = t.cols.filter((q) => q !== c && !q.made && (sided(q) || q.type === "date" || q.type === "order" || q.type === "number")), sum0 = /^(?:all|both|total|persons?|people|everyone)(?: (?:sexes|persons|people|groups))?$/i;
@@ -126,7 +128,7 @@ function each(t: Table, rows: readonly number[], text: string): Read | null {
 const PEOPLE = "patients|people|residents|pupils|students|staff|employees|members|players|goals|points|tries|respondents|visitors|customers|voters|prisoners|workers|nurses|teachers|volunteers|runners|swimmers|users|passengers|clients|donors|participants|households|children|adults|deaths|cases|births|births|birds|deer|fish|trees|animals|doctors|academics|candidates|apprentices|graduates|answers";
 /** "8,419 patients", in the write-up's own word for them. */
 export function thing(r: Read, t: Table, m: Material, measure = ""): string {
-  const text = `${m.wrote ?? m.text} `, all = Math.round(sum(r.a) + sum(r.b)), near = r.share ? null : new RegExp(`\\b${String(all).replace(/\B(?=(\d{3})+(?!\d))/g, ",?")} (?:[a-z]+ )?(${PEOPLE})\\b`, "i").exec(text), heads = [measure, r.parts.n ?? "", ...(t.over ?? []), t.caption ?? "", r.parts.a ?? ""].join(" "), said = new RegExp(`\\b(${PEOPLE})\\b`, "i").exec(heads); if (near) return near[1]!.toLowerCase(); if (said) return said[1]!.toLowerCase();
+  const text = `${m.wrote ?? m.text} `, all = Math.round(sum(r.a) + sum(r.b)), near = r.share ? null : new RegExp(`\\b${String(all).replace(/\B(?=(\d{3})+(?!\d))/g, ",?")} (?:[a-z]+ )?(${PEOPLE})\\b`, "i").exec(text), heads = [measure, r.parts.n ?? "", ...(t.over ?? []), t.caption ?? "", r.parts.a ?? ""].join(" "), said = new RegExp(`\\b(${PEOPLE})\\b`, "i").exec(heads); if (near) return near[1]!.toLowerCase(); if (said && !(r.kind === "answer" && said[1]!.toLowerCase() === "staff")) return said[1]!.toLowerCase();
   const goals = /^(?:for|scored)$/i.test(r.sides[0]) || /^(?:for|scored)$/i.test(r.sides[1]); if (goals) return new RegExp("\\b(goals|points|tries)\\b", "i").exec(text)?.[1]?.toLowerCase() ?? "goals"; if (r.kind === "answer") return new RegExp(`\\b(${PEOPLE.replace("answers", "xx")})\\b`, "i").exec(text)?.[1]?.toLowerCase() ?? "people"; const many = [...text.matchAll(new RegExp(`\\b(${PEOPLE})\\b`, "gi"))].map((q) => q[1]!.toLowerCase()).filter((w) => !/^(?:children|adults|cases|deaths|births)$/.test(w)), top = [...new Set(many)].sort((p, q) => many.filter((w) => w === q).length - many.filter((w) => w === p).length)[0]; return top ?? "people";
 }
 /** The rows as the picture's own data and settings. */
