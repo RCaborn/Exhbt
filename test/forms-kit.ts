@@ -109,6 +109,10 @@ export function keeps(name: string, g: Checked | null | undefined, o: Keep = {})
       }
       say(`emptied of its ${c.name} it still holds`, !broke, broke);
     }
+  // A server keeps 12,000 characters of a graph without its rows (RECIPE_LIMITS in the site), and refuses one that holds more.
+  const { data: _rows, sketch: _tile, ...bare } = g.recipe as Checked["recipe"] & { sketch?: unknown },
+    long = JSON.stringify(bare).length;
+  say("is no longer than a server keeps", long < 12_000, `${long} characters`);
   // What an editor calls each number: a line of its own for every one, with nothing left unfilled and never the words kept for a search.
   const F = namedFacts(read(g)),
     odd = F.find(
