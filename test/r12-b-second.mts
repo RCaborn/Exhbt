@@ -52,6 +52,7 @@ const words = (g: Checked, w: number) =>
   // Near misses.
   is("the thing comes first", hadIt(N, "Music helped recall more than quiet did") === "Music", hadIt(N, "Music helped recall more than quiet did"));
   is("more than doubled", hadIt(N, "Recall more than doubled with music") === "Music", hadIt(N, "Recall more than doubled with music"));
+  is("over the winter", hadIt(["No fence", "Fence"], "Over winter the fence saved most of the kale") === "Fence");
   is("than usual", hadIt(N, "Pupils sat longer than usual with music on") === "Music");
   is("a finding of no difference", hadIt(N, "Music made no difference to recall") === null);
   is(
@@ -175,6 +176,27 @@ const words = (g: Checked, w: number) =>
   is("a comma and the other way", of("Beans grew faster in sheep wool, slower in bare soil") === "0>2/1");
   is("unlike comes first", of("Unlike bare soil, sheep wool kept the slugs off") === "0>2/1", of("Unlike bare soil, sheep wool kept the slugs off"));
   is("a third the title names isn't grey", of("Beans were taller in sheep wool than in bark or bare soil", [0, 1]) === "0>1/");
+  {
+    const R = ["Route A", "Route B", "Route C"].map((n, k) =>
+        line(
+          k,
+          n,
+          C[k]!.at.map((q) => q.y),
+        ),
+      ),
+      on = (t: string) => {
+        const q = cast(t, R, [0, 1]);
+        return q && `${q.first}>${q.second}/${q.rest.join()}`;
+      };
+    is("names that differ by a letter", on("Route B filled up faster than route A") === "1>0/2", on("Route B filled up faster than route A"));
+    is("and the letter alone", on("Route A filled up faster than B") === "0>1/2", on("Route A filled up faster than B"));
+    is(
+      "all three",
+      on("Route A was busier than route C but quieter than route B") === "0>1/",
+      on("Route A was busier than route C but quieter than route B"),
+    );
+    is("both at once", on("Route A and route B both filled up faster than route C") === null);
+  }
   // Near misses.
   is("both of them", of("Sheep wool and bark both beat bare soil", [0, 1]) === null);
   is("neither", of("Neither bark nor sheep wool beat bare soil", [0, 1]) === null);

@@ -30,7 +30,7 @@ const LACK = /^(?:no|without|not|non|un-?)\b[ -]*|[ -]*\b(?:off|absent|free|remo
   LESS =
     /\b(?:without|no|not|never|off|lack(?:ed|ing)?|less|fewer|remov\w*|skip\w*|stopp?\w*|dropp\w*|tak(?:e|en|ing) (?:away|out)|(?:left|leav(?:e|ing)) out|cutting|missing|absen\w+|withdraw\w*|bare|free|untreated|unless|until|before)\b/i,
   /** What stands after these is what the other was held against: "Quiet beat music", "faster than dough with a starter". "More than doubled" is a size. */ THAN =
-    /\b(?:than(?! (?:usual|before|expected|half|halv\w*|doubl\w*|tripl\w*|twice|\d|a (?:third|quarter)|one|two|three)\b)|beats?|outdid|outscored|outperformed|against|versus|vs|over|unlike|compared (?:with|to))\b(?: \p{L}+){0,3}? (?=\p{L}*$)/iu,
+    /\b(?:than(?! (?:usual|before|expected|half|halv\w*|doubl\w*|tripl\w*|twice|\d|a (?:third|quarter)|one|two|three)\b)|beats?|outdid|outscored|outperformed|versus|vs|unlike|compared (?:with|to))\b(?: \p{L}+){0,3}? (?=\p{L}*$)/iu,
   stem = (w: string) => w.toLowerCase().replace(/(?:ing|ed|es|s|e)$/, ""),
   words = (s: string) => (s.match(/[\p{L}]{3,}/gu) ?? []).map(stem);
 /** "No music", "Fan off". */
