@@ -18,8 +18,15 @@ function letters(cap: string, said: Sentence[]): string | undefined {
 }
 /** A lone letter over a column of centimetres is the length the write-up keeps mentioning. */
 const LETTERS: [string, RegExp][] = [["length", /^[cmk]?m$/], ["height", /^[cmk]?m$/], ["distance", /^[cmk]?m$/], ["width", /^[cmk]?m$/], ["time", /^(ms|s|min|h)$/], ["temperature", /^(\u00b0C|K)$/], ["mass", /^[mk]?g$/], ["voltage", /^m?V$/], ["volume", /^(m?l|m\u00b3|cm\u00b3)$/], ["current", /^m?A$/], ["force", /^k?N$/], ["pressure", /^k?Pa$/], ["angle", /^\u00b0$/]];
+/** A heading that is only a unit, "rpm" or "kPa", is what the write-up sets in it: "stirring speeds from 200 to 800 rpm" makes it the stirring speed. */
+function ofUnit(name: string, said: Sentence[]): string | null {
+  if (!/^[A-Za-z\u00b0\u00b5%/]{1,6}$/.test(name) || !/^(?:[a-z]{2,4}|[a-zA-Z]*[A-Z][a-zA-Z]*)$/.test(name) || SHORT[name.toLowerCase()]) return null; const got = new Map<string, number>(), num = "\\d[\\d.,]*", re = new RegExp(`\\b([a-z]{3,}(?:[ -][a-z]{3,})?),? (?:(?:was|were|is|set|kept|held|fixed|of|at|from|between|to) ){1,3}(?:${num}(?: ?${name})?(?:,? (?:to|and|or) |, )){0,8}${num} ?${name}(?![A-Za-z])`, "gi");
+  for (const s of said) for (const m of s.text.matchAll(re)) { const w = m[1]!.toLowerCase().split(/ (?=[a-z]+$)/), last = w[w.length - 1]!; if (/(?:ed|ing|ly)$|^(?:run|test|set|one|two|three|four|five|six|seven|eight|nine|ten|value|reading|setting|level|step|result|sample|which|that|this|than|with|and|but|the|then|them|they|again|both|each|was|were|only|exposure|image|using|about|over|compare)s?$/.test(last)) continue; const lead = w.length > 1 && !/(?:ed|ly)$|^(?:the|one|two|three|four|five|six|seven|eight|nine|ten|and|but|with|for|our|its|each|all|both|several|different|various|this|that|these|those|had|has|was|were|a|an|at|of|used)$/.test(w[0]!) ? `${w[0]} ` : "", k = `${lead}${single(last) || last}`; got.set(k, (got.get(k) ?? 0) + 1); }
+  const best = [...got].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0]; return best ? best[0] : null;
+}
 export function spell(name: string, said: Sentence[], unit?: string): string {
   if (/^[A-Za-z]$/.test(name) && unit) { const w = LETTERS.find(([w, u]) => w[0] === name.toLowerCase() && u.test(unit) && said.filter((s) => new RegExp(`\\b${w}s?\\b`, "i").test(s.text)).length > 1); return w ? w[0] : name; }
+  const thing = ofUnit(name, said); if (thing) return `${thing}, ${name}`;
   const out = name.replace(/\b[A-Z]{2,4}\b/g, (w, at) => { const full = letters(w, said); return full ? (at === 0 ? same(full, w) : full) : w; }).replace(/\b[A-Za-z]{2,4}\b\.?/g, (w) => { const full = SHORT[w.replace(".", "").toLowerCase()]; return full ? same(full, w) : w; });
   return out.length <= 40 ? out : name;
 }

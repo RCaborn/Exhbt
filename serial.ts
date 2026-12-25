@@ -16,7 +16,7 @@ export function placesRow(t: Table, c: Col): boolean {
   if (!c.num || c.work || c.unit) return false; if (stepNo(c, t.n)) return true;
   if (c.dp || !/^(?:week|wk|day|month|year|visit|round|session|trial|period|block|wave|term|quarter|lap)(?:[\s_-]*(?:no|nr|num|number|#))?$/i.test(plainName(c.name).trim().replace(/\.$/, ""))) return false;
   // It goes up with the date all the way along: the same thing told twice.
-  return t.cols.some((d) => { if (d.type !== "date" || !d.v) return false; let last = -Infinity, n = 0; const rows = [...Array(t.n).keys()].filter((i) => t.keep[i] && has(c, i) && d.v![i] !== null && d.v![i] !== undefined).sort((a, b) => d.v![a]! - d.v![b]!); for (const i of rows) { const v = c.num![i]!; if (v < last) return false; last = v; n++; } return n >= 4; });
+  return t.cols.some((d) => { if (d.type !== "date" || !d.num) return false; let last = -Infinity, n = 0; const rows = [...Array(t.n).keys()].filter((i) => t.keep[i] && has(c, i) && has(d, i)).sort((a, b) => d.num![a]! - d.num![b]!); for (const i of rows) { const v = c.num![i]!; if (v < last) return false; last = v; n++; } return n >= 4; });
 }
 const MEASURE = /^(?:y\d*|value\d*|v\d*|mid|est|now|was|size|n)$/, ALONG = /^(?:x|time)$/;
 /** An offer that would draw such a number as though it had been measured, or run a line along the numbers of its rows. */

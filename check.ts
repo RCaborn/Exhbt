@@ -1,3 +1,4 @@
+import { centreSaid } from "./centre";
 import { echoes, elsewhere, leans, picksOut, thingOf, unseen, type Picked } from "./named";
 import { FORM_RULES, FORMS, PLOT_LIMITS, RecipeSchema, isForm, type CheckId, type Form, type Pick, type Recipe } from "./recipe";
 import type { Settled } from "./card";
@@ -230,7 +231,7 @@ export function choose(m: Settled, raw?: unknown, /** One of several measures as
   }
   // Groups the write-up joins, "a large garden or bigger", are picked out on the split asked for, with every group still there.
   if (!mark && !statedMark && v.form === "shares" && !markOf(m, v)) { const f = m.facts.find((q) => q.table === table.id && q.kind === "share" && q.meets.length > 0 && q.conds.some((c) => colOf(table, c.col)?.from === v.x)); if (f) { mark = slice(m, table, v, f); if (mark) miss("mark", "nothing was marked"); } }
-  if (!mark && !statedMark) { const f = markOf(m, v); miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked"); if (!f) { const c = byCode2(), q = c.graph ? undefined : (cut || pick.y.length > 1) && v.form === "time" ? undefined : plainest(m, v, pick.title); if (!q) return c; mark = { f: q, only: v.only }; } else mark = { f, only: v.only }; }
+  if (!mark && !statedMark) { const f = titled(m, table, v, pick.title) ?? markOf(m, v); miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked"); if (!f) { const c = byCode2(), q = c.graph ? undefined : (cut || pick.y.length > 1) && v.form === "time" ? undefined : plainest(m, v, pick.title); if (!q) return c; mark = { f: q, only: v.only }; } else mark = { f, only: v.only }; }
   let fact = mark?.f;
 
   if (fact) { const stand = standsFor(m, table, v, fact); if (stand) { miss("centre", stand.why); fact = stand.f; if (!fact) return byCode2(); } }
@@ -570,3 +571,10 @@ function done(m: Settled, g: Graph, misses: Miss[], questions: string[], unsure 
 }
 export { claim, FORMS, plainNumber };
 export type { Words };
+/** "Highest at 40 rpm" over several speeds: the average the title is about is that speed's own, whichever of them the write-up gives first. */
+function titled(m: Settled, t: Table, v: View, title: string): F | undefined {
+  if (v.small || v.y.length !== 1 || !["cloud", "time", "marks"].includes(v.form)) return undefined; const g = colOf(t, v.x); if (!g?.levels || g.levels.length < 3 || g.spans || !g.lv) return undefined;
+  const said = g.levels.filter((l) => new RegExp(`(?<![\\w.,-])${l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w%]|[.,]\\d)`, "i").test(title)); if (said.length !== 1) return undefined;
+  const all = visible(m, v).filter((f) => (f.kind === "mean" || f.kind === "median") && f.cols[0] === v.y[0] && f.conds.length === 1 && f.conds[0]!.col === g.name && f.conds[0]!.op === "=" && f.conds[0]!.value === said[0]), y = colOf(t, v.y[0]), kind = y ? centreSaid(t, y, [g], m.said, m.sentences) : null;
+  return all.find((f) => f.kind === kind) ?? all.find((f) => f.meets.length) ?? all.find((f) => f.kind === "mean");
+}
