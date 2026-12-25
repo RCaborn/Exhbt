@@ -33,6 +33,12 @@ const has = (v: Num): v is number => v !== null && v !== undefined,
     return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
   };
 
+/** What starts a sentence about one number: "The rent", and "This number" where the column's name is a sentence of its own, "How often each word was heard". */
+const subject = (g: Graph, c: string): string => {
+  const t = called(g, c);
+  if (g.r.form === "scale" && /^s\d+$/.test(c)) return setting(g, "share", false) ? "A share" : "A number of answers";
+  return t.split(/\s+/).length > 4 || /^(?:how|what|which|who|where|when|why|if|whether)\b/i.test(t) ? "This number" : `The ${t}`;
+};
 const UNNAMED: Record<string, string> = { n: "count", v: "value", people: "number of people", words: "sentence" };
 /** No number of these columns can be below nought. A column that had such numbers from the start is let be. */
 const floor =
@@ -43,7 +49,7 @@ const floor =
       const v = g.val(p),
         below = v.filter((x) => has(x) && x < 0).length;
       return below && below < v.filter(has).length / 2 + 1
-        ? each(g, (i) => has(v[i]) && v[i]! < 0 && { part: p, why: `The ${called(g, p)} can't be below nought.` })
+        ? each(g, (i) => has(v[i]) && v[i]! < 0 && { part: p, why: `${subject(g, p)} can't be below nought.` })
         : [];
     });
 /** These columns stand in order, the lowest first: `[column, what its number is called]`. */
@@ -117,7 +123,7 @@ const things =
             g,
             (i) =>
               has(v[i]) &&
-              Math.abs(v[i]! - Math.round(v[i]!)) > 1e-9 && { part: p, why: `The ${called(g, p)} has to be a whole number, as in every other row.` },
+              Math.abs(v[i]! - Math.round(v[i]!)) > 1e-9 && { part: p, why: `${subject(g, p)} has to be a whole number, as in every other row.` },
           )
         : [];
     });
@@ -301,7 +307,7 @@ const RULES: Record<string, Rule[]> = {
         ? (["x", "y"] as const).flatMap((p) => {
             const r = setting<number[]>(g, `${p}r`, []);
             return r.length === 2
-              ? between(p, r[0]!, r[1]!, `The ${called(g, p)} has to be from ${number(r[0]!, 0)} to ${number(r[1]!, 0)}.`)(g, t)
+              ? between(p, r[0]!, r[1]!, `${subject(g, p)} has to be from ${number(r[0]!, 0)} to ${number(r[1]!, 0)}.`)(g, t)
               : [];
           })
         : [],

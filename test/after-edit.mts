@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { cant } from "../cant";
 import type { Checked } from "../draw";
 import { formOf, read } from "../forms/all";
+import { namedFacts } from "../forms/names";
 import type { PlotData } from "../recipe";
 import { editedAgain } from "../recount";
 import { edited } from "./forms-kit";
@@ -213,8 +214,25 @@ const own = JSON.parse(readFileSync(OWN, "utf8")) as (Checked & { id: string })[
   const share3 = (a: number) =>
     make("thirds", {}, [num("a", [a, 40]), num("b", [20, 30]), num("c", [100 - 20 - a, 30])], { a: "Sand", b: "Silt", c: "Clay" });
   is("a share over the whole", /can't be over 100%/.test(why(share3(120)).join()) && !why(share3(70)).length, why(share3(120)).join());
+  const worded = make("grid", { shape: "wide", kind: "count" }, [names(3), num("n", [3, -4, 7])], { n: "How often each word was heard" });
+  is(
+    "a column named by a whole question isn't put into a sentence",
+    why(worded).join().endsWith("This number can't be below nought."),
+    why(worded).join(),
+  );
   // A column nobody named is never called by the letter code knows it by.
   is("no reason names a column by its code", !why(link([3, -2, 2])).some((w) => /\b[nv] (?:has|can't)/.test(w)), why(link([3, -2, 2])).join());
+  for (const id of ["221", "228"]) {
+    const bad = namedFacts(read(get(id))).filter((f) => /\((?:[^)]*\b)?(?:[abxyv]|min|max)\b/.test(f.name!));
+    is(
+      `${id}: two numbers of one name aren't told apart by a letter of the code's`,
+      !bad.length,
+      bad
+        .slice(0, 3)
+        .map((f) => f.name)
+        .join(" | "),
+    );
+  }
   for (const g of own) if (g.data) is(`${g.id}: nothing in it is called impossible`, !cant(read(g), T).some((c) => !c.gone), why(g).join());
 }
 end();
