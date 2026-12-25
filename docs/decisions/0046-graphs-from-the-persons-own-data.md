@@ -56,7 +56,7 @@ A small table's graph prints the name of each row. That can be a person's name, 
 
 The page holds the drawing and no rows. The touch script fetches the file the first time a reader touches the graph, through the same signed link the project's other published files have. The link works for an hour. A link opened before the numbers were protected stops working when the file is deleted.
 
-A visitor's page doesn't fetch it yet. That takes two lines in `app/(portfolio)/p/[username]/[slug]/page.tsx`, which is guarded, so they wait for a founder's yes. Until then such a graph shows its plain chart there.
+A visitor's page doesn't fetch it yet. That takes two lines in `app/(portfolio)/p/[username]/[slug]/page.tsx`, which is guarded, so they wait for a founder's yes. Until then such a graph shows its plain chart there, and the person is told: the publish step shows that plain chart as a visitor will see it, before the first publish and every later one, and the graph's own sheet says so too.
 
 ## Drawings aren't kept
 
@@ -112,7 +112,11 @@ Some data needs a picture of its own: a map, a Gantt chart, a survival curve, a 
 
 - **Code picks, the AI chooses.** Code reads the files and lists up to eight pictures they could make, one line each, in a `<pictures>` block. The AI answers with a code from that list ("O2") and may give a title. It never sends the rows or a number for such a picture. The server lets a line through only if it has the shape code writes (`lib/graph-wire.ts`).
 - **The form vouches for its own numbers.** Every number in the words carries the key of a number the form works out from the rows. The server works it out again, and refuses the graph if it differs (`byItself` in `lib/graphs/recheck.ts`). Where the form finds the title untrue of its picture, the person is asked to look at the title.
-- **The plain chart is the form's own table**: bars where it holds one number for each name, or its first rows and as many columns as leave room in the page's 200 words (`lib/graph-twin.ts`).
+- **The plain chart is the form's own table**: bars where it holds one number for each name, or a table of at most six rows. The rows and columns the title is about come first, then as much of the rest as leaves room in the page's 200 words (`lib/graph-twin.ts`).
+- **An edit that is put back leaves the graph as it was.** Columns that name the same things, such as a network's people and its links, keep one list of names (`components/exhbt-editor/figures/graph/names.ts`). `e2e/graphs-own.ts` tries it on every form's own graphs.
+- **An edit takes away the words it makes untrue.** A title that no longer holds gives way to one of the graph's own, and a line or a sentence with a number that has changed comes off the graph. The sheet says which, and they come back if the number does.
+- **A value that can't be isn't taken**, such as a low end above its high end. The sentence for each is in `lib/graph-values.ts`. A row the graph leaves out says so in the rows grid.
+- **A row that starts as a copy says so.** Where an empty row can't be drawn, a new one starts as a copy of the last and the sheet says it. If the row has the name the sheet gave it, such as "Row 5", its note stays until its numbers differ, and "Looks right" waits for that. It waits too while a graph's steps don't come to its last total, and the sheet asks which line needs putting right.
 - **One yes still covers the graph.** A map of 33 boroughs is confirmed the way a cloud of 400 readings is: the person looks at it, opens the table behind it if they want each number, and says it is right.
 - A server loads every form (`lib/graphs/forms/all.ts`). A browser fetches only the one it has to draw (`forms/one.ts`).
 

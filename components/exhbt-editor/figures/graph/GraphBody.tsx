@@ -11,12 +11,13 @@ import { Button } from "@/components/ui/Button";
 import { chartIssues, protectModes, type Protect } from "@/lib/exhbt/charts";
 import { protectGraphs } from "@/lib/graph-check";
 import { isSaid, rowsFileOf, sayRight, swapPair } from "@/lib/graph-recipe";
+import { unsettled } from "@/lib/graph-values";
 import { isForm, type PlotData, type Recipe } from "@/lib/graphs/recipe";
 import { useEnv, useRuntime } from "../../context";
 import { labelOf } from "../../labels";
 import { useDoc, useSection, useStore } from "../../store";
 import { Doubts } from "./Doubts";
-import { axesOf, canEditRows, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, rowsOf, standsOn, withCell, withoutRow, withRow, withRows, type GraphSection, type Made, type Stand } from "./edit";
+import { axesOf, canEditRows, cellIn, copiedRow, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, rowMore, rowOut, rowsOf, standsOn, type GraphSection, type Made, type Stand } from "./edit";
 import { NewGraph } from "./NewGraph";
 import { RowsGrid } from "./RowsGrid";
 import { TiedField } from "./TiedField";
@@ -64,9 +65,9 @@ function Body({ id }: { id: string }): ReactNode {
   const s = useSection(id), label = useDoc((d) => labelOf(d, id)).toLowerCase(), undo = useDoc(() => store.undoLabel());
   const section = s?.kind === "graph" && s.recipe ? s : null;
   const { rows, state } = useRows(section?.recipe), other = useRows(section?.other);
-  const [why, setWhy] = useState("");
+  const [why, setWhy] = useState(""), [told, setTold] = useState("");
   // The button goes once it is pressed, so the focus goes to what it says instead.
-  const done = useRef<HTMLParagraphElement>(null), toDone = useRef(false), waiting = !!section && !isSaid(section);
+  const done = useRef<HTMLParagraphElement>(null), says = useRef<HTMLDivElement>(null), toDone = useRef(false), waiting = !!section && !isSaid(section);
   useEffect(() => {
     if (toDone.current && !waiting) done.current?.focus({ preventScroll: true });
     toDone.current = false;
@@ -81,11 +82,19 @@ function Body({ id }: { id: string }): ReactNode {
     const m = make(now);
     if (!m.ok) return m.why;
     store.patch(id, () => m.section, name);
+    setTold(m.told ?? "");
     return "";
   };
   const words = (put: (r: Recipe) => Recipe, name?: string) => change((now) => remade(now, put(now.recipe!), rows), name);
   const press = (make: (now: GraphSection) => Made, name: string) => setWhy(change(make, name));
 
+  // The sums on the picture that its own rows don't bear out, for as long as they don't.
+  const open = rows && !rowsFileOf(recipe) ? unsettled(recipe, rows) : "";
+  /** Why it can't be said to be right yet, brought into view: the button is at the foot of a long sheet and the reason stands above the rows. */
+  const notYet = (why: string) => {
+    setWhy(why);
+    requestAnimationFrame(() => says.current?.scrollIntoView({ block: "center" }));
+  };
   if (state !== "ready") return <p role="status">{state === "coming" ? "Fetching the graph's rows." : "The graph's rows couldn't be fetched. Close this and try again."}</p>;
   return (
     <div className="xe-graph" data-graph-of={id}>
@@ -93,6 +102,7 @@ function Body({ id }: { id: string }): ReactNode {
         <Graph recipe={apart(recipe)} rows={rows} theme={env.theme} />
         {waiting && <Doubts words={section.ask?.marked ?? []} />}
       </div>
+      {rowsFileOf(recipe) && <p className="text-sm text-graphite">This graph has more than 400 rows, so your page shows a plain version of it. You see that version before you publish.</p>}
       {section.other && other.state === "ready" && <Pair section={section} rows={rows} otherRows={other.rows} onSwap={() => press((now) => { const next = swapPair(now); return remade(next, next.recipe!, other.rows); }, `switch ${label}`)} />}
       <RightOrNot
         key={id}
@@ -100,7 +110,11 @@ function Body({ id }: { id: string }): ReactNode {
         waiting={waiting}
         list={standsOn(recipe, rows, section.ask?.quotes)}
       />
-      <div aria-live="polite">{why && <p className="text-error">{why}</p>}</div>
+      <div ref={says} aria-live="polite">
+        {why && <p className="text-error">{why}</p>}
+        {told && <p data-told>{told}</p>}
+        {open && <p data-unsettled>{open}</p>}
+      </div>
       <div className="xe-graph-parts">
         <Part name="Words">
           <TiedField key={`${id} title`} label="Title" stored={recipe.title} recipe={recipe} max={160} send={(t, first) => words((r) => ({ ...r, title: t }), first ? `edit ${label}'s title` : undefined)} />
@@ -121,14 +135,9 @@ function Body({ id }: { id: string }): ReactNode {
             <RowsGrid
               recipe={recipe}
               rows={rows!}
-              setCell={(col, i, t, first) =>
-                change((now) => {
-                  const e = withCell(now.recipe!, rowsOf(now.recipe)!, col, i, t);
-                  return e.ok ? withRows(now, e.recipe, e.rows) : e;
-                }, first ? `edit ${label}'s numbers` : undefined)
-              }
-              removeRow={(i) => press((now) => withRows(now, now.recipe!, withoutRow(rowsOf(now.recipe)!, i, now.recipe!)), `remove a row from ${label}`)}
-              addRow={() => press((now) => withRows(now, now.recipe!, withRow(now.recipe!, rowsOf(now.recipe)!)), `add a row to ${label}`)}
+              setCell={(col, i, t, first) => change((now) => cellIn(now, col, i, t), first ? `edit ${label}'s numbers` : undefined)}
+              removeRow={(i) => press((now) => rowOut(now, i), `remove a row from ${label}`)}
+              addRow={() => press((now) => rowMore(now), `add a row to ${label}`)}
             />
           ) : (
             <p>{rows ? `These ${rows.rows.toLocaleString("en-GB")} rows are too many to edit here. Change them in ${recipe.from.file || "your file"}.` : "These numbers are from your write-up. Change them there."}</p>
@@ -144,7 +153,7 @@ function Body({ id }: { id: string }): ReactNode {
           </p>
         )}
         {undo?.includes(label) && (
-          <Button size="sm" label={`Undo: ${undo}`} onClick={() => uiApi.say(store.undo().words)}>
+          <Button size="sm" label={`Undo: ${undo}`} onClick={() => (setTold(""), uiApi.say(store.undo().words))}>
             Undo
           </Button>
         )}
@@ -156,6 +165,10 @@ function Body({ id }: { id: string }): ReactNode {
             variant="primary"
             size="sm"
             onClick={() => {
+              const copy = rows ? copiedRow(rows) : -1;
+              if (copy >= 0) return notYet(`Row ${copy + 1} is still a copy of the row above it. Under Numbers, type its own numbers or remove it. Then you can say the graph is right.`);
+              if (open) return notYet("The numbers in this graph don't agree with each other yet. Put them right under Numbers. Then you can say the graph is right.");
+              setWhy("");
               toDone.current = true;
               store.patch(id, (x) => (x.kind === "graph" ? sayRight(x) : x), `say ${label} is right`);
               uiApi.say("You've said this graph is right.");

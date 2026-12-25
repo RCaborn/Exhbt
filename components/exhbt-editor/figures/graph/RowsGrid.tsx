@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PLOT_LIMITS, type PlotData, type Recipe } from "@/lib/graphs/recipe";
-import { cellText, gridCols } from "./edit";
+import { cellText, gridCols, rowsSaid } from "./edit";
 import { useTyped } from "./typed";
 
 /** Rows drawn at first: enough for any table a write-up holds, few enough that a long one opens at once. */
@@ -14,7 +14,9 @@ const FIRST = 24;
 export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe: Recipe; rows: PlotData; setCell: (col: string, i: number, text: string, first: boolean) => string; removeRow: (i: number) => void; addRow: () => void }) {
   const [all, setAll] = useState(false);
   const cols = gridCols(recipe, rows);
-  const n = all ? rows.rows : Math.min(rows.rows, FIRST);
+  const says = useMemo(() => rowsSaid(recipe, rows), [recipe, rows]);
+  // A row there is something to say about is never behind "Show all".
+  const n = all || says.slice(FIRST).some(Boolean) ? rows.rows : Math.min(rows.rows, FIRST);
   return (
     <div>
       <div className="xe-graph-grid">
@@ -35,7 +37,8 @@ export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe:
           </thead>
           <tbody>
             {Array.from({ length: n }, (_, i) => (
-              <tr key={i}>
+              <Fragment key={i}>
+              <tr>
                 {cols.map(({ col: c, name }) => (
                   <td key={c.name}>
                     <Cell label={`Row ${i + 1}, ${name}`} text={cellText(c, i)} number={!c.levels && c.type !== "date" && !!c.v} plain={!c.say} send={(t, first) => setCell(c.name, i, t, first)} />
@@ -47,6 +50,14 @@ export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe:
                   </Button>
                 </td>
               </tr>
+              {says[i] && (
+                <tr>
+                  <td colSpan={cols.length + 1} className="pb-2 text-sm">
+                    <span className="sticky left-0 block w-max max-w-[min(26rem,80vw)]">{`Row ${i + 1}: ${says[i]}`}</span>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>

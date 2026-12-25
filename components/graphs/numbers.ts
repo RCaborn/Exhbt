@@ -1,7 +1,7 @@
 import { formOf } from "@/lib/graphs/forms";
 import { sizeOf } from "@/lib/graphs/recheck";
 import type { Fact, Recipe } from "@/lib/graphs/recipe";
-import { rowsCalled } from "./called";
+import { partsRead, rowsCalled } from "./called";
 import { rowsOf, type Checked } from "./draw";
 import { shareCells } from "./draw/parts";
 import { grouped } from "./draw/rows";
@@ -62,8 +62,10 @@ export const slicer = (G: Graph) => (cs: Condition[]): string => {
 /** Where the readings behind the graph were: "Time for 10 swings and pendulum length come from pendulum_runs.csv." */
 function source(r: Recipe, cols: string[]): string {
   const { kind, file, part } = r.from, names = [...new Set(cols.map((c) => c.replace(/ \((?:average|median) [^)]*\)$/, "")))].map((c, i) => (i ? low(c) : c));
-  if (kind === "typed" || (!file && !part) || !names.length) return "These numbers are in the write-up.";
+  if (kind === "typed" || (!file && !part)) return "These numbers are in the write-up.";
   const sheets = part?.split(/ and |, /) ?? [], at = [part && kind === "sheet" ? `the ${sheets.length > 1 ? "sheets" : "sheet"} ${sheets.map((s) => `“${s}”`).join(" and ")}` : part, file].filter(Boolean).join(" of ");
+  // A count of the rows themselves has no measured column to name.
+  if (!names.length) return `${cap(r.names.rows ?? "These numbers")} come from ${at}.`;
   return `${cap(names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!)} ${names.length > 1 ? "come" : "comes"} from ${at}.`;
 }
 
@@ -156,5 +158,5 @@ export function numbers(g: Checked): string {
     ...rows.map((q) => `<tr><th scope="row">${esc(cap(q[0]!))}</th>${q.slice(1).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`),
     ...marked.map(([a, b, c], i) => `${rows.length && !i ? `<tr data-head><th scope="col">Group</th><th scope="col"${across(wide)}>What it is</th><th scope="col"${across(all - wide)}>Value</th></tr>` : ""}<tr><th scope="row">${esc(cap(a!))}</th><td${across(wide)}>${esc(b!)}</td><td${across(all - wide)}>${esc(c!)}</td></tr>`),
   ];
-  return `<table><caption>${esc(G.words(r.title))}</caption><thead><tr>${heads.map((h) => `<th scope="col">${esc(cap(h))}</th>`).join("")}</tr></thead><tbody>${lines.slice(0, most).join("")}</tbody></table>${lines.length > most ? `<p>The first ${most} of ${lines.length} rows.</p>` : ""}<p>${esc(source(r, [...(r.x && !G.col(r.x)?.levels ? [r.x] : []), ...(measured.length ? measured : r.y)].map(short)))}</p>`;
+  return `<table><caption>${esc(G.words(r.title))}</caption><thead><tr>${heads.map((h) => `<th scope="col">${esc(cap(h))}</th>`).join("")}</tr></thead><tbody>${lines.slice(0, most).join("")}</tbody></table>${lines.length > most ? `<p>The first ${most} of ${lines.length} rows.</p>` : ""}<p>${esc(source(r, own ? partsRead(r, data).map((n) => n.replace(/,(?!\d)[^,]*$/, "")) : [...(r.x && !G.col(r.x)?.levels ? [r.x] : []), ...(measured.length ? measured : r.y)].map(short)))}</p>`;
 }
