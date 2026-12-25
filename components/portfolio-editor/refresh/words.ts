@@ -5,9 +5,15 @@ import { dayInWords, type Reach } from "@/lib/updates";
  * and a project is one piece of work on it.
  *
  * What is true of one person and not of another is passed in, never assumed: how many looks their plan has (`looksFor`),
- * who can see their page (`reachOf`, both in lib/updates.ts), and whether their window is narrow, where Look is behind the
- * three dots.
+ * who can see their page (`reachOf`, both in lib/updates.ts), and how their window's bar draws Look (bar/EditorBar.tsx).
  */
+
+/** Look as the bar draws it: by its name, as a palette with no name, or behind the three dots. */
+export type LookIs = "named" | "palette" | "dots";
+const WHERE: Record<LookIs, string> = { named: "under Look", palette: "behind the palette button", dots: "behind the three dots" };
+
+const JOBS_TOO = " Your job pages change too.";
+const JOBS_ONLY = "Your page isn’t online, but your job pages will change.";
 
 export const R = {
   /* ---------- The offer, under the bar ---------- */
@@ -17,14 +23,15 @@ export const R = {
   offer: (looks: number): readonly [string, string] => (looks === 1 ? ["A new look is in.", "See it on your page."] : ["New looks are in.", "Try one on your page."]),
   show: "Show me",
   later: "Not now",
-  saidLater: (narrow: boolean) => (narrow ? "It’s behind the three dots when you want it." : "It’s under Look when you want it."),
+  saidLater: (looks: number, look: LookIs) => (looks === 1 ? `The new look is ${WHERE[look]} when you want it.` : `The new looks are ${WHERE[look]} when you want them.`),
 
   /* ---------- Trying a look on ---------- */
   /** The view's name, its page's and its looks', for a screen reader. */
   trying: "Try a new look on your page",
+  tryingSays: "Your page stays as it is until you press Use.",
   bothWays: "Your page, both ways",
   newLooks: "New looks",
-  onlyYou: "Only you can see this yet",
+  onlyYou: ({ live, jobs }: Reach) => (live || jobs ? "Only you can see this yet" : "Only you see it until you go online."),
   /** The cross, which does what "Keep mine" does. */
   close: "Close and keep mine",
   /** Their page as it is, beside the name of the look they are trying. */
@@ -36,12 +43,17 @@ export const R = {
   keep: "Keep mine",
   putOn: (look: string) => `Use ${look}`,
   /** Said over the two buttons, before they press. Empty when nobody else can see the page. */
-  whoSees: ({ live, jobs }: Reach) => [live ? "Anyone with your link will see it." : "", jobs ? "Your job pages change too." : ""].filter(Boolean).join(" "),
+  whoSees: ({ live, jobs }: Reach) => (live ? `Anyone with your link will see it.${jobs ? JOBS_TOO : ""}` : jobs ? JOBS_ONLY : ""),
+  /** Said of Use to a screen reader, which can come to the button before any of that. */
+  putOnSays: ({ live, jobs }: Reach) => (live ? `Visitors see it straight away.${jobs ? JOBS_TOO : ""}` : jobs ? JOBS_ONLY : "Only you see it until you go online."),
 
   /* ---------- Once they have ---------- */
+  /** Each is said once the server has the page like that, and never before. */
   used: ({ live }: Pick<Reach, "live">) => (live ? "Your new look is live." : "Your page has its new look."),
+  undone: "Your old look is back.",
+  /** The server hasn't taken it. The bar says why. */
+  notChanged: "Your page hasn’t changed.",
   undo: "Undo",
-  undone: "Your page is back as it was.",
   /** What the bar's Undo calls going back to it. */
   wentBack: (look: string) => `went back to ${look}`,
 

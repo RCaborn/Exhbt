@@ -13,7 +13,7 @@ import { HomePage } from "@/components/portfolio/themes/pages-lazy";
 import type { DrawTile } from "@/components/portfolio/tiles/tile-ctx";
 import { Button } from "@/components/ui/Button";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
-import { looksFor, reachOf } from "@/lib/updates";
+import { frontFirst, looksFor, reachOf } from "@/lib/updates";
 import { GROUND } from "../geometry";
 import { visitorHome, type Home } from "../home-props";
 import { useJobLive } from "../jobs/live";
@@ -35,8 +35,7 @@ import { R } from "./words";
  * hidden from assistive technology.
  */
 
-/** The look it opens on, where their plan has it: the front one of the offer's pictures. */
-const FIRST = "plate";
+const SAYS = { view: "pe-try-says", use: "pe-try-use-says" };
 /** How long the line takes to go where a press sends it, in milliseconds. */
 const SWEEP_MS = 300;
 /** How far a finger goes before the pill is being dragged and not pressed, in pixels. */
@@ -62,8 +61,9 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
 
   const { newThemes, locks, username, projects } = data.builder;
   const looks = useMemo(() => looksFor(newThemes, locks).filter((t) => t.id !== was.arrangement.themeId), [newThemes, locks, was]);
-  const [tried, setTried] = useState(() => [rt.ui.get().previewing, FIRST].find((id) => looks.some((t) => t.id === id)));
-  const look = looks.find((t) => t.id === tried) ?? looks[0];
+  // It opens on the one they were trying in the Look menu, or on the front one of the offer's pictures.
+  const [tried, setTried] = useState(() => rt.ui.get().previewing);
+  const look = looks.find((t) => t.id === tried) ?? frontFirst(looks)[0];
   const name = look?.name ?? "";
   // The buttons answer at once, and the page is drawn once that is on the screen. As it opens, their own page is drawn first.
   // Never useDeferredValue or a transition: React would hold it until a save that is on its way has been answered.
@@ -158,6 +158,7 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   );
   useEffect(() => () => stopLine.current?.(), []);
 
+  const frame = useRef<HTMLDivElement>(null);
   // The line is dragged by itself or by its pill. A press on the pill that didn't move is its buttons', and an upright drag is the browser's, to scroll with.
   const holding = useRef<AbortController | null>(null);
   const hold = (e: Press<HTMLElement>) => {
@@ -165,7 +166,9 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
     stopLine.current?.();
     const { currentTarget: handle, pointerId, clientX: x } = e;
     const { clientWidth: width } = line.current!;
-    const from = at.current;
+    // From where it is drawn: at an end the pill is clear of the edge, and the line comes to it.
+    const drawn = handle.getBoundingClientRect();
+    const from = ((drawn.left + drawn.width / 2 - frame.current!.getBoundingClientRect().left) / width) * 100;
     let moved = false;
     const held = (holding.current = new AbortController());
     // Heard by the window: a quick mouse is off the line before the line has heard of it.
@@ -192,10 +195,10 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   // ---- The ways out ----
 
   const leaving = useRef(false);
-  /** Closes it, and is done once it has gone and the browser's history is as it was. */
-  const shut = () => {
+  /** Closes it, once the browser's history is as it was. Until then it lies over the page: a link pressed while the browser is still going back would go nowhere. */
+  const shut = async () => {
+    await leaveHistory();
     api.close();
-    return leaveHistory();
   };
   const keep = async () => {
     if (leaving.current) return;
@@ -227,7 +230,6 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   }, [api]);
 
   // The dock lies over the foot of the pages, so they end that much higher, and the pill keeps clear of it.
-  const frame = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const [all, el] = [frame.current, dock.current];
@@ -239,12 +241,12 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
 
   if (!look) return null;
   return (
-    <Dialog isOpen onOpenChange={(open) => !open && void keep()} variant="fullscreen" padding={0} className="pe-try-window" aria-label={R.trying} data-refresh-view="">
+    <Dialog isOpen onOpenChange={(open) => !open && void keep()} variant="fullscreen" padding={0} className="pe-try-window" aria-label={R.trying} aria-describedby={SAYS.view} data-refresh-view="">
       <div ref={frame} className="pe-try">
         <MediaTheme mode="dark">
           <div className="pe-try-bar">
             <Eye aria-hidden size={18} />
-            <p>{R.onlyYou}</p>
+            <p>{R.onlyYou(reach)}</p>
             <IconButton label={R.close} tooltip={R.close} variant="ghost" size="md" icon={<X aria-hidden size={20} />} onClick={() => void keep()} />
           </div>
         </MediaTheme>
@@ -294,6 +296,13 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
           </div>
         </section>
 
+        {/* What the view and its button say of themselves to a screen reader, which can come to either before the rest. */}
+        <span id={SAYS.view} hidden>
+          {R.tryingSays}
+        </span>
+        <span id={SAYS.use} hidden>
+          {R.putOnSays(reach)}
+        </span>
         <div ref={dock} className="pe-try-dock glass-panel glass-behind glass-pill" data-refresh-dock="">
           {looks.length > 1 && (
             <Looks
@@ -312,7 +321,7 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
             <Button variant="ghost" onClick={() => void keep()}>
               {R.keep}
             </Button>
-            <Button variant="primary" onClick={() => void putOn()}>
+            <Button variant="primary" aria-describedby={SAYS.use} onClick={() => void putOn()}>
               {R.putOn(name)}
             </Button>
           </div>
@@ -322,10 +331,37 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   );
 }
 
+/** The row's own padding at its first look (css/refresh.css), in pixels. */
+const EDGE = 4;
+/** How wide each look is for a third of the next to show at the row's edge, or null where they all fit, or where enough of one is cut off already. */
+function cutAcross(room: number, many: number, rem: number): number | null {
+  const wide = 4 * rem;
+  const gap = 0.625 * rem;
+  if (many * (wide + gap) - gap <= room) return null;
+  const cut = (room % (wide + gap)) / wide;
+  if (cut > 0.2 && cut < 0.8) return null;
+  const whole = Math.max(1, Math.floor((room - wide / 3) / (wide + gap)));
+  return (room - whole * gap) / (whole + 1 / 3);
+}
+
 /** The new looks in a row: radio buttons, so the arrow keys go along it. `drawn`: the chosen one's page is drawn. */
 function Looks({ looks, chosen, drawn, onPick }: { looks: readonly PortfolioTheme[]; chosen: PortfolioTheme; drawn: boolean; onPick: (t: PortfolioTheme) => void }): ReactNode {
   const row = useRef<HTMLFieldSetElement>(null);
   const middle = useRef<PortfolioTheme | null>(null);
+  // Where they don't all fit, the edge falls across one, so it is plain that there are more.
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.removeProperty("--look");
+      const wide = cutAcross(el.clientWidth - EDGE, looks.length, parseFloat(getComputedStyle(document.documentElement).fontSize));
+      if (wide) el.style.setProperty("--look", `${wide}px`);
+    };
+    fit();
+    const size = new ResizeObserver(fit);
+    size.observe(el);
+    return () => size.disconnect();
+  }, [looks.length]);
   // The chosen one goes to the middle of the row. After a pick it waits for the page to be on the screen: drawing one holds
   // the browser up, and Safari's engine gives up a glide that was on its way.
   useEffect(() => {
@@ -344,7 +380,7 @@ function Looks({ looks, chosen, drawn, onPick }: { looks: readonly PortfolioThem
       <legend className="sr-only">{R.newLooks}</legend>
       {looks.map((t) => (
         <label key={t.id} data-try={t.id}>
-          <ThemeChoice group="pe-try" id="pe-try" theme={t} checked={t.id === chosen.id} onPick={() => onPick(t)} />
+          <ThemeChoice group="pe-try" id="pe-try" theme={t} checked={t.id === chosen.id} onPick={() => onPick(t)} says={t.blurb} />
           <span>{t.name}</span>
         </label>
       ))}

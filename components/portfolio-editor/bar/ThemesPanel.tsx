@@ -7,7 +7,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { ThemeChoice } from "@/components/portfolio/ThemeSwatch";
 import { Button } from "@/components/ui/Button";
 import { themeAmong, type PortfolioTheme } from "@/lib/portfolio-themes";
-import { RefreshLines } from "../refresh/editor";
+import { RefreshLines, useRefreshLines } from "../refresh/editor";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
 import { HeldNotice, LookList, lookName, useWear } from "./LookMenu";
 
@@ -15,7 +15,16 @@ import { HeldNotice, LookList, lookName, useWear } from "./LookMenu";
  * Choosing a theme, with the new themes on (decision 0047). Nothing here is saved until the person says so: a press puts
  * the theme on the page behind the menu for them alone (`previewLook`), and "Use Plate" saves it. An account from before
  * keeps its looks under "Earlier looks", chosen the same way.
+ *
+ * With "Refresh your page" on (decision 0055), its own line shows the new themes their plan has, on their page. So each is
+ * here once: the grid has only those that come with another plan.
  */
+
+/** Puts the sheet that holds the menu back at its top. The bar's popover doesn't move for the focus. */
+function toTop(menu: HTMLElement | null): void {
+  const sheet = menu?.closest("dialog");
+  for (let el = menu; el && sheet?.contains(el); el = el.parentElement) if (el.scrollTop > 0) el.scrollTop = 0;
+}
 
 export function ThemesPanel({ shown }: { shown: PortfolioTheme }): ReactNode {
   const { lookSets, locks, newThemes } = usePortfolioData().builder;
@@ -25,6 +34,8 @@ export function ThemesPanel({ shown }: { shown: PortfolioTheme }): ReactNode {
   const lock = locks[shown.look];
   const mine = shown.id === saved;
   const earlier = lookSets.includes("earlier");
+  const lines = useRefreshLines();
+  const listed = lines ? newThemes.filter((t) => locks[t.look]) : newThemes;
 
   // The menu opens on the look they have. Left alone, Astryx's popover goes to its first control, so the ring would be on
   // the first theme whatever they wear; it leaves the keyboard where it is once it is on something inside.
@@ -32,9 +43,13 @@ export function ThemesPanel({ shown }: { shown: PortfolioTheme }): ReactNode {
   const open = usePortfolioUi((u) => u.sheet === "look");
   useEffect(() => {
     if (!open) return;
-    const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus({ preventScroll: true }));
+    const frame = requestAnimationFrame(() => {
+      panel.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus({ preventScroll: true });
+      // The refresh's lines are at the top of it. In a short window a sheet has gone down to the look they have.
+      if (lines) toTop(panel.current);
+    });
     return () => cancelAnimationFrame(frame);
-  }, [open]);
+  }, [open, lines]);
 
   const look = (t: PortfolioTheme) => {
     api.previewLook(t.id === saved ? null : t.id);
@@ -45,31 +60,35 @@ export function ThemesPanel({ shown }: { shown: PortfolioTheme }): ReactNode {
   return (
     <div ref={panel} className="pe-look" data-look-menu data-themes-menu>
       <RefreshLines />
-      <Text type="body" color="secondary" className="pe-look-lead">
-        Try one on your page. Only you see it until you use it.
-      </Text>
+      {(listed.length > 0 || earlier) && (
+        <Text type="body" color="secondary" className="pe-look-lead">
+          Try one on your page. Only you see it until you use it.
+        </Text>
+      )}
       <HeldNotice />
-      <fieldset className="pe-themes">
-        <legend className="sr-only">Themes</legend>
-        {newThemes.map((t) => {
-          const held = locks[t.look];
-          return (
-            <label key={t.id} className="pe-theme" data-look-option={t.look} data-locked={held ? "true" : undefined}>
-              <ThemeChoice group="pe-theme" id="pe-theme" theme={t} checked={shown.id === t.id} onPick={() => look(t)} />
-              <span className="pe-theme-name">{t.name}</span>
-              {held && (
-                <span className="pe-theme-lock">
-                  <Lock aria-hidden size={11} strokeWidth={2.5} />
-                  <span className="sr-only">comes with </span>
-                  {held.planName}
-                </span>
-              )}
-            </label>
-          );
-        })}
-      </fieldset>
-      {/* On an earlier look no swatch is chosen, so the menu opens here, on the look they have. */}
-      <div className="pe-theme-chosen" data-theme-chosen={shown.id} {...(shown.set === "earlier" ? { tabIndex: -1, "data-autofocus": true } : {})}>
+      {listed.length > 0 && (
+        <fieldset className="pe-themes">
+          <legend className="sr-only">Themes</legend>
+          {listed.map((t) => {
+            const held = locks[t.look];
+            return (
+              <label key={t.id} className="pe-theme" data-look-option={t.look} data-locked={held ? "true" : undefined}>
+                <ThemeChoice group="pe-theme" id="pe-theme" theme={t} checked={shown.id === t.id} onPick={() => look(t)} />
+                <span className="pe-theme-name">{t.name}</span>
+                {held && (
+                  <span className="pe-theme-lock">
+                    <Lock aria-hidden size={11} strokeWidth={2.5} />
+                    <span className="sr-only">comes with </span>
+                    {held.planName}
+                  </span>
+                )}
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
+      {/* Where no swatch is chosen, the menu opens here, on the look they have. */}
+      <div className="pe-theme-chosen" data-theme-chosen={shown.id} {...(listed.some((t) => t.id === shown.id) ? {} : { tabIndex: -1, "data-autofocus": true })}>
         <p>
           <b>{lookName(shown)}</b>
           <span>{lock ? `Comes with ${lock.planName}.` : shown.set === "earlier" ? `Earlier look. ${shown.blurb}` : shown.blurb}</span>
