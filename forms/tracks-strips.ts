@@ -164,7 +164,8 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
   /* the readings */
   const hits: Hit[] = [],
     first: number[] = [];
-  const pts = new Map<string, [number, number]>();
+  const pts = new Map<string, [number, number]>(),
+    thin = new Set<unknown>();
   for (const r of rows)
     for (const q of r.S) {
       const p = panes[q.place]!,
@@ -207,6 +208,11 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
         for (const i of ok) s.room.hold({ x: at[i]![0] - w / 2, y: Math.min(zero, at[i]![1]), w, h: Math.abs(at[i]![1] - zero) }, "mark");
         continue;
       }
+      if (q.way === "zero")
+        for (const i of ok) {
+          s.room.line([at[i]![0], zero], [at[i]![0], at[i]![1]], 1);
+          thin.add(s.room.held.at(-1)!);
+        }
       if (q.way === "zero") fine(s, "marks", shade, ok.map((i) => `M${r1(at[i]![0])} ${r1(zero)}V${r1(at[i]![1])}`).join(""), 1);
       if (q.end) {
         const e = q.end,
@@ -403,7 +409,8 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
         if (marks.some((m) => m.s === q) || q.out.size) continue;
         const i = q.v.reduce((a: number, v, j) => (v !== null && Math.abs(v) > Math.abs(q.v[a] ?? 0) ? j : a), 0),
           at = pts.get(`${q.k}:${i}`);
-        if (at)
+        if (!at) continue;
+        const say1 = () =>
           near(
             s,
             "groups",
@@ -412,6 +419,14 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
             { x: panes[0]!.x0, y: r.top - 6, w: panes[0]!.x1 - panes[0]!.x0, h: r.h + 8 },
             { far: 60, prefer: [1, -1] },
           );
+        // Clear of the fine strokes where there is such a place, and over them where there is none.
+        if (!say1() && q.way === "zero") {
+          const all1 = [...s.room.held];
+          s.room.held.splice(0, all1.length, ...all1.filter((b) => !thin.has(b)));
+          say1();
+          const more = s.room.held.filter((b) => !all1.includes(b));
+          s.room.held.splice(0, s.room.held.length, ...all1, ...more);
+        }
       }
   /* what fell in all, where two places are held side by side */
   if (P.length && words)

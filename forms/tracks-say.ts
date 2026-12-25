@@ -114,7 +114,7 @@ export const rowOf = (s: Strip, v: number): number => s.v.findIndex((q, i) => q 
 export const dpOf = (s: Strip): number => Math.min(s.dp, plainDp([s.hi], s.dp) + (Math.abs(s.hi) < 100 && s.dp > 1 && Math.abs(s.hi) < 10 ? 1 : 0));
 export const saidOf = (s: Strip, v: number): string => say(v, dpOf(s), s.unit);
 /** A level as it was set: 55 °C, though the readings go to a tenth. */
-export const levelSaid = (s: Strip, v: number): string => say(v, v % 1 ? s.dp : 0, s.unit);
+export const levelSaid = (s: Strip, v: number): string => say(v, [0, 1, 2, 3].find((d) => Number(v.toFixed(d)) === v) ?? s.dp, s.unit);
 /** The days a graph of dates runs over: "3 Feb 2024", or "8 Nov 2024 to 10 Nov 2024". */
 export function daysOf(g: Graph): string {
   const V = dated(g) ? (g.col("x")?.v ?? []).filter((v): v is number => v !== null) : [];
@@ -407,6 +407,36 @@ const third = (v: readonly (number | null)[], out: Set<number>, back: boolean): 
   return [m(l.slice(0, n)), m(l.slice(-n))];
 };
 const q0 = (s: Pick<Strip, "v" | "out">): number[] => s.v.flatMap((v, i) => (v === null || s.out.has(i) ? [] : [v]));
+const MOST =
+    /\b(?:highest|most|maximum|peak\w*|(?!(?:west|east|test|rest|best|forest|nest|guest|harvest|request|interest|chest|crest)\b)[a-z]{3,}est)\b/i,
+  LEAST =
+    /\b(?:lowest|least|minimum|smallest|shallowest|narrowest|coldest|coolest|driest|slowest|weakest|lightest|darkest|quietest|thinnest|gentlest)\b/i;
+/** "It was widest where the bank was steepest": both ends of it have to stand at one place, or at places next to each other. */
+function elsewhere(g: Graph, title: string, S: readonly Strip[]): string | null {
+  const q = /^(.*)\b(?:where|when)\b(.*)$/i.exec(title);
+  if (!q || as(g) === "kite" || placesIn(g).length) return null;
+  const end = (part: string): { s: Strip; i: number[] } | null => {
+    if (!MOST.test(part)) return null;
+    const N = S.filter(
+      (s) =>
+        spokenAt(
+          s.name,
+          S.filter((o) => o !== s).map((o) => o.name),
+          part,
+        ) >= 0,
+    );
+    if (N.length !== 1) return null;
+    const s = N[0]!,
+      l = q0(s),
+      v = LEAST.test(part) ? l.reduce((a, b) => Math.min(a, b), Infinity) : l.reduce((a, b) => Math.max(a, b), -Infinity);
+    // A slope that runs from minus to plus is steep at both ends, and which one is meant can't be told.
+    if (Math.min(...l) < 0) return null;
+    return { s, i: s.v.flatMap((w, i) => (w === v && !s.out.has(i) ? [i] : [])) };
+  };
+  const [a, b] = [end(q[1]!), end(q[2]!)];
+  if (!a || !b || a.s === b.s || a.i.some((i) => b.i.some((j) => Math.abs(i - j) <= Math.max(1, g.n * 0.02)))) return null;
+  return `${low(a.s.name)} was so ${atOf(g, a.i[0]!)}, and ${low(b.s.name)} ${atOf(g, b.i[0]!)}`;
+}
 /** What the strips show that a title says the other way round, or null. Only the few forms of words that can be read one way. */
 export function against(
   g: Graph,
@@ -448,6 +478,8 @@ export function against(
     if (placesIn(g).length) return null;
   }
   if (TURNS.test(title)) return null;
+  const apart = elsewhere(g, title, real);
+  if (apart) return apart;
   const at = S.map((s) => ({
     s,
     at: spokenAt(

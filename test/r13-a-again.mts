@@ -280,6 +280,30 @@ if (M) {
   }
 }
 
+/* "widest where it was deepest": both have to stand at one place */
+{
+  const bank = file(
+      "A lane",
+      ["Distance (km)", "Width (m)", "Depth of ruts (cm)", "Traffic (carts)"],
+      range(20, (i) => [i / 2, round(3 + 2 * hump(i, 6, 3)), round(4 + 8 * hump(i, 6.4, 3)), Math.round(10 + 40 * hump(i, 15, 3))]),
+      "Width, ruts and traffic along a lane.",
+    ),
+    L = await needs(bank, "strips", "The lane was widest where the ruts were deepest", { spare: ["edit"] });
+  if (L)
+    for (const [t, ok] of [
+      ["The lane was widest where the ruts were deepest", true],
+      ["The lane was widest where traffic was highest", false],
+      ["Ruts were deepest where traffic was heaviest", false],
+      ["The ruts were deepest where the lane was narrowest", false],
+      // Near: no second end, one thing twice, a comparison with no place, and an end that is only a word.
+      ["The lane was widest where the mill stood", true],
+      ["The lane was widest 3 km along", true],
+      ["Traffic was highest near the west end where the lane goes on", true],
+      ["The lane was wide where traffic was light", true],
+    ] as const)
+      is(`lane: "${t}" ${ok ? "stands" : "is gainsaid"}`, (gainsaid(L, t) === null) === ok, String(gainsaid(L, t)));
+}
+
 /* covers headed by the plant alone are percentages only where the write-up gives two of them so */
 const shore = (text: string, last = "Moss"): File =>
   file(
