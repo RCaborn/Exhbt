@@ -63,9 +63,7 @@ export const GRAPH_CSS = `
 .gx-dots{stroke-dasharray:1 4.5;stroke-linecap:round;stroke-width:${v("--g-line")}}
 .gx-run{stroke:var(--c);stroke-width:calc(${v("--g-line")}*1.15)}
 .gx-span{stroke-width:calc(${v("--g-line")}*2.4);stroke-linecap:butt}
-.gx-level-back{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-line")}*2);opacity:.8}
 .gx-level{stroke-width:calc(${v("--g-line")}*1.25)}
-.gx-mean-back{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-line")}*2.5);stroke-linecap:butt;opacity:.9}
 .gx-mean,.gx-mid{stroke-width:calc(${v("--g-line")}*1.2);stroke-linecap:butt}
 .gx-lead{stroke-width:${v("--g-hair")}}
 .gx-gap{stroke-dasharray:3 4;stroke-width:calc(${v("--g-hair")}*1.2)}
