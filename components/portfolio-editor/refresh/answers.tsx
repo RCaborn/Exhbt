@@ -71,7 +71,13 @@ export function useAnswers() {
   /** Shows a message, or changes the words of the one that is there. What it gives back takes it away. */
   const show = (body: string, more?: Omit<ToastOptions, "body" | "uniqueID">): (() => void) => {
     let card: HTMLElement | null = null;
-    const dismiss = toast({ uniqueID: "pe-refresh", body: <span ref={(el) => void (card = el?.closest<HTMLElement>(".astryx-toast") ?? card)}>{body}</span>, ...more });
+    const here = (el: HTMLElement | null) => {
+      if (!el) return;
+      card = el.closest<HTMLElement>(".astryx-toast");
+      // On a slow machine the last message can have only just left, and then this one is given its card, which was put out of sight.
+      card?.style.removeProperty("visibility");
+    };
+    const dismiss = toast({ uniqueID: "pe-refresh", body: <span ref={here}>{body}</span>, ...more });
     return () => {
       // Out of sight at once: a leaving toast stays on the screen when a dialog opens meanwhile (phone/PhoneUndo.tsx).
       if (card) card.style.visibility = "hidden";
