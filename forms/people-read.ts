@@ -1,6 +1,6 @@
 import { bookOf, meaningOf } from "../book";
 import { personLike } from "../gone";
-import { plainName } from "../num";
+import { plainName, unitFactor } from "../num";
 import type { Col } from "../table";
 import type { Copied, Material, Paper, Table } from "./types";
 import { colOf, has, kept, mean, median, plural, squash } from "./kit";
@@ -22,15 +22,21 @@ export type People = {
   who: string;
   notes: string[];
 };
+/** Each person was in one condition only, so that nobody has a line to draw. */
+export const apart = (ones: readonly One[]): boolean => {
+  const at = new Map<number, number>();
+  return ones.every((o) => at.set(o.k, at.get(o.k) ?? o.at).get(o.k) === o.at) && at.size >= 5;
+};
 export type Asked = { v: number; dp: number };
 
 const PEOPLE =
-  /^(?:person|people|participant|respondent|response|responder|student|pupil|child|children|patient|volunteer|player|athlete|swimmer|runner|rider|cyclist|user|listener|speaker|reader|viewer|judge|taster|teacher|nurse|worker|driver|customer|visitor|musician|dancer|gymnast|baby|infant|adult|teenager|subject)s?$/i;
+  /^(?:person|people|participant|respondent|response|responder|student|pupil|child|children|patient|volunteer|player|athlete|swimmer|runner|rider|cyclist|user|listener|speaker|reader|viewer|judge|taster|teacher|nurse|worker|driver|customer|visitor|musician|dancer|gymnast|baby|infant|adult|teenager|subject|reply|replie)s?$/i;
 export const isPerson = (w: string): boolean =>
   PEOPLE.test(squash(w).split(/\s+/).pop() ?? "") || personLike(squash(w).split(/\s+/).pop()?.replace(/s$/i, "") ?? "");
 const said = (c: Col): string => plainName(c.name).replace(/([a-z])([A-Z])/g, "$1 $2");
 /** The column that says whose row it is, and whether each person has several. */
 export function personIn(t: Table): { c: Col; many: boolean } | null {
+  if (t.things) return null;
   const c = t.cols.find((q) => !q.made && personLike(squash(said(q).replace(/_/g, " "))) && q.raw.length >= t.n);
   if (!c) return null;
   const rows = kept(t),
@@ -177,6 +183,27 @@ export const levelSaid = (t: Table, c: Col, l: string): string => {
   return w ? w.replace(/\s*\(.*$/, "") : l;
 };
 
+/** The same number of columns, of one unit, whose averages come back once everybody with a gap in any of them is out. */
+function complete(Y: Col[], sets: number[][], want: (Asked | null)[][]): { cols: Col[]; rows: number[][] } | null {
+  const n = want[0]!.length;
+  if (n > 5) return null;
+  let tries = 0,
+    out: { cols: Col[]; rows: number[][] } | null = null;
+  const go = (cols: Col[]): void => {
+    if (out || tries > 3000) return;
+    if (cols.length < n) {
+      for (const c of Y) if (!cols.includes(c) && (!cols[0] || (c.unit ?? "") === (cols[0].unit ?? ""))) go([...cols, c]);
+      return;
+    }
+    tries++;
+    const rows = sets.map((l) => l.filter((i) => cols.every((c) => has(c, i))));
+    // Nobody was left out, or most were: that is another matter.
+    if (rows.every((l, k) => l.length === sets[k]!.length) || rows.some((l, k) => l.length < 2 || l.length < sets[k]!.length * 0.5)) return;
+    if (want.every((w, k) => cols.every((c, j) => agrees(mean(rows[k]!.map((i) => c.num![i]!)), w[j] ?? null)))) out = { cols, rows };
+  };
+  go([]);
+  return out;
+}
 /** One row for each person and a column for each time they were measured: the columns whose averages, set by set, are the ones that were copied. */
 function beside(
   t: Table,
@@ -204,9 +231,14 @@ function beside(
         if (!fits.length) break;
         cols.push(fits[0]!);
       }
-      if (cols.length !== across.length) continue;
       const s = R ? rows.reduce((a, n, k) => a + like(t, R.c, R.levels[r[k]!]!, n), 0) : 0;
-      if (!best || s > best.s) best = { cols, rows: sets, s };
+      if (cols.length === across.length) {
+        if (!best || s > best.s) best = { cols, rows: sets, s };
+        continue;
+      }
+      // "Four missed a visit and I left them out": the averages of those who were there every time.
+      const whole = complete(Y, sets, want);
+      if (whole && (!best || s > best.s)) best = { ...whole, s };
     }
   return best;
 }
@@ -249,7 +281,11 @@ export function behindThem(p: Copied, m: Material, paper: Paper): People | null 
             y: w.cols[0]!,
             who: whoOf(t, P?.c, "", paper.text),
             fine: Math.max(...w.cols.map((c) => c.dp)),
-            notes: [],
+            notes: goneOf(
+              all.filter((i) => w.cols.some((c) => has(c, i))).length - w.rows.flat().filter((i) => w.cols.some((c) => has(c, i))).length,
+              whoOf(t, P?.c, "", paper.text),
+              true,
+            ),
           };
       }
       if (!p.swap && !crosses(want)) continue;
@@ -262,11 +298,15 @@ export function behindThem(p: Copied, m: Material, paper: Paper): People | null 
             for (const of of P?.many ? (["average", "median"] as const) : (["average"] as const)) {
               if (C.levels.length !== B.length || (R && R.levels.length !== A.length)) continue;
               const g = gather(t, P?.many ? P.c : null, y, C, R, of);
+              // Timed in milliseconds and written up in seconds: the people go by the write-up's unit.
+              const by1 = y.unit && p.unit ? (unitFactor(y.unit, p.unit) ?? 1) : 1;
+              if (by1 !== 1) g.ones.forEach((o) => (o.v *= by1));
               for (const mid of ["mean", "median"] as const) {
                 const f = fit(t, (r, c) => middleOf(g.ones, c, r, mid), W as (Asked | null)[][], R, C, [...A], [...B]);
                 if (!f) continue;
                 const same = together(g.ones, C.levels.length);
-                if (P?.many && !same) continue;
+                // Many goes and one condition each: a dot for every person's own average.
+                if (P?.many && !same && !apart(g.ones)) continue;
                 const ones = g.ones.map((o) => ({ ...o, at: f.c.indexOf(o.at), by: R ? f.r.indexOf(o.by) : 0 }));
                 return {
                   t,
@@ -293,6 +333,9 @@ export function crosses(want: (Asked | null)[][]): boolean {
   const [a, b] = want as Asked[][];
   return (a![0]!.v - b![0]!.v) * (a![1]!.v - b![1]!.v) < 0 && (a![0]!.v - a![1]!.v) * (b![0]!.v - b![1]!.v) < 0;
 }
+/** "4 patients with a number missing left out." */
+const goneOf = (n: number, who: string, short: boolean): string[] =>
+  n > 0 ? [`${n} ${n === 1 ? who : who === "person" ? "people" : plural(who, 2)}${short ? " with a number missing" : ""} left out.`] : [];
 /** Rows that were copied and are people themselves, by a code: "P01", "Child 9". */
 export function themselves(p: Copied, m: Material, text: string): People | null {
   if (p.across.length < 2 || p.across.length > 9 || p.rows.length < 5 || p.rows.length > 400) return null;
@@ -312,10 +355,11 @@ export function themselves(p: Copied, m: Material, text: string): People | null 
       P && p.rows.every((r) => P.raw.some((x) => squash(x).toLowerCase() === squash(r.name).toLowerCase()))
         ? kept(t).filter((i) => !names.has(squash(P.raw[i]!).toLowerCase()))
         : [],
-    who = whoOf(t, P, p.rowIs, text),
-    some = gone.length === 1 ? who : who === "person" ? "people" : plural(who, 2),
-    short = gone.every((i) => t.cols.some((c) => !!c.num && !has(c, i)));
-  const notes = gone.length ? [`${gone.length} ${some}${short ? " with a number missing" : ""} left out.`] : [];
+    notes = goneOf(
+      gone.length,
+      whoOf(t, P, p.rowIs, text),
+      gone.every((i) => t.cols.some((c) => !!c.num && !has(c, i))),
+    );
   return {
     t,
     ones,
@@ -368,7 +412,7 @@ export function fromParts(t: Table, parts: Record<string, string>, set: Record<s
     ats: C.levels.map((l) => levelSaid(t, C.c, l)),
     bys: [],
     ...(xs?.every((v) => !Number.isNaN(v)) ? { xs } : {}),
-    same: true,
+    same: together(g.ones, C.levels.length),
     of,
     mid: "mean",
     y,

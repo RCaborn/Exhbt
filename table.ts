@@ -89,6 +89,7 @@ export type Table = {
     of: number;
     says: [number, string][];
   };
+  /** Its "Name" or "Member" is a place, a bridge or a firm. */ things?: boolean;
   notes: string[];
   rowName: string;
   /** The rows of totals that were left out of `n`, cell by cell along the first `cols`: a review's answer for all its studies together is one. */ sums?: string[][];

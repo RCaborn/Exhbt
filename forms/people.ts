@@ -1,5 +1,6 @@
 import type { Line } from "../draw/scene";
 import {
+  apart,
   behindThem,
   fromParts,
   gather,
@@ -370,7 +371,12 @@ function draw(s: Scene, g: Graph): void {
     under(s, waysSaid(g, w));
   }
   const of = set<string>(g, "of", "");
-  if (of) under(s, `Each point is one ${who(g, 1)}\u2019s own ${of}, and the thick line is the ${midSaid(g)} of those.`, true);
+  if (of)
+    under(
+      s,
+      `Each point is one ${who(g, 1)}\u2019s own ${of}, and the ${lines ? "thick line" : "line across a column"} is the ${midSaid(g)} of those.`,
+      true,
+    );
   answers(s, people, g, marks);
 }
 /** "15 of the 16 went down, and 1 went up." */
@@ -486,7 +492,8 @@ export const people: Form = {
         for (const v of measures(t, [P.c, at.c]).slice(0, 8))
           for (const of of ["average", "median"] as const) {
             const { ones } = gather(t, P.c, v, at, null, of);
-            if (!together(ones, at.levels.length)) continue;
+            const each = !together(ones, at.levels.length);
+            if (each && !apart(ones)) continue;
             const M = at.levels.map((_, k) => middleOf(ones, k, 0, "mean")!);
             // The write-up gives these very averages, so this is what the student worked out.
             if (
@@ -499,7 +506,10 @@ export const people: Form = {
               table: t.id,
               parts: { who: P.c.name, at: at.c.name, v: v.name },
               set: { of },
-              says: `${low(headOf(v))} by ${low(headOf(at.c))}: a thin line for each person, the average over them`.split(" ").slice(0, 16).join(" "),
+              says: `${low(headOf(v))} by ${low(headOf(at.c))}: ${each ? "a dot for each person\u2019s own average" : "a thin line for each person, the average over them"}`
+                .split(" ")
+                .slice(0, 16)
+                .join(" "),
             });
           }
       return out.slice(0, 2);
@@ -523,7 +533,7 @@ export const people: Form = {
     const t = m.tables.find((q) => q.id === o.table),
       q = t && fromParts(t, o.parts, (o.set ?? {}) as Record<string, unknown>, textOf(m));
     if (!t || !q) return { miss: "the people aren't in the file any more" };
-    if (!together(q.ones, q.ats.length)) return { miss: "too few people were in every condition" };
+    if (!together(q.ones, q.ats.length) && !apart(q.ones)) return { miss: "too few people were in every condition" };
     const y = q.y!,
       nums = numbersIn(m),
       dp = Math.max(...q.ats.map((_, k) => [2, 1, 0, 3].find((d) => nums.has(middleOf(q.ones, k, 0, "mean")!.toFixed(d))) ?? 0), y.dp),
@@ -693,7 +703,8 @@ export const people: Form = {
         grey = W.some((q) => (q.way > 0 ? q.up : q.down) < q.n) && !W.some((q) => q.way !== W[0]!.way);
       return `${number(n)} ${w} and their ${midSaid(g)}${asLines(g) ? "" : "s"}${grey ? `; grey didn\u2019t ${up ? "rise" : "fall"}` : ""}.`;
     }
-    if (!asLines(g)) return `${number(n)} ${w}, one dot each. The line across a column is its ${midSaid(g)}.`;
+    if (!asLines(g))
+      return `${number(n)} ${w}, one dot each${of ? `, at their own ${of}` : ""}. The line across a column is ${of ? "the" : "its"} ${midSaid(g)}${of ? " of those" : ""}.`;
     return `${number(n)} ${w}, one thin line each${of ? `, through their own ${of}s` : ""}. The thick line is the ${midSaid(g)} of them all.`;
   },
   speak(g) {

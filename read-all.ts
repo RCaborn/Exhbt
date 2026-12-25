@@ -10,7 +10,7 @@ import { losses, toTable, type Table } from "./table";
 import { derive, type Work } from "./derive";
 import { worked } from "./worked";
 import { readBooks } from "./book";
-import { leaveByRule } from "./gone";
+import { leaveByRule, things } from "./gone";
 import { factsOf, type F } from "./facts";
 import { events, references, sentences, statedNumbers, withoutSources, type Said, type Sentence } from "./text";
 import { holdsTimes } from "./times";
@@ -81,7 +81,10 @@ export async function readAll(files: InFile[]): Promise<Material> {
     tables,
     read.flatMap((r) => r.grids ?? []),
   );
-  for (const t of tables) leaveByRule(t, all);
+  for (const t of tables) {
+    if (things(t, all)) t.things = true;
+    leaveByRule(t, all);
+  }
   for (const t of tables) worked(t, all, said);
   const kept = new Set([...from].flatMap(([t, r]) => (t.cols.some((c) => c.num || c.lv) ? [r] : []))),
     unread = raw.filter((r) => !kept.has(r) && holdsTimes(r)).slice(0, 6);

@@ -1,6 +1,7 @@
 import { isGap, plainName, rankLink, round, squash, fitLine, stats } from "./num";
 import { meaningOf } from "./book";
 import { has, type Col, type Table } from "./table";
+import { SCALES } from "./cuts";
 import { cutsIn, type Said, type Sentence } from "./text";
 import { whenOf } from "./when";
 
@@ -211,7 +212,69 @@ const KNOWN: Recipe1[] = [
 
 /* ---------------- a score added up from answers ---------------- */
 
-type Run = { stem: string; cols: Col[]; no: number[] };
+type Run = { stem: string; cols: Col[]; no: number[]; /** Statements written out, known by their words. */ told?: boolean; ends?: [number, number] };
+/** "I feel I belong here", "Strongly agree": statements written out, one after another, answered on one scale in words or in numbers. */
+function statementsOf(t: Table): Run[] {
+  const out: Run[] = [];
+  let run: Col[] = [];
+  const low1 = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/\u2019/g, "'")
+        .trim(),
+    said = (c: Col): boolean => squash(c.say ?? c.name).split(" ").length >= 3,
+    counted = (c: Col): boolean =>
+      !!c.num &&
+      !c.made &&
+      !c.errorOf &&
+      !c.unit &&
+      c.dp === 0 &&
+      c.type !== "date" &&
+      Array.from(c.num).every((v) => Number.isNaN(v) || (v >= 0 && v <= 10)),
+    scaleFor = (cs: Col[]) =>
+      SCALES.slice(0).find(
+        (q) =>
+          q.length < 40 &&
+          cs.every((c) => c.levels!.every((l) => q.includes(low1(l)))) &&
+          /agree|often|good|happy|satisfied|likely|all/.test(q.join(" ")),
+      ),
+    worded = (c: Col): boolean => !c.num && !c.made && !!c.levels && c.levels.length >= 2 && c.levels.length <= 7 && !!scaleFor([c]),
+    shut = () => {
+      if (run.length >= 3 && run.length <= 40) {
+        const no = run.map((_, k) => k + 1);
+        if (run.every(counted)) out.push({ stem: "", cols: run, no, told: true });
+        else {
+          const q = scaleFor(run)!,
+            all = [...new Set(run.flatMap((c) => c.levels!.map(low1)))].sort((a, b) => q.indexOf(a) - q.indexOf(b)),
+            five = q.includes("strongly agree") && all.length === 4 && all.some((l) => /^(?:neither|neutral|unsure|not sure|don't know)/.test(l));
+          // Nobody ticked one end of five: it still counts.
+          const from = five && !all.includes("strongly disagree") ? 2 : 1;
+          if (all.length >= 3)
+            out.push({
+              stem: "",
+              no,
+              told: true,
+              cols: run.map((c) => {
+                const num = Float64Array.from({ length: t.n }, (_, i) => {
+                  const k = all.indexOf(low1(c.raw[i] ?? ""));
+                  return k < 0 ? NaN : k + from;
+                });
+                return { ...c, type: "number", num, dp: 0, gaps: num.filter((v) => Number.isNaN(v)).length } as Col;
+              }),
+              ...(from === 2 || (five && !all.includes("strongly agree")) ? { ends: [1, 5] as [number, number] } : {}),
+            });
+        }
+      }
+      run = [];
+    };
+  for (const c of t.cols) {
+    const ok = said(c) && (counted(c) || worded(c));
+    if (!ok || (run.length && (counted(run[0]!) !== counted(c) || (!counted(c) && !scaleFor([...run, c]))))) shut();
+    if (ok) run.push(c);
+  }
+  shut();
+  return out;
+}
 /** "Q_1 … Q_6": answers on one short scale, numbered under one name. */
 function runsOf(t: Table): Run[] {
   const by = new Map<string, Run>();
@@ -225,7 +288,7 @@ function runsOf(t: Table): Run[] {
     r.no.push(Number(m[2]));
     by.set(k, r);
   }
-  return [...by.values()]
+  return [...by.values(), ...statementsOf(t)]
     .filter((r) => r.cols.length >= 3 && r.cols.length <= 40 && new Set(r.no).size === r.no.length)
     .filter((r) => {
       const v = r.cols.map((c) => stats(Array.from(c.num!).filter((x) => !Number.isNaN(x))));
@@ -237,6 +300,35 @@ function runsOf(t: Table): Run[] {
 const TURNED =
   /\brevers\w*|\b(?:worded|phrased|scored|run|ran|written|put) the (?:other|opposite) way\b|\bother way (?:round|around)\b|\bturned round\b|\bnegatively[- ](?:worded|phrased|keyed)\b|\bflipped\b/i;
 const NUMS = /\b(?:items?|questions?|statements?|q|numbers?|nos?\.?)\s*((?:\d{1,2})(?:\s*(?:,|and|&|,\s*and)\s*\d{1,2})*)/gi;
+/** "I reversed the statement about feeling left out": the statements with a word of that clause that no other one has. */
+function turnedByWords(r: Run, s: string): number[] {
+  const at = TURNED.exec(s)!,
+    before = s
+      .slice(0, at.index)
+      .split(/[,;:]|\band\b/)
+      .pop()!,
+    after = s.slice(at.index + at[0].length).split(/[,;:.]|\b(?:and|then|before|so) (?:then |I |we )*(?:averag|add|summ|took|made|work)/i)[0]!,
+    words = (q: string) =>
+      new Set(
+        wordsOf(q)
+          .filter(
+            (w) =>
+              w.length > 3 &&
+              !SMALL.test(w) &&
+              !/^(?:statements?|questions?|items?|answers?|scores?|feel|feeling|about|with|that|this|have|from|were|which|other|round|others)$/.test(
+                w,
+              ),
+          )
+          .map(stem),
+      ),
+    own = r.cols.map((c) => words(c.say ?? c.name)),
+    hit = (part: string): number[] => {
+      const p = words(part);
+      return r.no.filter((_, k) => [...own[k]!].some((w) => p.has(w) && !own.some((o, j) => j !== k && o.has(w))));
+    };
+  const a = hit(after);
+  return a.length ? a : hit(before);
+}
 /** The items the write-up, or their own headings, say were turned round. */
 function turnedIn(r: Run, all: Sentence[], over: string): number[] {
   const own = r.cols.flatMap((c, k) =>
@@ -247,10 +339,12 @@ function turnedIn(r: Run, all: Sentence[], over: string): number[] {
     out = new Set(own);
   for (const s of all)
     if (TURNED.test(s.text))
-      for (const m of s.text.matchAll(NUMS)) for (const q of m[1]!.match(/\d+/g) ?? []) if (r.no.includes(Number(q))) out.add(Number(q));
+      if (r.told) for (const q of turnedByWords(r, s.text)) out.add(q);
+      else for (const m of s.text.matchAll(NUMS)) for (const q of m[1]!.match(/\d+/g) ?? []) if (r.no.includes(Number(q))) out.add(Number(q));
   return [...out].sort((a, b) => a - b);
 }
 const ends = (r: Run, all: Sentence[]): [number, number] => {
+  if (r.ends) return r.ends;
   const v = r.cols.flatMap((c) => Array.from(c.num!).filter((x) => !Number.isNaN(x))),
     lo = v.reduce((a, b) => Math.min(a, b), Infinity),
     hi = v.reduce((a, b) => Math.max(a, b), -Infinity);
