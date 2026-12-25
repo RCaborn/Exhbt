@@ -14,6 +14,7 @@ const WAYS: Record<string, () => Promise<Form>> = {
   events: async () => (await import("./events")).events,
   field: async () => (await import("./field")).field,
   orbit: async () => (await import("./orbit")).orbit,
+  people: async () => (await import("./people")).people,
   path: async () => (await import("./path")).path,
   placed: async () => (await import("./placed")).placed,
   prices: async () => (await import("./prices")).prices,

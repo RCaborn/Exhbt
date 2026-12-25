@@ -1,4 +1,3 @@
-import { fromFile as crossed } from "./boxes-cross";
 import * as E from "./boxes-each";
 import {
   answers,
@@ -603,7 +602,6 @@ export const boxes: Form = {
   },
   fromFile(o, told, m) {
     const t = m.tables.find((q) => q.id === o.table);
-    if (t && o.set?.way === "cross") return crossed(boxes, o, told, m, t);
     if (t && o.set?.way === "each") return E.fromFile(boxes, o, told, m, t);
     const L = t ? find(t) : [],
       f = L.find((q) => q.parts.mid === o.parts.mid && q.way === (o.set?.way ?? q.way)) ?? L[0];
@@ -690,7 +688,7 @@ export const boxes: Form = {
     );
   },
   count(g, b) {
-    if (E.isEach(g)) return E.count(g, b);
+    if (E.isEach(g)) return E.count(g);
     const one = g.r.names.row ?? "group";
     return quarters(g)
       ? b
