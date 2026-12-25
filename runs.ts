@@ -1,3 +1,4 @@
+import { movedMost } from "./most-moved";
 import { apart, behind } from "./behind";
 import { denied, othersOf } from "./denies";
 import { leadLine } from "./draw/tells";
@@ -1023,7 +1024,10 @@ export function against(r: Run, text: string, paper?: Paper, on?: { i: number; j
         )
           return no(w, "isn't so at every step");
       }
-    if ((w = hit(CHANGES)) || (w = hit(SETTLES))) return no(w, "can't be checked at every step");
+    // How far each line went from end to end is what the run shows, so "grew the most" is read off it.
+    const far = s.search(/\b(?:most|least)\b/i),
+      moved = far >= 0 && movedMost({ ...f, V }, c.rows, s, far);
+    if ((!moved && (w = hit(CHANGES))) || (w = hit(SETTLES))) return no(w, "can't be checked at every step");
     if (
       (w = hit(MOST)) &&
       K.length &&
