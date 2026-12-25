@@ -38,10 +38,10 @@ function formAgain(g: Checked): Checked {
   const f = formOf(g.recipe.form)!, G = read(g), now = new Map(f.facts(G).map((v) => [v.key, v])); let gone = false;
   const facts = g.recipe.facts.map((x): Fact => { const v = x.key ? now.get(x.key) : undefined; if (x.key && !v) gone = gone || g.recipe.title.includes(`{${x.id}}`); return !v || near(v.value, x.value) ? x : { ...x, value: v.value, text: again(x.text, v.value, x.value) }; }), next: Checked = { ...g, recipe: { ...g.recipe, facts } }, N = read(next); if (!gone && !f.means(N, { title: titleOf(N) }).length) return next;
   const names = N.col(g.recipe.by)?.levels ?? [], title = f.own(N), ties = new Ties(f.facts(N), "", g.recipe.table), t = ties.tie(title), strongs = about(names, title), { strongs: _s, note: _n, noteOn: _o, ...rest } = next.recipe;
-  return { ...g, recipe: { ...rest, title: t.words, ...(strongs.length ? { strongs } : {}), facts: ties.facts, stated: [] } };
+  return { ...g, recipe: { ...rest, origin: "code", title: t.words, ...(strongs.length ? { strongs } : {}), facts: ties.facts, stated: [] } };
 }
 export function recounted(g: Checked): Checked {
-  if (formOf(g.recipe.form)) return formAgain(g);
+  if (formOf(g.recipe.form)) try { return formAgain(g); } catch { return g; } // Every cell of a column emptied: the page says there is nothing to draw.
   const data = g.data ?? (g.recipe.data && "in" in g.recipe.data ? g.recipe.data.in : undefined); if (!data) return g; const names = data.cols.map((c) => c.name), col = (n?: string) => data.cols.find((c) => c.name === n);
   const cells = g.recipe.facts.map((f): Fact => {
     // A share of a whole, or what some of its parts come to, is added up again from the rows.
