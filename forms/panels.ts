@@ -48,6 +48,10 @@ function along(t: Table, G: Col, X: Col, Y: Col, at: number[], least = 4): Runs 
   const ends = up ? is.map((l, k) => { const last = X.num![l.at(-1)!]!, off = kept(t).filter((i) => G.lv![i] === at[k] && has(X, i) && !has(Y, i) && X.num![i]! > last && /[a-z]/i.test(Y.raw[i] ?? "")).map((i) => X.num![i]!); return off.length ? Math.min(...off) : null; }) : [], unit = elapsed === "days" ? 1 : elapsed === "h" ? 24 : 1440;
   const steps = X.type === "order" && X.levels ? X.levels : undefined; return { is, x, up, ...(ends.some((e) => e !== null) ? { ends: ends.map((e, k) => (e === null ? null : elapsed ? Math.round((e - X.num![is[k]![0]!]!) * unit * 100) / 100 : e)) } : {}), ...(elapsed ? { elapsed } : {}), ...(steps ? { steps } : {}) };
 }
+/** A run goes somewhere: what comes next is nearer than any other reading of it would be. Marks in the order people handed them in go nowhere. */
+const runs = (r: Runs, Y: Col): boolean => { const v = r.is.flatMap((l) => { const y = l.map((i) => Y.num![i]!), m = mean(y), sd = Math.sqrt(mean(y.map((q) => (q - m) ** 2))); return sd ? [mean(y.slice(1).map((q, k) => Math.abs(q - y[k]!))) / sd] : []; }); return v.length >= r.is.length / 2 && mean(v) < 0.8; };
+/** The groups were all measured at the same few places. */
+const shared = (r: Runs): boolean => { const all = new Set(r.x.flat()); return all.size >= 4 && all.size <= 30 && r.x.every((l) => new Set(l).size >= all.size * 0.7); };
 /** The number columns there are to draw, the one the words are about first. "Light" is what a lux meter reads. */
 function measured(t: Table, words: string, not: (Col | undefined)[], runs?: (y: Col) => Runs | null): Col[] {
   const W = `${words} `.toLowerCase(), extra: [RegExp, RegExp][] = [[/\blux\b|\blx\b|bright/i, /\blight|bright/], [/\bv(?:olt\w*)?\b/i, /volt|battery|charge/], [/\b(?:temp|deg ?c)\w*/i, /warm|cold|heat|hot|cool|temper/], [/\bhr|bpm|pulse/i, /heart|pulse/], [/\bco2\b/i, /air|carbon/], [/\bdb\b/i, /noise|loud|sound/]];
@@ -140,7 +144,7 @@ export const panels: Form = {
   id: "panels",
   offers(t) {
     const out: Offer[] = []; for (const G of t.cols) { if (out.length) break; if (G.made || !G.levels || !G.lv || G.num && G.type !== "group" || G.levels.length < 4 || G.levels.length > MOST || t.n < G.levels.length * 5) continue;
-      for (const X of alongs(t)) { if (X === G || out.length) continue; const at = G.levels.map((_, k) => k), Y = measured(t, "", [X, G], (y) => along(t, G, X, y, at, 5))[0], r = Y && along(t, G, X, Y, at, 5); if (!r) continue; out.push({ form: "panels", table: t.id, parts: { name: G.name, x: X.name, y: Y!.name }, set: { stat: "last" }, says: `${low(sayCol(t, Y!.name))} along ${low(sayCol(t, X.name))}, a small picture for each ${low(sayCol(t, G.name))}` }); } }
+      for (const X of alongs(t)) { if (X === G || out.length) continue; const at = G.levels.map((_, k) => k), Y = measured(t, "", [X, G], (y) => along(t, G, X, y, at, 5))[0], r = Y && along(t, G, X, Y, at, 5); if (!r || !(r.up ? runs(r, Y!) : X.type !== "date" && X.levels?.length !== 0 && shared(r))) continue; out.push({ form: "panels", table: t.id, parts: { name: G.name, x: X.name, y: Y!.name }, set: { stat: "last" }, says: `${low(sayCol(t, Y!.name))} along ${low(sayCol(t, X.name))}, a small picture for each ${low(sayCol(t, G.name))}` }); } }
     return out;
   },
   fromFile(o, tell, m) { const t = m.tables.find((q) => q.id === o.table), G = t && colOf(t, o.parts.name), X = t && colOf(t, o.parts.x), Y = t && colOf(t, o.parts.y); if (!t || !G?.levels || !X?.num || !Y?.num) return { miss: "the columns aren't there" }; const at = G.levels.map((_, k) => k), r = along(t, G, X, Y, at); if (!r) return { miss: "a group has too few readings" }; if (r.steps) r.x = r.is.map((l) => l.map((i) => X.lv![i]!)); return put({ t, G, X, Y, at, names: G.levels, r, stat: "last" }, { ...tell, strong: about(G.levels, tell.title, tell.strong) }, { notes: t.notes }, m.text); },

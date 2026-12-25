@@ -16,5 +16,6 @@ const YES = /^(?:y|yes|true|1|pass(?:ed)?|correct|right|success\w*|done|present|
 /** The levels that count as yes: "Yes", "yes" and "Y" are one answer. Empty where it is no yes-or-no column. */
 export function yesOf(levels: readonly string[]): number[] {
   const l = levels.map((q) => q.trim()), y = l.map((q) => YES.test(q) && !NO.test(q)), n = l.map((q) => NO.test(q)); if (l.length < 2 || l.length > 6) return [];
+  if (l.every((q) => /^\d/.test(q)) && l.join() !== "0,1" && l.join() !== "1,0") return []; // One item or two is a count, and 1 says yes only beside 0.
   if (l.every((_, i) => y[i] !== n[i]) && y.some(Boolean) && n.some(Boolean)) return y.flatMap((q, i) => (q ? [i] : [])); return l.length !== 2 || y[0] === y[1] && n[0] === n[1] ? [] : [y[0] || n[1] ? 0 : 1];
 }
