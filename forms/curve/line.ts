@@ -955,7 +955,8 @@ export const line: Kind = {
       who: string[] | null = null,
       dpx = x.dp,
       dpy: number,
-      ux = clockUnit(x),
+      // "Time (days)" holds a unit the reader of files leaves in the name, and without it nobody can tell how long the picture runs.
+      ux = clockUnit(x) ?? /[([]\s*(days|weeks|months|years)\s*[)\]]\s*$/i.exec(x.name)?.[1]!.toLowerCase(),
       uy: string | undefined;
     if (area && long) {
       const load = colOf(t, o.parts.y)!,

@@ -294,11 +294,15 @@ export function restIsIt(g: Graph): boolean {
   return !!L.stay && !!L.of && L.stay <= L.of * 0.02 && aboutRest(titleOf(g), L.stay, L.of);
 }
 const FEW = ["", "one", "two", "three", "four", "five"];
-export const aboutRest = (title: string, stay: number, of: number): boolean =>
-  new RegExp(
-    `(?<![\\p{L}\\d.,])(?:${stay}${FEW[stay] ? `|${FEW[stay]}` : ""}) (?:of|in) (?:the |all |my |our )?(?:${of}|${of.toLocaleString("en-GB")})(?![\\d.])`,
-    "iu",
-  ).test(title) && /\b(?:both|either|neither|stay\w*|surviv\w*|coexist\w*|together|side by side|balanc\w*)\b/i.test(title);
+export const aboutRest = (title: string, stay: number, of: number): boolean => {
+  const few = `(?<![\\p{L}\\d.,]|but )(?:${stay}${FEW[stay] ? `|${FEW[stay]}` : ""}${stay === 1 ? "|a single" : ""})`,
+    all = `(?:the |all |my |our )?(?:${of}|${of.toLocaleString("en-GB")})(?![\\d.])`;
+  return (
+    new RegExp(`${few}(?: \\p{L}+)? (?:of|in|out of) ${all}|^(?:out )?of ${all}(?: \\p{L}+)?,? (?:just |only )?${few}(?![\\p{L}\\d])`, "iu").test(
+      title,
+    ) && /\b(?:both|either|neither|stay\w*|surviv\w*|coexist\w*|together|side by side|balanc\w*)\b/i.test(title)
+  );
+};
 export function darkRuns(g: Graph): Set<number> {
   if (restIsIt(g)) return new Set();
   const L = lieOf(g),

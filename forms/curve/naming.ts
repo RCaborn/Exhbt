@@ -7,7 +7,9 @@ export type Named = { k: number; name: string; at: readonly { x: number; y: numb
 export type Cast = { first: number; second: number; rest: number[] };
 
 const SET =
-    /\b(?:than|against|versus|vs\.?|unlike|compared (?:with|to)|like|as|match(?:ed|es)?|beat|outdid|overtook|behind|ahead of|over|above|below|while|but|whereas|only)\b/i,
+    /\b(?:than|against|versus|vs\.?|unlike|compared (?:with|to)|like|as|match(?:ed|es)?|beat|out(?:did|grew|grows|lasted|lasts|ran|sold|paced|scored|performed|performs|shone|weighed|lived)|overtook|caught up with|behind|ahead of|over|above|below|while|but|whereas|only)\b|;|,\s(?:more|less|\p{L}+er)\b/iu,
+  /** A title that opens with what the other is held against: "Unlike bare soil, mulch kept...". */ YARD1 =
+    /^(?:unlike|compared (?:with|to)|against|next to|beside)\b/i,
   ALIKE = /(?<!un)\b(?:like|match(?:ed|es)?|same as|close to|kept up with|as [a-z]+ as)\b/i;
 
 const heightAt = (c: Named, x: number): number | null => {
@@ -47,7 +49,7 @@ export function widest(a: Named, b: Named): number {
  * rest go grey. Null where the title joins the two ("A and B both beat C") or names none by itself, and then nothing changes.
  */
 export function cast(title: string, C: readonly Named[], hot: readonly number[]): Cast | null {
-  if (C.length < 3 || C.length > 6 || hot.length !== 2 || !SET.test(title)) return null;
+  if (C.length < 3 || C.length > 6 || hot.length !== 2 || !(SET.test(title) || YARD1.test(title))) return null;
   const names = C.map((c) => c.name),
     said = names.map((_, k) => {
       const two = namedLines(title, names).about[k]!;
@@ -61,16 +63,18 @@ export function cast(title: string, C: readonly Named[], hot: readonly number[])
       return i.length ? Math.min(...i) : -1;
     },
     H = hot.map((k) => C.findIndex((c) => c.k === k)),
+    // A third that the title names as well is no background: it is as light as the second.
     of = (first: number, second: number): Cast => ({
       first: C[first]!.k,
       second: C[second]!.k,
-      rest: C.flatMap((c, j) => (j === first || j === second ? [] : [c.k])),
+      rest: C.flatMap((c, j) => (j === first || j === second || place(j) >= 0 ? [] : [c.k])),
     });
   if (H.some((j) => j < 0)) return null;
   const at = H.map(place);
   if (at.every((i) => i >= 0)) {
     const [a, b] = at[0]! <= at[1]! ? [0, 1] : [1, 0],
       between = low.slice(at[a]!, at[b]!);
+    if (YARD1.test(title)) return of(H[b]!, H[a]!);
     return SET.test(between) ? of(H[a]!, H[b]!) : null;
   }
   // Neither of the two is said by name, and a third is: that one is what they are held against. The one it came out like is told by the numbers.

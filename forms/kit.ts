@@ -361,7 +361,7 @@ export const bind = (words: string, facts: readonly Vouched[], text = ""): Bound
 /** The names a title is about: those the answer picked, or those it says in words no other name has. */
 export function about(names: readonly string[], title: string, strong: readonly string[] = []): string[] {
   const had = hadIt(names, title);
-  if (had) return [had];
+  if (had && !(strong.length === 1 && names.some((n) => n !== had && squash(n).toLowerCase() === squash(strong[0]!).toLowerCase()))) return [had];
   const two = byHalves(names, title, namesIn);
   if (two && (!strong.length || strong.some((q) => two.some((n) => squash(n).toLowerCase() === squash(q).toLowerCase())))) return two;
   const low = (s: string) => squash(s).toLowerCase(),

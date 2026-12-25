@@ -375,11 +375,11 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
         way = v.length > 1 ? Math.sign(v.at(-1)!.v - v[0]!.v) * (r.flip ? -1 : 1) : 0;
       return !!tale?.run && v.length > 1 && (tale.turn || (way !== 0 && (!tale.way || tale.way === way)));
     };
-  /* "Surged in 1597 while the other fell" is about that year, and how the lines happened to begin and end gives way to it. */ const at1 =
+  /* "Surged in 1597 while the other fell" is about that year, and how the lines happened to begin and end gives way to it. "Slowest from 256 on" runs to the end, whatever else the title names. */ const at1 =
     many &&
     everyAt.length > 0 &&
     everyAt.every((x) => x > steps[0]! && x < steps.at(-1)!) &&
-    everyAt.some((x) => momentAt(g.words(r.title), lab.all[steps.indexOf(x)] ?? ""));
+    everyAt.every((x) => momentAt(g.words(r.title), lab.all[steps.indexOf(x)] ?? ""));
   const about = tale?.run && !at1 ? lines.filter((l) => went(l) && (!many || (leads.length ? leads.includes(l.k) : l.k === front))) : [],
     endsOf = (l: Ln) => {
       const v = held1(l);

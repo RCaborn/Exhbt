@@ -95,7 +95,10 @@ export function aloneIn(title: string, q: Pick<Net, "names" | "cross">): number 
   if (
     q.cross.length < 5 ||
     !BETWEEN.test(title) ||
-    !/^(?:just |only )?(?:one|a single|a lone) (?!of\b|in\b|link|tie|side|end|group|day|week|year)\p{L}+/iu.test(title) ||
+    /\b(?:not|never|no|nobody|none|without|hardly|barely|alone|\w+n['\u2019]t)\b/i.test(title) ||
+    !/^(?:just |only )?(?:one|a single|a lone) (?!of\b|in\b|link|tie|side|end|group|day|week|year|class|team|shift|ward|side|house|pair|couple)\p{L}+/iu.test(
+      title,
+    ) ||
     !/\b(?:most|half|nearly all|almost all|nearly every|almost every|three quarters|two thirds|carr\w+|held|holds)\b/i.test(title)
   )
     return -1;

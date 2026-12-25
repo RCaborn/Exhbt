@@ -15,6 +15,9 @@ const fits = (q: string): string | null => {
   return OPENS.test(q.trim()) &&
     n >= 3 &&
     n <= 12 &&
+    // "Orders (the shop was shut in May)" is a remark on them, and "(when the port was closed)" a date. What a thing is has no past tense.
+    !/\b(?:was|were|had|did|has|have|been)\b/i.test(t) &&
+    (!/^(?:people|everyone|anything|everything)\b/i.test(t) || /^\p{L}+ (?:who|that|in|on|of)\b/iu.test(t)) &&
     !/[\d;:"{}<>|=]|https?|\b(?:see|figure|table|appendix|section|above|below|shown|column|I|we|my|our)\b/.test(t)
     ? t
     : null;
@@ -42,12 +45,14 @@ export function explains(text: string, name: string): string | null {
   for (const re of tries)
     for (const m of T.matchAll(re)) {
       const t = fits(m[1]!);
-      if (t && !words(t).every((w) => w.length < 4 || words(own).includes(w))) return t;
+      if (t && !(re === tries[0] && /^(?:when|where)\b/i.test(t)) && !words(t).every((w) => w.length < 4 || words(own).includes(w))) return t;
     }
   return null;
 }
+/** "Net sales are what is left": a name in the plural has a verb to match. */
+const VERB = (own: string) => (/(?<![suica]|ie)s$/i.test(own) && !/(?:ics|less|news)$/i.test(own) ? "are" : "is");
 /** "Earned value is the budgeted cost of the work done." */
 export const explained = (name: string, means: string): string => {
   const own = name.replace(LETTERS, "").trim();
-  return `${own.charAt(0).toUpperCase()}${own.slice(1)} is ${means}.`;
+  return `${own.charAt(0).toUpperCase()}${own.slice(1)} ${VERB(own)} ${means}.`;
 };

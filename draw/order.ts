@@ -197,9 +197,19 @@ export function whenOf(names: readonly string[]): number[] | null {
     at = names.map((n) => (early(n) === later(n) ? -1 : later(n) ? 1 : 0));
   return at.includes(-1) || !at.includes(0) || !at.includes(1) ? null : at;
 }
+const STEP = "(\\d[\\d,.]*\\s?[\\p{L}%\\u00b0\\u00b5][^,()\\d]{0,14}?)",
+  STEP1 = new RegExp(`^${STEP}(?:, | [-\\u2013/] | (?=\\())([^,]+)$`, "u"),
+  STEP2 = new RegExp(`^([^,]*\\p{L}[^,]*?)(?:, | [-\\u2013/] )${STEP}$`, "u");
+/** The step and what is left, whichever is said first and however they are parted: "250 Hz, spot 1", "250 Hz (spot 1)", "Spot 1 - 250 Hz". */
+function cutStep(n: string): [string, string, string] | null {
+  const a = STEP1.exec(n);
+  if (a) return [a[0], a[1]!, a[2]!.replace(/^\((.*)\)$/, "$1")];
+  const b = STEP2.exec(n);
+  return b && [b[0], b[2]!, b[1]!];
+}
 /** "250 Hz, spot 1", "250 Hz, spot 2", "500 Hz, spot 1": rows that are readings at the steps of one measure stand in its order, and in their own within a step. A name with a number, "Site 4, week 2", is no measure. */
 function twoSteps(names: readonly string[]): number[] | null {
-  const cut = names.map((n) => /^(\d[\d,.]*\s?[\p{L}%\u00b0\u00b5][^,\d]{0,14}), ([^,]+)$/u.exec(n.trim())),
+  const cut = names.map((n) => cutStep(n.trim())),
     head = [...new Set(cut.map((c) => c?.[1] ?? ""))];
   if (cut.some((c) => !c) || head.length < 3 || names.length < head.length * 2 || /^\d+(?:st|nd|rd|th)\b/i.test(head[0]!)) return null;
   const at = stepsOf(head);

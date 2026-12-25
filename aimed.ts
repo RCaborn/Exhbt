@@ -5,7 +5,7 @@ import { topStep, stepsNamed, OTHER } from "./draw/tells";
 import type { Checked } from "./draw";
 import { explained, explains } from "./explained";
 import { whereOf } from "./facts";
-import { hadIt } from "./forms/halves";
+import { goneWithout, hadIt } from "./forms/halves";
 import type { Material } from "./read-all";
 import { stepped } from "./steps";
 
@@ -38,12 +38,17 @@ function told(g: Checked, m: Material): Checked {
       levels.length > 1 && bare.split(/\s+/).length + levels.length * 2 - 1 <= (r.names[y] ?? y).split(/\s+/).length + 1 && /\p{L}{4}/u.test(bare);
   return { ...g, recipe: { ...r, names: { ...r.names, ...(lists ? { [y]: bare } : {}), means: explained(name, means) } } };
 }
-/** Two groups that are a thing and the lack of it, neither picked out: the title says what the thing did, so the group that had it is dark. */
+/**
+ * Two groups that are a thing and the lack of it, neither picked out: the title says what the thing did, so the group that had it is dark. "Silence beat music" names
+ * music and is about the group without it, so there the dark one gives way as well.
+ */
 function held(g: Checked): Checked {
   const r = g.recipe,
     levels = r.by && g.data ? g.data.cols.find((c) => c.name === r.by)?.levels : undefined,
-    had = r.strong === "" && !r.strongs?.length && levels ? hadIt(levels, r.title.replace(/\{[^}]*\}/g, " ")) : null;
-  return had ? { ...g, recipe: { ...r, strong: had } } : g;
+    had = (r.strongs?.length ?? 0) < 2 && levels ? hadIt(levels, r.title.replace(/\{[^}]*\}/g, " ")) : null;
+  return had && had !== r.strong && (r.strong === "" ? !r.strongs?.length : goneWithout(had))
+    ? { ...g, recipe: { ...r, strong: had, ...(r.strong === "" ? {} : { mark: undefined, strongs: undefined }) } }
+    : g;
 }
 function placed(g: Checked, finding: string, m: Material): Checked {
   const r = g.recipe;
