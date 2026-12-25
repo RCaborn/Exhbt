@@ -30,4 +30,12 @@ const CODES = [["Person", "Q1 The room was warm", "Q2 I could hear", "Q3 I would
 const scaled = async (how: string) => (await planOf([file("report.md", `# Talks\n\nI asked 40 visitors to rate three statements ${how}, after a talk.`), file("answers.csv", CODES)])).paper.offers?.some((o) => o.form === "scale") ?? false;
 for (const how of ["from 1, strongly disagree, to 5, strongly agree", "(1 = strongly disagree, 5 = strongly agree)", "1 (strongly disagree) to 5 (strongly agree)", "from 1 for strongly disagree to 5 for strongly agree", "with 1 being strongly disagree and 5 strongly agree", "where 1 is strongly disagree and 5 is strongly agree", "on a five-point Likert scale from strongly disagree to strongly agree", "on a 5-point scale (strongly disagree to strongly agree)", "scored 1 to 5, strongly disagree to strongly agree", "from strongly disagree (1) to strongly agree (5)", "from 1 (never) to 5 (always)"]) is(`"${how}" is read as a scale`, await scaled(how));
 for (const how of ["after 1 hour, often at night, and 5 more after that", "from 1 to 5", "and 5 agreed to come back"]) is(`"${how}" isn't`, !(await scaled(how)));
+/* ---- a day is no stretch, and a code goes with its noun ---- */
+const { CUT, holdsEnds } = await import("../forms/two-ends"); const { readFile } = await import("../read"); void readFile;
+for (const d of ["2006-03-24", "24-03-06", "2006-3-4"]) is(`${d} is a day and not a stretch`, !CUT.test(d));
+for (const d of ["1702\u20131714", "1702-1714", "07:00-15:00", "4-9 cm", "3 to 7", "May-June"]) is(`${d} is a stretch`, CUT.test(d));
+void holdsEnds;
+const runs = [["Player", "Sprint (s)", "Jump (cm)"], ...Array.from({ length: 24 }, (_, i) => [`A${i + 1}`, (4 + (i * 7 % 10) / 10).toFixed(1), String(40 + (i * 5) % 17)])].map((r) => r.join(",")).join("\n");
+const gone = (await planOf([file("report.md", "# Sprints\n\nI timed 24 players over 30 m and measured their jump. I left out A17, who had a cold."), file("players.csv", runs)])).paper.m.tables.flatMap((t) => t.notes);
+is("a row left out goes by its code and what it is", gone.some((n) => /^Player A17 left out/.test(n)), gone.join(" | "));
 end();
