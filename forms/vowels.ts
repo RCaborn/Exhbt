@@ -561,7 +561,10 @@ export const vowels: Form = {
     // A set whose name holds a number, "1960s", would put a number in the title that nobody measured.
     if (S(g).some((l) => /\d/.test(l)))
       return `${V(g)[a]} and ${V(g)[b]} are ${far(g, d[0]!)} apart in one set, ${number(d[1]!, dpOf(g))} in the other`;
-    return `${V(g)[a]} and ${V(g)[b]} are ${far(g, d[0]!)} apart in ${low(setName(g, 0)).replace(/ (\w)$/, (_, c: string) => ` ${c.toUpperCase()}`)}, ${number(d[1]!, dpOf(g))} in ${S(g)[1]}`;
+    // The write-up's own words for both sets, "the northern town", or the file's for both: never one of each.
+    const own = set<string[]>(g, "called", []).length === 2,
+      at = (k: number) => (own ? "the " : "") + low(setName(g, k)).replace(/ (\w)$/, (_, c: string) => ` ${c.toUpperCase()}`);
+    return `${V(g)[a]} and ${V(g)[b]} are ${far(g, d[0]!)} apart in ${at(0)}, ${number(d[1]!, dpOf(g))} in ${own ? at(1) : S(g)[1]}`;
   },
   means(g, q): Fault[] {
     const t = q.title ?? titleOf(g),
