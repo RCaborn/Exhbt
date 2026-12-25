@@ -344,7 +344,7 @@ export function plane(s: Scene, g: Graph) {
 
   // The middle of each column, joined, one run per group.
   let joins = "";
-  const told: { p: [number, number]; t: string }[] = [];
+  const told: { p: [number, number]; t: string; /** Where it stands, for the line under a graph that has no room for it. */ at: string }[] = [];
   const ends: { shade: Shade; name: string; pts: [number, number][] }[] = [];
   if (columns) {
     const mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean") ? "mean" : "median")) === "mean" ? mean : median,
@@ -384,10 +384,20 @@ export function plane(s: Scene, g: Graph) {
         const mids = vs.map((v) => mid(q.is.filter((i) => X[i] === v).map((i) => Y[i]!)));
         for (const id of [...new Set([...r.title.matchAll(/\{([FS]\d+)\}/g)].map((h) => h[1]!))]) {
           const f = g.value(id);
-          if (!f || !("text" in f) || ((f as { unit?: string }).unit !== yc.unit && !("cols" in f && f.cols[0] === yn && ["mean", "median"].includes(f.kind)))) continue;
+          if (
+            !f ||
+            !("text" in f) ||
+            ((f as { unit?: string }).unit !== yc.unit && !("cols" in f && f.cols[0] === yn && ["mean", "median"].includes(f.kind)))
+          )
+            continue;
           const dp = /\.(\d+)/.exec(f.text)?.[1]?.length ?? 0,
             k = mids.findIndex((t) => Math.abs(t - f.value) <= 0.5 * 10 ** -dp + 1e-9);
-          if (k >= 0) told.push({ p: pts[k]!, t: f.text.includes(yc.unit ?? "") ? f.text : unit(f.text, yc.unit) });
+          if (k >= 0)
+            told.push({
+              p: pts[k]!,
+              at: unit(number(vs[k]!, xc.dp ?? 0), xc.unit),
+              t: f.text.includes(yc.unit ?? "") ? f.text : unit(f.text, yc.unit),
+            });
         }
         if (told.length > 3) told.length = 0;
       }
@@ -461,6 +471,7 @@ export function plane(s: Scene, g: Graph) {
     for (const q of told)
       s.callout("finding", [[{ text: q.t, size: s.phone ? 19 : 22, weight: "f" }]], { x: q.p[0], y: q.p[1], r: bold + 2 }, plot, {
         must: true,
+        ...(both ? { say: `${q.t} at ${q.at}` } : {}),
         near: 6,
         far: 200,
         prefer: [q.p[0] < (left + right) / 2 ? 1 : -1, -1],

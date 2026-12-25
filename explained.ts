@@ -3,7 +3,7 @@
 const LETTERS = /\s*\(([A-Z][A-Za-z]{0,5})\)\s*$/,
   OPENS = /^(?:the|a|an|how|what|when|where|which is|that is|i\.e\.,?|money|time|people|everyone|anything|everything)\b/i,
   esc = (q: string) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-  words = (q: string) => q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  words = (q: string): string[] => q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
 /** A few words with a verb or a noun of their own, and no number, no address and no second thought. */
 const fits = (q: string): string | null => {
