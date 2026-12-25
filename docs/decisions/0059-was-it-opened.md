@@ -22,7 +22,7 @@ They go after a year, with the link, and with the account. Each opening that is 
 
 ## What counts as an opening
 
-The browser says so, once a person seems to have the page in front of them (`components/portfolio/opened/OpenedBeacon.tsx`, rules in `lib/opened/on-screen.ts`). The page has to be on the screen for two seconds with a mouse, a finger or a key at work, or for ten without. Time in a tab nobody is looking at doesn't count. Robots, link previews and email scanners mostly fetch a page and never look at it, so a request alone is not enough.
+The browser says so, once a person seems to have the page in front of them (`public/opened.js`, a plain file that only a counted page asks for, so the others are sent exactly as they were). The page has to be on the screen for two seconds with a mouse, a finger or a key at work, or for ten without. Time in a tab nobody is looking at doesn't count. Robots, link previews and email scanners mostly fetch a page and never look at it, so a request alone is not enough.
 
 Two openings within half an hour are one visit. A browser that asks not to be tracked (Do Not Track or Global Privacy Control) sends nothing.
 

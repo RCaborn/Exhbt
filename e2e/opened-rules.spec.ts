@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { expect, test } from "@playwright/test";
 import { openedOn } from "../lib/opened-switch";
-import { NOT_SEEN, stillToWait, turned } from "../lib/opened/on-screen";
 import { isMachine, linkFrom, visitsOf } from "../lib/opened/visit";
 import { fortnight, heading, inOrder, said, saidShort, toldEmployer, type Opened } from "../lib/opened/words";
+import { reached } from "./imports";
 
 /* Job links that show when they've been opened (decision 0059): when it is an opening, what is one visit, and the words. No page is opened. */
 
@@ -15,27 +17,113 @@ test("the switch is off unless EXHBT_OPENED is exactly on", () => {
   expect(openedOn("on")).toBe(true);
 });
 
-test("a page counts after 2 seconds on the screen with a sign of a person, or 10 without one", () => {
-  const shown = turned(NOT_SEEN, true, 100);
-  expect(stillToWait(NOT_SEEN, 60_000)).toBeNull();
-  expect(stillToWait(shown, 100)).toBe(10_000);
-  expect(stillToWait(shown, 10_100)).toBe(0);
-  const there = { ...shown, sign: true };
-  expect(stillToWait(there, 600)).toBe(1_500);
+/** public/opened.js itself, as a page has it, on a clock the test moves. `shown` is the tab on the screen or away. */
+function watching({ shown = true, src = "https://app.exhbt.co.uk/opened.js", at = "/ward-7", nav = {} as Record<string, unknown> } = {}) {
+  let now = 0;
+  let timer: { at: number; go: () => void } | undefined;
+  const heard = new Map<string, (e: { isTrusted: boolean }) => void>();
+  const sent: string[] = [];
+  const listen = { addEventListener: (t: string, f: never) => void heard.set(t, f), removeEventListener: (t: string) => void heard.delete(t) };
+  const location = { pathname: at };
+  const document = { ...listen, currentScript: { src }, visibilityState: shown ? "visible" : "hidden", prerendering: false };
+  const navigator = { doNotTrack: null, webdriver: false, sendBeacon: (to: string, body: string) => !!sent.push(`${to} ${body}`), ...nav };
+  const setTimeout = (go: () => void, ms: number) => (timer = { at: now + ms, go });
+  runInNewContext(readFileSync("public/opened.js", "utf8"), { ...listen, document, navigator, location, URL, performance: { now: () => now }, setTimeout, clearTimeout: () => (timer = undefined) });
+  return {
+    sent,
+    heard,
+    location,
+    wait(ms: number) {
+      const end = now + ms;
+      while (timer && timer.at <= end) {
+        const t = timer;
+        [now, timer] = [t.at, undefined];
+        t.go();
+      }
+      now = end;
+    },
+    sign: (kind = "pointermove", isTrusted = true) => heard.get(kind)?.({ isTrusted }),
+    tab(on: boolean) {
+      document.visibilityState = on ? "visible" : "hidden";
+      heard.get("visibilitychange")?.({ isTrusted: true });
+    },
+  };
+}
+const OPENED = ['https://app.exhbt.co.uk/api/opened {"p":"/ward-7"}'];
+
+test("a page counts after 2 seconds on the screen with a sign of a person, or 10 without one, and once", () => {
+  const still = watching();
+  still.wait(9_999);
+  expect(still.sent).toEqual([]);
+  still.wait(1);
+  expect(still.sent).toEqual(OPENED);
+  still.sign();
+  still.wait(60_000);
+  expect(still.sent).toHaveLength(1);
+  expect(still.heard.size, "it has stopped listening").toBe(0);
+
+  const there = watching();
+  there.wait(500);
+  there.sign();
+  there.wait(1_499);
+  expect(there.sent).toEqual([]);
+  there.wait(1);
+  expect(there.sent).toEqual(OPENED);
+
   // Somebody who moves the mouse only after five seconds has had it on the screen long enough.
-  expect(stillToWait(there, 5_100)).toBe(0);
+  const late = watching();
+  late.wait(5_000);
+  late.sign("keydown");
+  expect(late.sent).toEqual(OPENED);
+
+  // A press made by a script is no sign.
+  const made = watching();
+  made.sign("pointerdown", false);
+  made.wait(9_000);
+  expect(made.sent).toEqual([]);
 });
 
 test("time in a hidden tab doesn't count, and time on the screen adds up", () => {
-  let w = turned(NOT_SEEN, true, 0);
-  w = turned(w, false, 4_000);
-  expect(stillToWait(w, 3_600_000)).toBeNull();
+  const w = watching({ shown: false });
+  w.wait(3_600_000);
+  expect(w.sent).toEqual([]);
+  w.tab(true);
+  w.wait(4_000);
+  w.tab(false);
   // Told the same thing twice, it loses nothing.
-  expect(turned(w, false, 9_000)).toEqual(w);
-  w = turned(w, true, 3_600_000);
-  expect(turned(w, true, 3_601_000)).toEqual(w);
-  expect(stillToWait(w, 3_600_000)).toBe(6_000);
-  expect(stillToWait({ ...w, sign: true }, 3_600_000)).toBe(0);
+  w.wait(5_000);
+  w.tab(false);
+  w.wait(3_600_000);
+  w.tab(true);
+  w.wait(1_000);
+  w.tab(true);
+  w.wait(4_999);
+  expect(w.sent).toEqual([]);
+  w.wait(1);
+  expect(w.sent).toEqual(OPENED);
+});
+
+test("it sends to the host it came from, and nothing for a browser that asks, a driven one, or a page left behind", () => {
+  const dev = watching({ src: "http://localhost:3320/opened.js", at: "/p/sam/ward-7" });
+  dev.wait(10_000);
+  expect(dev.sent).toEqual(['http://localhost:3320/api/opened {"p":"/p/sam/ward-7"}']);
+  for (const nav of [{ doNotTrack: "1" }, { globalPrivacyControl: true }, { webdriver: true }]) {
+    const w = watching({ nav });
+    w.sign();
+    w.wait(60_000);
+    expect(w.sent, JSON.stringify(nav)).toEqual([]);
+  }
+  const left = watching();
+  left.wait(1_000);
+  left.location.pathname = "/ward-7-project";
+  left.wait(60_000);
+  expect(left.sent).toEqual([]);
+});
+
+test("the pages that aren't counted name none of it: no client component of a job's page is this part's", () => {
+  const files = [...reached("app/(portfolio)/p/[username]/[slug]/page.tsx", "server").keys()];
+  expect(files).toContain("components/portfolio/opened/Opened.tsx");
+  expect(files.filter((f) => /opened/.test(f) && /^"use client"/m.test(readFileSync(f, "utf8")))).toEqual([]);
 });
 
 test("a robot, and a browser with no screen, are machines", () => {
