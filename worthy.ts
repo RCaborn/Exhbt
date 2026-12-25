@@ -37,11 +37,19 @@ export function noCause(title: string, text: string): string {
   if (!ALONE.test(text)) return title; return title.replace(/\b((?:gain|improv)(?:ed|es|s)?(?: (?:the )?(?:most|more|least|a lot|slightly|a little))?) from (?=[a-z])(?!\w+ to\b)/i, "$1 after ").replace(/ (?:thanks to|because of|due to|as a result of) (?=[a-z])/i, " after ");
 }
 
+const NUMBER = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"], SAMPLED = /\b(?:each|every|per|a (?:day|week|month|year|night)|readings?|measure\w*|count\w*|weigh\w*|timed|tested|asked|sampl\w*|average\w*|mean|median|chance|people|n\s?=)\b/i;
+/** "Eleven weeks of takings from two stalls", under two lines of eleven weeks: the picture has shown it. */
+function shownAlready(p: Copied): boolean {
+  if (p.kind !== "lines" || !p.tested || SAMPLED.test(p.tested)) return false; const n = [...p.tested.toLowerCase().matchAll(/\d[\d,.]*|[a-z]+/g)].flatMap(([w]) => (/^\d/.test(w) ? [Number(w.replace(/,/g, ""))] : NUMBER.includes(w) ? [NUMBER.indexOf(w)] : []));
+  return n.includes(p.across.length) && n.every((v) => v === 1 || v === p.across.length || v === p.rows.length);
+}
+
 /** The plan with only the words that earn their place. `why` is for the log. */
 export function worthy(p: Copied, text: string): { p: Copied; why: string[] } {
   const why: string[] = [], n = noteOf(p); let q = p; if (n.drop) { why.push(`note: "${p.note!.text}" isn't printed: ${n.drop}`); const { note: _n, ...rest } = q; q = { ...rest, ...(n.aside ? { leftOut: [...q.leftOut, cap(n.aside)] } : {}) }; }
   // "34 with a solicitor and 49 without" under rows that end in "15 of 34" and "11 of 49": only what the test found is new.
   if (q.kind === "shares" && q.rows.length < 4 && q.tested) { const [head, ...rest] = q.tested.split(/;\s+/), n = head!.match(/\d[\d,]*/g)?.map((x) => Number(x.replace(/,/g, ""))) ?? [], of = q.rows.map((r) => r.cells[1]?.v); if (rest.length && n.length > 1 && n.every((v) => of.includes(v))) { why.push(`tested: "${head}" is printed beside each share`); q = { ...q, tested: cap(rest.join("; ")) }; } }
+  if (shownAlready(q)) { why.push(`tested: "${q.tested}" only counts what is drawn`); q = { ...q, tested: "" }; }
   const t = noCause(q.title, text); if (t !== q.title) { why.push(`title: the write-up had nothing to compare with, so it says "after"`); q = { ...q, title: t }; } return { p: spanned(q, text), why };
 }
 
