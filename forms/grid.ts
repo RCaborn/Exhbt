@@ -205,12 +205,15 @@ function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
     } else out.row = D.slice(0, 2);
     return turn(out, q0);
   }
+  // "A 4 was read as a 1": where the names are digits, the 1 is a name and no count of one somewhere else.
+  const digits = same(g) && q.R.every((n) => /^\d+$/.test(n)) ? said(q.R, t).map((r) => r.k) : null;
   for (const k of keysIn(g)) {
     const [what, a, b] = k.split(/[:|]/),
       i = q.R.indexOf(a ?? ""),
       j = q.C.indexOf(b ?? "");
-    if (/^(?:share|n|v|of)$/.test(what!)) cell(i, j);
-    else if (/^(?:row|with|part)$/.test(what!) && i >= 0) out.row.push(i);
+    if (/^(?:share|n|v|of)$/.test(what!)) {
+      if (!digits || (digits.includes(i) && digits.includes(j))) cell(i, j);
+    } else if (/^(?:row|with|part)$/.test(what!) && i >= 0) out.row.push(i);
     else if (/^(?:col|in)$/.test(what!) && q.C.includes(a!)) out.col.push(q.C.indexOf(a!));
     else if (what === "right" && !a) out.right = true;
   }
@@ -238,7 +241,25 @@ function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
       }
     if (!out.runs.length && !out.row.length && R.length === 1) out.row = [R[0]!.k];
   } else if (!out.runs.length) {
-    if (R.length && C.length && R.length * C.length <= 4) {
+    // "Meg was asked 42 times": her name stands in both lists, and the title is about what came to her, not about what she gave herself.
+    const own = R.length === 1 && C.length === 1 && squash(q.R[R[0]!.k]!).toLowerCase() === squash(q.C[C[0]!.k]!).toLowerCase();
+    if (own) {
+      if (!out.row.length && !out.col.length) {
+        const most = (v: number[], k: number) => v[k] === Math.max(...v),
+          sums = [q.at.map((r) => total(r)), q.C.map((_, j) => total(column(q, j)))] as const,
+          to = new RegExp(
+            `\\b${
+              squash(g.r.names.across ?? "")
+                .split(" ")[0]!
+                .replace(/[^a-z]/gi, "")
+                .slice(0, 5) || "zzz"
+            }`,
+            "i",
+          ).test(t);
+        if (to || (most(sums[1], C[0]!.k) && !most(sums[0], R[0]!.k))) out.col = [C[0]!.k];
+        else out.row = [R[0]!.k];
+      }
+    } else if (R.length && C.length && R.length * C.length <= 4) {
       for (const a of R) for (const b of C) cell(a.k, b.k);
       out.row = [];
       out.col = [];
@@ -412,34 +433,69 @@ const oneSaysOther = (x: Col, y: Col, rows: readonly number[]): boolean => {
   };
   return !!x.lv && !!y.lv && (sure(x, y) || sure(y, x));
 };
+/**
+ * One list crossed with itself is a mix-up only where a name can be right: "a 4 read as a 4". Who asked whom, who passed to whom and which team
+ * rang which hold the same names twice as well, and nobody there was taken for anybody. Such a table has no row where the two are the same, or
+ * hardly any, and its words don't speak of a mix-up.
+ */
+const mixedUp = (x: Col, y: Col, rows: readonly number[], t: Table, m: Material): boolean => {
+  const own = new Set(rows.flatMap((i) => (has(x, i) && has(y, i) && x.levels![x.lv![i]!] === y.levels![y.lv![i]!] ? [x.lv![i]!] : []))).size,
+    names = new Set(rows.flatMap((i) => (has(x, i) ? [x.lv![i]!] : []))).size;
+  return own >= names / 2 || MISTAKEN.test(`${sayCol(t, x.name)} ${sayCol(t, y.name)}. ${words(t, m)}`);
+};
+/** Words that only a mix-up has. "Called" and "took" are in every log of who rang whom. */
+const MISTAKEN =
+  /\b(?:mistook|mistak\w+|confus\w+|mix(?:ed|es|ing)? up|taken for|misread\w*|mishear\w*|misheard|heard as|sorted as|read as|labell?ed as|classed as|misclassif\w+|predicted)\b/i;
 /** Two columns of words that a count can cross. Both hold the same names, or the write-up speaks of a name from each in one breath. */
-function pairs(t: Table, m: Material): { a: string; b: string; same: boolean }[] {
-  if (t.n < 24) return [];
+function pairs(t: Table, m: Material): { a: string; b: string; same: boolean; v?: string }[] {
+  if (t.n < 9) return [];
   const rows = kept(t),
+    digits = (c: Col): boolean => !!c.levels && c.levels.every((l) => /^\d+(?:\.\d+)?$/.test(l)),
     cs = t.cols
-      .filter(
-        (c) => !c.made && (c.type === "group" || c.type === "label") && !(c.levels && c.levels.every((l) => /^\d+(?:\.\d+)?$/.test(l))) && !ticked(c),
-      )
+      .filter((c) => !c.made && (c.type === "group" || c.type === "label") && !ticked(c))
       .map((c) => ({ c, L: levelsOf(c, rows) }))
-      .filter((q) => q.L.length > 2 && q.L.length <= 24 && rows.length >= q.L.length * 3),
-    out: { a: string; b: string; same: boolean; n: number }[] = [];
+      .filter((q) => q.L.length > 2 && q.L.length <= 24 && rows.length >= q.L.length * (t.n < 24 ? 2 : 3)),
+    out: { a: string; b: string; same: boolean; n: number; v?: string }[] = [];
   const tells = m.sentences.map((s) => s.text);
   cs.forEach((x, k) =>
     cs.slice(k + 1).forEach((y) => {
       if (AGREES.test(x.L.join(" ")) || AGREES.test(y.L.join(" "))) return;
       const like = sameList(x.L, y.L);
+      // Numbers are names only where the same ones stand on both sides and the words say one was read as another: a 4 taken for a 9.
+      if (
+        (digits(x.c) || digits(y.c)) &&
+        !(like && digits(x.c) && digits(y.c) && MIXED.test(`${sayCol(t, x.c.name)} ${sayCol(t, y.c.name)}. ${words(t, m)}`))
+      )
+        return;
       if (
         like ? rows.every((i) => !has(x.c, i) || !has(y.c, i) || x.c.levels![x.c.lv![i]!] === y.c.levels![y.c.lv![i]!]) : oneSaysOther(x.c, y.c, rows)
       )
         return;
+      if (like && !mixedUp(x.c, y.c, rows, t, m)) return;
+      // A line for each pair with how many: the count is what a dot stands for, and never the line.
+      const once = new Set(rows.map((i) => `${wordAt(x.c, i)}|${wordAt(y.c, i)}`)).size === rows.length,
+        N = once
+          ? numbers(t).filter(
+              (c) =>
+                c !== x.c &&
+                c !== y.c &&
+                !SUMMED.test(c.name) &&
+                !c.unit &&
+                rows.every((i) => has(c, i) && c.num![i]! >= 0 && Number.isInteger(c.num![i]!)),
+            )
+          : [];
+      if (once && N.length !== 1) return;
+      if (!once && t.n < 24) return;
       const both = like ? 99 : tells.filter((s) => said(x.L, s).length && said(y.L, s).length).length;
       if (!both) return;
       const turned = like ? TRUE.test(y.c.name) && !TRUE.test(x.c.name) : y.L.length > x.L.length;
-      out.push({ a: turned ? y.c.name : x.c.name, b: turned ? x.c.name : y.c.name, same: like, n: both });
+      out.push({ a: turned ? y.c.name : x.c.name, b: turned ? x.c.name : y.c.name, same: like, n: both, ...(N[0] ? { v: N[0].name } : {}) });
     }),
   );
   return out.sort((a, b) => b.n - a.n).slice(0, 2);
 }
+/** Where each pair has one line, "Count" and "n" are what stands in the cell. Only a sum or an average of a whole row isn't. */
+const SUMMED = /^(?:grand |sub ?|row |column )?(?:totals?|sum|overall|all|mean|average|avg|median)\b/i;
 const AGREES = /\b(?:dis)?agree|\b(?:dis)?satisfied|\bnever\b.*\balways\b|\balways\b.*\bnever\b/i,
   SENT = /timestamp|submit|respon|started|completed|modified|created/i;
 function offers(t: Table, m: Material): Offer[] {
@@ -499,8 +555,8 @@ function offers(t: Table, m: Material): Offer[] {
     out.push({
       form: "grid",
       table: t.id,
-      parts: { name: p.a, across: p.b },
-      set: { shape: "pair", kind: "count", same: p.same },
+      parts: { name: p.a, across: p.b, ...(p.v ? { v: p.v } : {}) },
+      set: { shape: p.v ? "long" : "pair", kind: "count", same: p.same },
       says: p.same
         ? `which ${low(sayCol(t, p.a))} was taken for which, a dot for each`
         : `${thing} by ${low(sayCol(t, p.a))} and ${low(sayCol(t, p.b))}, a dot for each`,
@@ -512,7 +568,7 @@ function offers(t: Table, m: Material): Offer[] {
       table: t.id,
       parts: moves,
       set: { shape: "long", kind: "count" },
-      says: `how many went from each ${low(sayCol(t, moves.name))} to each ${low(sayCol(t, moves.across))}, a dot for each`,
+      says: moved(t, moves),
     });
   const long = out.length ? null : longOf(t);
   if (long)
@@ -539,10 +595,12 @@ function uneven(_t: Table, raw: readonly string[], rows: readonly number[]): boo
 /** A line for each way from one list to the other with how many went it: the car before, the tram after, 58. */
 function movesOf(t: Table): { name: string; across: string; v: string } | null {
   const rows = kept(t),
-    cs = t.cols.filter((c) => !c.made && (c.type === "group" || c.type === "label") && !c.num && !ticked(c)),
-    from = cs.find((c) => /^(?:before|from|first|old|origin|was|start\w*|left)\b/i.test(plainWord(c.name))),
+    cs = t.cols.filter((c) => !c.made && (c.type === "group" || c.type === "label") && !c.num && !ticked(c));
+  let from = cs.find((c) => /^(?:before|from|first|old|origin|was|start\w*|left)\b/i.test(plainWord(c.name))),
     to = cs.find((c) => c !== from && /^(?:after|to|second|new|destination|now|end\w*|joined)\b/i.test(plainWord(c.name))),
-    v = numbers(t).filter((c) => !TOTAL.test(c.name));
+    v = numbers(t).filter((c) => !SUMMED.test(c.name));
+  // Asker and asked, passer and receiver: no heading says from or to, and the same names stand in both.
+  if ((!from || !to) && cs.length === 2 && rows.length >= 8 && sameList(levelsOf(cs[0]!, rows), levelsOf(cs[1]!, rows))) [from, to] = cs;
   if (!from || !to || v.length !== 1 || cs.length > 2 || rows.length < 5) return null;
   const n = v[0]!,
     F = levelsOf(from, rows),
@@ -558,6 +616,14 @@ function movesOf(t: Table): { name: string; across: string; v: string } | null {
     ? { name: from.name, across: to.name, v: n.name }
     : null;
 }
+/** "How many went from each before to each after" for a move, "passes from each passer to each receiver" for what one gave another. */
+const moved = (t: Table, q: { name: string; across: string; v: string }): string => {
+  const [a, b, v] = [q.name, q.across, q.v].map((c) => low(sayCol(t, c)));
+  if (/^(?:from|before|first|was)$/i.test(a!)) return "how many went from each one to each other one, a dot for each";
+  return /^(?:n|no|count|number|total|times|people|students|pupils)$/i.test(v!)
+    ? `how many went from each ${a} to each ${b}, a dot for each`
+    : `${v} from each ${a} to each ${b}, a dot for each`;
+};
 const plainWord = (n: string): string => n.replace(/_/g, " ").trim();
 /** A line for each pair with one value: gene, sample, reading. */
 function longOf(t: Table): { name: string; across: string; v: string } | null {
@@ -685,7 +751,7 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
       (counted(text, q.R.length) === noun || counted(text, q.C.length) === noun || !text.toLowerCase().includes(`${number(all)} ${noun}`))
         ? theirs
         : noun || theirs,
-    each = K === "count" ? (S.shape === "pair" || S.shape === "clock" ? mine || "" : (theirs ?? "")) : "",
+    each = K === "count" ? (S.shape === "pair" || S.shape === "clock" || (S.shape === "long" && one) ? mine || "" : (theirs ?? "")) : "",
     cols = S.clock
       ? "hours"
       : (counted(text, q.C.length) ??

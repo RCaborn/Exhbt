@@ -743,7 +743,7 @@ function joined(all: Tally[]): Tally[] {
         notes: [...new Set(q.flatMap((t) => t.notes))],
         noun: q.every((t) => t.noun === q[0]!.noun) ? q[0]!.noun : "",
         by: [
-          { name: "Group", of: q.flatMap((t) => t.n.map(() => of(t))) },
+          { name: "Group", of: q.flatMap((t) => t.n.map(() => nameOf(t))) },
           ...q[0]!.by.map((f, i) => ({ name: f.name === "Group" ? "Group 2" : f.name, of: q.flatMap((t) => t.by[i]!.of) })),
         ],
       });
