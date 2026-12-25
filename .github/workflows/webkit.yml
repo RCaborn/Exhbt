@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe graphsix browser2"
+run-name: "probe graphsix p2-sets2"
 on:
   workflow_dispatch:
 concurrency:
@@ -31,5 +31,5 @@ jobs:
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
-          export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/editor-graph-own.spec.ts e2e/graphs-page.spec.ts e2e/graphs-press.spec.ts e2e/editor-graph.spec.ts e2e/tiles-page.spec.ts e2e/tiles-draw.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
+          export E2E_SETS=1
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/graphs-form-agree.spec.ts e2e/graphs-form-build.spec.ts e2e/graphs-form-cases.spec.ts e2e/graphs-form-clock.spec.ts e2e/graphs-form-curve.spec.ts e2e/graphs-form-events.spec.ts e2e/graphs-form-field.spec.ts e2e/graphs-form-grid.spec.ts e2e/graphs-form-net.spec.ts e2e/graphs-form-panels.spec.ts e2e/graphs-form-path.spec.ts e2e/graphs-form-piles.spec.ts e2e/graphs-form-placed.spec.ts e2e/graphs-form-places.spec.ts e2e/graphs-form-quarters.spec.ts e2e/graphs-form-ranges.spec.ts e2e/graphs-form-ranked.spec.ts e2e/graphs-form-scale.spec.ts e2e/graphs-form-sift.spec.ts e2e/graphs-form-spans.spec.ts e2e/graphs-form-stay.spec.ts e2e/graphs-form-texture.spec.ts e2e/graphs-form-thirds.spec.ts e2e/graphs-form-tree.spec.ts e2e/graphs-forms.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000

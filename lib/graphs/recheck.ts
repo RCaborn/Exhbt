@@ -138,6 +138,7 @@ function byItself(f: Form, r: Recipe, d: PlotData | undefined): Rechecked {
   const wrong = misfit(r, d) ?? (d.cols.length > PLOT_LIMITS.partColumns ? "The graph has too many columns." : null);
   if (wrong) return no(wrong);
   if (r.y.some((n) => !d.cols.some((c) => c.name === n)) || (r.by !== undefined && !d.cols.find((c) => c.name === r.by)?.levels)) return no("A column the graph draws isn't there.");
+  if (r.form === "tree" && loops(d.cols.find((c) => c.name === "up")?.v ?? [])) return no("A fork can't hang from one of its own branches.");
   const lost = r.strongs?.find((s) => !d.cols.some((c) => c.levels?.includes(s)));
   if (lost !== undefined) return no(`Nothing in the graph is called ${lost}.`);
   try {
@@ -161,6 +162,12 @@ function byItself(f: Form, r: Recipe, d: PlotData | undefined): Rechecked {
     return no("The graph can't be drawn.");
   }
 }
+/** Whether following each row to the one it hangs from ever comes round again. */
+const loops = (up: readonly (number | null)[]) => up.some((v, at) => {
+  let k = v, n = 0;
+  while (typeof k === "number" && k !== at && n++ <= up.length) k = up[k] ?? null;
+  return typeof k === "number";
+});
 /** The one number a text is, or null when it holds none, or more than a number. */
 const alone = (t: string) => {
   const all = written(t), [w] = all;

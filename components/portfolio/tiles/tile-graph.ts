@@ -111,7 +111,8 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
   };
   let high = h, first: GraphView | null = null;
   // A long table's rows close up as far as their words let them. Where that isn't enough it is drawn a little larger than the tile and brought down to it.
-  for (const k of CLOSER) {
+  // A phone's words are at their smallest already, so it tries a step that keeps them readable first.
+  for (const k of room.h === null ? [1, 1.05, ...CLOSER.slice(1)] : CLOSER) {
     high = Math.round(h * k);
     // A graph with a part that never gets shorter, such as a strip of dots under its curves, runs past the height it was given: it is given less.
     let tall = high;

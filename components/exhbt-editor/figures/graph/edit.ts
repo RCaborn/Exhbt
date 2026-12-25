@@ -337,6 +337,12 @@ export function withCell(r: Recipe, rows: PlotData, col: string, i: number, text
   if (c.levels) {
     const old = c.v[i], k = c.levels.findIndex((l) => l.toLowerCase() === t.toLowerCase()), alone = old !== null && old !== undefined && c.v.filter((v) => v === old).length === 1;
     if (t.length > PLOT_LIMITS.nameChars) return { ok: false, why: "That name is too long." };
+    if (r.form === "tree" && col === "up" && k !== old) {
+      if (k < 0) return { ok: false, why: `Nothing in the graph is called ${t}.` };
+      const who = colOf(rows, "name")!, me = who.v![i]!;
+      // Followed up from there, it must not come back to this one.
+      for (let at: number | null = k, n = 0; at !== null && n <= rows.rows; at = c.v[who.v!.indexOf(at)] ?? null, n++) if (at === me) return { ok: false, why: `${who.levels![me]} can't hang from ${me === k ? "itself" : `${c.levels[k]}, which hangs from it`}.` };
+    }
     if (k >= 0 && k !== old) return alone && (r.small || isOwn(r)) ? { ok: false, why: `There's a row called ${c.levels[k]} already.` } : { ok: true, recipe: r, rows: tidy(put({ ...c, v: swapAt(c.v, i, k) }), r) };
     if (alone || k === old) return { ok: true, recipe: pointed(r, col, c.levels[old!]!, t), rows: put({ ...c, levels: swapAt(c.levels, old!, t) }) };
     return { ok: true, recipe: r, rows: tidy(put({ ...c, levels: [...c.levels, t], v: swapAt(c.v, i, c.levels.length), at: undefined }), r) };

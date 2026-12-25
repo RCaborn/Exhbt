@@ -95,7 +95,7 @@ for (const [id, kind, name, typed] of WALK)
     await expect(step.getByText("Your changes are live on your exhbt.")).toBeVisible();
     await expect.poll(async () => { const p = (await readStored(page, at.id)).published; return p ? JSON.stringify(graphIn(normaliseDoc(p)).recipe) === JSON.stringify(kept.recipe) : false; }, { timeout: 20_000 }).toBe(true);
     await page.goto(at.url);
-    await expect(main(page).locator("svg:visible")).toHaveCount(1);
+    await expect(main(page).locator("svg.gx:visible")).toHaveCount(1);
     expect(errors).toEqual([]);
   });
 

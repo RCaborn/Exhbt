@@ -52,6 +52,14 @@ function plan(g: Graph): Plan {
     H = g.val("h"),
     tips = set(g, "tips", 0),
     N = L.map((name, k): Node => ({ k, name, up: U[k] ?? null, h: H[k] ?? 0, kids: [], ends: [], deep: 0, a: k, b: k }));
+  for (const n of N) {
+    for (let k = n.up, i = 0; k !== null && k !== undefined; k = N[k]?.up ?? null)
+      if (k === n.k || i++ > N.length) {
+        n.up = null;
+        break;
+      }
+    if (n.up !== null && !N[n.up]) n.up = null;
+  }
   for (const n of N) if (n.up !== null) N[n.up]?.kids.push(n.k);
   const root = Math.max(
     0,

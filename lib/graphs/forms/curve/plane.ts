@@ -259,7 +259,7 @@ function lieOf(g: Graph): Lie {
     }
   }
   const field = fieldOf(eqOf(g)),
-    side = set(g, "side", 15);
+    side = Math.max(1, Math.min(60, set(g, "side", 15)));
   let laid: Laid = { grid: [], rests: [], edge: [] };
   if (field && ends.length && bx[0] === 0 && by1[0] === 0) {
     const key = `${eqOf(g).join("|")}|${side}|${bx.join()}|${by1.join()}|${ends.map((e) => `${r1(e.x)},${r1(e.y)}`).join()}`,

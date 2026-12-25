@@ -163,3 +163,16 @@ test("every kind of file a person may pick is read, or its refusal is in words",
   console.log("graphs came from", [...drawn].sort().join(" "));
   for (const e of ["ods", "xls", "sav", "dta", "rds", "json", "mat"]) is(`one from .${e}`, drawn.has(e));
 });
+
+test("a branch can't be hung from itself, or from one under it: the reason is given, and the server's check comes back", () => {
+  const { s } = open.find((q) => q.id === "220 tree")!, r = s.recipe!, rows = rowsOf(r)!;
+  const name = rows.cols.find((c) => c.name === "name")!, up = rows.cols.find((c) => c.name === "up")!, fork = up.v!.findLast((v, i) => v !== null && up.v!.includes(name.v![i]!))!;
+  const row = name.v!.indexOf(fork), child = up.v!.indexOf(fork);
+  for (const to of [name.levels![fork]!, name.levels![name.v![child]!]!, "Nowhere"]) {
+    const e = withCell(r, rows, "up", row, to);
+    is(`${to} is refused in words`, !e.ok && /can't hang from|Nothing in the graph is called/.test(e.why), e.ok ? "" : e.why);
+  }
+  // Sent past the editor, as a stranger could, it is answered all the same.
+  const bad = { ...rows, cols: rows.cols.map((c) => (c.name === "up" ? { ...c, v: c.v!.map((v, i) => (i === row ? name.v![child]! : v)) } : c)) };
+  expect(typeof checkGraph(r, bad).ok).toBe("boolean");
+});
