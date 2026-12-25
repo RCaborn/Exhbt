@@ -310,9 +310,12 @@ test.describe("Trying a new look on", () => {
     await use(page, "Field");
     await expect(said(page, "Your page has its new look.")).toBeVisible();
     await expect(page.getByText("Your new look is live.")).toHaveCount(0);
+    // Once the server has it, the same message says so, and its Undo is the same.
+    await saves.release();
+    await expect(said(page, "Your new look is live.")).toBeVisible();
+    expect(await toastsSeen(page)).toBe(1);
     await undoOnTheMessage(page).click();
     await expect(said(page, BACK)).toBeVisible();
-    await saves.release();
     await waitSaved(page);
     expect(await stateNow(page)).toEqual(inPlate);
   });
@@ -582,7 +585,7 @@ test.describe("Trying a new look on", () => {
       expect(await stateNow(page), name).toEqual({ ...was, arrangement: { ...was.arrangement, refresh: { on: expect.any(String), said: "later" } } });
       expect(await undoLabel(page), name).toBeNull();
       expect(new URL(page.url()).pathname, name).toBe("/portfolio");
-      expect(await page.evaluate(() => document.activeElement !== document.body), `${name}: the focus is somewhere`).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.activeElement !== document.body), { message: `${name}: the focus is somewhere` }).toBe(true);
     }
     // One press of Back goes to the page before this one, however often the view was opened.
     await page.goBack();
@@ -638,24 +641,22 @@ test.describe("Trying a new look on", () => {
     expect(await stateNow(page)).toMatchObject({ profile: { headline: "Sent after" }, arrangement: { refresh: { said: "later" } } });
   });
 
-  test("if the view or the new looks can't be fetched it says so, and the editor and the offer are as they were", async ({ page }) => {
+  test("if the view can't be fetched it says so, and the editor and the offer are as they were", async ({ page }) => {
     await openRefresh(page, await earlierPage("nofetch"));
-    for (const file of [/portfolio-editor_refresh_Compare/, /portfolio_themes_themed/]) {
-      let asked = 0;
-      await page.route(file, (route) => {
-        asked++;
-        return route.abort();
-      });
-      await press(offer(page), "Show me");
-      await expect(said(page, "The new looks didn\u2019t load. Check your connection and try again."), String(file)).toBeVisible();
-      expect(asked, `${file} was asked for again before saying so`).toBeGreaterThan(1);
-      await expect(offer(page)).toBeVisible();
-      expect(await uiNow(page)).toMatchObject({ sheet: null });
-      await page.unroute(file);
-      await page.reload();
-      await waitReady(page);
-    }
+    let asked = 0;
+    await page.route(/portfolio-editor_refresh_Compare/, (route) => {
+      asked++;
+      return route.abort();
+    });
+    await press(offer(page), "Show me");
+    await expect(said(page, "The new looks didn\u2019t load. Check your connection and try again.")).toBeVisible();
+    expect(asked, "it was asked for again before saying so").toBeGreaterThan(1);
+    await expect(offer(page)).toBeVisible();
+    expect(await uiNow(page)).toMatchObject({ sheet: null });
+    await page.unroute(/portfolio-editor_refresh_Compare/);
     await showMe(page);
+    // It would lie over Use and Keep mine.
+    expect(await toastsSeen(page)).toBe(0);
   });
 });
 

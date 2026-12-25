@@ -1,8 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { Undo2 } from "lucide-react";
-import { useToast } from "@astryxdesign/core/Toast";
+import { useToast, type ToastOptions } from "@astryxdesign/core/Toast";
 import { Button } from "@/components/ui/Button";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { afterLater, afterUndo, afterUse, goBack, offerNow, today, type Reach } from "@/lib/updates";
@@ -24,7 +23,7 @@ import { R } from "./words";
 
 /** How long the message with Undo stays. Astryx stops the clock while it is pointed at or holds the focus. */
 const UNDO_MS = 10_000;
-/** How long the message waits for the save, to say the look is live. The bar says how a slower one gets on. */
+/** How long the message waits for the save, to say the look is live from the start. */
 const STORED_MS = 1500;
 
 /** What was said last: how to take it away, with what goes on watching the page for it. */
@@ -51,16 +50,20 @@ export function useAnswers() {
   const size = useBarSize();
   const toast = useToast();
 
-  /** One message at a time. */
-  const say = (body: string, more?: { endContent: ReactNode; autoHideDuration: number }) => {
-    unsay();
+  /** Shows a message, or changes the words of the one that is there. What it gives back takes it away. */
+  const show = (body: string, more?: Omit<ToastOptions, "body" | "uniqueID">): (() => void) => {
     let card: HTMLElement | null = null;
-    const dismiss = toast({ body: <span ref={(el) => void (card = el?.closest<HTMLElement>(".astryx-toast") ?? card)}>{body}</span>, ...more });
-    last = () => {
+    const dismiss = toast({ uniqueID: "pe-refresh", body: <span ref={(el) => void (card = el?.closest<HTMLElement>(".astryx-toast") ?? card)}>{body}</span>, ...more });
+    return () => {
       // Out of sight at once: a leaving toast stays on the screen when a dialog opens meanwhile (phone/PhoneUndo.tsx).
       if (card) card.style.visibility = "hidden";
       dismiss();
     };
+  };
+  /** One message at a time. */
+  const say = (body: string, more?: Pick<ToastOptions, "type">) => {
+    unsay();
+    last = show(body, more);
   };
 
   /** Takes this as their answer to the offer, if there is one: the one under the bar, or one that waits there behind the first steps. */
@@ -93,30 +96,46 @@ export function useAnswers() {
 
       return async () => {
         if (reach.live) {
-          // It is live once the server has it.
           rt.retry();
           await Promise.race([settledSaves(), new Promise((done) => setTimeout(done, STORED_MS))]);
           // Meanwhile they have taken it back, picked another, or opened the view again, where a message would lie over its buttons.
           if (rt.state.get().arrangement.themeId !== look.id || rt.ui.get().sheet === "refresh") return;
         }
-        say(R.used({ live: reach.live && !hasPending() }), {
-          autoHideDuration: UNDO_MS,
-          endContent: (
-            <Button size={size} variant="ghost" className="pe-refresh-undo" label={R.undo} onClick={undo}>
-              <Undo2 aria-hidden size={16} strokeWidth={2.25} />
-              {R.undo}
-            </Button>
-          ),
-        });
-        // Until the look goes. Its note goes with it when it is taken back, by this Undo, the bar's or "Go back to it"; it stays when they pick another by hand.
-        const dismiss = last!;
-        const off = rt.state.subscribe(() => {
-          const now = rt.state.get().arrangement;
-          if (now.themeId === look.id) return;
-          if (now.refresh === note) unsay();
-          else say(R.undone);
-        });
-        last = () => (off(), dismiss());
+        unsay();
+        // It is live once the server has it.
+        let live = reach.live && !hasPending();
+        let gone = false;
+        const tell = () =>
+          show(R.used({ live }), {
+            autoHideDuration: UNDO_MS,
+            onHide: () => (gone = true),
+            endContent: (
+              <Button size={size} variant="ghost" className="pe-refresh-undo" label={R.undo} onClick={undo}>
+                <Undo2 aria-hidden size={16} strokeWidth={2.25} />
+                {R.undo}
+              </Button>
+            ),
+          });
+        let dismiss = tell();
+        const offs = [
+          // Until the look goes. Its note goes with it when it is taken back, by this Undo, the bar's or "Go back to it"; it stays when they pick another by hand.
+          rt.state.subscribe(() => {
+            const now = rt.state.get().arrangement;
+            if (now.themeId === look.id) return;
+            if (now.refresh === note) unsay();
+            else say(R.undone);
+          }),
+          // On a slow line the server has it later, and the words change where they are.
+          rt.save.subscribe(() => {
+            if (live || gone || !reach.live || hasPending()) return;
+            live = true;
+            dismiss = tell();
+          }),
+        ];
+        last = () => {
+          for (const off of offs) off();
+          dismiss();
+        };
       };
     },
 
@@ -137,6 +156,7 @@ export function useAnswers() {
       say(R.undone);
     },
 
-    failed: () => void toast({ body: R.notLoaded, type: "error" }),
+    /** It stays until they close it, or the view opens after all. */
+    failed: () => say(R.notLoaded, { type: "error" }),
   };
 }
