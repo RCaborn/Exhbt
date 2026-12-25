@@ -45,6 +45,7 @@ export const KEPT = FIXTURES;
 export const TEN = join(FIXTURES, "ten");
 export const ANSWERS = [join(FIXTURES, "haiku-answers.json"), join(FIXTURES, "haiku-answers-2.json")] as const;
 export const DRAW = join(process.cwd(), "components/graphs/draw");
+export const FORMS = join(process.cwd(), "lib/graphs/forms");
 export const PDFS = join(FIXTURES, "pdf");
 export const OWN = join(FIXTURES, "own.json");
 /** Small PDFs with a graph or two each, and the numbers they were drawn from. */
@@ -200,7 +201,7 @@ for (const [f, text] of files) {
 }
 
 /* 3. Imports that point from one folder to the other, or to what the site has already. */
-for (const [f, text] of files) files.set(f, text.replace(/(from |(?<![\w.])import\()"(\.[^"]*)"/g, (all, how, spec) => {
+for (const [f, text] of files) files.set(f, text.replace(/(from |(?<![\w.])import\(|(?<![\w.])import )"(\.[^"]*)"/g, (all, how, spec) => {
   const t = target(f, spec), over = f.startsWith("draw/") !== t.startsWith("draw/");
   return PLACES[t]?.from ? `${how}"${PLACES[t].from}"` : over ? `${how}"@/${placeOf(t)}"` : all;
 }));
@@ -220,8 +221,8 @@ const TESTS = readdirSync(join(FROM, "test")).filter((q) => q.endsWith(".mts") &
 const ANY = "/* eslint-disable @typescript-eslint/no-explicit-any -- the engine's own check, which looks inside a finished graph by hand */";
 const hasAny = (f, text) => { let found = false; const see = (n) => { if (n.kind === ts.SyntaxKind.AnyKeyword) found = true; if (!found) ts.forEachChild(n, see); }; see(parse(f, text)); return found; };
 for (const f of shared) {
-  const text = PLACES[f]?.text ?? quiet(f, read(f)).replace(/(from |(?<![\w.])import\()"(\.[^"]*)"/g, (all, how, spec) => { const t = target(f, spec); return t.startsWith("test/") && !PLACES[t]?.from ? all : `${how}"@/${placeOf(t)}"`; });
-  if (/import\.meta/.test(text)) wrong.push(`${f} looks for a file beside itself: test/where.ts says where the tests' files are`);
+  const text = PLACES[f]?.text ?? quiet(f, read(f)).replace(/(from |(?<![\w.])import\(|(?<![\w.])import )"(\.[^"]*)"/g, (all, how, spec) => { const t = target(f, spec); return t.startsWith("test/") && !PLACES[t]?.from ? all : `${how}"@/${placeOf(t)}"`; });
+  if (/import\.meta|__dirname/.test(text)) wrong.push(`${f} looks for a file beside itself: test/where.ts says where the tests' files are`);
   out.set(`${placeOf(f)}.ts`, hasAny(f, text) && !/eslint-disable[^\n]*no-explicit-any/.test(text) ? `${ANY}\n${text}` : text);
 }
 /** Pictures a run can take for its author. */
@@ -235,12 +236,13 @@ function quiet(f, code) {
 /** The same for a spec, which stands in e2e/. */
 const nameIn = (f, spec) => { if (!spec.startsWith(".")) return spec; if (spec === "../run-samples.mts") return "./graphs"; const p = placeOf(target(f, spec)); return p.startsWith("e2e/") ? `./${p.slice(4)}` : `../${p}`; };
 for (const f of TESTS) {
-  const name = f.slice(0, -4), text = read(`test/${f}`).replace(/^export (?=const |function |type )/gm, ""), s = parse(f, text), head = new Map(), body = [];
+  const name = f.slice(0, -4), text = read(`test/${f}`).replace(/^export (?=const |function |type )/gm, ""), s = parse(f, text), head = new Map(), body = [], bare = new Set();
   const lead = /^\/\*\*[\s\S]*?\*\//.exec(text)?.[0] ?? "";
   const take = (from, names) => head.set(from, new Set([...(head.get(from) ?? []), ...names]));
   for (const q of s.statements) {
     if (ts.isImportDeclaration(q)) {
       const from = nameIn(`test/${f}`, q.moduleSpecifier.text);
+      if (!q.importClause) { bare.add(from); continue; }
       const named = (q.importClause?.namedBindings?.elements ?? []).map((e) => `${e.isTypeOnly || q.importClause.isTypeOnly ? "type " : ""}${e.getText().replace(/^type /, "")}`).filter((n) => n !== "end");
       if (q.importClause?.namedBindings && ts.isNamespaceImport(q.importClause.namedBindings)) { take(`${from}#`, [q.importClause.namedBindings.name.text]); continue; }
       take(from, q.importClause?.name ? [`default ${q.importClause.name.text}`, ...named] : named);
@@ -254,9 +256,11 @@ for (const f of TESTS) {
   code = unphotographed(f, code).replace(/(?<=only = )process\.argv\[2\]/g, "undefined as string | undefined").replace(/(?<![\w.])import\("(\.[^"]+)"\)/g, (_, q) => `import("${nameIn(`test/${f}`, q)}")`);
   // What a run prints for its author has no reader here.
   code = quiet(f, code);
-  if (/import\.meta/.test(code)) wrong.push(`test/${f} looks for a file beside itself: test/where.ts says where the tests' files are`);
+  if (/import\.meta|__dirname/.test(code)) wrong.push(`test/${f} looks for a file beside itself: test/where.ts says where the tests' files are`);
   if (/(?<!\w)FIXTURES(?!\w)/.test(code)) { take("node:path", ["join"]); take("./graphs", ["FIXTURES"]); }
   const lines = [...head].map(([from, n]) => { if (from.endsWith("#")) return `import * as ${[...n][0]} from "${from.slice(0, -1)}";`; const d = [...n].find((q) => q.startsWith("default "))?.slice(8), r = [...n].filter((q) => !q.startsWith("default ") && new RegExp(`(?<!\\w)${q.replace(/^type |^.* as /, "")}(?!\\w)`).test(code)); return d || r.length ? `import ${[d, r.length ? `{ ${r.sort().join(", ")} }` : ""].filter(Boolean).join(", ")} from "${from}";` : ""; }).filter(Boolean);
+  // A line that only loads a file is there for what the file does.
+  for (const from of bare) if (!lines.some((l) => l.endsWith(`"${from}";`))) lines.push(`import "${from}";`);
   // A spec that keeps its own count would pass whatever it found.
   if (!/(?<!\w)(?:is|expect)(?!\w)/.test([...head].filter(([from]) => from === "./graphs" || from === "@playwright/test").map(([, n]) => [...n].join(" ")).join(" "))) wrong.push(`test/${f} has no check that can fail in the app`);
   if (LOOSE.has(name)) lines.unshift("/* eslint-disable @typescript-eslint/no-explicit-any -- answers that don't fit their type are what this spec is about */");
@@ -302,6 +306,12 @@ for (const f of readdirSync(join(FROM, "test")).filter((q) => /^(?:cases\d|haiku
 {
   const at = join(FROM, "test/ten");
   if (existsSync(at)) for (const f of readdirSync(at, { recursive: true, withFileTypes: true }).filter((q) => q.isFile())) { const p = join(f.parentPath, f.name); bytes.set(`e2e/fixtures/graphs/ten/${p.slice(at.length + 1)}`, readFileSync(p)); }
+}
+
+/* Every import leads to a file that is copied or that the app has. The type check says nothing about a line that only loads a file. */
+for (const [f, text] of out) for (const m of text.matchAll(/(?:from |(?<![\w.])import\(|(?<![\w.])import )"((?:\.|@\/)[^"]*)"/g)) {
+  const at = m[1].startsWith("@/") ? m[1].slice(2) : join(dirname(f), m[1]);
+  if (!["", ".ts", ".tsx", ".mjs", "/index.ts", "/index.tsx"].some((e) => out.has(at + e) || (e && existsSync(join(to, at + e))) || (/\.(?:json|css|mjs|js)$/.test(at) && existsSync(join(to, at))))) wrong.push(`${f} loads "${m[1]}", and there is no such file`);
 }
 
 /* 6. Compare and write, in the engine's own formatting, so a file that points nowhere else is the engine's to the letter. */
