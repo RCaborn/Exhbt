@@ -10,7 +10,7 @@ import { canUseTheme, customisableExhbts, getPlan, LOOK_NOT_SAVED, NOT_A_LOOK } 
 import { CustomiseSchema, MAX_REQUEST_CHARS } from "@/lib/portfolio-customise";
 import { EXTRA_SECTIONS, layoutFromSections, sectionsOf, withAim, withHang } from "@/lib/portfolio-layout";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
-import { placed, starBack } from "@/lib/refresh-back";
+import { placed, toItsPlace } from "@/lib/refresh-back";
 import { nextRefresh, withRefresh } from "@/lib/refresh-note";
 import { refreshHere } from "@/lib/pages-here-server";
 import { themeById, themeFor } from "@/lib/every-theme";
@@ -151,7 +151,7 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
       if (sent.refresh?.said === "used") {
         const { hung, star } = sent.refresh;
         const itHung = hung !== undefined && !(used && profile.layout.hang);
-        input = { ...sent, refresh: undefined, ...(itHung ? { hang: undefined, ...(star ? starBack({ order: sent.order ?? [], featured: sent.featured ?? null, hidden: sent.hidden }, star) : {}) } : {}) };
+        input = { ...sent, refresh: undefined, ...(itHung ? { hang: undefined, ...(star ? { featured: sent.featured ?? undefined, order: sent.order && toItsPlace(sent.order, star) } : {}) } : {}) };
       }
     }
   }
@@ -170,13 +170,16 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
   const keptHidden = exhbts.filter((e) => e.hiddenOnPortfolio && !candidateIds.has(e.id)).map((e) => e.id);
   const hiddenIds = [...hidden, ...keptHidden];
   // The star, on one of theirs that the plan lists. One that isn't sent stays where it is, unless this save hides that project.
-  const starred = input.featured === undefined ? profile.featuredExhbtId : input.featured && candidateIds.has(input.featured) ? input.featured : null;
+  const sentStar = input.featured && candidateIds.has(input.featured) ? input.featured : null;
+  // Going back, the window can't put the star on a project it hasn't got: one taken down since, or past what the plan lists.
+  const itsStar = input.back && used?.star && !candidateIds.has(used.star.id) && exhbts.some((e) => e.id === used.star!.id) ? used.star.id : null;
+  const starred = (input.featured === undefined ? profile.featuredExhbtId : sentStar) ?? itsStar;
   const featured = starred && !hiddenIds.includes(starred) ? starred : null;
 
   // The exhbts: only their own that the plan lists, each once; any the page missed go on the end. Drafts and anything else stay put.
   let positions: string[] | undefined;
-  if (input.order) {
-    const order = [...new Set([...input.order.filter((k) => candidateIds.has(k)), ...candidates.map((e) => e.id)])];
+  if (input.order || (input.back && used?.star)) {
+    const order = [...new Set([...(input.order ?? []).filter((k) => candidateIds.has(k)), ...candidates.map((e) => e.id)])];
     const all = [...exhbts].sort((a, b) => a.position - b.position).map((e) => e.id);
     const sentNote = input.refresh?.said === "used" ? input.refresh : null;
     const put = placed(order, { all, listed: (id) => candidateIds.has(id), hidden: (id) => hidden.includes(id), star: used?.star }, { star: sentNote?.star, back: input.back });

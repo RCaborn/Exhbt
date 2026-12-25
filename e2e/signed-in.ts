@@ -1,6 +1,7 @@
 import type { BuilderState } from "../app/(app)/portfolio/steps";
 import type { Plan } from "../lib/entitlements";
 import { emptyDoc, type ExhbtDoc } from "../lib/exhbt/blocks";
+import { savingChanges } from "../lib/portfolio-changes";
 import type { PortfolioProfile } from "../lib/store";
 import { on, tables, type Which } from "./graphs-stores";
 
@@ -103,11 +104,40 @@ export async function signIn(which: Which, p: Person = {}) {
     on(which);
     asking = me;
   };
+  /** The save as the server gets it, over the wire as it is sent: a key set to undefined is not in it. */
+  const send = (steps: boolean) => async (state: unknown) => {
+    again();
+    return (steps ? saveBuilderAction : savePortfolioAction)(JSON.parse(JSON.stringify(state)));
+  };
+  /** A window with this page open in it, by itself: it saves as the editors do, saying what it has changed (lib/portfolio-changes.ts). */
+  const windowOn = (loaded: BuilderState, { steps = false } = {}) => {
+    /** What becomes of a save: it lands and is answered, it lands and its answer is lost, or it never gets there. */
+    let how: "answered" | "landed" | "lost" = "answered";
+    const saving = savingChanges(loaded, async (state) => {
+      if (how === "lost") throw new TypeError("Failed to fetch");
+      const answer = await send(steps)(state);
+      if (how === "landed") throw new TypeError("Failed to fetch");
+      return answer;
+    });
+    const without = (what: "landed" | "lost") => async (state: BuilderState) => {
+      how = what;
+      await saving.save(state).then(() => Promise.reject(new Error("it was answered")), () => {});
+      how = "answered";
+    };
+    return { saving, save: saving.save, answerLost: without("landed"), neverSent: without("lost") };
+  };
+  let last: ReturnType<typeof windowOn> | null = null;
   return {
     userId,
     username,
     ids,
     store,
+    windowOn,
+    /** One of their projects is published, or taken down. */
+    async live(id: string, on: boolean) {
+      if (on) await store.publishExhbt(id, userId, `project-${id.slice(0, 8)}`, { unchecked: true });
+      else await store.unpublishExhbt(id, userId);
+    },
     /** They change plan. */
     onPlan(to: Plan): void {
       if (!inTables) return setPlanForDevelopment(userId, to);
@@ -121,16 +151,20 @@ export async function signIn(which: Which, p: Person = {}) {
     /** What the server hands their browser when the page is opened. `steps`: the older step builder. */
     async open({ steps = false } = {}) {
       again();
-      return loadPortfolioData(userId, "localhost:3000", false, { editor: !steps });
+      const data = await loadPortfolioData(userId, "localhost:3000", false, { editor: !steps });
+      last = windowOn(data.builder.initial, { steps });
+      return data;
     },
-    /** The editor's save, over the wire as it is sent: a key set to undefined is not in it. */
-    async save(state: BuilderState, { steps = false } = {}) {
-      again();
-      return (steps ? saveBuilderAction : savePortfolioAction)(JSON.parse(JSON.stringify(state)));
-    },
-    /** What is stored of the page now, as the database holds it: the look, the layout, the star, the order and what is hidden. */
+    /** The window opened last saves its page as it is now. */
+    save: (state: BuilderState) => last!.save(state),
+    /** A save that sends all of the page, as a window opened before saves said only what they changed. */
+    saveAll: send(false),
+    /** The mark on what is stored of the arrangement (lib/store.ts, `marked`), which only the database has. */
+    mark: () => (row().portfolio_layout as { mark?: string } | null)?.mark,
+    /** What is stored of the page now, as the database holds it but for that mark: the look, the layout, the star, the order and what is hidden. */
     stored() {
-      const r = row();
+      const r = structuredClone(row());
+      if (inTables && r.portfolio_layout) delete (r.portfolio_layout as { mark?: string }).mark;
       const list = inTables
         ? tables.get("exhbts")!.filter((e) => e.user_id === userId).map((e) => ({ id: e.id as string, position: e.position as number, hidden: e.hidden_on_portfolio as boolean }))
         : [...memorySnapshot()!.exhbts.values()].filter((e) => e.userId === userId).map((e) => ({ id: e.id, position: e.position, hidden: e.hiddenOnPortfolio }));

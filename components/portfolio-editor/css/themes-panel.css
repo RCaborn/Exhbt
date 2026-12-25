@@ -89,6 +89,7 @@
     font-weight: var(--font-weight-semibold);
   }
   .pe-earlier > .pe-look-lead {
+    display: block;
     margin-bottom: var(--spacing-3);
   }
   .pe-earlier summary:focus-visible {
