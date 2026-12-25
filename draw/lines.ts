@@ -38,7 +38,7 @@ import { decades, decadeTicks, endTicks, mean, nice, ownEnds, scale, startsAt, t
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { match, valueOn } from "./slice";
 import { holes, indexed, large, namedLines, noZero, shares, sharesSaid, stepsNamed, tells, tellsOne, type Both } from "./tells";
-import { momentAt, stepsBy } from "./aims";
+import { momentAt, onward, stepsBy } from "./aims";
 import { reachOf, shows, whiskers, withSpread } from "./whisker";
 import { asYears, bared, brief, date, dateShow, day, forEach, lettered, number, saysNumber, unit, unsigned, wrap, type Measure } from "./text";
 
@@ -379,7 +379,8 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     many &&
     everyAt.length > 0 &&
     everyAt.every((x) => x > steps[0]! && x < steps.at(-1)!) &&
-    everyAt.every((x) => momentAt(g.words(r.title), lab.all[steps.indexOf(x)] ?? ""));
+    !onward(g.words(r.title), lab.all) &&
+    everyAt.some((x) => momentAt(g.words(r.title), lab.all[steps.indexOf(x)] ?? ""));
   const about = tale?.run && !at1 ? lines.filter((l) => went(l) && (!many || (leads.length ? leads.includes(l.k) : l.k === front))) : [],
     endsOf = (l: Ln) => {
       const v = held1(l);

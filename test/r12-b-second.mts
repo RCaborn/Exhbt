@@ -3,7 +3,7 @@
  */
 import { end, is as check } from "./ok";
 import { graphOf, planOf } from "../graph5";
-import { bestStep, momentAt, stepsBy } from "../draw/aims";
+import { bestStep, momentAt, onward, stepsBy } from "../draw/aims";
 import { inOrder, lastStep } from "../draw/order";
 import { layout, type Checked } from "../draw";
 import { figure } from "../draw/figure";
@@ -136,7 +136,9 @@ const words = (g: Checked, w: number) =>
       is(`${w}: where the lines ended is printed, and not the act's own year`, t.includes("11") && t.includes("66") && !t.includes("70"), t);
     }
   // "Slowest from step 256" is a stretch that runs to the end, so the end keeps its number.
-  is("from a step on", !momentAt("Hand sorting was quickest at 16 and 64 cards, slowest from 256", "256"));
+  is("from a step on", onward("Hand sorting was quickest at 16 and 64 cards, slowest from 256", ["16", "64", "256", "1024"]));
+  is("a longer number isn't it", !onward("Sales came from 2560 homes and peaked at 64", ["16", "64", "256", "1024"]));
+  is("nothing from a step", !onward("Hand sorting was quickest at 64 cards", ["16", "64", "256", "1024"]));
   // Steps that look like years and have a unit are no years.
   const T = ["1180", "1200", "1220", "1240"],
     ax = "Kiln temperature, \u00b0C";

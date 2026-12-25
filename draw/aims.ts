@@ -70,6 +70,10 @@ export const momentAt = (title: string, step: string): boolean =>
     (m) => !/\b(?:up to|to|by|within|until|till|from|since|after|before|beyond|past|through) (?:[\p{L}]+ ){0,2}$/iu.test(title.slice(0, m.index)),
   );
 
+/** Whether a title says that something held from a step on, "slowest from 256": that runs to the end of the line, whatever else the title names. */
+export const onward = (title: string, steps: readonly string[]): boolean =>
+  steps.some((s) => new RegExp(`\\b(?:from|since|after|beyond|past) ${esc(s)}(?![\\p{L}\\d]|[.,]\\d)`, "iu").test(title));
+
 /** Words that rank, and which end of the scale they mean by themselves. */
 const HIGH = /\b(?:highest|peak(?:s|ed)?|most|maximum|max|greatest|largest|biggest|strongest|top)\b/i,
   LOW = /\b(?:lowest|fewest|least|minimum|min|smallest|weakest)\b/i,
