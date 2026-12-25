@@ -5,6 +5,7 @@ import type { Col, Table } from "../table";
 import { heading } from "./curve/worked";
 import { FALSE, strays } from "./curve/shared";
 import { cap, has, kept, low, numbers, squash } from "./kit";
+import { thingsIn } from "./things";
 import type { Material, Offer } from "./types";
 
 /**
@@ -180,24 +181,6 @@ export const minutes = (s: string): number | null => {
   const q = CLOCK.exec(s);
   return q && Number(q[1]) < 25 && Number(q[2]) < 60 ? Number(q[1]) * 60 + Number(q[2]) : null;
 };
-/** What came out for each row, however the rows are sorted: how long a runner took, how tall a plant was. Nothing was measured along it. */
-const RESULT =
-    /\b(?:finish(?:ing)?|race|reaction|response|completion|waiting|journey|travel|delivery|recovery|cooking|setting|run|total|average|mean|best|spent|taken) (?:time|minutes|hours|days|distance)\b|\btime (?:taken|spent|to )|\b(?:minutes|hours|days) (?:taken|spent|to )|\b(?!(?:water|tide|tidal|cliff|shore|mast|tower|sensor|probe|core|soil|ground|geopotential|station|the|above|sample|sampling|mean|slope|bed|wall)\b)[a-z]{3,} (?:height|elevation)\b/i,
-  STOP =
-    /\b(?:station|site|stop|stage|visit|sample|reading|quadrat|point|level|layer|bed|unit|step|day|date|month|week|year|season|phase|period|time|event|note|remark|comment|weather|location|place|run|cast)s?\b/i;
-/** A name of its own for every row, a person's, a plant's or a firm's: the rows are things put in order, and no one thing was followed along them. */
-const eachIsAThing = (t: Table, rows: readonly number[]): boolean =>
-  t.cols.some(
-    (c, k) =>
-      k < 3 &&
-      !c.made &&
-      !c.num &&
-      (c.type === "group" || c.type === "label" || c.type === "other") &&
-      !STOP.test(words(c)) &&
-      rows.length > 5 &&
-      new Set(rows.map((i) => c.raw[i])).size === rows.length &&
-      rows.every((i) => has(c, i) && minutes(c.raw[i]!) === null && c.raw[i]!.length < 40),
-  );
 /** The column everything else is measured along: it only goes one way, and it is a time, a distance, a depth, a frequency or the months. */
 export function lineOf(t: Table): Line | null {
   if (t.n < 6 || t.n > 6000) return null;
@@ -220,7 +203,7 @@ export function lineOf(t: Table): Line | null {
                   ? "way"
                   : null;
     if (!kind || (kind === "time" && c.type === "group" && !c.levels)) continue;
-    if (kind !== "freq" && c.type !== "date" && (RESULT.test(w) || eachIsAThing(t, rows))) continue;
+    if (kind !== "freq" && c.type !== "date" && thingsIn(t, c)) continue;
     let at = rows.map((i) => (!has(c, i) ? NaN : c.levels && c.lv ? c.lv[i]! : (c.num?.[i] ?? NaN)));
     if (at.some(Number.isNaN)) continue;
     const days =

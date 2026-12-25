@@ -616,6 +616,7 @@ const NAMES: Record<string, Record<string, Line>> = {
     share: "{0}, share of the section",
     count: "Beds of {0}",
     bed: (g, v) => `Bed ${Number(v.key.split(":")[1]) + 1}, thickness`,
+    starts: (g, v) => `Where bed ${Number(v.key.split(":")[1]) + 1} starts, going down`,
   },
   control: {
     out: "{rows} outside the limits",

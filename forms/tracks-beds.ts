@@ -34,6 +34,9 @@ export function spanOf(g: Graph, b: Bed, B: readonly Bed[] = bedsIn(g)): [number
   const under = set(g, "from", 0) + (B.at(-1)?.to ?? 0);
   return deepIn(g) ? [under - b.to, under - b.from] : [b.from, b.to];
 }
+/** As many decimals as the log's own depths need: two for heights over the foot, which are added up. */
+export const depthDp = (g: Graph, B: readonly Bed[]): number =>
+  deepIn(g) ? ([0, 1].find((d) => B.every((b) => spanOf(g, b, B).every((v) => Math.abs(v * 10 ** d - Math.round(v * 10 ** d)) < 1e-6))) ?? 2) : 2;
 /** The beds a title names by their rock or their grain, where it says nothing of coarsening. */
 export function namedBeds(B: readonly Bed[], title: string): Bed[] {
   if (/\bcoars|\bfin(?:er|es|ed|ing)\b|\bfine up/i.test(title)) return [];
@@ -159,7 +162,7 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
                   s.m(cap(low(b.rock || GRAINS[b.grain ?? 0]!)), s.tag, "b") - 18,
                   s.m(
                     `${spanOf(g, b, B)
-                      .map((v) => number(v, v % 1 ? 1 : 0))
+                      .map((v) => number(v, depthDp(g, B)))
                       .join(" to ")} ${unit}`,
                     s.tag,
                     "r",
@@ -240,7 +243,7 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
       const [from, to] = spanOf(g, b, B);
       const l = [
         { text: cap(low(b.rock || GRAINS[b.grain ?? 0]!)), weight: "b" as const },
-        { text: `${number(from, from % 1 ? 1 : 0)} to ${say(to, to % 1 ? 1 : 0, unit)}` },
+        { text: `${number(from, depthDp(g, B))} to ${say(to, depthDp(g, B), unit)}` },
       ];
       s.write("finding", l, Math.min(x(b) + 8, s.w - EDGE - s.size(l).w), (y(b.from) + y(b.to)) / 2 - s.tag * LEAD, "start", { halo: true });
     }
@@ -289,11 +292,11 @@ export function bedFacts(g: Graph): Vouched[] {
   if (deepIn(g))
     for (const b of B)
       out.push({
-        key: `down:${b.i}`,
+        key: `starts:${b.i}`,
         value: spanOf(g, b, B)[0],
         dp: 2,
         unit,
-        says: `depth down where ${low(b.rock)} ${b.grain === null ? "" : GRAINS[b.grain]!} starts below under`,
+        says: `depth down where ${low(b.rock)} ${b.grain === null ? "" : GRAINS[b.grain]!} starts below under soft ground`,
       });
   return out;
 }

@@ -1,6 +1,6 @@
 import { bodeIn, CUT, cutsOf, saidHz } from "./tracks-bode";
 import { cap, colOf, finish, has, kept, made, number, plural, say, set, take, titleOf, word, type Raw } from "./kit";
-import { bedFacts, bedsIn, deepIn, drawBeds, spanOf, finer, runsIn } from "./tracks-beds";
+import { bedFacts, bedsIn, deepIn, depthDp, drawBeds, spanOf, finer, runsIn } from "./tracks-beds";
 import {
   called,
   coreCols,
@@ -40,6 +40,7 @@ import {
   saidOf,
   stripFacts,
   stripsOf,
+  stretchIn,
   sumOf,
   atOf,
   whereOf,
@@ -379,13 +380,13 @@ export const tracks: Form = {
     if (as(g) === "beds") {
       const B = bedsIn(g);
       return {
-        heads: ["Bed", "Rock", "Grain size", "Thickness", "Base"],
+        heads: ["Bed", "Rock", "Grain size", "Thickness", ...(deepIn(g) ? ["Starts at", "Ends at"] : ["Base"])],
         rows: B.map((b) => [
           b.name,
           b.rock || "not given",
           b.grain === null ? "none" : GRAINS[b.grain]!,
           say(b.to - b.from, 2, set(g, "unit", "m")),
-          say(spanOf(g, b, B)[deepIn(g) ? 1 : 0], 2, set(g, "unit", "m")),
+          ...(deepIn(g) ? spanOf(g, b, B) : [b.from]).map((v) => say(v, depthDp(g, B), set(g, "unit", "m"))),
         ]),
       };
     }
@@ -406,6 +407,12 @@ export const tracks: Form = {
         : [
             ["Highest", ...S.map((s) => `${saidOf(s, s.hi)}, ${whereOf(g, rowOf(s, s.hi))}`)],
             ["Lowest", ...S.map((s) => say(s.lo, s.dp, s.unit))],
+            // The stretch a title names is heard from its one end to its other.
+            ...(as(g) === "core"
+              ? ((I) => (I.length ? [I[0]!, I.at(-1)!] : []))(stretchIn(g, aboutOf(g, S, titleOf(g)).dark[0] ?? S[0]!, titleOf(g))).map(
+                  (i) => rows[i]!,
+                )
+              : []),
           ];
     return { heads: [g.name("x"), ...S.map((s) => fullName(g, s))], rows: [...most, ...add, ...lv] };
   },
