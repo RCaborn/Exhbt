@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
 import { NEW_PAGES } from "../lib/home-switch";
@@ -64,6 +65,23 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
     }
   });
 
+  test("every page the build made once and keeps can be made again with the live site's settings", async ({ page, request }) => {
+    // The build has no switches set, so a page can be fine there and read a cookie once a switch is on: Next then answers 500.
+    // The live site keeps no copies, so everyone who asked got that. This server would go on handing out the build's copy, so
+    // each page is made again here the way Next itself asks for it, with the build's own token.
+    const { routes, preview } = JSON.parse(readFileSync(".next/prerender-manifest.json", "utf8")) as { routes: Record<string, { initialRevalidateSeconds: number | false }>; preview: { previewModeId: string } };
+    const kept = Object.keys(routes).filter((r) => typeof routes[r]!.initialRevalidateSeconds === "number");
+    expect(kept).toEqual(expect.arrayContaining(["/demo/small-planets", "/legal/privacy"]));
+    const answers: Record<string, string> = {};
+    for (const path of kept) {
+      const res = await request.get(path, { headers: { "x-prerender-revalidate": preview.previewModeId }, maxRedirects: 0 });
+      answers[path] = `${res.status()} ${res.headers()["x-nextjs-cache"]}`;
+    }
+    expect(answers).toEqual(Object.fromEntries(kept.map((path) => [path, "200 REVALIDATED"])));
+    await page.goto("/demo/small-planets");
+    await expect(page.locator("[data-demo-note]").getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", /\/build$/);
+  });
+
   test("a name typed on Home opens the start with it", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("textbox", { name: "Your name" }).fill("Priya Shah");
@@ -87,9 +105,16 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
   });
 
   test("the privacy and cookie pages say what the start and the folder keep and send, from the day they went on", async ({ page }) => {
-    const privacy = await words(page, "/legal/privacy");
-    for (const line of ["If you start by building your exhbt: your name, the job or industry you want", "If you start from a folder, your browser sorts its files on your device.", "you check every one before you publish", `Last updated ${legalUpdatedLabel("privacy", true)}.`]) expect(privacy).toContain(line);
-    const cookies = await words(page, "/legal/cookies");
-    for (const line of ["keeps your answers and the files you chose in this browser for up to 7 days", `Last updated ${legalUpdatedLabel("cookies", true)}.`]) expect(cookies).toContain(line);
+    test.setTimeout(240_000);
+    const said: [path: string, lines: string[]][] = [
+      ["/legal/privacy", ["If you start by building your exhbt: your name, the job or industry you want", "If you start from a folder, your browser sorts its files on your device.", "you check every one before you publish", `Last updated ${legalUpdatedLabel("privacy", true)}.`]],
+      ["/legal/cookies", ["keeps your answers and the files you chose in this browser for up to 7 days", `Last updated ${legalUpdatedLabel("cookies", true)}.`]],
+    ];
+    for (const [path, lines] of said) {
+      // These are kept too: the first to ask gets the copy the build made, and it is made again within a minute.
+      await expect.poll(() => words(page, path), { message: path, timeout: 80_000, intervals: [2_000] }).toContain(lines[0]);
+      const now = await words(page, path);
+      for (const line of lines) expect(now, path).toContain(line);
+    }
   });
 });

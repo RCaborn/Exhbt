@@ -14,6 +14,9 @@ export function hasOf(data: PortfolioData, id: string): readonly TileShows[] {
   return data.builder.projects.find((p) => p.id === id)?.tile?.has ?? ["words"];
 }
 
+/** How many steps it tells. */
+export const stepsOf = (data: PortfolioData, id: string): number => data.builder.projects.find((p) => p.id === id)?.tile?.work.steps.length ?? 0;
+
 /** Whether tiles are offered on this page and nothing is hung yet. Absent, they aren't offered (load.ts). */
 export const unhung = (s: BuilderState): boolean => s.arrangement.hang === null;
 
@@ -23,5 +26,5 @@ export function hungFirst(s: BuilderState, data: PortfolioData): BuilderState {
   const a = s.arrangement;
   const shown = shownProjects(a.order, a.hidden, projects).map((p) => p.id);
   if (!unhung(s) || !shown.length) return s;
-  return pageWith(s, projects.map((p) => p.id), firstWall(shown, { has: (id) => hasOf(data, id), job: false }, a.featured));
+  return pageWith(s, projects.map((p) => p.id), firstWall(shown, { has: (id) => hasOf(data, id), steps: (id) => stepsOf(data, id), job: false }, a.featured));
 }

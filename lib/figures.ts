@@ -6,7 +6,7 @@ import { displayed, fmtValue, type Chart } from "./exhbt/charts";
  */
 
 /** "41%", "£1,200", "2.6", "540": not a year, not a small count ("3 practices") and not part of a word ("10-minute"). */
-const FIGURE = /(?<![\p{L}\p{N}.,:/–-])[£$€]?\d[\d,]*(?:\.\d+)?(?:\s?%|×|(?:bn|x|k|m)(?![\p{L}\p{N}]))?(?![\p{L}\p{N}:/–-]|\.\d|,\d)/gu;
+const FIGURE = /(?<![\p{L}\p{N}.,:/–\u2060-])[£$€]?\d[\d,]*(?:\.\d+)?(?:\s?%|×|(?:bn|x|k|m)(?![\p{L}\p{N}]))?(?![\p{L}\p{N}:/–-]|\.\d|,\d)/gu;
 
 const tells = (f: string) => {
   if (/[£$€%×.xkmn]/.test(f)) return true;

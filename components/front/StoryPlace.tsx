@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { RichText } from "@/components/exhbt/RichText";
-import { Also, Next, Skills, StoryContext, StoryLine } from "@/components/exhbt/StoryLine";
+import { Findings, Part, Skills, StoryLine } from "@/components/exhbt/StoryLine";
 import { demoExhbts } from "@/lib/exhbt";
 import { FORMAT_COPY } from "@/lib/exhbt/formats";
 import { foundTitle, type ExampleKey } from "@/lib/front/example-graphs";
@@ -25,7 +25,7 @@ const unbroken = (title: string) => title.split(/(\S+-\S+)/).map((w, i) => (i % 
  *              skills. Home shows the steps and the graph alone.
  *   marked     the step to put the highlighter on, by its words.
  *   heading    the level of its heading or headings, "h2" or "h3".
- *   notes      a line after each part: the question, the steps, what was found, what's next. How to read an exhbt passes them,
+ *   notes      a line after each part: the question, the steps, what was found. How to read an exhbt passes them,
  *              and its own stylesheet (how.css) stands them beside the parts.
  *
  * Until stories and graphs are on for everyone, today's steps and bars stand here instead (Steps).
@@ -38,7 +38,11 @@ export function StoryPlace({ told = frontStory(), graph, whole = false, marked, 
     <article className="front-story">
       {whole && <Heading className="front-story-question">{unbroken(POWER.title)}</Heading>}
       {note(0)}
-      {whole && <StoryContext className="front-story-why" line={POWER.why} />}
+      {whole && (
+        <p className="front-story-why">
+          <RichText value={POWER.why} highlight />
+        </p>
+      )}
       <StoryLine
         story={POWER}
         theme={DEFAULT_THEME}
@@ -52,25 +56,22 @@ export function StoryPlace({ told = frontStory(), graph, whole = false, marked, 
             {graph ?? <WinterPlot told reads />}
             {/* The story's own class, so the dots run on past the note. */}
             {notes[2] && <div className="st-also">{note(2)}</div>}
-            {whole && (
-              <Also label={`${POWER.also.length} more findings`}>
-                <ul>
-                  {POWER.also.map((said, i) => (
-                    <li key={i}>
-                      <RichText value={said} />
-                    </li>
-                  ))}
-                </ul>
-              </Also>
-            )}
           </>
         }
       >
         {whole && (
           <>
-            <Next said={POWER.next} word={copy.reflection} />
-            {note(3)}
-            <Skills skills={POWER.skills} label={copy.skills} />
+            <Part kind="also" label="More findings" word="More findings" heading={heading}>
+              <Findings said={POWER.also} />
+            </Part>
+            <Part kind="next" label={copy.reflection} word={copy.reflection} heading={heading}>
+              <p>
+                <RichText value={POWER.next} />
+              </p>
+            </Part>
+            <Part kind="skills" label={copy.skills} word={copy.skills} heading={heading}>
+              <Skills skills={POWER.skills} />
+            </Part>
           </>
         )}
       </StoryLine>
