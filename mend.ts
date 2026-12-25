@@ -1,5 +1,6 @@
 import { book, isGap, parseDay, squash } from "./num";
 import { tidied } from "./measure";
+import { isOffer } from "./offers";
 import { KINDS, type Kind } from "./plan";
 import { cellNumbers, written } from "./written";
 
@@ -78,7 +79,7 @@ export function mend(raw: unknown): Answer | null {
   // A row with no numbers at all is a gap the person has, when its name is the only thing missing from the rest.
   rows = rows.filter((r) => r.name && (r.values.some(Boolean) || filled.length > 1 && r.values.length === filled[0]!.values.length));
   const seen = new Set<string>(), whole = rows.length; rows = rows.filter((r) => { const k = JSON.stringify([r.name.toLowerCase(), r.values]); return !seen.has(k) && !!seen.add(k); }); if (rows.length < whole) note("a row given twice was taken once");
-  const f = isMap(o.file) ? o.file : {}, file = some(f.table) && some(f.form) ? { table: some(f.table), form: some(f.form), x: some(f.x), y: list(f.y).map(some).filter(Boolean), by: some(f.by) } : null;
+  const f = isMap(o.file) ? o.file : {}, file = some(f.form) && (some(f.table) || isOffer(some(f.form))) ? { table: some(f.table), form: some(f.form), x: some(f.x), y: list(f.y).map(some).filter(Boolean), by: some(f.by) } : null;
   const lim = isMap(o.limit) ? o.limit : { value: o.limit }, on = some(lim.on).toLowerCase(), n = isMap(o.note) ? o.note : { text: o.note };
   for (const k of ["kind", "measure", "across", "rows", "title", "note", "limit"]) if (o[k] === undefined) note(`${k} was missing`);
   const wide = Math.max(0, ...rows.map((r) => r.values.length)); /* "file", with a view of a long file and no rows */ let kind = kind0 ?? (file && !rows.length ? "dots" : "none");
