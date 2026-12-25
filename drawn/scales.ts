@@ -54,6 +54,14 @@ export function fitScale(ticks: Tick[], tol: number): Fit | null {
       if (b) tries.push({ scale: "date", by: "month", format: k, ...b, coarse: true });
     }
   }
+  // whole years stand 365 or 366 days apart on an axis of dates, and evenly on an axis of numbers
+  if (nums.length === ticks.length && nums.length > 3 && nums.every((n) => !n.unit && n.v % 1 === 0 && n.v >= 1500 && n.v <= 2100)) {
+    const days = line(
+      pos,
+      nums.map((n) => Date.UTC(n.v, 0, 1) / 864e5),
+    );
+    if (days && tries[0]?.resid > 0.025 && days.resid < 0.3 * tries[0].resid) return { scale: "date", by: "day", format: "y", ...days };
+  }
   tries.sort((a, b) => a.resid - b.resid);
   const best = tries[0];
   if (!best || best.resid > tol) return null;

@@ -3,11 +3,12 @@
  */
 import type { Axis, Box, Frame, Graph, Run, Segs, Sides } from "./types";
 import { pick, segsAlong, sideOf, sortOut } from "./axes";
+import { fineOf } from "./fine";
 import { framesOf, segsOf } from "./frames";
 import { graphOf } from "./graph";
 import { judge } from "./judge";
 import { parseNumber } from "./labels";
-import { shareKeys } from "./panels";
+import { shareKeys, shareTitles } from "./panels";
 import { placed, upright, wholeOf } from "./places";
 import { reader } from "./scales";
 import { shapesOf, type Codes, type Ops } from "./shapes";
@@ -224,10 +225,28 @@ export async function readPage(page: Page, pageNo: number, codes: Codes, turn = 
     built.push({ g, c });
   }
   shareKeys(built.map((b) => b.g));
+  for (const { g, c } of built)
+    Object.assign(
+      g,
+      wordsFor(
+        c.box,
+        g,
+        c.X,
+        c.Y,
+        runs,
+        kept.filter((o) => o !== c).map((o) => o.box),
+      ),
+    );
+  shareTitles(built, runs);
   for (const { g, c } of built) {
-    Object.assign(g, wordsFor(c.box, g, c.X, c.Y, runs));
     g.caption = captionFor(c.box, runs);
     judge(g, c.box, c.X, c.Y);
+    fineOf(
+      g,
+      c.X,
+      c.Y,
+      g.notes.some((n) => n.startsWith("stacked bars")),
+    );
     g.whole = wholeOf(c.box, g, [...(c.X?.runs ?? []), ...(c.Y?.runs ?? [])], runs);
     const marked = g.series.length || g.blockers.some((b) => !/^no |don't fit/.test(b));
     if (!marked && !(c.X?.from !== "labels" && c.Y?.from !== "labels")) continue;

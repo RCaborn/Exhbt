@@ -2,7 +2,7 @@
  * The shapes inside a graph's box sorted into grid, key, bars, markers, lines, short strokes and what can't be explained.
  */
 import type { Axis, Box, Mark, Marks, Pt, Run, Shape, Shapes } from "./types";
-import { legendOf } from "./legend";
+import { keyTitle, legendOf } from "./legend";
 import { markerShape } from "./markers";
 import { boxOf, cut, cx, cy, inside, near, overlap, uniq } from "./small";
 
@@ -11,7 +11,9 @@ export function marksOf(F: Box, sh: Shapes, runs: Run[], used: Set<Run>, X: Axis
     [pool0, rules] = within(F, sh, X, Y, blockers);
   const legend = legendOf(F, sh, runs, used, blockers),
     pool = legend ? withoutKey(pool0, legend, used) : pool0;
-  return { pool, legend, rules, notes: [], blockers, ...sorted(pool) };
+  const head = legend ? keyTitle(legend, sh, runs, used) : undefined;
+  if (head) used.add(head);
+  return { pool, legend, ...(head ? { keyTitle: head.str } : {}), rules, notes: [], blockers, ...sorted(pool) };
 }
 
 /** The shapes that belong to this graph, without its background, frame, grid and ticks; and the level and upright rules right across it. */

@@ -56,7 +56,9 @@ export function graphOf(F: Box, X: Axis | null, Y: Axis | null, sh: Shapes, runs
   g.notes.push(...M.notes);
   const vx = X?.fit ? tidy(X.fit, F[0], F[2]) : null,
     vy = Y?.fit ? tidy(Y.fit, F[1], F[3]) : null;
-  const boxInfo = boxesOf(M, F, X, Y, g);
+  const said = M.notes.length,
+    boxInfo = boxesOf(M, F, X, Y, g);
+  g.notes.push(...M.notes.slice(said));
   const barInfo = M.bars.length ? barsOf(M.bars, F, X, Y, vx, vy, g) : null;
   const w: Work = {
     F,

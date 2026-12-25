@@ -47,6 +47,7 @@ export function namesOf(w: Work) {
       (g.keys ??= []).push({ name: e.name, colours: col, dashed: !!dash });
     }
     g.legend = M.legend.map((e) => e.name);
+    if (M.keyTitle) g.keyTitle = M.keyTitle;
   }
 
   // small marks drawn on the ends of the error bars belong to the bars

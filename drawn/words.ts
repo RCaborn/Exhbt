@@ -70,17 +70,41 @@ export function runsOf(items: Item[], base: Matrix): Run[] {
     });
 }
 
+type Line = { y: number; x0: number; x1: number; fs: number; str: string };
+/** Level words joined into the lines of the page: a justified line is printed word by word. */
+function linesOf(runs: Run[]): Line[] {
+  const lines: Line[] = [];
+  for (const r of runs.filter((q) => q.flat).sort((a, b) => b.y - a.y || a.x - b.x)) {
+    const l = lines.find((q) => near(q.y, r.y, 1.5) && r.x - q.x1 < 2.5 * r.fs && r.x >= q.x1 - 3);
+    if (l) {
+      l.str += " " + r.str;
+      l.x1 = r.x + r.w;
+    } else lines.push({ y: r.y, x0: r.x, x1: r.x + r.w, fs: r.fs, str: r.str });
+  }
+  return lines;
+}
 /** The titles of a graph and of its axes. */
-export function wordsFor(F: Box, g: Graph, X: Axis | null, Y: Axis | null, runs: Run[]) {
+export function wordsFor(
+  F: Box,
+  g: Pick<Graph, "legend">,
+  X: Pick<Axis, "runs"> | null,
+  Y: Pick<Axis, "runs" | "side"> | null,
+  runs: Run[],
+  others: Box[] = [],
+) {
   const [X0, Y0, X1, Y1] = F,
     taken = new Set([...(X?.runs ?? []), ...(Y?.runs ?? [])]),
     legend = new Set(g.legend ?? []);
   const free = runs.filter((r) => !taken.has(r) && !legend.has(r.str) && r.str.length > 1 && !/^(fig(ure)?|chart|graph|table)\.?\s*\d/i.test(r.str));
   const low = Math.min(Y0, ...(X?.runs ?? []).map((r) => r.box[1])),
     left = Math.min(X0, ...(Y?.side === "left" ? Y.runs : []).map((r) => r.box[0]));
+  // the title of a graph underneath stands nearer to that graph than to this one
+  const headsNext = (r: Run) =>
+    others.some((o) => o[3] < low && r.box[1] > o[3] - 1 && r.mid[0] > o[0] - 40 && r.mid[0] < o[2] + 40 && r.box[1] - o[3] < low - r.box[3]);
   const xl = free
     .filter(
       (r) =>
+        !headsNext(r) &&
         r.flat &&
         r.box[3] < low + 2 &&
         r.box[3] > low - 26 &&
@@ -93,6 +117,7 @@ export function wordsFor(F: Box, g: Graph, X: Axis | null, Y: Axis | null, runs:
   const yl = free
     .filter((r) => r.upright && r.box[2] < left + 2 && r.box[2] > left - 40 && r.mid[1] > Y0 && r.mid[1] < Y1)
     .sort((a, b) => b.box[2] - a.box[2])[0];
+  const body = linesOf(runs);
   const tt = free
     .filter(
       (r) =>
@@ -105,9 +130,9 @@ export function wordsFor(F: Box, g: Graph, X: Axis | null, Y: Axis | null, runs:
         r.w < (X1 - X0) * 1.25 &&
         !parseNumber(r.str) &&
         (Math.abs(r.mid[0] - (X0 + X1) / 2) < 0.12 * (X1 - X0) || near(r.box[0], X0, 6)) &&
-        !runs.some(
-          (o) =>
-            o !== r && o.flat && near(o.fs, r.fs, 0.3) && o.w > 0.8 * (X1 - X0) && Math.abs(o.y - r.y) < 2 * r.fs && Math.abs(o.y - r.y) > 0.5 * r.fs,
+        // a line of a paragraph has another as long beside it
+        !body.some(
+          (o) => near(o.fs, r.fs, 0.3) && o.x1 - o.x0 > 0.8 * (X1 - X0) && Math.abs(o.y - r.y) < 2 * r.fs && Math.abs(o.y - r.y) > 0.5 * r.fs,
         ),
     )
     .sort((a, b) => b.fs - a.fs || a.box[1] - b.box[1])[0];
@@ -115,16 +140,7 @@ export function wordsFor(F: Box, g: Graph, X: Axis | null, Y: Axis | null, runs:
 }
 /** The caption that names a figure, over it or under it. */
 export function captionFor(F: Box, runs: Run[]): string | null {
-  type Line = { y: number; x0: number; x1: number; fs: number; str: string };
-  const flat = runs.filter((r) => r.flat).sort((a, b) => b.y - a.y || a.x - b.x),
-    lines: Line[] = [];
-  for (const r of flat) {
-    const l = lines.find((q) => near(q.y, r.y, 1.5) && r.x - q.x1 < 2.5 * r.fs && r.x >= q.x1 - 3);
-    if (l) {
-      l.str += " " + r.str;
-      l.x1 = r.x + r.w;
-    } else lines.push({ y: r.y, x0: r.x, x1: r.x + r.w, fs: r.fs, str: r.str });
-  }
+  const lines = linesOf(runs);
   let best: { d: number; l: Line } | undefined;
   for (const l of lines) {
     if (!/^(fig(ure)?s?|chart|graph|plot)\.?\s*[A-Z]?\d+/i.test(l.str)) continue;

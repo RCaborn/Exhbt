@@ -7,6 +7,30 @@ import { isStroke, markerShape } from "./markers";
 import { cy, inside, lum, near, uniq } from "./small";
 
 /** The key of a graph, or null. `blockers` gets a line when a key is there and can't be told apart. */
+/** The words that head a key: over its first line, and in its box where it has one. */
+export function keyTitle(legend: Key[], sh: Shapes, runs: Run[], used: Set<Run>): Run | undefined {
+  const top = legend.reduce((a, b) => (b.y > a.y ? b : a)),
+    fs = top.t.fs,
+    x0 = Math.min(...legend.flatMap((e) => [e.t.box[0], ...e.keys.map((k) => k.box[0])])),
+    x1 = Math.max(...legend.flatMap((e) => [e.t.box[2], ...e.keys.map((k) => k.box[2])]));
+  const plate = sh.shapes.filter((s) => s.closed && inside(top.t.box, s.box, 1.5) && s.w < x1 - x0 + 60 && s.h > 7);
+  return runs
+    .filter(
+      (r) =>
+        !used.has(r) &&
+        r.flat &&
+        r.mid[1] > top.y + 0.7 * fs &&
+        r.mid[1] < top.y + 3 * fs &&
+        r.box[0] > x0 - 12 &&
+        r.mid[0] < x1 + 12 &&
+        r.box[2] - r.box[0] < Math.max(90, x1 - x0 + 24) &&
+        r.fs < 1.6 * fs &&
+        /[a-z]/i.test(r.str) &&
+        (!plate.length || plate.some((s) => inside(r.box, s.box, 1.5))),
+    )
+    .sort((a, b) => a.mid[1] - b.mid[1])[0];
+}
+
 export function legendOf(F: Box, sh: Shapes, runs: Run[], used: Set<Run>, blockers: string[]): Key[] | null {
   const [X0, Y0, X1, Y1] = F,
     W = X1 - X0;

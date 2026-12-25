@@ -4,7 +4,7 @@ import { attr, elements, openZip, Refused, TooBig, xmlText, type Zip } from "./z
 import type { Held } from "./files/bytes";
 import type { Book, Sheet } from "./files/sheets";
 import { squash } from "./num";
-import { drawnIn } from "./pdf-drawn";
+import { drawnIn, graphsIn, lettered } from "./pdf-drawn";
 import { raised } from "./raised";
 import { textTables } from "./text-tables";
 import { opening, OPENING } from "./preamble";
@@ -90,7 +90,10 @@ export type ReadFile = {
   /** The file's cells untouched. */ grids?: Grid[];
   /** A notebook's own notes, without what its code printed. */ wrote?: string;
   /** The words without the tables that were read cell by cell, where tables in the text are still to be looked for. */ rest?: string;
+  /** Graphs drawn in a PDF that couldn't be read, which stay the student's own picture. */ stays?: Stays[];
 };
+/** A graph left as it is: its page, where it is on it (fractions from the top left: left, top, right, bottom), and one plain reason. */
+export type Stays = { part: string; page: number; wide: number; box: [number, number, number, number]; why: string };
 export type InFile = { name: string; bytes: Uint8Array };
 
 const ext = (n: string) => n.toLowerCase().split(".").pop() ?? "";
@@ -922,7 +925,8 @@ async function readPdf(f: InFile, out: ReadFile) {
   const pdf = await getDocumentProxy(f.bytes.slice()),
     { OPS } = await getResolvedPDFJS(),
     { readPages } = await import("./pdf-tables"),
-    got = await readPages(pdf, OPS, f.name);
+    graphs = await graphsIn(pdf),
+    got = await readPages(pdf, OPS, f.name, lettered(graphs));
   out.text = got.text;
   out.rest = got.rest;
   for (const t of got.tables) {
@@ -931,5 +935,5 @@ async function readPdf(f: InFile, out: ReadFile) {
   }
   if (out.text.replace(/\s/g, "").length < 40)
     out.problems.push(`${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`);
-  await drawnIn(pdf, f.name, out);
+  drawnIn(graphs, f.name, out);
 }

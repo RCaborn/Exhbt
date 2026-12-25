@@ -105,7 +105,16 @@ export function valuesOf(w: Work) {
           o.kind = "curve";
           o.about = "the line was smoothed or has very many readings, so single readings can't be told apart";
         }
-        if (s.two || (s.bare && !s.curved && sameSlope(s.at) && series.some((q) => q.shape && q.kind === "points"))) o.kind = "straight line";
+        if (s.two || (s.bare && !s.curved && sameSlope(s.at) && series.some((q) => q.shape && q.kind === "points"))) {
+          o.kind = "straight line";
+          // only its two ends say anything
+          const by = [...o.points.keys()].sort((a, b) => o.at![a][0] - o.at![b][0] || o.at![a][1] - o.at![b][1]),
+            two = [by[0], by[by.length - 1]];
+          if (by.length > 2) {
+            o.points = two.map((i) => o.points![i]);
+            o.at = two.map((i) => o.at![i]);
+          }
+        }
       }
     }
     for (const k of ["ey", "ex"] as const)
@@ -124,6 +133,7 @@ export function valuesOf(w: Work) {
     }
     if (o.points?.length || o.steps?.length) g.series.push(o);
   }
+  if (barInfo ? !barInfo.vert : w.boxInfo && !w.boxInfo.vert) g.sideways = true;
   if (barInfo)
     for (const s of barInfo.series) {
       const o: Series = { name: s.name ?? null, kind: barInfo.hist ? "histogram" : "bars", colour: s.colour };

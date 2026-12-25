@@ -102,6 +102,7 @@ export type Marks = {
   bits: Shape[];
   areas: Shape[];
   legend: Key[] | null;
+  keyTitle?: string;
   rules: Shape[];
   notes: string[];
   blockers: string[];
@@ -155,6 +156,8 @@ export type Graph = {
   notes: string[];
   series: Series[];
   legend?: string[];
+  /** The words that head the key. */
+  keyTitle?: string;
   rules?: { x?: V; y?: V; colour: string; name?: string }[];
   offAxis?: number;
   /** Loose dots beyond the lines of a box plot; the furthest each way is its group's least or most. */
@@ -172,6 +175,10 @@ export type Graph = {
   /** The page's width over its height, and the whole graph on it with its titles and key, as fractions from the top left: left, top, right, bottom. */
   wide?: number;
   whole?: Box;
+  /** How far out a reading can be on each axis, in its unit: days for dates, a share of the reading on a scale of tens (fine.ts). */
+  fine?: { x?: number; y?: number };
+  /** Its bars or boxes lie on their side. */
+  sideways?: boolean;
   /** Only while it is being read. */
   manyColours?: boolean;
   area?: number;

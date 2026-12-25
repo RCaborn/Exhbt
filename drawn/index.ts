@@ -15,6 +15,7 @@ import { readPage, type Page, type PageRead } from "./page";
 import { codesOf, type OpNames } from "./shapes";
 
 export { GATE } from "./judge";
+
 export type { Graph } from "./types";
 export type Doc = { numPages: number; getPage: (n: number) => Promise<Page> };
 export type Found = { pages: number; graphs: Graph[]; pictures: PageRead["pictures"]; errors: { page: number; error: string }[] };

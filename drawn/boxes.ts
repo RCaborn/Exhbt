@@ -88,6 +88,14 @@ function laid(M: Marks, vert: boolean): Found[] | null {
       five = ends[out.indexOf(b)];
     b.five = [Math.min(b.five[0], v), five[1], five[2], five[3], Math.max(b.five[4], v)];
   }
+  // one mark in the middle of every box, all alike, is an average or the like; the graph rarely says which
+  const inner = M.marks.filter((m) => !spent.has(m)),
+    home = inner.map((m) => out.findIndex((b) => near(m.c[a ? 1 : 0], b.at, 0.5) && m.c[lo ? 1 : 0] > b.five[0] && m.c[lo ? 1 : 0] < b.five[4]));
+  const alike = uniq(inner.map((m) => [m.shape, m.s.fill, m.s.stroke].join())).length === 1;
+  if (out.length > 1 && inner.length === out.length && alike && !home.includes(-1) && uniq(home).length === out.length) {
+    inner.forEach((m) => spent.add(m));
+    M.notes.push("a mark in each box isn't read");
+  }
   M.bars = M.bars.filter((s) => !spent.has(s));
   M.bits = M.bits.filter((s) => !spent.has(s));
   M.marks = M.marks.filter((s) => !spent.has(s));
