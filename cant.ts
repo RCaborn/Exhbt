@@ -288,7 +288,8 @@ const RULES: Record<string, Rule[]> = {
     (g, t) => (setting(g, "heat", false) ? floor("c")(g, t) : []),
     needs("c", "v"),
   ],
-  vowels: [floor("f1", "f2"), needs("f1", "f2")],
+  // Put on each speaker's own scale, a resonance has no unit and half of them are below nought.
+  vowels: [(g, t) => (setting(g, "u", "Hz") ? floor("f1", "f2")(g, t) : []), needs("f1", "f2")],
   quarters: [
     (g, t) =>
       setting(g, "rated", false)

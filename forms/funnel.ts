@@ -187,6 +187,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
             .map((i) => squash(nm.raw[i] ?? ""))
         : [];
     });
+  const known = f.name ? [...new Set(rows.map((i) => squash(f.name!.raw[i] ?? "")).filter((n) => n && !CODE.test(n) && text.includes(n)))] : [];
   const measure = squash((told.measure || f.est.say || headOf(f.est)).split(/[,;:(]/)[0]!).replace(/\s+(?:for|of|in) each \w+$/i, ""),
     x = /^(?:g|d|es|yi)$/i.test(measure) ? "Effect each found" : cap(measure);
   return finish(
@@ -230,6 +231,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
       },
       set: {
         ...(f.ratio ? { ratio: true } : {}),
+        ...(known.length && known.length < 4 ? { known } : {}),
         small,
         way: fixed ? "fixed" : "random",
         ...(fav ? { right: `${/^(?:neg|below|low|left)/i.test(fav[1]!) ? "<" : ">"}${squash(fav[2]!)}` } : {}),
@@ -253,7 +255,8 @@ function build(f: Found, told: Told, t: Table, m: Material) {
 
 /* ---------------- drawing ---------------- */
 
-const CODE = /^[a-z]{0,8}[\s_.#-]?\d{1,4}$/i;
+/** "S01" and "Trial 12" are codes. "Frost 2016" is who wrote it and when. */
+const CODE = /^(?![A-Z][a-z]{2,}\s(?:19|20)\d\d$)[A-Za-z]{0,8}[\s_.#-]?\d{1,4}$/;
 type Lay = { x: Axis; y: (v: number) => number; deep: number; q: Sums };
 function lay(g: Graph, q: Sums, left: number, right: number, top: number, foot: number, n: number): Lay {
   const deep = Math.max(...q.R.map((r) => r.se)) * 1.06,
@@ -271,7 +274,8 @@ function field(s: Scene, g: Graph, L: Lay, rad: number): { r: T; x: number; y: n
     X = (v: number) => x.at(back(g, v)),
     P = q.R.map((r) => ({ r, x: x.at(r.v), y: y(r.se), hot: hot === null || (hot === "small") === r.small }));
   s.line("ground", `M${r1(X(c - 1.96 * deep))} ${r1(y(deep))}L${r1(X(c))} ${r1(y(0))}L${r1(X(c + 1.96 * deep))} ${r1(y(deep))}`, "gx-axis gx-gap");
-  s.line("guides", `M${r1(X(c))} ${r1(y(0))}V${r1(y(deep))}`, hot ? "gx-axis" : "gx-guide");
+  // With the averages of the smaller and the larger drawn, a third line with no name is one line too many: where the dashed ones meet says the same.
+  if (!hot) s.line("guides", `M${r1(X(c))} ${r1(y(0))}V${r1(y(deep))}`, "gx-guide");
   s.marks(
     "marks",
     "soft",
@@ -319,7 +323,7 @@ function draw(s: Scene, g: Graph): void {
   const P = field(s, g, L, s.phone ? 4.2 : 5),
     c = lin(g, q.all),
     box = { x: left + 2, y: top - 2, w: right - left - 2, h: foot - top };
-  s.room.line([L.x.at(q.all), top], [L.x.at(q.all), foot], 1, true);
+  if (!hot) s.room.line([L.x.at(q.all), top], [L.x.at(q.all), foot], 1, true);
   for (const k of [-1, 1]) s.room.line([L.x.at(q.all), top], [L.x.at(back(g, c + k * 1.96 * L.deep)), foot], 1, true);
   s.room.line([L.x.at(nil), top], [L.x.at(nil), foot], 1, true);
   // Each half's own average, as an upright line over the stretch where its trials stand.
@@ -377,8 +381,10 @@ function draw(s: Scene, g: Graph): void {
       far: 120,
       prefer: [1, 0],
     });
-  // Trials with a name a reader could look up are named: those the title is about, or the ones chance hardly explains.
-  const named = P.filter((p) => p.r.name && !CODE.test(p.r.name) && (hot ? p.hot : q.out.includes(p.r))).slice(0, 6);
+  // Trials with a name a reader could look up are named: the ones the write-up speaks of, or those chance hardly explains.
+  const named = P.filter(
+    (p) => p.r.name && !CODE.test(p.r.name) && (hot ? set<string[]>(g, "known", []).includes(p.r.name) : q.out.includes(p.r)),
+  ).slice(0, 6);
   for (const p of named) s.callout("groups", [[{ text: p.r.name, row: true }]], { x: p.x, y: p.y, r: 6 }, box, { far: 40, only: true, close: true });
   const arrow = fav
       ? fav[0] === ">"
@@ -405,7 +411,7 @@ function draw(s: Scene, g: Graph): void {
   void z;
   under(
     s,
-    `Chance alone would put 95 in 100 ${many(g)} between the dashed lines, if they all measured one thing. The line down the middle is the average of all ${q.R.length}, ${number(q.all, 2)}.`,
+    `Chance alone would put 95 in 100 ${many(g)} between the dashed lines, if they all measured one thing. ${hot ? "They meet at" : "The line down the middle is"} the average of all ${q.R.length}, ${number(q.all, 2)}.`,
     true,
   );
   if (fav && g.brief) under(s, `Further ${fav[0] === ">" ? "right" : "left"} favours ${fav.slice(1)}.`, true);

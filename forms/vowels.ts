@@ -340,7 +340,7 @@ function draw(s: Scene, g: Graph): void {
     const TX = ticks(lo, hi, 4);
     for (const [i, t] of TX.entries()) {
       s.line("ground", `M${r1(xs(t.v))} ${r1(foot)}v5`, "gx-tick");
-      const text = i || !unitOf(g) ? t.text : `${t.text} ${unitOf(g)}`,
+      const text = i || !unitOf(g) || (k && !tall) ? t.text : `${t.text} ${unitOf(g)}`,
         w = s.m(text, sz, "r");
       s.write("ground", [{ text, size: sz, tone: "muted", tick: true }], Math.min(xs(t.v), x0 + W - w / 2), foot + 7, "middle");
     }
@@ -500,7 +500,7 @@ export const vowels: Form = {
     const n = rowsOf(g).length,
       [a, b] = pairOf(g);
     return short
-      ? `One dot for each ${g.r.names.row}.`
+      ? `One dot a ${g.r.names.row}.`
       : `${number(n, 0)} ${g.r.names.rows}, one dot each, placed by its first two resonances. Dark is ${V(g)[a]}, light ${V(g)[b]}.`;
   },
   speak(g) {

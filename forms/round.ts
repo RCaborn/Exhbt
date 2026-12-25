@@ -189,7 +189,14 @@ function angleIn(g: Graph, t = titleOf(g)): { a: number; said: string } | null {
   if (SIDE.test(t) && near(90) !== undefined) return { a: 90, said: "at the side" };
   return null;
 }
-const lead = (g: Graph): Curve | null => namedIn(g)[0] ?? (curves(g).length === 1 ? curves(g)[0]! : null);
+/** The line with the deepest reading behind, or anywhere where there is none behind: the one code's own title is about. */
+const deepest = (g: Graph): Curve | null => {
+  const C = curves(g),
+    back = db(g) ? C.filter((c) => c.at.has(180)) : [],
+    low1 = (c: Curve) => (back.length ? c.at.get(180)! : Math.min(...c.at.values()));
+  return (back.length ? back : C).reduce<Curve | null>((a, b) => (!a || low1(b) < low1(a) ? b : a), null);
+};
+const lead = (g: Graph): Curve | null => namedIn(g)[0] ?? (curves(g).length === 1 ? curves(g)[0]! : g.r.origin === "code" ? deepest(g) : null);
 
 function build(f: Found, told: Told, t: Table, m: Material) {
   const text = wrote(m),
@@ -299,7 +306,8 @@ const spot = (r: Ring, a: number, v: number): [number, number] => {
 function lines(s: Scene, g: Graph, r: Ring, rad: number): { p: P; x: number; y: number; c: Curve; hot: boolean }[] {
   const C = curves(g),
     named = namedIn(g),
-    hot = (c: Curve) => c === (named[0] ?? (C.length === 1 ? C[0] : undefined)),
+    first = lead(g),
+    hot = (c: Curve) => c === first,
     shade = (c: Curve): "strong" | "soft" | "quiet" =>
       hot(c) ? "strong" : named.length && !named.includes(c) && named.length > 1 ? "quiet" : "soft",
     out: { p: P; x: number; y: number; c: Curve; hot: boolean }[] = [];
@@ -623,11 +631,11 @@ export const round: Form = {
     if (!C.length) return "There are no readings to show";
     const back = C.filter((c) => c.at.has(180));
     if (db(g) && back.length) {
-      const c = back.reduce((a, b) => (b.at.get(180)! < a.at.get(180)! ? b : a)),
+      const c = deepest(g)!,
         v = c.at.get(180)!;
-      return `It was ${shown(g, Math.abs(v))} ${v < 0 ? "quieter" : "louder"} ${set(g, "front", false) ? "behind than in front" : "half way round than at the start"}${c.name && !/\d/.test(c.name) ? `, ${low(c.name)}` : ""}`;
+      return `It was ${C.length > 1 && /\d/.test(c.name) ? "up to " : ""}${shown(g, Math.abs(v))} ${v < 0 ? "quieter" : "louder"} ${set(g, "front", false) ? "behind than in front" : "half way round than at the start"}${c.name && !/\d/.test(c.name) ? `, ${low(c.name)}` : ""}`;
     }
-    const c = C[0]!,
+    const c = deepest(g)!,
       l = [...c.at].sort((a, b) => a[1] - b[1])[0]!;
     return `${c.name && !/\d/.test(c.name) ? `${c.name} was` : "It was"} lowest at ${number(l[0], 0)}\u00b0, ${shown(g, l[1])}`;
   },

@@ -62,9 +62,10 @@ function find(t: Table): Found | null {
     p = C.find((c) => LOGP.test(c.name)) ?? C.find((c) => LOD.test(headOf(c))) ?? C.find((c) => P.test(headOf(c)) || P.test(c.name));
   if (!p) return null;
   const nums = numbers(t).filter((c) => c !== p),
-    at = nums.find((c) => AT.test(headOf(c)) && new Set(c.raw).size > t.n * 0.2);
+    on = C.find((c) => c !== p && STRETCH.test(headOf(c)) && !AT.test(headOf(c)) && new Set(c.raw.filter(Boolean)).size <= 40),
+    // Windows of one width start at the same places on every chromosome, so a place is told apart with its stretch.
+    at = nums.find((c) => c !== on && AT.test(headOf(c)) && new Set(c.raw.map((r, i) => `${on?.raw[i] ?? ""}|${r}`)).size > t.n * 0.2);
   if (!at) return null;
-  const on = C.find((c) => c !== at && c !== p && STRETCH.test(headOf(c)) && new Set(c.raw.filter(Boolean)).size <= 40);
   // A place along nothing named is a place all the same, but only where the tests are of a genome's.
   if (!on && !/\b(?:bp|Bp|BP|[Mm]b|[Kk]b|cM)\b/.test(`${headOf(at)} ${at.unit ?? ""}`)) return null;
   const f: Found = { ...(on ? { on } : {}), at, p, way: LOGP.test(p.name) ? "log" : LOD.test(headOf(p)) ? "lod" : "p" },
@@ -94,6 +95,18 @@ function lineOf(t: string, Y: number[], way: Found["way"]): number | null {
     const d = way === "lod" ? /\blod\b[^\d.]{0,40}(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s?lod\b/i.exec(s) : null;
     if (d) near1.push(Number(d[1] ?? d[2]));
   }
+  // "One counts when p is below 1e-5", with none of the usual words for a line.
+  if (way !== "lod" && !near1.length)
+    for (const s of sentences(plainly(t))) {
+      const l =
+        /-\s?log\s?_?\(?10\)?\s?\(?p?\)?\s(?:\w+\s){0,3}?(?:above|over|exceed\w*|greater than|more than|at least|past|>=?|\u2265)\s?(\d+(?:\.\d+)?)/i.exec(
+          s,
+        );
+      if (l) near1.push(Number(l[1]));
+      for (const q of tiny(s))
+        if (q.v < 0.02 && /\bp\b[^.;,]{0,24}(?:below|under|less than|smaller than|<=?|\u2264)\s?$/i.test(s.slice(0, q.at)))
+          near1.push(-Math.log10(q.v));
+    }
   if (way !== "lod" && /\bbonferroni\b/i.test(t)) near1.push(-Math.log10(0.05 / Y.length));
   const over = (l: number) => Y.filter((y) => y >= l - 1e-9).length,
     ok = near1.filter((l) => l > 1 && Number.isFinite(l));

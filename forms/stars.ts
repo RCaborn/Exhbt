@@ -159,7 +159,9 @@ function build(f: Found, told: Told, t: Table, m: Material) {
     turn1 = turnOf(text, f),
     own = f.two ? f.two.yes : f.kind?.levels!.find((l) => /^(?:member|cluster|yes|y|true|1)/i.test(l));
   const name = (c: Col) =>
-    headOf(c).replace(/^(b|v|g|j|bp)\s?[-\u2212_ ]?\s?(v|i|r|k|rp)$/i, (_, a: string, b: string) => `${a.toUpperCase()}\u2212${b.toUpperCase()}`);
+    headOf(c)
+      .replace(/^abs\w*\s(?:mag\w*\s)?([a-z])$/i, (_, a: string) => `absolute ${a.toUpperCase()}`)
+      .replace(/^(b|v|g|j|bp)\s?[-\u2212_ ]?\s?(v|i|r|k|rp)$/i, (_, a: string, b: string) => `${a.toUpperCase()}\u2212${b.toUpperCase()}`);
   // The place has to have the cluster's stars round it, or it was misread.
   const wide = (c: Col) => Math.max(...full.map((i) => c.num![i]!)) - Math.min(...full.map((i) => c.num![i]!)) || 1,
     by = turn1
@@ -366,7 +368,7 @@ function draw(s: Scene, g: Graph): void {
     stars,
     g,
     marks,
-    atTurn(g).map((r) => r.i),
+    marks.filter((m) => m.shade === "strong").map((m) => m.k),
   );
 }
 

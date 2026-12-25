@@ -123,40 +123,42 @@ function onPitch(P: { x: number; y: number; hit: boolean }[], text: string): ((p
   )
     return null;
   const { wide: W, deep: D } = PITCH,
-    across: ((v: number) => number)[] = [
-      (v) => v,
-      (v) => W - v,
-      (v) => v + W / 2,
-      (v) => (v * W) / 100,
-      (v) => W - (v * W) / 100,
-      (v) => (v * W) / 80,
-      (v) => v * W,
+    // A file keeps both ways in one scale: metres, a hundred each way, 120 by 80, or nought to one. "80 wide" in the write-up says which.
+    sizes: [number, number][] = [
+      [W, D],
+      [100, 100],
+      [80, 120],
+      [1, 1],
     ],
-    out: ((v: number) => number)[] = [
-      (v) => v,
-      (v) => D - v,
-      (v) => D / 2 - v,
-      (v) => D - (v * D) / 100,
-      (v) => (v * D) / 100,
-      (v) => D - (v * D) / 120,
-      (v) => D - v * D,
-    ];
-  let best: { f: (p: { x: number; y: number }) => [number, number]; n: number } | null = null;
+    told = sizes.filter(
+      ([w, d]) => w > 1 && w !== W && new RegExp(`(?<![\\d.])${w}(?!\\d)`).test(text) && new RegExp(`(?<![\\d.])${d}(?!\\d)`).test(text),
+    ),
+    ways = sizes.flatMap(([w, d]) =>
+      [(v: number) => (v * W) / w, (v: number) => W - (v * W) / w, (v: number) => (v * W) / w + W / 2].flatMap((a) =>
+        [(v: number) => (v * D) / d, (v: number) => D - (v * D) / d, (v: number) => D / 2 - (v * D) / d].map((o) => ({
+          a,
+          o,
+          said: told.some((q) => q[0] === w && q[1] === d),
+        })),
+      ),
+    );
+  let best: { f: (p: { x: number; y: number }) => [number, number]; n: number; off: number } | null = null;
   for (const turn of [false, true])
-    for (const a of across)
-      for (const o of out) {
-        const f = (p: { x: number; y: number }): [number, number] => (turn ? [a(p.x), o(p.y)] : [a(p.y), o(p.x)]),
-          Q = P.map((p) => ({ at: f(p), hit: p.hit }));
-        if (Q.some(({ at: [x, y] }) => x < -1 || x > W + 1 || y < -0.5 || y > D * 0.75)) continue;
-        const I = Q.filter((q) => inArea(...q.at)),
-          n1 = I.length,
-          h1 = I.filter((q) => q.hit).length,
-          n0 = Q.length - n1,
-          h0 = Q.filter((q) => q.hit).length - h1;
-        if (!n1 || !n0 || !gives(text, n1) || !(gives(text, n0) || gives(text, h1))) continue;
-        const n = [n1, n0, h1, h0].filter((v) => gives(text, v)).length;
-        if (n >= 3 && (!best || n > best.n)) best = { f, n };
-      }
+    for (const { a, o, said } of ways) {
+      const f = (p: { x: number; y: number }): [number, number] => (turn ? [a(p.x), o(p.y)] : [a(p.y), o(p.x)]),
+        Q = P.map((p) => ({ at: f(p), hit: p.hit }));
+      if (Q.some(({ at: [x, y] }) => x < -1 || x > W + 1 || y < -0.5 || y > D * 0.75)) continue;
+      const I = Q.filter((q) => inArea(...q.at)),
+        n1 = I.length,
+        h1 = I.filter((q) => q.hit).length,
+        n0 = Q.length - n1,
+        h0 = Q.filter((q) => q.hit).length - h1;
+      if (!n1 || !n0 || !gives(text, n1) || !(gives(text, n0) || gives(text, h1))) continue;
+      const n = [n1, n0, h1, h0].filter((v) => gives(text, v)).length + (said ? 1 : 0),
+        // Of two ways that give the same counts, the one that has people shooting from in front of the goal.
+        off = Math.abs(Q.reduce((t, q) => t + q.at[0], 0) / Q.length - W / 2);
+      if (n >= 3 && (!best || n > best.n || (n === best.n && off < best.off - 1e-9))) best = { f, n, off };
+    }
   return best?.f ?? null;
 }
 const pitch = (g: Graph) => set(g, "pitch", false),
@@ -187,7 +189,10 @@ const tally = (g: Graph) => {
 };
 /** On a plan: "most trees died" when few did, and "along the southern edge" when they stood in the north. */
 function sides(g: Graph, t: string, q: ReturnType<typeof tally>, bad: (what: string) => Fault[]): Fault[] {
-  const most = new RegExp(`\\bmost(?: of the)?\\s(?:\\d+\\s)?(?:\\p{L}+\\s){0,2}(?:${many(g)}|${one(g)}s?)\\s(?:had\\s)?${did(g)}(?!\\p{L})`, "iu");
+  const most = new RegExp(
+    `\\bmost(?: of the)?\\s(?:\\d+\\s)?(?:\\p{L}+\\s){0,2}(?:${many(g)}|${one(g)}s?)\\s(?:had\\s)?(?:${/^(?:dead|died)$/i.test(hit(g)) ? "died|were dead|are dead" : /^(?:alive|lived|survived)$/i.test(hit(g)) ? "lived|survived|were alive" : did(g)})(?!\\p{L})`,
+    "iu",
+  );
   if (q.hits * 2 <= q.n && most.test(t)) return bad(`${q.hits} of ${q.n} ${did(g)}, which isn't most of them`);
   if (
     !/^east/i.test(g.name("x")) ||
@@ -223,13 +228,17 @@ function build(f: Found, told: Told, t: Table, m: Material) {
     on = onPitch(raw, text),
     at = on ? raw.map((p) => on(p)) : raw.map((p): [number, number] => [p.x, p.y]),
     T0 = `${told.title} ${text}`.toLowerCase(),
+    // What the finding calls them, when the write-up calls them that too: "elm", where the file's own heading is "tag".
+    own = low(squash(told.rowIs ?? "")),
     row =
       on || /\bshots?\b/.test(T0)
         ? "shot"
-        : (["tree", "nest", "burrow", "plot", "find", "crater", "plant", "house", "building", "cell", "pothole", "seedling"]
-            .map((w) => ({ w, n: T0.split(new RegExp(`\\b${w}s?\\b`)).length - 1 }))
-            .sort((a, b) => b.n - a.n)
-            .find((q) => q.n > 1)?.w ?? (/^(?:row|id|match|no)$/i.test(t.rowName) ? "place" : low(t.rowName))),
+        : own.length > 2 && !/^(?:row|tag|place|point|record|reading)$/.test(own) && says(text, plural(own, 2))
+          ? own
+          : (["tree", "nest", "burrow", "plot", "find", "crater", "plant", "house", "building", "cell", "pothole", "seedling"]
+              .map((w) => ({ w, n: T0.split(new RegExp(`\\b${w}s?\\b`)).length - 1 }))
+              .sort((a, b) => b.n - a.n)
+              .find((q) => q.n > 1)?.w ?? (/^(?:row|id|match|no|tag|code|ref|number|point)$/i.test(t.rowName) ? "place" : low(t.rowName))),
     verb = /^goals?$|^scored$/i.test(H)
       ? "went in"
       : /^(?:infected|damaged|occupied|diseased|burn(?:t|ed)|affected|eaten|grazed|attacked|killed|broken|treated|vaccinated|fenced|repaired)$/i.test(
@@ -410,6 +419,8 @@ function draw(s: Scene, g: Graph): void {
       "",
       0,
     );
+    // A grid reference says which way up a plan is to somebody who knows them, and this says it to anybody.
+    if (/^north/i.test(g.name("y")) && /^east/i.test(g.name("x"))) s.write("ground", [{ text: "North \u2191", size: sz, tone: "muted" }], 0, 0);
     const { box } = L;
     s.line("ground", `M${r1(box.x)} ${r1(box.y)}H${r1(box.x + box.w)}V${r1(box.y + box.h)}H${r1(box.x)}Z`, "gx-tick");
     marks = field(s, g, L, rad);
