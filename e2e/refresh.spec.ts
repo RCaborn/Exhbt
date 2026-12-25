@@ -135,6 +135,7 @@ test.describe("The offer", () => {
       });
     const was = await places();
     expect(was.card[3], "the card has its styles").toBeLessThan(120);
+    expect(await (await page.request.get("/portfolio")).text(), "it is in what the server sends, before any script").toContain("New looks are in.");
     await editor();
     await waitReady(page);
     // The editor is here. The card is still a picture, because the code behind its buttons is on its way.

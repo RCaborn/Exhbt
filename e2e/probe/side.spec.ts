@@ -5,6 +5,7 @@ import { buildAhead } from "../helpers";
 import { atRest } from "../page-editor";
 import { fresh } from "../portfolio-editor";
 import { openRefresh, showMe, view } from "../refresh-page";
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.beforeAll(async ({ request }) => {
   test.setTimeout(400_000);
   await buildAhead(request, ["/dev/pages", "/dev/themes", "/dev/portfolio-kind", "/dev/portfolio-parity", "/portfolio", "/p/nobody"]);
