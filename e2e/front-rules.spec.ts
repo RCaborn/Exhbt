@@ -116,7 +116,7 @@ test.describe("The addresses", () => {
   });
   test("nothing on a new page asks the browser which page it is on", () => {
     const pages = (readdirSync(path.join(ROOT, "app/(front)"), { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx")).map((f) => path.join("app/(front)", f));
-    expect(pages.length).toBe(11);
+    expect(pages.length).toBe(12);
     const asks = pages.flatMap((p) => [...reached(p, "server").keys()].filter((f) => /\busePathname\b/.test(readFileSync(path.join(ROOT, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, ""))).map((f) => wayTo(reached(p, "server"), f)));
     expect(asks).toEqual([]);
   });
@@ -141,11 +141,11 @@ test.describe("The pass", () => {
       expect(await passGood("home", await sign(other)), JSON.stringify(other)).toBe(false);
     for (const none of [undefined, null, "", ".", "try-home.9999999999"]) expect(await passGood("home", none), String(none)).toBe(false);
   });
-  test("each has a cookie of its own, and only the start and the new Home have one", () => {
+  test("each has a cookie of its own, and only the start, the new Home and its planets have one", () => {
     expect(passCookie("x").name).toBe(TRY_START_COOKIE);
     expect(passCookie("x", undefined, "home")).toMatchObject({ name: TRY_HOME_COOKIE, httpOnly: true, sameSite: "lax", path: "/", maxAge: PASS_SECONDS });
     expect(TRY_HOME_COOKIE).not.toBe(TRY_START_COOKIE);
-    expect([isPassPart("start"), isPassPart("home"), isPassPart("themes")]).toEqual([true, true, false]);
+    expect([isPassPart("start"), isPassPart("home"), isPassPart("planets"), isPassPart("themes")]).toEqual([true, true, true, false]);
   });
 });
 
