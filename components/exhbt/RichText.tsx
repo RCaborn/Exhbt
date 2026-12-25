@@ -1,4 +1,5 @@
-import { safeHref, type RichText as RichTextValue } from "@/lib/exhbt/blocks";
+import type { RichText as RichTextValue } from "@/lib/exhbt/blocks";
+import { safeHref } from "@/lib/exhbt/safe-href";
 
 /**
  * Renders the stored runs (bold, italic, links) as React elements. Never raw HTML, so

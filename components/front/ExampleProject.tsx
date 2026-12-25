@@ -41,7 +41,8 @@ export async function ExampleProject({ params, searchParams, dress }: ExamplePro
       theme={theme}
     >
       {paper && <style>{paper}</style>}
-      <div className="mx-auto max-w-[64rem] px-4 pt-8 pb-10 sm:px-8 sm:pt-12">
+      {/* On paper it takes the page's full width, as a person's own does (main#main, app/globals.css). */}
+      <div className="mx-auto max-w-[64rem] px-4 pt-8 pb-10 sm:px-8 sm:pt-12 print:max-w-none print:p-0">
         <ProjectView
           doc={doc}
           owner={{ name: demoOwner.name, photoUrl: null, shape: theme.photo, bio: demoOwner.headline, homeHref: `/demo${query}` }}

@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe both exl13"
+run-name: "probe both r2a"
 on:
   workflow_dispatch:
 concurrency:
@@ -32,4 +32,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/front- e2e/responsive.spec.ts e2e/steady.spec.ts e2e/seo.spec.ts e2e/example- e2e/layout-parity.spec.ts e2e/portfolio-parity.spec.ts e2e/phase1.spec.ts e2e/themes- e2e/themed-home e2e/story e2e/graph e2e/home --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/a11y.spec.ts e2e/editor-story.spec.ts e2e/employer-guide.spec.ts e2e/example-notes.spec.ts e2e/example-parts.spec.ts e2e/example-snippets.spec.ts e2e/finish.spec.ts e2e/front-bar.spec.ts e2e/front-example-project.spec.ts e2e/front-example-rules.spec.ts e2e/front-example.spec.ts e2e/front-feed-rules.spec.ts e2e/front-feed.spec.ts e2e/front-home-rules.spec.ts e2e/front-home.spec.ts e2e/front-pass.spec.ts e2e/front-plans.spec.ts e2e/front-pricing.spec.ts e2e/front-reading.spec.ts e2e/front-rules.spec.ts e2e/front-sign-in.spec.ts e2e/front-story.spec.ts e2e/front-universities.spec.ts e2e/home.spec.ts e2e/layout-parity.spec.ts e2e/phase1.spec.ts e2e/portfolio-parity.spec.ts e2e/responsive.spec.ts e2e/seo.spec.ts e2e/steady.spec.ts e2e/story-draft.spec.ts e2e/story-draw.spec.ts e2e/story-page.spec.ts e2e/story.spec.ts e2e/themed-home-pages.spec.ts e2e/themed-home.spec.ts e2e/themes-frozen.spec.ts e2e/themes-new.spec.ts e2e/themes-pages.spec.ts e2e/themes-pickers.spec.ts e2e/themes-project-pages.spec.ts e2e/themes-project.spec.ts e2e/themes-small.spec.ts e2e/themes-weight.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000

@@ -10,7 +10,7 @@ import { barsOf, EXAMPLES, foundTitle, graphOf } from "../lib/front/example-grap
 import { exampleOf, exampleOrder, exampleProject } from "../lib/front/example-project";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { arrangeTiles } from "../lib/portfolio-tiles";
-import { ROOT } from "./imports";
+import { reached, ROOT } from "./imports";
 
 /* The example, as What is an exhbt?, How to read an exhbt and /demo show it (decision 0051). It opens no page. */
 
@@ -104,9 +104,16 @@ test("the projects follow one another in the order the example's page has them",
   expect(exampleOrder(PORTFOLIO_THEMES[0]!)).toEqual(EXAMPLES);
 });
 
+test("no project page is sent the check of a whole project for the sake of its pictures' captions", () => {
+  // Words are drawn in the browser too, under a picture that opens larger. The check of a link has a file of its own for that.
+  const sent = reached("components/portfolio/ImageZoom.tsx", "browser");
+  expect([...sent.keys()]).toContain("components/exhbt/RichText.tsx");
+  expect([...sent.keys()].filter((f) => f === "lib/exhbt/blocks.ts")).toEqual([]);
+});
+
 test("a project stands in the column a person's own project page has", () => {
   const column = /mx-auto max-w-\[64rem\] [^"]*/;
   const theirs = column.exec(read("app/(portfolio)/p/[username]/[slug]/layout.tsx"))![0];
   expect(theirs).toContain("sm:pt-12");
-  expect(read("components/front/ExampleProject.tsx")).toContain(`"${theirs}"`);
+  expect(read("components/front/ExampleProject.tsx")).toContain(`"${theirs} print:max-w-none print:p-0"`);
 });

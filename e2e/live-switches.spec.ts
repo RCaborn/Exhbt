@@ -77,6 +77,8 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
     for (const path of kept) {
       const res = await request.get(path, { headers: { "x-prerender-revalidate": preview.previewModeId }, maxRedirects: 0 });
       answers[path] = `${res.status()} ${res.headers()["x-nextjs-cache"]}`;
+      // Asked for this way it is the kept page itself, whatever the new Home's switch says, and its button follows the live one.
+      if (path === "/demo/small-planets") expect(await res.text()).toMatch(/ data-demo-note[\s\S]{0,1500}? href="[^"]*\/build"[\s\S]{0,500}?>Build your exhbt</);
     }
     expect(answers).toEqual(Object.fromEntries(kept.map((path) => [path, "200 REVALIDATED"])));
     // The example's kept pages are the ones from before the new Home. While it is on, the address answers with the new one, drawn for each request.

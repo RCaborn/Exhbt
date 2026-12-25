@@ -322,4 +322,7 @@ test("on paper: the bar's words and the project, on a light ground in Night too,
   await expect(looks(page)).toBeHidden();
   await expect(pager(page)).toBeHidden();
   await expect(page.getByRole("link", { name: "Get your own" })).toBeHidden();
+  // The project has the paper's full width, as a person's own does: it starts and ends where the bar's words may.
+  const [bar, article] = await Promise.all([page.locator(".front-example-bar"), page.locator("article[data-exhbt-page]")].map(async (l) => (await l.boundingBox())!));
+  expect([article!.x, article!.width]).toEqual([bar!.x, bar!.width]);
 });
