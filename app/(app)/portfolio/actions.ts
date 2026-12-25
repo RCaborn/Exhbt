@@ -10,6 +10,7 @@ import { canUseTheme, customisableExhbts, getPlan, LOOK_NOT_SAVED, NOT_A_LOOK } 
 import { CustomiseSchema, MAX_REQUEST_CHARS } from "@/lib/portfolio-customise";
 import { EXTRA_SECTIONS, layoutFromSections, sectionsOf, withAim, withHang } from "@/lib/portfolio-layout";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
+import { placed, toItsPlace } from "@/lib/refresh-back";
 import { nextRefresh, withRefresh } from "@/lib/refresh-note";
 import { refreshHere } from "@/lib/pages-here-server";
 import { themeById, themeFor } from "@/lib/every-theme";
@@ -17,7 +18,6 @@ import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { themesOffered } from "@/lib/themes-here-server";
 import { nextHang } from "@/lib/tiles/hang";
-import { starBack } from "@/lib/updates";
 import { deleteFile } from "@/lib/uploads";
 import { claimUsername, type UsernameState } from "./claim-username";
 import { suggestIntro, type IntroSuggestion } from "./suggest-intro";
@@ -99,10 +99,11 @@ const BuilderSchema = z.object({ profile: ProfileDraftSchema, arrangement: Custo
  * The arrangement keeps the customiser's rules (decision 0014): only their exhbts the plan lists,
  * each once, any it missed on the end; extra tiles only on a plan that has them (saved ones are kept
  * where they were otherwise); the look only if the plan has it, and one they aren't offered is left out of the save with a note; sending back the look already
- * showing never overwrites a stored choice that is held after a downgrade. A save that sends no aim (a
- * tab opened before there was one) keeps the stored one, and so does one that sends no hang (decision 0050)
- * or no refresh's note (decision 0055). Going back from a refresh puts back the look that was stored before it, whatever
- * their plan is by then, and a refresh whose look isn't taken leaves nothing else of itself on the page.
+ * showing never overwrites a stored choice that is held after a downgrade. What a save doesn't send of the look, the
+ * order, the star, the hang (decision 0050), the refresh's note and the aim stays as it is stored: a window sends each of
+ * the first five only when it has changed it (decision 0055, lib/portfolio-changes.ts), and one opened before that rule
+ * sends the first three every time. Going back from a refresh (`back`) puts back the look that was stored before it,
+ * whatever their plan is by then, and a refresh whose look isn't taken leaves nothing else of itself on the page.
  */
 async function saveState(raw: unknown): Promise<BuilderSaveResult> {
   if (!isPhase2Enabled()) return { ok: false, error: OFF };
@@ -114,7 +115,7 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
     const issue = parsed.error.issues[0];
     return { ok: false, error: issue?.message ?? "We couldn't read that.", field: issue?.path[0] === "profile" ? String(issue.path[1]) : undefined };
   }
-  const { profile: p, arrangement: sent } = parsed.data;
+  const { profile: p, arrangement } = parsed.data;
 
   const store = getStore();
   const [plan, exhbts, profile] = await Promise.all([getPlan(user.id), store.listExhbts(user.id), store.getOwnPortfolioProfile(user.id)]);
@@ -126,16 +127,20 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
   // A page that was opened on another plan sends the look as that plan drew it.
   const drawnAs = (stored: string | null, look: string) => (Object.keys(ENTITLEMENTS) as Plan[]).some((any) => themeFor({ themeId: stored }, any).id === look);
   const used = profile.refresh?.said === "used" ? profile.refresh : null;
-  const changes = sent.themeId !== drawn(profile.themeId);
+  // Another window has gone back since, so the refresh that this one's look goes on top of is stored no more. It goes on again with the look.
+  const sent = arrangement.refresh === undefined && !used && arrangement.worn?.refresh?.said === "used" ? { ...arrangement, refresh: arrangement.worn.refresh } : arrangement;
+  const look = sent.themeId;
+  const changes = look !== undefined && look !== drawn(profile.themeId);
   const sets = changes || sent.refresh?.said === "used" ? await themesOffered(profile.createdAt) : [];
   let input = sent;
   let themeId: string | null | undefined;
   let note: string | undefined;
-  if (used && sent.refresh !== undefined && sent.refresh?.said !== "used" && drawnAs(used.from, sent.themeId)) {
+  if (sent.back && look !== undefined && drawnAs(used ? used.from : profile.themeId, look)) {
     // Back from a refresh: the look they had, as it was stored, whatever their plan is and whichever set they are offered now. None chosen is none again.
-    themeId = used.from || null;
-  } else if (changes && !(sent.themeId === themeById(profile.themeId)?.id && (await refreshHere()))) {
-    const theme = themeById(sent.themeId);
+    // With no refresh stored they are back already: this is that save sent again, or the Use before it never landed.
+    if (used) themeId = used.from || null;
+  } else if (changes && !(look === themeById(profile.themeId)?.id && (await refreshHere()))) {
+    const theme = themeById(look);
     if (!theme) return { ok: false, error: NOT_A_LOOK };
     if (sets.includes(theme.set)) {
       const verdict = canUseTheme(plan, theme, sets);
@@ -145,18 +150,20 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
       // The switch went off under an open page: the look stays as it is stored, and no word of theirs is lost to it.
       note = LOOK_NOT_SAVED;
       // Nor does the rest of a refresh go on the page without its look: the sizes it gave the projects, the star it took off and the order.
-      if (sent.refresh?.said === "used") input = { ...sent, refresh: undefined, ...(profile.layout.hang ? {} : { hang: undefined, ...(sent.refresh.star ? starBack(sent, sent.refresh.star) : {}) }) };
+      if (sent.refresh?.said === "used") {
+        const { hung, star } = sent.refresh;
+        const itHung = hung !== undefined && !(used && profile.layout.hang);
+        input = { ...sent, refresh: undefined, ...(itHung ? { hang: undefined, ...(star ? { featured: sent.featured ?? undefined, order: sent.order && toItsPlace(sent.order, star) } : {}) } : {}) };
+      }
     }
   }
 
-  // The exhbts: only their own that the plan lists, each once; any the page missed go on the end.
-  const seen = new Set<string>();
-  const order = input.order.filter((k) => {
-    const ok = candidateIds.has(k) && !seen.has(k);
-    if (ok) seen.add(k);
-    return ok;
-  });
-  for (const e of candidates) if (!seen.has(e.id)) order.push(e.id);
+  // The same of the sizes its look goes on top of, and of the star and the order that went with them.
+  if (sent.worn?.hang && look !== undefined && note === undefined && input.hang === undefined && !profile.layout.hang) {
+    const star = input.refresh?.said === "used" ? input.refresh.star : undefined;
+    const starred = star && profile.featuredExhbtId === star.id;
+    input = { ...input, hang: sent.worn.hang, ...(starred ? { featured: null, order: input.order ?? sent.worn.order } : {}) };
+  }
 
   // The sections, each once (the schema allows only known keys). Experience and a quote come with
   // extra tiles; on a plan without them, ones saved before are kept, words and all, for when the plan returns.
@@ -170,12 +177,24 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
 
   const hidden = input.hidden.filter((id) => candidateIds.has(id));
   const keptHidden = exhbts.filter((e) => e.hiddenOnPortfolio && !candidateIds.has(e.id)).map((e) => e.id);
-  const featured = input.featured && candidateIds.has(input.featured) && !hidden.includes(input.featured) ? input.featured : null;
+  const hiddenIds = [...hidden, ...keptHidden];
+  // The star, on one of theirs that the plan lists. One that isn't sent stays where it is, unless this save hides that project.
+  const sentStar = input.featured && candidateIds.has(input.featured) ? input.featured : null;
+  // Going back, the window can't put the star on a project it hasn't got: one taken down since, or past what the plan lists.
+  const itsStar = input.back && used?.star && !candidateIds.has(used.star.id) && exhbts.some((e) => e.id === used.star!.id) ? used.star.id : null;
+  const starred = (input.featured === undefined ? profile.featuredExhbtId : sentStar) ?? itsStar;
+  const featured = starred && !hiddenIds.includes(starred) ? starred : null;
 
-  // Their exhbts take the places the listed ones had, so drafts and anything else stay put.
-  const queue = [...order];
-  const sorted = [...exhbts].sort((a, b) => a.position - b.position).map((e) => e.id);
-  const positions = sorted.map((id) => (candidateIds.has(id) ? queue.shift()! : id));
+  // The exhbts: only their own that the plan lists, each once; any the page missed go on the end. Drafts and anything else stay put.
+  let positions: string[] | undefined;
+  if (input.order || (input.back && used?.star)) {
+    const order = [...new Set([...(input.order ?? []).filter((k) => candidateIds.has(k)), ...candidates.map((e) => e.id)])];
+    const all = [...exhbts].sort((a, b) => a.position - b.position).map((e) => e.id);
+    const sentNote = input.refresh?.said === "used" ? input.refresh : null;
+    const put = placed(order, { all, listed: (id) => candidateIds.has(id), hidden: (id) => hidden.includes(id), star: used?.star }, { star: sentNote?.star, back: input.back });
+    positions = put.order;
+    if (sentNote && put.star) input = { ...input, refresh: { ...sentNote, star: put.star } };
+  }
 
   await store.updatePortfolioProfile(user.id, {
     name: p.name || null,
@@ -201,8 +220,8 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
       withHang(withAim(layoutFromSections(sections, tiles, input.header), nextAim(profile.aim, input.aim)), nextHang(profile.layout.hang, input.hang, ids)),
       nextRefresh(input.refresh, { stored: profile.refresh, look: profile.themeId, refreshed: themeById(profile.themeId)?.set === "new", leaves, drawnAs, theirs, ids }),
     ),
-    featuredExhbtId: featured,
-    hiddenIds: [...hidden, ...keptHidden],
+    ...(input.featured === undefined && featured === profile.featuredExhbtId ? {} : { featuredExhbtId: featured }),
+    hiddenIds,
     order: positions,
   });
   return { ok: true, savedAt: new Date().toISOString(), note };

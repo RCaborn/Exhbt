@@ -51,8 +51,10 @@ export const R = {
   /** Each is said once the server has the page like that, and never before. */
   used: ({ live }: Pick<Reach, "live">) => (live ? "Your new look is live." : "Your page has its new look."),
   undone: "Your old look is back.",
-  /** The server hasn't taken it. The bar says why. */
+  /** The server has said that it hasn't taken it. The bar says why. */
   notChanged: "Your page hasn’t changed.",
+  /** Its answer never came, so the page may have changed or not. `updated`: the site was updated under this window, whose bar then has Reload and no Retry. */
+  notKnown: (updated: boolean) => `We couldn’t check that your page was saved. Press ${updated ? "Reload" : "Retry"}.`,
   undo: "Undo",
   /** What the bar's Undo calls going back to it. */
   wentBack: (look: string) => `went back to ${look}`,

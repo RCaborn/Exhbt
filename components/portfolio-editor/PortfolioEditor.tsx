@@ -15,6 +15,7 @@ import { ToastViewport } from "@astryxdesign/core/Toast";
 import { GrowContext } from "@/components/exhbt-editor/fields/InlineText";
 import { useNoZoomOnFocus } from "@/components/exhbt-editor/phone/noZoom";
 import { Said } from "@/components/exhbt-editor/ui/Said";
+import { savingChanges } from "@/lib/portfolio-changes";
 import { Address } from "./Address";
 import { EditorBar } from "./bar/EditorBar";
 import { FirstRun } from "./bar/FirstRun";
@@ -119,6 +120,8 @@ type Visit = {
   /** The job links' pages as the editor was opened with them. */
   loadedJobs: JobDrafts;
   owner: string;
+  /** Which of the things a refresh moves this visit has changed, for a page kept in this browser (keep.ts). */
+  changed(state: BuilderState): string[];
   /** The save `useBuilder` calls. */
   save(state: BuilderState): Promise<SaveResult>;
   /** The job links' pages' save, which their own `useBuilder` calls. */
@@ -164,16 +167,14 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
   const rt = createRuntime(loaded, host, loadedJobs);
   /** What the server has said it has, for this visit alone (pending.ts's notes are the document's, and a later visit's). */
   let confirmed = loaded;
-  /** Whether this visit knows of a wall on the page: one it loaded or has sent, until the server says it is gone. */
-  let hung = Boolean(loaded.arrangement.hang);
-  /** The same, of what they answered to a refresh (lib/refresh-note.ts). */
-  let noted = Boolean(loaded.arrangement.refresh);
+  /** The save itself, which says of the look, the order, the star, the sizes and a refresh's note only what this visit has changed. */
+  const saving = savingChanges(loaded, savePortfolioAction, isStale);
   /**
    * What the server has stored of the page by another way than a save, now in the state too (the answer to a refresh,
    * lib/store.ts's answerRefresh). Where the server had the rest already, it has this state, and nothing is sent.
    */
   function adopted(before: BuilderState, after: BuilderState): void {
-    if (after.arrangement.refresh) noted = true;
+    saving.stored(after.arrangement.refresh);
     if (before !== confirmed) return;
     confirmed = after;
     noteSaved(after);
@@ -187,7 +188,7 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
   /** Keeps the newest state in this browser, for the next visit to offer back, unless the server has it. */
   const keepNewest = () => {
     const newest = rt.state.get();
-    if (newest !== confirmed) keepUnsaved(owner, newest, rt.save.get().stale ? "stale" : "left");
+    if (newest !== confirmed) keepUnsaved(owner, newest, saving.changed(newest), rt.save.get().stale ? "stale" : "left");
   };
 
   /**
@@ -261,7 +262,7 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
     // Once the site has been updated under this tab nothing more can be saved from it: every later state
     // follows the first into the browser, to be offered back after the reload (keep.ts, Notices.tsx).
     if (rt.save.get().stale) {
-      keepUnsaved(owner, state);
+      keepUnsaved(owner, state, saving.changed(state));
       return { ok: false, error: STALE_EDITOR };
     }
     try {
@@ -278,15 +279,7 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
           error: "The save was told to fail (?save=fail, development only).",
         };
       onItsWay++;
-      const { hang, refresh } = state.arrangement;
-      if (hang) hung = true;
-      if (refresh) noted = true;
-      // "None" takes a wall away, or the refresh's note, which is Undo's to say. A tab that never had one leaves out what it
-      // doesn't know: the person's first project may have been hung since (lib/tiles/first-hang.ts), or a refresh answered elsewhere.
-      const arrangement = { ...state.arrangement };
-      if (hang === null && !hung) delete arrangement.hang;
-      if (refresh === null && !noted) delete arrangement.refresh;
-      const r = await savePortfolioAction({ ...state, arrangement }).finally(() => {
+      const r = await saving.save(state).finally(() => {
         onItsWay--;
       });
       if (!r.ok) return { ok: false, error: r.error };
@@ -294,18 +287,19 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
       noteSaved(state, r.savedAt);
       confirmed = state;
       rt.stored.set({ state, kept: r.note });
-      if (hang === null) hung = false;
-      if (refresh === null) noted = false;
       return { ok: true, note: r.note };
     } catch (e) {
       // Anything else is thrown on to useBuilder, which says the server could not be reached.
-      if (!isStale(e)) throw e;
+      if (!isStale(e)) {
+        rt.stored.set((s) => ({ ...s, lost: true }));
+        throw e;
+      }
       console.error(
         "The server has no such action: this page is older than the site.",
         e,
       );
       rt.save.set((v) => ({ ...v, stale: true }));
-      keepUnsaved(owner, state);
+      keepUnsaved(owner, state, saving.changed(state));
       return { ok: false, error: STALE_EDITOR };
     }
   }
@@ -513,6 +507,7 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
     loaded,
     loadedJobs,
     owner,
+    changed: saving.changed,
     save,
     saveJobs,
     jobsWaiting,
@@ -678,7 +673,7 @@ export function PortfolioEditor({
 
   // A press on a link out of the editor holds what is waiting until the editor goes, and a page that goes for good keeps
   // what the server has not said it has (leaving.ts).
-  useEffect(() => watchLeaving(rt, visit.owner, visit.keepJobs), [rt, visit]);
+  useEffect(() => watchLeaving(rt, visit.owner, visit.changed, visit.keepJobs), [rt, visit]);
 
   const drawn = useTileRows(data);
   return (

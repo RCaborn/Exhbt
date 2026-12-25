@@ -35,6 +35,12 @@ export function ThemesPanel({ shown }: { shown: PortfolioTheme }): ReactNode {
   const mine = shown.id === saved;
   const earlier = lookSets.includes("earlier");
   const lines = useRefreshLines();
+  // Over what there is to try: the grid, or the earlier looks where that is all there is.
+  const lead = (
+    <Text type="body" color="secondary" className="pe-look-lead">
+      Try one on your page. Only you see it until you use it.
+    </Text>
+  );
   const listed = lines ? newThemes.filter((t) => locks[t.look]) : newThemes;
 
   // The menu opens on the look they have. Left alone, Astryx's popover goes to its first control, so the ring would be on
@@ -60,11 +66,7 @@ export function ThemesPanel({ shown }: { shown: PortfolioTheme }): ReactNode {
   return (
     <div ref={panel} className="pe-look" data-look-menu data-themes-menu>
       <RefreshLines />
-      {(listed.length > 0 || earlier) && (
-        <Text type="body" color="secondary" className="pe-look-lead">
-          Try one on your page. Only you see it until you use it.
-        </Text>
-      )}
+      {listed.length > 0 && lead}
       <HeldNotice />
       {listed.length > 0 && (
         <fieldset className="pe-themes">
@@ -111,6 +113,7 @@ export function ThemesPanel({ shown }: { shown: PortfolioTheme }): ReactNode {
       {earlier && (
         <details className="pe-earlier" open={shown.set === "earlier" || undefined}>
           <summary>Earlier looks</summary>
+          {listed.length === 0 && lead}
           <LookList shown={shown} onPick={look} />
         </details>
       )}

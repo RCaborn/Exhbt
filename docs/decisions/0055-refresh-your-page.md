@@ -33,18 +33,22 @@ The offer waits while the first steps, the note about the new names (0044) or "Y
 
 ## What it looks like
 
-**The offer** is one card under the bar, on the page's own ground, with small pictures of three looks from their plan. Its buttons are "Show me" and "Not now". The server draws it, so it is there before the editor is, and nothing moves when the editor arrives.
+**The offer** is one card under the bar, on the page's own ground, with small pictures of three looks from their plan. Its buttons are "Show me" and "Not now". The server draws it, so it is there before the editor is, and nothing moves when the editor arrives. A press on either button before then is kept, the button shows that it heard, and it is done once the editor is there.
 
 **"Show me" opens their own page twice, with a line between the two copies.** What they have is on the left of the line and the new look is on the right. Both are drawn as a visitor would get them, and they scroll as one. The line starts in the middle. A finger, a mouse or the arrow keys move it, and a press on either name sends it to that side. The bar at the top says "Only you can see this yet", or "Only you see it until you go online." to somebody whose page nobody else can see. The looks from their plan are along the foot with "Keep mine" and "Use Plate".
 
 - The copy on the right is the page as Use would save it, tiles and all (`wear` in `components/portfolio-editor/tiles/first.ts`).
 - Nothing in either copy can be pressed or reached with Tab. A screen reader reads the left one and never meets the other.
 - "Keep mine", the cross, Escape and the browser's Back all close it. The page stays as it is, and the offer counts as answered.
+- After that, the browser's Forward opens it again. Where there is nothing to try, it steps back by itself.
 - An upright drag on the line still scrolls the pages.
 - With less motion asked for, the line goes to where it is sent at once.
 - It lies over the page until the browser's history is as it was. A link pressed while the browser was still going back went nowhere.
 
-**A message says what happened,** once the server has answered and never before. After Use it is "Your new look is live." with Undo on it. After Undo or "Go back to it" it is "Your old look is back." Where the server hasn't taken it, it is "Your page hasn't changed." Those words change where they are if a later try gets through. The message doesn't say the page is as it was, because words typed since stay.
+**A message says what happened,** and only what is known. After Use it is "Your new look is live." with Undo on it. After Undo or "Go back to it" it is "Your old look is back." The words change where they are if a later try gets through.
+
+- "Your page hasn't changed." is said only when the server has answered and hasn't taken it. The message doesn't say the page is as it was, because words typed since stay.
+- When a save's answer never comes, the page may have changed or not. All three then say "We couldn't check that your page was saved. Press Retry." If the site was updated while the editor was open, the bar has Reload and no Retry, and the message says "Press Reload."
 
 **The Look menu has two lines.** "New looks" opens the same two copies. "Your page before 24 December" is there once a page has been refreshed, with "Go back to it". On a phone they are in the Look sheet, behind the three dots. A new look is in the menu once: with the lines there, the list under them has only the looks that come with another plan.
 
@@ -59,23 +63,45 @@ One note, `refresh` in `profiles.portfolio_layout`, beside `hang`. The database 
 | Not now | `{ "on": "2026-12-24", "said": "later" }` |
 | Use | `{ "on": "2026-12-24", "said": "used", "from": "classic", "to": "plate" }` |
 
-After Use it also keeps how the projects were hung (`hang`). If they weren't, it keeps the sizes the refresh gave them (`hung`) and the project that was starred (`star`), because hanging the projects takes the star off and brings that project to the front. `star` has which places it came past and which of them were hidden, so it goes back to its own place whatever has been hidden or shown since.
+After Use it also keeps how the projects were hung (`hang`). If they weren't, it keeps two things, both by the projects' ids:
+
+- `hung` is the size the refresh gave each project: `{ "<id>": 3 }`.
+- `star` is the project that had the star, and the ones it was brought past to be first on the page: `{ "id": "<id>", "past": ["<id>"] }`. Hanging the projects takes the star off and moves that one project. Drafts it came past are in `past` too, at most 40 in all.
+
+An id still means the same project after others are deleted, published, taken down, hidden or shown, so the starred one finds its place again. It goes after the nearest of the ones it was brought past that is still there. If the owner has moved it or any of those since, the order is theirs and stays. A star they have given to another project since stays too.
 
 - `lib/refresh-note.ts` reads it strictly, and a damaged note counts as none.
 - What Use makes of it travels with the page's own save, so the server checks it like the rest and the editor's Undo holds it.
-- **"Not now" is stored by itself** (`answerRefresh` in `lib/store.ts`). A window left open since this morning doesn't have what was written on a phone since, so an answer given in it must never save its whole page. The server writes the one note over exactly what it has just read, and reads again if a save landed in between.
+- **"Not now" is stored by itself** (`answerRefresh` in `lib/store.ts`). A window left open since this morning doesn't have what was written on a phone since, so an answer given in it must never save its whole page. The server writes the one note over exactly what it has just read, and reads again if a save landed in between, three times at most.
+- **The stored arrangement has a mark,** eight random letters under `mark`, new with every write. The server finds what it read by the mark alone, so nothing of the page is in a request's address and a page of any length can take the answer. A page not saved since there were marks has none, and is found by that. Reading an arrangement leaves the mark out, so no visitor and no editor is sent it. Somebody who downloads their data has it in the file.
 - `from` is the server's to say. A window knows a look only as it was drawn when the page was opened, so what is stored is the look that was there as the save landed (`nextRefresh`). A look it doesn't offer them is never taken from a window.
 - A refresh whose look the server doesn't take leaves nothing of itself: no star taken off, no sizes, no new order and no note.
 - No visitor's page is sent it, and no job link's page.
-- A tab opened before there was a note sends none, and the stored one stays.
-- The database holds 16 KB of arrangement. A page with no room for a note is stored without one, so a note never costs anyone a word. That page can't be taken back from the Look menu later. "Not now" needs the arrangement to fit in a request's address, about 6 KB, and on a longer page the cookie alone has it.
+- The database holds 16 KB of arrangement. A page with no room for a note is stored without one, so a note never costs anyone a word. That page can't be taken back from the Look menu later.
+
+## A page open in two windows
+
+A page can be open in two windows, or on a laptop and a phone. Each has it as it was when that window was opened, so a word typed in an old window could put back a look that another had changed. This was so for a look picked by hand too, before there were refreshes. The rule is for everyone, whatever the switch says.
+
+**A window sends the look, the refresh's note, the star, the order and the sizes only when it has changed them** since the server last confirmed what it has (`lib/portfolio-changes.ts`). Each is sent by itself. What isn't sent stays as it is stored, on the server and in both stores. The words, the sections and which projects are hidden still go with every save, so for those the last save wins.
+
+- Two windows that both change the same one: the last save wins, as before.
+- A save whose answer was lost was never confirmed, so what it changed goes again with the next one.
+- Words kept in the browser remember which of the five that window had changed. Put back after a reload, they bring those and leave the rest as the page has it now. A copy kept before this release has no such list and puts all of it back.
+- A changed look brings along the refresh and the sizes it goes on top of (`worn`), because another window may have gone back or undone them since. Each counts only where none is stored any more. So visitors get the look with the tiles and the order that window shows, and sizes changed elsewhere are never replaced.
+- A project the window hasn't heard of goes on the end when it sends an order.
+- A save that goes back from a refresh says so (`back`). The server then stores the look that was there before, even if the Use it follows never landed.
+- **A window opened before this release still sends the look, the star and the order every time,** so a word typed in it can still put those back until it is reloaded. It leaves a note it doesn't know of as it is stored.
+
+The step builder saves by the same rule. A job link's page holds no look, star or order, and is saved by itself.
 
 ## Undo, and going back later
 
 - **Use is one change of the page:** the look, the tiles, the star and the note. The bar's Undo takes them all back in one step, and so does "Undo" on the message.
-- **"Go back to it" in the Look menu works on any later day.** The tiles come down only while they are the ones the refresh hung. Sizes the owner has pulled since stay stored, and an earlier look doesn't show them.
+- **"Go back to it" in the Look menu works on any later day.** Picking the look the refresh took them from, by its name, does the same: the star, the order and the tiles come back with it. The tiles come down only while they are the ones the refresh hung. Sizes the owner has pulled since stay stored, and an earlier look doesn't show them.
 - **What comes back is what was stored.** That holds for a look their plan no longer has and for a page that never chose one, and both are then drawn by the rules of 0047. It is taken whatever their plan is by then.
 - **A second new look keeps the first way back,** so "Your page before 24 December" is the page from before any of it.
+- **A starred project they hid after the refresh and showed again has its star back** when they go back. On a page that was never refreshed, hiding it takes the star off for good. A refreshed page has no star to take off, so nothing is lost by it.
 - **In three rare cases a page that never chose a look comes back with today's Exhbt stored by name,** which is what it was drawn as. They are a page with no room for the note, a save cut off between its two writes and sent again, and a look put on by hand between two refreshes that are all then undone.
 
 ## Who can be told it is live
@@ -103,8 +129,10 @@ The cookie page names it, and every way of answering, while the switch is on for
 
 It decides what is offered and never what is shown. Off, every page and every answer of the server is as it was. A page that has been refreshed stays as its owner left it, and so does its note, so the way back is in the Look menu again when the switch is on.
 
-**The code goes live at least a day before the switch does.** `normaliseLayout` drops every key it doesn't know, so a copy of the site from before this decision takes the note off a page the next time that page saves.
+**The code goes live at least a day before the switch does.** `normaliseLayout` drops every key it doesn't know, so a copy of the site from before this decision takes the note and the mark off a page the next time that page saves. While such a copy is still answering, a save it makes on a page with no mark, in the instant between the read and the write of a "Not now", could be written over.
 
 To switch it on for everyone, add its line to `vars` in `wrangler.jsonc`, say it is on in both lists in `e2e/live-switches.spec.ts`, and move the cookie page's date in `lib/legal.ts`, because that page then names the cookie.
 
-Not tried yet: a real database, Safari itself, a real phone and a screen reader.
+The saving and the mark were tried on a real, empty database on 25 Dec 2026, by the site's own load and save. No save was lost to an answer landing beside it.
+
+Not tried yet: Safari itself, a real phone and a screen reader.
