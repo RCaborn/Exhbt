@@ -6,13 +6,13 @@ import type { Checked } from "./draw";
 import { marksOf, share, type Shape } from "./draw/asked/marks";
 import { stepsOf } from "./draw/order";
 import { number } from "./draw/text";
-import { asked as form } from "./forms/asked";
+import { akin, asked as form } from "./forms/asked";
 import { read } from "./forms";
-import { callings, Ties } from "./forms/kit";
+import { callings, low, Ties } from "./forms/kit";
 import type { Vouched } from "./forms/types";
 import { PLOT_LIMITS } from "./limits";
 import { afterNumber, measured } from "./measure";
-import { esc, isUnit, squash } from "./num";
+import { esc, fitLine, isUnit, parseDay, squash } from "./num";
 import { type Paper, paperOf } from "./paper";
 import type { Material } from "./read-all";
 import type { Settled } from "./card";
@@ -29,7 +29,11 @@ export function askedPaper(m: Material | Settled): string {
 /** The graph a plan asks for, or one plain line on why it can't be drawn. `differs` lists the numbers of the finding that the picture's own don't bear out. */
 export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g: Checked; differs: string[] } | Cant {
   // "Before (%)" and "After (%)" over a measure in % say their unit twice.
-  const p = { ...p0, across: p0.across.map((a) => a.replace(/\s*\((?:%|[^\d\s()]{1,3})\)$/, "")) };
+  const p = {
+    ...p0,
+    across: p0.across.map((a) => a.replace(/\s*\((?:%|[^\d\s()]{1,3})\)$/, "")),
+    title: squash(p0.title).replace(/(?<![.\d])\.$/, ""),
+  };
   if (p.kind === "none") return { cant: "The plan says that no number proves the finding." };
   const text = ("wrote" in m ? m.wrote : undefined) ?? m.text,
     copied = p.rows.some((r) => r.values.some((v) => squash(v))) || !p.file.table,
@@ -39,17 +43,20 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
   if (n.at?.steps) n.at.steps = n.at.steps.map(capital);
   const few = tooFew(p.kind, n);
   if (few) return { cant: few };
+  const less = p.kind === "whole" ? n.v.findIndex((v) => v !== null && v < 0) : -1;
+  if (less >= 0) return { cant: `A part of a whole can't be less than nought, and ${n.at?.steps?.[n.at.v[less]!] ?? "one"} is. Ask for "dots".` };
   const lim = limitIn(p, n, text, paper);
   if (lim && isCant(lim)) return lim;
 
-  const unit = n.unit ?? shortUnit(p.measure, n.column),
+  const unit = n.days ? undefined : (n.unit ?? shortUnit(p, n.column)),
     shares = p.kind === "shares",
-    dp = shares && !n.pct ? 0 : figuresOf(n, text, unit),
+    dp = (shares && !n.pct) || n.days ? 0 : figuresOf(n, text, unit),
     data = dataOf(n),
     strong = [...new Set(p.strong.map((s) => meant(n.names, s)).filter((k) => k >= 0))],
     sides = n.at?.steps ?? [],
     darkAt = [...new Set(p.strong.map((s) => meant(sides, s)).filter((k) => k >= 0))],
-    dark = first(n.names, strong, p.title),
+    // Two lines that the finding tells apart by nothing are still two: the later one is dark.
+    dark = p.kind === "lines" && n.names.length === 2 && !strong.length ? [1] : first(n.names, strong, p.title),
     // Along a scale the places the finding names are numbers, days or months: "October".
     spots =
       n.at && !n.at.steps && p.kind === "lines" ? (n.at.said ?? [...new Set(n.at.v)].filter((v) => v !== null).map((v) => number(v, n.at!.dp))) : [],
@@ -57,7 +64,15 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
       p.kind === "lines"
         ? p.strong.map((q) => (spots.length ? spots : sides)[meant(spots.length ? spots : sides, q)]).filter((q): q is string => !!q)
         : [],
-    parts = p.kind === "whole" ? darkAt : p.kind === "lines" ? [] : first(sides, darkAt, p.title);
+    // Of the two numbers of a pair, the later one is dark unless the finding is about the other.
+    parts =
+      p.kind === "whole"
+        ? darkAt
+        : p.kind === "lines"
+          ? []
+          : p.kind === "pairs" && darkAt.length === sides.length
+            ? [sides.length - 1]
+            : first(sides, darkAt, p.title);
   const set: NonNullable<Recipe["set"]> = {
     shape: p.kind as Shape,
     dp,
@@ -75,11 +90,14 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
     return { cant: "A log scale can't show a number that is nought or less, and there is one." };
 
   const cloud = p.kind === "cloud",
+    // "Sprint time (s) against jump height (cm)" names the two scales, the upright one first.
+    [up, along2] = cloud ? p.measure.split(/\s+(?:against|versus|vs\.?)\s+/i) : [],
     names = {
-      v: capital(cloud ? p.across[1] || n.called?.v || p.measure : p.measure),
-      at: capital(p.acrossName || (cloud ? p.across[0] || n.called?.at : n.called?.at) || ""),
+      v: capital(cloud ? p.across[1] || (along2 && up) || n.called?.v || p.measure : p.measure),
+      at: capital(p.acrossName || (cloud ? p.across[0] || along2?.replace(/,\s*(?:one|each)\b.*$/i, "") || n.called?.at : n.called?.at) || ""),
       row: squash(p.oneIs).replace(/^(?:one|an?|each|every)\s+(?=\S)/i, ""),
     };
+  if (p.kind === "lines") Object.assign(set, eachIs(p, n, names, paper));
   const base: Recipe = {
     v: 1,
     form: "asked",
@@ -135,6 +153,27 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
   return { g, differs: copied ? [] : differing(p, g, unit) };
 }
 
+/** What the plan calls one may be the line or the dot on it: a "station" is the dot where the lines are the species found at each. */
+function eachIs(p: AskedPlan, n: Numbers, names: { at: string; row: string }, paper: Paper): { each?: string } {
+  const one = names.row;
+  if (p.file.by && akin(one, p.file.by)) return {};
+  if (n.names.length < 2 || akin(one, names.at) || /\b(?:mean|average|median|total|reading|error)\b/i.test(one)) return { each: "dot" };
+  // "Patient", where patients are what is counted, is neither the line nor the dot.
+  const place = names.at.split(/[,(]/)[0]!.trim();
+  if (akin(one, p.measure) && place && place.split(" ").length < 4) {
+    names.row = low(place);
+    return { each: "dot" };
+  }
+  const heads = paper.grids.flatMap((g) =>
+    g.cells
+      .slice(0, 4)
+      .flatMap((top, i) =>
+        top.flatMap((h, c) => (h.split(" ").length < 4 && akin(one, h) ? [g.cells.slice(i + 1).map((r) => bare(r[c] ?? ""))] : [])),
+      ),
+  );
+  return heads.length && !heads.some((c) => n.names.some((q) => c.includes(bare(q)))) ? { each: "dot" } : {};
+}
+
 /** The picture's numbers that words may be tied to. "Below 1" beside a value of 1.12 is the 1 the write-up speaks of, and not that value rounded. */
 function bearing(facts: Vouched[], words: string, text: string): Vouched[] {
   const there = written(text),
@@ -161,8 +200,8 @@ function unproven(line: string, n: Numbers, text: string, paper: Paper): boolean
 
 /** A straight line is drawn where the write-up speaks of one. */
 const FITS =
-  /\b(?:(?:best|straight|fitted|regression|trend)[\s-]*(?:fit(?:ting)?\s*)?line|line of best fit|linear (?:fit|regression|model)|regression|least squares|gradient|slope|trend ?line)\b/i;
-const capital = (t: string): string => squash(t).replace(/^[a-z](?=[a-z]+(?:[\s,-]|$))/, (c) => c.toUpperCase());
+  /\b(?:(?:best|straight|fitted|regression|trend)[\s-]*(?:fit(?:ting)?\s*)?line|line of best fit|linear (?:fit|regression|model)|regression|least squares|trend ?line|(?:gradient|slope) (?:of|was|is) (?:(?:the|a|this|that|our|my) )?(?:line|fit|graph|plot|[-\u2212]?\d))/i;
+const capital = (t: string): string => squash(t).replace(/^[a-z](?=[a-z]+(?:['\u2019][a-z]+)?(?:[\s,-]|$))/, (c) => c.toUpperCase());
 const cardsText = (paper: Paper): string =>
   paper.grids
     .map((g) =>
@@ -187,7 +226,11 @@ function tooFew(kind: AskedPlan["kind"], n: Numbers): string | null {
   return null;
 }
 /** The unit as it follows a number: "%", "J", "mm". Words of the trade and long units stay on the scale's name alone. */
-function shortUnit(measure: string, column?: string): string | undefined {
+function shortUnit(p: AskedPlan, column?: string): string | undefined {
+  const measure = p.measure,
+    // "Heart rate (bpm) and power (W)", or a row each: a number of one can't wear the unit of the other.
+    own = new Set([measure, ...p.rows.map((r) => r.name)].flatMap((t) => (t === measure ? inBrackets(t) : (measured(t).unit ?? []))));
+  if (own.size > 1) return undefined;
   // "Mean impact energy absorbed, J, at each temperature": a unit between two commas, or the file's own where the measure says it too.
   const inside = measure
       .split(/[,(]\s*/)
@@ -198,6 +241,7 @@ function shortUnit(measure: string, column?: string): string | undefined {
     u = m.unit ? afterNumber(m) : (inside ?? (column && new RegExp(`(?<!\\w)${esc(column)}(?!\\w)`).test(measure) ? column : undefined));
   return u && (/^[%£$€°]/.test(u) || (u.length <= 5 && !/^(?:times|out|per|n|no|mean|number|count|score)$/i.test(u))) ? u : undefined;
 }
+const inBrackets = (t: string): string[] => [...t.matchAll(/\(([^()]+)\)/g)].map((m) => m[1]!.trim()).filter(isUnit);
 /** Names that are steps, ages or amounts, already going one way. */
 function runs(names: readonly string[]): boolean {
   const at = stepsOf(names);
@@ -264,7 +308,7 @@ function dataOf(n: Numbers): PlotData {
         : []),
       {
         name: "v",
-        type: "number",
+        type: n.days ? "date" : "number",
         dp: keep,
         v: n.v.map((v) => (v === null ? null : Math.round(v * 10 ** keep))),
         ...(say?.some(Boolean) ? { say } : {}),
@@ -281,6 +325,7 @@ function limitIn(p: AskedPlan, n: Numbers, text: string, paper: Paper): { low: n
   if (!squash(low) && !squash(high)) return null;
   const across = on === "across",
     at = (t: string): number | null => {
+      if (across && n.at?.date) return parseDay(squash(t))?.d ?? null;
       const k = across && n.at?.steps ? meant(n.at.steps, t) : -1;
       return k >= 0 ? k : (cellNumbers(t)[0]?.v ?? written(t)[0]?.v ?? null);
     },
@@ -289,7 +334,7 @@ function limitIn(p: AskedPlan, n: Numbers, text: string, paper: Paper): { low: n
   if (a === null || b === null) return { cant: `The limit "${low || high}" holds no number.` };
   if (across && n.at?.steps && (meant(n.at.steps, low || high) < 0 || meant(n.at.steps, high || low) < 0))
     return { cant: `The limit is at "${low || high}", which is no place along the bottom.` };
-  if (!n.at?.steps || !across) {
+  if (across ? !n.at?.steps && !n.at?.date : true) {
     const there = [...written(`${text}\n${p.measure}`), ...paper.grids.flatMap((g) => g.cells.flat().flatMap((c) => cellNumbers(c)))].map((w) =>
         Math.abs(w.v),
       ),
@@ -320,8 +365,10 @@ function noteAt(p: AskedPlan, n: Numbers): NonNullable<Recipe["set"]> {
   if (place === undefined && n.at) {
     const step = steps ? meant(steps, at) : -1;
     if (step >= 0) place = step;
-    else if (!steps && n.at.date) place = undefined;
-    else if (!steps && said !== undefined && n.at.v.some((v, i) => v === said && n.row[i] === row)) place = said;
+    else if (n.at.date) {
+      const day = parseDay(squash(at))?.d;
+      place = day !== undefined && n.at.v.includes(day) ? day : undefined;
+    } else if (!steps && said !== undefined && n.at.v.some((v, i) => v === said && n.row[i] === row)) place = said;
   }
   const mine = n.v.flatMap((v, i) => (v !== null && n.row[i] === row && (place === undefined || !n.at || n.at.v[i] === place) ? [i] : [])),
     // "97 J kept in the mean", or "600": a number of the note's own that is one of the readings behind this mark.
@@ -344,7 +391,16 @@ function noteAt(p: AskedPlan, n: Numbers): NonNullable<Recipe["set"]> {
 function differing(p: AskedPlan, g: Checked, unit: string | undefined): string[] {
   const G = read(g),
     pct = p.kind === "shares",
-    V = marksOf(G).flatMap((m) => (m.v === null ? [] : pct ? [share(G, m) ?? NaN, m.v] : [m.v])),
+    all = marksOf(G).filter((m) => m.v !== null),
+    // How closely the dots of a cloud keep to a line is a number of the picture's too.
+    r =
+      p.kind === "cloud"
+        ? fitLine(
+            all.map((m) => m.at!),
+            all.map((m) => m.v!),
+          )?.r
+        : undefined,
+    V = [...all.flatMap((m) => (pct ? [share(G, m) ?? NaN, m.v!] : [m.v!])), ...(r === undefined ? [] : [r])],
     want = written(p.finding).filter(
       (w: Written) => !callings(g.data).some((t) => t.includes(w.text)) && (pct ? w.unit === "%" : unit ? w.unit === unit : w.dp > 0),
     );

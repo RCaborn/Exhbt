@@ -1,9 +1,9 @@
-import { type AskedPlan, type Cant, listed } from "./asked-plan";
+import { type AskedPlan, bare, type Cant, listed } from "./asked-plan";
 import type { Numbers } from "./asked-numbers";
 import { measured } from "./measure";
 import type { Paper } from "./paper";
 import { number } from "./draw/text";
-import { squash } from "./num";
+import { parseDay, squash } from "./num";
 import { meanings, Tracer } from "./traced";
 import { cellNumbers, type Written, written } from "./written";
 
@@ -12,42 +12,92 @@ import { cellNumbers, type Written, written } from "./written";
  * other names in a table, stops the graph, and the line says which.
  */
 export function fromRows(p: AskedPlan, paper: Paper): Numbers | Cant {
-  const across = p.kind === "dots" || p.kind === "dates" ? [] : p.across,
+  if (p.kind === "dates") return datesOf(p, paper);
+  const across = p.kind === "dots" ? [] : p.across,
     wide = Math.max(1, across.length);
   if (across.length < 2 && ["pairs", "sides", "whole", "cloud"].includes(p.kind))
     return { cant: `"across" names ${across.length || "none"} of the two or more numbers each row has.` };
   const odd = p.rows.find((r) => r.values.length !== wide && !(p.kind === "shares" && r.values.length === 1));
   if (odd && p.kind !== "dots") return { cant: `The row "${odd.name}" has ${odd.values.length} values, and "across" has ${across.length}.` };
-  const values = p.rows.map((r) => Array.from({ length: wide }, (_, j) => numberOf(r.values[j] ?? ""))),
+  // Two dates for each thing, planned and actual, are a pair like any other, with days for numbers.
+  const cells1 = p.rows.flatMap((r) => r.values.map(squash).filter(Boolean)),
+    days = cells1.some((v) => /\D/.test(v)) && cells1.every((v) => parseDay(v));
+  if (days && !["pairs", "sides"].includes(p.kind))
+    return { cant: `"${cells1[0]}" is a date, and "${p.kind}" is drawn from numbers. Dated events are "dates".` };
+  const values = p.rows.map((r) =>
+      Array.from({ length: wide }, (_, j) => (days ? dayOf(r.values[j] ?? "", numberOf(r.values[j] ?? "")) : numberOf(r.values[j] ?? ""))),
+    ),
     all = values.flat(),
     blank = p.rows.flatMap((r, i) => values[i]!.flatMap((v, j) => (v ? [] : [across[j] ? `${r.name}, ${across[j]}` : r.name])));
   if (blank.length === all.length) return { cant: `The rows have names and no numbers: ${listed(p.rows.map((r) => r.name))}.` };
   // The whole of a share may be left out where the share is a percentage.
   const bad = p.kind === "shares" ? values.flatMap((r, i) => (r[0] && (r[1] || r[0].unit === "%" || isShare(p)) ? [] : [p.rows[i]!.name])) : blank;
-  if (p.kind === "lines" ? blank.length * 4 > all.length : bad.length)
+  // A blank is a break in a line. A pair may miss one of its two and still show the other, as long as few do.
+  const empty = p.kind === "lines" ? [] : p.rows.flatMap((r, i) => (values[i]!.some(Boolean) ? [] : [r.name]));
+  if (["lines", "pairs", "sides"].includes(p.kind) ? blank.length * 4 > all.length || empty.length : bad.length)
     return {
-      cant: `There is no number for ${listed(p.kind === "shares" ? bad : blank)}. Copy each one, or, where the source prints none, say in "file" which column to work them out from.`,
+      cant: `There is no number for ${listed(p.kind === "shares" ? bad : empty.length ? empty : blank)}. Copy each one, or, where the source prints none, say in "file" which column to work them out from${["dots", "pairs", "sides", "cloud"].includes(p.kind) ? ", or leave the row out" : ""}.`,
     };
 
-  const wrong = lost(p, values, paper);
+  const wrong = days ? unsaid(cells1, paper) : lost(p, values, paper);
   if (wrong) return { cant: wrong };
-  const at = p.kind === "lines" ? placesOf(across) : across.length ? { v: across.map((_, j) => j), dp: 0, steps: across.map(squash) } : undefined,
-    shares = p.kind === "shares",
-    cells = values.flatMap((r, i) => (shares ? [{ i, j: 0, w: r[0] }] : r.map((w, j) => ({ i, j, w })))),
+  const shares = p.kind === "shares",
+    cloud = p.kind === "cloud",
+    at = p.kind === "lines" ? placesOf(across) : across.length ? { v: across.map((_, j) => j), dp: 0, steps: across.map(squash) } : undefined,
+    cells = values.flatMap((r, i) => (shares ? [{ i, j: 0, w: r[0] }] : cloud ? [{ i, j: 1, w: r[1] }] : r.map((w, j) => ({ i, j, w })))),
     units = new Set(cells.flatMap((c) => (c.w ? [c.w.unit ?? ""] : [])));
   return {
     names: p.rows.map((r) => squash(r.name)),
     inOrder: false,
     row: cells.map((c) => c.i),
-    ...(at && !shares ? { at: { ...at, v: cells.map((c) => at.v[c.j]!) } } : {}),
+    // The first number of a dot in a cloud is where it stands along the bottom.
+    ...(cloud
+      ? { at: { v: values.map((r) => r[0]?.v ?? null), dp: Math.max(...values.map((r) => r[0]?.dp ?? 0)) } }
+      : at && !shares
+        ? { at: { ...at, v: cells.map((c) => at.v[c.j]!) } }
+        : {}),
     v: cells.map((c) => c.w?.v ?? null),
     ...(shares ? { of: values.map((r) => r[1]?.v ?? null), pct: values.some((r) => r[0]?.unit === "%") || isShare(p) } : {}),
     said: cells.map((c) => (c.w && /\d/.test(c.w.text) ? number(c.w.v, c.w.dp) : "")),
     ...(units.size === 1 && [...units][0] ? { unit: [...units][0] } : {}),
-    dp: Math.max(...cells.map((c) => c.w?.dp ?? 0)),
+    dp: days ? 0 : Math.max(...cells.map((c) => c.w?.dp ?? 0)),
+    ...(days ? { days } : {}),
     from: paper.grids.find(
       (g) => !g.inText && values.flat().every((v) => !v || g.cells.some((r) => r.some((c) => cellNumbers(c).some((w) => same(w, v))))),
     )?.from ?? { kind: "typed", file: "" },
+    notes: [],
+  };
+}
+const dayOf = (raw: string, w: Written | null): Written | null => {
+  const d = parseDay(squash(raw));
+  return d && w && { ...w, v: d.d, dp: 0, text: "", unit: undefined };
+};
+/** The first date that stands nowhere in the source, in words. */
+function unsaid(all: readonly string[], paper: Paper): string | null {
+  const source = ` ${bare([paper.text, ...paper.cards, ...paper.grids.flatMap((g) => g.cells.map((r) => r.join(" ")))].join(" "))} `,
+    gone = all.find((v) => !source.includes(` ${bare(v)} `));
+  return gone === undefined ? null : `The date ${gone} is nowhere in the source.`;
+}
+/** Dated events: a name and its date each, as the source writes it. */
+function datesOf(p: AskedPlan, paper: Paper): Numbers | Cant {
+  const none = p.rows.filter((r) => !squash(r.values[0] ?? "")).map((r) => r.name);
+  if (none.length) return { cant: `There is no date for ${listed(none)}. Give each row its date in "values", such as "1996" or "14 March 2019".` };
+  const day = p.rows.map((r) => parseDay(squash(r.values[0]!))),
+    odd = p.rows.find((_, i) => !day[i]);
+  if (odd) return { cant: `"${odd.values[0]}", given for ${odd.name}, is no date.` };
+  const wrong = unsaid(
+    p.rows.map((r) => r.values[0]!),
+    paper,
+  );
+  if (wrong) return { cant: wrong };
+  return {
+    names: p.rows.map((r) => squash(r.name)),
+    inOrder: true,
+    row: p.rows.map((_, i) => i),
+    at: { v: day.map((d) => d!.d), dp: 0, date: true },
+    v: p.rows.map(() => 1),
+    dp: 0,
+    from: { kind: "typed", file: "" },
     notes: [],
   };
 }
@@ -74,11 +124,18 @@ function lost(p: AskedPlan, values: (Written | null)[][], paper: Paper): string 
       meanings(paper.grids, paper.text),
     ),
     found = T.all(),
-    told = written(paper.text);
+    // What code counted for the cards of the long files is in the source too: "4 (930)".
+    told = written([paper.text, ...paper.cards].join("\n"));
   for (const [i, r] of found.entries())
     for (const [j, t] of r.entries()) {
       const v = values[i]![j];
-      if (!v || told.some((w) => same(w, v)) || (t.is !== "nowhere" && t.is !== "swap")) continue;
+      if (
+        !v ||
+        told.some((w) => same(w, v)) ||
+        (t.is !== "nowhere" && t.is !== "swap") ||
+        (p.across[j] && under(paper, p.rows[i]!.name, p.across[j]!, v))
+      )
+        continue;
       const who = [p.rows[i]!.name, p.across[j]].filter(Boolean).join(", "),
         there = t.own?.w[0]?.text ?? t.there?.text;
       if (t.is === "nowhere") return `${v.text}, given for ${who}, is nowhere in the source${there ? `, which has ${there} there` : ""}.`;
@@ -87,12 +144,42 @@ function lost(p: AskedPlan, values: (Written | null)[][], paper: Paper): string 
   return null;
 }
 
+/** Whether a number stands where its two names meet in a table whose headings each cover several columns, such as one block of columns for each visit. */
+function under(paper: Paper, a: string, b: string, v: Written): boolean {
+  return paper.grids.some((g) =>
+    [
+      [a, b],
+      [b, a],
+    ].some(([over, side]) =>
+      g.cells.some((r, i) => {
+        const from = r.findIndex((c) => bare(c) === bare(over!));
+        if (from < 0) return false;
+        const next = r.findIndex((c, k) => k > from && !!squash(c)),
+          block = (q: readonly string[]) => q.slice(from, next < 0 ? undefined : next);
+        return g.cells
+          .slice(i + 1)
+          .some((q) => block(q).some((c) => bare(c) === bare(side!)) && block(q).some((c) => cellNumbers(c).some((w) => same(w, v))));
+      }),
+    ),
+  );
+}
+
+/** How many figures stand after the point, "6.1e-05" written out. */
+const decimals = (t: string): number => {
+  const [n, e] = t.toLowerCase().split("e");
+  return Math.max(0, (n!.split(".")[1] ?? "").length - Number(e ?? 0));
+};
+
 /** Steps along the bottom as numbers where every one of them holds one and they are alike but for it, "2.5 m" and "3.5 m", "Week 1" and "Week 2". Other names stand evenly, in the order given. */
-export function placesOf(across: readonly string[]): { v: number[]; dp: number; steps?: string[]; said?: string[] } {
-  const split = across.map((a) => /^(\D*?)([-\u2212]?\d[\d,]*(?:\.\d+)?)(\D*)$/.exec(squash(a))),
+export function placesOf(across: readonly string[]): { v: number[]; dp: number; steps?: string[]; said?: string[]; date?: boolean } {
+  // Days and times stand to scale as well. A bare year is a number like any other.
+  const days = across.map((a) => parseDay(squash(a)));
+  if (days.every((d) => d && d.grain !== "year") && new Set(days.map((d) => d!.d)).size === days.length)
+    return { v: days.map((d) => d!.d), dp: 0, date: true };
+  const split = across.map((a) => /^(\D*?)([-\u2212]?\d[\d,]*(?:\.\d+)?(?:e[-+]?\d+)?)(\D*)$/i.exec(squash(a))),
     v = split.map((m) => (m ? Number(m[2]!.replace(/,/g, "").replace("\u2212", "-")) : NaN)),
     rest = new Set(split.map((m) => (m ? `${m[1]}|${m[3]}` : ""))),
-    dp = Math.max(0, ...split.map((m) => (m?.[2]?.split(".")[1] ?? "").length));
+    dp = Math.max(0, ...split.map((m) => decimals(m?.[2] ?? "")));
   if (v.some(Number.isNaN) || rest.size > 1 || new Set(v).size < v.length) return { v: across.map((_, j) => j), dp: 0, steps: across.map(squash) };
   const said = v.map((n, i) => ({ n, t: squash(across[i]!) })).sort((a, b) => a.n - b.n);
   return { v, dp, ...(said.length <= 24 ? { said: said.map((q) => q.t) } : {}) };

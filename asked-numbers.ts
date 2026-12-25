@@ -32,6 +32,8 @@ export type Numbers = {
   called?: { at?: string; v?: string };
   /** "average" or "median" where each entry is a reading and the picture shows the middle of them. */
   how?: "average" | "median";
+  /** The numbers are days: a planned date and an actual one. */
+  days?: true;
   /** The shares are percentages already, and `of` only says of how many. */
   pct?: boolean;
   from: Source;

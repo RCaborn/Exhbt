@@ -12,7 +12,8 @@ const READINGS = 600,
 
 /** The numbers code works out of a long file, as `file` asks: the rows left out, the step of a date, the split, and the sum. */
 export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
-  const q = p.file,
+  // One whole split into parts has nothing but its parts: they are the same whether they came as x or as by.
+  const q = p.kind === "whole" && !p.file.x ? { ...p.file, x: p.file.by, by: "" } : p.file,
     t = tableOf(paper.m.tables, q.table);
   if (!t) return { cant: `There is no table called "${q.table}".` };
   const col = (said: string, part: string): Col | Cant => {
@@ -48,9 +49,10 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
   if (isCant(N)) return N;
   if (p.kind === "lines" && N.names.length > SPLIT)
     return { cant: `The column "${named!.name}" has ${N.names.length} values, and lines are split into ${SPLIT} at most.` };
+  // With a mark for each row of the file there is no step to gather them by.
   const A = across
     ? p.kind === "lines" || p.kind === "cloud" || p.kind === "dates"
-      ? placesIn(across, q.step, kept)
+      ? placesIn(across, how === "each" ? "" : q.step, kept)
       : stepsIn(across, kept, [...p.strong, p.title])
     : null;
   if (A && isCant(A)) return A;
@@ -201,21 +203,21 @@ function levelsOf(c: Col, rows: readonly number[], said: readonly string[]): { n
   if (!raw.length) return { cant: `The column "${c.name}" is empty in the rows that are left.` };
   if (inOrder || c.levels) raw.sort((a, b) => rank(a) - rank(b));
   const head = squash((c.say ?? c.name).replace(/_/g, " ").replace(/\s*[([].*$/, "")),
-    ways = [
-      raw.map((r) => wordOf(c, first.get(r)!) || r),
-      raw,
-      raw.map((r) => `${head.charAt(0).toUpperCase()}${head.slice(1)} ${r}`),
-      ...(c.unit ? [raw.map((r) => `${r} ${c.unit}`)] : []),
-    ],
+    headed1 = raw.map((r) => `${head.charAt(0).toUpperCase()}${head.slice(1)} ${r}`),
+    ways = [raw.map((r) => wordOf(c, first.get(r)!) || r), raw, headed1, ...(c.unit ? [raw.map((r) => `${r} ${c.unit}`)] : [])],
     score = (names: string[]) =>
-      said.filter((s) => s && names.some((n) => bare(n) === bare(s))).length * 10 + said.filter((s) => s && meant(names, s) >= 0).length,
+      said.filter((s) => s && names.some((n) => bare(n) === bare(s))).length * 10 +
+      said.filter((s) => s && meant(names, s) >= 0).length +
+      // "Class A lines" is nearer to "Class A" than to "A".
+      said.filter((s) => s && names.some((n) => ` ${bare(s)} `.includes(` ${bare(n)} `) && bare(n).includes(" "))).length / 10,
     best = ways.reduce((a, w) => (score(w) > score(a) ? w : a)),
     // Where all but one of the plan's names and of the file's have found each other, the two left over are one: "Newspaper site" is the file's "Legacy".
     lost = said.slice(0, -2).filter((s) => s && meant(best, s) < 0),
     free = best.filter((n) => !said.slice(0, -2).some((s) => s && best[meant(best, s)] === n)),
     names = best.map((n) => {
       if (lost.length === 1 && free.length === 1 && free[0] === n && best.length > 1 && said.length - 2 === best.length) return squash(lost[0]!);
-      // "Low anchor (9)" in the plan is the file's "low": the longer name says more.
+      // "Low anchor (9)" in the plan is the file's "low": the longer name says more. "Class A" says enough, beside "Class B" and "Class C".
+      if (best === headed1) return n;
       const full = said.slice(0, -2).filter((s) => bare(s).length > bare(n).length && meant(best, s) === best.indexOf(n));
       return full.length === 1 ? squash(full[0]!) : n;
     }),

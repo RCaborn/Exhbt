@@ -71,8 +71,10 @@ export function show(g: Graph, v: number, bare = false): string {
 }
 /** One mark's number: as the source wrote it where it was copied ("57" beside "57.3"), and by `show` where code worked it out. */
 export function said(g: Graph, m: One, bare = false): string {
+  if (g.col("v")?.type === "date" && m.v !== null) return date(m.v, dateShow(g.val("v")));
   const own = pooled(g) ? "" : (g.col("v")?.say?.[m.from[0]!] ?? "");
-  return own ? withUnit(own, bare ? undefined : unitOf(g)) : m.v === null ? "" : show(g, m.v, bare);
+  // Eleven noughts after the point are no number a reader can take in.
+  return own && !(isLog(g) && own.length > 7) ? withUnit(own, bare ? undefined : unitOf(g)) : m.v === null ? "" : show(g, m.v, bare);
 }
 /** Far apart numbers are written with two figures each, and the very small as a calculator writes them. */
 export function plain(v: number, dp: number, wide = false): string {
@@ -142,18 +144,9 @@ export function downLine(s: Scene, layer: Layer, at: number, top: number, foot: 
   let from = top,
     d = "";
   for (const h of shut) {
-    if (h.y - 1 > from) d += `M${r1(at)} ${r1(from)}V${r1(h.y - 1)}`;
+    if (h.y - 1 > from + 6) d += `M${r1(at)} ${r1(from)}V${r1(h.y - 1)}`;
     from = Math.max(from, h.y + h.h + 1);
   }
-  if (foot > from) d += `M${r1(at)} ${r1(from)}V${r1(foot)}`;
+  if (foot > from + (from > top ? 6 : 0)) d += `M${r1(at)} ${r1(from)}V${r1(foot)}`;
   if (d) s.line(layer, d, cls);
-}
-/** Where words of this width stand beside a mark: past the readings around it, but in the first gap that holds them, so that one far reading doesn't take them with it. */
-export function clearOf(at: number, readings: readonly number[], way: 1 | -1, need: number): number {
-  let end = at;
-  for (const x of readings.filter((v) => (v - at) * way > 0).sort((a, b) => (a - b) * way)) {
-    if ((x - end) * way > need) break;
-    end = x;
-  }
-  return end;
 }

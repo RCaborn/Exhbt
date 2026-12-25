@@ -4,10 +4,11 @@ import { fitLine } from "../../num";
 import { r1 } from "../marks";
 import { footAxis, leftAxis, leftRoom, nameRoom } from "../plane";
 import { decades, decadeTicks, scale, type Tick } from "../scale";
-import type { Graph, Line, Scene } from "../scene";
+import type { Graph, Line, Scene, Shade } from "../scene";
 import { date, dateShow } from "../text";
 import { darkRows, isLog, limitOf, marksOf, names, noteAt, noted, shade } from "./marks";
 import { limitSaid, roomy, spread } from "./lines";
+import { shadesNamed } from "./rows";
 
 /** Two measures for each thing, every one a dot, both scales named. The straight line is there only where the write-up fits one, and is fitted to the dots on show. */
 export function cloud(s: Scene, g: Graph): Mark[] {
@@ -33,13 +34,34 @@ export function cloud(s: Scene, g: Graph): Mark[] {
     left = leftRoom(s, ey.ticks),
     right = s.w - 14,
     title = g.name("v"),
-    top = nameRoom(s, title) + s.head,
+    list = names(g),
+    dark = darkRows(g),
+    each = list.length === all.length,
+    // Several dots for each name are groups: three of them have a shade each, and past that the finding's own stands out from the rest. Every shade is named.
+    groups = !each && list.length > 1 ? [...list.keys()].sort((a, b) => Number(dark.includes(b)) - Number(dark.includes(a)) || a - b) : [],
+    tone = (row: number): Exclude<Shade, "ink"> =>
+      groups.length
+        ? groups.length > 3
+          ? groups[0] === row
+            ? "strong"
+            : "soft"
+          : (["strong", "soft", "quiet"] as const)[groups.indexOf(row)]!
+        : list.length > 1 && dark.length
+          ? shade(g, row)
+          : "strong",
+    keys = groups.length > 3 ? groups.slice(0, 2) : groups,
+    under = nameRoom(s, title) + s.head,
+    top = groups.length
+      ? shadesNamed(
+          s,
+          keys.map((row, i) => ({ shade: tone(row), name: groups.length > 3 && i ? `The other ${groups.length - 1}` : list[row]! })),
+          under,
+        ) + 4
+      : under,
     foot = top + (s.tall ? s.tall - top - (s.words ? 40 : 8) : s.phone ? 270 : 360),
     x = scale(ex.lo, ex.hi, left + 10, right - 8, isLog(g, true) && ex.lo > 0),
     y = scale(ey.lo, ey.hi, foot - 6, top, isLog(g) && ey.lo > 0),
-    box = { x: left + 2, y: top - 4, w: right - left, h: foot - top + 2 },
-    list = names(g),
-    dark = darkRows(g);
+    box = { x: left + 2, y: top - 4, w: right - left, h: foot - top + 2 };
   leftAxis(s, y, ey.ticks, left, right, title, 0, { grid: true });
   s.h = s.words ? footAxis(s, x, ex.ticks, foot, left, right, g.name("at"), {}) : (s.tall ?? foot + 8);
   if (ey.lo < 0 && ey.hi > 0) s.line("ground", `M${r1(left)} ${r1(y(0))}H${r1(right)}`, "gx-axis");
@@ -49,10 +71,8 @@ export function cloud(s: Scene, g: Graph): Mark[] {
       s.line("guides", lim.on === "values" ? `M${r1(left)} ${r1(y(v))}H${r1(right)}` : `M${r1(x(v))} ${r1(top)}V${r1(foot)}`, "gx-guide");
   }
   const rad = all.length > 300 ? 1.9 : all.length > 80 ? 2.6 : s.phone ? 3.6 : 4.4,
-    pts = all.map((m) => ({ m, x: x(m.at!), y: y(m.v!) })),
-    // With every thing dark there is nobody to tell apart from.
-    tone = (row: number) => (list.length > 1 ? shade(g, row) : "strong");
-  for (const t of ["soft", "strong"] as const) {
+    pts = all.map((m) => ({ m, x: x(m.at!), y: y(m.v!) }));
+  for (const t of ["quiet", "soft", "strong"] as const) {
     const own = pts.filter((p) => tone(p.m.row) === t);
     s.marks(
       t === "strong" ? "finding" : "marks",
@@ -72,8 +92,7 @@ export function cloud(s: Scene, g: Graph): Mark[] {
     near(s, "guides", limitSaid(g), lim.on === "values" ? { x: right - 40, y: y(lim.high), r: 2 } : { x: x(lim.high), y: top + 10, r: 2 }, box, {
       far: 60,
     });
-  const each = list.length === all.length,
-    n = noted(
+  const n = noted(
       g,
       pts.map((p) => p.m),
     ),

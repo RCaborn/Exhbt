@@ -69,7 +69,8 @@ export const asked: Form = {
       out: Vouched[] = [],
       ends: [number, number][] = [];
     if (shape === "dates") return [];
-    for (const m of real) {
+    const days = g.col("v")?.type === "date";
+    for (const m of days ? [] : real) {
       const says = `${calledBy(g, m)} ${low(g.name("v"))}`;
       if (shape === "shares") {
         out.push({ key: `share:${keyOf(g, m)}`, value: share(g, m)!, dp: 1, unit: "%", says });
@@ -93,6 +94,17 @@ export const asked: Form = {
             unit: "%",
             says: `${dark.map((m) => place(g, m.at)).join(" ")} together ${name}`,
           });
+        if (dark.length > 1 && unit !== "%") {
+          out.push({
+            key: `dark:${name}`,
+            value: dark.reduce((a, m) => a + m.v!, 0),
+            dp,
+            ...(unit ? { unit } : {}),
+            says: `together ${name}`,
+            of: total,
+          });
+          out.push({ key: `all:${name}`, value: total, dp, ...(unit ? { unit } : {}), says: `total all ${name}` });
+        }
       }
     // How far each went from its first number to its last, or from one side to the other.
     if (shape === "lines" || shape === "pairs" || shape === "sides")
@@ -105,10 +117,10 @@ export const asked: Form = {
           key: `gap:${name}`,
           value: Math.abs(b - a),
           dp: Math.max(dp, g.col("v")?.dp ?? 0),
-          ...(unit ? { unit } : {}),
+          ...(days ? { unit: "days" } : unit ? { unit } : {}),
           says: `${name} difference change`,
         });
-        if (a > 0 && b > 0) {
+        if (a > 0 && b > 0 && !days) {
           out.push({ key: `pct:${name}`, value: (100 * Math.abs(b - a)) / a, dp: 1, unit: "%", says: `${name} change` });
           out.push({ key: `times:${name}`, value: Math.max(a, b) / Math.min(a, b), dp: 1, says: `${name} times` });
         }
@@ -136,15 +148,14 @@ export const asked: Form = {
       return shape === "lines"
         ? `Lines are ${how(g)}s, faint dots the single readings`
         : `Large marks are ${how(g)}s, faint dots the single readings`;
-    // What the plan calls one may be the line or the dot on it: a "flow rate" along a scale of flow rates is the dot.
-    if (shape === "lines") return names(g).length < 2 || akin(n, g.name("at")) ? `Each dot is one ${n}` : `Each line is one ${n}`;
+    if (shape === "lines") return names(g).length < 2 || set<string>(g, "each", "") === "dot" ? `Each dot is one ${n}` : `Each line is one ${n}`;
     if (shape === "pairs") return `Each line is one ${n}`;
     if (shape === "sides") return `Each row is one ${n}`;
     if (shape === "shares")
       return marksOf(g).every((m) => !set(g, "pct", false) && !!m.of && m.of <= 100)
         ? "Thin lines are everything counted, coloured ones the share"
         : "Each thin line is 1%";
-    if (shape === "whole") return whole1(g) ? "Each row is one part of the whole" : "Each thin line is 1%";
+    if (shape === "whole") return whole1(g) ? "Each row is one part of the whole" : `The parts of each ${n} add up to 100%`;
     return `Each dot is one ${n}`;
   },
   speak(g) {
@@ -229,6 +240,7 @@ export const asked: Form = {
   own(g) {
     const all = marksOf(g).filter((m) => m.v !== null);
     if (shapeOf(g) === "dates" || !all.length) return "What happened, and when";
+    if (g.col("v")?.type === "date") return `Two dates for each ${one(g)}`;
     if (shapeOf(g) === "cloud") return `${number(all.length)} ${plural(one(g), 2)}, two numbers for each`;
     const top = all.reduce((a, m) => (m.v! > a.v! ? m : a)),
       n = calledBy(g, top) || "The highest";
@@ -237,7 +249,7 @@ export const asked: Form = {
   means: () => [],
 };
 /** Whether two names share a word: "step size" and "Step size h". */
-const akin = (a: string, b: string): boolean => {
+export const akin = (a: string, b: string): boolean => {
   const words = (t: string) => (low(t).match(/\p{L}{3,}/gu) ?? []).map((w) => w.toLowerCase().replace(/s$/, ""));
   return words(a).some((w) => words(b).includes(w));
 };

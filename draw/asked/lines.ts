@@ -3,7 +3,7 @@ import { footAxis, leftAxis, leftRoom, nameRoom } from "../plane";
 import { r1 } from "../marks";
 import { dateTicks, decades, decadeTicks, nice, ownEnds, scale, ticks, type Scale, type Tick } from "../scale";
 import type { Graph, Line, Scene } from "../scene";
-import { dateShow } from "../text";
+import { dateShow, unit as withUnit } from "../text";
 import type { Mark } from "../../forms/types";
 import { along, darkRows, faint, isLog, limitOf, marksOf, names, noteAt, noted, place, plain, pooled, said, stepValues, type One } from "./marks";
 
@@ -25,7 +25,7 @@ export function footScale(g: Graph, a: number, b: number, phone: boolean): { x: 
     own = all.map((v) => ({ v, text: place(g, v) }));
   if (c?.type === "date") return { x, ticks: all.length <= 6 ? own : dateTicks(lo, hi, phone ? 4 : 8, dateShow(c.v ?? [])) };
   // Each reading has its own number under it while there are few of them, so nobody has to guess between two.
-  if (c?.levels || all.length <= 13) return { x, ticks: own };
+  if (c?.levels || (all.length <= 13 && !(log && own.some((t) => t.text.length > 7)))) return { x, ticks: own };
   return { x, ticks: log ? decadeTicks(...decades(lo, hi)) : ticks(lo, hi, phone ? 5 : 8) };
 }
 /** The scale of the numbers, long enough for every mark, every reading and the limit. */
@@ -164,13 +164,15 @@ export function lines(s: Scene, g: Graph): Mark[] {
   /* What the line starts at, for the dark ones, where there is a clear place for it. */
   const box = { x: left + 2, y: top - 4, w: right - left - 4, h: foot - top + 2 };
   /* And the places along the bottom that the finding is about: October's peak and December's low. */
-  const told = (g.r.set?.darkAt as string[] | undefined) ?? [];
+  const told = (g.r.set?.darkAt as string[] | undefined) ?? [],
+    // A title about a peak has its number at the top of each dark line.
+    tops = /\bpeak(?:s|ed|ing)?\b/i.test(titleOf(g)) ? dark.map((k) => pts.filter((p) => p.m.row === k).sort((a, b) => a.y - b.y)[0]) : [];
   for (const p of pts)
-    if ((list.length === 1 || dark.includes(p.m.row)) && told.includes(place(g, p.m.at)) && last[p.m.row]?.at !== p.m.at) {
+    if (dark.includes(p.m.row) && (told.includes(place(g, p.m.at)) || tops.includes(p)) && last[p.m.row]?.at !== p.m.at) {
       const by = pts.filter((q) => q.m.row === p.m.row && Math.abs(q.x - p.x) > 0.1).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
       near(s, "finding", said(g, p.m), { ...p, r: 4 }, box, { bold: true, far: 14, prefer: [0, by && by.y < p.y ? 1 : -1] });
     }
-  for (const k of told.length || !CHANGED.test(titleOf(g)) ? [] : dark.length ? dark : list.length === 1 ? [0] : []) {
+  for (const k of told.length || tops.length || !CHANGED.test(titleOf(g)) ? [] : dark.length ? dark : list.length === 1 ? [0] : []) {
     const own = pts.filter((p) => p.m.row === k);
     if (own.length < 2) continue;
     const up = own[1]!.y < own[0]!.y;
@@ -212,11 +214,13 @@ export function limitName(s: Scene, g: Graph, o: { x: Scale; y: Scale; left: num
 }
 /** "Guideline depth, 50 to 60 mm", "27 J transition criterion". A number the name gives already isn't said twice. */
 export function limitSaid(g: Graph): string {
-  const l = limitOf(g)!,
-    dp = Math.max(...[l.low, l.high].map((v) => (String(v).split(".")[1] ?? "").length)),
+  const l = limitOf(g)!;
+  // A day has no number to print beside its name.
+  if (l.on === "across" && g.col("at")?.type === "date") return l.name.trim();
+  const dp = Math.max(...[l.low, l.high].map((v) => (String(v).split(".")[1] ?? "").length)),
     num = (v: number, bare = false) => {
-      const u = l.on === "values" ? g.r.set?.unit : "";
-      return plain(v, dp) + (bare || !u ? "" : u === "%" ? "%" : ` ${String(u)}`);
+      const u = l.on === "values" ? String(g.r.set?.unit ?? "") : "";
+      return withUnit(plain(v, dp), bare && !/^[£$€]/.test(u) ? undefined : u || undefined);
     },
     name = l.name.trim();
   if (new RegExp(`(?<![\\d.])${String(l.high).replace(".", "\\.")}(?![\\d.])`).test(name)) return name;
