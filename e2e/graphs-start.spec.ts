@@ -37,6 +37,12 @@ type Said = { step: string; status: number };
 async function build(page: Page, cue?: string): Promise<{ id: string; said: Said[]; asked: string[] }> {
   const said: Said[] = [], asked: string[] = [], now = () => new Date();
   const step = (r: { url(): string; method(): string; postDataJSON(): unknown }) => (/\/graph(?:\/plan)?$/.test(new URL(r.url()).pathname) ? (r.method() === "PUT" ? "question" : ((r.postDataJSON() as { step?: string }).step ?? "keep")) : null);
+  const t0 = Date.now(), log = (...a: unknown[]) => console.log("LOG", ((Date.now() - t0) / 1000).toFixed(2), ...a);
+  page.on("console", (m) => /graph|IndexedDB/i.test(m.text()) && log(m.type(), m.text().slice(0, 200)));
+  page.on("requestfailed", (r) => step(r) && log("failed", step(r), r.failure()?.errorText));
+  page.on("response", async (r) => step(r.request()) && log("answer", step(r.request()), r.status(), (await r.text().catch(() => "?")).slice(0, 80)));
+  page.on("framenavigated", (f) => log("at", f.url()));
+  page.on("request", (r) => step(r) && log("asked", step(r)));
   page.on("request", (r) => {
     const s = step(r);
     if (s) asked.push(s);
@@ -105,6 +111,20 @@ test("left while its picture is being looked at: the same picture is made again 
   await expect.poll(() => asked, { timeout: 90_000 }).toContain("eye");
   await page.goto(`/exhbts/${id}/edit`);
   await takeIn(page, id);
+  for (const step of ["graph_plan", "graph_eye"]) expect(await calls(page, step), step).toBe(1);
+});
+
+test("a connection lost while the plan is on its way: the answer that was paid for is asked for again", async ({ page }) => {
+  await turnOn(page);
+  let lost = 0;
+  await page.route(/\/graph\/plan$/, async (route) => {
+    if (lost++) return route.continue();
+    // The server has it, and its answer never arrives.
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  const { asked } = await build(page);
+  await expect.poll(() => asked, { timeout: 120_000 }).toEqual(["plan", "plan", "eye", "keep"]);
   for (const step of ["graph_plan", "graph_eye"]) expect(await calls(page, step), step).toBe(1);
 });
 

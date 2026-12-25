@@ -7,7 +7,7 @@ import { connection, go, openOn, ready, switchOn, uniqueLink, SIZES } from "./st
 import { NO_ONES_ID } from "./helpers";
 test.beforeAll(async ({ request }) => {
   test.setTimeout(420_000);
-  await ready(request, ["/api/exhbts/draft", "/api/files/upload-url", "/auth/dev", "/api/admin/try", `/api/exhbts/${NO_ONES_ID}/graph/plan`, `/api/exhbts/${NO_ONES_ID}/graph`, "/portfolio", `/exhbts/${NO_ONES_ID}/edit`]);
+  await ready(request, ["/api/exhbts/draft", "/api/files/upload-url", "/auth/dev", "/api/admin/try", `/api/exhbts/${NO_ONES_ID}/graph/plan`, `/api/exhbts/${NO_ONES_ID}/graph`]);
 });
 const OUT = "/tmp/claude-0/s/707838359436/scratchpad/night/zz-gc/look/";
 for (const [on, viewport] of SIZES) test(`look on ${on}`, async ({ page, context }, info) => {

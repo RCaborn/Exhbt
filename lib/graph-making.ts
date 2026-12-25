@@ -122,6 +122,7 @@ async function finish(exhbtId: string, { bench, paper, close }: Maker, how: How)
     came = await make(exhbtId, await bench, await paper, how);
   } catch (e) {
     console.error("no graph was made", (e as Error)?.message);
+    if (how.waits) await toLeave();
   } finally {
     close();
   }
@@ -185,16 +186,20 @@ function none(exhbtId: string): GraphNews {
 const RUNNING = { tries: 17, ms: 4_000 };
 const NO_ANSWER_MS = 60_000;
 
-/** Whether this page is on its way out. A request it cuts short hasn't failed: the next page asks for the same answer. */
+/**
+ * Whether this page is on its way out. A request it cuts short hasn't failed: the next page asks for the same answer. Safari cuts
+ * requests short before it says that the page is leaving, so whoever sees one fail gives it a moment first (`toLeave`): a page that is left stops there.
+ */
 let leaving = false;
+const toLeave = () => new Promise((r) => setTimeout(r, 2_000));
 if (typeof window !== "undefined") {
   addEventListener("pagehide", () => (leaving = true));
   addEventListener("pageshow", () => (leaving = false));
 }
 
-/** One call. An answer that never came counts as the AI's failure: it isn't sent again, since the server has spent it. `hold`: the server keeps the answer, for whoever asks next. */
+/** One call. An answer that never came counts as the AI's failure: it isn't sent again, since the server has spent it. `hold`: the server keeps the answer, for whoever asks next, so there it is. */
 async function ask(exhbtId: string, body: GraphAsked, hold: boolean): Promise<Asked> {
-  for (let i = 0; ; i++) {
+  for (let i = 0, lost = 0; ; i++) {
     try {
       const res = await fetch(`/api/exhbts/${exhbtId}/graph/plan`, { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ ...body, ...(hold && { hold }) }), signal: AbortSignal.timeout(NO_ANSWER_MS) });
       if (res.ok) return { answer: ((await res.json()) as GraphAnswered).answer };
@@ -205,8 +210,11 @@ async function ask(exhbtId: string, body: GraphAsked, hold: boolean): Promise<As
       if (why === "used" && hold) return { refused: "ai" };
       if (why !== "running" || i >= RUNNING.tries) return { refused: why ?? "ai" };
     } catch {
-      if (hold && leaving) return new Promise(() => undefined);
-      return { refused: "ai" };
+      if (!hold) return { refused: "ai" };
+      await toLeave();
+      if (leaving) return new Promise(() => undefined);
+      // Still here, so the connection was lost. The server keeps the answer, and asking again gives it.
+      if (++lost > 2) return { refused: "ai" };
     }
     await new Promise((r) => setTimeout(r, RUNNING.ms));
   }

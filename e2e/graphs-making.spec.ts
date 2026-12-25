@@ -149,28 +149,28 @@ test("the picture that is looked at is the finished graph, in our typefaces, on 
       const [w, h] = [(board.width = img.naturalWidth), (board.height = img.naturalHeight)];
       pen.drawImage(img, 0, 0);
       const { data } = pen.getImageData(0, 0, w, h), at = (x: number, y: number) => [...data.slice((y * w + x) * 4, (y * w + x) * 4 + 3)] as [number, number, number];
-      let green = 0, ink = 0, white = 0, left = w, right = 0;
+      let green = 0, ink = 0, white = 0;
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
           const [r, g, b] = at(x, y);
           if (g - r > 60 && g > b) green++;
           if (r + g + b < 240) ink++;
           if (r + g + b === 765) white++;
-          if (y > 12 && y < 46 && r + g + b < 300) [left, right] = [Math.min(left, x), Math.max(right, x)];
         }
-      // The same title as the page sets it, in our typeface and in the plain one a picture falls back to.
-      const wide = (family: string) => {
-        const s = document.createElement("span");
-        s.textContent = title;
-        s.style.cssText = `position:absolute;white-space:nowrap;font:600 32px/1 ${family};letter-spacing:-.03em`;
-        document.body.append(s);
-        const { width } = s.getBoundingClientRect();
-        s.remove();
-        return width;
-      };
-      // Face by face: one of the stand-ins (app/typeface-stand-ins.css) is a letter this machine hasn't got, and asking for the family then fails.
+      // The title set again letter by letter where the picture has it, in our typeface and in the plain one a picture falls back to: how many dots of the two differ.
+      // Face by face: one of the stand-ins (app/typeface-stand-ins.css) is a letter this machine may not have, and asking for the family then fails.
       await Promise.allSettled([...document.fonts].filter((f) => f.family.includes("Bricolage")).map((f) => f.load()));
-      return { w, h, green, ink, white: white / (w * h), title: right - left, ours: wide('"Bricolage Grotesque Variable"'), plain: wide("sans-serif"), corners: [at(1, 1), at(w - 2, 1), at(1, h - 2), at(w - 2, h - 2)].flat() };
+      const unlike = (family: string) => {
+        const c = document.createElement("canvas"), p = c.getContext("2d")!;
+        [c.width, c.height] = [w, 56];
+        p.fillStyle = "#fff";
+        p.fillRect(0, 0, w, 56);
+        p.fillStyle = "#0e0f12";
+        p.font = `600 32px ${family}`;
+        [...title].forEach((ch, i) => p.fillText(ch, 12 + p.measureText(title.slice(0, i)).width - 0.96 * i, 40.8));
+        return p.getImageData(0, 0, w, 56).data.reduce((n, v, i) => n + (i % 4 === 0 && Math.abs(v - data[i]!) > 100 ? 1 : 0), 0);
+      };
+      return { w, h, green, ink, white: white / (w * h), ours: unlike('"Bricolage Grotesque Variable"'), plain: unlike("sans-serif"), corners: [at(1, 1), at(w - 2, 1), at(1, h - 2), at(w - 2, h - 2)].flat() };
     },
     { png, title: words.title },
   );
@@ -181,8 +181,8 @@ test("the picture that is looked at is the finished graph, in our typefaces, on 
   // Dots and stems in the graph's own green, and words in ink.
   expect(seen.green).toBeGreaterThan(80);
   expect(seen.ink).toBeGreaterThan(500);
-  expect(Math.abs(seen.ours - seen.plain), "the two typefaces can be told apart").toBeGreaterThan(20);
-  expect(Math.abs(seen.title - seen.ours), "the title is set in ours").toBeLessThan(9);
+  expect(seen.plain, "the title isn't in the plain typeface").toBeGreaterThan(1000);
+  expect(seen.ours, "it is in ours").toBeLessThan(seen.plain / 5);
 });
 
 test("nothing to draw: the drafted chart stays and the line goes, with one question kept for the sheet", async ({ page }) => {
