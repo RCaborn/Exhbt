@@ -12,6 +12,7 @@ const WAYS: Record<string, () => Promise<Form>> = {
   field: async () => (await import("./field")).field,
   path: async () => (await import("./path")).path,
   placed: async () => (await import("./placed")).placed,
+  prices: async () => (await import("./prices")).prices,
   quarters: async () => (await import("./quarters")).quarters,
   ranked: async () => (await import("./ranked")).ranked,
   thirds: async () => (await import("./thirds")).thirds,
