@@ -148,7 +148,7 @@ export function strips(s: Scene, g: Graph) {
     const over2 = (k: number) => (side ? Math.max(own2(k), headH(k) + nameH(k) / 2) : headH(k) + nameH(k) + (nameH(k) ? 4 : 0) + own2(k)), below2 = (k: number) => (side ? Math.max(up ? rad + 2 : own2(k), nameH(k) / 2) : up ? rad + 2 : own2(k));
     const between = (k: number) => (fold && k && k % m2 === 0 ? 8 : 0), foot2 = 13 + z * (1.4 + 1.24 * (dated ? 0 : wrap(g.title(vn), side ? right - left : right, z, "r", s.m).length)), need = () => y + sets.reduce((a, _, k) => a + over2(k) + below2(k) + between(k), 0) + foot2;
     // The dots are as large as the height lets them be, down to two thirds of their own size, and what is left over stands between the rows.
-    const least = Math.max(1.5, d * 0.6); while (need() + 4 * (sets.length - 1) > s.tall! && d > least) { d *= 0.94; rad = Math.max(0.6, (d - (rows.length > 700 ? 0.6 : 1)) / 2); bold = rad * (tail ? 1.15 : 1.12); piles = piled(); reach = reached(); }
+    const least = Math.max(1.9, d * 0.66); while (need() + 4 * (sets.length - 1) > s.tall! && d > least) { d *= 0.94; rad = Math.max(0.6, (d - (rows.length > 700 ? 0.6 : 1)) / 2); bold = rad * (tail ? 1.15 : 1.12); piles = piled(); reach = reached(); }
     // Thirty readings all but alike make a pile no size of dot brings down far enough. There the dots lie closer, part over part.
     const past = need() + 4 * (sets.length - 1) - s.tall!, high1 = 2 * reach.reduce((a, b) => a + b - 2 * rad - 1, 0); if (past > 0 && high1 > 0) { const k = Math.max(0.25, 1 - past / high1); piles = piles.map((p) => p.map((v) => v * k)); reach = reached(); }
     const air = sets.length > 1 ? Math.max(3, Math.min(44, (s.tall! - need()) / (sets.length - 1))) : 0;

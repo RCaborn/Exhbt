@@ -67,8 +67,9 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
   const x = scale(lo, hi, left, right), /* Where a dot's number begins: clear of the dot, and of the line through it. */ out = (d: Dot) => (d.span ? d.side * Math.max(d.side * (x(d.v) + d.side * (rad + GAP)), d.side * (x(d.span[d.side > 0 ? 1 : 0]) + d.side * (GAP + 1))) : x(d.v) + d.side * (rad + GAP));
   if (s.words && phone && side && o.span && !o.bare && !o.below && rows.some((r) => r.dots.some((d) => d.label.tail && d.side > 0 && out(d) + long(d.label) > right + 2))) return sheet(s, rows, { ...o, below: true });
 
-  let y = s.head; const axis = s.words && o.axis ? wrap(o.axis, s.w - EDGE, z, "r", s.m) : [];
-  if (axis.length) { s.write("ground", axis.map((text) => ({ text, size: z, tone: "muted" as const })), 0, y); y += axis.length * z * LEAD + 10; }
+  let y = s.head; const axis = s.words && o.axis ? wrap(o.axis, s.w - EDGE, z, "r", s.m) : [], axisH = axis.length ? axis.length * z * LEAD + 10 : 0;
+  /* A list that only just misses its tile closes up to 15 a row before any row is left out. */ const line0 = tag * LEAD, snug = !!s.tall && s.words && side && n * (line0 - 1) + 8 > s.tall - s.head - axisH && n * 15 + s.head + axisH - 7 <= s.tall + 0.5;
+  if (axis.length) { s.write("ground", axis.map((text) => ({ text, size: z, tone: "muted" as const })), 0, y); y += axis.length * z * LEAD + (snug ? 3 : 10); }
   if (o.key && s.words) y = keyed(s, o.key, o.tail, y, rad) + 12;
   if (o.first && s.words) { const at = y; y = Math.max(y, s.write("ground", [{ text: o.first, size: z, tone: "muted" }], 0, at).y + z * LEAD + 5); }
   const sign = o.limits.length && o.limit && s.words ? flag(s, o.limit, x(o.limits.at(-1)!)) : null; let head = y;
@@ -87,8 +88,8 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
     const move = [to + 5, from - 5 - a.w].find((v) => c >= v - 2 && c <= v + a.w + 2 && v >= edge + 2 && v + a.w <= s.w - EDGE && !upon.some((l) => l > v - 4 && l < v + a.w + 4)); return q.map((k, j) => (j !== n ? k : move === undefined ? beside(k) : { ...k, x: move }));
   });
 
-  const mid: number[] = [], pitch = s.tall ? Math.max(16, (s.tall - y - (s.words && (o.span || cut) ? 8 + z * LEAD + 10 : 8)) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27, air = n <= 8 ? 15 : n <= 14 ? 12 : 9; /** What a row keeps clear over and under its name. In a tile, which gives a height, rows may stand as close as lines of type, and a name on two lines a little apart from the next. */
-  const clear = (k: number) => (s.tall ? (k > 1 ? 2 : -0.5) : 5);
+  const mid: number[] = [], pitch = s.tall ? Math.max(15, (s.tall - y - (s.words && (o.span || cut) ? 8 + z * LEAD + 10 : 8)) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27, air = n <= 8 ? 15 : n <= 14 ? 12 : 9; /** What a row keeps clear over and under its name. In a tile, which gives a height, rows may stand as close as lines of type, and a name on two lines a little apart from the next. */
+  const clear = (k: number) => (snug ? (15 - line0) / 2 : s.tall ? (k > 1 ? 2 : -0.5) : 5);
   let pad = 0; rows.forEach((r, i) => {
     // A run of rows without names: a word at its start says how many, beside them or over them.
     if (r.tight !== undefined) {
@@ -106,7 +107,7 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
     if (r.dots.length) { const xs = r.dots.flatMap((d) => [x(d.v) - rad, x(d.v) + rad, ...(d.span ?? []).map((v) => x(v))]); s.room.hold({ x: Math.min(...xs), y: c - rad, w: Math.max(...xs) - Math.min(...xs), h: 2 * rad }, "mark"); }
     if (r.note) y = Math.max(y, stand(s, r.note.text, [x(r.note.v), c], { x: edge, w: s.w - EDGE - edge }, big, rad, side && lo < 0 && hi > 0 ? [...upon, x(0)] : upon, c, under1) + (side ? pitch * 0.32 : air));
   });
-  return { x, cut, ts, side, left, right, mid, top: head, foot: y, limits: o.limits.map((v) => x(v)), rad, behind };
+  return { x, cut, ts, side, left, right, mid, top: head, foot: y - (snug ? 3.5 : 0), limits: o.limits.map((v) => x(v)), rad, behind };
 }
 /** The note beneath its own dot, joined to it by a short upright line, and on the dot's own side of a limit where that fits. Returns where it ends. */
 export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: number }, big: number, rad: number, limits: number[], low = at[1], /** Lines that stand there already: it goes well under any it would touch, or the two would read as one sentence. */ held: readonly Box[] = []): number {
