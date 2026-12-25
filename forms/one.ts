@@ -27,6 +27,7 @@ const WAYS: Record<string, () => Promise<Form>> = {
   course: async () => (await import("./course")).course,
   curve: async () => (await import("./curve")).curve,
   grid: async () => (await import("./grid")).grid,
+  levels: async () => (await import("./levels")).levels,
   net: async () => (await import("./net")).net,
   places: async () => (await import("./places")).places,
   panels: async () => (await import("./panels")).panels,

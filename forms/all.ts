@@ -12,6 +12,7 @@ import { evens } from "./evens";
 import { events } from "./events";
 import { field } from "./field";
 import { grid } from "./grid";
+import { levels } from "./levels";
 import { net } from "./net";
 import { panels } from "./panels";
 import { path } from "./path";
@@ -41,6 +42,7 @@ export const LIST: readonly Form[] = hold(
   ranges,
   course,
   sets,
+  levels,
   stay,
   spans,
   pyramid,

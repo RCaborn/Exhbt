@@ -149,7 +149,7 @@ function build(t: Parameters<Form["offers"]>[0], f: Sets, told: Told, text: stri
 /* ---------------- drawing ---------------- */
 
 const MOST = 10,
-  /** By name, on a phone, where every one is a line of words. */ NAMED = 7;
+  /** By name, on a phone, where every one is a line of words. */ NAMED = 6;
 /** The rows there is room for: the title's own, then the largest, in their order. */
 function shownOf(C: Combo[], D: string[], most = MOST): [Combo[], Combo[]] {
   if (C.length <= most) return [C, []];
@@ -260,17 +260,7 @@ function draw(s: Scene, g: Graph): void {
     }
     y += field + (small ? 12 : Math.max(13, 24 - field));
   }
-  if (rest.length)
-    y =
-      beside(
-        s,
-        "groups",
-        [{ text: `and ${WORDS[rest.length] ?? "several"} smaller ${rest.length === 1 ? "one" : "ones"}`, tone: "muted" }],
-        x0,
-        y + 9,
-      ).y +
-      s.tag * LEAD +
-      6;
+  if (rest.length) y = beside(s, "groups", [{ text: `and ${WORDS[rest.length] ?? "several"} more`, tone: "muted" }], x0, y + 9).y + s.tag * LEAD + 6;
   s.h = y;
   if (by > 1) under(s, `One dot is ${by} ${things(g)}.`);
   answers(
