@@ -214,9 +214,9 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       ],
       guides: [
         ends.length > 1 && !w.has("guides", /gx-dots/) && `19 in 20 fall between the two lines, ${ends[1]} and ${ends[0]}.`,
-        w.has("guides", /gx-dots/) && past1 && `The solid lines hold 19 in 20. The dotted ones are ${past1} either way.`,
-        w.has("guides", /gx-dots/) && ends.length > 1 && `The solid lines hold 19 in 20, ${ends[1]} to ${ends[0]}.`,
-        w.has("guides", /gx-dots/) ? "The solid lines hold 19 in 20." : "19 in 20 fall between the two lines.",
+        w.has("guides", /gx-dots/) && past1 && `The bracket holds 19 in 20. The rows of dots are ${past1} either way.`,
+        w.has("guides", /gx-dots/) && ends.length > 1 && `The bracket holds 19 in 20, from ${ends[1]} to ${ends[0]}.`,
+        w.has("guides", /gx-dots/) ? "The bracket holds 19 in 20." : "19 in 20 fall between the two lines.",
       ],
       finding: [
         past && mean1 && `Bold: ${past}. The line is the average, ${mean1}.`,
@@ -1060,7 +1060,7 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       m = /^(\d+) belong/.exec(w.count.find((t) => / belong/.test(t)) ?? "");
     return {
       marks: [w.count[0], ...marksOf(w)],
-      groups: [m && `${m[1]} belong to the cluster, in the two groups named.`, "The names are two stages in the life of a star."],
+      groups: [m && `${m[1]} belong to the cluster. The paler ones are other stars.`, "The names are two stages in the life of a star."],
       finding: [
         turn && f && `The ring is where the cluster turns off, at ${f.replace(/^Turn-off\s*/, "")}.`,
         "The ring is where the cluster turns off.",

@@ -10,6 +10,7 @@ import { GRAPH_CSS } from "../draw/css";
 import { figure } from "../draw/figure";
 import "../forms/all";
 import { type Piece, pieces, stagesOf, STEPS } from "../stages";
+import { LOOKS } from "./looks";
 import { made } from "./made";
 import { end, is } from "./ok";
 
@@ -43,7 +44,7 @@ for (const [id, g] of Object.entries(ALL)) {
       const all = pieces(d.svg).all,
         names = all.filter((p) => p.tag === "text" && early(p) && /\bgx-nm\b/.test(p.cls) && !NUM.test(p.text ?? "")),
         /* A heading, or a total among its parts, is bold from the start and isn't the finding's. */
-        strong = names.filter((p) => loud(p) && /\bgx-late\b/.test(p.cls));
+        strong = names.filter((p) => loud(p) && /\bgx-late\b/.test(p.cls) && !/\bgx-keep\b/.test(p.cls));
       is(
         `${id} at ${WIDTHS[k]}: no name is louder than its neighbours before the finding`,
         !strong.length || strong.length === names.length || strong.length > names.length / 2,
@@ -99,6 +100,35 @@ if (!only) {
   line("panels-run-4", "groups", "The number in each is where it ended.");
   line("panels-run-4", "finding", "London ended highest, at 149.");
   line("grid-link-1", "marks", "The bigger the dot, the closer the link. Open dots are below zero.");
+  // In some looks every line across is dotted, so what holds 19 in 20 is the bracket.
+  line("356-every*", "guides", "The bracket holds 19 in 20, from −0.1 cm to +3.2 cm.");
+  // A wide picture names three groups of stars and a narrow one two.
+  line("520-every*", "groups", "181 belong to the cluster. The paler ones are other stars.");
+  // Both books have a bracket and a name.
+  line("518-every*", "groups", "The brackets mark the last third of each, with its share of the total.");
+  line("518-every*", "marks", "Each stem is a chapter. An open ring has no number in the file.");
+  // Where a look draws every mark as a stroke, the line still tells the two apart.
+  is(
+    "513-every* in ledger: the strokes are told apart",
+    stagesOf(ALL["513-every*"]!, WIDTHS, LOOKS.find((l) => l.name === "ledger")!.look)[0]?.says ===
+      "12 months. Each upright stroke is one month's rain, the joined line its temperature.",
+  );
+  const plain1 = (id: string, text: string) =>
+    is(
+      `${id}: "${text}" is plain until the finding`,
+      drawn(id, 720).some((p) => p.text === text && /\bgx-hush\b/.test(p.cls)),
+    );
+  plain1("513-every*", "Fort William");
+  plain1("335-every*", "28 days");
+  plain1("509-every*", "5");
+  is(
+    "226-every*: a total is bold from the start",
+    drawn("226-every*", 720).some((p) => p.text === "Actual profit" && loud(p)),
+  );
+  is(
+    "226-every*: a part the finding is about isn't",
+    drawn("226-every*", 720).some((p) => p.text === "Wages" && !loud(p)),
+  );
   // Lines that mark limits come with the limits, in their own stage.
   is("volcano-2: the limits have a stage", said("volcano-2", "guides") === "The dashed lines are the limits a change has to pass.");
   // A phone and a laptop have the same stages of the levels, and the numbers to climb are the lines' own stage.

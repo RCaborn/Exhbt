@@ -124,7 +124,11 @@ export function stagesOf(g: Checked, at: readonly number[] = [340, 720], look?: 
           .at(-1)!
           .filter(
             (p) =>
-              (LATE.test(p.cls) && g.recipe.form !== "events" && !/\bgx-nm\b/.test(p.cls) && (p.step !== "marks" || /^\D?\d/.test(p.text ?? ""))
+              (LATE.test(p.cls) &&
+              p.step !== "ground" &&
+              g.recipe.form !== "events" &&
+              !/\bgx-nm\b/.test(p.cls) &&
+              (p.step !== "marks" || /^\D?\d/.test(p.text ?? ""))
                 ? "finding"
                 : p.step) === q,
           ),
@@ -140,6 +144,8 @@ export function stagesOf(g: Checked, at: readonly number[] = [340, 720], look?: 
         if (typeof t !== "string") continue;
         const line = asDrawn(t.trim(), marks, ownWords(g.recipe))
           .replace(/ (\S+) \1(?= )/g, " $1")
+          // A look whose marks are all strokes: the ones on their own, and the ones a line joins.
+          .replace(/Each (\S+) is (one .+), each \1 its (.+)\.$/, "Each upright $1 is $2, the joined line its $3.")
           .replace(/; (\p{Ll})/gu, (_m, q: string) => `. ${q.toUpperCase()}`);
         if (fits(line, numbers) && drawnSo(line, seen(at)) && (at === "finding" || !EARLY.test(line)) && !before.has(line)) {
           before.add(line);

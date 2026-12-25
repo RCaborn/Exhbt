@@ -420,7 +420,12 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
   const place = (b: Bar, k: number, max: number): Put => {
     const lead = on(b) === "strong",
       w = lead ? ("b" as const) : ("r" as const),
-      name = fitRows(s, g.brief ? short(b.name) : b.name, Math.max(max, widest(s, b.name, w)), w, 5).map((text) => ({ text, weight: w, row: true })),
+      name = fitRows(s, g.brief ? short(b.name) : b.name, Math.max(max, widest(s, b.name, w)), w, 5).map((text) => ({
+        text,
+        weight: w,
+        row: true,
+        late: lead,
+      })),
       one = lead && hot.length === 1,
       value: Line = { text: signed(g, b.v), weight: one ? "f" : "b", size: one ? big : z },
       rise = b.to > b.from,
@@ -476,7 +481,7 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
     s.write("groups>marks", [{ text: tot(g, b.v), weight: "b", size: 17 }], px, (b.v < 0 && !q.cut ? base : y(b.to)) - 8 - 17 * LEAD, an);
     const at = s.write(
       "groups",
-      fitRows(s, g.brief ? short(b.name) : b.name, wide * 1.7, "b", 3).map((text) => ({ text, weight: "b" as const, row: true })),
+      fitRows(s, g.brief ? short(b.name) : b.name, wide * 1.7, "b", 3).map((text) => ({ text, weight: "b" as const, row: true, keep: true })),
       px,
       foot + 8,
       an,
@@ -578,7 +583,13 @@ function lying(s: Scene, f: Form, g: Graph, B: Bar[]): void {
       value: Line = { text: step ? signed(g, b.v) : tot(g, b.v), weight: one ? "f" : "b", size: one ? big : z },
       layer = one ? ("finding" as const) : lead ? ("finding>marks" as const) : ("groups>marks" as const),
       vw = s.size([value]).w,
-      name = fitRows(s, g.brief ? short(b.name) : b.name, s.phone ? s.w - vw - 14 : names - 12, w, 2).map((text) => ({ text, weight: w, row: true }));
+      name = fitRows(s, g.brief ? short(b.name) : b.name, s.phone ? s.w - vw - 14 : names - 12, w, 2).map((text) => ({
+        text,
+        weight: w,
+        row: true,
+        late: lead && step,
+        ...(step ? {} : { keep: true }),
+      }));
     const h = s.phone ? name.length * row + (one ? 5 : 0) : Math.max(name.length * row, 22),
       top = y;
     const mid = s.phone ? top + h + 4 + half : top + h / 2 + 2;
