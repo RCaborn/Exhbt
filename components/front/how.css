@@ -58,7 +58,7 @@
     padding-block: 8px 14px;
   }
   .st-in > .front-note {
-    margin: 14px 0 -4px var(--gut);
+    margin: 16px 0 0 var(--gut);
   }
 
   /* The graph answers a touch once its script is here (home/WinterDay.tsx), and never on paper. */

@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { emptyDoc, plain, text, validateForPublish, type FlowStep, type RichText } from "../lib/exhbt/blocks";
 import { turnSaid } from "../lib/exhbt/said";
-import { countAt, draftTurn, moveTurn, openingOf, shownSteps, splitReflection, stepLines, stepWords, STEP_WORDS, storyOf, turnAt } from "../lib/exhbt/story";
+import { countAt, draftTurn, moveTurn, shownSteps, splitReflection, stepLines, stepWords, storyOf, turnAt } from "../lib/exhbt/story";
 import { sampleDocs } from "../lib/exhbt/sample";
 import { keptRuns } from "../lib/tiles/fit";
 import { tileOf } from "../lib/tiles/tile";
 
-// What a project's line of steps shows and what opens at a press (decision 0053). No page is opened.
+// What a project's line of steps shows, and the one thing that opens at a press (decision 0053). No page is opened.
 
 const words = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 
@@ -59,18 +59,11 @@ test("the graph's own axis says a detail once, and only when it says all of it",
   expect(shownSteps([{ step: "Walked", detail: "to and from" }], ["October"])[0]!.beside).toBe("to and from");
 });
 
-test(`details sit beside their steps while all of them hold ${STEP_WORDS} words, then only those with a number do, then they open`, () => {
-  const steps = (n: number, detail = (_: number) => "one more", step = "Three words here"): FlowStep[] => Array.from({ length: n }, (_, i) => ({ step, detail: detail(i), said: "What I said." }));
-  // Five words a step: seven fit, an eighth doesn't.
-  expect(shownSteps(steps(7))).toEqual(Array(7).fill({ lead: "Three words here", beside: "one more", more: ["What I said."] }));
-  expect(shownSteps(steps(8))).toEqual(Array(8).fill({ lead: "Three words here", beside: "", more: ["one more", "What I said."] }));
-  // Eight steps of three words leave room for twelve: the two counts stay, and the words without one open.
-  const mixed = shownSteps(steps(8, (i) => (i % 4 === 0 ? "88 days" : "one more")));
-  expect(mixed.map((s) => s.beside)).toEqual(["88 days", "", "", "", "88 days", "", "", ""]);
-  expect(mixed[0]!.more).toEqual(["What I said."]);
-  expect(mixed[1]!.more).toEqual(["one more", "What I said."]);
-  // Too long even so: every detail opens.
-  expect(shownSteps(steps(8, () => "88 days", "Four words stand here")).every((s) => s.beside === "" && s.more[0] === "88 days")).toBe(true);
+test("every detail stands beside its step, however many there are, and only the person's own sentence opens", () => {
+  // Until 25 Dec 2026 the details went behind the press once the steps passed 36 words, and twelve people judging the pages didn't press.
+  const eight: FlowStep[] = Array.from({ length: 8 }, () => ({ step: "Six words stand in this step", detail: "six more stand here beside it", said: " What I said. " }));
+  expect(shownSteps(eight)).toEqual(Array(8).fill({ lead: "Six words stand in this step", beside: "six more stand here beside it", more: ["What I said."] }));
+  expect(shownSteps([{ step: "a", detail: "b" }])).toEqual([{ lead: "a", beside: "b", more: [] }]);
 });
 
 test("a detail that only says words of its own step again is left out, and one that adds a word stays", () => {
@@ -98,7 +91,7 @@ test("a turn is drawn before what was found, never after it", () => {
   const late = storyOf([{ step: "a" }, { step: "b" }, { step: "Found it", turn: "Then it broke" }]);
   expect(late.steps.map((s) => s.turn?.words)).toEqual([undefined, "Then it broke"]);
   expect(late.finding).toEqual({ at: 2, lead: "Found it", more: [] });
-  // One box alone: its turn has no line to sit on, and its words still open.
+  // One box alone: its turn has no line to sit on, and its words stand under what was found.
   expect(storyOf([{ step: "Found it", turn: "Then it broke", turnSaid: "It did." }]).finding!.more).toEqual(["Then it broke", "It did."]);
   expect(storyOf([])).toEqual({ steps: [], finding: null, next: [] });
   expect(finding!.lead).toContain("2.6%");
@@ -155,7 +148,6 @@ test("a page filled with marks, letters or spaces is read at once, and one endle
     const doc = { ...emptyDoc(), title: "Marks", story: true as const, gap: text(long), result: long, line: long, flow, sections: [{ id: "next", kind: "reflection" as const, text: text(long) }] };
     const from = performance.now();
     storyOf(flow, { axis: [long], reflection: text(long) });
-    openingOf(text(long));
     turnSaid(long, "a turn", 6);
     const tile = tileOf({ title: "Marks", figure: { kind: "none" } } as never, doc);
     for (const words of [tile.work.result, tile.work.line]) keptRuns(words);
@@ -166,7 +158,7 @@ test("a page filled with marks, letters or spaces is read at once, and one endle
   }
 });
 
-test("no word of any sample project is lost: each is shown, or opens, or is on the axis it was given", () => {
+test("no word of any sample project is lost: each is shown, or is the sentence behind its step, or is on the axis it was given", () => {
   for (const doc of sampleDocs) {
     const { steps, finding } = storyOf(doc.flow);
     const said = [...steps.flatMap((s) => [s.lead, s.beside, ...s.more]), finding?.lead ?? "", ...(finding?.more ?? [])].join(" ");
