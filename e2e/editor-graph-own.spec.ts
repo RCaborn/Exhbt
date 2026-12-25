@@ -216,14 +216,16 @@ test("where the code can't be fetched the server's drawing stays, whole, and pre
   await put(request, "ownblocked", ["211"]);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  // Every script that isn't in the page to begin with is refused.
+  // Every script the page isn't sent with is refused. The page's own words name the ones it is: asked of the browser instead, the
+  // list was short by any script whose place in the page hadn't arrived yet, and without one of those the page can't stand.
+  const named = (words: string) => decodeURIComponent(words).match(/static\/[^"\\?]+?\.js/g) ?? [];
+  const sent = new Set((await (await page.request.get("/p/ownblocked/g211")).text()).match(/static\/[^"\\?]+?\.js/g)!.flatMap(named));
   await page.goto("/p/ownblocked/g211", { waitUntil: "commit" });
   await main(page).waitFor();
   const html = await inkOf(page);
   await page.context().clearCookies();
-  const first = new Set(await page.evaluate(() => [...document.scripts].map((s) => s.src).filter(Boolean)));
   let refused = 0;
-  await page.route(/\/_next\/static\/.*\.js/, (r) => (first.has(r.request().url()) ? r.continue() : (refused++, r.abort())));
+  await page.route(/\/_next\/static\/.*\.js/, (r) => (sent.has(named(r.request().url())[0]!) ? r.continue() : (refused++, r.abort())));
   await page.reload();
   await main(page).scrollIntoViewIfNeeded();
   await expect.poll(() => refused).toBeGreaterThan(0);

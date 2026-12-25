@@ -7,7 +7,7 @@ import { isSaid, sayRight } from "../lib/graph-recipe";
 import { saysOf } from "../lib/graphs/luck-says";
 import { expect, test } from "./editor-test";
 import { PAIRS, POINTS, staged } from "./graphs-depths";
-import { docNow, freshName, openDoc, waitSaved } from "./page-editor";
+import { docNow, freshName, openDoc, waitReady, waitSaved } from "./page-editor";
 
 /*
  * "Could it be luck?" in the student's own hands (decision 0057): the part of the graph's sheet where they say that every
@@ -30,7 +30,7 @@ const luckNow = async (page: Page) => (await graphNow(page)).recipe!.luck;
 const sheet = (page: Page) => page.locator('dialog[data-sheet="chart"]');
 const part = (page: Page, name: string) => sheet(page).locator("summary", { hasText: new RegExp(`^${name.replace("?", "\\?")}$`) });
 async function openSheet(page: Page) {
-  await page.getByRole("button", { name: /^(Change|Check) this graph: Graph 1$/ }).first().click();
+  await page.getByRole("button", { name: "Edit graph: Graph 1", exact: true }).click();
   await expect(sheet(page).locator(".graph").first()).toBeVisible();
 }
 const tick = (page: Page) => sheet(page).getByRole("checkbox", { name: "None of those is true here" });
@@ -66,6 +66,7 @@ test.describe("the student's yes", () => {
     await s.getByRole("button", { name: "Done" }).click();
     await waitSaved(page);
     await page.reload();
+    await waitReady(page);
     await expect.poll(async () => (await luckNow(page))?.apart, { timeout: 30_000 }).toBe(true);
 
     // The same two buttons a reader gets, and they do the same.
@@ -88,7 +89,7 @@ test.describe("the student's yes", () => {
     await part(page, "Could it be luck?").click();
     await tick(page).check();
     await part(page, "Numbers").click();
-    await sheet(page).getByRole("button", { name: /^Remove row 30/ }).click();
+    await sheet(page).getByRole("button", { name: "Remove row 20", exact: true }).click();
     await expect(sheet(page).locator("[data-told]")).toContainText("Say so again, and readers can ask \u201cCould it be luck?\u201d.");
     await expect(tick(page)).not.toBeChecked();
     expect((await luckNow(page))?.apart).toBeUndefined();
@@ -102,6 +103,7 @@ test.describe("the student's yes", () => {
     await part(page, "Could it be luck?").click();
     await tick(page).check();
     await part(page, "Numbers").click();
+    await sheet(page).getByRole("button", { name: "Show all 32 rows" }).click();
     // Every second person's times change places, so half went each way.
     const time = (row: number) => sheet(page).getByRole("textbox", { name: new RegExp(`^Row ${row}, `) }).last();
     for (let row = 1; row <= 32; row += 4) {
@@ -113,6 +115,8 @@ test.describe("the student's yes", () => {
     await expect.poll(async () => (await luckNow(page))?.shown, { timeout: 15_000 }).toBe(false);
     await expect(tick(page)).toHaveCount(0);
     await expect(sheet(page)).toContainText("so readers aren\u2019t offered the question.");
+    // New numbers ask for a new yes to the graph itself, and until it is there a visitor has no graph at all.
+    await sheet(page).getByRole("button", { name: "Looks right" }).click();
     await sheet(page).getByRole("button", { name: "Done" }).click();
     await asVisitor(page).click();
     await expect(page.getByRole("button", { name: "How it was done" })).toBeVisible({ timeout: 30_000 });
