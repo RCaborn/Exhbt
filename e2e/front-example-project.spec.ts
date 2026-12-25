@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
 import { demoNotes } from "../lib/exhbt";
 import { barsOf, foundTitle } from "../lib/front/example-graphs";
@@ -194,13 +194,18 @@ test("with scripts off the way there, the way on and the way back all work", asy
     context.setDefaultTimeout(30_000);
     const still = await context.newPage();
     await still.goto("/demo?look=logbook");
-    await still.locator(`[data-portfolio-home] a[href^="/demo/${ORDER[0]!.slug}"]`).click();
+    // Scrolled clear of the row of looks first, as a person would: Safari's test tool can't scroll a second time with scripts off.
+    const press = async (link: Locator) => {
+      await link.evaluate((e) => e.scrollIntoView({ block: "center" }));
+      await link.click();
+    };
+    await press(still.locator(`[data-portfolio-home] a[href^="/demo/${ORDER[0]!.slug}"]`));
     await expect(worn(still)).toHaveAttribute("data-theme", "logbook");
     await looks(still).getByRole("link", { name: /^Night, / }).click();
     await expect(worn(still)).toHaveAttribute("data-theme", NIGHT.id);
-    await pager(still).getByRole("link", { name: /^Next/ }).click();
+    await press(pager(still).getByRole("link", { name: /^Next/ }));
     await expect(title(still)).toHaveText(ORDER[1]!.doc.title);
-    await back(still).click();
+    await press(back(still));
     await expect(still).toHaveURL(new RegExp(`/demo\\?look=${NIGHT.id}$`));
   } finally {
     await context.close();
