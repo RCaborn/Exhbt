@@ -40,6 +40,8 @@ export class Graph {
   readonly r: Recipe;
   /** Fewer words: what can wait for a press is left to it. Set where a page would pass its forty words. */
   brief = false;
+  /** How many words too many the page has, for a long list to give up. */
+  over = 0;
   /** The title's own share or change stands beside the numbers it comes from. Not where the page has no words left for it. */
   sums = true;
   /** Every one of them this drawing was told to write, whether or not it found room for it. */
@@ -234,6 +236,8 @@ export const LONG_UNIT: Record<string, string> = book({ min: "minutes", s: "seco
 export class Scene {
   readonly room: Room;
   readonly parts: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
+  /** Lines that lie behind every mark, each still shown with the step of the story it belongs to: an average runs behind its own readings. */
+  readonly under: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
   readonly defs: string[] = [];
   /** Words that found no clear place, printed under the graph. */
   readonly below: string[] = [];
@@ -248,7 +252,7 @@ export class Scene {
   /** Words that say what the page has already, left to the press where the picture has no room for them. */
   readonly asides: string[] = [];
   /** For wholes: each part of each line, from where to where and how high up, for the small drawing kept with a project. */
-  readonly strips: { x0: number; x1: number; y: number; shade: Shade }[] = [];
+  readonly strips: { x0: number; x1: number; y: number; shade: Shade | "pale" }[] = [];
   hits: Hits = { x: [], y: [], shade: [], read: () => ({ title: "", rows: [] }), steps: [] };
   zoom?: Zoom;
   /** More headroom asked for by a label that didn't fit. */
@@ -275,6 +279,7 @@ export class Scene {
     this.room = new Room(w, 2000);
   }
   add(layer: Layer, s: string) { this.parts[layer].push(s); }
+  behind(layer: Layer, d: string, cls: string) { if (d) this.under[layer].push(`<path class="gx-l ${cls}" d="${d}"/>`); }
   line(layer: Layer, d: string, cls: string) { this.add(layer, `<path class="gx-l ${cls}" d="${d}"/>`); }
 
   /** What its marks are called: "dot", or what the theme draws in place of one. */
@@ -283,19 +288,19 @@ export class Scene {
    * One shade of marks. `on` is the layer it belongs to. When that is later than `marks`, a copy in
    * the soft shade stands in its place until then, so the same dots are on show from the first step.
    */
-  marks(on: Layer, shade: Exclude<Shade, "ink">, pts: [number, number][], r: number, o: { halo?: boolean; /** No copy of it stands in the steps before. */ sole?: boolean; /** An average, and no row of its own. */ mean?: boolean } = {}) {
+  marks(on: Layer, shade: Exclude<Shade, "ink">, pts: [number, number][], r: number, o: { halo?: boolean; /** No copy of it stands in the steps before. */ sole?: boolean; /** An average, and no row of its own. */ mean?: boolean; /** A row the title doesn't name: its shape is kept and its shade is one of two greys, the darker for what would have been strong. */ grey?: boolean } = {}) {
     if (!pts.length) return; if (!o.sole && !o.mean) this.shapes.add(this.look[shade]);
     const put = (as: Exclude<Shade, "ink">, rad: number, halo: boolean) => {
-      const shape: Shape = this.look[as], paint = paintOf(shape), id = `${this.id}p${this.uses++}`;
+      const shape: Shape = this.look[as], paint = paintOf(shape), tone = !o.grey ? as : as === "strong" ? "quiet" : "pale", id = `${this.id}p${this.uses++}`;
       this.defs.push(`<path id="${id}" d="${shapePath(shape, pts, rad)}"/>`);
       const use = (cls: string, w: number) => `<use href="#${id}" class="${cls}" style="--w:${r1(w)}px"/>`;
       const width = paint === "dot" || paint === "block" || paint === "ring" ? 2 * rad : 0;
       const cap = paint === "block" ? "gx-block" : "gx-dot";
       let s = "";
       if (halo) s += use(`gx-m ${paint === "fill" ? "gx-fill " : ""}${cap} gx-under`, width ? width + 2.4 : 3.6);
-      if (paint === "fill") s += use(`gx-fill gx-${as}`, 0);
-      else if (paint === "line") s += use(`gx-m gx-${as}`, Math.max(1, rad * 0.62));
-      else s += use(`gx-m ${cap} gx-${as}`, width);
+      if (paint === "fill") s += use(`gx-fill gx-${tone}`, 0);
+      else if (paint === "line") s += use(`gx-m gx-${tone}`, Math.max(1, rad * 0.62));
+      else s += use(`gx-m ${cap} gx-${tone}`, width);
       if (paint === "ring") s += use(`gx-m ${cap} gx-under`, Math.max(0.6, width - 2.1));
       return s;
     };
@@ -364,7 +369,7 @@ export class Scene {
   /** Words to the left of their point end at it. Words over or under it hang from it: from their middle, or from the end that is nearer. */
   hang(b: Box, x: number): [number, "start" | "middle" | "end"] { const at = (x - b.x) / b.w; return at > 0.72 ? [b.x + b.w, "end"] : at > 0.28 ? [b.x + b.w / 2, "middle"] : [b.x, "start"]; }
   /** Puts words near a point with a hairline to it, or asks for more room, or leaves them for the line under the graph. */
-  callout(layer: Layer, variants: Line[][], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; /** Clear of every mark, or not at all. */ only?: boolean; /** One short name: it may stand as near to other marks as it can without touching. */ close?: boolean; pad?: number; say?: string; strict?: boolean | "guides"; /** What it costs to lie across a line of the grid. */ grid?: number; others?: readonly (readonly [number, number])[] } = {}): Box | null {
+  callout(layer: Layer, variants: Line[][], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; /** Clear of every mark, or not at all. */ only?: boolean; /** One short name: it may stand as near to other marks as it can without touching. */ close?: boolean; pad?: number; say?: string; strict?: boolean | "guides"; /** Its line stands upright. */ upright?: boolean; /** What it costs to lie across a line of the grid. */ grid?: number; others?: readonly (readonly [number, number])[] } = {}): Box | null {
     if (variants[0]?.some((l) => l.apart)) o = { ...o, line: false };
     if (!this.words) return null;
     const sizes = variants.map((v) => this.size(v)), clean = this.room.place(sizes, to, within, { line: true, ...o, clean: o.close ? "close" : true });
@@ -402,7 +407,7 @@ export class Scene {
     // Among thousands of marks no place is clear of them all, and a name on its line is worth a few faint ones.
     const full = this.room.marks > 900; if (full && this.along("guides", one, pts, within, { gap, end: "end" })) return true;
     // The nearest place wins, whichever part of the line its pointer goes to. An end with wide space round it is worth a slightly longer one.
-    const forms = [one, wrap(text, 120, this.tag, "r", this.m).map((t): Line => ({ text: t }))], sizes = forms.map((v) => this.size(v)), o = { near: 10, far: 200, grid: 20 }, half = pts.length >> 1; let to = pts[half]!, cost = Infinity;
+    const forms = [one, wrap(text, 120, this.tag, "r", this.m).map((t): Line => ({ text: t }))], sizes = forms.map((v) => this.size(v)), o = { near: 10, far: 64, grid: 20 }, half = pts.length >> 1; let to = pts[half]!, cost = Infinity;
     pts.forEach((p, i) => { if ((i - half) % 4 || !this.room.open(p[0], p[1], 14)) return; const q = this.room.place(sizes, { x: p[0], y: p[1], r: 2 }, within, { ...o, line: true, clean: true }), c = q ? q.cost + Math.abs(i - half) * 0.1 + (this.room.open(p[0], p[1], 24) ? 0 : 15) : Infinity; if (c < cost) { cost = c; to = p; } });
     this.callout("guides", forms, { x: to[0], y: to[1], r: 2 }, within, { ...o, must: true, only: !full, say: lineIs(text, "line across") }); return true;
   }
@@ -434,7 +439,7 @@ export class Scene {
   /** `box` fits the drawing, kept in proportion, into a set width and height: the tile and the small preview. */
   svg(at: Layer, label: string, box?: { w: number; h: number }): string {
     const last = LAYERS.indexOf(at);
-    const body = LAYERS.slice(0, last + 1).filter((l) => this.parts[l].length).map((l) => `<g data-layer="${l}">${this.parts[l].join("")}</g>`).join("");
+    const body = [this.parts, this.under, this.parts].flatMap((from, k) => LAYERS.slice(k === 2 ? 1 : 0, k ? last + 1 : 1).filter((l) => from[l].length).map((l) => `<g data-layer="${l}">${from[l].join("")}</g>`)).join("");
     return `<svg class="gx" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r1(this.w)} ${r1(this.h)}" width="${r1(box?.w ?? this.w)}" height="${r1(box?.h ?? this.h)}" data-at="${at}" role="img" aria-label="${esc(label)}">${this.defs.length ? `<defs>${this.defs.join("")}</defs>` : ""}${body}</svg>`;
   }
 }

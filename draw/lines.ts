@@ -2,7 +2,7 @@ import type { Fact } from "../recipe";
 import { BIG, cap, EDGE, endNames, ends, fitRows, flag, flank, fronted, held, lighter, listed, missing, noteWords, path, R, rowsOf, saidTwice, short, topRow, turned, under, upright, whenSaid, PLACES, type Pt, type Tag } from "./kit";
 import type { Behind, Reading } from "./columns";
 import { wordNumber } from "../written";
-import { apart, FEW, clump, r1, radius } from "./marks";
+import { apart, clump, r1, radius } from "./marks";
 import { cuts, hit, type Box } from "./place";
 import { frame, leftAxis, leftRoom, seg, tickSize } from "./plane";
 import { decades, decadeTicks, endTicks, mean, nice, ownEnds, scale, startsAt, ticks, dateTicks, times, wide, type Tick } from "./scale";
@@ -59,10 +59,10 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const own = L.y || r.flip || sign < 0 ? null : ownEnds(g.title(r.y[0]!), vals), below = !!r.flip && vals.every((v) => v <= 0), lab = labels(xc, steps, g);
   // Doses of 0, 1, 10 and 100: true to the numbers, the first three would lie on top of each other on a phone. Steps that are each as many times the last stand evenly then, at every width, and nothing one step before them.
   const over0 = xc.levels && !xc.at || logX ? [] : steps[0] === 0 ? steps.slice(1) : steps, tight = (290 * Math.min(...steps.slice(1).map((v, i) => v - steps[i]!))) / (steps.at(-1)! - steps[0]!), crowd = steps.length > 2 && tight < 8 + 7 * lab.all[1]!.length ? times(over0) : 0;
-  // Where the words say that the number changed by a large share, "halved" or "up 40%", the scale starts at nothing, so that the line falls as far as they say it did. A small share stays on a scale that is cut, and the page says so: "lost 9%" is a line nobody can see fall from nothing. Nothing on a scale of °C, of years or of an index is no amount, and there it stays.
+  // Where the words say that the number changed by a large share, "halved" or "up 40%", the scale starts at nothing, so that the line falls as far as they say it did. A small share stays on a scale that is cut, with as much room under the line as it falls, and the page says so: "lost 9%" is a line nobody can see fall from nothing. Nothing on a scale of °C, of years or of an index is no amount, and there it stays.
   const parts100 = [...(xc.unit === "%" || lab.all.some((t) => t.includes("%")) ? lab.all : []), ...(y0.unit === "%" ? [] : [g.limit()])].flatMap((t) => (t.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)), drawn1 = lines.map((l) => l.at.filter((q): q is Spot => q.v !== null)), said1 = !L.y && !own && !r.flip && Math.min(...vals) > 0 ? sharesSaid(`${g.words(r.title)} ${g.words(r.note)}`, y0.unit === "%", parts100) : [], climbs = Math.max(...drawn1.map((l) => { const v = l.map((q) => q.v); return Math.max(...v) - Math.min(...v); })) >= shape(vals, false, s, false, false, true).hi / 5,
     from0 = climbs && !noZero(g.title(r.y[0]!), y0.unit) && !indexed(g.title(r.y[0]!), drawn1.map((l) => l.map((q) => q.v)), y0.unit) && shares(said1.filter((q) => large(q.k)), drawn1), /* The words give a share and the scale is cut, so where it starts stays in view. */ keep1 = !from0 && shares(said1, drawn1);
-  const geo = own ? { lo: own[0], hi: own[1], cut: false, ticks: endTicks(own).filter((_, i, l) => l.length < 7 || !(i % 2)) } : shape(vals, L.y, s, !!r.flip && !below, !!r.flip && PLACES.test(g.name(r.y[0]!)), from0);
+  const geo = own ? { lo: own[0], hi: own[1], cut: false, ticks: endTicks(own).filter((_, i, l) => l.length < 7 || !(i % 2)) } : shape(vals, L.y, s, !!r.flip && !below, !!r.flip && PLACES.test(g.name(r.y[0]!)), from0, /* A loss of 13% that ends on the floor of the picture looks like the whole of it. */ keep1);
 
   // Where the numbers are typed 13:08, so are the scale's.
   if (full.length && full.every((q) => /^\d{1,3}:[0-5]\d(?:\.\d+)?$/.test(g.col(col(lvlOf(q.i)))?.say?.[q.i] ?? ""))) geo.ticks = geo.ticks.map((t) => { const m = Math.round(t.v * 60); return { v: t.v, text: `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}` }; });
@@ -128,7 +128,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     // One line among its own readings has a short bar at each average. Words keep off it. Where the readings are few enough to count they lie over the bar, and it reaches out past them on both sides.
     const sideways = steps.length > 1 ? Math.min(...steps.slice(1).map((v, j) => Math.abs(x(v) - x(steps[j]!)))) : 60, fine = behind ? radius(behind.readings.length, s.look.dot, s.phone) : 0;
     const spread1 = new Map(behind ? steps.map((v) => { const qs = behind.readings.filter((q) => q.x === v); return [v, clump(qs.map((q) => y(q.v * sign)), 2 * fine + 0.9, Math.min(sideways * 0.36, sidePad + 3))] as const; }) : []);
-    const counted = alone && !!behind && Math.max(...[...spread1.values()].map((q) => q.length)) <= FEW, bar = counted ? Math.min(sideways * 0.46, Math.max(11, ...[...spread1.values()].flat().map((q) => Math.abs(q) + fine + 3.5))) : Math.min(11, sideways * 0.24);
+    const bar = alone && behind ? Math.min(sideways * 0.46, Math.max(11, ...[...spread1.values()].flat().map((q) => Math.abs(q) + fine + 3.5))) : Math.min(11, sideways * 0.24);
     // The stretches each line is drawn in: a blank step ends one. Over a time that no step covers, "1600\u201343" and then "1660\u201399", it is dashed.
     const stretches = lines.map((l) => { const out: Pt[][] = [], over: Pt[][] = []; let open: Pt[] = [], was = 0; for (const q of l.at) { if (q.v === null) { if (open.length) out.push(open); open = []; } else { const p: Pt = [x(q.x), y(q.v)], j = steps.indexOf(q.x); if (open.length && lapses.some((h) => was <= h.after && j > h.after)) { over.push([open.at(-1)!, p]); out.push(open); open = []; } open.push(p); was = j; } } if (open.length) out.push(open); return { k: l.k, runs: out, over }; });
     const flats = levels.filter((v) => v >= Math.min(geo.lo, geo.hi) - 1e-9 && v <= Math.max(geo.lo, geo.hi) + 1e-9).map(y), joins = stretches.flatMap((q) => [...q.runs, ...q.over].flatMap((p) => p.slice(1).map((b, j) => [p[j]!, b, shade(q.k) === "quiet"] as [Pt, Pt, boolean])));
@@ -177,10 +177,10 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     }
     const H1 = new Set(alone ? [] : pts.filter(strong1).map((q) => `${q.k}|${q.p[0]}`));
     for (const l of [...stretches].sort((a, b) => rank(shade(a.k)) - rank(shade(b.k)))) {
-      const sh = shade(l.k), layer = many && sh === "strong" ? "groups" : "marks", d = l.runs.filter((p) => p.length > 1).map(path).join(""); if (d) s.line(alone ? "guides" : layer, d, alone ? "gx-run gx-ink" : `gx-run gx-s-${sh}`); if (l.over.length) s.line(alone ? "guides" : layer, l.over.map(path).join(""), `gx-run gx-gap ${alone ? "gx-ink" : `gx-s-${sh}`}`);
+      const sh = shade(l.k), layer = many && sh === "strong" ? "groups" : "marks", d = l.runs.filter((p) => p.length > 1).map(path).join(""); if (d && alone) s.behind("guides", d, "gx-run gx-ink"); else if (d) s.line(layer, d, `gx-run gx-s-${sh}`); if (l.over.length) s.line(alone ? "guides" : layer, l.over.map(path).join(""), `gx-run gx-gap ${alone ? "gx-ink" : `gx-s-${sh}`}`);
       // One line among its own readings is ink. Two or more keep their shades and a larger mark.
-      // Each average lies over its own readings, so the ones under the strong dots come with them.
-      if (alone) { for (const over of [false, true]) { const d = pts.filter((q) => (!!behind && marked.has(q.x)) === over).map((q) => `M${r1(q.p[0] - bar)} ${r1(q.p[1])}h${r1(2 * bar)}`).join(""); if (d) { if (!counted) s.line(over ? "finding" : "guides", d, "gx-mean-back"); s.line(over ? "finding" : "guides", d, "gx-mid"); } if (counted) { const on = dots.filter((q) => marked.has(q.q.x) === over).map((q) => q.p); s.marks(over ? "finding" : "guides", over ? "strong" : "soft", on, fine * (over ? 1.12 : 1), { sole: true }); } } continue; }
+      // Each average lies behind its own readings and reaches out past them at both sides. The ones behind the strong dots come with them.
+      if (alone) { for (const over of [false, true]) { const d = pts.filter((q) => (!!behind && marked.has(q.x)) === over).map((q) => `M${r1(q.p[0] - bar)} ${r1(q.p[1])}h${r1(2 * bar)}`).join(""); s.behind(over ? "finding" : "guides", d, "gx-mid"); } continue; }
       if (posts.length) whiskers(s, layer, sh, posts.filter((q) => q.k === l.k && !H1.has(`${q.k}|${q.x}`)), "up", cap1);
       s.marks(layer, sh, pts.filter((q) => q.k === l.k && !strong1(q)).map((q) => q.p), sh === "quiet" ? rad * 0.8 : rad, { halo: sh === "strong" || !!behind, mean: !!behind });
     }
@@ -267,12 +267,12 @@ const rank = (sh: Shade) => (sh === "quiet" ? 0 : sh === "soft" ? 1 : 2);
 const peak = (pts: { k: number; x: number; v: number }[], q: { k: number; x: number; v: number }) => { const l = pts.filter((p) => p.k === q.k).sort((a, b) => a.x - b.x), j = l.findIndex((p) => p.x === q.x), n = [l[j - 1], l[j + 1]].filter((p) => !!p); return n.length ? q.v - mean(n.map((p) => p!.v)) : 1; };
 
 /** The scale up the side: from nothing unless every value is far above it, by powers of ten on a log scale. */
-function shape(vals: number[], log: boolean, s: Scene, flip: boolean, places = false, /** From nothing, however far above it the values are. */ zero = false): { lo: number; hi: number; cut: boolean; ticks: Tick[] } {
+function shape(vals: number[], log: boolean, s: Scene, flip: boolean, places = false, /** From nothing, however far above it the values are. */ zero = false, /** The words give a small share, so there is as much room beyond the line as it moves. */ calm = false): { lo: number; hi: number; cut: boolean; ticks: Tick[] } {
   // Nobody finishes in place 0: a scale of places runs down from first, in whole places.
   if (places && vals.every((v) => v >= 1 && v <= 50 && v % 1 === 0)) { const last = Math.max(3, ...vals), step = last <= 5 ? 1 : last <= 12 ? 2 : last <= 26 ? 5 : 10, t = [1]; for (let v = step < 5 ? 1 + step : step; t.at(-1)! < last; v += step) t.push(v); return { lo: 1, hi: t.at(-1)!, cut: false, ticks: t.map((v) => ({ v, text: String(v) })) }; }
   let lo = Math.min(...vals), hi = Math.max(...vals); const n = s.phone ? 4 : 5; if (log) { [lo, hi] = decades(lo, hi); return { lo, hi, cut: false, ticks: decadeTicks(lo, hi) }; }
   if (lo === hi) [lo, hi] = lo > 0 ? [0, lo] : lo < 0 ? [lo, 0] : [0, 1];
-  const cut = flip || (lo > 0 ? !zero && lo > hi * 0.42 : hi < 0 && hi < lo * 0.42), pad = cut ? (hi - lo) * 0.08 : 0; if (lo > 0 && !cut) lo = 0; else if (hi < 0 && !cut) hi = 0; else if (hi < 0) hi += pad; else { lo = lo >= 0 ? Math.max(0, lo - pad) : lo - pad; if (flip) hi += pad; }
+  const cut = flip || (lo > 0 ? !zero && lo > hi * 0.42 : hi < 0 && hi < lo * 0.42), pad = cut ? (hi - lo) * (calm ? 1 : 0.08) : 0; if (lo > 0 && !cut) lo = 0; else if (hi < 0 && !cut) hi = 0; else if (hi < 0) hi += pad; else { lo = lo >= 0 ? Math.max(0, lo - pad) : lo - pad; if (flip) hi += pad; }
   [lo, hi] = nice(lo, hi, n); return { lo, hi, cut: cut && (lo > 0 || hi < 0), ticks: ticks(lo, hi, n) };
 }
 /** Where an upright line stands: on the step that says its number, or between the two steps it falls between. Null when it is off the scale. */

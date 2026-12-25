@@ -2,7 +2,7 @@ import { cap, EDGE, fitRows, listed, noteWords, short, under } from "./kit";
 import { r1 } from "./marks";
 import { stepsOf, whenOf } from "./order";
 import { tickSize } from "./plane";
-import { walk } from "./rows";
+import { greys, walk } from "./rows";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { conditions, match } from "./slice";
 import { esc, number, own, plural, saysNumber, unit, wrap } from "./text";
@@ -131,55 +131,60 @@ export function whole(s: Scene, g: Graph) {
   const told = g.words(r.title).toLowerCase(), big1 = scale0.toLowerCase().match(/[a-z]{4,}/g)?.filter((w) => !/^(?:share|number|percentage|proportion|total|count)$/.test(w)) ?? [], twice = !!scale0 && (told.includes(scale0.toLowerCase()) || !!g.brief && big1.length > 0 && big1.every((w) => told.includes(w)));
   if (words && scale && !twice && !tile) { const l = wrap(scale, W, z, "r", s.m); s.write("ground", l.map((text) => ({ text, size: z, tone: "muted" as const })), 0, y); y += l.length * z * LEAD + (phone ? 14 : 18); }
 
-  const hits: { x: number; y: number; shade: Shade; q: Part; w: Whole; mid: boolean }[] = [];
+  // Where the title names some of the lines, the others stand in two greys, with their names in ordinary weight and their numbers small.
+  const on1 = new Set(g.leads() ?? []), greyed = greys(g, on1, S.lines.map((q) => q.k)), quiet = (w: Whole) => greyed && !on1.has(w.k), hits: { x: number; y: number; shade: Shade; q: Part; w: Whole; mid: boolean }[] = [];
   /** One line's marks. The dark ones stand light until the step of the story that picks them out. */
   const strip = (w: Whole, segs: Seg[], mid: number, h: number) => {
-    const dark: string[][] = [[], []], light: string[][] = [[], []], pts: Record<"strong" | "soft", [number, number][]> = { strong: [], soft: [] }; let rad = 9;
+    const grey = quiet(w), dark: string[][] = [[], []], light: string[][] = [[], []], pts: Record<"strong" | "soft", [number, number][]> = { strong: [], soft: [] }; let rad = 9;
     for (const seg of segs) {
-      s.strips.push({ x0: seg.x0, x1: Math.max(seg.x0 + 0.5, seg.x1 - Math.min(gap, 1.8)), y: mid, shade: seg.q.lead ? "strong" : "soft" });
+      s.strips.push({ x0: seg.x0, x1: Math.max(seg.x0 + 0.5, seg.x1 - Math.min(gap, 1.8)), y: mid, shade: grey ? (seg.q.lead ? "quiet" : "pale") : seg.q.lead ? "strong" : "soft" });
       const all = marksIn(S, w, seg), shade = seg.q.lead ? "strong" : "soft"; all.forEach(([a, b], i) => {
-        const c = (a + b) / 2; hits.push({ x: c, y: mid, shade, q: seg.q, w, mid: i === all.length >> 1 }); if (S.dots) { rad = Math.min(rad, (b - a) * 0.36, tile ? 6 : 4.6); pts[shade].push([c, mid]); return; }
+        const c = (a + b) / 2; hits.push({ x: c, y: mid, shade: grey ? "quiet" : shade, q: seg.q, w, mid: i === all.length >> 1 }); if (S.dots) { rad = Math.min(rad, (b - a) * 0.36, tile ? 6 : 4.6); pts[shade].push([c, mid]); return; }
         const cut = Math.min(gap, (b - a) * 0.34), l = Math.max(0.7, b - a - cut), k = Math.min(1.1, l / 2), round = l >= 2.4 && /^(?:disc|ring)$/.test(s.look[shade]), put = seg.q.lead ? dark : light; if (round) put[0]!.push(`M${r1(a + k)} ${r1(mid - h / 2 + k)}h${r1(l - 2 * k)}v${r1(h - 2 * k)}h${r1(2 * k - l)}z`); else put[1]!.push(`M${r2(a)} ${r1(mid - h / 2)}h${r2(l)}v${r1(h)}h${r2(-l)}z`);
       });
     }
     s.room.hold({ x: segs[0]!.x0, y: mid - h / 2, w: segs.at(-1)!.x1 - segs[0]!.x0, h }, "mark");
-    if (S.dots) { s.marks("marks", "soft", pts.soft, rad); s.marks("finding", "strong", pts.strong, rad * 1.06); return; }
-    const put = (as: "strong" | "soft", [a, b]: string[][]) => (a!.length ? `<path class="gx-dash gx-${as}" d="${a!.join("")}"/>` : "") + (b!.length ? `<path class="gx-fill gx-${as}" d="${b!.join("")}"/>` : "");
+    if (S.dots) { const o = grey ? { grey } : {}; s.marks("marks", "soft", pts.soft, rad, o); s.marks("finding", "strong", pts.strong, rad * (grey ? 1 : 1.06), o); return; }
+    const put = (as0: "strong" | "soft", [a, b]: string[][], as = !grey ? as0 : as0 === "strong" ? "quiet" : "pale") => (a!.length ? `<path class="gx-dash gx-${as}" d="${a!.join("")}"/>` : "") + (b!.length ? `<path class="gx-fill gx-${as}" d="${b!.join("")}"/>` : "");
     s.add("marks", put("soft", light)); if (dark[0]!.length + dark[1]!.length) { s.add("marks", `<g class="gx-till-finding">${put("soft", dark)}</g>`); s.add("finding", put("strong", dark)); }
   };
-  const bracket = (segs: Seg[], mid: number, h: number): [number, number] | null => { const l = segs.filter((q) => q.q.lead); if (!l.length) return null; const a = l[0]!.x0, b = Math.max(a + 6, l.at(-1)!.x1 - Math.min(gap, 1.8)), top = mid - h / 2 - (phone ? 10 : 11); s.line("finding", `M${r1(a + 0.5)} ${r1(top + 5)}v-5H${r1(b)}v5`, "gx-lead"); return [a, b]; };
+  const bracket = (segs: Seg[], mid: number, h: number, pale = false): [number, number] | null => { const l = segs.filter((q) => q.q.lead); if (!l.length) return null; const a = l[0]!.x0, b = Math.max(a + 6, l.at(-1)!.x1 - Math.min(gap, 1.8)), top = mid - h / 2 - (phone ? 10 : 11); s.line("finding", `M${r1(a + 0.5)} ${r1(top + 5)}v-5H${r1(b)}v5`, pale ? "gx-axis" : "gx-lead"); return [a, b]; };
 
   if (!close) {
-    const rows = S.lines.map((w) => ({ w, segs: along(w, 0, W, between), text: bigOf(w), nm: words && w.name ? fitRows(s, w.name, W, "b") : [] }));
+    const rows = S.lines.map((w) => ({ w, segs: along(w, 0, W, between), text: bigOf(w), nm: words && w.name ? fitRows(s, w.name, W, quiet(w) ? "r" : "b") : [], heavy: quiet(w) ? "r" as const : "b" as const, size: quiet(w) ? s.tag : big, face: quiet(w) ? "r" as const : "f" as const }));
     // The number stands at the end of the bracket, or over its middle where the parts picked out aren't the first, and never nearer to the name than a word's space. Where a name is long, or stands far over the bracket, the names have lines of their own.
-    const nameW = rows.map((q) => (q.nm.length ? Math.max(...q.nm.map((t) => wide(t, s.tag, "b"))) : -14)), over = (i: number, from: number) => { const { segs, text } = rows[i]!, l = segs.filter((q) => q.q.lead), t = wide(text, big, "f"), a = l[0]?.x0 ?? 0, b = l.at(-1)?.x1 ?? 0; return Math.max(from, Math.min(W - t, a > 1 ? (a + b - t) / 2 : b - t)); };
-    const level = rows.every((q, i) => { const x = over(i, nameW[i]! + 14); return q.nm.length < 2 && x + wide(q.text, big, "f") <= W && x - over(i, 0) <= W * 0.36; }), at = rows.map((_, i) => over(i, level ? nameW[i]! + 14 : 0)), lh = z * 1.2;
+    const nameW = rows.map((q) => (q.nm.length ? Math.max(...q.nm.map((t) => wide(t, s.tag, q.heavy))) : -14)), over = (i: number, from: number) => { const { segs, text, size, face } = rows[i]!, l = segs.filter((q) => q.q.lead), t = wide(text, size, face), a = l[0]?.x0 ?? 0, b = l.at(-1)?.x1 ?? 0; return Math.max(from, Math.min(W - t, a > 1 ? (a + b - t) / 2 : b - t)); };
+    const level = rows.every((q, i) => { const x = over(i, nameW[i]! + 14); return q.nm.length < 2 && x + wide(q.text, q.size, q.face) <= W && x - over(i, 0) <= W * 0.36; }), at = rows.map((_, i) => over(i, level ? nameW[i]! + 14 : 0)), lh = z * 1.2;
     // What the dark part is stands on the first line that has the room: beside the number, or else under the part.
-    let untold = !!name; rows.forEach(({ w, segs, text, nm }, i) => {
+    let untold = !!name; const names1 = tile && words && name ? fitRows(s, name, W, "r") : []; rows.forEach(({ w, segs, text, nm, heavy, size: big, face }, i) => {
       // In a tile each line has the same share of the height, and the names of the parts are left to the page.
       if (tile) y = (s.tall! / n) * (i + 0.5) - ((level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1) + 23 + thick / 2) / 2;
       // Beside the first number stands what it is a share of, on a line or two.
-      const of = S.plain && new Set(rows.map((q) => q.w.all)).size > 1 ? `of ${amountSaid(g, w.all)}` : "", tell = [of, untold ? name : ""].filter(Boolean).join(", "), from = at[i]! + wide(text, big, "f") + (phone ? 7 : 10), right = W - from, l = words && tell ? wrap(tell, right, s.tag, "r", s.m) : [], one = l.length === 1 && wide(l[0]!, s.tag) <= right, two = l.length === 2 && (level || nameW[i]! + 10 <= from) && l.every((q) => wide(q, s.tag) <= right);
-      const base = Math.max(y + (level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1), two && !tile ? y + s.tag * (0.97 + LEAD) : 0), mid = base + (phone ? 21 : 23), h = thick; if (nm.length) s.write("marks", nm.map((text) => ({ text, weight: "b" as const })), 0, level ? base - s.tag * 0.97 : y);
-      s.write("finding", [{ text, size: big, weight: "f" }], at[i]!, base - big * 0.97);
+      const of = S.plain && new Set(rows.map((q) => q.w.all)).size > 1 ? `of ${amountSaid(g, w.all)}` : "", tell = [of, untold && !quiet(w) ? name : ""].filter(Boolean).join(", "), from = at[i]! + wide(text, big, face) + (phone ? 7 : 10), right = W - from, l = words && tell ? wrap(tell, right, s.tag, "r", s.m) : [], one = l.length === 1 && wide(l[0]!, s.tag) <= right, two = l.length === 2 && (level || nameW[i]! + 10 <= from) && l.every((q) => wide(q, s.tag) <= right);
+      const base = Math.max(y + (level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1), two && !tile ? y + s.tag * (0.97 + LEAD) : 0), mid = base + (phone ? 21 : 23), h = thick; if (nm.length) s.write("marks", nm.map((text) => ({ text, weight: heavy })), 0, level ? base - s.tag * 0.97 : y);
+      s.write(face === "f" ? "finding" : "marks", [{ text, size: big, weight: face, ...(quiet(w) ? { tone: "muted" as const } : {}) }], at[i]!, base - big * 0.97);
       let under = ""; if (tell && words) {
         const before = at[i]! - (level ? nameW[i]! + 14 : 0) - 10, lines = (q: string[]): Line[] => q.map((text) => ({ text, tone: "muted" }));
-        if (one || two) s.write("finding", lines(l), from, base - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD); else if (wide(tell, s.tag) <= before) s.write("finding", lines([tell]), at[i]! - 10, base - s.tag * 0.97, "end"); else { const l = segs.filter((q) => q.q.lead), room = (l.at(-1)?.x1 ?? 0) - (l[0]?.x0 ?? 0); if (untold && !first && !tile && l.length === 1 && wrap(l[0]!.q.name, room, z, "r", s.m).every((q) => wide(q, z) <= room)) under = l[0]!.q.name; }
-        if (one || two || wide(tell, s.tag) <= before || under || first && !tile) untold = false; if (untold && i === rows.length - 1) s.said.push(`Dark is ${name}`);
+        if (one || two) s.write("finding", lines(l), from, base - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD); else if (wide(tell, s.tag) <= before) s.write("finding", lines([tell]), at[i]! - 10, base - s.tag * 0.97, "end"); else { const l = segs.filter((q) => q.q.lead), room = (l.at(-1)?.x1 ?? 0) - (l[0]?.x0 ?? 0); if (untold && !quiet(w) && !first && !tile && l.length === 1 && wrap(l[0]!.q.name, room, z, "r", s.m).every((q) => wide(q, z) <= room)) under = l[0]!.q.name; }
+        if (one || two || wide(tell, s.tag) <= before || under || first && !tile) untold = untold && quiet(w);
+        // A tile has no line under it to say what the dark part is, so a long name stands under the first marks, on as many lines as there is height for.
+        if (untold && tile && !quiet(w)) { const top = mid + h / 2 + 7, room = Math.floor(((s.tall! / n) * (i + 1) - top) / (s.tag * LEAD)), l = names1.length <= room ? names1 : room > 0 ? fitRows(s, name, W, "r", 1) : []; if (l.length) { s.write("finding", lines(l), 0, top); untold = false; } }
+        if (untold && i === rows.length - 1) s.said.push(`Dark is ${name}`);
       }
-      bracket(segs, mid, h); strip(w, segs, mid, h);
-      const foot = words && !tile ? named(s, segs, { top: mid + h / 2 + (phone ? 7 : 8), z, lh, right: W, between, ordered: S.ordered, own: first, under, most: g.brief ? 2 : Infinity, say: (q) => said(g, S, w, q.reduce((n, p) => n + p.a, 0)) }) : mid + h; y = foot + (phone ? 20 : 26);
+      bracket(segs, mid, h, quiet(w)); strip(w, segs, mid, h);
+      const foot = words && !tile ? named(s, segs, { top: mid + h / 2 + (phone ? 7 : 8), z, lh, right: W, between, ordered: S.ordered, own: first, under, most: !g.brief ? Infinity : quiet(w) ? 0 : 2, say: (q) => said(g, S, w, q.reduce((n, p) => n + p.a, 0)) }) : mid + h; y = foot + (phone ? 20 : 26);
     }); s.h = tile ? s.tall! : y - (phone ? 14 : 18);
   } else {
     // Lines close together: the names in a column at the left, the numbers in one at the right. On a phone long names stand over their lines.
     const nums = S.lines.map(bigOf), numW = words ? Math.ceil(Math.max(...nums.map((t) => wide(t, big, "f")))) : 0, most = Math.max(0, ...S.lines.map((w) => wide(w.name, s.tag))), side = !words || tile || most <= W * (phone ? 0.3 : 0.34) || !phone, nm = S.lines.map((w) => (words && w.name ? fitRows(s, w.name, side ? W * (tile && phone ? 0.42 : 0.34) : W - numW - 14, "r", tile && s.tall! / n < s.tag * 2.7 ? 1 : 2) : [])), nameW = side && words ? Math.ceil(Math.max(0, ...nm.flat().map((t) => wide(t, s.tag)))) : 0, left = nameW ? nameW + (phone ? 12 : 20) : 0, right = words && side ? W - numW - (phone ? 10 : 16) : W, h = !words ? Math.min(12, s.tall! / n * 0.34) : thick;
     const strong = g.leads(), segs = S.lines.map((w) => along(w, left, right, between));
     // The parts are named once, over the first of the lines, and stand in the same order in every one.
+    if (words && tile && name && y + s.tag * LEAD + n * s.tag * 1.15 < s.tall!) { s.write("ground", fitRows(s, cap(name), W, "r", 1).map((text) => ({ text, tone: "muted" as const })), W, y, "end"); y += s.tag * LEAD; }
     if (words && !tile) { const head = heads(s, segs[0]!, { z, right, name: cap(name), own: first }); y = head(y) + 5; } const pitch = tile ? Math.max(words ? s.tag * 1.15 : 4, (s.tall! - y - 2) / n) : side ? (n <= 8 ? 36 : 31) : 46;
     S.lines.forEach((w, i) => {
       const rowH = tile ? pitch : Math.max(pitch, (nm[i]!.length * s.tag * LEAD) + 6), mid = side ? y + rowH / 2 : y + s.tag * LEAD + 6 + h / 2, on = !!strong?.includes(w.k), weight = on ? "b" as const : "r" as const; if (words) {
-        s.write("marks", nm[i]!.map((text) => ({ text, weight })), 0, side ? mid - (nm[i]!.length * s.tag * LEAD) / 2 : y); s.write("finding", [{ text: nums[i]!, size: big, weight: "f" }], W, side ? mid - big * 0.62 : y + s.tag * 0.97 - big * 0.97, "end");
-      } if (!i && words && !tile && side) bracket(segs[i]!, mid, h); strip(w, segs[i]!, mid, h); y += rowH;
+        s.write("marks", nm[i]!.map((text) => ({ text, weight })), 0, side ? mid - (nm[i]!.length * s.tag * LEAD) / 2 : y); const size = quiet(w) ? s.tag : big; s.write("finding", [{ text: nums[i]!, size, weight: quiet(w) ? "r" : "f", ...(quiet(w) ? { tone: "muted" as const } : {}) }], W, side ? mid - size * 0.62 : y + s.tag * 0.97 - size * 0.97, "end");
+      } if (!i && words && !tile && side) bracket(segs[i]!, mid, h, quiet(w)); strip(w, segs[i]!, mid, h); y += rowH;
     }); s.h = tile ? Math.max(s.tall!, y) : y + 2;
   }
   const seen = hits.map((q, i) => ({ q, i })).filter((q) => q.q.mid), line = (q: (typeof hits)[number]) => { const c = g.col(r.y[0]), amount = r.y[0] && c?.unit !== "%" && !(S.mark === "thing" || S.mark === "some") ? amountSaid(g, q.q.a) : "", count = q.q.n ? `${number(q.q.n)}${things(g, q.q.n) ? ` ${things(g, q.q.n)}` : ""}` : ""; return amount && count ? `${amount} in ${count}` : amount || count; };

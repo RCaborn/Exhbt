@@ -48,10 +48,10 @@ export function topRow(g: Graph, f: Fact | undefined, V: (number | null)[]): num
 }
 
 /** An upright line, broken wherever words lie across it, so it is drawn after they are written. */
-export function upright(s: Scene, layer: Layer, px: number, from: number, to: number, cls: string): void {
+export function upright(s: Scene, layer: Layer, px: number, from: number, to: number, cls: string, /** Behind every mark, so that a dot on the line stays whole. */ back = false): void {
   const words = s.room.held.filter((b) => b.kind === "label" && px > b.x - 3 && px < b.x + b.w + 3 && b.y < to && b.y + b.h > from).sort((a, b) => a.y - b.y);
   let d = "", y = from; for (const b of words) { if (b.y - 1 > y + 5) d += `M${r1(px)} ${r1(y)}V${r1(b.y - 1)}`; y = Math.max(y, b.y + b.h + 1); }
-  if (y < to - (words.length ? 13 : 4)) d += `M${r1(px)} ${r1(y)}V${r1(to)}`; if (d) s.line(layer, d, cls);
+  if (y < to - (words.length ? 13 : 4)) d += `M${r1(px)} ${r1(y)}V${r1(to)}`; if (back) s.behind(layer, d, cls); else if (d) s.line(layer, d, cls);
 }
 /** A level line behind a row, broken wherever words or a dot lie on it, with no crumbs left between a dot and its number. */
 export function level(s: Scene, layer: Layer, y: number, from: number, to: number, cls: string): void {
@@ -61,7 +61,7 @@ export function level(s: Scene, layer: Layer, y: number, from: number, to: numbe
 }
 /** A name in `n` rows of words, or in one more where that saves its end. What still doesn't fit ends in "…", and the whole name is one press away. */
 export function fitRows(s: Scene, text: string, max: number, weight: Weight, n = 2): string[] {
-  const l = wrap(text, max, s.tag, weight, s.m), wide = (t: string) => s.m(t, s.tag, weight) > max; if (l.length <= n + 1 && !l.some(wide)) return l;
+  const l = wrap(text, max, s.tag, weight, s.m), wide = (t: string) => s.m(t, s.tag, weight) > max; if (l.length <= (n > 1 ? n + 1 : 1) && !l.some(wide)) return l;
   const out: string[] = [""]; let cut = false;
   for (const w of text.trim().split(/\s+/)) { const t = `${out.at(-1)} ${w}`.trim(); if (!wide(t)) out[out.length - 1] = t; else if (out.length < n && out.at(-1)) out.push(w); else { cut = true; if (!out.at(-1)) out[out.length - 1] = w; else if (out.length < n) out.push(w); break; } }
   const last = out.length - 1; if (cut || wide(out[last]!)) { let t = out[last]!; while (t.length > 1 && wide(`${t}\u2026`)) t = /\s\S+$/.test(t) && t.length > 12 ? t.replace(/\s\S+$/, "") : t.slice(0, -1); out[last] = `${t.replace(/[,;:\s(]+$/, "")}\u2026`; }

@@ -106,7 +106,10 @@ const hidden = (l: Laid, cls: RegExp): number => {
   return [...last].filter(([at, i]) => { const [x, y] = at.split(",").map(Number) as [number, number]; return it.slice(i + 1).some((q) => q.kind === "line" && cls.test(q.cls) && [...q.d.matchAll(/M(-?[\d.]+) (-?[\d.]+)(?:V(-?[\d.]+)|h(-?[\d.]+))/g)].some((m) => { const a = Number(m[1]), b = Number(m[2]); return m[3] !== undefined ? Math.abs(x - a) < 1.5 && y > Math.min(b, Number(m[3])) && y < Math.max(b, Number(m[3])) : Math.abs(y - b) < 1.5 && x > a && x < a + Number(m[4]); })); }).length;
 };
 for (const w of [320, 720]) for (const n of [3, 5, 9, 14]) is(`${n} planks a wood, ${w} wide: none lies under the tick at the average`, hidden(layout(planks(n), w, { id: "h" }), /gx-mean/) === 0, hidden(layout(planks(n), w, { id: "h" }), /gx-mean/));
-is("thirty a wood are too many to count, and there the tick lies over them so that it can be seen", hidden(layout(planks(30), 720, { id: "h" }), /gx-mean/) > 0);
+is("nor of thirty a wood, too many to count", hidden(layout(planks(30), 720, { id: "h" }), /gx-mean/) === 0, hidden(layout(planks(30), 720, { id: "h" }), /gx-mean/));
+/** How far a tick stands out over and under the dots it runs behind, at the least. */
+const clearOf = (l: Laid): number => { const it = drawn(l), dots = it.flatMap((q) => (q.kind === "dots" ? q.at : [])); return Math.min(...it.flatMap((q) => (q.kind === "line" && /gx-mean/.test(q.cls) ? [...q.d.matchAll(/M(-?[\d.]+) (-?[\d.]+)V(-?[\d.]+)/g)].flatMap((m) => { const x = Number(m[1]), a = Math.min(Number(m[2]), Number(m[3])), b = Math.max(Number(m[2]), Number(m[3])), on = dots.filter(([p, y]) => Math.abs(p - x) < 3 && y > a - 6 && y < b + 6).map(([, y]) => y); return on.length ? [Math.min(...on) - a, b - Math.max(...on)] : []; }) : []))); };
+for (const w of [320, 720]) for (const n of [3, 5, 9, 14, 30]) is(`${n} planks a wood, ${w} wide: the tick stands out past the dots over it and under it`, clearOf(layout(planks(n), w, { id: "h" })) > 2.5, clearOf(layout(planks(n), w, { id: "h" })));
 /** Three pours at each of six slopes, close together at every one of them. */
 const pours = (): Checked => {
   const x: number[] = [], v: number[] = []; [412, 298, 215, 160, 141, 138].forEach((m, j) => [-3, 1, 4].forEach((d) => { x.push(j * 5); v.push(m + d); }));

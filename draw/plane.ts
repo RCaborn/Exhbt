@@ -24,6 +24,8 @@ export function leftAxis(s: Scene, y: Scale, ts: Tick[], left: number, right: nu
   }
   if (s.words && name) s.write("ground", nameRows(s, name).map((text) => ({ text, size: z, tone: "muted" as const })), 0, top);
 }
+/** Two scales of one measure name it once, on the upright one: "Phone on desk, reaction time" and then "Phone in other room". */
+const once = (foot: string, up: string, measure?: string): string => { if (!measure || !up.toLowerCase().includes(measure.toLowerCase())) return foot; const at = foot.toLowerCase().indexOf(`, ${measure.toLowerCase()}`); return at < 3 ? foot : foot.slice(0, at) + foot.slice(at + 2 + measure.length); };
 export function footAxis(s: Scene, x: Scale, ts: Tick[], foot: number, left: number, right: number, name: string, o: { grid?: number; gap?: number; /** Filled with the numbers that had room. */ shown?: number[] } = {}) {
   const z = tickSize(s), gap = o.gap ?? 6;
   let reach = -Infinity;
@@ -107,7 +109,7 @@ export function plane(s: Scene, g: Graph) {
   const at0 = columns && !show && !lx && kinds <= 12 ? [...new Set(xs)].sort((a, b) => a - b).map((v) => ({ v, text: number(v, xc.dp ?? 0) })) : null, clear = !!at0?.every((t, k) => !k || x(t.v) - x(at0[k - 1]!.v) > (s.m(t.text, z, "r") + s.m(at0[k - 1]!.text, z, "r")) / 2 + 9);
   const xt = show ? dateTicks(x0, x1, nx, show) : lx ? logTicks(x0, x1, nx) : clear ? at0! : same ? yt : ticks(x0, x1, nx).filter((t) => t.v >= Math.min(...xs) - 1e-9 || !columns);
   leftAxis(s, y, yt, left, right, title, 0, { grid: rows.length < 400 && !same });
-  let end = footAxis(s, x, xt, foot, left, right, show ? datesOf(g.title(xn), undated(Math.min(...xs), Math.max(...xs), xt, show)) : g.title(xn));
+  let end = footAxis(s, x, xt, foot, left, right, show ? datesOf(g.title(xn), undated(Math.min(...xs), Math.max(...xs), xt, show)) : once(g.title(xn), title, r.names.measure));
   frame(s, left, top, right, foot);
   if (!ly && y0 > 0 && !flip) s.said.push(startsAt(y0, yt, (t) => unit(t, yc.unit), "The upright scale"));
   if (lx || ly) s.said.push(lx && ly ? "Both scales are logarithmic" : `The ${ly ? "upright" : "across"} scale is logarithmic`);
@@ -147,7 +149,7 @@ export function plane(s: Scene, g: Graph) {
       pts.forEach(([a, b], k) => { d += k && !(cut !== undefined && vs[k - 1] < cut && vs[k] >= cut) ? `L${r1(a)} ${r1(b)}` : `M${r1(a)} ${r1(b)}`; });
       // Two groups take their own shades and a plain line; one group gets ink, with a bar at each average.
       if (fit === null || q.name !== by!.levels![fit]) s.line("guides", d, `gx-run ${q.shade === "ink" ? "gx-ink" : q.shade === "strong" ? "gx-s-strong" : "gx-s-deep"}`);
-      if (q.shade === "ink") { const bar = Math.min(gap, 10); for (const c of ["gx-mean-back", "gx-mid"]) s.line("guides", pts.map(([a, b]) => `M${r1(a - bar)} ${r1(b)}h${r1(2 * bar)}`).join(""), c); for (const [a, b] of pts) s.room.line([a - bar, b], [a + bar, b], 2, false, true); }
+      if (q.shade === "ink") { const bar = Math.min(gap, 10); s.behind("guides", pts.map(([a, b]) => `M${r1(a - bar)} ${r1(b)}h${r1(2 * bar)}`).join(""), "gx-mid"); for (const [a, b] of pts) s.room.line([a - bar, b], [a + bar, b], 2, false, true); }
       pts.forEach((p, k) => { if (!k || (cut !== undefined && vs[k - 1] < cut && vs[k] >= cut)) return; s.room.line(pts[k - 1]!, p, 2); });
       ends.push({ shade: q.shade, name: q.name, pts });
       // "From 65 mm to 34 mm": an average the title gives is marked and printed where it stands on the line.
@@ -281,7 +283,7 @@ function differences(s: Scene, g: Graph, rows: number[], X: (number | null)[], Y
   const f = g.r.facts.find((q) => q.kind === "diff" && q.cols.length === 2), m = f?.value ?? mean(d);
   // Its number stands clear over the zero line, to the right of its own line, or to the left where the edge is in the way.
   const said = `${m > 0 ? "+" : ""}${f?.text ?? number(m, (yc.dp ?? 0) + (far < 10 ? 1 : 0))} on average`, over = x(m) + 6 + s.m(said, s.tag, "b") > s.w - EDGE;
-  s.line("finding", `M${r1(x(m))} ${r1(base - high - 24)}V${r1(base + 6)}`, "gx-mean");
+  s.behind("finding", `M${r1(x(m))} ${r1(base - high - 24)}V${r1(base + 6)}`, "gx-mean");
   s.write("finding", [{ text: said, weight: "b" }], x(m) + (over ? -6 : 6), base - high - 32, over ? "end" : "start", { halo: true });
   void all;
   return footAxis(s, x, ts.map((t) => ({ v: t.v, text: (t.v > 0 ? "+" : "") + t.text })), base + 6, left, right, "", { gap: 0 });

@@ -10,6 +10,9 @@ const v = (name: string) => { const t = THEME_VARS.find((q) => q.name === name);
  * the build drops the plain one, only where the browser has it, and solid for less transparency, more contrast and
  * forced colours. On paper they aren't there.
  *
+ * In a reader's contrast theme a browser changes the letters of a page and leaves a drawing's own colours be, so the
+ * theme's variables are set to the reader's there. Dark and light stay two shades of one colour, and the greys stay grey.
+ *
  * Of the widths the server drew, the one nearest its box is shown, up to a quarter larger or a seventh smaller, so a
  * box up to 864 px wide has a gap of 24 px at its side at most. The sizes are for drawings of 340, 520 and 720 px. A
  * figure that `feel` will redraw (`live`) is shown at its own size until then: rows keep their height at any width, so
@@ -44,7 +47,7 @@ export const GRAPH_CSS = `
 .gx-f{font-family:${v("--g-font-figures")};font-weight:600;letter-spacing:-.025em}
 .gx-mute{fill:${v("--g-muted")}}
 .gx-halo{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-halo")}*1.2);stroke-linejoin:round;paint-order:stroke}
-.gx-soft,.gx-s-soft{--c:${v("--g-soft")}}.gx-strong,.gx-s-strong{--c:${v("--g-strong")}}.gx-quiet,.gx-s-quiet{--c:${v("--g-quiet")}}.gx-ink,.gx-s-ink{--c:${v("--g-ink")}}
+.gx-soft,.gx-s-soft{--c:${v("--g-soft")}}.gx-strong,.gx-s-strong{--c:${v("--g-strong")}}.gx-quiet,.gx-s-quiet{--c:${v("--g-quiet")}}.gx-ink,.gx-s-ink{--c:${v("--g-ink")}}.gx-pale,.gx-s-pale{--c:color-mix(in oklab,${v("--g-quiet")} 66%,${v("--g-ground")})}
 .gx-s-deep{--c:color-mix(in oklab,${v("--g-soft")} 82%,${v("--g-strong")})}
 .gx-m{fill:none;stroke:var(--c);stroke-width:var(--w)}
 .gx-dot{stroke-linecap:round}.gx-block{stroke-linecap:square;stroke-width:calc(var(--w)*.86)}
@@ -60,9 +63,7 @@ export const GRAPH_CSS = `
 .gx-dots{stroke-dasharray:1 4.5;stroke-linecap:round;stroke-width:${v("--g-line")}}
 .gx-run{stroke:var(--c);stroke-width:calc(${v("--g-line")}*1.15)}
 .gx-span{stroke-width:calc(${v("--g-line")}*2.4);stroke-linecap:butt}
-.gx-level-back{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-line")}*2);opacity:.8}
 .gx-level{stroke-width:calc(${v("--g-line")}*1.25)}
-.gx-mean-back{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-line")}*2.5);stroke-linecap:butt;opacity:.9}
 .gx-mean,.gx-mid{stroke-width:calc(${v("--g-line")}*1.2);stroke-linecap:butt}
 .gx-whisk{stroke:var(--c);stroke-width:calc(${v("--g-hair")}*1.35);stroke-linecap:butt}
 .gx-lead{stroke-width:${v("--g-hair")}}
@@ -95,7 +96,10 @@ export const GRAPH_CSS = `
 .gx-jumps button:focus-visible{outline:2px solid ${v("--g-focus")};outline-offset:3px}
 .gx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){.gx-tip,.gx-grip{background:${v("--g-ground")};-webkit-backdrop-filter:none;backdrop-filter:none}}
-@media (forced-colors:active){.gx-tip,.gx-grip{border:1px solid}}
+@media (forced-colors:active){.gx-tip,.gx-grip{border:1px solid}.gx-tip i{forced-color-adjust:none}
+.gx-figure,.gx{--g-ground:Canvas;--g-ink:CanvasText;--g-muted:CanvasText;--g-faint:CanvasText;--g-frame:CanvasText;--g-focus:Highlight;--g-strong:color-mix(in oklab,Highlight 62%,CanvasText);--g-soft:color-mix(in oklab,Highlight 80%,Canvas);--g-quiet:color-mix(in oklab,CanvasText 60%,Canvas);--g-grid:color-mix(in oklab,CanvasText 32%,Canvas)}}
+@media (prefers-contrast:more) and (forced-colors:none){.gx-each,.gx-foot{color:${v("--g-ink")}}.gx-mute{fill:${v("--g-ink")}}.gx-grid{stroke:${v("--g-faint")}}.gx-tick,.gx-axis,.gx-frame{stroke:${v("--g-ink")}}.gx-open{stroke:${v("--g-ink")}}
+.gx-soft,.gx-s-soft{--c:color-mix(in oklab,${v("--g-soft")} 78%,${v("--g-ink")})}.gx-strong,.gx-s-strong{--c:color-mix(in oklab,${v("--g-strong")} 70%,${v("--g-ink")})}.gx-quiet,.gx-s-quiet{--c:color-mix(in oklab,${v("--g-quiet")} 62%,${v("--g-ink")})}.gx-pale,.gx-s-pale{--c:color-mix(in oklab,${v("--g-quiet")} 92%,${v("--g-ink")})}}
 @media (prefers-reduced-motion:reduce){.gx-grip{transition:none}}
 @media print{.gx-more::details-content{content-visibility:visible;block-size:auto}.gx-tip,.gx-grip,.gx-jumps,.gx-over{display:none}}
 `.trim();

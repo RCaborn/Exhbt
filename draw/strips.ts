@@ -1,5 +1,5 @@
 import { BIG, cap, EDGE, fitRows, flag, flank, fronted, held, lighter, noteLine, under, upright } from "./kit";
-import { FEW, pile, r1, radius } from "./marks";
+import { pile, r1, radius } from "./marks";
 import { folded, inTitle, stepsOf } from "./order";
 import type { Box } from "./place";
 import { footAxis, heart, order, tickSize } from "./plane";
@@ -192,14 +192,12 @@ export function strips(s: Scene, g: Graph) {
   // A tick with a number over it has to say what the number is: one word beside the first of them, or a line under the graph where there is no room for it.
   let what = mid && !slow && says ? printed.findIndex((t, k) => !!t && sets[k]!.is.length > 1) : -1; const kindly = useMean ? "average" : "median";
   // Each group's middle: an ink tick that opens round the marks, with its value printed over it.
-  const counted = !opened && Math.max(...sets.map((q) => q.is.length)) <= FEW, spots: Box[] = [], over1: { k: number; b: Box; own: Box; size: number }[] = []; let number1: Box | undefined;
+  const spots: Box[] = [], over1: { k: number; b: Box; own: Box; size: number }[] = []; let number1: Box | undefined;
   if (mid) sets.forEach((q, k) => {
     const v = middles[k]; if (v === undefined || (q.is.length === 1 && !printed[k])) return;
     const text = large.has(k) && same(k) ? note!.big! : printed[k]!, px = x(v), h = opened ? reach[k]! + 2 + stub : tile ? reach[k]! + 3 : text ? reach[k]! + 5 : reach[k]! * 0.6 + 3, size = large.has(k) ? big : s.tag, weight = large.has(k) ? "f" as const : "b" as const;
-    // It lies over its own readings, whichever step of the drawing they come with, and a thin edge in the ground's colour keeps it apart from them.
-    const tick = opened ? `M${r1(px)} ${r1(base[k]! - h)}v${stub}M${r1(px)} ${r1(base[k]! + h)}v${-stub}` : `M${r1(px)} ${r1(base[k]! - h)}V${r1(base[k]! + h - 3)}`, layer = !(by && !picked && !tail) && q.is.some(hot) ? "finding" as const : "guides" as const; const lies = counted ? q.is.filter((i) => Math.abs(at(i)[0] - px) < bold + 3) : []; if (q.is.length > 1 && !counted) s.line(layer, tick, "gx-mean-back"); s.line(layer, tick, `gx-mean${text || tile ? "" : " gx-faded"}`);
-    // Few enough to count, every one of them shows: those the tick would hide lie over it.
-    for (const on of [false, true]) s.marks(layer, on ? "strong" : "soft", lies.filter((i) => hot(i) === on).map(at), on ? bold : rad, { sole: true });
+    // It lies behind its own readings and stands clear of them at both ends, whichever step of the drawing they come with.
+    const tick = opened ? `M${r1(px)} ${r1(base[k]! - h)}v${stub}M${r1(px)} ${r1(base[k]! + h)}v${-stub}` : `M${r1(px)} ${r1(base[k]! - h)}V${r1(base[k]! + h - (q.is.length > 1 ? 0 : 3))}`, layer = !(by && !picked && !tail) && q.is.some(hot) ? "finding" as const : "guides" as const; s.behind(layer, tick, `gx-mean${text || tile ? "" : " gx-faded"}`);
     s.room.line([px, base[k]! - h], [px, base[k]! + h - 3], opened ? 5 : 1);
     if (!text) return;
     const w = s.m(text, size, weight) + 1;
@@ -261,7 +259,7 @@ export function strips(s: Scene, g: Graph) {
   }
   // The zero line and the limit are drawn last, opened wherever words lie across them.
   if (!show && !log && lo < 0 && hi > 0) upright(s, "ground", x(0), head + 2, foot, "gx-axis");
-  if (r.guide?.kind === "level") for (const px of aims) upright(s, "guides", px, head + 2, foot, "gx-guide");
+  if (r.guide?.kind === "level") for (const px of aims) upright(s, "guides", px, head + 2, foot, "gx-guide", true);
   s.h = Math.max(s.h, end + 2); under(s, after);
   const nm = short(g.name(vn)), extra = g.data.cols.filter((c) => c !== vc && c !== by && c.type !== "label" && c.v);
   s.hits = { x: rows.map((i) => at(i)[0]), y: rows.map((i) => at(i)[1]), shade: rows.map((i) => (hot(i) ? "strong" : "soft")), steps: order(rows, H.length && H.length < rows.length ? H : rows, vs, vs),
@@ -377,7 +375,7 @@ export function few(s: Scene, g: Graph, stacked = false): void {
     if (side) s.write(on, [{ text: label, size: h, weight: hot ? "f" : "r" }], over ? a - edge : a + edge, b - h * 0.62, over ? "end" : "start", { halo: true });
     else s.write(on, [{ text: label, size: hot ? 22 : s.tag, weight: hot ? "f" : "r" }], s.w, b - R - 8 - (hot ? 22 : s.tag) * 1.24, "end");
   });
-  if (aim && (side || two)) upright(s, "guides", x(aim.value), top - 6, foot, "gx-guide gx-dots");
+  if (aim && (side || two)) upright(s, "guides", x(aim.value), top - 6, foot, "gx-guide gx-dots", true);
   s.h = Math.max(s.h, end + 2);
   s.hits = { x: at.map((p) => p[0]), y: at.map((p) => p[1]), shade: at.map((_, k) => (hots.has(k) ? "strong" : "soft")), steps: at.map((_, k) => k), read: (k) => ({ title: vals[k].v.text + (vals[k].v.pm ? ` ± ${number(vals[k].v.pm!, dp)}` : ""), rows: [{ text: vals[k].name }] }) };
 }

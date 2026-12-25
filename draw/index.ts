@@ -17,7 +17,7 @@ import { small } from "./small";
 import { ofWhole, shareCells, shares } from "./parts";
 import { grouped } from "./rows";
 import { calendar, time } from "./run";
-import { spreads } from "./curves";
+import { dotted, spreads } from "./curves";
 import { conditions, match } from "./slice";
 import { mean, median } from "./scale";
 import { whole, wholeCount, wholeSaid, wholeTable } from "./whole";
@@ -46,6 +46,8 @@ export type Options = {
   id?: string;
   /** Leaves to the press what the page has no words left for: the counts beside a column of percentages, and a note that says only what the page has already. */
   brief?: boolean;
+  /** How many words too many the page still has. A long list of rows gives up the names its title doesn't need, and says how many. */
+  over?: number;
   /** False leaves out the title's own share or change, "21% less" beside the number it is told of, where the page has no words left for it. */
   sums?: boolean;
   /** Leaves the note to the press, on a page with too many words in view to say as well where a scale with no numbers starts. */
@@ -83,7 +85,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   const r = cut.recipe, look = o.look ?? readLook(), m = o.measure ?? guess(look.wide), data = rowsOf(cut);
   let keys = false;
   const at = (head: number, last: boolean, wide = width, tall = o.height) => {
-    const blank = () => new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), s = blank(), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief; G.sums = o.sums !== false && o.words !== false; s.hopes = G.hopes; s.keys = keys; s.mute = !G.loud();
+    const blank = () => new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), s = blank(), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief; G.over = o.over ?? 0; G.sums = o.sums !== false && o.words !== false; s.hopes = G.hopes; s.keys = keys; s.mute = !G.loud();
     if (own) {
       // A person can empty every cell of a column. Nothing stands then, and what was begun is dropped.
       const bare = data.cols.some((c) => c.v?.every((v) => v === null)); if (data.rows) try { if (tall) { own.tile(s, G); s.h = tall; } else own.draw(s, G); if (s.hits.x.length) return s; } catch (e) { if (!bare) throw e; }
@@ -192,20 +194,21 @@ function counted0(g: Checked, n: number, short: boolean | "least", always: boole
   const rows = (k: number) => (k === 1 ? r.names.row! : r.names.rows ?? plural(r.names.row!, k)), of = Number(/^\d[\d,]*/.exec(r.holds ?? "")?.[0].replace(/,/g, "") ?? NaN);
   // "54 swimmers in 3 age bands", and "70 readings from 14 swatches" where each thing was measured more than once.
   const many = `${r.holds && !(of < n) ? `${r.holds} in ` : ""}${number(n)} ${rows(n)}${of < n ? ` from ${r.holds}` : ""}${r.only ? ` ${r.only}` : ""}`;
-  const /* "each dot an average" */ mid = is.replace(/^Each (.+) is (.+)\.$/, "each $1 $2"), shown = short === "least" || always || r.holds || r.only || r.thin ? "" : " shown";
+  const /* "each dot an average" */ mid = is.replace(/^Each (.+) is (.+)\.$/, "each $1 $2"), shown = short === "least" || always || r.holds || r.only || r.thin ? "" : " shown",
+    /* A student's own average is still one dot for that student. Only a row called a reading, whose dot is an average of several, is neither. */ own1 = !r.holds && !r.only && !r.thin && !/^(?:reading|measurement|observation|result|value|score|rating|figure|number|sample)$/i.test(r.names.row);
   // In a table of a few rows a row is a name or a point, and in a wide one each thing is a line.
   if (r.small) { const lines = r.small === "run" && r.by ? rowsOf(g).cols.find((c) => c.name === r.by)?.levels?.length ?? 0 : 0; if (!always && r.small === "run" && r.by && lines < 2) return "";
     // The line is left out where it adds nothing. Where rows were left out it says how many are drawn. Otherwise it goes for a few rows, or up to a dozen when the page already says what they are, and the points of one line, whose steps are named under it.
     // It goes too when the title gives the number itself, "13 of 16 dogs", and when the rows are steps of one scale: nobody counts percentiles.
     const things = lines || n, steps = ["names", "pair", "sides"].includes(r.small) && !!stepsOf(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []); if (!always && spare(g) && (things < 4 || steps || (r.small !== "points" && saysNumber(new Graph(r, rowsOf(g)).words(r.title), things) && named(g)) || (r.small === "run" && !r.by && n <= 12) || (r.small !== "points" && things <= 12 && (named(g) || labelled(g))))) return short ? "" : is;
     const one1 = r.holds ? ` for each ${r.names.row}` : " each", by = (r.names[r.by ?? ""] ?? "").toLowerCase(), own = by.split(/\s+/).pop() === r.names.row.toLowerCase().split(/\s+/).pop() || !/^[a-z][a-z ]+$/.test(by) || /s$/.test(by);
-    if (!lined && m.is) return short || !is ? `${many}${shown}.` : `${many}, ${mid}.`;
+    if (!lined && m.is && (short || is || !own1)) return short || !is ? `${many}${shown}.` : `${many}, ${mid}.`;
     // The rows of a graph of lines are its points, so what they are is said with the lines they make up.
     const t = lines && !own ? `${many}${by === "kind" ? "" : ","} ${by === "kind" ? `in ${number(lines)} lines` : `one line for each ${by}`}.` : lines ? `${number(lines)} ${rows(lines)}, one line each.` : r.small === "pair" ? `${many}, one line${one1}.` : r.small === "sides" ? `${many}, ${marks.two}${one1}.` : r.small === "run" && r.y.length > 1 ? `${many}, ${marks.two}${one1}.` : `${many}, one ${marks.one}${one1}.`; return is && !short ? `${t.slice(0, -1)}; ${is.charAt(0).toLowerCase()}${is.slice(1)}` : t; }
   // Where only some of the rows are drawn, nothing is drawn for each of them: another line says how many are.
   const some = !!r.thin && r.thin.shown < r.thin.of;
   // With no room for what a mark is, "300 seeds shown" still says what the number counts. Alone, "300 seeds" is a scrap.
-  return short ? `${many}${shown}.` : r.form === "spreads" ? `${many}, all of them counted.` : marks.large ? /* "70 readings from 14 swatches, and their averages": the averages are the readings', and not the swatches'. */ `${many}${r.holds || r.only ? "," : ""} and their ${marks.large}.` : some || n > 2000 ? `${many}.` : r.form === "calendar" ? `${many}, one line each.` : is ? `${many}, ${mid}.` : m.is ? `${many}${shown}.` : `${many}, ${r.form === "time" && !r.by && r.y.length > 1 ? marks.two : `one ${marks.one}`} each.`;
+  return short ? `${many}${shown}.` : r.form === "spreads" ? (r.y.length < 2 && dotted(new Graph(r, rowsOf(g))) < n ? `${many} counted, ${number(dotted(new Graph(r, rowsOf(g))))} drawn.` : `${many}, all of them counted.`) : marks.large ? /* "70 readings from 14 swatches, and their averages": the averages are the readings', and not the swatches'. */ `${many}${r.holds || r.only ? "," : ""} and their ${marks.large}.` : some || n > 2000 ? `${many}.` : r.form === "calendar" ? `${many}, one line each.` : is ? `${many}, ${mid}.` : m.is && !own1 ? `${many}${shown}.` : `${many}, ${r.form === "time" && !r.by && r.y.length > 1 ? marks.two : `one ${marks.one}`} each.`;
 }
 /** Whether the count line of a small table says only what can be seen. Where rows were left out it is needed: it says how many are drawn. */
 export const spare = (g: Checked): boolean => { const r = g.recipe; return !!r.small && !r.holds && !r.only && !r.notes?.some((t) => /* What was typed after a number isn't a row. */ !/^Typed with a /.test(t) && /left out|\bmissing\b|\b(?:is|are)n't drawn|\bonly$/.test(t)); };

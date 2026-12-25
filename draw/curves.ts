@@ -8,6 +8,10 @@ import { DOT, LEAD, type Graph, type Line, type Scene, type Shade } from "./scen
 import { number, reads, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
+/** The most dots a set's strip has, on a phone as on a wide page, so that one line over the graph can say how many are drawn. */
+const STRIP = 2600;
+/** How many of the rows have a dot, where some of a very long set haven't. */
+export const dotted = (g: Graph): number => { const by = g.col(g.r.by), V = g.r.y.map((n) => g.val(n)), n = (v: (number | null)[]) => Math.min(STRIP, v.filter((q) => q !== null).length); return by?.levels ? by.levels.reduce((a, _, k) => a + n(V[0]!.filter((_, i) => by.v![i] === k)), 0) : V.reduce((a, v) => a + n(v), 0); };
 /** Room between an upright line and the words that hang from it. */
 const PAD = 7;
 /** What hangs from an upright line: its words, how many of its rows are the name, what follows the name on the same row, what kind of number the large one is, and how tall the words under that are. */
@@ -106,7 +110,7 @@ export function spreads(s: Scene, g: Graph) {
   });
   // Every row, one fine dot each, scattered across its set's band so none hides another.
   const strip = s.phone ? 28 : 34; let ry = foot + 10;
-  const thin = (v: number[]) => { const cap = !s.words ? 220 : s.phone ? 900 : 2600; if (v.length > cap) s.said[0] = `${sets.every((q) => q.v.length > cap) ? "Each set shows" : "Sets show up to"} ${number(cap)} ${marksOf(sets.map((_, j) => s.look[shade(j)])).all}, chosen evenly`; return v.length <= cap ? v : v.filter((_, i) => Math.floor((i * cap) / v.length) !== Math.floor(((i - 1) * cap) / v.length)); };
+  const thin = (v: number[]) => { const cap = !s.words ? 220 : STRIP; if (v.length > cap) s.said[0] = `${sets.every((q) => q.v.length > cap) ? "Each set shows" : "Sets show up to"} ${number(cap)} ${marksOf(sets.map((_, j) => s.look[shade(j)])).all}, chosen evenly`; return v.length <= cap ? v : v.filter((_, i) => Math.floor((i * cap) / v.length) !== Math.floor(((i - 1) * cap) / v.length)); };
   sets.forEach((q, k) => { s.marks(on1[k] ? "groups" : "marks", shade(k), thin(q.v).map((v, i): [number, number] => [x(v), ry + 2 + ((i * 0.61803) % 1) * (strip - 8)]), (s.look.dot / 2) * (q.v.length > 700 ? 0.55 : 0.9)); ry += strip; });
   const ts = log ? logTicks(lo, hi, s.phone ? 6 : 9) : ticks(lo, hi, s.phone ? 5 : 9);
   const end = footAxis(s, x, ts, ry, left, right, g.title(r.y[0]!), { gap: 1 });
@@ -123,7 +127,7 @@ export function spreads(s: Scene, g: Graph) {
   if (told) {
     const said = own!.kind === "p95" ? `Each tall line has 95% of its ${g.many()} to the left` : centre ? (told1 ? `The upright lines are ${own!.kind === "mean" ? "averages" : "medians"}` : `The tall lines are ${own!.kind === "mean" ? "averages" : "medians"}`) : `Each tall line marks the ${own!.kind === "max" ? "highest" : "lowest"}`; s.said.push(said);
     const tops = mids.map((_, k) => (centre ? (hung.all.find((q) => q.k === k) ? head(hung.all.find((q) => q.k === k)!) + 2 : top - 4) : foot - band!.yy));
-    s.line("finding", mids.map((v, k) => `M${r1(v)} ${r1(foot)}V${r1(tops[k]!)}`).filter((d, k, l) => l.indexOf(d) === k).join(""), "gx-mean");
+    s.behind("finding", mids.map((v, k) => `M${r1(v)} ${r1(foot)}V${r1(tops[k]!)}`).filter((d, k, l) => l.indexOf(d) === k).join(""), "gx-mean");
     mids.forEach((v, k) => s.room.line([v, tops[k]!], [v, foot], 1));
   }
   if (band) {
