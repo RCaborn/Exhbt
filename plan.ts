@@ -114,6 +114,8 @@ export type Cell = {
 };
 export type Copied = {
   kind: Exclude<Kind, "none">;
+  /** Two things over two occasions, and the one that is ahead on the first is behind on the second: two lines that cross. */
+  swap?: true;
   /** The measure without its unit, and the unit as a short mark after a number ("%", "s", "MPa"), or a longer one for the axis alone ("syllables a second"). */
   measure: string;
   unit?: string;
@@ -213,6 +215,8 @@ export type Drawn = {
   plain?: Checked;
   /** Which of the two the page shows first. */
   show: "every" | "plain" | "none";
+  /** The rows are two lines that cross (entire.ts). That they do is worked out, so nobody is asked what they show. */
+  swap?: true;
   behind?: Behind;
   /** At most three, in plain words, for the person. */
   questions: string[];

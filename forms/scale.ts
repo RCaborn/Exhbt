@@ -1,5 +1,6 @@
 import { finished } from "./finished";
 import { answers, beside, cap, fine, finish, fitRows, groups, low, made, number, plural, r1, say, set, short, squash, titleOf, word, EDGE, LEAD } from "./kit";
+import { sameWord, wordsOf } from "../alike";
 import { counted, said } from "./cross";
 import { against, readAnswers, shapeOf, type Shape } from "./steps";
 import { tickSize } from "../draw/plane";
@@ -27,9 +28,17 @@ function rowsOf(g: Graph): Row[] {
   const K = steps(g).length, S = Array.from({ length: K }, (_, k) => g.val(`s${k + 1}`)), [a, b] = cutOf(g); return (g.col("name")?.v ?? []).map((_, i) => { const n = S.map((s) => s[i] ?? 0), all = add(n) || 1, pct = (v: number[]) => (100 * add(v)) / all; return { i, name: word(g, "name", i), n, all, left: pct(n.slice(0, a)), mid: pct(n.slice(a, b)), right: pct(n.slice(b)) }; });
 }
 const keysIn = (g: Graph): string[] => g.r.facts.filter((f) => f.key && g.r.title.includes(`{${f.id}}`)).map((f) => f.key!);
+/**
+ * The statement a title speaks of. Statements on one form share most of their words, "lessons" in every other one, and a title has those too with the word for who
+ * was asked: a word counts for more the fewer statements have it, and who was asked counts for nothing. Where no statement is ahead of the rest it is the first that is named.
+ */
+function nearest(names: string[], title: string, who: string): number {
+  const mine = wordsOf(title).filter((w) => !w.small && w.w.length > 2 && !wordsOf(who).some((q) => sameWord(q, w) >= 0.75)), W = names.map((n) => wordsOf(n).filter((w) => !w.small)), same = (a: (typeof mine)[number], b: (typeof mine)[number]) => a.w === b.w || sameWord(a, b) >= 0.8, of = mine.map((w) => W.filter((l) => l.some((q) => same(q, w))).length), score = W.map((l) => mine.reduce((n, w, i) => n + (of[i]! && l.some((q) => same(q, w)) ? 1 / of[i]! ** 2 : 0), 0)), top = Math.max(...score), lead = [...score].sort((a, b) => b - a)[1] ?? 0;
+  return top > 0 && top >= lead * 1.4 ? score.indexOf(top) : said(names, title)[0]?.k ?? -1;
+}
 /** The statement the title is about, and the side of the line it speaks of: the side its number is on, or else the larger. */
 function focusOf(g: Graph, R: readonly Row[] = rowsOf(g)): { row: number; side: "left" | "right" } | null {
-  const k = keysIn(g).map((x) => /^(left|right|top|foot|some|none):(.*)$/.exec(x)).find(Boolean), t = titleOf(g), i = k ? R.findIndex((r) => r.name === k[2]) : R.findIndex((r) => (g.r.strongs ?? []).includes(r.name)), at = i >= 0 ? i : (said(R.map((r) => r.name), t)[0]?.k ?? -1); if (at < 0) return null;
+  const k = keysIn(g).map((x) => /^(left|right|top|foot|some|none):(.*)$/.exec(x)).find(Boolean), t = titleOf(g), close = () => nearest(R.map((r) => r.name), t, folk(g)), S = R.flatMap((r, j) => ((g.r.strongs ?? []).includes(r.name) ? [j] : [])), n = !k && S.length !== 1 ? close() : -1, i = k ? R.findIndex((r) => r.name === k[2]) : S.length > 1 && S.includes(n) ? n : S[0] ?? -1, at = i >= 0 ? i : n >= 0 ? n : close(); if (at < 0) return null;
   const r = R[at]!; return { row: at, side: k ? (/^(?:left|foot|none)$/.test(k[1]!) ? "left" : "right") : NOT.test(t) && against1(t, r.name) || r.left > r.right ? "left" : "right" };
 }
 

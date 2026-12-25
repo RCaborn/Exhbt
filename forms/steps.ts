@@ -77,6 +77,15 @@ const once = (names: string[]): string[] => names.map((n, i) => { const k = name
 
 /* ---------------- the shapes ---------------- */
 
+/** SD, D, N, A and SA over the columns of a finished tally: what those letters stand for on every such form. SD alone is a standard deviation, so the four that disagree and agree all have to be there. */
+const LETTERS: Record<string, string> = { sd: "Strongly disagree", d: "Disagree", n: "Neither", nd: "Neither", nn: "Neither", nad: "Neither", u: "Undecided", a: "Agree", sa: "Strongly agree" };
+/** The answer each column of a finished table is for: its own words, or what its letters stand for. */
+function stepNames(t: Table, cols: readonly Col[]): (c: Col) => string { const l = new Set(cols.map((c) => squash(c.code ?? c.name).toLowerCase())), all = ["sd", "d", "a", "sa"].every((k) => l.has(k)); return (c) => (all ? LETTERS[squash(c.code ?? c.name).toLowerCase()] : undefined) ?? sayCol(t, c.name); }
+/** The rows of a finished tally: a line under it that fills one column alone is of another list typed on the same sheet. */
+const tallied = (cols: readonly Col[], rows: readonly number[]): number[] => rows.filter((i) => cols.filter((c) => has(c, i)).length > 1);
+/** "S1. The room was warm." is called by its words, where every line has such a number. */
+const unnumbered = (names: string[]): string[] => { const cut = names.map((n) => n.replace(/^(?:[A-Z]{1,2}\d{1,2}[a-z]?|\d{1,2})\s*[.):-]\s+(?=\S)/, "")); return names.length > 1 && cut.every((c, i) => c !== names[i] && c.length > 3) ? cut.map((c) => c.replace(/(?<=[a-z])\.$/, "")) : names; };
+
 export type Shape = { shape: "raw"; cols: string[] } | { shape: "codes"; cols: string[] } | { shape: "long"; name: string; step: string; n?: string } | { shape: "counts"; name: string; cols: string[] } | { shape: "across"; name: string; cols: string[] };
 /** In which shape a table holds answers to two statements or more, if it does. */
 export function shapeOf(t: Table, m: Material): Shape | null {
@@ -94,7 +103,7 @@ export function shapeOf(t: Table, m: Material): Shape | null {
     if (key && key.hi - key.lo > 2 && key.hi - key.lo < 11) { const fit = set.filter((q) => q.v.every((v) => key.skip.has(v) || v >= key.lo && v <= key.hi) && (!!wide || q.v.filter((v) => !key.skip.has(v)).length >= (key.hi - key.lo + 1) * 0.6)); if (fit.length > 1 && fit.length < 25) return { shape: "codes", cols: fit.map((q) => q.c.name) }; }
   }
   // A finished table: the steps along the top, or down the side.
-  const name = namer(t), heads = mine.filter((c) => c !== name && c.num), step = heads.filter((c) => standing(sayCol(t, c.name))); if (name && step.length > 2 && ladder(step.map((c) => sayCol(t, c.name))) && rows.length < 25 && rows.every((i) => step.some((c) => has(c, i)))) return { shape: "counts", name: name.name, cols: step.map((c) => c.name) };
+  const name = namer(t), heads = mine.filter((c) => c !== name && c.num), saysOf = stepNames(t, heads), step = heads.filter((c) => standing(saysOf(c))), fullRows = tallied(step, rows); if (name && step.length > 2 && ladder(step.map(saysOf)) && fullRows.length > 1 && fullRows.length < 25 && (fullRows.length === rows.length || fullRows.length >= 3 && rows.every((i) => step.some((c) => has(c, i))))) return { shape: "counts", name: name.name, cols: step.map((c) => c.name) };
   if (name && rows.length > 2 && rows.length < 12) { const L = rows.map((i) => name.raw[i]!), fine = L.filter((l) => standing(l) || SKIPPED.test(l)); if (fine.length === L.length && ladder(L)) { const cs = heads.filter((c) => !/^(?:total|n|all|sum|overall|mean|average)\b/i.test(c.name) && c.unit === heads[0]!.unit); if (cs.length > 1 && cs.length < 25) return { shape: "across", name: name.name, cols: cs.map((c) => c.name) }; } }
   return null;
 }
@@ -115,8 +124,8 @@ function answersOf(t: Table, m: Material, s: Shape): Answers | null {
     const a = col(s.name), b = col(s.step), v = s.n ? col(s.n) : undefined, l = ladder(b.levels!); if (!l) return null; const at = new Map(l.steps.map((w, i) => [w.toLowerCase(), i])), names = a.levels!.filter((_, k) => rows.some((i) => a.lv![i] === k)), n = names.map(() => l.steps.map(() => 0)); for (const i of rows) { const k = names.indexOf(a.levels![a.lv![i]!] ?? ""), j = at.get(squash(b.levels![b.lv![i]!] ?? "").toLowerCase()); if (k >= 0 && j !== undefined) n[k]![j]! += v ? (has(v, i) ? v.num![i]! : 0) : 1; }
     const share = shares(n, v?.unit); return { names: names.map((x) => squash(x)), n, ...sided(l), share, ...(v ? {} : { people: Math.max(...n.map((r) => r.reduce((x, y) => x + y, 0))) }), notes };
   }
-  const name = col(s.name), cs = s.cols.map(col), across = s.shape === "across", l = ladder(across ? rows.map((i) => name.raw[i]!) : cs.map((c) => sayCol(t, c.name))); if (!l) return null; const at = (w: string) => l.steps.findIndex((x) => x.toLowerCase() === squash(w).toLowerCase()), names = across ? cs.map((c) => statement(t, m, c)) : rows.map((i) => squash(name.raw[i]!)), n = names.map(() => l.steps.map(() => 0));
-  rows.forEach((i, r) => cs.forEach((c, k) => { const j = at(across ? name.raw[i]! : sayCol(t, c.name)); if (j >= 0 && has(c, i)) n[across ? k : r]![j]! += c.num![i]!; })); const share = shares(n, cs[0]!.unit); return { names: once(names), n, ...sided(l), share, notes };
+  const name = col(s.name), cs = s.cols.map(col), across = s.shape === "across", saysOf = stepNames(t, t.cols), mine = across ? rows : tallied(cs, rows), l = ladder(across ? rows.map((i) => name.raw[i]!) : cs.map(saysOf)); if (!l) return null; const at = (w: string) => l.steps.findIndex((x) => x.toLowerCase() === squash(w).toLowerCase()), names = across ? cs.map((c) => statement(t, m, c)) : unnumbered(mine.map((i) => squash(name.raw[i]!))), n = names.map(() => l.steps.map(() => 0));
+  mine.forEach((i, r) => cs.forEach((c, k) => { const j = at(across ? name.raw[i]! : saysOf(c)); if (j >= 0 && has(c, i)) n[across ? k : r]![j]! += c.num![i]!; })); const share = shares(n, cs[0]!.unit), /* A column for those who left it blank says how many were asked. */ gap = across ? undefined : t.cols.find((c) => c.num && !cs.includes(c) && SKIPPED.test(squash(sayCol(t, c.name)))), asked = gap ? mine.map((i, r) => n[r]!.reduce((x, y) => x + y, 0) + (has(gap, i) ? gap.num![i]! : 0)) : [], people = !share && asked.length > 1 && new Set(asked).size === 1 ? asked[0]! : undefined; if (people && n.some((r) => r.reduce((x, y) => x + y, 0) < people)) notes.push("Some people left a line blank. Each share is out of those who answered it."); return { names: once(names), n, ...sided(l), share, ...(people ? { people } : {}), notes };
 }
 /** Whether a finished table is of shares: per cent, or numbers that aren't whole. */
 const shares = (n: number[][], unit?: string): boolean => unit === "%" || n.some((r) => r.some((v) => !Number.isInteger(v)));
