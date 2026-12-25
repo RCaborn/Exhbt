@@ -51,7 +51,8 @@ import { hangFirst } from "@/lib/tiles/first-hang";
  * of either isn't off, and never with `into`, which names a project already. With one:
  *  - the project that id already made is the answer, and nothing is written or counted again (lib/start-draft.ts);
  *  - on Free the accounts that begin a draft from one connection in a day are counted.
- * The start's answer has two more fields, `home` and `numbers` (StartDraft, lib/start-types.ts), and its AI call is tried once.
+ * The start's answer has two more fields, `home` and `numbers` (StartDraft, lib/start-types.ts), and `graphs` for a person
+ * who gets the new graphs. Its AI call is tried once.
  * The folder import says `from: "folder"`. While its switch isn't off the answer is a DraftAnswer (`title`, `steps`, `toCheck`),
  * and getsChecks says whether the draft carries `checks`.
  */
@@ -97,8 +98,9 @@ async function answer(userId: string, id: string, doc: ExhbtDoc, unverified: str
   const base = asked.start ? startDraft(id, doc, unverified, formatReason) : { id, unverified, format: formatOf(doc), formatReason: formatReason as string };
   // On a repeat, the picture picked from their file may be its figure by now, and the page that asks again has to draw it.
   if ("home" in base && base.home.figure.kind === "image") base.home.imageUrl = await signedFileUrl(base.home.figure.fileId, userId);
-  if (!asked.folder) return NextResponse.json({ ...base, ...(asked.start && (await graphsHere()) && { graphs: true }) });
-  return NextResponse.json({ ...base, title: doc.title, steps: stepNames(doc), toCheck: thingsLeft(doc).numbers } satisfies DraftAnswer);
+  const graphs = asked.start && (await graphsHere()) ? { graphs: true } : {};
+  if (!asked.folder) return NextResponse.json({ ...base, ...graphs });
+  return NextResponse.json({ ...base, ...graphs, title: doc.title, steps: stepNames(doc), toCheck: thingsLeft(doc).numbers } satisfies DraftAnswer);
 }
 
 export async function POST(req: Request) {

@@ -168,7 +168,8 @@ test("the picture that is looked at is the finished graph, in our typefaces, on 
         s.remove();
         return width;
       };
-      await document.fonts.load('600 32px "Bricolage Grotesque Variable"');
+      // Face by face: one of the stand-ins (app/typeface-stand-ins.css) is a letter this machine hasn't got, and asking for the family then fails.
+      await Promise.allSettled([...document.fonts].filter((f) => f.family.includes("Bricolage")).map((f) => f.load()));
       return { w, h, green, ink, white: white / (w * h), title: right - left, ours: wide('"Bricolage Grotesque Variable"'), plain: wide("sans-serif"), corners: [at(1, 1), at(w - 2, 1), at(1, h - 2), at(w - 2, h - 2)].flat() };
     },
     { png, title: words.title },

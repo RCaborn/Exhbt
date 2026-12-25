@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe graphcalls one"
+run-name: "probe graphcalls two"
 on:
   workflow_dispatch:
 concurrency:
@@ -40,4 +40,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           export E2E_WEBKIT=1
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop --project=any-safari e2e/graphs-calls.spec.ts e2e/graphs-planning.spec.ts e2e/graphs-making.spec.ts e2e/graphs-start.spec.ts e2e/graphs-own-road.spec.ts e2e/graphs-as-read.spec.ts e2e/graphs-switch.spec.ts --shard=${{ matrix.shard }}/3 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop --project=any-safari e2e/graphs-start.spec.ts e2e/graphs-making.spec.ts e2e/graphs-own-road.spec.ts e2e/graphs-planning.spec.ts e2e/graphs-calls.spec.ts e2e/graphs-switch.spec.ts --shard=${{ matrix.shard }}/3 --retries=0 --reporter=list --global-timeout=4800000
