@@ -115,7 +115,8 @@ export function inOrder<T extends Opened>(links: readonly T[]): T[] {
  */
 export function heading(links: readonly Opened[], now = new Date()): string {
   const [n, open] = [links.length, links.filter((l) => l.opened.length).length];
-  if (!links.some(lastAt)) return "Copy a link, and see here when it’s opened";
+  // Only while there is one to copy: a link that is off, or that the plan has closed, can't be opened by anybody.
+  if (!links.some(lastAt) && links.some((l) => !l.shut)) return "Copy a link, and see here when it’s opened";
   if (open === 0) {
     // One that may have been opened before we could know keeps the heading from saying more than its own sentence does.
     const from = links.map((l) => onlySince(l, now)).find((s) => s !== null);

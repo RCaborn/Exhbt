@@ -285,6 +285,9 @@ test("the heading counts all their links, and never says which were copied", () 
   expect(heading([open, open, idle], NOW)).toBe("Two of your three links were opened");
   expect(heading([copied, of({ asked: 2, made: "2026-11-02T09:00:00Z" })], NOW)).toBe("Neither of your links has been opened since 1 December");
   expect(heading([idle, idle], NOW)).toBe("Copy a link, and see here when it’s opened");
+  // With none that can be opened there is nothing to copy.
+  expect(heading([of({ shut: "off" }), idle], NOW)).toBe("Copy a link, and see here when it’s opened");
+  expect(heading([of({ shut: "plan" })], NOW)).toBe("Your link hasn’t been opened yet");
   expect(heading([...Array(11).fill(open), copied], NOW)).toBe("11 of your 12 links were opened");
 });
 
