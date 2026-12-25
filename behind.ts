@@ -29,7 +29,7 @@ import type { Clock } from "./written";
 /** Accepted at 100 to 1 against or better, in powers of ten. */
 export const SURE = 2;
 /** The search gives up after this long, in milliseconds. */
-export const MOST_MS = 800;
+export const MOST_MS = 3000;
 /**
  * The same in rows looked at, for a server whose clock stands still while code runs. The least is always done, whatever the
  * clock says, so a busy moment can't lose what a quiet one finds: every match in the tests is made in under a third of it.

@@ -3,7 +3,7 @@ import { BIG, cap, EDGE, endNames, ends, fitRows, flag, flank, fronted, held, li
 import type { Behind, Reading } from "./columns";
 import { wordNumber } from "../written";
 import { apart, clump, r1, radius } from "./marks";
-import { cuts, hit, type Box } from "./place";
+import { cuts, hit, meet, type Box } from "./place";
 import { frame, leftAxis, leftRoom, seg, tickSize } from "./plane";
 import { decades, decadeTicks, endTicks, mean, nice, ownEnds, scale, startsAt, ticks, dateTicks, times, wide, type Tick } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
@@ -318,23 +318,31 @@ function stepAxis(s: Scene, x: (v: number) => number, lab: Labels, steps: number
   return low + 2;
 }
 
-/** A clear place for every number of one line, each beside its own point, or null when any of them has none. */
+/**
+ * A clear place for every number of one line, each beside its own point, or null when any of them has none. Each takes the best place
+ * that is left. Where that puts one of them on the other side of a limit from its own point, "13.8" over a line it stands under, they
+ * are all placed again as one: the corners of each point are open to them too, and to cross a limit costs more than any other place.
+ */
 function printedAt<T extends { p: Pt; i: number; k: number }>(s: Scene, list: { q: T; lines: Line[]; first: number }[], joins: [Pt, Pt, boolean][], flats: [Pt, Pt][], rad: number, area: Box): { q: T; box: Box; lines: Line[] }[] | null {
-  const out: { q: T; box: Box; lines: Line[] }[] = [], dots = list.map((l) => l.q.p), order = [...list].sort((a, b) => b.first - a.first || a.q.p[0] - b.q.p[0]);
-  for (const { q, lines, first } of order) {
-    const b = s.size(lines), [px, py] = q.p, g = (first ? rad * 1.3 : rad) + 3; let best: { box: Box } | null = null, cost = Infinity;
-    const slack = (lines[0]!.size ?? s.tag) * 0.2; // The first row of words starts a little under the top of its box.
-    const spots: [number, number, number][] = [[px - b.w / 2, py - g - b.h, 0], [px - b.w / 2, py + g - slack, 0.8], [px - b.w - 1, py - g * 0.5 - b.h, 2], [px + 1, py - g * 0.5 - b.h, 2], [px - b.w - 1, py + g * 0.5 - slack, 2.4], [px + 1, py + g * 0.5 - slack, 2.4], [px + g + 3, py - b.h / 2, 3], [px - g - 3 - b.w, py - b.h / 2, 3], [px - b.w * 0.8, py - g - b.h, 1], [px - b.w * 0.2, py - g - b.h, 1], [px - b.w * 0.8, py + g - slack, 1.6], [px - b.w * 0.2, py + g - slack, 1.6], [px - b.w / 2, py - g - b.h - 9, 3], [px - b.w / 2, py + g + 8, 3.6]];
-    for (const [x0, y0, c0] of spots) {
-      const x1 = Math.max(area.x, Math.min(area.x + area.w - b.w, x0)), box = { x: x1, y: y0, w: b.w, h: b.h }, ink = { x: x1 - 2, y: y0 + slack - 1.5, w: b.w + 4, h: b.h - slack + 1.5 }; if (y0 + slack < area.y || y0 + b.h > area.y + area.h) continue;
-      if (dots.some(([dx, dy]) => (dx !== px || dy !== py ? hit(ink, { x: dx - rad - 1, y: dy - rad - 1, w: 2 * rad + 2, h: 2 * rad + 2 }) : hit(ink, { x: dx - rad, y: dy - rad, w: 2 * rad, h: 2 * rad })))) continue;
-      if (joins.some(([a, e]) => cuts(a[0], a[1], e[0], e[1], ink)) || flats.some(([a, e]) => cuts(a[0], a[1], e[0], e[1], ink)) || out.some((o) => hit(ink, o.box, 3))) continue;
-      // A large number and the one next to it on the same row would read as one.
-      const near = out.some((o) => (o.lines[0]!.size ?? s.tag) !== (lines[0]!.size ?? s.tag) && Math.abs(o.box.y + (o.lines[0]!.size ?? s.tag) - box.y - (lines[0]!.size ?? s.tag)) < s.tag && box.x - 12 < o.box.x + o.box.w && o.box.x - 12 < box.x + box.w), c = c0 + Math.abs(x1 - x0) * 0.05 + (near ? 1.2 : 0); if (c < cost) { cost = c; best = { box }; }
-    }
-    if (!best) return null; out.push({ q, lines, ...best });
-  }
-  return out;
+  type At = { box: Box; ink: Box; c: number; past: boolean }; const dots = list.map((l) => l.q.p), order = [...list].sort((a, b) => b.first - a.first || a.q.p[0] - b.q.p[0]), size = (l: Line[]) => l[0]!.size ?? s.tag;
+  /** The places by one point that touch no mark and no line. */
+  const open = ({ q, lines, first }: (typeof order)[number], corners: boolean): At[] => {
+    const b = s.size(lines), [px, py] = q.p, g = (first ? rad * 1.3 : rad) + 3, slack = size(lines) * 0.2, near1 = corners ? rad + 3 : g * 0.5; // The first row of words starts a little under the top of its box. Half as far off, a corner is open only by a very small point.
+    const spots: [number, number, number][] = [[px - b.w / 2, py - g - b.h, 0], [px - b.w / 2, py + g - slack, 0.8], [px - b.w - 1, py - near1 - b.h, 2], [px + 1, py - near1 - b.h, 2], [px - b.w - 1, py + near1 - slack, 2.4], [px + 1, py + near1 - slack, 2.4], [px + g + 3, py - b.h / 2, 3], [px - g - 3 - b.w, py - b.h / 2, 3], [px - b.w * 0.8, py - g - b.h, 1], [px - b.w * 0.2, py - g - b.h, 1], [px - b.w * 0.8, py + g - slack, 1.6], [px - b.w * 0.2, py + g - slack, 1.6], [px - b.w / 2, py - g - b.h - 9, 3], [px - b.w / 2, py + g + 8, 3.6]];
+    return spots.flatMap(([x0, y0, c0]): At[] => {
+      const x1 = Math.max(area.x, Math.min(area.x + area.w - b.w, x0)), box = { x: x1, y: y0, w: b.w, h: b.h }, ink = { x: x1 - 2, y: y0 + slack - 1.5, w: b.w + 4, h: b.h - slack + 1.5 }; if (y0 + slack < area.y || y0 + b.h > area.y + area.h) return [];
+      if (dots.some(([dx, dy]) => (dx !== px || dy !== py ? hit(ink, { x: dx - rad - 1, y: dy - rad - 1, w: 2 * rad + 2, h: 2 * rad + 2 }) : hit(ink, { x: dx - rad, y: dy - rad, w: 2 * rad, h: 2 * rad })))) return [];
+      if (joins.some(([a, e]) => cuts(a[0], a[1], e[0], e[1], ink)) || flats.some(([a, e]) => cuts(a[0], a[1], e[0], e[1], ink))) return [];
+      return [{ box, ink, c: c0 + Math.abs(x1 - x0) * 0.05, past: flats.some(([a, e]) => meet([px, py, Math.max(x1, Math.min(x1 + b.w, px)), Math.max(y0, Math.min(y0 + b.h, py))], [a[0], a[1], e[0], e[1]])) }];
+    });
+  };
+  // A large number and the one next to it on the same row would read as one.
+  const near = (j: number, at: At, out: At[]) => { const z = size(order[j]!.lines), box = at.box; return out.some((o, i) => { const y = size(order[i]!.lines); return y !== z && Math.abs(o.box.y + y - box.y - z) < s.tag && box.x - 12 < o.box.x + o.box.w && o.box.x - 12 < box.x + box.w; }) ? 1.2 : 0; }, clear = (at: At, out: At[]) => !out.some((o) => hit(at.ink, o.box, 3)), done = (out: At[]) => out.map(({ box }, j) => ({ q: order[j]!.q, lines: order[j]!.lines, box }));
+  const out: At[] = []; for (const [j, l] of order.entries()) { let best: At | null = null, cost = Infinity; for (const at of open(l, false)) if (clear(at, out)) { const c = at.c + near(j, at, out); if (c < cost) { cost = c; best = at; } } if (!best) return null; out.push(best); }
+  if (!out.some((at) => at.past)) return done(out);
+  const PAST = 6, all = order.map((l) => open(l, true).map((at) => ({ ...at, c: at.c + (at.past ? PAST : 0) })).sort((a, b) => a.c - b.c)), least = all.map((l) => l[0]!.c), rest = least.map((_, j) => least.slice(j).reduce((a, b) => a + b, 0)); let best = out, cost = out.reduce((n, at, j) => n + at.c + (at.past ? PAST : 0) + near(j, at, out.slice(0, j)), 0), tried = 0;
+  const walk = (j: number, so: At[], c: number) => { if (j === order.length) { best = so; cost = c; return; } for (const at of all[j]!) { if (c + at.c + (rest[j + 1] ?? 0) >= cost - 1e-6 || tried > 3000) return; tried++; if (clear(at, so)) { const n = c + at.c + near(j, at, so); if (n + (rest[j + 1] ?? 0) < cost - 1e-6) walk(j + 1, [...so, at], n); } } };
+  walk(0, [], 0); return done(best);
 }
 
 const plainDate = (t: string) => t.toLowerCase().replace(/(\d)(?:st|nd|rd|th)\b/g, "$1").replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b\.?/g, "$1");

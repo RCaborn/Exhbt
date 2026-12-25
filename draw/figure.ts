@@ -1,6 +1,6 @@
 import { counts, drawn, layout, markSaid, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "../recipe";
-import { counted } from "./counted";
+import { countAlone, counted } from "./counted";
 import { cap } from "./kit";
 import { isSided } from "./sided";
 import { formOf } from "../forms";
@@ -61,13 +61,16 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   const kept1 = fewer(spelt, few, keeps); if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0; else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
   // "Averages of six slices" under the graph has said it of every dot, so the line over it doesn't.
   const mark = markSaid(g, marks), twice = (q: { t: string; w: string }) => !!mark && !marks?.large && !!middleIn(q.t) && !!middleIn(plain(q.w));
-  const fit = [both, whats].flatMap((ws) => [...tests.flatMap((t) => ws.map((w) => ({ t, w }))), ...ws.map((w) => ({ t: none, w }))]).find((q) => !twice(q) && rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least }, what = fit.w, seenTest = fit.t; if (mark && !marks?.large) { if (!middleIn(plain(what)) && !middleIn(seenTest)) more.unshift(what ? mark : counts(g, n, false, false, marks)); } else if (!what && whats[0]) more.unshift(counts(g, n, false, false, marks));
+  // The caution that a gap could be chance never pushes the count it rests on out of view. Where the rest of that line has no room and the line over the graph has no count, it stays by itself, "603 orders", or before the doubt in the line's own words, "62 students; the gap could be chance".
+  const rows1 = [r.names.row, r.names.rows].filter((t): t is string => !!t), doubted = chance || drawings.slice(0, widths.length).some((d) => d.scene.says(CAUTION) || d.said.some((t) => t.includes(CAUTION))), many = doubted ? countAlone(test, rows1) : "", alone = !many || !chance ? many : test.indexOf(chance) > many.length ? `${many}; ${chance}` : "";
+  const missed = (w: string) => { const q = counted(plain(w), many, rows1, [], []); return !!alone && q.test === many && q.over === plain(w); }, withCount = (t: string) => (w: string) => [...(missed(w) ? [{ t: alone, w }] : []), { t, w }];
+  const fit = [both, whats].flatMap((ws) => [...tests.filter((t) => t !== chance).flatMap((t) => ws.map((w) => ({ t, w }))), ...(chance ? ws.flatMap(withCount(chance)) : []), ...ws.flatMap(chance ? (w) => [{ t: none, w }] : withCount(none))]).find((q) => !twice(q) && rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least }, what = fit.w, seenTest = fit.t; if (mark && !marks?.large) { if (!middleIn(plain(what)) && !middleIn(seenTest)) more.unshift(what ? mark : counts(g, n, false, false, marks)); } else if (!what && whats[0]) more.unshift(counts(g, n, false, false, marks));
   // "64 students, one dot each." over the graph and "64 students, 32 per group." under it are one thing said twice.
-  const each1 = plain(what), once1 = counted(each1, seenTest.replace(/^(?:We|I) tested /, ""), [r.names.row, r.names.rows].filter((t): t is string => !!t), [...Object.values(r.names), r.by ?? "", r.x ?? "", ...r.y, ...rowsOf(g).cols.filter((c) => c.name === r.by).flatMap((c) => c.levels ?? [])],
+  const each1 = plain(what), once1 = counted(each1, seenTest.replace(/^(?:We|I) tested /, ""), rows1, [...Object.values(r.names), r.by ?? "", r.x ?? "", ...r.y, ...rowsOf(g).cols.filter((c) => c.name === r.by).flatMap((c) => c.levels ?? [])],
     [fill(r.title, r), footed(), ...drawings.slice(0, widths.length).flatMap((d) => [...d.svg.matchAll(/<text\b(?![^>]*gx-tk)[^>]*>([\s\S]*?)<\/text>/g)].map((q) => plain(q[1]!)))], mark), over = once1.over === each1 ? what : once1.over ? `<p class="gx-each">${esc(once1.over)}</p>` : "", line = once1.test;
   const thin = marks?.whisk ? rowsOf(g).cols.find((c) => c.name === r.y[0])?.out : undefined; if (thin) more.unshift(whiskerTold(thin));
   // What is in view isn't said again behind the press.
-  const unsaid = !seenTest ? [own1] : [seenTest === r.tested || seenTest === test ? "" : seenTest === chance && chance ? besides(test, chance) : test.startsWith(seenTest) ? test.slice(seenTest.length) : test, again]; more.unshift(...unsaid.filter((t) => /\w/.test(t)).map((t) => cap(t.replace(/^[;.,\s]+|[;,\s]+$/g, ""))));
+  const unsaid = !seenTest ? [own1] : [seenTest === r.tested || seenTest === test ? "" : seenTest === chance && chance ? besides(test, chance) : seenTest === alone && chance ? besides(test.slice(many.length), chance) : test.startsWith(seenTest) ? test.slice(seenTest.length) : test, again]; more.unshift(...unsaid.filter((t) => /\w/.test(t)).map((t) => cap(t.replace(/^[;.,\s]+|[;,\s]+$/g, ""))));
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? ` data-brief${over1 ? `="${over1}"` : ""}` : ""}${o.sums === false ? " data-bare" : ""}${o.noteless ? " data-noteless" : ""}${o.live ? " data-live" : ""}>
 <h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${over}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}

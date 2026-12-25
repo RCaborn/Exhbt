@@ -37,3 +37,14 @@ export function counted(over: string, test: string, rows: readonly string[], nam
   const again = !!inOver[0] && has([...countsIn(line, row), ...others], inOver[0]), one = new RegExp(`^${N} [^.,<]+, one (${W}) (?:each|for each [^.,<]+)\\.$`, "iu").exec(over);
   return { over: !again ? over : bare ? "" : mark && /\b(?:average|median)s?\.$/.test(over) ? mark : one && rows[0] ? `One ${one[1]} per ${rows[0]}.` : over, test: line };
 }
+
+/** What may follow a later number where the first count is the whole of it: "12 a lamp", "32 per group". Time isn't what was counted, unless the rows are weeks. After "30 springs; the others broke" the 30 are a part. */
+const EACH = /^(?:an?|per|each|every)$/i, TIME = /^(?:days|nights|weeks|months|years|terms)$/i, PARTED = /\b(?:others|the rest|the remainder|remaining)\b/i;
+/** The count that opens the line about the test, on its own: "603 orders" of "603 orders over four weeks before and after; no control group". Nothing where it would be a part and read as the whole, "35 evenings before, 28 after", or where it counts time. */
+export function countAlone(test: string, rows: readonly string[]): string {
+  const m = new RegExp(`^(${N}) ((?:${W} ){0,2}?${W})(?=$|[,;:.]| ${AFTER})`, "iu").exec(test); if (!m || value(m[1]!) < 2) return "";
+  const row = new Set(rows.flatMap(wordsOf).map(stem)), of = wordsOf(m[2]!), last = of[of.length - 1]!, rest = test.slice(m[0].length), many = (w: string) => stem(w) !== w.toLowerCase();
+  if (!many(last) || of.some((w) => SMALL.has(w.toLowerCase()) || /^(?:before|after)$/i.test(w)) || (UNITS.test(last) || TIME.test(last)) && !row.has(stem(last)) || PARTED.test(rest)) return "";
+  // Another number that may be of the same things makes the first a part. A year, "12 a lamp" and "four weeks" don't.
+  return [...rest.matchAll(new RegExp(`${COUNT}(?:\\s+(${W}))?`, "giu"))].every(([, n, w]) => (w ? EACH.test(w) || many(w) && stem(w) !== stem(last) && !SMALL.has(w.toLowerCase()) : /^(?:19|20)\d\d$/.test(n!))) ? m[0] : "";
+}
