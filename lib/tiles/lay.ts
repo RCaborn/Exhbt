@@ -16,8 +16,10 @@ type Tile = readonly [column: number, columns: number, row: number, rows: number
 type Band = { of: string; cost: number; tiles: readonly Tile[] };
 const band = (of: string, cost: number, ...tiles: Tile[]): Band => ({ of, cost, tiles });
 
+/** The most rows a Full tile may take. It is drawn as tall as what is in it (components/portfolio/tiles/Wall.tsx). */
+export const FULL = 5;
 export const BANDS: readonly Band[] = [
-  band("4", 0, [1, 12, 1, 5]),
+  band("4", 0, [1, 12, 1, FULL]),
   band("311", 0, [1, 8, 1, 4], [9, 4, 1, 2], [9, 4, 3, 2]),
   band("113", 0.05, [1, 4, 1, 2], [1, 4, 3, 2], [5, 8, 1, 4]),
   band("322", 0, [1, 7, 1, 4], [8, 5, 1, 2], [8, 5, 3, 2]),

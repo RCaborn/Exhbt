@@ -13,6 +13,7 @@ import { PrintButton } from "@/components/portfolio/PrintButton";
 import { Button } from "@/components/ui/Button";
 import { filledFlow, liveDoc, tellsStory, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { FORMAT_COPY, FORMAT_RULES, formatOf } from "@/lib/exhbt/formats";
+import { tiedRuns } from "@/lib/exhbt/tied";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 
 /** The editor's arrange preview imports this from here. */
@@ -297,7 +298,7 @@ export function ProjectView({
         </div>
       ) : doc.gap.length > 0 && (
         <p className={contextClass(leads)}>
-          <RichText value={doc.gap} highlight />
+          <RichText value={says ? tiedRuns(doc.gap) : doc.gap} highlight />
         </p>
       )}
       {/* A story comes to its result at the end of its own line. */}

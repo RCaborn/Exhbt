@@ -190,7 +190,7 @@ test.describe("the exhbt editor", () => {
     await nameCardWithNoName(page, freshEmail("noname"));
   });
 
-  test("an account with no name ticks the confirmation: Confirmed by you while editing, Confirmed in See as a visitor, never a new name for them", async ({ page }) => {
+  test("an account with no name ticks the confirmation: You confirmed every number while editing, Every number confirmed in See as a visitor, never a new name for them", async ({ page }) => {
     await page.goto(`/auth/dev?email=${encodeURIComponent(freshEmail("confirmnoname"))}&next=/exhbts`);
     await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
     // A paid plan, so the publish step has the tick; still no name and no address.
@@ -206,13 +206,13 @@ test.describe("the exhbt editor", () => {
     await page.getByRole("button", { name: "Review and publish" }).click();
     await page.locator('dialog[data-sheet="publish"]').getByLabel("This is my work, and the numbers are true").check();
     await page.keyboard.press("Escape");
-    await expect(confirmedLine).toHaveText("Confirmed by you");
+    await expect(confirmedLine).toHaveText("You confirmed every number");
 
     await seeAsVisitor(page, true);
     const visitor = page.locator(`${READY} section[aria-label="Preview"] article`);
-    await expect(visitor.locator("[data-checks] li").first()).toHaveText("Confirmed");
+    await expect(visitor.locator("[data-checks] li").first()).toHaveText("Every number confirmed");
     await expect(visitor.locator(".xp-name")).toHaveCount(0);
-    await expect(visitor).not.toContainText("Confirmed by");
+    await expect(visitor).not.toContainText(/Confirmed by|\S+ confirmed every number/);
     await seeAsVisitor(page, false);
     await expect(page.locator(READY)).not.toContainText("the author");
   });

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { toChart, type DraftChart } from "../lib/ai/draft-answer";
 import { alongOf, changesOf, chartTexts, ChartSchema, convertChart, fmtValue, inShares, namedIn, namesTitle, rowName, saidByAxis, unitOnce, type Chart } from "../lib/exhbt/charts";
-import { loose, tied } from "../lib/exhbt/tied";
+import { loose, tied, tiedRuns, tiedWords } from "../lib/exhbt/tied";
 
 // How a plain chart prints its numbers and says its unit. No page is opened. What the drawing makes of it is in e2e/themes-project.spec.ts.
 
@@ -87,6 +87,12 @@ test("a name keeps its number and its unit on one line", () => {
   expect(tied("Bare width fell from 3.58 m to 1.31 m, by 900 m")).toBe("Bare width fell from 3.58\u00a0m to 1.31\u00a0m, by 900\u00a0m");
   expect(tied("5 \u00b0C for 30 min, then 2 mm\u00b2")).toBe("5\u00a0\u00b0C for 30\u00a0min, then 2\u00a0mm\u00b2");
   // A short word is no unit, and nor is the start of a longer one.
+  // A sentence keeps its sums whole too: "rs = -0.99", "(p about 0.1)".
+  expect(tiedWords("Rank correlation was rs = -0.99, at 40 \u00b0C")).toBe("Rank correlation was rs\u00a0=\u00a0-0.99, at 40\u00a0\u00b0C");
+  expect(tiedWords("rose from 11 to 19 charts, but not significantly (p about 0.1)")).toBe("rose from 11 to 19 charts, but not significantly (p\u00a0about 0.1)");
+  expect(tiedWords("Stop about here, and keep about half")).toBe("Stop about here, and keep about half");
+  expect(tiedRuns([{ t: "use an " }, { t: "8 mm one", b: true }])).toEqual([{ t: "use an " }, { t: "8\u00a0mm one", b: true }]);
+  expect(loose(tiedWords("rs = -0.99 (p < 0.05), 1600-43"))).toBe("rs = -0.99 (p < 0.05), 1600-43");
   for (const s of ["Week 3 results, 2026", "Red runs fell from 37 of 50 to 11 of 50", "17 to 22 charts", "9 is a lot", "3 minutes", "4 gym visits"]) expect(tied(s)).toBe(s);
   expect(loose(tied("Drilled 8 mm holes"))).toBe("Drilled 8 mm holes");
   // The two ends of a range stay together too, by a sign that takes no room.

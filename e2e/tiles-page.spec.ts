@@ -340,6 +340,60 @@ test.describe("A wall of project tiles", () => {
       expect(starts, "the name, the wall and what follows it start at one line").toEqual([starts[1], starts[1], starts[1]]);
     });
 
+  test("a Full tile is as tall as what is in it, its graph starts by its heading, and it says where a press leads, once", async ({ page, request }) => {
+    test.slow();
+    for (const look of LOOKS) {
+      await page.goto(await put(request, "snug", look, { rota: 4, planets: 4, act: 4, power: 4 }, { shows: { act: "words" } }));
+      for (const width of [1440, 1000, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await settle(page);
+        const tiles = await page.locator(".hg-tile").evaluateAll((all) =>
+          all.map((tile) => {
+            const T = tile.getBoundingClientRect();
+            const read = tile.querySelector(".hg-read")!.getBoundingClientRect();
+            const shown = [...tile.querySelectorAll(".st-s, .hg-steps li, .hg-line, .tc-draw, .hg-view, .st-fall")].map((e) => e.getBoundingClientRect()).filter((b) => b.width && b.height);
+            const chart = tile.querySelector("[data-simple]")?.getBoundingClientRect();
+            return {
+              over: Math.round(read.top - Math.max(...shown.filter((b) => b.left < read.right).map((b) => b.bottom))),
+              under: Math.round(T.bottom - read.bottom - parseFloat(getComputedStyle(tile.querySelector(".hg-read")!).bottom)),
+              level: chart && getComputedStyle(tile).flexDirection === "row" ? Math.round(chart.top - tile.querySelector(".hg-h")!.getBoundingClientRect().top) : 0,
+            };
+          }),
+        );
+        for (const [i, t] of tiles.entries()) {
+          const at = `${look}, tile ${i} at ${width}`;
+          is(`${at}: "Read the project" stands clear of what is over it, and close to it`, t.over >= 6 && t.over <= 60, `${t.over}`);
+          is(`${at}: nothing is left under it`, Math.abs(t.under) <= 1, `${t.under}`);
+          is(`${at}: the graph starts level with the heading`, Math.abs(t.level) <= 12, `${t.level}`);
+        }
+      }
+    }
+    await expect(page.locator(".hg-tile a")).toHaveCount(4);
+    await expect(page.getByRole("link", { name: /Read the project/ })).toHaveCount(0);
+    await expect(page.locator(".hg-read").first()).toHaveAttribute("aria-hidden", "true");
+    // Pressing the words opens the project, as anywhere on the tile.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await settle(page);
+    await page.locator(".hg-read").first().scrollIntoViewIfNeeded();
+    await settle(page);
+    const b = (await page.locator(".hg-read").first().boundingBox())!;
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await expect(page).toHaveURL(/\/rota$/);
+  });
+
+  test("the top of the page says what they study, and About me comes when there is more to say", async ({ page, request }) => {
+    const next = new Date().getFullYear() + 1;
+    for (const [education, about] of [[{ lines: [`Computer science, ${next}`] }, false], [{ lines: [`Computer science, ${next}`], tools: "Python" }, true], [{ lines: [`Computer science, ${next}`, "A levels, 2024"] }, true]] as const) {
+      const f = await tilePage("tiles-studies", "exhbt2", { power: 4 });
+      const res = await request.post("/dev/portfolio-parity", { data: { ...f, person: { ...f.person, lookingFor: "A placement year" }, layout: { ...(f.layout as object), v: 1, slots: ["education"], tiles: { education } } } });
+      expect(res.status(), await res.text()).toBe(200);
+      await page.goto("/p/tiles-studies");
+      await expect(page.locator(".nh-status")).toHaveText(`Computer science, finishing ${next}Based in LeedsLooking for a placement year`);
+      await expect(page.locator("[data-section=about]")).toHaveCount(about ? 1 : 0);
+      await expect(page.getByRole("link", { name: "About", exact: true })).toHaveCount(about ? 1 : 0);
+    }
+  });
+
   test("a page nobody has hung, and a page in an earlier look, have nothing of the wall", async ({ page, request }) => {
     const root = () => page.locator("[data-portfolio-home]").evaluate((el) => el.outerHTML);
     for (const look of ["exhbt", "night", "mono"]) {
