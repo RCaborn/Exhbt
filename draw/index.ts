@@ -84,8 +84,12 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   const r = cut.recipe, look = o.look ?? readLook(), m = o.measure ?? guess(look.wide), data = rowsOf(cut);
   let keys = false;
   const at = (head: number, last: boolean, wide = width, tall = o.height) => {
-    const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief; G.over = o.over ?? 0; G.sums = o.sums !== false && o.words !== false; s.hopes = G.hopes; s.keys = keys; s.mute = !G.loud();
-    if (own) { if (!data.rows) { s.h = 1; s.said.push("There are no rows to draw"); } else if (tall) { own.tile(s, G); s.h = tall; } else own.draw(s, G); return s; }
+    const blank = () => new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), s = blank(), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief; G.over = o.over ?? 0; G.sums = o.sums !== false && o.words !== false; s.hopes = G.hopes; s.keys = keys; s.mute = !G.loud();
+    if (own) {
+      // A person can empty every cell of a column. Nothing stands then, and what was begun is dropped.
+      const bare = data.cols.some((c) => c.v?.every((v) => v === null)); if (data.rows) try { if (tall) { own.tile(s, G); s.h = tall; } else own.draw(s, G); if (s.hits.x.length) return s; } catch (e) { if (!bare) throw e; }
+      const none = blank(); none.h = 1; none.said.push("There are no rows to draw"); return none;
+    }
     // Nothing to draw. The checks stop this before it gets here; a page still shouldn't break on it.
     if (r.form !== "few" && !drawable(r, data)) { s.h = 1; s.said.push("There are no rows to draw"); return s; }
     if (offScale(r, data, G)) { s.h = 1; s.said.push("The graph can\u2019t be drawn"); return s; }
