@@ -32,7 +32,7 @@ export function marksOf(w: Told, more?: RegExp): Lines {
 export const limitOf = (w: Told): string => (w.r.guide ? w.limit() : "");
 export const dashed = (w: Told): string => {
   const t = limitOf(w);
-  return t && end(`The dashed line marks ${t}`);
+  return t && end(`${w.rule("guides", true)} marks ${t}`);
 };
 const said = (t: string): string => end(t.replace(/^Lines join/, "The line joins").replace(/^The short black lines are/, "The short bold lines are"));
 /** What two or more names share, where they differ in one half alone: "Two previous convictions" of "Employed, two previous convictions" and "Unemployed, two previous convictions". */
@@ -341,10 +341,44 @@ function whole(w: Told): Says {
 }
 
 /** The words of a graph, whatever its kind: the lines each step could have, best first. */
+/** The number printed largest at the finding and what is printed with it: "6 of 10 sandy silt loam". The last thing left to say, and true of every graph. */
+const large = (w: Told): string[] => {
+  const l1 = w
+    .at("finding")
+    .map((l) => l.lines)
+    .reduce<string[][]>(
+      (o, l) =>
+        o.length && o.at(-1)!.length === 1 && isNumber(o.at(-1)![0]!) && !isNumber(l[0] ?? "") && !/^\d/.test(l[0] ?? "")
+          ? [...o.slice(0, -1), [...o.at(-1)!, ...l]]
+          : [...o, [...l]],
+      [],
+    );
+  const all1 = l1.flatMap((l) => {
+    const [n, ...more] = l,
+      t = more.join(" ");
+    return n && /^[+−~<>]?[£$€]?\d/.test(n) && t && !/[.;:]/.test(t.replace(/\d\.\d/g, ""))
+      ? [
+          /^\d{4}$/.test(t)
+            ? `Bold: ${n} in ${t}.`
+            : /^\p{Ll}[^\d]* \d/u.test(t) &&
+                !/^(?:as|at|in|of|by|for|on|to|under|over|past|from|with|since|after|before|aged|between)\b|\b(?:at|in|since|from|by|over|under) /.test(
+                  t,
+                )
+              ? `Bold: ${n} at ${t}.`
+              : /^\p{Ll}|^\d/u.test(t)
+                ? `Bold: ${n} ${t}.`
+                : `Bold: ${t}, ${n}.`,
+        ]
+      : [];
+  });
+  return all1.length === 2
+    ? [`${all1[0]!.slice(0, -1)}${all1.join("").includes(", ") ? "," : ""} and ${all1[1]!.replace("Bold: ", "")}`, ...all1]
+    : all1;
+};
 export function wordsFor(w: Told): Says {
   const r = w.r,
     own = byForm[r.form]?.(w);
-  if (own) return { marks: marksOf(w), ...own };
+  if (own) return { marks: marksOf(w), ...own, finding: [...(own.finding ?? []), ...large(w)] };
   if (r.small && r.small !== "points") return small(w);
   if (r.form === "shares") return shares(w);
   if (r.form === "whole") return whole(w);

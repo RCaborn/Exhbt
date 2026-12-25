@@ -104,6 +104,10 @@ export class Told {
   has(s: Step, cls: RegExp): boolean {
     return this.steps[s].some((p) => cls.test(p.cls));
   }
+  /** The names a step prints in bold, one line each. */
+  loud(s: Step): string[] {
+    return this.steps[s].filter((p) => p.tag === "text" && /\bgx-b\b/.test(p.cls) && p.text).map((p) => plain(p.text!));
+  }
   /** The sentence of the count line that speaks of this, without its full stop. */
   of(re: RegExp): string {
     return (this.count.find((t) => re.test(t)) ?? "").replace(/\.$/, "");
@@ -147,6 +151,16 @@ export class Told {
     return sure.length === l.length && l.length > 1
       ? []
       : [...sure, ...(open.length === l.length ? open.filter((t) => want.includes(t.toLowerCase())) : [])];
+  }
+  /** How the line a step rules across the picture looks, in a look that dashes it and in one that doesn't: "The upright line", "The dotted lines". */
+  rule(s: Step, few = false): string {
+    const l = this.steps[s].filter((p) => p.tag === "path" && /\bgx-(?:guide|gap|dots|mean)\b/.test(p.cls)),
+      d = l.map((p) => / d="([^"]*)"/.exec(p.html)?.[1] ?? ""),
+      n = d.join("").match(/M/g)?.length ?? 0,
+      way = d.every((t) => /^(?:M[\d. -]+V[\d.-]+)+$/.test(t)) ? "upright" : "",
+      flat = d.every((t) => /^(?:M[\d. -]+[Hh][\d.-]+)+$/.test(t)),
+      made = l.length && l.every((p) => /gx-dots/.test(p.cls)) ? "dotted" : l.length && l.every((p) => /gx-gap/.test(p.cls)) ? "dashed" : "";
+    return `The ${made || way ? `${made || way} ` : ""}line${n > 1 && !few ? "s" : ""}${flat && !made ? " across" : ""}`;
   }
   set<T>(k: string): T | undefined {
     return this.r.set?.[k] as T | undefined;
@@ -289,6 +303,7 @@ export function known(w: Told): Set<string> {
       ...rowsOf(g).cols.flatMap((c) => [String(c.levels?.length ?? ""), ...(c.levels ?? [])]),
       ...rowsOf(g).cols.flatMap((c) => w.levels(c.name).map((l) => String(l.n))),
       String(w.n),
+      String(w.bold().length),
       String(rowsOf(g).rows),
     ];
   const out = new Set(texts.flatMap(digits));
@@ -308,3 +323,7 @@ export function fits(t: string, numbers: Set<string>): boolean {
     (t.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).every((w) => numbers.has(w.replace(/,/g, "")))
   );
 }
+
+/** Whether a line that says "dashed" or "dotted" has such a line to speak of. Most looks draw a limit as one fine stroke. */
+export const drawnSo = (line: string, cls: string): boolean =>
+  (!/\bdashed\b/i.test(line) || /\bgx-gap\b|dasharray/.test(cls)) && (!/\bdotted\b/i.test(line) || /\bgx-dots\b/.test(cls));

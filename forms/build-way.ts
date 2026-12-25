@@ -517,7 +517,14 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
       }
     }
   for (const p of puts) {
-    s.write(on(B[p.k]!) === "strong" ? "finding>marks" : "groups>marks", p.L, p.x + p.w / 2, p.y, "middle", { halo: true });
+    // The number set large is the finding's, and the names round it are the marks'.
+    let at = p.y;
+    for (const l of p.L) {
+      s.write(on(B[p.k]!) !== "strong" ? "groups>marks" : l.weight === "f" ? "finding" : "finding>marks", [l], p.x + p.w / 2, at, "middle", {
+        halo: true,
+      });
+      at += (l.over ?? 0) + (l.size ?? s.tag) * LEAD;
+    }
     reached = Math.max(reached, p.y + p.h);
   }
   s.h = reached + 4;

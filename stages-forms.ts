@@ -82,6 +82,10 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       };
     return {
       finding: [
+        nums.length === 2 &&
+          val(nums[0]!) !== val(nums[1]!) &&
+          w.has("marks", /\bgx-(?:s-)?quiet\b/) &&
+          `The bold line is their ${mid}, from ${nums[0]} to ${nums[1]}. Grey didn’t ${val(nums[1]!) > val(nums[0]!) ? "rise" : "fall"}.`,
         nums.length === 2 && `The bold line is their ${mid}, from ${nums[0]} to ${nums[1]}.`,
         nums.length > 2 && nums.length < 7 && mids.length === nums.length && `The bold line is the ${mid} of them all, highest at ${top(nums)}.`,
         `The bold line is the ${mid} of them all.`,
@@ -97,7 +101,11 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       return {
         finding: [
           m && `Bold: ${small(m[1])}, ${m[0]} between them.`,
-          b.length === 1 && b[0]!.v && isNumber(b[0]!.v) && `Bold: ${small(b[0]!.t)}, ${b[0]!.v}.`,
+          b.length === 1 &&
+            b[0]!.v &&
+            /^(?:Took away|Added|Added on|Put on|Brought in) /.test(b[0]!.v) &&
+            `Bold: ${small(b[0]!.t)}, ${/[£$€]?\d[\d.,]*(?:\s?(?!to\b|from\b)\S+)?/.exec(b[0]!.v)![0]} ${/^Took/.test(b[0]!.v) ? "taken away" : "added"}.`,
+          b.length === 1 && b[0]!.v && b[0]!.v.length < 20 && !/ of | to /.test(b[0]!.v) && `Bold: ${small(b[0]!.t)}, ${b[0]!.v}.`,
           b.length > 0 && b.length < 4 && `Bold: ${all(b.map((q) => small(q.t)))}.`,
         ],
       };
@@ -110,7 +118,12 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
         gain = w.set("kind") === "gain";
       return {
         marks: [w.count[0], gain && `Each thin line is the loss or gain at that many ${one}.`, "Each thin line is the gap between the two."],
-        groups: [`The two lines are ${a} and ${b}.`, `The lines are the two costs.`],
+        groups: [
+          a !== b && `The two lines are ${a} and ${b}.`,
+          w.texts("groups").length === 2 &&
+            `The two lines are ${all(w.at("groups").map((l) => l.lines.filter((t) => !/^[£$€\d]/.test(t)).join(" ")))}.`,
+          "The two lines are what each one costs.",
+        ],
         finding: [
           n && gain && `Bold: the gain past ${n} ${one}, where the two lines cross.`,
           n && `Bold: the gap after ${n} ${one}, where the two lines cross.`,
@@ -167,7 +180,10 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
           .at(0) ||
         m[1];
     return {
-      guides: [w.set("cut") === "mean" && "The two lines are the average scores.", w.of(/^Lines? mark/) && end(w.of(/^Lines? mark/))],
+      guides: [
+        w.set("cut") === "mean" && `The two lines are the average ${/two figures/.test(w.count.join(" ")) ? "figures" : "scores"}.`,
+        w.of(/^Lines? mark/) && end(w.of(/^Lines? mark/)),
+      ],
       finding: [
         q && rest && `Bold: ${q[1]}, ${small(rest)}.`,
         q && `Bold: ${q[1]}.`,
@@ -182,7 +198,8 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       ends = w.numbers("guides"),
       f = w.texts("finding"),
       mean1 = f.find((t) => /on average/.test(t))?.replace(/ on average.*$/, ""),
-      past = f.find((t) => /^\d+ of \d+/.test(t));
+      past = f.find((t) => /^\d+ of \d+/.test(t)),
+      past1 = /\b(?:beyond|within|past|inside|over) (?:the )?([\d.,]+\S*(?: [a-z]+)?)/.exec(past ?? "")?.[1]?.replace(/ allowed$/, "");
     return {
       marks: [
         b && a && `${w.count[0]?.split(",")[0]}. Each line is how far ${b} read from ${a}.`,
@@ -190,8 +207,10 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
         ...marksOf(w),
       ],
       guides: [
-        ends.length > 1 && w.has("guides", /gx-dots/) && `19 in 20 fall between the dotted lines, ${ends[1]} and ${ends[0]}.`,
-        w.has("guides", /gx-dots/) && "19 in 20 fall between the dotted lines.",
+        ends.length > 1 && !w.has("guides", /gx-dots/) && `19 in 20 fall between the two lines, ${ends[1]} and ${ends[0]}.`,
+        w.has("guides", /gx-dots/) && past1 && `The solid lines hold 19 in 20. The dotted ones are ${past1} either way.`,
+        w.has("guides", /gx-dots/) && ends.length > 1 && `The solid lines hold 19 in 20, ${ends[1]} to ${ends[0]}.`,
+        w.has("guides", /gx-dots/) ? "The solid lines hold 19 in 20." : "19 in 20 fall between the two lines.",
       ],
       finding: [
         past && mean1 && `Bold: ${past}. The line is the average, ${mean1}.`,
@@ -263,7 +282,7 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       name = strongs(w)[0],
       n = w.numbers("finding");
     return {
-      groups: [l && r && `The numbers are the shares that ${l}, left, and ${r}, right.`, "The numbers are the share on each side."],
+      groups: [l && r && `The numbers are the shares: ${l} on the left, ${r} on the right.`, "The numbers are the share on each side."],
       finding: [
         name && n.length === 2 && size(name) < 8 && l && r && `Bold: “${name}”: ${n[1]} ${r}, ${n[0]} ${l}.`,
         n.length === 2 && l && r && `Bold: the row where ${n[1]} ${r} and ${n[0]} ${l}.`,
@@ -331,7 +350,7 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
   },
 
   stay(w) {
-    const when = /^(\w+) (\d[\d.]*)/.exec(w.texts("guides")[0] ?? ""),
+    const when = /^(\w+) (\d[\d,.]*)/.exec(w.texts("guides")[0] ?? ""),
       unit = w.set<string>("unit") ?? (when ? small(when[1]!) : ""),
       at = w.set<number>("at") ?? when?.[2],
       f = w.numbers("finding")[0],
@@ -340,12 +359,17 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       c = w.count,
       step = end((c.find((t) => /^Each step down/.test(t)) ?? "").split(";")[0]!);
     return {
-      marks: [step && `${c[0]} ${step}`, step],
-      groups: ["The number is the share still there."],
+      marks: [
+        step && `${c[0]} ${step}`,
+        step,
+        w.levels("name").length > 1 && "Each line falls as fewer are still there.",
+        "The line falls as fewer are still there.",
+      ],
       guides: [
         at !== undefined &&
           `The dotted line is ${unit} ${at}, where the ${w.levels("name").length === 2 ? "two" : "lines"} are set against each other.`,
         at !== undefined && `The dotted line is ${unit} ${at}.`,
+        "The number is the share still there.",
       ],
       finding: [dark && f && at !== undefined && `Bold: ${dark}, with ${f} left at ${unit} ${at}.`, dark && `Bold: ${dark}.`],
     };
@@ -353,12 +377,15 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
 
   grid(w) {
     const kind = w.set<string>("kind"),
-      own = w.own.replace(/^[“]/, "“");
+      own = w.own.replace(/^[“]/, "“"),
+      ends = new Set(w.bold().map((b) => b.title.split(", ").at(-1)!)),
+      /* Every strong cell is in one column. */ last1 = kind === "count" && w.bold().length > 2 && ends.size === 1 ? [...ends][0] : "";
     return {
       marks: kind !== "count" ? [w.count.join(" "), w.count[0], ...marksOf(w)] : marksOf(w, /diagonal|one goes up/),
       groups: [
         kind === "count" && w.set("same") && "The number at the end of each row is the share it got right.",
         kind === "tick" && `The number at the end of each row is how many ${w.set<string>("cols") ?? ""} had it.`,
+        kind === "link" && /came together/.test(w.count[0] ?? "") && "Each number is how often the two came together.",
         kind === "link" && "Each number is how closely the two are linked, from −1 to 1.",
         kind === "link" && "Each number is how closely the two are linked.",
         kind === "value" && "Each number is the value its dot stands for.",
@@ -370,10 +397,16 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
           strongs(w)[0] &&
           w.texts("finding")[0] &&
           `Bold: ${strongs(w)[0]}, in ${w.texts("finding")[0]} ${w.set<string>("cols") ?? ""}.`,
+        kind === "link" &&
+          /came together/.test(w.count[0] ?? "") &&
+          strongs(w).length === 2 &&
+          w.numbers("finding")[0] &&
+          `Bold: ${all(strongs(w))}, together ${w.numbers("finding")[0]} times.`,
         kind === "link" && strongs(w).length === 2 && w.numbers("finding")[0] && `Bold: ${all(strongs(w))}, linked at ${w.numbers("finding")[0]}.`,
         kind === "value" && strongs(w)[0] && `Bold: ${strongs(w)[0]}, with its own ${w.numbers("finding").length} values.`,
         strongs(w).length > 0 && `Bold: ${all(strongs(w).slice(0, 2))}.`,
         w.bold().length > 0 && w.bold().length < 3 && `Bold: ${all(w.bold().map((b) => b.title))}.`,
+        last1 && w.numbers("finding").length === 1 && `Bold: ${last1}, ${w.numbers("finding")[0]} in all.`,
       ],
     };
   },
@@ -416,9 +449,11 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
         .replace(/^[\d,]+\s*/, "");
     return {
       marks: [w.count.slice(0, 2).join(" "), w.count[0]],
-      groups: ["The numbers on top are how many were left; the rest, how many went.", "The numbers are how many were left at each step."],
+      groups: ["The numbers on top are how many were left, the others how many went.", "The numbers are how many were left at each step."],
       finding: [
-        n && (rest || last) && `Bold: ${/^(?:in|at|on|left|still|for|with) /.test(rest || last || "") ? `the ${n} ` : `${n}, `}${rest || last}.`,
+        n &&
+          (rest || last) &&
+          `Bold: ${/^(?:in|at|on|left|still|for|with) /.test(rest || last || "") ? `the ${n} ` : /^\p{Lu}/u.test(rest || last || "") ? `${n}, ` : `${n} `}${rest || last}.`,
       ],
     };
   },
@@ -443,7 +478,7 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
     const m = /^(\d+ \S+) meet the other (\d+) at (.+)$/.exec(w.own);
     return {
       marks: [w.count[0], ...marksOf(w)],
-      groups: ["Each number is how far apart the two groups it joins are."],
+      groups: [!/^A line runs/.test(w.count[0] ?? "") && "Each number is how far apart the two groups it joins are."],
       finding: [m && `Bold: ${m[1]}, which meet the other ${m[2]} at ${m[3]}.`, few(strongs(w)) && `Bold: ${few(strongs(w))}.`],
     };
   },
@@ -506,7 +541,7 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
           /^(.+?) dips (\S+) (.*) on average$/.test(w.own) &&
           `Bold: ${small(end(w.own.replace(/^(.+?) dips (\S+) (.*) on average$/, "$1, dipping $2 $3 on average")))}`,
         kind === "net" && /^The fold plunges/.test(w.own) && `Bold: the axis of the fold, plunging ${w.own.replace(/^The fold plunges /, "")}.`,
-        a && `Bold: ${a.replace(/^(\d[\d,]* of [\d,]+) (?=\S+ to |from )/, "$1, ")}${rest.length ? ` ${rest.join(" ")}` : ""}.`,
+        a && `Bold: ${a.replace(/^(\d[\d,]* of [\d,]+) (?=\d|\S+ to |from )/, "$1, ")}${rest.length ? ` ${rest.join(" ")}` : ""}.`,
         a && `Bold: ${a}.`,
         f.length === 1 && `Bold: ${small(f[0]!)}.`,
         f.length > 1 && f.length < 4 && `Bold: ${f.join(", ")}.`,
@@ -548,7 +583,8 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       marks: [
         plan && `${n} ${w.many()}. The thin line is the plan, the dashes what happened.`,
         plan && "The thin line is the plan, the dashes what happened.",
-        `${n} ${w.many()}. ${w.count[0]}`,
+        !w.count[0]?.startsWith(`${n} `) && `${n} ${w.many()}. ${w.count[0]}`,
+        w.count.slice(0, 2).join(" "),
         w.count[0],
       ],
       groups: [
@@ -557,18 +593,17 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
           ? `The ${w.set("kind") === "month" ? "months" : "numbers"} beside each line are where it starts and ends.`
           : "The number beside each line is how long it lasted.",
       ],
-      guides: [w.texts("guides").includes("unfinished") && "One stops short, since it was unfinished."],
       finding: [
         hot.length > 1 && p.length === hot.length && `Bold: ${hot.map((h, i) => `${h}, ${join(p[i]!)}`).join(", and ")}.`,
         hot.length === 1 && f.length > 0 && `Bold: ${hot[0]}, ${f.join(" ")}.`,
         hot.length > 0 && hot.length < 3 && `Bold: ${all(hot)}.`,
         few(
           w.bold().map((b) => b.title),
-          2,
+          4,
         ) &&
           `Bold: ${few(
             w.bold().map((b) => b.title),
-            2,
+            4,
           )}.`,
       ],
     };
@@ -582,13 +617,14 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
         2,
       );
     return {
-      marks: [
-        sides?.length === 2 && `${w.levels("what").length ? w.n : w.n} ${w.many()} in order, ${sides[1]} above the line and ${sides[0]} below.`,
-        ...marksOf(w),
-      ],
+      marks: [sides?.length === 2 && `${w.n} ${w.many()} in order, ${sides[0]} to one side and ${sides[1]} to the other.`, ...marksOf(w)],
       groups: ["The number with each is its date."],
       finding: [
-        /^All \S+ (.+) since (\d+) (.*)$/.test(w.own) &&
+        /^none since /.test(gap ?? "") &&
+          sides?.length === 2 &&
+          !/^All \S+ .+ since \d{4} /.test(w.own) &&
+          `Bold: ${w.bold().length} ${gap!.replace(/^none /, "")}, all ${sides.find((t) => t === w.bold()[0]?.rows[0]?.split(", ").at(-1)) ?? "the same way"}.`,
+        /^All \S+ (.+) since (\d{4}) (.*)$/.test(w.own) &&
           `Bold: ${small(end(w.own.replace(/^All (\S+) (.+) since (\d+) .*$/, "the $1 $2 since $3")))}`,
         gap && /^\d/.test(gap) && hot && `Bold: ${hot}, with ${gap.replace(/^([\d,]+ years) with (.*)$/, "$1 between them")}.`,
         gap && /^\d/.test(gap) && `Bold: the ${gap}.`,
@@ -636,7 +672,10 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
         p.length === 2 && extra && /women|men/.test(extra) && `Bold: ${extra}, ${p[0]!.join(" ")} against ${p[1]!.join(" ")}.`,
         p.length === 2 && extra && `Bold: ${extra}, ${p[0]!.join(" ")} against ${p[1]!.join(" ")}.`,
         extra && `Bold: ${extra}.`,
-        n.length === 2 && `Bold: ${n[0]} against ${n[1]}.`,
+        p.length === 1 &&
+          w.bold().length === 1 &&
+          /%$/.test(w.raw("finding")[0] ?? "") &&
+          `Bold: ${small(w.bold()[0]!.title)}, ${w.raw("finding")[0]} of all ${w.many()}.`,
       ],
     };
   },
@@ -646,15 +685,37 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       x = small(head(w.G.name("x"))),
       y = small(head(w.G.name("y"))),
       f = w.texts("finding"),
+      space = w.set("areaIs")
+        ? w.count
+            .find((q) => /^The lined space/.test(q))
+            ?.replace(" between", "")
+            .replace(/\.$/, "")
+        : undefined,
+      lost = w
+        .at("finding")
+        .map((q) => q.lines)
+        .filter((q) => / lost$/.test(q[1] ?? "") && w.bold().some((b) => b.title.startsWith(q[0]!))),
+      /* Which way round is strong, by its own name on the picture: "Potential coming down". */ way1 =
+        w.loud("marks").length === 1 ? w.loud("marks")[0] : undefined,
+      joined1 = !/^A dot every/.test(w.count[0] ?? ""),
+      titles = w.bold().map((b) => b.title),
       n = w.n,
       t = small(head(w.G.name("t") || "reading")),
       ends = f.find((q) => / of [\d,]+ starts/.test(q));
     if (kind === "runs")
       return {
-        marks: [`Each line is one run, ${x} across and ${y} up.`, "Each line is one run."],
+        marks: [
+          /^A dot for each start/.test(w.count[0] ?? "") &&
+            ends &&
+            `A dot for each of ${/ of ([\d,]+) starts/.exec(ends)![1]} starts, and a line for each run followed.`,
+          /^Each arrow/.test(w.count[0] ?? "") && `Each line is one run. ${w.count[0]}`,
+          `Each line is one run, ${x} across and ${y} up.`,
+          "Each line is one run.",
+        ],
         groups: ["The small marks show which way it goes from anywhere else.", "Each small line shows which way things go from there."],
         guides: ["Along each dotted line, one of the two stands still."],
         finding: [
+          /^\d[\d,]* of [\d,]+ /.test(big(w)) && !/ starts$/.test(big(w)) && `Bold: ${big(w)}.`,
           ends &&
             `Bold: the starts that end with ${ends.replace(/^(.*?) (\d+) of (\d+) starts$/, (_m, a: string, b: string, c: string) => `${small(a)}, ${b} of ${c}`)}.`,
           w.own && end(w.own),
@@ -663,17 +724,23 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
     if (kind === "loop")
       return {
         marks: [`The loop follows ${y} as ${x} changes.`],
-        groups: ["The lined space inside the loop is the work done."],
-        finding: [f[0] && isNumber(f[0]) && `The number set large is the size of that space, ${f[0]}.`],
+        finding: [
+          lost[0] && `Bold: ${lost[0][0]}, with ${lost[0][1]}.`,
+          space && way1 && w.numbers("finding")[0] && `Bold: ${small(way1)}. ${space}, ${w.numbers("finding")[0]}.`,
+          space && w.numbers("finding")[0] && `${space}, ${w.numbers("finding")[0]}.`,
+          way1 && `Bold: ${small(way1)}.`,
+        ],
       };
     if (kind === "path")
       return {
-        marks: [w.count[0], `Each dot is one ${t}, joined in order. Further right is more ${x}.`, `Each dot is one ${t}, joined to the next.`],
+        marks: [
+          w.count[0],
+          `Each dot is one ${t}, joined in order. Further right is more ${x}.`,
+          joined1 && `Each dot is one ${t}, joined to the next.`,
+        ],
         finding: [
-          few(
-            w.bold().map((b) => b.title),
-            4,
-          ) && `Bold: ${w.bold()[0]!.title} to ${w.bold().at(-1)!.title}.`,
+          titles.length > 1 && titles.every((q) => q.split(", ")[0] === titles[0]!.split(", ")[0]) && `Bold: ${titles[0]!.split(", ")[0]}.`,
+          titles.length > 1 && titles.length < 12 && `Bold: ${titles[0]} to ${titles.at(-1)}.`,
         ],
       };
     if (kind === "round")
@@ -764,7 +831,7 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
     return {
       marks: [w.count[0], "One dot for each marker, higher the less it could be chance."],
       guides: [
-        line && /in [\d,]+$/.test(line) && `The dashed line is a chance of ${line.replace(/^.*?(\d+ in [\d,]+)$/, "$1")}.`,
+        line && /in [\d,]+$/.test(line) && `${w.rule("guides", true)} is a chance of ${line.replace(/^.*?(\d+ in [\d,]+)$/, "$1")}.`,
         line && "The dashed line is the limit they had to pass.",
       ],
       finding: [m && p[0] && `Bold: the ${m[1]} that passed, ${p[0]![0]} of them ${p[0]![1]}.`, m && `Bold: the ${m[1]} that passed the line.`],
@@ -866,13 +933,17 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       ],
       groups: [
         w.levels("name").length === 2 && `The dots are the averages of ${all(w.levels("name").map((l) => l.name))}, joined up.`,
+        w.has("groups", /gx-(?:soft|strong)\b/) && /^Each dot is .+?, its line/.test(w.count[0] ?? "") && end(w.count[0]!.split(", its line")[0]!),
         w.has("groups", /gx-(?:soft|strong)\b/) && "Each dot is the estimate itself.",
       ],
-      guides: [w.r.guide || w.set("event") ? `The dashed line is the ${small(w.texts("guides")[0] ?? w.set<string>("event") ?? "start")}.` : false],
+      guides: [
+        w.r.guide || w.set("event") ? `${w.rule("guides", true)} is the ${small(w.texts("guides")[0] ?? w.set<string>("event") ?? "start")}.` : false,
+      ],
       finding: [
         hot && rows && rows.length > 1 && `Bold: ${hot}, from ${pr(rows[0]!)} to ${pr(rows.at(-1)!)}.`,
         p.length === 2 && `Bold: what came after, ${p[0]![0]} in the ${p[0]![1]} and ${p[1]![0]} ${p[1]![1]}.`,
         hot && `Bold: ${hot}.`,
+        p.length > 0 && p.length < 3 && p.every(([, t]) => !/ /.test(t)) && `Bold: ${all(p.map(([v, t]) => `${v} in ${t}`))}.`,
       ],
     };
   },
@@ -908,12 +979,16 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
     return {
       marks: [`One picture for each of the ${l}, all on the same scales.`],
       groups: [
-        w.set("as") === "run" && "The number in each is where it ended.",
+        w.set("as") === "run" && w.numbers("groups").length > 0 && "The number in each is where it ended.",
         w.set<string[]>("called") && `The numbers are how far each moved from ${w.set<string[]>("called")!.join(" to ")}.`,
         "The number in each is its own.",
       ],
       guides: [],
-      finding: [hot && !/ and /.test(hot) && n && isNumber(n) && `Bold: ${hot}, at ${n}.`, hot && `Bold: ${hot}.`],
+      finding: [
+        hot && !/ and /.test(hot) && n && isNumber(n) && `Bold: ${hot}, at ${n}.`,
+        hot && `Bold: ${hot}.`,
+        w.set("as") === "run" && w.numbers("finding").length === l && "The number in each is where it ended.",
+      ],
     };
   },
 
@@ -927,9 +1002,9 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       l = w.levels("name").map((q) => q.name);
     return {
       marks: marksOf(w),
-      groups: [as === "alike" && "The strongest dots are where both groups have as many.", l.length === 2 && `Two groups: ${all(l)}.`],
+      groups: [as === "alike" && "Two groups laid over each other, a dot for each.", l.length === 2 && `Two groups: ${all(l)}.`],
       guides: [
-        g.length === 2 && w.set("lineName") && `The upright lines are the averages, ${all(g)}. The dashed one is ${w.set<string>("lineName")}.`,
+        g.length === 2 && w.set("lineName") && `The upright lines are the averages, ${all(g)}. The other is ${w.set<string>("lineName")}.`,
         g.length === 2 && `The upright lines are the ${mid}s, ${all(g)}.`,
         `The upright line in each group is its ${mid}.`,
       ],
@@ -948,7 +1023,10 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       m = /^(Down|Up) (\S+)(?: (.*))?$/.exec(down ?? ""),
       to = m?.[3] ?? f.find((t) => / to /.test(t));
     return {
-      marks: [w.count[0]],
+      marks: [
+        w.count[0]?.replace(", with ticks for open and close", ", its ticks open and close"),
+        "Each line runs from the lowest price to the highest.",
+      ],
       finding: [
         m && to && `Bold: from ${to.replace(" to ", " to ")}, ${small(m[1]!)} ${m[2]}.`,
         m && `Bold: ${small(m[1]!)} ${m[2]}.`,
@@ -973,7 +1051,7 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
         held ? "The line joins them up, from the least to the most." : "The upright lines are how far each fell from what it said.",
         "The line joins them up.",
       ],
-      guides: [held ? "On the dashed line, everybody would have the same." : "On the dashed line, it happens as often as it says."],
+      guides: [held ? "On the straight line, everybody would have the same." : "On the straight line, it happens as often as it says."],
       finding: [m && `Bold: ${m[1]} ${m[2]!.replace(/\s+/g, " ").trim()}.`, w.own && end(w.own)],
     };
   },
@@ -995,8 +1073,16 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       };
     return {
       marks: [w.count[0]],
-      groups: [`The percentage is the share ${yes}, with the count under it.`],
-      finding: [hot && pct && `Bold: ${hot}, with ${pct} ${yes}.`, hot && `Bold: ${hot}.`, pct && `Bold: the ${pct} ${yes}.`],
+      groups: [
+        /ed$/.test(yes) && `The percentage is the share ${yes}, with the count under it.`,
+        "The percentage is each group’s share, with the count under it.",
+      ],
+      finding: [
+        hot && pct && `Bold: ${hot}, with ${pct} ${yes}.`,
+        hot && `Bold: ${hot}.`,
+        pct && `Bold: the ${pct} ${yes}.`,
+        w.levels("name").length > 1 && `Bold: every “${yes}”.`,
+      ],
     };
   },
 
@@ -1012,9 +1098,9 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
   },
 
   volcano(w) {
-    const p = pairs(w).filter(([, t]) => /^[A-Z][a-z]+ /.test(t)),
+    const p = pairs(w).filter(([, t]) => /^[A-Z][a-z]+(?: |$)/.test(t)),
       m = w.of(/passed both/).match(/([\d,]+) of ([\d,]+)/),
-      ways = w.set<string[]>("ways");
+      ways = w.set<string[]>("ways") ?? p.map(([, t]) => small(t));
     return {
       marks: [w.count[0]?.replace("One dot a gene", "One dot for each gene"), w.count[0]],
       guides: ["The dashed lines are the limits a change has to pass."],
@@ -1028,7 +1114,11 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
 
 /** Two readings of one thing, the unit said with both or with neither. */
 const fromTo = (a: string, b: string): string =>
-  /\s\S+$/.test(a) === /\s\S+$/.test(b) ? `${a} to ${b}` : `${a.split(" ")[0]} to ${b.split(" ")[0]}`;
+  /^[£$€]/.test(b) && !/^[£$€]/.test(a)
+    ? `${b[0]}${a} to ${b}`
+    : /\s\S+$/.test(a) === /\s\S+$/.test(b)
+      ? `${a} to ${b}`
+      : `${a.split(" ")[0]} to ${b.split(" ")[0]}`;
 const nth = (n: number): string => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 const val = (t: string): number => Number(t.replace(/−/g, "-").replace(/[^\d.-]/g, ""));
 const top = (l: readonly string[]): string => [...l].sort((a, b) => val(b) - val(a))[0] ?? "";
@@ -1050,8 +1140,12 @@ function curve(w: Told): Says {
     return {
       groups: [fit, "The line is the project's own fit."],
       guides: [
-        fam === "sat" && /^Top rate/.test(g[0] ?? "") && `The dashed lines are the top rate each one nears, ${g[0]!.replace(/^Top rate, /, "")}.`,
-        g[0] && `The dashed line is ${small(g[0])}.`,
+        fam === "sat" && /^Top rate/.test(g[0] ?? "") && `The lines across are the top rate each one nears, ${g[0]!.replace(/^Top rate, /, "")}.`,
+        fam === "sat" &&
+          g.length > 1 &&
+          /^Top \S/.test(g[0]!) &&
+          `The lines across are the ${small(g[0]!.split(", ")[0]!)} each one nears, ${all(g.map((t) => t.split(", ").at(-1)!))}.`,
+        g[0] && `${w.rule("guides", true)} is ${fam === "sat" ? "the " : ""}${small(g[0])}.`,
       ],
       finding: [
         per && `The line ${per[2] === "higher" ? "rises" : "falls"} ${per[1]} for every ${per[3]!.replace(/\.$/, "")}.`,
@@ -1081,7 +1175,7 @@ function curve(w: Told): Says {
       best = /^(.+), (0?\.\d+|\d\.\d+)$/.exec(f.find((t) => hot.some((h) => t.startsWith(h))) ?? "");
     return {
       marks: [w.count[0], ...marksOf(w)],
-      guides: [`The dashed line is what a coin toss would do.`],
+      guides: [`The straight line from corner to corner is what a coin toss would do.`],
       finding: [
         best && `Bold: ${best[1]}, with ${best[2]} of the square under its line.`,
         p.length === 2 && `The rings are two cut-offs, catching ${p[0]![0]} and ${p[1]![0]} of ${w.set<string>("whom") ?? "them"}.`,
@@ -1121,7 +1215,7 @@ function curve(w: Told): Says {
   }
   if (kind === "plane")
     return {
-      marks: [w.count[0]],
+      marks: [w.count[0], w.count[0]?.replace(/ from their open dots\.$/, ".")],
       finding: [
         /^All end/.test(f[0] ?? "") && `Bold: the place where all ${names.length} end.`,
         f[0] && `Bold: where they end. ${end(f[0])}`,
@@ -1163,7 +1257,13 @@ function curve(w: Told): Says {
     finding: [
       bar && rings > 1 && "The rings are where it gives, where it is strongest and where it breaks.",
       !names.length || names.length < 2
-        ? rings === 1 && pin.length === 2 && `The ring is ${pin[0]}, ${/^(?:a|an|the) /.test(pin[1]!) ? "where " : ""}${pin[1]}.`
+        ? rings === 1 &&
+          pin.length === 2 &&
+          (/ (?:was|were|is|are) /.test(pin[1]!)
+            ? `The ring is ${pin[0]}, where ${pin[1]}.`
+            : /^(?:a|an|the) /.test(pin[1]!)
+              ? `The ring is ${pin[1]}, ${pin[0]}.`
+              : `The ring is ${pin[0]}, ${pin[1]}.`)
         : false,
       rings === 1 && f.length > 0 && `The ring is ${f.join(", ")}.`,
       said && at.length > 0 && `Bold: ${one}, which ${small(said)}.`,
@@ -1212,7 +1312,7 @@ function tracks(w: Told): Says {
     guides: [
       lv?.length === 1 && g[0] && lim && `The line is the ${small(lv[0]!)}, ${g[0]!.replace(/^[^,]*, ?/, "")}.`,
       lv?.length === 2 && lim && `The two lines are ${small(lv[0]!)}, ${lim[0]}, and ${small(lv[1]!)}, ${lim[1]}.`,
-      w.has("guides", /gx-guide/) && "The dotted lines drop from the two highest readings.",
+      w.has("guides", /gx-guide/) && "The upright lines drop from the two highest readings.",
     ],
     finding: [
       lag && f.length > 2 && `Bold: the ${lag} between the most rain and the highest flow.`,

@@ -795,13 +795,13 @@ export const fitted: Kind = {
         }
         const v = print(g, l, SPOT[fam]!, ux(g)),
           lines = on ? { text: v, size: big, weight: "f" as const, row: true } : { text: v, weight: "b" as const, row: true },
-          b = s.write("finding", [lines], wide, Y - ((on ? big : z) * LEAD) / 2, "start", { halo: true });
+          b = s.write("finding>finding", [lines], wide, Y - ((on ? big : z) * LEAD) / 2, "start", { halo: true });
         const room1 = s.w - b.x - b.w - 14,
           late = `${low1(l.name)}, past the last reading`,
           long = !inside({ p }) && s.size([{ text: late, weight: "b" }]).w <= room1;
         if (!inside({ p }) && !long) under(s, `${v} is past the last reading.`);
         s.write(
-          "groups",
+          "groups>finding",
           [{ text: fitRows(s, long ? late : low1(l.name), room1, on ? "b" : "r", 1)[0]!, weight: on ? ("b" as const) : ("r" as const), row: true }],
           b.x + b.w + 9,
           Y - (z * LEAD) / 2,
@@ -810,7 +810,7 @@ export const fitted: Kind = {
         );
       }
       s.write(
-        "groups",
+        "groups>finding",
         [
           {
             text: SPOT[fam] === "half" ? "To halve it" : fam === "rise" ? "To get 63% of the way" : `For half the top ${yWord(g)}`,

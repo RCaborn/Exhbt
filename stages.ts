@@ -1,9 +1,9 @@
 import type { Checked } from "./draw";
 import { figure } from "./draw/figure";
 import type { Step as Any } from "./draw/scene";
-import { asDrawn, ownWords } from "./draw/look";
+import { asDrawn, type Look, ownWords } from "./draw/look";
 import "./forms/all";
-import { fits, known, Told } from "./stages-kit";
+import { drawnSo, fits, known, Told } from "./stages-kit";
 import { wordsFor } from "./stages-words";
 
 /**
@@ -26,7 +26,8 @@ export function pieces(svg: string): { all: Piece[]; till: Piece[] } {
     till: Piece[] = [];
   let step: Any = "ground",
     deep = 0,
-    hidden = -1;
+    hidden = -1,
+    meant: Any = "ground";
   for (const m of svg.replace(/<defs>[\s\S]*?<\/defs>/, "").matchAll(/<(\/?)([a-z]+)((?:\s[^>]*?)?)(\/?)>(?:([^<]*)<\/text>)?/gi)) {
     const [, close, tag, attrs, self, text] = m as unknown as [string, string, string, string, string, string | undefined];
     if (tag === "svg") continue;
@@ -38,18 +39,24 @@ export function pieces(svg: string): { all: Piece[]; till: Piece[] } {
       }
       const at = /data-layer="(\w+)"/.exec(attrs)?.[1] as Any | undefined;
       if (at) step = at;
-      if (/gx-till-/.test(attrs)) hidden = deep;
+      const until = /gx-till-(\w+)/.exec(attrs)?.[1] as Any | undefined;
+      if (until) {
+        hidden = deep;
+        meant = until;
+      }
       if (!self) deep++;
       continue;
     }
     if (close) continue;
     const cls = /class="([^"]*)"/.exec(attrs)?.[1] ?? "",
-      p: Piece = { step, tag: tag!, cls, html: m[0], ...(tag === "text" ? { text: text ?? "" } : {}) };
+      p: Piece = { step: hidden >= 0 ? meant : step, tag: tag!, cls, html: m[0], ...(tag === "text" ? { text: text ?? "" } : {}) };
     (hidden >= 0 || /gx-till-/.test(cls) ? till : all).push(p);
   }
   return { all, till };
 }
 
+/** Nothing is drawn bold before the finding, so no line speaks of it before then. */
+const EARLY = /\b(?:bold|strong|strongest)\b/i;
 const DARK = /\bgx-(?:s-)?(?:strong|ink)\b/,
   /** Lines too fine to be a stage of their own. */ FINE = /\bgx-(?:lead|grid|tick|under|ring-back|guide-back|open|window|veil)\b/;
 /** How far a path runs, near enough: enough to tell a line across the picture from a tick. */
@@ -82,18 +89,26 @@ export const shows = (p: Piece): boolean => {
   return true;
 };
 /** The steps of one drawing that add something, the last of them always the finding's. */
-function stepsIn(all: readonly Piece[]): Set<Step> {
-  const has = new Set<Step>(STEPS.filter((s) => all.some((p) => p.step === s && shows(p))));
+function stepsIn({ all, till }: { all: readonly Piece[]; till: readonly Piece[] }): Set<Step> {
+  const has = new Set<Step>(
+    STEPS.filter((s) => {
+      // Marks whose pale copies stood there before look the same until the finding darkens them.
+      const stood = (q: readonly Piece[]) => q.filter((p) => p.step === s && p.tag === "use" && !/\bgx-under\b/.test(p.cls)).length,
+        same = s !== "finding" && stood(till) >= stood(all);
+      return all.some((p) => p.step === s && shows(p) && !(same && p.tag === "use"));
+    }),
+  );
   has.add("marks");
   if (all.some((p) => p.step !== "finding" && p.step !== "ground" && DARK.test(p.cls))) has.add("finding");
   return has;
 }
 
-/** The stages of a graph at the widths it is drawn at: none, or two to four, the last of them the finished picture. */
-export function stagesOf(g: Checked, widths: readonly number[] = [340, 720]): Stage[] {
-  const drawings = figure(g, widths, { id: "how" }).drawings.slice(0, widths.length),
-    took = drawings.map((d) => pieces(d.svg).all),
-    steps = took.map(stepsIn),
+/** The stages of a graph at the widths it is drawn at: none, or two to four, the last of them the finished picture. `look` is the page's own, whose marks may be squares or strokes. */
+export function stagesOf(g: Checked, widths: readonly number[] = [340, 720], look?: Look): Stage[] {
+  const drawings = figure(g, widths, { id: "how", ...(look ? { look } : {}) }).drawings.slice(0, widths.length),
+    cut = drawings.map((d) => pieces(d.svg)),
+    took = cut.map((c) => c.all),
+    steps = cut.map(stepsIn),
     on = STEPS.filter((s) => steps.every((q) => q.has(s)));
   if (on.length < 2) return [];
   const last = drawings.at(-1)!,
@@ -103,11 +118,14 @@ export function stagesOf(g: Checked, widths: readonly number[] = [340, 720]): St
     says = wordsFor(told),
     numbers = known(told),
     before = new Set<string>(),
+    seen = (at: Step) => ["ground" as const, ...STEPS.slice(0, STEPS.indexOf(at) + 1)].flatMap((q) => held[q].map((p) => p.html)).join(""),
     said = on.flatMap((at): Stage[] => {
       for (const t of says[at] ?? []) {
         if (typeof t !== "string") continue;
-        const line = asDrawn(t.trim(), marks, ownWords(g.recipe));
-        if (fits(line, numbers) && !before.has(line)) {
+        const line = asDrawn(t.trim(), marks, ownWords(g.recipe))
+          .replace(/ (\S+) \1(?= )/g, " $1")
+          .replace(/; (\p{Ll})/gu, (_m, q: string) => `. ${q.toUpperCase()}`);
+        if (fits(line, numbers) && drawnSo(line, seen(at)) && (at === "finding" || !EARLY.test(line)) && !before.has(line)) {
           before.add(line);
           return [{ at, says: line }];
         }

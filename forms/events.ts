@@ -478,6 +478,7 @@ function draw(s: Scene, g: Graph): void {
       pile.forEach((q, out) => {
         const hot = F.hot.has(q.e.k),
           layer = hot ? ("finding>groups" as const) : ("groups" as const),
+          names = hot ? ("finding>marks" as const) : layer,
           cy = q.at,
           ly = q.y + row / 2,
           cx = mid + d * (off + out * pitch),
@@ -499,10 +500,10 @@ function draw(s: Scene, g: Graph): void {
           year: Line = { text: q.year, weight: hot ? "b" : "r", tick: true, ...(hot ? {} : { tone: "muted" as const }) };
         if (stack) {
           s.write(layer, [year], xt, q.y, at, { halo: true });
-          s.write(layer, q.lines, xt, q.y + row, at, { halo: true });
+          s.write(names, q.lines, xt, q.y + row, at, { halo: true });
         } else {
           s.write(layer, [year], xt, q.y, at, { halo: true });
-          s.write(layer, q.lines, xt + d * yearW, q.y, at, { halo: true });
+          s.write(names, q.lines, xt + d * yearW, q.y, at, { halo: true });
         }
       });
     }

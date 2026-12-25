@@ -1059,7 +1059,7 @@ function draw(s: Scene, g: Graph): void {
     for (const r of R)
       if (r.open || r.none)
         clear.put(
-          "guides",
+          "guides>marks",
           [{ text: r.none ? "undated" : both ? "unfinished" : "still going", size: Z, tone: "muted" }],
           [
             { x: Math.max(x(main1(r)[1] + last1(g)), x(r.a[1])) + 8, y: mid(r.lane), ay: 0.5 },

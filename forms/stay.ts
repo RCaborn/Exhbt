@@ -924,7 +924,7 @@ function draw(s: Scene, g: Graph): void {
         : room
           ? [...up.map((p) => ({ x: X - (p.x - X), y: p.y, ax: 1 as const, ay: 1 as const })), ...up, ...dn]
           : [...up, ...dn],
-      layer = r.c === front ? ("finding" as const) : ("groups" as const);
+      layer = r.c === front ? ("finding" as const) : ("groups>guides" as const);
     void (
       clear.put(layer, lines, spots) ||
       clear.put(
