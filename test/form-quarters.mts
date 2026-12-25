@@ -1,6 +1,7 @@
 /** Named things on two scales: read however a table holds them, drawn through everything a form keeps, and never offered for what isn't a crossing people make. */
 import { besideNames, figure } from "../draw/figure";
-import { layout } from "../draw";
+import { layout, rowsOf } from "../draw";
+import { Graph } from "../draw/scene";
 import { fill } from "../draw/text";
 import { formOf } from "../forms/all";
 import { cutOf, find, lineOf, valuesOf } from "../forms/quarters-read";
@@ -14,6 +15,7 @@ import { is, end } from "./ok";
 import { NOT, TABLES, WRITTEN } from "./quarters-tables";
 
 type G = NonNullable<ReturnType<typeof drawn>>;
+const graph = (g: G): Graph => new Graph(g.recipe, rowsOf(g));
 const f = formOf("quarters")!, title = (g: G | null) => (g ? fill(g.recipe.title, g.recipe) : ""), only = process.argv[2];
 /** The names of up to sixteen things don't count towards the forty words (FORMS.md), and the common check counts them, so they are taken out here first. */
 const view = (g: G, w: number) => besideNames(figure(g, [w], { id: "v" }).html.replace(/<ul>[\s\S]*?<\/ul>/g, " ").replace(/<div class="gx-sr">[\s\S]*$/, " ").replace(/ aria-label="[^"]*"/g, ""));
@@ -38,6 +40,10 @@ if (!only) {
   const say = (k: string, t: string, strong: string[] = []) => { const g = drawn("quarters", all[k]!.m, { ...all[k]!.v, title: t, strong }); return [g, title(g)] as const; };
   for (const [k, t, s] of [["festival", "4 of the 12 risks scored 12 or more"], ["festival", "A third of the risks scored 12 or more"], ["festival", "Rain, scanners and a lost child scored highest, at 16"], ["festival", "A crowd crush is serious but unlikely", ["Crowd crush at the gate"]], ["festival", "Half of the risks are unlikely"], ["kitchen", "Two of the ten hazards are likely and serious"], ["kitchen", "An allergen on a shared board was the most serious", ["Allergen on a shared board"]], ["museum", "Seats scored 2.6 for performance and 4.2 for importance", ["Seats to rest on"]], ["museum", "The gift shop is done well but matters least", ["Gift shop"]], ["bypass", "The MP is powerful but not interested", ["MP"]], ["bakery", "Vegan brownies grew by 16.1% with a small share", ["Vegan brownies"]], ["library", "A quiet floor was the biggest gain for little effort", ["Quiet floor"]], ["bridge", "3 of the 20 risks were rated high"]] as [string, string, string[]?][]) { const [g, got] = say(k, t, s); is(`"${t}" stands`, got === t, `${got} (${g?.recipe.misses.join("; ")})`); if (g) check(t, g, { spare: ["edit"] }); }
   for (const [k, t, s] of [["festival", "Six of the 12 risks scored 12 or more"], ["festival", "Most risks are likely and serious"], ["festival", "Most of the risks are unlikely"], ["festival", "Litter is likely and serious", ["Litter left on the green"]], ["kitchen", "None of the hazards is likely and serious"], ["kitchen", "Gas left on is the most likely hazard", ["Gas left on"]], ["museum", "Friendly staff are important but done badly", ["Friendly staff"]], ["bypass", "Five of the eleven stakeholders are powerful and interested"], ["bakery", "White sliced grew fast from a small share", ["White sliced"]], ["library", "All the ideas give a big gain for little effort"], ["festival", "What could go wrong at a festival"]] as [string, string, string[]?][]) is(`"${t}" can't stand`, say(k, t, s)[1] !== t);
+  /* what "matter" means, and what a press on a risk tells */
+  { const g = all.courses!.g!, F = f.facts(graph(g)), has = (key: string) => F.find((q) => q.key === key)?.value; is("things that matter and disappoint, and not all that disappoint", has("in:lh") === 7 && layout(g, 720, { id: "m" }).svg.includes("7 of 20"), String(has("in:lh"))); }
+  is("a title that not everything named bears out", title(say("courses", "Food on campus matters and is disappointing")[0]) !== "Food on campus matters and is disappointing");
+  { const g = graph(all.bridge!.g!), r = f.press(g, 0).rows.map((q) => q.text).join(" | "), t = f.table(g); is("the scores afterwards are told on a press and in the table", r.endsWith("Afterwards: likelihood 3, impact 5") && t.heads.includes("Afterwards") && t.rows.every((q) => q.length === t.heads.length) && !f.table(graph(all.festival!.g!)).heads.includes("Afterwards"), r); }
   /* an edit */
   const g = recounted(edited(say("festival", "4 of the 12 risks scored 12 or more")[0]!, { part: "x", row: 0, to: 1 })); is("a score put right moves the risk and the count", /3 of the 12/.test(title(g)), title(g)); const half = recounted(edited(all.festival!.g!, { part: "x", row: 0, to: 3.5 })); is("a score between two squares opens the field", layout(half, 720, { id: "h" }).height > 200);
 }
