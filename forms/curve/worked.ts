@@ -22,7 +22,7 @@ const HEAD = new WeakMap<object, { name: string; unit?: string }>();
 export function heading(c: Col, m: Material): { name: string; unit?: string } { const had = HEAD.get(c); if (had) return had; const h = headingOf(c, m); HEAD.set(c, h); return h; }
 const headingName = (n: string, m: Material): string => (/^[kK]['\u2032]?$/.test(n) && /\brate constants?\b/i.test(m.wrote ?? m.text) ? `Rate constant ${n.toLowerCase()}` : cap(n));
 function headingOf(c: Col, m: Material): { name: string; unit?: string } {
-  const raw = c.name.trim(), split = /^(.*?)\s*[/(\[]\s*([^()\[\]]+?)\s*[)\]]?\s*$/.exec(raw), unitish = (u: string) => /^(?:\u00b0?[CFK]|%|10\s?\^|[\u00b5mknM]?[A-Za-z]{1,3}(?:[\s/.^\u207b\u00b9-]|$)|counts?)/.test(u) && u.length < 16; let name = raw, unit = c.unit ?? undefined;
+  const raw = c.name.trim(), split = /^(.*?)\s*[/(\[]\s*([^()\[\]]+?)\s*[)\]]?\s*$/.exec(raw), unitish = (u: string) => /^(?:\u00b0?[CFK]|%|10\s?\^|[\u00b5mknM]?[A-Za-z]{1,3}(?:[\s/.^\u207b\u00b9-]|$)|counts?|(?:hundred|thousand|million)s? )/.test(u) && u.length < 20; let name = raw, unit = c.unit ?? undefined;
   if (split && split[1] && unitish(split[2]!)) { name = split[1]; unit = unit ?? split[2]; } else name = plainName(raw);
   // "k × 10³ / M⁻¹ s⁻¹" heads readings that are thousandths: 30.1 there is 30.1 ×10⁻³.
   const tens = /^(.+?)\s*[\u00d7x]\s*10\s?(?:\^\s?)?([\u00b2\u00b3\u2074-\u2079]|[2-9])$/.exec(name); if (tens) return { name: headingName(tens[1]!, m), unit: `\u00d710\u207b${/\d/.test(tens[2]!) ? "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079"[Number(tens[2])] : tens[2]}${unit ? ` ${unit}` : ""}` };

@@ -68,7 +68,7 @@ export function fittedIn(m: Material): Found[] {
         }
       }
       // One column for each group: "Time, Bare, Lagged, Foil".
-      const wide = Y.filter((y) => y.of.length === 1 && y.of[0] !== x && y.of[0]!.type === "number"), like = wide.filter((y) => y.unit === wide[0]?.unit); if (fam !== "straight" && like.length >= 2 && like.length <= 6 && xs.indexOf(x) === 0) for (const gone1 of outs) attempt(fam, x, { ...like[0]!, name: sharedName(like.map((y) => y.name)) }, like.flatMap((y, g) => dotsOf(x, y, gone1, () => g)), like.map((y) => y.name.replace(sharedName(like.map((q) => q.name)), "").trim() || y.name));
+      const wide = Y.filter((y) => y.of.length === 1 && y.of[0] !== x && y.of[0]!.type === "number"), like = wide.filter((y) => y.unit === wide[0]?.unit); if (fam !== "straight" && like.length >= 2 && like.length <= 6 && xs.indexOf(x) === 0) for (const gone1 of outs) attempt(fam, x, { ...like[0]!, name: sharedName(like.map((y) => y.name)) === "Reading" && /^(?:\u00b0[CF]|K)\b/.test(like[0]!.unit ?? "") ? "Temperature" : sharedName(like.map((y) => y.name)) }, like.flatMap((y, g) => dotsOf(x, y, gone1, () => g)), like.map((y) => y.name.replace(sharedName(like.map((q) => q.name)), "").trim() || y.name));
     }
     out.push(...got.filter((f) => f.score >= 3 + Math.log10(Math.max(1, tries / 8)) - (f.told.length > 1 ? 0.5 : 0) - (f.close ? 1 : 0)));
   }

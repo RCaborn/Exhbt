@@ -13,6 +13,8 @@ const mass: R = [["species", "body_mass_kg", "resting_power_w"], ...[["Shrew", 0
 const charge: R = [["Time (s)", "Voltage (V)"], ...Array.from({ length: 15 }, (_, k) => [k, to(9 * (1 - Math.exp(-k / 3.4)) + 0.03 * w(k), 2)])];
 const tweeter: R = [["Frequency (Hz)", "Input (V)", "Output (V)"], ...[100, 200, 400, 800, 1200, 1600, 2000, 2500, 3000, 4000, 6000, 10000, 20000].map((f, k) => { const r = f / 2620; return [f, 2, to((2 * r) / Math.sqrt(1 + r * r) * (1 + 0.004 * w(k)), 3)]; })];
 const shrimp: R = [["salt_g_per_l", "hatched_pct"], ...[1, 2, 4, 8, 16, 32, 64, 128].flatMap((d, k) => [0, 1, 2].map((n) => [d, to(3 + 92 / (1 + (d / 14) ** 2) + 1.5 * w(k * 5 + n), 1)]))];
+const mugs: R = [["Time (min)", "Steel (\u00b0C above room)", "China (\u00b0C above room)", "Flask (\u00b0C above room)"], ...[0, 5, 10, 15, 20, 30, 40, 50, 60].map((t, k) => [t, ...[14, 26, 88].map((h, g) => to(62 * 2 ** (-t / h) * (1 + 0.0005 * w(k + g * 9)), 2))])];
+const cells: R = [["Day", "Cells (thousand per ml)"], ...[0, 1, 2, 3, 4, 5, 6, 7].map((d, k) => [d, to(5.2 * 2 ** (d / 1.6) * (1 + 0.006 * w(k)), 1)])];
 export type Fit = { id: string; m: () => Promise<Material>; fam: string; title: string; says: string[] };
 export const FITS: Fit[] = [
   { id: "caffeine", fam: "exp", title: "Caffeine in the blood halves every 5.2 hours", says: ["5.2 h", "halves it"], m: () => material("blood.csv", drug, "# How long does coffee last?\n\nI took ten samples after one strong coffee. I fitted an exponential decay to the readings. The half-life was 5.2 hours.") },
@@ -24,6 +26,8 @@ export const FITS: Fit[] = [
   { id: "charge", fam: "rise", title: "The capacitor was 63% full after 3.4 seconds", says: ["3.4 s", "63%"], m: () => material("charge.csv", charge, "# Charging a capacitor\n\nI fitted an exponential rise to the voltage. The time constant was 3.4 s and the curve levelled off at 9.0 V.") },
   { id: "tweeter", fam: "filt", title: "The high-pass filter cuts off near where the design said", says: ["measured", "calculated", "3 dB down"], m: () => material("tweeter.csv", tweeter, "# A crossover for a tweeter\n\nI built a first-order high-pass filter with a calculated cut-off of 2650 Hz. The measured cut-off, where the gain is 3 dB down, was 2630 Hz.") },
   { id: "shrimp", fam: "sig", title: "Half the shrimp eggs failed to hatch at 13.9 g of salt", says: ["13.9 g/l", "half-way point"], m: () => material("shrimp.csv", shrimp, "# Salt and brine shrimp\n\nI fitted a four-parameter logistic curve to hatching against salt. The EC50 was 13.9 g per litre.") },
+  { id: "mugs", fam: "exp", title: "The flask took far longer to lose half its heat", says: ["14 min", "26 min", "88 min", "To halve it", "past the last reading"], m: () => material("mugs.csv", mugs, "# Which mug keeps tea hot?\n\nI fitted an exponential decay to each mug. The half-life was 14 min for steel, 26 min for china and 88 min for the flask.") },
+  { id: "cells", fam: "exp", title: "The algae doubled every 1.6 days", says: ["1.6 days", "thousand per ml", "doubles it", "twice", "4 times"], m: () => material("cells.csv", cells, "# Growing algae\n\nI fitted exponential growth to a week of counts. The doubling time was 1.6 days.") },
 ];
 /** Nothing here fitted a curve that these readings give back, so no curve is drawn. */
 export const NEAR: Record<string, () => Promise<Material>> = {

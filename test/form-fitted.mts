@@ -15,7 +15,7 @@ const f = formOf("curve")!, near = (a: number, b: number, by: number) => Math.ab
 { const e = fits("exp", [0, 1, 2, 3, 4].map((x) => [x, 80 * 2 ** (-x / 1.5)] as [number, number]), false)[0]!; is("a clean decay gives its own half-life", near(Math.LN2 / e.par.k!, 1.5, 1e-6), JSON.stringify(e.par)); const q = fits("quad", [0, 1, 2, 3, 4, 5].map((x) => [x, 7 - (x - 2) ** 2] as [number, number]), false)[0]!; is("a clean arch gives its own peak", near(q.par.at!, 2, 1e-9) && near(q.par.top!, 7, 1e-9), JSON.stringify(q.par)); is("a first-order filter is 3 dB down at its own cut-off", near(crossing(filter(500), -3.0103, 10, 9000)!, 500, 0.5)); is("kelvins are left alone", kelvin(300, true) === 300 && near(kelvin(27, false), 300.15, 1e-9)); }
 
 // These titles say which way it goes, or give a number that two dozen readings hold steady, so no single cell of dozens makes one untrue. A turned table does, further down.
-const WAYS = ["flats", "animals", "tweeter", "shrimp"];
+const WAYS = ["flats", "animals", "tweeter", "shrimp", "mugs"];
 const only = process.argv[2];
 for (const o of FITS) {
   if (only && o.id !== only) continue; const m = await o.m(), offers = m.tables.flatMap((t) => f.offers(t, m)), first = offers.findIndex((q) => q.set?.kind === "fitted"); is(`${o.id}: offered as the fit, first`, first === 0 && offers[0]?.set?.fam === o.fam, JSON.stringify(offers.length ? offers : fittedIn(m).map((q) => [q.fam, q.score]))); if (first < 0) continue; is(`${o.id}: the offer is short`, offers[0]!.says.split(/\s+/).length <= 15, offers[0]!.says);
