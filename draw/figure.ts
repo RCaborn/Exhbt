@@ -83,7 +83,7 @@ const plain = (html: string): string => html.replace(/<[^>]+>/g, "").replace(/&l
 /** The line about the test without one part of it, wherever in the line that stood. */
 const besides = (line: string, part: string): string => { const i = line.indexOf(part), a = line.slice(0, i).replace(/[;,\s]+$/, ""), b = line.slice(i + part.length).replace(/^[;.,\s]+/, ""); return a && b ? `${stop(a)} ${cap(b)}` : a || b; };
 /** Words in view: anything with a letter in it, but not a code such as R7, which is read as a number is. The numbers on a scale are left out, and so is the unit that ends a number, "335 ms": it is read as one thing. */
-export const countWords = (html: string) => html.replace(/(>[^<]*\d) [^\s<>\d]{1,7}(?=<\/(?:text|tspan)>)/g, "$1").replace(/<text class="[^"]*gx-tk[^"]*"[^>]*>[^<]*<\/text>/g, " ").replace(/<[^>]+>/g, " ").split(/\s+/).filter((w) => /[a-z]/i.test(w) && !/^[A-Z]{1,2}\d{1,3}$/.test(w)).length;
+export const countWords = (html: string) => html.replace(/(>[^<]*\d) (?:[^\s<>\d]{1,7}|[^\s<>\d]{1,3} [^\s<>\d/]{1,3}\/[^\s<>\d]{1,4})(?=<\/(?:text|tspan)>)/g, "$1").replace(/<text class="[^"]*gx-tk[^"]*"[^>]*>[^<]*<\/text>/g, " ").replace(/<[^>]+>/g, " ").split(/\s+/).filter((w) => /[a-z]/i.test(w) && !/^[A-Z]{1,2}\d{1,3}$/.test(w)).length;
 /** The same without the names of a short list's rows, which stay however full the page is: what PLOT_LIMITS.seenWords holds. */
 export const besideNames = (html: string) => countWords(html.replace(/<text class="[^"]*gx-nm[^"]*"[^>]*>[^<]*<\/text>/g, " "));
 /** Keeps a number with what it counts, "5 of 6" and "60 degrees", when a title wraps, and leaves no short word alone on the last line. */

@@ -61,11 +61,13 @@ export function strips(s: Scene, g: Graph) {
   const rowOf = (k: number | null | undefined) => (k === null || k === undefined ? -1 : sets.findIndex((q) => q.k === k));
   // A count is worth its ink only when the marks are too many to count at a glance.
   const own = sets.map((q) => g.every(vn, by?.levels ? q.k : null));
-  for (const [k, q] of sets.entries()) q.count = own[k]!.length > 12 || new Set(own.map((o) => o.length)).size > 1 ? number(own[k]!.length) : ""; if (fold) for (const [k, q] of sets.entries()) if (fold.things[Math.floor(k / m2)]!.includes(`(${q.count})`)) q.count = "";
+  for (const [k, q] of sets.entries()) q.count = own.some((o) => o.length > 12) ? number(own[k]!.length) : ""; if (fold) for (const [k, q] of sets.entries()) if (fold.things[Math.floor(k / m2)]!.includes(`(${q.count})`)) q.count = "";
   const shown = new Map(sets.map((q, k) => [q, fold ? cap(fold.parts[k % m2]!) : g.called(q.name)])), bolder = (q: Row): "b" | "r" => (fold ? "r" : sets.length < 3 || !leads?.length || leads.includes(q.k) ? "b" : "r");
-  const countW = Math.max(...sets.map((q) => s.m(q.count, z, "r"))), nameW1 = Math.min(170, Math.max(...sets.map((q) => s.m(shown.get(q)!, s.tag, bolder(q))), ...(fold?.things ?? []).map((t) => s.m(t, s.tag, "b") - countW))) + countW + 26;
+  // The first count says what is counted: "31 dots", and 30 under it.
+  const countW = Math.max(...sets.map((q) => s.m(q.count, z, "r"))), wordy = says && !dated && !tail && sets.length > 1 && !!sets[0]?.count; if (wordy) sets[0]!.count += " dots";
+  const nameW1 = Math.min(170, Math.max(...sets.map((q) => s.m(shown.get(q)!, s.tag, bolder(q)) + (wordy && q === sets[0] ? s.m(q.count, z, "r") - countW : 0)), ...(fold?.things ?? []).map((t) => s.m(t, s.tag, "b") - countW))) + countW + 26;
   // On a phone's page a name stands over its row. A tile that is wider than it is tall has no height to spare for that, so there it stands beside.
-  const side = sets.length > 1 && s.words && (!s.phone || (tile && s.tall! < s.w * 0.75 && nameW1 < s.w * 0.42)), nameW = side ? nameW1 : 0;
+  const side = sets.length > 1 && s.words && (!s.phone || (!tile && !fold && nameW1 < s.w * 0.2) || (tile && s.tall! < s.w * 0.75 && nameW1 < s.w * 0.42)), nameW = side ? nameW1 : 0;
 
   let lo = Math.min(...vs), hi = Math.max(...vs);
   const nx = s.phone ? 5 : 8, show = dated || vc.type === "date" ? dateShow(vc.v!) : null, pct = vc.unit === "%";
