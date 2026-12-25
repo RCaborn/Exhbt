@@ -67,5 +67,5 @@ const { d, g } = await go(
   },
   { say: "Of 40 seeds in each tray, 34 came up in peat and 21 in bark in the greenhouse. Outdoors it was 17 in peat and 26 in bark." },
 );
-is("the title stands on the turned picture", g?.recipe.origin !== "code" && g?.recipe.title.startsWith("Peat"), d.show, g?.recipe.title);
+is("the title stands on the turned picture", g?.recipe.origin !== "code" && !!g?.recipe.title.startsWith("Peat"), d.show, g?.recipe.title);
 end();

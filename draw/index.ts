@@ -1,3 +1,4 @@
+import { LARGER, piled } from "./roomy";
 import { codedPeople } from "../person";
 import { captioned } from "./caption";
 import { apart, twoUnits } from "./apart";
@@ -55,6 +56,7 @@ export type Options = {
   upTo?: Layer;
   /** False draws no words at all, for a tile or a step in a story. */
   words?: boolean;
+  /** Set by the drawing itself while it tries a tile larger. */ roomy?: boolean;
   /** A fixed height, for a tile. Left out, the graph takes the height it needs. */
   height?: number;
   look?: Look;
@@ -379,7 +381,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
       }
     });
   // Nobody hears the words on a picture, only its label. So where the doubt is written on it, the label says it too. As a line under the graph it is heard there.
-  return {
+  const laid: Laid = {
     svg: s.svg(o.upTo ?? "finding", `${speak(cut, s.marked())}${onIt ? ` ${chance}.` : ""}`),
     width,
     height: s.h,
@@ -389,6 +391,16 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     more: [...more, ...s.asides],
     scene: s,
   };
+  // A tile whose words have no room is drawn larger and brought down to its box. Where that isn't enough its marks stand alone.
+  if (o.height && o.words !== false && !o.roomy && piled(laid.svg, width, o.height, m)) {
+    for (const k of LARGER) {
+      const more = layout(g0, width * k, { ...o, height: o.height * k, roomy: true });
+      if (!piled(more.svg, width * k, o.height * k, m))
+        return { ...more, width, height: o.height, svg: more.svg.replace(/ width="[^"]*" height="[^"]*"/, ` width="${width}" height="${o.height}"`) };
+    }
+    return layout(g0, width, { ...o, words: false });
+  }
+  return laid;
 }
 
 /** True when at least one row has a value in every column the drawing needs. */
