@@ -158,7 +158,7 @@ The edit-on-page editor (decision 0026) is the default for everyone. It was swit
 - **Switched on by default.** `DEFAULT_EDITOR` in `lib/editor-kind.ts` is `"page"` (it was `"classic"` until 26 Nov 2026). `/api/health` reports what an ordinary person gets, as `editor`.
 - **An admin's own switch.** An admin can turn the new editor on for themselves. On a phone:
   1. Log in with your own account, and stay on the host the address bar then shows (`www.exhbt.co.uk`, or `app.exhbt.co.uk` once `EXHBT_TOOL_HOST` has moved the tool there). Sign-in and this choice are both kept per host.
-  2. Open `/admin` on that host. If the overview opens, the account is an admin there; if the page is not found, it is not, and the button will not be there.
+  2. Open `/admin` on that host. If the board opens, the account is an admin there; if the page is not found, it is not, and the button will not be there.
   3. Open "Your projects" (on a phone it is under Menu in the site's header, or go to `/exhbts`) and open any project. It opens in the classic editor.
   4. Near the top of the page, under the site's header and the teammates line and above "Edit project", is a line that starts "Admins only". Press "Try the new editor" in it.
   5. That project, and every one opened in that browser afterwards, is in the new editor.

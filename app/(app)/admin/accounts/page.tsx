@@ -3,19 +3,24 @@ import { DataTable, num, when } from "@/components/admin/Admin";
 import { Button } from "@/components/ui/Button";
 import { ACCOUNTS_PAGE_SIZE, adminAccountsPage, requireAdmin } from "@/lib/admin";
 import { cleanQuery } from "@/lib/admin-types";
+import { isList, LIST_TITLES, peopleIn } from "@/lib/board/load";
+import { lastDid } from "@/lib/board/people";
 import { Page } from "@/components/ui/Page";
 import { PLAN_NAMES } from "@/lib/entitlements";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminAccountsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
+export default async function AdminAccountsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; show?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
-  const q = cleanQuery(sp.q ?? "");
+  // A list from the board's "Needs a look" (decision 0061): only its people, and no search among them.
+  const show = isList(sp.show) ? sp.show : null;
+  const only = show ? await peopleIn(show) : undefined;
+  const q = show ? "" : cleanQuery(sp.q ?? "");
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
-  const data = await adminAccountsPage(q, page);
+  const data = await adminAccountsPage(q, page, only ?? undefined);
   const pages = Math.max(1, Math.ceil(data.total / ACCOUNTS_PAGE_SIZE));
-  const href = (p: number) => `/admin/accounts?${new URLSearchParams({ ...(q ? { q } : {}), ...(p > 1 ? { page: String(p) } : {}) }).toString()}`;
+  const href = (p: number) => `/admin/accounts?${new URLSearchParams({ ...(show ? { show } : {}), ...(q ? { q } : {}), ...(p > 1 ? { page: String(p) } : {}) }).toString()}`;
 
   return (
     <Page title="Accounts" measure="list">
@@ -29,13 +34,15 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
         <Button type="submit" variant="secondary">
           Search
         </Button>
-        {q && (
+        {(q || show) && (
           <Link href="/admin/accounts" className="link py-2.5">
-            Clear
+            {show ? "Show everyone" : "Clear"}
           </Link>
         )}
       </form>
 
+      {show && <h2 className="text-[1.375rem]">{LIST_TITLES[show]}</h2>}
+      {only === null && <p className="text-error">This list couldn&rsquo;t be worked out just now, so here is everyone.</p>}
       <p className="text-[0.9rem] text-graphite" aria-live="polite">
         <span data-stat="accounts-found">{num(data.total)}</span> {data.total === 1 ? "account" : "accounts"}
         {q ? ` match "${q}"` : ""}. Newest first.
@@ -44,7 +51,7 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
       <div>
         <DataTable
           caption="Accounts"
-          head={["Email", "Created", "Plan", "Username", "Roadmaps", "Projects", "Last activity"]}
+          head={["Email", "Created", "Plan", "Username", "Roadmaps", "Projects", "Last did", "Last activity"]}
           numeric={[4, 5]}
           empty="No accounts match."
           rows={data.rows.map((a) => [
@@ -56,6 +63,7 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
             a.username ?? "-",
             num(a.roadmaps),
             num(a.exhbts),
+            lastDid({ lastEvent: a.lastEvent, projects: a.exhbts, published: a.published, roadmaps: a.roadmaps }),
             when(a.lastActive),
           ])}
         />

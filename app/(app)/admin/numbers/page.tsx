@@ -13,7 +13,7 @@ function Part<T>({ s, children }: { s: Section<T>; children: (d: T) => React.Rea
 
 const stepName = (s: string) => s.replace(/_/g, " ");
 
-export default async function AdminOverviewPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+export default async function AdminNumbersPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   await requireAdmin();
   const range = parseRange((await searchParams).range);
   const o = await adminOverview(range);
@@ -22,7 +22,7 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
 
   return (
     <Page
-      title="Overview"
+      title="All numbers"
       measure="list"
       action={
         <nav aria-label="Date range">
@@ -30,7 +30,7 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
             {RANGES.map((r) => (
               <li key={r}>
                 <Link
-                  href={r === "30d" ? "/admin" : `/admin?range=${r}`}
+                  href={r === "30d" ? "/admin/numbers" : `/admin/numbers?range=${r}`}
                   aria-current={r === range ? "page" : undefined}
                   className={`block rounded-full px-3.5 py-1.5 ${r === range ? "bg-ink text-white" : "text-graphite hover:text-ink"}`}
                 >
