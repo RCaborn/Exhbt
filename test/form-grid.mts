@@ -45,6 +45,7 @@ const spend: [string, (string | number)[][], string] = ["corr.csv", [["Variable"
 const coded = await make(Z.coded(), { title: "Nursing students mostly come by car", strong: ["Nursing"] }); keeps("coded", coded, { edit: { part: "n", row: coded ? coded.data!.cols[0]!.v!.findIndex((v, i) => coded.data!.cols[0]!.levels![v!] === "Nursing" && coded.data!.cols[1]!.levels![coded.data!.cols[1]!.v![i]!] === "Walk") : 0, to: 30 } });
 /* tables with nothing crossed in them */
 const R = (n: number, f: (i: number) => (string | number)[]) => Array.from({ length: n }, (_, i) => f(i)), none: Record<string, (string | number)[][]> = {
+  repeats: [["Dye", "Area 1", "Area 2", "Area 3"], ["Blue", 3.1, 3.2, 3.0], ["Red", 5.4, 5.1, 5.2], ["Green", 7.9, 8.2, 8.1], ["Black", 9.6, 9.4, 9.9]],
   shops: [["Shop", "Price", "Sold"], ["A", 3, 40], ["B", 4, 31], ["C", 5, 22], ["D", 6, 20]], weights: [["Plant", "Week 1", "Week 2", "Week 3", "Week 4"], ["P1", 3.1, 4.2, 5.1, 6.4], ["P2", 2.9, 4.4, 5.3, 6.1], ["P3", 3.3, 4.1, 5.6, 6.9], ["P4", 3.0, 4.6, 5.0, 6.6]],
   trial: [["id", "diet", "gain"], ...R(30, (i) => [i + 1, ["corn", "wheat", "oats"][i % 3]!, 10 + (i % 7)])], loggers: [["time", "temp"], ...R(60, (i) => [`05/02/2025 ${String(i % 24).padStart(2, "0")}:00`, 12 + (i % 5)])], teams: [["Team", "Won", "Drawn", "Lost", "Points"], ["Ayr", 9, 2, 3, 29], ["Ely", 7, 4, 3, 25], ["Rye", 5, 3, 6, 18], ["Oban", 3, 3, 8, 12]],
 };
