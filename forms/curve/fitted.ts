@@ -89,6 +89,8 @@ function saysOffer(f: Found, m: Material): string {
 export function copiedFit(form: Form, p: Copied, paper: Paper): Made | null {
   if (!["lines", "pairs", "sides", "dots"].includes(p.kind)) return null; const cells = p.rows.flatMap((r) => r.cells.flatMap((c) => (c ? [c] : []))); if (cells.length < 2) return null;
   for (const f of fittedIn(paper.m).slice(0, 2)) {
+    // This plot runs from warm to cool, so a title about a rise with warmth keeps the line it was given.
+    if (f.fam === "arr" && !/\benerg(?:y|ies)\b|\bE\s?a\b/.test(p.title)) continue;
     const own = f.told.filter((q) => !["r", "r2", "se"].includes(q.key)), read = cells.length <= 4 && cells.every((c) => own.some((q) => Math.abs((q.w.bare ?? q.w.v) - c.v) < 1e-9)) && new Set(cells.map((c) => c.v)).size > 1, live = f.dots, at = new Map<string, number[]>(); for (const d of live) (at.get(`${d.g}|${d.x}`) ?? at.set(`${d.g}|${d.x}`, []).get(`${d.g}|${d.x}`)!).push(d.y); const V = [...live.map((d) => d.y), ...[...at.values()].map((v) => v.reduce((a, b) => a + b, 0) / v.length)], hit = cells.filter((c) => V.some((v) => Math.abs(v - c.v) <= 0.5 * 10 ** -c.dp + 1e-6)).length;
     if (!read && !(cells.length >= 4 && hit >= cells.length * 0.8)) continue; const o = fitted.offers(f.t, paper.m).find((q) => q.set?.fam === f.fam && q.set?.yard === f.y.name); if (!o) continue; const q = fitted.made(form, o, { title: p.title, strong: p.strong, ...(p.note ? { note: p.note } : {}), ...(p.tested ? { tested: p.tested } : {}) }, paper.m); if ("g" in q) return q;
   }
