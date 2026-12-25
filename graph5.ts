@@ -3,6 +3,7 @@ import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { cellKey, copied, readAs, unclocked, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "./draw";
+import { uncoded } from "./coded";
 import { again, doubtThere, ownTitle, spotOf, sureOf, titled } from "./headline";
 import { laid, lengthSaid, tailSaid } from "./laid";
 import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./look5";
@@ -64,6 +65,7 @@ export function askAgain(answer: unknown, paper: Paper): string | null { try { i
 
 /** What the second look is sent about the answer that will be drawn, or null when no rows of it can be. */
 export function lookAt(paper: Paper, answer: unknown, second?: unknown): { system: string; user: string; lines: Line[] } | null {
+  answer = inWordsOf(answer, paper); second = inWordsOf(second, paper);
   try { if (offerIn(second, paper) ?? offerIn(answer, paper)) return null; const r = better(paper, answer, second, []).best?.r, p = r?.plan && r.ask?.shape !== "column" ? gapped(r.plan, r.ask?.numbers ?? []) : null; if (!p) return null; const d = safe<Drawn | null>([], "the marks", () => graphOf(paper.m, paper, answer, second), null), g = d && d.show !== "none" ? d[d.show] : undefined; return lookOf(p, paper, r!.doubt, g ? marksOf(g, d!.show === "plain" ? p : null) : undefined); } catch { return null; }
 }
 
@@ -251,7 +253,10 @@ function whole(p: Copied, paper: Paper, material: Material, misses: Misses): { e
 }
 
 /** Everything about one project's graph. `second` is the model's answer to the one follow-up, when there was one, and `looked` the second look's, when it was made. */
+/** An answer with the write-up's shorthand put into words, and otherwise as it came. */
+const inWordsOf = (a: unknown, paper: Paper): unknown => { if (a === undefined || a === null) return a; const m = safe<ReturnType<typeof mend>>([], "the names", () => mend(a), null), n = m && safe([], "the names", () => uncoded(m, paper.m.sentences), m); return n && n !== m ? n : a; };
 export function graphOf(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
+  answer = inWordsOf(answer, paper); second = inWordsOf(second, paper);
   const d = graphed(material, paper, answer, second, looked); for (const k of ["plain", "every"] as const) if (d[k]) d[k] = withOut(d[k], material, d.behind); return d;
 }
 function graphed(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {

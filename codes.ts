@@ -27,7 +27,7 @@ export function longFor(code: string, texts: readonly string[]): string | undefi
   return undefined;
 }
 /** "The original three page flow (design A)", "Site 2 (the sheltered bay)": the words beside a name that is only a letter or a number. */
-function beside(code: string, texts: readonly string[]): string | undefined {
+export function beside(code: string, texts: readonly string[]): string | undefined {
   const c = esc(code), ok = (s: string): string | undefined => { const w = squash(s).split(" "); return w.length && w.length <= 5 && /[a-z]{3}/.test(s) && !/\d{3}|[=.]/.test(s) ? w.join(" ") : undefined; };
   for (const t of texts) { const m = new RegExp(`(?<![\\w])${c} \\((?:the |a |an )?([A-Za-z][^(),;=]{2,40})\\)`, "i").exec(t), s = m && ok(m[1]!); if (s) return s; }
   for (const t of texts) { const m = new RegExp(`([^(),;:.]{3,120}?)\\s*\\(${c}\\)`, "i").exec(t); if (!m) continue; const w = squash(m[1]!).split(" "); let i = w.length; while (i > 0 && !STOP.test(w[i - 1]!)) i--; const s = ok(w.slice(i).join(" ")); if (s) return s; }
@@ -36,7 +36,7 @@ function beside(code: string, texts: readonly string[]): string | undefined {
 /** How often the write-up uses each word, in small letters, and how it writes it. */
 type Book = { n: Map<string, number>; as: Map<string, Map<string, number>>; texts: string[] };
 const read = new WeakMap<readonly Sentence[], Book>();
-function words(all: readonly Sentence[]): Book {
+export function words(all: readonly Sentence[]): Book {
   let b = read.get(all); if (b) return b; const n = new Map<string, number>(), as = new Map<string, Map<string, number>>(), texts = prose(all);
   for (const t of texts) for (const m of t.matchAll(/[A-Za-z]+/g)) { const w = m[0].toLowerCase(); n.set(w, (n.get(w) ?? 0) + 1); if (/^\W*$/.test(t.slice(0, m.index))) continue; const l = as.get(w) ?? new Map<string, number>(); l.set(m[0], (l.get(m[0]) ?? 0) + 1); as.set(w, l); }
   b = { n, as, texts }; read.set(all, b); return b;
@@ -55,7 +55,7 @@ const NEG = /^(?:no|non|not|un|w\/?o|without)[-_ ]?(?=[A-Za-z]{3,}$)/i;
 const CODED = /^(?:[A-Za-z]{1,3}[-_ .]?\d{1,3}|[A-Z]|[A-Z]{1,3}\d?[A-Z]?)$/;
 
 /** One name for every code of a column, or nothing: half a list in words and half in codes is worse than either. */
-function forCodes(levels: readonly string[], B: Book, M: ReadonlyMap<string, string[]>): string[] | null {
+export function forCodes(levels: readonly string[], B: Book, M: ReadonlyMap<string, string[]>): string[] | null {
   const plain = levels.map((l) => squash(l)), known = (l: string) => { const w = l.toLowerCase().split(/[^a-z]+/).filter((q) => q.length > 2); return w.length > 0 && w.every((q) => B.n.has(q)) && !/^[A-Z]{2,5}$/.test(l); };
   const all = (f: (l: string) => string | undefined): string[] | null => { const out = plain.map((l) => f(l)); return out.every((q): q is string => !!q && q.length <= 34) && new Set(out.map((q) => q!.toLowerCase())).size === out.length ? out.map((q) => cap(q!)) : null; };
   if (plain.every(known)) return null;
@@ -109,11 +109,16 @@ export function headingWords(name: string, all: readonly Sentence[]): string {
   const kept = out.length > 1 && out.some((q) => q.ok && /[a-z]{4}/i.test(q.w) && said(q.w)) ? out.filter((q) => q.ok) : out, s = kept.map((q) => q.w).join(" "); return s.length <= 44 ? (/^[A-Z]/.test(name) || !/^[a-z]/.test(s) ? s : s) : name;
 }
 /** The headings a reader is shown, wherever the file's own say less than the write-up does. */
+/** A heading that is only "Loss" or "Pressure" takes the noun the write-up's opening puts before it, "packet loss", where that word stands for a thing of its own elsewhere ("loses packets"). */
+function ofWhat(name: string, all: readonly Sentence[]): string {
+  if (!/^(?:loss|rate|level|count|error|load|flow|gain|pressure|use|growth|yield|content|cover)$/i.test(name)) return name; const open = all.slice(0, 3).map((s) => s.text).join(" . "), text = all.map((s) => s.text).join(" . "), m = new RegExp(`\\b([a-z]{4,}) ${name}\\b`, "i").exec(open); if (!m) return name; const w = m[1]!.toLowerCase();
+  return !/(?:ing|ed|ly|ous|al|ic|est|er)$/.test(w) && new RegExp(`\\b${w}s\\b`, "i").test(text) ? (/^[A-Z]/.test(name) ? cap(`${w} ${name.toLowerCase()}`) : `${w} ${name}`) : name;
+}
 /** "Contribution tokens" is a contribution, counted in tokens: the write-up gives numbers of tokens, and speaks of the mean contribution without them. */
 function inWhat(name: string, all: readonly Sentence[]): string {
   const m = /^([A-Za-z]{5,}) ([a-z]{4,}s)$/i.exec(squash(name)); if (!m || /(?:ed|en|ing|ly|s)$/i.test(m[1]!)) return ""; const text = all.filter((s) => s.under !== "table").map((s) => s.text).join(" "), a = m[1]!.toLowerCase(), b = m[2]!.toLowerCase();
   return (text.match(new RegExp(`\\d ${b}\\b`, "gi")) ?? []).length && new RegExp(`\\b(?:mean|average|median|total) ${a}\\b(?! ${b})|\\b${a}s\\b`, "i").test(text) ? `${m[1]}, ${b}` : "";
 }
 export function nameHeadings(tables: readonly Table[], all: readonly Sentence[]): void {
-  for (const t of tables) for (const c of t.cols) { if (c.made || c.type === "other") continue; const was = c.say ?? plainName(c.name), now = headingWords(was, all); if (now !== was && now) c.say = now; const by = c.type === "number" && !c.unit ? inWhat(c.say ?? was, all) : ""; if (by) c.say = by; }
+  for (const t of tables) for (const c of t.cols) { if (c.made || c.type === "other") continue; const was = c.say ?? plainName(c.name), now = ofWhat(headingWords(was, all), all); if (now !== was && now) c.say = now; const by = c.type === "number" && !c.unit ? inWhat(c.say ?? was, all) : ""; if (by) c.say = by; }
 }
