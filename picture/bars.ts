@@ -110,12 +110,14 @@ export function parted(all: Bar[]): Bar[] {
 
 /**
  * An error bar's ends above and below a place: a thin upright line through its middle, with or without a cap. null when nothing is there.
- * `skip` is how far the mark itself reaches (a dot's radius), and `fill` the colour the line is drawn over when it stands on a bar.
+ * `skip` is how far the mark itself reaches (a dot's radius), `fill` the colour the line is drawn over when it stands on a bar, and `grid` the
+ * colour of a grid line that runs up through the mark, which is no part of it.
  */
-export function endsOf(p: Picture, x: number, y: number, skip: number, ground: Rgb, fill: Rgb | null): { top: number; foot: number } | null {
+export function endsOf(p: Picture, x: number, y: number, skip: number, ground: Rgb, fill: Rgb | null, grid: Rgb | null = null): { top: number; foot: number; capped: boolean } | null {
+  let caps = 0;
   const go = (dir: 1 | -1): number | null => {
     const under = dir === 1 && fill ? fill : ground,
-      on = (X: number, Y: number) => Y >= 0 && Y < p.h && far(p.at(X, Y), under) > 70 && !(fill && far(p.at(X, Y), fill) < 40);
+      on = (X: number, Y: number) => Y >= 0 && Y < p.h && far(p.at(X, Y), under) > 70 && !(fill && far(p.at(X, Y), fill) < 40) && !(grid && far(p.at(X, Y), grid) < 60);
     let far_: number | null = null;
     for (const X of [Math.floor(x), Math.floor(x) - 1, Math.floor(x) + 1]) {
       let Y = Math.floor(y + dir * (skip + 1.5)),
@@ -141,6 +143,7 @@ export function endsOf(p: Picture, x: number, y: number, skip: number, ground: R
     for (let k = -1; k < 6 && (!rows.length || rows[rows.length - 1] === far_ - dir * (k - 1)); k++)
       if (across(far_ - dir * k) >= 7) rows.push(far_ - dir * k);
     if (!rows.length || rows.length > 5) return far_ + (dir === 1 ? 1 : 0);
+    caps++;
     let s = 0,
       at = 0;
     for (const Y of [Math.min(...rows) - 1, ...rows, Math.max(...rows) + 1])
@@ -154,5 +157,5 @@ export function endsOf(p: Picture, x: number, y: number, skip: number, ground: R
   };
   const top = go(-1),
     foot = go(1);
-  return top === null && foot === null ? null : { top: top ?? NaN, foot: foot ?? NaN };
+  return top === null && foot === null ? null : { top: top ?? NaN, foot: foot ?? NaN, capped: caps === 2 };
 }

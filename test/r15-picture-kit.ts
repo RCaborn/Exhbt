@@ -46,7 +46,6 @@ export function answerOf(t: Truth, honest = false): PictureAnswer {
     marks: t.marks.filter((_, k) => k % many === 0).map((m) => ({ set: m.set + 1, at: String(m.x), value: m.y, x: m.px, y: m.py, printed: "" })),
     boxes: (t.boxes ?? []).map((b) => ({ at: b.x, low: b.low, lowerQuarter: b.q1, middle: b.middle, upperQuarter: b.q3, high: b.high })),
     errorBars: t.errors ?? "",
-    unsure: "",
   };
 }
 

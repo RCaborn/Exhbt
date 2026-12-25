@@ -1,6 +1,7 @@
 import type { RawTable } from "../read";
 import type { Ring, Rings } from "../rings";
 import { squash } from "../num";
+import { kindOf } from "../spread";
 import type { PictureAnswer } from "./ask";
 import { PICTURE_LIMITS } from "./ask";
 import { fitAxis, labelDay, labelNumber, levelLines, toPixel, toValue, type Level, type Scale } from "./axes";
@@ -29,6 +30,7 @@ export type Reading = {
   high?: number;
   lowAt?: number;
   highAt?: number;
+  /** Both ends of its error bar have a cap. */ capped?: boolean;
 };
 export type Read = {
   table: RawTable | null;
@@ -202,7 +204,7 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   // Nothing outside the graph is a mark.
   for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (x < box.l || x >= box.r || y < box.t || y >= box.b) q.who[y * p.w + x] = 0;
 
-  const ctx: Ctx = { p, a, q, bottom, side, box, ground, real: real.map((r) => r.i), colours, notes: [], lying, file, fitted: fits.length > 0 };
+  const ctx: Ctx = { p, a, q, bottom, side, box, ground, stands, real: real.map((r) => r.i), colours, notes: [], lying, file, fitted: fits.length > 0 };
   if (side.dropped.length || bottom.dropped.length)
     if (side.dropped.length + bottom.dropped.length > 1 && side.ticks.length < 5 && bottom.ticks.length < 5) return refuse("side axis");
   if (solid) return bars(ctx);
@@ -267,6 +269,7 @@ type Ctx = {
   side: Scale;
   box: Box;
   ground: Rgb;
+  /** Its long upright lines: the side axis, the frame, the grid. */ stands: Level[];
   /** The sets that hold readings, from 0. */ real: number[];
   colours: (Rgb | null)[];
   notes: string[];
@@ -411,7 +414,7 @@ function bars(c: Ctx): Read {
           root = down ? b.t : b.b;
         if (Math.abs(root - foot) > 4) return refuse("marks differ");
         const r: Reading = { set: b.set - 1, x: t.says, y: toValue(side, end), px: (b.l + b.r) / 2, py: end };
-        if (a.errorBars) errorsAt(c, r, 0, c.colours[b.set - 1]!, down);
+        errorsAt(c, r, 0, c.colours[b.set - 1]!, down);
         readings.push(r);
         shapes.push({ kind: "bar", ...b });
       }
@@ -420,9 +423,16 @@ function bars(c: Ctx): Read {
   return finish(c, readings, shapes);
 }
 
+/** The colour most of an upright line has. */
+const columnOf = (p: Picture, v: Level): Rgb => {
+  const all = Array.from({ length: 41 }, (_, k) => p.at(v.y, Math.round(v.l + ((v.r - 1 - v.l) * k) / 40)));
+  return [0, 1, 2].map((k) => median(all.map((q) => q[k]!))) as Rgb;
+};
 /** Adds the ends of the error bar that stands at a reading, when one does. */
 function errorsAt(c: Ctx, r: Reading, skip: number, fill: Rgb | null, down = false): void {
-  const e = endsOf(c.p, r.px, r.py, skip, c.ground, down ? null : fill);
+  const line = c.stands.find((v) => Math.abs(v.y + 0.5 - r.px) < 3),
+    grid = line ? columnOf(c.p, line) : null,
+    e = endsOf(c.p, r.px, r.py, skip, c.ground, down ? null : fill, grid);
   if (!e) return;
   const put = (at: number, k: "low" | "high") => {
     if (Number.isNaN(at)) return;
@@ -431,6 +441,39 @@ function errorsAt(c: Ctx, r: Reading, skip: number, fill: Rgb | null, down = fal
   };
   put(e.top, "high");
   put(e.foot, "low");
+  r.capped = e.capped;
+}
+
+/**
+ * Whether the strokes found at the marks are error bars. Haiku's word and the ink have to agree: where it said there are some, a good share of
+ * the marks has both ends; where it said there are none, every mark has both and both have caps. A line that runs through a dot has neither.
+ */
+function errorBars(c: Ctx, readings: Reading[]): void {
+  const n = readings.length,
+    whole = readings.filter((r) => r.low !== undefined && r.high !== undefined),
+    said = c.a.errorBars.trim(),
+    // Strokes that all end at one height are the grid's or the frame's.
+    level = (k: "lowAt" | "highAt") => whole.filter((r) => Math.abs(r[k]! - whole[0]![k]!) < 1.5).length > Math.max(2, whole.length * 0.6),
+    are =
+      whole.length > 0 &&
+      !level("lowAt") &&
+      !level("highAt") &&
+      (said ? whole.length >= n * 0.4 : n > 2 && whole.length === n && whole.every((r) => r.capped));
+  if (!are)
+    for (const r of readings) {
+      delete r.low;
+      delete r.high;
+      delete r.lowAt;
+      delete r.highAt;
+    }
+  if (whole.length < n && (are || meant(said))) c.notes.push("The error bars couldn't all be read, so they are left out.");
+  else if (are && !meant(said)) c.notes.push("Your graph doesn't say what its error bars show.");
+}
+/** What the picture says its error bars are, in the short words the rest of the engine knows, or "". */
+function meant(said: string): string {
+  const k = kindOf(said),
+    much = /(\d{2}(?:\.\d)?) ?%/.exec(said)?.[1];
+  return k === "se" ? "SE" : k === "sd" ? "SD" : k === "ci" ? `${much ? `${much}% ` : ""}CI` : "";
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -491,7 +534,7 @@ function cloud(c: Ctx): Read {
       if (Math.abs(t.at - r.px) > Math.abs(c.bottom.b) * 0.45) return refuse("names");
       r.x = t.says;
     }
-  if (a.errorBars) for (const r of readings) errorsAt(c, r, shapes[0]!.kind === "dot" ? (shapes[0] as { r: number }).r : 4, null);
+  for (const r of readings) errorsAt(c, r, shapes[0]!.kind === "dot" ? (shapes[0] as { r: number }).r : 4, null);
   return finish(c, readings, shapes);
 }
 
@@ -547,7 +590,7 @@ function lines(c: Ctx): Read {
         }
       for (const d of own.sort((x, y) => x.x - y.x)) {
         const r: Reading = { set: i, x: String(toValue(bottom, d.x)), y: toValue(c.side, d.y), px: d.x, py: d.y };
-        if (a.errorBars) errorsAt(c, r, f.r, null);
+        errorsAt(c, r, f.r, null);
         readings.push(r);
         shapes.push({ set: i + 1, kind: "dot", x: d.x, y: d.y, r: f.r });
       }
@@ -583,7 +626,11 @@ function lines(c: Ctx): Read {
       for (const x of at) {
         const y = heightAt(t, x, p.w * 0.06);
         if (y === null) {
-          if (x > t.from && x < t.from + t.y.length) lost++;
+          // Its first or last stretch may run under another line as well: then it comes out from beside that line.
+          const inside = x > t.from && x < t.from + t.y.length,
+            end = x <= t.from ? t.from + 1 : t.from + t.y.length - 1,
+            beside = (k: number) => Math.abs((heightAt(traces.get(k)!, end, 12) ?? Infinity) - (heightAt(t, end, 12) ?? Infinity)) < 4 * t.half + 6;
+          if (inside || (Math.abs(x - end) < p.w * 0.06 && plain.some((k) => k !== i && beside(k)))) lost++;
           continue;
         }
         own.push({ x, y });
@@ -700,6 +747,7 @@ const heading = (s: string, or: string): string => squash(s).slice(0, 60) || or;
 
 function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
   const { a, bottom, side } = c;
+  if (a.kind !== "histogram" && a.kind !== "stacked bars") errorBars(c, readings);
   /* 1. What was read, drawn again and laid over the picture. */
   for (const r of readings)
     for (const y of [r.lowAt, r.highAt]) if (y !== undefined) shapes.push({ set: r.set + 1, kind: "stem", x: r.px, from: r.py, to: y });
@@ -726,6 +774,11 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
       // A line without marks is read beside the place Haiku named, so its height there is what counts.
       if (a.kind === "lines") {
         const at = between(own, t.x);
+        // One line under another there: the place was left out, and nobody read it wrongly.
+        if (at === null && c.real.some((k) => k !== i && Math.abs((between(readings.filter((r) => r.set === k), t.x) ?? Infinity) - t.y) <= 8)) {
+          n--;
+          continue;
+        }
         good = at !== null && Math.abs(at - t.y) <= Math.max(6, 0.03 * (c.box.b - c.box.t));
       } else good = good && Math.abs(near.px - t.x) <= Math.max(8, 0.03 * wide);
     }
@@ -768,7 +821,9 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
     ),
     sayY = printer(fineY, ys.step, side.kind === "tens" ? 10 ** Math.abs(pen / side.b) - 1 : undefined);
   readings.forEach((r, k) => (r.y = Number(sayY(ys.values[k]!))));
-  for (const r of readings) for (const k of ["low", "high"] as const) if (r[k] !== undefined) r[k] = Number(sayY(r[k]!));
+  const ends = readings.flatMap((r) => [r.low, r.high]).filter((v) => v !== undefined),
+    sayE = printer(fineY, null, side.kind === "tens" ? 10 ** Math.abs(pen / side.b) - 1 : undefined);
+  if (ends.length) for (const r of readings) for (const k of ["low", "high"] as const) if (r[k] !== undefined) r[k] = Number(sayE(r[k]!));
   if (a.kind !== "histogram" && (bottom.kind === "numbers" || bottom.kind === "tens")) {
     const xs = readings.map((r) => Number(r.x));
     // Marks that share a place across share one number there.
@@ -840,7 +895,7 @@ function tableOf(c: Ctx, readings: Reading[], fine: Rings["fine"]): RawTable {
     evenBars = both && c.side.kind !== "tens" && bars.every((r) => Math.abs(r.high! + r.low! - 2 * r.y) <= half * 2);
   let errors: (string | undefined)[] | undefined;
   if (evenBars) {
-    head.push(`${y} ±`);
+    head.push(`${y} ± ${meant(a.errorBars)}`.trim());
     errors = [undefined, undefined, y];
   } else if (both) {
     head.push(`${y}, low end`, `${y}, high end`);
@@ -850,24 +905,24 @@ function tableOf(c: Ctx, readings: Reading[], fine: Rings["fine"]): RawTable {
     head.push("Set");
     errors?.push(undefined);
   }
-  const digits = Math.max(...readings.map((r) => (String(r.y).split(".")[1] ?? "").length));
-  const put = (v: number) => (c.side.kind === "tens" ? String(v) : v.toFixed(Math.min(8, digits)));
+  const places = (v: number[]) => Math.min(8, Math.max(0, ...v.map((q) => (String(q).split(".")[1] ?? "").length))),
+    digits = places(readings.map((r) => r.y)),
+    endDigits = places(readings.flatMap((r) => [r.low ?? 0, r.high ?? 0])),
+    put = (v: number, d = digits) => (c.side.kind === "tens" ? String(v) : v.toFixed(d));
   const rows = readings.map((r, row) => {
     const out = [r.x, put(r.y)];
     rings.push({ row, col: 1, x: r.px / p.w, y: r.py / p.h });
     if (evenBars) {
-      out.push(((r.high! - r.low!) / 2).toFixed(Math.min(8, digits)));
+      out.push(((r.high! - r.low!) / 2).toFixed(endDigits));
       rings.push({ row, col: 2, x: r.px / p.w, y: r.highAt! / p.h }, { row, col: 2, x: r.px / p.w, y: r.lowAt! / p.h });
     } else if (both) {
-      out.push(put(r.low!), put(r.high!));
+      out.push(put(r.low!, endDigits), put(r.high!, endDigits));
       rings.push({ row, col: 2, x: r.px / p.w, y: r.lowAt! / p.h }, { row, col: 3, x: r.px / p.w, y: r.highAt! / p.h });
     }
     if (many) out.push(squash(a.sets[r.set]!.name));
     return out;
   });
   const notes = [...c.notes];
-  if (a.errorBars && !both) notes.push("The error bars couldn't all be read, so they are left out.");
-  c.notes.splice(0, c.notes.length, ...notes);
   return {
     from: { kind: "picture", file: c.file },
     head,

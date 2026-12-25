@@ -90,7 +90,6 @@ is(
         marks: [],
         boxes: sets.map(([at, , [low, lowerQuarter, middle, upperQuarter, high]]) => ({ at, low, lowerQuarter, middle, upperQuarter, high })),
         errorBars: "",
-        unsure: "",
       },
       "report.docx",
     ),
