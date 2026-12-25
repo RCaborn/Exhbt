@@ -55,7 +55,7 @@ export function zones(text: string, kind: Kind, both = false): Zone[] {
     for (const m of all(new RegExp(`\\b(\\d{1,3})\\s?\u00b0?\\s?(?:and|to|\\u2013|-)\\s?(\\d{1,3})\\s?(?:\u00b0|degrees)`, "gi"))) { const a = Number(m[1]), b = Number(m[2]); if (a <= 360 && b <= 360) put({ a: a % 360, b: b % 360, said: `between ${a}\u00b0 and ${b}\u00b0`, at: m.index, also: [] }, m[0].length); }
     const place = (i: number, s: string) => /^[A-Z]/.test(s) && /[a-z]/.test(s) && (/^\s[A-Z][a-z]/.test(text.slice(i + s.length)) || /^(?:ern|ernmost)\b/.test(text.slice(i + s.length))) /* "North Wales" is a place */;
     // "between north and east", "north to east", "north, north-east or east".
-    for (const m of all(new RegExp(`\\b(${DIR})((?:,\\s(?:${DIR}))*)\\s?(?:,\\s?)?(?:and|to|or|through to|\\u2013|-to-)\\s(?:the\\s)?(${DIR})\\b`, "gi"))) {
+    for (const m of all(new RegExp(`\\b(${DIR})((?:,\\s(?:${DIR}))*)-?\\s?(?:,\\s?)?(?:and|to|or|through to|\\u2013|-to-)\\s(?:the\\s)?(${DIR})\\b`, "gi"))) {
       const l = [m[1]!, ...m[2]!.split(/,\s*/).filter(Boolean), m[3]!].map((w) => dirOf(w)?.at); if (l.some((v) => v === undefined) || place(m.index, m[1]!)) continue; let a = l[0]!, b = l.at(-1)!; const way = wrapped(b - a, 360);
       if (both && way === 180) { const [x, y] = around(a, 22.5); put({ a: x, b: y, said: `${pointOf(a, 16)} to ${pointOf(b, 16)}`, at: m.index, also: [around(a, 15), around(a, 45), around(a, 11.25)], one: true }, m[0].length); continue; }
       if (way > 180) [a, b] = [b, a]; const wide = l.length > 2 || /\bor\b/i.test(m[0]); put({ a, b, said: `between ${pointOf(a, 16)} and ${pointOf(b, 16)}`, at: m.index, also: [[wrapped(a - 22.5, 360), wrapped(b + 22.5, 360)], [wrapped(a - 11.25, 360), wrapped(b + 11.25, 360)]], ...(wide ? {} : {}) }, m[0].length);
@@ -81,10 +81,13 @@ export function inside(v: number, z: { a: number; b: number }, kind: Kind, both 
 }
 export const widthOf = (z: { a: number; b: number }, kind: Kind): number => wrapped(z.b - z.a, ROUND[kind]) || ROUND[kind];
 /** Words that claim more than half, or hardly any, of what they speak of. */
-export const MOST = /\b(?:most(?:ly)?(?! (?:often|common|likely|popular|frequent))|majority|mainly|more than half|over half|nearly all|almost all|largely)\b/i, FEW = /\b(?:few|hardly any|rarely|scarcely|least|avoid\w*|almost none|barely)\b/i;
+/** "The most" is only more than any other. */
+export const saysMost = (t: string): boolean => MOST.test(t.replace(/\bthe most\b/gi, ""));
+const MOST = /\b(?:most(?:ly)?(?! (?:often|common|likely|popular|frequent))|majority|mainly|more than half|over half|nearly all|almost all|largely)\b/i;
+export const FEW = /\b(?:few|hardly any|rarely|scarcely|least|avoid\w*|almost none|barely)\b/i;
 /** The way of taking the words that the numbers in them bear out: "north-east" may be an eighth of the compass or a quarter, and "40 of 61" says which was meant. */
 export function settled(z: Zone, share: (q: { a: number; b: number }) => { n: number; of: number }, words: string): Zone {
-  const nums = written(words), parts = portions(words), fits = (a: number, b: number): number => { const { n, of } = share({ a, b }), pc = of ? (100 * n) / of : 0; return (nums.some((w) => w.unit !== "%" && w.v === n && n > 1) ? 4 : 0) + (nums.some((w) => w.unit === "%" && Math.abs(w.v - pc) <= 0.51) ? 4 : 0) + (parts.some((p) => p.holds(pc)) ? 2 : 0) + (MOST.test(words) && pc > 50 ? 1 : 0); };
+  const nums = written(words), parts = portions(words), fits = (a: number, b: number): number => { const { n, of } = share({ a, b }), pc = of ? (100 * n) / of : 0; return (nums.some((w) => w.unit !== "%" && w.v === n && n > 1) ? 4 : 0) + (nums.some((w) => w.unit === "%" && Math.abs(w.v - pc) <= 0.51) ? 4 : 0) + (parts.some((p) => p.holds(pc)) ? 2 : 0) + (saysMost(words) && pc > 50 ? 1 : 0); };
   let best: [number, number] = [z.a, z.b], top = fits(z.a, z.b); for (const [a, b] of z.also) { const f = fits(a, b); if (f > top) { top = f; best = [a, b]; } } return { ...z, a: best[0], b: best[1] };
 }
 /** What a stretch is called on the picture, its ends said wherever the word alone leaves them open. */
@@ -94,7 +97,7 @@ export function zoneSaid(z: { a: number; b: number; said: string }, kind: Kind):
 
 /* ---------------- which columns hold it ---------------- */
 
-const WAY = /\b(?:aspects?|bearings?|azimuths?|(?:wind[ _-]?)?dir(?:ection|n)?s?|headings?|orientations?|facing|faces|strikes?|trends?|compass|wind[ _]from|vanishing|lineations?|long[ _]axis|(?:dip|flow|flight|travel)[ _](?:direction|azimuth)|way|wd)\b/i, NOT_WAY = /\bratio\b|\b(?:region|area|branch|zone|country|county|district|side)\b/i;
+const WAY = /\b(?:aspects?|bearings?|azimuths?|(?:wind[ _-]?)?dir(?:ection|n)?s?|headings?|orientations?|facing|faces|strikes?|trends?|compass|wind[ _]from|vanishing|lineations?|long[ _]axis|(?:dip|flow|flight|travel)[ _](?:direction|azimuth)|way|wd)\b/i, PLACE = /\b(?:region|area|branch|zone|country|county|district|side)\b/i, NOT_WAY = { test: (n: string): boolean => /\bratio\b/i.test(n) || PLACE.test(n) && !/\b(?:facing|faces|aspect|bearing|direction)\b/i.test(n) };
 /** Lines that point both ways. */
 export const AXIS = /\b(?:strikes?|trends?|lineaments?|lineations?|long[ _]axis|axis|axes|axial|streets?|roads?|faults?|joints?|fractures?|cracks?|dykes?|drumlins?|ridges?)\b/i;
 const COUNT = /^(?:n|no\.?|counts?|freq(?:uency)?|total|tally|number(?: of .*)?|no\.? of .*|how many|times|days|hours|observations|obs|records|cases|.*\bcount)$/i, WHEN = /\b(?:time|hour|hr|when|logged|created|started?|arriv\w+|admitted|admission|opened|occurred|reported|timestamp|bed ?time|onset|born)\b/i, DAY = /\b(?:date|day|month|when|born|birth|dob|logged|created|occurred|reported|timestamp|admission|onset|sighted|seen)\b/i;
