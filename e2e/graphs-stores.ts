@@ -46,15 +46,18 @@ class Query {
   update(v: Row) { this.verb = "update"; this.values = v; return this; }
   delete() { this.verb = "delete"; return this; }
   eq(c: string, v: unknown) {
-    // `props->>key` is one of a jsonb column's own fields, as text.
+    // `props->>key` is one of a jsonb column's own fields, as text. A whole jsonb column is compared with JSON by its value (e2e/jsonb.ts asks a real Postgres).
     const [col = "", key] = c.split("->>");
-    this.tests.push((r) => (key === undefined ? r[c] === v : String((r[col] as Row | null)?.[key]) === v));
+    const same = (held: unknown) => (held && typeof held === "object" ? typeof v === "string" && JSON.stringify(jsonb(held)) === JSON.stringify(jsonb(JSON.parse(v))) : held === v);
+    this.tests.push((r) => (key === undefined ? same(r[c]) : String((r[col] as Row | null)?.[key]) === v));
     return this;
   }
   is(c: string, v: unknown) { this.tests.push((r) => (r[c] ?? null) === v); return this; }
   gte(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) >= v); return this; }
   gt(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) > v); return this; }
   in(c: string, vs: unknown[]) { this.tests.push((r) => vs.includes(r[c])); return this; }
+  /** The one form the store uses: `not("id", "in", "(a,b)")`. */
+  not(c: string, _is: "in", list: string) { this.tests.push((r) => !list.slice(1, -1).split(",").includes(r[c] as string)); return this; }
   order(col: string, o?: { ascending?: boolean }) { this.by ??= { col, up: o?.ascending !== false }; return this; }
   limit(n: number) { this.most = n; return this; }
   range(from: number, to: number) { this.skip = from; this.most = to + 1 - from; return this; }

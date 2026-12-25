@@ -6,7 +6,7 @@ import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } 
 import { marketingMetadata } from "@/lib/seo";
 import { KEEP_MS } from "@/lib/start/keep";
 import { folderSwitch, type FolderSwitch } from "@/lib/folder-switch";
-import { tilesSwitch } from "@/lib/pages-switch-server";
+import { refreshSwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, priceEach } from "@/lib/entitlements";
 
@@ -36,8 +36,9 @@ const hashedWhen = (start: boolean) =>
  * `start`: the start at /build is open (lib/start-switch.ts), so the pages also say what it collects and keeps (decision 0045).
  * `folder`: the folder import's switch (lib/folder/switch.ts, decision 0048). Not off, the privacy page says what it reads, sends
  * and keeps; "on", when every AI draft follows the new rules, it also says that every number waits to be checked.
+ * `refresh`: "Refresh your page" is on for everyone (decision 0055), so the cookie page names its cookie.
  */
-const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean): Record<LegalKey, Doc> => ({
+const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: boolean): Record<LegalKey, Doc> => ({
   privacy: {
     title: "Privacy policy",
     updated: legalUpdatedLabel("privacy", start),
@@ -476,6 +477,14 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean): Record<L
             <strong>New names (exhbt_names_told).</strong> Set only if you close the note in the exhbt editor about our
             new names, so it doesn&rsquo;t come back. It holds your account&rsquo;s id and lasts 90 days.
           </li>
+          {refresh && (
+            <li>
+              <strong>New looks (exhbt_refresh_told).</strong> Set only if you answer when the exhbt editor offers you a
+              new look, so we don&rsquo;t offer it again. Using one is an answer. So is Not now, and so is closing the new
+              looks with Keep mine, the cross, Escape or your browser&rsquo;s Back. It holds which offer it was and your
+              account&rsquo;s id, and lasts a year.
+            </li>
+          )}
           <li>
             <strong>Editor choice, team only (exhbt-editor-own and exhbt-portfolio-own).</strong> Set only for a
             member of the Exhbt team who is logged in, never for anyone else, to remember which editor they chose.
@@ -558,8 +567,8 @@ export async function generateMetadata({ params }: { params: Promise<{ doc: stri
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
   if (!isDoc(doc)) notFound();
-  const [start, folder, tiles] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch()]);
-  const d = docsFor(start !== "off", folder, tiles)[doc];
+  const [start, folder, tiles, refresh] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch(), refreshSwitch()]);
+  const d = docsFor(start !== "off", folder, tiles, refresh)[doc];
   return (
     <>
       {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}

@@ -68,9 +68,12 @@ const PORTFOLIO_SAFARI = /[\\/]portfolio-(core|arrange|bar|editor|sheet-focus|le
 const START = /[\\/]start-(screens|walk)\.spec\.ts$/;
 /** The ways into an account a new person meets (e2e/ways-in.spec.ts): on `desktop`, and by touch on `touch`, a phone's width. */
 const WAYS_IN = /[\\/]ways-in\.spec\.ts$/;
+/** Trying a new look on (decision 0055): with a mouse and the keyboard on `desktop` and `safari`, and with a finger on the phones. */
+const REFRESH = /[\\/]refresh\.spec\.ts$/;
+const REFRESH_PHONE = /[\\/]refresh-phone\.spec\.ts$/;
 const webkitProjects = [
-  { name: "safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine }, testMatch: [/[\\/]editor-[a-z-]+\.spec\.ts$/, /[\\/]your-way\.spec\.ts$/, /[\\/]phase2-draft-tools\.spec\.ts$/, PORTFOLIO_SAFARI, MOTION, START, ONLY_WEBKIT], testIgnore: /editor-(phone|tablet)\.spec\.ts/, grepInvert: [...LEFT_OUT, MOTION_UNTAGGED] },
-  { name: "iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, START, ONLY_WEBKIT], grepInvert: LEFT_OUT },
+  { name: "safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine }, testMatch: [/[\\/]editor-[a-z-]+\.spec\.ts$/, /[\\/]your-way\.spec\.ts$/, /[\\/]phase2-draft-tools\.spec\.ts$/, PORTFOLIO_SAFARI, MOTION, START, REFRESH, ONLY_WEBKIT], testIgnore: /editor-(phone|tablet)\.spec\.ts/, grepInvert: [...LEFT_OUT, MOTION_UNTAGGED] },
+  { name: "iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, START, REFRESH_PHONE, ONLY_WEBKIT], grepInvert: LEFT_OUT },
   { name: "ipad", fullyParallel: true, use: { ...devices["iPad (gen 7)"], ...engine }, testMatch: /editor-tablet\.spec\.ts/, grepInvert: LEFT_OUT },
 ];
 
@@ -95,9 +98,9 @@ export default defineConfig({
   // The edit-on-page editor's drag and flowchart specs run with a mouse and by touch; its phone and
   // tablet specs only on their own devices (docs/briefs/edit-on-page/README.md).
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: [/editor-(phone|tablet)\.spec\.ts/, PORTFOLIO_PHONE] },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: [/editor-(phone|tablet)\.spec\.ts/, PORTFOLIO_PHONE, REFRESH_PHONE] },
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /responsive\.spec\.ts/ },
-    { name: "touch", use: { ...devices["Pixel 7"] }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, WAYS_IN] },
+    { name: "touch", use: { ...devices["Pixel 7"] }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, WAYS_IN, REFRESH_PHONE] },
     { name: "tablet", use: { browserName: "chromium", viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, testMatch: /editor-tablet\.spec\.ts/ },
     ...(WEBKIT ? webkitProjects : []),
   ],

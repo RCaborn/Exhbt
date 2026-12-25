@@ -25,6 +25,7 @@ import { Notices } from "./Notices";
 import { behind, FRESH_MS, hasPending, marginLeft, noteEditor, noteSaved, noteSavedAt, noteSending, registerSender, settledSaves } from "./pending";
 import { jobDraftsOf, jobsProblemOf, picksToSend, sameAsStored } from "./jobs/drafts";
 import { Workspace } from "./jobs/Workspace";
+import { TryLooks } from "./refresh/editor";
 import { useTileRows } from "./tiles/rows";
 import { JobCanvas } from "./jobs/JobCanvas";
 import {
@@ -159,12 +160,26 @@ type Visit = {
 };
 
 function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts): Visit {
-  const host: Host = { change: () => {}, changeJobs: () => {}, retry: () => {}, navigating: (to) => navigating(to), picksOf: (id, d) => picksOf(id, d) };
+  const host: Host = { change: () => {}, changeJobs: () => {}, retry: () => {}, adopted: (before, after) => adopted(before, after), navigating: (to) => navigating(to), picksOf: (id, d) => picksOf(id, d) };
   const rt = createRuntime(loaded, host, loadedJobs);
   /** What the server has said it has, for this visit alone (pending.ts's notes are the document's, and a later visit's). */
   let confirmed = loaded;
   /** Whether this visit knows of a wall on the page: one it loaded or has sent, until the server says it is gone. */
   let hung = Boolean(loaded.arrangement.hang);
+  /** The same, of what they answered to a refresh (lib/refresh-note.ts). */
+  let noted = Boolean(loaded.arrangement.refresh);
+  /**
+   * What the server has stored of the page by another way than a save, now in the state too (the answer to a refresh,
+   * lib/store.ts's answerRefresh). Where the server had the rest already, it has this state, and nothing is sent.
+   */
+  function adopted(before: BuilderState, after: BuilderState): void {
+    if (after.arrangement.refresh) noted = true;
+    if (before !== confirmed) return;
+    confirmed = after;
+    noteSaved(after);
+    rt.stored.set({ state: after });
+    host.retry();
+  }
   /** Set once the editor has been taken off the page: from then on its state cannot change. */
   let gone = false;
   /** Set just after that, once the work of that moment is done (useBuilder's own send as the editor goes): see `save`. */
@@ -263,18 +278,24 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
           error: "The save was told to fail (?save=fail, development only).",
         };
       onItsWay++;
-      const { hang, ...rest } = state.arrangement;
+      const { hang, refresh } = state.arrangement;
       if (hang) hung = true;
-      // "None" takes a wall away, which is Undo's to say. A tab that never had one leaves out what it doesn't know: the
-      // person's first project may have been hung since (lib/tiles/first-hang.ts).
-      const r = await savePortfolioAction(hang === null && !hung ? { ...state, arrangement: rest } : state).finally(() => {
+      if (refresh) noted = true;
+      // "None" takes a wall away, or the refresh's note, which is Undo's to say. A tab that never had one leaves out what it
+      // doesn't know: the person's first project may have been hung since (lib/tiles/first-hang.ts), or a refresh answered elsewhere.
+      const arrangement = { ...state.arrangement };
+      if (hang === null && !hung) delete arrangement.hang;
+      if (refresh === null && !noted) delete arrangement.refresh;
+      const r = await savePortfolioAction({ ...state, arrangement }).finally(() => {
         onItsWay--;
       });
       if (!r.ok) return { ok: false, error: r.error };
       // The server has it, as of its own clock: noted for the crash fallback and for the gate (pending.ts).
       noteSaved(state, r.savedAt);
       confirmed = state;
+      rt.stored.set({ state, kept: r.note });
       if (hang === null) hung = false;
+      if (refresh === null) noted = false;
       return { ok: true, note: r.note };
     } catch (e) {
       // Anything else is thrown on to useBuilder, which says the server could not be reached.
@@ -692,6 +713,7 @@ const Shell = memo(function Shell({
           <Notices />
           <FirstRun />
           <Body />
+          <TryLooks />
           <UndoKeys />
           <LiveRegion />
           {ready && <Address />}
@@ -741,7 +763,8 @@ function UndoKeys(): ReactNode {
         e.key.toLowerCase() !== "z"
       )
         return;
-      if (inField(document.activeElement) || !rt.undo.get().label) return;
+      // Over the page while a look is tried on, there is nothing of the page's to take back (refresh/Compare.tsx).
+      if (inField(document.activeElement) || !rt.undo.get().label || rt.ui.get().sheet === "refresh") return;
       e.preventDefault();
       rt.undoLast();
     };

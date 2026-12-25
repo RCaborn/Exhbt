@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import { Button } from "@/components/ui/Button";
+import { stableJson } from "@/lib/json";
 import { CustomiseSchema } from "@/lib/portfolio-customise";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
 import { sameAsStored } from "./jobs/drafts";
 import { dropUnsaved, forgetUnsavedJobs, readUnsaved, readUnsavedJobs, type KeptWhy } from "./keep";
-import { usePortfolioApi, usePortfolioData, type JobDrafts } from "./runtime";
+import { hereOf } from "./refresh/here";
+import { usePortfolioApi, usePortfolioData, useRuntime, type JobDrafts } from "./runtime";
 
 /*
  * The editor's own notices, under the bar and above the page, in app chrome (Astryx's Banner): each is
@@ -55,12 +57,14 @@ export function Notices(): ReactNode {
 
 /**
  * A state as the server stores it: the same parse the save goes through (app/(app)/portfolio/actions.ts, BuilderSchema),
- * which trims the words, closes up their spaces and tidies the links. Null for a state the server would refuse.
+ * which trims the words, closes up their spaces and tidies the links. Null for a state the server would refuse. Its keys
+ * are sorted, because the database hands the tiles' sizes back in an order of its own (lib/json.ts). What they answered to a
+ * refresh is left out: it is no change to the page, so it is nothing to offer back.
  */
 function asStored(s: BuilderState): string | null {
   const profile = ProfileDraftSchema.safeParse(s.profile);
   const arrangement = CustomiseSchema.safeParse(s.arrangement);
-  return profile.success && arrangement.success ? JSON.stringify({ profile: profile.data, arrangement: arrangement.data }) : null;
+  return profile.success && arrangement.success ? stableJson({ profile: profile.data, arrangement: { ...arrangement.data, refresh: undefined } }) : null;
 }
 
 /**
@@ -92,9 +96,16 @@ function KeptOffer(): ReactNode {
   const data = usePortfolioData();
   const api = usePortfolioApi();
   const [kept, setKept] = useState<Offer | null>(null);
+  const here = hereOf(useRuntime());
+  /** One thing at a time under the bar: the offer of a refresh waits until this has gone (refresh/Offer.tsx). */
+  const show = (next: Offer | null) => {
+    setKept(next);
+    here.set((h) => ({ ...h, unsaved: next !== null }));
+  };
   const { owner } = data;
   const { initial } = data.builder;
-  useEffect(() => {
+  // Before anything is drawn, so the offer of a refresh never takes a room it then gives up.
+  useLayoutEffect(() => {
     const found = readUnsaved(owner);
     const foundJobs = readUnsavedJobs(owner);
     const state = found && !serverHas(found.state, initial) ? found.state : null;
@@ -115,7 +126,7 @@ function KeptOffer(): ReactNode {
     if (foundJobs && !someJobs) forgetUnsavedJobs(owner);
     if (!state && !someJobs) return;
     const stale = (state !== null && found?.why === "stale") || (someJobs && foundJobs?.why === "stale");
-    setKept({ state, jobs, why: stale ? "stale" : "left" });
+    show({ state, jobs, why: stale ? "stale" : "left" });
     // Once, as the editor opens: a refresh of the page's data is not a reload.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -138,7 +149,7 @@ function KeptOffer(): ReactNode {
         // Left out: not offered again.
         dropUnsaved(owner);
         forgetUnsavedJobs(owner);
-        setKept(null);
+        show(null);
       }}
       endContent={
         <Button
@@ -153,7 +164,7 @@ function KeptOffer(): ReactNode {
             dropUnsaved(owner);
             forgetUnsavedJobs(owner);
             api.say("Your changes are back on the page.");
-            setKept(null);
+            show(null);
           }}
         >
           {words.button}

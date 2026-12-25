@@ -1,7 +1,8 @@
 import { z } from "zod/v4";
 import { AimSchema } from "./aim";
 import type { Plan } from "./entitlements";
-import { HangSchema, HeaderBitsSchema, SECTION_KEYS, TILE_KINDS, TilesSchema, type HeaderBits, type SectionKey, type Tiles } from "./portfolio-layout";
+import { HangSchema, HeaderBitsSchema, RefreshSchema, SECTION_KEYS, TILE_KINDS, TilesSchema, type HeaderBits, type SectionKey, type Tiles } from "./portfolio-layout";
+import type { RefreshNote } from "./refresh-note";
 import type { Hang } from "./tiles/hang";
 
 /**
@@ -33,6 +34,12 @@ export type CustomiseState = {
    * before tiles. Missing, from a tab opened before it existed or while tiles aren't offered: the save keeps the stored one.
    */
   hang?: Hang | null;
+  /**
+   * What they last answered when they were offered a refresh, and the way back (lib/refresh-note.ts, decision 0055), its
+   * looks as they are drawn on their plan. Null: nothing yet. Missing, from a tab opened before it existed or while the
+   * switch is off: the save keeps the stored one.
+   */
+  refresh?: RefreshNote | null;
 };
 
 /** The most keys an order can hold: every exhbt a plan allows and every extra tile, with room to spare. */
@@ -49,6 +56,7 @@ export const CustomiseSchema = z.object({
   tiles: TilesSchema,
   aim: AimSchema.optional(),
   hang: HangSchema.nullable().optional(),
+  refresh: RefreshSchema.optional(),
 });
 
 export type SaveResult = { ok: true; savedAt: string } | { ok: false; error: string; upgradeTo?: Plan };

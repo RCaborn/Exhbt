@@ -1,5 +1,6 @@
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
+import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import type { TileShows } from "@/lib/tiles/hang";
 import { shownProjects } from "../home-props";
 import { firstWall, pageWith } from "./shape";
@@ -24,4 +25,10 @@ export function hungFirst(s: BuilderState, data: PortfolioData): BuilderState {
   const shown = shownProjects(a.order, a.hidden, projects).map((p) => p.id);
   if (!unhung(s) || !shown.length) return s;
   return pageWith(s, projects.map((p) => p.id), firstWall(shown, { has: (id) => hasOf(data, id), job: false }, a.featured));
+}
+
+/** The page in this look, exactly as putting it on saves it: a new theme hangs the projects as tiles, where they are offered and nothing is hung yet. */
+export function wear(s: BuilderState, t: PortfolioTheme, data: PortfolioData): BuilderState {
+  const worn = { ...s, arrangement: { ...s.arrangement, themeId: t.id } };
+  return t.parts ? hungFirst(worn, data) : worn;
 }

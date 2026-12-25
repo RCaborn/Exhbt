@@ -50,14 +50,25 @@ function serverPrograms(): string | null {
   }
 }
 
+/** Each value written to a real jsonb column and read back, in the order given (`ask`). */
+export const throughRealJsonb = (values: unknown[]): RealJsonb => ask(values, (literal) => literal);
+/** How many bytes each value is by the database's own count, as its checks on a column's size see it, before anything is compressed (`ask`). */
+export const realJsonbSizes = (values: unknown[]): RealJsonb => ask(values, (literal) => `to_jsonb(pg_column_size(${literal}))`);
+/** Whether each stored value is found by the text beside it, as a request that asks for a row by what is in a jsonb column finds one (`ask`). */
+export const realJsonbFinds = (pairs: [stored: unknown, sent: string][]): RealJsonb =>
+  ask(
+    pairs.map(([stored]) => stored),
+    (literal, i) => `to_jsonb(${literal} = '${pairs[i]![1].replace(/'/g, "''")}')`,
+  );
+
 /**
- * Each value written to a real jsonb column and read back, in the order given. It makes a throwaway
+ * What Postgres makes of each value, kept in a jsonb column and read back. It makes a throwaway
  * Postgres cluster in a temporary folder, runs it in single-user mode (no port, no process left
  * behind) and deletes it. Where that can't be done (no Postgres on the machine, or it won't start)
  * the answer is `skipped` with the reason, never an error, so a machine without Postgres still
  * passes. Postgres refuses to run as root, so as root it runs as the `postgres` user.
  */
-export function throughRealJsonb(values: unknown[]): RealJsonb {
+function ask(values: unknown[], of: (literal: string, i: number) => string): RealJsonb {
   const bin = serverPrograms();
   if (!bin) return { skipped: "no PostgreSQL server programs (initdb, postgres) on this machine" };
   const root = typeof process.getuid === "function" && process.getuid() === 0;
@@ -75,7 +86,7 @@ export function throughRealJsonb(values: unknown[]): RealJsonb {
     const literal = (v: unknown) => `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb`;
     const sql = [
       "create table stored (id int primary key, blocks jsonb not null);",
-      ...values.map((v, i) => `insert into stored (id, blocks) values (${i}, ${literal(v)});`),
+      ...values.map((v, i) => `insert into stored (id, blocks) values (${i}, ${of(literal(v), i)});`),
       "select blocks from stored order by id;",
       "",
     ].join("\n");
