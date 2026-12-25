@@ -515,7 +515,7 @@ export const vowels: Form = {
     const n = rowsOf(g).length,
       [a, b] = pairOf(g);
     return short
-      ? "One dot a spoken vowel."
+      ? `One dot a ${g.r.names.row}.`
       : `${number(n, 0)} ${g.r.names.rows}, one dot each, placed by its first two resonances. Dark is ${V(g)[a]}, light ${V(g)[b]}.`;
   },
   speak(g) {

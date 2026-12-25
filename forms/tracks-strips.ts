@@ -357,7 +357,7 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
   const overhead = (layer: "finding" | "groups", text: string, bold: boolean, r: Row, p: Pane, px: number): boolean => {
     const w = s.m(text, s.tag, bold ? "b" : "r"),
       b = { x: Math.max(p.x0, Math.min(p.x1 - w, px - w / 2)), y: r.head - 1, w, h: s.tag * LEAD };
-    if (s.room.held.some((h) => h.kind === "label" && hit(h, { ...b, x: b.x - 10, w: b.w + 20 }))) return false;
+    if (w > p.x1 - p.x0 || s.room.held.some((h) => h.kind === "label" && hit(h, { ...b, x: b.x - 10, w: b.w + 20 }))) return false;
     s.write(layer, [{ text, ...(bold ? { weight: "b" as const } : {}) }], b.x, b.y, "start", { halo: true });
     return true;
   };

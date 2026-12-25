@@ -1,3 +1,4 @@
+import { thereOrNot } from "../forms/yes-no";
 import type { PlotData, Recipe } from "../recipe";
 import type { Shape } from "../limits";
 import { PLOT_LIMITS } from "../limits";
@@ -526,6 +527,9 @@ export class Graph {
         .trim(),
       of = n.charAt(0).toUpperCase() + n.slice(1);
     if (/^year$/i.test(n) && /^\d{4}$/.test(t)) return t;
+    // "Posters 0" and "Posters 1" are "No posters" and "Posters".
+    const there = n && /^[01]$/.test(t) && !this.col(col)?.unit && !inHead(col) ? thereOrNot(n, this.col(col)?.levels ?? []) : null;
+    if (there) return there[t as "0" | "1"];
     if (n && /^[-\u2212]?[\d.,]+\s?%?$/.test(t)) {
       const u = this.col(col)?.unit ?? inHead(col),
         shown = this.counted(col) ? commas(t, [{ value: Number(t) }]) : t;
