@@ -313,7 +313,7 @@ function along(s: Scene, g: Graph, a: number, b: number): { x: ReturnType<typeof
 /** A marked point so near the start that the full picture can't show how the curve comes to it, and how far along its close-up runs. */
 type Close = { q: Found; c: Curve; to: number };
 function cramped(g: Graph, F: readonly Found[]): Close | null {
-  if (set(g, "log", false)) return null; const all = curvesOf(g).flatMap((c) => [c.X.reduce((a, v) => Math.min(a, v), Infinity), c.X.reduce((a, v) => Math.max(a, v), -Infinity)]), wide = Math.max(...all) - Math.min(...all);
+  if (set(g, "log", false) || set(g, "of", "")) return null; const all = curvesOf(g).flatMap((c) => [c.X.reduce((a, v) => Math.min(a, v), Infinity), c.X.reduce((a, v) => Math.max(a, v), -Infinity)]), wide = Math.max(...all) - Math.min(...all);
   for (const q of F) { if (q.kind === "max" || q.kind === "min" || q.kind === "end") continue; const c = curvesOf(g).find((o) => o.k === q.of)!, lo = c.X.reduce((a, v) => Math.min(a, v), Infinity); if (Math.abs(q.x - lo) > wide * 0.09) continue;
     // The point stands two fifths of the way across, which leaves room for its words after it, and the end is a round number.
     const raw = (q.x - lo) * 2.4, p = 10 ** Math.floor(Math.log10(raw || 1)), zero = lo < p * 0.05, to = (zero ? 0 : lo) + (Math.ceil(((zero ? raw + lo : raw) / p) * 2 - 0.2) / 2) * p; if (c.X.filter((v) => v <= to).length >= 12) return { q, c, to }; } return null;

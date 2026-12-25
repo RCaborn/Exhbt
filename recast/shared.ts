@@ -13,7 +13,8 @@ export const mean = (v: readonly number[]): number => v.reduce((a, b) => a + b, 
 export const middle = (v: readonly number[]): number => { const s = [...v].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k]! : (s[k - 1]! + s[k]!) / 2; };
 export const round = (v: number, dp: number): number => Math.round(v * 10 ** dp) / 10 ** dp;
 /** Whether the write-up prints a number, at the places it prints it to: 3.31 where it says 3.3. A lone digit agrees with too much. */
-export const printed = (m: Material, v: number, unit?: string): boolean => saysOf(m).some((w) => (w.dp > 0 || Math.abs(w.v) >= 10) && agrees(v, w) && (!unit || !w.unit || normaliseUnit(w.unit) === normaliseUnit(unit)));
+export const printed = (m: Material, v: number, unit?: string): boolean => saysOf(m).some((w) => (w.dp > 0 || Math.abs(w.v) >= 10) && agrees(v, w) && (!unit || !w.unit || short(w.unit) === short(unit)));
+const short = (u: string): string => normaliseUnit(u).replace(/^min(?:ute)?s?$/i, "min").replace(/^sec(?:ond)?s?$/i, "s").replace(/^h(?:ou)?rs?$/i, "h");
 /** A heading as people write one, with its unit in brackets: "distance_from_centre_km" is "Distance from centre (km)", and "rate_mOD_per_min" is "Rate (mOD/min)". */
 export function heading(c: Col, t?: Table, m?: Material): string {
   const per = /^(.{3,}?)[\s_]+([A-Za-z\u00b5%]{1,5})[\s_]per[\s_]([A-Za-z]{1,6})$/.exec(c.name.trim()), bareName = per ? wordsIn(per[1]!) : wordsIn(c.name.replace(/\(([^)]*)\)\s*$/, "")).replace(/^temp$/i, "Temperature"), u = per ? `${per[2]}/${per[3]}` : c.unit ?? headingUnit(c.name)?.unit ?? (/^temp/i.test(bareName) && /\(\s*\u00b0?\s*c\s*\)|[_\s]c$/i.test(c.name) ? "\u00b0C" : undefined);

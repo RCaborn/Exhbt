@@ -15,6 +15,8 @@ function pairs(m: Material, n: number): { k: number; p: number; dp: number }[] {
   for (const t of m.tables.filter((q) => q.from.kind === "doc-table" && q.n >= 2 && q.n <= 8)) { const c = t.cols.filter((q) => !q.made && !!q.num), run = (q: Col) => { let a = 0; return Array.from({ length: t.n }, (_, i) => (a += at(t, q, i) ?? NaN)); }; for (const a of c) for (const b of c) { if (a === b || !/%|per ?cent|share/i.test(`${b.name} ${b.unit ?? ""}`) || /%/.test(`${a.name} ${a.unit ?? ""}`)) continue; const A = run(a), B = run(b); if (Math.abs(A.at(-1)! - n) > n * 0.02 || Math.abs(B.at(-1)! - 100) > 1.5) continue; A.slice(0, -1).forEach((k, i) => out.push({ k, p: B[i]!, dp: b.dp })); } }
   return out;
 }
+/** "Song" inside a sentence is "song"; "SKU" keeps its capitals. */
+const low1 = (w: string): string => w.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
 export const running: Reading = (m) => { const T = text(m); if (!RUNS.test(T)) return []; return own(m).flatMap((t: Table) => {
   if (t.from.kind === "doc-table" || t.n < 12 || t.n > 2000) return []; const id = t.cols.find((c) => !c.made && (c.type === "label" || c.type === "other" || c.type === "group") && new Set(c.raw).size >= t.n * 0.98); if (!id) return [];
   for (const c of t.cols.filter((q) => !q.made && !!q.num && q.type === "number" && q.unit !== "%")) {
@@ -23,7 +25,7 @@ export const running: Reading = (m) => { const T = text(m); if (!RUNS.test(T)) r
     const what = wordsIn(c.name.replace(/\([^)]*\)/g, "")).toLowerCase(), one = wordsIn(id.name.replace(/\([^)]*\)/g, "")), many = /[A-Z]$/.test(one) ? `${one}s` : /s$/.test(one) ? one : `${one.replace(/y$/, "ie")}s`, x = `${many.charAt(0).toUpperCase()}${many.slice(1)}, the most first`, y = `Share of ${what} (%)`;
     // "15 of the 49 are in the Far zone": some of those before the first cut, told apart by another column, as many as the write-up counts.
     const k0 = cuts[0]!.k, lit = t.cols.filter((q) => !q.made && q !== id && q !== c && q.type === "group").flatMap((q) => [...new Set(q.raw)].filter((v) => v.length > 1).map((v) => ({ q, v, l: L.slice(0, k0).filter((r) => q.raw[r.i] === v) }))).find(({ v, l }) => l.length > 1 && l.length < k0 && m.sentences.some((s) => new RegExp(`\\b${l.length}\\b[^.]{0,20}\\b${k0}\\b`).test(s.text) && s.text.toLowerCase().includes(v.toLowerCase()))), litOn = new Set(lit?.l.map((r) => r.i));
-    return [{ from: t, head: [one, x, y, ...(lit ? ["Marked"] : [])], rows: L.map((q, k) => [id.raw[q.i]!, k + 1, Math.round(run[k]! * 100) / 100, ...(lit ? [litOn.has(q.i) ? `${lit.v} ${wordsIn(lit.q.name).toLowerCase()}` : ""] : [])]), rowName: one, notes: [`Each share is ${what} added up from the most down, out of ${all.toLocaleString("en-GB")}.`],
-      offers: [{ form: "curve", parts: { x, y, ...(lit ? { lit: "Marked" } : {}) }, set: { kind: "line", cuts: cuts.map((q) => String(q.k)), dots: `one ${one}`, of: what, many: many.replace(/^[A-Z](?=[a-z])/, (w) => w.toLowerCase()) }, says: `how much of all ${what} the biggest few hold, added up from the most down` }] }];
+    return [{ from: t, head: [one, x, y, ...(lit ? ["Marked"] : [])], rows: L.map((q, k) => [id.raw[q.i]!, k + 1, Math.round(run[k]! * 100) / 100, ...(lit ? [litOn.has(q.i) ? `${lit.v} ${wordsIn(lit.q.name).toLowerCase()}` : ""] : [])]), rowName: low1(one), notes: [`Each share is ${what} added up from the most down, out of ${all.toLocaleString("en-GB")}.`],
+      offers: [{ form: "curve", parts: { x, y, ...(lit ? { lit: "Marked" } : {}) }, set: { kind: "line", cuts: cuts.map((q) => String(q.k)), dots: `one ${low1(one)}`, of: what, many: many.replace(/^[A-Z](?=[a-z])/, (w) => w.toLowerCase()) }, says: `how much of all ${what} the biggest few hold, added up from the most down` }] }];
   } return [];
 }); };
