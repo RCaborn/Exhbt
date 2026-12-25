@@ -1,0 +1,26 @@
+import { summed } from "./cuts";
+import { factsOf } from "./facts";
+import type { Settled } from "./card";
+import type { Said } from "./text";
+import type { Table } from "./table";
+
+/** How many rows gave each answer, as a table of its own: what a column says when it is asked for by itself. Made the first time it is asked for. */
+export function countsFor(m: Settled, t: Table, col: string): Table | null {
+  const had = m.tables.find((q) => q.summary?.on === col && q.summary.from === t.id && /^Number of /.test(q.cols[1]!.name));
+  if (had) return had;
+  const c = t.cols.find((q) => q.name === col),
+    made = c && summed(t, () => `T${m.tables.length + 1}`, m.said as Said[], col).find((q) => /^Number of /.test(q.cols[1]!.name));
+  if (!made || made.n < 3) return null;
+  m.tables.push(made);
+  for (const f of factsOf({ tables: [made], parts: new Map(), pairs: new Map(), cuts: new Map() }, m.said)) {
+    f.id = `F${m.facts.length + 1}`;
+    m.facts.push(f);
+  }
+  return made;
+}
+
+/** A graph drawn exactly as it was asked for: the rules Haiku plans by, the shape of its plan, what it is sent, and the graph of a plan or why there is none. */
+export { ASKED_RULES } from "./asked-rules";
+export { AskedSchema, type AskedPlan } from "./asked-plan";
+// `askedPaper` stands in asked-paper.ts: it needs the readers of files, and check.ts, which reads this file, has to do without them (test/doors.mts).
+export { askedOf } from "./asked-draw";
