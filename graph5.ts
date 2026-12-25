@@ -261,9 +261,10 @@ function graphed(material: Material, paper: Paper, answer: unknown, second?: unk
 }
 function drawnOnce(material: Material, paper: Paper, answer: unknown, second: unknown, looked: unknown, seen0: { meant?: Seen }, skip?: string): Drawn {
   const text = paper?.text ?? "", door: Door = { text, kept: { failed: false, faults: [] }, ...(skip ? { skip } : {}) }, misses: Misses = [], none = (questions: string[] = [door.kept.faults.find((f) => f.ask)?.ask ?? FOUND_ASK]): Drawn => ({ show: "none", questions, misses }), told0 = () => { for (const a of [second, answer]) { const q = a === undefined ? null : safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null); if (q?.title) return { title: q.title, finding: q.finding, measure: q.measure }; } return {}; };
+  let titleBad = false;
   /** Code's own choice, when a number the write-up says it found comes back from a table. */
   const own = (): Drawn => {
-    const o = safe(misses, "code's own choice", () => byCode(paper.m), null), g = o && !o.unsure ? stands(o.graph && sided(o.graph), misses, "code's own graph", { ...door, ...told0() }) : undefined; if (!o || !g) return none();
+    const o = safe(misses, "code's own choice", () => byCode(paper.m, [], undefined, titleBad ? [] : [answer, second].flatMap((a) => { const q = a === undefined ? null : mend(a); return q?.title ? [{ title: q.title, values: q.rows.flatMap((r) => r.values).filter(Boolean) }] : []; })), null), g = o && !o.unsure ? stands(o.graph && sided(o.graph), misses, "code's own graph", { ...door, ...told0() }) : undefined; if (!o || !g) return none();
     // Two numbers lifted out of the sentences, and nobody to say they belong together: "Hours 80, turmeric 32.7".
     if (g.recipe.form === "few") { misses.push({ id: "code", what: "Code had only a few numbers from the sentences to go on, so nothing is drawn." }); return none(); }
     // Nobody has said what a column is, so its heading has to: "Value", "4", "F" and "s n" say nothing, and a bus's number isn't a measurement.
@@ -314,6 +315,7 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   if (look?.meant) seen0.meant = look.meant; p = exceptNamed(p, text);
   if (p.limit?.loose && look?.limit?.answer !== "true") { misses.push({ id: "limit", what: `The limit ${p.limit.text} isn't drawn: nothing in the source calls it a limit.` }); p = { ...p }; delete p.limit; }
 
+  titleBad = look?.title?.answer === "false";
   if (!p.strong.length) { const l = safe(misses, "the row it is about", () => spoken(readAs(p!), look?.title?.answer === "false" ? look.title.better : p!.title), []); if (l?.length) p = { ...p, strong: l }; }
   const b = safe(misses, "the search", () => behind(readAs(p!), material), null); if (b?.above) p = above(p); const is = safe(misses, "the averages", () => middleOf(b, readAs(p!), material), undefined);
   // The whole of what the numbers are parts of comes first; then the rows as they were given, and then the same numbers in another form, or only those the title is about, until one of them means something.

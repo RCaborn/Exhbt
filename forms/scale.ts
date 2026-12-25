@@ -89,7 +89,7 @@ function draw(s: Scene, g: Graph): void {
 /* ---------------- words ---------------- */
 
 function count(g: Graph, brief: boolean): string {
-  const R = rowsOf(g), one = single1(g, R), n = set(g, "people", 0), who = n ? (folk(g) ? `${number(n, 0)} ${folk(g)}` : `${number(n, 0)} answered`) : "", dash = one ? "one dash for each answer" : "one dash for every 1%", line = who ? `${who}, ${dash}.` : `${cap(dash)}.`; return brief ? line : `${line} The taller the dash, the stronger the answer.`;
+  const R = rowsOf(g), one = single1(g, R), n = set(g, "people", 0), who = n ? (folk(g) ? `${number(n, 0)} ${folk(g)}` : `${number(n, 0)} answered`) : "", dash = one ? "one dash for each answer" : "one dash for every 1%", line = who ? `${who}, ${dash}.` : `${cap(dash)}.`; return brief ? who && one ? `${who}, one dash each, taller for a stronger answer.` : line : `${line} The taller the dash, the stronger the answer.`;
 }
 const pc = (v: number) => `${Math.round(v)}%`, rowSaid = (g: Graph, r: Row): string => `${r.name}: ${pc(r.right)} ${rightSaid(g)}, ${pc(r.left)} ${leftSaid(g)}${midAt(g) >= 0 ? `, ${pc(r.mid)} ${middle(g)}` : ""}`;
 function speak(g: Graph): string { const R = rowsOf(g), F = focusOf(g, R); return `${[...(F ? [R[F.row]!] : []), ...R.filter((r) => r.i !== F?.row)].slice(0, 9).map((r) => rowSaid(g, r)).join("; ")}.`; }

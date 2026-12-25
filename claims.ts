@@ -43,7 +43,7 @@ export function moves(s: string, unit?: string, count = false): Move[] {
   // "More slowly" says slower; the "more" in it says nothing of its own.
   const pace = (q: Move) => /^(?:more|less)$/i.test(q.word) && /^\s+(?:slowly|quickly)\b/i.test(s.slice(q.at + q.word.length));
   // "Delivery came up in half of them": it was mentioned, nothing rose.
-  const idiom = (q: Move) => /^up$/i.test(q.word) && /\b(?:c[ao]mes?|turn(?:s|ed)?|show(?:s|ed)?|end(?:s|ed)?|ma[dk]es?|set|sign(?:s|ed)?|brought|pick(?:s|ed)?|wakes?|woke|took|takes?|taken|looks?|looked|soak(?:s|ed)?|suck(?:s|ed)?|mop(?:s|ped)?|us(?:e|es|ed)|add(?:s|ed)?|fill(?:s|ed)?|dr(?:y|ies|ied)|clean(?:s|ed)?|burn(?:s|t|ed)?|eat(?:s|en)?|ate|back(?:s|ed)?|h[eo]ld(?:s)?) $/i.test(s.slice(0, q.at)) && !/^\s+(?:from|to|by)\b/i.test(s.slice(q.at + 2));
+  const idiom = (q: Move) => /^up$/i.test(q.word) && /\b(?:c[ao]mes?|turn(?:s|ed)?|show(?:s|ed)?|end(?:s|ed)?|ma[dk]es?|set|sign(?:s|ed)?|brought|pick(?:s|ed)?|wakes?|woke|took|takes?|taken|looks?|looked|soak(?:s|ed)?|suck(?:s|ed)?|mop(?:s|ped)?|us(?:e|es|ed)|add(?:s|ed)?|fill(?:s|ed)?|dr(?:y|ies|ied)|clean(?:s|ed)?|burn(?:s|t|ed)?|eat(?:s|en)?|ate|back(?:s|ed)?|h[eo]ld(?:s)?|stay(?:s|ed)?|ke(?:pt|eps?)(?: [\w'\u2019-]+){0,3}) $/i.test(s.slice(0, q.at)) && !/^\s+(?:from|to|by)\b/i.test(s.slice(q.at + 2));
   const tail = (q: Move) => /^(?:up|down)$/i.test(q.word) && /\b(?:sped|speeds?|speeded|slow(?:s|ed)?)(?: \w+)? $/i.test(s.slice(0, q.at));
   // "Grew shortest" and "grew tallest" say which end of them it is, and the word for the end is checked by itself.
   const least = (q: Move) => /^(?:grew|grows?|grown|growing)$/i.test(q.word) && /^\s+(?:the\s+)?(?:[a-z]{3,}est|least|most|best|worst)\b/i.test(s.slice(q.at + q.word.length));

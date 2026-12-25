@@ -79,7 +79,7 @@ const numsOf = (t: Table) => t.cols.filter((c) => c.type === "number" && !c.made
 export const distinctOf = (c: Col, t: Table) => { const s = new Set<number>(); for (let i = 0; i < t.n && s.size < 5000; i++) if (t.keep[i] && has(c, i)) s.add(c.num ? c.num[i]! : c.lv![i]!); return s.size; };
 
 function viewsFor(m: Material, f: F): View[] {
-  const t = tableOf(m, f.table)!, y = f.cols[0], out: View[] = [], put = (v: Omit<View, "table" | "score">) => out.push({ ...v, table: t.id, score: 0 });
+  const t = tableOf(m, f.table)!, y = f.cols[0], out: View[] = [], /* "28: yes" and "28: no" of a column that only ever says 7 or 28 days are those two, by name. */ two = (n?: string) => { const c = colOf(t, n), on = c?.tests && c.made ? colOf(t, c.tests.on) : undefined; return on?.levels?.length === 2 && !/^(?:yes|no|y|n|true|false)$/i.test(on.levels[0]!) ? on.name : n; }, put = (v: Omit<View, "table" | "score">) => out.push({ ...v, ...(v.by ? { by: two(v.by) } : {}), table: t.id, score: 0 });
   if (f.kind === "rows" || !y) return out;
   if (t.turned || isSmall(t)) {
     const k = nameCol(t) ?? runCol(t), asks = [{ form: "marks" as Form, y: [y], by: k?.name }, ...(f.cols[1] && ["slope", "link", "fit"].includes(f.kind) ? [{ form: "cloud" as Form, x: f.cols[1], y: [y] }] : []), ...(nameCol(t) && t.n <= SMALL.points && numsOf(t).length === 2 && numsOf(t)[0]!.unit !== numsOf(t)[1]!.unit ? [{ form: "cloud" as Form, x: numsOf(t)[0]!.name, y: [numsOf(t)[1]!.name] }] : []), ...(m.pairs.get(t.id) ?? []).filter((p) => p.a === y || p.b === y).map((p) => ({ form: "marks" as Form, y: [p.a, p.b], by: k?.name }))];
@@ -435,7 +435,7 @@ function missing(t: Table, v: View, told: string[]): string[] {
 export const stageOf = (t: Table, x: Col, vis: F[], mark?: F) => t.cols.find((c) => c.spans?.on === x.name && vis.some((f) => f.conds.some((q) => q.col === c.name) && (mark?.conds.some((q) => q.col === c.name) || mark?.over === c.name))) ?? t.cols.find((c) => c.spans?.on === x.name);
 export const statedOf = (id: string, s: Said) => ({ id, text: s.text, value: s.value, ...(s.unit ? { unit: s.unit } : {}), ...(s.tail ? { tail: s.tail } : {}), ...(s.pm !== undefined ? { pm: s.pm } : {}), ...(s.of !== undefined ? { of: s.of } : {}), ...(s.name ? { name: s.name } : {}), quote: s.quote });
 export const strength = (s: Said) => (s.where.some((q) => new RegExp(`(design strength|target|limit|threshold|goal|pass mark|guideline|standard)[^.]{0,60}\\b${s.text.replace(/[^\d.]/g, "").replace(".", "\\.")}`, "i").test(q.text)) ? 10 : 0) + s.weight;
-const saysMean = (vis: F[], mark?: F) => (mark && (ofKind(mark, "median") || ofKind(mark, "p95")) ? false : (mark && ofKind(mark, "mean")) || vis.some((f) => f.kind === "mean" && f.meets.length));
+export const saysMean = (vis: F[], mark?: F) => (mark && (ofKind(mark, "median") || ofKind(mark, "p95")) ? false : (mark && ofKind(mark, "mean")) || vis.some((f) => f.kind === "mean" && f.meets.length));
 export const inReach = (rows: number[], c: Col, v: number) => { let lo = Infinity, hi = -Infinity; for (const i of rows) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return v >= lo - (hi - lo) * 0.6 && v <= hi + (hi - lo) * 0.6; };
 const repeats = (t: Table, c: Col) => { const d = distinctOf(c, t); return d <= 24 && t.n >= d * 2.5; };
 const rowSaid = (t: Table, f: F) => { const i = [...Array(t.n).keys()].find((k) => f.conds.every((c) => holds(colOf(t, c.col)!, k, c))), l = t.cols.find((c) => c.type === "label"); return i !== undefined && l ? l.raw[i]! : "one row"; };

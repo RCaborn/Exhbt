@@ -84,6 +84,9 @@ const rewrite = (c: Col): void => { c.raw = c.raw.map((r, i) => (c.lv![i]! < 0 ?
 export function nameCodes(tables: readonly Table[], all: readonly Sentence[], M: ReadonlyMap<string, string[]>): void {
   const B = words(all);
   for (const t of tables) for (const c of t.cols) {
+    // Ages, terms and stays that come in a few steps say what they are steps of: "7 days" and "28 days", never 7 and 28.
+    const span = c.num && c.type === "group" && !c.made && c.lv && c.levels && !c.unit && c.levels.length < 7 && c.levels.every((l) => /^\d+(?:\.\d+)?$/.test(l)) ? /(?:\(|\[|_|\bin )(days?|weeks?|months?|years?|hours?|minutes?)[)\]]?$/i.exec(c.name.trim())?.[1]!.toLowerCase().replace(/s?$/, "s") : undefined;
+    if (span) { c.levels = c.levels!.map((l) => `${l} ${l === "1" ? span.slice(0, -1) : span}`); continue; }
     if (c.made || !c.levels || !c.lv || c.num || c.type === "date" || c.levels.length < 2 || c.levels.length > 12) continue;
     const was = c.levels, q = was.every((l) => CODED.test(squash(l))) ? partner(t, c) : undefined;
     if (q) {
@@ -106,6 +109,11 @@ export function headingWords(name: string, all: readonly Sentence[]): string {
   const kept = out.length > 1 && out.some((q) => q.ok && /[a-z]{4}/i.test(q.w) && said(q.w)) ? out.filter((q) => q.ok) : out, s = kept.map((q) => q.w).join(" "); return s.length <= 44 ? (/^[A-Z]/.test(name) || !/^[a-z]/.test(s) ? s : s) : name;
 }
 /** The headings a reader is shown, wherever the file's own say less than the write-up does. */
+/** "Contribution tokens" is a contribution, counted in tokens: the write-up gives numbers of tokens, and speaks of the mean contribution without them. */
+function inWhat(name: string, all: readonly Sentence[]): string {
+  const m = /^([A-Za-z]{5,}) ([a-z]{4,}s)$/i.exec(squash(name)); if (!m || /(?:ed|en|ing|ly|s)$/i.test(m[1]!)) return ""; const text = all.filter((s) => s.under !== "table").map((s) => s.text).join(" "), a = m[1]!.toLowerCase(), b = m[2]!.toLowerCase();
+  return (text.match(new RegExp(`\\d ${b}\\b`, "gi")) ?? []).length && new RegExp(`\\b(?:mean|average|median|total) ${a}\\b(?! ${b})|\\b${a}s\\b`, "i").test(text) ? `${m[1]}, ${b}` : "";
+}
 export function nameHeadings(tables: readonly Table[], all: readonly Sentence[]): void {
-  for (const t of tables) for (const c of t.cols) { if (c.made || c.type === "other") continue; const was = c.say ?? plainName(c.name), now = headingWords(was, all); if (now !== was && now) c.say = now; }
+  for (const t of tables) for (const c of t.cols) { if (c.made || c.type === "other") continue; const was = c.say ?? plainName(c.name), now = headingWords(was, all); if (now !== was && now) c.say = now; const by = c.type === "number" && !c.unit ? inWhat(c.say ?? was, all) : ""; if (by) c.say = by; }
 }
