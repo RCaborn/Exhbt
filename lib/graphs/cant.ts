@@ -14,10 +14,17 @@ export type Cant = {
   /** What the row is called, where it has a name. */ name: string;
   /** One sentence for the person editing. */ why: string;
   /** The row isn't in the picture while the value stands. */ gone?: true;
+  /** Nearly every column like this one holds no such number, and one read from a file can still be right: a price that fell below nought, a target dated ahead. Typed in it is asked about, and a file's own is let be. */ odd?: true;
+  /** What the row's parts come to, where it is their sum that is wrong. They are typed one at a time, so no single one of them can be refused for it. */ sum?: number;
 };
 
 type Rule = (g: Graph, today: number) => Omit<Cant, "name">[];
 type Num = number | null | undefined;
+/** A rule about what a column nearly always holds, which a file's own numbers may break and be right. */
+const nearly =
+  (rule: Rule): Rule =>
+  (g, today) =>
+    rule(g, today).map((c) => ({ ...c, odd: true as const }));
 const has = (v: Num): v is number => v !== null && v !== undefined,
   each = (g: Graph, f: (i: number) => Omit<Cant, "name" | "row"> | null | undefined | false): Omit<Cant, "name">[] =>
     Array.from({ length: g.n }, (_, i) => i).flatMap((i) => {
@@ -27,10 +34,18 @@ const has = (v: Num): v is number => v !== null && v !== undefined,
   setting = <T,>(g: Graph, k: string, or: T): T => (g.r.set?.[k] ?? or) as T,
   /** A person's word for a column, small, without its unit. */
   called = (g: Graph, c: string): string => {
-    const t = (g.name(c) || c).replace(/\s*\([^)]*\)$/, "").replace(/,\s[^,]{1,12}$/, "");
+    // A column nobody has named is never called by its code's own letter.
+    const t = (g.name(c) === c ? (UNNAMED[c] ?? c) : g.name(c) || "number").replace(/\s*\([^)]*\)$/, "").replace(/,\s[^,]{1,12}$/, "");
     return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
   };
 
+/** What starts a sentence about one number: "The rent", and "This number" where the column's name is a sentence of its own, "How often each word was heard". */
+const subject = (g: Graph, c: string): string => {
+  const t = called(g, c);
+  if (g.r.form === "scale" && /^s\d+$/.test(c)) return setting(g, "share", false) ? "A share" : "A number of answers";
+  return t.split(/\s+/).length > 4 || /^(?:how|what|which|who|where|when|why|if|whether)\b/i.test(t) ? "This number" : `The ${t}`;
+};
+const UNNAMED: Record<string, string> = { n: "count", v: "value", people: "number of people", words: "sentence" };
 /** No number of these columns can be below nought. A column that had such numbers from the start is let be. */
 const floor =
   (...parts: string[]): Rule =>
@@ -40,7 +55,7 @@ const floor =
       const v = g.val(p),
         below = v.filter((x) => has(x) && x < 0).length;
       return below && below < v.filter(has).length / 2 + 1
-        ? each(g, (i) => has(v[i]) && v[i]! < 0 && { part: p, why: `The ${called(g, p)} can't be below nought.` })
+        ? each(g, (i) => has(v[i]) && v[i]! < 0 && { part: p, why: `${subject(g, p)} can't be below nought.` })
         : [];
     });
 /** These columns stand in order, the lowest first: `[column, what its number is called]`. */
@@ -95,15 +110,37 @@ const adds =
             has(sums[i]) &&
             Math.abs(sums[i]! - whole) > off + 1e-6 && {
               part: P[P.length - 1]!,
+              sum: sums[i]!,
               why: why(number(sums[i]!, sums[i]! % 1 ? 1 : 0)),
               ...(gone ? { gone } : {}),
             },
         );
   };
+/** These columns count things, so where every other number is a whole one this has to be. */
+const things =
+  (...parts: string[]): Rule =>
+  (g) =>
+    parts.flatMap((p) => {
+      if (!g.col(p) || g.col(p)!.levels || g.col(p)!.unit) return [];
+      const v = g.val(p),
+        part = v.filter((x) => has(x) && Math.abs(x - Math.round(x)) > 1e-9).length;
+      return part === 1 && v.filter(has).length > 2
+        ? each(
+            g,
+            (i) =>
+              has(v[i]) &&
+              Math.abs(v[i]! - Math.round(v[i]!)) > 1e-9 && {
+                part: p,
+                why: `${subject(g, p)} has to be a whole number, as in every other row.`,
+                odd: true as const,
+              },
+          )
+        : [];
+    });
 const TIMED = /^(?:s|secs?|seconds?|ms|min|mins|minutes?|h|hr|hrs|hours?|days?|weeks?|wk|months?|years?|yrs?)$/i,
   TIME = /\b(?:time|duration|minutes|hours|days|weeks|months|years|age)\b/i;
 /** Time counted from a start can't be below nought. */
-const time: Rule = (g) =>
+const time: Rule = nearly((g) =>
   ["x", "time"]
     .filter(
       (p) => g.col(p) && !g.col(p)!.levels && g.col(p)!.type !== "date" && (p === "time" || TIMED.test(g.col(p)!.unit ?? "") || TIME.test(g.name(p))),
@@ -112,18 +149,26 @@ const time: Rule = (g) =>
       const v = g.val(p),
         below = v.filter((x) => has(x) && x < 0).length;
       return below === 1 ? each(g, (i) => has(v[i]) && v[i]! < 0 && { part: p, why: "A time can't be below nought." }) : [];
-    });
+    }),
+);
 const DAY = 86_400_000;
 /** What has already happened can't be dated after today. A list that looks ahead is let be. */
 const past =
-  (part: string, of: (g: Graph) => "day" | "year" | null, why: string): Rule =>
+  (
+    part: string,
+    of: (g: Graph) => "day" | "year" | null,
+    why: string,
+    /** The file says that this column is what was done, whatever else is dated ahead. */ sure = false,
+  ): Rule =>
   (g, today) => {
     const k = of(g);
     if (!k || !g.col(part)) return [];
     const v = g.val(part),
       now = k === "day" ? today / DAY : new Date(today).getUTCFullYear() + 0.9999,
       ahead = v.filter((x) => has(x) && x > now).length;
-    return ahead === 1 && v.filter(has).length > 1 ? each(g, (i) => has(v[i]) && v[i]! > now && { part, why }) : [];
+    return (ahead === 1 || (sure && ahead)) && v.filter(has).length > 1
+      ? each(g, (i) => has(v[i]) && v[i]! > now && { part, why, ...(sure ? {} : { odd: true as const }) })
+      : [];
   };
 const span =
   (a: string, b: string, first: string, last: string): Rule =>
@@ -205,7 +250,10 @@ const RULES: Record<string, Rule[]> = {
         each(
           g,
           (i) =>
-            has(g.val(p)[i]) && g.val(p)[i]! < 0 && { part: p, why: "A share can't be below nought, so this row isn't drawn.", gone: true as const },
+            has(g.val(p)[i]) &&
+            (g.val(p)[i]! < 0
+              ? { part: p, why: "A share can't be below nought, so this row isn't drawn.", gone: true as const }
+              : g.val(p)[i]! > 100 + 2 && { part: p, why: "A share can't be over 100%, so this row isn't drawn.", gone: true as const }),
         ),
       ),
     adds(
@@ -222,7 +270,11 @@ const RULES: Record<string, Rule[]> = {
     span("b0", "b1", "start", "end"),
     // What was planned can lie ahead. What was done can't.
     (g, t) =>
-      g.col("b0") ? ["b0", "b1"].flatMap((p) => past(p, spanKind, "This date is still to come, and the row says it has happened.")(g, t)) : [],
+      g.col("b0")
+        ? ["b0", "b1"].flatMap((p) =>
+            past(p, spanKind, "This date is still to come, and the row says it has happened.", setting(g, "plan", false))(g, t),
+          )
+        : [],
     needs("a0"),
   ],
   stay: [time, needs("time")],
@@ -250,6 +302,7 @@ const RULES: Record<string, Rule[]> = {
   ],
   scale: [
     (g, t) => floor(...steps(g))(g, t),
+    (g, t) => (setting(g, "share", false) ? [] : things(...steps(g))(g, t)),
     (g, t) =>
       steps(g).some((p) => share(g, p)) ? adds(steps, 100, 1.5, (s) => `The answers come to ${s}%, and they have to come to 100%.`)(g, t) : [],
   ],
@@ -268,7 +321,7 @@ const RULES: Record<string, Rule[]> = {
         ? (["x", "y"] as const).flatMap((p) => {
             const r = setting<number[]>(g, `${p}r`, []);
             return r.length === 2
-              ? between(p, r[0]!, r[1]!, `The ${called(g, p)} has to be from ${number(r[0]!, 0)} to ${number(r[1]!, 0)}.`)(g, t)
+              ? between(p, r[0]!, r[1]!, `${subject(g, p)} has to be from ${number(r[0]!, 0)} to ${number(r[1]!, 0)}.`)(g, t)
               : [];
           })
         : [],
@@ -294,26 +347,62 @@ const RULES: Record<string, Rule[]> = {
     order(["l", "low"], ["h", "high"]),
     order(["l", "low"], ["o", "opening price"], ["h", "high"]),
     order(["l", "low"], ["c", "closing price"], ["h", "high"]),
-    floor("v", "o", "h", "l", "c"),
+    // Oil was sold for less than nothing in April 2020.
+    nearly(floor("v", "o", "h", "l", "c")),
     needs("o", "h", "l", "c"),
   ],
-  net: [floor("n")],
-  ranked: [
-    floor("n"),
+  net: [
+    nearly(floor("n")),
     (g) =>
       g.col("n")
-        ? each(g, (i) => g.val("n")[i] === 0 && { part: "n", why: "Nothing was counted here, so this row isn't drawn.", gone: true as const })
+        ? each(
+            g,
+            (i) =>
+              g.val("n")[i] === 0 && {
+                part: "n",
+                why: "A link needs a number above nought. To take the link away, remove its row.",
+                gone: true as const,
+              },
+          )
+        : [],
+  ],
+  ranked: [
+    nearly(floor("n")),
+    (g) =>
+      g.col("n")
+        ? each(
+            g,
+            (i) =>
+              g.val("n")[i] === 0 && {
+                part: "n",
+                why: "A row counted at nought has nothing to draw. To leave it out, remove the row.",
+                gone: true as const,
+              },
+          )
         : [],
     (g, t) => {
       const of = setting(g, "of", 0) as unknown;
       return typeof of === "number" && of > 0 ? between("n", -Infinity, of, `This is more than the ${number(of, 0)} there are in all.`)(g, t) : [];
     },
   ],
-  grid: [floor("n"), whole("n")],
-  sift: [floor("n"), needs("n")],
+  grid: [
+    // A grid of counts, of marks out of something or of correlations: each has numbers it can't hold, and a grid of plain values holds any.
+    (g, t) => {
+      const k = setting<string>(g, "kind", "count");
+      return k === "link" && !setting(g, "both", false)
+        ? between("n", -1, 1, "A correlation has to be from \u22121 to 1.")(g, t)
+        : k === "value"
+          ? /\b(?:change|rise|fall|growth|difference|gain|loss)\b/i.test(`${g.name("n")} ${g.r.names.scale ?? ""}`)
+            ? []
+            : whole("n")(g, t)
+          : [...floor("n")(g, t), ...things("n")(g, t)];
+    },
+  ],
+  sift: [floor("n"), things("n"), needs("n")],
   tree: [floor("h")],
   places: [
-    floor("n", "people"),
+    nearly(floor("n")),
+    floor("people"),
     (g) =>
       g.col("people") ? each(g, (i) => g.val("people")[i] === 0 && { part: "people", why: "There has to be somebody to share it between." }) : [],
     needs("x", "y"),
@@ -341,7 +430,17 @@ const RULES: Record<string, Rule[]> = {
   piles: [needs("v")],
   orbit: [needs("x", "y")],
   agree: [needs("was", "now")],
-  build: [(g, t) => (g.col("a") && g.col("x") ? floor("x")(g, t) : [])],
+  build: [
+    (g, t) => (g.col("a") && g.col("x") ? floor("x")(g, t) : []),
+    // Which way a line goes is a sign and nothing else: a 2 there would count the line twice.
+    (g) =>
+      g.col("way")
+        ? each(g, (i) => {
+            const w = g.val("way")[i];
+            return has(w) && Math.abs(w) !== 1 && { part: "way", why: "This has to be 1 for a line that adds, or \u22121 for one that takes away." };
+          })
+        : [],
+  ],
 };
 function steps(g: Graph): string[] {
   return setting<string[]>(g, "steps", []).map((_, k) => `s${k + 1}`);
@@ -349,11 +448,13 @@ function steps(g: Graph): string[] {
 
 export function cant(g: Graph, today = Date.now()): Cant[] {
   const c = g.col("name"),
-    seen = new Set<string>();
+    seen = new Set<string>(),
+    // "Free first month" is what 77 members joined on and names no row of theirs.
+    once = (k: number | null | undefined) => has(k) && c!.v!.filter((x) => x === k).length === 1;
   return (RULES[g.r.form] ?? [])
     .flatMap((r) => r(g, today))
     .filter((x) => !seen.has(`${x.row}|${x.why}`) && seen.add(`${x.row}|${x.why}`))
-    .map((x) => ({ ...x, name: (c?.levels ? c.levels[c.v?.[x.row] ?? -1] : c?.say?.[x.row]) ?? "" }));
+    .map((x) => ({ ...x, name: (c?.levels ? (once(c.v?.[x.row]) ? c.levels[c.v![x.row]!] : "") : c?.say?.[x.row]) ?? "" }));
 }
 /** What an edit has brought in that the graph didn't have before. Rows are told apart by what is in them, so one that has only moved up isn't new. */
 export function newly(was: Graph, now: Graph, today = Date.now()): Cant[] {
@@ -378,7 +479,7 @@ export function newly(was: Graph, now: Graph, today = Date.now()): Cant[] {
                 {
                   row,
                   part: c.name,
-                  name: (names?.levels ? names.levels[names.v?.[row] ?? -1] : "") ?? "",
+                  name: (names?.levels && names.v!.filter((x) => x === names.v![row]).length === 1 ? names.levels[names.v![row] ?? -1] : "") ?? "",
                   why: `There is no number under ${called(now, c.name)}, so what it gave isn't drawn.`,
                 },
               ],

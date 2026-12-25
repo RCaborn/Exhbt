@@ -4,6 +4,8 @@ import { sketch } from "@/components/graphs/draw/sketch";
 import { isProtected, type Chart } from "./exhbt/charts";
 import type { ExhbtDoc, SectionOf } from "./exhbt/blocks";
 import { GraphAskSchema, isSaid, plainLeft, readRecipe, recipesIn, rightMark, rowsFileOf, withoutRecipe, type GraphAsk } from "./graph-recipe";
+import { less } from "./graph-as-read";
+import { heldBack } from "./graph-values";
 import { looseNumbers } from "./graph-words";
 import { markOf, protectedTwin, twinOf } from "./graph-twin";
 import { formOf } from "./graphs/forms";
@@ -85,7 +87,7 @@ function onlyUsed(recipe: Recipe, rows: PlotData): PlotData {
     if (typeof v === "string") said.push(v.toLowerCase());
     else if (v && typeof v === "object") Object.values(v).forEach(read);
   };
-  read({ ...recipe, data: 0, names: 0, misses: 0, notes: 0, title: 0, note: 0, tested: 0, stated: 0, from: 0, sketch: 0 });
+  read({ ...recipe, data: 0, names: 0, misses: 0, notes: 0, title: 0, note: 0, tested: 0, chance: 0, stated: 0, from: 0, sketch: 0 });
   const cols = rows.cols.filter((c) => c.type === "label" || said.some((s) => s === c.name.toLowerCase() || (/[=<>]/.test(s) && s.includes(c.name.toLowerCase()))));
   if (cols.length === rows.cols.length) return rows;
   const less = { ...rows, cols }, still = recheck(recipe, less);
@@ -107,7 +109,8 @@ export function checkGraph(raw: unknown, rowsRaw?: unknown, { quotes, strict = f
     if (!recipe) return no("The graph isn't in the right shape.");
     const { data, sketch: _drawn, ...bare } = recipe;
     void _drawn;
-    if (JSON.stringify(bare).length > RECIPE_LIMITS.recipeChars) return no("The graph holds too much text.");
+    // The mark of the rows as they were read is code's own, and takes none of the room for words.
+    if (JSON.stringify({ ...bare, asRead: undefined }).length > RECIPE_LIMITS.recipeChars) return no("The graph holds too much text.");
     const rows = rowsRaw ?? (data && "in" in data ? data.in : undefined);
     const wrong = wrongIn(bare) ?? wrongIn(rows);
     if (wrong) return no(wrong);
@@ -133,6 +136,8 @@ export function checkGraph(raw: unknown, rowsRaw?: unknown, { quotes, strict = f
     const own = formOf(bare.form);
     // Each column of a form that is a module of its own is a part it reads by name, whether or not the recipe says so.
     const used = kept && bare.form !== "few" ? (own ? kept : onlyUsed(bare, kept)) : undefined;
+    // Columns nothing draws are let go of here, which nobody did by hand.
+    if (bare.asRead !== undefined && kept && used && used !== kept) bare.asRead = less(bare.asRead, kept, used);
     const graph = { recipe: { ...read.graph.recipe, data: undefined }, data: used };
     // Rows can pass every check and still leave nowhere to stand a mark.
     if (/="[^"]*(?:NaN|Infinity)/.test(layout(graph, 320).svg)) return no("The graph can't be drawn.");
@@ -209,6 +214,7 @@ export function protectGraphs(doc: ExhbtDoc): ExhbtDoc {
  * The person's yes is kept as it was sent. A graph that comes with none is one nobody has said is right, unless the
  * stored project holds a graph that says the same thing: then what that one has stands, and one kept before the
  * question existed goes on counting as said.
+ * A yes is taken off a graph that holds a value that can't be, or whose own sums don't agree (lib/graph-values.ts).
  *
  * `rowsOf` reads a stored rows file, or answers null when it isn't this project's.
  */
@@ -253,7 +259,11 @@ export async function checkGraphs(
       const known = s.other && kept.get(bareJson(s.other)), pair = !s.other || known ? null : await check(s.other, s.ask?.quotes), other = known ?? (pair && recipeKept(pair.g, pair.data));
       const said = s.said ?? saidOf(base.recipe!);
       const ask = s.ask || fresh?.g.look.length ? askOf(s.ask, fresh?.g.look) : same?.ask;
-      return { id: s.id, kind: "graph" as const, chart: base.chart, recipe: base.recipe, twin: base.twin, ...(other ? { other } : {}), ...(said === undefined ? {} : { said }), ...(ask ? { ask } : {}) };
+      const out = { id: s.id, kind: "graph" as const, chart: base.chart, recipe: base.recipe, twin: base.twin, ...(other ? { other } : {}), ...(said === undefined ? {} : { said }), ...(ask ? { ask } : {}) };
+      // A yes that is new is only for a graph that can be so. The editor holds the button back, and a request from anywhere else is held to the same.
+      if (!isSaid(out) || (same && isSaid(same))) return out;
+      const file = rowsFileOf(out.recipe), rows = fresh ? fresh.g.rows : file ? ((await rowsOf(file)) as PlotData | null) : out.recipe?.data && "in" in out.recipe.data ? out.recipe.data.in : undefined;
+      return rows && heldBack(out.recipe!, rows) ? { ...out, said: "" } : out;
     }),
   );
   return { ...doc, sections };

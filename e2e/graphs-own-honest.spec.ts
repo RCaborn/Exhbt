@@ -28,13 +28,13 @@ const was = (s: GraphSection, col: string, i: number) => cellText(rowsOf(s.recip
 test("a value that can't be is refused, each with its own reason", () => {
   const no: [string, string, number, string, string][] = [
     ["211", "low", 0, "9", "The low end is above the high end."],
-    ["211", "est", 0, "20", "The best estimate is above its own high end."],
-    ["212", "time", 0, "-3", "Weeks followed can't be below 0."],
+    ["211", "est", 0, "20", "The estimate is above its own range."],
+    ["212", "time", 0, "-3", "A time can't be below nought."],
     ["213", "hit", 0, "3", "Fell within 6 months is 0 or 1 in every other row, so it can't be 3 here."],
-    ["222", "at", 0, "400", "A direction runs from 0 to 360 degrees."],
-    ["223", "a", 0, "-5", "Clay can't be below 0."],
-    ["224", "b1", 4, "2024-10-01", "Actual finish is before actual start."],
-    ["225", "t", 2, "2108", "That year is still to come, and this graph is of things that have happened."],
+    ["222", "at", 0, "400", "A direction has to be from 0 to 360°."],
+    ["223", "a", 0, "-5", "A share can't be below nought."],
+    ["224", "b1", 4, "2024-10-01", "The end is before the start."],
+    ["225", "t", 2, "2108", "This year is still to come, and the graph shows what has happened."],
     ["230", "was", 0, "9999", "Goniometer is an angle, so it can't be past 360 degrees."],
   ];
   for (const [id, col, i, to, why] of no) expect(cellIn(sectionOf(id), col, i, to), `${id} ${col}`).toEqual({ ok: false, why });
@@ -43,7 +43,7 @@ test("a value that can't be is refused, each with its own reason", () => {
 test("a row the graph has to leave out says so beside it", () => {
   const m = cellIn(sectionOf("223"), "a", 0, "90");
   if (!m.ok) throw new Error(m.why);
-  expect(rowsSaid(m.section.recipe!, rowsOf(m.section.recipe)!)[0]).toBe("Clay, sand and silt come to 176% here. The row stays off the graph until they come to 100%.");
+  expect(rowsSaid(m.section.recipe!, rowsOf(m.section.recipe)!)[0]).toBe("The three parts come to 176%, and they have to come to 100%, so this row isn't drawn.");
   const more = rowMore(sectionOf("219"));
   if (!more.ok) throw new Error(more.why);
   expect(rowsSaid(more.section.recipe!, rowsOf(more.section.recipe)!).at(-1)).toBe("This row is empty, so it isn't on the graph yet.");
@@ -67,10 +67,11 @@ test("a row that starts as a copy says so until it has its own numbers, and is n
 
 test("steps that no longer come to the last total are put to the person, and settled when the rows agree again", () => {
   for (const g of own) if (g.data) expect(unsettled(g.recipe, g.data), g.id).toBe("");
-  const s = sectionOf("226"), m = cellIn(s, "before", 1, "204601");
+  // The total itself, typed over. A line of the sum takes the total along (graphs-hand-edit.spec.ts).
+  const s = sectionOf("226"), last = rowsOf(s.recipe)!.rows - 1, m = cellIn(s, "before", last, "9000");
   if (!m.ok) throw new Error(m.why);
   expect(unsettled(m.section.recipe!, rowsOf(m.section.recipe)!)).toMatch(/^The steps from .+ come to .+, but the last total is .+\. Which line needs putting right\?$/);
-  const back = cellIn(m.section, "before", 1, was(s, "before", 1));
+  const back = cellIn(m.section, "before", last, was(s, "before", last));
   if (!back.ok) throw new Error(back.why);
   expect(unsettled(back.section.recipe!, rowsOf(back.section.recipe)!)).toBe("");
 });
@@ -90,17 +91,17 @@ test("a branch with others hanging from it can't go before they do, and the reas
   expect(m.ok ? "" : m.why).toMatch(/rows? hangs? from .+\. Move (it|them) to another branch or remove (it|them), and then this row can go\.$/);
 });
 
-test("a line whose number has changed comes off the graph, the person is told which, and it is back with the number", () => {
+test("a line whose number has changed gives the new one, the person is asked, and it is back with the number", () => {
   const s = sectionOf("214"), m = cellIn(s, "n", 0, "73");
   if (!m.ok) throw new Error(m.why);
   expect(s.recipe!.tested).toContain("702 answers");
-  expect(m.section.recipe!.tested).toBeUndefined();
-  expect(m.told).toBe("The line “702 answers from 22 learners on eight words” has a number these rows no longer give, so it's off the graph. You can write it again under Words.");
+  expect(m.section.recipe!.tested).toBe("710 answers from 22 learners on eight words");
+  expect(m.told).toBe("The line under the graph gave 702 and now gives 710: “710 answers from 22 learners on eight words”. Is that right?");
   const back = cellIn(m.section, "n", 0, "65");
   expect(back.ok && back.section).toEqual(s);
   // The write-up's own sentence, which a press on the arrow would say.
   const arrow = cellIn(sectionOf("235"), "est", 0, "-0.59");
-  expect(arrow.ok && arrow.told).toBe("The sentence from your write-up that said −0.37 is off the graph, because the number has changed.");
+  expect(arrow.ok && arrow.told).toMatch(/A sentence from your write-up gives a number that has changed, so a press no longer shows it: “[^”]*0\.37[^”]*” Change your write-up too\./);
   if (!arrow.ok) throw new Error(arrow.why);
   // What a reader can see or press, at both widths, with the table behind the press.
   const g = { recipe: arrow.section.recipe!, data: rowsOf(arrow.section.recipe)! }, read = figure(g, [340, 720], { id: "t" }).html + numbers(g);
@@ -111,11 +112,11 @@ test("a line whose number has changed comes off the graph, the person is told wh
 });
 
 test("a title the rows no longer bear out gives way, and the person is told what the graph says now", () => {
-  const s = sectionOf("226"), m = cellIn(s, "before", 1, "204601");
+  const s = sectionOf("226"), m = cellIn(s, "after", 0, "230000");
   if (!m.ok) throw new Error(m.why);
   expect(title(m.section)).not.toBe(title(s));
-  expect(m.told).toContain(`The graph now says “${title(m.section)}”`);
-  const back = cellIn(m.section, "before", 1, was(s, "before", 1));
+  expect(m.told).toContain(`The title said “${title(s)}”, and the numbers no longer show that. It now reads “${title(m.section)}”.`);
+  const back = cellIn(m.section, "after", 0, was(s, "after", 0));
   expect(back.ok && back.told).toBe("Your title fits these numbers again, so it is back.");
   // A row that is only called something else keeps the title.
   const renamed = cellIn(sectionOf("211"), "name", 0, "In a club");

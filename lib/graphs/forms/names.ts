@@ -835,7 +835,11 @@ export function namedFacts(g: Graph): Vouched[] {
   for (const v of all) times.set(v.name, (times.get(v.name) ?? 0) + 1);
   // Two numbers of one name are told apart by what is left of their keys: "Total cost (58)".
   return all.map((v) => {
-    const more = rest(v).replace(/[:|]/g, ", ");
+    // What is left can be the letter a form knows a column by, which is said as the column's own name, or which end of it, which the name has said already.
+    const more = rest(v)
+      .split(/[:|]/)
+      .flatMap((k) => (g.col(k) ? (columnName(g, k) ? [low(columnName(g, k))] : []) : /^(?:min|max)$/.test(k) ? [] : [k]))
+      .join(", ");
     return times.get(v.name)! > 1 && more && !v.name.includes(more)
       ? { ...v, name: `${v.name} (${/^\d$/.test(more) ? `number ${Number(more) + 1}` : more})` }
       : v;
@@ -855,6 +859,7 @@ export function columnName(g: Graph, col: string): string {
     { a, b } = g.r.names,
     first = pair ? g.r.names[`a${pair[1]}`] : undefined;
   if (!said && a && b && first?.includes(a)) return first.replace(a, b);
+  if (/^p$/i.test(said ?? "")) return "p value";
   return said || COLUMNS[g.r.form]?.[col] || COLUMNS.any![col] || "";
 }
 const COLUMNS: Record<string, Record<string, string>> = {

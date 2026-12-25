@@ -5,9 +5,10 @@ import { wholeAgain } from "@/components/graphs/draw/whole";
 import { date, fill, number, sized, unit as withUnit } from "@/components/graphs/draw/text";
 import type { Fact, PlotData } from "./recipe";
 import { between } from "./num";
-import { again, places } from "./retell";
+import { again, asWritten, places } from "./retell";
 import { lineAgain } from "./lines-again";
 import { mended } from "./mended";
+import { quoted, stillChance } from "./still-chance";
 import { newly, saidCant, type Cant } from "./cant";
 import { formOf, read } from "./forms";
 import type { Vouched } from "./forms/types";
@@ -59,13 +60,11 @@ function lines(g: Checked, was: readonly Vouched[], now: readonly Vouched[], tol
     say = (what: string, q: ReturnType<typeof lineAgain>, line: string) => {
       const [from, to] = q.moved[0] ?? [];
       if (q.line === null)
-        told.push(
-          `${what} gave ${from}, which has changed, so it has been taken off: \u201c${line}\u201d Write it again with the number as it is now.`,
-        );
-      else if (from) told.push(`${what} gave ${from} and now gives ${to}: \u201c${q.line}\u201d Is that right?`);
+        told.push(`${what} gave ${from}, which has changed, so it has been taken off: ${quoted(line)} Write it again with the number as it is now.`);
+      else if (from) told.push(`${what} gave ${from} and now gives ${to}: ${quoted(q.line)} Is that right?`);
       if (q.doubt.length)
         told.push(
-          `${what} says ${q.doubt[0]}, and a number of the graph that was ${q.doubt[0]} has changed. Check that it is still true: \u201c${line}\u201d`,
+          `${what} says ${q.doubt[0]}, and a number of the graph that was ${q.doubt[0]} has changed. Check that it is still true: ${quoted(line)}`,
         );
     };
   if (r.tested) {
@@ -73,6 +72,21 @@ function lines(g: Checked, was: readonly Vouched[], now: readonly Vouched[], tol
     say("The line under the graph", q, r.tested);
     if (q.line === null) delete r.tested;
     else r.tested = q.line;
+  }
+  if (r.note && /\d/.test(r.note.replace(/\{\w+\}/g, ""))) {
+    // A number tied to the picture is worked out with it. One typed into the note is plain letters, as in the line on the test.
+    const tied = r.note.match(/\{\w+\}/g) ?? [],
+      back = (t: string) => {
+        let k = 0;
+        return t.replace(/\ue000/g, () => tied[k++]!);
+      },
+      q = lineAgain(r.note.replace(/\{\w+\}/g, "\ue000"), was, now),
+      line = q.line === null ? null : back(q.line);
+    say("The note", { ...q, line: line && fill(line, r) }, fill(r.note, r));
+    if (line === null) {
+      delete r.note;
+      delete r.noteOn;
+    } else r.note = line;
   }
   if (r.notes?.length) {
     const L = r.notes.map((t) => ({ t, q: lineAgain(t, was, now) }));
@@ -92,7 +106,7 @@ function lines(g: Checked, was: readonly Vouched[], now: readonly Vouched[], tol
   for (const [k, t] of w.levels!.entries())
     if (stale[k] && w.v!.includes(k))
       told.push(
-        `A sentence from your write-up gives a number that has changed, so a press no longer shows it: \u201c${t}\u201d Change your write-up too.`,
+        `A sentence from your write-up gives a number that has changed, so a press no longer shows it: ${quoted(t)} Change your write-up too.`,
       );
   return {
     ...g,
@@ -145,6 +159,7 @@ function formAgain(g: Checked, was?: Checked): Omit<Edited, "cant"> {
     b = fill(done.recipe.title, done.recipe);
   if (a !== b)
     told.push(`The title said \u201c${a}\u201d, and the numbers no longer show that. It now reads \u201c${b}\u201d. What does the graph show now?`);
+  if (next.recipe.note && title !== next.recipe.title) told.push(`The note went with it: ${quoted(fill(next.recipe.note, next.recipe))}`);
   return { g: done, told };
 }
 /**
@@ -153,10 +168,14 @@ function formAgain(g: Checked, was?: Checked): Omit<Edited, "cant"> {
  * `today` is there for a test.
  */
 export function editedAgain(was: Checked, now: Checked, today?: number): Edited {
-  if (!formOf(now.recipe.form)) return { g: recounted(now), told: [], cant: [] };
+  if (!formOf(now.recipe.form)) {
+    const c = stillChance(was, now);
+    return { g: recounted(c.g), told: c.told, cant: [] };
+  }
   try {
     const m = mended(was, now),
-      q = formAgain(m.g, was),
+      c = stillChance(was, m.g),
+      q = formAgain(c.g, was),
       no = newly(read(was), read(m.g), today);
     // What is wrong with a cell is said once, and not again as a question about its row.
     return {
@@ -165,6 +184,7 @@ export function editedAgain(was: Checked, now: Checked, today?: number): Edited 
       told: [
         ...new Set([
           ...m.told,
+          ...c.told,
           ...saidCant(no),
           ...q.told.filter((t) => !(t.endsWith("?") || /^Which/.test(t)) || !no.some((c) => c.name && t.includes(` for ${c.name}?`))),
         ]),
@@ -211,7 +231,7 @@ export function recounted(g: Checked, was?: Checked): Checked {
       return near(pct, f.value) ? f : { ...f, value: pct, of, text: again(f.text, pct), ...(f.say ? { say: again(f.say, pct) } : {}) };
     }
     if (near(value, f.value)) return f;
-    const t = c.say?.[i]?.trim() || number(value, c.dp ?? 0),
+    const t = c.say?.[i]?.trim() || asWritten(f.text, number(value, c.dp ?? 0)),
       text = c.unit && !(c.say?.[i] && sized(c.unit)) && !t.includes(c.unit) ? withUnit(t, c.unit) : t;
     return { ...f, value, text, ...(f.say ? { say: lengthAgain(f.say, f.text, text) ?? again(f.say, value, f.value) } : {}) };
   });

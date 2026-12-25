@@ -20,9 +20,9 @@ const TYPES = ".csv,.tsv,.txt,.md,.xlsx,.xlsm,.xls,.ods,.docx,.pptx,.pdf,.ipynb,
 /**
  * A graph from another file, or from one sentence with its number in it. Both are read in the browser and never sent
  * anywhere: what goes to the server is the graph that is chosen. `question` is the one thing to ask where a project has
- * no graph; with none it is only the file.
+ * no graph; with none it is only the file, and `button` is what the way to it is called.
  */
-export function NewGraph({ id, question }: { id: string; question?: string }) {
+export function NewGraph({ id, question, button = "Use another file" }: { id: string; question?: string; button?: string }) {
   const env = useEnv(), ui = useUi(), store = useStore(), s = useSection(id), label = useDoc((d) => labelOf(d, id)).toLowerCase();
   const [found, setFound] = useState<{ choices: Choice[]; ask: string | null } | null>(null), [busy, setBusy] = useState(false), [why, setWhy] = useState(""), [answer, setAnswer] = useState("");
   const pick = useRef<HTMLInputElement>(null), field = useId();
@@ -85,7 +85,7 @@ export function NewGraph({ id, question }: { id: string; question?: string }) {
       {!question && (
         <div>
           <Button size="sm" disabled={busy} onClick={() => pick.current?.click()}>
-            Use another file
+            {button}
           </Button>
         </div>
       )}
