@@ -392,8 +392,8 @@ for (const [width, height] of [[390, 844], [390, 664]] as const) {
     await luck(page).click();
     await expect(said).toHaveText(height > 700 ? /^Try 1/ : /^(1,000 tries\.|In 1,000)/);
     if (height > 700) {
-      await expect.poll(() => within(page, plot)).toBe(true);
-      expect(await within(page, said)).toBe(true);
+      // Both at once, and with the first tries still on: the graph alone was there before the page had come to rest.
+      await expect.poll(async () => [await within(page, plot), await within(page, said), /^(Try|And)/.test((await said.textContent())!)]).toEqual([true, true, true]);
       await expect(line(page)).toHaveText(RINGS);
     } else await expect(line(page)).toHaveText(REST);
     await expect(said).toHaveText(LUCK);

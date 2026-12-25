@@ -313,7 +313,7 @@
   }
   .front-planets-do .astryx-button {
     padding-inline: 0.625rem;
-    font-size: clamp(0.84375rem, 3.6vw, 0.90625rem);
+    font-size: clamp(0.8125rem, 3.6vw, 0.90625rem);
   }
   .front-planets-do svg {
     width: 0.8125em;
@@ -611,7 +611,11 @@
     }
     .front-sky {
       height: clamp(15rem, 34svh, 24rem);
+      margin-bottom: 3.25rem;
       font-size: 0.8125rem;
+    }
+    .front-planets-do {
+      padding-top: 12px;
     }
     .front-sky-wide {
       display: inline;
