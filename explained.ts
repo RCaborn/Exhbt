@@ -5,6 +5,10 @@ const LETTERS = /\s*\(([A-Z][A-Za-z]{0,5})\)\s*$/,
   esc = (q: string) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
   words = (q: string): string[] => q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
+/** "The highest setting that fits the brief" is where something came in a ranking, and no meaning of its name. "The lowest temperature at which it lights" is one. */
+const RANKS =
+    /^(?:the|a|an) (?:\p{L}+ )?(?:(?!(?:inter|harv|for|requ|prot|cont|conqu|pri|inqu)est\b)\p{L}{3,}est|most|least|best|worst|only|winner|(?:first|last|same) (?:to|in|of|as|for))\b/iu,
+  MEASURE = /\b(?:at|for|in|to|from|over) which\b|\bwhere\b|\bcan\b/i;
 /** A few words with a verb or a noun of their own, and no number, no address and no second thought. */
 const fits = (q: string): string | null => {
   const t = q
@@ -18,6 +22,7 @@ const fits = (q: string): string | null => {
     // "Orders (the shop was shut in May)" is a remark on them, and "(when the port was closed)" a date. What a thing is has no past tense.
     !/\b(?:was|were|had|did|has|have|been)\b/i.test(t) &&
     (!/^(?:people|everyone|anything|everything)\b/i.test(t) || /^\p{L}+ (?:who|that|in|on|of)\b/iu.test(t)) &&
+    (!RANKS.test(t) || MEASURE.test(t)) &&
     !/[\d;:"{}<>|=]|https?|\b(?:see|figure|table|appendix|section|above|below|shown|column|I|we|my|our)\b/.test(t)
     ? t
     : null;
@@ -32,13 +37,20 @@ export function explains(text: string, name: string): string | null {
     short = LETTERS.exec(name)?.[1];
   // "Group B" and "Year 7" are labels. A term is a word or two of a trade, or stands with its letters.
   if (own.length < 4 || /\d/.test(own) || /^(?:group|class|team|site|batch|sample|day|week|year)\b/i.test(own) || words(own).length > 5) return null;
-  const T = text.replace(/[*_`]/g, "").replace(/\s+/g, " "),
+  // A paragraph, a heading and a line of a list each end what came before them. A line that only ran out of room doesn't.
+  const T = text
+      .replace(/^[ \t]*#+ (.*)$/gm, " . $1 . ")
+      .replace(/\n\s*(?:\n|[-*+•] |\|)\s*/g, " . ")
+      .replace(/[*_`]/g, "")
+      .replace(/\s+/g, " "),
+    // "Cost 11 on the rented server is the highest": what "is" speaks of there is the cost. A name is told only where its own clause starts with it.
+    start = "(?<=(?:^|[.;:,!?|(]|\\b(?:where|and|so|because|that|but|while|as|here))\\s*(?:(?:the|a|an|its|our|their) )?)",
     at = `(?<![\\p{L}\\p{N}])${esc(own).replace(/ /g, "[ -]")}`,
     abbr = short ? `(?:${esc(short)}(?:,|:|;| is| means)? )?` : "(?:[A-Z][A-Za-z]{1,5}(?:,|:|;) )?",
     tries = [
       new RegExp(`${at} \\(${abbr}([^()]{8,90})\\)`, "giu"),
       new RegExp(
-        `${at}(?: \\([^()]{1,8}\\))?,? (?:is|means|which is|which means) (?=(?:the|how|what|when|where)\\b)([^.;,()]{8,90})(?=[.;,])`,
+        `${start}${at}(?: \\([^()]{1,8}\\))?,? (?:is|means|which is|which means) (?=(?:the|how|what|when|where)\\b)([^.;,()]{8,90})(?=[.;,])`,
         "giu",
       ),
     ];

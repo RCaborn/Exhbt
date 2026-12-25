@@ -343,6 +343,28 @@ const words = (g: Checked, w: number) =>
   );
   is("when", explains("Imports (when the port was closed) fell.", "Imports") === null);
   is("people away", explains("Visits (people were on holiday) fell.", "Visits") === null);
+  // What a sentence says of something else that ends on the name, and what came first in a ranking.
+  const E = (n: string, q: string) => explains(q, n);
+  is("another thing on it", E("Hired van", "Route 4 with the hired van is the cheapest way that suits the shop, and it runs daily.") === null);
+  is("another thing on it, no ranking", E("Hired van", "The cost of the hired van is what the shop paid most for, all told.") === null);
+  is("a ranking", E("Hired van", "The hired van is the cheapest way round, by far.") === null);
+  is("a ranking in brackets", E("Hired van", "The hired van (the cheapest of them) went out daily.") === null);
+  is(
+    "a meaning with a ranking in it",
+    E("Flash point", "Flash point is the lowest temperature at which the vapour lights.") === "the lowest temperature at which the vapour lights",
+  );
+  is("interest is no ranking", E("Loan cost", "The loan cost is the interest paid over a year.") === "the interest paid over a year");
+  is(
+    "after a heading",
+    E("Dwell time", "# Buses\n\n## What was timed\nDwell time is how long a bus stands at a stop.") === "how long a bus stands at a stop",
+  );
+  is(
+    "in a list",
+    E("Dwell time", "Terms\n- Headway is measured in minutes\n- Dwell time is how long a bus stands at a stop.") ===
+      "how long a bus stands at a stop",
+  );
+  is("after a comma", E("Dwell time", "On buses, dwell time is how long the doors stay open.") === "how long the doors stay open");
+  is("over a line's end", E("Dwell time", "The part of the\ndwell time is how long it takes to pay.") === null);
   is("people who", explains("Regulars (people who came every week) fell.", "Regulars") === "people who came every week");
   is("still a meaning", explains("Turbidity (how cloudy the water is) rose.", "Turbidity") === "how cloudy the water is");
   is("a name in the plural", explained("Net sales", "what is left after refunds") === "Net sales are what is left after refunds.");
