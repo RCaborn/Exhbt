@@ -1,5 +1,5 @@
 import { bookOf, meaningOf } from "../book";
-import { PERSON } from "../gone";
+import { personLike } from "../gone";
 import { plainName } from "../num";
 import type { Col } from "../table";
 import type { Copied, Material, Paper, Table } from "./types";
@@ -25,11 +25,12 @@ export type Asked = { v: number; dp: number };
 
 const PEOPLE =
   /^(?:person|people|participant|respondent|response|responder|student|pupil|child|children|patient|volunteer|player|athlete|swimmer|runner|rider|cyclist|user|listener|speaker|reader|viewer|judge|taster|teacher|nurse|worker|driver|customer|visitor|musician|dancer|gymnast|baby|infant|adult|teenager|subject)s?$/i;
-export const isPerson = (w: string): boolean => PEOPLE.test(squash(w).split(/\s+/).pop() ?? "");
+export const isPerson = (w: string): boolean =>
+  PEOPLE.test(squash(w).split(/\s+/).pop() ?? "") || personLike(squash(w).split(/\s+/).pop()?.replace(/s$/i, "") ?? "");
 const said = (c: Col): string => plainName(c.name).replace(/([a-z])([A-Z])/g, "$1 $2");
 /** The column that says whose row it is, and whether each person has several. */
 export function personIn(t: Table): { c: Col; many: boolean } | null {
-  const c = t.cols.find((q) => !q.made && PERSON.test(squash(said(q).replace(/_/g, " ")).trim()) && q.raw.length >= t.n);
+  const c = t.cols.find((q) => !q.made && personLike(squash(said(q).replace(/_/g, " "))) && q.raw.length >= t.n);
   if (!c) return null;
   const rows = kept(t),
     n = new Set(rows.map((i) => c.raw[i]!.trim())).size;
@@ -174,6 +175,39 @@ export const levelSaid = (t: Table, c: Col, l: string): string => {
   return w ? w.replace(/\s*\(.*$/, "") : l;
 };
 
+/** One row for each person and a column for each time they were measured: the columns whose averages, set by set, are the ones that were copied. */
+function beside(
+  t: Table,
+  all: number[],
+  want: (Asked | null)[][],
+  rows: string[],
+  across: string[],
+  S: Split[],
+): { cols: Col[]; rows: number[][] } | null {
+  const Y = t.cols.filter((c) => !!c.num && !c.made && c.type !== "date" && new Set(all.map((i) => c.num![i])).size > 4).slice(0, 60);
+  let best: { cols: Col[]; rows: number[][]; s: number } | null = null;
+  for (const R of rows[0] ? S.filter((q) => q.levels.length === rows.length) : [null])
+    for (const r of R ? perms(rows.length, rows.length) : [[0]]) {
+      const sets = R ? r.map((l) => all.filter((i) => (R.c.raw[i] ?? "").trim() === R.levels[l])) : [all],
+        cols: Col[] = [];
+      for (const [j, name] of across.entries()) {
+        const fits = Y.filter(
+          (c) =>
+            !cols.includes(c) &&
+            want.every((w, k) => {
+              const v = sets[k]!.filter((i) => has(c, i)).map((i) => c.num![i]!);
+              return v.length > 1 && agrees(mean(v), w[j] ?? null);
+            }),
+        ).sort((a, b) => words(name).filter((q) => words(b.name).includes(q)).length - words(name).filter((q) => words(a.name).includes(q)).length);
+        if (!fits.length) break;
+        cols.push(fits[0]!);
+      }
+      if (cols.length !== across.length) continue;
+      const s = R ? rows.reduce((a, n, k) => a + like(t, R.c, R.levels[r[k]!]!, n), 0) : 0;
+      if (!best || s > best.s) best = { cols, rows: sets, s };
+    }
+  return best;
+}
 /** The people behind averages that were copied out of a write-up. Null where the file's own people don't give every one of them back. */
 export function behindThem(p: Copied, m: Material, paper: Paper): People | null {
   const long = p.across.length > 1,
@@ -198,26 +232,23 @@ export function behindThem(p: Copied, m: Material, paper: Paper): People | null 
     if (!P && !isPerson(t.rowName)) continue;
     // One row for each person: two measurements side by side in two columns, or people parted by one or two things.
     if (!P?.many) {
-      const b = paper.found?.(p)?.a;
-      if (b && b.t === t && long && b.cells.length === n && b.cells.every((c) => c.y?.num && c.stat === "mean")) {
-        const own = across.map((_, j) => b.cells.find((c) => c.j === j)?.y);
-        if (new Set(own).size === across.length && b.cells.every((c) => c.y === own[c.j])) {
-          const ones = b.cells.flatMap((c) => c.rows.filter((i) => has(c.y!, i)).map((i) => ({ k: i, at: c.j, by: c.i, v: c.y!.num![i]! })));
-          if (together(ones, across.length))
-            return {
-              t,
-              ones,
-              ats: across,
-              bys: rows[0] ? rows : [],
-              ...(at0 ? { xs: at0 } : {}),
-              same: true,
-              mid: "mean",
-              ...(own[0] ? { y: own[0] } : {}),
-              who: whoOf(t, P?.c, "", paper.text),
-              fine: Math.max(...own.map((c) => c?.dp ?? 0)),
-              notes: [],
-            };
-        }
+      const w = long ? beside(t, all, want, rows, across, S) : null;
+      if (w) {
+        const ones = w.cols.flatMap((c, at) => w.rows.flatMap((l, by) => l.filter((i) => has(c, i)).map((i) => ({ k: i, at, by, v: c.num![i]! }))));
+        if (together(ones, across.length))
+          return {
+            t,
+            ones,
+            ats: across,
+            bys: rows[0] ? rows : [],
+            ...(at0 ? { xs: at0 } : {}),
+            same: true,
+            mid: "mean",
+            y: w.cols[0]!,
+            who: whoOf(t, P?.c, "", paper.text),
+            fine: Math.max(...w.cols.map((c) => c.dp)),
+            notes: [],
+          };
       }
       if (!p.swap && !crosses(want)) continue;
     }

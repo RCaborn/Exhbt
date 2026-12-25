@@ -187,11 +187,17 @@ function draw(s: Scene, g: Graph): void {
   const [lo, hi] = reach(g, P),
     H = s.phone ? 270 : 300,
     gap = P.length > 1 ? (s.phone ? 14 : 34) : 0,
-    size = P.length > 1 && s.phone ? z + 2 : big,
+    size0 = P.length > 1 && s.phone ? z + 2 : big,
     probe = axisOf(g, lo, hi, 1, 0),
     left = Math.max(...probe.ticks.map((t) => s.m(t.text, s.phone ? 13 : 14, "r"))) + 12,
     pw = (s.w - EDGE - left - gap * (P.length - 1)) / P.length,
-    numW = Math.max(...P.flatMap((p) => p.mids.map((v) => (v === null ? 0 : s.size([{ text: avg(g, v, undefined), size, weight: "f" }]).w)))),
+    wide = (f: (v: number) => string, z1: number) =>
+      Math.max(...P.flatMap((p) => p.mids.map((v) => (v === null ? 0 : s.size([{ text: f(v), size: z1, weight: "f" }]).w)))),
+    bare = (v: number) => say(v, dpOf(g), /^[£$€%°]/.test(unitOf(g) ?? "") ? unitOf(g) : undefined),
+    // A long unit is on the scale already: it leaves the numbers where the lines between them would have no room.
+    told = pair && 2 * wide((v) => avg(g, v), size0) + 20 > pw * 0.62 ? bare : (v: number) => avg(g, v),
+    size = pair && 2 * wide(told, size0) + 20 > pw * 0.72 ? z : size0,
+    numW = wide(told, size),
     name = g.name("v");
   // The scale's own name, then the panels' names, then the averages of each column where they can't stand at a line's end.
   const nameH = s.words && name ? fitRows(s, name, s.w - EDGE, "r", 2).length * (s.phone ? 13 : 14) * LEAD + 12 : 0,
@@ -259,7 +265,7 @@ function draw(s: Scene, g: Graph): void {
       if (pair)
         p.mids.forEach((v, k) => {
           if (v === null) return;
-          const t: Line[] = [{ text: avg(g, v, undefined), size, weight: "f" }];
+          const t: Line[] = [{ text: told(v), size, weight: "f" }];
           s.write("finding", t, k ? xs[k]! + 10 : xs[k]! - 10, y(v) - s.size(t).h / 2, k ? "start" : "end", { halo: true });
         });
     } else {
@@ -295,15 +301,15 @@ function draw(s: Scene, g: Graph): void {
       // The averages stand in one row over their columns, clear of everybody's marks. The turn of a line is the largest of them.
       const T = lines ? turn(p.mids) : -1,
         room = Math.min(...xs.slice(1).map((v, k) => v - xs[k]!)),
-        W = p.mids.map((v) => (v === null ? 0 : s.size([{ text: avg(g, v, undefined), size: z, weight: "b" }]).w)),
+        W = p.mids.map((v) => (v === null ? 0 : s.size([{ text: told(v), size: z, weight: "b" }]).w)),
         all = Math.max(...W) + 6 <= room,
         want = new Set(all ? A.map((_, k) => k) : [0, T, A.length - 1]);
       p.mids.forEach((v, k) => {
         if (v === null || !want.has(k)) return;
         const loud = !lines || k === T || (T < 0 && (k === 0 || k === A.length - 1)),
-          mine = s.size([{ text: avg(g, v, undefined), size, weight: "f" }]).w,
+          mine = s.size([{ text: told(v), size, weight: "f" }]).w,
           own = [...want].every((q) => q === k || q < 0 || Math.abs(xs[q]! - xs[k]!) >= (mine + (lines ? W[q]! : mine)) / 2 + 8),
-          t: Line[] = [{ text: avg(g, v, undefined), size: loud && own ? size : z, weight: loud && own ? "f" : "b" }],
+          t: Line[] = [{ text: told(v), size: loud && own ? size : z, weight: loud && own ? "f" : "b" }],
           half = s.size(t).w / 2;
         s.write("finding", t, Math.max(left - 6 + half, Math.min(s.w - half, xs[k]!)), top - 6 - s.size(t).h, "middle", { halo: true });
       });
@@ -505,7 +511,11 @@ export const people: Form = {
       nums = numbersIn(m),
       dp = Math.max(...q.ats.map((_, k) => [2, 1, 0, 3].find((d) => nums.has(middleOf(q.ones, k, 0, "mean")!.toFixed(d))) ?? 0), y.dp),
       at = t.cols.find((c) => c.name === o.parts.at);
-    return finishUp(q, told, textOf(m), dp, y.unit, { v: measureSaid(told.measure ?? "", headOf(y)), at: at ? headOf(at) : "", by: "" });
+    return finishUp(q, told, textOf(m), dp, y.unit, {
+      v: measureSaid(told.measure ?? "", headOf(y)),
+      at: at ? `${headOf(at)}${at.unit ? `, ${at.unit}` : ""}` : "",
+      by: "",
+    });
   },
   fromCopied(p, paper) {
     if (/^(?:whole|shares|dates|cloud)$/.test(p.kind)) return null;
@@ -729,7 +739,7 @@ export const people: Form = {
       const v = p.mids.map((q) => q ?? NaN),
         hi = v.indexOf(Math.max(...v.filter((q) => !Number.isNaN(q))));
       const t = `The ${midSaid(g)} was highest at ${avg(g, v[hi]!)}, for ${low(A[hi]!)}`;
-      return t.split(" ").length <= 12 ? t : `The highest ${midSaid(g)} was ${avg(g, v[hi]!)}`;
+      return t.split(" ").length <= 12 && !/\d/.test(A[hi]!) ? t : `The highest ${midSaid(g)} was ${avg(g, v[hi]!)}`;
     }
     return `The ${midSaid(g)}s ran from ${avg(g, Math.min(...P.flatMap((q) => q.mids.map((v) => v ?? Infinity))))} to ${avg(g, Math.max(...P.flatMap((q) => q.mids.map((v) => v ?? -Infinity))))}`;
   },
