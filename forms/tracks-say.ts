@@ -45,14 +45,23 @@ export function whereOf(g: Graph, i: number, bare = false): string {
     const [d, t] = date(x, "moment").split(", ");
     return bare ? t! : `${t} on ${d!.replace(/ \d{4}$/, "")}`;
   }
-  return say(x, plainDp([x], c.dp ?? 0) || (x % 1 ? (c.dp ?? 0) : 0), c.unit);
+  const v = say(x, plainDp([x], c.dp ?? 0) || (x % 1 ? (c.dp ?? 0) : 0), c.unit),
+    w = counted(g);
+  return w ? `${w} ${v}` : v;
 }
+/** "Day", "Week 1 to 18": a line that counts its steps is read by its own word, "day 9". A year is said by itself. */
+const counted = (g: Graph): string => {
+  const c = g.col("x");
+  return c?.type === "number" && !c.unit ? (/^(day|week|month|hour|minute|night|season|session|visit)s?\b/i.exec(g.name("x"))?.[1]?.toLowerCase() ?? "") : "";
+};
 
 /** The same after the word for it: at 14:00, on 16 July, in 2024, in March. */
 export function atOf(g: Graph, i: number, bare = false): string {
   const c = g.col("x"),
     w = whereOf(g, i, bare),
     how = c?.type === "date" ? show(g) : "";
+  const n = counted(g);
+  if (n || (c?.type === "number" && !c.unit && /^years?\b/i.test(g.name("x")))) return `${/^(?:day|night|visit)/.test(n) ? "on" : n === "hour" || n === "minute" ? "at" : "in"} ${w}`;
   return `${how === "moment" ? "at" : how === "day" ? "on" : how ? "in" : c?.type === "group" && /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*$/i.test(w) ? "in" : "at"} ${w}`;
 }
 
@@ -229,6 +238,8 @@ export function gapOf(g: Graph, d: number): { by: number; unit: string } {
   }
   const c = g.col("x");
   if (c?.type === "group") return { by: d, unit: "months" };
+  const w = counted(g) || (c?.type === "number" && !c.unit && /^years?\b/i.test(g.name("x")) ? "year" : "");
+  if (w) return { by: Number(d.toFixed(c?.dp ?? 0)), unit: `${w}s` };
   return { by: Number(d.toFixed(c?.dp ?? 0)), unit: LONGER[c?.unit ?? ""] ?? c?.unit ?? "" };
 }
 const LONGER: Record<string, string> = { h: "hours", hours: "hours", min: "minutes", s: "seconds", days: "days", d: "days" };

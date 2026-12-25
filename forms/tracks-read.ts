@@ -41,6 +41,7 @@ const LONG: Record<string, string> = {
 /** "Resp rate" as the write-up says it, "Respiratory rate": a cut-off word is made whole by the only word there that starts so. */
 export function whole(name: string, m: Material): string {
   const T = text(m);
+  if (/^pH\b/.test(name)) return name;
   return cap(
     name
       .split(" ")
@@ -54,12 +55,20 @@ export function whole(name: string, m: Material): string {
       .join(" "),
   );
 }
+/** A unit of two parts written after a heading with no brackets, "nitrate mg/L", "flow l_per_min": it is taken whole, or the reader gets "Nitrate mg, L". */
+const PART = "(?:[\\u00b5\\u03bcunmkMGp]?(?:mol|g|U|IU|L|l|m|M|W|J|N|kat|eq|cd|S)|cells?|counts?|beats|breaths|kcal|µatm)",
+  BARE = new RegExp(`^(.*[A-Za-z)][A-Za-z)]+)[ _](${PART}) ?(?:/|_per_| per ) ?((?:[munkdc]?(?:L|l|m|g|mol)[23]?|min(?:ute)?|hr?|hour|day|s|sec|kg|ha|km)|m[²³])$`);
 /** A heading as a reader knows it. A last word the write-up puts straight after numbers is the unit ("flow cumecs"), and so is what follows this column's own highest or lowest there ("95 mmHg"). A letter the formula uses goes. */
 export function called(c: Col, m: Material): { name: string; unit?: string } {
   const h = heading(c, m),
     T = text(m);
   let { name, unit } = h;
   if (unit === "count") unit = undefined;
+  const bare = BARE.exec(squash(c.name));
+  if (bare) [name, unit] = [cap(bare[1]!.replace(/_/g, " ")), `${bare[2]!}/${bare[3]!}`];
+  // A line headed by its unit alone, "Mins", is the time in that unit.
+  const alone = /^(mins?|minutes|hrs|hours|secs?|seconds)$/i.exec(name);
+  if (alone && !unit) [name, unit] = ["Time", { m: "min", h: "hours", s: "seconds" }[alone[1]![0]!.toLowerCase()]];
   // "Later than 8 weeks" is a name to its end.
   const last = /^(.*[^\d\s]) ([A-Za-z]{2,10})$/.exec(name);
   if (!unit && last && new RegExp(`\\d ?${esc(last[2]!)}\\b`).test(T)) [name, unit] = [last[1]!, last[2]!];
@@ -75,6 +84,8 @@ export function called(c: Col, m: Material): { name: string; unit?: string } {
   name = name
     .replace(/[\s,;:]+$/, "")
     .replace(/ [A-Z]$/, "")
+    // The one name that starts small and stays so.
+    .replace(/^PH\b/, "pH")
     .replace(/^(?:mean|total|daily|monthly|hourly) (?=\w{4})/i, "");
   return { name: whole(name, m), ...(unit ? { unit } : {}) };
 }
@@ -145,8 +156,8 @@ export const lower = (s: string): string => (/^\S*[a-z]?[A-Z]\S*[A-Z\d]/.test(s)
 /* ---------------- the line it is all measured along ---------------- */
 
 const TIME = /\b(?:date|datetime|timestamp|time|hours?|hrs?|minutes?|mins?|seconds?|days?|weeks?|months?|years?)\b/i,
-  UP = /\b(?:depth|height|altitude|elevation|below (?:surface|ground))\b/i,
-  WAY = /\b(?:distance|dist|chainage|position|along|station|metres? (?:from|along)|x|offset|displacement|crank angle|angle)\b/i,
+  UP = /\b(?:depth|height|altitude|alt|elevation|elev|below (?:surface|ground))\b/i,
+  WAY = /\b(?:distance|dist|chainage|position|along|station|(?:paces?|strides?|metres?|m|km) (?:from|along|inland|upstream|downstream)|paces|x|offset|displacement|crank angle|angle)\b/i,
   FREQ = /\bfreq(?:uency)?\b/i,
   words = (c: Col): string => `${c.name.replace(/_/g, " ")} ${c.say ?? ""}`;
 export type Line = { col: Col; kind: "time" | "up" | "way" | "freq"; /** A second column with the time of day. */ clock?: Col };
@@ -155,6 +166,16 @@ export const minutes = (s: string): number | null => {
   const q = CLOCK.exec(s);
   return q && Number(q[1]) < 25 && Number(q[2]) < 60 ? Number(q[1]) * 60 + Number(q[2]) : null;
 };
+/** What came out for each row, however the rows are sorted: how long a runner took, how tall a plant was. Nothing was measured along it. */
+const RESULT =
+    /\b(?:finish(?:ing)?|race|reaction|response|completion|waiting|journey|travel|delivery|recovery|cooking|setting|run|total|average|mean|best|spent|taken) (?:time|minutes|hours|days|distance)\b|\btime (?:taken|spent|to )|\b(?:minutes|hours|days) (?:taken|spent|to )|\b(?!(?:water|tide|tidal|cliff|shore|mast|tower|sensor|probe|core|soil|ground|geopotential|station|the|above|sample|sampling|mean|slope|bed|wall)\b)[a-z]{3,} (?:height|elevation)\b/i,
+  STOP = /\b(?:station|site|stop|stage|visit|sample|reading|quadrat|point|level|layer|bed|unit|step|day|date|month|week|year|season|phase|period|time|event|note|remark|comment|weather|location|place|run|cast)s?\b/i;
+/** A name of its own for every row, a person's, a plant's or a firm's: the rows are things put in order, and no one thing was followed along them. */
+const eachIsAThing = (t: Table, rows: readonly number[]): boolean =>
+  t.cols.some(
+    (c, k) =>
+      k < 3 && !c.made && !c.num && (c.type === "group" || c.type === "text") && !STOP.test(words(c)) && rows.length > 5 && new Set(rows.map((i) => c.raw[i])).size === rows.length && rows.every((i) => has(c, i) && minutes(c.raw[i]!) === null && c.raw[i]!.length < 40),
+  );
 /** The column everything else is measured along: it only goes one way, and it is a time, a distance, a depth, a frequency or the months. */
 export function lineOf(t: Table): Line | null {
   if (t.n < 6 || t.n > 6000) return null;
@@ -177,6 +198,7 @@ export function lineOf(t: Table): Line | null {
                   ? "way"
                   : null;
     if (!kind || (kind === "time" && c.type === "group" && !c.levels)) continue;
+    if (kind !== "freq" && c.type !== "date" && (RESULT.test(w) || eachIsAThing(t, rows))) continue;
     let at = rows.map((i) => (!has(c, i) ? NaN : c.levels && c.lv ? c.lv[i]! : (c.num?.[i] ?? NaN)));
     if (at.some(Number.isNaN)) continue;
     const days =
@@ -284,7 +306,8 @@ export function wayOf(name: string, V: readonly number[], others: readonly strin
 /* ---------------- levels a write-up measures against ---------------- */
 
 export type Level = { v: number; name: string; /** What passes it is over it, or under it. */ side: 1 | -1 };
-const LIMIT = /\b(limit|threshold|target|standard|trigger|guideline|maximum allowed|minimum allowed)\b/i;
+const NEEDED = /\b(?:must|should|needs?|needed|has to|have to|required?|recommend\w*|guidance|guidelines?|advice|safe\w*|legal\w*|allowed|once|kills?|killed|only (?:if|when))\b/i,
+  LIMIT = /\b(limit|threshold|target|standard|trigger|guideline|maximum allowed|minimum allowed)\b/i;
 /** The levels the write-up holds a thing against: "a limit of 13.9 mm", "a total of 5 or more for urgent review". At most two. */
 export function levelsOf(name: string, unit: string | undefined, V: readonly number[], others: readonly string[], m: Material): Level[] {
   const out: Level[] = [],
@@ -295,6 +318,11 @@ export function levelsOf(name: string, unit: string | undefined, V: readonly num
     put = (v: number, n: string, side: 1 | -1) => {
       if (fits(v) && !out.some((q) => q.v === v) && out.length < 2) out.push({ v, name: cap(n), side });
     };
+  // "Back under the threshold at 47.3" gives a reading, not the threshold: a number the file holds is a level only where it is tied to the word itself.
+  const read = (v: number, s: string, at: number, w: RegExpExecArray): boolean =>
+    V.includes(v) &&
+    !/^[^\d.;]{0,12}\b(?:of|is|was|at|to|=|:)? ?(?:about |just )?$/.test(at > w.index ? s.slice(w.index + w[0].length, at).replace(/\bat $/, "at a reading ") : "no") &&
+    !(at < w.index && /^\S* ?\S{1,8} ?(?:[a-z]+ )?$/.test(s.slice(at, w.index)));
   for (const s of lines) {
     const about = spokenAt(name, others, s) >= 0;
     // "14 days in a row at 27 °C or more" tells what happened. A level is one that something follows from.
@@ -308,10 +336,16 @@ export function levelsOf(name: string, unit: string | undefined, V: readonly num
         !(q[4] === undefined && / in any /.test(s.slice(q.index, q.index + 40)))
       )
         put(Number(q[1]), q[4] ?? "limit", /less|below|under|lower/.test(q[3]!) ? -1 : 1);
+    // "Seeds are killed once the heap reaches at least 55 °C", "it should stay under 25 °C": something follows from it, so it is a level too.
+    if (unit && NEEDED.test(s))
+      for (const q of s.matchAll(new RegExp(`\\b(at least|no less than|not (?:fall |drop )?below|at most|no more than|not (?:go |rise )?(?:above|over)|stay (?:under|below)|kept? (?:under|below)) (?:about )?(\\d+(?:\\.\\d+)?) ?${esc(unit)}(?![A-Za-z/])`, "gi"))) {
+        const least = /least|less|not.*below/i.test(q[1]!);
+        put(Number(q[2]), least ? "needed" : "limit", 1);
+      }
     const w = LIMIT.exec(s);
     if (w && unit)
       for (const q of s.matchAll(new RegExp(`(?<![\\d.])(\\d+(?:\\.\\d+)?) ?${esc(unit)}(?![A-Za-z/])`, "g")))
-        if (Math.abs(q.index - w.index) < 60 && !/\bby (?:about |only |just )?$/.test(s.slice(0, q.index)))
+        if (Math.abs(q.index - w.index) < 60 && !/\bby (?:about |only |just )?$/.test(s.slice(0, q.index)) && !read(Number(q[1]), s, q.index, w))
           put(Number(q[1]), w[1]!.toLowerCase().replace(/ allowed$/, ""), /\b(?:minimum|at least|lowest)\b/i.test(s) ? -1 : 1);
   }
   // A level that no reading comes near a write-up's word for is its own sentence's business, and one that is only the highest reading again is no level.
