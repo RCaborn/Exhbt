@@ -1,6 +1,8 @@
 /* The six clouds, on files kept another way: yes and no as 1 and 0, a setting in numbers, a variance and no error, a score with no unit, shots in somebody else's scale. */
 import { drawn, material } from "./forms-kit";
 import { dice, hold, type Case, type Miss, type Rows } from "./r13-c-kit";
+import { Ties } from "../forms/kit";
+import { gainsaid } from "../gainsaid";
 import { onlyNames } from "../forms/one-mark";
 import { yesNo } from "../forms/yes-no";
 import { read } from "../forms/all";
@@ -32,7 +34,14 @@ const d = dice(77),
           report: `# Is a long shot worth it?\n\nThe open data has a pitch 120 long and 80 wide. ${n(I)} of the ${I.length} shots from inside the penalty box were goals, and ${n(O)} of the ${O.length} from outside it.`,
           told: { title: "Shots from outside the box rarely went in", measure: "Where each shot was taken" },
           says: [`${n(I)} of ${I.length}`, `${n(O)} of ${O.length}`, "went in"],
-          false: ["Shots from outside the box went in more often"],
+          false: [
+            "Shots from outside the box went in more often",
+            "Most shots from inside the box went in",
+            "More goals came from outside the box than inside",
+            "Fewer goals came from inside the box than from outside",
+            "No shots went in",
+          ],
+          also: ["Most goals came from inside the box", "More goals came from inside the box than outside", "No shots from the halfway line"],
         },
       ],
       [],
@@ -61,7 +70,14 @@ const d = dice(77),
           report: text,
           told: { title: "The elms that died stood along the southern edge", rowIs: "elm", rowsAre: "elms" },
           says: [`${dead} of 129`, "were dead", "North \u2191"],
-          false: ["The elms that died stood along the northern edge", "Most of the elms died", "Dead elms stood at the north end"],
+          false: [
+            "The elms that died stood along the northern edge",
+            "Most of the elms died",
+            "Dead elms stood at the north end",
+            "No elms died in the drought",
+            "Dead elms were rare in the south",
+          ],
+          also: ["Dead elms were rare in the north", "Fewest elms died at the northern edge", "Most of the elms survived"],
         },
         {
           name: "the same elms, by who lived",
@@ -168,7 +184,12 @@ const d = dice(77),
           "# A horn's directivity\n\nI turned a horn through a full circle in 20 degree steps, facing the microphone at 0. At 4 kHz it was far quieter behind than in front, and at 250 Hz hardly at all.",
         told: { title: "The horn was far quieter behind at 4 kHz" },
         says: ["4 kHz", "250 Hz", "quieter behind"],
-        false: ["The horn was louder behind than in front at 4 kHz"],
+        false: [
+          "The horn was louder behind than in front at 4 kHz",
+          "The horn threw 250 Hz forwards but 4 kHz everywhere",
+          "250 Hz was quieter behind than 4 kHz",
+        ],
+        also: ["The horn threw 4 kHz forwards but 250 Hz everywhere", "4 kHz was quieter behind than 250 Hz"],
       },
     ],
     [
@@ -210,7 +231,12 @@ const d = dice(77),
           report: text,
           told: { title: "Smaller studies found a larger loss of yield", measure: "Log response ratio of yield" },
           says: ["22 studies", "11 smaller", "11 larger", "\u2212"],
-          false: ["Larger studies found a stronger effect"],
+          false: [
+            "Larger studies found a stronger effect",
+            "Larger studies found a larger yield loss",
+            "Smaller studies found a smaller loss of yield",
+          ],
+          also: ["Larger studies found a smaller yield loss", "Smaller studies found the larger losses"],
         },
       ],
       [
@@ -256,7 +282,11 @@ const d = dice(77),
     ),
   ];
   const told = { title: "Younger speakers say GOOSE closer to FLEECE than older ones do" },
-    no = ["Older speakers say GOOSE closer to FLEECE than younger ones do", "Younger speakers say GOOSE further from FLEECE than older ones do"],
+    no = [
+      "Older speakers say GOOSE closer to FLEECE than younger ones do",
+      "Younger speakers say GOOSE further from FLEECE than older ones do",
+      "Both ages keep GOOSE and FLEECE equally apart",
+    ],
     text = "Ten people, five older and five younger, read four words four times. GOOSE has moved towards FLEECE among the younger speakers.",
     G = await hold(
       "vowels",
@@ -315,10 +345,24 @@ const d = dice(77),
           "# What makes oats shatter?\n\nI tested 420 SNPs along seven chromosomes. One counts when \u2212log\u2081\u2080(p) is above 5.0. Four passed: three on 2D and one on 1B.",
         told: { title: "Shattering in oats sits mostly on chromosome 2D" },
         says: ["4 of", "on chromosome 2D"],
-        false: ["Shattering in oats sits mostly on chromosome 1B"],
+        false: [
+          "Shattering in oats sits mostly on chromosome 1B",
+          "No markers on chromosome 2D passed the line",
+          "Chromosome 1B had more hits than chromosome 2D",
+          "Far more markers were switched on than off",
+        ],
+        also: ["Chromosome 2D had more hits than chromosome 1B", "No markers outside chromosome 2D came close"],
       },
     ],
-    [],
+    [
+      {
+        name: "genes with their places, by how far they went up or down",
+        file: "deseq.csv",
+        rows: [["gene", "chr", "start", "log2FC", "pvalue"], ...R.map((r, i) => [`g${i}`, r[0]!, r[2]!, f(d.n(0, 1.4), 2), r[3]!])],
+        report:
+          "# What does salt do to oats?\n\nI counted 420 genes in salt and in plain water. A gene counts as changed when p was below 0.00001 and it doubled or halved.",
+      },
+    ],
   );
   const star = (i: number): (string | number)[] => {
     const own = i % 4 !== 0,
@@ -335,12 +379,22 @@ const d = dice(77),
         report: "# An open cluster's stars\n\n200 stars round an open cluster, 150 of them members. The members lie along a narrow main sequence.",
         told: { title: "The cluster's own stars fall along one narrow main sequence" },
         says: ["150 belong", "absolute G"],
-        false: [],
+        false: ["Few of the stars belong to the cluster", "Most of the stars are not members of the cluster"],
+        also: ["Most of the stars belong to the cluster", "Few of the stars are field stars"],
       },
     ],
     [],
   );
-  void G;
+  const g = G.values().next().value!;
+  is(
+    "the last look asks a cloud what its title gets wrong",
+    !!gainsaid(g, "Few of the stars belong to the cluster") && !gainsaid(g, "Most of the stars belong to the cluster"),
+  );
+  /* a number in a group's name is not tied to a reading that happens to be the same */
+  const facts = [{ key: "k", value: 100.2, says: "highest reading", dp: 1 }] as never,
+    tied = (names: string[]) => new Ties(facts, "", "", names).tie("Brightest when read 100 mm up, at 100 lux").words;
+  is("a number in a name stays words", tied(["100 mm", "400 mm"]) === "Brightest when read 100 mm up, at {F1}", tied(["100 mm", "400 mm"]));
+  is("a name that is only a number protects nothing", tied(["100", "400"]).includes("read {F1} up"), tied(["100", "400"]));
 }
 
 /* what only names something, by where the word stands in the heading */

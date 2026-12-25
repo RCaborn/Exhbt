@@ -443,12 +443,20 @@ function draw(s: Scene, g: Graph): void {
 }
 
 const NONE = /\b(?:no|none|not one|nothing|never)\b/i;
+/** How far a gene went up or down, by its heading. A genome's own tests give a beta or an odds ratio. */
+const CHANGE = /\blog\W?2?\W?(?:fc|fold)|\bfold[\s_-]?change\b|\blfc\b/i,
+  PLACED = /\b(?:chromosomes?|genome[\s-]?wide|locus|loci|QTLs?|linkage|scaffolds?|contigs?|SNPs?|markers?)\b/i,
+  /* "Far more switched on than off", over dots that say how sure each is and not which way it went */
+  WAYS =
+    /\b(?:on|up|gained|rose|higher)\b(?:\s[\w-]+){0,4}\s(?:than|and|as)\s(?:\w+\s)?(?:off|down|lost|fell|lower)\b|\b(?:off|down|lost|fell|lower)\b(?:\s[\w-]+){0,4}\s(?:than|and|as)\s(?:\w+\s)?(?:on|up|gained|rose|higher)\b/i;
 export const skyline: Form = {
   id: "skyline",
   offers(t, m) {
     const f = find(t);
     if (
       !f ||
+      // Genes by how far they went up or down are kept with their places too. That is this picture only where the write-up is about places.
+      (t.cols.some((c) => !c.made && CHANGE.test(c.name)) && !PLACED.test(wrote(m))) ||
       lineOf(
         wrote(m),
         kept(t)
@@ -608,6 +616,7 @@ export const skyline: Form = {
     if (rowsOf(g).length < 100)
       return [{ rule: "M7", what: "too few tests for this picture", ask: "Which file has every test, with its place and its p value?" }];
     if (g.r.origin === "code") return [];
+    if (WAYS.test(t)) return bad("the picture shows how sure each one is, and not which way it went");
     if (
       NONE.test(t) &&
       !/\bnot\b/i.test(t) &&
@@ -624,6 +633,27 @@ export const skyline: Form = {
       said = L.map((_, k) => k).filter(
         (k) => along(g) && new RegExp(`\\b${rx(along(g))}s?\\s(?:(?:\\w+,?\\s(?:and\\s)?){0,4})${rx(L[k]!)}(?!\\w)`, "i").test(t),
       );
+    // "No SNPs on 3B passed", over the nine that did; "7D had more than 3B", where 3B has more.
+    const n = (k: number) => F.find((q) => q.k === k)?.hits.length ?? 0;
+    if (
+      said.length === 1 &&
+      n(said[0]!) &&
+      /^\W*(?:no|none|not one|nothing)\b/i.test(t) &&
+      !/\b(?:except|apart|beyond|outside|other|else)\b/i.test(t)
+    )
+      return bad(`${n(said[0]!)} on ${stretch(g, said[0]!)} passed`);
+    const than = /^(.*?)\b(more|outnumber\w*|fewer|less)\b(.*?)(?:\bthan\b(.*))?$/i.exec(t),
+      at = (s: string) =>
+        L.map((l, k) => ({ k, at: s.search(new RegExp(`(?<![\\w.])${rx(l)}(?!\\w)`)) }))
+          .filter((q) => q.at >= 0 && (L[q.k]!.length > 1 || said.includes(q.k)))
+          .sort((a, b) => a.at - b.at)[0]?.k;
+    if (than && !/\b(?:not|no|never)\b|n't\b/i.test(t)) {
+      const over = /^outnumber/i.test(than[2]!),
+        A = at(over ? than[1]! : `${than[1]} ${than[3]}`),
+        B = at(over ? than[3]! : (than[4] ?? ""));
+      if (A !== undefined && B !== undefined && A !== B && (/^(?:fewer|less)/i.test(than[2]!) ? n(A) > n(B) : n(A) < n(B)))
+        return bad(`${n(A)} on ${stretch(g, A)} passed and ${n(B)} on ${stretch(g, B)}`);
+    }
     const empty = said.find((k) => !F.some((q) => q.k === k));
     if (empty !== undefined && !/\b(?:no|not|none|n't|without|apart from|except)\b/i.test(t))
       return bad(`nothing on ${stretch(g, empty)} passed the line`);

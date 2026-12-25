@@ -2,6 +2,7 @@
 import { layout, speak, type Checked } from "../draw";
 import { cant } from "../cant";
 import { fill } from "../draw/text";
+import { gainsaid } from "../gainsaid";
 import { formOf, read } from "../forms/all";
 import { columnName, namedFacts } from "../forms/names";
 import type { Told } from "../forms/types";
@@ -17,6 +18,7 @@ export type Case = {
   told: Partial<Told> & { title: string };
   /** Words the picture must have in view, or in what is spoken of it. */ says: string[];
   /** Titles that say the opposite, or a number the file hasn't got. */ false: string[];
+  /** Other titles that are true of it, and have to stand. */ also?: string[];
   spare?: string[];
 };
 export type Miss = { name: string; file: string; rows: Rows; report: string };
@@ -53,6 +55,10 @@ export async function hold(form: string, C: Case[], N: Miss[]): Promise<Map<stri
     is(`${c.name}: forty words in view at most`, words <= 40, `${words}: ${seen(g)}`);
     for (const w of c.says) is(`${c.name}: says "${w}"`, page.includes(w), page.slice(0, 700));
     for (const t of c.false) is(`${c.name}: refuses "${t}"`, drawn(form, m, { ...c.told, title: t })?.recipe.origin === "code");
+    for (const t of c.also ?? []) {
+      const q = drawn(form, m, { ...c.told, title: t });
+      is(`${c.name}: lets "${t}" stand`, !!q && q.recipe.origin !== "code" && !gainsaid(q, t), q?.recipe.misses?.join("; "));
+    }
     is(
       `${c.name}: a name for every number and column`,
       namedFacts(G).every((v) => !!v.name) && g.data!.cols.every((q) => columnName(G, q.name).trim() && columnName(G, q.name) !== q.name),

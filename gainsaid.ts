@@ -323,8 +323,18 @@ function steady(g: Checked, title: string): string | null {
     ? "every line turned back before the end"
     : null;
 }
+/** Forms that know every way a title can say their opposite. They are asked here too, so that a title put in later is held to the same. */
+const KNOW = ["skyline", "funnel", "spots", "round", "stars", "vowels"];
+function theirs(g: Checked, title: string): string | null {
+  if (!KNOW.includes(g.recipe.form) || !g.data) return null;
+  return (
+    formOf(g.recipe.form)!
+      .means(new Graph({ ...g.recipe, origin: "ai" }, g.data), { title })
+      .find((q) => q.rule === "M11")?.what ?? null
+  );
+}
 export function gainsaid(g: Checked, title: string): string | null {
-  for (const f of [moved, steady, apart, few, through, mistaken, carried]) {
+  for (const f of [theirs, moved, steady, apart, few, through, mistaken, carried]) {
     const why = f(g, title);
     if (why) return why;
   }

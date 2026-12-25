@@ -193,13 +193,17 @@ function sides(g: Graph, t: string, q: ReturnType<typeof tally>, bad: (what: str
     `\\bmost(?: of the)?\\s(?:\\d+\\s)?(?:\\p{L}+\\s){0,2}(?:${many(g)}|${one(g)}s?)\\s(?:had\\s)?(?:${/^(?:dead|died)$/i.test(hit(g)) ? "died|were dead|are dead" : /^(?:alive|lived|survived)$/i.test(hit(g)) ? "lived|survived|were alive" : did(g)})(?!\\p{L})`,
     "iu",
   );
-  if (q.hits * 2 <= q.n && most.test(t)) return bad(`${q.hits} of ${q.n} ${did(g)}, which isn't most of them`);
   if (
-    !/^east/i.test(g.name("x")) ||
-    !/^north/i.test(g.name("y")) ||
-    /\b(?:not|never|no|less|few|fewer|fewest|least|rarely|spared|except|but|while|whereas)\b|n't\b/i.test(t)
+    q.hits &&
+    /^\W*(?:no|none of the|not one of the)\s/i.test(t) &&
+    new RegExp(
+      `^\\W*\\S+(?: of the| one of the)?\\s(?:\\p{L}+\\s)?(?:${many(g)}|${one(g)})\\s(?:had\\s|was\\s|were\\s)?(?:${/^(?:dead|died)$/i.test(hit(g)) ? "died|dead" : did(g).replace(/^were /, "")})(?!\\p{L})`,
+      "iu",
+    ).test(t)
   )
-    return [];
+    return bad(`${q.hits} of ${q.n} ${did(g)}`);
+  if (q.hits * 2 <= q.n && most.test(t)) return bad(`${q.hits} of ${q.n} ${did(g)}, which isn't most of them`);
+  if (!/^east/i.test(g.name("x")) || !/^north/i.test(g.name("y")) || /\b(?:not|never|no|except|but|while|whereas)\b|n't\b/i.test(t)) return [];
   const side =
       /\b(north|south|east|west)(?:ern|erly)?\s(?:edge|end|side|half|part|corner|boundary|slope|strip|bank)\b|\bin the (north|south|east|west)\b/i.exec(
         t,
@@ -210,9 +214,11 @@ function sides(g: Graph, t: string, q: ReturnType<typeof tally>, bad: (what: str
     av = (l: T[]) => l.reduce((a, r) => a + v(r), 0) / (l.length || 1),
     H = q.R.filter((r) => r.hit),
     O = q.R.filter((r) => !r.hit),
-    up = /north|east/.test(w);
+    // "Rare in the south" is said of the side with the fewest.
+    few = /\b(?:rare|rarely|few|fewer|fewest|least|less|seldom|scarce|spared|escaped)\b/i.test(t),
+    up = /north|east/.test(w) !== few;
   return O.length && (up ? av(H) < av(O) : av(H) > av(O))
-    ? bad(`those that ${did(g)} stood further ${{ north: "south", south: "north", east: "west", west: "east" }[w]} than the rest`)
+    ? bad(`those that ${did(g)} stood further ${few ? w : { north: "south", south: "north", east: "west", west: "east" }[w]} than the rest`)
     : [];
 }
 /** How far each was from the middle of the goal. */
@@ -585,7 +591,15 @@ export const spots: Form = {
         { rule: "M7", what: "too few places, or none that ended the way the finding speaks of", ask: "Where was each one, and what happened there?" },
       ];
     if (g.r.origin === "code") return [];
-    if (!pitch(g)) return sides(g, t, q, bad);
+    const wrong = sides(g, t, q, bad);
+    if (wrong.length || !pitch(g)) return wrong;
+    const all = /\bmost(?: of the)?\s(?:\w+\s)?shots\s(?:taken\s)?from\s(?:\w+\s)?(inside|outside)\b.*\b(?:went in|scored|were goals|goals)\b/i.exec(
+      t,
+    );
+    if (all && (/^in/i.test(all[1]!) ? q.inH * 2 <= q.inN : q.outH * 2 <= q.outN)) return bad("fewer than half of those went in");
+    const than = /\b(more|fewer) goals\b.*?\b(inside|outside)\b.*\bthan\b/i.exec(t);
+    if (than && (/^in/i.test(than[2]!) ? q.inH > q.outH : q.outH > q.inH) !== /^more/i.test(than[1]!))
+      return bad(`${q.inH} goals came from inside and ${q.outH} from outside`);
     const inside = t.search(/\binside\b|\bclose(?:r)?\b/i),
       outside = t.search(/\boutside\b|\blong[- ]range\b|\bfrom (?:distance|range|far)\b/i),
       more = /\b(?:more|most|better|higher|likelier|best)\b/i.test(t),

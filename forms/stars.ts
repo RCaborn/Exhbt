@@ -497,8 +497,13 @@ export const stars: Form = {
           ask: "At what colour and brightness does the cluster turn off?",
         },
       ];
-    if (split(g) && /\bmost(?: of the)? stars\b(?=.*\b(?:belong|members?)\b)/i.test(t) && R.filter((r) => r.own).length * 2 <= R.length)
-      return [{ rule: "M11", what: "most of the stars don't belong to the cluster" }];
+    const said = /\b(most|few|hardly any)(?: of)?(?: the| these)? stars\b(.*)$/i.exec(t);
+    if (split(g) && said && /\b(?:belong|members?|field)\b/i.test(said[2]!)) {
+      const n = R.filter((r) => r.own).length,
+        out = /\b(?:not|never|field|outside)\b|n't\b/i.test(said[2]!),
+        many = (out ? R.length - n : n) * 2 > R.length;
+      if (many !== /^most/i.test(said[1]!)) return [{ rule: "M11", what: `${n} of the ${R.length} stars belong to the cluster` }];
+    }
     return [];
   },
 };

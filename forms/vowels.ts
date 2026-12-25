@@ -562,6 +562,13 @@ export const vowels: Form = {
       most = Math.max(...(d as number[])),
       set1 = (c: string) =>
         S(g).findIndex((l, k) => new RegExp(`(?<![\\w'])(?:${rx(setName(g, k))}|${l.length > 1 ? rx(l) : "\u0000"})(?![\\w'])`, "i").test(c));
+    if (
+      inTitle(g, t).length > 1 &&
+      most > near * 2 &&
+      /\b(?:both|either|neither|all)\b/i.test(t) &&
+      (/\b(?:equally|the same distance|as far)\b/i.test(t) || LIKE.test(t) || (APART.test(t) && near < most * 0.25))
+    )
+      return bad(`the two sets differ: ${far(g, d[0]!)} in ${setName(g, 0)} and ${far(g, d[1]!)} in ${setName(g, 1)}`);
     // "The young say A closer to B than the old do."
     const than = /^(.*?)\b(closer|nearer|more like|further|farther|less like)\b(.*?)\bthan\b(.*)$/i.exec(t);
     if (than && inTitle(g, t).length > 1) {

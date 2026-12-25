@@ -555,11 +555,11 @@ export const funnel: Form = {
     if (g.r.origin === "code") return [];
     const hot = about(t),
       more =
-        /\b(?:bigger|larger|stronger|higher|greater|more|better)\b(?=(?:\W+\w+){0,4}?\W+(?:effects?|results?|gains?|benefits?|drops?|falls?|falling|changes?|improvements?))|\b(?:bigger|larger|stronger|higher|greater|better)\s(?:in|among|for)\b|\b(?:exaggerat\w+|overstat\w+)\b/i.test(
+        /\b(?:bigger|larger|stronger|higher|greater|more|better)\b(?=(?:\W+\w+){0,4}?\W+(?:effects?|results?|gains?|benefits?|loss(?:es)?|cuts?|reductions?|declines?|increases?|rises?|risks?|differences?|drops?|falls?|falling|changes?|improvements?))|\b(?:bigger|larger|stronger|higher|greater|better)\s(?:in|among|for)\b|\b(?:exaggerat\w+|overstat\w+)\b/i.test(
           t,
         ),
       less =
-        /\b(?:smaller|weaker|lower|less)\b(?=(?:\W+\w+){0,4}?\W+(?:effects?|results?|gains?|benefits?|drops?|falls?|changes?|improvements?))|\b(?:smaller|weaker|lower)\s(?:in|among|for)\b/i.test(
+        /\b(?:smaller|weaker|lower|less)\b(?=(?:\W+\w+){0,4}?\W+(?:effects?|results?|gains?|benefits?|loss(?:es)?|cuts?|reductions?|declines?|increases?|rises?|risks?|differences?|drops?|falls?|changes?|improvements?))|\b(?:smaller|weaker|lower)\s(?:in|among|for)\b/i.test(
           t,
         ),
       no = /\b(?:no|not|n't|never|hardly|barely)\b|n't\b/i.test(t);
@@ -568,7 +568,10 @@ export const funnel: Form = {
         // Where a good result is below nothing, a larger effect is further below it.
         far = hot === "small" ? Math.abs(lin(g, q.small)) > Math.abs(lin(g, q.large)) : Math.abs(lin(g, q.large)) > Math.abs(lin(g, q.small));
       // "Stronger" and "weaker" are how far from no effect, whichever side the good one is.
-      const force = /\b(?:stronger|weaker)\b/i.test(t);
+      const force =
+        /\b(?:stronger|weaker)\b/i.test(t) ||
+        // Where both are below nothing, the larger loss is the one further below.
+        (/\b(?:loss(?:es)?|cuts?|reductions?|declines?|drops?|falls?)\b/i.test(t) && lin(g, q.small) < 0 && lin(g, q.large) < 0);
       if (more && !far && (!up || force)) return bad("the title says those found more and they found less");
       if (less && far && (up || force)) return bad("the title says those found less and they found more");
     }

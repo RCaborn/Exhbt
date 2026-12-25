@@ -651,7 +651,24 @@ export const round: Form = {
       no = /\b(?:not|no|never|n't|hardly|barely)\b|n't\b/i.test(t),
       less = /\b(?:reject\w*|quieter|weaker|less|lower|softer|dimmer|drop\w*|fell|falls|down|block\w*|ignor\w+|cut)\b/i.test(t),
       more = /\b(?:louder|stronger|more|higher|brighter|picks? up|let in|leak\w*|spill\w*)\b/i.test(t);
-    if (!A || no) return [];
+    if (no) return [];
+    // "Threw 500 Hz forwards but 8,000 Hz everywhere": the one that goes everywhere falls away the least.
+    if (N.length > 1) {
+      const fall = (c: Curve) => Math.max(...c.at.values()) - Math.min(...c.at.values()),
+        tell = (re: RegExp) =>
+          t
+            .split(/[;,](?!\d)|\b(?:but|while|whereas|and)\b/)
+            .flatMap((q) => (re.test(q) && namedIn(g, q).length === 1 ? [namedIn(g, q)[0]!] : []))[0],
+        slim = tell(/\b(?:forwards?|narrow\w*|beam(?:ed|s)?|straight ahead|to the front|in front only)\b/i),
+        wide = tell(/\b(?:everywhere|all round|all around|evenly|every (?:way|direction|angle)|all (?:ways|directions|angles)|wide\w*)\b/i);
+      if (slim && wide && slim !== wide && fall(slim) < fall(wide)) return bad(`${slim.name} fell away less round the circle than ${wide.name}`);
+    }
+    if (!A) return [];
+    const [l1, l2] = [t.split(/\bthan\b/i)[0]!, t.split(/\bthan\b/i)[1] ?? ""].map((q) => namedIn(g, q));
+    if (l1!.length === 1 && l2!.length === 1 && l1![0] !== l2![0] && less !== /\b(?:louder|stronger|brighter)\b/i.test(t)) {
+      const [p, q] = [l1![0]!.at.get(A.a), l2![0]!.at.get(A.a)];
+      if (p !== undefined && q !== undefined && (less ? p > q : p < q)) return bad(`${A.said} it was the other way round`);
+    }
     const v = (c: Curve) => c.at.get(A.a),
       f = (c: Curve) => c.at.get(0);
     if (N.length === 1 && less && !more && v(N[0]!) !== undefined && f(N[0]!) !== undefined && v(N[0]!)! > f(N[0]!)!)
