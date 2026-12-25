@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
+import { takeOutWaiting } from "@/lib/graph-waiting";
 import { takeOutFiles } from "@/lib/start/keep-files";
 
 /**
@@ -57,12 +58,14 @@ export function clearBackup(id: string) {
 /**
  * Takes this browser's copies out of its storage (the review's security-2), so a shared computer keeps no one's
  * unsent words: with an id, that exhbt's copy, when the exhbt is deleted; with none, every exhbt's copy and the
- * editor's other keys (everything under "exhbt-"), and the files kept by the start at /build (lib/start/keep-files.ts),
- * when the account is deleted or the person logs out (DeleteAccountForm, LogOutForm). Returns how to put back what it
+ * editor's other keys (everything under "exhbt-"), the files kept by the start at /build (lib/start/keep-files.ts)
+ * and a graph that is still to be made or taken in (lib/graph-waiting.ts), when the account is deleted or the person logs out (DeleteAccountForm, LogOutForm). Returns how to put back what it
  * took, for a delete that does not go through.
  */
 export function forgetBrowserCopies(id?: string): () => void {
   const taken: { store: Storage; k: string; v: string }[] = [];
+  // Before the keys go: one of them says whether there is one.
+  const putGraphBack = id ? null : takeOutWaiting();
   try {
     for (const store of [window.localStorage, window.sessionStorage]) {
       for (const k of Object.keys(store)) {
@@ -77,6 +80,7 @@ export function forgetBrowserCopies(id?: string): () => void {
   const putFilesBack = id ? null : takeOutFiles();
   return () => {
     void putFilesBack?.();
+    putGraphBack?.();
     for (const t of taken) {
       try {
         t.store.setItem(t.k, t.v);

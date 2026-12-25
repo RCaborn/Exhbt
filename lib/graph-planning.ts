@@ -1,18 +1,22 @@
 import "server-only";
 import { tooManyFailures } from "./ai-failures";
+import { loadGraphAnswers, saveGraphAnswers } from "./draft-tools";
 import { GRAPH_CALL_MS, type GraphRefusal, type GraphStep } from "./graph-wire";
 import { getStore } from "./store";
 
 /**
- * Whether a person may make one of a graph's three AI calls (POST /api/exhbts/[id]/graph/plan). A graph uses up no draft, so
+ * Whether a person may make one of a graph's four AI calls (POST /api/exhbts/[id]/graph/plan). A graph uses up no draft, so
  * what stops it being a free AI call is that each call belongs to one: a project has to have been drafted, and each
- * draft pays for one plan, one follow-up and one look, whatever came of them.
+ * draft pays for one plan, one second try and one look at the pictures of each, whatever came of them.
  */
 
 /** A call that was cut off leaves its row behind for this long. */
 const RUNS_HOURS = (GRAPH_CALL_MS / 1000 + 15) / 3600;
 
 export type GraphPlace = { claim: string };
+
+/** What each step only ever comes after. The second look is of the second try's pictures, so it needs both. */
+const AFTER: Record<GraphStep | "question", readonly GraphStep[]> = { plan: [], again: ["plan"], eye: ["plan"], "eye-again": ["again", "eye"], question: ["plan"] };
 
 /** The draft a project's graph is for: the newest made into it. Null for a project nobody drafted. */
 const draftOf = async (userId: string, exhbtId: string): Promise<string | null> => {
@@ -31,8 +35,7 @@ export async function takeGraphPlace(userId: string, exhbtId: string, step: Grap
   const store = getStore(), draft = await draftOf(userId, exhbtId);
   if (!draft) return "used";
   const spent = async (s: string) => (await store.latestEventWith("graph_asked", userId, "turn", `${draft}:${s}`)) !== null;
-  /** Everything but the plan only ever comes after it. */
-  const free = async () => !(await spent(step)) && (step === "plan" || (await spent("plan")));
+  const free = async () => !(await spent(step)) && (await Promise.all(AFTER[step].map(spent))).every(Boolean);
   if (!(await free())) return "used";
   if (step !== "question" && (await tooManyFailures("graph", { userId }))) return "failures";
 
@@ -60,11 +63,32 @@ export const leaveGraphPlace = (userId: string, { claim }: GraphPlace): Promise<
 /** Whether the account was deleted while the AI answered: deleting one takes the name off its rows. */
 export const placeGone = async (userId: string, { claim }: GraphPlace): Promise<boolean> => (await getStore().latestEventWith("graph_running", userId, "claim", claim)) === null;
 
-const LOGGED: Record<GraphStep, "graph_plan" | "graph_again" | "graph_look"> = { plan: "graph_plan", again: "graph_again", look: "graph_look" };
+const LOGGED: Record<GraphStep, "graph_plan" | "graph_again" | "graph_eye"> = { plan: "graph_plan", again: "graph_again", eye: "graph_eye", "eye-again": "graph_eye" };
 
 /** What a call cost. A row that couldn't be written is no reason to throw away the answer it paid for, so it is said in the server's log and the person gets their graph. */
 export async function logGraphCall(userId: string | null, step: GraphStep, { model, inputTokens, outputTokens, costUsd }: { model: string; inputTokens: number; outputTokens: number; costUsd: number }): Promise<void> {
   await getStore()
     .logAICall({ userId, step: LOGGED[step], model, inputTokens, outputTokens, costUsd })
     .catch((e) => console.error("graph call not logged", step, inputTokens, outputTokens, (e as Error).message));
+}
+
+/**
+ * Keeps an answer with the project for a page that was left while it was on its way, as the start is (components/start/Start.tsx).
+ * One private file, for the newest draft alone. It goes with the project, or as soon as there is a graph or none to be had (dropGraphAnswers).
+ */
+export async function holdAnswer(userId: string, exhbtId: string, step: GraphStep, answer: unknown): Promise<void> {
+  try {
+    const draft = await draftOf(userId, exhbtId), had = await loadGraphAnswers(userId, exhbtId);
+    if (draft) await saveGraphAnswers(userId, exhbtId, { draft, answers: { ...(had?.draft === draft ? had.answers : {}), [step]: answer } });
+  } catch (e) {
+    console.error("graph answer not held", step, (e as Error).message);
+  }
+}
+
+/** The answer kept for a step that is spent: `running` while it is on its way, and null when there is none to come. */
+export async function heldAnswer(userId: string, exhbtId: string, step: GraphStep): Promise<{ answer: unknown } | "running" | null> {
+  const running = (await getStore().countRecentEventsForUser("graph_running", userId, RUNS_HOURS)) > 0;
+  const draft = await draftOf(userId, exhbtId), had = await loadGraphAnswers(userId, exhbtId);
+  if (draft && had?.draft === draft && step in had.answers) return { answer: had.answers[step] };
+  return running ? "running" : null;
 }

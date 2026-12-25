@@ -2,34 +2,54 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod/v4";
-import { LookSchema, LOOK_RULES } from "@/lib/graphs/look5";
-import { PLAN_RULES, PlanSchema } from "@/lib/graphs/plan";
-import { GRAPH_CALL_MS, type GraphStep } from "@/lib/graph-wire";
+import { ASKED_RULES, askedAgain, AskedSchema } from "@/lib/graphs/asked";
+import { EYE_RULES, eyeMessage, EyeSchema, type EyeQuestion } from "@/lib/graph-eye";
+import { GRAPH_CALL_MS, isEye, type EyeStep, type GraphStep } from "@/lib/graph-wire";
 import { structuredCall, type CallLimits } from "./call";
 import { graphStandIn } from "./graph-stand-in";
 import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey, costUsd } from "./model";
 
 /**
- * The three small calls behind a graph (decision 0046): the plan, its one follow-up, and the second look at the words.
- * The engine's rules go word for word, and the browser never sends any: it sends the material (lib/graph-wire.ts) and the
- * step. Every number in an answer is checked against the person's files afterwards (lib/graphs/copied.ts) and again on
- * the server when the graph is kept (lib/graph-check.ts).
+ * The four small calls behind a graph (decision 0046): the plan, its one second try, and a look at the finished pictures of
+ * each. The engine's rules go word for word, and the browser never sends any: it sends the material (lib/graph-wire.ts) and
+ * the step. Code looks each number of a plan up in the person's files and draws it as it stands, or says why it can't. A graph
+ * is kept only once Haiku has seen its picture and found the finding in it, and the server works every number out again then
+ * (lib/graph-check.ts).
  */
 
-export type GraphMessage = { step: GraphStep; /** The paper, or the look. */ material: string; /** The follow-up's: the first answer and what was wrong with it. */ before?: { answer: string; ask: string } };
+export type GraphMessage =
+  | { step: "plan" | "again"; /** The paper. */ material: string; /** The second try's: the first answer, and the one reason it came to nothing. */ before?: { answer: string; reason: string } }
+  | { step: EyeStep; question: EyeQuestion; /** The PNGs in base64, by letter. */ pngs: Readonly<Record<string, string>> };
 
 const LIMITS: CallLimits = { timeout: GRAPH_CALL_MS, maxRetries: 1 };
+const schemaFor = (step: GraphStep) => (isEye(step) ? EyeSchema : AskedSchema);
+
+type Content = Exclude<Anthropic.MessageParam["content"], string>;
+function messagesOf(message: GraphMessage): Anthropic.MessageParam[] {
+  if ("question" in message) {
+    const content: Content = eyeMessage(message.question).map((p) =>
+      "text" in p ? { type: "text", text: p.text } : { type: "image", source: { type: "base64", media_type: "image/png", data: message.pngs[p.picture] ?? "" } },
+    );
+    return [{ role: "user", content }];
+  }
+  const { material, before } = message;
+  return [
+    { role: "user", content: material },
+    ...(before ? [{ role: "assistant" as const, content: before.answer }, { role: "user" as const, content: askedAgain(before.reason) }] : []),
+  ];
+}
 
 /** The request the app sends, so a script or a test can read exactly the same. */
-export function graphRequest({ step, material, before }: GraphMessage) {
-  const user = (content: string) => ({ role: "user" as const, content });
+export function graphRequest(message: GraphMessage) {
+  const look = isEye(message.step);
   return {
     model: AI_MODEL,
-    // Ceilings, not costs. A plan is 200 to 900 tokens, and 30 rows of 40 numbers would take about 6,000; a look is 200 to 500.
-    max_tokens: step === "look" ? 4000 : 10_000,
-    output_config: { effort: "low" as const, format: zodOutputFormat(step === "look" ? LookSchema : PlanSchema) },
-    system: step === "look" ? LOOK_RULES : PLAN_RULES,
-    messages: before ? [user(material), { role: "assistant" as const, content: before.answer }, user(before.ask)] : [user(material)],
+    // Ceilings, not costs. A plan is 400 to 900 tokens, and 30 rows of 40 numbers would take about 6,000. The look's is a guess until the paid check has measured one (decision 0029).
+    max_tokens: look ? 8_000 : 10_000,
+    // What both were tried and measured at.
+    output_config: { effort: "medium" as const, format: zodOutputFormat(schemaFor(message.step)) },
+    system: look ? EYE_RULES : ASKED_RULES,
+    messages: messagesOf(message),
   };
 }
 
@@ -46,7 +66,7 @@ export async function askForGraph(message: GraphMessage): Promise<GraphAnswer> {
     feature: "graph",
     client: new Anthropic({ apiKey }),
     request: graphRequest(message),
-    schema: (message.step === "look" ? LookSchema : PlanSchema) as z.ZodType<unknown>,
+    schema: schemaFor(message.step) as z.ZodType<unknown>,
     limits: LIMITS,
   });
   return { value, model, inputTokens, outputTokens, costUsd: costUsd(inputTokens, outputTokens) };

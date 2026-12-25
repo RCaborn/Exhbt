@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { dropGraphAnswers } from "@/lib/draft-tools";
 import { saveGraph } from "@/lib/graph-store";
+import { NEW_GRAPH } from "@/lib/graph-question";
 import { graphsHere } from "@/lib/pages-here-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
@@ -38,5 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!body || typeof body !== "object" || typeof sectionId !== "string" || !/^[\w-]{1,60}$/.test(sectionId) || sectionId === "flow") return fail("Send a graph.", 400);
 
   const saved = await saveGraph(user.id, id, sectionId, body.recipe, body.rows ?? undefined, { other: body.other, otherRows: body.otherRows, ask: body.ask });
+  // What the AI answered on the way to it, if the page it began on might have been left.
+  if (saved.ok && sectionId === NEW_GRAPH) await dropGraphAnswers(user.id, id).catch((e) => console.error("graph answers not dropped", (e as Error).message));
   return saved.ok ? NextResponse.json({ section: saved.section }) : fail(saved.reason, saved.status);
 }

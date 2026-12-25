@@ -20,14 +20,14 @@
  *
  * Inputs: the draft eval's fixtures (evals/exhbt-draft/fixtures) read the way the browser reads
  * them; page thumbnails of those PDFs (evals/ai-room/pages, made like the browser's: 768 px long
- * edge, JPEG quality 0.72); scans with no text layer (evals/ai-room/scans); and the CVs, jobs and
+ * edge, JPEG quality 0.72); the graphs of two of them (evals/ai-room/graphs, sent by the site's own page); scans with no text layer (evals/ai-room/scans); and the CVs, jobs and
  * portfolios below. What "heavy" means, truthfully:
  * - at the app's maximum: the roadmap's every field (ROADMAP_INPUT_MAX), the draft's and the
  *   rewrite's material (MAX_MATERIAL_CHARS), the listing (MAX_LISTING_CHARS), 10 candidates
  *   (the Max plan's exhbts) each with LIMITS' most findings and skills, 30 page images
  *   (FIGURE.maxImages), the intro's CV (MAX_CV_CHARS) and the write-up a graph's calls send
  *   (lib/graph-wire.ts);
- * - not at the maximum: a graph's tables and its follow-up; the 30 page images are 8 distinct pages used in turn; the heavy scans are
+ * - not at the maximum: a graph's tables, its second try and the number of its pictures; the 30 page images are 8 distinct pages used in turn; the heavy scans are
  *   a 6-page CV and a 12-page report, not the largest file a plan allows; and the intro's "heavy"
  *   case is every fact filled in, which the model answers quickly; its sparse case thinks longest.
  * Exits non-zero if any answer couldn't be read as the app reads it (cut off, wrong shape, refused,
@@ -64,8 +64,8 @@ import type { MatchCandidate } from "@/lib/jobs/rank";
 import { MAX_LISTING_CHARS } from "@/lib/jobs/listing-text";
 import { FIGURE } from "@/lib/figures/rules";
 import { graphSteps } from "@/lib/graph-maker/steps";
-import { LookSchema } from "@/lib/graphs/look5";
-import { PlanSchema } from "@/lib/graphs/plan";
+import { EyeSchema, type EyeQuestion } from "@/lib/graph-eye";
+import { AskedSchema } from "@/lib/graphs/asked-plan";
 import type { InFile } from "@/lib/graphs/read";
 import { imageSize } from "@/lib/figures/image-size";
 import { PLAN_SIZE } from "@/lib/store";
@@ -105,13 +105,17 @@ async function heaviestMaterial(): Promise<string> {
   return all.slice(0, MAX_MATERIAL_CHARS);
 }
 
-/** What a graph's two calls send for some files, set out by the browser's own steps: the paper, and the words on the graph that the stand-in plans from it. */
-async function graphMaterial(files: InFile[]): Promise<{ paper: string; look: string }> {
+const GRAPHS = join(ROOT, "evals/ai-room/graphs");
+type GraphMaterial = { paper: string; before: { answer: string; reason: string }; look: { question: EyeQuestion; pngs: Record<string, string> } };
+/** What a graph's calls send for some files, set out by the browser's own steps: the paper, the first answer with why it came to nothing, and the pictures of the plan the stand-in makes. */
+async function graphMaterial(files: InFile[], name: string): Promise<GraphMaterial> {
   const steps = graphSteps();
   const paper = await steps.paper(files);
-  const look = paper && steps.look(await graphStandIn({ step: "plan", material: paper }));
-  if (!paper || !look) throw new Error(`No graph can be made of ${files.map((f) => f.name).join(", ")}.`);
-  return { paper, look };
+  const plan = paper && (await graphStandIn({ step: "plan", material: paper }));
+  const made = plan && (await steps.pictures(plan));
+  if (!paper || !made || !("shown" in made)) throw new Error(`No graph can be made of ${files.map((f) => f.name).join(", ")}.`);
+  const pngs = Object.fromEntries(made.shown.map(({ letter }) => [letter, readFileSync(join(GRAPHS, `${name}-${letter}.png`)).toString("base64")]));
+  return { paper, before: { answer: JSON.stringify(plan), reason: "There are 61 rows, and 40 is the most a list can hold." }, look: { question: made.question, pngs } };
 }
 const inFile = (name: string): InFile => ({ name, bytes: new Uint8Array(readFileSync(join(FIXTURES, name))) });
 
@@ -370,10 +374,10 @@ async function cases(): Promise<Case[]> {
   const draft = structured("exhbt_draft", draftSchema("seven", { story: true }), (raw) => repairDraft(raw, "seven", { story: true }));
   const ideas = structured("project_ideas", IdeasSchema, (raw) => repairIdeas(raw, PLAN_SIZE));
   const swap = structured("project_swap", SwapSchema, repairSwap);
-  const graph = await graphMaterial([inFile("07-results-only.csv"), inFile("07-results-only.notes.txt")]);
-  const heavyGraph = await graphMaterial([inFile("07-results-only.csv"), { name: "report.txt", bytes: new TextEncoder().encode(heavyText) }]);
-  const plan = structured("graph", PlanSchema as z.ZodType<unknown>);
-  const look = structured("graph", LookSchema as z.ZodType<unknown>);
+  const graph = await graphMaterial([inFile("07-results-only.csv"), inFile("07-results-only.notes.txt")], "typical");
+  const heavyGraph = await graphMaterial([inFile("07-results-only.csv"), { name: "report.txt", bytes: new TextEncoder().encode(heavyText) }], "heavy");
+  const plan = structured("graph", AskedSchema as z.ZodType<unknown>);
+  const look = structured("graph", EyeSchema as z.ZodType<unknown>);
   const out: Case[] = [
     { feature: "draft", size: "typical", request: () => draftRequest(typicalDraft), read: draft },
     { feature: "draft", size: "heavy", request: () => draftRequest(heavyDraft), read: draft },
@@ -394,8 +398,10 @@ async function cases(): Promise<Case[]> {
     { feature: "figure pick", size: "heavy", request: () => figurePickRequest(pageImages(FIGURE.maxImages)), read: structured("figure_pick", AnswerSchema, repairAnswer) },
     { feature: "graph: the plan", size: "typical", request: () => graphRequest({ step: "plan", material: graph.paper }), read: plan },
     { feature: "graph: the plan", size: "heavy", request: () => graphRequest({ step: "plan", material: heavyGraph.paper }), read: plan },
-    { feature: "graph: the look", size: "typical", request: () => graphRequest({ step: "look", material: graph.look }), read: look },
-    { feature: "graph: the look", size: "heavy", request: () => graphRequest({ step: "look", material: heavyGraph.look }), read: look },
+    { feature: "graph: the second try", size: "typical", request: () => graphRequest({ step: "again", material: graph.paper, before: graph.before }), read: plan },
+    { feature: "graph: the second try", size: "heavy", request: () => graphRequest({ step: "again", material: heavyGraph.paper, before: heavyGraph.before }), read: plan },
+    { feature: "graph: the look", size: "typical", request: () => graphRequest({ step: "eye", ...graph.look }), read: look },
+    { feature: "graph: the look", size: "heavy", request: () => graphRequest({ step: "eye", ...heavyGraph.look }), read: look },
     { feature: "file read: cv", size: "typical", request: () => transcribeRequest(scan("cv-typical.jpg"), "image/jpeg", "cv"), read: { kind: "transcript" } },
     { feature: "file read: cv", size: "heavy", request: () => transcribeRequest(scan("cv-long.pdf"), "application/pdf", "cv"), read: { kind: "transcript" } },
     { feature: "file read: project", size: "typical", request: () => transcribeRequest(scan("project-page.jpg"), "image/jpeg", "project"), read: { kind: "transcript" } },

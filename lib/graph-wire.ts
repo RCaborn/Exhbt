@@ -1,4 +1,5 @@
 import { tidyForSending } from "./folder/tidy";
+import type { EyeQuestion, EyeWords } from "./graph-eye";
 import { PLAN_LIMITS } from "./graphs/plan";
 
 /**
@@ -8,16 +9,24 @@ import { PLAN_LIMITS } from "./graphs/plan";
  * the server whatever a browser sends.
  */
 
-/** The three calls a draft's graph may make, each once: the plan, its one follow-up, and the second look at the words. */
-export const GRAPH_STEPS = ["plan", "again", "look"] as const;
+/** The four calls a draft's graph may make, each once: the plan, its one second try, and a look at the finished pictures of each. */
+export const GRAPH_STEPS = ["plan", "again", "eye", "eye-again"] as const;
 export type GraphStep = (typeof GRAPH_STEPS)[number];
+/** The two looks, which are the only calls that carry pictures. */
+export type EyeStep = "eye" | "eye-again";
+export const isEye = (step: GraphStep): step is EyeStep => step === "eye" || step === "eye-again";
+
+/** One finished picture: its letter, the PNG in base64 and the words printed on it. */
+export type EyePicture = { letter: string; png: string; words: EyeWords };
+export type EyeAsked = { finding: string; proof: string; pictures: EyePicture[]; paper: string };
 
 /**
- * `paper` is the write-up, the small tables, the cards of the long files and the pictures code can draw of them (paperOf, lib/graphs/paper.ts). The follow-up sends it
- * again with the first answer and what was wrong with it, or by itself when no answer came. `look` is the graph as
- * text, the write-up and the lines to check (lookOf, lib/graphs/look5.ts).
+ * `paper` is the write-up, the small tables, the cards of the long files and the special pictures code can draw of them (askedPaper,
+ * lib/graphs/asked-paper.ts). The second try sends it again with the first answer and the one reason it came to nothing, or
+ * by itself when no answer came. A look sends the finding, what would prove it, the pictures and the paper without its list. The
+ * rules, and how each message is set out, are the server's to add.
  */
-export type GraphAsked = { step: "plan"; paper: string } | { step: "again"; paper: string; answer?: unknown; ask?: string } | { step: "look"; look: string };
+export type GraphAsked = { step: "plan"; paper: string } | { step: "again"; paper: string; answer?: unknown; reason?: string } | ({ step: EyeStep } & EyeAsked);
 export type GraphAnswered = { answer: unknown };
 
 /** Why a call was refused. Only "running" is worth asking again. */
@@ -32,16 +41,22 @@ const WRITE_UP = { chars: 24_000, slack: 10 } as const;
 const FILES_CHARS = PLAN_LIMITS.filesChars + 1_500;
 /** The pictures code offers: eight at most, a line each (lib/graphs/offers.ts). A line is a code, a file's name and sixteen words. */
 const PICTURES = { most: 8, chars: 2_400, line: /^O\d [^\n]+: [^\n]+$/ } as const;
-/** The graph as text, with 30 rows of 40 numbers at most, and the lines to check. */
-const GRAPH_CHARS = 12_000;
-const LINES_CHARS = 6_000;
-/** The follow-up is 90 words at most (PLOT_LIMITS.againWords), some of them names from a file. */
-export const ASK_CHARS = 1_500;
-/** The first answer goes back to the AI as its own words. The longest of 48 real ones was 1,900 characters. */
+/** Why the first plan came to nothing: a line of code's, or what was seen in its picture with a sentence of the write-up beside it. */
+const REASON_CHARS = 1_500;
+/** The first answer goes back to the AI as its own words. The longest of 183 real ones was 2,900 characters. */
 export const ANSWER_CHARS = 8_000;
+/** The finding and what would prove it are a sentence each. */
+const SAID_CHARS = 1_500;
+/** One printed line, and every word on one picture. */
+const PRINTED = { line: 600, chars: 12_000 } as const;
+/**
+ * A picture as the AI reads it whole: no side over 1,568 px and no more than 1,568 squares of 28 px. A larger one would be made
+ * smaller on the way, and its small print lost.
+ */
+export const PICTURE = { most: 4, letters: "ABCD", edge: 1_568, square: 28, squares: 1_568, bytes: 500_000 } as const;
 
 /** Any of the marks a block opens or closes with. The engine takes them out of what a person wrote (inert, lib/graphs/paper.ts). */
-const MARK = /<\/?(?:write_up|small_tables|long_files|pictures|graph|lines)>/;
+const MARK = /<\/?(?:write_up|small_tables|long_files|pictures)>/;
 
 /**
  * What stands in each block, in this order and with nothing else between them, or null. One look forward for each mark and
@@ -112,8 +127,8 @@ const withoutDetails = (tables: string): string =>
     .join("\n\n");
 
 /** The paper as it may be sent, or null when it isn't one, holds no number, or is too long to be one. */
-export function fitPaper(paper: string): string | null {
-  const [words, small, long, pictures] = blocksOf(paper, ["write_up", "small_tables", "long_files", "pictures"]) ?? [];
+export function fitPaper(paper: string, blocksIn: readonly string[] = ["write_up", "small_tables", "long_files", "pictures"]): string | null {
+  const [words, small, long, pictures] = blocksOf(paper, blocksIn) ?? [];
   if (words === undefined) return null;
   if ((small?.length ?? 0) + (long?.length ?? 0) > FILES_CHARS) return null;
   const offers = pictures?.split("\n") ?? [];
@@ -124,9 +139,48 @@ export function fitPaper(paper: string): string | null {
   return measured ? tidied(blocks.flatMap(([name, body]) => (body === undefined ? [] : [`<${name}>\n${body}\n</${name}>`])).join("\n\n")) : null;
 }
 
-/** What the second look may be sent, or null. */
-export function fitLook(look: string): string | null {
-  const [graph, words, lines] = blocksOf(look, ["graph", "write_up", "lines"]) ?? [];
-  if (graph === undefined || words === undefined || lines === undefined || graph.length > GRAPH_CHARS || lines.length > LINES_CHARS) return null;
-  return tidied(`<graph>\n${graph}\n</graph>\n\n<write_up>\n${cut(words)}\n</write_up>\n\n<lines>\n${lines}\n</lines>`);
+/** Why the first plan came to nothing, as it goes back. A long one keeps its start. */
+export const fitReason = (reason: string): string => tidied(reason).trim().slice(0, REASON_CHARS).trim();
+
+/** A tag typed into a title or a finding can't close the block it is set in. */
+const inert = (t: string): string => t.replace(/<(\/?)\s*(finding|proof|printed_on_\w|write_up|small_tables|long_files|pictures)\b/gi, "\u2039$1$2");
+const said = (t: string, most: number): string => inert(tidied(t.replace(/\s+/g, " ")).replace(/ {2,}/g, " ").trim()).slice(0, most).trim();
+
+/** The words on a picture as they may be sent. Past the most there is room for, the names and numbers on the drawing itself give way: the picture shows them. */
+function fitWords({ title, over, on, under, behind }: EyeWords): EyeWords {
+  let room = PRINTED.chars;
+  const fit = (l: readonly string[]) =>
+    l.flatMap((t) => {
+      const w = said(t, PRINTED.line);
+      room -= w.length;
+      return w && room > 0 ? [w] : [];
+    });
+  const [t, o, u, b] = [fit([title]), fit(over), fit(under), fit(behind)];
+  return { title: t[0] ?? "", over: o, on: fit(on), under: u, behind: b };
+}
+
+/** What a look may be sent about the pictures, or null. The PNGs are looked at apart (pictureFits). */
+export function fitEye({ finding, proof, pictures, paper }: EyeQuestion): EyeQuestion | null {
+  const fits = fitPaper(paper, ["write_up", "small_tables", "long_files"]);
+  if (!fits || !finding.trim() || !pictures.length || pictures.length > PICTURE.most || pictures.some((p, i) => p.letter !== PICTURE.letters[i])) return null;
+  return { finding: said(finding, SAID_CHARS), proof: said(proof, SAID_CHARS), pictures: pictures.map(({ letter, words }) => ({ letter, words: fitWords(words) })), paper: fits };
+}
+
+/** Whether a picture of this size reaches the AI whole. */
+export const sizeFits = (w: number, h: number): boolean => w > 0 && h > 0 && Math.max(w, h) <= PICTURE.edge && Math.ceil(w / PICTURE.square) * Math.ceil(h / PICTURE.square) <= PICTURE.squares;
+
+/** How wide and tall a PNG is, by its own first bytes, or null when it isn't one. `head` is at least its first 24 bytes. */
+export function pngSize(head: Uint8Array): { w: number; h: number } | null {
+  // The signature, then a first chunk of 13 bytes named IHDR.
+  const opens = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52];
+  if (head.length < 24 || opens.some((b, i) => head[i] !== b)) return null;
+  const at = new DataView(head.buffer, head.byteOffset, head.byteLength);
+  return { w: at.getUint32(16), h: at.getUint32(20) };
+}
+
+/** Whether this is a real PNG that may be sent: plain base64, small enough, and of a size the AI reads whole. */
+export function pictureFits(png: string): boolean {
+  if (png.length % 4 || png.length > Math.ceil(PICTURE.bytes / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(png)) return false;
+  const size = pngSize(Uint8Array.from(atob(png.slice(0, 32)), (c) => c.charCodeAt(0)));
+  return !!size && sizeFits(size.w, size.h);
 }

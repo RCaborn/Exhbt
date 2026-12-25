@@ -21,7 +21,7 @@ import { aiNumbers, checkedAgainst, notFoundLeft, thingsLeft } from "@/lib/exhbt
 import { misquoted } from "@/lib/exhbt/verify";
 import { folderHere } from "@/lib/folder-here-server";
 import { getsChecks } from "@/lib/folder/switch";
-import { storyHere } from "@/lib/pages-here-server";
+import { graphsHere, storyHere } from "@/lib/pages-here-server";
 import { getPlan } from "@/lib/plan";
 import { isPhase2Enabled } from "@/lib/site";
 import { countsOnConnection, DRAFTS_FROM_CONNECTION } from "@/lib/start-account";
@@ -97,7 +97,7 @@ async function answer(userId: string, id: string, doc: ExhbtDoc, unverified: str
   const base = asked.start ? startDraft(id, doc, unverified, formatReason) : { id, unverified, format: formatOf(doc), formatReason: formatReason as string };
   // On a repeat, the picture picked from their file may be its figure by now, and the page that asks again has to draw it.
   if ("home" in base && base.home.figure.kind === "image") base.home.imageUrl = await signedFileUrl(base.home.figure.fileId, userId);
-  if (!asked.folder) return NextResponse.json(base);
+  if (!asked.folder) return NextResponse.json({ ...base, ...(asked.start && (await graphsHere()) && { graphs: true }) });
   return NextResponse.json({ ...base, title: doc.title, steps: stepNames(doc), toCheck: thingsLeft(doc).numbers } satisfies DraftAnswer);
 }
 

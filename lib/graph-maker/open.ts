@@ -1,14 +1,13 @@
 import type { InFile } from "../graphs/read";
 import { startWorker } from "./start-worker";
-import type { Made } from "./steps";
+import type { Choice, Pictures } from "./steps";
 import type { Asked, Told } from "./worker";
 
 /** The steps of ./steps.ts, each answered later. `close` stops the work where it is. */
 export type GraphBench = {
   paper(files: InFile[]): Promise<string | null>;
-  again(answer: unknown): Promise<string | null>;
-  look(answer: unknown, second?: unknown): Promise<string | null>;
-  draw(answer: unknown, second?: unknown, looked?: unknown): Promise<Made>;
+  pictures(answer: unknown): Promise<Pictures>;
+  choose(answer: unknown): Promise<Choice>;
   close(): void;
 };
 
@@ -22,7 +21,7 @@ export async function openBench(): Promise<GraphBench> {
   const worker = await started();
   if (!worker) {
     const steps = (await import("./steps")).graphSteps();
-    return { paper: steps.paper, again: async (a) => steps.again(a), look: async (a, b) => steps.look(a, b), draw: async (a, b, c) => steps.draw(a, b, c), close: () => undefined };
+    return { paper: steps.paper, pictures: steps.pictures, choose: async (a) => steps.choose(a), close: () => undefined };
   }
   const waiting = new Map<number, { done: (v: unknown) => void; fail: (e: Error) => void }>();
   let last = 0;
@@ -45,7 +44,7 @@ export async function openBench(): Promise<GraphBench> {
       waiting.set(id, { done: (v) => (clearTimeout(late), done(v as T)), fail: (e) => (clearTimeout(late), fail(e)) });
       worker.postMessage({ id, step, args } satisfies Asked);
     });
-  return { paper: (f) => ask("paper", f), again: (a) => ask("again", a), look: (a, b) => ask("look", a, b), draw: (a, b, c) => ask("draw", a, b, c), close: () => end("Closed.") };
+  return { paper: (f) => ask("paper", f), pictures: (a) => ask("pictures", a), choose: (a) => ask("choose", a), close: () => end("Closed.") };
 }
 
 function started(): Promise<Worker | null> {

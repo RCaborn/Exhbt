@@ -6,16 +6,22 @@ import { FORMAT_RULES, type Format } from "./exhbt/formats";
 import { tidyName } from "./folder/tidy";
 import type { IntakeItem } from "./draft-intake";
 import type { GraphBench } from "./graph-maker/open";
+import { graphRoad, type Asked } from "./graph-maker/road";
+import type { ToKeep } from "./graph-maker/steps";
+import { FOUND_QUESTION, NEW_GRAPH } from "./graph-question";
+import { dropWaiting, graphWaits, keepWaiting, readWaiting } from "./graph-waiting";
 import type { GraphAnswered, GraphAsked, GraphRefusal } from "./graph-wire";
 import type { InFile } from "./graphs/read";
 
 /**
  * A project's graph, made after its draft is stored (decision 0046, POST /api/exhbts/[id]/graph/plan). The files are read
- * while the draft is being written; the plan, the check, the search for the readings and the drawing follow once there
- * is a project, and the page that shows it says so (`useGraphNews`). It lives outside any page, so it carries on when
- * the draft form gives way to the editor, and it ends with the tab: the files are here and nowhere else.
+ * while the draft is being written. Once there is a project, Haiku plans the graph, code draws exactly that, and Haiku looks at
+ * the finished pictures and takes one or none; a plan that comes to nothing is tried once more. The page that shows the project
+ * says a graph is on its way (`useGraphNews`). All of this lives outside any page, so it carries on when the draft form gives way
+ * to the editor. The files are here and nowhere else, so it ends with the tab, unless they are kept for the next page (`waits`).
  *
- * Nothing here can hold up or undo a draft. Whatever goes wrong, the project keeps the chart the draft gave it.
+ * Nothing here can hold up or undo a draft. Whatever goes wrong, the project keeps the chart the draft gave it, and a
+ * picture that nobody has looked at is never shown.
  */
 
 export type GraphNews =
@@ -43,6 +49,7 @@ export function takeGraph(exhbtId: string): SectionOf<"graph"> | null {
   const n = news.get(exhbtId);
   if (n?.state !== "ready") return null;
   tell(exhbtId, null);
+  void readWaiting().then((w) => (w?.exhbtId === exhbtId ? dropWaiting() : undefined));
   return n.section;
 }
 
@@ -52,34 +59,77 @@ export type GraphHunt = {
   /** There is no draft: stops, and lets the files go. */
   drop(): void;
 };
+type How = {
+  /** The page may be left by a full page load, so the files are kept for the next one, and the server keeps each answer. */
+  waits?: boolean;
+  /** Settles once the page has a moment for the pictures, which are drawn where the page is. */
+  quiet?: () => Promise<unknown>;
+};
 
 /** One graph at a time in a tab, as the server takes one call at a time from a person. */
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Starts reading the person's files for a graph, beside their draft. Only for a person who gets the new graphs. */
-export function huntForGraph(items: IntakeItem[], notes: string): GraphHunt {
-  const bench = import("./graph-maker/open").then((m) => m.openBench());
-  const paper = bench.then(async (b) => b.paper(await filesOf(items, notes)));
-  // Looked at when the draft is stored, and by nobody when it never is.
-  paper.catch(() => undefined);
-  const close = () => void bench.then((b) => b.close()).catch(() => undefined);
+export function huntForGraph(items: IntakeItem[], notes: string, how: How = {}): GraphHunt {
+  const files = filesOf(items, notes), maker = makerOf(files);
   return {
     settle(exhbtId, format) {
-      if (!FORMAT_RULES[format].kinds.includes("graph")) return close();
+      if (!FORMAT_RULES[format].kinds.includes("graph")) return maker.close();
       tell(exhbtId, { state: "making" });
-      queue = queue.then(async () => {
-        try {
-          tell(exhbtId, await make(exhbtId, await bench, await paper));
-        } catch (e) {
-          console.error("no graph was made", (e as Error)?.message);
-          tell(exhbtId, null);
-        } finally {
-          close();
-        }
-      });
+      if (how.waits) {
+        void alone(async () => {
+          await keepWaiting({ exhbtId, at: Date.now(), files: await files });
+          await finish(exhbtId, maker, how);
+        });
+      } else queue = queue.then(() => finish(exhbtId, maker, how));
     },
-    drop: close,
+    drop: maker.close,
   };
+}
+
+let going: Promise<void> | null = null;
+/** Goes on with a graph that was still being made when its page was left, or hands over the one that was finished. Any page of the app may ask, and it is done once. */
+export const goOnWithGraph = (): Promise<void> => (going ??= goOn());
+async function goOn(): Promise<void> {
+  const first = await readWaiting();
+  if (!first) return;
+  if ("files" in first) tell(first.exhbtId, { state: "making" });
+  await alone(async () => {
+    // Another tab may have finished it, or somebody may have logged out, while this one waited its turn.
+    const w = await readWaiting();
+    if (w && "files" in w) return finish(w.exhbtId, makerOf(Promise.resolve(w.files)), { waits: true });
+    tell(first.exhbtId, w ? { state: "ready", section: w.section } : null);
+  });
+}
+
+/** One tab at a time, and the next as soon as that one closes or is left. A browser with no locks relies on the server, which answers each step once. */
+const alone = async (run: () => Promise<void>): Promise<void> => void (await (navigator.locks ? navigator.locks.request("exhbt-graph", run) : run()));
+
+/** The bench with the files read, or on its way. */
+type Maker = { bench: Promise<GraphBench>; paper: Promise<string | null>; close: () => void };
+function makerOf(files: Promise<InFile[]>): Maker {
+  const bench = import("./graph-maker/open").then((m) => m.openBench());
+  const paper = bench.then(async (b) => b.paper(await files));
+  // Looked at when the draft is stored, and by nobody when it never is.
+  paper.catch(() => undefined);
+  return { bench, paper, close: () => void bench.then((b) => b.close()).catch(() => undefined) };
+}
+
+/** Makes the graph and says what came of it. */
+async function finish(exhbtId: string, { bench, paper, close }: Maker, how: How): Promise<void> {
+  let came: GraphNews | null = null;
+  try {
+    came = await make(exhbtId, await bench, await paper, how);
+  } catch (e) {
+    console.error("no graph was made", (e as Error)?.message);
+  } finally {
+    close();
+  }
+  // Cut short on the way out: the next page takes it up from here.
+  if (how.waits && leaving) return;
+  // Somebody who logged out meanwhile has taken it out, and nothing of theirs goes back in.
+  if (how.waits && graphWaits()) await (came?.state === "ready" ? keepWaiting({ exhbtId, at: Date.now(), section: came.section }) : dropWaiting());
+  tell(exhbtId, came);
 }
 
 /** The files as the engine reads them. A scan or a photo goes as the words the AI reader gave, a name without what tidyName takes out. */
@@ -92,55 +142,70 @@ async function filesOf(items: IntakeItem[], notes: string): Promise<InFile[]> {
   return notes.trim() ? [...files, { name: "Notes.txt", bytes: words.encode(notes) }] : files;
 }
 
-async function make(exhbtId: string, bench: GraphBench, paper: string | null): Promise<GraphNews | null> {
+/** The whole road. Null when it stops with nothing to say: the project keeps the chart its draft gave it. */
+async function make(exhbtId: string, bench: GraphBench, paper: string | null, { waits = false, quiet }: How): Promise<GraphNews | null> {
   // No number anywhere: nothing to draw, and no call is made.
   if (!paper) return null;
-  const first = await ask(exhbtId, { step: "plan", paper });
-  if (first.refused && first.refused !== "ai") return null;
-  let second: unknown;
-  if (first.refused) second = (await ask(exhbtId, { step: "again", paper })).answer;
-  else {
-    const wrong = await bench.again(first.answer);
-    if (wrong) second = (await ask(exhbtId, { step: "again", paper, answer: first.answer, ask: wrong })).answer;
-  }
-  const look = first.answer === undefined && second === undefined ? null : await bench.look(first.answer, second);
-  // A look that fails isn't asked for twice: the engine's own stricter rules decide without it.
-  const looked = look ? (await ask(exhbtId, { step: "look", look })).answer : undefined;
-  const made = await bench.draw(first.answer, second, looked);
-  if (!made.graph) return none(exhbtId, made.question);
+  const came = await graphRoad({
+    paper,
+    ask: (body) => ask(exhbtId, body, waits),
+    pictures: bench.pictures,
+    photos: async (made) => {
+      await quiet?.();
+      return (await import("./graph-maker/photo")).photos(made.map((m) => m.g));
+    },
+    choose: bench.choose,
+  });
+  if (came === "stopped") return null;
+  return came === "none" ? none(exhbtId) : keep(exhbtId, came.graph);
+}
 
-  const { other, otherRows, ask: asks } = made.graph, unquoted = { ...asks, quotes: undefined };
-  // As it is; then with a number no sentence bears out left for the person to look at; then the other of the pair by itself.
-  for (const body of [{ ...made.graph }, { ...made.graph, ask: unquoted }, ...(other ? [{ recipe: other, rows: otherRows, ask: unquoted }] : [])]) {
-    const res = await fetch(`/api/exhbts/${exhbtId}/graph`, { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ sectionId: "graph-new", ...body }) });
+/** Has the server check it and keep it: as it is, then without the sentences said to bear a number out, then the other of the pair by itself. */
+async function keep(exhbtId: string, graph: ToKeep): Promise<GraphNews | null> {
+  const { other, otherRows, ask: asks } = graph, unquoted = { ...asks, quotes: undefined };
+  for (const body of [{ ...graph }, { ...graph, ask: unquoted }, ...(other ? [{ recipe: other, rows: otherRows, ask: unquoted }] : [])]) {
+    const res = await fetch(`/api/exhbts/${exhbtId}/graph`, { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ sectionId: NEW_GRAPH, ...body }) });
     const data = (await res.json().catch(() => ({}))) as { section?: SectionOf<"graph">; error?: string };
     if (res.ok && data.section) return { state: "ready", section: data.section };
     console.error("the graph wasn't kept", res.status, data.error);
     if (res.status !== 422) return null;
   }
-  return none(exhbtId, asks.questions[0] ?? null);
+  return none(exhbtId);
 }
 
 const JSON_TYPE = { "content-type": "application/json" };
 
-function none(exhbtId: string, question: string | null): GraphNews {
-  if (question) void fetch(`/api/exhbts/${exhbtId}/graph/plan`, { method: "PUT", headers: JSON_TYPE, body: JSON.stringify({ question }) }).catch(() => undefined);
-  return { state: "none", question };
+/** There is no graph to be had, so the person is asked the one thing that would make one. Never in Haiku's words. */
+function none(exhbtId: string): GraphNews {
+  void fetch(`/api/exhbts/${exhbtId}/graph/plan`, { method: "PUT", headers: JSON_TYPE, body: JSON.stringify({ question: FOUND_QUESTION }), keepalive: true }).catch(() => undefined);
+  return { state: "none", question: FOUND_QUESTION };
 }
 
-/** Another tab's call is waited for this many times, this long each. */
-const RUNNING = { tries: 12, ms: 4_000 };
+/** Another call is waited for this many times, this long each: a little longer than the server holds the place of one that was cut off. */
+const RUNNING = { tries: 17, ms: 4_000 };
 const NO_ANSWER_MS = 60_000;
 
-/** One call. An answer that never came counts as the AI's failure: it isn't sent again, since the server has spent it. */
-async function ask(exhbtId: string, body: GraphAsked): Promise<{ answer?: unknown; refused?: GraphRefusal }> {
+/** Whether this page is on its way out. A request it cuts short hasn't failed: the next page asks for the same answer. */
+let leaving = false;
+if (typeof window !== "undefined") {
+  addEventListener("pagehide", () => (leaving = true));
+  addEventListener("pageshow", () => (leaving = false));
+}
+
+/** One call. An answer that never came counts as the AI's failure: it isn't sent again, since the server has spent it. `hold`: the server keeps the answer, for whoever asks next. */
+async function ask(exhbtId: string, body: GraphAsked, hold: boolean): Promise<Asked> {
   for (let i = 0; ; i++) {
     try {
-      const res = await fetch(`/api/exhbts/${exhbtId}/graph/plan`, { method: "POST", headers: JSON_TYPE, body: JSON.stringify(body), signal: AbortSignal.timeout(NO_ANSWER_MS) });
+      const res = await fetch(`/api/exhbts/${exhbtId}/graph/plan`, { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ ...body, ...(hold && { hold }) }), signal: AbortSignal.timeout(NO_ANSWER_MS) });
       if (res.ok) return { answer: ((await res.json()) as GraphAnswered).answer };
       const { why } = (await res.json().catch(() => ({}))) as { why?: GraphRefusal };
+      // A project that isn't theirs, or is no longer there.
+      if (res.status === 404) return { refused: "session" };
+      // Spent, with no answer kept: it failed before this page was left.
+      if (why === "used" && hold) return { refused: "ai" };
       if (why !== "running" || i >= RUNNING.tries) return { refused: why ?? "ai" };
     } catch {
+      if (hold && leaving) return new Promise(() => undefined);
       return { refused: "ai" };
     }
     await new Promise((r) => setTimeout(r, RUNNING.ms));

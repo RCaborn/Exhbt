@@ -23,6 +23,9 @@ import { getStore, isGraphRowsFile, isSupabaseConfigured, supabaseAdmin, type St
 
 const SOURCE_NAME = "draft-source.txt";
 const AI_NAME = "ai-version.json";
+/** What the AI has answered about a graph whose page may have been left (holdAnswer, lib/graph-planning.ts). */
+const GRAPH_NAME = "graph-answers.json";
+const OURS: readonly (string | undefined)[] = [SOURCE_NAME, AI_NAME, GRAPH_NAME];
 const bytesOf = (s: string) => new TextEncoder().encode(s);
 const nameOf = (f: StoredFile) => f.path.split("/").pop();
 
@@ -51,7 +54,7 @@ async function getObject(file: StoredFile): Promise<string | null> {
  * Teammates are never given these (lib/team.ts): the source text includes the owner's own notes, and a teammate's
  * own project starts with no graph to draw the rows on.
  */
-export const isDraftHelperFile = (f: StoredFile) => isGraphRowsFile(f) || (f.kind === "source" && (nameOf(f) === SOURCE_NAME || nameOf(f) === AI_NAME));
+export const isDraftHelperFile = (f: StoredFile) => isGraphRowsFile(f) || (f.kind === "source" && OURS.includes(nameOf(f)));
 
 const every = async (userId: string, exhbtId: string, name: string): Promise<StoredFile[]> =>
   (await getStore().listFiles(userId, exhbtId)).filter((f) => f.kind === "source" && nameOf(f) === name);
@@ -104,6 +107,20 @@ export async function loadAiVersion(userId: string, exhbtId: string): Promise<Ai
   const f = await find(userId, exhbtId, AI_NAME);
   const raw = f ? await getObject(f) : null;
   return { ...readAiVersion(raw), ...(f && (raw === null || !isJsonObject(raw)) ? { unread: true as const } : {}) };
+}
+
+/** The AI's answers about one draft's graph, by step. */
+export type GraphAnswers = { draft: string; answers: Record<string, unknown> };
+export const saveGraphAnswers = (userId: string, exhbtId: string, kept: GraphAnswers): Promise<void> => write(userId, exhbtId, GRAPH_NAME, "application/json", JSON.stringify(kept));
+export async function loadGraphAnswers(userId: string, exhbtId: string): Promise<GraphAnswers | null> {
+  const f = await find(userId, exhbtId, GRAPH_NAME), raw = f && (await getObject(f));
+  if (!raw || !isJsonObject(raw)) return null;
+  const kept = JSON.parse(raw) as Partial<GraphAnswers>;
+  return typeof kept.draft === "string" && kept.answers && typeof kept.answers === "object" ? { draft: kept.draft, answers: kept.answers } : null;
+}
+/** The graph is made, or there is none: its answers go. */
+export async function dropGraphAnswers(userId: string, exhbtId: string): Promise<void> {
+  for (const f of await every(userId, exhbtId, GRAPH_NAME)) await deleteFile(userId, f.id);
 }
 
 /** Keeps what to ask the person when no graph could be drawn (decision 0046). False when there is no AI version to keep it with, or it can't be read just now. */

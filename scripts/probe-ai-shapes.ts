@@ -41,7 +41,7 @@ type Json = Record<string, unknown>;
 type OutputConfig = { effort: "low" | "medium" | "high"; format: { type: "json_schema"; schema: Json } };
 type Shape = { name: string; config: OutputConfig; kind: "app" | "growth" | "explore" };
 
-const cfg = (c: { effort: "low"; format: { type: "json_schema"; schema: Json } }): OutputConfig => ({ effort: c.effort, format: { type: "json_schema", schema: c.format.schema } });
+const cfg = (c: { effort: "low" | "medium"; format: { type: "json_schema"; schema: Json } }): OutputConfig => ({ effort: c.effort, format: { type: "json_schema", schema: c.format.schema } });
 
 /**
  * Every structured answer the app asks for, as the app sends it. The draft has two: "draft" chooses among the
@@ -57,8 +57,8 @@ const APP_SHAPES: Shape[] = [
   ),
   ...DRAFT_BLOCKS.map((b) => ({ name: `rewrite: ${b}`, config: cfg(rewriteOutputConfig(b)), kind: "app" as const })),
   { name: "figure pick", config: cfg(FIGURE_PICK_OUTPUT_CONFIG), kind: "app" },
-  { name: "graph: the plan and its follow-up", config: cfg(graphRequest({ step: "plan", material: "" }).output_config), kind: "app" },
-  { name: "graph: the second look", config: cfg(graphRequest({ step: "look", material: "" }).output_config), kind: "app" },
+  { name: "graph: the plan and its second try", config: cfg(graphRequest({ step: "plan", material: "" }).output_config), kind: "app" },
+  { name: "graph: the look at the pictures", config: cfg(graphRequest({ step: "eye", question: { finding: "", proof: "", pictures: [], paper: "" }, pngs: {} }).output_config), kind: "app" },
   { name: "job match", config: cfg(JOB_MATCH_OUTPUT_CONFIG), kind: "app" },
   { name: "job match: a page of tiles", config: cfg(TILES_MATCH_OUTPUT_CONFIG), kind: "app" },
   { name: "portfolio intro", config: cfg(INTRO_OUTPUT_CONFIG), kind: "app" },
