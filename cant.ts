@@ -370,7 +370,7 @@ const RULES: Record<string, Rule[]> = {
     nearly(floor("n")),
     (g) =>
       g.col("n")
-        ? each(g, (i) => g.val("n")[i] === 0 && { part: "n", why: "Nothing was counted here, so this row isn't drawn.", gone: true as const })
+        ? each(g, (i) => g.val("n")[i] === 0 && { part: "n", why: "A row counted at nought has nothing to draw. To leave it out, remove the row.", gone: true as const })
         : [],
     (g, t) => {
       const of = setting(g, "of", 0) as unknown;
