@@ -31,7 +31,7 @@ export function inksIn(p: Picture, b: Box, ground: Rgb, solid = false): Ink[] {
     else out.push({ ...q });
   }
   // The thin parts of a line are a fainter shade of its own ink, and aren't a second ink.
-  const shade = (q: Ink) => !solid && out.some((o) => o.n > q.n * 6 && far(o.colour, ground) > far(q.colour, ground) && alike(o.colour, q.colour, ground, false));
+  const shade = (q: Ink) => !solid && out.some((o) => o.n > q.n * 6 && chroma(o.colour) > 45 && Math.abs(((hue(o.colour) - hue(q.colour) + 540) % 360) - 180) < 25 && far(o.colour, ground) > far(q.colour, ground) && alike(o.colour, q.colour, ground, false));
   return out.filter((q) => q.n >= (far(q.colour, ground) < 45 ? 200 : 12) && !shade(q)).slice(0, 16);
 }
 

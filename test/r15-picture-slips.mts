@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { end, is } from "./ok";
 import { measure } from "../picture/measure";
+import { inksIn } from "../picture/ink";
+import { Picture, type Rgb } from "../picture/pixels";
 import { long, mixed } from "../picture/words";
 import type { PictureAnswer } from "../picture/ask";
 import { load, score, shaken, type Truth } from "./r15-picture-kit";
@@ -78,6 +80,20 @@ is("a long word is longer than a short one", long("Fertilised plots") > 3 * long
 is("two names given to each other are seen when their lengths differ", mixed(["Fertilised plots", "Bare"], [{ wide: 30, tall: 10 }, { wide: 110, tall: 12 }]));
 is("and when they are right nothing is said", !mixed(["Bare", "Fertilised plots"], [{ wide: 30, tall: 10 }, { wide: 110, tall: 12 }]));
 is("names of one length can't be told apart, so nothing is said", !mixed(["North", "West"], [{ wide: 36, tall: 10 }, { wide: 38, tall: 10 }]));
+{
+  // Two inks, a lot of the first and little of the second, on white.
+  const inks = (much: Rgb, little: Rgb) => {
+    const c = new Uint8Array(120 * 80 * 3).fill(255),
+      put = (l: number, t: number, r: number, b: number, k: Rgb) => {
+        for (let y = t; y < b; y++) for (let x = l; x < r; x++) c.set(k, (y * 120 + x) * 3);
+      };
+    put(5, 5, 60, 45, much);
+    put(70, 60, 95, 64, little);
+    return inksIn(new Picture({ w: 120, h: 80, c }), { l: 0, t: 0, r: 120, b: 80 }, [255, 255, 255]).length;
+  };
+  is("a thin part of a purple line is no second ink", inks([148, 1, 211], [186, 88, 226]) === 1);
+  is("a dark blue line beside a dark grey axis is one", inks([61, 64, 66], [37, 69, 99]) === 2);
+}
 {
   // The known limit: two names of about one length given to each other. The student's own look at the picture beside ours is the guard.
   const r = await go("late", (a) => {
