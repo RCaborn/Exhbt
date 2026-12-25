@@ -3,11 +3,11 @@ import { plainName } from "../../num";
 import { written } from "../../written";
 import { answers, cap, fine, finish, footAxis, groups, leftAxis, low, made, number, plainScale, r1, say, titleOf, under } from "../kit";
 import { big, count, nounsOf, ran, runsOf, tight, type Kin, type P } from "./shared";
-import { longs, measured, type Long } from "./long";
+import { longs, measured, overName, type Long } from "./long";
 import type { Graph, Material, Table, Vouched } from "../types";
 
 /**
- * One line measured twice, a beach or a river bed before and after: both profiles, and between them a thin stroke wherever one is over the other, dark where it went down
+ * One line measured twice, a river bed or a road before and after: both profiles, and between them a thin stroke wherever one is over the other, dark where it went down
  * and pale where it built up. The largest change stands where it happened. It is drawn only where the write-up's own largest change comes out of the two.
  */
 
@@ -101,7 +101,7 @@ function pairOf(t: Table, m: Material): Pair | null {
   if (t.from.kind === "doc-table") return null;
   const nums = t.cols.filter((c) => !c.made && c.num && c.type !== "date"),
     out: Pair[] = [],
-    take = (x: Long["x"], y: NonNullable<Long["y"]>, names: [string, string], A: P[], B: P[]) => {
+    take = (x: Long["x"], y: NonNullable<Long["y"]>, names: [string, string], A: P[], B: P[], ys: Long["cols"] = [y], own = false) => {
       const mx = measured(x, m),
         my = measured(y, m);
       if (!ALONG.test(plainName(x.name)) || !WHERE.test(mx.unit ?? "") || /\bdepth\b/i.test(plainName(y.name)) || A.length < 5 || B.length < 5)
@@ -111,14 +111,14 @@ function pairOf(t: Table, m: Material): Pair | null {
       if ([A, B].some((p) => new Set(p.map((q) => q[0])).size < p.length)) return;
       out.push({
         x: mx.name,
-        y: my.name,
+        y: own ? (overName(t)?.name ?? "") : my.name,
         xs: [A.map((p) => p[0]), B.map((p) => p[0])],
         ys: [A.map((p) => p[1]), B.map((p) => p[1])],
         names,
         ...(mx.unit ? { xu: mx.unit } : {}),
         ...(my.unit ? { yu: my.unit } : {}),
         dx: x.dp,
-        dy: y.dp,
+        dy: Math.max(...ys.map((c) => c.dp)),
         at: 0,
       });
     };
@@ -137,7 +137,7 @@ function pairOf(t: Table, m: Material): Pair | null {
     }
   for (const l of longs(t, m, 2)) {
     const side = (k: number) => l.rows.filter((r) => r.k === k).map((r): P => [r.x, r.y]);
-    take(l.x, l.y ?? l.cols[0]!, [cap(l.names[0]!), cap(l.names[1]!)], side(0), side(1));
+    take(l.x, l.y ?? l.cols[0]!, [cap(l.names[0]!), cap(l.names[1]!)], side(0), side(1), l.cols, !l.y);
   }
   for (const p of out) {
     const D = diffs(p.xs, p.ys);
@@ -197,7 +197,7 @@ export const between: Kin = {
             table: t.id,
             parts: { x: p.x, y: p.y },
             set: { kind: "between" },
-            says: `${low(p.y)} along ${low(p.x)}, ${p.names.join(" and ")}, with what went and what came between them`,
+            says: `${low(p.y || "the line")} along ${low(p.x)}, ${p.names.join(" and ")}, with what went and what came between them`,
           },
         ]
       : [];
@@ -234,7 +234,7 @@ export const between: Kin = {
             ),
           ],
         },
-        names: { name: "Visit", x: p.x, y: p.y, row: one, rows: many },
+        names: { name: "Visit", x: p.x, y: p.y || cap((told.measure ?? "").split(/,(?!\d)/)[0]!.trim()) || "Height", row: one, rows: many },
         set: { kind: "between" },
         y: ["y"],
         notes: ["Between two readings the line is taken to run straight."],
@@ -318,7 +318,7 @@ export const between: Kin = {
         way = { text: `${word}, ${number(d.x, g.col("x")?.dp ?? 0)}${xu ? ` ${xu}` : ""} out` },
         head = key ? big(s, t) : { text: t, weight: "b" as const };
       fine(s, "finding", "ink", `M${r1(px)} ${r1(y(a))}V${r1(y(b))}`, 2.4);
-      s.callout("finding", [[head, way]], { x: px, y: Math.min(y(a), y(b)), r: 3 }, box, { near: 14, far: 150, prefer: [0.6, -1], must: true });
+      s.callout("finding", [[head, way]], { x: px, y: Math.min(y(a), y(b)), r: 3 }, box, { near: 14, far: 230, prefer: [0.6, -1], must: key });
     }
     // Which line is which, near an end where they stand apart.
     const clear = q.D.filter((d) => [q.low, q.high].every((e) => Math.abs(d.x - e.x) > (hi - lo) * 0.04)),
@@ -343,7 +343,7 @@ export const between: Kin = {
     s.h = footAxis(s, x, XS.ticks, foot, left, right, g.name("x"));
     if (yu && yu === xu) {
       const by = Math.abs((y(1) - y(0)) / (x(1) - x(0)));
-      if (by > 1.6) under(s, `Heights are drawn about ${number(by, 0)} times steeper than they are.`);
+      if (by > 1.6) under(s, `Heights are drawn ${number(by, 0)} times too steep.`, s.below.length > 0);
     }
     answers(
       s,
@@ -357,7 +357,7 @@ export const between: Kin = {
     const q = readOf(g),
       H = s.tall ?? 180;
     s.h = H;
-    if (!q) return;
+    if (!q) return null;
     const ys = [...q.Y[0], ...q.Y[1]],
       xs = [...q.X[0], ...q.X[1]],
       x = plainScale(Math.min(...xs), Math.max(...xs), 8, s.w - 8).at,
@@ -380,13 +380,14 @@ export const between: Kin = {
         q.X[k].map((v, i): P => [x(v), y(q.Y[k][i]!)]),
         2,
       );
+    return [x, y];
   },
   count(g, short) {
     const R = runsOf(g),
       up = rising(g);
     if (R.length < 2) return count(g.n, "reading");
     return short
-      ? `Dark where it ${up ? "built up" : "went down"}, pale where it ${up ? "went down" : "built up"}.`
+      ? `Dark where it ${up ? "rose" : "dropped"}, pale where it ${up ? "dropped" : "rose"}.`
       : `${R[0]!.pts.length + R[1]!.pts.length} readings along one line. Dark strokes show where it ${up ? "built up" : "went down"}, pale where it ${up ? "went down" : "built up"}.`;
   },
   speak(g) {

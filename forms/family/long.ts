@@ -7,7 +7,13 @@ import type { Col } from "../../table";
 
 /** Readings along a measure that runs on, a line for each of several things: from a column that says whose each row is, or from a column for each thing. */
 export type Long = { names: string[]; rows: { k: number; x: number; y: number }[]; x: Col; y?: Col; by?: Col; cols: Col[]; blank: number };
-export const amounts = (t: Table): Col[] => t.cols.filter((c) => !c.made && !!c.num && (c.type === "number" || (c.type === "order" && !c.levels)));
+export const amounts = (t: Table): Col[] =>
+  t.cols.filter(
+    (c) =>
+      !c.made &&
+      !!c.num &&
+      (c.type === "number" || (c.type === "order" && !c.levels) || (c.type === "group" && !c.raw.some((r) => /[a-z]/i.test(r)))),
+  );
 /** Every way a table is several lines by a column of names, or by a column for each: the one with names first. */
 export function longs(t: Table, m: Material, most = 12): Long[] {
   const on = kept(t),
@@ -32,7 +38,7 @@ export function longs(t: Table, m: Material, most = 12): Long[] {
   }
   const x = nums.find((c) => c.gaps === 0 && on.every((i, k) => !k || c.num![i]! > c.num![on[k - 1]!]!)),
     ys = nums.filter((c) => c !== x && /[a-z]/i.test(c.name));
-  if (x && ys.length >= 2 && ys.length <= most && on.length >= 4 && new Set(ys.map((c) => c.unit ?? "")).size === 1)
+  if (x && ys.length >= 2 && ys.length <= most && on.length >= 4 && new Set(ys.flatMap((c) => (c.unit ? [c.unit] : []))).size <= 1)
     out.push({
       names: ys.map((c) => plainName(c.name)),
       rows: ys.flatMap((c, k) => on.flatMap((i) => (has(c, i) ? [{ k, x: x.num![i]!, y: c.num![i]! }] : []))),

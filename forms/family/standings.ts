@@ -1,5 +1,5 @@
 import { tickSize } from "../../draw/plane";
-import { answers, cap, dots, finish, footAxis, groups, low, made, namesIn, number, scale } from "../kit";
+import { answers, cap, dots, finish, footAxis, groups, low, made, namesIn, number, scale, titleOf, under } from "../kit";
 import {
   count,
   footSteps,
@@ -9,6 +9,7 @@ import {
   ORD,
   ran,
   runsOf,
+  stepsOf,
   stepText,
   wideOf,
   wrongWay,
@@ -38,7 +39,7 @@ function isPlaces(w: Wide): boolean {
     })
   );
 }
-/** The places the write-up gives by name, "Oak finished 9th in 2013-14 and 1st in 2025-26": how many of them these are, and how many they aren't. */
+/** The places the write-up gives by name, "Red finished 9th in 1998-99 and 1st in 2004-05": how many of them these are, and how many they aren't. */
 function agrees(w: Wide, at: (number | null)[][], m: Material): [number, number] {
   let yes = 0,
     no = 0,
@@ -65,7 +66,7 @@ function placesOf(t: Table, m: Material): Places | null {
   // Worked out from points only where the write-up says they were, and where they come out as it says.
   const how = m.sentences.find((q) => /\b(?:rank\w*|placed|order(?:ed)?|position\w*)\b/i.test(q.text) && /\b(?:by|using|from|on)\b/i.test(q.text));
   if (!how) return null;
-  // Points and goal difference are two tables of one shape. The one the sentence names first is what they were ranked by.
+  // Points and wins are two tables of one shape. The one the sentence names first is what they were ranked by.
   const said = (q: Table) => {
       const i = q.from.part ? how.text.toLowerCase().indexOf(q.from.part.toLowerCase()) : -1;
       return i < 0 ? Infinity : i;
@@ -241,10 +242,13 @@ export const standings: Kin = {
         "end",
       );
     }
+    // Where some are dark the rest are grey, and the second dark one is black, so that the two can be told apart where they cross.
+    const named = R.filter((r) => isDark(g, r.name)).sort((a, b) => titleOf(g).indexOf(a.name) - titleOf(g).indexOf(b.name)),
+      rest = named.length ? ("quiet" as const) : ("soft" as const);
     const line = (r: Run, dark: boolean) => {
       let run: P[] = [];
       const put = () => {
-        if (run.length > 1) ran(s, dark ? "finding" : "marks", dark ? "strong" : "soft", run, dark ? 2.8 : 1.4);
+        if (run.length > 1) ran(s, dark ? "finding" : "marks", dark ? (r === named[1] ? "ink" : "strong") : rest, run, dark ? 2.8 : 1.4);
         run = [];
       };
       r.pts.forEach((p, i) => {
@@ -256,7 +260,7 @@ export const standings: Kin = {
       dots(
         s,
         dark ? "finding" : "marks",
-        dark ? "strong" : "soft",
+        dark ? "strong" : rest,
         r.pts.map((p): P => [x(p.x), y(p.y)]),
         dark ? (s.phone ? 4.2 : 5) : s.phone ? 2.4 : 2.8,
       );
@@ -288,7 +292,14 @@ export const standings: Kin = {
           box = { x: px + 10, y: y(last(r).y) - z * 0.62, w, h: z * 1.24 };
         if (box.x + w < right - 6 && s.room.free(box, 2) && !s.room.under(box))
           s.write("groups", [{ text: r.name, row: true, tone: "muted" }], box.x, box.y);
+        else under(s, `${r.name}\u2019s line stops after ${stepText(g, last(r).x)}.`);
       }
+    // A season nobody played is a step the table hasn't got: the lines run past it, and the words say so.
+    const V = stepsOf(S.map((v) => stepText(g, v).replace(/\u2013/g, "-"))),
+      by = V && V.length > 2 ? Math.min(...V.slice(1).map((q, i) => q.v - V[i]!.v)) : 0;
+    V?.forEach((q, i) => {
+      if (i && q.v - V[i - 1]!.v > by) under(s, `No ${low(g.name("when"))} between ${stepText(g, S[i - 1]!)} and ${stepText(g, S[i]!)}.`);
+    });
     s.h = footAxis(s, x, footSteps(g, s, S, right - left, tickSize(s)), foot, left, right, "");
     const all = R.flatMap((r) =>
       r.pts.map((p) => ({ x: x(p.x), y: y(p.y), k: p.i, shade: isDark(g, r.name) ? ("strong" as const) : ("soft" as const) })),
@@ -307,13 +318,15 @@ export const standings: Kin = {
       n = Math.max(...R.flatMap((r) => r.pts.map((p) => p.y)), 1),
       x = scale(S[0]!, S.at(-1)!, 8, s.w - 8),
       y = scale(1, n, 8, (s.tall ?? 180) - 8);
+    const named = R.filter((r) => isDark(g, r.name)).sort((a, b) => titleOf(g).indexOf(a.name) - titleOf(g).indexOf(b.name));
     s.h = s.tall ?? 180;
     for (const d of [false, true])
       for (const r of R.filter((q) => isDark(g, q.name) === d)) {
         const p = r.pts.map((q): P => [x(q.x), y(q.y)]);
-        ran(s, d ? "finding" : "marks", d ? "strong" : "soft", p, d ? 3.4 : 1.3);
+        ran(s, d ? "finding" : "marks", d ? (r === named[1] ? "ink" : "strong") : named.length ? "quiet" : "soft", p, d ? 3.4 : 1.3);
         if (d) dots(s, "finding", "strong", [p[0]!, p.at(-1)!], 5);
       }
+    return [x, y];
   },
   count(g, short) {
     const R = runsOf(g),

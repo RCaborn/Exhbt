@@ -52,7 +52,7 @@ function stated(m: Material, table: string, rows: readonly R[], name: string | n
   return out;
 }
 
-/** "Posters and lid labels cut ...": what was done, from the title, where the write-up says it of the step the upright line stands at. */
+/** "Fines and texts cut ...": what was done, from the title, where the write-up says it of the step the upright line stands at. */
 function doneAt(title: string, step: number, m: Material): string | null {
   const who =
     /^(.{3,40}?)\s(?:cut|cuts|lowered|raised|lifted|reduced|halved|doubled|boosted|slowed|sped up|brought|sent|pushed|drove|made|helped|shrank)\b/i

@@ -24,7 +24,7 @@ import type { Form, Graph, Material, Scene, Table, Vouched } from "../types";
 
 /**
  * What a whole was made of as time passed: one upright stroke for each step, from nothing to all of it, cut into its parts. The parts the finding is about stand together
- * at the foot, so that how high they reach is their share. Where the write-up adds some of the parts together under a name of its own, "fossil fuels", so does the picture.
+ * at the foot, so that how high they reach is their share. Where the write-up adds some of the parts together under a name of its own, "the clay minerals", so does the picture.
  */
 
 type Sum = { name: string; of: string[] };
@@ -171,7 +171,7 @@ export const parts: Kin = {
       q = sharesOf(t, m);
     if (!q) return { miss: "no shares to draw" };
     const w = q.w,
-      // A sum is drawn where the title says its name: "fossil fuels".
+      // A sum is drawn where the title says its name: "the clay minerals".
       sum = q.sums.find((s) =>
         s.name
           .toLowerCase()
@@ -341,7 +341,7 @@ export const parts: Kin = {
     const v = viewOf(g),
       H = s.tall ?? 180;
     s.h = H;
-    if (!v.xs.length) return;
+    if (!v.xs.length) return null;
     const order = stacked(v),
       by = Math.ceil(v.xs.length / 30),
       xs = v.xs.filter((_, i) => i % by === 0 || i === v.xs.length - 1),
@@ -359,6 +359,7 @@ export const parts: Kin = {
     const wide = Math.min(5, ((s.w - 16) / xs.length) * 0.55);
     fine(s, "marks", "soft", d.soft, wide);
     fine(s, "finding", "strong", d.strong, wide);
+    return [(q) => x(xs.indexOf(q)), () => y(50)];
   },
   count(g, short) {
     const v = viewOf(g),

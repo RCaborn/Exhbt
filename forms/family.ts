@@ -1,4 +1,4 @@
-import { set } from "./kit";
+import { answers, set } from "./kit";
 import { between } from "./family/between";
 import { halving } from "./family/halving";
 import { parts } from "./family/parts";
@@ -6,7 +6,7 @@ import { pattern } from "./family/pattern";
 import { powers } from "./family/powers";
 import { standings } from "./family/standings";
 import { starts } from "./family/starts";
-import { runsOf, type Kin } from "./family/shared";
+import { isDark, runsOf, type Kin } from "./family/shared";
 import type { Form, Graph } from "./types";
 
 const KINDS: Record<string, Kin> = { standings, parts, powers, halving, starts, between, pattern };
@@ -30,8 +30,17 @@ export const family: Form = {
     else s.h = 60;
   },
   tile: (s, g) => {
-    if (runsOf(g).length) of(g).tile(s, g);
-    else s.h = s.tall ?? 60;
+    const at = runsOf(g).length ? of(g).tile(s, g) : null;
+    if (!at) {
+      s.h = s.tall ?? 60;
+      return;
+    }
+    const marks = runsOf(g)
+      .flatMap((r) =>
+        r.pts.map((p) => ({ x: at[0](p.x), y: at[1](p.y), k: p.i, shade: isDark(g, r.name) ? ("strong" as const) : ("soft" as const) })),
+      )
+      .filter((q) => q.x >= 0 && q.x <= s.w && Number.isFinite(q.y));
+    answers(s, family, g, marks);
   },
   count: (g, short) => ask(g, (k) => k.count(g, short), NONE),
   speak: (g) => ask(g, (k) => k.speak(g), NONE),

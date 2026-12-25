@@ -14,7 +14,10 @@ export interface Kin {
   made(f: Form, o: Offer, told: Told, m: Material): Made;
   facts(g: Graph): Vouched[];
   draw(f: Form, s: Scene, g: Graph): void;
-  tile(s: Scene, g: Graph): void;
+  /** The small picture, and the two scales it was drawn on, from which a press finds its reading. */ tile(
+    s: Scene,
+    g: Graph,
+  ): [(x: number) => number, (y: number) => number] | null;
   count(g: Graph, short: boolean): string;
   speak(g: Graph): string;
   table(g: Graph): Sheet;
@@ -43,7 +46,7 @@ export function tight(lo: number, hi: number, a: number, b: number, o: { n?: num
 
 export type Step = { v: number; text: string };
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
-/** Headings or cells that are steps in an order, every one written the same way and each later than the last: "2013-14", "Week 3", "1990", "Mar". Null where one isn't. */
+/** Headings or cells that are steps in an order, every one written the same way and each later than the last: "1998-99", "Week 3", "1990", "Mar". Null where one isn't. */
 export function stepsOf(names: readonly string[]): Step[] | null {
   if (names.length < 2) return null;
   const read = (n: string): [string, number] | null => {
@@ -113,7 +116,7 @@ export function wideOf(t: Table): Wide | null {
   );
   if (!x || rows.length < 4) return null;
   const on = nums.filter((c) => c !== x && !ALL.test(plainName(c.name)) && /[a-z]/i.test(c.name)),
-    units = new Set(on.map((c) => c.unit ?? ""));
+    /* A unit the write-up gave to some of the columns holds for the rest. */ units = new Set(on.flatMap((c) => (c.unit ? [c.unit] : [])));
   if (on.length < 3 || on.length > 30 || units.size > 1) return null;
   return {
     whos: on.map((c) => plainName(c.name)),
@@ -121,7 +124,7 @@ export function wideOf(t: Table): Wide | null {
     Y: on.map((c) => rows.map((i) => (has(c, i) ? c.num![i]! : null))),
     who: "",
     step: plainName(x.name),
-    ...(on[0]!.unit ? { unit: on[0]!.unit } : {}),
+    ...(units.size ? { unit: [...units][0]! } : {}),
     dp: Math.max(...on.map((c) => c.dp)),
     x,
     cols: on,
@@ -130,7 +133,7 @@ export function wideOf(t: Table): Wide | null {
 
 /* ---------------- words ---------------- */
 
-/** A name as the write-up writes it where the file has it in small letters or in code: "euler" is Euler, and "rk4" is RK4. */
+/** A name as the write-up writes it where the file has it in small letters or in code: "turing" is Turing, and "x2b" is X2B. */
 export function writtenAs(name: string, text: string): string {
   const n = name.replace(/_/g, " ").trim();
   if (!n || /[A-Z]/.test(n)) return n;
@@ -147,7 +150,7 @@ export function nounsOf(told: Told, head: string): [string, string] {
 }
 export const ORD = (n: number): string => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
-/** The clauses of a title, each with the names it speaks of: "Oak rose while Elm fell" is two. */
+/** The clauses of a title, each with the names it speaks of: "Red rose while Blue fell" is two. */
 export const clauses = (title: string): string[] => title.split(/\b(?:while|whereas|but|and|as)\b|[,;]/i);
 const UPS =
     /\b(?:rose|rise[ns]?|rising|climb\w*|improv\w*|(?:moved|went|gone|going) up|up|grew|grow[ns]?|gain(?:ed|s)|increas\w+|overt(?:ook|akes?))\b/i,

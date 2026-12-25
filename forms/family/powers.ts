@@ -237,7 +237,7 @@ export const powers: Kin = {
     }
     const box = { x: left + 4, y: top - 4, w: right - left - 4, h: foot - top };
     for (const q of F) {
-      const name = { text: q.r.name, weight: "b" as const, size: s.tag + 2 },
+      const name = { text: cap(q.r.name), weight: "b" as const, size: s.tag + 2 },
         slope = `slope ${number(q.b, 2)}`,
         theory = q.theory ? `theory ${number(q.theory, q.theory % 1 ? 1 : 0)}` : "",
         lines = [
@@ -281,7 +281,7 @@ export const powers: Kin = {
     const pts = runsOf(g).flatMap((r) => r.pts.filter((p) => p.x > 0 && p.y > 0)),
       H = s.tall ?? 180;
     s.h = H;
-    if (!pts.length) return;
+    if (!pts.length) return null;
     const x = scale(Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x)), 12, s.w - 12, true),
       y = scale(Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y)), H - 12, 12, true),
       used = new Set(fitsOf(g).flatMap((q) => q.on.map((p) => p.i)));
@@ -308,6 +308,7 @@ export const powers: Kin = {
         4,
       );
     }
+    return [x, y];
   },
   count(g, short) {
     const F = fitsOf(g),

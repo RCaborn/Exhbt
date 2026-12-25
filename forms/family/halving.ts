@@ -45,6 +45,7 @@ function fallOf(t: Table, m: Material): Fall | null {
   for (const l of longs(t, m)) {
     const unit = clockUnit(l.x);
     if (!unit && !/\b(?:time|hours?|minutes?|seconds?|days?|years?)\b/i.test(plainName(l.x.name))) continue;
+    if (/\b(?:depth|distance|height|length|position|width)\b/i.test(plainName(l.x.name))) continue;
     if (l.rows.some((r) => r.y < 0) || l.rows.length < 8) continue;
     // Each one's own time stands in a table of the write-up's, or in a sentence of its own.
     const each = m.tables.find((q) => q.id !== t.id && q.cols.some((c) => re.test(plainName(c.name)) && c.num)),
@@ -84,7 +85,9 @@ function fallOf(t: Table, m: Material): Fall | null {
     if (hit < Math.max(2, l.names.length * 0.7)) {
       // Only an average is given: it has to be the average of these.
       const avg = T.reduce((a, b) => a + b, 0) / T.length,
-        near = m.sentences.filter((q) => re.test(q.text)).flatMap((q) => written(q.text));
+        near = m.sentences
+          .filter((q) => re.test(q.text))
+          .flatMap((q) => written(q.text).filter((w) => w.dp > 0 || !!w.unit || /^\s(?:sec|min|hour|day|week|year)/i.test(q.text.slice(w.end))));
       if (!last || !near.some((w) => w.v !== 0 && Math.abs(w.v - avg) <= 0.5 * 10 ** -w.dp)) continue;
     }
     return { l, from, to, way, ...(unit ? { unit } : {}), x: l.x.name };
@@ -317,7 +320,7 @@ export const halving: Kin = {
       H = s.tall ?? 180,
       pts = R.flatMap((r) => r.pts.filter((p) => p.y > 0));
     s.h = H;
-    if (!pts.length) return;
+    if (!pts.length) return null;
     const x = scale(Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x)), 10, s.w - 10),
       y = scale(Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y)), H - 10, 10, true);
     for (const r of R)
@@ -336,6 +339,7 @@ export const halving: Kin = {
         [q.on[0]!.x, q.on.at(-1)!.x].map((v): P => [x(v), y(q.at(v))]),
         2.6,
       );
+    return [x, y];
   },
   count(g, short) {
     const R = runsOf(g),

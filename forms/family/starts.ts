@@ -271,6 +271,7 @@ export const starts: Kin = {
       R.map((r): P => [x(spotOf(g, r).x), y(spotOf(g, r).y)]),
       5,
     );
+    return [x, y];
   },
   count(g, short) {
     const R = runsOf(g),
