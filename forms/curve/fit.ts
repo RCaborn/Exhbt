@@ -1,8 +1,8 @@
-import { answers, cap, colOf, dark, finish, fitRows, footAxis, has, headed, kept, leftAxis, low, made as column, groups, number, r1, say, scale, set, tickSize, ticks, titleOf, EDGE, LEAD } from "../kit";
+import { cap, colOf, dark, finish, fitRows, footAxis, has, headed, kept, leftAxis, low, made as column, groups, number, r1, say, scale, set, tickSize, ticks, titleOf, EDGE, LEAD } from "../kit";
 import { leftRoom } from "../../draw/plane";
 import { plainName } from "../../num";
 import { fit as leastSquares } from "./line";
-import { agrees, alikeUnits, bare, inWords, joined, mean, saysOf, specks, wordsBy, type Kind, type P } from "./shared";
+import { answers, agrees, alikeUnits, bare, inWords, joined, mean, saysOf, specks, wordsBy, type Kind, type P } from "./shared";
 import type { Col } from "../../table";
 import type { Graph, Material, Offer, Scene, Table, Vouched } from "../types";
 
@@ -83,7 +83,7 @@ export const fit: Kind = {
       const name = fitRows(s, u.name, nameW - 12, on ? "b" : "r", 2); s.write("groups", name.map((text) => ({ text, weight: on ? "b" as const : "r" as const })), 0, Y - name.length * z * LEAD / 2); const times = `\u00d7${number(u.times, Number.isInteger(u.times) ? 0 : 1)}`, tw = s.m(times, ts, "r"), mid = (px + X2) / 2; if (u.times !== 1 && X2 - px > tw + 22) s.write("ground", [{ text: times, size: ts, tone: "muted" }], mid, Y - ts * LEAD - 3, "middle", { halo: true });
       s.write("finding", [{ text: number(u.is, dpOf(g)), ...(on ? { size: big, weight: "f" as const } : { weight: "b" as const }) }], X2 + 10, Y - (on ? big : z) * LEAD / 2, "start", { halo: true }); marks.push({ x: X2, y: Y, k: u.rows[0]!, shade });
     }
-    if (!s.phone) { const w = s.w - EDGE - plotR - 30; if (w > 150) s.write("ground", note(g, c).map((text) => ({ text, tone: "muted" as const, size: ts })), plotR + 30, top + 6, "start"); } answers(s, f, g, marks, hot.map((u) => u.rows[0]!));
+    if (!s.phone) { const w = s.w - EDGE - plotR - 30; if (w > 150) s.write("ground", note(g, c).flatMap((text) => (s.m(text, ts, "r") <= w ? [text] : fitRows(s, text, w * z / ts, "r", 2))).map((text) => ({ text, tone: "muted" as const, size: ts })), plotR + 30, top + 6, "start"); } answers(s, f, g, marks, hot.map((u) => u.rows[0]!));
   },
   tile(f, s, g) {
     const c = calOf(g); if (!c) return; const H = s.tall ?? s.w * 0.75, U = c.unknowns, hot = strong(g, c), xmax = Math.max(c.top, ...U.map((u) => u.is)), x = scale(0, xmax, 10, s.w - 10), up = U.length ? H * 0.5 : H - 20, y = scale(Math.min(0, c.a), Math.max(...c.pts.map((p) => p.y)), up, 10), marks: { x: number; y: number; k: number; shade: "strong" | "soft" }[] = []; s.h = H;

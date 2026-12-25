@@ -1,6 +1,6 @@
 import { written, type Written } from "../../written";
 import { normaliseUnit, plainName } from "../../num";
-import { cap, headed, kept, low, number, r1, say, set, LEAD, type Axis } from "../kit";
+import { answers as reply, cap, headed, kept, low, number, r1, say, set, LEAD, type Axis } from "../kit";
 import type { Around, Fault, Form, Made, Material, Offer, Readout, Scene, Shade, Sheet, Table, Told, Vouched } from "../types";
 import type { Col } from "../../table";
 import type { Box } from "../../draw/place";
@@ -78,6 +78,11 @@ export { headed };
 /** A column called "Minutes" or "Days" is a clock, and its name is its unit. */
 export const clockUnit = (c: Col): string | undefined => c.unit ?? ({ seconds: "s", second: "s", secs: "s", minutes: "min", minute: "min", mins: "min", hours: "h", hour: "h", hrs: "h", days: "days" } as Record<string, string>)[plainName(c.name).toLowerCase()];
 
+/** Whether the write-up sets one measure against another: "stress against strain", "current-voltage". */
+export const against = (y: string, x: string, m: Material): boolean => { const w = (n: string) => plainName(n).toLowerCase().split(/[^\p{L}\d]+/u).filter((q) => q.length > 3)[0], a = w(y), b = w(x); return !!a && !!b && m.sentences.some((q) => { const s = q.text.toLowerCase(), i = s.indexOf(a), j = s.indexOf(b, i + 1); return i >= 0 && j > i && j - i < 60 && /\b(?:against|versus|vs|along|by)\b|^\S*\s?[-\u2013]\s?$/.test(s.slice(i, j)); }); };
+/** The marks that answer a press, the finding's before the rest whatever was drawn first. */
+export function answers(s: Scene, f: Form, g: Graph, marks: readonly { x: number; y: number; k: number; shade: "strong" | "soft" | "quiet" }[], first: readonly number[] = []): void { const on = (q: { shade: string }) => (q.shade === "strong" ? 0 : 1); reply(s, f, g, [...marks].sort((a, b) => on(a) - on(b)), first); }
+
 /* ---------------- drawing ---------------- */
 
 /** Dots too many to tell apart by shape: one path, one place each to half a pixel, always round, so that thousands stay quick to draw. */
@@ -95,6 +100,14 @@ export function slim(pts: readonly P[], tol: number): P[] {
 }
 /** A run of thousands as the middle of each few pixels of its own way, for a tile. Its two ends stay. */
 export function thinned(pts: readonly P[], step = 3, tol = 0.5): P[] { const out: P[] = []; let q: P[] = []; const put = () => { if (q.length) out.push([mean(q.map((p) => p[0])), mean(q.map((p) => p[1]))]); q = []; }; for (const p of pts) { if (q.length && Math.hypot(p[0] - q[0]![0], p[1] - q[0]![1]) > step) put(); q.push(p); } put(); if (pts.length > 1) { out[0] = pts[0]!; out[out.length - 1] = pts.at(-1)!; } return slim(out, tol); }
+/**
+ * Thousands of readings as a line a small picture can hold: the middle of each few pixels across, with both ends of the climb kept where one is steep, as in the narrow
+ * bands of a spectrum.
+ */
+export function binned(pts: readonly P[], wide: number, tol: number): P[] {
+  const bins = new Map<number, P[]>(); for (const p of pts) { const k = Math.floor(p[0] / wide); (bins.get(k) ?? bins.set(k, []).get(k)!).push(p); } const all = [...bins.values()].map((q) => { let lo = q[0]!, hi = q[0]!; for (const p of q) { if (p[1] < lo[1]) lo = p; if (p[1] > hi[1]) hi = p; } return { q, lo, hi, tall: hi[1] - lo[1] }; }), usual = all.map((b) => b.tall).sort((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0;
+  return slim(all.flatMap((b): P[] => (b.tall > Math.max(usual * 2.2, 6) ? pts.indexOf(b.lo) < pts.indexOf(b.hi) ? [b.lo, b.hi] : [b.hi, b.lo] : [[mean(b.q.map((p) => p[0])), mean(b.q.map((p) => p[1]))]])), tol);
+}
 /** A picked-out point: a ring in ink with the page showing through it. */
 export function pin(s: Scene, layer: Layer, x: number, y: number, r = s.phone ? 4.6 : 5): void { s.add(layer, `<circle class="gx-under gx-fill" cx="${r1(x)}" cy="${r1(y)}" r="${r1(r + 1.6)}"/><circle class="gx-ring" cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}"/>`); s.room.hold({ x: x - r - 1, y: y - r - 1, w: 2 * r + 2, h: 2 * r + 2 }, "mark"); }
 /** A finding's number and its words, one over the other or side by side. */
