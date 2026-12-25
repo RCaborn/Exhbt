@@ -13,7 +13,7 @@ import type { Material, Table } from "../types";
  */
 export type Dot = { x: number; y: number; g: number; row: number; out?: string };
 export type Told1 = { key: string; g: number; dp: number; w: Say; n?: number; word?: string };
-export type Found = { t: Table; fam: Family; how: string; x: Col; y: Yard; names: string[]; byCol?: string; dots: Dot[]; kelvins: boolean; told: Told1[]; score: number; f0?: number; q?: number; high?: boolean; econ?: number; /** The gain the cut-off is counted 3 dB down from. */ flat?: number };
+export type Found = { t: Table; fam: Family; how: string; x: Col; y: Yard; names: string[]; byCol?: string; dots: Dot[]; kelvins: boolean; told: Told1[]; score: number; f0?: number; q?: number; high?: boolean; econ?: number; /** The gain the cut-off is counted 3 dB down from. */ flat?: number; /** The readings lie so near the curve that one two-figure number of it is enough to know it by. */ close?: boolean };
 
 /** One number a fit gives, and the words a write-up gives it in. */
 export type Read = { key: string; v: number; re: RegExp; least?: number; dp?: number; not?: RegExp };
@@ -27,7 +27,7 @@ export function readsOf(f: Family, c: Curve): Read[] {
   if (f === "quad") return [{ key: "at", v: p.at!, re: /\bpeak\w*|\bmaxim\w+|\bminim\w+|\boptim\w+|\bbest\b|\bturning\b|\bhighest\b|\blowest\b|\btop\b/i }, { key: "top", v: p.top!, re: /\bpeak\w*|\bmaxim\w+|\bminim\w+|\bgiving\b|\bhighest\b|\blowest\b|\btop\b/i }, ...r2];
   if (f === "sat") return [{ key: "km", v: p.km!, re: /\bK_?(?:m|s|d|M|app)\b|\bhalf\b|\bconstant\b/ }, { key: "top", v: p.top!, re: /\bV_?max\b|\bmaxim\w+|\bcapacity\b|\bplateau\b|\bq_?m(?:ax)?\b|\btop\b|\bsaturat\w+/i }, ...r2];
   if (f === "sig") return [{ key: "mid", v: p.mid!, re: /\b[EILG][CD]_?50\b|\bmid-?point\b|\bhalf\w*|\binflec\w+|\bthreshold\b/i }, { key: "hill", v: p.hill ?? NaN, re: /\bHill\b|\bslope\b/i }, { key: "rate", v: p.rate ?? NaN, re: /\brate\b|\bconstant\b/i }, { key: "top", v: p.top!, re: /\bmaxim\w+|\bcapacity\b|\bplateau\b|\btop\b|\bceiling\b/i }, ...r2];
-  if (f === "rise") return [{ key: "tau", v: p.tau!, re: /\btime constant\b|\btau\b|\u03c4/i }, { key: "top", v: p.top!, re: /\bmaxim\w+|\bplateau\b|\bfinal\b|\bsettle\w*|\bsteady\b/i }, ...r2];
+  if (f === "rise") return [{ key: "tau", v: p.tau!, re: /\btime constant\b|\btau\b|\u03c4/i }, { key: "top", v: p.top!, re: /\bmaxim\w+|\bplateau\b|\bfinal\b|\bsettle\w*|\bsteady\b|\blevel\w* (?:off|out)\b/i }, ...r2];
   if (f === "log") return [{ key: "n", v: p.b!, re: /\bslope\b|\bgradient\b|\bcoefficient\b/i }, ...r2]; return [];
 }
 /** The numbers that are the fit's own. The rest (R squared) say how well it went and could stand beside many. */
@@ -54,7 +54,7 @@ export function fittedIn(m: Material): Found[] {
         const main = told.filter((q) => MAIN.has(q.key)); if (!main.length || names.length && new Set(main.map((q) => q.g)).size < Math.min(names.length, 2)) continue;
         // A worked-out column has more to answer for: its own average, spread and ends are looked for as well.
         const V = live.map((d) => d.y).sort((a, b) => a - b), mean = V.reduce((a, b) => a + b, 0) / V.length, sd = Math.sqrt(V.reduce((n, v) => n + (v - mean) ** 2, 0) / (V.length - 1)), about = y.of.length > 1 ? [[mean, /\bmean\b|\baverage\b/i], [sd, /\bSD\b|\bstandard deviation\b/i], [V[0]!, /\bfrom\b|\brang\w+|\blowest\b/i], [V.at(-1)!, /\bto\b|\brang\w+|\bhighest\b/i]] as [number, RegExp][] : [], extra = about.reduce((n, [v, re]) => { const w = heard(says, v, re, { least: 2 }); return n + (w && !used.has(w) ? figures(w.text) : 0); }, 0), figs = told.reduce((n, q) => n + figures(q.w.text), 0);
-        got.push({ t, fam, how, x, y, names, ...(byCol ? { byCol } : {}), dots, kelvins, told, score: figs + extra * 0.5, ...(econ !== undefined ? { econ } : {}) });
+        got.push({ t, fam, how, x, y, names, ...(byCol ? { byCol } : {}), dots, kelvins, told, score: figs + extra * 0.5, close: cs.every((c) => c!.r2 >= 0.9), ...(econ !== undefined ? { econ } : {}) });
       }
     };
     const dotsOf = (x: Col, y: Yard, gone1: Map<number, string>, g: (i: number) => number): Dot[] => all.flatMap((i) => (has(x, i) && y.vals[i] !== null && g(i) >= 0 ? [{ x: x.num![i]!, y: y.vals[i]!, g: g(i), row: i, ...(gone1.has(i) ? { out: gone1.get(i) || "left out" } : {}) }] : []));
@@ -68,7 +68,7 @@ export function fittedIn(m: Material): Found[] {
       // One column for each group: "Time, Bare, Lagged, Foil".
       const wide = Y.filter((y) => y.of.length === 1 && y.of[0] !== x && y.of[0]!.type === "number"), like = wide.filter((y) => y.unit === wide[0]?.unit); if (fam !== "straight" && like.length >= 2 && like.length <= 6 && xs.indexOf(x) === 0) for (const gone1 of outs) attempt(fam, x, { ...like[0]!, name: sharedName(like.map((y) => y.name)) }, like.flatMap((y, g) => dotsOf(x, y, gone1, () => g)), like.map((y) => y.name.replace(sharedName(like.map((q) => q.name)), "").trim() || y.name));
     }
-    out.push(...got.filter((f) => f.score >= 3 + Math.log10(Math.max(1, tries / 4)) - (f.told.length > 1 ? 0.5 : 0)));
+    out.push(...got.filter((f) => f.score >= 3 + Math.log10(Math.max(1, tries / 8)) - (f.told.length > 1 ? 0.5 : 0) - (f.close ? 1 : 0)));
   }
   // The one with the most of the write-up's figures, on the readings themselves rather than on averages of them.
   out.sort((a, b) => b.score - a.score || b.dots.length - a.dots.length || a.told.length - b.told.length); return out;
