@@ -55,7 +55,7 @@ const WANT: Record<string, Want> = {
   "bare-letter": { title: "Loam sprouted best", has: [/Seeds that sprouted, tray P\b/, /\b88%/, /\b62%/], not: [/tray P, %/, /88 P|62 P/] },
   "rows-unsaid": {
     title: "Most pupils held a plank for longer in June",
-    has: [/8 pupils/, /T7 left out/, /June is missing for T6/],
+    has: [/8 pupils/, /1 pupil left out/, /June is missing for one pupil/],
     not: [/ten pupils/i],
   },
   "months-across": { title: "Mill pond warmed most by July", has: [/Temperature, °C/, /Apr/, /Jul/, /\b9\b/] },
