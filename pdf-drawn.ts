@@ -1,29 +1,13 @@
+import type { Doc, Graph } from "./drawn";
 import { squash } from "./num";
 import { GRID_ROWS, type RawTable, type ReadFile } from "./read";
 
-/**
- * Graphs read back out of a PDF's own drawing, with the reader in ../pdf/extract.mjs. The site doesn't have that reader yet: its copy
- * of this file does nothing, and a PDF gives its words.
- */
-type Series = { name: string | null; kind: string; points?: [number, number][]; bars?: [string | number, number][] };
-type Figure = {
-  page: number;
-  status: string;
-  confidence: number;
-  xLabel?: string;
-  yLabel?: string;
-  caption?: string;
-  title?: string;
-  x?: { scale?: string };
-  y?: { scale?: string };
-  series: Series[];
-};
+/** Graphs read back out of a PDF's own drawing, with the reader in drawn/, as tables. */
+type Figure = Pick<Graph, "page" | "series" | "xLabel" | "yLabel" | "caption">;
 
-export async function drawnIn(pdf: unknown, file: string, out: ReadFile): Promise<void> {
+export async function drawnIn(pdf: Doc, file: string, out: ReadFile): Promise<void> {
   const { getResolvedPDFJS } = await import("unpdf");
-  const { extractGraphs } = (await import("../pdf/extract.mjs" as string)) as {
-    extractGraphs: (pdf: unknown, ops: unknown) => Promise<{ graphs: Figure[] }>;
-  };
+  const { extractGraphs } = await import("./drawn");
   const { OPS } = await getResolvedPDFJS();
   const found = await extractGraphs(pdf, OPS);
   found.graphs
@@ -53,7 +37,7 @@ export function figureTable(g: Figure, file: string): RawTable | null {
   if (!sets.length) return null;
   const many = sets.length > 1,
     bars = sets.every((s) => s.bars),
-    clean = (s: string | undefined, or: string) => squash(s ?? "").slice(0, 40) || or;
+    clean = (s: string | null | undefined, or: string) => squash(s ?? "").slice(0, 40) || or;
   // Axes scaled as dates give ISO days or day counts; both read as text here and are typed later.
   const cell = (v: string | number) => String(typeof v === "number" ? Number(v.toPrecision(10)) : v);
   const x = clean(g.xLabel, bars ? "Name" : "Across"),
@@ -65,7 +49,7 @@ export function figureTable(g: Figure, file: string): RawTable | null {
     from: { kind: "pdf-figure", file, part: no ? `figure ${no} on page ${g.page}` : `page ${g.page}` },
     head: [x, y, ...(many ? ["Set"] : [])],
     rows,
-    caption: g.caption,
+    ...(g.caption ? { caption: g.caption } : {}),
     confirm: true,
   };
 }
