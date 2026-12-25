@@ -46,7 +46,7 @@ function lookOf(g: Graph): { of: (c: Case) => Look; group: (l: number) => Look; 
   if (joined(g)) { const second = named[0] ?? 1; return { of: (c) => (hot.length && !hot.includes(c) ? (c.by === second ? "soft" : "quiet") : c.by === second ? "strong" : "quiet"), group: (l) => (l === second ? (hot.length ? "soft" : "strong") : "quiet"), stray: false }; }
   const first = named[0] ?? -1, rest: Look[] = levels.length > 4 ? [] : first >= 0 && named.length < levels.length ? ["quiet", "pale", "open"] : ["quiet", "open", "pale"], order = levels.map((_, k) => k).filter((k) => k !== first);
   const base = (l: number): Look => (l < 0 ? "pale" : first >= 0 && l === first ? (stray ? "soft" : "strong") : levels.length > 4 ? (first < 0 || l === named[1] ? "soft" : "quiet") : named.length === 2 && levels.length > 2 && !stray && l === named[1] ? "soft" : first < 0 && l === big(g) ? "soft" : rest[order.filter((k) => first >= 0 || k !== big(g)).indexOf(l)] ?? "quiet");
-  return { of: (c) => (hot.includes(c) || stray && out.includes(c) && (mine < 0 || c.by === mine) ? "strong" : base(c.by)), group: base, stray };
+  return { of: (c) => (hot.includes(c) || !hot.length && stray && out.includes(c) && (mine < 0 || c.by === mine) ? "strong" : base(c.by)), group: base, stray };
 }
 /** The group that stands furthest from the rest, which is the one worth the colour when the title names none. */
 function big(g: Graph): number { const { mid } = all(g), far = mid.map((m, l) => (m ? Math.min(...mid.flatMap((q, k) => (q && k !== l ? [gap(g, { x: m[0], y: m[1] }, { x: q[0], y: q[1] })] : []))) : -1)); return far.indexOf(Math.max(...far)); }
@@ -103,11 +103,11 @@ function field(s: Scene, g: Graph, p: Plane, rad: number): void {
 /** A group's name, on the clear page nearest its own cases and further from everybody else's. */
 function nameGroup(s: Scene, g: Graph, p: Plane, l: number, within: { x: number; y: number; w: number; h: number }): boolean {
   const { C, levels, mid } = all(g), m = mid[l]; if (!m) return true; const at = (c: Case) => [p.x(c.x), p.y(c.y)] as const, mine = C.filter((c) => c.by === l).map(at), rest = C.filter((c) => c.by !== l).map(at), hub = [p.x(m[0]), p.y(m[1])] as const, z = s.tag, make = (w: number): Line[] => fitRows(s, levels[l]!, w, "b", 3).map((text) => ({ text, size: z, weight: "b" as const, row: true }));
-  let best: { x: number; y: number; n: number; lines: Line[] } | null = null; const long = make(220), short1 = make(90), X = mine.map((q) => q[0]), Y = mine.map((q) => q[1]), off = 60;
+  let best: { x: number; y: number; n: number; lines: Line[] } | null = null; const long = make(220), short1 = make(90), X = mine.map((q) => q[0]), Y = mine.map((q) => q[1]), off = 60, step = C.length > 200 ? 1.6 : 1;
   /** How far a box is from the three nearest of these. */
-  const near = (Q: (readonly [number, number])[], x: number, y: number, w: number, h: number): number => { let a = 100, b = 100, c = 100; for (const q of Q) { const d = Math.hypot(Math.max(x - q[0], 0, q[0] - x - w), Math.max(y - q[1], 0, q[1] - y - h)); if (d < a) { c = b; b = a; a = d; } else if (d < b) { c = b; b = d; } else if (d < c) c = d; } return (a + b + c) / 3; };
-  for (const lines of short1.length > long.length ? [long, short1] : [long]) { const b = s.size(lines), y1 = Math.min(within.y + within.h - b.h, Math.max(...Y) + off), x1 = Math.min(within.x + within.w - b.w, Math.max(...X) + off); for (let y = Math.max(within.y, Math.min(...Y) - off); y <= y1; y += 5) for (let x = Math.max(within.x, Math.min(...X) - off - b.w); x <= x1; x += 7) {
-    if (!s.room.free({ x, y, w: b.w, h: b.h }, 5) || C.length > 200 && clear(g, p, { x, y, w: b.w, h: b.h }) < 4) continue; const a = near(mine, x, y, b.w, b.h), o = Math.min(near(rest, x, y, b.w, b.h), 60); if (a > 70 || a > o) continue; const n = a * 1.5 - o * 0.8 + near([hub, hub, hub], x, y, b.w, b.h) * 0.5 + (lines.length > long.length ? 14 : 0); if (!best || n < best.n) best = { x, y, n, lines }; } }
+  const near = (Q: (readonly [number, number])[], x: number, y: number, w: number, h: number): number => { let a = 100, b = 100, c = 100; for (const q of Q) { const u = q[0] < x ? x - q[0] : q[0] > x + w ? q[0] - x - w : 0, v = q[1] < y ? y - q[1] : q[1] > y + h ? q[1] - y - h : 0, d = Math.sqrt(u * u + v * v); if (d < a) { c = b; b = a; a = d; } else if (d < b) { c = b; b = d; } else if (d < c) c = d; } return (a + b + c) / 3; };
+  for (const lines of short1.length > long.length ? [long, short1] : [long]) { const b = s.size(lines), y1 = Math.min(within.y + within.h - b.h, Math.max(...Y) + off), x1 = Math.min(within.x + within.w - b.w, Math.max(...X) + off); for (let y = Math.max(within.y, Math.min(...Y) - off); y <= y1; y += 5 * step) for (let x = Math.max(within.x, Math.min(...X) - off - b.w); x <= x1; x += 7 * step) {
+    if (!s.room.free({ x, y, w: b.w, h: b.h }, 5)) continue; const a = near(mine, x, y, b.w, b.h); if (a > 70 || C.length > 200 && clear(g, p, { x, y, w: b.w, h: b.h }) < 4) continue; const o = Math.min(near(rest, x, y, b.w, b.h), 60); if (a > 70 || a > o) continue; const n = a * 1.5 - o * 0.8 + near([hub, hub, hub], x, y, b.w, b.h) * 0.5 + (lines.length > long.length ? 14 : 0); if (!best || n < best.n) best = { x, y, n, lines }; } }
   if (!best) return false; s.write("groups", best.lines, best.x, best.y, "start", { halo: true }); return true;
 }
 /** Which dots are whose, where two sets of the same things are placed. */
@@ -140,7 +140,7 @@ function draw(s: Scene, g: Graph): void {
   const hot = C.filter((c) => L.of(c) === "strong"), first = (hot.length ? hot : [...want]).map((c) => c.i); answers(s, placed, g, C.map((c) => ({ x: p.x(c.x), y: p.y(c.y), k: c.i, shade: hitOf(L.of(c)) })), first);
 }
 /** How far a box is from the nearest dot. */
-const clear = (g: Graph, p: Plane, b: { x: number; y: number; w: number; h: number }): number => { let d = Infinity; for (const c of all(g).C) { const x = p.x(c.x), y = p.y(c.y); d = Math.min(d, Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h))); } return d; };
+const clear = (g: Graph, p: Plane, b: { x: number; y: number; w: number; h: number }): number => { let d = Infinity; for (const c of all(g).C) { const x = p.x(c.x), y = p.y(c.y), u = x < b.x ? b.x - x : x > b.x + b.w ? x - b.x - b.w : 0, v = y < b.y ? b.y - y : y > b.y + b.h ? y - b.y - b.h : 0; d = Math.min(d, u * u + v * v); } return Math.sqrt(d); };
 
 /* ---------------- what it says ---------------- */
 
