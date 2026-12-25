@@ -499,12 +499,12 @@ export const wheel: Omit<Form, "id" | "offers" | "fromFile"> = {
     q.rows.forEach((r, n) => {
       if (!s.words) return;
       const w = r.hot || won(r) ? ("b" as const) : ("r" as const);
-      if (s.phone) s.write("groups", [{ text: r.name, size: z, weight: w, row: true }], 0, y(n) - 30);
+      if (s.phone) s.write("groups", [{ text: r.name, size: z, weight: w, row: true, late: w === "b" }], 0, y(n) - 30);
       else
         beside(
           s,
           "groups>marks",
-          fitRows(s, r.name, 180, w, 2).map((t) => ({ text: t, size: z, weight: w, row: true })),
+          fitRows(s, r.name, 180, w, 2).map((t) => ({ text: t, size: z, weight: w, row: true, late: w === "b" })),
           0,
           y(n),
         );
@@ -517,6 +517,7 @@ export const wheel: Omit<Form, "id" | "offers" | "fromFile"> = {
               size: r.hot ? big : z,
               weight: r.hot ? "f" : some || won(r) ? "b" : "r",
               ...(r.hot || won(r) ? {} : { tone: "muted" as const }),
+              late: won(r) && !some,
             },
           ],
           s.w - 2,

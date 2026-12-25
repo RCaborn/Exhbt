@@ -63,6 +63,7 @@ export type Line = {
   tone?: "ink" | "muted";
   /** A number on a scale. */ tick?: boolean;
   /** The name of a row in a list of NAMED rows or fewer: it stays, as the numbers along a scale do. */ row?: boolean;
+  /** Bold for the finding, though it stands with its mark from the start. */ late?: boolean;
   /** Words about no mark. */ apart?: boolean;
   /** The step this line comes in with, where it isn't that of the words it stands among. */ at?: Layer;
   /** The clear space over it, where it starts a sentence of its own. */ over?: number;
@@ -814,7 +815,7 @@ export class Scene {
     // A row's name comes in with its mark, whichever layer it is drawn in.
     const on: Layer = !layer.includes(">") && layer !== "ground" && lines.some((l) => l.row) ? `${layer as Step}>marks` : layer;
     // What the finding prints bold or large and shows from an earlier step is as light as its neighbours until then: see `level`.
-    const late = on.startsWith("finding>");
+    const late = on.startsWith("finding>") || lines.some((l) => l.late);
     const s = this.size(lines);
     // The last number of a scale, with its unit, stands under the end of the line and half of it reaches past. It is moved in, and never cut.
     if (anchor === "middle" && lines.every((l) => l.tick) && s.w < this.w / 3) x = Math.max(s.w / 2, Math.min(x, this.w - 2 - s.w / 2));
@@ -1175,6 +1176,15 @@ function level(runs: string[], hot: readonly string[]): string {
             ? "name"
             : "",
     about = (text: string) => hot.some((h) => h.includes(text.toLowerCase()) || text.toLowerCase().startsWith(h));
+  /* Pale names that stand by rows, "Year 7" among them. The finding's own is as pale until then. */
+  const pale = (cls: string, text: string) => /gx-mute\b/.test(cls) && /gx-nm\b/.test(cls) && !/gx-tk\b/.test(cls) && /\p{L}{2}/u.test(text),
+    early = runs
+      .filter((r) => /^<g data-layer="(?:marks|groups|guides)">/.test(r))
+      .flatMap((r) => [...r.matchAll(TEXT)].map((q) => ({ cls: q[1]!, text: q[3]! }))),
+    pales = early.filter((q) => pale(q.cls, q.text)).length,
+    /* Names in ordinary ink that stand by rows. */ inks = early.filter(
+      (q) => kind(q.cls, q.text) === "name" && /gx-nm\b/.test(q.cls) && !/ gx-b\b/.test(q.cls),
+    ).length;
   for (const step of ["marks", "groups", "guides"]) {
     const on = (r: string) => r.startsWith(`<g data-layer="${step}">`),
       all = runs.filter(on).flatMap((r) => [...r.matchAll(TEXT)].map((q) => ({ cls: q[1]!, text: q[3]!, is: kind(q[1]!, q[3]!) }))),
@@ -1191,11 +1201,12 @@ function level(runs: string[], hot: readonly string[]): string {
         : r.replace(TEXT, (_, cls: string, rest: string, text: string) => {
             const is = kind(cls, text),
               was = / gx-late\b/.test(cls),
+              dim = is === "name" && was && / gx-b\b/.test(cls) && /gx-nm\b/.test(cls) && pales > inks,
               late =
                 is === "name" && / gx-b\b/.test(cls)
-                  ? plain > 0 && (was || bold.length < plain || bold.length === 1 || about(text))
+                  ? dim || (was && inks > 0) || (plain > 0 && (was || bold.length < plain || bold.length === 1 || about(text)))
                   : was || (is === "number" && / gx-[bf]\b/.test(cls) && few < 3 && few < others.length);
-            return `<text class="${cls}${late ? ` gx-hush${is === "number" && heavy ? " gx-heavy" : ""}` : ""}"${rest}>${text}<`;
+            return `<text class="${cls}${late ? ` gx-hush${is === "number" && heavy ? " gx-heavy" : dim ? " gx-dim" : ""}` : ""}"${rest}>${text}<`;
           }),
     );
   }

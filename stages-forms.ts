@@ -1014,10 +1014,6 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
     const hot = strongs(w),
       mid = w.set<string>("mid") === "average" ? "average" : "median",
       part = w.set<string>("part"),
-      rest = w
-        .levels("name")
-        .map((l) => l.name)
-        .filter((q) => !hot.includes(q)),
       /* "14.3 s" from "Roof 14.3 s" */ pairOf = (h: string) =>
         w
           .texts("groups")
@@ -1025,9 +1021,17 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
           ?.slice(h.length + 1),
       p = big(w).match(/^[\d.]+%/)?.[0] ?? w.texts("finding")[0]?.match(/^[\d.]+%/)?.[0];
     return {
-      marks: [part && w.count[0]?.replace(/, the .+? bracketed\.$/, "."), w.count[0], ...marksOf(w)],
+      marks: [
+        part &&
+          w.said.some((t) => /^An open ring is a .+ with no number/.test(t)) &&
+          w.has("marks", /gx-/) &&
+          `${w.count[0]?.replace(/, the .+? bracketed\.$/, ".")} An open ring has no number in the file.`,
+        part && w.count[0]?.replace(/, the .+? bracketed\.$/, "."),
+        w.count[0],
+        ...marksOf(w),
+      ],
       groups: [
-        part && rest.length === 1 && `The bracket is the ${part} of ${rest[0]}, ${w.texts("groups")[0]?.match(/^[\d.]+%/)?.[0]} of its total.`,
+        part && `The brackets mark the ${part} of each, with its share of the total.`,
         part && `The brackets mark the ${part} of each.`,
         `The line across each ${w.r.names.by ?? "group"} is its ${mid}.`,
       ],
