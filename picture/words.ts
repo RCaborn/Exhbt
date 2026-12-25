@@ -47,8 +47,13 @@ export function wordAt(p: Picture, x: number, y: number, way: 1 | -1, far0: numb
     t = Infinity,
     b = -1;
   for (let X = x; X >= 0 && X < p.w; X += way) {
-    let on = false;
-    for (let Y = Math.max(0, Math.round(y - up)); Y <= Math.min(p.h - 1, y + up); Y++) {
+    let on = false,
+      lit = 0;
+    const [T, B] = [Math.max(0, Math.round(y - up)), Math.min(p.h - 1, Math.floor(y + up))];
+    // A stroke from the top of the look to the bottom is the key's own frame, or a grid line. No letter is that tall.
+    if (from >= 0 && up >= 5) for (let Y = T; Y <= B; Y++) if (far(p.at(X, Y), page) > least * 0.5) lit++;
+    if (lit && lit === B - T + 1 && Math.abs(X - last) > 2) break;
+    for (let Y = T; Y <= B; Y++) {
       if (far(p.at(X, Y), page) <= least || skip?.(X, Y)) continue;
       on = true;
       t = Math.min(t, Y);

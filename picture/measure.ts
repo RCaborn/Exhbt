@@ -787,9 +787,11 @@ function lines(c: Ctx): Read {
       );
       at = xs;
     }
-    let lost = 0;
+    let lost = 0,
+      steep = 0;
     for (const i of plain) {
       const t = traces.get(i)!,
+        broken = curve && dashed(q, t),
         own: { x: number; y: number }[] = [];
       for (const x of at) {
         const y = heightAt(t, x, p.w * 0.06) ?? (c.stands.some((v) => Math.abs(v.y + 0.5 - x) < 4) ? pastEnd(t, x) : null);
@@ -800,6 +802,12 @@ function lines(c: Ctx): Read {
             end = x <= t.from ? seen[0]! : seen[seen.length - 1]!,
             beside = (k: number) => Math.abs((heightAt(traces.get(k)!, end.x, p.w * 0.03) ?? Infinity) - end.v) < 4 * t.half + 8;
           if (inside || (Math.abs(x - end.x) < p.w * 0.06 && plain.some((k) => k !== i && beside(k)))) lost++;
+          continue;
+        }
+        // A broken line that starts or ends all but upright may have its last dash anywhere between two gaps, so its end can't be placed.
+        const near = x - t.from < 4 ? heightAt(t, x + 6, 20) : t.from + t.y.length - x < 4 ? heightAt(t, x - 6, 20) : null;
+        if (broken && near !== null && Math.abs(near - y) > 18) {
+          steep++;
           continue;
         }
         own.push({ x, y });
@@ -814,6 +822,7 @@ function lines(c: Ctx): Read {
       shapes.push({ set: i + 1, kind: "line", at: way, half: t.half, loose: curve, dashed: dashed(q, t) });
     }
     if (lost) c.notes.push(`${lost} ${lost === 1 ? "place" : "places"} where one line hides another ${lost === 1 ? "is" : "are"} left out.`);
+    if (steep) c.notes.push(`${steep === 1 ? "One end" : `${steep} ends`} of a broken line ${steep === 1 ? "is" : "are"} too steep to read, so ${steep === 1 ? "it is" : "they are"} left out.`);
     if (curve) c.notes.push("The lines have no marks on them, so they are read at even steps along the bottom.");
   }
   if (!readings.length) return refuse("no marks");
