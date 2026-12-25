@@ -16,6 +16,17 @@ import { strokesOf } from "./strokes";
 import { unnamedOf } from "./unnamed";
 import { valuesOf } from "./values";
 
+/** Bars drawn as blocks have a slanted lid each, as wide as the bar and right on top of it. A lid isn't a reading, and it hides where the bar ends. */
+function inDepth({ g, M, series }: Work) {
+  const bars = M.bars.filter((b) => b.w > 2 && b.h > 2),
+    lid = (c: number[], size: number) =>
+      bars.some((b) => size > 0.8 * b.w && c[0]! > b.box[0] && c[0]! < b.box[2] + size && c[1]! > b.box[3] - 0.5 && c[1]! < b.box[3] + size);
+  if (bars.length > 2)
+    for (const s of series)
+      if (s.shape && s.at.length > 2 && s.size && s.at.filter((c) => lid(c, s.size!)).length >= 0.9 * s.at.length)
+        g.blockers.push("bars drawn with a lid and a side, as in a 3-D graph");
+}
+
 export function graphOf(F: Box, X: Axis | null, Y: Axis | null, sh: Shapes, runs: Run[], pageNo: number): Graph {
   const g: Graph = { page: pageNo, box: F.map((v) => sig(v, 5)), blockers: [], notes: [], series: [] };
   const used = new Set([...(X?.runs ?? []), ...(Y?.runs ?? [])]);
@@ -82,6 +93,6 @@ export function graphOf(F: Box, X: Axis | null, Y: Axis | null, sh: Shapes, runs
     ruled: new Map(),
     cutLine: 0,
   };
-  for (const step of [markerSets, strokesOf, linesOf, areasOf, namesOf, valuesOf, unnamedOf, laidOver]) step(w);
+  for (const step of [markerSets, inDepth, strokesOf, linesOf, areasOf, namesOf, valuesOf, unnamedOf, laidOver]) step(w);
   return g;
 }

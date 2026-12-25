@@ -10,6 +10,24 @@ export const onEdgeOf =
   (p: Pt) =>
     near(p[1], Y0, 0.06) || near(p[1], Y1, 0.06);
 
+/**
+ * The middle of a triangle's box isn't where its reading stands: that hangs on the program. The corners of the line through the
+ * markers say where. Where every marker is off by the same small step, and more than a hair, the readings go to the corners.
+ */
+function toCorners(s: Lot, all: Pt[], onLine: (p: Pt) => boolean) {
+  const r = 0.4 * (s.size ?? 0),
+    [a, b] = [s.at[0]!, s.at.at(-1)!];
+  if (!r || all.length < s.at.length || all.length > 2000 || s.at.every(onLine)) return;
+  for (const p of all) {
+    const dx = p[0] - a[0],
+      dy = p[1] - a[1];
+    if (Math.abs(dx) > r || Math.abs(dy) > r || !onLine([b[0] + dx, b[1] + dy])) continue;
+    if (!s.at.every((c) => onLine([c[0] + dx, c[1] + dy]))) continue;
+    s.at = s.at.map((c) => [c[0] + dx, c[1] + dy] as Pt);
+    return;
+  }
+}
+
 export function linesOf(w: Work) {
   const { F, g, M, runs, used, series, lineS, off, arrows } = w,
     [X0, Y0, X1, Y1] = F,
@@ -84,6 +102,9 @@ export function linesOf(w: Work) {
     let host: Lot | null = null;
     for (const s of series) {
       if (s.hostOf || s.at.length < 2) continue;
+      // two lines on the same places are two sets with the same readings, unless one is the other drawn again
+      if (s.bare && (s.colour !== l.colour || (s.dash || false) !== (l.dash || false))) continue;
+      if (!s.bare) toCorners(s, all, onLine);
       if (all.length <= 2 || s.at.length < 0.3 * Math.min(all.length, 60)) continue;
       // no need to go on once more than one in twenty has missed
       let missed = 0;

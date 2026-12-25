@@ -192,15 +192,17 @@ const plain = (s: string) => s.replaceAll(HOLE, "?");
 
 type Sets = Graph["series"];
 /**
- * A set with no name whose every dot stands on a reading of another set says nothing the others don't: it is their markers, the same dots
+ * A set of dots that all stand on readings of other sets says nothing the others don't: it is their markers, the same dots
  * painted twice, or a few of them picked out.
  */
 function withoutHighlights(all: Sets): { kept: Sets; dropped: number } {
   const near = (a: number[], b: number[]) => Math.abs(a[0]! - b[0]!) < 0.0006 && Math.abs(a[1]! - b[1]!) < 0.0006;
   let kept = all;
   for (const s of all) {
-    if (s.kind !== "points" || s.name || !s.at?.length || s.error?.some(Boolean) || s.errorY?.some(Boolean) || s.errorX?.some(Boolean)) continue;
+    if (s.kind !== "points" || !s.at?.length || s.error?.some(Boolean) || s.errorY?.some(Boolean) || s.errorX?.some(Boolean)) continue;
     const others = kept.filter((o) => o !== s && o.at?.length && o.kind !== "straight line" && o.kind !== "curve");
+    // dots with a name of their own say something, unless they stand on every reading there is
+    if (s.name && s.at.length < 0.9 * others.reduce((n, o) => n + o.at!.length, 0)) continue;
     if (others.length && s.at.every((p) => others.some((o) => o.at!.some((q) => near(p, q))))) kept = kept.filter((o) => o !== s);
   }
   return { kept, dropped: all.length - kept.length };
@@ -290,7 +292,7 @@ function notesOf(g: Figure, trend: boolean, unnamed: string | false, marked: boo
         : "The lines drawn with the readings are left out, because they aren't readings themselves.",
     );
   }
-  if (marked) out.push("Some dots stand right on other readings and have no name of their own, so they are counted once.");
+  if (marked) out.push("Some dots stand right on other readings, so they are counted once.");
   if (unnamed) out.push(`The graph doesn't name its ${unnamed}s, so they are numbered in the order they were drawn.`);
   if (g.loose)
     out.push(

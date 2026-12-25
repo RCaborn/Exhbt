@@ -6,12 +6,42 @@ import { MINUS, parseNumber } from "./labels";
 import { HOLE, withSigns } from "./signs";
 import { boxOf, mul, near } from "./small";
 
-type Item = { type?: string; str?: string; transform?: number[]; width?: number };
+type Item = { type?: string; str?: string; transform?: number[]; width?: number; fontName?: string };
+/**
+ * Numbers printed close together along an axis can come out of the PDF as one line of words, "1970.0 1972.5 1975.0". They are parted
+ * where their places are sure: they go up in even steps, so they stand in even steps, and another number on the page in the same type
+ * says how wide a digit is.
+ */
+function apart(items: Item[]): Item[] {
+  const size = (it: Item) => Math.hypot(it.transform![0], it.transform![1]);
+  return items.flatMap((it) => {
+    const parts = it.str?.trim().split(/ +/) ?? [];
+    if (parts.length < 3 || !it.transform || !it.width || !parts.every((p) => /^\d+(\.\d+)?$/.test(p))) return [it];
+    const v = parts.map(Number),
+      step = v[1]! - v[0]!;
+    if (!step || v.some((n, i) => Math.abs(n - v[0]! - i * step) > 1e-6 * Math.abs(step) + 1e-9 * Math.abs(n))) return [it];
+    const alone = items.find((o) => o !== it && /^\d{1,9}$/.test(o.str ?? "") && o.fontName === it.fontName && o.transform && near(size(o), size(it), 0.01 * size(it)));
+    if (!alone?.width) return [it];
+    const digit = alone.width / alone.str!.length,
+      wide = parts.map((p) => digit * (p.includes(".") ? p.length - 0.5 : p.length)),
+      first = wide[0]! / 2,
+      stride = (it.width - wide.at(-1)! / 2 - first) / (parts.length - 1);
+    // the spaces between them must be there, and be narrow, or the widths are not what we think
+    if (wide.slice(1).some((w, i) => stride - (w + wide[i]!) / 2 < 0.1 * size(it) || stride - (w + wide[i]!) / 2 > 2 * size(it))) return [it];
+    const [a, b, c, d, e, f] = it.transform as number[],
+      l = size(it);
+    return parts.map((str, i) => {
+      const t = first + i * stride - wide[i]! / 2;
+      return { ...it, str, width: wide[i]!, transform: [a!, b!, c!, d!, e! + (a! / l) * t, f! + (b! / l) * t] } as Item;
+    });
+  });
+}
+
 /** Text joined into runs: str, start x y, direction (dx dy), length w, font size fs. Superscript powers are folded in as "10^3". */
 export function runsOf(items: Item[], base: Matrix, signs: Sign[] = []): Run[] {
   type Raw = Omit<Run, "start" | "mid" | "end" | "box" | "flat" | "upright">;
   const raw: Raw[] = [];
-  for (const it of items) {
+  for (const it of apart(items)) {
     if (!it.str || !it.str.trim() || !it.transform) continue;
     const m = mul(base, it.transform),
       l = Math.hypot(m[0], m[1]) || 1,

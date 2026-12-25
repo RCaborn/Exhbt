@@ -3,7 +3,7 @@
  */
 import type { Axis, Box, Graph, Run } from "./types";
 import { near } from "./small";
-import { wordsFor } from "./words";
+import { whole, wordsFor } from "./words";
 
 const inLine = (a: Graph, b: Graph) =>
   (near(a.box[1], b.box[1], 1.5) && near(a.box[3], b.box[3], 1.5)) || (near(a.box[0], b.box[0], 1.5) && near(a.box[2], b.box[2], 1.5));
@@ -62,9 +62,14 @@ export function shareTitles(built: Panel[], runs: Run[]) {
       runs,
       built.filter((o) => !group.includes(o)).map((o) => o.c.box),
     );
+    // the title of them all stands at the middle of them all; one that stands to a side is for the panels there
+    const aside = (title: string, k: 0 | 1) => {
+      const r = whole(runs).find((q) => q.str === title);
+      return !!r && Math.abs(r.mid[k] - (F[k] + F[k + 2]!) / 2) > 0.15 * (F[k + 2]! - F[k]!);
+    };
     for (const o of group) {
-      if (said.xLabel && mine("xLabel") <= 1) o.g.xLabel ??= said.xLabel;
-      if (said.yLabel && mine("yLabel") <= 1) o.g.yLabel ??= said.yLabel;
+      if (said.xLabel && mine("xLabel") <= 1 && !aside(said.xLabel, 0)) o.g.xLabel ??= said.xLabel;
+      if (said.yLabel && mine("yLabel") <= 1 && !aside(said.yLabel, 1)) o.g.yLabel ??= said.yLabel;
     }
   }
 }

@@ -9,7 +9,7 @@ const WHY: [RegExp, string][] = [
   [/^two [xy] axes with different scales/, "This graph has two different scales, and nothing on it says which line goes with which."],
   [/is a picture, so its points|colour blend/, "Part of this graph is a picture inside the file, so there are no marks to measure."],
   [/^a grid of coloured tiles/, "The values here are shown by colour alone, and a colour can't be read back as a number."],
-  [/^sloping parallel lines/, "This graph is drawn in 3-D, so its heights can't be measured."],
+  [/^sloping parallel lines|^bars drawn with a lid/, "This graph is drawn in 3-D, so its heights can't be measured."],
   [/^other marks are drawn over the boxes/, "There are dots or lines drawn over the boxes, so we can't tell which marks belong to the boxes."],
   [/^boxes don't line up|^two boxes of one colour/, "We can't tell which name each box belongs to."],
   [/^a box or its line runs off/, "A box runs off the edge of the graph, so we can't see where it ends."],
