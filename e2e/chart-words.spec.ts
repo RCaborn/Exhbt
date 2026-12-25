@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { toChart, type DraftChart } from "../lib/ai/draft-answer";
 import { alongOf, changesOf, chartTexts, ChartSchema, convertChart, fmtValue, inShares, namedIn, namesTitle, rowName, saidByAxis, unitOnce, type Chart } from "../lib/exhbt/charts";
 import { loose, tied } from "../lib/exhbt/tied";
 
@@ -110,6 +111,10 @@ test("a before and after keeps the title of its values, as every other graph doe
   expect(unitOnce(c)).toEqual({ mark: undefined, axis: "Charts completed out of 40" });
   expect(chartTexts(c)).toContain("Charts completed out of 40");
   expect(convertChart(convertChart(c, "groupedBar"), "beforeAfter")).toMatchObject({ yTitle: "Charts completed out of 40" });
+  // The draft's own title for them is kept, and none is made up where it has none.
+  const drafted = { kind: "beforeAfter", title: c.title, xTitle: "", yTitle: c.yTitle, unit: "charts", lowerIsBetter: false, series: ["Audit 1", "Audit 2"], rows: [{ label: "Totals", values: [11, 19] }], cells: [] } satisfies DraftChart;
+  expect(toChart(drafted)).toMatchObject({ kind: "beforeAfter", yTitle: "Charts completed out of 40" });
+  expect(toChart({ ...drafted, yTitle: "" })).not.toHaveProperty("yTitle");
   // Eight more of forty is no "+73%", and the forty is said in this title.
   expect(changesOf(c)).toEqual([undefined]);
 });

@@ -10,7 +10,7 @@ export const ROOMS = [
   { id: "m", wide: 448, tall: 208 },
   { id: "l", wide: 576, tall: 208 },
   { id: "t", wide: 576, tall: 352 },
-  { id: "p", wide: 430, tall: 136 },
+  { id: "p", wide: 430, tall: 113 },
 ] as const;
 export type RoomId = (typeof ROOMS)[number]["id"];
 export type Room = (typeof ROOMS)[number];
@@ -75,12 +75,12 @@ export const footOf = (n: Names) => 12 + n.lines * ROW;
 
 /* ---------------- The values by their points ---------------- */
 
-/** Values in a column beside the points they belong to, each as near its own as the others let it: how far each is moved, down the page. */
-export function spread(ys: readonly number[], tall: number, line = LINE): number[] {
+/** Values in a column beside the points they belong to, each as near its own as the others let it: how far each is moved, down the page. None stands higher than `roof`. */
+export function spread(ys: readonly number[], tall: number, roof = -6, line = LINE): number[] {
   const order = ys.map((_, k) => k).sort((a, b) => ys[a]! - ys[b]! || a - b);
   // Values that would touch stand together, about the middle of their points.
   let groups = order.map((k) => ({ ks: [k], mid: ys[k]! }));
-  const topOf = (g: (typeof groups)[number]) => Math.min(Math.max(g.mid - ((g.ks.length - 1) * line) / 2, -6), tall - HIGH / 2 - 1 - (g.ks.length - 1) * line);
+  const topOf = (g: (typeof groups)[number]) => Math.min(Math.max(g.mid - ((g.ks.length - 1) * line) / 2, roof), tall - HIGH / 2 - 1 - (g.ks.length - 1) * line);
   for (let i = 1; i < groups.length; ) {
     const a = groups[i - 1]!, b = groups[i]!;
     if (topOf(b) - (topOf(a) + (a.ks.length - 1) * line) >= line - 0.01) i++;

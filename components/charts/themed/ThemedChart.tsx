@@ -167,12 +167,13 @@ const Grid = ({ x, y }: { x?: Scale; y?: Scale }) => (
 
 /** Where the zero line is, for a scale that has one. */
 const zeroIn = (s: Scale, theme: PortfolioTheme) => ((styleOf(theme) === "frame" ? s.lo < 0 : s.lo <= 0) && s.hi >= 0 ? s.at(0) : undefined);
+const splits = (s: Scale, theme: PortfolioTheme) => (zeroIn(s, theme) ?? 0) > 0;
 
 function Lanes({ theme, scale, xTitle, yTitle, unit, room, children }: { theme: PortfolioTheme; scale: Scale; xTitle?: string; yTitle?: string; unit?: string; /** Room beside the plot for a printed value: after it, and before it when values go below 0. */ room: boolean; children: ReactNode }) {
   // On a phone a row's name stands over it, and a zero line part of the way along ran through every name. There each row has its own piece of it.
   const zero = zeroIn(scale, theme);
   return (
-    <div className="tc-lanes" data-parted={zero !== undefined && zero > 0 ? "" : undefined} style={zero !== undefined && zero > 0 ? ({ "--zero": pc(zero) } as CSSProperties) : undefined} data-room={room ? "" : undefined} data-below={room && scale.lo < 0 && styleOf(theme) !== "frame" ? "" : undefined}>
+    <div className="tc-lanes" data-parted={splits(scale, theme) ? "" : undefined} style={splits(scale, theme) ? ({ "--zero": pc(zero!) } as CSSProperties) : undefined} data-room={room ? "" : undefined} data-below={room && scale.lo < 0 && styleOf(theme) !== "frame" ? "" : undefined}>
       {xTitle && <p className="tc-what">{xTitle}</p>}
       <div className="tc-rows">
         <div className="tc-behind">
@@ -189,11 +190,12 @@ function Lanes({ theme, scale, xTitle, yTitle, unit, room, children }: { theme: 
   );
 }
 
-const Row = ({ label, children, after }: { label: string; children: ReactNode; after?: ReactNode }) => (
+/** `split`: the zero line runs part of the way along, so on a phone this row draws its own piece of it. */
+const Row = ({ label, children, after, split }: { label: string; children: ReactNode; after?: ReactNode; split?: boolean }) => (
   <div className="tc-row">
     <span className="tc-label">{label && <span>{tied(label)}</span>}</span>
     <div className="tc-lane-box">
-      <i aria-hidden className="tc-zero tc-part" />
+      {split && <i aria-hidden className="tc-zero tc-part" />}
       {children}
     </div>
     {after}
@@ -238,7 +240,7 @@ function Stems({ theme, note, summary, c, series, rows, one = false }: Shared & 
     >
       <Lanes theme={theme} scale={s} xTitle={namesTitle(c.xTitle, rows.map((r) => r.label))} yTitle={once.axis} unit={c.unit} room>
         {rows.map((r, j) => (
-          <Row key={j} label={rowName(r.label, c.title, rows.length)}>
+          <Row key={j} label={rowName(r.label, c.title, rows.length)} split={splits(s, theme)}>
             {series.map((_, k) => {
               const v = r.values[k] ?? 0;
               return (
@@ -305,6 +307,7 @@ function BeforeAfter({ theme, note, summary, c, signed }: Shared & { c: ChartOf<
             <Row
               key={j}
               label={rowName(r.label, c.title, c.rows.length)}
+              split={splits(scale, theme)}
               after={change[j] && <span className="tc-change">{change[j]}</span>}
             >
               <div className="tc-lane tc-tall">
@@ -397,7 +400,9 @@ const without = (shown: (room: RoomId) => boolean): string | undefined => ROOMS.
 /** Everything about a line graph that depends on how wide and how tall it is drawn. */
 function layLines({ xs, ys, order, texts, names, side, who, frame }: { /** From 0 to 1. */ xs: number[]; /** Per line, from 0 at the top to 1. */ ys: number[][]; order: number[]; texts: string[][]; names: string[]; side: number; who: string[] | null; /** A line runs down both sides of the graph, so the values at its ends stand further in. */ frame: boolean }) {
   const pts = xs.length, last = pts - 1, many = ys.length > 1, top = order[0]!;
-  return ROOMS.map(({ id, wide, tall }) => {
+  return ROOMS.map(({ id, wide, tall: open }) => {
+    // On paper a framed graph keeps more height; it has room for it.
+    const tall = frame && id === "p" ? 136 : open;
     const plot = wide - side - 8, near = (s: string | undefined) => valueWide(s ?? ""), named = who && (id === "l" || id === "t");
     const foot = [nameWide(names[0] ?? ""), nameWide(names[last] ?? "")].map((w) => Math.min(w, id === "s" ? 80 : 130) / 2);
     // Several lines have their first values on the left and their last on the right, where no line runs. One line has them over its ends.
@@ -409,7 +414,7 @@ function layLines({ xs, ys, order, texts, names, side, who, frame }: { /** From 
       for (const j of [0, last]) {
         // The same value on two lines at the same place is printed once, with both names.
         const once = order.filter((k, i) => named && j === last ? true : !order.slice(0, i).some((o) => texts[o]![j] === texts[k]![j]));
-        spread(once.map((k) => py[k]![j]!), tall).forEach((dy, i) => set(once[i]!, j, dy));
+        spread(once.map((k) => py[k]![j]!), tall, frame ? 9 : undefined).forEach((dy, i) => set(once[i]!, j, dy));
       }
     const inner = xs.map((_, j) => j).slice(many ? 1 : 0, many ? -1 : undefined);
     const ask = (k: number, js: number[], must = false): Placed[] => js.map((j) => ({ line: k, point: j, wide: near(texts[k]![j]), must }));
