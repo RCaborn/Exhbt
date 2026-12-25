@@ -1486,8 +1486,10 @@ test.describe("At other sizes", () => {
         await expect.poll(inside, { message: `${id} at ${width}` }).toBeGreaterThanOrEqual(0);
       }
     }
-    // A press by hand has none.
-    await tryOn(page, "plate");
+    // A press by hand on another has none. (On the one that has the focus, Chrome keeps the ring it had.)
+    expect(await view(page).getByRole("radio", { checked: true }).inputValue()).not.toBe("field");
+    await tryOn(page, "field");
+    await expect(view(page).getByRole("radio", { name: "Field", exact: true })).toBeChecked();
     expect(await view(page).getByRole("radio", { checked: true }).evaluate((el) => getComputedStyle(el.nextElementSibling!).outlineStyle)).toBe("none");
   });
 
