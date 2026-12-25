@@ -21,3 +21,5 @@ export const PDFS = join(HERE, "pdf");
 export const DRAWN = join(HERE, "drawn");
 /** The code that reads graphs drawn in a PDF. */
 export const READER = join(HERE, "../drawn");
+/** Reports whose graphs are redrawn in their own shape. */
+export const SHAPED = join(HERE, "shapes");

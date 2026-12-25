@@ -210,6 +210,8 @@ export function barsOf(bars: Shape[], F: Box, X: Axis | null, Y: Axis | null, vx
   }));
   if (name.fit && parts.length < 3 && !hist && uniq(parts.map((p) => col(p.b))).length > 1) return fail("too few boxes to be sure they're bars");
   if (v.stacked && val.fit!.scale === "log") return fail("stacked bars on a log axis");
+  g.base = bv;
+  if (v.stacked) g.pieces = true;
   if (v.stacked) g.notes.push("stacked bars: each value is the length of its own piece");
   return { series, hist, vert, mids, basePx: base };
 }

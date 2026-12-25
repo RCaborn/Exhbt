@@ -69,7 +69,7 @@ export const along = (g: Graph, all: readonly One[], row: number): One[] =>
 export function show(g: Graph, v: number, bare = false): string {
   // Of a middle worked out in the thousands nobody reads the tenths.
   const dp = pooled(g) && Math.abs(v) >= 1000 ? 0 : setting(g, "dp", 0);
-  return withUnit(plain(v, dp, isLog(g)), bare ? undefined : unitOf(g));
+  return withUnit(plain(v, dp, isLog(g) || setting<string>(g, "upIs", "") === "tens"), bare ? undefined : unitOf(g));
 }
 /** One mark's number: as the source wrote it where it was copied ("57" beside "57.3"), and by `show` where code worked it out. */
 export function said(g: Graph, m: One, bare = false): string {
@@ -99,15 +99,30 @@ export function place(g: Graph, at: number | null): string {
   if (c.levels) return c.levels[at] ?? "";
   if (c.type === "date") return date(at, dateShow(c.v ?? []));
   const own = setting<string[]>(g, "stepsSaid", []),
-    k = own.length ? stepValues(g).indexOf(at) : -1;
+    k = own.length ? (stepIn(g).get(at) ?? -1) : -1;
   if (own[k] !== undefined) return own[k]!;
   return yearSaid(g, at) ?? number(at, c.dp ?? 0);
 }
 /** A year is never written "1,580". */
 export const yearSaid = (g: Graph, at: number): string | null =>
   Number.isInteger(at) && at >= 1000 && at < 2200 && /\byears?\b/i.test(g.name("at")) ? String(at) : null;
+
+const stepsIn = new WeakMap<Graph, Map<number, number>>();
+/** Which step each place is, worked out once for a graph: a picture can hold thousands of marks. */
+const stepIn = (g: Graph): Map<number, number> => {
+  const had = stepsIn.get(g) ?? new Map(stepValues(g).map((v, i) => [v, i]));
+  stepsIn.set(g, had);
+  return had;
+};
 /** Every place along the bottom, from the first to the last. */
 export const stepValues = (g: Graph): number[] => [...new Set(g.val("at").filter((v): v is number => v !== null))].sort((a, b) => a - b);
+
+/** The frame of the student's own graph of the same readings, where there is one (first.ts): the plot's width over its height, and what stood at the ends of its scales. */
+export const frameOf = (g: Graph): { wide: number; along: [number, number]; up: [number, number] } | null => {
+  const wide = setting(g, "wide", 0),
+    [along, up] = ["along", "up"].map((k) => setting<number[]>(g, k, []));
+  return wide && along!.length === 2 && up!.length === 2 ? { wide, along: along as [number, number], up: up as [number, number] } : null;
+};
 
 /** A share of its whole, as a percentage: one already, or a count out of its whole. */
 export const share = (g: Graph, m: One): number | null => (m.v === null ? null : setting(g, "pct", false) ? m.v : m.of ? (100 * m.v) / m.of : null);

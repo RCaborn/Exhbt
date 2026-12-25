@@ -6,10 +6,13 @@ import type { Graph, Line, Scene } from "../scene";
 import { dateShow, unit as withUnit } from "../text";
 import type { Mark } from "../../forms/types";
 import { cutSaid, footNames, logSaid } from "./foot";
+import { waysOf, type At as Spot, type Way } from "./line-names";
+import { nameLines, stepSaid, tagRoom, tagsOf, waySaid } from "./line-tags";
 import {
   along,
   darkRows,
   faint,
+  frameOf,
   isLog,
   limitOf,
   marksOf,
@@ -35,8 +38,9 @@ type At = { m: One; x: number; y: number };
 export function footScale(g: Graph, a: number, b: number, phone: boolean): { x: Scale; ticks: Tick[] } {
   const all = stepValues(g),
     lim = limitOf(g),
-    lo = Math.min(...all, ...(lim?.on === "across" ? [lim.low] : [])),
-    hi = Math.max(...all, ...(lim?.on === "across" ? [lim.high] : [])),
+    own1 = frameOf(g)?.along ?? [],
+    lo = Math.min(...all, ...own1, ...(lim?.on === "across" ? [lim.low] : [])),
+    hi = Math.max(...all, ...own1, ...(lim?.on === "across" ? [lim.high] : [])),
     c = g.col("at"),
     log = isLog(g, true) && lo > 0,
     x = scale(lo, hi === lo ? lo + 1 : hi, a, b, log),
@@ -60,6 +64,11 @@ export function sideScale(g: Graph, all: readonly number[], n: number): { lo: nu
       by = Math.ceil(T.length / (n + 1));
     return { lo: a, hi: b, ticks: T.filter((_, i) => i % by === 0).map((t) => ({ v: t.v, text: t.v < 0.001 ? plain(t.v, 0, true) : t.text })) };
   }
+  const theirs = frameOf(g)?.up;
+  if (theirs) {
+    const [a, b] = [Math.min(...theirs, lo), Math.max(...theirs, hi)];
+    return { lo: a, hi: b, ticks: ticks(a, b, n) };
+  }
   const own = ownEnds(g.name("v"), has);
   return own ? { lo: own[0], hi: own[1], ticks: ticks(own[0], own[1], n) } : roomy(lo > 0 && lo < hi * 0.4 ? 0 : lo, hi, n);
 }
@@ -75,6 +84,33 @@ export function roomy(lo: number, hi: number, n: number): { lo: number; hi: numb
 /** Words that tell of something going from one state to another, so that a reader looks for where it started. */
 export const CHANGED =
   /\b(?:r[io]se[sn]?|rising|fell|fall(?:s|en|ing)?|dropp?(?:ed|s|ing)?|gr[eo]w(?:s|n|ing|th)?|gain(?:ed|s)?|lost|los(?:es|ing)|increas\w+|decreas\w+|improv\w+|declin\w+|climb\w*|doubl\w+|halv\w+|tripl\w+|chang\w+|cut|caught up|up|down|from|went|got|became|shrank|recover\w+)\b/i;
+
+/** Where the names of the lines go when they can't stand at the ends, each on its two rows, without being moved far from their lines. Null where they can. From the
+ * readings alone, so that every size of the drawing and the words around it agree. */
+export function namedAt(g: Graph): { way: Way; rows: number[] } | null {
+  const all = marksOf(g).filter((m) => m.v !== null && m.at !== null),
+    rows = names(g).flatMap((_, r) => (all.some((m) => m.row === r) ? [r] : []));
+  if (rows.length < 2) return null;
+  const side = sideScale(
+      g,
+      all.map((m) => m.v!),
+      5,
+    ),
+    y = scale(side.lo, side.hi, 1, 0, isLog(g) && side.lo > 0),
+    { x } = footScale(g, 0, 1, false),
+    each = rows.map((r) => along(g, all, r).map((m): Spot => ({ x: x(m.at!), y: y(m.v!), i: m.k, step: m.at! }))),
+    try1 = (n: number) =>
+      waysOf(
+        each,
+        rows.map(() => n),
+      );
+  return try1(2).way === "ends" ? null : { way: try1(1), rows };
+}
+/** What the line under the title says of where the names stand. */
+export const namedSaid = (g: Graph): string => {
+  const at = namedAt(g)?.way;
+  return waySaid(g, at ?? null, at?.step === undefined ? "" : stepSaid(g, at.step));
+};
 
 export function lines(s: Scene, g: Graph): Mark[] {
   const all = marksOf(g),
@@ -92,6 +128,8 @@ export function lines(s: Scene, g: Graph): Mark[] {
         .at(-1),
     ),
     most = s.phone ? Math.min(112, s.w * 0.33) : 190,
+    apart = namedAt(g),
+    named = apart ? tagsOf(s, g, apart.way, apart.rows, all) : [],
     tags = list.flatMap((name, r) => {
       const m = last[r];
       if (!m) return [];
@@ -102,23 +140,27 @@ export function lines(s: Scene, g: Graph): Mark[] {
         ];
       return [{ r, m, text, size: s.size(text) }];
     }),
-    ends = tags.map((t) => t.m.v!),
-    // Three lines or more that all end at one height can't be told apart there: each has its name where it stands highest.
-    level = tags.length > 2 && Math.max(...ends) - Math.min(...ends) < (side.hi - side.lo) * 0.01,
-    margin = s.words && !level ? Math.max(0, ...tags.map((t) => t.size.w)) + 14 : 6,
-    right = s.w - margin;
+    margin = !s.words ? 6 : apart ? tagRoom(named) : Math.max(0, ...tags.map((t) => t.size.w)) + 14,
+    theirs = frameOf(g);
+  let right = s.w - margin;
 
   const title = g.name("v"),
     top = nameRoom(s, title) + s.head,
-    tall = s.tall
+    from = left + (s.words ? 12 : 4);
+  // Beside the student's own graph the plot has the proportions theirs has.
+  const sheet = !s.phone && !s.tall;
+  if (theirs && sheet) right = Math.min(right, from + 6 + 470 * theirs.wide);
+  const tall = s.tall
       ? s.tall - top - (s.words ? 40 : 8)
-      : Math.max(
-          s.phone ? 250 : 330,
-          tags.reduce((a, t) => a + t.size.h + 6, 0),
-        ),
+      : theirs && sheet
+        ? (right - 6 - from) / theirs.wide
+        : Math.max(
+            s.phone ? 250 : 330,
+            tags.reduce((a, t) => a + t.size.h + 6, 0),
+          ),
     foot = top + tall,
     y = scale(side.lo, side.hi, foot, top, isLog(g) && side.lo > 0),
-    { x, ticks: T } = footScale(g, left + (s.words ? 12 : 4), right - 6, s.phone);
+    { x, ticks: T } = footScale(g, from, right - 6, s.phone);
   leftAxis(s, y, side.ticks, left, right, title, 0, { grid: true });
   const told = (g.r.set?.darkAt as string[] | undefined) ?? [];
   s.h = !s.words
@@ -180,9 +222,10 @@ export function lines(s: Scene, g: Graph): Mark[] {
   }
 
   /* Each name stands at the height its line ends, moved only as far as the next name needs. */
-  const spots = tags.map((t) => ({ ...t, y: y(t.m.v!) })).sort((a, b) => a.y - b.y);
+  const put = apart && s.words ? nameLines(s, g, named, apart.way, { L: from, R: right - 6, top, F: foot, at: (m) => [x(m.at!), y(m.v!)] }) : [];
+  const spots = (apart ? [] : tags).map((t) => ({ ...t, y: y(t.m.v!) })).sort((a, b) => a.y - b.y);
   spread(spots, top - 6, foot + 8);
-  if (s.words && !level)
+  if (s.words)
     for (const t of spots) {
       const end: [number, number] = [x(t.m.at!), y(t.m.v!)],
         layer = dark.includes(t.r) ? "finding" : "groups";
@@ -193,28 +236,32 @@ export function lines(s: Scene, g: Graph): Mark[] {
 
   /* What the line starts at, for the dark ones, where there is a clear place for it. */
   const box = { x: left + 2, y: top - 4, w: right - left - 4, h: foot - top + 2 };
-  if (level)
-    for (const t of tags) {
-      const p = pts.filter((q) => q.m.row === t.r).sort((a, b) => a.y - b.y)[0]!,
-        b = dark.includes(t.r),
-        put = (text: string, max: number) => near(s, b ? "finding" : "groups", text, { ...p, r: 4 }, box, { bold: b, far: 90, max, prefer: [0, -1] });
-      // Where there is no room for both, the number goes and the name stays.
-      if (s.words && !put(`${list[t.r]}, ${said(g, p.m)}`, 110) && !put(list[t.r]!, 70)) s.asides.push(`${list[t.r]}: ${said(g, p.m)} at most.`);
-    }
   /* And the places along the bottom that the finding is about: October's peak and December's low. */
   const // A title about a peak has its number at the top of each dark line.
     tops = /\bpeak(?:s|ed|ing)?\b/i.test(titleOf(g)) ? dark.map((k) => pts.filter((p) => p.m.row === k).sort((a, b) => a.y - b.y)[0]) : [];
-  for (const p of level ? [] : pts)
-    if (dark.includes(p.m.row) && (told.includes(place(g, p.m.at)) || tops.includes(p)) && last[p.m.row]?.at !== p.m.at) {
+  for (const p of pts)
+    if (
+      dark.includes(p.m.row) &&
+      !named.some((t) => t.m.k === p.m.k) &&
+      (told.includes(place(g, p.m.at)) || tops.includes(p)) &&
+      last[p.m.row]?.at !== p.m.at
+    ) {
       const by = pts.filter((q) => q.m.row === p.m.row && Math.abs(q.x - p.x) > 0.1).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
       near(s, "finding", said(g, p.m), { ...p, r: 4 }, box, { bold: true, far: 14, prefer: [0, by && by.y < p.y ? 1 : -1] });
     }
-  for (const k of level || told.length || tops.length || !CHANGED.test(titleOf(g)) ? [] : dark.length ? dark : list.length === 1 ? [0] : []) {
+  for (const k of told.length || tops.length || !CHANGED.test(titleOf(g)) ? [] : dark.length ? dark : list.length === 1 ? [0] : []) {
     const own = pts.filter((p) => p.m.row === k);
     if (own.length < 2) continue;
     const up = own[1]!.y < own[0]!.y;
     near(s, "finding", said(g, own[0]!.m), { ...own[0]!, r: 4 }, box, { bold: true, far: 14, prefer: [0, up ? 1 : -1] });
   }
+  // A dark line that is named somewhere else still says where it ended.
+  if (apart && s.words)
+    for (const k of dark) {
+      const p = pts.filter((q) => q.m.row === k).at(-1);
+      if (p && !named.some((t) => t.m.k === p.m.k && apart.way.way !== "order"))
+        near(s, "finding", said(g, p.m), { ...p, r: 4 }, { ...box, w: s.w - box.x }, { bold: true, far: 14, prefer: [1, 0] });
+    }
   if (lim) {
     limitName(s, g, { x, y, left, right, top, foot });
     // Two limits have a band between them, and their name under the picture says so.
@@ -225,8 +272,33 @@ export function lines(s: Scene, g: Graph): Mark[] {
     const at = n.reading !== undefined ? { x: x(X[n.reading]!), y: y(g.val("v")[n.reading]!) } : { x: x(n.m.at!), y: y(n.m.v!) };
     noteAt(s, g, { ...at, r: 5 }, box, 110, s.phone ? 120 : 170);
   }
+  const at1 = new Map(pts.map((p, i) => [p.m.k, i]));
+  s.shown = {
+    frame: [from, top, right - 6, foot],
+    sheet,
+    words: !!s.words,
+    lying: false,
+    along: axisKind(g),
+    up: isLog(g) && side.lo > 0 ? "tens" : "numbers",
+    places: (g.col("at")?.levels ?? []).map((name, k) => ({ name, at: (x(k) - from) / (right - 6 - from), written: !!s.words })),
+    sets: list.map((name, r) => ({ name, drawn: "line with marks", look: dark.includes(r) ? "strong" : "soft" })),
+    marks: pts.map((p) => ({ set: p.m.row, at: g.col("at")?.levels ? place(g, p.m.at) : p.m.at!, part: "v", x: p.x, y: p.y })),
+    joins: list.flatMap((_, r) => {
+      const own = along(g, all, r);
+      return own.flatMap((m, i): [number, number][] => {
+        const [a, b] = [at1.get(own[i - 1]?.k ?? -1), at1.get(m.k)];
+        return a !== undefined && b !== undefined ? [[a, b]] : [];
+      });
+    }),
+    named: apart ? put : tags.map((t) => ({ name: list[t.r]!, x: x(t.m.at!), y: y(t.m.v!), by: "mark" as const })),
+    bars: [],
+    guides: [],
+  };
   return pts.map((p) => ({ x: p.x, y: p.y, k: p.m.k, shade: dark.includes(p.m.row) ? "strong" : "soft" }));
 }
+/** What the scale along the bottom goes by. */
+export const axisKind = (g: Graph): "names" | "dates" | "tens" | "numbers" =>
+  g.col("at")?.levels ? "names" : g.col("at")?.type === "date" ? "dates" : isLog(g, true) && Math.min(...stepValues(g)) > 0 ? "tens" : "numbers";
 
 /** A band between two limits: fine slanting lines, never a block of colour. */
 export function hatch(s: Scene, x0: number, x1: number, y0: number, y1: number): void {

@@ -1,5 +1,5 @@
 import { cloud, dates } from "../draw/asked/cloud";
-import { limitSaid, lines } from "../draw/asked/lines";
+import { limitSaid, lines, namedSaid } from "../draw/asked/lines";
 import {
   along,
   darkRows,
@@ -19,6 +19,7 @@ import {
   unitOf,
   type One,
 } from "../draw/asked/marks";
+import { isTheirs, markSaid, theirs } from "../draw/asked/theirs";
 import { dots, pairs, percent, shares, wholes } from "../draw/asked/rows";
 import { date, dateShow } from "../draw/text";
 import { unitFactor } from "../num";
@@ -42,6 +43,7 @@ const calledBy = (g: Graph, m: One): string => {
 };
 const paint = (s: Scene, g: Graph): Mark[] => {
   const shape = shapeOf(g);
+  if (isTheirs(g)) return theirs(s, g);
   if (shape === "lines") return lines(s, g);
   if (shape === "cloud") return cloud(s, g);
   if (shape === "dates") return dates(s, g);
@@ -189,7 +191,9 @@ export const asked: Form = {
   count(g, short) {
     const shape = shapeOf(g),
       n = one(g);
+    if (isTheirs(g)) return markSaid(g);
     if (pooled(g)) return `${shape === "lines" ? "Lines" : "Large marks"} are ${how(g)}s, ${short ? "dots" : "faint dots the"} single readings`;
+    if (shape === "lines" && namedSaid(g)) return namedSaid(g);
     // A mark that nobody has a word for goes without one.
     if (!g.name("row") && !["shares", "whole"].includes(shape)) return "";
     // Many readings stand too close for a dot each, and then the line alone shows them.
@@ -207,7 +211,8 @@ export const asked: Form = {
   },
   speak(g) {
     const all = marksOf(g).filter((m) => (shapeOf(g) === "dates" ? m.at !== null : m.v !== null)),
-      few = all.length <= 12 ? all : all.filter((m) => m.at === null || (m.row < 8 && (m.at === stepValues(g)[0] || m.at === stepValues(g).at(-1))));
+      by = stepValues(g),
+      few = all.length <= 12 ? all : all.filter((m) => m.at === null || (m.row < 8 && (m.at === by[0] || m.at === by.at(-1))));
     if (shapeOf(g) === "dates") return `${all.map((m) => `${names(g)[m.row]}: ${date(m.at!, dateShow(g.col("at")?.v ?? []))}`).join(". ")}.`;
     if (shapeOf(g) === "cloud")
       return `${number(all.length)} ${plural(one(g), 2)}, by ${low(g.name("at"))} and ${low(g.name("v"))}.${limitOf(g) ? ` ${limitSaid(g)}.` : ""}`;

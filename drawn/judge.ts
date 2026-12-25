@@ -24,7 +24,7 @@ export function judge(g: Graph, F: Box, X: Axis | null, Y: Axis | null) {
         min: null,
         max: null,
       };
-    if (A.cats) return { scale: "category", names: A.cats.map((c) => c.name), from: A.from };
+    if (A.cats) return { scale: "category", names: A.cats.map((c) => c.name), spots: A.cats.map((c) => c.pos), from: A.from };
     return { scale: null };
   };
   const W = F[2] - F[0],
