@@ -349,7 +349,8 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const words = noteWords(g),
     noteAt = overall ? undefined : (full.find((q) => q.i === noteRow) ?? (r.noteOn ? undefined : full.filter((q) => spot.has(q.i)).at(-1)));
   // "Stayed within the limit up to cost 11": the number at cost 11 is the proof, so it is printed there on the line the title is about.
-  const saidAt = overall || given ? [] : stepsSaid(g.words(r.title), lab, steps, g.name(r.x!), xc.unit, g.title(r.x!), y0.unit).slice(0, 2);
+  const everyAt = overall || given ? [] : stepsSaid(g.words(r.title), lab, steps, g.name(r.x!), xc.unit, g.title(r.x!), y0.unit),
+    saidAt = everyAt.slice(0, 2);
   for (const x of saidAt) for (const q of full) if (q.x === x && (!many || leads.includes(lvlOf(q.i)))) spot.add(q.i);
 
   // Where the title tells how a line went from its start to its end, its first and its last number are printed at every width. `about` are the lines it tells it of, as long as they went the way it says.
@@ -375,7 +376,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
       return !!tale?.run && v.length > 1 && (tale.turn || (way !== 0 && (!tale.way || tale.way === way)));
     };
   /* "Surged in 1597 while the other fell" is about that year, and how the lines happened to begin and end gives way to it. */ const at1 =
-    many && saidAt.length > 0 && saidAt.every((x) => x > steps[0]! && x < steps.at(-1)!);
+    many && everyAt.length > 0 && everyAt.every((x) => x > steps[0]! && x < steps.at(-1)!);
   const about = tale?.run && !at1 ? lines.filter((l) => went(l) && (!many || (leads.length ? leads.includes(l.k) : l.k === front))) : [],
     endsOf = (l: Ln) => {
       const v = held1(l);
@@ -430,7 +431,8 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     level1 = many && !leads.length && !overall && !spot.size && lines.length < 6,
     /* The finding is one moment on the way along: how the lines happened to end is no part of it, and those numbers would be the first ones read. */ /* The finding is where the lines ended, so where the others ended is what it is read against. */ atEnd =
       spot.size > 0 && full.filter((q) => spot.has(q.i)).every((q) => q.x === lastX),
-    midway = many && (steps.length > 8 || at1) && spot.size > 0 && full.filter((q) => spot.has(q.i)).every((q) => q.x > steps[1]! && q.x < steps.at(-2)!),
+    midway =
+      at1 || (many && steps.length > 8 && spot.size > 0 && full.filter((q) => spot.has(q.i)).every((q) => q.x > steps[1]! && q.x < steps.at(-2)!)),
     small1 = (l: Ln) =>
       !overall &&
       !given &&
