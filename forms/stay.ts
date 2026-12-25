@@ -40,11 +40,11 @@ const few = (c: Curve): number => (c.n >= 20 ? 10 : 0), one = (g: Graph): string
 
 /* ---------------- which tables fit ---------------- */
 
-const EVENT = /\b(?:cancel\w*|left|leaver|died|dead|deaths?|deceased|dropp?ed\s?out|drop[\s-]?outs?|churn\w*|fail(?:ed|ure)s?|relapsed?|quit|withdr[ae]wn?|withdrew|event|lapsed|recurr\w*|expired|hatched|germinated|ended|finished|closed|broke\w*|vital|status|outcome|censor\w*|alive|surviv\w*|still\b.*|active|retained|resigned|moved out|gone|stopped)\b/i;
+const EVENT = /\b(?:cancel\w*|left|leaver|died|dead|deaths?|deceased|dropp?ed\s?out|drop[\s-]?outs?|churn\w*|fail(?:ed|ure)s?|relapsed?|quit|withdr[ae]wn?|withdrew|event|lapsed|recurr\w*|expired|hatched|germinated|ended|finished|closed|broke\w*|vital|status|outcome|censor\w*|alive|surviv\w*|still\b.*|active|retained|resigned|moved out|gone|stopped|returned|repaid|sold|adopted|rehomed|recovered|healed|discharged)\b/i;
 const STILL_HEAD = /\b(?:censor\w*|alive|surviv\w*|still|active|retained|current)\b/i, STILL = /^(?:still\b.*|active|alive|living|censored|current\w*|ongoing|open|remain\w*|retained|stayed|enrolled|present|survived|not\b.*|in progress|member|employed|working|running)$/i, YES = /^(?:yes|y|true|1)$/i, NO = /^(?:no|n|false|0)$/i;
 const UNITS = "(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|wks?|months?|mths?|terms?|years?|yrs?)";
 /** How long somebody was followed. "Hours revised" and "days absent" are amounts of something else. */
-const HOWLONG = new RegExp(`^(?:time|duration|tenure|survival|follow[\\s-]?up|os|pfs|${UNITS})(?:\\s*[(,]?\\s*${UNITS}\\)?)?$|\\b(?:follow(?:ed)?(?:[\\s-]?up)?|tenure|survival|surviv\\w+|lasted|until|to (?:event|death|failure|leaving|exit|relapse|cancel\\w*)|as (?:a )?(?:member|customer)|in (?:study|post|job|service|programme|treatment)|watched|observed|stayed|${UNITS}\\s(?:employed|enrolled|alive|open|trading|active|married|running|to (?:failure|death|relapse|hatch\\w*|germinat\\w*|leaving))|length of (?:stay|service|membership|follow[\\s-]?up)|lifetime)\\b`, "i");
+const HOWLONG = new RegExp(`^(?:time|duration|tenure|survival|follow[\\s-]?up|os|pfs|${UNITS})(?:\\s*[(,]?\\s*${UNITS}\\)?)?$|\\b(?:follow(?:ed)?(?:[\\s-]?up)?|tenure|survival|surviv\\w+|lasted|until|to (?:event|death|failure|leaving|exit|relapse|cancel\\w*)|as (?:a )?(?:member|customer)|in (?:study|post|job|service|programme|treatment)|watched|observed|stayed|kept|${UNITS}\\s(?:employed|enrolled|alive|open|trading|active|married|running|to (?:failure|death|relapse|hatch\\w*|germinat\\w*|leaving))|length of (?:stay|service|membership|follow[\\s-]?up)|lifetime)\\b`, "i");
 const LEFT = /\b(?:surviv\w*|still|remain\w*|left|retention|retain\w*|alive|kept|stayed|staying|enrolled|active)\b/i, plainHead = (s: string) => squash(s.replace(/_/g, " "));
 type Event = { col: Col; gone: string; still: string; did: string };
 
@@ -91,6 +91,8 @@ function people(t: Table, m: Material): Offer[] {
 }
 /** The write-up speaks of people or things that were still there, in words that are about nothing else. */
 const ALIVE = /\b(?:alive|surviv\w+|still (?:there|enrolled|a member|members|in (?:post|the study)|using|working)|dropped out|retention|died)\b/i;
+/** An answer about two offers calls its rows offers. The file's own rows are who took them, so they go by the heading of their own code: "Member ID" is a member. */
+const peopleOf = (t: Table, group: string | undefined, told: Told): Partial<Told> => { const last = (q: string) => low(q).replace(/s$/, "").split(/\s+/).at(-1)!; if (!group || !told.rowIs || last(told.rowIs) !== last(plainHead(group))) return {}; const id = t.cols.map((c) => /^([a-z][a-z ]*?)[\s_-]*(?:id|no|number|ref|code)$/i.exec(plainHead(c.name).trim())?.[1]).find((w) => w && last(w) !== last(group)), one1 = id ? low(id) : t.rowName && last(t.rowName) !== last(group) ? t.rowName : "row"; return { rowIs: one1, rowsAre: plural(one1, 2) }; };
 /** What those who are left still are, where the headings or the write-up say it. */
 const stillOf = (t: string): { still?: string } => { const w = /\b(?:alive|surviv\w*)\b/i.test(t) ? "alive" : /\benrolled\b/i.test(t) ? "enrolled" : /\bemployed\b/i.test(t) ? "employed" : ""; return w ? { still: `still ${w}` } : {}; };
 const falls = (v: (number | null)[]): boolean => { const q = v.filter((x): x is number => x !== null); return q.length >= 4 && q.every((x, i) => !i || x <= q[i - 1]! + 1e-9) && q.at(-1)! < q[0]!; };
@@ -122,7 +124,7 @@ function chosen(told: Told, text: string, unit: string, bare: Graph): { at?: num
   const shares = [...text.matchAll(/(\d+(?:\.\d+)?)\s?(?:%|per ?cent)/g)].map((m) => Number(m[1])), scored = [...new Set(momentsIn(text, unit).filter(ok))].map((t) => ({ t, n: C.filter((c) => { const s = leftAt(bare, c, t); return s !== null && shares.some((q) => Math.abs(q - s) <= 0.51 || Math.abs(100 - q - s) <= 0.51); }).length })).sort((a, b) => b.n - a.n); return scored[0]?.n ? { at: scored[0].t } : {};
 }
 function start(o: Offer, told: Told, m: Material): Made {
-  const t = m.tables.find((q) => q.id === o.table); if (!t) return { miss: "no such table" }; const text = m.wrote ?? m.text, S = { ...o.set } as Record<string, string | number | boolean | string[] | number[]>, P = o.parts, all0 = kept(t), notes: string[] = [], unit = String(S.unit ?? ""), rowIs = told.rowIs || t.rowName || "row"; let data: PlotData;
+  const t = m.tables.find((q) => q.id === o.table); if (!t) return { miss: "no such table" }; told = { ...told, ...peopleOf(t, o.parts.name, told) }; const text = m.wrote ?? m.text, S = { ...o.set } as Record<string, string | number | boolean | string[] | number[]>, P = o.parts, all0 = kept(t), notes: string[] = [], unit = String(S.unit ?? ""), rowIs = told.rowIs || t.rowName || "row"; let data: PlotData;
   const name = P.name ? colOf(t, P.name)! : null, lost = (n: number, why: string) => { if (n) notes.push(`${n} ${plural(/^(?:reading|row)$/i.test(rowIs) ? "row" : low(rowIs), n)} ${n > 1 ? "have" : "has"} no ${why}, so ${n > 1 ? "they aren't" : "it isn't"} drawn.`); };
   if (P.gone || S.plus || P.to) {
     const time = P.time ? colOf(t, P.time)! : null, ev = P.gone ? colOf(t, P.gone)! : null, from = P.from ? colOf(t, P.from)! : null, to = P.to ? colOf(t, P.to)! : null, timed = time ?? from!, rows = all0.filter((i) => has(timed, i) && (!name || has(name, i)) && (!ev || has(ev, i)));
