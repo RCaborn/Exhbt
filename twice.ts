@@ -10,9 +10,11 @@ import type { Copied } from "./plan";
  */
 const bare = (s: string): string => squash(s.replace(/\([^)]*\)/g, " ").replace(/[,;:.]+(?=\s|$)/g, " ")).toLowerCase();
 /** Words that place a measurement before or after another of the same thing. */
-const STAGE = /\b(?:before|after(?:wards?)?|pre|post|baseline|follow-?up|start(?:ing)?|beginning|end(?:ing)?|finish|first|second|third|last|final|initial|original|revised|redrawn|rewritten|redesign(?:ed)?|earlier|early|later?|then|now|today|old|new|current|previous|next|this|past|mended|repaired|updated|improved|corrected|unchanged|changed)\b/;
+const STAGE = /\b(?:before|after(?:wards?)?|pre|post|baseline|follow-?up|start(?:ing)?|beginning|end(?:ing)?|finish|first|second|third|last|final|initial|original|rough|draft|re-?(?:audit|test|run|count|survey|check|visit|measured?|scan|edit|cut|mix|shoot|sit)(?:ed)?|revised|redrawn|rewritten|redesign(?:ed)?|earlier|early|later?|then|now|today|old|new|current|previous|next|this|past|mended|repaired|updated|improved|corrected|unchanged|changed)\b/;
 /** The same, and as often the name of a kind of person or thing: "Early risers" and "Late risers", "Old houses" and "New houses". */
-const LOOSE = /^(?:early|late|old|new|current|first|second|third|last|this|past|next|today|now|then|start|end|starting|ending|unchanged|changed)$/;
+const LOOSE = /^(?:early|late|old|new|current|first|second|third|last|this|past|next|today|now|then|start|end|starting|ending|unchanged|changed|rough|draft)$/;
+/** What a person makes in goes, by the word that closes its name: a rough cut and a final cut, an old mix and a new one. "Cut A" and "Cut B" may be two joints of meat, so a letter or a number doesn't make one of these. */
+const MADE = /^(?:cut|edit|mix|sketch|mock-?up|layout|proof|essay|poster|logo|script|storyboard|demo|pattern|menu|page|app|leaflet|plan)$/;
 const NOT = /\b(?:no|not|without|none|off|un\w{4,}|bare|empty|plain|standard|usual|normal|untreated|control)\b/, HAS = /\b(?:with|on|added|adding|plus|treated)\b/;
 /** Kinds that come in goes of one thing: cycle 1 and cycle 2, model A and model B. A school, a class or a group isn't one. */
 const GO = /^(?:version|v|model|draft|design|cycle|round|audit|test|trial|try|attempt|go|lap|run|wave|phase|stage|visit|session|reading|measurement|survey|count|check|scan|take|prototype|iteration|build|release|edition|week|day|month|term|semester|quarter|year|season|night|morning|evening|period|time|pass|sprint|race|match|game|leg|half|set|rep|dose|step|level|temperature|speed|setting)$/;
@@ -35,7 +37,7 @@ const stems = (s: string): string[] => wordsOf(s).filter((w) => !w.small && w.w.
 function namesSay(a: string, b: string): boolean {
   if (!a || !b || a === b) return false; if (isWhen(a) && isWhen(b)) return true;
   const x = numbered(a), y = numbered(b); if (x && y && x.of === y.of && x.n !== y.n && x.unit === y.unit && !/\d|^(?:and|to|or|%|per ?cent)|\bover\b|\bup\b|\bolder\b/.test(x.of)) return x.unit ? !/^(?:year|people|persons?|students?|pupils?|children|jobs?|hours?|bedrooms?|cars?)\b/.test(x.of) : isGo(x.of) && !/^year$/.test(x.of);
-  const folk = FOLK.test(a) || FOLK.test(b), when = (s: string) => { const m = STAGE.exec(s)?.[0]; return m && (!LOOSE.test(m) || s === m || isGo(s.split(" ").at(-1)!)) ? m : ""; }, p = when(a), q = when(b);
+  const folk = FOLK.test(a) || FOLK.test(b), when = (s: string) => { const m = STAGE.exec(s)?.[0]; return m && (!LOOSE.test(m) || s === m || isGo(s.split(" ").at(-1)!) || MADE.test(s.split(" ").at(-1)!)) ? m : ""; }, p = when(a), q = when(b);
   if (p && q && p !== q && (!folk || /^(?:before|after|pre|post)/.test(p) || /^(?:before|after|pre|post)/.test(q))) return true;
   if (/^(?:before|pre)\b/.test(a) && !folk || /^after\b/.test(b) && !folk) return true;
   if (folk) return false;

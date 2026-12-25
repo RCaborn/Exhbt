@@ -64,7 +64,7 @@ export function askAgain(answer: unknown, paper: Paper): string | null { try { i
 
 /** What the second look is sent about the answer that will be drawn, or null when no rows of it can be. */
 export function lookAt(paper: Paper, answer: unknown, second?: unknown): { system: string; user: string; lines: Line[] } | null {
-  try { if (offerIn(second, paper) ?? offerIn(answer, paper)) return null; const r = better(paper, answer, second, []).best?.r, p = r?.plan && r.ask?.shape !== "column" ? gapped(r.plan, r.ask?.numbers ?? []) : null; if (!p) return null; const d = safe<Drawn | null>([], "the marks", () => graphOf(paper.m, paper, answer, second), null), g = d && d.show !== "none" ? d[d.show] : undefined; return lookOf(p, paper, r!.doubt, g ? marksOf(g, d!.show === "plain" ? p : null) : undefined); } catch { return null; }
+  try { if (offerIn(second, paper) ?? offerIn(answer, paper)) return null; const r = better(paper, answer, second, []).best?.r, p = r?.plan && r.ask?.shape !== "column" ? gapped(r.plan, r.ask?.numbers ?? []) : null; if (!p) return null; const d = safe<Drawn | null>([], "the marks", () => graphOf(paper.m, paper, answer, second), null), g = d && d.show !== "none" ? d[d.show] : undefined; return lookOf(p, paper, r!.doubt, g ? marksOf(g, d!.show === "plain" || p.kind === "shares" && g.recipe.form === "shares" ? p : null) : undefined); } catch { return null; }
 }
 
 /** The picture of forms/ an answer took, by the code it was listed under. Its rows are never copied, so there is nothing to send back, and nothing in them for the second look to hold the words against. */
@@ -257,7 +257,9 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
 function graphed(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
   const seen: { meant?: Seen } = {}, d = drawnOnce(material, paper, answer, second, looked, seen), g = d.show === "none" ? undefined : d[d.show]; if (!g || seen.meant?.answer !== "false") return d;
   // The look read what the marks stand for, and nobody would learn the title from them: the next form of the same numbers is tried, and then the other picture.
-  const next = drawnOnce(material, paper, answer, second, looked, {}, keyOf(g)); next.misses.unshift({ id: "means", what: `M11: ${seen.meant.wrong || "the marks don't show what the title says"}` }); return next;
+  const why = { id: "means", what: `M11: ${seen.meant.wrong || "the marks don't show what the title says"}` }, next = drawnOnce(material, paper, answer, second, looked, {}, keyOf(g)); next.misses.unshift(why);
+  // One opinion never leaves the page empty, and never puts code's own pick, which nobody chose, over a picture that came through every check of code's: where no other form of these numbers stands, the first does.
+  if (next.show === "none" || next.misses.some((m) => m.id === "code" && /code's own choice/.test(m.what))) { d.misses.unshift(why, { id: "means", what: "no other form of these numbers stands, and code's checks found nothing wrong with the first, so it stays" }); return d; } return next;
 }
 function drawnOnce(material: Material, paper: Paper, answer: unknown, second: unknown, looked: unknown, seen0: { meant?: Seen }, skip?: string): Drawn {
   const text = paper?.text ?? "", door: Door = { text, kept: { failed: false, faults: [] }, ...(skip ? { skip } : {}) }, misses: Misses = [], none = (questions: string[] = [door.kept.faults.find((f) => f.ask)?.ask ?? FOUND_ASK]): Drawn => ({ show: "none", questions, misses }), told0 = () => { for (const a of [second, answer]) { const q = a === undefined ? null : safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null); if (q?.title) return { title: q.title, finding: q.finding, measure: q.measure }; } return {}; };

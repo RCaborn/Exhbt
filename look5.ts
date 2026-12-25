@@ -34,7 +34,7 @@ Take each line on its own. In "check", first find the numbers and sentences the 
 
 A line that opens "Seen in the graph alone:" asks something else about the title: has it a second half, after a comma, "and", "while", "but" or "so", that needs numbers <graph> doesn't hold, such as "and cost less" over rows of temperatures? Then it is "false", even though the write-up says it, and "better" is the title cut off before that half, with nothing else changed. In every other case it is "true": what was changed, what a number stands for, who took part, how it was tested, and a doubt such as "maybe by chance", needn't be in the graph.
 
-A line that opens "What the marks show:" describes the picture with its title covered. Would somebody who sees only those marks, their names and their numbers learn what the title says? It is "false" when a line joins two different things or two groups of people, when the marks show how much was collected and not what came out of it, or when the things the title compares don't stand side by side. In every other case it is "true". Leave "better" empty.
+A line that opens "What the marks show:" describes the picture with its title covered. Would somebody who sees only those marks, their names and their numbers learn what the title says? It is "false" when a line joins two different things or two groups of people, when the marks show how much was collected and not what came out of it, or when the things the title compares don't stand side by side. "One for A, another for B" is two marks and joins nothing, two lines through the same years stand side by side, and a share worked out from two counts is a share. In every other case it is "true". Leave "better" empty.
 
 In "wrong", when the answer is false, give the words that are wrong and what is right, in at most fifteen words. In "better", when the answer is false, give the line again with only the wrong part put right, in the student's plain words, at most twelve words, with no number that isn't in the material. Otherwise leave both empty.`;
 
@@ -81,6 +81,8 @@ const cells = (p: Copied, i: number): string[] => p.rows[i]!.cells.map((c) => c?
 
 /** The graph as a reader without pictures would have it: what the numbers are, then the rows. */
 export function graphText(p: Copied): string {
+  // The share is what is drawn, so it stands beside the two counts it is worked out from: a look that was sent the counts alone said the marks were no shares.
+  if (p.kind === "shares") return [`Measure: ${unit(p.measure, p.unit ?? tailSaid(p))}`, ["", ...p.across.map((a) => a.name), "Share drawn"].join(" | "), ...p.rows.map((r, i) => [r.name, ...cells(p, i), r.cells[0] && r.cells[1]?.v ? `${Math.round((100 * r.cells[0].v) / r.cells[1].v)}%` : "no number"].join(" | ")), ...(p.limit ? [`Line across the graph: ${p.limit.name}, ${p.limit.text}`] : [])].join("\n");
   const what = unit(p.measure, p.unit ?? tailSaid(p)), head = p.across.length ? [["", ...p.across.map((a) => a.name)].join(" | ")] : [];
   return [`Measure: ${what}`, ...(p.acrossName ? [`Along the bottom: ${unit(p.acrossName, p.acrossUnit)}`] : []), ...head, ...p.rows.map((r, i) => [r.name, ...cells(p, i)].join(" | ")), ...(p.limit ? [`Line across the graph: ${p.limit.name}, ${p.limit.text}`] : [])].join("\n");
 }
