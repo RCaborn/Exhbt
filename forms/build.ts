@@ -1,10 +1,12 @@
+import * as cross from "./build-cross";
+import * as sway from "./build-sway";
 import * as way from "./build-way";
 import { set } from "./kit";
 import type { Part } from "./build-types";
 import type { Form, Graph } from "./types";
 
 /** From one total to another by the steps between, what moves a result most, and where two totals cross. */
-const PARTS: Record<string, Part> = { way };
+const PARTS: Record<string, Part> = { way, cross, sway };
 const of = (g: Graph): Part => PARTS[set(g, "view", "way")] ?? way;
 export const build: Form = {
   id: "build",
