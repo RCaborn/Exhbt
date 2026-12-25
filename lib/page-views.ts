@@ -45,9 +45,24 @@ export function cleanReferrerHost(raw: unknown, ownHost?: string): string {
   return h;
 }
 
-/** Obvious robots and link-preview fetchers. A visitor with no user agent is skipped too. */
-const BOT = /bot|crawl|spider|preview|slurp|facebookexternalhit|lighthouse|pingdom|uptimerobot|monitor/i;
+/** Obvious robots and link-preview fetchers. A visitor with no user agent is skipped too. WhatsApp's preview starts with the
+    app's own name; a browser opened from WhatsApp starts "Mozilla/5.0", as every browser does. */
+const BOT = /bot|crawl|spider|preview|slurp|facebookexternalhit|lighthouse|pingdom|uptimerobot|monitor|^whatsapp\//i;
 export const isBot = (ua: string | null) => !ua || BOT.test(ua);
+
+/**
+ * Whether opening a job link's page is a visit to count (loadJobLink). These are not: a robot, or a chat drawing a preview
+ * of a link that was only pasted; a page fetched before anybody pressed; and a move inside the site, such as going back
+ * from a project, which is the same visit. A browser that says nothing of these is counted. Prerendering is counted: the
+ * person has typed the address. Its owner opening the link is counted too, since nothing here says who is looking.
+ */
+export function isVisit(headers: Pick<Headers, "get">): boolean {
+  if (isBot(headers.get("user-agent"))) return false;
+  const fetched = headers.get("sec-fetch-dest"),
+    ahead = headers.get("sec-purpose") ?? headers.get("purpose") ?? "";
+  if (fetched && fetched !== "document") return false;
+  return !/prefetch/i.test(ahead) || /prerender/i.test(ahead);
+}
 
 /**
  * A crude per-connection limit, kept in this process's memory only (nothing is written down), so
