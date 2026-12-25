@@ -349,9 +349,6 @@ const W = ["Start", "1", "2", "3", "4", "5", "6"],
 is("six weeks and the start", foot("Six weeks of readings, one shed", W, all) === "Six weeks of readings, one shed");
 is("all seven places", foot("Seven weeks of readings, one shed", W, all) === "Seven weeks of readings, one shed");
 is("one week unmeasured, and the start: five", foot("Five weeks of readings, one shed", W, hole) === "Five weeks of readings, one shed");
-is(
-  "four weeks of six go",
-  foot("Four weeks of readings, one shed", W, all) === "One shed" || foot("Four weeks of readings, one cold shed", W, all) === "One cold shed",
-);
+is("four weeks of six go", foot("Four weeks of readings, one cold shed", W, all) === "One cold shed");
 is("and five, where all six were measured", foot("Five weeks of readings, one cold shed", W, all) === "One cold shed");
 end();
