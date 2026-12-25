@@ -19,6 +19,10 @@ const PLACE = /\b(?:lower down|the lower)\b/gi,
   UP = /\b(?:ris\w*|rose|gain\w*|built|deposit\w*|accret\w*|higher|rais\w*|grew|thicken\w*|increas\w*|warm\w*)\b/i,
   ALONG = /\b(?:dist\w*|chainage|position|along|from (?:the )?\w+|metres?|offset|width|across|length)\b/i,
   WHERE = /^(?:mm|cm|m|km|ft|miles?|mi)$/i;
+/** Whether two names are two times: "16 October" and "20 February", "Before" and "After", "Visit 1" and "Visit 2". Two paths, or two rivers, are two places: neither dropped to the other. */
+const TIME =
+  /\b(?:before|after|pre|post|start|end|baseline|original|initial|first|second|last|earlier|later|then|now|old|new|spring|summer|autumn|winter|jan\w*|feb\w*|mar(?:ch)?|apr\w*|may|june?|july?|aug\w*|sept?\w*|oct\w*|nov\w*|dec\w*|(?:1[89]|20)\d\d|(?:visit|survey|day|week|month|year|round|wave|time) ?\d+|\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?)\b/i;
+const areTimes = (n: readonly string[]): boolean => n.every((q) => TIME.test(q.replace(/_/g, " ")));
 type Pair = {
   x: string;
   y: string;
@@ -108,7 +112,14 @@ function pairOf(t: Table, m: Material): Pair | null {
     take = (x: Long["x"], y: NonNullable<Long["y"]>, names: [string, string], A: P[], B: P[], ys: Long["cols"] = [y], own = false) => {
       const mx = measured(x, m),
         my = measured(y, m);
-      if (!ALONG.test(plainName(x.name)) || !WHERE.test(mx.unit ?? "") || /\bdepth\b/i.test(plainName(y.name)) || A.length < 5 || B.length < 5)
+      if (
+        !areTimes(names) ||
+        !ALONG.test(plainName(x.name)) ||
+        !WHERE.test(mx.unit ?? "") ||
+        /\bdepth\b/i.test(plainName(y.name)) ||
+        A.length < 5 ||
+        B.length < 5
+      )
         return;
       const s = (p: P[]) => [...p].sort((q, r) => q[0] - r[0]);
       [A, B] = [s(A), s(B)];
@@ -150,7 +161,7 @@ function pairOf(t: Table, m: Material): Pair | null {
       rise = Math.max(0, ...D.map((q) => q.d)),
       told = m.sentences.flatMap((q) =>
         written(q.text)
-          .filter((w) => w.dp > 0 && w.unit === p.yu && w.v !== 0)
+          .filter((w) => (w.dp > 0 || Math.abs(w.v) > 9) && w.unit === p.yu && w.v !== 0)
           .map((w) => ({ v: Math.abs(w.v), dp: w.dp, down: DOWN.test(q.text), up: UP.test(q.text) })),
       ),
       is = (v: number, w: { v: number; dp: number }) => Math.abs(v - w.v) <= 0.5 * 10 ** -w.dp + 1e-9,
@@ -206,7 +217,7 @@ export const between: Kin = {
             table: t.id,
             parts: { x: p.x, y: p.y },
             set: { kind: "between" },
-            says: `${low(p.y || "the line")} along ${low(p.x)}, ${p.names.join(" and ")}, and the change between`,
+            says: `${p.y ? `${low(p.y)} along ${low(p.x)}` : "one line surveyed twice"}, ${p.names.join(" and ")}, and the change between`,
           },
         ]
       : [];
@@ -266,9 +277,12 @@ export const between: Kin = {
       put("rise", q.high.d, dy(g), "most largest biggest rise gain built up", yu);
       put("riseAt", q.high.x, g.col("x")?.dp ?? 0, "where the largest gain is", xu);
     }
-    put("lost", q.lost, 1, "area lost went between the lines", area(g));
-    put("gained", q.gained, 1, "area gained came between the lines", area(g));
-    put("net", q.gained - q.lost, 1, "net change overall", area(g));
+    // Centimetres against metres make an area nobody has a name for.
+    if (area(g)) {
+      put("lost", q.lost, 1, "area lost went between the lines", area(g));
+      put("gained", q.gained, 1, "area gained came between the lines", area(g));
+      put("net", q.gained - q.lost, 1, "net change overall", area(g));
+    }
     if (q.turn !== null) put("turn", q.turn, 0, "where loss turns to gain", xu);
     put("n", g.n, 0, "readings in all");
     return out;
@@ -413,7 +427,7 @@ export const between: Kin = {
       u = g.col("y")?.unit,
       xu = g.col("x")?.unit;
     if (!q) return `${count(g.n, "reading")}.`;
-    return `${g.name("y")} along ${low(g.name("x"))}, ${R[0]!.name} against ${R[1]!.name}. The largest drop was ${say(Math.max(0, -q.low.d), dy(g), u)} at ${say(q.low.x, g.col("x")?.dp ?? 0, xu)}, and the largest gain ${say(Math.max(0, q.high.d), dy(g), u)} at ${say(q.high.x, g.col("x")?.dp ?? 0, xu)}. Between the two lines ${say(q.lost, 1, area(g))} went and ${say(q.gained, 1, area(g))} came.`;
+    return `${g.name("y")} along ${low(g.name("x"))}, ${R[0]!.name} against ${R[1]!.name}. The largest drop was ${say(Math.max(0, -q.low.d), dy(g), u)} at ${say(q.low.x, g.col("x")?.dp ?? 0, xu)}, and the largest gain ${say(Math.max(0, q.high.d), dy(g), u)} at ${say(q.high.x, g.col("x")?.dp ?? 0, xu)}.${area(g) ? ` Between the two lines ${say(q.lost, 1, area(g))} went and ${say(q.gained, 1, area(g))} came.` : ""}`;
   },
   table(g) {
     const q = readOf(g),

@@ -46,27 +46,28 @@ export function tight(lo: number, hi: number, a: number, b: number, o: { n?: num
 
 export type Step = { v: number; text: string };
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+type Read = { kind: string; v: number };
+function stepOf(n: string): Read | null {
+  const s = n.trim();
+  let m = /^((?:1[6-9]|20)\d\d)$/.exec(s);
+  if (m) return { kind: "year", v: Number(m[1]) };
+  m = /^((?:1[6-9]|20)\d\d)\s?[-/\u2013]\s?(\d\d|\d{4})$/.exec(s);
+  if (m) return (Number(m[1]) + 1) % 100 === Number(m[2]) % 100 ? { kind: "season", v: Number(m[1]) } : null;
+  m = /^(week|wk|term|year|yr|round|month|day|wave|visit|season|quarter|session|game ?week|match ?day|census)\s?(\d{1,3})$/i.exec(s);
+  if (m) return { kind: m[1]!.toLowerCase(), v: Number(m[2]) };
+  m = /^([A-Za-z]{3,9})\.?$/.exec(s);
+  const k = m ? MONTHS.indexOf(m[1]!.toLowerCase().slice(0, 3)) : -1;
+  return k >= 0 &&
+    (m![1]!.length === 3 || /^(?:january|february|march|april|june|july|august|sept|september|october|november|december)$/i.test(m![1]!))
+    ? { kind: "month", v: k }
+    : null;
+}
 /** Headings or cells that are steps in an order, every one written the same way and each later than the last: "1998-99", "Week 3", "1990", "Mar". Null where one isn't. */
 export function stepsOf(names: readonly string[]): Step[] | null {
   if (names.length < 2) return null;
-  const read = (n: string): [string, number] | null => {
-      const s = n.trim();
-      let m = /^((?:1[6-9]|20)\d\d)$/.exec(s);
-      if (m) return ["year", Number(m[1])];
-      m = /^((?:1[6-9]|20)\d\d)\s?[-/\u2013]\s?(\d\d|\d{4})$/.exec(s);
-      if (m) return (Number(m[1]) + 1) % 100 === Number(m[2]) % 100 ? ["season", Number(m[1])] : null;
-      m = /^(week|wk|term|year|yr|round|month|day|wave|visit|season|quarter|session|game ?week|match ?day|census)\s?(\d{1,3})$/i.exec(s);
-      if (m) return [m[1]!.toLowerCase(), Number(m[2])];
-      m = /^([A-Za-z]{3,9})\.?$/.exec(s);
-      const k = m ? MONTHS.indexOf(m[1]!.toLowerCase().slice(0, 3)) : -1;
-      return k >= 0 &&
-        (m![1]!.length === 3 || /^(?:january|february|march|april|june|july|august|sept|september|october|november|december)$/i.test(m![1]!))
-        ? ["month", k]
-        : null;
-    },
-    got = names.map(read);
-  if (got.some((q) => !q) || new Set(got.map((q) => q![0])).size > 1) return null;
-  const v = got.map((q) => q![1]);
+  const got = names.map(stepOf);
+  if (got.some((q) => !q) || new Set(got.map((q) => q!.kind)).size > 1) return null;
+  const v = got.map((q) => q!.v);
   return v.every((x, i) => !i || x > v[i - 1]!) ? v.map((x, i) => ({ v: x, text: names[i]!.trim() })) : null;
 }
 
@@ -82,6 +83,7 @@ export type Wide = {
   unit?: string;
   dp: number;
   x?: Col;
+  /** The one column of readings, in a table with a row for each. */ y?: Col;
   cols: Col[];
 };
 const ALL = /^(?:(?:grand|sub)[ -]?)?(?:total|sum|all|overall)s?\b/i;
@@ -131,6 +133,53 @@ export function wideOf(t: Table): Wide | null {
   };
 }
 
+const COUNTED = /^(?:week|wk|term|year|yr|round|month|day|wave|visit|season|quarter|session|game ?week|match ?day|census)s?$/i;
+/** The same from a tidy table, a row for each thing at each step: "round, rider, position". One reading at most for a thing at a step, and seven in ten of them there. */
+function pivoted(t: Table): Wide[] {
+  const on = kept(t),
+    cols = t.cols.filter((c) => !c.made && c.gaps === 0),
+    out: Wide[] = [];
+  for (const by of cols.filter((c) => (c.type === "group" || c.type === "label") && c.raw.some((r) => /[a-z]/i.test(r)))) {
+    const whos = [...new Set(on.map((i) => by.raw[i]!.trim()))].filter((n) => !ALL.test(n));
+    if (whos.length < 3 || whos.length > 30 || on.length < whos.length * 3) continue;
+    for (const x of cols) {
+      if (x === by) continue;
+      // Round 3 is written as a bare 3 under its heading.
+      const head = plainName(x.name).trim(),
+        text = (i: number) =>
+          COUNTED.test(head) && /^\d{1,3}$/.test(x.raw[i]!.trim()) ? `${cap(head.toLowerCase())} ${x.raw[i]!.trim()}` : x.raw[i]!.trim(),
+        seen = [...new Set(on.map(text))],
+        at = seen.map((n) => ({ n, s: stepOf(n) }));
+      if (seen.length < 4 || at.some((q) => !q.s)) continue;
+      const steps = stepsOf(at.sort((a, b) => a.s!.v - b.s!.v).map((q) => q.n));
+      if (!steps) continue;
+      for (const y of t.cols.filter(
+        (c) => !c.made && !!c.num && c !== x && c !== by && (c.type === "number" || c.type === "order" || c.type === "group"),
+      )) {
+        const Y = whos.map((): (number | null)[] => steps.map(() => null));
+        let twice = false,
+          n = 0;
+        for (const i of on) {
+          const k = whos.indexOf(by.raw[i]!.trim());
+          if (k < 0 || !has(y, i)) continue;
+          const j = steps.findIndex((q) => q.text === text(i));
+          if (Y[k]![j] !== null) twice = true;
+          Y[k]![j] = y.num![i]!;
+          n++;
+        }
+        if (!twice && n >= whos.length * steps.length * 0.7)
+          out.push({ whos, steps, Y, who: plainName(by.name), step: head, ...(y.unit ? { unit: y.unit } : {}), dp: y.dp, x, y, cols: [y] });
+      }
+    }
+  }
+  return out;
+}
+/** Every way a table holds several things over the same steps. */
+export const widesOf = (t: Table): Wide[] => {
+  const w = wideOf(t);
+  return w ? [w] : pivoted(t);
+};
+
 /* ---------------- words ---------------- */
 
 /** A name as the write-up writes it where the file has it in small letters or in code: "turing" is Turing, and "x2b" is X2B. */
@@ -148,6 +197,8 @@ export function nounsOf(told: Told, head: string): [string, string] {
     many = told.rowsAre?.trim() || (/(?:s|x|ch|sh)$/.test(one) ? `${one}es` : /[^aeiou]y$/.test(one) ? `${one.slice(0, -1)}ies` : `${one}s`);
   return [one, low(many)];
 }
+/** "Euler\u2019s", and "Birds\u2019" for a name that is many already. */
+export const whose = (n: string): string => `${n}\u2019${/s$/.test(n) && !/(?:ss|us|is)$/.test(n) ? "" : "s"}`;
 export const ORD = (n: number): string => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 /** The names a title speaks of, in the order it speaks of them, short ones like "K7" too. A name that stands inside a longer one of the list isn't spoken of. */

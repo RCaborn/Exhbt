@@ -1,7 +1,7 @@
 import { tickSize } from "../../draw/plane";
 import { written } from "../../written";
 import { answers, cap, dots, finish, footAxis, groups, leftAxis, list, low, made, near, number, r1, scale, set, under, EDGE } from "../kit";
-import { count, isDark, median, nounsOf, ran, runsOf, straight, type Kin, type P, type Run } from "./shared";
+import { count, isDark, median, nounsOf, ran, runsOf, straight, whose, type Kin, type P, type Run } from "./shared";
 import { lettered, lineAt, longs, spelt, stretch, type Long } from "./long";
 import type { Graph, Material, Table, Vouched } from "../types";
 
@@ -109,6 +109,7 @@ export function tenTicks(lo: number, hi: number, most: number): { v: number; tex
   for (let p = b; p >= a; p -= by) out.unshift({ v: 10 ** p, text: ten(p) });
   return out;
 }
+const withUnit = (g: Graph, part: string) => `${g.name(part)}${g.col(part)?.unit ? `, ${g.col(part)!.unit}` : ""}`;
 const word1 = (g: Graph, part: string) => low(g.name(part).replace(/,.*$/, ""));
 
 export const powers: Kin = {
@@ -205,7 +206,7 @@ export const powers: Kin = {
       x = scale(x0 / 10 ** wide, x1 * 10 ** wide, left, right, true),
       y = scale(Math.min(y0 / 2, 10 ** Math.floor(Math.log10(y0))), y1 * 2, foot, top, true),
       any = R.some((r) => isDark(g, r.name));
-    leftAxis(s, y, yT, left, right, g.name("y"), 0, { grid: true });
+    leftAxis(s, y, yT, left, right, withUnit(g, "y"), 0, { grid: true });
     const at = (p: { x: number; y: number }): P => [x(p.x), y(p.y)],
       rad = Math.max(2.4, Math.min(4.4, 60 / Math.sqrt(pts.length))) * (s.phone ? 0.85 : 1),
       used = new Set(F.flatMap((q) => q.on.map((p) => p.i)));
@@ -264,7 +265,7 @@ export const powers: Kin = {
           { bold: true, far: 200 },
         );
     }
-    s.h = footAxis(s, x, tenTicks(x0 / 10 ** wide, x1 * 10 ** wide, s.phone ? 5 : 8), foot, left, right, g.name("x"));
+    s.h = footAxis(s, x, tenTicks(x0 / 10 ** wide, x1 * 10 ** wide, s.phone ? 5 : 8), foot, left, right, withUnit(g, "x"));
     if (pts.length > used.size) under(s, "The paler dots aren\u2019t in the slopes.");
     answers(
       s,
@@ -315,7 +316,7 @@ export const powers: Kin = {
     const F = fitsOf(g),
       up = F.every((q) => q.b > 0) && F.length <= 3 && F.length > 0;
     if (!up) return short ? "One dot a run. Both scales go up in tens." : `${count(g.n, "run")}, one dot each. Both scales go up in steps of ten.`;
-    const says = list(F.map((q, k) => `${roundly(10 ** q.b)} times ${q.r.name}\u2019s${k ? "" : ` ${word1(g, "y").split(" ").at(-1)}`}`));
+    const says = list(F.map((q, k) => `${roundly(10 ** q.b)} times ${whose(q.r.name)}${k ? "" : ` ${word1(g, "y").split(" ").at(-1)}`}`));
     return `${short ? "" : `${count(g.n, "run")}, one dot each. `}Ten times the ${word1(g, "x")} gives about ${says}.`;
   },
   speak(g) {

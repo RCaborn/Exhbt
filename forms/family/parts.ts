@@ -13,7 +13,7 @@ import {
   poly,
   runsOf,
   stepText,
-  wideOf,
+  widesOf,
   wrongWay,
   type Kin,
   type P,
@@ -29,7 +29,7 @@ import type { Form, Graph, Material, Scene, Table, Vouched } from "../types";
  */
 
 type Sum = { name: string; of: string[] };
-type Shares = { w: Wide; all: number[]; pct: (k: number, j: number) => number; sums: Sum[]; direct: boolean };
+type Shares = { w: Wide; all: number[]; pct: (k: number, j: number) => number; sums: Sum[]; direct: boolean; cut: string[] };
 /** Every share the write-up gives, in its sentences and in its tables' own cells. */
 const pctIn = (m: Material): { v: number; dp: number }[] => [
   ...written(m.text).filter((q) => q.unit === "%"),
@@ -42,8 +42,15 @@ const pctIn = (m: Material): { v: number; dp: number }[] => [
 const agrees = (v: number, q: { v: number; dp: number }): boolean => Math.abs(v - q.v) <= 0.5 * 10 ** -q.dp + 1e-6;
 function sharesOf(t: Table, m: Material): Shares | null {
   if (t.from.kind === "doc-table") return null;
-  const w = wideOf(t);
-  if (!w || w.steps.length < 5 || w.steps.length > 160 || w.whos.length < 3 || w.whos.length > 12) return null;
+  for (const w of widesOf(t)) {
+    const q = sharesIn(w, m);
+    if (q) return q;
+  }
+  return null;
+}
+function sharesIn(w0: Wide, m: Material): Shares | null {
+  const { w, cut } = whole(w0);
+  if (w.steps.length < 5 || w.steps.length > 160 || w.whos.length < 3 || w.whos.length > 12) return null;
   if (w.Y.some((r) => r.some((v) => v !== null && v < 0))) return null;
   const all = w.steps.map((_, j) => w.Y.reduce((n, r) => n + (r[j] ?? 0), 0));
   if (all.some((v) => !(v > 0))) return null;
@@ -61,7 +68,19 @@ function sharesOf(t: Table, m: Material): Shares | null {
       );
     if (hit.length < Math.min(3, w.whos.length - 1)) return null;
   }
-  return { w, all, pct, sums: sumsOf(w, pct, m), direct };
+  return { w, all, pct, sums: sumsOf(w, pct, m), direct, cut };
+}
+/** A part with amounts before a step and after it, and none there, wasn't counted: what is left isn't the whole, and that step goes. A part that hadn't begun, or was over, is nothing. */
+function whole(w: Wide): { w: Wide; cut: string[] } {
+  const full = (j: number) => Math.abs(w.Y.reduce((n, r) => n + (r[j] ?? 0), 0) - 100) <= 1.6,
+    out = w.steps.map(
+      (_, j) => !full(j) && w.Y.some((r) => r[j] === null && r.slice(0, j).some((v) => v !== null) && r.slice(j + 1).some((v) => v !== null)),
+    );
+  if (!out.includes(true)) return { w, cut: [] };
+  return {
+    w: { ...w, steps: w.steps.filter((_, j) => !out[j]), Y: w.Y.map((r) => r.filter((_, j) => !out[j])) },
+    cut: w.steps.filter((_, j) => out[j]).map((s) => s.text),
+  };
 }
 const VERB = "(?:fell|dropped|declined|shrank|went|rose|grew|climbed|increased|decreased|moved|slipped|came down|went down|went up)";
 /** Names the write-up gives to several parts added together: the one set of them whose shares at the start and at the end are the two it gives, and at any step it names besides. */
@@ -230,6 +249,7 @@ export const parts: Kin = {
         y: ["y"],
         notes: [
           ...(q.direct ? [] : [`Each share is the amount divided by everything in that ${low(w.step || "year")}.`]),
+          ...(q.cut.length ? [`${list(q.cut)} ${q.cut.length === 1 ? "is" : "are"} left out, because not every ${one} was counted then.`] : []),
           ...(blanks ? [`${count(blanks, "empty cell is", "empty cells are")} drawn as nothing.`] : []),
         ],
       },

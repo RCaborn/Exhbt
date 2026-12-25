@@ -39,6 +39,8 @@ function fallOf(t: Table, m: Material): Fall | null {
       from: number[] = [],
       to: number[] = [],
       T: number[] = [];
+    // "Between 90 and 330 minutes": where the write-up says it read the straight part, the stretch that starts and stops there is taken over a longer one.
+    const ends = m.sentences.filter((q) => re.test(q.text)).flatMap((q) => written(q.text).map((w) => w.v));
     let hit = 0;
     l.names.forEach((n, k) => {
       const p = lineAt(l, k)
@@ -53,7 +55,7 @@ function fallOf(t: Table, m: Material): Fall | null {
         got = fits(end)
           ? end
           : said
-            ? (stretch(p, said, time, { least: 3, last: down }) ?? (down ? null : stretch(p, said, time, { least: 3 })))
+            ? (stretch(p, said, time, { least: 3, last: down, ends }) ?? (down ? null : stretch(p, said, time, { least: 3, ends })))
             : null,
         w = got ?? end;
       if (got) hit++;
@@ -123,8 +125,12 @@ function halves(lo: number, hi: number): number[] {
   while (out.at(-1)! / 2 >= lo * 0.8 && out.length < 12) out.push(out.at(-1)! / 2);
   return out;
 }
-const neat = (v: number) =>
-  number(v, v >= 10 ? (Math.abs(v - Math.round(v)) < 0.01 ? 0 : 1) : Math.abs(v - Math.round(v)) < 0.01 ? 0 : v >= 2 ? 1 : 2);
+/** Each line of the grid reads as half the one over it: 0.25, 0.125, 0.063 and never 0.13. */
+const neat = (v: number) => {
+  const least = v >= 10 ? 0 : v >= 1 ? 1 : 1 - Math.floor(Math.log10(v)),
+    dp = [0, 1, 2, 3, 4].find((d) => d <= least + 1 && Math.abs(v - Number(v.toFixed(d))) < v * 1e-6) ?? least;
+  return number(v, dp);
+};
 const thing = (g: Graph): string => (set(g, "way", -1) < 0 ? "half-life" : "doubling time");
 /** Which of the lines the finding is about: those the title names, and all of them where it names none. */
 const hotOf = (g: Graph): Fit[] => {
@@ -183,7 +189,9 @@ export const halving: Kin = {
           .map(([x, y]) => ({ k, x, y })),
       ),
       over = l.y ? null : overName(t),
-      y = l.y ? measured(l.y, m) : { name: over?.name ?? "Amount", unit: l.cols[0]!.unit ?? over?.unit },
+      y = l.y
+        ? measured(l.y, m)
+        : { name: over?.name ?? (cap((told.measure ?? "").split(/,(?!\d)|\(/)[0]!.trim()) || "Amount"), unit: l.cols[0]!.unit ?? over?.unit },
       [one, many] = nounsOf(told, l.by ? plainName(l.by.name) : "");
     return finish(
       f,
@@ -334,6 +342,20 @@ export const halving: Kin = {
           { x: left, y: top, w: right - left, h: foot - top },
           { far: 60, only: true },
         );
+    // The others by their ends, where there are few and each has a name in words. A person's code says nothing to a reader.
+    const rest = R.filter((r) => !(H.length < F.length || R.length < 4) || !H.some((q) => q.r === r));
+    if (R.length <= 6 && R.every((r) => /[a-z]{3}/i.test(r.name) && !/\d/.test(r.name)))
+      for (const r of rest) {
+        const p = r.pts.filter((q) => q.y > 0).at(-1);
+        if (p && r !== peak?.r)
+          s.callout(
+            "groups",
+            [[{ text: r.name }]],
+            { x: x(p.x), y: y(p.y), r: 4 },
+            { x: left, y: top, w: right - left, h: foot - top },
+            { far: 60, only: true, strict: true },
+          );
+      }
     // A title about how high one line went has its number at that line's top.
     if (peak) {
       const lines = [big(s, say(peak.p.y, peak.dp, g.col("y")?.unit)), { text: `${peak.r.name} at its highest` }],

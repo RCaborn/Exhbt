@@ -12,6 +12,7 @@ import {
   stepsOf,
   stepText,
   wideOf,
+  widesOf,
   wrongWay,
   type Kin,
   type P,
@@ -58,11 +59,32 @@ function agrees(w: Wide, at: (number | null)[][], m: Material): [number, number]
   }
   return [yes, no];
 }
+const NAMED = /\b(?:places?|placings?|positions?|ranks?|rankings?|standings?|finish\w*|chart)\b/i;
+/** Whether 1 to 6 are places with the first the best: a heading, the file or the write-up says so. A lane, a shelf or a mark out of six is numbered 1 to 6 as well. */
+function firstIsBest(w: Wide, t: Table, m: Material): boolean {
+  const n = Math.max(...w.Y.flat().filter((v): v is number => v !== null)),
+    top = "(?:best|most|top|highest|favourite|first choice|winner|strongest|fastest|greatest)",
+    low1 = "(?:worst|least|bottom|lowest|last|weakest|slowest|smallest)",
+    num = (v: number) => `(?<![\\d.])${v}(?!\\d|\\.\\d|st|nd|rd|th|%)`,
+    // "Ranked from 1, the least important, to 6, the most important."
+    is = "(?:\\s?[,(=:]|\\s(?:is|was|being|meant|means|meaning|for|as)\\b)\\s?(?:the\\s|for\\s|being\\s)?",
+    upside = new RegExp(`${num(1)}${is}${low1}\\b|${num(n)}${is}${top}\\b`, "i");
+  if (m.sentences.some((q) => upside.test(q.text))) return false;
+  const [yes, no] = agrees(w, w.Y, m);
+  if (yes + no > 0) return yes > 0 && yes >= 3 * no;
+  return [w.y?.name, t.from.part, t.from.file, t.caption, ...(t.over ?? [])].some((q) => !!q && NAMED.test(q.replace(/[_.-]+/g, " ")));
+}
 function placesOf(t: Table, m: Material): Places | null {
-  const w = wideOf(t);
-  if (!w || w.steps.length < 4 || w.whos.length < 3 || w.whos.length > 24 || t.from.kind === "doc-table") return null;
+  for (const w of widesOf(t)) {
+    const q = placesIn(w, t, m);
+    if (q) return q;
+  }
+  return null;
+}
+function placesIn(w: Wide, t: Table, m: Material): Places | null {
+  if (w.steps.length < 4 || w.whos.length < 3 || w.whos.length > 24 || t.from.kind === "doc-table") return null;
   if (!m.sentences.some((q) => PLACED.test(q.text))) return null;
-  if (isPlaces(w)) return { w, at: w.Y };
+  if (isPlaces(w)) return firstIsBest(w, t, m) ? { w, at: w.Y } : null;
   // Worked out from points only where the write-up says they were, and where they come out as it says.
   const how = m.sentences.find((q) => /\b(?:rank\w*|placed|order(?:ed)?|position\w*)\b/i.test(q.text) && /\b(?:by|using|from|on)\b/i.test(q.text));
   if (!how) return null;
@@ -221,8 +243,12 @@ export const standings: Kin = {
       z = s.tag,
       n = Math.max(...R.flatMap((r) => r.pts.map((p) => p.y)), 1),
       pitch = Math.min(s.phone ? 30 : 36, (s.phone ? 420 : 460) / n),
-      ends = new Map(R.filter((r) => last(r).x === S.at(-1)).map((r) => [last(r).y, r])),
-      nameW = Math.max(...[...ends.values()].map((r) => s.m(r.name, z, "b")), 20),
+      // Two that came level at the end share a row, and both are named on it.
+      ends = [...new Set(R.filter((r) => last(r).x === S.at(-1)).map((r) => last(r).y))].map((p) => ({
+        p,
+        on: R.filter((r) => last(r).x === S.at(-1) && last(r).y === p).sort((a, b) => Number(isDark(g, b.name)) - Number(isDark(g, a.name))),
+      })),
+      nameW = Math.max(...ends.map((e) => s.m(e.on.map((r) => r.name).join(", "), z, "b")), 20),
       ordW = Math.max(...R.map((r) => s.m(ORD(first(r).y), z, "b"))),
       left = ordW + 16,
       right = s.w - nameW - 18,
@@ -231,9 +257,8 @@ export const standings: Kin = {
       x = scale(S[0]!, S.at(-1)! === S[0] ? S[0]! + 1 : S.at(-1)!, left + 4, right),
       y = (p: number) => top + (p - 1) * pitch;
     // Every place has its own row, and the row's number at the start is the place itself.
-    const firsts = new Map(R.filter((r) => first(r).x === S[0]).map((r) => [first(r).y, r]));
     for (let p = 1; p <= n; p++) {
-      const dark = !!firsts.get(p) && isDark(g, firsts.get(p)!.name);
+      const dark = R.some((r) => first(r).x === S[0] && first(r).y === p && isDark(g, r.name));
       s.write(
         dark ? "finding" : "ground",
         [{ text: ORD(p), ...(dark ? { weight: "b" as const } : { tone: "muted" as const, tick: true }) }],
@@ -267,14 +292,19 @@ export const standings: Kin = {
     };
     for (const r of R) if (!isDark(g, r.name)) line(r, false);
     for (const r of R) if (isDark(g, r.name)) line(r, true);
-    for (const [p, r] of ends) {
-      const dark = isDark(g, r.name);
-      s.write(
-        dark ? "finding" : "groups",
-        [{ text: r.name, row: true, ...(dark ? { weight: "b" as const } : { tone: "muted" as const }) }],
-        right + 12,
-        y(p) - z * 0.62,
-      );
+    for (const { p, on } of ends) {
+      let px = right + 12;
+      on.forEach((r, i) => {
+        const dark = isDark(g, r.name),
+          text = `${r.name}${i < on.length - 1 ? "," : ""}`;
+        s.write(
+          dark ? "finding" : "groups",
+          [{ text, row: true, ...(dark ? { weight: "b" as const } : { tone: "muted" as const }) }],
+          px,
+          y(p) - z * 0.62,
+        );
+        px += s.m(`${text} `, z, dark ? "b" : "r");
+      });
     }
     // The dark ones are named where they start as well, so that nobody has to follow a line back to its name.
     for (const r of R)
