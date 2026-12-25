@@ -16,7 +16,7 @@ export type KeyResult = {
   afterLabel: string;
   /** True when a fall is the good outcome (e.g. error rates, waiting times). */
   lowerIsBetter: boolean;
-  /** Each a before/after pair: how many is CHART_LIMITS in lib/exhbt/charts.ts. */
+  /** 1-3 rows, each a before/after pair. */
   rows: { label: string; before: number; after: number }[];
   /** Suffix for values, e.g. "%" or " days". */
   unit?: string;

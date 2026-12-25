@@ -4,8 +4,6 @@
  * It goes on the page with the graph, so a page on an earlier look never loads it. Sizes are in rem where paper has to
  * shrink them with the rest of the page.
  */
-import { ROOMS, type RoomId } from "./lay";
-
 const px = (name: string) => `calc(var(${name})*1px)`;
 const LINE = px("--pf-result-line-width");
 const AXIS = "var(--pf-axis-colour)";
@@ -14,20 +12,6 @@ const HALO = "text-shadow:0 0 2px var(--pf-figure),0 0 2px var(--pf-figure),0 0 
 const NOTE = "font:var(--pf-note-font);letter-spacing:var(--pf-note-track);font-stretch:var(--pf-note-stretch)";
 const DISPLAY = "font-family:var(--font-display);font-stretch:var(--pf-display-stretch)";
 const at = (axis: string, rest = "") => `.tc[data-axis=${axis}] ${rest}`;
-
-/** What the server worked out for each room (lay.ts), and when a graph is in it. On a project's own page a wide one is taller. */
-const WHEN: Record<RoomId, readonly [within: string, graph: string]> = {
-  s: ["@media screen{@container (max-width:27.99rem){", ".tc"],
-  m: ["@media screen{@container (min-width:28rem) and (max-width:35.99rem){", ".tc"],
-  l: ["@media screen{@container (min-width:36rem){", ".tc:not(.xp-figure .tc)"],
-  t: ["@media screen{@container (min-width:36rem){", ".xp-figure .tc"],
-  p: ["@media print{", ".tc"],
-};
-function inRoom({ id }: { id: RoomId }): string {
-  const [within, g] = WHEN[id];
-  const own = ["il", "ir", "fh", "mw"].map((v) => `--${v}:var(--${v}-${id})`).join(";");
-  return `${within}${g} .tc-run{${own}}${g} .tc-num{--y:var(--y-${id})}${g} [data-off~=${id}]{display:none}${g} [data-low~=${id}]{margin-top:16px}${id === "p" ? "}" : "}}"}`;
-}
 
 export const THEMED_CSS = `
 .tc{container-type:inline-size;margin:0;color:var(--pf-ink);--foot:30px;--room:0px}
@@ -52,7 +36,6 @@ export const THEMED_CSS = `
 .tc-ring{fill:var(--pf-figure);stroke:var(--pf-ink);stroke-width:1.5}
 .tc-core{fill:var(--pf-finding-core-colour)}
 .tc :is([data-role=finding],[data-role=third]){--c:var(--pf-finding-colour)}.tc [data-role=many]{--c:var(--pf-many-colour)}.tc [data-role=missed]{--c:var(--pf-missed-colour)}
-.tc[data-quiet] [data-role=third]{--c:var(--pf-missed-colour)}
 .tc-parts i,.tc-stack i{background:var(--c)}.tc-parts i[data-role=third],.tc-stack i[data-role=third]{background:repeating-linear-gradient(115deg,var(--c) 0 1.5px,transparent 1.5px 4px);box-shadow:inset 0 0 0 1px var(--c)}
 
 .tc-lanes[data-room]{--room:4.25rem}.tc-lanes[data-below]{--before:4.25rem}
@@ -61,52 +44,47 @@ export const THEMED_CSS = `
 .tc-plot{position:relative;min-width:0}
 :is(.tc-behind .tc-plot,.tc-lane-box){margin-right:var(--room);margin-left:var(--before,0px)}
 .tc-row{position:relative;display:grid;padding-block:5px}
-.tc-label{min-width:0;font-size:.9375rem;line-height:1.3;color:var(--pf-soft);overflow-wrap:anywhere;text-wrap:balance}
-.tc-label{padding-left:9px}[data-parted] .tc-label{padding-left:0}.tc-label>span{background:var(--pf-figure);padding-right:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.tc-label{min-width:0;font-size:.9375rem;line-height:1.3;color:var(--pf-soft);overflow-wrap:anywhere}
+.tc-label{padding-left:9px}.tc-label>span{background:var(--pf-figure);padding-right:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .tc-lane-box{position:relative;min-width:0}
 .tc-lane{position:relative;height:1.375rem}.tc-lane+.tc-lane{margin-top:-2px}.tc-tall{height:2rem}
 .tc-stem{position:absolute;top:50%;height:${LINE};min-width:1px;translate:0 -50%;background:var(--c)}
 .tc-at{position:absolute;top:50%;width:0;height:0}.tc-at>.tc-mark{position:absolute;left:-10px;top:-10px}
 .tc-stack{position:absolute;left:0;top:50%;translate:0 -50%;display:flex;gap:2px;height:11px;border-radius:0 min(4px,var(--pf-radius-box)) min(4px,var(--pf-radius-box)) 0;overflow:hidden}.tc-stack i{min-width:2px;flex:1 1 0}
-:is(.tc-val,.tc-num,.tc-name){position:absolute;white-space:nowrap;font-size:.875rem;line-height:1.2;font-variant-numeric:tabular-nums lining-nums;color:var(--pf-ink);${HALO}}
+:is(.tc-val,.tc-over,.tc-end,.tc-name){position:absolute;white-space:nowrap;font-size:.875rem;line-height:1.2;font-variant-numeric:tabular-nums lining-nums;color:var(--pf-ink);${HALO}}
 .tc [data-strong]{font-weight:700}
-.tc-val{top:50%;translate:0 -50%}@container (max-width:27.99rem){.tc-val:is([data-over=phone],[data-over=all]){right:calc(100% - var(--zero) + 9px)!important}}@container (min-width:28rem){.tc-val:is([data-over=wide],[data-over=all]){right:calc(100% - var(--zero) + 9px)!important}}
+.tc-val{top:50%;translate:0 -50%}
 .tc-change{position:absolute;right:0;bottom:calc(5px + 1rem);translate:0 50%;font-size:.9375rem;font-weight:600;font-variant-numeric:tabular-nums lining-nums}
 .tc-lanes:has(.tc-change){--room:3.5rem}
 @container (min-width:28rem){.tc-row,.tc-behind{grid-template-columns:8.5rem minmax(0,1fr);column-gap:14px}.tc-row{align-items:center}.tc-behind .tc-plot{grid-column:2}.tc-label{line-height:1.25;padding-left:0}.tc-label>span{background:none;padding:0}}
 
-.tc-zero{position:absolute;inset-block:0;width:1px;background:${AXIS}}.tc-part.tc-part{display:none;top:4px;left:var(--zero)}
-@container (max-width:27.99rem){[data-parted] .tc-behind .tc-zero{display:none}[data-parted] .tc-part.tc-part{display:block}[data-parted] .tc-row:last-child .tc-part.tc-part{bottom:-5px}}
+.tc-zero{position:absolute;inset-block:0;width:1px;background:${AXIS}}
 .tc-axis{position:absolute}.tc-foot{left:0;right:0;top:100%}.tc-side{right:100%;top:0;bottom:0}
 .tc-axis i{position:absolute;background:${AXIS}}
 .tc-foot i{top:0;width:1px;height:5px}.tc-side i{right:0;height:1px;width:5px}
 .tc-foot .tc-minor{height:3px}.tc-side .tc-minor{width:3px}
 .tc-axis b{position:absolute;font:var(--pf-axis-font);font-size:.8125rem;letter-spacing:var(--pf-axis-track);font-stretch:var(--pf-axis-stretch);font-variant-numeric:tabular-nums lining-nums;white-space:nowrap;color:var(--pf-soft)}
-.tc-foot b{top:9px;left:0;translate:-50% 0}.tc-foot b[data-end]{translate:-100% 0}
+.tc-foot b{top:9px;left:0;translate:-50% 0}.tc-foot b[data-end]{translate:-100% 0}.tc-foot b[data-start]{translate:0 0}
 .tc-side b{right:10px;top:0;translate:0 -50%}
-.tc-field{padding:14px 14px 34px 46px}@container (max-width:27.99rem){.tc-field{padding-bottom:48px}}
+.tc-field{padding:22px 14px 34px 46px}.tc-field[data-ends]{padding-right:3.75rem}@container (max-width:27.99rem){.tc-field{padding-bottom:48px}}.tc-points{padding-top:14px}
+.tc-field .tc-foot b{white-space:normal;width:max-content;max-width:min(6.5rem,calc((100cqi - 106px)/var(--steps)*.62));text-align:center;line-height:1.2}.tc-field .tc-foot b[data-end]{text-align:right}.tc-field .tc-foot b[data-start]{text-align:left}
 .tc-field .tc-plot{height:13rem}
-${ROOMS.map(inRoom).join("\n")}
-.tc-field.tc-run{padding:24px 8px calc(var(--fh)*1px) var(--side)}
-.tc-data{position:absolute;inset-block:0;left:calc(var(--il)*1px);right:calc(var(--ir)*1px)}
-@media screen{@container (max-width:27.99rem){.tc-run .tc-foot b{font-size:.75rem}}}
-.tc-run .tc-foot b{white-space:normal;width:max-content;max-width:calc(var(--mw,999)*1px);text-align:center;line-height:1.2}
 .tc-line{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .tc-line polyline{fill:none;stroke:var(--c);stroke-width:${LINE};stroke-linejoin:round;stroke-linecap:var(--pf-result-line-cap)}
 .tc-line:not([data-role=finding]) polyline{stroke-width:max(1.8px,${px("--pf-other-line-width")})}
 .tc-line .tc-gap.tc-gap{stroke:var(--pf-figure);stroke-width:${px("--pf-result-line-gap")}}
-.tc-num{translate:-50% calc(-50% + var(--y)*1px)}.tc-num[data-side=before]{translate:calc(-100% - 12px) calc(-50% + var(--y)*1px)}.tc-num[data-side=after]{translate:12px calc(-50% + var(--y)*1px)}
-.tc-num:not([data-strong]),.tc-who{color:var(--pf-soft)}.tc [data-strong] .tc-who{color:inherit}
-.tc-who{display:none}@media screen{@container (min-width:36rem){.tc-who{display:inline}.tc[data-direct] .tc-keys{display:none}}}
+.tc-over{translate:-50% calc(-100% - 9px)}.tc-over[data-start]{translate:3px calc(-100% - var(--clear)*1px)}@container (min-width:28rem){.tc-over[data-start]{translate:3px calc(-100% - var(--clear-wide)*1px)}}.tc-end{left:calc(100% + 12px);translate:0 -50%}
 .tc-name{left:12px;top:0;translate:0 -50%}.tc-name[data-side^=left]{left:auto;right:12px}.tc-name[data-side$=below]{translate:0 3px}.tc-name[data-side$=above]{translate:0 calc(-100% - 3px)}
 @container (max-width:27.99rem){.tc-name{white-space:normal;width:max-content;max-width:6.5rem}.tc-name[data-side^=left]{text-align:right}}
+@container (max-width:35.99rem){.tc [data-skip]>b,.tc-over[data-skip]{display:none}}
+@container (min-width:36rem){.tc [data-never]>b{display:none}}
 
 .tc-grid{position:absolute;inset:0;pointer-events:none}.tc-grid i{position:absolute;background:var(--pf-line)}.tc-gx{inset-block:0;width:1px}.tc-gy{inset-inline:0;height:1px}
 .tc:is([data-axis=ticks],[data-axis=frame],[data-axis=ruler],[data-axis=wall]) .tc-grid{display:none}
 ${at("ticks", ".tc-side i")}{background:none}
 ${at("frame", ".tc-plot::after")}{content:"";position:absolute;inset:0;border:1px solid ${AXIS};pointer-events:none}
 ${at("frame", ".tc-lanes:has(.tc-tall) .tc-plot::after")}{border-width:0 0 1px}${at("frame", ".tc-foot i")}{top:auto;bottom:0}${at("frame", ".tc-foot b")}{top:calc(100% + 6px)}${at("frame", ".tc-side i")}{right:auto;left:100%}${at("frame", ".tc-side b")}{right:calc(100% + 7px)}
-${at("frame", ".tc-zero")}{display:none}
+${at("frame", ".tc-zero")}{display:none}${at("frame", ".tc-over[data-start]")}{margin-left:6px}
 ${at("ell", ".tc-grid i")}{background:none}${at("ell", ".tc-gy")}{border-top:1.5px dotted var(--pf-edge)}${at("ell", ".tc-gx")}{border-left:1.5px dotted var(--pf-edge)}
 ${at("ell", ".tc-foot")}{border-top:1.5px solid ${AXIS}}${at("ell", ".tc-side")}{border-right:1.5px solid ${AXIS}}
 ${at("ruler", ".tc-foot")}{border-top:1px solid ${AXIS}}${at("ruler", ".tc-side")}{border-right:1px solid ${AXIS}}${at("ruler", ".tc-foot .tc-tick")}{height:8px}${at("ruler", ".tc-foot b")}{top:12px}
@@ -118,16 +96,6 @@ ${at("paper", ".tc-grid")}{background:linear-gradient(90deg,var(--pf-line) 1px,t
 ${at("paper", ".tc-foot::before")}{content:"";position:absolute;left:0;right:-10px;top:0;height:1px;background:${AXIS}}${at("paper", ".tc-foot::after")}{content:"";position:absolute;right:-11px;top:-3px;width:6px;height:6px;border:solid ${AXIS};border-width:1px 1px 0 0;rotate:45deg}
 ${at("paper", ".tc-side::before")}{content:"";position:absolute;top:-10px;bottom:0;right:0;width:1px;background:${AXIS}}${at("paper", ".tc-side::after")}{content:"";position:absolute;right:-3px;top:-10px;width:6px;height:6px;border:solid ${AXIS};border-width:1px 0 0 1px;rotate:45deg}
 ${at("wall", ".tc-axis i")}{background:none}${at("wall", ".tc-axis b")}{color:var(--pf-ink)}${at("wall", ".tc-zero")}{width:2.5px}
-
-/* On a Medium tile (SmallChart.tsx): no scale and no title, its rows sharing the height there is. A line keeps to a height, or a tall tile would make a small fall look steep. */
-.tc.tc-small{flex:1;min-width:0;display:flex;flex-direction:column}
-.tc-small .tc-keys{gap:3px 14px;margin-bottom:8px;font-size:.875rem;line-height:1.3}
-.tc.tc-small .tc-draw{flex:1 0 auto;position:relative;display:flex;flex-direction:column;justify-content:space-evenly;margin-top:0}
-.tc-small .tc-zero{left:calc(var(--l) + (100% - var(--l) - var(--r))*var(--at))}
-.tc-thin{position:relative;flex:1 0 13px;max-height:36px;display:flex;flex-direction:column;justify-content:center}.tc-thin[data-told]{flex:none;max-height:none}
-.tc-thin .tc-label{padding-left:0;font-size:.875rem;line-height:1.2}.tc-zero~.tc-thin .tc-label{padding-left:8px}.tc-thin .tc-lane{flex:1;height:auto;margin:0 var(--r) 0 var(--l)}.tc-thin[data-told] .tc-lane{flex:none;height:1.375rem}
-.tc-small .tc-draw:has(>.tc-shape){justify-content:flex-start}.tc-shape{position:relative;flex:1 0 96px;max-height:190px;margin:9px var(--r) 9px var(--l)}
-.tc-ends{display:flex;justify-content:space-between;margin:0 calc(var(--r) - 6px) 0 calc(var(--l) - 6px);font:var(--pf-axis-font);font-size:.8125rem;letter-spacing:var(--pf-axis-track);font-stretch:var(--pf-axis-stretch);line-height:1.2;color:var(--pf-soft)}
 
 .tc-numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 20px;margin-top:4px}
 .tc-numbers>div{container-type:inline-size;min-width:0}
@@ -159,7 +127,6 @@ ${at("wall", ".tc-axis i")}{background:none}${at("wall", ".tc-axis b")}{color:va
 
 /* A reader's own contrast theme: the marks and the axes in its colours. The words go into them by themselves. */
 @media (forced-colors:active){.tc{--pf-ink:CanvasText;--pf-heading:CanvasText;--pf-figure:Canvas;--pf-finding-colour:CanvasText;--pf-finding-core-colour:Canvas;--pf-finding-edge-colour:CanvasText;--pf-many-colour:GrayText;--pf-missed-colour:GrayText;--pf-axis-colour:color-mix(in srgb,CanvasText 60%,Canvas);--pf-edge:color-mix(in srgb,CanvasText 60%,Canvas);--pf-line:color-mix(in srgb,CanvasText 35%,Canvas)}.tc-stem,.tc-stack i,.tc-parts i,.tc-axis i,.tc-zero,.tc-grid i{forced-color-adjust:none}.tc-axis b{forced-color-adjust:auto}}
-@media print{.tc{--foot:20px}.tc>.sr-only{font-size:1px;line-height:1px}.tc-glow{display:none}.tc-draw{margin-top:8px}.tc figcaption{gap:3px}.tc-title{font-size:1.1rem}.tc-row{padding-block:1px}.tc-tall{height:1.7rem}.tc-change{bottom:calc(1px + .85rem)}.tc-axis b{font-size:.75rem}.tc-foot b{top:6px}.tc-field .tc-plot{height:30mm}${at("frame", ".tc-field .tc-plot")}{height:36mm}${at("frame", ".tc-run .tc-plot::after")}{border-width:0 0 1px 1px}.tc-note{margin-top:4px;font-size:.75rem;line-height:1.3}.tc-field{padding:16px 12px 24px 40px}.tc-field.tc-run{padding-top:16px}.tc-numbers{gap:10px 14px}.tc-number,[data-dress=huge] .tc-number{font-size:min(2.6rem,calc(100cqi/(var(--len)*.62)))}.tc-table :is(th,td){padding-block:3px}:is(.tc-val,.tc-num,.tc-name){text-shadow:none}}
-@media print{${at("paper", ".tc-foot::before")}{right:0}${at("paper", ".tc-foot::after")}{right:-1px}}
+@media print{.tc{--foot:20px}.tc>.sr-only{font-size:1px;line-height:1px}.tc-glow{display:none}.tc-draw{margin-top:8px}.tc figcaption{gap:3px}.tc-title{font-size:1.1rem}.tc-row{padding-block:1px}.tc-tall{height:1.7rem}.tc-change{bottom:calc(1px + .85rem)}.tc-axis b{font-size:.75rem}.tc-foot b{top:6px}.tc-field .tc-plot{height:36mm}.tc-field{padding:16px 12px 24px 40px}.tc-numbers{gap:10px 14px}.tc-number,[data-dress=huge] .tc-number{font-size:min(2.6rem,calc(100cqi/(var(--len)*.62)))}.tc-table :is(th,td){padding-block:3px}:is(.tc-val,.tc-over,.tc-end,.tc-name){text-shadow:none}}
 @media print{@container (max-width:27.99rem){.tc-behind+.tc-row{padding-top:6px}}}
 `.trim();

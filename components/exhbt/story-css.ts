@@ -17,14 +17,13 @@ const TRACK = "var(--pf-tracking,-.035em)";
 
 export const STORY_CSS = `
 .st{container:story/inline-size;min-width:0}
-.st-in{--line:var(--st-line);--x:9px;--lw:6px;--gut:38px;--bead:18px;--row:44px;--turn:60px;--say:56px;--r:26px;--lh:1.5;--nx:24px;--py:16px;--at:.6875rem;--ring:20px;--f:clamp(1.4375rem,7.3cqi,1.6875rem);--mid:calc(10px + var(--f)*var(--dk)*.575);--corner:var(--pf-radius-button,999px);color:var(--pf-ink,var(--color-ink));font-size:1.0625rem;line-height:var(--lh);overflow-wrap:anywhere}
+.st-in{--line:var(--st-line);--x:9px;--lw:6px;--gut:38px;--bead:18px;--row:44px;--turn:60px;--say:56px;--r:26px;--lh:1.5;--nx:15px;--ring:20px;--f:clamp(1.4375rem,7.3cqi,1.6875rem);--mid:calc(10px + var(--f)*var(--dk)*.575);--corner:var(--pf-radius-button,999px);color:var(--pf-ink,var(--color-ink));font-size:1.0625rem;line-height:var(--lh);overflow-wrap:anywhere}
 .st-name{margin-bottom:4px}
 .st-steps{list-style:none;margin:0;padding:0}
 .st-part,.st-turn{position:relative}
 .st-part::before,.st-turn::before{content:"";position:absolute;left:calc(var(--x) - var(--lw)/2);top:0;bottom:-1px;width:var(--lw);background:var(--line)}
 .st-steps>li:first-child>.st-part::before{top:calc(var(--row)/2)}
 .st-s{position:relative;min-height:var(--row);padding:calc((var(--row) - 1.5em)/2) 0 calc((var(--row) - 1.5em)/2) var(--gut);font-weight:600;line-height:1.5}
-.st-gap{word-spacing:.4em}
 .st-x{display:inline-block;font-weight:400;color:var(--pf-soft,var(--color-graphite))}
 .st-num{${HEAD};font-size:calc(1.28em*var(--dk));line-height:0;letter-spacing:-.02em;white-space:nowrap}
 .st-bead{position:absolute;left:calc(var(--x) - var(--bead)/2);top:calc((var(--row) - var(--bead))/2);width:var(--bead);height:var(--bead);background:var(--line);border-radius:var(--corner)}
@@ -32,16 +31,15 @@ export const STORY_CSS = `
 .st-mine{display:inline-block;padding:0 .55em;font-size:.8125rem;font-weight:600;line-height:1.5;border-radius:var(--corner);background:var(--xp-highlight,var(--st-pen));color:var(--xp-highlight-ink,inherit)}
 
 /* The site's own sheet sets a size, a line and a colour on every paragraph. On a screen a story's are set by where they stand, as drawn. */
-@media screen{:where(.st:not([data-story=tile]) :is(.st-s,.st-d>p,.st-t,.st-say,.st-body>p)){font-size:inherit;line-height:inherit;color:inherit}}
+@media screen{:where(.st:not([data-story=tile]) :is(.st-s,.st-d>p,.st-next),.st-why .st-d>p){font-size:inherit;line-height:inherit;color:inherit}}
 
 [data-story] summary{display:block;list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 [data-story] summary::-webkit-details-marker{display:none}
 [data-story] summary:focus-visible{outline:0;box-shadow:none}
 [data-story] summary:focus-visible .st-w{outline:2.5px solid var(--pf-focus,var(--pf-accent,var(--color-jade)));outline-offset:3px;border-radius:4px}
 .st-w{display:inline-block;text-wrap:balance;min-width:0;max-width:100%;overflow-wrap:anywhere}
-.st-d{color:var(--pf-soft,var(--color-graphite));text-wrap:pretty}.st-d>p+p{margin-top:6px}
-/* The quiet words that are always there: under a turn, and under what was found. */
-.st-say{color:var(--pf-soft,var(--color-graphite));text-wrap:pretty}
+.st-d{color:var(--pf-soft,var(--color-graphite));text-wrap:pretty}.st-d>p+p{margin-top:6px}.st-why .st-d{padding-top:6px}.st-why .st-w{text-wrap:pretty}
+.st-why :is(i,b){font-style:inherit}
 /* A graph's own words break where they do on any page: broken anywhere, a number at the end of its scale took two lines. */
 .st-in figure{overflow-wrap:break-word}
 .st-nb{white-space:nowrap}
@@ -50,20 +48,20 @@ export const STORY_CSS = `
 [data-story] details[open]>summary .st-chev{transform:translateY(5px) rotate(225deg)}
 .st-hl{color:inherit;background:linear-gradient(transparent 52%,var(--st-pen,transparent) 52% 90%,transparent 90%);padding:0 .07em;margin:0 -.07em;-webkit-box-decoration-break:clone;box-decoration-break:clone;text-decoration:underline max(1.5px,.09em) var(--st-under,transparent);text-underline-offset:.12em}
 
-.st-turn{min-height:var(--turn)}
 .st-turn::before{top:calc(var(--turn) - 1px)}
-/* A turn is one moment of the work, so its words are a step's own size, level with the middle of the bend. */
-.st-t{position:relative;padding:calc((var(--turn) - 1.5em)/2) 0 0 var(--say);font-weight:600;line-height:1.5}
-.st-turn .st-say{padding:0 0 14px var(--say)}
+[data-story] .st-t{display:flex;align-items:center}
+.st-t{position:relative;min-height:var(--turn);padding:0 0 0 var(--say);${HEAD};font-size:calc(1.375rem*var(--dk));line-height:1.18;letter-spacing:calc(${TRACK}*.7)}
 /* Its box starts on a whole pixel, at the line's own edge, and the drawing half a line in. On a half the browser would round it, a step to one side. */
 .st-bend{position:absolute;left:calc(var(--x) - var(--lw)/2);top:0;height:var(--turn);width:auto;padding-left:calc(var(--lw)/2);overflow:visible}
 .st-bend path{fill:none;stroke:var(--line);stroke-width:var(--lw);vector-effect:non-scaling-stroke}
+.st-turn .st-d{padding:4px 0 14px var(--say)}
 
 .st-land{position:relative;padding-left:var(--gut)}
 .st-f{${HEAD};font-size:calc(var(--f)*var(--dk));line-height:1.15;letter-spacing:${TRACK};padding-top:10px;text-wrap:balance;margin:0}
+.st-f :is(h2,h3){font:inherit;color:inherit;letter-spacing:inherit}
 .st-land[data-long]{--mid:calc(10px + .84375rem*var(--dk))}
 .st-land[data-long] .st-f{font-size:calc(1.3125rem*var(--dk));line-height:1.28}
-.st-land .st-say{padding-top:6px}
+.st-land .st-d{padding-top:6px}
 .st-fig{margin-top:16px}
 
 .st-end{position:absolute;inset:0 auto 0 0;pointer-events:none}
@@ -117,38 +115,24 @@ export const STORY_CSS = `
 .st-in:not([data-goes]) .st-also::before{display:none}
 .st-also>summary{min-height:44px;padding:9px 0;margin-top:0}
 .st-also .st-d{padding:0 0 12px;color:var(--pf-ink,var(--color-ink))}
+.st-also ul:not(.gx-more ul){list-style:none;margin:0;padding:0}
+.st-also ul:not(.gx-more ul)>li{padding:9px 0;border-top:1px solid var(--pf-line,var(--color-line));text-wrap:pretty}
 
-/*
- * What follows the graph: a row for each part, its name and then its words, with a rule between two. The name is the page's
- * quiet label, as in the facts beside it. The dots run down past the rows to the ring, and the next step stands at it.
- */
-.st-more{position:relative;padding:var(--py) 0 var(--py) var(--gut)}
-.st-more+.st-more::after{content:"";position:absolute;left:var(--gut);right:0;top:0;border-top:1px var(--pf-rule-style,solid) var(--xp-rule,var(--color-line))}
-.st-land+.st-more{padding-top:var(--nx)}
-.st-more:not(:has(~.st-more)){padding-bottom:0}
-.st-label{font-family:inherit;font-weight:400;font-size:.875rem;line-height:1.5;letter-spacing:normal;color:var(--pf-soft,var(--color-graphite));margin:0 0 4px;text-wrap:balance}
-.st-body{min-width:0;text-wrap:pretty}
-.st-body strong{font-weight:700}
-.st-list{list-style:none;margin:0;padding:0}
-.st-list>li+li{margin-top:.6em}
-.st-more:has(~[data-part=next])::before,.st-more[data-part=next]>b{content:"";position:absolute;left:calc(var(--x) - var(--lw)/2);top:0;bottom:0;width:var(--lw);background:${DOTS}}
-.st-more>i{position:absolute;left:calc(var(--x) - var(--ring)/2);top:calc(var(--py) + var(--at) - var(--ring)/2);width:var(--ring);height:var(--ring);border:calc(var(--lw)*.72) solid var(--line);border-radius:var(--corner)}
-.st-more[data-part=next]>b{bottom:auto;height:calc(var(--py) + var(--at) - var(--ring)/2 - 4px)}
-.st-land+.st-more>i{top:calc(var(--nx) + var(--at) - var(--ring)/2)}
-.st-land+.st-more>b{height:calc(var(--nx) + var(--at) - var(--ring)/2 - 4px)!important}
-.st-skills{list-style:none;margin:0;padding:0}
-/* A skill of two words stays in one piece. */
-.st-skills li{display:inline-block;margin-right:.3em}.st-skills li:not(:last-child)::after{content:","}
+.st-next{position:relative;padding:var(--nx) 0 0 var(--gut);text-wrap:pretty}
+.st-next>i{position:absolute;left:calc(var(--x) - var(--ring)/2);top:calc(var(--nx) + .75em - var(--ring)/2);width:var(--ring);height:var(--ring);border:calc(var(--lw)*.72) solid var(--line);border-radius:var(--corner)}
+.st-next>b{position:absolute;left:calc(var(--x) - var(--lw)/2);top:0;height:calc(var(--nx) + .75em - var(--ring)/2 - 4px);width:var(--lw);background:${DOTS}}
+.st-next>strong{display:block;font-weight:600}
+.st-skills{list-style:none;margin:20px 0 0;padding:0 0 0 var(--gut);font-size:.9375rem;line-height:1.5;color:var(--pf-soft,var(--color-graphite));text-wrap:pretty}
+.st-skills li{display:inline}.st-skills li:not(:last-child)::after{content:", "}
 
 @media screen{@container story (min-width:560px){
-.st:not([data-story=tile]) .st-in{--x:10.5px;--lw:7px;--gut:46px;--bead:21px;--row:48px;--say:60px;--lh:1.55;--nx:32px;--py:20px;--at:.875rem;--ring:23px;--f:2.1875rem;font-size:1.125rem}
-.st:not([data-story=tile]) :is(.st-s,.st-t){font-size:1.1875rem}
-.st-more{display:grid;grid-template-columns:9rem minmax(0,1fr);column-gap:1.25rem;align-items:baseline}
-.st-more>.st-body{grid-column:2}
-.st-label{margin:0}
+.st:not([data-story=tile]) .st-in{--x:10.5px;--lw:7px;--gut:46px;--bead:21px;--row:48px;--turn:72px;--say:66px;--lh:1.55;--ring:23px;--f:2.1875rem;font-size:1.125rem}
+.st:not([data-story=tile]) .st-s{font-size:1.1875rem}
+.st:not([data-story=tile]) .st-t{font-size:calc(1.6875rem*var(--dk))}
 .st:not([data-story=tile]) .st-f{line-height:1.09}
 .st:not([data-story=tile]) .st-land[data-long]{--mid:calc(10px + 1rem*var(--dk))}
 .st:not([data-story=tile]) .st-land[data-long] .st-f{font-size:calc(1.625rem*var(--dk));line-height:1.23}
+.st:not([data-story=tile]) .st-skills{font-size:1rem}
 }}
 
 .st[data-story=tile] .st-in{--x:6.5px;--lw:3px;--gut:27px;--bead:13px;--row:34px;--r:16px;--turn:34px}
@@ -169,29 +153,29 @@ export const STORY_CSS = `
 @media (prefers-reduced-motion:reduce){[data-story] *,[data-story] *::before,[data-story] *::after,[data-story] details::details-content{transition:none!important}}
 @media (prefers-contrast:more){.st-in{--line:var(--st-line-more)}}
 /* The line keeps its shape in the reader's own colours. Only what is drawn opts out: words inside anything that did would keep the look's ink, on black. */
-@media (forced-colors:active){.st-in{--line:CanvasText}.st-in :is(.st-bead,.st-end,.st-end b,.st-come,.st-come b,.st-more>i,.st-more>b,.st-fall,.st-bend),.st-in :is(.st-part,.st-turn,.st-also,.st-more)::before{forced-color-adjust:none}.st-hl{background:Mark;color:MarkText}}
+@media (forced-colors:active){.st-in{--line:CanvasText}.st-in :is(.st-bead,.st-end,.st-end b,.st-come,.st-come b,.st-next i,.st-next b,.st-fall,.st-bend),.st-in :is(.st-part,.st-turn,.st-also)::before{forced-color-adjust:none}.st-hl{background:Mark;color:MarkText}}
 
 @media print{
 [data-story] *,[data-story] *::before,[data-story] *::after,[data-story] details::details-content{transition:none!important}
 [data-story] details::details-content{display:block;content-visibility:visible;height:auto!important;block-size:auto!important}
-.st .st-in{--line:var(--st-line-paper);--x:6px;--lw:4px;--gut:34px;--bead:12px;--row:25px;--turn:36px;--say:42px;--r:20px;--lh:1.36;--nx:10px;--py:6px;--at:9px;--ring:12px;--f:21px;font-size:14px}
+.st .st-in{--line:var(--st-line-paper);--x:6px;--lw:4px;--gut:34px;--bead:12px;--row:25px;--turn:42px;--say:46px;--r:20px;--lh:1.36;--nx:10px;--ring:12px;--f:21px;font-size:14px}
 [data-story] .st-chev,.st .st-also>summary,.st .graph-see{display:none!important}
 .st .st-steps{margin-top:0}
 .st .st-in,.st .graph{--st-plate:none!important;--pad:0px!important}
 .st .st-s{font-size:14.5px;padding:3px 0 2px var(--gut);line-height:20px}
-.st .st-part details{display:flow-root;padding-left:var(--gut)}.st .st-part summary{float:left;padding-right:14px;margin-left:calc(-1*var(--gut))}.st .st-part .st-d{padding:3px 0 2px;overflow:hidden;min-width:13em;line-height:19px}.st .st-d>p+p{margin-top:0}
-.st .st-t{font-size:14.5px;line-height:20px;padding-top:calc((var(--turn) - 20px)/2)}.st .st-say{line-height:19px}.st .st-turn .st-say{padding-bottom:5px}.st .st-land .st-say{padding-top:2px}
+.st .st-part details{display:flow-root}.st .st-part summary{float:left;padding-right:14px}.st .st-part .st-d{padding:3px 0 2px;overflow:hidden;min-width:13em;line-height:19px}.st .st-d>p+p{margin-top:0}
+.st .st-t{font-size:calc(17px*var(--dk));padding-block:0}.st .st-turn .st-d{margin-top:-7px;padding-bottom:6px}
 .st .st-f{font-size:calc(var(--f)*var(--dk));padding-top:5px;line-height:1.15}.st .st-land,.st .st-land[data-long]{--mid:calc(5px + var(--f)*var(--dk)*.575)}.st .st-land[data-long] .st-f{font-size:calc(17px*var(--dk));line-height:22px}.st .st-land[data-long]{--mid:calc(5px + 11px)}
-.st .st-come>b:nth-child(3),.st .st-end>b:nth-child(3),.st .st-more>b,.st .st-more::before,.st .st-also::before{left:calc(var(--x) - 1.5px)!important;width:0!important;background:none!important;border-left:3px dotted var(--line)}
+.st .st-come>b:nth-child(3),.st .st-end>b:nth-child(3),.st .st-next>b,.st .st-also::before{left:calc(var(--x) - 1.5px)!important;width:0!important;background:none!important;border-left:3px dotted var(--line)}
 .st .st-come>b:nth-child(3){left:-1.5px!important}.st .st-also::before{left:calc(var(--x) - var(--gut) - 1.5px)!important}
 .st .graph[data-line] .gx-plot{margin-top:9px}
-.st .st-also .st-d{padding:4px 0 0}.st .graph[data-line] .gx-foot{display:none}.st .st-more{display:grid;grid-template-columns:150px minmax(0,1fr);column-gap:14px;align-items:baseline;break-inside:avoid}.st .st-label{margin:0;font-size:12px;line-height:16px}.st :is(.st-body,.st-body>p){font-size:13px;line-height:18px}.st .st-list>li+li{margin-top:1px}
-/* A graph's last mark may stand a little past its own axis. */
-.st .st-fig{padding-right:3px}
+.st .st-also .st-d{padding:4px 0 0}.st .graph[data-line] .gx-foot{display:none}.st .st-also ul:not(.gx-more ul)>li{border:0;padding:2px 0;break-inside:avoid}
 .st .graph[data-line] :is(.gx-foot,.gx-each,.gx-says,.gx-more){font-size:12px;line-height:16px;margin-top:2px;padding-top:0;border:0}
+.st-why .st-d{padding-top:0}
 /* Five steps and all they can hold is the longest story there is. Its lines stand a little closer, and it is still one sheet. */
-.st .st-in:has(.st-steps>li:nth-child(5)) .st-part .st-d{padding:2px 0 0;line-height:16px}.st .st-in:has(.st-steps>li:nth-child(5)){--py:2px;--nx:4px;--turn:32px;--row:23px;--f:18px}.st .st-in:has(.st-steps>li:nth-child(5)) .graph[data-line] .gx-plot{margin-top:4px}.st .st-in:has(.st-steps>li:nth-child(5)) .st-turn .st-say{padding-bottom:2px}.st .st-in:has(.st-steps>li:nth-child(5)) .st-s{padding-block:2px 1px;font-size:13.5px}
+.st .st-in:has(.st-steps>li:nth-child(5)) .st-part .st-d{padding:2px 0 0;line-height:16px}.st .st-in:has(.st-steps>li:nth-child(5)) .st-also ul:not(.gx-more ul)>li{padding:0}
 .st .graph[data-line] .gx-minis{margin-top:8px}
+.st .st-skills{margin-top:5px;font-size:12.5px}
 }
 `.trim();
 

@@ -60,8 +60,6 @@ function docTexts(d: ExhbtDoc): string[] {
 
 /** Every number written anywhere in the exhbt, as written. */
 export const numbersInDoc = (doc: ExhbtDoc): string[] => docTexts(doc).flatMap(numbersIn);
-/** Whether there is a number anywhere in it: an essay or a costume may hold none, and then nobody has "confirmed every number". */
-export const holdsNumber = (doc: ExhbtDoc): boolean => docTexts(doc).some((t) => numbersIn(t).length > 0);
 
 /**
  * Numbers in the exhbt that don't appear anywhere in the source text, as written in the

@@ -1,5 +1,5 @@
 import type { NewThemeId } from "../portfolio-themes-new-types";
-import { DRESS, figureEm, layOf, partsOf, READ, ROW, rowsOf, SLIM, WALL, type Setting, type TileType, type TileWork } from "./fit";
+import { DRESS, figureEm, layOf, partsOf, ROW, rowsOf, SLIM, WALL, type Setting, type TileType, type TileWork } from "./fit";
 
 /**
  * The room a tile leaves its graph (decision 0050), so the server draws it at the shape it is shown at. In the units of
@@ -30,12 +30,10 @@ export function roomOf(work: TileWork, at: Setting, look: NewThemeId, type: Tile
   const lay = layOf(z, t);
   const pad = L.pad[z]!;
   const W = (t.w * (WALL + L.gx)) / 12 - L.gx;
-  const H = type.fh ?? t.h * ROW - L.gy;
+  const H = t.h * ROW - L.gy;
   const inW = W - pad * 2;
   const inH = H - pad * 2;
   const run = z === 3 && P.by !== "" ? GUTTER : 0;
-  // The line of the steps ends at the graph's foot, over the last line of the tile. A graph with no line into it stands beside that line.
-  const foot = z === 4 ? (P.steps ? READ : 0) : run ? READ : 0;
   const print = look === "gallery";
   const framed = ({ w, h }: Room): Room => {
     if (!print) return { w, h };
@@ -44,8 +42,8 @@ export function roomOf(work: TileWork, at: Setting, look: NewThemeId, type: Tile
   };
 
   let wide: Room;
-  if (lay === "wide") wide = { w: inW - (type.cw ?? 0) - GAP.wide, h: inH - foot };
-  else if (lay === "side") wide = z === 3 ? { w: inW - (type.cw ?? 0) - GAP.side3, h: inH - foot } : { w: W - pad - (type.cw ?? 0) - GAP.side2, h: H };
+  if (lay === "wide") wide = { w: inW - (type.cw ?? 0) - GAP.wide, h: inH };
+  else if (lay === "side") wide = z === 3 ? { w: inW - (type.cw ?? 0) - GAP.side3, h: inH } : { w: W - pad - (type.cw ?? 0) - GAP.side2, h: H };
   else {
     let over = 0;
     if (P.num) {
@@ -53,10 +51,10 @@ export function roomOf(work: TileWork, at: Setting, look: NewThemeId, type: Tile
       const l = type.lw ?? 0;
       const label = rowsOf(work.label, inW - n * figureEm(work.number, look) - (lay === "stack" ? 20 : 16), l, look, "rest", L.rt) * l * L.rh;
       over = Math.max(n * (L.frame ? 1.18 : CAP), label - l * (L.rh - CAP)) + (z > 2 ? n * L.under : 0);
-    } else if (type.tw) over = (rowsOf(P.head, inW, type.tw, look, "name", L.tt) * (type.hw ?? 1) - (type.hw ?? 1) + CAP + 0.17) * type.tw;
+    } else if (type.tw) over = (rowsOf(work.result || work.title, inW, type.tw, look, "name", L.tt) * (type.hw ?? 1) - (type.hw ?? 1) + CAP + 0.17) * type.tw;
     if (at.pair) over += z === 3 ? 46 + (P.by ? 39 : 0) : 38 + (P.by ? 28 : 0);
     if (P.line) over += 14 + rowsOf(P.line, inW, (type.pw ?? 16) * L.ln, look) * (type.pw ?? 16) * L.ln * 1.4;
-    wide = z === 3 ? { w: inW - run, h: inH - over - GAP.stack - READ } : { w: W, h: H - pad - over - GAP.poster };
+    wide = z === 3 ? { w: inW - run, h: inH - over - GAP.stack } : { w: W, h: H - pad - over - GAP.poster };
   }
   const slim = SLIM - L.slim[z]! * 2;
   const phone: Room = z < 3 ? { w: SLIM, h: SHAPE } : { w: slim - (z === 4 && P.steps ? GUTTER : run), h: null };

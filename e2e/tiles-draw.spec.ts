@@ -132,9 +132,7 @@ test("a project whose graph can't be drawn has its plain chart, and one with nei
   const docs = await tileDocs();
   for (const [key, doc] of Object.entries(docs)) {
     const tile = tileOf({ ...homeProject(key, doc, "#"), imageUrl: "x" }, doc);
-    // Where the words tell the project by themselves, a quote waits behind them (lib/tiles/tile.ts).
-    const last = tile.has.filter((h) => h !== "quote").at(-1);
-    is(`${key}: words come last, but for a quote`, last === "words" && new Set(tile.has).size === tile.has.length, tile.has.join(" "));
+    is(`${key}: words come last`, tile.has.at(-1) === "words" && new Set(tile.has).size === tile.has.length);
     is(`${key}: its own words, untouched`, tile.work.result === WORK[key]!.result && tile.work.line === WORK[key]!.line && tile.work.number === WORK[key]!.number);
     if (tile.has.includes("graph")) is(`${key}: always a chart to fall back on`, Boolean(tile.chart));
   }

@@ -86,7 +86,7 @@ export default async function NewUniversities() {
           </ul>
           <Rows>
             <Row href="/demo">Open the example</Row>
-            <Row href="/how-to-read-an-exhbt">What an employer can check</Row>
+            <Row href="/how-to-read-an-exhbt">See what an employer can and can’t check</Row>
           </Rows>
         </div>
         <Questions items={QUESTIONS} />

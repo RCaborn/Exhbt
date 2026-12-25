@@ -4,12 +4,12 @@ import { on } from "./graphs-stores";
 import { draftSchema, repairDraft, toDoc, type Draft, type DraftExtras } from "../lib/ai/draft-answer";
 import { KNOWN_FILE } from "../lib/ai/story-stand-in";
 import { emptyDoc, LIMITS, validateForPublish, wordCount, type FlowStep } from "../lib/exhbt/blocks";
-import { sentenceSaid, turnSaid } from "../lib/exhbt/said";
+import { claimSaid, sentenceSaid, turnSaid } from "../lib/exhbt/said";
 import { keepStory } from "../lib/exhbt/story-keep";
 import { misquoted, unverifiedNumbers } from "../lib/exhbt/verify";
 
-// Drafting a project as a story (decision 0053): what the AI is asked for, what may be kept, and that a site with the
-// switch off asks for exactly what it did. No page is opened, and no AI is called.
+// Drafting a project as a story (decision 0053), and a tile's words (decision 0050): what the AI is asked for, what may
+// be kept, and that a site with both switches off asks for exactly what it did. No page is opened, and no AI is called.
 
 on("memory"); // graphs-stores answers `server-only`, which the two files below carry.
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -25,14 +25,14 @@ test.beforeAll(() => {
 
 const hash = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
 const INPUT = { text: "Some text 5%", notes: "n", link: "https://a.b", signals: { imageFiles: 1, pdfPages: 2, pdfPicturePages: 1 } };
-const STORY: DraftExtras = { story: true };
+const BOTH: DraftExtras = { story: true, tiles: true };
 
 test.describe("What is asked for", () => {
   // The whole request as it was sent before a story existed. A change to a prompt or a shape changes these on purpose, and nothing else should.
-  test("not asked for a story, the request is the one sent before, to the byte", () => {
-    for (const off of [{}, { story: false }]) {
-      expect(hash(ai.draftRequest({ ...INPUT, layouts: "three", ...off }))).toBe("f833a5fb64116000");
-      expect(hash(ai.draftRequest({ ...INPUT, layouts: "seven", ...off }))).toBe("0f071c310bbb3bc4");
+  test("with neither asked for, the request is the one sent before, to the byte", () => {
+    for (const off of [{}, { story: false, tiles: false }]) {
+      expect(hash(ai.draftRequest({ ...INPUT, layouts: "three", ...off }))).toBe("ecc36913f925d360");
+      expect(hash(ai.draftRequest({ ...INPUT, layouts: "seven", ...off }))).toBe("20cb87eda993b4f5");
     }
   });
 
@@ -45,27 +45,28 @@ test.describe("What is asked for", () => {
     };
     // 48 fields were accepted on 23 Nov 2026, with room for four more strings.
     const of = (l: "three" | "seven", x: DraftExtras) => size(ai.draftOutputConfig(l, x).format.schema);
-    expect([of("three", {}), of("three", STORY)]).toEqual([39, 42]);
-    expect([of("seven", {}), of("seven", STORY)]).toEqual([41, 44]);
+    expect([of("three", {}), of("three", { story: true }), of("three", { tiles: true }), of("three", BOTH)]).toEqual([39, 42, 41, 44]);
+    expect([of("seven", {}), of("seven", { story: true }), of("seven", { tiles: true }), of("seven", BOTH)]).toEqual([41, 44, 43, 46]);
   });
 
-  test("a story's rules are added at the end, no words are asked for its tile, and the numbers are still written last", () => {
+  test("a story's rules and a tile's are added at the end, and the numbers are still written last", () => {
     const plain = ai.draftRequest({ ...INPUT, layouts: "seven" }).system;
-    const story = ai.draftRequest({ ...INPUT, layouts: "seven", ...STORY }).system;
-    expect(story.startsWith(plain)).toBe(true);
-    expect(story).toContain("- turn: ");
-    expect(story).not.toContain("- result: ");
-    const props = Object.keys((ai.draftOutputConfig("seven", STORY).format.schema as { properties: object }).properties);
+    const both = ai.draftRequest({ ...INPUT, layouts: "seven", ...BOTH }).system;
+    expect(both.startsWith(plain)).toBe(true);
+    expect(both).toContain("- turn: ");
+    expect(both).toContain("- result: ");
+    expect(ai.draftRequest({ ...INPUT, story: true }).system).not.toContain("- result: ");
+    expect(ai.draftRequest({ ...INPUT, tiles: true }).system).not.toContain("- turn: ");
+    const props = Object.keys((ai.draftOutputConfig("seven", BOTH).format.schema as { properties: object }).properties);
     expect(props.at(-1)).toBe("numbers");
-    expect(props.filter((p) => p === "result" || p === "line")).toEqual([]);
   });
 
   test("something missing is none, and costs no draft", () => {
-    const raw = { ...answer(), turn: undefined, turnSaid: 4, flow: [{ step: "a", detail: "" }] };
-    expect(draftSchema("seven", STORY).safeParse(raw).success).toBe(false);
-    const fixed = repairDraft(raw, "seven", STORY) as Draft;
-    expect(draftSchema("seven", STORY).safeParse(fixed).success).toBe(true);
-    expect([fixed.turn, fixed.turnSaid, fixed.flow[0]!.said]).toEqual(["", "", ""]);
+    const raw = { ...answer(), turn: undefined, turnSaid: 4, result: null, flow: [{ step: "a", detail: "" }] };
+    expect(draftSchema("seven", BOTH).safeParse(raw).success).toBe(false);
+    const fixed = repairDraft(raw, "seven", BOTH) as Draft;
+    expect(draftSchema("seven", BOTH).safeParse(fixed).success).toBe(true);
+    expect([fixed.turn, fixed.turnSaid, fixed.result, fixed.flow[0]!.said]).toEqual(["", "", "", ""]);
     // Not asked for, nothing is added.
     expect(Object.keys(repairDraft(answer({}), "seven") as object)).toEqual(Object.keys(answer({})));
   });
@@ -102,21 +103,64 @@ test.describe("What the file says", () => {
     expect(sentenceSaid(FILE, "The new rota never halved the queue.", 6)).toBeNull();
   });
 
+  test("a result is refused where what was left out would change it", () => {
+    expect(claimSaid(FILE, "wait fell from 11 to 4 minutes", 7)).toBe("Wait fell from 11 to 4 minutes");
+    expect(claimSaid(FILE, "wait fell from 11 to 4 minutes", 6)).toBeNull();
+    const no = {
+      "a word that turns it round": "halved the queue",
+      "half a range": "Average wait fell from 11",
+      "a figure without its unit": "Costs fell by 5",
+      "a figure cut from its unit": "from 11 to 4",
+      "a word that softens it": "half of the calls",
+      "a question": "cut the wait",
+      "a hope": "save an hour a day",
+      "a doubt later on": "Sales rose by 12%",
+      "a word that leads on": "Average wait fell from",
+      "two sentences": "over two weeks. Costs fell",
+      "words that aren't there": "wait fell by 7 minutes",
+      "part of a word": "ales rose",
+    };
+    for (const [why, words] of Object.entries(no)) expect(claimSaid(FILE, words, 10), why).toBeNull();
+  });
+
+  test("a result is refused where the rest of its sentence says who did it, takes some back, or holds the rest of a figure", () => {
+    const no: [string, string][] = [
+      ["Sales fell by half a point in March.", "Sales fell by half"],
+      ["I cut waiting by half an hour.", "Cut waiting by half"],
+      ["Sales rose by three per cent in May.", "Sales rose by three"],
+      ["Costs fell by a third of a percent.", "Costs fell by a third"],
+      ["We reached one in five customers.", "We reached one"],
+      ["My manager cut costs by 30%.", "Cut costs by 30%"],
+      ["Another team halved the error.", "Halved the error"],
+      ["Smith (2019) halved the error.", "Halved the error"],
+      ["They said I doubled sales.", "I doubled sales"],
+      ["The paper claims it halved the error.", "It halved the error"],
+      ["It halved the error, but I had leaked the test data.", "It halved the error"],
+      ["It halved the error only in the easy cases.", "It halved the error"],
+      ["I thought I had halved the error.", "Halved the error"],
+      ["The model beat the baseline by chance.", "The model beat the baseline"],
+    ];
+    for (const [file, words] of no) expect(claimSaid(file, words, 14), file).toBeNull();
+    const yes: [string, string][] = [
+      ["In May I cut waiting by half.", "Cut waiting by half"],
+      ["We have halved the error.", "Halved the error"],
+      ["Sales fell by half in March.", "Sales fell by half"],
+      ["The queue fell by 40% on Mondays.", "The queue fell by 40%"],
+      ["Over two weeks the speed rose by 12%.", "Speed rose by 12%"],
+      ["The heat-loss term cut the error from 4.1% to 2.6%.", "The heat-loss term cut the error"],
+    ];
+    for (const [file, words] of yes) expect(claimSaid(file, words, 14), file).toBe(words);
+  });
+
   test("a turn is a thing the file names, and names as true", () => {
     expect(turnSaid(FILE, "a mislabelled sensor", 6)).toBe("A mislabelled sensor");
     expect(turnSaid(FILE, "a power cut", 6)).toBeNull();
     expect(turnSaid(FILE, "a faulty sensor", 6)).toBeNull();
     expect(turnSaid("A clock-change bug was not the cause.", "a clock-change bug", 6)).toBeNull();
-    // A remark somebody made says nothing by itself, and nor do words that only say it was a surprise.
-    for (const s of ["Then she said \"well, a heron would like it\" and I drew it again.", "Then she said \u201cwell, a heron would like it\u201d and I drew it again.", "She said \"No. Well, a heron would like it. Sorry.\" So I drew it again."]) expect(turnSaid(s, "well, a heron would like it", 6), s).toBeNull();
-    expect(turnSaid("This is not what I expected, so I looked for a mistake.", "This is not what I expected", 6)).toBeNull();
-    expect(turnSaid("The \"quick\" fix broke the build, so I went back.", "broke the build", 6)).toBe("Broke the build");
-    // A name that starts small is left.
-    expect(turnSaid("The trouble was (iPhone clocks drift) all along.", "iPhone clocks drift", 6)).toBe("iPhone clocks drift");
   });
 });
 
-function answer(over: Partial<Draft> = { turn: "", turnSaid: "" }): Draft {
+function answer(over: Partial<Draft> = { turn: "", turnSaid: "", result: "", line: "" }): Draft {
   return {
     format: "case-study",
     formatReason: "default",
@@ -144,7 +188,7 @@ function answer(over: Partial<Draft> = { turn: "", turnSaid: "" }): Draft {
 }
 
 test.describe("The answer as a project", () => {
-  test("not asked for, nothing of a story is on it", () => {
+  test("not asked for, nothing of a story or a tile is on it", () => {
     const doc = toDoc(answer({}), FILE);
     expect(Object.keys(doc)).toEqual(["schemaVersion", "title", "context", "whereWhen", "summary", "skills", "gap", "flow", "sections"]);
     expect(doc.flow).toEqual([{ step: "Timed the queue" }, { step: "Moved the till" }, { step: "Waits fell" }]);
@@ -173,22 +217,12 @@ test.describe("The answer as a project", () => {
     expect(toDoc(answer({ turn: "", flow }), FILE).flow).toEqual([{ step: "Timed the queue", said }, { step: "Moved the till" }, { step: "Waits fell" }]);
   });
 
-  test("a finding that only says the last step again is left out, unless it is the only one", () => {
-    const flow = ["Timed the queue", "Moved the till", "Waits fell from 31 to 14 minutes, which could be chance"].map((step) => ({ step, detail: "", said: "" }));
-    const found = (findings: string[], turn = "") => toDoc(answer({ turn, flow, findings }), FILE).sections.flatMap((s) => (s.kind === "findings" ? s.items.map((i) => i.map((r) => r.t).join("")) : []));
-    const again = "The average wait fell from **31 to 14 minutes**.";
-    expect(found([again, "Nobody waited over an hour."])).toEqual(["Nobody waited over an hour."]);
-    expect(found([again])).toEqual(["The average wait fell from 31 to 14 minutes."]);
-    expect(found(["Waits were 14 minutes with the new till.", "Nobody waited over an hour."])).toEqual(["Nobody waited over an hour."]);
-    // What limits the result stays, though its figures are the result's own.
-    const late = ["Sent a text the day before", "Counted a term", "Late returns fell from 41 to 23"].map((step) => ({ step, detail: "", said: "" }));
-    const kept = (findings: string[]) => toDoc(answer({ turn: "", flow: late, findings }), FILE).sections.flatMap((s) => (s.kind === "findings" ? s.items : []));
-    for (const limit of ["The fall from 41 to 23 was self-reported.", "The fall from 41 to 23 is an estimate.", "Returns fell from 41 to 23 before the texts began.", "Staff also changed as returns fell from 41 to 23."])
-      expect(kept([limit, "Nobody complained."]), limit).toHaveLength(2);
-    // Another figure, a doubt, or other news about the same ones is a finding of its own.
-    for (const more of ["Waits fell from 31 to 14 minutes, a drop of 55%.", "The fall to 14 minutes was not significant.", "Waits of 14 minutes came in six of the eight weeks.", "Of the customers who had waited 31 minutes, most came back later and told friends about the 14 they had seen."]) {
-      expect(found([more, "Nobody waited over an hour."]), more).toHaveLength(2);
-    }
+  test("a tile's words are kept only when the file says them, and the line isn't the result again", () => {
+    const kept = toDoc(answer({ result: "Costs fell by 5 per cent", line: "wait fell from 11 to 4 minutes" }), FILE);
+    expect([kept.result, kept.line]).toEqual(["Costs fell by 5 per cent", "Wait fell from 11 to 4 minutes"]);
+    const none = toDoc(answer({ result: "Queue halved", line: "halved the queue" }), FILE);
+    expect("result" in none || "line" in none || "story" in none).toBe(false);
+    expect("line" in toDoc(answer({ result: "Costs fell by 5 per cent", line: "costs fell by 5 per cent" }), FILE)).toBe(false);
   });
 
   test("a draft too long to publish gives up its longest step sentences, whole", () => {
@@ -205,28 +239,35 @@ test.describe("The answer as a project", () => {
 
 test.describe("The stand-in", () => {
   test("a file it knows comes back as a whole story, every word of it from the file", async () => {
-    const r = await ai.draftExhbt({ text: KNOWN_FILE, layouts: "seven", ...STORY });
+    const r = await ai.draftExhbt({ text: KNOWN_FILE, layouts: "seven", ...BOTH });
     expect(r.leftOff).toEqual([]);
     expect(r.doc.story).toBe(true);
     expect(r.doc.flow.map((s) => Boolean(s.said))).toEqual([true, true, true, false, false]);
     expect(r.doc.flow[3]).toMatchObject({ turn: "A clock-change bug", turnSaid: "Most early error was a clock-change bug: two days a year have 46 or 50 half-hours." });
     expect(r.doc.flow.at(-1)!.step).toBe("Average next-day error cut from 4.1% to 2.6%");
-    // Its tile is headed by what it found, until the person types words of their own (lib/tiles/tile.ts).
-    expect("result" in r.doc || "line" in r.doc).toBe(false);
+    expect([r.doc.result, r.doc.line]).toEqual(["Next-day error from 4.1% to 2.6%", "The same-day-last-week forecast was out by 5.4%"]);
     expect(validateForPublish(r.doc)).toEqual([]);
     expect([unverifiedNumbers(r.doc, KNOWN_FILE), misquoted(r.numbers, KNOWN_FILE)]).toEqual([[], []]);
   });
 
-  test("not asked for a story, the same file gets the placeholder draft it always did", async () => {
+  test("each switch adds its own part and nothing of the other's", async () => {
+    const story = (await ai.draftExhbt({ text: KNOWN_FILE, story: true })).doc;
+    expect([story.story, "result" in story, "line" in story]).toEqual([true, false, false]);
+    const tiles = (await ai.draftExhbt({ text: KNOWN_FILE, tiles: true })).doc;
+    expect(["story" in tiles, tiles.flow.some((s) => "said" in s || "turn" in s), Boolean(tiles.result)]).toEqual([false, false, true]);
+  });
+
+  test("with neither, the same file gets the placeholder draft it always did", async () => {
     const { doc } = await ai.draftExhbt({ text: KNOWN_FILE });
     expect(doc.title).toContain("Development preview");
     expect(Object.keys(doc)).toEqual(["schemaVersion", "title", "context", "whereWhen", "summary", "skills", "gap", "flow", "sections"]);
   });
 
   test("made-up words are all left off", async () => {
-    const r = await ai.draftExhbt({ text: KNOWN_FILE, notes: "stand-in: invent", ...STORY });
-    expect(r.leftOff).toEqual(["3 step sentences", "turn", "turn's sentence"]);
+    const r = await ai.draftExhbt({ text: KNOWN_FILE, notes: "stand-in: invent", ...BOTH });
+    expect(r.leftOff).toEqual(["3 step sentences", "turn", "turn's sentence", "result", "line"]);
     expect(r.doc.flow).toEqual([{ step: "Read the material" }, { step: "Drafted the blocks" }, { step: "Checked every number" }]);
+    expect("result" in r.doc || "line" in r.doc).toBe(false);
   });
 });
 

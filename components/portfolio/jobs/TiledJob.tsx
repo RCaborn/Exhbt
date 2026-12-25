@@ -5,10 +5,9 @@ import { portfolioHost } from "@/lib/hosts";
 import type { SectionKey } from "@/lib/portfolio-layout";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import type { NewThemeId } from "@/lib/portfolio-themes-new-types";
-import { lowerFirst, onlyStudies } from "@/lib/study-said";
 import type { Hang } from "@/lib/tiles/hang";
 import type { JobPageProps } from "../JobLinkView";
-import { FOOT_LINK, Section, sectionHasContent, type HomeProps } from "../PortfolioHome";
+import { FOOT_LINK, lowerFirst, Section, sectionHasContent, type HomeProps } from "../PortfolioHome";
 import { fontFamily, lookAttrs, printStyle, themeStyle } from "../themeFonts";
 import { homeCss, SHARED_CSS, WIDE } from "../themes/home-css";
 import { Hero } from "../themes/ThemedHome";
@@ -45,8 +44,7 @@ export function TiledJob({ data, startHref = "/start", pageUrl, embedded = false
   const [company, role] = [link.company.trim(), roleOf(link.roleTitle.trim())];
   const intro = link.intro.split(/\n{2,}/).filter((p) => p.trim());
   const home: HomeProps & { theme: PortfolioTheme } = { person: { ...person, location: null, lookingFor: null }, theme, projects: [], featuredId: null, sections, tiles: words };
-  // The study line stands under the name, as on their own page, and About me is left out when it would say no more than that.
-  const under = sections.filter((k) => UNDER.includes(k) && sectionHasContent(k, home) && !(k === "about" && onlyStudies(words)));
+  const under = sections.filter((k) => UNDER.includes(k) && sectionHasContent(k, home));
   const paper = printStyle(theme);
 
   return (

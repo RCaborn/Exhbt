@@ -30,13 +30,13 @@ async function start(page: Page, tag: string): Promise<string> {
   await page.request.get(`/auth/dev?email=${username}@example.com&next=/account`, { maxRedirects: 0 });
   return username;
 }
-/** Drafts a project from the file the stand-in knows, and says whether it is told as a story. A tile needs no words of its own: it takes the project's (decision 0050). */
+/** Drafts a project from the file the stand-in knows, and says what of the two it was given. */
 async function draft(page: Page) {
   const res = await page.request.post("/api/exhbts/draft", { data: { text: KNOWN_FILE } });
   expect(res.status(), await res.text()).toBe(200);
   const { id } = (await res.json()) as { id: string };
   const doc = await stored(page, id);
-  return { id, story: doc.story === true };
+  return { id, story: doc.story === true, tile: Boolean(doc.line) };
 }
 const wall = (page: Page) => page.locator("[data-wall-tile]");
 
@@ -48,7 +48,7 @@ test.beforeAll(async ({ request }) => {
 test("an admin turns on stories, and a draft is told as one; turned off, that one stays a story and the next is not", async ({ page }) => {
   await start(page, "trystory");
   await admin(page);
-  expect(await draft(page)).toMatchObject({ story: false });
+  expect(await draft(page)).toMatchObject({ story: false, tile: false });
   await page.goto("/admin/try");
   await button(page, "Turn on projects that tell a story").click();
   await expect(page).toHaveURL(/\/admin\/try#try-story$/);
@@ -73,7 +73,7 @@ test("an admin turns on tiles, and their first project is hung as one; turned of
   await expect(page).toHaveURL(/\/admin\/try#try-tiles$/);
   expect(await cookie(page)).toBe("tiles");
   const mine = await draft(page);
-  expect(mine).toMatchObject({ story: false });
+  expect(mine).toMatchObject({ story: false, tile: true });
   // A draft waits under the wall, as every draft does. Published, it is on it.
   await page.goto(`/exhbts/${mine.id}/edit`);
   await waitReady(page);
@@ -93,7 +93,7 @@ test("an admin turns on tiles, and their first project is hung as one; turned of
 test("the same cookie in anyone else's browser gives neither", async ({ page, baseURL }) => {
   await start(page, "trynobody");
   await page.context().addCookies([{ name: TRY_OWN_COOKIE, value: "story.tiles", url: baseURL! }]);
-  expect(await draft(page)).toMatchObject({ story: false });
+  expect(await draft(page)).toMatchObject({ story: false, tile: false });
   await page.goto("/portfolio");
   await expect(page.locator("[data-portfolio-home]").first()).toBeVisible();
   await expect(wall(page)).toHaveCount(0);

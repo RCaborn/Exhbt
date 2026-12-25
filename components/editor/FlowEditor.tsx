@@ -148,7 +148,7 @@ export function FlowEditor({
         </div>
       )}
       <p className="hint mt-2">
-        {min} to {max} boxes, up to {story ? LIMITS.story.stepWords : LIMITS.flow.stepWords} words each. {story ? `The last box is what you found, up to ${LIMITS.story.findingWords}.` : "The last box is the result."}
+        {min} to {max} boxes, up to {LIMITS.flow.stepWords} words each. {story ? `The last box is what you found, up to ${LIMITS.story.findingWords}.` : "The last box is the result."}
       </p>
       {story && steps.length > 1 && <TurnFields steps={steps} onChange={onChange} set={set} issues={issues} />}
     </div>

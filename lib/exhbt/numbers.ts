@@ -1,6 +1,6 @@
 import type { DraftNumber } from "@/lib/ai/exhbt-draft";
 import type { ExhbtDoc } from "./blocks";
-import { asChart, chartValues, fmtMeasure, valueFormatter, type Chart } from "./charts";
+import { asChart, chartValues, fmtValue, valueFormatter, type Chart } from "./charts";
 import { unmarked } from "./emphasis";
 import { misquoted, normaliseNumber, numbersIn, numbersInDoc, numberPaths, numberSpans, unverifiedNumbers } from "./verify";
 
@@ -191,9 +191,9 @@ export function notFoundLeft(doc: ExhbtDoc, sources: NumberSource[] | null): str
 /** Each value on a graph as the graph prints it: "14,200", "7.9%", "4 min". */
 function printed(raw: Chart): string[] {
   const c = asChart(raw);
-  if (c.kind === "numbers") return c.tiles.flatMap((t) => [t.value, ...(t.from === undefined ? [] : [t.from])].map((v) => fmtMeasure(v, t.unit)));
-  if (c.kind === "scatter") return c.points.flatMap((p) => [fmtMeasure(p.x, c.xUnit), fmtMeasure(p.y, c.unit)]);
-  return chartValues(c).map(valueFormatter(c, fmtMeasure));
+  if (c.kind === "numbers") return c.tiles.flatMap((t) => [t.value, ...(t.from === undefined ? [] : [t.from])].map((v) => fmtValue(v, t.unit)));
+  if (c.kind === "scatter") return c.points.flatMap((p) => [fmtValue(p.x, c.xUnit), fmtValue(p.y, c.unit)]);
+  return chartValues(c).map(valueFormatter(c));
 }
 
 /**

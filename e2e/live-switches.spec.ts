@@ -87,16 +87,9 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
   });
 
   test("the privacy and cookie pages say what the start and the folder keep and send, from the day they went on", async ({ page }) => {
-    test.setTimeout(240_000);
-    const said: [path: string, lines: string[]][] = [
-      ["/legal/privacy", ["If you start by building your exhbt: your name, the job or industry you want", "If you start from a folder, your browser sorts its files on your device.", "you check every one before you publish", `Last updated ${legalUpdatedLabel("privacy", true)}.`]],
-      ["/legal/cookies", ["keeps your answers and the files you chose in this browser for up to 7 days", `Last updated ${legalUpdatedLabel("cookies", true)}.`]],
-    ];
-    for (const [path, lines] of said) {
-      // These are kept too: the first to ask gets the copy the build made, and it is made again within a minute.
-      await expect.poll(() => words(page, path), { message: path, timeout: 80_000, intervals: [2_000] }).toContain(lines[0]);
-      const now = await words(page, path);
-      for (const line of lines) expect(now, path).toContain(line);
-    }
+    const privacy = await words(page, "/legal/privacy");
+    for (const line of ["If you start by building your exhbt: your name, the job or industry you want", "If you start from a folder, your browser sorts its files on your device.", "you check every one before you publish", `Last updated ${legalUpdatedLabel("privacy", true)}.`]) expect(privacy).toContain(line);
+    const cookies = await words(page, "/legal/cookies");
+    for (const line of ["keeps your answers and the files you chose in this browser for up to 7 days", `Last updated ${legalUpdatedLabel("cookies", true)}.`]) expect(cookies).toContain(line);
   });
 });
