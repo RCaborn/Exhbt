@@ -479,6 +479,11 @@ export function counts(g: Checked, n: number, short: boolean | "least" = false, 
   return o ? whiskerSaid(o, t, short, g.recipe.small === "run", g.recipe.each === "median" ? "median" : "average") : t;
 }
 function counted0(g: Checked, n: number, short: boolean | "least", always: boolean, marks: Marks): string {
+  const means = always ? undefined : g.recipe.names.means;
+  if (means) {
+    const { means: _, ...names } = g.recipe.names;
+    return `${means} ${counted0({ ...g, recipe: { ...g.recipe, names } }, n, short, always, marks)}`.trim();
+  }
   const own = formOf(g.recipe.form);
   if (own) return own.count(new Graph(g.recipe, rowsOf(g)), !!short);
   const r = g.recipe,

@@ -2,6 +2,7 @@ import { again5 } from "./again5";
 import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { cellKey, copied, readAs, unclocked, type Ask, type Read } from "./copied";
+import { aimed } from "./aimed";
 import { layout, type Checked } from "./draw";
 import { uncoded } from "./coded";
 import { again, doubtThere, ownTitle, spotOf, sureOf, titled } from "./headline";
@@ -31,7 +32,6 @@ import { headingUnit, normaliseUnit, parseDay, unitFactor } from "./num";
 import { isMonth, sameWord, wordsOf, type Word } from "./alike";
 import { bounded } from "./bounds";
 import { asWhole, wholeFile, wholeIn, wholeOf } from "./wholes";
-import { leaves } from "./titled";
 import { twice } from "./twice";
 import { written } from "./written";
 import { couldBeChance } from "./sure";
@@ -206,7 +206,6 @@ const heads = (paper: Paper, table: string, y: string): Word[] =>
   );
 type Door = Around & {
   /** The picture the second look refused. */ skip?: string;
-  /** Code found this picture by itself among these files, so it has to hold everything the title names. */ found?: Material;
   /** What has been refused so far, shared by every picture of one answer. */ kept: { failed: boolean; faults: Fault[] };
 };
 const keyOf = (g: Checked): string => `${g.recipe.form}/${g.recipe.small ?? ""}`;
@@ -249,11 +248,6 @@ function stands(
         misses.push(...faults.map((f) => ({ id: "means", what: `${what}: ${f.rule}: ${f.what}` })));
         door!.kept.failed = true;
         door!.kept.faults.push(...faults);
-        return undefined;
-      }
-      const gone = door?.found ? leaves(g, door.found) : [];
-      if (gone.length) {
-        misses.push({ id: "means", what: `${what}: the title names ${gone.slice(0, 3).join(" and ")}, and the picture doesn't show that` });
         return undefined;
       }
       return /\\u(?:0000|d[89a-f])/i.test(JSON.stringify([g.recipe, g.data?.cols.map((c) => [c.name, c.levels, c.text])])) ? storable(g) : g;
@@ -707,6 +701,9 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   answer = inWordsOf(answer, paper);
   second = inWordsOf(second, paper);
   const d = graphed(material, paper, answer, second, looked);
+  const finding = [second, answer].map((a) => (a === undefined ? "" : (safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null)?.finding ?? ""))).find(Boolean) ?? "";
+  for (const k of ["plain", "every"] as const)
+    if (d[k]) d[k] = safe(d.misses, "the place it is about", () => aimed(d[k]!, finding, material), d[k]) ?? d[k];
   for (const k of ["plain", "every"] as const) if (d[k]) d[k] = withOut(d[k], material, d.behind);
   return safe(d.misses, "the doubt", () => doubtsDown(d, material.sentences), d);
 }
@@ -776,7 +773,7 @@ function drawnOnce(
           ),
         null,
       ),
-      g = o && !o.unsure ? stands(o.graph && sided(lined(o.graph)), misses, "code's own graph", { ...door, ...told0(), found: material }) : undefined;
+      g = o && !o.unsure ? stands(o.graph && sided(lined(o.graph)), misses, "code's own graph", { ...door, ...told0() }) : undefined;
     if (!o || !g) return none();
     // Two numbers lifted out of the sentences, and nobody to say they belong together: "Hours 80, turmeric 32.7".
     if (g.recipe.form === "few") {
@@ -915,7 +912,7 @@ function drawnOnce(
     if (left.length)
       for (const a of [second, answer]) {
         const f = a === undefined ? null : safe<ReturnType<typeof mend>>(misses, "the answer", () => mend(a), null),
-          d = f?.title && f.kind !== "none" ? under(f, left, false, { ...door, found: material, kept: { failed: false, faults: [] } }) : null;
+          d = f?.title && f.kind !== "none" ? under(f, left, false, { ...door, kept: { failed: false, faults: [] } }) : null;
         if (d?.every && bears(d.every, f!.title)) {
           misses.push({ id: "offer", what: "what the answer gave can't be drawn, and a picture of the files bears its title out" });
           return d;
