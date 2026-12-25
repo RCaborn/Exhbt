@@ -2,6 +2,7 @@ import { agree } from "./agree";
 import { boxes } from "./boxes";
 import { build } from "./build";
 import { cases } from "./cases";
+import { classes } from "./classes";
 import { clock } from "./clock";
 import { control } from "./control";
 import { curve } from "./curve";
@@ -29,6 +30,6 @@ import { hold } from "./index";
 import type { Form } from "./types";
 
 /** Every form that is a module of its own, for a server and for the tests. A new one is one more file, one more line here and one in one.ts (its id is in MORE_FORMS already). The order is the order offers are made in. */
-export const LIST: readonly Form[] = [ranges, stay, spans, agree, thirds, path, clock, build, control, boxes, volcano, prices, placed, events, ranked, grid, scale, curve, places, sift, net, tree, field, quarters, cases, piles, panels];
+export const LIST: readonly Form[] = [ranges, stay, spans, agree, thirds, path, clock, build, control, boxes, volcano, prices, classes, placed, events, ranked, grid, scale, curve, places, sift, net, tree, field, quarters, cases, piles, panels];
 hold(...LIST);
 export { formOf, read } from "./index";

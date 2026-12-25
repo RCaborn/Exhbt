@@ -6,6 +6,7 @@ const WAYS: Record<string, () => Promise<Form>> = {
   agree: async () => (await import("./agree")).agree,
   boxes: async () => (await import("./boxes")).boxes,
   build: async () => (await import("./build")).build,
+  classes: async () => (await import("./classes")).classes,
   clock: async () => (await import("./clock")).clock,
   control: async () => (await import("./control")).control,
   events: async () => (await import("./events")).events,
