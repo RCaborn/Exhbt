@@ -156,4 +156,13 @@ for (const n of ["Laps", "Match rating"])
   is(`${n} is measured`, !onlyNames(t, c(n)) && !ofSerial(t, { form: "places", table: t.id, parts: { size: n }, set: {}, says: "" } as never));
 is("drawn as an amount, it is refused", onlyNamesSized({ recipe: { table: t.id, y: ["Shirt no"] } } as never, { tables: [t] } as never) !== null);
 is("laps are not", onlyNamesSized({ recipe: { table: t.id, y: ["Laps"] } } as never, { tables: [t] } as never) === null);
+// A reading that is missing is one person's, and the line under the picture doesn't call them by a code nobody can see.
+{
+  const { g } = await go(
+      { title: "Most divers held on for longer after the course", kind: "pairs", measure: "Breath hold, s", across: ["Before", "After"], rows: [["D01", 41, 58], ["D02", 63, 71], ["D03", 38, 52], ["D04", 55, 69], ["D05", 47, 49]], rowIs: "diver" },
+      { say: "Divers held their breath before and after the course.", csv: [["Diver", "Before", "After"], ["D01", 41, 58], ["D02", 63, 71], ["D03", 38, 52], ["D04", 55, 69], ["D05", 47, 49], ["D06", 44, ""]] },
+    ),
+    html = g ? figure(g, [340, 720]).html.replace(/<table[\s\S]*?<\/table>/g, "").replace(/<[^>]+>/g, " ") : "D06";
+  is("no code in the lines under it", !/D06/.test(html), /.{30}D06.{20}/.exec(html)?.[0]);
+}
 end();

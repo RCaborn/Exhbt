@@ -343,7 +343,7 @@ const whoMissing = (t: string, plot: string, row: string): string =>
     /((?:is|are) missing for )([A-Za-z]{1,3}[- ]?\d{1,4}(?:(?:, | and )[A-Za-z]{1,3}[- ]?\d{1,4})*)(?=[.;]|$)/,
     (all: string, a: string, codes: string) => {
       const C = codes.split(/, | and /);
-      if (!codedPeople(C, row) || C.some((c) => plot.includes(`>${c}<`))) return all;
+      if (!codedPeople([...C, C[0]!], row) || C.some((c) => plot.includes(`>${c}<`))) return all;
       return `${a}${C.length === 1 ? `one ${row}` : `${NUMBER[C.length] ?? C.length} ${row === "child" ? "children" : row === "person" ? "people" : `${row}s`}`}`;
     },
   );
