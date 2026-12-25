@@ -117,7 +117,7 @@ export function lookAt(paper: Paper, answer: unknown, second?: unknown): { syste
       p,
       paper,
       r!.doubt,
-      g ? marksOf(g, d!.show === "plain" || (p.kind === "shares" && g.recipe.form === "shares") ? p : null) : undefined,
+      g ? marksOf(g, d!.show === "plain" || (p.kind === "shares" && g.recipe.form === "shares") ? p : null, p) : undefined,
     );
   } catch {
     return null;
@@ -734,7 +734,10 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   answer = inWordsOf(answer, paper);
   second = inWordsOf(second, paper);
   const d = safe([], "the opposite", () => unlike(material, paper, answer, second, looked), null) ?? graphed(material, paper, answer, second, looked);
-  const finding = [second, answer].map((a) => (a === undefined ? "" : (safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null)?.finding ?? ""))).find(Boolean) ?? "";
+  const finding =
+    [second, answer]
+      .map((a) => (a === undefined ? "" : (safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null)?.finding ?? "")))
+      .find(Boolean) ?? "";
   for (const k of ["plain", "every"] as const)
     if (d[k]) d[k] = safe(d.misses, "the place it is about", () => aimed(d[k]!, finding, material), d[k]) ?? d[k];
   if (d.every) byReading(d.every, material);
