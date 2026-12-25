@@ -42,6 +42,7 @@ export const MORE_FORMS = [
   "course",
   "sets",
   "levels",
+  "shares",
 ] as const;
 
 export type MoreForm = (typeof MORE_FORMS)[number];

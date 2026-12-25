@@ -1,4 +1,4 @@
-/** What the numbers of three forms are called in an editor: readings in the order they came, things counted by which sets they are in, and energy steps. The rules of a line are in names.ts. */
+/** What the numbers of four forms are called in an editor: readings in the order they came, things counted by which sets they are in, energy steps, and shares within groups. The rules of a line are in names.ts. */
 export const NAMES_STEPS: Record<string, Record<string, string>> = {
   course: {
     share: "{0}, share of its total in the marked stretch",
@@ -30,5 +30,13 @@ export const NAMES_STEPS: Record<string, Record<string, string>> = {
     peak: "How far apart the highest points are",
     times: "How many times the climb the other one is",
     steps: "{0}, how many stages",
+  },
+  shares: {
+    share: "{0}, share in the picked-out answers",
+    on: "{0}, how many gave the picked-out answers",
+    n: "{0}, how many {rows}",
+    step: "{0}",
+    gap: "Points between the two groups",
+    all: "{Rows} in all",
   },
 };

@@ -26,6 +26,7 @@ import { ranges } from "./ranges";
 import { ranked } from "./ranked";
 import { scale } from "./scale";
 import { sets } from "./sets";
+import { shares } from "./shares";
 import { sift } from "./sift";
 import { spans } from "./spans";
 import { stay } from "./stay";
@@ -43,6 +44,7 @@ export const LIST: readonly Form[] = hold(
   course,
   sets,
   levels,
+  shares,
   stay,
   spans,
   pyramid,

@@ -13,6 +13,7 @@ import { leaveByRule, numberedAnew, things } from "./gone";
 import { factsOf, type F } from "./facts";
 import { events, references, sentences, statedNumbers, withoutSources, type Said, type Sentence } from "./text";
 import { holdsTimes } from "./times";
+import { readCodebooks } from "./codebook";
 import { nameCodes, nameHeadings } from "./codes";
 import { meanings } from "./traced";
 
@@ -71,6 +72,7 @@ export async function readAll(files: InFile[]): Promise<Material> {
       text,
     ),
   );
+  readCodebooks(tables);
   nameHeadings(tables, all);
   for (const t of tables) {
     giveUnits(t, from.get(t)!, said, all, (c, i) => keySaid(t, c, i));
