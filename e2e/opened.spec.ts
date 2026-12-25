@@ -122,12 +122,13 @@ test("an employer opens it: two seconds with a hand on the page, once, and the s
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("One of your two links was opened");
 
   // They open it again, within half an hour: one visit.
-  await arrive(visitor, path);
-  await visitor.clock.runFor(1_000);
-  await move(visitor);
-  await visitor.clock.runFor(2_500);
-  expect(await sent(visitor)).toHaveLength(1);
-  await visitor.waitForTimeout(500);
+  const again = await reader(employer);
+  await arrive(again, path);
+  await again.clock.runFor(1_000);
+  await move(again);
+  await again.clock.runFor(2_500);
+  expect(await sent(again)).toHaveLength(1);
+  await again.waitForTimeout(500);
   await page.reload();
   await expect(page.getByRole("listitem").filter({ hasText: NORTHFIELD })).toHaveText(/Opened today at \d\d:\d\d(?!.*(twice|times))/);
   await employer.close();
