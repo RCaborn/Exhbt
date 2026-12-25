@@ -212,7 +212,7 @@ function runOf(t: Table, m: Material): { x: Col; down: boolean; ys: Col[] } | nu
       new Set(rows.map((i) => c.num![i])).size > rows.length * 0.9
     );
   });
-  if (!x || thingsIn(t, x)) return null;
+  if (!x || thingsIn(t, x, m)) return null;
   const ys = cs.filter((c) => c !== x && rows.filter((i) => has(c, i)).length >= rows.length * 0.5),
     said = ys
       .map((c) => ({ c, n: spoken(c, m) }))

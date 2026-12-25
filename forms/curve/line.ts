@@ -33,6 +33,7 @@ import {
   EDGE,
   LEAD,
 } from "../kit";
+import { thingsIn } from "../things";
 import { decadeTicks, logTicks } from "../../draw/scale";
 import { nameRoom, leftRoom } from "../../draw/plane";
 import { normaliseUnit, plainName } from "../../num";
@@ -821,7 +822,16 @@ function way(t: Table, m: Material): Way | null {
     sets.every((q) => runs(x, q) !== 0) || cs.some((c) => /\b(?:time|elapsed|seconds?|minutes?|hours?)\b/i.test(plainName(c.name)));
   for (const x of cs)
     for (const y of cs)
-      if (x !== y && !goes(x, y) && x !== split?.col && y !== split?.col && against(y.name, x.name, m) && ran(x) && smooth(x, y, sets))
+      if (
+        x !== y &&
+        !goes(x, y) &&
+        x !== split?.col &&
+        y !== split?.col &&
+        against(y.name, x.name, m) &&
+        !thingsIn(t, x, m) &&
+        ran(x) &&
+        smooth(x, y, sets)
+      )
         return { x, ys: [y], ...(split ? { by: split.col } : {}) };
   const xs = cs.filter((c) => {
       const n = plainName(c.name);
@@ -835,7 +845,8 @@ function way(t: Table, m: Material): Way | null {
       );
     }),
     x = xs[0];
-  if (!x) return null;
+  // Runners down a list of finishers are thirty people. The line would join each to somebody they never met.
+  if (!x || thingsIn(t, x, m)) return null;
   // Every x read at every y, as over a plate: a field, and drawn along one side it would be a thicket.
   const X = kept(t).map((i) => x.num![i]!),
     wideX = new Set(X).size;
