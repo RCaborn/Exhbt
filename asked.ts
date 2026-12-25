@@ -18,3 +18,8 @@ export function countsFor(m: Settled, t: Table, col: string): Table | null {
   }
   return made;
 }
+
+/** A graph drawn exactly as it was asked for: the rules Haiku plans by, the shape of its plan, what it is sent, and the graph of a plan or why there is none. */
+export { ASKED_RULES } from "./asked-rules";
+export { AskedSchema, type AskedPlan } from "./asked-plan";
+export { askedOf, askedPaper } from "./asked-draw";
