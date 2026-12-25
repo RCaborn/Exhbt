@@ -9,7 +9,7 @@ import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./
 import { measured, wholeUnit } from "./measure";
 import { Slots } from "./slots";
 import { fill } from "./draw/text";
-import { formOf, LIST } from "./forms";
+import { formOf, LIST } from "./forms/all";
 import type { Made, Told } from "./forms/types";
 import { isOffer, named } from "./offers";
 import { deep, fromFile, saidLarge, onlyHere, unseen } from "./every";

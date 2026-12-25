@@ -1,5 +1,5 @@
 /** The form `scale`: answers on a scale to several statements, as words, codes, counts, shares and long tables, and the tables that are nothing of the kind. */
-import { formOf } from "../forms";
+import { formOf } from "../forms/all";
 import { standing } from "../forms/steps";
 import { fill } from "../draw/text";
 import { Graph } from "../draw/scene";

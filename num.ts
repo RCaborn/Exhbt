@@ -212,7 +212,7 @@ export type Day = { d: number; grain: Grain };
 /** One date. `mdy` puts the month first in 03/04/2025; the column decides which it is (datesIn). */
 /** A day with the time that stands after it: hours, minutes, seconds and am or pm, from group `k` of the match. */
 function at(d: number | null, m: RegExpExecArray, k: number): Day | null {
-  if (d === null) return null; let h = Number(m[k] ?? 0); const half = m[k + 3]?.[0]?.toLowerCase(); if (half && h > 12 || h > 24 || Number(m[k + 1] ?? 0) > 59) return { d, grain: "day" }; if (half) h = (h % 12) + (half === "p" ? 12 : 0);
+  if (d === null) return null; let h = Number(m[k] ?? 0); const half = m[k + 3]?.[0]?.toLowerCase(); if (half && h > 12 || h > 24 || Number(m[k + 1] ?? 0) > 59) return null; /* no clock says 25:70, so the cell is no date */ if (half) h = (h % 12) + (half === "p" ? 12 : 0);
   const t = (h * 3600 + Number(m[k + 1] ?? 0) * 60 + Number(m[k + 2] ?? 0)) / 86400; return { d: d + t, grain: t > 0 ? "time" : "day" };
 }
 export function parseDay(raw: string, mdy = false): Day | null {

@@ -1,7 +1,7 @@
 /** Estimates with their ranges: read however a table writes them, and each picture through everything a form keeps. */
 import { fill } from "../draw/text";
 import { find, numberOf, t975, tidy } from "../forms/ranges-read";
-import { formOf } from "../forms";
+import { formOf } from "../forms/all";
 import { recounted } from "../recount";
 import { drawn, edited, keeps, material, seen } from "./forms-kit";
 import { NOT, TABLES } from "./ranges/tables";

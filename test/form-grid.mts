@@ -1,5 +1,5 @@
 /** The form `grid`: two lists crossed, in every shape a file keeps them, and the tables that are nothing of the kind. */
-import { formOf } from "../forms";
+import { formOf } from "../forms/all";
 import { bind, Ties } from "../forms/kit";
 import { alongside, counted, hourOf, listed, natural, said, timeAt } from "../forms/cross";
 import { fill } from "../draw/text";

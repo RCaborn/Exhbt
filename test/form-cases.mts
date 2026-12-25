@@ -1,5 +1,5 @@
 /** Shares with every case a mark: strips, the same cases judged twice, and lots that fail together. All of these tables are made up. */
-import { LIST } from "../forms";
+import { LIST } from "../forms/all";
 import { paperOf } from "../paper";
 import type { Copied } from "../plan";
 import { drawn, got, keeps, material } from "./forms-kit";

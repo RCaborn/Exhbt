@@ -1,5 +1,5 @@
 /** Two groups piled up from one line: alike, and a jump beside a line. All of these tables are made up. */
-import { LIST } from "../forms";
+import { LIST } from "../forms/all";
 import { paperOf } from "../paper";
 import type { Copied } from "../plan";
 import { got, keeps, material } from "./forms-kit";

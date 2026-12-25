@@ -1,6 +1,6 @@
 /** How many were left after each step: from a log with a row for each, a table of stages, and sentences alone. */
 import { fill } from "../draw/text";
-import { formOf, read } from "../forms";
+import { formOf, read } from "../forms/all";
 import { proseOf, isOdd, askOdd } from "../forms/sifted";
 import { recounted } from "../recount";
 import { drawn, edited, got, keeps, material, seen } from "./forms-kit";

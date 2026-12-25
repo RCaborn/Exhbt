@@ -1,7 +1,7 @@
 /** Three to twelve small pictures on the same scales: runs, steps and clouds. All of these tables are made up. */
 import { figure } from "../draw/figure";
 import { seen } from "./forms-kit";
-import { LIST } from "../forms";
+import { LIST } from "../forms/all";
 import { paperOf } from "../paper";
 import type { Copied } from "../plan";
 import { drawn, got, keeps, material } from "./forms-kit";

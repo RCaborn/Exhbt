@@ -1,6 +1,6 @@
 /** What is most like what, from joins kept four ways, and what belongs to what. */
 import { fill } from "../draw/text";
-import { formOf } from "../forms";
+import { formOf } from "../forms/all";
 import { treeOf } from "../forms/joins";
 import { recounted } from "../recount";
 import type { Checked } from "../draw";

@@ -1,4 +1,4 @@
-import { formOf, LIST } from "./forms";
+import { formOf, LIST } from "./forms/all";
 import type { Offer } from "./forms/types";
 import type { Material } from "./read-all";
 import type { Table } from "./table";

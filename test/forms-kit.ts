@@ -7,7 +7,7 @@ import { layout, speak, table, type Checked } from "../draw";
 import { countWords, figure } from "../draw/figure";
 import { sketch } from "../draw/sketch";
 import { fill } from "../draw/text";
-import { formOf, read } from "../forms";
+import { formOf, read } from "../forms/all";
 import { Ties } from "../forms/kit";
 import { PLOT_LIMITS, PlotDataSchema, RecipeSchema } from "../recipe";
 import { recounted } from "../recount";

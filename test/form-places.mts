@@ -1,5 +1,5 @@
 /** Maps: every made-up project of places-cases.ts through the whole contract, and what a map must refuse. The neighbours are real borders, from memory. */
-import { placeIn } from "../forms/maps"; import { degrees, gridRef } from "../forms/ground"; import { places } from "../forms/places"; import { speak, table } from "../draw"; import { read } from "../forms"; import { fill } from "../draw/text"; import { recounted } from "../recount";
+import { placeIn } from "../forms/maps"; import { degrees, gridRef } from "../forms/ground"; import { places } from "../forms/places"; import { speak, table } from "../draw"; import { read } from "../forms/all"; import { fill } from "../draw/text"; import { recounted } from "../recount";
 import { cases } from "./places-cases"; import { road } from "./places-road"; import { drawn, edited, keeps, material, seen } from "./forms-kit"; import { is, end } from "./ok";
 
 /* places that share a border stand beside each other, wherever squares allow it */

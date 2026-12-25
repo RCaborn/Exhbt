@@ -1,5 +1,5 @@
 /** The forms that are modules of their own: that each keeps the contract's shape, and `ranges`, the worked example, through all of it. */
-import { formOf, LIST } from "../forms";
+import { formOf, LIST } from "../forms/all";
 import { bind } from "../forms/kit";
 import { fill } from "../draw/text";
 import { recounted } from "../recount";

@@ -1,6 +1,6 @@
 /** Who is linked to whom: a row for each link, a grid, a list of choices, two kinds of thing, with groups and without. */
 import { fill } from "../draw/text";
-import { formOf, read } from "../forms";
+import { formOf, read } from "../forms/all";
 import { recounted } from "../recount";
 import { drawn, edited, keeps, material, seen } from "./forms-kit";
 import { csv, file } from "./book";

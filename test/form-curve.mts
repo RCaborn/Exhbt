@@ -1,7 +1,7 @@
 /** `curve`: one reading along another, up to four on one clock or depth, a calibration line, who a test catches, and paths of two things that change together. */
 import { speak } from "../draw";
 import { fill } from "../draw/text";
-import { formOf } from "../forms";
+import { formOf } from "../forms/all";
 import { recounted } from "../recount";
 import { sketch } from "../draw/sketch";
 import { NOT, OWN } from "./curve-tables";
