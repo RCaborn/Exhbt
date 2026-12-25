@@ -2,6 +2,7 @@ import { cap, colOf, finish, fine, footAxis, has, kept, leftAxis, low, made as c
 import { leftRoom } from "../../draw/plane";
 import { plainName } from "../../num";
 import { answers, specks, bare, joined, measures, pin, saysOf, slim, splitBy, wordsBy, type Kind, type P } from "./shared";
+import { borneOut, equations, fieldOf, laidOut, step, type Field, type Rest, type Start } from "../rates";
 import type { Col } from "../../table";
 import type { Graph, Material, Offer, Scene, Table, Vouched } from "../types";
 
@@ -11,64 +12,17 @@ import type { Graph, Material, Offer, Scene, Table, Vouched } from "../types";
  */
 const SPOKEN = /\b(?:phase (?:plane|portrait|space|diagram)|trajector\w+|equilibri\w+|resting points?|steady states?|fixed points?|stationary points?|limit cycles?|attractors?|saddle|nullclines?)\b|\bd[a-z]\s?\/\s?dt\b/i, TIME = /^(?:t|time|step|day|days|hours?|weeks?|years?|generation|tick)\b/i;
 
-/* ---------------- the equations ---------------- */
-
-type Field = (x: number, y: number) => [number, number];
-const FN: Record<string, (v: number) => number> = { exp: Math.exp, ln: Math.log, log: Math.log, sin: Math.sin, cos: Math.cos, tan: Math.tan, tanh: Math.tanh, sqrt: Math.sqrt, abs: Math.abs };
-type Expr = (v: Record<string, number>) => number;
-/** "x(3 \u2212 x \u2212 2y)" as a sum to work out: letters are amounts, side by side they are multiplied, and nothing else is understood. Null where anything is left over. */
-function parse(raw: string, known: ReadonlySet<string>): Expr | null {
-  const s = raw.replace(/[\u2212\u2013]/g, "-").replace(/[\u00d7\u00b7\u22c5]/g, "*").replace(/\u00b2/g, "^2").replace(/\u00b3/g, "^3").replace(/\*\*/g, "^").replace(/\s+/g, ""); if (!s || s.length > 160) return null; let i = 0, bad = false;
-  const sum = (): Expr => { let a = prod(); while (s[i] === "+" || s[i] === "-") { const up = s[i++] === "+", l = a, r = prod(); a = up ? (v) => l(v) + r(v) : (v) => l(v) - r(v); } return a; };
-  const prod = (): Expr => { let a = sign(); for (;;) { const c = s[i]; if (c === "*") { i++; const l = a, r = sign(); a = (v) => l(v) * r(v); } else if (c === "/") { i++; const l = a, r = sign(); a = (v) => l(v) / r(v); } else if (c && /[a-z0-9.(\u03b1-\u03c9]/i.test(c)) { const l = a, r = power(); a = (v) => l(v) * r(v); } else return a; } };
-  const sign = (): Expr => { if (s[i] === "-") { i++; const r = sign(); return (v) => -r(v); } if (s[i] === "+") i++; return power(); };
-  const power = (): Expr => { const b = atom(); if (s[i] === "^") { i++; const e = sign(); return (v) => b(v) ** e(v); } return b; };
-  const atom = (): Expr => {
-    const n = /^\d+(?:\.\d+)?|^\.\d+/.exec(s.slice(i)); if (n) { i += n[0].length; const v = Number(n[0]); return () => v; } if (s[i] === "(") { i++; const e = sum(); if (s[i] !== ")") bad = true; i++; return e; }
-    const w = /^[a-z\u03b1-\u03c9]+/i.exec(s.slice(i))?.[0]; if (w) { const f = Object.keys(FN).find((q) => w.startsWith(q) && s[i + q.length] === "("); if (f) { i += f.length + 1; const e = sum(); if (s[i] !== ")") bad = true; i++; return (v) => FN[f]!(e(v)); } const k = known.has(w) ? w : w[0]!; if (!known.has(k)) bad = true; i += k.length; return (v) => v[k]!; } bad = true; i++; return () => NaN;
-  };
-  const e = sum(); return bad || i < s.length ? null : e;
-}
-const FIELDS = new Map<string, Field | null>();
-/** The two rates as the write-up gives them, kept on the recipe as text: the letters, the sums, and the letters that stand for a fixed number. */
-function fieldOf(eq: readonly string[]): Field | null {
-  const key = eq.join("|"); if (FIELDS.has(key)) return FIELDS.get(key)!; const [a, b, ea, eb, ...fixed] = eq, own = Object.fromEntries(fixed.map((q) => q.split("=")).map(([k, v]) => [k!, Number(v)])), known = new Set([a!, b!, ...Object.keys(own)]), fx = ea ? parse(ea, known) : null, fy = eb ? parse(eb, known) : null, res: Field | null = fx && fy ? (x, y) => { const v = { ...own, [a!]: x, [b!]: y }; return [fx(v), fy(v)]; } : null; if (FIELDS.size > 60) FIELDS.clear(); FIELDS.set(key, res); return res;
-}
-function equations(m: Material): string[] | null {
-  for (const text of [wordsBy(m), m.text]) {
-    const q = [...text.matchAll(/\bd([a-z])\s?\/\s?dt\s?=\s?([^=\n;]+?)(?=\s*(?:,|;|\.(?:\s|$)|\n|$|\band\b\s*d[a-z]\s?\/|\bwhere\b|\bwith\b))/gi)], two = [...new Map(q.map((e) => [e[1]!, e[2]!.trim().replace(/[.,]$/, "")])).entries()].slice(0, 2); if (two.length < 2) continue;
-    const fixed = [...text.matchAll(/(?<![\w/])([a-z\u03b1-\u03c9])\s?=\s?(-?\d+(?:\.\d+)?)(?![\w(])/gi)].filter((e) => e[1] !== two[0]![0] && e[1] !== two[1]![0]).map((e) => `${e[1]}=${e[2]}`), eq = [two[0]![0], two[1]![0], two[0]![1], two[1]![1], ...new Set(fixed)]; if (fieldOf(eq)) return eq;
-  }
-  return null;
-}
-const step = (f: Field, x: number, y: number, h: number): P => { const [a1, b1] = f(x, y), [a2, b2] = f(x + a1 * h / 2, y + b1 * h / 2), [a3, b3] = f(x + a2 * h / 2, y + b2 * h / 2), [a4, b4] = f(x + a3 * h, y + b3 * h); return [x + h * (a1 + 2 * a2 + 2 * a3 + a4) / 6, y + h * (b1 + 2 * b2 + 2 * b3 + b4) / 6]; };
-/** Where a start ends up: followed until it hardly moves, or gives up. */
-function follow(f: Field, x: number, y: number, size: number): P | null { let q: P = [x, y]; for (let k = 0; k < 4000; k++) { const [a, b] = f(q[0], q[1]), v = Math.hypot(a, b); if (!Number.isFinite(v)) return null; if (v < size * 1e-6) return q; const h = Math.min(0.1, (size * 0.02) / v), n = step(f, q[0], q[1], Math.max(h, 0.002)); if (!Number.isFinite(n[0]) || Math.hypot(n[0], n[1]) > size * 50) return null; q = n; } return q; }
-
 /* ---------------- asking the graph ---------------- */
 
 type Run = { k: number; name: string; rows: number[]; X: number[]; Y: number[]; end: number };
-type Rest = { x: number; y: number; saddle: boolean };
-type Lie = { runs: Run[]; /** Where runs end, the one the title is about first. */ ends: { x: number; y: number; name: string; runs: number }[]; /** Each scale's two ends. */ bx: P; by: P; top: number; grid: { x: number; y: number; dx: number; dy: number; end: number }[]; side: number; rests: Rest[]; edge: P[]; field: Field | null };
+type Lie = { runs: Run[]; /** Where runs end, the one the title is about first. */ ends: { x: number; y: number; name: string; runs: number }[]; /** Each scale's two ends. */ bx: P; by: P; top: number; grid: Start[]; side: number; rests: Rest[]; edge: P[]; field: Field | null };
 const LIE = new WeakMap<Graph, Lie>(), eqOf = (g: Graph) => set<string[]>(g, "eq", []);
-type Laid = Pick<Lie, "grid" | "rests" | "edge">; const GRIDS = new Map<string, Laid>();
 function lieOf(g: Graph): Lie {
   const had = LIE.get(g); if (had) return had; const X = g.val("x"), Y = g.val("y"), by = g.col("name"), runs = (by?.levels ?? [""]).flatMap((name, k): Run[] => { const rows = Array.from({ length: g.n }, (_, i) => i).filter((i) => (!by || by.v![i] === k) && X[i] !== null && Y[i] !== null); return rows.length > 1 ? [{ k, name, rows, X: rows.map((i) => X[i]!), Y: rows.map((i) => Y[i]!), end: -1 }] : []; });
   const [bx, by1] = boxes(runs), top = Math.max(bx[1], by1[1]), wx = bx[1] - bx[0], wy = by1[1] - by1[0], far = (x: number, y: number) => Math.hypot(x / wx, y / wy), near = 0.05, ends: Lie["ends"] = [], put = (x: number, y: number): number => { let k = ends.findIndex((e) => far(e.x - x, e.y - y) < near); if (k < 0) { ends.push({ x, y, name: "", runs: 0 }); k = ends.length - 1; } return k; };
   // A run has ended where it hardly moves over its last tenth.
   for (const r of runs) { const n = r.X.length, a = Math.floor(n * 0.9), x = r.X[n - 1]!, y = r.Y[n - 1]!; if (n > 5 && far(r.X[a]! - x, r.Y[a]! - y) < near) { r.end = put(x, y); ends[r.end]!.runs++; } }
-  const field = fieldOf(eqOf(g)), side = set(g, "side", 15); let laid: Laid = { grid: [], rests: [], edge: [] };
-  if (field && ends.length && bx[0] === 0 && by1[0] === 0) {
-    const key = `${eqOf(g).join("|")}|${side}|${bx.join()}|${by1.join()}|${ends.map((e) => `${r1(e.x)},${r1(e.y)}`).join()}`, had2 = GRIDS.get(key); if (had2) laid = had2; else {
-      // Worked out with each scale from nothing to one, so that a few foxes and thousands of rabbits are followed alike.
-      const F: Field = (x, y) => { const [a, b] = field(x * wx, y * wy); return [a / wx, b / wy]; }, rests: Rest[] = [], small = 1e-4, slopes = (x: number, y: number) => { const [a, b] = F(x, y), [ax, bx1] = F(x + small, y), [ay, by2] = F(x, y + small); return { a, b, A: (ax - a) / small, B: (ay - a) / small, C: (bx1 - b) / small, D: (by2 - b) / small }; };
-      for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) { let x = i / 8, y = j / 8; for (let k = 0; k < 40; k++) { const { a, b, A, B, C, D } = slopes(x, y), det = A * D - B * C; if (!det || !Number.isFinite(det)) break; x -= (D * a - B * b) / det; y -= (A * b - C * a) / det; } const [a, b] = F(x, y); if (Math.hypot(a, b) < 1e-6 && x > -0.01 && y > -0.01 && x < 1.02 && y < 1.02 && !rests.some((r) => Math.hypot(r.x - x, r.y - y) < 0.01)) { const { A, B, C, D } = slopes(x, y); rests.push({ x: Math.abs(x) < 1e-6 ? 0 : x, y: Math.abs(y) < 1e-6 ? 0 : y, saddle: A * D - B * C < 0 }); } }
-      const grid: Lie["grid"] = []; for (let j = 1; j <= side; j++) for (let i = 1; i <= side; i++) { const x = i / side, y = j / side, to = follow(F, x, y, 1), [dx, dy] = F(x, y); grid.push({ x: x * wx, y: y * wy, dx, dy, end: to ? ends.findIndex((e) => Math.hypot(e.x / wx - to[0], e.y / wy - to[1]) < near) : -1 }); }
-      // The line between one end and the other runs back out of the resting point that lies between them.
-      const mid = rests.find((r) => r.saddle && r.x > near && r.y > near), edge: P[] = []; if (mid && new Set(grid.map((q) => q.end)).size > 1) { const { A, B, C, D } = slopes(mid.x, mid.y), tr = A + D, root = Math.sqrt(Math.max(0, tr * tr / 4 - (A * D - B * C))), l = tr / 2 - root, v: P = Math.abs(B) > 1e-9 ? [B, l - A] : [l - D, C], n = Math.hypot(v[0], v[1]) || 1, back: Field = (x, y) => { const [p, q] = F(x, y); return [-p, -q]; }; for (const way1 of [-1, 1]) { let q: P = [mid.x + way1 * v[0] / n * 1e-3, mid.y + way1 * v[1] / n * 1e-3]; const line: P[] = []; for (let k = 0; k < 3000; k++) { line.push(q); const sp = Math.hypot(...back(q[0], q[1])); if (!(sp > 1e-6) || rests.some((r) => r !== mid && Math.hypot(r.x - q[0], r.y - q[1]) < 0.012) || q[0] < 0 || q[1] < 0 || q[0] > 1.03 || q[1] > 1.03) break; q = step(back, q[0], q[1], Math.min(0.05, 0.01 / sp)); } edge.push(...(way1 < 0 ? line.reverse() : line)); } }
-      laid = { grid, rests: rests.map((r) => ({ ...r, x: r.x * wx, y: r.y * wy })), edge: slim(edge.filter((q) => q[0] >= 0 && q[1] >= 0 && q[0] <= 1 && q[1] <= 1), 0.002).map((q): P => [q[0] * wx, q[1] * wy]) }; if (GRIDS.size > 30) GRIDS.clear(); GRIDS.set(key, laid);
-    }
-  }
+  const field = fieldOf(eqOf(g)), side = set(g, "side", 15), laid = laidOut(eqOf(g), bx, by1, ends, side);
   const nx = g.name("x"), ny = g.name("y"), none = bx[0] === 0 && by1[0] === 0 && set(g, "alive", false), nil = 0.03; for (const e of ends) e.name = !none ? (ends.length > 1 ? `Ends at ${at(e.x)}, ${at(e.y)}` : "All end here") : e.x / wx <= nil && e.y / wy <= nil ? "Neither left" : e.y / wy <= nil ? `Only ${low(nx)}` : e.x / wx <= nil ? `Only ${low(ny)}` : "Both"; const res: Lie = { runs, ends, bx, by: by1, top, field, side, ...laid }; LIE.set(g, res); return res;
 }
 /** The end of the scale: a round number no further off than it has to be. */
@@ -102,8 +56,7 @@ export const plane: Kind = {
   made(f, o, words, m) {
     const t = m.tables.find((q) => q.id === o.table), x = t && colOf(t, o.parts.x), y = t && colOf(t, o.parts.y); if (!t || !x || !y) return { miss: "no such table" }; const time = colOf(t, o.parts.t), by = colOf(t, o.parts.name), rows = kept(t).filter((i) => has(x, i) && has(y, i) && (!time || has(time, i))).slice(0, 6000), notes: string[] = [], S: NonNullable<Offer["set"]> = { ...o.set };
     const X = rows.map((i) => x.num![i]!), Y = rows.map((i) => y.num![i]!), T = time ? rows.map((i) => time.num![i]!) : null, who = by ? rows.map((i) => (by.num ? `${cap(plainName(by.name))} ${by.raw[i]}` : cap(by.raw[i]!))) : null; let eq = equations(m);
-    // The equations are believed where the runs move as they say: each step of the file against the rate half way along it.
-    if (eq && T) { const off = (f1: Field, turn: boolean): number => { const e: number[] = []; for (let k = 1; k < rows.length; k++) { const h = T[k]! - T[k - 1]!; if (h <= 0 || who && who[k] !== who[k - 1]) continue; const [a, b] = turn ? [Y, X] : [X, Y], q = step(f1, a[k - 1]!, b[k - 1]!, h), long = Math.hypot(a[k]! - a[k - 1]!, b[k]! - b[k - 1]!); if (long > 1e-3) e.push(Math.hypot(q[0] - a[k]!, q[1] - b[k]!) / long); } e.sort((a, b) => a - b); return e.length > 5 ? e[Math.floor(e.length / 2)]! : Infinity; }, f1 = fieldOf(eq)!, same = off(f1, false), turned = off(f1, true); if (Math.min(same, turned) > 0.1) eq = null; else if (turned < same) eq = [eq[1]!, eq[0]!, eq[3]!, eq[2]!, ...eq.slice(4)]; } else eq = null;
+    eq = eq && T ? borneOut(eq, X, Y, T, who) : null;
     if (/\b(?:species|populations?|animals?|prey|predators?|competit\w+|coexist\w*|surviv\w*|extinct\w*|die[sd]? out|wins?|yeasts?|bacteria|cells|strains?|share)\b/i.test(wordsBy(m))) S.alive = true; const [nx, ny] = called(m, eq, [x, y]), data = { rows: rows.length, cols: [column("x", X, x.dp, x.unit), column("y", Y, y.dp, y.unit), ...(T ? [column("t", T, time!.dp, time!.unit)] : []), ...(who ? [groups("name", who)] : [])] }, names = { x: nx, y: ny, row: "reading", rows: "readings", name: by ? cap(plainName(by.name)) : "Run" };
     if (eq) {
       S.eq = eq; const says = saysOf(m), sq = says.map((w) => w.v).find((v) => v >= 49 && v <= 900 && Number.isInteger(Math.sqrt(v))); S.side = sq ? Math.sqrt(sq) : 15; const L = lieOf(bare(S, data)), n = L.ends.map((_, k) => L.grid.filter((q) => q.end === k).length); if (sq && n.filter((v) => says.some((w) => w.v === v)).length >= Math.min(2, n.length)) S.counted = true; notes.push(`The arrows come from the equations in the write-up, which move as the ${number(new Set(who ?? []).size || 1, 0)} runs in the file do`);
