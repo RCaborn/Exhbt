@@ -108,7 +108,7 @@ export function strips(s: Scene, g: Graph) {
 
   // How far each pair moved, worked out from the readings and rounded once. Where the words give another figure for it, theirs if the readings bear it out, and else none. Only where the title speaks of it and the two are an earlier and a later one.
   const moves = sets.map((_, k) => {
-    if (!twos || !fold?.turn || k % 2 === 0 || !says || !MOVED.test(g.words(r.title)) || !printed[k] || !printed[k - 1] || /:/.test(printed[k]! + printed[k - 1]!)) return ""; const raw = middles[k]! - middles[k - 1]!, own1 = Math.max(places2(printed[k]!), places2(printed[k - 1]!)), told1 = changeSaid([g.words(r.title), g.words(r.note), r.tested ?? "", ...r.stated.map((q) => q.quote)].join(". "), Math.abs(raw), own1); if (told1 === null) return ""; const dp = told1 ?? own1, v = near1(raw, dp);
+    if (!twos || !fold?.turn || k % 2 === 0 || !says || !MOVED.test(g.words(r.title)) || !printed[k] || !printed[k - 1] || /:/.test(printed[k]! + printed[k - 1]!)) return ""; const raw = middles[k]! - middles[k - 1]!, own1 = Math.max(places2(printed[k]!), places2(printed[k - 1]!)), told1 = changeSaid([g.words(r.title), g.words(r.note), r.tested ?? "", ...r.stated.map((q) => q.quote)].join(". "), Math.abs(raw), own1); if (told1 === null) return ""; /* "21.8, 23.5, +1.8" looks like a sum gone wrong: the change is given a place more where the two as printed don't give it back. */ const apart1 = Math.abs(near1(raw, own1) - (near1(middles[k]!, own1) - near1(middles[k - 1]!, own1))) > 1e-6, dp = told1 ?? (apart1 ? own1 + 1 : own1), v = near1(raw, dp);
     return !Number.isFinite(v) ? "" : v === 0 ? "no change" : `${v > 0 ? "+" : "\u2212"}${vc.unit === "%" ? `${number(Math.abs(v), dp)} points` : unit(number(Math.abs(v), dp), vc.unit)}`; }), moved = moves.some(Boolean);
   // A change stands past the later average, on the other side of the two, or on the line between them, whichever has the room.
   const beside = (k: number, size: number, weight: "f" | "b") => {
@@ -156,8 +156,10 @@ export function strips(s: Scene, g: Graph) {
   } else sets.forEach((q, k) => {
     if (fold && k && k % m2 === 0) y += s.phone ? 16 : 14; if (moves[k]) { bands[k] = y - 4; y += moveSize(k) * LEAD - (side ? 2 : 0); } const above = y;
     y += side ? (heads[k]!.length ? heads[k]!.length - 1 + (nameOf[k]!.length - 1) / 2 : 0) * line : heads[k]!.length * line + (heads[k]!.length ? 1 : 0); const top = side ? above : y;
-    y += !side && q.name ? line * nameOf[k]!.length + 4 : 0;
-    y += mid && s.words ? over(k) + 9 + stub : up ? 4 : 0;
+    // On a phone a name shares its line with the number over the marks, where the two stand clear of each other.
+    const wide1 = large.has(k) ? s.m(printed[k]!, big, "f") : s.m(printed[k] || "", s.tag, "b"), tuck = !side && !!q.name && nameOf[k]!.length === 1 && mid && !!printed[k] && k !== star && k !== lane && middles[k] !== undefined && s.m(nameOf[k]![0]!, s.tag, bolder(q)) + (q.count ? 7 + s.m(q.count, z, "r") : 0) + 34 < x(middles[k]!) - wide1 / 2;
+    y += !side && q.name && !tuck ? line * nameOf[k]!.length + 4 : 0;
+    y += mid && s.words ? over(k) + (tuck ? 4 : 0) + 9 + stub : up ? 4 : 0;
     base.push(y + reach[k]!); tops.push(top);
     y += reach[k]! + (up ? rad + 2 : reach[k]!) + stub + (sets.length > 1 ? (up || mid ? 14 : 18) : 0) + (k === lane ? s.head : 0);
   });

@@ -94,7 +94,7 @@ function places(v: number[], printed: number): number { for (let d = 0; d < prin
 /** "mm:ss" after a measure: the scale these times are drawn on counts in minutes or hours. */
 const CLOCKED = /[\s,;]*[([]?\b(?:h{1,2}:)?m{1,2}:s{1,2}\b[)\]]?|[\s,;]*[([]?\bh{1,2}:m{1,2}\b[)\]]?/gi;
 /** What one reading measures: each dot is one cube's strength, and only the line through them is a mean. */
-const reading = (measure: string) => cap(measure.replace(CLOCKED, "").replace(/^(?:the )?(?:mean|average|avg\.?|median|typical|total)\s+(?=\S)/i, "").replace(/\s*\((?:mean|average|median)\)|,\s*(?:mean|average|median)(?=\s*(?:,|$))/gi, "").replace(/,\s*(?:mean|average|median)\s+(?=(?:on|out|from)\b)/i, ", ").trim() || measure);
+const reading = (measure: string) => cap(measure.replace(CLOCKED, "").replace(/^(?:the )?(?:mean|average|avg\.?|median|typical|total)\s+(?=\S)/i, "").replace(/\s*\((?:mean|average|median)\)|,\s*(?:(?:group|class|cohort|overall|condition) )?(?:mean|average|median)s?(?=\s*(?:,|$))/gi, "").replace(/,\s*(?:mean|average|median)\s+(?=(?:on|out|from)\b)/i, ", ").trim() || measure);
 /** A name that can stand in a slice: no signs in it, cut where a word ends, and nothing else called the same. The whole of it goes on the page. */
 function called(a: Ask, want: string, taken: string[]): string {
   const said = want.replace(/\s+/g, " ").trim() || "Value"; let s = said.replace(/[<>=!{}]/g, " ").replace(/\s+/g, " ").trim().replace(/^__proto__$/, "proto");
