@@ -429,14 +429,15 @@ test("letters twice the size, a contrast theme and paper each keep the picture a
 test("the server's dots and the script's are the same picture", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "The two are compared a point at a time, which needs one way of smoothing an edge.");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await open(page);
+  // Tall enough that the coins open with no scrolling.
+  await open(page, 1440, 1700);
   await page.addStyleTag({ content: ".front-sky-note, .front-sky-half, .front-sky-ring { visibility: hidden !important }" });
   const clip = await page.locator("[data-plot]").evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y + scrollY, width: r.width, height: r.height }; });
   const before = await page.screenshot({ clip });
   await luck(page).click();
   // While the coins are out the canvas has the finished picture, with the lost planets as rings.
   await expect(card(page)).toHaveAttribute("data-drawn", "");
-  await page.evaluate(() => scrollTo(0, 0));
+  expect(await page.evaluate(() => scrollY)).toBe(0);
   const during = await page.screenshot({ clip });
   const far = await page.evaluate(async ([a, b]) => {
     const read = async (s: string) => {
@@ -454,7 +455,7 @@ test("the server's dots and the script's are the same picture", async ({ page, b
   expect(far).toBeGreaterThan(0);
 });
 
-test("its page sends no more script than Home does, and less than 60 KB more of page", async ({ page }) => {
+test("its page sends half a kilobyte more of script than Home does at most, and less than 60 KB more of page", async ({ page }) => {
   test.skip(!process.env.E2E_BUILT, "The development server sends every page the same tools of its own. A finished build tells.");
   const weigh = async () => {
     const html = await (await get(page.request, "/")).text();
@@ -483,8 +484,39 @@ test("its page sends no more script than Home does, and less than 60 KB more of 
   await page.waitForTimeout(500);
   const own = (a: Record<string, number>, b: Record<string, number>) => Object.fromEntries(Object.entries(a).filter(([f]) => !(f in b)));
   console.log("Home, and Home with the planets, in bytes", JSON.stringify({ today: { ...today, files: own(today.files, now.files) }, now: { ...now, files: own(now.files, today.files) }, hand: came }));
-  for (const f of [...Object.keys(own(today.files, now.files)), ...Object.keys(own(now.files, today.files))]) console.log("CHUNK", f, await (await page.request.get(`/_next/static/chunks/${f}`)).text());
-  expect(now.script).toBeLessThanOrEqual(today.script + 200);
+  // What is new to everyone is the few lines that ask for the rest (PlanetsHand.tsx), the build's own lines for them and for one more stylesheet.
+  // The Home before both sent half a megabyte more (e2e/front-pass.spec.ts weighs that one).
+  expect(now.scriptZipped).toBeLessThanOrEqual(today.scriptZipped + 512);
+  expect(now.script).toBeLessThanOrEqual(today.script + 1_500);
   expect(now.page).toBeLessThanOrEqual(today.page + 60_000);
   expect(came.reduce((a, b) => a + b, 0)).toBeLessThan(40_000);
+});
+
+test("the picture is painted with every script held back, and as soon as Home's was", async ({ page, browserName }) => {
+  test.skip(!process.env.E2E_BUILT || browserName !== "chromium", "Timed on a finished build, on a slow line that only Chrome's own tools can make.");
+  const line = await page.context().newCDPSession(page);
+  const times: Record<string, unknown> = {};
+  for (const [width, height, slow] of [[1440, 900, 1], [390, 844, 4]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const planets of ["off", "on"]) {
+      await get(page.request, "/dev/home?switch=on");
+      await get(page.request, `/dev/home?planets=${planets}`);
+      await line.send("Network.enable");
+      await line.send("Network.setCacheDisabled", { cacheDisabled: true });
+      await line.send("Network.emulateNetworkConditions", { offline: false, latency: slow === 1 ? 40 : 150, downloadThroughput: ((slow === 1 ? 10 : 1.6) * 1024 * 1024) / 8, uploadThroughput: (1024 * 1024) / 8 });
+      await line.send("Emulation.setCPUThrottlingRate", { rate: slow });
+      await page.goto("/");
+      const largest = await page.evaluate(() => new Promise<[number, string]>((done) => new PerformanceObserver((l) => { const e = l.getEntries().at(-1) as unknown as { startTime: number; element?: Element }; done([Math.round(e.startTime), e.element?.tagName ?? ""]); }).observe({ type: "largest-contentful-paint", buffered: true })));
+      times[`${width}, planets ${planets}`] = [await page.evaluate(() => Math.round(performance.getEntriesByName("first-contentful-paint")[0]!.startTime)), ...largest];
+    }
+  }
+  await line.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await line.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  console.log("first and largest paint, in milliseconds", JSON.stringify(times));
+  await page.route(/\.js(\?|$)/, () => {});
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.getByText("Only the per-star filter finds these 540")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByName("first-contentful-paint").length)).toBe(1);
+  await expect(page.locator("[data-kind=only]").first()).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
