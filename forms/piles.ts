@@ -50,9 +50,9 @@ const sidesOf = (g: Graph): Side[] => {
     })
     .filter((q) => q.is.length);
 };
-/** On a full page the title that says there is no clear gap needn't be said twice, and the two shades of dot still have to be. */
+/** Where a full page has cut what the shades are from the line over the graph, the picture says it instead: the title has said there is no clear gap already. */
 const sameTag = (g: Graph): string =>
-  g.brief && (SAYS.test(g.r.title) || doubts(g.r.title)) ? "Strongest where both groups match" : "The two groups can\u2019t be told apart";
+  g.scant && (SAYS.test(g.r.title) || doubts(g.r.title)) ? "Strongest where both groups match" : "The two groups can\u2019t be told apart";
 const alike = (g: Graph) => set<string>(g, "as", "alike") === "alike",
   stepOf = (g: Graph) => set(g, "step", 1),
   baseOf = (g: Graph) => set(g, "base", 0),
