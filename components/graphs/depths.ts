@@ -1,7 +1,6 @@
 import { stagesOf, type Stage } from "@/lib/graphs/stages";
 import { luckOffered } from "@/lib/graph-recipe";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
-import type { Checked } from "./draw";
 import { checked, keep, lineWidths, lookOf, WIDTHS } from "./drawn";
 import { luckWords, type DealtWords } from "./luck-words";
 
@@ -30,7 +29,7 @@ export const depthsOf = (recipe: unknown, rows: unknown, theme: PortfolioTheme, 
     const how = tried(() => stagesOf(graph, line ? lineWidths(theme) : WIDTHS, lookOf(theme))) ?? [];
     const own = luckOffered(graph.recipe) && rowsUrl !== null ? tried(() => luckWords(graph)) : null;
     if (!how.length && !own) return undefined;
-    const { check: _theirs, ...luck } = own ?? { check: "" };
+    const { sure: _theirs, ...luck } = own ?? { sure: [] };
     void _theirs; // What only the student can answer is asked in their sheet, and nowhere else.
     return { ...(how.length ? { how } : {}), ...(own ? { luck: luck as DealtWords } : {}) };
   });

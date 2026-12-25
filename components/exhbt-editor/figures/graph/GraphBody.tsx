@@ -137,7 +137,7 @@ function Body({ id }: { id: string }): ReactNode {
         {recipe.luck && rows && (
           <Part name="Could it be luck?">
             <Suspense fallback={<div className="min-h-96" />}>
-              <LuckPart recipe={recipe} rows={rows} theme={env.theme} onSay={(yes) => press((now) => letAsk(now, yes), yes ? `let readers ask about luck under ${label}` : `stop readers asking about luck under ${label}`)} />
+              <LuckPart recipe={recipe} rows={rows} theme={env.theme} onSay={(yes) => press((now) => letAsk(now, yes, rows), yes ? `let readers ask about luck under ${label}` : `stop readers asking about luck under ${label}`)} />
             </Suspense>
           </Part>
         )}
