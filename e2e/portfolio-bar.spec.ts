@@ -1159,7 +1159,7 @@ test.describe("The green button while payments aren't open", () => {
 });
 
 test.describe("Job links and Team", () => {
-  test("Job links on Max with links: each link with Live, its views and Edit, then New job link and the links left", async ({ page }) => {
+  test("Job links on Max with links: each link with Live, when it was opened and Edit, then New job link and the links left", async ({ page }) => {
     const f = fresh({ ...FULL, jobLinks: [{ slug: "northfield-analyst", company: "Northfield Foods", roleTitle: "Graduate Operations Analyst", picks: [{ exhbt: "queue", reason: "A timed trial." }] }] }, "joblinks");
     await openEditor(page, f);
     await toolbar(page).getByRole("button", { name: "Job links" }).click();
@@ -1167,7 +1167,9 @@ test.describe("Job links and Team", () => {
     await expect(menu.locator('[data-job-links="list"]')).toBeVisible();
     await expect(menu).toContainText("Northfield Foods · Graduate Operations Analyst");
     await expect(menu).toContainText("Live");
-    await expect(menu).toContainText(/0 views/);
+    await expect(menu).toContainText("Not opened yet");
+    await expect(menu).not.toContainText(/\bviews?\b/);
+    await expect(menu.getByRole("link", { name: "See when each was opened" })).toHaveAttribute("href", "/job-links/opened");
     await expect(menu.getByRole("link", { name: "Edit Northfield Foods · Graduate Operations Analyst" })).toBeVisible();
     await expect(menu.getByRole("link", { name: "New job link" })).toHaveAttribute("href", "/job-links/new");
     await expect(menu).toContainText(/\d+ of \d+ live links left/);

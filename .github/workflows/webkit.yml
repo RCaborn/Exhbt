@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe film opened-on"
+run-name: "probe film opened2"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 4)"
+    name: "probe (${{ matrix.shard }} of 1)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2,3,4]
+        shard: [1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,5 +31,5 @@ jobs:
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
-          
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test e2e/portfolio-bar.spec.ts e2e/portfolio-joblinks.spec.ts e2e/portfolio-joblinks-phone.spec.ts e2e/phase2-joblinks.spec.ts e2e/opened.spec.ts e2e/opened-server.spec.ts e2e/opened-rules.spec.ts e2e/front-plans.spec.ts e2e/phase2-billing.spec.ts e2e/phase2-billing-polish.spec.ts e2e/job-tiles.spec.ts e2e/portfolio-core.spec.ts e2e/try-first.spec.ts e2e/admin.spec.ts e2e/reserved-links.spec.ts e2e/portfolio-routes.spec.ts e2e/phase2-polish-2.spec.ts e2e/home.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
+          export E2E_BUILT=1
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/seo.spec.ts e2e/front-pricing.spec.ts e2e/opened.spec.ts e2e/opened-server.spec.ts e2e/opened-rules.spec.ts --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
