@@ -263,7 +263,7 @@ export function behindThem(p: Copied, m: Material, paper: Paper): People | null 
       Y = t.cols.filter(
         (c) => !!c.num && (c.made || c.type === "number" || c.type === "order") && c !== P?.c && new Set(all.map((i) => c.num![i])).size > 5,
       );
-    if (!P && !isPerson(t.rowName)) continue;
+    if (t.things || (!P && !isPerson(t.rowName))) continue;
     // One row for each person: two measurements side by side in two columns, or people parted by one or two things.
     if (!P?.many) {
       const w = long ? beside(t, all, want, rows, across, S) : null;
@@ -340,14 +340,27 @@ const goneOf = (n: number, who: string, short: boolean): string[] =>
         `${n} ${n === 1 ? who : who === "person" ? "people" : plural(who, 2)} left out${short ? (n === 1 ? ", with a number missing" : ", each with a number missing") : ""}.`,
       ]
     : [];
-/** Rows that were copied and are people themselves, by a code: "P01", "Child 9". */
+/** Headings over people a project was done with. A player or an athlete may be somebody everyone has heard of. */
+const PRIVATE =
+    /^(?:names?|person|people|participant|student|pupil|child|children|patient|volunteer|respondent|user|client|nurse|teacher|worker|colleague|learner|resident|parent|baby|infant|initials)\b/i,
+  OURS =
+    /\b(?:pupils?|students?|participants?|volunteers?|patients?|child(?:ren)?|colleagues?|friends?|classmates?|learners?|residents?|respondents?)\b/i;
+/** Rows that were copied and are people themselves, by a code, "P01", "Child 9", or by the names of those who took part. */
 export function themselves(p: Copied, m: Material, text: string): People | null {
   if (p.across.length < 2 || p.across.length > 9 || p.rows.length < 5 || p.rows.length > 400) return null;
   const code = p.rows.every((r) => /^[a-z]*[\s_#.-]*(?:[a-z]\s?)?\d{1,6}[a-z]?$/i.test(squash(r.name)));
   const t =
     m.tables.find((q) => q.from.file === p.from.file && (q.from.part ?? "") === (p.from.part ?? "") && personIn(q)) ??
     m.tables.find((q) => q.from.file === p.from.file);
-  if (!code || !t || !(isPerson(p.rowIs) || isPerson(squash(p.rows[0]!.name).replace(/[\s_#.-]*\d+$/, "")) || personIn(t))) return null;
+  const own = t && personIn(t)?.c,
+    had = own && new Set(own.raw.map((x) => squash(x).toLowerCase())),
+    named =
+      !!own &&
+      !code &&
+      PRIVATE.test(said(own)) &&
+      (!/^names?$/i.test(said(own).trim()) || OURS.test(text)) &&
+      p.rows.every((r) => had!.has(squash(r.name).toLowerCase()));
+  if (!(code || named) || !t || !(isPerson(p.rowIs) || isPerson(squash(p.rows[0]!.name).replace(/[\s_#.-]*\d+$/, "")) || personIn(t))) return null;
   if (personIn(t)?.many) return null;
   const ones = p.rows.flatMap((r, k) => r.cells.flatMap((c, at) => (c && !c.bound ? [{ k, at, by: 0, v: c.v }] : [])));
   if (!together(ones, p.across.length)) return null;

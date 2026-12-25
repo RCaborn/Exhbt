@@ -226,6 +226,33 @@ for (const [name, said, out] of [
     `# Wind power\n\nThe average member went from ${avg(lands.map((r) => r[1] as number)).toFixed(1)}% to ${avg(lands.map((r) => r[2] as number)).toFixed(1)}%.\n`,
   );
   is("near miss: a member that is a country is nobody", personIn(l.tables[0]!) === null, "");
+  const cases = Array.from({ length: 20 }, (_, i) => [
+      `Case ${i + 1}`,
+      i % 2 ? "LED" : "Halogen",
+      Number((48 + rnd() * 6).toFixed(1)),
+      Number((50 + (i % 2 ? 0 : 9) + rnd() * 5).toFixed(1)),
+    ]),
+    mean = (l: string, k: number) => avg(cases.filter((r) => r[1] === l).map((r) => r[k] as number)).toFixed(1);
+  const c = await material(
+    "cases.csv",
+    [["Case", "Lamp", "Before (%)", "After (%)"], ...cases],
+    `# Lamps\n\nI measured the air in 20 display cases before and after the lamps were on, where visitors could see them. Halogen went from ${mean("Halogen", 2)}% to ${mean("Halogen", 3)}% and LED from ${mean("LED", 2)}% to ${mean("LED", 3)}%.\n`,
+  );
+  is(
+    "near miss: a display case is nobody",
+    from(
+      plan(
+        { title: "Air got damper under halogen lamps", measure: "Humidity, %", unit: "%" } as never,
+        ["Before", "After"],
+        [
+          ["Halogen", mean("Halogen", 2), mean("Halogen", 3)],
+          ["LED", mean("LED", 2), mean("LED", 3)],
+        ],
+      ),
+      c,
+    ) === null,
+    "",
+  );
   // And a list of people under the same heading still is one.
   const pupils = Array.from({ length: 24 }, (_, i) => [
     `${["Ada", "Ben", "Cai", "Dee"][i % 4]} ${"ABCDEF"[i % 6]}`,
@@ -238,6 +265,39 @@ for (const [name, said, out] of [
     `# Spelling games\n\nI worked with 24 pupils. They spelled ${avg(pupils.map((r) => r[1] as number)).toFixed(1)} words before and ${avg(pupils.map((r) => r[2] as number)).toFixed(1)} after.\n`,
   );
   is("a list of pupils under Name is people", personIn(p.tables[0]!)?.c.name === "Name", "");
+}
+/* Children by their first names, copied row by row: a line each, and no name anywhere. A player everyone has heard of keeps theirs. */
+for (const [head, drawnToo] of [
+  ["Child", true],
+  ["Player", false],
+] as const) {
+  const names = ["Ines", "Omar", "Kit", "Beth", "Ravi", "Zoe", "Hugo", "Nell", "Sana", "Theo"],
+    rows = names.map((n, i) => [n, 9 + i, 12 + i + Math.round(rnd() * 4)] as [string, number, number]),
+    m = await material(
+      "goals.csv",
+      [[head, "Autumn", "Spring"], ...rows],
+      `# Goals\n\nI counted what 10 ${head === "Child" ? "children" : "players"} scored in autumn and in spring. The average went from ${avg(rows.map((r) => r[1])).toFixed(1)} to ${avg(rows.map((r) => r[2])).toFixed(1)}.\n`,
+    ),
+    g = from(
+      plan(
+        {
+          title: "More goals went in during spring",
+          measure: "Goals",
+          rowIs: head.toLowerCase(),
+          from: { kind: "file", file: "goals.csv" },
+        } as never,
+        ["Autumn", "Spring"],
+        rows,
+      ),
+      m,
+    );
+  is(`goals, ${head}: ${drawnToo ? "a line each" : "left to the pairs with their names"}`, drawnToo ? g?.recipe.set?.as === "lines" : g === null, "");
+  if (g)
+    is(
+      `goals, ${head}: no name is said`,
+      !names.some((n) => (seen(g) + JSON.stringify(g.recipe) + form.speak(new Graph(g.recipe, g.data!))).includes(n)),
+      "",
+    );
 }
 /* A wobble in the middle of three averages isn't the largest number on the page, and a real turn is. */
 {

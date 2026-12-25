@@ -557,7 +557,7 @@ export const people: Form = {
       q = one ?? behindThem(p, m, paper);
     if (!q || new Set(q.ones.map((o) => o.k)).size < 5) return null;
     // A dozen people whose lines would all look level: each one's own change, longest first, is what shows it, and the pairs of dots do that already.
-    if (one && one.ats.length === 2 && p.rows.length <= 20) {
+    if (one && one.ats.length === 2 && p.rows.length <= 20 && p.rows.every((r) => /\d/.test(r.name))) {
       const v = one.ones.map((o) => o.v),
         far = Math.max(...v) - Math.min(...v);
       if (Math.abs((middleOf(one.ones, 1, 0, "mean") ?? 0) - (middleOf(one.ones, 0, 0, "mean") ?? 0)) < far * 0.125) return null;

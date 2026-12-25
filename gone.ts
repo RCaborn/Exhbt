@@ -155,6 +155,12 @@ function rules(t: Table, all: Sentence[]): Rule[] {
   });
   return out.filter((r, k) => out.findIndex((q) => q.col === r.col && q.says(2) === r.says(2)) === k).slice(0, 5);
 }
+const mean = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0) / v.length,
+  median = (v: readonly number[]): number => {
+    const s = [...v].sort((a, b) => a - b),
+      k = s.length >> 1;
+    return s.length % 2 ? s[k]! : (s[k - 1]! + s[k]!) / 2;
+  };
 /** Every number the write-up gives with three figures or more, as it writes it. */
 const spoken = (all: Sentence[]): Set<string> => {
   const out = new Set<string>();
@@ -178,22 +184,18 @@ function givesBack(t: Table, rows: readonly number[], nums: Set<string>, who?: C
       }),
     );
   const whole = (y: Col, key: (i: number) => string): boolean => {
-    const cells = new Map<string, Map<string, [number, number]>>();
+    const cells = new Map<string, Map<string, number[]>>();
     for (const i of rows) {
       if (!has(y, i)) continue;
       const k = key(i),
         w = who?.raw[i] ?? "",
         c = cells.get(k) ?? cells.set(k, new Map()).get(k)!,
-        q = c.get(w) ?? c.set(w, [0, 0]).get(w)!;
-      q[0] += y.num![i]!;
-      q[1]++;
+        q = c.get(w) ?? c.set(w, []).get(w)!;
+      q.push(y.num![i]!);
     }
     const all = [...cells.values()].map((m) => [...m.values()]);
     if (all.length < 2) return false;
-    return (
-      (!!who && all.every((l) => said(l.reduce((a, [q, n]) => a + q / n, 0) / l.length, y))) ||
-      all.every((l) => said(l.reduce((a, [q]) => a + q, 0) / l.reduce((a, [, n]) => a + n, 0), y))
-    );
+    return (!!who && [mean, median].some((f) => all.every((l) => said(mean(l.map(f)), y)))) || all.every((l) => said(mean(l.flat()), y));
   };
   return Y.some((y) => S.some((a, k) => whole(y, (i) => code(a, i)) || S.slice(k + 1).some((b) => whole(y, (i) => `${code(a, i)}|${code(b, i)}`))));
 }
@@ -263,7 +265,7 @@ export const personLike = (w: string): boolean => {
 /** Headings that hold a person's name or code as often as a bridge's or a firm's. */
 const EITHER = /^(?:names?|id|case|member|client|part|sub|who|user|customer|p ?id|s ?id|response|driver|player)\b/i,
   FOLK =
-    "(?:people|persons?|students?|pupils?|child(?:ren)?|patients?|participants?|volunteers?|respondents?|adults?|men|women|boys|girls|teenagers|players?|athletes?|swimmers?|runners?|learners?|beginners?|colleagues?|staff|nurses?|teachers?|employees?|workers?|classmates?|friends?|members?|users?|customers?|drivers?|cases?|clients?|graduates?|undergraduates?|parents?|residents?|babies|infants?|voters|smokers|speakers|listeners|judges|tasters)";
+    "(?:people|persons?|students?|pupils?|child(?:ren)?|patients?|participants?|volunteers?|respondents?|adults?|men|women|boys|girls|teenagers|players?|athletes?|swimmers?|runners?|learners?|beginners?|colleagues?|staff|nurses?|teachers?|employees?|workers?|classmates?|friends?|members?|users?|customers?|drivers?|clients?|graduates?|undergraduates?|parents?|residents?|babies|infants?|voters|smokers|speakers|listeners|judges|tasters)";
 /** Whether a column headed "Name" or "Member" holds things and not people: places on a map, or as many as the write-up says there were of something else. */
 export function things(t: Table, all: Sentence[]): boolean {
   const c = t.cols.find((q) => !q.made && personLike(heading(q).replace(/_/g, " ").trim()) && q.raw.length >= t.n);
@@ -291,7 +293,7 @@ export function things(t: Table, all: Sentence[]): boolean {
     const v = /^\d/.test(m[1]!) ? numOf(m[1]!) : wordNumber(m[1]!);
     if (v === null || v < 2) continue;
     const w = m[2]!.split(" "),
-      at = w.findIndex((q) => folk.test(q) || (/s$/.test(q) && personLike(q.slice(0, -1)) && !/^(?:name|case|member|client)s$/.test(q)));
+      at = w.findIndex((q) => folk.test(q) || (/s$/.test(q) && personLike(q.slice(0, -1)) && !/^(?:name|case|part|id|sub)s$/.test(q)));
     if (at >= 0) person = true;
     else if (
       n.has(v) &&
@@ -300,5 +302,5 @@ export function things(t: Table, all: Sentence[]): boolean {
     )
       thing = true;
   }
-  return thing || !(person || new RegExp(`\\b(?:${FOLK.replace("members?|", "").replace("cases?|", "")})\\b`, "i").test(text));
+  return thing || !(person || new RegExp(`\\b(?:${FOLK.replace("members?|", "").replace("clients?|", "")})\\b`, "i").test(text));
 }
