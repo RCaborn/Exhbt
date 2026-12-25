@@ -7,6 +7,8 @@ import { recounted } from "../lib/graphs/recount";
 import { drawn, edited, keeps, material, seen } from "./fixtures/graphs/cases/forms-kit";
 import { NOT, TABLES } from "./fixtures/graphs/cases/placed/tables";
 import { is } from "./graphs";
+import "./fixtures/graphs/cases/book";
+import "../lib/graphs/graph5";
 
 /** Cases placed by two worked-out numbers: found by their headings alone, never offered for a table of what each measure adds, and each picture through everything a form keeps. */
 test("the placed form: what it is offered for, what it draws and says, and what it won't draw", async () => {

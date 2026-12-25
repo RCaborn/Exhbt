@@ -37,6 +37,9 @@ const plain = (s: string, text: string): string => {
     : low(s);
 };
 /** Answers that run from one end to the other are read along a line, and parts of time or of an amount left over are none of three equal things. */
+/** A moment, or a unit of time with a number: "8am", "13:00", "Week 6", "2019". Three of those are three readings, never three parts of one thing. */
+const MOMENT =
+  /^(?:(?:at|by|in)\s+)?(?:\d{1,2}(?:[:.]\d{2})?\s?(?:am|pm|a\.m\.|p\.m\.)|\d{1,2}:\d{2}(?::\d{2})?|noon|midnight|midday|(?:morning|afternoon|evening|night)s?|(?:time|week|day|month|year|term|round|visit|wave|trial|test|reading|audit|quarter|q|t)\s?\d{1,4}|(?:1[5-9]|20)\d{2}(?:\s?[-\u2013\/]\s?\d{2,4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?s?)(?:\s+(?:count|cars|total|n))?$/i;
 const RUN =
     /\b(?:(?:dis)?agree|neutral|neither|(?:dis)?satisfied|yes|no|don'?t know|unsure|not sure|maybe|low|medium|high|mild|moderate|severe|poor|good|never|sometimes|always|often|before|after|total|cumulative|passed|failed|error)\b/i,
   WHEN = /^(?:years?|dates?|months?|weeks?|days?|quarters?|decades?|time|hours?|census)$/i;
@@ -113,7 +116,7 @@ export function find(t: Table, text = ""): Three | null {
   return rows.length === 3 ? fromAcross(t, rows, text) : fromLong(t, rows, text);
 }
 function done(q: Omit<Three, "gone" | "cases"> & { cases: (Case & { sum: number; all: number })[] }): Three | null {
-  if (new Set(q.parts.map((p) => p.toLowerCase())).size < 3 || q.parts.filter((p) => RUN.test(p)).length > 1) return null;
+  if (new Set(q.parts.map((p) => p.toLowerCase())).size < 3 || q.parts.filter((p) => RUN.test(p) || MOMENT.test(p.trim())).length > 1) return null;
   const bad = q.cases.filter((c) => !(c.sum > 0) || Math.abs(c.sum - c.all) > (OFF * c.all) / 100 + 1e-9),
     cases = q.cases.filter((c) => !bad.includes(c));
   return cases.length < 6

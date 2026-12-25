@@ -320,7 +320,7 @@ test("every number a graph prints is worked out again from its rows", async () =
               (new RegExp(`for each ${text}`).test(t) && r.facts.some((x) => x.kind === "slope" && (x.step ?? 1) === v) ? "the step" : undefined) ??
               ((r.from.part ?? "").includes(text) ? "the source" : undefined) ??
               // How many of the rows are drawn is counted off the drawing.
-              (/chosen evenly/.test(t) &&
+              (/chosen evenly|counted, [\d,]+ drawn/.test(t) &&
               dots.some(
                 (n) => v === n || (/of each set|Each set shows/.test(t) && v * (d!.cols.find((c) => c.name === r.by)?.levels?.length ?? r.y.length) === n),
               )

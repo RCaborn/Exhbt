@@ -4,6 +4,7 @@ import { fill } from "../components/graphs/draw/text";
 import { stay } from "../lib/graphs/forms/stay";
 import { drawn, keeps, material, seen } from "./fixtures/graphs/cases/forms-kit";
 import { is } from "./graphs";
+import "../lib/graphs/forms";
 
 test("the stay form: what it is offered for, what it draws and says, and what it won't draw", async () => {
   /** Who is left as time passes, from files of many shapes. All of it made up here. `OUT=folder` draws them all into it. */

@@ -538,9 +538,34 @@ const limitSaid = (g: Graph): string => {
 /* ---------------- offers ---------------- */
 
 type Way = { x: Col; ys: Col[]; by?: Col };
+/** A thing's own number, 1, 2, 3 down the page under "Site" or "Sample": it says which one, and is no reading of it. */
+const serial = (t: Table, c: Col): boolean => {
+  const v = kept(t)
+    .map((i) => c.num![i]!)
+    .filter((q) => !Number.isNaN(q));
+  return (
+    c.dp === 0 &&
+    !c.unit &&
+    /^(?:the\s)?(?:site|sample|station|stop|point|plot|quadrat|transect|core|pit|hole|tree|house|home|street|ward|patient|participant|person|student|pupil|player|subject|case|record|entry|item|specimen|slide|plate|tube|well|cell|location|place|position|building|room|bed|farm|field|trial|test|run|trap|nest|box|pebble|stone|fossil|find|grave|page)(?:\s(?:no\.?|number|id|code|#))?$/i.test(
+      plainName(c.name).trim(),
+    ) &&
+    v.length >= 4 &&
+    v.every((q, k) => !k || q === v[k - 1]! + 1)
+  );
+};
+/** "Titre 1" and "Titre 2" are two goes at one reading. */
+const goes = (a: Col, b: Col): boolean => {
+  const s = (c: Col) =>
+    plainName(c.name)
+      .toLowerCase()
+      .replace(/\b(?:no\.?|rep(?:eat|licate)?|run|trial|go|attempt)\b|\d+|\b[a-c]\b/g, " ")
+      .replace(/[^a-z]+/g, " ")
+      .trim();
+  return a !== b && s(a) !== "" && s(a) === s(b) && /\d|\b[a-c]\b/i.test(plainName(a.name)) && /\d|\b[a-c]\b/i.test(plainName(b.name));
+};
 /** How this table runs: what runs along, what was read there, and whose readings they are. */
 function way(t: Table, m: Material): Way | null {
-  const cs = measures(t);
+  const cs = measures(t).filter((c) => !serial(t, c));
   if (cs.length < 2 || kept(t).length < 8) return null;
   const split = splitBy(t),
     sets = split?.sets ?? [kept(t)];
@@ -548,12 +573,13 @@ function way(t: Table, m: Material): Way | null {
   const ran = (x: Col) => sets.every((q) => runs(x, q) !== 0) || cs.some((c) => /\b(?:time|elapsed|seconds?|minutes?|hours?)\b/i.test(plainName(c.name)));
   for (const x of cs)
     for (const y of cs)
-      if (x !== y && x !== split?.col && y !== split?.col && against(y.name, x.name, m) && ran(x) && smooth(x, y, sets))
+      if (x !== y && !goes(x, y) && x !== split?.col && y !== split?.col && against(y.name, x.name, m) && ran(x) && smooth(x, y, sets))
         return { x, ys: [y], ...(split ? { by: split.col } : {}) };
   const xs = cs.filter((c) => {
       const n = plainName(c.name);
       return (
         c !== split?.col &&
+        !cs.some((d) => goes(c, d)) &&
         (ALONG.test(n) || cmInverse(c)) &&
         !NOT_X.test(n) &&
         sets.every((q) => runs(c, q) !== 0 || new Set(q.map((i) => c.num![i])).size < q.length * 0.5) &&

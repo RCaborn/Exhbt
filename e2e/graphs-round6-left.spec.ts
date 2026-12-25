@@ -894,8 +894,8 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
     );
     keeps(
       "spreads count them all",
-      made({ form: "spreads", y: ["Wait"], title: "Most waits were short", names: { row: "wait" } }, num("Wait", lots.slice(0, 900), { unit: "min" })),
-      "900 waits, all of them counted.",
+      made({ form: "spreads", y: ["Wait"], title: "Most waits were short", names: { row: "wait" } }, num("Wait", lots.slice(0, 390), { unit: "min" })),
+      "390 waits, all of them counted.",
     );
     keeps("rows that are marks themselves", joggers({ names: { row: "mark" } }), "40 marks, one dot each.");
     {

@@ -5,6 +5,7 @@ import { type Copied } from "../lib/graphs/plan";
 import { drawn, got, keeps, material } from "./fixtures/graphs/cases/forms-kit";
 import { is } from "./graphs";
 import { type Checked } from "../components/graphs/draw";
+import "../components/graphs/draw/scene";
 
 /** Shares with every case a mark: strips, the same cases judged twice, and lots that fail together. All of these tables are made up. */
 test("the cases form: what it is offered for, what it draws and says, and what it won't draw", async () => {

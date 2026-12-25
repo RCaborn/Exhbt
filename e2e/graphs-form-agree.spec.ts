@@ -7,6 +7,8 @@ import { recounted } from "../lib/graphs/recount";
 import { drawn, edited, keeps, material, seen } from "./fixtures/graphs/cases/forms-kit";
 import { NOT, TABLES } from "./fixtures/graphs/cases/agree/tables";
 import { is } from "./graphs";
+import "./fixtures/graphs/cases/book";
+import "../lib/graphs/graph5";
 
 /** Two ways of measuring one thing: found however a file holds them, never offered for before and after, and each picture through everything a form keeps. */
 test("the agree form: what it is offered for, what it draws and says, and what it won't draw", async () => {

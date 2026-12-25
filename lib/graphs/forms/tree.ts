@@ -567,8 +567,8 @@ function branches(s: Scene, g: Graph, q: Plan): void {
     E = q.N[q.root]!.ends,
     pitch = Math.max(E.length > 200 ? 2 : 4, Math.min(ph ? 21 : 23, 560 / E.length)),
     deep = Math.max(1, ...q.N.map((m) => m.deep));
-  let room = spare(g) - words(`${set(g, "in", false) ? "in" : "under"} ${n.name}`),
-    fits = pitch >= z * 1.12;
+  let room = spare(g) - words(`${set(g, "in", false) ? "in" : "under"} ${n.name}`);
+  const fits = pitch >= z * 1.12;
   const lines = [
       { text: number(n.ends.length), size: big, weight: "f" as const },
       ...fitRows(s, `${set(g, "in", false) ? "in" : "under"} ${n.name}`, ph ? 140 : 220, "b", 2).map((t) => ({ text: t, weight: "b" as const })),
