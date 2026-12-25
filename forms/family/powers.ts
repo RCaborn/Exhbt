@@ -244,7 +244,8 @@ export const powers: Kin = {
         lines = [
           ...(theory
             ? [
-                [name, { text: slope }, { text: `${theory}, dashed` }],
+                // The broken line is explained at the first of them, and the rest are drawn the same.
+                [name, { text: slope }, { text: `${theory}${q === F.find((p) => p.theory) ? ", dashed" : ""}` }],
                 [name, { text: `${slope}, ${theory}` }],
               ]
             : []),
@@ -267,7 +268,15 @@ export const powers: Kin = {
         );
     }
     s.h = footAxis(s, x, tenTicks(x0 / 10 ** wide, x1 * 10 ** wide, s.phone ? 5 : 8), foot, left, right, withUnit(g, "x"));
-    if (pts.length > used.size) under(s, "The paler dots aren\u2019t in the slopes.");
+    // One of the pale dots says for all of them that the slopes were fitted without them.
+    const pale = R.filter((r) => !any || isDark(g, r.name))
+      .flatMap((r) => r.pts.filter((p) => p.x > 0 && p.y > 0 && !used.has(p.i)))
+      .sort((p, q) => p.x - q.x);
+    if (pale.length) {
+      const p = pale[Math.floor((pale.length - 1) / 3)]!,
+        told = near(s, "groups", "not fitted", { x: x(p.x), y: y(p.y), r: 4 }, box, { far: 60 });
+      under(s, "The paler dots aren\u2019t in the slopes.", told);
+    }
     answers(
       s,
       f,
@@ -318,9 +327,12 @@ export const powers: Kin = {
       up = F.every((q) => q.b > 0) && F.length <= 3 && F.length > 0,
       one = short ? "One dot a reading." : `${count(g.n, "reading")}, one dot each.`;
     if (!up) return `${one} Both scales go up in ${short ? "tens" : "steps of ten"}.`;
-    const says = F.map(
-      (q, k) => `${roundly(10 ** q.b)}${k ? "" : ` times the ${word1(g, "y").split(" ").at(-1)}`}${F.length > 1 ? ` for ${q.r.name}` : ""}`,
-    ).join(", ");
+    const says = F.map((q, k) =>
+      F.length > 1 && F.every((p) => !/\s/.test(p.r.name))
+        ? `${roundly(10 ** q.b)} times ${owns(q.r.name)}${k ? "" : ` ${word1(g, "y").split(" ").at(-1)}`}`
+        : `${roundly(10 ** q.b)}${k ? "" : ` times the ${word1(g, "y").split(" ").at(-1)}`}${F.length > 1 ? ` for ${q.r.name}` : ""}`,
+    ).join(F.length === 2 ? " and " : ", ");
+    if (short) return `Ten times the ${word1(g, "x")} gives about ${says}.`;
     return `${one} Ten times the ${word1(g, "x")} gives about ${says}.`;
   },
   speak(g) {
@@ -360,6 +372,7 @@ export const powers: Kin = {
   },
   means: () => [],
 };
+const owns = (n: string): string => `${n}\u2019${/s$/.test(n) ? "" : "s"}`;
 /** Three figures of a number of any size: "0.0469", "4.89 x 10-15" written with its small raised figures. */
 export const sig = (v: number): string => {
   if (!v) return "0";

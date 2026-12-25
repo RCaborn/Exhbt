@@ -135,7 +135,11 @@ function page(
           .map(curt)
           .map((t) => whoLeft(t, plots))
           .map((t) => (thrift ? tally(t) : t))
-          .map(stop),
+          .map(stop)
+          // One row whose own open dot says "left out" on every width isn't said to be left out twice: the line waits behind the press.
+          .filter(
+            (t) => !(/^(?:1|One) [a-z]+ left out\.$/i.test(t) && (plots.match(/>left out<\/text>/g) ?? []).length === widths.length && more.push(t)),
+          ),
       ),
     ];
   if (thrift > 2) more.push(...[...new Set(leaner(r).map(([, had]) => had))].map((t) => `The scale in full: ${t}.`));

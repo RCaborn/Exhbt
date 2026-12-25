@@ -23,6 +23,7 @@ import {
   under,
 } from "./kit";
 import { rx, wrote } from "./cloud-kit";
+import { described, tellsApart } from "./described";
 import type { Col } from "../table";
 import type { Line } from "../draw/scene";
 import type { Fault, Form, Graph, Mark, Material, Scene, Shade, Table, Told, Vouched } from "./types";
@@ -114,7 +115,9 @@ const V = (g: Graph) => g.col("vowel")?.levels ?? [],
   /** "Region 2": the set's own word where it says enough alone, else with what the sets are. */
   setName = (g: Graph, k: number) => {
     const l = S(g)[k] ?? "",
+      own = set<string[]>(g, "called", []),
       of = g.name("set");
+    if (own.length === S(g).length && own[k]) return own[k];
     return l.length > 2 && /[a-z]{3}/i.test(l) ? cap(l) : `${of} ${l}`;
   },
   mid = (g: Graph, s: number, v: number): [number, number] | null => {
@@ -187,6 +190,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
     levels = f.vowel.levels!,
     u = scaleOf(f, rows, text),
     row = /\btokens?\b/i.test(text) ? "token" : "recording",
+    called = described(headOf(f.sets), setsIn(f.sets, t), text),
     also = f.also ? levels.map((l) => levelOf(f.also!, rows.find((i) => levelOf(f.vowel, i) === l) ?? 0)) : [],
     people = f.who
       ? setsIn(f.sets, t).map(
@@ -233,8 +237,14 @@ function build(f: Found, told: Told, t: Table, m: Material) {
           ),
         ],
       },
-      set: { ...(u === "Hz" ? {} : { u }), ...(also.length ? { spoken: also } : {}), ...(people.length ? { people } : {}) },
+      set: {
+        ...(u === "Hz" ? {} : { u }),
+        ...(also.length ? { spoken: also } : {}),
+        ...(people.length ? { people } : {}),
+        ...(called ? { called } : {}),
+      },
       notes: [
+        ...(called ? [`${called.map((c, k) => `${c} is ${low(headOf(f.sets))} ${setsIn(f.sets, t)[k]}`).join(", ")} in the file.`] : []),
         ...(u ? [] : ["The resonances were put on each speaker's own scale, so they have no unit and a distance is in steps of it."]),
         "Both charts have the same scales, so a distance in one can be set against the other.",
         "The distance is between the average places of the two vowels, along both resonances at once.",
@@ -271,12 +281,15 @@ function chart(s: Scene, g: Graph, k: number, L: Lay, r: number, words: boolean)
       big = words ? r * 2.1 : r * 1.7;
     s.add("finding", `<path class="gx-l gx-guide-back" d="M${r1(A[0])} ${r1(A[1])}L${r1(B[0])} ${r1(B[1])}"/>`);
     s.line("finding", `M${r1(A[0])} ${r1(A[1])}L${r1(B[0])} ${r1(B[1])}`, "gx-run gx-s-ink");
+    // Two averages on one spot: the light one is drawn wider under the dark one, so that both are seen to be there.
+    const same = Math.hypot(A[0] - B[0], A[1] - B[1]) < big * 1.6;
     for (const [v, c] of [
       ["soft", B],
       ["strong", A],
     ] as const) {
-      s.add("finding", `<circle class="gx-under gx-fill" cx="${r1(c[0])}" cy="${r1(c[1])}" r="${r1(big + 1.6)}"/>`);
-      s.marks("finding", v, [c], big, { mean: true, sole: true });
+      const r2 = same && v === "soft" ? big * 1.75 : big;
+      s.add("finding", `<circle class="gx-under gx-fill" cx="${r1(c[0])}" cy="${r1(c[1])}" r="${r1(r2 + 1.6)}"/>`);
+      s.marks("finding", v, [c], r2, { mean: true, sole: true });
       s.room.dot(c[0], c[1], 3);
     }
     s.room.line(A, B, 2);
@@ -351,7 +364,9 @@ function draw(s: Scene, g: Graph): void {
       const m = mid(g, k, v);
       if (!m) continue;
       const to = { x: L.x(m[0]), y: L.y(m[1]), r: 7 },
-        text: Line[][] = [[{ text: spoken(g, v), weight: "b" }], [{ text: V(g)[v]!, weight: "b" }]];
+        // Each name carries its own vowel's shade, so nobody has to work out which of the two averages is which.
+        dot: "strong" | "soft" = v === a ? "strong" : "soft",
+        text: Line[][] = [[{ text: spoken(g, v), weight: "b", dot }], [{ text: V(g)[v]!, weight: "b", dot }]];
       if (
         !s.callout("finding", text, to, box, { far: 100, only: true, close: true }) &&
         !s.callout("finding", text, to, box, { far: 120, close: true })
@@ -500,7 +515,7 @@ export const vowels: Form = {
     const n = rowsOf(g).length,
       [a, b] = pairOf(g);
     return short
-      ? `One dot a ${g.r.names.row}.`
+      ? "One dot a spoken vowel."
       : `${number(n, 0)} ${g.r.names.rows}, one dot each, placed by its first two resonances. Dark is ${V(g)[a]}, light ${V(g)[b]}.`;
   },
   speak(g) {
@@ -560,8 +575,14 @@ export const vowels: Form = {
     // A clause at a time: "the north says GOAT like NORTH; the south does not".
     const near = Math.min(...(d as number[])),
       most = Math.max(...(d as number[])),
+      own = set<string[]>(g, "called", []),
       set1 = (c: string) =>
-        S(g).findIndex((l, k) => new RegExp(`(?<![\\w'])(?:${rx(setName(g, k))}|${l.length > 1 ? rx(l) : "\u0000"})(?![\\w'])`, "i").test(c));
+        S(g).findIndex((l, k) =>
+          new RegExp(
+            `(?<![\\w'])(?:${[setName(g, k), ...(own.length ? tellsApart(own, k) : [])].map(rx).join("|")}|${l.length > 1 ? rx(l) : "\u0000"})(?![\\w'])`,
+            "i",
+          ).test(c),
+        );
     if (
       inTitle(g, t).length > 1 &&
       most > near * 2 &&

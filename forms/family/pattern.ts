@@ -387,8 +387,8 @@ export const pattern: Kin = {
             return e
               ? [
                   [
-                    { text: `${k === "apart" ? "Slits" : "Each"} ${number(e[0], 4)}${xu ? ` ${xu}` : ""} ${k}`, weight: "b" as const },
-                    ...(e[1] ? [{ text: ` label says ${number(e[1], 2)}` }] : []),
+                    { text: `${k === "apart" ? "Slits " : ""}${number(e[0], 4)}${xu ? ` ${xu}` : ""} ${k}`, weight: "b" as const },
+                    ...(e[1] ? [{ text: ` labelled ${number(e[1], 2)}` }] : []),
                   ],
                 ]
               : [];
@@ -455,8 +455,8 @@ export const pattern: Kin = {
       const e = L[k];
       return e
         ? [
-            { text: `${k === "apart" ? "Slits" : "Each"} ${number(e[0], 4)}${xu ? ` ${xu}` : ""} ${k}`, weight: "b" as const },
-            ...(e[1] ? [{ text: `label says ${number(e[1], 2)}` }] : []),
+            { text: `${k === "apart" ? "Slits " : ""}${number(e[0], 4)}${xu ? ` ${xu}` : ""} ${k}`, weight: "b" as const },
+            ...(e[1] ? [{ text: `labelled ${number(e[1], 2)}` }] : []),
           ]
         : [];
     });
@@ -527,7 +527,7 @@ export const pattern: Kin = {
   count(g, short) {
     const q = fitOf(g);
     return short
-      ? `${count(q.on.length, "reading")}, and ${curveOf(q.shape)}.`
+      ? `${count(q.on.length, "reading")} and the fitted curve.`
       : `${count(q.on.length, "reading")}, a dot each, and ${curveOf(q.shape)}. What the curve missed is under it.`;
   },
   speak(g) {

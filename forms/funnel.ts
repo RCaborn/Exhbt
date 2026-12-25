@@ -314,7 +314,7 @@ function draw(s: Scene, g: Graph): void {
     ticks(0, L.deep, 4).map((t) => (t.v ? t : { ...t, text: "0" })),
     left,
     right,
-    g.brief ? "Standard error" : s.phone ? "Standard error (more exact \u2191)" : "Standard error, the most exact at the top",
+    g.brief || s.phone ? "Standard error" : "Standard error, the most exact at the top",
     0,
     { grid: true },
   );

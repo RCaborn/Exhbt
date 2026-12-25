@@ -436,7 +436,7 @@ export const stars: Form = {
         ? `One dot a star. The brightest are at the top.`
         : `${number(R.length, 0)} stars, one dot each, the brightest at the top and the hottest at the left.`;
     return short
-      ? `One dot a star. ${number(own, 0)} belong to the cluster; the grey ones don't.`
+      ? `${number(own, 0)} stars in the cluster, a dot each. Grey ones aren't.`
       : `${number(R.length, 0)} stars, one dot each, the brightest at the top. ${number(own, 0)} belong to the cluster; the grey ones don't.`;
   },
   speak(g) {
