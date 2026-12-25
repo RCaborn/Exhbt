@@ -565,11 +565,11 @@ function wholeRun(
   return (whole && stands(whole, [], "the run's readings")) || flat;
 }
 
-const COUNT = "two three four five six seven eight nine ten eleven twelve".split(" ");
-/** The write-up says there were this many of them in all: "30 visits", "on each of 30 visits". "Three dips at each depth" are many more dips than three. */
+/** The write-up says there were this many of them in all: "30 visits", "on each of 30 visits". "Three dips at each depth" are many more dips than three, and three sessions or seven days may be so many for each person or week, so only a count past a dozen is read as all of them. */
 const counted = (text: string, noun: string, n: number): boolean => {
+  if (n <= 12) return false;
   const said = new RegExp(
-    `(?<![\\d.,])(?:${n}${n >= 2 && n <= 12 ? `|${COUNT[n - 2]}` : ""})\\s+(?:[a-z-]+\\s+)?${noun.replace(/[^a-z ]/g, "")}s\\b(?!\\s+(?:[a-z]+\\s+)?(?:each|every|per|an?)\\b)`,
+    `(?<![\\d.,])${n}\\s+(?:[a-z-]+\\s+)?${noun.replace(/[^a-z ]/g, "")}s\\b(?!\\s+(?:[a-z]+\\s+)?(?:each|every|per|an?)\\b)`,
     "i",
   );
   return text.split(/(?<=[.!?])\s+|\n+/).some((x) => said.test(x) && !/\b(?:each|every|per)\b(?!\s+of\b)/i.test(x));

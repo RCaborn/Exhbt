@@ -141,14 +141,14 @@ is("in the first weeks two shops", !momentsIn("In the first weeks two shops clos
 const PLACES = [0, 10, 25, 60, 90],
   noise: Row[] = [["Metres from road", "Noise (dB)", "Visit"]];
 let j = 0;
-for (const [k, d] of PLACES.entries()) for (let v = 1; v <= 12; v++) noise.push([d, (74.33 - k * 5.21 + off(j++) * 1.7).toFixed(1), v]);
+for (const [k, d] of PLACES.entries()) for (let v = 1; v <= 14; v++) noise.push([d, (74.33 - k * 5.21 + off(j++) * 1.7).toFixed(1), v]);
 const of = (d: number) => {
     const l = noise.slice(1).filter((r) => r[0] === d);
     return (l.reduce((n, r) => n + Number(r[1]), 0) / l.length).toFixed(1);
   },
   loud = await go(
     [noise],
-    `# Road noise\n\nThe meter was read on 12 visits. Noise averaged ${PLACES.filter((d) => d !== 25)
+    `# Road noise\n\nThe meter was read on 14 visits. Noise averaged ${PLACES.filter((d) => d !== 25)
       .map((d) => `${of(d)} dB at ${d} m`)
       .join(", ")}.`,
     {
@@ -169,7 +169,7 @@ const plain =
   loud.d.plain?.data?.cols.flatMap((c) => (c.type === "number" ? c.v!.map((v) => (v === null ? "" : (v / 10 ** (c.dp ?? 0)).toFixed(1))) : [])) ?? [];
 is("the filled step has its decimal", plain.includes(of(25)), `${of(25)}: ${plain.join(" ")}`);
 
-const quiet = await go([noise], "# Road noise\n\nWe stood at five distances from the road and made 12 visits to each.", {
+const quiet = await go([noise], "# Road noise\n\nWe stood at five distances from the road and made 14 visits to each.", {
   title: "Noise fell with every step back from the road",
   kind: "lines",
   measure: "Noise, dB",
@@ -178,7 +178,7 @@ const quiet = await go([noise], "# Road noise\n\nWe stood at five distances from
   rows: [["Noise", PLACES.map(of)]],
 });
 is(
-  "twelve visits to each place are sixty visits, and nothing is renamed",
+  "fourteen visits to each place are seventy visits, and nothing is renamed",
   !/reading/i.test(quiet.g?.recipe.names.rows ?? ""),
   JSON.stringify(quiet.g?.recipe.names),
 );
