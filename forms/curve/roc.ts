@@ -790,7 +790,7 @@ function seat(s: Scene, g: Graph, c: Curve, a: Cut | undefined, x0: number, top:
   if (w < 130) return;
   let y = top;
   const block = (n: number, on: number, head: string, shade: "strong" | "soft") => {
-    s.write("groups", [{ text: head, weight: "b" }], x0, y, "start");
+    s.write("groups>finding", [{ text: head, weight: "b" }], x0, y, "start");
     y += z * LEAD + 8;
     const cols = Math.min(10, Math.floor(w / 13)),
       step = 13,
@@ -800,9 +800,9 @@ function seat(s: Scene, g: Graph, c: Curve, a: Cut | undefined, x0: number, top:
           const j = from + k;
           return [x0 + 5 + (j % cols) * step, y + 5 + Math.floor(j / cols) * step] as P;
         });
-    s.marks(shade === "strong" ? "finding" : "marks", shade, put(0, on), r);
+    s.marks(shade === "strong" ? "finding" : "marks>finding", shade, put(0, on), r, { sole: true });
     s.add(
-      "marks",
+      "marks>finding",
       put(on, n)
         .map(([a1, b1]) => `<circle class="gx-open" cx="${r1(a1)}" cy="${r1(b1)}" r="3.4"/>`)
         .join(""),

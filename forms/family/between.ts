@@ -360,7 +360,7 @@ export const between: Kin = {
     const P0 = X[0].map((v, i): P => [x(v), y(Y[0][i]!)]),
       P1 = X[1].map((v, i): P => [x(v), y(Y[1][i]!)]);
     ran(s, "marks", "quiet", P0, 1.8);
-    ran(s, "finding", "ink", P1, 1.8);
+    ran(s, "finding>groups", "ink", P1, 1.8);
     const box = { x: left + 2, y: top - 16, w: right - left - 2, h: foot - top + 16 };
     const wide = area(g),
       whole = !!wide && q.lost > 0 && q.gained > 0 && BOTH.test(titleOf(g)) && !isApart(g);

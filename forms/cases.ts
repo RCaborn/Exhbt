@@ -478,7 +478,7 @@ const spot = (k: number, n: number, rows: number, x0: number, W: number, y0: num
   return [x0 + (W * (c + 0.5)) / cols, y0 + ((k % rows) + 0.5) * dy];
 };
 const bracket = (s: Scene, x0: number, x1: number, y: number, up: boolean, on: boolean) =>
-  s.line(on ? "finding" : "guides", `M${r1(x0)} ${r1(y + (up ? 5 : -5))}V${r1(y)}H${r1(x1)}V${r1(y + (up ? 5 : -5))}`, "gx-axis");
+  s.line(on ? "finding>guides" : "guides", `M${r1(x0)} ${r1(y + (up ? 5 : -5))}V${r1(y)}H${r1(x1)}V${r1(y + (up ? 5 : -5))}`, "gx-axis");
 
 function drawStrips(s: Scene, g: Graph): void {
   const L = lots(g),
@@ -506,14 +506,14 @@ function drawStrips(s: Scene, g: Graph): void {
   // The first strip says which end is which. The counted ones stand from the left.
   const y1 = cap(yesWord(g)),
     y2 = cap(noWord(g));
-  beside(s, "groups", [{ text: y1, weight: "b" }], x0, z * 0.6);
-  if (s.m(y1, z, "b") + s.m(y2, z, "r") + 24 < W) beside(s, "groups", [{ text: y2, tone: "muted" }], x1, z * 0.6, "end");
+  beside(s, "groups>marks", [{ text: y1, weight: "b" }], x0, z * 0.6);
+  if (s.m(y1, z, "b") + s.m(y2, z, "r") + 24 < W) beside(s, "groups>marks", [{ text: y2, tone: "muted" }], x1, z * 0.6, "end");
   const marks: { x: number; y: number; k: number; shade: Shade }[] = [];
   for (const q of L) {
     const f = fitRows(s, g.brief ? q.name : q.name, s.phone ? s.w - 8 : nameW, on(q) ? "b" : "r", 2),
       lines = f.map((text) => ({ text, weight: on(q) ? ("b" as const) : ("r" as const) }));
     if (s.phone) {
-      s.write("groups", lines, 0, y, "start", { halo: true });
+      s.write("groups>marks", lines, 0, y, "start", { halo: true });
       y += lines.length * z * LEAD + 3;
     }
     /* A small group's strip is thinner and no shorter: its dots stand as far apart as the largest group's. */ const r = Math.max(
@@ -539,10 +539,10 @@ function drawStrips(s: Scene, g: Graph): void {
     );
     for (const m of at) marks.push({ x: m.p[0], y: m.p[1], k: m.i, shade: m.yes ? shade : "quiet" });
     const mid = y + H / 2;
-    if (!s.phone) beside(s, "groups", lines, 0, mid);
+    if (!s.phone) beside(s, "groups>marks", lines, 0, mid);
     beside(
       s,
-      on(q) ? "finding" : "groups",
+      on(q) ? "finding>groups" : "groups",
       [
         { text: say(pct(q.k, q.n), dp, "%"), ...(on(q) ? { size: big, weight: "f" as const } : { weight: "b" as const }) },
         { text: words(q), tone: "muted" },
@@ -594,19 +594,21 @@ function drawTwice(s: Scene, g: Graph): void {
       now = q.both.length + q.won.length,
       named = f || (t === 0 && !hot.length);
     if (T.length > 1) {
-      if (quietName) beside(s, "groups", [{ text: q.name, weight: f ? "b" : "r" }], 0, top + H / 2);
-      else s.write("groups", [{ text: q.name, weight: f ? "b" : "r" }], 0, y, "start");
+      if (quietName) beside(s, "groups>marks", [{ text: q.name, weight: f ? "b" : "r" }], 0, top + H / 2);
+      else s.write("groups>marks", [{ text: q.name, weight: f ? "b" : "r" }], 0, y, "start");
     }
     // Which way each bracket belongs to is said once, on the group the title is about.
     const say1 = named ? `${one(q, was)}, ${low(A)}` : one(q, was),
       say2 = named ? `${one(q, now)}, ${low(B)}` : one(q, now);
     bracket(s, x0, edge(was), top - 6, true, f);
     bracket(s, edge(q.lost.length), edge(q.lost.length + now), top + H + 6, false, f);
-    s.write(f ? "finding" : "groups", [{ text: say1, tone: f ? undefined : "muted" }], x0 + 2, Math.max(0, top - 10 - line), "start", { halo: true });
+    s.write(f ? "finding>guides" : "groups>guides", [{ text: say1, tone: f ? undefined : "muted" }], x0 + 2, Math.max(0, top - 10 - line), "start", {
+      halo: true,
+    });
     const lines = f ? [{ text: say2, size: s.phone ? 17 : 19, weight: "f" as const }] : [{ text: say2, tone: "muted" as const }],
       w2 = s.size(lines).w,
       end = edge(q.lost.length + now);
-    s.write(f ? "finding" : "groups", lines, Math.max(x0 + w2, end), top + H + 9, "end", { halo: true });
+    s.write(f ? "finding>guides" : "groups>guides", lines, Math.max(x0 + w2, end), top + H + 9, "end", { halo: true });
     const P = all.map((i, k) => spot(k, q.n, v.rows, x0, W, top, v.dy)),
       n1 = q.lost.length,
       n2 = n1 + q.both.length,
@@ -678,12 +680,12 @@ function drawRuns(s: Scene, g: Graph): void {
         2,
       ).map((text) => ({ text })),
       h = Math.max(big * LEAD, s.size(rest).h);
-    s.write(f ? "finding" : "groups", head, x0, y + (h - big * LEAD) / 2, "start");
-    beside(s, "groups", rest, x0 + w + 9, y + h / 2 + 1);
+    s.write(f ? "finding>guides" : "groups>guides", head, x0, y + (h - big * LEAD) / 2, "start");
+    beside(s, "groups>guides", rest, x0 + w + 9, y + h / 2 + 1);
     const top = y + h + 13,
       W0 = worst(g, l);
     if (k) bracket(s, x0 + 1, x0 + k * dx - 1, top - 6, true, f);
-    if (told) parts.forEach((q, r) => beside(s, "groups", [{ text: tidy(q), size: z - 2, tone: "muted" }], nameW, top + (r + 0.5) * dy, "end"));
+    if (told) parts.forEach((q, r) => beside(s, "groups>marks", [{ text: tidy(q), size: z - 2, tone: "muted" }], nameW, top + (r + 0.5) * dy, "end"));
     const put: Record<"quiet" | "soft" | "strong", [number, number][]> = { quiet: [], soft: [], strong: [] };
     Q.forEach((q, c) =>
       q.at.forEach((i, r) => {

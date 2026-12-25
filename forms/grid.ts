@@ -56,6 +56,7 @@ import {
   LEAD,
 } from "./kit";
 import { tickSize } from "../draw/plane";
+import type { Layer } from "../draw/scene";
 import { shapeOf } from "./steps";
 import type { Fault, Form, Graph, Made, Mark, Material, Offer, Scene, Shade, Sheet, Table, Told, Vouched } from "./types";
 import type { Col } from "../table";
@@ -1028,7 +1029,7 @@ function heads(
   };
 }
 /** Discs, whatever shape the look draws its dots in: a size can only be read off one shape. Below nothing they are open. */
-function discs(s: Scene, layer: "marks" | "finding", shade: Exclude<Shade, "ink">, pts: readonly [number, number][], r: number, open = false): void {
+function discs(s: Scene, layer: Layer, shade: Exclude<Shade, "ink">, pts: readonly [number, number][], r: number, open = false): void {
   if (!pts.length) return;
   const id = `${s.id}d${s.defs.length}`,
     stamp = (cls: string, w: number) => `<use href="#${id}" class="gx-m gx-dot ${cls}" style="--w:${r1(w)}px"/>`;
@@ -1160,7 +1161,7 @@ function counts(s: Scene, g: Graph): void {
   if (!tile) {
     if (said1)
       s.write(
-        one ? "groups" : "ground",
+        one ? "groups>marks" : "ground",
         [{ text: said1, size: tz, ...(one ? { tick: true } : { tone: "muted" as const }) }],
         tick || one ? left + (tick ? (cw - s.m(tops[0]!, tz, "r")) / 2 : 0) : left,
         0,
@@ -1170,7 +1171,7 @@ function counts(s: Scene, g: Graph): void {
       if (!h.lines.join("")) continue;
       const on = F.col.includes(j);
       s.write(
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         h.lines.map((text) => ({ text, size: tz, ...(on ? { weight: "b" as const } : { tick: true }) })),
         h.x,
         up + h.y,
@@ -1199,12 +1200,12 @@ function counts(s: Scene, g: Graph): void {
     if (!tile) {
       const lines = over ? [short(n)] : fitRows(s, short(n), left - (s.phone ? 6 : 12), on ? "b" : "r", 2),
         L = lines.map((text) => ({ text, ...(on ? { weight: "b" as const } : { tick: true }) }));
-      if (over) s.write(on ? "finding" : "groups", L, 0, y(i) - nameH + 3);
-      else beside(s, on ? "finding" : "groups", L, 0, mid);
+      if (over) s.write(on ? "finding>marks" : "groups>marks", L, 0, y(i) - nameH + 3);
+      else beside(s, on ? "finding>marks" : "groups>marks", L, 0, mid);
       if (ends)
         beside(
           s,
-          on ? "finding" : "groups",
+          on ? "finding>groups" : "groups",
           [on ? { text: bigEnd(i), size: big, weight: "f" } : { text: sum(i), tone: "muted", tick: true }],
           s.w - EDGE,
           mid,
@@ -1366,7 +1367,7 @@ function values(s: Scene, g: Graph): void {
     for (const [j, h] of hd.at.entries()) {
       const on = F.col.includes(j);
       s.write(
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         h.lines.map((text) => ({ text, size: tz, ...(on ? { weight: "b" as const } : { tick: true }) })),
         h.x,
         h.y,
@@ -1390,7 +1391,7 @@ function values(s: Scene, g: Graph): void {
     if (!tile)
       beside(
         s,
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         (link ? [short(n)] : fitRows(s, short(n), left - (s.phone ? 6 : 12), on ? "b" : "r", 2)).map((text) => ({
           text,
           ...(on ? { weight: "b" as const } : { tick: true }),
@@ -1416,14 +1417,14 @@ function values(s: Scene, g: Graph): void {
       if (side)
         beside(
           s,
-          hot ? "finding" : "groups",
+          hot ? "finding>groups" : "groups",
           [{ text: t, size: z1, ...(hot ? { weight: f ? ("f" as const) : ("b" as const) } : { tone: "muted" as const, tick: true }) }],
           cx + rmax + 5,
           cy,
         );
       else if (below)
         s.write(
-          hot ? "finding" : "groups",
+          hot ? "finding>groups" : "groups",
           [{ text: t, size: tz, ...(hot ? { weight: "b" as const } : { tone: "muted" as const, tick: true }) }],
           cx,
           cy + rmax + 1,
@@ -1434,7 +1435,7 @@ function values(s: Scene, g: Graph): void {
   });
   for (const [key, pts] of [...P].sort()) {
     const [shade, open, k] = key.split(" ");
-    discs(s, shade === "strong" ? "finding" : "marks", shade as "soft" | "strong", pts, rad(Number(k)), open === "open");
+    discs(s, shade === "strong" ? "finding>marks" : "marks", shade as "soft" | "strong", pts, rad(Number(k)), open === "open");
   }
   let foot = y(nr);
   if (!tile && !side && !below) {

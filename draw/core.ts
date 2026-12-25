@@ -8,7 +8,7 @@ import { fronted, noteWhole, saidTwice } from "./kit";
 import { stepsOf } from "./order";
 import { asDrawn, marksOf, ownWords, readLook, type Look, type Marks } from "./look";
 import { whiskerSaid, withSpread } from "./whisker";
-import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
+import { Graph, Scene, type Hits, type Step, type Zoom } from "./scene";
 import {
   cell,
   asYears,
@@ -35,7 +35,7 @@ import { mean, median } from "./scale";
 import { formOf } from "../forms";
 import { lean } from "./lean";
 
-export { LAYERS, type Layer, type Hits, type Readout, type Zoom } from "./scene";
+export { LAYERS, type Layer, type Step, type Hits, type Readout, type Zoom } from "./scene";
 export { readLook, type Look } from "./look";
 export { plural } from "./text";
 
@@ -43,7 +43,7 @@ export { plural } from "./text";
 export type Checked = { recipe: Recipe; data?: PlotData };
 export type Options = {
   /** Where to stop: the ground, the marks, the groups, the guides, or the finding (all of it). */
-  upTo?: Layer;
+  upTo?: Step;
   /** False draws no words at all, for a tile or a step in a story. */
   words?: boolean;
   /** Set by the drawing itself while it tries a tile larger. */ roomy?: boolean;
@@ -194,6 +194,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     s.hopes = G.hopes;
     s.keys = keys;
     s.mute = !G.loud();
+    s.hot = [r.strongs ?? r.strong ?? []].flat().flatMap((n) => (n ? [n, G.called(n)].map((q) => q.toLowerCase()) : []));
     if (own) {
       // A person can empty every cell of a column. Nothing stands then, and what was begun is dropped.
       const bare = data.cols.some((c) => c.v?.every((v) => v === null));

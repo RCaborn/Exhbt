@@ -238,7 +238,7 @@ export const powers: Kin = {
     }
     const box = { x: left + 4, y: top - 4, w: right - left - 4, h: foot - top };
     for (const q of F) {
-      const name = { text: cap(q.r.name), weight: "b" as const, size: s.tag + 2 },
+      const name = { text: cap(q.r.name), weight: "b" as const, size: s.tag + 2, at: "finding>marks" as const },
         slope = `slope ${number(q.b, 2)}`,
         theory = q.theory ? `theory ${number(q.theory, q.theory % 1 ? 1 : 0)}` : "",
         lines = [
@@ -274,7 +274,7 @@ export const powers: Kin = {
       .sort((p, q) => p.x - q.x);
     if (pale.length) {
       const p = pale[Math.floor((pale.length - 1) / 3)]!,
-        told = near(s, "groups", "not fitted", { x: x(p.x), y: y(p.y), r: 4 }, box, { far: 60 });
+        told = near(s, "groups>marks", "not fitted", { x: x(p.x), y: y(p.y), r: 4 }, box, { far: 60 });
       under(s, "The faint dots aren\u2019t in the slopes.", told);
     }
     answers(

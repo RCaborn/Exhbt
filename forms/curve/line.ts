@@ -1349,9 +1349,9 @@ export const line: Kind = {
       for (const q of crest.at) {
         const H1 = q.rows.length * z * LEAD,
           foot1 = q.up ? high1 - step - 3 : crest.at.some((r) => r.up) ? high1 : Y(q) - 6;
-        if (foot1 < Y(q) - 14) s.line("groups", `M${r1(q.px)} ${r1(foot1 + 2)}V${r1(Y(q) - 6)}`, "gx-lead");
+        if (foot1 < Y(q) - 14) s.line("groups>marks", `M${r1(q.px)} ${r1(foot1 + 2)}V${r1(Y(q) - 6)}`, "gx-lead");
         s.write(
-          "groups",
+          "groups>marks",
           q.rows.map((text) => ({ text, weight: hot.includes(q.c.k) ? ("b" as const) : ("r" as const) })),
           q.cx,
           foot1 - H1,
@@ -1364,9 +1364,9 @@ export const line: Kind = {
     if (onLine) {
       for (const [k, c] of named.entries()) {
         const at = onLine[k]!;
-        if (at.to) s.line("groups", `M${r1(at.to[0][0])} ${r1(at.to[0][1])}L${r1(at.to[1][0])} ${r1(at.to[1][1])}`, "gx-lead");
+        if (at.to) s.line("groups>marks", `M${r1(at.to[0][0])} ${r1(at.to[0][1])}L${r1(at.to[1][0])} ${r1(at.to[1][1])}`, "gx-lead");
         s.write(
-          "groups",
+          "groups>marks",
           nameRow(c).map((text) => ({ text, weight: hot.includes(c.k) ? ("b" as const) : ("r" as const) })),
           at.box.x,
           at.box.y,
@@ -1399,10 +1399,10 @@ export const line: Kind = {
       named.forEach((c, k) => {
         const X0 = right + 12;
         if (Math.abs(at[k]! - ends[k]![1]) > 7 || ends[k]![0] < right - 12)
-          s.line("groups", `M${r1(ends[k]![0] + 4)} ${r1(ends[k]![1])}L${r1(X0 - 4)} ${r1(at[k]!)}`, "gx-lead");
+          s.line("groups>marks", `M${r1(ends[k]![0] + 4)} ${r1(ends[k]![1])}L${r1(X0 - 4)} ${r1(at[k]!)}`, "gx-lead");
         beside(
           s,
-          "groups",
+          "groups>marks",
           rows[k]!.map((text) => ({ text, weight: hot.includes(c.k) ? ("b" as const) : ("r" as const) })),
           X0,
           at[k]!,
@@ -1786,11 +1786,16 @@ function plateOf(
         const y1 = y + j * (one1 + 6);
         for (const q of r) {
           if (q.num)
-            s.write("groups", [{ text: q.num, size: q.on ? big : z, weight: q.on ? "f" : "r" }], x1 + wide, q.on ? y1 : y1 + big * 1.12 - z * LEAD);
+            s.write(
+              "groups>guides",
+              [{ text: q.num, size: q.on ? big : z, weight: q.on ? "f" : "r" }],
+              x1 + wide,
+              q.on ? y1 : y1 + big * 1.12 - z * LEAD,
+            );
           const y2 = y1 + (level ? big * 1.12 : 0);
-          s.write("groups", [{ text: q.name, weight: q.w0 }], x1 + wide, y2);
+          s.write("groups>marks", [{ text: q.name, weight: q.w0 }], x1 + wide, y2);
           s.line(
-            "groups",
+            "groups>marks",
             `M${r1(x1)} ${r1(y2 + z * 0.64)}h11`,
             `gx-run gx-s-${strongOf(g).includes(q.c.k) ? "strong" : grey.has(q.c.k) ? "quiet" : "soft"}`,
           );
@@ -1799,7 +1804,7 @@ function plateOf(
       }
       if (said)
         s.write(
-          "groups",
+          "groups>guides",
           [{ text: said, tone: "muted" }],
           below ? 0 : lastW,
           below ? y + rows.length * (one1 + 6) - 2 : y + (rows.length - 1) * (one1 + 6) + one1 - z * LEAD,

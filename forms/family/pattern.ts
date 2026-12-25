@@ -475,7 +475,7 @@ export const pattern: Kin = {
     });
     if (!over.length && spot) s.write("finding", words, spot[0], spot[1], "start", { halo: true });
     else if (!over.length) s.below.push(`${words.map((w) => w.text).join(" ")}.`);
-    for (const d of q.off.slice(0, 1)) s.callout("groups", [[{ text: "left out" }]], { x: x(d.x), y: y(d.y), r: 4 }, box, { near: 8, far: 80 });
+    for (const d of q.off.slice(0, 1)) s.callout("groups>marks", [[{ text: "left out" }]], { x: x(d.x), y: y(d.y), r: 4 }, box, { near: 8, far: 80 });
     // The strip under it, on the same places: how far each reading stands from the curve.
     s.write("ground", [{ text: `What the curve missed${yu ? `, ${yu}` : ""}`, size: z, tone: "muted" as const }], 0, foot + 14);
     for (const t of r.ticks) s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], left - 8, r.at(t.v) - z * 0.62, "end");

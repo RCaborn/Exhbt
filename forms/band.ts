@@ -373,9 +373,9 @@ function paint(s: Scene, g: Graph, R: Row[], K: number, lead: number, p: Paint):
       if ((k === lead) === on) {
         const M = R.filter((r) => r.k === k),
           sh = on ? ("strong" as const) : ("soft" as const);
-        fine(s, on ? "finding" : "groups", sh, path(M, p.X, p.y), 1.5);
+        fine(s, on ? "finding>groups" : "groups", sh, path(M, p.X, p.y), 1.5);
         s.marks(
-          on ? "finding" : "groups",
+          on ? "finding>groups" : "groups",
           sh,
           M.map((r) => [p.X(r), p.y(r.m)] as [number, number]),
           rad,
@@ -498,8 +498,8 @@ function draw(s: Scene, g: Graph): void {
       wide = s.size(w).w + 12,
       by = R.filter((r) => X(r) < xe && X(r) > xe - wide - 3),
       lowest = Math.max(top, ...by.map((r) => y(r.lo)));
-    if (foot - h - 4 > lowest) s.write("groups", w, xe - 6, foot - h - 4, "end", { halo: true });
-    else s.write("groups", w, xe - 6, Math.max(top, Math.min(foot, ...by.map((r) => y(r.hi))) - h - 4), "end", { halo: true });
+    if (foot - h - 4 > lowest) s.write("groups>guides", w, xe - 6, foot - h - 4, "end", { halo: true });
+    else s.write("groups>guides", w, xe - 6, Math.max(top, Math.min(foot, ...by.map((r) => y(r.hi))) - h - 4), "end", { halo: true });
   }
   paint(s, g, R, K, lead, { X, y, pitch });
   for (const r of R) s.room.hold({ x: X(r) - 2, y: y(r.hi), w: 4, h: Math.max(4, y(r.lo) - y(r.hi)) }, "mark");
@@ -508,10 +508,10 @@ function draw(s: Scene, g: Graph): void {
       [T2.A, T2.a],
       [T2.B, T2.b],
     ] as const)
-      fine(s, "finding", "strong", `M${r1(X(P[0]!))} ${r1(y(v))}H${r1(X(P.at(-1)!))}`, 2.4);
+      fine(s, "finding>finding", "strong", `M${r1(X(P[0]!))} ${r1(y(v))}H${r1(X(P.at(-1)!))}`, 2.4);
   for (const l of put) s.write("finding", l.words, l.cx, top + l.y, "middle", { halo: true });
   if (at && put[0] && y(at.hi) - (top + put[0].y + put[0].h) > 14)
-    s.line("guides", `M${r1(X(at))} ${r1(top + put[0].y + put[0].h + 2)}V${r1(y(at.hi) - 3)}`, "gx-lead");
+    s.line("guides>finding", `M${r1(X(at))} ${r1(top + put[0].y + put[0].h + 2)}V${r1(y(at.hi) - 3)}`, "gx-lead");
   // Of several groups each is named where its line ends, moved apart where they would touch.
   if (ends.length) {
     const E = ends.map((e) => ({ ...e, h: s.size(e.lines).h, y: y(e.r.m) })).sort((a, b) => a.y - b.y);
@@ -524,7 +524,7 @@ function draw(s: Scene, g: Graph): void {
         }
       }
     const push = Math.max(0, over - (E[0]!.y - E[0]!.h / 2));
-    for (const e of E) beside(s, e.k === lead ? "finding" : "groups", e.lines, right + 10, e.y + push);
+    for (const e of E) beside(s, e.k === lead ? "finding>groups" : "groups", e.lines, right + 10, e.y + push);
   }
   const xt = set(g, "months", false)
     ? [...new Set(xs)].filter((_, i) => !s.phone || i % 2 === 0).map((v) => ({ v, text: xSaid(g, v) }))

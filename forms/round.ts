@@ -466,7 +466,7 @@ function draw(s: Scene, g: Graph): void {
           l = Math.hypot(dx, dy) || 1;
         if (
           s.callout(
-            bold ? "finding" : "groups",
+            bold ? "finding>marks" : "groups>marks",
             [[{ text: c.name, weight: bold ? "b" : "r" }]],
             { x: q.x, y: q.y, r: 4 },
             { x: cx - R, y: top, w: 2 * R, h: 2 * R },
@@ -484,7 +484,7 @@ function draw(s: Scene, g: Graph): void {
         text: c.name,
         dot: c === H ? ("strong" as const) : named.length > 1 && !named.includes(c) ? ("quiet" as const) : ("soft" as const),
       }));
-      s.write("groups", K, 0, s.h + 6);
+      s.write("groups>marks", K, 0, s.h + 6);
       s.h += 6 + s.size(K).h;
     }
   }

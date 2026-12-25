@@ -537,7 +537,7 @@ function crowd(s: Scene, layer: Layer, shade: Exclude<Shade, "ink">, L0: [number
   const n2 = (v: number) => String(Math.round(v * 100) / 100),
     wide = paint === "block" ? d * 0.86 : paint === "line" ? Math.max(0.9, d * 0.36) : 0,
     path = (w: number, gap: string, cap: string, cls: string) =>
-      `<path class="gx-l gx-fine ${cls}" style="--w:${n2(w)}px;${faded ? "opacity:.66;" : ""}stroke-linecap:${cap};stroke-dasharray:${gap}" d="${l.map(([x, y, n]) => `M${r1(x - wide / 2)} ${r1(y)}h${n2((n - 0.6) * sp)}`).join("")}"/>`;
+      `<path class="gx-l gx-fine ${cls}${faded ? " gx-level-till" : ""}" style="--w:${n2(w)}px;${faded ? "opacity:.66;" : ""}stroke-linecap:${cap};stroke-dasharray:${gap}" d="${l.map(([x, y, n]) => `M${r1(x - wide / 2)} ${r1(y)}h${n2((n - 0.6) * sp)}`).join("")}"/>`;
   s.add(layer, path(d, `${n2(wide || 0.01)} ${n2(sp - (wide || 0.01))}`, wide ? "butt" : "round", `gx-s-${shade}`));
   if (paint === "ring" && d > 3.4) s.add(layer, path(d - 2, `.01 ${n2(sp - 0.01)}`, "round", "gx-under"));
 }
@@ -593,10 +593,6 @@ function people(s: Scene, g: Graph, R: readonly Row[], V: View, P: Plan, u: numb
   };
   draw("marks", "faded", "soft");
   draw("marks", "soft", "soft");
-  const n = s.parts.marks.length;
-  draw("marks", "strong", "soft");
-  const till = s.parts.marks.splice(n);
-  if (till.length) s.add("marks", `<g class="gx-till-finding">${till.join("")}</g>`);
   draw("finding", "strong", "strong");
   return { x: (i, side, v) => (side < 0 ? mid[0] - len(i, v) : mid[1] + len(i, v)) };
 }
@@ -820,9 +816,9 @@ function draw(s: Scene, g: Graph): void {
       }
       s.line("groups", `${d}H${r1(side < 0 ? mid[0] : mid[1])}`, "gx-s-ink gx-level");
     }
-  if (over) s.write("groups", [{ text: over, tone: "muted" }], cx, crown, "middle");
-  s.write("groups", [{ text: side1(g, -1), weight: "b" }], mid[0], crown, "end", { halo: true });
-  s.write("groups", [{ text: side1(g, 1), weight: "b" }], mid[1], crown, "start", { halo: true });
+  if (over) s.write("groups>marks", [{ text: over, tone: "muted" }], cx, crown, "middle");
+  s.write("groups>marks", [{ text: side1(g, -1), weight: "b" }], mid[0], crown, "end", { halo: true });
+  s.write("groups>marks", [{ text: side1(g, 1), weight: "b" }], mid[1], crown, "start", { halo: true });
   for (const r of R) {
     const q = P.at[r.i]!,
       l = lines[r.i]!,

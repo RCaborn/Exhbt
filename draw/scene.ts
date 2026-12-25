@@ -37,7 +37,9 @@ import { wordsOf } from "../alike";
 import { saysUnit } from "../unit-said";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
-export type Layer = (typeof LAYERS)[number];
+export type Step = (typeof LAYERS)[number];
+/** Where a thing is drawn, back to front, and so the step it comes in with. "groups>marks" is drawn among the groups and is there from the marks on: the finished picture is the same, and the steps before it make sense. */
+export type Layer = Step | `${Step}>${Step}`;
 export type Shade = "soft" | "strong" | "quiet" | "ink";
 export type Readout = { title: string; rows: { shade?: Shade; text: string }[] };
 /** What answers a pointer: where each mark is, what it says, and the order the arrow keys take. */
@@ -61,7 +63,10 @@ export type Line = {
   tone?: "ink" | "muted";
   /** A number on a scale. */ tick?: boolean;
   /** The name of a row in a list of NAMED rows or fewer: it stays, as the numbers along a scale do. */ row?: boolean;
+  /** Bold for the finding, though it stands with its mark from the start. */ late?: boolean;
+  /** Bold from the start: the total among its parts. */ keep?: boolean;
   /** Words about no mark. */ apart?: boolean;
+  /** The step this line comes in with, where it isn't that of the words it stands among. */ at?: Layer;
   /** The clear space over it, where it starts a sentence of its own. */ over?: number;
   /** One mark of this shade before it, so a group's name is told by its marks. */ dot?: Exclude<Shade, "ink">;
 };
@@ -620,9 +625,9 @@ export const LONG_UNIT: Record<string, string> = book({
 
 export class Scene {
   readonly room: Room;
-  readonly parts: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
+  readonly parts: Record<Step, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
   /** Lines that lie behind every mark, each still shown with the step of the story it belongs to: an average runs behind its own readings. */
-  readonly under: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
+  readonly under: Record<Step, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
   readonly defs: string[] = [];
   /** The rows of a list, in the order they are drawn, and those the title picks out: a tile too low for all of them shows some (index.ts). */
   list?: {
@@ -662,6 +667,9 @@ export class Scene {
   /** Each average has its spread drawn through it, and the line under the title says so. */
   whisk = false;
   h = 0;
+  /** What stands in for the dark marks until their step, by its place in `parts.marks`: written last, when the sizes of the marks around it are known. */
+  private readonly tills = new Map<number, (sizes: readonly number[]) => string>();
+  private readonly sizes = new Set<number>();
   private uses = 0;
   /** Each path of marks, once, with its id. */ private paths = new Map<string, string>();
   readonly phone: boolean;
@@ -680,11 +688,25 @@ export class Scene {
     this.tag = this.phone ? 14 : 15;
     this.room = new Room(w, 2000);
   }
+  /** Which of `parts` and `under` come in with another step than their layer's, by "<layer><its place>" (Layer). */
+  private readonly early = new Map<string, Step>();
+  private push(from: Record<Step, string[]>, key: string, to: Layer, s: string) {
+    const [on, step] = to.split(">") as [Step, Step?],
+      at = `${key}${on}${from[on].length}`;
+    if (step && step !== on) this.early.set(at, step);
+    else this.early.delete(at);
+    from[on].push(s);
+  }
+  /**
+   * A fine line of the finding's shade is a record like the rest: it is there with the marks, soft until the finding's step (css.ts), and only its shade changes
+   * then. A line that nobody has seen before the finding is drawn on "finding>finding".
+   */
   add(layer: Layer, s: string) {
-    this.parts[layer].push(s);
+    const dark = (layer === "groups" || layer === "guides" || layer === "finding") && /^<path class="[^"]*\bgx-s-strong\b/.test(s);
+    this.push(this.parts, "", dark ? `${layer as Step}>marks` : layer, s);
   }
   behind(layer: Layer, d: string, cls: string) {
-    if (d) this.under[layer].push(`<path class="gx-l ${cls}" d="${d}"/>`);
+    if (d) this.push(this.under, "under ", layer, `<path class="gx-l ${cls}" d="${d}"/>`);
   }
   line(layer: Layer, d: string, cls: string) {
     this.add(layer, `<path class="gx-l ${cls}" d="${d}"/>`);
@@ -734,8 +756,17 @@ export class Scene {
       if (paint === "ring") s += stamp(`gx-m ${cap} gx-under`, Math.max(0.6, width - 2.1));
       return s;
     };
-    if (on !== "marks" && !o.sole) this.add("marks", `<g class="gx-till-${on}">${put("soft", shade === "strong" ? r / 1.25 : r, false)}</g>`);
-    this.add(on, put(shade, r, !!o.halo));
+    const [at, step = at] = on.split(">") as [Step, Step?];
+    if (shade !== "strong" && step === "marks" && !o.sole && !o.mean) this.sizes.add(r);
+    if ((step === "groups" || step === "finding") && !o.sole) {
+      this.tills.set(this.parts.marks.length, (sizes) => {
+        // It is as large as the marks it stands among, or its own size where they are.
+        const like = sizes.includes(r) ? r : sizes.find((q) => q < r && q > r / 1.7);
+        return `<g class="gx-till-${step}">${put(shade === "strong" ? "soft" : shade, shade === "strong" ? (like ?? r / 1.25) : r, false)}</g>`;
+      });
+      this.add("marks", "");
+    }
+    this.add(at === step ? at : on, put(shade, r, !!o.halo));
   }
   ring(layer: Layer, x: number, y: number, r: number) {
     this.add(
@@ -763,6 +794,8 @@ export class Scene {
     }
     return { w: Math.ceil(w) + 1, h: Math.ceil(h) };
   }
+  /** The names the finding is about, in small letters. */
+  hot: readonly string[] = [];
   /** The clear space between a label and a sentence under or over it. */
   get air(): number {
     return this.tag * AIR;
@@ -780,6 +813,10 @@ export class Scene {
     anchor: "start" | "middle" | "end" = "start",
     o: { halo?: boolean; hold?: boolean } = {},
   ): Box {
+    // A row's name comes in with its mark, whichever layer it is drawn in.
+    const on: Layer = !layer.includes(">") && layer !== "ground" && lines.some((l) => l.row) ? `${layer as Step}>marks` : layer;
+    // What the finding prints bold or large and shows from an earlier step is as light as its neighbours until then: see `level`.
+    const late = on.startsWith("finding>") || lines.some((l) => l.late);
     const s = this.size(lines);
     // The last number of a scale, with its unit, stands under the end of the line and half of it reaches past. It is moved in, and never cut.
     if (anchor === "middle" && lines.every((l) => l.tick) && s.w < this.w / 3) x = Math.max(s.w / 2, Math.min(x, this.w - 2 - s.w / 2));
@@ -792,14 +829,14 @@ export class Scene {
       top += l.over ?? 0;
       if (l.dot) {
         const w = this.m(l.text, z, l.weight ?? "r");
-        this.marks(layer, l.dot, [[(anchor === "start" ? x : anchor === "end" ? x - w - DOT : x - w / 2 - DOT / 2) + 4.5, top + z * 0.64]], 4.2, {
+        this.marks(on, l.dot, [[(anchor === "start" ? x : anchor === "end" ? x - w - DOT : x - w / 2 - DOT / 2) + 4.5, top + z * 0.64]], 4.2, {
           halo: !!o.halo,
           sole: true,
         });
       }
       this.add(
-        layer,
-        `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${l.row ? " gx-nm" : ""}${o.halo ? " gx-halo" : ""}" x="${r1(x + by)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`,
+        l.at ?? on,
+        `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${l.row ? " gx-nm" : ""}${o.halo ? " gx-halo" : ""}${late && (l.weight === "b" || l.weight === "f" || !on.endsWith(">marks")) ? " gx-late" : ""}${l.keep ? " gx-keep" : ""}" x="${r1(x + by)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`,
       );
       top += z * LEAD;
     }
@@ -1101,17 +1138,102 @@ export class Scene {
     );
   }
   /** `box` fits the drawing, kept in proportion, into a set width and height: the tile and the small preview. */
-  svg(at: Layer, label: string, box?: { w: number; h: number }): string {
-    const last = LAYERS.indexOf(at);
-    const body = [this.parts, this.under, this.parts]
-      .flatMap((from, k) =>
-        LAYERS.slice(k === 2 ? 1 : 0, k ? last + 1 : 1)
-          .filter((l) => from[l].length)
-          .map((l) => `<g data-layer="${l}">${from[l].join("")}</g>`),
-      )
-      .join("");
+  svg(at: Step, label: string, box?: { w: number; h: number }): string {
+    const last = LAYERS.indexOf(at),
+      sizes = [...this.sizes].sort((a, b) => b - a);
+    for (const [i, till] of this.tills) this.parts.marks[i] = till(sizes);
+    this.tills.clear();
+    const body = level(
+      [this.parts, this.under, this.parts].flatMap((from, k) =>
+        LAYERS.slice(k === 2 ? 1 : 0, k ? LAYERS.length : 1).flatMap((l) => {
+          const runs: { step: Step; html: string }[] = [];
+          from[l].forEach((html, i) => {
+            const step = this.early.get(`${from === this.under ? "under " : ""}${l}${i}`) ?? l;
+            if (!html) return;
+            if (runs.at(-1)?.step === step) runs.at(-1)!.html += html;
+            else runs.push({ step, html });
+          });
+          return runs.filter((r) => LAYERS.indexOf(r.step) <= last).map((r) => `<g data-layer="${r.step}">${r.html}</g>`);
+        }),
+      ),
+      this.hot,
+    );
     const defs = this.defs.filter((d) => body.includes(`#${/ id="([^"]+)"/.exec(d)?.[1]}"`)).join("");
     return `<svg class="gx" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r1(this.w)} ${r1(this.h)}" width="${r1(box?.w ?? this.w)}" height="${r1(box?.h ?? this.h)}" data-at="${at}" role="img" aria-label="${esc(label)}">${defs ? `<defs>${defs}</defs>` : ""}${body}</svg>`;
   }
+}
+/**
+ * The names and numbers in the steps before the finding, no louder than each other. A name printed bold among plain ones is the finding's, or one of a few it is
+ * about, so it carries "gx-hush" and is plain until the finding (css.ts). So does what comes in early for the finding ("gx-late"). Where every name is bold they are headings, and stay as they are.
+ */
+function level(runs: string[], hot: readonly string[]): string {
+  const TEXT = /<text class="(gx-t[^"]*)"([^>]*)>([^<]+)</g,
+    kind = (cls: string, text: string) =>
+      (hot.includes(text.toLowerCase()) || /^\d+ (?:day|week|month|year|hour|minute|degree)s?$/.test(text)) && !/gx-tk\b/.test(cls)
+        ? "name"
+        : /gx-mute\b/.test(cls) || (/gx-tk\b/.test(cls) && !/\p{L}{2}/u.test(text))
+          ? ""
+          : /^[^\p{L}]*\d/u.test(text) || / gx-f\b/.test(cls)
+            ? "number"
+            : /\p{L}{2}/u.test(text)
+              ? "name"
+              : "",
+    about = (text: string) => hot.some((h) => h.includes(text.toLowerCase()) || text.toLowerCase().startsWith(h));
+  /* Pale names that stand by rows, "Year 7" among them. The finding's own is as pale until then. */
+  const pale = (cls: string, text: string) => /gx-mute\b/.test(cls) && /gx-nm\b/.test(cls) && !/gx-tk\b/.test(cls) && /\p{L}{2}/u.test(text),
+    early = runs
+      .filter((r) => /^<g data-layer="(?:marks|groups|guides)">/.test(r))
+      .flatMap((r) => [...r.matchAll(TEXT)].map((q) => ({ cls: q[1]!, text: q[3]! }))),
+    pales = early.filter((q) => pale(q.cls, q.text)).length,
+    /* Names in ordinary ink that stand by rows. */ inks = early.filter(
+      (q) => kind(q.cls, q.text) === "name" && /gx-nm\b/.test(q.cls) && !/ gx-b\b/.test(q.cls),
+    ).length;
+  /* What stands on the picture from the start: a strip's own name, or the number of a place along the bottom, bold among plain ones. */
+  runs = runs.map((r) => {
+    if (!/^<g data-layer="(?:ground|marks|groups)">/.test(r)) return r;
+    const all = [...r.matchAll(TEXT)].map((q) => q[1]!),
+      ticks = all.filter((c) => /gx-tk\b/.test(c)),
+      thin = ticks.filter((c) => !/ gx-b\b/.test(c));
+    return r.replace(TEXT, (whole, cls: string, rest: string, text: string) =>
+      / gx-b\b/.test(cls) &&
+      text !== "N" &&
+      (/gx-tk\b/.test(cls) ? thin.length > ticks.length / 2 : / gx-late\b/.test(cls) && r.startsWith('<g data-layer="ground">'))
+        ? `<text class="${cls} gx-hush${/gx-tk\b/.test(cls) && thin.every((c) => /gx-mute\b/.test(c)) ? " gx-dim" : ""}"${rest}>${text}<`
+        : whole,
+    );
+  });
+  for (const step of ["marks", "groups", "guides"]) {
+    const on = (r: string) => r.startsWith(`<g data-layer="${step}">`),
+      all = runs.filter(on).flatMap((r) => [...r.matchAll(TEXT)].map((q) => ({ cls: q[1]!, text: q[3]!, is: kind(q[1]!, q[3]!) }))),
+      names = all.filter((q) => q.is === "name"),
+      bold = names.filter((q) => / gx-b\b/.test(q.cls) && !/ gx-keep\b/.test(q.cls)),
+      plain = names.length - bold.length,
+      others = all.filter((q) => q.is === "number" && !/ gx-late\b/.test(q.cls)),
+      /* "7 days" beside "28 days": names that begin with a number. */ coded = all.some(
+        (q) => !/ gx-[bf]\b/.test(q.cls) && (/gx-nm\b/.test(q.cls) ? /^[^\p{L}]*\d/u : /^\d+(?:\.\d+)? ?\p{L}|^\d+ °/u).test(q.text),
+      ),
+      few = step === "marks" ? 0 : others.filter((q) => / gx-[bf]\b/.test(q.cls)).length,
+      /* Half of them count: the second of two columns is bold in every row. */ heavy =
+        others.length > 0 && others.filter((q) => / gx-[bf]\b/.test(q.cls)).length * 2 >= others.length;
+    if (!bold.length && !few && !all.some((q) => / gx-late\b/.test(q.cls))) continue;
+    runs = runs.map((r) =>
+      !on(r)
+        ? r
+        : r.replace(TEXT, (_, cls: string, rest: string, text: string) => {
+            const is = kind(cls, text),
+              was = / gx-late\b/.test(cls),
+              dim = is === "name" && was && / gx-b\b/.test(cls) && /gx-nm\b/.test(cls) && pales > inks,
+              late =
+                is === "name" && / gx-b\b/.test(cls)
+                  ? !/ gx-keep\b/.test(cls) &&
+                    (/^[^\p{L}]*\d/u.test(text)
+                      ? coded
+                      : dim || (was && inks > 0) || (plain > 0 && (was || bold.length < plain || bold.length === 1 || about(text))))
+                  : was || (is === "number" && / gx-[bf]\b/.test(cls) && few < 3 && few < others.length);
+            return `<text class="${cls}${late ? ` gx-hush${is === "number" && heavy && / gx-[bf]\b/.test(cls) ? " gx-heavy" : dim ? " gx-dim" : ""}` : ""}"${rest}>${text}<`;
+          }),
+    );
+  }
+  return runs.join("");
 }
 export const LIMITS = PLOT_LIMITS;

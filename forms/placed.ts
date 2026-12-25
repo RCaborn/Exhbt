@@ -532,10 +532,10 @@ function key(s: Scene, g: Graph, p: Plane, within: { x: number; y: number; w: nu
   for (const y of [within.y + 4, within.y + within.h - b.h - 6])
     for (const x of [right - w, within.x + 12, (within.x + right - w) / 2])
       if (s.room.free({ x, y, w, h: b.h }, 6)) {
-        s.write("groups", lines, x + 14, y, "start", { halo: true });
+        s.write("groups>marks", lines, x + 14, y, "start", { halo: true });
         return;
       }
-  s.write("groups", lines, 14, s.h + 8);
+  s.write("groups>marks", lines, 14, s.h + 8);
   s.h += 8 + b.h;
 }
 function draw(s: Scene, g: Graph): void {

@@ -965,7 +965,7 @@ function draw(s: Scene, g: Graph): void {
     if (n) s.write("finding", [{ text: n }], x0 + vw, Z * LEAD + 9);
   }
   nm.forEach((_, k) => {
-    if (lines[k]!.length) beside(s, on(k) ? "finding" : "groups", lines[k]!, 0, mid(k));
+    if (lines[k]!.length) beside(s, on(k) ? "finding>marks" : "groups>marks", lines[k]!, 0, mid(k));
   });
   // The rows the title names say their number, with a dotted run over the days it counts.
   for (const r of R.filter((q) => hot.includes(q.i) && !q.none)) {
@@ -1049,8 +1049,8 @@ function draw(s: Scene, g: Graph): void {
         A = { x: X, y: y - Z * LEAD, w: s.size(a).w, h: Z * LEAD },
         B = { x: X, y, w: s.size(b).w, h: Z * LEAD };
       if (clear.fits(A, 1) && clear.fits(B, 1)) {
-        s.write("groups", a, A.x, A.y, "start", { halo: true });
-        s.write("groups", b, B.x, B.y, "start", { halo: true });
+        s.write("groups>marks", a, A.x, A.y, "start", { halo: true });
+        s.write("groups>marks", b, B.x, B.y, "start", { halo: true });
         break;
       }
     }
@@ -1059,7 +1059,7 @@ function draw(s: Scene, g: Graph): void {
     for (const r of R)
       if (r.open || r.none)
         clear.put(
-          "guides",
+          "guides>marks",
           [{ text: r.none ? "undated" : both ? "unfinished" : "still going", size: Z, tone: "muted" }],
           [
             { x: Math.max(x(main1(r)[1] + last1(g)), x(r.a[1])) + 8, y: mid(r.lane), ay: 0.5 },

@@ -138,7 +138,12 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
   /* the ground */
   if (words)
     P.forEach((p, k) =>
-      s.write("ground", [{ text: p, weight: A.dark.length ? (A.dark.some((d) => d.place === k) ? "b" : "r") : "b" }], panes[k]!.x0, 0),
+      s.write(
+        "ground",
+        [{ text: p, weight: A.dark.length ? (A.dark.some((d) => d.place === k) ? "b" : "r") : "b", late: A.dark.length > 0 }],
+        panes[k]!.x0,
+        0,
+      ),
     );
   for (const r of rows) {
     for (const p of panes)
@@ -151,7 +156,7 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
     for (const t of r.ticks) s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], left - 8, r.y(t.v) - z * 0.62, "end");
     const bold = r.S.some(lit),
       nm = r.name,
-      b = s.write("ground", [{ text: r.unit ? `${nm},` : nm, size: z + (bold ? 1 : 0), weight: bold ? "b" : "r" }], 0, r.head);
+      b = s.write("ground", [{ text: r.unit ? `${nm},` : nm, size: z + (bold ? 1 : 0), weight: bold ? "b" : "r", late: bold }], 0, r.head);
     if (r.unit)
       s.write(
         "ground",
@@ -331,7 +336,7 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
       [u, v] = [Math.min(xOf(lag.a), xOf(lag.b)), Math.max(xOf(lag.a), xOf(lag.b))],
       lower = ys[0]!.top > ys[1]!.top ? ys[0]! : ys[1]!,
       yy = words ? lower.head - BAND / 2 - 3 : lower.top - GAP / 2;
-    s.line("finding", `M${r1(u)} ${r1(yy)}H${r1(v)}M${r1(u)} ${r1(yy - 6)}v12M${r1(v)} ${r1(yy - 6)}v12`, "gx-run gx-s-strong");
+    s.line("finding>finding", `M${r1(u)} ${r1(yy)}H${r1(v)}M${r1(u)} ${r1(yy - 6)}v12M${r1(v)} ${r1(yy - 6)}v12`, "gx-run gx-s-strong");
     if (words) {
       const fits = (size: number) => {
           const l = [{ text: lagSaid(lag), size, weight: "f" as const }],
@@ -513,7 +518,7 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
   for (const m of lag
     ? []
     : marks.filter((q, i) => !P.length && rows.length > 1 && (!i || q.s !== marks[0]!.s || q.why === "over" || q.why === "at")))
-    upright(s, "guides", xOf(m), top, foot, "gx-tick", true);
+    upright(s, "guides>finding", xOf(m), top, foot, "gx-tick", true);
   s.h = Math.ceil(tall ? tall : end + 4);
   answers(s, f, g, hits, first);
 }

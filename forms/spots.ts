@@ -470,10 +470,10 @@ function draw(s: Scene, g: Graph): void {
     if (free > wide + 24) {
       const y0 = e?.side === "south" ? box.y + box.h - s.size(A).h : box.y + 4;
       s.write("finding", A, box.x + box.w + 22, y0);
-      if (B) s.write("groups", B, box.x + box.w + 22, e?.side === "south" ? box.y + 4 : box.y + box.h - s.size(B).h);
+      if (B) s.write("groups>finding", B, box.x + box.w + 22, e?.side === "south" ? box.y + 4 : box.y + box.h - s.size(B).h);
     } else {
       s.write("finding", A, 0, s.h + 6);
-      if (B) s.write("groups", B, s.w / 2 + 4, s.h + 6);
+      if (B) s.write("groups>finding", B, s.w / 2 + 4, s.h + 6);
       s.h += 6 + Math.max(s.size(A).h, B ? s.size(B).h : 0);
     }
   }

@@ -2,7 +2,7 @@ import { plainName } from "../../num";
 import { cap, has, headed, kept, low, nice, number, r1, say, scale, set, ticks, word, type Axis } from "../kit";
 import type { Around, Fault, Form, Graph, Made, Material, Offer, Readout, Scene, Sheet, Table, Told, Vouched } from "../types";
 import type { Col } from "../../table";
-import type { Line, Shade } from "../../draw/scene";
+import type { Layer, Line, Shade } from "../../draw/scene";
 
 /**
  * What the pictures of `family` share: a line for each of several things along steps that have an order. Each is a Kin, and the recipe keeps which in `set.kind`:
@@ -280,7 +280,7 @@ export function footSteps(g: Graph, s: Scene, xs: readonly number[], wide: numbe
 }
 export const poly = (p: readonly P[]): string => (p.length > 1 ? `M${p.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}` : "");
 /** A line through a run in one shade, with its room held. */
-export function ran(s: Scene, layer: "marks" | "finding" | "guides", shade: Shade, p: readonly P[], width: number, cls = ""): void {
+export function ran(s: Scene, layer: Layer, shade: Shade, p: readonly P[], width: number, cls = ""): void {
   if (p.length < 2) return;
   s.add(layer, `<path class="gx-l gx-fine gx-s-${shade}${cls}" style="--w:${r1(width)}px" d="${poly(p)}"/>`);
   for (let i = 1; i < p.length; i++) s.room.line(p[i - 1]!, p[i]!, width / 2 + 1);

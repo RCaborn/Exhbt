@@ -278,9 +278,9 @@ function draw(s: Scene, g: Graph): void {
       if (put.quiet.length) s.marks("marks", "quiet", put.quiet, r, { halo: false });
       const mids = p.mids.flatMap((v, k) => (v === null ? [] : [[xs[k]!, y(v)] as [number, number]]));
       const path = mids.map(([a, b], k) => `${k ? "L" : "M"}${r1(a)} ${r1(b)}`).join("");
-      s.line("finding", path, "gx-under gx-halo");
-      fine(s, "finding", "strong", path, 3.4);
-      dots(s, "finding", "strong", mids, 5);
+      s.line("finding>finding", path, "gx-under gx-halo");
+      fine(s, "finding>finding", "strong", path, 3.4);
+      s.marks("finding", "strong", mids, 5, { halo: true, sole: true });
       if (pair)
         p.mids.forEach((v, k) => {
           if (v === null) return;
@@ -312,8 +312,8 @@ function draw(s: Scene, g: Graph): void {
           s.room.dot(xs[a]! + q.x, q.y);
         }
         const v = p.mids[a]!;
-        s.line("finding", `M${r1(xs[a]! - half)} ${r1(y(v))}H${r1(xs[a]! + half)}`, "gx-under gx-halo");
-        fine(s, "finding", "ink", `M${r1(xs[a]! - half)} ${r1(y(v))}H${r1(xs[a]! + half)}`, 2.6);
+        s.line("finding>guides", `M${r1(xs[a]! - half)} ${r1(y(v))}H${r1(xs[a]! + half)}`, "gx-under gx-halo");
+        fine(s, "finding>guides", "ink", `M${r1(xs[a]! - half)} ${r1(y(v))}H${r1(xs[a]! + half)}`, 2.6);
       });
     }
     if (!pair) {
@@ -331,7 +331,9 @@ function draw(s: Scene, g: Graph): void {
           own = [...want].every((q) => q === k || q < 0 || Math.abs(xs[q]! - xs[k]!) >= (mine + (lines ? W[q]! : mine)) / 2 + 8),
           t: Line[] = [{ text: told(v), size: loud && own ? size : z, weight: loud && own ? "f" : "b" }],
           half = s.size(t).w / 2;
-        s.write("finding", t, Math.max(left - 6 + half, Math.min(s.w - half, xs[k]!)), top - 6 - s.size(t).h, "middle", { halo: true });
+        s.write(lines ? "finding" : "finding>guides", t, Math.max(left - 6 + half, Math.min(s.w - half, xs[k]!)), top - 6 - s.size(t).h, "middle", {
+          halo: true,
+        });
       });
     }
     const names = X.length === A.length && !pair;
@@ -671,8 +673,8 @@ export const people: Form = {
           0.9,
         );
         const m = p.mids.flatMap((v, k) => (v === null ? [] : [[xs[k]!, y(v)] as [number, number]]));
-        fine(s, "finding", "strong", `M${m.map((q) => q.map(r1).join(" ")).join("L")}`, 3);
-        dots(s, "finding", "strong", m, 3.6);
+        fine(s, "finding>finding", "strong", `M${m.map((q) => q.map(r1).join(" ")).join("L")}`, 3);
+        s.marks("finding", "strong", m, 3.6, { halo: true, sole: true });
         m.forEach(([x, py]) => marks.push({ x, y: py, k: 0, shade: "strong" }));
       } else
         A.forEach((_, a) => {
@@ -693,7 +695,8 @@ export const people: Form = {
           );
           S.forEach((q) => marks.push({ x: xs[a]! + q.x, y: q.y, k: Math.max(0, q.k), shade }));
           const v = p.mids[a];
-          if (v !== null && v !== undefined) fine(s, "finding", "ink", `M${r1(xs[a]! - slot * 0.4)} ${r1(y(v))}H${r1(xs[a]! + slot * 0.4)}`, 2);
+          if (v !== null && v !== undefined)
+            fine(s, "finding>guides", "ink", `M${r1(xs[a]! - slot * 0.4)} ${r1(y(v))}H${r1(xs[a]! + slot * 0.4)}`, 2);
         });
     });
     answers(s, people, g, marks);

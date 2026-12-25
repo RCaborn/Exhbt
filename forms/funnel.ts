@@ -336,7 +336,7 @@ function draw(s: Scene, g: Graph): void {
         a = L.y(Math.min(...l.map((r) => r.se))) - 7,
         b = L.y(Math.max(...l.map((r) => r.se))) + 7,
         x = L.x.at(v);
-      s.line(lead ? "finding" : "guides", `M${r1(x)} ${r1(a)}V${r1(b)}`, `gx-l gx-run gx-s-${lead ? "strong" : "soft"} gx-level`);
+      s.line(lead ? "finding>finding" : "guides", `M${r1(x)} ${r1(a)}V${r1(b)}`, `gx-l gx-run gx-s-${lead ? "strong" : "soft"} gx-level`);
       s.room.line([x, a], [x, b], 2);
       const lines = [
           { text: number(v, 2), size: s.phone ? 23 : 28, weight: "f" as const, ...(lead ? {} : { tone: "muted" as const }) },
@@ -372,7 +372,7 @@ function draw(s: Scene, g: Graph): void {
         if (free.length) break;
       }
       const put = free[0];
-      if (put) s.write(lead ? "finding" : "groups", lines, put.x, put.y, "start", { halo: true });
+      if (put) s.write(lead ? "finding>guides" : "groups>guides", lines, put.x, put.y, "start", { halo: true });
       else s.below.push(`The ${l.length} ${small ? "smaller" : "larger"} ${many(g)} average ${number(v, 2)}.`);
     }
   if (!hot)
@@ -405,7 +405,7 @@ function draw(s: Scene, g: Graph): void {
   if (foots.length) {
     const wide = foots.some((l) => s.size(l).w > s.w / 2 - 6);
     for (const [k, l] of foots.entries())
-      s.write(k ? "groups" : "finding", l, wide || !k ? 0 : s.w / 2 + 4, s.h + 6 + (wide && k ? s.size(foots[0]!).h + 6 : 0));
+      s.write(k ? "groups>guides" : "finding", l, wide || !k ? 0 : s.w / 2 + 4, s.h + 6 + (wide && k ? s.size(foots[0]!).h + 6 : 0));
     s.h += 6 + (wide ? s.size(foots[0]!).h + s.size(foots[1]!).h + 6 : s.size(foots[0]!).h);
   }
   void z;

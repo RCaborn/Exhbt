@@ -420,7 +420,12 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
   const place = (b: Bar, k: number, max: number): Put => {
     const lead = on(b) === "strong",
       w = lead ? ("b" as const) : ("r" as const),
-      name = fitRows(s, g.brief ? short(b.name) : b.name, Math.max(max, widest(s, b.name, w)), w, 5).map((text) => ({ text, weight: w, row: true })),
+      name = fitRows(s, g.brief ? short(b.name) : b.name, Math.max(max, widest(s, b.name, w)), w, 5).map((text) => ({
+        text,
+        weight: w,
+        row: true,
+        late: lead,
+      })),
       one = lead && hot.length === 1,
       value: Line = { text: signed(g, b.v), weight: one ? "f" : "b", size: one ? big : z },
       rise = b.to > b.from,
@@ -473,10 +478,10 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
     const side = k ? ("end" as const) : ("start" as const),
       px = b.role === "stop" ? x(k) : k ? s.w - EDGE : left,
       an = b.role === "stop" ? ("middle" as const) : side;
-    s.write("groups", [{ text: tot(g, b.v), weight: "b", size: 17 }], px, (b.v < 0 && !q.cut ? base : y(b.to)) - 8 - 17 * LEAD, an);
+    s.write("groups>marks", [{ text: tot(g, b.v), weight: "b", size: 17 }], px, (b.v < 0 && !q.cut ? base : y(b.to)) - 8 - 17 * LEAD, an);
     const at = s.write(
       "groups",
-      fitRows(s, g.brief ? short(b.name) : b.name, wide * 1.7, "b", 3).map((text) => ({ text, weight: "b" as const, row: true })),
+      fitRows(s, g.brief ? short(b.name) : b.name, wide * 1.7, "b", 3).map((text) => ({ text, weight: "b" as const, row: true, keep: true })),
       px,
       foot + 8,
       an,
@@ -500,7 +505,7 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
       at = [y0 + 2, (y0 + y1) / 2 - sz.h / 2, y1 - sz.h - 2, y0 - sz.h * 0.4]
         .map((yy) => ({ x: px + 12, y: yy, w: sz.w, h: sz.h }))
         .find((p) => p.y >= 0 && p.x + p.w < s.w && !all.some((h) => meets(p, h, 5)));
-    s.line("guides", `M${r1(px - 5)} ${r1(y0)}H${r1(px)}V${r1(y1)}H${r1(px - 5)}`, "gx-level");
+    s.line("guides>finding", `M${r1(px - 5)} ${r1(y0)}H${r1(px)}V${r1(y1)}H${r1(px - 5)}`, "gx-level");
     held.push({ x: px - 6, y: y0 - 2, w: 9, h: y1 - y0 + 4 });
     if (at) {
       s.write("finding", lines, at.x, at.y, "start", { halo: true });
@@ -517,7 +522,14 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
       }
     }
   for (const p of puts) {
-    s.write(on(B[p.k]!) === "strong" ? "finding" : "groups", p.L, p.x + p.w / 2, p.y, "middle", { halo: true });
+    // The number set large is the finding's, and the names round it are the marks'.
+    let at = p.y;
+    for (const l of p.L) {
+      s.write(on(B[p.k]!) !== "strong" ? "groups>marks" : l.weight === "f" ? "finding" : "finding>marks", [l], p.x + p.w / 2, at, "middle", {
+        halo: true,
+      });
+      at += (l.over ?? 0) + (l.size ?? s.tag) * LEAD;
+    }
     reached = Math.max(reached, p.y + p.h);
   }
   s.h = reached + 4;
@@ -569,9 +581,15 @@ function lying(s: Scene, f: Form, g: Graph, B: Bar[]): void {
       w = lead || !step ? ("b" as const) : ("r" as const),
       one = lead && hot.length === 1,
       value: Line = { text: step ? signed(g, b.v) : tot(g, b.v), weight: one ? "f" : "b", size: one ? big : z },
-      layer = lead ? ("finding" as const) : ("groups" as const),
+      layer = one ? ("finding" as const) : lead ? ("finding>marks" as const) : ("groups>marks" as const),
       vw = s.size([value]).w,
-      name = fitRows(s, g.brief ? short(b.name) : b.name, s.phone ? s.w - vw - 14 : names - 12, w, 2).map((text) => ({ text, weight: w, row: true }));
+      name = fitRows(s, g.brief ? short(b.name) : b.name, s.phone ? s.w - vw - 14 : names - 12, w, 2).map((text) => ({
+        text,
+        weight: w,
+        row: true,
+        late: lead && step,
+        ...(step ? {} : { keep: true }),
+      }));
     const h = s.phone ? name.length * row + (one ? 5 : 0) : Math.max(name.length * row, 22),
       top = y;
     const mid = s.phone ? top + h + 4 + half : top + h / 2 + 2;
@@ -598,7 +616,7 @@ function lying(s: Scene, f: Form, g: Graph, B: Bar[]): void {
         lines: Line[] = [{ text: signed(g, e - p), weight: "f", size: big }],
         num = s.size(lines),
         cx = Math.max((s.phone ? 0 : names + 9) + num.w / 2, Math.min(s.w - EDGE - num.w / 2, (x0 + x1) / 2));
-      s.line("guides", `M${r1(x0)} ${r1(by - 5)}V${r1(by)}H${r1(x1)}V${r1(by - 5)}`, "gx-level");
+      s.line("guides>finding", `M${r1(x0)} ${r1(by - 5)}V${r1(by)}H${r1(x1)}V${r1(by - 5)}`, "gx-level");
       const words = together(s, g, R, 400)[0]!,
         all = num.w + 8 + s.m(words, z, "r"),
         fits = all < s.w - EDGE - (s.phone ? 0 : names + 9),

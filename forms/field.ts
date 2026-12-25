@@ -1322,7 +1322,11 @@ function draw(s: Scene, g: Graph): void {
     list.forEach((q, i) => {
       s.write("finding", q.lines, x, at[i]!, "start");
       if (q.lead && !(tabY !== null && Math.abs(tabY - q.lead) < T * 1.3))
-        s.line("guides", `M${r1(p.r + 3)} ${r1(q.lead)}H${r1(p.r + tab)}L${r1(x - 4)} ${r1(at[i]! + (q.lines[0]!.size ?? T) * 0.62)}`, "gx-lead");
+        s.line(
+          "guides>finding",
+          `M${r1(p.r + 3)} ${r1(q.lead)}H${r1(p.r + tab)}L${r1(x - 4)} ${r1(at[i]! + (q.lines[0]!.size ?? T) * 0.62)}`,
+          "gx-lead",
+        );
     });
   }
   let y = footAxis(s, p.x, axisTicks(g, "x", p.r - p.l), p.b, p.l, p.r, xName);

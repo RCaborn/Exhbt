@@ -509,7 +509,13 @@ function apart1(names: string[]): string[] {
   while (names.length > 1 && W.every((w) => w.length > k + 1 && w.at(-1 - k)!.toLowerCase() === W[0]!.at(-1 - k)!.toLowerCase())) k++;
   const out = W.map((w) => w.slice(0, w.length - k).join(" "));
   // "No reminder" without its last word is "No", which names nothing.
-  return k && new Set(out).size === out.length && !out.some((o) => /^(?:no|non|not|with|without|any|other|the|an?|on|in|at|under|over|by|after|before|below|above|aged|first|second|third|last)$/i.test(o)) ? out : names;
+  return k &&
+    new Set(out).size === out.length &&
+    !out.some((o) =>
+      /^(?:no|non|not|with|without|any|other|the|an?|on|in|at|under|over|by|after|before|below|above|aged|first|second|third|last)$/i.test(o),
+    )
+    ? out
+    : names;
 }
 /** The moment the words are about: the first the title names, then the note's, then the one in the write-up whose numbers are the picture's own. */
 function chosen(told: Told, text: string, unit: string, bare: Graph): { at?: number; half?: boolean } {
@@ -876,7 +882,10 @@ function draw(s: Scene, g: Graph): void {
     quiet = read.filter((r) => !loud.includes(r));
   for (const r of loud) {
     clear.bar(X - 6, r.y - 6, X + 6, r.y + 6, 1);
-    s.marks(r.c === front ? "finding" : "guides", shade(r.c), [[X, r.y]], r.c === front ? 6 : 5.2, { halo: true, sole: true });
+    s.marks(r.c === front ? "finding" : front ? "guides>finding" : "guides", shade(r.c), [[X, r.y]], r.c === front ? 6 : 5.2, {
+      halo: true,
+      sole: true,
+    });
   }
   // The moment itself is said at the head of its line, and the numbers stand off the lines on the side with air.
   const head = [{ text: when(g, at, true), tone: "muted" as const }],
@@ -918,7 +927,12 @@ function draw(s: Scene, g: Graph): void {
         : room
           ? [...up.map((p) => ({ x: X - (p.x - X), y: p.y, ax: 1 as const, ay: 1 as const })), ...up, ...dn]
           : [...up, ...dn],
-      layer = r.c === front ? ("finding" as const) : ("groups" as const);
+      layer =
+        r.c === front
+          ? ("finding" as const)
+          : front
+            ? /* The shares are set against each other, so they come together. */ ("groups>finding" as const)
+            : ("groups>guides" as const);
     void (
       clear.put(layer, lines, spots) ||
       clear.put(
@@ -932,7 +946,7 @@ function draw(s: Scene, g: Graph): void {
   });
   for (const r of quiet)
     clear.put(
-      "groups",
+      "groups>guides",
       [{ text: pct(r.s), tone: "muted" }],
       [8, 14, 22].flatMap((d) => [
         { x: X + d, y: r.y - 3, ay: 1 as const },
@@ -954,7 +968,7 @@ function draw(s: Scene, g: Graph): void {
       const l = lines(c, 150),
         e = f.y(c.steps.at(-1)!.s);
       return !!clear.put(
-        "groups",
+        "groups>marks",
         l,
         [
           { x: x + 9, y: e, ay: 0.5 },
@@ -977,9 +991,9 @@ function draw(s: Scene, g: Graph): void {
       for (const d of [16, 26, 38, 52, 68])
         for (const p of at)
           for (const up of [1, -1] as const) {
-            const b = clear.put("groups", l, [{ x: p.x, y: p.y - up * d, ax: 0.5, ay: up === 1 ? 1 : 0 }], 3);
+            const b = clear.put("groups>marks", l, [{ x: p.x, y: p.y - up * d, ax: 0.5, ay: up === 1 ? 1 : 0 }], 3);
             if (!b) continue;
-            s.line("guides", `M${r1(p.x)} ${r1(up === 1 ? b.y + b.h + 1 : b.y - 1)}V${r1(p.y - up * 3)}`, "gx-lead");
+            s.line("guides>marks", `M${r1(p.x)} ${r1(up === 1 ? b.y + b.h + 1 : b.y - 1)}V${r1(p.y - up * 3)}`, "gx-lead");
             return true;
           }
       return false;
@@ -1005,7 +1019,7 @@ function draw(s: Scene, g: Graph): void {
         });
         for (const e of E) e.y = Math.max(top + e.h / 2 - 8, Math.min(foot - e.h / 2 + 4, e.y));
       }
-      for (const e of E) beside(s, "groups", e.l, right + 12, e.y);
+      for (const e of E) beside(s, "groups>marks", e.l, right + 12, e.y);
     } else
       for (const c of [...named].sort((a, b) => Number(main(b)) - Number(main(a))))
         if (!ownEnd(c) && !along(s, g, c, C, f, clear, lines(c, 150)) && !(c === front && led(c))) lost.push(c);
@@ -1086,7 +1100,7 @@ function draw(s: Scene, g: Graph): void {
   if (key) {
     const l = fitRows(s, label(key), s.w - EDGE - 34, "b", 2).map((text) => ({ text, weight: "b" as const })),
       y = s.h + 8;
-    s.line("finding", `M2 ${r1(y + (z * LEAD) / 2)}h22`, "gx-run gx-s-strong");
+    s.line("finding>finding", `M2 ${r1(y + (z * LEAD) / 2)}h22`, "gx-run gx-s-strong");
     s.write("finding", l, 32, y, "start");
     s.h = y + s.size(l).h + 4;
   }
@@ -1123,7 +1137,7 @@ function along(s: Scene, g: Graph, c: Curve, C: Curve[], f: Frame, clear: Clear,
     }
   }
   return !!clear.put(
-    "groups",
+    "groups>marks",
     l as never,
     spots.sort((a, b) => a.cost - b.cost),
     each(g) ? 3 : 1,
@@ -1364,19 +1378,20 @@ export const stay: Form = {
       return C[0]!.half !== null
         ? `Half${who ? ` of the ${who}` : ""} had gone by ${when(g, C[0]!.half)}`
         : `${pct(R[0]?.v ?? C[0]!.steps.at(-1)!.s)}${who ? ` of the ${who}` : ""} were still there at ${when(g, at)}`;
-    /* "No reminder had 75% left" says that nobody had: the one with a name of its own is spoken of first, and the other is what it is set against. */ const none = (
-        q: (typeof R)[number],
-      ) => /^(?:no|not|none|nobody|nothing|never|neither|without)\b/i.test(q.c.name),
+    /* "No reminder had 75% left" says that nobody had: the one with a name of its own is spoken of first, and the other is what it is set against. */ const none =
+        (q: (typeof R)[number]) => /^(?:no|not|none|nobody|nothing|never|neither|without)\b/i.test(q.c.name),
       [a, b] = none(R[0]!) && !none(R.at(-1)!) ? [R.at(-1)!, R[0]!] : [R[0]!, R.at(-1)!],
       /* "With a mentor" and "Under 30" say how or who, and stand after what they are said of. */ where = [a, b].every((q) =>
         /^(?:with|without|on|in|at|under|over|by|after|before|below|above|no|not|none|nobody|nothing|never|neither)\b/i.test(q.c.name),
       ),
       nm = (c: Curve) => (where || /^(?:none|nobody)$/i.test(c.name) ? c.name.charAt(0).toLowerCase() + c.name.slice(1) : inWords(c.name)),
-      /* "80% of women were left", and "Text reminder had 80% left": a way of doing it isn't who was left. */ who1 = isPlural(a.c.name) && isPlural(b.c.name),
+      /* "80% of women were left", and "Text reminder had 80% left": a way of doing it isn't who was left. */ who1 =
+        isPlural(a.c.name) && isPlural(b.c.name),
       one1 = where
         ? `${pct(a.v)} were left at ${when(g, at)} ${/^(?:no|not|none|nobody|nothing|never|neither)\b/i.test(a.c.name) ? "with " : ""}${nm(a.c)}`
         : who1
-          ? `${pct(a.v)} of ${nm(a.c)} were left at ${when(g, at)}` : `${cap(a.c.name)} had ${pct(a.v)} left at ${when(g, at)}`,
+          ? `${pct(a.v)} of ${nm(a.c)} were left at ${when(g, at)}`
+          : `${cap(a.c.name)} had ${pct(a.v)} left at ${when(g, at)}`,
       two = `${one1}, against ${pct(b.v)} ${where ? "" : who1 ? "of " : "for "}${nm(b.c)}`;
     return words(two) <= 14 ? two : one1;
   },

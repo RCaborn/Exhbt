@@ -680,14 +680,14 @@ function draw(s: Scene, g: Graph): void {
   if (soft.length) s.marks("marks", "soft", soft, L.rad, { halo: false });
   if (strong.length) s.marks("finding", "strong", strong, L.rad, { halo: false });
   for (const h of L.heaps) if (h.pts.length) s.room.hold({ x: h.x0, y: h.top, w: h.x1 - h.x0, h: foot - h.top }, "mark");
-  s.line("guides", `M${r1(A + 1)} ${r1(foot + bar + 5)}V${r1(foot + bar)}H${r1(Math.max(B - 1, A + 4))}V${r1(foot + bar + 5)}`, "gx-lead");
+  s.line("guides>finding", `M${r1(A + 1)} ${r1(foot + bar + 5)}V${r1(foot + bar)}H${r1(Math.max(B - 1, A + 4))}V${r1(foot + bar + 5)}`, "gx-lead");
   s.write("finding", words, cx, foot + below - 5 - box.h, "middle", { halo: true });
-  if (below < bar - 12) s.line("guides", `M${r1((A + B) / 2)} ${r1(foot + below - 2)}V${r1(foot + bar)}`, "gx-lead");
+  if (below < bar - 12) s.line("guides>finding", `M${r1((A + B) / 2)} ${r1(foot + below - 2)}V${r1(foot + bar)}`, "gx-lead");
   if (printed)
     L.heaps.forEach((h, k) => {
       if (S[k]!.n && !(a === b && k === a))
         s.write(
-          k >= a && k <= b ? "finding" : "groups",
+          k >= a && k <= b ? "finding>groups" : "groups",
           [{ text: number(S[k]!.n), ...(k >= a && k <= b ? { weight: "b" as const } : { tone: "muted" as const }) }],
           (h.x0 + h.x1) / 2,
           h.top - z * LEAD + 1,

@@ -344,7 +344,7 @@ export const parts: Kin = {
     order.forEach((r, k) => {
       const hot = v.hot.includes(r),
         m = mids.get(r.name)!;
-      s.line(hot ? "finding" : "groups", `M${r1(right + 4)} ${r1(m)}L${r1(nx - 5)} ${r1(at[k]!)}`, "gx-lead");
+      s.line(hot ? "finding>marks" : "groups>marks", `M${r1(right + 4)} ${r1(m)}L${r1(nx - 5)} ${r1(at[k]!)}`, "gx-lead");
       s.write(hot ? "finding" : "groups", [{ text: endText(r), row: true, ...(hot ? { weight: "b" as const } : {}) }], nx, at[k]! - z * 0.62);
     });
     if (v.hot.length) {

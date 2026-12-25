@@ -253,7 +253,7 @@ function paint(s: Scene, g: Graph, D: Dot[], x: (v: number) => number, y: (v: nu
   const top = climb(g, D, hot);
   if (hot && top.length) {
     fine(s, "marks", "soft", stem([hot]), 1.5 * k);
-    fine(s, "finding", "strong", [hot, ...top].map((d, i) => `${i ? "L" : "M"}${r1(x(d.x))} ${r1(y(d.y))}`).join(""), 2.8 * k);
+    fine(s, "finding>groups", "strong", [hot, ...top].map((d, i) => `${i ? "L" : "M"}${r1(x(d.x))} ${r1(y(d.y))}`).join(""), 2.8 * k);
   } else if (hot) fine(s, "finding", "strong", stem([hot]), 2.4 * k);
   const by = new Map<number, [number, number][]>();
   for (const d of D) if (d !== hot) by.set(Number(r1(rad(d))), [...(by.get(Number(r1(rad(d)))) ?? []), [x(d.x), y(d.y)]]);
@@ -329,9 +329,10 @@ function draw(s: Scene, g: Graph): void {
       if (climb(g, D, hot).length) {
         // Its words stand over the line where nothing below it has room for them. The climb ends in the corner, and that end can be reached without crossing the line.
         const from = xx + s.m(n, big, "f") + 7;
-        if (xx + q.w <= x(hot.x)) s.line("guides", `M${r1(from)} ${r1(yy + big * 0.62)}L${r1(right - rad(D[D.length - 1]!) - 4)} ${r1(y(100) + 2)}`, "gx-lead");
+        if (xx + q.w <= x(hot.x))
+          s.line("guides>finding", `M${r1(from)} ${r1(yy + big * 0.62)}L${r1(right - rad(D[D.length - 1]!) - 4)} ${r1(y(100) + 2)}`, "gx-lead");
       } else if (gap > 40 && y(hot.x) > yy && y(hot.x) < yy + q.h)
-        s.line("guides", `M${r1(x(hot.x) - (low1 ? 4 : -4))} ${r1(y(hot.x))}H${r1(low1 ? xx + q.w + 5 : xx - 5)}`, "gx-lead");
+        s.line("guides>finding", `M${r1(x(hot.x) - (low1 ? 4 : -4))} ${r1(y(hot.x))}H${r1(low1 ? xx + q.w + 5 : xx - 5)}`, "gx-lead");
       break;
     }
   }

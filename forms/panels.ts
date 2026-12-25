@@ -735,7 +735,7 @@ function draw(s: Scene, g: Graph): void {
         );
       own(s, g, q, X, Y, strong, marks, rad, foot);
       s.write(
-        "groups",
+        "groups>marks",
         nameRows[k]!.map((text) => ({ text, weight: "b" as const })),
         x0,
         y0 + nameH - nameRows[k]!.length * z * LEAD,
@@ -750,7 +750,7 @@ function draw(s: Scene, g: Graph): void {
                 return i < 0 ? "" : say(q.y[i]!, statDp(g), u);
               })();
         if (v) {
-          const b = s.write(strong ? "finding" : "groups", [{ text: v, size: big, weight: "f" }], x0, y0 + nameH, "start");
+          const b = s.write(strong ? "finding>groups" : "groups", [{ text: v, size: big, weight: "f" }], x0, y0 + nameH, "start");
           const tail =
             k === 0 && !g.brief
               ? pk.length
@@ -801,7 +801,7 @@ function draw(s: Scene, g: Graph): void {
             x = Math.max(x0 + w, Math.min(x1 - w, X(m.v)));
           if (taken.some(([p, q1]) => x + w > p && x - w < q1)) continue;
           s.write(
-            "guides",
+            m.v === lineAt ? "guides" : "guides>marks",
             [{ text: m.text, size: z, ...(m.quiet ? { tone: "muted" as const } : { weight: "b" as const }), tick: true }],
             x,
             foot + 6,

@@ -361,8 +361,8 @@ function draw(s: Scene, g: Graph): void {
       count: Line = { text: lead ? `${number(r.n)} of ${number(q.all)}` : number(r.n), tone: "muted" };
     if (over) {
       const tall = Math.max(row * lines.length, s.size(right).h);
-      s.write("groups", lines, 0, y + tall - row * lines.length, "start");
-      const b = s.write(lead ? "finding" : "groups", right, end, y + tall - s.size(right).h + (lead && one ? 3 : 0), "end");
+      s.write("groups>marks", lines, 0, y + tall - row * lines.length, "start");
+      const b = s.write(lead ? "finding>groups" : "groups", right, end, y + tall - s.size(right).h + (lead && one ? 3 : 0), "end");
       if (!r.silent) s.write("groups", [{ text: count.text, tone: "muted" }], b.x - 8, y + tall - row, "end");
       y += tall + 3;
       put(r, x0, y);
@@ -374,9 +374,9 @@ function draw(s: Scene, g: Graph): void {
       c = y + tall / 2,
       x = put(r, x0, c - strip / 2);
     if (own) pale.push(...fillIn(marksOf(q.all, per), h, p, x0, c - strip / 2, n));
-    beside(s, lead ? "finding" : "groups", lines, 0, c);
+    beside(s, lead ? "finding>marks" : "groups>marks", lines, 0, c);
     const at = own ? x0 + Math.ceil(marksOf(q.all, per) / h) * p : x,
-      b = beside(s, lead ? "finding" : "groups", right, at + 9, c);
+      b = beside(s, lead ? "finding>groups" : "groups", right, at + 9, c);
     let e = b.x + b.w;
     if (q.several && !s.phone && !r.silent)
       e = Math.max(
@@ -421,7 +421,7 @@ function draw(s: Scene, g: Graph): void {
     y += hh * p + gap;
     beside(
       s,
-      tail ? "finding" : "groups",
+      tail ? "finding>marks" : "groups>marks",
       [{ text: `${rest.length} more`, ...(tail ? { weight: "b" as const } : { tone: "muted" as const }) }],
       0,
       (y1 + y - gap) / 2,
@@ -473,7 +473,7 @@ function draw(s: Scene, g: Graph): void {
     }
     if (q.few) s.line("finding", a, `gx-run gx-s-${q.sum ? "strong" : "soft"}`);
     if (q.few) {
-      s.line(q.sum ? "finding" : "guides", `M0 ${r1(ruled)}H${r1(x(top(q, q.few)))}`, q.sum ? "gx-axis" : "gx-axis gx-guide");
+      s.line(q.sum ? "finding" : "guides>finding", `M0 ${r1(ruled)}H${r1(x(top(q, q.few)))}`, q.sum ? "gx-axis" : "gx-axis gx-guide");
       s.marks("finding", q.sum ? "strong" : "soft", [[x(top(q, q.few)), ruled]], 4.4, { halo: true, sole: true });
     }
     s.room.hold({ x: pL - 8, y: 0, w: end - pL + 8, h: foot }, "mark");
@@ -490,7 +490,7 @@ function draw(s: Scene, g: Graph): void {
       end,
       "running total",
     );
-  } else if (ruled > 0) s.line(q.sum ? "finding" : "guides", `M0 ${r1(ruled)}H${r1(end)}`, q.sum ? "gx-axis" : "gx-axis gx-guide");
+  } else if (ruled > 0) s.line(q.sum ? "finding" : "guides>finding", `M0 ${r1(ruled)}H${r1(end)}`, q.sum ? "gx-axis" : "gx-axis gx-guide");
   if (ruled > 0) {
     const cases = `of all ${of(g)}`,
       says: Line[][] = q.sum
