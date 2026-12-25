@@ -9,6 +9,16 @@ const ON = /^(?:yes|y|true|t|1(?:\.0+)?)$/i,
     /^(?:outcome|result|status|state|condition|fate|type|group|class|code|flag|value|label|category|treatment|answer|response)$/i,
   /** A side, a season or a sex is no ending. */ KIND = /^(?:male|female|sex|gender|left|right|treated|control|winter|summer|weekend|home|away)\b/i,
   OTHER: Record<string, string> = { dead: "Alive", died: "Lived", alive: "Dead", survived: "Died", passed: "Failed", failed: "Passed" };
+/** "Window open" is untrue of a window that was not open, and "Dog on lead" of no dog on a lead: the "not" goes where a person would say it. */
+function without(head: string): string | null {
+  const s =
+    /^(.+) (open|shut|closed|locked|present|on|off|full|empty|fitted|installed|worn|lit|finished|completed|returned|paid|running|working|playing|occupied|ready|in use)$/.exec(
+      head,
+    );
+  if (s && !/(?:ly|\b(?:very|too|fairly|quite|rather|being|half|part|self|the|a))$/.test(s[1]!)) return `${cap(s[1]!)} not ${s[2]}`;
+  const p = /^(\S+)(?: \S+)? (?:on|in|at|under|near|with|by|over|inside|outside) \S/.exec(head);
+  return p && !/(?:ed|en|ing|rn|nt|id|ept|ade|es)$/.test(p[1]!) ? `No ${head}` : null;
+}
 export function yesNo(c: Col, bare = true): YesNo | null {
   const V = [...new Set(c.raw.map(squash).filter(Boolean))];
   if (V.length !== 2) return null;
@@ -18,7 +28,7 @@ export function yesNo(c: Col, bare = true): YesNo | null {
   if (y === undefined || n === undefined || !head || WIDE.test(head) || KIND.test(head) || (!bare && /\d/.test(y))) return null;
   const noun = !/(?:ed|en|ied|ive|ead|ent|t|ful)$/.test(head) || /(?:goal|hit|plant|nest|fruit|rust|infestation)$/.test(head),
     yes = cap(head),
-    no = OTHER[head] ?? (noun ? `No ${head}` : `Not ${head}`);
+    no = OTHER[head] ?? without(head) ?? (noun ? `No ${head}` : `Not ${head}`);
   return { yes, no, of: (i) => (ON.test(squash(c.raw[i] ?? "")) ? yes : OFF.test(squash(c.raw[i] ?? "")) ? no : null) };
 }
 /** A 0 or a 1 under one of these is a place in an order, an amount or a code, and no answer to "was it there?". */
@@ -38,5 +48,6 @@ export function thereOrNot(head: string, levels: readonly string[]): { 0: string
   if (!q) return null;
   if (PERSON.test(own)) return { 0: `Not ${/^[aeiou]/.test(own) ? "an" : "a"} ${own}`, 1: cap(own) };
   if (/^(?:has|had|any)\s/.test(h)) return { 0: `No ${own}`, 1: cap(own) };
+  if (without(own)) return { 0: without(own)!, 1: cap(own) };
   return { 0: STATE.test(own) ? `Not ${own}` : q.no, 1: q.yes };
 }

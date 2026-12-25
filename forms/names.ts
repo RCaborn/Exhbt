@@ -93,6 +93,7 @@ const CURVE: Record<string, Line> = {
   tip: (g, v) => `${/max$/.test(v.key) ? "Highest" : "Lowest"} ${low(g.name(v.key.split(":")[1]!))}`,
   tipAt: (g, v) => `Where ${low(g.name(v.key.split(":")[1]!))} was ${/max$/.test(v.key) ? "highest" : "lowest"}`,
   mean: (g, v) => `${cap(low(g.name(v.key.split(":")[1]!)))}, average in ${v.key.endsWith(":0") ? "the first" : "a later"} band`,
+  held: (g) => `The ${set(g, "heldWord", "limit")}`,
   from: "Where the band starts",
   to: "Where the band ends",
   long: "Length of the band",

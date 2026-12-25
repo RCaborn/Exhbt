@@ -105,6 +105,30 @@ const foremost = (g: Graph): Band[] => {
     named = B.find((b) => [b.lo, b.hi].some((v) => new RegExp(`(?<![\\d.])${number(v, c)}(?!\\d|\\.\\d)`).test(t)));
   return named ? [named] : B.slice(0, 1);
 };
+/** The target or limit the title holds the run against, "below its target", where the write-up says what it is. */
+type Line = { v: number; dp: number; word: string };
+const HELD = /\b(target|limit|guideline|recommended|threshold|minimum|maximum|standard)\b/i;
+const heldTo = (g: Graph): Line | null =>
+  turning(g) && typeof g.r.set?.held === "number" ? { v: g.r.set.held, dp: set(g, "heldDp", 0), word: set(g, "heldWord", "limit") } : null;
+function heldIn(title: string, y: Col, V: readonly (number | null)[], m: Material): Line | null {
+  const word = HELD.exec(title)?.[1]?.toLowerCase();
+  if (!word) return null;
+  const v = V.filter((q): q is number => q !== null),
+    [lo, hi] = [Math.min(...v), Math.max(...v)],
+    is = saysOf(m).filter(
+      (q) =>
+        new RegExp(`\\b${word}\\b`, "i").test(q.s) &&
+        alikeUnits(q.unit, y.unit) &&
+        (!!q.unit || !y.unit) &&
+        q.v >= lo - (hi - lo) * 0.5 &&
+        q.v <= hi + (hi - lo) * 0.5 &&
+        // The number stands by its own word: "the target is -18 °C", "an 80 dB limit".
+        (new RegExp(`\\b${word}\\b(?: (?:temp\\w*|level|value|is|was|of|at|set|to|for|the|it|a|shop|safe)){0,5} ?$`, "i").test(q.s.slice(0, q.at)) ||
+          new RegExp(`^\\S{0,3}(?: \\S+)? ${word}\\b`, "i").test(q.s.slice(q.end))),
+    ),
+    vals = [...new Set(is.map((q) => q.v))];
+  return vals.length === 1 ? { v: vals[0]!, dp: is[0]!.dp, word } : null;
+}
 const inBand = (b: Band, x: number): boolean => (x >= b.lo - 1e-9 && x <= b.hi + 1e-9) !== b.rest;
 /** The average of a stretch. Where the write-up's own average counts a reading that isn't drawn, so does this one. */
 function average(g: Graph, t: Track, b: Band): number | null {
@@ -309,6 +333,8 @@ export const tracks: Kind = {
       }
     void g0;
     if (tips.length) S.tips = tips;
+    const held = turn && ys.length === 1 ? heldIn(words.title, ys[0]!.col, ys[0]!.V, m) : null;
+    if (held) Object.assign(S, { held: held.v, heldDp: held.dp, heldWord: held.word });
     return finish(f, { t, data, names, set: S, notes, y: ys.map((y) => y.part) }, words, wordsBy(m));
   },
   facts(g) {
@@ -374,6 +400,8 @@ export const tracks: Kind = {
             : []),
         );
     }
+    const line = heldTo(g);
+    if (line) out.push({ key: "held", value: line.v, dp: line.dp, unit: order[0]!.unit, says: `${line.word} it was held to` });
     B.forEach((b, k) => {
       if (b.rest) return;
       out.push(
@@ -545,7 +573,11 @@ export const tracks: Kind = {
             }),
           ];
         });
-    return { heads: [g.name("x"), ...heads.slice(1)], rows: [...tips, ...sum, ...parts] };
+    const line = heldTo(g);
+    return {
+      heads: [g.name("x"), ...heads.slice(1)],
+      rows: [...tips, ...sum, ...(line ? [[cap(line.word), number(line.v, line.dp)]] : []), ...parts],
+    };
   },
   press(g, k) {
     const T = tracksOf(g),
@@ -580,6 +612,17 @@ export const tracks: Kind = {
       B = bandsOf(g),
       low1 = t.toLowerCase();
     if (T.length < (turning(g) ? 1 : 2) || T.some((q) => q.i.length < 6)) return [{ rule: "M7", what: "fewer than two measures with readings" }];
+    // "Below its target": the last stretch the picture gives an average for is on that side of the line, or the title doesn't stand.
+    const line = heldTo(g),
+      side = line
+        ? new RegExp(`\\b(below|under|within|above|over|past|beyond)\\b[^,.;]{0,24}\\b${line.word}\\b`, "i").exec(t)?.[1]?.toLowerCase()
+        : null;
+    if (line && side) {
+      const v = B.map((b) => average(g, T[0]!, b)).filter((q): q is number => q !== null),
+        under = /below|under/.test(side);
+      if (side !== "within" && v.length && !v.some((q) => (under ? q <= line.v : q >= line.v)))
+        return [{ rule: "M11", what: `the title says ${side} the ${line.word}, and no average is on that side of ${number(line.v, line.dp)}` }];
+    }
     // "Heart rate climbed while power fell": each measure's own word, held against its own averages.
     if (B.length === 2 && !B[1]!.rest)
       for (const q of T) {
@@ -646,8 +689,13 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
           ) + 12
         : 0,
     toEnd = B.length > 0 && B[last]!.hi >= end0 - (hi - lo) * 0.06,
+    line = heldTo(g),
+    held = (t: Track): [number, number] => {
+      const [a, b] = ends(t);
+      return line ? [Math.min(a, line.v), Math.max(b, line.v)] : [a, b];
+    },
     yt = T.map((t) => {
-      const [a, b] = ends(t),
+      const [a, b] = held(t),
         q = ticks(a, b, 3);
       return q.length > 3 ? q.filter((_, k) => k % 2 === (q.length - 1) % 2) : q;
     }),
@@ -669,7 +717,7 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
     rad = n > 700 ? (s.phone ? 1.05 : 1.25) : n > 240 ? 1.5 : 2;
   T.forEach((t, k) => {
     const on = t.part === first,
-      [a, b] = ends(t),
+      [a, b] = held(t),
       y = scale(a, b, tops[k]! + h, tops[k]!),
       pts = t.i.map((i, j): P => [x(X[i]!), y(t.V[j]!)]),
       shade = on ? ("strong" as const) : ("soft" as const);
@@ -677,6 +725,11 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
     const u = toEnd && avg[k]![last] !== null ? "" : unitSaid(t.unit);
     s.write("groups", [{ text: `${g.name(t.part)}${u ? `, ${u}` : ""}`, weight: "b" }], 0, tops[k]! - head, "start");
     if (n <= 240) s.line("marks", joined(pts), `gx-run gx-s-${shade}`);
+    if (line) {
+      s.line("guides", `M${r1(left)} ${r1(y(line.v))}H${r1(right)}`, "gx-dots");
+      s.room.line([left, y(line.v)], [right, y(line.v)], 1.5, true);
+      if (pts.length < 90) for (let j = 1; j < pts.length; j++) s.room.line(pts[j - 1]!, pts[j]!, 1.5);
+    }
     specks(s, "marks", shade, pts, rad);
     pts.forEach((p, j) => marks.push({ x: p[0], y: p[1], k: t.i[j]!, shade }));
     // The average of a stretch lies over its readings, and its number stands clear of them.
@@ -741,6 +794,12 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
           ([x0 + 2, Math.max(box.y, span1(x0 + 2).up)] as P);
       s.write("finding", [num], spot[0]!, spot[1]!, "start", { halo: true });
     });
+    if (line)
+      s.lineName(
+        `${line.word} ${say(line.v, line.dp, t.unit)}`,
+        Array.from({ length: 40 }, (_, j): P => [left + ((right - left) * (j + 1)) / 41, y(line.v)]),
+        { x: left, y: tops[k]! - 14, w: right - left, h: h + 18 },
+      );
     for (const q of tipsOf(g).filter((p) => p.part === t.part)) {
       const px = x(q.x),
         py = y(q.v);

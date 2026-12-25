@@ -179,12 +179,25 @@ function asked(head: string[]): { head: string[]; q: string[] } {
 }
 /** A mark that stands for "it was there". */
 const TICK = /^(?:x|\u2713|\u2714|\u2611|\u2705|\u2022|\u25cf|tick)\ufe0f?$/i;
+const RETURNED =
+  /\b(?:c[ao]me back|returned|(?:sent|handed|given) (?:it|them )?back|replied|responded|replies|responses|filled (?:it |them |one )?in|completed)\b/i;
 /**
  * The people who ticked nothing. Down a survey of ticks each has a number in its place and blanks after it, and that is an answer: with them left out, "14 of 40 took the bus"
  * becomes 14 of 25. The first column has to count on through them, and every other column has to hold one kind of mark and blanks, or 1 and 0.
  */
-function tickedNone(rows: readonly string[][], alone: readonly string[][]): ReadonlySet<string[]> {
+function tickedNone(rows: readonly string[][], alone: readonly string[][], said: Sentence[]): ReadonlySet<string[]> {
   const no = new Set<string[]>();
+  // "46 of the 70 forms came back": the other 24 numbers are forms nobody filled in.
+  const back = rows.length - alone.length;
+  if (said.some((s) => RETURNED.test(s.text) && new RegExp(`(?<![\\d.,])${back}(?![\\d%]|[.,]\\d)`).test(s.text))) return no;
+  // A sheet numbered down past its last form ends in a long run of blanks, far longer than any among the people who answered.
+  const blank = rows.map((r) => alone.includes(r));
+  let end = 0,
+    run = 0,
+    most = 0;
+  while (blank[blank.length - 1 - end]) end++;
+  for (const b of blank.slice(0, blank.length - end)) most = Math.max(most, (run = b ? run + 1 : 0));
+  if (end >= 5 && end > most * 2) return tickedNone(rows.slice(0, -end), alone.slice(0, -end), said);
   if (!alone.length || rows.length < 8 || alone.length > rows.length * 0.7 || alone.some((r) => !r[0]?.trim())) return no;
   const num = rows.map((r) => /^([a-z]{0,4}[-_ ]?)0*(\d+)$/i.exec(r[0]?.trim() ?? "")),
     first = num[0];
@@ -206,7 +219,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   if (!rows.length || !width) return null;
   // A note under the table: one filled cell where the rest have several.
   const alone = width > 2 ? rows.filter((r) => r.filter((c) => c.trim()).length === 1) : [];
-  const none = tickedNone(rows, alone);
+  const none = tickedNone(rows, alone, said);
   if (width > 2) rows = rows.filter((r) => none.has(r) || r.filter((c) => c.trim()).length > 1);
   // A name with nothing beside it is a row with no readings. A sentence is a note.
   for (const r of alone

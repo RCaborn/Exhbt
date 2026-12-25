@@ -1,5 +1,6 @@
 import type { Col, Table } from "../table";
 import { has, kept } from "./kit";
+import { turnOf } from "./curve/turns";
 import type { Material } from "./types";
 
 /**
@@ -13,10 +14,26 @@ const words = (c: Col): string => `${c.name.replace(/_/g, " ")} ${c.say ?? ""}`,
   STOP =
     /\b(?:station|site|stop|stage|visit|sample|reading|quadrat|point|level|layer|bed|unit|step|day|date|month|week|year|season|phase|period|time|event|note|remark|comment|weather|location|place|run|cast)s?\b/i,
   CLOCK = /^\s*\d{1,2}[:.]\d\d(?::\d\d)?\s*$/;
+/**
+ * A scale somebody laid out before they measured: every week, every 40 mg, or 1, 2, 4 and 8 hours. "I measured 12 plants every week for 12 weeks" has twelve rows and
+ * twelve plants, and its rows are the weeks. How old thirty people are, or how far they ran, comes in no such steps.
+ */
+function laid(t: Table, line: Col): boolean {
+  if (!line.num || AGE.test(words(line)) || !(line.unit || turnOf(line) || SCALE.test(words(line)))) return false;
+  const v = kept(t).flatMap((i) => (has(line, i) ? [line.num![i]!] : [])),
+    way = Math.sign(v[1]! - v[0]!),
+    gaps = v.slice(1).map((q, k) => (q - v[k]!) * way);
+  if (v.length < 6 || !way || gaps.some((g) => g <= 0)) return false;
+  const most = Math.max(...gaps.map((g) => gaps.filter((h) => Math.abs(h - g) < 1e-9 + Math.abs(g) * 1e-6).length));
+  return most >= gaps.length * 0.6 || v.slice(way > 0 ? 2 : 0, way > 0 ? undefined : -2).every((q, k) => q / v[k + (way > 0 ? 1 : 1)]! >= 1.4);
+}
+const AGE = /\bage\b/i,
+  SCALE =
+    /\b(?:time|elapsed|seconds?|minutes?|hours?|days?|weeks?|months?|years?|dose|concentration|depth|distance|temperature|frequency|voltage|current|pressure|angle|load|force|mass|volume|speed)\b/i;
 export function thingsIn(t: Table, line: Col, m?: Material): boolean {
   if (line.type === "date" || /\bfreq/i.test(words(line))) return false;
   if (RESULT.test(words(line))) return true;
-  if (m && countedAs(kept(t).length, m)) return true;
+  if (m && !laid(t, line) && countedAs(kept(t).length, m)) return true;
   // Where a thing stands is a line of its own, whatever is at each place: genes along a chromosome, wells down a slope.
   if (/\b(?:position|distance|chainage|depth|height|altitude|elevation|along|from)\b/i.test(words(line))) return false;
   const rows = kept(t);

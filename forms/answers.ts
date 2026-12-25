@@ -3,6 +3,8 @@
  * whatever number of people gave each.
  */
 const DEGREE: [RegExp, number][] = [
+  [/^not at all\s+/i, -3],
+  [/^not (?:very|so|that|particularly|really|too)\s+/i, -1],
   [/^(?:very|strongly|extremely|completely|totally|really|much)\s+/i, 3],
   [/^(?:fairly|quite|rather|somewhat|slightly|a little|a bit|mostly|tend to)\s+/i, 1],
 ];
@@ -36,9 +38,10 @@ export function ladder(names: readonly string[]): string[] | null {
       return NEITHER.test(low) ? null : { core: d ? low.replace(d[0], "") : low, by: d ? d[1] : 2 };
     }),
     cores = [...new Set(step.flatMap((s) => (s ? [s.core] : [])))];
-  if (cores.length !== 2) return null;
-  const bad = against(cores[0]!, cores[1]!) ? cores[0]! : against(cores[1]!, cores[0]!) ? cores[1]! : null;
-  if (!bad) return null;
+  // "Very", "fairly", "not very" and "not at all" confident have one word between them, and the "not" says which end.
+  const lone = cores.length === 1 && step.some((s) => s && s.by < 0),
+    bad = cores.length !== 2 ? null : against(cores[0]!, cores[1]!) ? cores[0]! : against(cores[1]!, cores[0]!) ? cores[1]! : null;
+  if (!bad && !lone) return null;
   const v = step.map((s) => (s ? s.by * (s.core === bad ? -1 : 1) : 0));
   if (new Set(v).size < v.length) return null;
   return [...inside].sort((a, b) => v[inside.indexOf(a)]! - v[inside.indexOf(b)]!).concat(aside);

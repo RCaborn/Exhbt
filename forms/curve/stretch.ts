@@ -223,6 +223,14 @@ export function stretches(
           : others.length
             ? [one, { q: rest, hit: others }]
             : [one];
+  // Of nights 1 to 30, all but nights 16 to 30 are nights 1 to 15: one stretch like the other, with a line and a number of its own.
+  const at = both.findIndex((b) => b.q.rest),
+    outer = turn && at >= 0 ? X.filter((v) => v < one.q.lo - 1e-9 || v > one.q.hi + 1e-9) : [];
+  if (outer.length && (outer.every((v) => v < one.q.lo) || outer.every((v) => v > one.q.hi))) {
+    const [a, b] = [Math.min(...outer), Math.max(...outer)];
+    both[at] = { ...both[at]!, q: { lo: a, hi: b, name: `${manyTurns(turn!)} ${a} to ${b}` } };
+    both.sort((p, q) => p.q.lo - q.q.lo);
+  }
   return {
     bands: both.map((b) => b.q),
     counts: [...new Set(both.flatMap((b) => b.hit.filter((h) => h.counted).map((h) => h.part)))],
