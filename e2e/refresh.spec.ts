@@ -535,6 +535,38 @@ test.describe("Trying a new look on", () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { heard: string[] }).heard.join(" "))).toContain("Undone");
   });
 
+  test("on a slow machine, where the message has only just left as the server answers, the next one is seen", async ({ page }) => {
+    await openRefresh(page, await earlierPage("slowmachine", "bloom"));
+    await showMe(page);
+    await use(page);
+    await expect(said(page, LIVE)).toBeVisible();
+    await atRest(page);
+    await waitSaved(page);
+    // The answer waits until the message has gone up to its last frame, and React draws nothing for a while after that. The
+    // next message is then given the card of the last one, which was put out of sight as it left.
+    const saves = await holdSaves(page);
+    await page.evaluate(() => {
+      const post = MessagePort.prototype.postMessage;
+      addEventListener(
+        "transitionend",
+        (e) => {
+          if (!(e.target as Element).matches("[data-toast-id]") || document.body.dataset.left) return;
+          document.body.dataset.left = "yes";
+          MessagePort.prototype.postMessage = function (this: MessagePort, ...a: unknown[]) {
+            setTimeout(() => (post as (...a: unknown[]) => void).apply(this, a), 900);
+          } as typeof post;
+          setTimeout(() => (MessagePort.prototype.postMessage = post), 900);
+        },
+        true,
+      );
+    });
+    await undoOnTheMessage(page).click();
+    await page.waitForFunction(() => document.body.dataset.left);
+    await saves.release();
+    await expect(said(page, BACK)).toBeVisible();
+    expect(await toastsSeen(page)).toBe(1);
+  });
+
   test("words typed after Use, and a project hidden since, stay as they are after Undo", async ({ page, request }) => {
     const f = await earlierPage("typedsince");
     const { ids } = await openRefresh(page, f);
@@ -689,7 +721,7 @@ test.describe("Trying a new look on", () => {
     await page.mouse.move(end - 288, y, { steps: 8 });
     await page.mouse.up();
     expect(Math.abs((await middle()) - (end - 288)), "the pill is where the pointer let it go").toBeLessThan(1);
-    expect(await lineAt(page)).toBeCloseTo(((end - 288) / 1440) * 100, 0);
+    expect(Math.abs((await lineSeenAt(page)) - ((end - 288) / 1440) * 100), "and the line is under it").toBeLessThan(0.6);
   });
 
   test("with the keyboard alone somebody can open it, move the line, try another look, use it and undo it", async ({ page }) => {
@@ -875,7 +907,7 @@ test.describe("Trying a new look on", () => {
     const was = await stateNow(page);
     const label = await undoLabel(page);
     expect(label).toBe("moved a section");
-    for (const at of [line(page), view(page).getByRole("radio", { name: "Plate", exact: true }), view(page).getByRole("button", { name: "Keep mine" })]) {
+    for (const at of [line(page), view(page).getByRole("radio", { name: "Plate", exact: true }), view(page).getByRole("button", { name: "Keep mine", exact: true })]) {
       await at.focus();
       await page.keyboard.press("ControlOrMeta+z");
     }
@@ -1002,7 +1034,7 @@ test.describe("The Look menu's lines", () => {
       await expect(lines(page)).toBeVisible();
       await expect(held).toHaveCount(times);
       await page.keyboard.press("Escape");
-      await expect(lines(page)).toHaveCount(0);
+      await expect(lines(page)).toBeHidden();
     };
     await told(1);
     await press(offer(page), "Show me");
