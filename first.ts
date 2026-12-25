@@ -14,8 +14,8 @@ import { readingsOf } from "./theirs";
  * "How it was done".
  */
 
-/** Every size a graph is shown at: the page on a laptop, the page at half its width, a phone and a small tile. */
-const SIZES = [{ width: 720 }, { width: 520 }, { width: 340 }, { width: 340, height: 210 }] as const;
+/** Every size a graph is shown at: the page on a laptop, the page at half its width, three widths of phone and a small tile. */
+export const SIZES = [{ width: 720 }, { width: 520 }, { width: 340 }, { width: 320 }, { width: 280 }, { width: 340, height: 210 }] as const;
 
 /** What is wrong with a drawing beside the student's own graph, at any size it is shown at. Nothing when it keeps the shape at them all. */
 export function offShape(theirs: RawTable, g: Checked): string[] {
@@ -59,16 +59,23 @@ const plain = (t: string): string =>
     );
   };
 
+/** How far a number of ours may be from theirs and still be the same one: as far as their graph can be read, and never less than the last figure of what it was read as. */
+function closeTo(theirs: RawTable): { off: (v: number) => number; aside: (v: number) => number } {
+  const T = theirs.theirs!,
+    size = Math.abs(T.up.ends[1] - T.up.ends[0]),
+    long = Math.abs(T.along.ends[1] - T.along.ends[0]),
+    fine = theirs.rings?.fine ?? {};
+  return {
+    off: (v) => (T.up.scale === "tens" ? 0.03 * Math.abs(v) : Math.max(1.6 * (fine.y ?? 0), 0.004 * size)),
+    aside: (v) => (T.along.scale === "tens" ? 0.03 * Math.abs(v) : Math.max(1.6 * (fine.x ?? 0), 0.004 * long)),
+  };
+}
+
 /** Which of their readings each of ours is, by place in `ours`, or -1. */
 function met(ours: readonly Point[], theirs: RawTable): number[] {
   const T = theirs.theirs!,
     all = readingsOf(theirs) ?? [],
-    size = Math.abs(T.up.ends[1] - T.up.ends[0]),
-    long = Math.abs(T.along.ends[1] - T.along.ends[0]),
-    // As far as their graph can be read, and never less than the last figure of what it was read as.
-    fine = theirs.rings?.fine ?? {},
-    off = (v: number) => (T.up.scale === "tens" ? 0.03 * Math.abs(v) : Math.max(1.6 * (fine.y ?? 0), 0.004 * size)),
-    aside = (v: number) => (T.along.scale === "tens" ? 0.03 * Math.abs(v) : Math.max(1.6 * (fine.x ?? 0), 0.004 * long)),
+    { off, aside } = closeTo(theirs),
     left = new Set(all.keys());
   return ours.map((p) => {
     let best = -1,
@@ -98,22 +105,78 @@ function met(ours: readonly Point[], theirs: RawTable): number[] {
 const LEAST = 3,
   SHARE = 0.8;
 
-/** The student's own graph of the numbers a picture is about to show, among the graphs read from the report, or null where there is none. */
-export function sameAsTheirs(picture: Checked, graphs: readonly RawTable[]): RawTable | null {
-  if (picture.recipe.form !== "asked") return null;
-  const ours = pointsOf(picture);
-  let best: { t: RawTable; share: number } | null = null;
-  for (const t of graphs) {
-    const all = t.theirs && readingsOf(t);
-    if (!all?.length) continue;
-    const hits = met(ours, t).filter((i) => i >= 0).length;
-    if (hits < LEAST || hits < SHARE * ours.length) continue;
-    // Of two graphs that hold these numbers, the one with the fewest others.
-    const share = hits / all.length;
-    if (!best || share > best.share) best = { t, share };
+/** How many of their readings are in the rows a picture is drawn from, whatever its form: their number and its place along the axis, in one row. */
+function inRows(g: Checked, theirs: RawTable, up: number, along: number): number {
+  if (!g.data || !("cols" in g.data)) return 0;
+  const T = theirs.theirs!,
+    all = readingsOf(theirs) ?? [],
+    { off, aside } = closeTo(theirs),
+    { cols, rows: n } = g.data,
+    numbers = cols.filter((c) => !c.levels),
+    words = cols.filter((c) => c.levels),
+    val = (c: (typeof cols)[number], i: number) => Number(c.v?.[i] ?? NaN) / 10 ** (c.type === "date" ? 0 : (c.dp ?? 0)),
+    left = new Set(Array(n).keys()),
+    // A dozen of them from all along say soon enough that this is another graph.
+    step = Math.max(1, Math.floor(all.length / 12)),
+    order = [...all.filter((_, i) => i % step === 0), ...all.filter((_, i) => i % step)],
+    few = Math.ceil(all.length / step);
+  let hits = 0;
+  for (const [k, r] of order.entries()) {
+    if (k === few && hits < few / 2) return 0;
+    const set = plain(T.sets[r.set]!.name),
+      says = plain(r.says);
+    for (const i of left) {
+      const own = words.map((c) => plain(c.levels![(c.v?.[i] ?? -1) as number] ?? "")),
+        v = numbers.find((c) => Math.abs(val(c, i) - r.v * up) <= off(r.v) * up);
+      if (!v) continue;
+      const there =
+        T.along.scale === "names"
+          ? own.includes(says) || plain(v.name) === says
+          : numbers.some((c) => c !== v && Math.abs(val(c, i) - r.at * along) <= aside(r.at) * along);
+      // Two lines that cross have one place and two names. A name the file spells another way proves nothing.
+      if (!there || (T.sets.length > 1 && T.sets.some((s) => own.includes(plain(s.name))) && !own.includes(set))) continue;
+      left.delete(i);
+      hits++;
+      break;
+    }
   }
-  return best?.t ?? null;
+  return hits;
 }
+
+/** Their graph in another unit is the same graph: a file in kilograms and a report in grams. Each is tried only where the plain numbers aren't found. */
+const POWERS = [-9, -6, -3, -2, -1, 1, 2, 3, 6, 9];
+
+type Same = { t: RawTable; /** The file's numbers are theirs in another unit. */ unit: boolean };
+function sameGraph(picture: Checked, graphs: readonly RawTable[]): Same | null {
+  const ours = picture.recipe.form === "asked" ? pointsOf(picture) : null,
+    of = (count: (t: RawTable) => { hits: number; ours: number }, unit: boolean): Same | null => {
+      let best: { t: RawTable; share: number } | null = null;
+      for (const t of graphs) {
+        const all = t.theirs && readingsOf(t);
+        if (!all?.length) continue;
+        const { hits, ours } = count(t);
+        if (hits < LEAST || hits < SHARE * ours) continue;
+        // Of two graphs that hold these numbers, the one with the fewest others.
+        const share = hits / all.length;
+        if (!best || share > best.share) best = { t, share };
+      }
+      return best && { t: best.t, unit };
+    },
+    // Where a picture's rows hold most of a graph of theirs, it is about that graph, however it draws it.
+    rows = (up: number, along: number) => (t: RawTable) => ({ hits: inRows(picture, t, up, along), ours: readingsOf(t)!.length });
+  const plainly = (ours && of((t) => ({ hits: met(ours, t).filter((i) => i >= 0).length, ours: ours.length }), false)) ?? of(rows(1, 1), false);
+  if (plainly) return plainly;
+  for (const p of POWERS) {
+    const found = of(rows(10 ** p, 1), true) ?? of(rows(1, 10 ** p), true);
+    if (found) return found;
+  }
+  return null;
+}
+/** The student's own graph of the numbers a picture is about to show, among the graphs read from the report, or null where there is none. */
+export const sameAsTheirs = (picture: Checked, graphs: readonly RawTable[]): RawTable | null => sameGraph(picture, graphs)?.t ?? null;
+
+/** What the page says where the report holds graphs and none of them could be told to be this one. */
+export const UNMATCHED = "We couldn't match this to a graph in your report, so we haven't checked it against one.";
 
 /** Their graph with the names our file has for the same things, so that "V1" in one and "Volunteer 1" in the other are one line. */
 function calledAsOurs(picture: Checked, theirs: RawTable): RawTable {
@@ -148,19 +211,24 @@ function inFrame(g: Checked, T: Theirs): Checked {
 export type View = { g: Checked; view: "first" | "how"; /** What the page says beside it, in a sentence each. */ told: string[] };
 /**
  * The pictures of one finding in the order the page shows them, given the ones we would draw from the data file, the best first, and the graphs read from the
- * report. With no graph of theirs of the same readings they come back as they were. With one, the first keeps its shape: the best of ours that does, or else their own
- * graph drawn again. The others are marked "how". Where not even that can be drawn, `cant` says why and nothing opens first but the student's own picture.
+ * report. With no graph of theirs of the same readings they come back as they were, and where the report holds graphs the page says that none was checked. With one, the
+ * first keeps its shape: the best of ours that does, or else their own graph drawn again. The others are marked "how". Where not even that can be drawn, `cant` says why and nothing opens first but the student's own picture.
  */
 export function firstView(
   pictures: readonly Checked[],
   graphs: readonly RawTable[],
   says: Says = {},
-): { views: View[]; theirs?: RawTable } & Partial<Cant> {
-  const theirs = pictures.map((g) => sameAsTheirs(g, graphs)).find((t) => t);
-  if (!theirs) return { views: pictures.map((g, i) => ({ g, view: i ? "how" : "first", told: [] })) };
+): { views: View[]; theirs?: RawTable; /** The report holds graphs, and none was matched to these pictures. */ unchecked?: true } & Partial<Cant> {
+  const same = pictures.map((g) => sameGraph(g, graphs)).find((t) => t),
+    theirs = same?.t;
+  if (!same || !theirs) {
+    const some = graphs.some((t) => t.theirs);
+    return { views: pictures.map((g, i) => ({ g, view: i ? "how" : "first", told: some && !i ? [UNMATCHED] : [] })), ...(some ? { unchecked: true as const } : {}) };
+  }
   const shown = pictures.map((g) => {
       const mine = inFrame(g, theirs.theirs!);
-      return { g, mine, keeps: g.recipe.form === "asked" && !offShape(calledAsOurs(g, theirs), mine).length };
+      // A picture in another unit has other numbers on its scale than their graph has.
+      return { g, mine, keeps: !same.unit && g.recipe.form === "asked" && !offShape(calledAsOurs(g, theirs), mine).length };
     }),
     at = shown.findIndex((q) => q.keeps),
     rest = shown.flatMap(({ g }, i): View[] => (i === at ? [] : [{ g, view: "how", told: [] }]));

@@ -492,7 +492,7 @@ export function theirs(s: Scene, g: Graph): Mark[] {
           c = bin ? (s2!(m.at!) + s2!(to[m.k]!)) / 2 : A(f.along(m)),
           h = bin ? Math.max(0.5, Math.abs(s2!(to[m.k]!) - s2!(m.at!)) / 2 - 0.9) : half,
           [a, b] = [Math.min(u0, u1), Math.max(u0, u1)],
-          trim = d === "pieces" && b - a > 4 ? 0.9 : 0;
+          trim = d === "pieces" && b - a > 4 ? (s.phone ? 0.6 : 0.9) : 0;
         if (d === "pieces") lift.set(key1, end);
         const path = lying ? woven(a + trim, c - h, b - trim, c + h, false, texture(k)) : woven(c - h, a + trim, c + h, b - trim, true, texture(k));
         s.add(layer, `<path class="gx-l gx-fine gx-s-${t}" style="--w:${t === "strong" ? 1.7 : 1.35}px" d="${path}"/>`);

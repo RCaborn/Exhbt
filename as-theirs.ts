@@ -51,13 +51,13 @@ function rounded(all: readonly Reading[], fine: number | undefined): { v: number
  * for hardly any others would all lie so near to one. Null where they could as well be anything.
  */
 function plainest(v: readonly number[], fine: number | undefined): number | null {
-  const off = fine && 1.6 * fine;
-  if (!off) return null;
-  for (let dp = 0; dp < 5; dp++) {
-    const step = 10 ** -dp,
-      luck = Math.min(1, (2 * off) / step) ** v.length;
-    if (luck < 0.01 && v.every((q) => Math.abs(q - Number(q.toFixed(dp))) <= off * 1.000001)) return dp;
-  }
+  if (!fine) return null;
+  // A blurred picture puts a mark a little further off, which then takes more readings to believe.
+  for (let dp = 0; dp < 5; dp++)
+    for (const off of [1.6 * fine, 3.2 * fine]) {
+      const luck = Math.min(1, (2 * off) / 10 ** -dp) ** v.length;
+      if (luck < 0.01 && v.every((q) => Math.abs(q - Number(q.toFixed(dp))) <= off * 1.000001)) return dp;
+    }
   return null;
 }
 /** "Kiln" of Kiln A, Kiln B and Kiln C. */

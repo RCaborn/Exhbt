@@ -57,7 +57,7 @@ export function keepsShape(theirs: RawTable, ours: Pick<Laid, "scene" | "hits" |
   const shown = ours.scene.shown ?? foundIn(T, all, ours);
   if (typeof shown === "string") return [shown];
   const seen = ours.scene.shown ? seenIn(shown, ours.svg) : null,
-    out: string[] = [...(seen?.off ?? [])],
+    out: string[] = seen ? [...seen.off] : ["This kind of picture doesn't write down what it draws, so it can't be held against the student's own graph."],
     at = placesOf(T),
     many = T.sets.length > 1,
     /** "V5 at 1 h", "Steel A", as a person would say which mark is meant. */
@@ -492,7 +492,7 @@ function order(T: Theirs, shown: Shown): string[] {
     const span = T.lying ? [shown.frame[1], shown.frame[3]] : [shown.frame[0], shown.frame[2]],
       off = T.along.names.find((n) => {
         const q = shown.places.find((p) => p.name === n.name);
-        return q && Math.abs((q.at - span[0]!) / (span[1]! - span[0]!) - n.at) > 2 * MOST_OFF;
+        return q && Math.abs((q.at - span[0]!) / (span[1]! - span[0]!) - n.at) > MOST_OFF;
       });
     if (!out.length && off) out.push(`The name ${off.name} doesn't stand where it stood.`);
   }
