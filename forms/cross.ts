@@ -1,3 +1,4 @@
+import { isQuestion, ladder } from "./answers";
 import { sameWord, wordsOf } from "../alike";
 import { wordNumber, written } from "../written";
 import { cap, cellNumber, colOf, has, kept, namer, numbers, sayCol, short, squash } from "./kit";
@@ -124,7 +125,7 @@ export const single = (w: string): string =>
 
 /* ---------------- order ---------------- */
 
-/** Names that have an order of their own: weekdays, months, hours, "House 1" to "House 12", bands. null when they have none. */
+/** Names that have an order of their own: weekdays, months, hours, the answers of a scale, "House 1" to "House 12", bands. null when they have none. */
 export function natural(names: readonly string[]): string[] | null {
   for (const f of [dayOf, monthAt]) {
     const v = names.map(f);
@@ -136,7 +137,7 @@ export function natural(names: readonly string[]): string[] | null {
       .sort((a, b) => names.indexOf(a) - names.indexOf(b))
       .sort((a, b) => Number(/(\d+(?:\.\d+)?)\D*$/.exec(a)![1]) - Number(/(\d+(?:\.\d+)?)\D*$/.exec(b)![1]));
   const w = names.map((n) => wordNumber(n));
-  return w.every((x) => x !== null) ? [...names].sort((a, b) => wordNumber(a)! - wordNumber(b)!) : null;
+  return w.every((x) => x !== null) ? [...names].sort((a, b) => wordNumber(a)! - wordNumber(b)!) : ladder(names);
 }
 /** The order in which the write-up lists them all, one after another: "heed, hid, head, had". */
 export function listed(names: readonly string[], text: string): string[] | null {
@@ -239,9 +240,10 @@ export function byPair(t: Table, a: Col, b: Col, noun: string): Cross {
     dp: 0,
     notes: gone
       ? [
-          `${gone} ${gone === 1 ? single(noun) : noun} ${gone === 1 ? "has" : "have"} no answer under ${[a, b]
+          `${gone} ${gone === 1 ? single(noun) : noun} ${gone === 1 ? "has" : "have"} no answer ${[a, b]
             .filter((c) => all.some((i) => !has(c, i)))
             .map((c) => sayCol(t, c.name))
+            .map((n) => (isQuestion(n) ? `to \u201c${n}\u201d` : `under ${n}`))
             .join(" or ")}, so ${gone === 1 ? "it isn't" : "they aren't"} counted.`,
         ]
       : [],
