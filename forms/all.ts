@@ -60,7 +60,6 @@ export const LIST: readonly Form[] = hold(
   ranked,
   grid,
   scale,
-  tracks,
   curve,
   places,
   sift,
@@ -71,5 +70,6 @@ export const LIST: readonly Form[] = hold(
   cases,
   piles,
   panels,
+  tracks,
 );
 export { formOf, read } from "./index";
