@@ -168,13 +168,13 @@ const N = "(?:\\d{1,3}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelv
     "(?:batch|plot|pot|tank|tray|cage|pen|quadrat|sheet|plate|dish|flask|school|litter|nest|hive|household|clinic|ward|hospital|field|bed|farm|oven|roll|reel|class|site)",
   NO_GROUP =
     "(?!(?:groups?|conditions?|settings?|setups?|treatments?|arms?|versions?|kinds?|types?|sides?|day|week|hour|minute|second|month|year|time|night|end|extra|additional|further|more|other|one|\\d+)\\b)",
-  NOT_MORE = "(?! (?:as|more|less|bigger|larger|faster|higher|a (?:day|week|month|year)|daily|weekly))",
+  NOT_MORE = "(?!\\s(?:as|more|less|bigger|larger|faster|higher|a (?:day|week|month|year)|daily|weekly))",
   DID =
     "(?:gave|made|did|sent|contributed|provided|sat|completed|took|ran|threw|filled|answered|returned|submitted|produced|rated|scored|baked|grew|played|wrote|read)",
   rx = (s: string) => new RegExp(s, "i");
 /** The write-up says outright that its rows belong together. */
 const JOINED = rx(
-    "\\b(?:not|never|hardly|isn['\\u2019]t|aren['\\u2019]t|weren['\\u2019]t|wasn['\\u2019]t) (?:\\w+ ){0,3}?independent\\b(?! (?:samples?|t-?|groups?))|\\bnon-?independen(?:t|ce)|\\bpseudo-?replicat|\\bin (?:triplicate|duplicate|quadruplicate)\\b|\\b(?:triplicates|duplicates) (?:were|was|of)\\b|\\brandom (?:effect|intercept)s?\\b|\\b(?:same|one) (?:person|people|animal|plant|plot|pot|tank|batch|sheet|school|class)\\w* (?:gave|was|were|is|are|counted?|appears?|measured|sampled) (?:\\w+ ){0,2}?(?:twice|more than once|several times|again|the next|on)\\b|\\b(?:from|in|on|by) (?:the same|one) [a-z]+ (?:are|were|may be|might be|could be|will be|tend to be) (?:\\w+ ){0,3}(?:alike|similar|related|correlated|linked)",
+    "\\b(?:not|never|hardly|isn['\\u2019]t|aren['\\u2019]t|weren['\\u2019]t|wasn['\\u2019]t) (?:\\w+ ){0,3}?independent\\b(?!\\s(?:samples?|t-?|groups?))|\\bnon-?independen(?:t|ce)|\\bpseudo-?replicat|\\bin (?:triplicate|duplicate|quadruplicate)\\b|\\b(?:triplicates|duplicates) (?:were|was|of)\\b|\\brandom (?:effect|intercept)s?\\b|\\b(?:same|one) (?:person|people|animal|plant|plot|pot|tank|batch|sheet|school|class)\\w* (?:gave|was|were|is|are|counted?|appears?|measured|sampled) (?:\\w+ ){0,2}?(?:twice|more than once|several times|again|the next|on)\\b|\\b(?:from|in|on|by) (?:the same|one) [a-z]+ (?:are|were|may be|might be|could be|will be|tend to be) (?:\\w+ ){0,3}(?:alike|similar|related|correlated|linked)",
   ),
   /** "Each plant was measured three times", "three readings a plot", "several calls each". Sound where every row is somebody else, with their goes put together. */
   AGAIN = [

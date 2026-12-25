@@ -94,7 +94,7 @@ export function laidOver(w: Work) {
           g.notes.push("a line has gaps, so the readings on each side of a gap aren't joined");
         } else gaps++;
       }
-    } else if (s.path?.length! > 1) {
+    } else if ((s.path?.length ?? 0) > 1) {
       // a curve in pieces
       const e = s.path;
       for (let i = 1; i < e!.length; i++) {

@@ -20,7 +20,9 @@ function apart(items: Item[]): Item[] {
     const v = parts.map(Number),
       step = v[1]! - v[0]!;
     if (!step || v.some((n, i) => Math.abs(n - v[0]! - i * step) > 1e-6 * Math.abs(step) + 1e-9 * Math.abs(n))) return [it];
-    const alone = items.find((o) => o !== it && /^\d{1,9}$/.test(o.str ?? "") && o.fontName === it.fontName && o.transform && near(size(o), size(it), 0.01 * size(it)));
+    const alone = items.find(
+      (o) => o !== it && /^\d{1,9}$/.test(o.str ?? "") && o.fontName === it.fontName && o.transform && near(size(o), size(it), 0.01 * size(it)),
+    );
     if (!alone?.width) return [it];
     const digit = alone.width / alone.str!.length,
       wide = parts.map((p) => digit * (p.includes(".") ? p.length - 0.5 : p.length)),
@@ -164,7 +166,12 @@ export function whole(runs: Run[]): Run[] {
       start: first.start,
       end: last.end,
       mid: [r.mid[0] + r.dx * ((from + to) / 2 - r.w / 2), r.mid[1] + r.dy * ((from + to) / 2 - r.w / 2)],
-      box: [Math.min(...box.map((b) => b[0])), Math.min(...box.map((b) => b[1])), Math.max(...box.map((b) => b[2])), Math.max(...box.map((b) => b[3]))],
+      box: [
+        Math.min(...box.map((b) => b[0])),
+        Math.min(...box.map((b) => b[1])),
+        Math.max(...box.map((b) => b[2])),
+        Math.max(...box.map((b) => b[3])),
+      ],
     });
   }
   return out;
@@ -230,7 +237,10 @@ export function wordsFor(
   const bracketed = (s: string) => s.split("(").length === s.split(")").length,
     // a title with half its brackets has lost a piece on the way
     // and words that stand again beside themselves label the axis piece by piece
-    names = (r: Run) => /[\p{L}%‰£$€°]/u.test(r.str) && bracketed(r.str) && !pieces.some((o) => o !== r && o.str === r.str && (r.flat ? near(o.y, r.y, 1) && Math.abs(o.x - r.x) < 0.9 * (X1 - X0) : false)),
+    names = (r: Run) =>
+      /[\p{L}%‰£$€°]/u.test(r.str) &&
+      bracketed(r.str) &&
+      !pieces.some((o) => o !== r && o.str === r.str && (r.flat ? near(o.y, r.y, 1) && Math.abs(o.x - r.x) < 0.9 * (X1 - X0) : false)),
     letters = pieces.filter((r) => r.str.length === 1 && said(r)),
     mid = (a: number, lo: number, hi: number) => near(a, (lo + hi) / 2, Math.max(1.5, 0.006 * (hi - lo)));
   const xl = [...free, ...letters.filter((r) => mid(r.mid[0], X0, X1))]
@@ -281,7 +291,8 @@ export function captionFor(F: Box, runs: Run[]): string | null {
     if (d < 170 && (!best || d < best.d)) best = { d, l };
   }
   if (!best) return null;
-  let { str, y, x0, fs } = best.l;
+  const { x0, fs } = best.l;
+  let { str, y } = best.l;
   for (const l of lines
     .filter((q) => q.y < y - 1)
     .sort((a, b) => b.y - a.y)
