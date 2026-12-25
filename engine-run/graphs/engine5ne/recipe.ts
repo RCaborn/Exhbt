@@ -354,8 +354,6 @@ export const READ_LIMITS = {
   rows: 200_000,
   cells: 2_000_000,
   columns: 60,
-  /** Cells kept past those in one row of a CSV, for a square of readings alone. */
-  wide: 2_000,
   /** Tables kept from one project, made ones included. */
   tables: 8,
 } as const;

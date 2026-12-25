@@ -58,8 +58,6 @@ export type Grid = {
   n: number;
   /** The filled rows after the first GRID_ROWS, where the file isn't long: several tables on one sheet can run past them. */
   rest?: { cells: string[][]; at: number[] };
-  /** By row, over `cells` and `rest` together: what stands past the last column a table keeps. A spectrogram or a scan is a square of readings hundreds wide. */
-  wide?: string[][];
   /** Cells joined into one, by place in `cells`: rows and columns from 0, both ends counted. */
   merged?: Merge[];
   /** What a notebook printed, line by line as it was printed; `cells` holds each line's words under one another. */
@@ -129,13 +127,13 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
   const down = text.slice(0, 40_000).split(/\r?\n/).slice(10, OPENING + 20).filter((l) => l.trim()).slice(-12), most = (c: string) => { const n = down.map((l) => l.split(c).length - 1), last = n.at(-1) ?? 0; return last ? n.filter((k) => k === last).length + last / 100 : 0; };
   if (told && ",;\t|".includes(told)) delim = told; else if (down.length >= 6 && start.every((l) => !l.includes(delim))) delim = [";", "\t", "|", ","].sort((a, b) => most(b) - most(a))[0]!; // "0;0,5" is two numbers
   const rows: string[][] = [], at: number[] = [];
-  let row: string[] = [], past: string[] = [], from = 0, cells = 0, more = 0, line = 0, kept = 0; const wide: string[][] = [];
+  let row: string[] = [], from = 0, cells = 0, more = 0, line = 0;
   const n = text.length, d = delim.charCodeAt(0);
   const endRow = () => {
     line++;
-    if (row.some((c) => c.trim())) { if (rows.length <= READ_LIMITS.rows && cells < READ_LIMITS.cells) { rows.push(row); cells += row.length; if (past.length) wide[rows.length - 1] = past; if (at.length <= LAID_ROWS) at.push(line); } else more++; }
-    row = []; past = [];
-  }, put = (cell: string) => { if (row.length < READ_LIMITS.columns) row.push(cell); else if (grids && past.length < READ_LIMITS.wide && rows.length < LAID_ROWS && kept++ < READ_LIMITS.cells) past.push(squash(cell)); };
+    if (row.some((c) => c.trim())) { if (rows.length <= READ_LIMITS.rows && cells < READ_LIMITS.cells) { rows.push(row); cells += row.length; if (at.length <= LAID_ROWS) at.push(line); } else more++; }
+    row = [];
+  };
   let i = 0;
   while (i < n) {
     if (text.charCodeAt(i) === 34) { // a quoted cell
@@ -144,12 +142,12 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
       from = j;
       while (from < n && text.charCodeAt(from) !== d && text[from] !== "\n" && text[from] !== "\r") from++;
       cell += text.slice(j, from).trim();
-      put(cell);
+      if (row.length < READ_LIMITS.columns) row.push(cell);
       i = from;
     } else {
       from = i;
       while (i < n) { const c = text.charCodeAt(i); if (c === d || c === 10 || c === 13) break; i++; }
-      put(text.slice(from, i));
+      if (row.length < READ_LIMITS.columns) row.push(text.slice(from, i));
     }
     if (i >= n) break;
     const c = text.charCodeAt(i++);
@@ -158,7 +156,7 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
     endRow();
   }
   if (row.length) endRow();
-  if (rows.length) grids?.push({ name: file, from: { kind: "csv", file }, cells: rows.slice(0, GRID_ROWS).map((r) => r.map((c) => squash(c))), at: at.slice(0, GRID_ROWS), n: rows.length + more, ...(rows.length > GRID_ROWS && rows.length <= LAID_ROWS ? { rest: { cells: rows.slice(GRID_ROWS), at: at.slice(GRID_ROWS) } } : {}), ...(wide.length && rows.length <= LAID_ROWS ? { wide: Array.from(wide, (w) => w ?? []) } : {}), ...(delim === ";" ? { comma: true } : {}) });
+  if (rows.length) grids?.push({ name: file, from: { kind: "csv", file }, cells: rows.slice(0, GRID_ROWS).map((r) => r.map((c) => squash(c))), at: at.slice(0, GRID_ROWS), n: rows.length + more, ...(rows.length > GRID_ROWS && rows.length <= LAID_ROWS ? { rest: { cells: rows.slice(GRID_ROWS), at: at.slice(GRID_ROWS) } } : {}), ...(delim === ";" ? { comma: true } : {}) });
   return headed(rows, { kind: "csv", file }, { comma: delim === ";", more, at, join: delim });
 }
 
