@@ -35,7 +35,7 @@ export const CSS = `${GRAPH_CSS}
 .graph .gx-sr [data-head] th{padding-top:24px}
 .graph-asks{display:flex;flex-wrap:wrap;align-content:flex-start;column-gap:20px;margin:6px 0 -8px;color:var(--g-ink);font:500 14px/20px var(--pf-font-body,Inter,system-ui,sans-serif)}.graph-asks :is(.graph-see,.graph-ask){min-width:44px;margin:0;text-align:left}
 @container (max-width:619px){.graph-asks[data-how]{min-height:88px}.graph-asks[data-how=long]{min-height:108px}.graph-asks[data-how]>.graph-see,.graph[data-line] .graph-asks>.graph-ask{flex-basis:100%}}
-.graph-asks{scroll-margin-top:12px}.graph-ask[aria-disabled=true]{opacity:.5;text-decoration:none;cursor:default}
+.graph-ask[aria-disabled=true]{opacity:.5;text-decoration:none;cursor:default}
 .graph-asks[data-open=how]{position:sticky;bottom:0;background:var(--g-ground)}
 .graph-asks[data-open=how]>button{display:none}
 .graph-bar{display:flex;flex-wrap:wrap;column-gap:20px;width:100%}

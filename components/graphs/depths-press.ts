@@ -121,14 +121,14 @@ function stages(row: HTMLElement, ariaLabel: string, close: () => void, all: rea
 /* ---------------- Could it be luck? ---------------- */
 
 function deal(b: HTMLElement, ariaLabel: string, close: () => void, says: DealtWords, hand: Hand): () => void {
-  const row = b.parentElement!, panel = make("section", { className: "graph-luck", ariaLabel }), ask = make("p", { textContent: says.ask }), box = make("div");
-  panel.append(ask, box, make("b", { textContent: says.found }), button("Close", close));
-  row.append(panel);
+  const panel = make("section", { className: "graph-luck", ariaLabel }), box = make("div");
+  panel.append(make("p", { textContent: says.ask }), box, make("b", { textContent: says.found }), button("Close", close));
+  b.parentElement!.append(panel);
   b.ariaExpanded = "true";
   b.textContent = "Hide the pile";
   pile(box, says, hand, 150);
-  // Pressed at the foot of the window, it would open where nobody can see it.
-  if (ask.getBoundingClientRect().bottom > innerHeight) row.scrollIntoView({ behavior: still() ? "auto" : "smooth" });
+  // Pressed at the foot of the window it would open where nobody can see it, so the page goes as far as shows it and no further.
+  panel.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
   return () => {
     panel.remove();
     b.ariaExpanded = "false";

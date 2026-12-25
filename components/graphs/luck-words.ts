@@ -38,7 +38,7 @@ export function luckWords(graph: Checked): (DealtWords & { sure: string[] }) | n
   void _made;
   const one = /^This takes every (.+?) as separate/.exec(check)?.[1] ?? "row", many = /more than one of the (.+?)[,.]/.exec(check)?.[1] ?? "rows";
   const big = l.way !== "partners" ? "big" : l.as === "slope" || !l.as ? "steep" : "strong";
-  const each = `Each dot is one of those ${n} ${d.every ? "ways" : "tries"}, not one ${one}.${d.as ? ` The bold one${d.as > 1 ? "s" : ""} came out as ${big} as the real one.` : ""} Press one to read it.`;
+  const each = `Each dot is one of those ${n} ${d.every ? "ways" : "tries"}, not one ${one}.${d.as ? ` The bold one${d.as > 1 ? "s" : ""} came out as ${big} as the real one.` : ""} Press a dot to read it.`;
   // The answer first, in words that need no number and claim no proof. Where luck could do it, the engine's own sentence says so.
   const answer = !rare(d) ? "" : d.as ? "Luck alone rarely does this. " : "Luck alone hardly ever does this. ";
   return { ...words, ...inStepOf(graph, l, data, d.real, says.scale), ask: plain(says.ask), found: answer + plain(says.found), each, sure: sureOf({ recipe, data }, l, one, many) };

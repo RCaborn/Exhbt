@@ -47,6 +47,7 @@ export default function LuckPart({ recipe, rows, theme, onSay }: { recipe: Recip
       ) : (
         <p>{whyNotAsk(recipe, rows)}</p>
       )}
+      <p className="font-semibold">{may ? "What readers will see" : "What luck did"}</p>
       <p>{says.ask}</p>
       <div className="xe-graph-look">
         <GraphBox theme={theme}>

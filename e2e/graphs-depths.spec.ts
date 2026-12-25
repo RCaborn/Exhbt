@@ -192,7 +192,7 @@ test.describe("How it was done, and Could it be luck?", () => {
       await expect(luck(page)).toHaveText("Could it be luck?");
       // Where there is room for it under the row, the page stays where it is.
       await page.waitForTimeout(500);
-      await page.locator(".graph-asks").evaluate((r) => scrollBy({ top: r.getBoundingClientRect().top - 200, behavior: "instant" }));
+      await page.locator(".graph-asks").evaluate((r) => scrollBy({ top: r.getBoundingClientRect().top - 20, behavior: "instant" }));
       const was = await page.evaluate(() => scrollY);
       await luck(page).click();
       await expect(panel(page)).toBeVisible();
