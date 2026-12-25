@@ -47,7 +47,7 @@ export function fittedIn(m: Material): Found[] {
         cs.forEach((c, g) => {
           const rounded = slackOf(fam, how, sets[g]!, kelvins, y);
           for (const r of readsOf(fam, c!)) { const w = heard(says, r.v, r.re, { least: r.least ?? 2, dp: r.dp, not: r.not }) ?? (rounded.has(r.key) ? heard(says, r.v, r.re, { least: 3, dp: r.dp, not: r.not, slack: rounded.get(r.key) }) : undefined); if (w && !used.has(w) && !told.some((q) => q.key === r.key && q.g === g)) { used.add(w); told.push({ key: r.key, g, dp: w.dp + (w.bare !== undefined ? 6 : 0), w }); } }
-          if (fam === "straight") for (const q of perSo(says, c!.par.b!, heading(x, m).unit).filter((q) => !used.has(q.w)).slice(0, 2)) { used.add(q.w); told.push({ key: "per", g, dp: q.w.dp, w: q.w, n: q.n, word: q.word }); }
+          if (fam === "straight") for (const q of perSo(says, c!.par.b!, clockOf1(heading(x, m))).filter((q) => !used.has(q.w)).slice(0, 2)) { used.add(q.w); told.push({ key: "per", g, dp: q.w.dp, w: q.w, n: q.n, word: q.word }); }
           // The rate past which more isn't worth what it costs: where the curve climbs by no more than the break-even the write-up gives.
           if (fam === "quad" && c!.par.c! < 0) for (const w of says) { if (!/\boptim\w+|\bbreak-?even\b|\bworth\b|\bprofit\w*/i.test(w.s) || told.some((q) => q.w === w || q.key === "econ")) continue; const ratio = says.filter((r) => r !== w && Math.abs(r.k - w.k) <= 1 && /\bratio\b|\bbreak-?even\b|\bfor each\b|\bprice\b/i.test(r.s) && r.v > 0).flatMap((r) => [1, 0.001, 1000, 0.01, 0.1].map((k) => r.v * k)).find((v) => figures(w.text) >= 2 && Math.abs((v - c!.par.b!) / (2 * c!.par.c!) - w.v) <= 0.5 * 10 ** -w.dp + 0.02 * Math.abs(w.v) * (w.dp ? 0 : 0.2)); if (ratio) { econ = ratio; used.add(w); told.push({ key: "econ", g, dp: w.dp, w }); } }
         });
@@ -81,6 +81,7 @@ const sharedName = (n: string[]): string => { let k = 0; while (n.every((s) => s
 function slackOf(f: Family, how: string, s: Dot[], kelvins: boolean, y: Yard): Map<string, number> {
   const out = new Map<string, number>(); if (s.length > 16 || y.of.length > 1 || f === "straight" || f === "filt") return out; const pts = s.map((d): P => [d.x, d.y]), at = (p: P[]) => fits(f, p, kelvins).find((c) => c.how === how), base = at(pts); if (!base) return out; const was = readsOf(f, base); for (let i = 0; i < pts.length; i++) { const c = at(pts.map((p, k) => (k === i ? [p[0], p[1] + 0.5 * 10 ** -y.dp] : p))); if (c) readsOf(f, c).forEach((r, k) => { if (r.key !== "r2" && Number.isFinite(r.v - was[k]!.v)) out.set(r.key, (out.get(r.key) ?? 0) + Math.abs(r.v - was[k]!.v)); }); } return out;
 }
+const clockOf1 = (h: { name: string; unit?: string }): string | undefined => h.unit ?? (/^minutes\b/i.test(h.name) ? "min" : /^hours\b/i.test(h.name) ? "h" : /^seconds\b/i.test(h.name) ? "s" : undefined);
 /** Groups that are amounts, in words: "no phosphate" and "2 mM phosphate". */
 function setNames(c: Col, m: Material): string[] { const h = heading(c, m); return c.levels!.map((l) => (/^\d+(?:\.\d+)?$/.test(l) ? Number(l) === 0 ? `No ${low(h.name)}` : `${l}${h.unit ? ` ${h.unit}` : ""} ${low(h.name)}` : l)); }
 

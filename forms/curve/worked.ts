@@ -15,7 +15,7 @@ const LETTERS: Record<string, [RegExp, string]> = { f: [/^k?hz$/i, "Frequency"],
 /** "10^-3 s^-1" as it is said: "\u00d710\u207b\u00b3 per second". */
 export function sayUnit(u: string | undefined): string | undefined {
   if (!u) return undefined; const up = (d: string) => [...d].map((c) => (c === "-" || c === "\u2212" ? "\u207b" : "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079"[Number(c)] ?? c)).join(""), LONG: Record<string, string> = { s: "second", min: "minute", h: "hour" };
-  return squash(u.replace(/10\s?\^\s?([-\u2212]?\d+)/, (_, d: string) => `\u00d710${up(d)}`).replace(/(?:^|\s|\/|\.)?([A-Za-z]{1,3})\s?\^\s?[-\u2212]1\b/g, (_, w: string) => ` per ${LONG[w] ?? w}`).replace(/\b([A-Za-z]+)_per_([A-Za-z]+)\b/, "$1 per $2"));
+  if (/^(?:\u00d7\s?)?10\s?\^\s?[-\u2212]3\s*s\s?\^\s?[-\u2212]1$/.test(u.trim())) return "per 1,000 seconds"; return squash(u.replace(/10\s?\^\s?([-\u2212]?\d+)/, (_, d: string) => `\u00d710${up(d)}`).replace(/(?:^|\s|\/|\.)?([A-Za-z]{1,3})\s?\^\s?[-\u2212]1\b/g, (_, w: string) => ` per ${LONG[w] ?? w}`).replace(/\b([A-Za-z]+)_per_([A-Za-z]+)\b/, "$1 per $2"));
 }
 /** A column's heading as a reader knows it, with its unit apart: "pct_private_rent" is Private rent in %. */
 export function heading(c: Col, m: Material): { name: string; unit?: string } {
@@ -25,6 +25,8 @@ export function heading(c: Col, m: Material): { name: string; unit?: string } {
   const mins = /^(mins?|hrs?|hours|minutes|secs?|seconds)\s+(.+)$/i.exec(name); if (mins) name = `${{ m: "Minutes", h: "Hours", s: "Seconds" }[mins[1]![0]!.toLowerCase()]} on ${mins[2]}`; if (unit === undefined) { const tail = /^(.+?)\s(k?g ha|t ha|mOD per min|pts|[\u00b5m]?[MgLl]|[mck]m)$/.exec(name); if (tail) { name = tail[1]!; unit = { "kg ha": "kg/ha", "t ha": "t/ha", pts: "points" }[tail[2]!] ?? tail[2]; } }
   // The same steps under a fuller heading in the write-up's own table: "N rate (kg/ha)" for "N".
   if (name.length < 3 && c.num) { const mine = new Set([...c.num].filter((v) => !Number.isNaN(v))); for (const t of m.tables) for (const q of t.cols) { if (q === c || !q.num || q.made || mine.size < 3) continue; const its = new Set([...q.num].filter((v) => !Number.isNaN(v))), full = plainName(q.name).trim(); if (its.size === mine.size && [...its].every((v) => mine.has(v)) && full.length > name.length + 2) { const h = heading(q, { ...m, tables: [] }); return { name: h.name, unit: h.unit ?? unit }; } } }
+  // The three plant foods go by their letters on every farm and by their names everywhere else.
+  const food = { N: "Nitrogen", P: "Phosphorus", K: "Potassium" }[/^[NPK]\b/.exec(name)?.[0] ?? ""]; if (food && new RegExp(food, "i").test(m.wrote ?? m.text)) name = `${food}${name.slice(1)}`;
   const one = LETTERS[name.length === 1 ? name : name.toLowerCase() === "temp" ? "T" : ""]; if (one && one[0].test(unit ?? "")) name = one[1]; else { const code = /[A-Z].*[A-Z]/.test(name) && !/\s/.test(name) ? new RegExp(`\\b${name.replace(/[^\w]/g, "\\$&")}\\)?,?\\s+(?:was|is|as)\\s+(?:used as\\s+)?(?:the|a|an|my)\\s+([a-z]{4,})`).exec(m.wrote ?? m.text) : null; if (code) name = `${cap(code[1]!)} (${name})`; }
   if (/^[CFK]$/.test(unit ?? "") && /temp/i.test(name)) unit = unit === "K" ? "K" : `\u00b0${unit}`; return { name: name.replace(/^k'/, "Rate constant k\u2032").replace(/^k$/, "Rate constant k").replace(/^./, (a) => a.toUpperCase()), ...(unit ? { unit: /[\s^]/.test(unit) ? sayUnit(unit) : normaliseUnit(unit) || unit } : {}) };
 }

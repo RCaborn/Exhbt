@@ -18,13 +18,15 @@ export function heard(says: readonly Say[], v: number, re: RegExp, o: { after?: 
   if (!Number.isFinite(v)) return undefined; return says.filter((w) => figures(w.text) >= (o.least ?? 1) && w.dp >= (o.dp ?? 0) && (agrees(v, { v: w.bare ?? w.v, dp: w.dp }) || !!o.slack && Math.abs(Math.abs(v) - Math.abs(w.bare ?? w.v)) <= 0.5 * 10 ** -w.dp + o.slack) && /\d/.test(w.text) && (re.test(w.s.slice(Math.max(0, w.at - (o.before ?? 80)), w.at)) || !re.source.endsWith("$") && re.test(w.s.slice(Math.max(0, w.at - (o.before ?? 80)), w.end + (o.after ?? 30)))) && !(o.not && o.not.test(w.s.slice(Math.max(0, w.at - 24), w.at)))).sort((a, b) => figures(b.text) - figures(a.text))[0];
 }
 const LARGER: Record<string, [RegExp, number]> = { min: [/^hours?$/i, 60], s: [/^min(?:ute)?s?$/i, 60], h: [/^days?$/i, 24], days: [/^weeks?$/i, 7], g: [/^kg$|^kilos?$/i, 1000], m: [/^km$|^kilomet\w+$/i, 1000], cm: [/^met(?:re|er)s?$/i, 100] };
+const CLOCK = /^(?:seconds?|minutes?|hours?|days?|weeks?)$/i, OWN: Record<string, RegExp> = { s: /^seconds?$/i, min: /^minutes?$/i, h: /^hours?$/i, days: /^days?$/i };
 /** A slope as people say it, "about 2.5 points lower for every extra 10 points": how much for how many. */
 export function perSo(says: readonly Say[], b: number, unitX?: string): { w: Say; n: number; word: string }[] {
   const out: { w: Say; n: number; word: string }[] = []; for (const w of says) {
     if (!/\d/.test(w.text) || w.v === 1) continue; for (const q of w.s.matchAll(/\b(?:for )?(?:each|every|per|an|a)\s+(?:extra |additional |further |more |added )?((?:\d[\d,]*(?:\.\d+)?|ten|hundred|thousand)\s?)?([A-Za-z\u00a3%\u00b0\u00b5]+)/gi)) {
-      const typed = q[1]?.trim().toLowerCase(), n0 = typed ? { ten: 10, hundred: 100, thousand: 1000 }[typed] ?? Number(typed.replace(/,/g, "")) : 1; if (/^(?:an?)\b/i.test(q[0]) && !typed && !/^(?:hour|day|week|year|km|kg|minute|degree|metre)$/i.test(q[2]!) || q.index <= w.at && q.index + q[0].length >= w.end || Math.abs(q.index - w.at) > 90) continue; const big = LARGER[unitX ?? ""], k = big?.[0].test(q[2]!) ? big[1] : 1, n = n0 * k; if (n > 0 && w.v !== 0 && agrees(b * n, { v: w.bare ?? w.v, dp: w.dp })) out.push({ w, n, word: q[2]! });
+      const typed = q[1]?.trim().toLowerCase(), n0 = typed ? { ten: 10, hundred: 100, thousand: 1000 }[typed] ?? Number(typed.replace(/,/g, "")) : 1; if (/^(?:an?)\b/i.test(q[0]) && !typed && !/^(?:hour|day|week|year|km|kg|minute|degree|metre)$/i.test(q[2]!) || q.index <= w.at && q.index + q[0].length >= w.end || Math.abs(q.index - w.at) > 90) continue; const big = LARGER[unitX ?? ""], k = big?.[0].test(q[2]!) ? big[1] : 1; if (k === 1 && CLOCK.test(q[2]!) && unitX && !(OWN[unitX] ?? /^$/).test(q[2]!)) continue; const n = n0 * k; if (n > 0 && w.v !== 0 && agrees(b * n, { v: w.bare ?? w.v, dp: w.dp })) out.push({ w, n, word: q[2]! });
     }
     if (/\b(?:slope|gradient|coefficient|\bb\b)\b[^.;]{0,40}$/i.test(w.s.slice(0, w.at)) && w.v !== 0 && agrees(b, { v: w.bare ?? w.v, dp: w.dp }) && !out.some((q) => q.w === w)) out.push({ w, n: 1, word: "" });
   }
-  return out.sort((a, c) => figures(c.w.text) - figures(a.w.text) || Math.log10(c.n) - Math.log10(a.n));
+  // The larger step makes the plainer number: 3 points an hour before 0.05 a minute.
+  return out.sort((a, c) => (Math.abs(c.w.v) >= 1 ? 1 : 0) - (Math.abs(a.w.v) >= 1 ? 1 : 0) || figures(c.w.text) - figures(a.w.text) || c.n - a.n);
 }
