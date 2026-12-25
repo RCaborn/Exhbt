@@ -140,7 +140,7 @@ if (!only) {
   line("520-every*", "groups", "181 belong to the cluster. The paler ones are other stars.");
   // Both books have a bracket and a name.
   line("518-every*", "groups", "The brackets mark the last third of each, with its share of the total.");
-  line("518-every*", "marks", "Each stem is a chapter. An open ring has no number in the file.");
+  line("518-every*", "marks", "Each stem is a chapter.");
   // Where a look draws every mark as a stroke, the line still tells the two apart.
   is(
     "513-every* in ledger: the strokes are told apart",

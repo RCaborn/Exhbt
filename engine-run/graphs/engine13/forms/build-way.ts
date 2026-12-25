@@ -1,4 +1,5 @@
 import { against, inFull, wayOf, type Way } from "./build-read";
+import { Graph as Drawn } from "../draw/scene";
 import { oneOf } from "../draw/text";
 import type { Box } from "../draw/place";
 import {
@@ -215,7 +216,7 @@ export function holds(t: Table, m: Material, p: Copied): boolean {
 export function build(f: Form, w: Way, t: Table, told: Told, text: string): Made {
   const names = w.steps.filter((s) => !s.stop).map((s) => s.name),
     un = w.unit,
-    notes = [...w.notes, ...(w.own || w.steps.length < 3 ? [] : ["The steps stand in order of size, not in the file's own order."])];
+    notes = [...w.notes];
   const data =
     w.kind === "states"
       ? {
@@ -241,7 +242,7 @@ export function build(f: Form, w: Way, t: Table, told: Told, text: string): Made
   const also = names.filter((n) => told.strong.some((s) => squash(s).toLowerCase() === n.toLowerCase()) || about(names, told.title).includes(n)),
     measure = squash(told.measure || `${w.what ? `Effect on ${w.what}` : "What each step came to"}`).split(/[;.]/)[0]!,
     row = told.rowIs || "step";
-  return finish(
+  const out = finish(
     f,
     {
       t,
@@ -275,6 +276,27 @@ export function build(f: Form, w: Way, t: Table, told: Told, text: string): Made
     told,
     text,
   );
+  if ("g" in out && out.g.data) {
+    const said = orderSaid(new Drawn(out.g.recipe, out.g.data));
+    if (said) out.g.recipe.notes = [...(out.g.recipe.notes ?? []), said];
+  }
+  return out;
+}
+/** How the steps stand, read off the walk itself, where that is not the file's own order. */
+function orderSaid(g: Graph): string | null {
+  const own = rowsOf(g).filter((r) => r.role === "step" && r.v !== 0),
+    W = walk(g).filter((r) => r.role === "step"),
+    L = leads(g).filter((r) => W.includes(r) || W.some((q) => q.i === r.i));
+  if (own.length < 3 || own.every((r, k) => r.i === W[k]!.i)) return null;
+  const first = L.length && L.length < W.length && W.slice(0, L.length).every((r) => L.some((q) => q.i === r.i)) ? L.length : 0,
+    rest = W.slice(first),
+    bySize = rest.every((r, k) => !k || Math.abs(r.v) <= Math.abs(rest[k - 1]!.v)),
+    both = rest.some((r) => r.v < 0) && rest.some((r) => r.v > 0),
+    down = (rest[0]?.v ?? 0) < 0,
+    how = bySize ? "by size" : both ? `by size, those that ${down ? "took away before those that added" : "added before those that took away"}` : "by size";
+  return first
+    ? `${first === 1 ? `${W[0]!.name} comes first, as the title is about it` : "The steps the title is about come first"}. The others stand ${how}.`
+    : `The steps stand ${how}, not in the file's own order.`;
 }
 
 /* ---------------- drawing ---------------- */

@@ -2,6 +2,7 @@ import { cloud, dates } from "../draw/asked/cloud";
 import { limitSaid, lines, namedSaid } from "../draw/asked/lines";
 import {
   along,
+  clockOf,
   darkRows,
   darkSteps,
   how,
@@ -89,6 +90,7 @@ export const asked: Form = {
       shape = shapeOf(g),
       dp = set(g, "dp", 0),
       unit = unitOf(g),
+      clock = clockOf(g),
       real = all.filter((m) => m.v !== null),
       out: Vouched[] = [],
       ends: [number, number][] = [];
@@ -101,7 +103,7 @@ export const asked: Form = {
       if (shape === "shares") {
         out.push({ key: `share:${keyOf(g, m)}`, value: share(g, m)!, dp: 1, unit: "%", says });
         if (!set(g, "pct", false)) out.push({ key: `v:${keyOf(g, m)}`, value: m.v!, dp: 0, says, ...(m.of ? { of: m.of } : {}) });
-      } else out.push({ key: `v:${keyOf(g, m)}`, value: m.v!, dp: Math.max(dp, g.col("v")?.dp ?? 0), ...(unit ? { unit } : {}), says });
+      } else out.push({ key: `v:${keyOf(g, m)}`, value: m.v!, dp: Math.max(dp, g.col("v")?.dp ?? 0), ...(clock ? { unit: clock } : unit ? { unit } : {}), says });
       if (shape === "cloud" && m.at !== null)
         out.push({ key: `at:${keyOf(g, m)}`, value: m.at, dp: g.col("at")?.dp ?? 0, says: `${names(g)[m.row] ?? ""} ${low(g.name("at"))}` });
     }
@@ -137,9 +139,13 @@ export const asked: Form = {
         key: `gap:${name}`,
         value: Math.abs(b - a),
         dp: Math.max(dp, g.col("v")?.dp ?? 0),
-        ...(days ? { unit: "days" } : unit ? { unit } : {}),
+        ...(days ? { unit: "days" } : clock ? { unit: clock } : unit ? { unit } : {}),
         says: `${name} difference change`,
       });
+      if (clock) {
+        const [small, unit1] = clock === "h" ? (["min", 60] as const) : (["s", 60] as const);
+        out.push({ key: `small:${name}`, value: Math.round(Math.abs(b - a) * unit1), dp: 0, unit: small, says: `${name} difference change` });
+      }
       if (a > 0 && b > 0 && !days) {
         out.push({ key: `pct:${name}`, value: (100 * Math.abs(b - a)) / a, dp: 1, unit: "%", says: `${name} change` });
         out.push({ key: `times:${name}`, value: Math.max(a, b) / Math.min(a, b), dp: 1, says: `${name} times` });
@@ -194,6 +200,8 @@ export const asked: Form = {
     if (isTheirs(g)) return markSaid(g);
     if (pooled(g)) return `${shape === "lines" ? "Lines" : "Large marks"} are ${how(g)}s, ${short ? "dots" : "faint dots the"} single readings`;
     if (shape === "lines" && namedSaid(g)) return namedSaid(g);
+    // With a single row nobody needs telling what a row is, and its two marks would be read as two of them.
+    if (["pairs", "sides", "dots"].includes(shape) && names(g).length < 2) return "";
     // A mark that nobody has a word for goes without one.
     if (!g.name("row") && !["shares", "whole"].includes(shape)) return "";
     // Many readings stand too close for a dot each, and then the line alone shows them.

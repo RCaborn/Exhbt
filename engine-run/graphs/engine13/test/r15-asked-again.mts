@@ -23,34 +23,48 @@ is("over, times and also are there and empty", now.file.over === "" && now.file.
 is("a new answer stays as it is", newer({ ...full, file: { ...full.file, y: ["a", "b"], over: "c" } }).file.y.join() === "a,b");
 is("the site reads the new shape and no other", !AskedSchema.safeParse(old).success);
 
-/* A rate is worked out from the totals, and not as an average of small rates. */
-const wards = await withFile(
-    "falls.csv",
-    [
-      ["ward", "month", "falls", "bed_days"],
-      ...Array.from({ length: 48 }, (_, i) => [
-        ["Ash", "Oak"][i % 2]!,
-        1 + Math.floor(i / 8),
-        i % 2 ? 2 : 1 + (i % 3),
-        i % 2 ? 500 : 100 + 50 * (i % 5),
-      ]),
-    ],
-    "# Falls\n\nOak had fewer falls for each 1,000 bed days than Ash.",
-  ),
+/* A total is one total over the other. An average is of the rows' own rates, unless the write-up's numbers are the totals'. */
+const wardRows: (string | number)[][] = [
+    ["ward", "month", "falls", "bed_days"],
+    ...Array.from({ length: 48 }, (_, i) => [
+      ["Ash", "Oak"][i % 2]!,
+      1 + Math.floor(i / 8),
+      i % 2 ? 2 : 1 + (i % 3),
+      i % 2 ? 500 : 100 + 50 * (i % 5),
+    ]),
+  ],
+  wards = await withFile("falls.csv", wardRows, "# Falls\n\nOak had fewer falls for each 1,000 bed days than Ash."),
   sum = (w: number, k: number) =>
     Array.from({ length: 48 }, (_, i) => (i % 2 === w ? (k ? (i % 2 ? 500 : 100 + 50 * (i % 5)) : i % 2 ? 2 : 1 + (i % 3)) : 0)).reduce(
       (a, b) => a + b,
       0,
     ),
-  rate = (how: "average" | "median" | "sum" | "count", more = {}) =>
-    ask(wards, {
+  rate = (how: "average" | "median" | "sum" | "count", more = {}, from = wards) =>
+    ask(from, {
       title: "Ash had more falls than Oak",
       measure: "Falls per 1,000 bed days",
       oneIs: "ward",
       file: { table: "falls.csv", y: "falls", over: "bed_days", times: "1000", x: "ward", how, ...more },
     });
+const [ash, oak] = [0, 1].map((w) => (1000 * sum(w, 0)) / sum(w, 1)),
+  counted = await withFile(
+    "falls.csv",
+    wardRows,
+    `# Falls\n\nThere were ${ash!.toFixed(2)} falls for each 1,000 bed days on Ash and ${oak!.toFixed(2)} on Oak.`,
+  ),
+  ownRates = Array.from({ length: 24 }, (_, i) => (1000 * (1 + ((2 * i) % 3))) / (100 + 50 * ((2 * i) % 5)));
+for (const how of ["average", "median"] as const) {
+  const r = rate(how),
+    l = [...ownRates].sort((a, b) => a - b),
+    want = how === "average" ? l.reduce((a, b) => a + b, 0) / 24 : (l[11]! + l[12]!) / 2;
+  is(
+    `${how} of a rate is of the rows' own where nothing says otherwise`,
+    r.v.some((v) => Math.abs(v! - want) < 0.002) && r.v.some((v) => Math.abs(v! - 4) < 0.002),
+    r.cant || `${want} ${r.v.join()}`,
+  );
+}
 for (const how of ["average", "median", "sum"] as const) {
-  const r = rate(how);
+  const r = rate(how, {}, how === "sum" ? wards : counted);
   is(
     `${how} of a rate is one total over the other`,
     r.v.length === 2 && [0, 1].every((w) => r.v.some((v) => Math.abs(v! - (1000 * sum(w, 0)) / sum(w, 1)) < 0.002)),

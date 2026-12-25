@@ -1,5 +1,6 @@
+import { clockStep, clockText, clockTicks } from "../../clock";
 import { date, dateShow, number, unit as withUnit } from "../text";
-import { mean, median } from "../scale";
+import { mean, median, nice, ticks, type Tick } from "../scale";
 import type { Box } from "../place";
 import type { Graph, Layer, Scene, Shade } from "../scene";
 import { near } from "../../forms/kit";
@@ -65,8 +66,23 @@ export function marksOf(g: Graph): One[] {
 export const along = (g: Graph, all: readonly One[], row: number): One[] =>
   all.filter((m) => m.row === row && m.at !== null).sort((a, b) => a.at! - b.at!);
 
+/** Whether the numbers are times, and which: "min" for minutes and seconds, "h" for hours and minutes. `along` asks it of a cloud's other scale. */
+export const clockOf = (g: Graph, along = false): "min" | "h" | undefined => setting<"min" | "h" | "">(g, along ? "clockAt" : "clock", "") || undefined;
+/** Round numbers over a stretch of one of the two scales, as they are printed there. */
+export const ticksOn = (g: Graph, lo: number, hi: number, n: number, along = false): Tick[] => {
+  const as = clockOf(g, along);
+  return as ? clockTicks(lo, hi, n, as) : ticks(lo, hi, n);
+};
+/** A stretch out to the nearest of those numbers. */
+export const niceOn = (g: Graph, lo: number, hi: number, n: number, along = false): [number, number] => {
+  if (!clockOf(g, along) || lo === hi) return nice(lo, hi, n);
+  const by = clockStep(lo, hi, n);
+  return [Math.floor(lo / by + 1e-6) * by, Math.ceil(hi / by - 1e-6) * by];
+};
 /** A number as the picture prints it, with the figures the write-up uses: "160 J", "0.72", "1.2e−3". */
 export function show(g: Graph, v: number, bare = false): string {
+  const as = clockOf(g);
+  if (as) return clockText(v, as, setting(g, "dp", 0) > 4);
   // Of a middle worked out in the thousands nobody reads the tenths.
   const dp = pooled(g) && Math.abs(v) >= 1000 ? 0 : setting(g, "dp", 0);
   return withUnit(plain(v, dp, isLog(g) || setting<string>(g, "upIs", "") === "tens"), bare ? undefined : unitOf(g));
@@ -99,7 +115,9 @@ export function place(g: Graph, at: number | null): string {
   if (c.levels) return c.levels[at] ?? "";
   if (c.type === "date") return date(at, dateShow(c.v ?? []));
   const own = setting<string[]>(g, "stepsSaid", []),
-    k = own.length ? (stepIn(g).get(at) ?? -1) : -1;
+    k = own.length ? (stepIn(g).get(at) ?? -1) : -1,
+    as = clockOf(g, true);
+  if (as) return clockText(at, as);
   if (own[k] !== undefined) return own[k]!;
   return yearSaid(g, at) ?? number(at, c.dp ?? 0);
 }

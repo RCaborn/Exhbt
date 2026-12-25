@@ -8,6 +8,12 @@ import type { Paper } from "./paper";
 /** Words for what is worked out, set or read off. None of them is a thing that a mark could be one of. */
 const NO_THING =
   /^(?:mean|average|median|limit|target|rate|count|total|sum|score|number|value|amount|level|percentage|per ?cent|share|ratio|estimate|measure|series|curve|data|people|men|women|children|feature|distance|length|depth|height|width|weight|time|temperature|frequency|position|concentration|angle|size|age|price|cost)$/i;
+/** Words for several things together, which can have an average of their own. */
+const HOLDS =
+  /(?:^|[\s-])(?:group|band|class|division|category|type|kind|condition|setting|method|treatment|level|team|cohort|club|scene|recipe|product|brand|species|country|school)$/i;
+const COUNTED = /\b(?:counts?|counted|numbers? of|how many|total|tally)\b/i,
+  esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const AVERAGED = /\b(?:averages?|averaged|means?|medians?)\b/i;
 /** Steps that a dot can be one of. Nobody says "one temperature" or "one position on chromosome". */
 const STEPS =
   /^(?:(?:calendar|financial|school|tax) )?(?:year|quarter|month|week|day|hour|minute|term|season|decade|round|lesson|session|visit|sprint|scene|chapter|stage|station|floor|age group|year group)$/i;
@@ -43,11 +49,27 @@ export function markOf(p: AskedPlan, n: Numbers, at: string, paper: Paper): { ro
           .some((top, i) =>
             top.some(
               (h, c) =>
-                h.split(" ").length < 5 && akin(one, h) && g.cells.slice(i + 1).some((r) => n.names.some((q) => bare(q) === bare(r[c] ?? ""))),
+                h.split(" ").length < 5 &&
+                akin(one, h) &&
+                !n.names.some((q) => bare(q) === bare(h)) &&
+                g.cells.slice(i + 1).some((r) => n.names.some((q) => bare(q) === bare(r[c] ?? ""))),
             ),
           ),
       );
   if (!one) return { row: "" };
+  // "Test cases, count": a dot is a number of them. "Staff agreeing with each statement" is one statement a dot.
+  if (
+    p.kind !== "lines" &&
+    COUNTED.test(p.measure) &&
+    !named &&
+    new RegExp(
+      `(?<!\\b(?:each|per|every|by|one|a|an)\\s)(?<![\\p{L}\\d])${esc(bare(one)).replace(/ /g, "[\\s-]+")}(?:e?s)?(?![\\p{L}\\d])`,
+      "iu",
+    ).test(p.measure)
+  )
+    return { row: "" };
+  // "Averages over the grid": a dot is an average of the zones, and no zone.
+  if (p.kind !== "lines" && p.rows.length && AVERAGED.test(p.measure) && !named && !HOLDS.test(one)) return { row: "" };
   if (p.kind !== "lines") return { row: !worked || named ? one : "" };
   if (several && named) return { row: one };
   // Beside a scale of months each dot is one month, and a file drawn row by row has one reading for each dot.

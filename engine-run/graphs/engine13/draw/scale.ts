@@ -1,3 +1,4 @@
+import { raised } from "../raised-words";
 import { date, isDay, day, month, number, places, type DateShow } from "./text";
 
 export type Scale = { (v: number): number; back: (px: number) => number; lo: number; hi: number; log: boolean };
@@ -73,7 +74,10 @@ export function decadeTicks(lo: number, hi: number): Tick[] {
   if (!(lo > 0) || !Number.isFinite(hi)) return out;
   const a = Math.round(Math.log10(lo)),
     b = Math.round(Math.log10(hi));
-  for (let p = a; p <= b; p += Math.ceil((b - a + 1) / MOST_TICKS)) out.push({ v: 10 ** p, text: number(10 ** p, p < 0 ? -p : 0) });
+  // Thirteen noughts after the point are read by nobody, and past ten steps every second one is enough.
+  const far = a < -4 || b > 9,
+    by = Math.max(b - a > 9 ? 2 : 1, Math.ceil((b - a + 1) / MOST_TICKS));
+  for (let p = a + ((b - a) % by); p <= b; p += by) out.push({ v: 10 ** p, text: far && p ? raised(`10^${p}`) : number(10 ** p, p < 0 ? -p : 0) });
   return out;
 }
 /** How many times more each step is than the last, when the steps multiply (16, 64, 256): 4 here, and 0 when they don't. */

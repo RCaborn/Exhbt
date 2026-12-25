@@ -26,6 +26,9 @@ export type Numbers = {
   said?: string[];
   /** The unit typed with the numbers themselves, "73%". */
   unit?: string;
+  /** The numbers are times, printed "1:39": minutes and seconds, or hours and minutes. */
+  clock?: "min" | "h";
+  /** The same of a cloud's scale along the bottom. */ clockAt?: "min" | "h";
   /** The unit of the file's own column, where the numbers were worked out. */
   column?: string;
   /** What the file calls the two scales, in words. */

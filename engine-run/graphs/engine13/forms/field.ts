@@ -1063,7 +1063,11 @@ function saidOf(g: Graph, key: string, p: Px, big: (t: string, main: boolean) =>
       y,
       ...(e === "y" ? { lead: y } : {}),
       main: true,
-      lines: [big(shown(g, f.value), true), { text: `${kind1 === "mean" ? "average" : kind1 === "max" ? "the highest" : "the lowest"}, ${where}` }],
+      // The lowest of the readings that far along is not the lowest of all.
+      lines: [
+        big(shown(g, f.value), true),
+        { text: kind1 === "mean" ? `average, ${where}` : `${kind1 === "max" ? "the highest" : "the lowest"} ${/^(?:at|on|in)\b/.test(where) ? where : `at ${where}`}` },
+      ],
     };
   }
   if (kind1 === "at") {

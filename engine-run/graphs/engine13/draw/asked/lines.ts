@@ -1,15 +1,19 @@
 import { fitRows, near, titleOf } from "../../forms/kit";
 import { footAxis, leftAxis, leftRoom, nameRoom } from "../plane";
 import { r1 } from "../marks";
-import { dateTicks, decades, decadeTicks, nice, ownEnds, scale, ticks, type Scale, type Tick } from "../scale";
+import { dateTicks, decades, decadeTicks, ownEnds, scale, ticks, type Scale, type Tick } from "../scale";
 import type { Graph, Line, Scene } from "../scene";
 import { dateShow, unit as withUnit } from "../text";
 import type { Mark } from "../../forms/types";
+import { written } from "../../written";
+import { normaliseUnit } from "../../num";
+import { clockText } from "../../clock";
 import { cutSaid, footNames, logSaid } from "./foot";
 import { waysOf, type At as Spot, type Way } from "./line-names";
 import { nameLines, stepSaid, tagRoom, tagsOf, waySaid } from "./line-tags";
 import {
   along,
+  clockOf,
   darkRows,
   faint,
   frameOf,
@@ -17,6 +21,7 @@ import {
   limitOf,
   marksOf,
   names,
+  niceOn,
   noteAt,
   noted,
   place,
@@ -24,8 +29,10 @@ import {
   pooled,
   said,
   stepValues,
+  ticksOn,
   type One,
   yearSaid,
+  unitOf,
 } from "./marks";
 
 /**
@@ -62,20 +69,20 @@ export function sideScale(g: Graph, all: readonly number[], n: number): { lo: nu
     const [a, b] = decades(lo, hi),
       T = decadeTicks(a, b),
       by = Math.ceil(T.length / (n + 1));
-    return { lo: a, hi: b, ticks: T.filter((_, i) => i % by === 0).map((t) => ({ v: t.v, text: t.v < 0.001 ? plain(t.v, 0, true) : t.text })) };
+    return { lo: a, hi: b, ticks: T.filter((_, i) => (T.length - 1 - i) % by === 0) };
   }
   const theirs = frameOf(g)?.up;
   if (theirs) {
     const [a, b] = [Math.min(...theirs, lo), Math.max(...theirs, hi)];
-    return { lo: a, hi: b, ticks: ticks(a, b, n) };
+    return { lo: a, hi: b, ticks: ticksOn(g, a, b, n) };
   }
   const own = ownEnds(g.name("v"), has);
-  return own ? { lo: own[0], hi: own[1], ticks: ticks(own[0], own[1], n) } : roomy(lo > 0 && lo < hi * 0.4 ? 0 : lo, hi, n);
+  return own ? { lo: own[0], hi: own[1], ticks: ticksOn(g, own[0], own[1], n) } : roomy(lo > 0 && lo < hi * 0.4 ? 0 : lo, hi, n, g);
 }
 /** Out to round numbers, but with no empty band over the marks: a scale of readings up to 101 prints 100 last and doesn't run on to 125. */
-export function roomy(lo: number, hi: number, n: number): { lo: number; hi: number; ticks: Tick[] } {
-  const [a, b] = nice(lo, hi, n),
-    T = ticks(a, b, n),
+export function roomy(lo: number, hi: number, n: number, g: Graph, along = false): { lo: number; hi: number; ticks: Tick[] } {
+  const [a, b] = niceOn(g, lo, hi, n, along),
+    T = ticksOn(g, a, b, n, along),
     step = T.length > 1 ? T[1]!.v - T[0]!.v : b - a,
     from = lo - a > step * 0.55 ? lo - (hi - lo) * 0.04 : a,
     to = b - hi > step * 0.55 ? hi + (hi - lo) * 0.04 : b;
@@ -239,8 +246,21 @@ export function lines(s: Scene, g: Graph): Mark[] {
   /* And the places along the bottom that the finding is about: October's peak and December's low. */
   const // A title about a peak has its number at the top of each dark line.
     tops = /\bpeak(?:s|ed|ing)?\b/i.test(titleOf(g)) ? dark.map((k) => pts.filter((p) => p.m.row === k).sort((a, b) => a.y - b.y)[0]) : [];
+  const box1 = { ...box, w: s.w - box.x },
+    first = saidInTitle(
+      g,
+      pts.map((p) => p.m),
+    ),
+    named1 = new Set<number>();
+  // A number the title gives stands at its own mark before any other finds a place.
+  for (const p of pts)
+    if (s.words && first.has(p.m.k) && last[p.m.row]?.k !== p.m.k && !named.some((t) => t.m.k === p.m.k)) {
+      const by = pts.filter((q) => q.m.row === p.m.row && Math.abs(q.x - p.x) > 0.1).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+      if (near(s, "finding", said(g, p.m), { ...p, r: 4 }, box1, { bold: true, far: 26, prefer: [0, by && by.y < p.y ? 1 : -1] })) named1.add(p.m.k);
+    }
   for (const p of pts)
     if (
+      !named1.has(p.m.k) &&
       dark.includes(p.m.row) &&
       !named.some((t) => t.m.k === p.m.k) &&
       (told.includes(place(g, p.m.at)) || tops.includes(p)) &&
@@ -251,7 +271,7 @@ export function lines(s: Scene, g: Graph): Mark[] {
     }
   for (const k of told.length || tops.length || !CHANGED.test(titleOf(g)) ? [] : dark.length ? dark : list.length === 1 ? [0] : []) {
     const own = pts.filter((p) => p.m.row === k);
-    if (own.length < 2) continue;
+    if (own.length < 2 || named1.has(own[0]!.m.k)) continue;
     const up = own[1]!.y < own[0]!.y;
     near(s, "finding", said(g, own[0]!.m), { ...own[0]!, r: 4 }, box, { bold: true, far: 14, prefer: [0, up ? 1 : -1] });
   }
@@ -296,6 +316,22 @@ export function lines(s: Scene, g: Graph): Mark[] {
   };
   return pts.map((p) => ({ x: p.x, y: p.y, k: p.m.k, shade: dark.includes(p.m.row) ? "strong" : "soft" }));
 }
+/** The marks whose own number the title says, on a dark line where one has it. A number that two of them share is nobody's. */
+const saidInTitle = (g: Graph, all: readonly One[]): Set<number> => {
+  const dark = darkRows(g);
+  return new Set(
+    written(titleOf(g)).flatMap((w, k, W) => {
+      // "At 80 to 96 cm" speaks of centimetres twice, and a reading of 80% is something else.
+      const next = W[k + 1],
+        unit = w.unit ?? (next && /^\s?(?:to|and|or|-|\u2013)\s?$/.test(titleOf(g).slice(w.end, next.at)) ? next.unit : undefined);
+      if (unit && unitOf(g) && normaliseUnit(unit) !== normaliseUnit(unitOf(g)!)) return [];
+      const same = all.filter((m) => m.v !== null && (w.dp > 0 || Math.abs(w.v) >= 10) && said(g, m, true) === plain(w.v, w.dp)),
+        own = same.filter((m) => dark.includes(m.row)),
+        one = own.length ? own : same;
+      return one.length === 1 ? [one[0]!.k] : [];
+    }),
+  );
+};
 /** What the scale along the bottom goes by. */
 export const axisKind = (g: Graph): "names" | "dates" | "tens" | "numbers" =>
   g.col("at")?.levels ? "names" : g.col("at")?.type === "date" ? "dates" : isLog(g, true) && Math.min(...stepValues(g)) > 0 ? "tens" : "numbers";
@@ -328,10 +364,14 @@ export function limitName(s: Scene, g: Graph, o: { x: Scale; y: Scale; left: num
 /** "Guideline depth, 50 to 60 mm", "27 J transition criterion". A number the name gives already isn't said twice. */
 export function limitSaid(g: Graph): string {
   const l = limitOf(g)!;
+  // A moment whose day is known says it in its name already.
+  if (g.r.set?.limitDay) return l.name.trim();
   // A day has no number to print beside its name.
   if (l.on === "across" && (g.col("at")?.type === "date" || (l.low === l.high && stepValues(g).includes(l.low)))) return l.name.trim();
   const dp = Math.max(...[l.low, l.high].map((v) => (String(v).split(".")[1] ?? "").length)),
+    as = l.on === "values" ? clockOf(g) : undefined,
     num = (v: number, bare = false) => {
+      if (as) return clockText(v, as);
       const u = l.on === "values" ? String(g.r.set?.unit ?? "") : "";
       return withUnit(plain(v, dp), bare && !/^[£$€]/.test(u) ? undefined : u || undefined);
     },
