@@ -3,6 +3,40 @@
  * theme's variables. Apart from recipe.ts so the script a reader's browser loads doesn't carry zod.
  */
 
+/** The forms that are each a module of their own, found through forms/index.ts. */
+export const MORE_FORMS = [
+  "ranges",
+  "stay",
+  "spans",
+  "grid",
+  "scale",
+  "curve",
+  "places",
+  "sift",
+  "net",
+  "clock",
+  "build",
+  "thirds",
+  "field",
+  "tree",
+  "path",
+  "cases",
+  "piles",
+  "panels",
+  "agree",
+  "placed",
+  "ranked",
+  "events",
+  "control",
+  "boxes",
+  "volcano",
+  "quarters",
+  "pyramid",
+  "orbit",
+] as const;
+
+export type MoreForm = (typeof MORE_FORMS)[number];
+
 /**
  * Caps on what is drawn, stored and said. Word caps are checked by code, never by cutting: a
  * title over its cap is replaced by code's own, a note or a test line over its cap is left off.
@@ -16,8 +50,10 @@ export const PLOT_LIMITS = {
   againWords: 90,
   noteWords: 8,
   testedWords: 16,
-  /** Words in view at laptop width before anything is pressed, the numbers on the scales left out. */
+  /** Words in view at laptop width before anything is pressed, the numbers on the scales and the names of a list's rows left out. */
   seenWords: 40,
+  /** Rows a list can have and still name every one of them, whatever else the page says: a name beside its row is read as the numbers along a scale are. */
+  namedRows: 16,
   nameWords: 4,
   /** Supporting graphs beside the main one. */
   also: 2,
@@ -43,6 +79,8 @@ export const PLOT_LIMITS = {
   fileBytes: 128_000,
   /** Columns kept: x, up to three y, the group and the row label. */
   columns: 6,
+  /** The same for a form of forms/, where a pressed mark says its whole record. */
+  partColumns: 14,
   /** Rows that keep their label (the highlighted set first). */
   labelledRows: 400,
   /** Facts kept with the project: the ones its words and marks use. */
@@ -54,6 +92,25 @@ export const PLOT_LIMITS = {
   questions: 3,
   /** A share of fewer rows than this prints as "5 of 6", with no percentage. (It was 5 in the first design; six people a side is too few as well.) */
   shareRows: 10,
+} as const;
+
+/** What the reader takes from one file. Past any of these the file is refused in words, or cut and the cut is said. */
+export const READ_LIMITS = {
+  /** A CSV, text or notebook file, in bytes. */
+  textBytes: 40_000_000,
+  /** One sheet's XML once inflated. A 40 MB sheet is refused: the same data as CSV is a fraction of the size. */
+  sheetBytes: 24_000_000,
+  zipEntries: 2_000,
+  /** What a packed file may come to once it is unpacked: SPSS, R and MATLAB pack their numbers. */
+  unpackedBytes: 80_000_000,
+  sheets: 6,
+  rows: 200_000,
+  cells: 2_000_000,
+  columns: 60,
+  /** Cells kept past those in one row of a CSV, for a square of readings alone. */
+  wide: 2_000,
+  /** Tables kept from one project, made ones included. */
+  tables: 8,
 } as const;
 
 /** The shapes a mark can take. A theme names one for each shade; the drawing writes the path for it. */

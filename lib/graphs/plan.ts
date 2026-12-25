@@ -19,17 +19,20 @@ import type { Table } from "./table";
 
 /* 1. What the model answers ------------------------------------------------------------------- */
 
-export const KINDS = ["dots", "pairs", "lines", "shares", "cloud", "dates", "none"] as const;
+export const KINDS = ["dots", "pairs", "sides", "whole", "lines", "shares", "cloud", "dates", "none"] as const;
 export type Kind = (typeof KINDS)[number];
+/** What an answer says instead of a kind when it takes a picture code offered. Nothing past mend.ts sees it. */
+export const PICTURE = "picture";
 
 /** Empty means none, as everywhere: "" for a string, [] for a list. Its own call: it is too many fields to ride with the draft (decision 0029). */
 export const PlanSchema = z.object({
   /** What the project set out to find and what it found, in one sentence. It makes the model think first; it is never printed. */
   finding: z.string(),
-  kind: z.enum(KINDS),
+  /** "picture": one of those code offered (offers.ts), by its code in `file.form`. */
+  kind: z.enum([PICTURE, ...KINDS]),
   /** What the numbers are, with their unit: "Time above 60 °C, minutes". */
   measure: z.string(),
-  /** The names over the numbers. Lines: every point along the bottom. Pairs: the two names. Shares: the part and the whole. Cloud: the two measures. */
+  /** The names over the numbers. Lines: every point along the bottom. Pairs and sides: the two names. Whole: every part, in its own order. Shares: the part and the whole. Cloud: the two measures. */
   across: z.array(z.string()),
   /** For lines: what runs along the bottom, with its unit. */
   acrossName: z.string(),
@@ -38,14 +41,14 @@ export const PlanSchema = z.object({
   /** "mug" and "mugs". */
   rowIs: z.string(),
   rowsAre: z.string(),
-  /** The names of the one or two rows the finding is about; [] when it is about all of them. */
+  /** The names of the one or two rows the finding is about; [] when it is about all of them. For a whole, the names of the parts it is about. */
   strong: z.array(z.string()),
   limit: z.object({ value: z.string(), name: z.string(), /** On the scale of the values, or on the one along the bottom. */ on: z.string() }),
   title: z.string(),
   /** A few words, the row they are about and, for lines and pairs, the place in `across`. */
   note: z.object({ text: z.string(), on: z.string(), at: z.string() }),
   tested: z.string(),
-  /** Only when the finding can't be shown in PLAN_LIMITS.rows rows: a view of one long file, by its card. */
+  /** Only when the finding can't be shown in PLAN_LIMITS.rows rows: a view of one long file, by its card. Or one of the pictures code offered to draw, with its code as `form` (offers.ts). */
   file: z.object({ table: z.string(), form: z.string(), x: z.string(), y: z.array(z.string()), by: z.string() }),
 });
 export type Plan = z.infer<typeof PlanSchema>;
@@ -55,26 +58,29 @@ export const PLAN_RULES = `You plan the one graph that proves the main finding o
 
 Answer with one object holding these fields, in this order.
 - finding: what the project set out to find and what it found, in one sentence with its numbers. If there are several results, take the one the project was set up to test.
-- kind: the picture that shows it best.
+- kind: the picture that shows it best. Its numbers must be the very ones the finding compares. How many were collected is no finding.
+  "picture": one of those listed in <pictures>, when the message has that list. Code draws each of them from every row of the file, so take it before any kind below whenever one shows the finding. Put its code, such as "O2", in file as form, and leave across, rows, limit and the rest of file empty.
   "dots": one number for each thing compared, such as how long five mugs kept tea hot.
-  "pairs": two numbers in one unit for each thing: before and after, one version and the next, two groups. If the source lists every person or thing that was measured both ways, give each its own row, not the two averages.
-  "lines": numbers through time or along a measured scale, such as weeks, hours, °C or years. One line for each thing.
+  "pairs": one thing measured twice, in one unit, for each row, so that a line from the first number to the second is a change: before and after, one version and the next, the same people with and without. If the source lists every person or thing that was measured both ways, give each its own row, not the two averages.
+  "sides": two numbers in one unit for each row that aren't one thing measured twice: two groups of people, two topics, what went in and what came out.
+  "whole": a whole and every one of its parts, for one whole or several, such as what each year's jumble sale money came from. Take this over "sides" or "dots" when the numbers are parts and the source has the rest.
+  "lines": numbers through time or along a measured scale, such as weeks, hours, °C or years. One line for each thing. Never along names with no order.
   "shares": a part of a whole for each of two groups or more, such as 9 of 40 ferries late in winter and 3 of 38 in summer.
   "cloud": two different measures for each of six things or more, to show that one goes with the other.
   "dates": four dated events or more that an argument rests on, as in a history essay.
   "none": no number or date proves it. Leave everything after this empty.
 - measure: what the numbers are, with their unit, in the write-up's words, such as "Time above 60 °C, minutes". The reader has never seen the project. Leave out a word only the project uses. Say in a few words what a score's size means, or a word few people know: "Grip score, higher is firmer", "Share who say ginnel, an alley, %".
-- across: the names over the numbers, in order, as a reader should see them. For lines, every point along the bottom, such as ["1", "2", "4", "8"]. For pairs, the two names, in at most three words each, such as ["Before the lids", "After the lids"]. For shares, the part and the whole, such as ["Late", "Sailings"]. For cloud, the two measures with their units. For dots and dates, [].
+- across: the names over the numbers, in order, as a reader should see them. For lines, every point along the bottom, such as ["1", "2", "4", "8"]. For pairs and sides, the two names, in at most three words each, such as ["Before the lids", "After the lids"]. For a whole, every part in its own order, such as ["Books", "Cakes", "Tombola"], with the wholes as rows. For shares, the part and the whole, such as ["Late", "Sailings"]. For cloud, the two measures with their units. For dots and dates, [].
 - acrossName: for lines, what runs along the bottom, with its unit, such as "Weeks in the cellar". Otherwise "".
-- rows: the numbers themselves, at most 30 rows. One row for each thing compared: its name, then its values in the order of across. Copy each number exactly as the source has it, with any minus sign, brackets or +, and "" where there is none. Give everything that was compared, not only what supports the finding, and everything your title names. Leave out totals, averages of the other rows and rows of units. Where there is a mean and a median, take the one the finding uses. For dates, the value is the date as written.
+- rows: the numbers themselves, at most 30 rows. One row for each thing compared: its name, then its values in the order of across. Copy each number exactly as the source has it, with any minus sign, brackets or +, and "" where there is none. Give everything that was compared, not only what supports the finding, and everything your title names, by the same name. Leave out totals, averages of the other rows and rows of units. Where there is a mean and a median, take the one the finding uses. For dates, the value is the date as written, and each row in strong has a second value: what that event did, in at most 5 words from the write-up, such as "cut the journey by half".
   Use names a reader would know, for rows and for across, such as "Oat milk" for a 2 in the file or for "Recipe B", and "March, before the lids" for "Round 1".
 - rowIs and rowsAre: what one row is and what they all are, in one or two words, such as "mug" and "mugs".
-- strong: the names of one or two rows the finding is about, or [] if it is about all of them.
-- limit: a limit, target or starting level the write-up gives: its value as written, its name in at most 4 words, and on: "values" if it is in the unit of the numbers in rows, "across" if it stands on the scale along the bottom. Empty strings if there is none.
+- strong: the names of one or two rows the finding is about, or [] if it is about all of them. For a whole, the names of the parts it is about.
+- limit: a limit, target or starting level the write-up gives: its value as written, its name in at most 4 words that say what it is for, and on: "values" if it is in the unit of the numbers in rows, "across" if it stands on the scale along the bottom. Empty strings if there is none.
 - title: the main finding in one sentence of at most 12 words, as the student would tell somebody who has heard nothing of the project: subject, verb, result, such as "Only the lidded mug kept tea hot for an hour". Name what was counted or measured, so that nobody has to guess what went up: "More bikes passed the brake check", not "Brakes rose from 12 to 31". Say what a word of the trade means instead of using it: "pages that opened in a second", not "good LCP". If something was changed, say what: "Fewer ferries ran late once the timetable was cut", not "Late ferries fell from 9 to 3". The graph prints the numbers and their unit, so a number goes in the title only where there is room. The reader must be able to see all of it in rows: leave out a second half that needs other numbers, such as "and cost less" over rows of temperatures. Copy any number from the source; never work one out. Never say "correlation", "R squared", "percentile", "median", "significant", "coefficient" or "p =". No questions, no labels, no colon. Claim only what the write-up claims: no cause it doesn't, no "all" unless it says so, no change where it says there was none. If it says the result could be chance, so does the title: "Beans grew taller under red light, maybe by chance". If a rise or fall didn't last, say so.
-- note: text: what a reader can't see for themselves at one point: why it stands out or what happened there, from the write-up, in at most 8 plain words, such as "the night the lid was left off". Its number, its row and its place are printed already, so repeat none of them. on: the name of the row it is on. at: for lines or pairs, the place in across. Empty strings if there is nothing to add.
+- note: text: what a reader can't see for themselves at one point: why it stands out or what happened there, from the write-up, in at most 8 plain words, such as "the night the lid was left off". Its number, its row and its place are printed already, so repeat none of them. on: the name of the row it is on. at: for lines, pairs or sides, the place in across. Empty strings if there is nothing to add.
 - tested: at most 12 words on how much was measured, from the write-up, as you would say it aloud: "40 sailings in winter and 38 in summer". Count only what is in rows. One plain phrase, no list. If the write-up tested for chance, end with what that showed in plain words, never with p or the name of a test: "40 sailings against 38; the gap could be chance", or "unlikely to be chance".
-- file: only when 30 rows can't show the finding, such as one reading against another for hundreds of people, or a count for every day of a year. Name the view from the long file's card: table ("T1"), form ("time", "cloud", "calendar", "spreads" or "tail"), and the exact column names for x, y and by. Then leave across and rows empty. Otherwise leave file empty.`;
+- file: only when 30 rows can't show the finding, such as one reading against another for hundreds of people, a count for every day of a year, or a whole whose parts have to be added up from a long list. Name the view from the long file's card: table ("T1"), form ("time", "cloud", "calendar", "spreads", "tail" or "whole"), and the exact column names for x, y and by. For "whole", x is the column of parts, y the column to add up, or [] to count rows, and by the wholes. Then leave across and rows empty. Otherwise, unless kind is "picture", leave file empty.`;
 
 export const PLAN_LIMITS = {
   rows: 30,
@@ -96,15 +102,21 @@ export type Place = {
   col?: number;
   /** Or the sentence. */ quote?: string;
 };
+/** How far each side of a number its spread reaches, and what kind it is: one standard deviation, one standard error, a confidence interval, or a ± nobody explains. */
+export type Spread = { kind: "sd" | "se" | "ci" | "pm"; below: number; above: number; /** 95 of a 95% interval. */ conf?: number };
 export type Cell = {
   v: number;
   /** Decimal places as written. */
   dp: number;
   /** As the source writes it, trimmed: "(1.8)", "600+", "<0.1", "£1,665". */
   text: string;
+  /** All of it, where the picture prints only its first number: "21.4 ± 1.2". The press and the hidden table have it. */
+  typed?: string;
   /** "600+" stands at 600 and prints as 600+; "<0.1" stands at 0.1 and prints as <0.1. */
   bound?: "+" | "<" | ">" | "~";
   place?: Place;
+  /** What its own table says of how sure it is, or how its readings lie (spread.ts). */
+  out?: Spread;
 };
 export type Copied = {
   kind: Exclude<Kind, "none">;
@@ -116,10 +128,17 @@ export type Copied = {
   across: { name: string; at?: number }[];
   acrossName?: string;
   acrossUnit?: string;
-  rows: { name: string; cells: (Cell | null)[] }[];
+  /** For dates, `did` is what the event did, in at most five words, and `sort` says which of `sorts` it is. */
+  rows: { name: string; cells: (Cell | null)[]; did?: string; sort?: 0 | 1 }[];
+  /** For dates of two sorts, "More protection" and "Less protection": the one that stands up first. */
+  sorts?: [string, string];
+  /** Dated events picked out with nothing said of what they did: the person is asked. */
+  untold?: string[];
   rowIs: string;
   rowsAre: string;
   strong: string[];
+  /** For a whole: the parts the finding is about, by their names in `across`. Never empty. */
+  lead?: string[];
   limit?: {
     v: number;
     text: string;
@@ -130,6 +149,8 @@ export type Copied = {
   title: string;
   note?: { text: string; on: string; at?: string };
   tested?: string;
+  /** What the table they stand in calls every one of these numbers: "Mean firmness" over them, or "Mean of 5 bars, ± one standard deviation" over the whole of it where they are typed that way. */
+  middle?: "average" | "median";
   /** The table or the write-up most of the numbers came from. */
   from: Source;
   /** Rows and columns of that table that weren't copied, by name, totals and averages apart: "Rows not shown: Elm Grove". */

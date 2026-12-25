@@ -9,9 +9,11 @@ import { looseNumbers } from "@/lib/graph-words";
 import { readCell, wantsCell } from "@/lib/graph-cells";
 import { rowsFileOf } from "@/lib/graph-recipe";
 import { markOf } from "@/lib/graph-twin";
+import { formOf, read } from "@/lib/graphs/forms";
+import type { MoreForm } from "@/lib/graphs/limits";
 import { recounted } from "@/lib/graphs/recount";
 import { stats } from "@/lib/graphs/num";
-import { PLOT_LIMITS, type Fact, type PlotData, type Recipe, type Source, type Stated } from "@/lib/graphs/recipe";
+import { isForm, PLOT_LIMITS, type Fact, type PlotData, type Recipe, type Source, type Stated } from "@/lib/graphs/recipe";
 import { printed } from "./words";
 
 /*
@@ -19,6 +21,11 @@ import { printed } from "./words";
  * them writes a drawing: a change gives a new recipe or new rows, `remade` puts it through the same check the server
  * makes when the project is saved, and only what passes reaches the project. The server takes a recipe that fails out
  * without a word, so a change it would refuse has to be refused here, where the person can see why. Pure: no page.
+ */
+
+/*
+ * The newer forms are each a module of their own (lib/graphs/forms), and say for themselves what their numbers are and
+ * how their rows read. Their code has to be here first: GraphBody.tsx waits for it (components/graphs/form-code.ts).
  */
 
 type PlotColumn = PlotData["cols"][number];
@@ -31,6 +38,27 @@ const colOf = (d: PlotData | undefined, n?: string) => d?.cols.find((c) => c.nam
 /** The recipe without some of its fields. */
 export const lessOf = (r: Recipe, keys: readonly (keyof Recipe)[]): Recipe => Object.fromEntries(Object.entries(r).filter(([k]) => !(keys as readonly string[]).includes(k))) as Recipe;
 const nameOf = (r: Recipe, n = "") => r.names[n]?.trim() || n;
+/** Whether the graph is in one of the newer forms. */
+const isOwn = (r: Recipe): boolean => !isForm(r.form);
+/**
+ * The name of a newer form's column, or null for one it keeps for itself: where a place stands on the map, the short
+ * name of a borough. A second pair of dates goes by the first pair's names: "Planned start" and so "Actual start".
+ */
+function ownName(r: Recipe, col: string): string | null {
+  const said = r.names[col]?.trim(), pair = /^b([01])$/.exec(col), [a, b, one] = pair ? [r.names.a, r.names.b, r.names[`a${pair[1]}`]] : [];
+  return said || (a && b && one?.includes(a) ? one.replace(a, b) : null);
+}
+/** The columns a person reads and types in, with the name each goes by. A newer form can have two of one name, the act and its short name, and they are told apart. */
+export const gridCols = (r: Recipe, rows: PlotData): { col: PlotColumn; name: string }[] => {
+  const seen = new Set<string>();
+  return rows.cols.flatMap((col) => {
+    const said = isOwn(r) ? ownName(r, col.name) : nameOf(r, col.name);
+    if (col.type === "other" || said === null) return [];
+    const name = !isOwn(r) ? said : seen.has(upper(said)) ? `${upper(said)}, second column` : upper(said);
+    seen.add(name);
+    return [{ col, name }];
+  });
+};
 
 /* ---------------- Checked, and put back in the project ---------------- */
 
@@ -125,9 +153,13 @@ const KIND: Partial<Record<Fact["kind"], string>> = { change: "Change from first
 
 const clockOf = (t: string) => (/^midnight$/i.test(t) ? "00:00 on the clock" : /^\d/.test(t) ? "The time of day" : "12:00 on the clock");
 
+/** Where rows are read by code, cell by cell, and the most copied ones a person is shown. */
+const FILES = new Set<Source["kind"]>(["csv", "sheet"]), COPIED = 60, FIRST = 4;
+
 /** Every number the graph says, with where it was copied from: the ones in its words first, in the order they are read, then the rest it marks. For a few rows, every number drawn. */
 export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quotes: readonly string[] = []): Stand[] {
   const place = placeOf(r.from), say = printed(r), out: Stand[] = [], cells = new Set<string>();
+  const own = rows && formOf(r.form), G = own && read({ recipe: r, data: rows }), says = new Map(G ? own.facts(G).map((v) => [v.key, v.says]) : []);
   const facts = new Map(r.facts.map((f) => [f.id, f])), stated = new Map(r.stated.map((q) => [q.id, q]));
   const add = (id: string, said: boolean) => {
     if (out.some((q) => q.id === id)) return;
@@ -143,6 +175,8 @@ export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quot
       return;
     }
     if (!rows) return void out.push({ id, text, what, from: place, said });
+    // A newer form knows each of its numbers by a name of its own, and what it is in words.
+    if (f.key) return void out.push({ id, text, what: upper(says.get(f.key) ?? ""), from: place, said });
     if (f.where && f.kind === "value") cells.add(`${f.cols[0]} ${f.where}`);
     out.push(f.kind === "value" ? { id, text, what, from: `${place}${rowSaid(r, rows, f.where)}`, said } : { id, text, what: madeOf(r, rows, f), from: place, said });
   };
@@ -152,8 +186,15 @@ export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quot
   r.minis.forEach((m) => add(m.fact, true));
   if (r.form === "few") r.y.forEach((id) => add(id, true));
   (r.steps ?? []).forEach((id) => add(id, false));
+  // Words with no number of the graph's in them: the first few the picture stands on, so there is always something to hold it up against.
+  if (G && !out.length) for (const v of own.facts(G).slice(0, FIRST)) out.push({ id: v.key, text: withUnit(number(v.value, v.dp), v.unit), what: upper(v.says), from: place, said: false });
+  // Rows copied out of a write-up are looked at one by one, as the form itself reads them out. The ones taken straight from a file are the file's.
+  if (G && !FILES.has(r.from.kind) && rows.rows <= COPIED) {
+    const { heads, rows: lines } = own.table(G);
+    lines.forEach((l, i) => out.push({ id: `row:${i}`, text: l[0] ?? "", what: l.slice(1).flatMap((t, k) => (t.trim() ? [`${heads[k + 1] ?? ""} ${t}`.trim()] : [])).join(", "), from: place, said: false }));
+  }
   // A few rows are all numbers somebody copied, so each is there to be looked at.
-  if (rows && (r.small || r.form === "shares") && rows.rows <= 60)
+  if (rows && (r.small || r.form === "shares") && rows.rows <= COPIED)
     for (let i = 0; i < rows.rows; i++)
       for (const y of r.y) {
         const c = colOf(rows, y), v = cellText(c, i);
@@ -188,19 +229,22 @@ export function pickedNow(r: Recipe, rows: PlotData | undefined = rowsOf(r)): st
 /** The graph with these drawn darker: none, one or two. */
 export function pickOut(r: Recipe, names: readonly string[]): Recipe {
   const rest = lessOf(r, ["strong", "strongs"]);
+  // A newer form knows only the list of names.
+  if (isOwn(r)) return { ...rest, ...(names.length ? { strongs: names.slice(0, 2) } : {}) };
   return names.length > 1 ? { ...rest, strongs: names.slice(0, 2) } : { ...rest, strong: names[0] ?? "" };
 }
 
 /* ---------------- Another graph of the same rows ---------------- */
 
 export type Other = { id: string; name: string; recipe: Recipe };
-const LOOK: Record<string, string> = { names: "A dot for each", pair: "Two dots joined", run: "A line", points: "One against the other", marks: "Every reading", time: "A line", cloud: "One against the other", calendar: "By date", shares: "Shares", spreads: "Spread", nothing: "No difference", tail: "The extremes", dated: "Along a time line", few: "A few numbers" };
+const OWN_LOOK: Record<MoreForm, string> = { ranges: "The range each could be", stay: "Who was left", spans: "From start to finish", grid: "One list against another", scale: "Answers either side", curve: "The whole curve", places: "A map", sift: "Where each one went", net: "Who is linked to whom", clock: "Round a circle", build: "How the total was made", thirds: "Three parts of a whole", field: "Where each was measured", tree: "A tree", path: "What leads to what", cases: "One mark a case", piles: "In piles", panels: "Side by side", agree: "Where the two differ", placed: "Placed by likeness", ranked: "Largest first", events: "Along a time line", control: "Inside its limits", boxes: "The middle half of each", volcano: "Size and certainty", quarters: "Four quarters", pyramid: "Two sides, back to back", orbit: "A path through time" };
+const LOOK: Record<string, string> = { ...OWN_LOOK, names: "A dot for each", pair: "Two dots joined", run: "A line", points: "One against the other", marks: "Every reading", time: "A line", cloud: "One against the other", calendar: "By date", shares: "Shares", spreads: "Spread", nothing: "No difference", tail: "The extremes", dated: "Along a time line", few: "A few numbers" };
 export const lookName = (r: Recipe): string => LOOK[r.small ?? r.form]!;
 
 /** The other ways these same columns can be drawn. Each has been through the check, and none asks anything of a model. */
 export function otherGraphs(s: GraphSection, rows: PlotData | undefined = rowsOf(s.recipe)): Other[] {
   const r = s.recipe;
-  if (!r || !rows || r.form === "few" || r.form === "dated") return [];
+  if (!r || !rows || r.form === "few" || r.form === "dated" || isOwn(r)) return [];
   const rest = lessOf(r, ["small", "x", "by", "guide", "log", "flip", "window", "clamp", "steps"]);
   const c = (n?: string) => colOf(rows, n), key = r.by ?? (c(r.x)?.levels || c(r.x)?.type === "date" ? r.x : undefined), across = r.x && r.x !== key ? r.x : undefined;
   const ys = r.y.filter((y) => c(y) && !c(y)!.levels), tries: Partial<Recipe>[] = [];
@@ -237,7 +281,7 @@ export type Axis = { col: string; label: string; name: string };
 /** The names a person can change: what runs across, what is measured, and what the rows are called. */
 export function axesOf(r: Recipe): Axis[] {
   if (r.form === "few") return [];
-  const say = (n: string | undefined, label: string) => (n ? [{ col: n, label, name: nameOf(r, n) }] : []);
+  const say = (n: string | undefined, label: string) => (n && !(isOwn(r) && !r.names[n]) ? [{ col: n, label, name: nameOf(r, n) }] : []);
   return [...say(r.x, "Across"), ...r.y.flatMap((y, i) => say(y, r.y.length > 1 ? `Measured ${i + 1}` : "Measured")), ...say(r.by, "Rows")].filter((a, i, all) => all.findIndex((b) => b.col === a.col) === i);
 }
 /** An empty name goes back to the heading in the file. */
@@ -275,6 +319,7 @@ function pointed(r: Recipe, col: string, was: string, now: string): Recipe {
     ...(r.noteOn ? { noteOn: r.noteOn.toLowerCase() === was.toLowerCase() ? now : where(r.noteOn) } : {}),
     ...(r.strong ? { strong: one(r.strong) } : {}),
     ...(r.strongs ? { strongs: r.strongs.map(one) } : {}),
+    ...(r.set ? { set: Object.fromEntries(Object.entries(r.set).map(([k, v]) => [k, typeof v === "string" ? one(v) : Array.isArray(v) ? (v.map((q) => (typeof q === "string" ? one(q) : q)) as string[] | number[]) : v])) } : {}),
     ...(r.guide?.where ? { guide: { ...r.guide, where: where(r.guide.where) } } : {}),
   };
 }
@@ -292,9 +337,15 @@ export function withCell(r: Recipe, rows: PlotData, col: string, i: number, text
   if (c.levels) {
     const old = c.v[i], k = c.levels.findIndex((l) => l.toLowerCase() === t.toLowerCase()), alone = old !== null && old !== undefined && c.v.filter((v) => v === old).length === 1;
     if (t.length > PLOT_LIMITS.nameChars) return { ok: false, why: "That name is too long." };
-    if (k >= 0 && k !== old) return alone && r.small ? { ok: false, why: `There's a row called ${c.levels[k]} already.` } : { ok: true, recipe: r, rows: tidy(put({ ...c, v: swapAt(c.v, i, k) })) };
+    if (r.form === "tree" && col === "up" && k !== old) {
+      if (k < 0) return { ok: false, why: `Nothing in the graph is called ${t}.` };
+      const who = colOf(rows, "name")!, me = who.v![i]!;
+      // Followed up from there, it must not come back to this one.
+      for (let at: number | null = k, n = 0; at !== null && n <= rows.rows; at = c.v[who.v!.indexOf(at)] ?? null, n++) if (at === me) return { ok: false, why: `${who.levels![me]} can't hang from ${me === k ? "itself" : `${c.levels[k]}, which hangs from it`}.` };
+    }
+    if (k >= 0 && k !== old) return alone && (r.small || isOwn(r)) ? { ok: false, why: `There's a row called ${c.levels[k]} already.` } : { ok: true, recipe: r, rows: tidy(put({ ...c, v: swapAt(c.v, i, k) }), r) };
     if (alone || k === old) return { ok: true, recipe: pointed(r, col, c.levels[old!]!, t), rows: put({ ...c, levels: swapAt(c.levels, old!, t) }) };
-    return { ok: true, recipe: r, rows: tidy(put({ ...c, levels: [...c.levels, t], v: swapAt(c.v, i, c.levels.length), at: undefined })) };
+    return { ok: true, recipe: r, rows: tidy(put({ ...c, levels: [...c.levels, t], v: swapAt(c.v, i, c.levels.length), at: undefined }), r) };
   }
   if (c.type === "date") {
     const say = c.say ? { say: swapAt(c.say, i, "") } : {};
@@ -308,11 +359,13 @@ export function withCell(r: Recipe, rows: PlotData, col: string, i: number, text
   return v.some((q) => q !== null && Math.abs(q) > Number.MAX_SAFE_INTEGER) ? { ok: false, why: "That number is too large." } : { ok: true, recipe: r, rows: put({ ...c, dp, v, ...(c.say ? { say: swapAt(c.say, i, got.say ?? "") } : {}) }) };
 }
 /** Names no row has are let go, unless they stand at places of their own along the axis. */
-function tidy(d: PlotData): PlotData {
+function tidy(d: PlotData, r?: Recipe): PlotData {
+  // A newer form can hold a number for each name, in the names' own order (Recipe.set).
+  const steps = r?.set && Object.values(r.set).flatMap((v) => (Array.isArray(v) && typeof v[0] === "number" ? [v.length] : []));
   return {
     ...d,
     cols: d.cols.map((c) => {
-      if (!c.levels || !c.v || c.at) return c;
+      if (!c.levels || !c.v || c.at || steps?.includes(c.levels.length)) return c;
       const used = c.levels.map((_, k) => c.v!.includes(k));
       if (used.every(Boolean)) return c;
       const to = c.levels.map((_, k) => used.slice(0, k).filter(Boolean).length);
@@ -320,9 +373,9 @@ function tidy(d: PlotData): PlotData {
     }),
   };
 }
-export const withoutRow = (rows: PlotData, i: number): PlotData => {
+export const withoutRow = (rows: PlotData, i: number, r?: Recipe): PlotData => {
   const cut = <T,>(a?: T[]) => a?.filter((_, k) => k !== i);
-  return tidy({ rows: rows.rows - 1, cols: rows.cols.map((c) => ({ ...c, ...(c.v ? { v: cut(c.v) } : {}), ...(c.text ? { text: cut(c.text) } : {}), ...(c.say ? { say: cut(c.say) } : {}) })) });
+  return tidy({ rows: rows.rows - 1, cols: rows.cols.map((c) => ({ ...c, ...(c.v ? { v: cut(c.v) } : {}), ...(c.text ? { text: cut(c.text) } : {}), ...(c.say ? { say: cut(c.say) } : {}) })) }, r);
 };
 /** One more row at the end, as the last one reads, so there is something to type over. A row that has a name of its own gets a new one. */
 export function withRow(r: Recipe, rows: PlotData): PlotData {
@@ -337,7 +390,7 @@ export function withRow(r: Recipe, rows: PlotData): PlotData {
         while (c.levels.some((l) => l.toLowerCase() === `row ${n}`)) n++;
         return { ...c, ...more, levels: [...c.levels, `Row ${n}`], v: [...c.v, c.levels.length], at: undefined };
       }
-      return { ...c, ...more, v: [...c.v, c.levels || c.name === r.x || c.type === "date" ? c.v[last]! : r.y.includes(c.name) ? c.v[last]! : null] };
+      return { ...c, ...more, v: [...c.v, c.levels || c.name === r.x || c.type === "date" || isOwn(r) ? c.v[last]! : r.y.includes(c.name) ? c.v[last]! : null] };
     }),
   };
 }
@@ -409,6 +462,8 @@ export function refigured(r: Recipe, was: PlotData, now: PlotData): Recipe {
     return { ...f, value: v.value, text: again(f.text), ...(f.say ? { say: again(f.say) } : {}), ...(f.of !== undefined && v.of !== undefined ? { of: v.of } : {}) };
   });
   const counted = recounted({ recipe: { ...r, facts: base }, data: now }).recipe;
+  // A newer form works all of its own out again, its title among them.
+  if (isOwn(r)) return counted;
   // A difference is taken the way round it was: "14 ms slower" counts from the same end whatever the cells say.
   const next = { ...counted, facts: counted.facts.map((f, i): Fact => {
     const old = r.facts[i]!, [a, b] = f.kind === "diff" && f.parts?.length === 2 ? f.parts.map((id) => exact.get(id)) : [];

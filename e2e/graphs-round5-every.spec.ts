@@ -422,7 +422,11 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
         const r = (await picture(w.files, { ...w.copied, ...more })).every?.recipe;
         return r ? `${r.strong}|${(r.strongs ?? []).join("+")}` : "none";
       };
-    is("nobody named: the last row copied", (await lead({ strong: [] })) === `${B}|`, await lead({ strong: [] }));
+    /* Until round six the last row led. Nothing says that it is the story, so neither is (ROUND6C, mend 4). */ is(
+      "nobody named: neither is the story, and the first copied is the dark one",
+      (await lead({ strong: [] })) === `undefined|${A}+${B}`,
+      await lead({ strong: [] }),
+    );
     is("the note's own line", (await lead({ strong: [], note: { text: "The gap opens here", on: A, at } })) === `${A}|`);
     is("the one the title is about", (await lead({ strong: [A], title: `${A} took longer` })) === `${A}|`);
     is(

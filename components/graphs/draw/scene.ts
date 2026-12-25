@@ -3,28 +3,31 @@ import type { Shape } from "@/lib/graphs/limits";
 import { PLOT_LIMITS } from "@/lib/graphs/limits";
 import { marksOf, type Look, type Marks } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
-import { CLOSE, EACH, Room, type Box } from "./place";
+import { CLOSE, EACH, NUMBER, Room, type Box } from "./place";
 import {
   book,
   brief,
   date,
+  dated,
   dateShow,
   esc,
   fill,
   forEach,
   lineIs,
   number,
+  own,
   plural,
   said,
   saysNumber,
   scaleName,
   raised,
+  sized,
   unit,
   wrap,
   type Measure,
   type Weight,
 } from "./text";
-import { doubtIn, onlyDoubt, saysChance } from "./doubt";
+import { CAUTION, doubtIn, onlyDoubt, saidAlready, saysChance } from "./doubt";
 import { conditions, match } from "./slice";
 import { worked, type Both, type Worked } from "./tells";
 import { wordsOf } from "@/lib/graphs/alike";
@@ -53,7 +56,9 @@ export type Line = {
   weight?: Weight;
   tone?: "ink" | "muted";
   /** A number on a scale. */ tick?: boolean;
+  /** The name of a row in a list of NAMED rows or fewer: it stays, as the numbers along a scale do. */ row?: boolean;
   /** Words about no mark. */ apart?: boolean;
+  /** The clear space over it, where it starts a sentence of its own. */ over?: number;
   /** One mark of this shade before it, so a group's name is told by its marks. */ dot?: Exclude<Shade, "ink">;
 };
 /** The words joined to the finding: its number large, a few words, and the caution a gap inside the scatter carries. */
@@ -65,6 +70,13 @@ export type Note = {
   /** "Pay went from £1,400 to £2,100" beside a line of rent is about no mark, so no line joins it to one. */ apart?: boolean;
 };
 export const LEAD = 1.24;
+/** Nothing is written closer than this to the right edge. */
+export const EDGE = 4;
+/**
+ * The clear space between two pieces of writing that aren't one sentence, in heights of their letters. With no more between them than between two lines of one,
+ * "77% of 1.32" and the note under it, "Missing energy is the loop", read as one. Where there is no room for it, the label goes.
+ */
+export const AIR = 0.6;
 /** What the mark before a group's name takes. */
 export const DOT = 14;
 /** Headroom is added a little at a time, so a graph is never taller than its words need. */
@@ -76,6 +88,8 @@ export class Graph {
   readonly r: Recipe;
   /** Fewer words: what can wait for a press is left to it. Set where a page would pass its forty words. */
   brief = false;
+  /** How many words too many the page has, for a long list to give up. */
+  over = 0;
   /** The title's own share or change stands beside the numbers it comes from. Not where the page has no words left for it. */
   sums = true;
   /** Every one of them this drawing was told to write, whether or not it found room for it. */
@@ -108,21 +122,21 @@ export class Graph {
     return c.levels || c.type === "date" ? c.v : c.v.map((v) => (v === null ? null : v / k));
   }
   name(col?: string) {
-    return col ? headSaid(this.r.names[col] ?? col) : "";
+    return col ? headSaid(own(this.r.names, col) ?? col) : "";
   }
   /** The unit is in the name already in "Rain, mm"; otherwise it follows a comma. A new name for "10 swings" still says 10 swings. */
-  title(col: string) {
+  title(col: string, ruled = false) {
     const n = this.name(col),
       c = this.col(col),
       many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined;
-    return `${this.heading(col)}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`;
+    return `${this.heading(col, ruled || this.r.form !== "marks")}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`;
   }
-  private heading(col: string) {
-    return this.headed(this.name(col), this.col(col)?.unit);
+  private heading(col: string, ruled: boolean) {
+    return this.headed(this.name(col), this.col(col)?.unit, ruled);
   }
-  /** Words over a scale, with its unit unless they give it. */
-  headed(n: string, u?: string): string {
-    return raised(this.unitSaid(n, u), true);
+  /** Words over a scale, with its unit unless they give it. "640K" and "1.4M" at the dots say their own size, so only a scale with figures of its own (`ruled`) says "thousands". */
+  headed(n: string, u?: string, ruled = this.r.form !== "marks"): string {
+    return raised(this.unitSaid(n, sized(u) ? (ruled ? { k: "thousands", M: "millions", bn: "billions" }[u!] : undefined) : u), true);
   }
   private unitSaid(n0: string, u0?: string): string {
     const n = scaleName(n0),
@@ -133,13 +147,18 @@ export class Graph {
       if (s && s !== n) return `${s}, ${u}`;
     }
     return !u ||
-      (LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\)?$|^${LONG_UNIT[u]}\\b`, "i").test(n)) ||
+      (LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\b|^${LONG_UNIT[u]}\\b`, "i").test(n)) ||
       new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase())
       ? n
-      : `${n}, ${u}`;
+      : `${n}, ${u === "p" ? "pence" : u}`;
   }
   words(t?: string) {
     return t ? fill(t, this.r) : "";
+  }
+  /** What the one scale measures and what it is measured of, to tell the title's own gap from another. */
+  scaleOf(): string {
+    const r = this.r;
+    return r.y.length === 1 ? [r.y[0], r.by, r.x].join(" ") : "";
   }
   /** The note as it stands beside the mark. A marked number that no title, note or label prints is printed here. */
   note(): Note | null {
@@ -197,16 +216,11 @@ export class Graph {
     // With no number over it the note is a sentence of its own, and starts like one.
     if (!big && /^[a-z][a-z]+ /.test(text)) text = text.charAt(0).toUpperCase() + text.slice(1);
     // A note that says no more than "This gap could be chance" goes where the title or the line under the graph says so.
-    const told = doubtIn(r.tested);
-    if (text && (saysChance(this.words(r.title)) || told) && onlyDoubt(text, this.words(r.title), true)) text = "";
-    const chance =
-      r.unclear &&
-      !told &&
-      !/chance|\bluck|scatter|\bnot? (?:a |an )?(?:real |clear|significant|distinguish)|can['’]t (?:tell|be told)|too (?:small|close)|zero/i.test(
-        this.words(all),
-      )
-        ? "A gap this size could be chance"
-        : undefined;
+    const title = this.words(r.title),
+      told = doubtIn(r.tested, title, this.scaleOf());
+    if (text && (saysChance(title) || told) && onlyDoubt(text, title, true)) text = "";
+    // Our own doubt, or the write-up's: said here unless the words over the graph, beside the mark or under it have said it of this very gap.
+    const chance = r.unclear && !told && !saidAlready(title, this.words(r.note), this.scaleOf()) ? CAUTION : undefined;
     const apart = !big && !!r.note && !r.note.includes("{") && / went from \S+ to /.test(r.note);
     return big || text || chance
       ? { ...(big ? { big } : {}), ...(noun ? { noun: noun.trim() } : {}), ...(apart ? { apart } : {}), text, ...(chance ? { chance } : {}) }
@@ -226,7 +240,7 @@ export class Graph {
     }
     return !p || at.some((i) => p[i]);
   }
-  /** The title's own numbers that the picture prints nowhere and that come from two it does: "13% less" beside the second of them. `also` is what this drawing prints besides its note, its limit and its names. */
+  /** The title's own numbers that the picture prints nowhere and that come from two it does: "21% less" beside the second of them. `also` is what this drawing prints besides its note, its limit and its names. */
   worked(col: string, pairs: readonly Both[], also: readonly string[] = []): Worked[] {
     if (!this.sums) return [];
     const r = this.r,
@@ -439,9 +453,20 @@ export class Graph {
       v = c?.v?.[i];
     if (!c || v === null || v === undefined) return "";
     if (c.levels) return this.called(c.levels[v]!, name);
-    if (c.type === "date") return date(v, dateShow(c.v!));
+    if (c.type === "date") return dated(c, i);
+    if (c.say?.[i] && sized(c.unit)) return c.say[i]!;
     const t = c.say?.[i]?.trim() || number(v / 10 ** (c.dp ?? 0), c.dp ?? 0);
     return said(this.drops && this.r.y.includes(name) ? t.replace(/^([<>~\u2264\u2265]?\s?)[\u2212-]/, "$1") : t, bare ? undefined : c.unit);
+  }
+  /** The whole cell as it was typed, "21.4 ± 1.2 cm", where the picture prints only its first number: for a pressed mark and the hidden table. A number somebody has changed since has no spread. */
+  typed(name: string, i: number): string {
+    const c = this.col(name),
+      t = c?.typed?.[i],
+      v = c?.v?.[i],
+      n = Number(/\d[\d,]*(?:\.\d+)?|\.\d+/.exec(t ?? "")?.[0].replace(/,/g, ""));
+    return t && v !== null && v !== undefined && Math.abs(Math.abs(v) / 10 ** (c!.dp ?? 0) - n) < 1e-9 * Math.max(1, n)
+      ? said(t.replace(/^-/, "\u2212").replace(/\+\s?\/?\s?[-\u2212\u2013]/, "\u00b1"), c!.unit)
+      : this.print(name, i);
   }
   /** The limit in words: its name, with its number unless the name gives it: "Design strength 40", "Formula angle 45, nearest setting", "Accepted value of g, 9.81", "Design strength (28 day) 40". */
   limit(): string {
@@ -493,6 +518,10 @@ export class Graph {
   /** One row's label, when the person has switched row names on. */
   label(i: number) {
     return this.data.cols.find((c) => c.type === "label" && c.text)?.text?.[i] ?? "";
+  }
+  /** What a dated event did, in a few words. */
+  did(i: number) {
+    return this.data.cols.filter((c) => c.type === "label" && c.text)[1]?.text?.[i] ?? "";
   }
 }
 
@@ -557,6 +586,9 @@ export const LONG_UNIT: Record<string, string> = book({
 export class Scene {
   readonly room: Room;
   readonly parts: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
+  /** Lines that lie behind every mark, each still shown with the step of the story it belongs to: an average runs behind its own readings. */
+  readonly under: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
+  readonly defs: string[] = [];
   /** Words that found no clear place, printed under the graph. */
   readonly below: string[] = [];
   /** The title doesn't speak of the marked point: its number is printed no larger than the rest. */
@@ -566,21 +598,30 @@ export class Scene {
   keys = false;
   /** Things the reader must be told: a cut axis, a log scale, marks on the edge. */
   readonly said: string[] = [];
+  /** Those of them that stay in view whatever else has to go. */
+  readonly keep: string[] = [];
   /** Words that say what the page has already, left to the press where the picture has no room for them. */
   readonly asides: string[] = [];
+  /** For wholes: each part of each line, from where to where and how high up, for the small drawing kept with a project. */
+  readonly strips: { x0: number; x1: number; y: number; shade: Shade | "pale" }[] = [];
   hits: Hits = { x: [], y: [], shade: [], read: () => ({ title: "", rows: [] }), steps: [] };
   zoom?: Zoom;
   /** More headroom asked for by a label that didn't fit. */
   want = 0;
   /** How many labels asked. */
   asks = 0;
-  /** The title's own shares and changes that stand beside the numbers they come from: "13% less". */
+  /** The title's own shares and changes that stand beside the numbers they come from: "21% less". */
   readonly sums: string[] = [];
   /** Those it was told to write, with the ones it has no room for. */
   hopes: readonly string[] = [];
   /** The shapes its own rows are drawn with, so that the page can say what a mark is. */
   readonly shapes = new Set<Shape>();
+  /** What its larger marks are, where they stand among the readings they are of: "averages", or "medians". */
+  large = "";
+  /** Each average has its spread drawn through it, and the line under the title says so. */
+  whisk = false;
   h = 0;
+  private uses = 0;
   /** Each path of marks, once, with its id. */ private paths = new Map<string, string>();
   readonly phone: boolean;
   readonly tag: number;
@@ -601,41 +642,54 @@ export class Scene {
   add(layer: Layer, s: string) {
     this.parts[layer].push(s);
   }
+  behind(layer: Layer, d: string, cls: string) {
+    if (d) this.under[layer].push(`<path class="gx-l ${cls}" d="${d}"/>`);
+  }
   line(layer: Layer, d: string, cls: string) {
     this.add(layer, `<path class="gx-l ${cls}" d="${d}"/>`);
   }
 
+  /** What its marks are called: "dot", or what the theme draws in place of one. */
+  marked(): Marks {
+    return { ...marksOf(this.shapes, this.look), ...(this.large ? { large: this.large } : {}), ...(this.whisk ? { whisk: true as const } : {}) };
+  }
   /**
    * One shade of marks. `on` is the layer it belongs to. When that is later than `marks`, a copy in
    * the soft shade stands in its place until then, so the same dots are on show from the first step.
    */
-  /** What its marks are called: "dot", or what the theme draws in place of one. */
-  marked(): Marks {
-    return marksOf(this.shapes, this.look);
-  }
   marks(
     on: Layer,
     shade: Exclude<Shade, "ink">,
     pts: [number, number][],
     r: number,
-    o: { halo?: boolean; /** No copy of it stands in the steps before. */ sole?: boolean; /** An average, and no row of its own. */ mean?: boolean } = {},
+    o: {
+      halo?: boolean;
+      /** No copy of it stands in the steps before. */ sole?: boolean;
+      /** An average, and no row of its own. */ mean?: boolean;
+      /** A row the title doesn't name: its shape is kept and its shade is one of two greys, the darker for what would have been strong. */ grey?: boolean;
+    } = {},
   ) {
     if (!pts.length) return;
     if (!o.sole && !o.mean) this.shapes.add(this.look[shade]);
     const put = (as: Exclude<Shade, "ink">, rad: number, halo: boolean) => {
       const shape: Shape = this.look[as],
         paint = paintOf(shape),
+        tone = !o.grey ? as : as === "strong" ? "quiet" : "pale",
         d = shapePath(shape, pts, rad),
-        id = this.paths.get(d) ?? `${this.id}p${this.paths.size}`;
-      this.paths.set(d, id);
+        had = this.paths.get(d),
+        id = had ?? `${this.id}p${this.uses++}`;
+      if (!had) {
+        this.paths.set(d, id);
+        this.defs.push(`<path id="${id}" d="${d}"/>`);
+      }
       const stamp = (cls: string, w: number) => `<use href="#${id}" class="${cls}" style="--w:${r1(w)}px"/>`;
       const width = paint === "dot" || paint === "block" || paint === "ring" ? 2 * rad : 0;
       const cap = paint === "block" ? "gx-block" : "gx-dot";
       let s = "";
       if (halo) s += stamp(`gx-m ${paint === "fill" ? "gx-fill " : ""}${cap} gx-under`, width ? width + 2.4 : 3.6);
-      if (paint === "fill") s += stamp(`gx-fill gx-${as}`, 0);
-      else if (paint === "line") s += stamp(`gx-m gx-${as}`, Math.max(1, rad * 0.62));
-      else s += stamp(`gx-m ${cap} gx-${as}`, width);
+      if (paint === "fill") s += stamp(`gx-fill gx-${tone}`, 0);
+      else if (paint === "line") s += stamp(`gx-m gx-${tone}`, Math.max(1, rad * 0.62));
+      else s += stamp(`gx-m ${cap} gx-${tone}`, width);
       if (paint === "ring") s += stamp(`gx-m ${cap} gx-under`, Math.max(0.6, width - 2.1));
       return s;
     };
@@ -664,9 +718,17 @@ export class Scene {
     for (const l of lines) {
       const s = l.size ?? this.tag;
       w = Math.max(w, by + this.m(l.text, s, l.weight ?? "r"));
-      h += s * LEAD;
+      h += (l.over ?? 0) + s * LEAD;
     }
     return { w: Math.ceil(w) + 1, h: Math.ceil(h) };
+  }
+  /** The clear space between a label and a sentence under or over it. */
+  get air(): number {
+    return this.tag * AIR;
+  }
+  /** Lines that start a sentence of their own, clear of the words over them. */
+  apart(lines: Line[]): Line[] {
+    return lines.map((l, i) => (i ? l : { ...l, over: this.air }));
   }
   /** Writes lines into a box that is already known to be clear, and holds the space. */
   write(layer: Layer, lines: Line[], x: number, y: number, anchor: "start" | "middle" | "end" = "start", o: { halo?: boolean; hold?: boolean } = {}): Box {
@@ -677,6 +739,7 @@ export class Scene {
     const by = !lines.some((l) => l.dot) ? 0 : anchor === "start" ? DOT : anchor === "middle" ? DOT / 2 : 0;
     for (const l of lines) {
       const z = l.size ?? this.tag;
+      top += l.over ?? 0;
       if (l.dot) {
         const w = this.m(l.text, z, l.weight ?? "r");
         this.marks(layer, l.dot, [[(anchor === "start" ? x : anchor === "end" ? x - w - DOT : x - w / 2 - DOT / 2) + 4.5, top + z * 0.64]], 4.2, {
@@ -686,7 +749,7 @@ export class Scene {
       }
       this.add(
         layer,
-        `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${o.halo ? " gx-halo" : ""}" x="${r1(x + by)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`,
+        `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${l.row ? " gx-nm" : ""}${o.halo ? " gx-halo" : ""}" x="${r1(x + by)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`,
       );
       top += z * LEAD;
     }
@@ -799,7 +862,10 @@ export class Scene {
       pad?: number;
       say?: string;
       strict?: boolean | "guides";
+      /** Its line stands upright. */ upright?: boolean;
+      /** What it costs to lie across a line of the grid. */ grid?: number;
       others?: readonly (readonly [number, number])[];
+      off?: boolean | "hung" | -1 | 1;
     } = {},
   ): Box | null {
     if (variants[0]?.some((l) => l.apart)) o = { ...o, line: false };
@@ -834,25 +900,75 @@ export class Scene {
     return this.write(layer, lines, x, spot.y, anchor, { halo: true });
   }
 
-  /** A line across the picture always has its name: along it, or beside it, or under the graph when neither has room. */
-  lineName(text: string, pts: [number, number][], within: Box): void {
-    if (!this.words || !text || !pts.length) return;
-    const mid = pts[pts.length >> 1]!;
-    const full = this.room.marks > 900; // Among thousands of marks no place is clear of them all, and a name on its line is worth a few faint ones.
-    if (
-      this.along("guides", [{ text }], pts, within, { end: "end", clean: true, apart: true }) ??
-      this.along("guides", [{ text }], pts, within, { gap: 12, clean: true, apart: true }) ??
-      (full ? this.along("guides", [{ text }], pts, within, { end: "end" }) : null)
-    )
-      return;
-    this.callout("guides", [[{ text }], wrap(text, 120, this.tag, "r", this.m).map((t) => ({ text: t }))], { x: mid[0], y: mid[1], r: 2 }, within, {
-      must: true,
-      only: !full,
-      near: 10,
-      far: 200,
-      prefer: [0.8, 0.3],
-      say: lineIs(text, "line across"),
-    });
+  /**
+   * A level line has its name at the line itself, over it or under it: on one line of words wherever along it that fits, or else on two. The short
+   * bar of an average that ends beside the words is a reason to look further along the line, and none to leave it: its own line is nearer.
+   * Only where no part of the line has room do the words stand off it, with a pointer to a part of the line that nothing else stands at. They keep
+   * clear of the grid there, whose name they would seem to be. With no place at all the line is named under the graph.
+   * With `first`, only a place for one line of words is looked for, and the answer is false when there is none.
+   */
+  lineName(text: string, pts: [number, number][], within: Box, gap = 5, first = false): boolean {
+    if (!this.words || !text || !pts.length) return true;
+    const one: Line[] = [{ text }],
+      cut = wrap(text, this.m(text, this.tag, "r") - 1, this.tag, "r", this.m),
+      two = cut.length === 2 ? cut.map((t): Line => ({ text: t })) : null,
+      off = 12,
+      y = pts.at(-1)![1],
+      edge = this.w - EDGE;
+    // Words that end past the line's own end stand clear of a bar they would otherwise touch.
+    const wide = { ...within, w: Math.max(within.w, edge - within.x) },
+      long: [number, number][] = [...pts, [edge, y]],
+      at = (lines: Line[], gap: number, apart: true | number, grid: 0 | 1 | 2, end: "end" | undefined = "end") =>
+        this.along("guides", lines, apart === true ? pts : long, apart === true ? within : wide, { gap, end, clean: true, apart, grid });
+    if (at(one, gap, true, 2) ?? at(one, off, true, 1, undefined) ?? at(one, gap, 2 * gap, 2) ?? at(one, off, 2 * off, 1)) return true;
+    if (first) return false;
+    if (two && (at(two, gap, true, 0) ?? at(two, gap, 2 * gap, 0) ?? at(two, off, true, 0) ?? at(two, gap, true, 1))) return true;
+    // Among thousands of marks no place is clear of them all, and a name on its line is worth a few faint ones.
+    const full = this.room.marks > 900;
+    if (full && this.along("guides", one, pts, within, { gap, end: "end" })) return true;
+    // The nearest place wins, whichever part of the line its pointer goes to. An end with wide space round it is worth a slightly longer one, and so is an upright one, which can only be followed one way.
+    const three = wrap(text, 120, this.tag, "r", this.m).map((t): Line => ({ text: t })),
+      forms = two && three.length > 2 ? [one, two, three] : [one, three],
+      sizes = forms.map((v) => this.size(v)),
+      o = { near: 10, far: 84, grid: 45, upright: true, prefer: [0, -1] as [number, number] },
+      half = pts.length >> 1;
+    let to = pts[half]!,
+      stand: true | "hung" | -1 | 1 = true,
+      cost = Infinity;
+    const aim = (p: [number, number], i: number, how: true | "hung" | -1 | 1, more: number) => {
+        const q = this.room.place(sizes, { x: p[0], y: p[1], r: 2 }, within, { ...o, line: true, clean: true, off: how }),
+          c = q ? q.cost + Math.abs(i - half) * 0.1 + more : Infinity;
+        if (c < cost) {
+          cost = c;
+          to = p;
+          stand = how;
+        }
+      },
+      some = pts.flatMap((p, i) => ((i - half) % 4 ? [] : [[p, i] as const]));
+    // Where more headroom hasn't helped, a long pointer that stands upright and crosses nothing is better than a name under the graph.
+    for (const far of this.last ? [84, 200] : [84]) {
+      if (cost < Infinity) break;
+      o.far = far;
+      for (const [p, i] of some)
+        if (this.room.open(p[0], p[1], 14)) {
+          const wide = this.room.open(p[0], p[1], 24) ? 0 : 15;
+          aim(p, i, "hung", wide);
+          aim(p, i, true, wide + 15);
+        }
+      // Other words may stand over the only free part of it. From under it the pointer still goes to nothing else.
+      if (cost === Infinity) for (const [p, i] of some) for (const how of [-1, 1] as const) if (this.room.open(p[0], p[1], 14, how)) aim(p, i, how, 0);
+    }
+    // No part of it is both open and within reach of the words: more headroom may help, and a pointer to where a dot stands would name the dot.
+    if (cost === Infinity && !full) {
+      if (this.last) this.below.push(lineIs(text, "line across"));
+      else {
+        this.want = STEP;
+        this.asks++;
+      }
+      return true;
+    }
+    this.callout("guides", forms, { x: to[0], y: to[1], r: 2 }, within, { ...o, off: stand, must: true, only: !full, say: lineIs(text, "line across") });
+    return true;
   }
   /** The best clear place for a few words along a line: over it or under it, wherever there are fewest marks. */
   along(
@@ -865,7 +981,10 @@ export class Scene {
       gap?: number;
       end?: "start" | "end";
       clean?: boolean;
-      /** Never where the words would run on into another level line. */ apart?: boolean;
+      /** Never where the words would run on into another level line, and best where no other words stand close by on their row. With a number, the short bar of an average may stand at least that far from them. */ apart?:
+        | boolean
+        | number;
+      /** How free the words are to lie across a line of the grid: 0 never, 1 not beside that line's own number, 2 anywhere, at a cost. */ grid?: 0 | 1 | 2;
     } = {},
   ): Box | null {
     if (!this.words) return null;
@@ -882,10 +1001,20 @@ export class Scene {
           if (pts.some(([px, py]) => px > b.x - 2 && px < b.x + b.w + 2 && py > b.y - 2 && py < b.y + b.h + 2)) continue;
           const over = this.room.under({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 });
           if (o.clean && over && !this.room.clear(b)) continue;
+          if (
+            (o.apart && this.room.beside(b, undefined, o.apart === true ? undefined : o.apart)) ||
+            ((o.grid ?? 2) < 2 && this.room.onGrid(b, o.grid ? 0 : 4, o.grid ? NUMBER : undefined))
+          )
+            continue;
           const near = this.room.beside(b);
-          if (near && o.apart) continue;
-          const c =
-            over * 9 + (over && o.clean ? CLOSE : 0) + (o.end === "end" ? pts.length - i : o.end === "start" ? i : 0) * 0.35 + (side > 0 ? 1 : 0) + near * 1.5;
+          let c =
+            (o.grid !== undefined && this.room.onGrid(b) ? (this.room.onGrid(b, 0, NUMBER) ? 40 : 6) : 0) +
+            over * 9 +
+            (over && o.clean ? CLOSE : 0) +
+            (o.end === "end" ? pts.length - i : o.end === "start" ? i : 0) * 0.35 +
+            (side > 0 ? 1 : 0) +
+            near * 1.5;
+          if (o.apart && c < cost) c += this.room.abreast(b) * 0.3;
           if (c < cost) {
             cost = c;
             best = b;
@@ -897,17 +1026,28 @@ export class Scene {
     return this.write(layer, lines, b.x, b.y, "start", { halo: true });
   }
 
+  /** Whether these words are written on the picture, on one line or over several. */
+  says(words: string): boolean {
+    return LAYERS.some((l) =>
+      this.parts[l]
+        .filter((t) => t.startsWith("<text"))
+        .map((t) => t.replace(/<[^>]+>/g, ""))
+        .join(" ")
+        .toLowerCase()
+        .includes(esc(words).toLowerCase()),
+    );
+  }
   /** `box` fits the drawing, kept in proportion, into a set width and height: the tile and the small preview. */
   svg(at: Layer, label: string, box?: { w: number; h: number }): string {
     const last = LAYERS.indexOf(at);
-    const body = LAYERS.slice(0, last + 1)
-      .filter((l) => this.parts[l].length)
-      .map((l) => `<g data-layer="${l}">${this.parts[l].join("")}</g>`)
+    const body = [this.parts, this.under, this.parts]
+      .flatMap((from, k) =>
+        LAYERS.slice(k === 2 ? 1 : 0, k ? last + 1 : 1)
+          .filter((l) => from[l].length)
+          .map((l) => `<g data-layer="${l}">${from[l].join("")}</g>`),
+      )
       .join("");
-    const defs = [...this.paths]
-      .filter(([, id]) => body.includes(`#${id}"`))
-      .map(([d, id]) => `<path id="${id}" d="${d}"/>`)
-      .join("");
+    const defs = this.defs.filter((d) => body.includes(`#${/ id="([^"]+)"/.exec(d)?.[1]}"`)).join("");
     return `<svg class="gx" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r1(this.w)} ${r1(this.h)}" width="${r1(box?.w ?? this.w)}" height="${r1(box?.h ?? this.h)}" data-at="${at}" role="img" aria-label="${esc(label)}">${defs ? `<defs>${defs}</defs>` : ""}${body}</svg>`;
   }
 }

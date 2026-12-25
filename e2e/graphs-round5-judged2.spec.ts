@@ -142,14 +142,14 @@ test("the sealed test's mends, held for good", async () => {
   }
   /* ---------------- the average row is the average of these rows, or it isn't there ---------------- */
   {
-    const H = ["Tomato plant", "Window", "Greenhouse"],
+    const H = ["Tomato plant", "May", "July"],
       R = [
         ["Plant 1", "12", "18"],
         ["Plant 2", "10", "15"],
         ["Plant 3", "14", "19"],
         ["Plant 4", "9", "16"],
       ],
-      title = "Every plant grew taller in the greenhouse";
+      title = "Every plant was taller by July";
     const yes = await pairs(H, [...R, ["Mean", "11.3", "17.0"]], { title, measure: "Height, cm" }, "", {}, R);
     is("a mean of the rows is drawn", texts(yes.plain).includes("Average") && texts(yes.plain).some((q) => /^17\.0/.test(q)), texts(yes.plain));
     const no = await pairs(H, [...R, ["Mean of all 30", "13.9", "15.2"]], { title, measure: "Height, cm" }, "", {}, R);
@@ -159,7 +159,7 @@ test("the sealed test's mends, held for good", async () => {
     const one = await pairs(
       H,
       [...R, ["Mean", "11.3", "17.0"]],
-      { title: "Plant 4 gained most from the greenhouse", measure: "Height, cm", strong: ["Plant 4"] },
+      { title: "Plant 4 gained most by July", measure: "Height, cm", strong: ["Plant 4"] },
       "",
       {},
       R,
@@ -181,7 +181,7 @@ test("the sealed test's mends, held for good", async () => {
         rows: R.map((r) => ({ name: r[0]!, values: [r[2]!, r[1]!] })),
       }),
       t = texts(d.plain);
-    is("amounts are never drawn as people counted", d.plain?.recipe.small === "pair" && t.some((q) => /^1\.20/.test(q)) && t.includes("1.50"), t);
+    is("amounts are never drawn as people counted", d.plain?.recipe.small === "sides" && t.some((q) => /^1\.20/.test(q)) && t.includes("1.50"), t);
     is("and a title with a share starts them at nothing", !/starts above zero/.test(html(d.plain)));
     const C = [
         ["Winter", "9", "40"],
@@ -251,7 +251,11 @@ test("the sealed test's mends, held for good", async () => {
       said = (d: D) => (d.plain ? fill(d.plain.recipe.title, d.plain.recipe) : "");
     const half = await pairs(H, R, m, prose, { shown: { answer: "false", wrong: "no money in the graph", better: less } });
     is("the half that can't be seen goes", said(half) === less, said(half));
-    is("asked last, so older looks still fit", half.lines.at(-1)?.part === "shown" && half.lines[0]?.part === "title", half.lines);
+    is(
+      "asked last, so older looks still fit",
+      half.lines.at(-2)?.part === "shown" && half.lines.at(-1)?.part === "meant" && half.lines[0]?.part === "title",
+      half.lines,
+    );
     is("a title that can all be seen stands", said(await pairs(H, R, m, prose)) === title);
     const odd = await pairs(H, R, m, prose, { shown: { answer: "false", wrong: "", better: "Customers were happier with one queue" } });
     is("words of the look's own aren't taken", said(odd) === title, said(odd));
@@ -280,7 +284,7 @@ test("the sealed test's mends, held for good", async () => {
         ["Chess", "20%", "12%"],
         ["Drama", "30%", "18%"],
         ["Rowing", "15%", "48%"],
-        ["Choir", "35%", "22%"],
+        ["Choir", "30%", "20%"],
       ],
       names = R.map((r) => r[0]!),
       m = { title: "Rowing had 48% of the budget and 15% of members", measure: "Share of members and share of budget, %", strong: ["Rowing"] };
@@ -288,6 +292,13 @@ test("the sealed test's mends, held for good", async () => {
       t = texts(d.plain);
     is("it comes first", order(d.plain, names)[0] === "Rowing", order(d.plain, names));
     is("a scale named by its two keys isn't named again", !t.some((q) => /Share of members and/.test(q)), t);
+    // Round 7: shares that come to a hundred are two wholes, and the part the title is about leads in both.
+    const full = await pairs(H, [...R.slice(0, 3), ["Choir", "35%", "22%"]], m);
+    is(
+      "shares that come to a hundred are drawn as their wholes",
+      full.plain?.recipe.form === "whole" && full.plain.recipe.lead?.join() === "Rowing",
+      full.plain?.recipe,
+    );
     const steps = await pairs(
       ["Year", "Before", "After"],
       [
@@ -305,7 +316,7 @@ test("the sealed test's mends, held for good", async () => {
   }
   /* ---------------- a title about a limit sorts by the numbers the limit divides ---------------- */
   {
-    const H = ["Leaflet", "Whole leaflet", "Side effects"],
+    const H = ["Leaflet", "New leaflet", "Old leaflet"],
       R = [
         ["Hay fever", "44.1", "20.3"],
         ["Cold", "48.0", "41.7"],
@@ -475,7 +486,11 @@ test("the sealed test's mends, held for good", async () => {
       { title: "Name sticks cut silent pupils from 11 to 1", measure: "Pupils" },
       "Name sticks cut silent pupils from 11 to 1.",
     );
-    is("the row that holds both numbers of the title is picked out", two.plain?.recipe.strong === "None", two.plain?.recipe.strong);
+    is(
+      "the row that holds both numbers of the title is picked out",
+      two.plain?.recipe.form === "whole" ? two.plain.recipe.lead?.join() === "None" : two.plain?.recipe.strong === "None",
+      two.plain?.recipe,
+    );
     const both = await pairs(
       ["Answers", "Hands up", "Name sticks"],
       [

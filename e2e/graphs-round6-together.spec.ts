@@ -2,7 +2,7 @@ import { test } from "@playwright/test";
 import { textTables } from "../lib/graphs/text-tables";
 import { is } from "./graphs";
 
-test("round6-together", async () => {
+test("a whole table on one line, as text pasted out of a PDF often is", async () => {
   /** A whole table on one line, as text pasted out of a PDF often is. */
   const equal = (what: string, got: unknown, want: unknown) => {
     const a = JSON.stringify(got),

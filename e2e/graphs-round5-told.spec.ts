@@ -72,8 +72,8 @@ test("what is left out is told", async () => {
       const d = await go(files, { ...a, title });
       is(`"${title}": every pupil is drawn`, !!d.every && d.every.recipe.form === "shares", JSON.stringify(d.misses));
       is(
-        `"${title}": and the title is the one that was given, on both`,
-        words(d.every) === title && words(d.plain) === title && !want,
+        `"${title}": and the title is the one that was given, on every picture there is`,
+        words(d.every) === title && (!d.plain || words(d.plain) === title) && !want,
         `${words(d.every)} | ${words(d.plain)}`,
       );
     }

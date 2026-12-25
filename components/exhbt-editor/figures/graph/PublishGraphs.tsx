@@ -6,10 +6,24 @@ import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
 import { graphsLeft } from "@/lib/exhbt/blocks";
 import { isSaid, rowsFileOf } from "@/lib/graph-recipe";
+import { isForm, type Recipe } from "@/lib/graphs/recipe";
+import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { useEnv, useUi } from "../../context";
 import { useDoc } from "../../store";
+import { wordsOf } from "./words";
 
-const Graph = lazy(async () => ({ default: (await import("@/components/graphs/Graph")).Graph }));
+const Graph = lazy(async () => {
+  const [{ Graph }, { useForms }] = await Promise.all([import("@/components/graphs/Graph"), import("@/components/graphs/form-code")]);
+  return {
+    default: function PublishGraph({ recipe, theme }: { recipe: Recipe; theme: PortfolioTheme }) {
+      const code = useForms(recipe.form);
+      if (code === "gone") return <p>{`This graph can't be shown here just now: ${wordsOf(recipe.title, recipe).text}.`}</p>;
+      return code === "ready" ? <Graph recipe={recipe} theme={theme} /> : <div className="min-h-48" />;
+    },
+  };
+});
+/** Whether the graph names its rows. The newer forms all can, and a press says each row's own record. */
+const names = (r: Recipe) => !!r.small || !isForm(r.form) || (!!r.data && "in" in r.data && r.data.in.cols.some((c) => c.type === "label" && c.text?.some(Boolean)));
 
 /**
  * What the publish step says about graphs drawn from the person's own rows (decision 0046). One nobody has said is right
@@ -20,7 +34,7 @@ const Graph = lazy(async () => ({ default: (await import("@/components/graphs/Gr
 export function PublishGraphs({ first }: { first: boolean }) {
   const ui = useUi(), env = useEnv(), doc = useDoc((d) => d);
   const left = graphsLeft(doc), out = doc.sections.flatMap((s) => (s.kind === "graph" && s.recipe && isSaid(s) ? [{ id: s.id, title: s.chart.title, recipe: s.recipe }] : []));
-  const named = out.filter((g) => g.recipe.small || (g.recipe.data && "in" in g.recipe.data && g.recipe.data.in.cols.some((c) => c.type === "label" && c.text?.some(Boolean)))), plain = out.length > named.length;
+  const named = out.filter((g) => names(g.recipe)), plain = out.length > named.length;
   const open = (id: string) => {
     ui.close();
     // The closing sheet gives the focus back first (paths.ts, useShowMe).

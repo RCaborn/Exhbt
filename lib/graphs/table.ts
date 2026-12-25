@@ -1,4 +1,5 @@
-import { PLOT_LIMITS, type ColumnType, type Source } from "./recipe";
+import type { ColumnType, Source } from "./recipe";
+import { PLOT_LIMITS } from "./limits";
 import type { RawTable } from "./read";
 import {
   cellNumber,
@@ -6,8 +7,10 @@ import {
   inBrackets,
   isGap,
   normaliseUnit,
+  oneSize,
   parseDay,
   plainName,
+  plainNumber,
   squash,
   stats,
   unitFactor,
@@ -17,16 +20,20 @@ import {
   isUnit,
 } from "./num";
 import { unitWords } from "./units";
-import { cellSaysOut, leftOut, saysOut, tame, type Sentence } from "./text";
+import { cellSaysOut, leftOut, saysDropped, saysOut, saysWhy, tame, type Sentence } from "./text";
 import { timesIn } from "./when";
 import { namesColumn } from "./reader";
 import { readKeys } from "./key";
 import type { Cut } from "./splits";
+import { holdsEnds } from "./forms/two-ends";
+import { holdsMoments } from "./forms/moments";
 
 /** A table with its columns typed, its gaps found and the odd cells put right, each with a note saying so. */
 export type Col = {
   name: string;
   short: string;
+  /** The column's short name in the file, "Q7_3", where its heading is the question itself. */ code?: string;
+  /** These are a chart's error bars, and this is the column they are on. They are no readings of their own, so nothing is worked out from them. */ errorOf?: string;
   /** The name in a sentence, when it isn't the whole heading: the last part of a merged one. */ say?: string;
   type: ColumnType;
   unit?: string;
@@ -54,17 +61,25 @@ export type Col = {
   /** A made yes/no column: which side of a line the write-up names each row stands, along another column's scale. */
   cut?: Cut;
 };
-export type Left = { row: number; why: string; name: string };
+export type Left = {
+  row: number;
+  why: string;
+  name: string;
+  /** The column whose value the write-up knows it by, and the sign it wrote there. */ col?: string;
+  sign?: string;
+};
 export type Table = {
   id: string;
   from: Source;
   /** The words over it in the document. */ caption?: string;
+  /** The lines its file opens with, over the headings. */ over?: string[];
   n: number;
   cols: Col[];
   /** Rows not used in any sum, by the person's own word. */ left: Left[];
   keep: Uint8Array;
   notes: string[];
   rowName: string;
+  /** The rows of totals that were left out of `n`, cell by cell along the first `cols`: a review's answer for all its studies together is one. */ sums?: string[][];
   /** The write-up gives this many of them itself, so its word stands whatever anyone else calls a row. */ rowSaid?: boolean;
   /** What the rows hold, where each is a group: 51 pupils in 3 groups. */ holds?: { n: number; what: string };
   confirm?: boolean;
@@ -88,6 +103,9 @@ const ALL_OF = /^ALL\b(\s[A-Z]+)*$|^all (areas|sites|groups|regions|participants
 const ORDER_NAME =
   /^(#|no\.?|number|index|id|week|wk|day|run|trial|visit|session|round|step|epoch|month|hour|minute|sample|order|generation|seq|req)\b|(_id|_no|\bno\.?|\bnumber|week no\.?)$/i;
 const GROUP_MAX = 12;
+/** Answers that run from one end to the other. "Male, Female" and "Leeds, Hull" are only listed in some order. */
+const SCALE =
+  /\b(?:(?:dis)?agree|(?:un|dis)?satisfied|(?:un)?likely|never|rarely|always|often|(?:very|extremely|not at all) \w+|low|medium|high|poor|good|excellent|none|mild|moderate|severe|first|second|third|under \d|over \d|\d+ ?(?:-|\u2013|to) ?\d+)\b/i;
 
 export const isNum = (c: Col) => !!c.num && (c.type === "number" || c.type === "order" || c.type === "group");
 /** A column's name in a sentence. */
@@ -137,6 +155,15 @@ function unitRow(row: string[], head: string[], rest: string[][]): (string | und
     : null;
 }
 
+/** "How far do you agree? [The app was easy to learn]": a form puts the question before each of its lines, and the line is the column's name. */
+function asked(head: string[]): { head: string[]; q: string[] } {
+  const m = head.map((h) => /^(\S.{5,}?)\s*\[([^\]]{2,})\]$/.exec(squash(h ?? ""))).map((x) => (x && x[1]!.split(" ").length > 3 && !isUnit(x[2]!) ? x : null)),
+    tally = new Map<string, number>();
+  for (const x of m) if (x) tally.set(x[1]!, (tally.get(x[1]!) ?? 0) + 1);
+  return { head: head.map((h, i) => (m[i] && tally.get(m[i]![1]!)! > 1 ? m[i]![2]!.trim() : h)), q: [...tally].filter((x) => x[1] > 1).map((x) => x[0]) };
+}
+/** A mark that stands for "it was there". */
+const TICK = /^(?:x|\u2713|\u2714|\u2611|\u2705|\u2022|\u25cf|tick)\ufe0f?$/i;
 export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | null {
   const notes: string[] = [];
   let rows = raw.rows;
@@ -160,8 +187,10 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
       .map((c) => c.trim())
       .find(Boolean) ?? "";
   const isTotal = (r: string[]) => TOTAL.test(words(r)) || ALL_OF.test(words(r));
-  const totals = rows.filter(isTotal);
-  if (totals.length && totals.length < rows.length / 3) {
+  const totals = rows.filter(isTotal),
+    sums = totals.length && totals.length < rows.length / 3 ? totals : [],
+    at: number[] = [];
+  if (sums.length) {
     rows = rows.filter((r) => !isTotal(r));
     notes.push(
       totals.length === 1
@@ -172,26 +201,50 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   const n = rows.length;
   if (n < 2) return null;
 
+  // "x" where a thing was there and nothing where it wasn't, in three columns or more: each is a column of yes and no.
+  const marks = raw.head.map((h, c) => {
+      const full = rows.map((r) => (r[c] ?? "").trim()).filter(Boolean);
+      return !!h?.trim() && full.length > 0 && full.every((x) => TICK.test(x) && x.toLowerCase() === full[0]!.toLowerCase());
+    }),
+    crossed = marks.filter(Boolean).length > 2 && rows.some((r) => marks.some((k, c) => k && !(r[c] ?? "").trim())) ? marks : [];
+  if (crossed.length) notes.push("A mark in the file is read as yes and an empty cell as no.");
+  const form = asked(raw.head),
+    head = form.head;
   const taken = new Set<string>(),
     cols: Col[] = [],
     loss = raw.loss ?? losses(raw, rows, said);
   for (let c = 0; c < width; c++) {
-    const cells = rows.map((r) => (r[c] ?? "").trim());
+    const cells = rows.map((r) => (r[c] ?? "").trim()).map((x) => (crossed[c] ? (x ? "Yes" : "No") : x));
     if (cells.every((x) => isGap(x))) {
-      if (raw.head[c]?.trim()) notes.push(`${shortHead(tame(raw.head[c]!))} is missing: its column has no values.`);
+      if (head[c]?.trim()) notes.push(`${shortHead(tame(head[c]!))} is missing: its column has no values.`);
       continue;
     }
-    let name = shortHead(tame(raw.head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;
+    let name = shortHead(tame(head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;
     if (name === "__proto__") name = "proto"; // the one name no object can hold
     for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
     taken.add(name.toLowerCase());
-    const col = typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss);
+    const near = hedged(cells, said);
+    let col = typed(name, head[c] ?? name, near ?? cells, !!raw.comma, notes, c === 0, loss, raw.order?.[c]);
+    if (near && col.type === "number") {
+      col.raw = cells;
+      const was = cells.filter((x, i) => x !== near[i]);
+      notes.push(
+        `${was.length === 1 ? "One value is" : `${was.length} values are`} written like "${tame(was[0]!).slice(0, 24)}" in "${name}" and read as the number.`,
+      );
+    } else if (near) col = typed(name, head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss, raw.order?.[c]);
+    if (raw.codes?.[c] && raw.codes[c] !== head[c]) col.code = tame(raw.codes[c]!).slice(0, 64);
+    if (raw.errors?.[c]) {
+      col.errorOf = raw.errors[c];
+      col.type = "other";
+    }
     if (given?.[c] && col.type === "number") col.unit ??= given[c];
     cols.push(col);
+    at.push(c);
   }
   const t: Table = {
     id,
     ...(raw.caption ? { caption: tame(raw.caption).slice(0, 120) } : {}),
+    ...(raw.over?.length || form.q.length ? { over: [...(raw.over ?? []), ...form.q].map((q) => tame(q).slice(0, 240)) } : {}),
     from: { ...raw.from, file: tame(raw.from.file).slice(0, 80) },
     n,
     cols,
@@ -201,6 +254,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
     rowName: "row",
     confirm: raw.confirm,
     more: raw.more,
+    ...(sums.length ? { sums: sums.slice(0, 4).map((r) => at.map((c) => squash(r[c] ?? ""))) } : {}),
   };
   // "Within 24 hours" over a column of answers is no unit: the whole heading is its name.
   for (const c of cols)
@@ -213,14 +267,43 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   for (const c of cols)
     if (c.name.includes(" / ") && last(c).length >= 4 && cols.filter((q) => last(q).toLowerCase() === last(c).toLowerCase()).length === 1)
       c.say = plainName(last(c));
-  if (!cols.some((c) => c.num || c.type === "date" || c.type === "group")) return null;
-  readKeys(t, [raw.caption ?? "", ...alone.map((r) => r.find((c) => c.trim()) ?? "")], said);
+  // Two columns of the same names say who is linked to whom, with nothing measured: every row is a link.
+  const named = cols.filter((c) => c.type === "label").map((c) => new Set(c.raw.map((v) => squash(v).toLowerCase()).filter(Boolean))),
+    tied =
+      n >= 8 &&
+      named.some((a, i) =>
+        named.some((b, k) => {
+          const both = k > i ? [...b].filter((w) => a.has(w)).length : 0;
+          return both >= 3 && both >= Math.min(a.size, b.size) * 0.25;
+        }),
+      );
+  if (!tied && !cols.some((c) => c.num || c.type === "date" || c.type === "group") && !holdsEnds(cols) && !holdsMoments(cols)) return null;
+  readKeys(t, [raw.caption ?? "", ...(raw.over ?? []), ...alone.map((r) => r.find((c) => c.trim()) ?? "")], said);
   fillFromPartner(t);
   orphanUnits(t);
-  leaveOut(t, said, [raw.caption ?? "", ...(raw.notes ?? []), ...alone.map((r) => r.find((c) => c.trim()) ?? "")]);
+  leaveOut(t, said, [raw.caption ?? "", ...(raw.over ?? []), ...(raw.notes ?? []), ...alone.map((r) => r.find((c) => c.trim()) ?? "")]);
   const label = cols.find((c) => c.type === "label");
   t.rowName = label ? plainName(label.name).toLowerCase() : "row";
   return t;
+}
+
+const HEDGE =
+  /^(?:about|around|approx(?:\.|imately)?|roughly|circa|ca?\.|nearly|almost|just (?:over|under)|maybe|probably|perhaps|i(?:'d)? (?:think|say|guess))\s*([£$€]?\s?\d[\d,]*(?:\.\d+)?\s?[a-z%°]{0,5})$|^([£$€]?\s?\d[\d,]*(?:\.\d+)?\s?[a-z%°]{0,5}?)\s?(?:-?ish|or so|approx\.?|ish\.?|roughly|\?)$/i;
+/** "about 40" and "25ish" among plain numbers, as the numbers they are. Null where there are none, where they are the most of the column, or where the write-up says such a cell was left out. */
+function hedged(cells: string[], said: Sentence[]): string[] | null {
+  let n = 0,
+    plain = 0;
+  const out = cells.map((c) => {
+    const m = HEDGE.exec(c);
+    if (!m) {
+      if (/^[£$€]?\d[\d,.]*\s?\S{0,5}$/.test(c)) plain++;
+      return c;
+    }
+    n++;
+    return (m[1] ?? m[2])!.trim();
+  });
+  if (!n || plain < n * 3 || plain < 3) return null;
+  return cells.some((c, i) => c !== out[i] && said.some((s) => s.low.includes(c.toLowerCase()) && saysDropped(s.text))) ? null : out;
 }
 
 /** Whether a number standing in brackets is a loss here: the table is of money, or the write-up speaks of losing. A column of nothing but brackets is of spreads. */
@@ -241,7 +324,7 @@ export function bound(c: string): { way: "less" | "more"; than: string } | null 
   const q = /^\s*(?:([<\u2264]|less than|under|below|fewer than)|([>\u2265]|more than|over|above))\s*([\u2212-]?\d[\d,]*(?:\.\d+)?)\s*\S{0,6}\s*$/i.exec(c);
   return q ? { way: q[1] ? "less" : "more", than: q[3]! } : null;
 }
-function typed(name: string, heading: string, cells: string[], comma: boolean, notes: string[], c0 = false, loss = false): Col {
+function typed(name: string, heading: string, cells: string[], comma: boolean, notes: string[], c0 = false, loss = false, order?: string[]): Col {
   const n = cells.length,
     h = headingUnit(squash(heading)),
     base = { name, short: h.short, unit: h.unit, raw: cells, dp: 0, gaps: 0 };
@@ -250,8 +333,10 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
     const q = `"${col}" has no date where the file says "${tame(c).slice(0, 24)}".`;
     if (!notes.includes(q)) notes.push(q);
   };
+  // "None, 5 min, 15 min" down the side of a chart: the group that got none is in the file's own list of names, so these are names.
+  const said0 = !!order?.some((q) => /^(none|nil)$/i.test(q)) && cells.some((c) => /^(none|nil)$/i.test(c));
   // Dates
-  if (full) {
+  if (full && !said0) {
     const shown = cells.filter((c) => !isGap(c)).slice(0, 400),
       dashed = shown.filter((c) => /[/.-]/.test(c));
     const mdy = dashed.some((c) => /^\d{1,2}[/.-](1[3-9]|2\d|3[01])[/.-]\d/.test(c)) && !dashed.some((c) => /^(1[3-9]|2\d|3[01])[/.-]\d{1,2}[/.-]\d/.test(c));
@@ -278,7 +363,10 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   }
   // Numbers
   const all = cells.every((c) => isGap(c) || inBrackets(c));
-  const parsed: (Cell | null)[] = cells.map((c) => (isGap(c) ? null : cellNumber(c, comma, loss && !all))),
+  const parsed: (Cell | null)[] = oneSize(
+      cells.map((c) => (isGap(c) ? null : cellNumber(c, comma, loss && !all))),
+      h.unit,
+    ),
     ok = parsed.filter(Boolean).length;
   const tails = new Map<string, number>();
   for (const p of parsed) if (p?.tail && /^[a-z]/i.test(p.tail)) tails.set(p.tail.toLowerCase(), (tails.get(p.tail.toLowerCase()) ?? 0) + 1);
@@ -292,9 +380,25 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
       new Set(parsed.flatMap((p) => (p ? [p.v] : []))).size > 12
         ? parsed.find((p) => p?.tail?.toLowerCase() === tail[0])!.tail
         : undefined;
-  const wordy = !own && [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5;
+  // "4 - Agree" and "5 - Strongly agree" are the answers to a question, each written with its code. A number here always has the same words after it.
+  const worded = new Map<string, string>(),
+    answers =
+      full > 2 &&
+      cells.every((c) => {
+        if (isGap(c)) return true;
+        const q = /^\s*(\d{1,2})\s*[-\u2013\u2014:=.)]\s*([A-Za-z][A-Za-z' ]{3,40})$/.exec(c);
+        if (!q) return false;
+        const w = q[2]!.trim().toLowerCase(),
+          had = worded.get(q[1]!);
+        worded.set(q[1]!, had ?? w);
+        return had === undefined || had === w;
+      }) &&
+      worded.size > 1 &&
+      worded.size < 12 &&
+      new Set(worded.values()).size === worded.size;
+  const wordy = answers || (!own && [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5);
   const only = parsed.filter((p, i) => !p && bound(cells[i]!)).length;
-  if (full && (mostly(ok, full, c0) || (ok >= 3 && ok >= full * 0.5 && mostly(ok + only, full, c0))) && !wordy) {
+  if (full && !said0 && (mostly(ok, full, c0) || (ok >= 3 && ok >= full * 0.5 && mostly(ok + only, full, c0))) && !wordy) {
     let unit = h.unit;
     if (!unit) {
       const u = new Map<string, number>();
@@ -380,7 +484,7 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   // Words
   // "None" beside "Compost" and "Liquid feed" is the group that got none. It isn't a gap.
   const none = cells.filter((c) => /^(none|nil)$/i.test(c.trim())).length,
-    named = none >= 3 && cells.some((c) => !isGap(c));
+    named = (none >= 3 || !!order?.some((q) => /^(none|nil)$/i.test(q))) && cells.some((c) => !isGap(c));
   const clean = cells.map((c) => (named && /^(none|nil)$/i.test(c.trim()) ? c.trim() : isGap(c) ? "" : tame(c)));
   let keys = clean;
   const distinct = () => new Set(keys.filter(Boolean).map((k) => k.toLowerCase()));
@@ -404,6 +508,14 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
         .map((x) => x[0]);
       ordered = true;
     } else if (levels.every((l) => /^(yes|no|true|false|y|n)$/i.test(l))) levels.sort();
+    // The file knows the order of its own answers: "Strongly disagree" comes before "Agree" however many gave each.
+    else if (order) {
+      const at = new Map(order.map((q, i) => [tame(q.trim()).toLowerCase(), i]));
+      if (levels.every((l) => at.has(l.toLowerCase()))) {
+        levels.sort((a, b) => at.get(a.toLowerCase())! - at.get(b.toLowerCase())!);
+        ordered = SCALE.test(order.join(" "));
+      }
+    }
     const idx = new Map(levels.map((l, i) => [l, i]));
     return {
       ...base,
@@ -596,9 +708,54 @@ function byValue(t: Table, said: Sentence[]): Map<number, string> {
               g.lv![rows[0]!]! >= 0 &&
               new RegExp(`(?<![\\w])${g.levels[g.lv![rows[0]!]!]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i").test(s.text),
           );
-          if ((unit && (named || !t.cols.some((g) => g.type === "group" && !g.num))) || (named && q[2]!.length > 1)) out.set(rows[0]!, tame(s.text));
+          if (
+            (unit &&
+              (named ||
+                !t.cols.some((g) => g.type === "group" && !g.num) ||
+                /* "Ran 4.31 s, so I took her out": three figures and a unit that one row has. */ (q[2]!.replace(/\D/g, "").length > 2 &&
+                  saysOut(s.text.slice(q.index))))) ||
+            (named && q[2]!.length > 1)
+          )
+            out.set(rows[0]!, tame(s.text));
         }
   }
+  return out;
+}
+/** The same for a value that stands far outside the rest, where one row has it: "I took out one reading of 5,000", "two were typing slips (88,000 and 4,200)". So far out, it needs no unit and no name. */
+function farOff(t: Table, said: Sentence[]): Map<number, { why: string; col: string; sign?: string }> {
+  /* "86 items for £1,204" is one row: it goes by whichever is further off. */ const best = new Map<number, number>(),
+    out = new Map<number, { why: string; col: string; sign?: string }>(),
+    at = said.flatMap((s, i) => (s.under !== "table" && saysDropped(s.text) ? [i] : []));
+  if (!at.length) return out;
+  const told = [
+    ...new Set(at.flatMap((i) => [i, ...[i + 1, i + 2].filter((k) => said[k] && said[k]!.under === said[i]!.under && saysWhy(said[k]!.text))])),
+  ].map((i) => said[i]!);
+  const asked = told.flatMap((s) =>
+    [...s.text.matchAll(/([£$€]?)(?<![\w.,/-])(\d[\d,]*(?:\.\d+)?)(?:\s?([a-zµ°%²³/]{1,6}))?(?![\w]|\.\d|[/-]\d)/gi)].flatMap((q) =>
+      /\b(?:over|above|under|below|than|past|least|most|between|after|before|until|week|day|table|figure|n =)\s+$/i.test(s.text.slice(0, q.index)) ||
+      q[2]!.replace(/\D/g, "").length < 2
+        ? []
+        : [{ v: Number(q[2]!.replace(/,/g, "")), u: q[1] || q[3] || "", s }],
+    ),
+  );
+  if (!asked.length) return out;
+  for (const c of t.cols)
+    if (c.type === "number" && c.num) {
+      const vs = Array.from(c.num).filter((v) => !Number.isNaN(v)),
+        z = stats(vs);
+      if (!z || z.n < 12) continue;
+      const far = Math.max((z.q3 - z.q1) * 1.5, 1e-9);
+      for (const { v, u, s } of asked) {
+        if ((v <= z.q3 + far && v >= z.q1 - far) || (u && isUnit(u) && c.unit && normaliseUnit(u) !== c.unit)) continue;
+        const rows: number[] = [],
+          off = Math.abs(v - z.median) / far;
+        for (let i = 0; i < t.n && rows.length < 2; i++) if (c.num[i] === v) rows.push(i);
+        if (rows.length === 1 && off > (best.get(rows[0]!) ?? 0)) {
+          best.set(rows[0]!, off);
+          out.set(rows[0]!, { why: tame(s.text), col: c.name, ...(/^[£$€]$/.test(u) ? { sign: u } : {}) });
+        }
+      }
+    }
   return out;
 }
 /** Rows the person says they left out, in the write-up, beside the row itself or by a star with a note. They stay out of every sum, and the graph says so. */
@@ -624,7 +781,8 @@ function leaveOut(t: Table, said: Sentence[], under: string[]) {
       if (k === undefined) known.set(c, (k = c.length > 1 && cellSaysOut(c)));
       return k;
     };
-  const value = byValue(t, said),
+  const far = farOff(t, said),
+    value = byValue(t, said),
     clear = new Set<number>();
   let cells = 0;
   for (let i = 0; i < t.n; i++) {
@@ -641,11 +799,27 @@ function leaveOut(t: Table, said: Sentence[], under: string[]) {
       }
       continue;
     }
+    // "inj 2 low, left out" beside Area 1, Area 2 and Area 3: that reading goes and the rest of the row stays.
+    const about = comments.find((c) => c !== label && out(c.raw[i] ?? "")),
+      which = about && /\b(?:inj(?:ection)?|rep(?:licate|eat)?|reading|run|area|trial|shot|scan)s?\.? ?#?(\d)\b/i.exec(about.raw[i]!)?.[1],
+      same = which
+        ? nums
+            .filter((c) => / ?\d$/.test(c.name))
+            .filter((c, _, all) => all.filter((o) => o.name.replace(/ ?\d$/, "") === c.name.replace(/ ?\d$/, "")).length > 1)
+        : [],
+      one = same.filter((c) => c.name.endsWith(which!));
+    if (one.length === 1 && has(one[0]!, i)) {
+      one[0]!.num![i] = NaN;
+      one[0]!.gaps++;
+      cells++;
+      continue;
+    }
     const beside = comments.find((c) => c !== label && out(c.raw[i] ?? "")),
       no2 = uses.find(([c, k]) => !isGap(c.raw[i] ?? "") && /^(?:yes?|true)$/i.test(c.raw[i]!) !== (k === 1))?.[0],
       mark = starred[0] ?? row;
     const by = beside ? tame(beside.raw[i]!) : no2 ? plainName(no2.name) : mark ? stars.get(/([*\u2020\u2021]+)$/.exec(mark.raw[i]!)![1]!)! : null;
-    const why =
+    // Its value alone is the last way to know a row. One the write-up names, or knows by its group as well, goes by that.
+    const whole =
       by ??
       value.get(i) ??
       (id && id.length > 1 && !/^\d+$/.test(id)
@@ -653,14 +827,17 @@ function leaveOut(t: Table, said: Sentence[], under: string[]) {
         : no
           ? leftOut(`${plainName(order!.name).toLowerCase().replace(/\.$/, "")} ${no}`, said)
           : null);
-    if (by || value.has(i)) clear.add(i);
+    const away = whole ? undefined : far.get(i),
+      why = whole ?? away?.why;
+    if (by || value.has(i) || away) clear.add(i);
     if (why) {
       t.left.push({
         row: i,
-        why: why.slice(0, 120),
+        why: why.slice(0, 240),
         name: tame(id ?? (no ? `${plainName(order!.name)} ${no}` : ""))
           .replace(/\s?[*\u2020\u2021]+$/, "")
           .slice(0, 30),
+        ...(away ? { col: away.col, ...(away.sign ? { sign: away.sign } : {}) } : {}),
       });
       t.keep[i] = 0;
     }
@@ -673,13 +850,40 @@ function leaveOut(t: Table, said: Sentence[], under: string[]) {
     };
   if (loose.length > Math.max(t.n >= 4 ? 1 : 0, t.n * 0.2)) drop(loose);
   if (t.left.length > t.n * 0.5) drop([...t.left]);
-  const by = t.left.length && t.left.every((l) => clear.has(l.row) && !value.has(l.row)) ? "file" : "write-up";
+  const by = t.left.length && t.left.every((l) => clear.has(l.row) && !value.has(l.row) && !l.col) ? "file" : "write-up";
   if (cells) t.notes.push(`${cells === 1 ? "One reading" : `${cells} readings`} marked as not used ${cells === 1 ? "is" : "are"} left out.`);
   if (!t.left.length) return;
+  // Rows the write-up knows by their values are said by them: "53" and "213" down the side of a list mean nothing to a reader.
+  if (t.left.length <= 4 && t.left.every((l) => l.col)) {
+    const v = t.left
+      .map((l) => {
+        const c = t.cols.find((q) => q.name === l.col)!,
+          x = c.num![l.row]!;
+        return { v: x, say: withUnit(plainNumber(x, Number.isInteger(x) ? 0 : c.dp), c.unit ?? l.sign) };
+      })
+      .sort((a, b) => a.v - b.v)
+      .map((q) => q.say);
+    t.notes.push(
+      v.length === 1
+        ? `The ${v[0]} reading is left out, as the ${by} says.`
+        : `The readings ${v.slice(0, -1).join(", ")} and ${v.at(-1)} are left out, as the ${by} says.`,
+    );
+    return;
+  }
   // A row with a name goes by it. One with none goes by its reading and its group.
+  // "A30" alone means nothing to a reader: a code goes with what its column calls it, "Player A30".
+  const kind = label
+      ? plainName(label.name)
+          .replace(/\s*\b(?:id|ids|code|codes|ref|no|number)\b\.?\s*$/i, "")
+          .trim()
+      : "",
+    noun =
+      /^[A-Za-z]{3,14}$/.test(kind) && !/^(?:name|names|row|label|sample|case|item)$/i.test(kind)
+        ? `${kind.charAt(0).toUpperCase()}${kind.slice(1).toLowerCase()}`
+        : "";
   const called = t.left.map((l) => {
-    if (l.name) return l.name;
-    const c = nums.length === 1 ? nums[0]! : undefined,
+    if (l.name) return noun && /^[A-Z]{0,3}[-_]?\d{1,4}[a-z]?$/.test(l.name) && label!.raw[l.row] !== undefined ? `${noun} ${l.name}` : l.name;
+    const c = nums.length === 1 ? nums[0]! : nums.find((q) => q.name === l.col),
       g = t.cols.find((q) => q.levels && !q.num && usedCol(q) === 0 && !q.raw.some(out));
     return c && has(c, l.row)
       ? `The ${withUnit(String(c.num![l.row]).replace("-", "\u2212"), c.unit)} reading${g && g.lv![l.row]! >= 0 ? ` in ${g.levels![g.lv![l.row]!]}` : ""}`
@@ -695,6 +899,6 @@ function leaveOut(t: Table, said: Sentence[], under: string[]) {
           .map((q, k) => (k && !t.left[k]!.name ? q.replace(/^The/, "the") : q))
           .join(called.length > 2 ? ", " : " and ")
           .replace(/, ([^,]*)$/, called.length > 2 ? " and $1" : ", $1")} left out, as the ${by} says.`
-      : `${t.left.length} rows left out, as the ${by} says.`,
+      : `${t.left.length === 1 ? "One row" : `${t.left.length} rows`} left out, as the ${by} says.`,
   );
 }

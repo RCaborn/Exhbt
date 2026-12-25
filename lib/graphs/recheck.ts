@@ -1,10 +1,13 @@
 import { Graph } from "@/components/graphs/draw/scene";
 import { isSided } from "@/components/graphs/draw/sided";
 import { conditions, dayOf, match, type Condition } from "@/components/graphs/draw/slice";
-import { date } from "@/components/graphs/draw/text";
+import { date, fill } from "@/components/graphs/draw/text";
 import { scaleOf } from "@/lib/graph-cells";
+import { formOf } from "./forms";
+import { portionAgain, Ties } from "./forms/kit";
+import type { Form, Vouched } from "./forms/types";
 import { between, fitLine, normaliseUnit, rankLink, stats, unitFactor } from "./num";
-import { FORM_RULES, PLOT_LIMITS, PlotDataSchema, RecipeSchema, type Fact, type PlotData, type Recipe } from "./recipe";
+import { FORM_RULES, isForm, PLOT_LIMITS, PlotDataSchema, RecipeSchema, type Fact, type PlotData, type Recipe, type Stated } from "./recipe";
 import { totalOf } from "./recount";
 import { written } from "./written";
 
@@ -22,6 +25,9 @@ import { written } from "./written";
  * own table makes over rows that aren't drawn, one of a rate, which is worked out from totals the graph hasn't got, and
  * how many people a table that isn't drawn counts. Each is held to what the rows allow, and the person is asked to look
  * at it before anyone else sees the graph.
+ *
+ * A form that is a module of its own (lib/graphs/forms) vouches for its own numbers, and is asked for each by its key
+ * (`byItself`). Its code has to be there: a server loads every form, a browser the one it shows (lib/graphs/forms/one.ts).
  */
 export type Rechecked = { ok: true; graph: { recipe: Recipe; data?: PlotData }; unread: string[]; look: string[] } | { ok: false; why: string };
 
@@ -53,6 +59,9 @@ export function recheck(recipe: unknown, rows?: unknown): Rechecked {
     if (f.against !== undefined && !r.stated.some((q) => q.id === f.against)) return no(`${f.id} is measured from ${f.against}, and that isn't there.`);
     if (!settles(f, r.facts)) return no(`${f.id} is made of numbers that aren't there.`);
   }
+  const own = isForm(r.form) ? undefined : formOf(r.form);
+  if (own) return byItself(own, r, data);
+  if (!isForm(r.form)) return no("Nobody here knows this kind of graph.");
   for (const q of [...r.facts, ...r.stated]) {
     const wrong = [q.text, "say" in q ? q.say : undefined].find((t) => t !== undefined && !prints({ ...q, text: t, say: undefined }, fallsBy(r, q.id)) && !asTyped({ ...q, text: t }, data));
     if (wrong !== undefined) return no(`${q.id} prints as ${wrong} and is ${q.value}.`);
@@ -113,6 +122,75 @@ export function recheck(recipe: unknown, rows?: unknown): Rechecked {
     if (!thinned && f.of !== undefined && !wholes(g, f).includes(f.of)) return no(`${f.id} is out of ${f.of}, and the rows don't give that.`);
   }
   return { ok: true, graph: { recipe: spare.size ? { ...r, facts: r.facts.filter((f) => !spare.has(f.id)) } : r, data }, unread, look };
+}
+
+/** What only the drawings of draw/ read. On a form of its own nobody checks them, so none may come with one. */
+const NOT_A_FORMS = ["small", "x", "mark", "strong", "lead", "flip", "steps", "each", "centre", "only", "holds", "guide", "log", "window", "thin", "clamp"] as const;
+/**
+ * A graph in a form of its own. Each number in its words has a key, and the form works that number out again from the
+ * rows alone. The sentence a stated number came from has to have it. When the form finds the title untrue of its picture
+ * (`means`), the title is what the person is asked to look at.
+ */
+function byItself(f: Form, r: Recipe, d: PlotData | undefined): Rechecked {
+  if (!d) return no("The graph's rows aren't there.");
+  const odd = NOT_A_FORMS.find((k) => r[k] !== undefined) ?? (r.minis.length ? "minis" : undefined);
+  if (odd) return no(`This kind of graph has no ${odd}.`);
+  const wrong = misfit(r, d) ?? (d.cols.length > PLOT_LIMITS.partColumns ? "The graph has too many columns." : null);
+  if (wrong) return no(wrong);
+  if (r.y.some((n) => !d.cols.some((c) => c.name === n)) || (r.by !== undefined && !d.cols.find((c) => c.name === r.by)?.levels)) return no("A column the graph draws isn't there.");
+  if (r.form === "tree" && loops(d.cols.find((c) => c.name === "up")?.v ?? [])) return no("A fork can't hang from one of its own branches.");
+  // A map as wide as nothing, or wider than the world: its places would lie so far apart that setting out their names never ends.
+  if (r.form === "places" && ["w", "h"].some((k) => { const v = r.set?.[k]; return v !== undefined && !(typeof v === "number" && v > 0 && v < 1e6); })) return no("The size of this map isn't one a map can have.");
+  const lost = r.strongs?.find((s) => !d.cols.some((c) => c.levels?.includes(s)));
+  if (lost !== undefined) return no(`Nothing in the graph is called ${lost}.`);
+  try {
+    const g = new Graph(r, d), now = new Map(f.facts(g).map((v) => [v.key, v]));
+    for (const q of r.facts) {
+      const v = q.key === undefined ? undefined : now.get(q.key);
+      if (!v || q.kind !== "value" || q.cols.length || q.where !== undefined || q.parts || q.against || q.agrees || q.of !== undefined || q.pm !== undefined) return no(`${q.id} isn't a number this graph gives.`);
+      if (!(Math.abs(v.value - q.value) <= 1e-9 * Math.max(1, Math.abs(v.value)))) return no(`${q.id} says ${q.text}, and the rows don't give that.`);
+      const bad = [q.text, q.say].find((t) => t !== undefined && !gives(t, v));
+      if (bad !== undefined) return no(`${q.id} prints as ${bad} and is ${q.value}.`);
+    }
+    for (const q of r.stated) {
+      const bad = [q.text, q.say].find((t) => t !== undefined && !(Math.abs(Math.abs(alone(t)?.v ?? NaN) - Math.abs(q.value)) <= 1e-9 * Math.max(1, Math.abs(q.value))));
+      if (bad !== undefined) return no(`${q.id} prints as ${bad} and is ${q.value}.`);
+      if (q.quote && !quotes(q)) return no(`${q.id} says ${q.text}, and its sentence doesn't.`);
+    }
+    const title = fill(r.title, r), falls = r.facts.filter((q) => q.value < 0 && !/[-\u2212]/.test(q.text) && /\d/.test(q.text) && !fallsBy(r, q.id)).map((q) => q.text);
+    return { ok: true, graph: { recipe: r, data: d }, unread: [], look: [...falls, ...(f.means(g, { title }).length ? [title] : [])] };
+  } catch (e) {
+    console.error("a form couldn't be checked", r.form, (e as Error).message);
+    return no("The graph can't be drawn.");
+  }
+}
+/** Whether following each row to the one it hangs from ever comes round again. */
+const loops = (up: readonly (number | null)[]) => up.some((v, at) => {
+  let k = v, n = 0;
+  while (typeof k === "number" && k !== at && n++ <= up.length) k = up[k] ?? null;
+  return typeof k === "number";
+});
+/** The one number a text is, or null when it holds none, or more than a number. */
+const alone = (t: string) => {
+  const all = written(t), [w] = all;
+  return w && all.length === 1 && !t.slice(0, w.at).trim() && !t.slice(w.end).trim() ? w : null;
+};
+/** The sentence has the stated number, as the words of the graph were read: "42K" and "42,000" are one. */
+const quotes = ({ value, quote }: Stated) => written(quote).some((w) => Math.abs(Math.abs(w.v) - Math.abs(value)) <= 1e-9 * Math.max(1, Math.abs(value)));
+/** Whether a text gives a form's number: rounded to the place it is written to, in the number's own unit, or as a share in words that still holds ("nearly half"). */
+function gives(t: string, v: Vouched): boolean {
+  const share = portionAgain(t, v, false);
+  if (share !== undefined) return share === t;
+  const w = alone(t);
+  if (!w) return false;
+  // Three risks of twelve are "a third", and "25%" once an edit has made that too far off.
+  if (v.of && v.unit !== "%" && /^\d[\d.]*\s?%$/.test(t.trim())) return gives(t, { ...v, value: (100 * v.value) / v.of, unit: "%", of: undefined, whole: undefined });
+  const digits = /\d[\d,]*(?:\.(\d+))?|\.(\d+)/.exec(t), typed = Number(digits?.[0].replace(/,/g, "")), k = digits && typed ? Math.abs(w.v) / typed : 1;
+  if (Math.abs(Math.abs(v.value) - Math.abs(w.v)) > 0.501 * k * 10 ** -(digits?.[1] ?? digits?.[2] ?? "").length + 1e-9 || (w.v < 0 && v.value > 0)) return false;
+  // A small number in a word has no unit to ask about.
+  if (!digits) return true;
+  const tied = new Ties([{ ...v, value: w.v, of: undefined, whole: undefined }], "").tie(t);
+  return !tied.loose.length && tied.words === "{F1}";
 }
 
 /**
@@ -206,6 +284,8 @@ function misfit(r: Recipe, d: PlotData): string | null {
     if (c.type === "date" && c.v?.some((v) => v !== null && !(v >= FIRST_DAY && v <= LAST_DAY))) return `${c.name} has a day no calendar holds.`;
     if (c.at && (c.at.length !== c.levels?.length || c.at.some((v, i) => i > 0 && !(v > c.at![i - 1]!)) || !stepsFit(c.levels, c.at))) return `${c.name} doesn't say where each step stands.`;
   }
+  // A form that is a module of its own answers for the rest itself (byItself).
+  if (!isForm(r.form)) return null;
   const rule = FORM_RULES[r.form],
     col = (n: string) => d.cols.find((c) => c.name === n);
   const suits = (n: string, types: readonly string[]) => {

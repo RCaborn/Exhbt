@@ -13,7 +13,7 @@ export const GRAPH_STEPS = ["plan", "again", "look"] as const;
 export type GraphStep = (typeof GRAPH_STEPS)[number];
 
 /**
- * `paper` is the write-up, the small tables and the cards of the long files (paperOf, lib/graphs/paper.ts). The follow-up sends it
+ * `paper` is the write-up, the small tables, the cards of the long files and the pictures code can draw of them (paperOf, lib/graphs/paper.ts). The follow-up sends it
  * again with the first answer and what was wrong with it, or by itself when no answer came. `look` is the graph as
  * text, the write-up and the lines to check (lookOf, lib/graphs/look5.ts).
  */
@@ -30,6 +30,8 @@ export const GRAPH_CALL_MS = 45_000;
 const WRITE_UP = { chars: 24_000, slack: 10 } as const;
 /** The tables and cards. The engine aims at PLAN_LIMITS.filesChars; a table that can't be cut any shorter may take it a little over. */
 const FILES_CHARS = PLAN_LIMITS.filesChars + 1_500;
+/** The pictures code offers: eight at most, a line each (lib/graphs/offers.ts). A line is a code, a file's name and sixteen words. */
+const PICTURES = { most: 8, chars: 2_400, line: /^O\d [^\n]+: [^\n]+$/ } as const;
 /** The graph as text, with 30 rows of 40 numbers at most, and the lines to check. */
 const GRAPH_CHARS = 12_000;
 const LINES_CHARS = 6_000;
@@ -39,7 +41,7 @@ export const ASK_CHARS = 1_500;
 export const ANSWER_CHARS = 8_000;
 
 /** Any of the marks a block opens or closes with. The engine takes them out of what a person wrote (inert, lib/graphs/paper.ts). */
-const MARK = /<\/?(?:write_up|small_tables|long_files|graph|lines)>/;
+const MARK = /<\/?(?:write_up|small_tables|long_files|pictures|graph|lines)>/;
 
 /**
  * What stands in each block, in this order and with nothing else between them, or null. One look forward for each mark and
@@ -111,10 +113,12 @@ const withoutDetails = (tables: string): string =>
 
 /** The paper as it may be sent, or null when it isn't one, holds no number, or is too long to be one. */
 export function fitPaper(paper: string): string | null {
-  const [words, small, long] = blocksOf(paper, ["write_up", "small_tables", "long_files"]) ?? [];
+  const [words, small, long, pictures] = blocksOf(paper, ["write_up", "small_tables", "long_files", "pictures"]) ?? [];
   if (words === undefined) return null;
   if ((small?.length ?? 0) + (long?.length ?? 0) > FILES_CHARS) return null;
-  const blocks = [["write_up", cut(words)], ["small_tables", small && withoutDetails(small)], ["long_files", long]] as const;
+  const offers = pictures?.split("\n") ?? [];
+  if (offers.length > PICTURES.most || (pictures?.length ?? 0) > PICTURES.chars || !offers.every((l) => PICTURES.line.test(l))) return null;
+  const blocks = [["write_up", cut(words)], ["small_tables", small && withoutDetails(small)], ["long_files", long], ["pictures", pictures]] as const;
   // A table's name is its file's, so a number in it says nothing was measured. Its first line is left out of the question.
   const measured = [words, ...(small ?? "").split("\n\n").map((t) => t.split("\n").slice(1).join("\n")), long ?? ""].some((t) => /\d/.test(t));
   return measured ? tidied(blocks.flatMap(([name, body]) => (body === undefined ? [] : [`<${name}>\n${body}\n</${name}>`])).join("\n\n")) : null;

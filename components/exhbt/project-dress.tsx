@@ -5,6 +5,7 @@ import type { ProjectDress } from "@/components/portfolio/page-ctx";
 import type { SectionOf } from "@/lib/exhbt/blocks";
 import { isProtected } from "@/lib/exhbt/charts";
 import { rowsFileOf } from "@/lib/graph-recipe";
+import "@/lib/graphs/forms/all";
 import type { PlotData } from "@/lib/graphs/recipe";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { dressParts } from "./project-dress-parts";

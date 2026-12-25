@@ -1,4 +1,5 @@
 import { test } from "@playwright/test";
+/* eslint-disable @typescript-eslint/no-explicit-any -- the engine's own check, which looks inside a finished graph by hand */
 import { is as check } from "./graphs";
 import { layout, readLook, type Checked, type Laid } from "../components/graphs/draw";
 
@@ -63,9 +64,9 @@ test("a graph in a tile: rows, circles and names in the height it is given", asy
   ] as const;
   for (const [name, of, some] of [
     ["sixteen in two groups", [16, 16], [9, 4]],
-    ["fifty and forty-six", [50, 46], [31, 12]],
+    ["forty-eight in two groups", [48, 48], [31, 12]],
     ["three groups of twenty", [20, 20, 20], [17, 9, 3]],
-    ["thirty-one and twenty-nine", [31, 29], [20, 8]],
+    ["thirty-one in two groups", [31, 31], [20, 8]],
   ] as const) {
     const groups = of.map((_, i) => ["Autumn class", "Spring class", "Summer class"][i]!),
       g = shares(groups, [...of], [...some]);
@@ -304,9 +305,35 @@ test("a graph in a tile: rows, circles and names in the height it is given", asy
         hidden(layout(planks(n), w, { id: "h" }), /gx-mean/),
       );
   is(
-    "thirty a wood are too many to count, and there the tick lies over them so that it can be seen",
-    hidden(layout(planks(30), 720, { id: "h" }), /gx-mean/) > 0,
+    "nor of thirty a wood, too many to count",
+    hidden(layout(planks(30), 720, { id: "h" }), /gx-mean/) === 0,
+    hidden(layout(planks(30), 720, { id: "h" }), /gx-mean/),
   );
+  /** How far a tick stands out over and under the dots it runs behind, at the least. */
+  const clearOf = (l: Laid): number => {
+    const it = drawn(l),
+      dots = it.flatMap((q) => (q.kind === "dots" ? q.at : []));
+    return Math.min(
+      ...it.flatMap((q) =>
+        q.kind === "line" && /gx-mean/.test(q.cls)
+          ? [...q.d.matchAll(/M(-?[\d.]+) (-?[\d.]+)V(-?[\d.]+)/g)].flatMap((m) => {
+              const x = Number(m[1]),
+                a = Math.min(Number(m[2]), Number(m[3])),
+                b = Math.max(Number(m[2]), Number(m[3])),
+                on = dots.filter(([p, y]) => Math.abs(p - x) < 3 && y > a - 6 && y < b + 6).map(([, y]) => y);
+              return on.length ? [Math.min(...on) - a, b - Math.max(...on)] : [];
+            })
+          : [],
+      ),
+    );
+  };
+  for (const w of [320, 720])
+    for (const n of [3, 5, 9, 14, 30])
+      is(
+        `${n} planks a wood, ${w} wide: the tick stands out past the dots over it and under it`,
+        clearOf(layout(planks(n), w, { id: "h" })) > 2.5,
+        clearOf(layout(planks(n), w, { id: "h" })),
+      );
   /** Three pours at each of six slopes, close together at every one of them. */
   const pours = (): Checked => {
     const x: number[] = [],

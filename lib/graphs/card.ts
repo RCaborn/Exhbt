@@ -144,6 +144,7 @@ export function cardOf(m: Settled): Card {
       rows: t.n,
       columns: t.cols.map((c) => columnCard(t, c)),
       notes: t.notes,
+      ...(t.over ? { over: t.over } : {}),
       sample: Array.from({ length: Math.min(PLOT_LIMITS.cardSampleRows, t.n) }, (_, i) =>
         t.cols.filter((c) => !c.made && c.raw.length).map((c) => tame(c.raw[i]!).slice(0, 40)),
       ),
@@ -206,6 +207,13 @@ export function cardText(m: Settled, card = cardOf(m)): string {
             : ""
         }`,
       );
+      if (t.over?.length)
+        out.push(
+          `  the file opens with: ${t.over
+            .slice(0, brief ? 1 : 4)
+            .map((q) => `"${tame(q).slice(0, 160)}"`)
+            .join(", ")}`,
+        );
       for (const c of t.columns.slice(0, brief ? 12 : 16)) out.push(column(c, brief));
       if (!brief && t.sample.length && !card.tables.find((q) => q.id === t.id)!.columns.every((c) => c.made))
         out.push(`  first row: ${t.sample[0]!.join(" | ").slice(0, 180)}`);

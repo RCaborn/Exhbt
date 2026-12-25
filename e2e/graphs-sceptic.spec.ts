@@ -107,7 +107,7 @@ test("fifty-six made-up projects: true titles are kept and false ones are refuse
       /(?:Tall ticks|Ticks) are (?:averages|medians)|\d[^|]{0,8}(?: \|)+ (?:average|median) \|/.test(P(id).seen),
       P(id).seen.slice(0, 600),
     );
-  for (const id of ["a6", "e4", "f3"]) is(`${id}: a cut scale says so`, /scale starts above zero/i.test(P(id).seen), P(id).seen.slice(-300));
+  for (const id of ["a6", "e4", "f3"]) is(`${id}: a cut scale says so`, /scale starts at [^,|]*\d[^,|]*, not zero/i.test(P(id).seen), P(id).seen.slice(-300));
   for (const c of [...CASES4, ...CASES5, ...CASES6, ...CASES7])
     for (const o of [code(c.id), right(c.id)])
       for (const w of [720, 340]) {

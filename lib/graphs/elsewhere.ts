@@ -33,6 +33,13 @@ export const onIt = (p: Copied): string =>
     .filter(Boolean)
     .join(" ; ");
 
+/** A part, or the parts the finding is about together, that come to about half of their whole. */
+const halved = (p: Copied): boolean =>
+  p.rows.some((r) => {
+    const all = r.cells.reduce((n, c) => n + (c?.v ?? 0), 0),
+      led = r.cells.reduce((n, c, j) => n + (p.lead?.includes(p.across[j]!.name) ? (c?.v ?? 0) : 0), 0);
+    return all > 0 && [led, ...r.cells.map((c) => c?.v ?? 0)].some((v) => v / all >= 0.4 && v / all <= 0.6);
+  });
 export function elsewhere(p: Copied, text: string, paper?: Paper): Away | null {
   if (p.kind === "dates") return null;
   const f = fieldOf(p);
@@ -69,7 +76,7 @@ export function elsewhere(p: Copied, text: string, paper?: Paper): Away | null {
   // "78%, up from 67%": two ends of one thing, and no row, column or average goes from the one to the other.
   for (const [k, a] of nums.entries()) {
     const b = nums[k + 1];
-    if (!b || (p.kind !== "pairs" && p.kind !== "lines") || !/\d/.test(a.text) || !/\d/.test(b.text)) continue;
+    if (!b || (p.kind !== "pairs" && p.kind !== "sides" && p.kind !== "lines") || !/\d/.test(a.text) || !/\d/.test(b.text)) continue;
     const join = bare.slice(a.end, b.at);
     if (
       ((/\b(?:up|down) from\s+$/.test(join) && !/[.;:]/.test(join)) || (/^[^.,;:]{0,24}\bto\s+$/.test(join) && CHANGED.test(before(a)))) &&
@@ -121,7 +128,7 @@ export function elsewhere(p: Copied, text: string, paper?: Paper): Away | null {
   // "Twice as distracted": nothing on the graph is twice anything else on it.
   const fold = !gone.size ? /\b(twice|double|half|three times|four times)\s+(?:as|the)\s+([a-z]+)/i.exec(text) : null,
     many = fold ? ({ twice: 2, double: 2, half: 2, "three times": 3, "four times": 4 } as Record<string, number>)[fold[1]!.toLowerCase()]! : 0;
-  if (fold && !R.times(many))
+  if (fold && !R.times(many) && !(p.kind === "whole" && many === 2 && /^half$/i.test(fold[1]!) && halved(p)))
     return {
       why: `nothing in the rows is ${fold[1]!.toLowerCase()} anything else`,
       ask: `Your title says "${squash(fold[0])}", and the numbers in rows don't give that. Copy the ones it is about, or change it.`,

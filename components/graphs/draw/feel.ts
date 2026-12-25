@@ -78,7 +78,9 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
       measure,
       id,
       brief: root.hasAttribute("data-brief"),
+      over: Number(root.getAttribute("data-brief")) || 0,
       sums: !root.hasAttribute("data-bare"),
+      noteless: root.hasAttribute("data-noteless"),
       window: win,
       head: win && laid?.width === width ? laid.scene.head : undefined,
     });
@@ -87,7 +89,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     if (main) {
       const s = root.querySelector("[data-said]"),
         few = Number(s?.getAttribute("data-few") ?? 0),
-        seen = fewer(laid.said, few);
+        seen = fewer(laid.said, few, laid.scene.keep);
       if (s) s.textContent = seen.length ? ` ${typeset(seen.map(stop).join(" "))}` : "";
       // Words left to the press at this width, which the server's own widths had room for.
       const list = root.querySelector(".gx-more ul");

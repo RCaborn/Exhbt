@@ -1,5 +1,5 @@
 import { points, run } from "./lines";
-import { names, pair } from "./rows";
+import { names, pair, sides } from "./rows";
 import type { Graph, Scene } from "./scene";
 
 /**
@@ -9,6 +9,7 @@ import type { Graph, Scene } from "./scene";
 export function small(s: Scene, g: Graph) {
   if (g.r.small === "names") names(s, g);
   else if (g.r.small === "pair") pair(s, g);
+  else if (g.r.small === "sides") sides(s, g);
   else if (g.r.small === "run") run(s, g);
   else points(s, g);
 }

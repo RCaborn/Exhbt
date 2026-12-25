@@ -144,7 +144,7 @@ export const drawSketch = (recipe: unknown, rows?: unknown): Sketch | null => {
 /** What the page needs round the kit's figure: each width's own small print, room for the jump buttons, and the button that opens the numbers. */
 function finish(html: string, mains: Laid[], graph: Checked, id: string): string {
   // `data-few` says how many of its lines the kit moved behind the press, to keep to forty words.
-  const few = /<span data-said data-few="(\d+)">/.exec(html)?.[1], lines = mains.map((l) => fewer(l.said, Number(few ?? 0)));
+  const few = /<span data-said data-few="(\d+)">/.exec(html)?.[1], lines = mains.map((l) => fewer(l.said, Number(few ?? 0), l.scene.keep));
   const said = lines.map((l) => (l.length ? ` ${l.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ")}` : ""));
   // The kit prints the widest drawing's lines. A phone's drawing can show fewer marks, and has to say so.
   if (new Set(said).size > 1) html = html.replace(/<span data-said(?: data-few="\d+")?>[\s\S]*?<\/span>/, () => `<span data-said${few ? ` data-few="${few}"` : ""}>${said.map((t, i) => `<span data-size="${SIZES[i]}">${esc(t)}</span>`).join("")}</span>`);

@@ -58,7 +58,11 @@ test("the second look: what it mends, and what it can't let in", async () => {
   };
 
   /* ---------------- what is sent ---------------- */
-  is("six lines, and what can be seen of the title last", lines.map((l) => l.part).join() === "title,note,tested,measure,limit,shown", lines);
+  is(
+    "seven lines, what can be seen of the title and then what the marks stand for last",
+    lines.map((l) => l.part).join() === "title,note,tested,measure,limit,shown,meant",
+    lines,
+  );
   is("the measure has its unit", /, min$/.test(lines[at("measure") - 1]!.text), lines[at("measure") - 1]);
   {
     const { user, system } = lookAt(paper, answer)!;

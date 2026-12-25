@@ -64,7 +64,7 @@ const codesOf = (c: Col, n: number) => {
   for (let i = 0; i < n; i++) {
     const k = codeAt(c, i);
     if (k) s.set(k, (s.get(k) ?? 0) + 1);
-    if (s.size > 12) break;
+    if (s.size > 40) break;
   }
   return s;
 };
@@ -79,7 +79,7 @@ export function readKeys(t: Table, near: string[], all: Sentence[]): void {
   for (const c of t.cols) {
     if (c.made || !c.raw.length || c.type === "date" || c.type === "order") continue;
     const codes = codesOf(c, t.n);
-    if (codes.size < 2 || codes.size > 10 || [...codes.keys()].some((k) => k.length > 3) || [...codes.values()].every((v) => v < 2)) continue;
+    if (codes.size < 2 || codes.size > 40 || [...codes.keys()].some((k) => k.length > 3) || [...codes.values()].every((v) => v < 2)) continue;
     const covers = (q: { to: Map<string, string> } | null) => !!q && [...codes.keys()].every((k) => q.to.has(k));
     const bare = squash(c.name.replace(/\([^)]*\)|\[[^\]]*\]/g, " ")),
       own = keyIn(c.name),

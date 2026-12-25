@@ -1,5 +1,6 @@
 import { apart, behind } from "./behind";
 import { denied, othersOf } from "./denies";
+import { leadLine } from "@/components/graphs/draw/tells";
 import { date, dateShow, number } from "@/components/graphs/draw/text";
 import { inUnit, named } from "./likeness";
 import { headingUnit, isGap, isUnit, monthOf, normaliseUnit, parseDay, plainName, squash } from "./num";
@@ -230,9 +231,9 @@ function lined(p: Copied): Lined[] {
   const R = p.rows,
     A = p.across,
     out: Lined[] = [];
-  if (p.kind === "pairs" || p.kind === "lines") {
+  if (p.kind === "pairs" || p.kind === "sides" || p.kind === "lines") {
     out.push({ names: R.map((r) => r.name), steps: A.map((a) => a.name), cell: (i, s) => R[i]!.cells[s] ?? null, down: false });
-    if (p.kind === "pairs" && R.length > 1)
+    if ((p.kind === "pairs" || p.kind === "sides") && R.length > 1)
       out.push({ names: A.map((a) => a.name), steps: R.map((r) => r.name), cell: (i, s) => R[s]!.cells[i] ?? null, down: true });
   }
   if (p.kind === "dots" && R.length > 1) out.push({ names: [""], steps: R.map((r) => r.name), cell: (_, s) => R[s]!.cells[0] ?? null, down: true });
@@ -727,15 +728,12 @@ function stepWord(kind: string, name: string): string {
       ? "date"
       : "point";
 }
-/** Which line is drawn strong. Two lines cross, so one of them always is: the one with the note, or the one the title names first. */
+/** Which line is drawn strong: the answer's own, the one the title names first, or the one with the note. Where nothing says, neither. */
 function led(p: Copied, L: Lined, whose: string[]): string[] {
   const own = L.down ? [] : p.strong;
   if (own.length === 1 || whose.length !== 2) return own.length < whose.length ? own : [];
-  const on = L.down ? p.note?.at : p.note?.on;
-  if (on && whose.includes(on)) return [on];
-  const f = fieldOf(p),
-    e = f ? masked(f, p.title).ents.find((x) => x.of === (L.down ? "pt" : "row") && x.ks.length === 1) : undefined;
-  return [whose[e?.ks[0] ?? 0] ?? whose[0]!];
+  const k = leadLine(p.title, whose, own, L.down ? p.note?.at : p.note?.on);
+  return k < 0 ? [] : [whose[k]!];
 }
 function planned(p: Copied, L: Lined, l: Lines, m: Material): Run {
   const given = new Set(l.at),

@@ -173,13 +173,21 @@ export function inTitle(g: Graph, names: readonly string[]): number[] {
   return at.length < 3 && at.length < all.length ? at : [];
 }
 
-const FIRST = /^(?:the )?(?:old|first|then|start|without|no)\b/i,
-  SECOND = /^(?:the )?(?:new|second|last|now|end|with)\b/i;
-/** Which of two names comes first in time, "before the move" or "2019" or "old form", and which after. Null where the names don't say. */
+const FIRST =
+    /^(?:the )?(?:(?:old|then|start)\b|first(?: (?:half|try|go|test|attempt|visit|week|month|term|lesson|session|run|round|draft|time|reading|day|year))?$)/i,
+  SECOND =
+    /^(?:the )?(?:(?:new|now|end)\b|(?:second|last)(?: (?:half|try|go|test|attempt|visit|week|month|term|lesson|session|run|round|draft|time|reading|day|year))?$)/i;
+const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+/** A place in time: "2019", "2019/20", "March 2024", "3 May", "week 8". "10 min" is a length of time and "Year 7" a class of children. */
+const MOMENT = new RegExp(
+  `^(?:(?:early|mid|late|spring|summer|autumn|winter|${MONTH}|\\d{1,2}(?:st|nd|rd|th)?|fy)[ -]?){0,2}(?:${MONTH}|(?:19|20)\\d\\d(?:\\s?[/\u2013-]\\s?\\d{2,4})?)$|^(?:days?|weeks?|months?|terms?|semesters?|visits?|sessions?|rounds?|attempts?|trials?|lessons?|drafts?|versions?) \\d+(?:\\s?(?:to|\u2013|-)\\s?\\d+)?$`,
+  "i",
+);
+/** Which of two names comes first in time, "before the move" or "2019" or "old form", and which after. Null where the names don't say: chalk and no chalk, low and high, or beginner and expert are two sorts, and neither turns into the other. */
 export function turnOf(names: readonly string[]): [number, number] | null {
   if (names.length !== 2) return null;
-  const [a, b] = names as [string, string],
-    w = whenOf(names) ?? stepsOf(names);
+  const [a, b] = names.map((n) => n.trim()) as [string, string],
+    w = whenOf(names) ?? (MOMENT.test(a) && MOMENT.test(b) ? (stepsOf(names) ?? [0, 1]) : null);
   if (w && w[0] !== w[1]) return w[0]! < w[1]! ? [0, 1] : [1, 0];
   return FIRST.test(a) && SECOND.test(b) ? [0, 1] : FIRST.test(b) && SECOND.test(a) ? [1, 0] : null;
 }

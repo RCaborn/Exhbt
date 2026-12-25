@@ -7,7 +7,7 @@ import { blocks, grouped, sheet, stand, walk, type Row } from "./rows";
 import { datesOf, dateTicks, scale, ticks, undated } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { conditions, match, stretch } from "./slice";
-import { cell, dateShow, lineIs, number, places, wrap, type Weight } from "./text";
+import { cell, dateShow, lettered, lineIs, number, places, unit, wrap, type Weight } from "./text";
 import { PLOT_LIMITS } from "@/lib/graphs/limits";
 
 /** `shares`: a share for each group, always with what it is a share of. Forty or fewer cases are drawn one by one. */
@@ -93,7 +93,7 @@ export function shares(s: Scene, g: Graph) {
     hotX = !both && !told && mark?.where ? stretch(g.data, mark.where, r.x!) : null,
     own = both || told || hotX ? [] : inTitle(g, found.map(name)).map((k) => found[k]!),
     hot = (x: number) => (both ? both.at.has(x) : told ? told.includes(x) : hotX ? x >= hotX[0] && x <= hotX[1] : own.includes(x));
-  const axis = r.names.scale ? r.names.scale : partSaid(g.name(r.y[0]), g.name(r.y[1])),
+  const axis = r.names.scale ? r.names.scale : partSaid(g.name(r.y[0]), g.name(r.y[1]), saidIn(g), gauged(g)),
     plain = /^count$/i.test(short(g.name(r.y[0]))) ? "" : axis,
     note = noteWords(g),
     on = r.noteOn ? (g.noted()?.rows ?? []) : [],
@@ -105,7 +105,8 @@ export function shares(s: Scene, g: Graph) {
         : undefined;
   const cased = !r.y[1],
     most = Math.max(...cells.map((c) => c.b)),
-    single = most <= 30 || (most <= EACH_ONE && cells.length < 4) || (cased && cells.reduce((n, c) => n + c.b, 0) <= 200),
+    like = new Set(cells.map((c) => c.b)).size < 2 && !gauged(g),
+    single = like && (most <= 30 || (most <= EACH_ONE && cells.length < 4) || (cased && cells.reduce((n, c) => n + c.b, 0) <= 200)),
     o = { cells, kinds, name, hot, axis: plain, note, stands };
   if (single) singly(s, g, o);
   else scaled(s, g, o, by?.levels ? last : -1, share);
@@ -123,8 +124,8 @@ type Parts = {
   note: string;
   /** The share the note is about. */ stands?: Cell;
 };
-/** What a scale of shares is called: "Let in, % of decisions". "Students in group" is students, since every row is a group, and "Expert, % of expert parts" says it twice. */
-export function partSaid(name: string, of = ""): string {
+/** What a scale of shares is called: "Let in, % of decisions". "Students in group" is students, since every row is a group, and "Expert, % of expert parts" says it twice. `said`: the project's own sentences, which show a name that keeps its capital. */
+export function partSaid(name: string, of = "", said = "", measured = !!gaugeOf(of) || !!gaugeOf(name)): string {
   const part = short(name),
     whole = short(of)
       .replace(/\s+(?:in|per|for|from) (?:(?:each|the|a|that|every) )?(?:group|row|category|total|all)$/i, "")
@@ -132,29 +133,81 @@ export function partSaid(name: string, of = ""): string {
   return !whole
     ? part
     : whole.toLowerCase().includes(part.toLowerCase())
-      ? `Share of ${lower(whole)}`
-      : `${upper(part.replace(TALLY, ""))}, % of ${wholeSaid(whole)}`;
+      ? `Share of ${lower(whole, said)}`
+      : `${upper(part.replace(TALLY, ""))}, % of ${wholeSaid(whole, said, measured)}`;
 }
-/** "Number of pupils" are pupils, "Number asked" is those asked, and "Total" or "n" the total. "No answer" is a name, so only "No." counts. */
+/** "Number of pupils" are pupils, "Total seeds" are seeds, and "Total", "n" or "Out of 20" the total. "No answer" is a name, so only "No." counts. */
 const TALLY = /^(?:the )?(?:(?:total|overall|full) )?(?:number|nr|count|no\.) of (?=\S)/i,
-  wholeSaid = (t: string): string =>
-    /^(?:n|total|count|number|out of|overall|base|sample(?: size)?)$/i.test(t)
-      ? "the total"
-      : lower(
-          t
-            .replace(TALLY, "")
-            .replace(
-              /^(?:(?:the )?(?:total|number|count|no\.) )+(?=(?:[a-z]+ed|sent|sold|seen|given|shown|taken|sown|grown|made|run|done|bought|kept|left|built|drawn)$)/i,
-              "those ",
-            ),
-        );
+  TOTAL = /^(?:n|(?:grand )?total|count|number|out of(?: \d+)?|overall|max(?:imum)?|possible|base|sample(?: size)?)$/i;
+/** "Asked" and "Entered in May" are those asked and those entered. What was poured or weighed is no people. */
+const DONE =
+  /^(?:[a-z]{2,}(?<!e)ed|sent|sold|seen|given|shown|taken|sown|grown|made|run|done|bought|kept|left|built|drawn|thrown)(?=$| (?:in|at|on|by|to|from|with|once|twice)\b)/i;
+const wholeSaid = (t: string, said: string, measured: boolean): string => {
+  if (TOTAL.test(t)) return "the total";
+  const own = t.replace(TALLY, "").replace(/^(?:(?:the )?(?:total|overall|number|count|no\.) )+(?=\S)/i, "");
+  return TOTAL.test(own)
+    ? "the total"
+    : DONE.test(own) && !/^(?:hundred|shed|sled)\b/i.test(own)
+      ? `${measured ? "what was" : "those"} ${own.charAt(0).toLowerCase()}${own.slice(1)}`
+      : lower(own, said);
+};
 /** The same over circles with no percentage beside them: "Let in, out of all decisions". */
-const inCircles = (axis: string): string => axis.replace(/, % of (?=(all |every |each |the |those )?)/, (_, own?: string) => `, out of ${own ? "" : "all "}`);
+const inCircles = (axis: string): string => axis.replace(/, % of (?=(all |every |each |the )?)/, (_, own?: string) => `, out of ${own ? "" : "all "}`);
+/** Words for what is measured or scored and never counted one by one, however whole its numbers are. */
+const GAUGES = "hours|hrs|minutes|mins|seconds|secs|marks|points|scores|stars|pounds|pence|litres|millilitres|grams|kilos|kilograms|metres|kilometres|miles",
+  LAST = new RegExp(
+    `^(?:${GAUGES}|mark|score|budget|costs?|prices?|income|wages?|money|revenue|takings|savings|spending|time|length|distance|weight|mass|volume|height|area|duration)$`,
+    "i",
+  ),
+  OPENS = new RegExp(`^(?:${GAUGES}|time)$`, "i");
+/** That word in a heading: hours in "Hours in bed", mark in "My mark", budget in "Food budget (£)". "People on a low income" are people, and "Price checks" are checks. */
+const gaugeOf = (name: string): string => {
+  const t = short(name)
+    .replace(/^(?:(?:the|my|our|total|overall|full|average) )+/i, "")
+    .replace(/ (?:available|possible|allowed|given)$/i, "")
+    .split(/ (?:of|that|who|which|in|on|for|to|from|per|at|with|by|over|under|above) /i)[0]!
+    .split(" ");
+  return LAST.test(t.at(-1)!) ? t.at(-1)! : OPENS.test(t[0]!) ? t[0]! : "";
+};
+/** Whether the wholes are amounts: they have a unit, or a word like hours, marks or budget. A whole called "Total" or "Out of 20" is whatever its parts are. */
+function gauged(g: Graph): boolean {
+  const [part, whole] = g.r.y;
+  return (
+    !!whole && (!!unitOf(g) || !!gaugeOf(g.name(whole)) || (TOTAL.test(short(g.name(whole))) && (!!gaugeOf(g.name(part)) || !!gaugeOf(g.r.names.scale ?? ""))))
+  );
+}
+/** The unit both counts are in. The part's own is enough beside a whole like "Poured", and not beside "Pupils": found within so many seconds, they are still pupils. */
+const unitOf = (g: Graph): string | undefined => {
+  const [a, b] = g.r.y.map((n) => g.col(n)?.unit),
+    whole = g.name(g.r.y[1]);
+  return !whole || a === "%" || b === "%" || (a && b && a !== b)
+    ? undefined
+    : (b ?? (/[a-rt-z]s\b|people|men\b|children|staff/i.test(short(whole)) && !gaugeOf(whole) ? undefined : a));
+};
+/** "8 of 41", and "£38 of £50" or "12 of 50 ml" where they are amounts. */
+export const ofWhole = (g: Graph, c: { a: number; b: number }): string => {
+  const [x, y] = [0, 1].map((k) => g.col(g.r.y[k])?.dp ?? 0),
+    a = number(c.a, x),
+    b = number(c.b, y),
+    u = unitOf(g);
+  return !u ? `${a} of ${b}` : lettered(u) ? `${a} of ${unit(b, u)}` : `${unit(a, u)} of ${unit(b, u)}`;
+};
+const saidIn = (g: Graph): string => [g.words(g.r.title), g.words(g.r.note), g.r.tested ?? ""].join(". ");
 const upper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-const lower = (t: string) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+/** Days, months, peoples and places that head a column. No list has every place, so one that the project's own sentences write with a capital counts too, and so does a name of several words. */
+const NAMES =
+  /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december|christmas|easter|british|english|scottish|welsh|irish|european|african|asian|american|australian|indian|pakistani|bangladeshi|chinese|japanese|korean|french|german|spanish|italian|portuguese|greek|dutch|swedish|norwegian|danish|polish|romanian|russian|ukrainian|turkish|nigerian|ghanaian|kenyan|jamaican|muslim|christian|jewish|hindu|sikh|uk|britain|england|scotland|wales|ireland|europe|africa|asia|america|australia|india|china|japan|france|germany|spain|italy|london|birmingham|manchester|liverpool|leeds|sheffield|bristol|newcastle|nottingham|leicester|coventry|bradford|hull|york|oxford|cambridge|brighton|southampton|portsmouth|plymouth|exeter|norwich|derby|cardiff|swansea|edinburgh|glasgow|aberdeen|dundee|belfast|derry|kent|essex|surrey|sussex|devon|cornwall|yorkshire|lancashire|durham|cumbria|suffolk|norfolk|dorset|somerset|lincoln|carlisle|swindon|gloucester|worcester|ipswich|luton|bolton|wigan|truro|dublin|galway|paris|berlin|madrid|barcelona|rome|milan|amsterdam|lisbon|vienna|brussels|athens|warsaw|delhi|mumbai|tokyo|beijing|lagos|nairobi|sydney|melbourne|toronto|boston|chicago|canada|mexico|brazil|nigeria|ghana|kenya|pakistan|bangladesh|poland|portugal|netherlands|sweden|norway|denmark)$/i;
+const proper = (t: string, said: string): boolean => {
+  const [w, next = ""] = t.split(/\s+/),
+    W = w!.replace(/(?:'|\u2019)s$|[^\w\u00c0-\u024f]+$/g, "");
+  if (NAMES.test(W) || /^[A-Z][a-z]/.test(next)) return true;
+  const all: string[] = said.match(/(?<=[a-z,;:] )[A-Za-z\u00c0-\u024f]+/g) ?? [];
+  return all.includes(W) && !all.includes(W.toLowerCase()) && all.filter((q) => /^[A-Z]/.test(q)).length * 2 <= all.length;
+};
+const lower = (t: string, said = "") => (/^[A-Z][a-z]/.test(t) && !proper(t, said) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 /** "8 of 41" written as the words write it, so the number in the title is the one in the picture. */
 const inWords = (words: string, c: Cell) =>
-  new RegExp(`(?<![\\d.,])${number(c.a)} (?:out )?of (?:the |all |all the )?${number(c.b)}(?![\\d]|[.,]\\d)`).test(words);
+  new RegExp(`(?<![\\d.,])${number(c.a)} (?:out )?of (?:the |all |all the )?[£$€]?${number(c.b)}(?![\\d]|[.,]\\d)`).test(words);
 
 /** Where a scale of small shares ends, and the step between its numbers. */
 const ENDS: readonly (readonly [number, number])[] = [
@@ -190,7 +243,7 @@ function scaled(s: Scene, g: Graph, o: Parts, last: number, share: (c: Cell) => 
     alike = new Set(cells.map((c) => share(c).toFixed(0))).size < new Set(cells.map((c) => share(c).toFixed(6))).size;
   const dp = Math.max(given, Math.min(...cells.map((c) => c.b)) >= 100 && (top < 10 || alike) ? 1 : 0),
     rate = (c: Cell) => `${number(share(c), dp)}%`,
-    count = (c: Cell) => `${number(c.a)} of ${number(c.b)}`;
+    count = (c: Cell) => ofWhole(g, c);
   // Where the title gives the counts themselves, "8 of 41", they are what is printed large. Under ten cases there is no percentage.
   const counted = !given && (ids(r.title).filter((q) => g.fact(q)?.kind === "count").length > 1 || cells.some((c) => inWords(title, c))),
     few = (c: Cell) => c.b < PLOT_LIMITS.shareRows,
@@ -295,7 +348,7 @@ function scaled(s: Scene, g: Graph, o: Parts, last: number, share: (c: Cell) => 
     upright(s, "ground", x(0), F.top, foot, "gx-axis");
     for (const v of marks.slice(1)) upright(s, "ground", x(v), F.top, foot, "gx-grid");
   } else s.line("ground", seen.map((q) => `M${r1(x(0))} ${r1(q.p[1] - 7)}V${r1(q.p[1] + 7)}`).join(""), "gx-axis");
-  for (const v of F.limits) upright(s, "guides", v, F.top, foot, "gx-guide");
+  for (const v of F.limits) upright(s, "guides", v, F.top, foot, "gx-guide", true);
   // The axis prints its own end. Only where that number has no room does a line under the graph say where the scale stops.
   const shown: number[] = [];
   s.h = Math.max(
@@ -526,7 +579,7 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
     left = leftRoom(s, yt),
     steps = (r.steps ?? []).map((id) => g.fact(id)).filter((f) => !!f);
   const right = s.w - 6,
-    title = r.names.share ?? partSaid(g.name(r.y[0]), g.name(r.y[1]));
+    title = r.names.share ?? partSaid(g.name(r.y[0]), g.name(r.y[1]), saidIn(g), gauged(g));
   const top = nameRoom(s, title) + s.head,
     high = s.tall ? s.tall - top - (s.words ? 52 : 6) : s.phone ? 250 : 310,
     foot = top + high;

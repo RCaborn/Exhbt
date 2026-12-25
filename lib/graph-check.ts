@@ -1,10 +1,12 @@
-import { layout } from "@/components/graphs/draw";
+import { layout, speak } from "@/components/graphs/draw";
+import { figure } from "@/components/graphs/draw/figure";
 import { sketch } from "@/components/graphs/draw/sketch";
 import { isProtected, type Chart } from "./exhbt/charts";
 import type { ExhbtDoc, SectionOf } from "./exhbt/blocks";
 import { GraphAskSchema, isSaid, plainLeft, readRecipe, recipesIn, rightMark, rowsFileOf, withoutRecipe, type GraphAsk } from "./graph-recipe";
 import { looseNumbers } from "./graph-words";
 import { markOf, protectedTwin, twinOf } from "./graph-twin";
+import { formOf } from "./graphs/forms";
 import { PLOT_LIMITS, PlotDataSchema, RecipeSchema, type PlotData, type Recipe } from "./graphs/recipe";
 import { recheck } from "./graphs/recheck";
 import { sameJson, stableJson } from "./json";
@@ -128,10 +130,18 @@ export function checkGraph(raw: unknown, rowsRaw?: unknown, { quotes, strict = f
     // A fact the check let go of (a smallest value nothing refers to) isn't kept either.
     const facts = new Set(read.graph.recipe.facts.map((f) => f.id));
     if (facts.size < bare.facts.length) bare.facts = bare.facts.filter((f) => facts.has(f.id));
-    const used = kept && bare.form !== "few" ? onlyUsed(bare, kept) : undefined;
+    const own = formOf(bare.form);
+    // Each column of a form that is a module of its own is a part it reads by name, whether or not the recipe says so.
+    const used = kept && bare.form !== "few" ? (own ? kept : onlyUsed(bare, kept)) : undefined;
     const graph = { recipe: { ...read.graph.recipe, data: undefined }, data: used };
     // Rows can pass every check and still leave nowhere to stand a mark.
     if (/="[^"]*(?:NaN|Infinity)/.test(layout(graph, 320).svg)) return no("The graph can't be drawn.");
+    // A form draws a wide page by other rules than a narrow one, and its words are its own: all of it is tried before it is kept.
+    if (own) {
+      if (/="[^"]*(?:NaN|Infinity)/.test(layout(graph, 680).svg)) return no("The graph can't be drawn.");
+      figure(graph, [680], { id: "c" });
+      speak(graph);
+    }
     return {
       ok: true,
       recipe: { ...bare, sketch: sketch(graph) },

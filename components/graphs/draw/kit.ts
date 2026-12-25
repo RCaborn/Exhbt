@@ -1,9 +1,11 @@
 import type { Fact } from "@/lib/graphs/recipe";
+import { CAUTION } from "./doubt";
 import { r1 } from "./marks";
 import { KNOWN, type Box } from "./place";
-import { LEAD, type Graph, type Layer, type Line, type Note, type Scene, type Shade } from "./scene";
+import { EDGE, LEAD, type Graph, type Layer, type Line, type Note, type Scene, type Shade } from "./scene";
 import { match } from "./slice";
 import { book, wrap, type Weight } from "./text";
+export { EDGE };
 
 /** What the small tables' drawings share: sizes, upright lines that break for words, a name at the head of a line, and words under the graph. */
 export type Pt = [number, number];
@@ -12,14 +14,12 @@ export const short = (t: string) =>
     .replace(/,(?!\d).*$/, "")
     .replace(/\s*\([^)]*\)\s*$/, "")
     .trim();
-export const cap = (t: string) => (/^[a-z][A-Z]/.test(t) ? t : t.charAt(0).toUpperCase() + t.slice(1));
+export const cap = (t: string) => (/^(?:[a-z][A-Z]|p\s?[=<>\u2264\u2265])/.test(t) ? t : t.charAt(0).toUpperCase() + t.slice(1));
 /** A mark's radius, the size of a number picked out, and the clear space between a mark and its number. */
 export const R = (s: Scene) => (s.look.dot / 2) * (s.phone ? 4.4 : 5);
 /** The size of the number the title is about. Where the title doesn't speak of the marked point, its number is no larger than the rest. */
 export const BIG = (s: Scene) => (s.mute ? s.tag + 1 : s.phone ? 21 : 25);
 export const GAP = 8;
-/** Nothing is written closer than this to the right edge. */
-export const EDGE = 4;
 export const path = (p: readonly Pt[]) => p.map(([a, b], i) => `${i ? "L" : "M"}${r1(a)} ${r1(b)}`).join("");
 /** Keeps words off a line. */
 export const held = (s: Scene, a: Pt, b: Pt, guide = false) => s.room.line(a, b, 2, guide);
@@ -72,7 +72,15 @@ export function topRow(g: Graph, f: Fact | undefined, V: (number | null)[]): num
 }
 
 /** An upright line, broken wherever words lie across it, so it is drawn after they are written. */
-export function upright(s: Scene, layer: Layer, px: number, from: number, to: number, cls: string): void {
+export function upright(
+  s: Scene,
+  layer: Layer,
+  px: number,
+  from: number,
+  to: number,
+  cls: string,
+  /** Behind every mark, so that a dot on the line stays whole. */ back = false,
+): void {
   const words = s.room.held.filter((b) => b.kind === "label" && px > b.x - 3 && px < b.x + b.w + 3 && b.y < to && b.y + b.h > from).sort((a, b) => a.y - b.y);
   let d = "",
     y = from;
@@ -81,7 +89,8 @@ export function upright(s: Scene, layer: Layer, px: number, from: number, to: nu
     y = Math.max(y, b.y + b.h + 1);
   }
   if (y < to - (words.length ? 13 : 4)) d += `M${r1(px)} ${r1(y)}V${r1(to)}`;
-  if (d) s.line(layer, d, cls);
+  if (back) s.behind(layer, d, cls);
+  else if (d) s.line(layer, d, cls);
 }
 /** A level line behind a row, broken wherever words or a dot lie on it, with no crumbs left between a dot and its number. */
 export function level(s: Scene, layer: Layer, y: number, from: number, to: number, cls: string): void {
@@ -101,7 +110,7 @@ export function level(s: Scene, layer: Layer, y: number, from: number, to: numbe
 export function fitRows(s: Scene, text: string, max: number, weight: Weight, n = 2): string[] {
   const l = wrap(text, max, s.tag, weight, s.m),
     wide = (t: string) => s.m(t, s.tag, weight) > max;
-  if (l.length <= n + 1 && !l.some(wide)) return l;
+  if (l.length <= (n > 1 ? n + 1 : 1) && !l.some(wide)) return l;
   const out: string[] = [""];
   let cut = false;
   for (const w of text.trim().split(/\s+/)) {
@@ -186,7 +195,7 @@ export type Tag = {
   /** The middle height of the line before its end: two that end together are named in the order they stood in. */ was?: number;
   sh: Shade;
   k: number;
-  /** What the title makes of its number, small, under its name: "13% less". */ sum?: string;
+  /** What the title makes of its number, small, under its name: "21% less". */ sum?: string;
   /** Words about the line's last point, under its name. */ note?: string[];
   /** Told where a limit's level line has to stop, so that it can bend to its name beside the others' lines and cross none of them. */ stop?: (
     x: number,
@@ -199,8 +208,11 @@ export function endNames(
   reach: (y: number) => void,
 ): () => void {
   // The values give way before a name does.
-  const tall = (q: Tag) => (q.name.length + (q.v ? 1 : 0) + (q.sum ? 1 : 0) + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0),
-    full = () => list.reduce((a, q) => a + tall(q), 0) > o.foot + 10 - o.top;
+  const /* A name set in bold heads its own note. Any other words over a note would read as its first ones. */ own = (q: Tag) =>
+      q.note && (q.sum || !o.bold(q.k)) ? s.air : 0,
+    tall = (q: Tag) => (q.name.length + (q.v ? 1 : 0) + (q.sum ? 1 : 0) + (q.note?.length ?? 0)) * s.tag * LEAD + own(q) + (q.n ? o.big * 1.1 : 0),
+    /* What a name keeps clear under it. "4.6% more" and a note are no part of the next line's name. */ clear = (q: Tag) => (q.sum || q.note ? s.air : 0),
+    full = () => list.reduce((a, q) => a + tall(q) + clear(q), 0) > o.foot + 10 - o.top;
   if (list.some((q) => q.sum) && full()) list = list.map((q) => ({ ...q, sum: undefined }));
   if (list.some((q) => q.v) && full()) list = list.map((q) => ({ ...q, v: undefined }));
   let tags = list
@@ -231,12 +243,14 @@ export function endNames(
     gone++;
   }
   if (gone) s.said.push(`Press a line to see its name`);
+  const need = tags.slice(0, -1).reduce((a, q) => a + clear(q), 0),
+    give = need ? Math.max(0, Math.min(1, (room - tags.reduce((a, q) => a + q.h, 0)) / need)) : 1;
   for (let go = 0; go < 80; go++) {
     let moved = false;
     for (let j = 1; j < tags.length; j++) {
       const a = tags[j - 1]!,
         b = tags[j]!,
-        over = a.y + a.h / 2 + 1 - (b.y - b.h / 2);
+        over = a.y + a.h / 2 + Math.max(1, clear(a) * give) - (b.y - b.h / 2);
       if (over > 0.2) {
         a.y -= over / 2;
         b.y += over / 2;
@@ -246,14 +260,16 @@ export function endNames(
     if (!moved) break;
   }
   let from = o.top;
-  for (const q of tags) {
+  for (const [j, q] of tags.entries()) {
     q.y = Math.max(q.y, from + q.h / 2);
-    from = q.y + q.h / 2;
+    from = q.y + q.h / 2 + (j < tags.length - 1 ? clear(q) * give : 0);
   }
   let to = Math.max(last, from > last && tags.reduce((a, q) => a + q.h, 0) > room ? from : 0);
-  for (const q of [...tags].reverse()) {
+  for (let j = tags.length - 1; j >= 0; j--) {
+    const q = tags[j]!,
+      p = tags[j - 1];
     q.y = Math.min(q.y, to - q.h / 2);
-    to = q.y - q.h / 2;
+    to = q.y - q.h / 2 - (p ? clear(p) * give : 0);
   }
   reach(Math.max(...tags.map((q) => q.y + q.h / 2)));
   const far = (q: (typeof tags)[number]) => Math.abs(q.y - q.from[1]) > 7 || q.from[0] < o.right - 40;
@@ -300,7 +316,7 @@ export function endNames(
           "finding",
           q.note.map((text) => ({ text })),
           o.right + 9,
-          under1 + (q.sum ? s.tag * LEAD : 0),
+          under1 + (q.sum ? s.tag * LEAD : 0) + own(q),
           "start",
           { halo: true },
         );
@@ -420,10 +436,10 @@ export function saidTwice(g: Graph): boolean {
 export function noteWords(g: Graph): string {
   return saidTwice(g) ? "" : noteWhole(g);
 }
-/** The same for the press, where a note that says nothing new still stands. */
-export function noteWhole(g: Graph): string {
+/** The same for the press, where a note that says nothing new still stands. The caution about chance never goes there with it. */
+export function noteWhole(g: Graph, pressed = false): string {
   const n = g.note();
-  return n ? sentence(n) : "";
+  return n ? sentence(pressed ? { ...n, chance: undefined } : n) : "";
 }
 /** "10.2 cm, the only one over the limit", "38 at the highest count", "4.1 s. Oak was wet". */
 const sentence = (n: Note): string =>
@@ -454,8 +470,9 @@ const soft = (note: string) => {
   const first = note.split(/[\s,]/)[0]!;
   return LEADS.test(first) || /^[A-Z][a-z]+(?:est|ed|ing)$/.test(first);
 };
-/** A note that couldn't stand by its point says whose it is: "Reading room: rose from 1.4% to 3.2%". One that names it already stays as it is. */
+/** A note that couldn't stand by its point says whose it is: "Reading room: rose from 1.4% to 3.2%". One that names it already stays as it is, and the caution about chance is of the title's gap and no one row's. */
 export function fronted(name: string, note: string): string {
+  if (note === CAUTION) return note;
   const key = name
       .toLowerCase()
       .split(/[^a-z0-9%.]+/)

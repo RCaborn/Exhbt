@@ -1,5 +1,9 @@
+import { sought, type Sought } from "./sought";
+import type { Copied } from "./plan";
 import { cardOf, cardText, settle, type Settled } from "./card";
 import type { F } from "./facts";
+import type { Offer } from "./forms/types";
+import { offered, offersOf } from "./offers";
 import { PLAN_LIMITS, PLAN_RULES } from "./plan";
 import { readAll, type Material } from "./read-all";
 import type { Grid, InFile } from "./read";
@@ -21,16 +25,20 @@ export type Paper = {
   facts: F[];
   /** What was sent about the long files, line by line. */
   cards: string[];
+  /** What the forms could draw out of the tables, as the model was told of them (offers.ts). */
+  offers?: Offer[];
   /** Everything the engine read, for the parts that come after. */
   m: Settled;
   /** What wasn't sent, in plain words. For the log. */
   cut: string[];
   /** A second look will read the words on the graph (look5.ts), so the follow-up asks only about the title's shape and never whether it is true. */
   looks?: boolean;
+  /** The readings behind copied numbers, for the forms (sought.ts). */
+  found?: (p: Copied) => Sought;
 };
 
 /** A closing tag typed into a file can't end the block it sits in. */
-const inert = (s: string) => s.replace(/<(\/?)\s*(write_up|small_tables|long_files|material|data_card|system|assistant|user|human)\b/gi, "‹$1$2");
+const inert = (s: string) => s.replace(/<(\/?)\s*(write_up|small_tables|long_files|pictures|material|data_card|system|assistant|user|human)\b/gi, "‹$1$2");
 const WRITE_UP_CHARS = 24_000;
 /** The same file and the same sheet, however the engine shortened the name. */
 const place = (f: { file: string; part?: string }) => `${tame(f.file).slice(0, 80)}|${f.part ?? ""}`;
@@ -137,20 +145,25 @@ export function paperOf(from: Material | Settled): { system: string; user: strin
     } else cut.push(`${g.name} wasn't sent.`);
   }
 
-  const user = [
-    `<write_up>\n${inert(words)}\n</write_up>`,
-    ...(list.length ? [`<small_tables>\n${inert(list.map((q) => q.s).join("\n\n"))}\n</small_tables>`] : []),
-    ...(made.text ? [`<long_files>\n${inert(made.text)}\n</long_files>`] : []),
-  ].join("\n\n");
+  const offers = offersOf(m),
+    pictures = offered(offers, m),
+    user = [
+      `<write_up>\n${inert(words)}\n</write_up>`,
+      ...(list.length ? [`<small_tables>\n${inert(list.map((q) => q.s).join("\n\n"))}\n</small_tables>`] : []),
+      ...(made.text ? [`<long_files>\n${inert(made.text)}\n</long_files>`] : []),
+      ...(pictures ? [`<pictures>\n${inert(pictures)}\n</pictures>`] : []),
+    ].join("\n\n");
   return {
     system: PLAN_RULES,
     user,
     paper: {
+      found: (p) => sought(p, m),
       text: m.wrote ?? m.text,
       grids: all.filter((g) => g.inText || g.lines || g.n <= PLAN_LIMITS.typedRows),
       long: all.filter((g) => !g.inText && !g.lines && g.n > PLAN_LIMITS.typedRows),
       facts: made.facts,
       cards: made.text ? made.text.split("\n") : [],
+      ...(offers.length ? { offers } : {}),
       m,
       cut,
     },

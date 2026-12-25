@@ -484,7 +484,7 @@ test("what the drawing shows for each kind of row", async () => {
     is("7. a scale where less is more is drawn upside down and says so", !bad.length, bad.join("\n     "));
   }
 
-  /* 8. Shares: the count beside the percentage, a scale that ends near the largest, a dot for each one when the wholes are small. */
+  /* 8. Shares: the count beside the percentage, a scale that ends near the largest, and no circle for each case where the wholes differ (12, 12 and 11 testers), since the longer row of circles would then be no larger share. */
   {
     const bad: string[] = [];
     for (const w of [340, 640, 720]) {
@@ -499,12 +499,12 @@ test("what the drawing shows for each kind of row", async () => {
         bad.push(`s16 at ${w}: the scale runs to ${Math.max(...ticks1)}%: ${L.said.join(". ")}`);
       const each = at(G.s17!, w),
         open = (each.svg.match(/<circle class="gx-open"/g) ?? []).length;
-      if (each.hits.x.length !== 35 || open !== 17) bad.push(`s17 at ${w}: ${each.hits.x.length} dots, ${open} of them open, for 12, 12 and 11 testers`);
+      if (each.hits.x.length !== 3 || open !== 0) bad.push(`s17 at ${w}: ${each.hits.x.length} dots, ${open} of them open, for 12, 12 and 11 testers`);
       const t17 = acrossPage(words(each));
       if (!/\b9 of 12\b/.test(t17) || !/\b3 of 12\b/.test(t17) || !/\b6 of 11\b/.test(t17)) bad.push(`s17 at ${w}: ${t17}`);
     }
     is(
-      "8. shares print their counts, end their scale near the largest and show each one where there are 30 or fewer",
+      "8. shares print their counts, end their scale near the largest and are drawn by their share where the wholes differ",
       !bad.length,
       bad.slice(0, 5).join("\n     "),
     );

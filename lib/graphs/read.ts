@@ -1,7 +1,10 @@
 import { READ_LIMITS, type Source } from "./recipe";
-import { attr, elements, openZip, TooBig, xmlText } from "./zip";
+import { attr, elements, openZip, Refused, TooBig, xmlText, type Zip } from "./zip";
+import type { Held } from "./files/bytes";
+import type { Book, Sheet } from "./files/sheets";
 import { squash } from "./num";
 import { textTables } from "./text-tables";
+import { opening, OPENING } from "./preamble";
 import { dayShown, formatOf, numberShown } from "./shown";
 
 /**
@@ -21,6 +24,8 @@ export type RawTable = {
   more?: number;
   /** The words over the table in the document, or the graph's caption. */
   caption?: string;
+  /** The lines a file opens with, over its headings: the instrument, the method, a title. */
+  over?: string[];
   /** Lines of the table that couldn't be read, each in one sentence for "How the data was read". */
   notes?: string[];
   /** The unit the words over the table give all its numbers. */
@@ -31,6 +36,14 @@ export type RawTable = {
   comma?: boolean;
   /** Read back out of a graph, so the person must be asked "Is this your graph?" */
   confirm?: boolean;
+  /** Each column's short name in the file, "Q7_3", where the heading is the question itself. */
+  codes?: (string | undefined)[];
+  /** The answers of a coded column in the file's own order, "Strongly disagree" to "Strongly agree". */
+  order?: (string[] | undefined)[];
+  /** For a column that holds a chart's error bars, the heading of the column they are on. */
+  errors?: (string | undefined)[];
+  /** The lines of a map file, each as x, y, x, y in its own degrees or metres. */
+  lines?: number[][];
 };
 /** The cells of a file as the person sees them, before a heading was looked for: what the model is sent (paper.ts), and where a number it copied is looked for (copied.ts). */
 export type Grid = {
@@ -45,6 +58,8 @@ export type Grid = {
   n: number;
   /** The filled rows after the first GRID_ROWS, where the file isn't long: several tables on one sheet can run past them. */
   rest?: { cells: string[][]; at: number[] };
+  /** By row, over `cells` and `rest` together: what stands past the last column a table keeps. A spectrogram or a scan is a square of readings hundreds wide. */
+  wide?: string[][];
   /** Cells joined into one, by place in `cells`: rows and columns from 0, both ends counted. */
   merged?: Merge[];
   /** What a notebook printed, line by line as it was printed; `cells` holds each line's words under one another. */
@@ -77,22 +92,34 @@ export async function readFile(f: InFile): Promise<ReadFile> {
   const out: ReadFile = { name: f.name, tables: [], text: "", prose: "", problems: [], grids: [] };
   try {
     const e = ext(f.name);
-    if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "docx" && e !== "pdf") throw new TooBig(f.name);
+    if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "xlsm" && e !== "docx" && e !== "pdf" && e !== "pptx") throw new TooBig(f.name);
     if (e === "csv" || e === "tsv") out.tables.push(...readCsv(decode(f.bytes), f.name, out.grids));
-    else if (e === "xlsx" || e === "xlsm") await readSheets(f, out);
+    else if (e === "xlsx" || e === "xlsm") await readOffice(f, out, await readSheets(f, out));
+    else if (e === "pptx") await readOffice(f, out, await openZip(f.bytes));
     else if (e === "ipynb") readNotebook(decode(f.bytes), f.name, out);
-    else if (e === "json") readJson(decode(f.bytes), f.name, out);
+    else if (e === "json" || e === "geojson") await readJson(decode(f.bytes), f.name, out);
     else if (e === "pdf") await readPdf(f, out);
     else if (e === "docx") await readDocx(f, out);
-    else if (e === "xls") out.problems.push(`${f.name} is an old Excel file. Save it as .xlsx or .csv and add it again.`);
+    else if (e === "sav" || e === "zsav") hold(out, "csv", await (await import("./files/spss")).readSpss(f.bytes, f.name));
+    else if (e === "dta") hold(out, "csv", (await import("./files/stata")).readStata(f.bytes, f.name));
+    else if (e === "rds" || e === "rdata" || e === "rda") hold(out, "csv", await (await import("./files/r")).readR(f.bytes, f.name));
+    else if (e === "mat") hold(out, "csv", await (await import("./files/matlab")).readMatlab(f.bytes, f.name));
+    else if (e === "ods") holdBook(f, out, await (await import("./files/ods")).readOds(f.bytes, f.name));
+    else if (e === "xls") await readOldExcel(f, out);
     else out.text = decode(f.bytes);
   } catch (err) {
     out.tables = [];
     out.grids = [];
     out.problems.push(
-      err instanceof TooBig ? `${f.name} is too big to read here. Save the sheet you need as a CSV and add that.` : `We couldn't read ${f.name}.`,
+      err instanceof Refused
+        ? err.message.replace("%", () => f.name)
+        : err instanceof TooBig
+          ? `${f.name} is too big to read here. Save the sheet you need as a CSV and add that.`
+          : `We couldn't read ${f.name}.`,
     );
   }
+  if (!out.tables.length && !out.problems.length && !out.text.trim() && /\.(?:z?sav|dta|rds|rda|rdata|mat|ods|xls|pptx|json|geojson)$/i.test(f.name))
+    out.problems.push(`We found no table in ${f.name}.`);
   if (out.text) {
     const t = textTables(out.text, f.name);
     out.tables.push(...t.tables);
@@ -131,27 +158,52 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
       last = n.at(-1) ?? 0;
     return Math.min(...n.slice(0, 5)) * 100 + (n[0] ?? 0) + (last ? n.filter((k) => k === last).length / 20 : 0);
   };
-  const delim = [",", ";", "\t", "|"].sort((a, b) => score(b) - score(a))[0]!;
+  const told = /^sep=(.)\r?\n/i.exec(text)?.[1];
+  if (told) text = text.slice(text.indexOf("\n") + 1);
+  let delim = [",", ";", "\t", "|"].sort((a, b) => score(b) - score(a))[0]!;
+  // A file that opens with more notes than that is told by its rows, further down.
+  const down = text
+      .slice(0, 40_000)
+      .split(/\r?\n/)
+      .slice(10, OPENING + 20)
+      .filter((l) => l.trim())
+      .slice(-12),
+    most = (c: string) => {
+      const n = down.map((l) => l.split(c).length - 1),
+        last = n.at(-1) ?? 0;
+      return last ? n.filter((k) => k === last).length + last / 100 : 0;
+    };
+  if (told && ",;\t|".includes(told)) delim = told;
+  else if (down.length >= 6 && start.every((l) => !l.includes(delim))) delim = [";", "\t", "|", ","].sort((a, b) => most(b) - most(a))[0]!; // "0;0,5" is two numbers
   const rows: string[][] = [],
     at: number[] = [];
   let row: string[] = [],
+    past: string[] = [],
     from = 0,
     cells = 0,
     more = 0,
-    line = 0;
+    line = 0,
+    kept = 0;
+  const wide: string[][] = [];
   const n = text.length,
     d = delim.charCodeAt(0);
   const endRow = () => {
-    line++;
-    if (row.some((c) => c.trim())) {
-      if (rows.length <= READ_LIMITS.rows && cells < READ_LIMITS.cells) {
-        rows.push(row);
-        cells += row.length;
-        if (at.length <= LAID_ROWS) at.push(line);
-      } else more++;
-    }
-    row = [];
-  };
+      line++;
+      if (row.some((c) => c.trim())) {
+        if (rows.length <= READ_LIMITS.rows && cells < READ_LIMITS.cells) {
+          rows.push(row);
+          cells += row.length;
+          if (past.length) wide[rows.length - 1] = past;
+          if (at.length <= LAID_ROWS) at.push(line);
+        } else more++;
+      }
+      row = [];
+      past = [];
+    },
+    put = (cell: string) => {
+      if (row.length < READ_LIMITS.columns) row.push(cell);
+      else if (grids && past.length < READ_LIMITS.wide && rows.length < LAID_ROWS && kept++ < READ_LIMITS.cells) past.push(squash(cell));
+    };
   let i = 0;
   while (i < n) {
     if (text.charCodeAt(i) === 34) {
@@ -177,7 +229,7 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
       from = j;
       while (from < n && text.charCodeAt(from) !== d && text[from] !== "\n" && text[from] !== "\r") from++;
       cell += text.slice(j, from).trim();
-      if (row.length < READ_LIMITS.columns) row.push(cell);
+      put(cell);
       i = from;
     } else {
       from = i;
@@ -186,7 +238,7 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
         if (c === d || c === 10 || c === 13) break;
         i++;
       }
-      if (row.length < READ_LIMITS.columns) row.push(text.slice(from, i));
+      put(text.slice(from, i));
     }
     if (i >= n) break;
     const c = text.charCodeAt(i++);
@@ -206,16 +258,23 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
       at: at.slice(0, GRID_ROWS),
       n: rows.length + more,
       ...(rows.length > GRID_ROWS && rows.length <= LAID_ROWS ? { rest: { cells: rows.slice(GRID_ROWS), at: at.slice(GRID_ROWS) } } : {}),
+      ...(wide.length && rows.length <= LAID_ROWS ? { wide: Array.from(wide, (w) => w ?? []) } : {}),
       ...(delim === ";" ? { comma: true } : {}),
     });
-  return headed(rows, { kind: "csv", file }, { comma: delim === ";", more });
+  return headed(rows, { kind: "csv", file }, { comma: delim === ";", more, at, join: delim });
 }
 
 /** Finds the heading in a grid: titles over it are skipped, and two rows of merged headings become one ("Bed / Width (m)"). */
 export function headed(
   grid: string[][],
   from: Source,
-  o: { comma?: boolean; more?: number; merged?: (r: number, c: number) => string | undefined } = {},
+  o: {
+    comma?: boolean;
+    more?: number;
+    merged?: (r: number, c: number) => string | undefined;
+    /** Each row's own number in the file. */ at?: readonly number[];
+    join?: string;
+  } = {},
 ): RawTable[] {
   const filled = (r: string[]) => r.filter((c) => c.trim()).length,
     width = Math.max(0, ...grid.slice(0, 200).map(filled));
@@ -230,7 +289,12 @@ export function headed(
     filled(next!) === width &&
     ((r.length > 1 && !r[0]!.trim() && r.slice(1, width).every((c) => c.trim())) ||
       (width > 2 && r.length === width - 1 && next!.length === width && next!.slice(1).every((c) => /\d/.test(c)) && !/\bname\b/i.test(r[0]!)));
-  while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1 && !short(grid[h]!, grid[h + 1])) h++;
+  const o1 = opening(grid, o.at, o.join ?? ", "),
+    over = o1?.notes.length ? { over: o1.notes.slice(0, OPENING) } : {};
+  if (o1) {
+    h = o1.h;
+    if (o1.head) grid = grid.map((r, i) => (i === h ? o1.head! : r));
+  } else while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1 && !short(grid[h]!, grid[h + 1])) h++;
   if (grid[h]!.length === width - 1 && short(grid[h]!, grid[h + 1])) grid = grid.map((r, i) => (i === h ? ["", ...r] : r));
   const numeric = (r: string[]) => r.filter((c) => /^[~£$€]?\s*[-+−]?[\d.,]+\s*%?$/.test(c.trim())).length;
   // A file with no headings at all: the first row is already numbers like the rest.
@@ -239,7 +303,16 @@ export function headed(
   const yearsAcross = first.slice(1).every((c) => !c.trim() || /^(19|20)\d{2}$/.test(c.trim()));
   const bare = second && numeric(first) >= Math.max(1, filled(first) * 0.5) && !yearsAcross && numeric(second) >= numeric(first) * 0.8;
   if (bare)
-    return [{ from, head: first.map((_, i) => `Column ${i + 1}`), rows: grid.slice(h), comma: o.comma, ...(o.more ? { more: grid.length - h + o.more } : {}) }];
+    return [
+      {
+        from,
+        head: first.map((_, i) => `Column ${i + 1}`),
+        rows: grid.slice(h),
+        comma: o.comma,
+        ...over,
+        ...(o.more ? { more: grid.length - h + o.more } : {}),
+      },
+    ];
   const cells: string[][] = [spread(first, h)];
   let body = h + 1;
   // A second heading row: only where the first one has merged cells over it.
@@ -255,7 +328,7 @@ export function headed(
     const parts = [...new Set(cells.map((r) => squash(r[i] ?? "")).filter(Boolean))];
     return parts.join(" / ");
   });
-  return [{ from, head, rows: grid.slice(body), comma: o.comma, ...(o.more ? { more: grid.length - body + o.more } : {}) }];
+  return [{ from, head, rows: grid.slice(body), comma: o.comma, ...over, ...(o.more ? { more: grid.length - body + o.more } : {}) }];
 }
 
 /* ---------------- Excel ---------------- */
@@ -271,7 +344,44 @@ const colOf = (ref: string) => {
 };
 const DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47]);
 
-async function readSheets(f: InFile, out: ReadFile) {
+/** The charts and slides of an Office file. Nothing that goes wrong in one takes away what was read before it. */
+async function readOffice(f: InFile, out: ReadFile, zip: Zip) {
+  if (!zip.names.some((n) => /^(?:word|ppt|xl)\/(?:charts|slides|embeddings)\//.test(n))) return;
+  const { readOffice: read } = await import("./files/office");
+  const got = await read(zip, f.name, out.tables, async (name, bytes) => {
+    const inner: ReadFile = { name, tables: [], text: "", prose: "", problems: [], grids: [] };
+    try {
+      await readSheets({ name, bytes }, inner);
+    } catch {
+      return [];
+    }
+    return inner.tables;
+  });
+  if (got.text) out.text = got.text;
+  hold(out, "doc-table", got.slides);
+  hold(out, "sheet", got.charts);
+}
+/** Tables another reader found, put beside the rest, with their cells as the person sees them. */
+function hold(out: ReadFile, kind: Source["kind"], held: Held) {
+  out.problems.push(...held.problems);
+  for (const t of held.tables) {
+    if (!t.rows.length) continue;
+    const { part: whole, ...rest } = t,
+      part = whole?.slice(0, 40),
+      from: Source = { kind, file: out.name, ...(part ? { part } : {}) };
+    out.tables.push({ ...rest, from });
+    out.grids!.push({
+      name: part ? `${out.name}, ${part}` : out.name,
+      from,
+      cells: [t.head, ...t.rows.slice(0, GRID_ROWS - 1)],
+      at: Array.from({ length: Math.min(GRID_ROWS, t.rows.length + 1) }, (_, k) => k + 1),
+      n: (t.more ?? t.rows.length) + 1,
+      ...(t.caption ? { caption: t.caption } : {}),
+    });
+  }
+}
+
+async function readSheets(f: InFile, out: ReadFile): Promise<Zip> {
   const zip = await openZip(f.bytes);
   const shared: string[] = [];
   for (const si of elements(await zip.text("xl/sharedStrings.xml"), "si")) {
@@ -350,40 +460,105 @@ async function readSheets(f: InFile, out: ReadFile) {
       .map((m) => /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(attr(m.attrs, "ref") ?? ""))
       .filter((m): m is RegExpExecArray => !!m)
       .map((m) => ({ c0: colOf(m[1]!), r0: Number(m[2]), c1: colOf(m[3]!), r1: Number(m[4]) }));
-    const kept = grid.map((r, i) => ({ r, i })).filter((x) => x.r.some((c) => c.trim()));
-    const merged = (k: number, c: number) => {
-      const line = at[kept[k]!.i]!;
-      const m = merges.find((q) => q.c1 > q.c0 && line === q.r0 && c >= q.c0 && c <= q.c1);
-      return m ? squash(kept[k]!.r[m.c0] ?? "") : undefined;
-    };
+    laySheet(f, out, open.length > 1, { name: s.name, rows: grid, at, shown: seen, more, merges });
+  }
+  return zip;
+}
+/**
+ * Where each table of a sheet starts, when one lies under another: after an empty row, under a title of its own or none, a row of three or more words over columns that held
+ * numbers until then, with numbers under it again.
+ */
+function under(rows: readonly string[][], at: readonly number[]): number[] {
+  const num = (c = "") => /^[~\u00a3$\u20ac]?\s*[-+\u2212]?[\d.,]+(?:e[-+]?\d+)?\s*%?$/i.test(c.trim()),
+    full = (r: string[]) => r.filter((c) => c.trim()).length,
+    starts = [0];
+  for (let k = 3; k < rows.length - 2 && starts.length < 8; k++) {
+    if (at[k]! - at[k - 1]! < 2) continue;
+    const h = full(rows[k]!) === 1 ? k + 1 : k,
+      head = rows[h]!,
+      next = [rows[h + 1], rows[h + 2]].filter((r): r is string[] => !!r);
+    if (full(head) < 3 || head.some(num) || next.length < 2) continue;
+    const above = rows.slice(starts.at(-1)!, k).filter((r) => r.some(num)),
+      was = head.filter((c, i) => c.trim() && above.filter((r) => num(r[i])).length > above.length / 2).length,
+      now = head.filter((c, i) => c.trim() && next.every((r) => num(r[i]))).length;
+    if (above.length >= 2 && was >= 2 && now >= 2) starts.push(k);
+  }
+  return starts;
+}
+/** One sheet's rows, whatever program wrote them: the tables looked for in it, and its cells as the person sees them. */
+function laySheet(f: InFile, out: ReadFile, many: boolean, s: Sheet) {
+  const { at, merges, more } = s,
+    kept = s.rows.map((r, i) => ({ r, i })).filter((x) => x.r.some((c) => c.trim())),
+    seen = s.shown ?? kept.slice(0, GRID_ROWS).map((x) => x.r);
+  const merged = (k: number, c: number) => {
+    const line = at[kept[k]!.i]!;
+    const m = merges.find((q) => q.c1 > q.c0 && line === q.r0 && c >= q.c0 && c <= q.c1);
+    return m ? squash(kept[k]!.r[m.c0] ?? "") : undefined;
+  };
+  const from: Source = { kind: "sheet", file: f.name, part: s.name.slice(0, 40) },
+    cut = under(
+      kept.map((x) => x.r),
+      kept.map((x) => at[x.i]!),
+    );
+  if (cut.length > 1)
+    for (const [k, a] of cut.entries()) {
+      const b = cut[k + 1] ?? kept.length;
+      out.tables.push(
+        ...headed(
+          kept.slice(a, b).map((x) => x.r),
+          from,
+          { merged: (r, c) => merged(r + a, c), at: kept.slice(a, b).map((x) => at[x.i]!) },
+        ),
+      );
+    }
+  else
     out.tables.push(
       ...headed(
         kept.map((x) => x.r),
-        { kind: "sheet", file: f.name, part: s.name.slice(0, 40) },
-        { merged, more },
+        from,
+        { merged, more, at: kept.map((x) => at[x.i]!) },
       ),
     );
-    const line = new Map(kept.slice(0, GRID_ROWS).map((x, k) => [at[x.i]!, k])),
-      ends = (a: number, b: number) => {
-        const k = [...line].filter(([n]) => n >= a && n <= b).map(([, i]) => i);
-        return k.length ? ([Math.min(...k), Math.max(...k)] as const) : null;
-      };
-    if (kept.length)
-      out.grids!.push({
-        name: open.length > 1 ? `${f.name}, sheet "${s.name}"` : f.name,
-        from: { kind: "sheet", file: f.name, part: s.name.slice(0, 40) },
-        cells: seen,
-        at: kept.slice(0, GRID_ROWS).map((x) => at[x.i]!),
-        n: kept.length + more,
-        ...(kept.length > GRID_ROWS && kept.length <= LAID_ROWS
-          ? { rest: { cells: kept.slice(GRID_ROWS).map((x) => x.r), at: kept.slice(GRID_ROWS).map((x) => at[x.i]!) } }
-          : {}),
-        merged: merges.slice(0, 200).flatMap((q) => {
-          const r = ends(q.r0, q.r1);
-          return r ? [{ r0: r[0], r1: r[1], c0: q.c0, c1: q.c1 }] : [];
-        }),
-      });
+  const line = new Map(kept.slice(0, GRID_ROWS).map((x, k) => [at[x.i]!, k])),
+    ends = (a: number, b: number) => {
+      const k = [...line].filter(([n]) => n >= a && n <= b).map(([, i]) => i);
+      return k.length ? ([Math.min(...k), Math.max(...k)] as const) : null;
+    };
+  if (kept.length)
+    out.grids!.push({
+      name: many ? `${f.name}, sheet "${s.name}"` : f.name,
+      from: { kind: "sheet", file: f.name, part: s.name.slice(0, 40) },
+      cells: seen,
+      at: kept.slice(0, GRID_ROWS).map((x) => at[x.i]!),
+      n: kept.length + more,
+      ...(kept.length > GRID_ROWS && kept.length <= LAID_ROWS
+        ? { rest: { cells: kept.slice(GRID_ROWS).map((x) => x.r), at: kept.slice(GRID_ROWS).map((x) => at[x.i]!) } }
+        : {}),
+      merged: merges.slice(0, 200).flatMap((q) => {
+        const r = ends(q.r0, q.r1);
+        return r ? [{ r0: r[0], r1: r[1], c0: q.c0, c1: q.c1 }] : [];
+      }),
+    });
+}
+function holdBook(f: InFile, out: ReadFile, b: Book) {
+  out.problems.push(...b.problems);
+  for (const s of b.sheets) laySheet(f, out, b.sheets.length > 1, s);
+}
+/** Many a file that ends in .xls is something else that Excel opens without a word: a web page's table, plain text from an instrument, or a newer workbook. */
+async function readOldExcel(f: InFile, out: ReadFile) {
+  const b = f.bytes;
+  if (b[0] === 0xd0 && b[1] === 0xcf) return holdBook(f, out, (await import("./files/xls")).readXls(b, f.name));
+  if (b[0] === 0x50 && b[1] === 0x4b) return void (await readOffice(f, out, await readSheets(f, out)));
+  const text = decode(b);
+  if (/<table\b/i.test(text)) {
+    htmlTables(text.replace(/<(\/?)(table|tr|t[hd])\b/gi, (m) => m.toLowerCase())).forEach((t, i) =>
+      out.tables.push(...headed(t, { kind: "sheet", file: f.name, ...(i ? { part: `table ${i + 1}` } : {}) })),
+    );
+    return;
   }
+  if (!text.trim() || /^\s*<\?xml|[\u0000-\u0008]/.test(text.slice(0, 2000)))
+    throw new Refused("% isn't an Excel file we can read. Save it as .xlsx or .csv and add it again.");
+  out.tables.push(...readCsv(text, f.name, out.grids));
 }
 
 function cellText(c: { attrs: string; body: string }, shared: string[], isDate: boolean[], from1904: boolean): string {
@@ -526,8 +701,13 @@ export function inColumns(lines: string[], at: number[]): string[][] {
 }
 
 /** Rows of a JSON list of flat records. */
-function readJson(json: string, file: string, out: ReadFile) {
-  const v = JSON.parse(json) as unknown;
+async function readJson(json: string, file: string, out: ReadFile) {
+  const v = JSON.parse(json) as unknown,
+    held = (await import("./files/json")).readShapes(v, file);
+  if (held) {
+    hold(out, "csv", held);
+    return;
+  }
   jsonGrids(v, file, out.grids!);
   const list = Array.isArray(v)
     ? v
@@ -641,7 +821,7 @@ export function htmlTables(html: string): string[][][] {
 }
 
 async function readDocx(f: InFile, out: ReadFile) {
-  await openZip(f.bytes); // the caps on a zip, before anything opens it whole
+  const zip = await openZip(f.bytes); // the caps on a zip, before anything opens it whole
   const mammoth = await import("mammoth");
   const buf = f.bytes.buffer.slice(f.bytes.byteOffset, f.bytes.byteOffset + f.bytes.byteLength) as ArrayBuffer;
   // The browser build takes arrayBuffer, the Node build takes buffer; each ignores the other.
@@ -659,6 +839,7 @@ async function readDocx(f: InFile, out: ReadFile) {
       ...(t.merged.length ? { merged: t.merged } : {}),
     }),
   );
+  await readOffice(f, out, zip);
 }
 
 /* ---------------- PDF ---------------- */

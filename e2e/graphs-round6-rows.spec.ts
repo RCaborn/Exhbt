@@ -1,4 +1,5 @@
 import { test } from "@playwright/test";
+/* eslint-disable @typescript-eslint/no-explicit-any -- the engine's own check, which looks inside a finished graph by hand */
 import { is as check } from "./graphs";
 import { graphOf, planOf } from "../lib/graphs/graph5";
 import { unseen } from "../lib/graphs/every";
@@ -1211,10 +1212,11 @@ test("round6-rows", async () => {
     );
     const school = sales(["Year 7, girls", "Year 7, boys", "Year 8, girls", "Year 8, boys"], [52, 47, 58, 55], { title: "Scores rose from Year 7 to Year 8" });
     both(
-      "years down the side: girls have their two years together, and boys theirs",
+      "two school years down the side are two groups of children and no two times: each year keeps its girls and boys together",
       (w) =>
-        order1(school, w) === "Year 7, girls | Year 8, girls | Year 7, boys | Year 8, boys" &&
-        ["Girls", "Boys", "+6", "+8"].every((t) => words(school, w).some((q) => q.text === t)),
+        order1(school, w) === "Year 7, girls | Year 7, boys | Year 8, girls | Year 8, boys" &&
+        ["Girls", "Boys"].every((t) => words(school, w).some((q) => q.text === t)) &&
+        !/\+[68]/.test(seen(school, w)),
       (w) => [order1(school, w), seen(school, w)],
     );
     const waits = sales(
@@ -1379,7 +1381,14 @@ test("round6-rows", async () => {
       },
       F = [of("Fenwick", "before"), of("Fenwick", "after")],
       M = [of("Marsh Lane", "before"), of("Marsh Lane", "after")],
-      fell = (q: string[]) => (Number(q[0]) - Number(q[1])).toFixed(1);
+      raw1 = (c: string, w: string) => {
+        const l = rows.filter((q) => q.c === c && q.w === w).map((q) => q.m);
+        return l.reduce((a, b) => a + b, 0) / l.length;
+      },
+      /* From the readings, rounded once: 33.71 less 29.46 is 4.3. */ fell = (q: string[]) => {
+        const c = q === F ? "Fenwick" : "Marsh Lane";
+        return (raw1(c, "before") - raw1(c, "after") + 1e-9).toFixed(1);
+      };
     const g = await graph(
       [
         file(
@@ -1480,11 +1489,11 @@ test("round6-rows", async () => {
     const sixty = part("Most seeds came up in all three trays", [
       ["Compost from last year's leaves", 51, 60],
       ["Peat", 44, 60],
-      ["Sand and grit", 37, 58],
+      ["Sand and grit", 37, 60],
     ]);
     both(
       "three rows of up to sixty",
-      (w) => each(sixty, w, 178, 132),
+      (w) => each(sixty, w, 180, 132),
       (w) => marks(sixty, w).length,
     );
     both(

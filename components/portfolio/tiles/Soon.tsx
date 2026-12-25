@@ -6,12 +6,13 @@ import { Tile } from "./Tile";
 import type { DrawTile, TileProps, ViewName } from "./tile-ctx";
 import { waits } from "./waits";
 
+type Drawer = typeof import("./tile-graph");
 /** What draws a tile's graph, once its code has come. Every tile shares it, and one drawn after that has its graph at once. */
-let drawer: DrawTile | undefined;
-let coming: Promise<DrawTile> | undefined;
+let drawer: Drawer | undefined;
+let coming: Promise<Drawer> | undefined;
 const fetchDrawer = () =>
   (coming ??= again(() => import("./tile-graph")).then(
-    (m) => (drawer = m.drawTile),
+    (m) => (drawer = m),
     (e: unknown) => {
       coming = undefined; // the next tile to need it asks again
       throw e;
@@ -46,19 +47,29 @@ function watchWall(): void {
 
 /**
  * A tile on a page drawn in the browser (the editors). The code that draws a graph is fetched once a tile has one, so
- * nothing else in the editor waits for it. Until then, or if it can't be fetched, the graph's place is kept, empty.
+ * nothing else in the editor waits for it, and then the file of the graph's own form, where it has one. Until then, or if it can't be fetched, the graph's place is kept, empty.
  */
 export function Soon(props: TileProps) {
   const needs = props.shows === "graph" && Boolean(props.tile.graph || props.tile.sketch);
-  const [draw, setDraw] = useState<DrawTile | undefined>(() => drawer);
+  const form = needs ? (props.tile.graph?.recipe as { form?: string } | undefined)?.form : undefined;
+  const [has, setHas] = useState<Drawer | undefined>(() => drawer);
+  const [, came] = useState("");
+  const draw = has?.drawsNow(form) ? has.drawTile : undefined;
   useEffect(() => {
     if (!needs || draw) return;
     let on = true;
-    fetchDrawer().then((d) => on && setDraw(() => d), () => {});
+    fetchDrawer()
+      .then(async (d) => {
+        await again(async () => d.codeOf(form));
+        if (!on) return;
+        setHas(d);
+        came(form ?? "");
+      })
+      .catch(() => {});
     return () => {
       on = false;
     };
-  }, [needs, draw]);
+  }, [needs, draw, form]);
   useEffect(watchWall, []);
   const only = useSyncExternalStore(hear, () => on, () => undefined);
   const one = useMemo<DrawTile | undefined>(() => draw && ((at) => draw({ ...at, only })), [draw, only]);

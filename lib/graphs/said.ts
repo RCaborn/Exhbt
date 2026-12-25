@@ -118,7 +118,7 @@ export function fieldOf(p: Copied, others: string[] = []): Field | null {
   const subj = [...words([headOf(name), p.tail ?? "", p.rowIs, p.rowsAre, ...p.rows.map((r) => r.name)]), ...wordsOf(sort ? (CALLED[sort] ?? "") : "")];
   return {
     p,
-    shape: p.kind as Shape,
+    shape: (p.kind === "sides" ? "pairs" : p.kind) as Shape,
     rows: p.rows.map((r) => r.name),
     pts: shares || p.kind === "dots" || p.kind === "dates" ? [] : p.across.map((a) => a.name),
     V,
@@ -208,6 +208,8 @@ const asides = (name: string): string[] => {
   const x = /^(\S.*?)\s(?:for|of|in|on|at|with|per|to)\s(.+)$/i.exec(name.replace(/\(.*\)/, ""));
   return x && wordsOf(x[1]!).some((w) => !w.small) && !/^(?:after|before|over|under|phone)\b/i.test(name) ? wordsOf(x[2]!).map((w) => w.w) : [];
 };
+/** A block of years: "1745-49", "1745\u20131749". */
+const BLOCK = /^(1\d{3}|20\d\d)\s?(-|\u2013|to)\s?(\d{4}|\d{2})$/;
 /** Where a sentence names a row or a place across. Words that two rows share name them both: "the shaded plots". */
 export function masked(f: Field, raw: string): Masked {
   const toks = [...raw.matchAll(/\d[\d,]*(?:\.\d+)?(?:st|nd|rd|th)?|[A-Za-zÀ-ÿµ\u0370-\u03ff]+(?:'[a-z]+)?|[%£]/g)].map((x) => ({
@@ -338,6 +340,24 @@ export function masked(f: Field, raw: string): Masked {
   };
   look(f.rows, "row");
   if (f.pts.length) look(f.pts, "pt");
+  // "From 1745", where the places are blocks of years: 1745 is in "1745-49".
+  const blocks = f.pts.map((n) => {
+    const x = BLOCK.exec(n.trim());
+    return x ? ([Number(x[1]), Number(x[3]!.length === 4 ? x[3] : `${x[1]!.slice(0, -x[3]!.length)}${x[3]}`)] as const) : null;
+  });
+  if (blocks.filter(Boolean).length > 1)
+    for (const t of toks) {
+      if (
+        !/^1\d{3}$|^20\d\d$/.test(t.t) ||
+        /^\s?[-\u2013/]\s?\d/.test(raw.slice(t.end)) ||
+        /\d\s?[-\u2013/]\s?$/.test(raw.slice(0, t.at)) ||
+        !PLACED.test(raw.slice(0, t.at))
+      )
+        continue;
+      const y = Number(t.t),
+        ks = blocks.flatMap((b, k) => (b && y >= b[0] && y <= b[1] ? [k] : []));
+      if (ks.length === 1) found.push({ of: "pt", ks, at: t.at, end: t.end, full: 0.9, much: 1 });
+    }
   if (f.shape === "lines" || f.shape === "pairs")
     for (const [re, k] of [
       [

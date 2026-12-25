@@ -18,5 +18,8 @@ export const filesOf = (dir: string, from = SAMPLES) =>
     return { name: f.replace(/\.gz$/, ""), bytes: new Uint8Array(f.endsWith(".gz") ? gunzipSync(b) : b) };
   });
 
-/** One check with a name. All of a test's checks run, so one failure doesn't hide the next. */
-export const is = (name: string, ok: boolean, more = "") => expect.soft(ok, more ? `${name}\n${more}` : name).toBe(true);
+/** One check with a name, and what was found for whoever reads the failure. All of a test's checks run, so one failure doesn't hide the next. */
+export const is = (name: string, ok: boolean, ...found: (string | number | null | undefined)[]) => {
+  const more = found.filter((f) => f !== "" && f !== null && f !== undefined).join("\n");
+  expect.soft(ok, more ? `${name}\n${more}` : name).toBe(true);
+};

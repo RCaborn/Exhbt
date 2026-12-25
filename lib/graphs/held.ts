@@ -1,5 +1,5 @@
 import { wordsOf, type Word } from "./alike";
-import { headingUnit, isUnit, normaliseUnit, squash, unitFactor } from "./num";
+import { headingUnit, isStep, isUnit, normaliseUnit, squash, unitFactor } from "./num";
 import type { Paper } from "./paper";
 import type { Cell } from "./plan";
 import { same } from "./said";
@@ -135,8 +135,32 @@ export function headingAlong(T: Tracer, tables: Table[], of: "points" | "things"
     }
   return null;
 }
+/** What the steps are called where the answer doesn't say: the heading of the column they stand in, or, where they are headings themselves, what the corner cell has after its stroke, "Minutes" of "Cup / minutes". A corner that names only the rows says nothing of the steps, and "km/h" is a unit. */
+export function stepsCalled(T: Tracer, tables: Table[]): string {
+  const own = headingAlong(T, tables);
+  if (own) return own;
+  const t = tables[0];
+  if (!t || t.points === "down" || !t.used[0]) return "";
+  const g = T.sheets[t.g]!.g,
+    p = t.used[0].p,
+    c = p.side[0] ? (g.cells[p.r] ?? []).findIndex((x) => squash(x) === squash(p.side[0]!)) : -1;
+  if (c < 0 || !p.heads[0]) return "";
+  for (let r = p.r - 1; r >= 0; r--)
+    if (squash(g.cells[r]?.[p.c] ?? "") === squash(p.heads[0])) {
+      const m = /^([^/()]*[A-Za-z]{3}[^/()]*?)\s*\/\s*([A-Za-z]{4}[^/]*)$/.exec(squash(g.cells[r]![c] ?? ""));
+      return m && !isUnit(m[1]!.trim().split(/\s+/).at(-1)!) ? m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1) : "";
+    }
+  return "";
+}
 /** The unit written with the numbers, or over them, or on the file's own column, or beside the same numbers in the write-up. Null when they don't say, or don't agree. */
-export function unitThere(tr: Trace[][], own: Map<Cell, string>, cells: (Cell | null)[][], paper: Paper, column?: string): string | null {
+export function unitThere(
+  tr: Trace[][],
+  own: Map<Cell, string>,
+  cells: (Cell | null)[][],
+  paper: Paper,
+  column?: string,
+  /** The unit in the corner of a table with steps along its top. */ corner?: string,
+): string | null {
   const most = (n: Map<string, number>, all: number): string | null => {
       const top = [...n].sort((a, b) => b[1] - a[1])[0];
       return top && top[1] * 2 > all ? top[0] : null;
@@ -152,7 +176,9 @@ export function unitThere(tr: Trace[][], own: Map<Cell, string>, cells: (Cell | 
       all++;
       const p = t.hit.spot,
         up = p
-          ? [...p.heads, ...p.titles.slice(0, 1), ...(p.block ? [p.block] : [])].map((h) => headingUnit(h).unit ?? measured(h).unit ?? opens(h)).find(Boolean)
+          ? ([...p.heads, ...p.titles.slice(0, 1), ...(p.block ? [p.block] : [])]
+              .map((h) => headingUnit(h).unit ?? measured(h).unit ?? opens(h))
+              .find(Boolean) ?? (p.heads[0] && isStep(p.heads[0]) ? corner : undefined))
           : undefined,
         u = own.get(c) ?? t.hit.w.unit ?? up;
       if (u) add(n, u);
@@ -174,7 +200,10 @@ export function unitThere(tr: Trace[][], own: Map<Cell, string>, cells: (Cell | 
       found++;
       add(m, w.unit);
     }
-  return found > 1 ? most(m, found) : null;
+  /* Under steps the headings can't say, so one sentence with one of the numbers in it is enough. */ return found >
+    (tr.flat().some((t) => t.hit?.spot?.heads[0] && isStep(t.hit.spot.heads[0])) ? 0 : 1)
+    ? most(m, found)
+    : null;
 }
 /** The answer's unit isn't the one beside the numbers: seconds over a column in ms. */
 export const otherUnit = (mine: string, there: string): boolean => {

@@ -29,7 +29,7 @@ import type { Clock } from "./written";
 /** Accepted at 100 to 1 against or better, in powers of ten. */
 export const SURE = 2;
 /** The search gives up after this long, in milliseconds. */
-export const MOST_MS = 800;
+export const MOST_MS = 3000;
 /**
  * The same in rows looked at, for a server whose clock stands still while code runs. The least is always done, whatever the
  * clock says, so a busy moment can't lose what a quiet one finds: every match in the tests is made in under a third of it.
@@ -956,7 +956,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
     };
   if (
     of < 2 ||
-    !["dots", "pairs", "lines", "shares"].includes(copied.kind) ||
+    !["dots", "pairs", "sides", "lines", "shares"].includes(copied.kind) ||
     (copied.kind === "shares" && copied.across.length !== 2) ||
     copied.rows.some((r) => r.cells.length !== C || r.cells.some((q) => q && !(Number.isFinite(q.v) && q.dp >= 0 && q.dp <= 15)))
   )

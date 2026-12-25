@@ -10,6 +10,8 @@ import { thingsLeft } from "./exhbt/numbers";
 import { devBlobs } from "./files";
 import { checkGraphs, protectGraphs } from "./graph-check";
 import { plainLeft } from "./graph-recipe";
+// Every way of drawing, for whatever a server page draws of what is stored here.
+import "./graphs/forms/all";
 import type { PlotData } from "./graphs/recipe";
 import { graphsOn } from "./graphs-switch";
 import type { Plan } from "./entitlements";

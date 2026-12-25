@@ -21,17 +21,24 @@ const Part = lazy(async () => {
 });
 
 type Drawn = { recipe: Recipe; theme: PortfolioTheme; plain: ReactNode };
-/** A project's graph from its own rows, with the engine that draws it, fetched only for a project that has one. */
+/** A project's graph from its own rows, with the engine that draws it, fetched only for a project that has one. Where the code can't be fetched it is the plain chart kept beside it. */
 const OnCard = lazy(async () => {
-  const { Graph } = await import("@/components/graphs/Graph");
-  return { default: ({ recipe, theme, plain }: Drawn) => <Graph recipe={recipe} theme={theme} fallback={plain} /> };
+  const [{ Graph }, { useForms }] = await Promise.all([import("@/components/graphs/Graph"), import("@/components/graphs/form-code")]);
+  return {
+    default: function CardGraph({ recipe, theme, plain }: Drawn) {
+      const code = useForms(recipe.form);
+      return code === "ready" ? <Graph recipe={recipe} theme={theme} fallback={plain} /> : code === "gone" ? plain : <div className="min-h-96" />;
+    },
+  };
 });
 /** The same at the end of a story's line. */
 const OnLine = lazy(async () => {
-  const [{ LineGraph }, { drawLine }] = await Promise.all([import("@/components/graphs/Graph"), import("@/components/graphs/drawn")]);
+  const [{ LineGraph }, { drawLine }, { useForms }] = await Promise.all([import("@/components/graphs/Graph"), import("@/components/graphs/drawn"), import("@/components/graphs/form-code")]);
   return {
     default: function StoryLineGraph({ recipe, theme, after, plain }: Drawn & { after: (foot: ReactNode) => ReactNode }) {
-      return drawLine(recipe, undefined, theme) ? <LineGraph recipe={recipe} theme={theme} after={after} /> : <>{plain}{after(null)}</>;
+      const code = useForms(recipe.form);
+      if (code === "coming") return <div className="min-h-64" />;
+      return code === "ready" && drawLine(recipe, undefined, theme) ? <LineGraph recipe={recipe} theme={theme} after={after} /> : <>{plain}{after(null)}</>;
     },
   };
 });

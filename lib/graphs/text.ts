@@ -609,11 +609,20 @@ export function namesAfter(all: Sentence[]): Map<string, number> {
 /* ---------------- rows left out ---------------- */
 
 const LEFT =
-  /\b(left (?:it|them|him|her|this|these|both|that one|all \d+|\S+(?: \S+)? itself)?\s?out|leave (?:it |them )?out|excluded?|removed|dropped (?:it|them)|threw (?:it|them) out|thrown out|struck (?:it |them )?(?:out|off)|disqualified|discarded|omitted|disregarded|not (?:been )?(?:included|used|counted)|ignored?)\b/i;
+  /\b(left (?:it|them|him|her|this|these|both|that one|all \d+|\S+(?: \S+)? itself)?\s?out|leave (?:it |them )?out|excluded?|removed|dropped (?:it|them)|threw (?:it|them) out|thrown out|struck (?:it |them )?(?:out|off)|t(?:ook|aken?|aking) (?:it|them|him|her|this|these|that|both|that one|this one)\s?out|disqualified|discarded|omitted|disregarded|not (?:been )?(?:included|used|counted)|ignored?)\b/i;
 /** "Nobody was left out", "it was not removed": the words are there and nothing is gone. */
 const STAYS =
   /\b(?:not|never|nobody|nothing|none|no one|weren['\u2019]t|wasn['\u2019]t|isn['\u2019]t|didn['\u2019]t)\b(?: \w+){0,2} (?:left (?:\w+ )?out|leave (?:\w+ )?out|excluded?|removed|dropped|struck|disqualified|discarded|omitted|disregarded|ignored?)\b/i;
 export const saysOut = (s: string) => LEFT.test(s) && !STAYS.test(s);
+/** Ways of saying it that mean a row only where a reading is spoken of: "I took out one reading of 5,000", "three cards could not be used". A cannula is taken out too. */
+const DROPPED =
+  /\b(?:t(?:ook|aken?|aking)|left|leaving|cut|threw|thrown) out (?:the |that |those |these |a |an |one |two |three |four |five |\d+ )?(?:[\w-]+ ){0,3}?(?:readings?|values?|results?|rows?|points?|outliers?|scores?|measurements?|answers?|entr(?:y|ies)|figures?|times?|cases?|one|two|three)\b|\b(?:readings?|values?|results?|rows?|points?|outliers?|scores?|measurements?|answers?|entr(?:y|ies)|figures?|ones) (?:was|were|is|are|had been|have been) (?:taken|cut|thrown) out\b|\b(?:could|can)(?: ?not|n['\u2019]t) (?:be )?used?\b|\bgot rid of\b|\bdeleted\b/i;
+export const saysDropped = (s: string) => saysOut(s) || (DROPPED.test(s) && !STAYS.test(s));
+/** A sentence after one of those that goes on to say which and why: "two were typing slips (88,000 and 4,200)", "the other had a loose probe". */
+export const saysWhy = (s: string) =>
+  /\b(?:jokes?|outliers?|errors?|mistakes?|typos?|faults?|faulty|false|wrong|glitch\w*|spikes?|slips?|the (?:other|others|first|second|last)(?: one)?|(?:one|two|three|both) (?:was|were|had|of them)|impossible|maximum|top of|test (?:entry|entries|orders?)|duplicates?)\b/i.test(
+    s,
+  );
 /** Whether the write-up says a row it names was left out, in the same sentence or the one after. */
 export function leftOut(label: string, all: Sentence[]): string | null {
   const re = new RegExp(`(?<![\\w])${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i");

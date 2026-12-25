@@ -17,7 +17,7 @@ const answer = (e: Event, plot?: HTMLElement) => {
 };
 
 /**
- * Loads the script that lets a graph be touched (draw/feel.ts) once the graph is within a screen of the
+ * Loads the script that lets a graph be touched (touch.ts, with the code of its own form) once the graph is within a screen of the
  * window, and shows or hides the numbers. The server's drawing stays until the script has drawn its own, and
  * stays for good if the script can't load.
  *
@@ -44,7 +44,7 @@ export function GraphFeel({ graph, rowsUrl, children }: { graph: Checked; rowsUr
     const start = async (moving = false) => {
       if (busy) return;
       busy = true;
-      const [{ feel }, rows] = await Promise.all([import("./draw/feel"), rowsUrl && rowsAt(rowsUrl), document.fonts.ready]);
+      const [feel, rows] = await Promise.all([import("./touch").then((m) => m.touch(graph)), rowsUrl ? rowsAt(rowsUrl) : undefined, document.fonts.ready]);
       busy = false;
       if (gone) return;
       const said = el.querySelector("[data-said]"), words = said?.innerHTML ?? "", html = sent.innerHTML, was = plots().map((p) => p.offsetHeight), pin = !moving && !below();
@@ -53,7 +53,7 @@ export function GraphFeel({ graph, rowsUrl, children }: { graph: Checked; rowsUr
         if (shown) p.style.width = `${Math.min(shown.viewBox.baseVal.width, p.clientWidth)}px`;
       }
       sent.querySelector("[data-held]")?.remove();
-      stop = feel(el, rows ? { ...graph, data: rows } : graph);
+      stop = feel(el, rows);
       if (!pin) return;
       const gaps = plots().map((p, i) => parseFloat(getComputedStyle(p).marginTop) - (p.offsetHeight - was[i]!));
       if (gaps.every((g) => g >= 0)) return plots().forEach((p, i) => (p.style.marginTop = `${gaps[i]}px`));

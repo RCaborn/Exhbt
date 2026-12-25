@@ -7,19 +7,43 @@ import { READ_LIMITS } from "./recipe";
  * each entry inflated through a counter that stops at its cap.
  */
 export class TooBig extends Error {}
+/** A file we can say something useful about. The message is what the student reads; % stands for the file's name. */
+export class Refused extends Error {}
 
-export async function openZip(bytes: Uint8Array): Promise<{ names: string[]; text: (name: string, cap?: number) => Promise<string> }> {
+export type Zip = {
+  names: string[];
+  text: (name: string, cap?: number) => Promise<string>;
+  /** A part as it is, such as the sheet kept behind a chart. */ bytes: (name: string, cap?: number) => Promise<Uint8Array>;
+};
+export async function openZip(bytes: Uint8Array): Promise<Zip> {
   const n = zipEntryCount(bytes);
   if (n === null || n > READ_LIMITS.zipEntries) throw new TooBig("This file holds more parts than a real one does.");
   const zip = await JSZip.loadAsync(bytes);
+  const parts = (name: string, cap: number) => {
+    const e = zip.file(name);
+    if (!e) return Promise.resolve([]);
+    return readCapped(e, cap).then((b) => {
+      if (!b) throw new TooBig(name);
+      return [b];
+    });
+  };
   return {
     names: Object.keys(zip.files),
     text: async (name, cap = READ_LIMITS.sheetBytes) => {
-      const e = zip.file(name);
-      if (!e) return "";
-      const b = await readCapped(e, cap);
-      if (!b) throw new TooBig(name);
-      return new TextDecoder("utf-8").decode(b);
+      const dec = new TextDecoder("utf-8");
+      let out = "";
+      for (const c of await parts(name, cap)) out += dec.decode(c, { stream: true });
+      return out + dec.decode();
+    },
+    bytes: async (name, cap = READ_LIMITS.sheetBytes) => {
+      const got = await parts(name, cap),
+        out = new Uint8Array(got.reduce((a, c) => a + c.length, 0));
+      let at = 0;
+      for (const c of got) {
+        out.set(c, at);
+        at += c.length;
+      }
+      return out;
     },
   };
 }

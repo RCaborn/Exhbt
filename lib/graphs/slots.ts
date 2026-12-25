@@ -175,9 +175,15 @@ export class Slots {
    * The line on how it was tested, which the drawing prints as it stands, so its numbers are typed out again. One that
    * is a drawn cell or a whole column added up keeps a fact of its own ("N1"), for the edit that changes it.
    */
-  apart(text: string): { text: string; bad: Written[] } {
+  apart(
+    text: string,
+    /** How many readings the file has in all, or in each group: nobody has to have written that down. */ sizes: number[] = [],
+  ): { text: string; bad: Written[] } {
     const own = new Slots(this.p, this.g, undefined, this.only);
-    own.source = this.source;
+    own.source =
+      this.source && sizes.length
+        ? { ...this.source, said: new Map([...sizes.map((v): [string, Told[]] => [key(v), [{ v, dp: 0, quote: "", next: "" }]]), ...this.source.said]) }
+        : this.source;
     const t = own.tie(text, { tested: true });
     if (t.bad.length) return t;
     const mine = own.facts
@@ -555,7 +561,7 @@ export class Slots {
     if (
       S.length !== 2 ||
       !/\b(?:together|combined|between them|in all|in total|added up)\b/i.test(text) ||
-      (p.kind !== "dots" && !(p.kind === "pairs" && new Set(pts).size === 1))
+      (p.kind !== "dots" && !((p.kind === "pairs" || p.kind === "sides") && new Set(pts).size === 1))
     )
       return null;
     const [a, b] = S.sort((x, y) => x - y).map((i) => p.rows[i]!.cells[j]);
@@ -570,7 +576,7 @@ export class Slots {
     if (
       !l ||
       l.on !== "values" ||
-      !["dots", "lines", "pairs"].includes(p.kind) ||
+      !["dots", "lines", "pairs", "sides"].includes(p.kind) ||
       !/\b(?:within|short of|over|under|above|below|past|off|from|of|beat\w*|missed)\b/i.test(text) ||
       !(
         LIMIT.test(text) ||

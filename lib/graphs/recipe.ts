@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { PLOT_LIMITS } from "./limits";
+import { PLOT_LIMITS, MORE_FORMS } from "./limits";
 
 export * from "./limits";
 
@@ -7,7 +7,7 @@ export * from "./limits";
  * The graph engine's contract (decision 0046 explains the choices).
  *
  * Five things are defined here and nowhere else:
- *  1. the ten forms and what data each needs (FORMS, FORM_RULES);
+ *  1. the eleven forms and what data each needs (FORMS, FORM_RULES);
  *  2. the data card code writes for the model (Card), with its named facts;
  *  3. the model's answer (PickSchema) and the words that ask for it (PICK_RULES);
  *  4. what is stored with a project (RecipeSchema, PlotDataSchema) and its caps (PLOT_LIMITS);
@@ -43,7 +43,7 @@ export * from "./limits";
  * A graph read back out of a PDF is not a form: it is a table like any other, with
  * `from.kind = "pdf-figure"`, and it takes whichever form suits it.
  */
-export const FORMS = ["marks", "time", "cloud", "calendar", "shares", "spreads", "nothing", "tail", "dated", "few"] as const;
+export const FORMS = ["marks", "time", "cloud", "calendar", "shares", "whole", "spreads", "nothing", "tail", "dated", "few"] as const;
 export type Form = (typeof FORMS)[number];
 export const isForm = (v: unknown): v is Form => typeof v === "string" && (FORMS as readonly string[]).includes(v);
 
@@ -60,6 +60,7 @@ export const DRAWER_OF: Record<Form, Drawer | "strips-or-plane"> = {
   time: "run",
   calendar: "run",
   shares: "parts",
+  whole: "parts",
   spreads: "curves",
 };
 
@@ -121,6 +122,7 @@ export const FORM_RULES: Record<Form, FormRule> = {
     rows: [2, 20000],
     small: "few",
   },
+  whole: { x: { types: ["group", "order"], min: 1, max: 1 }, y: { types: ["number"], min: 0, max: 1 }, byLevels: [1, 12], rows: [2, 20000], small: null },
   spreads: { x: { types: [], min: 0, max: 0 }, y: { types: ["number"], min: 1, max: 3 }, byLevels: [1, 3], rows: [80, 20000], small: "marks" },
   nothing: { x: { types: ["number"], min: 0, max: 1 }, y: { types: ["number"], min: 1, max: 1 }, byLevels: [1, 8], rows: [12, 6000], small: "marks" },
   tail: { x: { types: [], min: 0, max: 0 }, y: { types: ["number"], min: 1, max: 1 }, byLevels: [1, 2], rows: [50, 20000], small: "marks" },
@@ -171,6 +173,8 @@ export type TableCard = {
   from: Source;
   rows: number;
   columns: ColumnCard[];
+  /** The lines the file opens with, over its headings, as they were typed. */
+  over?: string[];
   /** What code did on the way in, in plain words: a total row dropped, rows the write-up leaves out, seconds put into ms. Those that touch the rows drawn are printed under the graph (Recipe.notes). */
   notes: string[];
   /** The first rows as written, so the model sees what a row is. PLOT_LIMITS.cardSampleRows of them. */
@@ -242,6 +246,8 @@ export const FactSchema = z.object({
   from: z.enum(["all", "shown"]),
   /** Set when a number the material states has the same value to the precision stated: the id of that stated number. */
   agrees: z.string().optional(),
+  /** On a form of forms/: its own name for this number, by which it is worked out again after an edit. */
+  key: z.string().optional(),
 });
 export type Fact = z.infer<typeof FactSchema>;
 
@@ -288,21 +294,6 @@ export type Card = {
 /* ------------------------------------------------------------------------------------------ */
 /* 3. The model's answer                                                                       */
 /* ------------------------------------------------------------------------------------------ */
-
-/** What the reader takes from one file. Past any of these the file is refused in words, or cut and the cut is said. */
-export const READ_LIMITS = {
-  /** A CSV, text or notebook file, in bytes. */
-  textBytes: 40_000_000,
-  /** One sheet's XML once inflated. A 40 MB sheet is refused: the same data as CSV is a fraction of the size. */
-  sheetBytes: 24_000_000,
-  zipEntries: 2_000,
-  sheets: 6,
-  rows: 200_000,
-  cells: 2_000_000,
-  columns: 60,
-  /** Tables kept from one project, made ones included. */
-  tables: 8,
-} as const;
 
 /**
  * The model's whole answer about the graph: thirteen fields counting `graph` itself, none nullable,
@@ -411,10 +402,26 @@ export const PlotColumnSchema = z.object({
    * hundredths. "" for a row that prints as usual. Only on a table of copied rows, never on a long file.
    */
   say: z.array(z.string()).optional(),
+  /** The whole cell where the picture prints only its first number: "21.4 ± 1.2". "" for the rest. The hidden table and a pressed mark have it. */
+  typed: z.array(z.string()).optional(),
+  /** How far each side of an average its own spread reaches, in the column's unit: drawn as a thin line through the mark. Every number has one, or the column has none. A number somebody changes keeps the spread it had. */
+  out: z
+    .object({
+      kind: z.enum(["sd", "se", "ci", "pm"]),
+      conf: z.number().optional(),
+      below: z.array(z.number().nullable()),
+      above: z.array(z.number().nullable()),
+    })
+    .optional(),
 });
 export const PlotDataSchema = z.object({
   rows: z.number().int(),
-  cols: z.array(PlotColumnSchema).max(PLOT_LIMITS.columns),
+  cols: z.array(PlotColumnSchema).max(PLOT_LIMITS.partColumns),
+  /** Rows of the file that aren't drawn, each with what it held and why it was left out. Kept for the page to show; no picture reads it. */
+  out: z
+    .array(z.object({ name: z.string(), value: z.string(), why: z.string() }))
+    .max(40)
+    .optional(),
 });
 export type PlotData = z.infer<typeof PlotDataSchema>;
 
@@ -474,14 +481,17 @@ export const ORIGINS = ["ai", "ai-repaired", "code", "asked", "person"] as const
  */
 export const RecipeSchema = z.object({
   v: z.literal(1),
-  form: z.enum(FORMS),
+  form: z.enum([...FORMS, ...MORE_FORMS]),
+  /** What a form of forms/ keeps beside its columns, by its own names: which line means no difference, how sure a range is, how many were asked. */
+  set: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.string()), z.array(z.number())])).optional(),
   /**
    * A table of a few rows, where each row is a thing of its own, or a wide one turned round. "names": a
-   * labelled dot a row. "pair": two dots a row, joined. "run": every point with the line through them,
-   * and with `by` a line for each thing. "points": the points, named. `form` stays the nearest of the ten,
+   * labelled dot a row. "pair": two dots a row, joined: one thing measured twice. "sides": two stems from
+   * nothing in each row, for two groups or two different things. "run": every point with the line through them,
+   * and with `by` a line for each thing. "points": the points, named. `form` stays the nearest of the eleven,
    * so a page that doesn't know this field still draws.
    */
-  small: z.enum(["names", "pair", "run", "points"]).optional(),
+  small: z.enum(["names", "pair", "sides", "run", "points"]).optional(),
   table: z.string(),
   x: z.string().optional(),
   y: z.array(z.string()),
@@ -500,6 +510,8 @@ export const RecipeSchema = z.object({
   strong: z.string().optional(),
   /** The one or two rows, lines or shares drawn strong, by name, when the finding is about two. Wins over `strong`. */
   strongs: z.array(z.string()).max(2).optional(),
+  /** For a whole: the parts of it the finding is about, levels of `x`. They stand first and dark, and what they come to together is the number printed large. */
+  lead: z.array(z.string()).max(8).optional(),
   /** The row, or the point on it, that the note stands by, in the grammar of Fact.where. Left out, the note belongs to the mark. */
   noteOn: z.string().optional(),
   /** The value axis runs the other way up because less is more: a star's magnitude, a finishing place. The axis says so. */
@@ -512,6 +524,8 @@ export const RecipeSchema = z.object({
   steps: z.array(z.string()).max(8).optional(),
   /** The gap in the words is no bigger than the scatter could make by chance. The graph says so beside the number, unless the note already does. */
   unclear: z.boolean().optional(),
+  /** What each mark is where it isn't one reading: the average or the median of several, by our own sums or by the source's own word for it, or "unsure" for a number typed with a ± that nothing says more of. The page never calls it one reading. */
+  each: z.enum(["average", "median", "unsure"]).optional(),
   /** Whether each group's tick is its median or its mean: the mean only when the write-up's own figures are means and they stand for the rows. Median when unset. */
   centre: z.enum(["median", "mean"]).optional(),
   /** Lines printed under the graph about the rows drawn: the slice they are ("Age at test = 28 d only"), rows left out and why, a unit put right. */

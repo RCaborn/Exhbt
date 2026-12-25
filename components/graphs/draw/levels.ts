@@ -5,7 +5,7 @@ import { seg, tickSize } from "./plane";
 import type { Graph, Line, Scene } from "./scene";
 import { match } from "./slice";
 import type { Both } from "./tells";
-import { wrap } from "./text";
+import { own as ownName, wrap } from "./text";
 
 /** Which of the level lines the finding is: the marked number, or the stretch its note stands by. None when the note brings another number of its own. */
 export function mainStep(g: Graph, facts: readonly Fact[]): number {
@@ -20,6 +20,9 @@ export function mainStep(g: Graph, facts: readonly Fact[]): number {
   return k >= 0 && (!note?.big || digits(note.big) === digits(facts[k]!.text)) ? k : -1;
 }
 
+/** The furthest a level line's words stand from it. A pointer longer than this is one more line to read, so past it only an upright one will do, which passes between the marks. */
+const REACH = 58,
+  FAR = 150;
 /**
  * Level lines: each fact's value drawn over the stretch of rows it describes, and printed on it.
  * The lines are drawn at once; the words come when the returned function is called, after the note.
@@ -64,8 +67,7 @@ export function levels(
     if (!runs.length) continue;
     const ends = over?.(f) ?? runs.map(([p, q]): [number, number] => [x(Math.max(span[0], p - half)), x(Math.min(span[1], q + half))]),
       d = ends.map(([p, q]) => `M${r1(p)} ${r1(y(f.value))}H${r1(q)}`).join("");
-    s.line("guides", d, "gx-level-back");
-    s.line("guides", d, "gx-level");
+    s.behind("guides", d, "gx-level");
     const pts = ends.flatMap(([p, q]) => seg([p, y(f.value)], [q, y(f.value)], Math.max(4, Math.round((q - p) / 9))));
     for (const [p, q] of ends) s.room.line([p, y(f.value)], [q, y(f.value)], 1.5);
     // Its words stay over its own stretch, so nobody reads them against the wrong part.
@@ -87,7 +89,7 @@ export function levels(
                 ? "in the middle"
                 : `${["", "second", "third", "fourth"][j] ?? `number ${j + 1}`} from the left`,
       name: several && f.cols ? short(g.name(f.cols[0])) : "",
-      own: g.r.names[f.id] ?? "",
+      own: ownName(g.r.names, f.id) ?? "",
       main: j === main,
       pts,
       boxes: [...(boxes.length ? boxes : [all]), all],
@@ -115,7 +117,7 @@ export function levels(
       for (const q of e) s.write("guides", q.lines, margin, q.y);
       return;
     }
-    // "4.6% more" with the second of two averages: the title's own number, where both it comes from are printed here.
+    // "7.5% more" with the second of two averages: the title's own number, where both it comes from are printed here.
     const duos = several ? [] : done.flatMap((a, i) => done.slice(i + 1).map((b) => ({ a, b }))),
       sums = g.worked(
         g.r.y[0]!,
@@ -145,24 +147,24 @@ export function levels(
         said1 = q.main ? lighter(words, q.text) : "",
         more = (max: number): Line[] => (said1 ? wrap(said1, max, s.tag, "r", s.m).map((text) => ({ text })) : []),
         twice = !!said1 && !!q.own && said1.toLowerCase().startsWith(q.own.toLowerCase()),
-        named = (max: number): Line[] =>
-          q.own && !twice ? wrap(q.own, max, s.tag, q.main ? "b" : "r", s.m).map((text) => ({ text, ...(q.main ? { weight: "b" as const } : {}) })) : [],
-        base = (max: number): Line[] => [num, ...(q.name ? [{ text: q.name, weight: "b" as const }] : []), ...named(max)];
+        named = (max: number, whole = twice): Line[] =>
+          q.own && !whole ? wrap(q.own, max, s.tag, q.main ? "b" : "r", s.m).map((text) => ({ text, ...(q.main ? { weight: "b" as const } : {}) })) : [],
+        base = (max: number, whole = twice): Line[] => [num, ...(q.name ? [{ text: q.name, weight: "b" as const }] : []), ...named(max, whole)];
       const wide1 = said1 ? [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 96 : 130] : q.own ? [s.phone ? 150 : 260, s.phone ? 104 : 150, 84] : [0],
         forms = wide1.map((m) => [...base(m), ...more(m)]),
-        least = base(wide1[0]!),
-        layer = q.main ? ("finding" as const) : ("guides" as const),
-        mid = q.pts[Math.floor(q.pts.length / 2)];
+        least = [wide1[0]!, 84].map((m) => base(m, false)),
+        layer = q.main ? ("finding" as const) : ("guides" as const);
       if (!s.words) continue;
       // On the line where it is clear of every mark, or off the marks with a hairline to it.
       const sum = sumOf(q),
         /* Over a short stretch it may be a size smaller, as the numbers along the scale are. */ full = sum.length
-          ? [s.tag, tickSize(s)].flatMap((size) => wide1.map((m) => [...base(m), ...sum.map((l) => ({ ...l, size })), ...more(m)]))
+          ? [s.tag, tickSize(s)].flatMap((size) => wide1.map((m) => [...base(m), ...sum.map((l) => ({ ...l, size })), ...s.apart(more(m))]))
           : [],
-        tryAt = (forms: Line[][]) =>
+        tryAt = (forms: Line[][], far1 = REACH, crowded = false) =>
           q.boxes.slice(0, -1).some((box) => {
-            const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1);
-            if (forms.some((lines) => s.along(layer, lines, own, box, { gap: 5, clean: true }))) return true;
+            const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1),
+              way = far1 === REACH ? { strict: true } : { strict: "guides" as const, upright: true };
+            if (far1 === REACH && forms.some((lines) => s.along(layer, lines, own, box, { gap: 5, clean: true }))) return true;
             const spots = own
               .filter((_, i) => roomy || i % 2 === 0)
               .map((p) => ({
@@ -171,18 +173,18 @@ export function levels(
                   forms.map((l) => s.size(l)),
                   { x: p[0], y: p[1], r: 2 },
                   box,
-                  { near: 8, far: 200, line: true, clean: true, strict: "guides" },
+                  { near: 8, far: far1, line: true, clean: true, ...way },
                 ),
               }))
-              .filter((k) => k.b);
+              .filter((k) => k.b && (far1 === REACH || crowded || !s.room.met(...k.b.from, ...k.b.end)));
             if (!spots.length) return false;
             // The hairline is short, upright where it can be, and passes between the marks where it can.
             const far = (k: (typeof spots)[number]) => k.b!.long + 1.5 * Math.abs(k.b!.from[0] - k.p[0]) + 24 * s.room.met(...k.b!.from, ...k.b!.end),
               best = spots.reduce((a, b) => (far(b) < far(a) ? b : a)).p;
-            return !!s.callout(layer, forms, { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: 200, strict: "guides" });
+            return !!s.callout(layer, forms, { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: far1, only: true, ...way });
           }),
-        told = !!full.length && tryAt(full),
-        put = told || tryAt(forms);
+        told = !!full.length && (tryAt(full) || tryAt(full, FAR) || ((s.last || s.head >= 60) && tryAt(full, FAR, true))),
+        put = told || tryAt(forms) || tryAt(forms, FAR);
       if (told) s.sums.push(sum[0]!.text);
       else if (full.length && put && !s.last) {
         s.want = 20;
@@ -193,24 +195,40 @@ export function levels(
         s.asks++;
         continue;
       }
-      if (put) continue;
+      if (put || (!said1 && tryAt(forms, FAR, true))) continue;
       // With no clear place even then, the words go under the graph, and the number with them if it has none either.
-      const to = { x: mid[0], y: mid[1], r: 2 },
-        line1 = !q.place
+      const line1 = !q.place
           ? "The thick line"
           : q.place.startsWith("a") || q.place.startsWith("i")
             ? `The thick line ${q.place}`
             : `The ${q.place.replace(" from", " thick line from")}`,
         say = q.own ? `${q.own}${q.place ? ` (${q.place})` : ""}: ${num.text}` : `${line1} is ${num.text}`,
         note1 = said1 && fronted(q.own, said1);
-      if (said1 && least.length < forms[0]!.length) {
-        if (
-          s.along(layer, least, q.pts, q.boxes[0], { clean: true }) ??
-          s.callout(layer, [least], to, all, { near: 8, far: 200, only: true, strict: "guides" })
-        )
-          s.below.push(note1);
-        else s.below.push(`${say}. ${cap(said1)}`);
-      } else s.callout(layer, forms, to, all, { near: 8, far: 200, must: true, only: true, strict: "guides", say });
+      // Its number with its name, or its number alone, still stands on the line: sooner that than a long line across everything else.
+      const at = (l: Line[]) =>
+        q.boxes.some(
+          (box) =>
+            !!s.along(
+              layer,
+              l,
+              q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1),
+              box,
+              { clean: true },
+            ),
+        ) || q.pts.some((p, i) => !(i % 2) && !!s.callout(layer, [l], { x: p[0], y: p[1], r: 2 }, all, { near: 8, far: REACH, only: true, strict: true }));
+      if (said1 && least.some(at)) s.below.push(note1);
+      else {
+        // Among many marks a pointer that passes one is sooner drawn than a number the title gives is left off.
+        const stands =
+          at([num]) ||
+          !!s.callout(layer, [[num]], { x: q.pts[Math.floor(q.pts.length / 2)]![0], y: q.pts[0]![1], r: 2 }, all, {
+            near: 8,
+            far: FAR,
+            only: true,
+            strict: "guides",
+          });
+        if (!stands || q.own || said1) s.below.push(said1 ? `${say}. ${cap(said1)}` : say);
+      }
     }
   };
   const kinds = new Set(facts.map((f) => f.kind));
