@@ -34,21 +34,21 @@ const steps = (c: Col, t: Table): string[] | null => {
 /** The average at one step of a scale of numbers, which no list of facts has: worked out from its rows as every other is, and kept with the rest. */
 function made(m: Settled, t: Table, y: Col, kind: "mean" | "median", at: { col: string; value: string }[]): F | undefined {
   const v: number[] = []; for (let i = 0; i < t.n; i++) if (t.keep[i] && has(y, i) && at.every((q) => { const c = colOf(t, q.col); return !!c && has(c, i) && (c.levels && c.lv ? c.levels[c.lv[i]!] : String(c.num?.[i])) === q.value; })) v.push(y.num![i]!); if (v.length < 2) return undefined; v.sort((a, b) => a - b);
-  const conds = at.map((q) => ({ ...q, op: "=" as const })), near = m.facts.find((f) => f.table === t.id && f.kind === kind && f.cols[0] === y.name && !f.conds.length), dp = Math.max(y.dp, /\.(\d+)/.exec(near?.text ?? "")?.[1]!.length ?? 0), value = Number((kind === "mean" ? v.reduce((a, q) => a + q, 0) / v.length : quantile(v, 0.5)).toFixed(dp));
-  const f: F = { id: `F${Math.max(0, ...m.facts.map((q) => Number(q.id.slice(1)) || 0)) + 1}`, kind, table: t.id, cols: [y.name, ...at.map((q) => q.col)], where: whereOf(conds), conds, value, text: withUnit(plainNumber(value, dp), y.unit), from: "all", n: v.length, unit: y.unit, meets: [], pull: 0, words: "" }; m.facts.push(f); return f;
+  const conds = at.map((q) => ({ ...q, op: "=" as const })), near = m.facts.find((f) => f.table === t.id && f.kind === kind && f.cols[0] === y.name && !f.conds.length), dp = Math.max(y.dp + (y.dp ? 0 : 1), /\.(\d+)/.exec(near?.text ?? "")?.[1]!.length ?? 0), value = Number((kind === "mean" ? v.reduce((a, q) => a + q, 0) / v.length : quantile(v, 0.5)).toFixed(dp));
+  const f: F = { id: `F${Math.max(0, ...m.facts.map((q) => Number(q.id.slice(1)) || 0)) + 1}`, kind, table: t.id, cols: [y.name, ...at.map((q) => q.col)], where: whereOf(conds), conds, value, text: withUnit(plainNumber(value, value % 1 || y.dp ? dp : 0), y.unit), from: "all", n: v.length, unit: y.unit, meets: [], pull: 0, words: "" }; m.facts.push(f); return f;
 }
 
-export function finding(m: Settled, v: View, mark?: F): Titled | null { return told(m, v, mark).say; }
+export function finding(m: Settled, v: View, mark?: F, /** The average the picture draws. */ centre?: "mean" | "median"): Titled | null { return told(m, v, mark, centre).say; }
 /** Which way every line goes as the scale under it rises, where they all go one way all along: "weaker as more was replaced" is then borne out by the rows, whatever words the write-up has. */
 export const steady = (m: Settled, v: View, mark?: F): number => told(m, v, mark).way;
-function told(m: Settled, v: View, mark?: F): { say: Titled | null; way: number } {
+function told(m: Settled, v: View, mark?: F, drawn?: "mean" | "median"): { say: Titled | null; way: number } {
   let way = 0; const none = { say: null, way };
   const t = tableOf(m, v.table), y = t && colOf(t, v.y[0]); if (!t || !y || v.y.length !== 1 || v.small || t.turned || y.type !== "number" || !y.num || y.tests) return none;
-  const vis = visible(m, v), by = colOf(t, v.by), x = colOf(t, v.x), kind = v.form === "spreads" ? (mark?.parts?.[0].kind ?? mark?.kind) === "median" ? "median" : "mean" : saysMean(vis, mark) ? "mean" : "median";
+  const vis = visible(m, v), by = colOf(t, v.by), x = colOf(t, v.x), kind = v.form === "spreads" ? (mark?.parts?.[0].kind ?? mark?.kind) === "median" ? "median" : "mean" : drawn ? drawn : saysMean(vis, mark) ? "mean" : "median";
   const fact = (...at: [Col, string][]): F | undefined => m.facts.find((f) => f.table === t.id && f.kind === kind && f.cols[0] === y.name && f.conds.length === at.length + v.only.length && [...at.map(([c, value]) => ({ col: c.name, value })), ...v.only].every((q) => f.conds.some((c) => c.col === q.col && c.op === "=" && c.value === q.value))) ?? (at.some(([c]) => c === x) ? made(m, t, y, kind, [...at.map(([c, value]) => ({ col: c.name, value })), ...v.only]) : undefined);
   const head = low(squash(plainName(sayCol(t, y.name)).replace(/\([^)]*\)|,.*$/g, ""))), row = low(t.rowName), Y = /^[a-z]{3,}$/.test(row) && !/^(?:row|name|reading|record|entry|line|item|sample|case|value|test|run|day|week|month|year|observation|participant|person|player|student|response|answer)$/.test(row) && /^(?:length|height|width|depth|weight|mass|size|age|speed|strength|density|diameter|thickness|area|volume|temperature|score|yield|price)$/.test(head) ? `${row} ${head}` : head;
   if (!/[a-z]{3}/.test(Y) || /^(?:value|result|number|count|amount|reading|measurement|figure)s?$/.test(Y)) return none;
-  const many = /[a-z]{3,}(?<!s)s$/.test(Y), centre = kind === "mean" ? "averaged" : `${many ? "were" : "was"} typically`, text = m.wrote ?? m.text, tries: string[] = [], use: F[] = [], inThe = /, ([a-z]{4,}s)$/.exec(sayCol(t, y.name))?.[1] ?? "", id = (f: F) => { const first = !use.length; if (!use.includes(f)) use.push(f); return `{${f.id}}${first && inThe && !f.unit ? ` ${inThe}` : ""}`; };
+  const many = /[a-z]{3,}(?<!s)s$/.test(Y), centre = kind === "mean" ? "averaged" : `${many ? "were" : "was"} typically`, text = m.wrote ?? m.text, tries: string[] = [], use: F[] = [], inThe = /, ([a-z]{4,}s)$/.exec(y.say ?? "")?.[1] ?? "", id = (f: F) => { if (!use.includes(f)) use.push(f); return `{${f.id}}`; };
   const ends = by?.levels && by.levels.length > 1 && !(by.levels.length > 2 && steps(by, t)) ? by.levels : null;
   if (!v.x && ends && ["marks", "nothing", "spreads"].includes(v.form)) {
     const F1 = ends.map((l) => fact([by!, l])); if (F1.some((f) => !f || f.n < 2)) return none; const at = placed(by!, ends, text);
@@ -66,6 +66,6 @@ function told(m: Settled, v: View, mark?: F): { say: Titled | null; way: number 
       if (R[0]?.way && R[0].way === R[1]?.way) { way = R[0].way; tries.push(R[k]!.s); } const F1 = by.levels.map((l) => fact([x, last], [by, l])); if (F1.every((f) => f && f.n > 1)) tries.push(`${when(last)} ${Y} ${centre} ${id(F1[0]!)} ${at[0]} and ${id(F1[1]!)} ${at[1]}`); }
     else if (!x || !by) { const r = run(S.map((l) => fact([on, l])), ""); if (r) { way = r.way; tries.push(r.s); } }
   }
-  for (const s of tries) { const title = cap(squash(s)), uses = use.filter((f) => title.includes(`{${f.id}}`)); if (wordCount(title) <= PLOT_LIMITS.titleMost + 2 && (!mark || !claim(m, title, { v, f: mark }, uses, []))) return { say: { title, uses }, way }; }
+  for (const s of tries) { const title = cap(squash(inThe && !y.unit ? s.replace("}", `} ${inThe}`) : s)), uses = use.filter((f) => title.includes(`{${f.id}}`)); if (wordCount(title) <= PLOT_LIMITS.titleMost + 2 && (!mark || !claim(m, title, { v, f: mark }, uses, []))) return { say: { title, uses }, way }; }
   return { say: null, way };
 }

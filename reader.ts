@@ -43,6 +43,14 @@ const TIMES = /^(?:years?|months?|weeks?|days?|terms?|nights?|evenings?|mornings
 const nounAfter = (rest: string): string => { const w = rest.toLowerCase().match(/^(?:[ -]+[a-z][a-z'-]*){1,4}/)?.[0].trim().split(/\s+/) ?? []; for (const [i, q] of w.entries()) { if (i > 2 || /^(?:of|in|on|at|to|for|from|by|with|and|or|per|the|a|an|out|more|fewer|less|were|was|had|have|did|are|is|which|that|who|times)$/.test(q)) return ""; const s = single(q); if (s && s.length > 2 && !NOT_ROWS.test(q)) return s; } return ""; };
 /** "Every night for five weeks" says how long it went on: its weeks aren't five of anything at each night. */
 const LASTED = /\b(?:for|over|during|across|through(?:out)?)\s+(?:the\s+(?:first|last|next|whole)?\s*|about\s+|around\s+|nearly\s+|almost\s+)?$/i;
+/** "Three 100 mm cubes at 7 days" and a column Cube of A, B and C: each row is a cube. The letters start again in every set, a set holds as many as the write-up says, and nobody did anything with them, as three raters would. */
+function pieceOf(t: Table, words: string): string {
+  const cs = t.cols.filter((c) => c.type === "group" && !c.made && c.levels && c.lv), at = (i: number, l: Col[]) => l.map((c) => c.lv![i]).join("|"), rows = [...Array(t.n).keys()].filter((i) => t.keep[i]);
+  for (const c of cs) { const w = plainName(c.name).toLowerCase(), L = c.levels!; if (!/^[a-z]{3,14}$/.test(w) || L.length < 2 || L.length > 8 || !L.every((l) => /^(?:[A-Za-z]|\d{1,2})$/.test(l)) || PEOPLE.test(w) || TIMES.test(many(w)) || NOT_ROWS.test(many(w)) || /^(?:rep\w*|run|trial|attempt|repeat|test|reading|measurement|group|block|set|batch|class|team|plot|site|round|go)$/.test(w)) continue;
+    const rest = cs.filter((q) => q !== c), sets = new Set(rows.map((i) => at(i, rest))).size; if (!sets || new Set(rows.map((i) => at(i, cs))).size < rows.length || rows.length < sets * (L.length - 0.5)) continue;
+    if (new RegExp(`(?<!\\bby )\\b${spelt(L.length)} (?:\\d+ ?[a-z]{1,2} )?(?:[a-z]+ ){0,2}${many(w)}\\b(?= (?:per|for|from|at|in|of|to|on|were|was)\\b|[,.;)])`, "i").test(words)) return w; }
+  return "";
+}
 /** What the write-up counts this many of. "Five runs at each of four temperatures" is twenty runs. */
 export function countedAs(n: number, said: Sentence[], groups: number[] = []): string {
   const got = new Map<string, number>(), put = (w: string, k: number) => { if (w) got.set(w, (got.get(w) ?? 0) + k); };
@@ -102,6 +110,7 @@ export function rowOf(t: Table, said: Sentence[]): string {
   const vs = [...Array(t.n).keys()].filter((i) => has(first, i)).map((i) => first.raw[i]!), whole = vs.length === t.n && new Set(vs).size === t.n;
   if (whole && first.type === "date" && first.grain === "day") return "day";
   if (whole && /^[A-Za-z]{3,12}( (id|no\.?|number))?$/i.test(first.name)) { const w = first.name.replace(/ .*$/, "").toLowerCase(); if (PEOPLE.test(w)) return "person"; if (used(w) && w !== "date") return w; }
+  const piece = pieceOf(t, words); if (piece) return piece;
   // Rows aren't what a column counts, "Words remembered", nor the thing each group is one of: 32 runs in two hulls are not 32 hulls.
   const taken = (w: string) => t.cols.some((c) => c.num ? new RegExp(`\\b${many(w)}\\b${c.unit ? "" : `|\\b${w} [a-z]+s\\b`}`, "i").test(c.name) : c.type === "group" && plainName(c.name).toLowerCase() === w && new Set(c.raw.filter((r, i) => t.keep[i] && r)).size < t.n);
   for (const w of t.from.file.replace(/\.\w+$/, "").toLowerCase().split(/[^a-z]+/)) { const s = one(w); if (s.length > 2 && !/^(result|value|measure|reading|taking|sale|score|rating|answer)$/.test(s) && used(s) && !taken(s)) return s; }

@@ -412,6 +412,12 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   };
   return { recipe, data };
 }
+/** Rows nobody wrote: everybody was measured at every step, and one person's last two steps have no row at all. Nothing where the steps weren't the same for all. */
+function absent(t: Table, x?: Col): number {
+  if (!x || t.made || t.n > 20_000) return 0; const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && has(x, i)), key = (i: number) => (x.num ? x.num[i]! : x.lv![i]!), S = new Set(rows.map(key)); if (S.size < 3 || S.size > 60) return 0;
+  for (const who of t.cols) { if (who === x || who.made || who.type !== "label" && !(who.type === "group" && (who.levels?.length ?? 0) > 5)) continue; const per = new Map<string, Set<number>>(); let twice = false; for (const i of rows) { if (!has(who, i)) continue; const q = who.raw[i]!, p = per.get(q) ?? per.set(q, new Set()).get(q)!; if (p.has(key(i))) { twice = true; break; } p.add(key(i)); } if (twice || per.size < 6) continue; const sizes = [...per.values()].map((p) => p.size), gone = per.size * S.size - sizes.reduce((a, b) => a + b, 0); return gone && sizes.filter((n) => n === S.size).length >= per.size * 0.9 ? gone : 0; }
+  return 0;
+}
 /** Rows with a place on the graph and no value to put there, said in a line: "Hires is missing for March." */
 function missing(t: Table, v: View, told: string[]): string[] {
   if (t.turned || t.summary || v.form === "few" || t.n > 20_000) return [];
@@ -429,7 +435,8 @@ function missing(t: Table, v: View, told: string[]): string[] {
     const gone = all.filter((i) => !has(c, i) && !under.includes(i)); if (!gone.length || gone.length === all.length) continue;
     const k = gone.join(), had = lost.get(k), what = plainName(sayCol(t, n)); if (had) had.what.push(what); else lost.set(k, { gone, what: [what] });
   }
-  return [...out2, ...[...lost.values()].map(({ gone, what }) => { const w = `${cap(what.join(" and "))} ${what.length > 1 ? "are" : "is"} missing for`, row = t.rowName === "row" ? "reading" : t.rowName; return gone.length <= 2 && v.small && by ? `${w} ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.` : `${w} ${gone.length < 100 ? inWords(gone.length) : plainNumber(gone.length, 0)} ${gone.length === 1 ? row : many(row)}.`; })];
+  const never = v.only.length || v.small ? 0 : absent(t, colOf(t, v.x));
+  return [...out2, ...[...lost.values()].map(({ gone, what }) => { const w = `${cap(what.join(" and "))} ${what.length > 1 ? "are" : "is"} missing for`, row = t.rowName === "row" ? "reading" : t.rowName; return gone.length <= 2 && v.small && by ? `${w} ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.` : `${w} ${gone.length + never < 100 ? inWords(gone.length + never) : plainNumber(gone.length + never, 0)} ${gone.length + never === 1 ? row : many(row)}.`; })];
 }
 /** The before-and-after column that stands for this across column: the one the finding is about, or the first. */
 export const stageOf = (t: Table, x: Col, vis: F[], mark?: F) => t.cols.find((c) => c.spans?.on === x.name && vis.some((f) => f.conds.some((q) => q.col === c.name) && (mark?.conds.some((q) => q.col === c.name) || mark?.over === c.name))) ?? t.cols.find((c) => c.spans?.on === x.name);

@@ -281,7 +281,7 @@ export function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, sta
   const plainDates = v.form === "dated" && fact?.kind === "rows"; if (plainDates) fact = undefined;
   // The model's words made it a graph of the model's as much as of the code's.
   const kept = origin === "ai" || !!(w.title || w.note || w.tested), by = kept ? "ai" as const : "code" as const;
-  const made = w.title || statedMark ? null : finding(m, v, fact);
+  const made = w.title || statedMark ? null : finding(m, v, fact, compose(m, v, { mark: fact, origin: by, ids: m.ids }).recipe.centre);
   const g = compose(m, v, { mark: fact, statedMark: fact ? undefined : statedMark, ...((w.title || plainDates) && !fact && !statedMark ? { bare: true } : {}), ...(pick2.strong !== undefined ? { strong: pick2.strong } : {}), also, origin: by, ids: m.ids, line: line && first && itsName ? { key: first.key, name: line } : undefined, words: { title: w.title ?? made?.title ?? "", note: w.note, tested: w.tested, names } });
   g.recipe.origin = by === "code" ? "code" : misses.length || origin === "code" ? "ai-repaired" : "ai";
   const itself = w.title ? countsItself(m, w.title, { v, f: (fact ?? claimed)! }, fact ?? claimed) : null; if (itself) g.recipe.notes = [itself, ...(g.recipe.notes ?? [])];
@@ -528,7 +528,7 @@ export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick, titles: rea
   if (pick) { const f = m.facts.find((x) => x.id === pick.mark.toUpperCase()), mark = f && visible(m, v).includes(f) ? f : v.mark, t = tableOf(m, v.table)!, cols = [pick.x, ...pick.y, pick.by].filter((n) => n && !/^none$/i.test(n)).map((n) => findCol(t, n)?.name ?? null);
     // A note about something that isn't in the picture has nothing to stand beside.
     const other = !!pick.y.length && !!v.y.length && !pick.y.some((n) => findCol(t, n)); return finish(m, other ? { ...pick, note: "" } : pick, v, mark, undefined, [], misses, cols, "code", q); }
-  const says = named(m, v, titles) ?? own(m, v, v.mark)?.title ?? finding(m, v, v.mark)?.title;
+  const says = named(m, v, titles) ?? own(m, v, v.mark)?.title ?? finding(m, v, v.mark, compose(m, v, { origin: "code", ids: m.ids }).recipe.centre)?.title;
   return withOwn(m, v, v.mark, done(m, compose(m, v, { origin: "code", ids: m.ids, ...(says ? { words: { title: says, names: {} } } : {}) }), misses, [...(says ? [] : [TITLE_ASK]), ...q]));
 }
 export function bySimple(m: Settled, misses: Miss[] = [], pick?: Pick): Outcome {
