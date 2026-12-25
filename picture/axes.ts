@@ -262,16 +262,29 @@ export function levelLines(p: Picture, b: Box, least: number): Level[] {
   const out: Level[] = [],
     m = Math.max(3, Math.round(p.w / 260));
   for (let y = Math.max(1, Math.floor(b.t)); y < Math.min(p.h - 1, b.b); y++) {
+    // Only stretches of some length count: a printed label beside the axis has short level strokes of its own.
     let l = -1,
       r = -1,
-      n = 0;
+      n = 0,
+      s = -1,
+      last = -9;
+    const end = () => {
+      if (s >= 0 && last - s >= 14) {
+        if (l < 0) l = s;
+        r = last + 1;
+        n += last + 1 - s;
+      }
+    };
     for (let x = Math.max(0, Math.floor(b.l)); x < Math.min(p.w, b.r); x++) {
       const c = p.at(x, y);
       if (far(c, p.at(x, y - m)) <= EDGE || far(c, p.at(x, y + m)) <= EDGE) continue;
-      if (l < 0) l = x;
-      r = x + 1;
-      n++;
+      if (x - last > 2) {
+        end();
+        s = x;
+      }
+      last = x;
     }
+    end();
     if (r - l >= least && n >= 0.35 * (r - l) && n >= 0.5 * least) out.push({ y, l, r, share: n / (r - l) });
   }
   return out;

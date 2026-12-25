@@ -141,7 +141,7 @@ export const FORM_RULES: Record<Form, FormRule> = {
 /* ------------------------------------------------------------------------------------------ */
 
 /** Where a table came from, printed under the graph ("Read from sessions.csv, 208 rows"). */
-export const SOURCE_KINDS = ["csv", "sheet", "notebook", "doc-table", "pdf-table", "pdf-figure", "references", "typed"] as const;
+export const SOURCE_KINDS = ["csv", "sheet", "notebook", "doc-table", "pdf-table", "pdf-figure", "picture", "references", "typed"] as const;
 export const SourceSchema = z.object({
   kind: z.enum(SOURCE_KINDS),
   /** The file's name as uploaded; empty for values typed into the editor. */

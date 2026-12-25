@@ -81,3 +81,119 @@ export function shaken(t: Truth, seed: number, px = 8, part = 0.02): PictureAnsw
   for (const b of a.boxes) [b.low, b.lowerQuarter, b.middle, b.upperQuarter, b.high] = [v(b.low), v(b.lowerQuarter), v(b.middle), v(b.upperQuarter), v(b.high)];
   return a;
 }
+
+/* ---------------- how right a reading is ---------------- */
+import { labelDay, labelNumber } from "../picture/axes";
+import type { Read } from "../picture/measure";
+export type Score = { read: boolean; of: number; right: number; worst: number; missed: number; made: number; wrong: number; ends: number; endsRight: number; endsOf: number };
+
+/**
+ * A mark is right when it stands within 1% of the axis, or one pixel, of the true one on both axes. A line drawn without marks is right where
+ * the reading of it passes a true point that close. A reading with no true mark near it is made up; one near but not right is wrong.
+ */
+export function score(t: Truth, got: Read): Score {
+  const none = { read: false, of: t.marks.length + (t.boxes?.length ?? 0) * 5, right: 0, worst: 0, missed: 0, made: 0, wrong: 0, ends: 0, endsRight: 0, endsOf: 0 };
+  if (!got.sure) return none;
+  const tens = t.y.type === "a scale of tens",
+    valueAt = (k: Tick) => k.px ?? 0,
+    f = (v: number) => (tens ? Math.log10(v) : v),
+    side = t.sideways ? "px" : "py",
+    yT = t.y.ticks.map((q) => ({ v: f(labelNumber(q.says)!), p: q[side]! })),
+    ySpan = Math.abs(yT[yT.length - 1]!.v - yT[0]!.v),
+    yPx = ySpan / Math.abs(yT[yT.length - 1]!.p - yT[0]!.p),
+    yOk = Math.max(0.01 * ySpan, yPx) * 1.0001,
+    out: Score = { ...none, read: true };
+  void valueAt;
+  const errs: number[] = [],
+    note = (e: number) => {
+      errs.push(e / ySpan);
+      if (e <= yOk) out.right++;
+      else if (e <= 0.05 * ySpan) out.wrong++;
+      return e <= 0.05 * ySpan;
+    };
+  if (t.boxes) {
+    for (const b of t.boxes) {
+      const g = got.boxes.find((q) => q.name === b.x);
+      if (!g) {
+        out.missed += 5;
+        continue;
+      }
+      [b.low, b.q1, b.middle, b.q3, b.high].forEach((v, k) => note(Math.abs(v - g.values[k]!)) || out.missed++);
+      for (const v of b.loose) {
+        out.endsOf++;
+        if (g.out.some((o) => Math.abs(o - v) <= yOk)) out.endsRight++;
+      }
+      out.made += Math.max(0, g.out.length - b.loose.length);
+    }
+    out.worst = Math.max(...errs, 0);
+    return out;
+  }
+  const names = t.x.type === "names" || t.kind === "histogram",
+    num = (s: string | number) => (t.x.type === "dates" ? labelDay(String(s))! : Number(s)),
+    xT = t.x.ticks.map((q) => ({ v: names ? 0 : t.x.type === "dates" ? labelDay(q.says)! : labelNumber(q.says)!, p: q.px ?? q.py! })),
+    xSpan = Math.abs(xT[xT.length - 1]!.v - xT[0]!.v) || 1,
+    xOk = Math.max(0.01 * xSpan, xSpan / Math.abs(xT[xT.length - 1]!.p - xT[0]!.p)) * 1.0001,
+    line = t.sets.some((s) => s.drawn === "line");
+  const used = new Set<number>();
+  for (const m of t.marks) {
+    const own = got.readings.map((r, k) => ({ r, k })).filter((q) => q.r.set === m.set);
+    if (names) {
+      const g = own.find((q) => q.r.x === String(m.x));
+      if (g) used.add(g.k);
+      // A stretch with nothing in it at the very ends of a histogram can't be seen.
+      if (!g && t.kind === "histogram" && m.y === 0) out.of--;
+      else if (!g || !note(Math.abs(f(g.r.y) - f(m.y)))) out.missed++;
+      if (g && m.low !== undefined) endsScore(g.r, m);
+      continue;
+    }
+    if (line) {
+      const s = own.sort((a, b) => num(a.r.x) - num(b.r.x)),
+        x = num(m.x),
+        k = s.findIndex((q) => num(q.r.x) >= x - xOk);
+      let y: number | null = null;
+      if (k >= 0 && Math.abs(num(s[k]!.r.x) - x) <= xOk) y = s[k]!.r.y;
+      else if (k > 0) y = s[k - 1]!.r.y + ((s[k]!.r.y - s[k - 1]!.r.y) * (x - num(s[k - 1]!.r.x))) / (num(s[k]!.r.x) - num(s[k - 1]!.r.x));
+      if (y === null || !note(Math.abs(y - m.y))) out.missed++;
+      continue;
+    }
+    let best = { k: -1, d: Infinity };
+    for (const q of own) {
+      if (used.has(q.k)) continue;
+      const d = Math.hypot((num(q.r.x) - num(m.x)) / xSpan, (f(q.r.y) - f(m.y)) / ySpan);
+      if (d < best.d) best = { k: q.k, d };
+    }
+    if (best.k < 0 || best.d > 0.05) {
+      out.missed++;
+      continue;
+    }
+    used.add(best.k);
+    const r = got.readings[best.k]!,
+      ex = Math.abs(num(r.x) - num(m.x));
+    if (ex > xOk) {
+      out.wrong++;
+      errs.push(ex / xSpan);
+    } else note(Math.abs(f(r.y) - f(m.y)));
+    if (m.low !== undefined) endsScore(r, m);
+  }
+  function endsScore(r: Read["readings"][number], m: TruthMark) {
+    out.endsOf += 2;
+    if (r.low !== undefined && Math.abs(r.low - m.low!) <= yOk) out.endsRight++;
+    if (r.high !== undefined && Math.abs(r.high - m.high!) <= yOk) out.endsRight++;
+  }
+  if (line)
+    for (const r of got.readings) {
+      const s = t.marks.filter((m) => m.set === r.set),
+        x = num(r.x),
+        k = s.findIndex((m) => num(m.x) >= x - xOk),
+        a = s[k - 1],
+        b = s[k];
+      if (!b) out.made++;
+      else {
+        const y = !a || Math.abs(num(b.x) - x) <= xOk ? b.y : a.y + ((b.y - a.y) * (x - num(a.x))) / (num(b.x) - num(a.x));
+        if (Math.abs(y - r.y) > 0.02 * ySpan) out.made++;
+      }
+    }
+  else out.made = got.readings.length - used.size;
+  out.worst = Math.max(...errs, 0);
+  return out;
+}
