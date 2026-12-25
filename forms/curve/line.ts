@@ -1679,6 +1679,9 @@ export const line: Kind = {
       ny = cap(inWords(g, "y")),
       l = limit(g),
       who = C.length > 1 ? c.name : "";
+    // "Yes peaked at 46" is about nothing. A curve called yes or no can't be what a title is about, so the title says what the picture's highest reading was.
+    if (/^(?:y|yes|n|no|true|false)$/i.test(who.trim()))
+      return `The highest ${inWords(g, "y")} was ${say(Math.max(...C.map((p) => place(p, "max")!.y)), tidy(g, "y"), unitOf(g, "y"))}`;
     if (q?.kind === "proof")
       return `It started to give at ${sayPin(g, q)}${l && !l.most ? (valueOf(q) >= l.v ? `, over the ${say(l.v, l.dp, unitOf(g, "y"))} needed` : `, short of the ${say(l.v, l.dp, unitOf(g, "y"))} needed`) : ""}`;
     if (q?.kind === "half") return `${who || ny} was half way at ${sayPin(g, q)}`;

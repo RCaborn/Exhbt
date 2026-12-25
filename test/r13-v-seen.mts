@@ -87,6 +87,18 @@ is("a heading isn't said twice", headedOnce("Used again", "Used again: yes") ===
     t = g ? formOf("evens")!.count(new Graph(g.recipe, rowsOf(g)), true) : "";
   is("a bigger dot says what it has more of", /^A bigger dot has more \w+/.test(t) && !/behind it/.test(t), t);
 }
+// Two curves called yes and no: a title about "Yes" is about nothing.
+{
+  const of = (d: string, k: number) => Array.from({ length: 12 }, (_, i) => [i * 5, 20 + Math.round(k * Math.sin((i / 11) * 3) * 10) / 10, d]),
+    title = async (a: string, b: string) => {
+      const m = await material("fan.csv", [["Time (min)", "Temp (°C)", "Lid on"], ...of(a, 30), ...of(b, 12)], "# A cooling box\n\nI warmed a box with its lid on and off."),
+        g = drawn("curve", m, { title: "The box warmed and cooled again", rowIs: "reading", rowsAre: "readings" });
+      return g ? formOf("curve")!.own(new Graph(g.recipe, rowsOf(g))) : "no graph";
+    };
+  const t = await title("Yes", "No"), u = await title("Lid", "Bare");
+  is("no title is about a curve called Yes", /^The highest temp(?:erature)? was 49\.9\s?°C$/i.test(t), t);
+  is("near miss: a curve with a name of its own is what its title is about", /^Lid peaked at 49\.9\s?°C$/.test(u), u);
+}
 // The small ones behind an average are the theme's quiet ones, and those aren't what "large" is said of.
 for (const [quiet, want] of [
   ["disc", "Each large stroke or square averages 5 small ones."],
