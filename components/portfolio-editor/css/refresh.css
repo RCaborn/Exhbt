@@ -203,7 +203,9 @@
   }
   .pe-try-looks > label {
     position: relative;
-    flex: 0 0 var(--look, 4rem);
+    /* A width, and no flex-basis: Safari leaves a basis out when the dock works out how wide it is. */
+    flex: none;
+    width: var(--look, 4rem);
     text-align: center;
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-medium);

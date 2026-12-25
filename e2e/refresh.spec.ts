@@ -1200,6 +1200,11 @@ test.describe("At other sizes", () => {
       expect(least, `a thumb's width at ${width}`).toBeGreaterThanOrEqual(43.5);
     }
     expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth), "at 640 they are all in sight").toBeLessThanOrEqual(1);
+    for (const width of [900, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await settle(page);
+      expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth), `at ${width} too, where the dock is one row`).toBeLessThanOrEqual(1);
+    }
   });
 
   test("the dock is as wide as what is in it", async ({ page }) => {
