@@ -13,7 +13,7 @@ import { formOf, LIST } from "./forms/all";
 import type { Made, Told } from "./forms/types";
 import { isOffer, named } from "./offers";
 import { denied, othersOf } from "./denies";
-import { behindLong, entire } from "./entire";
+import { behindLong, entire, lessMost } from "./entire";
 import { deep, fromFile, saidLarge, onlyHere, unseen } from "./every";
 import { withOut } from "./out";
 import { bears, exceptNamed, marksOf, means, onlyTitle, tallied, type Around, type Fault } from "./means";
@@ -319,7 +319,14 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   if (!p.strong.length) { const l = safe(misses, "the row it is about", () => spoken(readAs(p!), look?.title?.answer === "false" ? look.title.better : p!.title), []); if (l?.length) p = { ...p, strong: l }; }
   let b = safe(misses, "the search", () => behind(readAs(p!), material) ?? behindLong(readAs(p!), material), null); if (b?.above) p = above(p);
   // Two rows of five say nothing of the other three: the table they stand in is drawn whole, and the title answers for all of it.
-  const more = safe(misses, "the whole table", () => entire(p!, b, paper, material), null); let read = look; if (more) { const against = more.added.length ? safe(misses, "the title and the whole table", () => denied(more.p, more.p.title, { others: othersOf(more.p, paper) }), null) : null; misses.push({ id: "entire", what: [more.added.length ? `rows added: ${more.added.join(", ")}` : "", more.filled.length ? `filled: ${more.filled.join(", ")}` : "", against ? `the title isn't true of them all: ${against}` : ""].filter(Boolean).join("; ") }); p = more.p; b = more.b ?? b; if (against && read) { const { title: _t, ...rest } = read; read = rest as Looked; } } const is = safe(misses, "the averages", () => middleOf(b, readAs(p!), material), undefined);
+  const more = safe(misses, "the whole table", () => entire(p!, b, paper, material), null); let read = look;
+  if (more) {
+    const no = (t: string) => safe(misses, "the title and the whole table", () => denied({ ...more.p, title: t }, t, { others: othersOf(more.p, paper) }), null), against = more.added.length ? no(more.p.title) : null, less = against ? lessMost(more.p.title) : null, own = less && !no(less) ? less : null; if (own) more.p.title = own;
+    misses.push({ id: "entire", what: [more.added.length ? `rows added: ${more.added.join(", ")}` : "", more.filled.length ? `filled: ${more.filled.join(", ")}` : "", against ? `the title isn't true of them all: ${against}${own ? `, and is without "most"` : ""}` : ""].filter(Boolean).join("; ") });
+    // The second look read the title over the few rows: what it said couldn't be seen may stand there now, and what it called true of those may not be.
+    p = more.p; b = more.b ?? b; if (read && more.added.length) { const { shown: _s, title: _t, ...rest } = read; read = (against ? rest : { ...rest, ...(_t ? { title: _t } : {}) }) as Looked; }
+  }
+  const is = safe(misses, "the averages", () => middleOf(b, readAs(p!), material), undefined);
   // The whole of what the numbers are parts of comes first; then the rows as they were given, and then the same numbers in another form, or only those the title is about, until one of them means something.
   const parts = whole(p, paper, material, misses), w1 = parts?.every ? stands(parts.every, misses, "the whole", door) : undefined;
   const drawRows = (q: Copied, what: string): { q: Copied; rows: Checked; flat?: Checked } | null => { const as = readAs(q), rows = safe(misses, what, () => plain(as, paper, read), null); if (!rows) return null; if (is && rows.recipe.form !== "whole" && what !== "how many of them") rows.recipe.each = is; if (q.kind === "whole" && rows.recipe.form !== "whole") { misses.push({ id: "shape", what: `${what}: this whole can't be drawn` }); return null; } const flat = stands(plainNames(largeOf(spelt(sided(rows, q), as), q)), misses, what, { ...door, p: q, title: undefined }); return { q, rows, ...(flat ? { flat } : {}) }; };

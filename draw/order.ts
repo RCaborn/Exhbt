@@ -27,6 +27,17 @@ const JOIN = /\b(?:or more|or less|or over|or under|or fewer|and over|and under|
 const TIME: Record<string, number> = book({ second: 1 / 60, sec: 1 / 60, s: 1 / 60, min: 1, minute: 1, hour: 60, hr: 60, h: 60, day: 1440, week: 10080, month: 43800, year: 525600 });
 const PERCENTILES = new Set([1, 5, 10, 20, 25, 50, 75, 80, 90, 95, 97.5, 99, 99.9]);
 
+/** Units that are the same measure in larger or smaller steps: 500 Hz stands below 1 kHz. */
+const KIN: readonly Record<string, number>[] = [
+  { hz: 1, khz: 1e3, mhz: 1e6, ghz: 1e9 }, { nm: 1e-6, "\u00b5m": 1e-3, um: 1e-3, mm: 1, cm: 10, m: 1e3, km: 1e6 }, { "\u00b5g": 1e-3, ug: 1e-3, mcg: 1e-3, mg: 1, g: 1e3, kg: 1e6 }, { "\u00b5l": 1e-3, ml: 1, cl: 10, l: 1e3, litre: 1e3, litres: 1e3 },
+  { mv: 1, v: 1e3, kv: 1e6 }, { ma: 1, a: 1e3 }, { mw: 1e-3, w: 1, kw: 1e3 }, { pa: 1, kpa: 1e3, mpa: 1e6, gpa: 1e9 }, { kb: 1, mb: 1e3, gb: 1e6, tb: 1e9 }, { nmol: 1e-3, "\u00b5mol": 1, umol: 1, mmol: 1e3, mol: 1e6 },
+];
+/** Names that are nothing but amounts, in two or more units of one family. */
+function onOne(names: readonly string[]): number[] | null {
+  const l = names.map((n) => /^(\d[\d,]*(?:\.\d+)?)\s*([a-z\u00b5]{1,6})$/i.exec(n.replace(/\u03bc/g, "\u00b5"))); if (!l.every(Boolean)) return null; const units = l.map((m) => m![2]!.toLowerCase()); if (new Set(units).size < 2) return null;
+  const k = KIN.find((q) => units.every((u) => Object.hasOwn(q, u))); if (!k) return null; const at = l.map((m, i) => Number(m![1]!.replace(/,/g, "")) * k[units[i]!]!); return new Set(at).size === at.length ? at : null;
+}
+
 /** Where each name stands on the scale they share, or null when they are things and not steps. */
 export function stepsOf(names: readonly string[]): number[] | null {
   if (names.length < 2) return null;
@@ -39,6 +50,7 @@ export function stepsOf(names: readonly string[]): number[] | null {
   for (const [cut, ok] of [[(w: string[]) => w.slice(0, -1), words.every((w) => w.length > 1 && w.at(-1) === last)], [(w: string[]) => w.slice(1), words.every((w) => w.length > 1 && w[0] === first)]] as const)
     if (ok) { const rest = words.map((w) => cut(w).join(" ")); for (const r of RANKS) if (rest.every((n) => r.test(n))) return names.map((_, i) => i); }
 
+  const one = onOne(clean); if (one) return one;
   const read = clean.map((n) => {
     const nums = [...n.matchAll(/(?<![\w.])-?\d[\d,]*(?:\.\d+)?|(?<=[a-z\u00a3$€<>~\u2264\u2265])\d[\d,]*(?:\.\d+)?/gi)].map((m) => ({ v: Number(m[0].replace(/,/g, "")), at: m.index }));
     const unit = (/\d\s*(seconds?|secs?|s|min(?:ute)?s?|hours?|hrs?|h|days?|weeks?|months?|years?)\b/i.exec(n)?.[1] ?? /(seconds?|secs?|min(?:ute)?s?|hours?|hrs?)\b/i.exec(n)?.[1] ?? "").toLowerCase().replace(/s$/, "");

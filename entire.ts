@@ -20,6 +20,12 @@ export type Entire = { p: Copied; b: Behind | null; /** The names of the rows th
 /** The most rows a list of names may hold. */
 export const MOST = 16;
 const low = (s: string) => squash(s).toLowerCase(), cap = (s: string) => (/^[a-z][A-Z]|^p\s?[=<>]/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1));
+/** What the codes of a file stand for, from a sheet or a table that lists them: any code the levels hold, beside words. */
+function told(paper: Paper, levels: string[]): Map<string, string[]> {
+  const out = new Map(meanings(paper.grids, paper.text)), l = new Set(levels.map(low));
+  for (const g of paper.grids) for (let c = 0; c < 3; c++) { const hit = g.cells.filter((r) => l.has(low(r[c] ?? "")) && /[A-Za-z]{3}/.test(r[c + 1] ?? "") && low(r[c + 1]!) !== low(r[c]!)); if (hit.length < Math.max(2, l.size * 0.6) || new Set(hit.map((r) => low(r[c]!))).size < hit.length || new Set(hit.map((r) => low(r[c + 1]!))).size < hit.length) continue; for (const r of hit) out.set(low(r[c]!), [squash(r[c + 1]!), ...(out.get(low(r[c]!)) ?? [])]); break; }
+  return out;
+}
 /** Answers that name no thing of their own: they were compared with nothing. */
 const NOBODY = /^(?:n\/?a|none given|not (?:known|given|stated|recorded|applicable|sure)|unknown|missing|blank|no (?:answer|reply|response|data)|prefer not to say|other|others|\?+|-+|x)$/i;
 /** "3" and "SIGN" tell a stranger nothing unless a key says what they are. */
@@ -45,8 +51,13 @@ const same = (v: number, c: Cell) => Math.abs(v - c.v) <= 0.5 * 10 ** -c.dp * (1
 
 /** The names the answer gave some levels, kept; the others as the file or its key says them. Null where a level can't be said to a stranger. */
 function called(levels: string[], had: string[], names: string[], key: Map<string, string[]>): string[] | null {
+  const own = had.map((h, i) => { const v = Number(/^(?:[a-z]+\s*)?(-?\d+(?:\.\d+)?)$/i.exec(h.trim())?.[1] ?? NaN), m = /^(-?\d[\d,]*(?:\.\d+)?)(\s*[A-Za-z%\u00b0\u00b5]\S*)$/.exec(names[i]!), w = m ? Number(m[1]!.replace(/,/g, "")) : NaN; return m && w === v ? { k: 1, u: m[2]! } : m && w * 1000 === v && /^\s*k/i.test(m[2]!) ? { k: 1000, u: m[2]! } : null; }), smalls = own.filter((o) => o?.k === 1), bigs = own.filter((o) => o?.k === 1000);
+  const units = own.length > 0 && own.every(Boolean) && smalls.length > 0 && new Set(smalls.map((o) => o!.u)).size === 1 && new Set(bigs.map((o) => o!.u)).size < 2 && bigs.every((o) => low(o!.u) === `k${low(smalls[0]!.u)}`) ? { small: smalls[0]!.u, big: bigs[0]?.u } : null;
   const at = (l: string) => had.findIndex((h) => low(h) === low(l)), bare = had.filter((h) => CODE.test(h.trim())).length, says = (l: string): string | null => {
-    const k = at(l); if (k >= 0) return names[k]!; const meant = key.get(low(l))?.[0]; if (meant && /[A-Za-z]{2}/.test(meant)) return cap(squash(meant.replace(/\s*\([^)]*\)\s*$/, ""))); if (!CODE.test(l.trim())) return cap(l);
+    const k = at(l); if (k >= 0) return names[k]!;
+    // A name the answer spells in units, 1 kHz for 1000, is followed by the rest: 4000 is 4 kHz, and 250 is 250 Hz.
+    const n = /^(?:[a-z]+\s*)?(-?\d+(?:\.\d+)?)$/i.exec(l.trim())?.[1]; if (n !== undefined && units) { const big = units.big && Math.abs(Number(n)) >= 1000 ? units.big : null; return big ? `${Number((Number(n) / 1000).toFixed(3))}${big}` : `${n}${units.small}`; }
+    const meant = key.get(low(l))?.[0]; if (meant && /[A-Za-z]{2}/.test(meant)) return cap(squash(meant.replace(/\s*\([^)]*\)\s*$/, ""))); if (!CODE.test(l.trim())) return cap(l);
     // 250 beside "63 Hz" and "1 kHz": the number takes the unit the answer gave its own.
     if (/^-?\d+(?:\.\d+)?$/.test(l.trim())) { const own = had.map((h, i) => { const s = /^(-?\d[\d,]*(?:\.\d+)?)\s*(\D.*)?$/.exec(names[i]!), before = /^(\D+?)\s*(-?\d[\d,]*(?:\.\d+)?)$/.exec(names[i]!); return s && Number(s[1]!.replace(/,/g, "")) === Number(h) ? { b: "", a: names[i]!.slice(s[1]!.length) } : before && Number(before[2]) === Number(h) ? { b: names[i]!.slice(0, names[i]!.length - before[2]!.length), a: "" } : null; }), one = own.find(Boolean); return one && own.every((o) => !o || o.a === one.a && o.b === one.b) ? `${one.b}${l.trim()}${one.a}` : null; }
     // The answer calls the others by their codes too, or the file has nothing else to call them.
@@ -64,7 +75,7 @@ function wide(b: Behind, m: Material): { all: string[]; had: string[]; split: (l
 /** The rest of the rows by the way the copied ones came back, and the gaps in those that were copied. */
 function workedOut(p: Copied, b: Behind, paper: Paper, m: Material): Entire | null {
   if (b.miss || b.hit < b.of || !["dots", "pairs", "sides", "lines"].includes(p.kind)) return null; const dp = p.across.length ? p.across.map((_, j) => Math.max(0, ...p.rows.map((r) => r.cells[j]?.dp ?? 0))) : [Math.max(0, ...p.rows.map((r) => r.cells[0]?.dp ?? 0))], shown = p.rows.flatMap((r) => r.cells).find((c) => !!c)!;
-  const w = wide(b, m), key = meanings(paper.grids, paper.text), out = p.kind !== "lines" && w ? w.all.filter((l) => !w.had.some((h) => low(h) === low(l)) && !NOBODY.test(l.trim()) && !isSum([l]) && !setAside(l, paper)) : [], levels = w && out.length && p.rows.length + out.length <= MOST ? w.all.filter((l) => out.includes(l) || w.had.some((h) => low(h) === low(l))) : null, names = levels ? called(levels, w!.had, p.rows.map((r) => r.name), key) : null;
+  const w = wide(b, m), key = told(paper, w?.all ?? []), out = p.kind !== "lines" && w ? w.all.filter((l) => !w.had.some((h) => low(h) === low(l)) && !NOBODY.test(l.trim()) && !isSum([l]) && !setAside(l, paper)) : [], levels = w && out.length && p.rows.length + out.length <= MOST ? w.all.filter((l) => out.includes(l) || w.had.some((h) => low(h) === low(l))) : null, names = levels ? called(levels, w!.had, p.rows.map((r) => r.name), key) : null;
   const plan: Copied = names ? { ...p, rows: names.map((name) => p.rows.find((r) => r.name === name) ?? { name, cells: dp.map(() => null) }) } : p, split = names ? { ...b, rows: w!.split(levels!) } : b, got = apart(split, plan, m); if (!got) return null;
   const added: string[] = [], filled: string[] = [], cells = new Map(got.cells.map((c) => [`${c.i}|${c.j}`, c])), rows = plan.rows.flatMap((r, i) => {
     const mine = p.rows.includes(r), l = dp.map((d, j): Cell | null => { const had = r.cells[j]; if (had) return had; const c = cells.get(`${i}|${j}`); if (!c || !c.rows.length || !Number.isFinite(c.v)) return null; const v = Number(c.v.toFixed(d)); if (mine) filled.push(p.across[j]?.name ?? r.name); return { v, dp: d, text: unitText(v.toFixed(d), shown, p) }; }); if (!mine) { if (l.some((c) => !c)) return []; added.push(r.name); } return [{ ...r, cells: l }];
@@ -91,4 +102,9 @@ export function entire(p: Copied, b: Behind | null, paper: Paper, m: Material): 
   const e = asWritten(p, paper) ?? (b ? workedOut(p, b, paper, m) : null); if (!e) return null;
   // The rows the answer took are the ones its finding is about, when it took one or two of many and picked neither out.
   const own = p.rows.map((r) => r.name); return { ...e, p: { ...e.p, ...(e.added.length && !p.strong.length && own.length <= 2 ? { strong: own } : {}) } };
+}
+
+/** "Signs and parking mattered most but were done badly", and three others mattered more: the sentence is true without its "most", and what is left is still a finding. Null where the word can't go. */
+export function lessMost(title: string): string | null {
+  const m = /\b(?:matter(?:ed|s)?|chang(?:ed|es)|improv(?:ed|es)|suffer(?:ed|s)|fad(?:ed|es)|help(?:ed|s)|gain(?:ed|s)|fell|falls|rose|rises|dropp?(?:ed|s)|grew|grows|wore|slowed|worsened|varied)(\s+(?:the\s+)?most)(?=\s*(?:$|[,;.]|(?:and|but|while|yet|after|when|once|in|on|at|under|with|over|by)\b))/i.exec(title); if (!m) return null; const at = m.index + m[0].length - m[1]!.length; return title.slice(0, at) + title.slice(at + m[1]!.length);
 }
