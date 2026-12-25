@@ -35,7 +35,7 @@ export function counted(over: string, test: string, rows: readonly string[], nam
   // "301 readings on 43 nights, folded onto one cycle", under "301 readings, one dot each."
   const m = new RegExp(`^(${N}) ((?:${W} )+?)(?=${AFTER})`, "iu").exec(line), of = m ? wordsOf(m[2]!) : []; if (m && has(seen, { n: value(m[1]!), of: stem(of[0]!) }) && of.every((w) => row.has(stem(w)))) { const left = line.slice(m[0].length); if (left.split(/\s+/).length > 2 && !LEANS.test(left.split(/[,;:.]/)[0]!)) line = left; }
   const again = !!inOver[0] && has([...countsIn(line, row), ...others], inOver[0]), one = new RegExp(`^${N} [^.,<]+, one (${W}) (each|for each [^.,<]+)\\.$`, "iu").exec(over);
-  return { over: !again ? over : bare ? "" : mark && /\b(?:average|median)s?\.$/.test(over) ? mark : one && rows[0] ? (one[2] === "each" ? `One ${one[1]} per ${rows[0]}.` : /* A dash for each answer, in rows that are the statements. */ `One ${one[1]} ${one[2]}.`) : over, test: line };
+  return { over: !again ? over : bare ? "" : mark && /\b(?:average|median)s?\.$/.test(over) ? mark : one && rows[0] ? (one[2] === "each" || rows.some((w) => one[2]!.toLowerCase() === `for each ${w.toLowerCase()}`) ? `One ${one[1]} per ${rows[0]}.` : /* A dash for each answer, in rows that are the statements. */ `One ${one[1]} ${one[2]}.`) : over, test: line };
 }
 
 /** What may follow a later number where the first count is the whole of it: "12 a lamp", "32 per group". Time isn't what was counted, unless the rows are weeks. After "30 springs; the others broke" the 30 are a part. */

@@ -325,7 +325,7 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   if (!p.strong.length) { const l = safe(misses, "the row it is about", () => spoken(readAs(p!), look?.title?.answer === "false" ? look.title.better : p!.title), []); if (l?.length) p = { ...p, strong: l }; }
   let b = safe(misses, "the search", () => behind(readAs(p!), material) ?? behindLong(readAs(p!), material), null); if (b?.above) p = above(p);
   // Two rows of five say nothing of the other three: the table they stand in is drawn whole, and the title answers for all of it.
-  const more = safe(misses, "the whole table", () => entire(p!, b, paper, material), null); let read = look;
+  const more = safe(misses, "the whole table", () => { const e = entire(p!, b, paper, material); /* Two weeks of a run that is all in the file: the run is drawn, with these two marked on it. */ return e?.added.length && b && !b.miss && runOf(p!, b, material, paper).run ? null : e; }, null); let read = look;
   if (more) {
     const no = (t: string) => safe(misses, "the title and the whole table", () => denied({ ...more.p, title: t }, t, { others: othersOf(more.p, paper) }), null), against = more.added.length ? no(more.p.title) : null, less = against ? lessMost(more.p.title) : null, own = less && !no(less) ? less : null; if (own) more.p.title = own;
     misses.push({ id: "entire", what: [more.added.length ? `rows added: ${more.added.join(", ")}` : "", more.filled.length ? `filled: ${more.filled.join(", ")}` : "", against ? `the title isn't true of them all: ${against}${own ? `, and is without "most"` : ""}` : ""].filter(Boolean).join("; ") });
