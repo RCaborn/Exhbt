@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe graphport e1"
+run-name: "probe graphport e2"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 4)"
+    name: "probe (${{ matrix.shard }} of 1)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2,3,4]
+        shard: [1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,4 +32,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test e2e/graphs-answers.spec.ts e2e/graphs-averages.spec.ts e2e/graphs-called.spec.ts e2e/graphs-codes.spec.ts e2e/graphs-draw-all.spec.ts e2e/graphs-edit.spec.ts e2e/graphs-facts.spec.ts e2e/graphs-files.spec.ts e2e/graphs-finding.spec.ts e2e/graphs-form-agree.spec.ts e2e/graphs-form-band.spec.ts e2e/graphs-form-boxes.spec.ts e2e/graphs-form-build.spec.ts e2e/graphs-form-cases.spec.ts e2e/graphs-form-classes.spec.ts e2e/graphs-form-clock.spec.ts e2e/graphs-form-control.spec.ts e2e/graphs-form-curve.spec.ts e2e/graphs-form-evens.spec.ts e2e/graphs-form-events.spec.ts e2e/graphs-form-field.spec.ts e2e/graphs-form-fitted.spec.ts e2e/graphs-form-grid.spec.ts e2e/graphs-form-net.spec.ts e2e/graphs-form-orbit.spec.ts e2e/graphs-form-panels.spec.ts e2e/graphs-form-path.spec.ts e2e/graphs-form-piles.spec.ts e2e/graphs-form-placed.spec.ts e2e/graphs-form-places.spec.ts e2e/graphs-form-prices.spec.ts e2e/graphs-form-pyramid.spec.ts e2e/graphs-form-quarters.spec.ts e2e/graphs-form-ranges.spec.ts e2e/graphs-form-ranked.spec.ts e2e/graphs-form-scale.spec.ts e2e/graphs-form-sift.spec.ts e2e/graphs-form-spans.spec.ts e2e/graphs-form-stay.spec.ts e2e/graphs-form-sweep.spec.ts e2e/graphs-form-texture.spec.ts e2e/graphs-form-thirds.spec.ts e2e/graphs-form-tree.spec.ts e2e/graphs-form-volcano.spec.ts e2e/graphs-forms-one.spec.ts e2e/graphs-forms.spec.ts e2e/graphs-four-corners.spec.ts e2e/graphs-haiku.spec.ts e2e/graphs-hostile.spec.ts e2e/graphs-keeping.spec.ts e2e/graphs-kept.spec.ts e2e/graphs-left-far.spec.ts e2e/graphs-making.spec.ts e2e/graphs-means.spec.ts e2e/graphs-middles.spec.ts e2e/graphs-names-in.spec.ts e2e/graphs-names.spec.ts e2e/graphs-offers.spec.ts e2e/graphs-own-edit.spec.ts e2e/graphs-own-road.spec.ts e2e/graphs-page.spec.ts e2e/graphs-places-sets.spec.ts e2e/graphs-planning.spec.ts e2e/graphs-preamble.spec.ts e2e/graphs-printed.spec.ts e2e/graphs-protected.spec.ts e2e/graphs-reading-page.spec.ts e2e/graphs-reading.spec.ts e2e/graphs-recast-spots.spec.ts e2e/graphs-recast.spec.ts e2e/graphs-round10-change.spec.ts e2e/graphs-round10-commas.spec.ts e2e/graphs-round10-contrast.spec.ts e2e/graphs-round10-every.spec.ts e2e/graphs-round10-finished.spec.ts e2e/graphs-round10-grid.spec.ts e2e/graphs-round10-maps.spec.ts e2e/graphs-round10-phone.spec.ts e2e/graphs-round10-tiles.spec.ts e2e/graphs-round10-units.spec.ts e2e/graphs-round10-words.spec.ts e2e/graphs-round11-e.spec.ts e2e/graphs-round11-g.spec.ts e2e/graphs-round12-again.spec.ts e2e/graphs-round12-forms.spec.ts e2e/graphs-round12-set.spec.ts e2e/graphs-round12.spec.ts e2e/graphs-round3.spec.ts e2e/graphs-round3b.spec.ts e2e/graphs-round4-join.spec.ts e2e/graphs-round4-judge.spec.ts e2e/graphs-round4-last.spec.ts e2e/graphs-round4-read.spec.ts e2e/graphs-round4-say.spec.ts e2e/graphs-round4-server.spec.ts e2e/graphs-round5-behind.spec.ts e2e/graphs-round5-copied.spec.ts e2e/graphs-round5-drawn.spec.ts e2e/graphs-round5-every.spec.ts e2e/graphs-round5-fair.spec.ts e2e/graphs-round5-graph.spec.ts e2e/graphs-round5-held.spec.ts e2e/graphs-round5-judged.spec.ts e2e/graphs-round5-judged2.spec.ts e2e/graphs-round5-look.spec.ts e2e/graphs-round5-mends.spec.ts e2e/graphs-round5-paper.spec.ts e2e/graphs-round5-plain.spec.ts e2e/graphs-round5-prove.spec.ts e2e/graphs-round5-runs.spec.ts e2e/graphs-round5-sceptic.spec.ts e2e/graphs-round5-seen.spec.ts e2e/graphs-round5-splits.spec.ts e2e/graphs-round5-tables.spec.ts e2e/graphs-round5-throws.spec.ts e2e/graphs-round5-times.spec.ts e2e/graphs-round5-titles.spec.ts e2e/graphs-round5-told.spec.ts e2e/graphs-round5-word.spec.ts e2e/graphs-round6-d.spec.ts e2e/graphs-round6-e.spec.ts e2e/graphs-round6-l.spec.ts e2e/graphs-round6-left.spec.ts e2e/graphs-round6-lines.spec.ts e2e/graphs-round6-n.spec.ts e2e/graphs-round6-review.spec.ts e2e/graphs-round6-rows.spec.ts e2e/graphs-round6-s.spec.ts e2e/graphs-round6-tiles.spec.ts e2e/graphs-round6-together.spec.ts e2e/graphs-round6-w.spec.ts e2e/graphs-round6-words.spec.ts e2e/graphs-round8-drawn.spec.ts e2e/graphs-round9-main.spec.ts e2e/graphs-rows.spec.ts e2e/graphs-scale-names.spec.ts e2e/graphs-sceptic.spec.ts e2e/graphs-sides.spec.ts e2e/graphs-small-tables.spec.ts e2e/graphs-small.spec.ts e2e/graphs-sums.spec.ts e2e/graphs-switch.spec.ts e2e/graphs-whole-table.spec.ts e2e/graphs-whole.spec.ts e2e/graphs-worked.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test e2e/graphs-switch.spec.ts e2e/graphs-form-places.spec.ts e2e/graphs-round10-maps.spec.ts e2e/graphs-recast.spec.ts e2e/graphs-files.spec.ts e2e/graphs-round12-set.spec.ts e2e/graphs-form-clock.spec.ts --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000

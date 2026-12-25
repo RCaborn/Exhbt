@@ -1,7 +1,8 @@
 import { formOf } from "./forms/all";
 import type { Offer } from "./forms/types";
 import type { MoreForm } from "./recipe";
-import { finished, type Material } from "./read-all";
+import { finished } from "./finish";
+import type { Material } from "./read-all";
 import type { RawTable } from "./read";
 import { toTable, type Table } from "./table";
 import { READINGS } from "./recast/index";

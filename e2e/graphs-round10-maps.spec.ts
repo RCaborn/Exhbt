@@ -2,7 +2,7 @@ import { test } from "@playwright/test";
 import { planOf } from "../lib/graphs/graph5";
 import { places } from "../lib/graphs/forms/places";
 import { coastOf, onGrid } from "../lib/graphs/forms/coast";
-import { layout } from "../components/graphs/draw";
+import { layout, type Checked } from "../components/graphs/draw";
 import { figure } from "../components/graphs/draw/figure";
 import { is } from "./graphs";
 
@@ -12,23 +12,23 @@ test("round10-maps", async () => {
   const q = () => (z = (z * 16807) % 2147483647) / 2147483647,
     csv = (r: (string | number)[][]) => r.map((x) => x.join(",")).join("\n"),
     told0 = { measure: "", rowIs: "", rowsAre: "", strong: [] as string[] };
-  async function make(files: [string, string][], told: object, says: string): Promise<Graph | null> {
+  async function make(files: [string, string][], told: object, says: string): Promise<Checked | null> {
     const { paper } = await planOf(files.map(([name, s]) => ({ name, bytes: new TextEncoder().encode(s) })));
     for (const t of paper.m.tables)
       for (const o of places.offers!(t, paper.m))
         if (o.says.includes(says)) {
           const r = places.fromFile!(o, { ...told0, title: "", ...told }, paper.m);
-          return "miss" in r ? null : (r.g as Graph);
+          return "miss" in r ? null : (r.g as Checked);
         }
     return null;
   }
-  const page = (g: Graph) =>
+  const page = (g: Checked) =>
       figure(g, [340, 720], { id: "q" })
         .html.replace(/<[^>]+>/g, " ")
         .replace(/&nbsp;|\u00a0/g, " ")
         .replace(/\s+/g, " "),
-    sets = (g: Graph) => (g.recipe as unknown as { set?: Record<string, unknown> }).set ?? {},
-    notes = (g: Graph) => (g.recipe.notes ?? []).join(" ");
+    sets = (g: Checked) => (g.recipe as unknown as { set?: Record<string, unknown> }).set ?? {},
+    notes = (g: Checked) => (g.recipe.notes ?? []).join(" ");
   const near = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   is("London is where the national grid has it", near(onGrid(-0.1278, 51.5074, false), [530, 180.4]) < 0.5);
   is("Belfast is where Ireland's grid has it", near(onGrid(-5.93, 54.597, true), [333.8, 374.1]) < 0.5);
