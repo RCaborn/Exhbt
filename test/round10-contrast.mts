@@ -1,14 +1,6 @@
 // A reader's contrast theme: every word in the system's own text colour, on the system's own ground, over whatever colours the page's look brought, and four shades that still differ.
 import { GRAPH_CSS } from "../draw/css";
-let ok = 0,
-  bad = 0;
-const is = (what: string, yes: boolean) => {
-  if (yes) ok++;
-  else {
-    bad++;
-    console.log(`FAILED ${what}`);
-  }
-};
+import { end, is } from "./ok";
 const at = GRAPH_CSS.indexOf("@media (forced-colors:active)"),
   block = GRAPH_CSS.slice(at, GRAPH_CSS.indexOf("@media", at + 5)),
   own = /\.gx-figure,\.gx\{([^}]*)\}/.exec(block)?.[1] ?? "",
@@ -39,5 +31,4 @@ is(
 for (const [, rule, body] of GRAPH_CSS.matchAll(/([^{}]*\.gx-(?:t|mute|title|each|foot)[^{}]*)\{([^{}]*)\}/g))
   for (const [, c] of body!.matchAll(/(?:^|;)(?:fill|color):([^;]+)/g))
     is(`${rule!.trim().slice(0, 60)}: ${c}`, /var\(--|inherit|currentColor|none/.test(c!));
-console.log(`${ok} passed, ${bad} failed`);
-if (bad) process.exit(1);
+end();

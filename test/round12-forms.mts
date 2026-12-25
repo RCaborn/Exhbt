@@ -1,5 +1,6 @@
 /** The forms' own faults of round 12: a name on every dark line, no words over words, odds never read as chances, and words on every tile that has room for them. */
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { layout, speak, table, type Checked } from "../draw";
 import { formOf, LIST, read } from "../forms/all";
 import { fetchForm } from "../forms/one";
@@ -10,7 +11,7 @@ import type { PlotData } from "../recipe";
 import { covered, faults } from "./clear";
 import { end, is } from "./ok";
 import { LOOKS } from "./looks";
-import { OWN } from "./where";
+import { KEPT, OWN } from "./where";
 
 const own = JSON.parse(readFileSync(OWN, "utf8")) as (Checked & { id: string })[],
   get = (id: string) => own.find((g) => g.id === id)!,
@@ -218,7 +219,7 @@ for (const [, w, height] of W) {
 
 /* the forms no real project had used when the site was built: each has all the others have */
 const ten: Record<string, Checked | undefined> = Object.fromEntries(
-  (JSON.parse(readFileSync(new URL("./forms-ten.json", import.meta.url), "utf8")) as Checked[]).map((g) => [g.recipe.form, g]),
+  (JSON.parse(readFileSync(join(KEPT, "forms-ten.json"), "utf8")) as Checked[]).map((g) => [g.recipe.form, g]),
 );
 for (const form of ["volcano", "orbit", "pyramid", "boxes", "control", "prices", "classes", "band", "evens", "quarters"]) {
   const g = ten[form]!,
