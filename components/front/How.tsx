@@ -20,11 +20,11 @@ const NOTES: ReactNode[] = [
 const NOTES_NOW = ["The question it set out to answer.", "What they did, in order.", "The main result, with every value printed."];
 
 const { checkedOn } = demoExhbts.find((e) => e.slug === "power-demand")!;
-/** What each tick on a project says and no more, in the eight new looks' words and, as `now`, in the earlier looks': lib/exhbt/verify.ts and validateForPublish (lib/exhbt/blocks.ts) are what is checked. */
+/** What each tick on a project says and no more, in the eight new looks' words and, as `now`, in the earlier looks': lib/exhbt/verify.ts and validateForPublish (lib/exhbt/blocks.ts) are what is checked. The new looks draw no tick for our own checks, so they stand under the list. */
 const TICKS = [
-  { name: "Alex confirmed every number", now: "Confirmed by Alex", means: "Alex ticked “This is my work, and the numbers are true”." },
+  { name: `Alex confirmed every number, ${checkedOn}`, now: "Confirmed by Alex", means: "Alex ticked “This is my work, and the numbers are true”." },
   { name: "Source attached", now: "Source attached", means: "There’s a file or a link to open. We don’t check what’s in it." },
-  { name: `Exhbt checked none was missed, ${checkedOn}`, now: `Checked by exhbt, ${checkedOn}`, means: "That day it kept to our length limits, no number was left flagged, and Alex had confirmed it." },
+  { name: null, now: `Checked by exhbt, ${checkedOn}`, means: "That day it kept to our length limits, no number was left flagged, and Alex had confirmed it." },
 ];
 
 const NOT_CHECKED = [
@@ -52,8 +52,8 @@ export function How({ told = frontStory() }: { told?: boolean }) {
           What the ticks mean
         </h2>
         <dl className="front-ticks">
-          {TICKS.map(({ name, now, means }) => (
-            <div key={name} data-nosnippet="">
+          {TICKS.filter((t) => !told || t.name).map(({ name, now, means }) => (
+            <div key={now} data-nosnippet="">
               <dt>
                 <svg viewBox="0 0 22 22" aria-hidden focusable="false">
                   <circle cx="11" cy="11" r="11" />
@@ -65,7 +65,12 @@ export function How({ told = frontStory() }: { told?: boolean }) {
             </div>
           ))}
         </dl>
-        {told && <p className="front-fact">Some pages still say “Confirmed by” and “Checked by exhbt”.</p>}
+        {told && (
+          <p className="front-fact">
+            Before a project goes live we check that it keeps to our length limits and that no number is left flagged. Some pages say “Confirmed by” and “Checked by exhbt”
+            instead.
+          </p>
+        )}
       </section>
 
       <section aria-labelledby="not-checked" className="front-read-part">

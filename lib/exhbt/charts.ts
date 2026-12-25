@@ -554,6 +554,8 @@ export function unitOnce(c: { title: string; yTitle?: string; unit?: string }): 
 
 /** Whether an axis's title says the unit already, so the values along it needn't: "3.58" under "Bare width (m)". A sign such as % or £ stays. */
 export const saidByAxis = (axis: string | undefined, unit: string | undefined): boolean => Boolean(axis && unit && /^\p{L}/u.test(unit) && saysIt(axis, unit));
+/** Whether a graph's title already says what its values measure, word for word: "Vitamin C by storage, mg per 100 cm3" over "mg per 100 cm3". */
+export const saidByTitle = (title: string, axis: string): boolean => saysIt(title, axis);
 
 /* ---------------- The places along a line graph ---------------- */
 

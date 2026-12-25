@@ -34,7 +34,7 @@ On 25 Dec 2026, 12 of 12 blind judges (nine students, three employers) liked a f
 - `components/exhbt/StoryLine.tsx` draws the line everywhere: the project page, a Full tile and a page for a job. It has no script and measures nothing, so the server sends it finished.
 - On a phone the facts and the checks come after the story. A laptop keeps its side column.
 - On paper everything is open, on one sheet of A4, in the graph's own column. How the data was read is left off the sheet.
-- In the eight new looks the ticks say "Kofi confirmed every number" and "Exhbt checked none was missed, 25 Dec 2026". The earlier looks keep "Confirmed by Kofi" and "Checked by exhbt, 25 Dec 2026", since those pages are other people's already.
+- In the eight new looks the ticks say "Kofi confirmed every number, 25 Dec 2026" and, when there is one, "Source attached". What we check ourselves is a link under them, "What Exhbt checks". We first said it as a tick, "Exhbt checked none was missed", and all nine made-up students and the employers who read it took it for something it wasn't. The earlier looks keep "Confirmed by Kofi" and "Checked by exhbt, 25 Dec 2026", since those pages are other people's already.
 
 ## Where the line meets the graph
 

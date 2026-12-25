@@ -404,9 +404,9 @@ test.describe("in the exhbt editor", () => {
     await expect(finish.locator("[data-finish-form]")).toHaveAttribute("data-finish-form", "dialog");
     await expect(finish.getByRole("heading", { level: 2, name: liveLine(false, false) })).toBeFocused();
     // The exhbt's own facts: its author's first name, its file, its address and its link.
-    const owner = (await page.locator('[data-editor="page"] article').getByText(/ confirmed every number$/).first().textContent())!.trim();
+    const owner = (await page.locator('[data-editor="page"] article').getByText(/ confirmed every number/).first().textContent())!.trim().replace(/, \d{1,2} \w{3} \d{4}$/, "");
     expect(owner).toMatch(/^\S+ confirmed every number$/);
-    await expect(finish.locator("[data-finish-check]")).toHaveText([owner, ...(openBankingDoc.evidence ? ["Source attached"] : []), "Exhbt checked none was missed"]);
+    await expect(finish.locator("[data-finish-check]")).toHaveText([owner, ...(openBankingDoc.evidence ? ["Source attached"] : [])]);
     const href = (await finish.getByRole("link", { name: "View it" }).getAttribute("href"))!;
     expect(href).toMatch(new RegExp(`^/p/${user}/[a-z0-9-]+$`));
     const slug = href.split("/").pop()!;

@@ -181,7 +181,7 @@ test.describe("the exhbt editor", () => {
     await fillValid(page, "Would a second till help at lunch?");
     await waitForSave(page);
     // A draft first: never published, so never checked. The editing page and the preview both say so, with the empty mark.
-    const checked = (root: ReturnType<typeof visitorRegion>) => root.locator('[data-checks] li:has-text("Check"), [data-checks] li:has-text("checked none")');
+    const checked = (root: ReturnType<typeof visitorRegion>) => root.locator('[data-checks] li:has-text("Check"), [data-checks] li:has-text(" confirmed every number, ")');
     const editing = page.locator('[data-editor="page"][data-ready="true"] article[data-exhbt-page]').first();
     await expect(checked(editing)).toHaveText("Checked when published");
     await expect(checked(editing)).not.toHaveAttribute("data-done");
@@ -200,9 +200,9 @@ test.describe("the exhbt editor", () => {
     await closeSheet(page);
     // Published now: both views say when, as the public page does.
     const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
-    await expect(checked(editing)).toHaveText(`Exhbt checked none was missed, ${today}`);
+    await expect(checked(editing)).toHaveText(`Vera confirmed every number, ${today}`);
     await seeAsVisitor(page, true);
-    await expect(checked(visitorRegion(page))).toHaveText(`Exhbt checked none was missed, ${today}`);
+    await expect(checked(visitorRegion(page))).toHaveText(`Vera confirmed every number, ${today}`);
     // What each page is made of: the elements and their classes in order (headings sit one level lower in the editor), and the words.
     const read = () =>
       page.locator("article[data-exhbt-page]").evaluate((a) => ({
@@ -214,7 +214,7 @@ test.describe("the exhbt editor", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Would a second till help at lunch?" })).toBeVisible();
     const publicPage = await read();
     expect(publicPage.words).toContain("Save as PDF");
-    expect(publicPage.words).toContain("Exhbt checked none was missed");
+    expect(publicPage.words).toContain("Vera confirmed every number");
     expect(preview.words).toBe(publicPage.words);
     expect(preview.shape).toEqual(publicPage.shape);
   });
