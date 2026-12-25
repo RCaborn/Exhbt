@@ -22,10 +22,12 @@ const BAD = /duplicat|exclu|remov|withdr|drop(?:ped)?[\s_-]?out|reject|ineligib|
 /* ---------------- a log: a row for each record ---------------- */
 
 const raw = (c: Col, i: number): string => { const w = squash(c.raw[i] ?? ""); return !w || isGap(w) && !/^(?:no|n|none)$/i.test(w) ? "" : w; };
+/** Marks out of five, or how far somebody agrees: a 1 there is no yes. */
+const scored = (v: Set<string>): boolean => { const n = [...v].filter((w) => /^\d+$/.test(w)); return n.length > 2 && n.some((w) => Number(w) > 1); };
 type Stage = { c: Col; from: number[]; pass: number[] };
 /** The chain of columns in which each one lets through only some of those the last one did. */
 export function logOf(t: Table, rowsAre = "rows"): Sifted | null {
-  if (t.n < 10) return null; const all = kept(t), cols = t.cols.filter((c) => !c.made && c.type !== "date" && (() => { const v = new Set<string>(); for (const i of all) { const w = raw(c, i); if (w) v.add(w.toLowerCase()); if (v.size > 6) return false; } return v.size > 0; })()); if (cols.length < 2 || cols.length > 24) return null;
+  if (t.n < 10) return null; const all = kept(t), cols = t.cols.filter((c) => !c.made && c.type !== "date" && (() => { const v = new Set<string>(); for (const i of all) { const w = raw(c, i); if (w) v.add(w.toLowerCase()); if (v.size > 6) return false; } return v.size > 0 && !scored(v); })()); if (cols.length < 2 || cols.length > 24) return null;
   const passes = (c: Col, i: number): boolean => { const w = raw(c, i); return BAD.test(c.name) ? !w || NEG.test(w) && !/^(?:excl|reject|removed|withdr|dropped|lost)/i.test(w) : POS.test(w); };
   const step = (P: number[], c: Col, first: boolean): number[] | null => {
     const Q = P.filter((i) => passes(c, i)); if (!Q.length || Q.length === P.length || !P.every((i) => { const w = raw(c, i); return BAD.test(c.name) || POS.test(w) || NEG.test(w) || !!w; }) && !BAD.test(c.name)) return null; if (first) return Q;
@@ -65,7 +67,7 @@ export function stagesOf(t: Table): Sifted | Odd | null {
 const clean = (w: string): string => soft(squash(w).replace(/\s*\(n\s*=?\s*\)?$/i, "").replace(/[:.]$/, "").replace(/^\d+[.)]\s+/, ""));
 /** Names and counts one under another, those who stayed and those who went mixed. `known`: the table says that these are stages. */
 function walked(words: string[], V: number[], known: boolean): Sifted | Odd | null {
-  let cur = V[0]!, sure = 0, told = false, loose = 0; const steps = [words[0]!], ways: Way[] = [], way = (k: number): Way => ({ name: words[k]!, at: steps.length - 1, n: V[k]! });
+  let cur = V[0]!, sure = 0, told = false, loose = 0; if (cur < 1) return null; const steps = [words[0]!], ways: Way[] = [], way = (k: number): Way => ({ name: words[k]!, at: steps.length - 1, n: V[k]! });
   // "Left out 48", and under it the reasons that come to 48: how many rows they are.
   const parts = (k: number): number => { let n = 0, j = k + 1; while (j < V.length && n < V[k]!) n += V[j++]!; return n === V[k]! && j - k > 2 ? j - k - 1 : 0; };
   // Those who went, as far as the count that is left once they are taken off. The sums settle which rows they are, whatever they are called.
@@ -80,7 +82,8 @@ function walked(words: string[], V: number[], known: boolean): Sifted | Odd | nu
   // Two sums that come out are no accident. One is, now and then, in any list that runs down.
   if (steps.length < 3 || !known && (loose > 0 || sure < 2 && !(sure && told))) return null; return settle(steps, ways, cur);
 }
-function settle(steps: string[], ways: Way[], end: number): Sifted | null {
+function settle(steps: string[], all: Way[], end: number): Sifted | null {
+  const ways = all.filter((w) => w.n > 0);
   // A count that nobody left before is the same people under another name.
   const at = [...new Set(ways.map((w) => w.at))].sort((a, b) => a - b); if (at.length < 2) return null; const names = [steps[at[0]!]!, ...at.slice(1).map((k) => steps[k]!), steps.at(-1)!], out: Way[] = [];
   for (const w of ways) if (w.n > 0) out.push({ ...w, at: at.indexOf(w.at), name: out.some((q) => q.name === w.name) ? `${w.name}, after ${steps[w.at]!}` : w.name }); const last = names.at(-1)!; return { steps: apart(names), ways: [...out, { name: out.some((q) => q.name === last) ? `${last} at the end` : last, at: at.length, n: end }] };
@@ -106,7 +109,7 @@ export function proseOf(text: string, names: ReadonlyMap<number, string> = new M
       for (let a = i + 1; a < Math.min(T.length, j + 5); a++) { if (a === j) continue; let n = 0; const outs: number[] = []; for (let q = a; q < Math.min(T.length, a + 8) && n < gap; q++) { if (q === j || !T[q]!.out) break; n += T[q]!.v; outs.push(q); } if (n === gap) return { from: i, to: j, outs }; } }
     return null;
   };
-  for (let i = 0; i < T.length; i++) { if (T[i]!.out || T[i]!.v < 8) continue; const legs: Leg[] = []; for (let k = i; ;) { const l = next(k); if (!l) break; legs.push(l); k = l.to; } const big = (q: Leg[]) => (q.length ? T[q[0]!.from]!.v : 0); if (legs.length > best.length || legs.length === best.length && big(legs) > big(best)) best = legs; }
+  for (let i = 0; i < T.length; i++) { if (T[i]!.out || T[i]!.v < 12) continue; const legs: Leg[] = []; for (let k = i; ;) { const l = next(k); if (!l) break; legs.push(l); k = l.to; } const big = (q: Leg[]) => (q.length ? T[q[0]!.from]!.v : 0); if (legs.length > best.length || legs.length === best.length && big(legs) > big(best)) best = legs; }
   if (best.length) { const at = best.at(-1)!.to, c = T[at]!.v, o = T.slice(at + 1, at + 6).find((q) => q.out), b = o && T.slice(T.indexOf(o) + 1, T.indexOf(o) + 14).find((q) => q.stay && q.v < c); if (o && b && b.v !== c - o.v && o.v < c && Math.abs(b.v - (c - o.v)) <= Math.max(3, c * 0.1)) odd = { had: c, gone: [o.v], says: b.v }; }
   if (odd) return odd; if (best.length < 2) return null;
   // Past four counts, a step that hardly anybody left at is told with the next: "5 couldn't be got" beside the reasons for the rest.

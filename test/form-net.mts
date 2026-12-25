@@ -56,6 +56,7 @@ const g10 = drawn("net", await material("moves.csv", moves, "# Where they went\n
 
 /* what is nothing of the kind */
 const none: Record<string, Rows> = {
+  heard: [["played", "heard"], ...Array.from({ length: 60 }, (_, i) => { const N = ["C", "D", "E", "F", "G", "A", "B", "C sharp"], a = i % 8; return [N[a]!, N[i % 3 ? a : (a + 1 + (i % 2)) % 8]!]; })],
   trees: [["step", "joins", "with", "height"], ...Array.from({ length: 11 }, (_, i) => [i + 1, i ? `cluster ${i}` : "Ash", ["Elm", "Oak", "Yew", "Fir", "Bay", "Box", "Gum", "Fig", "Nut", "Pine", "Teak"][i]!, i + 2])], crossed: [["site", "month", "count"], ...["A", "B", "C", "D"].flatMap((s) => ["May", "June", "July", "August"].map((m, i) => [s, m, i * 3 + 1]))],
   far: [["town", "Ayr", "Bath", "Cork", "Derby", "Ely", "Fife", "Goole"], ...["Ayr", "Bath", "Cork", "Derby", "Ely", "Fife", "Goole"].map((n, a) => [n, ...Array.from({ length: 7 }, (_, b) => Math.abs(a - b) * 31)])], survey: [["pupil", "house", "club", "score"], ...Array.from({ length: 30 }, (_, i) => [`P${i}`, ["Red", "Blue", "Green", "Gold"][i % 4]!, ["Chess", "Art", "Film", "Judo", "Choir"][i % 5]!, 40 + i])], switched: [["voted 2019", "voted 2024"], ...Array.from({ length: 40 }, (_, i) => [["Red", "Blue", "Gold"][i % 3]!, ["Red", "Blue", "Gold"][(i * 7) % 3]!])],
 }; for (const [n, rows] of Object.entries(none)) { const m = await material(`${n}.csv`, rows, "# A\n\nMy network of words."); is(`${n}: no net is offered`, m.tables.every((t) => !f.offers(t, m).length), m.tables.flatMap((t) => f.offers(t, m).map((o) => o.says)).join()); } 

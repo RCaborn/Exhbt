@@ -47,4 +47,10 @@ const g8 = drawn("sift", field, { title: "Most of those we lost had stopped comi
 for (const [name, rows] of Object.entries({
   fruit: [["Fruit", "Votes"], ["Apple", 40], ["Pear", 31], ["Plum", 22], ["Fig", 9]], marks: [["Pupil", "Mark", "Passed", "Boarder"], ...Array.from({ length: 24 }, (_, i) => [`P${i}`, 30 + ((i * 17) % 60), i % 3 ? "yes" : "no", i % 2 ? "yes" : "no"])], spend: [["Month", "Spent"], ["May", 90], ["June", 70], ["July", 40]], survey: [["id", "has a car", "has a bike", "walks"], ...Array.from({ length: 60 }, (_, i) => [i, i % 2 ? "yes" : "no", i % 3 ? "yes" : "no", i % 5 ? "yes" : "no"])],
 } as Record<string, (string | number)[][]>)) is(`${name}: no sift is offered`, (await material(`${name}.csv`, rows, "# A\n\nWords.")).tables.every((t) => !f.offers(t, { tables: [], wrote: "Words." } as never).length));
+/* what looks like a sift and is none */
+const none: Record<string, (string | number)[][]> = {
+  agree: [["id", "q1", "q2", "q3"], ...Array.from({ length: 60 }, (_, i) => [i + 1, 1 + (i % 5), i % 5 ? 1 + ((i * 3) % 4) : "", i % 5 ? "" : 1 + (i % 3)])],
+  nothing: [["Reading", "Start", "After"], ["Lamp", 0, 0], ["Shade", 0, 3], ["Window", 0, 5], ["Shelf", 0, 0]],
+};
+for (const [n, rows] of Object.entries(none)) { const m = await material(`${n}.csv`, rows, "# A\n\nWords."); is(`${n}: no sift is offered`, m.tables.length > 0 && m.tables.every((t) => !formOf("sift")!.offers(t, m).length)); }
 end();
