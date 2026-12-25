@@ -77,7 +77,7 @@ function asWritten(l: string, B: Book): string {
 /** The column that says what each code is, row by row: 0, 25, 50% beside M1, M2, M3, or the site's name beside S1. It has to hold for every row, and over more rows than there are codes. */
 function partner(t: Table, c: Col): Col | undefined {
   const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => c.lv![i]! >= 0), k = c.levels!.length; if (rows.length < k * 2) return undefined;
-  const near = t.cols.filter((q) => q !== c && !q.made && !q.errorOf && (q.lv && !q.num && q.levels!.every((l) => /[A-Za-z]{3}/.test(l) && !CODED.test(l)) || q.num && q.type !== "date" && !/\b(?:id|no|number|code|run|rep|repeat|order|batch|count|n)\b/i.test(q.name.replace(/_/g, " "))));
+  const near = t.cols.filter((q) => q !== c && !q.made && !q.errorOf && (q.lv && !q.num && q.levels!.every((l) => /[A-Za-z]{3}/.test(l) && !CODED.test(l)) || q.num && /* A setting stands beside the name it sets, "Mix, ash %"; a number further along was measured. */ Math.abs(t.cols.indexOf(q) - t.cols.indexOf(c)) === 1 && q.type !== "date" && !/\b(?:id|no|number|code|run|rep|repeat|order|batch|count|n)\b/i.test(q.name.replace(/_/g, " "))));
   return near.find((q) => { const say = (i: number) => (q.num ? String(q.num[i]) : String(q.lv![i])), of = new Map<number, string>(); for (const i of rows) { if (!has(q, i)) return false; const v = say(i), was = of.get(c.lv![i]!); if (was !== undefined && was !== v) return false; of.set(c.lv![i]!, v); } return of.size === k && new Set(of.values()).size === k; });
 }
 

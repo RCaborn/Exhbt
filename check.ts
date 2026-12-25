@@ -36,7 +36,7 @@ import { finding, steady } from "./finding";
  * over to the engine's own choice. Nothing the model writes reaches the page unless it passed.
  */
 export type Miss = { id: CheckId; what: string };
-export type Outcome = { graph: Graph | null; origin: Recipe["origin"] | "none"; misses: Miss[]; /** At most three, in plain words, for the person. */ questions: string[]; /** Nothing in the write-up agrees with what the graph shows, so the person must look before it is published. */ unsure?: boolean; /** At most three small graphs to pick from, when nothing in the write-up points at one. */ options?: Graph[]; /** The person's own sentence about what is drawn, when the title was lost: something to start the title's box with. */ suggest?: string };
+export type Outcome = { graph: Graph | null; /** The answer's own title didn't stand and code wrote one, so the model is still worth asking again. */ lostTitle?: boolean; origin: Recipe["origin"] | "none"; misses: Miss[]; /** At most three, in plain words, for the person. */ questions: string[]; /** Nothing in the write-up agrees with what the graph shows, so the person must look before it is published. */ unsure?: boolean; /** At most three small graphs to pick from, when nothing in the write-up points at one. */ options?: Graph[]; /** The person's own sentence about what is drawn, when the title was lost: something to start the title's box with. */ suggest?: string };
 
 /** Quote marks and brackets a small model wraps round a whole value, taken off: `""` is empty and `"Site"` is Site. */
 const PAIRS: Record<string, string> = book({ '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019", "`": "`", "[": "]", "(": ")" });
@@ -286,7 +286,7 @@ export function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, sta
   g.recipe.origin = by === "code" ? "code" : misses.length || origin === "code" ? "ai-repaired" : "ai";
   const itself = w.title ? countsItself(m, w.title, { v, f: (fact ?? claimed)! }, fact ?? claimed) : null; if (itself) g.recipe.notes = [itself, ...(g.recipe.notes ?? [])];
   const o = done(m, g, misses, [...(w.title || made ? [] : [TITLE_ASK]), ...disagree(m, v, w.used), ...questions].slice(0, PLOT_LIMITS.questions), unsure, fact);
-  return w.title ? o : withOwn(m, v, fact, o);
+  if (made && pick.title.trim()) o.lostTitle = true; return w.title ? o : withOwn(m, v, fact, o);
 }
 /** Why a note can't stand on this graph: it may say only what can be seen, at the place it points to. */
 function badNote(m: Settled, v: View, note: string, p: Picked, pick: Pick, title: string): string | null {
