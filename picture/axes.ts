@@ -45,6 +45,8 @@ export function labelNumber(says: string): number | null {
   return /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(s) ? Number(s) * times : null;
 }
 export const labelDay = (says: string): number | null => parseDay(says)?.d ?? null;
+/** "Mar 14" may be the 14th of March or March 2014, and nothing on the picture says which. (Excel's own "Mar-14" is a month and its year.) */
+const eitherWay = (says: string): boolean => /^\s*[a-z]{3,9}\.?\s+(?:0?[1-9]|[12]\d|3[01])\s*$/i.test(says);
 
 const EDGE = 18;
 /** Thin upright strokes in one row between x0 and x1: ink no wider than `wide`, with nothing else for `clear` pixels on either side. */
@@ -140,12 +142,37 @@ function byStrokes(p: Picture, v: number[], told: number[], rows: [number, numbe
     const f = rule(v, told, near, 0.8 + p.w / 3000);
     if (f && f.hit.length >= need) fits.push({ ...f, y });
   }
+  /**
+   * Whether the strokes found in these rows are ticks or grid lines. A grid line runs on for many rows, and a tick ends on the axis or the
+   * panel's edge, where the colour changes between the ticks as well. The level strokes of the labels' own letters (every "10", "100" and
+   * "1,000" has its 0 at one height) fall in line just as well, a few pixels off, and do neither.
+   */
+  const sound = (same: (Fit & { y: number })[]): boolean => {
+    const ys = same.map((g) => g.y),
+      f = same[0]!,
+      at = f.hit.map((k) => f.a + f.b * v[k]!).sort((x, y) => x - y),
+      mids = at.slice(1).map((x, k) => Math.round((x + at[k]!) / 2));
+    for (let s = 0; s < ys.length; ) {
+      let e = s;
+      while (e + 1 < ys.length && ys[e + 1]! - ys[e]! <= 2) e++;
+      if (ys[e]! - ys[s]! >= 24) return true;
+      for (const [inside, way] of [[ys[e]!, 1], [ys[s]!, -1]] as const)
+        for (let k = 1; k <= 3; k++) {
+          const y = inside + way * k;
+          if (y >= 0 && y < p.h && e > s && mids.filter((x) => far(p.at(x, y), p.at(x, inside)) > 12).length >= mids.length * 0.6) return true;
+        }
+      s = e + 1;
+    }
+    return false;
+  };
   // The rows that give the same rule speak together. A row or two can fall in line by luck; a tick stroke is three rows long at least.
-  let best: { f: Fit; votes: number; rows: number } | null = null;
+  let best: { f: Fit; votes: number; rows: number; real: boolean } | null = null;
   for (const f of fits) {
     const same = fits.filter((g) => Math.abs(g.a + g.b * lo - f.a - f.b * lo) < 0.7 && Math.abs(g.a + g.b * hi - f.a - f.b * hi) < 0.7),
       votes = same.reduce((s, g) => s + g.hit.length ** 2, 0) / (1 + f.off / R);
-    if (same.length < 3 || (best && best.votes >= votes)) continue;
+    if (same.length < 3 || (best && best.votes >= votes && best.real)) continue;
+    const real = sound(same);
+    if (best && (best.real === real ? best.votes >= votes : best.real)) continue;
     const top = Math.max(...same.map((g) => g.hit.length)),
       full = same.filter((g) => g.hit.length === top);
     best = {
@@ -158,9 +185,10 @@ function byStrokes(p: Picture, v: number[], told: number[], rows: [number, numbe
       },
       votes,
       rows: same.length,
+      real,
     };
   }
-  return best?.f ?? null;
+  return best?.real ? best.f : null;
 }
 
 /** The rule through the middles of the printed labels, for an axis with neither strokes nor grid lines. */
@@ -223,7 +251,7 @@ export function fitAxis(p: Picture, asked: string, ticks: Told[], rows: [number,
     ways.push({ kind: "numbers", v: numbers });
     if (tens && asked !== "scale of tens") ways.push(tens);
   }
-  if (asked !== "names" && asked !== "numbers" && !numbers && days.every((d) => d !== null)) ways.push({ kind: "dates", v: days as number[] });
+  if (asked !== "names" && asked !== "numbers" && !numbers && days.every((d) => d !== null) && !said.every((t) => eitherWay(t.says))) ways.push({ kind: "dates", v: days as number[] });
   if (asked === "names" || asked === "dates") ways.push({ kind: "names", v: said.map((_, k) => k) });
   let best: { kind: Scale["kind"]; v: number[]; f: Fit; by: Scale["by"] } | null = null;
   if (said.length >= 3)
