@@ -111,20 +111,21 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
   };
   let high = h, first: GraphView | null = null;
   // A long table's rows close up as far as their words let them. Where that isn't enough it is drawn a little larger than the tile and brought down to it.
-  // A phone's words are at their smallest already, so it tries a step that keeps them readable first.
-  for (const k of room.h === null ? [1, 1.05, ...CLOSER.slice(1)] : CLOSER) {
+  for (const k of CLOSER) {
     high = Math.round(h * k);
     // A graph with a part that never gets shorter, such as a strip of dots under its curves, runs past the height it was given: it is given less.
     let tall = high;
     let l = layout(g, Math.round(w * k), { look, height: tall, id });
     // A phone has no foot to run past: a little over is only a little taller, and keeps every line's name where a shorter drawing would lose one.
-    const over = Math.ceil(reachOf(l));
-    if (room.h === null && over > high * 1.01 && over < high * 1.2) {
-      const cut = layout(g, Math.round(w * k), { look, height: Math.round(high - (over - high) * 1.3 - 2), id });
-      if (cut.said.some((t) => NAMELESS.test(t)) && !l.said.some((t) => NAMELESS.test(t))) {
-        high = over;
-        return { ...ends(l), tall };
-      }
+    if (room.h === null && reachOf(l) > high * 1.01) {
+      const over = reachOf(l), named = (q: Laid) => !q.said.some((t) => NAMELESS.test(t));
+      if (over >= high * 1.25 || !named(layout(g, Math.round(w * k), { look, height: Math.round(high - (over - high) * 1.3 - 2), id })))
+        for (let more = high; more <= high * 1.12; more += 7) {
+          const longer = more === high ? l : layout(g, Math.round(w * k), { look, height: more, id }), foot = Math.ceil(reachOf(longer));
+          if (foot >= high * 1.25 || !named(longer)) continue;
+          high = foot;
+          return { ...ends(longer), tall: more };
+        }
     }
     for (let go = 0; go < 5 && reachOf(l) > high * 1.01 && tall > high * 0.4; go++) {
       tall = Math.round(tall - (reachOf(l) - high) * 1.3 - 2);
