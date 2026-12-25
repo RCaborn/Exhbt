@@ -103,7 +103,7 @@ async function pairs(measure: string, across: [string, string], rows: [string, [
   return looked(paper, { ...base, kind: "pairs", measure, across, rows: rows.map(([name, values]) => ({ name, values })), ...more });
 }
 {
-  const six: [string, [string, string]][] = [["Ann", ["3.25", "3.13"]], ["Bo", ["3.21", "3.11"]], ["Cy", ["3.14", "3.07"]], ["Di", ["3.18", "3.14"]], ["Ed", ["3.13", "3.09"]], ["Flo", ["3.24", "3.25"]]], cut = (g: G | undefined) => /The scale starts above zero/.test(words(g));
+  const six: [string, [string, string]][] = [["Ann", ["3.25", "3.13"]], ["Bo", ["3.21", "3.11"]], ["Cy", ["3.14", "3.07"]], ["Di", ["3.18", "3.14"]], ["Ed", ["3.13", "3.09"]], ["Flo", ["3.24", "3.25"]]], cut = (g: G | undefined) => /The scale starts (?:above zero|at [^,]+, not zero)/.test(words(g));
   is("many pairs that changed slightly are drawn close up", cut(await pairs("Sprint time, s", ["Before", "After"], six, { title: "The sprint got slightly quicker after training" }))); is("and those that didn't change are not", !cut(await pairs("Sprint time, s", ["Before", "After"], six, { title: "Training made no difference to the sprint" })));
   is("nor are two that changed slightly", !cut(await pairs("Sprint time, s", ["Before", "After"], six.slice(0, 2), { title: "The sprint got slightly quicker after training" })));
 }

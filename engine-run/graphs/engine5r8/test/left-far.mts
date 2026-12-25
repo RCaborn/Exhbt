@@ -20,5 +20,5 @@ t = await read(put(put(put(base, 3, "about 25"), 8, "30ish"), 11, "approx. 31"),
 t = await read(put(base, 3, "about 25"), "# Moths\n\nI left out the card that said about 25.\n"); is("a hedge the write-up left out is no number", t.cols[2]!.gaps === 1, String(t.cols[2]!.gaps));
 t = await read(put(put(base, 3, "lots"), 8, "about the same"), "# Moths\n\nWe counted.\n"); is("words are no number", t.cols[2]!.gaps === 2, String(t.cols[2]!.gaps));
 for (const [s, h] of [["02/03/2026 13:25", 13.4167], ["2/3/26, 1:25 pm", 13.4167], ["02/03/2026 00:05:30", 0.0917], ["2 Mar 2026 06:30", 6.5], ["2026-03-02 13:25", 13.4167]] as const) { const q = parseDay(s); is(`time kept in "${s}"`, !!q && Math.abs((q.d % 1) * 24 - h) < 0.001 && q.grain === "time", JSON.stringify(q)); }
-is("a day with no time is a day", parseDay("02/03/2026")?.grain === "day"); is("25:90 is no time", parseDay("02/03/2026 25:90")?.grain === "day");
+is("a day with no time is a day", parseDay("02/03/2026")?.grain === "day"); is("25:90 is no time, so the cell is no date", !parseDay("02/03/2026 25:90"));
 end();

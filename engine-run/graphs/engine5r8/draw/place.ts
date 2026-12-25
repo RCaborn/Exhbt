@@ -139,7 +139,7 @@ export class Room {
           if (solid.some((h) => cuts(from[0], from[1], end[0], end[1], { x: h.x - 2, y: h.y - 2, w: h.w + 4, h: h.h + 4 }))) continue;
           const run = [from[0], from[1], end[0], end[1]] as const, crossed = lines.filter((h) => (h.past ? meet(past(h) ? [from[0], from[1], to.x, to.y] : run, h.past) : cuts(...run, h))); if (crossed.some((h) => !h.guide || o.strict === true)) continue;
           // A joining line that runs along another line, a hair's breadth from it, reads as part of it.
-          const back = Math.min(0.6, 16 / drawn), nx = end[0] + (from[0] - end[0]) * back, ny = end[1] + (from[1] - end[1]) * back; if (lines.some((h) => h.ends && off(nx, ny, h.ends) < 5)) { if (o.strict) continue; c += 60; }
+          const back = Math.min(0.6, 16 / drawn), nx = end[0] + (from[0] - end[0]) * back, ny = end[1] + (from[1] - end[1]) * back; if (lines.some((h) => h.ends && off(nx, ny, h.ends) < 5)) { if (o.strict && !o.upright) continue; c += 60; }
           const others = this.met(from[0], from[1], end[0], end[1], o.off ? 9 : 3); if (others && o.strict === true) continue;
           // Each mark its line would run over counts against a place too, so a long one is only drawn where it can be followed.
           let met = 0; for (let k = 8; k < drawn - 4; k += 8) met += Math.min(2, this.grid.get(Math.floor((from[1] + ((end[1] - from[1]) * k) / drawn) / 8) * 1000 + Math.floor((from[0] + ((end[0] - from[0]) * k) / drawn) / 8)) ?? 0);
