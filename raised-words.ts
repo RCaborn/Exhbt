@@ -1,11 +1,16 @@
 import type { Checked } from "./draw";
 
-/** "10^-3 per second" and "R^2" as they are read: 10⁻³ and R². People type the hat where a keyboard has no raised figures. */
+/** "10^-3 per second", "R^2" and "cm2" as they are read: 10⁻³, R² and cm². People type the hat, or nothing, where a keyboard has no raised figures. */
 const UP = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079";
 export const raised = (t: string): string =>
-  t.replace(/(?<=[\p{L}\d)])(?:\^|\*\*)(?:([-\u2212+]?\d{1,3})(?![\d.]?\d)|[({]([-\u2212+]?\d{1,3})[)}])/gu, (_, a?: string, b?: string) =>
-    (a ?? b)!.replace(/[-\u2212]/, "\u207b").replace("+", "").replace(/\d/g, (d) => UP[Number(d)]!),
-  );
+  t
+    .replace(/(?<![\p{L}\d])(?:[cdkm\u00b5]?m)[23](?![\p{L}\d])/gu, (w) => w.slice(0, -1) + UP[Number(w.at(-1))]!)
+    .replace(/(?<=[\p{L}\d)])(?:\^|\*\*)(?:([-\u2212+]?\d{1,3})(?![\d.]?\d)|[({]([-\u2212+]?\d{1,3})[)}])/gu, (_, a?: string, b?: string) =>
+      (a ?? b)!
+        .replace(/[-\u2212]/, "\u207b")
+        .replace("+", "")
+        .replace(/\d/g, (d) => UP[Number(d)]!),
+    );
 const deep = <T>(v: T): T =>
   (typeof v === "string"
     ? raised(v)

@@ -56,7 +56,8 @@ export function markOf(p: AskedPlan, n: Numbers, at: string, paper: Paper): { ro
             ),
           ),
       );
-  if (!one) return { row: "" };
+  // "Monthly footfall, one line per town": the measure has said it, in the line under this one.
+  if (!one || (p.kind !== "cloud" && /\bone (?:line|row|dot|point|mark) (?:per|for each|for every)\b/i.test(p.measure))) return { row: "" };
   // "Test cases, count": a dot is a number of them. "Staff agreeing with each statement" is one statement a dot.
   if (
     p.kind !== "lines" &&

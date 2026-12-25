@@ -363,6 +363,13 @@ export function runs(names: readonly string[]): boolean {
   const at = stepsOf(names);
   return !!at && (at.every((v, i) => !i || v > at[i - 1]!) || at.every((v, i) => !i || v < at[i - 1]!));
 }
+/** Words a title and a file use for one thing. */
+const SAME = [
+  ["back", "rear"],
+  ["women", "female", "females", "woman"],
+  ["men", "male", "males", "man"],
+  ["children", "child", "kids"],
+];
 /** Of the names the finding is about, those drawn dark: all of them where others stand beside them, and otherwise the one the title says first. */
 export function first(names: readonly string[], strong: readonly number[], title: string, v: readonly (number | null)[] = []): number[] {
   if (strong.length < names.length || names.length < 2) return strong.slice(0, 2);
@@ -375,7 +382,10 @@ export function first(names: readonly string[], strong: readonly number[], title
         .split(" ")
         .filter((w) => names.filter((o) => ` ${bare(o)} `.includes(` ${w} `)).length === 1),
     ),
-    at = own.map((w) => Math.min(...[...w, Infinity].map((q) => (typeof q === "string" && T.includes(` ${q}`) ? T.indexOf(` ${q}`) : Infinity))));
+    // "Back room" is the one the file calls "Rear room".
+    says = (q: string): number =>
+      Math.min(...[q, ...SAME.filter((l) => l.includes(q)).flat()].map((w) => T.indexOf(` ${w}`)).filter((k) => k >= 0), Infinity),
+    at = own.map((w) => Math.min(...w.map(says), Infinity));
   // The title names none of them in their own words. "Repaid a bit more" is about the highest, and "slowest" about the lowest where that is what it says.
   if (at.every((k) => k === Infinity) && v.length === names.length && v.every((q) => q !== null)) {
     const up = /\b(?:more|most|higher|highest|longer|longest|bigger|biggest|larger|largest|greater|greatest|above|heavier|taller)\b/i.test(title),

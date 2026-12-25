@@ -134,4 +134,38 @@ const power = ask(await wrote("# Rates\n\n| Temperature | k (10^-3 per s) |\n|--
   rows: [["k (10^-3 per s)", "1.4", "3.4", "6.7"]],
 });
 is("a power is raised", /10\u207b\u00b3 per second/.test(power.words) && !/\^/.test(power.words), power.cant || power.words.slice(0, 300));
+
+is(
+  "what a measure says already isn't said again",
+  !/Each dot is one/.test(room({ measure: "Daylight factor, %, one row per part of the room", oneIs: "part of the room" })),
+);
+const rooms = async (dark: string) =>
+  ask(
+    await withFile(
+      "rooms.csv",
+      [
+        ["room", "metres", "light"],
+        ...[1, 2, 3, 4].flatMap((m) => [
+          ["Front room", m, 9 - m],
+          ["Rear room", m, 6 - m],
+        ]),
+      ],
+      "# Light\n\nTwo rooms.",
+    ),
+    {
+      kind: "lines",
+      title: dark,
+      measure: "Light, cm2 of film",
+      acrossName: "Metres from the window",
+      strong: ["Front room", "Rear room"],
+      file: { table: "rooms.csv", x: "metres", y: "light", by: "room", how: "each" },
+    },
+  );
+const back = await rooms("The back room is darker than the front room");
+is(
+  "a title's back room is the file's rear room",
+  String(back.g?.recipe.strongs) === "Rear room",
+  back.cant || JSON.stringify(back.g?.recipe).slice(0, 400),
+);
+is("square units are raised", /cm\u00b2 of film/.test(back.words));
 end();

@@ -257,8 +257,8 @@ export class Ties {
     /** What the picture's groups are called, "100 mm" and "Year 2" among them: a number in a name is no number of the picture's. */ private readonly names: readonly string[] = [],
   ) {}
   private near(words: string, at: number, end: number, says: string): number {
-    // A word that the fact says twice is still one word: "5.75 m from the window wall 5.75 m" has "m" once.
-    const mine = content(says).filter((w, k, all) => all.findIndex((x) => x.w === w.w) === k),
+    // A unit that the fact says twice still counts once: "5.75 m from the window wall 5.75 m" is no nearer to another "m" for it.
+    const mine = content(says).filter((w, k, all) => w.w.length > 2 || all.findIndex((x) => x.w === w.w) === k),
       l = content(words.slice(0, at)).reverse(),
       r = content(words.slice(end)),
       part = (list: ReturnType<typeof content>) =>
