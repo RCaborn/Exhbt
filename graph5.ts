@@ -13,7 +13,7 @@ import { formOf, LIST } from "./forms/all";
 import type { Made, Told } from "./forms/types";
 import { isOffer, named } from "./offers";
 import { denied, othersOf } from "./denies";
-import { behindLong, entire, lessMost } from "./entire";
+import { behindLong, crossed, entire, lessMost, ofTwo } from "./entire";
 import { deep, fromFile, saidLarge, onlyHere, unseen } from "./every";
 import { withOut } from "./out";
 import { bears, exceptNamed, marksOf, means, onlyTitle, tallied, type Around, type Fault } from "./means";
@@ -257,7 +257,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   const d = graphed(material, paper, answer, second, looked); for (const k of ["plain", "every"] as const) if (d[k]) d[k] = withOut(d[k], material, d.behind); return d;
 }
 function graphed(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
-  const seen: { meant?: Seen } = {}, d = drawnOnce(material, paper, answer, second, looked, seen), g = d.show === "none" ? undefined : d[d.show]; if (!g || seen.meant?.answer !== "false") return d;
+  const seen: { meant?: Seen } = {}, d = drawnOnce(material, paper, answer, second, looked, seen), g = d.show === "none" ? undefined : d[d.show]; if (!g || seen.meant?.answer !== "false" || d.swap) return d;
   // The look read what the marks stand for, and nobody would learn the title from them: the next form of the same numbers is tried, and then the other picture.
   const next = drawnOnce(material, paper, answer, second, looked, {}, keyOf(g)); next.misses.unshift({ id: "means", what: `M11: ${seen.meant.wrong || "the marks don't show what the title says"}` }); return next;
 }
@@ -326,21 +326,24 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
     // The second look read the title over the few rows: what it said couldn't be seen may stand there now, and what it called true of those may not be.
     p = more.p; b = more.b ?? b; if (read && more.added.length) { const { shown: _s, title: _t, ...rest } = read; read = (against ? rest : { ...rest, ...(_t ? { title: _t } : {}) }) as Looked; }
   }
+  p = ofTwo(p);
   const is = safe(misses, "the averages", () => middleOf(b, readAs(p!), material), undefined);
   // The whole of what the numbers are parts of comes first; then the rows as they were given, and then the same numbers in another form, or only those the title is about, until one of them means something.
   const parts = whole(p, paper, material, misses), w1 = parts?.every ? stands(parts.every, misses, "the whole", door) : undefined;
-  const drawRows = (q: Copied, what: string): { q: Copied; rows: Checked; flat?: Checked } | null => { const as = readAs(q), rows = safe(misses, what, () => plain(as, paper, read), null); if (!rows) return null; if (is && rows.recipe.form !== "whole" && what !== "how many of them") rows.recipe.each = is; if (q.kind === "whole" && rows.recipe.form !== "whole") { misses.push({ id: "shape", what: `${what}: this whole can't be drawn` }); return null; } const flat = stands(plainNames(largeOf(spelt(sided(rows, q), as), q)), misses, what, { ...door, p: q, title: undefined }); return { q, rows, ...(flat ? { flat } : {}) }; };
+  const drawRows = (q: Copied, what: string): { q: Copied; rows: Checked; flat?: Checked } | null => { const as = readAs(q), rows = safe(misses, what, () => plain(as, paper, read, /* All four numbers of a swap are the finding, so each is printed. */ q.swap ? q.rows.flatMap((_, i) => q.across.map((_x, j) => ({ i, j }))) : undefined), null); if (!rows) return null; if (is && rows.recipe.form !== "whole" && what !== "how many of them") rows.recipe.each = is; if (q.kind === "whole" && rows.recipe.form !== "whole") { misses.push({ id: "shape", what: `${what}: this whole can't be drawn` }); return null; } const flat = stands(plainNames(largeOf(spelt(sided(rows, q), as), q)), misses, what, { ...door, p: q, title: undefined }); return { q, rows, ...(flat ? { flat } : {}) }; };
   /** A few of the numbers can't be drawn under a title that was about more of them. */
   const same = (d: ReturnType<typeof drawRows>, what: string) => (d && what === "the title's numbers" && d.rows.recipe.origin === "code" ? (misses.push({ id: "means", what: `${what}: the title doesn't hold for these alone` }), null) : d);
   let got: ReturnType<typeof drawRows> = null; const forms: (() => [Copied | null, string])[] = [() => [parts?.plain ?? null, "the whole"], () => [p!.kind === "whole" ? null : p, "the rows"], () => [p!.kind === "pairs" ? { ...p!, kind: "sides" } : null, "two sides"], () => [tallied(p!), "how many of them"], () => [onlyTitle(p!), "the title's numbers"]], given = p;
   for (const form of forms) { const had = door.kept.failed; door.kept.failed = false; const [q, what] = safe<[Copied | null, string]>(misses, "the next form", form, [null, ""]), one = q ? same(drawRows(q, what), what) : null; if (one && (!got || one.flat)) got = one; const meant = !door.kept.failed; door.kept.failed = had || !meant; if (one?.flat || one && meant && what === "the rows") break; }
+  // Two things that swap places: two lines that cross. The rows of dots leave the reader to find the swap, so they are drawn only where the lines can't be.
+  const swap = safe(misses, "the crossing", () => crossed(given), null), crossing = swap ? drawRows(swap, "the crossing") : null; if (crossing?.flat && crossing.rows.recipe.origin !== "code") got = crossing;
   const rows = got?.rows ?? null, flat = got?.flat, wholeFlat = !!flat && got!.q.kind === "whole"; if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
   p = readAs(p.kind === "whole" && got ? got.q : p);
   const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every && plainNames(spelt(sided(d.every, given.kind === "sides" ? given : undefined), p)), misses, "every reading", { ...door, title: undefined }) : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
   // Two points of a run were copied and the file holds the whole of it: the lines are drawn first, and the copied rows stay behind them.
   // A form that has more to show of these very numbers comes before either: an estimate copied without its range.
   let form: Checked | undefined; for (const f of LIST) { if (form || !f.fromCopied) continue; form = formed(() => f.fromCopied!(rows && rows.recipe.origin !== "code" ? worded(given, rows) : { ...given, title: "" }, paper), misses, f.id, { ...door, title: undefined }); }
-  const line = form ?? w1 ?? (flat && !wholeFlat && got!.q.kind === given.kind ? safe(misses, "the run", () => wholeRun(worded(p!, rows!), rows!.recipe, b, material, paper, misses, door), undefined) : undefined);
+  const line = form ?? w1 ?? (flat && !got!.q.swap && !wholeFlat && got!.q.kind === given.kind ? safe(misses, "the run", () => wholeRun(worded(p!, rows!), rows!.recipe, b, material, paper, misses, door), undefined) : undefined);
   if (!flat && !every && !line) return last();
 
   // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
@@ -369,6 +372,6 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   if (line) return { every: told1(line), ...(flat && form?.recipe.origin !== "code" ? { plain: told1(flat) } : {}), show: "every", ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
   // Its gap is a hair on the scale, and the number the title gives for it stands on that picture alone: it stays first.
   const told = flat && every && d!.show !== "every" && !untold && !lost ? safe(misses, "the title's numbers", () => onlyHere(every, flat), null) : null; if (told) misses.push({ id: "show", what: `the title gives ${told}, and only the picture of every reading prints it` });
-  const show = every && !wholeFlat && (d!.show === "every" && !untold && !lost || !flat || told) ? "every" : "plain", { one, ...both } = kept(told1(every), told1(flat ?? undefined), show); if (one) misses.push({ id: "show", what: "both pictures draw the same marks, so there is one" });
-  return { ...both, show, ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
+  const show = every && !wholeFlat && got?.q.swap ? "plain" : every && !wholeFlat && (d!.show === "every" && !untold && !lost || !flat || told) ? "every" : "plain", { one, ...both } = kept(told1(every), told1(flat ?? undefined), show); if (one) misses.push({ id: "show", what: "both pictures draw the same marks, so there is one" });
+  return { ...both, show, ...(got?.q.swap && show === "plain" ? { swap: true as const } : {}), ...(b ? { behind: b } : {}), questions, ...(first && questions.includes(first) ? { first } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
 }

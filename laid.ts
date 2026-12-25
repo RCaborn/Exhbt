@@ -145,13 +145,13 @@ function built(p: Copied): Laid {
     const [by, x, m] = callable([who, cap(p.acrossName || "Part"), axis], [...names, ...across]) as [string, string, string], rows = names.flatMap((_, i) => across.flatMap((_, j) => (cells[i]![j] ? [{ i, j }] : []))), c = column(m, rows.map((r) => cells[r.i]![r.j]!), u), of = thingsIn(M), scale = scaled([c], axis).replace(/,\s*(?:count|number|total)$/i, "");
     return { recipe: base({ form: "whole", x, y: [m], by, lead: leadOf(p), names: { [by]: p.rowIs ? who : "", [x]: p.acrossName || "Part", [m]: scale, row: of?.[0] ?? "", rows: of?.[1] ?? "" } }), data: { rows: rows.length, cols: [{ ...group(by), v: rows.map((r) => r.i) }, { ...group(x, across), v: rows.map((r) => r.j) }, c] }, where: (s) => `${by} = ${names[s.i]} and ${x} = ${across[s.j]}`, col: () => m, by };
   }
-  if (p.kind === "pairs" || p.kind === "sides" || p.kind === "lines" && across.length === 2) {
+  if (p.kind === "pairs" || p.kind === "sides" || p.kind === "lines" && across.length === 2 && !p.swap) {
     const [by, a, b] = callable([who, across[0]!, across[1]!], names) as [string, string, string], one = [column(a, at(0), u), column(b, at(1), u)];
     // One scale, so one way of printing: where either side has pence, both say their own unit.
     const both = u && one.some((c) => !c.unit) ? one.map(({ unit: _, ...c }, j) => ({ ...c, say: at(j).map((x) => (x ? sayOf(x, null, u, true) : "")) })) : one;
     return { recipe: base({ form: "marks", small: p.kind === "sides" ? "sides" : "pair", y: [a, b], by, names: { [by]: who, [a]: across[0]!, [b]: across[1]!, scale: scaled(both, axis) }, ...flip }), data: { rows: names.length, cols: [group(by), ...both] }, where: (s, alone) => `${by} = ${names[s.i]}${alone && cells[s.i]?.[s.j] ? ` and ${s.j ? b : a} = ${cells[s.i]![s.j]!.v}` : ""}`, col: (j) => (j ? b : a), by };
   }
-  if (p.kind === "lines" && across.length > 2) {
+  if (p.kind === "lines" && (across.length > 2 || p.swap)) {
     const [by, x, m] = callable([who, p.acrossName || "When", axis], [...names, ...across]) as [string, string, string], rows = names.flatMap((_, i) => across.map((_, j) => ({ i, j }))), stand = p.across.map((a) => a.at), c = column(m, rows.map((r) => cells[r.i]![r.j] ?? null), u);
     const cx: Column = { name: x, type: "order", levels: across, v: rows.map((r) => r.j), ...(stand.every((v) => v !== undefined) ? { at: stand as number[] } : {}), ...(p.acrossUnit ? { unit: p.acrossUnit } : {}) };
     return { recipe: base({ form: "time", small: "run", x, y: [m], by, names: { [by]: who, [x]: p.acrossName || "", [m]: scaled([c], axis) }, ...flip }), data: { rows: rows.length, cols: [{ ...group(by), v: rows.map((r) => r.i) }, cx, c] }, where: (s) => `${by} = ${names[s.i]} and ${x} = ${across[s.j]}`, col: () => m, by };

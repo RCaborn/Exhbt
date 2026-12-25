@@ -1,5 +1,6 @@
 import { apart, behind, hunt } from "./behind";
 import { melted } from "./melt";
+import { stepsOf, turnOf } from "./draw/order";
 import { squash } from "./num";
 import type { Paper } from "./paper";
 import type { Behind, Cell, Copied, Split } from "./plan";
@@ -107,4 +108,30 @@ export function entire(p: Copied, b: Behind | null, paper: Paper, m: Material): 
 /** "Signs and parking mattered most but were done badly", and three others mattered more: the sentence is true without its "most", and what is left is still a finding. Null where the word can't go. */
 export function lessMost(title: string): string | null {
   const m = /\b(?:matter(?:ed|s)?|chang(?:ed|es)|improv(?:ed|es)|suffer(?:ed|s)|fad(?:ed|es)|help(?:ed|s)|gain(?:ed|s)|fell|falls|rose|rises|dropp?(?:ed|s)|grew|grows|wore|slowed|worsened|varied)(\s+(?:the\s+)?most)(?=\s*(?:$|[,;.]|(?:and|but|while|yet|after|when|once|in|on|at|under|with|over|by)\b))/i.exec(title); if (!m) return null; const at = m.index + m[0].length - m[1]!.length; return title.slice(0, at) + title.slice(at + m[1]!.length);
+}
+
+/* ---------------- two things that swap places ---------------- */
+
+const TURNS = /\b(?:but|while|whereas|yet|only|although|though|instead|depend(?:s|ed)?|cross(?:ed|es|over)?|swap(?:ped|s)?|flip(?:ped|s)?|revers(?:ed|es)|overt(?:ook|akes?)|opposite|either way|the other way)\b|,/i;
+/**
+ * "Percent off won on the cheap one, money off on the dear one": the finding is that the two swap places, and two rows of two dots leave
+ * the reader to work that out. The two things are two lines, and they cross. The lines are the things that compete: the two columns
+ * where two things stand side by side, and the rows where the columns are two occasions. Null where nothing swaps, where a swap is a
+ * hair, or where the title says nothing of one.
+ */
+export function crossed(p: Copied): Copied | null {
+  if (!["sides", "pairs", "lines"].includes(p.kind) || p.rows.length !== 2 || p.across.length !== 2 || p.limit || !TURNS.test(p.title)) return null; const c = p.rows.map((r) => r.cells); if (c.flat().some((x) => !x || x.bound)) return null;
+  const v = c.map((r) => r.map((x) => x!.v)) as [[number, number], [number, number]], names = p.across.map((a) => a.name), byRow = p.kind !== "sides" || !!stepsOf(names) || !!turnOf(names), gap = byRow ? [v[0][0] - v[1][0], v[0][1] - v[1][1]] : [v[0][0] - v[0][1], v[1][0] - v[1][1]], span = Math.max(...v.flat()) - Math.min(...v.flat()); if (gap[0]! * gap[1]! >= 0 || Math.min(...gap.map(Math.abs)) < span * 0.1) return null;
+  // Named in the title: which of the two was ahead where. A title about one row's rise crosses nothing.
+  const says = (names: string[]) => names.filter((n) => told2(p.title, n)).length, rows = says(p.rows.map((r) => r.name)), across = says(p.across.map((a) => a.name)); if (rows < 2 && across < 2) return null;
+  const { note, average, others, skipped, lead, limit, ...rest } = p; void average; void others; void skipped; void lead; void limit; if (byRow) return { ...rest, kind: "lines", swap: true, ...(note ? { note } : {}) };
+  return { ...rest, kind: "lines", swap: true, across: p.rows.map((r) => ({ name: r.name })), acrossName: cap(p.rowIs || ""), rows: p.across.map((a, j) => ({ name: a.name, cells: p.rows.map((r) => r.cells[j] ?? null) })), rowIs: "", rowsAre: "", strong: [], ...(note?.at ? { note: { text: note.text, on: note.at, at: note.on } } : {}) };
+}
+const NUMBER = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"], bits = (s: string) => low(s).replace(/\b(?:a|an)\b(?=\s+(?:minute|hour|day|week|month|year|term)\b)/g, "1").split(/[^a-z0-9.]+/).map((w) => (NUMBER.includes(w) ? String(NUMBER.indexOf(w)) : w)).filter((w) => w && !/^(?:the|of|in|on|at|a|an|to|and|with|by|for|after|before)$/.test(w));
+const told2 = (title: string, name: string): boolean => { const t = bits(title), n = bits(name).filter((w) => /[a-z]{3}/.test(w)), like = (a: string, b: string) => a === b || Math.min(a.length, b.length) > 3 && (a.slice(0, 4) === b.slice(0, 4)); return n.length > 0 && n.some((w) => t.some((q) => like(q, w))); };
+
+const ER: Record<string, string> = { fastest: "faster", quickest: "quicker", most: "more", least: "less", furthest: "further", farthest: "further", steepest: "more steeply" };
+/** "Rereading fell fastest", of two things: it fell faster. */
+export function ofTwo(p: Copied): Copied {
+  if (!p.note || p.rows.length !== 2 || p.others?.length) return p; const text = p.note.text.replace(/\b(fell|rose|dropped|grew|climbed|changed|improved|gained|lost|moved|slowed|sank|faded)( (?:by )?(?:the )?)(fastest|quickest|most|least|furthest|farthest|steepest)\b(?=\s*(?:$|[,.;]|(?:in|on|at|after|by|between|over|from|when|once|and|but)\b))/gi, (_, v: string, _b: string, w: string) => `${v} ${ER[w.toLowerCase()]!}`); return text === p.note.text ? p : { ...p, note: { ...p.note, text } };
 }
