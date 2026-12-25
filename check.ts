@@ -230,7 +230,7 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   }
   // Groups the write-up joins, "a large garden or bigger", are picked out on the split asked for, with every group still there.
   if (!mark && !statedMark && v.form === "shares" && !markOf(m, v)) { const f = m.facts.find((q) => q.table === table.id && q.kind === "share" && q.meets.length > 0 && q.conds.some((c) => colOf(table, c.col)?.from === v.x)); if (f) { mark = slice(m, table, v, f); if (mark) miss("mark", "nothing was marked"); } }
-  if (!mark && !statedMark) { const f = markOf(m, v); miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked"); if (!f) { const c = byCode2(), q = c.graph ? undefined : plainest(m, v); if (!q) return c; mark = { f: q, only: v.only }; } else mark = { f, only: v.only }; }
+  if (!mark && !statedMark) { const f = markOf(m, v); miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked"); if (!f) { const c = byCode2(), q = c.graph ? undefined : plainest(m, v, pick.title); if (!q) return c; mark = { f: q, only: v.only }; } else mark = { f, only: v.only }; }
   let fact = mark?.f;
 
   if (fact) { const stand = standsFor(m, table, v, fact); if (stand) { miss("centre", stand.why); fact = stand.f; if (!fact) return byCode2(); } }
@@ -244,9 +244,11 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   return finish(m, pick, v, fact, statedMark, also, misses, asked.map((q, i) => (q ? got[i]?.name ?? null : "")).filter((q) => q !== ""));
 }
 /** Nothing the write-up says meets these columns, and they can be drawn all the same: the biggest of the shares is the one picked out, as it would be by eye. */
-function plainest(m: Settled, v: View): F | undefined {
+function plainest(m: Settled, v: View, title = ""): F | undefined {
   // Two groups whose averages come out the same: that they do is what there is to see.
   if (v.form === "marks" && v.by && !v.small) { const l = visible(m, v); return l.find((f) => f.kind === "diff" && f.over === v.by && f.unclear) ?? l.find((f) => f.kind === "mean" && f.conds.some((c) => c.col === v.by)); }
+  // One reading along a clock, and no number of the write-up's is one the file holds: its highest is what the eye goes to, or its lowest where the title says it fell.
+  if (v.form === "time" && !v.by && v.y.length === 1 && !v.only.length) { const f = m.facts.filter((q) => q.table === v.table && q.cols[0] === v.y[0] && !q.conds.length), low1 = /\b(?:fell|falls?|dropped|drops?|below|under|lowest|coldest|least|dipped|dips?)\b/i.test(title); return f.find((q) => q.kind === (low1 ? "min" : "max")); }
   if (v.form !== "shares") return undefined; const y = colOf(tableOf(m, v.table)!, v.y[0]), yes = y?.levels?.find((l) => /^yes$/i.test(l)) ?? y?.levels?.at(-1);
   return visible(m, v).filter((f) => f.kind === "share" && f.conds.some((c) => c.col === v.x) && f.conds.some((c) => c.col === v.y[0] && c.value === yes)).sort((a, b) => b.value - a.value)[0];
 }
