@@ -88,7 +88,7 @@ test.describe("What an employer sees", () => {
 
   for (const shows of ["today's chart", "a picture"] as const)
     test(`with four projects the second stands upright, and its words over ${shows} never lie on it`, async ({ page }) => {
-      const made = await jobPage(nameOf(shows === "a picture" ? "uppic" : "upchart"), "exhbt2", { picks: PICKS.slice(0, 2) });
+      const made = await jobPage(nameOf(shows === "a picture" ? "uppic" : "upchart"), "exhbt2");
       const chart: Chart = { kind: "bar", title: "Typical error in distance", highlight: 2, rows: [{ label: "Template fitting", value: 0.038 }, { label: "Nearest neighbours", value: 0.024 }, { label: "Gradient boosting", value: 0.019 }] };
       const figure = shows === "a picture" ? { id: "image-1", kind: "image", fileId: "x", alt: "Four pictures of one galaxy", caption: [], w: 1200, h: 800 } : { id: "graph-1", kind: "graph", chart };
       const other = (doc: ExhbtDoc) => ({ ...doc, sections: [...doc.sections.filter((s) => s.kind !== "graph" && s.kind !== "image"), figure] }) as ExhbtDoc;
