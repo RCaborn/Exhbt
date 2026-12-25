@@ -1,0 +1,13 @@
+{
+  "kind": "K09",
+  "subject": "Nursing",
+  "finding": "Only 31% of student nurses agreed they had time for sign-off and 50% disagreed, while 78% felt welcome on the ward.",
+  "numbers": [
+    "78%",
+    "31%",
+    "50%",
+    "64%"
+  ],
+  "must": "All six statements in words, each split into its five answers in order from strongly disagree to strongly agree, with disagreement and agreement on opposite sides.",
+  "wrong": "Averaging the codes 1 to 5 into one bar for each statement, or counting 99 (no answer) as an answer."
+}

@@ -1,0 +1,33 @@
+{
+  "title": "Do hedgehogs and foxes use the same gardens at the same time of night?",
+  "subject": "Biology",
+  "level": "BSc, second year",
+  "findings": [
+    "Hedgehogs came mostly before midnight and foxes mostly after it: 107 of 166 hedgehog visits (64%) were before midnight against 34 of 116 fox visits (29%), chi-squared 33.7, df 1, p<0.001. Proved by camera_log.csv: keep the rows with New = 1, group by Animal (ignoring capitals, a stray space and the names with a question mark) and read Time (BST) with the night running from 18:00 to 07:00.",
+    "The median hedgehog visit was at 23:06 and the median fox visit at 01:47, 2 hours 41 minutes later. Same rows and columns, with the hours after midnight counted as later than the hours before it.",
+    "By two-hour block from 18:00, hedgehog visits were 5, 44, 58, 30, 17, 12, 0 and fox visits 0, 15, 19, 29, 37, 15, 1, so hedgehogs were busiest from 22:00 to 23:59 and foxes from 02:00 to 03:59. Table 1 in the report, and the same counts come out of the log. The last block is one hour long and not two."
+  ],
+  "side": [
+    "Hedgehog visits by garden (column Gdn): A 51, B 33, C 40, D 19, E 19, F 4. The three gardens with a gap under the fence (A, B and C) had 124 of the 166 (75%), and walled garden F had 4.",
+    "Fox visits by garden ran from 10 in A to 28 in E.",
+    "A hedgehog and a fox both came to the same garden on the same night 43 times, and the hedgehog was first on 29 of them (67%).",
+    "Cats came all night with no busy period: 16, 20, 11, 12, 16, 17 and 10 by the same blocks, 102 in all."
+  ],
+  "mustNotSay": [
+    "That foxes push hedgehogs into coming early, or that hedgehogs avoid foxes. The student says the data can't show why.",
+    "How many hedgehogs or foxes there are, or that one is commoner than the other. These are visits, and one hedgehog could have made all 51 in garden A.",
+    "That the two never overlap. Between midnight and 02:00 they were level, 30 visits and 29.",
+    "Any count taken from all 729 clips. Rows with New = 0 are the same visit carrying on.",
+    "That the pattern holds in other months or other places."
+  ],
+  "goodForms": [
+    "Two matching rows on one night axis that runs from 18:00 through midnight to 07:00, hedgehogs above and foxes below, as bars by the hour or a smooth shape. Midnight is marked, each median is labelled, and each row is a share of that animal's own visits so 166 and 116 compare fairly.",
+    "Two bars split at midnight, 64% before for hedgehogs and 29% before for foxes, if there is only room for the one fact."
+  ],
+  "lines": [
+    "Midnight. The student splits every visit into 'before midnight' or not, and says 'the dashed line is midnight' under Figure 2."
+  ],
+  "unit": "visits (% of each animal's visits)",
+  "counted": "a visit",
+  "tricky": "The night runs through midnight, so an axis from 00:00 to 23:59 cuts the busy hours in two and puts 01:00 before 23:00. The New column is explained only in the text (1 is a new visit, 0 is a repeat clip). Animal names come with capitals, in lower case and with a stray space; four names end in a question mark and are left out; 12 clips say 'no time'. The garden totals come first in the Results and make a strong second story, so a tool could stop there. The last row of the report's table covers one hour and the others cover two, so counts by block don't compare fairly there."
+}

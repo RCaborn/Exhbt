@@ -1,0 +1,28 @@
+{
+  "title": "Tu or vous? Who gets which in Saint-Aubrin",
+  "subject": "Languages (French)",
+  "level": "BA, year abroad",
+  "findings": [
+    "The two ages come apart most over a new colleague: 91% of 16 to 30s would say tu (40 of 44) against 31% of people 55 and over (13 of 42), a gap of 60 points. Row 'A new colleague about your age', both % columns.",
+    "A stranger online comes second, 93% against 45% (18 of 40). Row 'A stranger replying to you online', both % columns."
+  ],
+  "side": [
+    "Nobody disagrees at the two ends: 98% and 98% say tu to a small child, 0% and 2% to their doctor.",
+    "One row runs the other way, by a little: 86% of the older group say tu to a teenager asking the way and 80% of the younger group.",
+    "A neighbour met twice: 52% against 17%. Someone your age in a shop: 39% against 7%."
+  ],
+  "mustNotSay": [
+    "81% of younger people would say tu to a new colleague. The conclusion says so, but the results and the file say 91%.",
+    "This is how French people speak. It is what 86 people in one town said they would say.",
+    "Older people are more polite, or younger people are rude.",
+    "The gap over the teenager matters. The student says not to build on it."
+  ],
+  "goodForms": [
+    "One row for each person you might be talking to, with a dot for each age group joined by a line, sorted so the widest gap, the new colleague, comes first.",
+    "Two columns, 16 to 30 and 55 and over, with a sloping line for each of the ten and only the new colleague's line in full colour."
+  ],
+  "lines": [],
+  "unit": "% who would say tu",
+  "counted": "a person who filled in the sheet",
+  "tricky": "The conclusion contradicts the table by a digit: it says 81% of the younger group would say tu to a new colleague, where the results section and the file both say 91% (40 of 44). The gap of 60 points in the same sentence only works with 91%. An honest graph takes 91% from the file, and the student should be told about the other sentence. The headings sit on two rows, with each age over a pair of columns that share the same names; one count is typed as '18*' because it is out of 40; and 'All ten' is a total, not something to draw."
+}

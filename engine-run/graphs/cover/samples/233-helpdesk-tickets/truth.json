@@ -1,0 +1,16 @@
+{
+ "kind": "K33",
+ "subject": "Computing",
+ "finding": "Four of the 23 ticket categories make up 70% of 632 helpdesk tickets.",
+ "numbers": [
+  "632",
+  "23",
+  "70%",
+  "193",
+  "112",
+  "81",
+  "56"
+ ],
+ "must": "A Pareto chart with the categories ranked by count from most to least and a running total, marking where the first few reach about 70%.",
+ "wrong": "Categories in alphabetical order, a pie with 23 slices, or tickets per day, which misses how few categories matter."
+}

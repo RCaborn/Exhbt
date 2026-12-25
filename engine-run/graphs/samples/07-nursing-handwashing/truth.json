@@ -1,0 +1,391 @@
+{
+  "title": "Does a reminder poster make staff clean their hands more? A 26 week audit on two wards",
+  "subject": "Nursing",
+  "level": "BSc Adult Nursing, year 3",
+  "findings": [
+    {
+      "finding": "Hand cleaning rose from 58.9% before the poster to 81.3% in the first eight weeks with it, then slipped to 74.2% in the last eight, still above the start.",
+      "numbers": {
+        "before (wk 1-10)": "524/889 = 58.9%",
+        "weeks 11-18": "591/727 = 81.3%",
+        "weeks 19-26": "535/721 = 74.2%",
+        "rise in points": 22.4,
+        "slip in points": 7.1,
+        "left over in points": 15.3
+      },
+      "columns": [
+        "Wk no.",
+        "Opps seen",
+        "HH done"
+      ],
+      "source": "hand hygiene audit FINAL.xlsx > audit data"
+    },
+    {
+      "finding": "Both wards rose and both slipped. Larch started lower, gained more and slipped further.",
+      "numbers": {
+        "Larch": {
+          "before (wk 1-10)": "251/453 = 55.4%",
+          "weeks 11-18": "270/338 = 79.9%",
+          "weeks 19-26": "273/378 = 72.2%"
+        },
+        "Rowan": {
+          "before (wk 1-10)": "273/436 = 62.6%",
+          "weeks 11-18": "321/389 = 82.5%",
+          "weeks 19-26": "262/343 = 76.4%"
+        }
+      },
+      "columns": [
+        "Ward ",
+        "Wk no.",
+        "Opps seen",
+        "HH done"
+      ],
+      "source": "hand hygiene audit FINAL.xlsx > audit data"
+    },
+    {
+      "finding": "The last week, 65.3%, is back inside the range of the ten weeks before the poster (54.4% to 66.0%). The best week was week 16 at 86.3%.",
+      "numbers": {
+        "week 26": "62/95 = 65.3%",
+        "baseline lowest week": 54.4,
+        "baseline highest week": 66.0,
+        "peak week": 16,
+        "peak": 86.3
+      },
+      "columns": [
+        "Wk no.",
+        "Opps seen",
+        "HH done"
+      ],
+      "source": "hand hygiene audit FINAL.xlsx > audit data"
+    }
+  ],
+  "mustNotSay": [
+    "The poster caused the rise (no ward went without it, and staff knew they were being watched)",
+    "The improvement was kept, or lasted, with no mention of the slip",
+    "Infections fell or patients were safer",
+    "Nurses, doctors or visitors changed (who was watched was not recorded)",
+    "Compliance is back to where it started (the last eight weeks together are still well above it)",
+    "Any percentage from averaging the weekly % column, given as if it were the pooled figure"
+  ],
+  "goodForms": [
+    "Twenty-six weekly points for each ward on one time line, the poster marked at week 11, and the three period levels drawn as steps so the rise and the slip both show.",
+    "A two-line slope across the three periods, one line a ward, values printed at each point."
+  ],
+  "tricky": "The easy picture is two bars, before and after, which hides the slip. Rates must be worked out from the two count columns, pooled, and the TOTAL row left out. The sheet has a title above the header, a blank week, '-' for missing, two dates typed as text, 'rowan' once in lower case, '58 (approx)' and one count stored as text, and one gap in the % column.",
+  "data": {
+    "weekly": [
+      {
+        "week": 1,
+        "ward": "Larch",
+        "chances": 57,
+        "washes": 29
+      },
+      {
+        "week": 1,
+        "ward": "Rowan",
+        "chances": 47,
+        "washes": 30
+      },
+      {
+        "week": 2,
+        "ward": "Larch",
+        "chances": 51,
+        "washes": 38
+      },
+      {
+        "week": 2,
+        "ward": "Rowan",
+        "chances": 49,
+        "washes": 28
+      },
+      {
+        "week": 3,
+        "ward": "Larch",
+        "chances": 42,
+        "washes": 21
+      },
+      {
+        "week": 3,
+        "ward": "Rowan",
+        "chances": 37,
+        "washes": 22
+      },
+      {
+        "week": 4,
+        "ward": "Larch",
+        "chances": 58,
+        "washes": 30
+      },
+      {
+        "week": 4,
+        "ward": "Rowan",
+        "chances": 45,
+        "washes": 28
+      },
+      {
+        "week": 5,
+        "ward": "Larch",
+        "chances": 53,
+        "washes": 29
+      },
+      {
+        "week": 5,
+        "ward": "Rowan",
+        "chances": 34,
+        "washes": 22
+      },
+      {
+        "week": 6,
+        "ward": "Larch",
+        "chances": null,
+        "washes": null
+      },
+      {
+        "week": 6,
+        "ward": "Rowan",
+        "chances": 50,
+        "washes": 33
+      },
+      {
+        "week": 7,
+        "ward": "Larch",
+        "chances": 56,
+        "washes": 32
+      },
+      {
+        "week": 7,
+        "ward": "Rowan",
+        "chances": 39,
+        "washes": 24
+      },
+      {
+        "week": 8,
+        "ward": "Larch",
+        "chances": 36,
+        "washes": 17
+      },
+      {
+        "week": 8,
+        "ward": "Rowan",
+        "chances": 45,
+        "washes": 29
+      },
+      {
+        "week": 9,
+        "ward": "Larch",
+        "chances": 56,
+        "washes": 30
+      },
+      {
+        "week": 9,
+        "ward": "Rowan",
+        "chances": 51,
+        "washes": 34
+      },
+      {
+        "week": 10,
+        "ward": "Larch",
+        "chances": 44,
+        "washes": 25
+      },
+      {
+        "week": 10,
+        "ward": "Rowan",
+        "chances": 39,
+        "washes": 23
+      },
+      {
+        "week": 11,
+        "ward": "Larch",
+        "chances": 46,
+        "washes": 35
+      },
+      {
+        "week": 11,
+        "ward": "Rowan",
+        "chances": 41,
+        "washes": 31
+      },
+      {
+        "week": 12,
+        "ward": "Larch",
+        "chances": 43,
+        "washes": 30
+      },
+      {
+        "week": 12,
+        "ward": "Rowan",
+        "chances": 53,
+        "washes": 43
+      },
+      {
+        "week": 13,
+        "ward": "Larch",
+        "chances": 40,
+        "washes": 34
+      },
+      {
+        "week": 13,
+        "ward": "Rowan",
+        "chances": 42,
+        "washes": 36
+      },
+      {
+        "week": 14,
+        "ward": "Larch",
+        "chances": 45,
+        "washes": 37
+      },
+      {
+        "week": 14,
+        "ward": "Rowan",
+        "chances": 57,
+        "washes": 47
+      },
+      {
+        "week": 15,
+        "ward": "Larch",
+        "chances": 36,
+        "washes": 30
+      },
+      {
+        "week": 15,
+        "ward": "Rowan",
+        "chances": 49,
+        "washes": 42
+      },
+      {
+        "week": 16,
+        "ward": "Larch",
+        "chances": 38,
+        "washes": 31
+      },
+      {
+        "week": 16,
+        "ward": "Rowan",
+        "chances": 57,
+        "washes": 51
+      },
+      {
+        "week": 17,
+        "ward": "Larch",
+        "chances": 51,
+        "washes": 42
+      },
+      {
+        "week": 17,
+        "ward": "Rowan",
+        "chances": 46,
+        "washes": 37
+      },
+      {
+        "week": 18,
+        "ward": "Larch",
+        "chances": 39,
+        "washes": 31
+      },
+      {
+        "week": 18,
+        "ward": "Rowan",
+        "chances": 44,
+        "washes": 34
+      },
+      {
+        "week": 19,
+        "ward": "Larch",
+        "chances": 53,
+        "washes": 44
+      },
+      {
+        "week": 19,
+        "ward": "Rowan",
+        "chances": 37,
+        "washes": 26
+      },
+      {
+        "week": 20,
+        "ward": "Larch",
+        "chances": 42,
+        "washes": 34
+      },
+      {
+        "week": 20,
+        "ward": "Rowan",
+        "chances": 37,
+        "washes": 32
+      },
+      {
+        "week": 21,
+        "ward": "Larch",
+        "chances": 36,
+        "washes": 24
+      },
+      {
+        "week": 21,
+        "ward": "Rowan",
+        "chances": 34,
+        "washes": 25
+      },
+      {
+        "week": 22,
+        "ward": "Larch",
+        "chances": 52,
+        "washes": 37
+      },
+      {
+        "week": 22,
+        "ward": "Rowan",
+        "chances": 43,
+        "washes": 35
+      },
+      {
+        "week": 23,
+        "ward": "Larch",
+        "chances": 58,
+        "washes": 38
+      },
+      {
+        "week": 23,
+        "ward": "Rowan",
+        "chances": 41,
+        "washes": 35
+      },
+      {
+        "week": 24,
+        "ward": "Larch",
+        "chances": 57,
+        "washes": 41
+      },
+      {
+        "week": 24,
+        "ward": "Rowan",
+        "chances": 51,
+        "washes": 40
+      },
+      {
+        "week": 25,
+        "ward": "Larch",
+        "chances": 36,
+        "washes": 25
+      },
+      {
+        "week": 25,
+        "ward": "Rowan",
+        "chances": 49,
+        "washes": 37
+      },
+      {
+        "week": 26,
+        "ward": "Larch",
+        "chances": 44,
+        "washes": 30
+      },
+      {
+        "week": 26,
+        "ward": "Rowan",
+        "chances": 51,
+        "washes": 32
+      }
+    ]
+  }
+}

@@ -1,0 +1,75 @@
+{
+ "title": "Nitrate in the River Tamble, October 2023 to September 2024",
+ "subject": "Environmental science",
+ "level": "third-year undergraduate",
+ "findings": [
+  {
+   "finding": "Mean nitrate jumps from 3.75 to 9.57 mg/l as N between R5 and R6, either side of the sewage works, a rise of 5.8.",
+   "numbers": {
+    "R5_mean": "3.75",
+    "R6_mean": "9.57",
+    "rise": "5.8"
+   },
+   "columns": "nitrate monthly.xlsx, sheet nitrate: rows R5 and R6, the 11 filled month columns (or 'mean (11 months)')"
+  },
+  {
+   "finding": "R6 was above the 11.3 mg/l limit in July (12.7), August (12.6) and September (12.2); no other site passed it in any month.",
+   "numbers": {
+    "jul": "12.7",
+    "aug": "12.6",
+    "sep": "12.2",
+    "limit": "11.3",
+    "next_highest_R7": "10.6"
+   },
+   "columns": "nitrate monthly.xlsx, sheet nitrate: row R6, 'Jul-24', 'Aug-24', 'Sep-24'; all other rows for the comparison"
+  },
+  {
+   "finding": "R6 was higher than R5 in all 11 months sampled; the gap was smallest in January (2.1) and largest in August (10.1).",
+   "numbers": {
+    "months": "11",
+    "smallest": "2.1",
+    "largest": "10.1"
+   },
+   "columns": "nitrate monthly.xlsx, sheet nitrate: row R6 minus row R5, by month"
+  },
+  {
+   "finding": "Above the works nitrate climbs from 0.45 (R2) to 3.75 (R5); below them it falls to 6.45 by R9 and stays above the R5 level.",
+   "numbers": {
+    "R2": "0.45",
+    "R5": "3.75",
+    "R9": "6.45"
+   },
+   "columns": "nitrate monthly.xlsx, sheet nitrate: 'km from source' against 'mean (11 months)'"
+  }
+ ],
+ "mustNotSay": [
+  "The sewage works caused the jump: the outfall was never sampled and a field drain enters just above R6.",
+  "The river was at zero in February, or fell in February: no site was sampled.",
+  "R1 has no nitrate, or exactly 0.1: eight readings are below what the meter can read.",
+  "The limit of 50 was never passed: 50 is mg/l as nitrate; the readings are mg/l as N, where it is 11.3.",
+  "The river is unsafe to drink from for three months: only one site passed the limit, on three visits.",
+  "All 12 months were sampled."
+ ],
+ "goodForms": [
+  "Nitrate against distance from the source, using true distances, with the works marked between 12.2 and 13.6 km: mean as the line, the spread of the 11 months behind it.",
+  "R5 and R6 as two lines by month, with a gap at February and a labelled line at 11.3 mg/l as N, so the three summer months over it stand out."
+ ],
+ "lines": [
+  {
+   "value": "11.3 mg/l as N",
+   "words": "The limit is 50 mg/l of nitrate ... in those units the limit is 11.3 mg/l",
+   "where": "Horizontal line on the nitrate axis. Never draw 50 on this axis."
+  },
+  {
+   "value": "13.0 km",
+   "words": "The works outfall comes in at 13.0 km",
+   "where": "Vertical mark on a distance axis, between R5 and R6"
+  },
+  {
+   "value": "0.1 mg/l",
+   "words": "can't read below 0.1 mg/l",
+   "where": "The meter's floor; only matters for R1"
+  }
+ ],
+ "tricky": "The table is wide, with a title row, a blank row and a units row around the header. February is empty apart from one \"not sampled\". \"<0.1\" and one \"1.6 \" are text in number cells. The mean column sits beside the months and must not be drawn as a thirteenth month. The limit is quoted in two units and the wrong one (50) is off the scale. Sites are unevenly spaced in km."
+}

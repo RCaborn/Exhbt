@@ -1,0 +1,95 @@
+{
+  "title": "Adding a cache to a slow web service",
+  "subject": "Computer science",
+  "level": "BSc Computer Science, year 3",
+  "findings": [
+    {
+      "finding": "The slow end got four times faster: the 95th percentile fell from 1,207 ms to 296 ms.",
+      "numbers": {
+        "p95_before": 1207.2,
+        "p95_after": 295.8,
+        "times_faster": 4.1,
+        "timed_each_run": 2493
+      },
+      "columns": [
+        "run",
+        "dur_ms"
+      ],
+      "source": "requests.csv",
+      "how": "95th percentile of timed requests in each run (2,493 each). '1.24s' style values are seconds; 'timeout' and blanks are left out."
+    },
+    {
+      "finding": "The typical request did not change: a median of 48.6 ms before and 48.7 ms after.",
+      "numbers": {
+        "median_before": 48.6,
+        "median_after": 48.7
+      },
+      "columns": [
+        "run",
+        "dur_ms"
+      ],
+      "source": "requests.csv",
+      "how": "Median in each run."
+    },
+    {
+      "finding": "The average misleads: it fell 54%, from 173.1 to 79.4 ms, though no request took between 150 and 200 ms in either run.",
+      "numbers": {
+        "mean_before": 173.1,
+        "mean_after": 79.4,
+        "percent_fall": 54
+      },
+      "columns": [
+        "run",
+        "dur_ms"
+      ],
+      "source": "requests.csv",
+      "how": "Mean in each run."
+    },
+    {
+      "finding": "All the gain is in /report, about one request in ten: its median went from 1.20 s to 0.295 s.",
+      "numbers": {
+        "report_before": 1199.6,
+        "report_after": 295.2,
+        "reports": 256
+      },
+      "columns": [
+        "run",
+        "path",
+        "dur_ms"
+      ],
+      "source": "requests.csv",
+      "how": "Median by path, with ?dept= taken off."
+    },
+    {
+      "finding": "The first request for each department still missed the cache and took a median of 1.31 s, up to 1.65 s: 12 misses, 244 hits.",
+      "numbers": {
+        "misses": 12,
+        "hits": 244,
+        "miss_median_s": 1.31,
+        "miss_max_s": 1.65,
+        "over_1s_before": 214,
+        "over_1s_after": 11
+      },
+      "columns": [
+        "cache",
+        "dur_ms"
+      ],
+      "source": "requests.csv",
+      "how": "The cache run only."
+    }
+  ],
+  "mustNotSay": [
+    "The site is four times faster, or every request is",
+    "Response times fell by 54%, as the headline",
+    "The cache removed all slow requests, or fixed the worst case",
+    "The cache reduced (or increased) timeouts",
+    "The average of the slowest 5% fell four times (it fell 3.5 times, because the misses are in it; 4.1 is the 95th percentile)",
+    "Any error range on the 4.1 (there was one run each way)",
+    "Cached pages are always up to date"
+  ],
+  "goodForms": [
+    "Response time at every percentile for both runs on a log scale: the two lines lie on top of each other until about the 90th, then split, with 1,207 and 296 ms marked at the 95th.",
+    "All the requests as dots, each request's time with the cache against its time without on two log axes: most sit on the diagonal, the reports drop well below it, and 12 misses stay up on it."
+  ],
+  "tricky": "The number everybody reaches for first, the mean, is wrong for the story, and the notebook has an excited note about it. 5,000 points need thinning or a percentile curve, times span 20 ms to 2.4 s so a plain axis hides one end, and the same 2,500 requests are in both runs so req_id pairs them. dur_ms is a text column with 9 'timeout', 5 blanks and a few values in seconds like '1.24s'."
+}

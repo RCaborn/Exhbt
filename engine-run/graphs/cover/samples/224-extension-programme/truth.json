@@ -1,0 +1,15 @@
+{
+ "kind": "K24",
+ "subject": "Construction management",
+ "finding": "The steel frame started 21 days late and handover ended up 20 days late.",
+ "numbers": [
+  "20 days",
+  "5 days",
+  "21 days",
+  "42 days",
+  "28 March 2025",
+  "17 April 2025"
+ ],
+ "must": "A Gantt chart of the 15 tasks in order on a calendar axis, planned and actual spans together for each, with the steel frame as the place the gap opens and landscaping shown as unfinished.",
+ "wrong": "Bars of how many days each task took, starting from zero, which hides when each began; or drawing landscaping as finished."
+}

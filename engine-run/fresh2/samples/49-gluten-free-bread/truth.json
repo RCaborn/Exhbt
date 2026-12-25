@@ -1,0 +1,42 @@
+{
+ "title": "Psyllium husk in gluten-free bread: effect on loaf quality and staling",
+ "subject": "food science",
+ "level": "second-year undergraduate",
+ "findings": [
+  {
+   "finding": "3% psyllium was the best of five levels: day 3 firmness was 15.6 ± 0.8 N against 27.6 ± 1.4 N in the control (43% softer), and 4% was no softer at 15.7 N",
+   "columns": "Psyllium (% of flour), Firmness day 3 (N)"
+  },
+  {
+   "finding": "Liking peaked at 3%: 4.6 in the control, 7.2 at 3%, 5.7 at 4%, out of 9",
+   "columns": "Overall liking /9"
+  }
+ ],
+ "side": [
+  {
+   "finding": "Specific volume peaked at 3%: 1.94, 2.46 and 2.33 ml/g at 0, 3 and 4%",
+   "columns": "Specific volume (ml/g)"
+  },
+  {
+   "finding": "Over three days the control gained 17.6 N and the 3% bread 8.6 N",
+   "columns": "Firmness day 0 (N) and day 3 (N)"
+  },
+  {
+   "finding": "Moisture rose with every addition, from 42.9% to 48.6%",
+   "columns": "Moisture (%)"
+  }
+ ],
+ "mustNotSay": [
+  "Psyllium alone caused it (water was raised as well)",
+  "More psyllium is always better",
+  "The 3% bread is as soft as a shop loaf (not measured)",
+  "The liking differences are significant (no test was done)",
+  "People liked the three-day-old bread more"
+ ],
+ "goodForms": [
+  "Two lines or paired marks for firmness on day 0 and day 3 across the five levels, with the 3% level picked out.",
+  "Two small panels sharing the psyllium level: day 3 firmness flattening out and liking peaking at 3%."
+ ],
+ "lines": [],
+ "tricky": "Five rows with \"mean ± SD\" as text in every cell, so nothing reads as a number. \"0% (control)\" is text. Five outcomes have five different units, and a note sits under the table."
+}

@@ -1,0 +1,32 @@
+{
+  "title": "Weddings, Lent and harvest in Market Wendle, 1600 to 1799",
+  "subject": "History",
+  "level": "MA, part-time, second assignment",
+  "findings": [
+    "Couples in the parish stopped avoiding Lent, and the change came in the 1670s. March, which stands for Lent, had 7 of 613 weddings (1.1%) between 1600 and 1669 and 99 of 1,579 (6.3%) from 1670 to 1799. In the student's four periods that is 1.2% in 1600-43 (6 of 511), then 4.8% (19 of 394), 5.8% (31 of 538) and 6.7% in 1750-99 (50 of 749). An even share would be about 8.3%. Sheet Counts, the Mar column over the Total column, decades added up; the shares for the four periods are also on the sheet Percent.",
+    "August, the harvest month, hardly moved: 5.7% in 1600-43, 4.8% in 1660-99 and in 1700-49, 4.9% in 1750-99. In the first period March was the quietest month for weddings and by the last it was August. The Aug column over the Total column."
+  ],
+  "side": [
+    "The change did not come across the break in the registers. In the 1660s, when they start again, there was still only 1 March wedding out of 102, and in the 1670s there were 6.",
+    "December, which stands for Advent, rose from 2.5% to 7.1%, more than half of it after 1750.",
+    "October was the favourite month in every period, with 12.7% to 16.9% of weddings."
+  ],
+  "mustNotSay": [
+    "That the Civil War or the Commonwealth ended the habit. The student looks at it and says the single decades don't bear it out.",
+    "That people became less religious, or that the rule about Lent was dropped. It was never repealed.",
+    "That it was the same all over England. It is one parish.",
+    "That March became a popular month. At 6.7% it was still under an even share of 8.3%.",
+    "That March weddings rose because there were more weddings altogether. The student compares shares so that the change in numbers drops out."
+  ],
+  "goodForms": [
+    "The twelve months across, with the share of weddings in 1600-43 as one line and in 1750-99 as the other, March picked out where the dip fills in, and the even share of 8.3% drawn across.",
+    "March and August over the four periods: one line climbing from 1.2% to 6.7%, the other flat at about 5%, with the break in the registers left as a gap and the 1660s marked with their one March wedding out of 102, so that the step doesn't look like the work of the missing years."
+  ],
+  "lines": [
+    "8.3%, an even share: 'If weddings were spread evenly through the year, each month would have about 8.3% of them.'",
+    "1644 to 1659, when no register was kept: a gap and not a zero."
+  ],
+  "unit": "% of weddings in the period",
+  "counted": "wedding",
+  "tricky": "The months run across the top and the decades down the side, with two title rows, a merged heading, a row of words for the missing years, a totals row and column and notes underneath. There were more weddings a year by the end, so counts alone make nearly every month look as if it rose and only shares show the change. 1640-43 is four years and not ten. 1650-59 is missing and not nought. March is a stand-in for Lent and the reader has to be told. The second sheet has a row called Even spread that is not data. The four periods put the first big step, 1.2% to 4.8%, right across the missing years. The student says that is the wrong reading, because the 1660s still had only one March wedding, so a graph of the four periods has to say so."
+}

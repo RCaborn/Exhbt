@@ -1,0 +1,32 @@
+{
+  "title": "Keeping a nurse in the bay: a service improvement project on Ward 12",
+  "subject": "Nursing",
+  "level": "BSc Nursing (Adult), year 3",
+  "findings": [
+    "Falls came down from 9.2 per 1,000 bed days under team nursing (46 falls in 5,015 bed days, April to September) to 5.5 under bay nursing (27 in 4,936, October to March), a drop of 40%, and the ward went from over the trust's ceiling of 6.5 to under it. Sheet 'Falls 24-25', months Apr to Mar across the top, rows 'ALL FALLS', 'Occupied bed days' and 'Falls per 1,000 bed days'.",
+    "The drop was all in the daytime, when somebody stayed in each bay: falls between 07:00 and 19:00 went from 29 to 10, while nights stayed at 17 and 17. Second table on the same sheet, columns 'Apr-Sep' and 'Oct-Mar', the first three time bands against the last three."
+  ],
+  "side": [
+    "46 of the 73 falls in the year did no harm, 22 did low harm and 5 were moderate or severe ('Year' column).",
+    "Half of the night falls (17 of 34) were between 19:00 and 23:00.",
+    "Nine of the 12 staff asked agreed or strongly agreed they would keep bay nursing, but seven disagreed or strongly disagreed that they could still get their own jobs done (sheet 'Staff views')."
+  ],
+  "mustNotSay": [
+    "That bay nursing caused the whole drop: it is one ward before and after, with no ward to compare and four low beds arriving in December.",
+    "That falls at night came down: they did not.",
+    "That the ward was under the ceiling every month after the change: October and February were over it.",
+    "That serious harm was cut: the numbers are far too small.",
+    "Anything that treats the 'Year' column as another month, or 73 falls as one month's figure."
+  ],
+  "goodForms": [
+    "Falls per 1,000 bed days for the twelve months from April to March, as a line or slim columns, with the trust's ceiling of 6.5 drawn across, the start of bay nursing marked at October and each half's own rate (9.2, then 5.5) shown as a step.",
+    "Two short slopes from team nursing to bay nursing, daytime falling from 29 to 10 and nights flat at 17."
+  ],
+  "lines": [
+    "6.5 falls per 1,000 bed days: 'the trust's ceiling'",
+    "7 October 2024: the day 'bay nursing started', between September and October on a monthly graph"
+  ],
+  "unit": "falls per 1,000 bed days",
+  "counted": "a fall",
+  "tricky": "The workbook is laid out for people: two title rows, a merged heading over each half of the year, months across the top with a 'Year' column at the end, a second table under the first, notes at the bottom and a second sheet of answers in words. April's 'No harm' figure is typed as '7*'. Counts, bed days and the rate sit in rows one under another, so a graph of the wrong row, or of the Year column, looks right and isn't. The report gives the main result in the middle of 'Study' (the only other mention is a bare 'down 40%' in the Reflection), single months are noisy, and its small table came out one cell to a line with no name for the first column."
+}

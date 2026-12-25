@@ -1,0 +1,35 @@
+{
+ "title": "Fixing flaky end-to-end tests (individual report, team booking system)",
+ "subject": "Computing",
+ "level": "BSc level 5",
+ "findings": [
+  "Whole runs going red on unchanged code fell from 37/50 with fixed sleeps to 11/50 with explicit waits (column result grouped by run and suite_version)",
+  "Failed test executions fell from 44/396 (11.1%) to 11/399 (2.8%), skips excluded"
+ ],
+ "side": [
+  "test_upload_photo did not improve: 9/50 before and after, 9 of the 11 remaining failures",
+  "Median full run time fell from 70.9 s to 43.0 s (only runs with all eight times)",
+  "The other seven tests all fell to 0 or 1 failures, from between 2 and 9"
+ ],
+ "mustNotSay": [
+  "All tests are now reliable",
+  "The failures were bugs in the application",
+  "The whole improvement is due to explicit waits alone (database seeding changed too)",
+  "Teammates' work was the student's",
+  "Zero failures means a test can never fail"
+ ],
+ "goodForms": [
+  "Per test dumbbell of failures out of runs, sleep to wait, with upload_photo standing out as unmoved.",
+  "Two strips of 50 runs each, red or green, before and after."
+ ],
+ "lines": [
+  {
+   "value": 10,
+   "words": "only fails if it has not appeared after 10 seconds",
+   "note": "a timeout in the new tests, not a target for a results graph"
+  }
+ ],
+ "unit": "failed runs (out of 50)",
+ "counted": "a test in a run",
+ "tricky": "Long raw log with 'timeout' and blanks in the time column and skipped results; two possible units (runs and test executions); group project."
+}

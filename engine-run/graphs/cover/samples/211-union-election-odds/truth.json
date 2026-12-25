@@ -1,0 +1,13 @@
+{
+  "kind": "K11",
+  "subject": "Sociology and politics",
+  "finding": "Society members had 4.4 times the odds of voting in the union election (95% CI 2.4 to 8.2), the strongest of five factors.",
+  "numbers": [
+    "4.4 (2.4 to 8.2)",
+    "1.7 (0.9 to 3.2)",
+    "0.5 (0.3 to 0.9)",
+    "1"
+  ],
+  "must": "The odds ratio for each of the five factors as a dot with its 95% range, a line at 1, and the factors named in words, ideally on a log scale.",
+  "wrong": "Bars growing from zero with no ranges, or plotting the B values as if they were odds ratios, or including the constant."
+}

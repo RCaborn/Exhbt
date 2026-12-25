@@ -1,0 +1,32 @@
+{
+  "title": "Plain and intelligible? Reading the small print of twelve subscription contracts",
+  "subject": "Law",
+  "level": "Master's (LLM)",
+  "findings": [
+    "Eleven of the twelve contracts score below 60, the mark for plain English; only Broadband 2 passes, with 62.8, and the average is 39.4. Proved by Table 1 in the report, column 'Whole contract' (the second-last number on each line): Gym 1 37.2, Gym 2 40.8, Gym 3 28.6, TV streaming 1 49.0, TV streaming 2 35.8, Music streaming 37.6, Mobile 1 24.0, Mobile 2 27.8, Broadband 1 53.0, Broadband 2 62.8, Meal box 46.3, Cloud storage 30.2.",
+    "The cancellation clause is harder to read than its own contract in ten of the twelve, and averages 32 against 39.4. The widest gap is TV streaming 2, 35.8 for the contract and 15.8 for the clause. Table 1, column 'Cancellation clause' (the last number on each line): Gym 1 27.0, Gym 2 41.0, Gym 3 22.0, TV streaming 1 36.4, TV streaming 2 15.8, Music streaming 27.5, Mobile 1 16.2, Mobile 2 22.3, Broadband 1 52.2, Broadband 2 53.3, Meal box 46.4, Cloud storage 23.3."
+  ],
+  "side": [
+    "The twelve contracts add up to 113,694 words, about seven and a half hours at 250 words a minute. The longest is Broadband 1, 19,173 words or 77 minutes (column 'Words').",
+    "Length is no guide to difficulty: Broadband 1 is the longest and has the second best score (53.0), and Gym 3 is the shortest (2,955 words) and one of the three hardest (28.6).",
+    "Three contracts are under 30, reading for graduates: Mobile 1 24.0, Mobile 2 27.8 and Gym 3 28.6."
+  ],
+  "mustNotSay": [
+    "That eleven contracts break section 68, or are unlawful or unfair. The student says 60 is not a pass mark and the score can't decide it.",
+    "That a higher score means harder reading. On this scale higher is easier.",
+    "That longer contracts are harder to read.",
+    "That most subscription contracts are like this. The twelve were picked by the student on one day.",
+    "That traders make the cancellation clause hard on purpose."
+  ],
+  "goodForms": [
+    "Twelve rows in order of the whole-contract score, one bar or dot each, with a line at 60 marked 'plain English' and the one contract past it picked out.",
+    "The same twelve rows with two joined dots, whole contract and cancellation clause, and the line at 60, which shows both findings at once."
+  ],
+  "lines": [
+    "60, 'the mark for plain English' (Figure 1 has it as 'the plain English mark at 60').",
+    "30, under which the student calls it 'reading for graduates'. At most a second, quieter line."
+  ],
+  "unit": "Flesch reading ease score (0 to 100, higher is easier)",
+  "counted": "a contract",
+  "tricky": "There is no data file. The table arrives as lines from a PDF: its heading breaks over three lines, names three columns over four, and row names such as 'Gym 1' and 'TV streaming 1' end in a number that runs into the word count. The text contradicts the table by a digit, giving Mobile 2 as 28.7 where the table has 27.8. The average of 39.4 only works with 27.8 (28.7 would make it 39.5), so an honest graph draws 27.8 and tells the student about the slip. Low is the bad end here."
+}

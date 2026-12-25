@@ -1,0 +1,47 @@
+{
+ "title": "The effect of recovery duration on repeated sprint performance in university footballers",
+ "subject": "sports science",
+ "level": "final-year undergraduate dissertation",
+ "findings": [
+  {
+   "finding": "Slowdown from sprint 1 to sprint 10 was 11.1 ± 1.5% with 20 s rest, 5.7 ± 1.3% with 40 s and 3.0 ± 1.0% with 60 s; F(2, 34) = 217.7, p < 0.001, 18 players",
+   "columns": "Time by Rest and Sprint no., worked out for each Player"
+  },
+  {
+   "finding": "Mean sprint 10 time was 3.55, 3.38 and 3.29 s after near-equal first sprints (3.19, 3.20 and 3.19 s)",
+   "columns": "Time by Rest and Sprint no."
+  }
+ ],
+ "side": [
+  {
+   "finding": "The 20 s condition passed a 5% slowdown by sprint 5 and the 40 s condition at sprint 9; 60 s never did",
+   "columns": "mean Time by Rest and Sprint no."
+  },
+  {
+   "finding": "All 18 players slowed by more than 5% with 20 s rest, 13 with 40 s and none with 60 s",
+   "columns": "Time by Player, Rest, Sprint no."
+  },
+  {
+   "finding": "Heart rate after sprint 10 was 182, 179 and 170 bpm; RPE was 17.4, 14.6 and 12.7",
+   "columns": "HR end and RPE (6-20) at Sprint no. 10, by Rest"
+  }
+ ],
+ "mustNotSay": [
+  "Longer rest makes players faster (it holds speed)",
+  "Phosphocreatine recovery was measured",
+  "The result holds for women's teams or for matches",
+  "Rest over 60 s would be better still (not tested)"
+ ],
+ "goodForms": [
+  "Three lines of mean sprint time, or percent slowdown, across sprints 1 to 10, one for each rest period, labelled at the end.",
+  "The 18 players as dots for each rest period, with the mean, on percent slowdown."
+ ],
+ "lines": [
+  {
+   "at": "5%",
+   "words": "\"5% is a useful line because our strength staff already stop speed sessions at that point\"",
+   "on": "percent slowdown from sprint 1"
+  }
+ ],
+ "tricky": "Percent slowdown is in no column. 540 long rows with a units row under the header, text in the heart rate column, two missing times, and RPE only filled in after sprints 1, 5 and 10. Session number is not the rest condition."
+}

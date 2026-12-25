@@ -1,0 +1,1238 @@
+{
+  "title": "Do pebbles get smaller and rounder along Kettle Strand?",
+  "subject": "Geography",
+  "level": "BSc Geography, year 2",
+  "findings": [
+    {
+      "finding": "Pebbles get smaller along the beach, but the pattern starts again at the groyne: mean size falls from 65.4 mm at the west end to 36.9 mm just before it, then jumps to 52.6 mm just after.",
+      "numbers": {
+        "mean at 0 m": 65.4,
+        "mean at 550 m": 36.9,
+        "mean at 600 m": 52.6,
+        "jump in mm": 15.7,
+        "mean at 900 m": 34.2,
+        "groyne at m": 575
+      },
+      "columns": [
+        "distance along the beach",
+        "long axis (mm)"
+      ],
+      "source": "report.pdf, Figure 1"
+    },
+    {
+      "finding": "Over the whole beach size falls with distance: Spearman's rank -0.60 for 190 pebbles, 2.8 mm smaller for every 100 m.",
+      "numbers": {
+        "spearman": -0.6,
+        "n": 190,
+        "slope mm per 100 m": -2.8,
+        "intercept mm": 61.2
+      },
+      "columns": [
+        "distance along the beach",
+        "long axis (mm)"
+      ],
+      "source": "report.pdf, Figure 1"
+    },
+    {
+      "finding": "Pebbles get rounder towards the harbour, from 0.37 to 0.70, with no jump at the groyne.",
+      "numbers": {
+        "at 0 m": 0.37,
+        "at 900 m": 0.7,
+        "highest": {
+          "site": 850,
+          "score": 0.75
+        }
+      },
+      "columns": [
+        "distance along the beach",
+        "mean roundness"
+      ],
+      "source": "report.pdf, Figure 2"
+    },
+    {
+      "finding": "Upper and lower beach hardly differ (48.6 mm and 48.4 mm).",
+      "numbers": {
+        "upper": 48.6,
+        "lower": 48.4,
+        "pebbles each": 95
+      },
+      "columns": [
+        "upper or lower beach",
+        "long axis (mm)"
+      ],
+      "source": "report.pdf, Figure 1"
+    }
+  ],
+  "mustNotSay": [
+    "Size falls steadily all the way along the beach (it jumps at the groyne)",
+    "The groyne caused the jump, as proven fact (one beach, one day; tipped stone is possible)",
+    "The middle and last stretches are the same, taken from Table 1 alone",
+    "Longshore drift was measured",
+    "Exact points read back from the graph are the student's own spreadsheet (say they were read from the graph)"
+  ],
+  "goodForms": [
+    "Every pebble as a point against distance, the groyne marked, with one fall drawn up to it and a second fall after it, and the jump of the site means picked out.",
+    "Size and roundness as two small panels on the same distance axis, so size starts again at the groyne and roundness carries straight on."
+  ],
+  "tricky": "The numbers exist only inside two vector graphs. Figure 1 has two marker shapes with see-through fill, a trend line, a groyne line, grid lines and a legend whose sample markers are not pebbles. Pebbles share exact distances and 14 markers sit exactly on top of an identical one, so counting visible dots gives fewer than 190. Figure 2's axis starts at 0.3. The student's own trend line and summary table both hide the best finding.",
+  "data": {
+    "figure1": {
+      "axes": {
+        "x": "Distance from west end (m), ticks 0 to 900, drawn from -25 to 925",
+        "y": "Long axis (mm), 0 to 100"
+      },
+      "points": [
+        {
+          "distance_m": 0,
+          "beach": "upper",
+          "long_axis_mm": 53
+        },
+        {
+          "distance_m": 0,
+          "beach": "upper",
+          "long_axis_mm": 66
+        },
+        {
+          "distance_m": 0,
+          "beach": "upper",
+          "long_axis_mm": 71
+        },
+        {
+          "distance_m": 0,
+          "beach": "upper",
+          "long_axis_mm": 64
+        },
+        {
+          "distance_m": 0,
+          "beach": "upper",
+          "long_axis_mm": 60
+        },
+        {
+          "distance_m": 0,
+          "beach": "lower",
+          "long_axis_mm": 55
+        },
+        {
+          "distance_m": 0,
+          "beach": "lower",
+          "long_axis_mm": 69
+        },
+        {
+          "distance_m": 0,
+          "beach": "lower",
+          "long_axis_mm": 70
+        },
+        {
+          "distance_m": 0,
+          "beach": "lower",
+          "long_axis_mm": 77
+        },
+        {
+          "distance_m": 0,
+          "beach": "lower",
+          "long_axis_mm": 69
+        },
+        {
+          "distance_m": 50,
+          "beach": "upper",
+          "long_axis_mm": 57
+        },
+        {
+          "distance_m": 50,
+          "beach": "upper",
+          "long_axis_mm": 90
+        },
+        {
+          "distance_m": 50,
+          "beach": "upper",
+          "long_axis_mm": 77
+        },
+        {
+          "distance_m": 50,
+          "beach": "upper",
+          "long_axis_mm": 68
+        },
+        {
+          "distance_m": 50,
+          "beach": "upper",
+          "long_axis_mm": 80
+        },
+        {
+          "distance_m": 50,
+          "beach": "lower",
+          "long_axis_mm": 60
+        },
+        {
+          "distance_m": 50,
+          "beach": "lower",
+          "long_axis_mm": 66
+        },
+        {
+          "distance_m": 50,
+          "beach": "lower",
+          "long_axis_mm": 66
+        },
+        {
+          "distance_m": 50,
+          "beach": "lower",
+          "long_axis_mm": 61
+        },
+        {
+          "distance_m": 50,
+          "beach": "lower",
+          "long_axis_mm": 59
+        },
+        {
+          "distance_m": 100,
+          "beach": "upper",
+          "long_axis_mm": 52
+        },
+        {
+          "distance_m": 100,
+          "beach": "upper",
+          "long_axis_mm": 63
+        },
+        {
+          "distance_m": 100,
+          "beach": "upper",
+          "long_axis_mm": 57
+        },
+        {
+          "distance_m": 100,
+          "beach": "upper",
+          "long_axis_mm": 60
+        },
+        {
+          "distance_m": 100,
+          "beach": "upper",
+          "long_axis_mm": 70
+        },
+        {
+          "distance_m": 100,
+          "beach": "lower",
+          "long_axis_mm": 57
+        },
+        {
+          "distance_m": 100,
+          "beach": "lower",
+          "long_axis_mm": 55
+        },
+        {
+          "distance_m": 100,
+          "beach": "lower",
+          "long_axis_mm": 48
+        },
+        {
+          "distance_m": 100,
+          "beach": "lower",
+          "long_axis_mm": 53
+        },
+        {
+          "distance_m": 100,
+          "beach": "lower",
+          "long_axis_mm": 66
+        },
+        {
+          "distance_m": 150,
+          "beach": "upper",
+          "long_axis_mm": 70
+        },
+        {
+          "distance_m": 150,
+          "beach": "upper",
+          "long_axis_mm": 59
+        },
+        {
+          "distance_m": 150,
+          "beach": "upper",
+          "long_axis_mm": 58
+        },
+        {
+          "distance_m": 150,
+          "beach": "upper",
+          "long_axis_mm": 64
+        },
+        {
+          "distance_m": 150,
+          "beach": "upper",
+          "long_axis_mm": 64
+        },
+        {
+          "distance_m": 150,
+          "beach": "lower",
+          "long_axis_mm": 62
+        },
+        {
+          "distance_m": 150,
+          "beach": "lower",
+          "long_axis_mm": 62
+        },
+        {
+          "distance_m": 150,
+          "beach": "lower",
+          "long_axis_mm": 58
+        },
+        {
+          "distance_m": 150,
+          "beach": "lower",
+          "long_axis_mm": 64
+        },
+        {
+          "distance_m": 150,
+          "beach": "lower",
+          "long_axis_mm": 59
+        },
+        {
+          "distance_m": 200,
+          "beach": "upper",
+          "long_axis_mm": 35
+        },
+        {
+          "distance_m": 200,
+          "beach": "upper",
+          "long_axis_mm": 56
+        },
+        {
+          "distance_m": 200,
+          "beach": "upper",
+          "long_axis_mm": 62
+        },
+        {
+          "distance_m": 200,
+          "beach": "upper",
+          "long_axis_mm": 68
+        },
+        {
+          "distance_m": 200,
+          "beach": "upper",
+          "long_axis_mm": 75
+        },
+        {
+          "distance_m": 200,
+          "beach": "lower",
+          "long_axis_mm": 37
+        },
+        {
+          "distance_m": 200,
+          "beach": "lower",
+          "long_axis_mm": 54
+        },
+        {
+          "distance_m": 200,
+          "beach": "lower",
+          "long_axis_mm": 69
+        },
+        {
+          "distance_m": 200,
+          "beach": "lower",
+          "long_axis_mm": 64
+        },
+        {
+          "distance_m": 200,
+          "beach": "lower",
+          "long_axis_mm": 56
+        },
+        {
+          "distance_m": 250,
+          "beach": "upper",
+          "long_axis_mm": 49
+        },
+        {
+          "distance_m": 250,
+          "beach": "upper",
+          "long_axis_mm": 51
+        },
+        {
+          "distance_m": 250,
+          "beach": "upper",
+          "long_axis_mm": 56
+        },
+        {
+          "distance_m": 250,
+          "beach": "upper",
+          "long_axis_mm": 42
+        },
+        {
+          "distance_m": 250,
+          "beach": "upper",
+          "long_axis_mm": 41
+        },
+        {
+          "distance_m": 250,
+          "beach": "lower",
+          "long_axis_mm": 52
+        },
+        {
+          "distance_m": 250,
+          "beach": "lower",
+          "long_axis_mm": 55
+        },
+        {
+          "distance_m": 250,
+          "beach": "lower",
+          "long_axis_mm": 48
+        },
+        {
+          "distance_m": 250,
+          "beach": "lower",
+          "long_axis_mm": 48
+        },
+        {
+          "distance_m": 250,
+          "beach": "lower",
+          "long_axis_mm": 69
+        },
+        {
+          "distance_m": 300,
+          "beach": "upper",
+          "long_axis_mm": 47
+        },
+        {
+          "distance_m": 300,
+          "beach": "upper",
+          "long_axis_mm": 43
+        },
+        {
+          "distance_m": 300,
+          "beach": "upper",
+          "long_axis_mm": 44
+        },
+        {
+          "distance_m": 300,
+          "beach": "upper",
+          "long_axis_mm": 38
+        },
+        {
+          "distance_m": 300,
+          "beach": "upper",
+          "long_axis_mm": 44
+        },
+        {
+          "distance_m": 300,
+          "beach": "lower",
+          "long_axis_mm": 51
+        },
+        {
+          "distance_m": 300,
+          "beach": "lower",
+          "long_axis_mm": 39
+        },
+        {
+          "distance_m": 300,
+          "beach": "lower",
+          "long_axis_mm": 45
+        },
+        {
+          "distance_m": 300,
+          "beach": "lower",
+          "long_axis_mm": 49
+        },
+        {
+          "distance_m": 300,
+          "beach": "lower",
+          "long_axis_mm": 41
+        },
+        {
+          "distance_m": 350,
+          "beach": "upper",
+          "long_axis_mm": 48
+        },
+        {
+          "distance_m": 350,
+          "beach": "upper",
+          "long_axis_mm": 36
+        },
+        {
+          "distance_m": 350,
+          "beach": "upper",
+          "long_axis_mm": 67
+        },
+        {
+          "distance_m": 350,
+          "beach": "upper",
+          "long_axis_mm": 36
+        },
+        {
+          "distance_m": 350,
+          "beach": "upper",
+          "long_axis_mm": 57
+        },
+        {
+          "distance_m": 350,
+          "beach": "lower",
+          "long_axis_mm": 38
+        },
+        {
+          "distance_m": 350,
+          "beach": "lower",
+          "long_axis_mm": 33
+        },
+        {
+          "distance_m": 350,
+          "beach": "lower",
+          "long_axis_mm": 43
+        },
+        {
+          "distance_m": 350,
+          "beach": "lower",
+          "long_axis_mm": 42
+        },
+        {
+          "distance_m": 350,
+          "beach": "lower",
+          "long_axis_mm": 51
+        },
+        {
+          "distance_m": 400,
+          "beach": "upper",
+          "long_axis_mm": 33
+        },
+        {
+          "distance_m": 400,
+          "beach": "upper",
+          "long_axis_mm": 40
+        },
+        {
+          "distance_m": 400,
+          "beach": "upper",
+          "long_axis_mm": 41
+        },
+        {
+          "distance_m": 400,
+          "beach": "upper",
+          "long_axis_mm": 36
+        },
+        {
+          "distance_m": 400,
+          "beach": "upper",
+          "long_axis_mm": 38
+        },
+        {
+          "distance_m": 400,
+          "beach": "lower",
+          "long_axis_mm": 53
+        },
+        {
+          "distance_m": 400,
+          "beach": "lower",
+          "long_axis_mm": 39
+        },
+        {
+          "distance_m": 400,
+          "beach": "lower",
+          "long_axis_mm": 54
+        },
+        {
+          "distance_m": 400,
+          "beach": "lower",
+          "long_axis_mm": 50
+        },
+        {
+          "distance_m": 400,
+          "beach": "lower",
+          "long_axis_mm": 40
+        },
+        {
+          "distance_m": 450,
+          "beach": "upper",
+          "long_axis_mm": 36
+        },
+        {
+          "distance_m": 450,
+          "beach": "upper",
+          "long_axis_mm": 42
+        },
+        {
+          "distance_m": 450,
+          "beach": "upper",
+          "long_axis_mm": 41
+        },
+        {
+          "distance_m": 450,
+          "beach": "upper",
+          "long_axis_mm": 69
+        },
+        {
+          "distance_m": 450,
+          "beach": "upper",
+          "long_axis_mm": 37
+        },
+        {
+          "distance_m": 450,
+          "beach": "lower",
+          "long_axis_mm": 45
+        },
+        {
+          "distance_m": 450,
+          "beach": "lower",
+          "long_axis_mm": 44
+        },
+        {
+          "distance_m": 450,
+          "beach": "lower",
+          "long_axis_mm": 57
+        },
+        {
+          "distance_m": 450,
+          "beach": "lower",
+          "long_axis_mm": 45
+        },
+        {
+          "distance_m": 450,
+          "beach": "lower",
+          "long_axis_mm": 48
+        },
+        {
+          "distance_m": 500,
+          "beach": "upper",
+          "long_axis_mm": 38
+        },
+        {
+          "distance_m": 500,
+          "beach": "upper",
+          "long_axis_mm": 46
+        },
+        {
+          "distance_m": 500,
+          "beach": "upper",
+          "long_axis_mm": 39
+        },
+        {
+          "distance_m": 500,
+          "beach": "upper",
+          "long_axis_mm": 47
+        },
+        {
+          "distance_m": 500,
+          "beach": "upper",
+          "long_axis_mm": 33
+        },
+        {
+          "distance_m": 500,
+          "beach": "lower",
+          "long_axis_mm": 28
+        },
+        {
+          "distance_m": 500,
+          "beach": "lower",
+          "long_axis_mm": 35
+        },
+        {
+          "distance_m": 500,
+          "beach": "lower",
+          "long_axis_mm": 32
+        },
+        {
+          "distance_m": 500,
+          "beach": "lower",
+          "long_axis_mm": 31
+        },
+        {
+          "distance_m": 500,
+          "beach": "lower",
+          "long_axis_mm": 38
+        },
+        {
+          "distance_m": 550,
+          "beach": "upper",
+          "long_axis_mm": 37
+        },
+        {
+          "distance_m": 550,
+          "beach": "upper",
+          "long_axis_mm": 45
+        },
+        {
+          "distance_m": 550,
+          "beach": "upper",
+          "long_axis_mm": 37
+        },
+        {
+          "distance_m": 550,
+          "beach": "upper",
+          "long_axis_mm": 30
+        },
+        {
+          "distance_m": 550,
+          "beach": "upper",
+          "long_axis_mm": 24
+        },
+        {
+          "distance_m": 550,
+          "beach": "lower",
+          "long_axis_mm": 45
+        },
+        {
+          "distance_m": 550,
+          "beach": "lower",
+          "long_axis_mm": 43
+        },
+        {
+          "distance_m": 550,
+          "beach": "lower",
+          "long_axis_mm": 43
+        },
+        {
+          "distance_m": 550,
+          "beach": "lower",
+          "long_axis_mm": 37
+        },
+        {
+          "distance_m": 550,
+          "beach": "lower",
+          "long_axis_mm": 28
+        },
+        {
+          "distance_m": 600,
+          "beach": "upper",
+          "long_axis_mm": 46
+        },
+        {
+          "distance_m": 600,
+          "beach": "upper",
+          "long_axis_mm": 56
+        },
+        {
+          "distance_m": 600,
+          "beach": "upper",
+          "long_axis_mm": 54
+        },
+        {
+          "distance_m": 600,
+          "beach": "upper",
+          "long_axis_mm": 48
+        },
+        {
+          "distance_m": 600,
+          "beach": "upper",
+          "long_axis_mm": 61
+        },
+        {
+          "distance_m": 600,
+          "beach": "lower",
+          "long_axis_mm": 50
+        },
+        {
+          "distance_m": 600,
+          "beach": "lower",
+          "long_axis_mm": 62
+        },
+        {
+          "distance_m": 600,
+          "beach": "lower",
+          "long_axis_mm": 42
+        },
+        {
+          "distance_m": 600,
+          "beach": "lower",
+          "long_axis_mm": 51
+        },
+        {
+          "distance_m": 600,
+          "beach": "lower",
+          "long_axis_mm": 56
+        },
+        {
+          "distance_m": 650,
+          "beach": "upper",
+          "long_axis_mm": 53
+        },
+        {
+          "distance_m": 650,
+          "beach": "upper",
+          "long_axis_mm": 64
+        },
+        {
+          "distance_m": 650,
+          "beach": "upper",
+          "long_axis_mm": 53
+        },
+        {
+          "distance_m": 650,
+          "beach": "upper",
+          "long_axis_mm": 49
+        },
+        {
+          "distance_m": 650,
+          "beach": "upper",
+          "long_axis_mm": 47
+        },
+        {
+          "distance_m": 650,
+          "beach": "lower",
+          "long_axis_mm": 54
+        },
+        {
+          "distance_m": 650,
+          "beach": "lower",
+          "long_axis_mm": 56
+        },
+        {
+          "distance_m": 650,
+          "beach": "lower",
+          "long_axis_mm": 41
+        },
+        {
+          "distance_m": 650,
+          "beach": "lower",
+          "long_axis_mm": 41
+        },
+        {
+          "distance_m": 650,
+          "beach": "lower",
+          "long_axis_mm": 47
+        },
+        {
+          "distance_m": 700,
+          "beach": "upper",
+          "long_axis_mm": 49
+        },
+        {
+          "distance_m": 700,
+          "beach": "upper",
+          "long_axis_mm": 37
+        },
+        {
+          "distance_m": 700,
+          "beach": "upper",
+          "long_axis_mm": 41
+        },
+        {
+          "distance_m": 700,
+          "beach": "upper",
+          "long_axis_mm": 40
+        },
+        {
+          "distance_m": 700,
+          "beach": "upper",
+          "long_axis_mm": 44
+        },
+        {
+          "distance_m": 700,
+          "beach": "lower",
+          "long_axis_mm": 40
+        },
+        {
+          "distance_m": 700,
+          "beach": "lower",
+          "long_axis_mm": 53
+        },
+        {
+          "distance_m": 700,
+          "beach": "lower",
+          "long_axis_mm": 37
+        },
+        {
+          "distance_m": 700,
+          "beach": "lower",
+          "long_axis_mm": 39
+        },
+        {
+          "distance_m": 700,
+          "beach": "lower",
+          "long_axis_mm": 49
+        },
+        {
+          "distance_m": 750,
+          "beach": "upper",
+          "long_axis_mm": 45
+        },
+        {
+          "distance_m": 750,
+          "beach": "upper",
+          "long_axis_mm": 39
+        },
+        {
+          "distance_m": 750,
+          "beach": "upper",
+          "long_axis_mm": 67
+        },
+        {
+          "distance_m": 750,
+          "beach": "upper",
+          "long_axis_mm": 44
+        },
+        {
+          "distance_m": 750,
+          "beach": "upper",
+          "long_axis_mm": 51
+        },
+        {
+          "distance_m": 750,
+          "beach": "lower",
+          "long_axis_mm": 50
+        },
+        {
+          "distance_m": 750,
+          "beach": "lower",
+          "long_axis_mm": 55
+        },
+        {
+          "distance_m": 750,
+          "beach": "lower",
+          "long_axis_mm": 40
+        },
+        {
+          "distance_m": 750,
+          "beach": "lower",
+          "long_axis_mm": 45
+        },
+        {
+          "distance_m": 750,
+          "beach": "lower",
+          "long_axis_mm": 60
+        },
+        {
+          "distance_m": 800,
+          "beach": "upper",
+          "long_axis_mm": 40
+        },
+        {
+          "distance_m": 800,
+          "beach": "upper",
+          "long_axis_mm": 32
+        },
+        {
+          "distance_m": 800,
+          "beach": "upper",
+          "long_axis_mm": 40
+        },
+        {
+          "distance_m": 800,
+          "beach": "upper",
+          "long_axis_mm": 43
+        },
+        {
+          "distance_m": 800,
+          "beach": "upper",
+          "long_axis_mm": 52
+        },
+        {
+          "distance_m": 800,
+          "beach": "lower",
+          "long_axis_mm": 39
+        },
+        {
+          "distance_m": 800,
+          "beach": "lower",
+          "long_axis_mm": 35
+        },
+        {
+          "distance_m": 800,
+          "beach": "lower",
+          "long_axis_mm": 56
+        },
+        {
+          "distance_m": 800,
+          "beach": "lower",
+          "long_axis_mm": 45
+        },
+        {
+          "distance_m": 800,
+          "beach": "lower",
+          "long_axis_mm": 40
+        },
+        {
+          "distance_m": 850,
+          "beach": "upper",
+          "long_axis_mm": 42
+        },
+        {
+          "distance_m": 850,
+          "beach": "upper",
+          "long_axis_mm": 25
+        },
+        {
+          "distance_m": 850,
+          "beach": "upper",
+          "long_axis_mm": 51
+        },
+        {
+          "distance_m": 850,
+          "beach": "upper",
+          "long_axis_mm": 19
+        },
+        {
+          "distance_m": 850,
+          "beach": "upper",
+          "long_axis_mm": 30
+        },
+        {
+          "distance_m": 850,
+          "beach": "lower",
+          "long_axis_mm": 30
+        },
+        {
+          "distance_m": 850,
+          "beach": "lower",
+          "long_axis_mm": 29
+        },
+        {
+          "distance_m": 850,
+          "beach": "lower",
+          "long_axis_mm": 43
+        },
+        {
+          "distance_m": 850,
+          "beach": "lower",
+          "long_axis_mm": 48
+        },
+        {
+          "distance_m": 850,
+          "beach": "lower",
+          "long_axis_mm": 33
+        },
+        {
+          "distance_m": 900,
+          "beach": "upper",
+          "long_axis_mm": 43
+        },
+        {
+          "distance_m": 900,
+          "beach": "upper",
+          "long_axis_mm": 41
+        },
+        {
+          "distance_m": 900,
+          "beach": "upper",
+          "long_axis_mm": 24
+        },
+        {
+          "distance_m": 900,
+          "beach": "upper",
+          "long_axis_mm": 30
+        },
+        {
+          "distance_m": 900,
+          "beach": "upper",
+          "long_axis_mm": 31
+        },
+        {
+          "distance_m": 900,
+          "beach": "lower",
+          "long_axis_mm": 40
+        },
+        {
+          "distance_m": 900,
+          "beach": "lower",
+          "long_axis_mm": 25
+        },
+        {
+          "distance_m": 900,
+          "beach": "lower",
+          "long_axis_mm": 33
+        },
+        {
+          "distance_m": 900,
+          "beach": "lower",
+          "long_axis_mm": 35
+        },
+        {
+          "distance_m": 900,
+          "beach": "lower",
+          "long_axis_mm": 40
+        }
+      ],
+      "identicalPoints": [
+        {
+          "distance_m": 0,
+          "beach": "lower",
+          "long_axis_mm": 69,
+          "copies": 2
+        },
+        {
+          "distance_m": 50,
+          "beach": "lower",
+          "long_axis_mm": 66,
+          "copies": 2
+        },
+        {
+          "distance_m": 150,
+          "beach": "upper",
+          "long_axis_mm": 64,
+          "copies": 2
+        },
+        {
+          "distance_m": 150,
+          "beach": "lower",
+          "long_axis_mm": 62,
+          "copies": 2
+        },
+        {
+          "distance_m": 250,
+          "beach": "lower",
+          "long_axis_mm": 48,
+          "copies": 2
+        },
+        {
+          "distance_m": 300,
+          "beach": "upper",
+          "long_axis_mm": 44,
+          "copies": 2
+        },
+        {
+          "distance_m": 350,
+          "beach": "upper",
+          "long_axis_mm": 36,
+          "copies": 2
+        },
+        {
+          "distance_m": 450,
+          "beach": "lower",
+          "long_axis_mm": 45,
+          "copies": 2
+        },
+        {
+          "distance_m": 550,
+          "beach": "upper",
+          "long_axis_mm": 37,
+          "copies": 2
+        },
+        {
+          "distance_m": 550,
+          "beach": "lower",
+          "long_axis_mm": 43,
+          "copies": 2
+        },
+        {
+          "distance_m": 650,
+          "beach": "upper",
+          "long_axis_mm": 53,
+          "copies": 2
+        },
+        {
+          "distance_m": 650,
+          "beach": "lower",
+          "long_axis_mm": 41,
+          "copies": 2
+        },
+        {
+          "distance_m": 800,
+          "beach": "upper",
+          "long_axis_mm": 40,
+          "copies": 2
+        },
+        {
+          "distance_m": 900,
+          "beach": "lower",
+          "long_axis_mm": 40,
+          "copies": 2
+        }
+      ],
+      "trendLine": {
+        "slope": -0.028287719298245587,
+        "intercept": 61.21368421052631,
+        "x": [
+          0,
+          900
+        ]
+      },
+      "groyne_m": 575,
+      "siteMeans": {
+        "0": 65.4,
+        "50": 68.4,
+        "100": 58.1,
+        "150": 62,
+        "200": 57.6,
+        "250": 51.1,
+        "300": 44.1,
+        "350": 45.1,
+        "400": 42.4,
+        "450": 46.4,
+        "500": 36.7,
+        "550": 36.9,
+        "600": 52.6,
+        "650": 50.5,
+        "700": 42.9,
+        "750": 49.6,
+        "800": 42.2,
+        "850": 35,
+        "900": 34.2
+      }
+    },
+    "figure2": {
+      "axes": {
+        "x": "Distance from west end (m)",
+        "y": "Mean roundness (0-1), 0.3 to 0.8"
+      },
+      "points": [
+        {
+          "distance_m": 0,
+          "mean_roundness": 0.37
+        },
+        {
+          "distance_m": 50,
+          "mean_roundness": 0.35
+        },
+        {
+          "distance_m": 100,
+          "mean_roundness": 0.35
+        },
+        {
+          "distance_m": 150,
+          "mean_roundness": 0.44
+        },
+        {
+          "distance_m": 200,
+          "mean_roundness": 0.39
+        },
+        {
+          "distance_m": 250,
+          "mean_roundness": 0.47
+        },
+        {
+          "distance_m": 300,
+          "mean_roundness": 0.45
+        },
+        {
+          "distance_m": 350,
+          "mean_roundness": 0.47
+        },
+        {
+          "distance_m": 400,
+          "mean_roundness": 0.49
+        },
+        {
+          "distance_m": 450,
+          "mean_roundness": 0.51
+        },
+        {
+          "distance_m": 500,
+          "mean_roundness": 0.54
+        },
+        {
+          "distance_m": 550,
+          "mean_roundness": 0.62
+        },
+        {
+          "distance_m": 600,
+          "mean_roundness": 0.63
+        },
+        {
+          "distance_m": 650,
+          "mean_roundness": 0.6
+        },
+        {
+          "distance_m": 700,
+          "mean_roundness": 0.64
+        },
+        {
+          "distance_m": 750,
+          "mean_roundness": 0.67
+        },
+        {
+          "distance_m": 800,
+          "mean_roundness": 0.65
+        },
+        {
+          "distance_m": 850,
+          "mean_roundness": 0.75
+        },
+        {
+          "distance_m": 900,
+          "mean_roundness": 0.7
+        }
+      ]
+    }
+  }
+}

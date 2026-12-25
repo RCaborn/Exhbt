@@ -1,0 +1,77 @@
+{
+ "title": "A library for Fenner Street",
+ "subject": "Architecture",
+ "level": "third-year undergraduate",
+ "findings": [
+  {
+   "finding": "The reading room, the heart of the scheme, went from a daylight factor of 1.4% to 3.2%.",
+   "numbers": {
+    "first": "1.4",
+    "final": "3.2"
+   },
+   "columns": "No data file. report.md, 'Table of daylight factor', one item to a line: room, 'First design', 'Final design'"
+  },
+  {
+   "finding": "Rooms reaching the 2% target rose from two of five to four of five.",
+   "numbers": {
+    "target": "2",
+    "first_rooms": "2",
+    "final_rooms": "4",
+    "rooms": "5"
+   },
+   "columns": "No data file. report.md, 'Table of daylight factor', one item to a line: room, 'First design', 'Final design'; counted against 2"
+  },
+  {
+   "finding": "The entrance was brought down on purpose, from 4.8% to 2.9%, to below the 4% the student took as likely glare.",
+   "numbers": {
+    "first": "4.8",
+    "final": "2.9",
+    "glare": "4"
+   },
+   "columns": "No data file. report.md, 'Table of daylight factor', one item to a line: room, 'First design', 'Final design'"
+  },
+  {
+   "finding": "The local history room still misses the target at 1.3% (0.6% before), a choice made to protect paper.",
+   "numbers": {
+    "first": "0.6",
+    "final": "1.3"
+   },
+   "columns": "No data file. report.md, 'Table of daylight factor', one item to a line: room, 'First design', 'Final design'"
+  },
+  {
+   "finding": "The children's room rose from 2.3% to 3.6% and the study room from 0.9% to 2.1%, only just over the target.",
+   "numbers": {
+    "children_first": "2.3",
+    "children_final": "3.6",
+    "study_first": "0.9",
+    "study_final": "2.1"
+   },
+   "columns": "No data file. report.md, 'Table of daylight factor', one item to a line: room, 'First design', 'Final design'"
+  }
+ ],
+ "mustNotSay": [
+  "Every room got brighter, or the final design is better in every room by having more light: the entrance went down, by design.",
+  "The entrance got worse.",
+  "All five rooms meet the 2% target.",
+  "These are readings in a finished building: they come from a card model under an artificial sky.",
+  "The light changed by a percentage: 1.4% to 3.2% is a rise of 1.8 points on a daylight factor.",
+  "The local history room is a failure of the design."
+ ],
+ "goodForms": [
+  "Five rows, one per room, each with a dot for the first design and a dot for the final one joined by a line, with the 2% target and the 4% glare mark drawn through all the rows.",
+  "The report is mostly about the design, so one small picture of the five rooms is enough; the turned-over section in words or a simple before and after flow could carry the rest."
+ ],
+ "lines": [
+  {
+   "value": "2%",
+   "words": "I used 2% as my target for every room",
+   "where": "Line on the daylight factor axis"
+  },
+  {
+   "value": "4%",
+   "words": "anything over 4 was likely to mean glare at a desk",
+   "where": "Second, fainter line on the same axis: a ceiling, so the good zone is from 2 to 4"
+  }
+ ],
+ "tricky": "There is no data file and only ten numbers, buried in prose about design. The table came out as one item per line. Up is good for four rooms and down is good for one, so colouring by \"increase\" tells it wrongly. One room misses the target and the student defends it. The page and figure numbers are the only other figures."
+}

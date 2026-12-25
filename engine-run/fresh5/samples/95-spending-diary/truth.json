@@ -1,0 +1,33 @@
+{
+  "title": "Does Engel's law hold on our doorstep?",
+  "subject": "Economics",
+  "level": "BSc, first year",
+  "findings": [
+    "Food at home takes a smaller share of spending as income rises: 20.3%, 19.8%, 18.3%, 15.2% and 12.1% across the five income bands from lowest to highest. Proved by 'spending diary results.xlsx', Table B, the row 'Food at home'.",
+    "In pounds it goes the other way, from £51.20 a week in the lowest band to £120.56 in the highest (£51.20, £70.60, £101.31, £104.88, £120.56). Table A, the row 'Food at home'.",
+    "The rough income elasticity of food is 0.28 (0.57 with the midpoint formula), so food is a necessity. From the lowest and highest bands in Table A, rows 'Food at home' and 'Take-home income'."
+  ],
+  "side": [
+    "Gas, electric and water falls from 12.5% to 5.3% of spending, and leisure and holidays rises from 4.0% to 16.0% (Table B).",
+    "Rent or mortgage is the biggest cost in every band, between 28.0% and 34.5% of spending, with no pattern (Table B).",
+    "The lowest band spends £21.78 a week more than its income, shown as (£21.78) in Table A. Every other band has money left over.",
+    "Total spending rises from £251.90 to £999.23 a week (Table A)."
+  ],
+  "mustNotSay": [
+    "That better-off households spend less on food. They spend more pounds and a smaller share.",
+    "That a family would cut its food share if its income went up. Different households were compared at one moment, and the group says so.",
+    "That it holds for the whole town or country. The 60 households were people the group knew or who answered a post.",
+    "That these are shares of income. They are shares of total spending.",
+    "That the lowest band is in debt. Savings, credit or help from someone is the group's guess."
+  ],
+  "goodForms": [
+    "Five bars or joined points in income order showing food's share of spending, from 20.3% down to 12.1%, with the pounds written under each band.",
+    "Two small graphs side by side on the same five bands, pounds on food going up and share of spending going down."
+  ],
+  "lines": [
+    "16.4%, 'the average for all 60 households', which the group drew as a dotted line in Figure 1."
+  ],
+  "unit": "% of total spending",
+  "counted": "a household",
+  "tricky": "The sheet is laid out for people: an empty first column, a title row, headings merged over the bands, 'n=11' typed as text, a total with two income rows under it, a second table below the first and notes at the bottom. The answer is one row read across, because the bands are columns. 'All households' is the average of everyone and must not be drawn as a sixth band. Pounds and share point opposite ways. Brackets mean a minus."
+}

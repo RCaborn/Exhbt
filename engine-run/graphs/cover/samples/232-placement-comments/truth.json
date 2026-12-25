@@ -1,0 +1,19 @@
+{
+ "kind": "K32",
+ "subject": "Nursing",
+ "finding": "Not enough time with a supervisor is the most common theme, in 51 of 112 comments (46%).",
+ "numbers": [
+  "112",
+  "51",
+  "24",
+  "24",
+  "22",
+  "22",
+  "17",
+  "12",
+  "6",
+  "2"
+ ],
+ "must": "The nine themes named and ranked by how many of the comments mention each, with the counts, and a note that a comment can have more than one theme.",
+ "wrong": "A pie chart or shares of 100%, since comments carry several themes, a word cloud with no counts, or \"No theme\" drawn as a theme."
+}

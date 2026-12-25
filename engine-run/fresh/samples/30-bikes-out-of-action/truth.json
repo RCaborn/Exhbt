@@ -1,0 +1,83 @@
+{
+ "title": "Predicting which hire bikes will be out of action next week",
+ "subject": "Data science",
+ "level": "master's",
+ "findings": [
+  {
+   "finding": "The plain logistic regression does as well as the boosted model within the spread of the folds: mean ROC AUC 0.793 (s.d. 0.021) against 0.804 (s.d. 0.029), a gap of 0.011.",
+   "numbers": {
+    "log_reg": "0.793",
+    "log_reg_sd": "0.021",
+    "boosted": "0.804",
+    "boosted_sd": "0.029",
+    "gap": "0.011"
+   },
+   "columns": "cv_scores.csv: 'roc_auc' by 'model' over the five 'fold' rows"
+  },
+  {
+   "finding": "The boosted model won three folds and the logistic regression two.",
+   "numbers": {
+    "boosted_wins": "3",
+    "log_reg_wins": "2"
+   },
+   "columns": "cv_scores.csv: 'roc_auc', boosted against log_reg, paired by 'fold'"
+  },
+  {
+   "finding": "Checking the 150 records at highest risk finds 67 of the 174 breakdowns with logistic regression and 68 with the boosted model; picking at random would find about 17.",
+   "numbers": {
+    "k": "150",
+    "log_reg": "67",
+    "boosted": "68",
+    "forest": [
+     "63",
+     "64"
+    ],
+    "breakdowns": "174",
+    "random": "17"
+   },
+   "columns": "oof_predictions.csv: sort by 'p_log_reg', 'p_boosted' or 'p_forest', take 150, add up 'out_next_7d'"
+  },
+  {
+   "finding": "The single tree is weakest, with a mean of 0.700; the forest scores 0.782.",
+   "numbers": {
+    "tree": "0.700",
+    "forest": "0.782"
+   },
+   "columns": "cv_scores.csv: 'roc_auc' by 'model'"
+  },
+  {
+   "finding": "Accuracy hides all this: saying every bike is fine scores 88.4%, against 89.1% for the logistic regression.",
+   "numbers": {
+    "always_fine": "88.4",
+    "log_reg": "89.1"
+   },
+   "columns": "cv_scores.csv: 'accuracy'"
+  }
+ ],
+ "mustNotSay": [
+  "The boosted model is the best or won: its lead is smaller than the fold-to-fold spread.",
+  "The models are proved equal, or the difference is not significant: no test was run.",
+  "The model is 89% accurate as a selling point: calling every bike fine gets 88.4%.",
+  "ROC AUC 0.793 means 79.3% of breakdowns are caught or 79.3% of predictions are right.",
+  "A low risk score means that the bike is safe: 107 breakdowns fall outside the 150.",
+  "1,500 bikes were studied: there are 1,500 records from 1,157 bikes.",
+  "The fold spread is a confidence interval."
+ ],
+ "goodForms": [
+  "A strip of the five fold scores for each model with the mean marked, on an axis that starts near 0.65, so the overlap of the plain and the boosted model is what you see; say on the axis that 0.5 is guessing.",
+  "For a general reader, breakdowns found in 150 checks: 17 by chance, 67 plain, 68 boosted, out of 174."
+ ],
+ "lines": [
+  {
+   "value": "0.5",
+   "words": "0.5 is guessing and 1 is perfect",
+   "where": "ROC AUC axis: the floor for guessing"
+  },
+  {
+   "value": "17",
+   "words": "Picking 150 at random would find about 17",
+   "where": "Only on a chart of breakdowns found"
+  }
+ ],
+ "tricky": "The honest headline is a draw, and a chart sorted by mean will crown the boosted model. The score file has two rival metrics, one of them misleading, plus fit times on another scale and an \"always_fine\" row whose fold is the word \"all\". The predictions file has 1,500 rows of four probabilities, which invites an unreadable scatter. The result sits in the middle of the report and there is no conclusion."
+}

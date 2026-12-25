@@ -1,0 +1,30 @@
+{
+  "title": "Testing the computer player",
+  "subject": "Computing",
+  "level": "A level",
+  "findings": [
+    "Looking 6 moves ahead was the best setting: it won 48 of 50 games (96%), more than any other depth, and took 1.36 s a move on average, inside the 2 second limit. Proved by 'depth testing.csv', columns 'Depth', 'Won' and 'Avg time per move (s)'.",
+    "One move further was worse on both counts: depth 7 won 39 of 50 and took 5.29 s a move, over the limit. Same columns."
+  ],
+  "side": [
+    "Games won out of 50 at depths 1 to 7: 9, 23, 27, 41, 35, 48, 39. The odd depths 5 and 7 did worse than the even one just before them.",
+    "From depth 4 each extra move ahead took nearly four times as long: 0.10, 0.37, 1.36 and 5.29 s."
+  ],
+  "mustNotSay": [
+    "That looking further ahead always wins more. Depth 7 won fewer than depth 6.",
+    "That the computer beats people 96% of the time. Every game was against the student's own bot.",
+    "That depth 5 is really worse than depth 4. The student says 50 games is too few to trust a gap that small.",
+    "That odd depths do worse because of whose move comes last. The student calls it a guess.",
+    "That depth 6 always answers within 2 seconds. 1.36 s is an average."
+  ],
+  "goodForms": [
+    "Seven labelled points, time a move across and games won up, with a line at 2 seconds and depth 6 picked out as the best one on the right side of it. Time needs a stretched (log) scale, or the first few depths sit on top of each other.",
+    "Games won at each depth as seven bars with depth 6 picked out, the time a move written under each, and depth 7 marked as over the limit."
+  ],
+  "lines": [
+    "2 seconds a move on average, the student's success criterion 6 ('the 2 second limit')."
+  ],
+  "unit": "games won out of 50 (and seconds a move)",
+  "counted": "a game",
+  "tricky": "Two things matter at once, wins and time, and the answer is the depth that does well on both, which is neither the last row nor the biggest number of moves. The first time is typed as '<0.01', text in a number column. Times run from under 0.01 to 5.29 s, so on a plain scale the first four look like nothing. Wins go up and down, so a smooth rising line would be wrong. The two success criteria carry the same numbers as the two depths that matter most, so the sentence where a depth fails a criterion is easy to misread."
+}

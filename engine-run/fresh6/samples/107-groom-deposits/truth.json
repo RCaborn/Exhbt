@@ -1,0 +1,35 @@
+{
+ "title": "Did taking a deposit cut missed appointments?",
+ "subject": "Business",
+ "level": "BTEC Level 3",
+ "findings": [
+  "No-show rate fell from 74/797 (9.3%) in Jan-Jun to 28/845 (3.3%) in Jul-Dec after the £10 deposit from 1 July (rows Booked and No-show)"
+ ],
+ "side": [
+  "Monthly no-shows 9-15 before and 3-7 after, change immediate in July",
+  "Lost income £2,812 to £1,064; £280 deposits kept",
+  "Late cancellations 53 to 48, little change",
+  "Bookings 797 to 845",
+  "Full groom 37/388 to 13/401; bath 26/241 to 11/262; nails 11/168 to 4/182"
+ ],
+ "mustNotSay": [
+  "The deposit increased bookings",
+  "The deposit had no effect on bookings",
+  "The salon lost exactly those sums",
+  "No-shows stopped",
+  "Deposits kept count as profit that cancels the loss in full"
+ ],
+ "goodForms": [
+  "Monthly no-shows Jan to Dec as columns with a line at 1 July marking the deposit.",
+  "No-show rate before and after, two bars with the counts."
+ ],
+ "lines": [
+  {
+   "value": "1 July 2025",
+   "words": "From 1 July 2025 she started asking for a £10 deposit"
+  }
+ ],
+ "unit": "no-shows (% of bookings)",
+ "counted": "an appointment",
+ "tricky": "Spreadsheet laid out for people: title, merged headings, months across, total column (do not plot it), negative money in brackets, a second table and notes; seasons confound."
+}

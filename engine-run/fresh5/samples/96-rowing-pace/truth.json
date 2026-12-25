@@ -1,0 +1,31 @@
+{
+  "title": "The effect of pacing strategy on 2,000 m rowing ergometer time in club rowers",
+  "subject": "Sport and exercise science",
+  "level": "BSc, second year",
+  "findings": [
+    "An even pace was quicker than a fast start for 10 of the 12 rowers, by 4.6 s on average (7:39.8 against 7:44.4; SD 4.9, t(11) = 3.28, p = 0.007). Proved by 'erg tests.xlsx', columns 'Fast start' and 'Even pace' for each rower. 'Diff (s)' is fast start minus even pace, so positive means the even pace was quicker.",
+    "Two rowers went the other way: with the even pace R5 was 3.6 s slower and R8 was 3.8 s slower. The biggest gain was R7, 11.8 s (7:25.6 down to 7:13.8)."
+  ],
+  "side": [
+    "Mean 500 m splits, from Table 1 in the report: fast start 1:51.3, 1:56.3, 1:59.1, 1:57.7 and even pace 1:54.7, 1:55.6, 1:55.7, 1:53.8. The fast start was 3.4 s up after 500 m and had lost it all by the end of the third 500 m.",
+    "Effort felt about the same: mean RPE 18.2 after the fast start and 17.6 after the even pace, t(11) = 1.54, p = 0.15 (columns 'RPE fast' and 'RPE even').",
+    "The order of the tests made little difference: the even pace was 4.9 s quicker for those who did the fast start first and 4.4 s quicker for the others (column 'Did first')."
+  ],
+  "mustNotSay": [
+    "That an even pace is quicker for everyone. Two of the twelve were slower with it.",
+    "That it would work on the water or for elite crews.",
+    "That lactate or anaerobic energy was shown to be the reason. Neither was measured.",
+    "That the even pace felt easier. The gap in RPE was not significant.",
+    "That the fast start won because its number is bigger. A lower time is better."
+  ],
+  "goodForms": [
+    "One line for each rower from the fast-start time to the even-pace time, or two joined dots, sorted by how much they gained, with the two who got slower picked out.",
+    "One bar for each rower's seconds saved, on either side of zero, ten one way and two the other, with the mean of 4.6 s marked."
+  ],
+  "lines": [
+    "Zero, no difference between the two plans, if the graph shows the differences. The report has no other limit or target."
+  ],
+  "unit": "s (the times themselves are min:s, such as 7:39.8)",
+  "counted": "a rower",
+  "tricky": "The times were typed into Excel as 7:20.4, so the file really holds fractions of a day (0.0051) that only look like 07:20.4. The gaps are a few seconds in tests of seven or eight minutes, so bars from zero would all look the same. Lower is better. The last row is the mean and not a thirteenth rower. The men are about 50 s quicker than the women, far more than the effect, so plain groups of times show sex and hide the pacing."
+}

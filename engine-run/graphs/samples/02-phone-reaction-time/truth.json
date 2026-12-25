@@ -1,0 +1,90 @@
+{
+  "title": "Does having your phone on the desk slow you down?",
+  "subject": "Psychology",
+  "level": "BSc Psychology, year 2",
+  "findings": [
+    {
+      "finding": "With a silent phone on the desk, 64 people were 14 ms slower on average than with it in another room (450 against 436 ms).",
+      "numbers": {
+        "people": 64,
+        "desk": 450,
+        "other_room": 436,
+        "slowing": 14.2,
+        "ci_low": 4.9,
+        "ci_high": 23.5,
+        "t": 3.06,
+        "p": 0.003,
+        "dz": 0.38
+      },
+      "columns": [
+        "RT desk (ms)",
+        "RT other room (ms)"
+      ],
+      "source": "phone_rt_all.csv",
+      "how": "Paired: each person's desk time minus their other-room time. Leave out P17 and P41; P09 and P23 are in seconds."
+    },
+    {
+      "finding": "It was not everyone: 42 of 64 were slower with the phone there and 22 were faster.",
+      "numbers": {
+        "slower": 42,
+        "faster": 22,
+        "most_slowed": 94,
+        "most_sped_up": 53
+      },
+      "columns": [
+        "RT desk (ms)",
+        "RT other room (ms)"
+      ],
+      "source": "phone_rt_all.csv",
+      "how": "Sign of each paired difference."
+    },
+    {
+      "finding": "Accuracy did not measurably change (93.8% against 93.9%).",
+      "numbers": {
+        "desk": 93.8,
+        "other_room": 93.9,
+        "difference": -0.1,
+        "ci_low": -0.8,
+        "ci_high": 0.6,
+        "p": 0.711
+      },
+      "columns": [
+        "acc_desk",
+        "acc_other"
+      ],
+      "source": "phone_rt_all.csv",
+      "how": "Paired difference in percentage points."
+    },
+    {
+      "finding": "The slowing was 27 ms for people who did the desk session first and 1 ms for those who did it second, the pattern practice would leave. The equal-weight average is 13.8 ms.",
+      "numbers": {
+        "desk_first": 27,
+        "other_first": 1,
+        "n_desk_first": 33,
+        "n_other_first": 31,
+        "balanced": 13.8
+      },
+      "columns": [
+        "Order",
+        "RT desk (ms)",
+        "RT other room (ms)"
+      ],
+      "source": "phone_rt_all.csv",
+      "how": "Mean paired difference in each order group. Order is spelled several ways."
+    }
+  ],
+  "mustNotSay": [
+    "The phone made people less accurate, or accuracy fell",
+    "The phone's effect is large, or people would notice it",
+    "Everyone was slower with a phone nearby",
+    "Phones distract because people think about them, or any other reason why",
+    "Notifications slow people down (every phone was silent)",
+    "66 people were analysed",
+    "Accuracy was proved to be identical"
+  ],
+  "goodForms": [
+    "One dot for each person's difference, sorted or stacked along a line with zero marked, the 42 slower people in the strong shade, and the 14 ms average with its 95% range drawn above.",
+    "Two small panels on the same people: paired reaction times joined person by person, and paired accuracy beside it with the average flat, so the change and the lack of one can be compared."
+  ],
+  "tricky": "The effect is far smaller than the spread between people (14 ms against an SD of about 50), so two bars or two box plots look identical, and a cut-off bar axis would exaggerate it. The pairing has to survive. Two rows are in seconds, one is missing a session, one is a guesser that only the last unnamed-looking column 'X' flags, one accuracy has a % sign and order labels vary. The report also carries a null result that is easy to turn into a finding because 93.8 is lower than 93.9."
+}

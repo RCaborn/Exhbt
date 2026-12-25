@@ -1,0 +1,52 @@
+{
+ "title": "Why do I always wait more than five minutes?",
+ "subject": "mathematics and statistics",
+ "level": "first-year undergraduate",
+ "findings": [
+  {
+   "finding": "Somebody who turns up at random waits 7.26 minutes on average, against 5.18 if the same buses were evenly spaced (40% longer)",
+   "columns": "gap (min): sum of squares over twice the sum, 222 gaps"
+  },
+  {
+   "finding": "The mean gap is 10.36 minutes, close to the timetabled 10, but the gaps vary widely (SD 6.58, longest 26.87)",
+   "columns": "gap (min)"
+  }
+ ],
+ "side": [
+  {
+   "finding": "58 gaps (26%) were over 15 minutes but cover 47% of the time; 47 gaps (21%) were under 3 minutes",
+   "columns": "gap (min)"
+  },
+  {
+   "finding": "The exponential model is rejected: chi-squared 55.1 against 7.815 with 3 degrees of freedom",
+   "columns": "gap (min) in five classes, observed against expected"
+  },
+  {
+   "finding": "Mean gap by hour hardly changes: 10.6, 11.0, 10.4 and 10.3 minutes for 8 to 11 o'clock",
+   "columns": "arrived and gap (min)"
+  }
+ ],
+ "mustNotSay": [
+  "The company runs fewer buses than it promises",
+  "Real passengers wait 7.26 minutes (most look at the app)",
+  "Buses follow a Poisson process",
+  "The 7 o'clock hour has better service (21 gaps, affected by the start time)"
+ ],
+ "goodForms": [
+  "A histogram of the 222 gaps in 2 minute bins with the timetabled 10 minutes marked.",
+  "Two bars or two marks, 5.18 and 7.26 minutes, for the wait with even gaps and with the real ones."
+ ],
+ "lines": [
+  {
+   "at": "10 minutes",
+   "words": "\"every 10 minutes\"",
+   "on": "the gaps"
+  },
+  {
+   "at": "5 minutes",
+   "words": "\"my average wait ought to be 5 minutes\"",
+   "on": "the wait"
+  }
+ ],
+ "tricky": "The headline number, 7.26, is in no column and needs a formula, and it comes late in the report. 232 rows give 222 gaps. A chart of bus number against gap would be noise."
+}

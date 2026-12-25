@@ -1,0 +1,15 @@
+{
+ "kind": "K26",
+ "subject": "Accounting and finance",
+ "finding": "Weaker food sales and higher wages took away £23,900, far more than energy, as profit fell from £44,000 to £16,150.",
+ "numbers": [
+  "£44,000",
+  "£16,150",
+  "-£14,600",
+  "-£9,300",
+  "-£5,450",
+  "+£7,250"
+ ],
+ "must": "A waterfall that starts at the budgeted profit, steps up or down by each line and lands on the actual profit, with rises and falls told apart.",
+ "wrong": "Paired bars of budget and actual for every line, where the large sales figures hide what moved the profit, or treating an overspend as a gain."
+}

@@ -1,0 +1,100 @@
+{
+  "title": "Recycled glass as a sand replacement in concrete",
+  "subject": "Civil engineering",
+  "level": "MEng Civil Engineering, year 3",
+  "findings": [
+    {
+      "finding": "With 20% of the sand swapped for glass, 28-day strength averaged 45.2 N/mm², 5.2 over the design strength of 40, and all six cubes passed.",
+      "numbers": {
+        "mean_20": 45.2,
+        "over_design": 5.2,
+        "lowest_20": 43.3,
+        "cubes_over_40": 6
+      },
+      "columns": [
+        "Glass % (of sand)",
+        "Age at test",
+        "Max load kN"
+      ],
+      "source": "cube_results.csv",
+      "how": "Load in kN divided by 10 gives N/mm² for a 100 mm cube. 28-day cubes only. 40 is from the report."
+    },
+    {
+      "finding": "At 40% glass the average was 34.3 N/mm², 30% below the control, and none of the six cubes reached 40.",
+      "numbers": {
+        "mean_40": 34.3,
+        "percent_below_control": 30,
+        "highest_40": 36.4,
+        "cubes_over_40": 0
+      },
+      "columns": [
+        "Glass % (of sand)",
+        "Age at test",
+        "Max load kN"
+      ],
+      "source": "cube_results.csv",
+      "how": "As above."
+    },
+    {
+      "finding": "30% is borderline: the average is 41.2, but one of the six cubes broke at 39.2.",
+      "numbers": {
+        "mean_30": 41.2,
+        "lowest_30": 39.2,
+        "cubes_under_40": 1
+      },
+      "columns": [
+        "Glass % (of sand)",
+        "Age at test",
+        "Max load kN"
+      ],
+      "source": "cube_results.csv",
+      "how": "As above."
+    },
+    {
+      "finding": "The first 10% of glass made next to no difference at 28 days (48.3 against 48.8).",
+      "numbers": {
+        "mean_0": 48.8,
+        "mean_10": 48.3
+      },
+      "columns": [
+        "Glass % (of sand)",
+        "Age at test",
+        "Max load kN"
+      ],
+      "source": "cube_results.csv",
+      "how": "As above."
+    },
+    {
+      "finding": "Glass mixes gained strength more slowly: by day 7 the control had 71% of its 28-day strength and the 40% mix had 65%.",
+      "numbers": {
+        "early_share_0": 71,
+        "early_share_40": 65,
+        "day7_0": 34.8,
+        "day7_10": 33.1,
+        "day7_20": 30.9,
+        "day7_30": 26.6,
+        "day7_40": 22.3
+      },
+      "columns": [
+        "Glass % (of sand)",
+        "Age at test",
+        "Max load kN"
+      ],
+      "source": "cube_results.csv",
+      "how": "7-day mean over 28-day mean."
+    }
+  ],
+  "mustNotSay": [
+    "30% glass is safe or passes, with no mention of the cube that failed",
+    "Glass makes concrete stronger",
+    "The 20% mix is durable, or safe in the long term (nothing older than 28 days was tested)",
+    "The bond between glass and paste caused the drop, as if it had been observed",
+    "The mixes meet the site conformity rules",
+    "7-day strengths compared with the 40 N/mm² line as if they were failures"
+  ],
+  "goodForms": [
+    "All 30 cubes at 28 days as dots over the five glass contents, the design strength as a labelled line across, and the short line of averages crossing it between 30 and 40%.",
+    "The same with the 15 cubes from day 7 in the light shade below, joined to their 28-day averages, so the slower start shows too."
+  ],
+  "tricky": "There is a threshold, and it is only in the report: the csv has no 40 in it as a limit. '40' is also a glass percentage and close to several strengths. Each mix has two ages that must not be averaged together. One strength cell is blank and has to come from the load, one load is '458 kN' as text, one age says '28 days' where the rest say '28 d'. N/mm² and MPa are the same unit. mixes.csv holds slump, which is a side finding."
+}

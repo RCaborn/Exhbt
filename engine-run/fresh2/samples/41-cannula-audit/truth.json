@@ -1,0 +1,47 @@
+{
+ "title": "Re-audit of peripheral cannula records on a surgical ward",
+ "subject": "nursing audit",
+ "level": "second-year undergraduate",
+ "findings": [
+  {
+   "finding": "VIP scores recorded on every shift rose from 35% (14 of 40) to 74% (31 of 42), still 16 points short of the 90% target",
+   "columns": "row \"VIP score every shift\": Cycle 1 met / out of, Cycle 2 met / out of"
+  },
+  {
+   "finding": "All checks together rose from 67% (181 of 271) to 78% (223 of 287)",
+   "columns": "row \"ALL STANDARDS\""
+  },
+  {
+   "finding": "Two of the seven standards reached 90% in cycle 2 (insertion date 90%, dressing 93%); only the dressing did in cycle 1",
+   "columns": "C1 % and C2 %, first seven rows"
+  }
+ ],
+ "side": [
+  {
+   "finding": "Four standards rose, the dressing stayed at 93% and two fell: reason 55% to 52%, removal documented 68% to 57%",
+   "columns": "C1 % and C2 %, first seven rows"
+  },
+  {
+   "finding": "Review or removal by 72 hours rose from 65% to 88%",
+   "columns": "row \"Reviewed / out by 72 hrs\""
+  }
+ ],
+ "mustNotSay": [
+  "The sticker made patients safer or cut phlebitis (not measured)",
+  "The sticker alone caused the rise (the talks came in the same fortnight, and March was quieter)",
+  "The ward now meets its target",
+  "The same patients were followed (they were different patients)"
+ ],
+ "goodForms": [
+  "A dumbbell or slope for each of the seven standards, January to March, sorted, with the 90% target as a line and the VIP score picked out.",
+  "Paired bars for the seven standards with the 90% line, leaving the ALL STANDARDS row out or apart."
+ ],
+ "lines": [
+  {
+   "at": "90%",
+   "words": "\"The policy target is 90% for each standard\"; \"target = 90% (ward policy)\" under the table",
+   "on": "percent of records meeting each standard"
+  }
+ ],
+ "tricky": "Counts, bases and percentages share one sheet, so a tool can plot counts with different bases. \"Removal documented\" has a smaller base. The totals row and two notes sit under the table. Percentages are text with a % sign."
+}

@@ -1,0 +1,28 @@
+{
+  "title": "Practical 6: burning alcohols",
+  "subject": "Chemistry",
+  "level": "Access to HE Diploma (Science), level 3",
+  "findings": [
+    "The longer the alcohol, the more heat each mole gives out: from −399 kJ/mol for methanol (1 carbon) to −1,511 kJ/mol for pentan-1-ol (5 carbons), about 278 kJ/mol more for each extra carbon. But the student's values fall further and further below the data book's, which go from −726 to −3,329, about 651 for each carbon. Columns 'Carbon atoms', 'ΔHc (mine)' and 'ΔHc (data book)'.",
+    "The experiment caught 55% of the data book's heat for methanol and ethanol, 54% for propan-1-ol, 50% for butan-1-ol and 45% for pentan-1-ol. Column '% of data book'."
+  ],
+  "side": [
+    "The two longest alcohols fell short the most (50% and 45%), which fits the soot the student saw on the can."
+  ],
+  "mustNotSay": [
+    "That heat given out goes down as the numbers get more negative: −1,511 is the most heat, not the least.",
+    "That the heat loss or the soot was measured: both are the student's explanation.",
+    "That pentan-1-ol is the best fuel: this is heat per mole, not per gram or per pound.",
+    "That the student's values match the data book: only the pattern does."
+  ],
+  "goodForms": [
+    "Two lines across 1 to 5 carbon atoms, the data book's rising steeply and the student's rising less, drawn as heat given out in kJ/mol, with the gap marked (55% of the data book at methanol, 45% at pentan-1-ol).",
+    "A pair of dots for each alcohol joined by a thin bar, the student's value and the data book's, in order of carbon atoms."
+  ],
+  "lines": [
+    "The data book value for each alcohol: 'the values in the data book' (a second set of points or a line, not one flat line)"
+  ],
+  "unit": "kJ/mol",
+  "counted": "an alcohol",
+  "tricky": "All the main values are negative and a bigger minus means more heat, so a plain axis turns the result upside down unless it is drawn as heat given out. The typed sheet has a second row of units under the headings, five columns of working beside the two that matter, and columns that share a name (ΔHc, mine and data book). The report's table came through with tabs between the cells and true minus signs, and it writes −1511 where the sentences write −1,511."
+}

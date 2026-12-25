@@ -1,0 +1,28 @@
+{
+  "title": "Do we talk faster to people we know?",
+  "subject": "Linguistics",
+  "level": "BA, second year",
+  "findings": [
+    "Personal calls averaged 4.90 syllables a second and customer service calls 4.68, a gap of 0.22 that is small beside the spread (SD 0.67 and 0.66; d = 0.34; Welch t = 2.11, p = 0.036; 79 and 80 calls). Columns \"syll/sec excl pauses\" by \"call type (1=friend or family, 2=customer service)\"."
+  ],
+  "side": [
+    "31 of the 80 service calls were faster than the average personal call.",
+    "Personal calls were longer: median 187 s against 155 s (column \"length s\"; not tested by the student)."
+  ],
+  "unit": "syllables per second",
+  "counted": "a call",
+  "mustNotSay": [
+    "People talk much faster to friends and family.",
+    "Call type decides how fast someone speaks, or strangers make people slow down.",
+    "Anything calling the groups \"1\" and \"2\" with no names.",
+    "159 people took part (39 speakers made the calls).",
+    "There was no difference at all.",
+    "Longer calls are faster or slower: nobody tested it."
+  ],
+  "goodForms": [
+    "Every call as a dot in two rows, Friend or family and Customer service, on one syllables-per-second axis, with each mean marked, so the overlap shows.",
+    "Two histograms stacked on the same axis with the two means as lines."
+  ],
+  "lines": [],
+  "tricky": "The group column is a number that must be read as a name from its own heading; averaging it or plotting it as an axis is nonsense. Bars of two means would either look the same or, on a cut axis, make a small gap look big. Five calls have no rate (blank, \"n/a\" or \"too noisy\")."
+}

@@ -1,0 +1,16 @@
+{
+ "kind": "K31",
+ "subject": "Public health",
+ "finding": "27% of the 8,419 patients are 65 or over, and at 85 and over there are 147 women to 82 men.",
+ "numbers": [
+  "8,419",
+  "27%",
+  "60-64",
+  "339",
+  "341",
+  "147",
+  "82"
+ ],
+ "must": "A population pyramid with women and men back to back on the same scale, all 19 age bands in order with the youngest at the bottom.",
+ "wrong": "Male counts shown as negative numbers, the two sides on different scales, or age bands sorted by size."
+}

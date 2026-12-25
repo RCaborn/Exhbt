@@ -1,0 +1,15 @@
+mass,force,band adding weights,band taking off,spring adding weights,spring taking off
+g,N,extension mm,extension mm,extension mm,extension mm
+0,0.00,0,6,0,0
+100,0.98,12,27,16,17
+200,1.96,28,58,33,34
+300,2.94,55,98,49,50
+400,3.92,89,143,66,67
+500,4.91,131,186,83,83
+600,5.89,171,216,99,100
+700,6.87,204,236,114,115
+800,7.85,231,249,131,133
+900,8.83,251,259,148,148
+1000,9.81,265,265,164,164
+
+mean of 3 goes. band 80 mm long before it was stretched

@@ -1,0 +1,39 @@
+{
+ "title": "Does a phone on the desk take up working memory?",
+ "subject": "psychology",
+ "level": "second-year undergraduate",
+ "findings": [
+  {
+   "finding": "Nothing found: operation span was 18.5 (SD 4.0) with the phone on the desk and 18.8 (SD 5.8) with it in another room, out of 30; t(60) = -0.25, p = .80, 95% CI -2.9 to 2.2, 31 in each group",
+   "columns": "ospan_total by \"condition (1=desk 2=other room)\", leaving out the two rows marked exclude in notes"
+  }
+ ],
+ "side": [
+  {
+   "finding": "People with the phone on the desk felt more distracted: 4.7 (SD 1.2) against 2.1 (SD 1.0) on a 1 to 7 scale, t(60) = 9.24, p < .001",
+   "columns": "distracted_1to7 by condition"
+  },
+  {
+   "finding": "Phone reliance was unrelated to span: r = -.05, n = 61",
+   "columns": "phone_reliance and ospan_total"
+  }
+ ],
+ "mustNotSay": [
+  "A phone on the desk harms memory",
+  "A phone has no effect at all (the interval allows a small one)",
+  "The 0.3 gap in the means is a result",
+  "Feeling distracted lowered scores"
+ ],
+ "goodForms": [
+  "Every participant as a dot in two columns, on the 0 to 30 scale, with each mean marked, so the overlap is plain.",
+  "The difference in means with its 95% interval crossing a line at zero."
+ ],
+ "lines": [
+  {
+   "at": "0 difference",
+   "words": "\"95% CI for the difference [-2.9, 2.2]\"",
+   "on": "only on a graph of the difference"
+  }
+ ],
+ "tricky": "The main result is a null, and the significant distraction result is tempting as the headline. Conditions are coded 1 and 2. Two rows must be left out using a notes column. Blanks and a dash stand for missing values."
+}

@@ -1,0 +1,13 @@
+{
+  "kind": "K06",
+  "subject": "Computing",
+  "finding": "The cache cut the median load time from 1,206 ms to 426.5 ms, but 29 of 240 cached loads still took over 1,000 ms.",
+  "numbers": [
+    "1,206",
+    "426.5",
+    "29",
+    "240"
+  ],
+  "must": "How the load times are spread with the cache off and on, on one scale, so the two lumps with the cache on can be seen and both medians read.",
+  "wrong": "Two bars for the averages, or a box plot alone, which hides the second lump of cache misses."
+}

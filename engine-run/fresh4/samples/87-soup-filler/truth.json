@@ -1,0 +1,37 @@
+{
+  "title": "Fill weight on Line 2: checking the four heads",
+  "subject": "Engineering (manufacturing)",
+  "level": "Level 5, degree apprenticeship, year 2",
+  "findings": [
+    "Head 3 drifted down all shift: its hourly mean fell from 605.3 g in the hour from 06:00 to 587.2 g in the hour from 13:00 (a drop of 18.1 g), going below the 600 g label weight in the hour from 10:00 (597.5 g), while heads 1, 2 and 4 stayed between 603.1 g and 608.1 g in every hour. Proved by: time (grouped by hour), head = 3 against the others, net_wt.",
+    "All 9 pots under the 585 g T1 limit came from head 3 (9 of its 113 pots, 8.0%), and 7 of them in the last hour, when 7 of its 14 pots were under. Proved by: head, net_wt below 585 (status = LOW), time.",
+    "Taken as a whole the line passes, which is why nobody noticed: mean 603.7 g over 453 pots, 9 under T1 (2.0%, limit 2.5%), lightest 580.4 g (T2 is 570 g). Proved by: net_wt over all heads."
+  ],
+  "side": [
+    "Cpk against T1 by head: 1.81, 1.73, 0.53 and 1.63 for heads 1 to 4, with a site target of 1.33; only head 3 misses it.",
+    "Whole-shift means by head: 605.8, 604.0, 597.9 and 607.1 g. True, but it makes head 3 look steadily low when it started level with the rest and slid.",
+    "Heads 1 and 4 give away about 6 g and 7 g a pot over the label weight."
+  ],
+  "mustNotSay": [
+    "That Line 2 or the batch failed the weight rules (the batch passes all three; only head 3 taken alone would fail).",
+    "That a worn seal caused the drift (it is the student's guess, untested), or that changing the seal fixed it (it has not been changed yet).",
+    "That head 3 was low from the start of the shift, or just more erratic than the others.",
+    "Anything about other shifts, other days or other products: this is one early shift of lentil soup.",
+    "That the head number is a quantity (heads 1 to 4 are names, so no trend across them and no average head)."
+  ],
+  "goodForms": [
+    "Four lines of hourly mean weight across the shift, heads 1, 2 and 4 quiet and close together and head 3 picked out as it slides away, with the 600 g label weight and the 585 g T1 limit drawn across.",
+    "Every head 3 pot as a small dot against the clock with the same two limits, over a pale band showing where the other three heads sat."
+  ],
+  "lines": [
+    "600 g: \"the declared weight\", \"the 600 g on the label\"",
+    "585 g: \"the T1 limit\"; no more than 1 pot in 40 may be under it",
+    "570 g: \"T2\"; nothing came near it, so it is better left off",
+    "1.33: \"the site target for Cpk\" (only if the graph is of Cpk)",
+    "605 g: \"We set them all to 605 g at the start of a shift\", the setting and not a limit, so a quiet line at most",
+    "10:00 to 10:20: \"wash-down\", a gap in the log and not a fall"
+  ],
+  "unit": "g",
+  "counted": "a pot",
+  "tricky": "The table of whole-shift means is the easy graph and it hides the story: head 3's mean is only about 6 to 9 g under the others, while the hourly means show it sliding the whole shift. The second row of the CSV is a units row, seven readings have no weight (six blank with NO POT, one with the word ERR), there is a 20 minute gap for the wash-down, and head is a number that is really a name. An axis from zero would flatten an 18 g slide on 600 g to nothing, so the graph needs a cut axis and should be drawn as lines or dots, not bars."
+}

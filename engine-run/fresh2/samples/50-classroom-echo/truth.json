@@ -1,0 +1,44 @@
+{
+ "title": "Acoustic treatment of four teaching rooms: measured reverberation before and after",
+ "subject": "architecture and acoustics",
+ "level": "MSc",
+ "findings": [
+  {
+   "finding": "Panels brought three of four rooms under the 0.8 s limit: Room 12 from 0.85 to 0.54 s, Room 14 from 1.20 to 0.67 s, food room from 1.37 to 0.76 s; the drama studio fell from 1.62 to 1.01 s and still misses it",
+   "columns": "each room's block: Before and After, mean of the 500, 1k and 2k rows"
+  }
+ ],
+ "side": [
+  {
+   "finding": "At 125 Hz the time fell by only 0.06 to 0.09 s, against 0.28 to 0.65 s at 1 kHz",
+   "columns": "each room's block: diff, rows 125 and 1k"
+  },
+  {
+   "finding": "In Room 14 after treatment 125 Hz was 1.27 s and 1 kHz was 0.66 s",
+   "columns": "Room 14 block: After, by Hz"
+  },
+  {
+   "finding": "The drama studio got the fewest panels for its size, 7.3 per 100 m³ against 10.2 in Room 14",
+   "columns": "the line under each room name"
+  }
+ ],
+ "mustNotSay": [
+  "Pupils hear or learn better (not measured)",
+  "All four rooms meet the brief",
+  "The panels fixed the low frequencies",
+  "Panels work this well in other schools",
+  "The times hold for a full class (rooms were empty)"
+ ],
+ "goodForms": [
+  "A dumbbell for each of the four rooms, before to after, with the 0.8 s limit as a line and the drama studio picked out.",
+  "Before and after lines across the six octave bands for one room, showing the gap closing at 125 Hz."
+ ],
+ "lines": [
+  {
+   "at": "0.8 s",
+   "words": "\"a limit of 0.8 s for the mid-frequency reverberation time, Tmf\"; \"Brief: Tmf no more than 0.8 s\"",
+   "on": "Tmf before and after"
+  }
+ ],
+ "tricky": "The sheet is laid out for people: a title, merged headings and four small tables in a two by two grid. The headline Tmf is in no cell and must be averaged from three bands. Bands mix numbers and \"1k\". A second sheet holds notes."
+}

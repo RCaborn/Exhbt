@@ -1,0 +1,14 @@
+{
+  "kind": "K13",
+  "subject": "Physiotherapy and allied health",
+  "finding": "Timed Up and Go predicted falls fairly well (area under the ROC curve 0.83), and a cut-off of 11 s caught 88% of fallers against 67% at 13.5 s.",
+  "numbers": [
+    "0.83",
+    "88%",
+    "48%",
+    "67%",
+    "84%"
+  ],
+  "must": "A ROC curve in a square, true positives up and false positives across, both from 0 to 1, with the chance diagonal, the area and the two cut-offs marked.",
+  "wrong": "Bars of the average time for fallers and non-fallers, or a curve with the axes unequal or the false positive axis reversed without saying so."
+}

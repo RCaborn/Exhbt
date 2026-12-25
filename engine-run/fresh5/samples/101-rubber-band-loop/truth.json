@@ -1,0 +1,28 @@
+{
+  "title": "Does a rubber band give back all the energy you put into it?",
+  "subject": "Physics",
+  "level": "A level, Year 12",
+  "findings": [
+    "The rubber band gave back 77% of the energy put into it: 1.32 J in, 1.02 J back, 0.30 J lost. Columns: force against 'band adding weights' and against 'band taking off', the area under each by the trapezium rule.",
+    "Its two lines make a loop. At the same mass the band was longer on the way down than on the way up, by most at 500 g (131 mm against 186 mm). Columns: 'band adding weights' and 'band taking off'.",
+    "The steel spring gave back 99% (0.80 J in and 0.80 J back), so its two lines lie on top of each other. Columns: 'spring adding weights' and 'spring taking off'."
+  ],
+  "side": [
+    "The spring stretched 164 mm for 9.81 N in a straight line, a spring constant of about 60 N/m.",
+    "With every mass off, the band was still 6 mm longer than at the start."
+  ],
+  "mustNotSay": [
+    "The lost energy was measured as heat. The student says no temperature was taken.",
+    "All rubber bands lose 23%. It was one band.",
+    "The band broke, or went past its limit.",
+    "The band stretched more because the force was bigger on the way down. The force was the same."
+  ],
+  "goodForms": [
+    "Force up the side and extension along the bottom, drawn as a loop: one line going up, one coming back, and the space between them shaded and marked 0.30 J.",
+    "The same loop with the spring beside it on the same scales, where the two lines close up and there is no space to shade."
+  ],
+  "lines": [],
+  "unit": "J for the energy; N of force and mm of extension on the graph itself",
+  "counted": "a mass step (one row for each 100 g, the mean of three goes)",
+  "tricky": "The order of the points matters: it is a path up and back, not two sets of bars by mass. The extension columns have to go along the bottom although mass comes first in the file. There is a units row under the headings and a note under the table. In the report the heading line has four names over six columns, and extension is in mm in the table and cm in the text."
+}

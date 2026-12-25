@@ -1,0 +1,32 @@
+{
+  "title": "Do we need a third van in the summer?",
+  "subject": "Business and management",
+  "level": "BSc, placement year",
+  "findings": [
+    "Cafés and schools take turns. Cafés and kiosks (Type CAF) go from £7,344 in January to £29,177 in August; schools and nurseries (SCH) go from £27,098 in January to £771 in August. Cafés are ahead only in July and August. Columns: Type, with each month from Apr to Mar added up by type.",
+    "Because of that the total stays fairly level, from £56,330 in February to £70,534 in September, and August (£59,389) comes ninth out of twelve. Columns: Apr to Mar over all accounts, which is the TOTAL row."
+  ],
+  "side": [
+    "The 27 biggest accounts, a tenth of the list, bring in 36% of the year's sales. Column: Year.",
+    "32 accounts spent under £500 in the year and add up to 1.4% of sales. Column: Year.",
+    "Schools and nurseries are the biggest type over the year (£238,239, 31.4%), then cafés and kiosks (£192,245, 25.3%). Columns: Type and Year.",
+    "Pubs and hotels peak in December at £20,979. Columns: Type and Dec."
+  ],
+  "mustNotSay": [
+    "August is the busiest month.",
+    "This happens every year. The ledger covers one.",
+    "Anything about profit or margin. The figures are net sales.",
+    "How full the vans were. No file says what they carried.",
+    "Cafés buy more because schools buy less."
+  ],
+  "goodForms": [
+    "Two lines over the twelve months, April to March, one for cafés and kiosks and one for schools and nurseries, crossing between June and July and back again between August and September, with the school summer holiday shaded and the other three types left out or very faint.",
+    "A stacked area of the five types under a nearly level top edge, which shows how one type fills the hole another leaves."
+  ],
+  "lines": [
+    "The school summer holiday, 23 July to 4 September 2024: 'The schools here broke up on Tuesday 23 July and went back on Wednesday 4 September'."
+  ],
+  "unit": "£ of net sales a month",
+  "counted": "an account",
+  "tricky": "The months run across the top under merged quarter headings, with a title above and a TOTAL row and notes below, so they have to be turned into rows first and the TOTAL row and Year column kept out of the sums. The type codes are explained only in the report, and CAR means care homes. The easy graph, total sales by month, is nearly level and is the picture the report argues against. Some cells hold the word 'closed', blanks mean no order, and credit notes are negative numbers shown in brackets."
+}

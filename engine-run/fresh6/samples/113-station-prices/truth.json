@@ -1,0 +1,32 @@
+{
+  "title": "Chapter 4: Results. Did reopening the station raise house prices?",
+  "subject": "Economics",
+  "level": "BSc, final year dissertation chapter",
+  "findings": [
+    "No station premium. After trains came back on 12 December 2021 the average price per square metre rose by 11.8% in Kelderby, which has the station (£2,094 to £2,340), and by 11.7% in Aldmoor, which hasn't (£2,038 to £2,277). The gap between the two rises is £7.50 per square metre, or 0.4%, with a 95% interval from -3.7% to 4.4%, so it is not significant. Column price_m2 split by treated (1 = Kelderby) and post (1 = on or after 12 December 2021), 651 sales with a floor area."
+  ],
+  "side": [
+    "The two towns moved together year by year, Kelderby £59, £71 and £82 dearer per square metre in 2019, 2020 and 2021 and £70, £68 and about £35 dearer in 2022, 2023 and 2024 (price_m2 by year of date and treated).",
+    "Within Kelderby the homes nearest the station gained the least: 9.2% up to 500 m, 11.3% from 500 m to 1 km, 16.0% from 1 km to 1.5 km (price_m2 by dist_station_m and post). The nearest band has only 35 sales before the opening.",
+    "More homes changed hands in Kelderby, 160 sales before and 206 after (29% more), against 149 and 169 in Aldmoor (13% more). Not tested."
+  ],
+  "mustNotSay": [
+    "That the station raised house prices.",
+    "That it is proved the station had no effect. The student says two or three per cent can't be ruled out, only 5% or more.",
+    "That prices rose faster in Kelderby, 14.0% against 9.5%. That is the plain sale price, and the student explains it by bigger homes being sold.",
+    "That the station caused the extra sales. The student hasn't tested it and says they can't say why.",
+    "That living near the station lowers the value of a home. The bands are small and the student makes little of the order.",
+    "The 5% to 12% from the earlier studies as this project's result."
+  ],
+  "goodForms": [
+    "Two lines of the mean price per square metre by year, 2019 to 2024, one for each town, with the opening on 12 December 2021 marked, so that you can see them climb side by side before and after it.",
+    "The estimated premium as one dot at 0.4% with its interval from -3.7% to 4.4%, on the same scale as the 5% to 12% that earlier studies found."
+  ],
+  "lines": [
+    "12 December 2021, the day trains started running again: 'The vertical line marks the opening of the station.'",
+    "5%, the low end of what was expected: 'between 5% and 12% of the price of a home, so that is the range I was expecting'."
+  ],
+  "unit": "£ per square metre",
+  "counted": "sale (a home sold)",
+  "tricky": "The expected result didn't come and that is the finding, so the graph has to make 'no difference' plain and not hunt for one. The file has a plain price column next to price_m2, and the plain price tells the wrong story (14.0% against 9.5%) because bigger homes sold in Kelderby after the opening. The towns are only 1 and 0 in the file and the report says which is which. 33 sales have no floor area, so counts and prices rest on different numbers of rows (684 and 651). There are four results and the third section holds the one that matters. The tables arrive one cell to a line."
+}

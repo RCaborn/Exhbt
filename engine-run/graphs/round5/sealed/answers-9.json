@@ -1,0 +1,1552 @@
+{
+ "81": {
+  "finding": "The project set out to see whether bay nursing brought Ward 12's falls under the trust's ceiling of 6.5 per 1,000 occupied bed days, and falls fell from 9.2 under team nursing to 5.5 under bay nursing.",
+  "kind": "pairs",
+  "measure": "Falls per 1,000 occupied bed days, lower is better",
+  "across": [
+   "Team nursing",
+   "Bay nursing"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Falls per 1,000 bed days",
+    "values": [
+     "9.2",
+     "5.5"
+    ]
+   }
+  ],
+  "rowIs": "rate",
+  "rowsAre": "rates",
+  "strong": [],
+  "limit": {
+   "value": "6.5",
+   "name": "Trust ceiling",
+   "on": "values"
+  },
+  "title": "Falls per 1,000 bed days fell once bay nursing started",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "Two six-month periods on one ward, with no comparison ward",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "82": {
+  "finding": "The project set out to find the highest bcrypt cost each machine can run within the 250 ms log-in limit; the rented server stayed inside it up to cost 11 (167 ms) and broke it at cost 12 (335 ms), while the small board only got as far as cost 9 (140 ms).",
+  "kind": "lines",
+  "measure": "Median time for one hash, ms",
+  "across": [
+   "8",
+   "9",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14"
+  ],
+  "acrossName": "Bcrypt cost (work factor)",
+  "rows": [
+   {
+    "name": "Small board",
+    "values": [
+     "71",
+     "140",
+     "279",
+     "559",
+     "1,106",
+     "2,228",
+     "4,471"
+    ]
+   },
+   {
+    "name": "Rented server",
+    "values": [
+     "22",
+     "43",
+     "85",
+     "167",
+     "335",
+     "675",
+     "1,349"
+    ]
+   }
+  ],
+  "rowIs": "machine",
+  "rowsAre": "machines",
+  "strong": [
+   "Rented server"
+  ],
+  "limit": {
+   "value": "250 ms",
+   "name": "Log-in time limit",
+   "on": "values"
+  },
+  "title": "Rented server stayed under the 250 ms limit to cost 11",
+  "note": {
+   "text": "first cost over the limit",
+   "on": "Rented server",
+   "at": "12"
+  },
+  "tested": "Median of 30 runs at 7 costs on 2 machines, against a 250 ms limit",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "83": {
+  "finding": "The project set out to test whether walked-on ground lets water soak in more slowly than the ground beside it; the middle of the main path was slowest at a mean of 13:08 for 500 ml, against 01:32 under the bracken.",
+  "kind": "dots",
+  "measure": "Mean time for 500 ml to soak in, minutes:seconds, longer is slower",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Middle of main path",
+    "values": [
+     "13:08"
+    ]
+   },
+   {
+    "name": "Edge of main path",
+    "values": [
+     "07:38"
+    ]
+   },
+   {
+    "name": "Small path through grass",
+    "values": [
+     "05:16"
+    ]
+   },
+   {
+    "name": "Short grass",
+    "values": [
+     "02:24"
+    ]
+   },
+   {
+    "name": "Under bracken",
+    "values": [
+     "01:32"
+    ]
+   }
+  ],
+  "rowIs": "ground",
+  "rowsAre": "grounds",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Water soaked in slowest on the most walked ground",
+  "note": {
+   "text": "one pour leaked, mean from three",
+   "on": "Edge of main path",
+   "at": ""
+  },
+  "tested": "20 pours, 4 per ground; paths against grass; unlikely to be chance",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "84": {
+  "finding": "The project tested whether Eastmere's claim that half its scrutiny recommendations are accepted tells you anything; the answer depends on the kind of request, with 6 of 38 new-spending requests accepted in full against 30 of 41 information requests.",
+  "kind": "shares",
+  "measure": "Recommendations accepted in full, by kind of request",
+  "across": [
+   "Accepted in full",
+   "Recommendations"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Lobbying others",
+    "values": [
+     "14",
+     "17"
+    ]
+   },
+   {
+    "name": "Information",
+    "values": [
+     "30",
+     "41"
+    ]
+   },
+   {
+    "name": "Service change",
+    "values": [
+     "25",
+     "52"
+    ]
+   },
+   {
+    "name": "New spending",
+    "values": [
+     "6",
+     "38"
+    ]
+   }
+  ],
+  "rowIs": "kind of request",
+  "rowsAre": "kinds of request",
+  "strong": [
+   "New spending",
+   "Information"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Cabinet accepted few spending requests in full, but most information requests",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "148 recommendations in four kinds, compared with each other; unlikely to be chance",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "85": {
+  "finding": "The project set out to show how a display typeface can be drawn from narrowboat lettering; it made a font and a specimen, but no number proves its main claim.",
+  "kind": "none",
+  "measure": "",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "",
+  "rowsAre": "",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "86": {
+  "finding": "The project set out to see how the heat per mole from burning alcohols changes with chain length; longer alcohols gave out more heat, from -399 to -1,511 kJ/mol, but only about half the data book value.",
+  "kind": "lines",
+  "measure": "Heat given out per mole when burnt, kJ/mol (more negative means more heat)",
+  "across": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5"
+  ],
+  "acrossName": "Carbon atoms in the alcohol",
+  "rows": [
+   {
+    "name": "My result",
+    "values": [
+     "−399",
+     "−752",
+     "−1,101",
+     "−1,336",
+     "−1,511"
+    ]
+   },
+   {
+    "name": "Data book",
+    "values": [
+     "−726",
+     "−1,367",
+     "−2,021",
+     "−2,676",
+     "−3,329"
+    ]
+   }
+  ],
+  "rowIs": "line",
+  "rowsAre": "lines",
+  "strong": [
+   "My result"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Longer alcohols gave out more heat per mole at every step",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "Five alcohols, two burns each, against the data book",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "87": {
+  "finding": "Head 3's fill weight fell every hour of one early shift, from 605.3 g at 06:00 to 587.2 g at 13:00, while heads 1, 2 and 4 held steady, a pattern the single line average hid.",
+  "kind": "lines",
+  "measure": "Mean pot weight by hour of shift, g. Labelled net weight is 600 g",
+  "across": [
+   "06:00",
+   "07:00",
+   "08:00",
+   "09:00",
+   "10:00",
+   "11:00",
+   "12:00",
+   "13:00"
+  ],
+  "acrossName": "Hour of shift (start time)",
+  "rows": [
+   {
+    "name": "Head 1",
+    "values": [
+     "605.1",
+     "606.2",
+     "606.9",
+     "605.3",
+     "606.3",
+     "605.6",
+     "606.2",
+     "605.2"
+    ]
+   },
+   {
+    "name": "Head 2",
+    "values": [
+     "603.1",
+     "605.0",
+     "605.1",
+     "603.3",
+     "605.2",
+     "603.4",
+     "604.3",
+     "603.2"
+    ]
+   },
+   {
+    "name": "Head 3",
+    "values": [
+     "605.3",
+     "604.3",
+     "603.2",
+     "601.7",
+     "597.5",
+     "594.9",
+     "589.2",
+     "587.2"
+    ]
+   },
+   {
+    "name": "Head 4",
+    "values": [
+     "607.1",
+     "608.1",
+     "607.0",
+     "606.1",
+     "607.3",
+     "607.1",
+     "607.9",
+     "606.7"
+    ]
+   }
+  ],
+  "rowIs": "head",
+  "rowsAre": "heads",
+  "strong": [
+   "Head 3"
+  ],
+  "limit": {
+   "value": "600 g",
+   "name": "Declared pot weight",
+   "on": "values"
+  },
+  "title": "Head 3's fill fell every hour while the other three held steady",
+  "note": {
+   "text": "Below the label from here",
+   "on": "Head 3",
+   "at": "10:00"
+  },
+  "tested": "Hourly means for four heads over one shift, 453 pots, against the 600 g label",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "88": {
+  "finding": "The project set out to show how the translation carries Remedios's switch from usted to tú; no number proves it, so no graph is drawn.",
+  "kind": "none",
+  "measure": "",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "",
+  "rowsAre": "",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "89": {
+  "finding": "Holding a heavier clipboard did not change how important students rated a library hours change: means of 5.09 heavy against 4.97 light on a 1 to 7 scale, not a real gap.",
+  "kind": "pairs",
+  "measure": "Mean importance rating, 1 (not at all) to 7 (extremely)",
+  "across": [
+   "Light clipboard",
+   "Heavy clipboard"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Importance rating",
+    "values": [
+     "4.97",
+     "5.09"
+    ]
+   }
+  ],
+  "rowIs": "rating",
+  "rowsAre": "ratings",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Heavier clipboard did not make the issue seem more important",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "64 students, 32 per group; the gap could be chance",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "90": {
+  "finding": "The project asked whether free delivery on baskets of £35 or more changed what customers spend, and found the average basket rose from £29.28 to £31.67 (£2.39, about 8%), with orders bunching in the £35 to £39.99 band (8.1% before, 19.0% after).",
+  "kind": "pairs",
+  "measure": "Share of orders in each basket size, %",
+  "across": [
+   "Before the offer",
+   "After the offer"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Under £10",
+    "values": [
+     "7.1%",
+     "6.5%"
+    ]
+   },
+   {
+    "name": "£10 to £14.99",
+    "values": [
+     "13.1%",
+     "10.5%"
+    ]
+   },
+   {
+    "name": "£15 to £19.99",
+    "values": [
+     "14.5%",
+     "14.1%"
+    ]
+   },
+   {
+    "name": "£20 to £24.99",
+    "values": [
+     "11.8%",
+     "11.1%"
+    ]
+   },
+   {
+    "name": "£25 to £29.99",
+    "values": [
+     "10.8%",
+     "8.2%"
+    ]
+   },
+   {
+    "name": "£30 to £34.99",
+    "values": [
+     "11.1%",
+     "4.9%"
+    ]
+   },
+   {
+    "name": "£35 to £39.99",
+    "values": [
+     "8.1%",
+     "19.0%"
+    ]
+   },
+   {
+    "name": "£40 to £44.99",
+    "values": [
+     "6.4%",
+     "8.2%"
+    ]
+   },
+   {
+    "name": "£45 to £49.99",
+    "values": [
+     "5.1%",
+     "3.3%"
+    ]
+   },
+   {
+    "name": "£50 and over",
+    "values": [
+     "12.1%",
+     "14.4%"
+    ]
+   }
+  ],
+  "rowIs": "basket band",
+  "rowsAre": "basket bands",
+  "strong": [
+   "£35 to £39.99"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Orders bunched just above the £35 free-delivery line",
+  "note": {
+   "text": "Fewer baskets just under the line",
+   "on": "£30 to £34.99",
+   "at": "After the offer"
+  },
+  "tested": "603 orders, 297 before and 306 after, over four weeks each",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "91": {
+  "finding": "The project asked how long evacuees stayed in Kelderby and who left; mothers left first, with 19 of 54 still there by 28 October 1939, while 185 of 231 schoolchildren were still there, and only two mothers remained by 25 May 1940.",
+  "kind": "lines",
+  "measure": "Evacuees billeted in Kelderby, count",
+  "across": [
+   "9 Sept 1939",
+   "30 Sept 1939",
+   "28 Oct 1939",
+   "25 Nov 1939",
+   "30 Dec 1939",
+   "27 Jan 1940",
+   "24 Feb 1940",
+   "30 Mar 1940",
+   "27 Apr 1940",
+   "25 May 1940"
+  ],
+  "acrossName": "Date of billeting return",
+  "rows": [
+   {
+    "name": "Schoolchildren",
+    "values": [
+     "231",
+     "221",
+     "185",
+     "158",
+     "112",
+     "105",
+     "95",
+     "87",
+     "83",
+     "81"
+    ]
+   },
+   {
+    "name": "Mothers",
+    "values": [
+     "54",
+     "36",
+     "19",
+     "",
+     "6",
+     "4",
+     "3",
+     "2",
+     "2",
+     "2"
+    ]
+   },
+   {
+    "name": "Under fives",
+    "values": [
+     "77",
+     "49",
+     "25",
+     "",
+     "8",
+     "5",
+     "3",
+     "2",
+     "2",
+     "2"
+    ]
+   }
+  ],
+  "rowIs": "group",
+  "rowsAre": "groups",
+  "strong": [
+   "Mothers"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Mothers left Kelderby first, and schoolchildren stayed longer",
+  "note": {
+   "text": "Page torn, not counted",
+   "on": "Mothers",
+   "at": "25 Nov 1939"
+  },
+  "tested": "Ten billeting counts, 9 Sept 1939 to 25 May 1940, compared over time",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "92": {
+  "finding": "The project asked who answers in class; name sticks cut the number of pupils who gave no answer in six lessons from 11 to 1, while the busiest five pupils gave a smaller share of answers (30% against 72%).",
+  "kind": "pairs",
+  "measure": "Pupils by number of answers in six lessons, count",
+  "across": [
+   "Hands up",
+   "Name sticks"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "None",
+    "values": [
+     "11",
+     "1"
+    ]
+   },
+   {
+    "name": "1 or 2",
+    "values": [
+     "7",
+     "9"
+    ]
+   },
+   {
+    "name": "3 to 5",
+    "values": [
+     "4",
+     "14"
+    ]
+   },
+   {
+    "name": "6 or more",
+    "values": [
+     "6",
+     "4"
+    ]
+   }
+  ],
+  "rowIs": "answer band",
+  "rowsAre": "answer bands",
+  "strong": [
+   "None"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Name sticks cut silent pupils from 11 to 1 over six lessons",
+  "note": {
+   "text": "Off for three lessons; stick never drawn",
+   "on": "None",
+   "at": "Name sticks"
+  },
+  "tested": "28 pupils over six hands-up lessons against six name-stick lessons",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "93": {
+  "finding": "The project set out to test whether hedgehogs and foxes use the same gardens at different times of night, and found hedgehogs made 107 of their 166 visits (64%) before midnight while foxes made only 34 of 116 (29%).",
+  "kind": "shares",
+  "measure": "Visits made before midnight, out of all visits",
+  "across": [
+   "Before midnight",
+   "All visits"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Hedgehog",
+    "values": [
+     "107",
+     "166"
+    ]
+   },
+   {
+    "name": "Fox",
+    "values": [
+     "34",
+     "116"
+    ]
+   }
+  ],
+  "rowIs": "species",
+  "rowsAre": "species",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Hedgehogs came before midnight, foxes mostly after",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "166 hedgehog and 116 fox visits; unlikely to be chance",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "94": {
+  "finding": "The essay set out to test whether cancellation clauses are harder to read than the rest of subscription contracts, and found ten of twelve cancellation clauses scored lower on the Flesch reading ease score than their whole contract, averaging 32.",
+  "kind": "pairs",
+  "measure": "Flesch reading ease score, 0 to 100, higher is easier",
+  "across": [
+   "Whole contract",
+   "Cancellation clause"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Gym 1",
+    "values": [
+     "37.2",
+     "27.0"
+    ]
+   },
+   {
+    "name": "Gym 2",
+    "values": [
+     "40.8",
+     "41.0"
+    ]
+   },
+   {
+    "name": "Gym 3",
+    "values": [
+     "28.6",
+     "22.0"
+    ]
+   },
+   {
+    "name": "TV streaming 1",
+    "values": [
+     "49.0",
+     "36.4"
+    ]
+   },
+   {
+    "name": "TV streaming 2",
+    "values": [
+     "35.8",
+     "15.8"
+    ]
+   },
+   {
+    "name": "Music streaming",
+    "values": [
+     "37.6",
+     "27.5"
+    ]
+   },
+   {
+    "name": "Mobile 1",
+    "values": [
+     "24.0",
+     "16.2"
+    ]
+   },
+   {
+    "name": "Mobile 2",
+    "values": [
+     "27.8",
+     "22.3"
+    ]
+   },
+   {
+    "name": "Broadband 1",
+    "values": [
+     "53.0",
+     "52.2"
+    ]
+   },
+   {
+    "name": "Broadband 2",
+    "values": [
+     "62.8",
+     "53.3"
+    ]
+   },
+   {
+    "name": "Meal box",
+    "values": [
+     "46.3",
+     "46.4"
+    ]
+   },
+   {
+    "name": "Cloud storage",
+    "values": [
+     "30.2",
+     "23.3"
+    ]
+   }
+  ],
+  "rowIs": "contract",
+  "rowsAre": "contracts",
+  "strong": [],
+  "limit": {
+   "value": "60",
+   "name": "Plain English mark",
+   "on": "values"
+  },
+  "title": "Ten of twelve cancellation clauses read harder than their contracts",
+  "note": {
+   "text": "Widest gap between the two scores",
+   "on": "TV streaming 2",
+   "at": "Cancellation clause"
+  },
+  "tested": "12 contracts, each whole contract against its cancellation clause",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "95": {
+  "finding": "The group set out to test whether Engel's law holds for their households, and found food at home fell as a share of total spending from 20.3% in the lowest income band to 12.1% in the highest, while its pound value rose.",
+  "kind": "lines",
+  "measure": "Share of total spending on food at home, %",
+  "across": [
+   "Under £300",
+   "£300 to £499",
+   "£500 to £749",
+   "£750 to £999",
+   "£1,000 and over"
+  ],
+  "acrossName": "Weekly take-home income, £",
+  "rows": [
+   {
+    "name": "Food at home",
+    "values": [
+     "20.3%",
+     "19.8%",
+     "18.3%",
+     "15.2%",
+     "12.1%"
+    ]
+   }
+  ],
+  "rowIs": "item",
+  "rowsAre": "items",
+  "strong": [
+   "Food at home"
+  ],
+  "limit": {
+   "value": "16.4%",
+   "name": "Average for all households",
+   "on": "values"
+  },
+  "title": "Food took a smaller share of spending as income rose",
+  "note": {
+   "text": "Barely any drop between the bottom two bands",
+   "on": "Food at home",
+   "at": "£300 to £499"
+  },
+  "tested": "Five income bands, lowest to highest; no test for chance",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "96": {
+  "finding": "The project set out to test whether a fast start costs club rowers time over 2,000 m, and it found that an even pace was 4.6 s faster on average (7:39.8 against 7:44.4), with ten of 12 rowers faster.",
+  "kind": "pairs",
+  "measure": "Time for 2,000 m on a rowing ergometer, minutes:seconds",
+  "across": [
+   "Fast start",
+   "Even pace"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "R1",
+    "values": [
+     "07:20.4",
+     "07:17.0"
+    ]
+   },
+   {
+    "name": "R2",
+    "values": [
+     "07:40.7",
+     "07:30.8"
+    ]
+   },
+   {
+    "name": "R3",
+    "values": [
+     "08:16.1",
+     "08:08.4"
+    ]
+   },
+   {
+    "name": "R4",
+    "values": [
+     "07:16.0",
+     "07:08.8"
+    ]
+   },
+   {
+    "name": "R5",
+    "values": [
+     "08:14.8",
+     "08:18.4"
+    ]
+   },
+   {
+    "name": "R6",
+    "values": [
+     "08:13.6",
+     "08:05.3"
+    ]
+   },
+   {
+    "name": "R7",
+    "values": [
+     "07:25.6",
+     "07:13.8"
+    ]
+   },
+   {
+    "name": "R8",
+    "values": [
+     "07:26.5",
+     "07:30.3"
+    ]
+   },
+   {
+    "name": "R9",
+    "values": [
+     "08:19.8",
+     "08:15.5"
+    ]
+   },
+   {
+    "name": "R10",
+    "values": [
+     "07:22.7",
+     "07:21.4"
+    ]
+   },
+   {
+    "name": "R11",
+    "values": [
+     "08:01.8",
+     "07:58.5"
+    ]
+   },
+   {
+    "name": "R12",
+    "values": [
+     "07:15.1",
+     "07:09.3"
+    ]
+   }
+  ],
+  "rowIs": "rower",
+  "rowsAre": "rowers",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Even pace beat a fast start for ten of 12 club rowers",
+  "note": {
+   "text": "Biggest gain from the even pace",
+   "on": "R7",
+   "at": "Even pace"
+  },
+  "tested": "12 rowers, each rowed both ways; unlikely to be chance",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "97": {
+  "finding": "The project set out to find which minimax depth to use, and depth 6 won 48 of 50 games against a test bot while averaging 1.36 s a move, inside the 2 second limit.",
+  "kind": "dots",
+  "measure": "Games won out of 50 against a test bot",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Depth 1",
+    "values": [
+     "9"
+    ]
+   },
+   {
+    "name": "Depth 2",
+    "values": [
+     "23"
+    ]
+   },
+   {
+    "name": "Depth 3",
+    "values": [
+     "27"
+    ]
+   },
+   {
+    "name": "Depth 4",
+    "values": [
+     "41"
+    ]
+   },
+   {
+    "name": "Depth 5",
+    "values": [
+     "35"
+    ]
+   },
+   {
+    "name": "Depth 6",
+    "values": [
+     "48"
+    ]
+   },
+   {
+    "name": "Depth 7",
+    "values": [
+     "39"
+    ]
+   }
+  ],
+  "rowIs": "depth",
+  "rowsAre": "depths",
+  "strong": [
+   "Depth 6"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Depth 6 won 48 of 50 games, more than any other depth",
+  "note": {
+   "text": "Thought longer but won fewer games",
+   "on": "Depth 7",
+   "at": ""
+  },
+  "tested": "Seven depths, each 50 games against a bot",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "98": {
+  "finding": "The project set out to test whether a picture book with no outlines could be shared by a blind child and a sighted child, and it found the design worked for two children, one of them five, though only two readers tried it.",
+  "kind": "none",
+  "measure": "",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "",
+  "rowsAre": "",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "99": {
+  "finding": "The student set out to see whether a child's answer on a 0 to 10 safety scale was a true view of how safe she felt; the two numbers, 3 then 6, were answers to a question that had been asked twice, one about a neighbour and one about the student, so the review form's \"Child's view\" box did not show her view.",
+  "kind": "none",
+  "measure": "",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "",
+  "rowsAre": "",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "The review form recorded two numbers as a child's view",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "100": {
+  "finding": "The project set out to test whether a third van is needed in summer; the ledger shows cafés and kiosks spent £29,177 in August against £7,344 in January while schools and nurseries spent £771 in August against £27,098 in January, so the total stays level and a third van is not needed.",
+  "kind": "pairs",
+  "measure": "Sales in January and August, £",
+  "across": [
+   "January",
+   "August"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Cafés and kiosks",
+    "values": [
+     "7,344",
+     "29,177"
+    ]
+   },
+   {
+    "name": "Schools and nurseries",
+    "values": [
+     "27,098",
+     "771"
+    ]
+   }
+  ],
+  "rowIs": "customer type",
+  "rowsAre": "customer types",
+  "strong": [
+   "Cafés and kiosks",
+   "Schools and nurseries"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "In August schools stopped ordering while cafés ordered more",
+  "note": {
+   "text": "School summer break; most schools did not order",
+   "on": "Schools and nurseries",
+   "at": "August"
+  },
+  "tested": "Two customer types, January against August, one year of sales",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "101": {
+  "finding": "The project set out to test whether a rubber band gives back all the energy put into it, as a steel spring does; the band gave back 1.02 J of the 1.32 J of work done (77%), while the spring gave back 0.80 J of 0.80 J (99%).",
+  "kind": "pairs",
+  "measure": "Energy in joules, work done and energy given back",
+  "across": [
+   "Work done, J",
+   "Energy given back, J"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Rubber band",
+    "values": [
+     "1.32",
+     "1.02"
+    ]
+   },
+   {
+    "name": "Spring",
+    "values": [
+     "0.80",
+     "0.80"
+    ]
+   }
+  ],
+  "rowIs": "stretch test",
+  "rowsAre": "stretch tests",
+  "strong": [
+   "Rubber band"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Rubber band gave back 77% of its energy, a spring 99%",
+  "note": {
+   "text": "Missing energy is the loop; heat not measured",
+   "on": "Rubber band",
+   "at": "Energy given back, J"
+  },
+  "tested": "Rubber band and spring, one each, work done against energy given back",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "102": {
+  "finding": "Testing whether a first number changes sweet guesses, the mean guess was 284.8 after seeing 100, 445.3 with no number and 645.6 after seeing 1,000.",
+  "kind": "dots",
+  "measure": "Mean guess, sweets in the jar",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "After 100",
+    "values": [
+     "284.8"
+    ]
+   },
+   {
+    "name": "No number",
+    "values": [
+     "445.3"
+    ]
+   },
+   {
+    "name": "After 1,000",
+    "values": [
+     "645.6"
+    ]
+   }
+  ],
+  "rowIs": "group",
+  "rowsAre": "groups",
+  "strong": [
+   "After 100",
+   "After 1,000"
+  ],
+  "limit": {
+   "value": "437",
+   "name": "Real number in jar",
+   "on": "values"
+  },
+  "title": "Guesses followed the first number seen: lowest after 100, highest after 1,000",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "226 usable guesses across three slips; unlikely to be chance",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "103": {
+  "finding": "Football had 20% of the children on 54% of the yard during an ordinary playtime, far more space per child than anyone else had.",
+  "kind": "pairs",
+  "measure": "Share of children and share of yard, %",
+  "across": [
+   "Share of children",
+   "Share of yard"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Football",
+    "values": [
+     "20%",
+     "54%"
+    ]
+   },
+   {
+    "name": "Chasing games",
+    "values": [
+     "26%",
+     "21%"
+    ]
+   },
+   {
+    "name": "Talking",
+    "values": [
+     "29%",
+     "7%"
+    ]
+   },
+   {
+    "name": "Climbing frame",
+    "values": [
+     "15%",
+     "5%"
+    ]
+   },
+   {
+    "name": "Skipping and hoops",
+    "values": [
+     "10%",
+     "5%"
+    ]
+   },
+   {
+    "name": "Nobody there",
+    "values": [
+     "0%",
+     "7%"
+    ]
+   }
+  ],
+  "rowIs": "activity",
+  "rowsAre": "activities",
+  "strong": [
+   "Football"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Football took 54% of the yard for one child in five",
+  "note": {
+   "text": "Over half the yard in 8 of 9 playtimes",
+   "on": "Football",
+   "at": "Share of yard"
+  },
+  "tested": "Average of nine ordinary playtimes, counted on a 2 m grid",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "104": {
+  "finding": "On whether they would say tu to a new colleague about their own age, 91% of the 44 people aged 16 to 30 said yes, against 31% of the 42 people aged 55 and over.",
+  "kind": "pairs",
+  "measure": "Share who would say tu, %",
+  "across": [
+   "Aged 16 to 30",
+   "Aged 55 and over"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "A child of about 8 you don't know",
+    "values": [
+     "98%",
+     "98%"
+    ]
+   },
+   {
+    "name": "A teenager asking you the way",
+    "values": [
+     "80%",
+     "86%"
+    ]
+   },
+   {
+    "name": "Someone new at your sports club or choir",
+    "values": [
+     "93%",
+     "71%"
+    ]
+   },
+   {
+    "name": "Someone your age serving you in a shop",
+    "values": [
+     "39%",
+     "7%"
+    ]
+   },
+   {
+    "name": "A new colleague about your age",
+    "values": [
+     "91%",
+     "31%"
+    ]
+   },
+   {
+    "name": "Your manager, first week",
+    "values": [
+     "11%",
+     "0%"
+    ]
+   },
+   {
+    "name": "A neighbour you've met twice",
+    "values": [
+     "52%",
+     "17%"
+    ]
+   },
+   {
+    "name": "A stranger replying to you online",
+    "values": [
+     "93%",
+     "45%"
+    ]
+   },
+   {
+    "name": "Your partner's parents, first meeting",
+    "values": [
+     "16%",
+     "7%"
+    ]
+   },
+   {
+    "name": "Your doctor",
+    "values": [
+     "0%",
+     "2%"
+    ]
+   }
+  ],
+  "rowIs": "situation",
+  "rowsAre": "situations",
+  "strong": [
+   "A new colleague about your age"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Young and older split most over tu at work: 91% against 31%",
+  "note": {
+   "text": "Widest gap on the sheet",
+   "on": "A new colleague about your age",
+   "at": ""
+  },
+  "tested": "44 young and 42 older people, ten situations each",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ }
+}

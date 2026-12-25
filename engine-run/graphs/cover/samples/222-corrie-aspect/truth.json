@@ -1,0 +1,14 @@
+{
+ "kind": "K22",
+ "subject": "Geography",
+ "finding": "66% of 61 corries face between north and east, with a mean direction of 52°.",
+ "numbers": [
+  "61",
+  "66%",
+  "40",
+  "52°",
+  "3"
+ ],
+ "must": "A rose diagram with north at the top and east on the right, the corries counted by direction, and the mean direction of about north-east marked.",
+ "wrong": "A histogram of bearings from 0 to 360, which splits the northern group between its two ends, or an ordinary average of the bearings."
+}

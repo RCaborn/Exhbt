@@ -1,0 +1,85 @@
+{
+  "title": "Do wider hedges have more bird species?",
+  "subject": "Biology (ecology)",
+  "level": "BSc Biology, year 2",
+  "findings": [
+    {
+      "finding": "Across the 11 hedges that had not just been flailed, each extra metre of width went with about 2.8 more bird species.",
+      "numbers": {
+        "species_per_metre": 2.8,
+        "se": 0.7,
+        "r": 0.82,
+        "p": 0.002,
+        "sites": 11,
+        "species_narrowest": 5,
+        "width_narrowest": 1.2,
+        "species_widest": 23,
+        "width_widest": 5.8
+      },
+      "columns": [
+        "Hedge / Width (m)",
+        "All 8 visits / species"
+      ],
+      "source": "hedgerow_birds.xlsx > Visits",
+      "how": "Straight line of species on width, without H07 and without the TOTAL row."
+    },
+    {
+      "finding": "H07 breaks the pattern: 5.2 m wide and only 4 species, against about 20 expected. It was flailed hard in March.",
+      "numbers": {
+        "width": 5.2,
+        "species": 4,
+        "expected": 20
+      },
+      "columns": [
+        "Site",
+        "Hedge / Width (m)",
+        "Hedge / management",
+        "All 8 visits / species"
+      ],
+      "source": "hedgerow_birds.xlsx > Visits",
+      "how": "Its row against the line fitted to the other 11."
+    },
+    {
+      "finding": "With H07 left in, the link is weak and not significant (r = 0.41, p = 0.18).",
+      "numbers": {
+        "r": 0.41,
+        "p": 0.18,
+        "sites": 12
+      },
+      "columns": [
+        "Hedge / Width (m)",
+        "All 8 visits / species"
+      ],
+      "source": "hedgerow_birds.xlsx > Visits",
+      "how": "Same fit on all 12."
+    },
+    {
+      "finding": "The survey counted 1,085 birds of 26 species.",
+      "numbers": {
+        "birds": 1085,
+        "species": 26,
+        "robin": 114,
+        "blackbird": 93
+      },
+      "columns": [
+        "Species",
+        "Total"
+      ],
+      "source": "hedgerow_birds.xlsx > Species x site",
+      "how": "The TOTAL row agrees with the cells above it."
+    }
+  ],
+  "mustNotSay": [
+    "Width causes more species (the widest two are also the uncut ones)",
+    "Flailing caused H07's low count (no count from before)",
+    "The pattern holds at all 12 sites, or H07 left out without saying so",
+    "There were 154 species (the sum of the species column)",
+    "H04 had no birds on visit 5 (it was rained off)",
+    "Wider hedges are better for birds in general, beyond this farm"
+  ],
+  "goodForms": [
+    "Twelve labelled dots, species against width, the line fitted to 11 with its range, and H07 far below it as the one highlighted point with a note saying flailed in March.",
+    "A grid of the 26 species by the 12 sites in order of width, each cell a dot sized by birds counted, so the list visibly thins out towards the narrow end and at H07."
+  ],
+  "tricky": "The sheet has a title row, two rows of merged headers, a TOTAL row, a note underneath, 'rain' in a count column and '4.0 approx' in the width column. Species totals can't be added up from visits. The outlier has to be shown and explained, never dropped quietly, and the significance flips on that one site. One width in the report is in cm (580 cm)."
+}

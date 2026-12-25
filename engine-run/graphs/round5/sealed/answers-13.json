@@ -1,0 +1,897 @@
+{
+ "105": {
+  "finding": "The project set out to see whether a handover line raised the 24 hour balance on fluid charts; the balance was worked out on 17 of 40 charts in September and 22 of 40 in November, a gap the write-up says could easily be chance.",
+  "kind": "pairs",
+  "measure": "Charts with each item done, out of 40",
+  "across": [
+   "Audit 1 (Sept)",
+   "Audit 2 (Nov)"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Name, DOB and hospital no.",
+    "values": [
+     "38",
+     "39"
+    ]
+   },
+   {
+    "name": "Daily target volume written",
+    "values": [
+     "11",
+     "19"
+    ]
+   },
+   {
+    "name": "Oral intake entered in last 6 h",
+    "values": [
+     "29",
+     "31"
+    ]
+   },
+   {
+    "name": "Output entered (or 'nil' written)",
+    "values": [
+     "24",
+     "27"
+    ]
+   },
+   {
+    "name": "24 h totals added up",
+    "values": [
+     "19",
+     "24"
+    ]
+   },
+   {
+    "name": "24 h balance worked out",
+    "values": [
+     "17",
+     "22"
+    ]
+   }
+  ],
+  "rowIs": "item",
+  "rowsAre": "items",
+  "strong": [
+   "24 h balance worked out"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "The 24 hour balance rose from 17 to 22 of 40 charts",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "40 charts at each audit; the balance gap could easily be chance",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [
+    ""
+   ],
+   "by": ""
+  }
+ },
+ "106": [
+  {
+   "finding": "The project set out to see whether explicit waits and separate databases cut red test runs; runs that went red fell from 37 of 50 with the old suite to 11 of 50 with the new one.",
+   "kind": "shares",
+   "measure": "Test runs that went red (one failed test fails the run), out of 50 each",
+   "across": [
+    "Went red",
+    "Runs"
+   ],
+   "acrossName": "",
+   "rows": [
+    {
+     "name": "Old suite (fixed sleeps)",
+     "values": [
+      "37",
+      "50"
+     ]
+    },
+    {
+     "name": "New suite (explicit waits)",
+     "values": [
+      "11",
+      "50"
+     ]
+    }
+   ],
+   "rowIs": "suite",
+   "rowsAre": "suites",
+   "strong": [],
+   "limit": {
+    "value": "",
+    "name": "",
+    "on": ""
+   },
+   "title": "Fewer red test runs after sleeps became explicit waits: 37 to 11",
+   "note": {
+    "text": "",
+    "on": "",
+    "at": ""
+   },
+   "tested": "50 runs of each suite on the same code, two weeks apart",
+   "file": {
+    "table": "",
+    "form": "",
+    "x": "",
+    "y": [
+     ""
+    ],
+    "by": ""
+   }
+  },
+  {
+   "finding": "The project set out to see whether explicit waits and separate databases cut red test runs; runs that went red fell from 37 of 50 with the old suite to 11 of 50 with the new one.",
+   "kind": "shares",
+   "measure": "Test runs that went red (one failed test fails the run), out of 50 each",
+   "across": [
+    "Went red",
+    "Runs"
+   ],
+   "acrossName": "",
+   "rows": [
+    {
+     "name": "Old suite (fixed sleeps)",
+     "values": [
+      "37",
+      "50"
+     ]
+    },
+    {
+     "name": "New suite (explicit waits)",
+     "values": [
+      "11",
+      "50"
+     ]
+    }
+   ],
+   "rowIs": "suite",
+   "rowsAre": "suites",
+   "strong": [],
+   "limit": {
+    "value": "",
+    "name": "",
+    "on": ""
+   },
+   "title": "Fewer red test runs after sleeps became explicit waits: 37 to 11",
+   "note": {
+    "text": "",
+    "on": "",
+    "at": ""
+   },
+   "tested": "50 runs of each suite on the same code, two weeks apart",
+   "file": {
+    "table": "",
+    "form": "",
+    "x": "",
+    "y": [
+     ""
+    ],
+    "by": ""
+   }
+  }
+ ],
+ "107": [
+  {
+   "finding": "The project set out to see whether the £10 deposit cut no-shows; no-shows fell from 74 of 797 bookings in January to June to 28 of 845 in July to December.",
+   "kind": "shares",
+   "measure": "No-shows out of bookings, 2025",
+   "across": [
+    "No-shows",
+    "Bookings"
+   ],
+   "acrossName": "",
+   "rows": [
+    {
+     "name": "Jan to June (no deposit)",
+     "values": [
+      "74",
+      "797"
+     ]
+    },
+    {
+     "name": "July to December (deposit)",
+     "values": [
+      "28",
+      "845"
+     ]
+    }
+   ],
+   "rowIs": "period",
+   "rowsAre": "periods",
+   "strong": [],
+   "limit": {
+    "value": "",
+    "name": "",
+    "on": ""
+   },
+   "title": "No-shows fell from 9.3% to 3.3% after the £10 deposit started",
+   "note": {
+    "text": "",
+    "on": "",
+    "at": ""
+   },
+   "tested": "797 and 845 bookings in the two halves of 2025, compared",
+   "file": {
+    "table": "",
+    "form": "",
+    "x": "",
+    "y": [
+     ""
+    ],
+    "by": ""
+   }
+  },
+  {
+   "finding": "The project set out to see whether the £10 deposit cut no-shows; no-shows fell from 74 of 797 bookings in January to June to 28 of 845 in July to December.",
+   "kind": "shares",
+   "measure": "No-shows out of bookings, 2025",
+   "across": [
+    "No-shows",
+    "Bookings"
+   ],
+   "acrossName": "",
+   "rows": [
+    {
+     "name": "Jan to June (no deposit)",
+     "values": [
+      "74",
+      "797"
+     ]
+    },
+    {
+     "name": "July to December (deposit)",
+     "values": [
+      "28",
+      "845"
+     ]
+    }
+   ],
+   "rowIs": "period",
+   "rowsAre": "periods",
+   "strong": [],
+   "limit": {
+    "value": "",
+    "name": "",
+    "on": ""
+   },
+   "title": "No-shows fell from 9.3% to 3.3% after the £10 deposit started",
+   "note": {
+    "text": "",
+    "on": "",
+    "at": ""
+   },
+   "tested": "797 and 845 bookings in the two halves of 2025, compared",
+   "file": {
+    "table": "",
+    "form": "",
+    "x": "",
+    "y": [
+     ""
+    ],
+    "by": ""
+   }
+  }
+ ],
+ "108": {
+  "finding": "The project set out to test whether bare path width changes with distance from the car park; width fell steadily from 3.58 m at site 1 to 1.31 m at site 10 (rs = -0.99, n = 10).",
+  "kind": "lines",
+  "measure": "Bare path width, m",
+  "across": [
+   "50",
+   "150",
+   "250",
+   "350",
+   "450",
+   "550",
+   "650",
+   "750",
+   "850",
+   "950"
+  ],
+  "acrossName": "Distance from car park, m",
+  "rows": [
+   {
+    "name": "Bare width",
+    "values": [
+     "3.58",
+     "3.12",
+     "2.78",
+     "2.59",
+     "2.35",
+     "2.17",
+     "2.24",
+     "1.52",
+     "1.48",
+     "1.31"
+    ]
+   }
+  ],
+  "rowIs": "line",
+  "rowsAre": "lines",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Bare path narrows steadily with distance from the car park",
+  "note": {
+   "text": "Only rise: the path briefly widened here",
+   "on": "Bare width",
+   "at": "650"
+  },
+  "tested": "Ten sites against distance; unlikely to be chance",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "109": {
+  "finding": "The project set out to test whether opened juice on a worktop would lose at least half its vitamin C in 7 days; it lost about 13%, against about 8% in the fridge.",
+  "kind": "lines",
+  "measure": "Vitamin C, mg per 100 cm3",
+  "across": [
+   "0",
+   "1",
+   "3",
+   "5",
+   "7"
+  ],
+  "acrossName": "Days after opening",
+  "rows": [
+   {
+    "name": "Fridge",
+    "values": [
+     "49.7",
+     "48.7",
+     "47.6",
+     "46.6",
+     "45.8"
+    ]
+   },
+   {
+    "name": "Worktop",
+    "values": [
+     "49.7",
+     "48.9",
+     "47.3",
+     "45.3",
+     "43.3"
+    ]
+   }
+  ],
+  "rowIs": "bottle",
+  "rowsAre": "bottles",
+  "strong": [
+   "Worktop"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Worktop orange juice lost 13% of its vitamin C in a week",
+  "note": {
+   "text": "Barely apart from the fridge juice before day 5",
+   "on": "Worktop",
+   "at": "3"
+  },
+  "tested": "Two bottles on five days, mean of three titrations",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "110": {
+  "finding": "",
+  "kind": "none",
+  "measure": "",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "",
+  "rowsAre": "",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "111": {
+  "finding": "Participants kept a hand in ice water 9.9 seconds longer on average when repeating a swear word (77.6 s) than a neutral word (67.7 s), but t(15) = 1.64, p = .121, so the gap could be chance.",
+  "kind": "pairs",
+  "measure": "Time hand stayed in ice water, min:sec",
+  "across": [
+   "Neutral word",
+   "Swear word"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Participant 1",
+    "values": [
+     "1:03",
+     "1:36"
+    ]
+   },
+   {
+    "name": "Participant 2",
+    "values": [
+     "1:44",
+     "2:10"
+    ]
+   },
+   {
+    "name": "Participant 3",
+    "values": [
+     "0:38",
+     "0:37"
+    ]
+   },
+   {
+    "name": "Participant 4",
+    "values": [
+     "1:03",
+     "1:15"
+    ]
+   },
+   {
+    "name": "Participant 5",
+    "values": [
+     "0:58",
+     "1:16"
+    ]
+   },
+   {
+    "name": "Participant 6",
+    "values": [
+     "1:39",
+     "3:00"
+    ]
+   },
+   {
+    "name": "Participant 7",
+    "values": [
+     "0:34",
+     "0:34"
+    ]
+   },
+   {
+    "name": "Participant 8",
+    "values": [
+     "0:29",
+     "0:27"
+    ]
+   },
+   {
+    "name": "Participant 9",
+    "values": [
+     "2:04",
+     "1:33"
+    ]
+   },
+   {
+    "name": "Participant 10",
+    "values": [
+     "2:03",
+     "2:04"
+    ]
+   },
+   {
+    "name": "Participant 11",
+    "values": [
+     "0:30",
+     "0:44"
+    ]
+   },
+   {
+    "name": "Participant 12",
+    "values": [
+     "0:53",
+     "1:01"
+    ]
+   },
+   {
+    "name": "Participant 13",
+    "values": [
+     "1:20",
+     "1:11"
+    ]
+   },
+   {
+    "name": "Participant 14",
+    "values": [
+     "0:41",
+     "0:36"
+    ]
+   },
+   {
+    "name": "Participant 15",
+    "values": [
+     "0:57",
+     "1:05"
+    ]
+   },
+   {
+    "name": "Participant 16",
+    "values": [
+     "1:27",
+     "1:32"
+    ]
+   }
+  ],
+  "rowIs": "participant",
+  "rowsAre": "participants",
+  "strong": [],
+  "limit": {
+   "value": "3:00",
+   "name": "Safety time limit",
+   "on": "values"
+  },
+  "title": "Swearing kept hands in icy water longer, maybe only by chance",
+  "note": {
+   "text": "Stopped at the safety limit",
+   "on": "Participant 6",
+   "at": "Swear word"
+  },
+  "tested": "16 people, swear vs neutral word; the gap could be chance",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "112": [
+  {
+   "finding": "After the damper was fitted, the 180 g block cut mean top-floor sway from 38.5 mm to 13.2 mm, under the 15 mm limit in the brief.",
+   "kind": "lines",
+   "measure": "Mean top-floor sway, mm, lower is steadier",
+   "across": [
+    "0 g",
+    "60 g",
+    "120 g",
+    "180 g",
+    "240 g",
+    "300 g",
+    "360 g"
+   ],
+   "acrossName": "Block mass, g",
+   "acrossUnitNote": "",
+   "rows": [
+    {
+     "name": "Mean sway",
+     "values": [
+      "38.5",
+      "25.6",
+      "17.4",
+      "13.2",
+      "12.4",
+      "12.8",
+      "13.8"
+     ]
+    }
+   ],
+   "rowIs": "measure",
+   "rowsAre": "measures",
+   "strong": [],
+   "limit": {
+    "value": "15",
+    "name": "Sway limit in brief",
+    "on": "values"
+   },
+   "title": "A 180 g damper brought tower sway under the 15 mm limit",
+   "note": {
+    "text": "Block we fitted, the tower passed",
+    "on": "Mean sway",
+    "at": "180 g"
+   },
+   "tested": "Three runs per block, 0 to 360 g, against no damper",
+   "file": {
+    "table": "",
+    "form": "",
+    "x": "",
+    "y": [],
+    "by": ""
+   }
+  },
+  {
+   "finding": "After the damper was fitted, the 180 g block cut mean top-floor sway from 38.5 mm to 13.2 mm, under the 15 mm limit in the brief.",
+   "kind": "lines",
+   "measure": "Mean top-floor sway, mm, lower is steadier",
+   "across": [
+    "0 g",
+    "60 g",
+    "120 g",
+    "180 g",
+    "240 g",
+    "300 g",
+    "360 g"
+   ],
+   "acrossName": "Block mass, g",
+   "rows": [
+    {
+     "name": "Mean sway",
+     "values": [
+      "38.5",
+      "25.6",
+      "17.4",
+      "13.2",
+      "12.4",
+      "12.8",
+      "13.8"
+     ]
+    }
+   ],
+   "rowIs": "measure",
+   "rowsAre": "measures",
+   "strong": [],
+   "limit": {
+    "value": "15",
+    "name": "Sway limit in brief",
+    "on": "values"
+   },
+   "title": "A 180 g damper brought tower sway under the 15 mm limit",
+   "note": {
+    "text": "Block we fitted, the tower passed",
+    "on": "Mean sway",
+    "at": "180 g"
+   },
+   "tested": "Three runs per block, 0 to 360 g, against no damper",
+   "file": {
+    "table": "",
+    "form": "",
+    "x": "",
+    "y": [
+     ""
+    ],
+    "by": ""
+   }
+  }
+ ],
+ "113": {
+  "finding": "After Kelderby's station reopened, its mean price per m² rose 11.8% and Aldmoor's, which had no new station, rose 11.7%; the gap is not clearly different from zero, so no station premium was found.",
+  "kind": "pairs",
+  "measure": "Mean price per m², £",
+  "across": [
+   "Before the opening",
+   "After the opening"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Kelderby",
+    "values": [
+     "£2,094",
+     "£2,340"
+    ]
+   },
+   {
+    "name": "Aldmoor",
+    "values": [
+     "£2,038",
+     "£2,277"
+    ]
+   }
+  ],
+  "rowIs": "town",
+  "rowsAre": "towns",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Kelderby's prices rose as much as Aldmoor's, which had no new station",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "2 towns, before and after; the difference could be chance",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "114": {
+  "finding": "The project set out to find which drill size bees use most in a bee hotel; 8 mm holes were sealed most, 55 of 72 (76%), against 5 of 72 for 3 mm.",
+  "kind": "shares",
+  "measure": "Holes sealed by 31 August, %",
+  "across": [
+   "Sealed",
+   "Holes"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "3 mm",
+    "values": [
+     "5",
+     "72"
+    ]
+   },
+   {
+    "name": "4 mm",
+    "values": [
+     "12",
+     "72"
+    ]
+   },
+   {
+    "name": "6 mm",
+    "values": [
+     "28",
+     "69"
+    ]
+   },
+   {
+    "name": "8 mm",
+    "values": [
+     "55",
+     "72"
+    ]
+   },
+   {
+    "name": "10 mm",
+    "values": [
+     "32",
+     "69"
+    ]
+   },
+   {
+    "name": "12 mm",
+    "values": [
+     "8",
+     "72"
+    ]
+   }
+  ],
+  "rowIs": "size",
+  "rowsAre": "sizes",
+  "strong": [
+   "8 mm"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Bees sealed 8 mm holes far more than any other size",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "426 holes in eight hotels, compared by drill bit size",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "115": {
+  "finding": "The project set out to find when couples stopped avoiding Lent; March weddings rose from 1.2% of the total in 1600-43 to 6.7% in 1750-99.",
+  "kind": "lines",
+  "measure": "Share of weddings in March and August, %",
+  "across": [
+   "1600-43",
+   "1660-99",
+   "1700-49",
+   "1750-99"
+  ],
+  "acrossName": "Period of weddings, years",
+  "rows": [
+   {
+    "name": "March",
+    "values": [
+     "1.2",
+     "4.8",
+     "5.8",
+     "6.7"
+    ]
+   },
+   {
+    "name": "August",
+    "values": [
+     "5.7",
+     "4.8",
+     "4.8",
+     "4.9"
+    ]
+   }
+  ],
+  "rowIs": "month",
+  "rowsAre": "months",
+  "strong": [
+   "March"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Couples stopped avoiding March weddings, but not August ones",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "2,192 weddings in four periods, March and August compared",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "116": {
+  "finding": "The costume set out to be made for £60 and was finished for £47.30, then tested in the rain on the second night of the show.",
+  "kind": "none",
+  "measure": "",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "",
+  "rowsAre": "",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "kind": "K25",
+ "subject": "Law",
+ "finding": "All three Acts from 1980 to 1996 cut tenants' protection and all five from 2004 to 2025 added to it.",
+ "numbers": [
+  "17",
+  "12",
+  "5",
+  "1980",
+  "1996",
+  "2004",
+  "2025",
+  "18 years"
+ ],
+ "must": "The 17 Acts placed by year on a line true to scale from 1915 to 2025, named, with those that gave more protection told apart from those that gave less.",
+ "wrong": "A bar chart of the number of Acts per decade or of more against less, or events spaced evenly so the gaps between years vanish."
+}

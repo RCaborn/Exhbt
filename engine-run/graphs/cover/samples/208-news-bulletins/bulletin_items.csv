@@ -1,0 +1,293 @@
+channel,bulletin,item_order,topic,seconds
+Channel A,1,1,Crime and courts,133
+Channel A,1,2,Health,246
+Channel A,1,3,Crime and courts,168
+Channel A,1,4,Politics,157
+Channel A,1,5,Politics,186
+Channel A,1,6,Politics,232
+Channel A,1,7,World,134
+Channel A,1,8,Politics,233
+Channel A,1,9,Sport,110
+Channel A,1,10,World,104
+Channel A,1,11,Politics,192
+Channel A,2,1,Politics,146
+Channel A,2,2,Weather and travel,87
+Channel A,2,3,Politics,158
+Channel A,2,4,Politics,138
+Channel A,2,5,Politics,119
+Channel A,2,6,Politics,106
+Channel A,2,7,Politics,116
+Channel A,2,8,Crime and courts,168
+Channel A,2,9,Politics,200
+Channel A,3,1,Politics,193
+Channel A,3,2,Health,68
+Channel A,3,3,Politics,181
+Channel A,3,4,Human interest,49
+Channel A,3,5,Politics,157
+Channel A,3,6,World,135
+Channel A,3,7,Business,166
+Channel A,3,8,Politics,198
+Channel A,3,9,Sport,161
+Channel A,3,10,Crime and courts,121
+Channel A,4,1,World,130
+Channel A,4,2,Crime and courts,142
+Channel A,4,3,World,176
+Channel A,4,4,Weather and travel,20
+Channel A,4,5,Politics,172
+Channel A,4,6,Health,155
+Channel A,4,7,Business,105
+Channel A,4,8,Crime and courts,150
+Channel A,4,9,Health,191
+Channel A,4,10,Health,181
+Channel A,5,1,Politics,209
+Channel A,5,2,Weather and travel,27
+Channel A,5,3,Politics,210
+Channel A,5,4,Politics,223
+Channel A,5,5,Crime and courts,142
+Channel A,5,6,Health,182
+Channel A,5,7,Crime and courts,139
+Channel A,5,8,Business,144
+Channel A,6,1,Health,163
+Channel A,6,2,World,132
+Channel A,6,3,Health,127
+Channel A,6,4,Politics,191
+Channel A,6,5,Health,148
+Channel A,6,6,Crime and courts,138
+Channel A,6,7,Politics,225
+Channel A,6,8,Crime and courts,171
+Channel A,6,9,Politics,214
+Channel A,7,1,Business,37
+Channel A,7,2,Politics,220
+Channel A,7,3,Business,121
+Channel A,7,4,Health,158
+Channel A,7,5,Business,157
+Channel A,7,6,Crime and courts,200
+Channel A,7,7,World,140
+Channel A,7,8,Health,187
+Channel A,8,1,World,183
+Channel A,8,2,Politics,183
+Channel A,8,3,Politics,193
+Channel A,8,4,Politics,156
+Channel A,8,5,Human interest,128
+Channel A,8,6,Health,
+Channel A,8,7,Business,210
+Channel A,8,8,Politics,173
+Channel A,8,9,Politics,223
+Channel A,8,10,Human interest,83
+Channel A,8,11,Health,168
+Channel A,9,1,World,172
+Channel A,9,2,Politics,222
+Channel A,9,3,World,233
+Channel A,9,4,Health,158
+Channel A,9,5,Politics,192
+Channel A,9,6,Sport,104
+Channel A,9,7,Health,160
+Channel A,9,8,World,224
+Channel A,9,9,Politics,166
+Channel A,9,10,Health,165
+Channel A,10,1,World,151
+Channel A,10,2,Politics,180
+Channel A,10,3,Crime and courts,96
+Channel A,10,4,Politics,162
+Channel A,10,5,Sport,146
+Channel A,10,6,Politics,212
+Channel A,10,7,Politics,229
+Channel A,10,8,World,112
+Channel A,10,9,Crime and courts,159
+Channel A,10,10,Business,106
+Channel A,10,11,Politics,192
+Channel B,1,1,Human interest,84
+Channel B,1,2,Business,154
+Channel B,1,3,Health,127
+Channel B,1,4,World,225
+Channel B,1,5,Business,162
+Channel B,1,6,Politics,128
+Channel B,1,7,Crime and courts,149
+Channel B,1,8,Crime and courts,135
+Channel B,1,9,Human interest,143
+Channel B,1,10,Politics,173
+Channel B,1,11,Politics,216
+Channel B,2,1,Politics,165
+Channel B,2,2,Sport,158
+Channel B,2,3,Sport,35
+Channel B,2,4,Crime and courts,149
+Channel B,2,5,Business,125
+Channel B,2,6,Sport,184
+Channel B,2,7,Crime and courts,174
+Channel B,2,8,Politics,189
+Channel B,2,9,Crime and courts,114
+Channel B,3,1,Crime and courts,99
+Channel B,3,2,Health,145
+Channel B,3,3,World,194
+Channel B,3,4,Human interest,128
+Channel B,3,5,Human interest,152
+Channel B,3,6,Health,127
+Channel B,3,7,Sport,111
+Channel B,3,8,Sport,95
+Channel B,3,9,Health,152
+Channel B,3,10,Crime and courts,213
+Channel B,3,11,Crime and courts,211
+Channel B,4,1,Health,109
+Channel B,4,2,Crime and courts,145
+Channel B,4,3,Sport,133
+Channel B,4,4,Crime and courts,157
+Channel B,4,5,Politics,204
+Channel B,4,6,Politics,182
+Channel B,4,7,Human interest,105
+Channel B,4,8,Crime and courts,176
+Channel B,4,9,Health,148
+Channel B,5,1,Sport,130
+Channel B,5,2,Business,125
+Channel B,5,3,Politics,189
+Channel B,5,4,Business,151
+Channel B,5,5,Sport,143
+Channel B,5,6,Health,205
+Channel B,5,7,Crime and courts,150
+Channel B,5,8,Sport,111
+Channel B,5,9,Business,191
+Channel B,5,10,Human interest,131
+Channel B,6,1,Health,108
+Channel B,6,2,Crime and courts,179
+Channel B,6,3,Human interest,154
+Channel B,6,4,World,151
+Channel B,6,5,Crime and courts,165
+Channel B,6,6,Business,157
+Channel B,6,7,Sport,84
+Channel B,6,8,Sport,165
+Channel B,6,9,Human interest,62
+Channel B,6,10,Politics,159
+Channel B,7,1,Politics,128
+Channel B,7,2,Sport,143
+Channel B,7,3,World,169
+Channel B,7,4,Weather and travel,42
+Channel B,7,5,Health,72
+Channel B,7,6,Health,135
+Channel B,7,7,Crime and courts,131
+Channel B,7,8,World,195
+Channel B,7,9,Human interest,118
+Channel B,8,1,Weather and travel,58
+Channel B,8,2,World,200
+Channel B,8,3,Politics,163
+Channel B,8,4,World,202
+Channel B,8,5,World,151
+Channel B,8,6,Weather and travel,20
+Channel B,8,7,World,129
+Channel B,8,8,Weather and travel,58
+Channel B,9,1,Sport,91
+Channel B,9,2,World,199
+Channel B,9,3,World,150
+Channel B,9,4,Human interest,55
+Channel B,9,5,Politics,166
+Channel B,9,6,Business,141
+Channel B,9,7,Sport,147
+Channel B,9,8,Human interest,134
+Channel B,9,9,Health,112
+Channel B,9,10,Crime and courts,166
+Channel B,9,11,Crime and courts,93
+Channel B,10,1,Crime and courts,161
+Channel B,10,2,World,120
+Channel B,10,3,Politics,156
+Channel B,10,4,Weather and travel,29
+Channel B,10,5,Human interest,125
+Channel B,10,6,Health,211
+Channel B,10,7,Health,147
+Channel B,10,8,Sport,131
+Channel B,10,9,Crime and courts,113
+Channel B,10,10,Crime and courts,23
+Channel B,10,11,Business,92
+Channel C,1,1,Human interest,109
+Channel C,1,2,Weather and travel,20
+Channel C,1,3,Politics,187
+Channel C,1,4,Business,47
+Channel C,1,5,World,126
+Channel C,1,6,Politics,195
+Channel C,1,7,Sport,205
+Channel C,1,8,Crime and courts,166
+Channel C,1,9,Human interest,143
+Channel C,2,1,Crime and courts,149
+Channel C,2,2,Sport,126
+Channel C,2,3,Weather and travel,113
+Channel C,2,4,World,193
+Channel C,2,5,Business,99
+Channel C,2,6,Crime and courts,110
+Channel C,2,7,Crime and courts,158
+Channel C,2,8,Sport,110
+Channel C,2,9,Human interest,125
+Channel C,2,10,World,164
+Channel C,3,1,Crime and courts,114
+Channel C,3,2,Weather and travel,84
+Channel C,3,3,Crime and courts,192
+Channel C,3,4,Health,152
+Channel C,3,5,Politics,200
+Channel C,3,6,Human interest,144
+Channel C,3,7,Crime and courts,151
+Channel C,3,8,World,207
+Channel C,3,9,Weather and travel,80
+Channel C,3,10,Crime and courts,132
+Channel C,3,11,Human interest,69
+Channel C,4,1,Sport,142
+Channel C,4,2,Human interest,80
+Channel C,4,3,Sport,86
+Channel C,4,4,Human interest,112
+Channel C,4,5,Human interest,93
+Channel C,4,6,Human interest,145
+Channel C,4,7,Weather and travel,102
+Channel C,4,8,Human interest,126
+Channel C,4,9,Weather and travel,69
+Channel C,4,10,Business,106
+Channel C,5,1,Weather and travel,28
+Channel C,5,2,Crime and courts,132
+Channel C,5,3,Crime and courts,123
+Channel C,5,4,Sport,106
+Channel C,5,5,Business,134
+Channel C,5,6,Crime and courts,141
+Channel C,5,7,Crime and courts,125
+Channel C,5,8,Politics,131
+Channel C,5,9,Politics,141
+Channel C,6,1,Crime and courts,166
+Channel C,6,2,Crime and courts,195
+Channel C,6,3,Human interest,84
+Channel C,6,4,Health,184
+Channel C,6,5,Sport,206
+Channel C,6,6,Sport,118
+Channel C,6,7,Health,134
+Channel C,6,8,Human interest,107
+Channel C,6,9,Human interest,88
+Channel C,6,10,Politics,167
+Channel C,6,11,Human interest,84
+Channel C,7,1,Business,113
+Channel C,7,2,Crime and courts,126
+Channel C,7,3,World,219
+Channel C,7,4,Human interest,101
+Channel C,7,5,Sport,133
+Channel C,7,6,Sport,161
+Channel C,7,7,Sport,138
+Channel C,7,8,Crime and courts,216
+Channel C,8,1,Weather and travel,23
+Channel C,8,2,Politics,157
+Channel C,8,3,Human interest,133
+Channel C,8,4,Human interest,93
+Channel C,8,5,Weather and travel,30
+Channel C,8,6,Sport,142
+Channel C,8,7,Crime and courts,153
+Channel C,8,8,Crime and courts,175
+Channel C,8,9,Sport,145
+Channel C,9,1,Sport,209
+Channel C,9,2,World,124
+Channel C,9,3,Crime and courts,148
+Channel C,9,4,Politics,132
+Channel C,9,5,Sport,151
+Channel C,9,6,World,152
+Channel C,9,7,Politics,185
+Channel C,9,8,Health,102
+Channel C,9,9,Crime and courts,210
+Channel C,10,1,Politics,182
+Channel C,10,2,World,170
+Channel C,10,3,Crime and courts,203
+Channel C,10,4,Human interest,79
+Channel C,10,5,Sport,173
+Channel C,10,6,Crime and courts,107
+Channel C,10,7,Health,173
+Channel C,10,8,Crime and courts,222
+Channel C,10,9,Crime and courts,113
+Channel C,10,10,Weather and travel,126

@@ -1,0 +1,32 @@
+{
+  "title": "How long did the evacuees stay in Kelderby?",
+  "subject": "History",
+  "level": "Level 3, A level local study",
+  "findings": [
+    "Most evacuees had gone home by the end of 1939: the total fell from 362 on 9 September to 126 on 30 December 1939 (35% still there, 236 gone), then levelled off, with only 41 more leaving by 25 May 1940 (85 left). Proved by: Return and Total.",
+    "The mothers and under-fives went first: by 28 October 19 of 54 mothers were left (35%) against 185 of 231 schoolchildren (80%), and by 30 December 6 mothers (11%) against 112 schoolchildren (48%). Proved by: Mothers and Schoolchildren by Return."
+  ],
+  "side": [
+    "The schoolchildren's biggest fall between two returns came over Christmas: 46 left between 25 November (158) and 30 December (112).",
+    "In May 1940 nearly everyone still billeted was a schoolchild: 81 of 85."
+  ],
+  "mustNotSay": [
+    "That 162 were left at the end of December: that is the student's slip for 126.",
+    "That the 6s a week charge, Christmas or shared kitchens caused the fall: the return book gives numbers and no reasons, and the student says so.",
+    "That evacuees left because of bombing, or during the Blitz: the returns stop in May 1940.",
+    "Anything about Leeds, Yorkshire or the whole country: it is one parish.",
+    "A figure for mothers or under fives on 25 November (together they come to 24, but the page is torn and the two can't be told apart)."
+  ],
+  "goodForms": [
+    "One falling line of the evacuees still in the village at each return, on a true time scale, steep to Christmas 1939 and nearly flat after it, with the start and the end of December labelled.",
+    "The same dates with the share still there of the 231 schoolchildren and of the 54 mothers as two lines, the mothers dropping away weeks before the children."
+  ],
+  "lines": [
+    "30 December 1939 or Christmas: \"gone home by Christmas\" is the textbook claim being tested",
+    "End of October 1939: parents \"asked to pay up to 6s a week\" (a note at most, since no link is shown)",
+    "181: half of the 362 who came, reached around 25 November"
+  ],
+  "unit": "evacuees",
+  "counted": "an evacuee",
+  "tricky": "The write-up contradicts its own table: the text says 162 were left on 30 December, the table says 126 (the last two digits are swapped). The table is right, because 112 + 6 + 8 = 126 and the text's own 35% is 126 of 362 (162 would be 45%). An honest graph draws 126, never prints 162, and tells the student that the sentence and the table disagree. The other catches: two cells for 25 November are a question mark, the dates are written as words with uneven gaps between them (three weeks, then four or five), and Total must not be drawn as a fourth group beside its own parts."
+}

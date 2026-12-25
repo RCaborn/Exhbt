@@ -1,0 +1,37 @@
+{
+ "title": "What should a refill shop post? Social media plan for Scoop & Pour",
+ "subject": "marketing",
+ "level": "third-year undergraduate, group project of four",
+ "findings": [
+  {
+   "finding": "How-to posts got the highest click rate: 3.0% of people reached (261 of 8,823), against 1.5% behind the scenes (149 of 10,177) and 1.3% for price posts (173 of 13,780)",
+   "columns": "Table 2 in the report: link clicks over reach"
+  }
+ ],
+ "side": [
+  {
+   "finding": "Reach runs the other way: price 13,780 (42% of 32,780), behind the scenes 10,177, how-to 8,823",
+   "columns": "Table 2: reach"
+  },
+  {
+   "finding": "Saves had the same order as clicks: 2.2%, 1.1% and 0.5%",
+   "columns": "Table 2: saves over reach"
+  },
+  {
+   "finding": "Of 86 customers asked, 27 (31%) wanted how-to videos, 23 (27%) prices and 19 (22%) new products",
+   "columns": "section 3, survey paragraph (nine staff, eight none)"
+  }
+ ],
+ "mustNotSay": [
+  "How-to posts raise sales or visits (not measured)",
+  "Price posts are the best because most people saw them",
+  "32,780 different people were reached",
+  "The survey speaks for people who have never been in the shop"
+ ],
+ "goodForms": [
+  "Three bars for click rate by type of post, how-to picked out.",
+  "A two-sided or paired chart of reach and click rate by type, showing the order flip."
+ ],
+ "lines": [],
+ "tricky": "No data file. The table came out one cell to a line. The click rate has to be tied to the right columns, and the biggest numbers (reach) point the other way from the finding. The Total row is not a type of post."
+}

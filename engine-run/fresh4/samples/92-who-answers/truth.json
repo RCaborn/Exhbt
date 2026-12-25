@@ -1,0 +1,28 @@
+{
+  "title": "Who answers? Swapping hands up for name sticks with a Year 8 class",
+  "subject": "Education (secondary geography)",
+  "level": "Level 7, PGCE",
+  "findings": [
+    "With hands up 11 of the 28 pupils never answered a question in six lessons; with name sticks it was 1. Across the class the answers moved from the ends to the middle: 1 or 2 answers 7 then 9 pupils, 3 to 5 answers 4 then 14, 6 or more 6 then 4. Proved by: Table 1 in the report, Hands up and Name sticks columns (each adds up to 28).",
+    "The five busiest pupils gave 75 of 104 answers with hands up (72%) and 29 of 98 with sticks (30%). Proved by: the sentence under Table 1."
+  ],
+  "side": [
+    "\"Don't know\" answers rose from 5 of 104 (5%) to 21 of 98 (21%).",
+    "How pupils felt when the sticks came out (27 replies): worried every time 2, a bit worried 13, I don't mind 10, I like it 2; 15 of 27 ticked one of the two worried boxes."
+  ],
+  "mustNotSay": [
+    "That pupils learned more, did better or remembered more: nothing was tested, and the student says so.",
+    "That the pupils liked the sticks, or that they hated them: 15 of 27 were worried at least a bit, 2 liked it and 10 didn't mind.",
+    "That the change is proved to be down to the sticks alone: they came second, when the class knew the teacher better.",
+    "That the class answered more questions with sticks: the totals were 104 and 98.",
+    "Anything about other classes, subjects or schools."
+  ],
+  "goodForms": [
+    "The 28 pupils as 28 dots in each of two rows (hands up, name sticks), sorted into none, 1 or 2, 3 to 5 and 6 or more, so the pile of silent pupils visibly empties.",
+    "The four groups in order with a pair of marks for each, hands up and name sticks, with \"none\" picked out: 11 down to 1."
+  ],
+  "lines": [],
+  "unit": "pupils",
+  "counted": "a pupil",
+  "tricky": "There is no data file, and both tables arrive one cell to a line with blank lines between, so the numbers have to be read back into rows. The result is in the middle of a story about how the lessons felt, with no summary at the top or the end. The groups (none, 1 or 2, 3 to 5, 6 or more) are in order and are not equal steps. Two different things are counted, pupils in the table and answers in the sentences (104 and 98, 75 and 29, 5 and 21), and they must not be put on one axis."
+}

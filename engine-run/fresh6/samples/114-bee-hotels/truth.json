@@ -1,0 +1,30 @@
+{
+  "title": "What size hole should you drill in a bee hotel?",
+  "subject": "Biology",
+  "level": "A level, Extended Project",
+  "findings": [
+    "Solitary bees used the 8 mm holes far more than any other size: 55 of 72 (76%) were sealed by 31 August, against 32 of 69 (46%) for 10 mm, 28 of 69 (41%) for 6 mm, 12 of 72 (17%) for 4 mm, 8 of 72 (11%) for 12 mm and 5 of 72 (7%) for 3 mm. Column 'Sealed?' (Y out of Y and N) by 'Drill bit (mm)', leaving out the six marked ?."
+  ],
+  "side": [
+    "Hotels that faced south had 44% of their holes sealed (95 of 216), the ones that faced north or east had 21% (45 of 210). 'Sealed?' by 'Faces'.",
+    "Different bees took different sizes: all 55 sealed 8 mm holes were plugged with mud, and of the 28 sealed 6 mm holes 18 had leaf and 10 had mud. 'Cap' by 'Drill bit (mm)'.",
+    "All but one of the 55 were sealed by 1 June, while 6 mm holes kept filling until the middle of July. 'First seen sealed'.",
+    "8 mm came top in six of the eight hotels, tied with 10 mm in hotel B and lost 7 to 6 to 6 mm in hotel C."
+  ],
+  "mustNotSay": [
+    "That 76% of bees chose or like 8 mm. It is 76% of the 8 mm holes, and one bee can fill several.",
+    "That the hotels brought more bees. The student says they might have moved in from nearby.",
+    "That 8 mm is best for every bee or everywhere. Leafcutters went for 6 mm, and it was four places in one summer.",
+    "That bees avoid 3 and 4 mm holes because of the width. Those holes were also shallower and some had splinters."
+  ],
+  "goodForms": [
+    "The share of holes sealed at each drill size, in size order from 3 to 12 mm, a column or a dot for each, with 8 mm in the strong shade and 76% on it.",
+    "A board of holes: every hole a small circle in a block for its size, filled if a bee sealed it, so that 55 filled out of 72 can be seen and counted."
+  ],
+  "lines": [
+    "None set by the student. The share for all holes together, 33%, is in the last row of Table 1 and could be drawn as an average."
+  ],
+  "unit": "% of holes sealed",
+  "counted": "hole",
+  "tricky": "432 rows with a TOTAL row and four lines of notes under them, all in the first column. 'Sealed?' is Y, N or ?, and the six ? have to come out of the bottom of the sum (69 holes and not 72 for 6 mm and 10 mm). The sizes are numbers but their steps are uneven (3, 4, 6, 8, 10, 12) and they belong in size order. The Sealed column in the report's table has a percentage after it with no heading. Direction looks strong too, but size is the question and the bigger difference."
+}

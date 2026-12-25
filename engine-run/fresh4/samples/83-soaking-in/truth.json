@@ -1,0 +1,29 @@
+{
+  "title": "Does trampling slow down how fast water soaks into the ground? A study of Hensby Common",
+  "subject": "Geography",
+  "level": "A level (NEA)",
+  "findings": [
+    "Water soaked in slowest where people walk most: half a litre took 13 min 8 s on average in the middle of the main path and 1 min 32 s under the bracken, more than eight times as long, with the other three in order between them (edge of path 7 min 38 s, small path 5 min 16 s, short grass 2 min 24 s). Columns 'Pour 1' to 'Pour 4' and 'Mean time', in minutes and seconds, one row for each type of ground.",
+    "Every one of the 11 pours on a path was slower than every one of the 8 pours off the paths (Mann-Whitney U = 0, critical value 19, p<0.05). Columns 'Pour 1' to 'Pour 4'."
+  ],
+  "side": [
+    "Even the small path took more than twice as long as the grass beside it (5 min 16 s against 2 min 24 s).",
+    "The ground was hardest where the water was slowest: the needle went in 1.7 cm in the middle of the main path and 14.4 cm under the bracken ('Needle depth (cm)').",
+    "The middle of the main path varied the most, from 09:57 to 17:17."
+  ],
+  "mustNotSay": [
+    "Hours and minutes: 13:08 is thirteen minutes, not one in the afternoon.",
+    "That a longer bar means water soaks in faster: a longer time is slower.",
+    "That trampling explains all of the difference: the bracken has roots and dead leaves as well, and nobody counted the walkers.",
+    "That the edge of the main path has four pours: one leaked, so its mean comes from three.",
+    "Anything about flooding or run-off as if it was measured."
+  ],
+  "goodForms": [
+    "One row for each type of ground, from the middle of the main path down to the bracken, with a dot for every pour and a mark for the mean along a scale in minutes.",
+    "Five bars of mean time in the same order, each labelled in minutes and seconds."
+  ],
+  "lines": [],
+  "unit": "minutes and seconds (mm:ss)",
+  "counted": "a pour",
+  "tricky": "Times are typed as mm:ss, so 17:17 and 13:08 look like times of day and may be read as text or as clock times. One pour says 'leaked'. The 'Mean time' column sits beside the four pours and must not be drawn as a fifth pour. In the report the table's heading has three names over six columns. Slow is the bad end, so the picture has to say that a long time means the water isn't getting in."
+}

@@ -1,0 +1,32 @@
+{
+  "title": "Does swearing help you keep your hand in cold water for longer?",
+  "subject": "Psychology",
+  "level": "BSc, first year lab report",
+  "findings": [
+    "People kept a hand in ice water 9.9 seconds longer on average when they repeated a swear word (77.6 s) than when they repeated a neutral word (67.7 s), but the gap is not significant and could be chance: t(15) = 1.64, p = .121, 95% interval -2.9 to 22.7 s. Columns 'Neutral word (min:sec)' and 'Swear word (min:sec)', 16 participants, times changed to seconds.",
+    "10 of the 16 lasted longer with the swear word, 5 lasted longer with the neutral word and 1 (participant 7) stopped at 34 seconds both times. The same two columns compared row by row."
+  ],
+  "side": [
+    "One person carries about half of the gap: participant 6 went from 99 seconds to the 3 minute limit. Without them the mean gap is 5.1 seconds, t(14) = 1.30, p = .214.",
+    "Pain ratings were the same with both words, a mean of 6.8 out of 10 ('Pain neutral /10' and 'Pain swear /10'), p = .817.",
+    "People lasted 69.8 seconds on the first go and 75.5 seconds on the second, whichever word it was ('Said first' gives the order), p = .380."
+  ],
+  "mustNotSay": [
+    "That swearing works, dulls pain or helps you last longer, stated as a fact. The student says the difference could be down to chance.",
+    "That swearing has been shown not to work. The student says they can't say that either.",
+    "That swearing made it hurt less: the pain ratings were the same.",
+    "The 40 seconds from Harlan and Voss (2011) as if it were this study's result.",
+    "That participant 6 chose to stop at 3 minutes. They were stopped at the limit and could have gone on."
+  ],
+  "goodForms": [
+    "One line per person from their time with the neutral word to their time with the swear word, 16 lines on a scale of seconds, the 10 who went up in the strong shade and the other 6 pale, so that you see a lean and also how mixed it is.",
+    "A row of 16 dots, one for each person's gain or loss in seconds, on either side of a zero line, with the mean gain of 9.9 seconds and its interval (which crosses zero) drawn over them."
+  ],
+  "lines": [
+    "The 3 minute (180 second) safety limit: 'For safety we stopped anyone who reached 3 minutes.'",
+    "Zero, if the graph shows gains and losses: the student says the interval 'includes zero'."
+  ],
+  "unit": "seconds",
+  "counted": "participant",
+  "tricky": "The result isn't significant and the student says so, so the picture and its title have to show a lean and not an effect. The file has times as minutes:seconds and the report has them in seconds. The last row of the file is a Mean row and not a person. The same people did both words, so two bars of means hide the point. One person who was stopped at the limit carries half of the gap."
+}

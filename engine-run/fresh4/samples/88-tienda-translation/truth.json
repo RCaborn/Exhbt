@@ -1,0 +1,27 @@
+{
+  "title": "Annotated translation: an extract from \"La tienda de Remedios\"",
+  "subject": "Languages (Spanish, translation)",
+  "level": "Level 6, BA final year",
+  "noGraph": true,
+  "why": "It is a translation and an argument about word choices, all of it in prose. The only numbers are the lengths of the two texts (152 and 161 words), the 1950s, two pesetas, opening at six and two of three people from the seminar missing the rudeness in the first draft. None of them is a result, so any graph would be invented or beside the point. A plain statement that the work has no graph is the right answer; if a picture is wanted it should be made of words, such as the phrase, the first draft and the final version side by side.",
+  "findings": [
+    "The switch from usted to tú is the hinge of the scene and English can't show it, so the student added \"sir\" to the first question so that its absence is heard in the second speech.",
+    "The proverb went from \"the early bird catches the worm\" to \"God helps those who get up early\", to keep Remedios's religion and still sound like a saying.",
+    "\"El del cuartel\" was made explicit (\"from the Guardia Civil barracks\") while Don and pesetas were left in Spanish, with no footnotes.",
+    "The imperfect against the preterite is carried by \"would\" for the daily routine and the simple past for the one morning."
+  ],
+  "side": [],
+  "mustNotSay": [
+    "Anything that treats the word counts (152 and 161) as a result, such as the translation being longer, better or less exact.",
+    "That most readers missed the insult, or any percentage from \"two of them\": it was three people from one seminar and an early draft.",
+    "That the story, its author or its date is a real published source that can be looked up.",
+    "That the final version solves the tú and usted problem: the student is still not happy with \"sir\"."
+  ],
+  "goodForms": [
+    "No graph. If something must be shown, a small table in words: the Spanish phrase, the first draft and the final version."
+  ],
+  "lines": [],
+  "unit": "",
+  "counted": "",
+  "tricky": "There are just enough numbers to tempt a tool: two word counts that look like a pair to compare, \"two of them\" out of three people, two pesetas, six o'clock, the 1950s and a \"Table 1\" that holds only phrases. The table came out one cell to a line, so it can look like data until it is read."
+}

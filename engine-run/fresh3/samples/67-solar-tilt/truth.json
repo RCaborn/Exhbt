@@ -1,0 +1,40 @@
+{
+  "title": "What angle should a solar panel be at?",
+  "subject": "Electrical engineering",
+  "level": "BTEC Level 3",
+  "findings": [
+    "60 degrees gave the most power on both days: 14.2 W on 14 Oct and 7.7 W on 21 Oct, against 13.5 W and 7.4 W at 45 degrees, the setting nearest the 43.7 degrees from the textbook formula (columns \"Panel tilt\", \"Tues 14 Oct (clear)\", \"Tues 21 Oct (thin cloud)\").",
+    "The student explains the mismatch: the formula is for a panel fixed all year, and the October midday sun is 28.1 degrees high, which calls for a tilt of 61.9 degrees."
+  ],
+  "side": [
+    "The thin-cloud day was lower at every angle; its best was 54% of the clear day's (7.7 W against 14.2 W).",
+    "Laying the panel flat gave 7.2 W on the clear day, about half the best.",
+    "From 45 to 75 degrees the clear-day power stayed within 0.7 W of the best."
+  ],
+  "unit": "W",
+  "counted": "an angle",
+  "mustNotSay": [
+    "The formula is wrong.",
+    "60 degrees is the best angle all year, or gives the most electricity over a year.",
+    "45 degrees (or 43.7) was the best angle.",
+    "The best angle is exactly 60 or 61.9 degrees by measurement: the steps were 15 degrees.",
+    "The power fell between the days because of the date alone."
+  ],
+  "goodForms": [
+    "Power against tilt angle, a line with dots for each day on one pair of axes, the 60 degree peak marked and an upright line at 43.7 degrees for the formula.",
+    "Two small panels, one a day, with the same angle axis and the 60 and 45 degree points labelled in watts."
+  ],
+  "lines": [
+    {
+      "value": 43.7,
+      "axis": "tilt angle",
+      "words": "the angle you get from the formula in the textbook"
+    },
+    {
+      "value": 61.9,
+      "axis": "tilt angle",
+      "words": "to face that square on, the panel needs to be tilted at 61.9 degrees (worked out for 14 October)"
+    }
+  ],
+  "tricky": "The formula angle is not a setting that was measured (45 was the nearest), the angle is a number and not a set of names, and the csv has a units row and a note under the table. A bar chart starting with the biggest hides the peak."
+}

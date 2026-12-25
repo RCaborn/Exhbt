@@ -1,0 +1,42 @@
+{
+  "title": "Passenger response to the March fare rise on six town bus routes",
+  "subject": "Economics",
+  "level": "BSc Year 2",
+  "findings": [
+    "On average over the six routes, trips fell by 3.6% for each 10% on the fare (simple average). Proved by the last column of Table 2.",
+    "The response ran from 1.8% on the Hospital and Villages routes to 6.2% on the University route, with Seafront 5.1%, Retail park 3.9% and Station 3.0%. Proved by the last column of Table 2."
+  ],
+  "side": [
+    "Trips over all six routes fell from 51,075 to 46,869 a week, by 4,206 or 8.2% (Table 1).",
+    "2,360 of those lost trips were on route 11.",
+    "Weekly takings rose from £98,378 to £107,947, or 9.7%, and rose on every route.",
+    "Fare rises ran from 13.6% to 25.0%."
+  ],
+  "unit": "% change in trips for each 10% on the fare",
+  "counted": "a bus route",
+  "mustNotSay": [
+    "That trips rose: figures in brackets are falls.",
+    "That the operator lost money.",
+    "That the fare rise alone caused all of the fall: there was no comparison route, and the season changed.",
+    "That trips fell by 3.6% overall: the overall fall was 8.2%.",
+    "That the reasons given for each route were tested.",
+    "That 4, 7, 11, 15, 22 and 36 are quantities: they are route numbers."
+  ],
+  "goodForms": [
+    "Six sorted bars of the fall in trips for each 10% on the fare, University at the top, with a line at the 3.6% average.",
+    "A scatter of the fall in trips against the fare rise, one labelled dot a route."
+  ],
+  "lines": [
+    {
+      "value": 3.6,
+      "unit": "% for each 10%",
+      "words": "On average over the six routes, trips fell by 3.6% for each 10% on the fare"
+    },
+    {
+      "value": 10,
+      "unit": "% for each 10%",
+      "words": "Demand was inelastic on every route, since none of the figures reaches (10.0)"
+    }
+  ],
+  "tricky": "There is no data file. In Table 2 the heading names five columns and each row has six cells, because the route number and name split. Negatives are in brackets. Table 1 has a totals row. The bigger-looking 8.2% is a different measure from the main result."
+}

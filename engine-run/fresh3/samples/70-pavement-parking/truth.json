@@ -1,0 +1,37 @@
+{
+  "title": "Did the Marlow Fold pavement parking scheme work, and where did the cars go?",
+  "subject": "Urban planning",
+  "level": "BA, third year",
+  "findings": [
+    "Pavement parking fell in seven of the nine streets and rose in the two left out of the scheme: Elm Grove 17 to 31 and Foundry Lane 15 to 30 (column \"All 3 counts\" on sheets \"Visit 1\" and \"Visit 2\").",
+    "The nine streets together went from 312 to 180, down 42% (TOTAL rows)."
+  ],
+  "side": [
+    "The seven scheme streets went from 280 to 119, down 58%.",
+    "Dunmore Road had the biggest fall, 58 to 22.",
+    "The two outside streets rose by 29, roughly 18% of the 161 lost from the scheme streets.",
+    "At 7pm the total was 143 before and 87 after."
+  ],
+  "unit": "cars on the pavement (three counts added together)",
+  "counted": "a street",
+  "mustNotSay": [
+    "Every street improved.",
+    "312 different cars: one car can be counted three times.",
+    "It is proved that the cars moved to Elm Grove and Foundry Lane: no number plates were taken and the student says \"seem to\".",
+    "The scheme failed.",
+    "TOTAL drawn as a tenth street.",
+    "Elm Grove and Foundry Lane were in the scheme."
+  ],
+  "goodForms": [
+    "One row a street with a dot for before and a dot for after joined by a line, sorted by change, with the two streets that rose in the stronger shade.",
+    "Bars of the change in each street either side of zero, seven to the left and two to the right."
+  ],
+  "lines": [
+    {
+      "value": "April 2025",
+      "axis": "date",
+      "words": "In April 2025 the council brought in a scheme on seven streets"
+    }
+  ],
+  "tricky": "Before and after are on separate sheets, each with a merged title, a two-row heading, a totals row and a note beneath. The table in the report has four headings and five columns. The headline total hides the two streets that got worse."
+}

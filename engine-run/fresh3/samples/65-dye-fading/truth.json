@@ -1,0 +1,36 @@
+{
+  "title": "Light fastness of five natural dyes on wool under an accelerated lamp test",
+  "subject": "Textile conservation",
+  "level": "MSc",
+  "findings": [
+    "Indigo is the only one of five dyes that stayed under the ΔE limit of 5 for all 80 hours, averaging 3.7 at the end (highest single swatch 3.9). Proved by the Indigo block of \"Lamp test\".",
+    "The other four passed the limit: turmeric (17.5) and weld (5.6) by the 10 hour reading, cochineal (6.3) and madder (5.4) between the 20 and 40 hour readings. Proved by the Mean row of each block."
+  ],
+  "side": [
+    "Averages at 80 hours: turmeric 32.7, weld 16.1, cochineal 8.2, madder 6.9, indigo 3.7.",
+    "Turmeric did most of its fading by 20 hours, 25.6 out of 32.7.",
+    "Turmeric swatches ranged from 29.8 to 34.9 at 80 hours."
+  ],
+  "unit": "ΔE (colour difference)",
+  "counted": "a swatch",
+  "mustNotSay": [
+    "That indigo does not fade, or would stay under 5 beyond 80 hours.",
+    "How many months in a gallery the lamp hours equal.",
+    "That weld reached 19.5: that swatch was dripped on.",
+    "That the weld average comes from three swatches: it is two.",
+    "That 5 is an official standard: the student chose it.",
+    "That a higher ΔE is better."
+  ],
+  "goodForms": [
+    "Five lines of average ΔE against hours at true spacing (0, 10, 20, 40, 80), a line at 5, indigo in the strong shade, each line named at its end.",
+    "Sorted bars of ΔE at 80 hours with the limit line at 5."
+  ],
+  "lines": [
+    {
+      "value": 5,
+      "unit": "ΔE",
+      "words": "I set a limit of 5 for this project"
+    }
+  ],
+  "tricky": "The workbook has a merged title and a block for each dye, with hours across the top and a Mean row to keep apart from the swatches. W2 has a false 19.5 and the word \"spoilt\", and is left out at every time. The reading times are unevenly spaced."
+}

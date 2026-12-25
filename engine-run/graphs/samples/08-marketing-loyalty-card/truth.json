@@ -1,0 +1,89 @@
+{
+  "title": "Did the stamp card work? Ninety days at an independent cafe",
+  "subject": "Marketing",
+  "level": "BA Marketing, year 2",
+  "findings": [
+    {
+      "finding": "Takings rose 12.6% a day after the loyalty card, but only 4.6% once the two-week heatwave is taken out.",
+      "numbers": {
+        "before": "£447.83 a day over 43 days",
+        "with card, all days": "£504.08 over 45 days (+12.6%)",
+        "with card, no heatwave": "£468.64 over 31 days (+4.6%)"
+      },
+      "columns": [
+        "Date",
+        "Takings (£)",
+        "Max temp °C",
+        "notes "
+      ],
+      "source": "cafe_takings_90days.csv"
+    },
+    {
+      "finding": "The 14 heatwave days, 12 to 25 July, averaged £582.56, 30.1% above the days before the card, and all fell after the launch.",
+      "numbers": {
+        "heatwave average": 582.56,
+        "days": 14,
+        "lowest maximum temperature": 27,
+        "highest": 34,
+        "best day": "£889.50 on 2025-07-19"
+      },
+      "columns": [
+        "Date",
+        "Takings (£)",
+        "Max temp °C"
+      ],
+      "source": "cafe_takings_90days.csv"
+    },
+    {
+      "finding": "Card use grew from 9% of sales in its first week to 33% in the last seven days.",
+      "numbers": {
+        "first 7 days": "48/553",
+        "last 7 days": "179/538"
+      },
+      "columns": [
+        "Date",
+        "No. sales",
+        "card stamps"
+      ],
+      "source": "cafe_takings_90days.csv"
+    },
+    {
+      "finding": "Spend per sale stayed flat (£6.14 before, £6.13 after), so the gain was in the number of sales.",
+      "numbers": {
+        "spend before": 6.14,
+        "spend after": 6.13,
+        "sales a day before": 72.9,
+        "sales a day with card, no heatwave": 76.9
+      },
+      "columns": [
+        "Takings (£)",
+        "No. sales",
+        "Date"
+      ],
+      "source": "cafe_takings_90days.csv"
+    }
+  ],
+  "mustNotSay": [
+    "The card raised takings by 12.6%, with no mention of the heatwave",
+    "The card caused the 4.6% (one cafe, no comparison, a different season)",
+    "Customers came back more often (cards were not numbered)",
+    "The card made a profit (free drinks were not counted)",
+    "Takings were zero on 26 May or 10 June (closed, and till down)"
+  ],
+  "goodForms": [
+    "All 88 days as points on a time line, the launch marked, the 14 hot days picked out, and three average levels: before, with card, with card minus the hot days.",
+    "Takings against maximum temperature, one point a day, before and after in two shades, so the hot days are seen to sit in a group of their own."
+  ],
+  "tricky": "The headline the data gives first is the wrong one. The heatwave has to be found in the temperature column, and taking it out cuts the rise by more than half. The file has a TOTAL row with a thousands comma, 'CLOSED' in the takings column, an empty day, three values with a pound sign, two missing temperatures (days 30 and 31, neither hot) and an empty card column before launch that means no card yet, not zero use.",
+  "data": {
+    "launchDay": 46,
+    "heatwaveDays": [
+      55,
+      68
+    ],
+    "missingTakings": [
+      "2025-05-26",
+      "2025-06-10"
+    ]
+  }
+}

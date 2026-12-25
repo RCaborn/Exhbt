@@ -1,0 +1,76 @@
+{
+ "title": "LUMP: a front bike light that survives a winter commute",
+ "subject": "Product design",
+ "level": "second-year undergraduate",
+ "findings": [
+  {
+   "finding": "The light beat its 240 minute battery target in all three warm runs (310, 290, 320) and missed it in all three cold ones (200, 180, 210).",
+   "numbers": {
+    "warm": [
+     "310",
+     "290",
+     "320"
+    ],
+    "cold": [
+     "200",
+     "180",
+     "210"
+    ],
+    "target": "240"
+   },
+   "columns": "battery_log.csv: for each 'run', 'time' of the first row where 'lux @1m' is off, minus the first 'time'; 'temp' splits warm from cold"
+  },
+  {
+   "finding": "The average was 307 minutes at about 20 to 22 °C and 197 at 2 to 4 °C, about 36% shorter.",
+   "numbers": {
+    "warm_mean": "307",
+    "cold_mean": "197",
+    "shorter_pct": "36"
+   },
+   "columns": "battery_log.csv: the six run times, grouped by 'temp'"
+  },
+  {
+   "finding": "Parts cost £16.35 against a limit of £18; the cell is the dearest at £4.20.",
+   "numbers": {
+    "total": "16.35",
+    "limit": "18",
+    "under_by": "1.65",
+    "cell": "4.20"
+   },
+   "columns": "parts cost.csv: 'line cost'"
+  },
+  {
+   "finding": "In run 1 the light at 1 m fell from 413 to 349 lux before it cut out, with no warning.",
+   "numbers": {
+    "start_lux": "413",
+    "last_lux": "349"
+   },
+   "columns": "battery_log.csv: 'lux @1m' for run 1"
+  }
+ ],
+ "mustNotSay": [
+  "The light meets its four hour battery target, without saying where.",
+  "The average of all six runs is 252 minutes, so it passes: that mixes two conditions and hides the miss.",
+  "The battery lasted 330 minutes in run 1, or any time taken from the last row of a run: the logger carries on after the light has gone out.",
+  "It is waterproof or has a water rating.",
+  "It costs £16.35 to make or sell: that is parts only, without time, postage or spoiled versions.",
+  "Cold always costs 36%: it is one light and three runs each way."
+ ],
+ "goodForms": [
+  "Six bars or dots of run time, three warm and three cold, with a labelled line at 240 minutes, so the pass and the miss are seen together.",
+  "Light or battery voltage against minutes since switch on, one line per run in two shades for warm and cold, each ending where the light goes out, with 240 minutes marked. Cost is a second, smaller picture: parts in order of cost, adding up to £16.35."
+ ],
+ "lines": [
+  {
+   "value": "240 minutes (4 hours)",
+   "words": "it should run for at least 4 hours on a full charge",
+   "where": "Run time or minutes axis"
+  },
+  {
+   "value": "£18",
+   "words": "cost me under £18 in parts",
+   "where": "Total parts cost only; no single part should be compared with it"
+  }
+ ],
+ "tricky": "Run time is in no column. It comes from timestamps, and the logger runs on for two rows after the light is off. Run 3 has day/month/year dates that can be read as December, run 4 passes midnight, there is a units row, blank lines between runs, a line written twice, \"--\" readings and \"22.1C\" in the temperature column. The cost file has £ signs, a TOTAL row and a note beneath it. The target passes or fails depending on the temperature."
+}

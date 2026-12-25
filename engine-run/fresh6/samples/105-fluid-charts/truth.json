@@ -1,0 +1,33 @@
+{
+ "title": "Fluid balance charting: re-audit after a change to the handover sheet",
+ "subject": "Adult nursing",
+ "level": "BSc year 2",
+ "findings": [
+  "The 24 h balance was worked out on 17 of 40 charts (43%) at audit 1 and on 22 of 40 (55%) at audit 2, after a line was added to the handover sheet. That is five more charts, p about 0.37, so it could be chance, and nearly half (18 of 40) still had no balance, which the student calls the main thing to tell the ward. Row '24 h balance worked out', columns 'Audit 1 (Sept) done' and 'Audit 2 (Nov) done' out of 'A1 n' and 'A2 n'."
+ ],
+ "side": [
+  "Daily target volume written rose 11/40 (28%) to 19/40 (48%), the largest rise, p about 0.1",
+  "All six items were higher at audit 2",
+  "Name/DOB stayed high, 38 to 39"
+ ],
+ "mustNotSay": [
+  "The handover line caused an improvement",
+  "The improvement is significant",
+  "Charting is now good or meets the standard",
+  "Patient outcomes or kidney injury improved"
+ ],
+ "goodForms": [
+  "Paired dots or paired bars for each chart item, audit 1 against audit 2, on a 0 to 40 scale with counts, balance row picked out.",
+  "One pair for the balance alone: 17 of 40 then 22 of 40 as unit squares."
+ ],
+ "lines": [
+  {
+   "value": 40,
+   "words": "every patient on a fluid chart should have a daily target volume written",
+   "note": "the ward's standard is every chart, so 40 of 40 (100%); it is the end of the scale and the student gives it in words only"
+  }
+ ],
+ "unit": "charts (out of 40)",
+ "counted": "a chart",
+ "tricky": "Every item goes up, which tempts a success story; the student says it could be chance. Table pasted with cells run together."
+}

@@ -1,0 +1,36 @@
+{
+  "title": "How long does star S17 take to brighten and fade?",
+  "subject": "Astronomy",
+  "level": "A level (Extended Project, Year 13)",
+  "findings": [
+    "The star repeats every 5.37 ± 0.02 days: of the trial periods from 3 to 9 days in 0.01 steps, 5.37 gives the smallest scatter ratio (0.036). Proved by MJD and mag V in star_log.csv, 301 usable rows on 43 nights.",
+    "Folded on that period, the average runs from 8.67 (brightest, first tenth) to 9.38 (faintest, 0.6 to 0.7), about 0.7 magnitudes, with a slow fade over about two thirds of the cycle and a quick rise. Proved by Table 1, or by folding MJD on 5.37 days from MJD 60586.99."
+  ],
+  "side": [
+    "The check star stayed at 8.74 mag with a standard deviation of 0.015 (check star column).",
+    "The scatter ratio rises to 0.050 at 5.35 d and 0.051 at 5.39 d.",
+    "34 of the 77 nights gave nothing usable."
+  ],
+  "unit": "days (period); magnitudes on the graph axis",
+  "counted": "a reading (one image)",
+  "mustNotSay": [
+    "That 9.38 is brighter than 8.67, or that the star peaks at 9.38: a smaller magnitude is brighter.",
+    "That the star got brighter or fainter over the term.",
+    "What type of star S17 is, as a proven result.",
+    "That the period is changing or is steady over the long run.",
+    "That all 326 rows are readings: 17 are cloud notes, 2 have no value and 6 are spoilt by thin cloud."
+  ],
+  "goodForms": [
+    "Every good reading folded on 5.37 days: part of cycle along the bottom, magnitude up the side with the axis turned over so bright is at the top, average curve through the dots, perhaps two cycles shown.",
+    "If only the typed table is used, a line of the ten folded averages with the magnitude axis turned over."
+  ],
+  "lines": [
+    {
+      "value": 5.374,
+      "unit": "days",
+      "words": "The list my teacher gave me has 5.374 days",
+      "note": "Only useful on a graph of scatter against trial period."
+    }
+  ],
+  "tricky": "The period cannot be seen by plotting the log by date. The points have to be folded on the period, and the axis has to run backwards. The number column holds \"--\" and blanks, and six thin cloud readings have normal-looking values that must go."
+}

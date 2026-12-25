@@ -1,0 +1,24 @@
+{
+ "title": "'But the piece is bigger': reflective assignment",
+ "subject": "Education",
+ "level": "PGCE",
+ "noGraph": true,
+ "why": "A reflective account of one child's reasoning; the only numbers are incidental (class of 28, the fractions themselves) and nothing is measured or compared.",
+ "findings": [
+  "In words only: the child who said an eighth is bigger 'because eight is more' was looking at how many parts there were and not at the size of one part, so holding the strips up again did not change his mind.",
+  "In words only: the change the student wants to keep is to get a reason out of children before giving one, and to check what they think they are looking at. One lesson with one child can't show that it works better."
+ ],
+ "side": [],
+ "mustNotSay": [
+  "The second approach was shown to work",
+  "The child now understands unit fractions",
+  "Any score, percentage or before/after figure"
+ ],
+ "goodForms": [
+  "No graph; at most a short sequence of the moment, the change and what is still unknown, in words."
+ ],
+ "lines": [],
+ "unit": null,
+ "counted": null,
+ "tricky": "Numbers such as quarter, eighth and 28 pupils could be mistaken for data."
+}

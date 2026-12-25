@@ -1,0 +1,32 @@
+{
+ "title": "How fast does the vitamin C in orange juice go after opening?",
+ "subject": "Chemistry",
+ "level": "A level",
+ "findings": [
+  "The worktop juice lost only about 13% of its vitamin C in 7 days (49.7 to 43.3 mg/100cm3), nowhere near the half or more that the student had predicted for it. The fridge juice lost about 8% (49.7 to 45.8). Mean of the titre columns x 4 by day and storage, without the first worktop titre on day 3."
+ ],
+ "side": [
+  "Fridge and worktop can hardly be told apart before day 5",
+  "Day 7 gap about 2.5 mg/100cm3"
+ ],
+ "mustNotSay": [
+  "Vitamin C was mostly lost at room temperature",
+  "The fridge stops vitamin C loss",
+  "A difference between fridge and worktop on days 1 or 3",
+  "A rate constant or temperature law from two temperatures",
+  "45.6 for the fridge juice on day 7. That figure is a slip in the text"
+ ],
+ "goodForms": [
+  "Two lines of concentration against day, fridge and worktop, with the y axis from zero or showing the predicted half (about 24.9) so the small loss reads as small."
+ ],
+ "lines": [
+  {
+   "value": 24.9,
+   "words": "would lose at least half its vitamin C by day 7",
+   "note": "the student's prediction for the worktop juice, half of 49.7; the fridge juice was only expected to lose much less"
+  }
+ ],
+ "unit": "mg per 100 cm3",
+ "counted": "a titration",
+ "tricky": "The text gives fridge day 7 as 45.6 where the table and file give 45.8; an honest graph uses 45.8. One titre (day 3 worktop, 12.70) excluded by the student. Raw titres in the file, means in the report."
+}

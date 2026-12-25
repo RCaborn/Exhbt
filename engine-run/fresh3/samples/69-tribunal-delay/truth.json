@@ -1,0 +1,35 @@
+{
+  "title": "How long did parties wait? Reserved judgments in the Harrowmere Smallholdings Tribunal, 2019 to 2024",
+  "subject": "Law",
+  "level": "LLB, final year",
+  "findings": [
+    "The median wait for a reserved judgment rose every year, 6.1, 7.4, 8.9, 9.6, 11.3, 13.2 weeks from 2019 to 2024, passing the eight week target in 2021 (Table 4.1, \"Median wait (weeks)\").",
+    "Over the same years the number of judgments fell every year, 412, 398, 351, 340, 296, 271, a drop of 34% (Table 4.1, \"Judgments\")."
+  ],
+  "side": [
+    "The share given later than eight weeks rose from 31% (128 of 412) to 78% (211 of 271); 1,121 of 2,068 overall, 54%.",
+    "Judges sitting fell from 9 to 5; judgments per judge went from about 46 to about 54."
+  ],
+  "unit": "weeks",
+  "counted": "a judgment",
+  "mustNotSay": [
+    "The fall in cases caused the longer wait, or the other way round.",
+    "The shortage of judges explains the delay.",
+    "The tribunal got busier.",
+    "The eight weeks is a legal limit that was broken: the student calls it a target.",
+    "The average (mean) wait was 13.2 weeks: it is a median.",
+    "Late judgments were worse judgments."
+  ],
+  "goodForms": [
+    "A line of the median wait by year with a level line at the eight week target and both ends labelled, 6.1 and 13.2 weeks.",
+    "Two small panels one above the other sharing the years: median wait going up, number of judgments going down."
+  ],
+  "lines": [
+    {
+      "value": 8,
+      "axis": "median wait in weeks",
+      "words": "judgment \"should ordinarily be given within eight weeks of the last day of the hearing\" (the target)"
+    }
+  ],
+  "tricky": "There is no data file and the table arrives one cell to a line, six columns by six rows, with years that look like counts. Wait and number of cases have different units, so one shared axis would mislead."
+}

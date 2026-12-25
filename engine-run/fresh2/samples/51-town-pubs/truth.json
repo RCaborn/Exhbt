@@ -1,0 +1,47 @@
+{
+ "title": "Did Victorian Harrowmere turn against drink? What the town directories can and can't tell us",
+ "subject": "history from printed records",
+ "level": "first-year undergraduate",
+ "findings": [
+  {
+   "finding": "There were far fewer pubs for each person: one inn for every 156 people in 1855, 227 in 1885 and 398 in 1905",
+   "columns": "appendix: population given over inns and public houses"
+  },
+  {
+   "finding": "The number of inns itself rose from 59 in 1855 to 84 in 1885 and was still 68 in 1905, while the town grew from 9,207 to 27,094 people",
+   "columns": "appendix: inns and public houses; population given"
+  }
+ ],
+ "side": [
+  {
+   "finding": "Beer retailers peaked at 41 in 1865 and fell to 15 by 1905",
+   "columns": "appendix: beer retailers"
+  },
+  {
+   "finding": "Inns and beer retailers together peaked at 115 in 1875 and were 83 in 1905",
+   "columns": "appendix: the two columns added"
+  },
+  {
+   "finding": "Temperance houses rose from 1 to 16",
+   "columns": "appendix: temperance"
+  }
+ ],
+ "mustNotSay": [
+  "People drank less (consumption is not in the source)",
+  "Temperance caused the fall",
+  "The number of pubs fell over the fifty years",
+  "Temperance houses show people giving up drink"
+ ],
+ "goodForms": [
+  "One line of people per inn across the six directories, 1855 to 1905, with 156 and 398 labelled.",
+  "Two lines indexed or in two panels: inns barely changing while population nearly triples."
+ ],
+ "lines": [
+  {
+   "at": "1869",
+   "words": "\"The law was tightened in 1869\"",
+   "on": "beer retailers by year"
+  }
+ ],
+ "tricky": "No data file. The main result is in the fifth paragraph and is a ratio that is in no column of the appendix. Years could be read as values. The raw count goes the opposite way from the finding, and the essay ends by doubting the simple story."
+}

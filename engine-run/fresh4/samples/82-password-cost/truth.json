@@ -1,0 +1,33 @@
+{
+  "title": "Picking a bcrypt cost for a small login server",
+  "subject": "Computing",
+  "level": "MSc Cyber Security",
+  "findings": [
+    "Under the 250 ms limit the rented server can go up to cost 11 (median 167 ms; cost 12 takes 335 ms) but the small board only reaches cost 9 (140 ms; cost 10 takes 279 ms). Median of t_ms for each wf, split by box (1 = small board, 2 = rented server), 'timeout' rows left out.",
+    "Every step up in cost doubles the time on both machines (steps between 1.95 and 2.02 times), from 71 ms to 4,471 ms on the small board and 22 ms to 1,349 ms on the server between cost 8 and cost 14. Columns wf and t_ms."
+  ],
+  "side": [
+    "The small board is about 3.3 times slower than the rented server at every cost.",
+    "At cost 11 the server kept 29 of its 30 runs inside 250 ms; the other took 284 ms.",
+    "All 3 timeouts were at cost 14 on the small board.",
+    "Trying 10,000 common passwords on the rented server would take under 4 minutes at cost 8 and about 28 minutes at cost 11 (worked out from the medians)."
+  ],
+  "mustNotSay": [
+    "That box 1 is the server: box 1 is the small board, and only the report says so.",
+    "That the small board manages cost 10: it takes longer than the limit there.",
+    "That cost 11 makes accounts safe, or that an attacker would need 28 minutes: that figure is for the charity's own server.",
+    "That each step adds the same number of milliseconds: it doubles.",
+    "That heat slowed the runs down: temperature was logged but never tested."
+  ],
+  "goodForms": [
+    "Two rising lines, one for each machine, of median ms against cost 8 to 14 on a doubling scale, with the 250 ms limit across it and the last cost under the limit marked on each line (9 and 11).",
+    "The same picture with every run as a faint dot behind the medians, so the few slow runs show."
+  ],
+  "lines": [
+    "250 ms: 'a limit of 250 ms per log-in', also called 'a quarter of a second'",
+    "Cost 10: 'the usual minimum' (a mark on the cost axis)"
+  ],
+  "unit": "ms",
+  "counted": "a run",
+  "tricky": "420 raw rows with short column names (wf, t_ms, cpu_c) and the machines given only as box 1 and box 2, which the report explains. The word 'timeout' sits in the time column three times, there are blanks in cpu_c and a few runs are slowed by other jobs, so means come out too high. The times run from about 20 ms to about 4,700 ms, so on a plain scale the 250 ms limit is squashed against the bottom."
+}

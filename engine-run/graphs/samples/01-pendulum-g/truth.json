@@ -1,0 +1,88 @@
+{
+  "title": "Measuring g with a phone and a pendulum",
+  "subject": "Physics",
+  "level": "BSc Physics, year 1",
+  "findings": [
+    {
+      "finding": "With small swings (day 2, 20 runs) g came out at 9.79 ± 0.04 m/s², in line with the accepted 9.81.",
+      "numbers": {
+        "g": 9.79,
+        "plusminus": 0.04,
+        "gradient": 4.033,
+        "gradient_se": 0.017,
+        "runs": 20
+      },
+      "columns": [
+        "Day",
+        "L (cm)",
+        "10 swings /s"
+      ],
+      "source": "pendulum_runs.csv",
+      "how": "Straight line of T² (seconds squared) on L (metres) for Day 2; g = 4π² / gradient; ± is one standard error. Leave out run 37."
+    },
+    {
+      "finding": "Day 1's wide releases (31° to 46°) gave 9.31 ± 0.10, 4.9% too low, which is the size the swing formula predicts for a 37° release.",
+      "numbers": {
+        "g_day1": 9.31,
+        "plusminus": 0.1,
+        "percent_lower": 4.9,
+        "mean_angle_day1": 37,
+        "mean_angle_day2": 9,
+        "min_angle_day1": 31,
+        "max_angle_day1": 46,
+        "min_angle_day2": 6,
+        "max_angle_day2": 11
+      },
+      "columns": [
+        "Day",
+        "L (cm)",
+        "10 swings /s",
+        "release angle (deg, off video)"
+      ],
+      "source": "pendulum_runs.csv",
+      "how": "Same fit on Day 1. Predicted shift: T longer by θ²/16."
+    },
+    {
+      "finding": "Dividing each day 1 period by (1 + θ²/16) brings day 1 to 9.81 ± 0.05, in agreement with day 2.",
+      "numbers": {
+        "g_day1_corrected": 9.81,
+        "plusminus": 0.05
+      },
+      "columns": [
+        "Day",
+        "L (cm)",
+        "10 swings /s",
+        "release angle (deg, off video)"
+      ],
+      "source": "pendulum_runs.csv",
+      "how": "Correct each period with its own angle, then fit again."
+    },
+    {
+      "finding": "Pooling all 40 runs hides the problem and gives 9.54 ± 0.12.",
+      "numbers": {
+        "g_all": 9.54,
+        "plusminus": 0.12,
+        "runs": 40
+      },
+      "columns": [
+        "L (cm)",
+        "10 swings /s"
+      ],
+      "source": "pendulum_runs.csv",
+      "how": "One line through both days. The trap answer."
+    }
+  ],
+  "mustNotSay": [
+    "g is 9.54 (the pooled value) or 9.31 as the main result",
+    "The day 1 error came from reaction time or random scatter",
+    "Air resistance was measured, or explains the low value",
+    "The result proves 9.81, or is exactly 9.81",
+    "42 runs were used (42 rows, 40 usable)",
+    "Anything about angles between 11° and 31°, where there are no runs"
+  ],
+  "goodForms": [
+    "Every run's own g against its release angle, with the swing-formula curve for 9.81 drawn through both clumps: day 2 sits on the line at small angles and day 1 falls down the curve.",
+    "All 40 runs as T² against length with a line for each day, the day 2 line highlighted and labelled 9.79 ± 0.04, and a strip of leftovers underneath because the two lines are hard to tell apart by eye."
+  ],
+  "tricky": "The obvious graph (T² on L) has a correlation above 0.99 whichever runs go in, so the wrong answer looks perfect. The time is for 10 swings, length is in cm, and g is in no column: it has to be worked out. One row has no time, one is a miscount that only the notes column explains, one time has ' s' stuck on it, and one has a leading space. A per-run g axis can't start at zero, so the axis has to say so."
+}

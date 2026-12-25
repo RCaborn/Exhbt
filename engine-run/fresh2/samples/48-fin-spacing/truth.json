@@ -1,0 +1,43 @@
+{
+ "title": "Experiment T4: Effect of fin spacing on a forced convection heat sink",
+ "subject": "mechanical engineering",
+ "level": "third-year undergraduate",
+ "findings": [
+  {
+   "finding": "The 4 mm gap ran coolest, settling at 60.6 °C, against 67.0 °C for 8 mm and 74.2 °C for 2 mm, and only the 2 mm sink went over the 70 °C limit",
+   "columns": "TC1, TC2 and TC3, mean from 2400 s on"
+  },
+  {
+   "finding": "The 2 mm sink first crossed 70 °C at 1140 s (19 minutes) and stayed above it",
+   "columns": "Time, TC1 fin gap 2mm"
+  }
+ ],
+ "side": [
+  {
+   "finding": "Thermal resistance was 2.62, 1.94 and 2.26 K/W for 2, 4 and 8 mm",
+   "columns": "TC1 to TC3 less TC4 ambient, from 2400 s on, over 20 W"
+  },
+  {
+   "finding": "At 600 s the 2 mm sink was at 60.3 °C, so a ten minute test would have passed all three",
+   "columns": "Time = 600, TC1"
+  }
+ ],
+ "mustNotSay": [
+  "4 mm is the best possible gap (only three were tested)",
+  "Closer fins always cool better or always cool worse",
+  "The result holds for a stronger fan",
+  "The gap in the 8 mm trace is a real change of temperature"
+ ],
+ "goodForms": [
+  "Three temperature curves over 45 minutes with the 70 °C limit as a line and each curve labelled with its gap and settled value.",
+  "Settled temperature at the three gaps, with the 70 °C line."
+ ],
+ "lines": [
+  {
+   "at": "70 °C",
+   "words": "\"must stay under 70 °C\"; \"the 70 °C limit in the lab brief\"",
+   "on": "base temperature"
+  }
+ ],
+ "tricky": "A logger file with three lines before the header, a units row after it, semicolons, and ERR in four rows. The ambient column is not a fourth heat sink. The gaps are in the column names. The report has no conclusion and the summary does not give the result."
+}

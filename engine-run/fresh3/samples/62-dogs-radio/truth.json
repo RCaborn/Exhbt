@@ -1,0 +1,37 @@
+{
+  "title": "Does a radio help shelter dogs settle after a visitor leaves?",
+  "subject": "Animal behaviour",
+  "level": "BSc Year 1",
+  "findings": [
+    "With the radio on, the median time barking fell from 122 s to 74.5 s across the 16 hearing dogs, and 13 of the 16 barked for less time. Proved by \"no radio (secs)\" and \"radio on (secs)\", leaving out Rex and Nell.",
+    "Three dogs barked for longer with the radio: Kip 212 to 284 s, Pepper 267 to 289 s, Toffee 223 to 244 s. Same two columns."
+  ],
+  "side": [
+    "The median dog cut its own time by 34%.",
+    "Largest drop in seconds: Tilly, 282 to 154 s. Ferdie more than halved, 96 to 44 s.",
+    "Order made little difference: median drop 35% with quiet first, 33% with radio first.",
+    "Wilcoxon signed-rank W = 22, p = 0.015."
+  ],
+  "unit": "seconds (secs, s)",
+  "counted": "a dog",
+  "mustNotSay": [
+    "That the radio helped every dog.",
+    "That 18 dogs are in the result: two deaf dogs were left out.",
+    "That Bear barked for exactly 600 s: timing stopped there.",
+    "Why the radio works (calming voices or masked noise).",
+    "That Kip barked longer because of the bowl.",
+    "Anything about age."
+  ],
+  "goodForms": [
+    "A paired picture: one line or dumbbell a dog from no radio to radio on, sorted, with the three that got longer picked out in the second shade.",
+    "A scatter of radio time against quiet time with the \"no change\" diagonal, dogs below it having barked less."
+  ],
+  "lines": [
+    {
+      "value": 600,
+      "unit": "s",
+      "words": "I gave up after ten minutes"
+    }
+  ],
+  "tricky": "The deaf dogs are marked only in the notes, in two wordings, and must be dropped. One value is the text \"600+\". Two bars of averages would hide that three dogs got worse."
+}

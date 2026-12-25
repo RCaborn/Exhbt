@@ -1,0 +1,41 @@
+{
+ "title": "Which matters more in making a tune sound happy: being major or being fast?",
+ "subject": "music",
+ "level": "A level (EPQ)",
+ "findings": [
+  {
+   "finding": "Speed changed the happiness rating more than key did: fast clips averaged 6.8 and slow 3.7 (3.1 points), major 6.1 and minor 4.4 (1.6 points), from 32 students on a 1 to 10 scale",
+   "columns": "\"What I found\", second paragraph"
+  },
+  {
+   "finding": "The four clips averaged 7.6 (major fast), 6.0 (minor fast), 4.5 (major slow) and 2.8 (minor slow)",
+   "columns": "\"What I found\", first paragraph"
+  }
+ ],
+ "side": [
+  {
+   "finding": "20 of 32 rated the fast minor clip happier than the slow major one, 5 rated it lower and 7 gave the same score",
+   "columns": "\"What I found\", first paragraph"
+  },
+  {
+   "finding": "Major beat minor by about 1.6 when fast and 1.7 when slow, so the two effects add up",
+   "columns": "\"What I found\", third paragraph"
+  },
+  {
+   "finding": "All 32 rated the fast pair higher in total; 28 of 32 rated the major pair higher",
+   "columns": "\"What I found\", second paragraph"
+  }
+ ],
+ "mustNotSay": [
+  "Tempo matters more than key in music generally",
+  "The difference is statistically significant (no test was done)",
+  "Minor tunes sound sad",
+  "Musicians and non-musicians differ (not compared)"
+ ],
+ "goodForms": [
+  "Two lines, major and minor, from slow to fast, using the four averages, so the steep slope and the smaller gap can be seen together.",
+  "Four bars or dots in order of rating, labelled by key and speed."
+ ],
+ "lines": [],
+ "tricky": "No data file and no table: all the numbers are in prose, in two sets (four clips, then four averages of pairs) which must not be mixed on one graph. The speeds, 150 and 70 bpm, look like data."
+}

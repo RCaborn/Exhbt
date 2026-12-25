@@ -1,0 +1,14 @@
+{
+ "kind": "K30",
+ "subject": "Physiotherapy",
+ "finding": "The app reads 2.5° higher on average, with limits of agreement from −6.7° to 11.8°, too wide to swap for a goniometer.",
+ "numbers": [
+  "42",
+  "2.5°",
+  "−6.7°",
+  "11.8°",
+  "15.6°"
+ ],
+ "must": "A Bland-Altman plot, with the difference for each person against the mean of the two readings, a line at the average difference and lines at the two limits of agreement.",
+ "wrong": "A scatter of app against goniometer with a fitted line and r, which looks like proof that they agree."
+}

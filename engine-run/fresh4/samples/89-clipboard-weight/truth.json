@@ -1,0 +1,29 @@
+{
+  "title": "Does holding a heavier clipboard make an issue seem more important?",
+  "subject": "Psychology",
+  "level": "Level 4, BSc year 1 lab report",
+  "findings": [
+    "No real difference: people holding the heavy clipboard rated the issue 5.09 out of 7 on average (SD 1.38, n = 32) and people holding the light one 4.97 (SD 1.49, n = 32), t(62) = 0.35, p = .73, d = 0.09. Proved by: the rows 1 to 7 under Light clipboard and Heavy clipboard (or the Mean, SD and n rows under them).",
+    "The two sets of answers have the same shape: 22 of 32 in the light group and 21 of 32 in the heavy group chose 5 or above. Proved by: rows 5, 6 and 7 of the two columns."
+  ],
+  "side": [
+    "People did feel the weight: 19 of 32 with the heavy clipboard said it was heavy against 1 of 32 with the light one (row \"Said it was heavy\"). A true and large gap, but it is the check on the method and not the answer to the question.",
+    "Most people already cared about the library: 43 of 64 gave 5 or more."
+  ],
+  "mustNotSay": [
+    "That a heavier clipboard made people rate the issue as more important, or any title that has the heavy group \"higher\" as the news.",
+    "That the study proves weight has no effect: with 32 in a group it could only have caught a large one.",
+    "That the gap in who noticed the weight (19 against 1) is a gap in ratings.",
+    "That n, Mean and SD are ratings: they sit in the same column as the seven answers."
+  ],
+  "goodForms": [
+    "The two groups' answers from 1 to 7 as two matching shapes, one above the other or back to back, with each mean marked, so the eye sees that they sit on top of each other.",
+    "Two dots with their spread on the full 1 to 7 scale, almost level, with \"no difference\" said in the title."
+  ],
+  "lines": [
+    "The two means, 4.97 and 5.09, if the full shapes are drawn. There is no target or limit in the report."
+  ],
+  "unit": "points on a 1 to 7 scale (or people, if the answers are counted)",
+  "counted": "a participant",
+  "tricky": "The result is that nothing happened, and the small gap runs the way the student predicted, so a careless graph with a cut axis would show an effect that is not there. The typed table puts n, Mean and SD under the seven answers and a separate count (who said it was heavy) below a blank row, and that count is the only big difference on the sheet."
+}

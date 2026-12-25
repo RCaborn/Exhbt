@@ -1,0 +1,42 @@
+{
+ "title": "Brightness augmentation for sorting recycling in poor light",
+ "subject": "computer vision",
+ "level": "MSc",
+ "findings": [
+  {
+   "finding": "On dim images accuracy rose from 60.0% (120 of 200) to 69.0% (138 of 200) with brightness augmentation; bright (88.1% and 89.5%) and normal light (89.5% and 89.0%) barely moved",
+   "columns": "light; y_true against pred_A and pred_B"
+  },
+  {
+   "finding": "Overall accuracy rose from 79.5% to 82.7% on 620 images",
+   "columns": "y_true against pred_A and pred_B"
+  }
+ ],
+ "side": [
+  {
+   "finding": "In dim light model B called 16 of 40 glass items plastic and got 22 right",
+   "columns": "light = dim, y_true, pred_B"
+  },
+  {
+   "finding": "Dim gains were in card (23 to 29 of 40), paper (25 to 31) and cans (24 to 28); plastic went 27 to 28 and glass 21 to 22",
+   "columns": "light = dim, y_true, pred_A, pred_B"
+  },
+  {
+   "finding": "Model B's mean confidence on dim images was 0.79 when correct and 0.58 when wrong",
+   "columns": "conf_B, light = dim"
+  }
+ ],
+ "mustNotSay": [
+  "It works inside a real bin (not tested)",
+  "Augmentation fixed dim light (about 20 points still separate dim from normal)",
+  "Augmentation helped glass",
+  "The exact 9 point gain is reliable (one training run each)",
+  "Confidence is accuracy"
+ ],
+ "goodForms": [
+  "Paired marks for A and B in each of the three lights, with the dim pair picked out.",
+  "A 5 by 5 confusion matrix for model B on dim images, with glass read as plastic picked out."
+ ],
+ "lines": [],
+ "tricky": "The log has no \"correct\" column: accuracy has to be worked out by comparing two text columns. The only numeric columns are confidences, which invite the wrong graph. The notebook holds the same results already worked out."
+}

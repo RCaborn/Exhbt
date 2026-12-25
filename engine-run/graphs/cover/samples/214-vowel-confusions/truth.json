@@ -1,0 +1,14 @@
+{
+  "kind": "K14",
+  "subject": "Languages and linguistics",
+  "finding": "Learners mixed up neighbouring vowels: hid was heard as heed 35% of the time and hood as who'd 32%.",
+  "numbers": [
+    "72%",
+    "88%",
+    "53%",
+    "35%",
+    "32%"
+  ],
+  "must": "An eight by eight grid, the word played down one side and the word answered along the other in the same order, shaded by percent, with the correct answers on the diagonal.",
+  "wrong": "One bar for each word's score, which loses what it was mistaken for, or a grid with the words in alphabetical order so neighbouring vowels are split up."
+}

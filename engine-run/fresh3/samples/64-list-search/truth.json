@@ -1,0 +1,39 @@
+{
+  "title": "Comparing four search algorithms on a sorted list",
+  "subject": "Computing",
+  "level": "HND",
+  "findings": [
+    "Linear search is the fastest of the four at 16 items (0.30 µs) and 64 items (0.92 µs) and the slowest from 256 items (3.36 µs against 1.67 to 1.74 µs), so the crossover is between 64 and 256 items. Proved by the median of time_us by algo and n, with rep 0 left out.",
+    "At 262144 items linear search takes 3346.75 µs against 1.89 µs for interpolation search, roughly 1,770 times as long. Same columns."
+  ],
+  "side": [
+    "Interpolation search is fastest from 1024 items upwards and hardly changes, 1.55 to 1.89 µs.",
+    "Binary search goes from 0.99 to 3.40 µs over the whole range.",
+    "Jump search ends at 37.44 µs.",
+    "In all 32 combinations the warm-up run took more than 1.5 times the median of the later runs."
+  ],
+  "unit": "µs (microseconds) for one search",
+  "counted": "a run (the average of 1,000 searches)",
+  "mustNotSay": [
+    "That linear search is always slowest.",
+    "That the crossover is at an exact size: nothing between 64 and 256 was tested.",
+    "That interpolation search is best for any list: only evenly spread numbers were tested.",
+    "Any average that includes rep 0.",
+    "That the same crossover holds in other languages."
+  ],
+  "goodForms": [
+    "Four lines of median time against list size, both axes in equal multiples (log scales), linear search in the strong shade and the gap between 64 and 256 marked as the crossover.",
+    "A close-up of the first four sizes, where the lines cross."
+  ],
+  "lines": [
+    {
+      "value": [
+        64,
+        256
+      ],
+      "unit": "items",
+      "words": "the crossover is somewhere between 64 and 256 items"
+    }
+  ],
+  "tricky": "Times run from 0.3 to over 3,000 µs, so on ordinary axes the crossover vanishes into the corner. Rep 0 looks like any other row and has to be left out, and a few slow repeats pull the mean."
+}

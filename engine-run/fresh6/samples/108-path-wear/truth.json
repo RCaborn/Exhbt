@@ -1,0 +1,27 @@
+{
+ "title": "Chapter 4: footpath wear on Sallow Edge",
+ "subject": "Geography",
+ "level": "BA/BSc dissertation",
+ "findings": [
+  "Bare width falls with distance from the car park, 3.58 m at 50 m to 1.31 m at 950 m, rs = -0.99 (columns Distance and Bare width)"
+ ],
+ "side": [
+  "Compaction on path 3.42 vs 1.39 kg/cm2 off path, higher at all ten sites",
+  "Incision follows slope (rs 0.88) not distance (rs 0.12); deepest at sites 5 and 8",
+  "Vegetation 7.3 cm at 1 m vs 15.9 cm at 5 m from the edge"
+ ],
+ "mustNotSay": [
+  "The path is getting wider over time",
+  "Visitor numbers were measured or proven to cause the width",
+  "Incision increases with distance",
+  "Vegetation change is due to trampling alone"
+ ],
+ "goodForms": [
+  "Bare width against distance from the car park, ten points falling.",
+  "Width and incision as two profiles along the same distance axis, showing they peak in different places."
+ ],
+ "lines": [],
+ "unit": "m (bare width)",
+ "counted": "a site",
+ "tricky": "Four results, one main; Word table arrived one cell per line with seven columns; no data file; stray page number. Critical value 0.65 is for the rank test, not a line for the graph."
+}

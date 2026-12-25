@@ -1,0 +1,29 @@
+{
+  "title": "Who gets the yard?",
+  "subject": "Education",
+  "level": "BA Primary Education, second year",
+  "findings": [
+    "Football had 20% of the children (23.0 of 113.0) and 54% of the yard (674 of 1,240 m²). Table 1: '% of children' and '% of yard', Football row.",
+    "Shared out, each footballer had about 29 m² and everybody else about 5 m². Table 1: 'Space (m²)' divided by 'Children'."
+  ],
+  "side": [
+    "Football took more than half the yard in 8/9 ordinary playtimes.",
+    "On the three Fridays without football, skipping and hoops went from 11.8 children to 27.0, and talking fell from 32.6 to 22.3.",
+    "About 3 of the 23 footballers were girls.",
+    "Talking was the biggest group (29% of the children) in 7% of the yard."
+  ],
+  "mustNotSay": [
+    "Football stops other children playing, or the Fridays prove it. There were only three, and the student says Fridays feel different anyway.",
+    "Boys take over the yard. Boys and girls were only counted for the football.",
+    "Every playtime looks like this. The table is an average of nine counts, each taken five minutes in.",
+    "The two shares come from the same total. One is of the children and the other is of the yard."
+  ],
+  "goodForms": [
+    "Two bars, one for the children and one for the yard, each adding up to 100%, with football picked out in both and joined across: a thin slice of one, over half of the other.",
+    "One row for each activity with two dots, its share of the children and its share of the yard, joined by a line, football at the top."
+  ],
+  "lines": [],
+  "unit": "% (of the children, and of the yard)",
+  "counted": "a child on the yard, averaged over nine playtimes",
+  "tricky": "There is no file, and the table comes through one cell to a line, five cells to a row, with the units in its headings. 'Nobody there' has space but no children, and 'Whole yard' is a total that mustn't be drawn as an activity. The main result sits in the middle of a paragraph; there is no abstract and no conclusion. The percentages are rounded, so the yard column adds up to 99."
+}

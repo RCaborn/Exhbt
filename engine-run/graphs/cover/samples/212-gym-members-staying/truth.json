@@ -1,0 +1,12 @@
+{
+  "kind": "K12",
+  "subject": "Business and marketing",
+  "finding": "83% of members who joined with a free induction were still members at 26 weeks, against 58% of those given a free month.",
+  "numbers": [
+    "83%",
+    "58%",
+    "week 38"
+  ],
+  "must": "Two falling step lines from 100%, one for each offer, against weeks since joining, allowing for members who hadn't yet cancelled, with week 26 readable.",
+  "wrong": "Bars of average weeks for each offer, or counting members who were still there as if they had cancelled on their last week."
+}

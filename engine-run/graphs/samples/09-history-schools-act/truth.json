@@ -1,0 +1,754 @@
+{
+  "title": "Why did the Carrow Schools Act pass in 1884, and not before?",
+  "subject": "History",
+  "level": "BA History, year 2",
+  "findings": [
+    {
+      "finding": "The dated events bunch up at the end: five of the nine, from the mill fire to the Act, fall in the last 28 months of a 17-year story.",
+      "numbers": {
+        "events": 9,
+        "in the run from the fire to the Act": 5,
+        "fire": "1882-02-02",
+        "Act": "1884-05-19",
+        "fire to Act in days": 837,
+        "first event": 1867,
+        "longest gap between events with a year": "1871 to 1876, about 5 years"
+      },
+      "columns": [
+        "the dates given in the running text"
+      ],
+      "source": "report.md, body"
+    },
+    {
+      "finding": "The essay leans hardest on its section about the fire and the press: 21 of its 59 citations, and 8 of the 12 newspaper ones.",
+      "numbers": {
+        "citations by section": {
+          "Introduction": {
+            "total": 7,
+            "book": 4,
+            "article": 3
+          },
+          "Money and the parishes": {
+            "total": 10,
+            "book": 5,
+            "official paper": 2,
+            "article": 3
+          },
+          "The courts": {
+            "total": 6,
+            "law report": 3,
+            "newspaper": 1,
+            "article": 2
+          },
+          "The fire and the press": {
+            "total": 21,
+            "newspaper": 8,
+            "law report": 1,
+            "article": 7,
+            "book": 3,
+            "official paper": 2
+          },
+          "The election": {
+            "total": 9,
+            "newspaper": 3,
+            "book": 4,
+            "article": 1,
+            "official paper": 1
+          },
+          "Conclusion": {
+            "total": 6,
+            "book": 2,
+            "article": 3,
+            "law report": 1
+          }
+        }
+      },
+      "columns": [
+        "in-text citations by section and type"
+      ],
+      "source": "report.md, body"
+    },
+    {
+      "finding": "The 48 sources come from two periods: 21 written between 1871 and 1886, and 27 written by later historians from about 1902 to 2019. 14 date from 1882 to 1884.",
+      "numbers": {
+        "by type": {
+          "book": 14,
+          "article": 13,
+          "newspaper": 12,
+          "law report": 5,
+          "official paper": 4
+        },
+        "1882 to 1884": 14,
+        "1871 to 1886": 21,
+        "1902 to 2019": 27
+      },
+      "columns": [
+        "reference list: year and type"
+      ],
+      "source": "report.md, References"
+    },
+    {
+      "finding": "Most sources are used once: 39 of 48. 4 is the most any one gets (Teale 1981), and one book in the list, Boyle 1983, is never cited.",
+      "numbers": {
+        "cited once": 39,
+        "cited more than once": {
+          "Pim c.1902": 2,
+          "Harle 1961": 3,
+          "Quill 2014": 3,
+          "Teale 1981": 4,
+          "Keane 1949": 2,
+          "Voss 1974": 2,
+          "Sorley 2011": 2,
+          "Commission Report 1883": 2
+        },
+        "never cited": [
+          "Boyle 1983"
+        ]
+      },
+      "columns": [
+        "in-text citations matched to the reference list"
+      ],
+      "source": "report.md"
+    }
+  ],
+  "mustNotSay": [
+    "Newspaper coverage of schools went up after the fire (the count is of what the student chose to cite)",
+    "The fire caused the Act, said as if a count proved it (it is the student's argument)",
+    "How many children died, how many schools closed, or any vote count or attendance rate (the essay gives none)",
+    "Exact days for 1867, 1871 or 1876 (only the year is given)",
+    "That a source cited more often is better or more important evidence",
+    "All 48 sources are cited (one is not)"
+  ],
+  "goodForms": [
+    "One time line from 1867 to 1884 with the nine events placed to scale, the five after the fire bunched and picked out, and the sources of the time as small dots under the year they were written, by type.",
+    "The essay as a strip read left to right, one tick for each citation where it falls in the text, coloured by type, so the newspapers pile up in the section on the fire."
+  ],
+  "tricky": "There is no table and no measured result, so anything drawn must be counted from the text. References come in two formats, one date is 'c.1902', one source is never cited, two pairs of newspapers share a date, a stray page number (3, 7) sits in the text, and citation labels hold years that are not events. The first three events have a year alone and the other six have a full date. Volume and page numbers in the reference list look like data.",
+  "data": {
+    "events": [
+      {
+        "date": "1867",
+        "event": "The vote is widened"
+      },
+      {
+        "date": "1871",
+        "event": "Census shows patchy attendance"
+      },
+      {
+        "date": "1876",
+        "event": "Grant to church schools is cut"
+      },
+      {
+        "date": "1879-11-14",
+        "event": "Attorney-General v Lowe: a parish cannot spend its rates on a school"
+      },
+      {
+        "date": "1882-02-02",
+        "event": "Fire at Ellery Mill"
+      },
+      {
+        "date": "1882-06-08",
+        "event": "Commission appointed"
+      },
+      {
+        "date": "1883-03-12",
+        "event": "Commission reports"
+      },
+      {
+        "date": "1883-10-25",
+        "event": "General election"
+      },
+      {
+        "date": "1884-05-19",
+        "event": "Schools Act becomes law"
+      }
+    ],
+    "sources": [
+      {
+        "label": "Harle 1961",
+        "type": "book",
+        "year": 1961,
+        "timesCited": 3
+      },
+      {
+        "label": "Voss 1974",
+        "type": "book",
+        "year": 1974,
+        "timesCited": 2
+      },
+      {
+        "label": "Pim c.1902",
+        "type": "book",
+        "year": 1902,
+        "timesCited": 2
+      },
+      {
+        "label": "Dray 1928",
+        "type": "book",
+        "year": 1928,
+        "timesCited": 1
+      },
+      {
+        "label": "Ottley 1935",
+        "type": "book",
+        "year": 1935,
+        "timesCited": 1
+      },
+      {
+        "label": "Keane 1949",
+        "type": "book",
+        "year": 1949,
+        "timesCited": 2
+      },
+      {
+        "label": "Marl 1958",
+        "type": "book",
+        "year": 1958,
+        "timesCited": 1
+      },
+      {
+        "label": "Finch 1967",
+        "type": "book",
+        "year": 1967,
+        "timesCited": 1
+      },
+      {
+        "label": "Tarn 1971",
+        "type": "book",
+        "year": 1971,
+        "timesCited": 1
+      },
+      {
+        "label": "Boyle 1983",
+        "type": "book",
+        "year": 1983,
+        "timesCited": 0
+      },
+      {
+        "label": "Ruddock 1990",
+        "type": "book",
+        "year": 1990,
+        "timesCited": 1
+      },
+      {
+        "label": "Selby 1998",
+        "type": "book",
+        "year": 1998,
+        "timesCited": 1
+      },
+      {
+        "label": "Coyle 2008",
+        "type": "book",
+        "year": 2008,
+        "timesCited": 1
+      },
+      {
+        "label": "Amis 2017",
+        "type": "book",
+        "year": 2017,
+        "timesCited": 1
+      },
+      {
+        "label": "Pell 1956",
+        "type": "article",
+        "year": 1956,
+        "timesCited": 1
+      },
+      {
+        "label": "Gorse 1964",
+        "type": "article",
+        "year": 1964,
+        "timesCited": 1
+      },
+      {
+        "label": "Wray 1969",
+        "type": "article",
+        "year": 1969,
+        "timesCited": 1
+      },
+      {
+        "label": "Nunn 1977",
+        "type": "article",
+        "year": 1977,
+        "timesCited": 1
+      },
+      {
+        "label": "Teale 1981",
+        "type": "article",
+        "year": 1981,
+        "timesCited": 4
+      },
+      {
+        "label": "Hobb 1986",
+        "type": "article",
+        "year": 1986,
+        "timesCited": 1
+      },
+      {
+        "label": "Lusk 1992",
+        "type": "article",
+        "year": 1992,
+        "timesCited": 1
+      },
+      {
+        "label": "Crewe 1995",
+        "type": "article",
+        "year": 1995,
+        "timesCited": 1
+      },
+      {
+        "label": "Vane 2001",
+        "type": "article",
+        "year": 2001,
+        "timesCited": 1
+      },
+      {
+        "label": "Ibbot 2006",
+        "type": "article",
+        "year": 2006,
+        "timesCited": 1
+      },
+      {
+        "label": "Sorley 2011",
+        "type": "article",
+        "year": 2011,
+        "timesCited": 2
+      },
+      {
+        "label": "Quill 2014",
+        "type": "article",
+        "year": 2014,
+        "timesCited": 3
+      },
+      {
+        "label": "Denny 2019",
+        "type": "article",
+        "year": 2019,
+        "timesCited": 1
+      },
+      {
+        "label": "Packet, 22 Nov 1879",
+        "type": "newspaper",
+        "year": 1879,
+        "timesCited": 1
+      },
+      {
+        "label": "Packet, 4 Feb 1882",
+        "type": "newspaper",
+        "year": 1882,
+        "timesCited": 1
+      },
+      {
+        "label": "Herald, 4 Feb 1882",
+        "type": "newspaper",
+        "year": 1882,
+        "timesCited": 1
+      },
+      {
+        "label": "Herald, 11 Feb 1882",
+        "type": "newspaper",
+        "year": 1882,
+        "timesCited": 1
+      },
+      {
+        "label": "Packet, 18 Feb 1882",
+        "type": "newspaper",
+        "year": 1882,
+        "timesCited": 1
+      },
+      {
+        "label": "Packet, 25 Mar 1882",
+        "type": "newspaper",
+        "year": 1882,
+        "timesCited": 1
+      },
+      {
+        "label": "Herald, 10 Jun 1882",
+        "type": "newspaper",
+        "year": 1882,
+        "timesCited": 1
+      },
+      {
+        "label": "Packet, 17 Mar 1883",
+        "type": "newspaper",
+        "year": 1883,
+        "timesCited": 1
+      },
+      {
+        "label": "Herald, 17 Mar 1883",
+        "type": "newspaper",
+        "year": 1883,
+        "timesCited": 1
+      },
+      {
+        "label": "Packet, 6 Oct 1883",
+        "type": "newspaper",
+        "year": 1883,
+        "timesCited": 1
+      },
+      {
+        "label": "Herald, 27 Oct 1883",
+        "type": "newspaper",
+        "year": 1883,
+        "timesCited": 1
+      },
+      {
+        "label": "Herald, 24 May 1884",
+        "type": "newspaper",
+        "year": 1884,
+        "timesCited": 1
+      },
+      {
+        "label": "R v Tansley Vestry (1872)",
+        "type": "law report",
+        "year": 1872,
+        "timesCited": 1
+      },
+      {
+        "label": "Moss v Upper Parish (1877)",
+        "type": "law report",
+        "year": 1877,
+        "timesCited": 1
+      },
+      {
+        "label": "Attorney-General v Lowe (1879)",
+        "type": "law report",
+        "year": 1879,
+        "timesCited": 1
+      },
+      {
+        "label": "Re Ellery Mill (1882)",
+        "type": "law report",
+        "year": 1882,
+        "timesCited": 1
+      },
+      {
+        "label": "Dunne v School Board (1886)",
+        "type": "law report",
+        "year": 1886,
+        "timesCited": 1
+      },
+      {
+        "label": "Census Report 1871",
+        "type": "official paper",
+        "year": 1871,
+        "timesCited": 1
+      },
+      {
+        "label": "Grants Minute 1876",
+        "type": "official paper",
+        "year": 1876,
+        "timesCited": 1
+      },
+      {
+        "label": "Commission Report 1883",
+        "type": "official paper",
+        "year": 1883,
+        "timesCited": 2
+      },
+      {
+        "label": "Debates 1884",
+        "type": "official paper",
+        "year": 1884,
+        "timesCited": 1
+      }
+    ],
+    "citationsInOrder": [
+      {
+        "source": "Pim c.1902",
+        "type": "book",
+        "section": "Introduction"
+      },
+      {
+        "source": "Harle 1961",
+        "type": "book",
+        "section": "Introduction"
+      },
+      {
+        "source": "Quill 2014",
+        "type": "article",
+        "section": "Introduction"
+      },
+      {
+        "source": "Pim c.1902",
+        "type": "book",
+        "section": "Introduction"
+      },
+      {
+        "source": "Ottley 1935",
+        "type": "book",
+        "section": "Introduction"
+      },
+      {
+        "source": "Teale 1981",
+        "type": "article",
+        "section": "Introduction"
+      },
+      {
+        "source": "Quill 2014",
+        "type": "article",
+        "section": "Introduction"
+      },
+      {
+        "source": "Keane 1949",
+        "type": "book",
+        "section": "Money and the parishes"
+      },
+      {
+        "source": "Census Report 1871",
+        "type": "official paper",
+        "section": "Money and the parishes"
+      },
+      {
+        "source": "Gorse 1964",
+        "type": "article",
+        "section": "Money and the parishes"
+      },
+      {
+        "source": "Voss 1974",
+        "type": "book",
+        "section": "Money and the parishes"
+      },
+      {
+        "source": "Voss 1974",
+        "type": "book",
+        "section": "Money and the parishes"
+      },
+      {
+        "source": "Marl 1958",
+        "type": "book",
+        "section": "Money and the parishes"
+      },
+      {
+        "source": "Grants Minute 1876",
+        "type": "official paper",
+        "section": "Money and the parishes"
+      },
+      {
+        "source": "Nunn 1977",
+        "type": "article",
+        "section": "Money and the parishes"
+      },
+      {
+        "source": "Pell 1956",
+        "type": "article",
+        "section": "Money and the parishes"
+      },
+      {
+        "source": "Coyle 2008",
+        "type": "book",
+        "section": "Money and the parishes"
+      },
+      {
+        "source": "R v Tansley Vestry (1872)",
+        "type": "law report",
+        "section": "The courts"
+      },
+      {
+        "source": "Moss v Upper Parish (1877)",
+        "type": "law report",
+        "section": "The courts"
+      },
+      {
+        "source": "Attorney-General v Lowe (1879)",
+        "type": "law report",
+        "section": "The courts"
+      },
+      {
+        "source": "Packet, 22 Nov 1879",
+        "type": "newspaper",
+        "section": "The courts"
+      },
+      {
+        "source": "Hobb 1986",
+        "type": "article",
+        "section": "The courts"
+      },
+      {
+        "source": "Ibbot 2006",
+        "type": "article",
+        "section": "The courts"
+      },
+      {
+        "source": "Packet, 4 Feb 1882",
+        "type": "newspaper",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Herald, 4 Feb 1882",
+        "type": "newspaper",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Herald, 11 Feb 1882",
+        "type": "newspaper",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Packet, 18 Feb 1882",
+        "type": "newspaper",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Packet, 25 Mar 1882",
+        "type": "newspaper",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Re Ellery Mill (1882)",
+        "type": "law report",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Teale 1981",
+        "type": "article",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Teale 1981",
+        "type": "article",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Vane 2001",
+        "type": "article",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Selby 1998",
+        "type": "book",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Finch 1967",
+        "type": "book",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Dray 1928",
+        "type": "book",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Lusk 1992",
+        "type": "article",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Sorley 2011",
+        "type": "article",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Herald, 10 Jun 1882",
+        "type": "newspaper",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Commission Report 1883",
+        "type": "official paper",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Packet, 17 Mar 1883",
+        "type": "newspaper",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Herald, 17 Mar 1883",
+        "type": "newspaper",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Wray 1969",
+        "type": "article",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Commission Report 1883",
+        "type": "official paper",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Teale 1981",
+        "type": "article",
+        "section": "The fire and the press"
+      },
+      {
+        "source": "Packet, 6 Oct 1883",
+        "type": "newspaper",
+        "section": "The election"
+      },
+      {
+        "source": "Herald, 27 Oct 1883",
+        "type": "newspaper",
+        "section": "The election"
+      },
+      {
+        "source": "Keane 1949",
+        "type": "book",
+        "section": "The election"
+      },
+      {
+        "source": "Harle 1961",
+        "type": "book",
+        "section": "The election"
+      },
+      {
+        "source": "Crewe 1995",
+        "type": "article",
+        "section": "The election"
+      },
+      {
+        "source": "Ruddock 1990",
+        "type": "book",
+        "section": "The election"
+      },
+      {
+        "source": "Debates 1884",
+        "type": "official paper",
+        "section": "The election"
+      },
+      {
+        "source": "Harle 1961",
+        "type": "book",
+        "section": "The election"
+      },
+      {
+        "source": "Herald, 24 May 1884",
+        "type": "newspaper",
+        "section": "The election"
+      },
+      {
+        "source": "Tarn 1971",
+        "type": "book",
+        "section": "Conclusion"
+      },
+      {
+        "source": "Denny 2019",
+        "type": "article",
+        "section": "Conclusion"
+      },
+      {
+        "source": "Quill 2014",
+        "type": "article",
+        "section": "Conclusion"
+      },
+      {
+        "source": "Sorley 2011",
+        "type": "article",
+        "section": "Conclusion"
+      },
+      {
+        "source": "Dunne v School Board (1886)",
+        "type": "law report",
+        "section": "Conclusion"
+      },
+      {
+        "source": "Amis 2017",
+        "type": "book",
+        "section": "Conclusion"
+      }
+    ]
+  }
+}

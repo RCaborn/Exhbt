@@ -1,0 +1,14 @@
+{
+  "kind": "K08",
+  "subject": "Media and film",
+  "finding": "Channel A gave 58% of its time to politics and world news, Channel C 23%, while crime took 13% on A and 29% on C.",
+  "numbers": [
+    "58%",
+    "31%",
+    "23%",
+    "13%",
+    "29%"
+  ],
+  "must": "Each channel's time split into the eight topics as shares that sum to 100%, three stacked bars side by side, worked out from the seconds.",
+  "wrong": "Counting items in place of seconds, or adding the three channels together in one pie."
+}

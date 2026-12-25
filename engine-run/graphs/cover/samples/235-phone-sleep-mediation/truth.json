@@ -1,0 +1,15 @@
+{
+ "kind": "K35",
+ "subject": "Psychology",
+ "finding": "Phone use at night is linked to weaker concentration mainly through worse sleep (indirect effect −0.20, 95% interval −0.28 to −0.12).",
+ "numbers": [
+  "−0.37",
+  "0.53",
+  "−0.09",
+  "−0.29",
+  "−0.20",
+  "−0.28 to −0.12"
+ ],
+ "must": "Three named boxes, phone use, sleep and concentration, with arrows from phone to sleep to concentration and straight from phone to concentration, each arrow carrying its coefficient and the direct one shown as not clear of zero.",
+ "wrong": "A bar chart of the average answer to each item, a correlation heat map, or arrows with the signs lost or pointing the wrong way."
+}

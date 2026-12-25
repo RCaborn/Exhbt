@@ -1,0 +1,15 @@
+{
+ "kind": "K23",
+ "subject": "Agriculture",
+ "finding": "The top field is sandy loam and the river field is mostly clay loam, with 28% clay on average against 11%.",
+ "numbers": [
+  "30",
+  "64% sand",
+  "11% clay",
+  "34% sand",
+  "28% clay",
+  "12 of 14"
+ ],
+ "must": "A triangle with sand, silt and clay on its three sides, a point for each of the 30 samples, the two fields told apart, and ideally the texture classes marked.",
+ "wrong": "A stacked bar of the two averages, or a scatter of sand against clay with no silt, which hides the spread and the texture classes."
+}

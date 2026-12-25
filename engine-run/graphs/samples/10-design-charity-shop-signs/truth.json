@@ -1,0 +1,50 @@
+{
+  "title": "Finding the way in: new signs for a charity shop",
+  "subject": "Graphic design",
+  "level": "BA Graphic Design, year 2 (Level 5)",
+  "findings": [
+    {
+      "finding": "With the new signs, five of six people found the opening hours in ten seconds. With the old window, one of six did.",
+      "numbers": {
+        "old window": "1 of 6",
+        "new signs": "5 of 6",
+        "time limit in seconds": 10,
+        "people altogether": 12
+      },
+      "columns": [
+        "the two result lines above Table 1"
+      ],
+      "source": "report.md, Did it work?"
+    },
+    {
+      "finding": "The design moved the hours from a small card at the bottom right of a crowded window to one panel beside the door handle.",
+      "numbers": {},
+      "columns": [
+        "Figure 1 and Figure 3 as described in words"
+      ],
+      "source": "report.md, What was there before; The final design"
+    }
+  ],
+  "mustNotSay": [
+    "Any percentage (17%, 83%) or \"five times better\": six people a side is too few, and the student says so",
+    "The same people were tested twice (they were twelve different people)",
+    "More customers, more sales or more donations",
+    "How long anyone took on average (only made it or not was written down)",
+    "Everybody could read the signs, or that they are accessible (not tested with wheelchair users)"
+  ],
+  "goodForms": [
+    "Twelve small figures in two rows of six, old window over new signs, the ones who found the hours filled in and the rest in outline, with the count printed at the end of each row.",
+    "A plain before-and-after pair of the student's own photos, with a line from the old place of the hours to the new one. It needs the pictures, so ask for them and never make them up."
+  ],
+  "tricky": "The numbers are two counts out of six, one of them the headline, given in digits and in words. A bar chart of percentages would make a tiny test look like a survey. The real work is in pictures the reader can't see. Figure numbers, a page number (14) and '10s' next to 'ten seconds' are the only other figures in the text.",
+  "data": {
+    "oldWindow": {
+      "found": 1,
+      "people": 6
+    },
+    "newSigns": {
+      "found": 5,
+      "people": 6
+    }
+  }
+}

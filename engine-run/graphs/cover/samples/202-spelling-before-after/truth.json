@@ -1,0 +1,13 @@
+{
+  "kind": "K02",
+  "subject": "Education",
+  "finding": "The class average on a 40-word spelling test rose from 19.2 to 24.2 over eight weeks, and 19 of 25 pupils improved.",
+  "numbers": [
+    "19.2",
+    "24.2",
+    "19",
+    "25"
+  ],
+  "must": "Each of the 25 pupils' before and after scores joined by a line, or two marks for each pupil, with the two averages readable.",
+  "wrong": "Two separate bars for the averages with the pairing lost, or counting the absent pupil's missing score as zero."
+}

@@ -1,0 +1,633 @@
+ticket,opened,category,from,minutes_to_close
+HD40211,22/09/2025 08:30,Phone extension,Student,51
+HD40212,22/09/2025 08:38,Wi-Fi on own device,Staff,49
+HD40213,22/09/2025 08:57,Shared drive access,Staff,24
+HD40214,22/09/2025 09:40,Software request,Student,65
+HD40215,22/09/2025 09:46,Shared drive access,Student,270
+HD40216,22/09/2025 10:44,Wi-Fi on own device,Staff,39
+HD40217,22/09/2025 10:50,Web page edit,Student,77
+HD40218,22/09/2025 11:05,Password reset,Student,8
+HD40219,22/09/2025 11:46,Password reset,Student,6
+HD40220,22/09/2025 11:53,Accessibility software,Student,71
+HD40221,22/09/2025 12:38,Projector,Student,115
+HD40222,22/09/2025 12:55,Card reader,Student,63
+HD40223,22/09/2025 13:09,Video calls,Student,5
+HD40224,22/09/2025 13:28,Password reset,Student,8
+HD40225,22/09/2025 13:36,Password reset,Student,11
+HD40226,22/09/2025 13:40,Video calls,Staff,31
+HD40227,22/09/2025 13:46,Video calls,Staff,27
+HD40228,22/09/2025 14:02,Password reset,Staff,4
+HD40229,22/09/2025 14:42,Wi-Fi on own device,Student,67
+HD40230,22/09/2025 16:08,Projector,Student,37
+HD40231,22/09/2025 16:15,Password reset,Staff,9
+HD40232,22/09/2025 16:19,Password reset,Staff,5
+HD40233,22/09/2025 16:36,Virtual desktop,Student,22
+HD40234,22/09/2025 17:08,Password reset,Student,4
+HD40235,22/09/2025 17:40,Backup,Student,17
+HD40236,22/09/2025 17:41,Password reset,Student,2
+HD40237,22/09/2025 17:58,Printer queue,Student,51
+HD40238,23/09/2025 08:45,Shared drive access,Student,5
+HD40239,23/09/2025 09:02,Phone extension,Student,20
+HD40240,23/09/2025 09:39,Password reset,Student,15
+HD40241,23/09/2025 09:51,Password reset,Student,6
+HD40242,23/09/2025 11:01,Lab software licence,Student,59
+HD40243,23/09/2025 11:17,Wi-Fi on own device,Student,35
+HD40244,23/09/2025 11:45,Virtual desktop,Student,15
+HD40245,23/09/2025 12:04,Printer queue,Student,64
+HD40246,23/09/2025 12:50,Timetable app,Student,57
+HD40247,23/09/2025 13:18,Exam software,Staff,40
+HD40248,23/09/2025 13:38,Wi-Fi on own device,Student,
+HD40249,23/09/2025 13:38,Card reader,Staff,59
+HD40250,23/09/2025 13:42,Printer queue,Student,21
+HD40251,23/09/2025 14:12,Lab software licence,Staff,79
+HD40252,23/09/2025 14:18,Virtual desktop,Staff,45
+HD40253,23/09/2025 14:18,Timetable app,Staff,381
+HD40254,23/09/2025 14:24,Printer queue,Student,60
+HD40255,23/09/2025 14:34,Password reset,Student,4
+HD40256,23/09/2025 14:35,Shared drive access,Student,19
+HD40257,23/09/2025 14:58,Password reset,Staff,5
+HD40258,23/09/2025 15:34,Password reset,Staff,9
+HD40259,23/09/2025 16:07,Shared drive access,Student,34
+HD40260,23/09/2025 16:37,Printer queue,Student,32
+HD40261,23/09/2025 17:44,Library login,Student,37
+HD40262,24/09/2025 08:52,Accessibility software,Student,70
+HD40263,24/09/2025 09:34,Printer queue,Student,20
+HD40264,24/09/2025 10:18,Library login,Student,29
+HD40265,24/09/2025 10:22,Email quota,Staff,16
+HD40266,24/09/2025 11:26,Password reset,Student,12
+HD40267,24/09/2025 11:57,Shared drive access,Student,37
+HD40268,24/09/2025 11:58,Timetable app,Student,39
+HD40269,24/09/2025 12:06,Projector,Student,33
+HD40270,24/09/2025 12:16,Second monitor,Student,71
+HD40271,24/09/2025 12:26,Wi-Fi on own device,Student,153
+HD40272,24/09/2025 12:42,Library login,Student,100
+HD40273,24/09/2025 13:50,Timetable app,Student,29
+HD40274,24/09/2025 14:01,Password reset,Student,20
+HD40275,24/09/2025 14:04,Password reset,Student,9
+HD40276,24/09/2025 15:07,Password reset,Student,13
+HD40277,24/09/2025 15:08,Lab software licence,Student,17
+HD40278,24/09/2025 15:27,Video calls,Staff,26
+HD40279,24/09/2025 16:03,Password reset,Staff,38
+HD40280,24/09/2025 16:06,Password reset,Student,2
+HD40281,24/09/2025 17:00,Printer queue,Staff,45
+HD40282,24/09/2025 17:03,Printer queue,Staff,87
+HD40283,24/09/2025 17:14,Wi-Fi on own device,Staff,18
+HD40284,24/09/2025 17:18,Printer queue,Staff,36
+HD40285,24/09/2025 17:31,Library login,Student,108
+HD40286,25/09/2025 08:51,Card reader,Student,47
+HD40287,25/09/2025 10:05,Virtual desktop,Staff,35
+HD40288,25/09/2025 10:56,Room booking,Student,15
+HD40289,25/09/2025 11:47,Printer queue,Student,53
+HD40290,25/09/2025 12:57,Printer queue,Student,23
+HD40291,25/09/2025 13:33,Printer queue,Student,21
+HD40292,25/09/2025 13:43,Shared drive access,Student,31
+HD40293,25/09/2025 13:44,Password reset,Student,15
+HD40294,25/09/2025 14:55,Printer queue,Staff,27
+HD40295,25/09/2025 15:38,Email quota,Staff,59
+HD40296,25/09/2025 15:41,Printer queue,Student,63
+HD40297,25/09/2025 16:05,Library login,Student,38
+HD40298,25/09/2025 17:06,Projector,Student,68
+HD40299,25/09/2025 17:09,Wi-Fi on own device,Staff,22
+HD40300,25/09/2025 17:37,Wi-Fi on own device,Staff,14
+HD40301,25/09/2025 17:55,Projector,Student,31
+HD40302,26/09/2025 08:50,Password reset,Student,8
+HD40303,26/09/2025 08:55,Second monitor,Student,230
+HD40304,26/09/2025 09:01,Lab software licence,Student,155
+HD40305,26/09/2025 09:34,Password reset,Student,17
+HD40306,26/09/2025 10:19,Password reset,Student,4
+HD40307,26/09/2025 10:42,Password reset,Student,6
+HD40308,26/09/2025 12:18,Password reset,Student,28
+HD40309,26/09/2025 12:54,Wi-Fi on own device,Staff,40
+HD40310,26/09/2025 14:15,Password reset,Student,12
+HD40311,26/09/2025 16:32,Printer queue,Student,30
+HD40312,26/09/2025 16:41,Library login,Student,100
+HD40313,26/09/2025 16:58,Printer queue,Student,10
+HD40314,26/09/2025 17:35,Virtual desktop,Student,40
+HD40315,29/09/2025 08:57,Printer queue,Student,39
+HD40316,29/09/2025 09:51,Wi-Fi on own device,Student,16
+HD40317,29/09/2025 09:58,Printer queue,Student,82
+HD40318,29/09/2025 10:37,Password reset,Student,22
+HD40319,29/09/2025 11:23,Password reset,Student,14
+HD40320,29/09/2025 11:27,Projector,Student,52
+HD40321,29/09/2025 11:55,Password reset,Staff,37
+HD40322,29/09/2025 12:11,Wi-Fi on own device,Staff,57
+HD40323,29/09/2025 12:43,Password reset,Student,8
+HD40324,29/09/2025 13:01,Lab software licence,Staff,99
+HD40325,29/09/2025 13:28,Shared drive access,Student,105
+HD40326,29/09/2025 13:36,Password reset,Staff,6
+HD40327,29/09/2025 13:42,Timetable app,Staff,69
+HD40328,29/09/2025 14:25,Timetable app,Staff,80
+HD40329,29/09/2025 14:27,Password reset,Staff,11
+HD40330,29/09/2025 15:47,Password reset,Student,13
+HD40331,29/09/2025 15:53,Timetable app,Student,68
+HD40332,29/09/2025 15:57,Password reset,Student,17
+HD40333,29/09/2025 16:24,Password reset,Student,8
+HD40334,29/09/2025 17:01,Password reset,Student,15
+HD40335,29/09/2025 17:12,Password reset,Staff,15
+HD40336,29/09/2025 17:54,Shared drive access,Student,32
+HD40337,30/09/2025 08:47,Wi-Fi on own device,Student,16
+HD40338,30/09/2025 10:43,Password reset,Student,11
+HD40339,30/09/2025 10:50,Printer queue,Staff,31
+HD40340,30/09/2025 11:10,Wi-Fi on own device,Student,35
+HD40341,30/09/2025 11:51,Password reset,Student,17
+HD40342,30/09/2025 13:00,Projector,Student,20
+HD40343,30/09/2025 13:00,Printer queue,Staff,69
+HD40344,30/09/2025 13:27,Password reset,Student,33
+HD40345,30/09/2025 13:47,Keyboard or mouse,Student,12
+HD40346,30/09/2025 14:04,Password reset,Student,16
+HD40347,30/09/2025 15:12,Lab software licence,Student,63
+HD40348,30/09/2025 15:44,Keyboard or mouse,Staff,7
+HD40349,30/09/2025 16:42,Password reset,Staff,
+HD40350,30/09/2025 17:44,Printer queue,Student,56
+HD40351,30/09/2025 17:59,Card reader,Staff,56
+HD40352,01/10/2025 08:53,Password reset,Student,16
+HD40353,01/10/2025 10:21,Printer queue,Staff,42
+HD40354,01/10/2025 10:53,Password reset,Student,7
+HD40355,01/10/2025 10:54,Email quota,Staff,17
+HD40356,01/10/2025 11:01,Password reset,Staff,10
+HD40357,01/10/2025 11:03,Password reset,Staff,10
+HD40358,01/10/2025 11:40,Password reset,Student,5
+HD40359,01/10/2025 11:54,Shared drive access,Student,149
+HD40360,01/10/2025 12:22,Exam software,Student,32
+HD40361,01/10/2025 12:54,Printer queue,Staff,11
+HD40362,01/10/2025 13:08,Shared drive access,Student,40
+HD40363,01/10/2025 13:19,Timetable app,Staff,21
+HD40364,01/10/2025 13:47,Email quota,Student,14
+HD40365,01/10/2025 14:10,Exam software,Staff,76
+HD40366,01/10/2025 14:49,Projector,Student,131
+HD40367,01/10/2025 15:00,Password reset,Student,12
+HD40368,01/10/2025 15:24,Printer queue,Student,35
+HD40369,01/10/2025 15:28,Password reset,Student,3
+HD40370,01/10/2025 15:51,Wi-Fi on own device,Student,62
+HD40371,01/10/2025 16:20,Phone extension,Student,74
+HD40372,01/10/2025 16:56,Wi-Fi on own device,Student,25
+HD40373,01/10/2025 17:53,Password reset,Student,4
+HD40374,02/10/2025 08:37,Password reset,Student,5
+HD40375,02/10/2025 09:42,Room booking,Student,59
+HD40376,02/10/2025 11:43,Wi-Fi on own device,Staff,20
+HD40377,02/10/2025 12:11,Exam software,Staff,42
+HD40378,02/10/2025 12:12,Email quota,Staff,26
+HD40379,02/10/2025 13:41,Password reset,Student,4
+HD40380,02/10/2025 13:46,Password reset,Staff,6
+HD40381,02/10/2025 15:12,Projector,Staff,4
+HD40382,02/10/2025 15:16,Printer queue,Staff,15
+HD40383,02/10/2025 15:26,Printer queue,Staff,123
+HD40384,02/10/2025 15:55,Timetable app,Staff,5
+HD40385,02/10/2025 15:59,Password reset,Student,4
+HD40386,02/10/2025 16:15,Shared drive access,Student,27
+HD40387,02/10/2025 16:40,Password reset,Staff,10
+HD40388,02/10/2025 16:43,Timetable app,Student,49
+HD40389,02/10/2025 17:00,Library login,Student,61
+HD40390,02/10/2025 17:15,Password reset,Student,
+HD40391,02/10/2025 17:19,Password reset,Student,21
+HD40392,02/10/2025 17:35,Printer queue,Student,70
+HD40393,03/10/2025 08:35,Password reset,Staff,38
+HD40394,03/10/2025 08:50,Printer queue,Student,27
+HD40395,03/10/2025 09:24,Printer queue,Student,48
+HD40396,03/10/2025 09:45,Second monitor,Student,50
+HD40397,03/10/2025 12:44,Password reset,Staff,8
+HD40398,03/10/2025 13:00,Printer queue,Student,18
+HD40399,03/10/2025 14:02,Password reset,Staff,16
+HD40400,03/10/2025 14:45,Printer queue,Student,57
+HD40401,03/10/2025 15:52,Wi-Fi on own device,Student,28
+HD40402,03/10/2025 16:54,Wi-Fi on own device,Staff,10
+HD40403,03/10/2025 17:10,Password reset,Staff,7
+HD40404,03/10/2025 17:41,Password reset,Staff,13
+HD40405,03/10/2025 17:54,Password reset,Student,16
+HD40406,06/10/2025 08:49,Shared drive access,Staff,117
+HD40407,06/10/2025 10:26,Wi-Fi on own device,Student,52
+HD40408,06/10/2025 10:30,Password reset,Staff,17
+HD40409,06/10/2025 11:26,Timetable app,Student,29
+HD40410,06/10/2025 11:59,Password reset,Student,9
+HD40411,06/10/2025 12:18,Printer queue,Student,108
+HD40412,06/10/2025 12:19,Printer queue,Staff,23
+HD40413,06/10/2025 12:40,Shared drive access,Staff,18
+HD40414,06/10/2025 13:35,Password reset,Student,6
+HD40415,06/10/2025 13:48,Password reset,Staff,2
+HD40416,06/10/2025 14:43,Card reader,Student,26
+HD40417,06/10/2025 14:44,Printer queue,Student,22
+HD40418,06/10/2025 16:24,Timetable app,Staff,56
+HD40419,07/10/2025 08:55,Password reset,Student,11
+HD40420,07/10/2025 10:17,Email quota,Student,19
+HD40421,07/10/2025 10:48,Password reset,Staff,13
+HD40422,07/10/2025 11:45,Shared drive access,Student,45
+HD40423,07/10/2025 12:10,Password reset,Staff,3
+HD40424,07/10/2025 12:50,Printer queue,Student,181
+HD40425,07/10/2025 12:56,Timetable app,Staff,40
+HD40426,07/10/2025 13:01,Wi-Fi on own device,Staff,122
+HD40427,07/10/2025 13:02,Password reset,Student,10
+HD40428,07/10/2025 14:16,Timetable app,Student,26
+HD40429,07/10/2025 15:06,Printer queue,Student,94
+HD40430,07/10/2025 15:09,Wi-Fi on own device,Student,68
+HD40431,07/10/2025 15:30,Printer queue,Student,49
+HD40432,07/10/2025 15:36,Password reset,Student,10
+HD40433,07/10/2025 15:54,Wi-Fi on own device,Student,34
+HD40434,07/10/2025 16:29,Password reset,Staff,5
+HD40435,07/10/2025 17:10,Shared drive access,Student,23
+HD40436,07/10/2025 17:23,Password reset,Student,3
+HD40437,07/10/2025 17:32,Projector,Student,6
+HD40438,08/10/2025 08:46,Shared drive access,Student,20
+HD40439,08/10/2025 09:20,Library login,Staff,52
+HD40440,08/10/2025 09:50,Password reset,Staff,8
+HD40441,08/10/2025 09:58,Wi-Fi on own device,Student,18
+HD40442,08/10/2025 10:19,Wi-Fi on own device,Student,73
+HD40443,08/10/2025 11:57,Virtual desktop,Staff,43
+HD40444,08/10/2025 12:18,Second monitor,Student,21
+HD40445,08/10/2025 13:16,Password reset,Staff,5
+HD40446,08/10/2025 14:00,Password reset,Student,
+HD40447,08/10/2025 16:01,Exam software,Student,49
+HD40448,08/10/2025 16:44,Wi-Fi on own device,Staff,47
+HD40449,09/10/2025 08:51,Shared drive access,Student,43
+HD40450,09/10/2025 09:18,Password reset,Staff,6
+HD40451,09/10/2025 09:30,Wi-Fi on own device,Student,65
+HD40452,09/10/2025 09:32,Password reset,Student,19
+HD40453,09/10/2025 09:32,Shared drive access,Staff,52
+HD40454,09/10/2025 09:39,Laptop loan,Staff,40
+HD40455,09/10/2025 10:35,Printer queue,Staff,31
+HD40456,09/10/2025 11:07,Shared drive access,Staff,89
+HD40457,09/10/2025 11:14,Email quota,Student,58
+HD40458,09/10/2025 12:14,Password reset,Staff,4
+HD40459,09/10/2025 12:20,Wi-Fi on own device,Staff,13
+HD40460,09/10/2025 12:46,Timetable app,Student,
+HD40461,09/10/2025 12:56,Library login,Student,112
+HD40462,09/10/2025 13:28,Shared drive access,Student,16
+HD40463,09/10/2025 13:49,Password reset,Student,47
+HD40464,09/10/2025 14:55,Password reset,Staff,13
+HD40465,09/10/2025 15:23,Printer queue,Student,61
+HD40466,09/10/2025 15:42,Wi-Fi on own device,Student,34
+HD40467,09/10/2025 16:01,Keyboard or mouse,Student,11
+HD40468,09/10/2025 16:46,Shared drive access,Student,58
+HD40469,09/10/2025 17:02,Wi-Fi on own device,Staff,27
+HD40470,09/10/2025 17:53,Printer queue,Student,132
+HD40471,09/10/2025 17:56,Projector,Student,31
+HD40472,09/10/2025 17:58,Password reset,Staff,11
+HD40473,10/10/2025 08:32,Wi-Fi on own device,Student,69
+HD40474,10/10/2025 10:00,Password reset,Staff,17
+HD40475,10/10/2025 11:31,Printer queue,Staff,10
+HD40476,10/10/2025 13:34,Password reset,Student,15
+HD40477,10/10/2025 13:40,Library login,Staff,25
+HD40478,10/10/2025 13:54,Room booking,Staff,38
+HD40479,10/10/2025 14:51,Printer queue,Student,177
+HD40480,10/10/2025 15:58,Email quota,Student,42
+HD40481,10/10/2025 16:01,Card reader,Student,58
+HD40482,10/10/2025 16:39,Web page edit,Staff,54
+HD40483,10/10/2025 17:45,Password reset,Student,11
+HD40484,13/10/2025 08:49,Shared drive access,Student,36
+HD40485,13/10/2025 09:03,Password reset,Student,20
+HD40486,13/10/2025 09:12,Wi-Fi on own device,Student,30
+HD40487,13/10/2025 10:42,Printer queue,Student,15
+HD40488,13/10/2025 10:53,Timetable app,Student,
+HD40489,13/10/2025 12:01,Projector,Staff,62
+HD40490,13/10/2025 12:49,Password reset,Staff,6
+HD40491,13/10/2025 13:03,Password reset,Staff,15
+HD40492,13/10/2025 13:25,Password reset,Student,30
+HD40493,13/10/2025 13:38,Password reset,Staff,8
+HD40494,13/10/2025 15:03,Password reset,Student,4
+HD40495,13/10/2025 15:15,Video calls,Student,20
+HD40496,13/10/2025 15:42,Second monitor,Student,12
+HD40497,13/10/2025 17:10,Library login,Student,47
+HD40498,13/10/2025 17:37,Password reset,Student,24
+HD40499,13/10/2025 17:52,Lab software licence,Staff,50
+HD40500,14/10/2025 08:31,Wi-Fi on own device,Student,63
+HD40501,14/10/2025 08:55,Email quota,Staff,69
+HD40502,14/10/2025 08:57,Password reset,Student,31
+HD40503,14/10/2025 09:24,Printer queue,Student,118
+HD40504,14/10/2025 09:44,Wi-Fi on own device,Student,40
+HD40505,14/10/2025 09:56,Password reset,Student,17
+HD40506,14/10/2025 09:58,Timetable app,Student,9
+HD40507,14/10/2025 10:27,Printer queue,Student,39
+HD40508,14/10/2025 10:28,Printer queue,Student,56
+HD40509,14/10/2025 10:31,Password reset,Staff,3
+HD40510,14/10/2025 10:48,Password reset,Student,7
+HD40511,14/10/2025 11:17,Printer queue,Staff,24
+HD40512,14/10/2025 11:53,Wi-Fi on own device,Student,25
+HD40513,14/10/2025 12:40,Password reset,Student,9
+HD40514,14/10/2025 12:55,Card reader,Student,68
+HD40515,14/10/2025 13:19,Phone extension,Student,27
+HD40516,14/10/2025 13:25,Password reset,Student,20
+HD40517,14/10/2025 15:03,Wi-Fi on own device,Staff,89
+HD40518,14/10/2025 16:04,Virtual desktop,Student,17
+HD40519,14/10/2025 16:07,Printer queue,Staff,25
+HD40520,14/10/2025 17:21,Room booking,Student,12
+HD40521,14/10/2025 17:32,Password reset,Student,25
+HD40522,15/10/2025 08:38,Timetable app,Student,34
+HD40523,15/10/2025 08:46,Password reset,Student,3
+HD40524,15/10/2025 09:04,Password reset,Student,4
+HD40525,15/10/2025 09:58,Password reset,Student,4
+HD40526,15/10/2025 10:08,Shared drive access,Staff,28
+HD40527,15/10/2025 10:48,Shared drive access,Student,30
+HD40528,15/10/2025 11:06,Password reset,Student,10
+HD40529,15/10/2025 11:38,Printer queue,Student,62
+HD40530,15/10/2025 11:52,Password reset,Student,9
+HD40531,15/10/2025 11:56,Wi-Fi on own device,Staff,60
+HD40532,15/10/2025 12:04,Password reset,Student,9
+HD40533,15/10/2025 12:44,Wi-Fi on own device,Student,59
+HD40534,15/10/2025 14:10,Password reset,Staff,7
+HD40535,15/10/2025 14:49,Password reset,Staff,7
+HD40536,15/10/2025 15:15,Email quota,Student,18
+HD40537,15/10/2025 15:52,Password reset,Student,17
+HD40538,15/10/2025 16:10,Password reset,Student,5
+HD40539,15/10/2025 16:25,Password reset,Student,11
+HD40540,15/10/2025 16:45,Password reset,Student,7
+HD40541,15/10/2025 17:43,Software request,Staff,16
+HD40542,15/10/2025 17:56,Password reset,Student,8
+HD40543,16/10/2025 08:40,Password reset,Student,4
+HD40544,16/10/2025 10:24,Printer queue,Student,21
+HD40545,16/10/2025 10:36,Printer queue,Student,
+HD40546,16/10/2025 10:43,Printer queue,Student,30
+HD40547,16/10/2025 10:50,Wi-Fi on own device,Student,89
+HD40548,16/10/2025 11:11,Printer queue,Student,29
+HD40549,16/10/2025 11:26,Password reset,Student,1
+HD40550,16/10/2025 11:30,Wi-Fi on own device,Student,59
+HD40551,16/10/2025 11:48,Wi-Fi on own device,Student,55
+HD40552,16/10/2025 12:43,Shared drive access,Staff,13
+HD40553,16/10/2025 12:48,Printer queue,Student,22
+HD40554,16/10/2025 13:05,Password reset,Student,2
+HD40555,16/10/2025 13:22,Printer queue,Student,34
+HD40556,16/10/2025 14:05,Printer queue,Staff,32
+HD40557,16/10/2025 14:38,Wi-Fi on own device,Student,157
+HD40558,16/10/2025 14:50,Video calls,Student,43
+HD40559,16/10/2025 15:48,Wi-Fi on own device,Student,31
+HD40560,16/10/2025 16:49,Printer queue,Staff,86
+HD40561,16/10/2025 17:37,Shared drive access,Staff,
+HD40562,16/10/2025 17:39,Password reset,Student,3
+HD40563,16/10/2025 17:56,Printer queue,Student,77
+HD40564,16/10/2025 17:59,Lab software licence,Student,97
+HD40565,17/10/2025 08:30,Wi-Fi on own device,Student,
+HD40566,17/10/2025 09:58,Password reset,Student,6
+HD40567,17/10/2025 10:16,Data recovery,Student,38
+HD40568,17/10/2025 10:33,Timetable app,Student,41
+HD40569,17/10/2025 10:35,Wi-Fi on own device,Staff,45
+HD40570,17/10/2025 10:36,Password reset,Student,15
+HD40571,17/10/2025 10:45,Lab software licence,Student,33
+HD40572,17/10/2025 11:00,Virtual desktop,Student,17
+HD40573,17/10/2025 11:19,Password reset,Student,11
+HD40574,17/10/2025 11:23,Password reset,Student,13
+HD40575,17/10/2025 11:49,Timetable app,Student,70
+HD40576,17/10/2025 12:17,Video calls,Student,72
+HD40577,17/10/2025 12:35,Wi-Fi on own device,Student,63
+HD40578,17/10/2025 12:53,Laptop loan,Student,179
+HD40579,17/10/2025 13:06,Email quota,Student,43
+HD40580,17/10/2025 13:48,Wi-Fi on own device,Student,43
+HD40581,17/10/2025 15:31,Shared drive access,Student,51
+HD40582,17/10/2025 15:36,Wi-Fi on own device,Staff,53
+HD40583,17/10/2025 16:03,Printer queue,Staff,20
+HD40584,17/10/2025 17:07,Printer queue,Student,135
+HD40585,20/10/2025 08:44,Printer queue,Student,85
+HD40586,20/10/2025 09:15,Shared drive access,Student,44
+HD40587,20/10/2025 09:49,Library login,Student,130
+HD40588,20/10/2025 10:01,Printer queue,Staff,40
+HD40589,20/10/2025 11:19,Wi-Fi on own device,Student,32
+HD40590,20/10/2025 11:25,Software request,Student,16
+HD40591,20/10/2025 11:48,Password reset,Student,8
+HD40592,20/10/2025 12:15,Printer queue,Student,13
+HD40593,20/10/2025 12:28,Video calls,Staff,72
+HD40594,20/10/2025 13:03,Password reset,Student,15
+HD40595,20/10/2025 13:24,Printer queue,Student,20
+HD40596,20/10/2025 14:22,Shared drive access,Student,
+HD40597,20/10/2025 14:30,Library login,Staff,36
+HD40598,20/10/2025 15:58,Shared drive access,Student,44
+HD40599,20/10/2025 16:13,Shared drive access,Student,27
+HD40600,20/10/2025 17:06,Wi-Fi on own device,Student,31
+HD40601,20/10/2025 17:12,Password reset,Student,13
+HD40602,20/10/2025 17:20,Printer queue,Student,54
+HD40603,20/10/2025 17:36,Printer queue,Student,143
+HD40604,21/10/2025 08:54,Password reset,Student,8
+HD40605,21/10/2025 09:20,Password reset,Student,38
+HD40606,21/10/2025 09:52,Library login,Staff,86
+HD40607,21/10/2025 09:57,Printer queue,Student,39
+HD40608,21/10/2025 09:58,Wi-Fi on own device,Student,26
+HD40609,21/10/2025 09:59,Second monitor,Staff,4
+HD40610,21/10/2025 10:08,Laptop loan,Student,12
+HD40611,21/10/2025 10:31,Wi-Fi on own device,Student,85
+HD40612,21/10/2025 11:02,Shared drive access,Student,72
+HD40613,21/10/2025 11:10,Printer queue,Staff,41
+HD40614,21/10/2025 11:17,Shared drive access,Student,38
+HD40615,21/10/2025 11:25,Projector,Student,26
+HD40616,21/10/2025 12:43,Card reader,Staff,61
+HD40617,21/10/2025 13:02,Printer queue,Staff,43
+HD40618,21/10/2025 13:48,Printer queue,Student,51
+HD40619,21/10/2025 14:26,Projector,Staff,97
+HD40620,21/10/2025 14:27,Password reset,Staff,3
+HD40621,21/10/2025 15:39,Printer queue,Staff,24
+HD40622,21/10/2025 16:11,Printer queue,Staff,33
+HD40623,21/10/2025 16:41,Password reset,Student,8
+HD40624,21/10/2025 16:42,Wi-Fi on own device,Staff,30
+HD40625,21/10/2025 17:30,Lab software licence,Staff,30
+HD40626,22/10/2025 08:51,Software request,Student,78
+HD40627,22/10/2025 09:00,Printer queue,Staff,23
+HD40628,22/10/2025 09:02,Printer queue,Student,153
+HD40629,22/10/2025 11:22,Printer queue,Student,26
+HD40630,22/10/2025 12:03,Password reset,Student,14
+HD40631,22/10/2025 12:07,Virtual desktop,Student,34
+HD40632,22/10/2025 13:03,Password reset,Student,8
+HD40633,22/10/2025 13:45,Wi-Fi on own device,Staff,62
+HD40634,22/10/2025 14:05,Projector,Staff,40
+HD40635,22/10/2025 14:12,Email quota,Staff,48
+HD40636,22/10/2025 14:42,Printer queue,Staff,24
+HD40637,22/10/2025 15:42,Wi-Fi on own device,Staff,76
+HD40638,22/10/2025 15:50,Lab software licence,Staff,90
+HD40639,22/10/2025 16:10,Password reset,Student,9
+HD40640,22/10/2025 17:26,Laptop loan,Student,87
+HD40641,23/10/2025 08:49,Projector,Staff,8
+HD40642,23/10/2025 08:52,Printer queue,Student,24
+HD40643,23/10/2025 09:52,Printer queue,Student,58
+HD40644,23/10/2025 10:25,Printer queue,Student,41
+HD40645,23/10/2025 10:25,Email quota,Staff,19
+HD40646,23/10/2025 12:08,Shared drive access,Staff,49
+HD40647,23/10/2025 13:00,Shared drive access,Student,25
+HD40648,23/10/2025 13:32,Virtual desktop,Student,71
+HD40649,23/10/2025 13:32,Password reset,Student,6
+HD40650,23/10/2025 13:35,Wi-Fi on own device,Student,86
+HD40651,23/10/2025 13:40,Printer queue,Student,33
+HD40652,23/10/2025 14:28,Virtual desktop,Student,34
+HD40653,23/10/2025 14:28,Password reset,Staff,49
+HD40654,23/10/2025 15:15,Printer queue,Student,13
+HD40655,23/10/2025 16:56,Web page edit,Staff,41
+HD40656,23/10/2025 17:44,Password reset,Student,5
+HD40657,23/10/2025 17:46,Password reset,Student,3
+HD40658,23/10/2025 17:49,Password reset,Student,11
+HD40659,24/10/2025 08:51,Password reset,Student,5
+HD40660,24/10/2025 10:38,Lab software licence,Student,37
+HD40661,24/10/2025 11:27,Library login,Student,42
+HD40662,24/10/2025 12:35,Email quota,Staff,
+HD40663,24/10/2025 13:11,Wi-Fi on own device,Student,41
+HD40664,24/10/2025 13:21,Password reset,Student,2
+HD40665,24/10/2025 13:44,Password reset,Staff,8
+HD40666,24/10/2025 16:16,Wi-Fi on own device,Student,28
+HD40667,24/10/2025 16:33,Password reset,Student,5
+HD40668,24/10/2025 17:19,Printer queue,Staff,24
+HD40669,24/10/2025 17:53,Shared drive access,Staff,21
+HD40670,27/10/2025 08:47,Printer queue,Student,159
+HD40671,27/10/2025 08:49,Password reset,Staff,51
+HD40672,27/10/2025 08:55,Password reset,Student,5
+HD40673,27/10/2025 08:58,Wi-Fi on own device,Staff,132
+HD40674,27/10/2025 09:04,Printer queue,Staff,52
+HD40675,27/10/2025 09:08,Wi-Fi on own device,Student,42
+HD40676,27/10/2025 09:12,Printer queue,Staff,
+HD40677,27/10/2025 09:12,Printer queue,Student,8
+HD40678,27/10/2025 09:43,Password reset,Staff,2
+HD40679,27/10/2025 11:14,Password reset,Student,10
+HD40680,27/10/2025 11:49,Shared drive access,Student,145
+HD40681,27/10/2025 11:51,Laptop loan,Staff,14
+HD40682,27/10/2025 12:37,Printer queue,Student,31
+HD40683,27/10/2025 12:44,Wi-Fi on own device,Staff,10
+HD40684,27/10/2025 12:48,Password reset,Student,8
+HD40685,27/10/2025 12:59,Printer queue,Staff,39
+HD40686,27/10/2025 13:19,Library login,Student,18
+HD40687,27/10/2025 13:23,Library login,Staff,30
+HD40688,27/10/2025 14:22,Password reset,Student,4
+HD40689,27/10/2025 14:58,Printer queue,Student,27
+HD40690,27/10/2025 15:19,Password reset,Staff,4
+HD40691,27/10/2025 15:26,Email quota,Staff,13
+HD40692,27/10/2025 15:50,Printer queue,Staff,13
+HD40693,27/10/2025 16:36,Timetable app,Student,8
+HD40694,27/10/2025 16:37,Password reset,Student,23
+HD40695,27/10/2025 16:52,Password reset,Student,10
+HD40696,27/10/2025 17:13,Lab software licence,Student,33
+HD40697,27/10/2025 17:31,Printer queue,Student,43
+HD40698,28/10/2025 08:57,Room booking,Staff,15
+HD40699,28/10/2025 10:43,Shared drive access,Student,66
+HD40700,28/10/2025 10:51,Wi-Fi on own device,Staff,12
+HD40701,28/10/2025 11:05,Shared drive access,Student,11
+HD40702,28/10/2025 11:25,Password reset,Student,20
+HD40703,28/10/2025 11:26,Password reset,Staff,11
+HD40704,28/10/2025 12:24,Wi-Fi on own device,Student,17
+HD40705,28/10/2025 13:48,Shared drive access,Student,40
+HD40706,28/10/2025 14:10,Password reset,Staff,10
+HD40707,28/10/2025 14:15,Password reset,Staff,27
+HD40708,28/10/2025 15:28,Wi-Fi on own device,Student,62
+HD40709,28/10/2025 15:46,Password reset,Student,3
+HD40710,28/10/2025 15:56,Shared drive access,Student,20
+HD40711,28/10/2025 16:10,Password reset,Staff,2
+HD40712,28/10/2025 16:32,Password reset,Student,17
+HD40713,28/10/2025 16:58,Wi-Fi on own device,Student,78
+HD40714,28/10/2025 17:02,Password reset,Staff,8
+HD40715,28/10/2025 17:38,Printer queue,Student,22
+HD40716,29/10/2025 08:39,Password reset,Staff,21
+HD40717,29/10/2025 08:47,Projector,Student,35
+HD40718,29/10/2025 09:35,Shared drive access,Student,111
+HD40719,29/10/2025 09:42,Email quota,Student,42
+HD40720,29/10/2025 10:00,Wi-Fi on own device,Student,98
+HD40721,29/10/2025 10:22,Password reset,Student,3
+HD40722,29/10/2025 11:34,Password reset,Student,8
+HD40723,29/10/2025 12:30,Password reset,Staff,8
+HD40724,29/10/2025 12:44,Shared drive access,Student,12
+HD40725,29/10/2025 14:30,Lab software licence,Student,49
+HD40726,29/10/2025 14:34,Password reset,Student,20
+HD40727,29/10/2025 14:49,Password reset,Student,9
+HD40728,29/10/2025 14:51,Backup,Student,34
+HD40729,29/10/2025 15:05,Library login,Student,9
+HD40730,29/10/2025 16:20,Password reset,Student,9
+HD40731,29/10/2025 16:27,Password reset,Staff,13
+HD40732,29/10/2025 16:51,Printer queue,Student,18
+HD40733,29/10/2025 17:51,Video calls,Staff,13
+HD40734,30/10/2025 08:56,Password reset,Student,16
+HD40735,30/10/2025 09:17,Shared drive access,Student,47
+HD40736,30/10/2025 09:49,Wi-Fi on own device,Student,67
+HD40737,30/10/2025 10:53,Password reset,Staff,12
+HD40738,30/10/2025 12:39,Wi-Fi on own device,Student,25
+HD40739,30/10/2025 13:53,Projector,Staff,102
+HD40740,30/10/2025 14:48,Timetable app,Student,27
+HD40741,30/10/2025 15:05,Projector,Student,13
+HD40742,30/10/2025 15:48,Timetable app,Student,160
+HD40743,31/10/2025 08:44,Card reader,Student,45
+HD40744,31/10/2025 09:22,Password reset,Student,3
+HD40745,31/10/2025 10:01,Password reset,Student,9
+HD40746,31/10/2025 10:45,Printer queue,Staff,32
+HD40747,31/10/2025 11:18,Email quota,Staff,30
+HD40748,31/10/2025 11:36,Shared drive access,Student,103
+HD40749,31/10/2025 12:18,Wi-Fi on own device,Student,98
+HD40750,31/10/2025 12:22,Shared drive access,Student,
+HD40751,31/10/2025 12:36,Wi-Fi on own device,Student,41
+HD40752,31/10/2025 12:49,Printer queue,Staff,12
+HD40753,31/10/2025 14:02,Projector,Student,31
+HD40754,31/10/2025 14:05,Printer queue,Staff,27
+HD40755,31/10/2025 14:17,Wi-Fi on own device,Student,34
+HD40756,31/10/2025 14:38,Projector,Staff,
+HD40757,31/10/2025 15:03,Printer queue,Student,20
+HD40758,31/10/2025 15:55,Password reset,Student,20
+HD40759,31/10/2025 16:39,Exam software,Staff,54
+HD40760,31/10/2025 16:48,Shared drive access,Student,56
+HD40761,31/10/2025 17:06,Printer queue,Student,16
+HD40762,31/10/2025 17:26,Password reset,Student,8
+HD40763,31/10/2025 17:39,Shared drive access,Student,10
+HD40764,31/10/2025 17:55,Printer queue,Staff,8
+HD40765,03/11/2025 08:45,Phone extension,Staff,61
+HD40766,03/11/2025 08:59,Password reset,Staff,5
+HD40767,03/11/2025 09:16,Password reset,Student,2
+HD40768,03/11/2025 09:52,Printer queue,Staff,28
+HD40769,03/11/2025 10:09,Card reader,Student,21
+HD40770,03/11/2025 10:13,Lab software licence,Student,25
+HD40771,03/11/2025 10:37,Timetable app,Student,56
+HD40772,03/11/2025 10:45,Timetable app,Student,27
+HD40773,03/11/2025 10:54,Printer queue,Student,24
+HD40774,03/11/2025 11:22,Password reset,Staff,12
+HD40775,03/11/2025 12:02,Shared drive access,Staff,32
+HD40776,03/11/2025 12:38,Password reset,Student,13
+HD40777,03/11/2025 12:52,Password reset,Student,10
+HD40778,03/11/2025 13:19,Card reader,Student,37
+HD40779,03/11/2025 14:08,Exam software,Student,40
+HD40780,03/11/2025 15:14,Printer queue,Staff,52
+HD40781,03/11/2025 15:19,Wi-Fi on own device,Student,19
+HD40782,03/11/2025 16:27,Laptop loan,Staff,59
+HD40783,03/11/2025 17:00,Password reset,Student,6
+HD40784,03/11/2025 17:26,Password reset,Student,5
+HD40785,04/11/2025 08:47,Password reset,Student,11
+HD40786,04/11/2025 08:52,Printer queue,Student,58
+HD40787,04/11/2025 09:24,Printer queue,Student,21
+HD40788,04/11/2025 09:26,Library login,Staff,23
+HD40789,04/11/2025 11:36,Wi-Fi on own device,Student,50
+HD40790,04/11/2025 12:54,Wi-Fi on own device,Student,83
+HD40791,04/11/2025 13:24,Password reset,Student,13
+HD40792,04/11/2025 14:02,Printer queue,Staff,23
+HD40793,04/11/2025 14:48,Printer queue,Student,36
+HD40794,04/11/2025 14:52,Projector,Staff,20
+HD40795,04/11/2025 14:56,Password reset,Student,2
+HD40796,04/11/2025 15:09,Email quota,Staff,39
+HD40797,04/11/2025 15:17,Library login,Staff,28
+HD40798,04/11/2025 15:28,Shared drive access,Staff,20
+HD40799,04/11/2025 15:28,Password reset,Staff,3
+HD40800,04/11/2025 15:28,Password reset,Student,13
+HD40801,04/11/2025 15:38,Password reset,Staff,49
+HD40802,04/11/2025 15:53,Video calls,Student,45
+HD40803,05/11/2025 08:45,Timetable app,Student,56
+HD40804,05/11/2025 08:45,Password reset,Staff,6
+HD40805,05/11/2025 09:30,Wi-Fi on own device,Student,31
+HD40806,05/11/2025 09:41,Password reset,Student,7
+HD40807,05/11/2025 10:10,Wi-Fi on own device,Student,37
+HD40808,05/11/2025 10:23,Password reset,Student,16
+HD40809,05/11/2025 10:34,Timetable app,Student,81
+HD40810,05/11/2025 11:12,Wi-Fi on own device,Student,32
+HD40811,05/11/2025 11:36,Shared drive access,Staff,81
+HD40812,05/11/2025 11:41,Data recovery,Student,30
+HD40813,05/11/2025 12:43,Shared drive access,Student,51
+HD40814,05/11/2025 12:54,Printer queue,Student,21
+HD40815,05/11/2025 13:10,Password reset,Student,9
+HD40816,05/11/2025 13:20,Password reset,Staff,6
+HD40817,05/11/2025 13:35,Wi-Fi on own device,Student,64
+HD40818,05/11/2025 13:40,Timetable app,Student,45
+HD40819,05/11/2025 14:09,Wi-Fi on own device,Student,13
+HD40820,05/11/2025 14:14,Wi-Fi on own device,Student,46
+HD40821,05/11/2025 14:27,Password reset,Student,21
+HD40822,05/11/2025 14:36,Projector,Student,68
+HD40823,05/11/2025 14:37,Printer queue,Staff,20
+HD40824,05/11/2025 14:48,Room booking,Student,18
+HD40825,05/11/2025 15:41,Password reset,Staff,17
+HD40826,05/11/2025 16:28,Projector,Staff,19
+HD40827,05/11/2025 16:42,Shared drive access,Staff,
+HD40828,05/11/2025 16:44,Printer queue,Student,11
+HD40829,05/11/2025 16:57,Printer queue,Student,50
+HD40830,05/11/2025 17:00,Wi-Fi on own device,Staff,86
+HD40831,05/11/2025 17:57,Printer queue,Student,21
+HD40832,06/11/2025 08:56,Exam software,Staff,27
+HD40833,06/11/2025 09:29,Password reset,Student,18
+HD40834,06/11/2025 10:51,Room booking,Staff,93
+HD40835,06/11/2025 11:47,Printer queue,Student,85
+HD40836,06/11/2025 11:52,Card reader,Student,87
+HD40837,06/11/2025 12:21,Web page edit,Student,19
+HD40838,06/11/2025 12:25,Library login,Staff,39
+HD40839,06/11/2025 13:14,Projector,Staff,95
+HD40840,06/11/2025 13:25,Shared drive access,Staff,40
+HD40841,06/11/2025 13:40,Shared drive access,Student,71
+HD40842,06/11/2025 14:00,Exam software,Student,30

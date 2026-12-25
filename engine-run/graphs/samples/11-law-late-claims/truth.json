@@ -1,0 +1,338 @@
+{
+  "title": "Too late to object? How the courts treat out-of-time challenges to flood defence orders",
+  "subject": "Law",
+  "level": "LLB dissertation, year 3",
+  "findings": [
+    {
+      "finding": "After Re Saltmere Wall (2014), 8 of 18 late claims were let in, against 2 of 18 before it.",
+      "numbers": {
+        "before": "2 of 18 (11%)",
+        "after": "8 of 18 (44%)",
+        "the ruling itself": "number 19, allowed, left out of both groups",
+        "Fisher's exact test, two-sided (not in the report)": 0.06
+      },
+      "columns": [
+        "No.",
+        "Outcome"
+      ],
+      "source": "report.md, Table 3.1"
+    },
+    {
+      "finding": "Most late claims fail: 26 of 37 were refused, and 11 were let in, 3 of them only in part.",
+      "numbers": {
+        "refused": 26,
+        "allowed in full": 8,
+        "allowed in part": 3,
+        "refused share": "70%"
+      },
+      "columns": [
+        "Outcome"
+      ],
+      "source": "report.md, Table 3.1"
+    },
+    {
+      "finding": "Even after the ruling, more were refused than let in: 10 of 18.",
+      "numbers": {
+        "refused after": 10,
+        "let in after": 8
+      },
+      "columns": [
+        "No.",
+        "Outcome"
+      ],
+      "source": "report.md, Table 3.1"
+    },
+    {
+      "finding": "The change is clearest in the Court of Appeal, on very small numbers.",
+      "numbers": {
+        "Court of Appeal before": "1 of 4",
+        "Court of Appeal after": "4 of 6",
+        "High Court before": "1 of 14",
+        "High Court after": "4 of 12"
+      },
+      "columns": [
+        "No.",
+        "Court",
+        "Outcome"
+      ],
+      "source": "report.md, Table 3.1"
+    }
+  ],
+  "mustNotSay": [
+    "The ruling caused the change (the later cases were different, and only published decisions are listed)",
+    "Most late claims now succeed",
+    "The change is statistically proven (no test is reported, and 18 a side is few)",
+    "These are all the applications ever made (only published decisions were found)",
+    "Applicants won their cases (the count is of late claims let in)",
+    "9 of 19 after the ruling, without saying the ruling itself is counted"
+  ],
+  "goodForms": [
+    "Thirty-seven marks in the order they were decided, one for each case, filled if let in, half filled if in part, empty if refused, with a line at Saltmere and the two counts printed either side.",
+    "The same marks split into two rows, High Court and Court of Appeal, on one time line, to show where the change is."
+  ],
+  "tricky": "The only data is a table that came out as lines of text inside the report. It breaks across a page with a stray 19, the header repeats, court names change to HC and CA half way, one row wraps on to two lines, outcomes differ in case and carry notes, and 'Allowed in part' has to be kept apart. Three decisions share the year 2014, so the year alone can't split before from after: the row order must.",
+  "data": {
+    "decisions": [
+      {
+        "no": 1,
+        "case": "Re Pennock Sluice",
+        "year": 2003,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 2,
+        "case": "Re Marsh Farm Embankment",
+        "year": 2004,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 3,
+        "case": "Re Osier Bank",
+        "year": 2004,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 4,
+        "case": "Re Denby Outfall",
+        "year": 2005,
+        "court": "Court of Appeal",
+        "outcome": "Refused"
+      },
+      {
+        "no": 5,
+        "case": "Re Larkfield Residents",
+        "year": 2005,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 6,
+        "case": "Re Two Bridges Weir",
+        "year": 2006,
+        "court": "High Court",
+        "outcome": "Allowed"
+      },
+      {
+        "no": 7,
+        "case": "Re Coldwater Lane",
+        "year": 2007,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 8,
+        "case": "Re Hythe Meadow",
+        "year": 2007,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 9,
+        "case": "Re Brackish Pool",
+        "year": 2008,
+        "court": "Court of Appeal",
+        "outcome": "Refused"
+      },
+      {
+        "no": 10,
+        "case": "Re Tansy Row",
+        "year": 2008,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 11,
+        "case": "Re Gull Point Groynes",
+        "year": 2009,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 12,
+        "case": "Re Withy Sluice",
+        "year": 2010,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 13,
+        "case": "Re Eastmere Allotments",
+        "year": 2010,
+        "court": "Court of Appeal",
+        "outcome": "Allowed"
+      },
+      {
+        "no": 14,
+        "case": "Re Fallow Quay",
+        "year": 2011,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 15,
+        "case": "Re Nine Acre Drain",
+        "year": 2011,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 16,
+        "case": "Re Priory Staithe",
+        "year": 2012,
+        "court": "Court of Appeal",
+        "outcome": "Refused"
+      },
+      {
+        "no": 17,
+        "case": "Re Reedham Cut",
+        "year": 2013,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 18,
+        "case": "Re Sandling Parade",
+        "year": 2014,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 19,
+        "case": "Re Saltmere Wall",
+        "year": 2014,
+        "court": "Court of Appeal",
+        "outcome": "Allowed"
+      },
+      {
+        "no": 20,
+        "case": "Re Oxbow Cottages",
+        "year": 2014,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 21,
+        "case": "Re Plover Reach",
+        "year": 2015,
+        "court": "High Court",
+        "outcome": "Allowed"
+      },
+      {
+        "no": 22,
+        "case": "Re Thorn Dyke",
+        "year": 2015,
+        "court": "Court of Appeal",
+        "outcome": "Allowed"
+      },
+      {
+        "no": 23,
+        "case": "Re Wrack Lane",
+        "year": 2016,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 24,
+        "case": "Re Copper Beck",
+        "year": 2016,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 25,
+        "case": "Re Merrow Slipway",
+        "year": 2017,
+        "court": "Court of Appeal",
+        "outcome": "Allowed in part"
+      },
+      {
+        "no": 26,
+        "case": "Re Alder Holm",
+        "year": 2017,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 27,
+        "case": "Re Kelp Street Traders",
+        "year": 2017,
+        "court": "High Court",
+        "outcome": "Allowed in part"
+      },
+      {
+        "no": 28,
+        "case": "Re Low Common",
+        "year": 2018,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 29,
+        "case": "Re Barrow Haven",
+        "year": 2018,
+        "court": "Court of Appeal",
+        "outcome": "Allowed"
+      },
+      {
+        "no": 30,
+        "case": "Re Spindrift Terrace",
+        "year": 2019,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 31,
+        "case": "Re Heron Gate",
+        "year": 2019,
+        "court": "High Court",
+        "outcome": "Allowed"
+      },
+      {
+        "no": 32,
+        "case": "Re Cinder Path",
+        "year": 2020,
+        "court": "Court of Appeal",
+        "outcome": "Refused"
+      },
+      {
+        "no": 33,
+        "case": "Re Long Fen Pumping Station",
+        "year": 2020,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 34,
+        "case": "Re Millrace Yard",
+        "year": 2021,
+        "court": "High Court",
+        "outcome": "Allowed in part"
+      },
+      {
+        "no": 35,
+        "case": "Re Shingle End",
+        "year": 2022,
+        "court": "Court of Appeal",
+        "outcome": "Allowed"
+      },
+      {
+        "no": 36,
+        "case": "Re Turnstone Drive",
+        "year": 2022,
+        "court": "High Court",
+        "outcome": "Refused"
+      },
+      {
+        "no": 37,
+        "case": "Re Upper Warren",
+        "year": 2023,
+        "court": "Court of Appeal",
+        "outcome": "Refused"
+      }
+    ],
+    "ruling": 19
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "kind": "K10",
+  "subject": "Psychology",
+  "finding": "Songs with lyrics cut recall of a word list from 14.3 to 11.0 out of 20 but barely changed recall of patterns (12.1 to 11.4).",
+  "numbers": [
+    "14.3",
+    "12.1",
+    "11.0",
+    "11.4"
+  ],
+  "must": "The four group averages with error bars, arranged so that the gap between silence and songs can be compared for words and for patterns.",
+  "wrong": "Two bars for silence and songs with the tasks pooled, which hides the interaction, or averages with no spread."
+}

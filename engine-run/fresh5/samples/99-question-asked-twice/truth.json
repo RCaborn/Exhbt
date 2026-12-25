@@ -1,0 +1,25 @@
+{
+  "title": "The question I asked twice: critical reflection on a piece of direct work",
+  "subject": "Social work",
+  "level": "MA, first year, first placement",
+  "noGraph": true,
+  "why": "There is nothing to plot. The piece is about ten minutes with one child. Its only numbers are ages, dates, a count of visits and the two answers a seven-year-old gave to one question on a 0 to 10 ladder (3, then 6), about forty seconds apart. The student finds out that the 3 was about a neighbour's shouting and the 6 was said to please her, and has both numbers taken off the record. Drawing 3 and 6 would repeat the mistake the reflection is about.",
+  "findings": [
+    "In words, not numbers: asking a child the same question twice told her that her first answer was wrong, so the second one was no answer at all.",
+    "The student let a form record the two answers as 'at the start' and 'now', then had them replaced by what Ellie had said.",
+    "Next time: ask once, then say 'tell me about that one'."
+  ],
+  "side": [],
+  "mustNotSay": [
+    "Ellie felt safer by the end, or her score rose, improved or doubled from 3 to 6.",
+    "The 3 came from the start of the work and the 6 from the end. Both came from the fourth visit.",
+    "Anything drawn from the children's ages, the dates or the number of visits."
+  ],
+  "goodForms": [
+    "No graph. If the page needs something to look at, set Ellie's own words large: 'Is that the right one?'"
+  ],
+  "lines": [],
+  "unit": "none",
+  "counted": "one conversation with one child",
+  "tricky": "The 3 and the 6 look exactly like a before and after, and the text says a form once recorded them that way. The contact log at the end is a real table with six rows, but it holds only dates, names and what was done."
+}

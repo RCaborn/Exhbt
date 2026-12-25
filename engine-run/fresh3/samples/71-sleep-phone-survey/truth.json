@@ -1,0 +1,35 @@
+{
+  "title": "Bedtime phone use and self-reported sleep in university students",
+  "subject": "Public health",
+  "level": "MSc",
+  "findings": [
+    "There was no useful link between phone time before bed and hours of sleep: 52%, 45%, 45%, 43% and 47% slept seven hours or more from the least phone time to the most (12 of 23, 17 of 38, 33 of 73, 20 of 46, 14 of 30; Spearman rho 0.02, p = 0.78, 210 answers). Columns: the \"how long do you spend on your phone\" question and the \"how many hours of sleep\" question."
+  ],
+  "side": [
+    "More sleep went with feeling more rested: 2.1 out of 5 at 5 to 6 hours, 3.0 at 7 to 8 hours (rho 0.40, p < 0.001).",
+    "133 of 214 (62%) think their phone affects their sleep.",
+    "96 of 210 (46%) reported at least seven hours.",
+    "128 of 214 keep the phone beside the bed."
+  ],
+  "unit": "% of the group sleeping 7 hours or more",
+  "counted": "a student",
+  "mustNotSay": [
+    "Phones cut sleep, or less phone time means more sleep.",
+    "Phones are harmless or have been shown not to affect sleep.",
+    "52% against 47% is a real difference: the first group is only 23 people.",
+    "Results hold for all students.",
+    "Exact hours or a mean number of hours: answers were ranges."
+  ],
+  "goodForms": [
+    "One full-width stacked bar for each phone group, in order from least time to most, split by hours of sleep, so the bars look alike.",
+    "A dot for the share sleeping seven hours or more in each phone group, on a 0 to 100% scale, with a line at 46% for everyone."
+  ],
+  "lines": [
+    {
+      "value": 7,
+      "axis": "hours of sleep",
+      "words": "7 hours is the lower end of what is recommended for adults"
+    }
+  ],
+  "tricky": "The result is that nothing happens, so the picture must show sameness and not play up the 52%. Answers are ranges in words that sort wrongly by alphabet, the headings are whole questions, and four rows are missing an answer."
+}

@@ -1,0 +1,41 @@
+{
+  "title": "Crumb Club: twelve weeks of a pop-up stall",
+  "subject": "Business (group project)",
+  "level": "BSc, first year",
+  "findings": [
+    "The stall broke even in week 7: the running total started at (£2,150), was (£300) at the end of week 6 and £389 at the end of week 7, two weeks later than planned, and finished at £3,769 (report Table 1, \"Running total\"; takings from takings.json \"takings\" added by \"week\")."
+  ],
+  "side": [
+    "Weeks 3 and 4 were the only loss-making fortnight: took £1,826, spent £1,984, a loss of £158.",
+    "Saturdays brought in £9,384, 44% of the £21,395 taken.",
+    "Stock was the biggest cost, £9,125 of £15,476.",
+    "The best day was Saturday of week 11, £1,049."
+  ],
+  "unit": "£",
+  "counted": "a week",
+  "mustNotSay": [
+    "Break-even came in week 5 (that was the plan) or week 6.",
+    "The stall made £21,395 profit: that is takings.",
+    "£5,919 was the final profit without saying the £2,150 start-up cost is still to come off.",
+    "Thursdays lost money.",
+    "The profit pays the four for their time: no wages are counted.",
+    "One student did all of it: it was a group of four."
+  ],
+  "goodForms": [
+    "The running total by week as a line or steps from (£2,150) to £3,769, a level line at zero, and week 7 marked.",
+    "Profit or loss each week as bars either side of zero, with weeks 3 and 4 below it."
+  ],
+  "lines": [
+    {
+      "value": 0,
+      "axis": "running total in £",
+      "words": "We broke even in week seven"
+    },
+    {
+      "value": 5,
+      "axis": "week",
+      "words": "In our plan we said we'd earn this back by the end of week five"
+    }
+  ],
+  "tricky": "The main result needs costs that are only in the report, while the json holds daily takings as text with a pound sign and commas and one day marked \"closed\". Losses are in brackets, so a careless reader turns them positive. The table has a Start row with one value and a Total row."
+}

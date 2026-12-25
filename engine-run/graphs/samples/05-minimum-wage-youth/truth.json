@@ -1,0 +1,96 @@
+{
+  "title": "Did a local minimum wage rise cost young people jobs?",
+  "subject": "Economics",
+  "level": "BSc Economics, year 3 dissertation",
+  "findings": [
+    {
+      "finding": "No clear effect on youth employment: areas with the rise changed by 0.46 points less than the others, with a 95% range from −1.53 to +0.61.",
+      "numbers": {
+        "difference": -0.46,
+        "se": 0.52,
+        "ci_low": -1.53,
+        "ci_high": 0.61,
+        "p": 0.38
+      },
+      "columns": [
+        "Area",
+        "Qtr",
+        "rise_area",
+        "Youth emp rate % (16-24)"
+      ],
+      "source": "area_panel.csv",
+      "how": "Each area's average before and after 2017 Q1, then the mean change in 10 rise areas minus the mean change in 14 others; pooled standard error, 22 degrees of freedom. Leave out ALL AREAS."
+    },
+    {
+      "finding": "Youth employment went up in both groups: by 0.8 points with the rise and 1.3 without. 7 of 10 and 12 of 14 areas rose.",
+      "numbers": {
+        "rise_before": 54.0,
+        "rise_after": 54.8,
+        "rise_change": 0.8,
+        "other_before": 55.9,
+        "other_after": 57.2,
+        "other_change": 1.3,
+        "rise_areas_up": 7,
+        "other_areas_up": 12
+      },
+      "columns": [
+        "Area",
+        "Qtr",
+        "rise_area",
+        "Youth emp rate % (16-24)"
+      ],
+      "source": "area_panel.csv",
+      "how": "As above."
+    },
+    {
+      "finding": "Pay did move: youth median pay rose about 4.8% more in the rise areas (£7.09 to £7.76 against £7.26 to £7.56).",
+      "numbers": {
+        "extra_pay_rise_percent": 4.8,
+        "ci_low": 4.4,
+        "ci_high": 5.2,
+        "rise_before": 7.09,
+        "rise_after": 7.76,
+        "other_before": 7.26,
+        "other_after": 7.56
+      },
+      "columns": [
+        "Area",
+        "Qtr",
+        "rise_area",
+        "youth median pay GBP/hr"
+      ],
+      "source": "area_panel.csv",
+      "how": "Same method on log pay."
+    },
+    {
+      "finding": "Before 2017 the two groups were already 1.9 points apart, with no sign that the gap was widening.",
+      "numbers": {
+        "gap_before": 1.9,
+        "trend_difference": -0.06,
+        "trend_se": 0.08,
+        "trend_p": 0.43
+      },
+      "columns": [
+        "Area",
+        "Qtr",
+        "rise_area",
+        "Youth emp rate % (16-24)"
+      ],
+      "source": "area_panel.csv",
+      "how": "Gap in quarterly averages, and each area's trend over the first 8 quarters."
+    }
+  ],
+  "mustNotSay": [
+    "The rise cost young people jobs",
+    "The rise created jobs (from +0.8 in the rise areas alone)",
+    "The rise had no effect, as if that were proved",
+    "Youth employment fell",
+    "The rise areas had lower employment because of the policy (they started lower)",
+    "Anything about hours, hiring or job quality"
+  ],
+  "goodForms": [
+    "One dot for each of the 24 areas' change, in two rows, zero marked, with the difference and its 95% range drawn below on the same scale crossing zero.",
+    "The gap between the two groups for all 16 quarters with a range on each, a line at 2017 Q1, and the gap wandering round the same level on both sides."
+  ],
+  "tricky": "The finding is a null, so the picture has to show how wide the uncertainty is and still not look empty or like a drop. A line for each group shows two rises and a gap that tempts the wrong reading. The panel has 384 rows but only 24 independent areas. There is an ALL AREAS row in every quarter, '..' for missing, ' p' for provisional, a trailing space on one area name from 2017 Q3, and quarters as text. Pay is in £ in one place and pence in another (650p)."
+}

@@ -1,0 +1,64 @@
+{
+ "title": "Who gets to know things? Speaking parts and expert roles in 60 television and online adverts",
+ "subject": "Film and media",
+ "level": "second-year undergraduate",
+ "findings": [
+  {
+   "finding": "Women have nearly half of the speaking parts (45.5%, 80 of 176) and about a fifth of the expert parts (19.5%, 8 of 41).",
+   "numbers": {
+    "women_all_pct": "45.5",
+    "women_all": "80",
+    "all_parts": "176",
+    "women_expert_pct": "19.5",
+    "women_expert": "8",
+    "expert_parts": "41"
+   },
+   "columns": "coding_sheet_FINAL2.csv: count rows by 'gender_agreed', then again where 'role_agreed' is expert; leave out rows with 'part no' 0"
+  },
+  {
+   "finding": "Women are 56 of the 84 users (66.7%) and 10 of the 34 narrators (29.4%).",
+   "numbers": {
+    "women_users": "56",
+    "users": "84",
+    "women_users_pct": "66.7",
+    "women_narrators": "10",
+    "narrators": "34",
+    "women_narrators_pct": "29.4"
+   },
+   "columns": "coding_sheet_FINAL2.csv: 'gender_agreed' within each 'role_agreed'"
+  },
+  {
+   "finding": "The two coders agreed on gender in 97.1% of 172 parts (kappa 0.95) and on role in 85.5% (kappa 0.79).",
+   "numbers": {
+    "double_coded": "172",
+    "gender_pct": "97.1",
+    "gender_kappa": "0.95",
+    "role_pct": "85.5",
+    "role_kappa": "0.79"
+   },
+   "columns": "coding_sheet_FINAL2.csv: 'gender_A' with 'gender_B' and 'role_A' with 'role_B', leaving out the 4 rows where B is blank and reading f/F/Female as one code"
+  },
+  {
+   "finding": "Average speaking time per part is the same for women (13.3 s) and men (13.4 s).",
+   "numbers": {
+    "women_s": "13.3",
+    "men_s": "13.4"
+   },
+   "columns": "coding_sheet_FINAL2.csv: 'secs talking (approx)' by 'gender_agreed', leaving out three '?'"
+  }
+ ],
+ "mustNotSay": [
+  "Women are 19.5% of all the people who speak, or women are missing from adverts.",
+  "19.5% of women are experts: 8 of 80 women (10%) are; 19.5% is the share of experts who are women.",
+  "British advertising in general gives women a fifth of expert roles: this is 60 adverts chosen by one viewer over two weeks.",
+  "Men hold the other 54.5% of parts: 4 parts could not be coded, so men have 52.3%.",
+  "The coders agreed on 85.5% of adverts: it is speaking parts, and 172 of the 176.",
+  "The 60 adverts all have speech: three do not."
+ ],
+ "goodForms": [
+  "Two stacked bars out of 100%, all speaking parts above expert parts, with the share held by women lined up from the left so 45.5% and 19.5% can be compared at once.",
+  "Four stacked bars of women and men, one for each role, ordered by the share held by women, with the count of parts beside each. Agreement is a line of text or two dots, never the main picture."
+ ],
+ "lines": [],
+ "tricky": "The main result is two shares that must be counted from rows of labels; the only numeric columns (part number, seconds) are beside the point. Coder A, coder B and agreed codes sit side by side and give slightly different counts. Three adverts have a part 0 row that is no person, B left 4 rows blank, gender is spelt F, f and Female, seconds has \"?\", and a key sits under the table. A line at 50% would be the grapher's own; the student never names it as a target."
+}

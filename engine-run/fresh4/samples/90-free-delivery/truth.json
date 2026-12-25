@@ -1,0 +1,33 @@
+{
+  "title": "Free delivery over £35: did it change what customers spend?",
+  "subject": "Business and marketing",
+  "level": "Level 6, BA year 3 client project",
+  "findings": [
+    "After free delivery from £35 began, baskets piled up just past the line: £35 to £39.99 went from 24 of 297 orders (8.1%) to 58 of 306 (19.0%), while £25 to £34.99 fell from 65 orders (21.9%) to 40 (13.1%). Proved by: Basket, split by Period (1 = before, 2 = after; the change was on 03/03/25).",
+    "The average basket rose from £29.28 to £31.67, up £2.39 or about 8%. Proved by: mean of Basket by Period, leaving out the 4 cancelled orders and the £1,204.00 wholesale order.",
+    "It did not pay for itself: £329.10 more profit on extra sales against £541.15 of delivery not charged on 137 orders, a net loss of about £212 in four weeks. Proved by: Basket, and Delivery paid = 0 in Period 2; the 45% margin is in the text only."
+  ],
+  "side": [
+    "The number of orders hardly changed: 297 before and 306 after.",
+    "Baskets under £25 (46.5% then 42.2%) and of £40 or more (23.6% then 25.8%) moved by only a few points.",
+    "Refunds were small and close: £157.55 before and £174.50 after."
+  ],
+  "mustNotSay": [
+    "That the offer made money, or that it raised profit.",
+    "That it brought in more customers or more orders in any way that counts (297 against 306).",
+    "That a £40 or £45 line would work better: it is the student's suggestion and £35 is the only line tried.",
+    "That the average after the offer was about £35.49: that is what comes out if the wholesale order is left in.",
+    "That the offer alone caused the change: there is no control group."
+  ],
+  "goodForms": [
+    "The spread of basket sizes in £5 steps, before and after on the same scale (share of orders, not number), with a line at £35: the dip just under it and the spike just over it are the whole story.",
+    "The same steps as paired marks for before and after, with only £25 to £39.99 picked out."
+  ],
+  "lines": [
+    "£35: \"free on baskets of £35 or more\", \"the line\"",
+    "3 March 2025: the day the offer began (only if the graph runs over time)"
+  ],
+  "unit": "% of orders (or £ for the average basket)",
+  "counted": "an order",
+  "tricky": "The main result sits in the middle of the report, after an average that sounds dull. Period is a code (1 and 2) that only the text explains. The sheet has a title row, a line of small print, a TOTAL row and notes under it; \"cancelled\" is written in the Basket column; and one £1,204.00 wholesale order would pull the average and stretch any axis. Refunds are negative and show in brackets. The heading line of Table 1 has three names for five columns. The two periods have different numbers of orders, so shares are fairer than counts."
+}

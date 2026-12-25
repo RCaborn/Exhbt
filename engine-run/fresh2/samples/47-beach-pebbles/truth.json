@@ -1,0 +1,37 @@
+{
+ "title": "To what extent does longshore drift change the pebbles along Saltmere Bay?",
+ "subject": "geography",
+ "level": "A level (NEA)",
+ "findings": [
+  {
+   "finding": "Mean pebble long axis fell from 59.7 mm at the west end to 31.5 mm at the east end over 1,050 m; Spearman rs = -0.905 against a critical value of 0.738, n = 8",
+   "columns": "Distance from west end (m), Mean long axis (mm)"
+  },
+  {
+   "finding": "Site 5, beside the outfall pipe, breaks the pattern: 57.6 mm between 47.4 mm at site 4 and 39.7 mm at site 6",
+   "columns": "Site, Mean long axis (mm)"
+  }
+ ],
+ "side": [
+  {
+   "finding": "Mean roundness rose at every site, from 1.9 to 3.9, rs = 1.0",
+   "columns": "Distance from west end (m), Mean roundness (Powers 1-6)"
+  },
+  {
+   "finding": "Beach angle rose from 6.7° to 11.1°, with site 5 the flattest at 4.6°",
+   "columns": "Beach angle °"
+  }
+ ],
+ "mustNotSay": [
+  "Longshore drift is proved to be the cause",
+  "Size falls at every site",
+  "The outfall is proved to trap pebbles",
+  "The pattern holds all year (one day of fieldwork)"
+ ],
+ "goodForms": [
+  "Mean long axis against distance as eight points, west to east, with a trend and site 5 labelled as the outfall.",
+  "Two stacked panels sharing distance, size falling above and roundness rising below."
+ ],
+ "lines": [],
+ "tricky": "A small typed table with a mean row and a note under it. Site number and distance both run along the beach. The outlier has a named reason and needs a label. The report writes one size in cm."
+}

@@ -1,0 +1,32 @@
+{
+  "title": "The damper for a model tower on a shake table (individual report from a group project)",
+  "subject": "Engineering",
+  "level": "BEng, second year group project, individual report",
+  "findings": [
+    "A 180 g sliding block, 3% of the weight of the tower, cut the sway at the top floor from 38.5 mm to 13.2 mm (about a third of what it was) and was the lightest block to come in under the 15 mm limit. Heavier blocks gave next to nothing more: 12.4 mm at 240 g, 12.8 mm at 300 g, 13.8 mm at 360 g. Table 1, the Mean column against the Block (g) column, three runs for each block."
+  ],
+  "side": [
+    "The damper only works if it is tuned: with the 180 g block the sway was 13.2 mm at 2.1 Hz, 19.7 mm and 16.9 mm at 0.2 Hz too slow and too fast, and 29.3 mm and 27.1 mm at 0.4 Hz out. Table 2.",
+    "The tower also settled faster, in 6.5 s with the 180 g block against 21.8 s with no damper. Table 1, last column.",
+    "The first 60 g plate did the most, 38.5 mm down to 25.6 mm."
+  ],
+  "mustNotSay": [
+    "That a heavier block is always better. The sway goes flat after 180 g and starts to climb again by 360 g.",
+    "That 240 g is really better than 180 g. The student says the spread between runs is bigger than that gap.",
+    "That the damper made the group come second. The student puts a lot of that down to the costs.",
+    "The rest of the group's work as this student's own: the frame, the base, the sensors and the budget were other people's.",
+    "13.4 mm for the 180 g block. That figure is a slip in the summary.",
+    "That the tower was tested in an earthquake. It was a shake table run at one frequency."
+  ],
+  "goodForms": [
+    "Sway against block mass from 0 to 360 g: the three runs at each mass as small dots with a line through the means, the 15 mm limit as a dashed line, and 180 g picked out as the block they fitted.",
+    "The tower drawn twice to the same scale, with no damper and with the 180 g block, leaning 38.5 mm and 13.2 mm, with the 15 mm limit marked."
+  ],
+  "lines": [
+    "15 mm, the most the top floor was allowed to sway: 'not allowed to sway more than 15 mm either side of the middle'.",
+    "The weight limit, if mass is on the axis: the tower could weigh 'no more than 6.25 kg in total' and the frame was 6.0 kg, so a block over 250 g was out."
+  ],
+  "unit": "mm of sway at the top floor",
+  "counted": "run (three runs for each block)",
+  "tricky": "Report only, and the two tables arrive with their cells run together on one line, so the rows have to be counted out in sevens and twos. The summary says 13.4 mm for the 180 g block where Table 1 and section 5 say 13.2 mm, which is the mean of the three runs (13.8, 13.1, 12.6). An honest graph draws the table's 13.2 mm and never prints 13.4. It is a group project: the student's own part is the damper, and the test day result (14.2 mm, second of nine groups) and the costs (£52.80) belong to the group. The zero row is the tower with no damper, so it is the one everything is measured against."
+}

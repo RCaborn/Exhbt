@@ -1,0 +1,16 @@
+{
+  "kind": "K17",
+  "subject": "Food science",
+  "finding": "The energy drink held 313 mg/L of caffeine, 78 mg in a can, read off a calibration line with R² = 0.998.",
+  "numbers": [
+    "31.0",
+    "0.998",
+    "100 mg/L",
+    "313 mg/L",
+    "200 mg/L",
+    "120 mg/L",
+    "14 mg/L"
+  ],
+  "must": "Peak area against concentration for the standards with the fitted line, and the five drinks placed on it at their diluted concentrations, with the final mg/L given for each.",
+  "wrong": "Bars of raw peak area for the drinks, or forgetting the dilution so the energy drink looks no stronger than the tea, or fitting through the low 40 mg/L injection."
+}

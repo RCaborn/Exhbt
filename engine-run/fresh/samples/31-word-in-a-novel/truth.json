@@ -1,0 +1,70 @@
+{
+ "title": "\"Safe harbour\": the return of a word in The Long Reach",
+ "subject": "English literature",
+ "level": "final-year undergraduate dissertation",
+ "findings": [
+  {
+   "finding": "Per 10,000 words, \"harbour\" falls from 10.1 in Chapters 1 to 7 to 1.9 in Chapters 8 to 17, then comes back at 23.6 in Chapters 18 to 32.",
+   "numbers": {
+    "town": "10.1",
+    "inland": "1.9",
+    "return": "23.6"
+   },
+   "columns": "No data file. report.md, Table 2.1, 32 lines of 'Chapter Words Uses'; uses divided by words, times 10,000, summed over each stretch"
+  },
+  {
+   "finding": "Raw counts hide this: 12.6 uses a chapter in the first seven and 10 a chapter in the last fifteen.",
+   "numbers": {
+    "first_uses": "88",
+    "first_mean": "12.6",
+    "last_uses": "150",
+    "last_mean": "10"
+   },
+   "columns": "No data file. report.md, Table 2.1, 32 lines of 'Chapter Words Uses'; 'Uses' only"
+  },
+  {
+   "finding": "Chapters 4 and 19 both have 16 uses, at rates of 11.0 and 30.1.",
+   "numbers": {
+    "uses": "16",
+    "ch4_words": "14,548",
+    "ch19_words": "5,324",
+    "ch4_rate": "11.0",
+    "ch19_rate": "30.1"
+   },
+   "columns": "No data file. report.md, Table 2.1, 32 lines of 'Chapter Words Uses'; rows 4 and 19"
+  },
+  {
+   "finding": "The change is sudden: 3 uses in Chapter 17, 13 in Chapter 18, a chapter less than half as long.",
+   "numbers": {
+    "ch17": "3",
+    "ch18": "13"
+   },
+   "columns": "No data file. report.md, Table 2.1, 32 lines of 'Chapter Words Uses'; rows 17 and 18"
+  }
+ ],
+ "mustNotSay": [
+  "The word is used most at the start of the book.",
+  "The word vanishes in the middle: every inland chapter has at least one use.",
+  "The author meant the pattern: counts cannot show it.",
+  "The numbers show that the meaning changed: the student showed that by reading.",
+  "23.6 uses in each of the later chapters: it is a rate per 10,000 words, and those chapters average 10 uses.",
+  "Chapters 1 to 7 come before the exact middle of the book by length, or the return is at the halfway point: Chapter 18 starts about three quarters of the way through the words."
+ ],
+ "goodForms": [
+  "The rate per 10,000 words for all 32 chapters in order, as bars or a stepped line, with the three stretches named (town, inland, return) and the average rate of each drawn across it.",
+  "Two small panels sharing the chapter axis, uses above and rate below, so the reader sees the raw count hide what the rate shows."
+ ],
+ "lines": [
+  {
+   "value": "Chapter 7 / Chapter 8",
+   "words": "leaves a fishing town at the end of Chapter 7",
+   "where": "Vertical break on the chapter axis"
+  },
+  {
+   "value": "Chapter 18",
+   "words": "comes home in Chapter 18",
+   "where": "Vertical break on the chapter axis"
+  }
+ ],
+ "tricky": "The rate is in no table; it must be worked out by code from two columns, and the obvious chart (uses by chapter) tells the wrong story. The numbers are only in the text, with commas in the thousands and a page number straight after the last row. Later chapters are short, so an average of chapter rates differs a little from the rate for the whole stretch (23.6 uses the totals)."
+}

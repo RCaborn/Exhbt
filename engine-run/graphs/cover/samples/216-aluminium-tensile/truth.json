@@ -1,0 +1,13 @@
+{
+  "kind": "K16",
+  "subject": "Engineering",
+  "finding": "The unlabelled aluminium sheet passed, with a 0.2% proof stress of 271 MPa and a tensile strength of 315 MPa.",
+  "numbers": [
+    "69 GPa",
+    "271 MPa",
+    "315 MPa",
+    "12%"
+  ],
+  "must": "The whole stress against strain curve in MPa and percent, worked out from load and extension, with the proof stress, the highest stress and the break marked.",
+  "wrong": "Plotting raw load against time, or thinning the curve to a few points so the straight part and the yield are lost, or letting the one dropped reading show as a spike."
+}

@@ -1,0 +1,31 @@
+{
+  "title": "How many sweets? Does the first number you see change your guess?",
+  "subject": "Psychology",
+  "level": "BSc, first year",
+  "findings": [
+    "Guesses followed the number people saw first. The average guess was 284.8 after 100 (slip A, n = 72), 445.3 with no number (slip C, n = 76) and 645.6 after 1,000 (slip B, n = 78). The medians are 250, 400 and 633. Columns: 'slip' and 'how many sweets?', once the 8 slips that can't be used are out.",
+    "The three slips differ by more than chance, F(2, 223) = 55.27, p < .001, η² = .33, and so does every pair."
+  ],
+  "side": [
+    "With no number shown, the average guess was 8 away from the real 437, though only 17 of those 76 people got within 50. Columns: 'slip' and 'how many sweets?'.",
+    "Being sure made no real difference. The 17 who ticked 'Very sure' were out by 200 on average and the 68 who ticked 'Just guessing' by 213. Column: 'how sure are you?'.",
+    "90% of slip A, 62% of slip C and 18% of slip B guessed below the real number."
+  ],
+  "mustNotSay": [
+    "Seeing no number made each person accurate. The average landed near 437; most of the people didn't.",
+    "Which explanation of anchoring is right. The student says the test can't tell.",
+    "That very sure people guessed better, or worse. The small gap between them and the rest isn't significant.",
+    "Any average that still counts 99,999 or 1,000,000."
+  ],
+  "goodForms": [
+    "Every guess as a dot in three rows, in the order 100, no number, 1,000, with a mark at each row's average and one line through all three at 437.",
+    "The same three rows as a box or a range with its middle marked, against the line at 437, if the dots are too many."
+  ],
+  "lines": [
+    "437, the real number of sweets: 'The jar really held 437'.",
+    "100 and 1,000, the numbers people saw first on slips A and B, as small marks on their own rows."
+  ],
+  "unit": "sweets",
+  "counted": "a slip (one person's guess)",
+  "tricky": "The slip letters are explained only in the Method and aren't in order: A is 100, B is 1,000 and C is no number, so A, B, C along the bottom would hide the pattern. The guess column holds blanks, words, commas, 'about 300', '100ish' and two jokes that would squash everything else flat. In the table the lines are single-spaced, so the first question runs into the numbers."
+}

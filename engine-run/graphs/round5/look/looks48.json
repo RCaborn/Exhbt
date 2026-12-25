@@ -1,0 +1,1597 @@
+{
+ "01": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Graph: day 2 small swings = 9.79; day 1 large swings = 9.31. Line matches both pairings.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: day 2 small-swing g = 9.79 ± 0.04, accepted 9.81. Difference 0.02, which is less than one standard error (0.04). Within one standard error holds.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: 40 counted runs over two days (4 per length per day), five lengths, and Figure 3 compares each run against release angle. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is Acceleration due to gravity g, m/s². Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph line across the chart is labelled Accepted value of g, 9.81. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "02": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Graph: desk 450 ms, other room 436 ms. Difference 450 − 436 = 14 ms. Write-up gives mean difference 14.2 ms. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: 66 signed up, 64 analysed after exclusions. Each of the 64 did both conditions (phone on desk and phone in other room). Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph measure is Mean reaction time, ms. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "03": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Graph 28-day row: 0% = 48.8, 10% = 48.3, 20% = 45.2, all above the design line at 40. Write-up says all six cubes at 20% were above 40. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Graph 28-day row: 48.8, 48.3, 45.2, 41.2, 34.3. Lowest is 34.3 at 40% glass. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: 5 mixes (0, 10, 20, 30, 40%), six cubes per mix at 28 days (three at 7 days). Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is Mean cube strength, N/mm². Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph horizontal axis is Sand replaced by glass, %, with values 0, 10, 20, 30, 40. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 6,
+    "check": "Graph line across the chart is Design strength, 28 day, 40. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "04": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Write-up: width goes with more species across the 11 non-flailed hedges (r = 0.82), and H07 (5.2 m, 4 species) is the stated exception. Write-up says wider hedges mostly had more species, so the line is consistent.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: 12 stretches (H01 to H12), width vs species per site. But visits: 8 each, except H04 had 7 because visit 5 was rained off. The line says 8 visits each, which the write-up contradicts for H04.",
+    "answer": "false",
+    "wrong": "Says 8 visits each; H04 had only 7 visits (visit 5 rained off).",
+    "better": "12 hedges, mostly 8 visits each: width against species per site"
+   },
+   {
+    "line": 3,
+    "check": "Graph columns are Width, m and Species. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "05": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Write-up: diff-in-diff -0.46 pts, 95% CI -1.53 to 0.61, p=0.38, 'can't tell that apart from zero'. No clear fall.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Graph row Rise areas: Before 54.0, After 54.8. Line gives 54.0 to 54.8 for that row. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: 10 rise areas against 14 others, before and after averages, difference in changes. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is 'Youth employment rate, average of areas, %'. Line names the same measure.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "06": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Graph p95: No cache 1207.2 ms, Cache 295.8 ms. Write-up rounds to 1,207 and 296. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Graph p95 Cache = 295.8 ms. Write-up defines p95 as the time 95% of requests beat. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: 2,500 requests recorded and replayed twice, cache off then on. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is 'Response time, ms'. Line names the same measure.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "07": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Compliance 58.9% before, 81.3% weeks 11-18, 74.2% weeks 19-26. Rose after the poster, then slipped.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: 26 weekly one-hour audits on two wards, weeks 1-10 are the baseline. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph columns are Hands cleaned then Opportunities; the first number is hands cleaned, the second opportunities. Line names the same measure in that order.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "08": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Write-up: normal-weather days averaged £468.64 vs £447.83 before, 4.6% up. 'Only' is fine as the numbers agree.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Graph row Normal weather, With card column: £468.64. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: 88 days of takings, 43 before and 45 after the card (43+45=88). Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is 'Average takings, £'. Line names the same measure.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "09": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Lowe ruling 14 Nov 1879 and Ellery Mill fire 2 Feb 1882 are the dates the write-up ties to the law being necessary and then possible. The write-up says the courts and money made a law necessary by end of 1879, and the fire made it possible.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "The write-up argues from dated events and cited sources. It presents no measurements of its own. It cites an 1871 census only as a source.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "The graph measure is Date of each event, and each row is a date of an event.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "10": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Graph: old window 1 of 6, new signs 5 of 6. Write-up says 1 of 6 and 5 of 6 found the hours within ten seconds.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up says six people did the old window and six different people did the new one, on another day.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Each cell is people who found the hours within 10 seconds, out of people asked, as the graph measure states.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "11": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Graph: before Saltmere 2 of 18, after 8 of 18. Write-up says 2 of 18 before and 8 of 18 after.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "After Saltmere: 8 let in of 18, which is 44 per cent, under half. Write-up says 10 of 18 were refused after 2014.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up says all 37 decisions were read and counted, 2003 to 2023. Before and after groups are 18 each, with Saltmere itself left out of both, which is an allowed omission.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Each cell is late claims let in, out of decisions in that period, as the graph measure states.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "12": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Write-up gives mean roundness 0.37 at the cliff end and 0.70 at the harbour end, so roundness rises towards the harbour.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Graph stretches: 0-150 m 0.38, 200-550 m 0.49, 600-900 m 0.66. The 600-900 m stretch is the highest. Write-up says the same.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up says 19 sites and 190 pebbles, sampled from 0 m to 900 m along the beach, west to east.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure and axis label are Mean roundness (0-1), which is the measure the numbers are drawn in.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "The three column headings are the stretches along the beach, measured as distance from the west end, as the graph's bottom axis states.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "21": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Steps between temperatures: 1.95 to 4.20 (x2.15), 4.20 to 8.37 (x1.99), 8.37 to 15.6 (x1.86), 15.6 to 30.1 (x1.93). Write-up gives 2.2, 2.0, 1.9, 1.9. Roughly doubling holds.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "At 54.7 °C the graph gives k × 10³ = 30.1, the highest value on the graph, so the fastest run is at the top temperature. Write-up's shortest time there is 20.8 s.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: five temperatures; three runs at each, plus a fourth at 25 and 45 °C (3 to 4 runs). Run 3 at 45 °C was excluded. Table 1 run counts are 3, 4, 3, 3, 3.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure reads 'Rate constant k × 10³, M⁻¹ s⁻¹', which matches the line.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph x-axis label is 'Temperature, °C' and the x values are 15.2, 25.1, 34.8, 45.0, 54.7.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "22": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Write-up mean paired change is −0.037 s (about 0.04 s quicker). Graph before/after means for the 12 players are about 3.18 and 3.14, a difference of about 0.04.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "P14 before 3.25, after 3.13: a gain of 0.12 s. Other gains: P03 0.10, P07 0.07, P12 0.05, P06 and P13 0.04. P14 is the largest.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: 14 started, 12 timed both times, three goes with the fastest kept, no control group.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure reads '20 m sprint time', which matches the line.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph line across the chart reads 'smallest change trusted, 0.03', which matches the line.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "23": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Short-sleep shares by work band: none 11/45 = 24%, 1 to 8 h 7/22 = 32%, 9 to 16 h 12/31 = 39%, 17 to 24 h 14/21 = 67%, over 24 h 12/13 = 92%. The rise is steady. The line stops at 67%, which the rule allows, but the top band reaches 92%.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "No paid work: 11 of 45 under 7 hours = 24%. This is the lowest share of the five bands (next lowest 32%).",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: 132 students answered both questions. The graph has five work bands.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "In each row the first column is students under 7 hours and the second is the total students, so the first number out of the second is the measure named.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "24": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Graph shows Upright 17.0 MPa and Flat 48.8 MPa. Write-up gives the same means as UTS (strength), so 'broke at' is the strength value.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: 15 flat bars, five in each of three directions (F1 to F5, E1 to E5, U1 to U5), all pulled to break.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph measure reads 'Strength (UTS), MPa', which matches the line.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph line across the chart reads 'Bracket working stress, 25', which matches the line.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "25": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "FY2022: Hobbin 5.2 vs Tarrowgate 3.1 (Hobbin ahead). FY2023: Hobbin 3.8 vs Tarrowgate 4.5 (Tarrowgate ahead). Overtaking happens from FY2023 as stated.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Tarrowgate 4.5 vs Hobbin 3.8 in FY2023. Earlier years: FY2020 (1.6) vs 7.8, FY2021 1.7 vs 6.8, FY2022 3.1 vs 5.2, so FY2023 is the first year ahead.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up covers two companies (Hobbin & Rye, Tarrowgate Stores) over FY2020 to FY2024, five years, compared side by side in the margin and liquidity analysis.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is Operating margin, %, and the write-up's margin table uses the same measure.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph bottom axis is labelled Financial year with FY2020 to FY2024 columns.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 6,
+    "check": "Graph reference line is at 5, labelled Tarrowgate's 5% target. Write-up says the directors set a 5% operating margin target by FY2024.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "26": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Gains: 0 to 15 group 10.2, 16 to 25 group 7.6, 26 or more group 5.4. 10.2 is the largest and belongs to the lowest starting group.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Table 2 group sizes 11 + 24 + 16 = 51 pupils who sat both tests. Three starting groups are used.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph measure is Average gain in marks, out of 40.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph reference line at 3 is labelled Expected gain without scheme. Write-up says the booklet expects about 3 marks over two terms without a scheme.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "27": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Graph: women 8 of 41 expert parts. Write-up confirms 8 of 41 (19.5%).",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: 176 speaking parts from the 60 adverts sampled (57 with speech supply the parts, 3 music-only adverts supply none), comparing women and men.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph rows are women and men; each row shows expert parts out of the total 41 expert parts (8 of 41, 33 of 41).",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "28": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "R6 Footbridge Jul 12.7, Aug 12.6, Sep 12.2, all above 11.3. Jun 10.6 is below. Write-up says the same three months.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "R6 Jul is 12.7, which is above the 11.3 line.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Eleven months sampled (Feb missing) at nine sites R1 to R9, compared against the 11.3 mg/l as N limit.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is Nitrate, mg/l, matching the write-up's mg/l as N readings.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph bottom axis is Month (Oct 2023 to Sep 2024), columns Oct to Sep.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 6,
+    "check": "Graph reference line 11.3 is labelled Drinking water limit. Write-up gives the limit as 50 mg/l nitrate, which is 11.3 mg/l as N.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "29": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Final design rooms at or above 2%: Reading 3.2, Children 3.6, Study 2.1, Entrance 2.9 = four; Local history 1.3 misses. Four of five, as claimed.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Reading room 1.4% is the first design and 3.2% is the final design. The write-up says it went from 1.4 to 3.2 per cent.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: card model, overcast sky, five rooms, first and final designs. Matches the table.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is Daylight factor, %. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph line across the chart is labelled Target daylight level, 2%. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "30": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Logistic regression mean 0.793 vs boosted 0.804, gap 0.011. Write-up says the plain model does as well as the complicated one, within the fold spread (s.d. 0.021 and 0.029).",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Boosted tree has the highest mean, 0.804. Write-up says the gap to logistic regression (0.011) is within the fold spread.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: five-fold cross-validation, four models, 1,500 records (5 folds of 300). Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is Mean ROC AUC across five folds. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph line labelled Guessing level, 0.5. Write-up also says 0.5 is guessing. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "31": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Graph: after return 23.6 per 10,000 words, in the town 10.1. Write-up says the same and that the word is used more than twice as densely.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: every use of harbour counted, 32 chapters, rate per 10,000 words (Table 2.1 and Section 2.2). Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph measure is Uses of harbour per 10,000 words. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "32": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Warm desk runs 310, 290, 320 are all above 240 (beat target). Cold fridge runs 200, 180, 210 are all below 240 (missed every time).",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: six full-charge runs, three on the desk at room temperature, three in the fridge. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph measure is Run time from light on to light off, min. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph line labelled Four hour target, 240. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "41": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Standard rows that rose from January to March: date and time 75 to 90, VIP score 35 to 74, flush signed 78 to 86, reviewed or out by 72 hours 65 to 88. That is four of seven. Dressing stayed at 93. Reason for cannula fell 55 to 52 and removal fell 68 to 57.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "The write-up says cycle 1 looked at 40 patients and cycle 2 at 42, each over one week (13-17 January, 10-14 March). Removal was checked on 31 and 35 cannulas. The line describes two one-week audits of 40 and 42 records, before and after.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "The graph measure is 'Records meeting each standard, %'. The line gives the same wording.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "The graph's target line reads 'Ward policy target, 90%'. The write-up also calls 90% the policy target.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "42": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Means are 18.5 with the phone on the desk and 18.8 in another room. The t test gave p = .80, which is no significant difference. The write-up concludes there is no evidence that the phone lowers span. It also says a small cost would fit the data, so the line's 'no sign' is a fair short form of the write-up's conclusion.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "64 recruited, 2 removed, 62 left, 31 in each condition (desk or other room). The line gives 62 students, 31 per group, phone on desk or in another room.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "The graph measure is 'Operation span total, out of 30'. The line gives the same wording.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "43": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Evenly spaced wait 5.18, buses as they came 7.26. Difference is 2.08 minutes, about two minutes. The write-up gives 2 minutes, or 40%, which also checks (2.08 / 5.18 = 40%).",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "The write-up says 232 buses, giving 222 gaps. The comparison in section 5 is the same gaps against evenly spaced buses at 5.18 minutes.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "The graph measure is 'Average wait for a random arrival, min'. The line gives the same wording.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "The graph's line reads 'Timetable wait, 5'. The write-up says the timetabled gap is 10 minutes, so the average wait is 5 minutes.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "44": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Model A on dim images is 60.0% and model B is 69.0%. The line matches the graph's dim row.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "The test set has 620 images in three conditions (bright 210, normal 210, dim 200). Model A is standard augmentation and model B is brightness-augmented.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "The graph measure is 'Accuracy, %'. The line gives the same wording.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "45": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "How-to link clicks 261 is the highest of 173, 149, 261. How-to reach 8,823 is the lowest of 13,780, 10,177, 8,823. Both claims hold.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: 24 posts (8 of each of 3 types) over four weeks. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph measure is link clicks out of people reached. First number is link clicks (e.g. 173), second is reach (13,780). Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "46": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Slowdown is 11.1% at 20 s and 3.0% at 60 s, so shorter rest gave the larger slowdown. Write-up agrees.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "40 s row is 5.7%, which sits between 11.1% (20 s) and 3.0% (60 s).",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: 18 male university players, three sessions with 20, 40 or 60 s rest in random order, each at least 72 h apart. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is sprint slowdown from sprint 1 to sprint 10, %. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph line across the chart is labelled Coaches' stop line, 5%. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "47": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Mean size falls from 59.7 mm at 0 m to 31.5 mm at 1050 m, with a non-smooth path. Write-up agrees.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Site 5 is at 600 m (150 m spacing). Size there is 57.6 mm, up from 47.4 mm at 450 m. Write-up says site 5 jumps back up next to the outfall pipe.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: 8 sites, 30 pebbles measured at each, against distance from the west end. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is mean pebble long axis, mm. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph horizontal axis is labelled distance from west end, with ticks 0 to 1050 at 150 m steps. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "48": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Steady base temperatures are 74.2, 60.6 and 67.0 C. 60.6 C is the lowest, for the 4 mm gap. Write-up agrees.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: three sinks run at the same time in three identical ducts, each run once. Write-up says the run was not repeated. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph measure is steady base temperature at 20 W, C. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph line across the chart is labelled Motor driver limit, 70. Write-up also calls it the motor driver limit. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "49": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Day 3 firmness: 0% 27.6, 1% 23.2, 2% 18.8, 3% 15.6, 4% 15.7. 3% is the lowest (softest), 4% is 15.7. Write-up says 3% was the best and softest after three days.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Control day 3 is 27.6 N, 3% is 15.6 N. (27.6 - 15.6) / 27.6 = 43.5%, which rounds to the 43% in the write-up.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: five breads at 0, 1, 2, 3, 4%, with 0% as control. Firmness n = 6. Slices are described as 25 mm slices, so six slices per bread matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is 'Firmness on day 3'.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "50": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Graph after values: 0.54, 0.67, 0.76, 1.01, all lower than before (0.85, 1.20, 1.37, 1.62). Drama studio after is 1.01, above the 0.8 limit.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Drama studio after is 1.01 s in the graph and write-up. 1.01 is above the 0.8 s brief limit.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: rooms unoccupied, and six decays (2 loudspeaker x 3 microphone positions) averaged in each room. Four rooms measured before and after. Ordinary wording for the six measurements.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is 'Tmf (mid-frequency reverberation time), s'.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph line reads 'Brief limit for Tmf, 0.8'. Write-up says the brief set 0.8 s for Tmf.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "51": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Population 9,207 in 1855 and 27,094 in 1905. Inns per person: 1 per 156 in 1855, 1 per 398 in 1905. Inns per person fell.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Inns and public houses row: 59, 69, 79, 84, 79, 68. The peak is 84 in 1885.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: three headings counted (inns, beer retailers, temperance) across six directories, 1855 to 1905 at ten-year intervals.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is 'Drinking places counted in each directory'.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph x-axis is 'Year of directory' with years 1855 to 1905 in five-year steps as labelled. Write-up gives the same year series.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "52": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Speed effect: fast minus slow is 3.1 for major (7.6 - 4.5) and 3.2 for minor (6.0 - 2.8). Key effect: major minus minor is 1.6 fast (7.6 - 6.0) and 1.7 slow (4.5 - 2.8). Speed matters more, as the write-up says.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Graph cell Major / Fast is 7.6, the highest of the four cells (Minor/Slow 2.8, Major/Slow 4.5, Minor/Fast 6.0).",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: 32 students rated four clips (major fast, major slow, minor fast, minor slow) through headphones. Matches the line.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is 'Mean happiness rating, 1 (very sad) to 10 (very happy)'.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "61": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Radio/graph: S17 magnitudes rise from 8.67 (0.0-0.1) to 9.38 (0.6-0.7) over about two thirds of the cycle, then fall back to 8.73 by 0.9-1.0 (about 0.65 mag in 0.3 of the cycle). Write-up: 'The fade is slow ... The rise is much quicker.' Smaller magnitude is brighter, so the brightening is the quick part and the fading is the slow part. Line matches; the 5.37-day period is in the write-up.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Row S17 values: 9.38 at 0.6 to 0.7 is the largest magnitude in the row, so it is the faintest. The other values are 8.67, 8.74, 8.88, 9.01, 9.15, 9.29, 9.31, 8.96, 8.73. Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Table 1 counts: 27+23+31+17+45+37+30+31+20+40 = 301. Write-up says 'The results below come from 301 readings on 43 nights.' Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is 'Mean magnitude'. Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph bottom axis is 'Part of the 5.37-day cycle', with bins 0.0 to 0.1 through 0.9 to 1.0. The line names those bins and that label. Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "62": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Radio on vs No radio per dog: less time with radio for Biscuit, Moss, Tilly, Duke, Olive, Bramble, Scout, Maisie, Juno, Ferdie, Bear, Wren, Otis = 13. More time for Pepper (267 to 289), Kip (212 to 284), Toffee (223 to 244) = 3. 13 of 16 matches the line and the write-up.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Graph has 16 dogs (Rex and Nell excluded). Write-up: 'Each dog was tested twice' (quiet and radio) on the 16 hearing dogs. Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph measure is 'Time barking after the visitor left'. Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Line across the graph is labelled 'Ten-minute cut-off, 600'. Ten minutes is 600 seconds. Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "63": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Graph per-10% values: 1.8 (Hospital), 3.0, 6.2 (University), 3.9, 5.1, 1.8 (Villages). Lowest is 1.8 and highest is 6.2. Line matches the graph and the write-up's Table 2.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: eight weeks before the rise and eight weeks after, leaving out the change week, on six routes. Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph measure is 'Percentage change in trips for each 10% on the fare'. Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "64": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "At 16 items linear is 0.30, lowest of the four. At 64 items linear is 0.92, lowest (jump 1.15, binary 1.32, interpolation 1.66). From 256 items linear is 3.36, 13.17, 52.19 and higher, the largest in each column (binary 1.67, jump 1.70, interpolation 1.74 at 256). Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "At 256 items the values are linear 3.36, binary 1.67, jump 1.70, interpolation 1.74. Linear is the largest of the four. Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: four methods; eight list sizes (16 to 262144); eleven runs each, with the warm-up run (rep 0) dropped, leaving ten runs per combination. Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is 'Median time for one search, µs'. Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph bottom axis is 'List size, items' with sizes 16, 64, 256 up to 262144. Line matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "65": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Indigo is the only dye under 5 at all times (max 3.7). Madder (5.4 at 40 h), cochineal (6.3 at 40 h), weld and turmeric all exceed 5 by 80 h.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Indigo 80 h reading is 3.7, which is below the limit of 5.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: three swatches per batch, 15 in all, each half foil-covered, read at 0, 10, 20, 40 and 80 h against the covered half. Weld had one swatch lost, but the design was three per dye.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is 'Colour difference from unlit swatch, ΔE'. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph bottom axis is 'Hours under the lamp', with values 0, 10, 20, 40, 80. The line's 0, 10, 20 to 80 matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 6,
+    "check": "Graph line across the chart is 'Fading limit, 5'. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "67": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Clear day peaks at 60 (14.2 vs 13.5 at 45). Cloudy day peaks at 60 (7.7 vs 7.4 at 45). Both days peak at 60, not 45.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "14 Oct clear row: 60 degrees = 14.2 W, which is the highest value in that row.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Method: seven angles (0 to 90 in steps of 15), each read three times and averaged, repeated on a second day one week later (two days).",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is 'Mean power from the panel'. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph bottom axis is 'Tilt angle from flat, °' with values 0 to 90 in steps of 15. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 6,
+    "check": "Graph line is 'Formula angle, nearest setting, 45'. Write-up gives formula 43.7 degrees and nearest setting 45.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "68": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Means are 4.90 (friends) and 4.68 (service), a gap of 0.22. Calling that slight matches the write-up's own wording.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: 79 personal and 80 service calls after exclusions, compared on mean speech rate. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph measure is 'Mean speech rate, syllables per second excluding pauses'. Write-up uses the same measure, with pauses over 250 ms removed.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "69": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Median wait is 6.1 weeks in 2019 and 13.2 weeks in 2024. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "2024 median wait 13.2 weeks is above the 8-week target.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: 2,068 judgments in total. Yearly counts 412+398+351+340+296+271 = 2,068. Eight-week target used throughout.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure is 'Median wait for judgment, weeks'. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph bottom axis is 'Year the hearing ended', with years 2019 to 2024. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 6,
+    "check": "Graph line is 'Eight week target, 8'. Matches.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "70": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Scheme streets: Alder 44→15, Brook Terrace 34→10, Chapel Row 30→20, Dunmore 58→22, Garnet 38→14, Hollins 26→20, Inkerman 50→18. All seven fall. Write-up agrees.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Write-up: nine streets; walked three times a day (8am, 1pm, 7pm); one day before (4 March) and one day after (10 June).",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Graph measure is 'Cars on the pavement, three counts added together', matching the write-up's Table 2 description.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "71": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Write-up: no meaningful association (rho 0.02, p 0.78). Sleep-7+ shares by group are 52, 45, 45, 43, 47%, with no steady fall as phone time rises.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Under 30 min: 12 of 23 = 52%, the highest share (others 45, 45, 43, 47%). Group sizes 23, 38, 73, 46, 30, so 23 is the smallest.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Group sizes 23+38+73+46+30 = 210. Five phone-time groups. Write-up: 210 answered both questions; outcome is share sleeping 7 hours or more.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph columns: first is 'Sleeping 7 hours or more' (count), second is 'Students in group'. The measure name matches the graph's measure line exactly.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ },
+ "72": {
+  "lines": [
+   {
+    "line": 1,
+    "check": "Running total: week 6 is (£300), a loss; week 7 is £389, positive. Break-even plan is week 5, so week 7 is two weeks later. Write-up says the same.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 2,
+    "check": "Graph week 7 running total is £389. Write-up: 'by the end of week 7 we were £389 ahead'.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 3,
+    "check": "Write-up: twelve weeks of trading (16 Jan to 6 Apr 2025). Plan was to earn back the £2,150 by the end of week five.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 4,
+    "check": "Graph measure line reads 'Running total, £'.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 5,
+    "check": "Graph x-axis: 'Along the bottom: Week of trading', with Start, 1 to 12 as the axis labels.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   },
+   {
+    "line": 6,
+    "check": "Graph line across the chart: 'Planned break-even week, 5'.",
+    "answer": "true",
+    "wrong": "",
+    "better": ""
+   }
+  ]
+ }
+}

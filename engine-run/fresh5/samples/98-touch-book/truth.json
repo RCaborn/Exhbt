@@ -1,0 +1,25 @@
+{
+  "title": "Hands First: a picture book to read by touch",
+  "subject": "Art and design (illustration)",
+  "level": "BA, final year",
+  "noGraph": true,
+  "why": "It is the story of how a book changed, told in words. Nothing was counted, scored or measured twice. The few numbers in it (the page size, the cost of materials, how many dummies, a child's age) are single facts about different things, so any graph would have to be made up.",
+  "findings": [
+    "A raised outline doesn't work by touch: a five-year-old felt the first dummy's cat and asked if it was a potato, so the book moved to textures that show where the cat has been.",
+    "Leaving the pages white shut out the sighted girl who shared the book, so the final version has one flat colour on each spread.",
+    "Stubs sewn into the spine let a book of thick textures close flat, and a cut corner tells you which way up it is."
+  ],
+  "side": [],
+  "mustNotSay": [
+    "That the book was properly tested or shown to help. The student showed it to two children and says that's all it can tell them.",
+    "Any score, share or count of children, because none was collected.",
+    "That it is ready to publish. The student says nobody could publish it as it is."
+  ],
+  "goodForms": [
+    "No graph. A photo of a spread, the sewn spine or the cut corner would say more."
+  ],
+  "lines": [],
+  "unit": "",
+  "counted": "",
+  "tricky": "Loose numbers could tempt a tool into drawing something: pages 200 mm square, £31 of materials, three dummies, two children, a boy of five, Fig. 9 and the page numbers 1, 2 and 3. None of them belong on the same axis."
+}

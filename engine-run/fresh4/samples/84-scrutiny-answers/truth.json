@@ -1,0 +1,31 @@
+{
+  "title": "Who gets a yes? Cabinet answers to scrutiny recommendations at one county council",
+  "subject": "Politics",
+  "level": "BA Politics, year 3",
+  "findings": [
+    "What a committee asks for decides the answer it gets: 73% of requests for information were accepted in full (30 of 41) against 16% of requests for new spending (6 of 38), with service change in between at 48%. Table 1 in the report, 'Accepted' against 'Total' for each kind of request.",
+    "The council's headline that half are accepted is true (75 of 148, 50.7%) but hides that gap. Table 1, row 'All'."
+  ],
+  "side": [
+    "New spending was the only kind turned down more often than it was accepted: 17 of 38 rejected (45%).",
+    "Of the 75 accepted in full, 42 could be shown to have been done within a year (56%).",
+    "Lobbying others had the highest share accepted (82%), but on only 17 recommendations."
+  ],
+  "mustNotSay": [
+    "18% for new spending: the abstract says so, but the table and the results section say 16%.",
+    "That the cabinet rejects most recommendations, or that it ignores scrutiny.",
+    "That lobbying is the surest way to a yes, without saying how few there were.",
+    "That an accepted recommendation was carried out.",
+    "Anything about councils in general: this is one council."
+  ],
+  "goodForms": [
+    "One full-width bar for each kind of request, split into accepted, part accepted, rejected and no clear answer, in order of the share accepted, with the number of recommendations beside each name.",
+    "Four bars or dots for the share accepted in full, with the council's 'half' drawn as a line through them."
+  ],
+  "lines": [
+    "50.7% accepted across all 148: the council's 'half of all recommendations accepted'"
+  ],
+  "unit": "% accepted in full",
+  "counted": "a recommendation",
+  "tricky": "Report only. The table came out of a PDF with six names over rows of ten numbers and words, because every count has its percentage in brackets behind it. The abstract contradicts the table by a digit: it says 18% of requests for new money were accepted, but the table gives 6 of 38, which is 15.8%, and the results section says 16%. The table's rows and columns add up, so an honest graph uses the table's figure and tells the student the abstract doesn't match. A page number, a running header and a footnote number (1, two months) fall among the sentences."
+}
