@@ -1,3 +1,4 @@
+import { loose, tied } from "../exhbt/tied";
 import type { NewThemeId } from "../portfolio-themes-new-types";
 import type { TileShows, TileSize } from "./hang";
 import type { Spot } from "./lay";
@@ -100,14 +101,14 @@ export function emOf(s: string, look: NewThemeId, face: Face = "text", track = 0
 
 /** A word this long may break after its hyphen; a shorter one, such as next-day, stays whole. */
 const UNBROKEN = 13;
-/** Where a line may break: after a space, or after the hyphen of a long word. */
-export const bitsOf = (s: string): string[] => s.split(/(?<= )/).flatMap((b) => (b.trimEnd().length < UNBROKEN ? [b] : b.split(/(?<=-)/))).filter(Boolean);
-/** The same words in runs, for the page to print: `whole` is a hyphened word that must not break, so what is drawn is what was measured. */
+/** Where a line may break: after a space, but not between a number and its unit, or after the hyphen of a long word. */
+export const bitsOf = (s: string): string[] => tied(s).split(/(?<= )/).flatMap((b) => (b.trimEnd().length < UNBROKEN ? [b] : b.split(/(?<=-)/))).filter(Boolean).map(loose);
+/** The same words in runs, for the page to print: `whole` is a hyphened word, or a number with its unit, that must not break, so what is drawn is what was measured. */
 export const keptRuns = (s: string): { words: string; whole: boolean }[] =>
-  s
-    .split(/((?<!\S)\S+-\S+)/)
+  tied(s)
+    .split(/((?<!\S)\S+-\S+|(?<!\S)\S{0,9}\d\u00a0\S{1,9}(?!\S))/)
     .filter(Boolean)
-    .map((words) => ({ words, whole: /^\S+-\S+$/.test(words) && words.length < UNBROKEN }));
+    .map((words) => ({ words: loose(words), whole: /^\S+(?:-|\u00a0)\S+$/.test(words) && words.length < UNBROKEN }));
 
 /** How much wider a line runs than the table says: two in a hundred are kept back for pairs of letters it doesn't know. */
 const runs = (look: NewThemeId, size: number) => 1.022 * (1 + (DRESS[look].near ?? 0) * Math.max(0, 96 - size));

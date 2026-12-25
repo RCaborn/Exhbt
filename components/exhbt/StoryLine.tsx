@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { RichText } from "@/components/exhbt/RichText";
 import type { RichText as RichTextValue } from "@/lib/exhbt/blocks";
-import { openingOf, type Story } from "@/lib/exhbt/story";
+import { countAt, openingOf, type Story } from "@/lib/exhbt/story";
+import { loose, tied } from "@/lib/exhbt/tied";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { STORY_CSS } from "./story-css";
 import { storyVars } from "./story-look";
@@ -219,16 +220,14 @@ export function Opens({ className, before, lead, beside = "", more, big = false,
   );
 }
 
-const COUNTED = /^\d[\d,.]*(%|-\p{L}+)?[,.]?$/u;
-const YEAR = /^(1[5-9]|20)\d\d[,.]?$/;
-/** A line of words: a step's first count is set larger, a short hyphenated word stays in one piece, and the mark that says a press shows more never wraps alone. */
+/** A line of words: a step's first count is set larger, a short hyphenated word or a number with its unit stays in one piece, and the mark that says a press shows more never wraps alone. */
 function Line({ text, big, marked, end }: { text: string; big: boolean; marked: boolean; end: boolean }) {
-  const all = text.split(" ");
-  const at = big ? all.findIndex((w) => w.length < WHOLE && COUNTED.test(w) && !YEAR.test(w)) : -1;
+  const all = tied(text).split(" ").map(loose);
+  const at = big ? countAt(all.map((w) => (w.length < WHOLE ? w : ""))) : -1;
   const drawn = all.map((w, i) => {
     const word = i === at ? <b className="st-num">{w}</b> : w;
     const last = end && i === all.length - 1;
-    const whole = last || (i !== at && w.length < WHOLE && /\p{L}-\p{L}/u.test(w));
+    const whole = last || (i !== at && w.length < WHOLE && /\p{L}-\p{L}| /u.test(w));
     const tail = last && i !== at ? tailOf(w) : w;
     return (
       <span key={i}>

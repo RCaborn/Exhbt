@@ -34,7 +34,7 @@ export const CHART_LIMITS = {
   titleChars: 80,
   /** Any one label: a row, a series, an axis, a tile or a table cell. */
   labelChars: 40,
-  beforeAfter: { rows: { min: 1, max: 3 } },
+  beforeAfter: { rows: { min: 1, max: 6 } },
   bar: { rows: { min: 2, max: 8 } },
   groupedBar: { series: { min: 2, max: 4 }, rows: { min: 1, max: 6 } },
   stackedBar: { series: { min: 2, max: 4 }, rows: { min: 1, max: 8 } },
@@ -495,14 +495,22 @@ const NF = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 3 });
 /** A number as printed on a graph: as typed, with thousands separators and a real minus sign. */
 export const fmtNumber = (v: number): string => `${v < 0 ? "−" : ""}${NF.format(Math.abs(v))}`;
 
-/** A value with its unit: "£1,250", "18%", "4 min". `signed` adds a + to rises (for changes). */
+/** Letters set tight against their number: "45p", "3x", "12k". Before any other unit of letters there is a space: "3.58 m". */
+const TIGHT = /^[xpkKM]$/;
+
+/** A value with its unit: "£1,250", "£47.30", "£1,250 per m²", "18%", "4 min". `signed` adds a + to rises (for changes). */
 export function fmtValue(v: number, unit?: string, signed = false): string {
   const u = unit?.trim() ?? "";
   const sign = v < 0 ? "−" : signed && v > 0 ? "+" : "";
   const n = NF.format(Math.abs(v));
   if (!u) return `${sign}${n}`;
-  if (/^[£$€]/.test(u)) return `${sign}${u}${n}`;
-  return `${sign}${n}${u.length > 1 && /^\p{L}/u.test(u) ? " " : ""}${u}`;
+  if (/^[£$€]/.test(u)) {
+    const rest = u.slice(1);
+    // Pence have two figures. A price in thousands or millions ("£m") keeps the one it has: "£2.5m".
+    const pence = (!rest || /^\s/.test(rest)) && /\.\d$/.test(n);
+    return `${sign}${u[0]}${n}${pence ? "0" : ""}${rest}`;
+  }
+  return `${sign}${n}${/^\p{L}/u.test(u) && !TIGHT.test(u) ? " " : ""}${u}`;
 }
 
 /** How a graph prints a value: protected changes get a sign, so a rise reads "+12%". */
@@ -511,6 +519,65 @@ export const valueFormatter = (c: Chart) => {
   const signed = "protect" in c && c.protect === "change";
   return (v: number) => fmtValue(v, unit, signed);
 };
+
+/** The words a unit is made of, so that "mg/100cm3" and "mg per 100 cm³" are one. */
+const wordsIn = (s: string): string[] =>
+  (s.toLowerCase().replaceAll("²", "2").replaceAll("³", "3").match(/[£$€%°]|\d+(?:[.,]\d+)*|\p{L}+\d?/gu) ?? []).filter((w) => w !== "per" && w !== "of" && w !== "the");
+/** Whether one piece of a graph's text says already what another would. */
+const saysIt = (text: string, what: string): boolean => {
+  const has = new Set(wordsIn(text)), want = wordsIn(what);
+  return want.length > 0 && want.every((w) => has.has(w));
+};
+
+/** What a new look prints over a graph's names: nothing where every name says it already, as "Day" does over "Day 0", "Day 1" and "Day 3". */
+export const namesTitle = (title: string | undefined, names: readonly string[]): string | undefined => (names.length > 1 && title && names.every((n) => saysIt(n, title)) ? undefined : title);
+/** The name of a graph's only row, which isn't printed where the title says it. */
+export const rowName = (label: string, title: string, rows: number): string => (rows === 1 && saysIt(title, label) ? "" : label);
+
+/**
+ * Where a new look prints a graph's unit (components/charts/themed). `mark` stands after each value, and `axis` is the title of
+ * the axis the values are read along. A long unit after every value ran into the next one: "17 charts out of 40" and "22 charts
+ * out of 40" shared a row. So a mark keeps a short unit, and a long one is said once, by the axis, unless the graph's title or the
+ * axis's own title says it already.
+ */
+export function unitOnce(c: { title: string; yTitle?: string; unit?: string }): { mark?: string; axis?: string } {
+  const unit = c.unit?.trim() ?? "";
+  const axis = c.yTitle?.trim() || undefined;
+  if (!unit || (unit.length <= 4 && !/\s/.test(unit))) return { mark: unit || undefined, axis };
+  const mark = /^[£$€]/.test(unit) ? unit[0] : undefined;
+  if (saysIt(c.title, unit) || (axis && saysIt(axis, unit))) return { mark, axis };
+  // "Charts out of 40", and "km per hour" as it is.
+  return { mark, axis: axis ? `${axis} (${unit})` : unit.replace(/^\p{Ll}(?=\p{Ll}{3})/u, (x) => x.toUpperCase()) };
+}
+
+/** Whether a graph's values are shares of a whole: in %, or "out of 40". The change between two of them isn't printed as a % of a %. */
+export const inShares = (c: { title: string; unit?: string }): boolean => /%|\bper ?cent|\bout of\s+(?:the\s+)?\d|\bof\s+\d/i.test(`${c.title} ${c.unit ?? ""}`);
+
+/**
+ * What stands beside each row of a before and after: how far it changed, in per cent. Nothing beside shares of a whole, where
+ * a share of a share misleads, beside several rows of small counts, where one fewer is a large share, or where a row starts at 0.
+ */
+export function changesOf(c: { title: string; unit?: string; rows: { before: number; after: number }[] }): (string | undefined)[] {
+  const counts = c.rows.every((r) => Number.isInteger(r.before) && Number.isInteger(r.after));
+  const few = c.rows.length > 1 && counts && c.rows.every((r) => Math.abs(r.before) < 20);
+  return c.rows.map((r) => {
+    if (r.before === 0 || few || inShares(c)) return undefined;
+    const by = Math.round((Math.abs(r.after - r.before) / Math.abs(r.before)) * 100);
+    return `${by === 0 ? "" : r.after < r.before ? "−" : "+"}${by}%`;
+  });
+}
+
+/**
+ * The one bar, line, point or figure that a sentence names, for the graph to draw darkest: "The 8 mm holes were sealed most"
+ * names the bar "8 mm". Undefined where it names none of them, or more than one.
+ */
+export function namedIn(c: Chart, sentence: string): number | undefined {
+  const words = (s: string) => s.toLowerCase().match(/\p{L}+|\d+(?:[.,]\d+)*/gu) ?? [];
+  const names = c.kind === "bar" ? c.rows.map((r) => r.label) : c.kind === "scatter" ? c.points.map((p) => p.label ?? "") : c.kind === "numbers" ? c.tiles.map((t) => t.label) : "series" in c ? c.series : [];
+  const said = ` ${words(sentence).join(" ")} `;
+  const named = names.flatMap((n, i) => (words(n).length && said.includes(` ${words(n).join(" ")} `) ? [i] : []));
+  return named.length === 1 ? named[0] : undefined;
+}
 
 /* ---------------- A short summary, for screen readers ---------------- */
 

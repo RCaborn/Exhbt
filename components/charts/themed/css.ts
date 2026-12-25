@@ -44,8 +44,8 @@ export const THEMED_CSS = `
 .tc-plot{position:relative;min-width:0}
 :is(.tc-behind .tc-plot,.tc-lane-box){margin-right:var(--room);margin-left:var(--before,0px)}
 .tc-row{position:relative;display:grid;padding-block:5px}
-.tc-label{min-width:0;font-size:.9375rem;line-height:1.3;color:var(--pf-soft);overflow-wrap:anywhere}
-.tc-label{padding-left:9px}.tc-label>span{background:var(--pf-figure);padding-right:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.tc-label{min-width:0;font-size:.9375rem;line-height:1.3;color:var(--pf-soft);overflow-wrap:anywhere;text-wrap:balance}
+.tc-label{padding-left:calc(9px + var(--zero,0%))}.tc-label>span{background:var(--pf-figure);padding-right:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .tc-lane-box{position:relative;min-width:0}
 .tc-lane{position:relative;height:1.375rem}.tc-lane+.tc-lane{margin-top:-2px}.tc-tall{height:2rem}
 .tc-stem{position:absolute;top:50%;height:${LINE};min-width:1px;translate:0 -50%;background:var(--c)}
@@ -73,7 +73,7 @@ export const THEMED_CSS = `
 .tc-line polyline{fill:none;stroke:var(--c);stroke-width:${LINE};stroke-linejoin:round;stroke-linecap:var(--pf-result-line-cap)}
 .tc-line:not([data-role=finding]) polyline{stroke-width:max(1.8px,${px("--pf-other-line-width")})}
 .tc-line .tc-gap.tc-gap{stroke:var(--pf-figure);stroke-width:${px("--pf-result-line-gap")}}
-.tc-over{translate:-50% calc(-100% - 9px)}.tc-over[data-start]{translate:3px calc(-100% - var(--clear)*1px)}@container (min-width:28rem){.tc-over[data-start]{translate:3px calc(-100% - var(--clear-wide)*1px)}}.tc-end{left:calc(100% + 12px);translate:0 -50%}
+.tc-over{--up:var(--clear);translate:-50% calc(-100% - var(--up)*1px)}.tc-over[data-start]{translate:3px calc(-100% - var(--up)*1px)}@container (min-width:28rem){.tc-over{--up:var(--clear-wide)}}.tc-end{left:calc(100% + 12px);translate:0 -50%}
 .tc-name{left:12px;top:0;translate:0 -50%}.tc-name[data-side^=left]{left:auto;right:12px}.tc-name[data-side$=below]{translate:0 3px}.tc-name[data-side$=above]{translate:0 calc(-100% - 3px)}
 @container (max-width:27.99rem){.tc-name{white-space:normal;width:max-content;max-width:6.5rem}.tc-name[data-side^=left]{text-align:right}}
 @container (max-width:35.99rem){.tc [data-skip]>b,.tc-over[data-skip]{display:none}}

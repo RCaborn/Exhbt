@@ -64,6 +64,22 @@ export function shownSteps(steps: readonly FlowStep[], axis: readonly string[] =
   return all.map((q) => ({ lead: q.lead, beside: beside(q), more: [beside(q) ? "" : q.soft, q.said].filter(Boolean) }));
 }
 
+const COUNTED = /^\d[\d,.]*(%|-\p{L}+)?[,.]?$/u;
+const YEAR = /^(1[5-9]|20)\d\d[,.]?$/;
+/** No vowel in it: "mm", "kg", "ml", "s". */
+const UNIT = /^[b-df-hj-np-tv-xz]{1,3}[,.]?$/i;
+
+/**
+ * Which of a step's words is set larger: the first that says how many there were, or -1. A year isn't that, nor is a nought,
+ * one end of a range ("Rated pain from 0 to 10") or a size ("Drilled 8 mm holes").
+ */
+export function countAt(words: readonly string[]): number {
+  const number = (i: number) => COUNTED.test(words[i] ?? "");
+  const joins = (i: number) => /^(to|and|\u2013)$/i.test(words[i] ?? "");
+  const range = (i: number) => (joins(i + 1) && number(i + 2)) || (joins(i - 1) && number(i - 2));
+  return words.findIndex((w, i) => number(i) && !YEAR.test(w) && !/^0[,.]?$/.test(w) && !range(i) && !UNIT.test(words[i + 1] ?? ""));
+}
+
 const turnOf = (s: FlowStep | undefined): ShownTurn | null => (s?.turn?.trim() ? { words: s.turn.trim(), said: text((s.turnSaid ?? "").trim()) } : null);
 
 /**
@@ -105,6 +121,11 @@ export function storyOf(flow: readonly FlowStep[], { axis = [], reflection = [] 
  * found, isn't a step.
  */
 export const stepLines = (doc: Pick<ExhbtDoc, "flow" | "flowOff" | "sections">): string[] => (flowShown(doc) ? storyOf(filledFlow(doc.flow)).steps.map((s) => s.lead) : []);
+/** What a stored match may still quote: the lines, and each step's detail, which led some of them until 24 Dec 2026. */
+export const stepWords = (doc: Pick<ExhbtDoc, "flow" | "flowOff" | "sections">): string[] => {
+  const lines = stepLines(doc);
+  return lines.length ? [...lines, ...doc.flow.flatMap((s) => (s.detail?.trim() ? [s.detail.trim()] : []))] : [];
+};
 
 /* ---------- the reflection ---------- */
 

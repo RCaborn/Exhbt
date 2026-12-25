@@ -9,11 +9,13 @@ A person's projects stand on their page as a wall of tiles, each at the size the
 | Size | What it tells |
 |---|---|
 | Small | one number, or the title |
-| Medium | the result beside the graph's shape, a picture, a quote or a number |
-| Large | the result and its line, over a graph with both scales, which a hand can read |
-| Full | the number, the line, the steps, and the graph they run into (0053) |
+| Medium | what was found, beside the graph's shape, a picture, a quote or a number |
+| Large | what was found and what the work was, over a graph with both scales, which a hand can read |
+| Full | the same words, the steps, and the graph they run into (0053) |
 
-A project with nothing but words stops at Medium.
+A project with nothing but words stops at Medium, unless its story has two steps or more.
+
+What was found heads a tile: the result the person typed, else what their story found, else the project's title. The line they typed stands under it, or the title. A quote stands by itself only where the project tells no finding, or where the person picks it. A large figure is one they typed. We print none that we worked out: "+29%" oversold a result whose own student said it could be chance.
 
 ## The rules
 

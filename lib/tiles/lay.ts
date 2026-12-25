@@ -92,7 +92,7 @@ export function phone(sizes: readonly TileSize[]): Spot[] {
 }
 
 /** The fewest steps that fill the foot of a Large tile. */
-const ACROSS = 2;
+export const ACROSS = 2;
 /**
  * How large a project may be drawn, from what it has to show and how many steps it tells. One with nothing but a heading
  * stops at Medium, because a heading can't fill the room of a Large tile. With steps it can be any size: they run along the

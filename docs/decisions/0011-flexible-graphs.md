@@ -12,7 +12,7 @@ The schema, the caps and the checks are `lib/exhbt/charts.ts`; `LIMITS.charts` i
 
 | Kind | What it's for | Caps |
 |---|---|---|
-| Before and after (`beforeAfter`) | one measure before and after a change | 1 to 3 rows |
+| Before and after (`beforeAfter`) | the same things measured before and after a change | 1 to 6 rows (3 until 24 Dec 2026: an audit of six items could only show half of what it measured) |
 | Bars (`bar`) | one measure across a few things | 2 to 8 bars |
 | Grouped bars (`groupedBar`) | series side by side | 2 to 4 series, up to 6 groups |
 | Stacked bars (`stackedBar`) | parts of a whole, none below 0 | 2 to 4 parts, up to 8 bars |

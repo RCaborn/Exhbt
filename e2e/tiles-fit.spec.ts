@@ -76,6 +76,9 @@ test("words break only where they may, and none is lost", () => {
     expect(bitsOf(s).join("")).toBe(s);
     expect(keptRuns(s).map((r) => r.words).join("")).toBe(s);
   }
+  // A number and its unit are measured and printed as one: "3.58" never ends a line with "m" on the next.
+  expect(bitsOf("fell from 3.58 m to 1.31 m")).toEqual(["fell ", "from ", "3.58 m ", "to ", "1.31 m"]);
+  expect(keptRuns("from 3.58 m on")).toEqual([{ words: "from ", whole: false }, { words: "3.58 m", whole: true }, { words: " on", whole: false }]);
   expect(keptRuns("a next-day one")).toEqual([{ words: "a ", whole: false }, { words: "next-day", whole: true }, { words: " one", whole: false }]);
   expect([splitOf("95 ms"), splitOf("2.6%"), splitOf("Half"), splitOf("5 of 6")]).toEqual([["95", " ms"], ["2.6%", ""], ["Half", ""], ["5", " of 6"]]);
 });
@@ -97,4 +100,24 @@ test("a tile's parts: four steps at most, the match among them, and no sentence 
   // A step that only repeats the heading isn't said twice.
   expect(partsOf(work, 2, "words", { asks: "forecasts", by: "Heat loss sharpened the forecast." }).by).toBe("");
   expect(partsOf({ ...work, steps: [] }, 4, "words")).toMatchObject({ steps: false, across: false, how: [] });
+});
+
+test("from Medium up a tile says what was found over what the project is called, and typed words always win", () => {
+  const work = { number: "", label: "", result: "", line: "", found: "8 mm was the favourite by a long way", title: "What size hole should you drill in a bee hotel?", steps: ["Drilled 5 sizes", "Counted for 21 weeks"] };
+  const said = (z: TileSize, see: TileShows, more: Partial<typeof work> = {}, pair?: TilePair) => {
+    const p = partsOf({ ...work, ...more }, z, see, pair);
+    return [p.head, p.line];
+  };
+  for (const [z, see] of [[2, "graph"], [2, "words"], [3, "graph"], [3, "words"], [4, "graph"], [4, "picture"], [4, "words"]] as const) expect(said(z, see), `${z} ${see}`).toEqual([work.found, work.title]);
+  // One thing fits on a Small tile, beside a quote or under an advert's phrase, and that is its title.
+  expect(said(1, "words")[0]).toBe(work.title);
+  expect(said(3, "quote")).toEqual([work.title, ""]);
+  expect(said(3, "graph", {}, { asks: "field surveys" })[0]).toBe(work.title);
+  // What the person typed for their tile heads it, and their own line stands under it.
+  expect(said(3, "graph", { result: "Bees chose 8 mm" })).toEqual(["Bees chose 8 mm", work.title]);
+  expect(said(3, "graph", { result: "Bees chose 8 mm", line: "Counted at 40 hotels." })).toEqual(["Bees chose 8 mm", "Counted at 40 hotels."]);
+  // A project that says nothing of a finding has its title, once.
+  expect(said(3, "graph", { found: "" })).toEqual([work.title, ""]);
+  // A number heads its tile with its own label, and the title still says what it is about.
+  expect(partsOf({ ...work, number: "8 mm", label: "the favourite hole" }, 3, "graph")).toMatchObject({ num: true, line: work.title });
 });

@@ -1,11 +1,13 @@
 import type { CSSProperties, ReactNode } from "react";
-import { asChart, chartSummary, displayed, fmtValue, protectNote, valueFormatter, type Chart as ChartData, type ChartOf } from "@/lib/exhbt/charts";
+import { asChart, changesOf, chartSummary, displayed, fmtValue, namesTitle, protectNote, rowName, unitOnce, valueFormatter, type Chart as ChartData, type ChartOf } from "@/lib/exhbt/charts";
+import { tied } from "@/lib/exhbt/tied";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { HiddenTable, type DataTable } from "../ChartFrame";
 import { niceTicks, scaleFor, tickLabel, type Scale } from "../scale";
 import { seriesRank } from "../series";
 import { THEMED_CSS } from "./css";
 import { Mark, ROLES, type Role } from "./Mark";
+import { liftOver } from "./over";
 
 /**
  * Today's graphs (decision 0011) in a new theme's own hand (decision 0047): its marks, its axes, its line and its
@@ -161,8 +163,11 @@ const Grid = ({ x, y }: { x?: Scale; y?: Scale }) => (
 /* ---------------- Rows along one scale ---------------- */
 
 function Lanes({ theme, scale, xTitle, yTitle, unit, room, children }: { theme: PortfolioTheme; scale: Scale; xTitle?: string; yTitle?: string; unit?: string; /** Room beside the plot for a printed value: after it, and before it when values go below 0. */ room: boolean; children: ReactNode }) {
+  // A before and after has room before its zero line for a printed value, and a name over a row starts past the line, not on it.
+  const zero = scale.at(0);
+  const past = !room && zero > 0 && zero < 12 ? ({ "--zero": pc(zero) } as CSSProperties) : undefined;
   return (
-    <div className="tc-lanes" data-room={room ? "" : undefined} data-below={room && scale.lo < 0 && styleOf(theme) !== "frame" ? "" : undefined}>
+    <div className="tc-lanes" style={past} data-room={room ? "" : undefined} data-below={room && scale.lo < 0 && styleOf(theme) !== "frame" ? "" : undefined}>
       {xTitle && <p className="tc-what">{xTitle}</p>}
       <div className="tc-rows">
         <div className="tc-behind">
@@ -181,9 +186,7 @@ function Lanes({ theme, scale, xTitle, yTitle, unit, room, children }: { theme: 
 
 const Row = ({ label, children, after }: { label: string; children: ReactNode; after?: ReactNode }) => (
   <div className="tc-row">
-    <span className="tc-label">
-      <span>{label}</span>
-    </span>
+    <span className="tc-label">{label && <span>{tied(label)}</span>}</span>
     <div className="tc-lane-box">{children}</div>
     {after}
   </div>
@@ -206,6 +209,7 @@ const At = ({ x, y, children }: { x: number; y?: number; children: ReactNode }) 
 /** One value to a row, or one for each series: a fine stem from zero with the theme's mark at its end. */
 function Stems({ theme, note, summary, c, series, rows, one = false }: Shared & { c: ChartOf<"bar"> | ChartOf<"groupedBar">; series: string[]; rows: { label: string; values: number[] }[]; one?: boolean }) {
   const f = valueFormatter(c);
+  const once = unitOnce(c);
   const n = series.length;
   const values = rows.flatMap((r) => r.values);
   const s = framed(theme, scaleFor(values, { zero: true }), values, c.unit);
@@ -222,9 +226,9 @@ function Stems({ theme, note, summary, c, series, rows, one = false }: Shared & 
       notes={[c.lowerIsBetter ? "Lower is better." : null, note]}
       table={{ head: one ? [c.xTitle || "Bar", c.yTitle || "Value"] : [c.xTitle || "Group", ...series.map((_, k) => name(k))], rows: rows.map((r) => [r.label, ...series.map((_, k) => f(r.values[k] ?? 0))]) }}
     >
-      <Lanes theme={theme} scale={s} xTitle={c.xTitle} yTitle={c.yTitle} unit={c.unit} room>
+      <Lanes theme={theme} scale={s} xTitle={namesTitle(c.xTitle, rows.map((r) => r.label))} yTitle={once.axis} unit={c.unit} room>
         {rows.map((r, j) => (
-          <Row key={j} label={r.label}>
+          <Row key={j} label={rowName(r.label, c.title, rows.length)}>
             {series.map((_, k) => {
               const v = r.values[k] ?? 0;
               return (
@@ -233,7 +237,7 @@ function Stems({ theme, note, summary, c, series, rows, one = false }: Shared & 
                   <At x={s.at(v)}>
                     <Mark theme={theme} role={role(j, k)} />
                   </At>
-                  <Value at={s.at(v)} text={f(v)} before={v < 0} strong={strong(j, k)} />
+                  <Value at={s.at(v)} text={fmtValue(v, once.mark, c.protect === "change")} before={v < 0} strong={strong(j, k)} />
                 </div>
               );
             })}
@@ -256,6 +260,9 @@ function BeforeAfter({ theme, note, summary, c, signed }: Shared & { c: ChartOf<
   const b = hi + pad;
   const scale: Scale = { lo: a, hi: b, at: (v) => ((v - a) / (b - a)) * 100, ticks: niceTicks(a, b, 4).filter((t) => t >= (lo >= 0 ? Math.max(0, a) : a) && t <= b) };
   const f = (v: number) => fmtValue(v, c.unit, signed);
+  const once = unitOnce(c);
+  const mark = (v: number) => fmtValue(v, once.mark, signed);
+  const change = signed ? [] : changesOf(c);
   return (
     <Frame
       theme={theme}
@@ -265,24 +272,16 @@ function BeforeAfter({ theme, note, summary, c, signed }: Shared & { c: ChartOf<
       notes={[note]}
       table={{ head: ["Group", c.beforeLabel, c.afterLabel], rows: c.rows.map((r) => [r.label, f(r.before), f(r.after)]) }}
     >
-      <Lanes theme={theme} scale={scale} unit={c.unit} room={false}>
+      <Lanes theme={theme} scale={scale} yTitle={once.axis} unit={c.unit} room={false}>
         {c.rows.map((r, j) => {
           const x = scale.at(r.before);
           const y = scale.at(r.after);
           const down = r.after < r.before;
-          const change = r.before === 0 ? 0 : Math.round((Math.abs(r.after - r.before) / Math.abs(r.before)) * 100);
           return (
             <Row
               key={j}
-              label={r.label}
-              after={
-                signed || r.before === 0 ? undefined : (
-                  <span className="tc-change">
-                    {down ? "−" : "+"}
-                    {change}%
-                  </span>
-                )
-              }
+              label={rowName(r.label, c.title, c.rows.length)}
+              after={change[j] && <span className="tc-change">{change[j]}</span>}
             >
               <div className="tc-lane tc-tall">
                 <Stem role="finding" from={x} to={y} />
@@ -292,8 +291,8 @@ function BeforeAfter({ theme, note, summary, c, signed }: Shared & { c: ChartOf<
                 <At x={y}>
                   <Mark theme={theme} role="finding" k={1.35} />
                 </At>
-                <Value at={x} text={f(r.before)} before={!down} />
-                <Value at={y} text={f(r.after)} before={down} strong />
+                <Value at={x} text={mark(r.before)} before={!down} />
+                <Value at={y} text={mark(r.after)} before={down} strong />
               </div>
             </Row>
           );
@@ -306,6 +305,8 @@ function BeforeAfter({ theme, note, summary, c, signed }: Shared & { c: ChartOf<
 /** A total split into its parts, with each part's value under it. */
 function Stacked({ theme, note, summary, c }: Shared & { c: ChartOf<"stackedBar"> }) {
   const f = valueFormatter(c);
+  const once = unitOnce(c);
+  const mark = (v: number) => fmtValue(v, once.mark);
   const n = c.series.length;
   const totals = c.rows.map((r) => r.values.reduce((x, y) => x + Math.max(0, y), 0));
   const s = framed(theme, scaleFor(totals, { zero: true }), totals, c.unit);
@@ -327,20 +328,20 @@ function Stacked({ theme, note, summary, c }: Shared & { c: ChartOf<"stackedBar"
           </span>
         ))}
       </p>
-      <Lanes theme={theme} scale={s} xTitle={c.xTitle} yTitle={c.yTitle} unit={c.unit} room>
+      <Lanes theme={theme} scale={s} xTitle={namesTitle(c.xTitle, c.rows.map((r) => r.label))} yTitle={once.axis} unit={c.unit} room>
         {c.rows.map((r, j) => (
-          <Row key={j} label={r.label}>
+          <Row key={j} label={rowName(r.label, c.title, c.rows.length)}>
             <div className="tc-lane">
               <span className="tc-stack" style={{ width: pc(s.at(totals[j]!)) }}>
                 {c.series.map((_, k) => ((r.values[k] ?? 0) > 0 ? <i key={k} data-role={role(k)} style={{ flexGrow: r.values[k] }} /> : null))}
               </span>
-              <Value at={s.at(totals[j]!)} text={f(totals[j]!)} before={false} strong />
+              <Value at={s.at(totals[j]!)} text={mark(totals[j]!)} before={false} strong />
             </div>
             <p className="tc-keys tc-parts tc-each">
               {c.series.map((_, k) => (
                 <span key={k}>
                   <i data-role={role(k)} />
-                  {f(r.values[k] ?? 0)}
+                  {mark(r.values[k] ?? 0)}
                 </span>
               ))}
             </p>
@@ -371,6 +372,9 @@ function Path({ rank, points }: { rank: number; points: string }) {
 
 function Line({ theme, note, summary, c }: Shared & { c: ChartOf<"line"> }) {
   const f = valueFormatter(c);
+  const once = unitOnce(c);
+  const foot = namesTitle(c.xTitle, c.rows.map((r) => r.label));
+  const mark = (v: number) => fmtValue(v, once.mark, c.protect === "change");
   const n = c.series.length;
   const pts = c.rows.length;
   const s = scaleFor(c.rows.flatMap((r) => r.values), { pad: true });
@@ -383,11 +387,14 @@ function Line({ theme, note, summary, c }: Shared & { c: ChartOf<"line"> }) {
   const crowded = pts > 6;
   // A phone's plot is about 190px and its labels may take two lines; a laptop's is 470px or more. A label is about 7.5px a letter.
   const chars = (parts: string[]) => Math.max(1, ...parts.map((x) => x.length)) * 7.5;
-  const narrow = roomy(pts, chars(c.rows.flatMap((r) => r.label.split(/\s+/))) * 1.7 + 8, 190);
+  const narrow = roomy(pts, chars(c.rows.flatMap((r) => tied(r.label).split(" "))) * 1.7 + 8, 190);
   const wide = roomy(pts, Math.min(104, chars(c.rows.map((r) => r.label))) * 1.6 + 8, 470);
-  // How far over its point the first value stands, so that a line rising from that point passes under the words.
-  const climb = pts > 1 ? ((y(c.rows[0]!.values[top] ?? 0) - y(c.rows[1]!.values[top] ?? 0)) / 100) * 208 : 0;
-  const clear = (plot: number) => Math.round(Math.min(30, Math.max(9, climb * Math.min(1, (f(c.rows[0]?.values[top] ?? 0).length * 8.5 + 3) / (plot / (pts - 1))) + 3)));
+  // Each value stands clear of its line, which is steeper on a phone. The first begins at its point, and the rest stand over the middle of theirs.
+  const over = c.rows.map((r) => (y(r.values[top] ?? 0) / 100) * 208);
+  const clear = (j: number, plot: number) => {
+    const wide = mark(c.rows[j]!.values[top] ?? 0).length * 8.5;
+    return pts > 1 ? liftOver(over, j, plot / (pts - 1), j === 0 ? { left: 0, right: wide + 3 } : { left: wide / 2, right: wide / 2 }) : 9;
+  };
   // The other lines' last values, where one doesn't land on another.
   const last = (k: number) => y(c.rows[pts - 1]?.values[k] ?? 0);
   const ends: number[] = [];
@@ -401,7 +408,7 @@ function Line({ theme, note, summary, c }: Shared & { c: ChartOf<"line"> }) {
       notes={[c.lowerIsBetter ? "Lower is better." : null, note]}
       table={{ head: [c.xTitle || "Point", ...c.series.map((_, k) => name(k))], rows: c.rows.map((r) => [r.label, ...c.series.map((_, k) => f(r.values[k] ?? 0))]) }}
     >
-      {c.yTitle && <p className="tc-what">{c.yTitle}</p>}
+      {once.axis && <p className="tc-what">{once.axis}</p>}
       <div className="tc-field" data-ends={ends.length > 0 ? "" : undefined}>
         <div className="tc-plot">
           <Grid y={s} />
@@ -410,7 +417,7 @@ function Line({ theme, note, summary, c }: Shared & { c: ChartOf<"line"> }) {
             {c.rows.map((r, j) => (
               <i key={j} className="tc-tick" data-skip={narrow.has(j) ? undefined : ""} data-never={wide.has(j) ? undefined : ""} style={{ left: pc(x(j)) }}>
                 <b data-start={j === 0 ? "" : undefined} data-end={j === pts - 1 ? "" : undefined}>
-                  {r.label}
+                  {tied(r.label)}
                 </b>
               </i>
             ))}
@@ -426,18 +433,18 @@ function Line({ theme, note, summary, c }: Shared & { c: ChartOf<"line"> }) {
             )),
           )}
           {c.rows.map((r, j) => (
-            <span key={j} className="tc-over" data-strong="" data-start={j === 0 && pts > 1 ? "" : undefined} data-skip={crowded && j !== 0 && j !== pts - 1 ? "" : undefined} style={{ left: pc(x(j)), top: pc(y(r.values[top] ?? 0)), ...(j === 0 && pts > 1 && { "--clear": clear(190), "--clear-wide": clear(470) }) } as CSSProperties}>
-              {f(r.values[top] ?? 0)}
+            <span key={j} className="tc-over" data-strong="" data-start={j === 0 && pts > 1 ? "" : undefined} data-skip={crowded && j !== 0 && j !== pts - 1 ? "" : undefined} style={{ left: pc(x(j)), top: pc(y(r.values[top] ?? 0)), "--clear": clear(j, 190), "--clear-wide": clear(j, 470) } as CSSProperties}>
+              {mark(r.values[top] ?? 0)}
             </span>
           ))}
           {ends.map((k) => (
             <span key={k} className="tc-end" style={{ top: pc(last(k)) }}>
-              {f(c.rows[pts - 1]?.values[k] ?? 0)}
+              {mark(c.rows[pts - 1]?.values[k] ?? 0)}
             </span>
           ))}
         </div>
       </div>
-      {c.xTitle && <p className="tc-what tc-under-axis">{c.xTitle}</p>}
+      {foot && <p className="tc-what tc-under-axis">{foot}</p>}
     </Frame>
   );
 }
@@ -478,9 +485,15 @@ function placeNames(points: { x: number; y: number; name: string }[], first: num
   return out;
 }
 
+/** Room is left past the first and last point only where the axis's own figures don't leave it, so no axis runs far past its data. */
+const withRoom = (values: number[]): Scale => {
+  const bare = scaleFor(values);
+  return values.every((v) => bare.at(v) >= 3 && bare.at(v) <= 97) ? bare : scaleFor(values, { pad: true });
+};
+
 function Scatter({ theme, summary, c }: Shared & { c: ChartOf<"scatter"> }) {
-  const sx = scaleFor(c.points.map((p) => p.x), { pad: true });
-  const sy = scaleFor(c.points.map((p) => p.y), { pad: true });
+  const sx = withRoom(c.points.map((p) => p.x));
+  const sy = withRoom(c.points.map((p) => p.y));
   const fx = (v: number) => fmtValue(v, c.xUnit);
   const fy = (v: number) => fmtValue(v, c.unit);
   const hi = c.highlight !== undefined && c.highlight >= 0 && c.highlight < c.points.length ? c.highlight : undefined;

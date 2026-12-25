@@ -19,7 +19,7 @@ const DRAFTS = ["nursing", "chemistry", "bees", "costume"] as const;
 const read = (name: string) => JSON.parse(readFileSync(join(__dirname, "fixtures", "drafts", `${name}.json`), "utf8")) as { material: string; answer: Draft };
 const drafted = (name: string) => {
   const { material, answer } = read(name);
-  return { material, answer, doc: toDoc(repairDraft(answer, "seven", { story: true, tiles: true }) as Draft, material) };
+  return { material, answer, doc: toDoc(repairDraft(answer, "seven", { story: true }) as Draft, material) };
 };
 const section = <K extends Section["kind"]>(d: ExhbtDoc, kind: K) => d.sections.find((s): s is Extract<Section, { kind: K }> => s.kind === kind);
 

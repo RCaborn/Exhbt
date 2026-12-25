@@ -18,8 +18,8 @@ import { Also, Next, Skills, StoryLine } from "./StoryLine";
  * isn't in view opens at a press, and all of it is open on paper.
  */
 
-/** Layouts led by their pictures, or by a figure in a place of its own. The line stops at what was found. */
-const STOPS: readonly Format[] = ["gallery", "event", "research"];
+/** Layouts led by their pictures, where a graph has a place of its own. The line stops at what was found. */
+const STOPS: readonly Format[] = ["gallery", "event"];
 
 type Kind = "graph" | "findings" | "reflection";
 type Of<K extends Kind> = PageItem & { s: SectionOf<K> };

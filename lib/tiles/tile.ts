@@ -7,6 +7,7 @@ import { sketchOf } from "../graph-recipe";
 import type { HomeProject } from "../portfolio-home";
 import type { TileWork } from "./fit";
 import type { TileShows } from "./hang";
+import { ACROSS } from "./lay";
 
 /**
  * A project as a tile prints it (decision 0050): its number, its result, its line and its steps, and what it has to
@@ -35,13 +36,16 @@ export function tileOf(project: HomeProject, doc: ExhbtDoc): TileProject {
     ...(quote ? { quote } : {}),
     ...(graph && !recipe ? { bars: rowsOf(graph.chart) } : {}),
   };
+  // What the work found tells a stranger more than a line somebody said of it, which can need its story told.
+  const tells = Boolean(work.result || work.found) && work.steps.length >= ACROSS;
   const has: TileShows[] = [
     // The page's own key figure first: an exhibition's picture stands before its graph.
     ...(drawn && project.imageUrl ? (["picture"] as const) : []),
     ...(graph ? (["graph"] as const) : []),
     ...(work.number ? (["number"] as const) : []),
-    ...(quote ? (["quote"] as const) : []),
+    ...(quote && !tells ? (["quote"] as const) : []),
     "words",
+    ...(quote && tells ? (["quote"] as const) : []),
   ];
   return {
     project,
