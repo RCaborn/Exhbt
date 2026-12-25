@@ -699,6 +699,11 @@ export function headingOf(
       const in1 = cols.flatMap((c, i) => (mid(c) > r.a - 1 && mid(c) < r.b + 1 ? [i] : []));
       return in1.length > 1 && segs.filter((q) => q.x0 >= r.a - 2 && q.x1 <= r.b + 2).length === 1 ? ([in1[0]!, in1.at(-1)!] as const) : null;
     });
+    // As many headings as columns, each nearest its own: words at the left of a cell whose numbers stand at the right are often far from them.
+    if (m === n && own.every((q) => !q) && segs.every((s, i) => colAt(cols, (s.x0 + s.x1) / 2) === i)) {
+      segs.forEach((s, i) => all.push({ s: s.s, a: i, b: i, line: k, x0: s.x0, x1: s.x1 }));
+      continue;
+    }
     const below = lineSegs.slice(k + 1).flat(),
       covered = (c: number) => below.some((q) => q.x1 > cols[c]!.x0 - 2 && q.x0 < cols[c]!.x1 + 2);
     // The cheapest way to lay the pieces over the columns, left to right.
@@ -1066,17 +1071,26 @@ function parted(lines: Line[], segs: Seg[][], rows: readonly number[], i: number
     if (CAPTION.test(say(l.words)) || lines[k + 1]!.y - l.y > 2.6 * l.fs) return;
     for (const [q, b] of segs[k]!.entries()) {
       const a = segs[k]![q - 1],
-        c = a ? cols.findIndex((z, n) => n > 0 && a.x0 >= z.x0 - l.fs && a.x1 > z.x0 && b.x0 < z.x1) : -1;
+        c = a ? cols.findIndex((z, n) => n > 0 && (a.x0 >= z.x0 - l.fs || cols[n - 1]!.x1 < a.x0) && a.x1 > z.x0 && b.x0 < z.x1) : -1;
       if (!a || c < 0) continue;
       const cuts = rows.flatMap((r) => {
         const w = lines[r]!.words.filter((z) => z.x1 > cols[c]!.x0 && z.x0 < cols[c]!.x1),
           at = w.findIndex((z, n) => n > 0 && z.x0 > a.x1 - 0.5 * l.fs && w[n - 1]!.x1 < b.x0 + 0.5 * l.fs && Math.abs(z.x0 - b.x0) < 1.2 * l.fs);
-        return at > 0 && numy(say(w.slice(0, at))) && numy(say(w.slice(at))) ? [[w[at - 1]!.x1, w[at]!.x0] as const] : [];
+        return at > 0 && numy(say(w.slice(0, at))) ? [[w[at - 1]!.x1, w[at]!.x0, say(w.slice(at))] as const] : [];
       });
-      if (cuts.length < rows.length) continue;
+      // Numbers beside numbers, or numbers set to the right of their cell against words set to the left of the next: words that differ from row to row are no unit.
+      const words = !cuts.some((z) => numy(z[2]));
+      if (
+        cuts.length < rows.length ||
+        (words ? new Set(cuts.map((z) => z[2])).size < 3 : a.x0 < cols[c]!.x0 - l.fs || !cuts.every((z) => numy(z[2])))
+      )
+        continue;
       const x1 = Math.max(...cuts.map((z) => z[0])),
         x0 = Math.min(...cuts.map((z) => z[1]));
       if (x1 < x0) cols.splice(c, 1, { x0: cols[c]!.x0, x1 }, { x0, x1: cols[c]!.x1 });
+      // Where one piece of text holds both, its words' places are only about right.
+      else if (words && x1 - x0 < 0.6 * l.fs)
+        cols.splice(c, 1, { x0: cols[c]!.x0, x1: (x0 + x1) / 2 - 0.1 }, { x0: (x0 + x1) / 2 + 0.1, x1: cols[c]!.x1 });
     }
   }
 }
@@ -1285,6 +1299,8 @@ function openTables(lines: Line[], at: Sheet): Found[] {
       run = above && (lead[0] ?? i) - 1 >= from ? say(above.words) : "",
       doubt =
         made.doubt ||
+        // More headings than columns: two columns ran together, and which number is whose can't be told.
+        (heads.length > 0 && segsOf(lines[heads.at(-1)!]!).filter((z, k, a) => !k || z.x0 - a[k - 1]!.x1 > 1.5 * fs).length > cols.length) ||
         (!heads.length &&
           !!run &&
           !CAPTION.test(run) &&
@@ -1422,6 +1438,15 @@ function over(
     return { heads: [], lead };
   }
   let end = at;
+  // The name of the first column on a line of its own under the others, over the line that parts the headings from the rows.
+  if (
+    end + 2 === got.length &&
+    segs[got[end + 1]!]!.length === 1 &&
+    rules.some((y) => y > lines[got[end + 1]!]!.y && y < lines[i]!.y) &&
+    !rules.some((y) => y > lines[got[0]!]!.y && y < lines[got[end + 1]!]!.y) &&
+    !got.slice(0, end + 1).some((k) => segs[k]![0]!.x0 < first.x1)
+  )
+    end++;
   while (end + 1 < got.length) {
     const a = lines[got[end]!]!,
       b = lines[got[end + 1]!]!,
@@ -1921,7 +1946,7 @@ export async function readPages(pdf: Pdf, OPS: Ops, file: string): Promise<PdfTe
   for (const t of whole) {
     // What was looked at and left alone (a calendar, a scale to ring, headings that ran together) isn't read again line by line, where less is known of it.
     const rows = t.cells.slice(t.heads).filter((q) => q.filter(Boolean).length > 1).length;
-    if (t.doubt || (rows > 2 && (t.heads > 0 || t.cols.length > 3) && !isTable(t)))
+    if (t.doubt || (rows > 2 && (t.heads > 0 || t.cols.length > 3 || (t.cols.length > 2 && t.cells.every((r) => r.every(numy)))) && !isTable(t)))
       for (const q of t.parts) q.took.forEach((i) => gone[q.page - 1]!.add(i));
     if (!isTable(t) || tables.length >= MOST_TABLES) continue;
     for (const q of t.parts) q.took.forEach((i) => gone[q.page - 1]!.add(i));

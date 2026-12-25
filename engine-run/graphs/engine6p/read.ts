@@ -125,6 +125,8 @@ export async function readFile(f: InFile): Promise<ReadFile> {
     out.problems.push(`We found no table in ${f.name}.`);
   if (out.text) {
     const t = textTables(out.rest ?? out.text, f.name);
+    // A PDF's tables were looked for by where their words stand. Rows of numbers with no headings, seen only in its lines, are a graph's own lettering or a layout.
+    if (/\.pdf$/i.test(f.name)) t.tables = t.tables.filter((q) => q.head.some((h) => h && !/^Column \d+$/.test(h)));
     out.tables.push(...t.tables);
     out.prose = t.prose;
     for (const q of t.tables)
