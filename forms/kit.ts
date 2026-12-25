@@ -3,7 +3,7 @@ import { cap, fitRows, short } from "../draw/kit";
 import type { Box } from "../draw/place";
 import { r1 } from "../draw/marks";
 import { nice, scale, ticks, type Scale, type Tick } from "../draw/scale";
-import { EDGE, Graph, LEAD, type Layer, type Line, type Scene, type Shade } from "../draw/scene";
+import { EDGE, Graph, LEAD, LONG_UNIT, type Layer, type Line, type Scene, type Shade } from "../draw/scene";
 import { fill, number, unit as withUnit } from "../draw/text";
 import { normaliseUnit, squash } from "../num";
 import { PLOT_LIMITS, type Fact, type PlotData, type Recipe, type Stated } from "../recipe";
@@ -68,7 +68,9 @@ export const plainDp = (vs: readonly number[], own: number): number => { const b
 const content = (s: string) => wordsOf(s).filter((w) => !w.small && w.n === undefined);
 /** The decimals a number was written with, and how large one step of the last of them is: "4.4" is known to 0.1, "42K" to 1,000. */
 const stepOf = (text: string, v: number): number => { const m = /\d[\d,]*(?:\.(\d+))?|\.(\d+)/.exec(text), typed = Number(m?.[0].replace(/,/g, "")), k = m && typed && v ? Math.abs(v) / typed : 1; return 10 ** -(m?.[1] ?? m?.[2] ?? "").length * (Number.isFinite(k) ? k : 1); };
-const unitsAgree = (said?: string, own?: string): boolean => { if (!said) return own !== "%"; if (!own) return said !== "%" && !/^[£$€]/.test(said); return normaliseUnit(said) === normaliseUnit(own); };
+/** "14 minutes" and a scale in "min" are one unit. */
+const unitKey = (u: string): string => { const n = normaliseUnit(u), l = n.toLowerCase().replace(/s$/, ""); return Object.keys(LONG_UNIT).find((k) => LONG_UNIT[k]!.replace(/s$/, "") === l) ?? n; };
+const unitsAgree = (said?: string, own?: string): boolean => { if (!said) return own !== "%"; if (!own) return said !== "%" && !/^[£$€]/.test(said); return unitKey(said) === unitKey(own); };
 
 /** Words with their numbers tied: each one a `{F1}` that an edit works out again, or a `{S1}` the write-up gives as written. `loose` holds those that are neither: words with any of these can't stand. */
 export type Bound = { words: string; loose: string[] };
@@ -87,8 +89,8 @@ export class Ties {
     const loose: string[] = []; let out = "", from = 0, of: number | undefined;
     for (const w of written(words)) {
       const typed = words.slice(w.at, w.end), spelt = !/\d/.test(typed); if (w.at < from || spelt && Math.abs(w.v) < 2) continue; const put = (t: string) => { out += words.slice(from, w.at) + t; from = w.end; };
-      // "Week 26" names a place in the picture, and the 5 of "3 of 5" came with the 3.
-      const before = /([A-Za-z]+)\s$/.exec(words.slice(0, w.at))?.[1]?.toLowerCase(); if (before && this.vouched.some((f) => ` ${f.says.toLowerCase()} `.includes(` ${before} ${typed.toLowerCase()} `))) continue; if (of !== undefined && w.v === of && /\bof\s(?:the |all |its )?$/.test(words.slice(0, w.at))) { of = undefined; continue; }
+      // "Week 26" and "55 and over" name a place in the picture, and the 5 of "3 of 5" came with the 3.
+      const before = /([A-Za-z]+)\s$/.exec(words.slice(0, w.at))?.[1]?.toLowerCase(); if (before && this.vouched.some((f) => ` ${f.says.toLowerCase()} `.includes(` ${before} ${typed.toLowerCase()} `))) continue; const after = /^\s([A-Za-z]+)/.exec(words.slice(w.end))?.[1]?.toLowerCase(); if (after && this.vouched.some((f) => ` ${f.says.toLowerCase()} `.includes(` ${typed.toLowerCase()} ${after} `))) continue; if (of !== undefined && w.v === of && /\bof\s(?:the |all |its )?$/.test(words.slice(0, w.at))) { of = undefined; continue; }
       const step = spelt ? 1 : stepOf(typed, w.v), fits = this.vouched.filter((f) => unitsAgree(w.unit, f.unit) && Math.abs(Math.abs(f.value) - Math.abs(w.v)) <= Math.min(step * 0.5, /\d\.\d/.test(typed) ? Infinity : Math.max(Math.abs(w.v) * 0.12, 1e-9)) + 1e-9 && (w.v >= 0 || f.value < 0)), best = fits.map((f, k) => ({ f, k, n: this.near(words, w.at, w.end, f.says) })).sort((a, b) => b.n - a.n || a.k - b.k)[0]?.f;
       if (best) { const had = this.facts.find((q) => q.key === best.key && q.text === typed), id = had?.id ?? `F${this.facts.length + 1}`; if (!had) this.facts.push({ id, kind: "value", table: this.table, cols: [], value: best.value, text: typed, from: "all", key: best.key }); put(`{${id}}`); of = best.of; continue; }
       const there = written(this.text).find((q) => Math.abs(Math.abs(q.v) - Math.abs(w.v)) < 1e-9 && unitsAgree(w.unit, q.unit === "%" ? "%" : w.unit)); if (!there) { loose.push(typed); continue; }

@@ -64,6 +64,7 @@ export const GRAPH_CSS = `
 .gx-level{stroke-width:calc(${v("--g-line")}*1.25)}
 .gx-mean-back{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-line")}*2.5);stroke-linecap:butt;opacity:.9}
 .gx-mean,.gx-mid{stroke-width:calc(${v("--g-line")}*1.2);stroke-linecap:butt}
+.gx-whisk{stroke:var(--c);stroke-width:calc(${v("--g-hair")}*1.35);stroke-linecap:butt}
 .gx-lead{stroke-width:${v("--g-hair")}}
 .gx-gap{stroke-dasharray:3 4;stroke-width:calc(${v("--g-hair")}*1.2)}
 .gx-arrow,.gx-range{stroke-width:${v("--g-line")}}.gx-range{stroke:color-mix(in oklab,var(--c) 80%,${v("--g-ink")})}

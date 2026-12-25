@@ -92,6 +92,8 @@ export const PLAN_LIMITS = {
 
 /** Where a number was found. */
 export type Place = { file: string; part?: string; /** The cell, as rows and columns of the sheet or table counted from 1. */ row?: number; col?: number; /** Or the sentence. */ quote?: string };
+/** How far each side of a number its spread reaches, and what kind it is: one standard deviation, one standard error, a confidence interval, or a ± nobody explains. */
+export type Spread = { kind: "sd" | "se" | "ci" | "pm"; below: number; above: number; /** 95 of a 95% interval. */ conf?: number };
 export type Cell = {
   v: number;
   /** Decimal places as written. */
@@ -103,6 +105,8 @@ export type Cell = {
   /** "600+" stands at 600 and prints as 600+; "<0.1" stands at 0.1 and prints as <0.1. */
   bound?: "+" | "<" | ">" | "~";
   place?: Place;
+  /** What its own table says of how sure it is, or how its readings lie (spread.ts). */
+  out?: Spread;
 };
 export type Copied = {
   kind: Exclude<Kind, "none">;
