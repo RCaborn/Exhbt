@@ -41,6 +41,8 @@ ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--m${z})}`).join("")
 /* Under what is in a Large or Full tile, where a press leads: words, since the heading is the link and covers the tile. */
 .hg-tile:has(>.hg-read){--under-room:max(44px,${u(READ)});padding-bottom:calc(var(--pad) + var(--under-room))}
 .hg-read{position:absolute;left:var(--pad);bottom:var(--pad);margin:0;font:600 max(16px,${u(16.5)})/22px var(--pf-font-body);color:var(--read-ink,var(--pf-heading));text-decoration:underline;text-decoration-color:var(--pf-faint);text-decoration-thickness:1.5px;text-underline-offset:5px}
+/* A pressed tile shrinks a little, which puts it under the next one's tall figure: in Gallery a press on these words was let go on that, and opened nothing. */
+.hg-slot:active{z-index:1}
 @media (hover:hover){.hg-tile:hover .hg-read{text-decoration-color:currentColor}}
 .hg-tx{display:flex;flex-direction:column;min-width:0}.hg-h{min-width:0;letter-spacing:0}
 /* The heading is the link, and it reaches over the whole tile. */
@@ -152,7 +154,7 @@ ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--p${z})}`).join("")
 [data-theme=plate] .nh .nh-hero:is([data-hung],.tj *){padding-top:12px}[data-theme=plate] .nh-hero:is([data-hung],.tj *) .nh-face{zoom:.62}[data-theme=gallery] .nh-hero:is([data-hung],.tj *){--size:min(66px,var(--cap-p),calc(var(--w)*.985/var(--long-p)))}[data-theme=gallery] .nh .nh-hero:is([data-hung],.tj *)>.nh-name{grid-area:1/1/2/-1;margin-top:0}[data-theme=gallery] .nh-hero:is([data-hung],.tj *)>.nh-face{grid-area:1/2;justify-self:end;zoom:.8}[data-theme=gallery] .nh .hg-on{margin-top:6px}
 ${SIDE} .nh-hero[data-hung=beside]{grid-template-columns:auto minmax(0,1fr) minmax(0,36%)}:is([data-theme=drawing],[data-theme=ledger2]) .nh-hero[data-hung=beside]{grid-template-columns:minmax(0,1fr) auto minmax(0,36%)}${SIDE} .nh-hero[data-hung=beside]>.nh-bio{grid-area:1/3/3/4;margin-top:0;align-self:center}
 .hg-tile[data-lay=wide]>.hg-fig[data-simple]{zoom:calc(1 + (var(--full,1) - 1)*.7)}
-:is(.hg-on,.tj-work){width:878px;max-width:none;margin-inline:0;padding-inline:0!important;zoom:.8}.hg-slot{break-inside:avoid}.hg-tile{scale:none!important;translate:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.hg-fig .gx-tip,.hg-fig .gx-over,.hg-read{display:none}.hg-tile:has(>.hg-read){--under-room:0px;--unread:${READ}}
+:is(.hg-on,.tj-work){width:878px;max-width:none;margin-inline:0;padding-inline:0!important;zoom:.8}.hg-slot{break-inside:avoid}.hg-tile{scale:none!important;translate:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.hg-fig .gx-tip,.hg-fig .gx-over,.hg-read{display:none}.hg-tile:has(>.hg-read){--under-room:0px;--unread:${READ + 52}}
 /* The project's page prints this piece of its line dotted (components/exhbt/story-css.ts). Here it is the corner the line turns up by. */
 .hg-slot .hg-tile .st .st-in:has(.st-come) .st-come>b:nth-child(3){left:auto!important;width:calc(var(--r) + 1px)!important;border-left:0}}
 `;
