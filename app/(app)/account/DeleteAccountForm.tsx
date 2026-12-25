@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { forgetBrowserCopies } from "@/components/editor/useAutosave";
+import { countLeaving } from "@/components/site/count";
 import { Button } from "@/components/ui/Button";
 import { CONTACT_EMAIL, contactMailto } from "@/lib/business";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -56,7 +57,10 @@ export function DeleteAccountForm() {
         const next = new URL(answer.to, window.location.href);
         // The refusal's address again (a second try) would only scroll: load it, so its notice is the new answer's.
         if (next.href === window.location.href) window.location.reload();
-        else window.location.assign(next.href);
+        else {
+          countLeaving(next.href);
+          window.location.assign(next.href);
+        }
       }}
     >
       <label className="flex items-start gap-3">
