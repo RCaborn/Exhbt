@@ -23,6 +23,7 @@ import {
   word,
 } from "./kit";
 import { sentences, wrote } from "./cloud-kit";
+import { yesNo, type YesNo } from "./yes-no";
 import type { Col } from "../table";
 import type { Tick } from "../draw/scale";
 import type { Fault, Form, Graph, Mark, Material, Scene, Table, Told, Vouched } from "./types";
@@ -39,13 +40,14 @@ type T = { i: number; c: number; v: number; own: boolean };
 const COLOUR =
     /^(?:\(?b\s?[-\u2212]\s?v\)?|b v|bv|bp\s?[-\u2212_ ]?\s?rp|g\s?[-\u2212]\s?r|v\s?[-\u2212]\s?i|v i|g\s?[-\u2212]\s?i|j\s?[-\u2212]\s?k|colou?r(?:\s?index)?)\b/i,
   HEAT = /^(?:t\s?eff|teff|effective temp\w*|surface temp\w*|temp(?:erature)?)\b/i,
-  MAG = /^(?:v|g|m\s?v|mv|vmag|gmag|v\s?mag|g\s?mag|phot g mean mag|(?:abs\w*|app\w*)?\s?mag(?:nitude)?|abs\w*\s?(?:v|g)?\s?mag\w*|m\s?g)\b/i,
+  MAG =
+    /^(?:v|g|m\s?v|mv|vmag|gmag|v\s?mag|g\s?mag|phot g mean mag|(?:abs\w*|app\w*)?\s?mag(?:nitude)?|(?:abs\w*|app\w*)\s(?:v|g|b|r|i|j|h|k)|(?:v|g|b|r|i|j|h|k)\s?(?:abs\w*|0)|abs\w*\s?(?:v|g)?\s?mag\w*|m\s?g)\b/i,
   LUM = /^(?:l|lum\w*|l\/?\s?l\s?sun)\b/i,
   PROB = /\b(?:memb\w*|p\s?mem|pmemb|prob\w*)\b/i,
   TOPIC =
     /\b(?:colou?r[- ]magnitude|hertzsprung|h-?r diagram|main sequence|turn-?off|(?:open|globular|star) cluster|stellar evolution|red giants?)\b/i;
 const headOf = (c: Col) => squash(c.name.replace(/[_]+/g, " "));
-type Found = { c: Col; v: Col; heat: boolean; lum: boolean; prob?: Col; kind?: Col };
+type Found = { c: Col; v: Col; heat: boolean; lum: boolean; prob?: Col; kind?: Col; two?: YesNo | null };
 function find(t: Table, m: Material): Found | null {
   if (t.n < 25 || t.n > 60_000 || t.made || !TOPIC.test(wrote(m))) return null;
   const C = numbers(t, 20),
@@ -56,11 +58,16 @@ function find(t: Table, m: Material): Found | null {
     lum = mag ? undefined : C.find((q) => q !== c && LUM.test(headOf(q))),
     v = mag ?? lum;
   if (!c || !v) return null;
-  const prob = C.find((q) => q !== c && q !== v && PROB.test(headOf(q))),
+  const prob = C.find((q) => q !== c && q !== v && PROB.test(headOf(q)) && !yesNo(q)),
+    // "member" in 1 and 0 is a yes and a no, and no chance of anything.
     kind = t.cols.find(
-      (q) => !q.num && !q.made && (q.levels?.length ?? 0) === 2 && /\b(?:memb\w*|cluster|field)\b/i.test(`${headOf(q)} ${q.levels!.join(" ")}`),
+      (q) =>
+        (!q.num || !!yesNo(q)) &&
+        !q.made &&
+        (!!yesNo(q) || (q.levels?.length ?? 0) === 2) &&
+        /\b(?:memb\w*|cluster|field)\b/i.test(`${headOf(q)} ${q.levels?.join(" ") ?? ""}`),
     );
-  return { c, v, heat: !!hot, lum: !!lum, ...(prob ? { prob } : {}), ...(kind ? { kind } : {}) };
+  return { c, v, heat: !!hot, lum: !!lum, ...(prob ? { prob } : {}), ...(kind ? { kind, two: yesNo(kind) } : {}) };
 }
 /** How sure a star's membership had to be: the number the write-up gives beside its own word for it. */
 function cutOf(text: string): number | null {
@@ -150,7 +157,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
     step = full.length > 5000 ? full.length / 5000 : 1,
     rows = step > 1 ? Array.from({ length: 5000 }, (_, k) => full[Math.floor(k * step)]!) : full,
     turn1 = turnOf(text, f),
-    own = f.kind?.levels!.find((l) => /^(?:member|cluster|yes|y|true|1)/i.test(l));
+    own = f.two ? f.two.yes : f.kind?.levels!.find((l) => /^(?:member|cluster|yes|y|true|1)/i.test(l));
   const name = (c: Col) =>
     headOf(c).replace(/^(b|v|g|j|bp)\s?[-\u2212_ ]?\s?(v|i|r|k|rp)$/i, (_, a: string, b: string) => `${a.toUpperCase()}\u2212${b.toUpperCase()}`);
   // The place has to have the cluster's stars round it, or it was misread.
@@ -199,7 +206,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
             ? [
                 groups(
                   "kind",
-                  rows.map((i) => f.kind!.levels![f.kind!.lv![i]!] ?? null),
+                  rows.map((i) => (f.two ? f.two.of(i) : (f.kind!.levels![f.kind!.lv![i]!] ?? null))),
                 ),
               ]
             : []),

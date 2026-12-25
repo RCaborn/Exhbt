@@ -41,7 +41,8 @@ import type { Fault, Form, Graph, Mark, Material, Scene, Table, Told, Vouched } 
 type T = { i: number; on: number; x: number; y: number; hit: boolean };
 const KEEP = 4400,
   STRETCH = /^(?:chr(?:om(?:osome)?)?s?|#?chrom|scaffold|contig|linkage[\s_-]?group|lg|gene|exon|arm|segment|region)\b/i,
-  AT = /^(?:bp|pos(?:ition)?|start|base[\s_-]?pairs?|mb|kb|cm|centimorgans?|location|loc|midpoint|mapinfo|coord\w*|distance)\b/i,
+  AT =
+    /^(?:bp|ps|(?:snp|chr\w*|physical|genomic)\s?pos(?:ition)?|pos(?:ition)?|start|base[\s_-]?pairs?|mb|kb|cm|centimorgans?|location|loc|midpoint|mapinfo|coord\w*|distance)\b/i,
   P = /^(?:p|p[\s._-]?val(?:ue)?s?|pvalue|p_?wald|p_?lrt|p_?score|p\.?value.*|raw p.*)$/i,
   LOGP = /[-\u2212]\s?log\s?_?\(?10\)?|neg\w*[\s_]?log|minus log|^log10p$|^mlog10p$/i,
   LOD = /^lod\b/i;

@@ -29,6 +29,7 @@ const UP: Record<string, string> = {
 export const plainly = (t: string): string =>
   t
     .replace(/\u2212|\u2013(?=\d)/g, "-")
+    .replace(/\u2081\u2080/g, "10")
     .replace(/10([\u2070\u00b9\u00b2\u00b3\u2074-\u2079\u207b]+)/g, (_, q: string) => `10^${[...q].map((c) => UP[c]!).join("")}`);
 /** Every very small number a sentence gives, and where: "5e-8", "8.3 x 10^-6", "10^-5". */
 export function tiny(t: string): { v: number; at: number }[] {

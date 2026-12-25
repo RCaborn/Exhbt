@@ -43,16 +43,19 @@ import type { Fault, Form, Graph, Mark, Material, Scene, Table, Told, Vouched } 
  */
 type T = { i: number; name: string; v: number; se: number; n: number | null; small: boolean };
 const EST =
-    /^(?:hedges'?\s?g|cohen'?s?\s?d|g|d|smd|yi|es|effect(?:\s?size)?|estimate|mean\s?diff\w*|md|(?:log\s?)?(?:odds|risk|hazard|rate)\s?ratio|(?:log\s?|ln\s?)?(?:or|rr|hr)|std\w*\s?mean\s?diff\w*|r|fisher'?s?\s?z)\b/i,
-  RATIO = /^(?:(?:odds|risk|hazard|rate)\s?ratio|or|rr|hr)\b/i,
+    /^(?:hedges'?\s?g|cohen'?s?\s?d|g|d|smd|yi|es|effect(?:\s?size)?|estimate|mean\s?diff\w*|md|(?:log\s?)?(?:odds|risk|hazard|rate)\s?ratio|(?:log\s?|ln\s?)?(?:or|rr|hr|response\s?ratio)|std\w*\s?mean\s?diff\w*|r|fisher'?s?\s?z)\b/i,
+  RATIO = /^(?:(?:odds|risk|hazard|rate|response)\s?ratio|or|rr|hr)\b/i,
   SE = /^(?:se|s\.e\.?|sei|std\.?\s?err(?:or)?|standard\s?error)\b/i,
+  /** A review's own files often give the variance, whose root is the standard error: "vi". */ VAR =
+    /^(?:vi|v|var(?:iance)?|samp\w*\s?var\w*|var(?:iance)?\s(?:of\s)?(?:the\s)?\w+)$/i,
   LOW = /\b(?:low(?:er)?|lcl|ll|from)\b/i,
   HIGH = /\b(?:upp(?:er)?|high|ucl|ul|to)\b/i,
   TOPIC = /\b(?:funnel|small[- ]study|publication bias|egger\w*|begg\w*|trim[- ]and[- ]fill|(?:small|larg|bigg)er (?:\w+ )?(?:trials|studies))\b/i;
 const headOf = (c: Col) => squash(c.name.replace(/[_]+/g, " "));
-type Found = { est: Col; se?: Col; low?: Col; high?: Col; n?: Col; name?: Col; ratio: boolean };
+type Found = { est: Col; se?: Col; var?: Col; low?: Col; high?: Col; n?: Col; name?: Col; ratio: boolean };
 const seOf = (f: Found, i: number): number => {
   if (f.se && has(f.se, i)) return f.se.num![i]!;
+  if (f.var && has(f.var, i)) return f.var.num![i]! > 0 ? Math.sqrt(f.var.num![i]!) : NaN;
   if (f.low && f.high && has(f.low, i) && has(f.high, i)) {
     const [a, b] = [f.low.num![i]!, f.high.num![i]!];
     return f.ratio ? (a > 0 ? (Math.log(b) - Math.log(a)) / 3.92 : NaN) : (b - a) / 3.92;
@@ -64,13 +67,15 @@ function find(t: Table): Found | null {
   if (t.n < 8 || t.n > 600 || t.made) return null;
   const C = numbers(t, 8),
     se = C.find((c) => SE.test(headOf(c))),
-    est = C.find((c) => c !== se && EST.test(headOf(c))),
-    lo = C.find((c) => c !== est && LOW.test(headOf(c))),
+    vi = se ? undefined : C.find((c) => VAR.test(headOf(c)) && c.num!.every((v) => !(v < 0))),
+    est = C.find((c) => c !== se && c !== vi && EST.test(headOf(c))),
+    lo = C.find((c) => c !== est && c !== vi && LOW.test(headOf(c))),
     hi = C.find((c) => c !== est && c !== lo && HIGH.test(headOf(c)));
-  if (!est || (!se && !(lo && hi))) return null;
+  if (!est || (!se && !vi && !(lo && hi))) return null;
   const f: Found = {
     est,
     ...(se ? { se } : {}),
+    ...(vi ? { var: vi } : {}),
     ...(lo && hi ? { low: lo, high: hi } : {}),
     ratio: RATIO.test(headOf(est)),
   };
@@ -434,7 +439,7 @@ export const funnel: Form = {
         table: t.id,
         parts: {
           est: f.est.name,
-          ...(f.se ? { se: f.se.name } : { low: f.low!.name, high: f.high!.name }),
+          ...(f.se || f.var ? { se: (f.se ?? f.var)!.name } : { low: f.low!.name, high: f.high!.name }),
           ...(f.name ? { name: f.name.name } : {}),
         },
         says: `every ${row}'s effect against how exact it was, small and large ${plural(row, 2)} compared`,

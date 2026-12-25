@@ -46,12 +46,58 @@ type Found = { angle: Col; vs: Col[]; by?: Col };
 /** What a heading measures, with the part that tells one line from the next taken out: "1kHz_dBFS" is "dBFS". */
 const unitIn = (c: Col): string =>
   /\bdB(?:\(?[A-Z]\)?|FS|u|V|i|m|d|SPL)?(?![a-z])/i.exec(headOf(c).replace(/(\d)(k?hz)/gi, "$1 $2"))?.[0] ?? c.unit ?? "";
+const RUN = /^(?:run|rep\w*|trial|no\.?|id|index|turn|order)\b/i;
+/** Whether a column of numbers is what was set and not what was read: two to six of them, each met at nearly every angle. */
+function setting(t: Table, c: Col, angle: Col): boolean {
+  const by = new Map<number, Set<number>>(),
+    A = new Set<number>();
+  for (const i of kept(t)) {
+    if (!has(c, i) || !has(angle, i)) continue;
+    by.set(c.num![i]!, (by.get(c.num![i]!) ?? new Set()).add(angle.num![i]!));
+    A.add(angle.num![i]!);
+  }
+  return by.size > 1 && by.size <= 6 && [...by.values()].every((s) => s.size >= A.size * 0.7);
+}
+/** A circle comes back to where it began. Something wound up by turning, a dial or a screw, climbs all the way round and then falls off a cliff, and it is no picture of a circle. */
+function closes(t: Table, angle: Col, vs: readonly Col[], by?: Col): boolean {
+  return vs.every((c) => {
+    const L = new Map<string, Map<number, number>>();
+    for (const i of kept(t)) {
+      if (!has(c, i) || !has(angle, i)) continue;
+      const k = by ? squash(by.raw[i] ?? "") : "";
+      L.set(k, (L.get(k) ?? new Map<number, number>()).set(angle.num![i]!, c.num![i]!));
+    }
+    return [...L.values()].every((M) => {
+      const Q = [...M].sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+      if (Q.length < 8) return true;
+      const step = Math.max(...Q.slice(1).map((v, i) => Math.abs(v - Q[i]!))),
+        range = Math.max(...Q) - Math.min(...Q);
+      return Math.abs(Q.at(-1)! - Q[0]!) <= Math.max(step * 2, range * 0.4);
+    });
+  });
+}
+/** What each line is called where a column of numbers tells them apart: "500 Hz", or "8 kHz" where the write-up says it so. */
+function named(by: Col, text: string): (i: number) => string {
+  const u = by.unit ?? /\b(hz|khz|mm|cm|m|km|v|w)$/i.exec(headOf(by))?.[1] ?? "";
+  return (i) => {
+    const v = by.num![i]!,
+      k = v / 1000;
+    if (/^hz$/i.test(u))
+      return v >= 1000 && new RegExp(`(?<![\\d.])${String(k).replace(".", "\\.")}\\s?khz`, "i").test(text)
+        ? `${number(k, k % 1 ? 1 : 0)} kHz`
+        : `${number(v, 0)} Hz`;
+    return u ? `${number(v, by.dp)} ${u}` : `${cap(low(headOf(by)))} ${number(v, by.dp)}`;
+  };
+}
 function find(t: Table, m: Material): Found | null {
   if (t.n < 8 || t.n > 2000 || t.made) return null;
   const C = numbers(t, 6),
     angle = C.find((c) => (ANGLE.test(headOf(c)) || c.unit === "\u00b0") && !NOT.test(headOf(c)));
   if (!angle || !(TOPIC.test(wrote(m)) || /azimuth/i.test(headOf(angle)))) return null;
-  const by = t.cols.find((c) => !c.num && !c.made && c !== angle && (c.levels?.length ?? 0) > 1 && c.levels!.length <= 6),
+  const by =
+      t.cols.find((c) => !c.num && !c.made && c !== angle && (c.levels?.length ?? 0) > 1 && c.levels!.length <= 6) ??
+      // A setting written as a number, "500" and "2000" down a column of hertz, tells one line from the next too: every angle comes round again for each.
+      C.find((c) => c !== angle && !RUN.test(headOf(c)) && setting(t, c, angle)),
     A = kept(t)
       .filter((i) => has(angle, i))
       .map((i) => angle.num![i]!),
@@ -68,12 +114,13 @@ function find(t: Table, m: Material): Found | null {
     Math.max(...gaps) > 3.1 * Math.min(...gaps)
   )
     return null;
-  const other = C.filter((c) => c !== angle && !/^(?:run|rep\w*|trial|no\.?|id|index|turn)\b/i.test(headOf(c)));
+  const other = C.filter((c) => c !== angle && c !== by && !RUN.test(headOf(c)));
   if (!other.length) return null;
   const u = unitIn(other[0]!),
     vs = by ? [other[0]!] : other.filter((c) => unitIn(c) === u).slice(0, 5);
   // Two measures of two kinds aren't two lines round one circle.
   if (vs.length > 1 && !u) return null;
+  if (!closes(t, angle, vs, by)) return null;
   return { angle, vs, ...(by ? { by } : {}) };
 }
 /** "250Hz_dBFS" and "1kHz_dBFS" are "250 Hz" and "1 kHz": what they share is the measure. */
@@ -150,8 +197,13 @@ function build(f: Found, told: Told, t: Table, m: Material) {
     dB = /^dB/i.test(u0),
     rows = kept(t).filter((i) => has(f.angle, i)),
     names = f.by ? [] : namesFor(f.vs),
+    call = f.by?.num ? named(f.by, text) : null,
     cells = f.by
-      ? rows.map((i) => ({ a: f.angle.num![i]!, v: has(f.vs[0]!, i) ? f.vs[0]!.num![i]! : null, k: squash(f.by!.raw[i] ?? "") || null }))
+      ? rows.map((i) => ({
+          a: f.angle.num![i]!,
+          v: has(f.vs[0]!, i) ? f.vs[0]!.num![i]! : null,
+          k: (call && has(f.by!, i) ? call(i) : squash(f.by!.raw[i] ?? "")) || null,
+        }))
       : f.vs.flatMap((c, k) => rows.map((i) => ({ a: f.angle.num![i]!, v: has(c, i) ? c.num![i]! : null, k: names[k]! }))),
     fronted = dB && cells.some((c) => c.a === 0 && c.v !== null),
     lost = cells.filter((c) => c.v === null),
@@ -172,7 +224,18 @@ function build(f: Found, told: Told, t: Table, m: Material) {
                 groups(
                   "by",
                   cells.map((c) => c.k),
-                  f.by ? undefined : names,
+                  f.by
+                    ? call
+                      ? [
+                          ...new Set(
+                            rows
+                              .filter((i) => has(f.by!, i))
+                              .sort((a, b) => f.by!.num![a]! - f.by!.num![b]!)
+                              .map(call),
+                          ),
+                        ]
+                      : undefined
+                    : names,
                 ),
               ]
             : []),
@@ -442,7 +505,7 @@ export const round: Form = {
   offers(t, m) {
     const f = find(t, m);
     if (!f) return [];
-    const n = f.by ? f.by.levels!.length : f.vs.length;
+    const n = f.by ? new Set(f.by.raw.map(squash).filter(Boolean)).size : f.vs.length;
     return [
       {
         form: "round",

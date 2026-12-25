@@ -105,6 +105,10 @@ function rowsOf(g: Graph): T[] {
   ALL.set(g, out);
   return out;
 }
+const unitOf = (g: Graph): string => set(g, "u", "Hz"),
+  /** A distance in the scale's own unit: "14 Hz", "1.32" where the readings were put on each speaker's own scale and have none. */
+  far = (g: Graph, d: number): string => `${number(d, dpOf(g))}${unitOf(g) ? ` ${unitOf(g)}` : ""}`,
+  dpOf = (g: Graph): number => (unitOf(g) === "Hz" ? 0 : 2);
 const V = (g: Graph) => g.col("vowel")?.levels ?? [],
   S = (g: Graph) => g.col("set")?.levels ?? [],
   /** "Region 2": the set's own word where it says enough alone, else with what the sets are. */
@@ -161,11 +165,27 @@ function pairOf(g: Graph, t = titleOf(g)): [number, number] {
   return best;
 }
 
+/** What the resonances are measured in. A resonance in hertz runs to hundreds; anything smaller has been turned into another scale, and "Hz" after it would be false. */
+function scaleOf(f: Found, rows: readonly number[], text: string): string {
+  const top = Math.max(...rows.map((i) => Math.abs(f.f2.num![i]!))),
+    heads = `${headOf(f.f1)} ${headOf(f.f2)}`;
+  if (top > 300) return /\bmels?\b/i.test(heads) ? "mel" : "Hz";
+  if (rows.some((i) => f.f2.num![i]! < 0) || /\b(?:norm\w*|lobanov|z)\b/i.test(heads)) return "";
+  for (const [re, u] of [
+    [/\bbark\b/i, "Bark"],
+    [/\berb\b/i, "ERB"],
+    [/\bkhz\b/i, "kHz"],
+  ] as const)
+    if (re.test(heads) || re.test(text)) return u;
+  return "";
+}
+
 function build(f: Found, told: Told, t: Table, m: Material) {
   const text = wrote(m),
     rows = kept(t).filter((i) => has(f.f1, i) && has(f.f2, i) && levelOf(f.vowel, i) && levelOf(f.sets, i)),
     lost = kept(t).length - rows.length,
     levels = f.vowel.levels!,
+    u = scaleOf(f, rows, text),
     row = /\btokens?\b/i.test(text) ? "token" : "recording",
     also = f.also ? levels.map((l) => levelOf(f.also!, rows.find((i) => levelOf(f.vowel, i) === l) ?? 0)) : [],
     people = f.who
@@ -202,19 +222,20 @@ function build(f: Found, told: Told, t: Table, m: Material) {
           made(
             "f1",
             rows.map((i) => f.f1.num![i]!),
-            Math.min(1, f.f1.dp),
-            "Hz",
+            Math.min(u === "Hz" ? 1 : 3, f.f1.dp),
+            u || undefined,
           ),
           made(
             "f2",
             rows.map((i) => f.f2.num![i]!),
-            Math.min(1, f.f2.dp),
-            "Hz",
+            Math.min(u === "Hz" ? 1 : 3, f.f2.dp),
+            u || undefined,
           ),
         ],
       },
-      set: { ...(also.length ? { spoken: also } : {}), ...(people.length ? { people } : {}) },
+      set: { ...(u === "Hz" ? {} : { u }), ...(also.length ? { spoken: also } : {}), ...(people.length ? { people } : {}) },
       notes: [
+        ...(u ? [] : ["The resonances were put on each speaker's own scale, so they have no unit and a distance is in steps of it."]),
         "Both charts have the same scales, so a distance in one can be set against the other.",
         "The distance is between the average places of the two vowels, along both resonances at once.",
         ...(lost
@@ -306,7 +327,7 @@ function draw(s: Scene, g: Graph): void {
       many = set<number[]>(g, "people", [])[k];
     const lines: Line[] = [
       { text: setName(g, k), weight: "b" },
-      ...(d === null ? [] : [{ text: `${number(d, 0)} Hz apart`, size: big, weight: "f" as const }]),
+      ...(d === null ? [] : [{ text: `${far(g, d)} apart`, size: big, weight: "f" as const }]),
       ...(many && !g.brief ? [{ text: `${many} speakers`, tone: "muted" as const }] : []),
     ];
     s.write("finding", lines, x0, top0);
@@ -319,7 +340,7 @@ function draw(s: Scene, g: Graph): void {
     const TX = ticks(lo, hi, 4);
     for (const [i, t] of TX.entries()) {
       s.line("ground", `M${r1(xs(t.v))} ${r1(foot)}v5`, "gx-tick");
-      const text = i ? t.text : `${t.text} Hz`,
+      const text = i || !unitOf(g) ? t.text : `${t.text} ${unitOf(g)}`,
         w = s.m(text, sz, "r");
       s.write("ground", [{ text, size: sz, tone: "muted", tick: true }], Math.min(xs(t.v), x0 + W - w / 2), foot + 7, "middle");
     }
@@ -375,7 +396,7 @@ function draw(s: Scene, g: Graph): void {
   if (off)
     under(
       s,
-      `${off === 1 ? "One reading stands" : `${off} readings stand`} past the left edge, up to ${number(X.at(-1)!, 0)} Hz, and ${off === 1 ? "is" : "are"} drawn on it.`,
+      `${off === 1 ? "One reading stands" : `${off} readings stand`} past the left edge, up to ${far(g, X.at(-1)!)}, and ${off === 1 ? "is" : "are"} drawn on it.`,
       true,
     );
   if (loose.length) under(s, `Dark: ${spoken(g, a)}. Light: ${spoken(g, b)}.`);
@@ -420,15 +441,33 @@ export const vowels: Form = {
     for (const k of [0, 1]) {
       const d = gap(g, k, a, b);
       if (d !== null)
-        out.push({ key: `gap:${S(g)[k]}`, value: d, dp: 0, unit: "Hz", says: `${setName(g, k)} ${V(g)[a]} ${V(g)[b]} apart distance gap` });
+        out.push({
+          key: `gap:${S(g)[k]}`,
+          value: d,
+          dp: dpOf(g),
+          unit: unitOf(g) || undefined,
+          says: `${setName(g, k)} ${V(g)[a]} ${V(g)[b]} apart distance gap`,
+        });
     }
     for (const k of [0, 1])
       for (const v of [a, b]) {
         const p = mid(g, k, v);
         if (p)
           out.push(
-            { key: `f2:${S(g)[k]}:${V(g)[v]}`, value: p[0], dp: 0, unit: "Hz", says: `${setName(g, k)} ${V(g)[v]} average second resonance F2` },
-            { key: `f1:${S(g)[k]}:${V(g)[v]}`, value: p[1], dp: 0, unit: "Hz", says: `${setName(g, k)} ${V(g)[v]} average first resonance F1` },
+            {
+              key: `f2:${S(g)[k]}:${V(g)[v]}`,
+              value: p[0],
+              dp: dpOf(g),
+              unit: unitOf(g) || undefined,
+              says: `${setName(g, k)} ${V(g)[v]} average second resonance F2`,
+            },
+            {
+              key: `f1:${S(g)[k]}:${V(g)[v]}`,
+              value: p[1],
+              dp: dpOf(g),
+              unit: unitOf(g) || undefined,
+              says: `${setName(g, k)} ${V(g)[v]} average first resonance F1`,
+            },
           );
       }
     out.push(
@@ -466,7 +505,7 @@ export const vowels: Form = {
   },
   speak(g) {
     const [a, b] = pairOf(g);
-    return `${[0, 1].map((k) => `${setName(g, k)}: ${V(g)[a]} and ${V(g)[b]} are ${number(gap(g, k, a, b) ?? 0, 0)} Hz apart`).join(". ")}. ${number(rowsOf(g).length, 0)} ${g.r.names.rows} of ${V(g).length} vowels.`;
+    return `${[0, 1].map((k) => `${setName(g, k)}: ${V(g)[a]} and ${V(g)[b]} are ${far(g, gap(g, k, a, b) ?? 0)} apart`).join(". ")}. ${number(rowsOf(g).length, 0)} ${g.r.names.rows} of ${V(g).length} vowels.`;
   },
   table(g) {
     const [a, b] = pairOf(g);
@@ -477,23 +516,13 @@ export const vowels: Form = {
           `${V(g)[a]} and ${V(g)[b]}`,
           S(g)[k]!,
           "",
-          `${number(gap(g, k, a, b) ?? 0, 0)} Hz apart`,
+          `${far(g, gap(g, k, a, b) ?? 0)} apart`,
           set<number[]>(g, "people", [])[k] ? `${set<number[]>(g, "people", [])[k]} speakers` : "",
         ]),
         ...[...V(g).keys()].flatMap((v) =>
           [0, 1].flatMap((k) => {
             const p = mid(g, k, v);
-            return p
-              ? [
-                  [
-                    V(g)[v]!,
-                    S(g)[k]!,
-                    `${number(p[1], 0)} Hz`,
-                    `${number(p[0], 0)} Hz`,
-                    String(rowsOf(g).filter((r) => r.v === v && r.s === k).length),
-                  ],
-                ]
-              : [];
+            return p ? [[V(g)[v]!, S(g)[k]!, far(g, p[1]), far(g, p[0]), String(rowsOf(g).filter((r) => r.v === v && r.s === k).length)]] : [];
           }),
         ),
       ],
@@ -506,8 +535,8 @@ export const vowels: Form = {
       title: spoken(g, r.v),
       rows: [
         { shade: r.v === a ? ("strong" as const) : r.v === b ? ("soft" as const) : ("quiet" as const), text: setName(g, r.s) },
-        { text: `F1 ${number(r.y, 0)} Hz` },
-        { text: `F2 ${number(r.x, 0)} Hz` },
+        { text: `F1 ${far(g, r.y)}` },
+        { text: `F2 ${far(g, r.x)}` },
       ],
     };
   },
@@ -516,8 +545,8 @@ export const vowels: Form = {
       d = [0, 1].map((k) => gap(g, k, a, b) ?? 0);
     // A set whose name holds a number, "1960s", would put a number in the title that nobody measured.
     if (S(g).some((l) => /\d/.test(l)))
-      return `${V(g)[a]} and ${V(g)[b]} are ${number(d[0]!, 0)} Hz apart in one set, ${number(d[1]!, 0)} in the other`;
-    return `${V(g)[a]} and ${V(g)[b]} are ${number(d[0]!, 0)} Hz apart in ${low(setName(g, 0)).replace(/ (\w)$/, (_, c: string) => ` ${c.toUpperCase()}`)}, ${number(d[1]!, 0)} in ${S(g)[1]}`;
+      return `${V(g)[a]} and ${V(g)[b]} are ${far(g, d[0]!)} apart in one set, ${number(d[1]!, dpOf(g))} in the other`;
+    return `${V(g)[a]} and ${V(g)[b]} are ${far(g, d[0]!)} apart in ${low(setName(g, 0)).replace(/ (\w)$/, (_, c: string) => ` ${c.toUpperCase()}`)}, ${number(d[1]!, dpOf(g))} in ${S(g)[1]}`;
   },
   means(g, q): Fault[] {
     const t = q.title ?? titleOf(g),
@@ -530,20 +559,26 @@ export const vowels: Form = {
     if (g.r.origin === "code") return [];
     // A clause at a time: "the north says GOAT like NORTH; the south does not".
     const near = Math.min(...(d as number[])),
-      far = Math.max(...(d as number[])),
+      most = Math.max(...(d as number[])),
       set1 = (c: string) =>
         S(g).findIndex((l, k) => new RegExp(`(?<![\\w'])(?:${rx(setName(g, k))}|${l.length > 1 ? rx(l) : "\u0000"})(?![\\w'])`, "i").test(c));
-    if (inTitle(g, t).length > 1 && far > near * 2)
+    // "The young say A closer to B than the old do."
+    const than = /^(.*?)\b(closer|nearer|more like|further|farther|less like)\b(.*?)\bthan\b(.*)$/i.exec(t);
+    if (than && inTitle(g, t).length > 1) {
+      const p = set1(than[1]! + than[3]!),
+        r = set1(than[4]!);
+      if (p >= 0 && r >= 0 && p !== r && /^(?:closer|nearer|more)/i.test(than[2]!) !== d[p]! < d[r]!)
+        return bad(`the title has the two sets the wrong way round: ${far(g, d[0]!)} in ${setName(g, 0)} and ${far(g, d[1]!)} in ${setName(g, 1)}`);
+    }
+    if (inTitle(g, t).length > 1 && most > near * 2)
       for (const c of t.split(/[;,]|\b(?:but|while|whereas|and (?=\w+ [A-Z]\b))\b/)) {
         const k = set1(c);
         if (k < 0 || S(g).every((_, j) => new RegExp(rx(setName(g, j)), "i").test(c))) continue;
         const no = /\b(?:not|never|no|n't)\b|n't\b/i.test(c) && !/\bno (?:real )?difference\b/i.test(c),
           like = LIKE.test(c) && !APART.test(c),
           apart = APART.test(c) && !LIKE.test(c);
-        if ((like && !no && d[k] === far) || (apart && !no && d[k] === near))
-          return bad(
-            `the title has the two sets the wrong way round: ${number(d[0]!, 0)} Hz in ${setName(g, 0)} and ${number(d[1]!, 0)} Hz in ${setName(g, 1)}`,
-          );
+        if ((like && !no && d[k] === most) || (apart && !no && d[k] === near))
+          return bad(`the title has the two sets the wrong way round: ${far(g, d[0]!)} in ${setName(g, 0)} and ${far(g, d[1]!)} in ${setName(g, 1)}`);
       }
     return [];
   },

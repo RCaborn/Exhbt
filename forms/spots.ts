@@ -28,6 +28,7 @@ import {
   word,
 } from "./kit";
 import { gives, says, wrote } from "./cloud-kit";
+import { yesNo, type YesNo } from "./yes-no";
 import type { Col } from "../table";
 import type { Box } from "../draw/place";
 import type { Line } from "../draw/scene";
@@ -51,31 +52,62 @@ const X = /^(?:x|east\w*|across|shot[\s_]?x|loc\w*[\s_]?x|pos\w*[\s_]?x|coord\w*
   headOf = (c: Col) => squash(c.name.replace(/[_]+/g, " "));
 /** A football pitch by its laws, in metres: the penalty area, the six-yard area, the goal, the spot and the arc. */
 const PITCH = { wide: 68, deep: 105, area: [40.32, 16.5], six: [18.32, 5.5], goal: 7.32, spot: 11, arc: 9.15 } as const;
-type Found = { x: Col; y: Col; end: Col };
+type Found = { x: Col; y: Col; end: Col; two: YesNo | null };
+/** Whether two headings are places: "x_m", "shot x", "easting". "x_ability" is a score with an x before it, and no plan can be drawn of it. */
+const SITED =
+    /^(?:x|y|m|cm|mm|km|px|yds?|yards?|ft|feet|met(?:re|er)s?|kilomet(?:re|er)s?|pixels?|east\w*|north\w*|across|up|along|coord\w*|pos\w*|loc\w*|start|shot|grid|plan|map|utm|bng|osgb|in|from|the|\W+)*$/i,
+  GROUND =
+    /\b(?:coordinates?|positions?|locations?|mapp(?:ed|ing)|(?:a|the|site|my) map|grid|gps|pitch|court|shots?|metres|where (?:it|they|each|every|the|all))\b/i,
+  placed = (c: Col, text: string): boolean => {
+    const h = headOf(c).replace(/[()[\],]/g, " ");
+    return /^(?:x|y)\b/i.test(h) ? SITED.test(h) && (!!c.unit || h.length > 2 || GROUND.test(text)) : true;
+  };
+/** A column of yes and no: its heading has to say what a yes is. */
+const yesless = (c: Col): boolean => c.levels!.length === 2 && c.levels!.some((l) => /^(?:yes|y|true)$/i.test(l));
+const levelsOf = (f: Found): string[] => (f.two ? [f.two.yes, f.two.no] : f.end.levels!),
+  endAt = (f: Found, i: number): string | null => (f.two ? f.two.of(i) : (f.end.levels![f.end.lv![i]!] ?? null));
 function find(t: Table, m: Material): Found | null {
   if (t.n < 15 || t.n > 4000 || t.made) return null;
   const C = numbers(t, 12),
     x = C.find((c) => X.test(headOf(c))),
     y = C.find((c) => c !== x && Y.test(headOf(c)));
   if (!x || !y || (x.unit ?? "") !== (y.unit ?? "")) return null;
-  const text = wrote(m),
-    E = t.cols.filter((c) => !c.made && c !== x && c !== y && (c.levels?.length ?? 0) >= 2 && c.levels!.length <= 8 && !c.num),
+  const text = wrote(m);
+  if (!placed(x, text) || !placed(y, text)) return null;
+  const E = t.cols.filter(
+      (c) =>
+        !c.made && c !== x && c !== y && (c.num ? !!yesNo(c) : (c.levels?.length ?? 0) >= 2 && c.levels!.length <= 8 && (!yesless(c) || !!yesNo(c))),
+    ),
     // The ending is a column headed as one, or one whose words the write-up counts.
-    end = E.find((c) => END.test(headOf(c))) ?? E.find((c) => c.levels!.length === 2 && c.levels!.some((l) => YES.test(l)));
+    end = E.find((c) => END.test(headOf(c))) ?? E.find((c) => !!yesNo(c) || (c.levels!.length === 2 && c.levels!.some((l) => YES.test(l))));
   if (!end || !/[a-z0-9]/i.test(text)) return null;
   const both = kept(t).filter((i) => has(x, i) && has(y, i));
   // Places along one line, or the same few over again, are no plan.
   if (both.length < 12 || new Set(both.map((i) => x.raw[i])).size < 6 || new Set(both.map((i) => y.raw[i])).size < 6) return null;
-  return { x, y, end };
+  return { x, y, end, two: yesNo(end) };
 }
 /** The ending the finding is about: the one the title names, else the one that means "it happened", else the one the write-up counts. */
 function hitOf(f: Found, t: Table, title: string, text: string): string {
-  const L = f.end.levels!,
-    n = (l: string) => kept(t).filter((i) => (f.end.levels![f.end.lv![i]!] ?? "") === l).length,
-    root = (l: string) => l.toLowerCase().replace(/s$/, "");
+  const L = levelsOf(f),
+    n = (l: string) => kept(t).filter((i) => endAt(f, i) === l).length,
+    root = (l: string) => l.toLowerCase().replace(/s$/, ""),
+    // "Died" is said of the dead, whatever word the file has for them.
+    same = (l: string) =>
+      /^(?:dead|died)$/i.test(l)
+        ? /\b(?:died|dead|dying|deaths?|killed)\b/i
+        : /^(?:alive|lived|survived|living)$/i.test(l)
+          ? /\b(?:alive|liv(?:e|ed|ing)|surviv\w+)\b/i
+          : null,
+    lives = L.map((l) => ({ l, at: same(l) ? title.search(same(l)!) : -1 }))
+      .filter((q) => q.at >= 0)
+      .sort((a, b) => a.at - b.at)[0]?.l;
+  if (lives) return lives;
   return (
     L.find(
-      (l) => l.length > 2 && (says(title, l) || says(title, plural(l, 2)) || new RegExp(`\\b${root(l).replace(/[^\w ]/g, ".")}`, "i").test(title)),
+      (l) =>
+        !/^(?:not|no) /i.test(l) &&
+        l.length > 2 &&
+        (says(title, l) || says(title, plural(l, 2)) || new RegExp(`\\b${root(l).replace(/[^\w ]/g, ".")}`, "i").test(title)),
     ) ??
     L.find((l) => YES.test(l)) ??
     L.find((l) => new RegExp(`\\b${n(l)}\\s(?:\\w+\\s)?${root(l).replace(/[^\w ]/g, ".")}`, "i").test(text)) ??
@@ -153,6 +185,31 @@ const tally = (g: Graph) => {
     h = (l: T[]) => l.filter((r) => r.hit).length;
   return { R, n: R.length, hits: h(R), inN: I.length, inH: h(I), outN: O.length, outH: h(O) };
 };
+/** On a plan: "most trees died" when few did, and "along the southern edge" when they stood in the north. */
+function sides(g: Graph, t: string, q: ReturnType<typeof tally>, bad: (what: string) => Fault[]): Fault[] {
+  const most = new RegExp(`\\bmost(?: of the)?\\s(?:\\d+\\s)?(?:\\p{L}+\\s){0,2}(?:${many(g)}|${one(g)}s?)\\s(?:had\\s)?${did(g)}(?!\\p{L})`, "iu");
+  if (q.hits * 2 <= q.n && most.test(t)) return bad(`${q.hits} of ${q.n} ${did(g)}, which isn't most of them`);
+  if (
+    !/^east/i.test(g.name("x")) ||
+    !/^north/i.test(g.name("y")) ||
+    /\b(?:not|never|no|less|few|fewer|fewest|least|rarely|spared|except|but|while|whereas)\b|n't\b/i.test(t)
+  )
+    return [];
+  const side =
+      /\b(north|south|east|west)(?:ern|erly)?\s(?:edge|end|side|half|part|corner|boundary|slope|strip|bank)\b|\bin the (north|south|east|west)\b/i.exec(
+        t,
+      ),
+    w = (side?.[1] ?? side?.[2])?.toLowerCase();
+  if (!w) return [];
+  const v = (r: T) => (/north|south/.test(w) ? r.y : r.x),
+    av = (l: T[]) => l.reduce((a, r) => a + v(r), 0) / (l.length || 1),
+    H = q.R.filter((r) => r.hit),
+    O = q.R.filter((r) => !r.hit),
+    up = /north|east/.test(w);
+  return O.length && (up ? av(H) < av(O) : av(H) > av(O))
+    ? bad(`those that ${did(g)} stood further ${{ north: "south", south: "north", east: "west", west: "east" }[w]} than the rest`)
+    : [];
+}
 /** How far each was from the middle of the goal. */
 const far = (r: T): number => Math.hypot(r.x - PITCH.wide / 2, r.y);
 
@@ -161,7 +218,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
     H = hitOf(f, t, told.title, text),
     rows = kept(t).filter((i) => has(f.x, i) && has(f.y, i)),
     lost = kept(t).length - rows.length,
-    endOf = (i: number) => f.end.levels![f.end.lv![i]!] ?? null,
+    endOf = (i: number) => endAt(f, i),
     raw = rows.map((i) => ({ x: f.x.num![i]!, y: f.y.num![i]!, hit: endOf(i) === H })),
     on = onPitch(raw, text),
     at = on ? raw.map((p) => on(p)) : raw.map((p): [number, number] => [p.x, p.y]),
@@ -175,11 +232,15 @@ function build(f: Found, told: Told, t: Table, m: Material) {
             .find((q) => q.n > 1)?.w ?? (/^(?:row|id|match|no)$/i.test(t.rowName) ? "place" : low(t.rowName))),
     verb = /^goals?$|^scored$/i.test(H)
       ? "went in"
-      : /^(?:yes|y|true|1)$/i.test(H)
-        ? `were ${low(headOf(f.end))}`
-        : /(?:ed|ied)$/i.test(H)
+      : /^(?:infected|damaged|occupied|diseased|burn(?:t|ed)|affected|eaten|grazed|attacked|killed|broken|treated|vaccinated|fenced|repaired)$/i.test(
+            H,
+          )
+        ? `were ${low(H)}`
+        : /ed$/i.test(H)
           ? low(H)
-          : `were ${low(H)}`,
+          : f.two && !/^(?:dead|alive|not .*|.*(?:en|ent|t|ive|ful))$/i.test(H)
+            ? `had ${low(H)}`
+            : `were ${low(H)}`,
     dp = Math.max(f.x.dp, f.y.dp, on ? 1 : 0);
   return finish(
     spots,
@@ -212,7 +273,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
           groups(
             "end",
             rows.map(endOf),
-            f.end.levels!.filter((l) => rows.some((i) => endOf(i) === l)),
+            levelsOf(f).filter((l) => rows.some((i) => endOf(i) === l)),
           ),
         ],
       },
@@ -512,7 +573,8 @@ export const spots: Form = {
       return [
         { rule: "M7", what: "too few places, or none that ended the way the finding speaks of", ask: "Where was each one, and what happened there?" },
       ];
-    if (g.r.origin === "code" || !pitch(g)) return [];
+    if (g.r.origin === "code") return [];
+    if (!pitch(g)) return sides(g, t, q, bad);
     const inside = t.search(/\binside\b|\bclose(?:r)?\b/i),
       outside = t.search(/\boutside\b|\blong[- ]range\b|\bfrom (?:distance|range|far)\b/i),
       more = /\b(?:more|most|better|higher|likelier|best)\b/i.test(t),

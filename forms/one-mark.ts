@@ -34,9 +34,10 @@ export function markIs(t: Table, text: string, said?: string, many?: string): { 
 const COUNTS =
     /\b(?:count|counts|total|sum|score|points|goals|visits|people|population|n of|number of|how many|amount|size|weight|mass|age|years? old|price|cost|sales)\b/i,
   NAMES =
-    /\b(?:year of birth|birth year|born|phone|postcode|post code|zip|barcode|sku|isbn|seat|shirt|jersey|squad|lane|page|chapter|ward|room|house|flat|platform|plate|well|seed|batch|lot|fixture|match|game|heat|visit no|survey no|case|plot|quadrat|transect|station|site|bay|pitch|tag|ring|specimen|catalogue|ticket)\b/i;
+    /\b(?:year of birth|birth year|year born|phone|postcode|post code|zip|barcode|sku|isbn|seat|shirt|jersey|squad|lane|page|chapter|ward|room|house|flat|platform|plate|well|seed|batch|lot|fixture|match|game|visit no|survey no|case|plot|quadrat|transect|station|site|bay|pitch|tag|ring|specimen|catalogue|ticket)$/i;
 /**
- * A number that only names something: the match a shot came from, a shirt, a tag, a year of birth. It is no size and no scale. A heading says so, or the numbers run
+ * A number that only names something: the match a shot came from, a shirt, a tag, a year of birth. It is no size and no scale. A heading that ends in the thing says so
+ * ("home match", where "match rating" and "plot yield" are measures), or the numbers run
  * 1, 1, 1, 2, 2, 3 down the file, as a list of matches does and a measurement doesn't.
  */
 export function onlyNames(t: Table, c: Col): boolean {
@@ -48,7 +49,8 @@ export function onlyNames(t: Table, c: Col): boolean {
   if (COUNTS.test(h)) return false;
   if (
     /(?:^|\s)(?:id|no|number|#|code|ref)\.?$/.test(full) ||
-    (NAMES.test(h) && !/\b(?:per|in|by|of|height|length|width|area|temp\w*)\b/i.test(h.replace(/year of birth/, "")))
+    /^(?:born|heat)$/i.test(h) ||
+    (NAMES.test(h) && !/\b(?:per|in|by|of|at|for|from|to|each|on|height|length|width|area|temp\w*)\b/i.test(h.replace(/year of birth/, "")))
   )
     return true;
   const set = new Set(v),
