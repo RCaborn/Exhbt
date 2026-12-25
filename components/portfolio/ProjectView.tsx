@@ -5,7 +5,6 @@ import { RichText } from "@/components/exhbt/RichText";
 import { Story } from "@/components/exhbt/Story";
 import { STORY_PAGE_CSS } from "@/components/exhbt/story-css";
 import { storyVars } from "@/components/exhbt/story-look";
-import { StoryContext } from "@/components/exhbt/StoryLine";
 import { Avatar } from "@/components/portfolio/Avatar";
 import { FlowPart, firstSentence, SectionBlock, type ImageUrls, type Sub } from "@/components/portfolio/exhbt-parts";
 import { LayoutMain } from "@/components/portfolio/LayoutMain";
@@ -135,7 +134,10 @@ export function ProjectView({
   const skills = doc.skills.filter((s) => s.trim());
   // Confirmed by its author, by name. With no name yet the line names no one else instead: "you" on the editing page,
   // where it is the person themselves reading, and nothing in a visitor's view, which leaves the name line out too.
-  const confirmedBy = named ? `Confirmed by ${first}` : edit ? "Confirmed by you" : "Confirmed";
+  // The new looks say what was confirmed and what was checked. Both are true of any published page: publishing is refused
+  // while a number is unconfirmed (validateForPublish, lib/exhbt/blocks.ts), and the date is the day that was looked at.
+  const says = dress?.theme.set === "new";
+  const confirmedBy = says ? (named ? `${first} confirmed every number` : edit ? "You confirmed every number" : "Every number confirmed") : named ? `Confirmed by ${first}` : edit ? "Confirmed by you" : "Confirmed";
   const note = checksNote?.trim() || null;
   const checks: { label: React.ReactNode; key: string; done: boolean }[] = [
     { key: "confirmed", label: confirmed ? confirmedBy : "Not confirmed yet", done: confirmed },
@@ -145,7 +147,13 @@ export function ProjectView({
       done: Boolean(checkedOn),
       label: checkedOn ? (
         <a href={checksHref} inert={edit ? true : undefined} className="xp-link">
-          Checked by exhbt, {checkedOn}
+          {says ? (
+            <>
+              Exhbt checked none was missed, <span className="whitespace-nowrap">{checkedOn}</span>
+            </>
+          ) : (
+            <>Checked by exhbt, {checkedOn}</>
+          )}
         </a>
       ) : (
         "Checked when published"
@@ -287,8 +295,6 @@ export function ProjectView({
           {edit.rich({ path: "gap", value: doc.gap, label: copy.gap, placeholder: firstSentence(copy.gapHint), className: contextClass(leads), highlight: true })}
           {edit.tools({ block: "gap" })}
         </div>
-      ) : doc.gap.length > 0 && story ? (
-        <StoryContext line={doc.gap} className={contextClass(leads)} />
       ) : doc.gap.length > 0 && (
         <p className={contextClass(leads)}>
           <RichText value={doc.gap} highlight />

@@ -6,7 +6,7 @@ Amends: 0022 and 0027 (the steps, the findings and the first graph of a project 
 
 Rory: "The projects need to tell the story", "the flow chart... should still be somewhat focal", and "remember story telling while being word count concious".
 
-A project can be saved as a story. Its steps stand on one line. The line bends where the work turned, runs into the graph and meets the graph's own line there. An employer reads what was done and what was found in one look, and presses a step for the rest.
+A project can be saved as a story. Its steps stand on one line. The line bends where the work turned, runs into the graph and meets the graph's own line there. An employer reads what was done and what was found in one look.
 
 ## What a project holds
 
@@ -23,12 +23,18 @@ Each has a limit on its letters (`LIMITS.story`, `LIMITS.tile`). They count towa
 
 ## What shows and what opens
 
-- `lib/exhbt/story.ts` decides. Before a press a sample project shows 48 to 76 words, where the same project shows 76 to 153 today. Nothing stored is cut. What isn't in view opens at a press, is already printed by the graph, or both.
-- A step leads with its own name, so a stranger learns what was done before how much of it. Every detail stands beside its step while names and details together stay within 36 words. Past that only those with a number do, and the others open at a press. A detail the graph's axis prints is left out.
-- The dotted line under what was found ends at an open circle: what the person would do next, in their own words.
+On 25 Dec 2026, 12 of 12 blind judges (nine students, three employers) liked a free chatbot's page better than ours, because its evidence could be read without pressing anything. So nothing that is evidence waits for a press now. The rules below are from that day.
+
+- `lib/exhbt/story.ts` decides. The whole line under the title, every step's detail, the sentence behind a turning point, the other findings, the conclusion, what comes next and the skills are all in view. Two things open at a press: a person's own sentence behind a step, and how the graph was read.
+- About 130 words in view is right and more than 160 is too many, without the graph's own labels, the person and the facts. `e2e/story-page.spec.ts` holds it at 160.
+- A step leads with its own name, so a stranger learns what was done before how much of it. A detail the graph's axis prints is left out.
+- A turning point is the size of a step, with its sentence under it. The bend in the line marks it. A sentence that only says the turn over again is left out.
+- Each part after the graph says what it is, in the same quiet label the look gives "What it is" and "Where and when". The words are the layout's own (`FORMAT_COPY`), and a name the person typed takes their place. A first conclusion stands here too, where it used to be a section further down.
+- The dotted line under what was found ends at an open circle beside what the person would do next.
 - `components/exhbt/StoryLine.tsx` draws the line everywhere: the project page, a Full tile and a page for a job. It has no script and measures nothing, so the server sends it finished.
 - On a phone the facts and the checks come after the story. A laptop keeps its side column.
 - On paper everything is open, on one sheet of A4, in the graph's own column. How the data was read is left off the sheet.
+- In the eight new looks the ticks say "Kofi confirmed every number" and "Exhbt checked none was missed, 25 Dec 2026". The earlier looks keep "Confirmed by Kofi" and "Checked by exhbt, 25 Dec 2026", since those pages are other people's already.
 
 ## Where the line meets the graph
 

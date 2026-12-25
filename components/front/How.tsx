@@ -8,26 +8,23 @@ import { StoryPlace } from "./StoryPlace";
 import { Title } from "./Title";
 import "./how.css";
 
-/** What stands beside each part of the project told as its story: the question, the steps, what was found, what's next. */
+/** What stands beside each part of the project told as its story: the question, the steps and what was found. What follows the graph says what it is by itself. */
 const NOTES: ReactNode[] = [
   "The question it set out to answer.",
-  <>
-    What they did, in order. <span className="print:hidden">An arrow opens a little more.</span>
-  </>,
+  "What they did, in order.",
   <>
     The main result. Each day has two marks, one for each forecast. <span className="front-note-touch">Touch a day to read them.</span>
   </>,
-  "What they’d do next, and the skills they used.",
 ];
 /** The same beside today's steps and bars. */
 const NOTES_NOW = ["The question it set out to answer.", "What they did, in order.", "The main result, with every value printed."];
 
 const { checkedOn } = demoExhbts.find((e) => e.slug === "power-demand")!;
-/** What each tick on a project says and no more: lib/exhbt/verify.ts and validateForPublish (lib/exhbt/blocks.ts) are what is checked. */
+/** What each tick on a project says and no more, in the eight new looks' words and, as `now`, in the earlier looks': lib/exhbt/verify.ts and validateForPublish (lib/exhbt/blocks.ts) are what is checked. */
 const TICKS = [
-  { name: "Confirmed by Alex", means: "Alex ticked “This is my work, and the numbers are true”." },
-  { name: "Source attached", means: "There’s a file or a link to open. We don’t check what’s in it." },
-  { name: `Checked by exhbt, ${checkedOn}`, means: "That day it kept to our length limits, no number was left flagged, and Alex had confirmed it." },
+  { name: "Alex confirmed every number", now: "Confirmed by Alex", means: "Alex ticked “This is my work, and the numbers are true”." },
+  { name: "Source attached", now: "Source attached", means: "There’s a file or a link to open. We don’t check what’s in it." },
+  { name: `Exhbt checked none was missed, ${checkedOn}`, now: `Checked by exhbt, ${checkedOn}`, means: "That day it kept to our length limits, no number was left flagged, and Alex had confirmed it." },
 ];
 
 const NOT_CHECKED = [
@@ -55,19 +52,20 @@ export function How({ told = frontStory() }: { told?: boolean }) {
           What the ticks mean
         </h2>
         <dl className="front-ticks">
-          {TICKS.map(({ name, means }) => (
+          {TICKS.map(({ name, now, means }) => (
             <div key={name} data-nosnippet="">
               <dt>
                 <svg viewBox="0 0 22 22" aria-hidden focusable="false">
                   <circle cx="11" cy="11" r="11" />
                   <path d="m6.4 11.4 3.1 3.1 6.1-6.6" />
                 </svg>
-                {name}
+                {told ? name : now}
               </dt>
               <dd>{means}</dd>
             </div>
           ))}
         </dl>
+        {told && <p className="front-fact">Some pages still say “Confirmed by” and “Checked by exhbt”.</p>}
       </section>
 
       <section aria-labelledby="not-checked" className="front-read-part">
