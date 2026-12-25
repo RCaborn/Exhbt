@@ -123,7 +123,8 @@ is(
   drawn.named.length === 6 && drawn.named.every((n) => n.by === "mark" && n.x < drawn.frame[2] - 60),
 );
 is("and the page says so", /Each volunteer is named at their peak/.test(plainView.words), plainView.words.slice(0, 200));
-const apart = await wrote("| Week | North | South |\n|---|---|---|\n| 1 | 10 | 12 |\n| 2 | 14 | 13 |\n| 3 | 30 | 15 |\n"),
+// The heading over the names says what they are: a line is called a site only where the student calls it one.
+const apart = await wrote("| Site | 1 | 2 | 3 |\n|---|---|---|---|\n| North | 10 | 14 | 30 |\n| South | 12 | 13 | 15 |\n"),
   two = ask(apart, {
     kind: "lines",
     title: "North passed South",
