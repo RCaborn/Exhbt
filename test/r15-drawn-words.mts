@@ -1,11 +1,11 @@
 /** What a student is told and shown of a graph in a PDF: what its columns are called, what was left out, and why a graph stays as it is. */
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { hasSentence, UNSURE, whyNot } from "../drawn/reasons";
 import { figureTable, setsCalled } from "../pdf-drawn";
 import { drawnPdf, graphsOf, truth } from "./drawn-kit";
 import { end, is } from "./ok";
+import { READER } from "./where";
 
 const head = async (id: string, k = 0) => graphsOf(await drawnPdf(id))[k]?.head.join(" | ") ?? "";
 const heads: [string, string, string][] = [
@@ -116,11 +116,10 @@ is(
 is("nothing for no reason", whyNot([]) === UNSURE);
 
 // Every reason in the reader has its own sentence: a new one without a sentence fails here.
-const DIR = join(dirname(fileURLToPath(import.meta.url)), "../drawn"),
-  blunt: string[] = [];
+const blunt: string[] = [];
 let reasons = 0;
-for (const f of readdirSync(DIR).filter((q) => q.endsWith(".ts") && q !== "reasons.ts")) {
-  const src = readFileSync(join(DIR, f), "utf8");
+for (const f of readdirSync(READER).filter((q) => q.endsWith(".ts") && q !== "reasons.ts")) {
+  const src = readFileSync(join(READER, f), "utf8");
   for (const m of src.matchAll(/(?:blockers\.push|fail)\(\s*((?:[^()]|\([^()]*\))*)\)/g))
     for (const q of m[1]!.matchAll(/"((?:[^"\\]|\\.){12,})"|`((?:[^`\\]|\\.){12,})`/g)) {
       const said = (q[1] ?? q[2]!)
