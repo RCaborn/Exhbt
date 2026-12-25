@@ -710,7 +710,7 @@ export const people: Form = {
     }
     if (!asLines(g))
       return `${number(n)} ${w}, one dot each${of ? `, at their own ${of}` : ""}. The line across a column is ${of ? "the" : "its"} ${midSaid(g)}${of ? " of those" : ""}.`;
-    return `${number(n)} ${w}, one thin line each${of ? `, through their own ${of}s` : ""}. The thick line is the ${midSaid(g)} of them all.`;
+    return `${number(n)} ${w}, one thin line each${of ? `, through their own ${of}s` : ""}. ${panels(g).length > 1 ? `The thick lines are each group\u2019s ${midSaid(g)}` : `The thick line is the ${midSaid(g)} of them all`}.`;
   },
   speak(g) {
     const A = ats(g);

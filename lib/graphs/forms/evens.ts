@@ -234,6 +234,8 @@ const finding = (g: Graph, d: Dot): [string, string] =>
     : [pc(d.y), `of the time it said ${pc(d.x)}`];
 
 const level = (g: Graph) => low(/\b(?:confidence|probability|chance|score)\b/i.exec(g.name("x"))?.[0] ?? "forecast").toLowerCase();
+/** The dots after the picked one, where the finding is what the top ones hold: the line up through them is that share. */
+const climb = (g: Graph, D: Dot[], hot: Dot | undefined): Dot[] => (hot && held(g) && highOf(g) ? D.filter((d) => d.x > hot.x) : []);
 function paint(s: Scene, g: Graph, D: Dot[], x: (v: number) => number, y: (v: number) => number, k: number): (d: Dot) => number {
   const hot = one(g, D),
     big = Math.sqrt(Math.max(1, ...D.map((d) => d.n))),
@@ -247,7 +249,12 @@ function paint(s: Scene, g: Graph, D: Dot[], x: (v: number) => number, y: (v: nu
       .join("");
   fine(s, "marks", "soft", stem(D.filter((d) => d !== hot)), 1.5 * k);
   fine(s, "groups", "soft", D.map((d, i) => `${i ? "L" : "M"}${r1(x(d.x))} ${r1(y(d.y))}`).join(""), 1.5 * k);
-  if (hot) fine(s, "finding", "strong", stem([hot]), 2.4 * k);
+  // What the top ones hold is the climb from their dot to the whole, so that is what is picked out. The dot alone stands for everybody else's share.
+  const top = climb(g, D, hot);
+  if (hot && top.length) {
+    fine(s, "marks", "soft", stem([hot]), 1.5 * k);
+    fine(s, "finding", "strong", [hot, ...top].map((d, i) => `${i ? "L" : "M"}${r1(x(d.x))} ${r1(y(d.y))}`).join(""), 2.8 * k);
+  } else if (hot) fine(s, "finding", "strong", stem([hot]), 2.4 * k);
   const by = new Map<number, [number, number][]>();
   for (const d of D) if (d !== hot) by.set(Number(r1(rad(d))), [...(by.get(Number(r1(rad(d)))) ?? []), [x(d.x), y(d.y)]]);
   for (const [r, l] of by) s.marks("marks", "soft", l, r, { halo: true });
@@ -319,7 +326,12 @@ function draw(s: Scene, g: Graph): void {
       s.write("finding", l, xx, yy, "start", { halo: true });
       put = true;
       const gap = low1 ? x(hot.x) - xx - q.w : xx - x(hot.x);
-      if (gap > 40 && y(hot.x) > yy && y(hot.x) < yy + q.h)
+      if (climb(g, D, hot).length) {
+        // Its words stand over the line where nothing below it has room for them. The climb ends in the corner, and that end can be reached without crossing the line.
+        const from = xx + s.m(n, big, "f") + 7;
+        if (xx + q.w <= x(hot.x))
+          s.line("guides", `M${r1(from)} ${r1(yy + big * 0.62)}L${r1(right - rad(D[D.length - 1]!) - 4)} ${r1(y(100) + 2)}`, "gx-lead");
+      } else if (gap > 40 && y(hot.x) > yy && y(hot.x) < yy + q.h)
         s.line("guides", `M${r1(x(hot.x) - (low1 ? 4 : -4))} ${r1(y(hot.x))}H${r1(low1 ? xx + q.w + 5 : xx - 5)}`, "gx-lead");
       break;
     }
@@ -451,7 +463,7 @@ export const evens: Form = {
         : `Each dot is the share so far, adding ${g.name("who")} from the least.`
       : g.col("n")
         ? b
-          ? "A bigger dot has more behind it."
+          ? `A bigger dot has more ${low(g.name("n"))}.`
           : `Each dot is one level of ${level(g)}, bigger where it has more ${low(g.name("n"))}.`
         : `Each dot is one level of ${level(g)}.`;
   },

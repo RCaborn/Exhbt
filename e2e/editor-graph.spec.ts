@@ -247,16 +247,19 @@ test("a word that couldn't be matched to the files is underlined on the graph, a
 });
 
 test("an unmatched word behind a press gets its line once it is open, and none before", async ({ page }) => {
-  // "43 before" is said under "How the data was read" and nowhere else.
+  // "till down all day" is said under "How the data was read" and nowhere else. A gap that could be chance is said in view, so "43 before" gets its line at once.
   await openDoc(page, freshName("graphbehind"), docOf(graphOf("08")));
   await open(page, "Check this graph: Graph 1");
   const s = sheet(page), lines = s.locator(".xe-graph-doubts i"), how = s.locator(".graph summary", { hasText: "How the data was read" });
   await expect(s).toContainText("We couldn't match “43 before” to your files.");
+  await expect(lines).not.toHaveCount(0);
+  await page.evaluate(() => window.__exhbtEditor!.patchDoc((d) => ({ ...d, sections: d.sections.map((x) => (x.kind === "graph" ? { ...x, ask: { ...x.ask!, marked: ["till down all day"] } } : x)) })));
+  await expect(s).toContainText("We couldn't match “till down all day” to your files.");
   await expect(lines).toHaveCount(0);
   await how.click();
   await expect(lines).not.toHaveCount(0);
   await expect.poll(() => lines.first().evaluate((i) => {
-    const a = i.getBoundingClientRect(), d = [...i.closest(".xe-graph-look")!.querySelectorAll("details[open]")].find((e) => e.textContent!.includes("43 before"))!.getBoundingClientRect();
+    const a = i.getBoundingClientRect(), d = [...i.closest(".xe-graph-look")!.querySelectorAll("details[open]")].find((e) => e.textContent!.includes("till down all day"))!.getBoundingClientRect();
     return a.left >= d.left && a.right <= d.right + 1 && a.top > d.top && a.bottom <= d.bottom + 4;
   })).toBe(true);
   await how.click();

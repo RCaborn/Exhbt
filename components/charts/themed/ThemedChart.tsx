@@ -5,6 +5,7 @@ import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { HiddenTable, type DataTable } from "../ChartFrame";
 import { niceTicks, scaleFor, tickLabel, type Scale } from "../scale";
 import { seriesRank } from "../series";
+import { keptWhole, mayScroll, tableLetters } from "../table-letters";
 import { THEMED_CSS } from "./css";
 import { Mark, ROLES, type Role } from "./Mark";
 import { BESIDE, cutNote, footOf, layNames, nameWide, placeValues, ROOMS, SMALL, spread, valueWide, type RoomId, type Value as Placed } from "./lay";
@@ -639,43 +640,44 @@ function Numbers({ theme, summary, c }: Shared & { c: ChartOf<"numbers"> }) {
 const figureLike = (s: string) => /^[-+−]?[£$€]?\s?\d[\d,]*(\.\d+)?\s?(%|[a-z]{1,4})?$/i.test(s.trim());
 
 function Table({ theme, c }: Shared & { c: ChartOf<"table"> }) {
-  // Words stay whole where the longest in each column fit a phone side by side; otherwise they break where they must.
-  const longest = c.columns.map((h, k) => Math.max(...[h, ...c.rows.map((r) => r[k] ?? "")].flatMap((x) => x.split(/\s+/)).map((w) => w.length)));
-  const whole = longest.reduce((a, b) => a + b, 0) <= 28;
+  // Words stay whole. Where the longest in each column don't fit a phone side by side the letters are smaller there, and past that the table scrolls in its own box.
+  const letters = tableLetters(c.columns, c.rows);
   return (
     <figure className="tc" data-chart data-axis={styleOf(theme)}>
       <Sheet />
-      <table className="tc-table" data-whole={whole ? "" : undefined}>
-        <caption className="tc-title">{c.title}</caption>
-        <thead>
-          <tr>
-            {c.columns.map((h, k) => (
-              <th key={k} scope="col">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {c.rows.map((r, j) => (
-            <tr key={j} data-main={j === c.highlight ? "" : undefined}>
-              {c.columns.map((_, k) => {
-                const cell = r[k] ?? "";
-                return k === 0 ? (
-                  <th key={k} scope="row">
-                    {j === c.highlight && <Mark theme={theme} role="finding" />}
-                    {cell}
-                  </th>
-                ) : (
-                  <td key={k} data-figure={figureLike(cell) ? "" : undefined}>
-                    {cell}
-                  </td>
-                );
-              })}
+      <div className="tc-wide" {...(mayScroll(letters, c.columns.length) ? { tabIndex: 0, role: "group", "aria-label": c.title } : {})}>
+        <table className="tc-table" data-tight={letters > 28 ? "" : undefined}>
+          <caption className="tc-title">{c.title}</caption>
+          <thead>
+            <tr>
+              {c.columns.map((h, k) => (
+                <th key={k} scope="col">
+                  {h}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {c.rows.map((r, j) => (
+              <tr key={j} data-main={j === c.highlight ? "" : undefined}>
+                {c.columns.map((_, k) => {
+                  const cell = r[k] ?? "";
+                  return k === 0 ? (
+                    <th key={k} scope="row">
+                      {j === c.highlight && <Mark theme={theme} role="finding" />}
+                      {cell}
+                    </th>
+                  ) : (
+                    <td key={k} data-figure={figureLike(cell) ? "" : undefined}>
+                      {keptWhole(cell)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

@@ -14,6 +14,7 @@ import {
   has,
   headed,
   inside,
+  listCalled,
   kept,
   LEAD,
   low,
@@ -48,7 +49,15 @@ import type { Fault, Form, Graph, Material, Offer, Scene, Shade, Table, Told, Vo
  */
 type Row = { name: string; mid: number; q1?: number; q3?: number; lo?: number; hi?: number; sd?: number; n?: number };
 type Box = Row & { i: number };
-type Found = { rows: Row[]; parts: Record<string, string>; way: "quarters" | "sd"; dp: number; unit?: string; heading: string };
+type Found = {
+  rows: Row[];
+  parts: Record<string, string>;
+  way: "quarters" | "sd";
+  dp: number;
+  unit?: string;
+  heading: string;
+  /** The file's own heading over the names. */ called?: string;
+};
 const FULL = 9,
   NAMES = 16,
   MOST = 40;
@@ -219,6 +228,7 @@ function find(t: Table): Found[] {
           ...base,
           way: "quarters",
           dp: Math.min(3, Math.max(m.c.dp, q1.dp, q3.dp)),
+          called: names.head,
           parts: { mid: m.c.name, q1: q1.name, q3: q3.name, ...(lo ? { lo: lo.name } : {}), ...(hi ? { hi: hi.name } : {}) },
           rows: row.flatMap((i) => {
             const a = v(m.c, i),
@@ -236,6 +246,7 @@ function find(t: Table): Found[] {
           ...base,
           way: "sd",
           dp: Math.min(3, Math.max(m.c.dp, sd.dp)),
+          called: names.head,
           parts: { mid: m.c.name, sd: sd.name },
           rows: row.flatMap((i) => {
             const a = v(m.c, i),
@@ -387,7 +398,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
       t,
       y: ["mid"],
       names: {
-        name: cap(one),
+        name: told.rowIs ? cap(one) : listCalled(t, f.called) || "Group",
         mid: cap(name),
         lo: "Least",
         q1: "A quarter are below",
@@ -723,7 +734,7 @@ export const boxes: Form = {
       c = (v?: number) => (v === undefined ? "" : said(g, v));
     return {
       heads: [
-        cap(g.r.names.row ?? "Group"),
+        cap(g.r.names.name ?? g.r.names.row ?? "Group"),
         ...(lo ? ["Least"] : []),
         ...(q ? ["A quarter below", "Middle", "A quarter above"] : ["Average", "Standard deviation", "One below", "One above"]),
         ...(hi ? ["Most"] : []),
