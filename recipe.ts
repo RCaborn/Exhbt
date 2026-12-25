@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import { PLOT_LIMITS, MORE_FORMS } from "./limits";
 
-export * from "./limits";
+export { MORE_FORMS, PLOT_LIMITS, READ_LIMITS, SHAPES, THEME_VARS, type MoreForm, type Shape } from "./limits";
 
 /**
  * The graph engine's contract (decision 0046 explains the choices).
