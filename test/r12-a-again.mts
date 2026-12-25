@@ -235,6 +235,29 @@ is("Oak lost, pine did not: the other way round", !!gainsaid(loads, "Oak lost it
 is("one not named: can't be told", !gainsaid(loads, "Ash kept its stiffness and oak did not"));
 is("two claims that aren't of this kind", !gainsaid(loads, "Oak and pine were tested and larch did not arrive"));
 
+/* 8b. Held steady, and kept on. */
+const depth = (y: number[]) =>
+  made(
+    "curve",
+    [
+      { name: "x", v: y.map((_, i) => i) },
+      { name: "y", v: y.map((v) => v * 10) },
+    ],
+    { y: ["y"], names: { y: "Water depth" } },
+  );
+const slid = depth([58, 56, 55, 53, 50, 48]),
+  level = depth([58, 56, 59, 57, 58, 57]),
+  turned = depth([20, 31, 42, 48, 46, 41]),
+  grew = depth([20, 31, 42, 48, 47, 51]);
+is("a sixth lost is not steady", !!gainsaid(slid, "Water depth held steady over the week"));
+is("level is steady", !gainsaid(level, "Water depth held steady over the week"));
+is("steady for a part of it", !gainsaid(slid, "Water depth held steady after the third day"));
+is("another thing held steady", !gainsaid(slid, "Pump speed held steady over the week"));
+is("not steady", !gainsaid(slid, "Water depth never held steady over the week"));
+is("it kept rising, and it turned back", !!gainsaid(turned, "Water depth kept rising all week"));
+is("a small dip on the way is still rising", !gainsaid(grew, "Water depth kept rising all week"));
+is("it kept rising until the fourth day", !gainsaid(turned, "Water depth kept rising until the fourth day"));
+
 /* 9. How much the few come to. */
 const kinds = made("ranked", [{ name: "name", levels: ["a", "b", "c", "d", "e"], v: [0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 3, 4] }], {
   y: [],

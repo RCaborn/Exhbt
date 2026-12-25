@@ -111,7 +111,14 @@ function moved(g: Checked, title: string): string | null {
   }
   const L = lines(g);
   // Over a curve the foot is a measure of its own, so the title has to say that it is read along it.
-  const along = r.form === "time" ? 1 : /\bthe (?:further|farther|more|longer|higher|older|later)\b/i.test(title) ? 1 : /\bthe (?:closer|nearer|less|fewer|shorter)\b/i.test(title) ? -1 : 0;
+  const along =
+    r.form === "time"
+      ? 1
+      : /\bthe (?:further|farther|more|longer|higher|older|later)\b/i.test(title)
+        ? 1
+        : /\bthe (?:closer|nearer|less|fewer|shorter)\b/i.test(title)
+          ? -1
+          : 0;
   if (!along || !L.length || L.some((l) => l.x.length < 3)) return null;
   const other = L.every((l) => {
     const want = way * along;
@@ -146,7 +153,15 @@ function apart(g: Checked, title: string): string | null {
 
 /* ---------------- how much of the whole ---------------- */
 
-const PART: Record<string, number> = { half: 0.5, "a third": 1 / 3, "a quarter": 0.25, "two thirds": 2 / 3, "three quarters": 0.75, "a fifth": 0.2, "a tenth": 0.1 },
+const PART: Record<string, number> = {
+    half: 0.5,
+    "a third": 1 / 3,
+    "a quarter": 0.25,
+    "two thirds": 2 / 3,
+    "three quarters": 0.75,
+    "a fifth": 0.2,
+    "a tenth": 0.1,
+  },
   SHARE = /\b(under|below|less than|fewer than|over|above|more than)\s+(half|a third|a quarter|two[ -]thirds|three[ -]quarters|a fifth|a tenth)\b/i;
 /** "Three of the kinds made up under half": the few that are picked out are the largest, and what they come to is on the picture. */
 function few(g: Checked, title: string): string | null {
@@ -164,7 +179,13 @@ function few(g: Checked, title: string): string | null {
     all = l.reduce((a, b) => a + b, 0),
     top = l.slice(0, n).reduce((a, b) => a + b, 0) / all,
     /* "Made up few of them" is the same claim with no figure in it. */ part = share ? PART[share[2]!.toLowerCase().replace("-", " ")]! : 0.5,
-    under = share ? /under|below|less|fewer/i.test(share[1]!) : /\bmade up (?:few|little|hardly any)\b/i.test(title) ? true : /\bmade up most\b/i.test(title) ? false : null;
+    under = share
+      ? /under|below|less|fewer/i.test(share[1]!)
+      : /\bmade up (?:few|little|hardly any)\b/i.test(title)
+        ? true
+        : /\bmade up most\b/i.test(title)
+          ? false
+          : null;
   if (under === null || !all) return null;
   return under ? (top >= part ? `they come to ${Math.round(top * 100)}%` : null) : top <= part ? `they come to ${Math.round(top * 100)}%` : null;
 }
@@ -176,7 +197,12 @@ function through(g: Checked, title: string): string | null {
     at = r.set?.at as unknown as number[] | undefined,
     steps = r.set?.steps as unknown as string[] | undefined;
   if (r.form !== "sift" || !by?.v || !n || !Array.isArray(at) || !Array.isArray(steps)) return null;
-  if (!/\b(?:met (?:every|all)|passed (?:every|all)|made it (?:in|through)|got through|were (?:kept|included|let in)|(?:was|were) left at the end)\b/i.test(title)) return null;
+  if (
+    !/\b(?:met (?:every|all)|passed (?:every|all)|made it (?:in|through)|got through|were (?:kept|included|let in)|(?:was|were) left at the end)\b/i.test(
+      title,
+    )
+  )
+    return null;
   if (TURNS.test(title.replace(/\bnearly all\b/i, ""))) return null;
   let all = 0,
     end = 0;
@@ -240,16 +266,55 @@ function carried(g: Checked, title: string): string | null {
     t = role.v.findIndex((k) => k !== null && role.levels![k] === "total"),
     [lo, hi, est] = [v("low")?.[i], v("high")?.[i], v("est")];
   if (i < 0 || !namesIn(via.levels, title).length) return null;
-  const said = /\b(?:explain(?:s|ed)?|carr(?:y|ies|ied)|account(?:s|ed)? for)\s+(none|nothing|little|hardly any|most|nearly all|all)\b/i.exec(title)?.[1]?.toLowerCase();
+  const said = /\b(?:explain(?:s|ed)?|carr(?:y|ies|ied)|account(?:s|ed)? for)\s+(none|nothing|little|hardly any|most|nearly all|all)\b/i
+    .exec(title)?.[1]
+    ?.toLowerCase();
   if (!said) return null;
   const clear = typeof lo === "number" && typeof hi === "number" && lo * hi > 0,
     share = t >= 0 && est?.[t] ? est[i]! / est[t]! : null;
   if (/none|nothing/.test(said)) return clear ? "its range leaves nothing out" : null;
   if (share === null) return null;
-  return /little|hardly/.test(said) ? (clear && share > 0.5 ? `it carries ${Math.round(share * 100)}% of it` : null) : share < 0.5 ? `it carries ${Math.round(share * 100)}% of it` : null;
+  return /little|hardly/.test(said)
+    ? clear && share > 0.5
+      ? `it carries ${Math.round(share * 100)}% of it`
+      : null
+    : share < 0.5
+      ? `it carries ${Math.round(share * 100)}% of it`
+      : null;
+}
+/** "Depth held steady" over lines that all went one way by a tenth of where they began, and "yield kept rising" over lines that all turned back before the end. */
+const STEADY = /\b(?:held|stayed|remained|kept)(?: (?:almost|fairly|pretty|very|quite))? (?:steady|level|flat|constant|unchanged|the same)\b/i,
+  KEEPS = /\bkept (?:on )?(?:(rising|climbing|growing|increasing|improving)|(?:falling|dropping|declining|shrinking))\b/i;
+function steady(g: Checked, title: string): string | null {
+  if (!["time", "curve"].includes(g.recipe.form) || TURNS.test(title)) return null;
+  const m = STEADY.exec(title) ?? KEEPS.exec(title);
+  if (!m || /\b(?:after|before|from|since|until|once|when|between|by|for|above|below|under|within|at)\b|[,;:]/i.test(title)) return null;
+  // What held or kept on has to be the thing that is drawn.
+  const head = LAST(title.slice(0, m.index)),
+    words = (low(measureOf(g)).match(/\p{L}{4,}/gu) ?? []).map((w) => w.replace(/s$/, "")),
+    L = lines(g);
+  if (!head || !words.includes(head) || /\b(?:loss|decline|drop|fall|change|difference)\b/.test(low(measureOf(g)))) return null;
+  if (!L.length || L.some((l) => l.x.length < 4)) return null;
+  if (STEADY.test(title)) {
+    const ways = L.map((l) => {
+      const a = l.y[0]!,
+        d = l.y.at(-1)! - a,
+        k = lean(ranked(l.x), ranked(l.y));
+      return Math.abs(k) > 0.8 && Math.abs(d) >= Math.abs(a) * 0.1 ? Math.sign(d) : 0;
+    });
+    return ways[0] && ways.every((w) => w === ways[0]) ? `every line went ${ways[0] > 0 ? "up" : "down"}, by a tenth or more` : null;
+  }
+  const way = m[1] ? 1 : -1;
+  return L.every((l) => {
+    const y = l.y.map((v) => v * way),
+      top = Math.max(...y);
+    return y.lastIndexOf(top) < y.length - 1 && top - y.at(-1)! > (top - Math.min(...y)) * 0.1;
+  })
+    ? "every line turned back before the end"
+    : null;
 }
 export function gainsaid(g: Checked, title: string): string | null {
-  for (const f of [moved, apart, few, through, mistaken, carried]) {
+  for (const f of [moved, steady, apart, few, through, mistaken, carried]) {
     const why = f(g, title);
     if (why) return why;
   }
