@@ -37,6 +37,8 @@ export interface Form {
   draw(s: Scene, g: Graph): void;
   /** Draws a tile: the finding's shape in `s.w` by `s.tall`, which is all the room there is. `s.words` is false on most, and then nothing is written whatever you call. */
   tile(s: Scene, g: Graph): void;
+  /** The names under a tile that has room for words, at most two, where the dark marks' own (draw/caption.ts) would say too little: "Inner 13.7", "Outer 4.8". */
+  key?(g: Graph): { shade?: "strong" | "soft" | "quiet"; name: string; text?: string }[];
   /** The line under the title: what one mark is and what its place or its length means. `short` is for a page with no words to spare: at most ten or so. */
   count(g: Graph, short: boolean): string;
   /** What a screen reader hears after the title: the finding's own numbers and the rest, in a sentence or two. */

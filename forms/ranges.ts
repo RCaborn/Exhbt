@@ -1,5 +1,5 @@
 import { finished } from "./finished";
-import { find, tidy as spoken, type Found, type Of } from "./ranges-read";
+import { chance, find, tidy as spoken, type Found, type Of } from "./ranges-read";
 import {
   about,
   answers,
@@ -92,6 +92,11 @@ const value = (g: Graph, r: Est): string => {
     return line(g) === 0 && r.v > 0 && /[1-9]/.test(t) ? `+${t}` : t;
   },
   range = (g: Graph, r: Est, bare = false) => span(r.lo, r.hi, dpOf(g), bare && !/^[%£$€°]/.test(unitOf(g) ?? "") ? undefined : unitOf(g));
+/** What the estimates are, with odds said where their own heading doesn't. */
+const estSaid = (g: Graph): string => {
+  const t = g.name("est");
+  return ratio(g) && kind(g) === "odds" && !/\bodds\b/i.test(t) ? `${t}, times the odds` : t;
+};
 /** The rows drawn dark: those the title names, or where it names none and speaks of how many, those clear of no difference. */
 const leads = (g: Graph): number[] => {
   const hot = dark(g);
@@ -231,7 +236,11 @@ function build(f: Found, told: Told, t: Table, m: Material, text: string): Made 
             `${f.gone.slice(0, 4).join(", ")}${f.gone.length > 4 ? ` and ${f.gone.length - 4} more` : ""} ${f.gone.length > 1 ? "have" : "has"} no range in the file, so ${f.gone.length > 1 ? "they are" : "it is"} left out.`,
           ]
         : []),
-      ...(f.start ? [`${f.start} is where the model starts and no effect, so it isn't drawn.`] : []),
+      ...(f.start
+        ? [
+            `The file has a row called ${/^\(?(?:constant|intercept|const|_cons)\)?$/i.test(f.start) ? low(f.start) : `“${f.start}”`}. It is the starting point the others are added to, and tells you nothing by itself, so it isn't drawn.`,
+          ]
+        : []),
     ];
   // The rows of a review name studies and never what was tried. The sentence that gives its overall answer with both ends does, in the write-up's own words.
   const typed = all && [all.v, all.lo, all.hi].map((v) => number(Math.abs(v), f.dp)),
@@ -280,7 +289,8 @@ function sides(g: Graph): { ways: [string, string]; axis: string } {
   if (!ratio(g)) return { ways: ["\u2190 lower", "higher \u2192"], axis: g.name("est") };
   const of = subject(g),
     k = kind(g),
-    w = k === "rate" ? ["less often", "more often"] : ["less likely", "more likely"];
+    // Odds of 4.4 to 1 are nowhere near 4.4 times as likely, so beside a number of times the picture says odds in every look and at every size.
+    w = k === "odds" ? ["lower odds", "higher odds"] : k === "rate" ? ["less often", "more often"] : ["less likely", "more likely"];
   return { ways: [`\u2190 ${w[0]}`, `${w[1]} \u2192`], axis: of && covered(g, of) ? "" : g.name("est") };
 }
 
@@ -345,7 +355,14 @@ function saidOn(g: Graph, tight = g.brief): Said {
     ];
   const sure = set(g, "sure", 0),
     tail = sure ? `, ${sure}% sure` : "",
-    each = [`The line is the range it could be${tail}.`, `Lines show where each could be${tail}.`];
+    each =
+      ratio(g) && kind(g) === "odds"
+        ? [
+            `Each number is times the odds, with the range it could be${tail}.`,
+            `Times the odds, with the range each could be${tail}.`,
+            `Times the odds, and the range${tail}.`,
+          ]
+        : [`The line is the range it could be${tail}.`, `Lines show where each could be${tail}.`];
   if (!tight) return { ...rungs[0]!, each: each[0]! };
   const own = HOW + words([titleOf(g)]);
   // A short list keeps all its names. Where that and the rest are more than the limit, the names are the ones not counted.
@@ -371,7 +388,7 @@ function saidOn(g: Graph, tight = g.brief): Said {
           LIMIT
         )
           return { ...q, each: e };
-  return { ...rungs.at(-1)!, each: each[1]! };
+  return { ...rungs.at(-1)!, each: each.at(-1)! };
 }
 
 /* ---------------- drawing ---------------- */
@@ -701,13 +718,15 @@ export const ranges: Form = {
       who = set(g, "who", ""),
       first = n && who ? `${number(n, 0)} ${who}. ` : "";
     if (brief) return saidOn(g, true).each;
-    return `${first}The dot is the best estimate; the line is the range it could be${tail}.`;
+    return ratio(g) && kind(g) === "odds"
+      ? `${first}The dot is how many times the odds, the best estimate; the line is the range it could be${tail}.`
+      : `${first}The dot is the best estimate; the line is the range it could be${tail}.`;
   },
   speak(g) {
     const R = rowsOf(g),
       hot = dark(g),
       all = [...R.filter((r) => hot.includes(r.i)), ...R.filter((r) => !hot.includes(r.i))];
-    return `${all
+    return `${ratio(g) && kind(g) === "odds" ? "How many times the odds. " : ""}${all
       .slice(0, 8)
       .map((r) => `${r.name} ${value(g, r)}, ${range(g, r)}`)
       .join("; ")}${all.length > 8 ? `; and ${all.length - 8} more` : ""}.`;
@@ -719,7 +738,7 @@ export const ranges: Form = {
     return {
       heads: [
         cap(g.r.names.row ?? "Row"),
-        g.name("est"),
+        estSaid(g),
         "Range",
         ...(at === null ? [] : ["Clear of no difference"]),
         ...(n ? [g.name("n")] : []),
@@ -731,7 +750,7 @@ export const ranges: Form = {
         range(g, r),
         ...(at === null ? [] : [r.clear ? "Yes" : "No"]),
         ...(n ? [r.n ? number(r.n, n.dp ?? 0) : ""] : []),
-        ...(p ? [word(g, "p", r.i)] : []),
+        ...(p ? [chance(word(g, "p", r.i), p.levels ?? [])] : []),
       ]),
     };
   },
@@ -742,7 +761,7 @@ export const ranges: Form = {
     return {
       title: r.name,
       rows: [
-        { shade, text: `${g.name("est")} ${value(g, r)}` },
+        { shade, text: `${estSaid(g)} ${value(g, r)}` },
         { text: `It could be ${range(g, r)}` },
         ...(r.n
           ? [{ text: g.name("n") === "Weight" ? `Weight ${number(r.n, g.col("n")?.dp ?? 0)}` : `${number(r.n, g.col("n")?.dp ?? 0)} people` }]
@@ -770,6 +789,14 @@ export const ranges: Form = {
       at = line(g),
       t = a.title ?? titleOf(g),
       hot = R.filter((r) => dark(g).includes(r.i));
+    if (ratio(g) && kind(g) === "odds" && /\btimes\s+(?:as|more|less)\s+likely\b/i.test(t))
+      return [
+        {
+          rule: "M11",
+          what: "the title says so many times as likely, and these are odds",
+          ask: "These numbers are odds. Four times the odds isn't four times as likely. Can the title say “times the odds”?",
+        },
+      ];
     if (R.length < 2) return [{ rule: "M7", what: "fewer than two ranges", ask: "What is the range for each estimate?" }];
     if (
       hot.length === 1 &&

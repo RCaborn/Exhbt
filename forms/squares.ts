@@ -536,6 +536,29 @@ export function tileSquares(s: Scene, form: Form, g: Graph): void {
   s.h = H;
   answers(s, form, g, paint(s, g, { x: (s.w - w) / 2, y: (H - h) / 2, cw, ch: cell, gap }, true), [...darkOnes(g)]);
 }
+/** Under a tile: two parts of the map with what each came to, or the darkest place with its own number. */
+export function keySquares(g: Graph): ReturnType<NonNullable<Form["key"]>> {
+  const D = darkOnes(g),
+    K = known(g),
+    G = [...new Set(K.map((q) => q.group).filter(Boolean))],
+    said = (v: number, dp: number) => say(v, Math.min(dp, 1), unitOf(g)),
+    of = (n: string) => K.filter((q) => q.group === n);
+  if (G.length === 2) {
+    const F = factsSquares(g),
+      both = G.map((n) => ({ n, v: F.find((f) => f.key === `group:${n}`), dark: of(n).every((q) => D.has(q.i)) && D.size === of(n).length }));
+    if (both.every((b) => b.v))
+      return both
+        .sort((a, b) => b.v!.value - a.v!.value)
+        .map((b, _, L) => ({
+          ...(L.some((q) => q.dark) ? { shade: b.dark ? ("strong" as const) : ("soft" as const) } : {}),
+          name: b.n,
+          text: said(b.v!.value, b.v!.dp),
+        }));
+  }
+  return K.filter((q) => D.has(q.i))
+    .slice(0, D.size > 2 ? 0 : 2)
+    .map((q) => ({ shade: "strong" as const, name: q.name, text: told(g, q.v!) }));
+}
 /** "The City of London" in a sentence. */
 export const the = (n: string) =>
   /^(?:City of London|District of|Isles? of (?!Anglesey)|Vale of|United |Netherlands|Philippines|Bahamas|Maldives|Gambia|Marshall|Solomon|Comoros|Seychelles|Scottish Borders|Western Isles|(?:Central African|Czech|Dominican) Republic|North |South |East |West |Vatican)/.test(

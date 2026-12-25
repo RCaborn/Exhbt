@@ -40,6 +40,7 @@ import {
 } from "./ground";
 import {
   countSquares,
+  keySquares,
   darkOnes,
   drawSquares,
   factsSquares,
@@ -227,12 +228,10 @@ function onGround(t: Table, m: Material, s: Spots): Offer[] {
   void m;
   return [
     ...(kept(t).length <= 1500
-      ? cs
-          .slice(0, 2)
-          .map((c) => ({
-            ...base({ v: c.name, ...(sort ? { group: sort.name } : {}) }),
-            says: `where each of the ${what} is, on a map to scale, larger for more ${low((c.say ?? c.name).split(/\s+/).slice(0, 4).join(" "))}`,
-          }))
+      ? cs.slice(0, 2).map((c) => ({
+          ...base({ v: c.name, ...(sort ? { group: sort.name } : {}) }),
+          says: `where each of the ${what} is, on a map to scale, larger for more ${low((c.say ?? c.name).split(/\s+/).slice(0, 4).join(" "))}`,
+        }))
       : []),
     ...(sort ? [{ ...base({ group: sort.name }), says: `where the ${what} are, on a map to scale, one ${low(sort.name)} picked out` }] : []),
     { ...base({}), says: `where the ${what} are, on a map to scale, and where they lie closest` },
@@ -831,6 +830,7 @@ export const places: Form = {
   facts: (g) => (bare(g) ? [] : (scaled(g) ? factsGround : factsSquares)(g)),
   draw: (s, g) => (scaled(g) ? drawGround : drawSquares)(s, places, g),
   tile: (s, g) => (scaled(g) ? tileGround : tileSquares)(s, places, g),
+  key: (g) => (bare(g) || scaled(g) ? [] : keySquares(g)),
   count: (g, brief) => (scaled(g) ? countGround : countSquares)(g, brief),
   speak: (g) => (bare(g) ? `${BARE}.` : (scaled(g) ? speakGround : speakSquares)(g)),
   table: (g) =>

@@ -10,6 +10,7 @@ import type { Fact, PlotData, Recipe, Stated } from "../recipe";
 import { PLOT_LIMITS } from "../limits";
 import { has, sayCol, type Col, type Table } from "../table";
 import { written } from "../written";
+import { read1 } from "./ones";
 import type { Checked, Column, Form, Made, Mark, Told, Vouched } from "./types";
 
 /** What the forms share: reading a table, tying words to numbers, finishing a graph, and drawing it. FORMS.md says which to reach for. */
@@ -640,7 +641,7 @@ export function answers(s: Scene, f: Form, g: Graph, marks: readonly Mark[], fir
     x: marks.map((m) => m.x),
     y: marks.map((m) => m.y),
     shade: marks.map((m) => m.shade),
-    read: (i) => f.press(g, marks[i]!.k),
+    read: (i) => read1(g, f.press(g, marks[i]!.k)),
     steps: [...hot, ...marks.flatMap((_, i) => (at.has(i) ? [] : [i]))],
   };
 }

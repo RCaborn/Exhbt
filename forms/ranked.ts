@@ -338,15 +338,17 @@ function draw(s: Scene, g: Graph): void {
     ruled = -1;
   const line = (r: Row): void => {
     const lead = q.lead.has(r.k),
-      lines = fitRows(s, r.name, over ? end - 90 : nameW, lead ? "b" : "r", over ? 1 : 2).map(
+      right = label(r),
+      // Beside a name on a phone stand its count and its share, and the name has what they leave.
+      taken = over ? s.size(right).w + (r.silent ? 0 : 8 + s.m(lead ? `${number(r.n)} of ${number(q.all)}` : number(r.n), z, "r")) + 10 : 0,
+      lines = fitRows(s, r.name, over ? end - taken : nameW, lead ? "b" : "r", 2).map(
         (text): Line => ({ text, weight: lead ? "b" : "r", row: long.length <= KINDS, ...(r.apart ? { tone: "muted" as const } : {}) }),
       ),
-      right = label(r),
       n = marksOf(r.n, per),
       own = whole && !r.silent,
       count: Line = { text: lead ? `${number(r.n)} of ${number(q.all)}` : number(r.n), tone: "muted" };
     if (over) {
-      const tall = Math.max(row, s.size(right).h);
+      const tall = Math.max(row * lines.length, s.size(right).h);
       s.write("groups", lines, 0, y + tall - row * lines.length, "start");
       const b = s.write(lead ? "finding" : "groups", right, end, y + tall - s.size(right).h + (lead && one ? 3 : 0), "end");
       if (!r.silent) s.write("groups", [{ text: count.text, tone: "muted" }], b.x - 8, y + tall - row, "end");

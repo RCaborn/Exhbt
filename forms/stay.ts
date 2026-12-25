@@ -964,7 +964,24 @@ function draw(s: Scene, g: Graph): void {
         1,
       );
     },
-    lost: Curve[] = [];
+    lost: Curve[] = [],
+    /** Its name off to a side, with a thin line back to it. */
+    led = (c: Curve): boolean => {
+      const l = lines(c, 110),
+        at = [0.9, 0.75, 0.6, 0.45, 0.3].flatMap((k) => {
+          const v = leftAt(g, c, c.last * k);
+          return v === null ? [] : [{ x: f.x(c.last * k), y: f.y(v) }];
+        });
+      for (const d of [16, 26, 38, 52, 68])
+        for (const p of at)
+          for (const up of [1, -1] as const) {
+            const b = clear.put("groups", l, [{ x: p.x, y: p.y - up * d, ax: 0.5, ay: up === 1 ? 1 : 0 }], 3);
+            if (!b) continue;
+            s.line("guides", `M${r1(p.x)} ${r1(up === 1 ? b.y + b.h + 1 : b.y - 1)}V${r1(p.y - up * 3)}`, "gx-lead");
+            return true;
+          }
+      return false;
+    };
   if (s.words && C.length > 1) {
     if (atEnd) {
       const E = named
@@ -989,8 +1006,10 @@ function draw(s: Scene, g: Graph): void {
       for (const e of E) beside(s, "groups", e.l, right + 12, e.y);
     } else
       for (const c of [...named].sort((a, b) => Number(main(b)) - Number(main(a))))
-        if (!ownEnd(c) && !along(s, g, c, C, f, clear, lines(c, 150))) lost.push(c);
+        if (!ownEnd(c) && !along(s, g, c, C, f, clear, lines(c, 150)) && !(c === front && led(c))) lost.push(c);
   }
+  // The dark line is the one the title is about, so it is never left for the words under the picture to name: with no room beside it, it has a key of its own.
+  const key = s.words && front && lost.includes(front) ? lost.splice(lost.indexOf(front), 1)[0]! : null;
   if (C.length > named.length) under(s, `The ${C.length - named.length} pale lines are the other ${plural(low(g.name("name")), 2)}.`);
   // Where the numbers behind a line get small the reader is told, beside the part of it that is broken. Then, with words to spare, when half had gone.
   let room = spare(g, C);
@@ -1062,6 +1081,13 @@ function draw(s: Scene, g: Graph): void {
     g.name("time"),
   );
   upright(s, "guides", X, Z * LEAD + 6, foot + 6, "gx-axis gx-dots");
+  if (key) {
+    const l = fitRows(s, label(key), s.w - EDGE - 34, "b", 2).map((text) => ({ text, weight: "b" as const })),
+      y = s.h + 8;
+    s.line("finding", `M2 ${r1(y + (z * LEAD) / 2)}h22`, "gx-run gx-s-strong");
+    s.write("finding", l, 32, y, "start");
+    s.h = y + s.size(l).h + 4;
+  }
   if (base) under(s, `The scale starts at ${base}%, not zero.`);
   const marks = C.flatMap((c) => c.steps.map((q) => ({ x: f.x(q.t), y: f.y(q.s), k: q.i, shade: shade(c) })));
   answers(s, stay, g, marks, front ? front.steps.map((q) => q.i) : []);

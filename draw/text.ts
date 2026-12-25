@@ -431,7 +431,8 @@ export function unit(text: string, u?: string): string {
   // "60%" and an angle's "45°" are written close up. A temperature takes its space, as every other unit does: "60 °C".
   if (/^(?:%|°$|(?:p|M|bn)$)/.test(u)) return text + u;
   if (u === "k") return `${text}K`;
-  return `${text} ${u}`;
+  // "1 second", where the unit is a word.
+  return `${text} ${text === "1" && /^[a-z]{3,}[^su]s$/.test(u) ? u.slice(0, -1) : u}`;
 }
 
 /** Under the graph, for a line whose name found no room beside it: "Safe limit 50 (the upright line)". */

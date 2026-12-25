@@ -1,3 +1,4 @@
+import { captioned } from "./caption";
 import { apart, twoUnits } from "./apart";
 import { swing } from "./swing";
 import type { Fact, PlotData, Recipe } from "../recipe";
@@ -189,7 +190,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   let some = data,
     told = o.height;
   const at = (head: number, last: boolean, wide = width, tall = told) => {
-    const blank = () => new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall),
+    const blank = (tile = tall) => new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tile),
       s = blank(),
       G = new Graph(r, some, rowsOf(g));
     G.brief = !!o.brief;
@@ -205,8 +206,9 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
       if (data.rows)
         try {
           if (tall) {
-            own.tile(s, G);
-            s.h = tall;
+            const t = captioned(own, G, tall, blank);
+            t.h = tall;
+            if (t.hits.x.length) return t;
           } else own.draw(s, G);
           if (s.hits.x.length) return s;
         } catch (e) {

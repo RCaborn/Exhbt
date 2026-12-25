@@ -2,6 +2,7 @@ import type { Checked } from "../draw";
 import { Graph } from "../draw/scene";
 import type { Recipe } from "../recipe";
 import { MORE_FORMS } from "../limits";
+import { singly } from "./ones";
 import type { Form } from "./types";
 
 /**
@@ -10,7 +11,7 @@ import type { Form } from "./types";
  */
 const HELD = new Map<string, Form>();
 export function hold(...forms: readonly Form[]): void {
-  for (const f of forms) HELD.set(f.id, f);
+  for (const f of forms) HELD.set(f.id, singly(f));
 }
 export const held = (id: string): boolean => HELD.has(id);
 /** Forms with a name and no module yet: a recipe that names one of them draws nothing. */
