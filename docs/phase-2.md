@@ -27,7 +27,7 @@ Already in the repo:
 
 Phase 2 builds on all of this rather than starting again.
 
-**Layout:** Rory's description of 12 Nov 2026, in section 6 (Blocks). Prices: Premium £9 a year, Max £20 a month (Alex, 11 Dec 2026; the founders' 16 Nov prices were both yearly, Max then £15). A launch or new-joiner discount would be a Stripe promotion code. Free gets one AI draft. The originality check is in Premium and Max as "coming soon" and is built later.
+**Layout:** Rory's description of 12 Nov 2026, in section 6 (Blocks). Prices: Premium £9 a year, Max £20 a year (Rory, 25 Dec 2026; the founders' 16 Nov prices were both yearly, Max then £15, and from 11 to 25 Dec Max was £20 a month by mistake). A launch or new-joiner discount would be a Stripe promotion code. Free gets one AI draft. The originality check is in Premium and Max as "coming soon" and is built later.
 
 ---
 
@@ -226,11 +226,11 @@ Docs:
 - Supabase: add `https://app.exhbt.co.uk/**` to Redirect URLs.
 
 ## Decided (12 Nov 2026) and still open
-- Decided 11 Dec 2026: Premium £9 a year, Max £20 a month (`PRICES` and `BILLING_PERIODS` in `lib/entitlements.ts`). This replaces the 16 Nov prices, which were £9 and £15, both yearly. A new-joiner discount is possible later, as a Stripe promotion code.
+- Decided 25 Dec 2026: Premium £9 a year, Max £20 a year (`PRICES` and `BILLING_PERIODS` in `lib/entitlements.ts`). This replaces the 11 Dec price for Max, which was £20 a month, and the 16 Nov prices, which were £9 and £15, both yearly. A new-joiner discount is possible later, as a Stripe promotion code.
 - Decided: Free gets one AI draft.
 - Decided: the originality check is in Premium and Max, marked "coming soon" until it's built later. The provider is chosen then.
 - Decided: the layout (section 6).
-- Decided 11 Dec 2026: Premium is yearly and Max is monthly. See the line above. The 16 Nov "yearly only" decision is replaced.
+- Decided 25 Dec 2026: both plans are yearly, as on 16 Nov. See the line above.
 - Open: the placeholder figures in `lib/entitlements.ts` (drafts per month, rewrites per exhbt, file and storage caps, active job links).
 
 ## Verification

@@ -111,8 +111,8 @@ Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed
 1. Go to **stripe.com** and create an account for the business. Set the account's currency to **GBP**.
 2. **Product catalogue > Add product**, twice:
    - **Premium**: one recurring price, **yearly**, £9 GBP.
-   - **Max**: one recurring price, **monthly**, £20 GBP.
-   Premium is yearly and Max is monthly (Alex, 11 Dec 2026). The site reads both from `PRICES` and `BILLING_PERIODS` in `lib/entitlements.ts`, and the code does not set an interval itself: Checkout charges whatever interval the Stripe price has.
+   - **Max**: one recurring price, **yearly**, £20 GBP.
+   Both are yearly (Rory, 25 Dec 2026; decision 0006). The site reads both from `PRICES` and `BILLING_PERIODS` in `lib/entitlements.ts`, and the code does not set an interval itself: Checkout charges whatever interval the Stripe price has.
    The amounts must match `PRICES` (that is what the site shows; Stripe is what actually charges). Copy the id on the price, which starts with `price_`. The id on the product starts with `prod_` and will not work in Checkout.
 3. Open each price and copy its id (starts `price_`). In `wrangler.jsonc` under `vars`, set:
    - `STRIPE_PRICE_PREMIUM` = the Premium price id
