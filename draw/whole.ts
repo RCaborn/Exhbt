@@ -132,7 +132,7 @@ export function whole(s: Scene, g: Graph) {
   if (words && scale && !twice && !tile) { const l = wrap(scale, W, z, "r", s.m); s.write("ground", l.map((text) => ({ text, size: z, tone: "muted" as const })), 0, y); y += l.length * z * LEAD + (phone ? 14 : 18); }
 
   // Where the title names some of the lines, the others stand in two greys, with their names in ordinary weight and their numbers small.
-  const on1 = new Set(g.leads() ?? []), quiet = (w: Whole) => greys(on1, S.lines.map((q) => q.k)) && !on1.has(w.k), hits: { x: number; y: number; shade: Shade; q: Part; w: Whole; mid: boolean }[] = [];
+  const on1 = new Set(g.leads() ?? []), greyed = greys(g, on1, S.lines.map((q) => q.k)), quiet = (w: Whole) => greyed && !on1.has(w.k), hits: { x: number; y: number; shade: Shade; q: Part; w: Whole; mid: boolean }[] = [];
   /** One line's marks. The dark ones stand light until the step of the story that picks them out. */
   const strip = (w: Whole, segs: Seg[], mid: number, h: number) => {
     const grey = quiet(w), dark: string[][] = [[], []], light: string[][] = [[], []], pts: Record<"strong" | "soft", [number, number][]> = { strong: [], soft: [] }; let rad = 9;
