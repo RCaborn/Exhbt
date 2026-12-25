@@ -414,7 +414,7 @@ function draw(s: Scene, g: Graph): void {
       `${off === 1 ? "One reading stands" : `${off} readings stand`} past the left edge, up to ${far(g, X.at(-1)!)}, and ${off === 1 ? "is" : "are"} drawn on it.`,
       true,
     );
-  if (loose.length) under(s, `Dark: ${spoken(g, a)}. Light: ${spoken(g, b)}.`);
+  if (loose.length) under(s, `Bold: ${spoken(g, a)}. Faint: ${spoken(g, b)}.`);
   answers(
     s,
     vowels,
@@ -516,7 +516,7 @@ export const vowels: Form = {
       [a, b] = pairOf(g);
     return short
       ? `One dot a ${g.r.names.row}.`
-      : `${number(n, 0)} ${g.r.names.rows}, one dot each, placed by its first two resonances. Dark is ${V(g)[a]}, light ${V(g)[b]}.`;
+      : `${number(n, 0)} ${g.r.names.rows}, one dot each, placed by its first two resonances. Bold is ${V(g)[a]}, faint ${V(g)[b]}.`;
   },
   speak(g) {
     const [a, b] = pairOf(g);

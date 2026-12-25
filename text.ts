@@ -511,9 +511,13 @@ export const aimName = (s: Said) => {
           : undefined;
       if (why) return `Smallest change ${/trust/i.test(why) ? "trusted" : "that matters"}`;
       const name = m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase();
-      return /^(Accepted|Expected|Required|True|Published|Target|Claimed|Advertised|Recommended)$/.test(name) && name !== "Target"
-        ? `${name} value`
-        : name;
+      if (!/^(Accepted|Expected|Required|True|Published|Claimed|Advertised|Recommended)$/.test(name)) return name;
+      // "The recommended minimum is 50 cm" is a minimum, and "value" would lose that.
+      const what =
+        /^ ((?:daily |weekly |safe )?(?:minimum|maximum|limit|level|dose|amount|intake|rate|speed|time|distance|depth|height|width|temperature))\b/i.exec(
+          w.text.slice(m.index + m[0].length),
+        )?.[1];
+      return `${name} ${what?.toLowerCase() ?? "value"}`;
     }
   }
   return "Aim";

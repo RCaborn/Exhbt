@@ -460,8 +460,8 @@ export const between: Kin = {
       return `${short ? "" : `${R[0]!.pts.length + R[1]!.pts.length} readings along two lines. `}Each stroke is the gap between the two${both ? `, bold where ${R[1]!.name} is ${up ? "higher" : "lower"}` : ""}.`;
     }
     return short
-      ? `Dark where it ${up ? "rose" : "dropped"}, pale where it ${up ? "dropped" : "rose"}.`
-      : `${R[0]!.pts.length + R[1]!.pts.length} readings along one line. Dark strokes show where it ${up ? "built up" : "went down"}, pale where it ${up ? "went down" : "built up"}.`;
+      ? `Bold where it ${up ? "rose" : "dropped"}, faint where it ${up ? "dropped" : "rose"}.`
+      : `${R[0]!.pts.length + R[1]!.pts.length} readings along one line. Bold strokes show where it ${up ? "built up" : "went down"}, faint where it ${up ? "went down" : "built up"}.`;
   },
   speak(g) {
     const q = readOf(g),

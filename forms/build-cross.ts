@@ -643,7 +643,7 @@ export const count = (g: Graph, brief: boolean): string => {
     ? brief
       ? "The thin lines are the loss or gain."
       : `Each thin line is the loss or gain at that many ${one(g)}.`
-    : `The thin lines are the gap between the two${brief ? "" : ", dark once they have crossed"}.`;
+    : `The thin lines are the gap between the two${brief ? "" : ", bold once they have crossed"}.`;
 };
 export function facts(g: Graph): Vouched[] {
   const R = rowsOf(g),

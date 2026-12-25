@@ -58,9 +58,9 @@ const at = range(13).map((i) => i * 5),
   ],
   dunes = "The dune was cut by up to 0.80 m, 15 m from the path, and built up by 0.50 m at 45 m.";
 for (const [title, want, never] of [
-  ["The dune built up by 0.50 m lower down", /Dark where it rose/, /m\u00b2/],
-  ["The dune was cut back by 0.80 m", /Dark where it dropped/, /m\u00b2/],
-  ["The dune rose at its seaward end", /Dark where it rose/, /m\u00b2/],
+  ["The dune built up by 0.50 m lower down", /Bold where it rose/, /m\u00b2/],
+  ["The dune was cut back by 0.80 m", /Bold where it dropped/, /m\u00b2/],
+  ["The dune rose at its seaward end", /Bold where it rose/, /m\u00b2/],
   ["Sand moved from the top of the dune to the foot", /m\u00b2 lost.*m\u00b2 gained/, /0\.80 m lower/],
   ["The top lost more than the foot gained", /m\u00b2 lost.*m\u00b2 gained/, /0\.80 m lower/],
 ] as const) {
