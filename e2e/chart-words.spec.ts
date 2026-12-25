@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { toChart, type DraftChart } from "../lib/ai/draft-answer";
-import { alongOf, changesOf, chartTexts, ChartSchema, convertChart, fmtValue, inShares, namedIn, namesTitle, rowName, saidByAxis, unitOnce, type Chart } from "../lib/exhbt/charts";
+import { alongOf, changesOf, chartTexts, ChartSchema, convertChart, fmtValue, inShares, namedIn, namesTitle, rowName, saidByAxis, saidByTitle, unitOnce, type Chart } from "../lib/exhbt/charts";
 import { loose, tied, tiedRuns, tiedWords } from "../lib/exhbt/tied";
 
 // How a plain chart prints its numbers and says its unit. No page is opened. What the drawing makes of it is in e2e/themes-project.spec.ts.
@@ -28,6 +28,9 @@ test("a short unit stands at every mark, and a long one is said once, by the axi
   // A title or an axis that says it already isn't repeated.
   expect(unitOnce(c("charts out of 40", undefined, "Charts out of 40 filled in"))).toEqual({ mark: undefined, axis: undefined });
   expect(unitOnce(c("km per hour", "Speed, km per hour"))).toEqual({ mark: undefined, axis: "Speed, km per hour" });
+  // A title that says what the values measure isn't followed by the same words again.
+  expect(saidByTitle("Vitamin C by storage, mg per 100 cm3", "mg per 100 cm3")).toBe(true);
+  expect(saidByTitle("Bare width by distance from the car park", "Bare width (m)")).toBe(false);
   // Money keeps its sign at the mark, and a unit such as km keeps its small letter.
   expect(unitOnce(c("£ per m²"))).toEqual({ mark: "£", axis: "£ per m²" });
   expect(unitOnce(c("km per hour"))).toEqual({ mark: undefined, axis: "km per hour" });

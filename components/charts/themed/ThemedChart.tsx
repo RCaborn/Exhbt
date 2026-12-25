@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { alongOf, asChart, changesOf, chartSummary, displayed, fmtValue, namesTitle, protectNote, rowName, saidByAxis, unitOnce, valueFormatter, type Chart as ChartData, type ChartOf } from "@/lib/exhbt/charts";
+import { alongOf, asChart, changesOf, chartSummary, displayed, fmtValue, namesTitle, protectNote, rowName, saidByAxis, saidByTitle, unitOnce, valueFormatter, type Chart as ChartData, type ChartOf } from "@/lib/exhbt/charts";
 import { tied } from "@/lib/exhbt/tied";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { HiddenTable, type DataTable } from "../ChartFrame";
@@ -473,7 +473,7 @@ function Line({ theme, note, summary, c }: Shared & { c: ChartOf<"line"> }) {
       notes={[c.lowerIsBetter ? "Lower is better." : null, note, cut, along.note]}
       table={{ head: [c.xTitle || "Point", ...c.series.map((_, k) => name(k))], rows: c.rows.map((r) => [r.label, ...c.series.map((_, k) => f(r.values[k] ?? 0))]) }}
     >
-      {once.axis && <p className="tc-what">{once.axis}</p>}
+      {once.axis && !saidByTitle(c.title, once.axis) && <p className="tc-what">{once.axis}</p>}
       <div className="tc-field tc-run" style={{ "--side": `${Math.round(side)}px`, ...byRoom("il", (id) => room(id).left), ...byRoom("ir", (id) => room(id).right), ...byRoom("fh", (id) => footOf(room(id).foot)), ...byRoom("mw", (id) => room(id).foot.wrap) } as CSSProperties}>
         <div className="tc-plot">
           <Grid y={s} />

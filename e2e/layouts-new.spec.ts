@@ -309,6 +309,7 @@ test.describe("Only what the person supplied reaches a drafted doc", () => {
   test("My role is kept only when the material says it, whatever the layout", () => {
     expect(toDoc(answer({ format: "event", myRole: "Stage manager" }), MATERIAL).myRole).toBe("Stage manager");
     // The material doesn't say it: empty, so the person types it.
+    expect(toDoc(answer({ format: "event", myRole: "stage manager" }), MATERIAL).myRole).toBe("Stage manager");
     expect(toDoc(answer({ format: "event", myRole: "Director" }), MATERIAL).myRole).toBeUndefined();
     expect(toDoc(answer({ format: "event", myRole: "" }), MATERIAL).myRole).toBeUndefined();
     expect("myRole" in toDoc(answer({ format: "event", myRole: "" }), MATERIAL)).toBe(false);
