@@ -13,6 +13,8 @@ import { leaveByRule, numberedAnew, things } from "./gone";
 import { factsOf, type F } from "./facts";
 import { events, references, sentences, statedNumbers, withoutSources, type Said, type Sentence } from "./text";
 import { holdsTimes } from "./times";
+import { readCodebooks } from "./codebook";
+import { namedByCount } from "./gates";
 import { nameCodes, nameHeadings } from "./codes";
 import { meanings } from "./traced";
 
@@ -71,6 +73,7 @@ export async function readAll(files: InFile[]): Promise<Material> {
       text,
     ),
   );
+  readCodebooks(tables);
   nameHeadings(tables, all);
   for (const t of tables) {
     giveUnits(t, from.get(t)!, said, all, (c, i) => keySaid(t, c, i));
@@ -85,6 +88,7 @@ export async function readAll(files: InFile[]): Promise<Material> {
     else numberedAnew(t, all);
     leaveByRule(t, all);
   }
+  namedByCount(tables, all);
   for (const t of tables) worked(t, all, said);
   const kept = new Set([...from].flatMap(([t, r]) => (t.cols.some((c) => c.num || c.lv) ? [r] : []))),
     unread = raw.filter((r) => !kept.has(r) && holdsTimes(r)).slice(0, 6);

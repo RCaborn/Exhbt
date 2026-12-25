@@ -642,6 +642,8 @@ export function near(
   });
 }
 /** Words that stand under the picture: in view, or with `later` behind the press, where how it was drawn is told. */
+/** "An hour", "a unit". */
+export const an = (w: string) => `${/^(?:[aeio]|hour|u(?!ni|s))/i.test(w) ? "an" : "a"} ${w}`;
 export const under = (s: Scene, text: string, later = false): void => {
   if (later) s.asides.push(text);
   else {

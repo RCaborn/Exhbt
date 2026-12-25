@@ -3,6 +3,7 @@ import { heads } from "./build-way";
 import { formOf } from "./index";
 import { cap, low, set } from "./kit";
 import type { Vouched } from "./types";
+import { NAMES_STEPS } from "./names-steps";
 
 /**
  * What each number a form vouches for is called when a person reads it: "Food sales, what it took away". `says` beside it is a bag of words for a search, and
@@ -163,6 +164,7 @@ const KINDS: Record<string, Record<string, Line>> = {
   },
 };
 const NAMES: Record<string, Record<string, Line>> = {
+  ...NAMES_STEPS,
   ranges: {
     est: (g, v) => `${rest(v)}, ${low(g.name("est")).replace(/, with range$/, "")}`,
     low: "{0}, low end of the range",
@@ -677,6 +679,11 @@ const NAMES: Record<string, Record<string, Line>> = {
     gap: "Difference between them at the end",
     top: "The highest of all",
     foot: "The lowest of all",
+    start: "The first step after the event",
+    startBy: "Size of the change at the first step after the event",
+    startLo: "Low end at the first step after the event",
+    startHi: "High end at the first step after the event",
+    lastBy: "Size of the change at the last step",
     xat: "Where it was picked out",
     x1: "Where it ends",
     x0: "Where it starts",

@@ -39,6 +39,10 @@ export const MORE_FORMS = [
   "quarters",
   "pyramid",
   "orbit",
+  "course",
+  "sets",
+  "levels",
+  "within",
 ] as const;
 
 export type MoreForm = (typeof MORE_FORMS)[number];

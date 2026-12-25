@@ -70,6 +70,8 @@ export function offersOf(m: Material): Offer[] {
       }
       had.push(...got.filter((o) => !twice(o, had)).slice(0, OFFERS.table));
     }
+    // Readings in their order, where the write-up speaks of a stretch of them: the one picture that shows where in the run it happened.
+    had.sort((a, b) => Number(b.form === "course") - Number(a.form === "course"));
     if (fits.length) had.sort((a, b) => Number(isFit(b)) - Number(isFit(a)));
   }
   // The first of every table, then the second of every table, so that no file crowds out another.
