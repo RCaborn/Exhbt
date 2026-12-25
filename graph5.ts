@@ -27,6 +27,7 @@ import type { InFile } from "./read";
 import { about } from "./likeness";
 import { headingUnit, normaliseUnit, parseDay, unitFactor } from "./num";
 import { isMonth, sameWord, wordsOf, type Word } from "./alike";
+import { bounded } from "./bounds";
 import { asWhole, wholeFile, wholeIn, wholeOf } from "./wholes";
 import { twice } from "./twice";
 import { written } from "./written";
@@ -285,8 +286,9 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   const text = paper?.text ?? "", door: Door = { text, kept: { failed: false, faults: [] }, ...(skip ? { skip } : {}) }, misses: Misses = [], none = (questions: string[] = [door.kept.faults.find((f) => f.ask)?.ask ?? FOUND_ASK]): Drawn => ({ show: "none", questions, misses }), told0 = () => { for (const a of [second, answer]) { const q = a === undefined ? null : safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null); if (q?.title) return { title: q.title, finding: q.finding, measure: q.measure }; } return {}; };
   let titleBad = false;
   /** Code's own choice, when a number the write-up says it found comes back from a table. */
+  const lined = (g: Checked): Checked => { for (const a of [second, answer]) { const f = a === undefined ? null : safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null); if (f?.limit.value) return safe(misses, "the line it is judged by", () => bounded(g, f, paper, material), g) ?? g; } return g; };
   const own = (): Drawn => {
-    const o = safe(misses, "code's own choice", () => byCode(paper.m, [], undefined, titleBad ? [] : [answer, second].flatMap((a) => { const q = a === undefined ? null : mend(a); return q?.title ? [{ title: q.title, values: q.rows.flatMap((r) => r.values).filter(Boolean) }] : []; })), null), g = o && !o.unsure ? stands(o.graph && sided(o.graph), misses, "code's own graph", { ...door, ...told0() }) : undefined; if (!o || !g) return none();
+    const o = safe(misses, "code's own choice", () => byCode(paper.m, [], undefined, titleBad ? [] : [answer, second].flatMap((a) => { const q = a === undefined ? null : mend(a); return q?.title ? [{ title: q.title, values: q.rows.flatMap((r) => r.values).filter(Boolean) }] : []; })), null), g = o && !o.unsure ? stands(o.graph && sided(lined(o.graph)), misses, "code's own graph", { ...door, ...told0() }) : undefined; if (!o || !g) return none();
     // Two numbers lifted out of the sentences, and nobody to say they belong together: "Hours 80, turmeric 32.7".
     if (g.recipe.form === "few") { misses.push({ id: "code", what: "Code had only a few numbers from the sentences to go on, so nothing is drawn." }); return none(); }
     // Nobody has said what a column is, so its heading has to: "Value", "4", "F" and "s n" say nothing, and a bus's number isn't a measurement.
@@ -327,7 +329,7 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
     const spokenAt = (y: string) => { const n = heads(paper, f.file!.table, y).map((w) => wordsOf(f.title).findIndex((q) => sameWord(q, w) >= 0.85)).filter((i) => i >= 0); return n.length ? Math.min(...n) : 99; }, views = [f.file, ...(f.file.y.length > 1 ? [...f.file.y].sort((c, d) => spokenAt(c) - spokenAt(d)).map((y) => ({ ...f.file!, y: [y], cut: true })) : [])] as (typeof f.file & { cut?: boolean })[];
     const told = { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}), measure: f.measure, across: f.across, acrossName: f.acrossName };
     let o: (ReturnType<typeof fromFile> & { /** What has to be known before it can be drawn at all. */ asks?: string }) | null = null, g: Checked | undefined; for (const file of views) {
-      const one = safe(misses, "the file's view", () => fromFile(file, told, material), null), large = one?.every ? safe(misses, "the number printed large", () => saidLarge(one.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material), one.every) : null, stood = one && stands(large && sided(large), misses, "the file's view", { ...door, file, title: f.title, finding: f.finding, measure: f.measure });
+      const one = safe(misses, "the file's view", () => fromFile(file, told, material), null), large = one?.every ? safe(misses, "the number printed large", () => saidLarge(one.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material), one.every) : null, stood = one && stands(large && sided(safe(misses, "the line it is judged by", () => bounded(large, f, paper, material), large) ?? large), misses, "the file's view", { ...door, file, title: f.title, finding: f.finding, measure: f.measure });
       if (one && (!o || stood)) o = one; if (stood) { g = stood; break; }
     }
     if (o) misses.push(...o.misses); if (o?.asks && !g) return none([o.asks]); if (!o || !g) return last();

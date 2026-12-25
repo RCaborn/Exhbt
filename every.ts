@@ -94,7 +94,7 @@ function places(v: number[], printed: number): number { for (let d = 0; d < prin
 /** "mm:ss" after a measure: the scale these times are drawn on counts in minutes or hours. */
 const CLOCKED = /[\s,;]*[([]?\b(?:h{1,2}:)?m{1,2}:s{1,2}\b[)\]]?|[\s,;]*[([]?\bh{1,2}:m{1,2}\b[)\]]?/gi;
 /** What one reading measures: each dot is one cube's strength, and only the line through them is a mean. */
-const reading = (measure: string) => cap(measure.replace(CLOCKED, "").replace(/^(?:the )?(?:mean|average|avg\.?|median|typical|total)\s+(?=\S)/i, "").replace(/\s*\((?:mean|average|median)\)|,\s*(?:mean|average|median)(?=\s*(?:,|$))/gi, "").replace(/,\s*(?:mean|average|median)\s+(?=(?:on|out|from)\b)/i, ", ").trim() || measure);
+const reading = (measure: string) => cap(measure.replace(CLOCKED, "").replace(/^(?:the )?(?:mean|average|avg\.?|median|typical|total)\s+(?=\S)/i, "").replace(/\s*\((?:mean|average|median)\)|,\s*(?:(?:group|class|cohort|overall|condition) )?(?:mean|average|median)s?(?=\s*(?:,|$))/gi, "").replace(/,\s*(?:mean|average|median)\s+(?=(?:on|out|from)\b)/i, ", ").trim() || measure);
 /** A name that can stand in a slice: no signs in it, cut where a word ends, and nothing else called the same. The whole of it goes on the page. */
 function called(a: Ask, want: string, taken: string[]): string {
   const said = want.replace(/\s+/g, " ").trim() || "Value"; let s = said.replace(/[<>=!{}]/g, " ").replace(/\s+/g, " ").trim().replace(/^__proto__$/, "proto");
@@ -429,7 +429,7 @@ const sliced = (conds: Cond[], t: Table, r: Recipe): string => conds.map((x) => 
 function limited(r: Recipe, c: Copied): string {
   const l = c.limit!, across = l.on === "across", strips = r.form === "marks", sign = /^\s*([£$€])/.exec(l.text)?.[1] ?? /(%)\s*$/.exec(l.text)?.[1], unit = (across ? c.acrossUnit : afterNumber(c)) ?? sign, bare = l.text.replace(/[^\d.,]+$/, "").replace(/^[£$€]/, ""), name = cap(l.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/,.*$/, "").trim() || "Limit"); if (!Number.isFinite(l.v) || !/\d/.test(bare)) return "";
   const axis = across || strips ? "x" : "y", tens = strips ? !!r.log?.length : !!r.log?.includes(axis), not = `Not drawn: the line for "${name}", ${withUnit(bare, unit ?? (c.unit && !across ? c.tail : undefined))}.`; if (r.guide || r.form === "shares" || r.form === "spreads" || across && strips) return not; if (tens && l.v <= 0) return `${not} Each step up this scale is ten times the last, so it never reaches 0.`;
-  const id = `S${1 + Math.max(0, ...r.stated.map((s) => Number(s.id.slice(1)) || 0))}`; r.stated.push({ id, text: bare, value: l.v, ...(unit ? { unit } : {}), quote: "" }); r.guide = { kind: "level", at: id, axis, name: `${name} ${withUnit(bare, unit && /^[a-z]/i.test(unit) && !brief(unit) ? undefined : unit)}`.trim() }; return "";
+  const id = `S${1 + Math.max(0, ...r.stated.map((s) => Number(s.id.slice(1)) || 0))}`; r.stated.push({ id, text: bare, value: l.v, ...(unit ? { unit } : {}), quote: "" }); r.guide = { kind: "level", at: id, axis, name: `${name}${l.about ? ", about" : ""} ${withUnit(bare, unit && /^[a-z]/i.test(unit) && !brief(unit) ? undefined : unit)}`.trim() }; return "";
 }
 /** The decimals a write-up gives its percentages to, where it gives any of these; whole ones where it gives none, unless two would then read alike. */
 function percentPlaces(c: Copied, m: Material): number {

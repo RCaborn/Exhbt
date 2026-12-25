@@ -377,6 +377,7 @@ function distinct(names: string[], T: Tracer): string[] {
 const TOP_NAME = /\b(?:(?:highest|maximum|max|top|best|most|lowest|minimum) (?:possible|available)|full marks|(?:maximum|max|top|highest) (?:score|marks?|points?|rating)|end of (?:the )?scale)\b/i;
 /** What a level others are judged by is called. */
 const LINE_NAME = /\b(?:limits?|targets?|ceilings?|floors?|thresholds?|cut-?offs?|guidelines?|minimum|maximum|min|max|pass mark|standards?|goals?|aims?|briefs?|specs?|specifications?|budgets?|benchmarks?|requirements?|recommend\w*|required|allowed|averages?|means?|medians?|typical|normal|usual|expected|accepted|rated|declared|label\w*|design|book|published|textbook|national|legal|safe|safety|trigger|baseline|chance|random|guess\w*)\b/i;
+export const ABOUT = /^\s*(?:about|around|roughly|approximately|approx\.?|circa|~)\s/i;
 const RATIO_CAPS = /\b(?:OR|HR|RR|IRR|aOR|aHR)s?\b/, RATIO = /\b(?:odds|risk|hazards?|(?:incidence |incident |mortality |event )?rate|prevalence)[- ]ratios?\b|\brelative risks?\b/i, LOGGED = /\b(?:log|ln)\b/i;
 function limitIn(a: Answer, paper: Paper, m: { unit?: string; tail?: string }, along: { unit?: string; tail?: string } | null, kind: Shaped["kind"], cells: (Cell | null)[][], miss: (id: Miss["id"], what: string) => void): Copied["limit"] {
   // Odds, risk, hazard and rate ratios have their "no difference" at 1 by what they are: no write-up has to call it a limit.
@@ -393,7 +394,7 @@ function limitIn(a: Answer, paper: Paper, m: { unit?: string; tail?: string }, a
   if (on === "values" && (new RegExp(`\\b(?:out of|of|/)\\s*${String(w.v).replace(".", "\\.")}(?![\\d.]*\\d)`, "i").test(`${a.measure} ${m.tail ?? ""}`) || TOP_NAME.test(a.limit.name))) { miss("limit", `The limit ${w.text} isn't drawn: it is the end of the scale.`); return undefined; }
   // One of the numbers drawn is that number, and no line to judge the others by, unless its name says it is one.
   if (on === "values" && l.some((v) => Math.abs(v - w.v) < 1e-9) && !LINE_NAME.test(a.limit.name)) { miss("limit", `The limit ${w.text} isn't drawn: it is one of the numbers on the graph.`); return undefined; }
-  const k = w.unit && unit ? unitFactor(w.unit, unit) ?? 1 : 1, name = squash(a.limit.name); return { v: k === 1 ? w.v : Math.round(w.v * k * 1e6) / 1e6, text: k === 1 ? w.text : `${w.text} ${w.unit}`, name: name.length <= 40 ? name : name.slice(0, 41).replace(/[\s,]+\S*$/, ""), on, ...(loose ? { loose } : {}) };
+  const k = w.unit && unit ? unitFactor(w.unit, unit) ?? 1 : 1, name = squash(a.limit.name); return { v: k === 1 ? w.v : Math.round(w.v * k * 1e6) / 1e6, text: k === 1 ? w.text : `${w.text} ${w.unit}`, name: name.length <= 40 ? name : name.slice(0, 41).replace(/[\s,]+\S*$/, ""), on, ...(ABOUT.test(a.limit.value) ? { about: true as const } : {}), ...(loose ? { loose } : {}) };
 }
 /** Where most of the numbers came from. */
 function sourceOf(tr: Trace[][], paper: Paper): Source {

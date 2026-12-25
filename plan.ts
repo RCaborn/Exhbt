@@ -135,7 +135,7 @@ export type Copied = {
   strong: string[];
   /** For a whole: the parts the finding is about, by their names in `across`. Never empty. */
   lead?: string[];
-  limit?: { v: number; text: string; name: string; on: "values" | "across"; /** The number is in the source, and nothing there names it as a limit in words code knows: it is drawn only where the second look bears it out. */ loose?: true };
+  limit?: { v: number; text: string; name: string; on: "values" | "across"; /** The number is in the source, and nothing there names it as a limit in words code knows: it is drawn only where the second look bears it out. */ loose?: true; /** The write-up says "about 136", and so does the line. */ about?: true };
   title: string;
   note?: { text: string; on: string; at?: string };
   tested?: string;

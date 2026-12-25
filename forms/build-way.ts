@@ -1,4 +1,5 @@
 import { against, inFull, wayOf, type Way } from "./build-read";
+import { oneOf } from "../draw/text";
 import type { Box } from "../draw/place";
 import { about, answers, beside, cap, dark, fine, finish, fitRows, groups, inside, list, low, made, plainScale, r1, say, set, short, ticks, titleOf, under, word, EDGE, LEAD, squash } from "./kit";
 import type { Copied, Form, Graph, Line, Made, Material, Offer, Scene, Shade, Sheet, Table, Told, Vouched, Around, Fault, Readout } from "./build-types";
@@ -90,7 +91,7 @@ export function strokes(o: { from: number; to: number; unit: number; at: (v: num
   return out;
 }
 /** A title about no one step is about where they end, and then the last total is the dark one. */
-const shadeOf = (g: Graph): ((b: Row) => Shade) => { const L = new Set(leads(g).map((r) => r.i)); return (b) => (b.role === "end" && !L.size ? "strong" : b.role !== "step" ? "quiet" : L.has(b.i) ? "strong" : "soft"); };
+const shadeOf = (g: Graph): ((b: Row) => Shade) => { const L = new Set(leads(g).map((r) => r.i)), ways = new Set(steps(g).map((r) => Math.sign(r.v)).filter(Boolean)); /* Where some add and some take away, what takes away is grey, so the two are told apart by more than the way they point. */ return (b) => (b.role === "end" && !L.size ? "strong" : b.role !== "step" ? "quiet" : L.has(b.i) ? "strong" : ways.size > 1 && b.v < 0 ? "quiet" : "soft"); };
 const layerOf = (sh: Shade) => (sh === "strong" ? "finding" as const : "marks" as const);
 /** The leads where they stand side by side and go one way, so that one bracket can take them in. */
 function run(g: Graph, B: Bar[]): Bar[] { const L = leads(g).map((r) => r.i), at = B.flatMap((b, k) => (b.role === "step" && L.includes(b.i) ? [k] : [])); return at.length > 1 && at.at(-1)! - at[0]! === at.length - 1 && new Set(at.map((k) => Math.sign(B[k]!.to - B[k]!.from))).size === 1 ? at.map((k) => B[k]!) : []; }
@@ -103,7 +104,7 @@ const stands = (g: Graph, B: Bar[]): boolean => B.length <= 11 && B.every((b) =>
 const widest = (s: Scene, name: string, w: "b" | "r"): number => Math.max(...name.split(/\s+/).map((q) => s.m(q, s.tag, w)));
 export function draw(s: Scene, f: Form, g: Graph): void { const B = bars(g, MOST), wide = s.w / B.length; if (B.length < 3) { s.h = 40; return; } if (s.phone || s.w < 600 || !stands(g, B) || !B.every((b) => b.role !== "step" || widest(s, b.name, "b") < wide + 14) || !up(s, f, g, B)) lying(s, f, g, B); tell(s, g, B); }
 function tell(s: Scene, g: Graph, B: Bar[]): void {
-  const none = steps(g).filter((r) => r.v === 0), fold = B.find((b) => b.fold), q = reach(B); if (q.cut) under(s, `The scale starts at ${say(floorOf(q), dpFor((q.hi - q.lo) / 5), unitOf(g))}.`);
+  const none = steps(g).filter((r) => r.v === 0), fold = B.find((b) => b.fold), q = reach(B); if (q.cut) under(s, `The scale starts at ${say(floorOf(q), dpFor((q.hi - q.lo) / 5), unitOf(g))}, not zero, so the totals look short.`);
   if (none.length) under(s, none.length > 2 ? `${none.length} ${g.r.names.rows ?? "steps"} didn't change.` : `${list(none.map((r) => mid(g, r.name)))} didn't change.`.replace(/^./, (c) => c.toUpperCase()), g.brief); if (fold) under(s, `${fold.name.replace(/^./, (c) => c.toUpperCase())}: ${fold.fold!.map((r) => `${mid(g, r.name)} ${signed(g, r.v)}`).join(", ")}.`, true);
 }
 const floorOf = (q: { lo: number; hi: number }) => (q.lo > 0 ? q.lo : q.hi);
@@ -141,14 +142,15 @@ const keyOf = (g: Graph, B: Bar[], k: number): number => (B[k]!.fold ? g.n : B[k
 
 /** A phone, or names too long for columns: the same walk lying down, a line for each, its name over it. */
 function lying(s: Scene, f: Form, g: Graph, B: Bar[]): void {
-  const z = s.tag, big = s.phone ? 21 : 25, hot = leads(g), on = shadeOf(g), R = run(g, B), q = reach(B), row = z * LEAD, names = s.phone ? 0 : 200, right = s.phone ? s.w - EDGE : s.w - 24 - Math.max(...B.map((b) => (on(b) === "strong" && hot.length === 1 ? s.m(signed(g, b.v), big, "f") : s.m(b.role === "step" ? signed(g, b.v) : tot(g, b.v), z, "b")))), x = (v: number) => names + 2 + ((v - q.lo) / (q.hi - q.lo)) * (right - names - 4), unit = worthOf(g, s), half = 7, zero = x(q.lo > 0 ? q.lo : q.hi < 0 ? q.hi : 0); let y = 0; const Y: number[] = [];
+  const z = s.tag, big = s.phone ? 21 : 25, hot = leads(g), on = shadeOf(g), R = run(g, B), q = reach(B), row = z * LEAD, names = s.phone ? 0 : 200, right = s.phone ? s.w - EDGE : s.w - 24 - Math.max(...B.map((b) => (on(b) === "strong" && hot.length === 1 ? s.m(signed(g, b.v), big, "f") : s.m(b.role === "step" ? signed(g, b.v) : tot(g, b.v), z, "b")))), x = (v: number) => names + 2 + ((v - q.lo) / (q.hi - q.lo)) * (right - names - 4), unit = worthOf(g, s), half = 7, zero = x(q.lo > 0 ? q.lo : q.hi < 0 ? q.hi : 0); let y = 0; const Y: number[] = [], words: Box[] = [];
   B.forEach((b, k) => {
     const sh = on(b), step = b.role === "step", lead = sh === "strong", w = lead || !step ? "b" as const : "r" as const, one = lead && hot.length === 1, value: Line = { text: step ? signed(g, b.v) : tot(g, b.v), weight: one ? "f" : "b", size: one ? big : z }, layer = lead ? "finding" as const : "groups" as const, vw = s.size([value]).w, name = fitRows(s, g.brief ? short(b.name) : b.name, s.phone ? s.w - vw - 14 : names - 12, w, 2).map((text) => ({ text, weight: w, row: true }));
-    const h = s.phone ? name.length * row + (one ? 5 : 0) : Math.max(name.length * row, 22), top = y; const mid = s.phone ? top + h + 4 + half : top + h / 2 + 2; Y[k] = mid; if (s.phone) { s.write(layer, name, 0, top + (one ? 5 : 0), "start", { halo: true }); s.write(layer, [value], s.w - EDGE, top + h - (value.size ?? z) * LEAD + (one ? 1 : 0), "end", { halo: true }); } else { beside(s, layer, name, 0, mid); beside(s, layer, [value], s.w - EDGE, mid, "end"); }
+    const h = s.phone ? name.length * row + (one ? 5 : 0) : Math.max(name.length * row, 22), top = y; const mid = s.phone ? top + h + 4 + half : top + h / 2 + 2; Y[k] = mid; if (s.phone) words.push(s.write(layer, name, 0, top + (one ? 5 : 0), "start", { halo: true }), s.write(layer, [value], s.w - EDGE, top + h - (value.size ?? z) * LEAD + (one ? 1 : 0), "end", { halo: true })); else { beside(s, layer, name, 0, mid); beside(s, layer, [value], s.w - EDGE, mid, "end"); }
     const a = step ? b.from : q.cut ? floorOf(q) : 0; fine(s, layerOf(sh), sh, strokes({ from: a, to: b.to, unit, at: x, mid, half, tip: step ? 5 : 0, down: false }), lead ? 1.8 : 1.5); s.room.hold({ x: Math.min(x(a), x(b.to)) - 2, y: mid - half, w: Math.abs(x(a) - x(b.to)) + 4, h: 2 * half }, "mark"); y = Math.max(mid + half + (s.phone ? 11 : 9), s.phone ? 0 : top + name.length * row + 5);
     if (R.length && b === R.at(-1)) { const p = R[0]!.from, e = b.to, x0 = Math.min(x(p), x(e)), x1 = Math.max(x(p), x(e)), by = mid + half + 7, lines: Line[] = [{ text: signed(g, e - p), weight: "f", size: big }], num = s.size(lines), cx = Math.max((s.phone ? 0 : names + 9) + num.w / 2, Math.min(s.w - EDGE - num.w / 2, (x0 + x1) / 2)); s.line("guides", `M${r1(x0)} ${r1(by - 5)}V${r1(by)}H${r1(x1)}V${r1(by - 5)}`, "gx-level"); const words = together(s, g, R, 400)[0]!, all = num.w + 8 + s.m(words, z, "r"), fits = all < s.w - EDGE - (s.phone ? 0 : names + 9), lx = Math.max(s.phone ? 0 : names + 9, Math.min(s.w - EDGE - all, (x0 + x1) / 2 - all / 2)); const at = s.write("finding", lines, fits ? lx : cx - num.w / 2, by + 5, "start", { halo: true }); if (fits) s.write("finding", [{ text: words }], lx + num.w + 8, by + 5 + num.h - row - 2, "start", { halo: true }); y = at.y + at.h + 10; }
   });
-  B.slice(0, -1).forEach((b, k) => s.line("ground", `M${r1(x(b.to))} ${r1(Y[k]! + half)}V${r1(Y[k + 1]! - half)}`, "gx-lead gx-tick")); if (q.cut) scaleOf(); else if (!s.phone) s.line("ground", `M${r1(zero)} ${r1(Y[0]! - half - 2)}V${r1(Y.at(-1)! + half + 2)}`, "gx-axis"); else if (q.lo < 0) s.line("ground", Y.map((m) => `M${r1(zero)} ${r1(m - half - 2)}v${2 * half + 4}`).join(""), "gx-axis"); // On a phone the names stand between the rows, so the line for nothing is drawn beside each row alone.
+  // On a phone the names and numbers stand between the rows. A line that would run into one of them is left out: the next strokes start under where the last ended.
+  B.slice(0, -1).forEach((b, k) => { const px = x(b.to), y0 = Y[k]! + half, y1 = Y[k + 1]! - half; if (!s.phone || !words.some((w) => px > w.x - 4 && px < w.x + w.w + 4 && w.y < y1 && w.y + w.h > y0)) s.line("ground", `M${r1(px)} ${r1(y0)}V${r1(y1)}`, "gx-lead gx-tick"); }); if (q.cut) scaleOf(); else if (!s.phone) s.line("ground", `M${r1(zero)} ${r1(Y[0]! - half - 2)}V${r1(Y.at(-1)! + half + 2)}`, "gx-axis"); else if (q.lo < 0) s.line("ground", Y.map((m) => `M${r1(zero)} ${r1(m - half - 2)}v${2 * half + 4}`).join(""), "gx-axis"); // On a phone the names stand between the rows, so the line for nothing is drawn beside each row alone.
   function scaleOf(): void { const T = ticks(q.lo, q.hi, 3); for (const t of T) { s.line("ground", `M${r1(x(t.v))} ${r1(y)}v5`, "gx-tick"); const text = say(t.v, dpFor(T[1] ? T[1].v - T[0]!.v : 1), unitOf(g)), w = s.m(text, 13, "r"); s.write("ground", [{ text, size: 13, tone: "muted", tick: true }], Math.max(w / 2, Math.min(s.w - w / 2, x(t.v))), y + 7, "middle"); } y += 26; }
   s.h = y - 4; answers(s, f, g, B.map((b, k) => ({ x: x((b.role === "step" ? b.from + b.to : b.to + (q.cut ? floorOf(q) : 0)) / 2), y: Y[k]!, k: keyOf(g, B, k), shade: on(b) })), hot.length ? hot.map((r) => r.i) : [g.n + 1]);
 }
@@ -161,7 +163,7 @@ export function tile(s: Scene, f: Form, g: Graph): void {
 
 /* ---------------- in words ---------------- */
 
-const each = (g: Graph): string => { const u = worthOf(g, { phone: false, w: 720 }), noun = set(g, "noun", ""); return `${say(u, dpFor(u), unitOf(g))}${noun ? ` ${noun}` : ""}`; };
+const each = (g: Graph): string => { const u = worthOf(g, { phone: false, w: 720 }), many = set(g, "noun", ""), noun = u === 1 && many ? oneOf(many) || many : many; return `${say(u, dpFor(u), unitOf(g))}${noun ? ` ${noun}` : ""}`; };
 export function count(g: Graph, brief: boolean): string {
   const t = thing(g), of = t && t !== "the total" ? t : ""; if (brief) return `Each stroke is ${each(g)}${of && !set(g, "noun", "") ? ` of ${of}` : ""}.`;
   return `Each stroke is ${each(g)}, pointing the way ${theOne(of)} went.`;

@@ -61,11 +61,13 @@ export function strips(s: Scene, g: Graph) {
   const rowOf = (k: number | null | undefined) => (k === null || k === undefined ? -1 : sets.findIndex((q) => q.k === k));
   // A count is worth its ink only when the marks are too many to count at a glance.
   const own = sets.map((q) => g.every(vn, by?.levels ? q.k : null));
-  for (const [k, q] of sets.entries()) q.count = own[k]!.length > 12 || new Set(own.map((o) => o.length)).size > 1 ? number(own[k]!.length) : ""; if (fold) for (const [k, q] of sets.entries()) if (fold.things[Math.floor(k / m2)]!.includes(`(${q.count})`)) q.count = "";
+  for (const [k, q] of sets.entries()) q.count = own.some((o) => o.length > 12) ? number(own[k]!.length) : ""; if (fold) for (const [k, q] of sets.entries()) if (fold.things[Math.floor(k / m2)]!.includes(`(${q.count})`)) q.count = "";
   const shown = new Map(sets.map((q, k) => [q, fold ? cap(fold.parts[k % m2]!) : g.called(q.name)])), bolder = (q: Row): "b" | "r" => (fold ? "r" : sets.length < 3 || !leads?.length || leads.includes(q.k) ? "b" : "r");
-  const countW = Math.max(...sets.map((q) => s.m(q.count, z, "r"))), nameW1 = Math.min(170, Math.max(...sets.map((q) => s.m(shown.get(q)!, s.tag, bolder(q))), ...(fold?.things ?? []).map((t) => s.m(t, s.tag, "b") - countW))) + countW + 26;
+  // The first count says what is counted: "31 dots", and 30 under it.
+  const countW = Math.max(...sets.map((q) => s.m(q.count, z, "r"))), wordy = says && !dated && !tail && sets.length > 1 && !!sets[0]?.count; if (wordy) sets[0]!.count += " dots";
+  const nameW1 = Math.min(170, Math.max(...sets.map((q) => s.m(shown.get(q)!, s.tag, bolder(q)) + (wordy && q === sets[0] ? s.m(q.count, z, "r") - countW : 0)), ...(fold?.things ?? []).map((t) => s.m(t, s.tag, "b") - countW))) + countW + 26;
   // On a phone's page a name stands over its row. A tile that is wider than it is tall has no height to spare for that, so there it stands beside.
-  const side = sets.length > 1 && s.words && (!s.phone || (tile && s.tall! < s.w * 0.75 && (nameW1 < s.w * 0.42 || s.tall! < 260))), nameW = side ? Math.min(nameW1, tile ? s.w * (sets.length > 4 ? 0.47 : 0.4) : nameW1) : 0;
+  const side = sets.length > 1 && s.words && (!s.phone || (!tile && !fold && nameW1 < s.w * 0.2) || (tile && s.tall! < s.w * 0.75 && (nameW1 < s.w * 0.42 || s.tall! < 260))), nameW = side ? Math.min(nameW1, tile ? s.w * (sets.length > 4 ? 0.47 : 0.4) : nameW1) : 0;
 
   let lo = Math.min(...vs), hi = Math.max(...vs);
   const nx = s.phone ? 5 : 8, show = dated || vc.type === "date" ? dateShow(vc.v!) : null, pct = vc.unit === "%";
@@ -106,7 +108,7 @@ export function strips(s: Scene, g: Graph) {
 
   // How far each pair moved, worked out from the readings and rounded once. Where the words give another figure for it, theirs if the readings bear it out, and else none. Only where the title speaks of it and the two are an earlier and a later one.
   const moves = sets.map((_, k) => {
-    if (!twos || !fold?.turn || k % 2 === 0 || !says || !MOVED.test(g.words(r.title)) || !printed[k] || !printed[k - 1] || /:/.test(printed[k]! + printed[k - 1]!)) return ""; const raw = middles[k]! - middles[k - 1]!, own1 = Math.max(places2(printed[k]!), places2(printed[k - 1]!)), told1 = changeSaid([g.words(r.title), g.words(r.note), r.tested ?? "", ...r.stated.map((q) => q.quote)].join(". "), Math.abs(raw), own1); if (told1 === null) return ""; const dp = told1 ?? own1, v = near1(raw, dp);
+    if (!twos || !fold?.turn || k % 2 === 0 || !says || !MOVED.test(g.words(r.title)) || !printed[k] || !printed[k - 1] || /:/.test(printed[k]! + printed[k - 1]!)) return ""; const raw = middles[k]! - middles[k - 1]!, own1 = Math.max(places2(printed[k]!), places2(printed[k - 1]!)), told1 = changeSaid([g.words(r.title), g.words(r.note), r.tested ?? "", ...r.stated.map((q) => q.quote)].join(". "), Math.abs(raw), own1); if (told1 === null) return ""; /* "21.8, 23.5, +1.8" looks like a sum gone wrong, so those two averages are printed a place finer: 21.75 and 23.50. */ const apart1 = told1 === null || told1 === undefined || told1 === own1 ? Math.abs(near1(raw, own1) - (near1(middles[k]!, own1) - near1(middles[k - 1]!, own1))) > 1e-6 : false, dp = told1 ?? own1, v = near1(raw, dp); if (apart1 && v) for (const j of [k - 1, k]) printed[j] = unit(number(middles[j]!, own1 + 1), vc.unit).replace(bare, "");
     return !Number.isFinite(v) ? "" : v === 0 ? "no change" : `${v > 0 ? "+" : "\u2212"}${vc.unit === "%" ? `${number(Math.abs(v), dp)} points` : unit(number(Math.abs(v), dp), vc.unit)}`; }), moved = moves.some(Boolean);
   // A change stands past the later average, on the other side of the two, or on the line between them, whichever has the room.
   const beside = (k: number, size: number, weight: "f" | "b") => {
@@ -156,8 +158,10 @@ export function strips(s: Scene, g: Graph) {
   } else sets.forEach((q, k) => {
     if (fold && k && k % m2 === 0) y += s.phone ? 16 : 14; if (moves[k]) { bands[k] = y - 4; y += moveSize(k) * LEAD - (side ? 2 : 0); } const above = y;
     y += side ? (heads[k]!.length ? heads[k]!.length - 1 + (nameOf[k]!.length - 1) / 2 : 0) * line : heads[k]!.length * line + (heads[k]!.length ? 1 : 0); const top = side ? above : y;
-    y += !side && q.name ? line * nameOf[k]!.length + 4 : 0;
-    y += mid && s.words ? over(k) + 9 + stub : up ? 4 : 0;
+    // On a phone a name shares its line with the number over the marks, where the two stand clear of each other.
+    const wide1 = large.has(k) ? s.m(printed[k]!, big, "f") : s.m(printed[k] || "", s.tag, "b"), /* Words about the gap between two rows stand in that gap, so it is left open for them. */ gapSaid = !!note && star < 0 && !moved && !(noted && about.length), tuck = !gapSaid && !side && !!q.name && nameOf[k]!.length === 1 && mid && !!printed[k] && k !== star && k !== lane && middles[k] !== undefined && s.m(nameOf[k]![0]!, s.tag, bolder(q)) + (q.count ? 7 + s.m(q.count, z, "r") : 0) + 34 < x(middles[k]!) - wide1 / 2;
+    y += !side && q.name && !tuck ? line * nameOf[k]!.length + 4 : 0;
+    y += mid && s.words ? over(k) + (tuck ? 4 : 0) + 9 + stub : up ? 4 : 0;
     base.push(y + reach[k]!); tops.push(top);
     y += reach[k]! + (up ? rad + 2 : reach[k]!) + stub + (sets.length > 1 ? (up || mid ? 14 : 18) : 0) + (k === lane ? s.head : 0);
   });
