@@ -30,8 +30,6 @@ It is private: the store takes it off the profile public pages read; only `getOw
 
 A job link's words are held to the figures, the exclamation mark, the length and the claims, and its intro to the role's title. An intro may say how many projects there are ("two of these projects"). What fails gives way to the skills the exhbt shares with the description. A skill of one or two letters counts only where the description writes it on its own, so "R" isn't found in "R&D". Banned words aren't checked there: the description's own word may be one.
 
-Since 25 December 2026 each project also goes with its steps (what the person did, with each step's note) and, where others worked on it too, with the person's own part. The page prints a project's result large just below the line, and twelve made-up readers called a line that gave the result again a waste of the best place on the page. So the line now says what the results don't: what the person did and how. In a group's work only their own part is "I". Nine made-up students later, every first line does: "I checked every hole in eight oak bee hotels each Sunday."
-
 An unpublished exhbt with no summary isn't sent: it may be a roadmap idea, not work done. A published one always is, with the line under its title when it has no summary.
 
 ## Tried on Haiku

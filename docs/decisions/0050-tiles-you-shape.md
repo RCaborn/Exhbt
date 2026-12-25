@@ -9,13 +9,11 @@ A person's projects stand on their page as a wall of tiles, each at the size the
 | Size | What it tells |
 |---|---|
 | Small | one number, or the title |
-| Medium | what was found, beside the graph's shape, a picture, a quote or a number |
-| Large | what was found and what the work was, over a graph with both scales, which a hand can read |
-| Full | the same words, the steps, and the graph they run into (0053) |
+| Medium | the result beside the graph's shape, a picture, a quote or a number |
+| Large | the result and its line, over a graph with both scales, which a hand can read |
+| Full | the number, the line, the steps, and the graph they run into (0053) |
 
-A project with nothing but words stops at Medium, unless its story has two steps or more.
-
-What was found heads a tile: the result the person typed, else what their story found, else the project's title. The line they typed stands under it, or the title. A quote stands by itself only where the project tells no finding, or where the person picks it. A large figure is one they typed. We print none that we worked out: "+29%" oversold a result whose own student said it could be chance.
+A project with nothing but words stops at Medium.
 
 ## The rules
 
@@ -26,20 +24,11 @@ What was found heads a tile: the result the person typed, else what their story 
 - **The server draws it all**, at the size and shape it is shown, for four widths of wall. A visitor is sent the graph's code only when a hand touches a graph.
 - **Nothing moves as the letters arrive.** Drawing and Gallery set their words in a narrow face, so a narrowed Arial holds the place until it comes.
 
-- **A Full tile is as tall as what is in it.** It has a row of its own, so nothing beside it needs a set height, and no strip is left empty under it. A graph starts level with the heading.
-- **A Large or Full tile says where a press leads**: "Read the project", under everything else in it. The heading is still the tile's one link, so a screen reader doesn't hear this line.
-
-A project with no graph from the engine shows today's chart. On a Full tile that chart is drawn larger, by how many rows it has. With one row or two it is no taller than the heading, so the steps run under both.
-
-On a Medium tile today's chart is its shape too (`components/charts/themed/SmallChart.tsx`, 25 December 2026). It keeps the names of its series, the two ends of a line, and the name and value of every row where there are three or fewer, or else of the row its finding names. The whole chart stood there before. It had 200 pixels beside the tile's words, so its values stood against the wrong points, and the tile grew to twice the height of its row and left a gap under its neighbour. A table and a set of numbers have no shape, so they are shown whole. A line graph keeps to 190 pixels however tall its tile is, because a stretched one makes a small fall look steep. In Gallery today's chart hangs on a white mount, as every other graph does there: on the red wall its lighter lines could hardly be seen.
-
-Words alone are set no larger than the person's name above them. On 25 Dec eight of nine made-up students named the empty strip under a Full tile, and one called a finding set across the whole card "a boast".
+A project with no graph from the engine shows today's chart. On a Full tile that chart is drawn larger, by how many rows it has.
 
 ## The top of the page
 
 Over a wall, the page's first tile is what a visitor came for. So the count of projects and the button to the work are gone, and "Get in touch" is the page's one button. On a laptop a short bio stands beside the name in the five themes that leave that side free (`SIDE` in `components/portfolio/tiles/wall-css.ts`). In Exhbt the first tile starts 292 px down the page. It was 527.
-
-The line under the name starts with what they study, from the line under About me with the latest year: "Computer science, finishing 2029" (`lib/study-said.ts`). A year gone by is printed as typed, and so is this one from July. When that line is all About me holds, a visitor gets neither the section nor its link. In the editor the section stays, because that is where the line is typed. All eight new themes do this, hung or not, and so does a page for a job.
 
 ## Where it is kept
 

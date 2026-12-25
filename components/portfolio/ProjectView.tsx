@@ -5,6 +5,7 @@ import { RichText } from "@/components/exhbt/RichText";
 import { Story } from "@/components/exhbt/Story";
 import { STORY_PAGE_CSS } from "@/components/exhbt/story-css";
 import { storyVars } from "@/components/exhbt/story-look";
+import { StoryContext } from "@/components/exhbt/StoryLine";
 import { Avatar } from "@/components/portfolio/Avatar";
 import { FlowPart, firstSentence, SectionBlock, type ImageUrls, type Sub } from "@/components/portfolio/exhbt-parts";
 import { LayoutMain } from "@/components/portfolio/LayoutMain";
@@ -13,8 +14,6 @@ import { PrintButton } from "@/components/portfolio/PrintButton";
 import { Button } from "@/components/ui/Button";
 import { filledFlow, liveDoc, tellsStory, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { FORMAT_COPY, FORMAT_RULES, formatOf } from "@/lib/exhbt/formats";
-import { tiedRuns } from "@/lib/exhbt/tied";
-import { holdsNumber } from "@/lib/exhbt/verify";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 
 /** The editor's arrange preview imports this from here. */
@@ -136,41 +135,22 @@ export function ProjectView({
   const skills = doc.skills.filter((s) => s.trim());
   // Confirmed by its author, by name. With no name yet the line names no one else instead: "you" on the editing page,
   // where it is the person themselves reading, and nothing in a visitor's view, which leaves the name line out too.
-  // The new looks say what was confirmed, and the day. It is true of any published page: publishing is refused while a
-  // number is unconfirmed (validateForPublish, lib/exhbt/blocks.ts). An essay or a costume may hold no number, and then it is
-  // the work. What we check ourselves is behind a link under the ticks: said as a tick, every stranger who read it took it for
-  // a check of the work.
-  const says = dress?.theme.set === "new";
-  const confirmedBy = says && holdsNumber(doc) ? (named ? `${first} confirmed every number` : edit ? "You confirmed every number" : "Every number confirmed") : named ? `Confirmed by ${first}` : edit ? "Confirmed by you" : "Confirmed";
+  const confirmedBy = named ? `Confirmed by ${first}` : edit ? "Confirmed by you" : "Confirmed";
   const note = checksNote?.trim() || null;
   const checks: { label: React.ReactNode; key: string; done: boolean }[] = [
+    { key: "confirmed", label: confirmed ? confirmedBy : "Not confirmed yet", done: confirmed },
+    ...(doc.evidence ? [{ key: "source", label: "Source attached", done: true }] : []),
     {
-      key: "confirmed",
-      done: confirmed,
-      label: !confirmed ? "Not confirmed yet" : says && checkedOn ? (
-        <>
-          {confirmedBy}, <span className="whitespace-nowrap">{checkedOn}</span>
-        </>
+      key: "checked",
+      done: Boolean(checkedOn),
+      label: checkedOn ? (
+        <a href={checksHref} inert={edit ? true : undefined} className="xp-link">
+          Checked by exhbt, {checkedOn}
+        </a>
       ) : (
-        confirmedBy
+        "Checked when published"
       ),
     },
-    ...(doc.evidence ? [{ key: "source", label: "Source attached", done: true }] : []),
-    ...(says
-      ? []
-      : [
-          {
-            key: "checked",
-            done: Boolean(checkedOn),
-            label: checkedOn ? (
-              <a href={checksHref} inert={edit ? true : undefined} className="xp-link">
-                Checked by exhbt, {checkedOn}
-              </a>
-            ) : (
-              "Checked when published"
-            ),
-          },
-        ]),
   ];
 
   /** The person, a way to all their work under it where the page is narrow, and what there is to know about this one. */
@@ -254,13 +234,6 @@ export function ProjectView({
               </li>
             ))}
           </ul>
-          {says && checkedOn && (
-            <p data-checks-guide className="mt-1.5 font-medium print:hidden">
-              <a href={checksHref} inert={edit ? true : undefined} className="xp-link">
-                What Exhbt checks
-              </a>
-            </p>
-          )}
         </Fact>
       </dl>
 
@@ -314,9 +287,11 @@ export function ProjectView({
           {edit.rich({ path: "gap", value: doc.gap, label: copy.gap, placeholder: firstSentence(copy.gapHint), className: contextClass(leads), highlight: true })}
           {edit.tools({ block: "gap" })}
         </div>
+      ) : doc.gap.length > 0 && story ? (
+        <StoryContext line={doc.gap} className={contextClass(leads)} />
       ) : doc.gap.length > 0 && (
         <p className={contextClass(leads)}>
-          <RichText value={says ? tiedRuns(doc.gap) : doc.gap} highlight />
+          <RichText value={doc.gap} highlight />
         </p>
       )}
       {/* A story comes to its result at the end of its own line. */}

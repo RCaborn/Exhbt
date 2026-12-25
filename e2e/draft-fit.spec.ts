@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { repairDraft, toDoc, type Draft } from "../lib/ai/draft-answer";
 import { fitted } from "../lib/ai/draft-fit";
 import { aiVersionOf, asDrafted, blocksOf } from "../lib/exhbt/draft-blocks";
-import { exhbtSummary, findingsOf, LIMITS, plain, text, validateForPublish, wordCount, type ExhbtDoc, type Section } from "../lib/exhbt/blocks";
+import { findingsOf, LIMITS, plain, text, validateForPublish, wordCount, type ExhbtDoc, type Section } from "../lib/exhbt/blocks";
 import { withWorkVisual } from "../lib/exhbt/sections";
 
 /*
@@ -19,9 +19,8 @@ const DRAFTS = ["nursing", "chemistry", "bees", "costume"] as const;
 const read = (name: string) => JSON.parse(readFileSync(join(__dirname, "fixtures", "drafts", `${name}.json`), "utf8")) as { material: string; answer: Draft };
 const drafted = (name: string) => {
   const { material, answer } = read(name);
-  return { material, answer, doc: toDoc(repairDraft(answer, "seven", { story: true }) as Draft, material) };
+  return { material, answer, doc: toDoc(repairDraft(answer, "seven", { story: true, tiles: true }) as Draft, material) };
 };
-const many = (n: number, word = "word") => Array.from({ length: n }, () => word).join(" ");
 const section = <K extends Section["kind"]>(d: ExhbtDoc, kind: K) => d.sections.find((s): s is Extract<Section, { kind: K }> => s.kind === kind);
 
 for (const name of DRAFTS) {
@@ -52,47 +51,13 @@ test("what the page says twice goes first", () => {
   expect(section(drafted("chemistry").doc, "aim")).toBeUndefined();
 });
 
-test("a finding that adds a count in words isn't the last box said twice", () => {
-  const doc: ExhbtDoc = { ...drafted("bees").doc, summary: "", flow: [{ step: "Drilled the holes" }, { step: "Checked them each Sunday" }, { step: "8 mm holes were sealed most, at 76%" }], sections: [{ id: "f", kind: "findings", items: [text("8 mm came top in six of the eight hotels."), text("8 mm holes were sealed most, at 76%."), text(`${many(180)}.`)] }] };
-  expect(findingsOf(fitted(doc)).map(plain)[0]).toBe("8 mm came top in six of the eight hotels.");
-  expect(findingsOf(fitted(doc)).map(plain)).not.toContain("8 mm holes were sealed most, at 76%.");
-});
-
-test("what an employer decides on outlasts the rest: how sure the result is, what limits it, and what the work concluded", () => {
-  const steps = [{ step: "Audited 40 charts", detail: "two weeks in September", said: `${many(28)}.` }, { step: "Added a line to the handover sheet", detail: "from 12 October" }, { step: "Audited 40 more", detail: "two weeks in November" }, { step: "Balances rose from 17 to 22 charts" }];
-  const sure = "The test gave p of about 0.37, so the rise could be chance.";
-  const doc: ExhbtDoc = {
-    ...drafted("nursing").doc,
-    story: true,
-    title: "Does a handover reminder get fluid charts finished?",
-    summary: "Balances rose from 17 to 22 of 40 charts after a reminder was added to the sheet.",
-    flow: steps,
-    sections: [
-      { id: "f", kind: "findings", items: [text("Balances were worked out on 22 of 40 charts, up from 17."), text(sure), text(`Totals were added up more often ${many(70)}.`)] },
-      { id: "c", kind: "conclusion", text: text("The line should stay on the sheet for six months.") },
-      { id: "n", kind: "reflection", text: text("Audit again in spring. Forty charts is too few to rule out chance.") },
-    ],
-  };
-  expect(wordCount(doc)).toBeGreaterThan(LIMITS.totalWords);
-  const out = fitted(doc);
-  expect(wordCount(out)).toBeLessThanOrEqual(LIMITS.totalWords);
-  // Gone: the sentence behind a press, and the line for cards, which this page doesn't show.
-  expect(out.flow.some((s) => s.said)).toBe(false);
-  expect(out.summary).toBe("");
-  // Kept, though it isn't the first: the finding that says how sure the result is.
-  expect(findingsOf(out).map(plain)).toContain(sure);
-  expect(section(out, "conclusion")).toBeDefined();
-  expect(plain(section(out, "reflection")!.text)).toBe("Audit again in spring. Forty charts is too few to rule out chance.");
-  // A card or a link's preview then says what was found.
-  expect(exhbtSummary(out)).toBe("Balances rose from 17 to 22 charts");
-});
-
 test("a skill too long to publish is left off, and the others stay", () => {
   const { answer, doc } = drafted("costume");
   expect(answer.skills).toContain("Ink and wax drawing");
   expect(doc.skills).toEqual(answer.skills.filter((s) => s !== "Ink and wax drawing"));
 });
 
+const many = (n: number, word = "word") => Array.from({ length: n }, () => word).join(" ");
 const base: ExhbtDoc = { ...drafted("bees").doc, sections: [], flow: [{ step: "Built it" }, { step: "Tested it" }, { step: "It held" }], skills: ["Joinery"], gap: text("Nobody had tried."), summary: "It held.", result: undefined, line: undefined };
 
 test("a page that fits is left alone", () => {

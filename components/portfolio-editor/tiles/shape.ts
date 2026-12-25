@@ -14,15 +14,13 @@ import { inPlace } from "./trying";
 
 /** A wall as it is shaped: the projects on it in order, the sizes given and the views chosen. */
 export type Shaped = { order: readonly string[]; size: Readonly<Record<string, TileSize>>; shows: Readonly<Record<string, TileShows>> };
-/** What a wall knows of its projects: what each has to show, how many steps it tells, and whether it is a page for a job, where place decides a size until the student does. */
-export type Known = { has(id: string): readonly TileShows[]; steps?(id: string): number; job: boolean };
-/** The largest a project can be. */
-export const capOf = (k: Known, id: string): TileSize => capFor(k.has(id), k.steps?.(id));
+/** What a wall knows of its projects: what each has to show, and whether it is a page for a job, where place decides a size until the student does. */
+export type Known = { has(id: string): readonly TileShows[]; job: boolean };
 
 const own = <T>(of: Readonly<Record<string, T>>, id: string): T | undefined => (Object.prototype.hasOwnProperty.call(of, id) ? of[id] : undefined);
 
 /** Each tile's size as it is drawn, in order. */
-export const sizesNow = (w: Shaped, k: Known): TileSize[] => sizesOf(w.order, w.size, k.job, (id) => capOf(k, id));
+export const sizesNow = (w: Shaped, k: Known): TileSize[] => sizesOf(w.order, w.size, k.job, (id) => capFor(k.has(id)));
 export const sizeNow = (w: Shaped, k: Known, id: string): TileSize => sizesNow(w, k)[w.order.indexOf(id)] ?? 2;
 export const showsNow = (w: Shaped, k: Known, id: string, z: TileSize = sizeNow(w, k, id)): TileShows => showing(k.has(id), z, own(w.shows, id));
 
@@ -31,7 +29,7 @@ export type Sizing = "small" | "large" | "words" | "same" | "ok";
 export function sizing(w: Shaped, k: Known, id: string, z: number): Sizing {
   if (z < 1) return "small";
   if (z > 4) return "large";
-  if (z > capOf(k, id)) return "words";
+  if (z > capFor(k.has(id))) return "words";
   return z === sizeNow(w, k, id) ? "same" : "ok";
 }
 export const resized = (w: Shaped, k: Known, id: string, z: number): Shaped => (sizing(w, k, id, z) === "ok" ? { ...w, size: { ...w.size, [id]: z as TileSize } } : w);
@@ -54,7 +52,7 @@ export function nextView(w: Shaped, k: Known, id: string): TileShows | null {
 export const viewing = (w: Shaped, id: string, see: TileShows): Shaped => (own(w.shows, id) === see ? w : { ...w, shows: { ...w.shows, [id]: see } });
 
 /** The arrangements that suit these projects in this order, best first. */
-const dealt = (w: Shaped, k: Known): TileSize[][] => deals(w.order.map((id) => kindOf(k.has(id), own(w.shows, id), k.steps?.(id))));
+const dealt = (w: Shaped, k: Known): TileSize[][] => deals(w.order.map((id) => kindOf(k.has(id), own(w.shows, id))));
 const withSizes = (w: Shaped, sizes: readonly TileSize[]): Shaped => ({ ...w, size: { ...w.size, ...Object.fromEntries(w.order.map((id, i) => [id, sizes[i]!])) } });
 
 /**

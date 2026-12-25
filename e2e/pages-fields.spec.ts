@@ -74,15 +74,13 @@ test("each new field has a limit, and the last box of a story may be longer", ()
     ["flow.0.said", (n: number) => step(0, { said: long(n) }), LIMITS.story.saidWords],
     ["flow.1.turn", (n: number) => step(1, { turn: long(n) }), LIMITS.story.turnWords],
     ["flow.1.turnSaid", (n: number) => step(1, { turnSaid: long(n) }), LIMITS.story.turnSaidWords],
-    ["flow.0.step", (n: number) => step(0, { step: long(n) }), LIMITS.story.stepWords],
+    ["flow.0.step", (n: number) => step(0, { step: long(n) }), LIMITS.flow.stepWords],
     ["flow.3.step", (n: number) => step(3, { step: long(n) }), LIMITS.story.findingWords],
   ] as const) {
     expect(issue(change(most), at), `${at} at ${most}`).toBeUndefined();
     expect(issue(change(most + 1), at), `${at} over ${most}`).toContain(String(most));
   }
-  expect([LIMITS.tile.resultWords, LIMITS.tile.lineWords, LIMITS.story.stepWords, LIMITS.story.findingWords]).toEqual([6, 10, 10, 14]);
-  // The same words in a box are held to a box's length.
-  expect(validateForPublish(plainStory({ ...STORY, ...step(0, { step: long(LIMITS.flow.stepWords + 1) }) })).find((i) => i.path === "flow.0.step")?.message).toContain(`each box to ${LIMITS.flow.stepWords}`);
+  expect([LIMITS.tile.resultWords, LIMITS.tile.lineWords, LIMITS.story.findingWords]).toEqual([6, 10, 14]);
   expect(issue(step(0, { turn: "Another" }), "flow")).toContain("turns once");
   // Not a story: the last box is held to a box's own length, and what a story adds isn't checked.
   const before = validateForPublish(plainStory({ ...STORY, ...step(0, { said: long(99) }) }));

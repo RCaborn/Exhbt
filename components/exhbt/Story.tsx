@@ -2,32 +2,26 @@ import { Figure } from "@/components/portfolio/exhbt-parts";
 import type { PageCtx, ProjectDress } from "@/components/portfolio/page-ctx";
 import { LayoutMain, readOnlyItems } from "@/components/portfolio/LayoutMain";
 import { RichText } from "@/components/exhbt/RichText";
-import { tiedRuns } from "@/lib/exhbt/tied";
 import { hasWords, type ExhbtDoc, type SectionOf } from "@/lib/exhbt/blocks";
 import { FORMAT_COPY, titleShown, type Format } from "@/lib/exhbt/formats";
 import type { PageItem } from "@/lib/exhbt/layouts";
 import { storyOf } from "@/lib/exhbt/story";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
-import { Also, Findings, Part, Skills, StoryLine } from "./StoryLine";
+import { Also, Next, Skills, StoryLine } from "./StoryLine";
 
 /**
  * The main column of a project that tells its story (decision 0053), below the context line: the steps on one line, what
- * was found, the graph the line runs into, then the other findings, the conclusion, what comes next and the skills, each
- * under its own name. Every other section follows in the person's order, drawn as it always is, and one they put before
- * their steps stays before.
+ * was found, the graph the line runs into, the other findings behind one press, what comes next and the skills. Every
+ * other section follows in the person's order, drawn as it always is, and one they put before their steps stays before.
  *
- * It decides which of the project's sections the story takes in, and nothing else. Nothing that is evidence waits for a
- * press: only the person's own sentence behind a step does, and how the graph was read, which is how it was made.
+ * It decides which of the project's sections the story takes in, and nothing else. Nothing stored is left out: a word that
+ * isn't in view opens at a press, and all of it is open on paper.
  */
 
-/** Layouts led by their pictures, where a graph has a place of its own. The line stops at what was found. */
-const STOPS: readonly Format[] = ["gallery", "event"];
+/** Layouts led by their pictures, or by a figure in a place of its own. The line stops at what was found. */
+const STOPS: readonly Format[] = ["gallery", "event", "research"];
 
-/** Layouts whose last box is one finding among others. */
-const COUNTED: readonly Format[] = ["case-study", "research", "essay"];
-const CONCLUSION = "Conclusion";
-
-type Kind = "graph" | "findings" | "conclusion" | "reflection";
+type Kind = "graph" | "findings" | "reflection";
 type Of<K extends Kind> = PageItem & { s: SectionOf<K> };
 const first = <K extends Kind>(items: PageItem[], kind: K) => items.find((it) => it.kind === kind) as Of<K> | undefined;
 
@@ -42,25 +36,28 @@ export function Story({ doc, ctx, dress }: { doc: ExhbtDoc; ctx: PageCtx; dress?
   const later = items.slice(at + 1);
   const graph = STOPS.includes(format) ? undefined : first(later, "graph");
   const findings = first(later, "findings");
-  const conclusion = first(later, "conclusion");
   const reflection = first(later, "reflection");
-  const taken = new Set<PageItem | undefined>([graph, findings, conclusion, reflection]);
+  const taken = new Set<PageItem | undefined>([graph, findings, reflection]);
   const rest = later.filter((it) => !taken.has(it));
 
+  const also = findings && alsoOf(findings.s, copy.findings, format);
   const plain = graph && (
     <div className="st-fig">
       <Figure s={graph.s} imageUrls={ctx.imageUrls} ctx={ctx} at={graph.index} />
     </div>
   );
-  const after = (foot: React.ReactNode) => foot && <Also label="How the graph was read">{foot}</Also>;
+  const after = (foot: React.ReactNode) =>
+    (also || foot) && (
+      <Also label={also?.label ?? "How the graph was read"}>
+        {also?.list}
+        {foot}
+      </Also>
+    );
   const line = graph && dress?.line?.(graph.s, { after, plain });
   const story = storyOf(flow.steps, { axis: line?.edges, reflection: reflection?.s.text });
   const skills = doc.skills.filter((s) => s.trim());
+  const nextTitle = titleShown(reflection?.s.title, "");
   const goes = story.next.length > 0;
-  const others = findings?.s.items.filter(hasWords) ?? [];
-  const means = conclusion && hasWords(conclusion.s.text) ? conclusion.s : undefined;
-  // The last box was a finding too, so these are more of them. A layout led by its pictures keeps its own word.
-  const more = story.finding && COUNTED.includes(format) ? (others.length === 1 ? "One more finding" : "More findings") : copy.findings;
 
   return (
     <>
@@ -75,35 +72,38 @@ export function Story({ doc, ctx, dress }: { doc: ExhbtDoc; ctx: PageCtx; dress?
           label={titleShown(flow.title, "") || copy.flow}
           heading={Sub}
           goes={goes}
-          graph={line ? line.node : plain}
+          graph={
+            <>
+              {line ? line.node : plain}
+              {!line && after(null)}
+            </>
+          }
         >
-          {others.length > 0 && (
-            <Part kind="also" label={titleShown(findings!.s.title, more)} word={more} heading={Sub}>
-              <Findings said={others} />
-            </Part>
-          )}
-          {means && (
-            <Part kind="means" label={titleShown(means.title, CONCLUSION)} word={CONCLUSION} heading={Sub}>
-              <p>
-                <RichText value={tiedRuns(means.text)} />
-              </p>
-            </Part>
-          )}
-          {goes && (
-            <Part kind="next" label={titleShown(reflection!.s.title, copy.reflection)} word={copy.reflection} heading={Sub}>
-              <p>
-                <RichText value={tiedRuns(story.next)} />
-              </p>
-            </Part>
-          )}
-          {skills.length > 0 && (
-            <Part kind="skills" label={copy.skills} word={copy.skills} heading={Sub}>
-              <Skills skills={skills} />
-            </Part>
-          )}
+          {goes && <Next said={story.next} title={nextTitle} word={copy.reflection} />}
+          {skills.length > 0 && <Skills skills={skills} label={copy.skills} />}
         </StoryLine>
       </div>
       {rest.length > 0 && <LayoutMain doc={doc} ctx={ctx} items={rest} follows />}
     </>
   );
+}
+
+/** The rest of the findings, and what the press that opens them says. */
+function alsoOf(s: SectionOf<"findings">, word: string, format: Format) {
+  const said = s.items.filter(hasWords);
+  // The last box was a finding too, so these are counted as more of them. A layout led by its pictures keeps its own word, and so does a person.
+  const counted = format === "case-study" || format === "research" || format === "essay";
+  const label = titleShown(s.title, "") || (counted ? `${said.length} more ${said.length === 1 ? "finding" : "findings"}` : word);
+  return {
+    label,
+    list: (
+      <ul>
+        {said.map((f, i) => (
+          <li key={i}>
+            <RichText value={f} />
+          </li>
+        ))}
+      </ul>
+    ),
+  };
 }

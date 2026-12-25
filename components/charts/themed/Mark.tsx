@@ -26,9 +26,8 @@ export function markOf(theme: PortfolioTheme, role: Role): { shape: string; size
  * One mark, drawn where its box is put. The graph's ground shows round it, so it stays whole over a line or another
  * mark, and Night's finding has its halo and its bright centre (neither is printed).
  */
-export function Mark({ theme, role, k = 1, ring = false, quiet = false }: { theme: PortfolioTheme; role: Role; k?: number; /** Another series is what the finding is about, so a third one gives up the finding's colour. */ quiet?: boolean; /** Picked out: a ring round it, in ink. */ ring?: boolean }) {
-  const own = markOf(theme, role);
-  const m = quiet && role === "third" ? { ...own, colour: "var(--pf-missed-colour)" } : own;
+export function Mark({ theme, role, k = 1, ring = false }: { theme: PortfolioTheme; role: Role; k?: number; /** Picked out: a ring round it, in ink. */ ring?: boolean }) {
+  const m = markOf(theme, role);
   const v = theme.parts!.vars;
   const size = m.size * k;
   const { d, line } = shapePath(m.shape, size, m.weight * k);

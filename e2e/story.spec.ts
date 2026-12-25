@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { emptyDoc, plain, text, validateForPublish, type FlowStep, type RichText } from "../lib/exhbt/blocks";
 import { turnSaid } from "../lib/exhbt/said";
-import { countAt, draftTurn, moveTurn, shownSteps, splitReflection, stepLines, stepWords, storyOf, turnAt } from "../lib/exhbt/story";
+import { draftTurn, moveTurn, openingOf, shownSteps, splitReflection, stepLines, STEP_WORDS, storyOf, turnAt } from "../lib/exhbt/story";
 import { sampleDocs } from "../lib/exhbt/sample";
 import { keptRuns } from "../lib/tiles/fit";
 import { tileOf } from "../lib/tiles/tile";
 
-// What a project's line of steps shows, and the one thing that opens at a press (decision 0053). No page is opened.
+// What a project's line of steps shows and what opens at a press (decision 0053). No page is opened.
 
 const words = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 
@@ -18,36 +18,20 @@ const POWER: FlowStep[] = [
   { step: "Error down from 4.1% to 2.6%" },
 ];
 
-test("a step's own name leads, and its detail stands beside it", () => {
-  // Until 24 Dec 2026 "26,304 hours" led and the step opened under it, so a stranger read a count and not what was done.
+test("a number leads, and its step opens under it", () => {
   const { steps, finding } = storyOf(POWER, { axis: ["October", "March"] });
-  expect(steps.map((s) => s.lead)).toEqual(["Matched demand to weather", "Built the baselines", "Fitted a heat-loss term", "Tested on a held-out winter"]);
+  expect(steps.map((s) => s.lead)).toEqual(["26,304 hours", "Built the baselines", "Fitted a heat-loss term", "Tested on a held-out winter"]);
   expect(steps.map((s) => s.at)).toEqual([0, 1, 2, 3]);
-  expect(steps.map((s) => s.beside)).toEqual(["26,304 hours", "calendar only", "two parameters", ""]);
-  expect(steps[0]!.more).toEqual([]);
+  expect(steps[0]!.more).toEqual(["Matched demand to weather"]);
+  // A step that already holds a number leads itself.
+  expect(shownSteps([{ step: "Cleaned 5 winters", detail: "14,200 rows" }])[0]).toEqual({ lead: "Cleaned 5 winters", beside: "14,200 rows", more: [] });
   expect(finding).toEqual({ at: 4, lead: "Error down from 4.1% to 2.6%", more: [] });
 });
 
-test("only a step with no name lets its detail lead", () => {
-  for (const d of ["16 participants", "22 Sundays", "5 winters, half-hourly", "up 4.6%", "on 3 July"]) {
-    expect(shownSteps([{ step: "Did the work", detail: d }])[0], d).toEqual({ lead: "Did the work", beside: d, more: [] });
-    expect(shownSteps([{ step: " ", detail: d }])[0], d).toEqual({ lead: d, beside: "", more: [] });
-  }
-});
-
-test("the first count in a step is set larger, and not a year, a nought, one end of a range or a size", () => {
-  const larger = (step: string) => step.split(" ")[countAt(step.split(" "))] ?? "";
-  expect(larger("Counted 22 Sundays of holes")).toBe("22");
-  expect(larger("Asked 16 people, twice each")).toBe("16");
-  expect(larger("Kept 88% of the readings")).toBe("88%");
-  expect(larger("A 34-hour thermal lag")).toBe("34-hour");
-  expect(larger("Rated pain from 0 to 10 after each go")).toBe("");
-  expect(larger("Took between 5 and 9 readings")).toBe("");
-  // The page ties a number to its unit, so the range's other end is one word: "5 °C".
-  expect(larger("Ice water kept between 3 and 5\u00a0°C")).toBe("");
-  expect(larger("Drilled 8 mm holes in 30 blocks")).toBe("30");
-  expect(larger("Read the 1851 census")).toBe("");
-  expect(larger("Wrote it up")).toBe("");
+test("a detail leads only when it says something without its step", () => {
+  const lead = (detail: string) => shownSteps([{ step: "Did the work", detail }])[0]!.lead;
+  for (const d of ["5 winters, half-hourly", "34-hour thermal lag", "26,304 hours", "88 days of takings", "7 days over 10%", "about 40 interviews", "208 sheets"]) expect(lead(d), d).toBe(d);
+  for (const d of ["up 4.6%", "on 3 July", "in week 11", "for 26 weeks", "2,337 of them", "2019 to 2024", "May 2025", "12.6%", "from 12 schools", "the 3rd"]) expect(lead(d), d).toBe("Did the work");
 });
 
 test("the graph's own axis says a detail once, and only when it says all of it", () => {
@@ -59,23 +43,10 @@ test("the graph's own axis says a detail once, and only when it says all of it",
   expect(shownSteps([{ step: "Walked", detail: "to and from" }], ["October"])[0]!.beside).toBe("to and from");
 });
 
-test("every detail stands beside its step, however many there are, and only the person's own sentence opens", () => {
-  // Until 25 Dec 2026 the details went behind the press once the steps passed 36 words, and twelve people judging the pages didn't press.
-  const eight: FlowStep[] = Array.from({ length: 8 }, () => ({ step: "Six words stand in this step", detail: "six more stand here beside it", said: " What I said. " }));
-  expect(shownSteps(eight)).toEqual(Array(8).fill({ lead: "Six words stand in this step", beside: "six more stand here beside it", more: ["What I said."] }));
-  expect(shownSteps([{ step: "a", detail: "b" }])).toEqual([{ lead: "a", beside: "b", more: [] }]);
-});
-
-test("a detail that only says words of its own step again is left out, and one that adds a word stays", () => {
-  const first = (step: string, detail: string) => shownSteps([{ step, detail }])[0]!;
-  expect(first("Refitted the costume over three fittings", "three fittings")).toEqual({ lead: "Refitted the costume over three fittings", beside: "", more: [] });
-  expect(first("Refitted the costume over three fittings", "Three fittings, in June").beside).toBe("Three fittings, in June");
-  expect(first("Timed 22 walks", "22 walks, one a day").beside).toBe("22 walks, one a day");
-  // The same words, letter for letter, and nothing that only looks like them once its signs are gone.
-  for (const [step, detail] of [["Ported the parser from C", "C++"], ["Tuned it from 5 to 3", "3 to 5"], ["Change of 5 \u00b0C", "\u22125 \u00b0C"], ["Tried 12 shapes", "2 shapes"], ["Sampled at 3.5 Hz", "3"], ["Measured the wind", "win"]] as const)
-    expect(first(step, detail).beside, `${step} / ${detail}`).toBe(detail);
-  for (const [step, detail] of [["Kept it at 5 \u00b0C, day and night", "5 \u00b0C"], ["Three fittings, then a dress rehearsal", "three fittings."], ["Wrote it in Python (NumPy)", "NumPy"]] as const) expect(first(step, detail).beside, `${step} / ${detail}`).toBe("");
-  expect(storyOf([{ step: "a" }, { step: "Two in three came back", detail: "two in three" }]).finding).toEqual({ at: 1, lead: "Two in three came back", more: [] });
+test(`details sit beside their steps while all of them hold ${STEP_WORDS} words, else they open`, () => {
+  const steps = (n: number): FlowStep[] => Array.from({ length: n }, () => ({ step: "Three words here", detail: "one more", said: "What I said." }));
+  expect(shownSteps(steps(3))).toEqual(Array(3).fill({ lead: "Three words here", beside: "one more", more: ["What I said."] }));
+  expect(shownSteps(steps(4))).toEqual(Array(4).fill({ lead: "Three words here", beside: "", more: ["one more", "What I said."] }));
 });
 
 test("on group work the person's own steps are marked, and only where some are theirs and some aren't", () => {
@@ -95,10 +66,8 @@ test("a turn is drawn before what was found, never after it", () => {
   const late = storyOf([{ step: "a" }, { step: "b" }, { step: "Found it", turn: "Then it broke" }]);
   expect(late.steps.map((s) => s.turn?.words)).toEqual([undefined, "Then it broke"]);
   expect(late.finding).toEqual({ at: 2, lead: "Found it", more: [] });
-  // One box alone: its turn has no line to sit on, and its words stand under what was found.
+  // One box alone: its turn has no line to sit on, and its words still open.
   expect(storyOf([{ step: "Found it", turn: "Then it broke", turnSaid: "It did." }]).finding!.more).toEqual(["Then it broke", "It did."]);
-  // A sentence that is the turn over again isn't said twice.
-  expect(storyOf([{ step: "a", turn: "On the second night it rained", turnSaid: "On the second night it rained." }, { step: "Found it" }]).steps[0]!.turn).toEqual({ words: "On the second night it rained", said: [] });
   expect(storyOf([])).toEqual({ steps: [], finding: null, next: [] });
   expect(finding!.lead).toContain("2.6%");
   expect(storyOf([{ step: "a" }, { step: "Found it" }, { step: " " }]).finding!.at).toBe(1);
@@ -154,6 +123,7 @@ test("a page filled with marks, letters or spaces is read at once, and one endle
     const doc = { ...emptyDoc(), title: "Marks", story: true as const, gap: text(long), result: long, line: long, flow, sections: [{ id: "next", kind: "reflection" as const, text: text(long) }] };
     const from = performance.now();
     storyOf(flow, { axis: [long], reflection: text(long) });
+    openingOf(text(long));
     turnSaid(long, "a turn", 6);
     const tile = tileOf({ title: "Marks", figure: { kind: "none" } } as never, doc);
     for (const words of [tile.work.result, tile.work.line]) keptRuns(words);
@@ -164,15 +134,7 @@ test("a page filled with marks, letters or spaces is read at once, and one endle
   }
 });
 
-test("a tile is headed by what was found only once the last box says it, and knows each step by its detail too", () => {
-  const work = (...flow: FlowStep[]) => tileOf({ title: "Bees", figure: { kind: "none" } } as never, { ...emptyDoc(), title: "Bees", story: true as const, flow }).work;
-  const steps = [{ step: "Drilled the hotels", detail: "22 Sundays" }, { step: "Counted over three weeks", detail: "three weeks" }];
-  expect(work(...steps, { step: "8 mm was the favourite" })).toMatchObject({ found: "8 mm was the favourite", steps: ["Drilled the hotels", "Counted over three weeks"], details: ["22 Sundays", "three weeks"] });
-  // While that box is empty the last step isn't the result.
-  expect(work(...steps, { step: " " }).found).toBe("");
-});
-
-test("no word of any sample project is lost: each is shown, or is the sentence behind its step, or is on the axis it was given", () => {
+test("no word of any sample project is lost: each is shown, or opens, or is on the axis it was given", () => {
   for (const doc of sampleDocs) {
     const { steps, finding } = storyOf(doc.flow);
     const said = [...steps.flatMap((s) => [s.lead, s.beside, ...s.more]), finding?.lead ?? "", ...(finding?.more ?? [])].join(" ");
@@ -183,21 +145,6 @@ test("no word of any sample project is lost: each is shown, or is the sentence b
 
 test("a tile reads a project's steps, without its finding, and none when the flowchart is off the page", () => {
   const doc = { ...sampleDocs[0]!, flow: [{ step: "" }, ...POWER] };
-  expect(stepLines(doc)).toEqual(["Matched demand to weather", "Built the baselines", "Fitted a heat-loss term", "Tested on a held-out winter"]);
+  expect(stepLines(doc)).toEqual(["26,304 hours", "Built the baselines", "Fitted a heat-loss term", "Tested on a held-out winter"]);
   expect(stepLines({ ...doc, flowOff: true })).toEqual([]);
-});
-
-test("a tile leads with what was found, and with a quote only where nothing was", () => {
-  const said = { id: "q", kind: "quote" as const, text: "The clearest forecast we were shown", name: "Dr Hale", role: "supervisor" };
-  const doc = { ...emptyDoc(), title: "Can the weather forecast demand?", flow: POWER, sections: [said] };
-  const has = (d: typeof doc) => tileOf({ title: d.title, figure: { kind: "none" } } as never, d).has;
-  expect(has({ ...doc, story: true })).toEqual(["words", "quote"]);
-  expect(has(doc)).toEqual(["quote", "words"]); // Not told as a story, so nothing says which box was the finding.
-  expect(has({ ...doc, story: true, flow: POWER.slice(-1) })).toEqual(["quote", "words"]); // No steps to stand under it.
-});
-
-test("a stored job match may still quote a detail that led a step before 24 December 2026", () => {
-  const doc = { ...sampleDocs[0]!, flow: POWER };
-  expect(stepWords(doc)).toEqual([...stepLines(doc), "26,304 hours", "calendar only", "two parameters", "from October to March"]);
-  expect(stepWords({ ...doc, flowOff: true })).toEqual([]);
 });

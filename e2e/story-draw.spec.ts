@@ -7,6 +7,8 @@ import { STORY_CSS, STORY_PAGE_CSS } from "../components/exhbt/story-css";
 import { NEW_THEMES } from "../lib/every-theme";
 import { graphPairs, graphVars } from "../lib/graph-vars";
 import { byCode, readAll, settle } from "../lib/graphs";
+import { plain } from "../lib/exhbt/blocks";
+import { openingOf } from "../lib/exhbt/story";
 import { ALL_THEMES, contrastRatio } from "../lib/portfolio-themes";
 import { dirs, filesOf, is } from "./graphs";
 
@@ -114,4 +116,21 @@ test("the stylesheet names no colour of its own, and holds still for anyone who 
   expect(css.match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch)a?\(/gi) ?? []).toEqual([]);
   expect(css).toContain("@media (prefers-reduced-motion:reduce)");
   expect(css).not.toMatch(/backdrop-filter|@keyframes|animation:/);
+});
+
+test("the line under the title shows its first sentence, and the rest opens with nothing lost", () => {
+  for (const [line, lead] of [
+    ["Cold snaps push demand up, but buildings cool slowly. Could modelling that delay beat the calendar?", "Cold snaps push demand up, but buildings cool slowly."],
+    ["Rates fell by 3.5% in all. Why?", "Rates fell by 3.5% in all."],
+    ["Dr. Smith of the U.K. Met Office kept the log. We checked it.", "Dr. Smith of the U.K. Met Office kept the log."],
+    ["It broke at 3 p.m. on a Tuesday, e.g. mid-shift.", "It broke at 3 p.m. on a Tuesday, e.g. mid-shift."],
+    ["", ""],
+  ] as const) {
+    const o = openingOf([{ t: line }]);
+    expect(plain(o.lead)).toBe(lead);
+    expect([plain(o.lead), plain(o.rest)].filter(Boolean).join(" ")).toBe(line);
+  }
+  // The highlighted words stay highlighted on whichever side they fall, and a link is never put inside a press.
+  expect(openingOf([{ t: "One. " }, { t: "Two?", b: true }]).rest).toEqual([{ t: "Two?", b: true }]);
+  expect(openingOf([{ t: "See this", href: "https://example.com" }, { t: ". Then that." }]).rest).toEqual([]);
 });

@@ -13,7 +13,6 @@ import { exhbtSummary, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { headlineFor } from "@/lib/exhbt/headline";
 import { thingsLeft } from "@/lib/exhbt/numbers";
 import { liveLine } from "@/lib/exhbt/publish-words";
-import { holdsNumber } from "@/lib/exhbt/verify";
 import { parseHost, portfolioHost } from "@/lib/hosts";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
@@ -120,7 +119,7 @@ function liveFinishOf(env: PageEditorProps, sent: ExhbtDoc, slug: string, liveBa
     path: `/${slug}`,
     url: at.startsWith("/") ? `${window.location.origin}${at}` : at,
     viewHref: at,
-    checks: liveChecks(firstNameOf(env.owner.name), Boolean(sent.evidence), env.theme.set === "new", holdsNumber(sent)),
+    checks: liveChecks(firstNameOf(env.owner.name), Boolean(sent.evidence)),
     preview: {
       src: previewOf(at, publishedAt),
       alt: `The link's preview picture: ${env.owner.name}, "${sent.title}"${headline ? `, ${headline.value}` : ""}.`,

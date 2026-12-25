@@ -306,10 +306,9 @@ test.describe("Only what the person supplied reaches a drafted doc", () => {
     expect(long.startsWith(cut!.label)).toBe(true);
   });
 
-  test("My role is kept only when the material says it, whatever the layout", () => {
+  test("My role is kept only when the material says it, and only on an event", () => {
     expect(toDoc(answer({ format: "event", myRole: "Stage manager" }), MATERIAL).myRole).toBe("Stage manager");
     // The material doesn't say it: empty, so the person types it.
-    expect(toDoc(answer({ format: "event", myRole: "stage manager" }), MATERIAL).myRole).toBe("Stage manager");
     expect(toDoc(answer({ format: "event", myRole: "Director" }), MATERIAL).myRole).toBeUndefined();
     expect(toDoc(answer({ format: "event", myRole: "" }), MATERIAL).myRole).toBeUndefined();
     expect("myRole" in toDoc(answer({ format: "event", myRole: "" }), MATERIAL)).toBe(false);
@@ -317,9 +316,8 @@ test.describe("Only what the person supplied reaches a drafted doc", () => {
     const long = "stage manager and deputy lighting designer for every one of the four nights";
     expect(long.length).toBeGreaterThan(LIMITS.myRoleChars);
     expect(toDoc(answer({ format: "event", myRole: long }), `${MATERIAL} I was ${long}.`).myRole).toBeUndefined();
-    // Group work isn't only events: any layout says whose part this was.
-    expect(toDoc(answer({ format: "case-study", myRole: "Stage manager" }), MATERIAL).myRole).toBe("Stage manager");
-    expect(toDoc(answer({ format: "case-study", myRole: "Director" }), MATERIAL).myRole).toBeUndefined();
+    // Another layout doesn't draft it, even when the material says it.
+    expect(toDoc(answer({ format: "case-study", myRole: "Stage manager" }), MATERIAL).myRole).toBeUndefined();
   });
 
   test("a build's link is kept only when its https address is in the material, and there are at most two", () => {
@@ -353,7 +351,7 @@ test.describe("Only what the person supplied reaches a drafted doc", () => {
       expect(doc.sections.filter((s) => s.kind === "image"), f).toEqual([]);
       expect(JSON.stringify(doc), f).not.toContain('"stage"');
       expect(pullquoteOf(doc).length, f).toBe(f === "essay" ? 1 : 0);
-      expect(doc.myRole, f).toBe("Stage manager");
+      expect(doc.myRole, f).toBe(f === "event" ? "Stage manager" : undefined);
       expect(linksOf(doc).length, f).toBe(f === "essay" || f === "build" || f === "research" ? 1 : 0);
       expect(formatOf(doc), f).toBe(f);
     }
@@ -587,7 +585,7 @@ test.describe("A draft may choose any of the seven layouts in the new editor", (
     const event = await draftOf(page, { text: staged });
     expect(event).toMatchObject({ format: "event", formatReason: "event-role" });
     const eventStored = await stored(page, event.id);
-    expect(eventStored.myRole).toBe("Shift lead for the fortnight");
+    expect(eventStored.myRole).toBe("shift lead for the fortnight");
     expect(unsupportedParts(eventStored, staged)).toEqual([]);
 
     const argued = `This essay argues that a second till pays for itself at lunchtime.\n${PLAIN}\nSource: Hartley, Queues and Their Limits (2004)`;

@@ -236,15 +236,14 @@ test.describe("guidance", () => {
     await startFromScratch(page);
     await seeAsVisitor(page, true);
     const preview = visitorRegion(page);
-    await expect(preview.getByText(/^Confirmed| confirmed every number/)).toHaveCount(0);
+    await expect(preview.getByText(/^Confirmed by /)).toHaveCount(0);
     await expect(preview.getByText("Not confirmed yet")).toBeVisible();
     await seeAsVisitor(page, false);
     await openPublishSheet(page);
     await publishSheet(page).getByLabel("This is my work, and the numbers are true").check();
     await closeOpenSheet(page);
     await seeAsVisitor(page, true);
-    // Nothing on this page is a number yet, so it is the work that was confirmed.
-    await expect(visitorRegion(page).getByText(/^Confirmed by \S+$/)).toBeVisible();
+    await expect(visitorRegion(page).getByText(/^Confirmed by /)).toBeVisible();
   });
 });
 

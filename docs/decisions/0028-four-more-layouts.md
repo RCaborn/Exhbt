@@ -52,7 +52,6 @@ The same kind of rules as the first three (0027), tried at each place in the doc
 - **Build.** The first image is the lead, across the column. "What it does" pairs with a graph or another image that is its neighbour. Other images that sit together go two to a row. Links that sit together are a row of buttons ("Try the demo", "See the code"), not grey cards.
 - **Essay.** "Key points" pair with the pull quote when it is their neighbour: the points on one side, the quote large on the other, in the look's display face. Links that sit together are the "Sources" list, drawn like research's references; one with no address is plain text.
 - **Before and after.** An image marked Before straight before one marked After is drawn as a labelled pair, side by side, each with "Before" or "After" over it. Several pairs each take a row. "What changed and why" pairs with the graph when it is its neighbour. Other images go two to a row.
-- **My role, in any layout** (25 December 2026). The page always printed it wherever a project had one, but the AI was only asked for it on an event. It is now asked for wherever others worked on it too, and kept only when its words stand in the person's own material. An employer's first question about group work is which part was theirs.
 - **Event or performance.** As the gallery: the lead image (the poster), the flowchart beside "How it went" and the graph, the other images in justified rows, links two to a row. The sidebar shows My role.
 
 ```ts

@@ -8,22 +8,26 @@ import { StoryPlace } from "./StoryPlace";
 import { Title } from "./Title";
 import "./how.css";
 
-/** What stands beside each part of the project told as its story: the question, the steps and what was found. What follows the graph says what it is by itself. */
+/** What stands beside each part of the project told as its story: the question, the steps, what was found, what's next. */
 const NOTES: ReactNode[] = [
   "The question it set out to answer.",
-  "What they did, in order.",
+  <>
+    What they did, in order. <span className="print:hidden">An arrow opens a little more.</span>
+  </>,
   <>
     The main result. Each day has two marks, one for each forecast. <span className="front-note-touch">Touch a day to read them.</span>
   </>,
+  "What they’d do next, and the skills they used.",
 ];
 /** The same beside today's steps and bars. */
 const NOTES_NOW = ["The question it set out to answer.", "What they did, in order.", "The main result, with every value printed."];
 
 const { checkedOn } = demoExhbts.find((e) => e.slug === "power-demand")!;
-/** What each tick on a project says and no more, in the eight new looks' words: lib/exhbt/verify.ts and validateForPublish (lib/exhbt/blocks.ts) are what is checked. They draw no tick for our own checks, so a sentence under the ticks says what we do, and what the earlier looks call the same. A student's page wears its own look whatever this guide's example shows. */
+/** What each tick on a project says and no more: lib/exhbt/verify.ts and validateForPublish (lib/exhbt/blocks.ts) are what is checked. */
 const TICKS = [
-  { name: `Alex confirmed every number, ${checkedOn}`, means: "Alex ticked “This is my work, and the numbers are true”." },
+  { name: "Confirmed by Alex", means: "Alex ticked “This is my work, and the numbers are true”." },
   { name: "Source attached", means: "There’s a file or a link to open. We don’t check what’s in it." },
+  { name: `Checked by exhbt, ${checkedOn}`, means: "That day it kept to our length limits, no number was left flagged, and Alex had confirmed it." },
 ];
 
 const NOT_CHECKED = [
@@ -64,10 +68,6 @@ export function How({ told = frontStory() }: { told?: boolean }) {
             </div>
           ))}
         </dl>
-        <p className="front-fact">
-          Before a project goes live we check that it keeps to our length limits and that no number is left flagged. Some pages say “Confirmed by” and “Checked by exhbt”
-          instead.
-        </p>
       </section>
 
       <section aria-labelledby="not-checked" className="front-read-part">
