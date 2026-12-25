@@ -46,9 +46,14 @@ test("each plan says its price and its own lines, and the figures are lib/entitl
       expect(await lines(page, name)).toEqual(planLines(id, { newThemes: themes }));
       await expect(page.locator(`section#${id}`)).toHaveAccessibleName(name);
     }
+    expect(await lines(page, "Free")).not.toContain("Your address reserved for you");
     // Only Max's line about looks follows the themes.
     expect((await lines(page, "Max")).at(-1)).toBe(themes ? "Every look for your exhbt" : "Every look for your exhbt, in every colour");
   }
+  // While the start is open, Free reserves an address, and says so.
+  await open(page, { start: true });
+  expect(await lines(page, "Free")).toEqual(planLines("free", { reserves: true }));
+  expect(await lines(page, "Free")).toContain("Your address reserved for you");
 });
 
 test("while plans can be bought, each has its button, and Billing asks a stranger to log in and shows a person their plan", async ({ page }) => {

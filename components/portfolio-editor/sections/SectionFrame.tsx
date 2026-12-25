@@ -10,7 +10,7 @@ import type { HomeSectionSlot } from "@/components/portfolio/home-ctx";
 import type { SectionKey } from "@/lib/portfolio-layout";
 import { useGoTo } from "../leaving";
 import { ItemMore, type ItemAction } from "../phone/ItemMore";
-import { usePortfolioApi, usePortfolioState, useRuntime } from "../runtime";
+import { usePortfolioApi, usePortfolioData, usePortfolioState, useRuntime } from "../runtime";
 import { TileBoard } from "../tiles/TileBoard";
 import { useArranged, useWall } from "../tiles/arranged";
 import { useSizes } from "../tiles/TileFrame";
@@ -88,6 +88,7 @@ type FrameProps = SectionFrameProps & Grip;
 
 const Frame = memo(function SectionFrame({ sectionKey, index, count, children, attributes, listeners, setActivatorNodeRef }: FrameProps): ReactNode {
   const api = usePortfolioApi();
+  const { isPublic } = usePortfolioData().builder.plan;
   const rt = useRuntime();
   const phone = usePhone();
   const goTo = useGoTo();
@@ -206,7 +207,7 @@ const Frame = memo(function SectionFrame({ sectionKey, index, count, children, a
                 onClick={unstar}
                 icon={<Star aria-hidden size={16} strokeWidth={2} fill={starred ? "currentColor" : "none"} />}
               />
-              <IconButton data-act="hide" variant="ghost" label={W.hide(bandTitle)} tooltip={W.hideTip} onClick={hideBand} icon={<EyeOff aria-hidden size={16} strokeWidth={2} />} />
+              <IconButton data-act="hide" variant="ghost" label={W.hide(bandTitle)} tooltip={isPublic ? W.hideTip : W.hideTipPrivate} onClick={hideBand} icon={<EyeOff aria-hidden size={16} strokeWidth={2} />} />
             </>
           )}
           <IconButton data-act="remove" variant="ghost" label={W.sectionRemove(name)} tooltip={keep ?? W.sectionRemove(name)} isDisabled={Boolean(keep)} onClick={remove} icon={<X aria-hidden size={16} strokeWidth={2.25} />} />

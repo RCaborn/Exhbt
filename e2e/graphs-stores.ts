@@ -51,6 +51,13 @@ class Query {
     this.tests.push((r) => (key === undefined ? r[c] === v : String((r[col] as Row | null)?.[key]) === v));
     return this;
   }
+  neq(c: string, v: unknown) { this.tests.push((r) => r[c] !== v); return this; }
+  /** "a.is.null,b.lte."x"", the one shape the stores ask in. */
+  or(either: string) {
+    const parts = either.split(",").map((p) => /^(\w+)\.(is|lte)\.(.+)$/.exec(p)!);
+    this.tests.push((r) => parts.some(([, c, how, v]) => (how === "is" ? (r[c!] ?? null) === null : r[c!] != null && (r[c!] as string) <= (JSON.parse(v!) as string))));
+    return this;
+  }
   is(c: string, v: unknown) { this.tests.push((r) => (r[c] ?? null) === v); return this; }
   gte(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) >= v); return this; }
   gt(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) > v); return this; }

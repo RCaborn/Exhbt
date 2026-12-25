@@ -19,6 +19,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { Eye, EyeOff, GripVertical, Pencil, Plus, Star, X } from "lucide-react";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
+import { HIDDEN_PRIVATE } from "@/lib/link-rules";
 import { checkTiles, type CustomiseState } from "@/lib/portfolio-customise";
 import {
   emptyTile,
@@ -309,7 +310,7 @@ export function StepProjects({
           <h3 id="hidden-heading" className="text-[1.0625rem] font-sans font-semibold tracking-normal">
             Hidden from your exhbt
           </h3>
-          <p className="mt-1 text-sm text-graphite">Still live at their own links, but not on your exhbt.</p>
+          <p className="mt-1 text-sm text-graphite">{plan.isPublic ? "Still live at their own links, but not on your exhbt." : HIDDEN_PRIVATE}</p>
           <ul className="mt-3 space-y-2">
             {state.hidden
               .filter((id) => byId.has(id))

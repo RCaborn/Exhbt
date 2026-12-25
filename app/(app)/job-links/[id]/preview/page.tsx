@@ -24,7 +24,7 @@ export default async function JobLinkPreviewPage({ params }: { params: Promise<{
     <>
       <div className="bg-mist px-4 pt-8 pb-8 sm:px-8 sm:pt-12">
         <div className="mx-auto flex max-w-[64rem] flex-wrap items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-3 text-sm">
-          <span className="font-semibold">Preview: this is what the employer sees.</span>
+          <span className="font-semibold">Preview: this is what the employer would see.</span>
           <Link href={`/job-links/${id}`} className="inline-flex items-center gap-1.5 font-semibold hover:text-graphite">
             <ArrowLeft aria-hidden size={15} strokeWidth={2.25} /> Back to editing
           </Link>

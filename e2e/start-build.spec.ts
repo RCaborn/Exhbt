@@ -108,7 +108,7 @@ for (const [on, viewport] of SIZES) {
       await axe(page, "what's next");
       await page.getByRole("button", { name: /Put it online/ }).click();
       await expect(page.getByRole("heading", { name: "Your exhbt is private on Free" })).toBeVisible();
-      await expect(page.locator(".start-sheet")).toContainText(closed ? `${link}.exhbt.co.uk once payments open. We’ll keep the link for you.` : `Premium puts it online at ${link}.exhbt.co.uk, for ${priceEach("premium")}.`);
+      await expect(page.locator(".start-sheet")).toContainText(closed ? `${link}.exhbt.co.uk is reserved for you, and Premium will put your exhbt online there once payments open.` : `${link}.exhbt.co.uk is reserved for you, and Premium puts your exhbt online there for ${priceEach("premium")}.`);
       await axe(page, "put it online");
       if (closed) await go(page).click();
       else await page.getByRole("button", { name: "Not now" }).click();
