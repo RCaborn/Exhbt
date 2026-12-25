@@ -8,6 +8,7 @@ import { CAUTION, doubtIn, onlyDoubt, saidAlready, saysChance } from "./doubt";
 import { conditions, match } from "./slice";
 import { worked, type Both, type Worked } from "./tells";
 import { wordsOf } from "../alike";
+import { saysUnit } from "../unit-said";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -67,7 +68,7 @@ export class Graph {
   private heading(col: string, ruled: boolean) { return this.headed(this.name(col), this.col(col)?.unit, ruled); }
   /** Words over a scale, with its unit unless they give it. "640K" and "1.4M" at the dots say their own size, so only a scale with figures of its own (`ruled`) says "thousands". */
   headed(n: string, u?: string, ruled = this.r.form !== "marks"): string { return raised(this.unitSaid(n, sized(u) ? (ruled ? { k: "thousands", M: "millions", bn: "billions" }[u!] : undefined) : u), true); }
-  private unitSaid(n0: string, u0?: string): string { const n = scaleName(n0), u = u0 && /^(?:[Nn]umber|[Cc]ount|[Nn]o\.?|n|#)$/.test(u0) ? undefined : u0; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\b|^${LONG_UNIT[u]}\\b`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u === "p" ? "pence" : u}`; }
+  private unitSaid(n0: string, u0?: string): string { const n = scaleName(n0), u = u0 && /^(?:[Nn]umber|[Cc]ount|[Nn]o\.?|n|#)$/.test(u0) ? undefined : u0; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || saysUnit(n, u) ? n : `${n}, ${u === "p" ? "pence" : u}`; }
   words(t?: string) { return t ? fill(t, this.r) : ""; }
   /** What the one scale measures and what it is measured of, to tell the title's own gap from another. */
   scaleOf(): string { const r = this.r; return r.y.length === 1 ? [r.y[0], r.by, r.x].join(" ") : ""; }

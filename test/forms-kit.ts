@@ -3,6 +3,8 @@
  * the widest letters there are, both kinds of tile, the words in view, every number, an edit of a cell, the hidden table, the spoken line, the small
  * drawing kept with a project, and each mark under a press and the arrow keys. It reports through test/ok.ts, so a test file ends with `end()`.
  */
+import { writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { layout, speak, table, type Checked } from "../draw";
 import { countWords, figure } from "../draw/figure";
 import { sketch } from "../draw/sketch";
@@ -70,5 +72,7 @@ export const material = (name: string, rows: (string | number)[][], report: stri
 export function drawn(id: string, m: Material, told: Partial<Told> & { title: string }, which = 0): Checked | null {
   const f = formOf(id)!, all = m.tables.flatMap((t) => f.offers(t, m)), o = all[which]; if (!o) { console.log(`     ${id} offers nothing for ${m.tables.map((t) => `${t.id} (${t.cols.map((c) => c.name).join(", ")})`).join("; ")}`); return null; } return got(f.fromFile(o, { strong: [], ...told }, m));
 }
-export const got = (q: Made | null): Checked | null => { if (q && "g" in q) return q.g; if (q) console.log(`     ${q.miss}${q.ask ? ` (${q.ask})` : ""}`); return null; };
+/** With GRAPHS_TO set to a folder, every graph a test makes is kept there too, so that hundreds of them can be looked at together (`look.mts` in r10/c). */
+const TO = process.env.GRAPHS_TO; let made = 0; const keepFor = (g: Checked): Checked => { if (TO) writeFileSync(`${TO}/${basename(process.argv[1] ?? "").replace(/\.mts$/, "")}-${String(made++).padStart(3, "0")}.json`, JSON.stringify(g)); return g; };
+export const got = (q: Made | null): Checked | null => { if (q && "g" in q) return keepFor(q.g); if (q) console.log(`     ${q.miss}${q.ask ? ` (${q.ask})` : ""}`); return null; };
 export type { Copied };
