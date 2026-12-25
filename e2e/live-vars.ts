@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 
-/** What every deploy from main sets on the live Worker: `vars` in wrangler.jsonc. */
-export const liveVars = (): Record<string, string> => ts.parseConfigFileTextToJson("wrangler.jsonc", readFileSync("wrangler.jsonc", "utf8")).config.vars;
+/** What every deploy from main gives the live Worker: wrangler.jsonc. */
+export const liveConfig = () => ts.parseConfigFileTextToJson("wrangler.jsonc", readFileSync("wrangler.jsonc", "utf8")).config;
+
+/** The settings among it. */
+export const liveVars = (): Record<string, string> => liveConfig().vars;
 
 /** The parts that can be off, on, or on for an admin alone (decision 0054), by the runtime variable each goes by. */
 export const PARTS = ["EXHBT_START", "EXHBT_THEMES", "EXHBT_FOLDER", "EXHBT_STORY", "EXHBT_TILES", "EXHBT_HOME", "EXHBT_GRAPHS", "EXHBT_REFRESH"] as const;
