@@ -617,6 +617,8 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
   let flipped = false;
   // One list on both sides keeps one order on both: the write-up's own where it gives one, or like by like, so that whatever was mixed up lies along the diagonal.
   if (one) {
+    // "wren" down the side and "Wren" along the top are one bird.
+    q = { ...q, C: q.C.map((c) => q.R.find((r) => squash(r).toLowerCase() === squash(c).toLowerCase()) ?? c) };
     const L = [...new Set([...q.R, ...q.C])],
       full = reorder(q, L, L);
     let by = listed(L, text) ?? natural(L);

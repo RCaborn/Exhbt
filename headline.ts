@@ -1,3 +1,4 @@
+import { decadeHeld } from "./afterwards";
 import { statement } from "./own-words";
 import { twoLines, UNSAID } from "./check";
 import { wordCount } from "./choose";
@@ -163,7 +164,9 @@ function titleRead(p: Copied, slots: Slots, paper: Paper | undefined, others: st
   if (stops) return no(stops.why, stops.ask);
   for (let k = 0; k < 2; k++) {
     const tied = slots.tie(t),
-      bad = tied.bad.length ? typedBad(tied.bad) : null,
+      steps = p.across.map((x) => x.name),
+      not = tied.bad.filter((w) => !decadeHeld(steps, t, w)),
+      bad = not.length ? typedBad(not) : null,
       why = bad ?? denied(p, t, { others }),
       size = wordCount(t),
       long = size > PLOT_LIMITS.titleWords && !(size <= PLOT_LIMITS.titleMost && twoLines(t));
@@ -175,7 +178,9 @@ function titleRead(p: Copied, slots: Slots, paper: Paper | undefined, others: st
         ask: `Nothing on the graph says which of ${list(code.names)} your title means. Give each the name the source gives it, in a few words.`,
       };
     // Silence from the rows proves nothing. What they or the write-up go against goes back. A number or a cause that nothing bears out goes back once. Any other word nobody can bear out is most often true, so the title stands and the person is asked about it.
-    const un = !why && !long && paper ? unproved(p, t, paper, others) : [],
+    const un = (!why && !long && paper ? unproved(p, t, paper, others) : []).filter(
+        (d) => !(/^\d{4}$/.test(d.word) && decadeHeld(steps, t, { v: Number(d.word), at: t.indexOf(d.word), text: d.word })),
+      ),
       hard = un.find((d) => d.against);
     if (hard)
       return no(

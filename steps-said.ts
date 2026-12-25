@@ -12,8 +12,15 @@ export function stepsSaid(g: Checked): Checked {
   if (!r.tested || !x) return g;
   const values = x.levels ?? [...new Set((x.v ?? []).filter((q) => q !== null).map(String))],
     n = values.length,
-    head = /[A-Za-z]{3,}/.exec(r.names[r.x!] ?? r.x!)?.[0].toLowerCase().replace(/s$/, "");
-  if (!head || n < 2) return g;
+    /* "Distance from window, m" counts distances, and "Soil depth" depths. */
+    head = (r.names[r.x!] ?? r.x!)
+      .split(/[,(]|\s(?:from|of|to|in|on|at|per|for|by|since|with|below|above)\s/)[0]!
+      .trim()
+      .split(/\s+/)
+      .at(-1)!
+      .toLowerCase()
+      .replace(/s$/, "");
+  if (!/^[a-z]{3,}$/.test(head) || n < 2) return g;
   const said = new RegExp(
       `(?:^|\\b(?:at|over|across|from|of|for|in|on|through|along)\\s+(?:the\\s+)?)([a-z]+|\\d+)\\s+(?:[a-z]+\\s+)?${head}(?:s|es)\\b(?!\\s+(?:had|has|were|was|are|failed|showed|gave|did|could|missed|lost|only|did))`,
       "i",

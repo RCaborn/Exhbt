@@ -16,3 +16,11 @@ export function afterwards(steps: readonly string[], rest: string): number[] | n
   if (at.some((s) => s === null)) return null;
   return steps.map((_, k) => k).filter((k) => at[k]! > end);
 }
+/** "The 1840s", where a step on the foot stands in them: the title gives a time the graph has, though nobody typed 1840. */
+export const decadeHeld = (steps: readonly string[], title: string, w: { v: number; at: number; text: string }): boolean =>
+  w.v % 10 === 0 &&
+  /^s\b/.test(title.slice(w.at + w.text.length)) &&
+  steps.some((n) => {
+    const y = startOf(n);
+    return y !== null && y >= w.v && y <= w.v + (w.v % 100 === 0 ? 99 : 9);
+  });

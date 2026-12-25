@@ -95,10 +95,11 @@ const value = (g: Graph, r: Est): string => {
 /** A title of how many of them did it: "Two of the nine", "Most trials". */
 const COUNTS =
   /\b(?:most|none|only|few|half|every|each|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:of (?:the )?)?(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) )?(?:[a-z-]+ )?(?:showed|found|had|did|were|was|stood|came|cross\w*|could|made|fell|rose|lowered|raised|cut)\b/i;
+const TOGETHER = /^(?:all(?: (?:the )?(?:\d+|[a-z]+))?(?: [a-z]+)?|overall|pooled|combined|together|summary)$/i;
 /** The row a title speaks of: the ones it names, or else all of them together where that row is there and it isn't a count of the others. */
 const spoken1 = (g: Graph): number[] => {
   const hot = dark(g),
-    all = hot.length || COUNTS.test(titleOf(g)) ? undefined : rowsOf(g).find((r) => r.all);
+    all = hot.length || COUNTS.test(titleOf(g)) ? undefined : (rowsOf(g).find((r) => r.all) ?? rowsOf(g).find((r) => TOGETHER.test(r.name)));
   return all ? [all.i] : hot;
 };
 /** The rows drawn dark: those the title speaks of, or where it speaks of how many, those clear of no difference. */
@@ -778,10 +779,10 @@ export const ranges: Form = {
         ? `${together(g)} came to ${number(one.v, dpOf(g))} times the ${kind(g)}`
         : `${name} went with ${number(one.v, dpOf(g))} times the ${kind(g)}`
       : one.all && at !== null
-        ? `${together(g)} came to ${say(one.v, dpOf(g), unitOf(g))}, clear of no difference`
+        ? `${together(g)} came to ${say(one.v, dpOf(g), unitOf(g))}, clear of ${at === 0 ? "zero" : at}`
         : at === null
           ? `${name} came highest, at ${say(one.v, dpOf(g), unitOf(g))}`
-          : `${name} made a difference of ${say(one.v, dpOf(g), unitOf(g))}`;
+          : `${name} came to ${say(one.v, dpOf(g), unitOf(g))}, clear of ${at === 0 ? "zero" : at}`;
   },
   sure(g) {
     const hot = rowsOf(g).filter((r) => spoken1(g).includes(r.i));
