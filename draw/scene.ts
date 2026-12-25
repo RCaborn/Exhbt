@@ -406,7 +406,7 @@ export class Scene {
     this.callout("guides", forms, { x: to[0], y: to[1], r: 2 }, within, { ...o, off: stand, must: true, only: !full, say: lineIs(text, "line across") }); return true;
   }
   /** The best clear place for a few words along a line: over it or under it, wherever there are fewest marks. */
-  along(layer: Layer, lines: Line[], pts: [number, number][], within: Box, o: { side?: "over" | "under" | "both"; gap?: number; end?: "start" | "end"; clean?: boolean; /** Never where the words would run on into another level line. With a number, the short bar of an average may stand at least that far from them. */ apart?: boolean | number; /** How free the words are to lie across a line of the grid: 0 never, 1 not beside that line's own number, 2 anywhere, at a cost. */ grid?: 0 | 1 | 2 } = {}): Box | null {
+  along(layer: Layer, lines: Line[], pts: [number, number][], within: Box, o: { side?: "over" | "under" | "both"; gap?: number; end?: "start" | "end"; clean?: boolean; /** Never where the words would run on into another level line, and best where no other words stand close by on their row. With a number, the short bar of an average may stand at least that far from them. */ apart?: boolean | number; /** How free the words are to lie across a line of the grid: 0 never, 1 not beside that line's own number, 2 anywhere, at a cost. */ grid?: 0 | 1 | 2 } = {}): Box | null {
     if (!this.words) return null;
     const s = this.size(lines), gap = o.gap ?? 5;
     let best: Box | null = null, cost = Infinity;
@@ -419,7 +419,7 @@ export class Scene {
         const over = this.room.under({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 });
         if (o.clean && over && !this.room.clear(b)) continue;
         if (o.apart && this.room.beside(b, undefined, o.apart === true ? undefined : o.apart) || (o.grid ?? 2) < 2 && this.room.onGrid(b, o.grid ? 0 : 4, o.grid ? NUMBER : undefined)) continue; const near = this.room.beside(b);
-        const c = (o.grid !== undefined && this.room.onGrid(b) ? (this.room.onGrid(b, 0, NUMBER) ? 40 : 6) : 0) + over * 9 + (over && o.clean ? CLOSE : 0) + (o.end === "end" ? pts.length - i : o.end === "start" ? i : 0) * 0.35 + (side > 0 ? 1 : 0) + near * 1.5;
+        let c = (o.grid !== undefined && this.room.onGrid(b) ? (this.room.onGrid(b, 0, NUMBER) ? 40 : 6) : 0) + over * 9 + (over && o.clean ? CLOSE : 0) + (o.end === "end" ? pts.length - i : o.end === "start" ? i : 0) * 0.35 + (side > 0 ? 1 : 0) + near * 1.5; if (o.apart && c < cost) c += this.room.abreast(b) * 0.3;
         if (c < cost) { cost = c; best = b; }
       }
     });

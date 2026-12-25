@@ -83,6 +83,11 @@ export class Room {
     for (const { ends: e, bar } of flat) { if (!e || Math.abs(e[1] - e[3]) > 1 || Math.abs(e[0] - e[2]) < 20 || e[1] < b.y - 2 || e[1] > b.y + b.h + 2) continue; const gap = Math.max(Math.min(e[0], e[2]) - b.x - b.w, b.x - Math.max(e[0], e[2])); if (gap >= 0 && gap < BESIDE && !(bar && gap >= far)) n = Math.max(n, BESIDE - gap); }
     return n;
   }
+  /** How far short other words on the same row are of standing well clear: 13.2 mm beside "brief, 15 mm" reads as one line of words. */
+  abreast(b: Box): number {
+    let n = 0; for (const h of this.held) { if (h.kind !== "label" || Math.min(b.y + b.h, h.y + h.h) - Math.max(b.y, h.y) < 0.3 * Math.min(b.h, h.h)) continue; const gap = Math.max(h.x - b.x - b.w, b.x - h.x - h.w); if (gap >= 0) n = Math.max(n, BESIDE - gap); }
+    return n;
+  }
   /** What it costs words that stand off their own line, `y` high, to be near what they aren't about: a dot, whose number they would seem to be, or another level line, whose name they would. */
   astray(b: Box, y: number): number {
     const gap = (x0: number, y0: number, x1 = x0, y1 = y0) => [Math.max(b.x - x1, 0, x0 - b.x - b.w), Math.max(b.y - y1, 0, y0 - b.y - b.h)] as const; let near = AIR, c = 0;
