@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { W, SEE_OPENED, toldEmployer } from "../lib/opened/words";
 import { NEW_THEMES } from "../lib/every-theme";
@@ -99,7 +100,7 @@ test("an employer opens it: two seconds with a hand on the page, once, and the s
   const employer = await someoneElse(browser, baseURL);
   const visitor = await reader(employer);
   await arrive(visitor, path);
-  await expect(visitor.locator("[data-counted]")).toHaveText(toldEmployer("Maya"));
+  await expect(visitor.locator("[data-counted]")).toHaveText(toldEmployer("Maya Clarke"));
   await visitor.clock.runFor(1_500);
   await move(visitor);
   expect(await sent(visitor)).toEqual([]);
@@ -114,7 +115,7 @@ test("an employer opens it: two seconds with a hand on the page, once, and the s
   expect(await visitor.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
 
   await says(page, /Opened today at \d\d:\d\d/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("One of your links was opened");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("One of your two links was opened");
 
   // They open it again, within half an hour: one visit.
   await arrive(visitor, path);
@@ -251,7 +252,7 @@ test("the employer's line is easy to read in every new look and an earlier one, 
       await visitor.setViewportSize({ width, height: 900 });
       await visitor.goto(`/p/${f.username}/northfield-analyst`);
       const line = visitor.locator("[data-counted]");
-      await expect(line).toHaveText(toldEmployer("Maya"));
+      await expect(line).toHaveText(toldEmployer("Maya Clarke"));
       const { ratio, left, foot } = await line.evaluate((e) => {
         const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
         const rgba = (c: string) => {
@@ -301,12 +302,128 @@ test("Copy link is a ring on the day; a link's own page and the menu say it too;
   expect(username).toBeTruthy();
 });
 
+test("a view of a job link's page that is counted says nothing of where the visitor came from; any other page's does", async ({ page, browser, baseURL }) => {
+  const { path, username } = await owner(page, "referrer");
+  const employer = await someoneElse(browser, baseURL);
+  /** What the page's own count of a view sent, for somebody who came from their work's mail. */
+  const viewOf = async (at: string) => {
+    const visitor = await reader(employer);
+    const view = visitor.waitForRequest((r) => r.url().includes("/api/pv"));
+    await visitor.goto(at, { referer: "https://mail.employer.example/inbox" });
+    expect(await visitor.evaluate(() => document.referrer)).toContain("mail.employer.example");
+    const body = JSON.parse((await view).postData()!) as unknown;
+    await visitor.close();
+    return body;
+  };
+  expect(await viewOf(path)).toEqual({ p: path, r: "" });
+  expect(await viewOf(`/p/${username}`)).toEqual({ p: `/p/${username}`, r: "mail.employer.example" });
+  await employer.close();
+});
+
+/** Any address copied in this page is kept here, since a test's browser may not be let near the clipboard. */
+const keepCopies = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __copied: string[] };
+    w.__copied = [];
+    navigator.clipboard.writeText = async (t) => void w.__copied.push(t);
+  });
+const copies = (page: Page) => page.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
+
+test("the page of links, and a link's own page, copy the link they ask for and say so there", async ({ page, baseURL }) => {
+  const { path, council } = await owner(page, "copyhere");
+  await page.goto("/job-links/opened");
+  await expect(page).toHaveTitle(/^When your job links were opened/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Copy a link, and see here when it’s opened");
+  await expect(page.locator("[data-fortnight-key]")).toHaveCount(0);
+  await keepCopies(page);
+  const northfield = page.getByRole("listitem").filter({ hasText: NORTHFIELD });
+  const button = page.getByRole("button", { name: /^Copy the link for Northfield Foods/ });
+  await button.click();
+  await expect(northfield).toContainText(/Not opened (yet|today, the first day we can be sure of)\. You copied it today/);
+  expect(await copies(page)).toEqual([`${baseURL}${path}`]);
+  // It is still there, so somebody on a keyboard is where they were.
+  await expect(button).toBeVisible();
+  await expect(page.locator("[data-fortnight] circle")).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Neither of your links has been opened (yet|today)$/);
+  for (const line of [W.who, W.how, W.self, W.missed]) await expect(page.getByText(line)).toBeVisible();
+
+  await page.getByRole("link", { name: COUNCIL }).click();
+  const said = page.locator("[data-opened]");
+  await expect(said).toContainText("You made it today");
+  await expect(said).toContainText(W.who);
+  await expect(said.locator("[data-fortnight-key]")).toHaveCount(0);
+  await keepCopies(page);
+  await page.getByRole("button", { name: /^Copy the link for Sheffield City Council/ }).click();
+  await expect(said).toContainText("You copied it today");
+  expect(await copies(page)).toEqual([`${baseURL}${council}`]);
+  await expect(said.locator("[data-fortnight-key]")).toHaveText("CopiedOpened");
+  for (const at of ["/job-links/opened", new URL(page.url()).pathname]) {
+    await page.goto(at);
+    expect((await new AxeBuilder({ page }).include("#main").analyze()).violations.map((v) => v.id), at).toEqual([]);
+  }
+  await said.getByRole("link", { name: SEE_OPENED }).click();
+  await expect(page).toHaveURL(/\/job-links\/opened$/);
+});
+
+test("in a reader's contrast theme the marks take the theme's own colours, in the key as on the line, and a small screen's letters stay readable", async ({ page }) => {
+  const { username } = await owner(page, "contrast");
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/job-links/opened");
+  const id = (await page.getByRole("link", { name: NORTHFIELD }).getAttribute("href"))!.split("/").pop();
+  const event = (name: string, hoursAgo: number) => ({ name, props: { linkId: id }, hoursAgo, mine: true });
+  expect((await page.request.post("/dev/events", { data: { tag: username, events: [event("job_link_copied", 72), event("job_link_opened", 26)] } })).ok()).toBe(true);
+  await page.reload();
+  await expect(page.locator("[data-fortnight] circle")).toHaveCount(2);
+  const letter = page.locator("[data-fortnight] span").first();
+  expect(await letter.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(11);
+  // They grow with the reader's text.
+  await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+  expect(await letter.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(22);
+  // Nothing of this page runs over the side. (The site's header does, at this size and this text: it isn't this page's.)
+  expect(await page.locator("#main").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+
+  await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
+  // Safari has no contrast themes of this kind.
+  if (!(await page.evaluate(() => matchMedia("(forced-colors: active)").matches))) return;
+  const marks = await page.evaluate(() => {
+    const named = (c: string) => {
+      const e = document.createElement("i");
+      e.style.cssText = `forced-color-adjust: none; color: ${c}`;
+      document.body.append(e);
+      return getComputedStyle(e).color;
+    };
+    const seen = (s: string) => [...document.querySelectorAll(s)].map((e) => [getComputedStyle(e).fill, getComputedStyle(e).stroke]);
+    return { key: seen("[data-fortnight-key] circle"), line: seen("[data-fortnight] circle"), text: named("CanvasText"), ground: named("Canvas") };
+  });
+  expect(marks.text).not.toBe(marks.ground);
+  const [ring, dot] = [[marks.ground, marks.text], [marks.text, "none"]];
+  expect(marks.key).toEqual([ring, dot]);
+  expect(marks.line).toEqual([ring, dot]);
+});
+
+test("with no links, and a plan that has none, the page says which plan does", async ({ page }) => {
+  const f = { ...withLinks("none"), jobLinks: [] };
+  await openEditor(page, f);
+  await page.request.get("/dev/admin?role=admin");
+  await page.request.get("/dev/pages?set=opened", { maxRedirects: 0 });
+  await page.goto("/job-links/opened");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(W.none);
+  await expect(page.getByRole("link", { name: W.make })).toBeVisible();
+  await page.request.get("/dev/plan?plan=free", { maxRedirects: 0 });
+  await page.reload();
+  await expect(page.getByTestId("upgrade-prompt")).toContainText(/Links for each job come with/);
+  await expect(page.getByRole("link", { name: W.make })).toHaveCount(0);
+});
+
 test("the privacy and cookie pages say what is kept, for how long, and what is not", async ({ page }) => {
   await page.goto("/legal/privacy");
   for (const line of [
     "When somebody opens a job link, we keep the time, so that the person who sent it can see it was opened.",
     "We keep nothing about who opened it: no name, no address and no cookie.",
     "We keep the times for a year, and delete them when the link is deleted.",
+    "and the times a job link was opened to show them to the person who sent it (legitimate interests)",
+    "It also has the times your job links were opened or copied.",
+    "the usage records, IP address hashes, page-view counts and times a job link was opened, all above.",
   ]) await expect(page.locator("#main, main").first()).toContainText(line);
   await expect(page.locator("body")).not.toContainText("nothing recorded about the visitor");
   await page.goto("/legal/cookies");

@@ -96,7 +96,7 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
   },
   opened: {
     name: "Job links that show when they’ve been opened",
-    line: "Copy a job link, send it, and see the day and time an employer opened it.",
+    line: "Copy a job link, send it, and see the day and time it was opened.",
     stays: "It shows while you’re logged in. Your links are counted whether this is on or off, and their pages tell the employer so.",
     href: "/job-links/opened",
     link: "See your links",

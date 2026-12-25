@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createChunks, stringToBase64URL } from "@supabase/ssr";
 import { NextRequest } from "next/server";
 import { saysTheyAre } from "../lib/opened/visitor";
-import type { NewJobLink } from "../lib/store";
+import type { NewJobLink, Store } from "../lib/store";
 import { STORES, tables, type Which } from "./graphs-stores";
 import { reached } from "./imports";
 import { answerNext, jar, logOut, putNextBack, set, signIn, type Person } from "./signed-in";
@@ -13,7 +13,8 @@ const { POST } = require("../app/api/opened/route") as typeof import("../app/api
 const { noteJobLinkCopied } = require("../app/(app)/job-links/actions") as typeof import("../app/(app)/job-links/actions");
 const { loadJobLink, loadJobLinkPreview } = require("../lib/job-links") as typeof import("../lib/job-links");
 const { openedOf } = require("../lib/opened/server") as typeof import("../lib/opened/server");
-const { memorySnapshot } = require("../lib/store") as typeof import("../lib/store");
+const storeModule = require("../lib/store") as { getStore: () => Store; memorySnapshot: (typeof import("../lib/store"))["memorySnapshot"] };
+const { memorySnapshot } = storeModule;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /*
@@ -112,6 +113,9 @@ for (const which of STORES) {
         { "user-agent": CHROME.replace("Chrome/", "HeadlessChrome/") },
         { "user-agent": undefined },
         { "sec-fetch-site": "cross-site" },
+        // The page's script looks too. A browser or an add-on that sends only the header is caught here.
+        { dnt: "1" },
+        { "sec-gpc": "1" },
         { origin: undefined },
         { origin: "null" },
         { origin: "https://evil.example" },
@@ -170,7 +174,7 @@ for (const which of STORES) {
 
       if (which === "supabase") tables.get("profiles")!.find((r) => r.id === l.me.userId)!.role = "exhbt_admin";
       else l.me.makeAdmin();
-      expect((await loadJobLink(l.username, l.slug))!.counted).toBe("Maya");
+      expect((await loadJobLink(l.username, l.slug))!.counted).toBe("Maya Clarke");
       await opens(l.username, l.slug);
       expect(l.opened()).toHaveLength(1);
       // The owner's preview isn't the public page.
@@ -218,6 +222,42 @@ for (const which of STORES) {
       }
     });
 
+    test("an opening that arrives while its link is being deleted leaves nothing behind", async () => {
+      const l = await withLink(which);
+      const { getStore } = storeModule;
+      let raced = 0;
+      // The link goes after it has been read and before the time is written.
+      storeModule.getStore = () => {
+        const store = getStore();
+        const log = store.logEvent.bind(store);
+        store.logEvent = async (...event) => {
+          if (event[0] === "job_link_opened") raced += Number(await l.me.store.deleteJobLink(l.id, l.me.userId));
+          return log(...event);
+        };
+        return store;
+      };
+      try {
+        await opens(l.username, l.slug);
+      } finally {
+        storeModule.getStore = getStore;
+      }
+      expect(raced).toBe(1);
+      expect(rows(which).filter((e) => e.props.linkId === l.id)).toEqual([]);
+      // Nobody else can clear a link's times.
+      const mine = await withLink(which);
+      put(which, "job_link_opened", mine.me.userId, mine.id, 2);
+      expect(await mine.me.store.deleteJobLink(mine.id, "somebody-else")).toBe(false);
+      expect(mine.opened()).toHaveLength(1);
+    });
+
+    test("a link that is off, and one whose plan has lost its job links, are told apart", async () => {
+      const [off, on] = [await withLink(which, {}, { status: "off" }), await withLink(which)];
+      const shut = async (l: typeof on) => (await openedOf(l.me.userId, [await l.link()]))[l.id]!.shut;
+      expect([await shut(off), await shut(on)]).toEqual(["off", null]);
+      on.me.onPlan("premium");
+      expect(await shut(on)).toBe("plan");
+    });
+
     test("the first look marks when we began, once", async () => {
       const l = await withLink(which);
       const first = (await openedOf(l.me.userId, [await l.link()]))[l.id]!;
@@ -229,6 +269,19 @@ for (const which of STORES) {
     });
   });
 }
+
+test("no more of a long message is read than shows it is one", async () => {
+  let given = 0;
+  const body = new ReadableStream({
+    pull(c) {
+      given += 1;
+      c.enqueue(new Uint8Array(64 * 1024).fill(32));
+    },
+  });
+  const res = await POST(new NextRequest("https://app.exhbt.co.uk/api/opened", { method: "POST", headers: { host: "app.exhbt.co.uk", origin: "https://sam.exhbt.co.uk", "user-agent": CHROME, "cf-connecting-ip": "long" }, body, duplex: "half" }));
+  expect(res.status).toBe(204);
+  expect(given).toBeLessThan(5);
+});
 
 test("who a browser says is logged in is read from this project's cookie alone, and a broken one says nobody", async () => {
   const id = crypto.randomUUID();

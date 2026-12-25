@@ -136,7 +136,7 @@ export async function loadJobLink(username: string, slug: string): Promise<Loade
   if (!loaded) return null;
   if (isVisit(await headers())) await getStore().incrementJobLinkViews(found.link.id);
   // The owner is shown when it is opened (decision 0059), so the page says so and tells us. Nothing else on it changes.
-  return (await isCounted(found.link.userId)) ? { ...loaded, counted: loaded.displayName.trim().split(/\s+/)[0]! } : loaded;
+  return (await isCounted(found.link.userId)) ? { ...loaded, counted: loaded.displayName } : loaded;
 }
 
 /**
