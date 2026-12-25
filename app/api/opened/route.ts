@@ -9,7 +9,7 @@ import { isSupabaseConfigured } from "@/lib/store";
 
 /**
  * Somebody has had a job link's page on their screen (decision 0059). The page's own beacon posts here
- * (components/portfolio/opened/OpenedBeacon.tsx), to the app's host, because the app's log-in cookie comes along there: a
+ * (public/opened.js), to the app's host, because the app's log-in cookie comes along there: a
  * person's address and the app's are one site to a browser, and an owner's own openings are left out. Always answers 204 and
  * never says why one wasn't counted.
  *

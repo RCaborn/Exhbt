@@ -242,5 +242,5 @@ test("who a browser says is logged in is read from this project's cookie alone, 
 test("the route reaches no server action, and the editor never the beacon", () => {
   const server = [...reached("app/api/opened/route.ts", "server").keys()];
   expect(server.filter((f) => /actions\.ts$|try-first-server/.test(f))).toEqual([]);
-  expect([...reached("components/portfolio-editor/PortfolioEditor.tsx", "server").keys()].filter((f) => f.includes("OpenedBeacon"))).toEqual([]);
+  expect([...reached("components/portfolio-editor/PortfolioEditor.tsx", "server").keys()].filter((f) => f === "components/portfolio/opened/Opened.tsx")).toEqual([]);
 });

@@ -48,7 +48,7 @@ const putAway = (page: Page, hidden: boolean) =>
     document.dispatchEvent(new Event("visibilitychange"));
   }, hidden);
 
-/** Its page, with its script running: the beacon has no mark of its own, so this waits for React to have taken the page over. */
+/** Its page, with its scripts running: `goto` waits for public/opened.js, where it is asked for, and this for React to have taken the page over. */
 async function arrive(page: Page, path: string) {
   await page.goto(path);
   await expect(page.locator("[data-job-page]")).toBeVisible();
@@ -104,7 +104,7 @@ test("an employer opens it: two seconds with a hand on the page, once, and the s
   await move(visitor);
   expect(await sent(visitor)).toEqual([]);
   await visitor.clock.runFor(600);
-  expect(await sent(visitor)).toEqual([`/api/opened ${JSON.stringify({ p: path })}`]);
+  expect(await sent(visitor)).toEqual([`${new URL("/api/opened", visitor.url()).href} ${JSON.stringify({ p: path })}`]);
   // Once: whatever they do next.
   await move(visitor);
   await visitor.clock.runFor(60_000);
@@ -205,6 +205,7 @@ test("a page that isn't counted has no line, sends nothing and says views as bef
   const visitor = await reader(employer);
   await arrive(visitor, `/p/${f.username}/northfield-analyst`);
   await expect(visitor.locator("[data-counted]")).toHaveCount(0);
+  expect(await (await visitor.request.get(`/p/${f.username}/northfield-analyst`)).text()).not.toMatch(/opened\.js|data-counted|can see when this page/);
   await visitor.clock.runFor(1_000);
   await move(visitor);
   await visitor.clock.runFor(60_000);
