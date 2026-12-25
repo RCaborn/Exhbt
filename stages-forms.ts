@@ -1,3 +1,4 @@
+import { asked } from "./stages-asked";
 import { all, end, isNumber, size, type Lines, type Says, type Told } from "./stages-kit";
 import { marksOf } from "./stages-words";
 
@@ -28,6 +29,7 @@ const pairs = (w: Told): [string, string][] => {
 };
 
 export const byForm: Partial<Record<string, (w: Told) => Says>> = {
+  asked,
   people(w) {
     const mid = w.set<string>("mid") === "median" ? "median" : "average",
       at = w.levels("at"),

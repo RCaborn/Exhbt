@@ -19,7 +19,14 @@ export const STEPS = ["marks", "groups", "guides", "finding"] as const satisfies
 export { STAGE_CHARS, STAGE_WORDS } from "./stages-kit";
 
 /** One thing a drawing holds, and the step it comes in with. */
-export type Piece = { step: Any; tag: string; cls: string; html: string; text?: string };
+export type Piece = {
+  step: Any;
+  tag: string;
+  cls: string;
+  html: string;
+  text?: string;
+  /** For what stands in for a mark: the step it comes in with itself. */ from?: Any;
+};
 /** A drawing taken apart, back to front. What stands in for a dark mark until its step comes (`till`) is told apart, since it is gone from the finished picture. */
 export function pieces(svg: string): { all: Piece[]; till: Piece[] } {
   const all: Piece[] = [],
@@ -49,7 +56,14 @@ export function pieces(svg: string): { all: Piece[]; till: Piece[] } {
     }
     if (close) continue;
     const cls = /class="([^"]*)"/.exec(attrs)?.[1] ?? "",
-      p: Piece = { step: hidden >= 0 ? meant : step, tag: tag!, cls, html: m[0], ...(tag === "text" ? { text: text ?? "" } : {}) };
+      p: Piece = {
+        step: hidden >= 0 ? meant : step,
+        tag: tag!,
+        cls,
+        html: m[0],
+        ...(tag === "text" ? { text: text ?? "" } : {}),
+        ...(hidden >= 0 ? { from: step } : {}),
+      };
     (hidden >= 0 || /gx-till-/.test(cls) ? till : all).push(p);
   }
   return { all, till };
@@ -96,7 +110,7 @@ function stepsIn({ all, till }: { all: readonly Piece[]; till: readonly Piece[] 
       // Marks whose pale copies stood there before look the same until the finding darkens them.
       const stood = (q: readonly Piece[]) => q.filter((p) => p.step === s && p.tag === "use" && !/\bgx-under\b/.test(p.cls)).length,
         same = s !== "finding" && stood(till) >= stood(all);
-      return all.some((p) => p.step === s && shows(p) && !(same && p.tag === "use"));
+      return all.some((p) => p.step === s && shows(p) && !(same && p.tag === "use")) || till.some((p) => s !== "marks" && p.from === s && shows(p));
     }),
   );
   has.add("marks");
@@ -134,7 +148,7 @@ export function stagesOf(g: Checked, at: readonly number[] = [340, 720], look?: 
           ),
       ]),
     ) as Record<Any, Piece[]>,
-    told = new Told(g, theirs, last.scene, marks),
+    told = new Told(g, theirs, last.scene, marks, on),
     says = wordsFor(told),
     numbers = known(told),
     before = new Set<string>(),

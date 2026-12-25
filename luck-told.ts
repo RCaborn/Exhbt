@@ -22,4 +22,5 @@ export const offBecause = (d: Dealt): string =>
 export const offAfter = (why: string): string => `${why}, so readers aren\u2019t shown \u201cCould it be luck?\u201d any more.`;
 /** Rows were added or taken away, so the student's yes was about other rows. */
 export const askAgain = `There are more or fewer rows than when you said that each one stands by itself. Say so again, and readers can ask \u201cCould it be luck?\u201d.`;
+export const LEFT = `Some lines of your file are left out of this graph, and luck can only be tried on all of them, ${NOT}.`;
 export const STEPS = `What runs across was set in steps, and readings from the same step or the next one can be alike for that reason alone, ${NOT}.`;

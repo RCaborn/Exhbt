@@ -6,6 +6,7 @@ import { fill } from "./draw/text";
 import { formOf, LIST, read } from "./forms/all";
 import type { Offer } from "./forms/types";
 import { graphOf } from "./graph5";
+import { luckily } from "./luckily";
 import { paperOf, type Paper } from "./paper";
 import { around, wordsIn, type Around } from "./snap";
 import { rightWords } from "./proven";
@@ -52,7 +53,12 @@ export async function askedGraph(material: Material, paper: Paper, plan: EyePlan
 
 /* ---------------- 1. the pictures ---------------- */
 
-export type Candidate = { /** "A" to "D": what Haiku calls it. */ letter: string; from: "asked" | "every record" | "special"; g: Checked };
+export type Candidate = {
+  /** "A" to "D": what Haiku calls it. */ letter: string;
+  from: "asked" | "every record" | "special";
+  g: Checked;
+  /** For the student: why readers aren\u2019t offered \u201cCould it be luck?\u201d though they might look for it. */ told?: string;
+};
 const MOST = 4,
   /** Whether one line has the words of the other in it, whole words only: "6" isn't in "16 trays". */
   has = (line: string, words: string): boolean => !!clean(words) && ` ${clean(line)} `.includes(` ${clean(words)} `),
@@ -91,7 +97,14 @@ export function candidates(material: Material, paper: Paper, plan: EyePlan, aske
       return !seen.has(is) && !!seen.add(is);
     })
     .slice(0, MOST)
-    .map((c, k) => ({ letter: "ABCD"[k]!, ...c }));
+    .map((c, k) => ({ letter: "ABCD"[k]!, ...withLuck(c, material) }));
+}
+
+/** Whether "Could it be luck?" may be asked of a picture is settled on the picture as it stands (luckily.ts), whichever kind it is. */
+function withLuck<C extends { g: Checked }>(c: C, m: Material): C & { told?: string } {
+  const { luck, told } = luckily(c.g, m),
+    { luck: _, ...recipe } = c.g.recipe;
+  return { ...c, g: { ...c.g, recipe: { ...recipe, ...(luck ? { luck } : {}) } }, ...(told ? { told } : {}) };
 }
 
 /** "24 of 108" in the student's own words and "26 of 111" on a picture are two counts of the same thing, and a picture that counts again is of other rows. */
@@ -374,7 +387,7 @@ export function eyeAsk(plan: EyePlan, paper: Paper, list: readonly Candidate[]):
 /* ---------------- 3. the choice ---------------- */
 
 /** What is shown, and which lines were taken off it, or one line for Haiku on what was wrong. */
-export type Choice = { g: Checked; letter: string; off: string[] } | { cant: string };
+export type Choice = { g: Checked; letter: string; off: string[]; told?: string } | { cant: string };
 /** The graph to show: the best one, or the next that shows the finding. A line of ours that Haiku found untrue is taken off; a picture that is untrue in anything else isn't shown. */
 export function chosen(list: readonly Candidate[], answer: EyeAnswer): Choice {
   const best = answer.best.trim().toUpperCase(),
@@ -389,7 +402,7 @@ export function chosen(list: readonly Candidate[], answer: EyeAnswer): Choice {
       c.g,
       saw.untrue.map((u) => u.said),
     );
-    if (g) return { g, letter: c.letter, off: saw.untrue.map((u) => u.said) };
+    if (g) return { g, letter: c.letter, off: saw.untrue.map((u) => u.said), ...(c.told ? { told: c.told } : {}) };
   }
   const saw = list.map(of).find((p) => p?.letter.trim().toUpperCase().endsWith(best)) ?? (list[0] && of(list[0])),
     wrong = lie ?? saw?.untrue[0];

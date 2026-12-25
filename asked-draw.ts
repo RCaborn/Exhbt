@@ -1,4 +1,5 @@
 import type { Numbers } from "./asked-numbers";
+import { madeOf } from "./stages-made";
 import { type AskedPlan, bare, type Cant, isCant, listed, meant } from "./asked-plan";
 import { fromFile } from "./asked-file";
 import { timeOf, timeSaid } from "./clock";
@@ -173,6 +174,8 @@ export function askedOf(
   if (n.clockAt) names.at = timeSaid(names.at, n.clockAt);
   set.measure = names.v;
   if (mark.each) set.each = mark.each;
+  const made = madeOf(p, n, copied, Math.max(0, ...paper.m.tables.map((t) => t.n)));
+  if (made) set.made = made;
   if (cloud && lim) set.limitOn = limitSide(p.limit.name, p.measure, names.v, names.at) ?? lim.on;
   // Octaves and dilutions stand an even step apart, as the names of steps do, and the scale says so.
   if (p.kind === "lines" && !p.scale && n.at && !n.at.steps && !n.days && multiplying(n.at.v.filter((v): v is number => v !== null)))

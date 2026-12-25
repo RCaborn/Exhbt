@@ -187,7 +187,7 @@ const MEAN_OF =
   ],
   /** "I tried points against sleep, diet, height, weight and training", "the two that were furthest apart", "picked for having the biggest gap". */
   TRIED = [
-    /\b(?:looked at|tried|tested|measured|checked|compared|ran) (?:\w+ ){0,2}?(?:three|four|five|six|seven|eight|nine|ten|a dozen|\d+) (?:\w+ ){1,3}(?:and|but)\b[^.;]{0,40}?\b(?:best|biggest|clearest|strongest|only)\b/i,
+    /\b(?:looked at|tried|tested|measured|checked|compared|ran) (?:\w+ ){0,2}?(?:three|four|five|six|seven|eight|nine|ten|a dozen|\d+) (?:\w+ ){1,3}(?:and|but)\b[^.;]{0,40}?\b(?:best(?![- ]fit)|biggest|clearest|strongest|only)\b/i,
     /\b(?:tried|compared|correlated|plotted|checked)\b(?:[^.;,]{1,60},){3,8}[^.;,]{1,60}/i,
     /\bfurthest apart\b|\bthe (?:one|two|ones|pair) (?:that|which) (?:worked|differed|showed|came out|gave)\b/i,
     /\b(?:pick|chose|choos|select)\w*\b[^.;]{0,60}?\b(?:for|because)\b[^.;]{0,40}?\b(?:biggest|largest|most|best|clearest|strongest)\b/i,

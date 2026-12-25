@@ -26,6 +26,7 @@ import { date, dateShow } from "../draw/text";
 import { unitFactor } from "../num";
 import { answers, low, number, plural, set } from "./kit";
 import { Graph } from "../draw/scene";
+import { askedSteps } from "../stages-steps";
 import type { Form, Mark, Scene, Vouched } from "./types";
 
 /**
@@ -77,6 +78,7 @@ const draw = (s: Scene, g00: Graph): void => {
     marks,
     marks.filter((m) => m.shade === "strong").map((m) => m.k),
   );
+  askedSteps(s, g);
 };
 /** A value's name in the way it will be read: "Company B, FY2025". */
 const keyOf = (g: Graph, m: One): string => `${names(g)[m.row] ?? ""}|${place(g, m.at)}`;
