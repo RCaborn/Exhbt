@@ -53,7 +53,7 @@ is("the limit in the write-up is drawn", /Limit|limit/.test(P("f12").html.split(
 is("rows aren't called the thing they are grouped by or count", !/32 hulls/.test(P("f5").seen) && !/40 words/.test(P("g4").seen));
 is("26 leaves, not leafs", /26 leaves/.test(P("g5").seen), P("g5").seen.slice(0, 200));
 is("a winter's months run over the new year", order(p("f4").html, ["Nov", "Dec", "Jan", "Feb", "Mar"]) && code("f4").graph!.recipe.small === "run");
-is("a month keeps its capital in a label", titleOf(code("g3")) === "Humidity in March and June for each room", titleOf(code("g3")));
+is("a month keeps its capital in a label", /\bMarch\b/.test(P("g3").seen) && /\bJune\b/.test(P("g3").seen) && !/\b(?:march|june)\b/.test(P("g3").seen), P("g3").seen.slice(0, 200)); is("and the write-up's own finding is the title", titleOf(code("g3")) === "The bathroom fell most, by 18 points", titleOf(code("g3")));
 is("an event on the edge of a bunch is owned up to", !/The \d+ include/.test(P("e2").seen) || /itself/.test(P("e2").seen));
 const mo = (id: string, bit: string) => { const q = MORE_RIGHT4.find((x) => x[0] === id && x[1].title.includes(bit))!; return answer(ms.get(id)!, q[1]); };
 is("the picture picks out the thing the title is about, whichever number was marked", /32\.8 s/.test(page(mo("b1", "Cal").graph!).seen) && !/36\.9 s/.test(page(mo("b1", "Cal").graph!).seen) && /93\.1%/.test(page(mo("b3", "7D").graph!).seen), titleOf(mo("b1", "Cal")));

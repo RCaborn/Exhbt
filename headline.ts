@@ -18,6 +18,7 @@ import { claimsCause, softened, uncompared, withoutNumber } from "./soft";
 import { chancePart, onChance, rowsNamed, type About } from "./chance";
 import { onlyDoubt } from "./draw/doubt";
 import { alike, cautious, claimsGap, couldBeChance, doubted, hardlyChance, heldBack, JOINTS, keeping, testCut } from "./sure";
+import { truer } from "./truer";
 import { written } from "./written";
 import { sentences, type Sentence } from "./text";
 
@@ -183,7 +184,7 @@ function testedAs(p: Copied, slots: Slots, paper?: Paper, seen?: Seen): Said {
   if (!p.tested) return {}; let t = squash(seen?.answer === "false" ? seen.better : p.tested).replace(/\.$/, ""); if (seen && (seen.answer === "unsure" || !t)) return { miss: `tested: ${seen.wrong || "the second look couldn't bear it out"}` }; const no = (why: string): Said => ({ miss: `tested: ${why}` }), fits = (s: string) => wordCount(s) <= PLOT_LIMITS.testedWords; if (LINK.test(t)) return no("it holds a link or markup");
   if (!fits(t)) { const cut = [...t.matchAll(/[,;]\s/g)].map((m) => t.slice(0, m.index)).filter((s) => fits(s) && wordCount(s) > 3).at(-1), kept = testCut(t, cut, fits); if (!kept) return no(`it is ${wordCount(t)} words`); t = kept; }
   const un = paper && !seen ? testUnproved(p, t, paper) : null; if (un) return no(`the write-up doesn't say "${un}"`); const odd = paper?.looks && !seen ? unread(p, t, paper) ?? miscounted(p, t, paper) : null; if (odd) return no(`nobody read it again, and the source never says "${odd}"`);
-  const tied = slots.apart(t, paper ? sizesIn(t, paper) : []); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
+  const kept = paper ? truer(t, paper.text, p.measure) : { line: t, sizes: [] }; if (fits(kept.line)) t = kept.line; const tied = slots.apart(t, paper ? [...sizesIn(t, paper), ...kept.sizes] : []); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
 }
 
 /** Code's own title says what is on the graph and claims nothing: "Time above 60 °C for each mug". */

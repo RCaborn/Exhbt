@@ -30,7 +30,7 @@ const SIZES: Record<string, number> = book({ k: 1e3, K: 1e3, M: 1e6, bn: 1e9 });
 export const sizeOf = (u?: string): number | undefined => (u ? SIZES[u] : undefined);
 /** "M" for "M" and "million", "bn" for "B", "bn" and "billion", "K" for "K" and "thousand". */
 export const sizeIn = (word: string): string | undefined => (/^(?:M|millions?)$/.test(word) ? "M" : /^(?:B|bn|billions?)$/i.test(word) && word !== "b" ? "bn" : /^(?:K|thousands?)$/.test(word) ? "K" : undefined);
-const PLAIN = ["%", "°C", "°", "deg", "degC", "K", "ppm", "ppb", "Hz", "kHz", "MHz", "Pa", "m/s", "m/s2", "km/h", "mph", "kg/m3", "g/cm3", "mol", "mM", "bpm", "dB", "$", "€", "£/hr", "GBP/hr", "kcal", "ml/kg/min", "mg/l", "mg/L", "g/l", "g/L", "lux", "wpm", "mmHg", "hPa", "°F", "rpm", "Nm", "s2/m", "s2", "m2", "m3", "mm2", "cm2", "cm3", "km2"];
+const PLAIN = ["%", "°C", "°", "deg", "degC", "K", "ppm", "ppb", "Hz", "kHz", "MHz", "Pa", "m/s", "m/s2", "km/h", "mph", "kg/m3", "g/cm3", "mol", "mM", "bpm", "dB", "$", "€", "£/hr", "GBP/hr", "kcal", "ml/kg/min", "mg/l", "mg/L", "g/l", "g/L", "lux", "wpm", "mmHg", "hPa", "°F", "rpm", "Nm", "s2/m", "s2", "m2", "m3", "mm2", "cm2", "cm3", "km2", "kbit/s", "Mbit/s", "Gbit/s"];
 const KNOWN = new Set(["pM", "nM", "µM", "mM", "cm-1", ...Object.keys(SIZED), ...PLAIN]);
 /** One letter is a unit only where a unit is written: in brackets, after a slash, or right after a number. */
 const LOOSE = new Set([...KNOWN].filter((u) => u.length > 1 || u === "%" || u === "£" || u === "°" || u === "$" || u === "€"));
@@ -47,6 +47,7 @@ export function normaliseUnit(u: string): string {
   if (/^£(m|million|millions)$/i.test(t)) return "£m";
   if (/^£(k|thousands?|000s?|'000s?)$/i.test(t)) return "£k";
   if (/^£(bn|billions?)$/i.test(t)) return "£bn";
+  const bits = /^([kmg])(?:bps|bits?\/s|b\/s|bits?ps)$/i.exec(t); if (bits && !/MB|GB|KB/.test(t)) return `${bits[1]!.toLowerCase() === "k" ? "k" : bits[1]!.toUpperCase()}bit/s`;
   if (t === "GBP/hr" || t === "£/h") return "£/hr";
   return t;
 }

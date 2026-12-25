@@ -21,29 +21,30 @@ const slots = (m: Settled, s: string) => s.replace(/\[([^\]]+)\]/g, (_, w: strin
 type Q = Record<string, unknown> & { mark?: string; title: string };
 const ask = (c: string, q: Q) => { const m = ms.get(c)!; return choose(m, { form: "", table: "T1", x: "", y: [], by: "", also: [], tested: "", line: "", names: [], ...q, title: slots(m, q.title), note: slots(m, String(q.note ?? "")), mark: q.mark ? id(m, q.mark) : "" }); };
 
-/* With no model: the form, the label over it, and what is picked out. No case may print a claim that code wrote. */
+/* With no model: the form, the label over it, and what is picked out. Since round eleven code says what its own marks show, with their numbers, wherever they bear it out, and only then does it leave the student alone (test/finding.mts); SAYS holds those. */
+const SAYS = new Set(["s4", "k3", "k4"]);
 const BARE: Record<string, [string, string | undefined, string, string]> = {
-  s1: ["marks", "names", "Noise for each room", "68 dB"], s2: ["marks", "names", "Loaf volume for each flour", "1,920 ml"], s3: ["marks", "pair", "Wait before and after for each clinic", "6"], s4: ["time", "run", "Sightings by year", "15"],
+  s1: ["marks", "names", "Noise for each room", "68 dB"], s2: ["marks", "names", "Loaf volume for each flour", "1,920 ml"], s3: ["marks", "pair", "Wait before and after for each clinic", "6"], s4: ["time", "run", "Sightings rose from 4 in 2015 to 19 in 2022", "15"],
   // Round four: a label says what is drawn as a person would say it, so "against" and the colon went from five of these.
   s5: ["time", "run", "pH by day", "4.4"], s6: ["cloud", "points", "Stretch and load", "40.0 mm"], s7: ["cloud", "points", "Trips by bus and buses an hour", "12"], s8: ["time", "run", "Gas by temp", "31 ml"],
   w1: ["time", "run", "Each station, Jan to Dec", "230 mm"], w2: ["time", "run", "Sales for each company, 2018 to 2023", "£578m"], w3: ["time", "run", "Height for each tray, Week 1 to Week 5", "17.2 cm"], w4: ["time", "run", "Grip for each patient, Visit 1 to Visit 4", "7.3 kg"],
   v1: ["shares", undefined, "Answers to “I feel rested in the morning”", "24%"], v2: ["shares", undefined, "Joined a club by “Where do you live?”", "70%"], v3: ["shares", undefined, "Reviews with theme delivery by stars", "53%"], g1: ["nothing", undefined, "Tomatoes per plant by feed", "−1.1"],
-  k1: ["cloud", undefined, "Air temperature and height above sea for each stop", "−0.63 °C"], k2: ["marks", undefined, "Hum after minus before for each desk", "−2.0 dB"], k3: ["marks", undefined, "Load by mix at 14 days", "32.4 kN"], k4: ["marks", undefined, "Hedging words per 10,000 words by year group", "40.8"],
+  k1: ["cloud", undefined, "Air temperature and height above sea for each stop", "−0.63 °C"], k2: ["marks", undefined, "Hum after minus before for each desk", "−2.0 dB"], k3: ["marks", undefined, "Load rose from 25.3 kN at 7 days to 40.2 kN at 56 days", "32.4 kN"], k4: ["marks", undefined, "Hedging words per 10,000 words averaged 40.8 for first year and 27.8 for third year", "40.8"],
 };
 for (const [c, [form, small, title, mark]] of Object.entries(BARE)) {
   const o = choose(ms.get(c)!), r = o.graph?.recipe, f = r?.facts.find((q) => q.id === r.mark);
-  is(`${c} no model: ${title}, ${mark}`, r?.form === form && r.small === small && say(o) === title && f?.text === mark && o.origin === "code" && o.questions.includes(TITLE_ASK), `${show(o)} mark ${f?.text}`);
+  is(`${c} no model: ${title}, ${mark}`, r?.form === form && r.small === small && say(o) === title && f?.text === mark && o.origin === "code" && o.questions.includes(TITLE_ASK) !== SAYS.has(c), `${show(o)} mark ${f?.text}`);
   is(`${c} its recipe parses and it draws at 720 and 340`, !!r && RecipeSchema.safeParse(r).success && [720, 340].every((w) => draw(o.graph!, w).startsWith("<")));
 }
 /* What round two printed wrongly, on other subjects. */
 const seen = (c: string, w: number, q?: Q) => { const o = q ? ask(c, q) : choose(ms.get(c)!); return figure(o.graph!, [w], { id: "t" }).html.split('<div class="gx-sr">')[0]!.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "); };
 for (const w of [720, 340]) {
   is(`k1 ${w} the gradient says what it is for each of`, seen("k1", w).includes("−0.63 °C for each 100 m"), seen("k1", w));
-  is(`k3 ${w} the quiet line says which rows, and the line is named as the write-up names it`, /18 beams at 14 days/.test(seen("k3", w)) && /Design\s+asks for 28/.test(seen("k3", w)), seen("k3", w));
+  is(`k3 ${w} the quiet line says which rows, and the line is named as the write-up names it`, /18 beams (?:at 14 days|for Fifth ash)/.test(seen("k3", w)) && /14 days/.test(seen("k3", w)) && /Design\s+asks for 28/.test(seen("k3", w)), seen("k3", w));
   is(`k4 ${w} no name is cut at the comma in 10,000`, !/per 10 /.test(seen("k4", w)), seen("k4", w));
 }
 { const g = choose(ms.get("k2")!).graph!.recipe.guide; is("k2 a limit with no sign stands on the side the changes are", g?.side === "below" && g.name === "Smallest change trusted \u22120.5 dB", JSON.stringify(g)); }
-{ const o = ask("k3", { form: "marks", y: ["Load (kN)"], by: "Mix", mark: "mean Load, Fifth ash, Age 14 above 28", title: "The fifth ash mix cleared the design's load by [mean Load, Fifth ash, Age 14 above 28]" }); is("k3 a distance past a line can be marked and said", say(o) === "The fifth ash mix cleared the design's load by 4.4 kN" && o.graph!.recipe.facts.find((f) => f.id === o.graph!.recipe.mark)?.kind === "past", show(o)); }
+{ const o = ask("k3", { form: "marks", y: ["Load (kN)"], by: "Mix", mark: "mean Load, Fifth ash, 14 days above 28", title: "The fifth ash mix cleared the design's load by [mean Load, Fifth ash, 14 days above 28]" }); is("k3 a distance past a line can be marked and said", say(o) === "The fifth ash mix cleared the design's load by 4.4 kN" && o.graph!.recipe.facts.find((f) => f.id === o.graph!.recipe.mark)?.kind === "past", show(o)); }
 { const m = ms.get("k4")!, o = choose(m, { form: "marks", table: "T1", x: "", y: ["Hedging words per 10,000 words"], by: "Year group", mark: id(m, "mean Hedging words per 10,000 words, First year"), also: [id(m, "mean Hedging words per 10,000 words, Third year"), id(m, "difference: mean Hedging")], title: "Third years hedged less than first years", note: "", tested: "", line: "", names: [] }); is("k4 a small graph that would be the big one again is dropped", o.graph!.recipe.minis.length === 0 && say(o) === "Third years hedged less than first years", `${show(o)} ${JSON.stringify(o.graph!.recipe.minis)}`); }
 { const o = choose(ms.get("n1")!); is("n1 no number stated: no graph, one question, up to three to pick from", !o.graph && o.origin === "none" && o.questions.length === 1 && (o.options?.length ?? 0) >= 1 && o.options!.length <= 3, show(o)); }
 

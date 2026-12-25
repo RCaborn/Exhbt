@@ -29,13 +29,14 @@ import { allBut, aside, farRow } from "./apart";
 import { giver, notItsName, testsAnother, withoutIt, undrawn } from "./whose";
 import { bothSides, outOfSight, sidesOf } from "./sides";
 import { believable } from "./trust";
+import { finding, steady } from "./finding";
 
 /**
  * The model's answer, checked in the order recipe.ts lists. Each check passes, repairs, or hands
  * over to the engine's own choice. Nothing the model writes reaches the page unless it passed.
  */
 export type Miss = { id: CheckId; what: string };
-export type Outcome = { graph: Graph | null; origin: Recipe["origin"] | "none"; misses: Miss[]; /** At most three, in plain words, for the person. */ questions: string[]; /** Nothing in the write-up agrees with what the graph shows, so the person must look before it is published. */ unsure?: boolean; /** At most three small graphs to pick from, when nothing in the write-up points at one. */ options?: Graph[]; /** The person's own sentence about what is drawn, when the title was lost: something to start the title's box with. */ suggest?: string };
+export type Outcome = { graph: Graph | null; /** The answer's own title didn't stand and code wrote one, so the model is still worth asking again. */ lostTitle?: boolean; origin: Recipe["origin"] | "none"; misses: Miss[]; /** At most three, in plain words, for the person. */ questions: string[]; /** Nothing in the write-up agrees with what the graph shows, so the person must look before it is published. */ unsure?: boolean; /** At most three small graphs to pick from, when nothing in the write-up points at one. */ options?: Graph[]; /** The person's own sentence about what is drawn, when the title was lost: something to start the title's box with. */ suggest?: string };
 
 /** Quote marks and brackets a small model wraps round a whole value, taken off: `""` is empty and `"Site"` is Site. */
 const PAIRS: Record<string, string> = book({ '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019", "`": "`", "[": "]", "(": ")" });
@@ -280,11 +281,12 @@ export function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, sta
   const plainDates = v.form === "dated" && fact?.kind === "rows"; if (plainDates) fact = undefined;
   // The model's words made it a graph of the model's as much as of the code's.
   const kept = origin === "ai" || !!(w.title || w.note || w.tested), by = kept ? "ai" as const : "code" as const;
-  const g = compose(m, v, { mark: fact, statedMark: fact ? undefined : statedMark, ...((w.title || plainDates) && !fact && !statedMark ? { bare: true } : {}), ...(pick2.strong !== undefined ? { strong: pick2.strong } : {}), also, origin: by, ids: m.ids, line: line && first && itsName ? { key: first.key, name: line } : undefined, words: { title: w.title ?? "", note: w.note, tested: w.tested, names } });
+  const made = w.title || statedMark ? null : finding(m, v, fact, compose(m, v, { mark: fact, origin: by, ids: m.ids }).recipe.centre);
+  const g = compose(m, v, { mark: fact, statedMark: fact ? undefined : statedMark, ...((w.title || plainDates) && !fact && !statedMark ? { bare: true } : {}), ...(pick2.strong !== undefined ? { strong: pick2.strong } : {}), also, origin: by, ids: m.ids, line: line && first && itsName ? { key: first.key, name: line } : undefined, words: { title: w.title ?? made?.title ?? "", note: w.note, tested: w.tested, names } });
   g.recipe.origin = by === "code" ? "code" : misses.length || origin === "code" ? "ai-repaired" : "ai";
   const itself = w.title ? countsItself(m, w.title, { v, f: (fact ?? claimed)! }, fact ?? claimed) : null; if (itself) g.recipe.notes = [itself, ...(g.recipe.notes ?? [])];
-  const o = done(m, g, misses, [...(w.title ? [] : [TITLE_ASK]), ...disagree(m, v, w.used), ...questions].slice(0, PLOT_LIMITS.questions), unsure, fact);
-  return w.title ? o : withOwn(m, v, fact, o);
+  const o = done(m, g, misses, [...(w.title || made ? [] : [TITLE_ASK]), ...disagree(m, v, w.used), ...questions].slice(0, PLOT_LIMITS.questions), unsure, fact);
+  if (made && pick.title.trim()) o.lostTitle = true; return w.title ? o : withOwn(m, v, fact, o);
 }
 /** Why a note can't stand on this graph: it may say only what can be seen, at the place it points to. */
 function badNote(m: Settled, v: View, note: string, p: Picked, pick: Pick, title: string): string | null {
@@ -513,7 +515,14 @@ const onlyTable = (m: Settled, v: View) => { const t = tableOf(m, v.table)!; ret
  * what it found. Nothing less is drawn without being asked for. With the model's answer to hand, the
  * words that are still true of what is drawn are kept.
  */
-export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick): Outcome {
+/** "Got weaker as more was replaced", where every line falls all along as its scale rises. */
+const goes = (m: Settled, v: View, s: string): boolean => { const p = s.split(/\s+(?:as|when|with)\s+/), unit = colOf(tableOf(m, v.table)!, v.y[0])?.unit, a = p.length === 2 ? moves(p[0]!, unit) : [], b = p.length === 2 ? moves(p[1]!) : []; return a.length === 1 && b.length === 1 && b[0]!.way === 1 && !causes(s) && a[0]!.way === steady(m, v, v.mark); };
+/** The title an answer gave its own picture, where it is just as true of code's: the answer's numbers are averages of what is drawn, it types no number itself, and no check turns it down. */
+type Title = { title: string; values: readonly string[] };
+const named = (m: Settled, v: View, titles: readonly Title[]): string | undefined => { const t = tableOf(m, v.table)!, drawn = new Set(visible(m, v).map((f) => f.text.replace(/[^\d.]/g, ""))); return titles.find(({ title: s, values }) => s && v.mark && values.length > 1 && values.every((q) => drawn.has(q.replace(/[^\d.]/g, ""))) && !/[\d{}]/.test(s) && wordCount(s) <= PLOT_LIMITS.titleMost && moves(s, colOf(t, v.y[0])?.unit).length > 0 && !UNSAID.test(s) && (goes(m, v, s) || !claim(m, s, { v, f: v.mark }, [], [])))?.title; };
+/** The write-up's own sentence, unless it gives a number the picture hasn't got: "from 19 before" over the afters alone. It is then only offered, as a start. */
+const seenIn = (s?: string): string | undefined => (s && !/\{S\d+\}/.test(s) && !/\d/.test(s.replace(/\{F\d+\}/g, "").replace(/\b(?:1[5-9]|20)\d\d\b/g, "")) ? s : undefined);
+export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick, titles: readonly Title[] = []): Outcome {
   const gives = (v: View) => v.form === "nothing" && !!v.mark?.unclear || tableOf(m, v.table)!.made && v.form === "dated" || onlyTable(m, v) || visible(m, v).some((f) => f.meets.some((h) => h.q >= 0.3 && h.s.figs + (h.s.of ? 2 : 0) > 0 && found(m, h.s) && creditOf(f) > 0.25));
   const v = m.views.slice(0, 6).find((q) => q.mark && gives(q)), q: string[] = [];
   if (!v) return bySimple(m, misses, pick);
@@ -521,7 +530,8 @@ export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick): Outcome {
   if (pick) { const f = m.facts.find((x) => x.id === pick.mark.toUpperCase()), mark = f && visible(m, v).includes(f) ? f : v.mark, t = tableOf(m, v.table)!, cols = [pick.x, ...pick.y, pick.by].filter((n) => n && !/^none$/i.test(n)).map((n) => findCol(t, n)?.name ?? null);
     // A note about something that isn't in the picture has nothing to stand beside.
     const other = !!pick.y.length && !!v.y.length && !pick.y.some((n) => findCol(t, n)); return finish(m, other ? { ...pick, note: "" } : pick, v, mark, undefined, [], misses, cols, "code", q); }
-  return withOwn(m, v, v.mark, done(m, compose(m, v, { origin: "code", ids: m.ids }), misses, [TITLE_ASK, ...q]));
+  const says = named(m, v, titles) ?? seenIn(own(m, v, v.mark)?.title) ?? finding(m, v, v.mark, compose(m, v, { origin: "code", ids: m.ids }).recipe.centre)?.title;
+  return withOwn(m, v, v.mark, done(m, compose(m, v, { origin: "code", ids: m.ids, ...(says ? { words: { title: says, names: {} } } : {}) }), misses, [...(says ? [] : [TITLE_ASK]), ...q]));
 }
 export function bySimple(m: Settled, misses: Miss[] = [], pick?: Pick): Outcome {
   const all = few(m), g = all && all.recipe.y.some((id) => { const s = m.sid(id); return !!s && found(m, s); }) ? all : null, questions: string[] = [];

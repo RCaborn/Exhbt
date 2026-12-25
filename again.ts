@@ -8,7 +8,7 @@ import { wordCount } from "./choose";
 /** Whether the model's title, or the measure or the scale it asked for, was lost on the way to `outcome`. */
 export function lost(raw: Pick | unknown, o: Outcome, m: Settled): { title: boolean; view: boolean } {
   const { pick } = repairPick(raw), r = o.graph?.recipe, ready = m.ready.find((_, i) => pick.view === `V${i + 1}`);
-  const title = !r || o.questions.includes(TITLE_ASK), bent = o.misses.some((q) => ["shape", "table", "column", "fit", "small", "none", "mark", "centre", "claim"].includes(q.id) && !/^(title|note|tested|line): /.test(q.what));
+  const title = !r || o.questions.includes(TITLE_ASK) || !!o.lostTitle, bent = o.misses.some((q) => ["shape", "table", "column", "fit", "small", "none", "mark", "centre", "claim"].includes(q.id) && !/^(title|note|tested|line): /.test(q.what));
   const flat = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}%]+/gu, ""), asked = ready ? [...ready.y, ready.x ?? ""] : [...pick.y, pick.x], got = new Set(r ? [...r.y, r.x ?? "", r.by ?? ""].map((n) => flat(n)) : []);
   const wide = m.tables.some((t) => t.id.toLowerCase() === pick.table.toLowerCase() && t.turnedInto);
   return { title, view: !r || (bent && !wide && asked.some((n) => n && !/^none$/i.test(n) && !got.has(flat(n)))) };

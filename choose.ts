@@ -79,7 +79,7 @@ const numsOf = (t: Table) => t.cols.filter((c) => c.type === "number" && !c.made
 export const distinctOf = (c: Col, t: Table) => { const s = new Set<number>(); for (let i = 0; i < t.n && s.size < 5000; i++) if (t.keep[i] && has(c, i)) s.add(c.num ? c.num[i]! : c.lv![i]!); return s.size; };
 
 function viewsFor(m: Material, f: F): View[] {
-  const t = tableOf(m, f.table)!, y = f.cols[0], out: View[] = [], put = (v: Omit<View, "table" | "score">) => out.push({ ...v, table: t.id, score: 0 });
+  const t = tableOf(m, f.table)!, y = f.cols[0], out: View[] = [], /* "28: yes" and "28: no" of a column that only ever says 7 or 28 days are those two, by name. */ two = (n?: string) => { const c = colOf(t, n), on = c?.tests && c.made ? colOf(t, c.tests.on) : undefined; return on?.levels?.length === 2 && !/^(?:yes|no|y|n|true|false)$/i.test(on.levels[0]!) ? on.name : n; }, put = (v: Omit<View, "table" | "score">) => out.push({ ...v, ...(v.by ? { by: two(v.by) } : {}), table: t.id, score: 0 });
   if (f.kind === "rows" || !y) return out;
   if (t.turned || isSmall(t)) {
     const k = nameCol(t) ?? runCol(t), asks = [{ form: "marks" as Form, y: [y], by: k?.name }, ...(f.cols[1] && ["slope", "link", "fit"].includes(f.kind) ? [{ form: "cloud" as Form, x: f.cols[1], y: [y] }] : []), ...(nameCol(t) && t.n <= SMALL.points && numsOf(t).length === 2 && numsOf(t)[0]!.unit !== numsOf(t)[1]!.unit ? [{ form: "cloud" as Form, x: numsOf(t)[0]!.name, y: [numsOf(t)[1]!.name] }] : []), ...(m.pairs.get(t.id) ?? []).filter((p) => p.a === y || p.b === y).map((p) => ({ form: "marks" as Form, y: [p.a, p.b], by: k?.name }))];
@@ -208,7 +208,7 @@ export function markOf(m: Material, v: View, vis = visible(m, v)): F | undefined
   const t = tableOf(m, v.table)!;
   // Of two shares the write-up gives side by side, the first is the one it leads with.
   const first = (s: Said) => { const w = s.where[0]!, at = w.text.indexOf(s.text); return at < 0 ? 1 : at / w.text.length; };
-  const best = (l: F[]) => l.reduce<{ f?: F; s: number }>((a, f) => { const s = (creditOf(f) + 0.12 * f.pull) * (shows(v, f.kind) ?? 0) * (lift[f.kind] ?? 1) * (v.small === "pair" && !f.meets.length && f.parts?.[0]?.kind === "value" && f.parts[0].cols[0] === f.parts[1]?.cols[0] ? 0.2 : 1) * (v.by && !f.conds.length && !f.parts ? 0.8 : 1) * (v.form === "shares" && !f.conds.some((c) => c.col === v.x || colOf(t, c.col)?.spans?.on === v.x) && f.over === undefined ? 0.4 : 1) * (v.form === "shares" && colOf(t, v.y[0])?.tests && !f.conds.some((c) => c.col === v.y[0] && c.value === yesOf(colOf(t, v.y[0])!)) ? 0.3 : 1) * (f.conds.some((c) => { const g = colOf(t, c.col); return g?.ordered && !g.from && (g.spans || g.levels!.length === 2 || g.num) && g.levels![0] !== c.value; }) ? 1.2 : 1) * (v.form === "shares" && f.meets[0] ? 1 + 0.03 * (1 - first(f.meets[0].s)) : 1); return s > a.s ? { f, s } : a; }, { s: 0 }).f;
+  const best = (l: F[]) => l.reduce<{ f?: F; s: number }>((a, f) => { const s = (creditOf(f) + 0.12 * f.pull) * (shows(v, f.kind) ?? 0) * (lift[f.kind] ?? 1) * (v.small === "pair" && !f.meets.length && f.parts?.[0]?.kind === "value" && f.parts[0].cols[0] === f.parts[1]?.cols[0] ? 0.2 : 1) * (v.by && !f.conds.length && !f.parts ? 0.8 : 1) * (v.form === "shares" && !f.conds.some((c) => c.col === v.x || colOf(t, c.col)?.spans?.on === v.x) && f.over === undefined ? 0.4 : 1) * (v.form === "shares" && colOf(t, v.y[0])?.tests && !f.conds.some((c) => c.col === v.y[0] && c.value === yesOf(colOf(t, v.y[0])!)) ? 0.3 : 1) * (f.conds.some((c) => { const g = colOf(t, c.col); return g?.ordered && !g.from && !!g.levels && (g.spans || g.levels.length === 2 || g.num) && g.levels[0] !== c.value; }) ? 1.2 : 1) * (v.form === "shares" && f.meets[0] ? 1 + 0.03 * (1 - first(f.meets[0].s)) : 1); return s > a.s ? { f, s } : a; }, { s: 0 }).f;
   // A row far off the line is what the reader will ask about, so it is the one picked out.
   if (v.form === "cloud") { const far = vis.find((f) => f.kind === "min" && f.conds.length === 1 && f.conds[0]!.op === "=" && f.n === 1); if (far && vis.some((f) => f.kind === "slope" && f.conds.some((c) => c.op === "!=") && f.meets.length)) return far; }
   const top = best(vis);
@@ -412,6 +412,12 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   };
   return { recipe, data };
 }
+/** Rows nobody wrote: everybody was measured at every step, and one person's last two steps have no row at all. Nothing where the steps weren't the same for all. */
+function absent(t: Table, x?: Col): number {
+  if (!x || !(x.num || x.lv) || t.made || t.n > 20_000) return 0; const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && has(x, i)), key = (i: number) => (x.num ? x.num[i]! : x.lv![i]!), S = new Set(rows.map(key)); if (S.size < 3 || S.size > 60) return 0;
+  for (const who of t.cols) { if (who === x || who.made || who.type !== "label" && !(who.type === "group" && (who.levels?.length ?? 0) > 5)) continue; const per = new Map<string, Set<number>>(); let twice = false; for (const i of rows) { if (!has(who, i)) continue; const q = who.raw[i]!, p = per.get(q) ?? per.set(q, new Set()).get(q)!; if (p.has(key(i))) { twice = true; break; } p.add(key(i)); } if (twice || per.size < 6) continue; const sizes = [...per.values()].map((p) => p.size), gone = per.size * S.size - sizes.reduce((a, b) => a + b, 0); return gone && sizes.filter((n) => n === S.size).length >= per.size * 0.9 ? gone : 0; }
+  return 0;
+}
 /** Rows with a place on the graph and no value to put there, said in a line: "Hires is missing for March." */
 function missing(t: Table, v: View, told: string[]): string[] {
   if (t.turned || t.summary || v.form === "few" || t.n > 20_000) return [];
@@ -429,13 +435,14 @@ function missing(t: Table, v: View, told: string[]): string[] {
     const gone = all.filter((i) => !has(c, i) && !under.includes(i)); if (!gone.length || gone.length === all.length) continue;
     const k = gone.join(), had = lost.get(k), what = plainName(sayCol(t, n)); if (had) had.what.push(what); else lost.set(k, { gone, what: [what] });
   }
-  return [...out2, ...[...lost.values()].map(({ gone, what }) => { const w = `${cap(what.join(" and "))} ${what.length > 1 ? "are" : "is"} missing for`, row = t.rowName === "row" ? "reading" : t.rowName; return gone.length <= 2 && v.small && by ? `${w} ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.` : `${w} ${gone.length < 100 ? inWords(gone.length) : plainNumber(gone.length, 0)} ${gone.length === 1 ? row : many(row)}.`; })];
+  const never = v.only.length || v.small ? 0 : absent(t, colOf(t, v.x));
+  return [...out2, ...[...lost.values()].map(({ gone, what }) => { const w = `${cap(what.join(" and "))} ${what.length > 1 ? "are" : "is"} missing for`, row = t.rowName === "row" ? "reading" : t.rowName; return gone.length <= 2 && v.small && by ? `${w} ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.` : `${w} ${gone.length + never < 100 ? inWords(gone.length + never) : plainNumber(gone.length + never, 0)} ${gone.length + never === 1 ? row : many(row)}.`; })];
 }
 /** The before-and-after column that stands for this across column: the one the finding is about, or the first. */
 export const stageOf = (t: Table, x: Col, vis: F[], mark?: F) => t.cols.find((c) => c.spans?.on === x.name && vis.some((f) => f.conds.some((q) => q.col === c.name) && (mark?.conds.some((q) => q.col === c.name) || mark?.over === c.name))) ?? t.cols.find((c) => c.spans?.on === x.name);
 export const statedOf = (id: string, s: Said) => ({ id, text: s.text, value: s.value, ...(s.unit ? { unit: s.unit } : {}), ...(s.tail ? { tail: s.tail } : {}), ...(s.pm !== undefined ? { pm: s.pm } : {}), ...(s.of !== undefined ? { of: s.of } : {}), ...(s.name ? { name: s.name } : {}), quote: s.quote });
 export const strength = (s: Said) => (s.where.some((q) => new RegExp(`(design strength|target|limit|threshold|goal|pass mark|guideline|standard)[^.]{0,60}\\b${s.text.replace(/[^\d.]/g, "").replace(".", "\\.")}`, "i").test(q.text)) ? 10 : 0) + s.weight;
-const saysMean = (vis: F[], mark?: F) => (mark && (ofKind(mark, "median") || ofKind(mark, "p95")) ? false : (mark && ofKind(mark, "mean")) || vis.some((f) => f.kind === "mean" && f.meets.length));
+export const saysMean = (vis: F[], mark?: F) => (mark && (ofKind(mark, "median") || ofKind(mark, "p95")) ? false : (mark && ofKind(mark, "mean")) || vis.some((f) => f.kind === "mean" && f.meets.length));
 export const inReach = (rows: number[], c: Col, v: number) => { let lo = Infinity, hi = -Infinity; for (const i of rows) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return v >= lo - (hi - lo) * 0.6 && v <= hi + (hi - lo) * 0.6; };
 const repeats = (t: Table, c: Col) => { const d = distinctOf(c, t); return d <= 24 && t.n >= d * 2.5; };
 const rowSaid = (t: Table, f: F) => { const i = [...Array(t.n).keys()].find((k) => f.conds.every((c) => holds(colOf(t, c.col)!, k, c))), l = t.cols.find((c) => c.type === "label"); return i !== undefined && l ? l.raw[i]! : "one row"; };
