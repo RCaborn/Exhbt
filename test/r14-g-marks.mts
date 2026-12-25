@@ -66,6 +66,34 @@ for (const [who, many, what] of [
   );
 }
 
+// Seventeen bridges by year in a file that calls them by name: nothing in it says that a mark is anything but a bridge.
+{
+  const heads: Row = ["Name", "Opened", "Rail or road"],
+    rows = Array.from(
+      { length: 17 },
+      (_, i): Row => [`${["Upper", "Old", "Market", "Quay"][i % 4]} crossing ${i + 1}`, 1890 + i * 7, i % 3 ? "Rail" : "Road"],
+    ),
+    m = await readAll([csv("data.csv", [heads, ...rows])]),
+    g = {
+      recipe: {
+        v: 1,
+        table: m.tables[0]!.id,
+        title: "Rail came first",
+        minis: [],
+        facts: [],
+        stated: [],
+        from: { kind: "file", file: "data.csv" },
+        origin: "ai",
+        misses: [],
+        form: "marks",
+        y: ["Opened"],
+        names: { row: "bridge", rows: "bridges", Opened: "Year opened" },
+      },
+      data: { rows: 17, cols: [{ name: "Opened", type: "number", dp: 0, v: rows.map((r) => r[1] as number) }] },
+    } as never;
+  is("bridges stay bridges", wrongMark(g, m, "") === null && /17 bridges/.test(figure(g, [720]).html));
+}
+
 is("players by code", codedPeople(["P01", "P02", "P14"], "player"));
 is("pupils by number", codedPeople(["Pupil 1", "Pupil 2"], "pupil"));
 is("runners by letter and number", codedPeople(["R7", "R12"], "runner"));

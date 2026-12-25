@@ -36,6 +36,8 @@ export function wrongMark(g: Checked, m: Material, text: string): { said: string
   // Three repeats of ten mixes are thirty repeats: a short run of numbers or letters is counted again in each of them, and names nobody.
   const c = t.cols.find((q) => !q.made && one(squash(q.name.replace(/_+/g, " ")).replace(/\s(?:id|code|no|number|name)$/i, ""), said)),
     ids = new Set(c ? kept(t).map((i) => squash(c.raw[i] ?? "")) : []);
+  // Only a column of that noun with fewer names than there are marks says that the noun is wrong. A file without one says nothing about it.
+  if (!c || ids.size >= n * 0.9) return null;
   if (ids.size <= 6 && [...ids].every((q) => /^(?:\d{1,2}|[a-z])$/i.test(q))) return null;
   const is = markIs(t, text, said.split(" ").at(-1)!);
   // Only where the marks are as many as the rows: a picture of one mark for each thing has its things already.
