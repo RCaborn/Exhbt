@@ -1,5 +1,5 @@
 import { wordsOf, type Word } from "./alike";
-import { denied, type On } from "./denies";
+import { denied, eachBorne, type On } from "./denies";
 import { along, onIt, reckoner, SETTING } from "./elsewhere";
 import { squash, unitFactor } from "./num";
 import type { Paper } from "./paper";
@@ -220,7 +220,9 @@ export function unproved(p: Copied, title: string, paper?: Paper, others: string
   // A change that is below nothing on every row fell, and one that is above it on every row rose.
   if (f.shape === "dots" && (f.signed || f.sense)) for (const u of claimWords(t)) { const v = f.V.flat().filter((x): x is number => x !== null), up = RISES.test(u.word), down = FALLS.test(u.word); if (!up && !down || inName(u.at, u.at + u.word.length) || !v.length) continue; const low = v.every((x) => x <= 0) || f.sense < 0, high = v.every((x) => x >= 0) && f.sense >= 0; const c = all.find((x) => x.at <= u.at && x.at + x.s.length > u.at), whose = c?.rows.length === 1 ? f.V[c.rows[0]!]![0] : undefined; if (whose !== undefined && whose !== null && f.signed) { if (up === whose > 0) sure.add(u.at); else add(u.word, true, "way"); } else if (low || high) { if (up === high) sure.add(u.at); else if (dirs(f, t).length <= 1) add(u.word, true, "way"); } }
   const borne: [number, number][] = []; for (const c of all) { const k = ofLimit(p, f, c, t, paper); if (k === null) continue; if (k) borne.push([c.at, c.at + c.s.length]); for (const u of claimWords(t)) if (u.at >= c.at && u.at < c.at + c.s.length && (OVER.test(u.word) || UNDER.test(u.word) || MEETS.test(u.word) || /^(?:fail|won|worked|succeed)/i.test(u.word))) { if (k) sure.add(u.at); else add(u.word, true, "way"); } if (!k && !out.length) add(c.s.trim(), true, "way"); }
-  const own = readings(p, f, m, all, t), claims = claimWords(t); for (const [at, ok] of own) { if (ok) sure.add(at); else add(/^[A-Za-z]+/.exec(t.slice(at))?.[0] ?? t, true, "way"); }
+  // "Fell at both desks": each of the two was asked, and that settles the word whatever the other rows did.
+  const claims = claimWords(t); for (const c of all) if (eachBorne(f, m, c)) for (const d of dirs(f, c.s)) for (const u of claims) if (u.at >= c.at && u.at < c.at + d.end && u.at + u.word.length > c.at + d.at) sure.add(u.at);
+  const own = readings(p, f, m, all, t); for (const [at, ok] of own) { if (ok || sure.has(at)) sure.add(at); else add(/^[A-Za-z]+/.exec(t.slice(at))?.[0] ?? t, true, "way"); }
   const strong = SURE.exec(t); if (strong && R && !NOTS.test(t.slice(0, strong.index)) && !R.lines.some((l) => SURE.test(l.text) && !UNSURE.test(l.text) && mine.filter((w) => l.words.some((q) => is(w, q))).length > 1)) add(strong[0], false, "way");
   for (const u of claims) {
     if (sure.has(u.at) || out.some((d) => d.word === u.word) || inName(u.at, u.at + u.word.length) || !TOPS.test(u.word) && !/er$/i.test(u.word) && wordsOf(p.measure).some((x) => x.w.length > 3 && x.w.slice(0, 4) === u.word.toLowerCase().slice(0, 4) && !["more", "less", "over"].includes(x.w.slice(0, 4)))) continue; const odd = unseen(t, m.ents, graph), s = paper ? bySource(t, u, paper, f, odd, tell) : 0, pace = (SIDE.get(u.word.toLowerCase()) ?? []).some(([a]) => a === "pace"), r = !(pace && (f.shape === "shares" || f.sort !== "time" && f.sort !== "speed")) && !(f.V.flat().some((v) => v !== null && v < 0) && /^(?:least|most|less|more)$/i.test(u.word)) && byRows(p, t, u, on), when = /^(?:before|after|first|last|up|down|over|under|above|below)$/i.test(u.word); tell?.(`   ${u.word} rows ${flips(p, t, u, on).join(" | ")} source ${s} unseen ${odd.join(" ")}`);
