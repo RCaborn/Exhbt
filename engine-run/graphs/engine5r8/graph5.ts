@@ -14,7 +14,7 @@ import type { Made, Told } from "./forms/types";
 import { isOffer, named } from "./offers";
 import { deep, fromFile, saidLarge, onlyHere, unseen } from "./every";
 import { withOut } from "./out";
-import { exceptNamed, marksOf, means, onlyTitle, tallied, type Around, type Fault } from "./means";
+import { bears, exceptNamed, marksOf, means, onlyTitle, tallied, type Around, type Fault } from "./means";
 import { mend } from "./mend";
 import { paperOf, planOf as sent, type Paper } from "./paper";
 import { plain, spoken } from "./plain";
@@ -284,7 +284,7 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   const took = offerIn(second, paper) ?? offerIn(answer, paper), named1 = took && under(took.a, took.list, true, door); if (named1) return named1;
   /** What an answer gave can't be drawn: every other picture code can draw of these files is held against its words, and only one that bears the title out is taken. Then code's own choice. */
   const last = (): Drawn => {
-    const left = (paper?.offers ?? []).filter((o) => !took?.list.includes(o)); if (left.length) for (const a of [second, answer]) { const f = a === undefined ? null : safe<ReturnType<typeof mend>>(misses, "the answer", () => mend(a), null), d = f?.title && f.kind !== "none" ? under(f, left, false, { ...door, kept: { failed: false, faults: [] } }) : null; if (d) { misses.push({ id: "offer", what: "what the answer gave can't be drawn, and a picture of the files bears its title out" }); return d; } }
+    const left = (paper?.offers ?? []).filter((o) => !took?.list.includes(o)); if (left.length) for (const a of [second, answer]) { const f = a === undefined ? null : safe<ReturnType<typeof mend>>(misses, "the answer", () => mend(a), null), d = f?.title && f.kind !== "none" ? under(f, left, false, { ...door, kept: { failed: false, faults: [] } }) : null; if (d?.every && bears(d.every, f!.title)) { misses.push({ id: "offer", what: "what the answer gave can't be drawn, and a picture of the files bears its title out" }); return d; } }
     return own();
   };
   let { best, many } = better(paper, answer, second, misses);
