@@ -16,7 +16,7 @@ import type { Line } from "../draw/scene";
  */
 type Row = { name: string; n: number; /** Its lines of the data. */ at: number[]; apart: boolean; /** Said nothing that could be counted: these aren't among the people the counts are out of. */ silent: boolean; k: number };
 type Rank = { rows: Row[]; foot: Row[]; every: Row[]; all: number; several: boolean; few: number; /** Whether the title is about those few. */ sum: boolean; lead: Set<number>; raw: boolean };
-const KINDS = 16, FIRST = 12, MOST = 720, WHOLE = 2600;
+const KINDS = 16, FIRST = 12, MOST = 750, WHOLE = 2600;
 
 const keysIn = (g: Graph): string[] => g.r.facts.filter((f) => f.key && g.r.title.includes(`{${f.id}}`)).map((f) => f.key!), of = (g: Graph, n = 2): string => plural(set(g, "of", "case"), n), kinds = (g: Graph, n = 2): string => (n === 1 ? set(g, "kind", "kind") : set(g, "kinds", "kinds"));
 function rank(g: Graph): Rank {

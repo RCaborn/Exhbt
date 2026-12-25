@@ -57,7 +57,7 @@ const wordy = (c: Col): boolean => !c.made && (c.type === "label" || c.type === 
 /** What parts a cell of several themes, where most of the parts come up again and again. */
 function listed(t: Table, c: Col, rows: readonly number[]): { sep: string; of: string[][] } | null {
   for (const sep of [";", "|", "\n", ",", "/"]) {
-    let of = rows.map((i) => (c.raw[i] ?? "").split(sep).map(squash).filter(Boolean)); if (of.filter((q) => q.length > 1).length < Math.max(3, rows.length * 0.08)) continue;
+    let of = rows.map((i) => (c.raw[i] ?? "").split(sep === "," ? /,(?!\d{3}(?!\d))/ : sep).map(squash).filter(Boolean)); if (of.filter((q) => q.length > 1).length < Math.max(3, rows.length * 0.08)) continue;
     if (sep === ",") of = joined(of); const n = new Map<string, number>(); for (const q of of) for (const p of q) n.set(fold(p), (n.get(fold(p)) ?? 0) + 1); const all = [...n.values()].reduce((a, b) => a + b, 0);
     if (n.size >= 4 && n.size <= 60 && [...n.values()].reduce((a, b) => a + (b >= 3 ? b : 0), 0) >= all * 0.8 && all >= n.size * 2.5 && of.flat().every((p) => p.length <= 70)) return { sep, of: of.map((q) => q.filter((p, k) => q.findIndex((x) => fold(x) === fold(p)) === k)) };
   }
@@ -81,13 +81,17 @@ function whole(c: Omit<Counted, "people" | "silent" | "notes" | "tally">, m: Mat
 /** What a cell says: the word its key gives for a code, and else what was typed. */
 const cellIn = (c: Col, i: number): string => { const k = c.lv && c.levels ? c.lv[i]! : -1; return k >= 0 ? c.levels![k]! : c.raw[i] ?? ""; };
 
+const twin = (t: Table, N: Col, c: Col, m: Material): boolean => { const own = new Set(N.raw.map(fold)); return m.tables.some((q) => { const n = q === t || q.made ? undefined : q.cols.find((k) => k.name === N.name), v = n && q.cols.find((k) => k.name === c.name); return !!v?.num && n!.raw.filter((r) => own.has(fold(r))).length >= own.size * 0.7 && kept(q).some((i) => { const at = N.raw.findIndex((r) => fold(r) === fold(n!.raw[i] ?? "")); return at >= 0 && c.num![at] !== v.num![i]; }); }); };
+
 export function count(t: Table, m: Material): Counted[] {
   const rows = kept(t), out: Counted[] = [], own = t.cols.find((c) => !c.made && c.type === "label" && new Set(c.raw).size === t.n);
   if (t.n >= 20) {
     const T = ticks(t, rows); if (T.length) { const c = whole({ how: "ticks", name: "", cols: T.map((c) => c.name), rows: settle(rows.flatMap((i) => T.flatMap((c) => { const v = squash(c.raw[i] ?? ""); return v && (YES.test(v) || fold(v) === fold(c.name)) ? [{ name: sayCol(t, c.name), i }] : []; }))) }, m, String, rows.length); if (told(c.tally, [c.people, rows.length], m)) out.push(c); }
+    // Two columns of the same names say who is linked to whom, and a list of links isn't a tally.
+    const set1 = (c: Col) => new Set(rows.map((i) => fold(c.raw[i] ?? "")).filter(Boolean)), linked = (c: Col): boolean => { const a = set1(c); return t.cols.some((q) => { if (q === c || q.made || !wordy(q)) return false; const b = set1(q), both = [...a].filter((w) => b.has(w)).length; return both >= 3 && both >= Math.min(a.size, b.size) * 0.5; }); };
     for (const c of t.cols.filter(wordy)) {
-      if (c === own) continue; const L = listed(t, c, rows);
-      if (L) { const q = whole({ how: "list", name: c.name, sep: L.sep, rows: settle(rows.flatMap((i, k) => L.of[k]!.map((name) => ({ name, i })))) }, m, String, rows.filter((i) => (c.raw[i] ?? "").trim()).length); if (told(q.tally, [q.people, rows.length], m)) out.push(q); continue; }
+      if (c === own || linked(c)) continue; const L = listed(t, c, rows);
+      if (L) { const q = whole({ how: "list", name: c.name, sep: L.sep, rows: settle(rows.flatMap((i, k) => L.of[k]!.map((name) => ({ name, i })))) }, m, String, rows.filter((i) => (c.raw[i] ?? "").trim()).length), v = real(q.tally).map((r) => r.n); if (v[0]! >= 1.25 * (v.at(-1) ?? 0) && told(q.tally, [q.people, rows.length], m)) out.push(q); continue; }
       const got = settle(rows.flatMap((i) => (c.raw[i] && (has(c, i) || APART.test(squash(c.raw[i]!))) ? [{ name: cellIn(c, i), i }] : []))), tally = tallied(got), v = real(tally); if (v.length < 6 || v.length > 400 || got.length < v.length * 2.5 || v.some((q) => q.name.length > 70) || !uneven(tally)) continue;
       // A line for each time somebody raised something: the person comes back, and never with the same thing twice.
       const id = own ? undefined : t.cols.find((q) => q !== c && !q.made && q.type !== "date" && PERSON.test(q.name.replace(/_/g, " ")) && (() => { const ids = new Set(got.map((r) => q.raw[r.i])), pairs = new Set(got.map((r) => `${q.raw[r.i]}|${fold(r.name)}`)); return ids.size >= 15 && got.length / ids.size >= 1.05 && got.length / ids.size <= 8 && pairs.size >= got.length * 0.97; })());
@@ -96,8 +100,13 @@ export function count(t: Table, m: Material): Counted[] {
     }
   }
   const N = namer(t); if (!N || rows.length < 8 || rows.length > 2500 || N.type === "date" || !names(N)) return out;
+  const whole1 = (c: Col): boolean => !c.made && !!c.num && !c.unit && !c.dp && c.type !== "date" && c !== N, siblings = t.cols.filter((c) => whole1(c) && c.type === "number").length;
   for (const c of t.cols) {
+    // Counts taken on several visits, or in several places, belong side by side: only their total is one count of each thing.
+    if (siblings > 3 && !/\b(?:totals?|all|sum|overall)\b/i.test(c.name)) continue;
     if (c.made || c.errorOf || !c.num || c.type === "date" || c.unit || c.dp || c === N) continue; const got = rows.flatMap((i) => (has(c, i) && !TOTAL.test(N.raw[i]!) ? [{ name: squash(N.raw[i]!), i, n: c.num![i]! }] : [])); if (got.length < 8 || got.some((r) => r.n < 0 || !Number.isInteger(r.n))) continue;
+    // "No." from 1 to 37 numbers the rows. And the same list counted in another table is a before and an after.
+    const v1 = new Set(got.map((r) => r.n)); if (v1.size === got.length && Math.max(...v1) - Math.min(...v1) === got.length - 1 || twin(t, N, c, m)) continue;
     const tally = tallied(got).filter((q) => q.n > 0), sum = tally.reduce((a, q) => a + q.n, 0), first = real(tally)[0]?.n ?? 0; if (sum < 20 || !uneven(tally) || real(tally).length < 8) continue; const head = squash(c.name.replace(/_/g, " ")), pct = t.cols.find((q) => q !== c && q.num && (q.unit === "%" || /%|\b(?:share|per ?cent\w*|proportion)\b/i.test(q.name)));
     // The table's own column of shares says what they are out of.
     const from = pct ? mid(got.flatMap((r) => (has(pct, r.i) && pct.num![r.i]! > 0 && r.n >= first / 3 ? [(100 * r.n) / (pct.num![r.i]! <= 1 && !/%/.test(pct.unit ?? "") ? pct.num![r.i]! * 100 : pct.num![r.i]!)] : []))) : 0, w = outOf(first, m, first), of = w && w.of < sum * 0.98 ? w.of : from && from < sum * 0.95 && from >= first ? Math.round(from) : 0;
