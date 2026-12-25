@@ -9,7 +9,10 @@ export const median = (v: number[]): number => {
     k = s.length >> 1;
   return s.length % 2 ? s[k]! : (s[k - 1]! + s[k]!) / 2;
 };
-export const far = (a: Rgb, b: Rgb): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+export const far = (a: Rgb, b: Rgb): number => {
+  const [r, g, u] = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  return Math.sqrt(r * r + g * g + u * u);
+};
 export const light = (c: Rgb): number => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
 /** How much colour there is in a colour: 0 for any grey. */
 export const chroma = (c: Rgb): number => Math.max(...c) - Math.min(...c);

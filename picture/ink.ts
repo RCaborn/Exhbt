@@ -30,7 +30,9 @@ export function inksIn(p: Picture, b: Box, ground: Rgb, solid = false): Ink[] {
     if (near) near.n += q.n;
     else out.push({ ...q });
   }
-  return out.filter((q) => q.n >= (far(q.colour, ground) < 45 ? 200 : 12)).slice(0, 16);
+  // The thin parts of a line are a fainter shade of its own ink, and aren't a second ink.
+  const shade = (q: Ink) => !solid && out.some((o) => o.n > q.n * 6 && far(o.colour, ground) > far(q.colour, ground) && alike(o.colour, q.colour, ground, false));
+  return out.filter((q) => q.n >= (far(q.colour, ground) < 45 ? 200 : 12) && !shade(q)).slice(0, 16);
 }
 
 const HUES: Record<string, number> = {
@@ -115,7 +117,9 @@ export function whose(p: Picture, a: PictureAnswer, inks: Ink[], ground: Rgb): {
     if (k === undefined) return void doubt.push(i);
     out[i] = inks[k]!;
     const q = speak[n]!,
-      top = (v: number[] | null) => (v ? v[k]! >= Math.max(...v) - 0.12 && v[k]! > 0.3 : null),
+      // A bar's end may wear a thick black outline. That black is no rival to a fill that was called another colour.
+      rival = inks.map((v) => !(a.kind.includes("bars") && v !== inks[k] && chroma(v.colour) < 45 && light(v.colour) < 60 && !/black/i.test(a.sets[i]!.colour))),
+      top = (v: number[] | null) => (v ? v[k]! >= Math.max(...v.filter((_, j) => rival[j])) - 0.12 && v[k]! > 0.3 : null),
       says = [q.name[k]! > 0.45, top(q.key), top(q.marks)],
       yes = says.filter((v) => v === true).length,
       no = says.filter((v) => v === false).length;

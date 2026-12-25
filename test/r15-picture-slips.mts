@@ -67,6 +67,8 @@ for (const [name, slip, f] of slips) {
   is("a small picture made bigger says its numbers are rougher", big.g.notes.some((n) => n.includes("made bigger")), big.g.notes);
   const plain = await go("few", () => {});
   is("an ordinary one doesn't", !plain.g.notes.some((n) => n.includes("made bigger")), plain.g.notes);
+  const week = await go("days", (a) => { a.bottom.title = ""; });
+  is("days along the bottom are called days where nothing is written under them", week.g.table?.head[0] === "Day", week.g.table?.head);
   const lost = await go("oddone", () => {});
   is("a dot in a colour nobody mentioned refuses the graph for that reason", lost.g.why.includes("left out"), lost.g.why);
   const ten = await go("fourticks", (a) => { for (const t of a.side.ticks) if (t.says !== "0") t.says += "0"; for (const m of a.marks) m.value *= 10; });

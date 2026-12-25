@@ -945,6 +945,12 @@ const heading = (s: string, or: string): string => squash(s).slice(0, 60) || or;
 
 function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
   const { a, bottom, side } = c;
+  // A key nobody placed leaves its own samples in the picture: a mark from each of two sets, side by side or one above the other, that no reading speaks of.
+  if (c.real.length > 1 && a.sets.every((s) => s.keyX === null || s.keyY === null)) {
+    const spoken = a.marks.map((m) => ({ set: m.set - 1, ...toldAt(c, m) })),
+      odd = readings.filter((r) => !spoken.some((m) => m.set === r.set && Math.abs(m.x - r.px) < c.p.w * 0.02 && Math.abs(m.y - r.py) < c.p.h * 0.05));
+    if (odd.some((r) => odd.some((o) => o.set !== r.set && (Math.abs(o.px - r.px) < 2 || Math.abs(o.py - r.py) < 2)))) return refuse("legend");
+  }
   if (a.kind !== "histogram" && a.kind !== "stacked bars") errorBars(c, readings, shapes);
   /* 1. What was read, drawn again and laid over the picture. */
   for (const r of readings)
@@ -1084,10 +1090,17 @@ const together = (v: number[], slack: number): number[] => {
   });
 };
 
+/** What a row of names is called where the axis has no title of its own. */
+const sortOf = (names: string[]): string => {
+  const all = (r: RegExp) => names.every((n) => r.test(n.trim()));
+  if (all(/^(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?$/i)) return "Month";
+  if (all(/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?$/i) || all(/^(?:\d{1,2} )?(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?(?: \d{1,2})?$/i)) return "Day";
+  return "Name";
+};
 function tableOf(c: Ctx, readings: Reading[], fine: Rings["fine"]): RawTable {
   const { a, p } = c,
     many = c.real.length > 1,
-    x = heading(a.bottom.title, c.bottom.kind === "names" ? "Name" : "Across"),
+    x = heading(a.bottom.title, c.bottom.kind === "names" ? sortOf(c.bottom.ticks.map((t) => t.says)) : "Across"),
     y0 = heading(a.side.title, "Value"),
     y = y0 === x ? `${y0} (up)` : y0,
     head = [x, y],

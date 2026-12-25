@@ -61,7 +61,7 @@ export function luck(seed: number): () => number {
 }
 const span = (t: Truth): number => {
   const y = [...t.marks.map((m) => m.y), ...(t.boxes ?? []).flatMap((b) => [b.low, b.high])];
-  return Math.max(...y) - Math.min(...y, t.kind.includes("bars") ? 0 : Infinity) || 1;
+  return Math.max(...y) - Math.min(...y, t.kind.includes("bars") ? Math.max(0, Math.min(...t.y.ticks.map((q) => labelNumber(q.says) ?? 0))) : Infinity) || 1;
 };
 /** Every place moved by up to `px` pixels and every reading by up to `part` of the axis. */
 export function shaken(t: Truth, seed: number, px = 8, part = 0.02): PictureAnswer {
