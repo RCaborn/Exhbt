@@ -50,6 +50,11 @@ export const pics: Record<string, Checked> = {}; const keep = (id: string, g: Ch
 { // Nothing of this kind: two columns that ask different things, and a plain list.
   const m = await material("shops.csv", [["Shop", "Has parking", "Sells bread", "Rent"], ...Array.from({ length: 30 }, (_, i) => [`S${i}`, i % 3 ? "Yes" : "No", i % 2 ? "Yes" : "No", 400 + i * 7])], "# Shops\n\nThirty shops.\n"); is("shops: nothing is offered", LIST.find((f) => f.id === "cases")!.offers(m.tables[0]!, m).length === 0, JSON.stringify(LIST.find((f) => f.id === "cases")!.offers(m.tables[0]!, m)));
 }
+{ // Library: a share that is one side of a time of day. The hours themselves say more than a strip would.
+  const T = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.floor((h % 1) * 60)).padStart(2, "0")}`, rows = Array.from({ length: 260 }, (_, i) => [i + 1, i % 2 ? "Staff" : "Student", T(i % 2 ? 9 + rnd() * 5 : 10 + rnd() * 8)]), n = (g: string) => rows.filter((r) => r[1] === g).length, k = (g: string) => rows.filter((r) => r[1] === g && Number(String(r[2]).slice(0, 2)) < 12).length;
+  const m = await material("loans.csv", [["Loan", "Who", "Time"], ...rows], `# Loans\n\nStaff made ${k("Staff")} of their ${n("Staff")} loans before noon, students ${k("Student")} of ${n("Student")}.\n`), p = plan({ title: "Staff borrowed before noon, students after", rowIs: "group" }, ["Before noon", "All loans"], [["Staff", k("Staff"), n("Staff")], ["Student", k("Student"), n("Student")]]);
+  is("loans: the readings behind the share are found, on a side of a line", !!paperOf(m).paper.found?.(p).b?.yes, JSON.stringify(paperOf(m).paper.found?.(p).b ?? null)?.slice(0, 200)); is("loans: a share along a measured scale is left to the scale", from("cases", p, m) === null);
+}
 { // One item or two is a count, and no answer.
   const m = await material("baskets.csv", [["Basket", "Shop", "Items"], ...Array.from({ length: 60 }, (_, i) => [i + 1, ["North", "South", "East"][i % 3], 1 + (i % 2)])], "# Baskets\n\nSixty baskets.\n"); is("baskets: one or two of a thing is no yes or no", LIST.find((f) => f.id === "cases")!.offers(m.tables[0]!, m).length === 0);
 }

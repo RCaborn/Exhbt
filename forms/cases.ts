@@ -38,7 +38,7 @@ const yesSaid = (p: Copied | null, levels: readonly string[] | undefined, yes: n
 
 function strips(p: Copied, paper: Paper): Parts | null {
   if (p.kind !== "shares" && p.unit !== "%" || p.rows.length < 2 || p.rows.length > 12) return null; const { b, a } = paper.found?.(p) ?? { b: null, a: null }; if (!b || !a || b.stat !== "share" || !b.yes || b.ofYes || !a.cells.length) return null;
-  const two = p.across.length === 2, of = p.rows.map((_, i) => a.cells.find((x) => x.i === i && x.j === (two ? 1 : 0))), w = a.t.cols.find((c) => c.name === b.y[0]); if (of.some((x) => !x) || !w?.levels || !w.lv || !two && p.across.length > 1) return null;
+  const two = p.across.length === 2, of = p.rows.map((_, i) => a.cells.find((x) => x.i === i && x.j === (two ? 1 : 0))), w = a.t.cols.find((c) => c.name === b.y[0]); if (of.some((x) => !x) || !w?.levels || !w.lv || w.cut /* The answer is a side of a line on a measured scale: every case can stand at its own place there, which says more. */ || !two && p.across.length > 1) return null;
   const yes = b.yes.map((l) => w.levels!.findIndex((q) => q.toLowerCase() === l.toLowerCase())), n = of.reduce((s, x) => s + x!.rows.length, 0); if (n <= NONE || n > MOST || yes.some((k) => k < 0)) return null;
   const is = of.flatMap((x, g) => x!.rows.map((i) => ({ i, g }))), on = is.map((q) => (yes.includes(w.lv![q.i]!) ? 1 : 0)); if (two && p.rows.some((r, g) => is.filter((q, k) => q.g === g && on[k]).length !== r.cells[0]?.v)) return null;
   const other = w.levels.length === 2 ? w.levels[1 - yes[0]!]! : "", said = yesSaid(p, w.levels, yes[0]!, w.name);
