@@ -414,7 +414,12 @@ export const pattern: Kin = {
       return !s.room.under(b) && s.room.free(b, 4);
     });
     if (spot) s.write("finding", words, spot[0], spot[1], "start", { halo: true });
-    else s.below.push(`${words.map((w) => w.text).join(", ")}.`);
+    else {
+      const both = (["apart", "wide"] as const).flatMap((k) =>
+        L[k] ? [`${number(L[k]![0], 4)}${xu ? ` ${xu}` : ""} ${k}${L[k]![1] ? ` (label ${number(L[k]![1], 2)})` : ""}`] : [],
+      );
+      s.below.push(both.length ? `Slits ${both.join(", ")}.` : `${words.map((w) => w.text).join(" ")}.`);
+    }
     for (const d of q.off.slice(0, 1)) s.callout("groups", [[{ text: "left out" }]], { x: x(d.x), y: y(d.y), r: 4 }, box, { near: 8, far: 80 });
     // The strip under it, on the same places: how far each reading stands from the curve.
     s.write("ground", [{ text: `What the curve missed${yu ? `, ${yu}` : ""}`, size: z, tone: "muted" as const }], 0, foot + 14);

@@ -323,8 +323,14 @@ function steady(g: Checked, title: string): string | null {
     ? "every line turned back before the end"
     : null;
 }
+/** The pictures of `family` hold their own runs, places and fits, so each says itself what of a title it can't bear out. */
+function kin(g: Checked, title: string): string | null {
+  if (g.recipe.form !== "family" || !g.data) return null;
+  const f = formOf("family")?.means(new Graph(g.recipe, g.data), { title } as Parameters<NonNullable<ReturnType<typeof formOf>>["means"]>[1]) ?? [];
+  return f.find((q) => q.rule === "M11")?.what ?? null;
+}
 export function gainsaid(g: Checked, title: string): string | null {
-  for (const f of [moved, steady, apart, few, through, mistaken, carried]) {
+  for (const f of [moved, steady, apart, few, through, mistaken, carried, kin]) {
     const why = f(g, title);
     if (why) return why;
   }

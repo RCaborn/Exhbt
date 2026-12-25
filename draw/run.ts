@@ -1,3 +1,4 @@
+import { levelsIn } from "../stretches";
 import { r1, radius } from "./marks";
 import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, seg, tickSize } from "./plane";
 import { keyed, noteLine, turned } from "./kit";
@@ -53,7 +54,9 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   const yt = log ? logTicks(lo, hi, 5) : ticks(lo, hi, 5),
     left = leftRoom(s, yt),
     mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean" || f.kind === "diff") ? "mean" : "median")) === "mean" ? mean : median,
-    told = by && s.words ? by.levels!.slice(0, 2).map((_, k) => fromTo(rows, X, Y[0]!, by.v!, k, mid, yc.dp ?? 0, yc.unit)) : [],
+    /* What went and came back is told by its levels, each over its own steps (stretches.ts), while the rows are the ones they came from. */
+    turn = s.words && r.set?.levelsN === g.n ? levelsIn((r.set.levels ?? []) as number[]) : [],
+    told = by && s.words && !turn.length ? by.levels!.slice(0, 2).map((_, k) => fromTo(rows, X, Y[0]!, by.v!, k, mid, yc.dp ?? 0, yc.unit)) : [],
     own = !by && ys.length > 1 && facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])) && s.words,
     ownW = own
       ? Math.max(
@@ -250,6 +253,43 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
         nameLine = (first) => s.lineName(r.guide!.name ?? f.text, d, box, 5, first);
       }
     }
+  }
+
+  // Before, soon after and at the end: a short dark line at each level, with its number over or under it.
+  if (turn.length && !log) {
+    s.said.push(`The short black lines are ${r.set!.levelsOf ? `${g.called(String(r.set!.levelsOf))}\u2019s` : "the"} averages`);
+    const dp = Number(r.set!.levelsDp ?? 0),
+      one1 = (by ? mids.find((q) => q.strong) : null)?.pts ?? [];
+    turn.forEach((l, j) => {
+      const half = Math.min(9, Math.abs(x(xs[0]! + gap) - x(xs[0]!)) * 0.3),
+        [a, b] = [x(l.from) - half, x(l.to) + half],
+        at = y(l.v);
+      s.line("finding", `M${r1(a)} ${r1(at)}H${r1(b)}`, "gx-run gx-s-ink");
+      s.room.line([a, at], [b, at], 2);
+      const t = unit(number(l.v, dp), yc.unit),
+        size = s.phone ? 17 : 21,
+        line = { text: t, size, weight: "f" as const },
+        w = s.m(t, size, "f"),
+        /* Off the side the line it belongs to comes from least. */
+        ups = one1.filter((q) => q[0] >= a - 2 && q[0] <= b + 2 && q[1] < at).length,
+        downs = one1.filter((q) => q[0] >= a - 2 && q[0] <= b + 2 && q[1] > at).length,
+        lower = j > 0 && turn[0]!.v > l.v ? ups >= downs : ups > downs,
+        spots = [0, 14, 28, 42, 56].flatMap((d) =>
+          [lower, !lower].flatMap((u) =>
+            [0.5, 0.15, 0.85].map((f) => ({
+              x: Math.max(left + 2, Math.min(right - w, a + (b - a) * f - w / 2)),
+              y: u ? at + 5 + d : at - size * LEAD - 3 - d,
+              w,
+              h: size * LEAD,
+            })),
+          ),
+        ),
+        spot =
+          spots.find((q) => q.y > top && q.y + q.h < foot && s.room.free(q, 2) && !s.room.under(q)) ??
+          spots.find((q) => q.y > top && q.y + q.h < foot && s.room.free(q, 1));
+      if (spot) s.write("finding", [line], spot.x, spot.y, "start", { halo: true });
+      else s.below.push(`${t} at ${number(l.from, xc.dp ?? 0)}${l.to > l.from ? ` to ${number(l.to, xc.dp ?? 0)}` : ""}.`);
+    });
   }
 
   // Where the finding is one of the level lines, its own number is the large one and the note stands with it.

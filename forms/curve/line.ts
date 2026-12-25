@@ -1576,7 +1576,7 @@ export const line: Kind = {
       return `${lit.length ? `The ${number(lit.length, 0)} dark dots (${set<string>(g, "litSaid", "")}) hold ${say(litShare(g), 0, "%")} of the ${set<string>(g, "of", "")}` : `Each dot is ${one1}`}.`;
     if (brief) return `${dots}.${joins || many}`;
     return C.length > 1
-      ? `${dots}.${joins || (g.r.names.name ? ` Each curve is one ${low(g.name("name"))}.` : "")}${C.length > 6 ? ` ${C.length} in all.` : ""}`
+      ? `${dots}.${joins || (g.r.names.name ? ` Each curve is one ${low(g.name("name"))}.` : "")}${C.length > 6 ? ` ${C.length} curves in all.` : ""}`
       : `${dots}${bar ? ", from the first pull to the break" : ""}.${joins}`;
   },
   speak(g) {
