@@ -10,7 +10,7 @@ for (const [mixed, want] of [
   [["Well", "Badly", "Very well", "Very badly"], "Very badly, Badly, Well, Very well"],
   [["Satisfied", "Neutral", "Strongly dissatisfied", "Dissatisfied"], "Strongly dissatisfied, Dissatisfied, Neutral, Satisfied"],
 ] as const)
-  is(`${want}`, ladder(mixed)?.join(", ") === want, ladder(mixed));
+  is(`${want}`, ladder(mixed)?.join(", ") === want, String(ladder(mixed)));
 /* Near misses: no scale among them. */
 for (const names of [
   ["Bus", "Bike", "Walk", "Car"],
@@ -20,7 +20,7 @@ for (const names of [
   ["Very safe", "Safe", "Safe", "Unsafe"],
   ["Often", "Weekly", "Never"],
 ])
-  is(`${names.join(", ")} make no scale`, ladder(names) === null, ladder(names));
+  is(`${names.join(", ")} make no scale`, ladder(names) === null, String(ladder(names)));
 
 for (const q of ["How safe do you feel at night?", "Would you use it again?", "How often do you cook at home", "Which bus do you take?"])
   is(`${q} asks`, isQuestion(q));
@@ -60,7 +60,9 @@ for (const [q, place, places, answers, who, plain] of [
   is(
     `${q}: a grid is offered`,
     !!o,
-    offersOf(m).map((x) => x.form),
+    offersOf(m)
+      .map((x) => x.form)
+      .join(),
   );
   if (!o) continue;
   const g = drawn("grid", m, { title: `${cap(who)} answered differently by ${place.toLowerCase()}` });
@@ -74,7 +76,7 @@ for (const [q, place, places, answers, who, plain] of [
     is(
       `${q}: the answers stand in order`,
       answers.every((_, i) => at[i]! >= 0),
-      at,
+      at.join(),
     );
     is(
       `${q}: those with no answer are ${who}`,
