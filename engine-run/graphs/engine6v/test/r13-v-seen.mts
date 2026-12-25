@@ -8,7 +8,11 @@ import { CASES as EVENS } from "./made-evens";
 import { CASES as CONTROL } from "./made-control";
 import { CASES as VOLCANO } from "./made-volcano";
 import { figure } from "../draw/figure";
+import { guess } from "../draw/text";
 import { asDrawn, marksOf, readLook } from "../draw/look";
+import { readAll } from "../read-all";
+import { csv, file } from "./book";
+import { LOOKS } from "./looks";
 import { end, is } from "./ok";
 
 const make = async (form: string, C: readonly { name: string; file: string }[], name: string, title?: string): Promise<Checked | null> => {
@@ -69,4 +73,23 @@ for (const [form, C, name] of [
 }
 is("one of them, and several", asDrawn("Each dot is 2 farms. Larger dots are more rain.", both) === "Each stroke or square is 2 farms. Larger strokes or squares are more rain.", asDrawn("Each dot is 2 farms. Larger dots are more rain.", both));
 is("near miss: a path's open dot is a dot in every theme", asDrawn("The track, from the open dot to the full one.", both) === "The track, from the open dot to the full one.");
+
+// In faces whose figures stand equally wide, a 1 takes twice the room ours does: "11" ran into the words after it.
+const songs = drawn(
+    "tree",
+    await readAll([
+      csv("linkage.csv", [["idx1", "idx2", "distance", "count"], [0, 1, 11, 2], [2, 3, 14, 2], [6, 4, 19, 3], [7, 5, 22, 3], [8, 9, 41, 6]]),
+      csv("songs.csv", [["song", "beats a minute"], ["Alder", 92], ["Briar", 95], ["Cedar", 140], ["Damson", 143], ["Elder", 99], ["Furze", 151]]),
+      file("report.md", "# Six songs\n\nWhich of my songs sound alike."),
+    ]),
+    { title: "Alder and Briar are the most alike, 11 apart", strong: ["Alder", "Briar"], rowIs: "song", rowsAre: "songs" },
+  ),
+  room = (name: string): number => {
+    const svg = songs ? layout(songs, 320, { id: "g", look: LOOKS.find((l) => l.name === name)!.look }).svg : "",
+      q = / x="([\d.]+)"[^>]*font-size="([\d.]+)"[^>]*>11<\/text><text[^>]* x="([\d.]+)"[^>]*>where Alder/.exec(svg);
+    return q ? (Number(q[3]) - Number(q[1])) / Number(q[2]) : NaN;
+  };
+is("an 11 in a face with even figures has its own room before the words", room("ledger") > 2 * 0.6, String(room("ledger")));
+is("near miss: in our own face, with its narrow 1, the words stay close", room("exhbt") < 1.05, String(room("exhbt")));
+is("the server's guess gives a figure what the look says", guess(1, 60)("1,511", 100, "f") >= 4 * 60 && guess(1, 60)("kJ", 100, "f") === guess(1)("kJ", 100, "f"));
 end();
