@@ -220,6 +220,9 @@ function twoSteps(names: readonly string[]): number[] | null {
     order = [...t].sort((a, b) => a - b);
   return cut.map((c) => rank.indexOf(at[head.indexOf(c![1]!)]!) * tails.length + order.indexOf(t[tails.indexOf(c![2]!)]!));
 }
+/** "8 kHz" for "8 kHz, spot 3", where all the rows are readings at the steps of one measure. */
+export const lastStep = (names: readonly string[], k: number): string | null =>
+  twoSteps(names) ? (cutStep(names[k]?.trim() ?? "")?.[1]?.trim() ?? null) : null;
 /** The rows in the order they are drawn. What came before is read before what came after, whichever is larger. Steps of a scale that the source has in order, either way, stay as they are; shuffled, they go from the lowest. */
 export function inOrder(names: readonly string[], rank: (i: number) => number): number[] {
   const all = names.map((_, i) => i),

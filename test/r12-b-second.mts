@@ -4,8 +4,9 @@
 import { end, is as check } from "./ok";
 import { graphOf, planOf } from "../graph5";
 import { bestStep, momentAt, stepsBy } from "../draw/aims";
-import { inOrder } from "../draw/order";
+import { inOrder, lastStep } from "../draw/order";
 import { layout, type Checked } from "../draw";
+import { figure } from "../draw/figure";
 import { explained, explains } from "../explained";
 import { cast, type Named } from "../forms/curve/naming";
 import { about } from "../forms/kit";
@@ -339,5 +340,41 @@ const words = (g: Checked, w: number) =>
     is(`${what} keep their order`, put(n).join("|") === n.join("|"), put(n));
   const N = ["Whitby (north)", "Whitby (south)", "Hull (north)", "Hull (south)", "Goole (north)", "Goole (south)"];
   is("towns go by size", put(N).join("|") !== N.join("|"));
+  is(
+    "how far a run goes",
+    lastStep(
+      A.flatMap((a) => [`${a}, north`, `${a}, south`]),
+      5,
+    ) === "40 cm",
+  );
+  is("towns go nowhere", lastStep(N, 5) === null);
+  // Too many rows to name them all: the word over the rest says how far they go.
+  const deep = ["5 cm", "10 cm", "20 cm", "40 cm", "60 cm", "80 cm", "100 cm", "120 cm"].flatMap((a) =>
+      ["plot one", "plot two", "plot three"].map((p) => `${a}, ${p}`),
+    ),
+    v = deep.map((_, i) => [(30 - i * 0.7).toFixed(1), (24 - i * 0.3).toFixed(1)]),
+    d = await graph(
+      [
+        file("soil.csv", `Place,Spring,Autumn\n${deep.map((n, i) => `"${n}",${v[i]!.join(",")}`).join("\n")}\n`),
+        file("report.md", "# Soil\n\nThe top of the soil dried out over the summer far more than the soil deeper down, in all three plots.\n"),
+      ],
+      {
+        kind: "pairs",
+        measure: "Water in the soil by weight, %",
+        across: ["Spring", "Autumn"],
+        rows: deep.map((name, i) => ({ name, values: v[i]! })),
+        rowIs: "reading",
+        rowsAre: "readings",
+        title: "Soil dried most near the top over the summer",
+      },
+    ),
+    g = d.plain;
+  is("the soil is drawn in pairs", g?.recipe.small === "pair", [g?.recipe.small, d.misses]);
+  if (g)
+    for (const w of [340, 720]) {
+      // The page itself counts its words, so it is the page that is asked.
+      const t = [...figure(g, [w]).html.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map((q) => q[1]!.replace(/<[^>]+>/g, "").trim());
+      is(`${w}: how far the rows without a name go`, /\d+ more, to 120 cm/.test(t.join(" ")), t);
+    }
 }
 end();
