@@ -33,6 +33,7 @@ const WAYS: Record<string, () => Promise<Form>> = {
   piles: async () => (await import("./piles")).piles,
   ranges: async () => (await import("./ranges")).ranges,
   scale: async () => (await import("./scale")).scale,
+  sets: async () => (await import("./sets")).sets,
   sift: async () => (await import("./sift")).sift,
   spans: async () => (await import("./spans")).spans,
   stay: async () => (await import("./stay")).stay,

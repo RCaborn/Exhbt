@@ -502,7 +502,7 @@ function side(s: Scene, g: Graph): void {
   s.h = y;
   under(
     s,
-    `The level line is each ${g.name("by")}’s ${per(g) ? "rate overall" : midSaid(g)}. ${part.says ? `Bracketed: the ${part.says}.` : ""}`.trim(),
+    `The level line is each ${g.name("by")}’s ${per(g) ? "rate overall" : midSaid(g)}. ${part.says ? `The bracket marks the ${part.says}.` : ""}`.trim(),
     true,
   );
   if (marks.some((m) => m.shade === "quiet")) under(s, `An open ring is ${an(one(g))} with no number in the file.`, true);

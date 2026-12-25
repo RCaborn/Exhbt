@@ -24,6 +24,7 @@ import { quarters } from "./quarters";
 import { ranges } from "./ranges";
 import { ranked } from "./ranked";
 import { scale } from "./scale";
+import { sets } from "./sets";
 import { sift } from "./sift";
 import { spans } from "./spans";
 import { stay } from "./stay";
@@ -39,6 +40,7 @@ import type { Form } from "./types";
 export const LIST: readonly Form[] = hold(
   ranges,
   course,
+  sets,
   stay,
   spans,
   pyramid,
