@@ -48,6 +48,11 @@ const none = [["a", "b"], ["x", 1], ["y", 2]] as (string | number)[][], said = (
   for (const [n, t, s] of [[3, "Light rose faster under pine than under ash", ["Pine"]], [4, "Oak let in more light than elm", ["Oak"]], [4, "Pine let in more light than oak and ash", ["Pine"]], [3, "Ash started brighter than pine", ["Ash"]]] as const) { const g = await pic(n, t, [...s]); is(`grey: ${t}`, !!g && grey(g) > 0, g ? String(grey(g)) : ""); if (n === 3) keeps(`grey, ${t}`, g, { spare: ["edit"] /* no number in the title to change */ }); }
   for (const [n, t, s] of [[3, "Pine let in the most light", ["Pine"]], [3, "Oak let in less light than the others", ["Oak"]], [3, "Pine let in more light than oak and ash", ["Pine"]], [3, "Light rose with distance", []]] as const) { const g = await pic(n, t, [...s]); is(`no grey: ${t}`, !!g && grey(g) === 0, g ? String(grey(g)) : ""); }
 }
+{
+  const pic = async (names: string[], lead: string) => { const m = await material("plates.csv", [["plate", "time (h)", "growth (mm)"], ...names.flatMap((k, j) => up(9).map((i) => [k, i * 4, r(2 + i * (3 - j * 0.5) + wob(i + j * 9, 0.2))]))], "# Mould on bread\n\nGrowth against time, a curve for each plate."), g = drawn("curve", m, { title: `Mould grew at its own pace on ${lead}`, strong: [lead] }); return g ? (figure(g, [720], { id: "v" }).html.match(/gx-s-quiet/g) ?? []).length : -1; };
+  for (const [n, l] of [[["Reference", "Rye", "Oat"], "Oat"], [["Control", "Salted", "Dried"], "Dried"], [["Wheat", "Placebo spray", "Vinegar"], "Vinegar"], [["White loaf", "Seeded", "Untreated"], "Seeded"]] as const) is(`yardstick grey: ${n.join(", ")}`, (await pic([...n], l)) > 0);
+  for (const [n, l] of [[["Rye", "Oat", "Wheat"], "Oat"], [["Control", "Salted", "Dried"], "Control"], [["Remote", "Local", "Standardised"], "Local"], [["Reference", "Rye", "Oat"], "Reference"]] as const) is(`no yardstick to grey: ${n.join(", ")}`, (await pic([...n], l)) === 0);
+}
 /* ---------------- times are nobody ---------------- */
 {
   const net = async (f: (i: number) => string, a = "from", b = "to") => linksOf((await material("n.csv", [["n", a, b], ...up(20).map((i) => [i, f(i), f(i + 1)])], "# Who is linked to whom\n\nA network of links.")).tables[0]!, await said("# Links"));

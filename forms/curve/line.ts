@@ -15,8 +15,9 @@ import type { Graph, Material, Offer, Scene, Table, Vouched } from "../types";
  */
 const ALONG = /\b(?:wave ?lengths?|wave ?numbers?|frequency|freq|strain|stretch|extension|elongation|displacement|deflection|volume|titrant|titre|added|voltage|potential|bias|current|dose|conc|concentration|log ?conc|dilution|temperature|temp|depth|distance|height|angle|two theta|2 ?theta|2\u03b8|theta|raman shift|shift|m\/z|mz|field|pressure|load|force|speed|rpm|time|elapsed|position|radius|ph|energy|mass|flow|humidity|light|intensity|substrate|epochs?|iterations?|x)\b/i, DOSE = /\b(?:dose|conc\w*|dilution|inhibitor|agonist|substrate)\b/i;
 
-/** Where a title sets one curve against another by name, the rest go grey, so that the two it speaks of are told apart from one that crosses them. */
-function asideOf(g: Graph): Set<number> { const C = curvesOf(g), hot = leadOf(g); if (C.length < 3 || C.length > 6 || hot.length !== 1) return new Set(); const T = ` ${titleOf(g).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `, set1 = C.filter((c) => hot.includes(c.k) || (c.name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [" "]).every((w) => T.includes(` ${w} `))); return set1.length < 2 || set1.length === C.length ? new Set() : new Set(C.filter((c) => !set1.includes(c)).map((c) => c.k)); }
+/** Where a title sets one curve against another by name, the rest go grey, so that the two it speaks of are told apart from one that crosses them. Where it names them all, the one the others are held against goes grey: the reference, the control. */
+const YARD = /\b(?:reference|controls?|placebo|standard|blank|untreated|baseline)\b/i;
+function asideOf(g: Graph): Set<number> { const C = curvesOf(g), hot = leadOf(g); if (C.length < 3 || C.length > 6 || hot.length !== 1) return new Set(); const T = ` ${titleOf(g).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `, set1 = C.filter((c) => hot.includes(c.k) || (c.name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [" "]).every((w) => T.includes(` ${w} `))); const rest = set1.length > 1 && set1.length < C.length ? C.filter((c) => !set1.includes(c)) : C.filter((c) => YARD.test(c.name) && !hot.includes(c.k)); return new Set(rest.map((c) => c.k)); }
 
 /* ---------------- a bar pulled until it breaks ---------------- */
 
