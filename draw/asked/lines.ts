@@ -6,6 +6,7 @@ import type { Graph, Line, Scene } from "../scene";
 import { dateShow, unit as withUnit } from "../text";
 import type { Mark } from "../../forms/types";
 import { written } from "../../written";
+import { normaliseUnit } from "../../num";
 import { clockText } from "../../clock";
 import { cutSaid, footNames, logSaid } from "./foot";
 import { waysOf, type At as Spot, type Way } from "./line-names";
@@ -31,6 +32,7 @@ import {
   ticksOn,
   type One,
   yearSaid,
+  unitOf,
 } from "./marks";
 
 /**
@@ -315,7 +317,11 @@ export function lines(s: Scene, g: Graph): Mark[] {
 const saidInTitle = (g: Graph, all: readonly One[]): Set<number> => {
   const dark = darkRows(g);
   return new Set(
-    written(titleOf(g)).flatMap((w) => {
+    written(titleOf(g)).flatMap((w, k, W) => {
+      // "At 80 to 96 cm" speaks of centimetres twice, and a reading of 80% is something else.
+      const next = W[k + 1],
+        unit = w.unit ?? (next && /^\s?(?:to|and|or|-|\u2013)\s?$/.test(titleOf(g).slice(w.end, next.at)) ? next.unit : undefined);
+      if (unit && unitOf(g) && normaliseUnit(unit) !== normaliseUnit(unitOf(g)!)) return [];
       const same = all.filter((m) => m.v !== null && (w.dp > 0 || Math.abs(w.v) >= 10) && said(g, m, true) === plain(w.v, w.dp)),
         own = same.filter((m) => dark.includes(m.row)),
         one = own.length ? own : same;

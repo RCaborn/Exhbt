@@ -1034,7 +1034,9 @@ export const fitted: Kind = {
       fam = famOf(g),
       many = several(g),
       far = set(g, "far", 0),
-      head = `${number(n, 0)}${far ? ` of ${number(n + far + L.reduce((k, l) => k + l.off.length, 0), 0)}` : ""} ${low(rows)}, one dot each`;
+      // One the fit leaves out is still there to see, as an open dot.
+      open = L.reduce((k, l) => k + l.off.length, 0),
+      head = `${number(far ? n : n + open, 0)}${far ? ` of ${number(n + far + open, 0)}` : ""} ${low(rows)}, one dot each`;
     if (fam === "filt") return brief ? "Dots are measured, the line is calculated." : `${head}. The line is what the design should do.`;
     if (fam === "arr" && brief && L[0]) {
       const v = tenMore(g, L[0]);

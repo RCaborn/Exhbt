@@ -11,6 +11,7 @@ import { number } from "./draw/text";
 import { limitSide, multiplying, noLine, runsDown, twoNames, unsaid } from "./asked-axes";
 import { momentOf } from "./asked-moment";
 import { markOf } from "./asked-one";
+import { raisedWords } from "./raised-words";
 import { asked as form } from "./forms/asked";
 import { read } from "./forms";
 import { callings, low, Ties } from "./forms/kit";
@@ -188,7 +189,8 @@ export function askedOf(
     // Everything dark is nothing dark: where the finding is about them all, the one the title names first is.
     ...(dark.length ? { strongs: dark.map((k) => n.names[k]!) } : {}),
   };
-  Object.assign(set, noteAt(p, n));
+  const noted = noteAt(p, n);
+  Object.assign(set, noted);
   if (p.kind === "whole" && parts.length > 1) {
     const mine = { recipe: base, data },
       sum = form.facts(read(mine)).find((f) => f.key.startsWith("sum:"));
@@ -198,12 +200,17 @@ export function askedOf(
   const said = worded(base, data, { title: p.title, note: p.note.text, tested: p.tested }, n, text, paper);
   if (isCant(said)) return said;
   const recipe = said.recipe;
-  const g: Checked = { recipe, data };
+  // A note about no one mark of the picture is still the student's own word on the numbers, and is kept with how they were read.
+  if (squash(p.note.text) && !noted.noteText && !new Ties(form.facts(read({ recipe: base, data })), text, "T1", callings(data)).tie(squash(p.note.text)).loose.length) {
+    const where = [p.note.on, p.note.at].map(squash).filter((w, k, all) => w && !(k === 0 && all[1] && n.names.length === 1));
+    recipe.notes = [...(recipe.notes ?? []), `${squash(p.note.text).replace(/\.$/, "")}${where.length ? ` (${where.join(", ")})` : ""}.`];
+  }
+  const g = raisedWords({ recipe, data }, copied);
   const second = tens && !atOnce && n.v.every((v) => v === null || v > 0);
   return {
     g,
     differs: copied || n.clock ? [] : differing(p, g, unit),
-    ...(second ? { how: { recipe: { ...recipe, set: { ...recipe.set, log: p.scale } }, data } } : {}),
+    ...(second ? { how: { recipe: { ...g.recipe, set: { ...g.recipe.set, log: p.scale } }, data: g.data } } : {}),
   };
 }
 
@@ -540,6 +547,20 @@ function dayFits(v: number, said: string): boolean {
     hour = /(?<!\d)(\d{1,2}):(\d{2})/.exec(said);
   return day && (!hour || (Number(hour[1]) === t.getUTCHours() && Number(hour[2]) === t.getUTCMinutes()));
 }
+const GAP = /\b(?:gaps?|missing|no (?:data|readings?|records?)|lost|stopped|break|off|dropped out|failed)\b/i,
+  DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+/** The last reading before a gap that a note is about. "Early Wednesday" is no reading's own time, and one stretch of that day has no readings in it. */
+function gapAt(n: Numbers, row: number, text: string, at: string): number | undefined {
+  const l = [...new Set(n.at!.v.filter((v, i): v is number => v !== null && n.v[i] !== null && n.row[i] === row))].sort((a, b) => a - b),
+    steps = l.slice(1).map((v, i) => v - l[i]!),
+    usual = [...steps].sort((a, b) => a - b)[steps.length >> 1] ?? 0,
+    day = DAYS.findIndex((d) => new RegExp(`\\b${d}\\b`, "i").test(at)),
+    date = parseDay(squash(at))?.d;
+  if (!GAP.test(text) || steps.length < 5 || (day < 0 && date === undefined)) return undefined;
+  const on = (v: number) => (date !== undefined ? Math.floor(v) === Math.floor(date) : new Date(Math.round(v * 864e5)).getUTCDay() === day),
+    holes = steps.flatMap((s, i) => (s > 1.8 * usual && (on(l[i]!) || on(l[i + 1]!)) ? [{ at: l[i]!, s }] : [])).sort((a, b) => b.s - a.s);
+  return holes.length && (holes.length === 1 || holes[0]!.s > 1.5 * holes[1]!.s) ? holes[0]!.at : undefined;
+}
 /** Which mark the note is on: its row, its place along the bottom, and, where the note is about one reading behind an average, that reading. With no such mark there is no note. */
 export function noteAt(p: Pick<AskedPlan, "note" | "kind">, n: Numbers): NonNullable<Recipe["set"]> {
   const { text, on, at } = p.note;
@@ -566,7 +587,7 @@ export function noteAt(p: Pick<AskedPlan, "note" | "kind">, n: Numbers): NonNull
         // "02:00, 10 November" leaves the year to the picture, where only one day and hour can be meant.
         days = [...new Set(n.at.v.filter((v): v is number => v !== null))],
         told = days.filter((v) => dayFits(v, at));
-      place = day !== undefined && n.at.v.includes(day) ? day : told.length === 1 ? told[0] : undefined;
+      place = day !== undefined && n.at.v.includes(day) ? day : told.length === 1 ? told[0] : gapAt(n, row, text, at);
     } else if (!steps && said !== undefined && n.at.v.some((v, i) => v === said && n.row[i] === row)) place = said;
   }
   const mine = n.v.flatMap((v, i) => (v !== null && n.row[i] === row && (place === undefined || !n.at || n.at.v[i] === place) ? [i] : [])),

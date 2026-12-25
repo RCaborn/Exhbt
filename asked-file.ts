@@ -5,6 +5,8 @@ import { mean, median } from "./draw/scale";
 import { number } from "./draw/text";
 import { plainName, squash } from "./num";
 import type { Paper } from "./paper";
+import { clockSaid, colons, timeOf, unclear } from "./clock";
+import { type Clock, written } from "./written";
 import type { Col, Table } from "./table";
 
 /** Readings drawn behind an average, at most. With more than this the averages stand alone. */
@@ -21,7 +23,8 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     t = tableOf(paper.m.tables, q.table);
   if (!t) return { cant: `There is no table called "${q.table}".` };
   const cols: Record<string, Col> = {},
-    Y: Col[] = [];
+    Y: Col[] = [],
+    text = ("wrote" in paper.m ? paper.m.wrote : undefined) ?? paper.m.text;
   for (const [said, part] of [...q.y.map((n) => [n, "y"] as const), ...(["x", "by", "over"] as const).map((n) => [q[n], n] as const)]) {
     if (!squash(said)) continue;
     const c = columnOf(t, said);
@@ -34,6 +37,18 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
       };
     if (part !== "y") cols[part] = c;
     else if (!Y.includes(c)) Y.push(c);
+  }
+  let clock: Clock | undefined, clockAt: "min" | undefined;
+  if (!["count", "share"].includes(q.how) && Y.length && Y.every(isClock)) {
+    const as = clockSaid(Y.flatMap((c) => c.raw), `${p.measure}. ${Y.map((c) => c.name).join(". ")}`, text);
+    if (!as) return unclear(Y[0]!.raw.find((r) => /:/.test(r)) ?? "");
+    Y.forEach((c, k) => (Y[k] = inClock(c, as)));
+    if (!squash(q.over) && !squash(q.times)) clock = as;
+  }
+  // "0:30", "1:00" and "2:00" along the bottom stand as far apart as they are.
+  if (cols.x && ["lines", "cloud"].includes(p.kind) && isClock(cols.x) && clockSaid(cols.x.raw, `${p.acrossName}. ${cols.x.name}`, text) === "min") {
+    cols.x = inClock(cols.x, "min");
+    clockAt = "min";
   }
   const { x, by, over } = cols,
     how = q.how || (Y.length ? "each" : "count"),
@@ -108,6 +123,8 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
       from: t.from,
       ...(unit && how !== "count" && how !== "share" ? { column: unit } : {}),
       called: { ...(x && !over1 ? { at: headed(x) } : {}), ...(Y.length === 1 && !over ? { v: headed(Y[0]!) } : {}) },
+      ...(clock ? { clock } : {}),
+      ...(clockAt ? { clockAt } : {}),
       notes: [
         ...(t.recast ?? []),
         ...(q.leaveOut.length
@@ -127,7 +144,9 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     },
     place = (v: number[]) => (A ? { at: { v, dp: A.dp, ...(A.date ? { date: true } : {}), ...(A.steps ? { steps: A.steps } : {}) } } : {});
   if (!rows.length) return { cant: "Nothing is left in the file once those rows are left out." };
-  const cells = groupsOf(rows);
+  const cells = groupsOf(rows),
+    own = over && ["average", "median", "sum"].includes(how) ? ownRates(cells.map((c) => c.is.map((e) => ({ v: top(e), u: under(e.i) }))), how, rate.times, `${text}\n${p.finding}`) : null;
+  if (own) base.notes.splice(base.notes.indexOf(base.notes.find((s) => s.startsWith("Each number is "))!), 1, `Each reading is ${listed(Y.map((c) => plainName(c.name)))} divided by ${plainName(over!.name)}${rate.times === 1 ? "" : `, times ${number(rate.times)}`}. The numbers are the ${how === "median" ? "middle" : "average"} of those.${own.other ? ` The total of one divided by the total of the other gives other numbers.` : ""}`);
 
   if (how === "each") {
     const twice = p.kind === "cloud" || p.kind === "dates" ? undefined : cells.find((c) => c.is.length > 1);
@@ -138,7 +157,7 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     const v = rows.map(value);
     return { ...base, row: rows.map((r) => r.row), ...place(rows.map((r) => r.at)), v, dp: fine(v) };
   }
-  if (!over && (how === "average" || how === "median") && rows.filter((r) => value(r) !== null).length <= READINGS) {
+  if ((own || !over) && how !== "sum" && (how === "average" || how === "median") && rows.filter((r) => value(r) !== null).length <= READINGS) {
     const v = rows.map(value);
     return {
       ...base,
@@ -166,6 +185,10 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     const read = c.is.filter((e) => top(e) !== null && under(e.i) !== null),
       l = read.map((e) => top(e)!),
       sum = l.reduce((a, b) => a + b, 0);
+    if (own) {
+      const r = c.is.map(value).filter((v): v is number => v !== null);
+      return r.length ? (how === "median" ? median(r) : mean(r)) : null;
+    }
     if (over) {
       const u = read.reduce((a, e) => a + under(e.i)!, 0);
       return u ? (sum / u) * rate.times : null;
@@ -174,6 +197,47 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     return (how === "sum" ? sum : how === "median" ? median(l) : mean(l)) * rate.times;
   });
   return { ...each, v, dp: over || how === "sum" ? fine(v) : Math.min(fine(v) + 2, 6) };
+}
+/** A column of times with a colon, which a table reads as words or as times of day. */
+const isClock = (c: Col): boolean => (!c.num || c.type === "date") && colons(c.raw);
+const inClock = (c: Col, as: Clock): Col => {
+  const { levels: _, lv: _2, unit: _3, ...rest } = c;
+  return { ...rest, type: "number", num: Float64Array.from(c.raw, (r) => timeOf(r, as) ?? NaN), dp: 4 };
+};
+/**
+ * The average of rates can be worked out two ways: each row's own rate and then their average, or one total divided by the other. The student's own numbers say
+ * which one is theirs. Where they show neither it is the average of the rows' own rates, which is what "average" says, and "sum" is one total over the other.
+ */
+function ownRates(cells: readonly { v: number | null; u: number | null }[][], how: string, times: number, text: string): { other: boolean } | null {
+  const both = cells.flatMap((c) => {
+      const l = c.flatMap(({ v, u }) => (v === null || !u ? [] : [{ v, u }]));
+      if (!l.length) return [];
+      const r = l.map(({ v, u }) => (v / u) * times);
+      return [{ own: how === "median" ? median(r) : mean(r), all: (l.reduce((a, q) => a + q.v, 0) / l.reduce((a, q) => a + q.u, 0)) * times }];
+    }),
+    apart = both.filter(({ own, all }) => Math.abs(own - all) > 1e-9 * Math.max(1, Math.abs(own))),
+    said = written(text).filter((w) => w.dp > 0 || Math.abs(w.v) >= 10),
+    hits = (f: (b: (typeof both)[number]) => number, g: (b: (typeof both)[number]) => number) =>
+      apart.filter((b) => said.some((w) => Math.abs(f(b) - w.v) <= 0.5001 * 10 ** -w.dp && Math.abs(g(b) - w.v) > 0.5001 * 10 ** -w.dp)).length,
+    mine = hits(
+      (b) => b.own,
+      (b) => b.all,
+    ),
+    whole = hits(
+      (b) => b.all,
+      (b) => b.own,
+    );
+  return (how === "sum" ? mine > whole : mine >= whole) ? { other: apart.length > 0 } : null;
+}
+/** The rows a plan leaves out that hold a number it measures, and how many stay. Another picture of the same table has to leave the same ones out. */
+export function leftOut(tables: readonly Table[], file: { table: string; y: string[]; leaveOut?: AskedPlan["file"]["leaveOut"] }): { gone: number; stay: number } {
+  const t = file.leaveOut?.length ? tableOf(tables, file.table) : undefined,
+    kept = t ? leftIn(t, file.leaveOut!) : [];
+  if (!t || isCant(kept)) return { gone: 0, stay: 0 };
+  const ys = file.y.map((n) => columnOf(t, n)).filter((c) => c !== undefined),
+    held = (i: number) => !ys.length || ys.some((c) => has(c, i)),
+    stay = kept.filter(held).length;
+  return { gone: Array.from({ length: t.n }, (_, i) => i).filter(held).length - stay, stay };
 }
 /** What a rate is multiplied by. A share is out of a hundred whether the plan says so or not. */
 function rateOf(q: AskedPlan["file"], how: string, over: Col | undefined): { times: number } | Cant {

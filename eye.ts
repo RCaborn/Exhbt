@@ -9,6 +9,8 @@ import { graphOf } from "./graph5";
 import { paperOf, type Paper } from "./paper";
 import { around, wordsIn, type Around } from "./snap";
 import { rightWords } from "./proven";
+import { raisedWords } from "./raised-words";
+import { leftOut } from "./asked-file";
 import type { Material } from "./read-all";
 import type { Table } from "./table";
 
@@ -32,7 +34,7 @@ export type EyePlan = {
   across: string[];
   acrossName: string;
   rows: { name: string; values: string[] }[];
-  file: { table: string; x: string; y: string[]; by: string; how: string; over?: string };
+  file: { table: string; x: string; y: string[]; by: string; how: string; over?: string; leaveOut?: { column: string; values: string[] }[] };
   strong: string[];
   note: { text: string; on: string; at: string };
   oneIs: string;
@@ -66,12 +68,15 @@ export function candidates(material: Material, paper: Paper, plan: EyePlan, aske
   if ("cant" in asked) return [];
   const first = rightWords(asked.g, material),
     every = everyRecord(material, paper, plan),
+    // A picture with the rows the plan leaves out is of other numbers.
+    out = leftOut(material.tables, plan.file),
+    same = (g: Checked) => (!out.gone || drawn(g) === out.stay) && !recounted(material, plan, g),
     all: Omit<Candidate, "letter">[] = [
       { from: "asked", g: first },
-      ...(every ? [{ from: "every record" as const, g: every }] : []),
-      ...[...named(material, paper, plan), ...special(material, plan, columnsOf(material, plan, every))].map((g) => ({
+      ...(every ? [{ from: "every record" as const, g: raisedWords(every) }] : []),
+      ...[...named(material, paper, plan), ...special(material, plan, columnsOf(material, plan, every))].filter(same).map((g) => ({
         from: "special" as const,
-        g: rightWords(g, material),
+        g: raisedWords(rightWords(g, material)),
       })),
     ],
     seen = new Set<string>();
@@ -83,6 +88,21 @@ export function candidates(material: Material, paper: Paper, plan: EyePlan, aske
     })
     .slice(0, MOST)
     .map((c, k) => ({ letter: "ABCD"[k]!, ...c }));
+}
+
+/** "24 of 108" in the student's own words and "26 of 111" on a picture are two counts of the same thing, and a picture that counts again is of other rows. */
+function recounted(material: Material, plan: EyePlan, g: Checked): boolean {
+  const form = formOf(g.recipe.form),
+    pair = /(?<![\d.,])(\d[\d,]*)\s(?:out\s)?of\s(?:the\s)?(\d[\d,]*)(?![\d%]|[.,]\d)/g,
+    text = [material.wrote ?? material.text, plan.finding, plan.title, ...plan.rows.flatMap((r) => r.values)].join("\n"),
+    theirs = [...text.matchAll(pair)].map((m) => [m[1]!, m[2]!].map((t) => Number(t.replace(/,/g, ""))) as [number, number]).filter(([a, b]) => b >= 20 && a <= b);
+  if (!form || !theirs.length) return false;
+  return form.facts(read(g)).some((f) => {
+    const n = Math.abs(f.value),
+      of = f.of;
+    if (!of || theirs.some(([a, b]) => a === n && b === of)) return false;
+    return theirs.some(([a, b]) => b !== of && Math.abs(b - of) <= 0.1 * b && Math.abs(a / b - n / of) < 0.02);
+  });
 }
 
 type Num = { row: string; v: number; dp: number };
