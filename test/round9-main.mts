@@ -38,4 +38,16 @@ void holdsEnds;
 const runs = [["Player", "Sprint (s)", "Jump (cm)"], ...Array.from({ length: 24 }, (_, i) => [`A${i + 1}`, (4 + (i * 7 % 10) / 10).toFixed(1), String(40 + (i * 5) % 17)])].map((r) => r.join(",")).join("\n");
 const gone = (await planOf([file("report.md", "# Sprints\n\nI timed 24 players over 30 m and measured their jump. I left out A17, who had a cold."), file("players.csv", runs)])).paper.m.tables.flatMap((t) => t.notes);
 is("a row left out goes by its code and what it is", gone.some((n) => /^Player A17 left out/.test(n)), gone.join(" | "));
+
+/* ---- three times aren't three parts, a site's number is no reading, two goes at one reading are no curve ---- */
+const made = async (name: string, rows: (string | number)[][], text = "I measured these.") => (await planOf([file("report.md", `# A project\n\n${text}`), file(name, rows.map((r) => r.join(",")).join("\n"))])).paper.offers ?? [];
+const many = (n: number, f: (i: number) => (string | number)[]) => Array.from({ length: n }, (_, i) => f(i));
+for (const heads of [["8am", "1pm", "7pm"], ["08:00", "13:00", "19:00"], ["2001", "2011", "2021"], ["Week 1", "Week 6", "Week 12"], ["Monday", "Wednesday", "Friday"]]) is(`${heads.join(", ")} make no triangle`, !(await made("cars.csv", [["Street", ...heads], ...many(14, (i) => [`Street ${i + 1}`, 5 + (i * 7) % 11, 9 + (i * 5) % 13, 14 + (i * 3) % 17])], "I counted the parked cars on 14 streets.")).some((o) => o.form === "thirds"));
+is("carbohydrate, protein and fat still do", (await made("diets.csv", [["Person", "Carbohydrate (%)", "Protein (%)", "Fat (%)"], ...many(14, (i) => { const p = 14 + (i * 5) % 12, f = 22 + (i * 7) % 13; return [`P${i + 1}`, 100 - p - f, p, f]; })], "Each person's diet as shares of energy.")).some((o) => o.form === "thirds"));
+const path = many(12, (i) => [i + 1, i * 90, (3.6 - i * 0.19).toFixed(2)]);
+const walk = await made("path.csv", [["Site", "Distance (m)", "Width (m)"], ...path], "I measured a path's width every 90 m from the car park.");
+is("a site's own number is no reading", walk.length > 0 && !walk.some((o) => /^site\b/i.test(o.says)), walk.map((o) => o.says).join(" | "));
+is("and the width is what is offered", walk.some((o) => /width along distance/i.test(o.says)), walk.map((o) => o.says).join(" | "));
+const twice = await made("titres.csv", [["Day", "Titre 1 (cm3)", "Titre 2 (cm3)"], ...many(12, (i) => [i, (12.4 - i * 0.16).toFixed(2), (12.5 - i * 0.15).toFixed(2)])], "I set titre 1 against titre 2 to see that they agreed, on twelve days.");
+is("two goes at one reading are no curve", !twice.some((o) => o.form === "curve" && /titre 1 along titre 2|titre 2 along titre 1/i.test(o.says)), twice.map((o) => o.says).join(" | "));
 end();
