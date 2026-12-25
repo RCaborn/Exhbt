@@ -58,11 +58,23 @@ export function cast(title: string, C: readonly Named[], hot: readonly number[])
     low = title.toLowerCase(),
     place = (k: number) => {
       // "Route A" and "Route B" have no long word of their own, and are said in full, or by the letter alone: "faster than B".
-      const all = names[k]!.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-        whole = title.search(new RegExp(`(?<![\\p{L}\\p{N}])${all}(?![\\p{L}\\p{N}])`, "iu")),
+      const esc = (t: string) => t.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+        all = esc(names[k]!),
+        // "Soil" isn't named by "bare soil", where that is a line of its own.
+        rest = names
+          .filter((n, j) => j !== k && n.trim().length > names[k]!.trim().length && new RegExp(all, "iu").test(n))
+          .reduce((t, n) => t.replace(new RegExp(esc(n), "giu"), (m) => "_".repeat(m.length)), title),
+        whole = rest.search(new RegExp(`(?<![\\p{L}\\p{N}])${all}(?![\\p{L}\\p{N}])`, "iu")),
         sign = /[ -]([B-HJ-Z]|\d{1,2})$/.exec(names[k]!.trim())?.[1];
       if (whole >= 0) return whole;
-      if (sign) return title.search(new RegExp(`(?<![\\p{L}\\p{N}.,])${sign}(?![\\p{L}\\p{N}%]|[.,]\\d)`, "u"));
+      // "In 3 days" is no batch 3: a number alone is a name only after "than" or "and", with nothing it counts.
+      if (sign)
+        return title.search(
+          new RegExp(
+            /\d/.test(sign) ? `(?<=\\b(?:than|and|or|did) )${sign}(?=$|[,;.](?!\\d))` : `(?<![\\p{L}\\p{N}.,])${sign}(?![\\p{L}\\p{N}%]|[.,]\\d)`,
+            "u",
+          ),
+        );
       const own = names[k]!.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [],
         only = own.filter((w) => w.length > 2 && !names.some((n, j) => j !== k && n.toLowerCase().includes(w))),
         i = only.map((w) => low.search(new RegExp(`(?<![\\p{L}\\p{N}])${w}`, "u"))).filter((q) => q >= 0);

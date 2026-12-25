@@ -198,6 +198,40 @@ const words = (g: Checked, w: number) =>
       on("Route A was busier than route C but quieter than route B") === "0>1/",
       on("Route A was busier than route C but quieter than route B"),
     );
+    const as = (names: string[], t: string) => {
+      const q = cast(
+        t,
+        names.map((n, k) =>
+          line(
+            k,
+            n,
+            C[k]!.at.map((v) => v.y),
+          ),
+        ),
+        [0, 1],
+      );
+      return q && `${q.first}>${q.second}/${q.rest.join()}`;
+    };
+    is(
+      "a name inside another's isn't named by it",
+      as(["Bare soil", "Wool", "Soil"], "Bare soil dried faster than wool") === "0>1/2",
+      as(["Bare soil", "Wool", "Soil"], "Bare soil dried faster than wool"),
+    );
+    is(
+      "and is where it stands alone",
+      as(["Bare soil", "Soil", "Wool"], "Soil dried faster than bare soil") === "1>0/2",
+      as(["Bare soil", "Soil", "Wool"], "Soil dried faster than bare soil"),
+    );
+    is(
+      "a count is no name",
+      as(["Batch 1", "Batch 2", "Batch 3"], "In 3 days batch 2 rose faster than batch 1") === "1>0/2",
+      as(["Batch 1", "Batch 2", "Batch 3"], "In 3 days batch 2 rose faster than batch 1"),
+    );
+    is(
+      "a number after than is",
+      as(["Batch 1", "Batch 2", "Batch 3"], "Batch 2 rose faster than 1") === "1>0/2",
+      as(["Batch 1", "Batch 2", "Batch 3"], "Batch 2 rose faster than 1"),
+    );
     is("both at once", on("Route A and route B both filled up faster than route C") === null);
   }
   // Near misses.
