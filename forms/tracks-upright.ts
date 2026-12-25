@@ -1,5 +1,5 @@
 import { answers, EDGE, fine, fitRows, LEAD, near, nice, number, r1, say, scale, set, tickSize, ticks, titleOf, under } from "./kit";
-import { aboutOf, alongOf, dpOf, rowOf, stripsOf, whereOf, type Strip } from "./tracks-say";
+import { aboutOf, alongOf, dpOf, rowOf, stripsOf, atOf, whereOf, type Strip } from "./tracks-say";
 import type { Form, Graph, Mark as Hit, Scene, Shade, Vouched } from "./types";
 
 /**
@@ -18,7 +18,17 @@ export function coreOf(g: Graph): Strip[] {
       return { ...S[0]!, k, key, name, unit: "%", dp: 0, way: "line", v, hi: Math.max(...real, 0), lo: 0, out: new Set(), levels: [], thing: k };
     },
     [a, b] = [set(g, "sumFrom", -1), set(g, "sumTo", -1)],
-    all = a >= 0 && b > a ? [as("sum", 99, set(g, "sumName", "Together"), S.filter((s) => s.k >= a && s.k <= b))] : [];
+    all =
+      a >= 0 && b > a
+        ? [
+            as(
+              "sum",
+              99,
+              set(g, "sumName", "Together"),
+              S.filter((s) => s.k >= a && s.k <= b),
+            ),
+          ]
+        : [];
   return [...all, ...S.map((s) => as(s.key, s.k, s.name, [s]))];
 }
 /** Which of them a page shows: those the title names, the sum, and then the ones the write-up speaks of most, six at most. */
@@ -32,8 +42,14 @@ export function shownOf(g: Graph, most: number): { L: Strip[]; dark: Set<string>
     rank = (s: Strip) => (A.named.includes(s) ? -100 : s.key === "sum" ? -50 : (order.includes(s.k) ? order.indexOf(s.k) : 50) + (part(s) ? 60 : 0)),
     // Parts come all or none but for the ones a title names: one tree by itself would look like the only one.
     whole = S.some((s) => s.key === "sum") && S.filter((s) => !part(s)).length + S.filter(part).length > most,
-    L = S.filter((s) => !whole || !part(s) || A.named.includes(s)).sort((a, b) => rank(a) - rank(b) || a.k - b.k).slice(0, most);
-  return { L: S.filter((s) => L.includes(s)), dark: new Set(A.dark.map((s) => s.key)), more: S.filter((s) => s.key !== "sum").length - L.filter((s) => s.key !== "sum").length };
+    L = S.filter((s) => !whole || !part(s) || A.named.includes(s))
+      .sort((a, b) => rank(a) - rank(b) || a.k - b.k)
+      .slice(0, most);
+  return {
+    L: S.filter((s) => L.includes(s)),
+    dark: new Set(A.dark.map((s) => s.key)),
+    more: S.filter((s) => s.key !== "sum").length - L.filter((s) => s.key !== "sum").length,
+  };
 }
 /** How many strips a phone gives up so that the ones a title is about keep half its width between them. */
 function coreCut(s: Scene, g: Graph, full: number): number {
@@ -70,7 +86,10 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
     most = L.map((q) => (share ? Math.max(q.hi, 1) : 1)),
     nameW = (q: Strip) => Math.max(...q.name.split(" ").map((w) => s.m(w, z, "b"))) + 6;
   // A narrow strip takes the room of its name, and the scale is what is left for the rest.
-  const least = L.reduce((n, q) => n + nameW(q), 0) < room ? L.map((q) => (words ? nameW(q) : 0)) : L.map((q) => (words ? Math.min(nameW(q), room / L.length) : 0));
+  const least =
+    L.reduce((n, q) => n + nameW(q), 0) < room
+      ? L.map((q) => (words ? nameW(q) : 0))
+      : L.map((q) => (words ? Math.min(nameW(q), room / L.length) : 0));
   let [thin, broad] = [0, room];
   for (let k = 0; k < 40; k++) {
     const mid = (thin + broad) / 2;
@@ -79,7 +98,11 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
   }
   const per = Math.max(thin, 0.02),
     wides = most.map((v, i) => Math.max(v * per, least[i]!)),
-    names = L.map((q, i) => (words ? fitRows(s, `${q.name}${!share && q.unit ? `, ${q.unit}` : ""}`, Math.max(wides[i]! + (i < L.length - 1 ? gap - 5 : 0), 40), "b", 3) : [])),
+    names = L.map((q, i) =>
+      words
+        ? fitRows(s, `${q.name}${!share && q.unit ? `, ${q.unit}` : ""}`, Math.max(wides[i]! + (i < L.length - 1 ? gap - 5 : 0), 40), "b", 3)
+        : [],
+    ),
     HEAD = words ? Math.max(...names.map((l) => l.length)) * z * LEAD + 10 + z * LEAD : 6,
     H = tall ? tall - 14 : s.phone ? 380 : 420,
     top = HEAD,
@@ -103,12 +126,18 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
       at = own ? scale(own[0], own[1], x0, x0 + w) : (v: number) => x0 + v * per;
     if (words) {
       const l = names[j]!;
-      s.write("ground", l.map((text) => ({ text, size: z, weight: on ? ("b" as const) : ("r" as const) })), x0, top - 8 - l.length * z * LEAD);
+      s.write(
+        "ground",
+        l.map((text) => ({ text, size: z, weight: on ? ("b" as const) : ("r" as const) })),
+        x0,
+        top - 8 - l.length * z * LEAD,
+      );
     }
     s.line("ground", `M${r1(x0)} ${r1(top)}V${r1(foot)}`, "gx-frame");
     const ok = q.v.flatMap((v, i) => (v === null || X[i] === null || q.out.has(i) ? [] : [i])).sort((a, b) => X[a]! - X[b]!),
       P = ok.map((i): [number, number] => [at(q.v[i]!), y(X[i]!)]);
-    if (share) fine(s, "marks", shade, P.map(([a, b]) => `M${r1(x0)} ${r1(b)}H${r1(Math.max(a, x0 + (a > x0 ? 1 : 0)))}`).join(""), s.phone ? 2.2 : 2.8);
+    if (share)
+      fine(s, "marks", shade, P.map(([a, b]) => `M${r1(x0)} ${r1(b)}H${r1(Math.max(a, x0 + (a > x0 ? 1 : 0)))}`).join(""), s.phone ? 2.2 : 2.8);
     s.line("marks", P.map(([a, b], i) => `${i ? "L" : "M"}${r1(a)} ${r1(b)}`).join(""), share ? `gx-fine gx-s-${shade}` : `gx-run gx-s-${shade}`);
     if (!share) s.marks("marks", shade as Exclude<Shade, "ink">, P, s.phone ? 2.4 : 3);
     P.forEach(([a, b], i) => {
@@ -119,10 +148,23 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
     // The scale of each strip, at its foot: nothing and its last whole step.
     if (words) {
       const st = own ? ticks(own[0], own[1], 2) : ticks(0, q.hi, 2).filter((t) => t.v <= q.hi + 1e-9),
-        l = [st[0], st.at(-1)].filter((t, i, a) => t && (i === 0 || (t !== a[0] && at(t.v) - at(a[0]!.v) > s.m(a[0]!.text, z, "r") + s.m(`${t.text}%`, z, "r") / 2 + 8 && (!share || at(t.v) + s.m(`${t.text}%`, z, "r") / 2 < x0 + w + gap - 4))));
+        l = [st[0], st.at(-1)].filter(
+          (t, i, a) =>
+            t &&
+            (i === 0 ||
+              (t !== a[0] &&
+                at(t.v) - at(a[0]!.v) > s.m(a[0]!.text, z, "r") + s.m(`${t.text}%`, z, "r") / 2 + 8 &&
+                (!share || at(t.v) + s.m(`${t.text}%`, z, "r") / 2 < x0 + w + gap - 4))),
+        );
       for (const t of l) {
         s.line("ground", `M${r1(at(t!.v))} ${r1(foot)}v5`, "gx-tick");
-        s.write("ground", [{ text: `${t!.text}${share && t !== st[0] ? "%" : ""}`, size: z - (s.phone ? 1 : 0), tone: "muted", tick: true }], Math.min(at(t!.v), s.w - s.m(`${t!.text}%`, z, "r") / 2 - 1), foot + 8, t === st[0] ? "start" : "middle");
+        s.write(
+          "ground",
+          [{ text: `${t!.text}${share && t !== st[0] ? "%" : ""}`, size: z - (s.phone ? 1 : 0), tone: "muted", tick: true }],
+          Math.min(at(t!.v), s.w - s.m(`${t!.text}%`, z, "r") / 2 - 1),
+          foot + 8,
+          t === st[0] ? "start" : "middle",
+        );
       }
     }
     if (on && ok.length > 1) {
@@ -130,7 +172,8 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
       const [last, start] = up ? [ok.at(-1)!, ok[0]!] : [ok[0]!, ok.at(-1)!],
         m = rowOf(q, q.hi),
         reach = q.hi - Math.min(...ok.map((i) => q.v[i]!));
-      for (const i of Math.abs(q.v[last]! - q.v[start]!) > reach * 0.4 ? [last, start] : [m, ...(m === last ? [start] : [last])]) ends.push({ q, i, at, x0, w });
+      for (const i of Math.abs(q.v[last]! - q.v[start]!) > reach * 0.4 ? [last, start] : [m, ...(m === last ? [start] : [last])])
+        ends.push({ q, i, at, x0, w });
     }
     edge += w + gap;
   });
@@ -141,7 +184,14 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
     if (!share) s.marks("finding", "strong", [[px, py]], s.phone ? 4.4 : 5, { halo: true });
     first.push(e.q.k * 100000 + e.i);
     if (words)
-      near(s, "finding", say(e.q.v[e.i]!, share ? 0 : dpOf(e.q), e.q.unit), { x: px, y: py, r: 3 }, { x: e.x0 + 2, y: top - 2, w: s.w - EDGE - e.x0 - 2, h: H + 4 }, { bold: true, far: 60, prefer: [1, 0] });
+      near(
+        s,
+        "finding",
+        say(e.q.v[e.i]!, share ? 0 : dpOf(e.q), e.q.unit),
+        { x: px, y: py, r: 3 },
+        { x: e.x0 + 2, y: top - 2, w: s.w - EDGE - e.x0 - 2, h: H + 4 },
+        { bold: true, far: 60, prefer: [1, 0] },
+      );
   }
   if (words && more > 0) under(s, `${more === 1 ? "One more kind was" : `${number(more)} more kinds were`} ${share ? "counted" : "measured"}.`, true);
   s.h = Math.ceil(tall ? tall : words ? foot + 8 + z * 1.4 : foot + 6);
@@ -157,8 +207,16 @@ export function coreFacts(g: Graph): Vouched[] {
         unit = s.unit ? { unit: s.unit } : {};
       return [
         { key: `max:${s.key}`, value: s.hi, dp: s.dp, ...unit, says: `${n} highest peak most` },
-        { key: `maxAt:${s.key}`, value: X[rowOf(s, s.hi)] ?? 0, dp: c?.dp ?? 0, ...(c?.unit ? { unit: c.unit } : {}), says: `where ${n} was highest` },
-        ...s.v.flatMap((v, i): Vouched[] => (v === null ? [] : [{ key: `at:${s.key}:${i}`, value: v, dp: s.dp, ...unit, says: `${n} at ${whereOf(g, i)}` }])),
+        {
+          key: `maxAt:${s.key}`,
+          value: X[rowOf(s, s.hi)] ?? 0,
+          dp: c?.dp ?? 0,
+          ...(c?.unit ? { unit: c.unit } : {}),
+          says: `where ${n} was highest`,
+        },
+        ...s.v.flatMap((v, i): Vouched[] =>
+          v === null ? [] : [{ key: `at:${s.key}:${i}`, value: v, dp: s.dp, ...unit, says: `${n} ${atOf(g, i)}` }],
+        ),
       ];
     }),
     { key: "n", value: g.n, dp: 0, says: "levels depths samples in all" },
@@ -178,7 +236,11 @@ export function kitesOf(g: Graph): Strip[] {
 function topOf(g: Graph, q: Strip): string {
   const at = whereOf(g, rowOf(q, q.hi)),
     much = say(q.hi, dpOf(q), q.unit);
-  return !g.brief || stripsOf(g).length < 5 ? `${much} at ${at}` : stripsOf(g).some((o) => (o.unit ?? "") === (q.unit ?? "") && o.hi > q.hi) ? at : `${at}, ${much}${q.unit ? "" : " counted"}`;
+  return !g.brief || stripsOf(g).length < 5
+    ? `${much} at ${at}`
+    : stripsOf(g).some((o) => (o.unit ?? "") === (q.unit ?? "") && o.hi > q.hi)
+      ? at
+      : `${at}, ${much}${q.unit ? "" : " counted"}`;
 }
 export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
   const all = kitesOf(g),
@@ -219,7 +281,8 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
   });
   const foot = y - gap + 5;
   if (words)
-    for (const v of ticks(lo, hi, s.phone ? 6 : 10).filter((q) => q.v >= lo && q.v <= hi)) s.line("ground", `M${r1(at(v.v))} 0V${r1(foot)}`, "gx-grid");
+    for (const v of ticks(lo, hi, s.phone ? 6 : 10).filter((q) => q.v >= lo && q.v <= hi))
+      s.line("ground", `M${r1(at(v.v))} 0V${r1(foot)}`, "gx-grid");
   S.forEach((q, j) => {
     const mid = mids[j]!,
       per = half / top.get(q.unit ?? "")!,
@@ -252,10 +315,21 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
       }
       part = [];
     };
-    for (let i = 0; i < q.v.length; i++) if (ok.includes(i)) part.push(i); else close();
+    for (let i = 0; i < q.v.length; i++)
+      if (ok.includes(i)) part.push(i);
+      else close();
     close();
     const stroke = (i: number) => `M${r1(at(X[i]!))} ${r1(mid - per * q.v[i]!)}V${r1(mid + per * q.v[i]!)}`;
-    fine(s, "marks", shade, ok.filter((i) => q.v[i]! > 0 && i !== m).map(stroke).join(""), 1.5);
+    fine(
+      s,
+      "marks",
+      shade,
+      ok
+        .filter((i) => q.v[i]! > 0 && i !== m)
+        .map(stroke)
+        .join(""),
+      1.5,
+    );
     fine(s, "finding", "strong", stroke(m), s.phone ? 3 : 3.6);
     for (const i of ok) {
       const r = per * q.v[i]!;

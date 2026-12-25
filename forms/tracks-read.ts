@@ -1,3 +1,4 @@
+import { tracks as pairOf } from "./curve/tracks";
 import { bodeIn } from "./tracks-bode";
 import { cellNumber } from "../num";
 import type { Col, Table } from "../table";
@@ -59,14 +60,22 @@ export function called(c: Col, m: Material): { name: string; unit?: string } {
     T = text(m);
   let { name, unit } = h;
   if (unit === "count") unit = undefined;
-  const last = /^(.+) ([A-Za-z]{2,10})$/.exec(name);
+  // "Later than 8 weeks" is a name to its end.
+  const last = /^(.*[^\d\s]) ([A-Za-z]{2,10})$/.exec(name);
   if (!unit && last && new RegExp(`\\d ?${esc(last[2]!)}\\b`).test(T)) [name, unit] = [last[1]!, last[2]!];
+  if (!unit) unit = /[([] *(weeks|days|hours|minutes|seconds|months|years) *[)\]] *$/i.exec(c.name)?.[1]?.toLowerCase();
   if (!unit) {
     const v = vals(c),
-      seen = [Math.max(...v), Math.min(...v)].map((x) => new RegExp(`(?<![\\d.])${esc(String(x))} ?(mmHg|bpm|cumecs|kNm|ppt|psu|ppm|mg/L|µg/L|NTU|lux|hPa|mbar|m/s|km/h)(?![A-Za-z])`).exec(T)?.[1]);
+      seen = [Math.max(...v), Math.min(...v)].map(
+        (x) =>
+          new RegExp(`(?<![\\d.])${esc(String(x))} ?(mmHg|bpm|cumecs|kNm|ppt|psu|ppm|mg/L|µg/L|NTU|lux|hPa|mbar|m/s|km/h)(?![A-Za-z])`).exec(T)?.[1],
+      );
     unit = seen.find(Boolean);
   }
-  name = name.replace(/ [A-Z]$/, "").replace(/^(?:mean|total|daily|monthly|hourly) (?=\w{4})/i, "");
+  name = name
+    .replace(/[\s,;:]+$/, "")
+    .replace(/ [A-Z]$/, "")
+    .replace(/^(?:mean|total|daily|monthly|hourly) (?=\w{4})/i, "");
   return { name: whole(name, m), ...(unit ? { unit } : {}) };
 }
 
@@ -81,6 +90,11 @@ const ALSO: [RegExp, RegExp][] = [
   [/\brespiratory\b/i, /^(?:breath\w*|respirat\w*)$/],
   [/\b(?:oxygen|spo2|saturation)\b/i, /^(?:oxygen|saturations?|spo2)$/i],
   [/\bsalinity\b/i, /^(?:salt\w*|salin\w*)$/],
+  [/\bwidth\b/i, /^(?:wid(?:e|er|est|en\w*)|narrow\w*)$/],
+  [/\bdepth\b/i, /^(?:deep\w*|shallow\w*)$/],
+  [/\bheight\b/i, /^(?:tall\w*|high)$/],
+  [/\b(?:slope|gradient)\b/i, /^(?:steep\w*|gradient\w*)$/],
+  [/\b(?:speed|pace|velocity)\b/i, /^(?:fast\w*|slow\w*|speed\w*|quick\w*)$/],
   [/\bshear\b/i, /^shear\w*$/],
   [/\bmoment\b/i, /^moments?$/],
   [/\blight\b/i, /^(?:light\w*|bright\w*|dark\w*)$/],
@@ -89,23 +103,42 @@ const ALSO: [RegExp, RegExp][] = [
 const NONE = /^(?:the|and|per|for|with|each|from|over|along|height|level|rate|mean|total|percent)$/;
 /** The words of a title that speak of a thing, by where they stand in it: its own name's, or an everyday word for it. */
 export function spokenAt(name: string, others: readonly string[], title: string): number {
-  const words = (s: string) => (s.toLowerCase().match(/[a-z][a-z0-9]{2,}/g) ?? []).map((w) => w.replace(/(?<=\w{3})(?:es|s)$/, "")),
+  const words = (s: string) => (s.toLowerCase().match(/[a-z][a-z0-9]{2,}/g) ?? []).map((w) => w.replace(/(?<=\w{3})(?:(?<!s)es|(?<!s)s)$/, "")),
     rest = new Set(others.flatMap(words)),
     mine = words(name).filter((w) => !rest.has(w) && (!NONE.test(w) || words(name).length === 1)),
     also = ALSO.filter(([n]) => n.test(name) && !others.some((o) => n.test(o))).map(([, w]) => w);
   for (const q of title.matchAll(/[A-Za-z][A-Za-z0-9]{2,}/g)) {
     const w = q[0].toLowerCase(),
-      s = w.replace(/(?<=\w{3})(?:es|s)$/, "");
-    if (mine.some((k) => k === s || (k.length > 4 && s.length > 4 && (k.startsWith(s) || s.startsWith(k)))) || also.some((r) => r.test(w))) return q.index;
+      s = w.replace(/(?<=\w{3})(?:(?<!s)es|(?<!s)s)$/, "");
+    if (
+      mine.some(
+        (k) =>
+          k === s ||
+          (/ness$/.test(k) && w.replace(/(?:er|est|ness)$/, "") === k.slice(0, -4)) ||
+          (k.length > 4 && s.length > 4 && (k.startsWith(s) || s.startsWith(k))),
+      ) ||
+      also.some((r) => r.test(w))
+    )
+      return q.index;
   }
   return -1;
 }
 /** Whether the write-up speaks of a column at all, by its name in full or an everyday word for it. */
 const spoken = (c: Col, others: readonly Col[], m: Material): boolean =>
-  spokenAt(called(c, m).name, others.filter((o) => o !== c).map((o) => called(o, m).name), text(m)) >= 0;
+  spokenAt(
+    called(c, m).name,
+    others.filter((o) => o !== c).map((o) => called(o, m).name),
+    text(m),
+  ) >= 0;
 
 /** Both ends of a reading by one name: "Blood pressure, systolic" and "diastolic" are the blood pressure. */
-export const pairName = (n: string): string => cap(lower(n).replace(/\b(?:systolic|diastolic|maximum|minimum|max|min|highest|lowest)\b/gi, "").replace(/\s+/g, " ").trim() || n);
+export const pairName = (n: string): string =>
+  cap(
+    lower(n)
+      .replace(/\b(?:systolic|diastolic|maximum|minimum|max|min|highest|lowest)\b/gi, "")
+      .replace(/\s+/g, " ")
+      .trim() || n,
+  );
 /** A name inside a sentence. "SpO2" and "NEWS2 total" keep their capitals. */
 export const lower = (s: string): string => (/^\S*[a-z]?[A-Z]\S*[A-Z\d]/.test(s) ? s : low(s));
 
@@ -131,11 +164,25 @@ export function lineOf(t: Table): Line | null {
     count = (c: Col) => Number(c.type === "order" && !c.levels && /\b(?:station|site|sample|point|stop)\b/i.test(words(c)));
   for (const c of [...cols].sort((a, b) => count(a) - count(b))) {
     const w = words(c),
-      kind = c.type === "date" ? "time" : FREQ.test(w) ? "freq" : UP.test(w) ? "up" : TIME.test(w) ? "time" : WAY.test(w) || /^x$/i.test(plain(c)) ? "way" : null;
+      kind =
+        c.type === "date"
+          ? "time"
+          : FREQ.test(w)
+            ? "freq"
+            : UP.test(w)
+              ? "up"
+              : TIME.test(w)
+                ? "time"
+                : WAY.test(w) || /^x$/i.test(plain(c))
+                  ? "way"
+                  : null;
     if (!kind || (kind === "time" && c.type === "group" && !c.levels)) continue;
     let at = rows.map((i) => (!has(c, i) ? NaN : c.levels && c.lv ? c.lv[i]! : (c.num?.[i] ?? NaN)));
     if (at.some(Number.isNaN)) continue;
-    const days = c.type === "date" && at.every((v) => v % 1 === 0) ? t.cols.find((q) => q !== c && /\btime\b/i.test(words(q)) && rows.every((i) => minutes(q.raw[i] ?? "") !== null)) : undefined;
+    const days =
+      c.type === "date" && at.every((v) => v % 1 === 0)
+        ? t.cols.find((q) => q !== c && /\btime\b/i.test(words(q)) && rows.every((i) => minutes(q.raw[i] ?? "") !== null))
+        : undefined;
     if (days) at = at.map((v, k) => v + minutes(days.raw[rows[k]!]!)! / 1440);
     const d = at.slice(1).map((v, k) => v - at[k]!);
     if (!d.length || !(d.every((v) => v > 0) || d.every((v) => v < 0))) continue;
@@ -147,10 +194,12 @@ const plain = (c: Col): string => squash(c.name.replace(/\(.*\)/, "").replace(/_
 
 /* ---------------- what is measured ---------------- */
 
-const CODE = /\b(?:id|no|number|ref|station|sample|row|index|bed|step|count of)\b/i;
+const CODE = /\b(?:id|no|number|ref|site|plot|station|sample|row|index|bed|step|count of)\b/i;
 /** The things measured beside the line, without a second reading of the same thing by another way and without what the write-up leaves out. */
 export function measured(t: Table, L: Line, m: Material): Col[] {
-  const all = numbers(t, 4).filter((c) => c !== L.col && c !== L.clock && !c.errorOf && c.type !== "order" && !CODE.test(plain(c)) && new Set(vals(c)).size > 2);
+  const all = numbers(t, 4).filter(
+    (c) => c !== L.col && c !== L.clock && !c.errorOf && c.type !== "order" && !CODE.test(plain(c)) && new Set(vals(c)).size > 2,
+  );
   return all.filter((c, k) => {
     const a = called(c, m);
     return !all.slice(0, k).some((o) => {
@@ -187,18 +236,35 @@ export function placesOf(C: readonly Col[], m: Material): { places: string[]; th
       if (W[i]!.length > k) by.set(p, [...(by.get(p) ?? []), h]);
     });
   const P = [...by].filter(([, l]) => l.length > 1 && l.length < C.length),
-    rest = (p: string, h: (typeof H)[number]) => h.name.slice(p.length + 1).replace(/^(?:mean|total|average|monthly) /i, "").toLowerCase(),
+    rest = (p: string, h: (typeof H)[number]) =>
+      h.name
+        .slice(p.length + 1)
+        .replace(/^(?:mean|total|average|monthly) /i, "")
+        .toLowerCase(),
     fits = (S: typeof P) => {
       const n = S[0]![1].length,
         things = S[0]![1].map((h) => rest(S[0]![0], h));
-      return S.every(([, l]) => l.length === n) && n * S.length === C.length && new Set(S.flatMap(([, l]) => l)).size === C.length && new Set(things).size === n && S.every(([p, l]) => things.every((q) => l.some((h) => rest(p, h) === q)));
+      return (
+        S.every(([, l]) => l.length === n) &&
+        n * S.length === C.length &&
+        new Set(S.flatMap(([, l]) => l)).size === C.length &&
+        new Set(things).size === n &&
+        S.every(([p, l]) => things.every((q) => l.some((h) => rest(p, h) === q)))
+      );
     },
     sets = P.flatMap((a, i) => P.slice(i + 1).flatMap((b, j) => [[a, b], ...P.slice(i + j + 2).map((c) => [a, b, c])])),
     S = sets.find(fits)?.sort((a, b) => C.indexOf(a[1][0]!.c) - C.indexOf(b[1][0]!.c));
   if (!S) return null;
   const things = S[0]![1].map((h) => rest(S[0]![0], h)),
     at = S.map(([p, l]) => things.map((q) => l.find((h) => rest(p, h) === q)!));
-  return { places: S.map(([p]) => p), things: things.map((q, j) => ({ name: whole(cap(q), m), ...(at.map((l) => l[j]!.unit).find(Boolean) ? { unit: at.map((l) => l[j]!.unit).find(Boolean)! } : {}) })), at: at.map((l) => l.map((h) => h.c)) };
+  return {
+    places: S.map(([p]) => p),
+    things: things.map((q, j) => ({
+      name: whole(cap(q), m),
+      ...(at.map((l) => l[j]!.unit).find(Boolean) ? { unit: at.map((l) => l[j]!.unit).find(Boolean)! } : {}),
+    })),
+    at: at.map((l) => l.map((h) => h.c)),
+  };
 }
 const RAIN = /\b(?:rain|rainfall|precipitation|snowfall)\b/i,
   ANSWERS = /\b(?:flow|discharge|stage|level|depth|turbidity|moisture|runoff)\b/i,
@@ -207,7 +273,11 @@ const RAIN = /\b(?:rain|rainfall|precipitation|snowfall)\b/i,
 export function wayOf(name: string, V: readonly number[], others: readonly string[]): Way {
   if (RAIN.test(name)) return others.some((o) => ANSWERS.test(o)) ? "hung" : "stem";
   if (SAGS.test(name) && V.every((v) => v >= 0)) return "down";
-  if (/\b(?:shear|moment|axial|thrust)\b/i.test(name) || (Math.min(...V) < 0 && Math.max(...V) > 0 && !/temp|gain|phase|charge|potential|volt/i.test(name))) return "zero";
+  if (
+    /\b(?:shear|moment|axial|thrust)\b/i.test(name) ||
+    (Math.min(...V) < 0 && Math.max(...V) > 0 && !/temp|gain|phase|charge|potential|volt/i.test(name))
+  )
+    return "zero";
   return "line";
 }
 
@@ -227,12 +297,22 @@ export function levelsOf(name: string, unit: string | undefined, V: readonly num
     };
   for (const s of lines) {
     const about = spokenAt(name, others, s) >= 0;
-    for (const q of s.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)\s?([^\s\d.,;()]{1,8})?(?: or (more|above|over|higher|greater|less|below|under|lower))(?:(?:, or [^,;.]{3,30},)? (?:(?:calls?|asks?) for|for|needs|means|triggers) (?:an? |the )?([a-z]+(?: (?!(?:and|or|in|on|at|by|to|of|is|was)\b)[a-z]+)?))?/g))
-      if (about && (!q[2] || q[2] === unit) && !(q[4] === undefined && / in any /.test(s.slice(q.index, q.index + 40)))) put(Number(q[1]), q[4] ?? "limit", /less|below|under|lower/.test(q[3]!) ? -1 : 1);
+    // "14 days in a row at 27 °C or more" tells what happened. A level is one that something follows from.
+    for (const q of s.matchAll(
+      /(?<![\d.])(\d+(?:\.\d+)?)\s?([^\s\d.,;()]{1,8})?(?: or (more|above|over|higher|greater|less|below|under|lower))(?:(?:, or [^,;.]{3,30},)? (?:(?:calls?|asks?) for|for|needs|means|triggers) (?:an? |the )?([a-z]+(?: (?!(?:and|or|in|on|at|by|to|of|is|was)\b)[a-z]+)?))?/g,
+    ))
+      if (
+        about &&
+        (q[4] !== undefined || LIMIT.test(s) || /\b(?:must|should|allowed|level|counts? as|counted as|needs?)\b/i.test(s)) &&
+        (!q[2] || q[2] === unit) &&
+        !(q[4] === undefined && / in any /.test(s.slice(q.index, q.index + 40)))
+      )
+        put(Number(q[1]), q[4] ?? "limit", /less|below|under|lower/.test(q[3]!) ? -1 : 1);
     const w = LIMIT.exec(s);
     if (w && unit)
       for (const q of s.matchAll(new RegExp(`(?<![\\d.])(\\d+(?:\\.\\d+)?) ?${esc(unit)}(?![A-Za-z/])`, "g")))
-        if (Math.abs(q.index - w.index) < 60 && !/\bby (?:about |only |just )?$/.test(s.slice(0, q.index))) put(Number(q[1]), w[1]!.toLowerCase().replace(/ allowed$/, ""), /\b(?:minimum|at least|lowest)\b/i.test(s) ? -1 : 1);
+        if (Math.abs(q.index - w.index) < 60 && !/\bby (?:about |only |just )?$/.test(s.slice(0, q.index)))
+          put(Number(q[1]), w[1]!.toLowerCase().replace(/ allowed$/, ""), /\b(?:minimum|at least|lowest)\b/i.test(s) ? -1 : 1);
   }
   // A level that no reading comes near a write-up's word for is its own sentence's business, and one that is only the highest reading again is no level.
   return out.filter((l) => l.v !== hi).sort((a, b) => a.v - b.v);
@@ -240,10 +320,13 @@ export function levelsOf(name: string, unit: string | undefined, V: readonly num
 
 /* ---------------- how much of each thing: kites, and the shares of a core ---------------- */
 
-const KINDS = /\b(?:quadrat\w*|transect\w*|zonation|zones?|cover|abundan\w+|species|densit(?:y|ies)|pollen|spores?|diatoms?|foraminifera|taxa|taxon|shells?|sherds?|artefacts?)\b/i;
+const KINDS =
+  /\b(?:quadrat\w*|transect\w*|zonation|zones?|cover|abundan\w+|species|densit(?:y|ies)|pollen|spores?|diatoms?|foraminifera|taxa|taxon|shells?|sherds?|artefacts?)\b/i;
 export const kiteCols = (t: Table, L: Line, m: Material): Col[] => {
   if (L.kind === "time" || L.kind === "freq" || t.n > 60) return [];
-  const C = measured(t, L, m).filter((c) => !UP.test(words(c)) && !WAY.test(words(c)) && !/\b(?:temp|ph|slope|angle|moisture|salinity)\b/i.test(words(c)));
+  const C = measured(t, L, m).filter(
+    (c) => !UP.test(words(c)) && !WAY.test(words(c)) && !/\b(?:temp|ph|slope|angle|moisture|salinity)\b/i.test(words(c)),
+  );
   if (C.length < 3 || !KINDS.test(`${text(m)} ${t.cols.map(words).join(" ")}`)) return [];
   const V = C.map(vals),
     units = new Set(C.map((c) => called(c, m).unit ?? ""));
@@ -251,7 +334,8 @@ export const kiteCols = (t: Table, L: Line, m: Material): Col[] => {
   return C;
 };
 /** Whether most of them come and go along the line: a kite is for things that are nowhere in part of it. */
-export const comeAndGo = (C: readonly Col[]): boolean => C.filter((c) => vals(c).filter((v) => v === 0).length >= vals(c).length * 0.2).length >= C.length * 0.6;
+export const comeAndGo = (C: readonly Col[]): boolean =>
+  C.filter((c) => vals(c).filter((v) => v === 0).length >= vals(c).length * 0.2).length >= C.length * 0.6;
 
 /** English for the plants and creatures a core or a shore is counted in. Used only where the write-up uses the English itself. */
 const PLANTS: Record<string, [string, "tree" | "open"]> = {
@@ -292,7 +376,13 @@ export function coreCols(t: Table, L: Line, m: Material): { C: Col[]; out: Col[]
   if (C.some((c) => !!called(c, m).unit || vals(c).some((v) => v < 0 || v % 1 !== 0))) return null;
   const out = C.filter((c) => {
     const w = called(c, m).name.split(" ")[0]!;
-    return m.sentences.some((s) => new RegExp(`\\b${esc(w)}`, "i").test(s.text) && /\b(?:left out|excluded|outside|not (?:in|part of|included in)) (?:of |from )?(?:the |that )?(?:sum|total)/i.test(s.text)) || (t.over ?? []).some((s) => new RegExp(`\\b${esc(w)}\\b.*\\bnot in the sum`, "i").test(s));
+    return (
+      m.sentences.some(
+        (s) =>
+          new RegExp(`\\b${esc(w)}`, "i").test(s.text) &&
+          /\b(?:left out|excluded|outside|not (?:in|part of|included in)) (?:of |from )?(?:the |that )?(?:sum|total)/i.test(s.text),
+      ) || (t.over ?? []).some((s) => new RegExp(`\\b${esc(w)}\\b.*\\bnot in the sum`, "i").test(s))
+    );
   });
   return { C: C.filter((c) => !out.includes(c)), out };
 }
@@ -318,7 +408,14 @@ export function togetherIn(C: readonly Col[], L: Line, t: Table, m: Material): {
     if (G.length < 2) continue;
     for (let a = 0; a < C.length; a++)
       for (let b = a + 1; b < C.length; b++)
-        if (G.every((g) => Math.abs((100 * C.slice(a, b + 1).reduce((n, c) => n + (has(c, rows[g.row]!) ? c.num![rows[g.row]!]! : 0), 0)) / whole[g.row]! - g.v) < 0.75)) hits.push([a, b]);
+        if (
+          G.every(
+            (g) =>
+              Math.abs((100 * C.slice(a, b + 1).reduce((n, c) => n + (has(c, rows[g.row]!) ? c.num![rows[g.row]!]! : 0), 0)) / whole[g.row]! - g.v) <
+              0.75,
+          )
+        )
+          hits.push([a, b]);
     if (hits.length === 1) return { name: cap(name), from: hits[0]![0], to: hits[0]![1] };
   }
   return null;
@@ -358,8 +455,46 @@ export function bedsOf(t: Table): Beds | null {
 
 /* ---------------- what is offered ---------------- */
 
+/** A number set for each test, a few values over and over: its rows are tests of one thing after another, and what comes out of them is no reading along the time they were run. */
+const settings = (t: Table, L: Line): boolean =>
+  t.cols.some((c) => {
+    if (c.made || c === L.col || c === L.clock || c.type !== "group" || !c.num || vals(c).length < t.n * 0.95) return false;
+    // Each value of a setting is tried about as often as the next. A gauge that mostly reads nothing isn't one.
+    const V = vals(c),
+      kinds = [...new Set(V)];
+    return kinds.length > 1 && kinds.length * 8 <= t.n && kinds.every((k) => V.filter((v) => v === k).length * kinds.length * 3 >= t.n);
+  });
+const PULL = [/\b(?:load|force|stress)\b/i, /\b(?:extension|strain|stretch|elongation|displacement)\b/i];
+/** Whether the write-up holds one of two things against a level, or says that one came after the other: only the strips mark either. */
+const apart = (C: readonly Col[], H: readonly { name: string; unit?: string }[], m: Material): boolean =>
+  H.some(
+    (h, k) =>
+      levelsOf(
+        h.name,
+        h.unit,
+        vals(C[k]!),
+        H.filter((o) => o !== h).map((o) => o.name),
+        m,
+      ).length,
+  ) ||
+  m.sentences.some(
+    (s) =>
+      /\b(?:after|later than|before|behind|lag(?:s|ged)?)\b/i.test(s.text) &&
+      /\b(?:peak\w*|highest|lowest|maximum|lag\w*)\b/i.test(s.text) &&
+      H.every(
+        (h) =>
+          spokenAt(
+            h.name,
+            H.filter((o) => o !== h).map((o) => o.name),
+            s.text,
+          ) >= 0,
+      ),
+  );
+const LONG_UNIT = /^(?:m|cm|mm|km|ft|metres?)$/i;
 const over = (l: readonly string[]): string => (l.length < 2 ? (l[0] ?? "") : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`);
 const fit = (head: string, names: readonly string[], tail: string): string => {
+  if (names.length === 2 && `${head}${over(names)}${tail}`.split(/\s+/).length > 14)
+    return `${head}${over(names)}${tail.split(",")[0]}`.split(/\s+/).slice(0, 14).join(" ");
   for (let k = names.length; k > 1; k--) {
     const s = `${head}${over(k < names.length ? [...names.slice(0, k - 1), "more"] : names)}${tail}`;
     if (s.split(/\s+/).length <= 14) return s;
@@ -368,22 +503,41 @@ const fit = (head: string, names: readonly string[], tail: string): string => {
 };
 export function offersIn(t: Table, m: Material): Offer[] {
   const beds = bedsOf(t),
-    put = (as: As, parts: Record<string, string>, says: string, set: Offer["set"] = {}): Offer => ({ form: "tracks", table: t.id, parts, set: { as, ...set }, says });
+    put = (as: As, parts: Record<string, string>, says: string, set: Offer["set"] = {}): Offer => ({
+      form: "tracks",
+      table: t.id,
+      parts,
+      set: { as, ...set },
+      says,
+    });
   if (beds)
     return [
       put(
         "beds",
-        { thick: beds.thick.name, grain: beds.grain.name, ...(beds.rock ? { rock: beds.rock.name } : {}), ...(beds.name ? { name: beds.name.name } : {}) },
+        {
+          thick: beds.thick.name,
+          grain: beds.grain.name,
+          ...(beds.rock ? { rock: beds.rock.name } : {}),
+          ...(beds.name ? { name: beds.name.name } : {}),
+        },
         "every bed at its true thickness, as wide as its grains are coarse",
+        { first: true },
       ),
     ];
   const L = lineOf(t);
-  if (!L) return [];
+  if (!L || settings(t, L)) return [];
+  // How deep a search or a cut in a tree goes isn't how deep the ground is.
+  if (
+    L.kind === "up" &&
+    !LONG_UNIT.test(called(L.col, m).unit ?? "") &&
+    !/\b(?:depths?|heights?|altitudes?)\b[^.]{0,40}\d ?(?:m|cm|mm|km|metres)\b|\d ?(?:m|cm|mm|metres) (?:deep|high|depth|up|down)\b/i.test(text(m))
+  )
+    return [];
   const along = low(L.kind === "time" ? "time" : called(L.col, m).name),
     core = coreCols(t, L, m);
   if (core) {
     const parts = Object.fromEntries(core.C.slice(0, 12).map((c, k) => [`m${k}`, c.name]));
-    return [put("core", { x: L.col.name, ...parts }, `share of each kind at every ${along}, a strip for each, side by side`)];
+    return [put("core", { x: L.col.name, ...parts }, `share of each kind at every ${along}, a strip for each, side by side`, { first: true })];
   }
   const kites = kiteCols(t, L, m);
   if (kites.length && comeAndGo(kites))
@@ -392,6 +546,7 @@ export function offersIn(t: Table, m: Material): Offer[] {
         "kite",
         { x: L.col.name, ...Object.fromEntries(pick(kites, 8, m).map((c, k) => [`m${k}`, c.name])) },
         `how much of each kind there is ${/^distance/.test(along) ? "along the way" : `at each ${along}`}, a shape for each`,
+        { first: true },
       ),
     ];
   const all = measured(t, L, m);
@@ -402,7 +557,9 @@ export function offersIn(t: Table, m: Material): Offer[] {
       put(
         "strips",
         { x: L.col.name, m0: bode.gain.name, m1: bode.phase.name, ...(bode.from ? { from: bode.from.name } : {}) },
-        bode.set.f0 ? "gain and phase over one scale of frequency, measured beside calculated" : "gain and phase over one scale of frequency, a strip each",
+        bode.set.f0
+          ? "gain and phase over one scale of frequency, measured beside calculated"
+          : "gain and phase over one scale of frequency, a strip each",
       ),
     ];
   const P = placesOf(all, m);
@@ -411,8 +568,12 @@ export function offersIn(t: Table, m: Material): Offer[] {
       put(
         "strips",
         { x: L.col.name, ...Object.fromEntries(P.at.flat().map((c, k) => [`m${k}`, c.name])) },
-        fit("", P.things.map((q) => low(q.name)), ` through the ${along === "time" ? "year" : along}, ${over(P.places)} side by side`),
-        { places: P.places, things: P.things.map((q) => q.name) },
+        fit(
+          "",
+          P.things.map((q) => low(q.name)),
+          ` through the ${along === "time" ? "year" : along}, ${over(P.places)} side by side`,
+        ),
+        { places: P.places, things: P.things.map((q) => q.name), first: true },
       ),
     ];
   const pairs = endsOf(all),
@@ -424,6 +585,8 @@ export function offersIn(t: Table, m: Material): Offer[] {
   // One unit for all of them is a family of lines on one scale, and the write-up has to speak of two of them at least.
   if (things.size < 2 || said.length < 2) return [];
   if (!H.some((h) => h.unit)) return [];
+  // A sample pulled till it breaks is its load against its stretch, and two readings that share a clock or a depth have a picture in curve already.
+  if (ones.length === 2 && (PULL.every((re) => ones.some((c) => re.test(words(c)))) || (!apart(ones, H, m) && pairOf.offers(t, m).length))) return [];
   const use = pick(ones, MOST, m),
     parts: Record<string, string> = { x: L.col.name, ...(L.clock ? { clock: L.clock.name } : {}) };
   use.forEach((c, k) => (parts[`m${k}`] = c.name));
@@ -434,8 +597,14 @@ export function offersIn(t: Table, m: Material): Offer[] {
     put(
       upright ? "core" : "strips",
       parts,
-      fit("", use.map(say1), upright ? ` down the ${along}, side by side` : ` along one ${L.kind === "time" ? "time" : L.kind === "freq" ? "frequency" : "distance"}, a strip each`),
-      ones.length > use.length ? { more: ones.length - use.length } : {},
+      fit(
+        "",
+        use.map(say1),
+        upright
+          ? ` down the ${along}, side by side`
+          : ` along one ${L.kind === "time" ? "time" : L.kind === "freq" ? "frequency" : "distance"}, a strip each`,
+      ),
+      { ...(ones.length > use.length ? { more: ones.length - use.length } : {}), ...(apart(ones, H, m) ? { first: true } : {}) },
     ),
   ];
 }
@@ -460,5 +629,8 @@ export function falseOnes(c: Col, t: Table, m: Material, name: string, others: r
     theirs = told.some((s) => others.some((o) => spokenAt(o, [name], s) >= 0)),
     comes = vals(c).filter((v) => v === c.num![0]).length > t.n * 0.6;
   const rows = Array.from({ length: t.n }, (_, i) => i);
-  return strays(rows.map((i) => (has(c, i) ? c.num![i]! : null)), m).filter((r) => timed(r) || (!comes && (mine || !theirs)));
+  return strays(
+    rows.map((i) => (has(c, i) ? c.num![i]! : null)),
+    m,
+  ).filter((r) => timed(r) || (!comes && (mine || !theirs)));
 }

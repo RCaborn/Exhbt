@@ -7,8 +7,8 @@ import { end, is } from "./ok";
 
 const noise: File = {
     name: "noise",
-    head: ["Hour", "Noise (dB)", "Lorries"],
-    rows: range(20, (i) => [i, Math.round(52 + 24 * hump(i, 12, 4)), Math.round(4 + 30 * hump(i, 12, 4))]),
+    head: ["Hour", "Noise (dB)", "Lorries", "Wind (m/s)"],
+    rows: range(20, (i) => [i, Math.round(52 + 24 * hump(i, 12, 4)), Math.round(4 + 30 * hump(i, 12, 4)), 2 + (i % 5)]),
     text: "# Noise by the depot\n\nI logged noise and lorries every hour. The planning limit is 70 dB. Noise passed the limit in the middle of the day.",
   },
   pond: File = {
@@ -20,7 +20,14 @@ const noise: File = {
   score: File = {
     name: "frailty",
     head: ["Date", "Time", "Pain score", "Pulse (bpm)", "Systolic BP (mmHg)", "Diastolic BP (mmHg)"],
-    rows: range(16, (i) => [i < 6 ? "2025-01-08" : i < 12 ? "2025-01-09" : "2025-01-10", `${String(2 + (i % 6) * 4).padStart(2, "0")}:15`, Math.round(9 * hump(i, 7, 3)), Math.round(70 + 40 * hump(i, 7, 3)), 128 - i, 80 - (i % 5)]),
+    rows: range(16, (i) => [
+      i < 6 ? "2025-01-08" : i < 12 ? "2025-01-09" : "2025-01-10",
+      `${String(2 + (i % 6) * 4).padStart(2, "0")}:15`,
+      Math.round(9 * hump(i, 7, 3)),
+      Math.round(70 + 40 * hump(i, 7, 3)),
+      128 - i,
+      80 - (i % 5),
+    ]),
     text: "# After an operation\n\nPain score, pulse and blood pressure on a ward. A pain score of 4 or more calls for a nurse and one of 7 or more for a doctor. The pain score reached the nurse level on the first day.",
   },
   bridge: File = {
@@ -36,21 +43,45 @@ const a = await needs(noise, "strips", "Noise passed the 70 dB limit by day", { 
 if (a) {
   const m = marked(a),
     l = m.S.find((s) => s.name === "Noise")!.levels;
-  is("noise: one level, on the noise", l.length === 1 && l[0]!.v === 70 && m.S.every((s) => s.name === "Noise" || !s.levels.length), JSON.stringify(l));
-  is("noise: the loudest hour is marked", m.marks.some((q) => q.i === 12), JSON.stringify(m.marks.map((q) => q.i)));
+  is(
+    "noise: one level, on the noise",
+    l.length === 1 && l[0]!.v === 70 && m.S.every((s) => s.name === "Noise" || !s.levels.length),
+    JSON.stringify(l),
+  );
+  is(
+    "noise: the loudest hour is marked",
+    m.marks.some((q) => q.i === 12),
+    JSON.stringify(m.marks.map((q) => q.i)),
+  );
   is("noise: a title that it stayed under is caught", !!gainsaid(a, "Noise stayed under the limit all day"));
 }
 if (b) {
   const m = marked(b);
   is("pond: the level is passed downwards", m.S[0]!.levels[0]?.side === -1, JSON.stringify(m.S[0]!.levels));
-  is("pond: the lowest day is marked", m.marks.some((q) => q.i === 12), JSON.stringify(m.marks.map((q) => q.i)));
+  is(
+    "pond: the lowest day is marked",
+    m.marks.some((q) => q.i === 12),
+    JSON.stringify(m.marks.map((q) => q.i)),
+  );
 }
 if (c) {
   const m = marked(c),
     s = m.S.find((q) => q.name === "Pain score")!;
-  is("frailty: both levels, by their own names", s.levels.map((l) => `${l.name} ${l.v}`).join() === "Nurse 4,Doctor 7", s.levels.map((l) => `${l.name} ${l.v}`).join());
-  is("frailty: marked where it first got there", m.marks[0]!.i === s.v.findIndex((v) => v !== null && v >= 4), JSON.stringify(m.marks.map((q) => q.i)));
-  is("frailty: the two ends of a blood pressure are one strip", m.S.filter((q) => /blood pressure|\bBP\b/i.test(q.name)).length === 1 && m.S.some((q) => q.end), m.S.map((q) => q.name).join());
+  is(
+    "frailty: both levels, by their own names",
+    s.levels.map((l) => `${l.name} ${l.v}`).join() === "Nurse 4,Doctor 7",
+    s.levels.map((l) => `${l.name} ${l.v}`).join(),
+  );
+  is(
+    "frailty: marked where it first got there",
+    m.marks[0]!.i === s.v.findIndex((v) => v !== null && v >= 4),
+    JSON.stringify(m.marks.map((q) => q.i)),
+  );
+  is(
+    "frailty: the two ends of a blood pressure are one strip",
+    m.S.filter((q) => /blood pressure|\bBP\b/i.test(q.name)).length === 1 && m.S.some((q) => q.end),
+    m.S.map((q) => q.name).join(),
+  );
   is("frailty: day and time make one line", graph(c).col("x")?.type === "date" && new Set(graph(c).col("x")?.v).size === 16);
 }
 if (d) {
@@ -66,5 +97,9 @@ const none = async (f: File, text: string, why: string) => {
 await none(noise, "# Noise\n\nNoise and lorries every hour. Noise fell by 12 dB after the limit on lorries.", "a change of so much is no level");
 await none(noise, "# Noise\n\nNoise and lorries every hour. The loudest hour was 76 dB, at noon.", "the highest reading is no level");
 await none(noise, "# Noise\n\nNoise and lorries every hour. The speed limit is 30 mph on the road.", "a limit in another unit is another thing's");
-await none(noise, "# Noise\n\nNoise and lorries every hour. The limit for a rock concert is 150 dB.", "a limit far off the scale would flatten the readings");
+await none(
+  noise,
+  "# Noise\n\nNoise and lorries every hour. The limit for a rock concert is 150 dB.",
+  "a limit far off the scale would flatten the readings",
+);
 end("r13-a-levels");
