@@ -108,6 +108,20 @@ test("left while its picture is being looked at: the same picture is made again 
   for (const step of ["graph_plan", "graph_eye"]) expect(await calls(page, step), step).toBe(1);
 });
 
+test("a connection lost while the plan is on its way: the answer that was paid for is asked for again", async ({ page }) => {
+  await turnOn(page);
+  let lost = 0;
+  await page.route(/\/graph\/plan$/, async (route) => {
+    if (lost++) return route.continue();
+    // The server has it, and its answer never arrives.
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  const { asked } = await build(page);
+  await expect.poll(() => asked, { timeout: 120_000 }).toEqual(["plan", "plan", "eye", "keep"]);
+  for (const step of ["graph_plan", "graph_eye"]) expect(await calls(page, step), step).toBe(1);
+});
+
 test("nothing to draw: nothing is left waiting, and nothing is said", async ({ page }) => {
   await turnOn(page);
   const { asked } = await build(page, "stand-in: graph none");

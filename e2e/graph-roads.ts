@@ -3,7 +3,7 @@ import type { EyeAnswer } from "../lib/graph-eye";
 
 /**
  * A plan for each project in e2e/fixtures/graphs/roads, as Haiku's would be in the question's present shape: the simplest graph
- * of the finding, and the first special picture on the list beside it. Written by hand, and no call was ever made for them.
+ * of the finding under a title with its number, and the first special picture on the list beside it. Written by hand, and no call was ever made for them.
  */
 
 const EMPTY: AskedPlan = {
@@ -15,17 +15,17 @@ const typed = (title: string, measure: string, oneIs: string, rows: Record<strin
 const averaged = (title: string, measure: string, y: string, x: string): AskedPlan => ({ ...EMPTY, finding: title, title, measure, oneIs: "person", file: { ...EMPTY.file, table: "T1", y: [y], x, how: "average" } });
 
 export const ROAD_PLANS: Record<string, AskedPlan> = {
-  "union-election-odds": typed("Society members were more likely to vote in the union election", "Times the odds of voting", "group", { "In a society": "4.408", "Lives in halls": "1.699", "Final year": "1.255", "International student": "1.053", "Paid job, 12+ hours a week": "0.495" }),
-  "gym-members-staying": averaged("Free induction kept more gym members than a free first month", "Average weeks followed", "weeks_followed", "joining_offer"),
-  "falls-screening": averaged("Slower stand-and-walk times were linked to later falls", "Average time, seconds", "tug_seconds", "fell_within_6_months"),
-  "drinking-fountains": typed("Inner London had more drinking fountains per resident than outer", "Fountains for every 100,000 residents", "part of London", { "Inner London": "13.7", "Outer London": "4.8" }),
+  "union-election-odds": typed("Society members had 4.4 times the odds of voting in the union election", "Times the odds of voting", "group", { "In a society": "4.408", "Lives in halls": "1.699", "Final year": "1.255", "International student": "1.053", "Paid job, 12+ hours a week": "0.495" }),
+  "gym-members-staying": averaged("Members on the free induction stayed 35.6 weeks on average", "Average weeks followed", "weeks_followed", "joining_offer"),
+  "falls-screening": averaged("The 42 people who later fell were slower to stand and walk", "Average time, seconds", "tug_seconds", "fell_within_6_months"),
+  "drinking-fountains": typed("Inner London had 13.7 drinking fountains for every 100,000 residents", "Fountains for every 100,000 residents", "part of London", { "Inner London": "13.7", "Outer London": "4.8" }),
   "advice-network": typed("One adviser held most of the links between the two offices", "Links between the offices", "group", { "Through S14": "15", "Without S14": "5" }),
   "corrie-aspect": typed("Two in three corries face between north and east", "Corries", "direction", { "North to east": "40", "South to west": "3" }),
-  "soil-texture": typed("River field soil held far more clay than the top field", "Average clay, %", "field", { "River field": "28", "Top field": "11" }),
-  "extension-programme": typed("The late steel frame held up everything after it", "Days late at the finish", "task", { Roof: "42", Windows: "42", "Steel frame": "24", Handover: "20", Slab: "5" }),
-  "renting-timeline": typed("More Acts gave private renters protection than took it away", "Acts since 1915", "group", { "More protection": "12", "Less protection": "5" }),
-  "cafe-profit-bridge": typed("Food sales and wages cost the café more profit than energy did", "Effect on the year's profit, £", "line", { "Drinks sales": "7250", "Room hire": "-3600", "Gas and electricity": "-5450", Wages: "-9300", "Food sales": "-14600" }),
-  "knee-angle-agreement": typed("The phone app read knee bend higher than the clinic goniometer", "Average knee bend, degrees", "reading", { "Average difference": "2.5", "Worth acting on": "5" }),
+  "soil-texture": typed("River field soil held 28% clay and the top field 11%", "Average clay, %", "field", { "River field": "28", "Top field": "11" }),
+  "extension-programme": typed("A steel frame 24 days late held up everything after it", "Days late at the finish", "task", { Roof: "42", Windows: "42", "Steel frame": "24", Handover: "20", Slab: "5" }),
+  "renting-timeline": typed("12 Acts gave private renters protection and 5 took it away", "Acts since 1915", "group", { "More protection": "12", "Less protection": "5" }),
+  "cafe-profit-bridge": typed("Food sales cost the café £14,600 of profit", "Effect on the year's profit, £", "line", { "Drinks sales": "7250", "Room hire": "-3600", "Gas and electricity": "-5450", Wages: "-9300", "Food sales": "-14600" }),
+  "knee-angle-agreement": typed("The phone app read knee bend 2.5 degrees higher than the clinic goniometer", "Average knee bend, degrees", "reading", { "Average difference": "2.5", "Worth acting on": "5" }),
 };
 
 /** An eye that takes this picture of so many, and calls every one of them right. */
