@@ -133,13 +133,13 @@ function page(
       ...new Set(
         seen1
           .map(curt)
-          .map(whoLeft)
+          .map((t) => whoLeft(t, plots))
           .map((t) => (thrift ? tally(t) : t))
           .map(stop),
       ),
     ];
   if (thrift > 2) more.push(...[...new Set(leaner(r).map(([, had]) => had))].map((t) => `The scale in full: ${t}.`));
-  if (thrift) more.push(...seen1.filter((t) => tally(curt(t)) !== curt(t)).map(whoLeft));
+  if (thrift) more.push(...seen1.filter((t) => tally(curt(t)) !== curt(t)).map((t) => whoLeft(t, plots)));
   let lines = spelt.join(" ");
   const footed = () => [blank && r.form !== "few" ? `${said[0]}.` : "", lines, ...inView].filter(Boolean).join(" ");
   // At most forty words are in view. A graph with more gives up, in turn: the end of the test line, what one mark is, the test line, and then what `fewer` takes from the lines under it.
@@ -324,11 +324,13 @@ function page(
 <div class="gx-sr">${table(g)}</div></figure></div>`;
   return { html, drawings, words: rest - must + countWords(`${over} ${line}`) };
 }
-/** "Ppt P17 and Ppt P44 left out" gives two people's codes away to nobody's gain: in view they are counted, "2 participants left out". */
+/** "Ppt P17 and Ppt P44 left out" gives two people's codes away to nobody's gain: where the picture shows no codes they are counted, "2 participants left out". */
 const CODED =
     /^((participant|ppt|pupil|student|patient|subject|child|volunteer|respondent)s? [a-z]{0,2}\d+)((?:(?:, | and )(?:\2 )?[a-z]{0,2}\d+)*)(?: (?:is|are))? left out\b/i,
-  whoLeft = (t: string): string =>
-    t.replace(CODED, (_, _a: string, w: string, rest: string) => {
+  whoLeft = (t: string, plot: string): string =>
+    t.replace(CODED, (all: string, a: string, w: string, rest: string) => {
+      const letters = /([a-z]{0,2})\d+$/i.exec(a)![1]!; // A picture that names its rows T1 to T9 says that T7 is missing.
+      if (new RegExp(letters ? `>\\s*(?:${w} )?${letters}\\d+\\s*<` : `>\\s*${w}s?(?: \\d+)?\\s*<`, "i").test(plot)) return all;
       const n = 1 + (rest.match(/, | and /g)?.length ?? 0),
         one = /^(?:ppt|subject)$/i.test(w) ? "participant" : w.toLowerCase();
       return `${n} ${n === 1 ? one : one === "child" ? "children" : `${one}s`} left out`;
