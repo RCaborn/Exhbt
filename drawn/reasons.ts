@@ -14,6 +14,10 @@ const WHY: [RegExp, string][] = [
   [/^boxes don't line up|^two boxes of one colour/, "We can't tell which name each box belongs to."],
   [/^a box or its line runs off/, "A box runs off the edge of the graph, so we can't see where it ends."],
   [/run off the edge of the axes$|runs off the edge of the axes$/, "A bar runs off the edge of the graph, so we can't see where it ends."],
+  [
+    /^stacked pieces that don't start at nought/,
+    "The pieces stacked on one another don't start at nought, so the size of the lowest one can't be measured.",
+  ],
   [/^stacked bars on a log axis/, "The bars are stacked on a scale that goes up in tens, so the size of each piece can't be measured."],
   [/^bars are drawn on top of one another/, "Some bars are drawn on top of others, so we can't see where each one ends."],
   [
