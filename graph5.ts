@@ -44,6 +44,7 @@ import { averaged } from "./draw/columns";
 import { noRange, shareScale, worthy } from "./worthy";
 import { doubtsDown } from "./lifted";
 import { gainsaid } from "./gainsaid";
+import { runView } from "./run-view";
 import { allEqual, atLevel } from "./gates";
 import { settled } from "./settled";
 import { stepsSaid } from "./steps-said";
@@ -734,8 +735,8 @@ const inWordsOf = (a: unknown, paper: Paper): unknown => {
   return n && n !== m ? n : a;
 };
 export function graphOf(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
-  answer = inWordsOf(answer, paper);
-  second = inWordsOf(second, paper);
+  answer = runView(inWordsOf(answer, paper), paper, material);
+  second = runView(inWordsOf(second, paper), paper, material);
   const d = safe([], "the opposite", () => unlike(material, paper, answer, second, looked), null) ?? graphed(material, paper, answer, second, looked);
   const finding =
     [second, answer]

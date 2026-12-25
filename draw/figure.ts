@@ -393,7 +393,7 @@ export const besideNames = (html: string) => countWords(html.replace(/<text clas
 export const glue = (t: string) =>
   t
     .replace(/(\d[\d,.]*%?) (of) (?=\d)/g, "$1\u00a0$2\u00a0")
-    .replace(/(?<=^|[\s(\u00a0])([£$€\u2212<>~]*\d[\d,.]*%?) (?=([^\s]{1,9})(?:\s|[,.;:)]|$))/g, (all, n: string, w: string) =>
+    .replace(/(?<=^|[\s(\u00a0])([£$€\u2212<>~-]*\d[\d,.]*%?) (?=([^\s]{1,9})(?:\s|[,.;:)]|$))/g, (all, n: string, w: string) =>
       NO_UNIT.test(w) ? all : `${n}\u00a0`,
     )
     .replace(COUNTED, "$1\u00a0")
