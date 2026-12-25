@@ -35,6 +35,8 @@ Anonymous and cookieless. A small client component in the root layout (`componen
 
 The privacy and cookie pages say this in one short paragraph each.
 
+Unless it is told not to, Cloudflare writes a line in its own log for each request and keeps it for up to seven days, and the visitor's IP address can stand among the headers in it. Since 25 December 2026 that line is switched off (`observability` in `wrangler.jsonc`). Errors and the lines our own code writes are still kept there.
+
 ## Not done
 
 - No editing from the panel. Changing a plan, role or account stays in the database.

@@ -529,11 +529,14 @@ test.describe("Billing (Phase 2)", () => {
     expect(priceAgreement("premium", { ...right.premium, currency: "GBP" })).toEqual(all);
     expect(priceAgreement("premium", { ...right.premium, unitAmount: PRICE_PENCE.premium + 1 })).toEqual({ ...all, amount: false });
     expect(priceAgreement("premium", { ...right.premium, currency: "eur" })).toEqual({ ...all, currency: false });
-    expect(priceAgreement("premium", { ...right.premium, interval: billingPeriod("max") })).toEqual({ ...all, interval: false });
+    for (const p of ["premium", "max"] as const) {
+      const wrong = billingPeriod(p) === "year" ? "month" : "year";
+      expect(priceAgreement(p, { unitAmount: PRICE_PENCE[p], currency: "gbp", interval: wrong, intervalCount: 1 })).toEqual({ ...all, interval: false });
+    }
     expect(priceAgreement("premium", { ...right.premium, intervalCount: 2 })).toEqual({ ...all, interval: false });
     expect(priceAgreement("max", { unitAmount: PRICE_PENCE.max, currency: "gbp", interval: billingPeriod("max"), intervalCount: 1 })).toEqual(all);
-    // One plan's right price is wrong for the other.
-    expect(priceAgreement("max", right.premium)).toEqual({ amount: false, currency: true, interval: false });
+    // One plan's right price is wrong for the other. Both are billed by the year, so only the amount is off.
+    expect(priceAgreement("max", right.premium)).toEqual({ ...all, amount: false });
     // A price with no fixed amount or no period (tiered, or one-off) agrees on neither.
     expect(priceAgreement("max", { unitAmount: null, currency: "gbp", interval: null, intervalCount: null })).toEqual({ amount: false, currency: true, interval: false });
   });
