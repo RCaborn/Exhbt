@@ -164,9 +164,10 @@ export function roadmapLimitMessage(plan: Plan): string {
 }
 
 /**
- * Prices. Rory, 12 Nov 2026, set £9 and £15, and the founders made both yearly on 16 Nov 2026.
- * Alex, 11 Dec 2026, set Max at £20 a month. Premium stays £9 a year. A launch or new-joiner
- * discount is a Stripe promotion code on top of these, not a different figure here.
+ * Prices: Premium £9 a year, Max £20 a year. Rory, 12 Nov 2026, set £9 and £15, and the founders made
+ * both yearly on 16 Nov 2026. Max went to £20 a month on 11 Dec; Rory, 25 Dec 2026: the month was an
+ * error, so it is £20 a year (decision 0006). A launch or new-joiner discount is a Stripe promotion
+ * code on top of these, not a different figure here.
  */
 export const PRICES: Partial<Record<Plan, string>> = { free: "£0", premium: "£9", max: "£20" };
 /**
@@ -177,25 +178,31 @@ export const PRICES: Partial<Record<Plan, string>> = { free: "£0", premium: "£
 export const PRICE_PENCE = { premium: 900, max: 2000 } as const;
 export const PRICE_CURRENCY = "gbp";
 /**
- * How often each paid plan is charged. Premium yearly, Max monthly (Alex, 11 Dec 2026).
+ * How often each paid plan is charged: both once a year (Rory, 25 Dec 2026).
  * Every price on the site, in emails and in the terms reads this with PRICES. The Stripe price
  * for a plan uses this interval (LAUNCH.md). Checkout does not set an interval itself.
  * The roadmaps a plan includes are counted over a rolling 30 days: that is a usage limit, not the billing period.
  */
-export const BILLING_PERIODS = { premium: "year", max: "month" } as const;
-
-export type BillingPeriod = (typeof BILLING_PERIODS)[keyof typeof BILLING_PERIODS];
+export type BillingPeriod = "month" | "year";
+export const BILLING_PERIODS: Readonly<Record<"premium" | "max", BillingPeriod>> = { premium: "year", max: "year" };
 
 export function billingPeriod(plan: "premium" | "max"): BillingPeriod {
   return BILLING_PERIODS[plan];
 }
 
-/** "£9 a year", "£20 a month", or "£0". Missing plans return nothing. */
+/** "£9 a year", "£20 a year", or "£0". Missing plans return nothing. */
 export function priceEach(plan: Plan): string | undefined {
   const price = PRICES[plan];
   if (!price) return undefined;
   if (plan !== "premium" && plan !== "max") return price;
   return `${price} a ${BILLING_PERIODS[plan]}`;
+}
+
+/** How the paid plans are billed, for the end of a sentence: "Both are billed once a year", or each plan's own period when they differ. */
+export function billedLine(periods = BILLING_PERIODS): string {
+  return periods.premium === periods.max
+    ? `Both are billed once a ${periods.max}`
+    : `${PLAN_NAMES.premium} is billed once a ${periods.premium} and ${PLAN_NAMES.max} once a ${periods.max}`;
 }
 
 function roadmapsLine(n: number): string {

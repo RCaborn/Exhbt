@@ -8,7 +8,7 @@ import { KEEP_MS } from "@/lib/start/keep";
 import { folderSwitch, type FolderSwitch } from "@/lib/folder-switch";
 import { refreshSwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
-import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, priceEach } from "@/lib/entitlements";
+import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, billedLine, priceEach } from "@/lib/entitlements";
 
 const PAID = `${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`;
 /** The paid plans billed once a year, by name: each renewal of one has its own days to change your mind. */
@@ -390,8 +390,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <h2>Paid plans</h2>
         <p>
           {PLAN_NAMES.premium} costs {priceEach("premium")} and {PLAN_NAMES.max} costs {priceEach("max")}.{" "}
-          {PLAN_NAMES.premium} is billed once a {BILLING_PERIODS.premium} and {PLAN_NAMES.max} once a {BILLING_PERIODS.max}, through
-          Stripe. Each renews automatically until you cancel. From the Billing page you can switch between them or
+          {billedLine()}, through Stripe. Each renews automatically until you cancel. From the Billing page you can switch between them or
           change your card. If a renewal payment fails, you keep your plan while Stripe tries your card again.
         </p>
         <p>
