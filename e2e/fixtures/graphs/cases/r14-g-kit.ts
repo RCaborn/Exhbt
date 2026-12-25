@@ -1,5 +1,5 @@
 /** Made-up answers for the safeguards' tests: numbers copied from a write-up, or a picture of the file taken by its number. */
-import "../forms/all";
+import "@/lib/graphs/forms/all";
 import { graphOf, planOf } from "@/lib/graphs/graph5";
 import { csv, file } from "./book";
 

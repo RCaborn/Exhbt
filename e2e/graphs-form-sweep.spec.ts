@@ -3,6 +3,7 @@ import { drawn, material, seen } from "./fixtures/graphs/cases/forms-kit";
 import { formOf } from "../lib/graphs/forms";
 import { means } from "../lib/graphs/means";
 import { is } from "./graphs";
+import "../lib/graphs/forms/all";
 
 /**
  * What going through every kind of graph turned up, one small made-up project for each mend. Each was drawn wrongly, or not at all, before it.

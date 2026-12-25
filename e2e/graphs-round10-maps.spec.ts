@@ -5,6 +5,7 @@ import { coastOf, onGrid } from "../lib/graphs/forms/coast";
 import { layout, type Checked } from "../components/graphs/draw";
 import { figure } from "../components/graphs/draw/figure";
 import { is } from "./graphs";
+import "../lib/graphs/forms/all";
 
 /** A map says where it is: a coast where the file has none and the places are far enough apart, the sea's name, and which country its squares are. */
 test("a map says where it is", async () => {

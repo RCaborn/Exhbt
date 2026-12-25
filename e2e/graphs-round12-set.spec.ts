@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { layout, type Checked } from "../components/graphs/draw";
 import { is } from "./graphs";
 import { KEPT, OWN } from "./fixtures/graphs/cases/where";
+import "../lib/graphs/forms/all";
 
 /** A graph sent by hand can carry any setting at all. The site tries the drawing before it keeps a graph and refuses one that throws, so throwing is an answer here. Drawing without end is not: it would hold the server up. */
 test("a graph sent by hand can carry any setting at all", async () => {

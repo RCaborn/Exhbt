@@ -4,6 +4,7 @@ import { layout } from "../components/graphs/draw";
 import { keepsShape } from "../lib/graphs/shape";
 import { is } from "./graphs";
 import { BREAKS, broken, everyGraph, type Own, withFewerDays, withGap } from "./fixtures/graphs/cases/r16-shape-kit";
+import "../lib/graphs/forms/all";
 
 /**
  * The eleventh safeguard on every graph our readers can read here. A right redraw passes at each size it is shown at, and the same redraw with one thing changed on
