@@ -90,12 +90,21 @@ export type ReadFile = {
 };
 export type InFile = { name: string; bytes: Uint8Array };
 
+const LOCKED = "% is locked with a password. Save a copy without the password and add that.";
+/** An Office file with a password on it is an old kind of file with the real one shut inside, under a name of Microsoft's own. */
+function lockedOffice(b: Uint8Array): boolean {
+  if (b[0] !== 0xd0 || b[1] !== 0xcf || b[2] !== 0x11 || b[3] !== 0xe0) return false;
+  const name = [..."EncryptedPackage"].flatMap((c) => [c.charCodeAt(0), 0]);
+  for (let i = b.indexOf(0x45); i >= 0; i = b.indexOf(0x45, i + 1)) if (name.every((x, k) => b[i + k] === x)) return true;
+  return false;
+}
 const ext = (n: string) => n.toLowerCase().split(".").pop() ?? "";
 
 export async function readFile(f: InFile): Promise<ReadFile> {
   const out: ReadFile = { name: f.name, tables: [], text: "", prose: "", problems: [], grids: [] };
   try {
     const e = ext(f.name);
+    if (/^(?:xls[xm]?|docx|pptx)$/.test(e) && lockedOffice(f.bytes)) throw new Refused(LOCKED);
     if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "xlsm" && e !== "docx" && e !== "pdf" && e !== "pptx")
       throw new TooBig(f.name);
     if (e === "csv" || e === "tsv") out.tables.push(...readCsv(decode(f.bytes), f.name, out.grids));
@@ -916,7 +925,9 @@ async function readDocx(f: InFile, out: ReadFile) {
 /** Text and tables with unpdf, by where the words stand (pdf-tables.ts), and the points of each vector graph with the reader in pdf-drawn.ts. */
 async function readPdf(f: InFile, out: ReadFile) {
   const { getDocumentProxy, getResolvedPDFJS } = await import("unpdf");
-  const pdf = await getDocumentProxy(f.bytes.slice()),
+  const pdf = await getDocumentProxy(f.bytes.slice()).catch((err: unknown) => {
+      throw (err as { name?: string } | null)?.name === "PasswordException" ? new Refused(LOCKED) : err;
+    }),
     { OPS } = await getResolvedPDFJS(),
     { readPages } = await import("./pdf-tables"),
     got = await readPages(pdf, OPS, f.name);

@@ -15,6 +15,7 @@ import {
   footAxis,
   groups,
   inside,
+  listCalled,
   low,
   made,
   number,
@@ -264,7 +265,7 @@ function build(f: Found, told: Told, t: Table, m: Material, text: string): Made 
       y: ["est"],
       names: {
         ...(said ? { said } : {}),
-        name: cap(told.rowIs && !NAMED.test(told.rowIs) ? told.rowIs : "row"),
+        name: told.rowIs && !NAMED.test(told.rowIs) ? cap(told.rowIs) : listCalled(t, f.parts.name) || "Name",
         est,
         low: "Lowest it could be",
         high: "Highest it could be",
@@ -752,7 +753,7 @@ export const ranges: Form = {
       n = g.col("n");
     return {
       heads: [
-        cap(g.r.names.row ?? "Row"),
+        g.name("name"),
         g.name("est"),
         "Range",
         ...(at === null ? [] : ["Clear of no difference"]),

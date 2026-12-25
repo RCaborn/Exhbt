@@ -25,13 +25,21 @@ const W: Record<Weight, number[]> = {
     54, 21, 22, 52, 21, 84, 54, 56, 56, 56, 37, 50, 35, 54, 52, 78, 51, 53, 46, 32, 20, 33, 49,
   ],
 };
-/** A width the server can trust: the real advances, plus a little for a face that hasn't loaded or runs wide. */
+/**
+ * A width the server can trust: the real advances, plus a little for a face that hasn't loaded or runs wide.
+ * `one` is the least room any figure takes in the look's own faces, in hundredths of the letter size. Ours has a narrow 1. In a face whose
+ * figures all stand equally wide, a 1 takes twice as much, and "11" would run into the words after it.
+ */
 export const guess =
-  (wide: number): Measure =>
+  (wide: number, one = 0): Measure =>
   (text, size, weight) => {
+    const by = wide * (weight === "f" ? 1.1 : 1.02);
     let sum = 0;
-    for (const ch of text) sum += W[weight][ch.charCodeAt(0) - 32] ?? 64;
-    return (sum / 100) * size * wide * (weight === "f" ? 1.1 : 1.02);
+    for (const ch of text) {
+      const w = (W[weight][ch.charCodeAt(0) - 32] ?? 64) * by;
+      sum += ch >= "0" && ch <= "9" ? Math.max(w, one) : w;
+    }
+    return (sum / 100) * size;
   };
 
 /** After the 2 or the 3 of a unit comes no letter and no figure, but for "W/m2K", and it stands in no file's name: "run cm3.csv". */
@@ -347,6 +355,9 @@ export function forEach(step = 1, u?: string, spoken = false, name = ""): string
 /** One word or a few for several things: "part of the house" is "parts of the house". */
 export function plural(w: string, n: number): string {
   if (n === 1) return w;
+  // "Team of" heads a column of teams, and a note in brackets isn't part of the noun: "teams", "age groups (years)".
+  const cut = /^(\S.*?)(?: (?:of|in|on|at|to|for|from|with|by)| (\([^()]*\)))$/i.exec(w);
+  if (cut) return `${/[^s]s$/i.test(cut[1]!) && !cut[2] ? cut[1]! : plural(cut[1]!, n)}${cut[2] ? ` ${cut[2]}` : ""}`;
   const of = /^(\S.*?)( (?:of|in|on|at|for|from|with|per) .+)$/.exec(w);
   if (of) return plural(of[1]!, n) + of[2]!;
   return oddPlural(w)

@@ -8,6 +8,7 @@ import {
   groups,
   has,
   inside,
+  isPlural,
   kept,
   LEAD,
   low,
@@ -424,7 +425,6 @@ const nounOf = (name: string): string | undefined => {
       ? low(t)
       : undefined;
 };
-const isPlural = (w: string) => /(?:^|\s)(?:people|children|women|men)$|[^su]s$|[^aiou]us$/i.test(w) && !/is$/i.test(w);
 const KIND = /\b(?:group|class|band|range|bin|step|bracket|row|category|interval|record)(?:e?s|ies)?$/i;
 function build(t: Table, q: Steps & { v: Col; out?: string[] }, told: Told, text: string, noun: string | undefined, dark?: [number, number]): Made {
   const { S, unit } = q,

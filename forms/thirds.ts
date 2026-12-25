@@ -683,7 +683,7 @@ function tell(s: Scene, g: Graph, D: Dot[], off: Dot[], twins: number, eye: Dot 
   if (off.length)
     under(
       s,
-      `${list(off.slice(0, 2).map((d) => d.name))}${off.length > 2 ? ` and ${off.length - 2} more` : ""} no longer ${off.length > 1 ? "add" : "adds"} up to 100%, so ${off.length > 1 ? "they aren't" : "it isn't"} drawn.`,
+      `${list(off.slice(0, 2).map((d) => d.name))}${off.length > 2 ? ` and ${off.length - 2} more` : ""} ${off.length > 1 ? "aren't" : "isn't"} drawn because ${off.length > 1 ? "their" : "its"} three parts don't add up to 100%.`,
     );
   under(
     s,

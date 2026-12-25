@@ -119,6 +119,7 @@ const before = Array.from({ length: 18 }, () => 30 + Math.round(8 * bell())),
   is("balance: the title is tied to the lines", !!g && /\{F/.test(g.recipe.title), g?.recipe.title);
   is("balance: the averages as the write-up says them", mids(g) === `${avg(before).toFixed(1)} ${avg(after).toFixed(1)}`, mids(g));
   is("balance: no code and no age", !!g && !/\bD\d+\b|\bage\b/i.test(all(g)));
+  is("near miss: one set of people has one thick line, the average of them all", !!g && /The thick line is the average of them all\./.test(all(g)));
   is("balance: those who went the other way are counted", !!g && /grey/.test(all(g)));
   keeps("balance", g);
   is("near miss: a title that is about one of them", from({ ...p, title: "D7 gained the most balance" }, m) === null);
@@ -154,6 +155,7 @@ const before = Array.from({ length: 18 }, () => 30 + Math.round(8 * bell())),
       ),
       m,
     );
+  is("pulse: each thick line is its own set's average, and the page doesn't call them one line", !!g && /The thick lines are each group\u2019s average\./.test(all(g)) && !/of them all/.test(all(g)), g ? all(g).slice(0, 300) : "");
   is("pulse: two panels of people", as(g) === "lines" && g!.data!.cols.some((c) => c.name === "by" && c.levels?.length === 2), `${as(g)}`);
   keeps("pulse", g, { spare: ["edit"] }); // The same.
 }

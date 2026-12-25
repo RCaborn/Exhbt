@@ -8,7 +8,7 @@ import { plural } from "./text";
  *
  * On the server the reader is the theme's own list of variables; in the browser it is the page.
  */
-export type Look = { dot: number; soft: Shape; strong: Shape; quiet: Shape; wide: number; halo: number };
+export type Look = { dot: number; soft: Shape; strong: Shape; quiet: Shape; wide: number; one: number; halo: number };
 
 const fallback = (name: string) => THEME_VARS.find((v) => v.name === name)?.fallback ?? "";
 
@@ -25,6 +25,7 @@ export function readLook(read: (name: string) => string | number | undefined = (
     strong: shape("--g-strong-shape"),
     quiet: shape("--g-quiet-shape"),
     wide: num("--g-wide"),
+    one: num("--g-one"),
     halo: num("--g-halo"),
   };
 }
@@ -68,3 +69,8 @@ export function marksOf(shapes: Iterable<Shape>, look: Pick<Look, "soft" | "stro
     ),
   };
 }
+/** A newer kind speaks of its marks as dots. Where the theme draws strokes or squares, the words say so. A path with an open dot at its start and a full one at its end has dots in every theme, and the pale dots behind an average are the theme's quiet ones. */
+export const asDrawn = (text: string, marks: Marks | undefined): string =>
+  !marks || marks.one === CALLED.disc || /\bopen (?:dot|one)\b/.test(text)
+    ? text
+    : text.replace(/(?<!\bpale )\bdots?\b/g, (w) => (w === "dot" ? marks.one : marks.all.replace(/ and /g, " or ")));
