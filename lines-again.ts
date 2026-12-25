@@ -18,6 +18,9 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-9 * Math.max(1, Math
   /** 8.2 and 211 are few people's numbers by chance. 22 is anybody's. */
   telling = (t: string) => t.replace(/[^\d]/g, "").replace(/^0+|0+$/g, "").length >= 3 || /\d\.\d/.test(t);
 
+/** A word that the number before it counts, and not "3 of 42" or "3 in every 10". */
+const COUNTED = /^ (?!(?:of|in|out|and|or|to|per|from|for|by|on|at|with|is|was|had|have|has|were|are)\b)[a-z]{3,}/i;
+
 export function lineAgain(line: string, was: readonly Vouched[], now: readonly Vouched[]): LineAgain {
   const next = new Map(now.map((v) => [v.key, v])),
     ties = new Ties(was, ""),
@@ -26,7 +29,7 @@ export function lineAgain(line: string, was: readonly Vouched[], now: readonly V
     moved: [string, string][] = [],
     doubt: string[] = [];
   let gone = false;
-  const out = b.words.replace(/\{(F\d+)\}/g, (_, id: string) => {
+  const out = b.words.replace(/\{(F\d+)\}/g, (_, id: string, at: number) => {
     const f = ties.facts.find((x) => x.id === id)!,
       old = was.find((v) => v.key === f.key)!,
       v = next.get(f.key!);
@@ -43,7 +46,9 @@ export function lineAgain(line: string, was: readonly Vouched[], now: readonly V
       doubt.push(f.text);
       return f.text;
     }
-    if (still || text === null) {
+    // "Two parts of one link" can't go on as "One parts": the words after it were written for the number it was.
+    const counted = !/\d\.\d/.test(f.text + (text ?? "")) && near(old.value, 1) !== near(v?.value ?? old.value, 1) && COUNTED.test(b.words.slice(at + id.length + 2));
+    if (still || text === null || counted) {
       gone = true;
       moved.push([f.text, text ?? ""]);
       return f.text;
