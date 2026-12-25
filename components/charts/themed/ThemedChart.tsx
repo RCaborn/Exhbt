@@ -5,7 +5,7 @@ import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { HiddenTable, type DataTable } from "../ChartFrame";
 import { niceTicks, scaleFor, tickLabel, type Scale } from "../scale";
 import { seriesRank } from "../series";
-import { TOO_WIDE, tableLetters } from "../table-letters";
+import { keptWhole, mayScroll, tableLetters } from "../table-letters";
 import { THEMED_CSS } from "./css";
 import { Mark, ROLES, type Role } from "./Mark";
 import { BESIDE, cutNote, footOf, layNames, nameWide, placeValues, ROOMS, SMALL, spread, valueWide, type RoomId, type Value as Placed } from "./lay";
@@ -645,7 +645,7 @@ function Table({ theme, c }: Shared & { c: ChartOf<"table"> }) {
   return (
     <figure className="tc" data-chart data-axis={styleOf(theme)}>
       <Sheet />
-      <div className="tc-wide" {...(letters > TOO_WIDE ? { tabIndex: 0, role: "group", "aria-label": c.title } : {})}>
+      <div className="tc-wide" {...(mayScroll(letters, c.columns.length) ? { tabIndex: 0, role: "group", "aria-label": c.title } : {})}>
         <table className="tc-table" data-tight={letters > 28 ? "" : undefined}>
           <caption className="tc-title">{c.title}</caption>
           <thead>
@@ -669,7 +669,7 @@ function Table({ theme, c }: Shared & { c: ChartOf<"table"> }) {
                     </th>
                   ) : (
                     <td key={k} data-figure={figureLike(cell) ? "" : undefined}>
-                      {cell}
+                      {keptWhole(cell)}
                     </td>
                   );
                 })}

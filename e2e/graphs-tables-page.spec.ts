@@ -3,7 +3,7 @@ import type { SectionOf } from "../lib/exhbt/blocks";
 import { numbers } from "../components/graphs/numbers";
 import { twinOf } from "../lib/graph-twin";
 import { drawn, material } from "./fixtures/graphs/cases/forms-kit";
-import { tableLetters, TOO_WIDE } from "../components/charts/table-letters";
+import { keptWhole, mayScroll, tableLetters } from "../components/charts/table-letters";
 import { project, sectionOf } from "./graphs-reading";
 
 /*
@@ -22,6 +22,7 @@ const LONG = table(
   ],
 );
 const SHORT = table(["Desk", "Wait, minutes"], [["West", "4"], ["East", "9"]]);
+const UNITS = table(["Batch", "Fill weight", "Lower limit", "Middle", "Upper limit"], [["Batch 1", "341.1 g", "335.6 g", "340.5 g", "345.4 g"], ["Batch 2", "339.8 g", "335.6 g", "340.5 g", "345.4 g"]]);
 
 /** Words that stand on more than one line, and boxes wider than the room they have that nobody can scroll. */
 const broken = (page: Page, box: string) =>
@@ -29,7 +30,9 @@ const broken = (page: Page, box: string) =>
     const out: string[] = [];
     for (const t of all.flatMap((e) => [...e.querySelectorAll("table")])) {
       const walk = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
-      for (let n = walk.nextNode(); n; n = walk.nextNode())
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        // The caption is for a screen reader, in a box one pixel wide.
+        if (n.parentElement!.closest("caption")?.clientWidth === 1) continue;
         for (const m of (n.textContent ?? "").matchAll(/\S+/g)) {
           const r = document.createRange();
           r.setStart(n, m.index);
@@ -38,6 +41,11 @@ const broken = (page: Page, box: string) =>
           // A hyphen is somewhere a word may end a line.
           if (tops.size > 1 && !/[-\u2013\u2014/]/.test(m[0])) out.push(`"${m[0]}" is cut in two`);
         }
+        const td = n.parentElement!.closest("td"), figure = /^[-+\u2212]?[£$€]?\d[\d,.]*[\s\u00a0]\S{1,8}$/.test(td?.textContent?.trim() ?? "");
+        const all = document.createRange();
+        all.selectNodeContents(n);
+        if (figure && new Set([...all.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top))).size > 1) out.push(`"${n.textContent}" is parted from its unit`);
+      }
       const room = t.parentElement!;
       if (t.offsetWidth > room.clientWidth + 1 && !/auto|scroll/.test(getComputedStyle(room).overflowX)) out.push(`the table is ${t.offsetWidth - room.clientWidth} px past its box`);
       if (room.scrollWidth > room.clientWidth + 1 && room.tabIndex !== 0) out.push("a keyboard can't reach the rest of it");
@@ -49,12 +57,12 @@ const broken = (page: Page, box: string) =>
 for (const look of LOOKS)
   test(`${look}: a table's headings and cells break only between words, at every width`, async ({ page, request }) => {
     const username = `tables-${look}`, r = await request.post("/dev/portfolio-parity", {
-      data: { username, look, plan: "max", person: { name: "Alex McNeil", headline: "Student" }, featured: null, jobLinks: [], exhbts: [["long", LONG], ["short", SHORT], ["numbers", sectionOf("97")]].map(([key, s]) => ({ key, slug: key, doc: project(s as SectionOf<"graph">) })) },
+      data: { username, look, plan: "max", person: { name: "Alex McNeil", headline: "Student" }, featured: null, jobLinks: [], exhbts: [["long", LONG], ["short", SHORT], ["units", UNITS], ["numbers", sectionOf("97")]].map(([key, s]) => ({ key, slug: key, doc: project(s as SectionOf<"graph">) })) },
     });
     expect(r.ok(), await r.text()).toBe(true);
     for (const width of [320, 390, 820, 1280]) {
       await page.setViewportSize({ width, height: 844 });
-      for (const key of ["long", "short"]) {
+      for (const key of ["long", "short", "units"]) {
         await page.goto(`/p/${username}/${key}`);
         await expect(page.locator('[data-part="graph"] table').first()).toBeAttached();
         await page.evaluate(() => document.fonts.ready);
@@ -72,8 +80,12 @@ for (const look of LOOKS)
 test("a table is called wide by its longest words, headings and all", () => {
   expect(tableLetters(["Desk", "Wait, minutes"], [["West", "4"]])).toBe(4 + 7);
   expect(tableLetters(["a", "b"], [["one-two three", ""]])).toBe(7 + 1);
+  // A number and its unit are one word here, and "4 of 5" is still three.
+  expect(tableLetters(["a", "b"], [["x", "341.1 g"]])).toBe(1 + 7);
+  expect([keptWhole("341.1 g"), keptWhole("\u22123 °C"), keptWhole("4 of 5"), keptWhole("2 green teas"), keptWhole("West 4")]).toEqual(["341.1\u00a0g", "\u22123\u00a0°C", "4 of 5", "2 green teas", "West 4"]);
   const c = LONG.chart as { columns: string[]; rows: string[][] };
-  expect(tableLetters(c.columns, c.rows)).toBeGreaterThan(TOO_WIDE);
+  expect(mayScroll(tableLetters(c.columns, c.rows), c.columns.length)).toBe(true);
+  expect(mayScroll(tableLetters(["Desk", "Wait, minutes"], [["West", "4"]]), 2)).toBe(false);
 });
 
 /** Benches in a park, one row each, on a graph whose own table leaves some of them out past a number. */

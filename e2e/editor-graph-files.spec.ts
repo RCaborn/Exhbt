@@ -27,7 +27,7 @@ for (const [what, name, bytes, says] of [
   ["a Word file", "paint.docx", () => at("files", "paint.docx"), /Days to fade/],
   ["a spreadsheet", "paint.xlsx", () => at("files", "paint.xlsx"), /Days to fade/],
   ["a CSV", "paint.csv", () => at("files", "paint.csv"), /Days to fade/],
-  ["sixty pages of PDF", "sixty.pdf", () => at("files", "sixty.pdf"), /Days to fade/],
+  ["sixty pages of PDF", "sixty.pdf", () => at("files", "sixty.pdf"), /^Use this graph: Week 1, Week 2 and \d+ more$/],
   ["a scan", "scan.pdf", () => at("pdf", "scan.pdf"), "scan.pdf looks like a scan: it holds pictures of pages, so there are no numbers to read."],
   ["a locked file", "locked.pdf", () => at("small", "locked.pdf"), "locked.pdf is locked with a password. Save a copy without the password and add that."],
 ] as const)

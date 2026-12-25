@@ -1,4 +1,5 @@
 import { formOf } from "@/lib/graphs/forms";
+import { keptWhole } from "@/components/charts/table-letters";
 import { sizeOf } from "@/lib/graphs/recheck";
 import type { Fact, Recipe } from "@/lib/graphs/recipe";
 import { partsRead, rowsCalled } from "./called";
@@ -155,7 +156,7 @@ export function numbers(g: Checked): string {
 
   const all = Math.max(2, heads.length - 1), wide = Math.floor(all / 2), across = (n: number) => (n > 1 ? ` colspan="${n}"` : ""), marked = [...stated, ...facts];
   const most = sheet ? OWN_MOST : MOST, lines = [
-    ...rows.map((q) => `<tr><th scope="row">${esc(cap(q[0]!))}</th>${q.slice(1).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`),
+    ...rows.map((q) => `<tr><th scope="row">${esc(cap(q[0]!))}</th>${q.slice(1).map((v) => `<td>${esc(keptWhole(v))}</td>`).join("")}</tr>`),
     ...marked.map(([a, b, c], i) => `${rows.length && !i ? `<tr data-head><th scope="col">Group</th><th scope="col"${across(wide)}>What it is</th><th scope="col"${across(all - wide)}>Value</th></tr>` : ""}<tr><th scope="row">${esc(cap(a!))}</th><td${across(wide)}>${esc(b!)}</td><td${across(all - wide)}>${esc(c!)}</td></tr>`),
   ];
   const every = lines.length + (sheet?.more ?? 0), left = every - Math.min(lines.length, most);

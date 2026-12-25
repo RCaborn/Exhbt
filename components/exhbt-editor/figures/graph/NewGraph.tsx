@@ -17,6 +17,9 @@ import { wordsOf } from "./words";
 /** What a file may be, as the engine reads them, each to its own limits on size and on what it unpacks to (lib/graphs/read.ts, READ_LIMITS). */
 const TYPES = ".csv,.tsv,.txt,.md,.xlsx,.xlsm,.xls,.ods,.docx,.pptx,.pdf,.ipynb,.json,.geojson,.sav,.zsav,.dta,.rds,.rdata,.rda,.mat";
 
+/** Up to three names in full. A table with a column for every week would otherwise read out all of them. */
+const few = (names: string[]) => (names.length > 3 ? `${names[0]}, ${names[1]} and ${names.length - 2} more` : names.join(" and "));
+
 /**
  * A graph from another file, or from one sentence with its number in it. Both are read in the browser and never sent
  * anywhere: what goes to the server is the graph that is chosen. `question` is the one thing to ask where a project has
@@ -113,7 +116,7 @@ export function NewGraph({ id, question }: { id: string; question?: string }) {
               <span {...lookAttrs(env.theme)} style={themeStyle(env.theme)} className="xe-graph-small">
                 <GraphStep recipe={{ ...c.recipe, misses: [`choice ${i}`] }} rows={c.rows} theme={env.theme} upTo="finding" small />
               </span>
-              <Button size="sm" disabled={busy} label={`Use this graph: ${c.name || (isForm(c.recipe.form) ? c.recipe.y.map((y) => c.recipe.names[y] ?? y).join(" and ") : wordsOf(c.recipe.title, c.recipe).text)}`} onClick={() => void take(c)}>
+              <Button size="sm" disabled={busy} label={`Use this graph: ${c.name || (isForm(c.recipe.form) ? few(c.recipe.y.map((y) => c.recipe.names[y] ?? y)) : wordsOf(c.recipe.title, c.recipe).text)}`} onClick={() => void take(c)}>
                 {c.name || "Use this one"}
               </Button>
             </li>
