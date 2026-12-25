@@ -93,7 +93,8 @@ function LinkState({ link }: { link: JobPage }): ReactNode {
         </Text>
       </span>
       <Text type="supporting" color="secondary">
-        {link.opened ?? J.views(link.viewCount)}
+        {/* Dressed as it is on the page of links, so one that was opened is found without reading each row. */}
+        {link.opened ? <span className={link.opened.ever ? "font-semibold text-jade" : undefined}>{link.opened.said}</span> : J.views(link.viewCount)}
       </Text>
     </span>
   );

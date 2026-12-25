@@ -9,7 +9,8 @@ import { isCountedPath } from "@/lib/page-views";
  * Counts a page view without a cookie (decision 0021). After the page has loaded it sends the
  * path (no query) and the referring site's name to /api/pv with sendBeacon, so it never slows the
  * page. Nothing else leaves the browser. Skipped for /admin, /api and similar, and when the
- * browser asks not to be tracked. A person's portfolio host serves no API, so it posts to the
+ * browser asks not to be tracked. From a job link's page that is counted (decision 0059) no site's name goes: beside the time
+ * it was opened, a name such as an employer's own mail would say who opened it. A person's portfolio host serves no API, so it posts to the
  * main site; the server works out which host the page was on from the request's Origin.
  */
 let last = "";
@@ -27,7 +28,7 @@ export function PageViewBeacon() {
 
     // The referrer belongs to the visit's first page only; later pages are moves inside the site.
     let referrer = "";
-    if (first) {
+    if (first && !document.querySelector("[data-counted]")) {
       try {
         referrer = document.referrer ? new URL(document.referrer).hostname : "";
       } catch {

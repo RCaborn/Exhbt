@@ -649,7 +649,7 @@ export interface Store {
   getJobLinkBySlug(userId: string, slug: string): Promise<JobLink | null>;
   /** Changes the fields given. False if the link isn't theirs. */
   updateJobLink(id: string, userId: string, changes: JobLinkChanges): Promise<boolean>;
-  /** Takes the times it was opened and copied with it (decision 0059). False if the link isn't theirs. */
+  /** Takes the times it was opened and copied with it (decision 0059), and any left behind when the link has gone already. False if there was no such link of theirs. */
   deleteJobLink(id: string, userId: string): Promise<boolean>;
   /** Links that are switched on, for the plan's jobLinksActive cap. */
   countActiveJobLinks(userId: string): Promise<number>;
@@ -1341,6 +1341,8 @@ function supabaseStore(): Store {
       await sbStripEventKeys(db, await sbEventsOf(db, userId), IDENTIFYING_EVENT_KEYS);
       const { error } = await db.auth.admin.deleteUser(userId);
       if (error) throw new Error(error.message);
+      // An opening kept while the account was going has lost its user, as nothing else can make one do. None can come after: the user it names has gone.
+      check(await db.from("events").delete().is("user_id", null).in("name", JOB_LINK_EVENTS));
     },
 
     async planFor(userId) {
@@ -1846,6 +1848,8 @@ function supabaseStore(): Store {
       // Its times first: if they can't be deleted, nothing is, and pressing Delete again does both.
       check(await db.from("events").delete().eq("user_id", userId).in("name", JOB_LINK_EVENTS).eq("props->>linkId", id));
       const rows = check(await db.from("curated_links").delete().eq("id", id).eq("user_id", userId).select("id")) as { id: string }[];
+      // And again, for an opening kept while the link was going. One kept later still is taken back where it is kept (lib/opened/server.ts).
+      check(await db.from("events").delete().eq("user_id", userId).in("name", JOB_LINK_EVENTS).eq("props->>linkId", id));
       return rows.length > 0;
     },
     async countActiveJobLinks(userId) {
@@ -3194,7 +3198,7 @@ function memoryStore(): Store {
     },
     async deleteJobLink(id, userId) {
       const l = m.jobLinks.get(id);
-      if (!l || l.userId !== userId) return false;
+      if (l && l.userId !== userId) return false;
       m.events = m.events.filter((e) => !(e.userId === userId && (JOB_LINK_EVENTS as string[]).includes(e.name) && e.props.linkId === id));
       return m.jobLinks.delete(id);
     },

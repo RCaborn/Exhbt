@@ -45,10 +45,15 @@ export function cleanReferrerHost(raw: unknown, ownHost?: string): string {
   return h;
 }
 
+/** CUBOT makes phones. (Taken out first and not written as a look behind, which older Safari can't read: this file reaches the browser.) */
+const PHONES = /cubot/gi;
 /** Obvious robots and link-preview fetchers. A visitor with no user agent is skipped too. WhatsApp's preview starts with the
     app's own name; a browser opened from WhatsApp starts "Mozilla/5.0", as every browser does. */
 const BOT = /bot|crawl|spider|preview|slurp|facebookexternalhit|lighthouse|pingdom|uptimerobot|monitor|^whatsapp\//i;
-export const isBot = (ua: string | null) => !ua || BOT.test(ua);
+export const isBot = (ua: string | null) => !ua || BOT.test(ua.replace(PHONES, ""));
+
+/** The browser asks not to be tracked. The page's own script looks too, but some browsers and add-ons send only the header. */
+export const asksNotToBeCounted = (headers: Pick<Headers, "get">): boolean => headers.get("dnt") === "1" || headers.get("sec-gpc") === "1";
 
 /**
  * Whether opening a job link's page is a visit to count (loadJobLink). These are not: a robot, or a chat drawing a preview

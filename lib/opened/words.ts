@@ -11,8 +11,8 @@ export type Opened = {
   /** The days "Copy link" was pressed, oldest first. */
   copied: string[];
   made: string;
-  /** Whether anyone who has the address can open it. */
-  on: boolean;
+  /** Why nobody who has the address can open it: it is off, or their plan has no job links. Null while they can. */
+  shut: "off" | "plan" | null;
   /** Requests for the page by what looked like a browser, before and since times were kept (JobLink's viewCount). None means nobody has opened it. */
   asked: number;
   /** When we began to keep times for this person. */
@@ -46,6 +46,8 @@ const dayAndTime = (at: string, now: Date) => `${day(at, now)} at ${uk(at).time}
 /**
  * The day from which "not opened" can be said of this link, or null when it can be said of the whole of its life. An older
  * link may have been opened before we kept times, and a time goes after a year. Nobody's browser ever asked for the page: then it is null too.
+ * `began` is the first day this person looked, and times may have been kept before it. So the words say that it is the first
+ * day we can be sure of, and never that it is the day we started.
  */
 function onlySince(l: Opened, now: Date): string | "year" | null {
   if (l.asked === 0) return null;
@@ -65,15 +67,21 @@ function unopened(l: Opened, now: Date): string {
   return `Not opened ${sinceDay(since, now)}`;
 }
 
+const PLAN_SHUT = "Your plan has no job links now, so nobody can open it";
+
 /** The whole sentence, for the page of links and a link's own page. */
 export function said(l: Opened, now = new Date()): string {
+  const shut = l.shut === "plan" ? `. ${PLAN_SHUT}` : l.shut === "off" ? (l.opened.length ? ". It’s off now" : ". It’s off, so nobody can open it") : "";
+  return `${what(l, now)}${shut}`;
+}
+function what(l: Opened, now: Date): string {
   const [first, last] = [l.opened[0], l.opened.at(-1)];
   if (!first || !last) {
     const since = onlySince(l, now);
-    const start = `${unopened(l, now)}${since && since !== "year" ? ", when we started keeping times" : ""}.`;
+    const start = `${unopened(l, now)}${since && since !== "year" ? ", the first day we can be sure of" : ""}.`;
     const copied = l.copied.at(-1);
     const how = copied ? `You copied it ${day(copied, now)}` : `You made it ${day(l.made, now)}`;
-    return `${start} ${how}${l.on ? "" : ". It’s off, so nobody can open it"}`;
+    return `${start} ${how}`;
   }
   if (l.opened.length > 2) return `Opened ${l.opened.length.toLocaleString("en-GB")} times, last ${dayAndTime(last, now)}`;
   if (l.opened.length === 1) return `Opened ${dayAndTime(first, now)}`;
@@ -101,23 +109,22 @@ export function inOrder<T extends Opened>(links: readonly T[]): T[] {
   });
 }
 
-/** The page's heading. It counts the links that have been copied or opened. */
+/**
+ * The page's heading. It counts all their links: "the links you copied" would leave out one whose address was taken by hand, or
+ * copied before copies were kept, and then "both were opened" would be false.
+ */
 export function heading(links: readonly Opened[], now = new Date()): string {
-  const out = links.filter((l) => lastAt(l));
-  const [n, open] = [out.length, out.filter((l) => l.opened.length).length];
-  if (n === 0) return "Copy a link, and see here when it’s opened";
-  const every = n === links.length;
-  const [theirs, copied] = every ? ["your", ""] : ["the", " you copied"];
+  const [n, open] = [links.length, links.filter((l) => l.opened.length).length];
+  if (!links.some(lastAt)) return "Copy a link, and see here when it’s opened";
   if (open === 0) {
     // One that may have been opened before we could know keeps the heading from saying more than its own sentence does.
-    const from = out.map((l) => onlySince(l, now)).find((s) => s !== null);
+    const from = links.map((l) => onlySince(l, now)).find((s) => s !== null);
     const tail = !from ? "yet" : from === "year" ? "in the last year" : sinceDay(from, now);
-    if (n === 1) return `${every ? "Your link" : "The link you copied"} hasn’t been opened ${tail}`;
-    return `${n === 2 ? "Neither" : "None"} of ${theirs} links${copied} has been opened ${tail}`;
+    return n === 1 ? `Your link hasn’t been opened ${tail}` : `${n === 2 ? "Neither" : "None"} of your links has been opened ${tail}`;
   }
-  if (n === 1) return every ? "Your link was opened" : "One of your links was opened";
-  if (open === n) return `${n === 2 ? "Both" : `All ${numberWord(n)}`} of ${theirs} links${copied} were opened`;
-  return `${capital(numberWord(open))} of ${theirs} ${numberWord(n)} links${copied} ${open === 1 ? "was" : "were"} opened`;
+  if (n === 1) return "Your link was opened";
+  if (open === n) return `${n === 2 ? "Both" : `All ${numberWord(n)}`} of your links were opened`;
+  return `${capital(numberWord(open))} of your ${numberWord(n)} links ${open === 1 ? "was" : "were"} opened`;
 }
 const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const numberWord = (n: number) => WORDS[n] ?? n.toLocaleString("en-GB");
@@ -129,23 +136,24 @@ export const SEE_OPENED = "See when each was opened";
 export const W = {
   copied: "Copied",
   opened: "Opened",
-  how: "Each job gets its own link to your page, so you know which one was opened. We can’t tell you who opened it.",
-  small: "Opening it yourself counts unless you’re logged in. A few browsers ask not to be counted, so we leave them out.",
+  who: "We can show you when a link is opened, but not who opened it.",
+  how: "Each job gets its own link to your page, so you know which one was opened. The page tells whoever opens it that you can see when, but not who.",
+  self: "If you open a link yourself, it counts unless you’re logged in to Exhbt in the same browser. Some apps, such as Instagram and LinkedIn, open links in a browser of their own.",
+  missed: "We miss a look of only a second or two, and anyone whose browser blocks us or asks not to be counted.",
   none: "You have no job links yet",
   make: "New job link",
   back: "Job links",
-  all: "See all your job links",
 } as const;
 
-/** What the employer reads at the foot of a page that is counted. */
-export const toldEmployer = (firstName: string) => `${firstName} can see when this page is opened, but not who opened it.`;
+/** What the employer reads at the foot of a page that is counted. The whole name: the first word of one may be "Dr", "J." or a surname. */
+export const toldEmployer = (name: string) => `${name} can see when this page is opened, but not who opened it.`;
 
 /* ---------------- The fourteen days ---------------- */
 
 export const DAYS = 14;
 export type Day = { letter: string; copied: boolean; opened: boolean };
 
-/** The last fourteen days, today last, and the day the line starts from: the first copy, or the first day when that was before it. Null when nothing has happened. */
+/** The last fourteen days, today last, and the day the line starts from: the first copy, or the first day when that was before it. Null when nothing happened in them: a bare line under "Opened on 5 December" would say it wasn't. */
 export function fortnight(l: Opened, now = new Date()): { days: Day[]; from: number } | null {
   const today = ukDay(now);
   const first = [l.copied[0], l.opened[0]].filter((t) => t !== undefined).sort()[0];
@@ -154,5 +162,6 @@ export function fortnight(l: Opened, now = new Date()): { days: Day[]; from: num
   const [copied, opened] = [on(l.copied), on(l.opened)];
   // 1 January 1970 was a Thursday.
   const days = Array.from({ length: DAYS }, (_, i) => ({ letter: "TFSSMTW"[(((today - DAYS + 1 + i) % 7) + 7) % 7]!, copied: copied.has(i), opened: opened.has(i) }));
+  if (!days.some((d) => d.copied || d.opened)) return null;
   return { days, from: Math.max(0, ukDay(first) - today + DAYS - 1) };
 }

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { List, ListItem } from "@astryxdesign/core/List";
@@ -31,7 +32,8 @@ export async function JobLinksSection({ userId, compact = false }: { userId: str
   const active = links.filter((l) => l.status === "live").length;
   const room = canMakeJobLinks(plan, active);
   const known = links.length > 0 && (await openedHere()) ? await openedOf(userId, links) : null;
-  const seen = (l: JobLink) => (known ? saidShort(known[l.id]!) : l.viewCount === 1 ? "1 view" : `${l.viewCount.toLocaleString("en-GB")} views`);
+  const seen = (l: JobLink) =>
+    known ? <span className={known[l.id]!.opened.length ? "font-semibold text-jade" : undefined}>{saidShort(known[l.id]!)}</span> : l.viewCount === 1 ? "1 view" : `${l.viewCount.toLocaleString("en-GB")} views`;
 
   if (compact) return <CompactJobLinks limits={e} links={links} seen={seen} canSee={known !== null} active={active} username={profile.username} hasLive={live.length > 0} room={room} />;
 
@@ -134,7 +136,7 @@ function CompactJobLinks({
   limits: ReturnType<typeof limitsFor>;
   links: JobLink[];
   /** A link's views, or when it was opened where this person has that part (decision 0059): then the page of them all is a press away. */
-  seen: (l: JobLink) => string;
+  seen: (l: JobLink) => ReactNode;
   canSee: boolean;
   active: number;
   username: string | null;

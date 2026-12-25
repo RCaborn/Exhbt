@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { runInBackground } from "@/lib/background";
 import { APEX, parseHost } from "@/lib/hosts";
-import { allowView, cleanPath, cleanReferrerHost, isBot } from "@/lib/page-views";
+import { allowView, asksNotToBeCounted, cleanPath, cleanReferrerHost, isBot } from "@/lib/page-views";
 import { getStore } from "@/lib/store";
 
 /**
@@ -17,7 +17,7 @@ import { getStore } from "@/lib/store";
 const done = () => new NextResponse(null, { status: 204 });
 
 export async function POST(req: NextRequest) {
-  if (isBot(req.headers.get("user-agent"))) return done();
+  if (isBot(req.headers.get("user-agent")) || asksNotToBeCounted(req.headers)) return done();
 
   // The page's own origin tells us which host it was on, and keeps other sites from posting here.
   let origin: URL;

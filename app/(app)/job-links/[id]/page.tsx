@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp } from "lucide-react";
-import { Fortnight } from "@/components/opened/Fortnight";
+import { CopyJobLink } from "@/components/opened/CopyJobLink";
+import { Fortnight, FortnightKey } from "@/components/opened/Fortnight";
 import { ConfirmAction } from "@/components/editor/ConfirmAction";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
@@ -16,10 +18,11 @@ import { ownMatches } from "@/lib/jobs/pick";
 import { INTRO_MAX_CHARS, INTRO_SAVE_WORDS } from "@/lib/jobs/limits";
 import { JOB_LINK_CLOSED, jobLinkState } from "@/lib/link-rules";
 import { openedOf } from "@/lib/opened/server";
-import { said, W } from "@/lib/opened/words";
+import { fortnight, said, SEE_OPENED, W } from "@/lib/opened/words";
 import { openedHere } from "@/lib/pages-here-server";
 import { getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
+import { portfolioHref } from "@/lib/portfolio-links";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import {
@@ -89,10 +92,16 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
         {opened ? (
           <div data-opened className="mt-3">
             <p className={opened.opened.length ? "font-semibold text-jade" : "text-graphite"}>{said(opened)}</p>
-            <Fortnight link={opened} />
-            <p className="mt-2 text-sm">
+            {fortnight(opened) && (
+              <div className="mt-3">
+                <FortnightKey />
+                <Fortnight link={opened} />
+              </div>
+            )}
+            <p className="mt-3 text-sm text-graphite">{W.who}</p>
+            <p className="mt-1 text-sm">
               <Link href="/job-links/opened" className="link font-semibold">
-                {W.all}
+                {SEE_OPENED}
               </Link>
             </p>
           </div>
@@ -153,6 +162,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
               </p>
             )}
             <div className="mt-4 flex flex-wrap gap-3">
+              {opened && !opened.shut && profile.username && <CopyJobLink id={link.id} href={`${portfolioHref(profile.username, (await headers()).get("host"))}/${link.slug}`} name={name} />}
               {canEdit && (
                 <form action={setJobLinkSlugStyle.bind(null, link.id, link.slugStyle === "suffix" ? "clean" : "suffix")}>
                   <Button type="submit" size="sm">
