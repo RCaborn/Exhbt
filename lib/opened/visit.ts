@@ -3,7 +3,7 @@ import { isBot } from "../page-views";
 
 /**
  * WHEN A JOB LINK HAS BEEN OPENED (decision 0059): the server's rules and nothing else (./server.ts). The browser's
- * are in ./on-screen.ts. No request is read here, so the tests run them as they ship.
+ * are in public/opened.js. No request is read here, so the tests run them as they ship.
  *
  * "Opened" means a person had the page on their screen. Whoever can't be told from a person is in the decision's list.
  */
