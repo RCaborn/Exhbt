@@ -43,6 +43,7 @@ import { against, runOf, testedOf, type Run } from "./runs";
 import { averaged } from "./draw/columns";
 import { noRange, shareScale, worthy } from "./worthy";
 import { doubtsDown } from "./lifted";
+import { askLuck } from "./luckily";
 import { gainsaid } from "./gainsaid";
 import { allEqual, atLevel } from "./gates";
 import { settled } from "./settled";
@@ -750,7 +751,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     if (g && formOf(g.recipe.form) && g.recipe.set?.all && g.recipe.notes)
       g.recipe.notes = g.recipe.notes.filter((s) => !/^The "[^"]+" row is left out\.$/.test(s));
   safe(d.misses, "the doubt", () => settled(d, titlesOf([answer, second])), d);
-  return safe(d.misses, "the doubt", () => doubtsDown(d, material.sentences), d);
+  const done = safe(d.misses, "the doubt", () => doubtsDown(d, material.sentences), d);
+  return safe(done.misses, "whether it could be luck", () => askLuck(done, material), done);
 }
 /** The picture as it comes out, and drawn again with no title from the answer where it plainly shows the opposite of the one it was given: code writes one, and the person is asked. */
 function unlike(material: Material, paper: Paper, answer: unknown, second: unknown, looked: unknown): Drawn {
