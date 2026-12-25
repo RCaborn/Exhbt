@@ -101,4 +101,51 @@ for (const [what, unit, v, title, past] of [
   const m = await material("log.csv", [["sample", `${what} (${unit})`], ...v.map((q, i) => [i + 1, q])], `# ${what}\n\nI kept a control chart of ${what.toLowerCase()} with limits at three standard deviations. ${title}.`), g = drawn("control", m, { title }); is(`${what}: a control chart is drawn`, !!g); if (!g) continue;
   const t = words(g, 720); is(`${what}: a run is said with how many went past`, /in a row/.test(t) && /in a row (?:above|below) the middle, (?:all|\d+) past the (?:upper|lower) limit/.test(t) === past, t);
 }
+
+/* ---- 6. a spread comes out past its dot ---- */
+const table1 = async (by: string, measure: string, rows: [string, number, number | null][], title: string) => go([file("report.md", `# A study\n\n${title}. Five of each.\n\n| ${by} | Mean ${measure} |${rows[0]![2] === null ? "" : " SD |"}\n|---|---|${rows[0]![2] === null ? "" : "---|"}\n${rows.map(([n, v, d]) => `| ${n} | ${v} |${d === null ? "" : ` ${d} |`}`).join("\n")}\n`)], { title, measure: `Mean ${measure}`, rowIs: by.toLowerCase(), rowsAre: `${by.toLowerCase()}s`, rows: rows.map(([n, v]) => ({ name: n, values: [String(v)] })), strong: [rows[0]![0]] });
+/** How wide the widest dot is, the pale ring under it left out. */
+const radius = (g: Checked, w: number) => Math.max(0, ...[...layout(g, w, { id: "a" }).svg.matchAll(/gx-dot gx-(?:soft|strong)"[^>]*--w:([\d.]+)px/g)].map((m) => Number(m[1])));
+const wideOf: Record<string, number> = {};
+for (const [by, measure, rows, title, narrow] of [
+  ["Glue", "strength, MPa", [["Epoxy", 48, 1.6], ["Wood", 41, 2], ["Hide", 22, 2.2]], "Epoxy joints were the strongest", true],
+  ["Loaf", "height, cm", [["Rye", 9.1, 0.3], ["Spelt", 11.4, 0.4], ["White", 14.2, 0.35]], "White loaves rose highest and rye the least", true],
+  ["Bait", "catch, moths", [["Sugar", 61, 2.4], ["Wine", 55, 2.1], ["Light", 38, 2.6]], "Sugar bait caught the most moths", true],
+  ["Tyre", "grip, N", [["Soft", 410, 14], ["Medium", 366, 12], ["Hard", 301, 11]], "Soft tyres gripped best", true],
+  ["Fern", "frond, cm", [["Shade", 48, null], ["Edge", 37, null], ["Sun", 22, null]], "Ferns grew longest in the shade", false],
+  ["Rope", "load, N", [["Nylon", 340, null], ["Hemp", 210, null], ["Jute", 160, null]], "Nylon held the most", false],
+  ["Ink", "drying time, s", [["Gel", 14, null], ["Ball", 3, null], ["Fountain", 21, null]], "Gel ink took longer to dry than ball ink", false],
+  ["Soil", "height, cm", [["Loam", 31, null], ["Clay", 19, null], ["Sand", 12, null]], "Beans grew tallest in loam", false],
+] as [string, string, [string, number, number | null][], string, boolean][]) {
+  const g = (await table1(by, measure, rows, title)).plain; is(`${by}: drawn`, !!g); if (!g) continue; const thin = /class="[^"]*gx-(?:wh|thin|span)/.test(layout(g, 340, { id: "a" }).svg) || /standard deviation/i.test(page(g, 340)); is(`${by}: ${narrow ? "its spread is said" : "no spread is made up"}`, thin === narrow, page(g, 340)); wideOf[by] = radius(g, 340);
+}
+{ const small = ["Glue", "Loaf", "Bait", "Tyre"].map((k) => wideOf[k] ?? 0), full = ["Fern", "Rope", "Ink", "Soil"].map((k) => wideOf[k] ?? 0); is("on a phone a dot with a short spread is smaller than one with none", small.every((v) => v > 0 && v < Math.min(...full)), wideOf); }
+
+/* ---- 7. a change and its two averages add up as they are printed ---- */
+const twice1 = async (who: string, rows: [string, number[], number[]][], measure: string, title: string) => { const m1 = (v: number[]) => (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1), col = `${measure} (score)`; return go([file("report.md", `# A study\n\n${title}.\n\n| ${who} | Before | After |\n|---|---|---|\n${rows.map(([n, a, b]) => `| ${n} | ${m1(a)} | ${m1(b)} |`).join("\n")}\n`), file("data.csv", `${who},when,${col}\n${rows.flatMap(([n, a, b]) => [...a.map((v) => `${n},Before,${v}`), ...b.map((v) => `${n},After,${v}`)]).join("\n")}\n`)], { kind: "pairs", title, measure, rowIs: who.toLowerCase(), rowsAre: `${who.toLowerCase()}s`, across: ["Before", "After"], rows: rows.map(([n, a, b]) => ({ name: n, values: [m1(a), m1(b)] })) }); };
+const eight = (base: number, up: number) => Array.from({ length: 8 }, (_, i) => base + ((i * 3) % 5) + (i < up ? 1 : 0));
+for (const [who, rows, measure, title, apart] of [
+  ["Choir", [["Altos", eight(10, 0), eight(14, 2)], ["Basses", eight(20, 6), eight(22, 4)]], "Pitch score", "Altos improved more than basses", true],
+  ["Ward", [["North", eight(9, 6), eight(15, 4)], ["South", eight(12, 0), eight(13, 2)]], "Comfort score", "Comfort rose more on north ward than south", true],
+  ["Team", [["Reds", eight(30, 0), eight(37, 2)], ["Blues", eight(33, 2), eight(35, 4)]], "Agility score", "Reds improved more than blues", true],
+  ["School", [["Hill", eight(11, 0), eight(17, 2)], ["Dale", eight(16, 6), eight(18, 0)]], "Spelling score", "Hill improved more than Dale", true],
+  ["Band", [["Brass", eight(10, 0), eight(14, 0)], ["Reeds", eight(20, 0), eight(22, 0)]], "Tone score", "Brass improved more than reeds", false],
+  ["Crew", [["Day", eight(9, 4), eight(15, 4)], ["Night", eight(12, 4), eight(13, 4)]], "Rest score", "Rest rose more on the day crew than the night crew", false],
+  ["Farm", [["Upper", eight(30, 0), eight(37, 4)], ["Lower", eight(33, 0), eight(35, 4)]], "Soil score", "Soil improved more at the upper farm", false],
+  ["Class", [["Ash", eight(11, 4), eight(17, 0)], ["Elm", eight(16, 4), eight(18, 0)]], "Reading score", "Ash improved more than Elm", false],
+] as [string, [string, number[], number[]][], string, string, boolean][]) {
+  const g = (await twice1(who, rows, measure, title)).every; is(`${who}: every reading is drawn`, !!g); if (!g) continue; const t = words(g, 720), two = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length, up = rows.map(([, a, b]) => [two(a), two(b)] as const), off = ([a, b]: readonly [number, number]) => Math.abs(Number((b - a + 1e-9).toFixed(1)) - (Number((b + 1e-9).toFixed(1)) - Number((a + 1e-9).toFixed(1)))) > 1e-6; if (!/\+[\d.]+/.test(t)) { is(`${who}: no change printed`, false, t); continue; }
+  is(`${who}: the case is what it says it is`, up.some(off) === apart, up); for (const q of up) is(`${who}: ${off(q) ? "two averages that don't give the change back are printed a place finer" : "the averages stay as the write-up has them"}`, q.every((v) => new RegExp(`(?:^| )${(v + 1e-9).toFixed(off(q) ? 2 : 1).replace(".", "\\.")}(?: |$)`).test(t)), t);
+}
+
+/* ---- 8. a number never lies on the line the rows are judged by ---- */
+for (const [what, rows, names, line, title] of [
+  ["Fluency", [["Ann's class", 58, 71], ["Ben's class", 47, 66]], ["Autumn", "Summer"], [62, "pass mark"], "Ann's class passed the mark by summer"], ["Recycling", [["Oak Road", 41, 55], ["Mill Lane", 38, 52]], ["2019", "2023"], [45, "council target"], "Both streets passed the council target by 2023"],
+  ["Knee bend", [["Left", 96, 118], ["Right", 104, 121]], ["Week 1", "Week 9"], [110, "goal"], "Both knees passed the goal by week 9"], ["Handwash", [["Ward A", 61, 84], ["Ward B", 70, 88]], ["Before", "After"], [75, "standard"], "Both wards met the standard after training"],
+] as [string, [string, number, number][], [string, string], [number, string], string][]) {
+  const g = (await go([file("report.md", `# ${what}\n\n${title}. The ${line[1]} is ${line[0]}.\n\n| | ${names.join(" | ")} |\n|---|---|---|\n${rows.map((q) => `| ${q.join(" | ")} |`).join("\n")}\n`)], { kind: "pairs", title, measure: `${what} score`, across: names, rowIs: "row", rowsAre: "rows", rows: rows.map(([n, a, b]) => ({ name: n, values: [String(a), String(b)] })), strong: [rows[0]![0]], limit: { value: String(line[0]), name: line[1], on: "values" } })).plain;
+  is(`${what}: drawn with its line`, g?.recipe.guide?.kind === "level", g?.recipe.guide); if (!g) continue;
+  for (const w of SIZES) { const svg = layout(g, w, { id: "a" }).svg, gd = /class="[^"]*gx-guide[^"]*"[^>]*d="M([\d.]+) ([\d.]+)V([\d.]+)|d="M([\d.]+) ([\d.]+)V([\d.]+)"[^>]*gx-guide/.exec(svg), at = Number(gd?.[1] ?? gd?.[4]); const T = [...svg.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)].flatMap((m) => { const x = Number(/\bx="([\d.-]+)"/.exec(m[1]!)?.[1]), end1 = /text-anchor="end"/.test(m[1]!), t = clean(m[2]!), z = Number(/font-size="([\d.]+)"/.exec(m[1]!)?.[1] ?? 14), wide1 = t.length * z * 0.52; return /^\d+$/.test(t) && !/gx-tk/.test(m[0]) ? [{ t, a: end1 ? x - wide1 : x, b: end1 ? x : x + wide1 }] : []; });
+    is(`${what}: no number lies on the line at ${w}`, !Number.isFinite(at) || !T.some((q) => q.a < at - 1 && q.b > at + 1), { at, T }); }
+}
 end();
