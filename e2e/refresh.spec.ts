@@ -43,6 +43,8 @@ async function use(page: Page, name = "Plate") {
 const undoOnTheMessage = (page: Page) => page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: "Undo", exact: true });
 /** The ring round the pill, which shows a keyboard's user where the focus is: "solid", or "none". */
 const ring = (page: Page) => view(page).locator(".pe-try-pill").evaluate((el) => getComputedStyle(el).outlineStyle);
+/** Tooltips on the screen. One that nobody asked for would also take the first press of Escape. */
+const tooltips = (page: Page) => page.locator('[role="tooltip"]:popover-open');
 /** How many messages can be seen. */
 const toastsSeen = (page: Page) => page.locator(".astryx-toast").evaluateAll((all) => all.filter((e) => getComputedStyle(e).visibility !== "hidden").length);
 /** Holds every save from now on, as a slow connection would, until `release`. */
@@ -384,6 +386,7 @@ test.describe("Trying a new look on", () => {
     await showMe(page);
     await expect(line(page)).toBeFocused();
     expect(await ring(page), "a mouse opened it").toBe("none");
+    await expect(tooltips(page)).toHaveCount(0);
     await expect(line(page)).toHaveAccessibleName("Compare your page now with Plate");
     /** It says so, it stands there, and the new look begins there, with neither page moved. */
     const stands = async (at: number, says: string) => {
@@ -440,16 +443,25 @@ test.describe("Trying a new look on", () => {
     // The name follows the look that is tried.
     await tryOn(page, "night2");
     await expect(line(page)).toHaveAttribute("aria-valuetext", "60% now, 40% Night");
+
+    // Opened with the mouse again. Tab back to it from a name that was pressed shows where the focus is.
+    await press(view(page), "Keep mine");
+    await fromTheMenu(page);
+    expect(await ring(page)).toBe("none");
+    await press(pill, "All now");
+    await page.keyboard.press("Shift+Tab");
+    await expect(line(page)).toBeFocused();
+    expect(await ring(page), "Tab came back to it").toBe("solid");
   });
 
   test("with the keyboard alone somebody can open it, move the line, try another look, use it and undo it", async ({ page }) => {
     await openRefresh(page, await earlierPage("keysalone"));
     const was = await stateNow(page);
-    /** Presses Tab until this has the focus. */
+    /** Presses Tab until this, or one of these, has the focus. */
     const tabTo = async (to: Locator) => {
       for (let i = 0; i < 60; i++) {
         await page.keyboard.press("Tab");
-        if (await to.evaluate((el) => el === document.activeElement)) return;
+        if (await to.evaluateAll((all) => all.some((el) => el === document.activeElement))) return;
       }
       throw new Error(`Tab never comes to ${to}`);
     };
@@ -458,6 +470,7 @@ test.describe("Trying a new look on", () => {
     await bothDrawn(page);
     await expect(line(page)).toBeFocused();
     expect(await ring(page)).toBe("solid");
+    await expect(tooltips(page)).toHaveCount(0);
     await page.keyboard.press("ArrowLeft");
     expect(await lineAt(page)).toBe(45);
     await tabTo(view(page).getByRole("radio", { name: "Plate", exact: true }));
@@ -467,7 +480,12 @@ test.describe("Trying a new look on", () => {
     await page.keyboard.press("Enter");
     await expect(view(page)).toHaveCount(0);
     await expect(said(page, "Your new look is live.")).toBeVisible();
-    await page.keyboard.press("ControlOrMeta+z");
+    // The bar is one stop of Tab, with the arrow keys inside it.
+    const undo = bar(page).getByRole("button", { name: /^Undo/ });
+    await tabTo(bar(page).getByRole("button"));
+    for (let i = 0; i < 12 && !(await undo.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("ArrowRight");
+    await expect(undo).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(said(page, BACK)).toBeVisible();
     expect(await stateNow(page)).toEqual(was);
   });

@@ -91,6 +91,9 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   const slider = useRef<HTMLInputElement>(null);
   // The slider has the focus as this opens, and its ring is for somebody who came by the keyboard. Safari draws one after any press.
   const [ringless, setRingless] = useState(() => !document.querySelector(":focus-visible"));
+  // The browser gives a dialog's focus to its first control unless another is marked, and React doesn't write the mark. The
+  // cross would have it for a moment, and its tooltip could stay on the screen and take the first press of Escape.
+  useLayoutEffect(() => slider.current?.setAttribute("autofocus", ""), []);
   /** How much of the window shows their page as it is, 0 to 100. Kept out of React: a drag moves it many times a second. */
   const at = useRef(50);
   /** Ends the line's own way there, while it is on one. */
