@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { STRIP_COOKIE } from "../components/portfolio-editor/bar/strip-cookie";
 import type { PortfolioFixture } from "./fixtures/portfolio-pages";
+import { atRest } from "./page-editor";
 import { seed, setKind, settle, signIn, waitReady, type Seeded } from "./portfolio-editor";
 
 /*
@@ -103,6 +104,8 @@ export async function sentToVisitor(request: APIRequestContext, path: string, ho
 /** Everything drawn in `root`, an element to a line: its place and size on the page, its colours, its type and its own words. */
 export async function drawn(page: Page, root: string): Promise<string[]> {
   await settle(page);
+  // A button on the page fades to its colour in another look.
+  await atRest(page);
   return page.locator(root).evaluate((home) => {
     const at = home.getBoundingClientRect();
     const half = (n: number) => Math.round(n * 2) / 2;
