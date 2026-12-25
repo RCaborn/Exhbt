@@ -38,7 +38,7 @@ import { decades, decadeTicks, endTicks, mean, nice, ownEnds, scale, startsAt, t
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { match, valueOn } from "./slice";
 import { holes, indexed, large, namedLines, noZero, shares, sharesSaid, stepsNamed, tells, tellsOne, type Both } from "./tells";
-import { stepsBy } from "./aims";
+import { momentAt, stepsBy } from "./aims";
 import { reachOf, shows, whiskers, withSpread } from "./whisker";
 import { asYears, bared, brief, date, dateShow, day, forEach, lettered, number, saysNumber, unit, unsigned, wrap, type Measure } from "./text";
 
@@ -376,7 +376,10 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
       return !!tale?.run && v.length > 1 && (tale.turn || (way !== 0 && (!tale.way || tale.way === way)));
     };
   /* "Surged in 1597 while the other fell" is about that year, and how the lines happened to begin and end gives way to it. */ const at1 =
-    many && everyAt.length > 0 && everyAt.every((x) => x > steps[0]! && x < steps.at(-1)!);
+    many &&
+    everyAt.length > 0 &&
+    everyAt.every((x) => x > steps[0]! && x < steps.at(-1)!) &&
+    everyAt.some((x) => momentAt(g.words(r.title), lab.all[steps.indexOf(x)] ?? ""));
   const about = tale?.run && !at1 ? lines.filter((l) => went(l) && (!many || (leads.length ? leads.includes(l.k) : l.k === front))) : [],
     endsOf = (l: Ln) => {
       const v = held1(l);

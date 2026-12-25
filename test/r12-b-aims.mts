@@ -4,9 +4,10 @@
  */
 import { end, is as check } from "./ok";
 import { graphOf, planOf } from "../graph5";
-import { bestStep, stepsBy } from "../draw/aims";
+import { bestStep, momentAt, stepsBy } from "../draw/aims";
 import { layout, type Checked } from "../draw";
 import { about, namesIn } from "../forms/kit";
+import { aloneIn } from "../forms/net";
 import { byHalves, hadIt } from "../forms/halves";
 import { inOrder } from "../draw/order";
 import { explained, explains } from "../explained";
@@ -69,6 +70,12 @@ const words = (g: Checked, w: number) =>
       is(`${w}: both readings of the year the title names are printed`, t.includes("64") && t.includes("17"), t);
       is(`${w}: the two ends give way to it`, !t.includes("33") && !t.includes("35"), t);
     }
+  is("in a year is a moment", momentAt("Wrecks jumped in 1897", "1897"));
+  is("at a dose", momentAt("Growth was best at 30 mg", "30"));
+  is("up to a dose is a stretch", !momentAt("Growth held up to 30 mg", "30"));
+  is("until a year", !momentAt("Wrecks kept falling until 1897", "1897"));
+  is("up to a named step", !momentAt("Queues stayed short up to gate 11", "11"));
+  is("from a year", !momentAt("Wrecks fell from 1897", "1897"));
   const by = (t: string, steps: string[], axis = "Year", unit?: string) => stepsBy(t, steps, axis, unit).map((k) => steps[k]);
   is("a year with in", by("Eel catches collapsed in 1983", ["1981", "1982", "1983", "1984"]).join() === "1983");
   is("a length of time with the scale's unit", by("Dough was softest at 40 minutes", ["20", "40", "60"], "Rest, minutes").join() === "40");
@@ -211,6 +218,27 @@ const words = (g: Checked, w: number) =>
   is("a label", explains("Group B (the ones who slept badly) fell behind.", "Group B") === null);
   is("another term", explains("Peak load (the most drawn at once) fell and standing load rose.", "Standing load") === null);
   is("a finding", explains("Dwell time is longer on Fridays than on Mondays.", "Dwell time") === null);
+}
+
+/* ---- one name that holds two groups together ---- */
+{
+  const names = ["Asha", "Ben", "Cy", "Dot", "Eli", "Fay"],
+    net = (pairs: string) =>
+      ({
+        names,
+        cross: pairs.split(" ").map((p) => ({ a: names.findIndex((n) => n[0] === p[0]), b: names.findIndex((n) => n[0] === p[1]), n: 1 })),
+      }) as any,
+    star = net("AD AE AF BD AE"),
+    who = (t: string, q = star) => names[aloneIn(t, q)] ?? "";
+  is("one nurse", who("One nurse was at one end of most links between the wards") === "Asha");
+  is("a single tutor", who("A single tutor connected the two schools, with most of the calls") === "Asha");
+  is("only one", who("Only one player carried half the passes across the pitch") === "Asha");
+  is("just one", who("Just one clerk connected the teams in nearly all cases") === "Asha");
+  is("shared between two", who("One nurse was at one end of most links between the wards", net("AD AE BD BE CF CD")) === "");
+  is("one of them", who("One of the links between the wards mattered most") === "");
+  is("one link", who("One link between the wards carried most notes") === "");
+  is("nobody singled out", who("Most links between the wards were short") === "");
+  is("too few to say", who("One nurse was at one end of most links between the wards", net("AD AE")) === "");
 }
 
 end();

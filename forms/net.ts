@@ -90,6 +90,19 @@ const crossOf = (q: Net, k: number): number => q.cross.filter((l) => l.a === k |
 const BETWEEN =
   /\b(?:between|across|cross(?:es|ing)?|bridg\w+|outside|other (?:office|team|group|side|school|year|class|department|site)|both|joins?|connect\w*|hold\w*|separate\w*|apart|mix\w*|own (?:year|group|team|class|kind|side)|stick\w*|split\w*)\b/i;
 
+/** "One nurse was at one end of most links between the wards": the title calls nobody by name, and one name alone carries more than half of those links. It is that one. */
+export function aloneIn(title: string, q: Pick<Net, "names" | "cross">): number {
+  if (
+    q.cross.length < 5 ||
+    !BETWEEN.test(title) ||
+    !/^(?:just |only )?(?:one|a single|a lone) (?!of\b|in\b|link|tie|side|end|group|day|week|year)\p{L}+/iu.test(title) ||
+    !/\b(?:most|half|nearly all|almost all|nearly every|almost every|three quarters|two thirds|carr\w+|held|holds)\b/i.test(title)
+  )
+    return -1;
+  const n = q.names.map((_, k) => q.cross.filter((l) => l.a === k || l.b === k).length),
+    most = Math.max(...n);
+  return most > q.cross.length / 2 && n.filter((v) => v > q.cross.length / 2).length === 1 ? n.indexOf(most) : -1;
+}
 /** What the picture is about: the links between groups, all or those one name carries, or one name and whoever it is linked to. */
 type Point = {
   kind: "cross" | "ego" | "two";
@@ -105,7 +118,7 @@ function point(g: Graph, q: Net): Point {
     strong = (g.r.strongs ?? []).map((s) => q.names.indexOf(s)).find((k) => k >= 0) ?? -1,
     way = keys.some((k) => /^in:/.test(k)) ? "in" : keys.some((k) => /^out:/.test(k)) ? "out" : "all",
     load = set(g, "flow", false) || keys.some((k) => /^(?:sum|slice):/.test(k)),
-    hub = strong >= 0 ? strong : told,
+    hub = strong >= 0 ? strong : told >= 0 ? told : aloneIn(T, q),
     top = q.names.reduce((b, _, k) => (q.all[k]!.size > (q.all[b]?.size ?? -1) ? k : b), 0);
   if (q.two) return { kind: "two", hub: hub >= 0 ? hub : top, way: "all", load };
   const groups = q.sides.length > 1 && q.sides.length <= 6 && q.cross.length > 0;

@@ -35,16 +35,27 @@ export function stepsBy(title: string, steps: readonly string[], axis: string, m
           ? new RegExp(`(?<![\\d.,\\u00a3$\\u20ac-])${esc(n)}(?:\\s|-)?(?:${said})(?![a-z])`, "gi")
           : null;
     return re &&
-      [...title.matchAll(re)].some((m) => !(years ? /\b(?:from|since|after|before|until|between|than) $/i : FROM).test(title.slice(0, m.index)) && !SIZE.test(title.slice(m.index + m[0].length)))
+      [...title.matchAll(re)].some(
+        (m) =>
+          !(years ? /\b(?:from|since|after|before|until|between|than) $/i : FROM).test(title.slice(0, m.index)) &&
+          !SIZE.test(title.slice(m.index + m[0].length)),
+      )
       ? [j]
       : [];
   });
 }
 
+/** Whether a title stands at a step, "in 1597", or only tells how far something went, "up to gate 11", where the way there and what came after are part of the finding. */
+export const momentAt = (title: string, step: string): boolean =>
+  [...title.matchAll(new RegExp(`(?<![\\p{L}\\d.,])${esc(step)}(?![\\p{L}\\d])`, "giu"))].some(
+    (m) => !/\b(?:up to|to|until|till|from|since|after|before|beyond|past|through) (?:[\p{L}]+ ){0,2}$/iu.test(title.slice(0, m.index)),
+  );
+
 /** Words that rank, and which end of the scale they mean by themselves. */
 const HIGH = /\b(?:highest|peak(?:s|ed)?|most|maximum|max|greatest|largest|biggest|strongest|top)\b/i,
   LOW = /\b(?:lowest|fewest|least|minimum|min|smallest|weakest)\b/i,
-  RANK = /\b(?:highest|lowest|peak(?:s|ed)?|the most|the least|maximum|minimum|greatest|largest|biggest|smallest|strongest|weakest|best|worst|optimum|optimal|fastest|slowest|quickest)\b/gi;
+  RANK =
+    /\b(?:highest|lowest|peak(?:s|ed)?|the most|the least|maximum|minimum|greatest|largest|biggest|smallest|strongest|weakest|best|worst|optimum|optimal|fastest|slowest|quickest)\b/gi;
 /**
  * Of the drawn numbers, the one that a "best" means: the finding's sentence says it, by naming the place beside a word that ranks ("was highest at 30 minutes"). The
  * place has to be the top or the foot by our own numbers, or the words are about something else and this is null.
@@ -54,13 +65,17 @@ export function bestStep(finding: string, steps: readonly string[], v: readonly 
     foot = v.indexOf(Math.min(...v)),
     twice = (k: number) => v.filter((x) => x === v[k]).length > 1,
     at = (t: string): number[] =>
-      steps.flatMap((s, j) => {
-        const re = /^-?[\d.,]+$/.test(s)
-            ? new RegExp(`\\b(?:at|in|on|with|for|near|around|of|was|after|by|to|came|week|day|hour|minute|month|year|stage|step)\\s(?:about\\s)?${esc(s)}(?![\\d]|[.,]\\d)`, "i")
-            : new RegExp(`(?<![\\p{L}\\d])${esc(s)}(?![\\p{L}\\d])`, "iu"),
-          m = re.exec(t);
-        return m ? [{ j, at: m.index }] : [];
-      })
+      steps
+        .flatMap((s, j) => {
+          const re = /^-?[\d.,]+$/.test(s)
+              ? new RegExp(
+                  `\\b(?:at|in|on|with|for|near|around|of|was|after|by|to|came|week|day|hour|minute|month|year|stage|step)\\s(?:about\\s)?${esc(s)}(?![\\d]|[.,]\\d)`,
+                  "i",
+                )
+              : new RegExp(`(?<![\\p{L}\\d])${esc(s)}(?![\\p{L}\\d])`, "iu"),
+            m = re.exec(t);
+          return m ? [{ j, at: m.index }] : [];
+        })
         .sort((a, b) => a.at - b.at)
         .map((q) => q.j);
   for (const part of finding.split(/(?<=[a-z)%])[.;]\s/i))
