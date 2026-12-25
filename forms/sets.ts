@@ -160,9 +160,12 @@ function shownOf(C: Combo[], D: string[], most = MOST): [Combo[], Combo[]] {
 function draw(s: Scene, g: Graph): void {
   const N = names(g),
     heads = N.map((n) => fitRows(s, n, 104, "b", 2)),
-    wide = Math.max(58, ...heads.map((h) => Math.ceil(Math.max(...h.map((w) => s.m(w, s.tag, "b")))) + 18)),
-    /* The circles want half the page at the most: past that the rows say it in words, as a phone's do. */ small =
-      s.phone || N.length * wide > s.w * 0.46,
+    /* Three stand as far apart as each other. Four or more take what each name needs. */ need = heads.map((h) =>
+      Math.max(58, Math.ceil(Math.max(...h.map((w) => s.m(w, s.tag, "b")))) + 18),
+    ),
+    wides = N.length > 3 ? need : need.map(() => Math.max(...need)),
+    across = wides.reduce((a, b) => a + b, 0),
+    /* The circles want half the page at the most: past that the rows say it in words, as a phone's do. */ small = s.phone || across > s.w * 0.46,
     all = combosOf(g),
     D = darkOf(g, all),
     [C, rest] = shownOf(all, D, small ? (names(g).length > 3 ? NAMED - 1 : NAMED) : MOST),
@@ -183,8 +186,8 @@ function draw(s: Scene, g: Graph): void {
       },
     ],
     marks: Mark[] = [];
-  const colW = small ? 0 : wide,
-    x0 = small ? 4 : N.length * colW + 12,
+  const mid = (k: number) => wides.slice(0, k).reduce((a, b) => a + b, 0) + wides[k]! / 2,
+    x0 = small ? 4 : across + 12,
     numW = Math.max(...C.map((c) => s.size(tag(c)).w)) + (small ? 0 : 52),
     room = small ? s.w - EDGE - x0 - 4 : s.w - EDGE - x0 - numW - 10;
   // As few deep as leaves each dot a dot: every row the same.
@@ -201,7 +204,7 @@ function draw(s: Scene, g: Graph): void {
     const h = Math.max(...heads.map((q) => q.length)) * s.tag * LEAD;
     N.forEach((_, k) => {
       const own = all.filter((c) => c.on.includes(k)).reduce((a, c) => a + c.rows.length, 0),
-        cx = colW * (k + 0.5);
+        cx = mid(k);
       s.write(
         "groups",
         heads[k]!.map((text) => ({ text, weight: "b" as const, row: true })),
@@ -232,7 +235,7 @@ function draw(s: Scene, g: Graph): void {
     }
     const cy = y + field / 2;
     if (!small) {
-      const X = (k: number) => colW * (k + 0.5);
+      const X = mid;
       if (c.on.length > 1) fine(s, dark1 ? "finding" : "groups", sh, `M${r1(X(c.on[0]!))} ${r1(cy)}H${r1(X(c.on.at(-1)!))}`, 2);
       s.marks(
         "guides",
@@ -263,6 +266,13 @@ function draw(s: Scene, g: Graph): void {
   }
   if (rest.length) y = beside(s, "groups", [{ text: `and ${WORDS[rest.length] ?? "several"} more`, tone: "muted" }], x0, y + 9).y + s.tag * LEAD + 6;
   s.h = y;
+  const none = set(g, "all", T) - T;
+  if (none > 0)
+    under(
+      s,
+      `${number(none, 0)} more ${none === 1 ? `${thing(g)} is` : `${things(g)} are`} in none of them, and ${none === 1 ? "isn" : "aren"}\u2019t drawn.`,
+      true,
+    );
   if (by > 1) under(s, `One dot is ${by} ${things(g)}.`);
   answers(
     s,

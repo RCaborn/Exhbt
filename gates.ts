@@ -148,3 +148,28 @@ export function namedByCount(tables: readonly Table[], sentences: readonly { tex
       c.raw = c.raw.map((w, i) => (c.lv![i]! < 0 ? w : c.levels![c.lv![i]!]!));
     }
 }
+
+const FOLD: [RegExp, number][] = [
+  [/\b(?:twice|double[ds]?|doubling|two times|half (?:as|the)|halved?|halving)\b/i, 2],
+  [/\b(?:three times|tripled?|trebled?|a third (?:as|of)|threefold)\b/i, 3],
+  [/\b(?:four times|quadrupled?|a quarter (?:as|of)|fourfold)\b/i, 4],
+  [/\b(?:five times|fivefold)\b/i, 5],
+  [/\b(?:ten times|tenfold)\b/i, 10],
+];
+/**
+ * "The last ten overs brought runs three times as fast": how many times one number is another has to come out against at least one of the others, or against all of
+ * them together. Null where the title says no such thing, or where it holds.
+ */
+export function timesOff(title: string, lead: number, others: readonly number[]): string | null {
+  const [re, want] = FOLD.find(([re]) => re.test(title)) ?? [null, 0],
+    at = re?.exec(title);
+  if (!at || !(lead > 0)) return null;
+  const by = title.slice(0, at.index),
+    R = others.filter((o) => o > 0).map((o) => Math.max(o / lead, lead / o)),
+    past = /\b(?:over|more than|at least|above|under|less than)\s*$/i.test(by),
+    short = /\b(?:nearly|almost|not quite)\s*$/i.test(by),
+    loose = /\b(?:about|around|roughly|close to)\s*$/i.test(by),
+    fits = (r: number) =>
+      past ? r > want * 0.995 && r <= want * 1.7 : short ? r >= want * 0.8 && r < want * 1.005 : Math.abs(r - want) <= want * (loose ? 0.25 : 0.12);
+  return !R.length || R.some(fits) ? null : `"${at[0]}" doesn't match the numbers`;
+}

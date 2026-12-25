@@ -9,13 +9,16 @@ import type { Col } from "../table";
 export type Event = {
   /** The row of the first step from zero on, and of the last, by their place in `rows`. */ first: number;
   last: number;
+  /** The steps are one apart, so each is a month or a week of its own. Checks at 0, 1, 3 and 24 hours are moments. */ even: boolean;
   /** What stands at zero: "start". */ at: string;
   step: string;
 };
 const CODED = /^(?:coef(?:f|ficient)?s?|betas?|b|est(?:imates?)?|estimated? (?:coef(?:ficient)?|effect)|effect|att|te|point estimate|theta|value)$/i,
   CI = /\b(?:ci|conf(?:idence)?|cl|lcl|ucl|lci|uci|interval|lower|upper|low|high|lwr|upr)\b/i,
   WHEN = /\b(?:from|since|relative|event|after|before|around|until|lags?|leads?|rel)\b/i,
-  STEP = /\b(year|month|week|day|hour|quarter|season|round|term|minute)s?\b/i;
+  STEP = /\b(year|month|week|day|night|hour|quarter|season|round|term|minute|second)s?\b/i,
+  /** The words a study of an event has for its steps where they aren't a length of time. A height "relative to the tide mark" runs through zero and nothing happened there. */ LAG =
+    /\b(?:event|lags?|leads?|treatment|period)\b/i;
 const words = (c: Col) => squash(c.name.replace(/\([^)]*\)/g, " ").replace(/_/g, " "));
 export const isCoded = (c: Col): boolean => CODED.test(words(c));
 export function eventOf(x: Col, X: readonly number[]): Event | null {
@@ -23,6 +26,7 @@ export function eventOf(x: Col, X: readonly number[]): Event | null {
   if (
     x.type === "date" ||
     !WHEN.test(n) ||
+    !(STEP.test(n) || LAG.test(n)) ||
     !X.includes(0) ||
     X.filter((v) => v < 0).length < 2 ||
     X.filter((v) => v > 0).length < 3 ||
@@ -30,7 +34,14 @@ export function eventOf(x: Col, X: readonly number[]): Event | null {
   )
     return null;
   const at = /\b(?:from|since|to|after|before|around|until|relative to)\s+(?:the\s+)?([a-z]{3,}(?: [a-z]{3,})?)$/i.exec(n)?.[1];
-  return { first: X.indexOf(0), last: X.length - 1, at: at && !STEP.test(at) ? low(at) : "start", step: STEP.exec(n)?.[1]!.toLowerCase() ?? "step" };
+  const V = [...X].sort((a, b) => a - b);
+  return {
+    even: V.every((v, i) => !i || v - V[i - 1]! <= 1),
+    first: X.indexOf(0),
+    last: X.length - 1,
+    at: at && !STEP.test(at) ? low(at) : "start",
+    step: STEP.exec(n)?.[1]!.toLowerCase() ?? "step",
+  };
 }
 const pct = (v: number) => 100 * (Math.exp(v) - 1);
 /** The write-up says the sum was done on logs and gives the estimates as percentages: at least two of them, one of them the first step's own, come out of the logs to its decimal. */

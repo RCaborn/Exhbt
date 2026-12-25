@@ -36,6 +36,29 @@ export const tally = (S: (0 | 1 | null)[][]): Map<string, number> => {
 };
 const numbersIn = (t: string): Set<number> =>
   new Set([...t.matchAll(/(?<![\d.,])\d[\d,]*(?![\d]|\.\d)/g)].map((q) => Number(q[0].replace(/,/g, ""))));
+/**
+ * Whether the write-up says how many are in more than one at once, as a count or as a share: everything in all of them, in one alone, in more than one, or in one
+ * combination. How many have wifi and how many let dogs in are two lists, and a file with both in it has no overlap to show.
+ */
+function overlapSaid(S: (0 | 1 | null)[][], K: number, text: string, said: Set<number>): boolean {
+  const T = [...tally(S)].map(([k, n]) => ({ on: [...k].filter((c) => c === "1").length, n })),
+    sum = (f: (on: number) => boolean) => T.reduce((a, q) => a + (f(q.on) ? q.n : 0), 0),
+    own = new Set(Array.from({ length: K }, (_, k) => S.filter((s) => s[k] === 1).length)),
+    big = [sum((on) => on === K), sum((on) => on === 1), sum((on) => on > 1)].filter((n) => n > 0),
+    P = [...text.matchAll(/(?<![\d.,])(\d{1,2}(?:\.(\d))?)\s?(?:%|per ?cent\b)/g)].map((q) => ({ v: Number(q[1]), dp: q[2] ? 1 : 0 }));
+  return (
+    [...big, ...T.filter((q) => q.on > 0 && q.n > 5).map((q) => q.n)].some((n) => said.has(n) && !own.has(n)) ||
+    big.some((n) => [S.length, sum((on) => on > 0)].some((of) => P.some((p) => Math.abs(p.v - (100 * n) / of) <= 0.5 * 10 ** -p.dp + 1e-9)))
+  );
+}
+/** "Saw Dinosaurs?" and "Saw Space?" are Dinosaurs and Space: the words every one of them starts with are the question's. */
+function answersOf(N: string[]): string[] {
+  const W = N.map((n) => squash(n.replace(/\?/g, " ")).split(" "));
+  while (W.every((w) => w.length > 1 && /[a-z]{2}/i.test(w.slice(1).join(" ")) && w[0]!.toLowerCase() === W[0]![0]!.toLowerCase()))
+    for (const w of W) w.shift();
+  const out = W.map((w) => cap(w.join(" ")));
+  return new Set(out.map((w) => w.toLowerCase())).size === N.length ? out : N;
+}
 /** How many of the counts of these sets the write-up gives: each set's own, each combination's, and how many are in any. */
 function hitsOf(S: (0 | 1 | null)[][], K: number, said: Set<number>): number {
   const T = tally(S),
@@ -100,9 +123,13 @@ export function findSets(t: Table, m: Material): Sets | null {
             hits = hitsOf(rows.map(f), many, said);
           if (!best || hits > best.hits) best = { hits, f };
         }
-    return best && best.hits >= 3 ? { ...base, names: pairs.map((q) => q.name), inside: best.f, show: pairs.map((q) => q.x), hits: best.hits } : null;
+    return best && best.hits >= 3 && overlapSaid(rows.map(best.f), many, text, said)
+      ? { ...base, names: pairs.map((q) => q.name), inside: best.f, show: pairs.map((q) => q.x), hits: best.hits }
+      : null;
   }
   const f = (i: number) => flags.map((c) => (YES.test(squash(c.raw[i] ?? "")) ? (1 as const) : (0 as const))),
     hits = hitsOf(rows.map(f), many, said);
-  return hits >= 2 ? { ...base, names: flags.map((c) => cap(squash(sayCol(t, c.name).replace(/[_.]/g, " ")))), inside: f, hits } : null;
+  return hits >= 2 && overlapSaid(rows.map(f), many, text, said)
+    ? { ...base, names: answersOf(flags.map((c) => cap(squash(sayCol(t, c.name).replace(/[_.]/g, " "))))), inside: f, hits }
+    : null;
 }

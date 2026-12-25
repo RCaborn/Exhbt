@@ -1,4 +1,5 @@
 import { kept, low, squash } from "./kit";
+import { inWords, stepOrder, UNSAID } from "./step-order";
 import type { Col } from "../table";
 import type { Material, Table } from "./types";
 
@@ -14,6 +15,7 @@ export type Parted = {
   /** How many of them are picked out. */ take: number;
   rows: number[];
   groups: { k: number; n: number }[];
+  /** Everybody who gave an answer that is no step ("don't know"), and what it was. */ unsaid: { n: number; as: string } | null;
   thing: string;
   hits: number;
 };
@@ -21,8 +23,16 @@ const STEPS =
     /\b(?:agree|disagree|never|hardly ever|rarely|seldom|sometimes|some of|often|always|usually|satisfied|dissatisfied|likely|unlikely|important|confident|poor|fair|good|excellent|low|medium|high|none|mild|moderate|severe|easy|difficult|hard|less|more|most|least|under|over|daily|weekly|monthly)\b/i,
   WHO =
     /\b(\d[\d,]*) (?:\w+ )?(students?|pupils?|people|patients?|adults?|children|customers?|members?|staff|workers?|residents?|visitors?|runners?|players?|households?|women|men|volunteers?|respondents?|participants?|employees?|teachers?|nurses?|drivers?|cyclists?)\b/gi;
-export const isOrdered = (c: Col): boolean =>
-  !!c.levels && c.levels.length >= 3 && c.levels.length <= 7 && (!!c.ordered || c.levels.filter((l) => STEPS.test(l)).length >= c.levels.length - 1);
+/** The steps of a column from one end to the other, without the "don't know" that is no step; null where its words have no order. */
+export function stepsIn(c: Col): number[] | null {
+  if (!c.levels || c.made) return null;
+  const at = c.levels.flatMap((l, k) => (UNSAID.test(squash(l)) ? [] : [k])),
+    L = at.map((k) => c.levels![k]!);
+  if (L.length < 3 || L.length > 7) return null;
+  if (c.ordered) return at;
+  if (L.filter((l) => STEPS.test(l)).length < L.length - 1 && !inWords(L)) return null;
+  return stepOrder(L)?.map((k) => at[k]!) ?? null;
+}
 const FOLK =
   /\b(?:students?|pupils?|patients?|customers?|members?|residents?|visitors?|runners?|players?|households?|volunteers?|employees?|teachers?|nurses?|drivers?|cyclists?)\b/gi;
 /** The write-up's shares, in whole percents or with a decimal. */
@@ -48,6 +58,11 @@ export function sharesOf(
   }
   return out;
 }
+function unsaidIn(step: Col, rows: readonly number[]): Parted["unsaid"] {
+  const L = step.levels!.flatMap((l, k) => (UNSAID.test(squash(l)) ? [{ l: squash(l), n: rows.filter((i) => step.lv![i] === k).length }] : [])),
+    n = L.reduce((a, q) => a + q.n, 0);
+  return n ? { n, as: L.map((q) => `\u201c${q.l}\u201d`).join(" or ") } : null;
+}
 function thingOf(t: Table, text: string, n: number): string {
   // "388 people replied" in a study of students are students: the word the write-up keeps coming back to.
   const count = new Map<string, number>();
@@ -61,6 +76,12 @@ function thingOf(t: Table, text: string, n: number): string {
   if (w) return w.replace(/s?$/, "s");
   return /^(?:row|name|id|no|number)$/i.test(t.rowName) || !/^[a-z]{3,}$/i.test(t.rowName) ? "answers" : `${low(t.rowName)}s`;
 }
+const sentenceAt = (text: string, at: number): string => {
+    const a = Math.max(text.lastIndexOf(". ", at), text.lastIndexOf("\n", at)),
+      b = /[.!?](?=\s|$)|\n/.exec(text.slice(at));
+    return text.slice(a + 1, b ? at + b.index : undefined);
+  },
+  namesIn = (s: string, group: string): boolean => (low(group).match(/[a-z]{4,}/g) ?? [low(group)]).some((w) => low(s).includes(w));
 export function findShares(t: Table, m: Material, want: readonly number[] = []): Parted | null {
   if (t.n < 24 || t.n > 3000 || t.made || t.recast) return null;
   const text = m.wrote ?? m.text,
@@ -69,30 +90,38 @@ export function findShares(t: Table, m: Material, want: readonly number[] = []):
     groups = t.cols.filter((c) => c.levels && c.lv && !c.made && c.levels.length > 1 && c.levels.length < 9);
   if (P.length < 2 && want.length < 2) return null;
   let best: (Parted & { score: number }) | null = null;
-  for (const step of groups.filter(isOrdered))
+  for (const { step, run } of groups.flatMap((c) => {
+    const at = stepsIn(c);
+    return at ? [{ step: c, run: at }] : [];
+  }))
     for (const by of groups) {
-      if (by === step || (isOrdered(by) && by.levels!.length >= step.levels!.length)) continue;
-      const K = step.levels!.length;
+      if (by === step || (stepsIn(by)?.length ?? 0) >= run.length) continue;
+      const K = run.length,
+        steps = new Set(run),
+        said1 = rows.filter((i) => steps.has(step.lv![i]!));
       for (const end of [0, 1])
         for (let take = 1; take < K; take++) {
-          const order = Array.from({ length: K }, (_, k) => (end ? K - 1 - k : k)),
-            S = sharesOf(rows, by, step, order, take),
+          const order = end ? [...run].reverse() : run,
+            S = sharesOf(said1, by, step, order, take),
             big = [...S].filter(([, q]) => q.n >= 15);
           if (big.length < 2) continue;
           const hit = big.map(([, q]) => P.find((p) => Math.abs(p.v - (100 * q.on) / q.n) <= 0.5 * 10 ** -p.dp + 1e-9)),
             hits = hit.filter(Boolean).length,
             told = want.length ? want.every((v) => big.some(([, q]) => Math.abs(v - (100 * q.on) / q.n) <= 0.5 + 1e-9)) : false;
-          if (want.length ? !told : hits < Math.min(big.length, 3) || hits < 2) continue;
+          // Two shares of three groups or more hold where each stands in a sentence that names its group: a write-up often leaves the smaller ones out.
+          const own = big.filter(([k], j) => hit[j] && namesIn(sentenceAt(text, hit[j]!.at), by.levels![k]!)).length;
+          if (want.length ? !told : hits < 2 || (hits < Math.min(big.length, 3) && own < 2)) continue;
           // Said first in the write-up is what it is about; the same shares counted from the other end are the other side of it.
           const first = Math.min(...hit.map((h) => h?.at ?? 1e9)),
             score = hits * 1000 - first / 1000;
           if (!best || score > best.score)
             best = {
+              unsaid: unsaidIn(step, rows),
               by,
               step,
               order,
               take,
-              rows: rows.filter((i) => by.lv![i]! >= 0 && step.lv![i]! >= 0),
+              rows: said1.filter((i) => by.lv![i]! >= 0),
               groups: [...S].map(([k, q]) => ({ k, n: q.n })).sort((a, b) => b.n - a.n),
               thing: thingOf(
                 t,

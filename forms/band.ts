@@ -1,4 +1,5 @@
 import {
+  an,
   answers,
   beside,
   cap,
@@ -262,7 +263,7 @@ function build(t: Table, f: Found, told: Told, m: Material): ReturnType<Form["fr
         ...(f.months ? { months: true } : {}),
         ...(years ? { years: true } : {}),
         ...(range ? { range } : {}),
-        ...(event ? { first: event.first, event: event.at, step: event.step } : {}),
+        ...(event ? { first: event.first, event: event.at, step: event.step, even: event.even } : {}),
       },
       notes: rate === null ? [] : ["The file has the estimates on a log scale. They are drawn as the percentages the write-up gives."],
     },
@@ -329,9 +330,12 @@ const twoOf = (g: Graph, R = rowsOf(g)): Two | null => {
 const eventIn = (g: Graph, R: Row[]) => {
   const a = R.find((r) => r.i === set(g, "first", -1)),
     b = R.at(-1);
-  return a && b && a !== b ? { a, b, at: set<string>(g, "event", "start"), step: set<string>(g, "step", "step") } : null;
+  return a && b && a !== b ? { a, b, at: set<string>(g, "event", "start"), step: set<string>(g, "step", "step"), even: set(g, "even", true) } : null;
 };
-const eventSaid = (E: { a: Row; step: string }, r: Row) => (r === E.a ? `first ${E.step}` : `${number(r.x, 0)} ${E.step}s on`);
+const eventSaid = (E: { a: Row; at: string; step: string; even: boolean }, r: Row) =>
+  r !== E.a ? `${number(r.x, 0)} ${E.step}s on` : E.even ? `first ${E.step}` : `at the ${E.at}`;
+/** "In the first month", and "at the jab". */
+const eventAt = (E: Parameters<typeof eventSaid>[0]) => `${E.even ? "in the " : ""}${eventSaid(E, E.a)}`;
 const each = (g: Graph) => {
   const E = set<string>(g, "step", "");
   if (E) return E;
@@ -452,7 +456,9 @@ function draw(s: Scene, g: Graph): void {
             ? [R[0]!, R.at(-1)!].map((r) => label(val(g, r.m), xNamed(g, r.x), X(r)))
             : [];
   // Beside an event the words of the first step stand clear of its line, and under the ranges where it fell.
-  const xe = E1 ? x(E1.a.x) - pitch / 2 : 0,
+  // What happened stands halfway from the last step before it to the first one after, however far apart the others are.
+  const was = E1 ? R.filter((r) => r.x < E1.a.x).map((r) => r.x) : [],
+    xe = E1 ? (was.length ? (x(E1.a.x) + x(Math.max(...was))) / 2 : x(E1.a.x) - pitch / 2) : 0,
     under2 = !!E1 && labels.length === 2 && E1.a.m < 0;
   const put = labels.map((l, j) => {
     const q = s.size(l.words),
@@ -687,13 +693,15 @@ export const band: Form = {
     const e = each(g),
       half = set<string>(g, "half", ""),
       m = low(g.name("mid"));
-    return brief
-      ? `Each line is a ${e}, low to high.`
-      : set<string>(g, "range", "")
-        ? `Each dot is ${e === "step" ? "an" : `the ${e}\u2019s`} ${m}, its line the ${set<string>(g, "range", "")}.`
-        : half
-          ? `Each dot is ${e === "step" ? "an average" : `a ${e}\u2019s average`}, its line a ${half} each side.`
-          : `Each dot is ${e === "step" ? "one" : `a ${e}\u2019s`} ${m}, its line from ${low(g.name("lo"))} to ${low(g.name("hi"))}.`;
+    return brief && set<string>(g, "range", "")
+      ? `Each line is the ${set<string>(g, "range", "")} at ${set(g, "even", true) && e !== "step" ? `one ${e}` : "one check"}.`
+      : brief
+        ? `Each line is ${set(g, "even", true) ? an(e) : "a check"}, low to high.`
+        : set<string>(g, "range", "")
+          ? `Each dot is ${e === "step" || !set(g, "even", true) ? an(m) : `the ${e}\u2019s ${m}`}, its line the ${set<string>(g, "range", "")}.`
+          : half
+            ? `Each dot is ${e === "step" ? "an average" : `${an(e)}\u2019s average`}, its line a ${half} each side.`
+            : `Each dot is ${e === "step" ? "one" : `${an(e)}\u2019s`} ${m}, its line from ${low(g.name("lo"))} to ${low(g.name("hi"))}.`;
   },
   speak(g) {
     const R = rowsOf(g),
@@ -703,7 +711,7 @@ export const band: Form = {
       E = eventIn(g, R);
     if (R.length < 2) return "No readings are left.";
     if (E && !T && !at)
-      return `${g.name("measure")}: ${val(g, E.a.m, dpOf(g))} in the ${eventSaid(E, E.a)}, somewhere from ${val(g, E.a.lo, dpOf(g))} to ${val(g, E.a.hi, dpOf(g))}, and ${val(g, E.b.m, dpOf(g))} ${eventSaid(E, E.b)}, from ${val(g, E.b.lo, dpOf(g))} to ${val(g, E.b.hi, dpOf(g))}.`;
+      return `${g.name("measure")}: ${val(g, E.a.m, dpOf(g))} ${eventAt(E)}, somewhere from ${val(g, E.a.lo, dpOf(g))} to ${val(g, E.a.hi, dpOf(g))}, and ${val(g, E.b.m, dpOf(g))} ${eventSaid(E, E.b)}, from ${val(g, E.b.lo, dpOf(g))} to ${val(g, E.b.hi, dpOf(g))}.`;
     const ofK = (k: number) => {
       const M = R.filter((r) => r.k === k),
         a = M[0],
@@ -771,7 +779,7 @@ export const band: Form = {
     const E = eventIn(g, R);
     if (E && !T)
       return w(
-        `It was ${val(g, E.a.m, dpOf(g))} in the ${eventSaid(E, E.a)} and ${val(g, E.b.m, dpOf(g))} ${eventSaid(E, E.b)}`,
+        `It was ${val(g, E.a.m, dpOf(g))} ${eventAt(E)} and ${val(g, E.b.m, dpOf(g))} ${eventSaid(E, E.b)}`,
         `It went from ${val(g, E.a.m, dpOf(g))} to ${val(g, E.b.m, dpOf(g))}`,
       );
     if (T)

@@ -1,4 +1,5 @@
 import { answers, cap, EDGE, fine, finish, fitRows, groups, LEAD, list, low, number, r1, say, set, titleOf, under } from "./kit";
+import { timesOff } from "../gates";
 import { findShares, plainLevel, type Parted } from "./within-read";
 import type { Fault, Form, Graph, Mark, Offer, Scene, Shade, Told, Vouched } from "./types";
 
@@ -67,7 +68,7 @@ function build(t: Parameters<Form["offers"]>[0], f: Parted, told: Told, text: st
   const G = [...f.groups].sort((a, b) => Number(a.n < SMALL) - Number(b.n < SMALL) || b.n - a.n),
     names = G.map((q) => plainLevel(f.by.levels![q.k]!)),
     steps1 = f.order.map((k) => plainLevel(f.step.levels![k]!)),
-    lost = t.n - f.rows.length,
+    lost = t.n - f.rows.length - (f.unsaid?.n ?? 0),
     many = f.thing;
   return finish(
     within,
@@ -100,7 +101,10 @@ function build(t: Parameters<Form["offers"]>[0], f: Parted, told: Told, text: st
       },
       y: ["step"],
       set: { take: f.take },
-      notes: lost > 0 ? [`${number(lost, 0)} of ${number(t.n, 0)} left one of the two questions unanswered, and aren\u2019t counted.`] : [],
+      notes: [
+        ...(f.unsaid ? [`${number(f.unsaid.n, 0)} answered ${f.unsaid.as}, and ${f.unsaid.n === 1 ? "isn" : "aren"}\u2019t counted.`] : []),
+        ...(lost > 0 ? [`${number(lost, 0)} of ${number(t.n, 0)} left one of the two questions unanswered, and aren\u2019t counted.`] : []),
+      ],
     },
     told,
     text,
@@ -432,17 +436,25 @@ export const within: Form = {
         .map((x) => x.q),
       up = MORE.test(t),
       down = LESS.test(t);
-    if (!named.length || NOT.test(t) || SAME.test(t) || up === down) return [];
-    // A title that speaks of the steps at the other end counts the other share.
-    const far =
-        steps(g)
+    if (!named.length || NOT.test(t)) return [];
+    // A title that speaks of the steps at the other end counts the other share: "less safe" over the people who felt unsafe.
+    const T = new Set((low(t).match(/[a-z]{3,}/g) ?? []).flatMap((w) => [w, w.replace(/ier$/, "y"), w.replace(/r$/, ""), w.replace(/er$/, "")])),
+      says = (L: string[]) => L.some((l) => T.has(low(l).split(" ").at(-1)!)),
+      ends = says(steps(g).slice(takeOf(g))) && !says(steps(g).slice(0, takeOf(g))),
+      far =
+        ends ||
+        (steps(g)
           .slice(takeOf(g))
           .some((l) => low(t).includes(low(l))) &&
-        !steps(g)
-          .slice(0, takeOf(g))
-          .some((l) => low(t).includes(low(l))),
+          !steps(g)
+            .slice(0, takeOf(g))
+            .some((l) => low(t).includes(low(l)))),
       [x, ...rest] = named,
-      others = rest.length ? rest : B.filter((q) => q !== x);
+      others = rest.length ? rest : B.filter((q) => q !== x),
+      of = (q: Group) => (far ? 100 - q.share : q.share),
+      off = timesOff(t, of(x!), others.map(of));
+    if (off) return bad(off);
+    if (SAME.test(t) || up === down) return [];
     return others.every((o) => (up !== far ? x!.share > o.share : x!.share < o.share))
       ? []
       : bad(`${low(x!.name)} has ${number(Math.round(x!.share), 0)}%, and ${low(others[0]!.name)} ${number(Math.round(others[0]!.share), 0)}%`);

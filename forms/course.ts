@@ -1,4 +1,5 @@
 import {
+  an,
   answers,
   beside,
   cap,
@@ -33,6 +34,7 @@ import {
   word,
 } from "./kit";
 import { oneOf } from "../draw/text";
+import { timesOff } from "../gates";
 import { findRun, sayOf, stretchIn, within, type Run, type Span } from "./course-read";
 import type { Fault, Form, Graph, Mark, Offer, Scene, Shade, Told, Vouched } from "./types";
 
@@ -161,7 +163,8 @@ function build(t: Parameters<Form["offers"]>[0], f: Run, told: Told, text: strin
     strong = told.strong.map((s) => names[raw.indexOf(squash(s))] ?? s),
     span = f.kind === "runs" ? (stretchIn(told.title) ?? f.span!) : undefined,
     y0 = sayOf(t, f.y),
-    /* "Length" of what: the length of a shot. */ y = /^[a-z]+$/i.test(y0) && !low(y0).includes(row) && f.kind === "parts" ? `${row} ${low(y0)}` : y0,
+    /* "Length" of what: the length of a shot. What is counted in each is so many per one. */ y =
+      /^[a-z]+$/i.test(y0) && !low(y0).includes(row) && f.kind === "parts" ? (/[^su]s$/i.test(y0) ? `${y0} per ${row}` : `${row} ${low(y0)}`) : y0,
     ofNoun = f.of
       ? low(sayOf(t, f.of))
           .split(" ")
@@ -246,7 +249,6 @@ function axisOf(g: Graph, V: number[], a: number, b: number, n: number): Axis {
     log: false,
   };
 }
-const an = (w: string) => `${/^(?:[aeio]|hour|u(?!ni|s))/i.test(w) ? "an" : "a"} ${w}`;
 const big = (s: Scene) => (s.phone ? 21 : 25);
 /** One run cut into its stretches, along the page on a laptop and down it on a phone, where every stretch has room for its name. */
 function parts(s: Scene, g: Graph): void {
@@ -691,7 +693,7 @@ export const course: Form = {
         ? `Each stem is ${an(one(g))}, the ${spanOf(g).says} bracketed.`
         : `Each stem is ${an(one(g))}, the ${spanOf(g).says} bracketed${ends ? `. Every ${by} is drawn the same length` : ""}.`;
     return short1
-      ? `Each dot is ${an(one(g))}, each line a ${midSaid(g)}.`
+      ? `Each dot is ${an(one(g))}, each line ${an(midSaid(g))}.`
       : `${number(n, 0)} ${many(g)}, a dot each. The line over each ${by} is its ${midSaid(g)}.`;
   },
   speak(g) {
@@ -812,7 +814,10 @@ export const course: Form = {
       }
       return [];
     }
-    const M = P.map((q) => q.mid);
+    const M = P.map((q) => q.mid),
+      else1 = P.filter((q) => q !== p).flatMap((q) => q.is.map((r) => r.v!)),
+      off = timesOff(t, p.mid, [...P.filter((q) => q !== p).map((q) => q.mid), (midSaid(g) === "median" ? median : mean)(else1)]);
+    if (off) return bad(off);
     if (LEAST.test(t) && !MOST.test(t) && p.mid > Math.min(...M) + 1e-9) return bad("another stretch is lower");
     if (MOST.test(t) && !LEAST.test(t) && p.mid < Math.max(...M) - 1e-9) return bad("another stretch is higher");
     const than = P.find((q) => q.k !== p.k && new RegExp(`\\bthan\\b.*${q.name.split(" ")[0]!.replace(/[^\w]/g, ".")}`, "i").test(t));

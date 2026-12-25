@@ -29,6 +29,7 @@ import {
   word,
 } from "./kit";
 import { Graph as Graph1 } from "../draw/scene";
+import { timesOff } from "../gates";
 import type { Box } from "../draw/place";
 import type { Col } from "../table";
 import type { Fault, Form, Graph, Mark, Offer, Scene, Shade, Table, Told, Vouched } from "./types";
@@ -42,8 +43,12 @@ type Stage = { i: number; k: number; name: string; v: number };
 type Path = { k: number; name: string; at: Stage[]; /** The steepest climb: from which stage to which. */ lo: Stage; hi: Stage; climb: number };
 const ENERGY = /\b(?:energy|energies|enthalp\w*|gibbs|free energy|potential|\u0394?[GHE])\b/i,
   UNIT = /^(?:kJ|kcal|J|cal)(?:\/mol| ?mol(?:-1|\u207b\u00b9)|\u00b7mol\S*)?$|^(?:eV|meV|hartree|Eh|cm-1|cm\u207b\u00b9)$/i,
-  REACT =
-    /\b(?:transition states?|ts ?\d*|intermediates?|activation|barriers?|reaction (?:profile|coordinate|path\w*)|energy profile|reactants?|products?|saddle)\b/i;
+  /** What only somebody who worked out a path of energies writes. A food test burns "dairy products" and has a reaction too. */ REACT =
+    /\b(?:transition states?|ts ?\d+|activation|barriers?|(?:reaction|folding|energy) (?:profile|coordinate|path\w*|diagram)|energy landscape|saddle points?)\b/i,
+  /** A stage nobody has but a path: its top, a halt on the way, or, of a short one, both its ends by name. */ PEAK =
+    /\btransition\b|^ts\b|\bts ?\d|\bsaddle\b|\bintermediates?\b|\bactivated\b|\u2021/i,
+  ENDS = [/^(?:reactants?|reagents?|substrates?|starting materials?|initial state)\b/i, /^(?:products?|final state)\b/i];
+const isPath = (N: readonly string[]): boolean => N.some((n) => PEAK.test(n)) || ENDS.every((re) => N.some((n) => re.test(n)));
 type Found = { stage: Col; y: Col[]; rows: { i: number; path: string; c: Col }[] };
 function find(t: Table, text: string): Found | null {
   if (t.n < 4 || t.n > 60 || t.made || !REACT.test(text)) return null;
@@ -53,7 +58,7 @@ function find(t: Table, text: string): Found | null {
   if (!E.length) return null;
   const words = t.cols.filter((c) => !c.made && !c.num && c.raw.some((r) => /[a-z]/i.test(r ?? ""))),
     stage = words.find((c) => /\b(?:stages?|species|structures?|states?|steps?|points?|geometry|label|name)\b/i.test(c.name)) ?? words[0];
-  if (!stage || !stage.raw.some((r) => REACT.test(r ?? ""))) return null;
+  if (!stage || !isPath(stage.raw.map((r) => squash(r ?? "")))) return null;
   const route = words.find((c) => c !== stage && new Set(c.raw.filter(Boolean)).size <= 4 && new Set(c.raw.filter(Boolean)).size > 1),
     all = kept(t),
     rows: Found["rows"] = [];
@@ -367,7 +372,22 @@ function draw(s: Scene, g: Graph): void {
         })
         .filter((c) => c.box.y + c.box.h < a - 2 && clear(c.box))
         .sort((c, d) => c.bad - d.bad)[0];
+      // With no room beside its arrow, a path's name stands over its peak: the climb is said there where it isn't the peak's own height.
+      const over1 = [
+          ...(val(g, p.climb, false) === val(g, p.hi.v, false) ? [] : [num]),
+          ...fitRows(s, p.name, 130, "b", 2).map((text) => ({ text, weight: "b" as const })),
+        ],
+        q1 = s.size(over1),
+        up1 = [0, 12, -12, 28, -28]
+          .map((dx) => ({
+            x: x(p.hi) - q1.w / 2 + dx,
+            y: y(p.hi.v) - 10 - s.tag * LEAD * (1 + fitRows(s, brief1(p.hi.name), 76, "r", 4).length) - q1.h,
+            w: q1.w,
+            h: q1.h,
+          }))
+          .find((c) => c.y > 14 && c.x > 0 && c.x + c.w < s.w && clear(c));
       if (spot) s.write(lay, spot.L, spot.box.x, spot.box.y, "start", { halo: true });
+      else if (P.length > 1 && up1) s.write(lay, over1, up1.x + up1.w / 2, up1.y, "middle", { halo: true });
       else {
         // No room beside its arrow: a line over the drawing, at the right.
         const w = [{ text: P.length > 1 ? low1(p.name) : "to climb", weight: P.length > 1 ? ("b" as const) : ("r" as const) }],
@@ -604,6 +624,20 @@ export const levels: Form = {
     if (g.r.origin === "code") return t === levels.own(g) ? [] : bad("the energies have changed since this title was worked out");
     const p = P.find((q) => q.k === leadOf(g, P))!,
       o = P.filter((q) => q !== p);
+    const off =
+      WHAT.test(t) && !NOT.test(t) && o.length
+        ? timesOff(
+            t,
+            p.climb,
+            o.map((q) => q.climb),
+          ) &&
+          timesOff(
+            t,
+            p.hi.v,
+            o.map((q) => q.hi.v),
+          )
+        : null;
+    if (off) return bad(off);
     if (NOT.test(t) || !WHAT.test(t) || !o.length || LESS.test(t) === MORE.test(t)) return [];
     // Of the climbs, or of the highest points: either is what somebody calls the barrier.
     const by = (f: (q: Path) => number) => o.every((q) => (LESS.test(t) ? f(p) < f(q) : f(p) > f(q)));
