@@ -4,7 +4,7 @@ import { personLike } from "./person";
 import { wordNumber } from "./written";
 import type { Material } from "./read-all";
 import type { Table } from "./table";
-import { aboutOf } from "./lifted";
+import { aboutOf, chanceOf } from "./lifted";
 import { chanceSaid } from "./chance";
 import { fill } from "./draw/text";
 import type { Drawn } from "./plan";
@@ -42,7 +42,7 @@ function toldApart(noun: string, m: Material): { things: Set<string>; rows: numb
     return t.cols
       .filter((c) => !c.made)
       .filter((c) => {
-        const name = words(c.name).filter((q) => !/^(?:id|no|num|number|code|ref|name)$/.test(q));
+        const name = words(c.name.replace(/[,(].*$/, "")).filter((q) => !/^(?:id|no|num|number|code|ref|name)$/.test(q));
         return same(name.at(-1) ?? "", w) || (personLike(w) && personLike(c.name)) || (TIME.test(singularOf(w)) && c.type === "date");
       })
       .map((c) => ({ things: new Set(rows.map((i) => (c.raw[i] ?? "").trim()).filter(Boolean)), rows: rows.length }));
@@ -142,9 +142,12 @@ function holdsProven(holds: string, g: Checked, m: Material): boolean {
 
 /* ---------------- chance ---------------- */
 
-/** Whether the write-up itself says that the gap in this title could be chance. */
-const doubtWritten = (g: Checked, m: Material): boolean =>
-  m.sentences.some((s) => chanceSaid(s.text, fill(g.recipe.title, g.recipe), aboutOf(g)) === "could");
+/** Whether the write-up itself says that the gap in this title could be chance: in words, by a p-value that settled nothing, or by a range that has no gap at all inside it. */
+function doubtWritten(g: Checked, m: Material): boolean {
+  const title = fill(g.recipe.title, g.recipe),
+    given = chanceOf(`${title} ${Object.values(g.recipe.names).join(" ")}`, m.sentences);
+  return !!given.p || !!given.range || m.sentences.some((s) => chanceSaid(s.text, title, aboutOf(g)) === "could");
+}
 const ASKED = /^Your (?:write-up says|numbers say) (?:the|this) gap could be chance\b/;
 /** The same picture with no doubt that the write-up hasn't: our own sum of how far the readings scatter is no part of the student's work. */
 function rightDoubt(g: Checked, m: Material): Checked {

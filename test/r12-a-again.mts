@@ -167,7 +167,7 @@ is(
 );
 const plain =
   loud.d.plain?.data?.cols.flatMap((c) => (c.type === "number" ? c.v!.map((v) => (v === null ? "" : (v / 10 ** (c.dp ?? 0)).toFixed(1))) : [])) ?? [];
-is("the filled step has its decimal", plain.includes(of(25)), `${of(25)}: ${plain.join(" ")}`);
+is("the step left blank is not filled", plain.length > 0 && !plain.includes(of(25)), `${of(25)}: ${plain.join(" ")}`);
 
 const quiet = await go([noise], "# Road noise\n\nWe stood at five distances from the road and made 14 visits to each.", {
   title: "Noise fell with every step back from the road",

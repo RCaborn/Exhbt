@@ -363,9 +363,8 @@ const avg = (l: number[]) => (l.reduce((a, b) => a + b, 0) / l.length).toFixed(1
       "snails.csv",
     ),
     q = title(p, undefined);
-  is("two groups are said with their averages", /damp/.test(q.t) && /dry/.test(q.t) && (q.t.match(/\d/g) ?? []).length > 3 && !/ by /.test(q.t), q.t);
-  is("nobody is asked", !q.d.questions.length, q.d.questions.join(" "));
-  if (q.g) is("and drawn", figure(q.g, [340, 720]).html.length > 500);
+  is("two groups are not drawn where nobody asked for them", !q.g, q.t);
+  is("the person is asked", q.d.questions.length > 0, q.d.questions.join(" "));
 }
 {
   const p = await read(

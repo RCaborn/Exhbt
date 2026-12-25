@@ -34,7 +34,7 @@ const content = (s: string): string[] =>
     .map((w) => w.w.slice(0, 5));
 /** "0.4 seconds (95% CI -0.3 to 1.1)": a difference, its unit and the two ends of the range it could be. */
 const RANGE =
-    /(?:\d(?:\s?(%)|\s([a-z]{1,12}))?\s*)?[([]\s*(?:the )?(?:9\d ?% )?(?:CI|confidence interval|interval)[:,=]?\s*(?:was |is |from |of )?\[?([-\u2212+]?\d[\d.]*)\s*(?:to|,|;|\u2013)\s*([-\u2212+]?\d[\d.]*)\]?\s*[)\]]/gi,
+    /(?:\d(?:\s?(%)|\s([a-z]{1,12}))?\s*)?[([]\s*(?:the )?(?:(?:9\d ?% )?(?:CI|confidence interval|interval)|9\d ?% (?:range|limits))[:,=]?\s*(?:was |is |from |of )?\[?([-\u2212+]?\d[\d.]*)\s*(?:to|,|;|\u2013)\s*([-\u2212+]?\d[\d.]*)\]?\s*[)\]]/gi,
   num = (s: string): number => Number(s.replace("\u2212", "-"));
 const P_VALUE = /\bp(?:[ -]?values?)?\s*(?:[<>=\u2264\u2265]|was|of)\s*\.?\d/i;
 /** 0.238 is read as 0.24. Under a tenth the third place is what says on which side of the usual line it falls. */
