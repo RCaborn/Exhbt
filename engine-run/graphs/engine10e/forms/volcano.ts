@@ -308,11 +308,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
       ...(gone
         ? [`${number(gone)} of the ${number(quiet.length)} that didn't pass aren't drawn, so that the page stays quick. They are counted.`]
         : []),
-      ...(f.adj
-        ? ["The odds allow for how many tests were run at once."]
-        : f.logged
-          ? []
-          : ["The odds are for each test by itself, and don't allow for how many were run."]),
+      ...(f.adj ? ["The odds allow for how many tests were run at once."] : []),
       ...(zero ? [`${zero} too unlikely for the file to give a number ${zero > 1 ? "stand" : "stands"} at the top.`] : []),
     ],
   };

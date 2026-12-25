@@ -333,8 +333,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
       : "",
     w = big === 1e6 ? "million " : big === 1e3 ? "thousand " : "";
   const what = (told.measure ?? "").replace(/,\s*(?:[\u00a3$\u20ac]|USD|GBP|EUR|p|pence|dollars|pounds|euros)$/i, "").trim(),
-    price = what && !/^(?:close|open|high|low|price)\b/i.test(what) ? cap(what) : one ? `Price of ${one}` : "Price",
-    out = rows.length < kept(t).filter((i) => !f.who || f.who.raw[i] === one).length;
+    price = what && !/^(?:close|open|high|low|price)\b/i.test(what) ? cap(what) : one ? `Price of ${one}` : "Price";
   const q: Raw = {
     t,
     by: "none",
@@ -369,10 +368,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
       ],
     },
     set: { from: at.from, to: at.to, ...(at.all ? { all: true } : {}) },
-    notes: [
-      ...(one ? [`The file has ${names.length} prices, and this is ${one}'s.`] : []),
-      ...(out ? ["Days with no price were left as gaps."] : []),
-    ],
+    notes: [...(one ? [`The file has ${names.length} prices, and this is ${one}'s.`] : [])],
   };
   return finish(prices, q, told, m.wrote ?? m.text);
 }

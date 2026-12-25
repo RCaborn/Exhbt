@@ -266,7 +266,6 @@ function build(f: Found, told: Told, t: Table, m: Material) {
           ? [`${number(spare, 0)} of the lowest ${plural(called, 2)} aren't drawn, because they would lie over the others. They are counted.`]
           : []),
         ...(gone ? [`${gone === 1 ? "One" : number(gone, 0)} ${plural(called, gone)} ${gone === 1 ? "has" : "have"} no result in the file.`] : []),
-        `Those that stand together over the line may share one cause, since neighbouring ${plural(called, 2)} are inherited together.`,
       ],
     },
     { ...told, rowIs: called, rowsAre: plural(called, 2), strong: [] },
