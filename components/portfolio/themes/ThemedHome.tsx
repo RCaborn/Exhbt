@@ -14,8 +14,9 @@ import type { SectionKey } from "@/lib/portfolio-layout";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import type { NewThemeId, NewThemeParts } from "@/lib/portfolio-themes-new-types";
 import { arrangeTiles, type TilePlace } from "@/lib/portfolio-tiles";
+import { lowerFirst, onlyStudies, studyOf } from "@/lib/study-said";
 import type { HomeEdit } from "../home-ctx";
-import { featuredOf, FIELD, FOOT_LINK, hasFigure, introOf, lowerFirst, Section, sectionHasContent, workProjects, type HomeProps } from "../PortfolioHome";
+import { featuredOf, FIELD, FOOT_LINK, hasFigure, introOf, Section, sectionHasContent, workProjects, type HomeProps } from "../PortfolioHome";
 import { fontFamily, lookAttrs, printStyle, themeStyle } from "../themeFonts";
 import { homeCss, SHARED_CSS } from "./home-css";
 import { RoundPicture } from "./RoundPicture";
@@ -46,7 +47,9 @@ const HUGE = "huge";
 /** `HomeWall` (./HomeWall.tsx) is handed in by whoever may hang projects by size: imported here, every page would be sent a tile's scripts. */
 export function ThemedHome({ HomeWall, ...props }: Props & { HomeWall?: ComponentType<Props> }) {
   const { theme, sections, mode = "public", frame, edit } = props;
-  const shown = edit ? sections : sections.filter((k) => mode === "preview" || sectionHasContent(k, props));
+  // Where About me would hold the study line and nothing else, the top of the page has said it (Status), so a visitor isn't sent to a section for it.
+  const said = !edit && !frame && !props.thumbnail && !props.sectionsOnly && onlyStudies(props.tiles);
+  const shown = edit ? sections : sections.filter((k) => (mode === "preview" || sectionHasContent(k, props)) && !(said && k === "about"));
   const has = (k: SectionKey) => shown.includes(k) && sectionHasContent(k, props);
   // Hung by size (decision 0050), all their projects are one wall, where the first of the two sections with projects in stands.
   const hung = Boolean(HomeWall && props.person.hang && props.projects.length > 0 && !props.thumbnail && (!edit || edit.wall));
@@ -147,7 +150,7 @@ const projectsIn = (n: number) => `${COUNTS[n] ?? n} ${n === 1 ? "project" : "pr
  * page of tiles draws it too (../jobs/TiledJob.tsx). Over a wall (`hung`) there is no button and no count: the work is the
  * next thing on the page, so a few words about them stand beside the name on a laptop (../tiles/wall-css.ts).
  */
-export function Hero({ person, theme, edit, projects, work, hung = false }: Props & { work: string | null; hung?: boolean }) {
+export function Hero({ person, theme, edit, projects, sections, tiles, work, hung = false }: Props & { work: string | null; hung?: boolean }) {
   const look = idOf(theme);
   const tracking = parseFloat(theme.type.tracking) || 0;
   const wall = theme.treatment.hero === "block" ? { phone: wallName(look, person.name, tracking, "phone"), wide: wallName(look, person.name, tracking, "wide") } : null;
@@ -197,7 +200,7 @@ export function Hero({ person, theme, edit, projects, work, hung = false }: Prop
           {edit?.tools("intro")}
         </div>
       )}
-      <Status person={person} count={hung ? 0 : projects.length} edit={edit} />
+      <Status person={person} study={studyOf(tiles, sections, new Date().getFullYear())} count={hung ? 0 : projects.length} edit={edit} />
       {work && (
         <a className="nh-btn" href={work} inert={edit ? true : undefined}>
           See the work
@@ -210,12 +213,13 @@ export function Hero({ person, theme, edit, projects, work, hung = false }: Prop
 /** The most letters about someone that still stand beside their name, in five lines or so. */
 const BESIDE = 240;
 
-/** How many projects, where they are and what they're looking for, on one quiet line. */
-function Status({ person, count, edit }: { person: HomeProps["person"]; count: number; edit?: HomeEdit }) {
-  if (!edit && count === 0 && !person.location && !person.lookingFor) return null;
+/** How many projects, what they study, where they are and what they're looking for, on one quiet line. What they study is typed under About me, so here it is only said. */
+function Status({ person, study, count, edit }: { person: HomeProps["person"]; study: string | null; count: number; edit?: HomeEdit }) {
+  if (!edit && count === 0 && !study && !person.location && !person.lookingFor) return null;
   return (
     <p className="nh-status">
       {count > 0 && <span>{projectsIn(count)}</span>}
+      {study && <span data-study>{study}</span>}
       {(edit || person.location) && <span>Based in {edit ? edit.text({ ...FIELD.location, value: person.location ?? "", as: "inline" }) : person.location}</span>}
       {(edit || person.lookingFor) && <span data-looking-for>Looking for {edit ? edit.text({ ...FIELD.lookingFor, value: person.lookingFor ?? "", as: "inline" }) : lowerFirst(person.lookingFor!)}</span>}
     </p>
