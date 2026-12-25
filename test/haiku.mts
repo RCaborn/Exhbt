@@ -11,9 +11,10 @@ import { fill } from "../draw/text";
 import { PLOT_LIMITS, RecipeSchema, type Pick } from "../recipe";
 import { dirs, filesOf } from "../run-samples.mts";
 import { is, end } from "./ok";
+import { ANSWERS } from "./where";
 import { asShown } from "./shown";
 
-const real = JSON.parse(readFileSync(new URL("../../haiku/answers/try-1.json", import.meta.url), "utf8")) as Record<string, Pick>;
+const real = JSON.parse(readFileSync(ANSWERS[0], "utf8")) as Record<string, Pick>;
 const loaded = new Map<string, Settled>();
 const load = async (nn: string) => {
   if (!loaded.has(nn)) loaded.set(nn, settle(await readAll(filesOf(dirs().find((d) => d.startsWith(nn))!))));
@@ -162,7 +163,7 @@ type Want2 = {
   never?: RegExp[];
   lost?: RegExp;
 };
-const real2 = JSON.parse(readFileSync(new URL("../../tries/try2.json", import.meta.url), "utf8")) as Record<string, Pick>;
+const real2 = JSON.parse(readFileSync(ANSWERS[1], "utf8")) as Record<string, Pick>;
 const WANT2: Record<string, Want2> = {
   "01": {
     origin: "ai",
@@ -419,7 +420,6 @@ const RIGHT: Case[] = [
   ["11", { title: "Before Saltmere just {F6} late claims got through", note: "" }],
   ["12", { title: "Past the groyne the pebbles start big again", note: "" }],
 ];
-let through = 0;
 for (const [nn, was] of RIGHT) {
   const m = await load(nn),
     p = asShown(nn, m, was),
@@ -432,7 +432,6 @@ for (const [nn, was] of RIGHT) {
     words(o, r.title) === words(o, asked) &&
     !o.misses.some((q) => ["claim", "digits", "slots", "centre", "words"].includes(q.id)) &&
     (!p.note || !!r.note);
-  if (ok) through++;
   is(`right ${nn}: ${p.title}${p.note ? ` / ${p.note}` : ""}`, ok, show(o));
 }
 
@@ -556,14 +555,12 @@ const WRONG: Case[] = [
   ["12", { title: "Past the groyne the pebbles are tiny", note: "" }],
   ["12", { title: "Pebbles are the same size either side of the groyne", note: "" }],
 ];
-let refused = 0;
 for (const [nn, was] of WRONG) {
   const m = await load(nn),
     p = asShown(nn, m, was),
     o = choose(m, { ...asShown(nn, m, real[nn]!), note: "", ...p }),
     r = o.graph!.recipe,
     ok = words(o, r.title) !== words(o, p.title!) && r.title !== p.title;
-  if (ok) refused++;
   is(`wrong ${nn}: ${p.title}`, ok, show(o));
 }
 /* The same goes for the note, the line's name, the test line and the names on the scales. */

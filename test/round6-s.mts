@@ -676,7 +676,7 @@ const view = (form: string, x: string, y: string[], by = "") => ({ ...none, tabl
     const g = await dry(title, finding);
     is(
       `${title}: ${avg[2]} is still printed`,
-      () => !!g.every && SIZES.every((w) => nums(seen(g.every!, w)).includes(avg[2]!)),
+      () => !!g.every && SIZES.every((w) => (nums(seen(g.every!, w)) as string[]).includes(avg[2]!)),
       () => [g.every && seen(g.every, 720), g.misses],
     );
   }

@@ -85,8 +85,7 @@ r = await run(
 is("a formula typed in a csv is only text", sound(r.out), brief(r.out));
 
 /* Too big. */
-let t0 = performance.now(),
-  big = "";
+let big = "";
 {
   const parts: string[] = [];
   for (let i = 1; i <= 470_000; i++) parts.push(`<row r="${i}"><c r="A${i}"><v>${i}</v></c><c r="B${i}"><v>${(i * 7919) % 1000}</v></c></row>`);
@@ -109,8 +108,7 @@ let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 for (let i = 0; i < 100_000; i++) lines.push(`${i + 1},${i % 2 ? "new" : "old"},${(4 + (i % 2 ? 0 : 1) + 2 * (rnd() + rnd() + rnd())).toFixed(2)}`);
 r = await run(file("runs.csv", lines.join("\n")));
-/* With no write-up there is no finding to draw, so it is one of the views to pick from. */ const g = r.out.options![0]!,
-  size = JSON.stringify(g?.data ?? "").length + JSON.stringify(g?.recipe ?? "").length;
+/* With no write-up there is no finding to draw, so it is one of the views to pick from. */ const g = r.out.options![0]!;
 is(
   "a 100,000-row csv: every row counted, few stored",
   r.m.tables[0]!.n === 100_000 && !!g && (g.data?.rows ?? 0) <= PLOT_LIMITS.rows && r.ms < 15_000 && sound({ ...r.out, graph: g }),
@@ -139,7 +137,6 @@ r = await run(
   file("report.md", `${order}\n\n${tag}\n\nThe old layout averaged 30 and the new one 24.\n`),
 );
 const p = promptOf(r.m, r.m.text),
-  all = JSON.stringify(r.out),
   svg = r.out.graph ? draw(r.out.graph, 640) : "";
 is(
   "orders in a file sit inside the block and can't close it",
@@ -182,5 +179,4 @@ is(
     t.cols.every((c) => (c.levels ?? []).every((l) => l.length < 500)),
   ),
 );
-void all;
 end();

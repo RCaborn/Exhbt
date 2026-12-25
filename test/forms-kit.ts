@@ -20,6 +20,7 @@ import { covered, faults, smudged, wordsOf } from "./clear";
 import { LOOKS } from "./looks";
 import { is } from "./ok";
 import { guess } from "../draw/text";
+import { kept } from "./kept";
 
 const plain = (h: string) =>
     h
@@ -71,6 +72,7 @@ export function keeps(name: string, g: Checked | null | undefined, o: Keep = {})
   say("data holds", d.success, d.success ? "" : JSON.stringify(d.error.issues[0]));
   drawings(say, g);
   numbers(say, g);
+  kept(say, g);
   const G = read(g);
   const n = Math.max(inView(g), inView(g, 340));
   say(`words in view are ${PLOT_LIMITS.seenWords} at most`, n <= PLOT_LIMITS.seenWords, `${n}: ${seen(g)}`);
@@ -129,6 +131,7 @@ export function keeps(name: string, g: Checked | null | undefined, o: Keep = {})
     say("edit leaves a recipe that holds", R.success, R.success ? "" : JSON.stringify(R.error.issues[0]));
     drawings((w, ok, more) => say(`edit: ${w}`, ok, more), after, [340, 720], 1);
     numbers((w, ok, more) => say(`edit: ${w}`, ok, more), after);
+    kept((w, ok, more) => say(`edit: ${w}`, ok, more), after);
   }
 }
 /** The same graph with every number of one part taken out, which a person can do in the editor. Nothing may break. */

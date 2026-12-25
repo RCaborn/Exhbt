@@ -1328,7 +1328,7 @@ const pots = (over: any, n = 20): Checked =>
     ["and with +/-", { vals: AVG.map((v) => `${v} +/- 0.3`), after: "Results are given as mean +/- SD." }],
     ["the caption over a spread in brackets", { vals: AVG.map((v) => `${v} (0.3)`), copied: AVG, caption: "Table 1. Means (SD in brackets)" }],
   ] as [string, Parameters<typeof candles>[0]][])
-    over(`${what}`, (await candles(o)).plain, o.vals ? withLine(EACH, SD) : EACH, o.vals ? withLine(HEARS, SD) : HEARS);
+    over(`${what}`, (await candles(o)).plain, o?.vals ? withLine(EACH, SD) : EACH, o?.vals ? withLine(HEARS, SD) : HEARS);
   // Typed with a ± and nothing says what it is: a slope has one too. So the page calls it nothing.
   for (const [what, o] of [
     ["typed with a \u00b1, and no word says more", { vals: PM }],

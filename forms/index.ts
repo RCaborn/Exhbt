@@ -1,6 +1,7 @@
 import type { Checked } from "../draw";
 import { Graph } from "../draw/scene";
-import { MORE_FORMS, type Recipe } from "../recipe";
+import type { Recipe } from "../recipe";
+import { MORE_FORMS } from "../limits";
 import type { Form } from "./types";
 
 /**

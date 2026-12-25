@@ -354,10 +354,7 @@ const tile = (
     },
   )
 ).plain;
-is("a quiz sheet in three parts is drawn as a whole", tile?.recipe.small === "whole" || tile?.recipe.form === "whole", [
-  tile?.recipe.form,
-  tile?.recipe.small,
-]);
+is("a quiz sheet in three parts is drawn as a whole", tile?.recipe.form === "whole", [tile?.recipe.form, tile?.recipe.small]);
 if (tile)
   for (const [w, h] of [
     [300, 225],

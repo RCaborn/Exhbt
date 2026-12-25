@@ -15,7 +15,7 @@ const NOT = "(?:\\b(?:not|never|hardly|cannot|nor|without|unable|too \\w+(?: a \
   TELL = "(?:tell|say|know|be (?:sure|certain)|call|judge|prove|show)";
 /** "A chance of rain" isn't luck, noise from a road is a cause, and people are put in groups at random. */
 const LUCK =
-  "(?:(?:random|natural|normal|sampling) (?:chance|variation|noise|scatter|error)|(?:chance|luck|a fluke|coincidence)(?! (?:of|to)\\b)|random(?:ness)?(?! \\w)|noise(?! (?:from|in|of|outside|level)))";
+  "(?:(?:random|natural|normal|sampling) (?:chance|variation|noise|scatter|error)|(?:chance|luck|a fluke|coincidence)(?![ ](?:of|to)\\b)|random(?:ness)?(?![ ]\\w)|noise(?![ ](?:from|in|of|outside|level)))";
 /** A word for the gap itself, which says nothing of whose gap it is. */
 const GAP =
   "(?:gap|difference|rise|fall|drop|gain|lead|change|result|effect|increase|decrease|improvement|loss|finding|jump|shift|link|dip|saving|advantage|correlation|relationship|boost)s?";
@@ -28,13 +28,13 @@ const RULE = "(?:rul(?:e|ed|es|ing) out|exclud(?:e|ed|es|ing))",
 /** Doubts with a "not" in them, or with one that is about something else than chance itself: read first. */
 const HELD = rx(
   `${NOT}[^,;.]{0,50}?\\b${RULE}${FEW} ${LUCK}`,
-  `\\b${LUCK} (?:\\w+ )?(?:not|never|cannot|can['\u2019]t|\\w+n['\u2019]t)(?: \\w+){0,3}? ${RULE}`,
+  `\\b${LUCK} (?:\\w+ )?(?:not|never|cannot|can['\u2019]t|\\w+n['\u2019]t)(?: \\w+){0,3}?[ ]${RULE}`,
   `\\b${CANT} (?:really |yet )?${TELL}\\b[^,;.]{0,24}?(?:\\bnot|n['\u2019]t|\\bfrom|\\bif|\\bwhether)\\b[^,;.]{0,24}?\\b${LUCK}`,
   `(?:\\b(?:no|not|nothing|little|hardly|never)|n['\u2019]t)(?: any)? (?:more|bigger|larger|better|greater|higher|further|different) (?:than|from)${FEW} ${LUCK}`,
   `(?<!\\b(?:than|above|beyond|from) )\\bwhat (?:\\S+ ){1,4}?(?:by|from) ${LUCK}`,
   "(?<!\\b(?:not|than|only) )\\b(?:insignificant|non-?significant)\\b",
   `\\b(?:almost|nearly|close to|approach(?:ed|es|ing)) (?:\\w+ )?significan(?:t|ce)\\b`,
-  `(?:\\b(?:no|not|never|nor|neither|nothing|without|short of|far from|too \\w+ to (?:be|reach))|n['\u2019]t)(?: (?!(?:only|just|test|tested|check|checked|work|worked|look|looked|measure|sure|whether|if)\\b)\\w+){0,5}? significan(?:t|ce|tly)\\b(?! at (?:the )?(?:1\\b|0\\.1\\b|0?\\.0?01))`,
+  `(?:\\b(?:no|not|never|nor|neither|nothing|without|short of|far from|too \\w+ to (?:be|reach))|n['\u2019]t)(?: (?!(?:only|just|test|tested|check|checked|work|worked|look|looked|measure|sure|whether|if)\\b)\\w+){0,5}?[ ]significan(?:t|ce|tly)\\b(?![ ]at (?:the )?(?:1\\b|0\\.1\\b|0?\\.0?01))`,
   `\\bno (?:\\w+ )?evidence (?:of|for) (?:a |any )?(?:\\w+ )?${GAP}\\b`,
   `\\b${LUCK} (?:\\w+ )?(?:could|may|might) (?:\\w+ )?(?:explain|account for|be behind)\\b`,
   `\\b(?:hard|difficult|impossible) to ${TELL} (?:if|whether)\\b[^,;.]{0,24}?\\b${LUCK}`,
@@ -56,9 +56,9 @@ const HARDLY = rx(
   "\\bno (?:fluke|coincidence|accident)\\b",
   "(?<!\\b(?:not|hardly|barely|n['\u2019]t) )\\b(?:clear of|well (?:above|below)|exclud(?:es?|ed|ing)|(?:do(?:es)?|did)(?:n['\u2019]t| not) (?:include|cross|contain|span|reach|touch)) (?:zero|0(?![.\\d])|no (?:difference|effect|change))",
   `\\b(?:more|bigger|larger|better|greater|higher) than${FEW} ${LUCK}`,
-  `\\b${RULE}(?: \\w+){0,2}? ${LUCK}`,
+  `\\b${RULE}(?: \\w+){0,2}?[ ]${LUCK}`,
   `\\b${LUCK} (?:is|was|can be|has been|seems?|looks?) (?:\\w+ ){0,2}?(?:unlikely|${RULE})`,
-  `\\b${BARS}(?: \\S+){0,4}? (?:do|did|does)(?:n['\u2019]t| not| never) (?:\\w+ )?overlap`,
+  `\\b${BARS}(?: \\S+){0,4}?[ ](?:do|did|does)(?:n['\u2019]t| not| never) (?:\\w+ )?overlap`,
   `\\b(?:outside|beyond|bigger than|larger than|more than|wider than|greater than|not within) ${MARGIN}`,
 );
 /** The plain ways of saying that it could be chance. */
@@ -222,7 +222,7 @@ function mine(c: Clause, title: string, p: About): boolean {
   const against = /\b(?:against|versus|vs\.?)\s/i.test(before) && !/\d\S* (?:\S+ )?(?:against|versus|vs\.?)\s/i.test(before) ? before : "",
     said = `${gap ?? against} ${front} ${named1.replace(/\b(?:so|such|this|these|our|any) .*|\b(?:for|among) (?:the |about |only |just )*(?:\d|(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty)\b).*|.*\b(?:test|sample|size)\b.*/i, " ")}`;
   if (
-    /\b(?:others?|rest|except|apart|some)\b|\bonly(?! (?:just|about|a few|\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)/i.test(
+    /\b(?:others?|rest|except|apart|some)\b|\bonly(?![ ](?:just|about|a few|\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)/i.test(
       said || before,
     ) ||
     (!gap && /\b(?:others|rest|some)\b/i.test(before))

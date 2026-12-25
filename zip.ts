@@ -1,21 +1,11 @@
 import JSZip from "jszip";
+import { readCapped, zipEntryCount } from "./capped";
 import { READ_LIMITS } from "./recipe";
 
 /**
  * Opens an Office file as the hostile zip it may be: entries counted before anything is opened, and
- * each entry inflated through a counter that stops at its cap. In the app, `readCapped` and
- * `zipEntryCount` already exist in lib/figures/office.ts; use those and delete these two.
+ * each entry inflated through a counter that stops at its cap.
  */
-function entryCount(b: Uint8Array): number | null {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  for (let i = b.length - 22; i >= Math.max(0, b.length - 22 - 65_535); i--)
-    if (v.getUint32(i, true) === 0x06054b50) {
-      const n = v.getUint16(i + 10, true);
-      return n === 0xffff ? null : n;
-    }
-  return null;
-}
-
 export class TooBig extends Error {}
 /** A file we can say something useful about. The message is what the student reads; % stands for the file's name. */
 export class Refused extends Error {}
@@ -26,39 +16,15 @@ export type Zip = {
   /** A part as it is, such as the sheet kept behind a chart. */ bytes: (name: string, cap?: number) => Promise<Uint8Array>;
 };
 export async function openZip(bytes: Uint8Array): Promise<Zip> {
-  const n = entryCount(bytes);
+  const n = zipEntryCount(bytes);
   if (n === null || n > READ_LIMITS.zipEntries) throw new TooBig("This file holds more parts than a real one does.");
   const zip = await JSZip.loadAsync(bytes);
   const parts = (name: string, cap: number) => {
     const e = zip.file(name);
     if (!e) return Promise.resolve([]);
-    const said = (e as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize;
-    if (typeof said === "number" && said > cap) return Promise.reject(new TooBig(name));
-    return new Promise<Uint8Array[]>((resolve, reject) => {
-      const got: Uint8Array[] = [];
-      let size = 0,
-        over = false;
-      const s = (
-        e as unknown as {
-          internalStream: (t: "uint8array") => { on: (e: string, f: (c: Uint8Array) => void) => void; pause: () => void; resume: () => void };
-        }
-      ).internalStream("uint8array");
-      s.on("data", (c) => {
-        if (over) return;
-        size += c.length;
-        if (size > cap) {
-          over = true;
-          s.pause();
-          reject(new TooBig(name));
-          return;
-        }
-        got.push(c);
-      });
-      s.on("error", () => reject(new Error("unreadable")));
-      s.on("end", () => {
-        if (!over) resolve(got);
-      });
-      s.resume();
+    return readCapped(e, cap).then((b) => {
+      if (!b) throw new TooBig(name);
+      return [b];
     });
   };
   return {

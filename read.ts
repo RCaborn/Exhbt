@@ -3,6 +3,7 @@ import { attr, elements, openZip, Refused, TooBig, xmlText, type Zip } from "./z
 import type { Held } from "./files/bytes";
 import type { Book, Sheet } from "./files/sheets";
 import { squash } from "./num";
+import { drawnIn } from "./pdf-drawn";
 import { textTables } from "./text-tables";
 import { opening, OPENING } from "./preamble";
 import { dayShown, formatOf, numberShown } from "./shown";
@@ -855,73 +856,13 @@ async function readDocx(f: InFile, out: ReadFile) {
 
 /* ---------------- PDF ---------------- */
 
-type Series = { name: string | null; kind: string; points?: [number, number][]; bars?: [string | number, number][] };
-type Figure = {
-  page: number;
-  status: string;
-  confidence: number;
-  xLabel?: string;
-  yLabel?: string;
-  caption?: string;
-  title?: string;
-  x?: { scale?: string };
-  y?: { scale?: string };
-  series: Series[];
-};
-
-/** Text with unpdf, and the points of each vector graph with the reader in pdf/extract.mjs (in the app: lib/graphs/pdf-graphs.mjs). */
+/** Text with unpdf, and the points of each vector graph with the reader in pdf-drawn.ts. */
 async function readPdf(f: InFile, out: ReadFile) {
-  const { extractText, getDocumentProxy, getResolvedPDFJS } = await import("unpdf");
+  const { extractText, getDocumentProxy } = await import("unpdf");
   const pdf = await getDocumentProxy(f.bytes.slice());
   const pages = (await extractText(pdf, { mergePages: false })).text;
   out.text = pages.join("\n\n");
   if (out.text.replace(/\s/g, "").length < 40)
     out.problems.push(`${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`);
-  const { extractGraphs } = (await import("../pdf/extract.mjs" as string)) as {
-    extractGraphs: (pdf: unknown, ops: unknown) => Promise<{ graphs: Figure[] }>;
-  };
-  const { OPS } = await getResolvedPDFJS();
-  const found = await extractGraphs(pdf, OPS);
-  found.graphs
-    .filter((g) => g.status === "read")
-    .forEach((g) => {
-      const t = figureTable(g, f.name);
-      if (!t) return;
-      out.tables.push(t);
-      out.grids!.push({
-        name: `${f.name}, ${t.from.part}`,
-        from: t.from,
-        cells: [t.head, ...t.rows.slice(0, GRID_ROWS - 1)],
-        at: Array.from({ length: Math.min(GRID_ROWS, t.rows.length + 1) }, (_, k) => k + 1),
-        n: t.rows.length + 1,
-      });
-    });
-  const unsure = found.graphs.filter((g) => g.status !== "read").length;
-  if (unsure)
-    out.problems.push(
-      `${unsure} ${unsure === 1 ? "graph" : "graphs"} in ${f.name} couldn't be read back with confidence, so ${unsure === 1 ? "it isn't" : "they aren't"} used.`,
-    );
-}
-
-export function figureTable(g: Figure, file: string): RawTable | null {
-  // A straight line of two points is a trend or a limit the person drew. It isn't a reading.
-  const sets = g.series.filter((s) => s.kind !== "straight line" && (s.points ?? s.bars)?.length);
-  if (!sets.length) return null;
-  const many = sets.length > 1,
-    bars = sets.every((s) => s.bars),
-    clean = (s: string | undefined, or: string) => squash(s ?? "").slice(0, 40) || or;
-  // Axes scaled as dates give ISO days or day counts; both read as text here and are typed later.
-  const cell = (v: string | number) => String(typeof v === "number" ? Number(v.toPrecision(10)) : v);
-  const x = clean(g.xLabel, bars ? "Name" : "Across"),
-    y0 = clean(g.yLabel, "Value"),
-    y = y0 === x ? `${y0} (up)` : y0;
-  const rows = sets.flatMap((s, i) => (s.points ?? s.bars ?? []).map((p) => [cell(p[0]), cell(p[1]), ...(many ? [s.name ?? `set ${i + 1}`] : [])]));
-  const no = /fig(?:ure|\.)?\s*(\d+(?:\.\d+)?)/i.exec(g.caption ?? "")?.[1];
-  return {
-    from: { kind: "pdf-figure", file, part: no ? `figure ${no} on page ${g.page}` : `page ${g.page}` },
-    head: [x, y, ...(many ? ["Set"] : [])],
-    rows,
-    caption: g.caption,
-    confirm: true,
-  };
+  await drawnIn(pdf, f.name, out);
 }

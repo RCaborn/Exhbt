@@ -1,5 +1,5 @@
 import { BIG, ends, fitRows, keyed, upright } from "./kit";
-import { r1 } from "./marks";
+import { paintOf, r1 } from "./marks";
 import { marksOf } from "./look";
 import { inTitle } from "./order";
 import { footAxis, seg, tickSize } from "./plane";
@@ -9,7 +9,7 @@ import { number, reads, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 /** The most dots a set's strip has, on a phone as on a wide page, so that one line over the graph can say how many are drawn. */
-const STRIP = 2600;
+const STRIP = 400;
 /** How many of the rows have a dot, where some of a very long set haven't. */
 export const dotted = (g: Graph): number => {
   const by = g.col(g.r.by),
@@ -329,7 +329,7 @@ export function spreads(s: Scene, g: Graph) {
   const strip = s.phone ? 28 : 34;
   let ry = foot + 10;
   const thin = (v: number[]) => {
-    const cap = !s.words ? 220 : STRIP;
+    const cap = !s.words ? 220 : [s.look.soft, s.look.strong].some((k) => ["line", "fill"].includes(paintOf(k))) ? 150 : STRIP;
     if (v.length > cap)
       s.said[0] = `${sets.every((q) => q.v.length > cap) ? "Each set shows" : "Sets show up to"} ${number(cap)} ${marksOf(sets.map((_, j) => s.look[shade(j)])).all}, chosen evenly`;
     return v.length <= cap ? v : v.filter((_, i) => Math.floor((i * cap) / v.length) !== Math.floor(((i - 1) * cap) / v.length));
@@ -442,8 +442,10 @@ export function spreads(s: Scene, g: Graph) {
     });
     sets.forEach((q, k) => {
       const p = line(k)[stands[k]!]!;
-      s.callout("groups", s.named(q.name), { x: p[0], y: p[1], r: 2 }, all, { near: 8, far: 200, must: !s.last, loose: true }) ??
-        (s.last && unnamed.push([shade(k), q.name]));
+      void (
+        s.callout("groups", s.named(q.name), { x: p[0], y: p[1], r: 2 }, all, { near: 8, far: 200, must: !s.last, loose: true }) ??
+        (s.last && unnamed.push([shade(k), q.name]))
+      );
     });
   }
   s.h = Math.max(s.h, end + 2);

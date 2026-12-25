@@ -583,9 +583,13 @@ function plot(s: Scene, g: Graph, v: View, bare: boolean): Mark[] {
     round = set(g, "true", true);
   let d = "";
   if (round) {
-    for (let x = Math.ceil((ox - v.over) / step) * step - ox; (x + v.over) * v.k < v.w; x += step)
+    for (let n = 0, x = Math.ceil((ox - v.over) / step) * step - ox; n++ < 99 && (x + v.over) * v.k < v.w; x += step)
       d += `M${r1(v.x + (x + v.over) * v.k)} ${r1(v.y)}v${r1(v.h)}`;
-    for (let y = Math.ceil((oy - (v.h / v.k - H) / 2) / step) * step - oy, q = at(v, H, 0, y)[1]; q > v.y; y += step, q = at(v, H, 0, y)[1])
+    for (
+      let n = 0, y = Math.ceil((oy - (v.h / v.k - H) / 2) / step) * step - oy, q = at(v, H, 0, y)[1];
+      n++ < 99 && q > v.y;
+      y += step, q = at(v, H, 0, y)[1]
+    )
       d += `M${r1(v.x)} ${r1(q)}h${r1(v.w)}`;
     s.line("ground", d, "gx-grid");
   }

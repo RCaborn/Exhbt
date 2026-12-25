@@ -1,4 +1,4 @@
-import type { Shape } from "../recipe";
+import type { Shape } from "../limits";
 
 export const r1 = (v: number) => {
   const s = (Math.round(v * 10) / 10).toString();

@@ -651,14 +651,16 @@ export function plane(s: Scene, g: Graph) {
           );
         else if (r.guide.kind === "level") s.lineName(text, guideLine, all, 6);
         else
-          s.along("guides", [{ text }], guideLine, all, { gap: 6, end: "end", clean: true }) ??
+          void (
+            s.along("guides", [{ text }], guideLine, all, { gap: 6, end: "end", clean: true }) ??
             s.callout(
               "guides",
               [[{ text }], wrap(text, 130, s.tag, "r", s.m).map((t) => ({ text: t }))],
               { x: guideLine[guideLine.length >> 1]![0], y: guideLine[guideLine.length >> 1]![1], r: 2 },
               all,
               { must: true, near: 14, far: 330, prefer: [0.3, 0.9] },
-            ); // Never over the marks: a halo would hide the very rows the picture is of.
+            )
+          ); // Never over the marks: a halo would hide the very rows the picture is of.
       }
     }
     // Row names, where the person has switched them on and there are few enough to read.

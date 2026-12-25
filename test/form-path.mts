@@ -721,5 +721,4 @@ if (!only) {
     fits("stall", stall, t, true);
   for (const t of ["The ice cream van is the best choice", "The coffee cart is worth £2,470 on average"]) fits("stall", stall, t, false);
 }
-void read;
-if (!process.env.PICS) end();
+end();

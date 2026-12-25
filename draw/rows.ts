@@ -1,4 +1,5 @@
-import { PLOT_LIMITS, type Fact } from "../recipe";
+import type { Fact } from "../recipe";
+import { PLOT_LIMITS } from "../limits";
 import {
   BIG,
   cap,

@@ -11,6 +11,7 @@ import { covered, faults } from "./clear";
 import { edited, inView, seen } from "./forms-kit";
 import { LOOKS } from "./looks";
 import { is, end } from "./ok";
+import { SMALL } from "./where";
 import { ans } from "./messy";
 import { AVERAGES } from "./ranges/averages";
 
@@ -186,7 +187,7 @@ const pick = (n: number, mid: number) => Array.from({ length: n }, (_, i) => (mi
 /* A chart in the report keeps its own error bars, and nothing there says what they are. */
 {
   const { readFileSync } = await import("node:fs"),
-    bytes = new Uint8Array(readFileSync(new URL("./files/report-charts.docx", import.meta.url))),
+    bytes = new Uint8Array(readFileSync(join(SMALL, "report-charts.docx"))),
     { paper } = await planOf([{ name: "report-charts.docx", bytes }]),
     t = paper.m.tables.find((q) => q.cols.some((c) => c.errorOf))!,
     a = ans(

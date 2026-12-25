@@ -1,4 +1,4 @@
-import { SHAPES, THEME_VARS, type Shape } from "../recipe";
+import { SHAPES, THEME_VARS, type Shape } from "../limits";
 import { plural } from "./text";
 
 /**

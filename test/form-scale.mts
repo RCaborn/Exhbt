@@ -147,7 +147,7 @@ keeps("down", down);
 is("down: a column is a statement", !!down && names(down)[0] === "Garden" && counts(down, "Shop").join() === "1,6,18,21,4");
 /* claims */
 const A5 = ["1 - Strongly disagree", "2 - Disagree", "3 - Neutral", "4 - Agree", "5 - Strongly agree"],
-  module: [string, (string | number)[][], string] = [
+  sheet5: [string, (string | number)[][], string] = [
     "module.csv",
     [
       ["Name", "Lectures were clear", "Marking was fair", "The room was warm enough"],
@@ -155,7 +155,7 @@ const A5 = ["1 - Strongly disagree", "2 - Disagree", "3 - Neutral", "4 - Agree",
     ],
     "# Module feedback\n\n33 people answered.",
   ],
-  coded5 = await make(module, { title: "Two thirds disagreed that the room was warm enough", strong: ["The room was warm enough"] });
+  coded5 = await make(sheet5, { title: "Two thirds disagreed that the room was warm enough", strong: ["The room was warm enough"] });
 keeps("module", coded5);
 is(
   "module: a code in front of an answer isn't part of it",

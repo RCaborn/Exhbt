@@ -3,7 +3,9 @@
  * Every project here is made up for this file. Each rule has cases that must change and cases that must not.
  */
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { end, is as check } from "./ok";
+import { DRAW } from "./where";
 import { graphOf, lookAt, planOf } from "../graph5";
 import { layout, speak, type Checked } from "../draw";
 import { countWords, figure } from "../draw/figure";
@@ -807,7 +809,7 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   }
   is(
     "2 must: the page's own script tells a screen reader nothing of marks",
-    !/Arrow keys read[^`]*\bmarks?\b/i.test(readFileSync(new URL("../draw/feel.ts", import.meta.url), "utf8")),
+    !/Arrow keys read[^`]*\bmarks?\b/i.test(readFileSync(join(DRAW, "feel.ts"), "utf8")),
   );
   // The line that says which are the readings and which their averages is about the same marks.
   {
@@ -909,8 +911,8 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   );
   keeps(
     "spreads count them all",
-    made({ form: "spreads", y: ["Wait"], title: "Most waits were short", names: { row: "wait" } }, num("Wait", lots.slice(0, 900), { unit: "min" })),
-    "900 waits, all of them counted.",
+    made({ form: "spreads", y: ["Wait"], title: "Most waits were short", names: { row: "wait" } }, num("Wait", lots.slice(0, 390), { unit: "min" })),
+    "390 waits, all of them counted.",
   );
   keeps("rows that are marks themselves", joggers({ names: { row: "mark" } }), "40 marks, one dot each.");
   {

@@ -52,6 +52,14 @@ function plan(g: Graph): Plan {
     H = g.val("h"),
     tips = set(g, "tips", 0),
     N = L.map((name, k): Node => ({ k, name, up: U[k] ?? null, h: H[k] ?? 0, kids: [], ends: [], deep: 0, a: k, b: k }));
+  for (const n of N) {
+    for (let k = n.up, i = 0; k !== null && k !== undefined; k = N[k]?.up ?? null)
+      if (k === n.k || i++ > N.length) {
+        n.up = null;
+        break;
+      }
+    if (n.up !== null && !N[n.up]) n.up = null;
+  }
   for (const n of N) if (n.up !== null) N[n.up]?.kids.push(n.k);
   const root = Math.max(
     0,
@@ -576,8 +584,8 @@ function branches(s: Scene, g: Graph, q: Plan): void {
     E = q.N[q.root]!.ends,
     pitch = Math.max(E.length > 200 ? 2 : 4, Math.min(ph ? 21 : 23, 560 / E.length)),
     deep = Math.max(1, ...q.N.map((m) => m.deep));
-  let room = spare(g) - words(`${set(g, "in", false) ? "in" : "under"} ${n.name}`),
-    fits = pitch >= z * 1.12;
+  let room = spare(g) - words(`${set(g, "in", false) ? "in" : "under"} ${n.name}`);
+  const fits = pitch >= z * 1.12;
   const lines = [
       { text: number(n.ends.length), size: big, weight: "f" as const },
       ...fitRows(s, `${set(g, "in", false) ? "in" : "under"} ${n.name}`, ph ? 140 : 220, "b", 2).map((t) => ({ text: t, weight: "b" as const })),

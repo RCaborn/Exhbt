@@ -9,7 +9,7 @@ const load = async (nn: string) => {
   if (!loaded.has(nn)) loaded.set(nn, settle(await readAll(filesOf(dirs().find((d) => d.startsWith(nn))!))));
   return loaded.get(nn)!;
 };
-const EMPTY: Pick = { form: "none", table: "", x: "", y: [], by: "", mark: "", also: [], title: "", note: "", tested: "", names: [] };
+const EMPTY: Pick = { form: "none", table: "", x: "", y: [], by: "", mark: "", also: [], title: "", note: "", tested: "", line: "", names: [] };
 const fact = (m: Settled, kind: string, words: RegExp) => {
   const f = m.facts.find((q) => q.kind === kind && words.test(q.words));
   if (!f) throw new Error(`no ${kind} ${words}`);
@@ -39,7 +39,6 @@ is("06 a right answer passes untouched", o.origin === "ai" && o.misses.length ==
 is("06 its title keeps its slots", said(o) === "The slowest 5% went from 1,207.2 ms to 295.8 ms", said(o));
 const w7 = await load("07"),
   T7 = w7.views[0]!.table,
-  s1 = fact(w7, "share", /weeks 1 to 10$/),
   s2 = fact(w7, "share", /weeks 11 to 18$/),
   s3 = fact(w7, "share", /weeks 19 to 26$/);
 o = ask(w7, {

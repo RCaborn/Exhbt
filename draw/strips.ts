@@ -902,8 +902,7 @@ function stagger(items: { i: number; x: number; w: number }[], width: number) {
 /** `few`: two to twelve stated numbers on one scale. */
 export function few(s: Scene, g: Graph, stacked = false): void {
   const r = g.r,
-    vals = r.y.map((id) => ({ id, v: g.value(id)!, name: ownName(r.names, id) ?? "" })).filter((q) => q.v),
-    z = tickSize(s);
+    vals = r.y.map((id) => ({ id, v: g.value(id)!, name: ownName(r.names, id) ?? "" })).filter((q) => q.v);
   const u = (vals[0].v as { unit?: string }).unit,
     aim = r.guide?.kind === "level" ? g.value(r.guide.at) : undefined;
   const dp = Math.max(0, ...vals.map((q) => q.v.text.match(/\.(\d+)/)?.[1].length ?? 0));

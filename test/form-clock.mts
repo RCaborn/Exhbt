@@ -108,7 +108,7 @@ is(
 const made = Object.fromEntries(
   await Promise.all(
     Object.entries(TABLES).map(async ([k, v]) => {
-      const m = await material(`${k}.csv`, v.rows, v.report);
+      const m = await material(`${k}.csv`, v.rows, v.report ?? "");
       return [k, { m, v, g: drawn("clock", m, { strong: [], ...v }) }] as const;
     }),
   ),
@@ -173,7 +173,7 @@ for (const [k, v] of Object.entries(NOT)) {
 const rock = Object.fromEntries(
     await Promise.all(
       Object.entries(ROCK).map(async ([k, v]) => {
-        const m = await material(`${k}.csv`, v.rows, v.report);
+        const m = await material(`${k}.csv`, v.rows, v.report ?? "");
         return [k, { m, v, g: drawn("clock", m, { strong: [], ...v }) }] as const;
       }),
     ),
@@ -191,7 +191,7 @@ for (const [k, { m, v, g }] of Object.entries(rock)) {
   keeps(k, g, /^\d+ of/.test(v.title) ? {} : { /* no count in the title; a changed reading is tried below */ spare: ["edit"] });
 }
 for (const [k, v] of Object.entries(NOT_ROCK)) {
-  const o = netted(await material(`${k}.csv`, v.rows, v.report));
+  const o = netted(await material(`${k}.csv`, v.rows, v.report ?? ""));
   is(`${k}: no net is offered`, !o.length, o.map((q) => q.says).join());
 }
 {
@@ -267,7 +267,7 @@ for (const [k, t] of [
 const wheel = Object.fromEntries(
     await Promise.all(
       Object.entries(WHEEL).map(async ([k, v]) => {
-        const m = await material(`${k}.csv`, v.rows, v.report);
+        const m = await material(`${k}.csv`, v.rows, v.report ?? "");
         return [k, { m, v, g: drawn("clock", m, { strong: [], ...v }) }] as const;
       }),
     ),
@@ -288,7 +288,7 @@ for (const [k, { m, v, g }] of Object.entries(wheel)) {
   keeps(k, g, k === "cities" ? {} : { /* no number in the title; changed scores are tried below */ spare: ["edit"] });
 }
 for (const [k, v] of Object.entries(NOT_WHEEL)) {
-  const o = rowed(await material(`${k}.csv`, v.rows, v.report));
+  const o = rowed(await material(`${k}.csv`, v.rows, v.report ?? ""));
   is(`${k}: no rows in place of a radar`, !o.length, o.map((q) => q.says).join());
 }
 const wheeled = (k: string, t: string) => {

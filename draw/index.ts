@@ -1,7 +1,7 @@
 import { apart, twoUnits } from "./apart";
 import { swing } from "./swing";
 import type { Fact, PlotData, Recipe } from "../recipe";
-import { PLOT_LIMITS } from "../recipe";
+import { PLOT_LIMITS } from "../limits";
 import { fronted, noteWhole, saidTwice } from "./kit";
 import { stepsOf } from "./order";
 import { marksOf, readLook, type Look, type Marks } from "./look";

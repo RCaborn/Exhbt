@@ -62,7 +62,7 @@ const COUNT =
     /^(?:n|no\.?|number|sample(?: size)?|(?:number of |no\. of )?(?:patients|participants|people|subjects|children|adults|students|pupils|animals|plots|cases)|total n|n total)$/i,
   WEIGHT = /\bweight/i;
 const N = "[-\u2212\u2013]?\\s?[\u00a3$\u20ac]?(?:\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)\\s?(?:%|\u00d7)?",
-  TO = "\\s*(?:to|,|;|\\||/|-|\u2013|\u2014|\u2212|\u2026|\\.\\.+)\\s*";
+  TO = "\\s*(?:to|,|;|\\||/|-|\u2013|\\u2014|\u2212|\u2026|\\.\\.+)\\s*";
 const PAIR = new RegExp(`^[[(]?\\s*(?:9\\d%? ?(?:CI|CrI)?:?\\s+)?(${N})${TO}(${N})\\s*[\\])]?$`, "i"),
   TRIO = new RegExp(`^(${N})\\*{0,3}\\s*[[(]\\s*(?:9\\d%? ?(?:CI|CrI)?:?,?\\s*)?(${N})${TO}(${N})\\s*[\\])]\\*{0,3}$`, "i"),
   GIVE = new RegExp(`^(${N})\\s*(?:\u00b1|\\+/-|\\+-)\\s*(${N})$`, "i");

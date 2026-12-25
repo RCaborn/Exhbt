@@ -1585,7 +1585,7 @@ export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick, titles: rea
   const v = m.views.slice(0, 6).find((q) => q.mark && gives(q)),
     q: string[] = [];
   if (!v) return bySimple(m, misses, pick);
-  if (tableOf(m, v.table)!.confirm) q.push("Is this your graph? We read these points back from the picture in your PDF.");
+  if (tableOf(m, v.table)!.confirm) q.push("These points were read back from the picture in your PDF. Do they match your graph?");
   if (pick) {
     const f = m.facts.find((x) => x.id === pick.mark.toUpperCase()),
       mark = f && visible(m, v).includes(f) ? f : v.mark,

@@ -1,5 +1,6 @@
-import type { PlotData, Recipe, Shape } from "../recipe";
-import { PLOT_LIMITS } from "../recipe";
+import type { PlotData, Recipe } from "../recipe";
+import type { Shape } from "../limits";
+import { PLOT_LIMITS } from "../limits";
 import { marksOf, type Look, type Marks } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, NUMBER, Room, type Box } from "./place";
@@ -656,6 +657,7 @@ export class Scene {
   whisk = false;
   h = 0;
   private uses = 0;
+  /** Each path of marks, once, with its id. */ private paths = new Map<string, string>();
   readonly phone: boolean;
   readonly tag: number;
   constructor(
@@ -708,17 +710,22 @@ export class Scene {
       const shape: Shape = this.look[as],
         paint = paintOf(shape),
         tone = !o.grey ? as : as === "strong" ? "quiet" : "pale",
-        id = `${this.id}p${this.uses++}`;
-      this.defs.push(`<path id="${id}" d="${shapePath(shape, pts, rad)}"/>`);
-      const use = (cls: string, w: number) => `<use href="#${id}" class="${cls}" style="--w:${r1(w)}px"/>`;
+        d = shapePath(shape, pts, rad),
+        had = this.paths.get(d),
+        id = had ?? `${this.id}p${this.uses++}`;
+      if (!had) {
+        this.paths.set(d, id);
+        this.defs.push(`<path id="${id}" d="${d}"/>`);
+      }
+      const stamp = (cls: string, w: number) => `<use href="#${id}" class="${cls}" style="--w:${r1(w)}px"/>`;
       const width = paint === "dot" || paint === "block" || paint === "ring" ? 2 * rad : 0;
       const cap = paint === "block" ? "gx-block" : "gx-dot";
       let s = "";
-      if (halo) s += use(`gx-m ${paint === "fill" ? "gx-fill " : ""}${cap} gx-under`, width ? width + 2.4 : 3.6);
-      if (paint === "fill") s += use(`gx-fill gx-${tone}`, 0);
-      else if (paint === "line") s += use(`gx-m gx-${tone}`, Math.max(1, rad * 0.62));
-      else s += use(`gx-m ${cap} gx-${tone}`, width);
-      if (paint === "ring") s += use(`gx-m ${cap} gx-under`, Math.max(0.6, width - 2.1));
+      if (halo) s += stamp(`gx-m ${paint === "fill" ? "gx-fill " : ""}${cap} gx-under`, width ? width + 2.4 : 3.6);
+      if (paint === "fill") s += stamp(`gx-fill gx-${tone}`, 0);
+      else if (paint === "line") s += stamp(`gx-m gx-${tone}`, Math.max(1, rad * 0.62));
+      else s += stamp(`gx-m ${cap} gx-${tone}`, width);
+      if (paint === "ring") s += stamp(`gx-m ${cap} gx-under`, Math.max(0.6, width - 2.1));
       return s;
     };
     if (on !== "marks" && !o.sole) this.add("marks", `<g class="gx-till-${on}">${put("soft", shade === "strong" ? r / 1.25 : r, false)}</g>`);
@@ -1095,7 +1102,8 @@ export class Scene {
           .map((l) => `<g data-layer="${l}">${from[l].join("")}</g>`),
       )
       .join("");
-    return `<svg class="gx" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r1(this.w)} ${r1(this.h)}" width="${r1(box?.w ?? this.w)}" height="${r1(box?.h ?? this.h)}" data-at="${at}" role="img" aria-label="${esc(label)}">${this.defs.length ? `<defs>${this.defs.join("")}</defs>` : ""}${body}</svg>`;
+    const defs = this.defs.filter((d) => body.includes(`#${/ id="([^"]+)"/.exec(d)?.[1]}"`)).join("");
+    return `<svg class="gx" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r1(this.w)} ${r1(this.h)}" width="${r1(box?.w ?? this.w)}" height="${r1(box?.h ?? this.h)}" data-at="${at}" role="img" aria-label="${esc(label)}">${defs ? `<defs>${defs}</defs>` : ""}${body}</svg>`;
   }
 }
 export const LIMITS = PLOT_LIMITS;

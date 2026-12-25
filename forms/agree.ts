@@ -739,18 +739,20 @@ function draw(s: Scene, g: Graph): void {
     const k = C.findIndex((c) => c.i === i);
     if (k < 0) continue;
     const say1 = S.note && N?.i === i ? S.note : "";
-    s.callout(
-      "finding",
-      [150, 110, 200].map((w): Line[] => [
-        { text: C[k]!.name, weight: "b" },
-        ...(say1 ? fitRows(s, say1, s.phone ? w * 0.75 : w, "r", 3).map((text) => ({ text })) : []),
-      ]),
-      { x: P[k]![0], y: P[k]![1], r: rad + 1 },
-      box,
-      { far: 90, only: true },
-    ) ??
+    void (
+      s.callout(
+        "finding",
+        [150, 110, 200].map((w): Line[] => [
+          { text: C[k]!.name, weight: "b" },
+          ...(say1 ? fitRows(s, say1, s.phone ? w * 0.75 : w, "r", 3).map((text) => ({ text })) : []),
+        ]),
+        { x: P[k]![0], y: P[k]![1], r: rad + 1 },
+        box,
+        { far: 90, only: true },
+      ) ??
       s.callout("finding", [[{ text: C[k]!.name, weight: "b" }]], { x: P[k]![0], y: P[k]![1], r: rad + 1 }, box, { far: 130, close: true }) ??
-      named(s, C[k]!.name, P[k]!, { ...box, w: s.w - EDGE - box.x }, rad);
+      named(s, C[k]!.name, P[k]!, { ...box, w: s.w - EDGE - box.x }, rad)
+    );
   }
   if (S.far) tolerance(s, g, S.far, y, left, right, p === "far" ? big : 0, top, foot);
   if (kind(g) === "two" || kind(g) === "raters") under(s, "Each line stands at the average of its two readings.", true);
