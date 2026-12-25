@@ -27,6 +27,8 @@ const NET = /\b(?:networks?|link(?:s|ed)?|webs?|ties|nodes?|edges|centrality|con
 const clean = (s: string | undefined): string => squash(s ?? ""), head = (t: Table, c: Col): string => cap(low(sayCol(t, c.name).replace(/_/g, " ")));
 const named = (t: Table): Col[] => t.cols.filter((c) => !c.made && c.type !== "date" && (c.type === "label" || c.type === "group" || c.type === "other")), words = (c: Col, R: number[]): string[] => [...new Set(R.map((i) => clean(c.raw[i])).filter(Boolean))];
 /** "cluster 4" and "step 3" are the joins of a tree, which is another picture. */
+/** Times that shots or calls start and end at meet end to end, and are nobody. */
+const timed = (c: Col): boolean => c.raw.length > 0 && c.raw.filter((r) => /^\d{1,3}(?::\d{2}){1,2}(?:[:;.]\d{1,3})?$/.test(r.trim())).length >= c.raw.length * 0.9;
 const joined = (names: readonly string[]): boolean => names.filter((n) => /^(?:cluster|step|node|join|group)\s?#?\d+$/i.test(n)).length > 1;
 
 export function linksOf(t: Table, m: Material): Linked | null {
@@ -34,7 +36,7 @@ export function linksOf(t: Table, m: Material): Linked | null {
 }
 /** A row for each link. */
 function pairs(t: Table, m: Material): Linked | null {
-  const R = kept(t), C = named(t).slice(0, 8); if (C.length < 2 || R.length < 4) return null; const V = C.map((c) => words(c, R)); let best: { a: number; b: number; q: number; two: boolean; flow?: boolean } | null = null;
+  const R = kept(t), C = named(t).filter((c) => !timed(c)).slice(0, 8); if (C.length < 2 || R.length < 4) return null; const V = C.map((c) => words(c, R)); let best: { a: number; b: number; q: number; two: boolean; flow?: boolean } | null = null;
   for (let a = 0; a < C.length; a++) for (let b = 0; b < C.length; b++) {
     if (a === b) continue; const A = V[a]!, B = V[b]!, set = new Set(A), both = B.filter((x) => set.has(x)).length, all = A.length + B.length - both, heads = (FROM.test(sayCol(t, C[a]!.name)) ? 1 : 0) + (TO.test(sayCol(t, C[b]!.name)) ? 1 : 0); if (!both && heads === 2 && A.length > 1 && B.length > 1 && all >= 5 && all <= 40 && R.length <= 80 && !joined([...A, ...B]) && new Set(R.map((i) => `${clean(C[a]!.raw[i])}\u0000${clean(C[b]!.raw[i])}`)).size === R.length && t.cols.some((c) => !c.made && !!c.num && (c.type === "number" || WEIGHT.test(sayCol(t, c.name))) && R.every((i) => !(c.num![i]! < 0)))) { if (!best || best.q < 3) best = { a, b, q: 3, two: true, flow: true }; continue; } if (R.length < 8 || A.length < 3 || B.length < 3 || all < 6 || all > 1500 || joined([...A, ...B])) continue;
     const seen = new Set(R.map((i) => `${clean(C[a]!.raw[i])}\u0000${clean(C[b]!.raw[i])}`)); if (seen.size < 8) continue;
