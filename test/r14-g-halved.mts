@@ -5,7 +5,7 @@ import { go } from "./r14-g-kit";
 import { end, is } from "./ok";
 
 const SOON: [string, string][] = [
-  ["Caffeine cleared the blood in five hours", "The half-life of caffeine was 5.2 h in our four volunteers."],
+  ["Nitrate cleared the pond in five hours", "The half-life of nitrate was 5.2 h in our four ponds."],
   ["The tracer was gone from the soil in nine days", "Its half-life in the clay was 9 days."],
   ["Yeast filled the flask in 90 minutes", "The doubling time was 92 min at 30 \u00b0C."],
   ["The capacitor discharged in 4.7 seconds", "The time constant was 4.7 s."],
@@ -14,9 +14,9 @@ const SOON: [string, string][] = [
 ];
 for (const [t, say] of SOON) is(`too soon: ${t}`, tooSoon(t, say) !== null);
 const FINE: [string, string][] = [
-  ["Caffeine halved in the blood in five hours", "The half-life of caffeine was 5.2 h."],
-  ["Half the caffeine had left the blood in five hours", "The half-life of caffeine was 5.2 h."],
-  ["Caffeine cleared the blood in 26 hours", "The half-life of caffeine was 5.2 h."],
+  ["Nitrate halved in the pond in five hours", "The half-life of nitrate was 5.2 h."],
+  ["Half the nitrate had left the pond in five hours", "The half-life of nitrate was 5.2 h."],
+  ["Nitrate cleared the pond in 26 hours", "The half-life of nitrate was 5.2 h."],
   ["The last swimmer left the pool in 40 minutes", "Each length took about 40 seconds."],
   ["The froth had disappeared after two minutes", "It fell to half in 20 seconds. The froth had vanished within 2 minutes."],
   ["Most of the dye had cleared in ten minutes", "The half-life was 10 minutes."],

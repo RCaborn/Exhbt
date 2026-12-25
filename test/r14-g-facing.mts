@@ -22,7 +22,7 @@ const cell = (v: number) => ({ v, dp: 0, text: String(v) }),
     [b, 25, 28],
   ];
 const TURNED: Copied[] = [
-  p("Peat beat bark in the greenhouse, not outdoors", ["Greenhouse", "Outdoors"], two("Peat", "Bark")),
+  p("Moss beat bark in the greenhouse, not outdoors", ["Greenhouse", "Outdoors"], two("Moss", "Bark")),
   p("Watered beds sprouted sooner than dry beds in both soils", ["Clay", "Sand"], two("Watered beds", "Dry beds")),
   p("Shaded plots grew taller; the hedge made no difference", ["Hedge side", "Open side"], two("Shaded plots", "No shaded plots")),
   p("Choir singers and soloists differed only on high notes", ["High notes", "Low notes"], two("Choir singers", "Soloists")),
@@ -36,18 +36,18 @@ for (const q of TURNED) {
   );
   is(`the title is read as it was copied: ${q.title}`, asCopied(t).rows === q.rows);
 }
-is("the subject is the second of its pair, the dark one", faced(TURNED[0]!).across[1]!.name === "Peat");
+is("the subject is the second of its pair, the dark one", faced(TURNED[0]!).across[1]!.name === "Moss");
 const LEFT: Copied[] = [
-  p("Peat and bark sprouted early but grew slowly", ["Sprouting", "Growth"], two("Peat", "Bark")),
-  p("The greenhouse beat outdoors for peat and bark", ["Greenhouse", "Outdoors"], two("Peat", "Bark")),
-  p("Peat gained more than bark over the season", ["Before", "After"], two("Peat", "Bark"), "pairs"),
-  p("Seedlings came up in every bed", ["Clay", "Sand"], two("Peat", "Bark")),
-  p("Peat did best", ["Greenhouse", "Outdoors"], two("Peat", "Bark")),
+  p("Moss and bark sprouted early but grew slowly", ["Sprouting", "Growth"], two("Moss", "Bark")),
+  p("The greenhouse beat outdoors for moss and bark", ["Greenhouse", "Outdoors"], two("Moss", "Bark")),
+  p("Moss gained more than bark over the season", ["Before", "After"], two("Moss", "Bark"), "pairs"),
+  p("Seedlings came up in every bed", ["Clay", "Sand"], two("Moss", "Bark")),
+  p("Moss did best", ["Greenhouse", "Outdoors"], two("Moss", "Bark")),
   p(
-    "Peat beat bark in three places",
+    "Moss beat bark in three places",
     ["Greenhouse", "Outdoors", "Tunnel"],
     [
-      ["Peat", 1, 2, 3],
+      ["Moss", 1, 2, 3],
       ["Bark", 2, 3, 4],
     ],
   ),
@@ -56,17 +56,17 @@ for (const q of LEFT) is(`left as it was: ${q.title}`, faced(q) === q);
 
 const { d, g } = await go(
   {
-    title: "Peat beat bark in the greenhouse, not outdoors",
+    title: "Moss beat bark in the greenhouse, not outdoors",
     kind: "sides",
     measure: "Seedlings up, of 40",
     across: ["Greenhouse", "Outdoors"],
     rows: [
-      ["Peat", 34, 17],
+      ["Moss", 34, 17],
       ["Bark", 21, 26],
     ],
     rowIs: "compost",
   },
-  { say: "Of 40 seeds in each tray, 34 came up in peat and 21 in bark in the greenhouse. Outdoors it was 17 in peat and 26 in bark." },
+  { say: "Of 40 seeds in each tray, 34 came up in moss and 21 in bark in the greenhouse. Outdoors it was 17 in moss and 26 in bark." },
 );
-is("the title stands on the turned picture", g?.recipe.origin !== "code" && !!g?.recipe.title.startsWith("Peat"), d.show, g?.recipe.title);
+is("the title stands on the turned picture", g?.recipe.origin !== "code" && !!g?.recipe.title.startsWith("Moss"), d.show, g?.recipe.title);
 end();

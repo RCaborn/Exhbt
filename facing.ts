@@ -2,7 +2,7 @@ import { squash } from "./num";
 import type { Copied } from "./plan";
 
 /**
- * What a title compares stands side by side. "Peat beat bark in the greenhouse, not outdoors" compares peat with bark, so those two are the pair and the two places
+ * What a title compares stands side by side. "Moss beat bark in the greenhouse, not outdoors" compares moss with bark, so those two are the pair and the two places
  * are the groups. Drawn the other way round, a reader has to jump between the groups for every one of its claims.
  */
 /** What sets the first named thing against the second. */

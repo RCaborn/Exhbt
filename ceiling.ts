@@ -8,7 +8,7 @@ import type { Copied } from "./plan";
  * last year's figure, is one too where the title says that something went past it.
  */
 const NOUN = "(?:limit|target|threshold|guideline|ceiling|cut-?off|pass mark|allowance|requirement|benchmark|quota|safe level)",
-  /** "Limit, span/250", "Target (2 a day)", "Threshold for action", "Guideline". */ FIRST = new RegExp(
+  /** "Limit, set by the council", "Target (2 a day)", "Threshold for action", "Guideline". */ FIRST = new RegExp(
     `^(?:the |its |our |their )?${NOUN}(?:$|\\s*[,(:]|\\s+(?:of|for|in|set|from|by|to)\\b)`,
     "i",
   ),

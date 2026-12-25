@@ -33,7 +33,7 @@ export function wrongMark(g: Checked, m: Material, text: string): { said: string
     n = s.n ?? rowsOf(g).rows,
     t: Table | undefined = m.tables.find((q) => q.id === g.recipe.table) ?? m.tables.find((q) => kept(q).length === n);
   if (!t || n === null) return null;
-  // Three repeats of ten mixes are thirty repeats: a short run of numbers or letters is counted again in each of them, and names nobody.
+  // Three goes at each of ten knots are thirty goes: a short run of numbers or letters is counted again in each of them, and names nobody.
   const c = t.cols.find((q) => !q.made && one(squash(q.name.replace(/_+/g, " ")).replace(/\s(?:id|code|no|number|name)$/i, ""), said)),
     ids = new Set(c ? kept(t).map((i) => squash(c.raw[i] ?? "")) : []);
   // Only a column of that noun with fewer names than there are marks says that the noun is wrong. A file without one says nothing about it.
