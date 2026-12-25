@@ -244,7 +244,7 @@ export const halving: Kin = {
           ...(l.blank
             ? [`${count(l.blank, "reading")} under the smallest amount the test can measure ${l.blank === 1 ? "isn't" : "aren't"} drawn.`]
             : []),
-          `Each ${q.way < 0 ? "half-life" : "doubling time"} comes from the straight line through the darker dots.`,
+          `Each ${q.way < 0 ? "half-life" : "doubling time"} comes from the straight line through the bold dots.`,
         ],
       },
       told,

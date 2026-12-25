@@ -1,3 +1,4 @@
+import { cuts } from "../../draw/place";
 import { tickSize } from "../../draw/plane";
 import { answers, cap, dots, finish, footAxis, groups, list, low, made, namesIn, number, scale, titleOf, under } from "../kit";
 import {
@@ -23,6 +24,13 @@ import type { Form, Graph, Material, Scene, Table, Vouched } from "../types";
 
 /** Where each thing finished at every step, first at the top: a league over its seasons, songs in a chart, brands by sales. A place is the file's own, or worked out from its points the way the write-up says. */
 
+/** The one step between two that aren't next to each other, written as they are: "2020\u201321" between "2019\u201320" and "2021\u201322". */
+function skipped(a: string, b: string): string {
+  const [p, q] = [a, b].map((t) => /^(\d{4})(?:([\u2013/-])(\d{2}|\d{4}))?$/.exec(t.trim()));
+  if (!p || !q || Number(q[1]) - Number(p[1]) !== 2 || !!p[2] !== !!q[2]) return "";
+  const y = Number(p[1]) + 1;
+  return p[2] ? `${y}${p[2]}${String(y + 1).slice(-p[3]!.length)}` : String(y);
+}
 const PLACED = /\b(?:finish\w*|places?|position|rank(?:ed|ing|s)?|came|table|league|chart|division)\b/i;
 /** Ranks from the values at one step, the most first. Equal ones are split by `tie`, and stay equal where that says nothing. */
 function ranks(v: readonly (number | null)[], tie?: readonly (number | null)[]): (number | null)[] {
@@ -314,23 +322,45 @@ export const standings: Kin = {
         px += s.m(`${text} `, z, dark ? "b" : "r");
       });
     }
+    // A name may lie over the thin grey lines, which it stops short in its own halo, but never over a dot, a dark line or other words.
+    const rows = R.flatMap((r) => r.pts.map((p) => ({ x: x(p.x), y: y(p.y) }))),
+      heavy = R.filter((r) => isDark(g, r.name)).flatMap((r) =>
+        r.pts.slice(1).map((p, i) => [x(r.pts[i]!.x), y(r.pts[i]!.y), x(p.x), y(p.y)] as const),
+      ),
+      clear = (b: { x: number; y: number; w: number; h: number }) =>
+        b.x + b.w < right - 6 &&
+        b.y + b.h < foot + 4 &&
+        !rows.some((d) => d.x > b.x - 5 && d.x < b.x + b.w + 5 && d.y > b.y - 4 && d.y < b.y + b.h + 4) &&
+        !heavy.some((l) => cuts(...l, { x: b.x - 2, y: b.y - 1, w: b.w + 4, h: b.h + 2 })) &&
+        !s.room.held.some((h) => h.kind === "label" && h.x < b.x + b.w + 6 && b.x < h.x + h.w + 6 && h.y < b.y + b.h && b.y < h.y + h.h);
     // The dark ones are named where they start as well, so that nobody has to follow a line back to its name.
     for (const r of R)
       if (isDark(g, r.name) && r.pts.length > 2) {
         const [px, py] = [x(first(r).x), y(first(r).y)],
           h = z * 1.24,
-          spot = [py - h - 6, py + 7].map((t) => ({ x: px - 2, y: t, w: s.m(r.name, z, "b"), h })).find((b) => s.room.free(b, 1) && !s.room.under(b));
+          w = s.m(r.name, z, "b"),
+          mid = (pitch - h) / 2,
+          spot = [py + mid, py - h - mid].flatMap((t) => [-2, 6, 14, 24].map((d) => ({ x: px + d, y: t, w, h }))).find(clear);
         if (spot) s.write("finding", [{ text: r.name, weight: "b", row: true }], spot.x, spot.y, "start", { halo: true });
       }
     // One that left before the end is named where its line stops.
     for (const r of R)
       if (last(r).x !== S.at(-1)) {
-        const px = x(last(r).x),
-          w = s.m(r.name, z, "b"),
-          box = { x: px + 10, y: y(last(r).y) - z * 0.62, w, h: z * 1.24 };
-        if (box.x + w < right - 6 && s.room.free(box, 2) && !s.room.under(box))
-          s.write("groups", [{ text: r.name, row: true, tone: "muted" }], box.x, box.y);
-        else under(s, `${r.name}\u2019s line stops after ${stepText(g, last(r).x)}.`);
+        const [px, py] = [x(last(r).x), y(last(r).y)],
+          w = s.m(r.name, z, "r"),
+          h = z * 1.24,
+          spot = [
+            { x: px + 10, y: py - h / 2 },
+            { x: px - w / 2, y: py + (pitch - h) / 2 },
+            { x: px + 4, y: py + (pitch - h) / 2 },
+            { x: px - w / 2, y: py - (pitch + h) / 2 },
+          ]
+            .map((b) => ({ ...b, w, h }))
+            .find(clear);
+        if (spot) {
+          s.write("groups", [{ text: r.name, row: true, tone: "muted" }], spot.x, spot.y, "start", { halo: true });
+          under(s, `${r.name}\u2019s line stops after ${stepText(g, last(r).x)}.`, true);
+        } else under(s, `${r.name}\u2019s line stops after ${stepText(g, last(r).x)}.`);
       }
     // One that was away for a while has a break in its line, which nobody should have to guess at.
     const away = R.flatMap((r) => {
@@ -344,7 +374,10 @@ export const standings: Kin = {
     const V = stepsOf(S.map((v) => stepText(g, v).replace(/\u2013/g, "-"))),
       by = V && V.length > 2 ? Math.min(...V.slice(1).map((q, i) => q.v - V[i]!.v)) : 0;
     V?.forEach((q, i) => {
-      if (i && q.v - V[i - 1]!.v > by) under(s, `No ${low(g.name("when"))} between ${stepText(g, S[i - 1]!)} and ${stepText(g, S[i]!)}.`);
+      if (!i || q.v - V[i - 1]!.v <= by) return;
+      const [p, n] = [stepText(g, S[i - 1]!), stepText(g, S[i]!)],
+        lone = by === 1 && q.v - V[i - 1]!.v === 2 ? skipped(p, n) : "";
+      under(s, lone ? `No ${lone} ${low(g.name("when"))}.` : `No ${low(g.name("when"))} between ${p} and ${n}.`);
     });
     s.h = footAxis(s, x, footSteps(g, s, S, right - left, tickSize(s)), foot, left, right, "");
     const all = R.flatMap((r) =>

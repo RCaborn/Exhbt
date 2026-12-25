@@ -136,10 +136,39 @@ const atTurn = (g: Graph): T[] => {
   const w = (f: (r: T) => number) => Math.max(...R.map(f)) - Math.min(...R.map(f)) || 1;
   return R.filter((r) => Math.abs(r.c - q.c) <= w((r) => r.c) * 0.07 && Math.abs(r.v - q.v) <= w((r) => r.v) * 0.045);
 };
+/**
+ * Where no turn-off was given, the main line is the band that nearly all the cluster's stars lie in, and its giants are a handful that stand well over it on the red side.
+ * A cluster whose stars scatter has no such band, and nothing of it is named.
+ */
+function apartFrom(R: T[]): { giants: T[]; blue: T[]; main: T[] } {
+  const none = { giants: [], blue: [], main: [] };
+  if (R.length < 30) return none;
+  let L = R,
+    [a, b, sd] = [0, 0, 0];
+  for (let k = 0; k < 6; k++) {
+    const n = L.length,
+      mc = L.reduce((q, r) => q + r.c, 0) / n,
+      mv = L.reduce((q, r) => q + r.v, 0) / n;
+    b = L.reduce((q, r) => q + (r.c - mc) * (r.v - mv), 0) / (L.reduce((q, r) => q + (r.c - mc) ** 2, 0) || 1);
+    a = mv - b * mc;
+    sd = Math.sqrt(L.reduce((q, r) => q + (r.v - a - b * r.c) ** 2, 0) / n) || 0.01;
+    L = R.filter((r) => Math.abs(r.v - a - b * r.c) < 2.6 * sd);
+  }
+  const over = (r: T) => a + b * r.c - r.v,
+    main = R.filter((r) => Math.abs(over(r)) <= 3 * sd),
+    mid = median(main.map((r) => r.c)),
+    blueEnd = Math.min(...main.map((r) => r.c)),
+    giants = R.filter((r) => over(r) > Math.max(2, 5 * sd) && r.c > blueEnd + (mid - blueEnd) * 0.5);
+  // The band has to be thin beside the whole height of the cluster.
+  const tall = Math.max(...main.map((r) => r.v)) - Math.min(...main.map((r) => r.v));
+  if (b <= 0 || main.length < R.length * 0.75 || sd > tall * 0.09) return none;
+  return { giants: giants.length >= 3 && giants.length <= R.length * 0.2 ? giants : [], blue: [], main };
+}
 /** The stars that have left the main line, brighter and redder than where it turns, and those that shouldn't be there, brighter and bluer. */
 const parts = (g: Graph): { giants: T[]; blue: T[]; main: T[] } => {
   const q = turn(g),
     R = rowsOf(g).filter((r) => r.own);
+  if (!q && split(g) && !heat(g) && !lum(g)) return apartFrom(R);
   if (!q || heat(g) || lum(g)) return { giants: [], blue: [], main: [] };
   const wide = Math.max(...R.map((r) => r.c)) - Math.min(...R.map((r) => r.c)) || 1;
   return {
@@ -436,7 +465,7 @@ export const stars: Form = {
         ? `One dot a star. The brightest are at the top.`
         : `${number(R.length, 0)} stars, one dot each, the brightest at the top and the hottest at the left.`;
     return short
-      ? `One dot a star. ${number(own, 0)} belong to the cluster; the grey ones don't.`
+      ? `One dot a star: ${number(own, 0)} belong to the cluster and grey ones don't.`
       : `${number(R.length, 0)} stars, one dot each, the brightest at the top. ${number(own, 0)} belong to the cluster; the grey ones don't.`;
   },
   speak(g) {

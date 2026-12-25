@@ -1,3 +1,4 @@
+import { isQuestion } from "./answers";
 import { finished } from "./finished";
 import {
   monthAt,
@@ -703,7 +704,15 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
   else if (S.shape === "long") {
     q = byLong(t, col(P.name)!, col(P.across)!, col(P.v)!);
     if (K === "count") q.cell = q.cell.map((r) => r.map((v) => v ?? 0));
-  } else q = byPair(t, col(P.name)!, col(P.across)!, noun || "rows");
+  } else {
+    // What the answer calls a row may be what the rows are sorted into, "towns". The word the write-up puts beside the count of them all is who they are.
+    const [a, b] = [col(P.name)!, col(P.across)!],
+      all = kept(t),
+      who = counted(text, all.length) ?? counted(text, all.filter((i) => has(a, i) && has(b, i)).length),
+      sorted =
+        [a, b].some((c) => c.levels && counted(text, c.levels.length) === noun) || [a, b].some((c) => plural(low(sayCol(t, c.name)), 2) === noun);
+    q = byPair(t, a, b, sorted ? (who ?? "rows") : noun || who || "rows");
+  }
   if (q.R.length < 2 || q.C.length < 2) return { miss: "fewer than two rows or columns", ask: "Which two lists does your table cross?" };
   let flipped = false;
   // One list on both sides keeps one order on both: the write-up's own where it gives one, or like by like, so that whatever was mixed up lies along the diagonal.
@@ -784,8 +793,10 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
           ? low(plural(stemOf(q.C)!, 2))
           : S.shape === "wide" || one || /(?:en|ed)$/i.test(P.across!)
             ? ""
-            : low(plural(sayCol(t, P.across!), 2)))),
-    rn = S.shape === "long" && K === "count" ? "row" : rowCol ? low(sayCol(t, rowCol)) : "thing";
+            : isQuestion(sayCol(t, P.across!))
+              ? "answers"
+              : low(plural(sayCol(t, P.across!), 2)))),
+    rn = S.shape === "long" && K === "count" ? "row" : rowCol ? (isQuestion(sayCol(t, rowCol)) ? "answer" : low(sayCol(t, rowCol))) : "thing";
   const data = { rows: vals.length, cols: [groups("name", names, q.R), groups("across", across, q.C), put] };
   const f = finish(
     grid,

@@ -303,7 +303,8 @@ export const parts: Kin = {
       top = 12,
       foot = top + (s.phone ? 300 : 350),
       gap = (right - left) / Math.max(1, v.xs.at(-1)! - v.xs[0]!) || 1,
-      wide = Math.max(1.2, Math.min(5, gap * 0.46)),
+      // Thin enough for the page to show between: a stroke is a third of its step at most, so that a long run never closes up into a block.
+      wide = Math.max(0.9, Math.min(s.phone ? 1.6 : 2.2, gap / 3)),
       x = scale(a, b === a ? a + 1 : b, left + wide / 2, right - wide / 2),
       y = scale(0, 100, foot, top),
       d = new Map(order.map((r) => [r.name, ""])),
@@ -318,7 +319,7 @@ export const parts: Kin = {
         if (p > 0) {
           const [y0, y1] = [y(on), y(on + p)],
             // A hair of the page shows between two parts, so that each is seen to end.
-            cut = Math.min(0.9, (y0 - y1) * 0.25);
+            cut = Math.min(1.3, (y0 - y1) * 0.25);
           d.set(r.name, `${d.get(r.name)}M${r1(x(q))} ${r1(y0 - cut)}V${r1(y1 + cut)}`);
           const i = r.pts.find((t) => t.x === q)?.i;
           if (i !== undefined) marks.push({ x: x(q), y: (y0 + y1) / 2, k: i, shade: hot ? "strong" : "soft" });
@@ -392,7 +393,7 @@ export const parts: Kin = {
         on += p;
       }
     });
-    const wide = Math.min(5, ((s.w - 16) / xs.length) * 0.55);
+    const wide = Math.min(2.4, (s.w - 16) / xs.length / 3);
     fine(s, "marks", "soft", d.soft, wide);
     fine(s, "finding", "strong", d.strong, wide);
     return [(q) => x(xs.indexOf(q)), () => y(50)];
@@ -402,8 +403,8 @@ export const parts: Kin = {
       by = low(g.name("when")),
       sum = set<string[]>(g, "sum", []);
     return short
-      ? `One stroke a ${by}, cut into the share of each ${nouns(g)[0]}.`
-      : `One stroke for each of ${count(v.xs.length, by)}, cut into the share of each ${nouns(g)[0]}.${sum.length && sum.length < 5 ? ` ${v.name} are ${low(list(sum))}.` : ""}`;
+      ? `One stroke a ${by}, cut into ${partOf(g)}.`
+      : `One stroke for each of ${count(v.xs.length, by)}, cut into ${partOf(g)}.${sum.length && sum.length < 5 ? ` ${v.name} are ${low(list(sum))}.` : ""}`;
   },
   speak(g) {
     const v = viewOf(g),
@@ -468,6 +469,8 @@ export const parts: Kin = {
     return bad ? [{ rule: "M11", what: bad }] : [];
   },
 };
+/** What a stroke is cut into: "the share of each source", or its shares alone where nothing says what one part is. A part is never called a line, as none is drawn. */
+const partOf = (g: Graph): string => (/^lines?$/i.test(nouns(g)[0]) ? "its shares" : `the share of each ${nouns(g)[0]}`);
 /** The unit the file gives for the whole table in a line over its headings, "Electricity by source (GWh)", or in its name. */
 function unitOver(t: Table): string | undefined {
   for (const l of t.over ?? []) {

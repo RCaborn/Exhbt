@@ -28,6 +28,7 @@ import {
   word,
 } from "./kit";
 import { gives, says, wrote } from "./cloud-kit";
+import { edgeOf, type Edge } from "./edge-of";
 import { yesNo, type YesNo } from "./yes-no";
 import type { Col } from "../table";
 import type { Box } from "../draw/place";
@@ -180,6 +181,8 @@ function rowsOf(g: Graph): T[] {
   ALL.set(g, out);
   return out;
 }
+/** The edge the title is about, with its own counts. */
+const edge = (g: Graph): Edge | null => (pitch(g) ? null : edgeOf(titleOf(g), g.name("x"), g.name("y"), rowsOf(g)));
 const tally = (g: Graph) => {
   const R = rowsOf(g),
     I = R.filter((r) => r.in),
@@ -221,6 +224,10 @@ function sides(g: Graph, t: string, q: ReturnType<typeof tally>, bad: (what: str
     ? bad(`those that ${did(g)} stood further ${few ? w : { north: "south", south: "north", east: "west", west: "east" }[w]} than the rest`)
     : [];
 }
+const edgeSaid = (g: Graph): string => {
+  const e = edge(g);
+  return e ? ` In the ${e.part} it was ${e.inH} of ${e.inN}, and everywhere else ${e.outH} of ${e.outN}.` : "";
+};
 /** How far each was from the middle of the goal. */
 const far = (r: T): number => Math.hypot(r.x - PITCH.wide / 2, r.y);
 
@@ -304,7 +311,14 @@ function build(f: Found, told: Told, t: Table, m: Material) {
           : []),
       ],
     },
-    { ...told, rowIs: row, rowsAre: plural(row, 2), strong: [] },
+    {
+      ...told,
+      rowIs: row,
+      rowsAre: plural(row, 2),
+      strong: [],
+      // "214 trees" under a count of the 212 that have a place reads as a slip. The note says what became of the other two.
+      ...(lost && new RegExp(`^\\W*${kept(t).length}\\s+(?:\\p{L}+\\s+){0,2}${row}s?\\W*$`, "iu").test(told.tested ?? "") ? { tested: "" } : {}),
+    },
     text,
   );
 }
@@ -440,12 +454,27 @@ function draw(s: Scene, g: Graph): void {
       box.x + box.w,
       "",
     );
-    const A = says1(`${q.hits} of ${q.n}`, `${many(g)} ${did(g)}`, 200, true),
-      free = s.w - EDGE - (box.x + box.w);
-    if (free > s.size(A).w + 24) s.write("finding", A, box.x + box.w + 22, box.y + 4);
-    else {
+    const e = edge(g),
+      half = e ? s.w / 2 - 10 : 200,
+      A = e
+        ? says1(`${e.inH} of ${e.inN}`, `${many(g)} in the ${e.part} ${did(g)}`, Math.min(200, half), true)
+        : says1(`${q.hits} of ${q.n}`, `${many(g)} ${did(g)}`, 200, true),
+      B = e ? says1(`${e.outH} of ${e.outN}`, "everywhere else", Math.min(200, half), false) : null,
+      free = s.w - EDGE - (box.x + box.w),
+      wide = Math.max(s.size(A).w, B ? s.size(B).w : 0);
+    if (e) {
+      const flat = e.side === "north" || e.side === "south",
+        v = r1(flat ? L.y(e.at) : L.x(e.at));
+      s.line("guides", flat ? `M${r1(box.x)} ${v}H${r1(box.x + box.w)}` : `M${v} ${r1(box.y)}V${r1(box.y + box.h)}`, "gx-guide");
+    }
+    if (free > wide + 24) {
+      const y0 = e?.side === "south" ? box.y + box.h - s.size(A).h : box.y + 4;
+      s.write("finding", A, box.x + box.w + 22, y0);
+      if (B) s.write("groups", B, box.x + box.w + 22, e?.side === "south" ? box.y + 4 : box.y + box.h - s.size(B).h);
+    } else {
       s.write("finding", A, 0, s.h + 6);
-      s.h += 6 + s.size(A).h;
+      if (B) s.write("groups", B, s.w / 2 + 4, s.h + 6);
+      s.h += 6 + Math.max(s.size(A).h, B ? s.size(B).h : 0);
     }
   }
   const other = (g.col("end")?.levels ?? []).filter((l) => l !== hit(g)),
@@ -508,6 +537,14 @@ export const spots: Form = {
       { key: "hits", value: q.hits, dp: 0, of: q.n, whole: "n", says: `${many(g)} ${s} ${low(hit(g))} in all` },
       { key: "n", value: q.n, dp: 0, says: `${many(g)} in all with a place` },
     );
+    const e = edge(g);
+    if (e)
+      out.push(
+        { key: "in", value: e.inH, dp: 0, of: e.inN, whole: "nin", says: `${many(g)} in the ${e.part} ${s}` },
+        { key: "out", value: e.outH, dp: 0, of: e.outN, whole: "nout", says: `${many(g)} everywhere else ${s}` },
+        { key: "nin", value: e.inN, dp: 0, of: q.n, whole: "n", says: `${many(g)} that stood in the ${e.part}` },
+        { key: "nout", value: e.outN, dp: 0, of: q.n, whole: "n", says: `${many(g)} that stood everywhere else` },
+      );
     if (q.n) out.push({ key: "hits%", value: (100 * q.hits) / q.n, dp: 0, unit: "%", says: `of all ${many(g)} ${s}` });
     if (pitch(g))
       for (const [k, l, w] of [
@@ -531,7 +568,7 @@ export const spots: Form = {
   },
   count(g, short) {
     const q = tally(g),
-      end = /^went in$/.test(did(g)) ? "The dark ones went in." : `The dark ones ${did(g)}.`;
+      end = /^went in$/.test(did(g)) ? "The bold ones went in." : `The bold ones ${did(g)}.`;
     return short
       ? `${q.n} ${many(g)}, a dot where each was. ${end}`
       : `${q.n} ${many(g)}, one dot each, where ${pitch(g) ? "it was taken" : "it stood"}. ${end}`;
@@ -540,7 +577,7 @@ export const spots: Form = {
     const q = tally(g);
     return pitch(g)
       ? `${q.inH} of ${q.inN} ${many(g)} from inside the penalty area ${did(g)}, and ${q.outH} of ${q.outN} from outside it. ${q.n} in all.`
-      : `${q.hits} of ${q.n} ${many(g)} ${did(g)}, each at its place.`;
+      : `${q.hits} of ${q.n} ${many(g)} ${did(g)}, each at its place.${edgeSaid(g)}`;
   },
   table(g) {
     const q = tally(g),
@@ -556,6 +593,14 @@ export const spots: Form = {
               ["Outside it", "", "", `${q.outH} of ${q.outN} ${did(g)}`],
             ]
           : []),
+        ...[edge(g)].flatMap((e) =>
+          e
+            ? [
+                [`In the ${e.part}`, "", "", `${e.inH} of ${e.inN} ${did(g)}`],
+                ["Everywhere else", "", "", `${e.outH} of ${e.outN} ${did(g)}`],
+              ]
+            : [],
+        ),
         ...R.map((r) => [`${cap(one(g))} ${r.i + 1}`, `${number(r.x, dp)} ${u(g)}`.trim(), `${number(r.y, dp)} ${u(g)}`.trim(), word(g, "end", r.i)]),
       ],
     };

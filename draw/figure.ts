@@ -137,7 +137,11 @@ function page(
           .map((t) => whoLeft(t, plots))
           .map((t) => whoMissing(t, plots, r.names.row ?? ""))
           .map((t) => (thrift ? tally(t) : t))
-          .map(stop),
+          .map(stop)
+          // One row whose own open dot says "left out" on every width isn't said to be left out twice: the line waits behind the press.
+          .filter(
+            (t) => !(/^(?:1|One) [a-z]+ left out\.$/i.test(t) && (plots.match(/>left out<\/text>/g) ?? []).length === widths.length && more.push(t)),
+          ),
       ),
     ];
   if (thrift > 2) more.push(...[...new Set(leaner(r).map(([, had]) => had))].map((t) => `The scale in full: ${t}.`));
@@ -401,7 +405,7 @@ export const besideNames = (html: string) => countWords(html.replace(/<text clas
 export const glue = (t: string) =>
   t
     .replace(/(\d[\d,.]*%?) (of) (?=\d)/g, "$1\u00a0$2\u00a0")
-    .replace(/(?<=^|[\s(\u00a0])([£$€\u2212<>~]*\d[\d,.]*%?) (?=([^\s]{1,9})(?:\s|[,.;:)]|$))/g, (all, n: string, w: string) =>
+    .replace(/(?<=^|[\s(\u00a0])([£$€\u2212<>~-]*\d[\d,.]*%?) (?=([^\s]{1,9})(?:\s|[,.;:)]|$))/g, (all, n: string, w: string) =>
       NO_UNIT.test(w) ? all : `${n}\u00a0`,
     )
     .replace(COUNTED, "$1\u00a0")

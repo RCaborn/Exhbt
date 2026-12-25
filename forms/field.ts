@@ -1335,7 +1335,7 @@ function draw(s: Scene, g: Graph): void {
   const marks: Mark[] = l.on.map((i) => ({ x: p.x(X[i]!), y: told ? up(p.y, 8)(Y[i]!) : p.y(Y[i]!), k: i, shade: hot.has(i) ? "strong" : "soft" })),
     start = k !== null ? [k] : l.on.filter((i) => hot.has(i)).slice(0, 1);
   answers(s, field, g, marks, start);
-  if (led) under(s, "The dark line is one path, followed from the open ring a short step at a time the way the arrows round it point.", true);
+  if (led) under(s, "The bold line is one path, followed from the open ring a short step at a time the way the arrows round it point.", true);
   if (C.length && !told) under(s, `The line runs between ${ones(g)} on either side of ${edgeSaid(g)}, nearer the one that is closer to it.`, true);
   if (l.grid && place(g) && !wells(g)) under(s, "The picture is to scale.", true);
 }

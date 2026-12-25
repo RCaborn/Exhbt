@@ -42,6 +42,7 @@ import {
   stripsOf,
   stretchIn,
   sumOf,
+  asHigh,
   atOf,
   whereOf,
   type Strip,
@@ -320,6 +321,9 @@ export function tracksAgainst(g: Graph, title: string): string | null {
   const back = as(g) === "core" && !set(g, "up", false);
   return against(g, title, facing(g), back);
 }
+/** "Rain in 7 days before" is rain, in a title that goes on to say when. */
+export const plainly = (n: string): string =>
+  n.replace(/ (?:in|over|for|during) (?:the )?(?:last |past |previous )?\d+ (?:hours?|days?|weeks?|months?|h)(?: before| earlier)?$/i, "") || n;
 export const tracks: Form = {
   id: "tracks",
   offers: (t, m) => (t.made || t.recast ? [] : offersIn(t, m)),
@@ -353,15 +357,16 @@ export const tracks: Form = {
     const S = stripsOf(g),
       stem = S.find((s) => s.way === "stem" || s.way === "hung"),
       line = S.find((s) => s.way === "line"),
-      step = single(oneOf(g));
+      step = single(oneOf(g)),
+      too = asHigh(g, marksIn(g, S, aboutOf(g, S, titleOf(g)), titleOf(g)).lag);
     if (stem && line && step !== "set of readings")
       return short
-        ? `${steps(g)}, a stroke or a dot each.`
-        : `${steps(g)}. Each stroke is one ${step}'s ${low(stem.name)}, each dot its ${low(line.name)}.`;
+        ? `${steps(g)}, a stroke or a dot each.${too}`
+        : `${steps(g)}. Each stroke is one ${step}'s ${low(stem.name)}, each dot its ${low(line.name)}.${too}`;
     const past = marksIn(g, S, aboutOf(g, S, titleOf(g)), titleOf(g)).marks.some((m) => m.s.levels.length && pastOf(m.s, m.s.levels[0]!).length);
     return short
-      ? `${steps(g)}, a mark each.`
-      : `${steps(g)}, one mark each in every strip.${past ? " The dark ones are past the limit.".replace("limit", low(levelName(S))) : ""}`;
+      ? `${steps(g)}, a mark each.${too}`
+      : `${steps(g)}, one mark each in every strip.${past ? " The bold ones are past the limit.".replace("limit", low(levelName(S))) : ""}${too}`;
   },
   speak(g) {
     const k = as(g);
@@ -480,7 +485,7 @@ export const tracks: Form = {
     if (stem && next) {
       const { lag } = marksIn(g, [stem, next], { named: [next, stem], dark: [next], every: false }, "after");
       if (lag)
-        return `${next.name} was highest ${lagSaid(lag)} ${alongOf(g)[lag.b.i]! > alongOf(g)[lag.a.i]! ? "after" : "before"} ${low(stem.name)}`;
+        return `${next.name} was highest ${lagSaid(lag)} ${alongOf(g)[lag.b.i]! > alongOf(g)[lag.a.i]! ? "after" : "before"} ${low(plainly(stem.name))}`;
     }
     const s = S[0]!;
     return `${fullName(g, s)} was highest at ${saidOf(s, s.hi)}`;

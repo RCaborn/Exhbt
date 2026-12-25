@@ -65,6 +65,7 @@ export function atOf(g: Graph, i: number, bare = false): string {
   const c = g.col("x"),
     w = whereOf(g, i, bare),
     how = c?.type === "date" ? show(g) : "";
+  if (/^\d{1,2}:\d\d\b/.test(w)) return `at ${w}`;
   const n = counted(g);
   if (n || (c?.type === "number" && !c.unit && /^years?\b/i.test(g.name("x"))))
     return `${/^(?:day|night|visit)/.test(n) ? "on" : n === "hour" || n === "minute" ? "at" : "in"} ${w}`;
@@ -205,7 +206,7 @@ export function aboutOf(g: Graph, S: readonly Strip[], title: string): About {
 /** The strip and row a title speaks of, and why it is marked. */
 export type Mark = { s: Strip; i: number; why: "max" | "min" | "over" | "at" };
 export type Lag = { a: Mark; b: Mark; by: number; unit: string };
-const WHEN = /\b(?:first|by|day|at \d|within|after|hour|night|morning|evening|week|month|when)\b/i,
+const WHEN = /\b(?:first|by|day|at \d+|within|after|hour|night|morning|evening|week|month|when)\b/i,
   PASSED = /\b(?:reach\w*|cross\w*|pass\w*|past|over|above|exceed\w*|broke|breach\w*|beyond|hit|fail\w*|below|under)\b/i,
   LOWEST = /\b(?:lowest|least|minimum|dropp?ed to|fell to|dip\w*|trough)\b/i,
   LATER = /\b(?:after|later than|behind|lagg\w*|before|ahead of|followed)\b/i;
@@ -323,6 +324,17 @@ const LONGER: Record<string, string> = {
   days: "days",
   d: "days",
 };
+/** Rows where a strip is as high as anywhere. */
+const tops = (s: Strip): number[] => s.v.flatMap((v, i) => (v === s.hi && !s.out.has(i) ? [i] : []));
+/** A gap is measured from one highest reading to another. Where a strip was just as high somewhere else, that is said: "Rain was as high in July." */
+export function asHigh(g: Graph, l: Pick<Lag, "a" | "b"> | null): string {
+  if (!l) return "";
+  const said = [l.a, l.b].flatMap((m) => {
+    const o = tops(m.s).filter((i) => i !== m.i);
+    return o.length ? [`${cap(low(m.s.name))} was as high ${o.length === 1 ? atOf(g, o[0]!) : `at ${o.length} others`}.`] : [];
+  });
+  return said.length ? ` ${said.join(" ")}` : "";
+}
 export const one = (n: number, u: string): string => (n === 1 ? u.replace(/s$/, "") : u);
 /** "5 hours", "3 m". */
 export const lagSaid = (l: Pick<Lag, "by" | "unit">): string => `${number(l.by, l.by % 1 ? 1 : 0)} ${one(l.by, l.unit)}`.trim();
@@ -354,7 +366,10 @@ export function stripFacts(g: Graph): Vouched[] {
   }
   const pairs = placesIn(g).length ? [] : S.flatMap((a) => S.flatMap((b) => (a.k < b.k ? [[a, b] as const] : [])));
   for (const [a, b] of pairs) {
-    const d = X[rowOf(b, b.hi)]! - X[rowOf(a, a.hi)]!;
+    // Of readings as high as each other, the gap is between the two that stand nearest, as it is drawn.
+    const [ta, tb] = [tops(a), tops(b)],
+      far = ta.length + tb.length > 40 ? [X[tb[0]!]! - X[ta[0]!]!] : ta.flatMap((i) => tb.map((j) => X[j]! - X[i]!)),
+      d = far.filter(Boolean).reduce((p, q) => (!p || Math.abs(q) < Math.abs(p) ? q : p), 0);
     if (!d) continue;
     const q = gapOf(g, Math.abs(d));
     out.push({
