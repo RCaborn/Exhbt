@@ -1,0 +1,55 @@
+import { bestStep, stepsBy } from "./draw/aims";
+import { mean, median } from "./draw/scale";
+import { Graph } from "./draw/scene";
+import { topStep, stepsNamed, OTHER } from "./draw/tells";
+import type { Checked } from "./draw";
+import { whereOf } from "./facts";
+import type { Material } from "./read-all";
+import { stepped } from "./steps";
+
+/**
+ * What stands at a few steps along the bottom, and which step is the finding's: the one the title names ("at 180 degrees"), or the extreme it speaks of ("best",
+ * "highest"), by our own numbers. The mark that was chosen before is what the write-up says most about, and that may be another step.
+ */
+export function aimed(g: Checked, finding: string, m: Material): Checked {
+  const r = g.recipe;
+  if (r.form !== "cloud" || r.small || r.steps?.length || r.y.length !== 1 || !r.x || !g.data) return g;
+  const G = new Graph(g.recipe, g.data),
+    X = G.val(r.x),
+    Y = G.val(r.y[0]!),
+    x = G.col(r.x),
+    by = G.col(r.by),
+    mark = r.facts.find((f) => f.id === r.mark);
+  if (!x || x.type === "date" || x.levels || (by && (by.levels?.length ?? 0) > 1)) return g;
+  if (mark && (!["mean", "median"].includes(mark.kind) || r.title.includes(`{${mark.id}}`) || r.note)) return g;
+  const rows = X.flatMap((v, i) => (v !== null && Y[i] !== null ? [i] : []));
+  if (!stepped(rows.map((i) => X[i]!))) return g;
+  const at = [...new Set(rows.map((i) => X[i]!))].sort((a, b) => a - b),
+    mid = r.centre === "median" ? median : mean,
+    v = at.map((a) => mid(rows.filter((i) => X[i] === a).map((i) => Y[i]!))),
+    words = at.map((a) => String(a)),
+    title = G.words(r.title),
+    named = [...new Set([...stepsNamed(title, words, G.name(r.x)), ...stepsBy(title, words, G.title(r.x), G.col(r.y[0]!)?.unit)])],
+    top = named.length ? null : topStep(title, G.title(r.y[0]!), v),
+    k = named.length === 1 ? named[0]! : top === null || top >= 0 ? top : OTHER.test(title) ? null : bestStep(finding, words, v);
+  if (k === null || k < 0) return g;
+  const kind = r.centre === "median" ? "median" : "mean",
+    f = m.facts.find(
+      (q) =>
+        q.kind === kind && q.table === r.table && q.cols[0] === r.y[0] && q.conds.length === 1 && q.conds[0]!.col === r.x && q.conds[0]!.op === "=" && Number(q.conds[0]!.value.replace(/,/g, "")) === at[k],
+    );
+  if (!f || f.id === r.mark) return g;
+  const used = `${r.title} ${r.note ?? ""} ${r.tested ?? ""}`,
+    own = {
+      id: f.id,
+      kind: f.kind,
+      table: f.table,
+      cols: f.cols,
+      where: whereOf(f.conds),
+      value: f.value,
+      text: f.text,
+      ...(f.of !== undefined ? { of: f.of } : {}),
+      from: f.from,
+    };
+  return { ...g, recipe: { ...r, mark: f.id, facts: [...r.facts.filter((q) => q.id !== f.id && (q.id !== r.mark || used.includes(`{${q.id}}`))), own] } };
+}
