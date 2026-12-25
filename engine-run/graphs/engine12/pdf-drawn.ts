@@ -1,0 +1,318 @@
+import type { Doc, Graph } from "./drawn";
+import { HOLE } from "./drawn/signs";
+import { CROWDED, MOST, STEPS, whyNot } from "./drawn/reasons";
+import type { Ring, Rings } from "./rings";
+import { headingUnit, isUnit, squash } from "./num";
+import { GRID_ROWS, type RawTable, type ReadFile } from "./read";
+
+/** The graphs drawn in a PDF, read or not. */
+export async function graphsIn(pdf: Doc): Promise<Graph[]> {
+  const { getResolvedPDFJS } = await import("unpdf"),
+    { extractGraphs } = await import("./drawn"),
+    { OPS } = await getResolvedPDFJS();
+  return (await extractGraphs(pdf, OPS)).graphs;
+}
+/** Where graphs stand whose numbers and words are surely a graph's own, so that no table is made of them. */
+export const lettered = (graphs: Graph[]) =>
+  graphs.flatMap((g) =>
+    g.whole && (g.status === "read" || [g.x, g.y].every((a) => a && a.scale && a.from !== "labels")) ? [{ page: g.page, box: g.whole }] : [],
+  );
+
+/** Graphs read back out of a PDF's own drawing, with the reader in drawn/, as tables; and the ones that stay the student's own picture, each with its reason. */
+export function drawnIn(graphs: Graph[], file: string, out: ReadFile): void {
+  for (const g of graphs) {
+    const t = g.status === "read" ? figureTable(g, file, out.tables) : null;
+    if (t) {
+      out.tables.push(t);
+      out.grids!.push({
+        name: `${file}, ${t.from.part}`,
+        from: t.from,
+        cells: [t.head, ...t.rows.slice(0, GRID_ROWS - 1)],
+        at: Array.from({ length: Math.min(GRID_ROWS, t.rows.length + 1) }, (_, k) => k + 1),
+        n: t.rows.length + 1,
+      });
+    } else
+      (out.stays ??= []).push({
+        part: partOf(g),
+        page: g.page,
+        wide: g.wide!,
+        box: g.whole!,
+        why: whyNot(g.status === "read" ? [crowded(g) ? CROWDED : STEPS] : g.blockers),
+      });
+  }
+  const stays = out.stays ?? [];
+  // The first few by name, and the rest as a number: a long report can hold fifty.
+  for (const s of stays.slice(0, 4))
+    out.problems.push(`The graph on ${s.part.replace(/ on page/, ", page")} of ${file} stays as your own picture. ${s.why}`);
+  if (stays.length > 4)
+    out.problems.push(
+      `${stays.length - 4} more ${stays.length > 5 ? "graphs" : "graph"} in ${file} ${stays.length > 5 ? "stay" : "stays"} as your own ${stays.length > 5 ? "pictures" : "picture"}.`,
+    );
+}
+
+type Figure = Omit<Graph, "blockers"> & { blockers?: string[] };
+const partOf = (g: Pick<Graph, "page" | "caption">): string => {
+  const no = /fig(?:ure|\.)?\s*(\d+(?:\.\d+)?)/i.exec(g.caption ?? "")?.[1];
+  return no ? `figure ${no} on page ${g.page}` : `page ${g.page}`;
+};
+
+/** What a unit is a measure of, for a key whose names are only numbers with their units. */
+const MEASURES: [RegExp, string][] = [
+  [/^(?:°\s?[CF]|℃|℉|K)$/, "Temperature"],
+  [/^(?:[mµun]?g|[mµunk]?mol)\s?(?:\/|\s?per\s?)\s?[md]?[Ll](?:⁻¹|-1)?$|^[mµun]?M$|^pp[mb]$/, "Concentration"],
+  [/^(?:s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|days?|weeks?|months?|years?)$/i, "Time"],
+  [/^(?:mV|V|kV|volts?)$/, "Voltage"],
+  [/^(?:[kMG]?Hz)$/, "Frequency"],
+  [/^(?:k?Pa|M?Pa|bar|mbar|atm|psi|mmHg)$/, "Pressure"],
+  [/^W\s?\/\s?m(?:²|\^?2)$/, "Light"],
+  [/^(?:nm|mm|cm|m|km)$/, "Length"],
+  [/^(?:kg|g|mg)$/, "Mass"],
+  [/^rpm$/i, "Speed"],
+  [/^k?N$/, "Force"],
+];
+const MONTH = /^(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?$/i,
+  DATE = /^(?:\d{1,2}(?:st|nd|rd|th)?\s+)?(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?(?:\s+\d{1,2},?)?(?:\s+\d{4})?$/i;
+
+/** What the names in a key are names of: what the key is headed, else what all its names say, else what the caption says; "Set" when nothing does. */
+export function setsCalled(names: string[], keyTitle: string | undefined, caption: string | null | undefined, taken: string[]): string {
+  const free = (s: string) => s && s.length <= 32 && /[a-z]{2}/i.test(s) && !taken.some((t) => t.toLowerCase() === s.toLowerCase()),
+    cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1),
+    ok = (s: string | undefined) =>
+      s && free(squash(s))
+        ? cap(
+            squash(s)
+              .replace(/[_:]+$/, "")
+              .replace(/_/g, " "),
+          )
+        : undefined;
+  const title = ok(keyTitle);
+  if (title) return title;
+  const all = names.map(squash);
+  if (all.every((n) => /^(?:19|20)\d\d$/.test(n)) && free("Year")) return "Year";
+  if (all.every((n) => MONTH.test(n)) && free("Month")) return "Month";
+  if (all.every((n) => DATE.test(n)) && free("Date")) return "Date";
+  const first = all.map((n) => /^([A-Za-z][a-z]+)\s+(?:[A-Z]|\d+|[ivx]+)$/.exec(n)?.[1]);
+  if (first[0] && first.every((w) => w === first[0]) && free(first[0])) return cap(first[0]);
+  if (all.every((n) => /^(?:male|female|men|women|boys?|girls?|man|woman|m|f)s?$/i.test(n)) && free("Sex")) return "Sex";
+  const units = all.map((n) => /^[-\u2212]?\d[\d.,]*\s*(\S.*)$/.exec(n)?.[1]?.trim());
+  if (units[0] && units.every((u) => u === units[0])) {
+    const m = MEASURES.find(([re]) => re.test(units[0]!))?.[1];
+    if (m && free(m)) return m;
+  }
+  const by = /\b(?:for|by|of|at|in) (?:each|every)(?: of the (?:two|three|four|five|six|seven|eight))?\s+([a-z]{3,16})\b/i.exec(caption ?? "")?.[1];
+  return ok(by) ?? "Set";
+}
+
+const crowded = (g: Figure) => g.series.reduce((n, s) => n + (s.points?.length ?? 0), 0) > MOST;
+
+/** The heading over these very names in another table of the same file, where only one heading is over them. */
+function inTables(names: string[], tables: readonly RawTable[], taken: string[]): string | undefined {
+  const heads = new Set(
+    tables.flatMap((t) =>
+      t.from.kind === "pdf-figure"
+        ? []
+        : t.head.filter((_, c) => {
+            const cells = new Set(t.rows.map((r) => squash(r[c] ?? "")));
+            return names.every((n) => cells.has(squash(n)));
+          }),
+    ),
+  );
+  const [one] = heads;
+  return heads.size === 1 && one && one.length <= 32 && /[a-z]{2}/i.test(one) && !taken.includes(one) ? one : undefined;
+}
+
+/** A table of a graph's readings, with a ring for each at its own place on the page; null when it holds nothing that can be a table. */
+export function figureTable(g: Figure, file: string, others: readonly RawTable[] = []): RawTable | null {
+  // A straight line of two points is a trend or a limit the person drew. It isn't a reading, and nor is a curve fitted through dots.
+  const { kept, dropped } = withoutHighlights(g.series),
+    dotted = kept.some((s) => s.kind === "points"),
+    fitted = (s: Graph["series"][number]) => s.kind === "straight line" || (dotted && s.kind === "curve"),
+    fits = kept.filter((s) => !fitted(s) && (s.points ?? s.bars ?? s.bins ?? s.boxes)?.length);
+  let sets = fits;
+  if (!sets.length || g.series.some((s) => s.steps) || crowded(g)) return null;
+  const many = sets.length > 1,
+    first = sets[0]!,
+    named = sets.every((s) => s.bars || s.boxes);
+  // Sets the graph doesn't name are numbered, so that two lines never run into one.
+  const kind = sets.every((s) => s.kind === "line" || s.kind === "curve") ? "Line" : "Set",
+    unnamed = many && sets.every((s) => !s.name);
+  if (unnamed) sets = sets.map((s, i) => ({ ...s, name: `${kind} ${i + 1}` }));
+  else if (many && sets.some((s) => !s.name)) {
+    // two sets the key leaves out are two sets still
+    const nameless = sets.filter((s) => !s.name).length;
+    sets = sets.map((s, i) => ({ ...s, name: s.name ?? (nameless > 1 ? `${kind} ${i + 1}` : "Not named") }));
+  }
+  if (sets.some((s) => !!s.boxes !== !!first.boxes || !!s.bins !== !!first.bins)) return null;
+
+  // Bars on their side have their names up the side, so the axes change places.
+  const lying = !!g.sideways,
+    [across, up] = lying ? [g.y, g.x] : [g.x, g.y],
+    [acrossSaid, upSaid] = lying ? [g.yLabel, g.xLabel] : [g.xLabel, g.yLabel];
+  const years = (across?.scale === "linear" || across?.scale === "date") && /^years?$/i.test(squash(acrossSaid ?? ""));
+  const x = headed(acrossSaid, across?.scale === "category" || named ? "Name" : across?.scale === "date" && !years ? "Date" : "Across", across?.unit),
+    // a graph with one line often says what it shows in the key alone
+    y0 = headed(upSaid, first.bins ? "How many" : !many && first.name && first.name.length <= 32 ? first.name : "Value", up?.unit),
+    y = y0 === x ? `${y0} (up)` : y0;
+  const names = sets.map((s) => s.name ?? ""),
+    said = many ? setsCalled(names, g.keyTitle, g.caption ?? g.title, [x, y]) : "",
+    group = said === "Set" && !unnamed ? (inTables(names, others, [x, y]) ?? said) : unnamed ? kind : said;
+
+  const marks: Ring[] = [],
+    rows: string[][] = [],
+    text = (v: string | number) => String(v),
+    ring = (row: number, col: number, p: number[] | undefined) => p && marks.push({ row, col, x: p[0]!, y: p[1]! });
+  const base = { rows, marks };
+  const made = first.boxes ? boxRows(sets, base, { x, y, group }, text, ring) : markRows(sets, base, { x, y, group }, text, ring);
+
+  const caption = squash(g.caption ?? "") || squash(g.title ?? ""),
+    from = { kind: "pdf-figure" as const, file, part: partOf(g) },
+    rings: Rings = { page: g.page, wide: g.wide ?? 1, box: g.whole ?? [0, 0, 1, 1], fine: g.fine ?? {}, marks };
+  return {
+    from,
+    head: made.head.map(plain),
+    rows: rows.map((r) => r.map(plain)),
+    ...(caption ? { caption } : {}),
+    ...(g.caption && g.title ? { over: [squash(g.title)] } : {}),
+    ...(made.errors ? { errors: made.errors } : {}),
+    notes: notesOf(
+      g,
+      sets.length < kept.length,
+      unnamed && kind.toLowerCase(),
+      dropped > 0,
+      y,
+      up?.scale === "linear" ? (lying ? g.fine?.x : g.fine?.y) : undefined,
+    ),
+    confirm: true,
+    rings,
+  };
+}
+
+/** A sign the file paints as a shape we don't know shows as a question mark, never as an empty box. */
+const plain = (s: string) => s.replaceAll(HOLE, "?");
+
+type Sets = Graph["series"];
+/**
+ * A set of dots that all stand on readings of other sets says nothing the others don't: it is their markers, the same dots
+ * painted twice, or a few of them picked out.
+ */
+function withoutHighlights(all: Sets): { kept: Sets; dropped: number } {
+  const near = (a: number[], b: number[]) => Math.abs(a[0]! - b[0]!) < 0.0006 && Math.abs(a[1]! - b[1]!) < 0.0006;
+  let kept = all;
+  for (const s of all) {
+    if (s.kind !== "points" || !s.at?.length || s.error?.some(Boolean) || s.errorY?.some(Boolean) || s.errorX?.some(Boolean)) continue;
+    const others = kept.filter((o) => o !== s && o.at?.length && o.kind !== "straight line" && o.kind !== "curve");
+    // dots with a name of their own say something, unless they stand on every reading there is
+    if (s.name && s.at.length < 0.9 * others.reduce((n, o) => n + o.at!.length, 0)) continue;
+    if (others.length && s.at.every((p) => others.some((o) => o.at!.some((q) => near(p, q))))) kept = kept.filter((o) => o !== s);
+  }
+  // and the other way about: dots that carry error bars, with a plain line through exactly those dots
+  for (const s of kept) {
+    if (s.kind !== "points" || s.name || !s.at?.length || !(s.error ?? s.errorY)?.some(Boolean)) continue;
+    const line = kept.find((o) => o.kind === "line" && !o.name && !(o.error ?? o.errorY)?.some(Boolean) && o.at?.length === s.at!.length && o.at.every((p) => s.at!.some((q) => near(p, q))));
+    if (line) kept = kept.filter((o) => o !== line);
+  }
+  return { kept, dropped: all.length - kept.length };
+}
+type Base = { rows: string[][]; marks: Ring[] };
+type Heads = { x: string; y: string; group: string };
+type Made = { head: string[]; errors?: (string | undefined)[] };
+type Text = (v: string | number) => string;
+type Put = (row: number, col: number, p: number[] | undefined) => unknown;
+
+/** Five numbers a group, under headings that say which is which (forms/boxes.ts reads them). */
+function boxRows(sets: Sets, { rows }: Base, { x, y, group }: Heads, text: Text, ring: Put): Made {
+  const { short: name, unit } = headingUnit(y),
+    say = (part: string) => {
+      const whole = `${name === "Value" ? part : `${name} ${part.toLowerCase()}`}${unit ? ` (${unit})` : ""}`;
+      return whole.length <= 40 ? whole : `${part}${unit ? ` (${unit})` : ""}`;
+    };
+  for (const s of sets)
+    s.boxes!.forEach(([k, ...five], i) => {
+      five.forEach((_, c) => ring(rows.length, c + (group ? 2 : 1), s.fives?.[i]?.[c]));
+      rows.push([k, ...(group ? [s.name ?? ""] : []), ...five.map(text)]);
+    });
+  return {
+    head: [x === "Name" ? "Group" : x, ...(group ? [group] : []), ...["Lowest", "Lower quarter", "Median", "Upper quarter", "Highest"].map(say)],
+  };
+}
+
+/** A row for each reading: where it stands, how high it is, its error, and its set. */
+function markRows(sets: Sets, { rows }: Base, { x, y, group }: Heads, text: Text, ring: Put): Made {
+  const spans = (s: Sets[number]) => s.error ?? s.errorY,
+    err = sets.some((s) => spans(s)?.some(Boolean));
+  // An error that is as long down as up is one number.
+  const even = sets.every((s) => {
+    const v = s.points ?? s.bars ?? [];
+    return (spans(s) ?? []).every((e, i) => !e || Math.abs(+e[1] + +e[0] - 2 * +v[i]![1]) <= 0.02 * Math.abs(+e[1] - +e[0]));
+  });
+  const trim = (v: number) => Number(v.toPrecision(6));
+  for (const s of sets) {
+    const list: [string | number, string | number][] = s.bins
+      ? s.bins.map(([a, b, v]) => [`${text(a)} to ${text(b)}`, v])
+      : (s.points ?? s.bars ?? []);
+    list.forEach(([a, v], i) => {
+      const e = spans(s)?.[i],
+        half = e && trim((+e[1] - +e[0]) / 2),
+        n = rows.length;
+      ring(n, 1, s.at?.[i]);
+      if (e && even) ring(n, 2, s.ends?.[i]?.[1]);
+      else if (e) [0, 1].forEach((k) => ring(n, 3 - k, s.ends?.[i]?.[k]));
+      rows.push([
+        text(a),
+        text(v),
+        ...(!err ? [] : even ? [e ? String(half) : ""] : e ? [String(trim(+e[1] - +v)), String(trim(+v - +e[0]))] : ["", ""]),
+        ...(group ? [s.name ?? ""] : []),
+      ]);
+    });
+  }
+  const bars = !err ? [] : even ? ["Error"] : ["Error up", "Error down"];
+  return {
+    head: [x, y, ...bars, ...(group ? [group] : [])],
+    ...(err ? { errors: [undefined, undefined, ...bars.map(() => y), ...(group ? [undefined] : [])] } : {}),
+  };
+}
+
+/** An axis's title, with the unit its numbers carry where the title gives none: 10%, £5. */
+function headed(said: string | null | undefined, or: string, unit: string | undefined): string {
+  const own = squash(said ?? ""),
+    // "°C" by itself is a unit with no name
+    // and a letter by itself is what the graph calls it: K, p, t
+    t = (own && isUnit(own) && !/^\p{L}$/u.test(own) ? `${or} (${own})` : own) || or,
+    whole = unit && !headingUnit(t).unit ? `${t} (${unit})` : t;
+  return whole.length <= 40 ? whole : t.slice(0, 40);
+}
+
+/** What the page says of the reading: where the numbers came from, how fine they are, and what was left behind. */
+function notesOf(g: Figure, trend: boolean, unnamed: string | false, marked: boolean, y: string, fine: number | undefined): string[] {
+  const out: string[] = [],
+    { unit } = headingUnit(y),
+    has = (re: RegExp) => g.notes.some((n) => re.test(n));
+  out.push(
+    `These numbers were read off ${/^fig/.test(partOf(g)) ? partOf(g) : `the graph on ${partOf(g)}`}${fine ? `, each to within about ${Number(fine.toPrecision(1))}${unit ? ` ${unit}` : ""}` : ""}.`,
+  );
+  if (trend) {
+    const n = g.series.filter((s) => s.kind === "straight line" || s.kind === "curve").length;
+    out.push(
+      n === 1
+        ? "The line drawn through the readings is left out, because it isn't a reading itself."
+        : "The lines drawn with the readings are left out, because they aren't readings themselves.",
+    );
+  }
+  if (marked) out.push("Some dots stand right on other readings, so they are counted once.");
+  if (unnamed) out.push(`The graph doesn't name its ${unnamed}s, so they are numbered in the order they were drawn.`);
+  if (g.loose)
+    out.push(
+      `${g.loose === 1 ? "One loose dot stands" : `${g.loose} loose dots stand`} beyond the lines of the boxes. The furthest dot each way counts as its group's lowest or highest, and any others are left out.`,
+    );
+  if (has(/^a mark in each box/)) out.push("A small mark in each box is left out, because the graph doesn't say what it shows.");
+  if (g.offAxis)
+    out.push(
+      `At least ${g.offAxis === 1 ? "one reading runs" : `${g.offAxis} readings run`} off the edge of the graph, so ${g.offAxis === 1 ? "it isn't" : "they aren't"} here.`,
+    );
+  const scale = g.notes.map((n) => /^([xy]) axis is in (.+)$/.exec(n)).find(Boolean);
+  if (scale) out.push(`The numbers ${scale[1] === "x" ? "along the bottom" : "up the side"} are in ${scale[2]!.replace(/[()]/g, "").trim()}.`);
+  if (has(/shaded/)) out.push("A shaded area on the graph is left out.");
+  if (has(/coloured by another value/)) out.push("The dots differ in colour too, and what the colours stand for isn't in this table.");
+  for (const r of g.rules ?? []) if (r.name) out.push(`The line across the graph called "${r.name}" stands at ${r.y ?? r.x} and is left out.`);
+  return out;
+}
