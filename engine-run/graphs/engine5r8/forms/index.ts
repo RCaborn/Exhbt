@@ -11,7 +11,7 @@ const HELD = new Map<string, Form>();
 export function hold(...forms: readonly Form[]): void { for (const f of forms) HELD.set(f.id, f); }
 export const held = (id: string): boolean => HELD.has(id);
 /** Forms with a name and no module yet: a recipe that names one of them draws nothing. */
-const UNMADE = ["clock", "build", "thirds", "field", "path"];
+const UNMADE: readonly string[] = [];
 /** The form of that name, or nothing where draw/ itself draws it. Asking before its code is there is a mistake in the page and says so: an empty picture in place of a good one would not. */
 export function formOf(id: Recipe["form"] | string | undefined): Form | undefined {
   const f = id === undefined ? undefined : HELD.get(id); if (!f && (MORE_FORMS as readonly (string | undefined)[]).includes(id) && !UNMADE.includes(id!)) throw new Error(`The code that draws "${id}" isn't loaded: fetchForm in one.ts, or all.ts`); return f;

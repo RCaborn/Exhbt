@@ -43,8 +43,8 @@ import { z } from "zod/v4";
  */
 export const FORMS = ["marks", "time", "cloud", "calendar", "shares", "whole", "spreads", "nothing", "tail", "dated", "few"] as const;
 export type Form = (typeof FORMS)[number];
-/** The forms that are each a module of their own, found through forms/index.ts, which says which five of them have no module yet. */
-export const MORE_FORMS = ["ranges", "stay", "spans", "grid", "scale", "curve", "places", "sift", "net", "clock", "build", "thirds", "field", "tree", "path", "cases", "piles", "panels"] as const;
+/** The forms that are each a module of their own, found through forms/index.ts. */
+export const MORE_FORMS = ["ranges", "stay", "spans", "grid", "scale", "curve", "places", "sift", "net", "clock", "build", "thirds", "field", "tree", "path", "cases", "piles", "panels", "agree", "placed", "ranked", "events", "control", "boxes", "volcano", "quarters"] as const;
 export type MoreForm = (typeof MORE_FORMS)[number];
 export const isForm = (v: unknown): v is Form => typeof v === "string" && (FORMS as readonly string[]).includes(v);
 
