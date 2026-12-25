@@ -171,7 +171,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
         : thin(g, o.words === false ? PLOT_LIMITS.sketchMarks : phone ? PLOT_LIMITS.rowsPhone : PLOT_LIMITS.rows);
   const r = cut.recipe,
     look = o.look ?? readLook(),
-    m = o.measure ?? guess(look.wide),
+    m = o.measure ?? guess(look.wide, look.one),
     data = rowsOf(cut);
   let keys = false;
   /** What a tile with words is drawn from and the height its drawing is told of, both less than all of it where all of it would run past its foot. */
