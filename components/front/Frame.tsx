@@ -3,7 +3,6 @@ import { Logo } from "@/components/brand/Logo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SiteLink } from "@/components/site/SiteLink";
 import type { NEW_PAGES } from "@/lib/home-switch";
-import { portfolioHost } from "@/lib/hosts";
 import { siteLd } from "@/lib/seo";
 
 const WHAT = ["/what-is-an-exhbt", "What is an exhbt?"] as const;
@@ -81,7 +80,7 @@ export function Frame({ at, ads = false, ground, children }: { at: keyof typeof 
         <footer className="front-foot">
           <div className="front-wrap">
             <Logo className="text-white" />
-            <p>Your own website at {portfolioHost("name")}, built from your projects.</p>
+            <p>Your own website, built from your projects.</p>
             <nav aria-label="Footer">
               <ul>
                 {[WHAT, PRICING, UNIVERSITIES, HOW, PRIVACY, TERMS, COOKIES].map((l) => (

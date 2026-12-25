@@ -66,10 +66,10 @@ test("before the account only the link and the visit are sent, and nothing they 
   await page.goForward();
   await expect(said(page)).toContainText("Nobody has it yet.");
   await go(page).click();
-  await expect(heading(page, /^Keep /)).toBeVisible();
+  await expect(heading(page, /^Reserve /)).toBeVisible();
   await expect(page.getByText("We then store your file and write up your first project.")).toBeVisible();
   await page.reload();
-  await expect(heading(page, /^Keep /)).toBeVisible();
+  await expect(heading(page, /^Reserve /)).toBeVisible();
   await page.waitForTimeout(1_000);
   expect(emailed, "nothing is asked of the server's actions before the email is").toBe(0);
 

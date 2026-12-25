@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { demoExhbts } from "../lib/exhbt";
 import { MARKETING_HOST, portfolioHost } from "../lib/hosts";
+import { AS_IT_WAS, asItWas } from "./as-it-was";
 import { buildAhead, NO_ONES_ID } from "./helpers";
 import { MARKETING_PAGES, jobTitleFrom, marketingMetadata, marketingSitemapPages, serialiseJsonLd, sitemapXml, type MarketingKey } from "../lib/seo";
 
@@ -66,28 +67,33 @@ async function seed(request: APIRequestContext, username: string, extra = "") {
 }
 
 test.describe("marketing pages", () => {
-  test("the home page has a title that says what it is, a canonical, a card and JSON-LD", async ({ request }) => {
-    const res = await request.get("/");
-    expect(res.status()).toBe(200);
-    const html = await res.text();
-    expect(html).toContain("<title>Exhbt: your own website, built from your projects</title>");
-    expect(canonical(html)).toBe(`https://${MARKETING_HOST}`);
-    expect(meta(html, "description")).toBe(MARKETING_PAGES.home.description);
-    expect(meta(html, "og:title")).toBe("Exhbt: your own website, built from your projects");
-    expect(meta(html, "og:description")).toBe(MARKETING_PAGES.home.description);
-    expect(meta(html, "og:url")).toBe(`https://${MARKETING_HOST}`);
-    expect(meta(html, "og:image")).toBe(`https://${MARKETING_HOST}/og/home.png`);
-    expect(meta(html, "og:image:width")).toBe("1200");
-    expect(meta(html, "twitter:card")).toBe("summary_large_image");
-    expect(meta(html, "twitter:image")).toBe(`https://${MARKETING_HOST}/og/home.png`);
-    const ld = jsonLd(html);
-    expect(ofType(ld, "Organization")).toMatchObject({ name: "Exhbt", url: `https://${MARKETING_HOST}`, logo: `https://${MARKETING_HOST}/brand/exhbt-mark.png` });
-    expect(ofType(ld, "WebSite")).toMatchObject({ name: "Exhbt", url: `https://${MARKETING_HOST}` });
-    if (PUBLIC) {
-      expect(html).not.toMatch(/<meta[^>]*name="robots"[^>]*noindex/);
-      expect((res.headers()["x-robots-tag"] ?? "")).not.toContain("noindex");
-    }
-  });
+  // `as`: Home as it is, and as it was before 24 December 2026 (decision 0051).
+  for (const [as, title] of [["it is", "Turn coursework into a page for employers · Exhbt"], ["it was", "Exhbt: your own website, built from your projects"]] as const)
+    test.describe(`as ${as}`, () => {
+      if (as === "it was") test.use({ storageState: AS_IT_WAS });
+      test("the home page has a title that says what it is, a canonical, a card and JSON-LD", async ({ request }) => {
+        const res = await request.get("/");
+        expect(res.status()).toBe(200);
+        const html = await res.text();
+        expect(html).toContain(`<title>${title}</title>`);
+        expect(canonical(html)).toBe(`https://${MARKETING_HOST}`);
+        expect(meta(html, "description")).toBe(MARKETING_PAGES.home.description);
+        expect(meta(html, "og:title")).toBe(title);
+        expect(meta(html, "og:description")).toBe(MARKETING_PAGES.home.description);
+        expect(meta(html, "og:url")).toBe(`https://${MARKETING_HOST}`);
+        expect(meta(html, "og:image")).toBe(`https://${MARKETING_HOST}/og/home.png`);
+        expect(meta(html, "og:image:width")).toBe("1200");
+        expect(meta(html, "twitter:card")).toBe("summary_large_image");
+        expect(meta(html, "twitter:image")).toBe(`https://${MARKETING_HOST}/og/home.png`);
+        const ld = jsonLd(html);
+        expect(ofType(ld, "Organization")).toMatchObject({ name: "Exhbt", url: `https://${MARKETING_HOST}`, logo: `https://${MARKETING_HOST}/brand/exhbt-mark.png` });
+        expect(ofType(ld, "WebSite")).toMatchObject({ name: "Exhbt", url: `https://${MARKETING_HOST}` });
+        if (PUBLIC) {
+          expect(html).not.toMatch(/<meta[^>]*name="robots"[^>]*noindex/);
+          expect((res.headers()["x-robots-tag"] ?? "")).not.toContain("noindex");
+        }
+      });
+    });
 
   test("every marketing page has its own canonical, description and card", async ({ request }) => {
     const keys = Object.keys(MARKETING_PAGES) as MarketingKey[];
@@ -285,6 +291,7 @@ test.describe("job links", () => {
   }
 
   test("stays noindex, has no canonical or JSON-LD, and is not in the sitemap", async ({ page, baseURL }) => {
+    await asItWas(page);
     const name = unique("seojob");
     await makeJobLink(page, name);
     const res = await page.goto(`${(baseURL ?? "").replace("//localhost", `//${name}.localhost`)}/acme`);

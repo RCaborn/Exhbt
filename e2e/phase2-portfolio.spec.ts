@@ -226,7 +226,7 @@ test.describe("Hosts", () => {
     for (const ok of ["alex", "amara-okafor", "a1b", "x".repeat(30)]) expect(usernameProblem(ok), ok).toBeNull();
     for (const bad of ["al", "x".repeat(31), "Alex", "-alex", "alex-", "al_ex", "al.ex", ""]) expect(usernameProblem(bad), bad).toMatch(/lower-case/);
     expect(usernameProblem("al--ex")).toMatch(/single hyphens/);
-    for (const reserved of ["admin", "www", "app", "api"]) expect(usernameProblem(reserved), reserved).toMatch(/reserved/);
+    for (const reserved of ["admin", "www", "app", "api"]) expect(usernameProblem(reserved), reserved).toMatch(/isn’t available/);
   });
 
   test("a new claim also refuses the example and look-alike names, any name with exhbt in it and the protected names, which hosts still route", () => {
@@ -235,9 +235,9 @@ test.describe("Hosts", () => {
     // pages (audit H10, Y2), ours, and other organisations' (L8).
     const claimOnly = ["amara", "alex-mcneil", "name", "you", "yourname", "your-name", "username", "example", "signin", "sign-in", "log-in", "checkout", "verify", "no-reply"];
     for (const bad of [...claimOnly, "exhbt-support", "exhbt-billing", "myexhbt", "team-exhbt", "hmrc", "nhs", "barclays", "paypal", "supabase"]) {
-      expect(usernameClaimProblem(bad), bad).toBe("That name is reserved. Try another.");
+      expect(usernameClaimProblem(bad), bad).toBe("That name isn’t available. Try another.");
     }
-    expect(usernameClaimProblem("admin")).toMatch(/reserved/);
+    expect(usernameClaimProblem("admin")).toMatch(/isn’t available/);
     expect(usernameClaimProblem("Bad Name")).toMatch(/lower-case/);
     // Split on purpose: someone may already hold one of these, the dev seeds and the parity fixtures hold names with exhbt
     // in them, and a host and the log-in field go by usernameProblem.

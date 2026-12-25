@@ -1,7 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
+import { liveParts } from "./e2e/live-vars";
 
 // E2E_PORT lets several suites run side by side (parallel agents, worktrees).
 const PORT = Number(process.env.E2E_PORT) || 3200;
+
+/**
+ * The parts that can be switched (decision 0054) are here what they are on the live site: wrangler.jsonc says, for the server
+ * and for the tests that ask. A test of what a part replaced switches it off in its own browser (e2e/as-it-was.ts). One given
+ * on the command line wins: EXHBT_HOME=off npx playwright test.
+ */
+for (const [part, set] of Object.entries(liveParts())) process.env[part] ??= set;
 
 /**
  * E2E_BUILT=1 (`npm run test:e2e:built`, and CI) tests a finished build of the site: `next build` with the tests' own settings

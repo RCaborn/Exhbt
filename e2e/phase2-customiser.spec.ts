@@ -25,6 +25,7 @@ import {
 import { themeAllowance } from "../lib/every-theme";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import type { ExhbtRecord } from "../lib/store";
+import { asItWas } from "./as-it-was";
 import { expectHighShadow, pickedUp, waitForStepBuilder } from "./helpers";
 
 // The portfolio customiser (decision 0014), now the Projects and Look steps of the portfolio builder
@@ -495,6 +496,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
   });
 
   test("the looks: a plan's looks save and show, locked ones preview with the upgrade prompt and save nothing", async ({ page }) => {
+    await asItWas(page);
     const u = `ckt${stamp()}`;
     await openCustomiser(page, u, "premium", 4, "/portfolio?step=look");
     const open = themeAllowance("premium");

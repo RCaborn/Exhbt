@@ -87,6 +87,8 @@ test.describe("the exhbt editor", () => {
     await expect(box(page, 4)).toHaveValue("Waits fell to four minutes");
     await expect(box(page, 3)).toHaveValue("");
     await page.getByRole("button", { name: "Remove box 3" }).click();
+    // It shows while the pointer is over the steps.
+    await box(page, 3).hover();
     await page.getByRole("button", { name: "Add a box at the end" }).click();
     await expect(box(page, 4)).toBeVisible();
     await page.getByRole("button", { name: "Remove box 4" }).click();

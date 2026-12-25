@@ -262,15 +262,17 @@ export async function loadPortfolioData(
     candidates.map(async (e) => {
       const doc = isPublic && e.published ? e.published : e.doc;
       const home = await homeOf(e, doc, "#");
-      const live = e.status === "published";
+      const published = e.status === "published";
+      const live = isPublic && published;
       // The one-page editor marks a draft "Draft" (components/portfolio-editor/tiles/order.ts, arrangedOf's `live`: published,
       // on a public plan), and our checks run at a publish: on the same fact, its band says they will, not that they have
       // (HomeProject's `checked`). Not for the step builder, whose preview draws what it always drew.
-      if (editor && !(isPublic && live)) home.checked = false;
+      if (editor && !live) home.checked = false;
       return {
         id: e.id,
         title: home.title,
         home,
+        published,
         live,
         left: leftOf(e),
         ...tileFor(home, doc),
@@ -449,7 +451,7 @@ export async function loadPortfolioData(
       addressBlocked: address.ok
         ? null
         : {
-            // While Free keeps one link, the plan rule has its own words for someone who has one.
+            // While Free reserves one address, the plan rule has its own words for someone who has one.
             reason: profile.username && !start
               ? `Changing your address comes with ${PLAN_NAMES.premium}.`
               : address.reason,

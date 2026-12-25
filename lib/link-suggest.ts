@@ -61,8 +61,8 @@ export function nameState(typed: string, max: number): NameState {
   const part = addressPart(name);
   if (!part) return { name, address: null, why: "An address uses the letters a to z, numbers and hyphens." };
   if (part.length < 3) return { name, address: null, why: "An address needs at least three letters or numbers." };
-  if (usernameProblem(part)) return { name, address: null, why: "That one is kept for Exhbt itself. Try your full name." };
-  if (usernameClaimProblem(part)) return { name, address: null, why: "That one is reserved. Try your full name." };
+  if (usernameProblem(part)) return { name, address: null, why: "Exhbt uses that one itself. Try your full name." };
+  if (usernameClaimProblem(part)) return { name, address: null, why: "That one isn’t available. Try your full name." };
   return { name, address: part, why: null };
 }
 

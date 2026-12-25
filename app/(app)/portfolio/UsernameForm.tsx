@@ -6,6 +6,7 @@ import { portfolioHost, usernameClaimProblem } from "@/lib/hosts";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
 import type { Plan } from "@/lib/entitlements";
+import { reservedFor } from "@/lib/link-rules";
 import { claimUsernameAction, type UsernameState } from "./actions";
 
 type Remote = { name: string; ok: boolean; reason?: string };
@@ -16,14 +17,10 @@ type Remote = { name: string; ok: boolean; reason?: string };
  */
 export function UsernameForm({ current, blocked }: { current: string | null; blocked?: { reason: string; upgradeTo?: Plan } | null }) {
   if (blocked) {
-    // No address on this plan (canClaimUsername). One they already have stays theirs.
+    // No address on this plan (canClaimLink). One they already have is reserved for them.
     return (
       <div className="mt-4 space-y-4">
-        {current && (
-          <p>
-            Your address is <span className="font-semibold">{portfolioHost(current)}</span>. It stays yours.
-          </p>
-        )}
+        {current && <p>{reservedFor(current)}</p>}
         <UpgradePrompt reason={blocked.reason} upgradeTo={blocked.upgradeTo} />
       </div>
     );

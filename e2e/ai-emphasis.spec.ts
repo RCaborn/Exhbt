@@ -4,6 +4,7 @@ import { findingsOf, plain, publicDoc, sectionsOf, text, wordCount, withHighligh
 import { EMPHASIS, emphasisRuns, unmarked } from "../lib/exhbt/emphasis";
 import { saidIn } from "../lib/exhbt/references";
 import { misquoted, numbersIn, unverifiedNumbers } from "../lib/exhbt/verify";
+import { asItWas } from "./as-it-was";
 import { DRAFT_PROJECT, draftAndOpen, finding, findingsField, signInToDraft, startRewrite, waitEditor } from "./editor";
 import * as classic from "./editor-classic-helpers";
 import { freshName, READY, readStored, waitSaved } from "./page-editor";
@@ -229,6 +230,7 @@ test.describe("A drafted finding shows its bold", () => {
   });
 
   test("in the classic editor and its preview, and its Bold button takes it off", async ({ page }) => {
+    await asItWas(page);
     const id = await classic.draftAndOpen(page, "emphclassic");
     expect(findingsOf((await readStored(page, id)).working)[1]).toEqual(PLACEHOLDER);
     const field = page.getByRole("textbox", { name: "Finding 2" });
@@ -243,6 +245,7 @@ test.describe("A drafted finding shows its bold", () => {
   });
 
   test("on the public page and in print, heavier than the words round it", async ({ page }) => {
+    await asItWas(page);
     const id = await draftAndOpen(page, "emphpage");
     const working = (await readStored(page, id)).working;
     const res = await page.request.post("/dev/parity", { data: { username: freshName("emphpage"), slug: "drafted", doc: publicDoc(working), working } });

@@ -87,7 +87,7 @@ export function FirstRun(): ReactNode {
     writeNamesTold(data.owner);
     setNote(false);
   };
-  if (note) return <NamesView size={size} close={closeNote} />;
+  if (note) return <NamesView size={size} isPublic={data.builder.plan.isPublic} close={closeNote} />;
   if ((hidden || finished) && !forced) return <Offer />;
 
   // On one line, Next leaves a job sheet that was closed behind, so the step moves on without it too.

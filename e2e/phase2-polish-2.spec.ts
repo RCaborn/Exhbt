@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test, type Page } from "@playwright/test";
+import { asItWas } from "./as-it-was";
 import { startBlank } from "./add-exhbt";
 import { uniqueEmail } from "./helpers";
 import { cardMenuButton, draftAndOpen, fillBox, finding, openCardMenu, seeAsVisitor, visitorRegion } from "./editor";
@@ -82,6 +83,7 @@ test.describe("Phone header", () => {
   });
 
   test("signed out: the marketing links are in the menu too, with no sideways scroll", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/pricing");
     expect(await noSideScroll(page)).toBe(true);
     const header = page.getByRole("banner");
@@ -112,6 +114,7 @@ test.describe("A menu left open while the window widens", () => {
   }
 
   test("signed out: turned on its side, 844 by 390, the drawer stays open and usable; past 1024px it closes, and a link in the header row can be pressed", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/pricing");
     const header = await openMenu(page);
     // The wrapper the header hides holds only the Menu button: the drawer is beside it.
@@ -202,6 +205,7 @@ test.describe("Editor", () => {
   });
 
   test("the flowchart is a row at 1440 on the editing page and on the page a visitor sees, and nothing scrolls sideways", async ({ page }) => {
+    await asItWas(page);
     await draftAndOpen(page, "row", { waitForForm: false });
     expect(await direction(page, `${READY} ol[aria-label="Methodology"]`)).toBe("row");
     expect(await noSideScroll(page)).toBe(true);
@@ -222,6 +226,7 @@ test.describe("Editor", () => {
 test.describe("Editor on a phone", () => {
   test.use(PIXEL_7);
   test("the flowchart stays vertical on the page, and as a visitor sees it", async ({ page }) => {
+    await asItWas(page);
     await draftAndOpen(page, "phone", { waitForForm: false });
     expect(await direction(page, `${READY} ol[aria-label="Methodology"]`)).toBe("column");
     expect(await noSideScroll(page)).toBe(true);
@@ -296,6 +301,7 @@ test.describe("Profile photo on Free", () => {
 
 test.describe("Editor preview: the flowchart's words", () => {
   test("a six-box flowchart at 1440 breaks no word on the page a visitor sees", async ({ page }) => {
+    await asItWas(page);
     await draftAndOpen(page, "six", { waitForForm: false });
     const steps = ["Define bank and fintech strategies", "Set payoff matrix with openness parameter", "Derive replicator equations and rest points", "Classify stability of each equilibrium", "Select outcome via risk dominance", "Compare with the mandate's aims"];
     while ((await page.getByLabel(/^Box \d$/).count()) < steps.length) {
