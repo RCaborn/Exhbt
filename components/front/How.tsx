@@ -8,14 +8,13 @@ import { StoryPlace } from "./StoryPlace";
 import { Title } from "./Title";
 import "./how.css";
 
-/** What stands beside each part of the project told as its story: the question, the steps, what was found, and all that follows the graph. */
+/** What stands beside each part of the project told as its story: the question, the steps and what was found. What follows the graph says what it is by itself. */
 const NOTES: ReactNode[] = [
   "The question it set out to answer.",
   "What they did, in order.",
   <>
     The main result. Each day has two marks, one for each forecast. <span className="front-note-touch">Touch a day to read them.</span>
   </>,
-  "What else they found, what they’d do next, and the skills they used.",
 ];
 /** The same beside today's steps and bars. */
 const NOTES_NOW = ["The question it set out to answer.", "What they did, in order.", "The main result, with every value printed."];
@@ -66,7 +65,7 @@ export function How({ told = frontStory() }: { told?: boolean }) {
             </div>
           ))}
         </dl>
-        {told && <p className="front-fact">Some pages say “Confirmed by” and “Checked by exhbt”. They mean the same.</p>}
+        {told && <p className="front-fact">Some pages still say “Confirmed by” and “Checked by exhbt”.</p>}
       </section>
 
       <section aria-labelledby="not-checked" className="front-read-part">

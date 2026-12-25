@@ -93,6 +93,8 @@ test("a turn is drawn before what was found, never after it", () => {
   expect(late.finding).toEqual({ at: 2, lead: "Found it", more: [] });
   // One box alone: its turn has no line to sit on, and its words stand under what was found.
   expect(storyOf([{ step: "Found it", turn: "Then it broke", turnSaid: "It did." }]).finding!.more).toEqual(["Then it broke", "It did."]);
+  // A sentence that is the turn over again isn't said twice.
+  expect(storyOf([{ step: "a", turn: "On the second night it rained", turnSaid: "On the second night it rained." }, { step: "Found it" }]).steps[0]!.turn).toEqual({ words: "On the second night it rained", said: [] });
   expect(storyOf([])).toEqual({ steps: [], finding: null, next: [] });
   expect(finding!.lead).toContain("2.6%");
   expect(storyOf([{ step: "a" }, { step: "Found it" }, { step: " " }]).finding!.at).toBe(1);

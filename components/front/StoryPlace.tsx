@@ -25,7 +25,7 @@ const unbroken = (title: string) => title.split(/(\S+-\S+)/).map((w, i) => (i % 
  *              skills. Home shows the steps and the graph alone.
  *   marked     the step to put the highlighter on, by its words.
  *   heading    the level of its heading or headings, "h2" or "h3".
- *   notes      a line after each part: the question, the steps, what was found, and all that follows the graph. How to read an exhbt passes them,
+ *   notes      a line after each part: the question, the steps, what was found. How to read an exhbt passes them,
  *              and its own stylesheet (how.css) stands them beside the parts.
  *
  * Until stories and graphs are on for everyone, today's steps and bars stand here instead (Steps).
@@ -72,7 +72,6 @@ export function StoryPlace({ told = frontStory(), graph, whole = false, marked, 
             <Part kind="skills" label={copy.skills} word={copy.skills} heading={heading}>
               <Skills skills={POWER.skills} />
             </Part>
-            {note(3)}
           </>
         )}
       </StoryLine>

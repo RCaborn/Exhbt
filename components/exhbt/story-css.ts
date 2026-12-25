@@ -190,7 +190,7 @@ export const STORY_CSS = `
 .st .st-fig{padding-right:3px}
 .st .graph[data-line] :is(.gx-foot,.gx-each,.gx-says,.gx-more){font-size:12px;line-height:16px;margin-top:2px;padding-top:0;border:0}
 /* Five steps and all they can hold is the longest story there is. Its lines stand a little closer, and it is still one sheet. */
-.st .st-in:has(.st-steps>li:nth-child(5)) .st-part .st-d{padding:2px 0 0;line-height:16px}.st .st-in:has(.st-steps>li:nth-child(5)){--py:2px;--nx:4px;--turn:32px;--row:23px;--f:18px}.st .st-in:has(.st-steps>li:nth-child(5)) .graph[data-line] .gx-plot{margin-top:4px}.st .st-in:has(.st-steps>li:nth-child(5)) .st-turn .st-say{padding-bottom:2px}.st .st-in:has(.st-steps>li:nth-child(5)) .st-s{padding-block:2px 1px}
+.st .st-in:has(.st-steps>li:nth-child(5)) .st-part .st-d{padding:2px 0 0;line-height:16px}.st .st-in:has(.st-steps>li:nth-child(5)){--py:2px;--nx:4px;--turn:32px;--row:23px;--f:18px}.st .st-in:has(.st-steps>li:nth-child(5)) .graph[data-line] .gx-plot{margin-top:4px}.st .st-in:has(.st-steps>li:nth-child(5)) .st-turn .st-say{padding-bottom:2px}.st .st-in:has(.st-steps>li:nth-child(5)) .st-s{padding-block:2px 1px;font-size:13.5px}
 .st .graph[data-line] .gx-minis{margin-top:8px}
 }
 `.trim();

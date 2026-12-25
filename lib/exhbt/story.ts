@@ -76,6 +76,8 @@ export function countAt(words: readonly string[]): number {
   return words.findIndex((w, i) => number(i) && !YEAR.test(w) && !/^0[,.]?$/.test(w) && !range(i) && !UNIT.test(words[i + 1] ?? ""));
 }
 
+/** A sentence that only says the turn again adds nothing under it: "On the second night it rained" and "On the second night it rained." */
+const again = (turn: string, said: string) => bare(turn.trim()) === bare(said.trim());
 const turnOf = (s: FlowStep | undefined): ShownTurn | null => (s?.turn?.trim() ? { words: s.turn.trim(), said: text((s.turnSaid ?? "").trim()) } : null);
 
 /**
@@ -105,9 +107,9 @@ export function storyOf(flow: readonly FlowStep[], { axis = [], reflection = [] 
   else if (late) finding.more.push(late.words, ...(late.said.length ? [plain(late.said)] : []));
 
   const waiting = steps.find((s) => s.turn && s.turn.said.length === 0)?.turn;
-  if (!waiting) return { steps, finding, next: reflection };
-  const { why, next } = splitReflection(reflection, waiting.words);
-  waiting.said = why;
+  const { why, next } = waiting ? splitReflection(reflection, waiting.words) : { why: [], next: reflection };
+  if (waiting) waiting.said = why;
+  for (const { turn } of steps) if (turn && again(turn.words, plain(turn.said))) turn.said = [];
   return { steps, finding, next };
 }
 

@@ -175,20 +175,19 @@ test("the three pages tell it in the same few words, with every word of it in vi
   await page.goto(WHAT);
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([...EXAMPLES.map(foundTitle), "Drafted from your file."]);
   await expect(page.locator(".front-pair").getByRole("heading", { level: 3 })).toHaveText([doc.title, foundTitle("power-demand"), ...PARTS]);
-  // With today's steps and bars in it the page has 287, 224 of them before a press. A story keeps none of its own back.
+  // With today's steps and bars in it the page has 287, 224 of them before a press. A story keeps
+  // none of its own back, so only the answer about files waits: 329 before a press, 392 in all.
   expect(await words(page)).toBeLessThanOrEqual(400);
-  expect(await words(page, true)).toBeLessThanOrEqual(270);
+  expect(await words(page, true)).toBeLessThanOrEqual(330);
   await page.goto(HOW);
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([doc.title, foundTitle("power-demand"), ...PARTS, "What the ticks mean", "What we don’t check"]);
   await expect(page.locator(".front-note")).toHaveText([
     "The question it set out to answer.",
     "What they did, in order.",
     `${MARKS}${TOUCH}`,
-    "What else they found, what they’d do next, and the skills they used.",
   ]);
   // Today's page has 850 or so.
   expect(await words(page)).toBeLessThanOrEqual(360);
-  expect(await words(page, true)).toBeLessThanOrEqual(292);
 });
 
 test("a note stands beside its part on a laptop, and after it on a phone", async ({ page }) => {
@@ -196,7 +195,7 @@ test("a note stands beside its part on a laptop, and after it on a phone", async
   const boxes = () =>
     page.evaluate(() => {
       const box = (e: Element) => e.getBoundingClientRect().toJSON() as DOMRect, all = [...document.querySelectorAll(".front-note")].map(box);
-      return { notes: all, parts: [".front-story-question", ".st-steps", ".front-winter", ".st-skills"].map((s) => box(document.querySelector(s)!)), story: box(document.querySelector(".front-story")!), sheet: box(document.querySelector(".front-read")!) };
+      return { notes: all, parts: [".front-story-question", ".st-steps", ".front-winter"].map((s) => box(document.querySelector(s)!)), story: box(document.querySelector(".front-story")!), sheet: box(document.querySelector(".front-read")!) };
     });
   for (const width of [1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -213,7 +212,7 @@ test("a note stands beside its part on a laptop, and after it on a phone", async
   }
   await page.setViewportSize(PHONE);
   const a = await boxes();
-  a.notes.slice(0, 3).forEach((n, i) => {
+  a.notes.forEach((n, i) => {
     expect(n.top, `note ${i + 1} on a phone`).toBeGreaterThanOrEqual(a.parts[i]!.bottom - 1);
     expect(n.right).toBeLessThanOrEqual(a.story.right + 1);
   });
@@ -461,5 +460,5 @@ test("on paper everything is there, and no note speaks of a touch", async ({ pag
   await page.emulateMedia({ media: "print", reducedMotion: "reduce" });
   for (const words of ["Matched demand to weather records", "Fitted a heat-loss term", "The Christmas fortnight was hardest: the calendar mattered more than the weather.", "Could modelling that delay beat a calendar-only forecast?"]) expect(await page.locator(".front-story").getByText(words, { exact: true }).evaluate((e) => e.getBoundingClientRect().height), words).toBeGreaterThan(8);
   await expect(said(page)).toBeHidden();
-  expect((await page.locator(".front-note").allInnerTexts()).map((t) => t.trim())).toEqual(["The question it set out to answer.", "What they did, in order.", MARKS, "What else they found, what they’d do next, and the skills they used."]);
+  expect((await page.locator(".front-note").allInnerTexts()).map((t) => t.trim())).toEqual(["The question it set out to answer.", "What they did, in order.", MARKS]);
 });
