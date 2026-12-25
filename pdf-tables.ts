@@ -62,7 +62,7 @@ export type Found = {
 const CAPTION = /^\s*(?:table|tab\.)\s*(?:[A-Z]{0,2}[.-]?\d+(?:[.-]\d+){0,3}[a-z]?|[IVX]{1,5}|[A-Z])(?=$|[\s:.)|\u2013-])\s*[:.)|\u2013-]*\s*/i;
 const OTHER = /^\s*(?:fig(?:ure|\.)?|photo|plate|chart|box|listing|appendix)\s*[A-Z]?\d/i;
 const NOTE =
-  /^\s*(?:\(?\s*(?:notes?|source|sources|key|n\.?b\.?|adapted|data (?:from|source)|abbreviations?)\b|[*\u2020\u2021\u00a7]|p\s*[<=]|n\s*=)/i;
+  /^\s*(?:\(?\s*(?:(?:notes?|sources?|key|n\.?b|abbreviations?)\s*[:.]|note that\b|sources? (?:is|are|was|were)\b|(?:adapted|taken|data) from\b)|[*\u2020\u2021\u00a7]|p\s*[<=]|n\s*=)/i;
 const MOST_WORDS = 12_000;
 
 /* ---------------- numbers ---------------- */
@@ -980,6 +980,28 @@ const isProse = (s: string) => {
   const w = s.split(" ");
   return w.length >= 7 && w.filter((q) => /^[a-z]{2,}[,.;]?$/.test(q)).length >= w.length * 0.5;
 };
+/** Numbers so close that they came as one piece of text, under two headings that stand apart: two columns, if every row has a space there. */
+function parted(lines: Line[], segs: Seg[][], rows: readonly number[], i: number, from: number, cols: Col[]): void {
+  if (rows.length < 2) return;
+  for (let k = i - 1; k >= Math.max(from, i - 4); k--) {
+    const l = lines[k]!;
+    if (CAPTION.test(say(l.words)) || lines[k + 1]!.y - l.y > 2.6 * l.fs) return;
+    for (const [q, b] of segs[k]!.entries()) {
+      const a = segs[k]![q - 1],
+        c = a ? cols.findIndex((z, n) => n > 0 && a.x0 >= z.x0 - l.fs && a.x1 > z.x0 && b.x0 < z.x1) : -1;
+      if (!a || c < 0) continue;
+      const cuts = rows.flatMap((r) => {
+        const w = lines[r]!.words.filter((z) => z.x1 > cols[c]!.x0 && z.x0 < cols[c]!.x1),
+          at = w.findIndex((z, n) => n > 0 && z.x0 > a.x1 - 0.5 * l.fs && w[n - 1]!.x1 < b.x0 + 0.5 * l.fs && Math.abs(z.x0 - b.x0) < 1.2 * l.fs);
+        return at > 0 && numy(say(w.slice(0, at))) && numy(say(w.slice(at))) ? [[w[at - 1]!.x1, w[at]!.x0] as const] : [];
+      });
+      if (cuts.length < rows.length) continue;
+      const x1 = Math.max(...cuts.map((z) => z[0])),
+        x0 = Math.min(...cuts.map((z) => z[1]));
+      if (x1 < x0) cols.splice(c, 1, { x0: cols[c]!.x0, x1 }, { x0, x1: cols[c]!.x1 });
+    }
+  }
+}
 /** A name set to both edges of its cell has wide spaces, all alike, and a wider one before the first number. Its words are one name. */
 function spread(s: Seg[], fs: number): Seg[] {
   const k = s.findIndex(valueSeg);
@@ -1025,10 +1047,10 @@ function openTables(lines: Line[], at: Sheet): Found[] {
       }
       let shut = false;
       const all = [...words, ...l.words],
-        g = gutters(all).filter((q) => q.x1 - q.x0 >= least),
+        g = strips(all, [...rows.map((q) => segs[q]!), segs[j]!], least),
         mine = [...holes, ...gapsOf(j)].filter((q) => {
           const open = g.some(
-            (z) => z.x0 < q.x1 - 0.5 * least && z.x1 > q.x0 + 0.5 * least && Math.min(z.x1, q.x1) - Math.max(z.x0, q.x0) >= least * 0.95,
+            (z) => z.x0 < q.x1 && z.x1 > q.x0 && Math.min(z.x1, q.x1) - Math.max(z.x0, q.x0) >= Math.min(least, z.x1 - z.x0) * 0.95,
           );
           if (!open && !q.soft) shut = true;
           return open;
@@ -1073,6 +1095,7 @@ function openTables(lines: Line[], at: Sheet): Found[] {
     });
     if (beside.length && rows.every((r) => valueSeg(segs[r]![0]!)))
       cols.unshift({ x0: Math.min(...beside.map((q) => q.x0)), x1: Math.max(...beside.map((q) => q.x1)) });
+    parted(lines, segs, rows, i, from, cols);
     if (cols.length < 2) continue;
     const top = lines[rows[0]!]!,
       x0 = cols[0]!.x0,
@@ -1146,7 +1169,7 @@ function openTables(lines: Line[], at: Sheet): Found[] {
       cols,
       values,
       near(
-        [...full, ...edges].filter((y) => y > top.y && y < lines[end]!.y),
+        [...full, ...edges].filter((y) => y > lines[lead[0] ?? i]!.y && y < lines[end]!.y),
         2.5,
       ),
       at.known,
@@ -1260,9 +1283,24 @@ const valuesOf = (rows: readonly Laid[]) =>
     const v = rows.map((r) => r.text[c]!).filter((s) => s && !isLost(s));
     return v.length > 0 && v.filter(numy).length >= v.length * 0.6;
   });
+/** The strips wide enough to part two columns, and the narrow ones where a long name of one row all but reaches a wide number of another, if every row has room there. */
+function strips(words: readonly Word[], rows: readonly Seg[][], least: number): Col[] {
+  return gutters(words).filter(
+    (q) =>
+      q.x1 - q.x0 >= least ||
+      (q.x1 - q.x0 > 0.3 &&
+        rows.every((r) =>
+          r.every(
+            (s, k) =>
+              !(s.x0 < q.x0 + 0.01 && s.x1 > q.x1 - 0.01) &&
+              (k === 0 || r[k - 1]!.x1 > q.x0 + 0.01 || s.x0 < q.x1 - 0.01 || s.x0 - r[k - 1]!.x1 >= least),
+          ),
+        )),
+  );
+}
 /** The columns: what stands between the strips left open. A strip that never showed as wide as the room between two cells counts only between numbers. */
 function colsOf(words: readonly Word[], rows: readonly Seg[][], least: number): Col[] {
-  const g = gutters(words).filter((q) => q.x1 - q.x0 >= least),
+  const g = strips(words, rows, least),
     holes = rows.flatMap((r) => r.slice(1).map((s, k) => ({ x0: r[k]!.x1, x1: s.x0 })));
   const open = g.filter((q) => {
     if (holes.some((z) => z.x0 < q.x1 && z.x1 > q.x0)) return true;
@@ -1286,6 +1324,54 @@ function colsOf(words: readonly Word[], rows: readonly Seg[][], least: number): 
 
 /* ---------------- a page in two columns ---------------- */
 
+/** Two tables side by side: each with its own words over it, or its own ruled lines. */
+function beside(lines: Line[], h: readonly Rule[]): Line[][] {
+  const at: { x: number; k: number }[] = [];
+  for (const [k, l] of lines.entries()) {
+    const s = segsOf(l),
+      q = s.findIndex((z, n) => n > 0 && CAPTION.test(z.s) && /^\S+\s+\S+\s*\S/.test(z.s));
+    if (q > 0) at.push({ x: s[q]!.x0 - 0.5 * l.fs, k });
+  }
+  for (const r of h)
+    for (const q of h)
+      if (Math.abs(q.at - r.at) < 1.5 && q.a > r.b + 4) {
+        const k = lines.findIndex((l) => l.y > r.at);
+        if (k > 0) at.push({ x: (r.b + q.a) / 2, k });
+      }
+  for (const { x, k } of at) {
+    const apart = (l: Line) => {
+        const p = l.words.findLast((w) => w.x0 < x),
+          q = l.words.find((w) => w.x0 >= x);
+        return !p || !q || (p.x1 < x && q.x0 - p.x1 > 0.7 * l.fs);
+      },
+      near1 = (a: number, b: number) => !!lines[a] && !!lines[b] && lines[b]!.y - lines[a]!.y < 3.2 * lines[a]!.fs;
+    let a = k,
+      b = k;
+    if (!apart(lines[k]!)) continue;
+    while (a > 0 && near1(a - 1, a) && apart(lines[a - 1]!)) a--;
+    while (b + 1 < lines.length && near1(b, b + 1) && apart(lines[b + 1]!)) b++;
+    const y0 = lines[a]!.y - lines[a]!.fs,
+      y1 = lines[b]!.y + lines[b]!.fs,
+      side = (left: boolean) =>
+        lines
+          .slice(a, b + 1)
+          .map((l) => ({ ...l, words: l.words.filter((w) => w.x0 < x === left) }))
+          .filter((l) => l.words.length),
+      two = [side(true), side(false)],
+      here = h.filter((r) => r.at > y0 && r.at < y1);
+    if (here.some((r) => r.a < x - 6 && r.b > x + 6)) continue;
+    // Each half is a table of its own, with its first column and its own headings.
+    if (!two.every((s) => s.filter((l) => isData(segsOf(l))).length > 1)) continue;
+    const words = two.map((s) => s.filter((l) => segsOf(l).length > 1).flatMap((l) => l.words)),
+      named = two.every((s) => s.some((l) => CAPTION.test(say(l.words)))),
+      own = two.every((_, n) =>
+        here.some((r) => r.a < Math.min(...words[n]!.map((w) => w.x0)) + 6 && r.b > Math.max(...words[n]!.map((w) => w.x1)) - 6),
+      );
+    if (!named && !own) continue;
+    return [lines.slice(0, a), ...two, ...beside(lines.slice(b + 1), h)].filter((l) => l.length);
+  }
+  return [lines];
+}
 /** Lines of a page set in two columns are read a column at a time. The rest of the page stays as it is. */
 export function zones(lines: Line[], h: readonly Rule[]): Line[][] {
   const words = lines.flatMap((l) => l.words);
@@ -1581,7 +1667,11 @@ export async function readPages(pdf: Pdf, OPS: Ops, file: string): Promise<PdfTe
       found.push(...pageTables(lines, { page: p + 1, drawn: drawnOf(list, OPS, way), known }));
     }
   }
-  for (const t of found) if (t.first && !t.caption) t.caption = hanging(pages[t.parts[0]!.page - 2], apart);
+  for (const t of found) {
+    const before = (pages[t.parts[0]!.page - 2]?.[0]?.lines ?? []).filter((l) => !apart.has(l));
+    if (t.first && !t.heads) stranded(t, before, known);
+    if (t.first && !t.caption) t.caption = hanging(before);
+  }
   const whole: Found[] = [];
   for (const t of found) {
     const a = whole.at(-1);
@@ -1687,7 +1777,7 @@ function pageTables(lines: Line[], at: Sheet): Found[] {
   const got = gridTables(lines, at),
     inGrid = new Set(got.flatMap((t) => [...t.parts[0]!.took])),
     free = lines.map((l) => ({ ...l, words: l.words.filter((w) => !inGrid.has(w.i)) })).filter((l) => l.words.length);
-  const split = zones(free, at.drawn.h);
+  const split = zones(free, at.drawn.h).flatMap((z) => beside(z, at.drawn.h));
   for (const z of split) if (z.length) got.push(...openTables(z, at));
   got.sort((a, b) => a.box.y0 - b.box.y0 || a.box.x0 - b.box.x0);
   const taken = new Set<Line>(),
@@ -1711,9 +1801,25 @@ function pageTables(lines: Line[], at: Sheet): Found[] {
     return t.cells.length > t.heads + 1 || t.first || t.last;
   });
 }
+/** The headings left behind at the foot of the page before, with the words that name the table over them. */
+function stranded(t: Found, before: Line[], known: Set<string>): void {
+  const l = before.slice(-6),
+    k = l.findLastIndex((q) => CAPTION.test(say(q.words))),
+    own = l.slice(k + 1);
+  if (k < 0 || !own.length || own.some((q) => isData(segsOf(q)) || !fits(cutAt(q, t.cols), t.cols, q.fs))) return;
+  if (!own.some((q) => cutAt(q, t.cols).length > 1)) return;
+  const made = headingOf(own, t.cols, [], known);
+  if (made.doubt) return;
+  t.cells = [...made.rows, ...t.cells];
+  t.heads = made.rows.length;
+  t.merged = made.merged;
+  delete t.loose;
+  t.caption ??= say(l[k]!.words);
+  t.parts.unshift({ page: t.parts[0]!.page - 1, took: new Set(piecesOf(own.flatMap((q) => q.words))) });
+}
 /** The caption left behind at the foot of the page before. */
-function hanging(before: { lines: Line[] }[] | undefined, apart: Set<Line>): string | undefined {
-  const l = (before?.[0]?.lines ?? []).filter((q) => !apart.has(q)).slice(-4),
+function hanging(before: Line[]): string | undefined {
+  const l = before.slice(-4),
     k = l.findLastIndex((q) => CAPTION.test(say(q.words)));
   return k < 0 || l.slice(k).some((q, i, a) => segsOf(q).length > 2 || (i > 0 && q.y - a[i - 1]!.y > 1.7 * q.fs))
     ? undefined
