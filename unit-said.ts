@@ -15,7 +15,7 @@ const APART = /^(?:per|an?|each|every|first|last|second|third|other|this|same|tw
 export function saysUnit(name: string, unit?: string): boolean {
   const n = squash(name), u = squash(unit ?? "").replace(/^(?:measured |given )?in\s+/i, ""); if (!u || !n) return false;
   // The mark itself: "Weight (g/m\u00b2)", "Share, %", "\u00a3 a week".
-  if (/[^\p{L}\s]/u.test(u) ? n.toLowerCase().includes(u.toLowerCase()) && !/[\p{L}]/u.test(`${/^[\p{L}]/u.test(u) ? n[n.toLowerCase().indexOf(u.toLowerCase()) - 1] ?? "" : ""}`) : new RegExp(`(^|[^\\p{L}])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^\\p{L}])`, "u").test(n.toLowerCase())) return true;
+  if (/[^\p{L}\s]/u.test(u) ? n.toLowerCase().includes(u.toLowerCase()) && !/[\p{L}]/u.test(`${/^[\p{L}]/u.test(u) ? n[n.toLowerCase().indexOf(u.toLowerCase()) - 1] ?? "" : ""}`) : new RegExp(`(^|[^\\p{L}])${u.toLowerCase()}($|[^\\p{L}])`, "u").test(n.toLowerCase())) return true;
   const has = wordsIn(n), said = (w: string): boolean => {
     const ws = wordsIn(w.replace(/\+/g, " ")); if (!ws.length) return false; const at = has.findIndex((_, i) => ws.every((x, k) => has[i + k] === x)); if (at < 0) return false;
     // "Runs per minute" is counted in runs, and "Speed in the first second" in no seconds.
