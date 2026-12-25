@@ -110,7 +110,11 @@ test("the thirds form: what it is offered for, what it draws and says, and what 
     /* an edit */
     const g = all.wards!.g!,
       next = recounted(edited(g, { part: "a", row: 0, to: 80 }));
-    is("a case put out of true leaves the picture and is counted out loud", /Alder no longer adds up/.test(seen(next)), seen(next));
+    is(
+      "a case put out of true leaves the picture, and the page says why to whoever reads it",
+      /Alder isn.t drawn because its three parts don.t add up to 100%/.test(seen(next)),
+      seen(next),
+    );
     is("and the count in the title follows", /8 of the 11/.test(title(next)), title(next));
     void read;
   }

@@ -24,6 +24,16 @@ async function put(request: APIRequestContext, look: string, docs: Record<string
 }
 const plainOf = (id: string) => ({ ...sectionOf(id), recipe: undefined });
 const main = (page: Page) => page.locator(".graph .gx-plot[data-main]");
+/** All a reader has of the graph without a press, in one line: the words and numbers written on the drawing, and the line under it. Where the drawing says it all, as on a wide page, that line is empty. */
+const inView = (page: Page) =>
+  page.locator(".graph").evaluate((g) =>
+    [...g.querySelectorAll(".gx-plot[data-main] text, .gx-foot [data-said]")]
+      .filter((t) => { const b = t.getBoundingClientRect(); return b.width > 0 && b.height > 0; })
+      .map((t) => (t as HTMLElement).innerText ?? t.textContent)
+      .join(" ").replace(/\s+/g, " "),
+  );
+/** What each graph can't do without: the names of what is compared and the numbers the title is about, at any width. */
+const SAYS = { "08": ["Before the card", "\u00a3447.83", "With the card", "\u00a3468.64"], "03": ["28 day", "7 day", "Design strength", "40 N/mm\u00b2", "Lowest mean", "34.3 N/mm\u00b2"] };
 const nothingPastTheEdge = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 test.describe("a graph from a person's own rows", () => {
@@ -75,7 +85,9 @@ test.describe("a graph from a person's own rows", () => {
         await main(page).scrollIntoViewIfNeeded();
         await expect(page.locator(".graph .gx-tip")).toBeAttached();
         expect(Math.abs((await foot()) - before), `${key} at ${width}`).toBeLessThanOrEqual(1);
-        await expect(page.locator(".graph [data-said]")).toBeVisible();
+        const says = await inView(page);
+        for (const t of SAYS[key === "card" ? "08" : "03"]) expect(says, `${key} at ${width}`).toContain(t);
+        if (width === 390) await expect(page.locator(".graph [data-said]")).toBeVisible();
       }
   });
 
@@ -120,7 +132,9 @@ test.describe("a graph from a person's own rows", () => {
       await page.goto(at.page("card"));
       await expect(main(page).locator("svg:visible")).toHaveCount(1);
       await expect(page.getByText("Before the card").locator("visible=true").first()).toBeVisible();
-      await expect(page.locator(".graph [data-said]")).toBeVisible();
+      const says = await inView(page);
+      for (const t of SAYS["08"]) expect(says, `${width}`).toContain(t);
+      if (width === 390) await expect(page.locator(".graph [data-said]").locator("visible=true").first()).toBeVisible();
       await expect(page.getByRole("button", { name: "See the numbers" })).toHaveCount(0);
       await page.context().close();
     }

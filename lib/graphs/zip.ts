@@ -17,7 +17,9 @@ export type Zip = {
 };
 export async function openZip(bytes: Uint8Array): Promise<Zip> {
   const n = zipEntryCount(bytes);
-  if (n === null || n > READ_LIMITS.zipEntries) throw new TooBig("This file holds more parts than a real one does.");
+  // Without its list of parts it is cut short, or something else under this name. That is a file nobody can read, and no big one.
+  if (n === null) throw new Error("no list of parts");
+  if (n > READ_LIMITS.zipEntries) throw new TooBig("This file holds more parts than a real one does.");
   const zip = await JSZip.loadAsync(bytes);
   const parts = (name: string, cap: number) => {
     const e = zip.file(name);

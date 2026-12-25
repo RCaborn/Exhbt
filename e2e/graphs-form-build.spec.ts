@@ -33,6 +33,35 @@ test("the build form: what it is offered for, what it draws and says, and what i
     fact = (k: string, key: string) => form.facts(read(g(k))).find((f) => f.key === key)?.value;
 
   /* what is read out of each table */
+  {
+    const ways = async (a: string, b: string) => {
+      const m = await material(
+        "gate.csv",
+        [
+          ["Site", a, b],
+          ["Main", 812, 301],
+          ["Law", 330, 287],
+          ["Music", 140, 61],
+          ["Health", 420, 390],
+          ["Total", 1702, 1039],
+        ],
+        "# The gate\n\nMain was the busiest site.",
+      );
+      return m.tables.map((t) => wayOf(t, m)).find(Boolean) ?? null;
+    };
+    for (const [a, b] of [
+      ["Before 5pm", "After 5pm"],
+      ["Before 17:00", "After 17:00"],
+      ["Before noon", "After noon"],
+    ] as const)
+      is(`"${a}" and "${b}" are two parts of a day, and nothing went from one to the other`, (await ways(a, b)) === null);
+    for (const [a, b] of [
+      ["Before", "After"],
+      ["Before the move", "After the move"],
+      ["Before", "After 6 weeks"],
+    ] as const)
+      is(`near miss: "${a}" and "${b}" are a change`, (await ways(a, b)) !== null);
+  }
   is(
     "a cost that rose takes away, and income that fell takes away too",
     step("hall", "Heating") === -3650 && step("hall", "Grants") === -3000 && step("hall", "Events") === 2330 && way("hall").gap === 0,

@@ -21,12 +21,14 @@ export const CSS = `${GRAPH_CSS}
 .graph [data-ready] .graph-see{visibility:visible}
 .graph-see:focus-visible{outline:2px solid var(--g-focus);outline-offset:3px}
 @media screen{.graph-see[aria-expanded=true]+.gx-sr{position:static;width:auto;height:auto;margin-top:14px;overflow-x:auto;clip-path:none;white-space:normal}}
+.graph .gx-sr{overflow-wrap:break-word}
 .graph .gx-sr table{border-collapse:collapse;min-width:100%;font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums}
 .graph .gx-sr caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .graph .gx-sr th[scope=row]{min-width:9em}
 .graph .gx-sr :is(th,td){padding:8px 16px 8px 0;border-bottom:1px solid var(--g-grid);text-align:left;vertical-align:top;font-weight:400}
 .graph .gx-sr :is(thead,[data-head]) th{color:var(--g-muted)}
 .graph .gx-sr [data-head] th{padding-top:24px}
+.graph .gx-plot[data-as-sent]{transform-origin:0 0}
 .graph .gx-more summary{min-height:44px;align-content:center}
 .graph .gx-sr :focus-visible{outline:2px solid var(--g-focus)}
 .gx-jumps[data-held]{visibility:hidden}
@@ -39,4 +41,4 @@ export const CSS = `${GRAPH_CSS}
 @media (scripting:none){.graph .gx-plot>[data-size]>.gx{height:auto}.graph-see,.gx-jumps[data-held]{display:none}.graph .gx-plot>[data-size]:not(:only-child)>.gx{width:min(100%,var(--w-size))}.graph [data-size=phone]{--w-size:425px}.graph [data-size=mid]{--w-size:624px}.graph [data-size=wide]{--w-size:864px}}
 @media (prefers-contrast:more){.graph{--g-strong:var(--g-strong-more)!important;--g-soft:var(--g-soft-more)!important}}
 @media (forced-colors:active){.graph{${READER_VARS}}.graph .gx-tip i{forced-color-adjust:none}}
-@media print{.graph{${onPaper};--g-strong:var(--g-strong-paper)!important;--g-soft:var(--g-soft-paper)!important;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}.graph-see,.gx-jumps,.graph .gx-more summary{display:none}.graph .gx-foot,.graph .gx-foot p,.graph .gx-more{font-size:11px}.graph .gx-foot{margin-top:10px;padding-top:7px}.graph .gx-more ul{padding:0;list-style:none}.graph .gx-more li{display:inline}.graph .gx-more li::after{content:" "}.graph[data-line] :is(.gx-says,.gx-each){display:inline}.graph[data-line] .gx-says::after{content:". "}}`;
+@media print{.graph{${onPaper};--g-strong:var(--g-strong-paper)!important;--g-soft:var(--g-soft-paper)!important;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}.graph .gx-plot[data-as-sent]{width:auto!important;transform:none!important}.graph-see,.gx-jumps,.graph .gx-more summary{display:none}.graph .gx-foot,.graph .gx-foot p,.graph .gx-more{font-size:11px}.graph .gx-foot{margin-top:10px;padding-top:7px}.graph .gx-more ul{padding:0;list-style:none}.graph .gx-more li{display:inline}.graph .gx-more li::after{content:" "}.graph[data-line] :is(.gx-says,.gx-each){display:inline}.graph[data-line] .gx-says::after{content:". "}}`;

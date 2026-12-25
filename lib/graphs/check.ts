@@ -1674,19 +1674,7 @@ export function bySimple(m: Settled, misses: Miss[] = [], pick?: Pick): Outcome 
 }
 /** Nothing the write-up says it found can be seen in the files, so nothing is drawn. One question, and up to three small graphs of what is there. */
 function nothingYet(m: Settled, misses: Miss[]): Outcome {
-  const seen = new Set<string>(),
-    options: Graph[] = [];
-  for (const v of m.views) {
-    const t = tableOf(m, v.table)!,
-      k = `${v.y[0]}|${v.by ?? v.x ?? ""}`;
-    if (options.length > 2 || !v.mark || (t.from.kind === "doc-table" && !t.made) || seen.has(k)) continue;
-    seen.add(k);
-    const g = compose(m, v, { origin: "code", ids: m.ids });
-    if (g.recipe.form !== "nothing" && looseGap(m, g.recipe.title, v.mark)) g.recipe.unclear = true;
-    readable(g.recipe, t);
-    g.recipe = RecipeSchema.parse(g.recipe);
-    options.push(g);
-  }
+  const options = smallOnes(m, false);
   return {
     graph: null,
     origin: "none",
@@ -1694,6 +1682,23 @@ function nothingYet(m: Settled, misses: Miss[]): Outcome {
     questions: [options.length ? "Which of these shows your result?" : "What did you find, in one sentence with its number?"],
     ...(options.length ? { options } : {}),
   };
+}
+/** Up to three small graphs of what the files hold. The write-up's own tables are in it for a reader already, so they count only where a person has handed one over for a graph (`written`). */
+export function smallOnes(m: Settled, written: boolean): Graph[] {
+  const seen = new Set<string>(),
+    options: Graph[] = [];
+  for (const v of m.views) {
+    const t = tableOf(m, v.table)!,
+      k = `${v.y[0]}|${v.by ?? v.x ?? ""}`;
+    if (options.length > 2 || !v.mark || (!written && t.from.kind === "doc-table" && !t.made) || seen.has(k)) continue;
+    seen.add(k);
+    const g = compose(m, v, { origin: "code", ids: m.ids });
+    if (g.recipe.form !== "nothing" && looseGap(m, g.recipe.title, v.mark)) g.recipe.unclear = true;
+    readable(g.recipe, t);
+    g.recipe = RecipeSchema.parse(g.recipe);
+    options.push(g);
+  }
+  return options;
 }
 /** Whether a graph the engine chose for itself has the number that was asked for on it. "The 4 mm sink ran coolest, at 60.6" says nothing over a picture of the 2 mm one. */
 const prints = (m: Settled, g: Graph, s: Said) =>

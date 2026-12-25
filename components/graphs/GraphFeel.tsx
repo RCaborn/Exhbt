@@ -22,9 +22,10 @@ const answer = (e: Event, plot?: HTMLElement) => {
  * stays for good if the script can't load.
  *
  * Nothing on the page moves when the two change places. Below the window the script draws at the box's exact
- * width. In view it keeps to the width on show, and headroom it adds or drops comes out of the gap over the
- * plot. Where that gap is too small, the server's drawing goes back. Either way the exact width waits until the
- * graph is below the window or the window changes size.
+ * width. In view it draws what the server drew, at the width on show and by the server's own letter widths
+ * (`data-as-sent`, draw/feel.ts), and shrinks it as the page did where the box is narrower. If its height differs
+ * even so, the difference comes out of the gap over the plot, and where that gap is too small the server's drawing
+ * goes back. The exact width waits until the graph is below the window or the window changes size.
  *
  * A graph with too many rows to go in the page has `rowsUrl` instead: the script and the rows are fetched the first time a
  * reader touches it, and what the hand did last is then answered. With `rowsUrl` null there is nowhere to fetch them, so
@@ -50,7 +51,12 @@ export function GraphFeel({ graph, rowsUrl, children }: { graph: Checked; rowsUr
       const said = el.querySelector("[data-said]"), words = said?.innerHTML ?? "", html = sent.innerHTML, was = plots().map((p) => p.offsetHeight), pin = !moving && !below();
       if (pin) for (const p of plots()) {
         const shown = [...p.children].find((c) => (c as HTMLElement).offsetWidth)?.querySelector("svg");
-        if (shown) p.style.width = `${Math.min(shown.viewBox.baseVal.width, p.clientWidth)}px`;
+        if (!shown) continue;
+        const wide = shown.viewBox.baseVal.width, k = p.clientWidth / wide;
+        p.dataset.asSent = String(wide);
+        p.style.width = `${wide}px`;
+        // A drawing wider than its box is shown whole, in the middle of the height it has (css.ts).
+        if (k < 1) p.style.transform = `translateY(${(shown.viewBox.baseVal.height * (1 - k)) / 2}px) scale(${k})`;
       }
       sent.querySelector("[data-held]")?.remove();
       stop = feel(el, rows);
@@ -59,14 +65,18 @@ export function GraphFeel({ graph, rowsUrl, children }: { graph: Checked; rowsUr
       if (gaps.every((g) => g >= 0)) return plots().forEach((p, i) => (p.style.marginTop = `${gaps[i]}px`));
       stop();
       stop = undefined;
-      sent.innerHTML = html;
+      sent.innerHTML = html; // The plots in it are new, with nothing of the above on them.
       // The small print can stand apart from the drawing (LineGraph), and the script had changed it.
       if (said?.isConnected) said.innerHTML = words;
     };
     const quietly = (moving = false) => start(moving).catch(() => (busy = false));
     /** Out of sight, or moving anyway: the exact width, and the script if it had to wait. */
     const settle = (moving = false) => {
-      if (stop) plots().forEach((p) => p.removeAttribute("style"));
+      if (stop) plots().forEach((p) => {
+        p.removeAttribute("style");
+        p.removeAttribute("data-as-sent");
+        p.dispatchEvent(new Event("gx-exact"));
+      });
       else if (reached) quietly(moving);
     };
 
