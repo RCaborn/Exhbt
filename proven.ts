@@ -117,8 +117,8 @@ export function rightNouns(g: Checked, m: Material): Checked {
   const bad = NOUNS.some((k) => wrong(names[k])) || NOUNS.some((k) => wrong(set[k]));
   const unheld = !!r.holds && !holdsProven(r.holds, g, m);
   if (!bad && !unheld) return g;
-  // An answer that is a word is a record of the file, and a number is a reading.
-  const one = counting(g) ? "record" : "reading";
+  // An answer that is a word is a record of the file, a number is a reading, and a line through many of them is a line.
+  const one = counting(g) ? "record" : said.some((s) => /\b(?:an?|one) line each\b/i.test(s)) ? "line" : "reading";
   if (wrong(names.row) || wrong(names.rows)) {
     if (r.small && r.small !== "points") {
       delete names.row;

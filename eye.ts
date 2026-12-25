@@ -1,3 +1,4 @@
+import { offersOf } from "./offers";
 import { z } from "zod";
 import { drawn, plural, rowsOf, type Checked } from "./draw";
 import { figure } from "./draw/figure";
@@ -86,36 +87,61 @@ type Num = { row: string; v: number; dp: number };
 const copied = (plan: EyePlan): Num[] =>
   plan.rows.flatMap((r) =>
     r.values.flatMap((t) => {
-      const s = /[-\u2212]?\d[\d,]*(?:\.\d+)?/.exec(t)?.[0].replace(/,/g, "").replace("\u2212", "-");
-      return s ? [{ row: r.name, v: Number(s), dp: s.split(".")[1]?.length ?? 0 }] : [];
+      const s = /[-\u2212]?\d[\d,]*(?:\.\d+)?(?:e[-+]?\d+)?/i.exec(t)?.[0].replace(/,/g, "").replace("\u2212", "-").toLowerCase(),
+        [digits, ten] = s?.split("e") ?? [];
+      return s ? [{ row: r.name, v: Number(s), dp: (digits!.split(".")[1]?.length ?? 0) - Number(ten ?? 0) }] : [];
     }),
   );
-/** Whether the records of a picture give a copied number back, as their average or their middle, in the group or at the step the plan gave it for. A special kind works its own numbers out, and those are asked. */
-function givesBack(g: Checked): (n: Num) => boolean {
-  const near = (n: Num, v: number) => Math.abs(v - n.v) <= 0.5001 * 10 ** -n.dp,
-    form = formOf(g.recipe.form);
-  if (form) {
-    const facts = form.facts(read(g)).map((f) => f.value);
-    return (n) => facts.some((v) => near(n, v));
-  }
+const near = (n: Num, v: number) => Math.abs(v - n.v) <= 0.5001 * 10 ** -n.dp;
+/** The average and the middle of each group and each step of a picture's records, with the group's or the step's name. */
+function middles(g: Checked): { name: string; all: number[] }[] {
   const d = rowsOf(g),
     col = (n?: string) => d.cols.find((c) => c.name === n),
-    [by, x] = [col(g.recipe.by), col(g.recipe.x)],
-    called = (c: typeof by, i: number) => clean(c?.levels?.[c.v?.[i] ?? -1] ?? ""),
+    // A special kind keeps its records under names of its own, so there each column of names or steps may be the one that groups them.
+    by = formOf(g.recipe.form) ? d.cols.filter((c) => c.v) : [col(g.recipe.by), col(g.recipe.x)],
+    called = (c: (typeof by)[number], i: number) => clean(c?.levels?.[c.v?.[i] ?? -1] ?? ""),
     groups = new Map<string, number[]>();
-  for (const y of d.cols.filter((c) => g.recipe.y.includes(c.name) && c.v))
+  for (const y of d.cols.filter((c) => c.v && !c.levels && (formOf(g.recipe.form) || g.recipe.y.includes(c.name))))
     y.v!.forEach((v, i) => {
       if (v === null) return;
-      const [a, b] = [called(by, i), called(x, i)];
-      for (const key of new Set([`${a}|`, `${b}|`, `${a}|${b || x?.v?.[i]}`, `${b}|${a}`]))
-        groups.set(key, [...(groups.get(key) ?? []), v / 10 ** (y.dp ?? 0)]);
+      const names = by.map((c) => called(c, i)),
+        steps = by.map((c, k) => names[k] || `${c?.v?.[i] ?? ""}`);
+      for (const [k, name] of names.entries())
+        for (const key of new Set([`${name}|${k}`, ...steps.flatMap((s, q) => (q === k ? [] : [`${name}|${k}|${q}|${s}`]))]))
+          groups.set(`${key}|${y.name}`, [...(groups.get(`${key}|${y.name}`) ?? []), v / 10 ** (y.dp ?? 0)]);
     });
-  const middles = [...groups].map(([key, l]) => {
+  return [...groups].map(([key, l]) => {
     const s = [...l].sort((a, b) => a - b),
       half = s.length >> 1;
     return { name: key.split("|")[0]!, all: [l.reduce((a, b) => a + b, 0) / l.length, s.length % 2 ? s[half]! : (s[half - 1]! + s[half]!) / 2] };
   });
-  return (n) => middles.some((q) => q.name === clean(n.row) && q.all.some((v) => near(n, v)));
+}
+/** Whether the records of a picture give a copied number back, as their average or their middle, in the group or at the step the plan gave it for. A special kind works its own numbers out, and those are asked. */
+function givesBack(g: Checked): (n: Num) => boolean {
+  const form = formOf(g.recipe.form),
+    facts = form ? form.facts(read(g)).map((f) => f.value) : [],
+    mid = form ? [] : middles(g);
+  return (n) => facts.some((v) => near(n, v)) || mid.some((q) => q.name === clean(n.row) && q.all.some((v) => near(n, v)));
+}
+/**
+ * Whether a special picture is of what the plan measures. It is when it draws the very column the plan names. Otherwise it is when at least half of the
+ * plan's own numbers are among those of its columns, or come back as the averages or the worked-out numbers of the picture.
+ */
+function measures(material: Material, plan: EyePlan, o: Offer, g: Checked): boolean {
+  const own = material.tables.find((t) => t.id === plan.file.table),
+    y = own?.cols.find((c) => c.name === plan.file.y),
+    parts = [...Object.values(o.parts), ...(o.view?.y ?? [])];
+  if (y && parts.includes(y.name)) return true;
+  const wanted = y?.num ? [...y.num].filter(Number.isFinite).map((v) => ({ row: "", v, dp: y.dp ?? 0 })) : copied(plan),
+    held = material.tables
+      .filter((t) => t.id === o.table)
+      .flatMap((t) => t.cols.filter((c) => parts.includes(c.name)).flatMap((c) => [...(c.num ?? [])])),
+    facts =
+      formOf(g.recipe.form)
+        ?.facts(read(g))
+        .map((f) => f.value) ?? [],
+    all = [...held, ...facts, ...middles(g).flatMap((q) => q.all)].filter(Number.isFinite);
+  return wanted.length > 0 && wanted.filter((n) => all.some((v) => near(n, v))).length * 2 >= wanted.length;
 }
 /** A plan as the older half of the engine reads one. */
 function inOldWords(plan: EyePlan) {
@@ -132,18 +158,21 @@ function inOldWords(plan: EyePlan) {
     strong: plan.strong.slice(0, 2),
     limit: { value: "", name: "", on: "" },
     title: plan.title,
-    note: plan.note,
+    // A note is about one mark of the picture that was asked for, and another picture may not have that mark.
+    note: { text: "", on: "", at: "" },
     tested: plan.tested,
     file: { table: "", form: "", x: "", y: [] as string[], by: "" },
   };
 }
-/** The special pictures that Haiku named by their codes. */
+/** The special pictures that Haiku named by their codes, where they are of what the plan measures. */
 function named(material: Material, paper: Paper, plan: EyePlan): Checked[] {
+  const offers = plan.also?.length ? offersOf(material) : [];
   return (plan.also ?? []).slice(0, 2).flatMap((code) => {
-    const old = inOldWords(plan),
-      made = graphOf(material, paper, { ...old, file: { ...old.file, form: code } }),
-      g = made.every ?? made.plain;
-    return g ? [g] : [];
+    const o = offers.find((q) => q.id === code),
+      old = inOldWords(plan),
+      made = o && graphOf(material, paper, { ...old, file: { ...old.file, form: code } }),
+      g = made?.every ?? made?.plain;
+    return o && g && measures(material, plan, o, g) ? [g] : [];
   });
 }
 /** The numbers a person copied, with every record behind them drawn: only where the rows of a file give each of those very numbers back. A picture as asked that draws its records already needs no second one. */
@@ -209,7 +238,6 @@ function special(material: Material, plan: EyePlan, c: Columns | null): Checked[
     strong: plan.strong.slice(0, 2),
     measure: plan.measure,
     ...(plan.tested ? { tested: plan.tested } : {}),
-    ...(plan.note.text ? { note: { text: plan.note.text, on: plan.note.on } } : {}),
   };
   const fits = (o: Offer): boolean => {
     const used = Object.values(o.parts),

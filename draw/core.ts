@@ -480,7 +480,8 @@ export function markSaid(g: Checked, marks: Marks = marksOf([]), heard = false):
 }
 /** What is counted and what each is drawn as: "54 swimmers in 3 age bands, one dot for each age band." The page prints it and a screen reader hears the same. "One dot each" is said only of dots that are each one reading: over averages the line says that they are, or no more than how many there are. */
 export function counts(g: Checked, n: number, short: boolean | "least" = false, always = false, marks: Marks = marksOf([])): string {
-  const t = saidOnly(counted0(g, n, short, always, marks), g.recipe.hushed),
+  // "11 lines, a line each" says it twice.
+  const t = saidOnly(counted0(g, n, short, always, marks).replace(/( lines?), (?:a|one) line each\b/, "$1"), g.recipe.hushed),
     o = marks.whisk ? rowsOf(g).cols.find((c) => c.name === g.recipe.y[0])?.out : undefined;
   return o ? saidOnly(whiskerSaid(o, t, short, g.recipe.small === "run", g.recipe.each === "median" ? "median" : "average"), g.recipe.hushed) : t;
 }
@@ -537,7 +538,7 @@ function counted0(g: Checked, n: number, short: boolean | "least", always: boole
       lines && !own
         ? `${many}${by === "kind" ? "" : ","} ${by === "kind" ? `in ${number(lines)} lines` : `one line for each ${by}`}.`
         : lines
-          ? /* "3 lines, one line each" says it twice. */ `${number(lines)} ${rows(lines)}${/^lines?$/i.test(rows(lines)) ? "" : ", one line each"}.`
+          ? `${number(lines)} ${rows(lines)}, one line each.`
           : r.small === "pair"
             ? `${many}, one line${one1}.`
             : r.small === "sides"
