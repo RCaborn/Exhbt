@@ -67,7 +67,7 @@ export const lineSeenAt = (page: Page): Promise<number> =>
       return Math.round(((r.x + r.width / 2) / document.documentElement.clientWidth) * 1000) / 10;
     });
 /** The looks the view offers, by name, in order. */
-export const looksIn = (page: Page): Promise<string[]> => view(page).getByRole("radio").evaluateAll((els) => els.map((e) => e.closest("label")!.textContent!.trim()));
+export const looksIn = (page: Page): Promise<string[]> => view(page).getByRole("radio").evaluateAll((els) => els.map((e) => e.closest("label")!.innerText.trim()));
 
 /** Both pages are drawn, with this look the one being tried, and nothing is still coming. */
 export async function bothDrawn(page: Page, look = "plate") {

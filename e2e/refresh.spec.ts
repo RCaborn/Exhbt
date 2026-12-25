@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page, Route } from "@playwright/test";
 import { STRIP_COOKIE } from "../components/portfolio-editor/bar/strip-cookie";
 import { themeById } from "../lib/every-theme";
+import { LOOK_NOT_SAVED } from "../lib/plan-rules";
 import { withLinks, NORTHFIELD } from "./fixtures/job-links";
 import { FULL, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { tilePage } from "./fixtures/tiles/pages";
@@ -456,6 +457,23 @@ test.describe("Trying a new look on", () => {
     expect(await sentToVisitor(request, `/p/${f.username}`)).toBe(before);
   });
 
+  test("where the new looks are switched off before they press Use, the message says the page hasn't changed, and it hasn't", async ({ page, request }) => {
+    const f = await earlierPage("nottaken");
+    await openRefresh(page, f);
+    const was = await stateNow(page);
+    const before = await sentToVisitor(request, `/p/${f.username}`);
+    await showMe(page);
+    await tell(page, "/dev/themes?set=off");
+    await use(page);
+    await expect(said(page, NOT_CHANGED)).toBeVisible();
+    await expect(saveState(page)).toContainText(LOOK_NOT_SAVED);
+    expect(await sentToVisitor(request, `/p/${f.username}`)).toBe(before);
+    await undoOnTheMessage(page).click();
+    await expect(said(page, BACK)).toBeVisible();
+    expect(await stateNow(page)).toEqual(was);
+    expect(await sentToVisitor(request, `/p/${f.username}`)).toBe(before);
+  });
+
   test("Use that never reached the server is no answer: left out after a reload, the offer is there again", async ({ page }) => {
     await openRefresh(page, await earlierPage("leftout"));
     const was = await stateNow(page);
@@ -482,20 +500,14 @@ test.describe("Trying a new look on", () => {
   });
 
   test("Undo pressed twice in a row takes the look back and opens nothing, and is heard once", async ({ page }) => {
-    await openRefresh(page, await earlierPage("twice"));
+    await openRefresh(page, await earlierPage("twice", "bloom", { featured: "rota" }));
     const was = await stateNow(page);
     await showMe(page);
     await use(page);
     await expect(said(page, LIVE)).toBeVisible();
     await atRest(page);
     const undo = undoOnTheMessage(page);
-    // What is under the button once it has gone. A press there opens the project.
-    const under = await undo.evaluate((b) => {
-      const r = b.getBoundingClientRect();
-      const at = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).filter((e) => !e.closest(".astryx-toast"));
-      return at.map((e) => e.closest("a[href], button")?.getAttribute("href")).find(Boolean) ?? null;
-    });
-    expect(under, "there is a project's link under it").toMatch(/^\/exhbts\//);
+    const { x, y, width, height } = (await undo.boundingBox())!;
     await page.evaluate(() => {
       const w = window as unknown as { heard: string[] };
       w.heard = [];
@@ -510,10 +522,15 @@ test.describe("Trying a new look on", () => {
     await page.waitForTimeout(700);
     expect(new URL(page.url()).pathname).toBe("/portfolio");
     expect(await uiNow(page)).toMatchObject({ sheet: null });
+    const under = await page.evaluate(
+      ([x, y]) => document.elementsFromPoint(x!, y!).filter((e) => !e.closest(".astryx-toast")).map((e) => e.closest("a[href]")?.getAttribute("href")).find(Boolean) ?? null,
+      [x + width / 2, y + height / 2],
+    );
+    expect(under, "with the old look back, a project's link is where the Undo was").toMatch(/^\/exhbts\//);
     expect(await stateNow(page)).toEqual(was);
     expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard), "the message alone says it").toEqual([]);
     // The bar's own Undo, with no message of the refresh's in sight, says itself as it always has.
-    await typeIn(page, "profile.headline", "Another line");
+    await changeWith(page, { moveSection: { from: 0, to: 1 } }, "moved a section");
     await bar(page).getByRole("button", { name: /^Undo/ }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { heard: string[] }).heard.join(" "))).toContain("Undone");
   });
@@ -578,7 +595,7 @@ test.describe("Trying a new look on", () => {
     // Somebody listening can come to the button before any of that, so the button says it.
     await expect(view(page).getByRole("button", { name: "Use Plate" })).toHaveAccessibleDescription("Visitors see it straight away. Your job pages change too.");
     await expect(page.getByRole("dialog", { name: "Try a new look on your page" })).toHaveAccessibleDescription("Your page stays as it is until you press Use.");
-    await expect(view(page).getByRole("radio", { name: "Plate" })).toHaveAccessibleDescription(themeById("plate")!.blurb);
+    await expect(view(page).getByRole("radio", { name: "Plate", exact: true })).toHaveAccessibleDescription(themeById("plate")!.blurb);
     await press(view(page), "Keep mine");
     await expect(view(page)).toHaveCount(0);
     // With every project hidden there is no page for a visitor to open.
@@ -661,6 +678,18 @@ test.describe("Trying a new look on", () => {
     for (const key of ["Tab", "Shift+Tab", "Shift+Tab"]) await page.keyboard.press(key);
     await expect(line(page)).toBeFocused();
     expect(await ring(page), "Tab came back to it").toBe("solid");
+
+    // At an end the pill stands clear of the window's edge. Taken hold of there, it stays under the pointer, and the line comes to it.
+    await expect.poll(() => lineAt(page)).toBe(100);
+    const middle = () => pill.evaluate((el) => (({ x, width }) => x + width / 2)(el.getBoundingClientRect()));
+    const end = await middle();
+    expect(end).toBeLessThan(1440 - 80);
+    await page.mouse.move(end, y);
+    await page.mouse.down();
+    await page.mouse.move(end - 288, y, { steps: 8 });
+    await page.mouse.up();
+    expect(Math.abs((await middle()) - (end - 288)), "the pill is where the pointer let it go").toBeLessThan(1);
+    expect(await lineAt(page)).toBeCloseTo(((end - 288) / 1440) * 100, 0);
   });
 
   test("with the keyboard alone somebody can open it, move the line, try another look, use it and undo it", async ({ page }) => {
@@ -841,11 +870,11 @@ test.describe("Trying a new look on", () => {
 
   test("the keyboard's Undo does nothing to the page behind it", async ({ page }) => {
     await openRefresh(page, await earlierPage("keysundo"));
-    await typeIn(page, "profile.headline", "A line to keep");
+    await changeWith(page, { moveSection: { from: 0, to: 1 } }, "moved a section");
     await showMe(page);
     const was = await stateNow(page);
     const label = await undoLabel(page);
-    expect(label).not.toBeNull();
+    expect(label).toBe("moved a section");
     for (const at of [line(page), view(page).getByRole("radio", { name: "Plate", exact: true }), view(page).getByRole("button", { name: "Keep mine" })]) {
       await at.focus();
       await page.keyboard.press("ControlOrMeta+z");
@@ -948,9 +977,9 @@ test.describe("The Look menu's lines", () => {
     await expect(view(page)).toHaveCount(0);
     await bar(page).getByRole("button", { name: "Look", exact: true }).click();
     const menu = page.locator("[data-themes-menu]");
-    const listed = () => menu.getByRole("radio").evaluateAll((all) => all.map((e) => e.closest("label")!.querySelector(".pe-theme-name")!.textContent));
-    await expect(menu.getByRole("group", { name: "Themes" })).toBeVisible();
-    expect(await listed()).toEqual(["Night", "Ledger", "Logbook", "Gallery"]);
+    const themes = menu.getByRole("group", { name: "Themes" });
+    await expect(themes).toBeVisible();
+    expect(await themes.getByRole("radio").evaluateAll((all) => all.map((e) => e.closest("label")!.querySelector(".pe-theme-name")!.textContent))).toEqual(["Night", "Ledger", "Logbook", "Gallery"]);
     await expect(menu.locator("[data-theme-chosen]"), "it opens on the look they have").toBeFocused();
   });
 
@@ -959,10 +988,31 @@ test.describe("The Look menu's lines", () => {
     await bar(page).getByRole("button", { name: "Look", exact: true }).click();
     await expect(lines(page).getByRole("listitem")).toHaveCount(1);
     const menu = page.locator("[data-themes-menu]");
-    await expect(menu.getByRole("group", { name: "Themes" })).toHaveCount(0);
-    await expect(menu.getByRole("radio")).toHaveCount(0);
+    await expect(menu.locator(".pe-theme-name"), "none of the new looks").toHaveCount(0);
+    await expect(menu.locator(".pe-earlier").getByRole("radio").first(), "and the earlier ones where they were").toBeVisible();
     await expect(menu.locator("[data-theme-chosen]")).toBeFocused();
     await expect(menu.locator("[data-theme-chosen]")).toContainText("Bloom");
+  });
+
+  test("a saved look their plan doesn't have is said to come back, and not once they have used another in its place", async ({ page }) => {
+    await openRefresh(page, await earlierPage("heldlook", "night", { plan: "free" }));
+    const held = page.locator("[data-themes-menu]").getByTestId("look-held");
+    const told = async (times: number) => {
+      await bar(page).getByRole("button", { name: "Look", exact: true }).click();
+      await expect(lines(page)).toBeVisible();
+      await expect(held).toHaveCount(times);
+      await page.keyboard.press("Escape");
+      await expect(lines(page)).toHaveCount(0);
+    };
+    await told(1);
+    await press(offer(page), "Show me");
+    await bothDrawn(page, "exhbt2");
+    await use(page, "Exhbt");
+    await expect(said(page, "Your page has its new look.")).toBeVisible();
+    await told(0);
+    await undoOnTheMessage(page).click();
+    await expect(said(page, BACK)).toBeVisible();
+    await told(1);
   });
 
   test("on a later day they can go back to the page from before, and keep what they have written since", async ({ page }) => {
@@ -1051,7 +1101,7 @@ test("with it off, none of it is drawn and none of its code is fetched", async (
   };
   await openRefresh(page, f, { told: [LOOKS_OUT, "/dev/pages?set=story.tiles"] });
   await walk();
-  await expect(page.locator("[data-themes-menu]").getByRole("radio"), "every new look, in the menu's own list").toHaveCount(8);
+  await expect(page.locator("[data-themes-menu]").getByRole("group", { name: "Themes" }).getByRole("radio"), "every new look, in the menu's own list").toHaveCount(8);
   await expect(card(page)).toHaveCount(0);
   await expect(lines(page)).toHaveCount(0);
   await expect(view(page)).toHaveCount(0);
@@ -1102,7 +1152,7 @@ test.describe("At other sizes", () => {
     await openRefresh(page, await earlierPage("widths"));
     await showMe(page);
     const row = view(page).locator(".pe-try-looks");
-    for (const width of [320, 340, 360, 375, 390, 400, 402, 407, 412, 414, 430, 460, 480, 520, 560, 600]) {
+    for (const width of [320, 340, 360, 375, 390, 400, 402, 407, 412, 414, 430, 460, 480, 520, 560, 600, 616, 640]) {
       await page.setViewportSize({ width, height: 760 });
       await settle(page);
       const { more, cut, least } = await row.evaluate((el) => {
@@ -1117,7 +1167,7 @@ test.describe("At other sizes", () => {
       expect(cut, `how much of the last look shows at ${width}`).toBeLessThan(0.82);
       expect(least, `a thumb's width at ${width}`).toBeGreaterThanOrEqual(43.5);
     }
-    expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth), "at 600 they are all in sight").toBeLessThanOrEqual(1);
+    expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth), "at 640 they are all in sight").toBeLessThanOrEqual(1);
   });
 
   test("the dock is as wide as what is in it", async ({ page }) => {
