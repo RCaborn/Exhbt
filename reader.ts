@@ -91,7 +91,7 @@ export function nightOf(t: Table): string {
 }
 
 /** A heading as what one row is: "Participant id" is a person. */
-export const nounOf = (name: string) => { const bare = name.replace(/\s+(id|no\.?|number|code|ref|name)$/i, ""); return PEOPLE.test(bare) ? "person" : bare; };
+export const nounOf = (name: string) => { const bare = name.replace(/^(response|participant|respondent|subject|customer|client|patient|order|user|session|record|sample|site|plot|test|trial|item|product|case|entry|submission)id$/i, "$1").replace(/\s+(id|no\.?|number|code|ref|name)$/i, ""); return PEOPLE.test(bare) ? "person" : bare; };
 /** What one row is: the label's own name, a column that numbers the rows, a file named for them, or a day. */
 export function rowOf(t: Table, said: Sentence[]): string {
   const words = said.map((s) => s.text.toLowerCase()).join(" "), used = (w: string) => new RegExp(`\\b${w}s?\\b`).test(words);

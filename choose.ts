@@ -1,3 +1,4 @@
+import { stepped } from "./steps";
 import { inWords, many, rowNoun, spell } from "./reader";
 import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, type PlotData, type Recipe } from "./recipe";
 import type { Material } from "./read-all";
@@ -455,7 +456,7 @@ export const statedOf = (id: string, s: Said) => ({ id, text: s.text, value: s.v
 export const strength = (s: Said) => (s.where.some((q) => new RegExp(`(design strength|target|limit|threshold|goal|pass mark|guideline|standard)[^.]{0,60}\\b${s.text.replace(/[^\d.]/g, "").replace(".", "\\.")}`, "i").test(q.text)) ? 10 : 0) + s.weight;
 const saysMean = (vis: F[], mark?: F) => (mark && (ofKind(mark, "median") || ofKind(mark, "p95")) ? false : (mark && ofKind(mark, "mean")) || vis.some((f) => f.kind === "mean" && f.meets.length));
 export const inReach = (rows: number[], c: Col, v: number) => { let lo = Infinity, hi = -Infinity; for (const i of rows) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return v >= lo - (hi - lo) * 0.6 && v <= hi + (hi - lo) * 0.6; };
-const repeats = (t: Table, c: Col) => { const d = distinctOf(c, t); return d <= 24 && t.n >= d * 2.5; };
+const repeats = (t: Table, c: Col) => (c.num ? stepped(Array.from(c.num).filter((v, i) => t.keep[i] && has(c, i))) : distinctOf(c, t) <= 24 && t.n >= distinctOf(c, t) * 2.5);
 const rowSaid = (t: Table, f: F) => { const i = [...Array(t.n).keys()].find((k) => f.conds.every((c) => holds(colOf(t, c.col)!, k, c))), l = t.cols.find((c) => c.type === "label"); return i !== undefined && l ? l.raw[i]! : "one row"; };
 /** Halfway between the last value on one side and the first on the other; for a date, the first day of the new side. */
 export function firstOf(t: Table, c: Col, x: Col): { v: number } | null { let a = -Infinity, b = Infinity; for (let i = 0; i < t.n; i++) if (has(x, i)) { if (c.lv![i] === 0) a = Math.max(a, x.num![i]!); else if (x.num![i]! > a || c.lv![i]! > 0) b = Math.min(b, c.lv![i]! < 0 ? Infinity : x.num![i]!); } if (!Number.isFinite(a) || !Number.isFinite(b)) return null; const said = /(?:before|from) ([\d.]+)/.exec(c.levels![0]!); return { v: x.type === "date" ? b : x.type === "number" && said ? Number(said[1]) : (a + b) / 2 }; }

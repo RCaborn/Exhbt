@@ -148,7 +148,9 @@ export const places = (step: number) => Math.max(0, Math.min(6, -Math.floor(Math
 const EACH: Record<string, string> = book({ m: "a metre", cm: "a centimetre", mm: "a millimetre", km: "a kilometre", kg: "a kilo", g: "a gram", s: "a second", h: "an hour", min: "a minute", "°C": "a degree" });
 /** One of what runs across, where its heading is a plain plural with no unit: "Sheets" gives "sheet". */
 export const oneOf = (name = "") => { const n = name.trim().toLowerCase(); return /^(?:number of )?[a-z]{3,}s(?: of [a-z]+)?$/.test(n) && !/(?:ss|us|is)$/.test(n) ? n.replace(/^number of /, "").replace(/ of [a-z]+$/, "").replace(/ies$/, "y").replace(/(ch|sh|x|ss)es$/, "$1").replace(/s$/, "") : ""; };
-export function forEach(step = 1, u?: string, spoken = false, name = ""): string { return step === 1 ? (u ? (spoken && EACH[u]) || `for each ${unit("1", u).replace(/^1\s(?=\D)/, "")}` : oneOf(name) ? `for each ${oneOf(name)}` : "for each 1 more") : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}`; }
+/** A heading that says its unit as a word: "Minutes on hold" goes up by minutes. */
+const TOLD = /\b(minutes|hours|days|weeks|months|years|seconds|miles|metres|pounds|degrees|points)\b/i;
+export function forEach(step = 1, u?: string, spoken = false, name = ""): string { return step === 1 ? (u ? (spoken && EACH[u]) || `for each ${unit("1", u).replace(/^1\s(?=\D)/, "")}` : oneOf(name) ? `for each ${oneOf(name)}` : TOLD.test(name) ? `for each ${TOLD.exec(name)![1]!.toLowerCase().slice(0, -1)}` : "for each 1 more") : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}${!u && TOLD.test(name) ? ` ${TOLD.exec(name)![1]!.toLowerCase()}` : ""}`; }
 
 /** One word or a few for several things: "part of the house" is "parts of the house". */
 export function plural(w: string, n: number): string {

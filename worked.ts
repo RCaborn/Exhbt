@@ -186,3 +186,10 @@ export function viewsOf(t: Table): View[] {
 export function runningOf(t: Table): { x: string; y: string; says: string } | null {
   const y = t.cols.find((c) => c.work?.runs), x = t.cols.find((c) => c.rank); return x && y ? { x: x.name, y: y.name, says: `${low(y)}, %, down the ${y.work!.runs!.row}s from the most, cut into ${y.work!.runs!.cuts.map((c) => c[0]).join(" and ")}` } : null;
 }
+/** "Higher is worse" beside the name of a score, from the answer, and only where the write-up says which way it runs and doesn't say the opposite. */
+export function wayOf(name: string, measure: string, all: readonly Sentence[]): string {
+  const way = /\b((?:higher|lower|bigger|larger|smaller) (?:is|means) [a-z][a-z -]{2,22})$/i.exec(measure.trim())?.[1]; if (!way || !/\b(?:score|index|scale|rating|ratio|rate)\b/i.test(name) || /higher|lower/i.test(name)) return "";
+  const good = (s: string): number => (/\b(?:better|best|healthier|happier|safer|fitter|stronger)\b/i.test(s) ? 1 : /\b(?:worse|worst|problems?|poorer|anxious|weaker|harm|risk|trouble|distress|pain)\b/i.test(s) ? -1 : 0), up = (s: string): number => (/\b(?:lower|smaller)\b/i.test(s) ? -1 : 1);
+  const told = all.map((s) => /\b(?:higher|lower|bigger|larger|smaller)\b[^.;]{0,60}?\b(?:means?|meant|indicat\w*|shows?|showed|is|are|was|were|=)\b[^.;]{2,40}/i.exec(s.text)?.[0]).filter((s): s is string => !!s); if (!told.length) return "";
+  const mine = good(way) * up(way), theirs = told.map((s) => good(s) * up(s)).filter(Boolean); return mine && theirs.length && theirs.every((k) => k === mine) ? `${way[0]!.toLowerCase()}${way.slice(1)}` : "";
+}
