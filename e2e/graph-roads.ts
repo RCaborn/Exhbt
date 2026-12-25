@@ -42,11 +42,12 @@ export const asNow = (old: any): AskedPlan => ({
   limit: { low: old.limit.value, high: old.limit.value, name: old.limit.name, on: old.limit.on }, strong: old.strong, oneIs: old.rowIs, tested: old.tested, also: [],
 });
 
-/** The first bytes of a PNG of this size, and then as many as it is told: what the server reads of one. In base64. */
-export function pngOf(w: number, h: number, bytes = 60): string {
-  const b = Buffer.alloc(Math.max(bytes, 33));
+/** The first and the last bytes of a PNG of this size, with as many as it is told in all: what the server reads of one. In base64. */
+export function pngOf(w: number, h: number, bytes = 1_200): string {
+  const b = Buffer.alloc(Math.max(bytes, 45));
   b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
   b.writeUInt32BE(w, 16);
   b.writeUInt32BE(h, 20);
+  b.set([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82], b.length - 12);
   return b.toString("base64");
 }

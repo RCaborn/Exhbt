@@ -12,7 +12,8 @@ import type { InFile } from "./graphs/read";
  * off, full or blocked, so nothing here throws: the graph then ends with the page, and the project keeps the chart its draft gave it.
  */
 
-export type WaitingGraph = { exhbtId: string; at: number } & ({ files: InFile[] } | { section: SectionOf<"graph"> });
+/** `at`: when it was begun. `tries`: how many pages have gone on with it and lost the connection. */
+export type WaitingGraph = { exhbtId: string; at: number; tries?: number } & ({ files: InFile[] } | { section: SectionOf<"graph"> });
 
 const DB = "exhbt-graph", STORE = "one", KEY = "one";
 /** There while a graph waits, so that a page can tell without opening the database. */
@@ -53,9 +54,12 @@ function within<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBReq
   return Promise.race([asked, new Promise<null>((r) => setTimeout(() => r(null), PATIENCE_MS))]).catch(() => null);
 }
 
-export async function keepWaiting(w: WaitingGraph): Promise<void> {
+/** Whether it is there now. */
+export async function keepWaiting(w: WaitingGraph): Promise<boolean> {
   // The flag is last, so that whoever sees it finds the graph there.
-  if ((await within("readwrite", (s) => s.put(w, KEY))) !== null) flag(true);
+  const there = (await within("readwrite", (s) => s.put(w, KEY))) !== null;
+  if (there) flag(true);
+  return there;
 }
 export async function readWaiting(): Promise<WaitingGraph | null> {
   if (!graphWaits()) return null;
@@ -67,6 +71,14 @@ export async function readWaiting(): Promise<WaitingGraph | null> {
 export async function dropWaiting(): Promise<void> {
   flag(false);
   await within("readwrite", (s) => s.delete(KEY));
+}
+
+/** Takes it out for somebody who clears the start's answers and files, with what the server keeps for it. */
+export async function clearWaiting(): Promise<void> {
+  if (!graphWaits()) return;
+  const w = await readWaiting();
+  await dropWaiting();
+  if (w) void fetch(`/api/exhbts/${w.exhbtId}/graph/plan`, { method: "DELETE", keepalive: true }).catch(() => undefined);
 }
 
 /** Takes it out for somebody who is logging out, and returns how to put it back, for a delete that the server then refuses. */

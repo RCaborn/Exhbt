@@ -1,14 +1,15 @@
 import type { Checked } from "@/components/graphs/draw";
 import { asRead } from "../graph-as-read";
-import { EyeSchema, type EyeQuestion } from "../graph-eye";
+import { EyeSchema, type EyeAnswer, type EyeQuestion } from "../graph-eye";
 import type { GraphAsk } from "../graph-recipe";
-import { fitEye, fitPaper, fitReason } from "../graph-wire";
+import { fitEye, fitPaper, fitReason, PICTURE } from "../graph-wire";
 import { quotesFor } from "../graph-words";
 import { FOUND_ASK, planOf, type Paper } from "../graphs";
 import { AskedSchema } from "../graphs/asked";
 import { askedPaper } from "../graphs/asked-paper";
 import { askedGraph, candidates, chosen, eyeAsk, printed, type Candidate } from "../graphs/eye";
 import type { InFile } from "../graphs/read";
+import { detailsOf } from "./private";
 
 /**
  * The browser's half of making a graph (decision 0046), as steps that take and give plain data: set out the paper, draw
@@ -28,14 +29,18 @@ export type Choice = { graph: ToKeep } | { cant: string };
 export { FOUND_ASK };
 /** Said to Haiku where our own code broke on its plan: it can't know why, and another plan may do. */
 const BROKE = "This plan couldn't be drawn. Ask for a simpler picture of the same finding";
+/** Said where every picture of a plan would print somebody's own details (./private.ts). It names none of them. */
+const NAMES = "This graph would print people's email addresses, phone numbers or student numbers, so it can't be drawn. Ask for one that names nobody that way: groups, or how many there are";
 
 export function graphSteps() {
   let paper: Paper | null = null;
   let list: Candidate[] = [];
+  let details: ReturnType<typeof detailsOf> | null = null;
   return {
     /** Reads the files. The paper to send, or null when there is no number in it, and then nothing is sent. */
     async paper(files: InFile[]): Promise<string | null> {
       paper = (await planOf(files)).paper;
+      details = detailsOf(paper);
       return fitPaper(askedPaper(paper.m));
     },
     /** The plan drawn exactly as it was asked for, and the same numbers in other ways: at most four pictures. */
@@ -49,7 +54,9 @@ export function graphSteps() {
       try {
         const asked = await askedGraph(paper.m, paper, plan);
         if ("cant" in asked) cant = asked.cant;
-        list = candidates(paper.m, paper, plan, asked);
+        const drawn = candidates(paper.m, paper, plan, asked);
+        list = drawn.filter(({ g }) => !details?.shown(g)).map((c, i) => ({ ...c, letter: PICTURE.letters[i]! }));
+        if (drawn.length && !list.length) cant = NAMES;
         const seen = list.length ? fitEye(questionOf(plan, paper, list)) : null;
         if (seen) return { shown: list.map(({ letter, g }) => ({ letter, g })), question: seen };
       } catch (e) {
@@ -57,13 +64,13 @@ export function graphSteps() {
         cant = BROKE;
       }
       list = [];
-      return { cant: fitReason(cant) };
+      return { cant: details?.said(cant) ? BROKE : fitReason(cant) };
     },
     /** The picture Haiku chose, as the page keeps it, with the next one it called right beside it; or the one reason it took none. */
     choose(answer: unknown): Choice {
       const read = EyeSchema.safeParse(answer);
       if (!paper || !read.success || !list.length) return { cant: "The pictures weren't looked at" };
-      const took = chosen(list, read.data);
+      const took = asLookedAt(list, read.data);
       if ("cant" in took) return { cant: fitReason(took.cant) };
       const clean = (letter: string) => read.data.pictures.some((p) => p.letter.trim().toUpperCase().endsWith(letter) && p.shows === "yes" && !p.untrue.length);
       return { graph: keepable(took.g, list.find((c) => c.letter !== took.letter && clean(c.letter))?.g, paper.text) };
@@ -71,6 +78,34 @@ export function graphSteps() {
   };
 }
 export type GraphSteps = ReturnType<typeof graphSteps>;
+
+/**
+ * The engine's choice (chosen, lib/graphs/eye.ts), with no line on it that Haiku wasn't shown. A line it called untrue is taken
+ * off there, and the graph may then say the same thing in other words somewhere else: "One line per reading." came back as "42
+ * readings, one line each". So whatever is new round the picture goes as well, and where that can't be done the next picture is taken.
+ */
+function asLookedAt(list: readonly Candidate[], answer: EyeAnswer): ReturnType<typeof chosen> {
+  let left = list, first: ReturnType<typeof chosen> | null = null;
+  for (;;) {
+    const took = chosen(left, answer);
+    if ("cant" in took) return first ?? took;
+    const g = withNothingNew(left.find((c) => c.letter === took.letter)!.g, took.g);
+    if (g) return { ...took, g };
+    first ??= { cant: `The picture says "${took.off[0]}", which the source doesn't bear out, and it can't be drawn without saying so.` };
+    left = left.filter((c) => c.letter !== took.letter);
+  }
+}
+const sentences = (l: readonly string[]) => l.flatMap((s) => s.split(/(?<=[.!?])\s+/));
+function withNothingNew(looked: Checked, now: Checked): Checked | null {
+  const was = printed(looked), round = new Set(sentences([...was.over, ...was.under, ...was.behind])), all = new Set([...round, ...was.on]);
+  let g = now;
+  for (let i = 0; i < 6; i++) {
+    const p = printed(g), fresh = sentences([...p.over, ...p.under, ...p.behind]).filter((s) => !round.has(s));
+    if (!fresh.length) return p.title === was.title && p.on.every((s) => all.has(s)) ? g : null;
+    g = { ...g, recipe: { ...g.recipe, hushed: [...new Set([...(g.recipe.hushed ?? []), ...fresh])] } };
+  }
+  return null;
+}
 
 /** What is asked about these pictures. The paper is the engine's own choice of it, which is the last part of its message. */
 function questionOf(plan: { finding: string; proof: string } & Parameters<typeof eyeAsk>[0], paper: Paper, list: readonly Candidate[]): EyeQuestion {

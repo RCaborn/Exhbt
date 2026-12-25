@@ -49,6 +49,9 @@ function clearAll(): void {
   takeOutFiles();
 }
 
+/** The files of a project finished here earlier may still be waiting for its graph (decision 0046). Somebody who clears the start's files means those too. */
+export const clearGraph = (): Promise<void> => import("../graph-waiting").then((m) => m.clearWaiting()).catch(() => undefined);
+
 /** Takes the copy out if its 7 days have passed. Cheap when there is none, so any page of the app can call it. */
 export function forgetStaleStart(): void {
   let raw: string | null = null;
