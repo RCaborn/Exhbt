@@ -43,6 +43,7 @@ const SEVERAL = /\b((?:student|candidate|registration|matriculation|enrolment|ex
 /** The shape many universities use, a letter and seven or eight digits, in a file that names students. */
 const LETTERED = /\b[a-z]\d{7,8}\b|\b\d{7,8}[a-z]\b/gi;
 const NAMES_STUDENTS = /\b(?:students?|candidates?|matriculation|group|team)\b/i;
+export const namesStudents = (text: string): boolean => NAMES_STUDENTS.test(text.slice(0, 3000));
 
 /**
  * UK mobiles by their digits, however they are spaced: 07 or +44 7 or 0044 7, then nine more, with a space, a dot, a dash or a
@@ -107,7 +108,7 @@ function withoutSecrets(code: string): string {
 export function tidyForSending(text: string, code: boolean): string {
   let out = withoutMobiles((code ? withoutSecrets(text) : text).replace(EMAIL, "")).replace(SEVERAL, "$1");
   for (const one of ONE) out = out.replace(one, "$1");
-  return NAMES_STUDENTS.test(text.slice(0, 3000)) ? out.replace(LETTERED, "") : out;
+  return namesStudents(text) ? out.replace(LETTERED, "") : out;
 }
 
 /** A file's name as the AI may see it: no email address, no mobile, no run of seven digits or more. */

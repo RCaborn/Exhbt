@@ -48,12 +48,12 @@ export const ANSWER_CHARS = 8_000;
 /** The finding and what would prove it are a sentence each. */
 const SAID_CHARS = 1_500;
 /** One printed line, and every word on one picture. */
-const PRINTED = { line: 600, chars: 12_000 } as const;
+const PRINTED = { line: 600, lines: 4_000, chars: 12_000 } as const;
 /**
  * A picture as the AI reads it whole: no side over 1,568 px and no more than 1,568 squares of 28 px. A larger one would be made
- * smaller on the way, and its small print lost.
+ * smaller on the way, and its small print lost. One under `least` holds no graph.
  */
-export const PICTURE = { most: 4, letters: "ABCD", edge: 1_568, square: 28, squares: 1_568, bytes: 500_000 } as const;
+export const PICTURE = { most: 4, letters: "ABCD", edge: 1_568, square: 28, squares: 1_568, bytes: 500_000, least: { w: 200, h: 100, bytes: 1_000 } } as const;
 
 /** Any of the marks a block opens or closes with. The engine takes them out of what a person wrote (inert, lib/graphs/paper.ts). */
 const MARK = /<\/?(?:write_up|small_tables|long_files|pictures)>/;
@@ -102,29 +102,56 @@ const PRIVATE: readonly [heading: RegExp, cell: RegExp][] = [
   [/\b(?:phone|mobile|telephone|tel|whatsapp|contact)\b/i, /^\+?(?:[ ().-]*\d){9,14}$/],
   [/\be-?mail\b/i, /[@.]|\bat\b/i],
 ];
+/** Where a person's own details stand in these rows, and under which heading. A heading holds for the cells under it, down to the next one. */
+export function detailsIn(rows: readonly (readonly string[])[]): { row: number; column: number; under: string }[] {
+  const over = new Map<number, { under: string; cell: RegExp }>();
+  return rows.flatMap((cells, row) =>
+    cells.flatMap((cell, column) => {
+      const c = cell.trim(), heading = /^[^\d@]{2,40}$/.test(c) && PRIVATE.find(([h]) => h.test(c)), at = over.get(column);
+      if (heading) over.set(column, { under: c, cell: heading[1] });
+      return !heading && at?.cell.test(c) ? [{ row, column, under: at.under }] : [];
+    }),
+  );
+}
 /** The small tables without those cells. Each table is its name and then its rows, with tabs between cells (typed, lib/graphs/paper.ts). */
 const withoutDetails = (tables: string): string =>
   tables
     .split("\n\n")
     .map((table) => {
-      const over = new Map<number, RegExp>();
-      return table
-        .split("\n")
-        .map((line, n) =>
-          n === 0
-            ? line
-            : line
-                .split("\t")
-                .map((cell, i) => {
-                  const c = cell.trim(), heading = /^[^\d@]{2,40}$/.test(c) && PRIVATE.find(([h]) => h.test(c));
-                  if (heading) over.set(i, heading[1]);
-                  return !heading && over.get(i)?.test(c) ? "" : cell;
-                })
-                .join("\t"),
-        )
-        .join("\n");
+      const [name = "", ...lines] = table.split("\n"), rows = lines.map((l) => l.split("\t"));
+      for (const { row, column } of detailsIn(rows)) rows[row]![column] = "";
+      return [name, ...rows.map((r) => r.join("\t"))].join("\n");
     })
     .join("\n\n");
+
+/**
+ * The cards of the long files without them (cardText, lib/graphs/card.ts): what such a column runs from and to, or which groups it
+ * holds, its cell in the first row, and any fact code worked out of it.
+ */
+function cardsWithoutDetails(cards: string): string {
+  let columns: string[] = [], over = new Map<string, RegExp>(), out = new Set<string>();
+  return cards
+    .split("\n")
+    .flatMap((line) => {
+      if (/^Table T\d+, /.test(line)) [columns, over, out] = [[], new Map(), new Set()];
+      const [, name, type, rest] = /^ {2}"([^\n]{1,200}?)" (\w+)([^\n]*)$/.exec(line) ?? [];
+      if (name !== undefined) {
+        columns.push(name);
+        const cell = PRIVATE.find(([h]) => h.test(name))?.[1];
+        if (!cell) return [line];
+        over.set(name, cell);
+        const held = rest!.replace(/(?<=\d),(?=\d{3})/g, "").split(/, |: | to /).map((v) => v.replace(/ \(\d+\)$/, "").trim());
+        if (!held.some((v) => cell.test(v))) return [line];
+        out.add(name);
+        return [`  "${name}" ${type}`];
+      }
+      const first = /^ {2}first row: (.*)$/.exec(line)?.[1];
+      if (first !== undefined) return [`  first row: ${first.split(" | ").map((v, i) => (over.get(columns[i] ?? "")?.test(v.trim()) ? "" : v)).join(" | ")}`];
+      const of = /^ {2}F\d+ .*\[T\d+: ([^\]]*)\]/.exec(line)?.[1];
+      return of?.split("; ").some((c) => out.has(c)) ? [] : [line];
+    })
+    .join("\n");
+}
 
 /** The paper as it may be sent, or null when it isn't one, holds no number, or is too long to be one. */
 export function fitPaper(paper: string, blocksIn: readonly string[] = ["write_up", "small_tables", "long_files", "pictures"]): string | null {
@@ -133,24 +160,28 @@ export function fitPaper(paper: string, blocksIn: readonly string[] = ["write_up
   if ((small?.length ?? 0) + (long?.length ?? 0) > FILES_CHARS) return null;
   const offers = pictures?.split("\n") ?? [];
   if (offers.length > PICTURES.most || (pictures?.length ?? 0) > PICTURES.chars || !offers.every((l) => PICTURES.line.test(l))) return null;
-  const blocks = [["write_up", cut(words)], ["small_tables", small && withoutDetails(small)], ["long_files", long], ["pictures", pictures]] as const;
+  const blocks = [["write_up", cut(words)], ["small_tables", small && withoutDetails(small)], ["long_files", long && cardsWithoutDetails(long)], ["pictures", pictures]] as const;
   // A table's name is its file's, so a number in it says nothing was measured. Its first line is left out of the question.
   const measured = [words, ...(small ?? "").split("\n\n").map((t) => t.split("\n").slice(1).join("\n")), long ?? ""].some((t) => /\d/.test(t));
   return measured ? tidied(blocks.flatMap(([name, body]) => (body === undefined ? [] : [`<${name}>\n${body}\n</${name}>`])).join("\n\n")) : null;
 }
 
+/** The start of a line that is far too long, before it is cleaned: cleaning a million characters takes a second. It ends at a whole word, so that half an address isn't left. */
+const ahead = (t: string, most: number): string => (t.length > most * 4 ? t.slice(0, most * 4).replace(/\s\S{0,254}$/, "") : t);
+
 /** Why the first plan came to nothing, as it goes back. A long one keeps its start. */
-export const fitReason = (reason: string): string => tidied(reason).trim().slice(0, REASON_CHARS).trim();
+export const fitReason = (reason: string): string => tidied(ahead(reason, REASON_CHARS)).trim().slice(0, REASON_CHARS).trim();
 
 /** A tag typed into a title or a finding can't close the block it is set in. */
 const inert = (t: string): string => t.replace(/<(\/?)\s*(finding|proof|printed_on_\w|write_up|small_tables|long_files|pictures)\b/gi, "\u2039$1$2");
-const said = (t: string, most: number): string => inert(tidied(t.replace(/\s+/g, " ")).replace(/ {2,}/g, " ").trim()).slice(0, most).trim();
+const said = (t: string, most: number): string => inert(tidied(ahead(t, most).replace(/\s+/g, " ")).replace(/ {2,}/g, " ").trim()).slice(0, most).trim();
 
 /** The words on a picture as they may be sent. Past the most there is room for, the names and numbers on the drawing itself give way: the picture shows them. */
 function fitWords({ title, over, on, under, behind }: EyeWords): EyeWords {
   let room = PRINTED.chars;
   const fit = (l: readonly string[]) =>
-    l.flatMap((t) => {
+    l.slice(0, PRINTED.lines).flatMap((t) => {
+      if (room <= 0) return [];
       const w = said(t, PRINTED.line);
       room -= w.length;
       return w && room > 0 ? [w] : [];
@@ -178,9 +209,12 @@ export function pngSize(head: Uint8Array): { w: number; h: number } | null {
   return { w: at.getUint32(16), h: at.getUint32(20) };
 }
 
-/** Whether this is a real PNG that may be sent: plain base64, small enough, and of a size the AI reads whole. */
+/** How a PNG ends: an empty last chunk named IEND. */
+const PNG_ENDS = "\0\0\0\0IEND\u00aeB`\u0082";
+/** Whether this is a real PNG that may be sent: plain base64, whole, small enough, and of a size the AI reads whole. */
 export function pictureFits(png: string): boolean {
   if (png.length % 4 || png.length > Math.ceil(PICTURE.bytes / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(png)) return false;
   const size = pngSize(Uint8Array.from(atob(png.slice(0, 32)), (c) => c.charCodeAt(0)));
-  return !!size && sizeFits(size.w, size.h);
+  const { least } = PICTURE;
+  return !!size && sizeFits(size.w, size.h) && size.w >= least.w && size.h >= least.h && png.length * 0.75 >= least.bytes && atob(png.slice(-20)).endsWith(PNG_ENDS);
 }

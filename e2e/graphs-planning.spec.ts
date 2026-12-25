@@ -152,14 +152,26 @@ test.describe("What is sent", () => {
   });
 
   test("only a real PNG of a size that is read whole may go", () => {
-    for (const [w, h] of [[720, 400], [720, 1568], [1092, 1092], [28, 28]] as const) expect(pictureFits(pngOf(w, h)), `${w} by ${h}`).toBe(true);
-    for (const [w, h] of [[1569, 200], [720, 1569], [1120, 1121], [0, 400], [720, 0]] as const) expect(pictureFits(pngOf(w, h)), `${w} by ${h}`).toBe(false);
+    for (const [w, h] of [[720, 400], [720, 1568], [1092, 1092], [200, 100]] as const) expect(pictureFits(pngOf(w, h)), `${w} by ${h}`).toBe(true);
+    for (const [w, h] of [[1569, 200], [720, 1569], [1120, 1121], [0, 400], [720, 0], [28, 28], [199, 400], [720, 99]] as const) expect(pictureFits(pngOf(w, h)), `${w} by ${h}`).toBe(false);
     expect(pictureFits(pngOf(720, 400, PICTURE.bytes))).toBe(true);
     expect(pictureFits(pngOf(720, 400, PICTURE.bytes + 3))).toBe(false);
     const jpeg = Buffer.alloc(60);
     jpeg.set([0xff, 0xd8, 0xff, 0xe0]);
+    // A header with nothing behind it, one that stops half way, and one too short to hold a drawing: each would have spent a look.
+    const whole = Buffer.from(pngOf(720, 400), "base64");
+    for (const [b, what] of [[whole.subarray(0, 33), "a header"], [whole.subarray(0, 1_100), "cut off"], [Buffer.from(pngOf(720, 400, 60), "base64"), "nothing drawn"]] as const) expect(pictureFits(b.toString("base64")), what).toBe(false);
     for (const bad of ["", "x", jpeg.toString("base64"), Buffer.from("<svg xmlns='http://www.w3.org/2000/svg' width='720' height='400'/>").toString("base64"), `data:image/png;base64,${pngOf(720, 400)}`, `${pngOf(720, 400)}\n`, pngOf(720, 400).slice(0, 24)]) expect(pictureFits(bad), bad.slice(0, 30)).toBe(false);
     expect(pngSize(Buffer.from(pngOf(720, 431), "base64"))).toEqual({ w: 720, h: 431 });
+  });
+
+  test("text a million characters long is cut before it is cleaned, so nobody can keep the server busy with it", () => {
+    const long = `${"0121 496 0999 jo@x.ac.uk student no. 210123 ".repeat(24_000)}`, started = performance.now();
+    const words = { title: long, over: [long], on: Array.from({ length: 1_000_000 }, () => "07700 900"), under: [], behind: [long] };
+    const sent = fitEye({ finding: long, proof: long, pictures: [{ letter: "A", words }], paper: "<write_up>\n4 cats\n</write_up>" })!;
+    expect(fitReason(long).length).toBeLessThanOrEqual(1_500);
+    expect(performance.now() - started, "it took several seconds before").toBeLessThan(1_000);
+    expect(JSON.stringify(sent)).not.toMatch(/@|0121/);
   });
 
   test("one to four pictures, lettered in order, and every word cleaned and cut", () => {
