@@ -240,22 +240,25 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await themes(page, "on");
-    // As a person's project is stored: a story, with a plain chart.
-    const { doc } = exampleProject("small-planets");
-    const stored = { ...doc, story: true, sections: doc.sections.map((s) => (s.kind === "graph" ? { ...s, recipe: undefined } : s)) };
+    // Stored for a person just as the example has it. The rota's graph is small enough to be kept inside the project, so with graphs on both pages have the engine's.
+    const slug = GRAPHS ? "volunteer-rota" : "small-planets", { doc } = exampleProject(slug);
+    const settled = async () => {
+      await expect(title(page)).toHaveText(doc.title);
+      if (GRAPHS) await expect(page.locator("article .graph [data-ready]")).toBeAttached();
+    };
     const username = `example${width}${Date.now().toString(36).slice(-5)}`;
     for (const t of NEW_THEMES) {
-      const seeded = await page.request.post("/dev/parity", { data: { username, slug: "small-planets", doc: stored, look: t.id } });
+      const seeded = await page.request.post("/dev/parity", { data: { username, slug, doc: { ...doc, story: true }, look: t.id } });
       expect(seeded.status(), await seeded.text()).toBe(200);
       await page.goto(((await seeded.json()) as { url: string }).url);
       await expect(page.locator(`[data-theme="${t.id}"]`).first()).toBeAttached();
+      await settled();
       const theirs = await drawnColumn(page);
-      await page.goto(`/demo/small-planets${query(t.id)}`);
+      await page.goto(`/demo/${slug}${query(t.id)}`);
+      await settled();
       const ours = await drawnColumn(page);
       expect(theirs.length, t.id).toBeGreaterThan(40);
-      if (!GRAPHS) expect(ours, t.id).toEqual(theirs);
-      // With graphs on, all but the graph.
-      else expect(ours.slice(0, 20), t.id).toEqual(theirs.slice(0, 20));
+      expect(ours, t.id).toEqual(theirs);
     }
   });
 
