@@ -1692,8 +1692,10 @@ export async function readPages(pdf: Pdf, OPS: Ops, file: string): Promise<PdfTe
     gone = items.map(() => new Set<number>()),
     parts = new Set<string>();
   for (const t of whole) {
-    // Where the headings ran together, reading the lines as text would only lose them.
-    if (t.doubt) for (const q of t.parts) q.took.forEach((i) => gone[q.page - 1]!.add(i));
+    // What was looked at and left alone (a calendar, a scale to ring, headings that ran together) isn't read again line by line, where less is known of it.
+    const rows = t.cells.slice(t.heads).filter((q) => q.filter(Boolean).length > 1).length;
+    if (t.doubt || (rows > 2 && (t.heads > 0 || t.cols.length > 3) && !isTable(t)))
+      for (const q of t.parts) q.took.forEach((i) => gone[q.page - 1]!.add(i));
     if (!isTable(t) || tables.length >= MOST_TABLES) continue;
     for (const q of t.parts) q.took.forEach((i) => gone[q.page - 1]!.add(i));
     const made = shaped(t, file, parts);
