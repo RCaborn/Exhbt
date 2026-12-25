@@ -3,7 +3,7 @@ import { cap, fitRows, short } from "../draw/kit";
 import type { Box } from "../draw/place";
 import { r1 } from "../draw/marks";
 import { nice, scale, ticks, type Scale, type Tick } from "../draw/scale";
-import { EDGE, Graph, LEAD, type Layer, type Line, type Scene, type Shade } from "../draw/scene";
+import { EDGE, Graph, LEAD, LONG_UNIT, type Layer, type Line, type Scene, type Shade } from "../draw/scene";
 import { fill, number, unit as withUnit } from "../draw/text";
 import { normaliseUnit, squash } from "../num";
 import { PLOT_LIMITS, type Fact, type PlotData, type Recipe, type Stated } from "../recipe";
@@ -68,7 +68,9 @@ export const plainDp = (vs: readonly number[], own: number): number => { const b
 const content = (s: string) => wordsOf(s).filter((w) => !w.small && w.n === undefined);
 /** The decimals a number was written with, and how large one step of the last of them is: "4.4" is known to 0.1, "42K" to 1,000. */
 const stepOf = (text: string, v: number): number => { const m = /\d[\d,]*(?:\.(\d+))?|\.(\d+)/.exec(text), typed = Number(m?.[0].replace(/,/g, "")), k = m && typed && v ? Math.abs(v) / typed : 1; return 10 ** -(m?.[1] ?? m?.[2] ?? "").length * (Number.isFinite(k) ? k : 1); };
-const unitsAgree = (said?: string, own?: string): boolean => { if (!said) return own !== "%"; if (!own) return said !== "%" && !/^[£$€]/.test(said); return normaliseUnit(said) === normaliseUnit(own); };
+/** "14 minutes" and a scale in "min" are one unit. */
+const unitKey = (u: string): string => { const n = normaliseUnit(u), l = n.toLowerCase().replace(/s$/, ""); return Object.keys(LONG_UNIT).find((k) => LONG_UNIT[k]!.replace(/s$/, "") === l) ?? n; };
+const unitsAgree = (said?: string, own?: string): boolean => { if (!said) return own !== "%"; if (!own) return said !== "%" && !/^[£$€]/.test(said); return unitKey(said) === unitKey(own); };
 
 /** Words with their numbers tied: each one a `{F1}` that an edit works out again, or a `{S1}` the write-up gives as written. `loose` holds those that are neither: words with any of these can't stand. */
 export type Bound = { words: string; loose: string[] };
