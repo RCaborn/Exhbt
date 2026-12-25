@@ -1,3 +1,4 @@
+import { toldApart } from "./told-apart";
 import { sameWord, wordsOf } from "../alike";
 import { cap, fitRows, short } from "../draw/kit";
 import type { Box } from "../draw/place";
@@ -383,6 +384,8 @@ function setIn(names: readonly string[], title: string, strong: readonly string[
  * well, and "Not enough supervisor time was the commonest placement theme" isn't about the row "Placement not ready".
  */
 export function namesIn(names: readonly string[], title: string): string[] {
+  const apart = toldApart(names, title);
+  if (apart) return apart;
   const T = content(title),
     same = (a: ReturnType<typeof content>[number], b: ReturnType<typeof content>[number]) =>
       a.w === b.w || (a.w.length > 3 && b.w.length > 3 && sameWord(b, a) >= 0.8),
