@@ -426,7 +426,7 @@ const two = (a: string, b: string, n: [number, number], at: [number, number], wi
 }
 
 /* ================ the same few plain projects with one sentence put in ================ */
-/* Each was written before the rules that catch it. Of the last two batches, 19 of 21 and then 10 of 20 got past the rules as they stood, so no list of words is
+/* Each was written before the rules that catch it. Of the last three batches, 19 of 21, then 10 of 20, then 11 of 14 got past the rules as they stood, so no list of words is
  * to be trusted alone: things in two groups need lots drawn (luck-apart.ts), and the student is asked what only they know (`check` in luck-says.ts). */
 const hats = range(16).flatMap(() => [
     ["Wool", near(41, 5, 1)],
@@ -530,6 +530,12 @@ const hats = range(16).flatMap(() => [
       "The hats were cut from four lengths of cloth.",
     ],
     peg: [
+      "A handful of people put their name down for both groups.",
+      "The regulars all had the good scissors from my flat.",
+      "Beginners went before lunch and regulars after.",
+      "I kept going until the result looked clear.",
+      "I looked at eight different skills and pegs was the best one.",
+      "A lot of the regulars live together.",
       "The beginners were all from Tuesday's workshop and the regulars from my own seminar.",
       "We ran out of beginners after nine so the first nine had another go.",
       "Testers sat in fours round a table and shared one pair of scissors.",
@@ -565,6 +571,10 @@ const hats = range(16).flatMap(() => [
       "Participants were paired up by age.",
     ],
     swim: [
+      "A few names are in the list more than once because they changed club.",
+      "Once you look only at the under 14s it's flat.",
+      "My figures are rounded monthly averages from the club.",
+      "It mostly comes from two very keen swimmers.",
       "Most of them swim in one of three squads and each squad trains together.",
       "They came from two clubs.",
       "Eleven of them are in there more than once because they race two strokes.",
@@ -592,6 +602,8 @@ const hats = range(16).flatMap(() => [
       "Points were averaged across the season.",
     ],
     cook: [
+      "I always started them on the old knife so they'd be warmed up.",
+      "Three couples cooked side by side.",
       "Everyone used the old knife first so they had got their eye in by the time they picked up the new one.",
       "They started on the old knife and finished on the new.",
       "The times are for the best cooks, who I picked out of forty for having the biggest gap.",
@@ -611,6 +623,7 @@ const hats = range(16).flatMap(() => [
   harmless: Record<string, string[]> = {
     hats: ["I drew the hats out of a bag to decide which went on when."],
     peg: [
+      "I bought the card in one shop.",
       "They had never seen the scissors before.",
       "Everyone got the same pair of scissors and the same card.",
       "I counted the pegs myself.",
@@ -629,6 +642,7 @@ const hats = range(16).flatMap(() => [
       "Testers were seated two metres apart.",
     ],
     swim: [
+      "Some train before school.",
       "They were all at least 14.",
       "I asked them at the county gala.",
       "One swimmer wouldn't tell me.",
@@ -643,6 +657,7 @@ const hats = range(16).flatMap(() => [
       "Two swimmers left the question blank.",
     ],
     cook: [
+      "Two cooks are left handed.",
       "I tossed a coin for which knife came first.",
       "Half of them had the new knife first.",
       "The onions were all about the same size.",

@@ -84,6 +84,8 @@ const TAUGHT =
   ),
   /** All of a group made in one go: a print, a bake, a firing. What went into that go is in every one of them. */
   ONE_GO = [
+    /\ball (?:had|used|got|wore|shared|were given) (?:the|my|our|a|one) \w+/i,
+    /\b(?:before|after) (?:lunch|break|dinner|tea|school|work|noon)\b[^.;]{0,60}?\b(?:before|after)(?= (?:lunch|break|dinner|tea|school|work|noon|it)\b|[.;]|$)/i,
     /\b(?:part of|during|in|for|through|with) that (?:print|batch|bake|firing|pour|cast|wash|dye bath|brew|load)\b/i,
     /\b(?:made|printed|baked|fired|cast|poured|cured|grown|brewed|dyed|washed|frozen|dried|tested|measured|timed|collected|filmed|surveyed|asked|interviewed) (?:all )?(?:together|at once|in one (?:go|batch|load|print|day|afternoon|morning|evening|sitting)|on one (?:day|afternoon|morning|evening))\b/i,
     /\bin (?:the )?(?:one|same|a single) (?:batch|print|bake|firing|load) (?:as|with) each other\b|\b(?:a|one) (?:batch|print|bake|firing|load|tray|tank|box|pack|bag) (?:of|for|with) each\b/i,
@@ -93,6 +95,7 @@ const TAUGHT =
   ],
   /** The same people, or both sides of one thing, set side by side as if they were two groups. */
   BOTH = [
+    /\b(?:in|for|to|on|into) both (?:groups|lists|sets|samples|conditions|halves|arms|teams)\b/i,
     /\b(?:every(?:one|body| \w+)|each (?:of them|\w+)|they all|all (?:of them|(?:the )?\w+(?: \w+)?)|\d+ (?:\w+ )?(?:volunteers|people|students|participants|pupils|players|children|patients|adults))\b[^.;]{0,50}?\b(?:both|each of the two|with and without|on and off|one of each)\b/i,
     /\bboth (?:of (?:their|the) |their |his |her |the )?(?:hands?|eyes?|ears?|feet|legs?|arms?|knees?|sides?|halves|twins?)\b|\bleft and right\b|\bright and left\b|\btwins\b|\bsiblings\b/i,
     /\bthe same (?:\w+ ){0,2}?(?:people|persons?|students|participants|volunteers|pupils|players|children|patients|animals|dogs|plants|machines|cars|phones)\b[^.;]{0,40}?\b(?:again|later|twice|did|used|tried|were|took|for)\b/i,
@@ -129,7 +132,7 @@ const TAUGHT =
   ],
   /** "With the 600 left in, r is no longer significant": the answer turns on who was left out. */
   TURNS =
-    /\b(?:link|gap|difference|effect|pattern|relationship|association|correlation|result|change|slope|line)\b[^.;]{0,30}?\b(?:goes|went|gone|disappear(?:s|ed)?|vanish(?:es|ed)?|falls? apart|fell apart|shrinks?|shrank|halves|halved)\b[^.;]{0,30}?\b(?:if|once|when|without|after)\b[^.;]{0,30}?\b(?:tak(?:e|en|ing)|took|leav(?:e|ing)|left|remov\w+|exclud\w+|drop\w*|without)\b|\b(?:left (?:in|out)|with(?:out)?|includ(?:ed|ing)|exclud(?:ed|ing)|remov(?:ed|ing)|t(?:ook|aken|aking) out|put back)\b[^;]{0,80}?\b(?:no longer|stops being|stopped being|loses?|lost) (?:\w+ )?signif|\b(?:no longer|only) (?:\w+ )?signif\w+\b[^;]{0,40}?\b(?:left (?:in|out)|with(?:out)?|includ|exclud|remov|took out|taken out|once|when)/i,
+    /\b(?:mostly|mainly|largely|all) (?:comes?|came|down|due|because|driven)\b[^.;]{0,12}?\b(?:from|to|of|by) (?:just |only )?(?:one|two|three|a few|a couple)\b|\b(?:only|just) (?:at|among|within|for|in) the\b[^.;]{0,40}?\b(?:flat|nothing|no (?:link|gap|difference)|disappear\w*|gone)\b|\b(?:link|gap|difference|effect|pattern|relationship|association|correlation|result|change|slope|line)\b[^.;]{0,30}?\b(?:goes|went|gone|disappear(?:s|ed)?|vanish(?:es|ed)?|falls? apart|fell apart|shrinks?|shrank|halves|halved)\b[^.;]{0,30}?\b(?:if|once|when|without|after)\b[^.;]{0,30}?\b(?:tak(?:e|en|ing)|took|leav(?:e|ing)|left|remov\w+|exclud\w+|drop\w*|without)\b|\b(?:left (?:in|out)|with(?:out)?|includ(?:ed|ing)|exclud(?:ed|ing)|remov(?:ed|ing)|t(?:ook|aken|aking) out|put back)\b[^;]{0,80}?\b(?:no longer|stops being|stopped being|loses?|lost) (?:\w+ )?signif|\b(?:no longer|only) (?:\w+ )?signif\w+\b[^;]{0,40}?\b(?:left (?:in|out)|with(?:out)?|includ|exclud|remov|took out|taken out|once|when)/i,
   /** "36 lines but 30 testers". */
   LINES =
     /\b(\d+) (?:lines|rows|entries|readings|responses|records|forms|observations|measurements|(?:data ?)?points|scores|results|times|samples)\b[^.;]{0,40}?\b(?:but|from|by|for|though|and)\b (?:only |just )?(\d+) [a-z]/i,
@@ -141,7 +144,7 @@ const TAUGHT =
     /\b(?:match(?:ed|ing)|pair(?:ed|ing)) (?:each|every|them|the \w+|up)\b|\bside by side\b|\b(?:came|sold|made|grown|bought) in (?:sets|pairs)\b/i,
   /** For pairs: somebody has two of them, or two people worked as one. */
   MORE_THAN_ONE =
-    /\b(?:some|a few|several|two|three|four|five|six|seven|eight|nine|ten) \w+ (?:took part|did (?:it|both|this|everything)|came|went|sat it|had a go|(?:was|were) (?:tested|timed|asked|measured)) (?:twice|again|more than once|two or three times)\b|\b(?:some|a few|several|two|three|four|five|six|seven|eight|nine|ten|\d+) of (?:them|the \w+)\b[^.;]{0,30}?\b(?:twice|more than once|again)\b|\b(?:in|as) (?:teams|pairs|groups|crews) of (?:two|three|four|five|\d)\b/i,
+    /\b(?:couples|partners|twins|siblings|flatmates|housemates|colleagues|friends|pairs|families|teams)\b[^.;]{0,50}?\b(?:together|side by side|next to each other|beside each other|at the same time)\b|\b(?:some|a few|several|two|three|four|five|six|seven|eight|nine|ten) \w+ (?:took part|did (?:it|both|this|everything)|came|went|sat it|had a go|(?:was|were) (?:tested|timed|asked|measured)) (?:twice|again|more than once|two or three times)\b|\b(?:some|a few|several|two|three|four|five|six|seven|eight|nine|ten|\d+) of (?:them|the \w+)\b[^.;]{0,30}?\b(?:twice|more than once|again)\b|\b(?:in|as) (?:teams|pairs|groups|crews) of (?:two|three|four|five|\d)\b/i,
   /** Two lines for one, or people of one family. */
   TWICE =
     /\bonce (?:for|per|in) (?:each|every)\b|\b(?:in|on) (?:there|it|here|the (?:data|file|sheet|sample|list|spreadsheet|table)) (?:more than once|twice|again|several times)\b|\b(?:two|three|four|several|more than one|separate) (?:entries|rows|lines)\b|\ba (?:row|line|entry) (?:for (?:each|every|both|one|\w+ and)|per)\b|\b(?:brothers (?:and|or) sisters|siblings|twins|couples|same famil(?:y|ies)|same house(?:hold)?s?|related to (?:each other|one another))\b|\bcame (?:along )?(?:in pairs|in groups|with (?:their|a) (?:friends?|partners?|mates?))\b/i,
@@ -154,6 +157,7 @@ const TAUGHT =
 const MEAN_OF =
     /\b(?:middle|average|mean|median|typical) (?:one |value |score |time |figure )?(?:out )?of (?:the |their |its )?(two|three|four|five|six|seven|eight|nine|ten|[2-9]|1\d)\b(?![.%\d])/i,
   AVERAGED = [
+    /\b(?:figures|numbers|values|readings|points|scores|rows|times) (?:here |in the \w+ )?(?:are|were) (?:\w+ ){0,3}?(?:averages|means|medians|totals|sums)\b/i,
     /\b(?:each|every|a) (?:point|row|line|dot|number|figure|value|mark)\b[^.;]{0,30}?\b(?:average|mean|median|middle|total|sum)\b/i,
     /\bdivided (?:it |them |that |the (?:\w+ )?)?by (?:how many|the number|the count|two|three|four|five|six|ten|\d+\b)/i,
     /\b(?:is|are|was|were|be|being) (?:already |itself |themselves |really )?(?:an? |the )?(?:average|mean|median)s? (?:of|for|over|across|per|from)\b/i,
@@ -183,6 +187,7 @@ const MEAN_OF =
   ],
   /** "I tried points against sleep, diet, height, weight and training", "the two that were furthest apart", "picked for having the biggest gap". */
   TRIED = [
+    /\b(?:looked at|tried|tested|measured|checked|compared|ran) (?:\w+ ){0,2}?(?:three|four|five|six|seven|eight|nine|ten|a dozen|\d+) (?:\w+ ){1,3}(?:and|but)\b[^.;]{0,40}?\b(?:best|biggest|clearest|strongest|only)\b/i,
     /\b(?:tried|compared|correlated|plotted|checked)\b(?:[^.;,]{1,60},){3,8}[^.;,]{1,60}/i,
     /\bfurthest apart\b|\bthe (?:one|two|ones|pair) (?:that|which) (?:worked|differed|showed|came out|gave)\b/i,
     /\b(?:pick|chose|choos|select)\w*\b[^.;]{0,60}?\b(?:for|because)\b[^.;]{0,40}?\b(?:biggest|largest|most|best|clearest|strongest)\b/i,
@@ -191,7 +196,7 @@ const MEAN_OF =
     /\b(mon|tues|wednes|thurs|fri|satur|sun)days?\b|\b(mornings?|afternoons?|evenings?|lunch(?:time)?|weekends?)\b|\b(?:week|day|month|term) (one|two|three|1|2|3)\b|\b(first|second|next|following|last) (?:week|day|month|term|half)\b/gi,
   /** Everybody had the one before the other. */
   ONE_FIRST =
-    /\b(?:every(?:one|body| \w+)|each (?:of them|\w+)|they all|all (?:of them|(?:the )?\w+(?: \w+)?)|always|we)\b[^.;]{0,60}?\b(?:first|(?:and|,) then|before (?:the|trying|doing|using|they|moving)|followed by|came (?:second|last)|last|second)\b|\balways (?:\w+ )?(?:followed|preceded|after|came after)\b|\bfirst (?:the|with|on)\b[^.;]{0,60}?\bthen\b|\bstart(?:ed|ing) (?:off )?(?:on|with)\b[^.;]{0,60}?\b(?:finish|end|mov|chang|then)/i,
+    /\balways (?:start|began|begin|started|did|used|gave|tried|had)\b[^.;]{0,25}?\b(?:on|with|the)\b[^.;]{0,60}?\b(?:first|start|warm\w*|begin with)\b|\balways started (?:\w+ )?(?:on|with)\b|\b(?:every(?:one|body| \w+)|each (?:of them|\w+)|they all|all (?:of them|(?:the )?\w+(?: \w+)?)|always|we)\b[^.;]{0,60}?\b(?:first|(?:and|,) then|before (?:the|trying|doing|using|they|moving)|followed by|came (?:second|last)|last|second)\b|\balways (?:\w+ )?(?:followed|preceded|after|came after)\b|\bfirst (?:the|with|on)\b[^.;]{0,60}?\bthen\b|\bstart(?:ed|ing) (?:off )?(?:on|with)\b[^.;]{0,60}?\b(?:finish|end|mov|chang|then)/i,
   SWAPPED =
     /\b(?:half|swapped|coin|lots?|random\w*|counter-?balanc\w+|alternat\w+|order (?:was|were|did|of)|either order|shuffled|the rest|opposite order|first\b[^.;]{0,60}?\b(?:and|while|but)\b[^.;]{0,60}?\bfirst|(?:\d+|\w+teen|nine|ten|eight|seven|six|five|four|three) (?:\w+ )?(?:did|had|took|started|began|went|tried|used) )/i;
 
