@@ -738,7 +738,7 @@ export const ranges: Form = {
     return {
       heads: [
         cap(g.r.names.row ?? "Row"),
-        estSaid(g),
+        g.name("est"),
         "Range",
         ...(at === null ? [] : ["Clear of no difference"]),
         ...(n ? [g.name("n")] : []),
@@ -746,7 +746,7 @@ export const ranges: Form = {
       ],
       rows: rowsOf(g).map((r) => [
         r.name,
-        value(g, r),
+        estSaid(g) === g.name("est") ? value(g, r) : value(g, r).replace("\u00d7", " times the odds"),
         range(g, r),
         ...(at === null ? [] : [r.clear ? "Yes" : "No"]),
         ...(n ? [r.n ? number(r.n, n.dp ?? 0) : ""] : []),

@@ -65,12 +65,12 @@ for (const [k, c] of Object.entries(CASES)) {
 is(
   "trick: it is said that the minus signs were the spreadsheet's",
   !!all["trick"]?.recipe.notes?.some((n) => /below nothing/.test(n)),
-  all["trick"]?.recipe.notes,
+  all["trick"]?.recipe.notes?.join(" | "),
 );
 is(
   "town: uneven steps are told",
   !!all["town"]?.recipe.notes?.some((n) => /different lengths/.test(n)) && /Taller rows/.test(seen(all["town"]!)),
-  all["town"]?.recipe.notes,
+  all["town"]?.recipe.notes?.join(" | "),
 );
 is("shares: each side's own hundred is said", /its own side/.test(seen(all["shares"]!)), seen(all["shares"]!));
 is("valley: the earlier date is the line", /The line is 1981/.test(seen(all["valley"]!)), seen(all["valley"]!));

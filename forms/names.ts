@@ -101,6 +101,7 @@ const KINDS: Record<string, Record<string, Line>> = {
       zero: "where it crosses nought",
       top: "the peak",
       dip: "the dip",
+      at: "that place",
     }).map(([k, said]): [string, Line] => [
       k,
       (g, v) => {
@@ -109,6 +110,12 @@ const KINDS: Record<string, Record<string, Line>> = {
           other = p.at(-1) === "other",
           of = p.slice(i + 1).filter((q) => q && q !== "other")[0],
           e = other ? (p[i] === "x" ? "y" : "x") : p[i]!;
+        // "at 6 km": the reading nearest a place the title gives, which the key holds as a number.
+        if (k === "at") {
+          const x = low(g.name("x")),
+            place = g.col("x")?.type === "date" ? "on the day the title gives" : `where ${x} is ${p[1]}`;
+          return `${of ? `${of}, ` : ""}${other ? `${x} of the reading taken` : `${low(g.name("y"))} ${place}`}`;
+        }
         return `${of ? `${of}, ` : ""}${low(g.name(e))} at ${said}${i > 1 ? ` near ${p[1]}` : ""}`;
       },
     ]),

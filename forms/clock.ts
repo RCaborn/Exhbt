@@ -400,8 +400,10 @@ function ground(s: Scene, q: Round, D: Dial, cx: number, cy: number): void {
         { halo: true },
       );
     };
-  if (q.kind === "compass") for (const [k, t] of ["N", "E", "S", "W"].entries()) name(k * 90, t, !k);
-  else if (q.kind === "hour") {
+  if (q.kind === "compass") {
+    // A small ring has room for one letter, and north is the one that sets the others.
+    for (const [k, t] of ["N", "E", "S", "W"].entries()) if (D.r0 > 40 || (!k && D.r0 > 24)) name(k * 90, t, !k);
+  } else if (q.kind === "hour") {
     if (D.r0 > 62) for (const h of [0, 6, 12, 18]) name(h, hourName(h));
   } else if (D.r0 > 40) {
     const wide = D.r0 * 0.82 * T > s.m("May", z, "r") + 7;
