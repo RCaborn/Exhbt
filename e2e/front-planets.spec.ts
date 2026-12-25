@@ -483,6 +483,7 @@ test("its page sends no more script than Home does, and less than 60 KB more of 
   await page.waitForTimeout(500);
   const own = (a: Record<string, number>, b: Record<string, number>) => Object.fromEntries(Object.entries(a).filter(([f]) => !(f in b)));
   console.log("Home, and Home with the planets, in bytes", JSON.stringify({ today: { ...today, files: own(today.files, now.files) }, now: { ...now, files: own(now.files, today.files) }, hand: came }));
+  for (const f of [...Object.keys(own(today.files, now.files)), ...Object.keys(own(now.files, today.files))]) console.log("CHUNK", f, await (await page.request.get(`/_next/static/chunks/${f}`)).text());
   expect(now.script).toBeLessThanOrEqual(today.script + 200);
   expect(now.page).toBeLessThanOrEqual(today.page + 60_000);
   expect(came.reduce((a, b) => a + b, 0)).toBeLessThan(40_000);
