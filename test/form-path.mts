@@ -149,6 +149,60 @@ const money = await material("money.csv", [["Source", "Destination", "Amount (£
 /* 13. nitrogen on a farm, longer names and a step missed out */
 const farm = await material("nitrogen.csv", [["from", "to", "kg N per ha"], ["Fertiliser", "Soil", 140], ["Manure", "Soil", 60], ["Soil", "Grass", 128], ["Grass", "Cows", 97], ["Cows", "Milk and meat", 24], ["Cows", "Manure store", 58], ["Soil", "Lost to rivers", 46], ["Soil", "Lost to air", 21]], "# Nitrogen on one dairy farm\n\nEach figure is a year's flow."), g13 = drawn("path", farm, { title: "Milk and meat hold 24 kg of the 200 kg of nitrogen put on the soil", strong: ["Milk and meat"], rowIs: "flow", rowsAre: "flows" }); keep("nitrogen", g13);
 
+/* ---------------- decision trees ---------------- */
+
+/* 14. rpart's own printing, beside the customers it was grown on */
+const churn = await readAll([csv("customers.csv", [["id", "plan"], ...Array.from({ length: 30 }, (_, i) => [i + 1, i % 2 ? "Monthly" : "Yearly"])]), file("tree.txt", `n= 1200
+
+node), split, n, loss, yval, (yprob)
+      * denotes terminal node
+
+1) root 1200 318 Stayed (0.7350000 0.2650000)
+  2) plan=Yearly 560 44 Stayed (0.9214286 0.0785714) *
+  3) plan=Monthly 640 274 Stayed (0.5718750 0.4281250)
+    6) months>=12 270 62 Stayed (0.7703704 0.2296296) *
+    7) months< 12 370 158 Left (0.4270270 0.5729730)
+     14) calls< 2 180 66 Stayed (0.6333333 0.3666667) *
+     15) calls>=2 190 44 Left (0.2315789 0.7684211) *
+`), file("report.md", "# Who leaves a phone network\n\nI grew a decision tree on 1,200 customers.")]), g14 = drawn("path", churn, { title: "77% of new monthly customers who rang twice or more left", strong: ["2 or more"], rowIs: "customer", rowsAre: "customers" }); keep("churn", g14);
+
+/* 15. scikit-learn's export_text */
+const loans = await material("loans.csv", [["id", "age"], ...Array.from({ length: 30 }, (_, i) => [i + 1, 20 + i])], `# Which loans go bad
+
+A decision tree on 800 loans.
+
+\`\`\`
+|--- debt_ratio <= 0.45
+|   |--- late_payments <= 1.50
+|   |   |--- weights: [410.00, 14.00] class: repaid
+|   |--- late_payments >  1.50
+|   |   |--- weights: [96.00, 30.00] class: repaid
+|--- debt_ratio >  0.45
+|   |--- income <= 28.00
+|   |   |--- weights: [38.00, 92.00] class: defaulted
+|   |--- income >  28.00
+|   |   |--- weights: [84.00, 36.00] class: repaid
+\`\`\``), g15 = drawn("path", loans, { title: "High debt on a low income is where 71% of loans go bad", strong: ["Up to 28"], rowIs: "loan", rowsAre: "loans" }); keep("loans", g15);
+
+/* 16. a row for each rule in the write-up */
+const triage = await material("visits.csv", [["id", "day"], ...Array.from({ length: 30 }, (_, i) => [i + 1, i % 7])], `# Who is admitted
+
+| Rule | Patients | Admitted |
+|---|---|---|
+| age >= 70 and fever = yes | 140 | 98 |
+| age >= 70 and fever = no | 210 | 63 |
+| age < 70 and breathless = yes | 160 | 72 |
+| age < 70 and breathless = no | 690 | 41 |`), g16 = drawn("path", triage, { title: "Seven in ten patients over 70 with a fever were admitted", strong: ["Fever"], rowIs: "patient", rowsAre: "patients" }); keep("triage", g16);
+
+/* 17. nodes and what they hang from, shares and not counts */
+const seeds = await material("tree.csv", [["node", "parent", "split", "n", "% germinated"], [1, "", "all seeds", 480, 61], [2, 1, "soaked = yes", 240, 82], [3, 1, "soaked = no", 240, 40], [4, 2, "temp >= 18", 150, 92], [5, 2, "temp < 18", 90, 65.6], [6, 3, "temp >= 18", 130, 55.4], [7, 3, "temp < 18", 110, 21.8]], "# What makes a seed grow\n\nA classification tree on 480 seeds."), g17 = drawn("path", seeds, { title: "Soaked and kept at 18 degrees or more, 92% of seeds germinated", strong: ["18 or more"], rowIs: "seed", rowsAre: "seeds" }); keep("seeds", g17);
+
+/* 18. a column for each question, blank where nothing more was asked */
+const gym = await material("gym.csv", [["Joined in", "Visits a week", "Has a trainer", "Members", "Quit"], ["January", "Under 1", "", 210, 151], ["January", "1 or more", "No", 160, 61], ["January", "1 or more", "Yes", 90, 14], ["Other months", "", "", 340, 58]], "# Who quits the gym\n\nThe decision tree splits first on when people joined."), g18 = drawn("path", gym, { title: "72% of January joiners who came less than once a week quit", strong: ["Under 1"], rowIs: "member", rowsAre: "members" }); keep("gym", g18);
+
+/* 19. choices, chances and money */
+const stall = await material("choices.csv", [["Option", "Weather", "Probability", "Profit (£)"], ["Ice cream van", "Hot", 0.3, 4200], ["Ice cream van", "Mild", 0.5, 900], ["Ice cream van", "Wet", 0.2, -1500], ["Coffee cart", "Hot", 0.3, 800], ["Coffee cart", "Mild", 0.5, 1700], ["Coffee cart", "Wet", 0.2, 1900], ["Stay at home", "Any", 1, 0]], "# Which stall to take to the fair\n\nA decision tree with three choices."), g19 = drawn("path", stall, { title: "The coffee cart is the best choice, worth £1,470 on average", strong: ["Coffee cart"], rowIs: "outcome", rowsAre: "outcomes" }); keep("stall", g19);
+
 /* ---------------- what must not be offered ---------------- */
 
 const none = async (name: string, m: ReturnType<typeof material> | ReturnType<typeof readAll>): Promise<void> => { const q = await m, got = q.tables.flatMap((t) => formOf("path")!.offers(t, q)); is(`near miss: ${name}`, !got.length, got.map((o) => o.says).join(" | ")); };
@@ -164,6 +218,10 @@ await none("before and after, in sentences", material("a.csv", people, "# A walk
 await none("a circle of causes", material("loop.csv", [["Predictor", "Outcome", "beta"], ["Stress", "Sleep", -0.4], ["Sleep", "Mood", 0.5], ["Mood", "Stress", -0.3]], "# Round and round\n\nPath model."));
 await none("a list of friends", material("f.csv", [["From", "To"], ["Ann", "Bea"], ["Bea", "Cal"], ["Cal", "Dee"], ["Ann", "Dee"]], "# Friends"));
 
+await none("a grouped summary, every question asked of everybody", material("s.csv", [["Sex", "Age group", "Patients", "Admitted"], ["Men", "Under 40", 120, 14], ["Men", "40 or more", 180, 51], ["Women", "Under 40", 130, 12], ["Women", "40 or more", 170, 38]], "# Admissions\n\nBy sex and age."));
+await none("chances that don't add up", material("c.csv", [["Option", "Outcome", "Probability", "Profit (£)"], ["A", "Good", 0.3, 400], ["A", "Bad", 0.3, -20], ["B", "Good", 0.5, 300], ["B", "Bad", 0.5, 10]], "# Two choices\n\nWhich is better."));
+await none("a family tree", material("t.csv", [["Node", "Parent", "Label", "Born"], [1, "", "Ada", 1901], [2, 1, "Ben", 1925], [3, 1, "Cis", 1928], [4, 2, "Dot", 1950], [5, 2, "Eve", 1953]], "# My family\n\nWho came from whom."));
+
 /* ---------------- titles ---------------- */
 
 const fits = (name: string, m: Awaited<ReturnType<typeof readAll>>, title: string, ok: boolean): void => { const g = drawn("path", m, { title, strong: [], rowIs: "path", rowsAre: "paths" }), got = !!g && T(g) === title; is(`title ${ok ? "holds" : "is refused"}: ${title}`, got === ok, g ? T(g) : "not drawn"); }; if (!only) {
@@ -171,5 +229,9 @@ for (const t of ["Mentoring is linked to sales through confidence, at 0.15", "Co
 for (const t of ["Most of the link between mentoring and sales runs through confidence", "Confidence explains 60% of the link between mentoring and sales", "Mentoring is linked to sales through confidence, at 0.25", "Confidence doesn't explain the link between mentoring and sales"]) fits("mentor", mentor, t, false);
 for (const t of ["Crabs pass 21 kJ on to the gulls", "Gulls get 28 kJ, and 21 of it comes from crabs", "Mussels are the crabs' biggest meal, at 146 kJ", "Mussels take in 2,170 kJ and pass on 217", "Only 10% of what mussels take in is passed on", "75% of what reaches the gulls comes from crabs"]) fits("shore", web, t, true);
 for (const t of ["Gulls get 48 kJ", "Limpets are the crabs' biggest meal", "Only 20% of what mussels take in is passed on"]) fits("shore", web, t, false);
+for (const t of ["26% of 1,200 customers left", "146 of the 190 who rang twice or more in their first year left", "Customers on a yearly plan are the least likely to leave, at 8%", "Monthly customers make up 86% of those who left", "Of new monthly customers, 57% left", "Leaving was 10 times as likely in the worst group as in the best"]) fits("churn", churn, t, true);
+for (const t of ["40% of 1,200 customers left", "Customers on a yearly plan are the most likely to leave", "9 in 10 monthly customers left"]) fits("churn", churn, t, false);
+for (const t of ["The ice cream van would make £1,410 on average", "The coffee cart beats the van by £60 on average", "A hot day with the van is worth £4,200"]) fits("stall", stall, t, true);
+for (const t of ["The ice cream van is the best choice", "The coffee cart is worth £2,470 on average"]) fits("stall", stall, t, false);
 }
 void read; if (!process.env.PICS) end();

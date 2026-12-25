@@ -1,4 +1,4 @@
-import { cap, squash } from "./kit";
+import { squash } from "./kit";
 import type { Said } from "./links-read";
 
 /**
@@ -31,4 +31,4 @@ function process(L: string[], told: readonly number[]): Said[] {
 
 /** ACME is what goes through, ADE what is left, and the arrows themselves have to come from somewhere else. */
 function mediate(L: string[]): Said[] { return L.flatMap((l): Said[] => { const q = /^\s*(ACME|ADE|Total Effect)(?: \((?:average|control)\))?\s+(-?\d.*)$/.exec(l), n = q?.[2]!.match(N); return q && n && n.length >= 3 ? [{ role: q[1] === "ACME" ? "through" : q[1] === "ADE" ? "link" : "total", from: "", to: "", v: Number(n[0]), dp: dp(n[0]!), lo: Number(n[1]), hi: Number(n[2]), rank: 1 }] : []; }); }
-void cap;
+

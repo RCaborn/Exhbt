@@ -2,6 +2,8 @@ import { answers, cap, EDGE, fitRows, LEAD, number, r1, say, set, titleOf, under
 import { amount, bare, focus, linkName, rangeOf, shareOf, speaks, totalOf, viaSaid, wayName, web, DIRECT, type Focus, type Link, type Way, type Web } from "./links";
 import { across, box, head, patch, perThread, point, run, slot, threads, upright, type Turn } from "./strands";
 import type { Box } from "../draw/place";
+import { buildForks, readForks } from "./forks-read";
+import { countForks, drawForks, factsForks, forked, meansForks, ownForks, pressForks, speakForks, tableForks } from "./forks";
 import { build, copied, read } from "./links-read";
 import type { Fault, Form, Graph, Mark, Scene, Vouched } from "./types";
 
@@ -130,10 +132,10 @@ const passed = (q: Web, k: number): number | null => { const a = sum(q.ins[k]!),
 
 export const path: Form = {
   id: "path",
-  offers: (t, m) => read(t, m).map(({ set: q, says }) => ({ form: "path", table: t.id, parts: {}, set: q, says })),
-  fromFile(o, told, m) { const t = m.tables.find((x) => x.id === o.table), q = t && read(t, m).find((x) => JSON.stringify(x.set) === JSON.stringify(o.set)); return q && t ? build(path, q.found, told, t, m) : { miss: "no arrows with numbers", ask: "What is the number on each arrow, and which two things does it join?" }; },
+  offers: (t, m) => [...read(t, m), ...readForks(t, m)].map(({ set: q, says }) => ({ form: "path", table: t.id, parts: {}, set: q, says })),
+  fromFile(o, told, m) { const t = m.tables.find((x) => x.id === o.table), k = t && readForks(t, m).find((x) => JSON.stringify(x.set) === JSON.stringify(o.set)); if (k && t) return buildForks(path, k.found, told, t, m); const q = t && read(t, m).find((x) => JSON.stringify(x.set) === JSON.stringify(o.set)); return q && t ? build(path, q.found, told, t, m) : { miss: "no arrows with numbers", ask: "What is the number on each arrow, and which two things does it join?" }; },
   fromCopied(p, paper) { return copied(path, p, paper); },
-  facts(g) {
+  facts(g) { if (forked(g)) return factsForks(g);
     const q = web(g), out: Vouched[] = [], dp = q.dp, u = q.unit ? { unit: q.unit } : {}, f = focus(g, q), first = <T extends Link>(L: T[]) => [...L].sort((a, b) => Number(f.links.includes(b) || f.way === (b as Link)) - Number(f.links.includes(a) || f.way === (a as Link)));
     for (const w of first(q.ways)) {
       const n = wayName(q, w), via = viaSaid(q, w), ends = `between ${q.mid[w.from]} and ${q.mid[w.to]}`, s = shareOf(q, w), t = totalOf(q, w), d = q.links.find((l) => l.from === w.from && l.to === w.to); out.push({ key: `way:${n}`, value: w.v, dp: w.worked ? Math.max(dp, 3) : dp, ...u, says: `indirect path way ${n} went goes via ${via} mediated` }); if (w.lo !== null) out.push({ key: `low:${n}`, value: w.lo, dp, ...u, says: `lowest from interval indirect through ${via}` }); if (w.hi !== null) out.push({ key: `high:${n}`, value: w.hi, dp, ...u, says: `highest to interval indirect through ${via}` });
@@ -146,31 +148,31 @@ export const path: Form = {
     out.push({ key: "boxes", value: q.names.filter((_, k) => q.ins[k]!.length + q.outs[k]!.length > 0).length, dp: 0, says: `${g.r.names.rows ?? "things"} boxes named in all` }); if (set(g, "n", 0)) out.push({ key: "n", value: set(g, "n", 0), dp: 0, says: `${set(g, "who", "people")} in all took part` });
     return out.filter((v, i) => out.findIndex((x) => x.key === v.key) === i);
   },
-  draw(s, g) { const q = web(g), w = arched(q); if (!q.links.length) { s.write("groups", [{ text: "No arrow has a number." }], 0, 4); s.h = 60; answers(s, path, g, [], []); } else if (w) arch(s, g, q, w); else layered(s, g, q); },
-  tile(s, g) { const q = web(g), w = arched(q); s.h = s.tall ?? s.w * 0.75; if (!q.links.length) { answers(s, path, g, [], []); return; } if (w) arch(s, g, q, w, true); else layered(s, g, q, true); },
-  count(g, brief) {
+  draw(s, g) { if (forked(g)) return drawForks(s, g, path); const q = web(g), w = arched(q); if (!q.links.length) { s.write("groups", [{ text: "No arrow has a number." }], 0, 4); s.h = 60; answers(s, path, g, [], []); } else if (w) arch(s, g, q, w); else layered(s, g, q); },
+  tile(s, g) { s.h = s.tall ?? s.w * 0.75; if (forked(g)) return drawForks(s, g, path, true); const q = web(g), w = arched(q); if (!q.links.length) { answers(s, path, g, [], []); return; } if (w) arch(s, g, q, w, true); else layered(s, g, q, true); },
+  count(g, brief) { if (forked(g)) return countForks(g, brief);
     const q = web(g), f = focus(g, q), n = set(g, "n", 0), who = set(g, "who", "people"), first = n ? `${number(n)} ${who}. ` : ""; if (!q.coef) { const t = threadSaid(q); return brief ? `One thread is ${t}.` : trail(q, f).size ? `One thread is ${t}. The bold ones end in ${q.mid[f.links[0]!.to]}.` : `One thread is ${t}, on its way from one box to the next.`; }
     if (q.own) return f.way ? (brief ? "Bold threads run all the way through." : `${first}Bold threads run all the way from ${q.mid[f.way.from]} to ${q.mid[f.way.to]}. The more there are, the stronger that way is.`) : `${first}Each arrow has its own number, in its own units.`;
     return f.way ? (brief ? "Bold threads run all the way through." : `${first}The more threads, the stronger the link. The bold ones run all the way through.`) : brief ? "More threads, stronger link." : `${first}The more threads an arrow has, the stronger the link.`;
   },
-  speak(g) {
+  speak(g) { if (forked(g)) return speakForks(g);
     const q = web(g), f = focus(g, q), w = f.way, t = w && totalOf(q, w), sure = set(g, "sure", 0), said = (l: Link) => { const r = rangeOf(q, l); return `${amount(q, l.v)}${r ? `, ${r}${sure && l === (w ?? f.links[0]) ? `, ${sure}% sure` : ""}` : ""}${l.open ? ", which could be nothing" : ""}`; }, ways = [...(w ? [w] : []), ...q.ways.filter((x) => x !== w)], L = [...f.links, ...q.links.filter((l) => !f.links.includes(l))];
     return [...ways.map((x) => `${wayName(q, x)}: ${said(x)}.`), ...(t ? [`${linkName(q, w!)} in all: ${amount(q, t.v)}.`] : []), `${L.slice(0, 12).map((l) => `${linkName(q, l)} ${said(l)}`).join("; ")}${L.length > 12 ? `; and ${L.length - 12} more` : ""}.`, ...(f.box !== undefined && f.links.length > 1 ? [`${amount(q, sum(f.links))} ${f.links[0]!.to === f.box ? "into" : "out of"} ${q.mid[f.box]} in all.`] : [])].join(" ");
   },
-  table(g) {
+  table(g) { if (forked(g)) return tableForks(g);
     const q = web(g), ranged = [...q.links, ...q.ways, ...q.totals].some((l) => l.lo !== null), tested = q.coef && (ranged || q.links.some((l) => l.p !== null)), f = focus(g, q), row = (name: string, l: Link): string[] => [name, amount(q, l.v), ...(ranged ? [rangeOf(q, l)] : []), ...(tested ? [l.lo === null && l.p === null ? "" : l.open ? "Yes" : "No"] : [])], pad = (r: string[]) => [...r, ...Array(Math.max(0, 2 + Number(ranged) + Number(tested) - r.length)).fill("")];
     return { heads: ["Arrow", g.name("est") || "Number", ...(ranged ? ["Range it could be"] : []), ...(tested ? ["Could be nothing"] : [])], rows: [...q.links.map((l) => row(linkName(q, l), l)), ...q.ways.map((w) => row(wayName(q, w), w)), ...q.ways.flatMap((w, i) => { const t = totalOf(q, w); return t && q.ways.findIndex((x) => x.from === w.from && x.to === w.to) === i ? [pad([`${linkName(q, w)}, in all`, amount(q, t.v)])] : []; }), ...(f.box !== undefined && f.links.length > 1 ? [pad([`${f.links[0]!.to === f.box ? "Into" : "Out of"} ${q.mid[f.box]}, in all`, amount(q, sum(f.links))])] : [])] };
   },
-  press(g, k) {
+  press(g, k) { if (forked(g)) return pressForks(g, k);
     const q = web(g), f = focus(g, q), w = q.ways.find((x) => x.i === k && !x.worked), l = w ?? q.links.find((x) => x.i === k); if (!l) return { title: cap(g.r.names.row ?? "arrow"), rows: [{ text: "No number" }] }; const r = rangeOf(q, l), sure = set(g, "sure", 0), t = w && totalOf(q, w), said = g.col("words") ? (g.col("words")!.levels ?? [])[g.col("words")!.v?.[k] ?? -1] : undefined;
     return { title: w ? `Through ${viaSaid(q, w)}` : linkName(q, l), rows: [{ shade: w === f.way && w || f.links.includes(l) ? "strong" : "soft", text: `${q.coef ? "Strength " : ""}${amount(q, l.v)}${t ? ` of ${amount(q, t.v)} in all` : ""}` }, ...(r ? [{ text: `It could be ${r}${sure ? `, ${sure}% sure` : ""}` }] : []), ...(l.open ? [{ text: "It could be nothing" }] : []), ...(q.coef && !w ? [{ text: l.v < 0 ? `More ${q.mid[l.from]} goes with less ${q.mid[l.to]}` : `More ${q.mid[l.from]} goes with more ${q.mid[l.to]}` }] : []), ...(said ? [{ text: said }] : [])] };
   },
-  own(g) {
+  own(g) { if (forked(g)) return ownForks(g);
     const q = web(g), f = focus(g, q), w = f.way, l = f.links[0]; if (w) { const X = q.names[w.from]!, x = q.mid[w.from]!, y = q.mid[w.to]!, m = viaSaid(q, w), M = q.names[w.via[0]!]!, s = shareOf(q, w); if (w.open) return title12([`${M} may not link ${x} to ${y} at all`, `The way through ${m} could be nothing`, "The way through could be nothing"]); if (s !== null && s > 50.5) return title12([`Most of the link from ${x} to ${y} runs through ${m}`, `Most of the link with ${y} runs through ${m}`, `Most of the link runs through ${m}`, "Most of the link runs through the box between"]); return title12([`${X} and ${y} are linked through ${m}, at ${amount(q, w.v)}`, `The link through ${m} is ${amount(q, w.v)}`, `The way through is ${amount(q, w.v)}`]); }
     if (!l) return "No arrow has a number yet"; const a = q.names[l.from]!, b = q.mid[l.to]!; if (!q.coef) { if (f.box !== undefined && f.links.length > 1) return title12([`${amount(q, sum(f.links))} goes ${f.links[0]!.to === f.box ? "into" : "out of"} ${q.mid[f.box]}`]); return title12([`${amount(q, l.v)} goes from ${q.mid[l.from]} to ${b}`, `The arrow to ${b} carries ${amount(q, l.v)}`, `The largest arrow carries ${amount(q, l.v)}`]); }
     if (l.open) return title12([`${a} may have no link with ${b}`, "This link could be nothing"]); return strongest(q, l) && q.ins[l.to]!.length > 1 ? title12([`${a} has the strongest link with ${b}, at ${amount(q, l.v)}`, `The strongest link with ${b} is ${amount(q, l.v)}`, `The strongest link is ${amount(q, l.v)}`]) : title12([`${a} goes with ${l.v < 0 ? "less" : "more"} ${b}, at ${amount(q, l.v)}`, `The link with ${b} is ${amount(q, l.v)}`, `The link is ${amount(q, l.v)}`]);
   },
-  means(g, a): Fault[] {
+  means(g, a): Fault[] { if (forked(g)) return meansForks(g, a.title ?? titleOf(g));
     const q = web(g), f = focus(g, q), w = f.way, t = a.title ?? titleOf(g); if (q.links.length < 2) return [{ rule: "M7", what: "fewer than two arrows have a number", ask: "What is the number on each arrow, and which two things does it join?" }];
     if (w) {
       const s = shareOf(q, w), via = viaSaid(q, w), through = /\b(?:through|via|because|explain\w*|mediat\w*|by way of|carr(?:y|ies|ied)|accounts?|works?)\b/i.test(t), none = /\b(?:not|no|n't|never|nothing|may|might|could|isn't|doesn't|didn't)\b|n['\u2019]t\b/i.test(t);
