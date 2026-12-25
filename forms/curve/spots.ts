@@ -32,3 +32,5 @@ export function cutOff(X: readonly number[], Y: readonly number[], unit: string 
 }
 /** What a person wrote of the measure, where the file's heading has no words for it: "Blood glucose, mmol/L". */
 export const measured = (told: Told): { name: string; unit?: string } | null => { const s = squash(told.measure ?? ""), q = /^(.+?),\s*([^\s,]{1,12})$/.exec(s); return s ? q ? { name: cap(q[1]!), unit: q[2]! } : { name: cap(s) } : null; };
+/** Two averages each for two sets are given one place finer where a reader who takes them away from each other, as printed, would not come to how much more one moved than the other. */
+export const enoughDp = (a: [number, number], b: [number, number], dp: number): number => { const r = (v: number) => Number(v.toFixed(dp)), more = (p: number, q: number, s: number, t: number) => Number(Math.abs(q - p - (t - s)).toFixed(dp)); return more(r(a[0]), r(a[1]), r(b[0]), r(b[1])) !== more(a[0], a[1], b[0], b[1]) ? dp + 1 : dp; };

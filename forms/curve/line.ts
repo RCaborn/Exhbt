@@ -1,4 +1,4 @@
-import { cutOff, measured, middleSaid, namedPlaces, spoiled } from "./spots";
+import { cutOff, measured, middleSaid, namedPlaces, spoiled, enoughDp } from "./spots";
 import { beside, cap, colOf, dark, fine, finish, fitRows, footAxis, has, kept, leftAxis, low, made as column, groups, near, nice, number, r1, say, scale, set, short, tickSize, ticks, titleOf, under, word, EDGE, LEAD } from "../kit";
 import { decadeTicks, logTicks } from "../../draw/scale";
 import { nameRoom, leftRoom } from "../../draw/plane";
@@ -308,8 +308,7 @@ function high(g: Graph, l: ReturnType<typeof limit>): { y0: number; y1: number; 
 /** What runs along the bottom: by steps, by how many times more, or by a clock, and wavenumbers from high to low as they are always drawn. */
 /** What the marked ones come to between them, where each step up the curve is one more of a list. */
 /** Averages are given to a tenth, or finer where the readings are small. */
-/** The averages under the plot are given one place finer where a reader who takes them away from each other would not get the number the title has. */
-const shownDp = (g: Graph): number => { const H = halves(g), d = halfDp(g), at = (p: number) => { const r = (v: number) => Number(v.toFixed(p)); return Math.abs(r(H[0]!.b) - r(H[0]!.a) - r(H[1]!.b) + r(H[1]!.a)); }; return H.length === 2 && Number(at(d).toFixed(d)) !== Number(Math.abs(H[0]!.b - H[0]!.a - H[1]!.b + H[1]!.a).toFixed(d)) ? d + 1 : d; };
+const shownDp = (g: Graph): number => { const H = halves(g), d = halfDp(g); return H.length === 2 ? enoughDp([H[0]!.a, H[0]!.b], [H[1]!.a, H[1]!.b], d) : d; };
 const halfDp = (g: Graph): number => { const m1 = Math.max(...curvesOf(g).flatMap((c) => c.Y.map(Math.abs))); return m1 >= 1000 ? 0 : m1 >= 10 ? 1 : 2; };
 const litShare = (g: Graph): number => { const X = g.val("x"), Y = g.val("y"), by = new Map(X.map((x, i) => [x, Y[i] ?? 0])); return set<number[]>(g, "lit", []).reduce((a, i) => a + (Y[i] ?? 0) - (by.get((X[i] ?? 0) - 1) ?? 0), 0); };
 function along(s: Scene, g: Graph, a: number, b: number): { x: ReturnType<typeof scale>; xt: { v: number; text: string }[]; name: string } {

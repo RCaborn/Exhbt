@@ -1,5 +1,5 @@
 /** What a picture says of its own accord once a file is read: which middle it joins, the places with a name, a reading a sentence spoils, where a filter cuts off, the wells left out, the curves a title leaves out, and names that stay. Four made-up cases that need each rule and four near misses. */
-import { cutOff, middleSaid, namedPlaces, spoiled } from "../forms/curve/spots";
+import { cutOff, enoughDp, middleSaid, namedPlaces, spoiled } from "../forms/curve/spots";
 import { usable } from "../recast/shared";
 import { linksOf } from "../forms/linked";
 import { figure } from "../draw/figure";
@@ -60,6 +60,11 @@ const none = [["a", "b"], ["x", 1], ["y", 2]] as (string | number)[][], said = (
   const F = formOf("curve")!, pins = async (a: string, b: string, f: (x: number, k: number) => number, words: string) => { const m = await material("runs.csv", [["kind", "distance (m)", "speed (km/h)"], ...[a, b].flatMap((k, j) => up(13).flatMap((x) => up(2).map((i) => [k, x, r(f(x, j) + (i ? 0.2 : -0.2))])))], `# Up a hill\n\nSpeed against distance for each, a curve for both. ${words}`), g = drawn("curve", m, { title: `The ${a} held its speed uphill`, strong: [a] }); return g ? F.facts(read(g)).filter((v) => /^at \d/.test(v.says) && !/:other$/.test(v.key)).map((v) => v.value) : null; };
   for (const [a, b, x] of [["tandem", "scooter", 7], ["mule", "pony", 8], ["tram", "trolley", 4], ["walker", "runner", 10]] as const) { const f = (v: number, k: number) => 20 - v * (k ? 1.7 : 0.4), got = await pins(a, b, f, `At ${x} m the ${a} did ${f(x, 0).toFixed(1)} km/h and the ${b} did ${f(x, 1).toFixed(1)} km/h.`); is(`both marked at ${x} m: ${a}, ${b}`, got?.length === 2, JSON.stringify(got)); }
   const f = (v: number, k: number) => 20.4 - v * (k ? 1.7 : 0.4); for (const [n, t] of [["one alone", `At 4 m the tandem did ${f(4, 0).toFixed(1)} km/h.`], ["both at the start, as good as level", "At 0 m the tandem did 20.4 km/h and the scooter did 20.4 km/h."], ["each at a place of its own", `At 2 m the tandem did ${f(2, 0).toFixed(1)} km/h. At 8 m the scooter did ${f(8, 1).toFixed(1)} km/h.`], ["no numbers", "The scooter slowed down."]] as const) { const got = await pins("tandem", "scooter", f, t); is(`not marked: ${n}`, got?.length === 0, JSON.stringify(got)); }
+}
+/* ---------------- averages before and after, fine enough to take away ---------------- */
+{
+  for (const [n, a, b] of [["waits", [12.04, 9.46], [11.96, 11.94]], ["rents", [50.06, 54.14], [48.84, 50.26]], ["sick days", [4.26, 3.14], [4.34, 4.26]], ["queues", [20.15, 26.24], [21.25, 22.14]]] as [string, [number, number], [number, number]][]) is(`one place finer: ${n}`, enoughDp(a, b, 1) === 2, String(enoughDp(a, b, 1)));
+  for (const [n, a, b] of [["whole tenths", [12, 9.5], [11.9, 12.1]], ["nothing moved", [8.31, 8.31], [7.72, 7.72]], ["rounds the same way", [30.12, 34.13], [29.11, 30.12]], ["one set still", [6.02, 9.01], [5.5, 5.5]]] as [string, [number, number], [number, number]][]) is(`left as it is: ${n}`, enoughDp(a, b, 1) === 1, String(enoughDp(a, b, 1)));
 }
 /* ---------------- times are nobody ---------------- */
 {
