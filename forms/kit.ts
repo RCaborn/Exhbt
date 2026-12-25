@@ -140,7 +140,17 @@ export const bind = (words: string, facts: readonly Vouched[], text = ""): Bound
 /** The names a title is about: those the answer picked, or those it says in words no other name has. */
 export function about(names: readonly string[], title: string, strong: readonly string[] = []): string[] {
   const low = (s: string) => squash(s).toLowerCase(), given = names.filter((n) => strong.some((s) => low(s) === low(n))); if (given.length && given.length < names.length) return given.slice(0, 2);
-  const T = content(title), own = names.map((n) => content(n).filter((w) => !names.some((o) => o !== n && content(o).some((x) => x.w === w.w)))); return names.filter((_, k) => own[k]!.some((w) => T.some((x) => x.w === w.w || w.w.length > 3 && x.w.length > 3 && sameWord(x, w) >= 0.8))).slice(0, 2);
+  return namesIn(names, title).slice(0, 2);
+}
+/**
+ * The names a title says. One said in full comes before one that only shares a word with it: "Food sales and wages" is about those two, although "Drinks sales" is a row as
+ * well, and "Not enough supervisor time was the commonest placement theme" isn't about the row "Placement not ready".
+ */
+export function namesIn(names: readonly string[], title: string): string[] {
+  const T = content(title), same = (a: ReturnType<typeof content>[number], b: ReturnType<typeof content>[number]) => a.w === b.w || a.w.length > 3 && b.w.length > 3 && sameWord(b, a) >= 0.8, W = names.map((n) => { const all = content(n), said = all.filter((w) => !/^(?:not|no|non|never)$/.test(w.w)); return said.length ? said : all; }), used = new Set<number>(), full = new Set<number>();
+  for (const k of names.map((_, k) => k).sort((a, b) => W[b]!.length - W[a]!.length)) { const at = W[k]!.map((w) => T.findIndex((x, i) => !used.has(i) && same(w, x))); if (!at.length || at.some((i) => i < 0) || new Set(at).size < at.length || W.some((o, j) => j !== k && o.map((x) => x.w).join() === W[k]!.map((x) => x.w).join()) /* "Runner 1" to "Runner 11": "Runners" is about none of them by itself */) continue; at.forEach((i) => used.add(i)); full.add(k); }
+  const part = names.map((_, k) => !full.has(k) && W[k]!.filter((w) => !W.some((o, j) => j !== k && o.some((x) => x.w === w.w))).some((w) => T.some((x, i) => !(full.size && used.has(i)) && same(w, x))) ? W[k]!.filter((w) => T.some((x) => same(w, x))).length / W[k]!.length : 0), sure = names.filter((_, k) => full.has(k) || part[k]! >= 0.6);
+  return sure.length ? sure : names.filter((_, k) => part[k]! > 0);
 }
 /** Whether words say that the thing isn't sure: "could be chance", "no clear difference". */
 export const doubts = (t: string): boolean => /\b(?:chance|not? (?:clear|sure|certain)|unclear|uncertain|unsure|can't (?:tell|say)|might|may|no (?:real |clear )?(?:difference|link|effect|change)|made no|didn't|hardly)\b/i.test(t);
