@@ -122,7 +122,11 @@ export function fromFile(f: Form, o: Offer, told: Told, m: Material, t: Table): 
         name: o.parts.name!,
         v: cap(
           tail?.[1] ??
-            (rate ? told.measure?.replace(/,?\s+(?:by|for each|in each|across)\s+[a-z ]{3,24}$/i, "") : told.measure) ??
+            (rate
+              ? told.measure?.replace(/,?\s+(?:by|for each|in each|across)\s+[a-z ]{3,24}$/i, "")
+              : /^(?:reading|value|result|measurement)\b/i.test(v!.name)
+                ? told.measure
+                : undefined) ??
             (v ?? { name: String(o.set?.said ?? "Rate") }).name.replace(/\s*\([^)]*\)$/, ""),
         ),
         ...(rate

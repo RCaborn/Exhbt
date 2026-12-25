@@ -154,4 +154,17 @@ is(
   !leaves(P({ y: "Force" }, [{ name: "by", type: "group", levels: ["Brick, 50 mm", "Brick, 35 mm"] }], "50 mm screws held more than 35 mm ones"), m)
     .length,
 );
+{
+  const m2 = await readAll([
+    csv("ropes.csv", [
+      ["Rope", "Weight (g/m)", "Load (kg)"],
+      ...["Hemp", "Sisal", "Nylon", "Jute", "Cotton", "Dyneema"].map((r, i) => [r, 60 - i * 4, 300 + i * 90]),
+    ]),
+  ]);
+  is(
+    "a name only one row has is a mark of its own there",
+    !leaves(P({ y: "Load", x: "Weight" }, [{ name: "x", type: "number", v: [60, 56, 52, 48, 44, 40] }], "Dyneema rope held the most, 750 kg"), m2)
+      .length,
+  );
+}
 end();

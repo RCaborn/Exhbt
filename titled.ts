@@ -16,7 +16,8 @@ const low = (s: string): string => squash(s).toLowerCase(),
 /** The levels of a column that the title says by name, a bare number only with its unit: "6 mm and 8 mm", "6 and 8 mm". */
 function saidOf(c: Col, title: string): string[] {
   const L = [...new Set(c.raw.map(squash).filter(Boolean))];
-  if (c.made || c.type === "date" || L.length < 2 || L.length > 24) return [];
+  // A name only one row has is that row's own mark, wherever it stands. What the title can leave behind is a thing the rows are sorted by.
+  if (c.made || c.type === "date" || L.length < 2 || L.length > 24 || L.length > c.raw.filter(Boolean).length / 2) return [];
   const T = low(title),
     unit = c.unit ?? /\(([^)]{1,8})\)\s*$/.exec(c.name)?.[1] ?? /[\s_](mm|cm|m|km|g|kg|ml|l|hz|khz|v|w|a|s|min|h|°c|c|%)$/i.exec(c.name.trim())?.[1];
   return L.filter((l) => {
