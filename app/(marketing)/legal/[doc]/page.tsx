@@ -479,10 +479,9 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           </li>
           {refresh && (
             <li>
-              <strong>New looks (exhbt_refresh_told).</strong> Set only if you answer when the exhbt editor offers you a
-              new look, so we don&rsquo;t offer it again. Using one is an answer. So is Not now, and so is closing the new
-              looks with Keep mine, the cross, Escape or your browser&rsquo;s Back. It holds which offer it was and your
-              account&rsquo;s id, and lasts a year.
+              <strong>New looks (exhbt_refresh_told).</strong> Set only if you use a new look the exhbt editor offers you,
+              or press Not now, so we don&rsquo;t offer it again. It holds which offer it was and your account&rsquo;s id,
+              and lasts a year.
             </li>
           )}
           <li>

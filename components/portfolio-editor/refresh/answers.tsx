@@ -3,13 +3,11 @@
 import { Undo2 } from "lucide-react";
 import { useToast, type ToastOptions } from "@astryxdesign/core/Toast";
 import { Button } from "@/components/ui/Button";
-import type { CustomiseState } from "@/lib/portfolio-customise";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
-import type { RefreshNote } from "@/lib/refresh-note";
-import { afterUndo, afterUse, goBack, looksFor, offerNow, today, type Reach, type Update } from "@/lib/updates";
-import { useBarSize, useNarrow, useSnug } from "../bar/hooks";
+import { afterLater, afterUndo, afterUse, goBack, offerNow, today, type Reach } from "@/lib/updates";
+import { useBarSize, useNarrow } from "../bar/hooks";
 import { lookName, lookStep } from "../bar/LookMenu";
-import { sendRefreshLater, writeRefreshTold } from "../bar/strip-cookie";
+import { writeRefreshTold } from "../bar/strip-cookie";
 import { lookOf } from "../home-props";
 import { hasPending, settledSaves } from "../pending";
 import { usePortfolioData, useRuntime } from "../runtime";
@@ -19,23 +17,19 @@ import { hereOf } from "./here";
 import { R } from "./words";
 
 /*
- * What somebody can answer to a refresh, and what is said of it (decision 0055). Use and "Go back to it" are each one
- * change of the page through the editor's own `change`; what they make of it is lib/updates.ts's to say. "Not now" changes
- * nothing of the page, so it goes to the server by itself. What is said of the page is said once the server has answered.
+ * What somebody can answer to a refresh, and what is said of it (decision 0055): Use, "Not now" and "Go back to it". Each
+ * is one change of the page through the editor's own `change`; what it makes of the page is lib/updates.ts's to say.
  */
 
 /** How long the message with Undo stays. Astryx stops the clock while it is pointed at or holds the focus. */
 const UNDO_MS = 10_000;
-/** How long the place of a message still takes a press once its Undo has: longer than a double press. */
-const COVER_MS = 400;
+/** How long the message waits for the save, to say the look is live from the start. */
+const STORED_MS = 1500;
 
 /** What was said last: how to take it away, with what goes on watching the page for it. */
 let last: (() => void) | null = null;
-/** One message at a time: one that still waits for the server gives way to anything said since. */
-let turn = 0;
 /** Takes away what was said last, if it is still there. */
 export const unsay = () => {
-  turn++;
   last?.();
   last = null;
 };
@@ -48,25 +42,13 @@ export function landFocus(): void {
   });
 }
 
-/** Lies where a message was for a moment, so the second press of a double one doesn't open the project under it. */
-function cover(card: Element | null): void {
-  if (!card) return;
-  const { left, top, width, height } = card.getBoundingClientRect();
-  const lid = document.body.appendChild(document.createElement("div"));
-  lid.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px;z-index:2147483647;touch-action:manipulation`;
-  // It takes the press and leaves the focus where it is.
-  lid.addEventListener("mousedown", (e) => e.preventDefault());
-  setTimeout(() => lid.remove(), COVER_MS);
-}
-
 export function useAnswers() {
   const rt = useRuntime();
   const { api } = rt;
   const data = usePortfolioData();
-  const look = { narrow: useNarrow(), snug: useSnug() };
+  const narrow = useNarrow();
   const size = useBarSize();
   const toast = useToast();
-  const { newThemes, locks } = data.builder;
 
   /** Shows a message, or changes the words of the one that is there. What it gives back takes it away. */
   const show = (body: string, more?: Omit<ToastOptions, "body" | "uniqueID">): (() => void) => {
@@ -78,55 +60,19 @@ export function useAnswers() {
       dismiss();
     };
   };
+  /** One message at a time. */
   const say = (body: string, more?: Pick<ToastOptions, "type">) => {
     unsay();
     last = show(body, more);
   };
 
-  /** Sends what is waiting. True once the server has answered, unless something else has been said by then, or the view is open, where a message would lie over its buttons. */
-  const answeredBy = async (): Promise<boolean> => {
-    const mine = turn;
-    rt.retry();
-    await settledSaves();
-    return mine === turn && rt.ui.get().sheet !== "refresh";
-  };
-  /** Says whether the server has it: `has` is asked of what it has now. Where it hasn't, it can later, after Retry or with the next change, and the words change where they are. */
-  const tell = (has: (page: CustomiseState) => boolean, yes: string, more?: Pick<ToastOptions, "autoHideDuration" | "endContent">) => {
-    unsay();
-    const landed = () => !rt.stored.get().kept && has(rt.stored.get().state.arrangement);
-    let gone = false;
-    const put = () => show(landed() ? yes : R.notChanged, { ...more, onHide: () => (gone = true) });
-    let dismiss = put();
-    let off = () => {};
-    if (!landed())
-      off = rt.stored.subscribe(() => {
-        if (!landed()) return;
-        off();
-        if (!gone) dismiss = put();
-      });
-    last = () => {
-      off();
-      dismiss();
-    };
-  };
-  /** Says how going back went. `note` is the one that was on the page. */
-  const sayBack = async (note: RefreshNote): Promise<void> => {
-    if (await answeredBy()) tell((page) => page.refresh !== note, R.undone);
-  };
-
-  /** The offer this answers, if there is one: the one under the bar, or one that waits there behind the first steps. It goes for the rest of the visit. */
-  const taken = (): Update | null => {
-    const offer = offerNow(data.refresh, rt.state.get().arrangement, { answered: hereOf(rt).get().answered });
-    if (offer) hereOf(rt).set((h) => ({ ...h, answered: true }));
-    return offer;
-  };
-  /** This browser remembers that they have answered once the server has their page as they left it, and not while it keeps the look they had. Until then a reload can still leave the look out, and the offer is there again. */
-  const rememberOnceStored = (offer: Update) => {
-    const off = rt.stored.subscribe(() => {
-      if (hasPending() || rt.stored.get().kept) return;
-      off();
-      writeRefreshTold(offer.id, data.owner);
-    });
+  /** Takes this as their answer to the offer, if there is one: the one under the bar, or one that waits there behind the first steps. */
+  const answered = (): boolean => {
+    const offer = offerNow(data.refresh, rt.state.get().arrangement, { steps: false, names: false, unsaved: false, trying: false, visitor: false, job: false, answered: hereOf(rt).get().answered });
+    if (!offer) return false;
+    writeRefreshTold(offer.id, data.owner);
+    hereOf(rt).set((h) => ({ ...h, answered: true }));
+    return true;
   };
 
   return {
@@ -135,66 +81,69 @@ export function useAnswers() {
       unsay();
       const was = rt.state.get();
       const step = lookStep(look);
-      const offer = taken();
-      if (offer) rememberOnceStored(offer);
+      answered();
       api.change((s) => afterUse(s, wear(s, look, data), today()), step);
-      const note = rt.state.get().arrangement.refresh!;
+      const { refresh: note } = rt.state.get().arrangement;
 
-      const undo = (button: HTMLElement) => {
-        cover(button.closest(".astryx-toast"));
+      const undo = () => {
         // The button goes with its message, so the focus goes where the bar's own Undo leaves it.
-        button.blur();
+        (document.activeElement as HTMLElement | null)?.blur();
         // While the look is the last step, this is the bar's Undo. After others, it takes back the look alone.
         if (rt.undo.get().label === step) rt.undoLast();
-        else api.change((s) => afterUndo(s, was), R.wentBack(lookName(lookOf(newThemes, was.arrangement.themeId, null))));
+        else api.change((s) => afterUndo(s, was), R.wentBack(lookName(lookOf(data.builder.newThemes, was.arrangement.themeId, null))));
         landFocus();
       };
 
       return async () => {
-        if (!(await answeredBy())) return;
-        // Meanwhile they have taken it back, or picked another.
-        if (rt.state.get().arrangement.themeId !== look.id) return;
-        tell((page) => page.refresh === note && page.themeId === look.id, R.used(reach), {
-          autoHideDuration: UNDO_MS,
-          endContent: (
-            <Button size={size} variant="ghost" className="pe-refresh-undo" label={R.undo} onClick={(e) => undo(e.currentTarget as HTMLElement)}>
-              <Undo2 aria-hidden size={16} strokeWidth={2.25} />
-              {R.undo}
-            </Button>
-          ),
-        });
-        // Until the look goes. Its note goes with it when it is taken back, by this Undo, the bar's or "Go back to it"; it stays when they pick another by hand.
-        const off = rt.state.subscribe(() => {
-          const now = rt.state.get().arrangement;
-          if (now.themeId === look.id) return;
-          unsay();
-          if (now.refresh === note) return;
-          // The message says it, so what the bar's Undo says of itself in this same moment (runtime-core.ts, undoLast) isn't read out as well.
-          queueMicrotask(rt.said.subscribe(() => rt.said.get().text && rt.said.set((s) => ({ ...s, text: "" }))));
-          void sayBack(note);
-        });
-        const away = last!;
+        if (reach.live) {
+          rt.retry();
+          await Promise.race([settledSaves(), new Promise((done) => setTimeout(done, STORED_MS))]);
+          // Meanwhile they have taken it back, picked another, or opened the view again, where a message would lie over its buttons.
+          if (rt.state.get().arrangement.themeId !== look.id || rt.ui.get().sheet === "refresh") return;
+        }
+        unsay();
+        // It is live once the server has it.
+        let live = reach.live && !hasPending();
+        let gone = false;
+        const tell = () =>
+          show(R.used({ live }), {
+            autoHideDuration: UNDO_MS,
+            onHide: () => (gone = true),
+            endContent: (
+              <Button size={size} variant="ghost" className="pe-refresh-undo" label={R.undo} onClick={undo}>
+                <Undo2 aria-hidden size={16} strokeWidth={2.25} />
+                {R.undo}
+              </Button>
+            ),
+          });
+        let dismiss = tell();
+        const offs = [
+          // Until the look goes. Its note goes with it when it is taken back, by this Undo, the bar's or "Go back to it"; it stays when they pick another by hand.
+          rt.state.subscribe(() => {
+            const now = rt.state.get().arrangement;
+            if (now.themeId === look.id) return;
+            if (now.refresh === note) unsay();
+            else say(R.undone);
+          }),
+          // On a slow line the server has it later, and the words change where they are.
+          rt.save.subscribe(() => {
+            if (live || gone || !reach.live || hasPending()) return;
+            live = true;
+            dismiss = tell();
+          }),
+        ];
         last = () => {
-          off();
-          away();
+          for (const off of offs) off();
+          dismiss();
         };
       };
     },
 
     /** "Not now", and closing the view any way but Use. Somebody who was offered nothing is told nothing. */
     later(): void {
-      const offer = taken();
-      if (!offer) return;
-      say(R.saidLater(looksFor(newThemes, locks).length, look.narrow ? "dots" : look.snug ? "palette" : "named"));
-      const on = today();
-      const was = rt.state.get().arrangement.refresh;
-      // Words that are waiting go first: a save on its way was read before this answer, and would be written over it.
-      const waiting = hasPending();
-      if (waiting) rt.retry();
-      void sendRefreshLater(offer.id, data.owner, on, waiting ? settledSaves() : Promise.resolve()).then((stored) => {
-        // In the state too, so that Undo after a look they use later puts this back.
-        if (stored && rt.state.get().arrangement.refresh === was) rt.adopt((s) => ({ ...s, arrangement: { ...s.arrangement, refresh: { on, said: "later" } } }));
-      });
+      if (!answered()) return;
+      api.change((s) => afterLater(s, today()));
+      say(R.saidLater(narrow));
     },
 
     /** "Go back to it", in the Look menu. */
@@ -203,8 +152,8 @@ export function useAnswers() {
       if (refresh?.said !== "used") return;
       unsay();
       api.previewLook(null);
-      api.change(goBack, R.wentBack(lookName(lookOf(newThemes, refresh.from, null))));
-      void sayBack(refresh);
+      api.change(goBack, R.wentBack(lookName(lookOf(data.builder.newThemes, refresh.from, null))));
+      say(R.undone);
     },
 
     /** It stays until they close it, or the view opens after all. */

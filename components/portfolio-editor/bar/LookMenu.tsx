@@ -99,11 +99,8 @@ function LooksPanel({ shown }: { shown: PortfolioTheme }): ReactNode {
 
 /** A look they chose on a plan they are no longer on: it is kept, and comes back with the plan. */
 export function HeldNotice(): ReactNode {
-  const { builder, refresh } = usePortfolioData();
-  const { savedButLocked, initial } = builder;
-  // Not once they have used another since the page was opened: that one is kept in its place.
-  const another = usePortfolioState((s) => s.arrangement.themeId) !== initial.arrangement.themeId;
-  if (!savedButLocked || (another && refresh !== undefined)) return null;
+  const { savedButLocked } = usePortfolioData().builder;
+  if (!savedButLocked) return null;
   return (
     <Banner
       status="info"

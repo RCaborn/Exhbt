@@ -101,19 +101,12 @@ export function ThemeSwatch({ theme, id = "swatch", className = "" }: { theme: P
  * A theme to press, in a picker: its swatch, ringed while it is chosen, with the radio button that says so. It goes in a
  * `position: relative` label with the theme's name, so a press anywhere on either chooses it. A menu opens with the
  * keyboard on the chosen one (`data-autofocus`: a sheet of Astryx's reads it, and ThemesPanel.tsx for the bar's popover).
- * `says`: what a screen reader hears of it after its name, where the page doesn't show that.
  */
-export function ThemeChoice({ group, id, theme, checked, disabled, onPick, className = "", says }: { group: string; id: string; theme: PortfolioTheme; checked: boolean; disabled?: boolean; onPick: () => void; className?: string; says?: string }) {
-  const described = says && `${id}-${theme.id}-says`;
+export function ThemeChoice({ group, id, theme, checked, disabled, onPick, className = "" }: { group: string; id: string; theme: PortfolioTheme; checked: boolean; disabled?: boolean; onPick: () => void; className?: string }) {
   return (
     <>
-      <input type="radio" name={group} value={theme.id} checked={checked} data-autofocus={checked || undefined} onChange={onPick} disabled={disabled} className="theme-choice" aria-describedby={described} />
+      <input type="radio" name={group} value={theme.id} checked={checked} data-autofocus={checked || undefined} onChange={onPick} disabled={disabled} className="theme-choice" />
       <ThemeSwatch theme={theme} id={id} className={className} />
-      {described && (
-        <span id={described} hidden>
-          {says}
-        </span>
-      )}
     </>
   );
 }
