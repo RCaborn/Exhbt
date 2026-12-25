@@ -1,7 +1,7 @@
-import { wayOf, type Way } from "./build-read";
+import { inFull, wayOf, type Way } from "./build-read";
 import type { Box } from "../draw/place";
 import { about, answers, beside, cap, dark, fine, finish, fitRows, groups, inside, list, low, made, plainScale, r1, say, set, short, ticks, titleOf, under, word, EDGE, LEAD, squash } from "./kit";
-import type { Form, Graph, Line, Made, Material, Offer, Scene, Shade, Sheet, Table, Told, Vouched, Around, Fault, Readout } from "./build-types";
+import type { Copied, Form, Graph, Line, Made, Material, Offer, Scene, Shade, Sheet, Table, Told, Vouched, Around, Fault, Readout } from "./build-types";
 
 /**
  * From one total to another by the steps between: a budgeted profit to the one that was made, a town at two counts, what a boiler burns and what the rooms get.
@@ -17,13 +17,14 @@ const FOLD = -1;
 
 const vals = (g: Graph, c: string) => (g.col(c) ? g.val(c) : []);
 /** The rows as the file gives them. In a table of two states a line's worth is how far it moved, turned round where more of it takes away. */
+const kept = new WeakMap<Graph, Row[]>();
 function rowsOf(g: Graph): Row[] {
-  const V = vals(g, "v"), X = vals(g, "before"), Y = vals(g, "after"), W = vals(g, "way"), S = vals(g, "stop"), two = !!g.col("before"), out: Row[] = [];
+  const had = kept.get(g); if (had) return had; const V = vals(g, "v"), X = vals(g, "before"), Y = vals(g, "after"), W = vals(g, "way"), S = vals(g, "stop"), two = !!g.col("before"), out: Row[] = [];
   for (let i = 0; i < g.n; i++) {
     const total = word(g, "total", i), name = word(g, "name", i); if (two) { const x = X[i], y = Y[i]; if (x === null || x === undefined || y === null || y === undefined) continue; if (!name) { out.push({ i, name: set(g, "from", "At first"), v: x, role: "start" }, { i, name: set(g, "to", "In the end"), v: y, role: "end" }); } else out.push({ i, name, v: (W[i] ?? 1) * (y - x), role: "step", x, y }); }
     else { const v = V[i]; if (v === null || v === undefined) continue; out.push({ i, name: name || total, v, role: total ? (S[i] ? "stop" : i === 0 ? "start" : "end") : "step" }); }
   }
-  return out;
+  kept.set(g, out); return out;
 }
 const unitOf = (g: Graph) => (g.col("v") ?? g.col("before"))?.unit, dpOf = (g: Graph) => (g.col("v") ?? g.col("before"))?.dp ?? 0, thing = (g: Graph): string => set<string>(g, "thing", "");
 const steps = (g: Graph) => rowsOf(g).filter((r) => r.role === "step"), sum = (l: readonly { v: number }[]) => l.reduce((a, r) => a + r.v, 0), first = (g: Graph) => rowsOf(g).find((r) => r.role === "start"), last = (g: Graph) => rowsOf(g).find((r) => r.role === "end");
@@ -55,6 +56,12 @@ export function offers(t: Table, m: Material): Offer[] {
 export function fromFile(f: Form, t: Table, told: Told, m: Material): Made {
   const w = wayOf(t, m); if (!w) return { miss: "no two totals with steps between them", ask: "Which two totals do the steps lead from and to?" }; return build(f, w, t, told, m.wrote ?? m.text);
 }
+/** Whether an answer's copied numbers are these steps: what each came to, or its two states. */
+export function holds(t: Table, m: Material, p: Copied): boolean {
+  const w = wayOf(t, m); if (!w || p.kind === "dates" || p.kind === "cloud" || p.across.length > 3) return false; const by = new Map(w.steps.map((s) => [s.name.toLowerCase(), s])), R = p.rows.filter((r) => r.cells.some(Boolean)), ends = [w.a, w.b];
+  const hits = R.map((r) => { const s = by.get(squash(r.name).toLowerCase()) ?? w.steps.find((q) => about([q.name], r.name, [r.name]).length > 0), l = r.cells.flatMap((c) => (c ? [c.v] : [])), near = (a: number, b: number | undefined) => b !== undefined && Math.abs(Math.abs(a) - Math.abs(b)) <= 0.5 * 10 ** -w.dp + 1e-9; return s ? l.every((v) => near(v, s.v) || near(v, s.x) || near(v, s.y)) : l.every((v) => ends.some((e) => near(v, e))) ? null : false; });
+  return !hits.includes(false) && hits.filter(Boolean).length >= Math.max(3, w.steps.filter((s) => s.v !== 0 && !s.stop).length * 0.6);
+}
 export function build(f: Form, w: Way, t: Table, told: Told, text: string): Made {
   const names = w.steps.filter((s) => !s.stop).map((s) => s.name), un = w.unit, notes = [...w.notes, ...(w.own || w.steps.length < 3 ? [] : ["The steps stand in order of size, not in the file's own order."])];
   const data = w.kind === "states" ? { rows: w.steps.length + 1, cols: [groups("name", [...w.steps.map((s) => s.name), null]), groups("total", [...w.steps.map(() => null), cap(w.what)]), made("before", [...w.steps.map((s) => s.x!), w.a], w.dp, un), made("after", [...w.steps.map((s) => s.y!), w.b], w.dp, un), made("way", [...w.steps.map((s) => s.way!), 1])] }
@@ -80,7 +87,8 @@ export function strokes(o: { from: number; to: number; unit: number; at: (v: num
   for (let k = 0; k < n - 0.02; k++) { const part = Math.min(1, n - k); if (k && part < 0.12) break; const h = Math.max(1.5, half * (part < 1 ? Math.max(0.3, part) : 1)), y = at(from + d * u * (k + (k ? 0.5 : part / 2))), way = Math.sign(at(from + d * u) - at(from)) || 1, e = tip * way * 0.5, a = y + e - 2 * e * (h / half); out += down ? (tip ? `M${r1(mid - h)} ${r1(a)}L${r1(mid)} ${r1(y + e)}L${r1(mid + h)} ${r1(a)}` : `M${r1(mid - h)} ${r1(y)}H${r1(mid + h)}`) : tip ? `M${r1(a)} ${r1(mid - h)}L${r1(y + e)} ${r1(mid)}L${r1(a)} ${r1(mid + h)}` : `M${r1(y)} ${r1(mid - h)}V${r1(mid + h)}`; }
   return out;
 }
-const shadeOf = (g: Graph): ((b: Row) => Shade) => { const L = new Set(leads(g).map((r) => r.i)); return (b) => (b.role !== "step" ? "quiet" : L.has(b.i) ? "strong" : "soft"); };
+/** A title about no one step is about where they end, and then the last total is the dark one. */
+const shadeOf = (g: Graph): ((b: Row) => Shade) => { const L = new Set(leads(g).map((r) => r.i)); return (b) => (b.role === "end" && !L.size ? "strong" : b.role !== "step" ? "quiet" : L.has(b.i) ? "strong" : "soft"); };
 const layerOf = (sh: Shade) => (sh === "strong" ? "finding" as const : "marks" as const);
 /** The leads where they stand side by side and go one way, so that one bracket can take them in. */
 function run(g: Graph, B: Bar[]): Bar[] { const L = leads(g).map((r) => r.i), at = B.flatMap((b, k) => (b.role === "step" && L.includes(b.i) ? [k] : [])); return at.length > 1 && at.at(-1)! - at[0]! === at.length - 1 && new Set(at.map((k) => Math.sign(B[k]!.to - B[k]!.from))).size === 1 ? at.map((k) => B[k]!) : []; }
@@ -104,7 +112,7 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
   let reached = foot; type Put = { L: Line[]; x: number; y: number; w: number; h: number; k: number }; const puts: Put[] = [], meets = (p: Box, q: Box, gap = 3) => p.x < q.x + q.w + gap && q.x < p.x + p.w + gap && p.y < q.y + q.h + gap && q.y < p.y + p.h + gap;
   const place = (b: Bar, k: number, max: number): Put => {
     const lead = on(b) === "strong", w = lead ? "b" as const : "r" as const, name = fitRows(s, g.brief ? short(b.name) : b.name, Math.max(max, widest(s, b.name, w)), w, 5).map((text) => ({ text, weight: w, row: true })), one = lead && hot.length === 1, value: Line = { text: signed(g, b.v), weight: one ? "f" : "b", size: one ? big : z }, rise = b.to > b.from, z2 = s.size([...name, value]), px = Math.max(z2.w / 2, Math.min(s.w - EDGE - z2.w / 2, x(k)));
-    const high = Math.min(y(b.from), y(b.to)) - 9 - z2.h, deep = Math.max(y(b.from), y(b.to)) + 9, sits = deep + z2.h <= (q.cut ? foot : base) - 1, above = rise ? high >= 0 : !sits && high >= 0; return { L: above ? [...name, value] : [value, ...name], x: px - z2.w / 2, y: above ? high : deep, w: z2.w, h: z2.h, k };
+    const clear = (t: number, way: number) => (!q.cut && q.lo < 0 && t < base + 2 && t + z2.h > base - 2 ? (way > 0 ? base + 5 : base - 5 - z2.h) : t), high = clear(Math.min(y(b.from), y(b.to)) - 9 - z2.h, -1), deep = clear(Math.max(y(b.from), y(b.to)) + 8, 1), sits = deep + z2.h <= (q.cut || q.lo < 0 ? foot : base) - 1, above = rise ? high >= 0 : !sits && high >= 0; return { L: above ? [...name, value] : [value, ...name], x: px - z2.w / 2, y: above ? high : deep, w: z2.w, h: z2.h, k };
   };
   B.forEach((b, k) => { if (b.role === "step") puts.push(place(b, k, wide - 6)); }); if (puts.some((p, i) => puts.some((o, j) => j > i && meets(p, o, 2)))) return false;
   if (nice) for (const t of [{ v: q.lo, text: say(q.lo, dpFor((q.hi - q.lo) / 5), unitOf(g)) }, ...nice.ticks]) { if (t.v < q.lo || t.v > q.hi * 1.001 || t.v !== q.lo && y(q.lo) - y(t.v) < 24) continue; s.line("ground", `M${r1(left)} ${r1(y(t.v))}H${r1(s.w - EDGE)}`, "gx-grid"); s.room.grids.push([left, s.w - EDGE, y(t.v)]); s.write("ground", [{ text: t.text, size: 14, tone: "muted", tick: true }], left - 8, y(t.v) - 9, "end"); } else s.line("ground", `M0 ${r1(base)}H${r1(s.w - EDGE)}`, "gx-axis");
@@ -122,7 +130,7 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
   // A long name takes more room than its column where nothing else stands there.
   for (const p of [...puts]) for (const max of [wide * 2.4, wide * 1.8, wide * 1.35]) { const n = place(B[p.k]!, p.k, max); if (n.L.length < p.L.length && !held.some((h) => meets(n, h)) && !puts.some((o) => o.k !== p.k && meets(n, o, 6))) { puts[puts.findIndex((o) => o.k === p.k)] = n; break; } }
   for (const p of puts) { s.write(on(B[p.k]!) === "strong" ? "finding" : "groups", p.L, p.x + p.w / 2, p.y, "middle", { halo: true }); reached = Math.max(reached, p.y + p.h); }
-  s.h = reached + 4; answers(s, f, g, B.map((b, k) => ({ x: x(k), y: y((b.role === "step" ? b.from + b.to : b.to + (q.cut ? floorOf(q) : 0)) / 2), k: keyOf(g, B, k), shade: on(b) })), hot.map((r) => r.i)); return true;
+  s.h = reached + 4; answers(s, f, g, B.map((b, k) => ({ x: x(k), y: y((b.role === "step" ? b.from + b.to : b.to + (q.cut ? floorOf(q) : 0)) / 2), k: keyOf(g, B, k), shade: on(b) })), hot.length ? hot.map((r) => r.i) : [g.n + 1]); return true;
 }
 /** What the bracket takes in, by name. */
 const together = (s: Scene, g: Graph, R: Bar[], max: number): string[] => fitRows(s, cap(list(R.map((r) => short(mid(g, r.name))))), max, "r", 3);
@@ -135,18 +143,18 @@ function lying(s: Scene, f: Form, g: Graph, B: Bar[]): void {
   B.forEach((b, k) => {
     const sh = on(b), step = b.role === "step", lead = sh === "strong", w = lead || !step ? "b" as const : "r" as const, one = lead && hot.length === 1, value: Line = { text: step ? signed(g, b.v) : tot(g, b.v), weight: one ? "f" : "b", size: one ? big : z }, layer = lead ? "finding" as const : "groups" as const, vw = s.size([value]).w, name = fitRows(s, g.brief ? short(b.name) : b.name, s.phone ? s.w - vw - 14 : names - 12, w, 2).map((text) => ({ text, weight: w, row: true }));
     const h = s.phone ? name.length * row + (one ? 5 : 0) : Math.max(name.length * row, 22), top = y; const mid = s.phone ? top + h + 4 + half : top + h / 2 + 2; Y[k] = mid; if (s.phone) { s.write(layer, name, 0, top + (one ? 5 : 0), "start", { halo: true }); s.write(layer, [value], s.w - EDGE, top + h - (value.size ?? z) * LEAD + (one ? 1 : 0), "end", { halo: true }); } else { beside(s, layer, name, 0, mid); beside(s, layer, [value], s.w - EDGE, mid, "end"); }
-    const a = step ? b.from : q.cut ? floorOf(q) : 0; fine(s, layerOf(sh), sh, strokes({ from: a, to: b.to, unit, at: x, mid, half, tip: step ? 5 : 0, down: false }), lead ? 1.8 : 1.5); s.room.hold({ x: Math.min(x(a), x(b.to)) - 2, y: mid - half, w: Math.abs(x(a) - x(b.to)) + 4, h: 2 * half }, "mark"); y = mid + half + (s.phone ? 11 : 9);
-    if (R.length && b === R.at(-1)) { const p = R[0]!.from, e = b.to, x0 = Math.min(x(p), x(e)), x1 = Math.max(x(p), x(e)), by = mid + half + 7, lines: Line[] = [{ text: signed(g, e - p), weight: "f", size: big }], num = s.size(lines), cx = Math.max(num.w / 2, Math.min(s.w - EDGE - num.w / 2, (x0 + x1) / 2)); s.line("guides", `M${r1(x0)} ${r1(by - 5)}V${r1(by)}H${r1(x1)}V${r1(by - 5)}`, "gx-level"); const words = together(s, g, R, 400)[0]!, all = num.w + 8 + s.m(words, z, "r"), fits = all < s.w - EDGE, lx = Math.max(0, Math.min(s.w - EDGE - all, (x0 + x1) / 2 - all / 2)); const at = s.write("finding", lines, fits ? lx : cx - num.w / 2, by + 5, "start", { halo: true }); if (fits) s.write("finding", [{ text: words }], lx + num.w + 8, by + 5 + num.h - row - 2, "start", { halo: true }); y = at.y + at.h + 10; }
+    const a = step ? b.from : q.cut ? floorOf(q) : 0; fine(s, layerOf(sh), sh, strokes({ from: a, to: b.to, unit, at: x, mid, half, tip: step ? 5 : 0, down: false }), lead ? 1.8 : 1.5); s.room.hold({ x: Math.min(x(a), x(b.to)) - 2, y: mid - half, w: Math.abs(x(a) - x(b.to)) + 4, h: 2 * half }, "mark"); y = Math.max(mid + half + (s.phone ? 11 : 9), s.phone ? 0 : top + name.length * row + 5);
+    if (R.length && b === R.at(-1)) { const p = R[0]!.from, e = b.to, x0 = Math.min(x(p), x(e)), x1 = Math.max(x(p), x(e)), by = mid + half + 7, lines: Line[] = [{ text: signed(g, e - p), weight: "f", size: big }], num = s.size(lines), cx = Math.max((s.phone ? 0 : names + 9) + num.w / 2, Math.min(s.w - EDGE - num.w / 2, (x0 + x1) / 2)); s.line("guides", `M${r1(x0)} ${r1(by - 5)}V${r1(by)}H${r1(x1)}V${r1(by - 5)}`, "gx-level"); const words = together(s, g, R, 400)[0]!, all = num.w + 8 + s.m(words, z, "r"), fits = all < s.w - EDGE - (s.phone ? 0 : names + 9), lx = Math.max(s.phone ? 0 : names + 9, Math.min(s.w - EDGE - all, (x0 + x1) / 2 - all / 2)); const at = s.write("finding", lines, fits ? lx : cx - num.w / 2, by + 5, "start", { halo: true }); if (fits) s.write("finding", [{ text: words }], lx + num.w + 8, by + 5 + num.h - row - 2, "start", { halo: true }); y = at.y + at.h + 10; }
   });
-  B.slice(0, -1).forEach((b, k) => s.line("ground", `M${r1(x(b.to))} ${r1(Y[k]! + half)}V${r1(Y[k + 1]! - half)}`, "gx-lead gx-tick")); if (q.cut) scaleOf(); else if (q.lo < 0 || !s.phone) s.line("ground", `M${r1(zero)} ${r1(Y[0]! - half - 2)}V${r1(Y.at(-1)! + half + 2)}`, "gx-axis");
+  B.slice(0, -1).forEach((b, k) => s.line("ground", `M${r1(x(b.to))} ${r1(Y[k]! + half)}V${r1(Y[k + 1]! - half)}`, "gx-lead gx-tick")); if (q.cut) scaleOf(); else if (!s.phone) s.line("ground", `M${r1(zero)} ${r1(Y[0]! - half - 2)}V${r1(Y.at(-1)! + half + 2)}`, "gx-axis"); else if (q.lo < 0) s.line("ground", Y.map((m) => `M${r1(zero)} ${r1(m - half - 2)}v${2 * half + 4}`).join(""), "gx-axis"); // On a phone the names stand between the rows, so the line for nothing is drawn beside each row alone.
   function scaleOf(): void { const T = ticks(q.lo, q.hi, 3); for (const t of T) { s.line("ground", `M${r1(x(t.v))} ${r1(y)}v5`, "gx-tick"); const text = say(t.v, dpFor(T[1] ? T[1].v - T[0]!.v : 1), unitOf(g)), w = s.m(text, 13, "r"); s.write("ground", [{ text, size: 13, tone: "muted", tick: true }], Math.max(w / 2, Math.min(s.w - w / 2, x(t.v))), y + 7, "middle"); } y += 26; }
-  s.h = y - 4; answers(s, f, g, B.map((b, k) => ({ x: x((b.role === "step" ? b.from + b.to : b.to + (q.cut ? floorOf(q) : 0)) / 2), y: Y[k]!, k: keyOf(g, B, k), shade: on(b) })), hot.map((r) => r.i));
+  s.h = y - 4; answers(s, f, g, B.map((b, k) => ({ x: x((b.role === "step" ? b.from + b.to : b.to + (q.cut ? floorOf(q) : 0)) / 2), y: Y[k]!, k: keyOf(g, B, k), shade: on(b) })), hot.length ? hot.map((r) => r.i) : [g.n + 1]);
 }
 export function tile(s: Scene, f: Form, g: Graph): void {
   const B = bars(g, 7), H = s.tall ?? s.w * 0.75; s.h = H; if (B.length < 3) return; const on = shadeOf(g), q = reach(B), y = (v: number) => H - 6 - ((v - q.lo) / (q.hi - q.lo)) * (H - 14), wide = s.w / B.length, half = wide * 0.36, unit = worth(q.hi - q.lo, (H - 14) / 1.5, false), x = (k: number) => wide * (k + 0.5); if (!q.cut) s.line("ground", `M0 ${r1(y(0))}H${r1(s.w)}`, "gx-axis");
   B.slice(0, -1).forEach((b, k) => s.line("ground", `M${r1(x(k) + half)} ${r1(y(b.to))}H${r1(x(k + 1) - half)}`, "gx-lead gx-tick"));
   B.forEach((b, k) => { const sh = on(b); fine(s, layerOf(sh), sh, strokes({ from: b.role === "step" ? b.from : q.cut ? floorOf(q) : 0, to: b.to, unit, at: y, mid: x(k), half, tip: b.role === "step" ? Math.min(7, half * 0.4) : 0, down: true }), sh === "strong" ? 2.6 : 2); });
-  answers(s, f, g, B.map((b, k) => ({ x: x(k), y: y(b.role === "step" ? (b.from + b.to) / 2 : (b.to + (q.cut ? floorOf(q) : 0)) / 2), k: keyOf(g, B, k), shade: on(b) })), leads(g).map((r) => r.i));
+  answers(s, f, g, B.map((b, k) => ({ x: x(k), y: y(b.role === "step" ? (b.from + b.to) / 2 : (b.to + (q.cut ? floorOf(q) : 0)) / 2), k: keyOf(g, B, k), shade: on(b) })), leads(g).length ? leads(g).map((r) => r.i) : [g.n + 1]);
 }
 
 /* ---------------- in words ---------------- */
@@ -163,7 +171,9 @@ export function facts(g: Graph): Vouched[] {
   if (a && b && a.v) out.push({ key: "pct", value: Math.abs(d / a.v) * 100, dp: 0, unit: "%", says: `${t} ${d < 0 ? "fell down lower drop" : "rose up grew growth higher"} in all` }, { key: "left", value: (100 * b.v) / a.v, dp: 0, unit: "%", says: `${b.name} of ${a.name} left reached` });
   const share = (k: string, l: Row[]) => { const v = sum(l), same = v < 0 ? sum(down) : sum(upw), names = l.map((r) => r.name).join(" "); if (same) out.push({ key: `of:${k}`, value: (100 * v) / same, dp: 0, unit: "%", says: `share of everything ${v < 0 ? "lost taken away" : "added gained"} ${names}` }); if (d && v / d > 0) out.push({ key: `net:${k}`, value: (100 * v) / d, dp: 0, unit: "%", says: `share of the ${d < 0 ? "shortfall fall drop" : "rise growth increase"} ${names}` }); }; if (L.length > 1) share("lead", L); for (const r of order.slice(0, 12)) if (r.v) share(r.name, [r]);
   if (upw.length && down.length) out.push({ key: "down", value: sum(down), dp, unit: un, says: "everything lost taken away in all" }, { key: "up", value: sum(upw), dp, unit: un, says: "everything added gained in all" }); if (a?.v) for (const r of order.slice(0, 12)) if (r.x) out.push({ key: `own:${r.name}`, value: (100 * Math.abs(r.v)) / Math.abs(r.x), dp: 0, unit: "%", says: `${r.name} ${(r.y ?? 0) > r.x ? "over budget higher rose up" : "under budget lower fell down"}` });
-  for (const r of order) if (r.x !== undefined) out.push({ key: `x:${r.name}`, value: r.x, dp, unit: un, says: `${r.name} ${set(g, "from", "")}` }, { key: `y:${r.name}`, value: r.y!, dp, unit: un, says: `${r.name} ${set(g, "to", "")}` }); out.push({ key: "ndown", value: down.length, dp: 0, of: R.length, says: `${g.r.names.rows} that took away` }, { key: "nup", value: upw.length, dp: 0, of: R.length, says: `${g.r.names.rows} that added` }, { key: "rows", value: R.length, dp: 0, says: `${g.r.names.rows} in all` }); return out;
+  for (const r of order) if (r.x !== undefined) out.push({ key: `x:${r.name}`, value: r.x, dp, unit: un, says: `${r.name} ${set(g, "from", "")}` }, { key: `y:${r.name}`, value: r.y!, dp, unit: un, says: `${r.name} ${set(g, "to", "")}` }); out.push({ key: "ndown", value: down.length, dp: 0, of: R.length, says: `${g.r.names.rows} that took away` }, { key: "nup", value: upw.length, dp: 0, of: R.length, says: `${g.r.names.rows} that added` }, { key: "rows", value: R.length, dp: 0, says: `${g.r.names.rows} in all` });
+  // One against another: "5,670 more than moving out took", "twice as much as the roof".
+  const one = L[0] ?? order[0]; if (one) for (const r of order.slice(0, 14)) if (r !== one && r.v) out.push({ key: `more:${r.name}`, value: Math.abs(Math.abs(one.v) - Math.abs(r.v)), dp, unit: un, says: `${one.name} more than less than against ${r.name}` }, { key: `times:${r.name}`, value: Math.max(Math.abs(one.v / r.v), Math.abs(r.v / one.v)), dp: 1, says: `times as much as ${one.name} ${r.name}` }); return inFull(out);
 }
 export const speak = (g: Graph): string => { const a = first(g), b = last(g), L = leads(g), W = walk(g).filter((r) => r.role === "step"), rest = W.filter((r) => !L.includes(r)); if (!a || !b) return "There is nothing to draw."; return `${cap(a.name)} ${tot(g, a.v)}; ${low(b.name)} ${tot(g, b.v)}. ${L.length > 1 ? `Together ${signed(g, sum(L))}: ` : ""}${[...(L.length > 1 ? L : []), ...(L.length > 1 ? rest : [...L, ...rest])].slice(0, 9).map((r) => `${r.name} ${signed(g, r.v)}`).join("; ")}${W.length > 9 ? `; and ${W.length - 9} smaller` : ""}.`; };
 export function table(g: Graph): Sheet {

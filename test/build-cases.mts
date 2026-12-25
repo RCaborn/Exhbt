@@ -58,4 +58,12 @@ export const NOT: Record<string, { file: string; rows: (string | number)[][]; re
   twoyears: { file: "heights.csv", rows: [["Tree", "Height 2020, m", "Height 2024, m"], ["Oak", 4.1, 6.2], ["Ash", 5.0, 6.9], ["Beech", 3.2, 4.4], ["Lime", 6.1, 7.7]], report: "All four trees grew." },
   daily: { file: "steps.csv", rows: [["Date", "Change", "Balance"], ["2024-01-01", 0, 500], ["2024-01-02", -20, 480], ["2024-01-03", 35, 515], ["2024-01-04", -60, 455], ["2024-01-05", 10, 465]], report: "The balance fell in the first week." },
   growth: { file: "plants.csv", rows: [["Week", "Plant A height, cm", "Plant B height, cm"], [1, 4, 2], [2, 6, 5], [3, 8, 9], [4, 9, 13]], report: "Plant B grew faster." },
+  share: { file: "share.csv", rows: [["Answer", "2019", "2024"], ["Agree", "41%", "52%"], ["Neither", "33%", "28%"], ["Disagree", "26%", "20%"], ["Total", "100%", "100%"]], report: "More people agreed in 2024." },
+  prices: { file: "prices.csv", rows: [["Product", "Cost price", "Selling price"], ["Mug", 2.1, 6], ["Card", 0.4, 2.5], ["Print", 3.2, 12], ["Badge", 0.3, 1.5]], report: "The print made the most on each sale." },
+  apart: { file: "apart.csv", rows: [["Units", "Total cost", "Revenue"], [0, 500, 0], [100, 700, 300], [200, 900, 600], [300, 1100, 900]], report: "The business never broke even." },
+  twice: { file: "twice.csv", rows: [["Units", "Total cost", "Revenue"], [0, 100, 0], [100, 200, 260], [200, 520, 400], [300, 700, 900]], report: "It is not clear where it breaks even." },
+  quartiles: { file: "wait.csv", rows: [["Clinic", "Lower quartile", "Upper quartile"], ["Elm", 11, 25], ["Oak", 9, 31], ["Ash", 14, 22], ["Fir", 8, 19]], report: "Waits varied most at Oak. The input data were checked." },
+  bestworst: { file: "days.csv", rows: [["Shop", "Worst day (\u00a3)", "Best day (\u00a3)"], ["North", 210, 940], ["South", 180, 1120], ["East", 340, 760]], report: "South had the best day." },
+  steps: { file: "flow.csv", rows: [["Stage", "Applicants"], ["Applied", 420], ["Interviewed", 160], ["Offered", 55], ["Accepted", 41]], report: "Only 41 of 420 accepted." },
+  match: { file: "goals.csv", rows: [["Team", "Goals for", "Goals against", "Difference"], ["Reds", 41, 30, 11], ["Blues", 38, 44, -6], ["Greens", 22, 27, -5]], report: "Reds scored most." },
 };
