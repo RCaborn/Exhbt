@@ -85,6 +85,7 @@ const all = (g: Checked): string => {
     );
   is("rucksack: a line for each climber", as(g) === "lines" && new Set(g!.data!.cols[0]!.v).size === 14, `${as(g)}`);
   is("rucksack: the averages are the write-up's", mids(g) === v.join(" "), `${mids(g)} for ${v.join(" ")}`);
+  is("rucksack: no line is called dark, for in the dark look it is the bright one", !!g && !/\bdark\b/i.test(all(g)));
   is("rucksack: no climber is named", !!g && !/Climber \d/.test(all(g)));
   keeps("rucksack", g, { spare: ["edit"] }); // Its title gives no number for an edit to change.
   const o = drawn("people", m, { title: "Climbing slowed as the rucksack got heavier", measure: "Climb time" });
@@ -341,6 +342,48 @@ const four = Array.from({ length: 88 }, (_, i) => {
         ),
         same,
       ) === null,
+  );
+}
+
+/* A full page: the title has said the groups are alike, so the picture says what its shades are, in words that hold in the light and the dark look. */
+{
+  const flour = Array.from(
+      { length: 120 },
+      (_, i) => [i % 2 ? "Rye" : "Wheat", Math.round((6 + 3 * (rnd() + rnd() + rnd() - 1.5) + (i % 2 ? 0.2 : 0)) * 1)] as [string, number],
+    ),
+    side = (k: string) => avg(flour.filter((r) => r[0] === k).map((r) => r[1])),
+    m = await material(
+      "loaves.csv",
+      [["Flour", "Rise (cm)"], ...flour],
+      `# Loaves\n\nRye rose ${side("Rye").toFixed(2)} cm and wheat ${side("Wheat").toFixed(2)} cm, p = 0.44.\n`,
+    ),
+    of = (title: string, measure: string) =>
+      got(
+        LIST.find((f) => f.id === "piles")!.fromCopied!(
+          {
+            kind: "dots",
+            title,
+            measure,
+            rowIs: "flour",
+            rowsAre: "flours",
+            strong: [],
+            across: [],
+            rows: ["Rye", "Wheat"].map((name) => ({ name, cells: [{ v: Number(side(name).toFixed(2)), dp: 2, text: side(name).toFixed(2) }] })),
+            from: { kind: "typed" },
+          } as Copied,
+          paperOf(m).paper,
+        ),
+      ),
+    short = of("Rye flour did not raise the loaves", "Rise, cm"),
+    long = of(
+      "Rye flour did not clearly raise the loaves we baked in the village hall over the winter",
+      "Rise of a tin loaf above the rim after forty minutes in the oven, cm, higher is lighter",
+    );
+  is("loaves: with room, the doubt is on the picture", !!short && /can\u2019t be told apart/.test(seen(short)), short ? seen(short) : "");
+  is(
+    "loaves: a full page says what the shades are",
+    !!long && /Strongest where both\s*groups match|both groups match/.test(seen(long)),
+    long ? seen(long) : "",
   );
 }
 end();
