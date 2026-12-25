@@ -97,17 +97,17 @@ export function findRun(t: Table, m: Material): Run | null {
       const R = rows.filter((i) => word(by, i) === g && has(n, i) && has(of, i));
       return R.reduce((a, i) => a + n.num![i]!, 0) / R.reduce((a, i) => a + of.num![i]!, 0);
     };
-    for (const of of L)
+    for (const into of L)
       for (const n of L) {
-        const per = n === of ? null : perOf(text, of);
+        const per = n === into ? null : perOf(text, into);
         if (
           per &&
           given(
             text,
-            G.map((g) => per * whole(g, n, of)),
+            G.map((g) => per * whole(g, n, into)),
           ) >= 1
         )
-          return { kind: "runs", x, by, y: n, of, per, span, mid: "average", rows };
+          return { kind: "runs", x, by, y: n, of: into, per, span, mid: "average", rows };
       }
     if (L.length === 1) return { kind: "runs", x, by, y: L[0]!, span, mid: "average", rows };
   }

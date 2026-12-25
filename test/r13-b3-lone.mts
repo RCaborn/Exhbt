@@ -10,7 +10,7 @@ const slope = (p: [number, number][]) => {
   return p.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0) / p.reduce((a, q) => a + (q[0] - mx) ** 2, 0);
 };
 const inked = (g: Parameters<typeof figure>[0], w: number) =>
-  [...figure(g, [w], { id: "k" }).html.matchAll(/<text[^>]*>(.*?)<\/text>/gs)].map((h) => h[1]!.replace(/<[^>]+>/g, "")).join(" | ");
+  [...figure(g, [w], { id: "k" }).html.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)].map((h) => h[1]!.replace(/<[^>]+>/g, "")).join(" | ");
 const e = errors(3);
 
 /* ---- one line that halves ---- */

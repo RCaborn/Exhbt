@@ -13,7 +13,7 @@ const view = (g: Parameters<typeof figure>[0], w: number) =>
 
 /** The words that stand on the picture itself. */
 const inked = (g: Parameters<typeof figure>[0], w: number) =>
-  [...figure(g, [w], { id: "k" }).html.matchAll(/<text[^>]*>(.*?)<\/text>/gs)].map((h) => h[1]!.replace(/<[^>]+>/g, "")).join(" | ");
+  [...figure(g, [w], { id: "k" }).html.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)].map((h) => h[1]!.replace(/<[^>]+>/g, "")).join(" | ");
 
 /* ---- a row for each thing at each step ---- */
 const PIES = ["Apple", "Beef", "Cheese", "Damson", "Eel"],
