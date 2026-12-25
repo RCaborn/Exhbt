@@ -187,7 +187,7 @@ is(
 {
   // A level bar the size of a letter is a minus in any font; the same bar in a form too small to be a font's isn't lettering.
   const d = [0, 106, 355, 1, 732, 355, 1, 732, 272, 1, 106, 272, 4],
-    bar = signOf([0.01, 0, 0, 0.01, 50, 50], [106, 272, 732, 355], d);
+    bar = signOf([0.01, 0, 0, 0.01, 50, 50], [-1021, -463, 1793, 1232], d);
   is("a painted minus", bar?.str === "\u2212", bar?.str);
 }
 is("loose dots", /loose dots stand beyond the lines of the boxes/.test(await notes("p01-box")));

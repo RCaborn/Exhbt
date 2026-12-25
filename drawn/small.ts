@@ -63,3 +63,23 @@ type Boxed = { box: Box };
 /** The middle of a shape, across and up. */
 export const cx = (s: Boxed) => (s.box[0] + s.box[2]) / 2,
   cy = (s: Boxed) => (s.box[1] + s.box[3]) / 2;
+
+/** Whether a place has one of these points within `r` of it, across and up. Thousands of points are asked thousands of times, so they are kept by place. */
+export function standsOn(pts: Pt[], r: number): (p: Pt) => boolean {
+  const cells = new Map<number, Pt[]>(),
+    key = (i: number, j: number) => i * 1048576 + j,
+    at = (v: number) => Math.floor(v / r);
+  for (const p of pts) {
+    const k = key(at(p[0]), at(p[1])),
+      c = cells.get(k);
+    if (c) c.push(p);
+    else cells.set(k, [p]);
+  }
+  return (p) => {
+    const i = at(p[0]),
+      j = at(p[1]);
+    for (let a = i - 1; a <= i + 1; a++)
+      for (let b = j - 1; b <= j + 1; b++) if (cells.get(key(a, b))?.some((q) => near(q[0], p[0], r) && near(q[1], p[1], r))) return true;
+    return false;
+  };
+}

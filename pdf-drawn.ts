@@ -1,6 +1,6 @@
 import type { Doc, Graph } from "./drawn";
 import { HOLE } from "./drawn/signs";
-import { CROWDED, STEPS, whyNot } from "./drawn/reasons";
+import { CROWDED, MOST, STEPS, whyNot } from "./drawn/reasons";
 import type { Ring, Rings } from "./rings";
 import { headingUnit, isUnit, squash } from "./num";
 import { GRID_ROWS, type RawTable, type ReadFile } from "./read";
@@ -103,8 +103,6 @@ export function setsCalled(names: string[], keyTitle: string | undefined, captio
   return ok(by) ?? "Set";
 }
 
-/** More points than a page can draw again; most are a shape or a trace out of an instrument. */
-const MOST = 5000;
 const crowded = (g: Figure) => g.series.reduce((n, s) => n + (s.points?.length ?? 0), 0) > MOST;
 
 /** The heading over these very names in another table of the same file, where only one heading is over them. */

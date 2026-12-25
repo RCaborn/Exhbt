@@ -2,7 +2,7 @@
  * Lines that run through readings: which markers sit on them, pieces of one line, arrows, and shaded areas.
  */
 import type { Box, Line, Lot, Pt, Work } from "./types";
-import { boxOf, inside, near, uniq } from "./small";
+import { boxOf, inside, near, standsOn, uniq } from "./small";
 
 /** An end of a line on the top or bottom edge of the axes. */
 export const onEdgeOf =
@@ -79,12 +79,15 @@ export function linesOf(w: Work) {
     else byPath.get(k)!.pieces.push(l.pts);
   }
   for (const l of byPath.values()) {
-    const all = l.pieces.flat();
+    const all = l.pieces.flat(),
+      onLine = standsOn(all, 0.35);
     let host: Lot | null = null;
     for (const s of series) {
       if (s.hostOf || s.at.length < 2) continue;
-      const on = s.at.filter((c) => all.some((p) => near(p[0], c[0], 0.35) && near(p[1], c[1], 0.35))).length;
-      if (on >= 0.95 * s.at.length && all.length > 2 && s.at.length >= 0.3 * Math.min(all.length, 60)) {
+      if (all.length <= 2 || s.at.length < 0.3 * Math.min(all.length, 60)) continue;
+      // no need to go on once more than one in twenty has missed
+      let missed = 0;
+      if (s.at.every((c) => onLine(c) || ++missed <= 0.05 * s.at.length) && s.at.length - missed >= 0.95 * s.at.length) {
         host = s;
         break;
       }
@@ -94,9 +97,10 @@ export function linesOf(w: Work) {
       host.hostOf = true;
       host.line = l.colour;
       host.dash = l.dash;
+      const marked = standsOn(host.at, 0.35);
       const extra = all.filter(
         (p) =>
-          p[0] > X0 - 1 && p[0] < X1 + 1 && p[1] > Y0 - 1 && p[1] < Y1 + 1 && !host.at.some((c) => near(p[0], c[0], 0.35) && near(p[1], c[1], 0.35)),
+          p[0] > X0 - 1 && p[0] < X1 + 1 && p[1] > Y0 - 1 && p[1] < Y1 + 1 && !marked(p),
       ).length;
       if (extra) host.smoothed = true;
       host.path = l.pieces;
@@ -107,7 +111,7 @@ export function linesOf(w: Work) {
           p[0] < X1 - 0.5 &&
           p[1] > Y0 + 0.5 &&
           p[1] < Y1 - 0.5 &&
-          !host.at.some((c) => near(p[0], c[0], 0.35) && near(p[1], c[1], 0.35)),
+          !marked(p),
       ).length;
       if (bare && anch.length < 60) g.blockers.push("a line has readings with no marker on them, so some may be hidden");
       const gone =

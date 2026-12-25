@@ -3,12 +3,18 @@
  * something that was read, and every joined pair of readings has to have a drawn line under it.
  */
 import type { Lot, Mark, Pt, Work } from "./types";
+import { CROWDED, MOST } from "./reasons";
 import { cut, inside, lum, overlap } from "./small";
 
 type Cells = Map<string, [Pt, Pt][]>;
 
 export function laidOver(w: Work) {
   const { F, g, sh, M, series, arrows } = w;
+  // a graph with more points than can be drawn again has no table, and laying them all over the page takes far too long
+  if (series.reduce((n, s) => n + (s.kind === "line" || s.kind === "points" || s.bare ? s.at.length : 0), 0) > MOST) {
+    g.blockers.push(CROWDED);
+    return;
+  }
   const C = 6,
     box = (cells: Cells, p: Pt, q: Pt) => {
       const L = Math.hypot(q[0] - p[0], q[1] - p[1]),

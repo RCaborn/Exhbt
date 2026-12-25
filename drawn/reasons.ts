@@ -69,3 +69,5 @@ export const hasSentence = (blocker: string) => WHY.some(([re]) => re.test(block
 /** The reasons for a graph that was read and can't be a table. */
 export const STEPS = "a step line",
   CROWDED = "too many points";
+/** More points than a page can draw again; most are a shape or a trace out of an instrument. */
+export const MOST = 5000;
