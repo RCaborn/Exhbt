@@ -60,6 +60,7 @@ export function shareTitles(built: Panel[], runs: Run[]) {
       { runs: group.flatMap((o) => o.c.X?.runs ?? []) },
       { runs: group.flatMap((o) => o.c.Y?.runs ?? []), side: "left" },
       runs,
+      built.filter((o) => !group.includes(o)).map((o) => o.c.box),
     );
     for (const o of group) {
       if (said.xLabel && mine("xLabel") <= 1) o.g.xLabel ??= said.xLabel;

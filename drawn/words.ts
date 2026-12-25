@@ -1,13 +1,14 @@
 /**
  * The words on a page joined into runs, and which of them are a graph's titles and caption.
  */
-import type { Axis, Box, Graph, Matrix, Pt, Run } from "./types";
-import { parseNumber } from "./labels";
+import type { Axis, Box, Graph, Matrix, Pt, Run, Sign } from "./types";
+import { MINUS, parseNumber } from "./labels";
+import { HOLE, withSigns } from "./signs";
 import { boxOf, mul, near } from "./small";
 
 type Item = { type?: string; str?: string; transform?: number[]; width?: number };
 /** Text joined into runs: str, start x y, direction (dx dy), length w, font size fs. Superscript powers are folded in as "10^3". */
-export function runsOf(items: Item[], base: Matrix): Run[] {
+export function runsOf(items: Item[], base: Matrix, signs: Sign[] = []): Run[] {
   type Raw = Omit<Run, "start" | "mid" | "end" | "box" | "flat" | "upright">;
   const raw: Raw[] = [];
   for (const it of items) {
@@ -18,7 +19,7 @@ export function runsOf(items: Item[], base: Matrix): Run[] {
     raw.push({ str: it.str, x: m[4], y: m[5], dx: m[0] / l, dy: m[1] / l, w: it.width!, fs, n: 1 });
   }
   const runs: Raw[] = [];
-  for (const r of raw) {
+  for (const r of withSigns(raw, signs)) {
     const p = runs[runs.length - 1];
     if (p && near(p.dx, r.dx, 0.01) && near(p.dy, r.dy, 0.01) && near(p.fs, r.fs, 0.05 * p.fs)) {
       const vx = r.x - p.x,
@@ -70,6 +71,74 @@ export function runsOf(items: Item[], base: Matrix): Run[] {
     });
 }
 
+const UNDER = new Map([..."0123456789+-=()"].map((c, i) => [c, "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎"[i]!])),
+  OVER = new Map([..."0123456789+-=()"].map((c, i) => [c, "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾"[i]!]));
+/** Small letters set above or below a line, written as such where there are signs for them: log₁₀, m⁻². */
+const small = (s: string, over: boolean) => {
+  const t = [...s.replace(MINUS, "-").replace(/\s+/g, "")].map((c) => (over ? OVER : UNDER).get(c));
+  return t.every(Boolean) ? t.join("") : `${over ? "^" : "_"}${s.trim()}`;
+};
+/** Words set in pieces (a power, a small number under a line, a letter in another font) joined into the one title they are. */
+export function whole(runs: Run[]): Run[] {
+  const left = new Set(runs),
+    out: Run[] = [];
+  const along = (a: Run, b: Run) => (b.x - a.x) * a.dx + (b.y - a.y) * a.dy,
+    off = (a: Run, b: Run) => -(b.x - a.x) * a.dy + (b.y - a.y) * a.dx;
+  for (const r of [...runs].sort((a, b) => b.fs - a.fs)) {
+    if (!left.delete(r)) continue;
+    const parts = [r];
+    let from = 0,
+      to = r.w;
+    for (let more = true; more; ) {
+      more = false;
+      for (const q of left) {
+        if (!near(q.dx, r.dx, 0.01) || !near(q.dy, r.dy, 0.01)) continue;
+        const a = along(r, q),
+          o = off(r, q),
+          level = near(q.fs, r.fs, 0.08 * r.fs) && Math.abs(o) < 0.12 * r.fs,
+          raised = q.fs < 0.86 * r.fs && q.fs > 0.4 * r.fs && o > -0.45 * r.fs && o < 0.62 * r.fs && Math.abs(o) > 0.04 * r.fs;
+        if (!level && !raised) continue;
+        const gap = a >= to - 0.3 * r.fs ? a - to : a + q.w <= from + 0.3 * r.fs ? from - a - q.w : Infinity;
+        if (gap > 0.6 * r.fs) continue;
+        left.delete(q);
+        parts.push(q);
+        from = Math.min(from, a);
+        to = Math.max(to, a + q.w);
+        more = true;
+      }
+    }
+    if (parts.length === 1) {
+      out.push(r);
+      continue;
+    }
+    parts.sort((p, q) => along(r, p) - along(r, q) || off(r, p) - off(r, q));
+    let str = "",
+      end = from;
+    for (const p of parts) {
+      const a = along(r, p),
+        level = Math.abs(off(r, p)) < 0.12 * r.fs && p.fs > 0.86 * r.fs,
+        said = level ? p.str : small(p.str, off(r, p) > 0);
+      str += (str && a - end > 0.16 * r.fs && !/\s$/.test(str) ? " " : "") + said;
+      end = a + p.w;
+    }
+    const first = parts[0]!,
+      last = parts.at(-1)!,
+      box = parts.map((p) => p.box);
+    out.push({
+      ...r,
+      str: str.replace(/\s+/g, " ").trim(),
+      x: r.x + r.dx * from,
+      y: r.y + r.dy * from,
+      w: to - from,
+      start: first.start,
+      end: last.end,
+      mid: [r.mid[0] + r.dx * ((from + to) / 2 - r.w / 2), r.mid[1] + r.dy * ((from + to) / 2 - r.w / 2)],
+      box: [Math.min(...box.map((b) => b[0])), Math.min(...box.map((b) => b[1])), Math.max(...box.map((b) => b[2])), Math.max(...box.map((b) => b[3]))],
+    });
+  }
+  return out;
+}
+
 type Line = { y: number; x0: number; x1: number; fs: number; str: string };
 /** Level words joined into the lines of the page: a justified line is printed word by word. */
 function linesOf(runs: Run[]): Line[] {
@@ -95,7 +164,9 @@ export function wordsFor(
   const [X0, Y0, X1, Y1] = F,
     taken = new Set([...(X?.runs ?? []), ...(Y?.runs ?? [])]),
     legend = new Set(g.legend ?? []);
-  const free = runs.filter((r) => !taken.has(r) && !legend.has(r.str) && r.str.length > 1 && !/^(fig(ure)?|chart|graph|table)\.?\s*\d/i.test(r.str));
+  const said = (r: Run) => !r.str.includes(HOLE) && !/^(fig(ure)?|chart|graph|table)\.?\s*\d/i.test(r.str),
+    pieces = whole(runs.filter((r) => !taken.has(r) && !legend.has(r.str))),
+    free = pieces.filter((r) => r.str.length > 1 && said(r));
   const low = Math.min(Y0, ...(X?.runs ?? []).map((r) => r.box[1])),
     left = Math.min(X0, ...(Y?.side === "left" ? Y.runs : []).map((r) => r.box[0]));
   const body = linesOf(runs);
@@ -124,9 +195,17 @@ export function wordsFor(
   // the title of a graph underneath stands nearer to that graph than to this one
   const headsNext = (r: Run) =>
     others.some((o) => o[3] < low && r.box[1] > o[3] - 1 && r.mid[0] > o[0] - 40 && r.mid[0] < o[2] + 40 && r.box[1] - o[3] < low - r.box[3]);
-  const xl = free
+  // a number, or a number in brackets, is no name for an axis; a single letter is one where it is centred on the axis
+  const bracketed = (s: string) => s.split("(").length === s.split(")").length,
+    // a title with half its brackets has lost a piece on the way
+    // and words that stand again beside themselves label the axis piece by piece
+    names = (r: Run) => /[\p{L}%‰£$€°]/u.test(r.str) && bracketed(r.str) && !pieces.some((o) => o !== r && o.str === r.str && (r.flat ? near(o.y, r.y, 1) && Math.abs(o.x - r.x) < 0.9 * (X1 - X0) : false)),
+    letters = pieces.filter((r) => r.str.length === 1 && said(r)),
+    mid = (a: number, lo: number, hi: number) => near(a, (lo + hi) / 2, Math.max(1.5, 0.006 * (hi - lo)));
+  const xl = [...free, ...letters.filter((r) => mid(r.mid[0], X0, X1))]
     .filter(
       (r) =>
+        names(r) &&
         !headsNext(r) &&
         !ofText(r) &&
         r.flat &&
@@ -137,10 +216,10 @@ export function wordsFor(
         Math.abs(r.mid[0] - (X0 + X1) / 2) < 0.3 * (X1 - X0) &&
         r.w < X1 - X0 + 20,
     )
-    .sort((a, b) => b.box[3] - a.box[3])[0];
-  const yl = free
-    .filter((r) => r.upright && r.box[2] < left + 2 && r.box[2] > left - 40 && r.mid[1] > Y0 && r.mid[1] < Y1)
-    .sort((a, b) => b.box[2] - a.box[2])[0];
+    .sort((a, b) => +(b.str.length > 1) - +(a.str.length > 1) || b.box[3] - a.box[3])[0];
+  const yl = [...free, ...letters.filter((r) => mid(r.mid[1], Y0, Y1))]
+    .filter((r) => names(r) && r.upright && r.box[2] < left + 2 && r.box[2] > left - 40 && r.mid[1] > Y0 && r.mid[1] < Y1)
+    .sort((a, b) => +(b.str.length > 1) - +(a.str.length > 1) || b.box[2] - a.box[2])[0];
   const tt = free
     .filter(
       (r) =>

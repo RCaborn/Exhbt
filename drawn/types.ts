@@ -33,7 +33,9 @@ export type Shape = {
   used?: boolean;
 };
 export type Picture = { box: Box; clip: Box | null; seq: number; shading?: boolean };
-export type Shapes = { shapes: Shape[]; images: Picture[]; clips: Box[]; odd: number };
+/** A letter painted as a shape (signs.ts): what it says, where it starts, its direction, length and size. */
+export type Sign = { str: string; x: number; y: number; dx: number; dy: number; w: number; fs: number };
+export type Shapes = { shapes: Shape[]; images: Picture[]; clips: Box[]; signs: Sign[]; odd: number };
 /** Words printed in one go: where they start, their direction, length and size. */
 export type Run = {
   str: string;
@@ -84,6 +86,10 @@ export type Axis = {
   marks?: number;
   grid?: number;
   touch?: number[];
+  /** Numbers that stand between the long tick marks of the axis: each names a stretch, and not a place. */
+  between?: boolean;
+  /** The same row of numbers runs on past the box, on the same scale: the box isn't the whole graph. */
+  beyond?: boolean;
   /** Its tick marks stand on this very edge. */
   own?: boolean;
   side?: string;

@@ -4,7 +4,8 @@
  * pdf.js 6.4 packs a path as constructPath [paintOp, [Float32Array], minMax]; in the array
  * 0 = move x y, 1 = line x y, 2 = curve x1 y1 x2 y2 x y, 3 = quadratic x1 y1 x y, 4 = close.
  */
-import type { Box, Matrix, Picture, Pt, Shape, Shapes } from "./types";
+import type { Box, Matrix, Picture, Pt, Shape, Shapes, Sign } from "./types";
+import { signOf } from "./signs";
 import { ap, boxOf, cut, mul, near } from "./small";
 
 /** pdf.js's list of commands. */
@@ -38,7 +39,8 @@ export function shapesOf(ops: Ops, codes: Codes, base: Matrix, dots = new Set<st
   const { OPS } = codes,
     shapes: Shape[] = [],
     images: Picture[] = [],
-    clips: Box[] = [];
+    clips: Box[] = [],
+    signs: Sign[] = [];
   type Pen = { m: Matrix; fill: string; stroke: string; lw: number; dash: string | false; fa: number; sa: number; clip: Box | null };
   let g: Pen = { m: base, fill: "#000000", stroke: "#000000", lw: 1, dash: false, fa: 1, sa: 1, clip: null };
   const stack: Pen[] = [];
@@ -142,6 +144,14 @@ export function shapesOf(ops: Ops, codes: Codes, base: Matrix, dots = new Set<st
         pending = false;
         continue;
       }
+      // a form that holds one filled path and nothing else can be a letter
+      if (!pending && fnArray[i - 1] === OPS.paintFormXObjectBegin && fnArray[i + 1] === OPS.paintFormXObjectEnd && codes.fill.has(paint) && !codes.stroke.has(paint)) {
+        const s = signOf(g.m, argsArray[i - 1]?.[1], buf);
+        if (s) {
+          signs.push(s);
+          continue;
+        }
+      }
       const subs = readPath(buf, g.m);
       if (pending) {
         const all = subs.flatMap((s) => s.pts);
@@ -182,7 +192,7 @@ export function shapesOf(ops: Ops, codes: Codes, base: Matrix, dots = new Set<st
       }
     }
   }
-  return { shapes, images, clips, odd };
+  return { shapes, images, clips, signs, odd };
 }
 /** false for a solid line, or a name for the pattern that doesn't change with the line's width. */
 const dashOf = (d: number[] | undefined): string | false => {

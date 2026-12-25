@@ -112,6 +112,7 @@ export async function readPage(page: Page, pageNo: number, codes: Codes, turn = 
     runs = runsOf(
       text.items.filter((t) => !dots.has(t.fontName!)),
       base,
+      sh.signs,
     );
   if (runs.length < 3) return out;
   const segs = segsOf(sh.shapes),
@@ -175,7 +176,8 @@ export async function readPage(page: Page, pageNo: number, codes: Codes, turn = 
       (c.f.why.has("clip") ? 0.5 : 0) +
       (c.f.why.has("grid") ? 0.3 : 0) +
       (c.f.why.has("axis line") ? -0.4 : 0) -
-      (c.f.why.size === 1 && c.f.why.has("spines") ? 0.1 : 0);
+      (c.f.why.size === 1 && c.f.why.has("spines") ? 0.1 : 0) -
+      (c.X?.beyond || c.Y?.beyond ? 1.5 : 0);
   // a graph needs a number axis with evidence behind it, and something on the other axis
   const good = cands.filter(
     (c) => (c.X?.fit || c.Y?.fit || (c.X?.misfit && c.X.from !== "labels") || (c.Y?.misfit && c.Y.from !== "labels")) && c.score >= 3.4,
@@ -200,6 +202,13 @@ export async function readPage(page: Page, pageNo: number, codes: Codes, turn = 
     if (c.Y?.cats && !c.Y.fit && !g.series.some((s) => s.bars || s.boxes))
       g.blockers.push(c.Y.misfit ? "the numbers up the y axis don't fit an even or a log scale" : "the y axis has names, not numbers");
     if (c.X?.cats && c.X.misfit) g.notes.push("the numbers under the x axis aren't on an even scale, so they're used as names");
+    for (const [A, n] of [
+      [c.X, "x"],
+      [c.Y, "y"],
+    ] as const) {
+      if (A?.between && !A.inherited) g.blockers.push(`the numbers along the ${n} axis stand between its long marks`);
+      if (A?.beyond && !A.inherited) g.blockers.push(`the numbers of the ${n} axis run on past the box we found`);
+    }
     if (c.box[0] < -0.05 * pg.w || c.box[2] > 1.05 * pg.w || c.box[1] < -0.05 * pg.h || c.box[3] > 1.05 * pg.h)
       g.blockers.push("the axes we found run off the page, so they may not be the graph's own");
     if (c.X?.from === "labels" && c.X.runs?.length && c.X.runs.every((q) => q.box[1] > c.box[3] - 1) && !c.X.inherited)

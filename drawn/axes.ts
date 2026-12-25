@@ -20,7 +20,8 @@ export function sideOf(box: Box, side: keyof Sides, runs: Run[], segs: Segs): Ax
   const away = (p: number[]) => ((isX ? p[1] : p[0]) - edge) * out,
     al = (p: number[]) => (isX ? p[0] : p[1]);
   type Label = { r: Run; str: string; nearEdge: number; farEdge: number; slanted: boolean; at: number };
-  const cand: Label[] = [];
+  const cand: Label[] = [],
+    past: Pick<Label, "r" | "nearEdge" | "at">[] = [];
   for (const r of runs) {
     const c = [
         [r.box[0], r.box[1]],
@@ -31,6 +32,7 @@ export function sideOf(box: Box, side: keyof Sides, runs: Run[], segs: Segs): Ax
       farEdge = Math.max(...a);
     if (nearEdge < -3 || nearEdge > 62) continue;
     const slanted = !r.flat && !r.upright;
+    if (parseNumber(r.str) && !slanted) past.push({ r, nearEdge, at: al(r.mid) });
     const pts = isX ? (slanted ? [away(r.start) < away(r.end) ? r.start : r.end, r.mid] : [r.mid]) : [r.mid];
     if (al(pts[0]) < lo - 8 || al(pts[0]) > hi + 8) continue;
     cand.push({ r, str: r.str, nearEdge, farEdge, slanted, at: al(pts[0]) });
@@ -94,6 +96,24 @@ export function sideOf(box: Box, side: keyof Sides, runs: Run[], segs: Segs): Ax
       const tol = res.from === "labels" ? Math.max(0.8, 0.004 * size) : Math.max(0.3, 0.0015 * size);
       res.fit = fitScale(res.ticks, tol);
       if (!res.fit) res.misfit = true;
+      if (numeric && res.fit && res.from === "tick marks" && long.long.length > 1) {
+        const at = res.ticks.map((q) => q.pos),
+          isLong = (p: number) => long.long.some((q) => near(p, q, 0.3));
+        res.between = !at.some(isLong) && Math.abs(long.long.length - at.length) < 2;
+      }
+      if (numeric && res.fit?.scale === "linear") {
+        const { k, c, unit } = res.fit,
+          step = Math.abs(res.ticks[1]!.pos - res.ticks[0]!.pos);
+        res.beyond = past.some(
+          (q) =>
+            (q.at < lo - 8 || q.at > hi + 8) &&
+            (q.at < lo - step * 1.6 ? false : q.at < hi + step * 1.6) &&
+            near(q.r.fs, row[0]!.r.fs, 0.3) &&
+            (isX ? near(q.r.y, row[0]!.r.y, 1.2) : near(q.nearEdge, row[0]!.nearEdge, 2.5) || near(q.r.box[2], row[0]!.r.box[2], 1.5) || near(q.r.mid[0], row[0]!.r.mid[0], 1.5)) &&
+            parseNumber(q.r.str)!.unit === (unit ?? "") &&
+            Math.abs((parseNumber(q.r.str)!.v - c) / k - q.at) < 0.02 * step + 0.6,
+        );
+      }
     }
     if (!res.fit) {
       // names: evenly spaced labels (lines under the first are part of the same name)
@@ -147,18 +167,26 @@ export function segsAlong(segs: Segs, isX: boolean, edge: number, out: number, l
     t: number[] = [],
     g: number[] = [];
   let on = 0;
+  const lens: { at: number; len: number }[] = [];
   for (const s of list) {
     if (s.at < lo - 1.5 || s.at > hi + 1.5) continue;
     const near1 = Math.min(Math.abs(s[a0] - edge), Math.abs(s[a1] - edge));
     if (s.len < 14 && near1 < 0.6) on++;
-    if (s.len < 14 && (near1 < 1.5 || (((s[a0] + s[a1]) / 2 - edge) * out > 0 && ((s[a0] + s[a1]) / 2 - edge) * out < 26))) t.push(s.at);
+    if (s.len < 14 && (near1 < 1.5 || (((s[a0] + s[a1]) / 2 - edge) * out > 0 && ((s[a0] + s[a1]) / 2 - edge) * out < 26))) {
+      t.push(s.at);
+      lens.push(s);
+    }
     else if (s.len >= 36 && s[a0] <= edge + 2 && s[a1] >= edge - 2) g.push(s.at);
   }
   const u = (a: number[]) =>
     clusters(a, 0.12)
       .map((c) => c.v)
       .sort((p, q) => p - q);
-  return { ticks: u(t), grid: u(g), own: on >= 3 };
+  // where an axis has marks of two lengths, the long ones
+  const top = Math.max(0, ...lens.map((q) => q.len)),
+    long = lens.filter((q) => q.len > 0.8 * top),
+    two = lens.some((q) => q.len < 0.67 * top);
+  return { ticks: u(t), grid: u(g), own: on >= 3, long: two ? u(long.map((q) => q.at)) : [] };
 }
 
 /** 1e6, ×10^3 or +2.5e3 printed at the end of an axis changes every tick. */

@@ -125,9 +125,10 @@ function inTables(names: string[], tables: readonly RawTable[], taken: string[])
 /** A table of a graph's readings, with a ring for each at its own place on the page; null when it holds nothing that can be a table. */
 export function figureTable(g: Figure, file: string, others: readonly RawTable[] = []): RawTable | null {
   // A straight line of two points is a trend or a limit the person drew. It isn't a reading, and nor is a curve fitted through dots.
-  const dotted = g.series.some((s) => s.kind === "points"),
+  const { kept, dropped } = withoutHighlights(g.series),
+    dotted = kept.some((s) => s.kind === "points"),
     fitted = (s: Graph["series"][number]) => s.kind === "straight line" || (dotted && s.kind === "curve"),
-    fits = g.series.filter((s) => !fitted(s) && (s.points ?? s.bars ?? s.bins ?? s.boxes)?.length);
+    fits = kept.filter((s) => !fitted(s) && (s.points ?? s.bars ?? s.bins ?? s.boxes)?.length);
   let sets = fits;
   if (!sets.length || g.series.some((s) => s.steps) || crowded(g)) return null;
   const many = sets.length > 1,
@@ -137,7 +138,11 @@ export function figureTable(g: Figure, file: string, others: readonly RawTable[]
   const kind = sets.every((s) => s.kind === "line" || s.kind === "curve") ? "Line" : "Set",
     unnamed = many && sets.every((s) => !s.name);
   if (unnamed) sets = sets.map((s, i) => ({ ...s, name: `${kind} ${i + 1}` }));
-  else if (many && sets.some((s) => !s.name)) sets = sets.map((s) => ({ ...s, name: s.name ?? "Not named" }));
+  else if (many && sets.some((s) => !s.name)) {
+    // two sets the key leaves out are two sets still
+    const nameless = sets.filter((s) => !s.name).length;
+    sets = sets.map((s, i) => ({ ...s, name: s.name ?? (nameless > 1 ? `${kind} ${i + 1}` : "Not named") }));
+  }
   if (sets.some((s) => !!s.boxes !== !!first.boxes || !!s.bins !== !!first.bins)) return null;
 
   // Bars on their side have their names up the side, so the axes change places.
@@ -172,8 +177,9 @@ export function figureTable(g: Figure, file: string, others: readonly RawTable[]
     ...(made.errors ? { errors: made.errors } : {}),
     notes: notesOf(
       g,
-      sets.length < g.series.length,
+      sets.length < kept.length,
       unnamed && kind.toLowerCase(),
+      dropped > 0,
       y,
       up?.scale === "linear" ? (lying ? g.fine?.x : g.fine?.y) : undefined,
     ),
@@ -183,6 +189,20 @@ export function figureTable(g: Figure, file: string, others: readonly RawTable[]
 }
 
 type Sets = Graph["series"];
+/**
+ * A set with no name whose every dot stands on a reading of another set says nothing the others don't: it is their markers, the same dots
+ * painted twice, or a few of them picked out.
+ */
+function withoutHighlights(all: Sets): { kept: Sets; dropped: number } {
+  const near = (a: number[], b: number[]) => Math.abs(a[0]! - b[0]!) < 0.0006 && Math.abs(a[1]! - b[1]!) < 0.0006;
+  let kept = all;
+  for (const s of all) {
+    if (s.kind !== "points" || s.name || !s.at?.length || s.error?.some(Boolean) || s.errorY?.some(Boolean) || s.errorX?.some(Boolean)) continue;
+    const others = kept.filter((o) => o !== s && o.at?.length && o.kind !== "straight line" && o.kind !== "curve");
+    if (others.length && s.at.every((p) => others.some((o) => o.at!.some((q) => near(p, q))))) kept = kept.filter((o) => o !== s);
+  }
+  return { kept, dropped: all.length - kept.length };
+}
 type Base = { rows: string[][]; marks: Ring[] };
 type Heads = { x: string; y: string; group: string };
 type Made = { head: string[]; errors?: (string | undefined)[] };
@@ -246,13 +266,14 @@ function markRows(sets: Sets, { rows }: Base, { x, y, group }: Heads, text: Text
 function headed(said: string | null | undefined, or: string, unit: string | undefined): string {
   const own = squash(said ?? ""),
     // "°C" by itself is a unit with no name
-    t = (own && isUnit(own) ? `${or} (${own})` : own) || or,
+    // and a letter by itself is what the graph calls it: K, p, t
+    t = (own && isUnit(own) && !/^\p{L}$/u.test(own) ? `${or} (${own})` : own) || or,
     whole = unit && !headingUnit(t).unit ? `${t} (${unit})` : t;
   return whole.length <= 40 ? whole : t.slice(0, 40);
 }
 
 /** What the page says of the reading: where the numbers came from, how fine they are, and what was left behind. */
-function notesOf(g: Figure, trend: boolean, unnamed: string | false, y: string, fine: number | undefined): string[] {
+function notesOf(g: Figure, trend: boolean, unnamed: string | false, marked: boolean, y: string, fine: number | undefined): string[] {
   const out: string[] = [],
     { unit } = headingUnit(y),
     has = (re: RegExp) => g.notes.some((n) => re.test(n));
@@ -267,6 +288,7 @@ function notesOf(g: Figure, trend: boolean, unnamed: string | false, y: string, 
         : "The lines drawn with the readings are left out, because they aren't readings themselves.",
     );
   }
+  if (marked) out.push("Some dots stand right on other readings and have no name of their own, so they are counted once.");
   if (unnamed) out.push(`The graph doesn't name its ${unnamed}s, so they are numbered in the order they were drawn.`);
   if (g.loose)
     out.push(

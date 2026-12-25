@@ -34,7 +34,7 @@ function within(F: Box, sh: Shapes, X: Axis | null, Y: Axis | null, blockers: st
     const clippedToPlot = s.clip && inside(s.clip, F, 3);
     if (!clippedToPlot && !inside(s.box, F, 14)) continue; // belongs to something bigger
     if (s.box[0] > X1 - 0.6 || s.box[2] < X0 + 0.6 || s.box[1] > Y1 - 0.6 || s.box[3] < Y0 + 0.6) {
-      if (!(near(s.box[1], Y0, 0.6) && s.h < 0.4) && !markerShape(s)) continue;
+      if (!(near(s.box[1], Y0, 0.6) && s.h < 0.4) && !(s.rect && s.fill && near(s.box[1], Y0, 0.1) && s.h > 0.05) && !markerShape(s)) continue;
     } // wholly outside: a panel's title strip or the like
     // an error bar drawn from its foot through its middle to its head is one stroke
     const upright = !s.closed && s.stroke && !s.fill && s.pts.length > 2 && s.pts.length <= 5 && s.w < 0.05 && s.h > 0.5;
