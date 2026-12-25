@@ -348,6 +348,8 @@ function cutAcross(room: number, many: number, rem: number): number | null {
 function Looks({ looks, chosen, drawn, onPick }: { looks: readonly PortfolioTheme[]; chosen: PortfolioTheme; drawn: boolean; onPick: (t: PortfolioTheme) => void }): ReactNode {
   const row = useRef<HTMLFieldSetElement>(null);
   const last = useRef<PortfolioTheme | null>(null);
+  // Safari gives a radio button that an arrow key has come to no ring of its own.
+  const [keys, setKeys] = useState(false);
   // Where they don't all fit, the edge falls across one, so it is plain that there are more.
   useLayoutEffect(() => {
     const el = row.current;
@@ -381,7 +383,7 @@ function Looks({ looks, chosen, drawn, onPick }: { looks: readonly PortfolioThem
     else if (drawn && last.current !== chosen) return onceShown(() => bring(true));
   }, [chosen, drawn]);
   return (
-    <fieldset ref={row} className="pe-try-looks">
+    <fieldset ref={row} className="pe-try-looks" data-keys={keys || undefined} onKeyDown={() => setKeys(true)} onPointerDown={() => setKeys(false)}>
       <legend className="sr-only">{R.newLooks}</legend>
       {looks.map((t) => (
         <label key={t.id} data-try={t.id}>

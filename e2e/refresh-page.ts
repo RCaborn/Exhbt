@@ -46,13 +46,16 @@ export async function openRefresh(page: Page, fixture: PortfolioFixture, { query
 export const offer = (page: Page): Locator => page.getByRole("region", { name: "Something new", exact: true });
 /** The offer as it is drawn, by the server, the loading view or the editor. */
 export const card = (page: Page): Locator => page.locator(".pe-offer");
+/** Where something is, once it is drawn: one picture of the offer takes another's place as the page wakes. */
+export async function placeOf(at: Locator) {
+  let box: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await expect.poll(async () => (box = await at.boundingBox())).not.toBeNull();
+  return box!;
+}
 /** Presses a button of the offer while it is still a picture, as a hand would: assistive technology has no button there yet. */
 export async function pressPicture(page: Page, does: "show" | "later", how: "mouse" | "tap" = "mouse") {
   const button = card(page).locator(`[data-does="${does}"]`).filter({ visible: true });
-  // One picture takes another's place as the page wakes, with the press on the first, if there was one.
-  let box: Awaited<ReturnType<Locator["boundingBox"]>> = null;
-  await expect.poll(async () => (box = await button.boundingBox())).not.toBeNull();
-  const { x, y, width, height } = box!;
+  const { x, y, width, height } = await placeOf(button);
   if (how === "tap") await page.touchscreen.tap(x + width / 2, y + height / 2);
   else await page.mouse.click(x + width / 2, y + height / 2);
 }

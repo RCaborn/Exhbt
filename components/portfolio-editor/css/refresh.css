@@ -224,6 +224,11 @@
     margin: 2px auto 0.4375rem;
     border-radius: 0.625rem;
   }
+  /* The ring every look has for the keyboard (components/portfolio/theme-swatch.css), where the browser draws none. */
+  .pe-try-looks[data-keys] .theme-choice:focus + .theme-swatch {
+    outline: 3px solid var(--color-jade);
+    outline-offset: 5px;
+  }
   .pe-try-does {
     display: flex;
     flex-wrap: wrap;

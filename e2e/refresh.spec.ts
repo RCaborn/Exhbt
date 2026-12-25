@@ -9,7 +9,7 @@ import { tilePage } from "./fixtures/tiles/pages";
 import { buildAhead, holdBack, withoutFinish } from "./helpers";
 import { atRest } from "./page-editor";
 import { call, changeWith, choosePage, countActions, expect, fresh, HOME, inWords, lowContrast, saveState, setKind, settle, signIn, stateNow, test, textbox, typeIn, uiNow, undoLabel, waitReady, waitSaved } from "./portfolio-editor";
-import { bothDrawn, card, copy, drawn, line, lineAt, lineSeenAt, looksIn, LOOKS_OUT, offer, openRefresh, press, pressPicture, REFRESH_ON, said, sentToVisitor, showMe, tell, tryOn, view, waitingOn } from "./refresh-page";
+import { bothDrawn, card, copy, drawn, line, lineAt, lineSeenAt, looksIn, LOOKS_OUT, offer, openRefresh, placeOf, press, pressPicture, REFRESH_ON, said, sentToVisitor, showMe, tell, tryOn, view, waitingOn } from "./refresh-page";
 
 /*
  * "Refresh your page" on a laptop (decision 0055): the offer under the bar, the view a new look is tried on in, what is said
@@ -227,10 +227,10 @@ test.describe("The offer", () => {
       };
       let come = await comes();
       expect(await waitingOn(page)).toEqual([]);
-      const size = await card(page).filter({ visible: true }).boundingBox();
+      const size = await placeOf(card(page).filter({ visible: true }));
       await pressPicture(page, "show");
       expect(await waitingOn(page), "the button shows that it was heard").toEqual(["show"]);
-      expect(await card(page).filter({ visible: true }).boundingBox(), "and nothing moves").toEqual(size);
+      expect(await placeOf(card(page).filter({ visible: true })), "and nothing moves").toEqual(size);
       await come();
       await bothDrawn(page);
       await press(view(page), "Close and keep mine");
@@ -258,11 +258,11 @@ test.describe("The offer", () => {
     const editor = await holdBack(page, /PortfolioEditor/);
     await page.goto("/portfolio", { waitUntil: "commit" });
     await expect(page.locator("[data-first-run-stand-in] .pe-offer")).toBeVisible();
-    const words = (await page.locator("[data-first-run-stand-in] .pe-offer-words").boundingBox())!;
+    const words = await placeOf(page.locator("[data-first-run-stand-in] .pe-offer-words"));
     await page.mouse.click(words.x + 20, words.y + 8);
     expect(await waitingOn(page)).toEqual([]);
     // Down on one and up on the other.
-    const [show, later] = await Promise.all(["show", "later"].map((d) => page.locator(`[data-first-run-stand-in] [data-does="${d}"]`).boundingBox()));
+    const [show, later] = await Promise.all(["show", "later"].map((d) => placeOf(page.locator(`[data-first-run-stand-in] [data-does="${d}"]`))));
     await page.mouse.move(show!.x + 20, show!.y + 10);
     await page.mouse.down();
     await page.mouse.move(later!.x + 20, later!.y + 10);
@@ -1468,6 +1468,7 @@ test.describe("At other sizes", () => {
       await expect(view(page).getByRole("radio", { checked: true })).toBeFocused();
       for (let i = 0; i < many; i++) {
         await page.keyboard.press("ArrowRight");
+        await expect(view(page).getByRole("radio", { checked: true })).toBeFocused();
         const id = await view(page).getByRole("radio", { checked: true }).inputValue();
         await bothDrawn(page, id);
         // How far the ring is inside what the row cuts off, on each side. The row glides to it.
@@ -1485,6 +1486,9 @@ test.describe("At other sizes", () => {
         await expect.poll(inside, { message: `${id} at ${width}` }).toBeGreaterThanOrEqual(0);
       }
     }
+    // A press by hand has none.
+    await tryOn(page, "plate");
+    expect(await view(page).getByRole("radio", { checked: true }).evaluate((el) => getComputedStyle(el.nextElementSibling!).outlineStyle)).toBe("none");
   });
 
   test("the dock is as wide as what is in it", async ({ page }) => {
