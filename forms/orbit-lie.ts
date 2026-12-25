@@ -58,8 +58,11 @@ export function lead(g: Graph): number {
 }
 /** The runs drawn dark: those the title names, those that come to its end, or the only one. */
 export function darkRuns(g: Graph): Set<number> {
-  const L = lieOf(g), want = g.r.strongs ?? [], num = (n: string) => /^\D*(\d+|[A-H])$/.exec(n)?.[1], named = L.runs.filter((r) => want.includes(r.name) || want.some((w) => num(w) !== undefined && num(w) === num(r.name))); if (named.length) return new Set(named.map((r) => r.k)); if (L.kind === "runs" && L.ends.length) { const e = lead(g); return new Set(L.runs.filter((r) => r.end === e).map((r) => r.k)); } if (L.kind === "track" && L.runs.length > 1) { const long = tracksOf(g), by = [...long].sort((a, b) => b.long - a.long); if (/\b(?:wander\w*|longe(?:st|r)|furthe(?:st|r)|farthe(?:st|r)|roundabout|detour\w*|most)\b/i.test(titleOf(g))) return new Set([by[0]!.run.k]); return new Set(L.runs.length < 5 ? L.runs.map((r) => r.k) : [by[0]!.run.k]); } return new Set(L.runs.length === 1 ? [L.runs[0]!.k] : L.kind === "loop" ? [L.runs[0]!.k] : []);
+  const L = lieOf(g), want = g.r.strongs ?? [], num = (n: string) => /^\D*(\d+|[A-H])$/.exec(n)?.[1], named = L.runs.filter((r) => want.includes(r.name) || want.some((w) => num(w) !== undefined && num(w) === num(r.name))); if (named.length) return new Set(named.map((r) => r.k)); if (L.kind === "runs" && L.ends.length) { const e = lead(g); return new Set(L.runs.filter((r) => r.end === e).map((r) => r.k)); } if (L.kind === "track" && L.runs.length > 1) { const long = tracksOf(g), by = [...long].sort((a, b) => b.long - a.long); if (/\b(?:wander\w*|longe(?:st|r)|furthe(?:st|r)|farthe(?:st|r)|roundabout|detour\w*|most)\b/i.test(titleOf(g))) return new Set([by[0]!.run.k]); return new Set(L.runs.length < 5 ? L.runs.map((r) => r.k) : [by[0]!.run.k]); } return new Set(L.runs.length === 1 || L.kind === "loop" || L.kind === "path" ? L.runs.slice(0, 1).map((r) => r.k) : L.kind === "runs" ? L.runs.map((r) => r.k) : []);
 }
+
+/** The run the words are about: the first of the dark ones. */
+export const mainRun = (g: Graph): Run | undefined => { const all = lieOf(g).runs, hold = darkRuns(g); return all.find((q) => hold.has(q.k)) ?? all[0]; };
 
 /* ---------------- a loop ---------------- */
 
@@ -105,7 +108,7 @@ export const when = (g: Graph, i: number): string => { const c = g.col("t"), v =
 export type Stretch = { a: number; b: number; /** The title gives both ends itself. */ both: boolean };
 /** The stretch the title is about, as places along the run: "from 1973 to 1975", "after 2016", "until 1973". */
 export function stretchOf(g: Graph): Stretch | null {
-  const r = lieOf(g).runs[0]; if (!r || !g.col("t")) return null; const t = titleOf(g), W = r.rows.map((i) => when(g, i)), found = [...t.matchAll(/(?<![\d.,])\d{4}(?![\d%]|,\d)/g)].flatMap((m) => { const k = W.indexOf(m[0]); return k < 0 ? [] : [{ k, before: t.slice(0, m.index).toLowerCase() }]; }); if (!found.length || !set(g, "years", false)) return null;
+  const r = mainRun(g); if (!r || !g.col("t")) return null; const t = titleOf(g), W = r.rows.map((i) => when(g, i)), tens = /\b(\d{3}0)s\b/.exec(t), ten = tens ? W.flatMap((w, k) => (Number(w) >= Number(tens[1]) && Number(w) <= Number(tens[1]) + 10 ? [k] : [])) : [], found = [...t.matchAll(/(?<![\d.,])\d{4}(?![\d%s]|,\d)/g)].flatMap((m) => { const k = W.indexOf(m[0]); return k < 0 ? [] : [{ k, before: t.slice(0, m.index).toLowerCase() }]; }); if (!set(g, "years", false)) return null; if (ten.length > 1) return { a: ten[0]!, b: ten.at(-1)!, both: true }; if (!found.length) return null;
   if (found.length > 1) { const K = found.map((q) => q.k); return { a: Math.min(...K), b: Math.max(...K), both: true }; } const [q] = found as [{ k: number; before: string }]; return /\b(?:until|till|up to|before|by)\s$/.test(q.before) ? { a: 0, b: q.k, both: false } : /\b(?:after|since|from)\s$/.test(q.before) ? { a: q.k, b: W.length - 1, both: false } : { a: Math.max(0, q.k - 1), b: q.k, both: false };
 }
 /** Readings where the path turns sharply, the sharpest first. */
