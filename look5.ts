@@ -26,7 +26,7 @@ Take each line on its own. In "check", first find the numbers and sentences the 
 - the wrong direction, or "most", "highest" or "slowest" said of the wrong one
 - "every", "all", "only", "never", "twice" or "half", when the numbers don't come out so
 - a cause the write-up doesn't give, or says it can't give
-- a difference where the write-up says there was none, or that it could be chance
+- a difference where the write-up says there was none. Where it says a gap could be chance, a title that names the gap and leaves that out is not false: the page prints the doubt in a line of its own
 - inside or over a limit that the numbers go against
 - the numbers called something they aren't: another measure, another unit, a target called a limit
 

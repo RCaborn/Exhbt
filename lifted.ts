@@ -4,6 +4,7 @@ import { fill } from "./draw/text";
 import { wordsOf } from "./alike";
 import type { Drawn } from "./plan";
 import type { Sentence } from "./text";
+import { claimsGap } from "./sure";
 import { UNTESTED, unsureP } from "./chance";
 
 /**
@@ -35,10 +36,10 @@ export function chanceOf(about: string, sentences: Sentence[]): { p?: string; ra
 /** The clause in the line about the test that only says the gap could be chance, and that line without it. */
 function clause(tested: string, title: string, scale: string): { rest: string; own: string } {
   const parts = tested.split(/(?<=;)\s+|(?<=\.)\s+/), k = parts.findIndex((t) => { const s = t.replace(/[;.\s]+$/, ""); return !/\d/.test(s) && !!doubtIn(s, title, scale) && s.split(/\s+/).length <= 9; }); if (k < 0) return { rest: tested, own: "" };
-  return { rest: parts.filter((_, i) => i !== k).join(" ").replace(/[;\s]+$/, ""), own: parts[k]!.replace(/[;.\s]+$/, "") };
+  return { rest: parts.filter((_, i) => i !== k).join(" ").replace(/[;\s]+$/, "").replace(/;(?= [A-Z][a-z]+ (?:[a-z]+ )*[a-z])/, "."), own: parts[k]!.replace(/[;.\s]+$/, "") };
 }
 export function lifted<T extends Checked>(g: T, sentences: Sentence[]): T {
-  const r = g.recipe; if (r.chance) return g; const bare = bareTitle(r.title), title = fill(bare ?? r.title, r), scale = r.y.length === 1 ? [r.y[0], r.by, r.x].join(" ") : "", { rest, own } = r.tested ? clause(r.tested, title, scale) : { rest: "", own: "" };
+  const r = g.recipe; if (r.chance) return g; const bare = bareTitle(r.title), title = fill(bare ?? r.title, r), scale = r.y.length === 1 ? [r.y[0], r.by, r.x].join(" ") : "", { rest, own } = r.tested && claimsGap(title) ? clause(r.tested, title, scale) : { rest: "", own: "" };
   if (!bare && !own && !(r.unclear && !saidAlready(title, "", scale) && !doubtIn(r.tested, title, scale))) return g;
   // A title that says there is nothing in it needs no doubt of code's own, but the student's words about the test are still theirs.
   const plain = !own || onlyDoubt(own, title, false, scale) || /\b(?:the|this|a) (?:gap|difference|change|result|effect) (?:could|may|might)\b/i.test(own), says = plain ? CAUTION : own.charAt(0).toUpperCase() + own.slice(1), { p, range, untested } = chanceOf(`${title} ${scale} ${Object.values(r.names).join(" ")} ${own}`, sentences), low = says.charAt(0).toLowerCase() + says.slice(1);

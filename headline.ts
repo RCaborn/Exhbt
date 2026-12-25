@@ -62,8 +62,6 @@ export function doubtThere(title: string, tested: string, p: About, said: Senten
   }).map((s) => s.text);
   return near.some((s) => couldBeChance(s, title, p)) && !near.some((s) => hardlyChance(s, title, p)) ? chanceAsked(title) : undefined;
 }
-/** What to ask the model where its title is surer than its own line about the test. */
-const sureFault = (p: Copied): Fault | null => (couldBeChance(p.tested ?? "", p.title, p) && claimsGap(p.title) ? { why: "the write-up says the gap could be chance, and the title doesn't", ask: "Your write-up says the gap could be chance. Say so in the title." } : null);
 function titleRead(p: Copied, slots: Slots, paper: Paper | undefined, others: string[]): Titled {
   const notes: string[] = [], no = (why: string, ask: string): Titled => ({ title: null, notes, fault: { why, ask } }); let t = squash(p.title).replace(/\.$/, "");
   if (!t) return no("there is none", "Give a title that says the finding."); if (LINK.test(t)) return no("it holds a link or markup", "Take the link out of your title.");
@@ -106,7 +104,7 @@ function shapeOf(t: string, most = 0): Fault | null {
   const size = wordCount(t); if (size > PLOT_LIMITS.titleWords && size > most && !(size <= PLOT_LIMITS.titleMost && twoLines(t)) || t.length > 130) return { why: `it is ${size} words`, ask: `Your title is ${size} words. Use at most ${PLOT_LIMITS.titleWords}.` }; return null;
 }
 /** What to ask the model about its title before the second look reads it: its shape, and words a reader wouldn't know. */
-export function shapeFault(p: Copied): Fault | null { const t = squash(p.title).replace(/\.$/, ""), stiff = UNSAID.exec(t)?.[0].trim(); return shapeOf(t) ?? (stiff ? { why: `"${stiff}" is a word nobody would say aloud`, ask: `Don't say "${stiff}" in your title.` } : null) ?? sureFault(p); }
+export function shapeFault(p: Copied): Fault | null { const t = squash(p.title).replace(/\.$/, ""), stiff = UNSAID.exec(t)?.[0].trim(); return shapeOf(t) ?? (stiff ? { why: `"${stiff}" is a word nobody would say aloud`, ask: `Don't say "${stiff}" in your title.` } : null); }
 /** The first half two titles share: "The band gave back 77%, a spring 99%" and "The band gave back 77%, a spring 100%". */
 const agreed = (a: string, b: string): string => { let k = 0; while (k < a.length && a[k]!.toLowerCase() === b[k]?.toLowerCase()) k++; const at = [...a.slice(0, k + 1).matchAll(JOINTS)].at(-1)?.index; return at ? a.slice(0, at) : ""; };
 /** Where a second half begins: a comma, or a word that joins two findings. */
@@ -150,7 +148,7 @@ function stopsShort(p: Copied, t: string): { why: string; ask: string } | null {
   return null;
 }
 /** What to ask the model about its title, or null when it can stand as it is. */
-export function titleFault(p: Copied, paper?: Paper): Fault | null { return titled(p, new Slots(p, laid(p), paper), paper).fault ?? sureFault(p); }
+export function titleFault(p: Copied, paper?: Paper): Fault | null { return titled(p, new Slots(p, laid(p), paper), paper).fault ?? null; }
 /** The rows and points that weren't copied, by name. A column nobody asked for ("Pupils") is only mentioned. */
 const missing = (p: Copied): string[] => p.leftOut.filter((l) => !/^Also /.test(l)).flatMap((l) => (l.includes("\u201c") ? [...l.matchAll(/\u201c([^\u201d]+)\u201d/g)].map((m) => m[1]!) : l.replace(/^[^:]*:\s*/, "").split(/,\s+|\s+and\s+/))).map(squash).filter((n) => n.length > 1);
 /** "Leave out the heatwave and…" names it to say it isn't there. */
