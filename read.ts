@@ -104,6 +104,7 @@ export async function readFile(f: InFile): Promise<ReadFile> {
   const out: ReadFile = { name: f.name, tables: [], text: "", prose: "", problems: [], grids: [] };
   try {
     const e = ext(f.name);
+    if (!f.bytes.length) throw new Refused("% is empty. Open it to check, then save it again and add that.");
     if (/^(?:xls[xm]?|docx|pptx)$/.test(e) && lockedOffice(f.bytes)) throw new Refused(LOCKED);
     if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "xlsm" && e !== "docx" && e !== "pdf" && e !== "pptx")
       throw new TooBig(f.name);
@@ -309,10 +310,15 @@ export function headed(
     ((r.length > 1 && !r[0]!.trim() && r.slice(1, width).every((c) => c.trim())) ||
       (width > 2 && r.length === width - 1 && next!.length === width && next!.slice(1).every((c) => /\d/.test(c)) && !/\bname\b/i.test(r[0]!)));
   const o1 = opening(grid, o.at, o.join ?? ", ");
+  // "Weekday" and "Weekend", each over a "Before 5pm" and an "After 5pm": without the row on top nobody can tell the two apart.
+  const twice = () => {
+    const low = grid[o1!.h]!.map((c, i) => [squash(c).toLowerCase(), o.merged?.(o1!.h - 1, i) ?? ""] as const).filter(([c]) => c);
+    return new Set(low.map(([c]) => c)).size < low.length && new Set(low.map((q) => q.join("|"))).size === low.length;
+  };
   // "25 °C" and "35 °C", each over two columns of the headings under it, are headings and no note over the table. In a sheet such a row is as often a note.
   if (
-    from.kind === "doc-table" &&
     o1 &&
+    (from.kind === "doc-table" || (from.kind === "sheet" && o1.h > 0 && twice())) &&
     o1.h > 0 &&
     filled(grid[o1.h - 1]!) > 1 &&
     grid[o1.h]!.some((_, i) => o.merged?.(o1.h - 1, i) !== undefined)
@@ -922,6 +928,15 @@ async function readDocx(f: InFile, out: ReadFile) {
 
 /* ---------------- PDF ---------------- */
 
+/** Whether there is a picture on any of the first pages. A page without a word on it is only a scan if there is. */
+async function pictured(
+  pdf: { numPages: number; getPage: (n: number) => Promise<{ getOperatorList: () => Promise<{ fnArray: ArrayLike<number> }> }> },
+  OPS: Record<string, number>,
+): Promise<boolean> {
+  const paints = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintImageXObjectRepeat]);
+  for (let p = 1; p <= Math.min(3, pdf.numPages); p++) if (Array.from((await (await pdf.getPage(p)).getOperatorList()).fnArray).some((f) => paints.has(f))) return true;
+  return false;
+}
 /** Text and tables with unpdf, by where the words stand (pdf-tables.ts), and the points of each vector graph with the reader in pdf-drawn.ts. */
 async function readPdf(f: InFile, out: ReadFile) {
   const { getDocumentProxy, getResolvedPDFJS } = await import("unpdf");
@@ -938,6 +953,10 @@ async function readPdf(f: InFile, out: ReadFile) {
     out.grids!.push(t.grid);
   }
   if (out.text.replace(/\s/g, "").length < 40)
-    out.problems.push(`${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`);
+    out.problems.push(
+      out.text.trim() || (await pictured(pdf, OPS as Record<string, number>))
+        ? `${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`
+        : `We found no words or numbers in ${f.name}.`,
+    );
   await drawnIn(pdf, f.name, out);
 }

@@ -3,6 +3,8 @@ import { layout } from "../draw";
 import { formOf } from "../forms/all";
 import { Graph } from "../draw/scene";
 import { rowsOf, type Checked } from "../draw";
+import { headedOnce } from "../forms/kit";
+import { TABLES } from "./clock/tables";
 import { drawn, material } from "./forms-kit";
 import { CASES as EVENS } from "./made-evens";
 import { CASES as CONTROL } from "./made-control";
@@ -72,6 +74,47 @@ for (const [form, C, name] of [
   is(`near miss: ${name} drawn in dots says dots`, /\bdots?\b/.test(text()), text().slice(0, 200));
 }
 is("one of them, and several", asDrawn("Each dot is 2 farms. Larger dots are more rain.", both) === "Each stroke or square is 2 farms. Larger strokes or squares are more rain.", asDrawn("Each dot is 2 farms. Larger dots are more rain.", both));
+// What a finger is told. A yes or a no is written with its heading already.
+is("a heading isn't said twice", headedOnce("Used again", "Used again: yes") === "Used again: yes" && headedOnce("Metres", "290") === "Metres: 290" && headedOnce("Used", "Used again: yes") === "Used: Used again: yes");
+{
+  const { rows, report, title, rowIs, rowsAre } = TABLES.boxes!,
+    g = drawn("clock", await material("nests.csv", rows, report), { title, rowIs, rowsAre }),
+    told = g ? Array.from({ length: 54 }, (_, k) => formOf("clock")!.press(new Graph(g.recipe, rowsOf(g)), k).rows.map((r) => r.text).join(" | ")) : [];
+  is("a nest says once whether it was used again", told.some((t) => /Used again: (?:yes|no)/i.test(t)) && !told.some((t) => /Used again: Used again/i.test(t)), told[0] ?? "no graph");
+}
+{
+  const g = await make("evens", EVENS, "rain"),
+    t = g ? formOf("evens")!.count(new Graph(g.recipe, rowsOf(g)), true) : "";
+  is("a bigger dot says what it has more of", /^A bigger dot has more \w+/.test(t) && !/behind it/.test(t), t);
+}
+// Two curves called yes and no: a title about "Yes" is about nothing.
+{
+  const of = (d: string, k: number) => Array.from({ length: 12 }, (_, i) => [i * 5, 20 + Math.round(k * Math.sin((i / 11) * 3) * 10) / 10, d]),
+    title = async (a: string, b: string) => {
+      const m = await material("fan.csv", [["Time (min)", "Temp (°C)", "Lid on"], ...of(a, 30), ...of(b, 12)], "# A cooling box\n\nI warmed a box with its lid on and off."),
+        g = drawn("curve", m, { title: "The box warmed and cooled again", rowIs: "reading", rowsAre: "readings" });
+      return g ? formOf("curve")!.own(new Graph(g.recipe, rowsOf(g))) : "no graph";
+    };
+  const t = await title("Yes", "No"), u = await title("Lid", "Bare");
+  is("no title is about a curve called Yes", /^The highest temp(?:erature)? was 49\.9\s?°C$/i.test(t), t);
+  is("near miss: a curve with a name of its own is what its title is about", /^Lid peaked at 49\.9\s?°C$/.test(u), u);
+}
+// The small ones behind an average are the theme's quiet ones, and those aren't what "large" is said of.
+for (const [quiet, want] of [
+  ["disc", "Each large stroke or square averages 5 small ones."],
+  ["ring", "Each large stroke or square averages 5 small ones."],
+] as const) {
+  const l = readLook((n) => ({ "--g-soft-shape": "stroke", "--g-strong-shape": "square", "--g-quiet-shape": quiet })[n]),
+    t = asDrawn("Each large dot averages 5 small ones.", marksOf(["stroke", "square", quiet], l));
+  is(`large ones before small ${quiet}s are called what they are`, t === want, t);
+}
+{
+  const plate = readLook((n) => ({ "--g-quiet-shape": "ring" })[n]),
+    t = asDrawn("30 samples in order, each large dot the average of 5.", marksOf(["disc", "ring"], plate));
+  is("and a large dot before small rings is a dot", t === "30 samples in order, each large dot the average of 5.", t);
+}
+is("near miss: dots that are the file's own things stay dots", asDrawn("40 quantum dots, one dot each.", both, "Quantum dots | size") === "40 quantum dots, one dot each.");
+is("near miss: a dotted line isn't one of them", asDrawn("One dot a week.", both, "Dotted line | week") === "One stroke or square a week.");
 is("near miss: a path's open dot is a dot in every theme", asDrawn("The track, from the open dot to the full one.", both) === "The track, from the open dot to the full one.");
 
 // In faces whose figures stand equally wide, a 1 takes twice the room ours does: "11" ran into the words after it.

@@ -462,7 +462,7 @@ export const evens: Form = {
         : `Each dot is the share so far, adding ${g.name("who")} from the least.`
       : g.col("n")
         ? b
-          ? "A bigger dot has more behind it."
+          ? `A bigger dot has more ${low(g.name("n"))}.`
           : `Each dot is one level of ${level(g)}, bigger where it has more ${low(g.name("n"))}.`
         : `Each dot is one level of ${level(g)}.`;
   },
