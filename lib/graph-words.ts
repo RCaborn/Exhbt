@@ -21,9 +21,10 @@ const figures = (s: string) => [...s.matchAll(FIGURE)].map((m) => ({ n: Number(m
 const numbers = (s: string) => [...figures(s).map((f) => f.n), ...[...s.toLowerCase().matchAll(/[a-z]+/g)].flatMap((w) => { const k = SPELT.indexOf(w[0]); return k < 0 ? [] : [k]; })];
 
 /** The graph's own words, by the field each is in. */
-const wordsOf = (r: Recipe): [field: "title" | "note" | "tested" | "only" | "gap" | "guide", text: string][] => [
+const wordsOf = (r: Recipe): [field: "title" | "note" | "chance" | "tested" | "only" | "gap" | "guide", text: string][] => [
   ["title", r.title],
   ["note", r.note ?? ""],
+  ["chance", r.chance ?? ""],
   ["tested", r.tested ?? ""],
   ["only", r.only ?? ""],
   ["gap", r.gap ?? ""],
@@ -57,7 +58,7 @@ function borne(r: Recipe, rows: PlotData | undefined, strict: boolean): Set<numb
   return out;
 }
 
-export type LooseNumber = { field: "title" | "note" | "tested" | "only" | "gap" | "guide" | "stated"; n: number; /** The number and the word after it, as the text has them. */ words: string };
+export type LooseNumber = { field: "title" | "note" | "chance" | "tested" | "only" | "gap" | "guide" | "stated"; n: number; /** The number and the word after it, as the text has them. */ words: string };
 
 /** Each number typed into the graph's words, or taken from the write-up without its sentence, that neither the graph nor one of these sentences bears out. */
 export function looseNumbers(recipe: Recipe, rows?: PlotData, quotes: readonly string[] = []): LooseNumber[] {
@@ -79,7 +80,7 @@ export function looseNumbers(recipe: Recipe, rows?: PlotData, quotes: readonly s
   }
   return stated.concat(wordsOf(recipe).flatMap(([field, text]) => {
     // "{F1}" is filled in by code.
-    const bare = text.replace(/\{\w+\}/g, (m) => " ".repeat(m.length)), known = of[field === "title" || field === "note" || field === "guide" ? 0 : 1];
+    const bare = text.replace(/\{\w+\}/g, (m) => " ".repeat(m.length)), known = of[field === "title" || field === "note" || field === "chance" || field === "guide" ? 0 : 1];
     return figures(bare).flatMap((f) => ((known.has(f.n) || said.has(f.n)) && !noLevel(bare, f.at, f.text) ? [] : [{ field, n: f.n, words: /^\S*(?: [^\s{]+)?/.exec(text.slice(f.at))![0].replace(/[.,;:]+$/, "") }]));
   }));
 }

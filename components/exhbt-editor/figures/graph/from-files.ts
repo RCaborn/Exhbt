@@ -7,6 +7,7 @@ import { offersOf } from "@/lib/graphs/offers";
 import type { InFile } from "@/lib/graphs/read";
 import { isForm, type PlotData, type Recipe } from "@/lib/graphs/recipe";
 import { lessOf, refigured, rowsOf, type GraphSection } from "./edit";
+import { asRead } from "@/lib/graph-as-read";
 import { checkGraph } from "@/lib/graph-check";
 
 /*
@@ -36,7 +37,7 @@ function same(m: ReturnType<typeof settle>, s: GraphSection): Choice | null {
     const g = compose(m, view, { origin: "person", ids: m.ids });
     if (!g.data) continue;
     const extra = Object.fromEntries((["thin", "clamp", "notes"] as const).flatMap((k) => (g.recipe[k] ? [[k, g.recipe[k]]] : [])));
-    const recipe = { ...refigured(lessOf(r, ["data", "thin", "clamp", "notes", "only", "holds", "gap"]), was, g.data), ...extra, table: g.recipe.table, from: g.recipe.from };
+    const recipe = { ...refigured(lessOf(r, ["data", "thin", "clamp", "notes", "only", "holds", "gap", "chance", "unclear"]), was, g.data), ...extra, table: g.recipe.table, from: g.recipe.from };
     if (checkGraph(recipe, g.data).ok) return { id: "same", name: "The same graph", recipe, rows: g.data };
   }
   return null;
@@ -61,7 +62,7 @@ function sameOwn(m: ReturnType<typeof settle>, r: Recipe, was: PlotData): Choice
   for (const o of offersOf(m).filter((q) => q.form === r.form)) {
     const got = madeOf(o, m, r.strongs);
     if (!got || !got.recipe.y.every((y) => alike(got.recipe.names[y], r.names[y])) || got.recipe.y.length !== r.y.length || got.rows.cols.map((c) => c.name).join() !== was.cols.map((c) => c.name).join()) continue;
-    const kept = lessOf(r, ["data", "thin", "notes", "tested", "note", "noteOn", "set"]), names = new Set(got.rows.cols.flatMap((c) => c.levels ?? []));
+    const kept = lessOf(r, ["data", "thin", "notes", "tested", "chance", "unclear", "note", "noteOn", "set"]), names = new Set(got.rows.cols.flatMap((c) => c.levels ?? []));
     const recipe = refigured({ ...kept, ...(got.recipe.set ? { set: got.recipe.set } : {}), ...(r.strongs ? { strongs: r.strongs.filter((n) => names.has(n)) } : {}), stated: [], table: got.recipe.table, from: got.recipe.from }, was, got.rows);
     if (checkGraph(recipe, got.rows).ok) return { id: "same", name: "The same graph", recipe, rows: got.rows };
     if (checkGraph(got.recipe, got.rows).ok) return { id: "same", name: "The same graph", ...got };
@@ -83,7 +84,7 @@ export async function graphsFrom(files: InFile[], like?: GraphSection): Promise<
     if (seen.has(key) || !checkGraph(c.recipe, c.rows).ok) return false;
     seen.add(key);
     return true;
-  }).slice(0, CHOICES);
+  }).slice(0, CHOICES).map((c): Choice => ({ ...c, recipe: asRead(c.recipe, c.rows) }));
   // A graph is on offer, so what it is called can be typed once it is chosen.
   return { choices, question: choices.length ? null : (out.questions.find((q) => q !== TITLE_ASK) ?? FOUND_ASK) };
 }

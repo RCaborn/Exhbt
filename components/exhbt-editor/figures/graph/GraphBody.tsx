@@ -10,8 +10,9 @@ import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
 import { chartIssues, protectModes, type Protect } from "@/lib/exhbt/charts";
 import { protectGraphs } from "@/lib/graph-check";
+import { byHand } from "@/lib/graph-as-read";
 import { isSaid, rowsFileOf, sayRight, swapPair } from "@/lib/graph-recipe";
-import { unsettled } from "@/lib/graph-values";
+import { impossible, unsettled } from "@/lib/graph-values";
 import { isForm, type PlotData, type Recipe } from "@/lib/graphs/recipe";
 import { useEnv, useRuntime } from "../../context";
 import { labelOf } from "../../labels";
@@ -88,8 +89,8 @@ function Body({ id }: { id: string }): ReactNode {
   const words = (put: (r: Recipe) => Recipe, name?: string) => change((now) => remade(now, put(now.recipe!), rows), name);
   const press = (make: (now: GraphSection) => Made, name: string) => setWhy(change(make, name));
 
-  // The sums on the picture that its own rows don't bear out, for as long as they don't.
-  const open = rows && !rowsFileOf(recipe) ? unsettled(recipe, rows) : "";
+  // A value that can't be, or the sums on the picture that its own rows don't bear out, for as long as that is so.
+  const cant = rows ? impossible(recipe, rows) : "", open = cant || (rows && !rowsFileOf(recipe) ? unsettled(recipe, rows) : "");
   /** Why it can't be said to be right yet, brought into view: the button is at the foot of a long sheet and the reason stands above the rows. */
   const notYet = (why: string) => {
     setWhy(why);
@@ -107,6 +108,7 @@ function Body({ id }: { id: string }): ReactNode {
       <RightOrNot
         key={id}
         section={section}
+        rows={rows}
         waiting={waiting}
         list={standsOn(recipe, rows, section.ask?.quotes)}
       />
@@ -120,6 +122,8 @@ function Body({ id }: { id: string }): ReactNode {
           <TiedField key={`${id} title`} label="Title" stored={recipe.title} recipe={recipe} max={160} send={(t, first) => words((r) => ({ ...r, title: t }), first ? `edit ${label}'s title` : undefined)} />
           <TiedField key={`${id} note`} label="Note" stored={recipe.note ?? ""} recipe={recipe} max={120} send={(t, first) => words((r) => blank(r, "note", t), first ? `edit ${label}'s note` : undefined)} />
           <TiedField key={`${id} tested`} label="How it was tested" stored={recipe.tested ?? ""} recipe={recipe} max={200} send={(t, first) => words((r) => blank(r, "tested", t), first ? `edit how ${label} was tested` : undefined)} />
+          {/* Under the title on the page: "p = 0.31: a gap this size could be chance". */}
+          <TiedField key={`${id} chance`} label="Whether it could be chance" stored={recipe.chance ?? ""} recipe={recipe} max={160} send={(t, first) => words((r) => blank(r, "chance", t), first ? `edit whether ${label} could be chance` : undefined)} />
           {axesOf(recipe).map((a) => (
             <Name key={a.col} label={a.label} name={a.name} send={(t, first) => words((r) => renamed(r, a.col, t), first ? `rename ${label}'s axis` : undefined)} />
           ))}
@@ -129,7 +133,7 @@ function Body({ id }: { id: string }): ReactNode {
             <PickOut names={pickable(recipe, rows)} picked={pickedNow(recipe, rows)} onPick={(names) => press((now) => remade(now, pickOut(now.recipe!, names), rows), `pick out on ${label}`)} />
           </Part>
         )}
-        <Others section={section} rows={rows} onPick={(r) => press((now) => remade(now, { ...r, title: now.recipe!.title }, rows), `change ${label}`)} />
+        <Others id={id} section={section} rows={rows} onPick={(r) => press((now) => remade(now, { ...r, title: now.recipe!.title }, rows), `change ${label}`)} />
         <Part name="Numbers">
           {canEditRows(recipe) ? (
             <RowsGrid
@@ -167,6 +171,7 @@ function Body({ id }: { id: string }): ReactNode {
             onClick={() => {
               const copy = rows ? copiedRow(rows) : -1;
               if (copy >= 0) return notYet(`Row ${copy + 1} is still a copy of the row above it. Under Numbers, type its own numbers or remove it. Then you can say the graph is right.`);
+              if (cant) return notYet(`This graph can't be right yet. ${canEditRows(recipe) ? "Put the number right under Numbers" : "Put the number right in your file and use the file again"}. Then you can say the graph is right.`);
               if (open) return notYet("The numbers in this graph don't agree with each other yet. Put them right under Numbers. Then you can say the graph is right.");
               setWhy("");
               toDone.current = true;
@@ -182,7 +187,7 @@ function Body({ id }: { id: string }): ReactNode {
   );
 }
 
-const blank = (r: Recipe, key: "note" | "tested", t: string): Recipe => {
+const blank = (r: Recipe, key: "note" | "tested" | "chance", t: string): Recipe => {
   const { [key]: _was, ...rest } = r;
   void _was;
   return t ? { ...rest, [key]: t } : key === "note" ? { ...rest, noteOn: undefined } : rest;
@@ -201,9 +206,9 @@ function Part({ name, children }: { name: string; children: ReactNode }) {
 
 /* ---------------- The three things first ---------------- */
 
-function RightOrNot({ section, waiting, list }: { section: GraphSection; waiting: boolean; list: Stand[] }) {
+function RightOrNot({ section, rows, waiting, list }: { section: GraphSection; rows?: PlotData; waiting: boolean; list: Stand[] }) {
   const [all, setAll] = useState(false);
-  const r = section.recipe!, ask = section.ask, place = placeOf(r.from);
+  const r = section.recipe!, ask = section.ask, place = placeOf(r.from), typed = !!rows && byHand(r, rows);
   // What the words say, and what couldn't be found, are never behind a button.
   const first = list.filter((q, i) => q.said || q.lost || i < LISTED), shown = all || list.length - first.length < 3 ? list : first;
   const questions = waiting ? [...new Set([ask?.first, ...(ask?.questions ?? [])].filter((q): q is string => !!q))] : [];
@@ -214,7 +219,8 @@ function RightOrNot({ section, waiting, list }: { section: GraphSection; waiting
           {q}
         </p>
       ))}
-      <h3>{list.length ? "Where its numbers came from" : `Every reading is from ${place}`}</h3>
+      <h3>{list.length ? "Where its numbers came from" : typed ? `The readings are from ${place}` : `Every reading is from ${place}`}</h3>
+      {typed && <p data-by-hand>Some of them were changed by hand since.</p>}
       {shown.length > 0 && (
         <ul className="xe-graph-list">
           {shown.map((q) => (
@@ -272,11 +278,19 @@ function PickOut({ names, picked, onPick }: { names: string[]; picked: string[];
   );
 }
 
-/** The other ways the same columns can be drawn, each a small picture of these very rows. */
-function Others({ section, rows, onPick }: { section: GraphSection; rows?: PlotData; onPick: (r: Recipe) => void }) {
+/** The other ways the same columns can be drawn, each a small picture of these very rows. A newer kind keeps only its own columns, so there the way to another graph is the file. */
+function Others({ id, section, rows, onPick }: { id: string; section: GraphSection; rows?: PlotData; onPick: (r: Recipe) => void }) {
   const { theme } = useEnv(), name = useId();
   const others = useMemo(() => otherGraphs(section, rows), [section, rows]), recipe = section.recipe!;
-  if (!others.length) return null;
+  if (!others.length) {
+    const file = recipe.from.file.trim();
+    return (
+      <Part name="Another graph">
+        <p>{file ? `The rows here are only the ones this graph needs, so to see the others that ${file} can give, use the same file again.` : "The rows here are only the ones this graph needs, so to see others, use a file with your numbers in it."}</p>
+        <NewGraph id={id} button={file ? "Use the same file" : "Use a file"} />
+      </Part>
+    );
+  }
   return (
     <Part name="Another graph">
       <fieldset className="xe-graph-others">

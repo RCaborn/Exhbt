@@ -1,3 +1,4 @@
+import { asRead } from "../graph-as-read";
 import { quotesFor } from "../graph-words";
 import type { GraphAsk } from "../graph-recipe";
 import { askAgain, graphOf, lookAt, planOf, type Paper } from "../graphs";
@@ -55,5 +56,5 @@ function keepable({ every, plain, show, questions, first, marked }: Drawn, write
     marked: (marked ?? []).slice(0, 12).map((w) => short(w, 120)),
     ...(quotes.length ? { quotes } : {}),
   };
-  return { graph: { recipe: shown.recipe, rows: shown.data, ...(other ? { other: other.recipe, otherRows: other.data } : {}), ask } };
+  return { graph: { recipe: asRead(shown.recipe, shown.data), rows: shown.data, ...(other ? { other: asRead(other.recipe, other.data), otherRows: other.data } : {}), ask } };
 }

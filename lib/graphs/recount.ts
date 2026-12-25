@@ -8,6 +8,7 @@ import { between } from "./num";
 import { again, places } from "./retell";
 import { lineAgain } from "./lines-again";
 import { mended } from "./mended";
+import { stillChance } from "./still-chance";
 import { newly, saidCant, type Cant } from "./cant";
 import { formOf, read } from "./forms";
 import type { Vouched } from "./forms/types";
@@ -73,6 +74,21 @@ function lines(g: Checked, was: readonly Vouched[], now: readonly Vouched[], tol
     say("The line under the graph", q, r.tested);
     if (q.line === null) delete r.tested;
     else r.tested = q.line;
+  }
+  if (r.note && /\d/.test(r.note.replace(/\{\w+\}/g, ""))) {
+    // A number tied to the picture is worked out with it. One typed into the note is plain letters, as in the line on the test.
+    const tied = r.note.match(/\{\w+\}/g) ?? [],
+      back = (t: string) => {
+        let k = 0;
+        return t.replace(/\ue000/g, () => tied[k++]!);
+      },
+      q = lineAgain(r.note.replace(/\{\w+\}/g, "\ue000"), was, now),
+      line = q.line === null ? null : back(q.line);
+    say("The note", { ...q, line: line && fill(line, r) }, fill(r.note, r));
+    if (line === null) {
+      delete r.note;
+      delete r.noteOn;
+    } else r.note = line;
   }
   if (r.notes?.length) {
     const L = r.notes.map((t) => ({ t, q: lineAgain(t, was, now) }));
@@ -145,6 +161,7 @@ function formAgain(g: Checked, was?: Checked): Omit<Edited, "cant"> {
     b = fill(done.recipe.title, done.recipe);
   if (a !== b)
     told.push(`The title said \u201c${a}\u201d, and the numbers no longer show that. It now reads \u201c${b}\u201d. What does the graph show now?`);
+  if (next.recipe.note && title !== next.recipe.title) told.push(`The note went with it: \u201c${fill(next.recipe.note, next.recipe)}\u201d`);
   return { g: done, told };
 }
 /**
@@ -153,10 +170,14 @@ function formAgain(g: Checked, was?: Checked): Omit<Edited, "cant"> {
  * `today` is there for a test.
  */
 export function editedAgain(was: Checked, now: Checked, today?: number): Edited {
-  if (!formOf(now.recipe.form)) return { g: recounted(now), told: [], cant: [] };
+  if (!formOf(now.recipe.form)) {
+    const c = stillChance(was, now);
+    return { g: recounted(c.g), told: c.told, cant: [] };
+  }
   try {
     const m = mended(was, now),
-      q = formAgain(m.g, was),
+      c = stillChance(was, m.g),
+      q = formAgain(c.g, was),
       no = newly(read(was), read(m.g), today);
     // What is wrong with a cell is said once, and not again as a question about its row.
     return {
@@ -165,6 +186,7 @@ export function editedAgain(was: Checked, now: Checked, today?: number): Edited 
       told: [
         ...new Set([
           ...m.told,
+          ...c.told,
           ...saidCant(no),
           ...q.told.filter((t) => !(t.endsWith("?") || /^Which/.test(t)) || !no.some((c) => c.name && t.includes(` for ${c.name}?`))),
         ]),

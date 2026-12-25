@@ -556,6 +556,11 @@ export const RecipeSchema = z.object({
   /** For `time` with a zoom: the part open by default, as [from, to] in the x column's stored values. */
   window: z.tuple([z.number(), z.number()]).optional(),
   from: SourceSchema,
+  /** A mark of the rows as they came out of the file, so a page can say when somebody has changed one by hand since. A graph made before this has none. */
+  asRead: z
+    .string()
+    .regex(/^[0-9a-f]{8}$/)
+    .optional(),
   thin: ThinSchema.optional(),
   clamp: z.array(ClampSchema).optional(),
   /** The rows: inside the document, or the id of the stored file. Absent for "few", whose values are its stated numbers. */
