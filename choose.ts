@@ -10,6 +10,7 @@ import { fuller, withRange } from "./called";
 import { nullWords, saysNothing, type Said } from "./text";
 import { levelOf } from "./lines";
 import { centreSaid } from "./centre";
+import { namesRow, placesRow } from "./serial";
 import { SMALL, isSmall, keySaid, nameCol, runCol, smallView, type Small } from "./small";
 
 /**
@@ -87,6 +88,8 @@ function viewsFor(m: Material, f: F): View[] {
     for (const a of asks) { const q = asSmall(m, t, { ...a, table: t.id, only: [], score: 0 }); if (q.small) out.push(q); }
     if (out.length && !(m.parts.get(t.id) ?? []).length) return out;
   }
+  // Where the table measured anything at all, the week, the site's number or the test's own number isn't it.
+  const own = colOf(t, y)!; if ((namesRow(t, own) || placesRow(t, own)) && t.cols.some((c) => c !== own && !c.made && c.type === "number" && !namesRow(t, c) && !placesRow(t, c))) return out;
   const col = colOf(t, y)!, condCols = [...new Set([...(f.over ? [f.over] : []), ...f.conds.map((c) => c.col)])].map((c) => colOf(t, c)!).filter((c) => c && c.name !== y), only = (...show: (string | undefined)[]) => { const d = new Set(show); for (const c of t.cols) if (c.spans && d.has(c.spans.on)) d.add(c.name); return f.conds.filter((c) => !d.has(c.col)); };
   if (["mean", "median", "diff", "percent", "min", "max", "count", "p95", "ratio", "tail"].includes(f.kind) && col.type === "number" && !(m.parts.get(t.id) ?? []).some((p) => (f.kind === "count" || f.kind === "diff") && f.cols.includes(p.whole) && f.cols.includes(p.part))) {
     const gs = condCols.filter((c) => c.type === "group");

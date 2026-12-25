@@ -1,3 +1,4 @@
+import { ofSerial } from "./serial";
 import { formOf, LIST } from "./forms/all";
 import type { Offer } from "./forms/types";
 import type { Material } from "./read-all";
@@ -20,7 +21,7 @@ export function offersOf(m: Material): Offer[] {
     if (t.made && !t.turned) continue; const at = from(t), had = by.get(at) ?? []; by.set(at, had);
     // A column the write-up worked out comes first: it is what the project measured, and no form that reads headings can know it.
     for (const v of viewsOf(t).slice(0, 2)) had.push({ form: v.form, table: t.id, parts: {}, view: { form: v.form, x: v.x ?? "", y: [v.y], by: v.by ?? "" }, says: v.says });
-    for (const f of LIST) { if (had.some((o) => o.form === f.id && o.table !== t.id)) continue; let got: Offer[] = []; try { got = f.offers(t, m); } catch { /* a form that breaks on a table offers nothing for it */ } had.push(...got.slice(0, OFFERS.table)); }
+    for (const f of LIST) { if (had.some((o) => o.form === f.id && o.table !== t.id)) continue; let got: Offer[] = []; try { got = f.offers(t, m).filter((o) => !ofSerial(t, o)); } catch { /* a form that breaks on a table offers nothing for it */ } had.push(...got.slice(0, OFFERS.table)); }
   }
   // The first of every table, then the second of every table, so that no file crowds out another.
   const lists = [...by.values()].map((l) => l.slice(0, OFFERS.table)), out: Offer[] = []; for (let k = 0; k < OFFERS.table; k++) for (const l of lists) if (l[k] && out.length < OFFERS.all) out.push(l[k]!);

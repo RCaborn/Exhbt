@@ -34,9 +34,9 @@ export function derive(tables: Table[], all: Sentence[], said: Said[], refs: Ref
 const WORDS: Record<string, RegExp> = { week: /\b(week|wk)\b/i, day: /\bday\b/i, run: /\brun\b/i, trial: /\btrial\b/i, session: /\bsession\b/i, visit: /\bvisit\b/i, month: /\bmonth\b/i, round: /\bround\b/i, no: /^(no\.?|number|#)$|\bnumber\b/i, epoch: /\bepoch\b/i, step: /\bstep\b/i, generation: /\bgen/i };
 type Stage = { levels: string[]; test: (v: number) => number; where: string[]; said: number; made: string };
 
-/** "Week", "round" or "session" over whole numbers that come round for every place or person: 1 to 10, ten times or more over. */
+/** "Week", "round" or "session", and never "weeks", which counts them: over whole numbers that come round for every place or person: 1 to 10, ten times or more over. */
 export function stepNo(c: Col, n: number): boolean {
-  if (!c.num || c.dp > 0 || !Object.keys(WORDS).some((k) => k !== "no" && new RegExp(`^${k}s?$`, "i").test(plainName(c.name).trim()) || k === "week" && /^wk$/i.test(plainName(c.name).trim()))) return false;
+  if (!c.num || c.dp > 0 || !Object.keys(WORDS).some((k) => k !== "no" && new RegExp(`^${k}$`, "i").test(plainName(c.name).trim()) || k === "week" && /^wk$/i.test(plainName(c.name).trim()))) return false;
   const v = distinct(c), lo = Math.min(...sample(v)), hi = Math.max(...sample(v)); return v.size >= 4 && v.size <= n / 2 && (lo === 0 || lo === 1) && hi - lo + 1 <= v.size * 1.5;
 }
 function stages(t: Table, all: Sentence[]) {
