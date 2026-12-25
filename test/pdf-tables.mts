@@ -4,15 +4,14 @@
  * without its tables, and how long a crowded page takes.
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { getResolvedPDFJS } from "unpdf";
 import { drawnOf, numberOf, outOfText, readPages } from "../pdf-tables";
 import { readFile } from "../read";
 import { end, is } from "./ok";
+import { PDFS } from "./where";
 
-const HERE = dirname(fileURLToPath(import.meta.url)),
-  { OPS } = await getResolvedPDFJS(),
+const { OPS } = await getResolvedPDFJS(),
   ops = OPS as unknown as Record<string, number>,
   tidy = (s = "") => s.replace(/\s+/g, " ").trim(),
   show = (t: { head: string[]; rows: string[][] }) => [t.head, ...t.rows].map((r) => r.map(tidy).join("|")).join("\n");
@@ -20,11 +19,11 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
 /* ---------------- files other programs printed ---------------- */
 
 type Want = { caption?: string; head: string[]; rows: string[][] };
-for (const f of readdirSync(join(HERE, "pdf"))
+for (const f of readdirSync(PDFS)
   .filter((x) => x.endsWith(".pdf"))
   .sort()) {
-  const want = (JSON.parse(readFileSync(join(HERE, "pdf", f.replace(".pdf", ".json")), "utf8")) as { tables: Want[] }).tables,
-    got = await readFile({ name: f, bytes: new Uint8Array(readFileSync(join(HERE, "pdf", f))) }),
+  const want = (JSON.parse(readFileSync(join(PDFS, f.replace(".pdf", ".json")), "utf8")) as { tables: Want[] }).tables,
+    got = await readFile({ name: f, bytes: new Uint8Array(readFileSync(join(PDFS, f))) }),
     tables = got.tables.filter((t) => t.from.kind === "doc-table");
   is(
     `${f}: ${want.length} tables and no more`,

@@ -14,4 +14,6 @@ export const TEN = join(HERE, "ten");
 /** What a model answered for the twelve samples, twice. */
 export const ANSWERS = [join(NIGHT, "graphs/haiku/answers/try-1.json"), join(NIGHT, "graphs/tries/try2.json")] as const;
 export const DRAW = join(HERE, "../draw");
+/** Reports as PDFs, each with the tables it holds beside it. */
+export const PDFS = join(HERE, "pdf");
 /** Twenty finished graphs, one for each of the newer forms the first projects used. */ export const OWN = join(HERE, "own.json");
