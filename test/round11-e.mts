@@ -333,7 +333,8 @@ for (const [c, line] of [
       "Mean ring, seconds",
       { tested: "nine bells of each; the error bars overlap" },
     ),
-    /^The error bars overlap, so a gap this size could be chance$/,
+    // The write-up has the error bars and no word of chance, so code adds none (ASKED.md, B2).
+    /^The error bars overlap$/,
   ],
 ] as [[string, Ans], RegExp][]) {
   const d = await go(...c);
@@ -341,7 +342,7 @@ for (const [c, line] of [
   is("and the title hasn't got it", !/chance/i.test(d.title), d.title);
   is(
     "it is printed right under the title, once",
-    d.page.includes(d.chance.replace(/[:,].*/, "")) && (d.page.match(/could be chance/g) ?? []).length === 1,
+    d.page.includes(d.chance.replace(/[:,].*/, "")) && (d.page.match(/could be chance/g) ?? []).length === (/could be chance/.test(d.chance) ? 1 : 0),
     (d.page.match(/could be chance/g) ?? []).length,
   );
 }

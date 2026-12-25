@@ -30,11 +30,13 @@ export type EyePlan = {
   across: string[];
   acrossName: string;
   rows: { name: string; values: string[] }[];
-  file: { table: string; x: string; y: string; by: string; how: string };
+  file: { table: string; x: string; y: string; by: string; how: string; over?: string };
   strong: string[];
   note: { text: string; on: string; at: string };
   oneIs: string;
   tested: string;
+  /** The codes of the special pictures that Haiku said show its proof, out of the list it was sent. */
+  also?: string[];
 };
 export type AskedAnswer = { g: Checked } | { cant: string };
 type AskedOf = (material: Material, paper: Paper, plan: EyePlan) => AskedAnswer;
@@ -59,11 +61,14 @@ const MOST = 4,
 export function candidates(material: Material, paper: Paper, plan: EyePlan, asked: AskedAnswer): Candidate[] {
   if ("cant" in asked) return [];
   const first = rightWords(asked.g, material),
-    every = everyRecord(material, paper, plan, first),
+    every = everyRecord(material, paper, plan),
     all: Omit<Candidate, "letter">[] = [
       { from: "asked", g: first },
       ...(every ? [{ from: "every record" as const, g: every }] : []),
-      ...special(material, plan, columnsOf(material, plan, every)).map((g) => ({ from: "special" as const, g: rightWords(g, material) })),
+      ...[...named(material, paper, plan), ...special(material, plan, columnsOf(material, plan, every))].map((g) => ({
+        from: "special" as const,
+        g: rightWords(g, material),
+      })),
     ],
     seen = new Set<string>();
   return all
@@ -76,65 +81,76 @@ export function candidates(material: Material, paper: Paper, plan: EyePlan, aske
     .map((c, k) => ({ letter: "ABCD"[k]!, ...c }));
 }
 
-type Num = { v: number; dp: number };
-/** Every number a picture draws. A picture that pools its rows draws the averages, and its form knows them. */
-function numbersOf(g: Checked): Num[] {
-  const form = formOf(g.recipe.form);
-  if (form) return form.facts(read(g)).map((f) => ({ v: f.value, dp: f.dp }));
-  const d = rowsOf(g);
-  return d.cols
-    .filter((c) => g.recipe.y.includes(c.name) && c.v && !c.levels)
-    .flatMap((c) => c.v!.flatMap((v) => (v === null ? [] : [{ v: v / 10 ** (c.dp ?? 0), dp: c.dp ?? 0 }])));
-}
-/** The averages, middles and shares of the rows of a picture, for each group and place it tells apart. */
-function middlesOf(g: Checked): number[] {
-  const form = formOf(g.recipe.form);
-  if (form) return form.facts(read(g)).map((f) => f.value);
-  const d = rowsOf(g),
-    col = (n?: string) => d.cols.find((c) => c.name === n)?.v,
-    [by, x] = [col(g.recipe.by), col(g.recipe.x)],
-    out: number[] = [];
-  for (const y of d.cols.filter((c) => g.recipe.y.includes(c.name) && c.v)) {
-    const groups = new Map<string, number[]>();
-    for (let i = 0; i < d.rows; i++) {
-      const v = y.v![i];
-      if (v === null || v === undefined) continue;
-      for (const key of new Set([`by ${by?.[i]}`, `x ${x?.[i]}`, `both ${by?.[i]} ${x?.[i]}`]))
-        (groups.get(key) ?? groups.set(key, []).get(key)!).push(v / 10 ** (y.dp ?? 0));
-    }
-    for (const l of groups.values()) {
-      const s = [...l].sort((a, b) => a - b),
-        half = s.length >> 1;
-      out.push(l.reduce((a, b) => a + b, 0) / l.length, s.length % 2 ? s[half]! : (s[half - 1]! + s[half]!) / 2);
-    }
+type Num = { row: string; v: number; dp: number };
+/** Every number the plan copied, with the name of its row and its decimals. */
+const copied = (plan: EyePlan): Num[] =>
+  plan.rows.flatMap((r) =>
+    r.values.flatMap((t) => {
+      const s = /[-\u2212]?\d[\d,]*(?:\.\d+)?/.exec(t)?.[0].replace(/,/g, "").replace("\u2212", "-");
+      return s ? [{ row: r.name, v: Number(s), dp: s.split(".")[1]?.length ?? 0 }] : [];
+    }),
+  );
+/** Whether the records of a picture give a copied number back, as their average or their middle, in the group or at the step the plan gave it for. A special kind works its own numbers out, and those are asked. */
+function givesBack(g: Checked): (n: Num) => boolean {
+  const near = (n: Num, v: number) => Math.abs(v - n.v) <= 0.5001 * 10 ** -n.dp,
+    form = formOf(g.recipe.form);
+  if (form) {
+    const facts = form.facts(read(g)).map((f) => f.value);
+    return (n) => facts.some((v) => near(n, v));
   }
-  return out;
+  const d = rowsOf(g),
+    col = (n?: string) => d.cols.find((c) => c.name === n),
+    [by, x] = [col(g.recipe.by), col(g.recipe.x)],
+    called = (c: typeof by, i: number) => clean(c?.levels?.[c.v?.[i] ?? -1] ?? ""),
+    groups = new Map<string, number[]>();
+  for (const y of d.cols.filter((c) => g.recipe.y.includes(c.name) && c.v))
+    y.v!.forEach((v, i) => {
+      if (v === null) return;
+      const [a, b] = [called(by, i), called(x, i)];
+      for (const key of new Set([`${a}|`, `${b}|`, `${a}|${b || x?.v?.[i]}`, `${b}|${a}`]))
+        groups.set(key, [...(groups.get(key) ?? []), v / 10 ** (y.dp ?? 0)]);
+    });
+  const middles = [...groups].map(([key, l]) => {
+    const s = [...l].sort((a, b) => a - b),
+      half = s.length >> 1;
+    return { name: key.split("|")[0]!, all: [l.reduce((a, b) => a + b, 0) / l.length, s.length % 2 ? s[half]! : (s[half - 1]! + s[half]!) / 2] };
+  });
+  return (n) => middles.some((q) => q.name === clean(n.row) && q.all.some((v) => near(n, v)));
+}
+/** A plan as the older half of the engine reads one. */
+function inOldWords(plan: EyePlan) {
+  const one = plan.oneIs.replace(/^(?:one|an?|each|every)\s+/i, "") || "reading";
+  return {
+    finding: plan.finding,
+    kind: plan.kind,
+    measure: plan.measure,
+    across: [] as string[],
+    acrossName: plan.acrossName,
+    rows: [] as EyePlan["rows"],
+    rowIs: one,
+    rowsAre: plural(one, 2),
+    strong: plan.strong.slice(0, 2),
+    limit: { value: "", name: "", on: "" },
+    title: plan.title,
+    note: plan.note,
+    tested: plan.tested,
+    file: { table: "", form: "", x: "", y: [] as string[], by: "" },
+  };
+}
+/** The special pictures that Haiku named by their codes. */
+function named(material: Material, paper: Paper, plan: EyePlan): Checked[] {
+  return (plan.also ?? []).slice(0, 2).flatMap((code) => {
+    const old = inOldWords(plan),
+      made = graphOf(material, paper, { ...old, file: { ...old.file, form: code } }),
+      g = made.every ?? made.plain;
+    return g ? [g] : [];
+  });
 }
 /** The numbers a person copied, with every record behind them drawn: only where the rows of a file give each of those very numbers back. A picture as asked that draws its records already needs no second one. */
-function everyRecord(material: Material, paper: Paper, plan: EyePlan, first: Checked): Checked | null {
-  if (!plan.rows.some((r) => r.values.some((v) => v.trim()))) return null;
-  const one = plan.oneIs.replace(/^(?:one|an?|each|every)\s+/i, "") || "reading",
-    old = {
-      finding: plan.finding,
-      kind: plan.kind,
-      measure: plan.measure,
-      across: plan.across,
-      acrossName: plan.acrossName,
-      rows: plan.rows,
-      rowIs: one,
-      rowsAre: plural(one, 2),
-      strong: plan.strong.slice(0, 2),
-      limit: { value: "", name: "", on: "" },
-      title: plan.title,
-      note: plan.note,
-      tested: plan.tested,
-      file: { table: "", form: "", x: "", y: [], by: "" },
-    },
-    g = graphOf(material, paper, old).every,
-    wanted = numbersOf(first);
-  if (!g || !wanted.length || drawn(g) <= wanted.length) return null;
-  const has = middlesOf(g);
-  return wanted.every((n) => has.some((v) => Math.abs(v - n.v) <= 0.5001 * 10 ** -n.dp)) ? g : null;
+function everyRecord(material: Material, paper: Paper, plan: EyePlan): Checked | null {
+  const wanted = copied(plan),
+    g = graphOf(material, paper, { ...inOldWords(plan), across: plan.across, rows: plan.rows }).every;
+  return g && wanted.length && drawn(g) > wanted.length && wanted.every(givesBack(g)) ? g : null;
 }
 
 /** The columns a plan measures, and those that split them, in one table. */
@@ -142,6 +158,8 @@ type Columns = { table: string; measured: string[]; split: string[] };
 function columnsOf(material: Material, plan: EyePlan, every: Checked | null): Columns | null {
   const t = material.tables.find((q) => q.id === plan.file.table);
   if (t) {
+    // A rate is worked out of two columns, and no special kind draws one.
+    if (plan.file.over) return null;
     const col = (n: string) => t.cols.find((c) => c.name === n)?.name ?? t.cols.find((c) => clean(c.name) === clean(n))?.name,
       [x, y, by] = [plan.file.x, plan.file.y, plan.file.by].map(col);
     if ([plan.file.x, plan.file.y, plan.file.by].some((n, k) => n && ![x, y, by][k])) return null;
@@ -271,9 +289,7 @@ export function printed(g: Checked): Printed {
     title: all(/<h3[^>]*>([\s\S]*?)<\/h3>/g)[0] ?? "",
     over: all(/<p class="gx-each"[^>]*>([\s\S]*?)<\/p>/g),
     on: drawings.flatMap((d) => all(/<text\b[^>]*>([\s\S]*?)<\/text>/g, d.svg)),
-    under: all(/<figcaption[\s\S]*?<\/figcaption>/g).length
-      ? all(/<p\b[^>]*>([\s\S]*?)<\/p>/g, /<figcaption([\s\S]*?)<details/.exec(html)?.[1] ?? "")
-      : [],
+    under: all(/<p\b[^>]*>([\s\S]*?)<\/p>/g, /<figcaption([\s\S]*?)<details/.exec(html)?.[1] ?? ""),
     behind: all(/<li>([\s\S]*?)<\/li>/g),
   };
 }

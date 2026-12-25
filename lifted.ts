@@ -123,9 +123,7 @@ export function lifted<T extends Checked>(g: T, sentences: Sentence[]): T {
   // A title that says there is nothing in it needs no doubt of code's own, but the student's words about the test are still theirs.
   const plain =
       !own || onlyDoubt(own, title, false, scale) || /\b(?:the|this|a) (?:gap|difference|change|result|effect) (?:could|may|might)\b/i.test(own),
-    says = plain
-      ? CAUTION
-      : `${own.charAt(0).toUpperCase()}${own.slice(1)}${/* "The error bars overlap" tells most people nothing. */ /\b(?:chance|luck|fluke|coincidence|random\w*)\b/i.test(own) ? "" : `, so ${CAUTION.charAt(0).toLowerCase()}${CAUTION.slice(1)}`}`,
+    says = plain ? CAUTION : `${own.charAt(0).toUpperCase()}${own.slice(1)}`,
     { p, range, untested } = chanceOf(`${title} ${scale} ${Object.values(r.names).join(" ")} ${own}`, sentences),
     low = says.charAt(0).toLowerCase() + says.slice(1);
   // "Did not clearly change" has said it already, so without a number of its own the line would only say it again.

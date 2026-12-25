@@ -164,8 +164,9 @@ const unsaidDoubt = (tested: string): string =>
     .join(" ")
     .replace(/[;,\s]+$/, "");
 
-/** One picture with nothing said on it that isn't proven. */
-export const rightWords = (g: Checked, m: Material): Checked => rightNouns(rightDoubt(g, m), m);
+/** One picture with nothing said on it that isn't proven. What one line or row of a picture drawn as asked is called is the planner's own word, and its names are printed: only the dots of a cloud, which have none, are counted by it. */
+export const rightWords = (g: Checked, m: Material): Checked =>
+  (g.recipe.form as string) === "asked" && g.recipe.set?.shape !== "cloud" ? rightDoubt(g, m) : rightNouns(rightDoubt(g, m), m);
 /** Both pictures of a finished graph with nothing said on them that isn't proven, and the person asked nothing that rests on such a doubt. */
 export function proven(d: Drawn, m: Material): Drawn {
   const next: Drawn = { ...d };

@@ -260,7 +260,8 @@ function mine(c: Clause, title: string, p: About): boolean {
 /** What a line says of the title's own gap: it could be chance, it is hardly chance, or nothing. A line that says both of it says neither. With no title, every gap in it counts. */
 export function chanceSaid(line: string, title?: string, p: About = {}): Way | "" {
   // "Can be lucky if the errors cancel" says when a reading would be, and nothing of the gap.
-  const l = clauses(line.replace(/\blucky (?=if\b|when\b)/gi, ""))
+  // "I did not run a significance test" says that nobody looked, and nothing of the gap either.
+  const l = clauses(line.replace(/\blucky (?=if\b|when\b)/gi, "").replace(UNTESTED, " "))
       .filter((c) => c.said && (title === undefined || mine(c, title, p)))
       .map((c) => c.said!.way),
     could = l.includes("could"),
